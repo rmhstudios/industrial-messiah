@@ -22,7 +22,7 @@ jobs:
         include:
           - { name: linux, os: ubuntu-22.04, lib: libmessiah_native.so }
           - { name: windows, os: windows-latest, lib: messiah_native.dll }
-          - { name: macos, os: macos-14, lib: libmessiah_native.dylib }
+          - { name: macos, os: macos-latest, lib: libmessiah_native.dylib }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -113,7 +113,7 @@ jobs:
         include:
           - { dir: linux, os: ubuntu-22.04 }
           - { dir: windows, os: windows-latest }
-          - { dir: macos, os: macos-14 }
+          - { dir: macos, os: macos-latest }
     steps:
       - uses: actions/download-artifact@v4
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: game }

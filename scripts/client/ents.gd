@@ -3,7 +3,7 @@ extends Node3D
 ## Harvesters, ornithopters, worms, raiders, guards and other players, smoothed between 10 Hz snapshots.
 
 const SEGS := 24; const WS := 1.75; const GAP := 3.3 * WS; const WR := 3.05 * WS
-var w; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var _worms := 0; var stamp_t := 0.0; var corpses: Array = []; var local_vehicle := 0; var now := 0.0; var interval := 0.1; var _last := 0.0
+var w; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var _worms := 0; var worm_xf: Array[Transform3D] = []; var stamp_t := 0.0; var corpses: Array = []; var local_vehicle := 0; var now := 0.0; var interval := 0.1; var _last := 0.0
 
 func _ready() -> void:
 	worm_mm = Mats.multi(Mats.model("worm_seg")[0].mesh, SEGS * 8); worm_mm.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 300, 2400)); add_child(worm_mm)
@@ -57,7 +57,7 @@ func align(p: Vector2, yaw: float, span: float) -> Basis:
 
 func update(dt: float) -> void:
 	now += dt; stamp_t += dt; var stamping := stamp_t > 0.12; if stamping: stamp_t = 0.0
-	_worms = 0; var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y); var rum := Vector4.ZERO; var cam: Vector3 = w.cam_pos()
+	_worms = 0; worm_xf.clear(); var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y); var rum := Vector4.ZERO; var cam: Vector3 = w.cam_pos()
 	for e in view.values():
 		var k := clampf((now - e.st) / interval, 0.0, 1.25); var old: Vector2 = e.pos; if e.id != local_vehicle: e.pos = (e.pa as Vector2).lerp(e.pb, k); e.yaw = lerp_angle(e.ya, e.yb, minf(k, 1.0))
 		e.t += dt; e.spd = lerpf(e.spd, minf((e.pos - old).length() / maxf(dt, 0.001), 40.0), 1.0 - exp(-dt * 8.0))
@@ -119,7 +119,7 @@ func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
 		var q: Vector3 = prev + (tr[idx] - prev).normalized() * (need - acc); var gg: float = w.terrain.height(q.x, q.z); if e.state != "approach": q.y = maxf(q.y, gg - WR * 1.2)
 		q.y += sin(s * 0.55 - now * 1.7) * 0.7 * minf(1.0, s * 0.2); var dir := (last - q).normalized(); if dir.length() < 0.5: dir = e.look
 		var u := Vector3.UP if absf(dir.y) < 0.93 else -f; var x := u.cross(-dir).normalized(); var taper := (1.0 - 0.72 * pow(maxf(0.0, (s - SEGS * 0.45) / (SEGS * 0.55)), 1.5)) * WS
-		if _worms < SEGS * 8: worm_mm.multimesh.set_instance_transform(_worms, Transform3D(Basis(x, (-dir).cross(x), -dir).scaled(Vector3.ONE * taper), q)); worm_mm.multimesh.set_instance_custom_data(_worms, Color(0, 0, 0, 0)); _worms += 1
+		if _worms < SEGS * 8: worm_xf.append(Transform3D(Basis(x, (-dir).cross(x), -dir).scaled(Vector3.ONE * taper), q)); worm_mm.multimesh.set_instance_transform(_worms, worm_xf[-1]); worm_mm.multimesh.set_instance_custom_data(_worms, Color(0, 0, 0, 0)); _worms += 1
 		last = q; need += GAP * taper / WS * 0.98
 		if stamping and s % 3 == 0 and q.y - gg < WR: w.tv.scuff(q, 7.0, 0.20); if w.cam_pos().distance_to(q) < 80.0: w.tv.stamp(q, atan2(-dir.x, -dir.z), WR * 0.8, 3.0, 0.45, 0.25)
 	var under: bool = e.state == "approach"; e.dust.position = Vector3(p.x, g + 0.5, p.z); e.dust.emitting = e.state in ["approach", "circle", "ride", "leave"]; e.mound.visible = under; e.mound.position = Vector3(p.x, g - 0.3, p.z); e.mound.scale = Vector3(7.5, 2.3 + sin(now * 5.0) * 0.25, 13.0); e.mound.rotation.y = e.yaw

@@ -1,0 +1,2 @@
+layout(location = 0) rayPayloadInEXT P p;
+void main() { p.t = -1.0; }

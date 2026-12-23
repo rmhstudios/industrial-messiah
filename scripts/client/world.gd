@@ -4,14 +4,14 @@ extends Node3D
 
 var terrain: Terrain; var spice: SpiceField; var fac: Factory; var claims: Array = []; var st := {}; var obj := [0, 0.0]; var crew := 0; var planet := 1; var my_id := 1
 var tv := TerrainView.new(); var sky := SkyView.new(); var builds := BuildView.new(); var figs := Figures.new(); var fx := Fx.new(); var ents := EntView.new(); var player := Player.new(); var hud; var post := ColorRect.new(); var rt
-var ambient: GPUParticles3D; var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0
+var ambient: GPUParticles3D; var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
 
 func setup(d: Dictionary) -> void:
 	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); spice = SpiceField.new(terrain, Data.RESERVE * float(Data.CREWS[crew].reserve) * pow(1.7, planet - 1))
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
 	add_child(sky); add_child(tv); tv.setup(terrain, spice); add_child(figs); fx.w = self; add_child(fx); add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z) + PI; player.body_yaw = player.yaw; add_child(player); _scenery()
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); _pm = ShaderMaterial.new(); _pm.shader = load("res://shaders/post.gdshader"); post.material = _pm; post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(post)
-	hud = load("res://scripts/client/hud.gd").new(); hud.w = self; add_child(hud); rt = load("res://scripts/rt/ray_tracing.gd").new(); rt.w = self; add_child(rt)
+	hud = load("res://scripts/client/hud.gd").new(); hud.w = self; add_child(hud); rt = RayTracing.new(); rt.w = self; add_child(rt)
 	Net.message.connect(_on); Net.snapshot.connect(ents.snapshot); Net.belts.connect(builds.snapshot); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0, true)
 	sky.clock = st.clock; sky.update()
 func _exit_tree() -> void:
@@ -36,8 +36,8 @@ func _scenery() -> void:
 	# ore veins, landmarks and boulders. Boulders share three MultiMeshes per region.
 	for o in terrain.ores:
 		var n := Mats.node("veins"); var c: Color = Data.ITEMS[o.item].color; for m in n.get_children(): for i in m.mesh.get_surface_count(): if m.mesh.surface_get_material(i) == Mats.slot("white"): var q: ShaderMaterial = Mats.slot("white").duplicate(); q.set_shader_parameter("tint", c); q.set_shader_parameter("metallic", 0.55); q.set_shader_parameter("rough", 0.45); q.set_shader_parameter("dust", 0.25); m.set_surface_override_material(i, q)
-		n.position = terrain.at(o.pos); n.rotation.y = o.pos.x; add_child(n)
-	for k in ["duck", "pyramid", "box", "monkey"]: var n := Mats.node(k); n.position = terrain.at(terrain.landmarks[k]); n.rotation.y = 0.7; add_child(n)
+		n.position = terrain.at(o.pos); n.rotation.y = o.pos.x; add_child(n); statics.append(["veins", n.transform])
+	for k in ["duck", "pyramid", "box", "monkey"]: var n := Mats.node(k); n.position = terrain.at(terrain.landmarks[k]); n.rotation.y = 0.7; add_child(n); statics.append([k, n.transform])
 	var sign := Label3D.new(); sign.text = "23,426 BRICKS\n(we counted)"; sign.font_size = 48; sign.pixel_size = 0.004; sign.position = terrain.at(terrain.landmarks.pyramid) + Vector3(0, 0.55, 2.1); sign.modulate = Color(0.2, 0.12, 0.06); sign.visibility_range_end = 30.0; add_child(sign)
 	var rng := RandomNumberGenerator.new(); rng.seed = terrain.seed; var lists := {}
 	for i in 5200:
@@ -48,7 +48,7 @@ func _scenery() -> void:
 		if not lists.has(key): lists[key] = []
 		lists[key].append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))).scaled(Vector3.ONE * s), terrain.at(p) - Vector3.UP * 0.25 * s))
 	for k in lists:
-		var mi := Mats.multi(Mats.model("rock" + String(k).get_slice(",", 0))[0].mesh, lists[k].size()); for i in lists[k].size(): mi.multimesh.set_instance_transform(i, lists[k][i]); mi.multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))
+		var mi := Mats.multi(Mats.model("rock" + String(k).get_slice(",", 0))[0].mesh, lists[k].size()); for i in lists[k].size(): mi.multimesh.set_instance_transform(i, lists[k][i]); statics.append(["rock" + String(k).get_slice(",", 0), lists[k][i]]); mi.multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))
 		mi.multimesh.visible_instance_count = lists[k].size(); mi.visibility_range_end = 700.0; add_child(mi)
 	ambient = fx.emitter("thin", 110, fx.proc(5.0, 3.2, Vector2(3, 8), Vector3(0.86, 0.02, 0.51), 9.0, Vector3(34, 0.6, 34), Vector3(0.6, 0.0, 0.3), 2.2, 0.55), 5.0); ambient.visibility_aabb = AABB(Vector3(-90, -20, -90), Vector3(180, 60, 180)); ambient.local_coords = false; add_child(ambient)
 

@@ -3,7 +3,7 @@ extends Node3D
 ## Sun, moons, haze and the day cycle. Palette: bleached days, long amber evenings, blue nights.
 
 var sun := DirectionalLight3D.new(); var we := WorldEnvironment.new(); var env := Environment.new(); var mat := ShaderMaterial.new(); var attr := CameraAttributesPractical.new()
-var clock := 0.35; var storm := 0.0; var _last := -1.0
+var clock := 0.35; var storm := 0.0; var _last := -1.0; var hz_c := Color.WHITE; var zn_c := Color.WHITE   ## sky colours, read by the ray tracer
 
 func _ready() -> void:
 	mat.shader = load("res://shaders/sky.gdshader"); mat.set_shader_parameter("noise_t", Mats.tex("noise")); var s := Sky.new(); s.sky_material = mat; s.radiance_size = Sky.RADIANCE_SIZE_128; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -18,8 +18,8 @@ func _ready() -> void:
 	add_child(sun); Settings.changed.connect(_opts); _opts(); update()
 
 func _opts() -> void:
-	var v: Dictionary = Settings.v; sun.shadow_enabled = v.shadow > 0; sun.directional_shadow_max_distance = v.shadow_dist; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if v.shadow >= 3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	env.ssao_enabled = v.ao; env.ssil_enabled = v.gi == 1; env.sdfgi_enabled = v.gi == 2; env.ssr_enabled = v.ssr; env.glow_enabled = v.glow; env.volumetric_fog_enabled = v.fog; _last = -1.0
+	var v: Dictionary = Settings.v; var rt: int = v.rt if RT.supported() else 0; sun.shadow_enabled = v.shadow > 0 and rt == 0; sun.directional_shadow_max_distance = v.shadow_dist; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if v.shadow >= 3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	env.ssao_enabled = v.ao and rt < 2; env.ssil_enabled = v.gi == 1 and rt < 2; env.sdfgi_enabled = v.gi == 2 and rt < 2; env.ssr_enabled = v.ssr and rt < 3; env.glow_enabled = v.glow; env.volumetric_fog_enabled = v.fog; _last = -1.0
 
 func sun_dir() -> Vector3:
 	var a := (clock - 0.25) * TAU; return Vector3(cos(a) * 0.92, sin(a) * 0.86, 0.42 + 0.10 * sin(a)).normalized()
@@ -29,6 +29,7 @@ func update() -> void:
 	_last = clock; var d := sun_dir(); var h := d.y; var day := smoothstep(-0.06, 0.16, h); var dusk := (1.0 - smoothstep(0.05, 0.50, h)) * smoothstep(-0.20, 0.02, h); var night := 1.0 - smoothstep(-0.16, 0.05, h)
 	var hz := Color(0.93, 0.82, 0.68).lerp(Color(0.98, 0.60, 0.33), dusk).lerp(Color(0.055, 0.068, 0.10), night); var zn := Color(0.66, 0.67, 0.66).lerp(Color(0.46, 0.38, 0.38), dusk).lerp(Color(0.010, 0.015, 0.032), night)
 	hz = hz.lerp(Color(0.62, 0.40, 0.22) * (0.25 + 0.75 * day), storm * 0.8)
+	hz_c = hz; zn_c = zn
 	var sc := Color(1.0, 0.90, 0.76).lerp(Color(1.0, 0.56, 0.27), dusk); mat.set_shader_parameter("horizon", hz); mat.set_shader_parameter("zenith", zn); mat.set_shader_parameter("sun_tint", sc); mat.set_shader_parameter("sun_dir", d); mat.set_shader_parameter("night", night); mat.set_shader_parameter("dusk", dusk)
 	var L := d if h > -0.03 else Vector3(-0.45, 0.62, -0.64).normalized(); sun.look_at_from_position(Vector3.ZERO, -L, Vector3.UP if absf(L.y) < 0.98 else Vector3.RIGHT)
 	if h > -0.03: sun.light_color = sc; sun.light_energy = 2.35 * smoothstep(-0.03, 0.22, h) * (1.0 - storm * 0.82)

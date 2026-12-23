@@ -1,0 +1,10 @@
+layout(location = 0) rayPayloadInEXT P p;
+hitAttributeEXT vec2 bc;
+layout(set = 0, binding = 3, std430) readonly buffer N { float n[]; };
+layout(set = 0, binding = 4, std430) readonly buffer I { uint ix[]; };
+layout(set = 0, binding = 5, std430) readonly buffer Ms { M m[]; };
+vec3 g(uint i) { return vec3(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]); }
+void main() {
+	uint k = gl_InstanceCustomIndexEXT + gl_GeometryIndexEXT; uint o = m[k].is + 3 * gl_PrimitiveID, b = m[k].vs; vec3 a = g(b + ix[o]) * (1.0 - bc.x - bc.y) + g(b + ix[o + 1]) * bc.x + g(b + ix[o + 2]) * bc.y;
+	p.m = m[k].kind == 1u && dot(a, a) < 0.6 ? k + 1 : k; p.n = normalize(gl_ObjectToWorldEXT * vec4(a, 0.0)); p.t = gl_HitTEXT;
+}

@@ -109,6 +109,24 @@ impl NativeTerrain {
     fn heights_bytes(&self) -> PackedByteArray { let v: Vec<u8> = self.h.iter().flat_map(|f| f.to_le_bytes()).collect(); PackedByteArray::from(v) }
     #[func]
     fn rock_bytes(&self) -> PackedByteArray { PackedByteArray::from(self.rock.clone()) }
+    /// Whole planet as one triangle mesh for ray tracing: [positions f32x3, normals f32x3, indices u32].
+    /// Rock is marked by a half length normal, so the hit shader needs no extra buffer.
+    #[func]
+    fn rt_mesh(&self, stride: i64) -> VarArray {
+        let st = stride.max(1) as usize; let n = (N - 1) / st + 1; let (mut v, mut no, mut ix) = (Vec::<f32>::with_capacity(n * n * 3), Vec::<f32>::with_capacity(n * n * 3), Vec::<u32>::with_capacity(n * n * 6));
+        for j in 0..n { for i in 0..n {
+            let (x, z) = (i as f32 * st as f32 * STEP - HALF, j as f32 * st as f32 * STEP - HALF); let q = self.normal(x, z) * if self.rock_at(x, z) > 110 { 0.5 } else { 1.0 };
+            v.extend([x, self.h[(j * st) * N + i * st], z]); no.extend([q.x, q.y, q.z]);
+            if i + 1 < n && j + 1 < n { let a = (j * n + i) as u32; let b = a + n as u32; ix.extend([a, a + 1, b, a + 1, b + 1, b]); }
+        } }
+        fn b<T: Copy>(v: &[T]) -> PackedByteArray { let s = unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, std::mem::size_of_val(v)) }; PackedByteArray::from(s) }
+        varray![&b(&v), &b(&no), &b(&ix)]
+    }
+    /// Adds `base` to every u32 index, so many meshes can share one vertex buffer.
+    #[func]
+    fn rebase(idx: PackedByteArray, base: i64) -> PackedByteArray {
+        let v: Vec<u8> = idx.as_slice().chunks_exact(4).flat_map(|c| (u32::from_le_bytes([c[0], c[1], c[2], c[3]]) + base as u32).to_le_bytes()).collect(); PackedByteArray::from(v)
+    }
     /// Shaded relief for the map screen, RGB8, n x n.
     #[func]
     fn map_rgb(&self, n: i64) -> PackedByteArray {

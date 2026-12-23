@@ -32,6 +32,6 @@ For numbers to compare, the benchmark flies one lap over a full base with a batt
 tools/bench.sh 3 1920x1080 --set-rt 3
 ```
 
-It prints average and 1 % low frame rate and the processor, graphics and simulation time. The first number is the graphics preset, 0 Potato to 4 Prophet.
+It prints average and 1 % low frame rate and the processor, graphics and simulation time. The first number is the graphics preset, 0 Potato to 4 Ultra.
 
 Frame rates on real graphics cards have not been measured yet. Script and simulation times above are from a 4-core cloud machine.

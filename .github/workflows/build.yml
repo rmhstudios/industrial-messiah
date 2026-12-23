@@ -11,7 +11,7 @@ concurrency:
 permissions:
   contents: read
 env:
-  GODOT: '4.8'
+  GODOT_VERSION: '4.8'   # not GODOT: the scripts read that as the program to run
 
 jobs:
   # Linux is its own job so the tests need not wait for a free Windows or macOS machine.
@@ -65,8 +65,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: native-linux, path: native/bin }
       - uses: actions/cache@v4
-        with: { path: ~/godot, key: 'godot-${{ env.GODOT }}' }
-      - run: tools/ci/godot.sh $GODOT
+        with: { path: ~/godot, key: 'godot-${{ env.GODOT_VERSION }}' }
+      - run: tools/ci/godot.sh $GODOT_VERSION
       # The first import registers the native classes, the second one uses them.
       - run: |
           godot --headless --path . --import || true
@@ -98,8 +98,8 @@ jobs:
           path: |
             ~/godot
             ~/.local/share/godot/export_templates
-          key: godot-templates-${{ env.GODOT }}
-      - run: tools/ci/godot.sh $GODOT templates
+          key: godot-templates-${{ env.GODOT_VERSION }}
+      - run: tools/ci/godot.sh $GODOT_VERSION templates
       - run: |
           godot --headless --path . --import || true
           godot --headless --path . --import

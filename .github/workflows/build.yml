@@ -14,17 +14,12 @@ env:
   GODOT: '4.8'
 
 jobs:
-  native:
+  # Linux is its own job so the tests need not wait for a free Windows or macOS machine.
+  native-linux:
     name: Rust core (${{ matrix.name }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: linux, os: ubuntu-22.04, lib: libmessiah_native.so }
-          - { name: windows, os: windows-latest, lib: messiah_native.dll }
-          - { name: macos, os: macos-latest, lib: libmessiah_native.dylib }
+    strategy: { matrix: { include: [{ name: linux, os: ubuntu-22.04, lib: libmessiah_native.so }] } }
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &build
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with:
@@ -47,9 +42,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error }
 
+  native:
+    name: Rust core (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest, lib: messiah_native.dll }
+          - { name: macos, os: macos-latest, lib: libmessiah_native.dylib }
+    runs-on: ${{ matrix.os }}
+    steps: *build
+
   test:
     name: Test (${{ matrix.suite }})
-    needs: native
+    needs: native-linux
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
@@ -74,7 +80,7 @@ jobs:
 
   export:
     name: Export (${{ matrix.preset }})
-    needs: native
+    needs: [native-linux, native]
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false

@@ -17,6 +17,8 @@ func _ready() -> void:
 		return
 	if args.has("preset"): Settings.temp = true; Settings.use_preset(int(args.preset))
 	for k in Settings.DEFS: if args.has("set-" + k): Settings.temp = true; Settings.v[k] = str_to_var(args["set-" + k]); Settings.apply()
+	if args.has("trailer") and not load("res://tools/trailer/shots.gd").can_instantiate(): get_tree().quit(1); return
+	if args.has("trailer"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "trailer"}, false); return
 	if args.has("bot"): Settings.temp = true
 	if args.get("bot", "") == "opening": Net.host({seed = int(args.get("seed", "5")), crew = 0, name = "bot"}, false); return
 	if args.has("shot"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "shot"}, false); return
@@ -31,11 +33,14 @@ func _on(m: String, d: Variant) -> void:
 	if m != "welcome": return
 	if menu: menu.queue_free(); menu = null
 	if world: world.queue_free()
+	var film = load("res://tools/trailer/shots.gd").new() if args.has("trailer") else null; if film: film.a = args; film.prepare(Net.sim)
+	if film: var q: Vector3 = d.pos; d = Net.sim.welcome(); d.you = 1; d.pos = q
 	if args.has("shot"): Director.prepare(args); for k in ["you", "pos"]: pass
 	if args.has("shot"): var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(); d.you = you; d.pos = p
 	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
 	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new() if load("res://tests/client_bot.gd").can_instantiate() else null; if bot == null: get_tree().quit(1); return
 	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)
+	if film: film.w = world; world.director = film; world.add_child(film); film.start()
 	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
 func _failed(t: String) -> void:
 	if world: world.queue_free(); world = null

@@ -26,4 +26,12 @@ Render scale with FSR 2.2, then shadows, volumetric haze, global illumination, s
 tools/shot.sh /tmp/out 960x540 hub factory
 ```
 
+For numbers to compare, the benchmark flies one lap over a full base with a battle in it:
+
+```bash
+tools/bench.sh 3 1920x1080 --set-rt 3
+```
+
+It prints average and 1 % low frame rate and the processor, graphics and simulation time. The first number is the graphics preset, 0 Potato to 4 Prophet.
+
 Frame rates on real graphics cards have not been measured yet. Script and simulation times above are from a 4-core cloud machine.

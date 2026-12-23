@@ -12,7 +12,7 @@ var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := f
 var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var vvy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _cam_y := 0.0; var _fov := 0.0; var lens := 1.0
 # building
 var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []
-var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var camera_owned := true
+var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var camera_owned := true; var puppet := false   ## puppet: a director poses the figure, no input or physics
 
 func _ready() -> void:
 	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts)
@@ -171,7 +171,7 @@ func enter(id: int, at: Vector2, yw: float) -> void:
 
 func tick(dt: float) -> void:
 	dt = minf(dt, 0.05)
-	if not dead:
+	if not dead and not puppet:
 		if vehicle: _drive(dt)
 		elif worm:
 			var e: Dictionary = w.ents.view.get(worm, {})

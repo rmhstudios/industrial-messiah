@@ -13,9 +13,12 @@ func _ready() -> void:
 	if args.has("server"):
 		Net.dedicated = true; var o := {crew = int(args.get("crew", "2")), name = args.get("name", "Dedicated")}; if args.has("load"): o.save = args.load
 		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); print("SERVER ", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed] if e == "" else e); if e != "": get_tree().quit(1)
+		if e == "" and args.has("rich"): Stage.rich(Net.sim)
 		return
 	if args.has("preset"): Settings.temp = true; Settings.use_preset(int(args.preset))
 	for k in Settings.DEFS: if args.has("set-" + k): Settings.temp = true; Settings.v[k] = str_to_var(args["set-" + k]); Settings.apply()
+	if args.has("bot"): Settings.temp = true
+	if args.get("bot", "") == "opening": Net.host({seed = int(args.get("seed", "5")), crew = 0, name = "bot"}, false); return
 	if args.has("shot"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "shot"}, false); return
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.join(args.join); return
 	_menu()
@@ -31,6 +34,8 @@ func _on(m: String, d: Variant) -> void:
 	if args.has("shot"): Director.prepare(args); for k in ["you", "pos"]: pass
 	if args.has("shot"): var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(); d.you = you; d.pos = p
 	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
+	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new() if load("res://tests/client_bot.gd").can_instantiate() else null; if bot == null: get_tree().quit(1); return
+	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)
 	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
 func _failed(t: String) -> void:
 	if world: world.queue_free(); world = null

@@ -94,14 +94,15 @@ func _apply_state(id: int, s: Array) -> void:
 func _emit(msg: String, data: Variant, peer := 0) -> void:
 	for id in (ready_peers if peer == 0 else {peer: true}):
 		if id == 1 and not dedicated: message.emit(msg, data)
-		elif ready_peers.has(id): _msg.rpc_id(id, msg, data)
+		elif ready_peers.has(id) and _alive(id): _msg.rpc_id(id, msg, data)
 @rpc("authority", "reliable") func _msg(msg: String, data: Variant) -> void:
 	if msg == "kick": stop(); failed.emit(data); return
 	message.emit(msg, data)
 @rpc("authority", "unreliable_ordered", "call_remote", 1) func _snap(b: PackedByteArray, n: int) -> void: var a: Array = bytes_to_var(b.decompress(n, FileAccess.COMPRESSION_ZSTD)); snapshot.emit(a[0], a[1])
 @rpc("authority", "unreliable_ordered", "call_remote", 2) func _belts(b: PackedByteArray, n: int) -> void: belts.emit(b.decompress(n, FileAccess.COMPRESSION_ZSTD))
+func _alive(id: int) -> bool: return multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(id)
 func _cast(f: Callable, b: PackedByteArray) -> void:
-	var c := b.compress(FileAccess.COMPRESSION_ZSTD); for id in ready_peers: if id != 1 or dedicated: f.call(id, c, b.size())
+	var c := b.compress(FileAccess.COMPRESSION_ZSTD); for id in ready_peers: if (id != 1 or dedicated) and _alive(id): f.call(id, c, b.size())
 
 func _process(dt: float) -> void:
 	if sim == null: return

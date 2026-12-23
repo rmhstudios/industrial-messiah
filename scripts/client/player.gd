@@ -58,7 +58,9 @@ func set_build(t: String) -> void:
 func _press() -> void:
 	if vehicle: dig = not dig; return
 	if build != "": drag = tile_at(cursor) if cursor.is_finite() else Vector2i(9999, 0); return
-	if removing: if target.has("b"): Net.send("remove", [target.b.id]); return
+	if removing:
+		if target.has("b"): Net.send("remove", [target.b.id])
+		return
 	lmb = true; lmb_t = 0.0
 func _release() -> void:
 	if build != "":
@@ -142,7 +144,9 @@ func _eggs(dt: float, walking: bool, kneel: bool) -> void:
 	if q.distance_to(L.monkey) < 5.0: Net.send("egg", ["egg_monkey"])
 	if q.distance_to(L.pyramid) < 4.0: Net.send("egg", ["egg_pyramid"])
 	if q.distance_to(L.peak) < 9.0 and (w.sky.clock < 0.02 or w.sky.clock > 0.98): Net.send("egg", ["egg_night"])
-	if q.distance_to(L.box) < 3.0 and key(KEY_E): box_t += dt; if box_t > 20.0: box_t = -1e9; Net.send("egg", ["egg_box"])
+	if q.distance_to(L.box) < 3.0 and key(KEY_E):
+		box_t += dt
+		if box_t > 20.0: box_t = -1e9; Net.send("egg", ["egg_box"])
 	elif box_t > 0.0: box_t = 0.0
 
 func _drive(dt: float) -> void:
@@ -169,7 +173,9 @@ func tick(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	if not dead:
 		if vehicle: _drive(dt)
-		elif worm: var e: Dictionary = w.ents.view.get(worm, {}); if not e.is_empty(): pos = w.ents.seat(e); body_yaw = e.yaw
+		elif worm:
+			var e: Dictionary = w.ents.view.get(worm, {})
+			if not e.is_empty(): pos = w.ents.seat(e); body_yaw = e.yaw
 		else: _physics(dt)
 	if camera_owned: _camera(dt)
 	_aim(); _send += dt
@@ -202,7 +208,9 @@ func _aim() -> void:
 	if vehicle or worm: return
 	var best := 9.0
 	for e in w.ents.view.values():
-		if e.kind in ["harvester", "thopter"] and e.driver == 0: var q: float = e.pos.distance_to(p2()) - 4.0; if q < 5.0 and q < best: best = q; target = {use = "enter", id = e.id, text = "Drive harvester" if e.kind == "harvester" else "Fly ornithopter"}
+		if e.kind in ["harvester", "thopter"] and e.driver == 0:
+			var q: float = e.pos.distance_to(p2()) - 4.0
+			if q < 5.0 and q < best: best = q; target = {use = "enter", id = e.id, text = "Drive harvester" if e.kind == "harvester" else "Fly ornithopter"}
 		elif e.kind == "worm" and e.state in ["circle", "ride"] and e.pos.distance_to(p2()) < 24.0 and w.st.get("techs", []).has("hooks"): target = {use = "mount", text = "Plant hooks and climb"}; return
 	if target: return
 	var b: Factory.B = null; for i in 14: var q := pos + Vector3.UP * 1.2 + d * i * 0.6; b = w.fac.at(Vector2i(floori(q.x * 0.5), floori(q.z * 0.5))); if b: break

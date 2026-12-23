@@ -1,0 +1,309 @@
+class_name Data
+extends RefCounted
+## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
+## numbers and fails the build if the campaign drops under 30 hours.
+
+const VERSION := "0.1.0"
+const RESERVE := 3800000.0        ## raw spice in the planet for a solo expedition
+const TILE := 2.0                ## metres per build tile
+const CELL := 8.0                ## metres per spice cell
+const WORLD := 2048.0            ## metres, square, centred on the hub
+const PLATEAU_R := 135.0         ## rock around the hub: worms cannot surface here
+const TICK := 0.1
+
+## Expedition size chosen when the world is created. More hands work faster, so the planet is
+## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
+const CREWS := [
+	{name = "Solo", players = 1, reserve = 1.0, cost = 1.0, raid = 1.0, fleet = 10},
+	{name = "Small crew (2-3)", players = 3, reserve = 1.75, cost = 1.9, raid = 1.5, fleet = 16},
+	{name = "Full crew (4-8)", players = 8, reserve = 2.6, cost = 3.8, raid = 2.4, fleet = 26},
+]
+
+## The guild ship only really wants spice: machine parts have shallow markets on purpose.
+## value = base market price. depth = units sold before the price has dropped by ~63 %.
+const ITEMS := {
+	raw_spice = {name = "Raw spice", value = 2.0, depth = 1500.0, color = Color("c8662a"), stack = 200},
+	ore_fe = {name = "Ferrite ore", value = 0.5, depth = 300.0, color = Color("7d5a4c"), stack = 200},
+	ore_cu = {name = "Copper ore", value = 0.5, depth = 300.0, color = Color("4f8a72"), stack = 200},
+	sand = {name = "Silica sand", value = 0.2, depth = 300.0, color = Color("d9b98a"), stack = 200},
+	water = {name = "Water", value = 0.8, depth = 300.0, color = Color("4aa3d8"), stack = 200},
+	plate = {name = "Ferrite plate", value = 2.5, depth = 160.0, color = Color("9aa0a8"), stack = 200},
+	wire = {name = "Copper wire", value = 1.8, depth = 160.0, color = Color("d98848"), stack = 200},
+	glass = {name = "Fused glass", value = 2.0, depth = 160.0, color = Color("bfe6e0"), stack = 200},
+	refined = {name = "Refined spice", value = 11.0, depth = 1400.0, color = Color("ff8a2b"), stack = 200},
+	residue = {name = "Spice residue", value = 0.3, depth = 300.0, color = Color("5a4336"), stack = 200},
+	fuel = {name = "Spice fuel", value = 3.0, depth = 200.0, color = Color("e0c040"), stack = 200},
+	gear = {name = "Gearset", value = 8.0, depth = 140.0, color = Color("8c8f94"), stack = 100},
+	circuit = {name = "Circuit", value = 14.0, depth = 140.0, color = Color("3f9a5a"), stack = 100},
+	steel = {name = "Duneforged steel", value = 11.0, depth = 140.0, color = Color("5f6b7a"), stack = 100},
+	canned = {name = "Canned spice", value = 30.0, depth = 1100.0, color = Color("e8a23c"), stack = 100},
+	feed = {name = "Worm feed", value = 4.0, depth = 200.0, color = Color("8a6d3b"), stack = 200},
+	motor = {name = "Motor", value = 46.0, depth = 80.0, color = Color("4d6e8f"), stack = 50},
+	frame = {name = "Heavy frame", value = 88.0, depth = 70.0, color = Color("6d7480"), stack = 50},
+	bile = {name = "Azure bile", value = 40.0, depth = 160.0, color = Color("2f6fe0"), stack = 100},
+	tooth = {name = "Worm tooth", value = 150.0, depth = 60.0, color = Color("efe6cf"), stack = 50},
+	core = {name = "Logic core", value = 190.0, depth = 90.0, color = Color("9b59d0"), stack = 50},
+	essence = {name = "Spice essence", value = 135.0, depth = 700.0, color = Color("ff5a1f"), stack = 50},
+	elixir = {name = "Prophet's elixir", value = 950.0, depth = 260.0, color = Color("38c6ff"), stack = 20},
+}
+
+## time in seconds for one craft at speed 1.
+const RECIPES := {
+	plate = {machine = "smelter", time = 2.0, input = {ore_fe = 2}, output = {plate = 1}},
+	wire = {machine = "smelter", time = 2.0, input = {ore_cu = 1}, output = {wire = 1}},
+	glass = {machine = "smelter", time = 3.0, input = {sand = 2}, output = {glass = 1}, tech = "glasswork"},
+	steel = {machine = "smelter", time = 4.0, input = {plate = 2, residue = 1}, output = {steel = 1}, tech = "steelwork"},
+	refined = {machine = "refinery", time = 2.0, input = {raw_spice = 3}, output = {refined = 1, residue = 1}},
+	fuel = {machine = "refinery", time = 3.0, input = {residue = 2, water = 1}, output = {fuel = 1}, tech = "fuel"},
+	feed = {machine = "refinery", time = 3.0, input = {residue = 2, water = 2}, output = {feed = 1}, tech = "worm_pens"},
+	essence = {machine = "refinery", time = 6.0, input = {refined = 4, bile = 1, glass = 1}, output = {essence = 1}, tech = "essence"},
+	elixir = {machine = "refinery", time = 15.0, input = {essence = 3, tooth = 1, core = 1}, output = {elixir = 1}, tech = "elixir"},
+	gear = {machine = "assembler", time = 3.0, input = {plate = 2}, output = {gear = 1}},
+	circuit = {machine = "assembler", time = 4.0, input = {wire = 3, glass = 1}, output = {circuit = 1}, tech = "electronics"},
+	canned = {machine = "assembler", time = 3.0, input = {refined = 2, plate = 1}, output = {canned = 1}, tech = "canning"},
+	motor = {machine = "assembler", time = 6.0, input = {gear = 2, wire = 4, steel = 1}, output = {motor = 1}, tech = "motors"},
+	frame = {machine = "assembler", time = 10.0, input = {steel = 4, gear = 3}, output = {frame = 1}, tech = "frames"},
+	core = {machine = "assembler", time = 12.0, input = {circuit = 5, refined = 3, motor = 1}, output = {core = 1}, tech = "logic"},
+	bile = {machine = "worm_pen", time = 6.0, input = {feed = 2}, output = {bile = 1}, tech = "worm_pens"},
+	tooth = {machine = "worm_pen", time = 24.0, input = {feed = 10, water = 4}, output = {tooth = 1}, tech = "worm_teeth"},
+}
+
+## kind drives behaviour in sim/factory.gd. power > 0 generates, < 0 draws (kW).
+const BUILDINGS := {
+	hub = {name = "Command hub", cat = "", size = 6, hp = 5000, power = 40, kind = "hub", cost = {}, desc = "Everything delivered here goes into shared company storage."},
+	belt1 = {name = "Conveyor", cat = "Logistics", size = 1, hp = 40, power = 0, kind = "belt", speed = 0.2, cost = {plate = 1}, desc = "120 items a minute."},
+	belt2 = {name = "Fast conveyor", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "belt", speed = 0.5, cost = {plate = 1, gear = 1}, tech = "fast_belts", desc = "300 items a minute."},
+	belt3 = {name = "Express conveyor", cat = "Logistics", size = 1, hp = 90, power = 0, kind = "belt", speed = 1.0, cost = {steel = 1, motor = 1}, tech = "express_belts", desc = "600 items a minute."},
+	splitter = {name = "Splitter", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "splitter", speed = 1.0, cost = {plate = 4}, desc = "Shares items evenly between up to three exits."},
+	sorter = {name = "Sorter", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "sorter", speed = 1.0, cost = {plate = 4, gear = 2}, tech = "sorting", desc = "Chosen item goes straight on. Everything else leaves by the sides."},
+	tunnel = {name = "Tunnel belt", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "tunnel", speed = 0.5, cost = {plate = 6, gear = 1}, tech = "sorting", desc = "Place two in a line, up to 6 tiles apart. Items pass underneath."},
+	crate = {name = "Buffer crate", cat = "Logistics", size = 2, hp = 200, power = 0, kind = "crate", cap = 400, cost = {plate = 20}, desc = "Holds 400 items and feeds them back out."},
+	port = {name = "Storage port", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "port", cost = {plate = 10, gear = 2}, desc = "Puts one chosen item from company storage onto belts."},
+	silo = {name = "Storage silo", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
+	pad = {name = "Harvester pad", cat = "Spice", size = 4, hp = 600, power = -5, kind = "pad", cap = 2000, cost = {plate = 40, gear = 8}, tech = "harvester", desc = "Harvesters unload here. Belts carry the spice away."},
+	derrick = {name = "Spice derrick", cat = "Spice", size = 2, hp = 300, power = -12, kind = "derrick", rate = 36.0, cost = {steel = 20, gear = 12, motor = 2}, tech = "derricks", place = "spice", desc = "Drains the spice under it, 36 a minute. Hums, and worms can hear it."},
+	dock = {name = "Carryall dock", cat = "Spice", size = 4, hp = 600, power = -20, kind = "dock", cost = {frame = 10, motor = 12, circuit = 20}, tech = "carryall", desc = "A carryall snatches up to 3 harvesters away from worms."},
+	miner = {name = "Ore miner", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 12}, place = "ore", desc = "60 ore a minute. Place it on an ore vein."},
+	sandpump = {name = "Silica pump", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 14, gear = 4}, tech = "glasswork", desc = "60 sand a minute, anywhere."},
+	windtrap = {name = "Wind trap", cat = "Production", size = 2, hp = 200, power = -3, kind = "miner", rate = 40.0, cost = {plate = 20, wire = 10}, tech = "windtraps", desc = "40 water a minute. Refills your suit when you stand close."},
+	smelter = {name = "Smelter", cat = "Production", size = 2, hp = 250, power = -6, kind = "crafter", cost = {plate = 16}, desc = "Plates, wire, glass, steel."},
+	assembler = {name = "Assembler", cat = "Production", size = 3, hp = 300, power = -10, kind = "crafter", cost = {plate = 30, wire = 10}, desc = "Gears, circuits, motors, canned spice and more."},
+	refinery = {name = "Refinery", cat = "Production", size = 3, hp = 350, power = -14, kind = "crafter", cost = {plate = 40, gear = 10, wire = 20}, tech = "refining", desc = "Refined spice, fuel, worm feed, essence, elixir."},
+	seller = {name = "Orbital lift", cat = "Trade", size = 4, hp = 800, power = -15, kind = "seller", cost = {plate = 60, gear = 20, wire = 40}, tech = "orbital", desc = "Sells everything belts bring it, at the market price."},
+	turbine = {name = "Wind turbine", cat = "Power", size = 2, hp = 150, power = 24, kind = "wind", cost = {plate = 16, wire = 8}, desc = "24 kW, more in a storm."},
+	solar = {name = "Solar array", cat = "Power", size = 2, hp = 120, power = 45, kind = "solar", cost = {glass = 20, circuit = 4, plate = 10}, tech = "solar", desc = "45 kW in full sun, nothing at night."},
+	generator = {name = "Fuel generator", cat = "Power", size = 2, hp = 300, power = 160, kind = "burner", burn = "fuel", burn_rate = 12.0, cost = {steel = 20, motor = 4, circuit = 6}, tech = "fuel", desc = "160 kW. Burns 12 spice fuel a minute."},
+	reactor = {name = "Spice reactor", cat = "Power", size = 4, hp = 900, power = 900, kind = "burner", burn = "canned", burn_rate = 6.0, cost = {frame = 30, core = 10, motor = 30}, tech = "reactor", desc = "900 kW. Burns 6 canned spice a minute."},
+	worm_pen = {name = "Worm pen", cat = "Worms", size = 6, hp = 900, power = -20, kind = "crafter", cost = {steel = 60, glass = 60, motor = 8}, tech = "worm_pens", place = "sand", desc = "Raises small worms for bile and teeth. A hungry worm breaks out."},
+	thumper = {name = "Thumper", cat = "Worms", size = 1, hp = 60, power = 0, kind = "thumper", cost = {plate = 10, gear = 4}, tech = "thumpers", desc = "Calls worms here instead of your harvesters. Lasts 3 minutes per wind."},
+	wall = {name = "Bulwark", cat = "Defence", size = 1, hp = 500, power = 0, kind = "wall", cost = {plate = 8}, desc = "Raiders have to cut through it."},
+	turret = {name = "Dart turret", cat = "Defence", size = 1, hp = 250, power = -5, kind = "turret", range = 26.0, dps = 14.0, cost = {plate = 20, gear = 8, wire = 10}, tech = "turrets", desc = "Shoots raiders. Shields stop half the damage."},
+	harpoon = {name = "Harpoon battery", cat = "Defence", size = 2, hp = 500, power = -15, kind = "harpoon", range = 70.0, dps = 45.0, cost = {steel = 30, motor = 6, frame = 4}, tech = "harpoons", desc = "The only turret that hurts a full grown worm."},
+	repair = {name = "Repair tower", cat = "Defence", size = 1, hp = 200, power = -8, kind = "repair", range = 24.0, cost = {steel = 10, circuit = 6, motor = 2}, tech = "repair", desc = "Mends buildings and harvesters nearby."},
+	barracks = {name = "Sandsworn barracks", cat = "Defence", size = 3, hp = 600, power = -5, kind = "barracks", guards = 3, cost = {plate = 80, steel = 20, canned = 20}, tech = "barracks", desc = "Three sword-sworn guards defend the base."},
+	catapult = {name = "Pilgrim catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Launches people across the desert. Aim it well."},
+	shrine = {name = "Pilgrim shrine", cat = "Faith", size = 3, hp = 500, power = 0, kind = "shrine", cost = {glass = 40, canned = 30, steel = 20}, tech = "shrines", desc = "Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %)."},
+	statue = {name = "Colossus of the Messiah", cat = "Faith", size = 6, hp = 3000, power = 0, kind = "statue", cost = {frame = 200, core = 60, elixir = 20, glass = 1000}, tech = "colossus", desc = "Subtle. Tasteful. Ninety feet tall."},
+}
+const CATS := ["Logistics", "Production", "Spice", "Power", "Trade", "Worms", "Defence", "Faith"]
+
+## The campaign's spine. pct = share of the planet's spice extracted.
+const PROPHECIES := [
+	{pct = 0.0, title = "Offworlder", text = "Nobody knows your name. The sand does not care."},
+	{pct = 0.0002, title = "Sifter", text = "You have learned what the desert is worth."},
+	{pct = 0.001, title = "Prospector", text = "The guild has opened an account for you. With interest."},
+	{pct = 0.003, title = "Crawler Boss", text = "The houses have noticed the dust you raise."},
+	{pct = 0.0052, title = "Spice Merchant", text = "First Erg runs thin. The desert has more."},
+	{pct = 0.0125, title = "Foreman of the Erg", text = "They sing about your conveyor belts. Badly."},
+	{pct = 0.033, title = "Worm Keeper", text = "You feed what others flee."},
+	{pct = 0.062, title = "Baron of Belts", text = "Four houses have sworn to stop you. That is flattering."},
+	{pct = 0.105, title = "Sandsworn", text = "The desert people call you one of their own."},
+	{pct = 0.165, title = "Voice of the Dunes", text = "Pilgrims come. They ask about the smelters."},
+	{pct = 0.24, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
+	{pct = 0.33, title = "Breaker of Houses", text = "They send champions now."},
+	{pct = 0.44, title = "Rider of Storms", text = "Half the planet is in cans."},
+	{pct = 0.57, title = "The Awaited", text = "The old worm stirs under the Deep Desert."},
+	{pct = 0.71, title = "Shadow of the Messiah", text = "Your shadow falls on every dune."},
+	{pct = 0.86, title = "The Last Harvest", text = "All houses. All worms. One final field."},
+	{pct = 1.0, title = "Lissan al-Gaib", text = "Not one grain is left. As it was written."},
+]
+
+## share must sum to 1. ang in degrees, dist and r in metres. level = prophecy needed for the charter.
+const ERGS := [
+	{name = "First Erg", ang = 90, dist = 235, r = 78, share = 0.03, level = 0, charter = 0},
+	{name = "Rust Basin", ang = 205, dist = 285, r = 95, share = 0.05, level = 3, charter = 8000},
+	{name = "Singing Dunes", ang = 325, dist = 330, r = 110, share = 0.08, level = 5, charter = 30000},
+	{name = "Glass Flats", ang = 30, dist = 480, r = 125, share = 0.11, level = 7, charter = 70000},
+	{name = "Widow's Sea", ang = 150, dist = 560, r = 140, share = 0.15, level = 8, charter = 180000},
+	{name = "Bone Trench", ang = 265, dist = 620, r = 150, share = 0.17, level = 10, charter = 420000},
+	{name = "Red Cathedral", ang = 350, dist = 740, r = 160, share = 0.19, level = 11, charter = 800000},
+	{name = "Deep Desert", ang = 100, dist = 790, r = 180, share = 0.22, level = 13, charter = 1400000},
+]
+
+## Research. level = prophecy rank needed, cost in Solars, items from company storage.
+const TECHS := {
+	harvester = {name = "Spice harvester", level = 1, cost = 150, items = {plate = 40, gear = 10}, desc = "Drive a 40 tonne crawler. Buy one at the hub, then build a pad."},
+	refining = {name = "Refining", level = 2, cost = 1500, items = {plate = 60, wire = 40}, desc = "Refined spice sells for far more than sand with ambitions."},
+	thumpers = {name = "Thumpers", level = 2, cost = 900, items = {gear = 20}, desc = "Rhythm attracts worms. Use that."},
+	orbital = {name = "Orbital lift", level = 2, cost = 3500, items = {plate = 120, gear = 40}, desc = "Automatic sales."},
+	fast_belts = {name = "Fast conveyors", level = 3, cost = 6500, items = {gear = 80}, desc = "300 items a minute."},
+	sorting = {name = "Sorters and tunnels", level = 3, cost = 4500, items = {gear = 60, plate = 100}, desc = "Untangle the spaghetti."},
+	turrets = {name = "Dart turrets", level = 3, cost = 5000, items = {gear = 50, wire = 60}, desc = "The houses are coming."},
+	blade2 = {name = "Tempered blade", level = 3, cost = 3500, items = {plate = 80}, desc = "+50 % sword damage."},
+	glasswork = {name = "Glasswork", level = 3, cost = 4000, items = {plate = 100}, desc = "Silica pumps and glass."},
+	windtraps = {name = "Wind traps", level = 3, cost = 4500, items = {plate = 80, wire = 60}, desc = "Pull water from the air."},
+	silos = {name = "Storage silos", level = 3, cost = 3000, items = {plate = 120}, desc = "More room at the hub."},
+	canning = {name = "Canning", level = 4, cost = 12000, items = {refined = 150, plate = 200}, desc = "Canned spice: the export standard."},
+	steelwork = {name = "Duneforged steel", level = 4, cost = 14000, items = {plate = 300, residue = 200}, desc = "Residue has a use after all."},
+	electronics = {name = "Electronics", level = 4, cost = 18000, items = {wire = 300, glass = 150}, desc = "Circuits."},
+	autopilot = {name = "Harvester autopilot", level = 4, cost = 24000, items = {circuit = 40, gear = 120}, desc = "Harvesters drive themselves between field and pad."},
+	motors = {name = "Motors", level = 5, cost = 30000, items = {steel = 150, wire = 400}, desc = "Things that spin."},
+	fuel = {name = "Spice fuel", level = 5, cost = 34000, items = {residue = 600, water = 300}, desc = "Fuel generators."},
+	shield = {name = "Body shield", level = 5, cost = 26000, items = {circuit = 80, glass = 80}, desc = "Stops fast attacks. Drives worms mad on open sand."},
+	solar = {name = "Solar arrays", level = 5, cost = 28000, items = {glass = 200, circuit = 50}, desc = "The one thing this planet has plenty of."},
+	catapult = {name = "Pilgrim catapult", level = 5, cost = 12000, items = {gear = 100}, desc = "Public transport."},
+	hooks = {name = "Worm hooks", level = 6, cost = 36000, items = {steel = 100, gear = 100}, desc = "Ride a surfaced worm."},
+	worm_pens = {name = "Worm pens", level = 6, cost = 38000, items = {steel = 250, glass = 250, motor = 30}, desc = "Farm worms for azure bile."},
+	derricks = {name = "Spice derricks", level = 6, cost = 45000, items = {steel = 300, motor = 50}, desc = "Fixed drills that never stop."},
+	harvester2 = {name = "Harvester Mk2", level = 6, cost = 40000, items = {motor = 60, steel = 200}, desc = "All harvesters dig 60 % faster and hold twice as much."},
+	barracks = {name = "Sandsworn guards", level = 7, cost = 56000, items = {steel = 200, canned = 300}, desc = "Swords for hire."},
+	frames = {name = "Heavy frames", level = 7, cost = 76000, items = {steel = 600, gear = 400}, desc = "The bones of big machines."},
+	essence = {name = "Spice essence", level = 7, cost = 100000, items = {refined = 1500, bile = 150}, desc = "What navigators dream of."},
+	thopter = {name = "Ornithopter", level = 7, cost = 72000, items = {motor = 60, frame = 15}, desc = "Flap over your problems."},
+	repair = {name = "Repair towers", level = 7, cost = 64000, items = {circuit = 200, motor = 40}, desc = "Self-mending bases."},
+	carryall = {name = "Carryall", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Harvesters stop getting eaten."},
+	harpoons = {name = "Harpoon batteries", level = 8, cost = 110000, items = {frame = 40, motor = 80}, desc = "Fight back against rogue worms."},
+	shrines = {name = "Pilgrim shrines", level = 9, cost = 180000, items = {glass = 1000, canned = 800}, desc = "Faith makes machines run faster. Do not ask how."},
+	express_belts = {name = "Express conveyors", level = 9, cost = 230000, items = {motor = 300, steel = 800}, desc = "600 items a minute."},
+	blade3 = {name = "Toothblade", level = 9, cost = 150000, items = {steel = 400, bile = 300}, desc = "A sword made of worm. Double damage."},
+	worm_teeth = {name = "Worm dentistry", level = 9, cost = 270000, items = {bile = 600, frame = 100}, desc = "Harvest teeth from penned worms. Gently."},
+	logic = {name = "Logic cores", level = 10, cost = 270000, items = {circuit = 1500, motor = 400}, desc = "A machine that thinks. Tell no one."},
+	harvester3 = {name = "Harvester Mk3", level = 10, cost = 380000, items = {frame = 300, core = 40}, desc = "Twice the digging rate of Mk2. Enormous hoppers."},
+	elixir = {name = "Prophet's elixir", level = 11, cost = 680000, items = {essence = 800, tooth = 60, core = 100}, desc = "One sip and you see every timeline. Mostly conveyor belts."},
+	reactor = {name = "Spice reactor", level = 11, cost = 540000, items = {frame = 400, core = 120}, desc = "900 kW of questionable physics."},
+	deep_drill = {name = "Deep drilling", level = 12, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Derricks work three times faster."},
+	colossus = {name = "The Colossus", level = 14, cost = 2400000, items = {elixir = 60, frame = 800}, desc = "They asked for a statue. You asked for a bigger one."},
+}
+
+const HARVESTER_COST := {plate = 60, gear = 25}
+const HARVESTER_PRICE := 200.0
+const HARVESTER_GROWTH := 2.1     ## each extra harvester costs this much more Solars
+const HARVESTER := [{rate = 3.2, cap = 300.0}, {rate = 5.1, cap = 600.0}, {rate = 10.2, cap = 1400.0}]
+const HAND_RATE := 0.75            ## raw spice a second with the hand sifter
+const HAND_ORE := 0.9
+const BUYABLE := ["plate", "wire", "gear", "glass"]   ## hub sells these at BUY_MARKUP x value, so nobody can get stuck
+const BUY_MARKUP := 4.0
+const PACK := 120                  ## items a person can carry
+const HUB_CAP := 1500.0
+const SILO_CAP := 1500.0
+const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by ~63 %
+
+## Original great houses. comp = raid mix weights.
+const HOUSES := [
+	{name = "House Vharrow", color = Color("8f1d1d"), motto = "Weight is truth.", wants = ["refined", "canned", "steel"], comp = {raider = 6, gunner = 1, champion = 2}},
+	{name = "House Ostrakine", color = Color("2c5aa0"), motto = "Silence, then steel.", wants = ["glass", "circuit", "core"], comp = {raider = 3, duelist = 4, saboteur = 1}},
+	{name = "House Merisandt", color = Color("c9a227"), motto = "Everything has a price.", wants = ["canned", "essence", "elixir"], comp = {raider = 3, gunner = 5}},
+	{name = "House Tolvane", color = Color("3d7a3a"), motto = "The roots break the stone.", wants = ["water", "bile", "motor"], comp = {raider = 3, saboteur = 5, duelist = 1}},
+]
+## shield: fast attacks bounce off, slow heavy attacks get through.
+const ENEMIES := {
+	raider = {name = "Raider", hp = 60.0, dmg = 11.0, speed = 4.6, range = 2.4, wind = 0.55, cd = 1.5, shield = false, cost = 1.0},
+	duelist = {name = "Shield duelist", hp = 85.0, dmg = 16.0, speed = 4.2, range = 2.6, wind = 0.6, cd = 1.7, shield = true, cost = 2.0},
+	gunner = {name = "Dart gunner", hp = 45.0, dmg = 8.0, speed = 4.0, range = 22.0, wind = 0.8, cd = 2.2, shield = false, cost = 1.6},
+	saboteur = {name = "Saboteur", hp = 50.0, dmg = 90.0, speed = 6.0, range = 2.6, wind = 1.6, cd = 3.0, shield = false, cost = 1.8},
+	champion = {name = "House champion", hp = 420.0, dmg = 30.0, speed = 3.6, range = 3.2, wind = 0.9, cd = 2.0, shield = true, cost = 6.0},
+}
+const PLAYER_HP := 100.0
+const LIGHT_DMG := 18.0
+const HEAVY_DMG := 42.0
+const WORM_HP := 900.0
+
+static func ach() -> Dictionary: return ACHIEVEMENTS
+const ACHIEVEMENTS := {
+	first_grain = {name = "It Gets Everywhere", desc = "Sift your first spice."},
+	first_plate = {name = "Man of Steel", desc = "Technically it is ferrite."},
+	first_belt = {name = "The Factory Must Grow", desc = "Place a conveyor."},
+	belts_500 = {name = "Pasta Night", desc = "Have 500 conveyors running."},
+	first_sale = {name = "Capitalism Finds a Way", desc = "Sell something."},
+	one_grain = {name = "Priced to Move", desc = "Sell exactly one unit of raw spice."},
+	million = {name = "Solar Powered", desc = "Hold 1,000,000 Solars."},
+	first_harvester = {name = "Heavy Machinery Licence", desc = "Drive a harvester."},
+	full_hopper = {name = "Topped Off", desc = "Fill a hopper to the brim by hand."},
+	eaten = {name = "Business Expense", desc = "Lose a harvester to a worm."},
+	close_call = {name = "Not Today", desc = "Get a harvester to rock with a worm right behind."},
+	autopilot = {name = "Look, No Hands", desc = "Put a harvester on autopilot."},
+	fleet = {name = "Convoy", desc = "Run 10 harvesters at once."},
+	first_kill = {name = "First Blood, Second Shift", desc = "Defeat a raider."},
+	slow_blade = {name = "The Slow Blade", desc = "Break through a shield with a heavy attack."},
+	parry = {name = "En Garde, Supply Chain", desc = "Parry an attack."},
+	parry_10 = {name = "Untouchable", desc = "Parry 10 attacks without being hit."},
+	champion = {name = "Regime Change", desc = "Defeat a house champion."},
+	raid_clean = {name = "Not a Scratch", desc = "Win a raid without losing a building."},
+	raids_25 = {name = "They Never Learn", desc = "Win 25 raids."},
+	worm_seen = {name = "Bless the Maker", desc = "See a worm surface. Survive."},
+	worm_ride = {name = "Public Transit", desc = "Ride a sandworm."},
+	worm_ride_far = {name = "Frequent Rider", desc = "Ride a worm for 2 kilometres."},
+	worm_kill = {name = "Worm Burger", desc = "Bring down a rogue worm."},
+	worm_pen = {name = "Domesticated, Sort Of", desc = "Raise worms in a pen."},
+	worm_escape = {name = "Free-Range", desc = "Let a hungry worm break out."},
+	catapult = {name = "Assisted Migration", desc = "Get launched by a catapult."},
+	catapult_far = {name = "Lawn Dart", desc = "Fly more than 150 metres."},
+	thopter = {name = "Flap Flap", desc = "Fly an ornithopter."},
+	pilgrims = {name = "Cult Following", desc = "House 50 pilgrims."},
+	half = {name = "Glass Half Empty", desc = "Extract half the planet."},
+	statue = {name = "Humble", desc = "Build the Colossus."},
+	messiah = {name = "Lissan al-Gaib", desc = "Extract every last grain."},
+	ng_plus = {name = "Not My First Planet", desc = "Begin a second planet."},
+	eight = {name = "Full Crew", desc = "Play with 8 people at once."},
+	clock_30 = {name = "Shift Lead", desc = "Work the same planet for 30 hours."},
+	egg_rhythm = {name = "Without Rhythm", desc = "Sandwalk for a full minute. The worms are confused.", secret = true},
+	egg_duck = {name = "The Duke of Ducks", desc = "Kneel before true nobility.", secret = true},
+	egg_pyramid = {name = "So That's How", desc = "Find the tiny pyramid. 23,426 bricks. Somebody counted.", secret = true},
+	egg_box = {name = "What's in the Box?", desc = "Keep your hand in the box for 20 seconds.", secret = true},
+	egg_monkey = {name = "Default Deity", desc = "Find the shrine to the first model.", secret = true},
+	egg_ghola = {name = "Again?", desc = "Die 10 times. Get back to work.", secret = true},
+	egg_code = {name = "Up Up Down Down", desc = "Some rituals are older than the desert.", secret = true},
+	egg_name = {name = "A Familiar Name", desc = "Arrive with a name the desert remembers.", secret = true},
+	egg_night = {name = "Moonlighting", desc = "Stand on the highest rock at midnight.", secret = true},
+}
+
+## First-hour guidance. check = key evaluated in sim/progress.
+const OBJECTIVES := [
+	{id = "sift", text = "Walk into the orange sand and hold LEFT MOUSE to sift spice", goal = 40},
+	{id = "deposit", text = "Return to the command hub and press E to unload", goal = 1},
+	{id = "ore", text = "Hold LEFT MOUSE on ferrite ore veins near the hub", goal = 60},
+	{id = "sell", text = "Open the market at the hub (P) and sell your spice", goal = 1},
+	{id = "miner", text = "Press B and place an ore miner on a ferrite vein", goal = 1},
+	{id = "smelter", text = "Build a smelter and connect it with conveyors", goal = 1},
+	{id = "feed_hub", text = "Run a conveyor of plates into the hub", goal = 20},
+	{id = "power", text = "Build a wind turbine. Machines slow down without power", goal = 1},
+	{id = "gear", text = "Build an assembler set to gearsets", goal = 1},
+	{id = "tech_harvester", text = "Research the spice harvester (T)", goal = 1},
+	{id = "harvester", text = "Buy a harvester at the hub and drive it (E)", goal = 1},
+	{id = "pad", text = "Build a harvester pad and unload 300 spice", goal = 300},
+	{id = "refine", text = "Research refining and refine 50 spice", goal = 50},
+	{id = "lift", text = "Automate sales with an orbital lift", goal = 1},
+	{id = "raid", text = "Survive your first raid. Shields only stop fast swings: hold for a slow one", goal = 1},
+	{id = "auto", text = "Put a harvester on autopilot", goal = 1},
+	{id = "messiah", text = "Extract all the spice on the planet", goal = 1},
+]
+
+static func erg_center(i: int) -> Vector2:
+	var e: Dictionary = ERGS[i]
+	return Vector2.from_angle(deg_to_rad(e.ang)) * float(e.dist)
+
+static func harvester_price(owned: int, crew: int) -> float:
+	return HARVESTER_PRICE * pow(HARVESTER_GROWTH, owned * 10.0 / float(CREWS[crew].fleet))
+
+static func recipes_for(machine: String) -> Array:
+	var r := []
+	for k in RECIPES:
+		if RECIPES[k].machine == machine: r.append(k)
+	return r
+
+static func fmt(n: float) -> String:
+	var s := str(int(round(absf(n)))); var o := ""
+	for i in s.length():
+		if i > 0 and (s.length() - i) % 3 == 0: o += ","
+		o += s[i]
+	return ("-" if n < 0 else "") + o

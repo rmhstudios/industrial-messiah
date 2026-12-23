@@ -1,0 +1,190 @@
+extends SceneTree
+## Plays a whole campaign against scripts/data.gd with a greedy but human-paced bot, one minute at
+## a time. godot --headless --path . -s tests/balance_sim.gd -- [crew 0-2] [--verbose]
+## It is a model, not a playtest: it knows build times, travel, breaks for raids and imperfect play.
+
+const PLACE_MIN := 1.1       ## minutes of one person's time per machine incl. belts, power, walking
+const FOCUS := 0.62           ## share of time spent building; the rest is raids, worms, looking at sunsets
+const MIN_HOURS := 30.0
+const MAX_HOURS := 75.0
+
+var crew := 0; var n := 1.0; var cm := 1.0
+var st := {}; var credits := 0.0; var glut := {}; var techs := {}; var level := 0; var claims := []; var left := []
+var mach := {}; var harv := 0; var derr := 0; var gen := {}; var silos := 0; var shrines := 0; var labour := 0.0; var t := 0; var ext := 0.0; var reserve := 0.0
+var log := []; var verbose := false; var rank_t := {}; var earned := 0.0; var made := {}; var last_buy := 0; var worst_gap := 0; var gap_at := ""
+
+func _init() -> void:
+	var a := OS.get_cmdline_user_args(); verbose = "--verbose" in a
+	for x in a: if x.is_valid_int(): crew = int(x)
+	var c: Dictionary = Data.CREWS[crew]; n = c.players; cm = c.cost; reserve = Data.RESERVE * c.reserve
+	st = {plate = 60.0, gear = 10.0}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
+	while ext < reserve - 1.0 and t < 60 * 150: _minute(); t += 1
+	var h := t / 60.0
+	print("%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s)" % [c.name, h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at])
+	var s := "  ranks:"
+	for i in range(1, Data.PROPHECIES.size()): s += " %d@%.1fh" % [i, rank_t.get(i, 999.0)]
+	print(s); if verbose: for l in log: print("   ", l)
+	var good: bool = h >= MIN_HOURS and h <= MAX_HOURS and rank_t.get(1, 99) < 0.5 and rank_t.get(3, 99) < 4.0 and worst_gap <= 240
+	print("  BALANCE ", "OK" if good else "FAIL"); quit(0 if good else 1)
+
+func _sum(d: Dictionary) -> int:
+	var r := 0
+	for k in d: r += d[k]
+	return r
+func _short() -> String:
+	var r := ""
+	for k in st: r += "%s:%d " % [k, st[k]]
+	return r
+func say(s: String) -> void: log.append("%6.2fh  L%d  $%s  %s" % [t / 60.0, level, Data.fmt(credits), s])
+func unlock(s: String) -> void:
+	if t - last_buy > worst_gap and level < 14: worst_gap = t - last_buy; gap_at = "before %s at %.1fh" % [s, t / 60.0]
+	last_buy = t; say(s)
+func cap() -> float: return (Data.HUB_CAP + silos * Data.SILO_CAP) * maxf(1.0, cm)
+func add(k: String, v: float) -> float: var q := minf(v, cap() - st.get(k, 0.0)); st[k] = st.get(k, 0.0) + q; made[k] = made.get(k, 0.0) + q; return q
+func has(k: String, v: float) -> bool: return st.get(k, 0.0) >= v
+func afford(items: Dictionary, money := 0.0, keep := {}) -> bool:
+	if credits < money: return false
+	for k in items: if st.get(k, 0.0) < items[k] + keep.get(k, 0): return false
+	return true
+func pay(items: Dictionary, money := 0.0) -> void:
+	credits -= money
+	for k in items: st[k] -= items[k]
+func sell(k: String, q: float) -> void:
+	if q <= 0.0: return
+	var d: float = Data.ITEMS[k].depth * cm; var g: float = glut.get(k, 0.0)
+	var v: float = Data.ITEMS[k].value * d * (exp(-g / d) - exp(-(g + q) / d)); credits += v; earned += v; glut[k] = g + q; st[k] -= q
+
+func extract(want: float) -> float:
+	var got := 0.0
+	for e in left.size():
+		if claims[e] and left[e] > 0.0:
+			# thin fields are slower to work
+			var q := minf(want - got, left[e] * 0.12 + 5.0); left[e] = maxf(0.0, left[e] - q); if left[e] < reserve * Data.ERGS[e].share * 0.012: got += left[e]; left[e] = 0.0
+			got += q; if got >= want - 0.01: break
+	ext += got; return got
+
+func rate() -> float:
+	var hv: Dictionary = Data.HARVESTER[2 if techs.has("harvester3") else (1 if techs.has("harvester2") else 0)]
+	var run: float = harv if techs.has("autopilot") else minf(harv, n) * 0.5 * 0.75 / 0.5   # driving is hands-on, but wastes no time
+	var duty := 0.5 * (1.0 if techs.has("carryall") else 0.85)
+	var hand := Data.HAND_RATE * 60.0 * n * (0.45 if harv == 0 else 0.04)
+	return hand + run * hv.rate * 60.0 * duty + derr * 36.0 * (3.0 if techs.has("deep_drill") else 1.0) * 0.9 * minf(1.0, sat)
+
+var sat := 1.0; var util := {}; var starved := {}
+func _minute() -> void:
+	for k in glut: glut[k] *= exp(-60.0 / Data.MARKET_RECOVERY)
+	var room: float = cap() * 1.5 - st.get("raw_spice", 0.0); var got := extract(minf(rate(), maxf(room, 0.0))); st["raw_spice"] = st.get("raw_spice", 0.0) + got
+	if mach.get("ore_fe", 0) == 0: add("ore_fe", 22.0 * n)
+	# power
+	var g: float = 40.0 + gen.get("turbine", 0) * 24.0 + gen.get("solar", 0) * 22.0; var d := derr * 12.0 + harv * 2.0
+	for r in mach: d += mach[r] * -float(Data.BUILDINGS[{"ore_fe": "miner", "ore_cu": "miner", "sand": "sandpump", "water": "windtrap"}.get(r, Data.RECIPES[r].machine if Data.RECIPES.has(r) else "miner")].power)
+	for q in [["generator", "fuel", 12.0, 160.0], ["reactor", "canned", 6.0, 900.0]]:
+		var u: float = minf(gen.get(q[0], 0), st.get(q[1], 0.0) / q[2]); g += u * q[3]; st[q[1]] = st.get(q[1], 0.0) - u * q[2] * clampf(d / maxf(g, 1.0), 0.2, 1.0)
+	sat = clampf(g / maxf(d, 1.0), 0.12, 1.0); var boost := sat * (1.0 + minf(0.5, shrines * 0.05)) * 0.85
+	for r in ["ore_fe", "ore_cu", "sand", "water"]: add(r, mach.get(r, 0) * {"ore_fe": 60.0, "ore_cu": 60.0, "sand": 60.0, "water": 40.0}[r] * boost)
+	starved = {}
+	var protect := {}   # things the current goal is short of, and what they are made from
+	for k in keep:
+		if st.get(k, 0.0) < keep[k]:
+			protect[k] = keep[k]
+			if Data.RECIPES.has(k): for i in Data.RECIPES[k].input: if i in ["residue", "steel", "refined", "bile", "circuit", "gear", "motor"]: protect[i] = maxf(protect.get(i, 0.0), 1.0)
+	for r in ["ore_fe", "ore_cu", "sand", "water"]: util[r] = 1.0
+	for r in Data.RECIPES:
+		var m: int = mach.get(r, 0); if m == 0: util[r] = 1.0; continue
+		var rc: Dictionary = Data.RECIPES[r]; var q: float = m * 60.0 / rc.time * boost; var want := q
+		for k in rc.input:
+			var a: float = maxf(0.0, st.get(k, 0.0) - (150.0 if k in ["plate", "wire", "gear", "steel", "glass", "circuit"] and r != "gear" else 0.0)) / rc.input[k]   # keep parts back for building
+			if a < want * 0.9: starved[k] = maxf(starved.get(k, 0.0), 1.0 - a / want)
+			q = minf(q, a)
+		for k in rc.input: if protect.has(k) and not protect.has(r) and k != r: q = minf(q, maxf(0.0, st.get(k, 0.0) - protect[k] * 1.05) / rc.input[k])
+		util[r] = q / want
+		for k in rc.output: if k != "residue": q = minf(q, cap() * (1.0 if not rc.input.has("residue") or st.get("residue", 0.0) > cap() * 0.2 else maxf(0.25, keep.get(r, 0) * 1.2 / cap())) - st.get(k, 0.0))
+		q = maxf(q, 0.0)
+		for k in rc.input: st[k] -= q * rc.input[k]
+		for k in rc.output: add(k, q * rc.output[k])
+	if verbose and t % 60 == 0: say("GOAL %s $%.0f boost %.2f starved %s util %s" % [keep, keep_money, boost, starved, util]); say("raw/min %.0f sat %.2f mach %s gen %s st %s" % [rate(), sat, mach, gen, _short()])
+	labour = minf(labour + n * pow(n, -0.15) * FOCUS, 12.0 * n)
+	_goals(); _expand(); _market()
+	var f := ext / reserve
+	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct - 0.000001: level += 1; rank_t[level] = t / 60.0; unlock("RANK " + Data.PROPHECIES[level].title)
+	# contracts and raid salvage
+	if t % 25 == 0 and level >= 3: var b := (3.0 + level * 1.7) * (18.0 + level * level * 14.0) * 0.8 * lerpf(1.0, cm, 0.5); credits += b; earned += b
+
+var keep := {}; var keep_money := 0.0
+func _goals() -> void:
+	keep = {}; keep_money = 0.0
+	for e in claims.size():
+		if not claims[e] and level >= Data.ERGS[e].level:
+			var avail := 0.0
+			for i in left.size(): if claims[i]: avail += left[i]
+			var c: float = Data.ERGS[e].charter * cm
+			if credits >= c: credits -= c; claims[e] = true; unlock("charter " + Data.ERGS[e].name)
+			elif avail < reserve * 0.05: keep_money = c; return
+			break
+	# buy the first affordable tech from cheapest to dearest, save up for the cheapest one that is not
+	var ids := []
+	for id in Data.TECHS: if not techs.has(id) and level >= Data.TECHS[id].level: ids.append(id)
+	ids.sort_custom(func(x, y): return _weight(x) < _weight(y))
+	for id in ids:
+		var it := {}
+		for k in Data.TECHS[id].items: it[k] = ceil(Data.TECHS[id].items[k] * lerpf(1.0, cm, 0.6))
+		if afford(it, Data.TECHS[id].cost * cm): pay(it, Data.TECHS[id].cost * cm); techs[id] = true; unlock("tech " + id); return
+		if keep.is_empty(): keep = it; keep_money = Data.TECHS[id].cost * cm
+		else: for k in it: if not keep.has(k): keep[k] = it[k]
+func _weight(id: String) -> float: return Data.TECHS[id].cost * (1.6 if id in ["blade2", "blade3", "catapult", "hooks", "thopter", "shield", "barracks", "repair", "harpoons"] else 1.0)
+
+func ok_tech(id: String) -> bool: return id == "" or techs.has(id)
+func build(type: String, key: String, into: Dictionary) -> bool:
+	var def: Dictionary = Data.BUILDINGS[type]; if def.has("tech") and not techs.has(def.tech): return false
+	var it: Dictionary = def.cost.duplicate(); it["plate"] = it.get("plate", 0) + 6
+	if labour < PLACE_MIN: return false
+	if not afford(it) and techs.is_empty(): # early on people top up at the hub
+		for k in it: 
+			var miss: float = it[k] - st.get(k, 0.0); var c: float = Data.ITEMS[k].value * Data.BUY_MARKUP * miss
+			if miss > 0.0 and k in Data.BUYABLE and credits - c > 0.0: credits -= c; st[k] = it[k]
+	if not afford(it): return false
+	pay(it); labour -= PLACE_MIN; into[key] = into.get(key, 0) + 1; return true
+func machine_of(r: String) -> String: return {"ore_fe": "miner", "ore_cu": "miner", "sand": "sandpump", "water": "windtrap"}.get(r, Data.RECIPES[r].machine if Data.RECIPES.has(r) else "")
+
+func _expand() -> void:
+	for step in 6:
+		if labour < PLACE_MIN: return
+		if techs.has("harvester") and harv < int(Data.CREWS[crew].fleet) and (harv < n or techs.has("autopilot")) and st.get("raw_spice", 0.0) < cap() * 0.7:
+			var c := Data.harvester_price(harv, crew) * cm; var it := Data.HARVESTER_COST.duplicate(); it.plate += 50; it.gear += 10
+			if c < maxf(400.0 * cm, credits * 0.5) and afford(it, c): pay(it, c); harv += 1; labour -= PLACE_MIN * 2.0; say("harvester %d" % harv); continue
+		if sat < 0.95:
+			if techs.has("reactor") and build("reactor", "reactor", gen): continue
+			if techs.has("fuel") and st.get("fuel", 0.0) > 60.0 and build("generator", "generator", gen): continue
+			if techs.has("solar") and st.get("glass", 0.0) > 100 and st.get("circuit", 0.0) > 30 and build("solar", "solar", gen): continue
+			if build("turbine", "turbine", gen): continue
+		var want := ""; var worst := 1e9
+		for r in ["ore_fe", "ore_cu", "sand", "water"] + Data.RECIPES.keys():
+			var tech: String = Data.RECIPES[r].get("tech", "") if Data.RECIPES.has(r) else {"sand": "glasswork", "water": "windtraps"}.get(r, ""); if tech != "" and not techs.has(tech): continue
+			var d: Dictionary = Data.BUILDINGS[machine_of(r)]; if d.has("tech") and not techs.has(d.tech): continue
+			var m: int = mach.get(r, 0); var full: float = st.get(r, 0.0) / cap(); var fed := 1.0
+			if Data.RECIPES.has(r): for k in Data.RECIPES[r].input: if st.get(k, 0.0) < Data.RECIPES[r].input[k] * 6: fed = 0.0; starved[k] = maxf(starved.get(k, 0.0), 0.3) if m == 0 else starved.get(k, 0.0)
+			var need: float = maxf(st.get(r, 0.0) / maxf(keep.get(r, 0) * 1.1, 1.0), 0.0)
+			if (m > 0 and util.get(r, 1.0) < 0.8) or (m == 0 and fed == 0.0): continue
+			if full > 0.3 and need > 1.0 and not starved.has(r): continue
+			if r == "refined" and st.get("raw_spice", 0.0) < 200.0: continue
+			var limit := {"ore_fe": 40, "ore_cu": 30}.get(r, 60) as int
+			if m >= limit: continue
+			var s: float = full + m * 0.04 - (0.6 if keep.has(r) and need < 1.0 else 0.0) - (0.5 if m == 0 else 0.0) - starved.get(r, 0.0) * 0.7; if s < worst: worst = s; want = r
+		if want != "" and build(machine_of(want), want, mach): continue
+		if st.get("raw_spice", 0.0) > cap() * 0.5 and build("refinery", "refined", mach): continue
+		if techs.has("derricks") and derr < 40 * cm and st.get("raw_spice", 0.0) < cap() * 0.5 and build("derrick", "x", {}): derr += 1; continue
+		if techs.has("silos") and silos < 3 + level and build("silo", "x", {}): silos += 1; continue
+		if techs.has("shrines") and shrines < 10 and build("shrine", "x", {}): shrines += 1; continue
+		return
+
+func _market() -> void:
+	var budget := {}; var lift: float = (240.0 * (1 + level / 3)) if techs.has("orbital") else 160.0 * minf(n, 3.0)
+	var ks := st.keys(); ks.sort_custom(func(a, b): return Data.ITEMS[a].value > Data.ITEMS[b].value)
+	for k in ks:
+		if lift <= 0.0: break
+		if k in ["ore_fe", "ore_cu", "sand", "water", "residue"]: if st[k] < cap() * 0.95: continue
+		var hold: float = keep.get(k, 0) * 1.05 + minf(cap() * 0.12, 160.0)
+		if k == "raw_spice": hold = 0.0 if not techs.has("refining") else (400.0 if mach.get("refined", 0) == 0 else cap() * 0.4)
+		if k in ["plate", "gear", "wire", "fuel"]: hold += cap() * 0.2
+		var d: float = Data.ITEMS[k].depth * cm; var room: float = d * 1.1 - glut.get(k, 0.0)   # do not dump below a third of the price
+		var q := minf(minf(st[k] - hold, room), lift); if q > 0.0: sell(k, q); lift -= q

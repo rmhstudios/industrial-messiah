@@ -14,7 +14,7 @@ env:
   GODOT_VERSION: '4.8'   # not GODOT: the scripts read that as the program to run
 
 jobs:
-  # Linux is its own job so the tests need not wait for a free Windows or macOS machine.
+  # One job per system, so nothing waits for a machine it does not need.
   native-linux:
     name: Rust core (${{ matrix.name }})
     strategy: { matrix: { include: [{ name: linux, os: ubuntu-22.04, lib: libmessiah_native.so }] } }
@@ -42,14 +42,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error }
 
-  native:
+  native-windows:
     name: Rust core (${{ matrix.name }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: windows, os: windows-latest, lib: messiah_native.dll }
-          - { name: macos, os: macos-latest, lib: libmessiah_native.dylib }
+    strategy: { matrix: { include: [{ name: windows, os: windows-latest, lib: messiah_native.dll }] } }
+    runs-on: ${{ matrix.os }}
+    steps: *build
+
+  # Built on Intel machines, which are easier to get than Apple ones. The result is universal.
+  native-macos:
+    name: Rust core (${{ matrix.name }})
+    strategy: { matrix: { include: [{ name: macos, os: macos-15-intel, lib: libmessiah_native.dylib }] } }
     runs-on: ${{ matrix.os }}
     steps: *build
 
@@ -80,7 +82,7 @@ jobs:
 
   export:
     name: Export (${{ matrix.preset }})
-    needs: [native-linux, native]
+    needs: [native-linux, native-windows]
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
@@ -88,8 +90,7 @@ jobs:
         include:
           - { preset: Windows, dir: windows, file: IndustrialMessiah.exe }
           - { preset: Linux, dir: linux, file: IndustrialMessiah.x86_64 }
-          - { preset: macOS, dir: macos, file: IndustrialMessiah.zip }
-    steps:
+    steps: &export
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: native-*, path: native/bin, merge-multiple: true }
@@ -109,8 +110,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: 'build/${{ matrix.dir }}', if-no-files-found: error }
 
+  export-macos:
+    name: Export (${{ matrix.preset }})
+    needs: [native-linux, native-macos]
+    runs-on: ubuntu-22.04
+    strategy: { matrix: { include: [{ preset: macOS, dir: macos, file: IndustrialMessiah.zip }] } }
+    steps: *export
+
   smoke:
-    name: Start on ${{ matrix.dir }}
+    name: Start on ${{ matrix.os }}
     needs: export
     runs-on: ${{ matrix.os }}
     strategy:
@@ -119,8 +127,7 @@ jobs:
         include:
           - { dir: linux, os: ubuntu-22.04 }
           - { dir: windows, os: windows-latest }
-          - { dir: macos, os: macos-latest }
-    steps:
+    steps: &smoke
       - uses: actions/download-artifact@v4
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: game }
       - name: Run a dedicated server for ten seconds
@@ -138,9 +145,24 @@ jobs:
           grep -q 'SERVER listening' log.txt
           ! grep -q 'SCRIPT ERROR' log.txt
 
+  smoke-macos:
+    name: Start on ${{ matrix.os }}
+    needs: export-macos
+    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { include: [{ dir: macos, os: macos-15-intel }] } }
+    steps: *smoke
+
+  # Same check on Apple silicon. Not needed for a release, because GitHub sometimes has no such machine free for a long time.
+  smoke-macos-arm:
+    name: Start on ${{ matrix.os }}
+    needs: export-macos
+    runs-on: ${{ matrix.os }}
+    strategy: { matrix: { include: [{ dir: macos, os: macos-latest }] } }
+    steps: *smoke
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, smoke]
+    needs: [test, smoke, smoke-macos]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:

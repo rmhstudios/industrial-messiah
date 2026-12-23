@@ -22,6 +22,7 @@ func start() -> void:
 		"figure": p.pos = w.terrain.at(Vector2(0, 160)); p.body_yaw = 0.6; p.weapon = 1; p.anim = 1 << 5
 		"fight": p.pos = w.terrain.at(Vector2(68, 48)); p.body_yaw = -1.6; p.weapon = 1; p.anim = Figures.BLOCK | 32
 		"sand", "worm": p.pos = w.terrain.at(Vector2(10, 262)); p.weapon = 1
+	if a.has("open"): w.hud.cat = int(a.get("tab", "0")); w.hud.market_tab = w.hud.cat; w.hud.set_tab = w.hud.cat; w.hud.open(a.open)
 	place()
 func o_hud() -> bool: return a.has("hud")
 func place() -> void:

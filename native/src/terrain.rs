@@ -109,6 +109,16 @@ impl NativeTerrain {
     fn heights_bytes(&self) -> PackedByteArray { let v: Vec<u8> = self.h.iter().flat_map(|f| f.to_le_bytes()).collect(); PackedByteArray::from(v) }
     #[func]
     fn rock_bytes(&self) -> PackedByteArray { PackedByteArray::from(self.rock.clone()) }
+    /// Shaded relief for the map screen, RGB8, n x n.
+    #[func]
+    fn map_rgb(&self, n: i64) -> PackedByteArray {
+        let k = (N as f32 - 1.0) / n as f32; let mut v = Vec::with_capacity((n * n * 3) as usize);
+        for j in 0..n { for i in 0..n {
+            let (x, z) = (i as f32 * k * STEP - HALF, j as f32 * k * STEP - HALF); let d = self.normal(x, z).dot(Vector3::new(-0.62, 0.5, -0.6)).max(0.0); let r = self.rock_at(x, z) as f32 / 255.0; let l = 0.42 + d * 1.05;
+            for c in [lerp(0.50, 0.29, r), lerp(0.385, 0.20, r), lerp(0.275, 0.14, r)] { v.push((c * l * 255.0).clamp(0.0, 255.0) as u8); }
+        } }
+        PackedByteArray::from(v)
+    }
     /// Heights for a HeightMapShape3D of n x n samples (2 m apart) starting at grid cell gx, gz.
     #[func]
     fn patch(&self, gx: i64, gz: i64, n: i64) -> PackedFloat32Array {

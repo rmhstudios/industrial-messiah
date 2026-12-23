@@ -1,7 +1,279 @@
 extends CanvasLayer
-var w
-func on_message(_m, _d): pass
-func on_build(_t): pass
-func open(_x): pass
-func open_machine(_b): pass
-func achievement(_i): pass
+## In-game interface. Fixed readouts are built once and updated from the 2 Hz state message. Windows are rebuilt
+## only when something structural changes; numbers inside them update through `live` callbacks.
+
+var w: World; var root := Control.new(); var live: Array = []; var win: UI.Glass; var tab := ""; var win_key := ""; var scroller: ScrollContainer; var machine: Factory.B
+var counter: Label; var rank: Label; var bar: Control; var obj_card: UI.Glass; var obj_text: Label; var obj_bar: ColorRect; var credits: Label; var info: Label; var r_hp := UI.Ring.new(62); var r_sh := UI.Ring.new(48); var r_wa := UI.Ring.new(48); var r_pack := UI.Ring.new(48); var r_threat := UI.Ring.new(40); var r_power := UI.Ring.new(40)
+var toasts := UI.v(8); var prompt: UI.Glass; var prompt_l: Label; var prompt_k: Label; var hint: Label; var overlay := Control.new(); var chat: LineEdit; var banner := UI.v(6); var perf: Label; var bbar: UI.Glass; var cat := 0; var shown_credits := 0.0; var shown_left := -1.0; var market_tab := 0; var ach_q: Array = []; var ach_busy := false; var map_tex: ImageTexture; var dead_l: Label; var _spent := 0.0; var set_tab := 0
+
+func _ready() -> void:
+	layer = 5; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); overlay.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE; overlay.draw.connect(_draw_overlay); root.add_child(overlay)
+	# the big number: one planet, one counter, everybody watches it fall
+	var top := UI.v(2); _pin(top, 0.5, 0, Vector2(-260, 18), Vector2(520, 0)); top.alignment = BoxContainer.ALIGNMENT_CENTER; var cp := UI.caps("Spice in the sand", 12, UI.BONE); cp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; top.add_child(cp)
+	counter = UI.label("0", 46, UI.BONE, "title", 200, 4); counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _shadow(counter); top.add_child(counter); bar = Control.new(); bar.custom_minimum_size = Vector2(520, 8); bar.draw.connect(_draw_bar); top.add_child(bar); rank = UI.caps("", 13, UI.BONE); rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _shadow(rank); top.add_child(rank)
+	obj_card = UI.Glass.new(16, 16, 0.5); _pin(obj_card, 0, 0, Vector2(24, 22), Vector2(310, 0)); var ov := UI.v(6); obj_card.add_child(ov); ov.add_child(UI.caps("The path", 10, UI.SPICE)); obj_text = UI.wrap(UI.label("", 15), 276); ov.add_child(obj_text); obj_bar = ColorRect.new(); obj_bar.color = UI.SPICE; obj_bar.custom_minimum_size = Vector2(0, 2); obj_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; ov.add_child(obj_bar)
+	var tr := UI.Glass.new(16, 14, 0.5); _pin(tr, 1, 0, Vector2(-276, 22), Vector2(252, 0)); var tv := UI.v(8); tr.add_child(tv); var th := UI.h(10); tv.add_child(th); th.add_child(UI.caps("Solars", 11)); th.add_child(UI.gap()); credits = UI.label("0", 24, UI.BONE, "body", 300); th.add_child(credits); tv.add_child(UI.line()); var tb := UI.h(12); tv.add_child(tb); tb.add_child(r_power); tb.add_child(r_threat); info = UI.label("", 12, UI.DIM); info.size_flags_vertical = Control.SIZE_SHRINK_CENTER; tb.add_child(info)
+	var vit := UI.h(12); _pin(vit, 0.5, 1, Vector2(-130, -92), Vector2(260, 70)); vit.alignment = BoxContainer.ALIGNMENT_CENTER; for r in [r_wa, r_hp, r_sh, r_pack]: r.size_flags_vertical = Control.SIZE_SHRINK_CENTER; vit.add_child(r)
+	r_hp.color = UI.BONE; r_wa.color = Color("5fa8d8"); r_sh.color = UI.EYES; r_pack.color = UI.SPICE; r_threat.color = UI.BAD; r_power.color = UI.GOOD
+	_pin(toasts, 0, 1, Vector2(24, -330), Vector2(420, 220)); toasts.alignment = BoxContainer.ALIGNMENT_END; toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint = UI.label("", 13, UI.DIM); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _shadow(hint); _pin(hint, 1, 1, Vector2(-444, -110), Vector2(420, 90)); hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	prompt = UI.Glass.new(14, 10, 0.55); _pin(prompt, 0.5, 0.5, Vector2(-150, 70), Vector2(300, 0)); var ph := UI.h(10); ph.alignment = BoxContainer.ALIGNMENT_CENTER; prompt.add_child(ph); prompt_k = UI.label(" E ", 14, UI.INK, "body", 700); prompt_k.add_theme_stylebox_override("normal", UI.box(UI.BONE, 6, Color.TRANSPARENT, Vector2(4, 1))); ph.add_child(prompt_k); prompt_l = UI.label("", 15); ph.add_child(prompt_l); prompt.visible = false
+	_pin(banner, 0.5, 0.3, Vector2(-500, 0), Vector2(1000, 160)); banner.mouse_filter = Control.MOUSE_FILTER_IGNORE; dead_l = UI.title("", 40, UI.BAD); dead_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _pin(dead_l, 0.5, 0.45, Vector2(-500, 0), Vector2(1000, 60))
+	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 38)); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", 12, UI.DIM); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 160), Vector2(400, 60))
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not Settings.temp else Input.MOUSE_MODE_VISIBLE; _state(true)
+func _shadow(l: Label) -> void: l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45)); l.add_theme_constant_override("shadow_offset_y", 1); l.add_theme_constant_override("shadow_outline_size", 6)
+func _pin(c: Control, ax: float, ay: float, o: Vector2, s: Vector2) -> void:
+	c.anchor_left = ax; c.anchor_right = ax; c.anchor_top = ay; c.anchor_bottom = ay; c.offset_left = o.x; c.offset_top = o.y; c.offset_right = o.x + s.x; c.offset_bottom = o.y + s.y; if ax == 1.0: c.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	root.add_child(c)
+
+func _state(first := false) -> void:
+	var s := w.st; var pct: float = s.ext / s.reserve; var P := Data.PROPHECIES; rank.text = P[s.level].title.to_upper(); if s.level + 1 < P.size(): rank.text += "   ·   NEXT AT %s %%" % String.num(P[s.level + 1].pct * 100.0, 2 if pct < 0.05 else 0)
+	if first: shown_credits = s.credits; shown_left = s.reserve - s.ext
+	bar.queue_redraw(); var me := w.my_stat(); r_hp.value = me[2] / 100.0; r_hp.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_sh.visible = s.techs.has("shield"); r_wa.value = me[6] / 100.0; r_pack.value = w.pack_load() / float(Data.PACK); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
+	r_power.value = clampf(s.gen / maxf(s.draw, 1.0), 0, 1); r_power.color = UI.GOOD if s.sat >= 1.0 else UI.BAD; r_threat.value = clampf(s.threat / 100.0, 0, 1); var ck := int(s.clock * 24.0 * 60.0); info.text = "%d / %d kW\nWorm sign %d %%\n%02d:%02d%s" % [s.draw, s.gen, maxf(s.threat, 0.0), ck / 60, ck % 60, "   Storm" if s.storm > 0.3 else ""]
+	var o: int = w.obj[0]; if o < Data.OBJECTIVES.size(): var d: Dictionary = Data.OBJECTIVES[o]; obj_text.text = d.text + ("  %d / %d" % [w.obj[1], d.goal] if d.goal > 1 else ""); obj_bar.custom_minimum_size.x = 276.0 * clampf(w.obj[1] / float(d.goal) if d.id != "messiah" else pct, 0, 1)
+	for c in live: c.call()
+	if win: var k := _key(); if k != win_key: _rebuild()
+	if s.raid and s.raid.get("state", "") == "warn": rank.text = "%s ARRIVES IN %d S" % [Data.HOUSES[s.raid.house].name.to_upper(), s.raid.t]; rank.add_theme_color_override("font_color", UI.BAD)
+	elif s.raid: rank.text = "%s   ·   %d LEFT" % [Data.HOUSES[s.raid.house].name.to_upper(), s.raid.n]; rank.add_theme_color_override("font_color", UI.BAD)
+	else: rank.add_theme_color_override("font_color", UI.BONE)
+	_hint()
+
+func _hint() -> void:
+	var p := w.player; var t := ""
+	if p.build != "": t = "LMB place, drag for a line     R rotate     RMB done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
+	elif p.removing: t = "LMB dismantle (full refund)     X done"
+	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("LMB %s     F autopilot     E get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", e.get("hopper", 0), _harv().cap] if e.get("kind", "") == "harvester" else "W throttle     SPACE climb     CTRL descend     E land and get out")
+	elif p.worm: t = "Look to steer     E let go"
+	elif p.weapon == 1: t = "LMB cut     hold LMB slow blade     RMB guard     ALT roll     Q put away"
+	else: t = "B build     T research     P market     M map     I stores     Q sword     TAB overview"
+	hint.text = t
+func _harv() -> Dictionary: return Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
+
+func _process(dt: float) -> void:
+	var s := w.st; var left: float = s.reserve - s.ext; shown_left = lerpf(shown_left, left, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(ceilf(shown_left)) if left > 0.5 else "0"; credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
+	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); if prompt.visible: prompt_l.text = t.text; prompt_k.visible = t.has("use") and t.use != "" or w.player.box_t > 0.0
+	overlay.queue_redraw(); dead_l.text = "THE DESERT TAKES YOU   %d" % ceilf(w.my_stat()[4]) if w.player.dead else ""; if Engine.get_process_frames() % 10 == 0: _hint()
+	perf.visible = Settings.v.stats; if perf.visible: perf.text = "%d fps   frame %.1f ms   script %.2f ms   sim %.2f ms\n%d draws   %.2f M tris   %d belts   scale %d %%" % [Engine.get_frames_per_second(), 1000.0 / maxf(1, Engine.get_frames_per_second()), w.frame_ms, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, w.fac.belts, get_viewport().scaling_3d_scale * 100]
+
+func _draw_bar() -> void:
+	var s := w.st; var W := bar.size.x; var f: float = s.ext / s.reserve; bar.draw_rect(Rect2(0, 3, W, 2), Color(UI.BONE, 0.22)); bar.draw_rect(Rect2(0, 3, W * f, 2), UI.SPICE); for p in Data.PROPHECIES: bar.draw_rect(Rect2(W * p.pct - 0.5, 1, 1, 6), Color(UI.BONE, 0.75 if f >= p.pct else 0.35)); bar.draw_circle(Vector2(W * f, 4), 4, UI.SPICE, true, -1, true)
+func _draw_overlay() -> void:
+	var W := overlay.size.x; var H := overlay.size.y; var d0 := Color(0.05, 0.035, 0.02, 0.0); var d1 := Color(0.05, 0.035, 0.02, 0.50)
+	overlay.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(W, 0), Vector2(W, 190), Vector2(0, 190)]), PackedColorArray([d1, d1, d0, d0])); overlay.draw_polygon(PackedVector2Array([Vector2(0, H - 150), Vector2(W, H - 150), Vector2(W, H), Vector2(0, H)]), PackedColorArray([d0, d0, d1, d1]))
+	var c := overlay.size * 0.5; var p := w.player; if win == null and not p.dead and not p.vehicle: overlay.draw_circle(c, 2.0, Color(UI.BONE, 0.85), true, -1, true); overlay.draw_arc(c, 9, 0, TAU, 32, Color(UI.BONE, 0.18 if not p.lmb else 0.6), 1.2, true)
+	if p.lmb and p.weapon == 1: overlay.draw_arc(c, 13, -PI / 2, -PI / 2 + TAU * clampf(p.lmb_t / 0.24, 0, 1), 32, UI.SPICE, 2.0, true)
+	var yaw := p.yaw
+	for e in w.ents.view.values():
+		if e.kind == "worm" and e.state in ["approach", "emerge"] or e.kind == "enemy" and e.id % 4 == 0:
+			var d: Vector2 = e.pos - Vector2(p.pos.x, p.pos.z); var a := atan2(d.x, d.y) - yaw; var dir := Vector2(sin(a), cos(a)); dir = Vector2(-dir.x, -dir.y) if false else Vector2(d.rotated(yaw).x, d.rotated(yaw).y).normalized(); var col := UI.BAD if e.kind == "enemy" else UI.SPICE; var R := 150.0 if e.kind == "worm" else 170.0; var q := c + dir * R
+			overlay.draw_arc(c, R, dir.angle() - 0.11, dir.angle() + 0.11, 12, Color(col, clampf(1.3 - d.length() / 320.0, 0.15, 0.95)), 3.0 if e.kind == "worm" else 2.0, true); if e.kind == "worm": overlay.draw_string(UI.font("body", 500), q + dir * 22 - Vector2(16, -5), "%d m" % d.length(), HORIZONTAL_ALIGNMENT_CENTER, 40, 12, col)
+	var cam := p.cam; for m in _marks(): if not cam.is_position_behind(m[0]): var q := cam.unproject_position(m[0]); overlay.draw_circle(q, 3, Color(m[2], 0.8), false, 1.2, true); overlay.draw_string(UI.font("body", 500), q + Vector2(9, 4), "%s  %d m" % [m[1], m[0].distance_to(p.pos)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(m[2], 0.8))
+func _marks() -> Array:
+	var r := []; var p := w.player.pos; if p.length() > 90.0: r.append([Vector3(0, 26, 0), "Hub", UI.BONE])
+	if w.obj[0] < 11: var c := Data.erg_center(0); if c.distance_to(w.player.p2()) > 90.0: r.append([w.terrain.at(c) + Vector3.UP * 10, "First Erg", UI.SPICE])
+	for e in w.ents.view.values(): if e.kind == "harvester" and not e.driver and (e.hopper >= _harv().cap * 0.98 and not e.auto): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 9, e.pos.y), "Hopper full", UI.SPICE])
+	for id in w.ents.people: if id != w.my_id: var q: Dictionary = w.ents.people[id]; var n := ""; for s in w.st.players: if s[0] == id: n = s[1]
+	for s in w.st.players: if s[0] != w.my_id and w.ents.people.has(s[0]): r.append([w.ents.people[s[0]].get("at", Vector3.ZERO) + Vector3.UP * 2.3, s[1], UI.EYES])
+	return r
+
+# ---------------------------------------------------------------- messages
+func on_message(m: String, d: Variant) -> void:
+	match m:
+		"state": _state()
+		"toast": toast(d[0], d[1])
+		"chat": toast("%s   %s" % [d[0], d[1]], "chat")
+		"prophecy": prophecy(d)
+		"finale": finale(d)
+		"obj": if d[1] == 0.0: UI.appear(obj_card, Vector2(-20, 0)); _state()
+func toast(t: String, kind := "info") -> void:
+	var g := UI.Glass.new(12, 10, 0.55); var l := UI.wrap(UI.label(t, 14, {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.BONE)), 380); g.add_child(l); toasts.add_child(g); if toasts.get_child_count() > 5: toasts.get_child(0).queue_free()
+	g.modulate.a = 0.0; var a := g.create_tween(); a.tween_property(g, "modulate:a", 1.0, 0.2); a.tween_interval(6.0 if kind != "chat" else 10.0); a.tween_property(g, "modulate:a", 0.0, 0.6); a.tween_callback(g.queue_free); Sfx.play({good = "good", bad = "bad"}.get(kind, "note"))
+	if kind == "worm" and t.begins_with("WORM") or kind == "raid": big(t.get_slice(".", 0).get_slice(":", 0), t.get_slice("\"", 1) if kind == "raid" else "Get to rock. Walk without rhythm.", UI.SPICE if kind == "worm" else UI.BAD, 3.0)
+func big(t: String, sub: String, c := UI.BONE, hold := 4.5) -> void:
+	for q in banner.get_children(): q.queue_free()
+	var a := UI.label(t.to_upper(), 58, c, "title", 200, 22); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _shadow(a); banner.add_child(a); var b := UI.label(sub, 18, UI.BONE, "body", 300); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _shadow(b); banner.add_child(b); banner.modulate.a = 0.0; var k := banner.create_tween(); k.tween_property(banner, "modulate:a", 1.0, 0.7); k.tween_interval(hold); k.tween_property(banner, "modulate:a", 0.0, 1.0)
+func prophecy(l: int) -> void: big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0); Sfx.play("prophecy"); if win: _rebuild.call_deferred()
+func achievement(id: String) -> void: ach_q.append(id); if not ach_busy: _next_ach()
+func _next_ach() -> void:
+	if ach_q.is_empty(): ach_busy = false; return
+	ach_busy = true; var d: Dictionary = Data.ACHIEVEMENTS[ach_q.pop_front()]; var g := UI.Glass.new(28, 12, 0.7); g.m.set_shader_parameter("accent", Color(UI.SPICE, 0.8)); var r := UI.h(14); g.add_child(r); var e := UI.Ring.new(38); e.value = 1.0; e.color = UI.SPICE; e.text = "✦"; r.add_child(e); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(d.name, 16, UI.BONE, "body", 600)); c.add_child(UI.label(d.desc, 13, UI.DIM)); r.add_child(Control.new()); _pin(g, 0.5, 0, Vector2(-190, 150), Vector2(380, 0)); UI.appear(g, Vector2(0, -30), 0.4); var t := g.create_tween(); t.tween_interval(4.2); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); _next_ach())
+
+# ---------------------------------------------------------------- windows
+func _unhandled_input(e: InputEvent) -> void:
+	if not (e is InputEventKey and e.pressed and not e.echo): return
+	if chat.visible: if e.physical_keycode == KEY_ESCAPE: _chat(false)
+	if chat.visible: return
+	match e.physical_keycode:
+		KEY_B: toggle("build")
+		KEY_T: toggle("research")
+		KEY_P: toggle("market")
+		KEY_M: toggle("map")
+		KEY_I: toggle("stores")
+		KEY_J: toggle("deeds")
+		KEY_ENTER: _chat(true)
+		KEY_ESCAPE:
+			if win: close()
+			elif w.player.build != "" or w.player.removing: w.player.set_build("")
+			else: open("pause")
+		KEY_F1: root.visible = not root.visible
+		KEY_F11: Settings.put("window", 0 if Settings.v.window else 1)
+		KEY_F12: DirAccess.make_dir_recursive_absolute("user://shots"); get_viewport().get_texture().get_image().save_png("user://shots/%d.png" % Time.get_unix_time_from_system()); toast("Picture saved")
+func _chat(on: bool) -> void: chat.visible = on; chat.text = ""; w.player.control = not on and win == null; if on: chat.grab_focus(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or win else Input.MOUSE_MODE_CAPTURED
+func toggle(t: String) -> void:
+	if win and tab == t: close()
+	else: open(t)
+func open(t: String) -> void: tab = t; w.player.control = false; w.player.lmb = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _rebuild(true); Sfx.play("open")
+func open_machine(b: Factory.B) -> void: machine = b; open("machine")
+func close() -> void:
+	if win: win.queue_free(); win = null
+	live.clear(); w.player.control = true; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; Sfx.play("close"); Settings.save()
+func on_build(_t: String) -> void: pass
+func _key() -> String: var s := w.st; return "%s%d%d%s%d%s%d" % [tab, s.techs.size(), s.level, str(s.claims), s.contracts.size(), str(s.contracts.map(func(c): return c.on)), market_tab]
+func _rebuild(anim := false) -> void:
+	var y := scroller.scroll_vertical if is_instance_valid(scroller) and win and not anim else 0; if win: win.queue_free()
+	live.clear(); scroller = null; win_key = _key(); win = UI.Glass.new(24, 26, 0.70); var c := UI.v(16); win.add_child(c); var sz := Vector2(1040, 640)
+	match tab:
+		"build": sz = Vector2(1120, 300); _build(c)
+		"research": _research(c)
+		"market": _market(c)
+		"map": sz = Vector2(1180, 720); _map(c)
+		"stores": sz = Vector2(860, 600); _stores(c)
+		"deeds": _deeds(c)
+		"machine": sz = Vector2(620, 460); _machine(c)
+		"pause": sz = Vector2(420, 470); _pause(c)
+		"settings": sz = Vector2(980, 680); settings_page(c, self, func(): open("pause"))
+	win.custom_minimum_size = sz; _pin(win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz); if anim: UI.appear(win)
+	if scroller: scroller.set_deferred("scroll_vertical", y)
+func _head(c: Control, t: String, right: Control = null) -> void:
+	var r := UI.h(16); r.add_child(UI.title(t, 26)); r.add_child(UI.gap()); if right: r.add_child(right)
+	var x := UI.button("✕", close); x.custom_minimum_size = Vector2(36, 36); r.add_child(x); c.add_child(r)
+func _scroll(c: Control, body: Control, sz: Vector2) -> void: scroller = UI.scroll(body, sz); scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(scroller)
+func _card(pad := 14.0) -> PanelContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(Color(UI.BONE, 0.055), 14, Color.TRANSPARENT, Vector2(pad, pad))); return p
+
+func _build(c: Control) -> void:
+	_head(c, "Build", UI.tabs(Data.CATS, cat, func(i): cat = i; _rebuild())); var r := UI.h(10); var any := false
+	for k in Data.BUILDINGS:
+		var d: Dictionary = Data.BUILDINGS[k]; if d.cat != Data.CATS[cat]: continue
+		var ok: bool = not d.has("tech") or w.st.techs.has(d.tech); any = true; var b := Button.new(); b.custom_minimum_size = Vector2(150, 176); b.focus_mode = Control.FOCUS_NONE; b.disabled = not ok; for q in [["normal", 0.06], ["hover", 0.16], ["pressed", 0.22], ["disabled", 0.025]]: b.add_theme_stylebox_override(q[0], UI.box(Color(UI.BONE, q[1]), 14))
+		b.tooltip_text = d.desc; var v := UI.v(4); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; v.offset_top = 8; v.offset_bottom = -8; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); var ic := UI.icon(k, 88); if not ok: ic.modulate = Color(0.3, 0.28, 0.25, 0.7)
+		v.add_child(ic); var n := UI.label(d.name, 13, UI.BONE if ok else UI.DIM, "body", 500); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(n)
+		if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_fill_cost.bind(co, d.cost))
+		else: var l := UI.label(Data.TECHS[d.tech].name, 11, UI.DIM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+		if ok: live.back().call(); b.pressed.connect(func(): close(); w.player.set_build(k))
+		r.add_child(b)
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1060, 190); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(r); c.add_child(sc)
+
+func _fill_cost(co: Control, cost: Dictionary) -> void:
+	for q in co.get_children(): q.queue_free()
+	for i in cost: co.add_child(UI.Chip.make(i, 13)); co.add_child(UI.label(str(cost[i]), 12, UI.BONE if w.st.storage.get(i, 0) >= cost[i] else UI.BAD))
+func _fill_tech(holder: Control, b: Button, it: Dictionary, co: float) -> void:
+	for z in holder.get_children(): z.queue_free()
+	holder.add_child(UI.cost(it, w.st.storage, co, w.st.credits)); b.disabled = w.cant_afford(it) != "" or w.st.credits < co
+
+func _research(c: Control) -> void:
+	_head(c, "Research", UI.label("%d of %d known" % [w.st.techs.size(), Data.TECHS.size()], 14, UI.DIM)); var v := UI.v(20)
+	for lv in range(1, Data.PROPHECIES.size()):
+		var g := UI.grid(3, 12); var n := 0
+		for k in Data.TECHS:
+			var d: Dictionary = Data.TECHS[k]; if d.level != lv: continue
+			n += 1; var done: bool = w.st.techs.has(k); var open_: bool = w.st.level >= lv; var p := _card(); p.custom_minimum_size = Vector2(316, 112); p.modulate.a = 1.0 if open_ else 0.42; var q := UI.v(5); p.add_child(q); var h := UI.h(); q.add_child(h); h.add_child(UI.label(d.name, 15, UI.GOOD if done else UI.BONE, "body", 600)); h.add_child(UI.gap()); if done: h.add_child(UI.label("Known", 12, UI.GOOD))
+			q.add_child(UI.wrap(UI.label(d.desc, 12, UI.DIM), 280)); q.add_child(UI.gap())
+			if not done:
+				var it := Data.tech_items(k, w.crew); var co := Data.tech_cost(k, w.crew); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", func(): Net.send("research", [k]), true, 12); if open_: row.add_child(b)
+				var f := _fill_tech.bind(holder, b, it, co); f.call(); live.append(f)
+			g.add_child(p)
+		if n: var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 13, UI.SPICE if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s %% extracted" % String.num(Data.PROPHECIES[lv].pct * 100, 2), 12, UI.DIM)); v.add_child(hd); v.add_child(g)
+	_scroll(c, v, Vector2(988, 520))
+
+func _market(c: Control) -> void:
+	_head(c, "The hub", UI.tabs(["Sell", "Fleet", "Contracts", "Charters", "Buy parts"], market_tab, func(i): market_tab = i; _rebuild())); var v := UI.v(8); var s := w.st
+	match market_tab:
+		0:
+			for k in Data.ITEMS:
+				var p := _card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); n.custom_minimum_size.x = 190; r.add_child(n); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 90; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 100; r.add_child(pr); var g := Control.new(); g.custom_minimum_size = Vector2(180, 6); g.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(g); r.add_child(UI.gap())
+				g.draw.connect(func(): var f: float = w.st.price.get(k, Data.ITEMS[k].value) / Data.ITEMS[k].value; g.draw_rect(Rect2(0, 2, 180, 2), Color(UI.BONE, 0.15)); g.draw_rect(Rect2(0, 2, 180 * f, 2), UI.GOOD.lerp(UI.BAD, 1.0 - f)))
+				for q in [1, 50, 500, 999999]: r.add_child(UI.button("All" if q > 9999 else str(q), func(): Net.send("sell", [k, q]), false, 12))
+				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); pr.text = "◎ %.2f" % w.st.price.get(k, Data.ITEMS[k].value); g.queue_redraw(); p.visible = have > 0 or w.st.price.has(k)
+				f.call(); live.append(f); v.add_child(p)
+		1:
+			var techs: Array = s.techs; var hc := 0; var tc := 0; for e in w.ents.view.values(): hc += int(e.kind == "harvester"); tc += int(e.kind == "thopter")
+			for q in [["harvester", "Spice harvester", "Forty tonnes of appetite. Drive it, or give it an autopilot.", "harvester", Data.HARVESTER_COST, Data.harvester_price(hc, w.crew) * Data.CREWS[w.crew].cost, "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], ["thopter", "Ornithopter", "Four pairs of wings and an opinion about gravity.", "thopter", {motor = 6, frame = 2}, 4000.0 * Data.CREWS[w.crew].cost, "%d of 8" % tc]]:
+				var p := _card(16); var r := UI.h(20); p.add_child(r); r.add_child(UI.icon(q[0], 120)); var t := UI.v(6); r.add_child(t); t.add_child(UI.label(q[1], 20, UI.BONE, "body", 600)); t.add_child(UI.label(q[2], 14, UI.DIM)); t.add_child(UI.label(q[6], 13, UI.DIM)); t.add_child(UI.cost(q[4], s.storage, q[5], s.credits)); r.add_child(UI.gap()); var b := UI.button("Buy" if techs.has(q[3]) else "Research first", func(): Net.send(q[0]); _rebuild.call_deferred(), true); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.disabled = not techs.has(q[3]) or s.credits < q[5] or w.cant_afford(q[4]) != ""; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = not techs.has(q[3]) or w.st.credits < q[5] or w.cant_afford(q[4]) != "")
+		2:
+			if s.contracts.is_empty(): v.add_child(UI.label("No offers right now. Houses send one every few minutes once you are a Prospector." if s.level >= 2 else "The houses do not know you yet.", 15, UI.DIM))
+			for i in s.contracts.size():
+				var d: Dictionary = s.contracts[i]; var p := _card(14); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(d.item, 32)); var t := UI.v(2); r.add_child(t); t.add_child(UI.label("%s wants %d %s" % [Data.HOUSES[d.house].name, d.n, Data.ITEMS[d.item].name.to_lower()], 16)); var l := UI.label("", 13, UI.DIM); t.add_child(l); live.append(func(): if i < w.st.contracts.size(): l.text = "Pays ◎ %s     %s left     you have %d" % [Data.fmt(d.pay), UI.clock(w.st.contracts[i].left), w.st.storage.get(d.item, 0)]); live.back().call(); r.add_child(UI.gap()); r.add_child(UI.button("Deliver" if d.on else "Accept", func(): Net.send("deliver" if d.on else "accept", [i]), true)); v.add_child(p)
+			v.add_child(UI.caps("Standing with the houses", 12)); for i in 4: var h: Dictionary = Data.HOUSES[i]; var p := _card(12); var r := UI.h(14); p.add_child(r); var n := UI.label(h.name, 15); n.custom_minimum_size.x = 170; r.add_child(n); var q := UI.label("\"%s\"" % h.motto, 13, UI.DIM); q.custom_minimum_size.x = 260; r.add_child(q); r.add_child(UI.label("%+d" % s.rep[i], 15, UI.GOOD if s.rep[i] > 0 else UI.DIM)); r.add_child(UI.label("raids less often" if s.rep[i] >= 40 else "", 12, UI.GOOD)); r.add_child(UI.gap()); r.add_child(UI.button("Send gift  ◎ %s" % UI.short(snappedf(200.0 * pow(2.1, minf(s.level, 12)) * Data.CREWS[w.crew].cost, 10.0)), func(): Net.send("gift", [i]), false, 12)); v.add_child(p)
+		3:
+			for i in Data.ERGS.size(): var d: Dictionary = Data.ERGS[i]; var p := _card(14); var r := UI.h(16); p.add_child(r); var rg := UI.Ring.new(46); rg.color = UI.SPICE; r.add_child(rg); live.append(func(): rg.value = w.st.left[i] / w.spice.nat.erg_total(i); rg.text = "%d" % (rg.value * 100)); live.back().call(); var t := UI.v(2); r.add_child(t); t.add_child(UI.label(d.name, 17, UI.BONE, "body", 600)); t.add_child(UI.label("%s spice, %d m out" % [UI.short(w.spice.nat.erg_total(i)), d.dist], 13, UI.DIM)); r.add_child(UI.gap()); var have: bool = s.claims[i]; var co := Data.charter_cost(i, w.crew); var b := UI.button("Yours" if have else (("◎ " + UI.short(co)) if s.level >= d.level else "Needs " + Data.PROPHECIES[d.level].title), func(): Net.send("charter", [i]), not have); b.disabled = have or s.level < d.level or s.credits < co; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = w.st.claims[i] or w.st.level < d.level or w.st.credits < co)
+		4:
+			v.add_child(UI.label("The guild ship sells basics at four times their worth. For emergencies.", 14, UI.DIM)); for k in Data.BUYABLE: var p := _card(12); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); r.add_child(UI.label(Data.ITEMS[k].name, 16)); r.add_child(UI.gap()); r.add_child(UI.label("◎ %.1f each" % (Data.ITEMS[k].value * Data.BUY_MARKUP), 14, UI.DIM)); for n in [10, 50, 200]: r.add_child(UI.button("+%d" % n, func(): Net.send("buy", [k, n]), false, 13)); v.add_child(p)
+	_scroll(c, v, Vector2(988, 520))
+
+func _stores(c: Control) -> void:
+	_head(c, "Stores", UI.label("Capacity %s of each" % UI.short(w.st.cap), 14, UI.DIM)); var g := UI.grid(3, 10)
+	for k in Data.ITEMS: var p := _card(12); p.custom_minimum_size = Vector2(258, 58); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); var t := UI.v(0); r.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 14)); var l := UI.label("", 12, UI.DIM); t.add_child(l); r.add_child(UI.gap()); var b := UI.button("Take 20", func(): Net.send("withdraw", [k, 20]), false, 11); r.add_child(b); live.append(func(): l.text = "%s     made %s" % [Data.fmt(w.st.storage.get(k, 0)), UI.short(w.st.made.get(k, 0))]; b.visible = w.player.p2().length() < 22.0 and w.st.storage.get(k, 0) > 0; p.modulate.a = 1.0 if w.st.storage.get(k, 0) > 0 else 0.45); live.back().call(); g.add_child(p)
+	_scroll(c, g, Vector2(808, 480))
+func _deeds(c: Control) -> void:
+	_head(c, "Deeds", UI.label("%d of %d" % [Settings.achievements.size(), Data.ACHIEVEMENTS.size()], 14, UI.DIM)); var g := UI.grid(3, 10)
+	for k in Data.ACHIEVEMENTS: var d: Dictionary = Data.ACHIEVEMENTS[k]; var got: bool = Settings.achievements.has(k); var p := _card(12); p.custom_minimum_size = Vector2(318, 66); p.modulate.a = 1.0 if got else 0.5; var t := UI.v(2); p.add_child(t); t.add_child(UI.label(("✦  " if got else "") + (d.name if got or not d.has("secret") else "Hidden deed"), 14, UI.SPICE if got else UI.BONE, "body", 600)); t.add_child(UI.wrap(UI.label(d.desc if got or not d.has("secret") else "The desert keeps this one to itself.", 12, UI.DIM), 290)); g.add_child(p)
+	_scroll(c, g, Vector2(988, 520))
+func _machine(c: Control) -> void:
+	var b := machine; if b == null or not w.fac.all.has(b.id): close.call_deferred(); return
+	_head(c, b.def.name); c.add_child(UI.wrap(UI.label(b.def.desc, 14, UI.DIM), 560)); var v := UI.v(8)
+	if b.kind == "crafter":
+		for k in Data.recipes_for(b.type):
+			var d: Dictionary = Data.RECIPES[k]; var ok: bool = not d.has("tech") or w.st.techs.has(d.tech); if not ok: continue
+			var bt := Button.new(); bt.custom_minimum_size = Vector2(550, 54); bt.focus_mode = Control.FOCUS_NONE; var on: bool = b.recipe == k; for q in [["normal", 0.06], ["hover", 0.16], ["pressed", 0.2]]: bt.add_theme_stylebox_override(q[0], UI.box(Color(UI.SPICE if on else UI.BONE, 0.32 if on else q[1]), 12))
+			var r := UI.h(8); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 14; r.offset_right = -14; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; bt.add_child(r)
+			for i in d.input: r.add_child(UI.label("%d" % d.input[i], 14)); r.add_child(UI.Chip.make(i, 24))
+			r.add_child(UI.label("→", 18, UI.DIM)); for i in d.output: r.add_child(UI.label("%d" % d.output[i], 14)); r.add_child(UI.Chip.make(i, 24))
+			r.add_child(UI.label(Data.ITEMS[d.output.keys()[0]].name, 14)); r.add_child(UI.gap()); r.add_child(UI.label("%.0f / min" % (60.0 / d.time * d.output.values()[0]), 13, UI.DIM)); bt.pressed.connect(func(): Net.send("recipe", [b.id, k]); b.recipe = k; Sfx.play("click"); _rebuild()); v.add_child(bt)
+	else:
+		var g := UI.grid(9, 8); for k in Data.ITEMS: var bt := UI.button("", func(): Net.send("filter", [b.id, k]); b.filter = k; _rebuild(), b.filter == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); bt.add_child(ch); g.add_child(bt)
+		v.add_child(UI.label("Passing: %s" % (Data.ITEMS[b.filter].name if b.filter else "nothing chosen"), 14)); v.add_child(g)
+	_scroll(c, v, Vector2(568, 250)); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): Net.send("rotate", [b.id]))); f.add_child(UI.gap()); f.add_child(UI.button("Dismantle", func(): Net.send("remove", [b.id]); close())); c.add_child(f)
+func _pause(c: Control) -> void:
+	_head(c, "Paused" if not Net.online else "Menu"); for q in [["Return", close, true], ["Settings", func(): open("settings"), false], ["Deeds", func(): open("deeds"), false], ["Save now", func(): Net.save(); toast("Saved", "good"), false], ["Leave planet", func(): Net.stop(); Net.failed.emit(""), false], ["Quit to desktop", func(): Net.stop(); get_tree().quit(), false]]: var b := UI.button(q[0], q[1], q[2], 16); b.custom_minimum_size = Vector2(366, 44); c.add_child(b)
+	if Net.online and Net.sim: c.add_child(UI.wrap(UI.label("Hosting on UDP port %d. %s" % [Net.PORT, Net.upnp_status], 12, UI.DIM), 360))
+
+func _map(c: Control) -> void:
+	_head(c, "The planet", UI.label("Click an erg on the charter page to claim it", 13, UI.DIM)); if map_tex == null: map_tex = ImageTexture.create_from_image(Image.create_from_data(600, 600, false, Image.FORMAT_RGB8, w.terrain.nat.map_rgb(600)))
+	var r := UI.h(20); c.add_child(r); var m := Control.new(); m.custom_minimum_size = Vector2(600, 600); m.clip_contents = true; r.add_child(m); m.draw.connect(_draw_map.bind(m)); live.append(m.queue_redraw); var v := UI.v(10); r.add_child(v)
+	for i in Data.ERGS.size(): var q := UI.h(12); v.add_child(q); var g := UI.Ring.new(40); g.color = UI.SPICE if w.claims[i] else UI.DIM; q.add_child(g); live.append(func(): g.value = w.st.left[i] / w.spice.nat.erg_total(i); g.text = "%d" % ceilf(g.value * 100)); live.back().call(); var t := UI.v(0); q.add_child(t); t.add_child(UI.label(Data.ERGS[i].name, 15, UI.BONE if w.claims[i] else UI.DIM, "body", 500)); t.add_child(UI.label("Claimed" if w.claims[i] else "Charter ◎ %s, %s" % [UI.short(Data.charter_cost(i, w.crew)), Data.PROPHECIES[Data.ERGS[i].level].title], 12, UI.DIM))
+	v.add_child(UI.gap()); for q in [["You", UI.EYES], ["Harvester", UI.SPICE], ["Worm or raider", UI.BAD], ["Building", UI.BONE]]: var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 12, UI.DIM)); v.add_child(h)
+func _draw_map(m: Control) -> void:
+	m.draw_texture_rect(map_tex, Rect2(0, 0, 600, 600), false); var k := 600.0 / 2048.0; var P := func(p: Vector2) -> Vector2: return (p + Vector2(1024, 1024)) * k; m.draw_texture_rect(w.tv.spice_tex, Rect2(0, 0, 600, 600), false, Color(1.0, 0.42, 0.10, 1.0)) if false else null
+	for i in Data.ERGS.size(): var c: Vector2 = P.call(Data.erg_center(i)); var R: float = Data.ERGS[i].r * k; var f: float = w.st.left[i] / w.spice.nat.erg_total(i); m.draw_circle(c, R, Color(UI.SPICE, 0.10 + 0.42 * f), true, -1, true); m.draw_arc(c, R, 0, TAU, 64, Color(UI.SPICE if w.claims[i] else UI.BONE, 0.8), 1.2, true); var s := String(Data.ERGS[i].name).to_upper(); var fo := UI.font("title", 400, 2); m.draw_string(fo, c + Vector2(-fo.get_string_size(s, 0, -1, 11).x * 0.5, 4), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UI.BONE)
+	for b: Factory.B in w.fac.all.values(): var q: Vector2 = P.call(b.center()); var z := maxf(1.0, b.size * 2.0 * k); m.draw_rect(Rect2(q - Vector2(z, z) * 0.5, Vector2(z, z)), Color(UI.BONE, 0.8))
+	for e in w.ents.view.values(): m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in ["harvester", "thopter"] else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
+	for id in w.ents.people: var a: Dictionary = w.ents.people[id]; var q: Vector2 = P.call(Vector2(a.pos.x, a.pos.z)); m.draw_circle(q, 4, UI.EYES, true, -1, true); m.draw_line(q, q + Vector2(-sin(a.yaw), -cos(a.yaw)) * 12, UI.EYES, 1.5, true)
+
+func redo_settings() -> void: _rebuild()
+func _preset(i: int, host) -> void:
+	if i < 5: Settings.use_preset(i); host.redo_settings()
+## Shared by the main menu. Every graphics feature is separately adjustable.
+func settings_page(c: Control, host, back: Callable) -> void:
+	var groups := ["Display", "Lighting", "World", "Game", "Sound"]; var r := UI.h(16); r.add_child(UI.title("Settings", 26)); r.add_child(UI.gap()); r.add_child(UI.tabs(groups, set_tab, func(i): set_tab = i; host.redo_settings())); r.add_child(UI.button("Done", back, true)); c.add_child(r)
+	if set_tab < 3: var p := UI.h(14); c.add_child(p); p.add_child(UI.label("Preset", 14, UI.DIM)); p.add_child(UI.tabs(Settings.PRESETS + ["Custom"], Settings.preset if Settings.preset >= 0 else 5, _preset.bind(host)))
+	var v := UI.v(4)
+	for k in Settings.DEFS:
+		var d: Array = Settings.DEFS[k]; if d[1] != groups[set_tab]: continue
+		var row := UI.h(16); row.custom_minimum_size.y = 46; var t := UI.v(0); t.custom_minimum_size.x = 540; t.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_child(t); t.add_child(UI.label(d[0], 15)); var help: String = d[6]; if k == "rt" and not RT.supported(): help = "Not available: " + RT.why()
+		if help != "": t.add_child(UI.label(help, 12, UI.DIM))
+		row.add_child(UI.gap())
+		match d[2]:
+			"bool": row.add_child(UI.toggle(Settings.v[k], func(x): Settings.put(k, x)))
+			"opt": var o := UI.choice(d[4], Settings.v[k], func(x): Settings.put(k, x)); o.disabled = k == "rt" and not RT.supported(); row.add_child(o)
+			"range": var l := UI.label(_val(k, Settings.v[k]), 14, UI.DIM); l.custom_minimum_size.x = 56; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; row.add_child(l); row.add_child(UI.slider(Settings.v[k], d[4], func(x): Settings.put(k, x); l.text = _val(k, x)))
+		v.add_child(row); v.add_child(UI.line())
+	scroller = UI.scroll(v, Vector2(928, 480)); c.add_child(scroller)
+static func _val(k: String, x: float) -> String: return "%d %%" % roundi(x * 100) if k in ["scale", "master", "music", "sfx", "ui", "shake", "post"] else (str(int(x)) if x >= 20 else "%.2f" % x)
+
+func finale(d: Dictionary) -> void:
+	close(); Sfx.play("prophecy"); w.player.control = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; var bg := ColorRect.new(); bg.color = Color(UI.INK, 0.0); bg.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(bg); bg.create_tween().tween_property(bg, "color:a", 0.86, 3.0); var v := UI.v(18); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.set_anchors_preset(Control.PRESET_FULL_RECT); bg.add_child(v)
+	var made := 0; for k in d.made: made += d.made[k]
+	for l in [UI.caps("It was written", 16, UI.SPICE), UI.label("LISSAN AL-GAIB", 92, UI.BONE, "title", 200, 34), UI.label("Not one grain is left. As it was written.", 20, UI.DIM, "body", 300), UI.label("%s on the planet     ◎ %s earned     %s goods made     %d raiders buried" % [UI.clock(d.time), UI.short(d.earned), UI.short(made), d.kills], 16)]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+	var r := UI.h(14); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r); if Net.sim: r.add_child(UI.button("Take a second planet", func(): var n: int = w.planet + 1; var cr := w.crew; var nm := Net.save_name + " II"; Settings.profile.planets += 1; Settings.unlock("ng_plus"); Net.host({crew = cr, planet = n, name = nm}, Net.online), true, 17))
+	r.add_child(UI.button("Stay a while", func(): bg.queue_free(); w.player.control = true; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED, false, 17))

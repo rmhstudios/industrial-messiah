@@ -19,6 +19,8 @@ func _ready() -> void:
 	if args.has("shot"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "shot"}, false); return
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.join(args.join); return
 	_menu()
+	if args.has("menushot"): menu.go(args.menushot, false); for k in 14: await get_tree().process_frame
+	if args.has("menushot"): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(args.out); print("SHOT menu"); get_tree().quit()
 
 func _menu() -> void:
 	if ResourceLoader.exists("res://scripts/client/menu.gd"): menu = load("res://scripts/client/menu.gd").new(); add_child(menu)

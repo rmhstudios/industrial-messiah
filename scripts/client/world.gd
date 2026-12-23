@@ -90,7 +90,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"block": fx.sparks(p + Vector3.UP * 1.2, 10); Sfx.play("clang", p)
 		"shield": fx.flash(p + Vector3.UP, Color(0.3, 0.6, 1.0), 2.5, 5.0, 0.18); Sfx.play("shield", p)
 		"dart": fx.beam(p, x, Color(1.0, 0.75, 0.4), 0.015, 0.10); Sfx.play("dart", p)
-		"tracer": fx.beam(p, x, Color(1.0, 0.5, 0.2), 0.025, 0.10); fx.flash(p, Color(1, 0.6, 0.3), 1.6, 6.0, 0.07); Sfx.play("dart", p, 0.7)
+		"tracer": fx.beam(p, x, Color(1.0, 0.5, 0.2), 0.04, 0.12); fx.flash(p, Color(1, 0.6, 0.3), 4.0, 9.0, 0.10); fx.sparks(x, 8); Sfx.play("dart", p, 0.7)
 		"harpoon": fx.beam(p, x, Color(1.6, 1.3, 0.9), 0.07, 0.5); Sfx.play("harpoon", p); shake(0.1)
 		"bash": fx.burst("land", p); fx.sparks(p, 8); Sfx.play("clang", p)
 		"explode": fx.burst("blast", p); fx.burst("smoke", p); fx.flash(p + Vector3.UP, Color(1, 0.55, 0.2), 14.0, 28.0, 0.35); Sfx.play("explode", p); shake(0.5)

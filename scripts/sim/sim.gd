@@ -564,6 +564,12 @@ func _end_raid(won: bool) -> void:
 func _tile(p: Vector2) -> Factory.B: return fac.at(Vector2i(floori(p.x / Data.TILE), floori(p.y / Data.TILE)))
 func _enemy(e: Ent, dt: float) -> void:
 	var d: Dictionary = Data.ENEMIES[e.sub]; e.t += dt; e.cd = maxf(0.0, e.cd - dt)
+	# keep arm's length from each other, also while striking, so a mob surrounds you instead of stacking up
+	var push := Vector2.ZERO
+	for o: Ent in ents.values():
+		if o == e or o.kind != "enemy": continue
+		var away := e.pos - o.pos; var gap := away.length(); if gap < 1.9: push += (away / gap if gap > 0.01 else Vector2.from_angle(e.id)) * (1.9 - gap)
+	if push != Vector2.ZERO: push = push.limit_length(1.0) * 4.5 * dt; if not _tile(e.pos + push): e.pos += push
 	if e.state == "stagger":
 		if e.t > 0.9: e.state = "walk"
 		return
@@ -591,7 +597,6 @@ func _enemy(e: Ent, dt: float) -> void:
 	if hitb and hitb.kind != "belt" and not Factory.beltlike(hitb):
 		if e.cd <= 0.0: e.tid = hitb.id; e.state = "wind"; e.t = 0.0; e.target = hitb.center(); e.dist = 0.0
 		return
-	for o: Ent in ents.values(): if o != e and o.kind == "enemy" and o.pos.distance_squared_to(e.pos) < 1.4: step += (e.pos - o.pos + Vector2(0.01, 0.0)).normalized() * dt * 1.6
 	e.pos += step
 func _enemy_strike(e: Ent, d: Dictionary) -> void:
 	var dmg: float = d.dmg * (1.0 + level * 0.045) * difficulty

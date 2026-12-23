@@ -10,19 +10,19 @@ func ease_(x: float) -> float: return smoothstep(0.0, 1.0, x)
 func shots() -> Array:
 	return [
 	# 0  one planet
-	{d = 6.5, clock = 0.292, pre = 1.0, cam = func(q): return [g(lerpf(-250, -226, q), 392, 34 - q * 5), g(60, 60, 26), 38]},
+	{d = 5.5, clock = 0.278, pre = 1.0, cam = func(q): var e := g(360 + q * 14, 30 + q * 3, 7.0); return [e, e + Vector3(90, 0.5, 40), 40]},
 	# 1  footsteps on a ridge
-	{d = 5.5, clock = 0.305, pre = 2.2, rt = 3, walk = [Vector2(-34, 216), Vector2(-14, 262), 2.6], cam = func(q): var p := hero_at(); return [g(p.x + 2.6 - q * 0.6, p.z + 4.6, 0.55 + q * 0.5), p + Vector3(0.0, 0.62 + q * 0.6, 0.4), 34]},
+	{d = 5.5, clock = 0.305, pre = 2.2, rt = 3, walk = [Vector2(-34, 216), Vector2(-14, 262), 2.6], cam = func(q): var p := hero_at(); return [g(p.x + 2.6 - q * 0.6, p.z + 4.6, 0.6 + q * 0.5), p + Vector3(0.0, 0.98, 0.0), 37]},
 	# 2  sifting by hand
 	{d = 5.5, clock = 0.325, pre = 1.0, hero = [Vector2(-6, 236), 0.7, Figures.MINE | (2 << 5)], cam = func(q): var p := g(-6, 236); var an: float = 2.5 + q * 0.5; return [p + Vector3(sin(an) * 3.6, 1.0, cos(an) * 3.6), p + Vector3(0, 1.0, 0), 36]},
 	# 3  the harvester, low and huge
-	{d = 7.0, clock = 0.690, pre = 3.0, rt = 3, setup = func(): dig(E0 + Vector2(0, 6), 0.55), cam = func(q): var h := at("h0"); var b := Basis(Vector3.UP, hy("h0")); var e := h + b * Vector3(9.5 - q * 5.0, 0, -17 + q * 3.0); return [g(e.x, e.z, 1.3 + q * 0.4), h + Vector3(0, 3.4, 0), 40]},
+	{d = 6.3, clock = 0.690, pre = 3.0, rt = 3, setup = func(): dig(Vector2(76, 234), 0.45), cam = func(q): var h := at("h0"); var b := Basis(Vector3.UP, hy("h0")); var e := h + b * Vector3(9.5 - q * 5.0, 0, -17 + q * 3.0); return [g(e.x, e.z, 1.3 + q * 0.4), h + Vector3(0, 3.4, 0), 40]},
 	# 4  the hub at golden hour
-	{d = 7.0, clock = 0.708, pre = 1.0, rt = 2, base = true, people = 5, cam = func(q): return [g(52 - q * 12, 46 - q * 4, 3.0 + ease_(q) * 13), g(-4, 0, 9), 44]},
+	{d = 6.0, clock = 0.708, pre = 1.0, rt = 2, base = true, people = 5, cam = func(q): return [g(52 - q * 12, 46 - q * 4, 3.0 + ease_(q) * 13), g(-4, 0, 9), 44]},
 	# 5  refinery row
 	{d = 5.5, clock = 0.700, pre = 9.0, rt = 3, base = true, cam = func(q): return [g(-46 + q * 5, 0 - q * 7, 2.3), g(-39, -40, 3.4), 40]},
 	# 6  one belt, close
-	{d = 4.0, clock = 0.690, pre = 9.0, base = true, cam = func(q): return [g(-49.6 + q * 5.5, -14.6, 1.0), g(-41 + q * 5.5, -17.2, 0.6), 34]},
+	{d = 4.0, clock = 0.690, pre = 9.0, base = true, cam = func(q): return [g(-20.6, -38 + q * 5.0, 1.25), g(-23.4, -31.5 + q * 5.0, 0.55), 36]},
 	# 7  smelters and turbines at dusk
 	{d = 4.3, clock = 0.742, pre = 8.0, rt = 2, base = true, cam = func(q): return [g(4 + q * 9, 46, 2.6), g(40, 30, 3), 40]},
 	# 8  ornithopter over the dunes
@@ -30,19 +30,19 @@ func shots() -> Array:
 	# 9  the fleet from above
 	{d = 4.5, clock = 0.660, pre = 4.0, fleet = 8, cam = func(q): return [Vector3(-70 + q * 26, 62 - q * 6, 330 - q * 14), g(0, 236, 0), 48]},
 	# 10 the crew runs
-	{d = 4.0, clock = 0.700, pre = 1.4, run = 7, cam = func(q): var p: Vector3 = crew[3].pos; return [g(p.x - 7.5, p.z - 5.0 - q * 2.5, 1.1), p + Vector3(0, 1.1, 0), 38]},
+	{d = 3.2, clock = 0.700, pre = 1.4, run = 7, cam = func(q): var p: Vector3 = crew[3].pos; return [g(p.x - 7.5, p.z - 5.0 - q * 2.5, 1.1), p + Vector3(0, 1.1, 0), 38]},
 	# 11 wormsign
-	{d = 4.7, clock = 0.655, pre = 3.4, setup = func(): dig(E0, 1.4, false); worm("approach", Vector2(118, 120), 2.6), cam = func(q): return [Vector3(-34, s.terrain.height(-34, 292) + 15 - q * 3, 292), g(26, 190, 0), 50]},
+	{d = 4.7, clock = 0.655, pre = 2.0, setup = func(): dig(E0, 1.4, false); worm("approach", Vector2(114, 300), 1.08), cam = func(q): return [g(66 - q * 4, 322, 13.0), g(20, 246, 0.0), 46]},
 	# 12 it rises
 	{d = 6.0, clock = 0.660, pre = 0.10, setup = func(): worm("emerge", Vector2(0, 236), 0.16); hero = {p = Vector2(9, 196), y = 2.9, a = 1 << 5}, cam = func(q): return [g(14, 186 - q * 3, 1.5 + q * 0.6), g(0, 230, 11 + 5 * ease_(q * 2.0)), 58]},
 	# 13 swords
-	{d = 3.6, clock = 0.705, pre = 0.9, fight = 9, cam = func(q): var p := g(70, 40); return [g(63 - q * 1.5, 48.5 - q, 1.6), p + Vector3(1, 1.1, 0), 46]},
+	{d = 3.5, clock = 0.705, pre = 0.9, fight = 6, cam = func(q): var p := g(70, 40); return [g(66.5 - q * 2.2, 47.4 - q * 0.6, 1.5), g(69.4, 41.0, 1.15), 48]},
 	# 14 close on the parry
-	{d = 2.9, clock = 0.712, pre = 0.6, fight = 3, close = true, cam = func(q): return [g(66.9 + q * 0.5, 43.0, 1.35), g(70.2, 40.4, 1.25), 36]},
+	{d = 2.5, clock = 0.712, pre = 0.6, fight = 3, close = true, cam = func(q): return [g(70.6 - q * 0.3, 44.4, 1.3), g(68.8, 41.3, 1.2), 42]},
 	# 15 night raid
-	{d = 4.0, clock = 0.925, pre = 1.2, base = true, raid = true, cam = func(q): return [g(74 - q * 4, 28, 3.4), g(104, -6, 2.2), 52]},
+	{d = 3.5, clock = 0.925, pre = 1.2, base = true, raid = true, cam = func(q): return [g(76 - q * 2, 15, 7.6), g(101, -5, 1.0), 48]},
 	# 16 riding the worm into the sun
-	{d = 9.5, clock = 0.722, pre = 5.0, setup = func(): ride(Vector2(-330, 250), -1.45), cam = func(q): var p := at("worm"); var b := Basis(Vector3.UP, hy("worm")); var e := p + b * Vector3(24 - q * 13, 0, -30 + q * 62); return [Vector3(e.x, maxf(s.terrain.height(e.x, e.z) + 3.0, p.y + 7 + q * 5), e.z), p + b * Vector3(0, 7.5, 4 - q * 8), 50]},
+	{d = 9.5, clock = 0.722, pre = 5.0, setup = func(): ride(Vector2(-330, 250), -1.45), cam = func(q0): var q: float = lerpf(0.52, -0.04, ease_(q0)); var p := at("worm"); var b := Basis(Vector3.UP, hy("worm")); var e := p + b * Vector3(24 - q * 13, 0, -30 + q * 62); return [Vector3(e.x, maxf(s.terrain.height(e.x, e.z) + 3.0, p.y + 7 + q * 5), e.z), p + b * Vector3(0, 7.5, 4 - q * 8), 50]},
 	]
 
 func prepare(sim: Sim) -> void:
@@ -52,7 +52,7 @@ func prepare(sim: Sim) -> void:
 	if S.has("setup"): S.setup.call()
 	if S.get("fight"):
 		for i in S.fight: var e := s.spawn("enemy", Vector2(71 + (i % 3) * 3.2 + (i / 3) * 2.0, 39 + (i / 3) * 3.0 - (i % 2) * 1.5), ["raider", "duelist", "champion"][i % 3] if not S.get("close") else "duelist"); e.house = i % 4 if not S.get("close") else 1; e.maxhp = 9e5; e.hp = 9e5
-	if S.get("raid"): for i in 16: var e := s.spawn("enemy", Vector2(118 + (i % 4) * 4.0, -20 + i * 2.2), ["raider", "gunner", "saboteur"][i % 3]); e.house = i % 4; e.maxhp = 900; e.hp = 900
+	if S.get("raid"): for i in 16: var e := s.spawn("enemy", Vector2(118 + (i % 4) * 4.0, -20 + i * 2.2), ["raider", "gunner", "saboteur"][i % 3]); e.house = i % 4; e.maxhp = 9e5; e.hp = 9e5
 	for i in S.get("people", 0) + S.get("run", 0): var p := s.join(i + 2, "crew%d" % i); crew.append(p); p.shield = false
 func dig(p: Vector2, yaw: float, digging := true) -> void: var e := s.spawn("harvester", p); e.yaw = yaw; e.driver = 77; e.dig = digging; e.maxhp = 9e5; e.hp = 9e5; tag.h0 = e
 func fly(p: Vector2, yaw: float) -> void: var e := s.spawn("thopter", p); e.yaw = yaw; e.driver = 77; e.y = s.terrain.height(p.x, p.y) + 14; tag.fly = e
@@ -77,7 +77,8 @@ func tick(dt: float) -> void:
 	if S.has("walk"): var k: Array = S.walk; var dir: Vector2 = (k[1] - k[0]).normalized(); var q: Vector2 = k[0] + dir * k[2] * (t + S.pre); p.pos = g(q.x, q.y); p.body_yaw = atan2(-dir.x, -dir.y); p.ground_speed = k[2]; p.anim = 1 << 5
 	if S.has("hero"): p.pos = g(S.hero[0].x, S.hero[0].y); p.body_yaw = S.hero[1]; p.anim = S.hero[2]; if fmod(t + 9.0, 0.6) < dt: var h := p.pos + Vector3(-sin(p.body_yaw), 0, -cos(p.body_yaw)) * 1.1; w.fx.burst("spice", h); w.fx.burst("step", h); w.tv.stamp(h, p.body_yaw, 0.4, 0.3, 0.07, 0.03)
 	if hero.has("p"): p.pos = g(hero.p.x, hero.p.y); p.body_yaw = hero.y; p.anim = hero.a
-	if S.has("fight"): _fight(dt)
+	if S.has("fight"): _fight(dt); w.hurt = 0.0
+	if S.get("raid") and t > -0.2 and fmod(t + 5.0, 0.55) < dt: var k := fmod(t * 7.3 + 40.0, 6.0); w._fx("explode", g(96 + k * 3.2, 2 - fmod(k * 5.1, 9.0) * 1.6), 0); w.player.trauma = 0.0
 	if S.get("raid"): p.pos = g(82, 8); p.body_yaw = -1.7; p.anim = Figures.AIM | (1 << 5)
 	if n == 3: var e: Sim.Ent = tag.h0; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 2.2 * dt
 	if n == 8: var e: Sim.Ent = tag.fly; e.yaw += sin(t * 0.9) * 0.10 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 30.0 * dt; var gh := s.terrain.height(e.pos.x - sin(e.yaw) * 14.0, e.pos.y - cos(e.yaw) * 14.0) + 11.0; e.y = lerpf(e.y, gh, dt * 1.1)
@@ -89,6 +90,7 @@ func tick(dt: float) -> void:
 		else: var k := i * 1.3; var q: Vector2 = Vector2(14 + i * 5.0, 22 + (i * 7) % 12) + Vector2.from_angle(k) * 1.6 * (t + S.pre); c.pos = g(q.x, q.y); c.yaw = atan2(-cos(k), -sin(k)); c.anim = 0
 	_aim(); var total := int(S.d * 24.0)
 	if a.has("probe"): var due := false; for k: int in [3, total / 2, total - 3]: due = due or (t * 24.0 > k - 14.0 and t * 24.0 < k + 2.0); get_viewport().disable_3d = not due   # skip drawing between samples
+	if not a.has("probe"): get_viewport().scaling_3d_scale = 0.12 if t < -0.5 else 1.0   # run-up is never seen
 	if t < 0.0: return
 	if a.has("probe"): if not f in [3, total / 2, total - 3]: f += 1; _end(total); return
 	if a.has("from") and f < int(a.from) or f > int(a.get("to", "99999")): f += 1; _end(total); return

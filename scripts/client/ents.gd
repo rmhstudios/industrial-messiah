@@ -3,7 +3,7 @@ extends Node3D
 ## Harvesters, ornithopters, worms, raiders, guards and other players, smoothed between 10 Hz snapshots.
 
 const SEGS := 24; const WS := 1.75; const GAP := 3.3 * WS; const WR := 3.05 * WS
-var w; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var _worms := 0; var worm_xf: Array[Transform3D] = []; var stamp_t := 0.0; var corpses: Array = []; var local_vehicle := 0; var now := 0.0; var interval := 0.1; var _last := 0.0
+var w; var _waves: Array[Vector4] = []; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var _worms := 0; var worm_xf: Array[Transform3D] = []; var stamp_t := 0.0; var corpses: Array = []; var local_vehicle := 0; var now := 0.0; var interval := 0.1; var _last := 0.0
 
 func _ready() -> void:
 	worm_mm = Mats.multi(Mats.model("worm_seg")[0].mesh, SEGS * 8); worm_mm.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 300, 2400)); add_child(worm_mm)
@@ -31,7 +31,6 @@ func _make(a: Array) -> Dictionary:
 		"thopter": e.node = Mats.node("thopter"); add_child(e.node); e.dust = w.fx.emitter("soft", 50, w.fx.proc(1.8, 1.4, Vector2(3, 8), Vector3(0, 0.1, 0), 88.0, Vector3(2, 0.1, 2), Vector3.ZERO, 2.4), 1.8); add_child(e.dust); e.dust.emitting = false
 		"worm":
 			e.node = Mats.node("worm_head"); add_child(e.node); e.trail = []; e.y3 = -30.0; e.dust = w.fx.emitter("soft", 130, w.fx.proc(4.5, 4.2, Vector2(1.5, 6), Vector3.UP, 70.0, Vector3(5, 0.4, 5), Vector3(0.7, -0.5, 0.4), 2.4), 4.5); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
-			e.mound = MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 1; s.height = 2; s.radial_segments = 40; s.rings = 20; e.mound.mesh = s; var m := StandardMaterial3D.new(); m.albedo_color = Color(0.79, 0.62, 0.45); m.roughness = 1.0; m.proximity_fade_enabled = false; e.mound.material_override = w.tv.mat; add_child(e.mound)
 		"enemy", "guard": e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), 1.18 if e.sub == "champion" else 1.0); if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
 func _bubble(c: Color) -> MeshInstance3D:
@@ -44,7 +43,7 @@ func _harvester(e: Dictionary) -> void:
 	e.lamps = []
 	for x in [-1.8, 1.8]: var l := SpotLight3D.new(); l.position = Vector3(x, 3.1, -4.2); l.rotation_degrees = Vector3(-12, 0, 0); l.spot_range = 45.0; l.spot_angle = 34.0; l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 0.0; l.spot_attenuation = 1.2; l.distance_fade_enabled = true; l.distance_fade_begin = 180.0; e.node.add_child(l); e.lamps.append(l)
 func _drop(e: Dictionary) -> void:
-	for k in ["node", "dust", "mound", "shield", "lift"]: if e.get(k): e[k].queue_free()
+	for k in ["node", "dust", "shield", "lift"]: if e.get(k): e[k].queue_free()
 	if e.fig >= 0: w.figs.nat.release(e.fig)
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
 	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if sub == "champion" else 1.0); if f >= 0: corpses.append([f, pos, yaw, 6.0, view.get(id, {}).get("house", 0)])
@@ -57,7 +56,7 @@ func align(p: Vector2, yaw: float, span: float) -> Basis:
 
 func update(dt: float) -> void:
 	now += dt; stamp_t += dt; var stamping := stamp_t > 0.12; if stamping: stamp_t = 0.0
-	_worms = 0; worm_xf.clear(); var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y); var rum := Vector4.ZERO; var cam: Vector3 = w.cam_pos()
+	_worms = 0; worm_xf.clear(); _waves.clear(); var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y); var rum := Vector4.ZERO; var cam: Vector3 = w.cam_pos()
 	for e in view.values():
 		var k := clampf((now - e.st) / interval, 0.0, 1.25); var old: Vector2 = e.pos; if e.id != local_vehicle: e.pos = (e.pa as Vector2).lerp(e.pb, k); e.yaw = lerp_angle(e.ya, e.yb, minf(k, 1.0))
 		e.t += dt; e.spd = lerpf(e.spd, minf((e.pos - old).length() / maxf(dt, 0.001), 40.0), 1.0 - exp(-dt * 8.0))
@@ -67,7 +66,9 @@ func update(dt: float) -> void:
 			"thopter": _up_thopter(e, dt)
 			"worm": _up_worm(e, dt, stamping)
 			_: _up_fighter(e, dt, stamping)
-	worm_mm.multimesh.visible_instance_count = _worms; RenderingServer.global_shader_parameter_set("rumble", rum)
+	worm_mm.multimesh.visible_instance_count = _worms; var wn := _waves.size(); w.tv.mat.set_shader_parameter("wave_n", wn)
+	if wn > 0: _waves.resize(4); w.tv.mat.set_shader_parameter("wave", _waves)
+	RenderingServer.global_shader_parameter_set("rumble", rum)
 	for id in people: _up_person(id, people[id], dt)
 	for i in range(corpses.size() - 1, -1, -1):
 		var c: Array = corpses[i]; c[3] -= dt; w.figs.nat.put(c[0], c[1] - Vector3.UP * maxf(0.0, 1.5 - c[3]) * 0.4, c[2], Figures.DEAD, 0.0, 0.0, 0, c[4] + 1.0, 0.0); if c[3] <= 0.0: w.figs.nat.release(c[0]); corpses.remove_at(i)
@@ -122,7 +123,7 @@ func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
 		if _worms < SEGS * 8: worm_xf.append(Transform3D(Basis(x, (-dir).cross(x), -dir).scaled(Vector3.ONE * taper), q)); worm_mm.multimesh.set_instance_transform(_worms, worm_xf[-1]); worm_mm.multimesh.set_instance_custom_data(_worms, Color(0, 0, 0, 0)); _worms += 1
 		last = q; need += GAP * taper / WS * 0.98
 		if stamping and s % 3 == 0 and q.y - gg < WR: w.tv.scuff(q, 7.0, 0.20); if w.cam_pos().distance_to(q) < 80.0: w.tv.stamp(q, atan2(-dir.x, -dir.z), WR * 0.8, 3.0, 0.45, 0.25)
-	var under: bool = e.state == "approach"; e.dust.position = Vector3(p.x, g + 0.5, p.z); e.dust.emitting = e.state in ["approach", "circle", "ride", "leave"]; e.mound.visible = under; e.mound.position = Vector3(p.x, g - 0.3, p.z); e.mound.scale = Vector3(7.5, 2.3 + sin(now * 5.0) * 0.25, 13.0); e.mound.rotation.y = e.yaw
+	var under: bool = e.state == "approach"; e.dust.position = Vector3(p.x, g + 0.5, p.z); e.dust.emitting = e.state in ["approach", "circle", "ride", "leave"]; e.wave = move_toward(e.get("wave", 0.0), 1.0 if under else 0.0, dt * (0.7 if under else 1.6)); if e.wave > 0.0 and _waves.size() < 4: _waves.append(Vector4(p.x, p.z, e.yaw, e.wave))
 	if stamping and under: w.tv.scuff(p, 9.0, 0.35); w.tv.stamp(p, e.yaw, 5.0, 4.0, -0.5, 0.0)
 	var d: float = w.cam_pos().distance_to(p); if e.state != "leave" and d < 160.0: w.shake((1.0 - d / 160.0) * (0.5 if e.state != "emerge" else 1.6) * dt * 6.0)
 

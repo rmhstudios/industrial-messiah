@@ -17,7 +17,22 @@ global uniform float storm;
 global uniform vec4 rumble;       // world xyz + strength: machinery shaking loose sand near it
 varying vec3 wp; varying vec3 wn0;
 
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn0 = NORMAL; }
+uniform int wave_n = 0;
+uniform vec4 wave[4];             // worms under the sand: xz, yaw, strength. The ground itself swells over them
+
+// A steep bow in front, a long sinking ridge behind.
+float swell(vec2 p) {
+	float h = 0.0;
+	for (int i = 0; i < wave_n; i++) {
+		vec2 d = p - wave[i].xy, f = vec2(-sin(wave[i].z), -cos(wave[i].z)); float s = -dot(d, f), u = dot(d, vec2(f.y, -f.x)) + sin(s * 0.11) * smoothstep(8.0, 50.0, s) * 2.5;
+		float a = s < 0.0 ? exp(-s * s / 60.0) : exp(-s / 38.0) * (0.86 + 0.14 * cos(s * 0.42)); float w = 7.5 + clamp(s, 0.0, 60.0) * 0.07; h = max(h, wave[i].w * a * exp(-u * u / (w * w)));
+	}
+	return h * 6.5;
+}
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn0 = NORMAL;
+	if (wave_n > 0) { float h = swell(wp.xz) * (1.0 - COLOR.r); VERTEX.y += h; wp.y += h; }
+}
 
 float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float deform(vec2 p) { return (texture(deform_t, p / deform_win.z).r * 255.0 - 128.0) / 127.0 * deform_range; }
@@ -34,6 +49,7 @@ void fragment() {
 		vec2 q = (p - deform_win.xy) / deform_win.z; float e = min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)); winf = smoothstep(0.0, 0.06, e);
 		if (winf > 0.0) { float t = deform_win.w; def = deform(p); float hx = deform(p + vec2(t, 0.0)), hz = deform(p + vec2(0.0, t)), lx = deform(p - vec2(t, 0.0)), lz = deform(p - vec2(0.0, t)); dg = vec2(hx - lx, hz - lz) / (2.0 * t) * winf; def *= winf; }
 	}
+	if (wave_n > 0) { disturbed += smoothstep(0.05, 0.8, swell(p)); }
 	disturbed = clamp(disturbed + smoothstep(0.012, 0.07, abs(def)), 0.0, 1.0);
 	float ra = ripple_k * (1.0 - disturbed * 0.95) * (1.0 - smoothstep(0.10, 0.26, slope) * 0.85) * mix(0.15, 1.0, smoothstep(0.30, 0.70, m2.b));
 	vec2 wd = vec2(0.86, 0.51); float bend = (m2.r - 0.5) * 9.0 + (m3.r - 0.5) * 1.1;
@@ -44,6 +60,9 @@ void fragment() {
 	// machinery rumble: fine standing waves around whatever is shaking
 	float rd = distance(wp, rumble.xyz); if (rumble.w > 0.0 && rd < 26.0) { float a = rumble.w * (1.0 - rd / 26.0) * 0.55; vec2 dir = normalize(p - rumble.xz + 0.001); float wv = sin(rd * 16.0 - TIME * 34.0) * sin(rd * 9.0 + TIME * 21.0); g.xz += dir * wv * a; }
 	if (dist < 60.0) { vec4 s = texture(sand_t, p * 0.55); float k = 1.0 - smoothstep(20.0, 60.0, dist); g.x += (s.g - 0.5) * 0.35 * k; g.z += (s.b - 0.5) * 0.35 * k; c *= mix(1.0, 0.72 + s.r * 0.56, k * 0.8); }
+	if (wave_n > 0) {   // churned, sliding sand on the swell
+		float h = swell(p); if (h > 0.02) { g.xz -= vec2(swell(p + vec2(0.7, 0.0)) - h, swell(p + vec2(0.0, 0.7)) - h) / 0.7; float k = smoothstep(0.1, 1.6, h); g.xz += (m3.rg - 0.5) * 1.3 * k + (texture(noise_t, p * 0.35 + vec2(0.0, TIME * 0.05)).rg - 0.5) * 0.8 * k; c *= 1.0 - k * 0.10 * m3.b; }
+	}
 	// ---- footprints and tracks
 	g.xz -= dg * 1.25; c *= 1.0 - clamp(-def * 1.7, 0.0, 0.42); c *= 1.0 + clamp(def * 0.7, 0.0, 0.12);
 	// ---- spice

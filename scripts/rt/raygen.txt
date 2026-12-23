@@ -10,6 +10,8 @@ uint s; float R() { s = s * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28)
 vec3 sph() { float z = R() * 2.0 - 1.0, a = R() * 6.2831853; return vec3(sqrt(1.0 - z * z) * vec2(cos(a), sin(a)), z); }
 const uint OBJ = 1u, TER = 2u;
 void go(uint mask, vec3 o, vec3 d, float mn, float mx) { traceRayEXT(tlas, gl_RayFlagsOpaqueEXT, mask, 0, 0, 0, o, mn, d, mx, 0); }
+// Nearest of buildings and terrain, each with its own lift. One big lift would start rays inside the machine next door.
+void near(vec3 o, vec3 ot, vec3 d, float mx) { go(OBJ, o, d, 0.01, mx); P b = p; go(TER, ot, d, 0.03, b.t >= 0.0 ? b.t : mx); if (p.t < 0.0) p = b; }
 // Terrain in the tracer is coarser than on screen, so it gets a longer dead zone than buildings do.
 float visible(vec3 o, vec3 n, float bias) {
 	vec3 d = normalize(C.sun.xyz + sph() * C.sun.w); if (dot(d, n) <= 0.0) return 0.0;
@@ -28,8 +30,8 @@ void main() {
 	vec3 n = normalize(mat3(C.cam) * (nr.xyz * 2.0 - 1.0)); vec3 eye = C.cam[3].xyz; vec3 v = normalize(w - eye); float bias = 0.02 + z * 0.0012; int level = int(C.opt.x);
 	float nl = max(dot(n, C.sun.xyz), 0.0); vec3 A = amb(n), S = C.sun_col.rgb * nl; vec3 E = A; if (nl > 0.0 && z < 1500.0) E += S * visible(w, n, bias); else E += S;
 	if (level >= 2 && z < 700.0) {
-		vec3 d = normalize(n + sph() * 0.999), o = w + n * (0.12 + bias + z * 0.006); go(OBJ | TER, o, d, 0.03, 90.0); vec3 g = p.t < 0.0 ? sky(d) : shade(o, d, true); float open = p.t < 0.0 ? 1.0 : smoothstep(0.0, 90.0, p.t);
-		E += mix(min(g, vec3(4.0)), sky(d), open * 0.0) - A * 1.0; E = max(E, vec3(0.02) * A);
+	vec3 d = normalize(n + sph() * 0.999), o = w + n * bias; near(o, w + n * (0.12 + bias + z * 0.006), d, 90.0); vec3 g = p.t < 0.0 ? sky(d) : shade(o, d, true); float open = p.t < 0.0 ? 1.0 : smoothstep(0.0, 90.0, p.t);
+	E += mix(min(g, vec3(4.0)), sky(d), open * 0.0) - A * 1.0; E = max(E, vec3(0.02) * A);
 	}
 	if (level == 7) { imageStore(o_irr, q, vec4(n * 0.5 + 0.5, 1.0)); imageStore(o_ref, q, vec4(0.0)); return; }   // debug views, see docs/RENDERING.md
 	if (level == 8) { go(OBJ | TER, eye, v, 0.05, 2000.0); float e = p.t < 0.0 ? 9.0 : abs(p.t - length(w - eye)) / length(w - eye); imageStore(o_irr, q, vec4(p.t < 0.0 ? 1.0 : 0.0, exp(-e * 40.0), 0.0, 1.0)); imageStore(o_ref, q, vec4(0.0)); return; }
@@ -37,8 +39,9 @@ void main() {
 	imageStore(o_irr, q, vec4(E / max(A + S, vec3(1e-4)), 1.0));
 	vec4 ref = vec4(0.0);
 	if (level >= 3 && ro < 0.52 && z < 350.0) {
-		vec3 rn = normalize(n + sph() * ro * ro * 0.7), d = reflect(v, rn); if (dot(d, n) < 0.02) d = reflect(v, n); vec3 o = w + n * (0.04 + bias); go(OBJ | TER, o, d, 0.03, 600.0); vec3 c = p.t < 0.0 ? sky(d) : shade(o, d, true);
-		float f0 = mix(0.42, 0.05, smoothstep(0.12, 0.5, ro)); float fr = f0 + (1.0 - f0) * pow(1.0 - max(dot(-v, n), 0.0), 5.0) * (1.0 - ro); ref = vec4((min(c, vec3(5.0)) - sky(reflect(v, n))) * fr, 1.0);
+	vec3 rn = normalize(n + sph() * ro * ro * 0.7), d = reflect(v, rn); if (dot(d, n) < 0.02) d = reflect(v, n); vec3 o = w + n * bias; near(o, w + n * (0.12 + bias + z * 0.006), d, 600.0); vec3 c = p.t < 0.0 ? sky(d) : shade(o, d, true);
+	float f0 = mix(0.42, 0.05, smoothstep(0.12, 0.5, ro)); float fr = f0 + (1.0 - f0) * pow(1.0 - max(dot(-v, n), 0.0), 5.0) * (1.0 - ro) * (1.0 - ro) * 0.6;   // rough surfaces keep little of the glancing mirror
+	 ref = vec4((min(c, vec3(5.0)) - sky(reflect(v, n))) * fr, 1.0);
 	}
 	imageStore(o_ref, q, ref);
 }

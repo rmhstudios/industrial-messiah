@@ -9,7 +9,7 @@
 | Machine animation | In the vertex shader, driven by an "active" value per instance. Nothing moves on the CPU |
 | People | One welded mesh per type. Rust poses joints into a 42 x 128 texture |
 | Terrain | Chunks with skirts and 4 detail levels, built by Rust when needed |
-| Reactive sand | A window that wraps around the camera. Only changed texels are touched |
+| Reactive sand | A window that wraps around the camera. Uploaded only on frames where something pressed into it |
 | Collision | Height map and tile grid. The physics server is switched off |
 | Materials | Roughness, normal and brightness share one texture, so triplanar costs one read per axis |
 | Interface | Readouts update at 2 Hz. Windows rebuild only when their content key changes |

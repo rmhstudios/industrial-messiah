@@ -24,8 +24,8 @@ func set_spice(s: SpiceField) -> void:
 	else: spice_tex = ImageTexture.create_from_image(im); mat.set_shader_parameter("spice_t", spice_tex)
 
 func _opts() -> void:
-	var q: int = Settings.v.sand; _n = [0, 512, 1024][q]; mat.set_shader_parameter("detail_on", q > 0)
-	if _n > 0: sand.setup(_n, 0.16 if q == 1 else 0.125); deform_tex = ImageTexture.create_from_image(Image.create_from_data(_n, _n, false, Image.FORMAT_R8, sand.bytes(RANGE))); mat.set_shader_parameter("deform_t", deform_tex); mat.set_shader_parameter("deform_range", RANGE)
+	var q: int = Settings.v.sand; _n = [0, 768, 1536][q]; mat.set_shader_parameter("detail_on", q > 0)
+	if _n > 0: sand.setup(_n, 0.125 if q == 1 else 0.083); deform_tex = ImageTexture.create_from_image(Image.create_from_data(_n, _n, false, Image.FORMAT_R8, sand.bytes(RANGE))); mat.set_shader_parameter("deform_t", deform_tex); mat.set_shader_parameter("deform_range", RANGE)
 	for c in chunks: c.lod = -1; c.node.visibility_range_end = 0.0
 
 ## Press the sand. depth > 0 digs, < 0 piles. Rock ignores it.

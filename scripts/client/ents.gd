@@ -121,6 +121,7 @@ func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
 		q.y += sin(s * 0.55 - now * 1.7) * 0.7 * minf(1.0, s * 0.2); var dir := (last - q).normalized(); if dir.length() < 0.5: dir = e.look
 		var u := Vector3.UP if absf(dir.y) < 0.93 else -f; var x := u.cross(-dir).normalized(); var taper := (1.0 - 0.72 * pow(maxf(0.0, (s - SEGS * 0.45) / (SEGS * 0.55)), 1.5)) * WS
 		if _worms < SEGS * 8: worm_xf.append(Transform3D(Basis(x, (-dir).cross(x), -dir).scaled(Vector3.ONE * taper), q)); worm_mm.multimesh.set_instance_transform(_worms, worm_xf[-1]); worm_mm.multimesh.set_instance_custom_data(_worms, Color(0, 0, 0, 0)); _worms += 1
+		if s == 2: e.seat = q + (-dir).cross(x).normalized() * WR * 0.90   # riders stand on this ring
 		last = q; need += GAP * taper / WS * 0.98
 		if stamping and s % 3 == 0 and q.y - gg < WR: w.tv.scuff(q, 7.0, 0.20); if w.cam_pos().distance_to(q) < 80.0: w.tv.stamp(q, atan2(-dir.x, -dir.z), WR * 0.8, 3.0, 0.45, 0.25)
 	var under: bool = e.state == "approach"; e.dust.position = Vector3(p.x, g + 0.5, p.z); e.dust.emitting = e.state in ["approach", "circle", "ride", "leave"]; e.wave = move_toward(e.get("wave", 0.0), 1.0 if under else 0.0, dt * (0.7 if under else 1.6)); if e.wave > 0.0 and _waves.size() < 4: _waves.append(Vector4(p.x, p.z, e.yaw, e.wave))
@@ -156,4 +157,4 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if p.shield: p.shield.visible = p.sh and not hide; p.shield.position = at + Vector3.UP
 	if not hide and not p.worm and not p.dead and at.y < w.terrain.height(at.x, at.z) + 0.3 and an < 7: _steps(p, at, p.yaw, dt, p.spd)
 	p.at = at
-func seat(e: Dictionary) -> Vector3: return (e.get("head", Vector3.ZERO) as Vector3) - Vector3(-sin(e.yaw), 0, -cos(e.yaw)) * 9.0 + Vector3.UP * WR * 0.97
+func seat(e: Dictionary) -> Vector3: return e.seat if e.has("seat") else (e.get("head", Vector3.ZERO) as Vector3) - Vector3(-sin(e.yaw), 0, -cos(e.yaw)) * 9.0 + Vector3.UP * WR * 0.97

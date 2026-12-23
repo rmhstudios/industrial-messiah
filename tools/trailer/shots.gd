@@ -12,7 +12,7 @@ func shots() -> Array:
 	# 0  one planet
 	{d = 5.5, clock = 0.278, pre = 1.0, cam = func(q): var e := g(360 + q * 14, 30 + q * 3, 7.0); return [e, e + Vector3(90, 0.5, 40), 40]},
 	# 1  footsteps on a ridge
-	{d = 5.5, clock = 0.305, pre = 2.2, rt = 3, walk = [Vector2(-34, 216), Vector2(-14, 262), 2.6], cam = func(q): var p := hero_at(); return [g(p.x + 2.6 - q * 0.6, p.z + 4.6, 0.6 + q * 0.5), p + Vector3(0.0, 0.98, 0.0), 37]},
+	{d = 5.5, clock = 0.305, pre = 2.2, rt = 3, walk = [Vector2(-34, 216), Vector2(-14, 262), 2.6], cam = func(q): var p := hero_at(); return [g(p.x - 2.9 + q * 0.5, p.z - 4.4 - q * 1.2, 1.35 + q * 0.9), p + Vector3(-0.2, 0.55, -0.4), 44]},
 	# 2  sifting by hand
 	{d = 5.5, clock = 0.325, pre = 1.0, hero = [Vector2(-6, 236), 0.7, Figures.MINE | (2 << 5)], cam = func(q): var p := g(-6, 236); var an: float = 2.5 + q * 0.5; return [p + Vector3(sin(an) * 3.6, 1.0, cos(an) * 3.6), p + Vector3(0, 1.0, 0), 36]},
 	# 3  the harvester, low and huge

@@ -64,7 +64,7 @@ void fragment() {
 		float h = swell(p); if (h > 0.02) { g.xz -= vec2(swell(p + vec2(0.7, 0.0)) - h, swell(p + vec2(0.0, 0.7)) - h) / 0.7; float k = smoothstep(0.1, 1.6, h); g.xz += (m3.rg - 0.5) * 1.3 * k + (texture(noise_t, p * 0.35 + vec2(0.0, TIME * 0.05)).rg - 0.5) * 0.8 * k; c *= 1.0 - k * 0.10 * m3.b; }
 	}
 	// ---- footprints and tracks
-	g.xz -= dg * 1.25; c *= 1.0 - clamp(-def * 1.7, 0.0, 0.42); c *= 1.0 + clamp(def * 0.7, 0.0, 0.12);
+	g.xz -= dg * 1.5; c *= 1.0 - clamp(-def * 3.6, 0.0, 0.48); c *= 1.0 + clamp(def * 1.6, 0.0, 0.16);
 	// ---- spice
 	float rich = texture(spice_t, p / 2048.0 + 0.5).r; float sp = 0.0;
 	if (rich > 0.002) {

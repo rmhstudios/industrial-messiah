@@ -32,7 +32,7 @@ func shots() -> Array:
 	# 10 the crew runs
 	{d = 3.2, clock = 0.700, pre = 1.4, run = 7, cam = func(q): var p: Vector3 = crew[3].pos; return [g(p.x - 7.5, p.z - 5.0 - q * 2.5, 1.1), p + Vector3(0, 1.1, 0), 38]},
 	# 11 wormsign
-	{d = 4.7, clock = 0.655, pre = 2.0, setup = func(): dig(E0, 1.4, false); worm("approach", Vector2(114, 300), 1.08), cam = func(q): return [g(66 - q * 4, 322, 13.0), g(20, 246, 0.0), 46]},
+	{d = 4.7, clock = 0.655, pre = 2.3, setup = func(): dig(E0, 1.4, false); worm("approach", Vector2(114, 300), 1.08), cam = func(q): return [g(66 - q * 4, 322, 13.0), g(20, 246, 0.0), 46]},
 	# 12 it rises
 	{d = 6.0, clock = 0.660, pre = 0.10, setup = func(): worm("emerge", Vector2(0, 236), 0.16); hero = {p = Vector2(9, 196), y = 2.9, a = 1 << 5}, cam = func(q): return [g(14, 186 - q * 3, 1.5 + q * 0.6), g(0, 230, 11 + 5 * ease_(q * 2.0)), 58]},
 	# 13 swords

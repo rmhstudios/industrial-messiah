@@ -125,7 +125,7 @@ func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
 		last = q; need += GAP * taper / WS * 0.98
 		if stamping and s % 3 == 0 and q.y - gg < WR: w.tv.scuff(q, 7.0, 0.20); if w.cam_pos().distance_to(q) < 80.0: w.tv.stamp(q, atan2(-dir.x, -dir.z), WR * 0.8, 3.0, 0.45, 0.25)
 	var under: bool = e.state == "approach"; e.dust.position = Vector3(p.x, g + 0.5, p.z); e.dust.emitting = e.state in ["approach", "circle", "ride", "leave"]; e.wave = move_toward(e.get("wave", 0.0), 1.0 if under else 0.0, dt * (0.7 if under else 1.6)); if e.wave > 0.0 and _waves.size() < 4: _waves.append(Vector4(p.x, p.z, e.yaw, e.wave))
-	if stamping and under: w.tv.scuff(p, 9.0, 0.35); w.tv.stamp(p, e.yaw, 5.0, 4.0, -0.5, 0.0)
+	if stamping and under: w.tv.scuff(p, 9.0, 0.35)
 	var d: float = w.cam_pos().distance_to(p); if e.state != "leave" and d < 160.0: w.shake((1.0 - d / 160.0) * (0.5 if e.state != "emerge" else 1.6) * dt * 6.0)
 
 func _up_fighter(e: Dictionary, dt: float, _s: bool) -> void:

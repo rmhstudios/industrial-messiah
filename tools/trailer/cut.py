@@ -9,9 +9,9 @@ AT, t = {}, 0.0
 for n, d in CUT: AT[n] = t; t += d
 END, TOTAL = t, 90.0
 # text, start, end, size, letter spacing, y
-CAPS = [('ONE PLANET', 1.4, 5.0, 26, 13, 600), ('EVERY GRAIN IS COUNTED', AT[1]+1.2, AT[1]+5.0, 22, 11, 600), ('BEGIN WITH YOUR HANDS', AT[2]+.9, AT[2]+5.0, 22, 11, 600), ('THEN WITH MACHINES', AT[3]+1.0, AT[3]+5.4, 22, 11, 600),
-        ('THEN WITH EVERYTHING', AT[5]+.8, AT[6]+2.6, 22, 11, 600), ('UP TO EIGHT PLAYERS', AT[9]+.5, AT[10]+2.8, 22, 11, 600), ('FOUR HOUSES WANT WHAT YOU HAVE', AT[15]+.4, AT[13]+3.0, 22, 11, 600), ('BECOME WHAT WAS FORETOLD', AT[16]+.8, AT[16]+5.0, 22, 11, 600),
-        ('INDUSTRIAL', 82.0, 90, 64, 30, 296), ('MESSIAH', 82.0, 90, 64, 30, 372), ('WINDOWS   MACOS   LINUX', END+.9, 90, 15, 7, 478), ('ALL FOOTAGE CAPTURED IN GAME', END+1.4, 90, 11, 4, 512)]
+CAPS = [('ONE PLANET', 1.4, 5.0, 20, 10, 673), ('EVERY GRAIN IS COUNTED', AT[1]+1.2, AT[1]+5.0, 20, 10, 673), ('BEGIN WITH YOUR HANDS', AT[2]+.9, AT[2]+5.0, 20, 10, 673), ('THEN WITH MACHINES', AT[3]+1.0, AT[3]+5.4, 20, 10, 673),
+        ('THEN WITH EVERYTHING', AT[5]+.8, AT[6]+2.6, 20, 10, 673), ('UP TO EIGHT PLAYERS', AT[9]+.5, AT[10]+2.8, 20, 10, 673), ('FOUR HOUSES WANT WHAT YOU HAVE', AT[15]+.4, AT[13]+3.0, 20, 10, 673), ('BECOME WHAT WAS FORETOLD', AT[16]+.8, AT[16]+5.0, 20, 10, 673),
+        ('INDUSTRIAL', 82.0, 90, 64, 30, 296), ('MESSIAH', 82.0, 90, 64, 30, 372), ('WINDOWS   MACOS   LINUX', END+.9, 90, 15, 7, 478), ('ALL SCENES CAPTURED IN ENGINE', END+1.4, 90, 11, 4, 512)]
 def font(size, wght=300):
     f = ImageFont.truetype(f'{ROOT}/assets/fonts/Jost.ttf', size)
     try: f.set_variation_by_axes([wght])
@@ -59,7 +59,7 @@ FILES = {n: sorted(glob.glob(f'{SRC}/{n:02d}/*.jpg')) for n, _ in CUT}
 if __name__ == '__main__':
     for n, d in CUT:
         if len(FILES[n]) < int(d*FPS): print(f'shot {n}: {len(FILES[n])} of {int(d*FPS)} frames')
-    p = subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i',wav,'-c:v','libx264','-preset','slow','-crf','19','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart','-shortest',OUT], stdin=subprocess.PIPE)
+    p = subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i',wav,'-c:v','libx264','-preset','slow','-crf','20','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart','-shortest',OUT], stdin=subprocess.PIPE)
     with ProcessPoolExecutor(int(os.environ.get('JOBS', 4))) as ex:
         for b in ex.map(frame, range(int(TOTAL*FPS)), chunksize=12): p.stdin.write(b)
     p.stdin.close(); assert p.wait() == 0; os.remove(wav); print('CUT', OUT)

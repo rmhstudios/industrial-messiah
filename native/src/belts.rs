@@ -3,7 +3,7 @@ use godot::classes::RenderingServer;
 use godot::prelude::*;
 
 #[derive(Default, Clone, Copy)]
-struct V { x: f32, y: f32, z: f32, dx: f32, dy: f32, dz: f32, speed: f32, item: u8, prog: f32, hide: bool }
+struct V { x: f32, y: f32, z: f32, ax: f32, ay: f32, az: f32, bx: f32, by: f32, bz: f32, speed: f32, item: u8, prog: f32, hide: bool }
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
@@ -16,9 +16,9 @@ impl NativeBeltView {
     /// shapes[i] = mesh slot for item i (1-based), colors[i] = tint.
     #[func]
     fn setup(&mut self, shapes: PackedInt32Array, colors: PackedColorArray, slots: i64) { self.shape = shapes.as_slice().iter().map(|&s| s as u8).collect(); self.color = colors.as_slice().iter().map(|c| [c.r, c.g, c.b, 1.0]).collect(); self.bufs = vec![vec![]; slots as usize]; self.counts = vec![0; slots as usize]; }
-    /// layout: 8 floats per belt: centre xyz, travel vector xyz over the tile, tiles per second, hidden flag.
+    /// layout: 11 floats per belt: centre xyz, offset to where items enter xyz, offset to where they leave xyz, tiles per second, hidden flag.
     #[func]
-    fn layout(&mut self, d: PackedFloat32Array) { self.v = d.as_slice().chunks(8).map(|c| V { x: c[0], y: c[1], z: c[2], dx: c[3], dy: c[4], dz: c[5], speed: c[6], hide: c[7] > 0.5, ..Default::default() }).collect(); }
+    fn layout(&mut self, d: PackedFloat32Array) { self.v = d.as_slice().chunks(11).map(|c| V { x: c[0], y: c[1], z: c[2], ax: c[3], ay: c[4], az: c[5], bx: c[6], by: c[7], bz: c[8], speed: c[9], hide: c[10] > 0.5, ..Default::default() }).collect(); }
     #[func] fn len(&self) -> i64 { self.v.len() as i64 }
     #[func]
     fn snapshot(&mut self, b: PackedByteArray) -> bool { let b = b.as_slice(); if b.len() != self.v.len() * 2 { return false; } for (v, c) in self.v.iter_mut().zip(b.chunks(2)) { let p = c[1] as f32 / 255.0; if v.item != c[0] || (v.prog - p).abs() > 0.35 { v.prog = p; } v.item = c[0]; } true }
@@ -30,9 +30,9 @@ impl NativeBeltView {
             if v.item == 0 { continue; }
             v.prog = (v.prog + v.speed * dt).min(1.0); if v.hide { continue; }
             let (x, z) = (v.x - cam.x, v.z - cam.z); if x * x + z * z > r2 { continue; }
-            let t = v.prog - 0.5; let i = v.item as usize; let buf = &mut self.bufs[self.shape[i] as usize]; if buf.len() >= cap * 16 { continue; }
-            let c = self.color[i]; let (s, q) = (v.dz * 0.5, v.dx * 0.5); // unit heading, tiles are 2 m
-            buf.extend_from_slice(&[q, 0.0, s, v.x + v.dx * t, 0.0, 1.0, 0.0, v.y + v.dy * t, -s, 0.0, q, v.z + v.dz * t, c[0], c[1], c[2], c[3]]); n += 1;
+            let (t, dx, dy, dz) = if v.prog < 0.5 { (v.prog * 2.0 - 1.0, -v.ax, -v.ay, -v.az) } else { (v.prog * 2.0 - 1.0, v.bx, v.by, v.bz) }; let i = v.item as usize; let buf = &mut self.bufs[self.shape[i] as usize]; if buf.len() >= cap * 16 { continue; }
+            let c = self.color[i]; let (s, q) = (dz, dx); // unit heading: half a tile is 1 m
+            buf.extend_from_slice(&[q, 0.0, s, v.x + dx * t, 0.0, 1.0, 0.0, v.y + dy * t, -s, 0.0, q, v.z + dz * t, c[0], c[1], c[2], c[3]]); n += 1;
         }
         let mut rs = RenderingServer::singleton();
         for (k, b) in self.bufs.iter_mut().enumerate() { let c = (b.len() / 16) as i32; if c == 0 && self.counts[k] == 0 { continue; } self.counts[k] = c; b.resize(cap * 16, 0.0); let id = meshes.at(k); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); rs.multimesh_set_visible_instances(id, c); }

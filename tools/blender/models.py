@@ -217,6 +217,15 @@ def belt1(M): beltbase(M, 'concrete2', None)
 def belt2(M): beltbase(M, 'hull', 'glow')
 @model
 def belt3(M): beltbase(M, 'hull2', 'glowblue')
+def corner(M, s):
+    """Belt fed from the side: s=1 enters from the right (+X), leaves to the front (+Y)."""
+    M.box('dark', (0,0,.12), (1.5,1.5,.16), bevel=0); M.box('dark', (s*.87,0,.12), (.26,1.5,.16), bevel=0); M.box('dark', (0,.87,.12), (1.5,.26,.16), bevel=0)
+    M.box('concrete2', (-s*.86,-.0,-.35), (.24,2.0,.78), taper=(.8,1), bevel=.025); M.box('concrete2', (0,-.86,-.35), (2.0,.24,.78), taper=(1,.8), bevel=.025); M.box('concrete2', (s*.86,.86,-.35), (.24,.24,.78), taper=(.8,.8), bevel=.025)
+    for i in range(4): a = math.radians(12+22*i); M.box('steel', (s*(.86-.86*sin(a)*1.0),.86-.86*cos(a),.27), (.07,1.3,.02), rot=(0,0,s*math.degrees(a)+90*0), bevel=0)
+@model
+def corner_l(M): corner(M, -1)
+@model
+def corner_r(M): corner(M, 1)
 @model
 def splitter(M): M.box('hull', (0,0,-.35), (1.9,1.9,.75), bevel=.05); M.box('dark', (0,0,.4), (1.3,1.3,.12), bevel=.03); M.lathe('steel', (0,0,.5), [(.5,0),(.45,.12),(.01,.16)], 24); [M.box('glow', (.75*cos(a),.75*sin(a),.41), (.08,.3,.04), rot=(0,0,math.degrees(a)), bevel=0) for a in (0,pi/2,pi,-pi/2)]
 @model
@@ -283,6 +292,9 @@ def worm_seg(M):
     M.lathe('worm', (0,0,0), [(2.5,-1.9),(2.62,-1.7),(2.95,-1.5),(3.06,-.9),(3.02,-.2),(3.12,.2),(3.05,1.0),(2.9,1.5),(2.6,1.7)], 60, rot=(-90,0,0), lobes=20, depth=.026)
     for i in range(20): t = i/20*tau; M.box('worm', (2.98*cos(t),-.35,2.98*sin(t)), (.34,1.9,.62), taper=(.4,.7), rot=(0,-math.degrees(t)+90,0), bevel=.06)
 
+HAND = (.25,.012,.875)
+def held(M, name, f):
+    M.part(name); f(M); M.cur['off'] = __import__('mathutils').Vector(HAND)
 def body(M, armour, hood, accent):
     """Articulated figure, 1.8 m, parts pivot at the joints. armour: house trooper, else desert suit."""
     s1, s2 = ('hull2','dark') if armour else ('cloth2','leather')
@@ -304,12 +316,12 @@ def body(M, armour, hood, accent):
         M.part('leg'+n, (s*.095,0,.95)); M.tube(s1, [(s*.095,0,.96),(s*.10,.01,.52)], .082, 12, .06)
         M.part('shin'+n, (s*.10,.01,.52), 'leg'+n); M.tube(s1, [(s*.10,.01,.53),(s*.10,-.01,.12)], .06, 12, .045); M.box(s2, (s*.10,.045,.40), (.09,.05,.16), bevel=.015); M.box('leather' if not armour else 'dark', (s*.10,.04,0), (.10,.27,.12), taper=(.9,.6), shift=(0,-.05), bevel=.025)
 @model
-def worker(M): body(M, False, True, 'gold')
+def worker(M): body(M, False, True, 'gold'); held(M, 'w1', blade); held(M, 'w2', sifter)
 @model
-def trooper(M): body(M, True, False, 'house')
+def trooper(M): body(M, True, False, 'house'); held(M, 'w1', sword); held(M, 'w2', gun)
 @model
 def champion(M):
-    body(M, True, False, 'house'); M.part('crest', (0,0,1.8), 'head'); M.box('house', (0,-.03,1.82), (.03,.26,.14), taper=(1,.5), bevel=.008); M.part('mantle', (0,0,1.5), 'torso'); [M.box('dark', (s*.24,0,1.42), (.22,.26,.10), taper=(.6,.8), rot=(0,s*18,0), bevel=.03) for s in (-1,1)]; M.cloth('house', [(1.50,.2,.15,-.02),(1.3,.27,.2,-.04),(.8,.3,.28,-.10),(.25,.36,.36,-.16)], 28, 8, .035, 170)
+    body(M, True, False, 'house'); M.part('crest', (0,0,1.8), 'head'); M.box('house', (0,-.03,1.82), (.03,.26,.14), taper=(1,.5), bevel=.008); M.part('mantle', (0,0,1.5), 'torso'); [M.box('dark', (s*.24,0,1.42), (.22,.26,.10), taper=(.6,.8), rot=(0,s*18,0), bevel=.03) for s in (-1,1)]; M.cloth('house', [(1.50,.2,.15,-.02),(1.3,.27,.2,-.04),(.8,.3,.28,-.10),(.25,.36,.36,-.16)], 28, 8, .035, 170); held(M, 'w1', sword)
 @model
 def blade(M):
     # grip at the origin, blade along +Y. ivory curve like a worm tooth
@@ -362,4 +374,4 @@ def monkey(M):
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for n in (sys.argv[1:] or REG): R.seed(4); M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)))
+    for n in (sys.argv[1:] or REG): R.seed(4); M = Model(n); REG[n](M); t = M.export_figure(OUT) if n in ('worker','trooper','champion') else M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)))

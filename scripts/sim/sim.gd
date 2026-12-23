@@ -84,12 +84,9 @@ func can_afford(items: Dictionary, solars := 0.0) -> bool:
 func pay(items: Dictionary, solars := 0.0) -> void:
 	credits -= solars
 	for k in items: storage[k] -= items[k]
-func tech_items(id: String) -> Dictionary:
-	var r := {}; var m := lerpf(1.0, cost_mul(), 0.6)
-	for k in Data.TECHS[id].items: r[k] = int(ceil(Data.TECHS[id].items[k] * m))
-	return r
-func tech_cost(id: String) -> float: return float(Data.TECHS[id].cost) * cost_mul()
-func charter_cost(e: int) -> float: return float(Data.ERGS[e].charter) * cost_mul()
+func tech_items(id: String) -> Dictionary: return Data.tech_items(id, crew)
+func tech_cost(id: String) -> float: return Data.tech_cost(id, crew)
+func charter_cost(e: int) -> float: return Data.charter_cost(e, crew)
 func has_tech(def: Dictionary) -> bool: return not def.has("tech") or techs.has(def.tech)
 func harv() -> Dictionary: return Data.HARVESTER[2 if techs.has("harvester3") else (1 if techs.has("harvester2") else 0)]
 func count_ents(kind: String) -> int:

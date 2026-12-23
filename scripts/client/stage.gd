@@ -1,0 +1,46 @@
+class_name Stage
+extends RefCounted
+## Builds showcase situations directly in the simulation. Used by screenshots, the trailer and benchmarks.
+
+static func rich(s: Sim, level := 9) -> void:
+	for t in Data.TECHS: s.techs[t] = true
+	for k in Data.ITEMS: s.storage[k] = 900 + (hash(k) % 500)
+	s.credits = 4.2e6; s.level = level; s.objective = Data.OBJECTIVES.size() - 1; s._cap = 6000
+	for i in s.claims.size(): s.claims[i] = true
+	s.spice.set_claims(s.claims); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.contract_t = 1e9; s.threat = -1e9
+static func belt(s: Sim, type: String, a: Vector2i, b: Vector2i) -> void:
+	var d := Vector2i(signi(b.x - a.x), signi(b.y - a.y)); var r := Factory.DIRS.find(d)
+	while true:
+		if s.fac.can_place(type, a) == "": s.fac.add(type, a, r)
+		if a == b: return
+		a += d
+static func put(s: Sim, type: String, p: Vector2i, rot := 0, recipe := "") -> Factory.B:
+	if s.fac.can_place(type, p) != "": return null
+	var b := s.fac.add(type, p, rot); if recipe != "": s.fac.set_recipe(b, recipe)
+	return b
+## A full production district on the plateau.
+static func base(s: Sim) -> void:
+	for k in ["raw_spice", "refined", "plate", "wire"]: s.storage[k] = 5000
+	# spice row: storage -> refineries -> canning -> lift
+	for i in 4:
+		var y := -10 - i * 5; var pt := put(s, "port", Vector2i(-26, y + 1)); if pt: pt.filter = "raw_spice"
+		belt(s, "belt2", Vector2i(-25, y + 1), Vector2i(-22, y + 1)); put(s, "refinery", Vector2i(-21, y)); belt(s, "belt2", Vector2i(-18, y + 1), Vector2i(-13, y + 1))
+	belt(s, "belt3", Vector2i(-12, -24), Vector2i(-12, -5)); belt(s, "belt3", Vector2i(-12, -4), Vector2i(-5, -4)); put(s, "seller", Vector2i(-4, -9), 1)
+	# metal row
+	for i in 6:
+		var x := 8 + i * 4; var pt := put(s, "port", Vector2i(x, 12), 1); if pt: pt.filter = "ore_fe"
+		belt(s, "belt1", Vector2i(x, 13), Vector2i(x, 14)); put(s, "smelter", Vector2i(x, 15), 1); belt(s, "belt1", Vector2i(x, 17), Vector2i(x, 18))
+	belt(s, "belt2", Vector2i(32, 19), Vector2i(3, 19)); belt(s, "belt2", Vector2i(2, 19), Vector2i(2, 3))
+	for i in 3: put(s, "assembler", Vector2i(12 + i * 5, 4), 1, ["gear", "motor", "circuit"][i])
+	for i in 7: put(s, "turbine", Vector2i(-34 + i * 4, 26 + (i % 2) * 3), 2)
+	for i in 4: put(s, "solar", Vector2i(20 + i * 3, -14)); put(s, "solar", Vector2i(20 + i * 3, -18))
+	for i in 3: put(s, "silo", Vector2i(-30 + i * 4, 6)); put(s, "windtrap", Vector2i(-31 + i * 4, 14), 2)
+	put(s, "reactor", Vector2i(12, -26)); for i in 3: put(s, "generator", Vector2i(4 + i * 3, -16), 2)
+	put(s, "statue", Vector2i(-3, -40), 1); put(s, "shrine", Vector2i(-14, 30), 2); put(s, "barracks", Vector2i(30, 2), 0); put(s, "dock", Vector2i(-10, 34)); put(s, "pad", Vector2i(-6, 44), 3)
+	belt(s, "belt2", Vector2i(-4, 43), Vector2i(-4, 4))
+	for i in 8: put(s, "wall", Vector2i(44, -8 + i * 2)); put(s, "turret", Vector2i(42, -7 + i * 2))
+	put(s, "harpoon", Vector2i(38, 14)); put(s, "worm_pen", Vector2i(-24, 74)); s._count_buildings()
+static func harvesters(s: Sim, n: int, erg := 0) -> void:
+	var c := Data.erg_center(erg)
+	for i in n: var e := s.spawn("harvester", c + Vector2.from_angle(i * 1.9) * (14.0 + i * 11.0)); e.maxhp = 600; e.hp = 600; e.auto = true; e.state = "seek"; e.yaw = i * 1.3
+	for i in 3: put(s, "derrick", Vector2i(int(c.x / 2) - 14 + i * 9, int(c.y / 2) + 20))

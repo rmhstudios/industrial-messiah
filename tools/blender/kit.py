@@ -76,6 +76,22 @@ class Model:
         for i in range(n):
             p = Vector(at) + M @ Vector((r*math.cos(i/n*math.tau), r*math.sin(i/n*math.tau), 0)); s.cyl(m, p, size, h, seg=6, rot=rot, bevel=0)
         return s
+    def export_figure(s, out):
+        """One mesh for the whole figure. UV.x carries the joint number so the GPU can pose it (see native/src/figures.rs)."""
+        J = ['body','torso','head','cape','armL','foreL','legL','shinL','armR','foreR','legR','shinR','w1','w2']; same = {'crest':'head','mantle':'cape'}
+        names = []; bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap')
+        for n, p in s.parts.items():
+            q = p['bm']; q.transform(Matrix.Translation(p.get('off', p['at']))); remap = []
+            for m in p['mats']:
+                if m not in names: names.append(m)
+                remap.append(names.index(m))
+            for f in q.faces: f.material_index = remap[f.material_index]
+            j = J.index(same.get(n, n)); me = bpy.data.meshes.new('t'); q.to_mesh(me); q.free(); k = len(bm.faces); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+            for f in bm.faces[k:]:
+                for l in f.loops: l[uv].uv = ((j+.5)/16, 1-min(max(l.vert.co.z/2.2, 0), 1))
+        me = bpy.data.meshes.new(s.name); bm.to_mesh(me); bm.free(); [me.materials.append(mat(m)) for m in names]; me.set_sharp_from_angle(angle=math.radians(38))
+        o = bpy.data.objects.new('body', me); bpy.context.collection.objects.link(o)
+        bpy.ops.export_scene.gltf(filepath=os.path.join(out, s.name + '.glb'), export_apply=True, export_yup=True, export_animations=False, export_texcoords=True); return len(me.polygons)
     def export(s, out):
         objs = {}
         for n, p in s.parts.items():

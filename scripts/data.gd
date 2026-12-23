@@ -303,6 +303,13 @@ static func erg_center(i: int) -> Vector2:
 static func harvester_price(owned: int, crew: int) -> float:
 	return HARVESTER_PRICE * pow(HARVESTER_GROWTH, owned * 10.0 / float(CREWS[crew].fleet))
 
+static func tech_cost(id: String, crew: int) -> float: return float(TECHS[id].cost) * float(CREWS[crew].cost)
+static func charter_cost(e: int, crew: int) -> float: return float(ERGS[e].charter) * float(CREWS[crew].cost)
+static func tech_items(id: String, crew: int) -> Dictionary:
+	var r := {}; var m := lerpf(1.0, float(CREWS[crew].cost), 0.6)
+	for k in TECHS[id].items: r[k] = int(ceil(TECHS[id].items[k] * m))
+	return r
+
 static func recipes_for(machine: String) -> Array:
 	var r := []
 	for k in RECIPES:

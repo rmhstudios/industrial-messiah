@@ -1,0 +1,38 @@
+extends Node
+## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
+## Flags after `--`: --server [--port N --crew 0..2 --name S --load SAVE], --join IP, --name S, --shot NAME --out FILE, --trailer PART
+
+var world: World; var menu; var args := {}
+
+func _ready() -> void:
+	var u := OS.get_cmdline_user_args(); var i := 0
+	while i < u.size():
+		if u[i].begins_with("--"): var v := u[i + 1] if i + 1 < u.size() and not u[i + 1].begins_with("--") else ""; args[u[i].trim_prefix("--")] = v
+		i += 1
+	Net.message.connect(_on); Net.failed.connect(_failed)
+	if args.has("server"):
+		Net.dedicated = true; var o := {crew = int(args.get("crew", "2")), name = args.get("name", "Dedicated")}; if args.has("load"): o.save = args.load
+		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); print("SERVER ", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed] if e == "" else e); if e != "": get_tree().quit(1)
+		return
+	if args.has("preset"): Settings.temp = true; Settings.use_preset(int(args.preset))
+	for k in Settings.DEFS: if args.has("set-" + k): Settings.temp = true; Settings.v[k] = str_to_var(args["set-" + k]); Settings.apply()
+	if args.has("shot"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "shot"}, false); return
+	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.join(args.join); return
+	_menu()
+
+func _menu() -> void:
+	if ResourceLoader.exists("res://scripts/client/menu.gd"): menu = load("res://scripts/client/menu.gd").new(); add_child(menu)
+func _on(m: String, d: Variant) -> void:
+	if m != "welcome": return
+	if menu: menu.queue_free(); menu = null
+	if world: world.queue_free()
+	if args.has("shot"): Director.prepare(args); for k in ["you", "pos"]: pass
+	if args.has("shot"): var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(); d.you = you; d.pos = p
+	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
+	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
+func _failed(t: String) -> void:
+	if world: world.queue_free(); world = null
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if menu == null: _menu()
+	if menu: menu.notice(t)
+	else: print(t)

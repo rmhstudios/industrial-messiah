@@ -4,6 +4,7 @@ use godot::prelude::*;
 
 mod belts;
 mod factory;
+mod figures;
 mod noise;
 mod sand;
 mod spice;

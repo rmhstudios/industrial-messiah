@@ -3,3 +3,5 @@ build/
 *.translation
 .DS_Store
 __pycache__/
+native/target/
+native/bin/

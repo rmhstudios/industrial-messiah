@@ -1,0 +1,9 @@
+[configuration]
+entry_symbol = "gdext_rust_init"
+compatibility_minimum = 4.5
+reloadable = true
+
+[libraries]
+linux.x86_64 = "res://native/bin/libmessiah_native.so"
+windows.x86_64 = "res://native/bin/messiah_native.dll"
+macos = "res://native/bin/libmessiah_native.dylib"

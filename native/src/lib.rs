@@ -1,0 +1,15 @@
+//! Native hot paths for Industrial Messiah. Rule of thumb: if it runs per tile, per cell, per texel or
+//! per item, it lives here. Decisions that happen once a second stay in GDScript.
+use godot::prelude::*;
+
+mod belts;
+mod factory;
+mod noise;
+mod sand;
+mod spice;
+mod terrain;
+
+struct Messiah;
+
+#[gdextension]
+unsafe impl ExtensionLibrary for Messiah {}

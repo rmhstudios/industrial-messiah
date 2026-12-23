@@ -38,8 +38,7 @@ var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; v
 
 func _init(s := 1, crew_i := 0, planet_n := 1) -> void:
 	seed = s; crew = crew_i; planet = planet_n; rng.seed = s
-	terrain = Terrain.of(s); fac = Factory.new(self)
-	spice = SpiceField.new(terrain, reserve_total())
+	terrain = Terrain.of(s); spice = SpiceField.new(terrain, reserve_total()); fac = Factory.new(self)
 	for i in Data.ERGS.size(): claims.append(i == 0)
 	difficulty = 1.0 + 0.35 * (planet - 1)
 	fac.add("hub", Vector2i(-3, -3), 0)
@@ -49,8 +48,7 @@ func crew_def() -> Dictionary: return Data.CREWS[crew]
 func reserve_total() -> float: return Data.RESERVE * float(crew_def().reserve) * pow(1.7, planet - 1)
 func cost_mul() -> float: return float(crew_def().cost)
 func hub_cap() -> float:
-	var n := 0
-	for b in fac.all.values(): if b.kind == "silo": n += 1
+	var n: int = fac.count.get("silo", 0)
 	return (Data.HUB_CAP + Data.SILO_CAP * n) * maxf(1.0, cost_mul())
 func faith_boost() -> float: return 1.0 + minf(0.5, pilgrims() * 0.005)
 var _pil := 0
@@ -76,7 +74,7 @@ func market_sell(item: String, n: int) -> float:
 	return gain
 
 func extract(p: Vector2, want: float, radius: float) -> float:
-	var n := spice.take(p, want, radius, claims); if n > 0.0: stats.extracted = spice.extracted
+	var n := spice.take(p, want, radius); if n > 0.0: stats.extracted = spice.extracted
 	return n
 
 func can_afford(items: Dictionary, solars := 0.0) -> bool:
@@ -110,7 +108,8 @@ func _obj_retro() -> void:
 	var id: String = Data.OBJECTIVES[objective].id; var g: float = Data.OBJECTIVES[objective].goal
 	var types := {miner = "miner", smelter = "smelter", power = "turbine", lift = "seller"}
 	if types.has(id):
-		for b in fac.all.values(): if b.type == types[id]: _obj(id, g); return
+		if fac.count.get(types[id], 0) > 0: _obj(id, g)
+		return
 	match id:
 		"gear": if fac.made.get("gear", 0) > 0: _obj(id, g)
 		"tech_harvester": if techs.has("harvester"): _obj(id, g)
@@ -135,7 +134,7 @@ func leave(peer: int) -> void:
 	toast(p.name + " left the crew"); players.erase(peer)
 
 func welcome() -> Dictionary:
-	return {seed = seed, crew = crew, planet = planet, buildings = fac.save(), amt = spice.amt.to_byte_array().compress(FileAccess.COMPRESSION_ZSTD), extracted = spice.extracted,
+	return {seed = seed, crew = crew, planet = planet, buildings = fac.save(), amt = spice.nat.amounts().to_byte_array().compress(FileAccess.COMPRESSION_ZSTD), extracted = spice.extracted,
 		stats = slow_state(), obj = [objective, obj_n]}
 func slow_state() -> Dictionary:
 	var pr := {}
@@ -162,16 +161,16 @@ func request(peer: int, act: String, a: Array) -> void:
 			var b: Factory.B = fac.all.get(a[0])
 			if b and Data.RECIPES.has(a[1]) and Data.RECIPES[a[1]].machine == b.type and has_tech(Data.RECIPES[a[1]]):
 				for k in b.inv: deposit(k, b.inv[k])
-				b.inv = {}; b.recipe = a[1]; b.busy = false; b.prog = 0.0; _upd(b)
+				fac.set_recipe(b, a[1]); _upd(b)
 		"filter":
-			var b: Factory.B = fac.all.get(a[0]); if b and Data.ITEMS.has(a[1]) and b.kind in ["sorter", "port"]: b.filter = a[1]; _upd(b)
+			var b: Factory.B = fac.all.get(a[0]); if b and Data.ITEMS.has(a[1]) and b.kind in ["sorter", "port"]: fac.set_filter(b, a[1]); _upd(b)
 		"rotate":
-			var b: Factory.B = fac.all.get(a[0]); if b: b.rot = (b.rot + 1) % 4; fac.topo = true; _upd(b)
+			var b: Factory.B = fac.all.get(a[0]); if b and b.kind != "hub": fac.set_rot(b, (b.rot + 1) % 4); _upd(b)
 		"research": _research(p, a[0])
 		"charter":
 			var e: int = a[0]
 			if e > 0 and e < claims.size() and not claims[e] and level >= Data.ERGS[e].level and credits >= charter_cost(e):
-				credits -= charter_cost(e); claims[e] = true; toast("Charter signed: " + Data.ERGS[e].name, "good"); fx("charter", terrain.at(Data.erg_center(e)))
+				credits -= charter_cost(e); claims[e] = true; spice.set_claims(claims); toast("Charter signed: " + Data.ERGS[e].name, "good"); fx("charter", terrain.at(Data.erg_center(e)))
 		"sell":
 			var n: int = mini(a[1], storage.get(a[0], 0))
 			if n > 0:
@@ -252,11 +251,10 @@ func _built(b: Factory.B) -> void:
 		"statue": ach("statue"); toast("The Colossus stands. Very humble.", "faith")
 	if b.type == "smelter": _obj("smelter", 1)
 	if b.type == "worm_pen": ach("worm_pen")
-	if b.kind == "belt" and fac.order.size() >= 500: ach("belts_500")
+	if b.kind == "belt" and fac.belts >= 500: ach("belts_500")
 	_count_buildings()
 func _count_buildings() -> void:
-	var s := 0
-	for b in fac.all.values(): if b.kind == "shrine": s += 1
+	var s: int = fac.count.get("shrine", 0)
 	_pil = s * 10; _cap = hub_cap(); if _pil >= 50: ach("pilgrims")
 func _kill_building(b: Factory.B, violent := true) -> void:
 	fac.remove(b); emit.call("bdel", [b.id, violent], 0); _count_buildings()
@@ -381,7 +379,7 @@ func _nearest_pad(e: Ent) -> Factory.B:
 	for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.state in ["home", "unload"]: busy[o.pad] = busy.get(o.pad, 0) + 1
 	for b: Factory.B in fac.machines:
 		if b.kind == "pad":
-			var d: float = b.center().distance_to(e.pos) + busy.get(b.id, 0) * 160.0 + (400.0 if b.out.get("raw_spice", 0) > b.def.cap * 0.8 else 0.0)
+			var d: float = b.center().distance_to(e.pos) + busy.get(b.id, 0) * 160.0 + (400.0 if fac.nat.out_of(b.id, 1) > b.def.cap * 0.8 else 0.0)
 			if d < bd: bd = d; best = b
 	return best
 
@@ -401,7 +399,7 @@ func _harvester(e: Ent, dt: float) -> void:
 				elif e.cd <= 0.0:
 					var avoid := []
 					for o: Ent in ents.values(): if o.kind == "harvester" and o != e and o.auto: avoid.append(o.target)
-					var k := spice.seek(e.pos, claims, avoid)
+					var k := spice.seek(e.pos, avoid)
 					if k < 0: e.state = "home" if e.hopper > 0.0 else "idle"; e.cd = 5.0
 					else: e.target = SpiceField.center(k); e.state = "go"
 			"go": e.dig = spice.amount_at(e.pos) > 0.0; if _drive(e, e.target, 7.0, dt): e.state = "dig"
@@ -419,8 +417,8 @@ func _harvester(e: Ent, dt: float) -> void:
 	if e.hopper > 0.0:
 		for b: Factory.B in fac.machines:
 			if b.kind == "pad" and b.center().distance_to(e.pos) < 7.0:
-				var room: float = b.def.cap - b.out.get("raw_spice", 0); var n := minf(minf(e.hopper, dt * maxf(60.0, h.cap / 6.0)), room); b.acc += n; e.hopper -= n
-				var w := int(b.acc); b.acc -= w; b.out["raw_spice"] = b.out.get("raw_spice", 0) + w; stats.unloaded = stats.get("unloaded", 0.0) + n; _obj("pad", n)
+				var room: float = b.def.cap - fac.nat.out_of(b.id, 1); var n := minf(minf(e.hopper, dt * maxf(60.0, h.cap / 6.0)), room); b.acc += n; e.hopper -= n
+				var w := int(b.acc); b.acc -= w; fac.nat.put_out(b.id, 1, w); stats.unloaded = stats.get("unloaded", 0.0) + n; _obj("pad", n)
 		if e.pos.length() < 16.0:
 			var n := minf(e.hopper, dt * 60.0); e.hopper -= n; e.dist += n; var w := int(e.dist); e.dist -= w; deposit("raw_spice", w)
 		if e.hopper < 0.01: e.hopper = 0.0
@@ -566,7 +564,7 @@ func _end_raid(won: bool) -> void:
 	for e: Ent in ents.values(): if e.kind == "enemy": ents.erase(e.id)
 	raid = {}
 
-func _tile(p: Vector2) -> Factory.B: return fac.tiles.get(Vector2i(floori(p.x / Data.TILE), floori(p.y / Data.TILE)))
+func _tile(p: Vector2) -> Factory.B: return fac.at(Vector2i(floori(p.x / Data.TILE), floori(p.y / Data.TILE)))
 func _enemy(e: Ent, dt: float) -> void:
 	var d: Dictionary = Data.ENEMIES[e.sub]; e.t += dt; e.cd = maxf(0.0, e.cd - dt)
 	if e.state == "stagger":
@@ -690,6 +688,7 @@ func _deliver(p: P, i: int) -> void:
 	storage[c.item] -= c.n; credits += c.pay; rep[c.house] = minf(100.0, rep[c.house] + 10.0); contracts.remove_at(i); toast("Contract filled: +%s Solars" % Data.fmt(c.pay), "good")
 
 func _progress() -> void:
+	spice.set_claims(claims); stats.extracted = spice.extracted
 	for e in claims.size(): if claims[e] and spice.erg_left[e] > 0.0 and spice.erg_left[e] < spice.erg_total[e] * 0.012: spice.sweep(e); toast("%s is dry. The wind took the rest." % Data.ERGS[e].name, "faith")
 	var f := spice.fraction() if spice.extracted < spice.reserve - 1.0 else 1.0
 	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct:
@@ -708,19 +707,11 @@ func player_snapshot() -> Array:
 	var r := []
 	for p: P in players.values(): r.append([p.peer, p.pos, snappedf(p.yaw, 0.01), snappedf(p.pitch, 0.01), p.anim, p.vehicle, p.worm, p.dead > 0.0, p.shield and p.shield_hp > 0.0])
 	return r
-func belt_snapshot() -> PackedByteArray:
-	var r := PackedByteArray(); r.resize(fac.order.size() * 2); var i := 0
-	for b: Factory.B in fac.order: r[i] = 0 if b.item == "" else ITEM_INDEX[b.item]; r[i + 1] = int(b.prog * 255.0); i += 2
-	return r
-static var ITEM_INDEX := _index()
-static func _index() -> Dictionary:
-	var r := {}; var i := 1
-	for k in Data.ITEMS: r[k] = i; i += 1
-	return r
+func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
 const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "level", "claims", "glut", "time", "clock", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "raids_won", "contracts", "contract_t", "rep", "stats", "objective", "obj_n", "finished", "next_ent"]
 func to_save() -> Dictionary:
-	var d := {format = 1, buildings = fac.save(), made = fac.made, amt = spice.amt, extracted = spice.extracted, harvesters = []}
+	var d := {format = 1, buildings = fac.save(), made = fac.made, amt = spice.nat.amounts(), extracted = spice.extracted, harvesters = []}
 	for k in SAVE_KEYS: d[k] = get(k)
 	for e: Ent in ents.values(): if e.kind in ["harvester", "thopter"]: d.harvesters.append([e.id, e.kind, e.pos, e.yaw, e.hp, e.maxhp, e.hopper, e.auto])
 	return d
@@ -728,8 +719,6 @@ static func from_save(d: Dictionary) -> Sim:
 	var s := Sim.new(d.seed, d.crew, d.planet)
 	for b in s.fac.all.values(): s.fac.remove(b)
 	for k in SAVE_KEYS: if d.has(k): s.set(k, d[k])
-	s.fac.load_from(d.buildings); s.fac.made = d.made; s.spice.amt = d.amt; s.spice.extracted = d.extracted
-	s.spice.erg_left.fill(0.0)
-	for k in s.spice.amt.size(): if s.spice.erg[k] > 0: s.spice.erg_left[s.spice.erg[k] - 1] += s.spice.amt[k]
+	s.fac.load_from(d.buildings); s.fac.load_made(d.made); s.spice.nat.load_amounts(d.amt); s.spice.nat.extracted = d.extracted; s.spice.set_claims(s.claims)
 	for h in d.harvesters: var e := Ent.new(); e.id = h[0]; e.kind = h[1]; e.pos = h[2]; e.yaw = h[3]; e.hp = h[4]; e.maxhp = h[5]; e.hopper = h[6]; e.auto = h[7]; e.state = "seek"; s.ents[e.id] = e
 	s._count_buildings(); return s

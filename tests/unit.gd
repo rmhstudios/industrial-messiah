@@ -42,11 +42,11 @@ func test_data() -> void:
 	for i in Data.ERGS.size() - 1: cum += Data.ERGS[i].share; ok(Data.PROPHECIES[Data.ERGS[i + 1].level].pct < cum, "%s reachable: rank at %.3f, spice available %.3f" % [Data.ERGS[i + 1].name, Data.PROPHECIES[Data.ERGS[i + 1].level].pct, cum])
 
 func test_terrain() -> void:
-	var a := Terrain.new(3); var b := Terrain.new(3); ok(a.h == b.h and a.rock == b.rock, "terrain deterministic")
+	var a := Terrain.new(3); var b := Terrain.new(3); ok(a.nat.heights_bytes() == b.nat.heights_bytes() and a.nat.rock_bytes() == b.nat.rock_bytes(), "terrain deterministic")
 	ok(a.is_rock(0, 0) and not a.is_rock(Data.erg_center(0).x, Data.erg_center(0).y), "rock and sand")
 	for o in a.ores: ok(a.is_rock(o.pos.x, o.pos.y), "ore on rock %s" % o.pos)
 	var f := SpiceField.new(a, 1000.0); var s := 0.0
-	for v in f.amt: s += v
+	for v in f.nat.amounts(): s += v
 	ok(absf(s - 1000.0) < 1.0, "reserve total %f" % s)
 
 func test_belts() -> void:

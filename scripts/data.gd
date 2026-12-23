@@ -110,7 +110,7 @@ const CATS := ["Logistics", "Production", "Spice", "Power", "Trade", "Worms", "D
 ## The campaign's spine. pct = share of the planet's spice extracted.
 const PROPHECIES := [
 	{pct = 0.0, title = "Offworlder", text = "Nobody knows your name. The sand does not care."},
-	{pct = 0.0002, title = "Sifter", text = "You have learned what the desert is worth."},
+	{pct = 0.00015, title = "Sifter", text = "You have learned what the desert is worth."},
 	{pct = 0.001, title = "Prospector", text = "The guild has opened an account for you. With interest."},
 	{pct = 0.003, title = "Crawler Boss", text = "The houses have noticed the dust you raise."},
 	{pct = 0.0052, title = "Spice Merchant", text = "First Erg runs thin. The desert has more."},
@@ -287,6 +287,14 @@ const OBJECTIVES := [
 	{id = "auto", text = "Put a harvester on autopilot", goal = 1},
 	{id = "messiah", text = "Extract all the spice on the planet", goal = 1},
 ]
+
+## Item names <-> 1-based numbers used by the Rust core and the network.
+static var KEYS: Array = [""] + ITEMS.keys()
+static var IDX := _index()
+static func _index() -> Dictionary:
+	var r := {"": 0}; var i := 1
+	for k in ITEMS: r[k] = i; i += 1
+	return r
 
 static func erg_center(i: int) -> Vector2:
 	var e: Dictionary = ERGS[i]

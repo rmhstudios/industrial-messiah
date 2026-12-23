@@ -20,7 +20,7 @@ void sky() {
 	vec2 u = d.xz / (0.18 + y); float cl = texture(noise_t, u * vec2(0.035, 0.10) + TIME * 0.0006).r * 0.65 + texture(noise_t, u * vec2(0.09, 0.30)).g * 0.35; c = mix(c, c * 1.16 + sun_tint * 0.05, smoothstep(0.48, 0.85, cl) * (1.0 - haze) * 0.55 * (1.0 - night));
 	if (!AT_CUBEMAP_PASS) {
 		c += sun_tint * smoothstep(0.99972, 0.99982, s) * 18.0 * (1.0 - storm) * (1.0 - night) + sun_tint * pow(s, 900.0) * 1.6;
-		if (night > 0.01) { vec3 q = d * 190.0; vec3 id = floor(q); float r = h3(id); float st = smoothstep(0.9965, 1.0, r) * smoothstep(0.75, 0.05, length(fract(q) - 0.5)) * (0.6 + 0.4 * sin(TIME * 2.0 + r * 900.0)); float band = exp(-pow(dot(d, normalize(vec3(0.55, 0.35, -0.75))) * 3.2, 2.0)); c += (vec3(0.85, 0.92, 1.0) * st * 3.0 + vec3(0.10, 0.11, 0.16) * band * texture(noise_t, d.xz * 0.7).r * 0.35) * night * (1.0 - haze) * (1.0 - storm); }
+		if (night > 0.01) { vec3 q = d * 420.0; vec3 id = floor(q); float r = h3(id); float st = smoothstep(0.9960, 1.0, r) * 1.6 * smoothstep(0.75, 0.05, length(fract(q) - 0.5)) * (0.6 + 0.4 * sin(TIME * 2.0 + r * 900.0)); float band = exp(-pow(dot(d, normalize(vec3(0.55, 0.35, -0.75))) * 3.2, 2.0)); c += (vec3(0.85, 0.92, 1.0) * st * 3.0 + vec3(0.10, 0.11, 0.16) * band * texture(noise_t, d.xz * 0.7).r * 0.35) * night * (1.0 - haze) * (1.0 - storm); }
 		float mv = mix(0.30, 1.0, night) * (1.0 - storm); c += (moon(d, normalize(vec3(-0.55, 0.42, -0.72)), 0.075, vec3(0.95, 0.90, 0.82), 0.1) + moon(d, normalize(vec3(-0.30, 0.56, -0.77)), 0.030, vec3(0.80, 0.84, 0.95), 0.6)) * mv;
 	}
 	c = mix(c, horizon * 0.85, storm * 0.92); if (d.y < 0.0) { c = mix(c, horizon * 0.8, min(-d.y * 5.0, 1.0)); }

@@ -1,0 +1,149 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  GODOT: '4.8'
+
+jobs:
+  native:
+    name: Rust core (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-22.04, lib: libmessiah_native.so }
+          - { name: windows, os: windows-latest, lib: messiah_native.dll }
+          - { name: macos, os: macos-14, lib: libmessiah_native.dylib }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: cargo-${{ matrix.name }}-${{ hashFiles('native/Cargo.lock', 'native/src/**') }}
+          restore-keys: cargo-${{ matrix.name }}-
+      - name: Build
+        if: matrix.name != 'macos'
+        shell: bash
+        run: cd native && cargo build --release --locked && mkdir -p bin && cp target/release/${{ matrix.lib }} bin/
+      - name: Build universal
+        if: matrix.name == 'macos'
+        env: { MACOSX_DEPLOYMENT_TARGET: '11.0' }
+        run: |
+          cd native; rustup target add x86_64-apple-darwin aarch64-apple-darwin; mkdir -p bin
+          cargo build --release --locked --target x86_64-apple-darwin --target aarch64-apple-darwin
+          lipo -create target/*-apple-darwin/release/${{ matrix.lib }} -output bin/${{ matrix.lib }}; lipo -info bin/${{ matrix.lib }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error }
+
+  test:
+    name: Test (${{ matrix.suite }})
+    needs: native
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix: { suite: [check, unit, balance, opening, net] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: native-linux, path: native/bin }
+      - uses: actions/cache@v4
+        with: { path: ~/godot, key: 'godot-${{ env.GODOT }}' }
+      - run: tools/ci/godot.sh $GODOT
+      # The first import registers the native classes, the second one uses them.
+      - run: |
+          godot --headless --path . --import || true
+          godot --headless --path . --import
+      - run: |
+          case ${{ matrix.suite }} in
+            check) tools/check.sh ;;
+            unit) tests/run.sh ;;
+            *) tests/${{ matrix.suite }}.sh ;;
+          esac
+
+  export:
+    name: Export (${{ matrix.preset }})
+    needs: native
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { preset: Windows, dir: windows, file: IndustrialMessiah.exe }
+          - { preset: Linux, dir: linux, file: IndustrialMessiah.x86_64 }
+          - { preset: macOS, dir: macos, file: IndustrialMessiah.zip }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: native-*, path: native/bin, merge-multiple: true }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-templates-${{ env.GODOT }}
+      - run: tools/ci/godot.sh $GODOT templates
+      - run: |
+          godot --headless --path . --import || true
+          godot --headless --path . --import
+          mkdir -p build/${{ matrix.dir }}
+          godot --headless --path . --export-release ${{ matrix.preset }} build/${{ matrix.dir }}/${{ matrix.file }}
+          ls -la build/${{ matrix.dir }}; test -s build/${{ matrix.dir }}/${{ matrix.file }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: 'build/${{ matrix.dir }}', if-no-files-found: error }
+
+  smoke:
+    name: Start on ${{ matrix.dir }}
+    needs: export
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { dir: linux, os: ubuntu-22.04 }
+          - { dir: windows, os: windows-latest }
+          - { dir: macos, os: macos-14 }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: game }
+      - name: Run a dedicated server for ten seconds
+        shell: bash
+        run: |
+          cd game
+          case ${{ matrix.dir }} in
+            linux) chmod +x IndustrialMessiah.x86_64; X=./IndustrialMessiah.x86_64 ;;
+            windows) X=./IndustrialMessiah.exe ;;
+            macos) unzip -q IndustrialMessiah.zip; X=$(find . -path '*Contents/MacOS/*' -type f | head -1) ;;
+          esac
+          "$X" --headless --quit-after 600 -- --server x > log.txt 2>&1 & P=$!
+          for i in $(seq 60); do grep -q 'SERVER listening' log.txt && break; sleep 1; done
+          cat log.txt; kill $P 2>/dev/null || true
+          grep -q 'SERVER listening' log.txt
+          ! grep -q 'SCRIPT ERROR' log.txt
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, smoke]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: IndustrialMessiah-*, path: dist }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd dist; mkdir out
+          (cd IndustrialMessiah-windows && zip -qr ../out/IndustrialMessiah-windows.zip .)
+          (cd IndustrialMessiah-linux && chmod +x IndustrialMessiah.x86_64 && tar czf ../out/IndustrialMessiah-linux.tar.gz .)
+          cp IndustrialMessiah-macos/IndustrialMessiah.zip out/IndustrialMessiah-macos.zip
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --generate-notes

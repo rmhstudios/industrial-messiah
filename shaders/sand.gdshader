@@ -61,7 +61,7 @@ void fragment() {
 		if (w.x > 0.03) { vec4 q = texture(cliff_t, wp.zy * vec2(0.055, 0.075)); rl += q.r * w.x; rg += vec3(0.0, q.b - 0.5, q.g - 0.5) * 2.2 * w.x; rr += q.a * w.x; }
 		if (w.z > 0.03) { vec4 q = texture(cliff_t, wp.xy * vec2(0.055, 0.075)); rl += q.r * w.z; rg += vec3(q.g - 0.5, q.b - 0.5, 0.0) * 2.2 * w.z; rr += q.a * w.z; }
 		float band = texture(noise_t, vec2(wp.y * 0.021 + m1.g * 0.25, 0.37)).r; vec3 rc = mix(vec3(0.115, 0.068, 0.044), vec3(0.27, 0.165, 0.10), band); rc = mix(rc, vec3(0.215, 0.145, 0.098), w.y * 0.75); rc *= 0.35 + rl * 1.35;
-		float k = smoothstep(0.30, 0.62, rk + (rl - 0.5) * 0.7); float drift = smoothstep(0.42, 0.72, m2.r * 0.6 + m3.g * 0.4 - (rl - 0.5) * 0.9 + (n.y - 0.93) * 3.0); k *= 1.0 - drift * 0.75 * smoothstep(0.78, 0.92, n.y);
+		float k = smoothstep(0.30, 0.62, rk + (rl - 0.5) * 0.7); float drift = smoothstep(0.42, 0.72, m2.r * 0.6 + m3.g * 0.4 - (rl - 0.5) * 0.9 + (n.y - 0.93) * 3.0); k *= 1.0 - drift * 0.88 * smoothstep(0.78, 0.92, n.y);
 		c = mix(c, rc, k); g = mix(g, rg, k); ro = mix(ro, clamp(rr * 1.2, 0.55, 1.0), k); EMISSION *= 1.0 - k; sp *= 1.0 - k;
 	}
 	c = mix(c, sand_color.rgb, storm * 0.25);

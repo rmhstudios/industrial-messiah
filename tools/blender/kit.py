@@ -42,7 +42,7 @@ class Model:
         bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=seg//2, radius=r); bmesh.ops.scale(bm, verts=bm.verts, vec=scale)
         if cut is not None: bmesh.ops.bisect_plane(bm, geom=bm.verts[:]+bm.edges[:]+bm.faces[:], plane_co=(0,0,cut), plane_no=(0,0,1), clear_inner=True)
         return s._add(bm, m, at, rot, 0)
-    def lathe(s, m, at, prof, seg=32, rot=(0,0,0), lobes=0, depth=0):
+    def lathe(s, m, at, prof, seg=32, rot=(0,0,0), lobes=0, depth=0, wild=0., grain=1.):
         """prof: [(radius, z)]. lobes/depth push the outline in and out (worm rings, fluted towers)."""
         bm = bmesh.new(); rings = []
         for r, z in prof:
@@ -51,6 +51,10 @@ class Model:
             for i in range(seg): bm.faces.new((a[i], a[(i+1)%seg], b[(i+1)%seg], b[i]))
         if prof[0][0] > 1e-3: bm.faces.new(rings[0][::-1])
         if prof[-1][0] > 1e-3: bm.faces.new(rings[-1])
+        if wild:  # organic skin: stretched noise along the axis, so folds run lengthwise
+            from mathutils import noise
+            for v in bm.verts:
+                r = Vector((v.co.x, v.co.y, 0)); q = Vector((v.co.x*grain, v.co.y*grain, v.co.z*grain*.45)); v.co += r.normalized()*wild*(noise.fractal(q, 1., 2., 4)) if r.length > .01 else Vector()
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); return s._add(bm, m, at, rot, 0)
     def tube(s, m, pts, r, seg=10, r2=None):
         pts = [Vector(p) for p in pts]; bm = bmesh.new(); rings = []; up = Vector((0,0,1)); n = len(pts)

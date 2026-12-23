@@ -101,8 +101,8 @@ func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
 		"approach": y = -WR * 1.55
 		"emerge":
 			if t < 1.4: y = lerpf(-30.0, 21.0, 1.0 - pow(1.0 - t / 1.4, 2.2)); look = (Vector3.UP * 3.0 + f * 0.25).normalized()
-			elif t < 3.2: var q := (t - 1.4) / 1.8; y = 21.0 + sin(q * PI) * 2.0; look = (Vector3.UP * lerpf(3.0, 0.4, q * q) + f).normalized(); p += f * q * 5.0
-			else: var q := clampf((t - 3.2) / 1.6, 0.0, 1.0); y = lerpf(21.0, WR * 0.45, q * q); look = (f + Vector3.UP * lerpf(0.4, -0.75, sin(q * PI * 0.9))).normalized(); p += f * (5.0 + q * 9.0)
+			elif t < 3.2: var q := (t - 1.4) / 1.8; y = 21.0 + sin(q * PI) * 2.0; look = (Vector3.UP * lerpf(1.6, -0.25, smoothstep(0.0, 0.7, q)) + f).normalized(); p += f * smoothstep(0.0, 1.0, q) * 9.0
+			else: var q := clampf((t - 3.2) / 1.6, 0.0, 1.0); y = lerpf(21.0, WR * 0.45, q * q); look = (f + Vector3.UP * lerpf(-0.25, -0.75, sin(q * PI * 0.9))).normalized(); p += f * (9.0 + q * 7.0)
 		"circle", "ride": y = WR * (0.55 if e.state == "circle" else 0.62) + sin(now * 0.9 + e.id) * 0.8; look = (f + Vector3.UP * cos(now * 0.9 + e.id) * 0.06).normalized()
 		"leave": y = WR * 0.5 - t * 3.2; look = (f - Vector3.UP * 0.35).normalized()
 	e.y3 = lerpf(e.y3, y, 1.0 - exp(-dt * (9.0 if e.state == "emerge" else 3.0))); var head := Vector3(p.x, g + e.y3, p.z); e.look = (e.get("look", look) as Vector3).slerp(look, 1.0 - exp(-dt * 5.0)).normalized()

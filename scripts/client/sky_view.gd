@@ -27,13 +27,13 @@ func sun_dir() -> Vector3:
 func update() -> void:
 	if absf(clock - _last) < 0.0002 and storm < 0.001: return
 	_last = clock; var d := sun_dir(); var h := d.y; var day := smoothstep(-0.06, 0.16, h); var dusk := (1.0 - smoothstep(0.05, 0.50, h)) * smoothstep(-0.20, 0.02, h); var night := 1.0 - smoothstep(-0.16, 0.05, h)
-	var hz := Color(0.93, 0.82, 0.68).lerp(Color(0.98, 0.60, 0.33), dusk).lerp(Color(0.055, 0.068, 0.10), night); var zn := Color(0.66, 0.67, 0.66).lerp(Color(0.46, 0.38, 0.38), dusk).lerp(Color(0.010, 0.015, 0.032), night)
+	var hz := Color(0.93, 0.82, 0.68).lerp(Color(0.98, 0.60, 0.33), dusk).lerp(Color(0.13, 0.165, 0.245), night); var zn := Color(0.66, 0.67, 0.66).lerp(Color(0.46, 0.38, 0.38), dusk).lerp(Color(0.028, 0.042, 0.085), night)
 	hz = hz.lerp(Color(0.62, 0.40, 0.22) * (0.25 + 0.75 * day), storm * 0.8)
 	hz_c = hz; zn_c = zn
 	var sc := Color(1.0, 0.90, 0.76).lerp(Color(1.0, 0.56, 0.27), dusk); mat.set_shader_parameter("horizon", hz); mat.set_shader_parameter("zenith", zn); mat.set_shader_parameter("sun_tint", sc); mat.set_shader_parameter("sun_dir", d); mat.set_shader_parameter("night", night); mat.set_shader_parameter("dusk", dusk)
 	var L := d if h > -0.03 else Vector3(-0.45, 0.62, -0.64).normalized(); sun.look_at_from_position(Vector3.ZERO, -L, Vector3.UP if absf(L.y) < 0.98 else Vector3.RIGHT)
 	if h > -0.03: sun.light_color = sc; sun.light_energy = 2.35 * smoothstep(-0.03, 0.22, h) * (1.0 - storm * 0.82)
-	else: sun.light_color = Color(0.55, 0.68, 1.0); sun.light_energy = 0.30 * smoothstep(-0.03, -0.18, h) * (1.0 - storm * 0.7)
-	env.ambient_light_energy = lerpf(1.6, 0.50, day); env.background_energy_multiplier = lerpf(1.0, 1.55, day); env.tonemap_exposure = lerpf(1.45, 1.0, day)
+	else: sun.light_color = Color(0.55, 0.68, 1.0); sun.light_energy = 0.85 * smoothstep(-0.03, -0.18, h) * (1.0 - storm * 0.7)
+	env.ambient_light_energy = lerpf(2.4, 0.50, day); env.background_energy_multiplier = lerpf(1.0, 1.55, day); env.tonemap_exposure = lerpf(1.6, 1.0, day)
 	env.fog_light_color = hz; env.fog_light_energy = lerpf(1.0, 1.5, day); env.fog_density = lerpf(0.00125, 0.030, storm * storm); env.fog_height_density = 0.004 + storm * 0.05; env.volumetric_fog_density = 0.0016 + dusk * 0.0022 + storm * 0.03
 	RenderingServer.global_shader_parameter_set("storm", storm)

@@ -31,6 +31,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
 | H | plant a drumstake | | |
 
+**You start with nothing but a shack in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and silos for stores, a mast to trade, a bunk to wake in. Rubble can be mended for half the price.
+
 **Shields stop fast blades.** Hold the attack for a slow one.
 
 **With a controller** everything works too, menus included. Press any button and the hints change over. PlayStation names are in brackets where they differ.

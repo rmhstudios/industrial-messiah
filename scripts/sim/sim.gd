@@ -694,7 +694,7 @@ func start_raid(house := -1, scale := 1.0) -> void:
 	var ang := rng.randf() * TAU
 	raid = {house = house, state = "warn", t = 45.0, ang = ang, budget = raid_budget() * scale, lost = 0, n = 0}
 	toast("%s approaches. \"%s\"" % [Data.HOUSES[house].name, Data.HOUSES[house].motto], "raid"); fx("horn", Vector3.ZERO)
-func raid_budget() -> float: return (3.0 + level * 1.7) * float(crew_def().raid) * difficulty * (0.7 + 0.3 * maxi(1, players.size()) / float(crew_def().players))
+func raid_budget() -> float: return Data.raid_size(level) * float(crew_def().raid) * difficulty * (0.7 + 0.3 * maxi(1, players.size()) / float(crew_def().players))
 func _raid_second() -> void:
 	if raid.is_empty():
 		if level >= 3: raid_t -= 1.0
@@ -704,10 +704,11 @@ func _raid_second() -> void:
 	if raid.state == "warn" and raid.t <= 0.0:
 		raid.state = "fight"; raid.t = 420.0; var left: float = raid.budget; var at := Vector2.from_angle(raid.ang) * 215.0; var comp: Dictionary = Data.HOUSES[raid.house].comp; var made := 0
 		while left > 0.4 and made < 48:
-			var sum := 0
-			for k in comp: sum += 0 if k == "champion" and (level < 5 or left < 6.0) else comp[k]
-			var x := rng.randi_range(1, sum); var pick := "raider"
-			for k in comp: x -= 0 if k == "champion" and (level < 5 or left < 6.0) else comp[k]; if x <= 0: pick = k; break
+			# champions wait for rank 5, and nobody brings a shield to your first raid: that would ask for the slow blade before anything has taught it
+			var no := func(k: String) -> bool: return k == "champion" and (level < 5 or left < 6.0) or raids_won == 0 and Data.ENEMIES[k].shield
+			var sum := 0; for k in comp: sum += 0 if no.call(k) else comp[k]
+			var x := rng.randi_range(1, maxi(1, sum)); var pick := "raider"
+			for k in comp: x -= 0 if no.call(k) else comp[k]; if x <= 0 and not no.call(k): pick = k; break
 			var e := spawn("enemy", at + Vector2(rng.randf_range(-22, 22), rng.randf_range(-22, 22)), pick); e.house = raid.house; e.maxhp = Data.ENEMIES[pick].hp * (1.0 + level * 0.07) * difficulty; e.hp = e.maxhp; e.state = "walk"
 			left -= Data.ENEMIES[pick].cost; made += 1
 	elif raid.state == "fight":

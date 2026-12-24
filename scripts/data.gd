@@ -239,6 +239,8 @@ const ENEMIES := {
 	champion = {name = "House champion", hp = 420.0, dmg = 30.0, speed = 3.6, range = 3.2, wind = 0.9, cd = 2.0, shield = true, cost = 6.0},
 }
 const PLAYER_HP := 100.0
+## Raiders' worth of trouble for one person at a rank. The first raid is three people, a finished planet draws two dozen.
+static func raid_size(rank: int) -> float: return 3.0 + maxf(0.0, rank - 3) * 1.6
 const LIGHT_DMG := 18.0
 const HEAVY_DMG := 42.0
 const WORM_HP := 900.0

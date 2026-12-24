@@ -2,13 +2,22 @@ class_name Stage
 extends RefCounted
 ## Builds showcase situations directly in the simulation. Used by screenshots, the trailer and benchmarks.
 
-static func rich(s: Sim, level := 9) -> void:
-	if s.fac.home() == null: s.old_hub()
+static func rich(s: Sim, level := 9, hub := true) -> void:
+	if hub and s.fac.home() == null: s.old_hub()
 	for t in Data.TECHS: s.techs[t] = true
 	for k in Data.ITEMS: s.storage[k] = 900 + (hash(k) % 500)
 	s.credits = 4.2e6; s.level = level; s.objective = Data.OBJECTIVES.size() - 1; s._cap = 6000
 	for i in s.claims.size(): s.claims[i] = true
 	s.spice.set_claims(s.claims); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.contract_t = 1e9; s.threat = -1e9
+## What a player has built: the shack, then rooms on one slab around a yard.
+static func home(s: Sim, rooms := 5) -> void:
+	put(s, "shack", Vector2i(-2, -2)); put(s, "mast", Vector2i(-6, 2))
+	for i in rooms:
+		var at: Vector2i = [Vector2i(3, -2), Vector2i(3, 1), Vector2i(3, 4), Vector2i(6, 4), Vector2i(6, 7)][i]
+		for q in Factory.kit(at, [1, 2, 2, 0, 0][i]): if s.fac.can_place(q[0], q[1], q[2]) == "": s.fac.add(q[0], q[1], q[2])
+	for q in [["bed", 3, -2], ["rack", 5, 1], ["rack", 4, 1], ["rack", 3, 4]]: put(s, q[0], Vector2i(q[1], q[2]))
+	if rooms: put(s, "windtrap", Vector2i(-7, -5)); put(s, "turbine", Vector2i(-9, 7)); put(s, "turret", Vector2i(-3, 9))
+	s._count_buildings()
 static func belt(s: Sim, type: String, a: Vector2i, b: Vector2i) -> void:
 	var d := Vector2i(signi(b.x - a.x), signi(b.y - a.y)); var r := Factory.DIRS.find(d)
 	while true:

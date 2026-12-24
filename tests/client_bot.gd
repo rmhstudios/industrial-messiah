@@ -11,6 +11,7 @@ func run() -> void:
 	if mode == "opening": ok = await opening()
 	elif mode == "play": ok = await play()
 	elif mode == "feel": ok = await feel()
+	elif mode == "raid": ok = await raid()
 	elif mode == "greet": await until(func(): return not w.hud.askers.is_empty(), 90.0); await wait(0.5); await tap(KEY_Y); return
 	else: ok = await net()
 	print("BOT %s %s" % [mode, "OK" if ok else "FAILED"]); for l in log_: print("  ", l)
@@ -167,9 +168,25 @@ func _do_stake(g: Array) -> void:
 	await _earn(900); await have({gear = 20}); Net.send("research", ["thumpers"]); await tap(KEY_E); await wait(0.6); await have(Data.BUILDINGS.thumper.cost); await walk(w.hud.goal()[0], 6.0); await tap(KEY_H)
 	await until(func(): return w.fac.count.get("thumper", 0) > 0, 6.0); note("        drumstakes standing: %d" % w.fac.count.get("thumper", 0))
 
+## One person with the first sword and nothing else holds off raids at several ranks. The bot only runs up and swings, a person does better.
+func raid() -> bool:
+	var s := Net.sim; var p := w.player; await wait(0.5); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.storage.plate = 900; Net.send("build", ["shack", Vector2i(-2, -2), 0]); await wait(0.3); Net.send("build", ["room", Vector2i(3, -2), 1]); await wait(0.3); s.fac.add("miner", Vector2i(-8, 0), 0); s._count_buildings(); var good := true
+	for lv in [3, 5, 8]:
+		s.level = lv; s.players[1].hp = 100.0; var won := s.raids_won; for b: Factory.B in s.fac.all.values(): b.hp = b.maxhp
+		s.start_raid(1); s.raid.t = 0.5; await wait(1.8); var n := s.count_ents("enemy"); var low := 100.0; var falls := 0; var was := false; var from := t; var lost := s.ruins.size(); p.weapon = 1
+		while not s.raid.is_empty() and t - from < 240.0:
+			var near: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and e.hp > 0.0 and (near == null or e.pos.distance_to(p.p2()) < near.pos.distance_to(p.p2())): near = e
+			low = minf(low, w.my_stat()[2]); if p.dead and not was: falls += 1
+			was = p.dead; if near == null or p.dead: key(KEY_W, false); await get_tree().process_frame; continue
+			key(KEY_W, near.pos.distance_to(p.p2()) > 1.9 and near.pos.length() < 70.0); duel(near); await get_tree().process_frame
+		key(KEY_W, false); note("rank %d: %d raiders, %.0f s, fell %d times, lowest health %.0f, %d pieces broken" % [lv, n, t - from, falls, low, s.ruins.size() - lost]); note("       won" if s.raids_won > won else "       lost"); good = good and falls <= {3: 1, 5: 2, 8: 5}[lv] and s.raids_won > won; s.ruins.clear(); await wait(4.0)
+	return good
 func duel(e: Sim.Ent) -> bool:
 	var p := w.player; var q: Vector2 = e.pos - p.p2(); p.yaw = atan2(-q.x, -q.y)
-	if fmod(t, 0.6) < 0.034: mouse(true); mouse(false)
+	if Data.ENEMIES.get(e.sub, {}).get("shield", false):   # only a slow blade gets through a shield
+		if fmod(t, 1.4) < 0.034: mouse(true)
+		elif fmod(t, 1.4) > 0.7 and w.player.lmb: mouse(false)
+	elif fmod(t, 0.6) < 0.034: mouse(true); mouse(false)
 	return e.hp <= 0 or not Net.sim.ents.has(e.id) or p.dead
 
 func net() -> bool:

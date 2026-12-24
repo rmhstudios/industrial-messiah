@@ -84,6 +84,26 @@ func around(pos: Vector2i, size := 1) -> void:
 	for i in size: for q in [Vector2i(i, -1), Vector2i(i, size), Vector2i(-1, i), Vector2i(size, i)]: var o := fac.at(pos + q); if o and o.kind == "belt": touch(o)
 func added(b: Factory.B, now := false) -> void:
 	touch(b); around(b.pos, b.size); if not now: young[b.id] = 0.0
+## At night the machines nearest to you light the ground in front of them. A fixed set of lamps moves from one to the next.
+var lamps: Array = []; var dark := 0.0; var _look := 0.0
+func _lamps(dt: float, cam: Vector3) -> void:
+	if lamps.is_empty(): for i in 14: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.62, 0.30); l.omni_attenuation = 1.3; l.light_specular = 0.6; add_child(l); lamps.append({l = l, id = -1, k = 0.0})
+	_look -= dt; if _look <= 0.0: _look = 0.5; _share_lamps(cam)
+	for i in lamps.size():
+		var q: Dictionary = lamps[i]; var b: Factory.B = fac.all.get(q.id); q.k = move_toward(q.k, 1.0 if b and q.get("stay", false) else 0.0, dt * 1.6); var on: float = q.k * dark; q.l.visible = on > 0.01; if b == null or not q.l.visible: continue
+		var x: Transform3D = b.data.get("xf", Transform3D.IDENTITY); var big := b.kind == "hub"; q.l.position = x.origin + x.basis.z.normalized() * (b.size + 1.2) + Vector3.UP * (5.5 if big else 2.6); q.l.omni_range = 26.0 if big else 9.0 + b.size; q.l.light_energy = on * (7.0 if big else 2.6) * (1.0 if active.has(q.id) or big else 0.55)
+func _share_lamps(cam: Vector3) -> void:
+	var near := []
+	if dark > 0.02:
+		for b: Factory.B in fac.machines:
+			if b.size < 2 or not b.data.has("xf"): continue
+			var d := (b.data.xf as Transform3D).origin.distance_squared_to(cam) / (9.0 if b.kind == "hub" else 1.0); if d < 25600.0: near.append([d, b.id])
+	near.sort_custom(func(a, b): return a[0] < b[0]); var want := {}
+	for q in near.slice(0, lamps.size() - 2): want[q[1]] = true
+	for q in lamps: q.stay = want.erase(q.id)
+	for q in lamps:
+		if q.stay or q.k > 0.0 or want.is_empty(): continue
+		q.id = want.keys()[0]; want.erase(q.id); q.stay = true
 ## New buildings unfold out of the ground instead of popping up.
 var young := {}
 func grow(dt: float) -> void:
@@ -125,5 +145,7 @@ func snapshot(bytes: PackedByteArray) -> void:
 	if belt_view.stale(): belt_view.order(fac.nat.belt_ids())
 	belt_view.snapshot(bytes)
 func update(dt: float, cam: Vector3) -> void:
-	if not dirty.is_empty(): flush(); grow(dt)
+	if not dirty.is_empty(): flush()
+	if not young.is_empty(): grow(dt)
+	_lamps(dt, cam)
 	if belt_view.len() > 0: belt_view.draw(dt, cam, Settings.v.belts, item_rids, ITEM_CAP)

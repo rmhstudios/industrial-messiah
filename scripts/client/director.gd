@@ -125,18 +125,22 @@ func _play() -> void:
 		if DisplayServer.get_name() == "headless": continue
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
 	get_tree().quit()
-## `--shot works`: every kind of machine in two rows, `--count` pictures `--step` seconds of clockwork apart. `--near miner,seller:1.5` goes close to one after the other, `--idle x` leaves them unfed, `--guns x` lets them fire, `--hurt x` has them half broken.
+## `--shot works`: every kind of machine in two rows, `--count` pictures `--step` seconds of clockwork apart. `--near miner,seller:1.5` goes close to one after the other, `--idle x` leaves them unfed, `--guns x` lets them fire, `--hurt x` has them half broken, `--grow x` shows them being built, `--wait 90` lets smoke rise first.
 func _works() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = false; cam = p.cam; var ids := PackedInt32Array(); var n := int(a.get("count", "2")); var step := float(a.get("step", "0.8")); var out := String(a.out).trim_suffix(".png")
 	for i in 3: await get_tree().process_frame
 	p.pos = w.terrain.at(Vector2(0, 118)); for b: Factory.B in w.fac.machines: ids.append(b.id); if a.has("hurt"): b.hp = b.maxhp * 0.3; w.builds._act(b.id)
 	for name in String(a.get("near", "all")).split(","):
-		var at := Vector3(0, w.terrain.height(0, 60), 60); var from := Vector3(0, 17, 40); cam.fov = 50; for b: Factory.B in w.fac.machines: if b.type == name.get_slice(":", 0): at = b.data.xf.origin + Vector3.UP * (b.size * 0.8 + 0.5); from = Vector3(1.2, 0.8, 2.0) * (b.size * 1.5 + 0.8) * (float(name.get_slice(":", 1)) if ":" in name else 1.0); cam.fov = 40; break
+		var at := Vector3(0, w.terrain.height(0, 60), 60); var from := Vector3(0, 17, 40); cam.fov = 50; for b: Factory.B in w.fac.all.values(): if b.type == name.get_slice(":", 0): at = b.data.xf.origin + Vector3.UP * (b.size * 0.8 + 0.5); from = Vector3(1.2, 0.8, 2.0) * (b.size * 1.5 + 0.8) * (float(name.get_slice(":", 1)) if ":" in name else 1.0); cam.fov = 40; break
 		cam.look_at_from_position(at + from, at); w.builds.clock += 6.0
 		for k in n:
 			if k: w.builds.clock += step; w.builds.wind += step * 1.3
 			if a.has("guns"): for id in w.builds.guns: var c := w.terrain.at((w.fac.all[id] as Factory.B).center()); var to := c + Vector3(9.0 - k * 5.0, 1.0, 20.0); var m := w.builds.fired(c, to); w.fx.beam(m, to, Color(1.0, 0.5, 0.2), 0.03, 0.12)
-			for i in 3: w.builds.set_active(PackedInt32Array() if a.has("idle") else ids); await RenderingServer.frame_post_draw
+			if k == 0: for i in int(a.get("wait", "0")): w.builds.set_active(ids); await RenderingServer.frame_post_draw
+			if name.begins_with("door") and k: p.pos = at + Vector3(0, 0, 3)
+			for i in 3:
+				if a.has("grow"): for id in ids: w.builds.young[id] = 0.12 + 0.75 * k / n
+				w.builds.set_active(PackedInt32Array() if a.has("idle") else ids); await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s_%s_%d.png" % [out, name.get_slice(":", 0), k])
 	print("SHOT works draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); get_tree().quit()
 func _eyes() -> void:

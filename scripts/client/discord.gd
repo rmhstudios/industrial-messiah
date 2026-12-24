@@ -49,15 +49,14 @@ func activity() -> Dictionary:
 	var w: World = main.world; if (w != null) != _was_in: _was_in = w != null; _began = int(Time.get_unix_time_from_system())
 	var a := {type = 0, timestamps = {start = _began}, assets = {large_image = ART + "docs/discord/desert.jpg", large_text = "Industrial Messiah"}, instance = false}
 	if w == null or w.st.is_empty(): a.details = "At the title screen"; a.buttons = [{label = "Get the game", url = GAME + "/releases"}]; return a
-	var s := w.st; var d := doing(w); a.details = _fit(d[0]); a.state = _fit("%s, %s of the spice sold" % [Data.PROPHECIES[s.level].title, percent(s.ext / s.reserve)])
-	a.assets.large_text = _fit("%s, %s spice left, ◎ %s" % ["1 building" if w.fac.all.size() == 1 else Data.fmt(w.fac.all.size()) + " buildings", Data.fmt(ceilf(s.reserve - s.ext)), UI.short(snappedf(s.credits, 100.0))]); a.assets.large_image = ART + "docs/discord/%s.jpg" % d[1]
+	var s := w.st; var d := doing(w); a.details = _fit(d[0]); a.state = _fit("%s, %s spice taken" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(s.ext)])
+	a.assets.large_text = _fit("%s, ◎ %s" % ["1 building" if w.fac.all.size() == 1 else Data.fmt(w.fac.all.size()) + " buildings", UI.short(snappedf(s.credits, 100.0))]); a.assets.large_image = ART + "docs/discord/%s.jpg" % d[1]
 	if d[2] != "": a.assets.small_image = ART + "assets/icons/%s.png" % d[2]; a.assets.small_text = _fit(d[3])
 	if not Net.online: a.buttons = [{label = "Get the game", url = GAME + "/releases"}]; return a
 	a.party = {id = Net.party.id, size = [maxi(1, s.players.size()), Data.MAX_PLAYERS]}   # Discord writes "(3 of 8)" behind the state
 	if can_invite() and s.players.size() < Data.MAX_PLAYERS: a.secrets = {join = Net.write_invite()}; a.instance = true   # it shows either buttons or a way in, not both
 	else: a.buttons = [{label = "Get the game", url = GAME + "/releases"}]
 	return a
-static func percent(f: float) -> String: return "0 %" if f <= 0.0 else "%s %%" % String.num(f * 100.0, 2 if f < 0.01 else (1 if f < 0.995 else 0))
 ## [what you are doing, large picture, small picture, its text]
 static func doing(w: World) -> Array:
 	var s := w.st; var p := w.player; var at := place(p.p2(), w.claims); var e: Dictionary = w.ents.view.get(p.vehicle, {})
@@ -69,7 +68,6 @@ static func doing(w: World) -> Array:
 	if e.get("kind", "") == "thopter": return ["Flying %s" % at, "desert", "thopter", "Ornithopter"]
 	if s.storm > 0.5: return ["Waiting out a sandstorm %s" % at, "desert", "", ""]
 	if p.build != "": return ["Building %s" % at, "factory", p.build if ResourceLoader.exists("res://assets/icons/%s.png" % p.build) else "", Data.BUILDINGS[p.build].name]
-	if s.ext >= s.reserve - 0.5: return ["Lissan al-Gaib. Not one grain is left", "desert", "statue", "Finished"]
 	return ["Running the works %s" % at if at == "at home" else "On foot %s" % at, "factory" if at == "at home" else "desert", "", ""]
 static func place(p: Vector2, _claims: Array) -> String:
 	if p.length() < 110.0: return "at home"

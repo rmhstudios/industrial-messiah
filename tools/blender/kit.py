@@ -5,12 +5,12 @@ from mathutils import Vector, Matrix, Euler
 
 COL = dict(rust=(.36,.18,.10), hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), stone=(.60,.51,.40), copper=(.62,.32,.17),
     gold=(.85,.58,.22), rubber=(.045,.042,.04), glass=(.10,.16,.18), glow=(1,.42,.10), glowblue=(.18,.55,1), cloth=(.42,.34,.25), cloth2=(.13,.14,.17), quilt=(.20,.20,.23), leather=(.20,.13,.09), skin=(.52,.34,.24),
-    worm=(.50,.40,.31), wormin=(.42,.17,.12), tooth=(.90,.84,.70), rock=(.55,.36,.24), spice=(.85,.36,.10), house=(.5,.1,.1), wing=(.5,.45,.38), duck=(.95,.75,.10), brick=(.70,.52,.33), water=(.1,.4,.7), white=(.85,.83,.78), belt=(.06,.06,.06), sail=(.66,.52,.36), horn=(.34,.31,.29))
+    worm=(.50,.40,.31), wormin=(.42,.17,.12), tooth=(.90,.84,.70), rock=(.55,.36,.24), spice=(.85,.36,.10), house=(.5,.1,.1), wing=(.5,.45,.38), duck=(.95,.75,.10), brick=(.70,.52,.33), water=(.1,.4,.7), white=(.85,.83,.78), belt=(.06,.06,.06), sail=(.66,.52,.36), film=(.10,.09,.08), blade=(.12,.115,.11), inner=(.02,.02,.02), armour=(.16,.155,.145), armour2=(.09,.088,.085), horn=(.34,.31,.29))
 def mat(n):
     m = bpy.data.materials.get(n)
     if not m:
         m = bpy.data.materials.new(n); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*COL[n], 1)
-        b.inputs['Roughness'].default_value = .3 if n in ('glass','gold','steel') else .75; b.inputs['Metallic'].default_value = 1 if n in ('steel','gold','copper','dark') else 0
+        b.inputs['Roughness'].default_value = .3 if n in ('glass','gold','steel') else .75; b.inputs['Metallic'].default_value = 1 if n in ('steel','gold','copper','dark','armour','armour2') else 0
         if n.startswith('glow'): b.inputs['Emission Color'].default_value = (*COL[n], 1); b.inputs['Emission Strength'].default_value = 6
     return m
 

@@ -120,7 +120,7 @@ func placed(d: Array, loud: bool) -> void:
 	var o := fac.at(d[2]); if o and o.kind == "belt": builds.removed(o)   # a belt laid over another one replaces it
 	var b := fac.add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if d[5] != "": fac.set_recipe(b, d[5])
 	if d[6] != "": b.filter = d[6]
-	builds.added(b); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0: fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
+	builds.added(b, not loud); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0: fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
 func gone(id: int, violent: bool, quiet := false) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null: return
 	var c := terrain.at(b.center()); builds.removed(b); fac.remove(b); builds.around(b.pos, b.size); if quiet: return
@@ -173,7 +173,7 @@ func _drums(dt: float, c: Vector3) -> void:
 		if b.kind != "thumper" or not builds.active.has(b.id): continue
 		var p := terrain.at(b.center()); var d := p.distance_to(c); if d > 260.0: continue
 		Sfx.play("drum", p + Vector3.UP, 1.4); shake(0.22 * (1.0 - clampf(d / 45.0, 0.0, 1.0)))
-		if d < 120.0: fx.burst("land", p); tv.scuff(p, 3.4, 0.5); for i in 9: var a := i * TAU / 9.0 + beat * 7.0; tv.stamp(p + Vector3(cos(a), 0, sin(a)) * 1.5, -a, 0.55, 0.22, 0.05, 0.05)
+		if d < 120.0: fx.burst("land", p); tv.scuff(p, 3.4, 0.5); tv.ripple(p, 4.2, 0.62, 0.055)
 
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1); Probe.go()

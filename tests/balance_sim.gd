@@ -5,13 +5,14 @@ extends SceneTree
 
 const PLACE_MIN := 1.1       ## minutes of one person's time per machine incl. belts, power, walking
 const FOCUS := 0.62           ## share of time spent building; the rest is raids, worms, looking at sunsets
+const EARLY := 8; const EARLY_WAIT := 60
 const MIN_HOURS := 30.0
 const MAX_HOURS := 75.0
 
 var crew := 0; var n := 1.0; var cm := 1.0
 var st := {}; var credits := 0.0; var glut := {}; var techs := {}; var level := 0; var claims := []; var left := []
 var mach := {}; var harv := 0; var derr := 0; var gen := {}; var silos := 0; var shrines := 0; var labour := 0.0; var t := 0; var ext := 0.0; var reserve := 0.0
-var log := []; var verbose := false; var rank_t := {}; var earned := 0.0; var made := {}; var last_buy := 0; var worst_gap := 0; var gap_at := ""
+var log := []; var verbose := false; var rank_t := {}; var earned := 0.0; var made := {}; var last_buy := 0; var worst_gap := 0; var gap_at := ""; var early := 0; var early_at := ""   ## early: the longest wait in the first EARLY hours, when people decide whether to stay
 
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); verbose = "--verbose" in a
@@ -21,13 +22,13 @@ func _init() -> void:
 	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate, gear = 10.0}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
 	while ext < reserve - 1.0 and t < 60 * 150: _minute(); t += 1
 	var h := t / 60.0
-	print("%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s)" % [c.name, h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at])
+	print("%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s), in the first %d h %d min (%s)" % [c.name, h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at, EARLY, early, early_at])
 	var e0 := ext; var c0 := earned; for i in 60 * 10: t += 1; _minute()   # ten hours after the last rank
 	var on := (ext - e0) / reserve; print("  after the last rank: %d %% more spice in 10 h, $%s an hour" % [roundi(on * 100.0), Data.fmt((earned - c0) / 10.0)])
 	var s := "  ranks:"
 	for i in range(1, Data.PROPHECIES.size()): s += " %d@%.1fh" % [i, rank_t.get(i, 999.0)]
 	print(s); if verbose: for l in log: print("   ", l)
-	var good: bool = h >= MIN_HOURS and h <= MAX_HOURS and rank_t.get(1, 99) < 0.5 and rank_t.get(3, 99) < 4.0 and worst_gap <= 240 and on > 0.1
+	var good: bool = h >= MIN_HOURS and h <= MAX_HOURS and rank_t.get(1, 99) < 0.5 and rank_t.get(3, 99) < 4.0 and worst_gap <= 240 and early <= EARLY_WAIT and on > 0.1
 	print("  BALANCE ", "OK" if good else "FAIL"); quit(0 if good else 1)
 
 func _sum(d: Dictionary) -> int:
@@ -40,6 +41,7 @@ func _short() -> String:
 	return r
 func say(s: String) -> void: log.append("%6.2fh  L%d  $%s  %s" % [t / 60.0, level, Data.fmt(credits), s])
 func unlock(s: String) -> void:
+	if t - last_buy > early and last_buy < EARLY * 60.0: early = t - last_buy; early_at = "before %s at %.1fh" % [s, t / 60.0]
 	if t - last_buy > worst_gap and level < 14: worst_gap = t - last_buy; gap_at = "before %s at %.1fh" % [s, t / 60.0]
 	last_buy = t; say(s)
 var racks := 0; var room := false

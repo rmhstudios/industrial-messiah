@@ -508,10 +508,21 @@ def mast(M):
     M.poly('cloth', [(0,0),(1.25,-.14),(1.1,-.42),(1.3,-.70),(0,-.62)], .015, (.05,0,6.1), (90,0,0), bevel=0)
 @model
 def rubble(M):
-    rr = random.Random(12)
-    for i in range(26):
-        a = rr.random()*tau; r = 1.0*rr.random()**.7; k = rr.uniform(.12,.42)*(1.2-r*.6); M.box(['concrete','concrete2','rock','rust'][rr.choice((0,0,1,1,2,3))], (r*cos(a),r*sin(a),-.06+.22*(1-r)*rr.random()), (k*1.3,k,k*.8), taper=(rr.uniform(.5,.9),rr.uniform(.5,.9)), rot=(rr.uniform(-35,35),rr.uniform(-35,35),rr.random()*180), bevel=.02)
-    for i in range(5): a = rr.random()*tau; M.tube('rust', [(.3*cos(a),.3*sin(a),0),(.8*cos(a),.8*sin(a),.3+.4*rr.random()),(1.0*cos(a+.2),1.0*sin(a+.2),.25+.5*rr.random())], .018, 5)
+    # what is left of a cast wall: a low heap of grit, slabs snapped along ragged edges, shards sunk in it, thin torn rods
+    import bmesh; from mathutils import noise as N; rr = random.Random(5); M.fine = .5
+    bm = bmesh.new(); n = 26; R = []; hgt = lambda x, y: max(0, 1-(x*x+y*y)/1.02)**1.4*.34*(1+.7*N.noise(Vector((x*2.3,y*2.3,1)))) + .05*N.noise(Vector((x*9,y*9,4)))*max(0, 1-(x*x+y*y))
+    for i in range(1, 9): q = i/8*1.02; R.append([bm.verts.new((q*math.cos(j/n*tau)*(1+.12*N.noise(Vector((j*.9,i*.2,2)))), q*math.sin(j/n*tau)*(1+.12*N.noise(Vector((j*.9,i*.2,7)))), 0)) for j in range(n)])
+    top = bm.verts.new((0,0,0)); [bm.faces.new((top,R[0][j],R[0][(j+1)%n])) for j in range(n)]
+    for a, b in zip(R, R[1:]): [bm.faces.new((a[j],b[j],b[(j+1)%n],a[(j+1)%n])) for j in range(n)]
+    for v in bm.verts: v.co.z = hgt(v.co.x, v.co.y)-.03
+    M._add(bm, 'concrete2', (0,0,0), (0,0,0), 0)
+    def slab(x, y, r, th, rot, m='concrete'):
+        k = rr.randint(6,9); M.poly(m, [(r*rr.uniform(.62,1.08)*math.cos((i+rr.uniform(-.25,.25))/k*tau), r*rr.uniform(.5,.95)*math.sin((i+rr.uniform(-.25,.25))/k*tau)) for i in range(k)], th, (x,y,hgt(x,y)-th*.35+rr.uniform(0,.05)), rot, bevel=.012)
+    slab(-.18,.10,.52,.15,(24,-10,20)); slab(.42,-.22,.40,.14,(-18,22,75)); slab(-.42,-.46,.34,.13,(12,30,140), 'concrete2'); slab(.20,.52,.30,.12,(-34,8,200))
+    for i in range(30):
+        a = rr.uniform(0,tau); q = rr.uniform(.15,1.05); x, y = q*math.cos(a), q*math.sin(a); slab(x, y, rr.uniform(.05,.17)*(1.2-q*.5), rr.uniform(.04,.10), (rr.uniform(-50,50),rr.uniform(-50,50),rr.uniform(0,360)), rr.choice(['concrete','concrete2','concrete2']))
+    for x, y, a, h in ((-.30,.22,.6,.42),(-.12,.30,1.1,.34),(.02,.26,1.5,.46),(.55,-.10,-.5,.30),(.62,-.24,-.2,.24)):
+        z = hgt(x,y); M.tube('rust', [(x,y,z-.1),(x+.03*math.cos(a),y+.03*math.sin(a),z+h*.5),(x+.12*math.cos(a),y+.12*math.sin(a),z+h*.85),(x+.27*math.cos(a),y+.27*math.sin(a),z+h*.92)], .011, 6)
 @model
 def shack(M):
     """Field stone, the bent shell of a dead crawler for a roof, canvas for shade, a barrel for dew."""

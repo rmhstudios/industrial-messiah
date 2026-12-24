@@ -83,7 +83,7 @@ const RECIPES := {
 ## kind drives behaviour in sim/factory.gd. power > 0 generates, < 0 draws (kW).
 const BUILDINGS := {
 	hub = {name = "Command hub", cat = "", size = 6, hp = 5000, power = 40, kind = "hub", store = 1500.0, reach = 22.0, cost = {}, desc = "Everything delivered here goes into shared company storage."},
-	shack = {name = "Shack", cat = "Base", size = 3, hp = 2000, power = 12, kind = "hub", store = 400.0, reach = 13.0, max = 1, place = "rock", cost = {}, desc = "Your stores, a bunk and a barrel of dew. Take it down and pitch it elsewhere at any time."},
+	shack = {name = "Shack", cat = "Base", size = 3, hp = 2000, power = 40, kind = "hub", store = 400.0, reach = 13.0, max = 1, place = "rock", cost = {}, desc = "Your stores, a bunk and a barrel of dew. Take it down and pitch it elsewhere at any time."},
 	room = {name = "Whole room", cat = "Base", size = 3, hp = 1, power = 0, kind = "kit", cost = {plate = 45}, desc = "Every piece for 6 by 6 metres. Put one beside another and they share a wall."},
 	floor = {name = "Foundation", cat = "Base", size = 1, hp = 400, power = 0, kind = "shell", layer = 0, cost = {plate = 1}, desc = "Machines may stand on it."},
 	panel = {name = "Wall", cat = "Base", size = 1, hp = 420, power = 0, kind = "shell", layer = 2, cost = {plate = 2}, desc = ""},

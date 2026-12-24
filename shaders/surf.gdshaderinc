@@ -139,7 +139,8 @@ void fragment() {
 	// shade and wear are baked per corner of the mesh, far apart. The curve pulls the dark back to the joint it
 	// comes from, and the texture breaks it into grime and rubbed spots
 	float br = d.r - 0.5, open = 1.0 - pow(1.0 - clamp(baked.r, 0.0, 1.0), 1.9), seen = clamp(open + br * 3.2 * open * (1.0 - open), 0.0, 1.0), worn = smoothstep(0.42, 0.95, baked.g + br * 1.5) * 0.9, pit = smoothstep(0.38, 0.95, baked.b + br * 1.2);
-	c = mix(c, wear_tint, worn * wear); ro = mix(ro, wear_rough, worn * wear); float me = mix(metallic, wear_metal, worn * wear); c *= mix(0.42, 1.0, seen); ro += pit * 0.10;
+	c = mix(c, wear_tint, worn * wear); ro = mix(ro, wear_rough, worn * wear); float me = mix(metallic, wear_metal, worn * wear); float thin = smoothstep(0.006, 0.030, px) * smoothstep(0.05, 0.5, worn) * step(0.5, wear_metal * min(wear * 4.0, 1.0)); ro = mix(ro, max(ro, 0.75), thin); me *= 1.0 - 0.6 * thin;   // a metal edge thinner than a pixel does not glint, or it sparkles as a row of dots
+	c *= mix(0.42, 1.0, seen); ro += pit * 0.10;
 	vec3 nn = normalize(n + g * bump); vec3 wn = normalize(bx * nn.x + by * nn.y + bz * nn.z);
 	float up = wn.y + (d.r - 0.5) * 0.9; float ds = smoothstep(0.42, 0.98, up) * dust; ds = max(ds, dust * settle * 0.50 * exp(-max(op.y, 0.0) * 1.9) * smoothstep(0.35, 0.65, d.r + 0.12));
 	ds = max(ds, dust * pit * 0.55 * smoothstep(0.30, 0.70, d.r + 0.2)); ds *= mix(0.55, 1.0, seen); ds = clamp(ds, 0.0, 0.92); c = mix(c, sand_color.rgb * (0.75 + d.r * 0.5), ds);

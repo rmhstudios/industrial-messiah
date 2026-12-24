@@ -7,7 +7,7 @@ Dune-inspired automation sandbox. Godot 4.8, GDScript for rules and UI, Rust (GD
 ```bash
 tools/build_native.sh          # build the Rust core. Needed once after cloning and after any change in native/src
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
-tools/check.sh                 # parse every script, plus a lint for the dangling else trap. ~2 s. Run after every edit
+tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
 tests/run.sh [test_name]       # unit tests, parallel
 tests/balance.sh               # campaign length per crew size, must stay 30 to 75 h
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
@@ -38,10 +38,11 @@ Look at a screenshot after any visual change. Do not judge a shader or model fro
 3. **No per-item or per-tile loops in GDScript at frame rate.** Put them in Rust or a shader. See `docs/PERFORMANCE.md`.
 4. **One MultiMesh, not many nodes.** Repeated machines, belts, rocks and people never get their own node.
 5. **UI is built only from `UI` helpers** in `scripts/client/ui.gd`. No raw colours or fonts elsewhere.
-6. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself.
-7. **Original names only.** Common desert words are fine. Do not add names, logos or quotes from the books or films.
-8. **Record every outside asset** in `docs/ASSETS.md`. CC0 or OFL only.
-9. Bump `Data.VERSION` when the network messages or save layout change.
+6. **No redundant text.** No small label above a title (eyebrow), and no line that repeats what a name, icon, number or control already shows. A description is optional and `""` is the normal value. Write one only for what a player could not guess: a cost, a limit, a side effect, a unit, a place. Full rule with examples: `docs/ART_GUIDE.md`, "Words on screen". `tools/lint_text.py` checks it.
+7. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 6 calls for one.
+8. **Original names only.** Common desert words are fine. Do not add names, logos or quotes from the books or films.
+9. **Record every outside asset** in `docs/ASSETS.md`. CC0 or OFL only.
+10. Bump `Data.VERSION` when the network messages or save layout change.
 
 ## Traps that have bitten us
 

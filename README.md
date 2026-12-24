@@ -13,7 +13,7 @@ Rendered in the engine. The harvester and refinery pictures use ray tracing.
 
 ## Play
 
-Download a build from [Releases](../../releases), or from the latest run under [Actions](../../actions).
+Download a build from [Releases](../../releases). Numbered versions are the ones to play. `latest` is rebuilt after every change to `main`.
 
 - **Windows**: unzip, run `IndustrialMessiah.exe`. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
 - **macOS**: unzip, right click the app, *Open*. If macOS still refuses, allow it under *Privacy & Security*.
@@ -52,4 +52,4 @@ tools/build_native.sh
 godot --path . -e
 ```
 
-Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Pushing a tag like `v1.0.0` publishes a release for all three systems.
+Then read [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Pushing a tag like `v1.0.0` publishes a release for all three systems, and every push to `main` replaces the `latest` pre-release.

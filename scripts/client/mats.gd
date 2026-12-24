@@ -11,7 +11,7 @@ const SLOTS := {
 	leather = ["leather", Color("35241a"), 1.6, 0.9, 1.0, 0.0, 0.62, 0.3, 0.0], skin = ["leather", Color("8a5d44"), 1.5, 0.25, 0.3, 0.0, 0.58, 0.05, 0.0], worm = ["hide", Color("58453a"), 0.13, 1.5, 3.2, 0.0, 0.74, 0.34, 0.0], wormin = ["hide", Color("32160f"), 0.3, 1.0, 1.6, 0.0, 0.42, 0.0, 0.0],
 	tooth = ["leather", Color("d8c9a8"), 0.8, 0.5, 0.5, 0.0, 0.42, 0.05, 0.0], rock = ["rock", Color("7d5a40"), 0.18, 1.3, 2.0, 0.0, 0.95, 0.75, 0.0], spice = ["sand", Color("a84a16"), 0.8, 1.0, 1.5, 0.0, 0.7, 0.0, 0.0],
 	belt = ["leather", Color("22211f"), 0.7, 0.5, 0.6, 0.0, 0.78, 0.0, 0.0], horn = ["hide", Color("3d3b3a"), 0.16, 1.25, 2.2, 0.0, 0.60, 0.26, 0.0], sail = ["cloth", Color("9a7a52"), 0.9, 0.7, 0.7, 0.0, 0.9, 0.12, 0.0],
-	quilt = ["cloth", Color("4c4a47"), 2.4, 0.9, 1.1, 0.0, 0.9, 0.5, 0.0],
+	armour = ["metal", Color("3a3833"), 0.34, 0.8, 0.8, 0.55, 0.44, 0.30, 0.0], armour2 = ["metal", Color("232220"), 0.34, 0.8, 0.8, 0.55, 0.42, 0.34, 0.0], film = ["metal", Color("1d1814"), 0.5, 0.0, 0.0, 0.0, 0.22, 0.0, 0.0], quilt = ["cloth", Color("4c4a47"), 2.4, 0.9, 1.1, 0.0, 0.9, 0.5, 0.0],
 	house = ["cloth", Color("a8521a"), 0.8, 0.7, 0.6, 0.0, 0.85, 0.35, 0.0], wing = ["metal", Color("a39a8c"), 0.6, 0.4, 0.4, 0.35, 0.45, 0.25, 0.0], duck = ["leather", Color("e5b21c"), 0.5, 0.2, 0.2, 0.0, 0.4, 0.15, 0.0], brick = ["concrete", Color("b08d62"), 0.4, 1.0, 1.4, 0.0, 0.95, 0.5, 0.2],
 	white = ["metal", Color("c7bdac"), 0.5, 0.5, 0.6, 0.1, 0.6, 0.2, 0.0], water = ["metal", Color("2f6f9a"), 0.5, 0.2, 0.2, 0.0, 0.1, 0.0, 0.0],
 	glow = ["metal", Color("1a0d06"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], glowblue = ["metal", Color("060d1a"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0],
@@ -20,11 +20,11 @@ const SLOTS := {
 const WEAR := {
 	hull = [["wear", 0.8], ["wear_tint", Color("a89a88")], ["wear_metal", 0.85], ["wear_rough", 0.34]], concrete = [["wear", 0.5], ["wear_tint", Color("b49c7e")], ["wear_metal", 0.0], ["wear_rough", 0.95]],
 	cloth = [["wear", 0.35], ["wear_tint", Color("a2927b")], ["wear_metal", 0.0], ["wear_rough", 0.95]], leather = [["wear", 0.6], ["wear_tint", Color("7d5e44")], ["wear_metal", 0.0], ["wear_rough", 0.5]],
-	copper = [["wear", 0.8], ["wear_tint", Color("d08d5c")], ["wear_metal", 0.95], ["wear_rough", 0.28]], white = [["wear", 0.85], ["wear_tint", Color("5a5046")], ["wear_metal", 0.2], ["wear_rough", 0.6]],
+	inner = [["wear", 0.0]], blade = [["wear", 0.10], ["wear_tint", Color("8d8272")], ["wear_metal", 0.85], ["wear_rough", 0.36]], armour = [["wear", 0.55], ["wear_tint", Color("8d8272")], ["wear_metal", 0.85], ["wear_rough", 0.36]], copper = [["wear", 0.8], ["wear_tint", Color("d08d5c")], ["wear_metal", 0.95], ["wear_rough", 0.28]], white = [["wear", 0.85], ["wear_tint", Color("5a5046")], ["wear_metal", 0.2], ["wear_rough", 0.6]],
 	horn = [["wear", 0.45], ["wear_tint", Color("8a7458")], ["wear_metal", 0.0], ["wear_rough", 0.7]], worm = [["wear", 0.2], ["wear_tint", Color("8f7355")], ["wear_metal", 0.0], ["wear_rough", 0.8]], rock = [["wear", 0.45], ["wear_tint", Color("b08a66")], ["wear_metal", 0.0], ["wear_rough", 0.95]],
-	skin = [["wear", 0.0]], glow = [["wear", 0.0]], glowblue = [["wear", 0.0]], glass = [["wear", 0.2], ["wear_tint", Color("6b7070")], ["wear_metal", 0.0], ["wear_rough", 0.3]],
+	skin = [["wear", 0.0]], glow = [["wear", 0.0]], glowblue = [["wear", 0.0]], glass = [["wear", 0.08], ["wear_tint", Color("6b7070")], ["wear_metal", 0.0], ["wear_rough", 0.3]],
 }
-const SAME := {cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", water = "skin", spice = "skin"}
+const SAME := {armour2 = "armour", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", water = "skin", spice = "skin"}
 const ANIM := {"belt1/body": 6, "belt2/body": 6, "belt3/body": 6, "sorter/body": 6, "tunnel/body": 6, "corner_l/body": 7, "corner_r/body": 8, "derrick/drill": 1, "miner/drill": 1, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "thumper/ram": 3, "hub/dish": 5, "repair/arm": 5, "turret/head": 5, "harpoon/head": 5}
 static var _tex := {}; static var _mat := {}; static var _model := {}
 static var joints: ImageTexture; static var capes: ImageTexture
@@ -35,13 +35,13 @@ static func tex(n: String) -> Texture2D:
 static func slot(n: String, anim := 0, figure := false) -> ShaderMaterial:
 	var key := "%s/%d/%s" % [n, anim, figure]
 	if _mat.has(key): return _mat[key]
-	var s: Array = SLOTS.get(n, SLOTS.hull); var m := ShaderMaterial.new(); m.shader = load("res://shaders/figure.gdshader" if figure else "res://shaders/surf.gdshader")
+	var s: Array = SLOTS.get(n, SLOTS.hull); var m := ShaderMaterial.new(); m.shader = load("res://shaders/figure.gdshader" if figure else ("res://shaders/film.gdshader" if n == "film" else "res://shaders/surf.gdshader"))
 	for p in [["det", tex(s[0])], ["tint", s[1]], ["uv_scale", s[2]], ["detail", s[3]], ["bump", s[4]], ["metallic", s[5]], ["rough", s[6]], ["dust", s[7]], ["seams", s[8]], ["anim", anim]]: m.set_shader_parameter(p[0], p[1])
 	for p in WEAR[SAME.get(n, n if WEAR.has(n) else "hull")]: m.set_shader_parameter(p[0], p[1])
 	if n == "glow": m.set_shader_parameter("glow", Color(1.0, 0.44, 0.13)); m.set_shader_parameter("glow_power", 2.6)
 	elif n == "glowblue": m.set_shader_parameter("glow", Color(0.22, 0.55, 1.0)); m.set_shader_parameter("glow_power", 2.4)
 	if n == "belt": m.set_shader_parameter("chevrons", true)
-	if n in ["horn", "worm", "wormin", "tooth", "sail"]: m.set_shader_parameter("settle", 0.0)
+	if n in ["horn", "worm", "wormin", "tooth", "sail", "blade", "inner"]: m.set_shader_parameter("settle", 0.0)
 	if n == "sail": m.set_shader_parameter("through", 0.55)
 	if figure:
 		m.set_shader_parameter("joints", joints); m.set_shader_parameter("capes", capes); m.set_shader_parameter("house_slot", n == "house"); m.set_shader_parameter("uv_scale", s[2] * 2.0)
@@ -66,6 +66,7 @@ static func model(n: String, figure := false) -> Array:
 static func node(n: String) -> Node3D:
 	var r := Node3D.new(); r.name = n
 	for p in model(n): var m := MeshInstance3D.new(); m.name = p.name; m.mesh = p.mesh; m.transform = p.xf; r.add_child(m)
+	if n == "thopter": Flyer.dress(r)
 	return r
 static func multi(mesh: Mesh, cap: int, custom := true, colors := false) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = custom; mm.use_colors = colors; mm.mesh = mesh; mm.instance_count = cap; mm.visible_instance_count = 0

@@ -37,7 +37,7 @@ func place() -> void:
 	match a.shot:
 		"figure": var p := w.player.pos; e = p + Vector3(-1.3, 1.5, -2.5); l = p + Vector3(0, 1.05, 0); if a.has("eye"): var q: PackedFloat64Array = String(a.eye).split_floats(","); e = p + Vector3(q[0], q[1], q[2])
 		"fight": var p := w.player.pos; e = p + Vector3(-3.2, 2.1, 4.4); l = p + Vector3(3.5, 1.0, -3.5)
-		"thopter": for x in w.ents.view.values(): if x.kind == "thopter": l = x.node.position; e = l + Vector3(-9, 2.2, -11)
+		"thopter": for x in w.ents.view.values(): if x.kind == "thopter": l = x.node.position; var q := String(a.get("eye", "-9,2.2,-11")).split_floats(","); e = l + Vector3(q[0], q[1], q[2]); e.y = maxf(e.y, w.terrain.height(e.x, e.z) + 0.6)
 		"harvester": for x in w.ents.view.values(): if x.kind == "harvester": l = x.node.position + Vector3(0, 3, 0); e = l + Vector3(13, 0.5, -15); e.y = w.terrain.height(e.x, e.z) + 2.2; break
 		"prints": e = g.call(Vector3(e.x, 9.0, e.z)); l = g.call(l)
 		"sand", "worm", "worm2": e = g.call(Vector3(e.x, 2.0, e.z)); l = g.call(l)
@@ -62,10 +62,18 @@ func tick(dt: float) -> void:
 	t += dt; frames += 1
 	if a.shot in ["sand"]: w.player.pos = w.terrain.at(Vector2(20 - t * 9.0, 262 + t * 3.0)); w.player.ground_speed = 6.0; w.player.body_yaw = 1.2
 	if a.shot == "prints" and frames == 4: for i in 60: w.tv.stamp(w.terrain.at(Vector2(30 - i * 0.5, 244 + i * 0.52)), 0.8, 0.13, 0.23, 0.115, 0.05); w.tv.stamp(w.terrain.at(Vector2(4 + i * 0.5, 247 + i * 0.3)), -1.1, 0.5, 0.36, 0.16, 0.07)
-	if a.shot == "thopter": for e in Net.sim.ents.values(): if e.kind == "thopter": e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 24.0 * dt; e.y = w.terrain.height(e.pos.x, e.pos.y) + 9.0
+	if a.shot == "thopter": _flight(dt)
 	place(); if a.shot == "bench": bench(); return
 	if a.shot == "frames": flight(); return
 	if frames >= int(a.get("frames", 26)): set_script_done()
+## `--shot thopter --as park` or dive, `--eye x,y,z` from the machine.
+func _flight(dt: float) -> void:
+	var how: String = a.get("as", "fly")
+	for e in Net.sim.ents.values():
+		if e.kind != "thopter": continue
+		if how == "park": e.driver = 0; continue
+		e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 24.0 * dt; e.y = w.terrain.height(e.pos.x, e.pos.y) + (9.0 if how == "fly" else 70.0 - t * 24.0)
+	for x in w.ents.view.values(): if x.kind == "thopter" and frames < 4 and how != "park": x.power = 1.0; x.gear = 1.0
 var done := false
 func set_script_done() -> void:
 	if done: return

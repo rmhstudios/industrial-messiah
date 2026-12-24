@@ -4,6 +4,9 @@ extends Node
 
 ## `--shot eyes` looks through the player's own eyes and takes one picture per row: name, weapon, action, seconds into it, look up or down, speed.
 const EYES := [["stand", 0, 0, 1.0, -0.05, 0.0], ["down", 0, 0, 1.0, -1.25, 0.0], ["run", 0, 0, 1.3, -0.12, 8.0], ["sword", 1, 0, 1.0, -0.05, 0.0], ["sword_run", 1, 0, 1.2, -0.05, 8.0], ["cut0", 1, 4, 0.05, -0.05, 0.0], ["cut1", 1, 4, 0.09, -0.05, 0.0], ["cut2", 1, 4, 0.13, -0.05, 0.0], ["cut3", 1, 4, 0.20, -0.05, 0.0], ["heavy0", 1, 5, 0.25, -0.05, 0.0], ["heavy1", 1, 5, 0.33, -0.05, 0.0], ["heavy2", 1, 5, 0.37, -0.05, 0.0], ["heavy3", 1, 5, 0.45, -0.05, 0.0], ["guard", 1, 6, 0.6, -0.05, 0.0], ["lamp", 3, 0, 1.0, -0.15, 0.0], ["lamp_run", 3, 0, 1.2, -0.05, 8.0], ["place", 3, 17, 0.09, -0.15, 0.0], ["use", 0, 18, 0.18, -0.1, 0.0], ["pick0", 4, 8, 0.30, -0.35, 0.0], ["pick1", 4, 8, 0.43, -0.35, 0.0], ["stake0", 5, 15, 0.34, -0.5, 0.0], ["stake1", 5, 15, 0.62, -0.5, 0.0], ["dig", 2, 8, 0.9, -0.55, 0.0], ["dig2", 2, 8, 1.4, -0.55, 0.0], ["kneel", 0, 15, 0.8, -0.7, 0.0]]
+## `--shot desert` goes round the empty desert and takes one picture per row: name, clock, where, eye height, steps back from it, degrees turned, look up or down, lens, storm.
+## Prints the graphics time of each. `--only feet,mesa` takes just those.
+const DESERT := [["feet", 0.36, "deep", 1.7, 0.0, 200.0, -0.62, 60, 0.0], ["mid", 0.33, "deep", 1.7, 20.0, 200.0, -0.10, 60, 0.0], ["far", 0.40, "deep", 14.0, 60.0, 20.0, -0.06, 55, 0.0], ["noon", 0.47, "deep", 40.0, 120.0, 300.0, -0.16, 60, 0.0], ["spice", 0.34, "spice", 2.2, 74.0, 160.0, -0.10, 60, 0.0], ["spicefeet", 0.34, "spice", 1.7, 0.0, 160.0, -0.5, 60, 0.0], ["spicehigh", 0.42, "spice", 60.0, 150.0, 160.0, -0.38, 60, 0.0], ["mesa", 0.36, "mesa", 1.7, 34.0, 0.0, 0.08, 65, 0.0], ["foot", 0.36, "mesa", 1.7, 9.0, 0.0, -0.12, 65, 0.0], ["mesafar", 0.37, "mesa", 6.0, 210.0, 0.0, 0.02, 40, 0.0], ["evening", 0.725, "deep", 1.9, 40.0, 95.0, -0.03, 60, 0.0], ["storm", 0.45, "deep", 1.7, 20.0, 200.0, -0.04, 60, 0.75]]
 var w: World; var a := {}; var t := 0.0; var frames := 0; var cam: Camera3D
 const SHOTS := {
 	hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
@@ -24,6 +27,7 @@ static func prepare(o: Dictionary) -> void:
 
 func start() -> void:
 	if a.shot == "eyes": _eyes(); return
+	if a.shot == "desert": _desert(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
 	if a.shot in ["ride", "drum"]: _play(); return
@@ -86,9 +90,30 @@ func _eyes() -> void:
 		while t < e: await get_tree().process_frame; _go(p, q[5])
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0])
 	get_tree().quit()
+func _desert() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
+	for q in DESERT:
+		if a.has("only") and not q[0] in String(a.only).split(","): continue
+		var o: Vector2 = w.terrain.deeps[0]; var f := Vector2.from_angle(deg_to_rad(q[5])); if q[2] == "spice": o = Data.erg_center(0)
+		if q[2] == "mesa": var m := _mesa(); o = Vector2(m.x, m.y); f = f.rotated(m.z)
+		var e := w.terrain.at(o - f * q[4]) + Vector3.UP * float(q[3]); Net.sim.clock = q[1]; w.st.clock = q[1]; w.sky.clock = q[1]; Net.sim.storm = q[8]; w.st.storm = q[8]; w.sky.storm = q[8]; p.pos = w.terrain.at(o - f * (float(q[4]) + 6.0)); w.tv.update(e, 0.0, true); w.sky._last = -1.0; cam.fov = q[7]; cam.look_at_from_position(e, e + Vector3(f.x, tan(q[6]), f.y)); var best := 1e9
+		for i in int(a.get("frames", 12)): Net.sim.storm = q[8]; w.st.storm = q[8]; w.sky.storm = q[8]; await RenderingServer.frame_post_draw; if i > 3: best = minf(best, RenderingServer.viewport_get_measured_render_time_gpu(vp))
+		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0]); print("SHOT %s gpu %.1f ms" % [q[0], best])
+	get_tree().quit()
+## The nearest tall cliff that faces open sand. x, y: its foot, z: the way into it.
+func _mesa() -> Vector3:
+	var best := Vector3(0, 300, 0); var top := 0.0
+	for i in 72:
+		var f := Vector2.from_angle(i * TAU / 72.0)
+		for d in range(230, 640, 4):
+			var c := f * float(d); if not w.terrain.is_rock(c.x, c.y): continue
+			var free := true; for k in range(8, 240, 8): var b := c - f * float(k); free = free and not w.terrain.is_rock(b.x, b.y) or d - k < 170
+			var u := c + f * 34.0; var h := w.terrain.height(u.x, u.y) - w.terrain.height(c.x, c.y); if free and h > top: top = h; best = Vector3(c.x, c.y, f.angle())
+			break
+	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "ride", "drum"]: t += dt; return
+	if a.shot in ["eyes", "ride", "drum", "desert"]: t += dt; return
 	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot == "step": return
 	t += dt; frames += 1

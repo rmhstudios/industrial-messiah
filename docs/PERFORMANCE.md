@@ -12,6 +12,7 @@
 | Vehicles, worm bodies | Rust, `ride.rs` and `worm.rs` |
 | Lamps at night | 14 lights that move to the machines nearest to you |
 | Terrain | Chunks with skirts. All 4 detail levels are built while loading, on all cores. Later only one is chosen |
+| Desert | Normals, hollows, bare ground (11 MB half floats with mips) and the hours of sun for every spot (0.5 MB) are worked out once while loading, about 1.5 s on 4 busy cores. Stones, scrub and blowing sand: one MultiMesh per kind and 128 m field, cut off by distance, thinned by *Stones and scrub* and *Dust density* |
 | Reactive sand | A window that wraps around the camera, in tiles. Only touched tiles are uploaded, at most 6 per frame |
 | Buildings | Placing or removing one edits one entry of one MultiMesh. Neighbours change only when their shape does |
 | Lights, beams, dust | Made once, then reused |

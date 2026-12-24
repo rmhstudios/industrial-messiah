@@ -125,7 +125,7 @@ vec4 glitter(vec2 p, float dist, float sp) {
 }
 // Beds of sandstone. Returns how much of it shows: sand never clings to a wall, it lies on ledges and against the foot as high as the wind has piled it.
 float stone(vec2 p, float dist, float rk, float above, vec4 m1, vec4 m2, vec4 m3, vec3 sand, inout vec3 n, inout vec3 g, inout vec3 c, inout float ro) {
-	vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z; vec4 top = tap(rock_t, rock_n, p * 0.11); vec2 top2 = texture(rock_t, p * 0.021 + 0.3).rg; vec3 rg = vec3(top.g - 0.5, 0.0, top.b - 0.5) * 1.9 * w.y; float rl = mix(max(top.r, 0.24), top2.r, 0.5) * w.y; float rr = top.a * w.y;
+	vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z; vec4 top = vec4(0.5); vec2 top2 = vec2(0.5); if (w.y > 0.03) { top = tap(rock_t, rock_n, p * 0.11); top2 = texture(rock_t, p * 0.021 + 0.3).rg; } vec3 rg = vec3(top.g - 0.5, 0.0, top.b - 0.5) * 1.9 * w.y; float rl = mix(max(top.r, 0.24), top2.r, 0.5) * w.y; float rr = top.a * w.y;
 	near_grit(p, dist, w.y, rg, rl); rg.xz *= min(1.0, mix(4.0, 0.42, smoothstep(0.80, 0.97, n.y)) / max(length(rg.xz), 0.001));   // no pits in level ground: at a low sun they turn into ink
 	if (w.x > 0.03) { vec4 q = tap(cliff_t, cliff_n, wp.zy * vec2(0.055, 0.075)); rl += q.r * w.x; rg += vec3(0.0, q.b - 0.5, q.g - 0.5) * 2.2 * w.x; rr += q.a * w.x; }
 	if (w.z > 0.03) { vec4 q = tap(cliff_t, cliff_n, wp.xy * vec2(0.055, 0.075)); rl += q.r * w.z; rg += vec3(q.g - 0.5, q.b - 0.5, 0.0) * 2.2 * w.z; rr += q.a * w.z; }
@@ -134,7 +134,7 @@ float stone(vec2 p, float dist, float rk, float above, vec4 m1, vec4 m2, vec4 m3
 	}
 	float ly = wp.y + (m1.g - 0.5) * 9.0 + (m2.r - 0.5) * 2.2; float band = texture(noise_t, vec2(ly * 0.021, 0.37)).r * 0.6 + texture(noise_t, vec2(ly * 0.11, 0.71)).g * 0.4;
 	float seam = smoothstep(0.42, 0.5, abs(fract(ly / 5.5) - 0.5)) * (1.0 - w.y); rg.y -= (smoothstep(0.30, 0.44, fract(ly / 5.5)) - smoothstep(0.88, 0.99, fract(ly / 5.5))) * 0.35 * (1.0 - w.y);   // undercut beds
-	if (dist < 700.0) { vec4 bx = tap(cliff_t, cliff_n, wp.zy * 0.017 + 0.2), bz = tap(cliff_t, cliff_n, wp.xy * 0.017 + 0.2); rg += (vec3(0.0, bx.b - 0.5, bx.g - 0.5) * w.x + vec3(bz.g - 0.5, bz.b - 0.5, 0.0) * w.z) * 2.0; rl = mix(rl, bx.r * w.x + bz.r * w.z + rl * w.y, 0.35); }
+	if (dist < 700.0) { vec4 bx = vec4(0.5), bz = bx; if (w.x > 0.03) { bx = tap(cliff_t, cliff_n, wp.zy * 0.017 + 0.2); } if (w.z > 0.03) { bz = tap(cliff_t, cliff_n, wp.xy * 0.017 + 0.2); } rg += (vec3(0.0, bx.b - 0.5, bx.g - 0.5) * w.x + vec3(bz.g - 0.5, bz.b - 0.5, 0.0) * w.z) * 2.0; rl = mix(rl, bx.r * w.x + bz.r * w.z + rl * w.y, 0.35); }
 	vec3 rc = mix(vec3(0.085, 0.052, 0.036), vec3(0.265, 0.150, 0.085), smoothstep(0.32, 0.66, band)); rc = mix(rc, vec3(0.195, 0.128, 0.084), w.y * 0.75); rc *= 0.28 + rl * 1.45; rc *= 1.0 - seam * 0.45; rc = mix(rc, c * (0.52 + rl * 0.55), smoothstep(0.80, 0.97, n.y) * 0.62);   // dust lies on every flat stone
 	float steep = smoothstep(0.80, 0.66, n.y) * smoothstep(0.02, 0.14, rk), k = max(smoothstep(0.30, 0.62, rk + (rl - 0.5) * 0.7), steep); float drift = smoothstep(0.42, 0.72, m2.r * 0.6 + m3.g * 0.4 - (rl - 0.5) * 0.9 + (n.y - 0.95) * 3.0); k *= 1.0 - drift * 0.80 * smoothstep(0.86, 0.96, n.y) * (1.0 - smoothstep(26.0, 60.0, wp.y) * 0.75);
 	float over = above - (0.15 + 0.5 * smoothstep(0.40, 0.75, m1.b)) + (rl - 0.5) * 0.9; k *= mix(1.0, smoothstep(-0.5, 0.5, over), steep); float hug = mix(1.0, smoothstep(-0.6, 2.4, over) * 0.40 + 0.60, k * steep);   // shade where wall meets sand

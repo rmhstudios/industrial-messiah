@@ -25,6 +25,7 @@ func _opts() -> void:
 	for k in cells: for n in cells[k].nodes: n.visibility_range_end = Settings.v.builds if String(k).get_slice(",", 2) in SMALL else 0.0
 
 func base_y(type: String, pos: Vector2i) -> float:
+	var f := fac.level_at(pos); if not is_nan(f): return f
 	var n: int = Data.BUILDINGS[type].size; var s := 0.0; var hi := -1e9; var c := 0
 	for y in n + 1: for x in n + 1: var h := t.height((pos.x + x) * 2.0, (pos.y + y) * 2.0); s += h; hi = maxf(hi, h); c += 1
 	return lerpf(s / c, hi, 0.35)
@@ -43,8 +44,13 @@ func bend(b: Factory.B) -> int:
 	return 0 if fr == fl else (1 if fr else -1)
 func shape(b: Factory.B) -> String:
 	var k := bend(b); return b.type if k == 0 else ("corner_r" if k > 0 else "corner_l")
+## Where a piece of a room goes, standing or still wished for.
+func piece_at(type: String, pos: Vector2i, rot: int, level := NAN) -> Transform3D:
+	var l: int = Data.BUILDINGS[type].layer; var c := Vector2(pos) * 2.0 + (Vector2.ONE if l < 2 else (Vector2(0, 1) if rot & 1 == 0 else Vector2(1, 0))); var y := level if not is_nan(level) else fac.level_for(type, pos, rot)
+	return Transform3D(Basis(Vector3.UP, yaw(rot & 1 if l == 2 else 0)), Vector3(c.x, y + (Data.ROOM_H if l == 1 else 0.0), c.y))
 func transform_of(b: Factory.B) -> Transform3D:
-	var c := b.center(); var d := dirv(b.rot)
+	if b.kind == "shell": return piece_at(b.type, b.pos, b.rot, b.level)
+	var c := b.center(); var d := dirv(b.rot); var deck := fac.level_at(b.pos); if not is_nan(deck) and b.size == 1: return Transform3D(Basis(Vector3.UP, yaw(b.rot)), Vector3(c.x, deck, c.y))
 	if b.size == 1 and b.kind != "wall" and b.kind != "turret" and b.kind != "repair" and b.kind != "thumper":
 		var hf := t.height(c.x + d.x, c.y + d.z); var hb := t.height(c.x - d.x, c.y - d.z); if bend(b) != 0: var m := (hf + hb) * 0.5; hf = m; hb = m
 		return Transform3D(Basis(Vector3(-d.z, 0, d.x), Vector3.UP, Vector3(-d.x, (hb - hf) * 0.5, -d.z)), Vector3(c.x, (hf + hb) * 0.5, c.y))
@@ -132,7 +138,7 @@ func _act(id: int, v: float) -> void:
 ## Tells the item view where this belt runs.
 func _place(b: Factory.B) -> void:
 	var c := b.center(); var d := dirv(b.rot); var k := bend(b); var a := -d; if k != 0: a = Vector3(-d.z, 0, d.x) * k
-	var ya := t.height(c.x + a.x, c.y + a.z); var yb := t.height(c.x + d.x, c.y + d.z); var y := (ya + yb) * 0.5
+	var ya := t.height(c.x + a.x, c.y + a.z); var yb := t.height(c.x + d.x, c.y + d.z); var y := (ya + yb) * 0.5; var deck := fac.level_at(b.pos); if not is_nan(deck): y = deck; ya = y; yb = y
 	belt_view.place(b.id, PackedFloat32Array([c.x, y + 0.30, c.y, a.x, ya - y, a.z, d.x, yb - y, d.z, float(b.def.speed) * 10.0, 1.0 if b.kind == "tunnel" else 0.0]))
 func snapshot(bytes: PackedByteArray) -> void:
 	if fac.nat.belt_count() * 2 != bytes.size(): return

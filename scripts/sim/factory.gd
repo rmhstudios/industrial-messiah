@@ -22,7 +22,8 @@ class B:
 	var active: bool: get = _ga
 	var idle: float: get = _gd
 	var prog: float: get = _gp
-	func center() -> Vector2: return (Vector2(pos) + Vector2(size, size) * 0.5) * Data.TILE
+	var level := 0.0                   ## height of the foundation, for pieces of a room
+	func center() -> Vector2: return Vector2(pos) * Data.TILE + (Vector2(0, 1) if rot == 0 else Vector2(1, 0)) if def.get("layer", 0) == 2 else (Vector2(pos) + Vector2(size, size) * 0.5) * Data.TILE
 	func _touch() -> void: if touched != null: touched[id] = true
 	func _sr(v: int) -> void: rot = v; _touch()
 	func _sh(v: float) -> void: hp = v; _touch()
@@ -54,6 +55,9 @@ var all := {}                          ## id -> B
 var machines: Array = []               ## everything that is not a conveyor
 var count := {}                        ## type -> how many
 var belts := 0
+var shell := {}                        ## Vector3i(x, y, slot) -> B. Slot 0 foundation, 1 roof, 2 wall on the tile's west edge, 3 on its north edge
+var stores: Array = []                 ## buildings that open the company's stores to whoever stands near
+var _rooms := {}                       ## tile -> is it indoors. Emptied when a piece changes
 var next_id := 1
 var gen: float: get = _gen
 var draw: float: get = _draw
@@ -82,11 +86,133 @@ func _init(s) -> void:
 	nat.setup(Data.ITEMS.size(), rs, s.spice.nat, Data.IDX.raw_spice)
 
 func at(t: Vector2i) -> B: return all.get(nat.id_at(t.x, t.y))
+
+# ---------------------------------------------------------------- rooms: foundations and roofs lie on tiles, walls on the edges between them
+static func key(type: String, pos: Vector2i, rot: int) -> Vector3i: var l: int = Data.BUILDINGS[type].layer; return Vector3i(pos.x, pos.y, l + (rot & 1 if l == 2 else 0))
+static func tile(p: Vector3) -> Vector2i: return Vector2i(floori(p.x * 0.5), floori(p.z * 0.5))
+func piece(t: Vector2i, slot: int) -> B: return shell.get(Vector3i(t.x, t.y, slot))
+## The wall between two neighbouring tiles.
+func edge(a: Vector2i, b: Vector2i) -> B: return null if shell.is_empty() or a == b else (piece(Vector2i(maxi(a.x, b.x), a.y), 2) if a.y == b.y else piece(Vector2i(a.x, maxi(a.y, b.y)), 3))
+func edges(t: Vector2i) -> Array: return [piece(t, 2), piece(t, 3), piece(t + Vector2i(1, 0), 2), piece(t + Vector2i(0, 1), 3)]
+## The wall that stops somebody going from a to b, or null. You fit through a doorway unless you walk into its frame.
+func wall(a: Vector3, b: Vector3, doors := true) -> B:
+	if shell.is_empty(): return null
+	var t := tile(a); var u := tile(b); if t == u: return null
+	for s in [[t, Vector2i(u.x, t.y)], [Vector2i(u.x, t.y), u]]:
+		var w := edge(s[0], s[1]); if w == null or b.y > w.level + Data.ROOM_H or b.y < w.level - 2.0: continue
+		if w.type != "door" or not doors: return w
+		var c := w.center(); if absf(b.z - c.y if w.rot == 0 else b.x - c.x) > 0.72: return w
+	return null
+## Height of what you stand on there, if it is part of a room, else NAN. Under a roof it is the foundation.
+func deck(p: Vector3, step := 0.55) -> float:
+	if shell.is_empty(): return NAN
+	var t := tile(p); var r := piece(t, 1); if r and p.y + step >= r.level + Data.ROOM_H: return r.level + Data.ROOM_H + 0.25
+	var f := piece(t, 0); return f.level if f else NAN
+func level_at(t: Vector2i) -> float: var f := piece(t, 0); return f.level if f else NAN
+## Foundations, a roof over each, and something on every open side, with a doorway among it.
+func indoors(t: Vector2i) -> bool:
+	if _rooms.has(t): return _rooms[t]
+	var seen := {t: true}; var q := [t]; var open := false; var door := false
+	while q and not open:
+		var c: Vector2i = q.pop_back(); if piece(c, 0) == null or piece(c, 1) == null or seen.size() > 400: open = true; break
+		for d in DIRS:
+			var w := edge(c, c + d); if w: door = door or w.type == "door"
+			elif not seen.has(c + d): seen[c + d] = true; q.append(c + d)
+	for c in seen: if not open or c == t: _rooms[c] = not open and door
+	return _rooms[t]
+func has_room() -> bool:
+	for k in shell: if k.z == 0 and indoors(Vector2i(k.x, k.y)): return true
+	return false
+## Roofs hang together. A stretch of them that no wall touches comes down.
+func falling() -> Array:
+	var r := []; var seen := {}
+	for k in shell:
+		if k.z != 1 or seen.has(k): continue
+		var part := []; var q := [k]; var held := false; seen[k] = true
+		while q:
+			var c: Vector3i = q.pop_back(); part.append(shell[c]); held = held or edges(Vector2i(c.x, c.y)).any(func(e): return e != null)
+			for d in DIRS: var n := c + Vector3i(d.x, d.y, 0); if shell.has(n) and not seen.has(n): seen[n] = true; q.append(n)
+		if not held: r.append_array(part)
+	return r
+## A whole room as single pieces: [type, tile, rot]. The doorway is always the tenth and faces the way the room is turned.
+static func kit(pos: Vector2i, rot: int) -> Array:
+	var r := []; var sides := [[Vector2i(3, 1), 0], [Vector2i(1, 3), 1], [Vector2i(0, 1), 0], [Vector2i(1, 0), 1]]; var way: Array = sides[posmod(rot, 4)]
+	for y in 3: for x in 3: r.append(["floor", pos + Vector2i(x, y), 0])
+	r.append(["door", pos + way[0], way[1]])
+	for s in sides: if s != way: r.append(["window", pos + s[0], s[1]])
+	for i in [0, 2]: for q in [[Vector2i(0, i), 0], [Vector2i(3, i), 0], [Vector2i(i, 0), 1], [Vector2i(i, 3), 1]]: r.append(["panel", pos + q[0], q[1]])
+	for y in 3: for x in 3: r.append(["roof", pos + Vector2i(x, y), 0])
+	return r
+func can_shell(type: String, pos: Vector2i, rot: int) -> String:
+	if shell.has(key(type, pos, rot)): return "Something is already here"
+	match int(Data.BUILDINGS[type].layer):
+		0:
+			if at(pos): return "Something is already here"
+			if (Vector2(pos) + Vector2(0.5, 0.5)).length() * Data.TILE > Data.PLATEAU_R - 5.0: return "Too far from your landing"
+			return _flat(pos, 1)
+		1:
+			if piece(pos, 0) == null: return "Needs a foundation"
+			if edges(pos).all(func(e): return e == null) and DIRS.all(func(d): return piece(pos + d, 1) == null): return "Needs a wall to rest on"
+		2:
+			var o := pos - (Vector2i(1, 0) if rot & 1 == 0 else Vector2i(0, 1)); if piece(pos, 0) == null and piece(o, 0) == null: return "Needs a foundation"
+			var a := at(pos); if a and a == at(o): return "Something is already here"
+	return ""
+func _flat(pos: Vector2i, n: int) -> String:
+	var lo := 1e9; var hi := -1e9
+	for y in n + 1: for x in n + 1:
+		var p := Vector2(pos + Vector2i(x, y)) * Data.TILE; var h: float = sim.terrain.height(p.x, p.y); lo = minf(lo, h); hi = maxf(hi, h); if not sim.terrain.is_rock(p.x, p.y): return "Needs solid rock"
+	return "" if hi - lo < 0.35 else "Needs flat rock"
+## The foundation height a piece takes: that of what it joins, else its own from the ground.
+func level_for(type: String, pos: Vector2i, rot: int) -> float:
+	var l: int = Data.BUILDINGS[type].get("layer", 0); var f := piece(pos, 0); if f == null and l == 2: f = piece(pos - (Vector2i(1, 0) if rot & 1 == 0 else Vector2i(0, 1)), 0)
+	if f: return f.level
+	for d in DIRS: var o := piece(pos + d, 0); if o and l == 0: return o.level
+	var hi := -1e9; for i in 4: hi = maxf(hi, sim.terrain.height((pos.x + i % 2) * 2.0, (pos.y + i / 2) * 2.0))
+	return snappedf(hi + 0.2, 0.05)
+## Why this cannot be taken down yet, or "".
+func held(b: B) -> String: return "Take down what stands on it first" if b.kind == "shell" and b.def.layer == 0 and (at(b.pos) or piece(b.pos, 1) or edges(b.pos).any(func(e): return e != null)) else ""
+## What a room still costs there, less the pieces it shares with its neighbours.
+func kit_cost(pos: Vector2i, rot: int) -> Dictionary:
+	var cost := {}
+	for q in kit(pos, rot): if not shell.has(key(q[0], q[1], q[2])): var c: Dictionary = Data.BUILDINGS[q[0]].cost; for k in c: cost[k] = cost.get(k, 0) + c[k]
+	return cost
+## The first piece of a room along a line of sight.
+func look(from: Vector3, way: Vector3, reach := 12.0) -> B:
+	if shell.is_empty(): return null
+	var a := from
+	for i in int(reach / 0.25):
+		var b := a + way * 0.25; var t := tile(b); var w := edge(tile(a), t); if w and b.y > w.level and b.y < w.level + Data.ROOM_H: return w
+		var r := piece(t, 1); if r and (a.y - r.level - Data.ROOM_H) * (b.y - r.level - Data.ROOM_H) <= 0.0: return r
+		var f := piece(t, 0); if f and b.y <= f.level: return f
+		a = b
+	return null
+## Near enough to load and unload? The closest store, or null.
+func store_near(p: Vector2, more := 0.0) -> B:
+	var best: B = null; var bd := 0.0
+	for b: B in stores:
+		var d: float = b.center().distance_to(p) - float(b.def.reach) - more; if d < bd: bd = d; best = b
+	return best
+func home() -> B:
+	for b: B in stores: if b.kind == "hub": return b
+	return null
+func trading() -> bool: return count.get("mast", 0) > 0 or count.get("hub", 0) > 0
+func cap() -> float:
+	var c := 0.0; for k in ["hub", "shack", "rack", "silo"]: c += count.get(k, 0) * Data.BUILDINGS[k].store
+	return maxf(c, Data.BARE_CAP)
+
 static func beltlike(b: B) -> bool: return b.kind in LOGISTICS
 
 ## "" if the building may stand here, otherwise the reason shown to the player.
-func can_place(type: String, pos: Vector2i) -> String:
-	var def: Dictionary = Data.BUILDINGS[type]; var lo := 1e9; var hi := -1e9; var sand := 0; var n: int = def.size
+func can_place(type: String, pos: Vector2i, rot := 0) -> String:
+	var def: Dictionary = Data.BUILDINGS[type]
+	if def.kind == "shell": return can_shell(type, pos, rot)
+	if def.kind == "kit":
+		var some := false
+		for q in kit(pos, rot): if not shell.has(key(q[0], q[1], q[2])): some = true; if q[0] == "floor": var no := can_shell("floor", q[1], 0); if no != "": return no
+		return "" if some else "Something is already here"
+	if count.get(type, 0) >= def.get("max", 1 << 30): return "You already have one. Take it down first"
+	var decks := 0; var under := 0.0
+	var lo := 1e9; var hi := -1e9; var sand := 0; var n: int = def.size
 	for ty in n: for tx in n:
 		var t := pos + Vector2i(tx, ty); var o := at(t)
 		if o and not (def.kind == "belt" and o.kind == "belt" and o.type != type): return "Something is already here"
@@ -94,6 +220,11 @@ func can_place(type: String, pos: Vector2i) -> String:
 		if absf(p.x) > 930.0 or absf(p.y) > 930.0: return "Outside the survey area"
 		var y: float = sim.terrain.height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
 		if not sim.terrain.is_rock(p.x, p.y): sand += 1
+		if shell.is_empty(): continue
+		var f := piece(t, 0); if f: decks += 1; under = f.level; if def.get("indoor", false) and not indoors(t): return "Needs a finished room"
+		if tx > 0 and piece(t, 2) or ty > 0 and piece(t, 3): return "A wall is in the way"
+	if def.get("indoor", false) and decks == 0: return "Needs a finished room"
+	if decks > 0 and decks < n * n: return "Half on a foundation"
 	if hi - lo > 0.9 * n: return "Too steep"
 	var c := (Vector2(pos) + Vector2(n, n) * 0.5) * Data.TILE
 	match def.get("place", ""):
@@ -101,6 +232,9 @@ func can_place(type: String, pos: Vector2i) -> String:
 		"spice":
 			if sim.spice.amount_at(c) <= 0.0: return "Needs a spice field"
 			if not sim.claims[sim.spice.erg_at(c)]: return "Buy the charter for this erg first"
+		"rock":
+			if c.length() > Data.PLATEAU_R - 12.0: return "Too far from your landing"
+			return _flat(pos, n)
 		"sand": if sand < n * n * 0.9: return "Needs open sand"
 	return ""
 
@@ -109,6 +243,9 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	b.maxhp = b.def.hp; b.hp = b.maxhp
 	if id == 0: id = next_id
 	b.id = id; next_id = maxi(next_id, id + 1); var keep := Vector2.ZERO
+	if b.kind == "shell":
+		if b.def.layer == 2: b.rot = rot & 1
+		b.level = level_for(type, pos, rot); shell[key(type, pos, rot)] = b; all[id] = b; b.touched = _touched; _touched[id] = true; count[type] = count.get(type, 0) + 1; _rooms.clear(); return b
 	if b.kind == "belt": var o := at(pos); if o: keep = nat.belt_state(o.id); remove(o)
 	var product := 0
 	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water"}[type]]; b.data.item = Data.KEYS[product]
@@ -117,6 +254,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	all[id] = b; b.touched = _touched; _touched[id] = true; count[type] = count.get(type, 0) + 1
 	if beltlike(b): belts += 1
 	else: machines.append(b)
+	if b.def.has("reach"): stores.append(b)
 	if b.kind == "crafter": set_recipe(b, Data.recipes_for(type)[0])
 	elif b.kind == "port": set_recipe(b, str(Data.PORT_KEEP[1]))
 	elif b.kind == "thumper": b.timer = Data.DRUM_TIME
@@ -124,10 +262,15 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 
 func remove(b: B) -> void:
 	if not all.has(b.id): return
-	nat.remove(b.id); all.erase(b.id); _rows.erase(b.id); count[b.type] -= 1
+	_rows.erase(b.id)
+	if b.kind == "shell": shell.erase(key(b.type, b.pos, b.rot)); all.erase(b.id); count[b.type] -= 1; _rooms.clear(); return
+	stores.erase(b)
+	nat.remove(b.id); all.erase(b.id); count[b.type] -= 1
 	if beltlike(b): belts -= 1
 	else: machines.erase(b)
-func set_rot(b: B, r: int) -> void: b.rot = r; nat.set_rot(b.id, r)
+func set_rot(b: B, r: int) -> void:
+	if b.kind == "shell": return
+	b.rot = r; nat.set_rot(b.id, r)
 ## For a storage port the recipe is how many of the item it leaves in the hub.
 func set_recipe(b: B, r: String) -> void:
 	b.recipe = r; if b.kind == "port": nat.set_keep(b.id, int(r)); return
@@ -156,7 +299,8 @@ static func rows(c: Array) -> Array:
 	for i in s[2].size(): mach[s[2][i]] = i
 	for id in c[0]:
 		var q: Array = c[1][id]; var w := q.duplicate(); var m: int = mach.get(id, -1); var k: Array = c[2].get(id, [0.0, 0.0])
-		if Data.BUILDINGS[q[1]].kind in LOGISTICS: var at: Vector2 = belt.get(id, Vector2.ZERO); w.append_array([int(at.x), at.y])
+		if m < 0 and Data.BUILDINGS[q[1]].kind == "shell": w.append_array([0, 0.0])   # pieces of a room have no goods
+		elif Data.BUILDINGS[q[1]].kind in LOGISTICS: var at: Vector2 = belt.get(id, Vector2.ZERO); w.append_array([int(at.x), at.y])
 		elif m < 0: w.append_array([{}, {}, PackedFloat32Array(), k[0], k[1]])
 		else: w.append_array([unpack(s[3].slice(m * n, m * n + n)), unpack(s[4].slice(m * n, m * n + n)), s[5].slice(m * 5, m * 5 + 5), k[0], k[1]])
 		r.append(w)
@@ -164,7 +308,7 @@ static func rows(c: Array) -> Array:
 
 func load_from(a: Array) -> void:
 	for d in a:
-		var b := add(d[1], d[2], d[3], d[0]); b.hp = d[4]
+		var b := add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if b.kind == "shell": continue
 		if d[5] != "": set_recipe(b, d[5])
 		if d[6] != "": set_filter(b, d[6])
 		if beltlike(b): nat.put_belt(b.id, d[7], d[8])

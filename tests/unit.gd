@@ -4,7 +4,7 @@ var fails := 0; var n := 0
 func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
 func sim() -> Sim:
-	var s := Sim.new(5); s.storage = {}; for k in Data.ITEMS: s.storage[k] = 1000
+	var s := Sim.new(5); s.old_hub(); s.storage = {}; for k in Data.ITEMS: s.storage[k] = 1000
 	for t in Data.TECHS: s.techs[t] = true
 	return s
 func run(s: Sim, sec: float) -> void: for i in int(sec / Data.TICK): s.tick()
@@ -92,6 +92,35 @@ func test_harvester() -> void:
 	s.request(1, "auto", [h.id]); ok(h.auto, "autopilot"); s.threat = -1e6; run(s, 240)
 	ok(s.spice.extracted > 250.0, "extracted %.0f" % s.spice.extracted); ok(s.stats.get("unloaded", 0.0) > 200.0, "unloaded %.0f state %s" % [s.stats.get("unloaded", 0.0), h.state])
 
+## A new world: nothing stands, and everything about home comes from what you build.
+func test_base() -> void:
+	var s := Sim.new(5); var j := s.join(1, "A"); var p: Sim.P = s.players[1]; ok(s.fac.home() == null and s.hub_cap() == Data.BARE_CAP, "you start with nothing, cap %d" % s.hub_cap())
+	ok(s.fac.at(Factory.tile(j.pos)) == null, "free arrival"); p.pos = s.terrain.at(Vector2(4, 0))
+	s.request(1, "build", ["bed", Vector2i(6, 6), 0]); ok(s.fac.count.get("bed", 0) == 0, "a bunk needs a room"); s.storage = {plate = 900, gear = 100}
+	s.request(1, "build", ["shack", Vector2i(-1, -1), 0]); ok(s.fac.home() != null and s.hub_cap() == 400.0, "shack holds 400, has %d" % s.hub_cap()); s.request(1, "build", ["shack", Vector2i(8, 8), 0]); ok(s.fac.count.shack == 1, "one shack only"); s.storage = {plate = 900, gear = 100}
+	s.credits = 0.0; s.storage.raw_spice = 50; s.request(1, "sell", ["raw_spice", 10]); ok(s.credits == 0.0, "no mast, no trade"); s.request(1, "build", ["mast", Vector2i(4, -4), 0]); s.request(1, "sell", ["raw_spice", 10]); ok(s.credits > 0.0, "a mast brings buyers")
+	var had: int = s.storage.plate; s.request(1, "build", ["room", Vector2i(4, 1), 1]); var f := s.fac; ok(f.shell.size() == 30, "30 pieces, %d" % f.shell.size()); ok(had - s.storage.plate == 43, "room cost %d" % (had - s.storage.plate))
+	ok(f.indoors(Vector2i(5, 2)) and not f.indoors(Vector2i(8, 2)) and f.has_room(), "inside is inside")
+	had = s.storage.plate; s.request(1, "build", ["room", Vector2i(7, 1), 1]); ok(f.shell.size() == 57 and had - s.storage.plate < 43, "the neighbour shares a wall: %d pieces, %d plates" % [f.shell.size(), had - s.storage.plate])
+	var lo := 1e9; var hi := -1e9; for b in f.shell.values(): lo = minf(lo, b.level); hi = maxf(hi, b.level)
+	ok(lo == hi, "one level %.2f to %.2f" % [lo, hi])
+	s.request(1, "build", ["rack", Vector2i(4, 1), 0]); s.request(1, "build", ["bed", Vector2i(6, 1), 0]); ok(s.hub_cap() == 700.0 and s.beds.get("A", 0) > 0, "a rack adds 300"); ok(f.indoors(Factory.tile(s._arrival(1))), "you wake indoors")
+	s.request(1, "remove", [f.piece(Vector2i(4, 1), 0).id]); ok(f.piece(Vector2i(4, 1), 0) != null, "a foundation in use stays")
+	# doors and walls
+	var y := lo; ok(f.wall(Vector3(9.1, y, 4), Vector3(7.7, y, 4)) != null, "a wall stops you"); var dr: Factory.B = f.shell.values().filter(func(b): return b.type == "door")[0]; var dc := dr.center(); ok(f.wall(Vector3(dc.x, y, dc.y - 0.3), Vector3(dc.x, y, dc.y + 0.3)) == null and f.wall(Vector3(dc.x + 0.9, y, dc.y - 0.3), Vector3(dc.x + 0.9, y, dc.y + 0.3)) != null, "a doorway lets you through its middle"); ok(is_equal_approx(f.deck(Vector3(9, y, 3)), y) and f.deck(Vector3(9, y + 4.3, 3)) > y + 4.0, "you stand on foundation and roof")
+	# saving
+	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var t := Sim.from_save(d); ok(t.fac.shell.size() == f.shell.size() and t.fac.indoors(Vector2i(5, 2)) and t.beds == s.beds and t.hub_cap() == 700.0, "a base survives saving"); ok(t.fac.shell.keys().all(func(k): return is_equal_approx(t.fac.shell[k].level, f.shell[k].level)), "on the same level")
+	# breaking and mending
+	var bed: Factory.B = f.all[s.beds.A]; s.hurt_building(bed, 1e6); ok(f.all.has(bed.id), "nobody breaks a bunk"); var wall := f.piece(Vector2i(4, 1), 2); s.hurt_building(wall, 100.0); ok(wall.hp < wall.maxhp, "walls take damage")
+	for b: Factory.B in f.shell.values(): if b.def.layer == 2: s.hurt_building(b, 1e6)
+	ok(f.shell.values().all(func(b): return b.def.layer == 0), "without walls the roofs come down"); ok(not f.indoors(Vector2i(5, 2)), "and it is outdoors"); ok(s.ruins.size() == 39, "%d ruins" % s.ruins.size()); p.pos = s.terrain.at(Vector2(13, 5)); had = s.storage.plate; s.request(1, "mend", []); ok(s.ruins.is_empty() and f.shell.size() == 57 and f.indoors(Vector2i(5, 2)), "mended whole: %d pieces, %d ruins" % [f.shell.size(), s.ruins.size()]); ok(had - s.storage.plate in range(20, 70), "for %d plates" % (had - s.storage.plate))
+## Raiders come through a wall, and a wall holds them up long enough to matter.
+func test_raid_walls() -> void:
+	var s := Sim.new(5); s.join(1, "A"); s.players[1].pos = s.terrain.at(Vector2(-60, -60)); s.storage = {plate = 900}; s.fac.add("shack", Vector2i(-1, -1), 0)
+	for q in Factory.kit(Vector2i(4, 1), 1): s.fac.add(q[0], q[1], q[2])
+	s.fac.add("miner", Vector2i(5, 2), 0); s._count_buildings(); var e := s.spawn("enemy", Vector2(30, 5), "raider"); var t := 0.0; var broke := -1.0
+	while t < 240.0 and broke < 0.0: s.tick(0.05); t += 0.05; if s.ruins: broke = t
+	ok(broke > 8.0 and broke < 200.0, "a lone raider breaks something after %.0f s, stands at %s" % [broke, e.pos])
 func test_worm() -> void:
 	var s := sim(); s.join(1, "A"); var h := s.spawn("harvester", Data.erg_center(0)); h.maxhp = 600; h.hp = 600; h.dig = true; h.auto = true; h.state = "dig"; h.target = h.pos; s.techs.erase("carryall")
 	s.threat = 100.0; s.worm_cd = 0.0; run(s, 2); ok(s.count_ents("worm") == 1, "worm came"); run(s, 45); ok(h.hp < 600, "worm bites %.0f" % h.hp)
@@ -181,9 +210,13 @@ func test_save_copy() -> void:
 	var kinds := {}; var bad := 0; var r: Array = s.fac.save(); ok(r.size() == s.fac.all.size() and r.size() > 100, "every building is in it: %d" % r.size())
 	for q in r:
 		var b: Factory.B = s.fac.all[q[0]]; var want := [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter]; kinds[b.kind] = true
-		if Factory.beltlike(b): var at := s.fac.nat.belt_state(b.id); want.append_array([int(at.x), at.y])
+		if b.kind == "shell": want.append_array([0, 0.0])
+		elif Factory.beltlike(b): var at := s.fac.nat.belt_state(b.id); want.append_array([int(at.x), at.y])
 		else: want.append_array([b.inv, b.out, s.fac.nat.mstate(b.id), b.acc, b.timer])
 		if q != want: bad += 1; if bad < 3: print("   ", q, "\n    ", want)
+	# a room: built after the first copy, then one wall damaged, one gone, then loaded again
+	var h := Sim.new(3, 1); Stage.rich(h); h.fac.capture(); Stage.home(h); var parts: Array = h.fac.all.values().filter(func(b): return b.kind == "shell"); h.fac.capture(); parts[0].hp *= 0.5; h.fac.remove(parts[-1])
+	var g := Sim.from_save(bytes_to_var(var_to_bytes(h.to_save()))); ok(parts.size() > 20 and g.fac.save() == h.fac.save(), "a room of %d pieces survives" % parts.size()); ok(g.fac.all.size() == h.fac.all.size() and g.fac.all[parts[0].id].hp == parts[0].hp and not g.fac.all.has(parts[-1].id), "with its damage")
 	ok(bad == 0, "%d differ" % bad); ok(kinds.has("belt") and kinds.has("crafter"), "with conveyors and machines")
 func test_old_save() -> void:
 	var a := Sim.new(3, 2); var d := a.to_save(); d.format = 1; d.crew = 1; var b := Sim.from_save(d)

@@ -15,8 +15,8 @@ func act(a: String, d := []) -> void:
 	match a:
 		"build": _put(q, d[0], d[1], d[2])
 		"line": for t in d[1]: _put(q, d[0], t[0], t[1])
-		"remove": if b and b.kind != "hub": _spend(q, b.def.cost, 0.0, -1); w.gone(b.id, false)
-		"rotate": if b and b.kind != "hub": w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
+		"remove": if b and b.type != "hub" and w.fac.held(b) == "": _spend(q, b.def.cost, 0.0, -1); w.gone(b.id, false)
+		"rotate": if b and b.type != "hub": w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
 		"recipe": if b: w.fac.set_recipe(b, d[1]); _changed(b, q)
 		"filter": if b: w.fac.set_filter(b, d[1]); _changed(b, q)
 		"sell":
@@ -37,19 +37,26 @@ func _take(d: Dictionary, solars: float) -> void: w.st.credits -= solars; for k 
 func _changed(b: Factory.B, q: int) -> void: b.data.asked = q; w.builds.touch(b); w.builds.around(b.pos)
 
 func _put(q: int, type: String, pos: Vector2i, rot: int) -> void:
+	if type == "room":
+		if w.fac.can_place(type, pos, rot) == "" and w.cant_afford(w.fac.kit_cost(pos, rot)) == "": for k in Factory.kit(pos, rot): if not w.fac.shell.has(Factory.key(k[0], k[1], k[2])): _put(q, k[0], k[1], k[2])
+		return
 	var d: Dictionary = Data.BUILDINGS[type]; var there: Factory.B = w.fac.at(pos)
 	if there and there.type == type and there.kind == "belt" and there.id < TEMP and there.rot != posmod(rot, 4): w.fac.set_rot(there, posmod(rot, 4)); _changed(there, q); return
-	if d.has("tech") and not w.st.techs.has(d.tech) or w.fac.at(pos) != null or w.fac.can_place(type, pos) != "" or w.cant_afford(d.cost) != "": return   # replacing a belt is left to the host
+	if d.has("tech") and not w.st.techs.has(d.tech) or d.kind != "shell" and w.fac.at(pos) != null or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(d.cost) != "": return   # replacing a belt is left to the host
 	_spend(q, d.cost); var id := _next; _next += 1; _temps[id] = q; w.placed([id, type, pos, posmod(rot, 4), float(d.hp), "", ""], true)
-func _cancel(b: Factory.B) -> void: if b: _undo["%s%s" % [b.type, b.pos]] = true; _temps.erase(b.id); w.gone(b.id, false)
+func _cancel(b: Factory.B) -> void: if b: _undo[_name(b.type, b.pos, b.rot)] = true; _temps.erase(b.id); w.gone(b.id, false)
 ## A real building arrives. Takes away the guess that stood there. True if you have seen this one already.
 func confirm(d: Array) -> bool:
 	if Net.sim: return false
+	if Data.BUILDINGS[d[1]].kind == "shell":
+		var s: Factory.B = w.fac.shell.get(Factory.key(d[1], d[2], d[3])); if s == null or s.id < TEMP: return false
+		_temps.erase(s.id); w.gone(s.id, false, true); return s.type == d[1]
 	var n: int = Data.BUILDINGS[d[1]].size; var same := false
 	for y in n: for x in n:
 		var o: Factory.B = w.fac.at(d[2] + Vector2i(x, y)); if o and o.id >= TEMP: same = same or (o.type == d[1] and o.pos == d[2]); _temps.erase(o.id); w.gone(o.id, false, true)
 	return same
-func confirmed(d: Array) -> void: var k := "%s%s" % [d[1], d[2]]; if _undo.has(k): _undo.erase(k); act("remove", [d[0]])
+static func _name(type: String, pos: Vector2i, rot: int) -> String: return "%s%s%d" % [type, pos, rot if Data.BUILDINGS[type].kind == "shell" else 0]
+func confirmed(d: Array) -> void: var k := _name(d[1], d[2], d[3]); if _undo.has(k): _undo.erase(k); act("remove", [d[0]])
 ## The host has handled every request up to q, and st is its word on the stores. Add only what it cannot know yet.
 func caught_up(q: int) -> void:
 	for id in _temps.keys(): if _temps[id] <= q: _temps.erase(id); w.gone(id, false)   # refused

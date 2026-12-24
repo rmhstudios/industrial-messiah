@@ -49,7 +49,7 @@ func trouble(b: Factory.B) -> String:
 		-1: return "output is full"
 		-2: return "no conveyor leads away"
 		-3: return "nothing chosen yet"
-		-4: return "the hub keeps its last %s" % b.recipe
+		-4: return "your stores keep their last %s" % b.recipe
 	return ""
 ## Holds a steady tremble. Unlike shake() it does not add up, however long it lasts.
 func rumble(v: float) -> void: player.trauma = maxf(player.trauma, v)
@@ -83,6 +83,7 @@ func _on(m: String, d: Variant) -> void:
 	match m:
 		"state":
 			var i := my_stat(); st = d; claims = d.claims; for k in st.players.size(): if st.players[k][0] == my_id: guess.caught_up(st.players[k][7]); if i[1] != "": i[7] = st.players[k][7]; st.players[k] = i   # "me" is newer
+			_show_rubble()
 		"me":
 			if d.is_empty() or d[5] < guess.mine: return   # older than what you did since
 			var i := my_stat(); for k in 5: i[2 + k] = d[k]
@@ -117,10 +118,19 @@ func _on(m: String, d: Variant) -> void:
 
 ## Puts a building into the client's world, with noise and dust unless you have seen that already.
 func placed(d: Array, loud: bool) -> void:
-	var o := fac.at(d[2]); if o and o.kind == "belt": builds.removed(o)   # a belt laid over another one replaces it
+	var piece: bool = Data.BUILDINGS[d[1]].kind == "shell"; var o := fac.at(d[2]) if not piece else null; if o and o.kind == "belt": builds.removed(o)   # a belt laid over another one replaces it
 	var b := fac.add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if d[5] != "": fac.set_recipe(b, d[5])
 	if d[6] != "": b.filter = d[6]
-	builds.added(b, not loud); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0: fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
+	builds.added(b, not loud); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0 and (not piece or randf() < 0.3): fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
+## What was wrecked and can be raised again lies about as rubble.
+func near_ruin(p: Vector2) -> bool: return ruins().any(func(r): return (r[5] as Vector2).distance_to(p) < 6.0)
+func ruins() -> Array: return st.get("ruins", [])
+var _rubble: MultiMeshInstance3D; var _rubble_n := -1
+func _show_rubble() -> void:
+	var r := ruins(); if hash(r) == _rubble_n: return
+	_rubble_n = hash(r); if _rubble == null: _rubble = Mats.multi(Mats.model("rubble")[0].mesh, 80); add_child(_rubble)
+	_rubble.multimesh.visible_instance_count = mini(r.size(), 80)
+	for i in mini(r.size(), 80): var c: Vector2 = r[i][5]; var k: float = Data.BUILDINGS[r[i][0]].size; _rubble.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 2.1).scaled(Vector3(k, sqrt(k), k)), terrain.at(c)))
 func gone(id: int, violent: bool, quiet := false) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null: return
 	var c := terrain.at(b.center()); builds.removed(b); fac.remove(b); builds.around(b.pos, b.size); if quiet: return

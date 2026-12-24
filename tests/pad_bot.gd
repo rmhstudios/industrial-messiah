@@ -53,7 +53,7 @@ func _tab(name: String, h) -> bool:
 	return false
 
 func land() -> void:
-	Net.stop(false); Net.host({seed = 5, crew = 0, name = "bot"}, false); await frames(3); w = get_parent().world; Net.sim.raid_t = 1e9; await wait(0.8); check("in play, highlight gone", Pad.root() == null and w.player.control)
+	Net.stop(false); Net.host({seed = 5, crew = 0, name = "bot"}, false); await frames(3); w = get_parent().world; Net.sim.old_hub(); w.placed(Net.sim.fac.save()[0].slice(0, 7), false); Net.sim.raid_t = 1e9; await wait(0.8); check("in play, highlight gone", Pad.root() == null and w.player.control)
 	check("goals name the button", Pad.say(Data.OBJECTIVES[Data.step("sift")].text).contains("RT") and Pad.say(Data.OBJECTIVES[Data.step("stake")].text).contains("View + LB"))
 	check("a quiet start: only how to walk", w.hud.at_step("sift") or w.hud.hint.text.contains("{walk}") and not w.hud.top.visible); w.player.weapon = 1; await wait(0.4); check("drawn sword explains itself", w.hud.hint_box.visible); w.player.weapon = 0
 func body() -> void:

@@ -264,7 +264,7 @@ impl Fig {
         let mut r = [[0f32; 3]; J]; calm(self, &mut r); if self.eyes.is_some() { self.ready(&mut r); } if self.anim > 2 { let keep = [r[TORSO], r[HEAD]]; if !matches!(self.anim, SNEAK | PLACE | USE) { r = [[0f32; 3]; J]; r[TORSO][0] = keep[0][0] * 0.5; } } let mut off = upper(self, &mut r);
         if self.eyes.is_some() && matches!(self.anim, SNEAK | FALL) && self.tool != 0 { let mut a = [[0f32; 3]; J]; calm(self, &mut a); self.ready(&mut a); let k = if self.anim == FALL { 0.22 } else { -0.05 }; for j in [ARML, FOREL, ARMR, FORER, W1, W2] { r[j] = a[j]; } r[ARMR][0] += k; r[ARML][0] += k; }
         if self.eyes.is_some() && self.anim == LIGHT { r[ARMR][0] -= 0.10; r[ARMR][1] *= 0.55; }
-        if self.eyes.is_some() && self.anim == HEAVY { let k = s(0.0, 0.26, self.t) - s(0.29, 0.41, self.t) * 0.36; r[ARMR] = [2.0 * k, -0.25, 0.0]; r[ARML] = [1.95 * k, -0.45, 0.0]; r[FORER][0] = r[FORER][0].max(0.25); }
+        if self.eyes.is_some() && self.anim == HEAVY { let k = s(0.0, 0.26, self.t) - s(0.29, 0.41, self.t) * 0.36; r[ARMR] = [1.62 * k, -0.25, 0.0]; r[ARML] = [1.46 * k, -0.45, 0.0]; r[FORER][0] = r[FORER][0].max(0.25); }   // higher, and the arms would stand beside the eyes like walls
         let sway = if full { 0.0 } else { 1.0 }; let (l, q) = (self.arm[0].x, self.arm[1].x); let steady = if matches!(self.anim, 0 | SNEAK | PLACE | USE) { 1.0 } else { 0.35 };
         if !full {
             let down = [self.foot[0].t >= 1.0, self.foot[1].t >= 1.0]; let u = self.run.x; let low = stance(self.anim, self.weapon)[0] + 0.035 * u; let air = !down[0] && !down[1]; let x = match down { [true, false] => -1.0, [false, true] => 1.0, _ => 0.0 }; let x = self.over.to(x, 0.028, dt);

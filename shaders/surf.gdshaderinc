@@ -69,7 +69,7 @@ void vertex() {
 	vec4 a = mix(texelFetch(joints, ivec2(j, row), 0), texelFetch(joints, ivec2(o, row), 0), m), b = mix(texelFetch(joints, ivec2(j + 1, row), 0), texelFetch(joints, ivec2(o + 1, row), 0), m), c = mix(texelFetch(joints, ivec2(j + 2, row), 0), texelFetch(joints, ivec2(o + 2, row), 0), m);
 	op = VERTEX; on = NORMAL;
 	bool skull = (j == 6 ? 1.0 - m : 0.0) + (o == 6 ? m : 0.0) > 0.45; vec4 nape = vec4(0.0, 1.50, 0.02, 1.0);
-	if (skull) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
+	if (skull || cloth) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
 	if (cloth) {
 		vec3 p, du, dv; cape_surface(vec2(UV.x - 1.0, UV.y), slot, p, du, dv); vec3 n = normalize(cross(dv, du)); float side = COLOR.a; op = vec3(UV.x - 1.0, 1.0 - UV.y, 0.0); on = vec3(0.0, 0.0, side > 0.5 ? 1.0 : -1.0);
 		p += n * (side - 0.5) * 0.012; n = side > 0.5 ? n : -n; vec3 x = normalize(du), y = normalize(-dv);
@@ -81,8 +81,8 @@ void vertex() {
 	bx = vec3(a.x, b.x, c.x); by = vec3(a.y, b.y, c.y); bz = vec3(a.z, b.z, c.z);
 	mat3 mm = mat3(MODEL_MATRIX); bx = normalize(mm * bx + 1e-6); by = normalize(mm * by + 1e-6); bz = normalize(mm * bz + 1e-6);
 	if (away) VERTEX = vec3(0.0, -50.0, 0.0);
-	if (skull && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * nape).xyz) < 0.50) { VERTEX = nape.xyz; }   // you do not see your own head. Your shadow keeps it
 	}
+	if ((skull || cloth) && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * nape).xyz) < 0.50) { VERTEX = nape.xyz; }   // you do not see your own head, nor the cape that swings past it when you stop. Your shadow keeps both
 #else
 	op = VERTEX; on = NORMAL; shift = fract(float(INSTANCE_ID) * vec3(0.6180, 0.7549, 0.5698)); mat3 r = mat3(1.0); float t = TIME * act + float(INSTANCE_ID) * 1.7;
 	if (anim == 1) { r = mat3(vec3(cos(t * 4.0), 0, -sin(t * 4.0)), vec3(0, 1, 0), vec3(sin(t * 4.0), 0, cos(t * 4.0))); }

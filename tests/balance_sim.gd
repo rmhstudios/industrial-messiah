@@ -139,7 +139,7 @@ func build(type: String, key: String, into: Dictionary) -> bool:
 	var def: Dictionary = Data.BUILDINGS[type]; if def.has("tech") and not techs.has(def.tech): return false
 	var it: Dictionary = def.cost.duplicate(); it["plate"] = it.get("plate", 0) + 6
 	if labour < PLACE_MIN: return false
-	if not afford(it) and techs.is_empty(): # early on people top up at the hub
+	if not afford(it) and (techs.is_empty() or mach.get("plate", 0) == 0): # early on people top up at the hub
 		for k in it: 
 			var miss: float = it[k] - st.get(k, 0.0); var c: float = Data.ITEMS[k].value * Data.BUY_MARKUP * miss
 			if miss > 0.0 and k in Data.BUYABLE and credits - c > 0.0: credits -= c; st[k] = it[k]

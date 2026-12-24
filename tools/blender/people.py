@@ -48,6 +48,7 @@ def skin(bm):
                 if w.sum() < .2: w = W[kd.find(bm.verts[i].co)[1]].copy()
                 W[i] = w / w.sum()
     return W
+_arm = [i for i in used if BW[i][FORE + ARM].sum() > .6]; ARMS = KDTree(len(_arm)); [ARMS.insert(BV[i], i) for i in _arm]; ARMS.balance()
 HEAD = Vector((0, .02, 1.665)); _sk = {}
 _bt = BVHTree.FromPolygons([Vector(p) for p in BV], [[int(i) for i in dict.fromkeys(f)] for f in D['body']])
 _st = BVHTree.FromPolygons([Vector(p) for p in BV], [[int(i) for i in dict.fromkeys(f)] for f in D['tights']])
@@ -64,7 +65,7 @@ def skull(a, b, soft=6):
 def smooth(a, b, x): t = min(max((x-a)/(b-a), 0), 1); return t*t*(3-2*t)
 
 class Person:
-    def __init__(s, name): bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.l = []
+    def __init__(s, name): bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.l = []; s.side = {}
     def add(s, m, bm, joint=None, wear=1., smooth_=True, solid=False):
         """joint: name for a rigid part, None follows the skin under it."""
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces) if solid else None
@@ -90,6 +91,7 @@ class Person:
         """Hard or soft piece cut out of the skin: `where` picks faces, planes give clean edges, then it gets a thickness."""
         bm = s.keep(s.body('tights'), where); s.relax(bm, relax); fine and s.fine(bm, fine); s.cut(bm, planes); s.puff(bm, off); s.clear(bm, off if not callable(off) else .02); press and s.puff(bm, press); shape and [setattr(v, 'co', shape(v.co)) for v in bm.verts]
         s.thicken(bm, thick); s.rim(bm, bevel)
+        if only: s.side[len(s.l)] = only
         return s.add(m, bm, joint)
     def clear(s, bm, off):
         """Lifts a relaxed piece until no point of it is closer than `off` to the skin."""
@@ -143,10 +145,26 @@ class Person:
         s.sheet = (m, thick); return s
     def save(s):
         W = [None if q[2] else skin(q[1]) for q in s.l]
+        for k, side in s.side.items():   # pieces that say where they belong never follow the other side
+            bm, w = s.l[k][1], W[k]
+            if not len(w): continue
+            if side == 'soft':   # gives way evenly from shoulder to arm
+                bm.verts.ensure_lookup_table(); near = [[e.other_vert(v).index for e in v.link_edges] for v in bm.verts]
+                for _ in range(40): w = np.array([(w[i] + w[q].mean(0))/2 for i, q in enumerate(near)])
+                W[k] = w; continue
+            if side == 'arm':   # asks only the arm's own skin
+                bm.verts.ensure_lookup_table(); W[k] = np.array([np.mean([BW[q[1]] for q in ARMS.find_n(v.co, 4)], 0) for v in bm.verts]); W[k] /= W[k].sum(1)[:, None]; continue
+            w[:, FORE if side == 'trunk' else FORE + ARM] = 0; n = w.sum(1); good = [i for i in range(len(w)) if n[i] > .3]; kd = KDTree(len(good)); [kd.insert(bm.verts[i].co, i) for i in good]; kd.balance(); w[good] /= n[good][:, None]
+            for i in range(len(w)):
+                if n[i] <= .3: w[i] = w[kd.find(bm.verts[i].co)[1]]
         def joints(k, v):
             if s.l[k][2] in TOOLS: a, n = TOOLS[s.l[k][2]]; return ((J.index(a)*16+n+.5)/256, 2.)   # V 2: part of tool n, drawn while it is held
             if s.l[k][2]: a = J.index(s.l[k][2]); return ((a*17+.5)/256, 0.)
             ww = W[k][v.index]; o = np.argsort(-ww); a, b = int(o[0]), int(o[1]); return ((a*16+b+.5)/256, float(ww[b]/(ww[a]+ww[b])))
+        for (m, bm, joint, _), w in zip(s.l, W):   # an edge between arm and trunk would stretch into a sheet when the arm goes up
+            if joint is None and len(w):
+                arm = w[:, FORE + ARM].sum(1); bad = [e for e in bm.edges if abs(arm[e.verts[0].index] - arm[e.verts[1].index]) > (.30 if e.verts[0].co.z < 1.30 else .55)]
+                if bad: c = np.mean([(abs(e.verts[0].co.x), e.verts[0].co.y, e.verts[0].co.z) for e in bad], 0); print('  TORN %s: %d of %d edges join arm and trunk near %.2f %.2f %.2f' % (m, len(bad), len(bm.edges), *c))
         baked = shade([(q[1], q[3]) for q in s.l], .30, .003, joints); names = []; out = bmesh.new(); uv = out.loops.layers.uv.new('UVMap'); col = out.loops.layers.float_color.new('Color')
         for m, bm, joint, wk in s.l:
             if m not in names: names.append(m)
@@ -176,8 +194,8 @@ def folds(p):
 def suit(P, m, seams=True):
     bm = P.keep(P.body('tights'), lambda c: c.z < 1.56 and c.z > .24); P.relax(bm, 2); P.fine(bm, 1); P.cut(bm, [((0,0,.27),(0,0,-1))]); P.cut(bm, [((0,0,1.525),(0,0,1))]); P.puff(bm, lambda p: .010 + folds(p)); return P.add(m, bm, wear=.3)
 def gloves(P, m):
-    bm = P.keep(P.body(), lambda c: abs(c.x) > .17 and c.z < .96); P.cut(bm, [((0,0,.945),(0,0,1))]); P.puff(bm, .0035); P.add(m, bm, wear=.6)
-    for s in (-1, 1): P.plate(m, lambda c, s=s: c.x*s > .17 and .86 < c.z < 1.02, [((0,0,.965),(0,0,1)), ((0,0,.925),(0,0,-1))], .013, .008, .003)
+    bm = P.keep(P.body(), lambda c: abs(c.x) > .17 and c.z < .96); P.cut(bm, [((0,0,.945),(0,0,1))]); P.puff(bm, .0035); P.side[len(P.l)] = 'arm'; P.add(m, bm, wear=.6)
+    for s in (-1, 1): P.plate(m, lambda c, s=s: c.x*s > .17 and .86 < c.z < 1.02, [((0,0,.965),(0,0,1)), ((0,0,.925),(0,0,-1))], .013, .008, .003, only='arm')
 def boots(P, m, sole, strap):
     for s in (-1, 1):
         # sections from toe to heel: y, half width, bottom, top; then the shaft follows the leg
@@ -203,7 +221,7 @@ def wraps(P, m, side, a, b, n, off=.016, limb='arm'):
     s = side
     for i in range(n):
         z = a + (b-a)*(i+.5)/n; h = abs(b-a)/n*.78; t = .28*(1 if i%2 else -1)*(.6+.4*sin(i*2.1)); w = (lambda c, z=z: c.x*s > .186 and abs(c.z-z) < .07) if limb == 'arm' else (lambda c, z=z: c.x*s > .0 and abs(c.z-z) < .09)
-        P.plate(m, w, [((s*.24 if limb == 'arm' else s*.10,0,z+h/2),(t*s,t*.6,1)), ((s*.24 if limb == 'arm' else s*.10,0,z-h/2),(-t*s,-t*.6,-1))], off + .0030*(i%3) , .0045, .0015, 6)
+        P.plate(m, w, [((s*.24 if limb == 'arm' else s*.10,0,z+h/2),(t*s,t*.6,1)), ((s*.24 if limb == 'arm' else s*.10,0,z-h/2),(-t*s,-t*.6,-1))], off + .0030*(i%3), .0045, .0015, 6, only='arm' if limb == 'arm' else 'trunk')
 def head_skin(P): bm = P.keep(P.body(), lambda c: c.z > 1.46 and abs(c.x) < .13); P.add('skin', bm, 'head' if False else None, wear=0)
 def belt(P, m, buckle, pouch, z=1.005):
     P.plate(m, lambda c: abs(c.x) < .19 and abs(c.z-z) < .10, [((0,0,z+.026),(0,0,1)), ((0,0,z-.026),(0,0,-1))], .021, .009, .003, 12)
@@ -214,14 +232,14 @@ def belt(P, m, buckle, pouch, z=1.005):
 def worker(P):
     suit(P, 'cloth2'); gloves(P, 'leather'); boots(P, 'leather', 'rubber', 'cloth'); belt(P, 'leather', 'copper', 'leather')
     # quilted breast and back, three plates of scuffed ceramic over it
-    P.plate('quilt', lambda c: abs(c.x) < .22 and 1.0 < c.z < 1.52, [((0,0,1.47),(0,0,1)), ((0,0,1.045),(0,0,-1)), ((.165,0,1.3),(1,0,.22)), ((-.165,0,1.3),(-1,0,.22))], .016, .010, .004, 10, 1, press=lambda p: .0075*abs(sin((p.z+.03*abs(p.x))*pi/.036))**.45)
+    P.plate('quilt', lambda c: abs(c.x) < .22 and 1.0 < c.z < 1.52, [((0,0,1.47),(0,0,1)), ((0,0,1.045),(0,0,-1)), ((.165,0,1.3),(1,0,.22)), ((-.165,0,1.3),(-1,0,.22))], .016, .010, .004, 10, 1, only='chest', press=lambda p: .0075*abs(sin((p.z+.03*abs(p.x))*pi/.036))**.45)
     for s in (-1, 1): P.plate('white', lambda c, s=s: c.x*s > -.02 and c.y > .0 and 1.2 < c.z < 1.47, [((s*.008,0,0),(-s,0,0)), ((0,0,1.425),(s*.35,0,1)), ((0,0,1.275),(s*-.30,0,-1)), ((s*.150,0,0),(s,0,.25)), ((0,.03,0),(0,-1,0))], .031, .008, .003, 14, 1)
     P.plate('white', lambda c: abs(c.x) < .15 and c.y > 0 and 1.05 < c.z < 1.30, [((0,0,1.225),(0,0,1)), ((0,0,1.120),(0,0,-1)), ((.095,0,1.17),(1,0,-.4)), ((-.095,0,1.17),(-1,0,-.4)), ((0,.03,0),(0,-1,0))], .029, .008, .003, 14, 1)
     for s in (-1, 1):
-        P.plate('white', lambda c, s=s: c.x*s > .12 and 1.28 < c.z < 1.55, [((s*.155,0,1.44),(-s,0,-.35)), ((0,0,1.335),(s*.25,0,-1))], .020, .008, .003, 10, 1)
+        P.plate('white', lambda c, s=s: c.x*s > .12 and 1.28 < c.z < 1.55, [((s*.155,0,1.44),(-s,0,-.35)), ((0,0,1.335),(s*.25,0,-1))], .020, .008, .003, 10, 1, only='soft')
         P.plate('white', lambda c, s=s: c.x*s > 0 and c.y > -.02 and .40 < c.z < .66, [((0,0,.585),(0,0,1)), ((0,0,.455),(0,0,-1)), ((0,.020,.5),(0,-1,0))], .024, .010, .004, 12, 1)
         P.plate('leather', lambda c, s=s: c.x*s > 0 and .30 < c.z < .66, [((0,0,.545),(0,0,1)), ((0,0,.515),(0,0,-1))], .018, .006, .002, 8)
-    wraps(P, 'cloth', 1, .975, 1.135, 6); wraps(P, 'cloth', -1, .975, 1.135, 6); P.plate('leather', lambda c: c.x < -.186 and .95 < c.z < 1.12, [((0,0,1.075),(0,0,1)), ((0,0,1.000),(0,0,-1)), ((-.238,0,0),(1,0,0))], .030, .010, .004, 10)
+    wraps(P, 'cloth', 1, .975, 1.135, 6); wraps(P, 'cloth', -1, .975, 1.135, 6); P.plate('leather', lambda c: c.x < -.186 and .95 < c.z < 1.12, [((0,0,1.075),(0,0,1)), ((0,0,1.000),(0,0,-1)), ((-.238,0,0),(1,0,0))], .030, .010, .004, 10, only='arm')
     P.box('glass', (-.300,.004,1.036), (.010,.036,.052), (0,0,0), 'foreL', .003); P.box('glowblue', (-.3055,.004,1.050), (.004,.026,.005), (0,0,0), 'foreL', .001)
     harness(P, 'leather')
     # head: skin, wrapped cloth, a smooth mask with one slit of dark glass
@@ -235,7 +253,7 @@ def worker(P):
 
 def harness(P, m):
     """A strap over the left shoulder down to a satchel on the right hip."""
-    n = Vector((.62,0,.78)); P.plate(m, lambda c: 1.0 < c.z < 1.50 and abs(c.x) < .20, [((-.012,0,1.262), n), ((-.052,0,1.262), -n), ((.15,0,0),(1,0,0)), ((-.150,0,0),(-1,0,0))], .040, .006, .002, 16, 1)
+    n = Vector((.62,0,.78)); P.plate(m, lambda c: 1.0 < c.z < 1.50 and abs(c.x) < .20, [((-.012,0,1.262), n), ((-.052,0,1.262), -n), ((.15,0,0),(1,0,0)), ((-.150,0,0),(-1,0,0))], .040, .006, .002, 16, 1, only='chest')
     P.box('copper', (-.024,.178,1.252), (.050,.010,.036), (0,-51,0), 'torso', .003); P.box(m, (.232,-.055,.925), (.070,.175,.165), (0,0,-8), 'body', .018, (.82,.92)); P.box('leather', (.240,-.055,.968), (.074,.180,.085), (0,0,-8), 'body', .014, (.86,.95)); P.box('copper', (.279,-.055,.934), (.006,.026,.022), (0,0,-8), 'body', .002)
     for y in (-.10, -.005): P.box('cloth2', (.276,y,.945), (.006,.016,.10), (0,0,-8), 'body', .002)
 def scarf(P, m):
@@ -323,14 +341,14 @@ def armour(P, big):
     m, h = ('hull2', 'house'); suit(P, 'cloth2'); gloves(P, 'leather'); boots(P, 'leather', 'rubber', 'dark'); belt(P, 'leather', 'steel', 'leather')
     # breast and back of three overlapping lames, open at the sides
     for i, (z0, z1, o) in enumerate(((1.050,1.165,.024), (1.140,1.270,.029), (1.245,1.462,.034))):
-        for y in (1, -1): P.plate(m if i < 2 or y < 0 else h if big else m, lambda c, y=y: abs(c.x) < .22 and c.y*y > -.03 and .96 < c.z < 1.56, [((0,0,z1),(0,0,1)), ((0,0,z0),(0,y*.10,-1)), ((.158,0,1.3),(1,0,.30 if i == 2 else 0)), ((-.158,0,1.3),(-1,0,.30 if i == 2 else 0)), ((0,y*.012,0),(0,-y,0))], o, .008, .003, 16, int(i == 2))
+        for y in (1, -1): P.plate(m if i < 2 or y < 0 else h if big else m, lambda c, y=y: abs(c.x) < .22 and c.y*y > -.03 and .96 < c.z < 1.56, [((0,0,z1),(0,0,1)), ((0,0,z0),(0,y*.10,-1)), ((.158,0,1.3),(1,0,.30 if i == 2 else 0)), ((-.158,0,1.3),(-1,0,.30 if i == 2 else 0)), ((0,y*.012,0),(0,-y,0))], o, .008, .003, 16, int(i == 2), only='chest')
     for s in (-1, 1):
         n = 4 if big else 3
-        P.plate(h, lambda c, s=s: c.x*s > .10 and 1.18 < c.z < 1.56, [((s*.135,0,1.44),(-s,0,-.45)), ((s*.24,0,1.392),(s*.22,0,-1))], .020 + n*(.007 if big else .0045), .008, .003, 12, 1)
-        for i in range(1, n): z = 1.40 - i*.050; P.plate(m, lambda c, s=s: c.x*s > .17 and 1.10 < c.z < 1.50, [((s*(.204 if i == 1 else .190),0,z),(-s,0,-.2 if i == 1 else 0)), ((s*.24,0,z-.034),(s*.16,0,-1)), ((s*.24,0,z+.028),(-s*.16,0,1))], .018 + (n-i)*(.006 if big else .0045), .007, .0025, 12, 1)   # rings around the arm, each under the one above
-        P.plate(m, lambda c, s=s: c.x*s > .186 and .92 < c.z < 1.16, [((0,0,1.105),(0,0,1)), ((0,0,.965),(0,0,-1))], .017, .009, .003, 10); P.plate('steel', lambda c, s=s: c.x*s > .186 and .92 < c.z < 1.20, [((0,0,1.116),(0,0,1)), ((0,0,1.096),(0,0,-1))], .023, .008, .002, 10)
+        P.plate(h, lambda c, s=s: c.x*s > .10 and 1.18 < c.z < 1.56, [((s*.135,0,1.44),(-s,0,-.45)), ((s*.24,0,1.392),(s*.22,0,-1))], .020 + n*(.007 if big else .0045), .008, .003, 12, 1, only='soft')
+        for i in range(1, n): z = 1.40 - i*.050; P.plate(m, lambda c, s=s: c.x*s > .17 and 1.10 < c.z < 1.50, [((s*(.204 if i == 1 else .190),0,z),(-s,0,-.2 if i == 1 else 0)), ((s*.24,0,z-.034),(s*.16,0,-1)), ((s*.24,0,z+.028),(-s*.16,0,1))], .018 + (n-i)*(.006 if big else .0045), .007, .0025, 12, 1, only='arm')   # rings around the arm, each under the one above
+        P.plate(m, lambda c, s=s: c.x*s > .186 and .92 < c.z < 1.16, [((0,0,1.105),(0,0,1)), ((0,0,.965),(0,0,-1))], .017, .009, .003, 10, only='arm'); P.plate('steel', lambda c, s=s: c.x*s > .186 and .92 < c.z < 1.20, [((0,0,1.116),(0,0,1)), ((0,0,1.096),(0,0,-1))], .023, .008, .002, 10, only='arm')
         P.plate(m, lambda c, s=s: c.x*s > 0 and c.y > -.02 and .24 < c.z < .56, [((0,0,.475),(0,0,1)), ((0,0,.335),(0,0,-1)), ((0,.010,.5),(0,-1,0))], .022, .010, .004, 12, 1); P.plate(m, lambda c, s=s: c.x*s > 0 and c.y > -.02 and .40 < c.z < .66, [((0,0,.580),(0,0,1)), ((0,0,.480),(0,0,-1)), ((0,.018,.5),(0,-1,0))], .027, .010, .004, 12, 1)
-        for i in range(3): P.plate(m, lambda c, s=s: c.x*s > .01 and .66 < c.z < 1.02, [((0,0,.965-i*.062),(0,0,1)), ((0,0,.895-i*.062),(0,0,-1)), ((s*(.060+i*.008),0,0),(-s,0,0))], .030+i*.004, .007, .003, 12)
+        for i in range(3): P.plate(m, lambda c, s=s: .01 < c.x*s < .188 and .66 < c.z < 1.02, [((0,0,.965-i*.062),(0,0,1)), ((0,0,.895-i*.062),(0,0,-1)), ((s*(.060+i*.008),0,0),(-s,0,0))], .030+i*.004, .007, .003, 12, only='trunk')
     # a panel in the house's colour before and behind, bent with the hips
     for y in (1, -1):
         bm = bmesh.new(); R = [[bm.verts.new((x*(.062+.018*j/12), y*(.150+.012*j/12) + .004*sin(x*7+j*.7) + (.006 if y > 0 else -.012), .985-j*.036)) for x in (-1,-.6,-.2,.2,.6,1)] for j in range(13)]

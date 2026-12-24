@@ -309,7 +309,7 @@ def harvester(M):
 
 @model
 def leviathan(M):
-    # 52 m factory on eight track bogies. A carapace of seven overlapping bands over a refinery, a lit bridge above a mouth as wide as the machine, bins and stacks astern.
+    # 52 m factory on one giant track a side. A carapace of seven overlapping bands over a refinery, a lit bridge above a mouth as wide as the machine, bins and stacks astern.
     import bmesh; M.fine = 3.4; rng = random.Random(8); V = Vector; add = M._add; M._add = lambda bm, m, at, rot, bevel, seg=1, smooth=True: add(bm, m, at, rot, bevel, 1, smooth)   # one cut per edge is enough at this size
     S = Loft([(-20.6,3.4,3.0,1.0,7.6,3.0),(-18.6,5.3,5.2,1.6,7.4,3.0),(-14,6.35,6.9,1.8,7.2,2.9),(-8,6.6,7.5,1.8,7.2,2.9),(-2,6.35,7.0,1.8,7.2,2.9),(3.2,5.9,5.7,1.8,7.1,3.1),(7.6,5.4,4.2,1.6,6.9,3.6)])
     C = Loft([(-21.5,3.9,1.2,1.3,4.9,6),(-12,4.7,1.5,1.7,4.9,6),(6,4.7,1.5,1.7,4.9,6),(14,4.5,1.4,1.5,4.9,6),(17.2,4.0,1.0,1.0,4.8,6)])
@@ -369,11 +369,9 @@ def leviathan(M):
             for d in (1.75, 2.75): z = G+1.55; M.lathe('steel', (s*(x-.12),y+d,z), [(.36,0),(.36,.14),(.26,.18)], 14, rot=(0,s*88,0)); M.ball('glow', (s*(x+.02),y+d,z), .25, (.25,1,1), 10)
         for z, r, m in ((5.05,.24,'copper'),(4.55,.15,'steel'),(4.2,.15,'copper'),(3.75,.10,'steel')): M.tube(m, [(s*4.2,-20.6,z+.2),(s*5.35,-18.8,z),(s*5.45,8.0,z),(s*4.7,11.2,z+.2)], r, 9); [M.box('dark', (s*5.4,-16+i*4.7,z-r-.03), (.3,.16,2*r+.06), bevel=0) for i in range(6)]
         for y in (-11.4,-.6): M.lathe('hull2', (s*5.7,y,3.7), [(.02,-1.7),(.55,-1.6),(.75,-1.2),(.75,1.2),(.55,1.6),(.02,1.7)], 18, rot=(-90,0,0)); [M.lathe('steel', (s*5.7,y+q,3.7), [(.75,-.07),(.81,-.06),(.81,.06),(.75,.07)], 18, rot=(-90,0,0)) for q in (-.9,0,.9)]
-        ladder(M, (s*8.55,7.9,1.4), (s*8.55,7.9,7.0), .5, side=(0,1,0)); M.box('hull2', (s*7.4,9.6,G-.26), (2.0,2.0,.26), bevel=.03, plain=True)
+        ladder(M, (s*8.75,7.9,4.0), (s*8.75,7.9,7.0), .5, side=(0,1,0)); M.box('hull2', (s*7.4,9.6,G-.26), (2.0,2.0,.26), bevel=.03, plain=True)
         for i in range(14): M.box('steel', (s*6.35,3.9+i*.30,G+.12+i*.29), (1.0,.30,.05), bevel=0)   # stair from the gallery to the bridge deck
         for x in (5.85, 6.85): M.tube('hull2', [(s*x,3.7,G),(s*x,8.1,G+4.05)], .07, 6); M.tube('steel', [(s*x,3.7,G+1.05),(s*x,8.1,G+5.1)], .03, 5); [M.tube('steel', [(s*x,3.7+t*4.4,G+t*4.05),(s*x,3.7+t*4.4,G+1.05+t*4.05)], .025, 5) for t in (0,.33,.66,1)]
-        # legs: trunnion, thick beam and a pair of rams down to each bogie
-        for y in (-16.4,-6.4,3.6,12.6): M.box('hull2', (s*5.3,y,3.35), (2.0,2.6,1.9), bevel=.14, plain=True); M.lathe('steel', (s*6.1,y,4.35), [(.9,0),(.95,.06),(.95,.5),(.6,.6),(.02,.62)], 18, rot=(0,s*90,0)); M.lathe('gold', (s*6.7,y,4.35), [(.42,0),(.42,.10),(.02,.12)], 12, rot=(0,s*90,0)); M.box('dark', (s*7.25,y,2.7), (1.3,1.9,2.2), taper=(.86,.8), bevel=.12, plain=True); [(M.tube('dark', [(s*5.6,y+q*1.75,4.9),(s*6.55,y+q*1.84,3.6)], .19, 9), M.tube('steel', [(s*6.5,y+q*1.83,3.7),(s*7.2,y+q*1.9,2.75)], .11, 8), M.cyl('dark', (s*7.2-.25,y+q*1.9,2.75), .22, .5, rot=(0,90,0), seg=10, bevel=0)) for q in (-1, 1)]
     for s in (-1, 1):
         for u in (2.18, 3.82):
             for q in range(5): p = S(u-.32+q*.16, .05 if s > 0 else .45); M.tube('copper' if q % 2 else 'steel', [S(u-.32+q*.16, (lambda t: t if s > 0 else .5-t)(t))+V((s*.12,0,0)) for t in (.01,.04,.07,.10,.13)], .12, 7)
@@ -385,20 +383,33 @@ def leviathan(M):
     rail(M, [(-6.6,-20.2,5.15),(-6.6,-25.2,5.15),(6.6,-25.2,5.15),(6.6,-20.2,5.15)], 1.1, step=1.9)
     M.box('hull2', (0,-20.4,9.9), (10.6,1.6,.5), bevel=.06, plain=True); M.box('belt', (0,-20.4,10.4), (10.0,1.1,.08), bevel=0); [M.cyl('steel', (-4.8+i*1.2,-21.05,10.5), .11, 1.3, rot=(-90,0,0), seg=8, bevel=0) for i in range(9)]; [M.box('hull2', (x,-21.4,9.2), (1.0,1.6,.8), rot=(28,0,0), bevel=.04, plain=True) for x in (-4.7,-1.57,1.57,4.7)]
     for s in (-1, 1): M.tube('hull2', [(s*3.4,-21.0,4.4),(s*3.7,-24.6,3.9),(s*3.8,-26.2,2.4)], .62, 14, .50); [M.lathe('steel', (s*(3.4+.1*k),-21.8-1.3*k,4.3-.12*k), [(.62,-.08),(.74,-.06),(.74,.06),(.62,.08)], 16, rot=(82,0,0)) for k in range(3)]; lamp(M, (s*6.4,-25.3,6.6), .22, rot=(90,0,0)); M.tube('hull2', [(s*4.9,-20.4,5.1),(s*4.9,-20.4,9.9)], .16, 8)
-    # bogies ride up and down on their own, see EntView
-    hl, rr = 2.35, 1.02; n = 30; ring = 4*hl+tau*rr
-    def run(t):
-        q = 2*hl
-        if t < q: return -hl+t, .10, 0.
-        if t < q+pi*rr: a = (t-q)/rr; return hl+rr*sin(a), .10+rr-rr*cos(a), a
-        if t < 2*q+pi*rr: return hl-(t-q-pi*rr), .10+2*rr, pi
-        a = (t-2*q-pi*rr)/rr; return -hl-rr*sin(a), .10+rr+rr*cos(a), pi+a
+    # track units ride up and down on their own. The plates are laid round them by the game: EntView.TRACKS holds the same loop
     for si, s in enumerate((-1, 1)):
-        for j, y in enumerate((-16.4,-6.4,3.6,12.6)):
-            x = s*7.25; M.part('bogie%d' % (si*4+j), (x,y,0)); M.box('hull2', (x,y,1.75), (2.5,5.0,1.0), taper=(.74,.55), bevel=.12, plain=True); M.box('hull2', (x,y,.80), (1.5,4.6,1.0), bevel=.06, plain=True); [M.box('hull2', (x+s*1.0,y+q,1.95), (.35,.9,.5), bevel=.04, plain=True) for q in (-1.2,1.2)]
-            for k in range(n): py, pz, a = run(k*ring/n); M.box('rubber', (x,y+py,pz), (2.1,.40,.13), rot=(math.degrees(a),0,0), bevel=0); M.box('dark', (x,y+py+.09*sin(a),pz-.09*cos(a)), (1.9,.09,.10), rot=(math.degrees(a),0,0), bevel=0)
-            for q in (-hl, hl): M.lathe('dark', (x,y+q,1.12), [(.2,-.80),(.80,-.74),(.86,.0),(.80,.74),(.2,.80)], 14, rot=(0,90,0)); M.lathe('steel', (x+s*.78,y+q,1.12), [(.02,0),(.5,0),(.5,.08),(.2,.2),(.02,.22)], 12, rot=(0,s*90,0))
-            for q in (-1.35,-.45,.45,1.35): M.lathe('dark', (x,y+q,.62), [(.1,-.84),(.42,-.80),(.42,.80),(.1,.84)], 12, rot=(0,90,0)); M.cyl('steel', (x+s*.84-(.08 if s < 0 else 0),y+q,.62), .16, .08, rot=(0,90,0), seg=8, bevel=0)
+        n = si; y = -3.0; x = s*8.6; h = 15.2; Y = lambda q: y+q; o = lambda d: x+s*d; M.part('bogie%d' % n, (x,y,0))
+        # long walking beam, cross axles into the hull and the rams that hold it
+        M.poly('hull2', [(-h+.9,2.25),(-h+2.4,2.85),(h-2.4,2.85),(h-.9,2.25),(h-1.6,1.0),(h-3.0,.55),(-h+3.0,.55),(-h+1.6,1.0)], 2.1, (x-1.05,y,0), (90,0,90), .10)
+        for q in (-11.4,-3.8,3.8,11.4):
+            M.lathe('dark', (o(-1.0),Y(q),2.0), [(.1,0),(1.05,0),(1.05,1.9),(.85,2.1),(.85,3.6),(.1,3.6)], 18, rot=(0,-s*90,0)); M.box('hull2', (o(-2.6),Y(q),1.2), (1.5,2.6,2.2), taper=(.8,.7), bevel=.14, plain=True)
+            for d in (-1, 1): M.tube('dark', [(o(-3.0),Y(q+d*.6),5.3),(o(-2.0),Y(q+d*1.45),3.9)], .30, 10); M.tube('steel', [(o(-2.0),Y(q+d*1.45),3.9),(o(-1.3),Y(q+d*1.9),2.7)], .19, 9)
+        # road wheels in pairs on rocker arms, seen under the skirt
+        W = [-13.0+k*2.0 for k in range(14)]
+        for q in W: M.lathe('dark', (x,Y(q),.18), [(.74,-1.38),(.80,-1.25),(.80,1.25),(.74,1.38),(.2,1.42)], 14, rot=(0,90,0)); M.lathe('steel', (o(1.36),Y(q),.18), [(.62,0),(.60,.06),(.28,.16),(.02,.32)], 10, rot=(0,s*90,0))
+        for q in W[::2]: M.poly('hull2', [(-1.15,-.22),(1.15,-.22),(1.15,.22),(.35,1.15),(-.35,1.15),(-1.15,.22)], .22, (o(1.48)-.11,Y(q+1.0),.22), (90,0,90), .05); M.lathe('gold', (o(1.60),Y(q+1.0),1.05), [(.26,0),(.26,.10),(.02,.12)], 10, rot=(0,s*90,0))
+        # armoured skirt over the upper run: thick plates with gaps, a kick rail, brackets
+        N = 13; L = 2*(h-1.0)/N
+        for k in range(N):
+            q = -h+1.0+(k+.5)*L; low = .55 if k % 3 == 1 else 0; M.box('hull' if k % 4 != 2 else 'hull2', (o(1.86),Y(q),1.62-low), (.26,L-.12,2.35+low), taper=(.85,.985), rot=(0,-s*3,0), bevel=.05, plain=True); M.box('hull2', (o(2.02),Y(q),2.55), (.10,L-.7,.75), bevel=.03, plain=True); M.box('steel', (o(2.06),Y(q),1.95), (.08,L-.5,.10), bevel=0); [M.cyl('steel', (o(1.98)-(.12 if s < 0 else 0),Y(q+d*(L*.5-.35)),3.62), .10, .12, rot=(0,90,0), seg=8, bevel=0) for d in (-1, 1)]
+        M.box('hull', (o(1.0),Y(0),3.98), (2.0,2*h-1.6,.14), rot=(0,s*3,0), bevel=.04, plain=True); [M.box('hull2', (o(1.0),Y(-h+1.6+k*(2*h-3.2)/(N-1)),4.10), (1.8,.24,.12), rot=(0,s*3,0), bevel=0, plain=True) for k in range(N)]; M.tube('gold', [(o(2.0),Y(-h+.9),3.96),(o(2.0),Y(h-.9),3.96)], .07, 6); rail(M, [(o(1.9),Y(-h+1.2),4.05),(o(1.9),Y(h-1.2),4.05)], 1.0, step=2.2)
+        ladder(M, (o(2.15),Y(h-1.9),.3), (o(2.15),Y(h-1.9),4.1), .5, side=(0,1,0)); lamp(M, (o(1.6),Y(h-.7),4.25), .20)
+        # idler ahead, toothed drive wheel astern. Both turn
+        for e in (1, -1):
+            A = (x,Y(e*h),2.0); M.part('roll%d_%d' % (n, e > 0), A)
+            for d in (-1, 1):
+                M.lathe('dark', (x+d*.95,A[1],2.0), [(1.15,-.32),(1.50,-.30),(1.50,.30),(1.15,.32)], 20, rot=(0,90,0)); M.lathe('hull2', (x+d*.95,A[1],2.0), [(.2,-.30),(.55,-.30),(.55,.36),(.2,.36)], 14, rot=(0,90,0))
+                for k in range(6): t = k/6*tau; M.box('hull2', (x+d*.95,A[1]+.85*cos(t),2.0+.85*sin(t)), (.34,.34,.85), taper=(1,.8), rot=(math.degrees(t)-90,0,0), bevel=0, plain=True); M.box('dark', (x+d*.95,A[1]+.85*cos(t),2.0+.85*sin(t)), (.12,.5,.5), rot=(math.degrees(t)-90,0,0), bevel=0, plain=True)
+                if e < 0: [M.box('steel', (x+d*.95,A[1]+1.47*cos(k/14*tau),2.0+1.47*sin(k/14*tau)), (.40,.30,.26), taper=(.9,.5), rot=(math.degrees(k/14*tau)-90,0,0), bevel=0) for k in range(14)]
+            M.lathe('dark', A, [(.45,-.7),(.45,.7)], 10, rot=(0,90,0)); M.lathe('steel', (o(1.28),A[1],2.0), [(.62,0),(.62,.12),(.36,.28),(.02,.54)], 12, rot=(0,s*90,0)); M.bolts('dark', (o(1.42),A[1],2.0), .5, 8, .06, (0,s*90,0), .05)
+    M.part('pad', (0,0,0)); M.box('dark', (0,0,-.10), (3.3,.84,.22), taper=(1,.9), bevel=0, plain=True); M.box('hull2', (0,.10,.10), (3.4,.20,.26), taper=(.97,.45), bevel=0, plain=True); [M.box('hull2', (q,-.12,.09), (.62,.50,.13), taper=(.8,.8), bevel=0, plain=True) for q in (-1.25,0,1.25)]; [M.box('steel', (q,0,-.30), (.16,.40,.22), taper=(.7,.6), bevel=0, plain=True) for q in (-.35,.35)]
     # drums: picks wound in two spirals from the middle outward, an auger behind
     A = (0,23.7,1.72); M.part('drum', A); M.lathe('dark', A, [(.4,-6.75),(1.12,-6.72),(1.18,-6.4),(1.05,-6.3),(1.05,6.3),(1.18,6.4),(1.12,6.72),(.4,6.75)], 24, rot=(0,90,0))
     for r in range(31):

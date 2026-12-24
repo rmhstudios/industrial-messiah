@@ -92,7 +92,34 @@ func _harvester(e: Dictionary) -> void:
 	e.smoke = w.fx.emitter("smoke", 34, w.fx.proc(2.8, 0.55, Vector2(2, 4), Vector3(0, 1, 0.3), 12.0, Vector3(1.1, 0.05, 0.1), Vector3(0.9, 0.3, 0.6), 2.8, 0.7), 2.8); e.node.add_child(e.smoke); e.smoke.position = Vector3(0, 6.6, 4.4)
 	e.lamps = []
 	for x in [-1.8, 1.8]: var l := SpotLight3D.new(); l.position = Vector3(x, 3.1, -4.2); l.rotation_degrees = Vector3(-12, 0, 0); l.spot_range = 45.0; l.spot_angle = 34.0; l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 0.0; l.spot_attenuation = 1.2; l.distance_fade_enabled = true; l.distance_fade_begin = 180.0; e.node.add_child(l); e.lamps.append(l)
-## The big crawler. Its bogies are parts of their own and follow the ground one by one.
+## Running gear of the big crawlers: the wheels a track runs round [ahead, up, radius], from the front over the top, how far out it sits and half its width.
+const TRACKS := {
+	leviathan = {loop = [[15.2, 2.0, 1.74], [-15.2, 2.0, 1.74], [-13.4, 0.18, 0.98], [13.4, 0.18, 0.98]], half = 1.7, feet = Vector2(8.6, 14.0), pitch = 0.96},
+}
+## Points along a track, one per plate: [ahead, up, angle, how far round]. The plates keep this order and slide along it.
+static func lap(loop: Array) -> Curve2D:
+	var c := Curve2D.new(); var n := loop.size()
+	for i in n:
+		var a: Array = loop[i]; var q: Array = loop[(i + 1) % n]; var o: Array = loop[(i + n - 1) % n]; var turn := func(u: Array, v: Array) -> float: var d := Vector2(v[0] - u[0], v[1] - u[1]); return d.angle() - acos((u[2] - v[2]) / d.length())
+		var from: float = turn.call(o, a); var by := wrapf(turn.call(a, q) - from, 0.0, TAU); var k := maxi(2, ceili(by / 0.16))
+		for j in k + 1: c.add_point(Vector2(a[0], a[1]) + Vector2.from_angle(from + by * j / k) * a[2])
+	c.add_point(c.get_point_position(0)); return c
+func _tracks(e: Dictionary) -> void:
+	var d: Dictionary = TRACKS[e.sub]; e.lap = lap(d.loop); e.plates = []; e.turn = [0.0, 0.0]; e.spin = []; var pad: MeshInstance3D = e.node.get_node("pad"); var n := roundi(e.lap.get_baked_length() / d.pitch); pad.visible = false
+	e.bogies = e.node.get_children().filter(func(q): return String(q.name).begins_with("bogie")).map(func(q): return [q, q.position])
+	for i in 2: var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.mesh = pad.mesh; m.instance_count = n; e.plates.append(m)
+	for q in e.bogies: var i := MultiMeshInstance3D.new(); i.multimesh = e.plates[int(q[1].x > 0.0)]; q[0].add_child(i)
+	for q in e.node.get_children(): if String(q.name).begins_with("roll"): var b: Node3D = e.node.get_node("bogie" + String(q.name).get_slice("_", 0).trim_prefix("roll")); e.spin.append([q, int(q.position.x > 0.0)]); q.reparent(b)
+	for i in 2: _plates(e, i, 0.0)
+## Turns one side by so many metres.
+func _plates(e: Dictionary, side: int, by: float) -> void:
+	var c: Curve2D = e.lap; var all := c.get_baked_length(); var m: MultiMesh = e.plates[side]; var n := m.instance_count; e.turn[side] = fposmod(e.turn[side] - by, all); var b := PackedFloat32Array(); b.resize(n * 12)
+	for i in n:
+		var s := fposmod(e.turn[side] + all * i / n, all); var p := c.sample_baked(s); var q := c.sample_baked(fposmod(s + 0.2, all)) - c.sample_baked(fposmod(s - 0.2, all)); q = q.normalized()
+		var k := i * 12; b[k] = 1.0; b[k + 5] = -q.x; b[k + 6] = q.y; b[k + 7] = p.y; b[k + 9] = -q.y; b[k + 10] = -q.x; b[k + 11] = -p.x
+	m.buffer = b
+	for q in e.spin: if q[1] == side: q[0].rotate_x(-by / 1.6)
+## The big crawler. Its track units are parts of their own and follow the ground one by one.
 func _leviathan(e: Dictionary) -> void:
 	e.node = Mats.node("leviathan"); add_child(e.node); e.vel = 0.0; e.odo = 0.0; e.lamps = []; e.wait = 1.0; e.off = 0.0
 	e.dust = w.fx.emitter("soft", 170, w.fx.proc(5.0, 4.2, Vector2(2, 8), Vector3(0, 1, 0.5), 60.0, Vector3(6.5, 0.4, 2.0), Vector3(1.0, 0.1, 0.6), 2.6), 5.0); e.dust.position = Vector3(0, 1.0, -23.5)
@@ -100,7 +127,7 @@ func _leviathan(e: Dictionary) -> void:
 	e.smoke = w.fx.emitter("smoke", 90, w.fx.proc(6.0, 1.7, Vector2(3, 6), Vector3(0, 1, 0.3), 9.0, Vector3(3.6, 0.1, 4.0), Vector3(1.2, 0.4, 0.8), 3.2, 0.7), 6.0); e.smoke.position = Vector3(0, 19.6, 13.2)
 	for q in [e.dust, e.trail, e.smoke]: e.node.add_child(q); q.visibility_aabb = AABB(Vector3(-70, -25, -70), Vector3(140, 90, 140))
 	for x in [-6.6, 6.6]: var l := SpotLight3D.new(); l.position = Vector3(x, 5.5, -21.9); l.rotation_degrees = Vector3(-11, 0, 0); l.spot_range = 95.0; l.spot_angle = 36.0; l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 0.0; l.spot_attenuation = 1.1; l.distance_fade_enabled = true; l.distance_fade_begin = 320.0; e.node.add_child(l); e.lamps.append(l)
-	e.bogies = e.node.get_children().filter(func(q): return String(q.name).begins_with("bogie")).map(func(q): return [q, q.position])
+	_tracks(e)
 func _drop(e: Dictionary) -> void:
 	ride.forget(e.id); worms.forget(e.id)
 	for k in ["node", "dust", "shield", "lift"]: if e.get(k): e[k].queue_free()
@@ -155,21 +182,23 @@ func _up_harvester(e: Dictionary, dt: float, night: float, stamping: bool) -> vo
 		w.tv.scuff(at, 4.0, 0.10)
 
 func _up_leviathan(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
-	var up := high(e); var g := ground(e.pos); var air := up > 0.4; var work: bool = (e.driver or e.auto) and not air; var node: Node3D = e.node; var at := Vector3(e.pos.x, g, e.pos.y)
-	if not air: node.transform = ride.sit(e.id, e.pos, e.yaw, Vector2(7.2, 16.4), dt).translated(Vector3.UP * sin(now * 17.0) * (0.014 if e.flag else 0.004))
+	var up := high(e); var g := ground(e.pos); var air := up > 0.4; var work: bool = (e.driver or e.auto) and not air; var node: Node3D = e.node; var at := Vector3(e.pos.x, g, e.pos.y); var tr: Dictionary = TRACKS[e.sub]; var long: float = tr.loop[0][0]
+	if not air: node.transform = ride.sit(e.id, e.pos, e.yaw, tr.feet, dt).translated(Vector3.UP * sin(now * 17.0) * (0.014 if e.flag else 0.004))
 	else: ride.forget(e.id); node.position = at + Vector3.UP * up; node.basis = node.basis.orthonormalized().slerp(Basis.from_euler(Vector3(sin(now * 0.7) * 0.018, e.yaw, cos(now * 0.9) * 0.02)), 1.0 - exp(-dt * 2.0))
 	var f := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); var r := Vector3(cos(e.yaw), 0, -sin(e.yaw)); var k := 1.0 - exp(-dt * 9.0)
 	for q in e.bogies:
 		var b: Node3D = q[0]; var rest: Vector3 = q[1]; var o: Vector3 = node.transform * rest; var y := -0.9; var tip := 0.0
-		if not air: y = clampf(ground(Vector2(o.x, o.z)) - o.y, -1.3, 1.3); tip = clampf(atan2(ground(Vector2(o.x + f.x * 2.2, o.z + f.z * 2.2)) - ground(Vector2(o.x - f.x * 2.2, o.z - f.z * 2.2)), 4.4) - node.basis.get_euler().x, -0.35, 0.35)
+		if not air: var u := ground(Vector2(o.x + f.x * long, o.z + f.z * long)); var v := ground(Vector2(o.x - f.x * long, o.z - f.z * long)); y = clampf((u + v + 2.0 * ground(Vector2(o.x, o.z))) * 0.25 - o.y - 0.3, -1.6, 1.2); tip = clampf(atan2(u - v, long * 2.0) - node.basis.get_euler().x, -0.2, 0.2)
 		b.position.y = lerpf(b.position.y, rest.y + y, k); b.rotation.x = lerp_angle(b.rotation.x, tip, k)
+	var step: Vector2 = e.pos - e.get("tp", e.pos); var ahead: float = step.dot(Vector2(f.x, f.z)); var twist: float = angle_difference(e.get("ty", e.yaw), e.yaw) * tr.feet.x; e.tp = e.pos; e.ty = e.yaw
+	if not air and step.length() < 4.0 and w.cam_pos().distance_to(at) < 260.0: for i in 2: var by: float = ahead + twist * (1.0 if i else -1.0); if absf(by) > 0.0005: _plates(e, i, by)   # the plates that touch the sand stand still on it
 	e.drum_v = lerpf(e.get("drum_v", 0.0), 3.4 if e.flag else (0.6 if e.spd > 0.5 and not air else 0.0), dt * 1.2); node.get_node("drum").rotate_x(-e.drum_v * dt); node.get_node("drum2").rotate_x(e.drum_v * 1.6 * dt)
 	e.dust.emitting = e.flag; e.trail.emitting = e.spd > 0.6 and not air and not w.terrain.is_rock(e.pos.x, e.pos.y); e.smoke.emitting = work or e.hopper > 1.0 and not air
 	for l in e.lamps: l.light_energy = 16.0 * night if work or air else 0.0
 	_airlifter(e, dt); e.odo += e.spd * dt; var d: float = w.cam_pos().distance_to(at)
 	if e.odo < 1.3 or air: return
 	e.odo = 0.0; w.tv.scuff(at + f * 12.0, 9.0, 0.12); w.tv.scuff(at - f * 12.0, 9.0, 0.12)
-	if d < 170.0: for s in [-1, 1]: for z in [14.6, -18.4]: w.tv.stamp(at + r * s * 7.25 + f * z, e.yaw, 1.1, 0.8, 0.24, 0.12)
+	if d < 170.0: for s in [-1, 1]: for z in ([-1.0, 1.0] if d < 60.0 else [-1.0]): w.tv.stamp(at + r * s * tr.feet.x + f * z * tr.feet.y, e.yaw, tr.half, 0.8, 0.34, 0.2)
 	if d < 170.0 and e.flag: w.tv.stamp(at + f * 22.0, e.yaw, 6.6, 1.6, 0.5, 0.25)
 ## Comes from the hub, hooks on, carries, and leaves upwards.
 func _airlifter(e: Dictionary, dt: float) -> void:

@@ -405,6 +405,34 @@ def rock1(M): boulder(M, 1, 2.4, 1.7, 1.8)
 def rock2(M): boulder(M, 2, 1.3, 1.6, 1.0)
 @model
 def rock3(M): boulder(M, 3, 3.4, 2.2, 4.2)
+# ---- small things that lie about in the desert, set out by NativeTerrain.scatter. Thousands of them: few triangles
+@model
+def stones(M):
+    import bmesh; from mathutils import noise, Vector
+    M.fine = 9
+    for i in range(8):
+        a = R.random()*tau; r = (0 if i == 0 else .35+.95*R.random()); k = .30 if i == 0 else .07+.13*R.random()**2; bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2 if i < 2 else 1, radius=1)
+        for v in bm.verts: q = v.co*(1+.42*noise.noise(v.co*1.1+Vector((i*7.3,0,0)))); v.co = Vector((q.x*k*1.35, q.y*k, max(q.z, -.3)*k*.72))
+        M._add(bm, 'rock', (r*cos(a), r*sin(a), k*.05), (0,0,R.random()*360), 0)
+@model
+def scrub(M):
+    M.fine = 9
+    for i in range(15):   # dead, brushed over by the wind
+        a = i*2.39996; t = .35+.75*R.random(); h = .35+.55*R.random(); x, y = cos(a)*.03, sin(a)*.03; p = [(x,y,-.1)]
+        for j in (1,2,3): u = j/3; p.append((cos(a)*t*u**1.3*.62+R.uniform(-.05,.05)+.16*u*u, sin(a)*t*u**1.3*.62+R.uniform(-.05,.05), h*u-.18*u**3*t))
+        M.tube('leather', p, .013, 3, .004)
+        for j in (2,3):
+            q = p[j]; b = a+R.uniform(-1.3,1.3); l = .14+.16*R.random(); M.tube('leather', [p[j-1], ((p[j-1][0]+q[0])/2+cos(b)*l*.5, (p[j-1][1]+q[1])/2+sin(b)*l*.5, (p[j-1][2]+q[2])/2+l*.45), ((p[j-1][0]+q[0])/2+cos(b)*l, (p[j-1][1]+q[1])/2+sin(b)*l, (p[j-1][2]+q[2])/2+l*.6)], .006, 3, .002)
+@model
+def ribs(M):
+    # something large died here long ago. Its back lies in the sand
+    M.fine = 9
+    for i in range(9):
+        y = -3.4+i*.85; k = sin(pi*(i+1.3)/11)**.7; w, h = 1.35*k, 2.5*k
+        for s in (-1,1):
+            if (i, s) in ((2,1),(6,-1)): continue
+            f = .55 if (i, s) in ((4,1),(7,1)) else 1.; pts = [(s*w*sin(t*2.35)*1.05, y+.25*t+.05*sin(i*3+s), -.35+h*(1-cos(t*2.35))*.60) for t in [f*j/7 for j in range(8)]]; M.tube('tooth', pts, .085*k+.02, 6, .03 if f == 1 else .06)
+        M.box('tooth', (0,y,-.32), (.30,.42,.34), taper=(.5,.6), rot=(R.uniform(-8,8),0,R.uniform(-6,6)), bevel=.05)
 @model
 def duck(M):
     M.box('concrete2', (0,0,-.5), (1.4,1.4,1.4), taper=(.8,.8), bevel=.05); M.ball('duck', (0,-.05,1.2), .38, (.85,1.15,.8)); M.ball('duck', (0,.22,1.68), .25); M.ball('glow', (0,.47,1.65), .10, (1.1,1.2,.45), 12); [M.ball('dark', (s*.10,.42,1.75), .03, seg=8) for s in (-1,1)]; M.lathe('gold', (0,.2,1.9), [(.12,0),(.13,.05),(.15,.16),(.11,.10),(.11,0)], 10, lobes=5, depth=.12)

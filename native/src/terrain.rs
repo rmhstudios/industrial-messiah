@@ -25,6 +25,21 @@ fn level(h: &[f32], x: f32, z: f32) -> f32 {
     let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * N + i;
     lerp(lerp(h[k], h[k + 1], a), lerp(h[k + N], h[k + N + 1], a), b)
 }
+const WIND: (f32, f32) = (0.86, 0.51);   // the way the big dunes face
+fn hollow(h: &[f32], i: i64, j: i64) -> f32 {
+    let lim = N as i64 - 1; let at = |i: i64, j: i64| h[(j.clamp(0, lim) * N as i64 + i.clamp(0, lim)) as usize]; (at(i - 3, j) + at(i + 3, j) + at(i, j - 3) + at(i, j + 3)) * 0.25 - at(i, j)
+}
+/// 0..1: the floor between dunes where dried mud and gravel show. Level ground, in patches as big as a field.
+fn bare(h: &[f32], seed: i64, i: i64, j: i64) -> f32 {
+    let (x, z) = (i as f32 * STEP - HALF, j as f32 * STEP - HALF); let s = (seed as i32).wrapping_mul(31); let e = 3.0; let (gx, gz) = ((level(h, x + e, z) - level(h, x - e, z)) / (2.0 * e), (level(h, x, z + e) - level(h, x, z - e)) / (2.0 * e));
+    let n = Noise::new(s + 91, 0.0042, 2).at(x, z) + Noise::new(s + 92, 0.05, 2).at(x, z) * 0.10; smooth(0.12, 0.40, n + hollow(h, i, j).clamp(-0.4, 0.5) * 0.35 - (gx * gx + gz * gz).sqrt() * 1.25)
+}
+/// Small random numbers that belong to a place.
+struct Dice(u32);
+impl Dice {
+    fn at(seed: i64, x: i64, z: i64) -> Self { let mut h = (seed as u32).wrapping_mul(0x9e37_79b9) ^ (x as u32).wrapping_mul(0x27d4_eb2d) ^ (z as u32).wrapping_mul(0x1656_67b1); h = (h ^ (h >> 15)).wrapping_mul(0x85eb_ca77); Dice((h ^ (h >> 13)) | 1) }
+    fn roll(&mut self) -> f32 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 17; self.0 ^= self.0 << 5; (self.0 >> 8) as f32 / 16_777_216.0 }
+}
 fn half(v: f32) -> [u8; 2] {
     let b = v.to_bits(); let s = (b >> 16 & 0x8000) as u16; let e = (b >> 23 & 0xff) as i32 - 112; let m = b & 0x7f_ffff;
     (if e <= 0 { s } else { s | (((e as u32) << 10) + ((m + 0x1000) >> 13)).min(0x7bff) as u16 }).to_le_bytes()
@@ -141,16 +156,20 @@ impl NativeTerrain {
     fn rock_bytes(&self) -> PackedByteArray { PackedByteArray::from(self.rock.clone()) }
     /// What the desert shader knows about the ground, 1024 x 1024 at 2 m, so that shading stays sharp where the mesh is coarse.
     /// Four half floats: normal x and z, how hollow it is in metres, and for rock its height above the sand at its foot in units of 16 m.
+    /// On sand the last one is below zero where the wind has laid the ground bare.
     #[func]
-    fn ground(&self) -> PackedByteArray {
+    fn ground(&self, seed: i64) -> PackedByteArray {
         let (h, rock) = (&self.h[..], &self.rock[..]); let lim = N as i64 - 1; let at = |i: i64, j: i64| h[(j.clamp(0, lim) * N as i64 + i.clamp(0, lim)) as usize];
         let mut foot: Vec<f32> = (0..N * N).map(|k| if rock[k] < 60 { h[k] } else { f32::MAX }).collect();
         for _ in 0..6 { let old = foot.clone(); foot.par_chunks_mut(N).enumerate().for_each(|(j, row)| for (i, v) in row.iter_mut().enumerate() { if *v == f32::MAX {
             for b in j.max(1) - 1..=(j + 1).min(N - 1) { for a in i.max(1) - 1..=(i + 1).min(N - 1) { *v = v.min(old[b * N + a]); } }
         } }); }
+        for _ in 0..3 { let old = foot.clone(); foot.par_chunks_mut(N).enumerate().for_each(|(j, row)| for (i, v) in row.iter_mut().enumerate() { if *v < f32::MAX {   // an even foot, or the edge of the sand shows the grid
+            let (mut a, mut c) = (0f32, 0f32); for y in j.max(1) - 1..=(j + 1).min(N - 1) { for x in i.max(1) - 1..=(i + 1).min(N - 1) { let q = old[y * N + x]; if q < f32::MAX { a += q; c += 1.0; } } } *v = a / c;
+        } }); }
         let rows: Vec<Vec<u8>> = (0..N as i64 - 1).into_par_iter().map(|j| (0..N as i64 - 1).flat_map(|i| {
-            let n = Vector3::new(at(i - 1, j) - at(i + 1, j), 2.0 * STEP, at(i, j - 1) - at(i, j + 1)).normalized(); let l = 3; let cav = (at(i - l, j) + at(i + l, j) + at(i, j - l) + at(i, j + l)) * 0.25 - at(i, j);
-            let above = ((at(i, j) - foot[j as usize * N + i as usize]) / 16.0).clamp(0.0, 1.0); [half(n.x), half(n.z), half(cav), half(above)].concat()
+            let n = Vector3::new(at(i - 1, j) - at(i + 1, j), 2.0 * STEP, at(i, j - 1) - at(i, j + 1)).normalized(); let cav = hollow(h, i, j);
+            let f = foot[j as usize * N + i as usize]; let above = if rock[j as usize * N + i as usize] < 30 { -bare(h, seed, i, j) } else if f == f32::MAX { 1.0 } else { ((at(i, j) - f) / 16.0).clamp(0.0, 1.0) }; [half(n.x), half(n.z), half(cav), half(above)].concat()
         }).collect()).collect();
         PackedByteArray::from(rows.concat())
     }
@@ -170,6 +189,39 @@ impl NativeTerrain {
             [(first(1.0) * 255.0) as u8, ((1.0 - first(-1.0)) * 255.0) as u8]
         }).collect()).collect();
         PackedByteArray::from(rows.concat())
+    }
+    /// What lies about: [kind, middle of its field, MultiMesh buffer] for fields of 128 m. 0 stones, 1 dry scrub, 2 ribs, 3 crests that sand blows off.
+    /// Only looks: the same for everyone, nothing collides with it. keep: flat [x, z, radius] to stay clear of.
+    #[func]
+    fn scatter(&self, seed: i64, keep: PackedFloat32Array) -> VarArray {
+        const FIELD: i64 = 16; let (h, rock) = (&self.h[..], &self.rock[..]); let clear: Vec<(f32, f32, f32)> = keep.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect();
+        let is_rock = |x: f32, z: f32| { let i = ((x + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; let j = ((z + HALF) / STEP + 0.5).clamp(0.0, N as f32 - 1.0) as usize; rock[j * N + i] > 40 };
+        let put = |v: &mut Vec<f32>, m: (f32, f32), x: f32, z: f32, turn: f32, s: f32, sink: f32, lean: f32| {
+            let e = 1.0; let up = Vector3::new((level(h, x - e, z) - level(h, x + e, z)) * lean, 2.0 * e, (level(h, x, z - e) - level(h, x, z + e)) * lean).normalized();
+            let f = Vector3::new(turn.sin(), 0.0, turn.cos()); let r = up.cross(f).normalized(); let f = r.cross(up); let y = level(h, x, z) - sink * s;
+            v.extend([r.x * s, up.x * s, f.x * s, x - m.0, r.y * s, up.y * s, f.y * s, y, r.z * s, up.z * s, f.z * s, z - m.1, 0.0, 0.0, 0.0, 0.0]);
+        };
+        let fields: Vec<[Vec<f32>; 4]> = (0..FIELD * FIELD).into_par_iter().map(|q| {
+            let (fi, fj) = (q % FIELD, q / FIELD); let m = ((fi as f32 + 0.5) * 128.0 - HALF, (fj as f32 + 0.5) * 128.0 - HALF); let mut out: [Vec<f32>; 4] = Default::default();
+            for cj in 0..21 { for ci in 0..21 {
+                let mut d = Dice::at(seed, fi * 64 + ci, fj * 64 + cj); let (x, z) = (m.0 - 64.0 + (ci as f32 + d.roll()) * 6.0, m.1 - 64.0 + (cj as f32 + d.roll()) * 6.0); if is_rock(x, z) || clear.iter().any(|c| dist(x, z, (c.0, c.1)) < c.2) { continue; }
+                let foot = [(8.0, 0.0), (-8.0, 0.0), (0.0, 8.0), (0.0, -8.0), (4.0, 4.0), (-4.0, 4.0), (4.0, -4.0), (-4.0, -4.0)].iter().any(|o| is_rock(x + o.0, z + o.1)); let (gi, gj) = (((x + HALF) / STEP) as i64, ((z + HALF) / STEP) as i64); let b = bare(h, seed, gi, gj); let low = hollow(h, gi, gj) > 0.1;
+                let stone = if foot { 0.42 } else { b * 0.22 + 0.004 }; let bush = if foot { 0.05 } else { b * 0.07 + if low { 0.012 } else { 0.0 } }; let (r, turn, size) = (d.roll(), d.roll() * 6.2832, d.roll());
+                if r < stone { put(&mut out[0], m, x, z, turn, 0.45 + size * size * if foot { 2.6 } else { 1.2 }, 0.06, 1.0); } else if r < stone + bush { put(&mut out[1], m, x, z, turn, 0.6 + size * 0.9, 0.02, 0.4); }
+            } }
+            let mut d = Dice::at(seed + 5, fi, fj); if d.roll() < 0.10 { for _ in 0..30 { let (x, z) = (m.0 + d.roll() * 100.0 - 50.0, m.1 + d.roll() * 100.0 - 50.0);
+                if (-3..=3).any(|a| (-3..=3).any(|b| is_rock(x + a as f32 * 4.0, z + b as f32 * 4.0))) || clear.iter().any(|c| dist(x, z, (c.0, c.1)) < c.2 + 12.0) || (level(h, x + 4.0, z) - level(h, x - 4.0, z)).abs() + (level(h, x, z + 4.0) - level(h, x, z - 4.0)).abs() > 1.6 { continue; }
+                put(&mut out[2], m, x, z, d.roll() * 6.2832, 0.9 + d.roll() * 0.9, 0.12, 0.8); break; } }
+            for cj in 0..12 { for ci in 0..12 {   // the highest point along the wind, if the ground falls away behind it
+                let mut d = Dice::at(seed + 9, fi * 64 + ci, fj * 64 + cj); let (x, z) = (m.0 - 64.0 + (ci as f32 + 0.5) * 10.667, m.1 - 64.0 + (cj as f32 + 0.5) * 10.667); let mut best = (f32::MIN, 0.0); for k in -5..=5 { let t = k as f32 * 1.2; let y = level(h, x + WIND.0 * t, z + WIND.1 * t); if y > best.0 { best = (y, t); } }
+                if best.1.abs() > 5.5 { continue; } let (x, z) = (x + WIND.0 * best.1, z + WIND.1 * best.1); if is_rock(x, z) || best.0 - level(h, x + WIND.0 * 10.0, z + WIND.1 * 10.0) < 2.2 { continue; }
+                put(&mut out[3], m, x, z, WIND.0.atan2(WIND.1), 0.8 + d.roll() * 0.7, 0.0, 0.0);
+            } }
+            out
+        }).collect();
+        let mut r = VarArray::new(); for (q, f) in fields.into_iter().enumerate() { let q = q as i64; let mid = Vector2::new(((q % FIELD) as f32 + 0.5) * 128.0 - HALF, ((q / FIELD) as f32 + 0.5) * 128.0 - HALF);
+            for (k, mut v) in f.into_iter().enumerate() { if v.is_empty() { continue; } let n = v.len() / 16; let mut d = Dice::at(seed, q, k as i64); for a in (1..n).rev() { let b = (d.roll() * (a + 1) as f32) as usize; for c in 0..16 { v.swap(a * 16 + c, b.min(a) * 16 + c); } } r.push(&varray![k as i64, mid, &PackedFloat32Array::from(v)].to_variant()); } }
+        r
     }
     /// Highest minus lowest point of every chunk, see `chunks`: cliffs keep their outline further away than dunes.
     #[func]

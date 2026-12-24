@@ -18,7 +18,7 @@ const SLOTS := {
 	husk = ["rust", Color("6b5a4b"), 0.32, 1.1, 1.3, 0.12, 0.88, 0.95, 1.35], rust = ["rust", Color("6a4330"), 0.45, 1.0, 1.3, 0.35, 0.78, 0.5, 0.0],
 	paint = ["metal", Color("c2b69c"), 0.22, 1.3, 1.6, 0.05, 0.86, 0.62, 0.0], paint2 = ["metal", Color("8b8271"), 0.22, 1.3, 1.6, 0.1, 0.82, 0.62, 0.0], oxide = ["metal", Color("96301a"), 0.22, 1.1, 1.6, 0.05, 0.82, 0.32, 0.0],
 	armour_a = ["metal", Color("b9ab8e"), 0.30, 1.3, 1.6, 0.05, 0.84, 0.62, 1.55], armour_b = ["metal", Color("7f7564"), 0.30, 1.3, 1.6, 0.1, 0.80, 0.62, 1.55], armour_c = ["metal", Color("8f2f1b"), 0.30, 1.1, 1.6, 0.05, 0.80, 0.36, 1.55],   # riveted sheets a person can judge the size by
-	pane = ["metal", Color("0d1718"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], tube = ["metal", Color("0d1718"), 0.5, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0], paper = ["metal", Color("b3996b"), 0.5, 0.0, 0.0, 0.0, 0.9, 0.0, 0.0],   # shaders of their own
+	enamel = ["metal", Color("efe4c8"), 0.5, 0.0, 0.10, 0.0, 0.45, 0.0, 0.0], pane = ["metal", Color("0d1718"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], tube = ["metal", Color("0d1718"), 0.5, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0], paper = ["metal", Color("b3996b"), 0.5, 0.0, 0.0, 0.0, 0.9, 0.0, 0.0],   # shaders of their own
 	glow = ["metal", Color("1a0d06"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], glowblue = ["metal", Color("060d1a"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0],
 }
 ## How edges look where they are rubbed: bare metal, pale concrete, faded cloth.

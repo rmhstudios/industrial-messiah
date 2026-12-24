@@ -8,7 +8,7 @@ extends Node3D
 ## of the hull's nod and roll the head takes along. dust: from how far away clouds are drawn, so that none drifts through the cab. lamp: where the roof lamp hangs, how far it shines, how bright.
 const CABS := {
 	harvester = {at = Vector3(0, 3.77, -2.5), eye = Vector3(0, 1.18, 0), cut = [Vector3(-1.6, 3.7, -3.9), Vector3(1.6, 5.75, -0.9)], wheel = Vector3.BACK, follow = Vector2(0.9, 0.85), dust = 1.6, lamp = [Vector3(0.1, 1.42, -0.1), 2.6, 0.55], peer = 0.05, top = 9.5},
-	behemoth = {at = Vector3(6.25, 14.55, 16.7), eye = Vector3(0, 1.62, 0), cut = [Vector3(3.3, 14.1, 13.6), Vector3(9.2, 18.2, 20.6)], wheel = Vector3(0, 0.471, 0.882), follow = Vector2(0.9, 0.9), dust = 2.4, lamp = [Vector3(0.3, 1.95, 0.3), 4.5, 1.3], peer = 0.12, top = 3.6},
+	behemoth = {at = Vector3(0, 5.9, -28.9), eye = Vector3(0, 1.62, 0), cut = [Vector3(-2.5, 5.75, -31.5), Vector3(2.5, 8.3, -26.0)], wheel = Vector3(0, 0.471, 0.882), follow = Vector2(0.9, 0.9), dust = 2.4, lamp = [Vector3(0.3, 1.95, 0.3), 4.5, 1.3], peer = 0.12, top = 3.6},
 	leviathan = {at = Vector3(0, 9.3, -11.3), eye = Vector3(0, 1.62, 0), cut = [Vector3(-4.8, 8.95, -13.25), Vector3(4.8, 13.2, -3.0)], wheel = Vector3(0, 0.908, 0.419), follow = Vector2(0.9, 0.9), dust = 2.4, lamp = [Vector3(0.6, 2.1, 0.4), 6.0, 1.5], peer = 0.12, top = 5.0},
 	thopter = {at = Vector3.ZERO, eye = Vector3(0, 2.20, -2.34), cut = [Vector3(-1.05, 1.2, -5.02), Vector3(1.05, 3.05, -1.62)], wheel = Vector3.BACK, follow = Vector2(0.35, 0.55), dust = 3.0, lamp = [Vector3(0, 2.05, -2.75), 1.6, 0.16], peer = 0.10, top = 46.0},
 	airlifter = {at = Vector3(0, -5, 0), eye = Vector3(0, 4.70, -25.0), cut = [Vector3(-4.2, -3.6, -25.75), Vector3(4.2, 2.7, -17.55)], wheel = Vector3(0, 0.431, 0.902), follow = Vector2(0.35, 0.55), dust = 7.0, lamp = [Vector3(0, 4.9, -24.7), 3.2, 0.4], peer = 0.34, top = 38.0}}
@@ -16,7 +16,7 @@ const CABS := {
 const HANDS := {
 	harvester = {l = [["l_left", Vector3(0, 0.725, 0), Vector3.RIGHT, Vector3(-0.1, -0.35, 1)]], r = [["l_right", Vector3(0, 0.725, 0), Vector3.RIGHT, Vector3(0.1, -0.35, 1)], ["l_dig", Vector3(0, 0.33, 0), Vector3.RIGHT, Vector3(0, -0.2, 1)]]},
 	behemoth = {l = [["w_steer", -52.0, 0.30, 0]], r = [["w_steer", 52.0, 0.30, 0], ["l_throttle", Vector3(0.01, 0.215, 0), Vector3.RIGHT, Vector3(0, -0.4, 1)], ["l_dig", Vector3(0, 0.44, 0), Vector3.RIGHT, Vector3(0, -0.3, 1)]]},
-	leviathan = {l = [["w_steer", -62.0, 0.21, 0], ["l_dig", Vector3(0, 0.42, 0), Vector3.RIGHT, Vector3(0, -0.3, 1)]], r = [["l_throttle", Vector3(0, 0.45, 0), Vector3.DOWN, Vector3(0.1, -0.2, 1)]]},
+	leviathan = {l = [["w_steer", -78.0, 0.21, 0], ["l_dig", Vector3(0, 0.42, 0), Vector3.RIGHT, Vector3(0, -0.3, 1)]], r = [["l_throttle", Vector3(0, 0.45, 0), Vector3.DOWN, Vector3(0.1, -0.2, 1)]]},
 	thopter = {l = [["l_lift", Vector3(0, 0.122, -0.31), Vector3(0, 0.36, -0.93), Vector3(-0.8, -0.3, 0.5)]], r = [["l_stick", Vector3(0, 0.325, 0.004), Vector3.DOWN, Vector3(0.25, -0.2, 1)]]},
 	airlifter = {l = [["w_steer", -78.0, 0.20, 0], ["l_hook", Vector3(0, 0.215, 0), Vector3.RIGHT, Vector3(0, -0.3, 1)]], r = [["w_steer", 78.0, 0.20, 0], ["l_engine1", Vector3(0.02, 0.145, 0), Vector3.RIGHT, Vector3(0, -0.3, 1)]]}}
 const RED := 0.66   ## how far a needle shakes along with the engine at full load, in degrees
@@ -30,9 +30,9 @@ var _hands := {}; var _reach := 0.0; var _dug := false; var _line := PackedFloat
 func _ready() -> void:
 	for k in CABS:
 		var c := Mats.node("cab_" + k); c.visible = false; add_child(c); _cabs[k] = c; var cut := []; var hull: Mesh = _hull_mesh(k); for i in hull.get_surface_count(): var m: ShaderMaterial = hull.surface_get_material(i).duplicate(); m.shader = load("res://shaders/surf_cut.gdshader"); m.set_shader_parameter("cut_lo", CABS[k].cut[0]); m.set_shader_parameter("cut_hi", CABS[k].cut[1]); cut.append(m)
-		_cuts[k] = cut; for q in ["panes", "tubes"]: if c.has_node(q): c.get_node(q).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_cuts[k] = cut; for q in ["panes", "tubes"]: if c.has_node(q): c.get_node(q).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.get_node(q).layers = 2   # the lamp inside does not light up the dust on the glass
 	for m in Mats.node("cab_hand").get_children(): if m.name != "body": m.get_parent().remove_child(m); m.visible = false; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); _hands[String(m.name)] = m
-	_lamp.light_color = Color(1.0, 0.72, 0.42); _lamp.visible = false; _lamp.shadow_enabled = false; _lamp.omni_attenuation = 1.1; _lamp.light_specular = 0.4; add_child(_lamp); _line.resize(LINE)
+	_lamp.light_color = Color(1.0, 0.74, 0.46); _lamp.visible = false; _lamp.shadow_enabled = false; _lamp.light_cull_mask = 1; _lamp.omni_attenuation = 1.1; _lamp.light_specular = 0.4; add_child(_lamp); _line.resize(LINE)
 	var l := CanvasLayer.new(); l.layer = 0; add_child(l); _lid.color = Color(0.012, 0.009, 0.007); _lid.set_anchors_preset(Control.PRESET_FULL_RECT); _lid.mouse_filter = Control.MOUSE_FILTER_IGNORE; _lid.visible = false; l.add_child(_lid)
 static func _hull_mesh(k: String) -> Mesh: return Mats.model(k).filter(func(q): return q.name == "body")[0].mesh
 ## Hulls with a piece missing, for the loading cover. The interiors are models like all others and get there by themselves.
@@ -60,13 +60,14 @@ func look(dt: float) -> bool:
 	eye = Transform3D(level * Basis.from_euler(Vector3(_tip.x, 0, _tip.y)) * turn * Basis.from_euler(shake + Vector3(0, 0, _lean.x * -0.35)), hull * (c.at + at))
 	_values(e, dt, push); var load: float = _x.power.x; global_transform = Transform3D(hull.basis, hull * (c.at + Vector3(sin(_t * 13.7), sin(_t * 17.3 + 1.0), sin(_t * 11.1)) * 0.0011 * calm * (0.25 + load)))
 	_move(tilt, hy, dt, push); _new = false; var cam: Camera3D = p.cam; cam.near = 0.035; cam.global_transform = eye; var fov: float = p._fov + minf(absf(p.vspd), 46.0) * 0.10; cam.fov = fov if _shut > 0.9 else lerpf(cam.fov, fov, 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
-	var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y); _lamp.light_energy = c.lamp[2] * night; _lamp.visible = night > 0.01; return true
+	var night: float = 1.0 - smoothstep(0.05, 0.45, w.sky.sun_dir().y); _lamp.light_energy = c.lamp[2] * lerpf(0.4, 0.8, night)   # by day it stands for the light that comes back from the sand
+	return true
 
 func _enter(e: Dictionary) -> void:
 	kind = which(e); on = true; _id = e.id; _new = true; _shut = 1.0; _cab = _cabs[kind]; _cab.visible = true; _x = {}; _goal = {}; _part = {}; _reach = 0.0; _dug = p.dig; _bob = Vector2.ZERO; _bobv = Vector2.ZERO
 	for m in _cab.get_children(): _part[String(m.name)] = m; if not m.has_meta("rest"): m.set_meta("rest", m.transform)
 	_body = (e.node.body if e.node is Lifter else e.node).get_node("body"); for i in _cuts[kind].size(): _body.set_surface_override_material(i, _cuts[kind][i])
-	var l: Array = CABS[kind].lamp; _lamp.position = l[0]; _lamp.omni_range = l[1]; _clouds(CABS[kind].dust); for h in _hands.values(): h.visible = true
+	var l: Array = CABS[kind].lamp; _lamp.position = l[0]; _lamp.omni_range = l[1]; _lamp.visible = true; _clouds(CABS[kind].dust); for h in _hands.values(): h.visible = true
 	if _part.has("paper"): Mats.slot("paper").set_shader_parameter("half_w", _part.paper.get_aabb().size.x * 0.5)
 func _leave() -> void:
 	if not on: return
@@ -78,7 +79,7 @@ func _clouds(near: float) -> void: for k in ["soft", "thin", "smoke", "spice"]: 
 ## What the glasses should show and where the levers should stand.
 func _values(e: Dictionary, dt: float, push: Vector3) -> void:
 	var c: Dictionary = CABS[kind]; var st: float = p.helm.x; var th: float = p.helm.y; var up: float = p.helm.z; var air: bool = e.kind in Data.FLIES; var top: float = c.top if e.kind != "harvester" or Data.GIANTS.has(e.sub) or not p.dig else 9.5; var g: Dictionary = w.ents.view.get(int(e.hopper), {}) if e.kind == "airlifter" else {}
-	var by: Dictionary = g if g else e; var cap: float = w.hud._harv(by).cap if by.kind == "harvester" else 1.0; var full: float = clampf(by.hopper / cap, 0.0, 1.0) if by.kind == "harvester" else 0.0; var nose: Vector2 = p.vpos + Vector2(-sin(p.vyaw), -cos(p.vyaw)) * (Data.GIANTS[e.sub].half.y - 6.0 if Data.GIANTS.has(e.sub) else 5.0)
+	var by: Dictionary = g if g else e; var cap: float = (Data.GIANTS[by.sub] if Data.GIANTS.has(by.sub) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]).cap if by.kind == "harvester" else 1.0; var full: float = clampf(by.hopper / cap, 0.0, 1.0) if by.kind == "harvester" else 0.0; var nose: Vector2 = p.vpos + Vector2(-sin(p.vyaw), -cos(p.vyaw)) * (Data.GIANTS[e.sub].half.y - 6.0 if Data.GIANTS.has(e.sub) else 5.0)
 	var near := 0.0; for o in w.ents.view.values(): if o.kind == "worm" and o.state != "pen": near = maxf(near, 1.0 - o.pos.distance_to(p.vpos) / (520.0 if o.sub == "old" else 340.0))
 	var work := clampf(absf(th) * 0.45 + float(p.dig) * 0.35 + absf(p.vspd) / c.top * 0.15 + (up * 0.25 + 0.3 if air else 0.08) + (0.15 if g else 0.0), 0.0, 1.0); var high: float = hull_high(e)
 	var v := {speed = clampf(absf(p.vspd) / top, 0.0, 1.05), power = work, hull = clampf(e.hp, 0.0, 1.0), water = clampf(w.my_stat()[6] / 100.0, 0.0, 1.0), spice = w.spice.nat.rich_at(nose) if not air else 0.0, alt = clampf(high / 160.0, 0.0, 1.05), climb = clampf(0.5 + (_v.y if air else 0.0) / 36.0, -0.02, 1.02), load = (0.25 + 0.6 * full + 0.1 * float(p.dig) if e.kind != "airlifter" else (e.get("dock", 0.0) * (0.55 + 0.35 * full))),

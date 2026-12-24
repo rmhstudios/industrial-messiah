@@ -5,9 +5,8 @@ func ok(c: bool, what: String) -> void:
 
 ## The seat of every machine: view inside and outside remembered apart, the eye goes with the hull, smoothly and alike at any frame rate, and the hull gets its missing piece back.
 class Bench:   # as much of the world and the player as a cockpit asks for
-	var ents = self; var hud = self; var fx = self; var sky = self; var spice = self; var nat = self; var terrain = self; var view := {}; var _dust := {}
+	var ents = self; var st := {techs = {}}; var fx = self; var sky = self; var spice = self; var nat = self; var terrain = self; var view := {}; var _dust := {}
 	var vehicle := 0; var overview := false; var dead := false; var puppet := false; var yaw := 0.0; var pitch := -0.1; var trauma := 0.0; var cam := Camera3D.new(); var _fov := 70.0; var vspd := 0.0; var vpos := Vector2.ZERO; var vyaw := 0.0; var helm := Vector3.ZERO; var dig := false; var first_person := false; var _in := 0.0; var _eye := Vector3.ZERO
-	func _harv(_e) -> Dictionary: return {cap = 600.0}
 	func sun_dir() -> Vector3: return Vector3(0.0, -0.2, -1.0).normalized()
 	func rich_at(_p: Vector2) -> float: return 0.5
 	func my_stat() -> Array: return [0, 0, 0, 0, 0, 0, 70.0]

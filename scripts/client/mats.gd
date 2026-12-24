@@ -15,6 +15,7 @@ const SLOTS := {
 	house = ["cloth", Color("a8521a"), 0.8, 0.7, 0.6, 0.0, 0.85, 0.35, 0.0], wing = ["metal", Color("a39a8c"), 0.6, 0.4, 0.4, 0.35, 0.45, 0.25, 0.0], duck = ["leather", Color("e5b21c"), 0.5, 0.2, 0.2, 0.0, 0.4, 0.15, 0.0], brick = ["concrete", Color("b08d62"), 0.4, 1.0, 1.4, 0.0, 0.95, 0.5, 0.2],
 	white = ["metal", Color("c7bdac"), 0.5, 0.5, 0.6, 0.1, 0.6, 0.2, 0.0], water = ["metal", Color("2f6f9a"), 0.5, 0.2, 0.2, 0.0, 0.1, 0.0, 0.0],
 	rust = ["rust", Color("6a4330"), 0.45, 1.0, 1.3, 0.35, 0.78, 0.5, 0.0],
+	paint = ["metal", Color("d9d6cb"), 0.30, 1.0, 1.2, 0.05, 0.82, 0.18, 0.9], oxide = ["metal", Color("8f2c18"), 0.30, 1.0, 1.2, 0.05, 0.80, 0.10, 0.9],
 	glow = ["metal", Color("1a0d06"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], glowblue = ["metal", Color("060d1a"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0],
 }
 ## How edges look where they are rubbed: bare metal, pale concrete, faded cloth.
@@ -23,6 +24,7 @@ const WEAR := {
 	cloth = [["wear", 0.35], ["wear_tint", Color("a2927b")], ["wear_metal", 0.0], ["wear_rough", 0.95]], leather = [["wear", 0.6], ["wear_tint", Color("7d5e44")], ["wear_metal", 0.0], ["wear_rough", 0.5]],
 	copper = [["wear", 0.8], ["wear_tint", Color("d08d5c")], ["wear_metal", 0.95], ["wear_rough", 0.28]], white = [["wear", 0.85], ["wear_tint", Color("5a5046")], ["wear_metal", 0.2], ["wear_rough", 0.6]],
 	horn = [["wear", 0.45], ["wear_tint", Color("8a7458")], ["wear_metal", 0.0], ["wear_rough", 0.7]], worm = [["wear", 0.2], ["wear_tint", Color("8f7355")], ["wear_metal", 0.0], ["wear_rough", 0.8]], rock = [["wear", 0.45], ["wear_tint", Color("b08a66")], ["wear_metal", 0.0], ["wear_rough", 0.95]],
+	paint = [["wear", 0.25], ["wear_tint", Color("8a7a66")], ["wear_metal", 0.25], ["wear_rough", 0.6]], oxide = [["wear", 0.2], ["wear_tint", Color("a5937a")], ["wear_metal", 0.2], ["wear_rough", 0.7]],
 	skin = [["wear", 0.0]], glow = [["wear", 0.0]], glowblue = [["wear", 0.0]], glass = [["wear", 0.2], ["wear_tint", Color("6b7070")], ["wear_metal", 0.0], ["wear_rough", 0.3]],
 }
 const SAME := {rust = "copper", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", water = "skin", spice = "skin"}
@@ -43,6 +45,7 @@ static func slot(n: String, anim := 0, figure := false) -> ShaderMaterial:
 	elif n == "glowblue": m.set_shader_parameter("glow", Color(0.22, 0.55, 1.0)); m.set_shader_parameter("glow_power", 2.4)
 	if n == "belt": m.set_shader_parameter("chevrons", true)
 	if n in ["horn", "worm", "wormin", "tooth", "sail"]: m.set_shader_parameter("settle", 0.0)
+	if n in ["paint", "oxide"]: m.set_shader_parameter("settle", 0.35)
 	if n == "sail": m.set_shader_parameter("through", 0.55)
 	if figure:
 		m.set_shader_parameter("joints", joints); m.set_shader_parameter("capes", capes); m.set_shader_parameter("house_slot", n == "house"); m.set_shader_parameter("uv_scale", s[2] * 2.0)

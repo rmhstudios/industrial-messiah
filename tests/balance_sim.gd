@@ -10,7 +10,7 @@ const MAX_HOURS := 75.0
 
 var crew := 0; var n := 1.0; var cm := 1.0
 var st := {}; var credits := 0.0; var glut := {}; var techs := {}; var level := 0; var claims := []; var left := []
-var mach := {}; var harv := 0; var lev := 0; var gift := INF; var derr := 0; var gen := {}; var silos := 0; var shrines := 0; var labour := 0.0; var t := 0; var ext := 0.0; var reserve := 0.0
+var mach := {}; var harv := 0; var big := {}; var gift := {}; var idle := false; var derr := 0; var gen := {}; var silos := 0; var shrines := 0; var labour := 0.0; var t := 0; var ext := 0.0; var reserve := 0.0
 var log := []; var verbose := false; var rank_t := {}; var earned := 0.0; var made := {}; var last_buy := 0; var worst_gap := 0; var gap_at := ""
 
 func _init() -> void:
@@ -19,7 +19,8 @@ func _init() -> void:
 	var c: Dictionary = Data.CREWS[crew].duplicate(); for x in a: if "=" in x: c[x.get_slice("=", 0)] = float(x.get_slice("=", 1))
 	n = c.players; cm = c.cost; reserve = Data.RESERVE * c.reserve
 	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate, gear = 10.0}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
-	gift = c.get("leviathan", INF) * 60.0   # leviathan=26: what if it is bought at 26 h? The bot itself is short of frames for it
+	for k in Data.GIANTS: gift[k] = c.get(k, INF) * 60.0   # leviathan=26: what if it is bought at 26 h? The bot itself is short of frames for it
+	idle = c.has("idle")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
 	while ext < reserve - 1.0 and t < 60 * 150: _minute(); t += 1
 	var h := t / 60.0
 	print("%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s)" % [c.name, h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at])
@@ -77,10 +78,13 @@ var sat := 1.0; var util := {}; var starved := {}
 func _minute() -> void:
 	for k in glut: glut[k] *= exp(-60.0 / Data.MARKET_RECOVERY)
 	var room: float = cap() * 1.5 - st.get("raw_spice", 0.0); var got := extract(minf(rate(), maxf(room, 0.0))); st["raw_spice"] = st.get("raw_spice", 0.0) + got
-	if t >= gift and lev == 0 and credits >= Data.LEVIATHAN_PRICE * cm: credits -= (Data.LEVIATHAN_PRICE + (0.0 if techs.has("leviathan") else float(Data.TECHS.leviathan.cost))) * cm; techs.leviathan = true; lev = t; say("leviathan")
-	if lev > 0:   # half its time it is in the air or unloading. Now and then an old worm gets it
-		var room2: float = maxf(0.0, cap() - st.get("refined", 0.0)) * 3.0; var bags := extract(minf(Data.LEVIATHAN.rate * 60.0 * 0.5, room2)) / 3.0; add("refined", bags); add("residue", bags)
-		if t - lev > 240: lev = 0; say("lost the leviathan")
+	for k in Data.GIANTS:
+		var d: Dictionary = Data.GIANTS[k]; if t >= gift[k] and not big.has(k) and credits >= d.price * cm: credits -= (d.price + (0.0 if techs.has(k) else float(Data.TECHS[k].cost))) * cm; techs[k] = true; big[k] = t; say(k)
+		if not big.has(k): continue
+		if idle: pass
+		elif d.refines: var free: float = maxf(0.0, cap() - st.get("refined", 0.0)) * 3.0; var bags := extract(minf(d.rate * 60.0 * 0.5, free)) / 3.0; add("refined", bags); add("residue", bags)   # half its time it is in the air or unloading
+		else: st["raw_spice"] = st.get("raw_spice", 0.0) + extract(minf(d.rate * 60.0 * 0.55, maxf(0.0, cap() * 1.5 - st.get("raw_spice", 0.0))))   # its worm comes later
+		if t - big[k] > 240 and d.bite >= 1.0: big.erase(k); say("lost the " + k)   # now and then an old worm gets it
 	if mach.get("ore_fe", 0) == 0: add("ore_fe", 22.0 * n)
 	# power
 	var g: float = float(Data.BUILDINGS.shack.power) + gen.get("turbine", 0) * 24.0 + gen.get("solar", 0) * 22.0; var d := derr * 12.0 + harv * 2.0
@@ -95,7 +99,7 @@ func _minute() -> void:
 		if st.get(k, 0.0) < keep[k]:
 			protect[k] = keep[k]
 			if Data.RECIPES.has(k): for i in Data.RECIPES[k].input: if i in ["residue", "steel", "refined", "bile", "circuit", "gear", "motor"]: protect[i] = maxf(protect.get(i, 0.0), 1.0)
-	if sat < 0.9 and lev > 0: protect.fuel = 1500.0; protect.residue = 600.0   # short of power, fuel comes before steel
+	if sat < 0.9 and big.size() > 0: protect.fuel = 1500.0; protect.residue = 600.0   # short of power, fuel comes before steel
 	for r in ["ore_fe", "ore_cu", "sand", "water"]: util[r] = 1.0
 	for r in Data.RECIPES:
 		var m: int = mach.get(r, 0); if m == 0: util[r] = 1.0; continue
@@ -162,7 +166,8 @@ func _expand() -> void:
 		if techs.has("harvester") and harv < int(Data.CREWS[crew].fleet) and (harv < n or techs.has("autopilot")) and st.get("raw_spice", 0.0) < cap() * 0.7:
 			var c := Data.harvester_price(harv, crew) * cm; var it := Data.HARVESTER_COST.duplicate(); it.plate += 50; it.gear += 10
 			if c < maxf(400.0 * cm, credits * 0.5) and afford(it, c): pay(it, c); harv += 1; labour -= PLACE_MIN * 2.0; say("harvester %d" % harv); continue
-		if lev == 0 and techs.has("leviathan") and afford(Data.LEVIATHAN_COST, Data.LEVIATHAN_PRICE * cm): pay(Data.LEVIATHAN_COST, Data.LEVIATHAN_PRICE * cm); lev = t; say("leviathan"); continue
+		var one := ""; for k in Data.GIANTS: if one == "" and not big.has(k) and techs.has(k) and afford(Data.GIANTS[k].cost, Data.GIANTS[k].price * cm): one = k
+		if one != "": pay(Data.GIANTS[one].cost, Data.GIANTS[one].price * cm); big[one] = t; say(one); continue
 		if sat < 0.95:
 			if techs.has("reactor") and build("reactor", "reactor", gen): continue
 			if techs.has("fuel") and st.get("fuel", 0.0) > 60.0 and build("generator", "generator", gen): continue
@@ -198,5 +203,5 @@ func _market() -> void:
 		if k == "raw_spice": hold = 0.0 if not techs.has("refining") else (400.0 if mach.get("refined", 0) == 0 else cap() * 0.4)
 		if k in ["plate", "gear", "wire", "fuel"]: hold += cap() * 0.2
 		var d: float = Data.ITEMS[k].depth * cm; var room: float = d * 1.1 - glut.get(k, 0.0)   # do not dump below a third of the price
-		if k == "refined" and lev > 0 and st[k] > cap() * 0.85: room = INF   # full stores stop the digging, so it goes for what it fetches
+		if k == "refined" and big.size() > 0 and st[k] > cap() * 0.85: room = INF   # full stores stop the digging, so it goes for what it fetches
 		var q := minf(minf(st[k] - hold, room), lift); if q > 0.0: sell(k, q); lift -= q

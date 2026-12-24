@@ -12,7 +12,7 @@ func run() -> void:
 	elif mode == "play": ok = await play()
 	elif mode == "feel": ok = await feel()
 	elif mode == "raid": ok = await raid()
-	elif mode == "leviathan": ok = await leviathan()
+	elif mode in Data.GIANTS: big = mode; ok = await leviathan()
 	elif mode == "crawl": ok = await crawl()
 	elif mode == "greet": await until(func(): return not w.hud.askers.is_empty(), 90.0); await wait(0.5); await tap(KEY_Y); return
 	else: ok = await net()
@@ -191,44 +191,45 @@ func duel(e: Sim.Ent) -> bool:
 	elif fmod(t, 0.6) < 0.034: mouse(true); mouse(false)
 	return e.hp <= 0 or not Net.sim.ents.has(e.id) or p.dead
 
+var big := "leviathan"
 func _big() -> Dictionary:
-	for q in w.ents.view.values(): if q.sub == "leviathan": return q
+	for q in w.ents.view.values(): if q.sub == big: return q
 	return {}
 ## Bought, landed and entered through the real client.
 func _board() -> bool:
-	var s := Net.sim; var ok := true; var p := w.player; await wait(1.0); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.level = 14; s.techs.leviathan = true; s.credits = 1e6; ok = step("pitch the shack", await place("shack", Vector2i(-2, -2))) and ok
-	for k in Data.LEVIATHAN_COST: s.storage[k] = 100
-	await wait(0.6); w.hud.market_tab = 2; w.hud.open("market"); await wait(0.4); w.hud.close(); Net.send("leviathan"); ok = step("bought", await until(func(): return s.leviathan() != null and not _big().is_empty(), 3.0)) and ok
-	var e := s.leviathan(); if e == null: return false
+	var s := Net.sim; var ok := true; var p := w.player; await wait(1.0); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.level = 14; s.techs[big] = true; s.credits = 1e6; ok = step("pitch the shack", await place("shack", Vector2i(-2, -2))) and ok
+	for k in Data.GIANTS[big].cost: s.storage[k] = 100
+	await wait(0.6); w.hud.market_tab = 2; w.hud.open("market"); await wait(0.4); w.hud.close(); Net.send(big); ok = step("bought", await until(func(): return s.giant(big) != null and not _big().is_empty(), 3.0)) and ok
+	var e := s.giant(big); if e == null: return false
 	ok = step("lands %.0f m from the shack" % e.to.distance_to(s.home()), await until(func(): return e.lift <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 40.0)) and ok; await wait(1.5)
 	var side := Vector2(cos(e.yaw), -sin(e.yaw)); if side.dot(p.p2() - e.pos) < 0.0: side = -side
-	await walk(e.pos + side * 11.5, 1.2); await tap(KEY_E); ok = step("climbs in", await until(func(): return p.vehicle == e.id, 3.0)) and ok; return ok
+	await walk(e.pos + side * (Data.GIANTS[big].half.x + 1.0), 1.2); await tap(KEY_E); ok = step("climbs in", await until(func(): return p.vehicle == e.id, 3.0)) and ok; return ok
 ## The whole round of the big crawler: field, full hold, airlifter, stores, and a worm that comes too late.
 func leviathan() -> bool:
-	var ok := await _board(); var s := Net.sim; var p := w.player; var e := s.leviathan(); if not ok: return false
+	var ok := await _board(); var s := Net.sim; var p := w.player; var e := s.giant(big); if not ok: return false
 	await tap(KEY_L); ok = step("L calls the airlifter: %.0f s" % e.call, await until(func(): return e.call > 0.0, 2.0)) and ok
 	ok = step("carried to the spice", await until(func(): return e.lift <= 0.0 and e.call <= 0.0 and s.spice.amount_at(e.pos) > 0.0, 90.0)) and ok; await wait(1.0); ok = step("still at the wheel, client and host agree to %.1f m" % p.vpos.distance_to(e.pos), p.vehicle == e.id and p.vpos.distance_to(e.pos) < 1.0) and ok
 	e.quiet = 1e9; mouse(true); await wait(0.1); mouse(false); var t0 := t; var way := 0.0; var ran := false
 	while t - t0 < 400.0 and not ran:   # towards the nearest spice, like somebody at the wheel
 		var k := s.spice.seek(e.pos, []); if k < 0: break
 		var to := SpiceField.center(k) - e.pos; var off := angle_difference(p.vyaw, atan2(-to.x, -to.y)) if to.length() > 6.0 else 0.0
-		key(KEY_W, to.length() > 6.0 and absf(off) < 1.2); key(KEY_A, off > 0.1); key(KEY_D, off < -0.1); var was := e.pos; await wait(0.25); way += was.distance_to(e.pos); ran = e.hopper >= Data.LEVIATHAN.cap - 1.0
+		key(KEY_W, to.length() > 6.0 and absf(off) < 1.2); key(KEY_A, off > 0.1); key(KEY_D, off < -0.1); var was := e.pos; await wait(0.25); way += was.distance_to(e.pos); ran = e.hopper >= Data.GIANTS[big].cap - 1.0
 	key(KEY_W, false); key(KEY_A, false); key(KEY_D, false)
 	ok = step("hold %.0f after %.0f s and %.0f m" % [e.hopper, t - t0, way], ran) and ok; ok = step("client shows it: %d" % _big().hopper, absf(_big().hopper - e.hopper) < 5.0) and ok; if p.dig: mouse(true); await wait(0.1); mouse(false)
-	var had: float = s.storage.get("refined", 0); var hold := e.hopper; await tap(KEY_L); ok = step("carried home", await until(func(): return e.lift <= 0.0 and e.call <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 90.0)) and ok; await wait(12.0)
-	var got: float = s.storage.get("refined", 0) - had; ok = step("stores full at %d, the rest stays on board: %.0f" % [s.storage.refined, e.hopper], s.storage.refined == int(s._cap) and absf(got + e.hopper + e.dist - hold) < 1.0) and ok
+	var item := "refined" if Data.GIANTS[big].refines else "raw_spice"; var had: float = s.storage.get(item, 0); var hold := e.hopper; await tap(KEY_L); ok = step("carried home", await until(func(): return e.lift <= 0.0 and e.call <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 90.0)) and ok; await wait(12.0)
+	var got: float = s.storage.get(item, 0) - had; ok = step("stores full at %d, the rest stays on board: %.0f" % [s.storage[item], e.hopper], s.storage[item] == int(s._cap) and absf(got + e.hopper + e.dist - hold) < 1.0) and ok
 	s.techs.silos = true; var put := 0; for k in Data.BUILDINGS.silo.cost: s.storage[k] = 9999
 	for y in range(-40, 40): for x in range(-40, 40): if put < 12 and Vector2(x, y).length() > 12 and s.fac.can_place("silo", Vector2i(x, y)) == "" and e.pos.distance_to(Vector2(x, y) * 2.0) > 40.0: s.fac.add("silo", Vector2i(x, y), 0); put += 1
-	s._count_buildings(); s._cap = s.hub_cap(); await until(func(): return e.hopper <= 0.5, 40.0); ok = step("with %d silos the hold empties: %.1f left" % [put, e.hopper], e.hopper <= 0.5) and ok; got = s.storage.refined - had; ok = step("nothing lost: %.0f of %.0f" % [got + e.hopper + e.dist, hold], absf(got + e.hopper + e.dist - hold) < 1.0) and ok
+	s._count_buildings(); s._cap = s.hub_cap(); await until(func(): return e.hopper <= 0.5, 40.0); ok = step("with %d silos the hold empties: %.1f left" % [put, e.hopper], e.hopper <= 0.5) and ok; got = s.storage[item] - had; ok = step("nothing lost: %.0f of %.0f" % [got + e.hopper + e.dist, hold], absf(got + e.hopper + e.dist - hold) < 1.0) and ok
 	await tap(KEY_L); await until(func(): return e.lift <= 0.0 and e.call <= 0.0 and s.spice.amount_at(e.pos) > 0.0, 90.0); await wait(1.0); e.quiet = 3.0; mouse(true); await wait(0.1); mouse(false); ok = step("an old worm comes", await until(func(): return s.hunter(e) != null, 12.0)) and ok
-	await wait(1.0); await tap(KEY_L); ok = step("lifted out at once called", await until(func(): return e.lift > 0.0, 30.0)) and ok; ok = step("safe on the rock", await until(func(): return e.lift <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 60.0) and s.leviathan() == e and not p.dead) and ok
+	await wait(1.0); await tap(KEY_L); ok = step("lifted out at once called", await until(func(): return e.lift > 0.0, 30.0)) and ok; ok = step("safe on the rock", await until(func(): return e.lift <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 60.0) and s.giant(big) == e and not p.dead) and ok
 	await wait(1.0); await tap(KEY_E); await wait(0.5); return step("climbs out", p.vehicle == 0 and not p.dead) and ok
 ## Host and one client write down where they see the crawler, by the wall clock. See tests/leviathan.sh.
 func crawl() -> bool:
 	var r := []; var p := w.player; var host := Net.sim != null; var ok := true; var note_ := func(): var b := _big(); if not b.is_empty(): r.append([Time.get_unix_time_from_system(), b.pos.x, b.pos.y, b.yaw, b.x, w.ents.high(b), b.node.position.y])
 	get_tree().process_frame.connect(note_)
 	if host:
-		ok = await until(func(): return w.ents.people.size() >= 1 or w.st.players.size() >= 2, 40.0); ok = await _board() and ok; await tap(KEY_L); await wait(2.0); await until(func(): return Net.sim.leviathan().lift <= 0.0 and Net.sim.leviathan().call <= 0.0, 90.0); await wait(1.0); key(KEY_W, true); await wait(4.0); key(KEY_A, true); await wait(5.0); key(KEY_A, false); key(KEY_W, false); await wait(4.0); Net.send("chat", ["done"]); await wait(1.0)
+		ok = await until(func(): return w.ents.people.size() >= 1 or w.st.players.size() >= 2, 40.0); ok = await _board() and ok; await tap(KEY_L); await wait(2.0); await until(func(): return Net.sim.giant(big).lift <= 0.0 and Net.sim.giant(big).call <= 0.0, 90.0); await wait(1.0); key(KEY_W, true); await wait(4.0); key(KEY_A, true); await wait(5.0); key(KEY_A, false); key(KEY_W, false); await wait(4.0); Net.send("chat", ["done"]); await wait(1.0)
 	else:
 		var end := func() -> bool: return not _big().is_empty() and _big().driver != 0 and _big().x <= 0.0 and not w.terrain.is_rock(_big().pos.x, _big().pos.y)
 		ok = await until(end, 100.0); await wait(13.0)

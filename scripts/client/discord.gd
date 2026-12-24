@@ -65,7 +65,7 @@ static func doing(w: World) -> Array:
 	if s.raid: return ["%s is on its way" % Data.HOUSES[s.raid.house].name, "battle", "barracks", "Raids won: %d" % s.get("raids_won", 0)]
 	if p.dead: return ["Taken by the desert", "desert", "", ""]
 	if p.worm: return ["Riding a sandworm %s" % at, "worm", "thumper", "Sandworm"]
-	if e.get("kind", "") == "harvester": return ["Harvesting spice %s" % at, "harvester", "harvester", "Hopper %d of %d" % [snappedi(e.get("hopper", 0), 50), (Data.LEVIATHAN if e.sub == "leviathan" else Data.HARVESTER[2 if s.techs.has("harvester3") else (1 if s.techs.has("harvester2") else 0)]).cap]]
+	if e.get("kind", "") == "harvester": return ["Harvesting spice %s" % at, "harvester", "harvester", "Hopper %d of %d" % [snappedi(e.get("hopper", 0), 50), (Data.GIANTS[e.sub] if Data.GIANTS.has(e.sub) else Data.HARVESTER[2 if s.techs.has("harvester3") else (1 if s.techs.has("harvester2") else 0)]).cap]]
 	if e.get("kind", "") == "thopter": return ["Flying %s" % at, "desert", "thopter", "Ornithopter"]
 	if s.storm > 0.5: return ["Waiting out a sandstorm %s" % at, "desert", "", ""]
 	if p.build != "": return ["Building %s" % at, "factory", p.build if ResourceLoader.exists("res://assets/icons/%s.png" % p.build) else "", Data.BUILDINGS[p.build].name]

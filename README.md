@@ -29,7 +29,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Right mouse | guard. Late guards parry | E | use, enter, leave |
 | Alt | roll | F | autopilot, in a harvester |
 | 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
-| H | plant a drumstake | L | call the airlifter for the leviathan |
+| H | plant a drumstake | L | call the airlifter for a giant harvester |
 
 **You start with nothing but a shack in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and silos for stores, a mast to trade, a bunk to wake in. Rubble can be mended for half the price.
 
@@ -52,7 +52,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | LB (L1) | build menu | build menu | build menu | build menu |
 | RB (R1) | sandwalk. With the left stick pressed: kneel | sandwalk | | |
 | D-pad up, down | camera closer, farther. Closest is first person | same | same | same |
-| D-pad left, right | dismantle, shield | dismantle, shield | airlifter (leviathan), shield | shield |
+| D-pad left, right | dismantle, shield | dismantle, shield | airlifter (giants), shield | shield |
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 

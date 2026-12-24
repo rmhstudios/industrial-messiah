@@ -31,7 +31,7 @@ Regions of deep sand, marked on map and radar. A drumstake planted there always 
 | Pillar | Mechanics |
 |---|---|
 | Hands first, then machines | Sifter, driveable harvester, autopilot. Belts, smelters, refineries, assemblers, orbital lift |
-| The desert is alive | Machines and running raise worm sign. Rock is safe. Sandwalking is silent. Worms can be fled, killed, fed in pens, ridden. The leviathan crawler always wakes an old one: call its airlifter in time |
+| The desert is alive | Machines and running raise worm sign. Rock is safe. Sandwalking is silent. Worms can be fled, killed, fed in pens, ridden. The giant harvesters wake an old one: call the one airlifter in time. The leviathan dies of a bite, the broadback limps home |
 | People want what you have | Four houses with their own raid mix. Contracts and gifts raise standing and make raids rarer |
 | Home is what you build | Shack, then floors, walls, windows, doors and roofs, or a whole room at once. Rooms keep the storm and the sun out. A bunk is where you wake. Racks and silos are your stores, a mast brings the buyers |
 | Damage is a chore, not a loss | Raiders and worms break walls and machines, never a bunk or what is in your stores. Rubble marks what stood there, and mending raises it again for half its price |

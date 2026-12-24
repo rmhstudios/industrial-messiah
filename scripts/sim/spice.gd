@@ -1,6 +1,6 @@
 class_name SpiceField
 extends RefCounted
-## The finite resource, 256 x 256 cells of 8 m. Thin wrapper: storage and searches live in native/src/spice.rs.
+## Spice in the sand, 256 x 256 cells of 8 m. It grows back. `extracted` is everything ever taken, `reserve` what the planet held at the start. Thin wrapper: storage and searches live in native/src/spice.rs.
 
 var nat := NativeSpice.new()
 var reserve: float: get = _reserve
@@ -26,5 +26,5 @@ func amount_at(p: Vector2) -> float: return nat.amount_at(p)
 func erg_at(p: Vector2) -> int: return nat.erg_at(p)
 ## Take up to `want` from claimed cells around p.
 func take(p: Vector2, want: float, radius: float) -> float: return nat.take(p, want, radius)
-func sweep(e: int) -> void: nat.sweep(e)
+func grow(part: float) -> void: nat.grow(part)
 func seek(p: Vector2, avoid: Array) -> int: return nat.seek(p, PackedVector2Array(avoid))

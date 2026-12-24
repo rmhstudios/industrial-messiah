@@ -42,7 +42,7 @@ step('they say who they are', lambda: host.hello == {'v': 1, 'client_id': '12345
 step('they answer a ping', lambda: any(op == 4 for op, _, _ in host.said))
 step('they listen for invitations', lambda: {'ACTIVITY_JOIN', 'ACTIVITY_JOIN_REQUEST'} <= {d.get('evt') for op, d, _ in host.said if op == 1})
 step('title screen status', lambda: friend.last().get('details') == 'At the title screen' and friend.last().get('buttons'))
-step('host status has rank, party and a way in', lambda: 'spice sold' in host.last().get('state', '') and host.last().get('party', {}).get('size') == [1, 8] and host.last().get('secrets'))
+step('host status has rank, party and a way in', lambda: 'spice taken' in host.last().get('state', '') and host.last().get('party', {}).get('size') == [1, 8] and host.last().get('secrets'))
 a = host.last(); print('      ', json.dumps(a, ensure_ascii=False))
 step('no button beside an invitation, texts within limits', lambda: 'buttons' not in a and all(2 <= len(str(a[k])) <= 128 for k in ['details', 'state']) and len(a['secrets']['join']) <= 128)
 if a.get('secrets'):

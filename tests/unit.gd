@@ -211,6 +211,8 @@ func test_wire() -> void:
 	ok(back.size() == rows.size(), "all rows arrive"); for i in rows.size(): for k in rows[i].size(): var a = rows[i][k]; var b = back[i][k]; ok(absf(float(a) - float(b)) < 0.05 if (a is float or a is int) else a == b, "row %d field %d: %s became %s" % [i, k, a, b])
 	var p: Sim.P = s.players[1]; p.pos = Vector3(1, 2, 3); p.stamp = 4.5; p.steer = Vector3(5, 6, 7); p.anim = 37; p.vehicle = 9; var v: Array = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[1] == p.pos and v[4] == 37 and v[5] == 9 and v[9] == 4.5 and v[10] == p.steer, "people")
 	ok(Wire.unpack_ents(Wire.pack_ents(1.0, [])[0])[1].is_empty(), "an empty world is still a message")
+	var rules := FileAccess.get_file_as_string("res://scripts/sim/sim.gd"); var find := RegEx.create_from_string("(?<!func )spawn\\(\"(\\w+)\"|\\b\\w+\\.state = \"(\\w*)\"")
+	for m in find.search_all(rules): ok(Wire.KINDS.has(m.get_string(1)) if m.get_string(1) else Wire.STATES.has(m.get_string(2)), "Wire can send %s" % m.get_string())
 
 ## 8 m/s in a circle, sent 30 times a second over a line that delays each packet differently and loses some.
 func test_track() -> void:
@@ -359,6 +361,19 @@ func test_save() -> void:
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var t := Sim.from_save(d)
 	ok(t.credits == s.credits and t.fac.all.size() == s.fac.all.size() and absf(t.spice.extracted - s.spice.extracted) < 0.01 and t.count_ents("harvester") == 1, "save round trip"); run(t, 2)
 
+func test_wrecks() -> void:
+	for sd in [1, 3, 5, 8, 21]:
+		var g := Terrain.new(sd); for i in Data.WRECKS.size(): var p := g.wrecks[i]; ok(not g.is_rock(p.x, p.y) and absf(p.length() - Data.WRECKS[i].dist) < 40.0 and g.wrecks[i] == Terrain.of(sd).wrecks[i], "seed %d wreck %d at %s" % [sd, i, p])
+	var s := sim(); s.join(1, "A"); run(s, 2); ok(s.count_ents("wreck") == Data.WRECKS.size(), "all lie there"); var lost: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "wreck" and e.home == 0: lost = e
+	var p: Sim.P = s.players[1]; p.pos = s.terrain.at(lost.pos + Vector2(4, 0)); s.request(1, "tow", [lost.id]); ok(lost.hopper == 0.0, "nothing to pull it")
+	var h := s.spawn("harvester", lost.pos + Vector2(12, 0)); h.maxhp = 600; h.hp = 600; s.request(1, "tow", [lost.id]); ok(int(lost.hopper) == h.id, "hooked"); s.request(1, "tow", [lost.id]); ok(lost.hopper == 0.0, "let go"); s.request(1, "tow", [lost.id])
+	h.driver = 1; ok(s.noises().any(func(n): return n[1] == Data.TOW.noise and n[2] == h.id), "the drag is heard, and leads to the harvester"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); run(t, 2); ok(t.count_ents("wreck") == 5, "saved")
+	var x0 := s.spice.extracted; var r0: float = s.storage.get("raw_spice", 0); var far := 0.0; h.driver = 0
+	for i in 3000: if h.pos.length() > 10.0 and s.wrecks[0]: h.pos = h.pos.move_toward(Vector2.ZERO, 0.4); s.tick(0.05); if s.ents.has(lost.id): far = maxf(far, lost.pos.distance_to(h.pos))
+	ok(far < Data.TOW.rope + 0.6, "stays on the cable, %.1f m" % far); ok(s.wrecks[0].is_empty() and s.count_ents("wreck") == 4, "taken apart at home"); ok(s.spice.extracted - x0 >= 1000.0 and s.storage.raw_spice - r0 >= 1000 and s._done("wreck") == 1.0, "its load counts")
+	t = Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); run(t, 2); ok(t.count_ents("wreck") == 4 and t.wrecks[0].is_empty(), "and never comes back")
+	# a worm that takes the harvester leaves the wreck
+	for e: Sim.Ent in t.ents.values(): if e.kind == "wreck": e.hopper = 9999.0; t.tick(0.05); ok(e.hopper == 0.0, "cable falls"); break
 func test_finish() -> void:
 	var s := sim(); s.join(1, "A"); for i in s.claims.size(): s.claims[i] = true
 	for e in Data.ERGS.size(): s.spice.sweep(e)

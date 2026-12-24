@@ -7,12 +7,33 @@
 | Factory tick | Rust, flat arrays, no allocation. 1500 belts and 120 smelters: 1.42 ms in GDScript, 0.062 ms in Rust |
 | Belt items | Rust writes positions straight into MultiMesh buffers |
 | Machine animation | In the vertex shader, driven by an "active" value per instance. Nothing moves on the CPU |
-| People | One welded mesh per type. Rust poses joints into a 42 x 128 texture |
-| Terrain | Chunks with skirts and 4 detail levels, built by Rust when needed |
-| Reactive sand | A window that wraps around the camera. Uploaded only on frames where something pressed into it |
+| People | One welded mesh per type. Rust poses 16 joints each into a 48 x 128 texture, 0.03 ms for a raid |
+| Terrain | Chunks with skirts. All 4 detail levels are built while loading, on all cores. Later only one is chosen |
+| Reactive sand | A window that wraps around the camera, in tiles. Only touched tiles are uploaded, at most 6 per frame |
+| Buildings | Placing or removing one edits one entry of one MultiMesh. Neighbours change only when their shape does |
+| Lights, beams, dust | Made once, then reused |
 | Collision | Height map and tile grid. The physics server is switched off |
 | Materials | Roughness, normal and brightness share one texture, so triplanar costs one read per axis |
-| Interface | Readouts update at 2 Hz. Windows rebuild only when their content key changes |
+| Interface | Readouts update at 2 Hz. Windows are filled 3 ms per frame, the big ones are kept and shown again |
+| Saving | Packing and writing happen on another thread |
+
+## No hitches
+
+**Rule: nothing is made, loaded or compiled for the first time during play.** `Warm` shows every model, effect, window and letter once behind the loading cover. A new model or effect in the usual folders is covered by itself, a new big window goes into `Warm.TABS`. Exported builds carry compiled shaders (`shader_baker` in `export_presets.cfg`; needs a graphics driver while exporting, so not `--headless`).
+
+`tests/frames.sh` finds what is left: it flies over a base of 2300 buildings, builds, demolishes, opens windows and saves, then prints each part's average, 99 %, 99.9 % and worst time and the slowest frames with their causes. Add `Probe.lap("name")` after new work.
+
+| Script time, 4-core cloud machine | 0.1.0 | 0.2.0 |
+|---|---|---|
+| Average frame | 1.73 ms | 0.51 ms |
+| Slowest 1 % | 9.1 ms | 1.5 ms |
+| Opening the market | 41 ms | 0.5 ms |
+| Opening research, build, map | 28, 24, 13.5 ms | under 0.2 ms |
+| Crossing sand on foot | 6.9 ms | 0.8 ms |
+
+Still there: copying the world for a save, about 5 ms every three minutes.
+
+Dynamic resolution looks at graphics time, not frame time, has few steps and takes them rarely, because every change of size costs a frame itself. `rendering/driver/threads/thread_model` stays at Safe: Godot marks the separate thread as experimental, and it has open crash reports with particles and window resizing.
 
 ## Settings that matter most
 
@@ -34,4 +55,4 @@ tools/bench.sh 3 1920x1080 --set-rt 3
 
 It prints average and 1 % low frame rate and the processor, graphics and simulation time. The first number is the graphics preset, 0 Potato to 4 Ultra.
 
-Frame rates on real graphics cards have not been measured yet. Script and simulation times above are from a 4-core cloud machine.
+Frame rates on real graphics cards have not been measured yet.

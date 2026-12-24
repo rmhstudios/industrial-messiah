@@ -5,9 +5,9 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 | Crew | Campaign | Longest wait |
 |---|---|---|
 | Solo | 37.0 h | 193 min |
-| Group of 2 | 38.3 h | 179 min |
-| Group of 4 | 37.7 h | 184 min |
-| Group of 8 | 39.6 h | 195 min |
+| Group of 2 | 38.6 h | 202 min |
+| Group of 4 | 34.6 h | 182 min |
+| Group of 8 | 39.2 h | 205 min |
 
 **This is a model, not a playtest.** It is good at finding dead ends and runaway growth. It cannot say what is fun. The long waits are all late in the game. Treat the first real playtests as more important than this table.
 

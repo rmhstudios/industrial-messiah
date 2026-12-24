@@ -1,6 +1,6 @@
 # Industrial Messiah
 
-Dune-inspired automation sandbox. Godot 4.8, GDScript for rules and UI, Rust (GDExtension) for anything per tile, cell, texel or joint. 1 to 8 players, server authoritative.
+Dune-inspired automation sandbox. Godot 4.8, GDScript for rules and UI, Rust (GDExtension) for anything per tile, cell, texel or joint. 1 to 8 players. The host keeps the shared world, each player's own machine decides what that player does.
 
 ## Commands
 
@@ -9,10 +9,12 @@ tools/build_native.sh          # build the Rust core. Needed once after cloning 
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
 tests/run.sh [test_name]       # unit tests, parallel
-tests/balance.sh               # campaign length per crew size, must stay 30 to 75 h
+tests/balance.sh               # campaign length for solo and groups of 2, 4 and 8, must stay 30 to 75 h
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world
 tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
+tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them
+tests/discord.sh               # two real games and a stand-in for the Discord app
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
 ```
 
@@ -24,7 +26,7 @@ Look at a screenshot after any visual change. Do not judge a shader or model fro
 |---|---|
 | `scripts/data.gd` | Every number and name in the game: items, recipes, buildings, tech, ranks, houses, achievements. Start here |
 | `scripts/sim/` | The rules. No nodes, no rendering, no input. Runs on the server |
-| `scripts/net.gd` | Transport, saves, LAN discovery |
+| `scripts/net.gd` | Transport, saves, LAN discovery, invitations |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files |
 | `native/src/` | Rust: terrain, spice, factory, belts, sand, figures |
@@ -38,13 +40,14 @@ Look at a screenshot after any visual change. Do not judge a shader or model fro
 2. **Nothing a player does waits for the line.** Co-op, so the client is trusted: it moves, hits, dodges, drives and rides by itself, and `Guess` shows the result of requests at once. Others' movement goes through `Track`. See `docs/NETWORKING.md`.
 3. **Numbers go in `data.gd`.** After changing one, run `tests/balance.sh`.
 4. **No per-item or per-tile loops in GDScript at frame rate.** Put them in Rust or a shader. See `docs/PERFORMANCE.md`.
-5. **One MultiMesh, not many nodes.** Repeated machines, belts, rocks and people never get their own node.
-6. **UI is built only from `UI` helpers** in `scripts/client/ui.gd`. No raw colours or fonts elsewhere.
-7. **No redundant text.** No small label above a title (eyebrow), and no line that repeats what a name, icon, number or control already shows. A description is optional and `""` is the normal value. Write one only for what a player could not guess: a cost, a limit, a side effect, a unit, a place. Full rule with examples: `docs/ART_GUIDE.md`, "Words on screen". `tools/lint_text.py` checks it.
-8. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 7 calls for one.
-9. **Original names only.** Common desert words are fine. Do not add names, logos or quotes from the books or films.
-10. **Record every outside asset** in `docs/ASSETS.md`. CC0 or OFL only.
-11. Bump `Data.VERSION` when the network messages or save layout change. The next merge to `main` then publishes that version under Releases.
+5. **Nothing for the first time during play.** Models, shaders, windows and pools are made behind the loading cover, see `Warm` and `docs/PERFORMANCE.md`.
+6. **One MultiMesh, not many nodes.** Repeated machines, belts, rocks and people never get their own node.
+7. **UI is built only from `UI` helpers** in `scripts/client/ui.gd`. No raw colours or fonts elsewhere.
+8. **No redundant text.** No small label above a title (eyebrow), and no line that repeats what a name, icon, number or control already shows. A description is optional and `""` is the normal value. Write one only for what a player could not guess: a cost, a limit, a side effect, a unit, a place. Full rule with examples: `docs/ART_GUIDE.md`, "Words on screen". `tools/lint_text.py` checks it.
+9. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 8 calls for one.
+10. **Original names only.** Common desert words are fine. Do not add names, logos or quotes from the books or films.
+11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
+12. Bump `Data.VERSION` when the network messages or save layout change. The next merge to `main` then publishes that version under Releases.
 
 ## Traps that have bitten us
 

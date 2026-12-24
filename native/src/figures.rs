@@ -252,7 +252,7 @@ impl Fig {
         if full && self.ik < 0.5 { for f in &mut self.foot { let y = f.y; let fk = f.fk; *f = Foot { at: Vector3::new(fk.x, self.pos.y, fk.z), t: 1.0, yaw: self.face.x, y, fk, used: true, ..Foot::default() }; } self.going = false; }
 
         // Cloth: hangs, trails, swings on, and stays clear of the leg behind.
-        let behind = m[14].origin.z.max(m[15].origin.z).max(0.0); let heel = (0..2).map(|i| (m[LEG[i][1]] * v3(PIVOT[LEG[i][2]])).z).fold(0.0, f32::max).max(behind * 0.0); let up = m[TORSO].basis; let pitch = (up * Vector3::UP).z.atan2((up * Vector3::UP).y); let roll = -(up * Vector3::UP).x.atan2((up * Vector3::UP).y);
+        let heel = (0..2).map(|i| (m[LEG[i][1]] * v3(PIVOT[LEG[i][2]])).z).fold(0.0, f32::max); let up = m[TORSO].basis; let pitch = (up * Vector3::UP).z.atan2((up * Vector3::UP).y); let roll = -(up * Vector3::UP).x.atan2((up * Vector3::UP).y);
         let gust = (self.life * 2.3 + self.seed as f32).sin() * 0.030 + (self.life * 5.1).sin() * 0.012; let fall = (-self.vel.y * 0.05).clamp(-0.2, 0.7) * (self.anim == FALL) as i32 as f32; let trail = (-(lv.z * -0.085).clamp(-0.12, 0.80)).min(-(heel - 0.22).max(0.0) * 0.55) - fall + gust;
         for (k, w) in [trail, (-lv.x * 0.05 + spin * 0.045).clamp(-0.5, 0.5)].into_iter().enumerate() { let n = (dt / 0.012).ceil().clamp(1.0, 8.0); let h = dt / n; for _ in 0..n as i32 { let z = &mut self.cape[k]; z.v += ((w - z.x) * 85.0 - z.v * 10.0) * h; z.x += z.v * h; } }
         let hang = if matches!(self.anim, DODGE | DEAD) { [self.cape[0].x * 0.3, 0.0, 0.0] } else { [(self.cape[0].x - pitch).clamp(-1.2, 0.35), 0.0, (self.cape[1].x - roll).clamp(-0.5, 0.5)] }; let p = v3(PIVOT[CAPE]); let k = turn(hang); m[CAPE] = m[TORSO] * Transform3D::new(k, p - k * p); self.out = m;

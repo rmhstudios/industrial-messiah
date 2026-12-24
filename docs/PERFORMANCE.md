@@ -13,7 +13,8 @@
 | Buildings | Placing or removing one edits one entry of one MultiMesh. Neighbours change only when their shape does |
 | Lights, beams, dust | Made once, then reused |
 | Collision | Height map and tile grid. The physics server is switched off |
-| Materials | Roughness, normal and brightness share one texture, so triplanar costs one read per axis |
+| Materials | Two packed textures, read once per axis that faces the camera. Plus one read for broad patches and two for close detail, only where it shows |
+| Textures | 73 MB: concrete, rock, cliff, sand and hide at 2048, the rest at 1024 or mixed. *Texture detail: Half* leaves out the biggest level, 18 MB |
 | Interface | Readouts update at 2 Hz. Windows are filled 3 ms per frame, the big ones are kept and shown again |
 | Saving | Packing and writing happen on another thread |
 

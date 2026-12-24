@@ -11,7 +11,7 @@ var _n := 0; var _cursor := 0
 
 func setup(terrain: Terrain, spice: SpiceField) -> void:
 	t = terrain; mat.shader = load("res://shaders/sand.gdshader")
-	for k in [["noise_t", "noise"], ["sand_t", "sand"], ["cliff_t", "cliff"], ["rock_t", "rock"]]: mat.set_shader_parameter(k[0], Mats.tex(k[1]))
+	for k in [["noise_t", "noise"], ["sand_t", "sand"], ["sand_n", "sand_n"], ["cliff_t", "cliff"], ["cliff_n", "cliff_n"], ["rock_t", "rock"], ["rock_n", "rock_n"]]: mat.set_shader_parameter(k[0], Mats.tex(k[1]))
 	set_spice(spice); track_tex = _layers(64, NativeTraffic.TILE, 0); mat.set_shader_parameter("track_t", track_tex)
 	var at := PackedInt32Array(); for j in SIDE: for i in SIDE: at.append_array([i * CHUNK, j * CHUNK])
 	var made := []; for l in LEVELS: made.append(t.nat.chunks(at, CHUNK >> l, 1 << l))

@@ -5,7 +5,7 @@ extends RefCounted
 ## slot: [texture, tint, uv scale, detail, bump, metallic, roughness, dust, seams]
 const SLOTS := {
 	hull = ["metal", Color("5f5a52"), 0.30, 1.1, 1.3, 0.3, 0.58, 0.6, 1.35], hull2 = ["metal", Color("37352f"), 0.30, 0.9, 1.2, 0.3, 0.58, 0.8, 0.9], dark = ["metal", Color("25221f"), 0.4, 0.9, 1.0, 0.5, 0.5, 0.55, 0.0],
-	steel = ["rust", Color("7d7b77"), 0.4, 0.6, 0.8, 0.85, 0.38, 0.35, 0.0], concrete = ["concrete", Color("716759"), 0.16, 1.15, 1.6, 0.0, 0.9, 0.55, 2.4], concrete2 = ["concrete", Color("4c463d"), 0.16, 1.15, 1.6, 0.0, 0.9, 0.7, 0.0],
+	steel = ["rust", Color("7d7b77"), 0.4, 0.6, 0.8, 0.85, 0.38, 0.35, 0.0], concrete = ["concrete", Color("887662"), 0.16, 1.55, 1.7, 0.0, 0.9, 0.55, 2.4], concrete2 = ["concrete", Color("5c5044"), 0.16, 1.55, 1.7, 0.0, 0.9, 0.7, 0.0],
 	copper = ["rust", Color("8a4a2c"), 0.5, 0.5, 0.7, 0.8, 0.42, 0.35, 0.0], gold = ["metal", Color("c79043"), 0.6, 0.4, 0.4, 1.0, 0.28, 0.12, 0.0], rubber = ["leather", Color("191715"), 0.5, 0.8, 1.5, 0.0, 0.85, 0.95, 0.0],
 	glass = ["metal", Color("0d1718"), 0.5, 0.2, 0.1, 0.4, 0.10, 0.28, 0.0], cloth = ["cloth", Color("8d7c63"), 1.6, 0.8, 0.9, 0.0, 0.95, 0.55, 0.0], cloth2 = ["cloth", Color("3f3d3a"), 1.8, 0.8, 0.9, 0.0, 0.92, 0.45, 0.0],
 	leather = ["leather", Color("35241a"), 1.6, 0.9, 1.0, 0.0, 0.62, 0.3, 0.0], skin = ["leather", Color("8a5d44"), 1.5, 0.25, 0.3, 0.0, 0.58, 0.05, 0.0], worm = ["hide", Color("58453a"), 0.13, 1.5, 3.2, 0.0, 0.74, 0.34, 0.0], wormin = ["hide", Color("32160f"), 0.3, 1.0, 1.6, 0.0, 0.42, 0.0, 0.0],
@@ -30,16 +30,27 @@ static var _tex := {}; static var _mat := {}; static var _model := {}
 static var joints: ImageTexture; static var capes: ImageTexture
 
 static func tex(n: String) -> Texture2D:
-	if not _tex.has(n): _tex[n] = load("res://assets/textures/%s.png" % n)
+	if not _tex.has(n): _tex[n] = _fit(load("res://assets/textures/%s.png" % n))
 	return _tex[n]
+## Half size on the lowest setting: the biggest level is left out. A processor that has to draw by itself (screenshots on
+## machines without a graphics card) gets them unpacked, because it would unpack every texel at every read.
+static func _fit(t: Texture2D) -> Texture2D:
+	if DisplayServer.get_name() == "headless": return t
+	var soft := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU
+	if not soft and Settings.v.tex > 0: return t
+	var i := t.get_image()
+	if Settings.v.tex == 0 and i.has_mipmaps(): i = Image.create_from_data(i.get_width() / 2, i.get_height() / 2, i.get_mipmap_count() > 1, i.get_format(), i.get_data().slice(i.get_mipmap_offset(1)))
+	if soft and i.is_compressed(): i.decompress()
+	return ImageTexture.create_from_image(i)
 static func slot(n: String, anim := 0, figure := false) -> ShaderMaterial:
 	var key := "%s/%d/%s" % [n, anim, figure]
 	if _mat.has(key): return _mat[key]
 	var s: Array = SLOTS.get(n, SLOTS.hull); var m := ShaderMaterial.new(); m.shader = load("res://shaders/figure.gdshader" if figure else "res://shaders/surf.gdshader")
-	for p in [["det", tex(s[0])], ["tint", s[1]], ["uv_scale", s[2]], ["detail", s[3]], ["bump", s[4]], ["metallic", s[5]], ["rough", s[6]], ["dust", s[7]], ["seams", s[8]], ["anim", anim]]: m.set_shader_parameter(p[0], p[1])
+	for p in [["det", tex(s[0])], ["det_n", tex(s[0] + "_n")], ["tint", s[1]], ["uv_scale", s[2]], ["detail", s[3]], ["bump", s[4]], ["metallic", s[5]], ["rough", s[6]], ["dust", s[7]], ["seams", s[8]], ["anim", anim]]: m.set_shader_parameter(p[0], p[1])
 	for p in WEAR[SAME.get(n, n if WEAR.has(n) else "hull")]: m.set_shader_parameter(p[0], p[1])
 	if n == "glow": m.set_shader_parameter("glow", Color(1.0, 0.44, 0.13)); m.set_shader_parameter("glow_power", 2.6)
 	elif n == "glowblue": m.set_shader_parameter("glow", Color(0.22, 0.55, 1.0)); m.set_shader_parameter("glow_power", 2.4)
+	m.set_shader_parameter("noise_t", tex("noise")); m.set_shader_parameter("joint", 1 if n == "concrete" else (2 if n.begins_with("hull") else 0)); m.set_shader_parameter("macro", 0.0 if n.begins_with("glow") or n in ["glass", "belt", "water"] else (1.5 if n.begins_with("concrete") else 1.0))
 	if n == "belt": m.set_shader_parameter("chevrons", true)
 	if n in ["horn", "worm", "wormin", "tooth", "sail"]: m.set_shader_parameter("settle", 0.0)
 	if n == "sail": m.set_shader_parameter("through", 0.55)

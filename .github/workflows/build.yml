@@ -51,14 +51,6 @@ jobs:
     timeout-minutes: 25
     steps: *build
 
-  # Macs with Apple silicon only.
-  native-macos:
-    name: Rust core (${{ matrix.name }})
-    strategy: { matrix: { include: [{ name: macos, os: macos-latest, lib: libmessiah_native.dylib }] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    steps: *build
-
   test:
     name: Test (${{ matrix.suite }})
     needs: native-linux
@@ -117,24 +109,41 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: 'build/${{ matrix.dir }}', if-no-files-found: error }
 
-  # On a Mac, because only Godot on Apple silicon can compile shaders for Metal.
-  export-macos:
-    name: Export (macOS)
-    needs: [native-linux, native-macos]
+  # Apple silicon only. All in one job, because free Macs are rare: GitHub gives up on a job that finds none for 15 minutes.
+  # On a Mac, because only Godot there can compile shaders for Metal.
+  macos:
+    name: macOS
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { pattern: native-*, path: native/bin, merge-multiple: true }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: cargo-macos-${{ hashFiles('native/Cargo.lock', 'native/src/**') }}
+          restore-keys: cargo-macos-
+      - name: Rust core
+        env: { MACOSX_DEPLOYMENT_TARGET: '13.0' }
+        run: cd native && cargo build --release --locked && mkdir -p bin && cp target/release/libmessiah_native.dylib bin/
       - run: tools/ci/godot.sh $GODOT_VERSION templates
-      - run: |
+      - name: Export
+        run: |
           tools/ci/import.sh; mkdir -p build/macos
           godot --path . --rendering-method forward_plus --audio-driver Dummy --export-release macOS build/macos/IndustrialMessiah.zip 2>&1 | tee export.txt | grep -vE '^\[ *[0-9]+% \]' || true
           grep -q baking_shaders export.txt || { echo "Shaders were not compiled into this build"; exit 1; }
           ls -la build/macos; unzip -p build/macos/IndustrialMessiah.zip '*Contents/Info.plist' | grep -A1 GameMode
       - uses: actions/upload-artifact@v4
         with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error }
+      - name: Start
+        run: |
+          mkdir game; cd game; unzip -q ../build/macos/IndustrialMessiah.zip; X=$(find . -path '*Contents/MacOS/*' -type f | head -1); codesign -dv "$X" 2>&1 | head -5; lipo -archs "$X"
+          "$X" --headless --quit-after 600 -- --server x > log.txt 2>&1 & P=$!
+          for i in $(seq 60); do grep -q 'SERVER listening' log.txt && break; sleep 1; done
+          cat log.txt; kill $P 2>/dev/null || true
+          grep -q 'SERVER listening' log.txt
+          ! grep -q 'SCRIPT ERROR' log.txt
 
   smoke:
     name: Start on ${{ matrix.os }}
@@ -147,7 +156,7 @@ jobs:
         include:
           - { dir: linux, os: ubuntu-22.04 }
           - { dir: windows, os: windows-latest }
-    steps: &smoke
+    steps:
       - uses: actions/download-artifact@v4
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: game }
       - name: Run a dedicated server for ten seconds
@@ -157,7 +166,6 @@ jobs:
           case ${{ matrix.dir }} in
             linux) chmod +x IndustrialMessiah.x86_64; X=./IndustrialMessiah.x86_64 ;;
             windows) X=./IndustrialMessiah.exe ;;
-            macos) unzip -q IndustrialMessiah.zip; X=$(find . -path '*Contents/MacOS/*' -type f | head -1) ;;
           esac
           "$X" --headless --quit-after 600 -- --server x > log.txt 2>&1 & P=$!
           for i in $(seq 60); do grep -q 'SERVER listening' log.txt && break; sleep 1; done
@@ -165,20 +173,12 @@ jobs:
           grep -q 'SERVER listening' log.txt
           ! grep -q 'SCRIPT ERROR' log.txt
 
-  smoke-macos:
-    name: Start on ${{ matrix.os }}
-    needs: export-macos
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { include: [{ dir: macos, os: macos-latest }] } }
-    steps: *smoke
-
   # Every playable build goes to the Releases page. A push to main publishes the version in scripts/data.gd if it is
   # new, and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    needs: [test, native-test, smoke, smoke-macos]
+    needs: [test, native-test, smoke, macos]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: { contents: write }

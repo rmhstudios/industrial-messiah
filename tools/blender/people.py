@@ -323,10 +323,11 @@ def armour(P, big):
     m, h = ('hull2', 'house'); suit(P, 'cloth2'); gloves(P, 'leather'); boots(P, 'leather', 'rubber', 'dark'); belt(P, 'leather', 'steel', 'leather')
     # breast and back of three overlapping lames, open at the sides
     for i, (z0, z1, o) in enumerate(((1.050,1.165,.024), (1.140,1.270,.029), (1.245,1.462,.034))):
-        for y in (1, -1): P.plate(m if i < 2 or y < 0 else h if big else m, lambda c, y=y: abs(c.x) < .22 and c.y*y > -.03 and .96 < c.z < 1.56, [((0,0,z1),(0,0,1)), ((0,0,z0),(0,y*.10,-1)), ((.158,0,1.3),(1,0,.30 if i == 2 else 0)), ((-.158,0,1.3),(-1,0,.30 if i == 2 else 0)), ((0,y*.012,0),(0,-y,0))], o, .008, .003, 16)
+        for y in (1, -1): P.plate(m if i < 2 or y < 0 else h if big else m, lambda c, y=y: abs(c.x) < .22 and c.y*y > -.03 and .96 < c.z < 1.56, [((0,0,z1),(0,0,1)), ((0,0,z0),(0,y*.10,-1)), ((.158,0,1.3),(1,0,.30 if i == 2 else 0)), ((-.158,0,1.3),(-1,0,.30 if i == 2 else 0)), ((0,y*.012,0),(0,-y,0))], o, .008, .003, 16, int(i == 2))
     for s in (-1, 1):
         n = 4 if big else 3
-        for i in range(n): z = 1.40 - i*.050; P.plate(h if i == 0 else m, lambda c, s=s: c.x*s > .10 and 1.18 < c.z < 1.56, [((s*(.135 if i == 0 else .165),0,1.44),(-s,0,-.45)), ((0,0,z-.045),(s*.22,0,-1))] + ([((0,0,z+.030),(0,0,1))] if i else []), .020 + (n-i)*(.007 if big else .0045), .008, .003, 10)
+        P.plate(h, lambda c, s=s: c.x*s > .10 and 1.18 < c.z < 1.56, [((s*.135,0,1.44),(-s,0,-.45)), ((s*.24,0,1.392),(s*.22,0,-1))], .020 + n*(.007 if big else .0045), .008, .003, 12, 1)
+        for i in range(1, n): z = 1.40 - i*.050; P.plate(m, lambda c, s=s: c.x*s > .17 and 1.10 < c.z < 1.50, [((s*(.204 if i == 1 else .190),0,z),(-s,0,-.2 if i == 1 else 0)), ((s*.24,0,z-.034),(s*.16,0,-1)), ((s*.24,0,z+.028),(-s*.16,0,1))], .018 + (n-i)*(.006 if big else .0045), .007, .0025, 12, 1)   # rings around the arm, each under the one above
         P.plate(m, lambda c, s=s: c.x*s > .186 and .92 < c.z < 1.16, [((0,0,1.105),(0,0,1)), ((0,0,.965),(0,0,-1))], .017, .009, .003, 10); P.plate('steel', lambda c, s=s: c.x*s > .186 and .92 < c.z < 1.20, [((0,0,1.116),(0,0,1)), ((0,0,1.096),(0,0,-1))], .023, .008, .002, 10)
         P.plate(m, lambda c, s=s: c.x*s > 0 and c.y > -.02 and .24 < c.z < .56, [((0,0,.475),(0,0,1)), ((0,0,.335),(0,0,-1)), ((0,.010,.5),(0,-1,0))], .022, .010, .004, 12, 1); P.plate(m, lambda c, s=s: c.x*s > 0 and c.y > -.02 and .40 < c.z < .66, [((0,0,.580),(0,0,1)), ((0,0,.480),(0,0,-1)), ((0,.018,.5),(0,-1,0))], .027, .010, .004, 12, 1)
         for i in range(3): P.plate(m, lambda c, s=s: c.x*s > .01 and .66 < c.z < 1.02, [((0,0,.965-i*.062),(0,0,1)), ((0,0,.895-i*.062),(0,0,-1)), ((s*(.060+i*.008),0,0),(-s,0,0))], .030+i*.004, .007, .003, 12)
@@ -349,7 +350,9 @@ def champion(P):
     armour(P, True); helm(P, 'gold', 'house')
     # a half disc of thin ribs over the crown
     for i in range(19): a = rad(-84 + i*9.33); d = Vector((sin(a), 0, cos(a))); c = Vector((0,-.030,1.700)); L = .215 + .055*cos(a)**2; P.box('gold' if i % 2 else 'house', c + d*(.135+L/2), (.010 if i % 2 else .022, .012, L), (0,-math.degrees(-a),0), 'head', .002)
-    P.lathe('gold', [(.012,0),(.036,.005),(.036,.012),(.024,.018),(.004,.020)], (-.120,.120,1.420), (-90,0,34), 20, 'torso'); P.lathe('gold', [(.012,0),(.036,.005),(.036,.012),(.024,.018),(.004,.020)], (.120,.120,1.420), (-90,0,-34), 20, 'torso'); hook(P); carbine(P); P.cloth('house')
+    for s in (-1, 1):   # clasps of the cape, on top of the breastplate
+        c, n = _st.find_nearest(Vector((s*.112,.14,1.415)))[:2]; r = math.degrees(math.atan2(n.x, n.y)); P.lathe('gold', [(.012,0),(.034,.004),(.036,.012),(.024,.020),(.004,.022)], c + n*.036, (-90+math.degrees(math.asin(n.z)),0,-r), 24, 'torso')
+    hook(P); carbine(P); P.cloth('house')
 
 if __name__ == '__main__':
     for n in sys.argv[1:] or ['worker', 'trooper', 'champion']: P = Person(n); globals()[n](P); P.save()

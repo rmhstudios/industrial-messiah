@@ -343,7 +343,7 @@ var _meals: Array = []   ## [node, worm, seconds, giant]
 func _doomed(e: Dictionary, by: Dictionary) -> bool:
 	if e.sub != "" or by.state != "emerge" or by.t > 1.7: return false
 	var L: Dictionary = by.get("prey", {}); by.prey = L; if not L.has(e.id) and by.t < 0.25: return false
-	if not L.has(e.id): L[e.id] = (by.sub == "old" or e.hp <= 380.0) and e.pos.distance_to(by.pos) < (Data.OLD_WORM.bite if by.sub == "old" else 12.0)   # settled as it comes up: the bite itself changes the numbers
+	if not L.has(e.id): L[e.id] = (by.sub == "old" or e.hp < 0.636) and e.pos.distance_to(by.pos) < (Data.OLD_WORM.bite if by.sub == "old" else 12.0)   # settled as it comes up: the bite itself changes the numbers. It takes 380 of 600
 	return L[e.id]
 func _shove(dt: float) -> void:
 	var L := []; for e in view.values(): if e.kind == "worm": L.append(e)

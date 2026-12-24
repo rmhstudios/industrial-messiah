@@ -5,7 +5,7 @@ extends Node3D
 
 const WALK := 4.6; const RUN := 8.2; const SNEAK := 2.1; const G := 19.0
 var w; var cam := Camera3D.new(); var pos := Vector3(0, 8, 13); var vel := Vector3.ZERO; var yaw := 0.0; var pitch := -0.15; var body_yaw := 0.0; var ground_speed := 0.0
-var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var _sit := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true; var turning := false
+var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var _sit := 0.0; var _out := Vector3.ZERO; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true; var turning := false
 var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := false; var dodge_t := 0.0; var dodge_dir := Vector3.ZERO; var trauma := 0.0; var air_from := Vector3.INF; var launched := false
 var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _tilt := 0.0; var _fov := 0.0; var lens := 1.0
 # building
@@ -340,7 +340,7 @@ func _camera(dt: float) -> void:
 				var q0 := maxf(py - u, -1.45); var free := _room(foc + look.x * side, Basis.from_euler(Vector3(q0, yw, 0)).z, step); if free > most: most = free; tilt = py - q0
 				if free * step >= 1.7: break
 		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side; at += look.z * step * _room(at, look.z, step)
-		if worm: at = w.ents.worms.clear(at, 1.6)
+		_out = _out.lerp(w.ents.worms.clear(at, 1.6) - at if worm else Vector3.ZERO, 1.0 - exp(-dt * 9.0)) if worm or _sit > 0.01 else Vector3.ZERO; at += _out   # out of the hide, without a jolt
 		at.y = maxf(at.y, w.terrain.height(at.x, at.z) + 0.4)
 	if k > 0.0:   # the head of your own body, with most of the bobbing taken out
 		var fig: int = w.me().get("fig", -1); var neck: Vector3 = w.figs.nat.neck(fig) if fig >= 0 else Vector3.UP * 1.58

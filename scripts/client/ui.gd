@@ -5,7 +5,7 @@ extends RefCounted
 ## neon and no screens that draw by themselves. Everything visual comes from here.
 
 const INK := Color("0f0c09"); const BONE := Color("efe3cf"); const DIM := Color("bfae94"); const FAINT := Color(0.94, 0.89, 0.81, 0.14); const SPICE := Color("e8843c"); const EYES := Color("6fb1ff"); const GOOD := Color("a9c77d"); const BAD := Color("f27d60")
-const AMBER := Color("ffbe70"); const WATER := Color("4fa3b8"); const IRON := Color("2b231c"); const PIT := Color("0d0a07"); const COPPER := Color("a5683d"); const STONE := Color("cdb48c")
+const AMBER := Color("ffbe70"); const WATER := Color("4fa3b8"); const IRON := Color("33281e"); const PIT := Color("0d0a07"); const COPPER := Color("a5683d"); const STONE := Color("cdb48c")
 const STAMP := Color("1c1108"); const RUST := Color("6e1606")   ## letters on stone, and a warning on stone
 static var _f := {}
 ## body: to read. title: stamped through a stencil. num: broad figures for counters and gauges.
@@ -13,7 +13,7 @@ static func font(kind := "body", weight := 400, track := 0) -> Font:
 	var k := "%s%d/%d" % [kind, weight, track]
 	if not _f.has(k):
 		var v := FontVariation.new(); v.base_font = load("res://assets/fonts/%s.ttf" % ("SairaStencilOne" if kind == "title" else "Saira")); v.fallbacks = [load("res://assets/fonts/Symbols.ttf"), load("res://assets/fonts/Inter.ttf")]; v.spacing_glyph = track
-		if kind != "title": v.variation_opentype = {"wght": mini(weight + 60, 900), "wdth": 112 if kind == "num" else 92}
+		if kind != "title": var ts := TextServerManager.get_primary_interface(); v.variation_opentype = {ts.name_to_tag("wght"): weight + 30, ts.name_to_tag("wdth"): 108 if kind == "num" else 90}   # by number: written as words they are ignored
 		_f[k] = v
 	return _f[k]
 static func label(t: String, size := 15, c := BONE, kind := "body", weight := 400, track := 0) -> Label:
@@ -30,7 +30,7 @@ class Plate extends PanelContainer:
 	var m := ShaderMaterial.new(); var _sz := Vector2.ZERO
 	func _init(pad := Vector4(16, 12, 16, 12), o := {}) -> void:
 		m.shader = load("res://shaders/plate.gdshader"); m.set_shader_parameter("grain_t", UI.cast_tex()); material = m; for k in o: m.set_shader_parameter(k, o[k])
-		var s := StyleBoxFlat.new(); s.bg_color = Color.WHITE; s.set_expand_margin_all(M); s.content_margin_left = pad.x; s.content_margin_top = pad.y; s.content_margin_right = pad.z; s.content_margin_bottom = pad.w; add_theme_stylebox_override("panel", s); resized.connect(_fit); _fit()
+		var s := StyleBoxFlat.new(); s.bg_color = Color.WHITE; s.set_expand_margin_all(M); s.content_margin_left = pad.x; s.content_margin_top = pad.y; s.content_margin_right = pad.z; s.content_margin_bottom = pad.w; add_theme_stylebox_override("panel", s); draw.connect(_fit)   # not `resized`, which stays silent about what happens before it enters the tree
 	func _fit() -> void: if size != _sz: _sz = size; m.set_shader_parameter("size", size)
 	func put(k: String, x: Variant) -> void: m.set_shader_parameter(k, x)
 ## A window: the front of a machine. Title plate of sandstone with a pilot lamp, and the workings behind it.
@@ -88,10 +88,11 @@ static func grid(n: int, sep := 10) -> GridContainer: var g := GridContainer.new
 static func gap() -> Control: var c := Control.new(); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 static func line() -> ColorRect: var c := ColorRect.new(); c.color = FAINT; c.custom_minimum_size = Vector2(1, 1); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 static func scroll(c: Control, sz: Vector2) -> ScrollContainer:
-	var s := ScrollContainer.new(); s.custom_minimum_size = sz; s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.add_child(c); var bar := s.get_v_scroll_bar(); bar.custom_minimum_size.x = 8
-	for k in ["scroll", "scroll_focus"]: bar.add_theme_stylebox_override(k, box(PIT, 2, Vector2(3, 0), "down"))
-	for k in ["grabber", "grabber_highlight", "grabber_pressed"]: bar.add_theme_stylebox_override(k, box(COPPER if k == "grabber" else COPPER.lightened(0.2), 2, Vector2(3, 0)))
-	return s
+	var s := ScrollContainer.new(); s.custom_minimum_size = sz; s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.add_child(c); bars(s); return s
+static func bars(s: ScrollContainer) -> void:
+	for bar: ScrollBar in [s.get_v_scroll_bar(), s.get_h_scroll_bar()]:
+		bar.custom_minimum_size = Vector2(8, 8); for k in ["scroll", "scroll_focus"]: bar.add_theme_stylebox_override(k, box(PIT, 2, Vector2(3, 3), "down"))
+		for k in ["grabber", "grabber_highlight", "grabber_pressed"]: bar.add_theme_stylebox_override(k, box(COPPER if k == "grabber" else COPPER.lightened(0.2), 2, Vector2(3, 3)))
 static func icon(n: String, s := 56.0) -> Control:
 	var p := "res://assets/icons/%s.png" % n; var t := TextureRect.new(); t.custom_minimum_size = Vector2(s, s); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; if ResourceLoader.exists(p): t.texture = load(p)
 	return t
@@ -179,7 +180,7 @@ class Gauge extends Control:
 	func _init(kind: int, s: Vector2, c: Color, fs := 0, ink := UI.BONE, o := {}) -> void:
 		custom_minimum_size = s; mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_vertical = Control.SIZE_SHRINK_CENTER; m.shader = load("res://shaders/gauge.gdshader"); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("kind", kind); m.set_shader_parameter("size", s); m.set_shader_parameter("value", 1.0); face.material = m; face.mouse_filter = Control.MOUSE_FILTER_IGNORE; face.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(face); color = c; for k in o: m.set_shader_parameter(k, o[k])
 		if fs: l = UI.label("", fs, ink, "num", 700); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; add_child(l)
-		resized.connect(func(): m.set_shader_parameter("size", size))
+		face.draw.connect(func(): m.set_shader_parameter("size", face.size))
 	func _tint(c: Color) -> void: if c != color: color = c; m.set_shader_parameter("color", c)
 	func _say(t: String) -> void: if t != text: text = t; if l: l.text = t
 	func _process(dt: float) -> void: if absf(shown - value) > 0.001: shown = lerpf(shown, value, 1.0 - exp(-dt * 7.0)); m.set_shader_parameter("value", shown)
@@ -212,11 +213,13 @@ static func glyph(c: CanvasItem, b: String, at: Vector2, h_: float) -> void:
 ## Text with keys in it: "{hit} dig     {use} get out". An {action} becomes the key's name, or the button drawn, whichever
 ## device was used last. Follows a change of device by itself. Buttons can be named directly: {rs}.
 class Keys extends Control:
+	const GAP := "     "
 	var text := "": set = _set_text
-	var px := 14; var align := 0.0; var _rows: Array = []; static var _re: RegEx
+	var px := 14; var align := 0.0; var room := 0.0: set = _set_room; var _rows: Array = []; static var _re: RegEx
 	static func make(t: String, size := 14, side := 0.0) -> Keys: var k := Keys.new(); k.px = size; k.align = side; k.text = t; k.mouse_filter = Control.MOUSE_FILTER_IGNORE; k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return k
 	func _ready() -> void: Pad.changed.connect(_fit)
 	func _set_text(t: String) -> void: if t != text: text = t; _fit()
+	func _set_room(x: float) -> void: if absf(x - room) > 1.0: room = x; _fit()   ## where a long row breaks in two, between keys. 0: never
 	func _gh() -> float: return px * 1.45
 	func _lh() -> float: return maxf(UI.font("body", 500).get_height(px), _gh()) + 5.0
 	func _cap_w(q: String) -> float: return maxf(_gh(), UI.font("body", 700).get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, px - 1).x + px * 0.8)
@@ -225,9 +228,15 @@ class Keys extends Control:
 		_rows.clear(); var W := 0.0; var fo := UI.font("body", 500)
 		for l in text.split("\n"):
 			var row := []; var x := 0.0
-			for m in _re.search_all(l):
-				var a := m.get_string(1); var parts: Array = [m.get_string()] if a == "" else (Pad.find(a) if Pad.on else [Pad.KEYS.get(a, a)])
-				for q: String in parts: var g := 0 if a == "" else (1 if Pad.on else 2); var ww := UI.glyph_w(q, _gh()) + 3.0 if g == 1 else (_cap_w(q) + 3.0 if g else fo.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x); row.append([g, q, x]); x += ww
+			for part in (l.split(GAP) if room > 0.0 else PackedStringArray([l])):
+				var bit := []; var y := 0.0
+				for m in _re.search_all(part):
+					var a := m.get_string(1); var parts: Array = [m.get_string()] if a == "" else (Pad.find(a) if Pad.on else [Pad.KEYS.get(a, a)])
+					for q: String in parts: var g := 0 if a == "" else (1 if Pad.on else 2); var ww := UI.glyph_w(q, _gh()) + 3.0 if g == 1 else (_cap_w(q) + 3.0 if g else fo.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x); bit.append([g, q, y]); y += ww
+				if row and x + 22.0 + y > room: _rows.append([row, x]); W = maxf(W, x); row = []; x = 0.0
+				if row: x += 22.0
+				for q in bit: q[2] += x; row.append(q)
+				x += y
 			_rows.append([row, x]); W = maxf(W, x)
 		custom_minimum_size = Vector2(ceilf(W), ceilf(_lh() * _rows.size() - 5.0)); update_minimum_size(); queue_redraw()
 	func _draw() -> void:

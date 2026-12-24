@@ -23,10 +23,11 @@ const WEAR := {
 	hull = [["wear", 0.8], ["wear_tint", Color("a89a88")], ["wear_metal", 0.85], ["wear_rough", 0.34]], concrete = [["wear", 0.5], ["wear_tint", Color("b49c7e")], ["wear_metal", 0.0], ["wear_rough", 0.95]],
 	cloth = [["wear", 0.35], ["wear_tint", Color("a2927b")], ["wear_metal", 0.0], ["wear_rough", 0.95]], leather = [["wear", 0.6], ["wear_tint", Color("7d5e44")], ["wear_metal", 0.0], ["wear_rough", 0.5]],
 	inner = [["wear", 0.0]], blade = [["wear", 0.10], ["wear_tint", Color("8d8272")], ["wear_metal", 0.85], ["wear_rough", 0.36]], armour = [["wear", 0.55], ["wear_tint", Color("8d8272")], ["wear_metal", 0.85], ["wear_rough", 0.36]], copper = [["wear", 0.8], ["wear_tint", Color("d08d5c")], ["wear_metal", 0.95], ["wear_rough", 0.28]], white = [["wear", 0.85], ["wear_tint", Color("5a5046")], ["wear_metal", 0.2], ["wear_rough", 0.6]],
+	rust = [["wear", 0.6], ["wear_tint", Color("9a6a4a")], ["wear_metal", 0.15], ["wear_rough", 0.72]],   # rubbed rust is bare and pale, never polished
 	horn = [["wear", 0.45], ["wear_tint", Color("8a7458")], ["wear_metal", 0.0], ["wear_rough", 0.7]], worm = [["wear", 0.2], ["wear_tint", Color("8f7355")], ["wear_metal", 0.0], ["wear_rough", 0.8]], rock = [["wear", 0.45], ["wear_tint", Color("b08a66")], ["wear_metal", 0.0], ["wear_rough", 0.95]],
 	skin = [["wear", 0.0]], glow = [["wear", 0.0]], glowblue = [["wear", 0.0]], glass = [["wear", 0.08], ["wear_tint", Color("6b7070")], ["wear_metal", 0.0], ["wear_rough", 0.3]],
 }
-const SAME := {armour2 = "armour", husk = "concrete", rust = "copper", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", stone = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", water = "skin", spice = "skin"}
+const SAME := {armour2 = "armour", husk = "concrete", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", stone = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", water = "skin", spice = "skin"}
 const ANIM := {"belt1/body": 6, "belt2/body": 6, "belt3/body": 6, "sorter/body": 6, "tunnel/body": 6, "corner_l/body": 7, "corner_r/body": 8, "derrick/drill": 1, "miner/drill": 1, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "thumper/ram": 3, "hub/dish": 5, "repair/arm": 5, "turret/head": 5, "harpoon/head": 5}
 static var _tex := {}; static var _mat := {}; static var _model := {}
 static var joints: ImageTexture; static var capes: ImageTexture

@@ -3,7 +3,7 @@ Usage: python tools/blender/models.py [name ...]   (needs `pip install bpy`)"""
 import sys, os, math, random
 sys.path.insert(0, os.path.dirname(__file__))
 from kit import Model
-from detail import Loft, Quad, Drum, plate, plates, hull as skin, clad, ladder, rail, ram, hose, lamp, frustum, mass, slab, pipe, ring, walk, cage, wheel
+from detail import Loft, Quad, Drum, plate, plates, hull as skin, clad, ladder, rail, ram, hose, lamp, frustum, mass, slab, pipe, ring, walk, cage, wheel, _n
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); R = random.Random(4)
 from mathutils import Vector, Matrix, Euler, noise
 sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau
@@ -873,8 +873,33 @@ def shack(M):
             z += c; row += 1
     course(-2.2,-2.35, 2.2,-2.35, 1.9); course(-2.2,-2.2,-2.2,1.2, 1.7); course(2.2,-2.2,2.2,1.2, 1.7); course(-2.2,1.25,-.75,1.25, 1.9); course(.75,1.25,2.2,1.25, 1.9)
     L = Loft([(-2.9,2.45,1.05,.25,1.75,2.6),(-1.6,2.62,1.22,.25,1.72,2.6),(0,2.66,1.26,.25,1.72,2.6),(1.75,2.52,1.12,.25,1.78,2.6)]); wob = lambda q, n: n*.05*N.noise(q*1.3)
-    skin(M, 'dark', L, 10, 26, warp=wob); plates(M, 'rust', L, [0,.95,1.95,3.0], [i/16 for i in range(0,9)], .02, .01, .045, .012, 3, 2, jitter=.05, out=None, warp=wob, rng=rr, stagger=.3); plates(M, 'hull2', L, [.2,1.2,2.2], [.10,.19,.30], .03, .075, .035, .01, 3, 2, jitter=.03, warp=wob, rng=rr)
-    for y in (-2.0,-.6,.9): M.tube('hull2', [L((y+2.9)/1.55 if y < -1.3 else 1.4+(y+.6)*.8, v/20) + Vector((0,0,.10)) for v in range(0,11)], .045, 7)
+    skin(M, 'dark', L, 10, 26, warp=wob)
+    # sheets of every wreck around, in courses like tiles: each row laps over the one below
+    us = [0,.34,.72,1.08,1.46,1.84,2.22,2.60,3.0]; vs = [v/26 for v in range(14)]; pick = [[rr.choice(['rust','rust','hull2','concrete2','hull2','rust','stone']) for _ in range(13)] for _ in range(8)]
+    for m in ('rust','hull2','concrete2','stone'): plates(M, m, L, us, vs, .012, .012, .028, .008, 2, 1, jitter=.045, warp=lambda q, n: n*.05*N.noise(q*1.3) + n*.022*N.noise(q*5.1), rng=rr, stagger=.45, skip=lambda i, j: pick[i][j] != m)
+    for u, v, w, h, m in ((.5,.16,.42,.09,'hull2'),(1.62,.24,.5,.11,'rust'),(2.3,.10,.36,.08,'hull2'),(1.1,.36,.44,.09,'rust'),(2.5,.33,.3,.08,'rust')):   # patches, bolted over the leaks
+        plate(M, m, L, (u-w/2,u+w/2,v-h/2,v+h/2), .085, .03, .01, 3, 2, warp=wob)
+        for a in (-.43,.43):
+            for b in (-.40,.40): M.ball('steel', L(u+w*a, v+h*b)*1 + _n(L, u+w*a, v+h*b)*.12, .028, seg=6)
+    for u in (.02,.95,2.0,2.98): M.tube('dark', [L(u, v/28) + _n(L, u, v/28)*.10 for v in range(0,15)], .055, 7)
+    # both ends: planks and scrap up to the curve of the roof, a dark slit with louvres, a sill
+    for u, y, f in ((0,-2.93,-1),(3,1.78,1)):
+        ring = [L(u, q/240) for q in range(240)]; X = max(q.x for q in ring); lo = min(q.z for q in ring)
+        def top(x, r=ring): return max((q.z for q in r if abs(q.x-x) < .06), default=lo+.05)
+        x = -X+.03; n = 0
+        while x < X-.10:
+            w = min(rr.uniform(.20,.46), X-.03-x); a, b = x+.008, x+w-.008; vent = abs((a+b)/2) < .62; d = rr.uniform(.02,.07); z1, z2 = top(a)-.03, top(b)-.03; foot = lo+rr.uniform(-.10,.03)
+            for z0, h1, h2 in (((foot, lo+.32, lo+.32),(lo+.66, z1, z2)) if vent else ((foot, z1, z2),)):
+                if min(h1, h2) > z0+.05: M.poly(rr.choice(['hull2','rust','hull','hull2','concrete2']), [(a,z0),(b,z0),(b,h2),(a,h1)], .05, (0,y+f*d,0), (90,0,rr.uniform(-.4,.4)), bevel=.008); [M.ball('steel', ((a+b)/2, y+f*(d+.03), z), .022, seg=6) for z in (z0+.07, min(h1, h2)-.07)]
+            x += w; n += 1
+        for z in range(4): M.box('hull2', (0,y+f*.05,lo+.345+z*.078), (1.30,.10,.016), rot=(f*32,0,0), bevel=.004)
+        M.box('hull2', (0,y+f*.08,lo+.27), (1.46,.14,.06), bevel=.015); M.box('hull2', (0,y+f*.08,lo+.67), (1.46,.12,.06), bevel=.015); M.box('dark', (0,y+f*.09,lo-.10), (X*1.9,.13,.13), bevel=.02)
+    # what the wind may not have: sandbags along the eaves, stones on the ropes
+    for u, v, r in ((.30,.13,4),(.50,.125,-7),(.71,.135,3),(2.70,.13,-4),(2.88,.14,6),(.62,.385,5),(.84,.375,-5),(1.95,.38,3),(2.16,.37,-6)):
+        n = _n(L, u, v); at = L(u, v) + n*.10; M.box('sail', at, (.31,.50,.17), taper=(.80,.86), rot=(0,math.degrees(math.atan2(n.x, n.z)),r), bevel=.065)
+    for u in (.55,1.45,2.42):
+        M.tube('leather', [L(u, v/28) + _n(L, u, v/28)*.115 for v in range(-1,16)], .016, 5)
+        for v in (.13,.37): at = L(u, v) + _n(L, u, v)*.16; M.ball('concrete2', at, .11, (1.2,.9,.7), 7, (rr.uniform(0,40),rr.uniform(0,40),0))
     M.box('dark', (0,1.0,0), (1.5,.12,2.0), bevel=0); M.box('hull2', (0,1.36,1.92), (1.9,.34,.16), bevel=.03); M.poly('cloth', [(-.62,0),(-.02,.04),(-.08,-1.78),(-.5,-1.84),(-.66,-1.7)], .02, (0,1.46,1.92), (90,0,0), bevel=0)
     # the awning, slack between four poles
     import bmesh; bm = bmesh.new(); n = 18; V = {}

@@ -211,6 +211,8 @@ func test_wire() -> void:
 	ok(back.size() == rows.size(), "all rows arrive"); for i in rows.size(): for k in rows[i].size(): var a = rows[i][k]; var b = back[i][k]; ok(absf(float(a) - float(b)) < 0.05 if (a is float or a is int) else a == b, "row %d field %d: %s became %s" % [i, k, a, b])
 	var p: Sim.P = s.players[1]; p.pos = Vector3(1, 2, 3); p.stamp = 4.5; p.steer = Vector3(5, 6, 7); p.anim = 37; p.vehicle = 9; var v: Array = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[1] == p.pos and v[4] == 37 and v[5] == 9 and v[9] == 4.5 and v[10] == p.steer, "people")
 	ok(Wire.unpack_ents(Wire.pack_ents(1.0, [])[0])[1].is_empty(), "an empty world is still a message")
+	var rules := FileAccess.get_file_as_string("res://scripts/sim/sim.gd"); var find := RegEx.create_from_string("(?<!func )spawn\\(\"(\\w+)\"|\\b\\w+\\.state = \"(\\w*)\"")
+	for m in find.search_all(rules): ok(Wire.KINDS.has(m.get_string(1)) if m.get_string(1) else Wire.STATES.has(m.get_string(2)), "Wire can send %s" % m.get_string())
 
 ## 8 m/s in a circle, sent 30 times a second over a line that delays each packet differently and loses some.
 func test_track() -> void:
@@ -375,10 +377,41 @@ func test_save() -> void:
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var t := Sim.from_save(d)
 	ok(t.credits == s.credits and t.fac.all.size() == s.fac.all.size() and absf(t.spice.extracted - s.spice.extracted) < 0.01 and t.count_ents("harvester") == 1, "save round trip"); run(t, 2)
 
+func test_wrecks() -> void:
+	for sd in [1, 3, 5, 8, 21]:
+		var g := Terrain.new(sd); for i in Data.WRECKS.size(): var p := g.wrecks[i]; ok(not g.is_rock(p.x, p.y) and absf(p.length() - Data.WRECKS[i].dist) < 40.0 and g.wrecks[i] == Terrain.of(sd).wrecks[i], "seed %d wreck %d at %s" % [sd, i, p])
+	var s := sim(); s.join(1, "A"); run(s, 2); ok(s.count_ents("wreck") == Data.WRECKS.size(), "all lie there"); var lost: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "wreck" and e.home == 0: lost = e
+	var p: Sim.P = s.players[1]; p.pos = s.terrain.at(lost.pos + Vector2(4, 0)); s.request(1, "tow", [lost.id]); ok(lost.hopper == 0.0, "nothing to pull it")
+	var h := s.spawn("harvester", lost.pos + Vector2(12, 0)); h.maxhp = 600; h.hp = 600; s.request(1, "tow", [lost.id]); ok(int(lost.hopper) == h.id, "hooked"); s.request(1, "tow", [lost.id]); ok(lost.hopper == 0.0, "let go"); s.request(1, "tow", [lost.id])
+	h.driver = 1; ok(s.noises().any(func(n): return n[1] == Data.TOW.noise and n[2] == h.id), "the drag is heard, and leads to the harvester"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); run(t, 2); ok(t.count_ents("wreck") == 5, "saved")
+	var x0 := s.spice.extracted; var r0: float = s.storage.get("raw_spice", 0); var far := 0.0; h.driver = 0
+	for i in 3000: if h.pos.length() > 10.0 and s.wrecks[0]: h.pos = h.pos.move_toward(Vector2.ZERO, 0.4); s.tick(0.05); if s.ents.has(lost.id): far = maxf(far, lost.pos.distance_to(h.pos))
+	ok(far < Data.TOW.rope + 0.6, "stays on the cable, %.1f m" % far); ok(s.wrecks[0].is_empty() and s.count_ents("wreck") == 4, "taken apart at home"); ok(s.spice.extracted - x0 >= 1000.0 and s.storage.raw_spice - r0 >= 1000 and s._done("wreck") == 1.0, "its load counts")
+	t = Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); run(t, 2); ok(t.count_ents("wreck") == 4 and t.wrecks[0].is_empty(), "and never comes back")
+	# a worm that takes the harvester leaves the wreck
+	for e: Sim.Ent in t.ents.values(): if e.kind == "wreck": e.hopper = 9999.0; t.tick(0.05); ok(e.hopper == 0.0, "cable falls"); break
 func test_finish() -> void:
 	var s := sim(); s.join(1, "A"); for i in s.claims.size(): s.claims[i] = true
-	for e in Data.ERGS.size(): s.spice.sweep(e)
-	run(s, 2); ok(s.level == Data.PROPHECIES.size() - 1 and s.finished, "finale at level %d" % s.level)
+	var told := []; s.emit = func(k, d, _t = 0): if k in ["finale", "toast"]: told.append([k, d])
+	s.spice.set_claims(s.claims); for e in Data.ERGS.size(): empty(s, e)
+	run(s, 2); ok(s.level == Data.PROPHECIES.size() - 1 and s.finished, "last rank at level %d" % s.level); ok(told.filter(func(q): return q[0] == "finale").size() == 1, "milestone told once")
+	# it goes on: the sand fills up, more can be taken, steps follow and the market grows
+	var d0 := s.depth("plate"); var r := s.spice.reserve; s.spice.grow(1.0); empty(s, 7); run(s, 2); ok(s.spice.extracted > r * 1.15, "more than the planet once held"); ok(Data.legend(s.spice.extracted, r) >= 3 and s.depth("plate") > d0, "steps after the last rank")
+	ok(told.any(func(q): return q[0] == "toast" and String(q[1][0]).begins_with("Lissan al-Gaib ")), "a step is told")
+	var c := Data.climb(s.level, s.spice.extracted, r); ok(c[0] <= s.spice.extracted and s.spice.extracted < c[1], "the bar has a next step")
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); told.clear(); t.emit = func(k, d, _t = 0): if k in ["finale", "toast"]: told.append([k, d])
+	run(t, 2); ok(told.is_empty() and t.level == s.level and absf(t.spice.extracted - s.spice.extracted) < 1.0, "loading tells nothing twice %s" % [told])
+func empty(s: Sim, e: int) -> void:
+	for i in 65536: var p := SpiceField.center(i); if s.spice.erg_at(p) == e: s.spice.take(p, 1e9, 0.0)
+func test_regrow() -> void:
+	var f := SpiceField.new(Terrain.new(3), 100000.0); f.set_claims([true, true, true, true, true, true, true, true]); var full := f.erg_left[0]; var c := Data.erg_center(0); var k := f.seek(c, []); var at := SpiceField.center(k); var had := f.amount_at(at)
+	f.take(at, 1e9, 0.0); f.nat.drain_dirty(); ok(f.amount_at(at) == 0.0 and f.seek(c, []) != k, "dug sand is left alone"); var ext := f.extracted
+	for i in 10: f.grow(0.05)
+	ok(absf(f.amount_at(at) - had * 0.5) < had * 0.01, "half back, %.1f of %.1f" % [f.amount_at(at), had]); ok(f.extracted == ext, "growing is not taking"); ok(f.nat.drain_dirty().size() == 3, "only that cell is sent")
+	for i in 20: f.grow(0.05)
+	ok(absf(f.amount_at(at) - had) < 0.01 and absf(f.erg_left[0] - full) < 1.0, "never more than at the start")
+	# a storm is worth going out after
+	var s := sim(); s.join(1, "A"); var q := SpiceField.center(s.spice.seek(Data.erg_center(0), [])); s.spice.take(q, 1e9, 0.0); run(s, 40); var calm := s.spice.amount_at(q); s.spice.take(q, 1e9, 0.0); s.storming = true; s.storm_t = 999.0; run(s, 40); ok(calm > 0.0 and s.spice.amount_at(q) > calm * 4.0, "storm %.3f, calm %.3f" % [s.spice.amount_at(q), calm])
 
 func test_speed() -> void:
 	var s := sim()

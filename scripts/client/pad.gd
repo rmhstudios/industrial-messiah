@@ -193,6 +193,8 @@ func _go(s: String) -> void:
 			var gap := (maxf(b.position.y - a.end.y, a.position.y - b.end.y) if d.y != 0.0 else maxf(b.position.x - a.end.x, a.position.x - b.end.x)); var side := maxf(0.0, maxf(b.position.x - a.end.x, a.position.x - b.end.x) if d.y != 0.0 else maxf(b.position.y - a.end.y, a.position.y - b.end.y))
 			if gap < -6.0 or d.x != 0.0 and side > 0.0: continue
 			var cost := maxf(gap, 0.0) * 2.0 + side + absf(v.x if d.y != 0.0 else v.y) * 0.25; if cost < best: best = cost; near = c
+		if not near and not seen and pass_ == 0:   # nothing to pick on this part of the page: back to the closest thing in the list, not out to the close button
+			for c: Control in _targets(sc): var far := absf(c.get_global_rect().get_center().y - sc.get_global_rect().get_center().y) + absf(c.get_global_rect().get_center().x - a.get_center().x) * 0.25; if far < best: best = far; near = c
 		if near: break
 	if near: _focus(near); Sfx.play("click", null, 0.3)
 	elif d.y != 0.0: _roll(d * 90.0)

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The lost harvester near the landing: a bot drives out, hooks it on and tows it home, on several worlds at once. Seeds as arguments.
+cd "$(dirname "$0")/.."; R=0; P=(); D=$(mktemp -d); [ $# = 0 ] && set -- 1 5 16
+for s in "$@"; do (timeout 100 ${GODOT:-godot} --headless --fixed-fps 20 --path . -- --bot tow --seed "$s" > "$D/$s" 2>&1) & P+=($!); done
+for p in "${P[@]}"; do wait "$p" || R=1; done
+for s in "$@"; do grep -E '  ok  |FAIL|there and|SCRIPT ERROR|at: .*res://' "$D/$s" | sed "s/^/world $s /"; grep -q 'SCRIPT ERROR' "$D/$s" && R=1; done
+rm -rf "$D"; [ $R = 0 ] && echo "TOW OK"; exit $R

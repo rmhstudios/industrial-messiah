@@ -10,8 +10,10 @@ const LOGISTICS := ["belt", "splitter", "sorter", "tunnel"]
 class B:
 	var nat: NativeFactory
 	var id := 0; var type := ""; var def: Dictionary; var kind := ""
-	var pos := Vector2i.ZERO; var rot := 0; var size := 1
-	var hp := 1.0; var maxhp := 1.0; var recipe := ""
+	var pos := Vector2i.ZERO; var rot := 0: set = _sr
+	var size := 1; var maxhp := 1.0; var touched = null   ## ids whose saved row is out of date, shared by the factory
+	var hp := 1.0: set = _sh
+	var recipe := "": set = _sc
 	var filter := "": set = _sf
 	var timer := 0.0; var acc := 0.0; var data := {}
 	var item: String: get = _gi, set = _si
@@ -22,7 +24,11 @@ class B:
 	var prog: float: get = _gp
 	var level := 0.0                   ## height of the foundation, for pieces of a room
 	func center() -> Vector2: return Vector2(pos) * Data.TILE + (Vector2(0, 1) if rot == 0 else Vector2(1, 0)) if def.get("layer", 0) == 2 else (Vector2(pos) + Vector2(size, size) * 0.5) * Data.TILE
-	func _sf(v: String) -> void: filter = v; if nat: nat.set_filter(id, Data.IDX.get(v, 0))
+	func _touch() -> void: if touched != null: touched[id] = true
+	func _sr(v: int) -> void: rot = v; _touch()
+	func _sh(v: float) -> void: hp = v; _touch()
+	func _sc(v: String) -> void: recipe = v; _touch()
+	func _sf(v: String) -> void: filter = v; _touch(); if nat: nat.set_filter(id, Data.IDX.get(v, 0))
 	func _gi() -> String: return Data.KEYS[int(nat.belt_state(id).x)]
 	func _si(v: String) -> void: nat.put_belt(id, Data.IDX[v], 0.0)
 	func _gv() -> Dictionary: return Factory.unpack(nat.inv(id))
@@ -165,6 +171,32 @@ func level_for(type: String, pos: Vector2i, rot: int) -> float:
 	return snappedf(hi + 0.2, 0.05)
 ## Why this cannot be taken down yet, or "".
 func held(b: B) -> String: return "Take down what stands on it first" if b.kind == "shell" and b.def.layer == 0 and (at(b.pos) or piece(b.pos, 1) or edges(b.pos).any(func(e): return e != null)) else ""
+static func part(cost: Dictionary, f: float) -> Dictionary:
+	var r := {}; for k in cost: r[k] = ceili(cost[k] * f)
+	return r
+## What taking it down gives back: its price, less what mending it would cost.
+static func worth(b: B) -> Dictionary:
+	var r: Dictionary = b.def.cost.duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
+	var less := part(r, Data.MEND * hurt); for k in r: r[k] -= less[k]
+	return r
+static func _stand(at: Vector3, out: Vector3, k := Vector3.ONE) -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)).scaled_local(k), at)
+## Stonework that a room gets for free at this tile: [model, where]. See BuildView.
+func stonework(p: Vector2i) -> Array:
+	var r := []; var here := piece(p, 1) != null; var v := Vector3(p.x * 2.0, 0, p.y * 2.0)
+	for s in 2:   # the walls on two sides of this tile
+		var w := piece(p, 2 + s); var step := Vector2i(1 - s, s); if w == null or here == (piece(p - step, 1) != null): continue
+		var out := Vector3(step.x, 0, step.y) * (-1.0 if here else 1.0); var at := v + Vector3(s, 0, 1 - s) + Vector3.UP * w.level
+		r.append(["crest", _stand(at, out)]); if w.type != "door" and at(p - step if here else p) == null: r.append(["talus", _stand(at, out)])
+	var q := []; var mid := Vector2.ZERO   # the corner of this tile
+	for d in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]: if piece(p + d, 1): q.append(d); mid += Vector2(d) + Vector2(0.5, 0.5)
+	var side := [piece(p, 2), piece(p + Vector2i(0, -1), 2), piece(p, 3), piece(p + Vector2i(-1, 0), 3)]; var o := Vector3(-signf(mid.x), 0, -signf(mid.y))
+	if q.size() == 1:
+		var a: B = side[0 if q[0].y == 0 else 1]; var b: B = side[2 if q[0].x == 0 else 3]
+		if a and b and at(p + Vector2i(-1 - q[0].x, -1 - q[0].y)) == null: r.append(["bastion", _stand(v + o * 0.36 + Vector3.UP * a.level, Vector3.BACK)])
+	elif q.size() == 2 and mid.length() > 0.5:   # a straight wall, held where another one meets it from inside
+		var run := [side[0], side[1]] if mid.y == 0.0 else [side[2], side[3]]; var joint: B = (side[2] if mid.x > 0.0 else side[3]) if mid.y == 0.0 else (side[0] if mid.y > 0.0 else side[1])
+		if joint and run.all(func(w): return w != null and w.type != "door"): r.append(["bastion", _stand(v + o * 0.30 + Vector3.UP * joint.level, Vector3.BACK, Vector3(0.80, 0.93, 0.80))])
+	return r
 ## What a room still costs there, less the pieces it shares with its neighbours.
 func kit_cost(pos: Vector2i, rot: int) -> Dictionary:
 	var cost := {}
@@ -239,13 +271,13 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	b.id = id; next_id = maxi(next_id, id + 1); var keep := Vector2.ZERO
 	if b.kind == "shell":
 		if b.def.layer == 2: b.rot = rot & 1
-		b.level = level_for(type, pos, rot); shell[key(type, pos, rot)] = b; all[id] = b; count[type] = count.get(type, 0) + 1; _rooms.clear(); return b
+		b.level = level_for(type, pos, rot); shell[key(type, pos, rot)] = b; all[id] = b; b.touched = _touched; _touched[id] = true; count[type] = count.get(type, 0) + 1; _rooms.clear(); return b
 	if b.kind == "belt": var o := at(pos); if o: keep = nat.belt_state(o.id); remove(o)
 	var product := 0
 	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water"}[type]]; b.data.item = Data.KEYS[product]
 	nat.add(id, b.kind, pos.x, pos.y, rot, PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0)]))
 	if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
-	all[id] = b; count[type] = count.get(type, 0) + 1
+	all[id] = b; b.touched = _touched; _touched[id] = true; count[type] = count.get(type, 0) + 1
 	if beltlike(b): belts += 1
 	else: machines.append(b)
 	if b.def.has("reach"): stores.append(b)
@@ -256,6 +288,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 
 func remove(b: B) -> void:
 	if not all.has(b.id): return
+	_rows.erase(b.id)
 	if b.kind == "shell": shell.erase(key(b.type, b.pos, b.rot)); all.erase(b.id); count[b.type] -= 1; _rooms.clear(); return
 	stores.erase(b)
 	nat.remove(b.id); all.erase(b.id); count[b.type] -= 1
@@ -279,12 +312,24 @@ func tick(dt: float) -> void:
 	var sold := nat.take_sold()
 	for i in sold.size(): if sold[i] > 0: sim.market_sell(Data.KEYS[i], sold[i]); sim.stats.auto_sold = nat.auto_sold
 
-func save() -> Array:
-	var r := []
-	for b: B in all.values():
-		if b.kind == "shell": r.append([b.id, b.type, b.pos, b.rot, b.hp, "", "", 0, 0.0])
-		elif beltlike(b): var s := nat.belt_state(b.id); r.append([b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter, int(s.x), s.y])
-		else: r.append([b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter, b.inv, b.out, nat.mstate(b.id), b.acc, b.timer])
+func save() -> Array: return rows(capture())
+## A copy of this moment, as cheap as it gets. `rows` turns it into what is saved, on any thread.
+func capture() -> Array:
+	for id in _touched:
+		var b: B = all.get(id); if b: _rows[id] = [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter]
+	_touched.clear(); var clocks := {}; for b: B in machines: clocks[b.id] = [b.acc, b.timer]
+	return [all.keys(), _rows.duplicate(), clocks, nat.snapshot()]
+var _rows := {}; var _touched := {}   ## id -> what is saved of it, never changed, only replaced
+static func rows(c: Array) -> Array:
+	var s: Array = c[3]; var belt := {}; var mach := {}; var n: int = s[3].size() / maxi(1, s[2].size()); var r := []; for i in s[0].size(): belt[s[0][i]] = s[1][i]
+	for i in s[2].size(): mach[s[2][i]] = i
+	for id in c[0]:
+		var q: Array = c[1][id]; var w := q.duplicate(); var m: int = mach.get(id, -1); var k: Array = c[2].get(id, [0.0, 0.0])
+		if m < 0 and Data.BUILDINGS[q[1]].kind == "shell": w.append_array([0, 0.0])   # pieces of a room have no goods
+		elif Data.BUILDINGS[q[1]].kind in LOGISTICS: var at: Vector2 = belt.get(id, Vector2.ZERO); w.append_array([int(at.x), at.y])
+		elif m < 0: w.append_array([{}, {}, PackedFloat32Array(), k[0], k[1]])
+		else: w.append_array([unpack(s[3].slice(m * n, m * n + n)), unpack(s[4].slice(m * n, m * n + n)), s[5].slice(m * 5, m * 5 + 5), k[0], k[1]])
+		r.append(w)
 	return r
 
 func load_from(a: Array) -> void:
@@ -294,3 +339,4 @@ func load_from(a: Array) -> void:
 		if d[6] != "": set_filter(b, d[6])
 		if beltlike(b): nat.put_belt(b.id, d[7], d[8])
 		else: b.inv = d[7]; b.out = d[8]; nat.set_mstate(b.id, d[9]); b.acc = d[10]; b.timer = d[11]
+	capture()   # so the first save has nothing to catch up on

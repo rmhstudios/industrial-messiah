@@ -142,6 +142,25 @@ func test_thirst() -> void:
 	for i in 8: var q := sim(); var j := q.join(i + 1, "B"); ok(q.fac.at(Vector2i(floori(j.pos.x * 0.5), floori(j.pos.z * 0.5))) == null and j.pos.z > 13.0, "arrives in the open, spice side")
 
 ## Ride at every rock on the map: the worm must keep going, whatever the rider looks at.
+func _stones(f: Factory) -> Array:
+	var c := [0, 0, 0]
+	for i in 196: for q in f.stonework(Vector2i(i % 14, i / 14)): c[["crest", "talus", "bastion"].find(q[0])] += 1
+	return c
+func test_stonework() -> void:
+	var f := Sim.new(5).fac; for q in Factory.kit(Vector2i(4, 4), 1): f.add(q[0], q[1], q[2])
+	ok(_stones(f) == [12, 11, 4], "a lone room: 12 parapets, 11 feet, 4 corners, got %s" % [_stones(f)])
+	f.remove(f.piece(Vector2i(4, 4), 2)); ok(_stones(f)[0] == 11 and _stones(f)[2] == 3, "a lost wall takes its stonework along, got %s" % [_stones(f)])
+	f.add("panel", Vector2i(4, 4), 0); for q in Factory.kit(Vector2i(7, 4), 1): if f.can_place(q[0], q[1], q[2]) == "": f.add(q[0], q[1], q[2])
+	ok(_stones(f)[0] == 18 and _stones(f)[2] == 6, "two rooms share one outline, got %s" % [_stones(f)])
+	for q in f.stonework(Vector2i(4, 5)): ok((q[1] as Transform3D).basis.z.x < -0.9, "%s faces out" % q[0])
+func test_refund() -> void:
+	var s := Sim.new(5); var p := s.join(1, "A"); s.fac.add("shack", Vector2i(-2, -2), 0); s._count_buildings(); s.storage = {plate = 400}
+	s.request(1, "build", ["mast", Vector2i(-6, 2), 0]); var m: Factory.B = s.fac.at(Vector2i(-6, 2)); s.storage.plate = 400; s.request(1, "remove", [m.id])
+	ok(s.storage.plate == 415, "taking down with full stores loses nothing, got %d" % s.storage.plate)
+	ok(s.deposit("plate", 5) == 0, "stores above their limit take nothing new")
+	p.pack = {raw_spice = 30}; s.storage.raw_spice = 400; s.leave(1); ok(s.storage.raw_spice == 430, "leaving with full stores loses no pack")
+	s.join(1, "A"); s.storage = {plate = 100}; var b := s.fac.add("mast", Vector2i(-6, 2), 0); b.hp = b.maxhp * 0.2; var back := Factory.worth(b); s.request(1, "remove", [b.id])
+	ok(back.plate < 15 and back.plate > 0 and s.storage.plate == 100 + back.plate, "tearing down a broken one is no free repair, got %d" % back.plate)
 func test_worm_ride() -> void:
 	var s := sim(); var ter := s.terrain; var worst := 0.0; var inside := 0; var spin := 0.0; var rides := 0
 	for k in 48:
@@ -192,6 +211,8 @@ func test_wire() -> void:
 	ok(back.size() == rows.size(), "all rows arrive"); for i in rows.size(): for k in rows[i].size(): var a = rows[i][k]; var b = back[i][k]; ok(absf(float(a) - float(b)) < 0.05 if (a is float or a is int) else a == b, "row %d field %d: %s became %s" % [i, k, a, b])
 	var p: Sim.P = s.players[1]; p.pos = Vector3(1, 2, 3); p.stamp = 4.5; p.steer = Vector3(5, 6, 7); p.anim = 37; p.vehicle = 9; var v: Array = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[1] == p.pos and v[4] == 37 and v[5] == 9 and v[9] == 4.5 and v[10] == p.steer, "people")
 	ok(Wire.unpack_ents(Wire.pack_ents(1.0, [])[0])[1].is_empty(), "an empty world is still a message")
+	var rules := FileAccess.get_file_as_string("res://scripts/sim/sim.gd"); var find := RegEx.create_from_string("(?<!func )spawn\\(\"(\\w+)\"|\\b\\w+\\.state = \"(\\w*)\"")
+	for m in find.search_all(rules): ok(Wire.KINDS.has(m.get_string(1)) if m.get_string(1) else Wire.STATES.has(m.get_string(2)), "Wire can send %s" % m.get_string())
 
 ## 8 m/s in a circle, sent 30 times a second over a line that delays each packet differently and loses some.
 func test_track() -> void:
@@ -202,6 +223,22 @@ func test_track() -> void:
 		b.step(1.0 / 60.0); tr.play(1.0 / 60.0); var v := tr.pos.distance_to(last) * 60.0; last = tr.pos; if now > 3.0: worst = maxf(worst, absf(v - 8.0))
 	ok(worst < 2.4, "speed stays even, worst error %.2f m/s" % worst); ok(last.distance_to(at.call(12.0)) < 3.2, "%.1f m behind" % last.distance_to(at.call(12.0)))
 
+## The quick copy for saves holds the same as asking every building.
+func test_save_copy() -> void:
+	var s := Sim.new(3, 1); Stage.rich(s); Stage.base(s); for i in 200: s.tick(0.1)
+	s.fac.capture(); var hurt: Factory.B = s.fac.all.values()[7]; hurt.hp *= 0.5; s.fac.remove(s.fac.all.values()[9]); for b: Factory.B in s.fac.machines: b.timer += 0.37; if b.kind == "sorter": b.filter = "gear"
+	for i in 20: s.tick(0.1)   # changes after a first copy must show in the second
+	var kinds := {}; var bad := 0; var r: Array = s.fac.save(); ok(r.size() == s.fac.all.size() and r.size() > 100, "every building is in it: %d" % r.size())
+	for q in r:
+		var b: Factory.B = s.fac.all[q[0]]; var want := [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter]; kinds[b.kind] = true
+		if b.kind == "shell": want.append_array([0, 0.0])
+		elif Factory.beltlike(b): var at := s.fac.nat.belt_state(b.id); want.append_array([int(at.x), at.y])
+		else: want.append_array([b.inv, b.out, s.fac.nat.mstate(b.id), b.acc, b.timer])
+		if q != want: bad += 1; if bad < 3: print("   ", q, "\n    ", want)
+	# a room: built after the first copy, then one wall damaged, one gone, then loaded again
+	var h := Sim.new(3, 1); Stage.rich(h); h.fac.capture(); Stage.home(h); var parts: Array = h.fac.all.values().filter(func(b): return b.kind == "shell"); h.fac.capture(); parts[0].hp *= 0.5; h.fac.remove(parts[-1])
+	var g := Sim.from_save(bytes_to_var(var_to_bytes(h.to_save()))); ok(parts.size() > 20 and g.fac.save() == h.fac.save(), "a room of %d pieces survives" % parts.size()); ok(g.fac.all.size() == h.fac.all.size() and g.fac.all[parts[0].id].hp == parts[0].hp and not g.fac.all.has(parts[-1].id), "with its damage")
+	ok(bad == 0, "%d differ" % bad); ok(kinds.has("belt") and kinds.has("crafter"), "with conveyors and machines")
 func test_old_save() -> void:
 	var a := Sim.new(3, 2); var d := a.to_save(); d.format = 1; d.crew = 1; var b := Sim.from_save(d)
 	ok(b.crew == 2 and is_equal_approx(b.reserve_total(), Data.RESERVE * 1.75), "a small crew from 0.1.0 keeps its planet")
@@ -340,6 +377,19 @@ func test_save() -> void:
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var t := Sim.from_save(d)
 	ok(t.credits == s.credits and t.fac.all.size() == s.fac.all.size() and absf(t.spice.extracted - s.spice.extracted) < 0.01 and t.count_ents("harvester") == 1, "save round trip"); run(t, 2)
 
+func test_wrecks() -> void:
+	for sd in [1, 3, 5, 8, 21]:
+		var g := Terrain.new(sd); for i in Data.WRECKS.size(): var p := g.wrecks[i]; ok(not g.is_rock(p.x, p.y) and absf(p.length() - Data.WRECKS[i].dist) < 40.0 and g.wrecks[i] == Terrain.of(sd).wrecks[i], "seed %d wreck %d at %s" % [sd, i, p])
+	var s := sim(); s.join(1, "A"); run(s, 2); ok(s.count_ents("wreck") == Data.WRECKS.size(), "all lie there"); var lost: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "wreck" and e.home == 0: lost = e
+	var p: Sim.P = s.players[1]; p.pos = s.terrain.at(lost.pos + Vector2(4, 0)); s.request(1, "tow", [lost.id]); ok(lost.hopper == 0.0, "nothing to pull it")
+	var h := s.spawn("harvester", lost.pos + Vector2(12, 0)); h.maxhp = 600; h.hp = 600; s.request(1, "tow", [lost.id]); ok(int(lost.hopper) == h.id, "hooked"); s.request(1, "tow", [lost.id]); ok(lost.hopper == 0.0, "let go"); s.request(1, "tow", [lost.id])
+	h.driver = 1; ok(s.noises().any(func(n): return n[1] == Data.TOW.noise and n[2] == h.id), "the drag is heard, and leads to the harvester"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); run(t, 2); ok(t.count_ents("wreck") == 5, "saved")
+	var x0 := s.spice.extracted; var r0: float = s.storage.get("raw_spice", 0); var far := 0.0; h.driver = 0
+	for i in 3000: if h.pos.length() > 10.0 and s.wrecks[0]: h.pos = h.pos.move_toward(Vector2.ZERO, 0.4); s.tick(0.05); if s.ents.has(lost.id): far = maxf(far, lost.pos.distance_to(h.pos))
+	ok(far < Data.TOW.rope + 0.6, "stays on the cable, %.1f m" % far); ok(s.wrecks[0].is_empty() and s.count_ents("wreck") == 4, "taken apart at home"); ok(s.spice.extracted - x0 >= 1000.0 and s.storage.raw_spice - r0 >= 1000 and s._done("wreck") == 1.0, "its load counts")
+	t = Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); run(t, 2); ok(t.count_ents("wreck") == 4 and t.wrecks[0].is_empty(), "and never comes back")
+	# a worm that takes the harvester leaves the wreck
+	for e: Sim.Ent in t.ents.values(): if e.kind == "wreck": e.hopper = 9999.0; t.tick(0.05); ok(e.hopper == 0.0, "cable falls"); break
 func test_finish() -> void:
 	var s := sim(); s.join(1, "A"); for i in s.claims.size(): s.claims[i] = true
 	var told := []; s.emit = func(k, d, _t = 0): if k in ["finale", "toast"]: told.append([k, d])

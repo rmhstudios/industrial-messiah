@@ -25,7 +25,7 @@ func _ready() -> void:
 	if args.has("trailer") and not load("res://tools/trailer/shots.gd").can_instantiate(): get_tree().quit(1); return
 	if args.has("trailer"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "trailer"}, false); return
 	if args.has("bot"): Settings.temp = true
-	if args.get("bot", "") in ["opening", "play"]: Net.host({seed = int(args.get("seed", "5")), crew = 0, name = "bot"}, false); return
+	if args.get("bot", "") in ["opening", "play", "tow"]: Net.host({seed = int(args.get("seed", "5")), crew = 0, name = "bot"}, false); return
 	if args.has("state"): Settings.temp = true; Net.host({state = FileAccess.open(args.state, FileAccess.READ).get_var()[0], name = "shot"}, false); return
 	if args.has("shot"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "shot"}, false); return
 	if args.has("host"): Net.my_name = args.get("name", "Host"); Net.host({seed = 5, crew = 1, name = "test"}, true, int(args.get("port", str(Net.PORT)))); return

@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.3.1"
+const VERSION := "0.3.2"
 const RESERVE := 3800000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -215,6 +215,15 @@ const HARVESTER_COST := {plate = 60, gear = 25}
 const HARVESTER_PRICE := 200.0
 const HARVESTER_GROWTH := 2.1     ## each extra harvester costs this much more Solars
 const HARVESTER := [{rate = 3.2, cap = 300.0}, {rate = 5.1, cap = 600.0}, {rate = 10.2, cap = 1400.0}]
+## Harvesters lost long ago, nearest first. Towed home they give their old load, which counts as taken, and parts. dist from the landing, spice for a solo expedition.
+const WRECKS := [
+	{dist = 300.0, spice = 1200, items = {plate = 60, gear = 30}},
+	{dist = 430.0, spice = 2200, items = {plate = 200, wire = 200, gear = 100}},
+	{dist = 560.0, spice = 5000, items = {steel = 150, circuit = 60}},
+	{dist = 690.0, spice = 11000, items = {steel = 400, circuit = 150, motor = 50}},
+	{dist = 820.0, spice = 22000, items = {frame = 40, motor = 120, circuit = 300}},
+]
+const TOW := {rope = 15.0, speed = 6.5, noise = 7.0, hook = 30.0, home = 50.0}   ## metres of cable, top speed of who pulls, how loud on sand, how near the harvester must stand, how near the stores it is broken up
 const HAND_RATE := 1.5            ## raw spice a second with the hand sifter
 const HAND_ORE := 0.9
 const BUYABLE := ["plate", "wire", "gear", "glass"]   ## the market sells these at BUY_MARKUP x value, so nobody can get stuck
@@ -330,6 +339,7 @@ const OBJECTIVES := [
 	{id = "tech_harvester", text = "Research the spice harvester with {research}", why = "", goal = 1, mark = "", pick = "harvester"},
 	{id = "harvester", text = "Buy a harvester with {market}, then drive it with {use}", why = "", goal = 1, mark = "harvester", pick = "harvester"},
 	{id = "pad", text = "Dig 300 spice with it, and unload on a harvester pad", why = "Machines on open sand call worms. When one comes, drive onto rock.", goal = 300, mark = "pad", pick = "pad"},
+	{id = "wreck", text = "Smoke in the dunes. Hook the lost harvester to yours with {use}, and tow it to your shack", why = "Its old load counts as yours. The drag is loud: worms come sooner.", goal = 1, mark = "wreck"},
 	{id = "refine", text = "Research refining. Lead spice from the pad through a refinery to your shack", why = "3 raw spice sell for 6. The refined spice they make sells for 11.", goal = 50, mark = "pad", pick = "refinery"},
 	{id = "lift", text = "Research the orbital lift and lead refined spice into it", why = "It sells by itself, but the price falls when you sell a lot of one thing.", goal = 1, mark = "", pick = "seller"},
 	{id = "stake", text = "Research drumstakes and plant one with {plant} in deep sand", why = "The worm goes for the drum. Do not stand beside it.", goal = 1, mark = "deep", pick = "thumpers"},

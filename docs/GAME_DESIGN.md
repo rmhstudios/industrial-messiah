@@ -28,6 +28,12 @@ There are 17 ranks from *Offworlder* to *Lissan al-Gaib*. They unlock by share o
 
 Regions of deep sand, marked on map and radar. A drumstake planted there always calls a worm, which is the way to ride one. Anywhere else it draws worms away from the harvesters.
 
+## Lost harvesters
+
+Five wrecks smoke in the dunes, 300 to 820 m from the landing (`Data.WRECKS`). Drive up, hook one on, tow it home. Near the stores it is taken apart: its old spice counts toward your rank, and the parts are yours. The first needs only a harvester and carries a new player from rank 1 to rank 2, where four identical trips used to be. The others hold what the factory cannot make yet, so exploring always pays in spice and parts.
+
+The drag is slow (6.5 m/s) and as loud as digging, and the worm comes for the harvester, not the wreck. Letting go of the cable keeps the harvester fast. What you leave behind waits where it lies.
+
 ## Pillars and how they are served
 
 | Pillar | Mechanics |

@@ -15,7 +15,7 @@ func act(a: String, d := []) -> void:
 	match a:
 		"build": _put(q, d[0], d[1], d[2])
 		"line": for t in d[1]: _put(q, d[0], t[0], t[1])
-		"remove": if b and b.type != "hub" and w.fac.held(b) == "": _spend(q, b.def.cost, 0.0, -1); w.gone(b.id, false)
+		"remove": if b and b.type != "hub" and w.fac.held(b) == "": _spend(q, Factory.worth(b), 0.0, -1); w.gone(b.id, false)
 		"rotate": if b and b.type != "hub": w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
 		"recipe": if b: w.fac.set_recipe(b, d[1]); _changed(b, q)
 		"filter": if b: w.fac.set_filter(b, d[1]); _changed(b, q)

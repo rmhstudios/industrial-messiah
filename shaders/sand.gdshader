@@ -62,6 +62,10 @@ void fragment() {
 	// machinery rumble: fine standing waves around whatever is shaking
 	float rd = distance(wp, rumble.xyz); if (rumble.w > 0.0 && rd < 26.0) { float a = rumble.w * (1.0 - rd / 26.0) * 0.55; vec2 dir = normalize(p - rumble.xz + 0.001); float wv = sin(rd * 16.0 - TIME * 34.0) * sin(rd * 9.0 + TIME * 21.0); g.xz += dir * wv * a; }
 	if (dist < 60.0) { vec4 s = texture(sand_t, p * 0.55); float k = 1.0 - smoothstep(20.0, 60.0, dist); g.x += (s.g - 0.5) * 0.35 * k; g.z += (s.b - 0.5) * 0.35 * k; c *= mix(1.0, 0.72 + s.r * 0.56, k * 0.8); }
+	if (dist < 16.0) {   // single grains and small lumps, only right in front of you
+		vec2 q = vec2(p.x * 0.80 - p.y * 0.60, p.x * 0.60 + p.y * 0.80); vec4 s = texture(sand_t, q * 2.7), l = texture(rock_t, q * 0.83 + 0.4); float k = 1.0 - smoothstep(3.0, 16.0, dist);
+		g += vec3(s.g - 0.5, 0.0, s.b - 0.5) * 0.55 * k + vec3(l.g - 0.5, 0.0, l.b - 0.5) * 0.30 * k; c *= mix(1.0, (0.70 + s.r * 0.60) * (0.86 + l.r * 0.28), k * 0.75);
+	}
 	if (wave_n > 0) {   // churned, sliding sand on the swell
 		float h = swell(p); if (h > 0.02) { g.xz -= vec2(swell(p + vec2(0.7, 0.0)) - h, swell(p + vec2(0.0, 0.7)) - h) / 0.7; float k = smoothstep(0.1, 1.6, h); g.xz += (m3.rg - 0.5) * 1.3 * k + (texture(noise_t, p * 0.35 + vec2(0.0, TIME * 0.05)).rg - 0.5) * 0.8 * k; c *= 1.0 - k * 0.10 * m3.b; }
 	}
@@ -84,12 +88,17 @@ void fragment() {
 	// ---- rock
 	float rk = COLOR.r;
 	if (rk > 0.01) {
-		vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z; vec4 top = texture(rock_t, p * 0.11); vec4 top2 = texture(rock_t, p * 0.021 + 0.3); vec3 rg = vec3(top.g - 0.5, 0.0, top.b - 0.5) * 1.9 * w.y; float rl = mix(top.r, top2.r, 0.5) * w.y; float rr = top.a * w.y;
+		vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z; vec4 top = texture(rock_t, p * 0.11); vec4 top2 = texture(rock_t, p * 0.021 + 0.3); vec3 rg = vec3(top.g - 0.5, 0.0, top.b - 0.5) * 1.9 * w.y; float rl = mix(max(top.r, 0.24), top2.r, 0.5) * w.y; float rr = top.a * w.y;
+		if (dist < 34.0 && w.y > 0.3) {   // grit and chips on flat rock
+			vec2 q = vec2(p.x * 0.60 + p.y * 0.80, p.y * 0.60 - p.x * 0.80); float k = (1.0 - smoothstep(9.0, 34.0, dist)) * w.y; vec4 f = texture(rock_t, q * 0.47 + 0.17), s = texture(sand_t, q * 1.9);
+			rg += vec3(f.g - 0.5, 0.0, f.b - 0.5) * 1.5 * k + vec3(s.g - 0.5, 0.0, s.b - 0.5) * 0.6 * k; rl = mix(rl, rl * 0.55 + max(f.r, 0.2) * 0.34 + s.r * 0.16, k * 0.85);
+		}
+		rg.xz *= min(1.0, mix(4.0, 0.42, smoothstep(0.80, 0.97, n.y)) / max(length(rg.xz), 0.001));   // no pits in level ground: at a low sun they turn into ink
 		if (w.x > 0.03) { vec4 q = texture(cliff_t, wp.zy * vec2(0.055, 0.075)); rl += q.r * w.x; rg += vec3(0.0, q.b - 0.5, q.g - 0.5) * 2.2 * w.x; rr += q.a * w.x; }
 		if (w.z > 0.03) { vec4 q = texture(cliff_t, wp.xy * vec2(0.055, 0.075)); rl += q.r * w.z; rg += vec3(q.g - 0.5, q.b - 0.5, 0.0) * 2.2 * w.z; rr += q.a * w.z; }
 		float ly = wp.y + (m1.g - 0.5) * 9.0 + (m2.r - 0.5) * 2.2; float band = texture(noise_t, vec2(ly * 0.021, 0.37)).r * 0.6 + texture(noise_t, vec2(ly * 0.11, 0.71)).g * 0.4;
 		float seam = smoothstep(0.42, 0.5, abs(fract(ly / 5.5) - 0.5)) * (1.0 - w.y); rg.y -= (smoothstep(0.30, 0.44, fract(ly / 5.5)) - smoothstep(0.88, 0.99, fract(ly / 5.5))) * 0.35 * (1.0 - w.y);   // undercut beds
-		if (dist < 700.0) { vec4 bx = texture(cliff_t, wp.zy * 0.017 + 0.2), bz = texture(cliff_t, wp.xy * 0.017 + 0.2); rg += (vec3(0.0, bx.b - 0.5, bx.g - 0.5) * w.x + vec3(bz.g - 0.5, bz.b - 0.5, 0.0) * w.z) * 2.0; rl = mix(rl, bx.r * w.x + bz.r * w.z + rl * w.y, 0.35); } vec3 rc = mix(vec3(0.085, 0.052, 0.036), vec3(0.265, 0.150, 0.085), smoothstep(0.32, 0.66, band)); rc = mix(rc, vec3(0.195, 0.128, 0.084), w.y * 0.75); rc *= 0.28 + rl * 1.45; rc *= 1.0 - seam * 0.45;
+		if (dist < 700.0) { vec4 bx = texture(cliff_t, wp.zy * 0.017 + 0.2), bz = texture(cliff_t, wp.xy * 0.017 + 0.2); rg += (vec3(0.0, bx.b - 0.5, bx.g - 0.5) * w.x + vec3(bz.g - 0.5, bz.b - 0.5, 0.0) * w.z) * 2.0; rl = mix(rl, bx.r * w.x + bz.r * w.z + rl * w.y, 0.35); } vec3 rc = mix(vec3(0.085, 0.052, 0.036), vec3(0.265, 0.150, 0.085), smoothstep(0.32, 0.66, band)); rc = mix(rc, vec3(0.195, 0.128, 0.084), w.y * 0.75); rc *= 0.28 + rl * 1.45; rc *= 1.0 - seam * 0.45; rc = mix(rc, c * (0.52 + rl * 0.55), smoothstep(0.80, 0.97, n.y) * 0.62);   // dust lies on every flat stone
 		float k = smoothstep(0.30, 0.62, rk + (rl - 0.5) * 0.7); float drift = smoothstep(0.42, 0.72, m2.r * 0.6 + m3.g * 0.4 - (rl - 0.5) * 0.9 + (n.y - 0.95) * 3.0); k *= 1.0 - drift * 0.80 * smoothstep(0.86, 0.96, n.y) * (1.0 - smoothstep(26.0, 60.0, wp.y) * 0.75);
 		c = mix(c, rc, k); g = mix(g, rg, k); ro = mix(ro, clamp(rr * 1.2, 0.55, 1.0), k); EMISSION *= 1.0 - k; sp *= 1.0 - k;
 	}

@@ -42,6 +42,7 @@ const DEFS := {
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
 	guide = ["Guide", "Game", "bool", true, [], [], "Next step, its marker, and a short word when a new gauge appears."],
 	eyes = ["First person on foot", "Game", "bool", true, [], [], ""],
+	cab = ["First person in vehicles", "Game", "bool", true, [], [], ""],
 	sens = ["Mouse sensitivity", "Controls", "range", 1.0, [0.1, 4.0, 0.01], [], ""],
 	invert = ["Invert look", "Controls", "bool", false, [], [], ""],
 	pad_sens = ["Stick sensitivity", "Controls", "range", 1.0, [0.2, 3.0, 0.01], [], ""],

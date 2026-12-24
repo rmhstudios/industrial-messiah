@@ -10,7 +10,7 @@ func _ready() -> void:
 	layer = 90; cover.color = UI.INK; cover.set_anchors_preset(Control.PRESET_FULL_RECT); cover.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(cover); w.add_child(stand)
 	for f in ResourceLoader.list_directory("res://assets/models"):
 		var m := f.get_basename(); if f.ends_with(".glb") and not m in ["worker", "trooper", "champion"]: var k := Mats.node(m); k.scale = Vector3.ONE * 0.01; stand.add_child(k)
-	var sp := MeshInstance3D.new(); sp.mesh = w.tv.spray_mesh(); sp.scale = Vector3.ONE * 0.05; stand.add_child(sp)
+	w.player.cab.rehearse(stand); var sp := MeshInstance3D.new(); sp.mesh = w.tv.spray_mesh(); sp.scale = Vector3.ONE * 0.05; stand.add_child(sp)
 	var b := w.ents._bubble(Color.WHITE); if b.get_parent(): b.reparent(stand)
 	else: stand.add_child(b)
 func _process(_dt: float) -> void:

@@ -29,6 +29,9 @@ uniform float glow_power = 0.0;
 uniform int anim = 0;           // 1 spin Y, 2 spin Z, 3 piston Y, 4 swing X, 5 slow sweep Y
 uniform bool chevrons = false;   // a running belt. anim 6 straight, 7 and 8 bends; INSTANCE_CUSTOM.y is its speed
 uniform float hurt = 0.0;
+#ifdef CUT
+uniform vec3 cut_lo; uniform vec3 cut_hi;   // the part of a hull that makes room for the cab you sit in, see cockpit.gd
+#endif
 global uniform vec4 sand_color;
 global uniform float storm;
 global uniform float beat;       // of every drumstake, 1 is the blow
@@ -98,6 +101,9 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef CUT
+	if (all(greaterThan(op, cut_lo)) && all(lessThan(op, cut_hi))) { discard; }
+#endif
 	vec3 n = normalize(on); vec3 w = pow(abs(n), vec3(5.0)); w /= w.x + w.y + w.z; vec3 p = op * uv_scale + shift;
 	vec3 dx = dFdx(p), dy = dFdy(p); vec4 d = vec4(0.0); vec3 g = vec3(0.0);
 	if (w.x > 0.04) { vec4 q = tap(p.zy, dx.zy, dy.zy); d += q * w.x; g += vec3(0.0, q.b - 0.5, q.g - 0.5) * w.x; }

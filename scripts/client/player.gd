@@ -11,10 +11,10 @@ var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var d
 # building
 var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []
 var kneel_t := 0.0; var do_t := 0.0; var doing := 0; var _stake := Vector2i(9999, 0); var _work := 2; var mine_t := 0.0;   ## do_t: a short gesture runs, `doing` says which. _work: pan or pick, whatever the ground asks for
-var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var _run := false; var _slow := 0.0; var camera_owned := true; var pose := -1; var puppet := false   ## puppet: a director poses the figure, no input or physics
+var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var _run := false; var _slow := 0.0; var camera_owned := true; var cab := Cockpit.new(); var helm := Vector3.ZERO; var pose := -1; var puppet := false   ## puppet: a director poses the figure, no input or physics
 
 func _ready() -> void:
-	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts)
+	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts); cab.w = w; cab.p = self; add_child(cab)   # helm: steering, throttle, lift as they are held now
 func _opts() -> void: _fov = Settings.v.fov; first_person = Settings.v.eyes and not puppet
 func key(k: Key) -> bool: return control and Input.is_physical_key_pressed(k)
 ## The same for either device. A stick pressed in keeps you running until you stop.
@@ -51,7 +51,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo:
 		_secret(e.physical_keycode)
 		match e.physical_keycode:
-			KEY_V: first_person = not first_person; Settings.put("eyes", first_person)
+			KEY_V: see(not seeing())
 			KEY_R: command("turn_back" if e.shift_pressed else "turn")
 			KEY_Q: command("swap")
 			KEY_1: weapon = 1
@@ -98,8 +98,8 @@ func pad_do(a: String, press: bool, b := "") -> void:
 		"guard": rmb = press
 		"done": if press: set_build("")
 		"run": if press and not held("sneak"): _run = true
-		"closer": if press and dist < 2.3: first_person = true
-		"farther": if press and first_person: first_person = false
+		"closer": if press and dist < (4.7 if vehicle else 2.3): see(true)
+		"farther": if press and seeing(): see(false)
 		_: if press: command(a)
 ## The controller was put down, taken away or a window opened: nothing stays pressed.
 func pad_let_go() -> void: lmb = false; rmb = false; _run = false; drag = Vector2i(9999, 0); path = []
@@ -279,7 +279,7 @@ func _drive(dt: float) -> void:
 	var e: Dictionary = w.ents.view.get(vehicle, {}); if e.is_empty(): return
 	var m := Pad.steer() if control else Vector2.ZERO; var pull := Pad.trigger("rt") - Pad.trigger("lt") if control else 0.0
 	var th := float(key(KEY_W)) - float(key(KEY_S)) - m.y; var st := clampf(float(key(KEY_A)) - float(key(KEY_D)) - m.x, -1.0, 1.0); if e.kind == "harvester": th += pull
-	th = clampf(th, -1.0, 1.0)
+	th = clampf(th, -1.0, 1.0); helm = Vector3(st, th, 0.0 if e.kind == "harvester" else clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0))
 	var r: PackedFloat32Array
 	if e.kind == "harvester":
 		if w.ents.aloft(e): vpos = e.pos; vyaw = e.yaw; dig = false; pos = e.node.position; vspd = 0.0; w.ents.ride.take(vpos, vyaw, 0.0); return
@@ -319,10 +319,16 @@ func tick(dt: float) -> void:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
 		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
 
-## Is the picture taken through your own eyes?
-func inside() -> bool: return first_person and vehicle == 0 and worm == 0 and not overview and not dead and not puppet
+## From your own eyes or from behind: on foot and in the saddle or seat are remembered apart.
+func seeing() -> bool: return Settings.v.cab if vehicle or worm else first_person
+func see(own: bool) -> void:
+	if vehicle or worm: Settings.put("cab", own)
+	else: first_person = own; Settings.put("eyes", own)
+## Is the picture taken through your own eyes? In a vehicle the cockpit takes it.
+func inside() -> bool: return seeing() and vehicle == 0 and not overview and not dead and not puppet
 func _camera(dt: float) -> void:
-	trauma = maxf(0.0, trauma - dt * 0.9); var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); _in = move_toward(_in, float(want), dt * 3.2); var k := smoothstep(0.0, 1.0, _in)
+	trauma = maxf(0.0, trauma - dt * 0.9); if cab.look(dt): return
+	var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); _in = move_toward(_in, float(want), dt * 3.2); var k := smoothstep(0.0, 1.0, _in)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var at := Vector3.ZERO; var look := b
 	if k < 1.0:
 		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := pos + Vector3.UP * 1.58; var d := dist; var side := 0.55; var py := pitch; var yw := yaw

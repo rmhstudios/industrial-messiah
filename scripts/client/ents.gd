@@ -213,7 +213,7 @@ func _up_harvester(e: Dictionary, dt: float, night: float, stamping: bool) -> vo
 	else: ride.forget(e.id); e.node.position = Vector3(e.pos.x, g + lift, e.pos.y); e.node.basis = e.node.basis.orthonormalized().slerp(Basis(Vector3.UP, e.yaw), 1.0 - exp(-dt * 6.0))
 	var run := _run(e, 2.75) if lift < 0.5 else Vector2.ZERO; if w.cam_pos().distance_squared_to(e.node.position) < 90000.0: _roll(e, run.x, run.y, dt, lift >= 0.5)
 	_crane(e, dt, maxf(0.0, e.x - 0.86) * 22.0, night)   # it needs three seconds to get there and hook on, see high
-	_drum(e, dt, 7.0, minf(e.spd * 0.5, 1.6) if lift < 0.5 else 0.0, 2.0); e.node.get_node("drum").rotate_x(-e.drum_v * dt); e.dust.emitting = e.drum_v > 2.0 and lift < 0.5; e.dust.amount_ratio = clampf(e.drum_v / 6.0, 0.1, 1.0)
+	_drum(e, dt, 7.0, minf(e.spd * 0.5, 1.6) if lift < 0.5 else 0.0, 2.0); e.node.get_node("drum").rotate_x(-e.drum_v * dt); e.dust.emitting = e.drum_v > 2.0 and lift < 0.5; e.dust.amount_ratio = clampf(e.drum_v / 4.5, 0.2, 1.0)
 	e.trail.emitting = e.spd > 0.8 and lift < 0.5 and not rock; e.trail.amount_ratio = clampf(e.spd / 7.0, 0.15, 1.0); e.smoke.emitting = e.load > 0.05; e.smoke.amount_ratio = clampf(e.load, 0.1, 1.0)
 	for l in e.lamps: l.light_energy = 7.0 * night * e.lit
 	e.odo += e.spd * dt

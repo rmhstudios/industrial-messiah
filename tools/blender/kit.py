@@ -42,8 +42,8 @@ def shade(layers, far, lift, extra=None):
 
 THIN = .055   # metres. Thinner tubes than this are rails, rungs and cables
 class Model:
-    def __init__(s, name):   # floor: least sky a vertex sees. Raise it where black joints would sparkle from afar
-        bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.parts = {}; s.cur = None; s.floor = 0.; s.size = 1.; s.part('body')
+    def __init__(s, name):   # floor: least sky a vertex sees. Raise it where black joints would sparkle from afar. grime: most dirt a corner holds
+        bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.parts = {}; s.cur = None; s.floor = 0.; s.grime = 1.; s.size = 1.; s.part('body')
     def part(s, name, at=(0,0,0), parent=None):
         s.cur = dict(name=name, at=Vector(at), bm=bmesh.new(), mats=[], parent=parent); s.parts[name] = s.cur; return s
     def _mi(s, m):
@@ -130,7 +130,7 @@ class Model:
         for (n, p), bm, info in zip(s.parts.items(), L, baked):
             col = bm.loops.layers.float_color.new('Color'); bm.verts.index_update()
             for f in bm.faces:
-                for l in f.loops: c = info[l.vert.index][1]; l[col] = (max(c[0], s.floor), *c[1:])
+                for l in f.loops: c = info[l.vert.index][1]; l[col] = (max(c[0], s.floor), c[1], min(c[2], s.grime), *c[3:])
             k = bm.verts.layers.float.get('thin'); round_ = []
             if k:
                 for f in bm.faces:

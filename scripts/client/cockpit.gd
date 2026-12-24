@@ -67,13 +67,16 @@ func _enter(e: Dictionary) -> void:
 	kind = which(e); on = true; _id = e.id; _new = true; _shut = 1.0; _cab = _cabs[kind]; _cab.visible = true; _x = {}; _goal = {}; _part = {}; _reach = 0.0; _dug = p.dig; _bob = Vector2.ZERO; _bobv = Vector2.ZERO
 	for m in _cab.get_children(): _part[String(m.name)] = m; if not m.has_meta("rest"): m.set_meta("rest", m.transform)
 	_body = (e.node.body if e.node is Lifter else e.node).get_node("body"); for i in _cuts[kind].size(): _body.set_surface_override_material(i, _cuts[kind][i])
+	if e.kind == "thopter": _legs(e.node, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)   # folded, they would reach into your lap
 	var l: Array = CABS[kind].lamp; _lamp.position = l[0]; _lamp.omni_range = l[1]; _lamp.visible = true; _clouds(CABS[kind].dust); for h in _hands.values(): h.visible = true
 	if _part.has("paper"): Mats.slot("paper").set_shader_parameter("half_w", _part.paper.get_aabb().size.x * 0.5)
 func _leave() -> void:
 	if not on: return
 	on = false; _shut = 1.0; _cab.visible = false; _lamp.visible = false; _clouds(0.4); if is_instance_valid(_body): for i in _body.get_surface_override_material_count(): _body.set_surface_override_material(i, null)
 	for h in _hands.values(): h.visible = false
+	if is_instance_valid(_body): _legs(_body.get_parent(), GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	p._in = float(p.vehicle == 0 and p.first_person); p._eye = Vector3.UP * 1.55
+func _legs(n: Node, how: int) -> void: for k in ["thighAL", "thighAR", "shinAL", "shinAR"]: if n.has_node(k): n.get_node(k).cast_shadow = how
 func _clouds(near: float) -> void: for k in ["soft", "thin", "smoke", "spice"]: w.fx._dust[k].set_shader_parameter("near", near)
 
 ## What the glasses should show and where the levers should stand.

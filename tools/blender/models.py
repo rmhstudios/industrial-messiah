@@ -1353,7 +1353,7 @@ def shack(M):
 # Parts: n_ needle, l_ lever that tips forward and back, w_ wheel, p_ pedal, f_ column that fills, card compass, ball horizon, bob hangs. Dials look at `eye`.
 import kit as _kit; _kit.COL.update(pane=(.7,.75,.75), tube=(.7,.8,.75), paper=(.8,.72,.55), enamel=(.9,.86,.75))
 class Cab:
-    def __init__(s, M, eye): s.M = M; s.eye = Vector(eye); s.focus = s.eye - Vector((0,1.1,0)); M.fine = .8; M.floor = .42
+    def __init__(s, M, eye): s.M = M; s.eye = Vector(eye); s.focus = s.eye - Vector((0,1.1,0)); M.fine = .8; M.floor = .42; M.grime = .45
     def look(s, at): n = (s.focus-Vector(at)).normalized(); r = n.to_track_quat('Z','Y'); return n, r @ Vector((1,0,0)), r @ Vector((0,1,0)), tuple(math.degrees(a) for a in r.to_euler())
     def on(s, part, at=(0,0,0)): s.M.part(part, at) if part not in s.M.parts else setattr(s.M, 'cur', s.M.parts[part]); return s.M
     def body(s): s.M.cur = s.M.parts['body']; return s.M
@@ -1381,7 +1381,7 @@ class Cab:
         climb=[[(0,.9),(.45,.25),(-.45,.25)],[(0,-.9),(.45,-.25),(-.45,-.25)]], load=[[(-.7,-.7),(.7,-.7),(.45,.2),(-.45,.2)],[(-.15,.3),(.15,.3),(.15,.8),(-.15,.8)]], worm=[[(-.9,-.6),(-.9,-.2),(-.4,.7),(.1,.7),(.5,-.1),(.9,-.1),(.9,-.5),(.3,-.5),(-.15,.3),(-.3,.3),(-.5,-.6)]])
     def dial(s, key, at, r, n=11, red=None, green=None, rim='gold', sign=True, sweep=135):
         """Enamel face, brass rim, needle as a part of its own. red, green: shares of the way round that are marked."""
-        M = s.body(); at = Vector(at); f, x, y, rot = s.look(at); at = at+f*r*.30; f, x, y, rot = s.look(at); P = lambda a, q, h=.0025: at + (x*sin(a)+y*cos(a))*q*r + f*h; an = lambda t: math.radians(-sweep+2*sweep*t)
+        M = s.body(); at = Vector(at); f, x, y, rot = s.look(at); at = at+f*r*.42; f, x, y, rot = s.look(at); P = lambda a, q, h=.0025: at + (x*sin(a)+y*cos(a))*q*r + f*h; an = lambda t: math.radians(-sweep+2*sweep*t)
         M.lathe('hull2', at-f*.05, [(r*1.0,0),(r*1.06,.05)], 20, rot=rot); M.lathe(rim, at, [(r*1.06,-.012),(r*1.16,-.004),(r*1.16,.012),(r*1.06,.020),(r*.97,.016),(r*.95,.0),(r*1.06,-.012)], 22, rot=rot)
         s.flat('enamel', [P(k/24*tau, .97, .001) for k in range(24)], s.focus)
         for k in range(n):
@@ -1498,10 +1498,10 @@ def cab_behemoth(M):
     # desk under the sill
     C.slab('armour_a', [(-1.02,.60,.90),(1.02,.60,.90),(1.02,.99,1.17),(-1.02,.99,1.17)], .05, E); C.slab('hull2', [(-1.02,.62,.0),(1.02,.62,.0),(1.02,.60,.90),(-1.02,.60,.90)], .04, E); C.bar('gold', (-1.03,.592,.905), (1.03,.592,.905), .022, .03); [C.slab('hull2', [(s*1.02,.62,0),(s*1.02,1.0,0),(s*1.02,.99,1.17),(s*1.02,.60,.90)], .02, (s*3,.7,.7)) for s in (-1,1)]; C.rivets((-1.0,.98,1.165), (1.0,.98,1.165), 22, (0,-.5,.8), .009)
     d = lambda x, t: (x, .60+.39*t-.008, .90+.27*t+.013)
-    C.dial('speed', d(-.36,.55), .105, 11, red=(.85,1)); C.dial('power', d(.36,.55), .105, 11, red=(.82,1)); C.dial('hull', d(-.62,.55), .080, 9, red=(0,.25)); C.dial('spice', d(.62,.55), .080, 9); C.dial('water', d(.83,.55), .052, 7, red=(0,.25), rim='steel'); C.compass((0,.90,1.205), .075); C.seismo((-.83,.86,1.225), .24, .062)
+    C.dial('speed', d(-.40,.55), .100, 11, red=(.85,1)); C.dial('power', d(.40,.55), .100, 11, red=(.82,1)); C.dial('hull', d(-.65,.55), .080, 9, red=(0,.25)); C.dial('spice', d(.65,.55), .080, 9); C.dial('water', d(.86,.55), .052, 7, red=(0,.25), rim='steel'); C.compass((0,.90,1.205), .075); C.seismo((-.83,.86,1.225), .24, .062)
     C.lamp((-.49,.93,1.24), (0,-.55,-.7), .032); C.lamp((.49,.93,1.24), (0,-.55,-.7), .032)
     # the wheel on its stand
-    W = V((0,.45,1.02)); n = V((0,-.88,.47)).normalized(); x = V((1,0,0)); y = n.cross(x); M.box('hull2', (0,.57,0), (.22,.20,.86), taper=(.7,.7), bevel=.02, plain=True); M.lathe('gold', W-n*.02, [(.05,-.16),(.06,-.10),(.045,-.02)], 16, rot=(62,0,0)); C.on('w_steer', W); R = lambda a, r, h=0: W+(x*sin(a)+y*cos(a))*r+n*h
+    W = V((0,.44,.965)); n = V((0,-.88,.47)).normalized(); x = V((1,0,0)); y = n.cross(x); M.box('hull2', (0,.57,0), (.22,.20,.86), taper=(.7,.7), bevel=.02, plain=True); M.lathe('gold', W-n*.02, [(.05,-.16),(.06,-.10),(.045,-.02)], 16, rot=(62,0,0)); C.on('w_steer', W); R = lambda a, r, h=0: W+(x*sin(a)+y*cos(a))*r+n*h
     M.tube('leather', [R(k/32*tau,.30) for k in range(33)], .019, 9); M.tube('gold', [R(k/28*tau,.245) for k in range(29)], .007, 6); M.lathe('gold', W, [(.0001,-.03),(.055,-.03),(.055,.02),(.03,.035),(.0001,.04)], 16, rot=(62,0,0))
     for k in range(8): a = k/8*tau; M.tube('steel', [R(a,.05),R(a,.30)], .010, 7); M.tube('leather' if k else 'oxide', [R(a,.31),R(a,.35),R(a,.385)], .012, 8, .015)
     C.body()
@@ -1521,22 +1521,22 @@ def cab_behemoth(M):
 @model
 def cab_leviathan(M):
     # the gallery of a moving refinery: a wide curved window, copper everywhere, boiler glasses, a tram driver's wheel on a column
-    C = Cab(M, (0,0,1.62)); E = C.eye; V = Vector; H = 2.32; W = 4.3; Z0, Z1 = .96, 2.10; f = lambda x: 1.20-(14-math.sqrt(196-x*x))*1.0
+    C = Cab(M, (0,0,1.62)); M.fine = 1.7; E = C.eye; V = Vector; H = 2.32; W = 4.3; Z0, Z1 = .96, 2.10; f = lambda x: 1.20-(14-math.sqrt(196-x*x))*1.0
     xs = [-W,-3.4,-2.5,-1.62,-.76,.76,1.62,2.5,3.4,W]; P = lambda x, z, k=0: V((x, f(x)+k-(z-Z0)*.16, z))
     C.slab('hull2', [(-W,-3.2,0),(W,-3.2,0),(W,1.25,0),(-W,1.25,0)], .06, E); [C.bar('steel', (-W,-3.05+k*.30,.014), (W,-3.05+k*.30,.014), .04, .02) for k in range(14)]
     for a, b in zip(xs, xs[1:]):
-        C.slab('hull2', [P(a,0),P(b,0),P(b,Z0),P(a,Z0)], .06, E); C.slab('hull', [P(a,Z1),P(b,Z1),P(b,H),P(a,H)], .05, E); C.bar('copper', P(a,Z0,-.01), P(b,Z0,-.01), .07, .045, (0,0,1), .012); C.bar('copper', P(a,Z1,-.01), P(b,Z1,-.01), .06, .05, (0,0,1), .012); C.on('panes'); C.flat('pane', [P(a+.02,Z0+.02,.02),P(b-.02,Z0+.02,.02),P(b-.02,Z1-.02,.02),P(a+.02,Z1-.02,.02)], E); C.body(); n = max(2, int((b-a)/.24)); C.rivets(P(a,Z0-.07,-.004), P(b,Z0-.07,-.004), n, (0,-1,0), .011); C.rivets(P(a,Z1+.07,-.004), P(b,Z1+.07,-.004), n, (0,-1,0), .011)
+        C.slab('hull2', [P(a,0),P(b,0),P(b,Z0),P(a,Z0)], .06, E); C.slab('hull', [P(a,Z1),P(b,Z1),P(b,H),P(a,H)], .05, E); C.bar('copper', P(a,Z0,-.01), P(b,Z0,-.01), .07, .045, (0,0,1), .012); C.bar('copper', P(a,Z1,-.01), P(b,Z1,-.01), .06, .05, (0,0,1), .012); C.on('panes'); C.flat('pane', [P(a+.02,Z0+.02,.02),P(b-.02,Z0+.02,.02),P(b-.02,Z1-.02,.02),P(a+.02,Z1-.02,.02)], E); C.body(); n = max(2, int((b-a)/.24)); C.rivets(P(a,Z0-.07,-.004), P(b,Z0-.07,-.004), n, (0,-1,0), .011)
     for x in xs[1:-1]:
         big = abs(x) < 1; C.bar('hull' if big else 'hull2', P(x,Z0-.02,-.01), P(x,Z1+.02,-.01), .065 if big else .05, .075, (0,1,0), .012); C.bar('gold', P(x,Z0,-.052), P(x,Z1,-.052), .016, .010, (0,1,0))
         # ribs of the roof spring from the posts and arch back
         M.tube('hull', [P(x,Z1,-.03), P(x,H-.10,-.12), V((x*.99,f(x)-.62,H-.03)), V((x*.98,-1.2,H-.02)), V((x*.98,-3.1,H-.02))], .040, 8)
     C.slab('hull2', [(-W,-3.2,H),(W,-3.2,H),(W,1.25,H),(-W,1.25,H)], .08, E); cab_plate(C, 'armour_b', -W, W, 0, H, -3.15, E); [C.bar('hull2', (s*(W-.02),-3.15,0), (s*(W-.02),-3.15,H), .14, .14, (0,1,0), .01) for s in (-1,1)]; [C.bar('hull2', (s*(W-.02),f(W)-.02,0), (s*(W-.02),f(W)-.02,H), .16, .14, (0,1,0), .01) for s in (-1,1)]
     for s in (-1, 1):
-        cab_plate(C, 'hull2', -3.2, f(W)+.05, 0, .9, s*W, E, axis='x'); cab_plate(C, 'hull2', -3.2, f(W)+.05, 2.0, H, s*W, E, axis='x')
+        cab_plate(C, 'hull2', -3.2, f(W)+.22, 0, .9, s*W, E, axis='x'); C.bar('hull2', (s*(W-.02),-3.2,.03), (s*(W-.02),f(W)+.2,.03), .14, .12, (0,0,1), .01); C.bar('hull2', (s*(W-.02),-3.2,.90), (s*(W-.02),f(W),.90), .10, .10, (0,0,1), .01); C.bar('hull2', (s*(W-.02),-3.2,H-.04), (s*(W-.02),f(W)+.1,H-.04), .12, .10, (0,0,1), .01); cab_plate(C, 'hull2', -3.2, f(W)+.05, 2.0, H, s*W, E, axis='x')
         for y0, y1 in ((-3.2,-2.7),(-1.7,-1.5),(-.5,f(W)+.05)): cab_plate(C, 'hull2', y0, y1, .9, 2.0, s*W, E, axis='x')
         C.on('panes'); [C.flat('pane', [(s*(W+.02),y,.9),(s*(W+.02),y+1.0,.9),(s*(W+.02),y+1.0,2.0),(s*(W+.02),y,2.0)], E) for y in (-2.7,-1.5)]; C.body()
         # boilers against the back wall, with a peephole into the fire
-        for k, x in enumerate((1.5,2.6)): M.lathe('copper' if k == 0 else 'hull2', (s*x,-2.55,.12), [(.0001,-.1),(.44,-.1),(.46,0),(.46,1.35),(.40,1.62),(.20,1.78),(.0001,1.80)], 24); [M.lathe('gold', (s*x,-2.55,z), [(.46,0),(.485,.01),(.485,.05),(.46,.06)], 24) for z in (.35,.95,1.42)]; M.lathe('hull2', (s*x,-2.10,.72), [(.0001,0),(.11,0),(.13,.02),(.13,.05),(.08,.055),(.08,.03)], 18, rot=(-90,0,0)); M.lathe('glow', (s*x,-2.075,.72), [(.0001,.0),(.078,.0)], 14, rot=(-90,0,0)) if k else None; M.tube('copper', [(s*x,-2.55,1.88),(s*x,-2.5,H-.12),(s*(x+.1),-1.6,H-.12),(s*(x+.1),.55,H-.12)], .045, 9)
+        for k, x in enumerate((1.5,2.6)): M.lathe('copper' if k == 0 else 'hull2', (s*x,-2.55,.12), [(.0001,-.1),(.44,-.1),(.46,0),(.46,1.35),(.40,1.62),(.20,1.78),(.0001,1.80)], 18); [M.lathe('gold', (s*x,-2.55,z), [(.46,0),(.485,.01),(.485,.05),(.46,.06)], 18) for z in (.35,.95,1.42)]; M.lathe('hull2', (s*x,-2.10,.72), [(.0001,0),(.11,0),(.13,.02),(.13,.05),(.08,.055),(.08,.03)], 18, rot=(-90,0,0)); M.lathe('glow', (s*x,-2.075,.72), [(.0001,.0),(.078,.0)], 14, rot=(-90,0,0)) if k else None; M.tube('copper', [(s*x,-2.55,1.88),(s*x,-2.5,H-.12),(s*(x+.1),-1.6,H-.12),(s*(x+.1),.55,H-.12)], .045, 9)
         for q, r, m in ((.95,.028,'steel'),(1.10,.036,'copper'),(1.25,.022,'copper')): M.tube(m, [(s*q,-3.1,H-.13),(s*q,.30,H-.13),(s*q,.74,H-.22),(s*q,.80+f(q)-1.20,H-.46-.02) if q > 1 else (s*q,.92,H-.20)], r, 8)
         C.caged((s*.9,-.7,H-.03), (0,0,-1), .06)
     # the instrument stand: a curved copper hood on two legs, kept low

@@ -103,31 +103,31 @@ func put(type: String, tile: Vector2i, rot := 0, to := Vector2i(9999, 0)) -> voi
 func tile(v: Vector2) -> Vector2i: return Vector2i(floori(v.x / 2), floori(v.y / 2))
 func _do_reach(g: Array) -> void: await walk(g[0], 3.0)
 func _do_sift(_g: Array) -> void: mouse(true); await until(func(): return w.pack_load() >= 42, 90.0); mouse(false)
-func _do_deposit(g: Array) -> void: await walk(g[0], 19.0); await tap(KEY_E)
+func _do_deposit(g: Array) -> void: await walk(g[0], 10.0); await tap(KEY_E)
 func _do_shack(_g: Array) -> void: await put("shack", Vector2i(-2, -2))
-func _do_mast(_g: Array) -> void: await put("mast", Vector2i(-6, 2))
+func _do_mast(_g: Array) -> void: await put("mast", Vector2i(-6, -6))
 func _do_room(_g: Array) -> void:
-	await have(w.fac.kit_cost(Vector2i(4, -9), 1)); await walk(Vector2(11, -6), 2.0); w.player.set_build("room"); w.player.rot = 1; await look(w.terrain.at(Vector2(11, -15))); mouse(true); await wait(0.1); mouse(false); await wait(0.5); w.player.set_build("")
+	var o := Vector2i(-12, -12); var c := (Vector2(o) + Vector2(1.5, 1.5)) * 2.0; await have(w.fac.kit_cost(o, 1)); await walk(c + Vector2(0, 9), 2.0); w.player.set_build("room"); w.player.rot = 1; await look(w.terrain.at(c)); mouse(true); await wait(0.1); mouse(false); await wait(0.5); w.player.set_build("")
 func _do_sell(_g: Array) -> void: await tap(KEY_P); await wait(1.0); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.6); await tap(KEY_ESCAPE)
 func _do_ore(g: Array) -> void: await walk(g[0], 2.0); mouse(true); await until(func(): return w.my_stat()[3].get("ore_fe", 0) >= 20, 60.0); mouse(false)
 var fe := Vector2i.ZERO; var cu := Vector2i.ZERO
 func _do_miner(g: Array) -> void: fe = tile(g[0]) - Vector2i(1, 1); await put("miner", fe)
 func _do_smelter(_g: Array) -> void: await put("smelter", fe + Vector2i(-6, 0))
 func _do_belt(_g: Array) -> void: await put("belt1", fe + Vector2i(0, 1), 0, fe + Vector2i(-5, 1))
-func _do_feed_hub(_g: Array) -> void: await put("belt1", fe + Vector2i(-6, 1), 0, Vector2i(0, 1))
+func _do_feed_hub(_g: Array) -> void: await put("belt1", fe + Vector2i(-6, 1), 0, Vector2i(0, 0))
 func _do_wire(g: Array) -> void:
 	cu = tile(g[0]) - Vector2i(1, 1); await put("miner", cu); await put("smelter", cu + Vector2i(-6, 0)); w.hud.open_machine(w.fac.at(cu + Vector2i(-6, 0))); await wait(0.5); w.guess.act("recipe", [w.fac.at(cu + Vector2i(-6, 0)).id, "wire"]); w.hud.close()
 	await put("belt1", cu + Vector2i(0, 1), 0, cu + Vector2i(-5, 1)); await put("belt1", cu + Vector2i(-6, 1), 0, Vector2i(0, -1))
-func _do_more(_g: Array) -> void: await put("miner", fe + Vector2i(0, 3)); await put("smelter", fe + Vector2i(-6, 3)); await put("belt1", fe + Vector2i(0, 4), 0, fe + Vector2i(-5, 4)); await put("belt1", fe + Vector2i(-6, 4), 0, fe + Vector2i(-8, 4)); await put("belt1", fe + Vector2i(-8, 4), 0, Vector2i(fe.x - 8, 1))
+func _do_more(_g: Array) -> void: await put("miner", fe + Vector2i(0, 3)); await put("smelter", fe + Vector2i(-6, 3)); await put("belt1", fe + Vector2i(0, 4), 0, fe + Vector2i(-5, 4)); await put("belt1", fe + Vector2i(-6, 4), 0, fe + Vector2i(-8, 4)); await put("belt1", fe + Vector2i(-8, 4), 0, Vector2i(fe.x - 8, 0))
 func _do_port(_g: Array) -> void: await put("port", Vector2i(-14, 0)); w.guess.act("filter", [w.fac.at(Vector2i(-14, 0)).id, "plate"])
-func _do_gear(_g: Array) -> void: await put("assembler", Vector2i(-12, -1)); await put("belt1", Vector2i(-13, 0)); await put("belt1", Vector2i(-9, 0), 0, Vector2i(-4, 0))
+func _do_gear(_g: Array) -> void: await put("assembler", Vector2i(-12, -1)); await put("belt1", Vector2i(-13, 0)); await put("belt1", Vector2i(-9, 0), 0, Vector2i(-9, -1)); await put("belt1", Vector2i(-9, -1), 0, Vector2i(-3, -1))
 func _do_tech_harvester(_g: Array) -> void:
 	if Net.sim.level < 1: note("        rank 1 is still away: %.0f spice of %.0f" % [Net.sim.spice.extracted, Net.sim.spice.reserve * Data.PROPHECIES[1].pct])
 	while Net.sim.level < 1: await _trip()
 	await have({plate = 40, gear = 10}); Net.send("research", ["harvester"])
 ## One walk to the spice and back with a full pack.
 func _trip() -> void:
-	var c := Data.erg_center(0); var q := w.spot_of_spice(); await walk(q + (c - q).normalized() * 6.0, 3.0); mouse(true); await until(func(): return w.pack_load() >= Data.PACK, 60.0); mouse(false); await walk(Vector2.ZERO, 19.0); await tap(KEY_E); await wait(0.3)
+	var c := Data.erg_center(0); var q := w.spot_of_spice(); await walk(q + (c - q).normalized() * 6.0, 3.0); mouse(true); await until(func(): return w.pack_load() >= Data.PACK, 60.0); mouse(false); await walk(Vector2(-1, -1), 10.0); await tap(KEY_E); await wait(0.3)
 func _do_harvester(_g: Array) -> void:
 	await have(Data.HARVESTER_COST); await until(func(): return Net.sim.credits >= Data.harvester_price(0, w.crew) * Data.CREWS[w.crew].cost, 60.0); Net.send("harvester"); await wait(0.6); var h := _nearest(); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.4)
 var pad_at := Vector2i(-9, 12)
@@ -146,7 +146,7 @@ func haul(n: float) -> void:
 		if p.dig: mouse(true); mouse(false)
 		await steer(pad, 4.0); await until(func(): return not w.ents.view.has(p.vehicle) or w.ents.view[p.vehicle].hopper < 1.0, 30.0)
 func _do_pad(_g: Array) -> void:
-	var p := w.player; await tap(KEY_E); await wait(0.4); await put("pad", pad_at); await put("belt1", pad_at + Vector2i(4, 1), 0, Vector2i(-2, 3)); var h := _nearest(); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.4); await haul(301.0)
+	var p := w.player; await tap(KEY_E); await wait(0.4); await put("pad", pad_at); await put("belt1", pad_at + Vector2i(4, 1), 0, Vector2i(-2, 1)); var h := _nearest(); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.4); await haul(301.0)
 func _do_power(_g: Array) -> void:
 	if w.player.vehicle: await tap(KEY_E); await wait(0.4)
 	await put("turbine", Vector2i(-18, 6))
@@ -155,7 +155,7 @@ func _do_refine(_g: Array) -> void:
 	if not p.vehicle: await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4)
 	var n := 0; while s.level < 2 and n < 40: await haul(280.0); n += 1
 	note("        %d trips to rank 2" % n); await tap(KEY_E); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.5); note("        solars %.0f of 1500" % s.credits); await have({plate = 60, wire = 40}); Net.send("research", ["refining"]); await wait(0.6)
-	var a := pad_at + Vector2i(-6, 0); await put("refinery", a); await put("belt1", pad_at + Vector2i(-1, 1), 0, pad_at + Vector2i(-3, 1)); await put("belt1", a + Vector2i(2, -1), 0, Vector2i(a.x + 2, 2)); await put("belt1", Vector2i(a.x + 2, 2), 0, Vector2i(-4, 2))
+	var a := pad_at + Vector2i(-6, 0); await put("refinery", a); await put("belt1", pad_at + Vector2i(-1, 1), 0, pad_at + Vector2i(-3, 1)); await put("belt1", a + Vector2i(2, -1), 0, Vector2i(a.x + 2, 2)); await put("belt1", Vector2i(a.x + 2, 2), 0, Vector2i(-7, 2)); await put("belt1", Vector2i(-7, 2), 0, Vector2i(-7, 0)); await put("belt1", Vector2i(-7, 0), 0, Vector2i(-3, 0))
 func _do_lift(_g: Array) -> void:
 	var s := Net.sim; await _earn(3500); await tap(KEY_E)
 	await have({plate = 120, gear = 40}); Net.send("research", ["orbital"]); await wait(0.6); await put("seller", Vector2i(6, -8)); await put("port", Vector2i(3, -6)); w.guess.act("filter", [w.fac.at(Vector2i(3, -6)).id, "refined"]); await put("belt1", Vector2i(4, -6), 0, Vector2i(7, -6))
@@ -200,7 +200,8 @@ func net() -> bool:
 		if i == 5: await tap(KEY_SPACE)
 		if i % 3 == 0: p.attack(i % 2 == 0)
 		await wait(1.0)
-	key(KEY_W, false); await wait(4.0); var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify({id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext})); f.close(); await wait(3.0); return w.ents.people.size() >= 8
+	key(KEY_W, false); await wait(4.0); var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify({id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext})); f.close(); var all := w.ents.people.size() >= 8
+	await until(func(): return Array(DirAccess.get_files_at(out.get_base_dir())).filter(func(q): return q.ends_with(".json")).size() >= 8, 25.0); return all   # nobody leaves before the slowest has looked around
 
 ## Two clients. Bot1 walks a circle and drives, Bot2 watches it and times its own actions. See tests/feel.sh.
 func feel() -> bool:

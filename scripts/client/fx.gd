@@ -23,7 +23,7 @@ func emitter(mat: String, amount: int, p: ParticleProcessMaterial, life: float) 
 
 const BURSTS := {
 	puff = ["thin", 5, 0.9, 0.22, Vector2(0.3, 0.9), Vector3.UP, 70.0, Vector3(0.1, 0.02, 0.1), Vector3(0.3, -0.2, 0.1), 2.2], step = ["thin", 7, 1.1, 0.30, Vector2(0.5, 1.4), Vector3.UP, 60.0, Vector3(0.12, 0.02, 0.12), Vector3(0.4, -0.3, 0.2), 2.4], land = ["soft", 26, 1.8, 0.7, Vector2(1.5, 4.0), Vector3(0, 0.25, 0), 85.0, Vector3(0.3, 0.05, 0.3), Vector3(0.4, -0.3, 0.2), 2.6],
-	blast = ["soft", 60, 3.2, 1.8, Vector2(3, 10), Vector3.UP, 75.0, Vector3(0.8, 0.2, 0.8), Vector3(0.6, -1.0, 0.3), 2.8], worm = ["soft", 170, 6.0, 5.5, Vector2(6, 24), Vector3.UP, 58.0, Vector3(6, 0.5, 6), Vector3(0.8, -4.0, 0.5), 2.6], smoke = ["smoke", 30, 2.6, 1.0, Vector2(1, 4), Vector3.UP, 60.0, Vector3(0.5, 0.3, 0.5), Vector3(0.4, 0.8, 0.2), 2.8], spice = ["spice", 14, 1.2, 0.3, Vector2(0.5, 1.8), Vector3.UP, 60.0, Vector3(0.15, 0.02, 0.15), Vector3(0.3, -0.6, 0.2), 2.4]}
+	blast = ["soft", 60, 3.2, 1.8, Vector2(3, 10), Vector3.UP, 75.0, Vector3(0.8, 0.2, 0.8), Vector3(0.6, -1.0, 0.3), 2.8], worm = ["soft", 300, 6.0, 9.0, Vector2(5, 22), Vector3.UP, 58.0, Vector3(6, 0.5, 6), Vector3(0.8, -4.0, 0.5), 2.6], smoke = ["smoke", 30, 2.6, 1.0, Vector2(1, 4), Vector3.UP, 60.0, Vector3(0.5, 0.3, 0.5), Vector3(0.4, 0.8, 0.2), 2.8], spice = ["spice", 14, 1.2, 0.3, Vector2(0.5, 1.8), Vector3.UP, 60.0, Vector3(0.15, 0.02, 0.15), Vector3(0.3, -0.6, 0.2), 2.4]}
 func burst(kind: String, at: Vector3) -> void:
 	if Settings.v.particles < 0.05 or (w and w.cam_pos().distance_to(at) > 420.0): return
 	_fire(kind, at)

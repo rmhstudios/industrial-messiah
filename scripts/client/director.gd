@@ -72,7 +72,6 @@ func _play() -> void:
 			elif t - t0 > 1.2: p.pitch = move_toward(p.pitch, 0.06, 0.02); for b in Net.sim.fac.machines: if b.kind == "thumper" and b.data.get("call", 0) >= 0 and t - t0 > 1.5: b.data.call = Data.DRUM_CALL
 		if a.has("far"):   # from beside, to see how it all fits together
 			var o := Camera3D.new(); add_child(o); o.fov = 50; o.look_at_from_position(p.pos + p.fwd().rotated(Vector3.UP, 1.4) * float(a.far) + Vector3.UP * 4.0, p.pos); o.make_current(); await get_tree().process_frame
-		print("PLAY worm ", p.worm, " pos ", p.pos, " cam ", p.cam.global_position, " view ", w.ents.view.values().filter(func(x): return x.kind == "worm").map(func(x): return [x.id, x.state, x.pos, x.yaw, w.ents.worms.head(x.id), w.ents.worms.seat(x.id)]))
 		if DisplayServer.get_name() == "headless": continue
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
 	get_tree().quit()
@@ -122,7 +121,7 @@ func flight() -> void:
 	if k == 80: for q in s.fac.all.values(): if q.type == "belt2" and q.pos.y >= 60 and q.pos.y < 90: s.request(1, "remove", [q.id]); break
 	if k == 100: var L := ["build", "research", "market", "map", "stores", "deeds"]; Probe.go(); w.hud.tab = L[frames / 120 % 6]; w.hud._rebuild(true); Probe.lap("window " + w.hud.tab)
 	if k == 110: w.hud.close(); w.player.control = false
-	if frames % 700 == 0: Probe.go(); var_to_bytes(s.to_save()); Probe.lap("save")
+	if frames % 700 == 0: Probe.go(); s.to_save(false).duplicate(true); s.fac.capture(); Probe.lap("save")
 	if t > float(a.get("seconds", "40")) and not done: done = true; Probe.report(); get_tree().quit()
 
 ## Benchmark: flies a fixed circle over a full base with harvesters and a battle, then prints frame statistics.

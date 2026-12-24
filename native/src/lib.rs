@@ -8,6 +8,7 @@ mod discord;
 mod factory;
 mod figures;
 mod noise;
+mod ride;
 mod sand;
 mod saves;
 mod spice;

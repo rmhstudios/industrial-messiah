@@ -54,6 +54,8 @@ void vertex() {
 #ifdef FIGURE
 	who = INSTANCE_CUSTOM; int code = int(who.y + 0.5); int row = int(who.x + 0.5), slot = code >> 3; who.y = float(code & 7);
 	int k = int(UV.x * 256.0); int j = min(k >> 4, 15) * 3, o = min(k & 15, 15) * 3; float m = UV.y;   // two joints and the share of the second
+	if (UV.x < 0.999 && UV.y > 1.5) { m = float(o / 3 != int(texelFetch(joints, ivec2(48, row), 0).x + 0.5)) * 9.0; o = j; }   // a part of a tool: which one
+	bool away = m > 1.5; m = away ? 0.0 : m;
 	bool cloth = UV.x >= 0.999; if (cloth) { j = 9; o = 9; m = 0.0; }
 	vec4 a = mix(texelFetch(joints, ivec2(j, row), 0), texelFetch(joints, ivec2(o, row), 0), m), b = mix(texelFetch(joints, ivec2(j + 1, row), 0), texelFetch(joints, ivec2(o + 1, row), 0), m), c = mix(texelFetch(joints, ivec2(j + 2, row), 0), texelFetch(joints, ivec2(o + 2, row), 0), m);
 	op = VERTEX; on = NORMAL;
@@ -69,6 +71,7 @@ void vertex() {
 	vec4 v = vec4(VERTEX, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = normalize(vec3(dot(a.xyz, NORMAL), dot(b.xyz, NORMAL), dot(c.xyz, NORMAL)));
 	bx = vec3(a.x, b.x, c.x); by = vec3(a.y, b.y, c.y); bz = vec3(a.z, b.z, c.z);
 	mat3 mm = mat3(MODEL_MATRIX); bx = normalize(mm * bx + 1e-6); by = normalize(mm * by + 1e-6); bz = normalize(mm * bz + 1e-6);
+	if (away) VERTEX = vec3(0.0, -50.0, 0.0);
 	if (skull && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * nape).xyz) < 0.50) { VERTEX = nape.xyz; }   // you do not see your own head. Your shadow keeps it
 	}
 #else

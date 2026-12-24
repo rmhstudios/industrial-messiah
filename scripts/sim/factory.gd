@@ -10,8 +10,10 @@ const LOGISTICS := ["belt", "splitter", "sorter", "tunnel"]
 class B:
 	var nat: NativeFactory
 	var id := 0; var type := ""; var def: Dictionary; var kind := ""
-	var pos := Vector2i.ZERO; var rot := 0; var size := 1
-	var hp := 1.0; var maxhp := 1.0; var recipe := ""
+	var pos := Vector2i.ZERO; var rot := 0: set = _sr
+	var size := 1; var maxhp := 1.0; var touched = null   ## ids whose saved row is out of date, shared by the factory
+	var hp := 1.0: set = _sh
+	var recipe := "": set = _sc
 	var filter := "": set = _sf
 	var timer := 0.0; var acc := 0.0; var data := {}
 	var item: String: get = _gi, set = _si
@@ -21,7 +23,11 @@ class B:
 	var idle: float: get = _gd
 	var prog: float: get = _gp
 	func center() -> Vector2: return (Vector2(pos) + Vector2(size, size) * 0.5) * Data.TILE
-	func _sf(v: String) -> void: filter = v; if nat: nat.set_filter(id, Data.IDX.get(v, 0))
+	func _touch() -> void: if touched != null: touched[id] = true
+	func _sr(v: int) -> void: rot = v; _touch()
+	func _sh(v: float) -> void: hp = v; _touch()
+	func _sc(v: String) -> void: recipe = v; _touch()
+	func _sf(v: String) -> void: filter = v; _touch(); if nat: nat.set_filter(id, Data.IDX.get(v, 0))
 	func _gi() -> String: return Data.KEYS[int(nat.belt_state(id).x)]
 	func _si(v: String) -> void: nat.put_belt(id, Data.IDX[v], 0.0)
 	func _gv() -> Dictionary: return Factory.unpack(nat.inv(id))
@@ -108,7 +114,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water"}[type]]; b.data.item = Data.KEYS[product]
 	nat.add(id, b.kind, pos.x, pos.y, rot, PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0)]))
 	if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
-	all[id] = b; count[type] = count.get(type, 0) + 1
+	all[id] = b; b.touched = _touched; _touched[id] = true; count[type] = count.get(type, 0) + 1
 	if beltlike(b): belts += 1
 	else: machines.append(b)
 	if b.kind == "crafter": set_recipe(b, Data.recipes_for(type)[0])
@@ -118,7 +124,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 
 func remove(b: B) -> void:
 	if not all.has(b.id): return
-	nat.remove(b.id); all.erase(b.id); count[b.type] -= 1
+	nat.remove(b.id); all.erase(b.id); _rows.erase(b.id); count[b.type] -= 1
 	if beltlike(b): belts -= 1
 	else: machines.erase(b)
 func set_rot(b: B, r: int) -> void: b.rot = r; nat.set_rot(b.id, r)
@@ -137,11 +143,23 @@ func tick(dt: float) -> void:
 	var sold := nat.take_sold()
 	for i in sold.size(): if sold[i] > 0: sim.market_sell(Data.KEYS[i], sold[i]); sim.stats.auto_sold = nat.auto_sold
 
-func save() -> Array:
-	var r := []
-	for b: B in all.values():
-		if beltlike(b): var s := nat.belt_state(b.id); r.append([b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter, int(s.x), s.y])
-		else: r.append([b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter, b.inv, b.out, nat.mstate(b.id), b.acc, b.timer])
+func save() -> Array: return rows(capture())
+## A copy of this moment, as cheap as it gets. `rows` turns it into what is saved, on any thread.
+func capture() -> Array:
+	for id in _touched:
+		var b: B = all.get(id); if b: _rows[id] = [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter]
+	_touched.clear(); var clocks := {}; for b: B in machines: clocks[b.id] = [b.acc, b.timer]
+	return [all.keys(), _rows.duplicate(), clocks, nat.snapshot()]
+var _rows := {}; var _touched := {}   ## id -> what is saved of it, never changed, only replaced
+static func rows(c: Array) -> Array:
+	var s: Array = c[3]; var belt := {}; var mach := {}; var n: int = s[3].size() / maxi(1, s[2].size()); var r := []; for i in s[0].size(): belt[s[0][i]] = s[1][i]
+	for i in s[2].size(): mach[s[2][i]] = i
+	for id in c[0]:
+		var q: Array = c[1][id]; var w := q.duplicate(); var m: int = mach.get(id, -1); var k: Array = c[2].get(id, [0.0, 0.0])
+		if Data.BUILDINGS[q[1]].kind in LOGISTICS: var at: Vector2 = belt.get(id, Vector2.ZERO); w.append_array([int(at.x), at.y])
+		elif m < 0: w.append_array([{}, {}, PackedFloat32Array(), k[0], k[1]])
+		else: w.append_array([unpack(s[3].slice(m * n, m * n + n)), unpack(s[4].slice(m * n, m * n + n)), s[5].slice(m * 5, m * 5 + 5), k[0], k[1]])
+		r.append(w)
 	return r
 
 func load_from(a: Array) -> void:
@@ -151,3 +169,4 @@ func load_from(a: Array) -> void:
 		if d[6] != "": set_filter(b, d[6])
 		if beltlike(b): nat.put_belt(b.id, d[7], d[8])
 		else: b.inv = d[7]; b.out = d[8]; nat.set_mstate(b.id, d[9]); b.acc = d[10]; b.timer = d[11]
+	capture()   # so the first save has nothing to catch up on

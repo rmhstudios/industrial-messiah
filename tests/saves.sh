@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # Mistreats a real dedicated server: killed while writing, stopped politely, given no disk space. No world may be lost.
-cd "$(dirname "$0")/.."; G=${GODOT:-godot}; D=$(mktemp -d); S=; trap '[ -n "$S" ] && kill -9 $S 2>/dev/null' EXIT; export XDG_DATA_HOME="$D/data" HOME="$D"; F=0; N=0; L=; P=${PORT:-24690}
+cd "$(dirname "$0")/.."; G=${GODOT:-godot}; D=$(mktemp -d); S=; trap '[ -n "$S" ] && kill -9 $S 2>/dev/null' EXIT; export XDG_DATA_HOME="$D/data" HOME="$D"; F=0; P=${PORT:-24690}
 say() { if [ "$1" = 0 ]; then echo "  ok   $2"; else echo "  FAIL $2"; F=1; fi; }
-# Every start has its own log, or a check could read what the server before it said.
-up() { L="$D/log$((++N))"; : > "$L"; ( [ -z "$LIMIT" ] || ulimit -f "$LIMIT"; exec "$G" --headless --path . --max-fps 60 -- --server x --port "$P" --name Rough "$@" ) > >(cat > "$L") 2>&1 & S=$!; for _ in $(seq 100); do grep -q "SERVER listening" "$L" && return 0; sleep 0.1; done; return 1; }
-seed() { grep -o 'seed [0-9]*' "$L"; }; look() { "$G" --headless --path . -s tests/saves_look.gd 2>/dev/null | grep '^LOOK'; }
+up() { rm -f "$D/log"; : > "$D/log"; ( [ -z "$LIMIT" ] || ulimit -f "$LIMIT"; exec "$G" --headless --path . --max-fps 60 -- --server x --port "$P" --name Rough "$@" ) > >(cat >> "$D/log") 2>&1 & S=$!; for _ in $(seq 100); do grep -q "SERVER listening" "$D/log" && return 0; sleep 0.1; done; return 1; }
+seed() { grep -o 'seed [0-9]*' "$D/log"; }; look() { "$G" --headless --path . -s tests/saves_look.gd 2>/dev/null | grep '^LOOK'; }
 
-up --rich x || { cat "$L"; echo "SAVES FAILED: no start"; exit 1; }; A=$(seed); kill -TERM $S; wait $S; say $? "ends by itself when told to"
+up --rich x || { cat "$D/log"; echo "SAVES FAILED: no start"; exit 1; }; A=$(seed); kill -TERM $S; wait $S; say $? "ends by itself when told to"
 up; [ "$A" = "$(seed)" ] && [ -n "$A" ]; say $? "goes on with the same world when started again"; T=$(look)
-timeout 20 "$G" --headless --path . -- --server x --port $((P + 1)) --name Rough > "$D/other" 2>&1; grep -q "already running" "$D/other"; say $? "a second server keeps its hands off"
+timeout 20 "$G" --headless --path . -- --server x --port $((P + 1)) --name Rough > "$D/log2" 2>&1; grep -q "already running" "$D/log2"; say $? "a second server keeps its hands off"
 kill -9 $S; wait $S 2>/dev/null
 
-BAD=0; for i in $(seq 12); do up --savestorm x || BAD=1; sleep "0.$((RANDOM % 70 + 10))"; kill -9 $S; wait $S 2>/dev/null; if grep '^SAVE ' "$L" || [ "$A" != "$(seed)" ]; then BAD=1; echo "  round $i: began with $A, opened $(seed)"; fi; done
+bad() { BAD=1; echo "       try $i: $1"; }
+BAD=0; for i in $(seq 12); do up --savestorm x || bad "did not start"; sleep "0.$((RANDOM % 70 + 10))"; kill -9 $S; wait $S 2>/dev/null; O=$(grep '^SAVE ' "$D/log") && bad "$O"; [ "$A" = "$(seed)" ] || bad "another world: $(seed), not $A"; done
 say $BAD "killed 12 times while writing, last save always good"; look
 
-B=$(look | cut -d' ' -f3); trap '' XFSZ; LIMIT=1 up --savestorm x; sleep 1; kill -9 $S; wait $S 2>/dev/null; cp "$L" "$D/full"; trap - XFSZ
-grep -q "SAVE FAILED" "$D/full"; say $? "says so when the disk is full"; K=$(look); [ -n "$B" ] && [ "$(echo "$K" | cut -d' ' -f2)" = good ]; say $? "and the save from before is untouched"
+B=$(look | cut -d' ' -f3); trap '' XFSZ; LIMIT=1 up --savestorm x; sleep 1; kill -9 $S; wait $S 2>/dev/null; cp "$D/log" "$D/full"; trap - XFSZ
+grep -q "SAVE FAILED" "$D/full"; say $? "says so when the disk is full"; L=$(look); [ -n "$B" ] && [ "$(echo "$L" | cut -d' ' -f2)" = good ]; say $? "and the save from before is untouched"
 U=$(echo "$D"/data/godot/app_userdata/*); printf '[options]\nmaster=0.5\n[me]\nname="Ada"\n' > "$U/settings.cfg.bak"; printf '[opti\0\0' > "$U/settings.cfg"; look | grep -q "name Ada"; say $? "damaged settings come back from their copy"
-rm -f "$D"/data/godot/app_userdata/*/saves/*.sav; up; grep -q '^SAVE .*missing' "$L" && [ "$A" = "$(seed)" ]; say $? "file deleted: continues from a copy"; kill -TERM $S; wait $S
-grep -h 'SCRIPT ERROR' "$D"/log* "$D/other" && F=1
+rm -f "$D"/data/godot/app_userdata/*/saves/*.sav; up; grep -q '^SAVE .*missing' "$D/log" && [ "$A" = "$(seed)" ]; say $? "file deleted: continues from a copy"; kill -TERM $S; wait $S
+grep -h 'SCRIPT ERROR' "$D"/log* && F=1
 [ $F = 0 ] && { rm -rf "$D"; echo "SAVES OK"; } || echo "SAVES FAILED, see $D"; exit $F

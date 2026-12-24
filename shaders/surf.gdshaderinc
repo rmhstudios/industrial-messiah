@@ -78,7 +78,8 @@ vec4 tread(float s) {   // a point of the track: ahead, up, and how far the plat
 }
 // A harvester's track unit after it ran so many metres: the plates go round, the wheels turn.
 mat3 track(float metres, vec3 v, vec2 uv, vec2 uv2, out vec3 from, out vec3 to) {
-	from = vec3(uv.y, uv2.x, uv2.y); to = from; if (uv.x > 10.0) return about_x(-metres / (abs(from.z) > 1.1 ? 0.515 : 0.235)); if (uv.x > 0.5) return mat3(1.0);
+	from = vec3(uv.y, uv2.x, uv2.y); to = from; if (uv.x > 10.0) return about_x(-metres * TAU / (4.0 * TL + TAU * TR) * (abs(from.z) > 1.1 ? 3.0 : 6.0));   // whole turns in a lap, as metres start over after one
+	 if (uv.x > 0.5) return mat3(1.0);
 	vec2 q = vec2(-v.z, v.y), n = vec2(q.x - clamp(q.x, -TL, TL), q.y); float len = max(length(n), 0.001);
 	float s = abs(q.x) <= TL ? (q.y < 0.0 ? TL - q.x : 3.0 * TL + PI * TR + q.x) : (q.x < 0.0 ? 2.0 * TL + TR * acos(clamp(-n.y / len, -1.0, 1.0)) : 4.0 * TL + PI * TR + TR * acos(clamp(n.y / len, -1.0, 1.0)));
 	vec4 a = tread(s), b = tread(s + metres); from = vec3(v.x, a.y, -a.x); to = vec3(v.x, b.y, -b.x); return about_x(-(b.z - a.z));

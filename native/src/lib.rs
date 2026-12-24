@@ -13,6 +13,7 @@ mod sand;
 mod saves;
 mod spice;
 mod terrain;
+mod worm;
 
 struct Messiah;
 

@@ -2,13 +2,13 @@ class_name EntView
 extends Node3D
 ## Harvesters, ornithopters, worms, raiders, guards and other players. Track plays back what others move.
 
-const SEGS := 24; const WS := 1.75; const GAP := 3.3 * WS; const WR := 3.05 * WS
-var w; var _waves: Array[Vector4] = []; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var _worms := 0; var worm_xf: Array[Transform3D] = []; var stamp_t := 0.0; var corpses: Array = []; var now := 0.0; var beat := Track.Beat.new(); var fallen := {}; var _stamp := -1.0; var _parts := 0; var _seen := {}   ## beat: the server's clock. fallen: enemies you cut down before the server said so
+const WR := 5.34   ## how thick a worm is
+var w; var _waves: Array[Vector4] = []; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var worms := NativeWorms.new(); var stamp_t := 0.0; var corpses: Array = []; var now := 0.0; var beat := Track.Beat.new(); var fallen := {}; var _stamp := -1.0; var _parts := 0; var _seen := {}   ## beat: the server's clock. fallen: enemies you cut down before the server said so
 
 var ride := NativeRide.new()   ## how vehicles move and hang on their springs
 
 func _ready() -> void:
-	ride.setup(w.terrain.nat); worm_mm = Mats.multi(Mats.model("worm_seg")[0].mesh, SEGS * 8); worm_mm.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 300, 2400)); add_child(worm_mm)
+	ride.setup(w.terrain.nat); worms.setup(w.terrain.nat); worm_mm = Mats.multi(Mats.model("worm_seg")[0].mesh, NativeWorms.RINGS); worm_mm.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 300, 2400)); add_child(worm_mm)
 
 ## Things the server moves, once per tick. A big raid comes in several parts.
 func snapshot(stamp: float, es: Array, part: int, parts: int) -> void:
@@ -70,7 +70,7 @@ func _make(a: Array) -> Dictionary:
 		"harvester": _harvester(e)
 		"thopter": e.node = Mats.node("thopter"); add_child(e.node); e.dust = w.fx.emitter("soft", 50, w.fx.proc(1.8, 1.4, Vector2(3, 8), Vector3(0, 0.1, 0), 88.0, Vector3(2, 0.1, 2), Vector3.ZERO, 2.4), 1.8); add_child(e.dust); e.dust.emitting = false
 		"worm":
-			e.node = Mats.node("worm_head"); add_child(e.node); e.trail = []; e.y3 = -30.0; e.dust = w.fx.emitter("soft", 130, w.fx.proc(4.5, 4.2, Vector2(1.5, 6), Vector3.UP, 70.0, Vector3(5, 0.4, 5), Vector3(0.7, -0.5, 0.4), 2.4), 4.5); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
+			e.node = Mats.node("worm_head"); add_child(e.node); e.dust = w.fx.emitter("soft", 130, w.fx.proc(4.5, 4.2, Vector2(1.5, 6), Vector3.UP, 70.0, Vector3(5, 0.4, 5), Vector3(0.7, -0.5, 0.4), 2.4), 4.5); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
 		"enemy", "guard": e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), 1.18 if e.sub == "champion" else 1.0); if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
 func _bubble(c: Color) -> MeshInstance3D:
@@ -83,7 +83,7 @@ func _harvester(e: Dictionary) -> void:
 	e.lamps = []
 	for x in [-1.8, 1.8]: var l := SpotLight3D.new(); l.position = Vector3(x, 3.1, -4.2); l.rotation_degrees = Vector3(-12, 0, 0); l.spot_range = 45.0; l.spot_angle = 34.0; l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 0.0; l.spot_attenuation = 1.2; l.distance_fade_enabled = true; l.distance_fade_begin = 180.0; e.node.add_child(l); e.lamps.append(l)
 func _drop(e: Dictionary) -> void:
-	ride.forget(e.id)
+	ride.forget(e.id); worms.forget(e.id)
 	for k in ["node", "dust", "shield", "lift"]: if e.get(k): e[k].queue_free()
 	if e.fig >= 0: w.figs.nat.release(e.fig)
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
@@ -95,7 +95,7 @@ func ground(p: Vector2) -> float: return w.terrain.height(p.x, p.y)
 func update(dt: float) -> void:
 	var own := steered(); beat.step(dt); for id in people: people[id].beat.step(dt)
 	now += dt; stamp_t += dt; var stamping := stamp_t > 0.12; if stamping: stamp_t = 0.0
-	_worms = 0; worm_xf.clear(); _waves.clear(); var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y); var rum := Vector4.ZERO; var cam: Vector3 = w.cam_pos()
+	worms.begin(); _waves.clear(); var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y); var rum := Vector4.ZERO; var cam: Vector3 = w.cam_pos()
 	for e in view.values():
 		var old: Vector2 = e.get("was", e.pos); e.hold = maxf(0.0, e.get("hold", 0.0) - dt)
 		if e.id != own: var tr: Track = e.track; tr.play(dt); e.pos = Vector2(tr.pos.x, tr.pos.z); e.yaw = tr.yaw; if e.kind == "thopter": e.x = tr.pos.y
@@ -107,7 +107,8 @@ func update(dt: float) -> void:
 			"thopter": _up_thopter(e, dt)
 			"worm": _up_worm(e, dt, stamping)
 			_: _up_fighter(e, dt, stamping)
-	worm_mm.multimesh.visible_instance_count = _worms; var wn := _waves.size(); w.tv.mat.set_shader_parameter("wave_n", wn)
+	var rings := worms.count(); worm_mm.multimesh.visible_instance_count = rings; if rings > 0: worm_mm.multimesh.buffer = worms.buffer()
+	var wn := _waves.size(); w.tv.mat.set_shader_parameter("wave_n", wn)
 	if wn > 0: _waves.resize(4); w.tv.mat.set_shader_parameter("wave", _waves)
 	RenderingServer.global_shader_parameter_set("rumble", rum)
 	for id in people: _up_person(id, people[id], dt)
@@ -143,34 +144,11 @@ func _up_thopter(e: Dictionary, dt: float) -> void:
 	e.dust.emitting = up and e.yy - g < 14.0 and e.power > 0.5 and not w.terrain.is_rock(e.pos.x, e.pos.y); e.dust.position = Vector3(e.pos.x, g + 0.2, e.pos.y)
 
 func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
-	var g := ground(e.pos); var f := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); var p := Vector3(e.pos.x, g, e.pos.y); var y := -WR * 1.5; var look := f; var t: float = e.t
-	match e.state:
-		"approach": y = -WR * 1.55
-		"emerge":
-			if t < 1.4: y = lerpf(-30.0, 21.0, 1.0 - pow(1.0 - t / 1.4, 2.2)); look = (Vector3.UP * 3.0 + f * 0.25).normalized()
-			elif t < 3.2: var q := (t - 1.4) / 1.8; y = 21.0 + sin(q * PI) * 2.0; look = (Vector3.UP * lerpf(1.6, -0.25, smoothstep(0.0, 0.7, q)) + f).normalized(); p += f * smoothstep(0.0, 1.0, q) * 9.0
-			else: var q := clampf((t - 3.2) / 1.6, 0.0, 1.0); y = lerpf(21.0, WR * 0.45, q * q); look = (f + Vector3.UP * lerpf(-0.25, -0.75, sin(q * PI * 0.9))).normalized(); p += f * (9.0 + q * 7.0)
-		"circle", "ride": y = WR * (0.55 if e.state == "circle" else 0.62) + sin(now * 0.9 + e.id) * 0.8; look = (f + Vector3.UP * cos(now * 0.9 + e.id) * 0.06).normalized()
-		"leave": y = WR * 0.5 - t * 3.2; look = (f - Vector3.UP * 0.35).normalized()
-	e.y3 = lerpf(e.y3, y, 1.0 - exp(-dt * (9.0 if e.state == "emerge" else 3.0))); var head := Vector3(p.x, g + e.y3, p.z); e.look = (e.get("look", look) as Vector3).slerp(look, 1.0 - exp(-dt * 5.0)).normalized()
-	var up := Vector3.UP if absf(e.look.y) < 0.93 else -f; var bz: Vector3 = -e.look; var bx := up.cross(bz).normalized(); e.node.transform = Transform3D(Basis(bx, bz.cross(bx), bz).scaled(Vector3.ONE * WS), head); e.head = head; _jaws(e, dt)
-	var tr: Array = e.trail
-	if tr.is_empty(): for i in 60: tr.append(head - (e.look if e.state != "emerge" else Vector3.UP) * i * 3.0)
-	if tr[0].distance_to(head) > 1.4: tr.push_front(head)
-	if tr.size() > 160: tr.resize(160)
-	# older body settles into the sand so the tail reads as half buried
-	var need := 5.0 * WS; var acc := 0.0; var prev := head; var idx := 0; var last := head
-	for s in SEGS:
-		while idx < tr.size() and acc + prev.distance_to(tr[idx]) < need: acc += prev.distance_to(tr[idx]); prev = tr[idx]; idx += 1
-		if idx >= tr.size(): break
-		var q: Vector3 = prev + (tr[idx] - prev).normalized() * (need - acc); var gg: float = w.terrain.height(q.x, q.z); if e.state != "approach": q.y = maxf(q.y, gg - WR * 1.2)
-		q.y += sin(s * 0.55 - now * 1.7) * 0.7 * minf(1.0, s * 0.2); var dir := (last - q).normalized(); if dir.length() < 0.5: dir = e.look
-		var u := Vector3.UP if absf(dir.y) < 0.93 else -f; var x := u.cross(-dir).normalized(); var taper := (1.0 - 0.72 * pow(maxf(0.0, (s - SEGS * 0.45) / (SEGS * 0.55)), 1.5)) * WS
-		if _worms < SEGS * 8: worm_xf.append(Transform3D(Basis(x, (-dir).cross(x), -dir).scaled(Vector3.ONE * taper), q)); worm_mm.multimesh.set_instance_transform(_worms, worm_xf[-1]); worm_mm.multimesh.set_instance_custom_data(_worms, Color(0, 0, 0, 0)); _worms += 1
-		if s == 2: e.seat = q + (-dir).cross(x).normalized() * WR * 0.90   # riders stand on this ring
-		last = q; need += GAP * taper / WS * 0.98
-		if stamping and s % 3 == 0 and q.y - gg < WR: w.tv.scuff(q, 7.0, 0.20); if w.cam_pos().distance_to(q) < 80.0: w.tv.stamp(q, atan2(-dir.x, -dir.z), WR * 0.8, 3.0, 0.45, 0.25)
-	var under: bool = e.state == "approach"; e.dust.position = Vector3(p.x, g + 0.5, p.z); e.dust.emitting = e.state in ["approach", "circle", "ride", "leave"]; e.wave = move_toward(e.get("wave", 0.0), 1.0 if under else 0.0, dt * (0.7 if under else 1.6)); if e.wave > 0.0 and _waves.size() < 4: _waves.append(Vector4(p.x, p.z, e.yaw, e.wave))
+	var p := Vector3(e.pos.x, ground(e.pos), e.pos.y); e.node.transform = worms.step(e.id, e.state, e.t, e.pos, e.yaw, now, dt); e.head = e.node.position; _jaws(e, dt)
+	if stamping and e.state != "approach":
+		for q: Vector4 in worms.rubs(e.id):
+			var on := Vector3(q.x, q.y, q.z); w.tv.scuff(on, 7.0, 0.20); if w.cam_pos().distance_to(on) < 80.0: w.tv.stamp(on, q.w, WR * 0.8, 3.0, 0.45, 0.25)
+	var under: bool = e.state == "approach"; e.dust.position = p + Vector3.UP * 0.5; e.dust.emitting = e.state in ["approach", "circle", "ride", "leave"]; e.wave = move_toward(e.get("wave", 0.0), 1.0 if under else 0.0, dt * (0.7 if under else 1.6)); if e.wave > 0.0 and _waves.size() < 4: _waves.append(Vector4(p.x, p.z, e.yaw, e.wave))
 	if stamping and under: w.tv.scuff(p, 9.0, 0.35)
 	var d: float = w.cam_pos().distance_to(p); if e.state != "leave" and d < 160.0: w.shake((1.0 - d / 160.0) * (0.5 if e.state != "emerge" else 1.6) * dt * 6.0)
 
@@ -214,4 +192,4 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))
 	if p.shield: p.shield.visible = p.sh and not hide and not (me and pl._in > 0.5); p.shield.position = at + Vector3.UP
 	p.at = at
-func seat(e: Dictionary) -> Vector3: return e.seat if e.has("seat") else (e.get("head", Vector3.ZERO) as Vector3) - Vector3(-sin(e.yaw), 0, -cos(e.yaw)) * 9.0 + Vector3.UP * WR * 0.97
+func seat(e: Dictionary) -> Vector3: return worms.seat(e.id) if worms.known(e.id) else w.terrain.at(e.pos) + Vector3.UP * WR

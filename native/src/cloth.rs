@@ -8,7 +8,7 @@ pub const ROWS: usize = 21;
 pub const N: usize = COLS * ROWS;
 pub const LENGTH: f32 = 1.16;
 const GAP: f32 = 0.022; // room between body and cloth
-const STEP: f32 = 1.0 / 150.0;
+const STEP: f32 = 1.0 / 120.0;
 thread_local! { static HEM: [Vector3; COLS] = std::array::from_fn(hem); }
 
 /// Joint, ends in the rest pose, radius.

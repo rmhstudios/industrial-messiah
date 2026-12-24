@@ -146,6 +146,33 @@ func test_invite() -> void:
 	var q := PackedByteArray([0, 1, 0, 0, 0x21, 0x12, 0xA4, 0x42, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); var b := q.duplicate(); b[0] = 1; b[1] = 1; b.append_array(PackedByteArray([0x80, 0x22, 0, 3, 65, 66, 67, 0, 0, 0x20, 0, 8, 0, 1, 9, 9, 203 ^ 0x21, 0 ^ 0x12, 113 ^ 0xA4, 7 ^ 0x42]))
 	ok(Invite.read_stun(b, q) == "203.0.113.7", "address from the answer"); b[10] = 99; ok(Invite.read_stun(b, q) == "", "someone else's answer")
 ## Swinging while spinning round, at every frame rate and past the half turn: nobody falls apart or disappears.
+## Crawlers: as fast as the balance expects at any frame rate, stop where they should, stay on their springs.
+func test_ride() -> void:
+	var t := Terrain.of(5); var far := []
+	for fps in [20.0, 60.0, 240.0]:
+		var r := NativeRide.new(); r.setup(t.nat); r.take(Vector2(0, 40), PI, 0.0); var top := 0.0; var a := PackedFloat32Array(); var dt: float = 1.0 / fps
+		for i in int(8 * fps): a = r.crawl(1.0, 0.0, 9.5, true, dt); top = maxf(top, a[3]); r.sit(1, Vector2(a[0], a[1]), a[2], dt)
+		ok(top > 8.4 and top < 9.7, "crawler top speed %.1f at %d frames" % [top, fps]); far.append(a[1]); var from := Vector2(a[0], a[1])
+		for i in int(4 * fps): a = r.crawl(0.0, 0.0, 9.5, true, dt); r.sit(1, Vector2(a[0], a[1]), a[2], dt)
+		ok(absf(a[3]) < 0.05 and from.distance_to(Vector2(a[0], a[1])) < 11.0, "crawler stops after %.1f m" % from.distance_to(Vector2(a[0], a[1])))
+		var sit: Transform3D = r.sit(1, Vector2(a[0], a[1]), a[2], dt); ok(absf(sit.origin.y - t.height(a[0], a[1])) < 0.7, "crawler rests on the ground, off by %.2f" % (sit.origin.y - t.height(a[0], a[1])))
+	ok(absf(far[0] - far[2]) < 0.6, "same way at any frame rate: %s" % [far])
+	var f := NativeRide.new(); f.setup(t.nat); f.take(Vector2(0, 0), 0.0, t.height(0, 0)); var b := PackedFloat32Array()
+	for i in 600: b = f.fly(1.0, 0.0, float(i < 200), sin(i * 0.02), 0.0, 1.0 / 60)
+	ok(b[3] > 38.0 and b[3] < 46.5, "ornithopter speed %.1f" % b[3])
+	for i in 900: b = f.fly(0.0, 0.0, -1.0, 0.0, 0.0, 1.0 / 60); ok(b[4] >= t.height(b[0], b[1]) - 0.05, "over the ground") if b[4] < t.height(b[0], b[1]) - 0.05 else null
+	ok(b[4] < t.height(b[0], b[1]) + 0.3 and absf(b[3]) < 0.5, "lands and stands")
+	var j := NativeRide.new(); j.setup(t.nat)   # thrown about and stalled, it must never blow up
+	for i in 400: var s: Transform3D = j.sit(2, Vector2(sin(i * 0.9) * 3.0, i * 0.15), i * 0.7, [0.0, 0.001, 0.1, 0.016][i % 4]); ok(s.is_finite(), "springs stay finite") if not s.is_finite() else null
+## Capes stay outside the body and whole, in a run, a fight and a storm.
+func test_cape() -> void:
+	for mode in ["run", "fight", "storm"]:
+		var f := NativeFigures.new(); f.setup(4); var id := f.spawn(0, 1.0); var p := Vector3(5, 0, 5); var deep := 0.0; var long := 0.0; f.blow(Vector3(13, 0, 7) if mode == "storm" else Vector3(1.9, 0, 1.1))
+		for q in 240:
+			var act: int = [4, 0, 5, 6][q / 24 % 4] if mode == "fight" else 0; var v := Vector3(0, 0, -8.2 * minf(1.0, q / 20.0)) if mode == "run" else Vector3.ZERO
+			p += v / 60.0; f.put(id, p, 0.0, 0.0, act, v.length(), 0.0, 1, 0.0, 0.0); f.update(1.0 / 60, p, 100.0, [], 4); var s: Vector4 = f.cape_state(id); ok(s.is_finite(), "cape finite") if not s.is_finite() else null
+			if q > 10: deep = maxf(deep, s.x); long = maxf(long, s.y)
+		ok(deep < 0.03 and long < 2.6, "cape in a %s: %.3f m inside, stretched %.2f" % [mode, deep, long])
 func test_figures_spin() -> void:
 	for hz: int in [20, 60, 144, 240, 1000]:
 		var dt := 1.0 / hz; var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var yaw := 0.0; var broken := 0; var far := 0.0; var p := Vector3(5, 0, 5)

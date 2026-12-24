@@ -16,7 +16,7 @@ Rendered in the engine. The harvester and refinery pictures use ray tracing.
 Download a build from [Releases](../../releases). Numbered versions are the ones to play. `latest` is rebuilt after every change to `main`.
 
 - **Windows**: unzip, run `IndustrialMessiah.exe`. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
-- **macOS**: unzip, right click the app, *Open*. If macOS still refuses, allow it under *Privacy & Security*.
+- **macOS** 13 or newer on Apple silicon: unzip, right click the app, *Open*. If macOS still refuses, allow it under *Privacy & Security*.
 - **Linux**: unpack, run `./IndustrialMessiah.x86_64`.
 
 Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 20, RX 6000, Arc or newer card on Windows or Linux.
@@ -28,7 +28,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Left mouse | dig, cut. Hold for a slow blade | T, P, M, I, J | research, market, map, stores, deeds |
 | Right mouse | guard. Late guards parry | E | use, enter, leave |
 | Alt | roll | F | autopilot, in a harvester |
-| 1, 2, 3 or Q | sword, tool, hands | V, Tab | first person, overview |
+| 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
+| H | plant a drumstake | | |
 
 **Shields stop fast blades.** Hold the attack for a slow one.
 

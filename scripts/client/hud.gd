@@ -32,7 +32,7 @@ func _pin(c: Control, ax: float, ay: float, o: Vector2, s: Vector2) -> void:
 	root.add_child(c)
 
 func _state(first := false) -> void:
-	var s := w.st; var pct: float = s.ext / s.reserve; var P := Data.PROPHECIES; rank.text = P[s.level].title.to_upper(); if s.level + 1 < P.size(): rank.text += "   ·   NEXT AT %s %%" % String.num(P[s.level + 1].pct * 100.0, 2 if pct < 0.05 else 0)
+	var s := w.st; var pct: float = s.ext / s.reserve; var P := Data.PROPHECIES; rank.text = P[s.level].title.to_upper(); if s.level + 1 < P.size(): rank.text += "   ·   NEXT IN %s" % Data.fmt(maxf(1.0, ceilf(P[s.level + 1].pct * s.reserve - s.ext)))
 	if first: shown_credits = s.credits; shown_left = s.reserve - s.ext
 	bar.queue_redraw(); var me := w.my_stat(); r_hp.value = me[2] / 100.0; r_hp.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_sh.visible = s.techs.has("shield"); r_wa.value = me[6] / 100.0; r_pack.value = w.pack_load() / float(Data.PACK); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
 	r_power.value = clampf(s.gen / maxf(s.draw, 1.0), 0, 1); r_power.color = UI.GOOD if s.sat >= 1.0 else UI.BAD; r_threat.value = clampf(s.threat / 100.0, 0, 1); var ck := int(s.clock * 24.0 * 60.0); var li := []; if known("power"): li.append("%d / %d kW" % [s.draw, s.gen])
@@ -86,7 +86,7 @@ func _card_now() -> void:
 		_step = o; _done_t = 0.0
 	if _done_t > 0.0: return
 	obj_text.add_theme_color_override("font_color", UI.BONE); obj_bar.color = UI.SPICE; obj_text.text = _tight(d.text) + ("  %d\u00a0/\u00a0%d" % [w.obj[1], d.goal] if d.goal > 1 else ""); obj_why.text = _tight(d.why)
-	var lack := _lack(o); if lack > 0.0: obj_text.text = "Take %d more spice from the planet" % ceilf(lack); obj_why.text = "That makes you a %s and opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title
+	var lack := _lack(o); if lack > 0.0: obj_text.text = "Take %s more spice from the planet" % Data.fmt(ceilf(lack)); obj_why.text = "That makes you a %s and opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title
 	obj_why.visible = obj_why.text != ""
 	obj_bar.custom_minimum_size.x = 276.0 * clampf(w.obj[1] / float(d.goal) if d.id != "messiah" and lack <= 0.0 else w.st.ext / maxf(w.st.ext + lack, w.st.reserve if d.id == "messiah" else 1.0), 0, 1); obj_card.reset_size()
 var _done_t := 0.0
@@ -184,7 +184,7 @@ func _draw_goal(c: Vector2) -> void:
 		var a: Vector2 = g[0]; var b2: Vector2 = way[0]; var n := int(clampf(a.distance_to(b2) / 2.2, 3, 40)); var k0 := fmod(Time.get_ticks_msec() * 0.0016, 1.0)
 		for i in n: var k := (i + k0) / n; var g3 := w.terrain.at(a.lerp(b2, k)) + Vector3.UP * 1.1; if not cam.is_position_behind(g3): overlay.draw_circle(cam.unproject_position(g3), clampf(90.0 / g3.distance_to(cam.global_position), 1.5, 5.0), Color(UI.SPICE, 0.9 * sin(k * PI)), true, -1, true)
 	if d < 5.0: return
-	var at := w.terrain.at(g[0]) + Vector3.UP * clampf(d * 0.04, 2.6, 9.0); var back := cam.is_position_behind(at); var q := cam.unproject_position(at); var room := Rect2(Vector2(70, 120), overlay.size - Vector2(140, 280)); var t := Time.get_ticks_msec() * 0.001
+	var at := w.terrain.at(g[0]) + Vector3.UP * clampf(d * 0.04, 2.6, 9.0); var back := cam.is_position_behind(at); var q := cam.unproject_position(at); var room := Rect2(Vector2(70, 230), overlay.size - Vector2(390, 400)); var t := Time.get_ticks_msec() * 0.001
 	if back or not room.has_point(q):
 		var v := (Vector2(g[0].x - p.pos.x, g[0].y - p.pos.z)).rotated(p.yaw); v = Vector2(v.x, v.y * 0.6).normalized(); if absf(v.x) < 0.02: v.x = 0.02
 		var f := minf(room.size.x * 0.5 / absf(v.x), room.size.y * 0.5 / maxf(absf(v.y), 0.001)); q = room.get_center() + v * f; overlay.draw_colored_polygon(PackedVector2Array([q + v * 24.0, q + v * 14.0 + v.orthogonal() * 7.0, q + v * 14.0 - v.orthogonal() * 7.0]), UI.SPICE)
@@ -228,7 +228,7 @@ func prophecy(l: int) -> void: big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].
 func achievement(id: String) -> void: ach_q.append(id); if not ach_busy: _next_ach()
 func _next_ach() -> void:
 	if ach_q.is_empty(): ach_busy = false; return
-	ach_busy = true; var d: Dictionary = Data.ACHIEVEMENTS[ach_q.pop_front()]; var g := UI.Glass.new(28, 12, 0.7); g.m.set_shader_parameter("accent", Color(UI.SPICE, 0.8)); var r := UI.h(14); g.add_child(r); var e := UI.Ring.new(38); e.value = 1.0; e.color = UI.SPICE; e.text = "✦"; r.add_child(e); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(d.name, 16, UI.BONE, "body", 600)); c.add_child(UI.label(d.desc, 13, UI.DIM)); r.add_child(Control.new()); _pin(g, 0.5, 0, Vector2(-190, 150), Vector2(380, 0)); UI.appear(g, Vector2(0, -30), 0.4); var t := g.create_tween(); t.tween_interval(4.2); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); _next_ach())
+	ach_busy = true; var d: Dictionary = Data.ACHIEVEMENTS[ach_q.pop_front()]; var g := UI.Glass.new(28, 12, 0.7); g.m.set_shader_parameter("accent", Color(UI.SPICE, 0.8)); var r := UI.h(14); g.add_child(r); var e := UI.Ring.new(38); e.value = 1.0; e.color = UI.SPICE; e.text = "✦"; r.add_child(e); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(d.name, 16, UI.BONE, "body", 600)); c.add_child(UI.label(d.desc, 13, UI.DIM)); r.add_child(Control.new()); _pin(g, 0.5, 0, Vector2(-190, 196), Vector2(380, 0)); UI.appear(g, Vector2(0, -30), 0.4); var t := g.create_tween(); t.tween_interval(4.2); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); _next_ach())
 
 # ---------------------------------------------------------------- windows
 func _unhandled_input(e: InputEvent) -> void:
@@ -353,7 +353,9 @@ func _card(pad := 14.0) -> PanelContainer: var p := PanelContainer.new(); p.add_
 func _build(c: Control) -> void:
 	_head(c, "Build", UI.tabs(Data.CATS, cat, func(i): cat = i; _rebuild())); var r := UI.h(10)
 	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1060, 190); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(r); c.add_child(sc)
-	_rows(Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat]), func(k):
+	var all := Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat]); var first := pick()
+	var known_ := func(q): return not Data.BUILDINGS[q].has("tech") or w.st.techs.has(Data.BUILDINGS[q].tech)
+	_rows(all.filter(func(q): return q == first) + all.filter(func(q): return q != first and known_.call(q)) + all.filter(func(q): return q != first and not known_.call(q)), func(k):
 		var d: Dictionary = Data.BUILDINGS[k]
 		var ok: bool = not d.has("tech") or w.st.techs.has(d.tech); var b := Button.new(); b.custom_minimum_size = Vector2(150, 176); b.focus_mode = Control.FOCUS_NONE; b.disabled = not ok; for q in [["normal", 0.06], ["hover", 0.16], ["pressed", 0.22], ["disabled", 0.025]]: b.add_theme_stylebox_override(q[0], UI.box(Color(UI.SPICE if k == pick() else UI.BONE, q[1] + (0.22 if k == pick() else 0.0)), 14))
 		b.tooltip_text = d.desc; var v := UI.v(4); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; v.offset_top = 8; v.offset_bottom = -8; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); var ic := UI.icon(k, 88); if not ok: ic.modulate = Color(0.3, 0.28, 0.25, 0.7)
@@ -388,7 +390,7 @@ func _research(c: Control) -> void:
 				var it := Data.tech_items(k, w.crew); var co := Data.tech_cost(k, w.crew); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", func(): Net.send("research", [k]), true, 12); if open_: row.add_child(b)
 				var f := _fill_tech.bind(holder, b, it, co); f.call(); live.append(f)
 			g.add_child(p)
-		if n: var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 13, UI.SPICE if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s %% extracted" % String.num(Data.PROPHECIES[lv].pct * 100, 2), 12, UI.DIM)); v.add_child(hd); v.add_child(g))
+		if n: var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 13, UI.SPICE if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s spice" % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 12, UI.DIM)); v.add_child(hd); v.add_child(g))
 
 func _market(c: Control) -> void:
 	_head(c, "The hub", UI.tabs(["Sell", "Fleet", "Contracts", "Charters", "Buy parts"], market_tab, func(i): market_tab = i; _rebuild())); var v := UI.v(8); var s := w.st; _scroll(c, v, Vector2(988, 520))

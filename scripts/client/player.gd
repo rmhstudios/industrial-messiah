@@ -9,7 +9,7 @@ const TOP := {hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.
 var w; var cam := Camera3D.new(); var pos := Vector3(0, 8, 13); var vel := Vector3.ZERO; var yaw := 0.0; var pitch := -0.15; var body_yaw := 0.0; var ground_speed := 0.0
 var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true; var turning := false
 var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := false; var dodge_t := 0.0; var dodge_dir := Vector3.ZERO; var trauma := 0.0; var air_from := Vector3.INF; var launched := false
-var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var vvy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _fov := 0.0; var lens := 1.0
+var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _fov := 0.0; var lens := 1.0
 # building
 var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []
 var kneel_t := 0.0; var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var camera_owned := true; var pose := -1; var puppet := false   ## puppet: a director poses the figure, no input or physics
@@ -189,21 +189,18 @@ func _eggs(dt: float, walking: bool, kneel: bool) -> void:
 func _drive(dt: float) -> void:
 	var e: Dictionary = w.ents.view.get(vehicle, {}); if e.is_empty(): return
 	var th := float(key(KEY_W)) - float(key(KEY_S)); var st := float(key(KEY_A)) - float(key(KEY_D))
+	var r: PackedFloat32Array
 	if e.kind == "harvester":
-		if e.x > 0.0: vpos = e.srv; vyaw = e.srv_yaw; e.pos = (e.pos as Vector2).lerp(e.srv, dt * 4.0); return
-		var top := 9.5 if not dig else 4.2; vspd = move_toward(vspd, th * top * (1.0 if th > 0.0 else 0.5), dt * 4.5); vyaw += st * dt * 0.75 * clampf(absf(vspd) * 0.4 + 0.25, 0.0, 1.0); var f := Vector2(-sin(vyaw), -cos(vyaw)); var n := vpos + f * vspd * dt
-		var ahead := n + f * signf(vspd) * 5.0; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); var steep: float = (w.terrain.height(ahead.x, ahead.y) - w.terrain.height(vpos.x, vpos.y)) * signf(vspd)
-		if (b == null or b.kind in ["pad", "belt"]) and steep < 5.5: vpos = n.clampf(-920, 920)
-		else: vspd = 0.0
-		vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
-	else:
-		var g: float = w.terrain.height(vpos.x, vpos.y); vspd = move_toward(vspd, (th * 46.0 if th > 0.0 else th * 16.0) if vy - g > 0.6 else 0.0, dt * 16.0); var lift := float(key(KEY_SPACE)) - float(key(KEY_CTRL)); vvy = lerpf(vvy, lift * 15.0 + pitch * vspd * 0.55 * float(vspd > 8.0), 1.0 - exp(-dt * 2.2)); vyaw = lerp_angle(vyaw, yaw, 1.0 - exp(-dt * 1.8))
-		vpos = (vpos + Vector2(-sin(vyaw), -cos(vyaw)) * vspd * dt + Vector2(-cos(vyaw), sin(vyaw)) * st * 11.0 * dt).clampf(-985, 985); vy = clampf(vy + vvy * dt, g, 260.0); if vy <= g + 0.02: vvy = maxf(vvy, 0.0)
+		if e.x > 0.0: vpos = e.srv; vyaw = e.srv_yaw; e.pos = (e.pos as Vector2).lerp(e.srv, dt * 4.0); w.ents.ride.take(vpos, vyaw, 0.0); return
+		var ahead := vpos + Vector2(-sin(vyaw), -cos(vyaw)) * (signf(th) if th else signf(vspd)) * 5.0; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5)))
+		r = w.ents.ride.crawl(th, st, 9.5 if not dig else 4.2, b == null or b.kind in ["pad", "belt"], dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
+	else: r = w.ents.ride.fly(th, -st, float(key(KEY_SPACE)) - float(key(KEY_CTRL)), yaw, pitch, dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
+	vpos = Vector2(r[0], r[1]); vyaw = wrapf(r[2], -PI, PI); vspd = r[3]
 	e.pos = vpos; e.yaw = vyaw; e.x = vy if e.kind == "thopter" else e.x; pos = Vector3(vpos.x, maxf(vy, w.terrain.height(vpos.x, vpos.y)), vpos.y)
 
 func enter(id: int, at: Vector2, yw: float) -> void:
 	var old := vehicle; Sfx.play("hatch", pos)
-	if id: vehicle = id; vpos = at; vyaw = yw; yaw = yw; vspd = 0.0; dig = false; vy = w.terrain.height(at.x, at.y); vvy = 0.0; set_build("")
+	if id: vehicle = id; vpos = at; vyaw = yw; yaw = yw; vspd = 0.0; dig = false; vy = w.terrain.height(at.x, at.y); w.ents.ride.take(at, yw, vy); set_build("")
 	else: pos = Vector3(vpos.x + cos(vyaw) * 6.0, 0, vpos.y - sin(vyaw) * 6.0); pos.y = w.terrain.height(pos.x, pos.z) + (vy - w.terrain.height(vpos.x, vpos.y) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
 	if id == 0: w.ents.release(old)
 

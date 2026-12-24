@@ -5,7 +5,7 @@ extends Node3D
 
 const WALK := 4.6; const RUN := 8.2; const SNEAK := 2.1; const G := 19.0
 var w; var cam := Camera3D.new(); var pos := Vector3(0, 8, 13); var vel := Vector3.ZERO; var yaw := 0.0; var pitch := -0.15; var body_yaw := 0.0; var ground_speed := 0.0
-var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true; var turning := false
+var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var _far := 0.0; var _back := 0.0; var _back_v := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true; var turning := false
 var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := false; var dodge_t := 0.0; var dodge_dir := Vector3.ZERO; var trauma := 0.0; var air_from := Vector3.INF; var launched := false
 var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _tilt := 0.0; var _fov := 0.0; var lens := 1.0
 # building
@@ -154,6 +154,11 @@ func fall() -> void:
 ## Everything below happens here first. The host is told, and only speaks up if it disagrees.
 func _use() -> void:
 	if vehicle and w.ents.view.get(vehicle, {}).get("sub", "") in Data.GIANTS and w.ents.high(w.ents.view[vehicle]) > 1.0: return
+	if vehicle and w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter":
+		var e: Dictionary = w.ents.view[vehicle]; var g: Dictionary = w.ents.beneath(e)
+		if e.hopper: Net.send("drop"); return
+		if g: Net.send("hook", [g.id]); return
+		if vy - w.terrain.height(vpos.x, vpos.y) > 2.0: return   # it is a long way down
 	if vehicle: Net.send("exit", [vpos, vy, vyaw]); enter(0, vpos, vyaw); return
 	if worm: Net.send("dismount"); ride(0); return
 	if target.get("use", "") in ["deposit", "hub", "panel", "thump", "tow"]: gesture(Figures.USE)
@@ -282,9 +287,10 @@ func _drive(dt: float) -> void:
 		var h: Vector2 = Data.GIANTS[e.sub].half if big else Vector2.ZERO; var nose := h.y - 1.0 if big else 5.0
 		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): var ahead: Vector2 = vpos + way * nose + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind == "pad" and not big)
 		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
-	else: r = w.ents.ride.fly(th, -st, clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0), yaw, pitch, dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
+	elif e.kind == "airlifter" and w.ents.docking(e, dt): return
+	else: r = w.ents.ride.fly(th, -st, clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0), yaw, pitch, 0.0 if e.kind == "thopter" else (2.0 if e.hopper else 1.0), dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
 	vpos = Vector2(r[0], r[1]); vyaw = wrapf(r[2], -PI, PI); vspd = r[3]
-	e.pos = vpos; e.yaw = vyaw; e.x = vy if e.kind == "thopter" else e.x; pos = Vector3(vpos.x, maxf(vy, w.terrain.height(vpos.x, vpos.y)), vpos.y)
+	e.pos = vpos; e.yaw = vyaw; e.x = vy if e.kind in Data.FLIES else e.x; pos = Vector3(vpos.x, maxf(vy, w.terrain.height(vpos.x, vpos.y)), vpos.y)
 
 ## Out on the right, or on the next side where nothing is built and no cliff stands.
 func _beside(near := 6.0) -> Vector3:
@@ -320,7 +326,8 @@ func _camera(dt: float) -> void:
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var at := Vector3.ZERO; var look := b
 	if k < 1.0:
 		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := pos + Vector3.UP * 1.58; var d := dist; var side := 0.55; var py := pitch; var yw := yaw
-		if vehicle: foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2) * (Data.GIANTS[w.ents.view[vehicle].sub].half.y * 0.122 if big else 1.0); foc.y += 9.0 if big else 0.0; side = 0.0
+		if vehicle: foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2) * (Data.GIANTS[w.ents.view[vehicle].sub].half.y * 0.122 if big else 1.0); foc.y += 9.0 if big else 0.0; _far = move_toward(_far, 1.0 if big and w.ents.high(w.ents.view[vehicle]) > 3.0 or w.ents.view[vehicle].get("wait", 0.0) > 0.0 and w.ents.view[vehicle].x < 1.5 else 0.0, dt * 0.35); d *= 1.0 + 0.45 * smoothstep(0.0, 1.0, _far); foc.y += 9.0 * smoothstep(0.0, 1.0, _far) * float(big); if w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter": d *= 4.4; foc.y += 17.0
+		if vehicle: side = 0.0
 		elif worm:   # low behind the rider's shoulder, dragged along by the animal, with its whole back ahead
 			_wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 5.0)); yw = _wyaw + sin(t * 0.23) * 0.05; py = clampf(pitch * 0.8 - 0.04 + sin(t * 0.31) * 0.015, -0.9, 0.45); foc = pos + Vector3.UP * 2.3; d = clampf(dist * 1.9, 6.0, 44.0); side = 1.9 + sin(t * 0.17) * 0.4
 			roll = clampf(angle_difference(vyaw, yaw) * -0.10, -0.12, 0.12); kick = 9.0
@@ -330,7 +337,7 @@ func _camera(dt: float) -> void:
 			var most := -1; for u in [0.0, 0.25, 0.5, 0.75, 1.0, 1.25]:
 				var q0 := maxf(py - u, -1.45); var free := _room(foc + look.x * side, Basis.from_euler(Vector3(q0, yw, 0)).z, step); if free > most: most = free; tilt = py - q0
 				if free * step >= 1.7: break
-		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side; at += look.z * step * _room(at, look.z, step)
+		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side; var back := step * _room(at, look.z, step); _ease(back, dt); at += look.z * _back
 		if worm: at = w.ents.worms.clear(at, 1.6)
 		at.y = maxf(at.y, w.terrain.height(at.x, at.z) + 0.4)
 	if k > 0.0:   # the head of your own body, with most of the bobbing taken out
@@ -358,9 +365,9 @@ func _aim() -> void:
 	if vehicle or worm: return
 	var best := 9.0
 	for e in w.ents.view.values():
-		if e.kind in ["harvester", "thopter"] and e.driver == 0:
+		if e.kind in ["harvester", "thopter", "airlifter"] and e.driver == 0 and e.state not in ["away", "home"] or e.kind == "harvester" and e.driver == 0:
 			var q: float = w.ents.gap(e, p2())
-			if q < 5.0 and q < best: best = q; target = {use = "enter", id = e.id, text = "Fly ornithopter" if e.kind == "thopter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")}
+			if q < 5.0 and q < best: best = q; target = {use = "enter", id = e.id, text = "Fly ornithopter" if e.kind == "thopter" else "Fly the airlifter" if e.kind == "airlifter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")}
 		elif e.kind == "wreck" and e.pos.distance_to(p2()) < 9.0 and e.pos.distance_to(p2()) - 4.0 < best:
 			best = e.pos.distance_to(p2()) - 4.0; var near: bool = w.ents.view.values().any(func(h): return h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < Data.TOW.hook)
 			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy to carry. Bring a harvester"}
@@ -451,3 +458,7 @@ func _ghost() -> void:
 	for i in _ghosts.size():
 		var g: Node3D = _ghosts[i]; g.visible = i < path.size(); if not g.visible: continue
 		var n: int = Data.BUILDINGS[build].size; var t2: Vector2i = path[i][0]; var c := (Vector2(t2) + Vector2(n, n) * 0.5) * 2.0; g.transform = Transform3D(Basis(Vector3.UP, BuildView.yaw(path[i][1])), Vector3(c.x, w.builds.base_y(build, t2) + 0.03, c.y))
+## How far the camera stands off. Behind a vehicle it glides on a spring as the way opens or closes, on foot it goes there at once.
+func _ease(to: float, dt: float) -> void:
+	if not vehicle or _back <= 0.0: _back = to; _back_v = 0.0; return
+	var h := dt; while h > 0.0: var d := minf(h, 0.01); h -= d; _back_v += ((to - _back) * 4.0 - _back_v * 4.0) * d; _back += _back_v * d

@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.3.5"
+const VERSION := "0.3.6"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -234,7 +234,8 @@ const GIANTS := {
 	leviathan = {name = "Leviathan crawler", say = "Refines on board. One old worm ends it", refines = true, home = false, rate = 60.0, cap = 3000.0, radius = 22.0, hp = 2400.0, speed = 5.0, noise = 20.0, unload = 160.0, bulk = 6.0, mend = 20.0, old = [90.0, 170.0], bite = 9.0, see = 230.0, yard = 130.0, half = Vector2(11, 28), cost = {frame = 60, motor = 60, core = 20}, price = 250000.0},
 }
 ## The one airlifter of a crew. wait: seconds until it hooks on, near: the same with a liftwing dock that has power. fly: metres a second.
-const AIRLIFTER := {wait = 20.0, near = 10.0, fly = 34.0}
+const AIRLIFTER := {wait = 20.0, near = 10.0, fly = 34.0, hook = 2.6, perch = 18.0, high = 28.5, reach = 16.0, half = Vector2(17, 20), yard = 150.0}   ## seconds to hook on, how high it stands on its arms and over a hull, how far off it may be to hook
+const FLIES := ["thopter", "airlifter"]   ## vehicles whose height the pilot decides
 const OLD_WORM := {size = 2.0, hp = 4.0, from = 480.0, bite = 28.0}
 const BIG := ["leviathan", "old", "behemoth"]   ## kinds of harvester and worm that are not the usual one
 const HAND_RATE := 1.5            ## raw spice a second with the hand sifter

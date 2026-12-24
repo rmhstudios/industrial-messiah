@@ -2,7 +2,7 @@
 # The giants through the real client. First one person: buy, enter, fly out, dig until it is full, unload, escape a worm.
 # Then a host and one client, who must see it in the same place while it drives, flies and stands.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; P=${PORT:-24790}; D=$(mktemp -d); R=0
-for B in ${GIANTS:-leviathan behemoth}; do echo "$B"; O=$(timeout ${LIMIT:-200} $G --headless --fixed-fps 30 --path . -- --nosave --host x --port $P --bot $B 2>&1) || R=1
+for B in ${GIANTS:-leviathan behemoth pilot smooth}; do echo "$B"; O=$(timeout ${LIMIT:-200} $G --headless --fixed-fps 30 --path . -- --nosave --host x --port $P --bot $B 2>&1) || R=1
 echo "$O" | grep -E '^BOT|^  +[0-9]|SCRIPT ERROR|^ERROR|at: .*res://|handle_crash' | grep -vE 'leaked at exit|still in use'; echo "$O" | grep -qE 'SCRIPT ERROR|handle_crash' && R=1; done
 timeout 170 $G --headless --path . --max-fps 60 -- --nosave --host x --port $((P + 1)) --bot crawl --out "$D/host.json" > "$D/host.log" 2>&1 & A=$!
 for i in $(seq 80); do grep -q "BOT\|listening\|SERVER" "$D/host.log" && break; sleep 0.1; done; sleep 2
@@ -21,4 +21,8 @@ for q in c:
 bad=[k for k in far if n[k]<60 or far[k]>{'stands':.5,'drives':1,'flies':6}[k]]
 print('  host and client:',', '.join(f'{k} {far[k]:.2f} m apart at most ({n[k]} frames)' for k in far)); print('LEVIATHAN SAME PLACE' if not bad else f'LEVIATHAN FAILED {bad}'); sys.exit(bool(bad))
 PY
+# A crew of two: the host flies the airlifter, the other one sits in the giant it carries
+timeout 115 $G --headless --path . --max-fps 60 -- --nosave --host x --port $((P + 2)) --bot wing > "$D/wing_host.log" 2>&1 & A=$!; sleep 4
+timeout 110 $G --headless --path . --max-fps 60 -- --join 127.0.0.1:$((P + 2)) --name Bot2 --bot wing > "$D/wing_client.log" 2>&1 & B=$!; wait $A $B
+for f in host client; do grep -E '^BOT|FAIL|SCRIPT ERROR|handle_crash' "$D/wing_$f.log"; grep -q "BOT wing OK" "$D/wing_$f.log" || R=1; grep -qE 'SCRIPT ERROR|handle_crash' "$D/wing_$f.log" && R=1; done
 echo "logs: $D"; exit $R

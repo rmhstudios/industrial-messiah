@@ -242,16 +242,19 @@ func request(peer: int, act: String, a: Array) -> void:
 		"harvester": _buy_harvester(p)
 		"behemoth", "leviathan": _buy_giant(p, act)
 		"lifter": var e: Ent = ents.get(int(a[0])) if a.size() > 0 else null; if e and Data.GIANTS.has(e.sub): _call_lifter(e)
+		"hook": _hook(p, ents.get(int(a[0])))
+		"drop": _set_down(p)
 		"thopter":
 			if not _trade(peer): return
 			if techs.has("thopter") and count_ents("thopter") < 8 and can_afford({motor = 6, frame = 2}, 4000.0 * cost_mul()):
 				pay({motor = 6, frame = 2}, 4000.0 * cost_mul()); var e := spawn("thopter", _apron(home() + Vector2(18, -18))); e.maxhp = 200; e.hp = 200; toast("Ornithopter ready on the apron", "good")
 		"enter":
 			var e: Ent = ents.get(a[0])
-			if e and e.kind in ["harvester", "thopter"] and e.driver == 0 and p.vehicle == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0) + (20.0 if Data.GIANTS.has(e.sub) else 0.0):
+			var busy: Ent = lifted() if e and e.kind == "airlifter" else null; if busy: toast("The airlifter is busy with the %s" % busy.sub, "bad", peer)
+			if e and e.kind in ["harvester", "thopter", "airlifter"] and busy == null and e.state != "away" and e.driver == 0 and p.vehicle == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0) + (20.0 if Data.GIANTS.has(e.sub) or e.kind == "airlifter" else 0.0):
 				e.driver = peer; e.auto = false; p.vehicle = e.id; emit.call("drive", [e.id, e.pos, e.yaw, e.id], peer)
 				if e.kind == "harvester": ach("first_harvester", peer); stats.drove = 1
-				else: ach("thopter", peer)
+				elif e.kind == "thopter": ach("thopter", peer)
 			else: emit.call("drive", [0, Vector2.ZERO, 0.0, a[0]], peer)
 		"exit":
 			var e: Ent = ents.get(p.vehicle); if trust and e and e.driver == peer and e.lift <= 0.0 and a.size() > 2: e.pos = (a[0] as Vector2).limit_length(1300.0); e.y = a[1]; e.yaw = a[2]
@@ -397,9 +400,10 @@ func _buy_giant(p: P, sub: String) -> void:
 	var d: Dictionary = Data.GIANTS[sub]; var c: float = d.price * cost_mul(); if not techs.has(sub) or giant(sub): return
 	if not can_afford(d.cost, c): toast("Not enough Solars or materials", "bad", p.peer); return
 	if lifted(): toast("The airlifter is busy with the %s" % sub_name(lifted()), "bad", p.peer); return
+	if _pilot(): toast("%s is flying the airlifter" % _pilot().name, "bad", p.peer); return
 	var to := _yard(d) if fac.home() else Vector2.INF; if not to.is_finite(): toast("It needs %d by %d metres of flat rock near your shack" % [d.half.y * 2, d.half.x * 2], "bad", p.peer); return
 	pay(d.cost, c); var e := spawn("harvester", Vector2.ZERO, sub); e.maxhp = d.hp; e.hp = e.maxhp; e.state = "idle"
-	e.to = to; e.from = to + (to - home()).normalized() * 420.0; e.pos = e.from; e.span = 16.0; e.lift = 0.8; toast("The %s is coming in by air" % sub, "good")
+	e.to = to; e.from = to + (to - home()).normalized() * 420.0; e.pos = e.from; e.span = 16.0; e.lift = 0.8; toast("The %s is coming in by air" % sub, "good"); if crane() == null: spawn("airlifter", e.from).state = "away"
 
 func spawn(kind: String, pos: Vector2, sub := "") -> Ent:
 	var e := Ent.new(); e.id = next_ent; next_ent += 1; e.kind = kind; e.sub = sub; e.pos = pos; ents[e.id] = e; return e
@@ -470,6 +474,7 @@ func tick(dt := Data.TICK) -> void:
 	for e: Ent in ents.values():
 		match e.kind:
 			"harvester": _harvester(e, dt)
+			"airlifter": _airlifter(e, dt)
 			"wreck": _wreck(e, dt)
 			"worm": _worm(e, dt)
 			"enemy": _enemy(e, dt)
@@ -597,14 +602,16 @@ func _call_lifter(e: Ent, to := Vector2.INF) -> void:
 	if not to.is_finite():
 		if e.said <= 0.0: e.said = 12.0; toast("No spice left on your fields" if terrain.is_rock(e.pos.x, e.pos.y) else _no_place(e), "bad")
 		return
-	var o := lifted(); e.to = to
+	var o := lifted(); e.to = to; var by := _pilot()
+	if by: if e.queue <= 0.0: e.queue = time + 1.0; toast("The %s needs the airlifter. %s is flying it" % [e.sub, by.name], "bad")
+	if by: return
 	if o: if e.queue <= 0.0: e.queue = time + 1.0; toast("The airlifter is busy with the %s. The %s is next" % [o.sub, e.sub], "bad")
 	if o: return
 	e.queue = 0.0; e.call = Data.AIRLIFTER.near if _docks() > 0 and fac.sat > 0.3 else Data.AIRLIFTER.wait; toast("Airlifter at the %s in %d s" % [e.sub, e.call], "good"); fx("carryall", terrain.at(e.pos), e.id)
 func _no_place(e: Ent) -> String: var h: Vector2 = Data.GIANTS[e.sub].half; return "The %s cannot land: clear %d by %d metres of flat rock near your shack" % [e.sub, h.y * 2, h.x * 2]
 ## The airlifter is free again: first whoever has a worm after it, then whoever has waited longest.
 func _next_lift() -> void:
-	if lifted(): return
+	if lifted() or _pilot(): return
 	var best: Ent = null
 	for e: Ent in giants(): if e.queue > 0.0 and (best == null or [hunter(e) == null, e.queue] < [hunter(best) == null, best.queue]): best = e
 	if best: best.queue = 0.0; _call_lifter(best, Vector2.INF if hunter(best) else best.to)
@@ -627,14 +634,57 @@ func _yard(d: Dictionary, near := Vector2.INF, me: Ent = null) -> Vector2:
 func _lands(c: Vector2, a: float, d: Dictionary, rock := true, me: Ent = null) -> bool:
 	var y := terrain.height(c.x, c.y); var w := int(d.half.x); var l := int(d.half.y)
 	for o: Ent in giants(): if o != me and (o.to if o.lift > 0.0 else o.pos).distance_to(c) < 36.0: return false
+	var up := crane(); if up and rock and up != me and up.state != "away" and up.driver == 0 and up.pos.distance_to(c) < d.half.x + 22.0: return false
 	if rock: for x in [0, -w + 1, w - 1]: for z in [0, -l, l, -l / 2, l / 2]: var q := c + Vector2(x, z).rotated(a); if not terrain.is_rock(q.x, q.y) or absf(terrain.height(q.x, q.y) - y) > 2.5: return false
 	var i := ceili(w / 1.4); var j := ceili(l / 1.4)   # at 1.4 m a step no tile slips through
 	for x in range(-i, i + 1): for z in range(-j, j + 1): var q := c + Vector2(x, z).rotated(a) * 1.4; var t := Vector2i(floori(q.x * 0.5), floori(q.y * 0.5)); if fac.at(t) or fac.piece(t, 0) or fac.piece(t, 1) or fac.piece(t, 2) or fac.piece(t, 3): return false
 	return true
+## The airlifter itself. It stands on its arms near the shack and anybody may fly it, see Data.AIRLIFTER. While nobody does it comes
+## when called, and then this one is "away". What it carries: hopper is the id of the giant, whose lift stays at one half.
+func crane() -> Ent:
+	for e: Ent in ents.values(): if e.kind == "airlifter": return e
+	return null
+func _pilot() -> P: var e := crane(); return players.get(e.driver) if e else null
+func _flown(g: Ent) -> bool: var e := crane(); return e != null and int(e.hopper) == g.id and e.driver != 0
+func _perch(e: Ent) -> Vector2: var q := _yard(Data.AIRLIFTER, e.pos, e); return q if q.is_finite() else home() + Vector2(0, 40)
+func _hook(p: P, g: Ent) -> void:
+	var e: Ent = ents.get(p.vehicle); if e == null or e.kind != "airlifter" or e.hopper or g == null or not Data.GIANTS.has(g.sub) or g.lift > 0.0: return
+	if g.pos.distance_to(e.pos) > Data.AIRLIFTER.reach + (8.0 if trust else 0.0) or e.y - terrain.height(g.pos.x, g.pos.y) > 45.0: return
+	e.hopper = float(g.id); e.cd = Data.AIRLIFTER.hook; g.call = 0.0; g.queue = 0.0; fx("hook", terrain.at(g.pos), g.id)
+func _set_down(p: P) -> void:
+	var e: Ent = ents.get(p.vehicle); var g: Ent = ents.get(int(e.hopper)) if e and e.kind == "airlifter" else null; if g == null: return
+	if g.lift <= 0.0: e.hopper = 0.0; return   # let go before it held
+	var y := terrain.height(e.pos.x, e.pos.y); var rock := terrain.is_rock(e.pos.x, e.pos.y); var d: Dictionary = Data.GIANTS[g.sub]
+	if e.y - y > 4.0: toast("Come down first", "bad", p.peer); return
+	if not _lands(e.pos, -e.yaw, d, rock, g): toast("No room here: clear %d by %d metres of flat rock, or open sand" % [d.half.y * 2, d.half.x * 2], "bad", p.peer); return
+	e.hopper = 0.0; e.y += Data.AIRLIFTER.high - Data.AIRLIFTER.perch; g.pos = e.pos; g.yaw = e.yaw; g.lift = 0.0; g.to = g.pos; g.target = g.pos; g.state = "unload" if rock else "go"; g.quiet = rng.randf_range(d.old[0], d.old[1]); fx("landed", terrain.at(g.pos), g.id); stats.flown = stats.get("flown", 0) + 1
+func _airlifter(e: Ent, dt: float) -> void:
+	var g: Ent = ents.get(int(e.hopper)) if e.hopper else null; e.cd = maxf(0.0, e.cd - dt); var y := terrain.height(e.pos.x, e.pos.y); if g == null: e.hopper = 0.0
+	if e.driver:
+		e.state = "fly"; if g == null: return
+		if g.lift > 0.0: g.pos = e.pos; g.yaw = e.yaw; return
+		if g.pos.distance_to(e.pos) > 40.0: e.hopper = 0.0; return
+		if e.cd > 0.0: return
+		var o := hunter(g); if o and o.pos.distance_to(g.pos) < 70.0: ach("close_call", e.driver)
+		g.lift = 0.5; g.dig = false; g.from = g.pos; g.to = g.pos; return
+	if g:   # the pilot is gone: it finds its own way with what it holds
+		e.hopper = 0.0
+		if g.lift > 0.0: var to := _yard(Data.GIANTS[g.sub], e.pos, g); g.from = e.pos; g.to = to if to.is_finite() else g.to; g.lift = 0.8; g.span = 10.0 + e.pos.distance_to(g.to) / Data.AIRLIFTER.fly; toast("Nobody flies the airlifter. It brings the %s home" % g.sub)
+	var o := lifted()
+	if o: e.state = "away"; e.t = 9.0; e.pos = o.pos; return
+	if e.state == "away":
+		e.t -= dt; if e.t <= 0.0: e.pos = _perch(e); e.y = terrain.height(e.pos.x, e.pos.y); e.yaw = _across(e.pos); e.state = "idle"
+		return
+	if e.state != "home" and e.y > y + 1.5: e.state = "home"; e.to = _perch(e)   # left in the air
+	if e.state != "home": e.state = "idle"; e.y = y; return
+	var d := e.to - e.pos; if d.length() > 1.0: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 0.5)
+	e.pos = e.pos.move_toward(e.to, dt * Data.AIRLIFTER.fly * clampf(d.length() / 60.0, 0.1, 1.0)); y = terrain.height(e.pos.x, e.pos.y); e.y = maxf(y, move_toward(e.y, y + (40.0 if d.length() > 12.0 else 0.0), dt * 9.0)); if d.length() < 0.5 and e.y <= y + 0.1: e.state = "idle"
+	return
 ## A mauled one crawls.
 static func pace(sub: String, health: float) -> float: return Data.GIANTS[sub].speed * lerpf(0.45, 1.0, clampf(health * 1.4, 0.0, 1.0))
 func _giant(e: Ent, dt: float) -> void:
 	var d: Dictionary = Data.GIANTS[e.sub]; e.cd = maxf(0.0, e.cd - dt); e.t = maxf(0.0, e.t - dt); e.said = maxf(0.0, e.said - dt)
+	if e.lift > 0.0 and _flown(e): return
 	if e.lift > 0.0:
 		if e.lift < 0.3 and e.cd <= 0.0:   # somebody built there in the meantime: another place, or it waits in the air
 			e.cd = 2.0; var rocky := terrain.is_rock(e.to.x, e.to.y)
@@ -1078,7 +1128,7 @@ func to_save(whole := true) -> Dictionary:
 	for k in SAVE_KEYS: d[k] = get(k)
 	d.step = Data.OBJECTIVES[objective].id if objective < Data.OBJECTIVES.size() else ""
 	d.storage = storage.duplicate(); for p: P in players.values(): for k in p.pack: d.storage[k] = d.storage.get(k, 0) + p.pack[k]   # nobody is aboard when it is opened again
-	for e: Ent in ents.values(): if e.kind in ["harvester", "thopter"]: d.harvesters.append([e.id, e.kind, e.pos if e.sub == "" or e.lift <= 0.0 else e.to, e.yaw, e.hp, e.maxhp, e.hopper, e.auto, e.sub])   # caught in the air, it has landed when the save is opened
+	for e: Ent in ents.values(): if e.kind in ["harvester", "thopter", "airlifter"]: d.harvesters.append([e.id, e.kind, e.pos if e.sub == "" or e.lift <= 0.0 else e.to, e.yaw, e.hp, e.maxhp, e.hopper, e.auto, e.sub])   # caught in the air, it has landed when the save is opened
 	return d
 ## Can this be opened? Asked before anything is built from it, so a strange file ends in a message and not in half a world.
 static func sound(d: Variant) -> bool:
@@ -1096,4 +1146,6 @@ static func from_save(d: Dictionary) -> Sim:
 	var st: String = d.step if d.get("step") is String else (Data.OLD_STEPS[d.objective] if d.get("objective") is int and d.objective >= 0 and d.objective < Data.OLD_STEPS.size() else ""); s.objective = Data.step(st); if not d.has("step"): s.obj_n = 0.0
 	s.fac.load_from(d.buildings); s.fac.load_made(d.made); s.spice.nat.load_amounts(d.amt); s.spice.nat.extracted = d.extracted; s.spice.set_claims(s.claims)
 	for h in d.harvesters: var e := Ent.new(); e.id = h[0]; e.kind = h[1]; e.pos = h[2]; e.yaw = h[3]; e.hp = h[4]; e.maxhp = h[5]; e.hopper = h[6]; e.auto = h[7]; e.sub = h[8] if h.size() > 8 and h[8] in Data.BIG else ""; e.quiet = Data.GIANTS.leviathan.old[1]; e.state = "seek"; s.ents[e.id] = e
+	var up := s.crane(); if up: up.hopper = 0.0; up.y = s.terrain.height(up.pos.x, up.pos.y); up.state = "idle"
+	elif s.giants(): up = s.spawn("airlifter", s.home()); up.state = "away"
 	s._count_buildings(); return s

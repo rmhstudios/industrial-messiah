@@ -75,6 +75,9 @@ static func doing(w: World, seen: Dictionary) -> Array:
 		if w.ents.pulls(p.vehicle): return ["Towing a lost harvester %s" % at, "harvester"] + hop
 		if e.flag: return ["Harvesting spice %s" % at, "harvester"] + hop
 		return [("Hauling a full hopper %s" if e.hopper >= cap else ("Driving the %s " % e.sub if big else "Driving a harvester ") + "%s") % at, "harvester"] + hop
+	if e.get("kind", "") == "airlifter":
+		var g: Dictionary = w.ents.view.get(int(e.hopper), {}) if e.hopper else {}
+		return [("Flying the %s %s" % [g.sub, place(w, here, true)] if g else "At the controls of the airlifter %s" % at), "harvester", g.sub if g else "", "Carried by the airlifter" if g else ""]
 	if e.get("kind", "") == "thopter": return ["Flying %s" % place(w, here, true) if p.vy > w.terrain.height(here.x, here.y) + 2.0 else "In an ornithopter %s" % at, "desert", "thopter", "Ornithopter"]
 	if s.raid and s.raid.state != "warn":
 		var near: bool = w.ents.view.values().any(func(o): return o.kind == "enemy" and o.pos.distance_to(here) < 45.0); var left := ", %d left" % s.raid.n if s.raid.get("n", 0) else ""

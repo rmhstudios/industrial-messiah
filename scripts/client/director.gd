@@ -15,11 +15,16 @@ const SHOTS := {
 ## Flying cranes at work. Clock, frames before the picture, camera, look at, person (all from the crawler), field of view.
 const CRANE := {
 	crane_in = [0.36, 100, Vector3(-56, 2.0, -54), Vector3(-2, 27, 0), Vector3(-48, 0, -46), 68], crane_hook = [0.36, 86, Vector3(-44, 2.2, -46), Vector3(2, 17, -2), Vector3(-39, 0, -38), 58], crane_fly = [0.72, 40, Vector3(-46, 2.0, -70), Vector3(0, 66, 0), Vector3(-42, 0, -60), 66],
-	crane_land = [0.35, 40, Vector3(-46, 2.2, -50), Vector3(2, 22, 0), Vector3(-40, 0, -41), 62], crane_off = [0.35, 125, Vector3(-46, 2.2, -50), Vector3(2, 27, 0), Vector3(-40, 0, -41), 66], crane_small = [0.70, 40, Vector3(-15, 1.8, -17), Vector3(0, 9, 0), Vector3(-10.5, 0, -13.5), 74]}
+	crane_land = [0.35, 40, Vector3(-46, 2.2, -50), Vector3(2, 22, 0), Vector3(-40, 0, -41), 62], crane_off = [0.35, 125, Vector3(-46, 2.2, -50), Vector3(2, 27, 0), Vector3(-40, 0, -41), 66], crane_small = [0.70, 40, Vector3(-15, 1.8, -17), Vector3(0, 9, 0), Vector3(-10.5, 0, -13.5), 74],
+	lift_park = [0.34, 40, Vector3(-34, 2.0, -30), Vector3(0, 13, 0), Vector3(-23, 0, -17), 62], lift_hook = [0.36, 46, Vector3(-52, 5.0, -56), Vector3(0, 17, 0), Vector3(-40, 0, -40), 60], lift_carry = [0.70, 190, Vector3(-50, 2.0, -74), Vector3(0, 36, 0), Vector3(-42, 0, -62), 62]}
 static func _crane(s: Sim, n: String, big := "leviathan") -> void:
 	var small := n == "crane_small"; var yard := n in ["crane_land", "crane_off"]
 	var at := s._yard(Data.GIANTS[big]) if yard else _flat(s); var e := s.spawn("harvester", at, "" if small else big); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = 0.5; e.to = at; e.from = at; e.span = 26.0
 	if yard: e.yaw = s._across(at); e.from = at + (at - s.home()).normalized() * 200.0
+	if n.begins_with("lift"):   # somebody flies it
+		var c := s.spawn("airlifter", at); c.y = s.terrain.height(at.x, at.y); c.yaw = 0.5; c.state = "idle"
+		if n == "lift_park": e.pos = at + Vector2(0, 400); c.yaw = 0.5; return
+		c.driver = 99; c.hopper = e.id; c.cd = Data.AIRLIFTER.hook; if n == "lift_carry": c.cd = 0.0; c.y += 24.0
 	match n:
 		"crane_in": e.call = 8.0
 		"crane_hook": e.call = 3.0
@@ -76,7 +81,7 @@ func place() -> void:
 	var s: Array = SHOTS.get(a.shot, SHOTS.hub); var e: Vector3 = s[1]; var l: Vector3 = s[2]; var g := func(v: Vector3) -> Vector3: return Vector3(v.x, w.terrain.height(v.x, v.z) + maxf(v.y, 0.0), v.z)
 	if a.shot in CRANE:
 		var q: Array = CRANE[a.shot].duplicate(); if a.has("eye"): var v: PackedFloat64Array = String(a.eye).split_floats(","); q[2] = Vector3(v[0], v[1], v[2]); q[3] = Vector3(v[3], v[4], v[5])   # --eye camera, look at
-		for x in w.ents.view.values(): if x.kind == "harvester" and _crane_at == Transform3D.IDENTITY: _crane_at = Transform3D(Basis(Vector3.UP, x.yaw + (PI if a.has("flip") else 0.0)), w.terrain.at(x.pos))
+		for x in w.ents.view.values(): if x.kind == ("airlifter" if a.shot == "lift_park" else "harvester") and _crane_at == Transform3D.IDENTITY: _crane_at = Transform3D(Basis(Vector3.UP, x.yaw + (PI if a.has("flip") else 0.0)), w.terrain.at(x.pos))
 		e = _crane_at * q[2]; l = _crane_at * q[3]; e.y = w.terrain.height(e.x, e.z) + q[2].y; var m: Vector3 = _crane_at * q[4]; w.player.pos = w.terrain.at(Vector2(m.x, m.z)); w.player.body_yaw = _crane_at.basis.get_euler().y + 2.4; cam.fov = q[5]; cam.look_at_from_position(e, l); return
 	match a.shot:
 		"figure": var p := w.player.pos; e = p + Vector3(-1.3, 1.5, -2.5); l = p + Vector3(0, 1.05, 0); if a.has("eye"): var q: PackedFloat64Array = String(a.eye).split_floats(","); e = p + Vector3(q[0], q[1], q[2])

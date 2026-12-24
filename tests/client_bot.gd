@@ -15,6 +15,7 @@ func run() -> void:
 	elif mode == "raid": ok = await raid()
 	elif mode in Data.GIANTS: big = mode; ok = await leviathan()
 	elif mode == "crawl": ok = await crawl()
+	elif mode == "pilot": big = "behemoth"; ok = await pilot()
 	elif mode == "greet": await until(func(): return not w.hud.askers.is_empty(), 90.0); await wait(0.5); await tap(KEY_Y); return
 	else: ok = await net()
 	print("BOT %s %s" % [mode, "OK" if ok else "FAILED"]); for l in log_: print("  ", l)
@@ -246,6 +247,33 @@ func leviathan() -> bool:
 	await tap(KEY_L); await until(func(): return e.lift <= 0.0 and e.call <= 0.0 and s.spice.amount_at(e.pos) > 0.0, 90.0); await wait(1.0); e.quiet = 3.0; mouse(true); await wait(0.1); mouse(false); ok = step("an old worm comes", await until(func(): return s.hunter(e) != null, 12.0)) and ok
 	await wait(1.0); await tap(KEY_L); ok = step("lifted out at once called", await until(func(): return e.lift > 0.0, 30.0)) and ok; ok = step("safe on the rock", await until(func(): return e.lift <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 60.0) and s.giant(big) == e and not p.dead) and ok
 	await wait(1.0); await tap(KEY_E); await wait(0.5); return step("climbs out", p.vehicle == 0 and not p.dead) and ok
+## At the controls of a flyer: nose to the place, height by the keys. Done when it is over it, slow, at that height above the ground.
+func fly_to(to: Vector2, up: float, near: float, limit := 90.0) -> bool:
+	var p := w.player; var e := t + limit; var done := false
+	while t < e and p.vehicle and not done:
+		var d := to - p.vpos; var far := d.length(); var high := p.vy - w.terrain.height(p.vpos.x, p.vpos.y); var want := maxf(up, 28.0) if far > 25.0 else (maxf(up, 9.0) if far > near else up)
+		if far > 3.0: p.yaw = atan2(-d.x, -d.y)
+		p.pitch = 0.0; var on := far > near * 0.6 and absf(angle_difference(p.vyaw, p.yaw)) < 0.6; var v := p.vspd; var top := clampf(far * 0.22, 1.5, 40.0)
+		key(KEY_W, on and v < top); key(KEY_S, v > top + 1.0 or not on and v > 0.6); key(KEY_SPACE, high < want - 1.0); key(KEY_CTRL, high > want + 1.0 or up <= 0.0 and far < near and high > 0.1)
+		done = far < near and absf(high - up) < 1.6 and absf(v) < 1.5; await get_tree().process_frame
+	for k: Key in [KEY_W, KEY_S, KEY_SPACE, KEY_CTRL]: key(k, false)
+	return done
+## The airlifter by hand: climb in, hook the giant, out to the spice, set it down, home again.
+func pilot() -> bool:
+	var s := Net.sim; var p := w.player; var ok := true; await wait(1.0); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.level = 14; s.techs[big] = true; s.credits = 1e6; ok = step("pitch the shack", await place("shack", Vector2i(-2, -2))) and ok
+	for k in Data.GIANTS[big].cost: s.storage[k] = 100
+	Net.send(big); ok = step("bought", await until(func(): return s.giant(big) != null and not _big().is_empty(), 3.0)) and ok; var g := s.giant(big); if g == null: return false
+	ok = step("the airlifter parks", await until(func(): return s.crane() != null and s.crane().state == "idle", 60.0)) and ok; var e := s.crane(); await wait(1.0); var v: Dictionary = w.ents.view.get(e.id, {}); if v.is_empty(): return step("the client sees it", false)
+	ok = step("stands %.0f m from the giant, seen %.1f m above the ground" % [e.pos.distance_to(g.pos), v.node.position.y - w.terrain.height(e.pos.x, e.pos.y)], v.node.visible and absf(v.node.position.y - w.terrain.height(e.pos.x, e.pos.y) - Data.AIRLIFTER.perch) < 0.5) and ok
+	await walk(e.pos + (p.p2() - e.pos).normalized() * 13.0, 2.0); await tap(KEY_E); ok = step("climbs in", await until(func(): return p.vehicle == e.id, 3.0)) and ok; if p.vehicle != e.id: return false
+	ok = step("over the giant", await fly_to(g.pos, 14.0, 9.0)) and ok; ok = step("prompt: %s" % w.hud._lift_hint(v).get_slice("     ", 3), "hook" in w.hud._lift_hint(v)) and ok
+	await tap(KEY_E); ok = step("hooks on", await until(func(): return g.lift > 0.0 and v.dock >= 1.0, 8.0)) and ok; await wait(0.5); var field: Vector2 = SpiceField.center(s.spice.seek(g.pos, [])); var most := 0.0
+	var gv := _big(); var hang := func() -> float: return gv.node.position.distance_to(v.node.position - v.node.basis.orthonormalized().y * Data.AIRLIFTER.high)
+	var t0 := t; ok = step("over the spice %.0f m away" % field.distance_to(g.pos), await fly_to(field, 25.0, 8.0, 120.0)) and ok; most = hang.call(); ok = step("%.0f s in the air; the hull hangs %.2f m off its hooks, host and client %.1f m apart" % [t - t0, most, g.pos.distance_to(p.vpos)], most < 0.1 and g.pos.distance_to(p.vpos) < 1.5) and ok
+	await tap(KEY_E); await wait(0.3); ok = step("too high to let go", int(e.hopper) == g.id) and ok
+	ok = step("comes down", await fly_to(p.vpos, 0.0, 9.0, 40.0)) and ok; var top: float = v.node.position.y; await tap(KEY_E); ok = step("set down on spice", await until(func(): return e.hopper == 0.0 and g.lift == 0.0, 3.0) and s.spice.amount_at(g.pos) > 0.0) and ok; await wait(0.3); ok = step("without a jump: %.1f m" % absf(v.node.position.y - top), absf(v.node.position.y - top) < 2.5) and ok
+	var nest := s._perch(e); var back := await fly_to(nest, 0.0, 6.0, 120.0); ok = step("flies home empty, %.1f m off, %.1f m up, %.1f m/s, %.0f m from the shack" % [p.vpos.distance_to(nest), p.vy - w.terrain.height(p.vpos.x, p.vpos.y), p.vspd, nest.distance_to(s.home())], back) and ok; await tap(KEY_E); await wait(0.6); ok = step("gets out", p.vehicle == 0 and not p.dead and e.driver == 0) and ok
+	await wait(2.0); return step("and it stays there: %s" % e.state, e.state == "idle" and e.pos.distance_to(v.pos) < 1.0) and ok
 ## Host and one client write down where they see the crawler, by the wall clock. See tests/leviathan.sh.
 func crawl() -> bool:
 	var r := []; var p := w.player; var host := Net.sim != null; var ok := true; var note_ := func(): var b := _big(); if not b.is_empty(): r.append([Time.get_unix_time_from_system(), b.pos.x, b.pos.y, b.yaw, b.x, w.ents.high(b), b.node.position.y])

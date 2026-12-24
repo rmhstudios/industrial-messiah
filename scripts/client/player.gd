@@ -314,6 +314,7 @@ func tick(dt: float) -> void:
 		else: _physics(dt)
 	if pose >= 0: anim = pose
 	if camera_owned: _camera(dt)
+	w.ents.own(dt)
 	_aim(); _send += dt
 	if _send >= 0.0333:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)

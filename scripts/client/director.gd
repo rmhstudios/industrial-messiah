@@ -76,7 +76,6 @@ func _play() -> void:
 			elif t - t0 > 1.2: p.pitch = move_toward(p.pitch, 0.06, 0.02); for b in Net.sim.fac.machines: if b.kind == "thumper" and b.data.get("call", 0) >= 0 and t - t0 > 1.5: b.data.call = Data.DRUM_CALL
 		if a.has("far"):   # from beside, to see how it all fits together
 			var o := Camera3D.new(); add_child(o); o.fov = 50; o.look_at_from_position(p.pos + p.fwd().rotated(Vector3.UP, 1.4) * float(a.far) + Vector3.UP * 4.0, p.pos); o.make_current(); await get_tree().process_frame
-		print("PLAY worm ", p.worm, " pos ", p.pos, " cam ", p.cam.global_position, " view ", w.ents.view.values().filter(func(x): return x.kind == "worm").map(func(x): return [x.id, x.state, x.pos, x.yaw, w.ents.worms.head(x.id), w.ents.worms.seat(x.id)]))
 		if DisplayServer.get_name() == "headless": continue
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
 	get_tree().quit()

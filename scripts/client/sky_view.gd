@@ -36,6 +36,6 @@ func update() -> void:
 	if h > -0.03: sun.light_color = sc; sun.light_energy = 3.1 * smoothstep(-0.03, 0.22, h) * (1.0 - storm * 0.82)
 	else: sun.light_color = Color(0.55, 0.68, 1.0); sun.light_energy = 1.05 * smoothstep(-0.03, -0.18, h) * (1.0 - storm * 0.7)
 	env.ambient_light_energy = lerpf(3.1, 0.62, day); env.background_energy_multiplier = lerpf(1.0, 1.25, day); env.tonemap_exposure = lerpf(1.6, 0.92, day)
-	var gl := 1.0 + day * (1.0 - dusk * 0.75) * 0.85 * (1.0 - storm); var fe := lerpf(1.0, 1.25, day) * gl; env.fog_light_color = hz; env.fog_light_energy = fe; env.fog_density = lerpf(0.00075, 0.030, storm * storm)
+	var gl := 1.0 + day * (1.0 - dusk * 0.75) * 1.35 * (1.0 - storm); var fe := lerpf(1.0, 1.25, day) * gl; env.fog_light_color = hz; env.fog_light_energy = fe; env.fog_density = lerpf(0.00075, 0.030, storm * storm)
 	var hl := hz.srgb_to_linear() * fe; RenderingServer.global_shader_parameter_set("haze", Color(hl.r, hl.g, hl.b).linear_to_srgb()); env.fog_height_density = 0.002 + storm * 0.05; env.volumetric_fog_density = 0.0005 + dusk * 0.0012 + storm * 0.03
 	RenderingServer.global_shader_parameter_set("storm", storm)

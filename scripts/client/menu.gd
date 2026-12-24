@@ -5,15 +5,20 @@ var root := Control.new(); var panel: Control; var note: Label; var o := {crew =
 func _ready() -> void:
 	layer = 10; root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); bg = ColorRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); var m := ShaderMaterial.new(); m.shader = load("res://shaders/title.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); bg.material = m; root.add_child(bg)
 	if Settings.profile.name == "": Settings.profile.name = ["Muzzafar", "Ilyra", "Tahn", "Sefa", "Odrin", "Kesh"].pick_random()
-	ip = Settings.profile.last_ip; hud_tools = load("res://scripts/client/hud.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 15, UI.BAD); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note.anchor_right = 1.0; note.anchor_top = 0.94; note.anchor_bottom = 1.0; root.add_child(note); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; go("home"); Sfx.music("title")
+	ip = Settings.profile.last_ip; hud_tools = load("res://scripts/client/hud.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 15, UI.BAD); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note.anchor_right = 1.0; note.anchor_top = 0.94; note.anchor_bottom = 1.0; root.add_child(note); Pad.host = self; Pad.mouse(true); go("home"); Sfx.music("title")
 func _exit_tree() -> void: lan.close(); hud_tools.free()
 func notice(t: String) -> void: note.text = t
 func redo_settings() -> void: go("settings", false)
 func _process(_d: float) -> void:
 	while lan.get_available_packet_count() > 0:
-		var a = bytes_to_var(lan.get_packet()); var from := lan.get_packet_ip(); if a is Array and a.size() == 5 and a[0] == "IMSS" and not found.has(from): found[from] = a; if page == "join": go("join", false)
+		var a = bytes_to_var(lan.get_packet()); var from := lan.get_packet_ip(); if a is Array and a.size() == 5 and a[0] == "IMSS" and not found.has(from): found[from] = a; _news = true
+	if _news and page == "join" and not Pad.typing(): go("join", false)   # not while someone types an address on the screen
+var _news := false
+## Controller, see pad.gd
+func pad_root() -> Control: return panel
+func pad_back() -> void: if page != "home": go("load" if page == "past" else "home")
 func go(p: String, anim := true) -> void:
-	page = p; if panel: panel.queue_free()
+	page = p; _news = false; if panel: panel.queue_free()
 	note.text = ""; var c := UI.v(12)
 	if p == "home":
 		panel = Control.new(); panel.set_anchors_preset(Control.PRESET_FULL_RECT); panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(panel); c.anchor_left = 0.5; c.anchor_right = 0.5; c.anchor_top = 0.16; c.offset_left = -600; c.offset_right = 600; panel.add_child(c)
@@ -27,7 +32,7 @@ func go(p: String, anim := true) -> void:
 		match p:
 			"new":
 				_top(c, "New expedition"); c.add_child(_row("Name", UI.edit(o.name, "", func(t): o.name = t.validate_filename(), 300))); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300))); c.add_child(_row("Crew", UI.tabs(["Solo", "Group"], o.crew, _crew))); c.add_child(UI.wrap(UI.label("A group gets a richer planet, dearer research and harder raids. Up to 8 can play either way.", 13, UI.DIM), 540))
-				c.add_child(_row("Let others join", UI.toggle(o.open, func(x): o.open = x))); c.add_child(_row("Open router port automatically (UPnP)", UI.toggle(o.upnp, func(x): o.upnp = x))); c.add_child(UI.gap()); c.add_child(UI.button("Land", func(): _host({crew = o.crew, name = o.name if o.name != "" else "Expedition"}), true, 17))
+				c.add_child(_row("Let others join", UI.toggle(o.open, func(x): o.open = x))); c.add_child(_row("Open router port automatically (UPnP)", UI.toggle(o.upnp, func(x): o.upnp = x))); c.add_child(UI.gap()); var land := UI.button("Land", func(): _host({crew = o.crew, name = o.name if o.name != "" else "Expedition"}), true, 17); c.add_child(land); panel.set_meta("first", land)
 			"load":
 				var l := UI.v(6); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _top(c, "Load"); c.add_child(UI.scroll(l, Vector2(560, 330)))
 				for s in Saves.list():
@@ -41,7 +46,7 @@ func go(p: String, anim := true) -> void:
 				for k in found: c.add_child(_row("%s   %d aboard" % [found[k][1], found[k][2]], UI.button("Join", func(): _join(k), true)))
 			"settings": sz = Vector2(980, 680); hud_tools.settings_page(c, self, go.bind("home"))
 		g.custom_minimum_size = sz; g.anchor_left = 0.5; g.anchor_right = 0.5; g.anchor_top = 0.5; g.anchor_bottom = 0.5; g.offset_left = -sz.x / 2; g.offset_right = sz.x / 2; g.offset_top = -sz.y / 2; g.offset_bottom = sz.y / 2; root.add_child(g)
-	if anim: UI.appear(panel)
+	panel.set_meta("slot", p); panel.set_meta("keep", p == "home"); panel.set_meta("back", "" if p == "home" else "back"); if anim: UI.appear(panel)
 func _crew(i: int) -> void: o.crew = i; o.open = i > 0; o.upnp = i > 0; go("new", false)
 func _big(t: String, f: Callable, pri := false) -> Button:
 	var b := UI.button(t, f, pri, 17); b.custom_minimum_size = Vector2(280, 46); if not pri: b.add_theme_stylebox_override("normal", UI.box(Color(UI.INK, 0.42), 11))

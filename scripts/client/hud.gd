@@ -5,7 +5,7 @@ extends CanvasLayer
 var w: World; var root := Control.new(); var live: Array = []; var win: UI.Glass; var tab := ""; var scroller: ScrollContainer; var machine: Factory.B
 var counter: Label; var rank: Label; var bar: Control; var obj_card: UI.Glass; var obj_text: Label; var obj_bar: ColorRect; var credits: Label; var info: Label; var r_hp := UI.Ring.new(62); var r_sh := UI.Ring.new(48); var r_wa := UI.Ring.new(48); var r_pack := UI.Ring.new(48); var r_threat := UI.Ring.new(40); var r_power := UI.Ring.new(40)
 var top: VBoxContainer; var tr: UI.Glass; var vit: HBoxContainer; var radar: Control; var obj_why: Label; var _step := -1; var _tips := []; var _tip: Control; var rank_box: Control
-var toasts := UI.v(8); var prompt: UI.Glass; var prompt_l: Label; var prompt_k: Label; var hint: Label; var hint_box: UI.Glass; var overlay := Control.new(); var chat: LineEdit; var banner := UI.v(6); var perf: Label; var bbar: UI.Glass; var cat := 0; var shown_credits := 0.0; var shown_left := -1.0; var market_tab := 0; var ach_q: Array = []; var ach_busy := false; var map_tex: ImageTexture; var dead_l: Label; var _spent := 0.0; var set_tab := 0
+var toasts := UI.v(8); var prompt: UI.Glass; var prompt_l: Label; var prompt_k: Label; var prompt_b := UI.Keys.make("{use}", 16); var hint: UI.Keys; var hint_box: UI.Glass; var overlay := Control.new(); var chat: LineEdit; var banner := UI.v(6); var perf: Label; var bbar: UI.Glass; var cat := 0; var shown_credits := 0.0; var shown_left := -1.0; var market_tab := 0; var ach_q: Array = []; var ach_busy := false; var map_tex: ImageTexture; var dead_l: Label; var _spent := 0.0; var set_tab := 0
 
 func _ready() -> void:
 	layer = 5; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); overlay.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE; overlay.draw.connect(_draw_overlay); root.add_child(overlay)
@@ -19,11 +19,11 @@ func _ready() -> void:
 	vit = UI.h(12); _pin(vit, 0.5, 1, Vector2(-130, -92), Vector2(260, 70)); vit.alignment = BoxContainer.ALIGNMENT_CENTER; for r in [r_wa, r_hp, r_sh, r_pack]: r.size_flags_vertical = Control.SIZE_SHRINK_CENTER; vit.add_child(r)
 	r_hp.color = UI.BONE; r_wa.color = Color("5fa8d8"); r_sh.color = UI.EYES; r_pack.color = UI.SPICE; r_threat.color = UI.BAD; r_power.color = UI.GOOD
 	_pin(toasts, 0, 1, Vector2(24, -330), Vector2(420, 220)); toasts.alignment = BoxContainer.ALIGNMENT_END; toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint = UI.label("", 14, UI.BONE, "body", 500); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hint_box = UI.Glass.new(12, 10, 0.55); hint_box.add_child(hint); hint_box.grow_vertical = Control.GROW_DIRECTION_BEGIN; _pin(hint_box, 1, 1, Vector2(-24, -22), Vector2.ZERO)
-	prompt = UI.Glass.new(14, 10, 0.55); _pin(prompt, 0.5, 0.5, Vector2(-150, 70), Vector2(300, 0)); var ph := UI.h(10); ph.alignment = BoxContainer.ALIGNMENT_CENTER; prompt.add_child(ph); prompt_k = UI.label(" E ", 14, UI.INK, "body", 700); prompt_k.add_theme_stylebox_override("normal", UI.box(UI.BONE, 6, Color.TRANSPARENT, Vector2(4, 1))); ph.add_child(prompt_k); prompt_l = UI.label("", 15); ph.add_child(prompt_l); prompt.visible = false
+	hint = UI.Keys.make("", 14, 1.0); hint_box = UI.Glass.new(12, 10, 0.55); hint_box.add_child(hint); hint_box.grow_vertical = Control.GROW_DIRECTION_BEGIN; _pin(hint_box, 1, 1, Vector2(-24, -22), Vector2.ZERO)
+	prompt = UI.Glass.new(14, 10, 0.55); _pin(prompt, 0.5, 0.5, Vector2(-150, 70), Vector2(300, 0)); var ph := UI.h(10); ph.alignment = BoxContainer.ALIGNMENT_CENTER; prompt.add_child(ph); prompt_k = UI.label(" E ", 14, UI.INK, "body", 700); prompt_k.add_theme_stylebox_override("normal", UI.box(UI.BONE, 6, Color.TRANSPARENT, Vector2(4, 1))); ph.add_child(prompt_k); ph.add_child(prompt_b); prompt_l = UI.label("", 15); ph.add_child(prompt_l); prompt.visible = false
 	_pin(banner, 0.5, 0.3, Vector2(-500, 0), Vector2(1000, 160)); banner.mouse_filter = Control.MOUSE_FILTER_IGNORE; dead_l = UI.title("", 40, UI.BAD); dead_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _pin(dead_l, 0.5, 0.45, Vector2(-500, 0), Vector2(1000, 60))
 	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 38)); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", 13, UI.BONE, "body", 500); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 160), Vector2(400, 60))
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not Settings.temp else Input.MOUSE_MODE_VISIBLE; _state(true)
+	Pad.host = self; Pad.changed.connect(_device); Pad.mouse(Settings.temp); _state(true)
 ## A drop shadow in proportion to the letters. A thick one fills in small text and makes it look doubled.
 func _shadow(l: Label) -> void:
 	var px := l.get_theme_font_size("font_size"); l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55)); l.add_theme_constant_override("shadow_offset_x", 0); l.add_theme_constant_override("shadow_offset_y", 1); l.add_theme_constant_override("shadow_outline_size", 0 if px < 24 else px / 12)
@@ -87,10 +87,10 @@ func _card_now() -> void:
 	var d: Dictionary = Data.OBJECTIVES[o]
 	if _step != o:
 		if _step >= 0 and o > _step and _step < Data.OBJECTIVES.size() and obj_text.text != "":
-			_step = o; _done_t = 1.1; obj_text.text = Data.OBJECTIVES[o - 1].text; obj_text.add_theme_color_override("font_color", UI.GOOD); obj_why.visible = false; obj_bar.color = UI.GOOD; obj_bar.custom_minimum_size.x = 276.0; return
+			_step = o; _done_t = 1.1; obj_text.text = Pad.say(Data.OBJECTIVES[o - 1].text); obj_text.add_theme_color_override("font_color", UI.GOOD); obj_why.visible = false; obj_bar.color = UI.GOOD; obj_bar.custom_minimum_size.x = 276.0; return
 		_step = o; _done_t = 0.0
 	if _done_t > 0.0: return
-	obj_text.add_theme_color_override("font_color", UI.BONE); obj_bar.color = UI.SPICE; obj_text.text = _tight(d.text) + ("  %d\u00a0/\u00a0%d" % [w.obj[1], d.goal] if d.goal > 1 else ""); obj_why.text = _tight(d.why)
+	obj_text.add_theme_color_override("font_color", UI.BONE); obj_bar.color = UI.SPICE; obj_text.text = _tight(Pad.say(d.text)) + ("  %d\u00a0/\u00a0%d" % [w.obj[1], d.goal] if d.goal > 1 else ""); obj_why.text = _tight(Pad.say(d.why))
 	var lack := _lack(o); if lack > 0.0: obj_text.text = "Take %s more spice from the planet" % Data.fmt(ceilf(lack)); obj_why.text = "That makes you a %s and opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title
 	obj_why.visible = obj_why.text != ""
 	obj_bar.custom_minimum_size.x = 276.0 * clampf(w.obj[1] / float(d.goal) if d.id != "messiah" and lack <= 0.0 else w.st.ext / maxf(w.st.ext + lack, w.st.reserve if d.id == "messiah" else 1.0), 0, 1); obj_card.reset_size()
@@ -143,17 +143,19 @@ func refresh() -> void: _state()
 
 func _hint() -> void:
 	var p := w.player; var t := ""
-	if p.build != "": t = "LMB place, drag for a line     R rotate     RMB done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
-	elif p.removing: t = "LMB dismantle (full refund)     X done"
-	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("LMB %s     F autopilot     E get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", e.get("hopper", 0), _harv().cap] if e.get("kind", "") == "harvester" else "W throttle     SPACE climb     CTRL descend     E land and get out")
-	elif p.worm: t = "Look to steer     E let go"
-	elif p.weapon == 1: t = "LMB cut     hold LMB slow blade     RMB guard     ALT roll     Q put away"
-	elif not at_step("sift"): t = "W A S D walk     SHIFT run     SPACE jump"
+	if p.build != "": t = "{hit} place, drag for a line     {turn} rotate     {done} done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
+	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
+	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     {auto} autopilot     {use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", e.get("hopper", 0), _harv().cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
+	elif p.worm: t = "Look to steer     {use} let go"
+	elif p.weapon == 1: t = "{hit} cut     hold {hit} slow blade     {guard} guard     {roll} roll     {swap} put away"
+	elif not at_step("sift"): t = "{walk} walk     {run} run     {jump} jump"
 	else:
-		var k := []; for q in [["miner", "B build"], ["tech_harvester", "T research"], ["sell", "P market"], ["reach", "M map"], ["feed_hub", "I stores"], ["miner", "TAB from above"], ["harvester", "Q sword"]]: if at_step(q[0]): k.append(q[1])
-		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("H drumstake")
+		var k := []; for q in [["miner", "build"], ["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"], ["miner", "overview"], ["harvester", "swap"]]:
+			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "sword"}.get(q[1], q[1])])
+		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} drumstake")
 		t = "     ".join(k)
-	hint.text = t; hint_box.visible = t != ""
+	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("     {a} say something" if Net.online else "")
+	hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
 func _harv() -> Dictionary: return Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
 func _process(dt: float) -> void: Probe.go(); _frame(dt); Probe.lap("hud")
@@ -161,7 +163,7 @@ func _frame(dt: float) -> void:
 	if cur and cur.jobs: _fill(cur, FILL_US)
 	if nxt: _fill(nxt, FILL_US); if nxt.jobs.is_empty(): var e := nxt; nxt = {}; _show(e, false)
 	var s := w.st; var left: float = s.reserve - s.ext; shown_left = lerpf(shown_left, left, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(ceilf(shown_left)) if left > 0.5 else "0"; credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
-	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); if prompt.visible: prompt_l.text = t.text; prompt_k.visible = t.has("use") and t.use != "" or w.player.box_t > 0.0
+	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); if prompt.visible: prompt_l.text = t.text; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
 	overlay.queue_redraw(); dead_l.text = "THE DESERT TAKES YOU   %d" % ceilf(w.my_stat()[4]) if w.player.dead else ""; if Engine.get_process_frames() % 10 == 0: _hint()
@@ -248,22 +250,65 @@ func _unhandled_input(e: InputEvent) -> void:
 	if chat.visible: if e.physical_keycode == KEY_ESCAPE: _chat(false)
 	if chat.visible: return
 	match e.physical_keycode:
-		KEY_B: toggle("build")
-		KEY_T: toggle("research")
-		KEY_P: toggle("market")
-		KEY_M: toggle("map")
-		KEY_I: toggle("stores")
-		KEY_J: toggle("deeds")
-		KEY_Y: _answer(true)
-		KEY_N: _answer(false)
-		KEY_ENTER: _chat(true)
+		KEY_B: command("build")
+		KEY_T: command("research")
+		KEY_P: command("market")
+		KEY_M: command("map")
+		KEY_I: command("stores")
+		KEY_J: command("deeds")
+		KEY_Y: command("yes")
+		KEY_N: command("no")
+		KEY_ENTER: command("chat")
 		KEY_ESCAPE:
 			if win: close()
 			elif w.player.build != "" or w.player.removing: w.player.set_build("")
 			else: open("pause")
-		KEY_F1: root.visible = not root.visible
+		KEY_F1: command("bare")
 		KEY_F11: Settings.put("window", 0 if Settings.v.window else 1)
-		KEY_F12: DirAccess.make_dir_recursive_absolute("user://shots"); get_viewport().get_texture().get_image().save_png("user://shots/%d.png" % Time.get_unix_time_from_system()); toast("Picture saved")
+		KEY_F12: command("picture")
+func command(a: String) -> bool:
+	match a:
+		"build", "research", "market", "map", "stores", "deeds": toggle(a)
+		"yes", "no": _answer(a == "yes")
+		"chat": _chat(true)
+		"bare": root.visible = not root.visible
+		"picture": DirAccess.make_dir_recursive_absolute("user://shots"); get_viewport().get_texture().get_image().save_png("user://shots/%d.png" % Time.get_unix_time_from_system()); toast("Picture saved")
+		_: return false
+	return true
+
+# ---------------------------------------------------------------- controller, see pad.gd
+const ORDER := ["build", "research", "market", "map", "stores", "deeds"]
+func pad_mode() -> String: return w.player.pad_mode()
+func pad_let_go() -> void: w.player.pad_let_go()
+func pad_do(a: String, press: bool, b := "") -> void:
+	var mine := a in ORDER or a in ["yes", "no", "chat", "bare", "picture", "pause"]; if not mine: w.player.pad_do(a, press, b); return
+	if not press: return
+	if a != "pause": command(a)
+	elif win: close()
+	elif not is_instance_valid(last): open("pause")
+func pad_root() -> Control: return last if is_instance_valid(last) else win
+func pad_back() -> void:
+	if is_instance_valid(last): _stay()
+	elif tab == "settings": open("pause")
+	else: close()
+func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.find(tab) + d, ORDER.size())])
+## Alone, the world waits until the controller is back or someone takes the mouse.
+func pad_lost() -> void:
+	toast("Controller disconnected", "bad")
+	if not Net.online and win == null and not is_instance_valid(last): open("pause"); _freeze(true)
+var frozen := false
+func _freeze(x: bool) -> void:
+	if frozen != x: frozen = x; Net.halt = x; get_tree().paused = x; process_mode = Node.PROCESS_MODE_ALWAYS if x else Node.PROCESS_MODE_INHERIT
+func _exit_tree() -> void: _freeze(false)
+func _device() -> void:
+	_state(); if askers: _ask()
+	if Pad.on and chat.visible: _letters()
+func _letters() -> void: Pad.type(chat, func(t): chat.text_submitted.emit(t), _chat.bind(false))
+## Stick: move about. Other stick: closer and farther.
+var map_at := Vector2(300, 300); var map_zoom := 1.0
+func _pan(v: Vector2, z: float, dt: float) -> void:
+	if v == Vector2.ZERO and z == 0.0: return
+	map_zoom = clampf(map_zoom * exp(-z * dt * 2.0), 1.0, 4.0); var h := 300.0 / map_zoom; map_at = (map_at + v * dt * 460.0 / map_zoom).clamp(Vector2(h, h), Vector2(600.0 - h, 600.0 - h)); for f in cur.live: if f.get_object() is Control: f.call()
 ## Friends who asked to join through Discord, oldest first.
 var askers := []; var ask_card: Control
 func ask(who: Dictionary) -> void:
@@ -272,7 +317,9 @@ func ask(who: Dictionary) -> void:
 func _ask() -> void:
 	if ask_card: ask_card.queue_free(); ask_card = null
 	if askers.is_empty(): return
-	var who: Dictionary = askers[0]; ask_card = UI.Glass.new(14, 14, 0.7); var r := UI.h(12); ask_card.add_child(r); r.add_child(UI.label("%s wants to join" % who.name, 16, UI.BONE, "body", 500)); for q in [["Y  Let in", true], ["N  Not now", false]]: r.add_child(UI.button(q[0], _answer.bind(q[1]), q[1], 13))
+	var who: Dictionary = askers[0]; ask_card = UI.Glass.new(14, 14, 0.7); var r := UI.h(12); ask_card.add_child(r); r.add_child(UI.label("%s wants to join" % who.name, 16, UI.BONE, "body", 500)); for q in [["Y  Let in", true], ["N  Not now", false]]:
+		if Pad.on: r.add_child(UI.Keys.make("{yes}" if q[1] else "{no}", 13))
+		r.add_child(UI.button(q[0].substr(3) if Pad.on else q[0], _answer.bind(q[1]), q[1], 13))
 	_pin(ask_card, 0.5, 0.0, Vector2(-190, 128), Vector2(380, 56)); UI.appear(ask_card); Sfx.play("note")
 	get_tree().create_timer(30.0).timeout.connect(func(): if is_instance_valid(self) and askers and askers[0] == who: _answer(false))
 func _answer(yes: bool) -> void:
@@ -280,7 +327,9 @@ func _answer(yes: bool) -> void:
 	var who: Dictionary = askers.pop_front(); if Discord.it: Discord.it.answer(who.id, yes)
 	if yes: toast("Invitation sent to %s" % who.name, "good")
 	_ask()
-func _chat(on: bool) -> void: chat.visible = on; chat.text = ""; w.player.control = not on and win == null; if on: chat.grab_focus(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or win else Input.MOUSE_MODE_CAPTURED
+func _chat(on: bool) -> void:
+	chat.visible = on; chat.text = ""; w.player.control = not on and win == null; if on: chat.grab_focus()
+	Pad.mouse(on or win != null); if on and Pad.on: _letters()
 func toggle(t: String) -> void:
 	if win and tab == t: close()
 	else: open(t)
@@ -289,12 +338,13 @@ func open(t: String) -> void:
 	elif t == "market" and not at_step("ore"): market_tab = 0
 	elif t == "market" and w.obj[0] == Data.step("harvester"): market_tab = 1
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
-	tab = t; w.player.control = false; w.player.lmb = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _rebuild(true); Sfx.play("open")
+	map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and t not in ["settings", "invite"]: _freeze(false)
+	Pad.mouse(true); _rebuild(true); Sfx.play("open")
 func open_machine(b: Factory.B) -> void: machine = b; open("machine")
 func close() -> void:
 	if nxt: nxt.win.queue_free(); nxt = {}
 	if cur: _put_away(cur); cur = {}; win = null
-	w.player.control = true; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; Sfx.play("close"); Settings.save()
+	_freeze(false); w.player.control = true; Pad.mouse(false); Sfx.play("close"); Settings.save()
 func on_build(_t: String) -> void: pass
 
 ## Windows with hundreds of parts take longer than a frame to make. So they are filled a few rows per frame, and the
@@ -317,7 +367,7 @@ func _key() -> String:
 func _rebuild(anim := false) -> void:
 	var slot := _slot(); var key := _key(); if nxt: nxt.win.queue_free(); nxt = {}
 	if tab in KEEP and kept.has(slot) and kept[slot].key == key: _show(kept[slot], anim); return
-	var e := {tab = tab, slot = slot, key = key, live = [], jobs = [], scroller = null, y = 0}; _making = e; live = e.live; scroller = null; e.win = UI.Glass.new(24, 26, 0.70); var c := UI.v(16); e.win.add_child(c); var sz := Vector2(1040, 640)
+	var e := {tab = tab, slot = slot, key = key, live = [], jobs = [], scroller = null, y = 0}; _making = e; live = e.live; scroller = null; e.win = UI.Glass.new(24, 26, 0.70); e.win.set_meta("slot", slot); e.win.set_meta("keep", tab in KEEP or tab == "deeds"); e.win.set_meta("turns", tab in ORDER); var c := UI.v(16); e.win.add_child(c); var sz := Vector2(1040, 640)
 	match tab:
 		"build": sz = Vector2(1120, 300); _build(c)
 		"research": _research(c)
@@ -328,7 +378,7 @@ func _rebuild(anim := false) -> void:
 		"machine": sz = Vector2(620, 460); _machine(c)
 		"pause": sz = Vector2(420, 530); _pause(c)
 		"invite": sz = Vector2(620, 340); _invite(c)
-		"settings": sz = Vector2(980, 680); settings_page(c, self, func(): open("pause"))
+		"settings": e.win.set_meta("back", "done"); sz = Vector2(980, 680); settings_page(c, self, func(): open("pause"))
 	e.scroller = scroller; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz); e.off = [e.win.offset_left, e.win.offset_top, e.win.offset_right, e.win.offset_bottom]
 	var same: bool = not anim and not cur.is_empty() and cur.slot == slot; if same and is_instance_valid(cur.scroller): e.y = cur.scroller.scroll_vertical
 	_fill(e, FILL_US); if same and e.jobs: e.win.visible = false; nxt = e   # the old one stays up until this one is complete
@@ -402,7 +452,9 @@ func _research(c: Control) -> void:
 				var it := Data.tech_items(k, w.crew); var co := Data.tech_cost(k, w.crew); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", func(): Net.send("research", [k]), true, 12); if open_: row.add_child(b)
 				var f := _fill_tech.bind(holder, b, it, co); f.call(); live.append(f)
 			g.add_child(p)
-		if n: var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 13, UI.SPICE if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s spice" % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 12, UI.DIM)); v.add_child(hd); v.add_child(g))
+		if n == 0: return
+		var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 13, UI.SPICE if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s spice" % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 12, UI.DIM))
+		v.add_child(hd); v.add_child(g))
 
 func _market(c: Control) -> void:
 	_head(c, "The hub", UI.tabs(["Sell", "Fleet", "Contracts", "Charters", "Buy parts"], market_tab, func(i): market_tab = i; _rebuild())); var v := UI.v(8); var s := w.st; _scroll(c, v, Vector2(988, 520))
@@ -447,7 +499,7 @@ func _machine(c: Control) -> void:
 			var r := UI.h(8); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 14; r.offset_right = -14; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; bt.add_child(r)
 			for i in d.input: r.add_child(UI.label("%d" % d.input[i], 14)); r.add_child(UI.Chip.make(i, 24))
 			r.add_child(UI.label("→", 18, UI.DIM)); for i in d.output: r.add_child(UI.label("%d" % d.output[i], 14)); r.add_child(UI.Chip.make(i, 24))
-			r.add_child(UI.label(Data.ITEMS[d.output.keys()[0]].name, 14)); r.add_child(UI.gap()); r.add_child(UI.label("%.0f / min" % (60.0 / d.time * d.output.values()[0]), 13, UI.DIM)); bt.pressed.connect(func(): w.guess.act("recipe", [b.id, k]); b.recipe = k; Sfx.play("click"); _rebuild()); v.add_child(bt)
+			r.add_child(UI.label(Data.ITEMS[d.output.keys()[0]].name, 14)); r.add_child(UI.gap()); r.add_child(UI.label("%.0f / min" % (60.0 / d.time * d.output.values()[0]), 13, UI.DIM)); bt.pressed.connect(func(): w.guess.act("recipe", [b.id, k]); b.recipe = k; Sfx.play("click"); _rebuild()); v.add_child(bt); if on or not _making.win.has_meta("first"): _making.win.set_meta("first", bt)
 	else:
 		var g := UI.grid(9, 8); for k in Data.ITEMS: var bt := UI.button("", func(): w.guess.act("filter", [b.id, k]); b.filter = k; _rebuild(), b.filter == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); bt.add_child(ch); g.add_child(bt)
 		v.add_child(g); if b.filter: v.add_child(UI.label(Data.ITEMS[b.filter].name, 14))
@@ -472,11 +524,12 @@ func _invite(c: Control) -> void:
 	live.back().call()
 
 func _map(c: Control) -> void:
-	_head(c, "The planet", UI.button("Charters", func(): market_tab = 3; open("market"))); pass
+	_making.win.set_meta("pan", _pan); _head(c, "The planet", UI.button("Charters", func(): market_tab = 3; open("market")));
 	var r := UI.h(20); c.add_child(r); var m := Control.new(); m.custom_minimum_size = Vector2(600, 600); m.clip_contents = true; r.add_child(m); m.draw.connect(_draw_map.bind(m)); live.append(m.queue_redraw); var v := UI.v(10); r.add_child(v)
 	for i in Data.ERGS.size(): var q := UI.h(12); v.add_child(q); var g := UI.Ring.new(40); g.color = UI.SPICE if w.claims[i] else UI.DIM; q.add_child(g); live.append(func(): g.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); g.text = "%d" % ceilf(g.value * 100)); live.back().call(); var t := UI.v(0); q.add_child(t); t.add_child(UI.label(Data.ERGS[i].name, 15, UI.BONE if w.claims[i] else UI.DIM, "body", 500)); t.add_child(UI.label("Claimed" if w.claims[i] else "Charter ◎ %s, %s" % [UI.short(Data.charter_cost(i, w.crew)), Data.PROPHECIES[Data.ERGS[i].level].title], 12, UI.DIM))
 	v.add_child(UI.gap()); for q in [["You", UI.EYES], ["Harvester", UI.SPICE], ["Worm or raider", UI.BAD], ["Building", UI.BONE], ["Deep sand", UI.EYES]]: var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 12, UI.DIM)); v.add_child(h)
 func _draw_map(m: Control) -> void:
+	m.draw_set_transform(Vector2(300, 300) - map_at * map_zoom, 0.0, Vector2.ONE * map_zoom)
 	m.draw_texture_rect(map_tex, Rect2(0, 0, 600, 600), false); var k := 600.0 / 2048.0; var P := func(p: Vector2) -> Vector2: return (p + Vector2(1024, 1024)) * k; m.draw_texture_rect(w.tv.spice_tex, Rect2(0, 0, 600, 600), false, Color(1.0, 0.42, 0.10, 1.0)) if false else null
 	for i in Data.ERGS.size(): var c: Vector2 = P.call(Data.erg_center(i)); var R: float = Data.ERGS[i].r * k; var f: float = w.st.left[i] / w.spice.nat.erg_total(i); m.draw_circle(c, R, Color(UI.SPICE, 0.10 + 0.42 * f), true, -1, true); m.draw_arc(c, R, 0, TAU, 64, Color(UI.SPICE if w.claims[i] else UI.BONE, 0.8), 1.2, true); var s := String(Data.ERGS[i].name).to_upper(); var fo := UI.font("title", 400, 2); m.draw_string(fo, c + Vector2(-fo.get_string_size(s, 0, -1, 11).x * 0.5, 4), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UI.BONE)
 	for i in w.terrain.deeps.size(): var c: Vector2 = P.call(w.terrain.deeps[i]); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, Color(UI.EYES, 0.8), 1.2, true); var fo := UI.font("title", 400, 1); var s: String = Data.DEEPS[i]; m.draw_string(fo, c + Vector2(-fo.get_string_size(s, 0, -1, 10).x * 0.5, 3), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, UI.EYES)
@@ -489,7 +542,7 @@ func _preset(i: int, host) -> void:
 	if i < 5: Settings.use_preset(i); host.redo_settings()
 ## Shared by the main menu. Every graphics feature is separately adjustable.
 func settings_page(c: Control, host, back: Callable) -> void:
-	var groups := ["Display", "Lighting", "World", "Game", "Sound"]; var r := UI.h(16); r.add_child(UI.title("Settings", 26)); r.add_child(UI.gap()); r.add_child(UI.tabs(groups, set_tab, func(i): set_tab = i; host.redo_settings())); r.add_child(UI.button("Done", back, true)); c.add_child(r)
+	var groups := ["Display", "Lighting", "World", "Game", "Controls", "Sound"]; var r := UI.h(16); r.add_child(UI.title("Settings", 26)); r.add_child(UI.gap()); r.add_child(UI.tabs(groups, set_tab, func(i): set_tab = i; host.redo_settings())); r.add_child(UI.button("Done", back, true)); c.add_child(r)
 	if set_tab < 3: var p := UI.h(14); c.add_child(p); p.add_child(UI.label("Preset", 14, UI.DIM)); p.add_child(UI.tabs(Settings.PRESETS + ["Custom"], Settings.preset if Settings.preset >= 0 else 5, _preset.bind(host)))
 	var v := UI.v(4)
 	for k in Settings.DEFS:
@@ -504,14 +557,16 @@ func settings_page(c: Control, host, back: Callable) -> void:
 		v.add_child(row); v.add_child(UI.line())
 	scroller = UI.scroll(v, Vector2(928, 480)); c.add_child(scroller)
 ## The unit goes on the value, so no setting needs a line that only says "Metres".
-const PERCENT := ["scale", "master", "music", "sfx", "ui", "shake", "post"]
+const PERCENT := ["scale", "master", "music", "sfx", "ui", "shake", "post", "pad_zone", "pad_buzz"]
 static func _val(x: float, k: String) -> String:
 	if k in PERCENT: return "%d %%" % roundi(x * 100)
 	return str(int(x)) + (" fps" if k == "target" else ("°" if k == "fov" else " m")) if x >= 20 else "%.2f" % x
 
+var last: Control   ## the closing screen, while it is up
+func _stay() -> void: last.queue_free(); w.player.control = true; Pad.mouse(false)
 func finale(d: Dictionary) -> void:
-	close(); Sfx.play("prophecy"); w.player.control = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; var bg := ColorRect.new(); bg.color = Color(UI.INK, 0.0); bg.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(bg); bg.create_tween().tween_property(bg, "color:a", 0.86, 3.0); var v := UI.v(18); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.set_anchors_preset(Control.PRESET_FULL_RECT); bg.add_child(v)
+	close(); Sfx.play("prophecy"); w.player.control = false; Pad.mouse(true); var bg := ColorRect.new(); last = bg; bg.color = Color(UI.INK, 0.0); bg.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(bg); bg.create_tween().tween_property(bg, "color:a", 0.86, 3.0); var v := UI.v(18); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.set_anchors_preset(Control.PRESET_FULL_RECT); bg.add_child(v)
 	var made := 0; for k in d.made: made += d.made[k]
 	for l in [UI.label("LISSAN AL-GAIB", 92, UI.BONE, "title", 200, 34), UI.label("Not one grain is left. As it was written.", 20, UI.DIM, "body", 300), UI.label("%s on the planet     ◎ %s earned     %s goods made     %d raiders buried" % [UI.clock(d.time), UI.short(d.earned), UI.short(made), d.kills], 16)]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 	var r := UI.h(14); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r); if Net.sim: r.add_child(UI.button("Take a second planet", func(): var n: int = w.planet + 1; var cr := w.crew; var nm := Net.save_name + " II"; Settings.profile.planets += 1; Settings.unlock("ng_plus"); Net.host({crew = cr, planet = n, name = nm}, Net.online), true, 17))
-	r.add_child(UI.button("Stay a while", func(): bg.queue_free(); w.player.control = true; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED, false, 17))
+	r.add_child(UI.button("Stay a while", _stay, false, 17))

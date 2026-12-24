@@ -19,7 +19,7 @@ Download a build from [Releases](../../releases). Numbered versions are the ones
 - **macOS** 13 or newer on Apple silicon: unzip, right click the app, *Open*. If macOS still refuses, allow it under *Privacy & Security*.
 - **Linux**: unpack, run `./IndustrialMessiah.x86_64`.
 
-Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 20, RX 6000, Arc or newer card on Windows or Linux.
+Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 20, RX 6000, Arc or newer card on Windows or Linux, or any Apple chip. M3 and later have hardware for it.
 
 | Key | | Key | |
 |---|---|---|---|

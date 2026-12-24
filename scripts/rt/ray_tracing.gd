@@ -3,8 +3,9 @@ extends Node
 ## Mirrors the scene for hardware rays and drives RTEffect. Costs nothing while the setting is off.
 ## Main thread: collects meshes once, scenery when it changes, everything that moves each frame. Render thread: everything on the GPU.
 
+const MODEL := {worm = "worm_head", wreck = "harvester"}   ## which model a kind of thing wears, where the names differ
 const NEAR_BUILD := 260.0; const NEAR_BELT := 70.0; const NEAR_ROCK := 200.0; const MAX := 4000
-var w: World; var fx: RTEffect; var comp: Compositor; var _key := []; var on := false; var _rocks := {}; var _sent := {}; var _cells := {}
+var w: World; var fx: RTEffect; var comp: Compositor; var _key := []; var on := false; var _rocks := {}; var _sent := {}; var _cells := {}; var known := {}   ## models that can be traced
 func _ready() -> void: process_priority = 100; Settings.changed.connect(_opts); _opts()
 func _opts() -> void:
 	on = Settings.v.rt > 0 and RT.supported(); if on and fx == null: _build()
@@ -17,7 +18,7 @@ func _build() -> void:
 	fx.add_mesh("terrain", [[t[0], t[1], t[2], sand, 1.0, Color.BLACK, 0.0, 1]]); fx.mats.append([rock, 1.0, Color.BLACK, 0.0, 1, 0, 0]); fx.add_mesh("person", [_person()])
 	for f in ResourceLoader.list_directory("res://assets/models"):
 		var n := f.get_basename(); if not f.ends_with(".glb") or n in ["worker", "trooper", "champion"]: continue
-		var parts := Mats.model(n)
+		var parts := Mats.model(n); known[n] = true
 		for p in parts:
 			var geo := []; for i in p.mesh.get_surface_count():
 				var a: Array = p.mesh.surface_get_arrays(i); var m: ShaderMaterial = p.mesh.surface_get_material(i); var gl = m.get_shader_parameter("glow"); var e: Color = (gl * float(m.get_shader_parameter("glow_power"))) if gl is Color else Color.BLACK
@@ -27,19 +28,21 @@ func _person() -> Array:
 	var st := SurfaceTool.new(); for b in [[Vector3(0, 1.62, 0), Vector3(0.24, 0.30, 0.26)], [Vector3(0, 1.18, 0), Vector3(0.44, 0.62, 0.28)], [Vector3(-0.12, 0.44, 0), Vector3(0.18, 0.88, 0.2)], [Vector3(0.12, 0.44, 0), Vector3(0.18, 0.88, 0.2)], [Vector3(-0.31, 1.1, 0), Vector3(0.12, 0.66, 0.14)], [Vector3(0.31, 1.1, 0), Vector3(0.12, 0.66, 0.14)], [Vector3(0, 0.95, 0.16), Vector3(0.52, 1.1, 0.05)]]: var q := BoxMesh.new(); q.size = b[1]; st.append_from(q, 0, Transform3D(Basis(), b[0]))
 	var a := st.commit_to_arrays(); return [a[0].to_byte_array(), a[1].to_byte_array(), a[Mesh.ARRAY_INDEX].to_byte_array(), Color("4a3c30").srgb_to_linear(), 0.9, Color.BLACK, 0.0, 0]
 
-func _process(_d: float) -> void: if on: Probe.go(); _frame(); Probe.lap("ray tracing")
+func _process(_d: float) -> void:
+	if on and fx.failed != "": RT.broken = fx.failed; Settings.changed.emit()   # back to ordinary shadows, for this session
+	if on: Probe.go(); _frame(); Probe.lap("ray tracing")
 func _frame() -> void:
 	var c := w.cam_pos(); var key := [w.builds.changes, Vector3i(c / 24.0)]; var names = null; _cells = {}; if key != _key: _key = key; names = _statics(c)
 	var dyn: Array = []
 	for e in w.ents.view.values():
-		if e.get("node"): _node(dyn, e.node.name if fx.first.has(String(e.kind)) else {harvester = "harvester", thopter = "thopter", worm = "worm_head", wreck = "harvester"}[e.kind], e.node)
+		if e.get("node"): _node(dyn, MODEL.get(e.kind, String(e.kind)), e.node)
 		if e.get("lift"): _node(dyn, "carryall", e.lift)
 		if not e.get("node") and e.pos.distance_to(Vector2(c.x, c.z)) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, e.yaw).scaled(Vector3.ONE * (1.18 if e.sub == "champion" else 1.0)), Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y), e.pos.y))])
 	for x: Transform3D in w.ents.worms.rings(): if x.origin.distance_to(c) < 500.0: for p in Mats.model("worm_seg"): dyn.append(["worm_seg/" + p.name, x * p.xf])
 	for p in w.ents.people.values(): if p.has("at") and p.at.distance_to(c) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, p.yaw), p.at)])
 	var cm := get_viewport().get_camera_3d(); fx.near_far = Vector2(cm.near, cm.far); fx.submit(_cells, names, dyn, w.sky)
 func _node(out: Array, model: String, n: Node3D) -> void:
-	for p in Mats.model(model): var k: Node3D = n.get_node_or_null(NodePath(p.name)); if k: out.append([model + "/" + p.name, k.global_transform])
+	if known.has(model): for p in Mats.model(model): var k: Node3D = n.get_node_or_null(NodePath(p.name)); if k: out.append([model + "/" + p.name, k.global_transform])
 ## Scenery goes over in cells of 64 m, the same ones BuildView draws. Only cells that changed are sent again.
 func _statics(c: Vector3) -> Array:
 	var out := {}; var near: Array = [[-1.0, "terrain"]]; var c2 := Vector2(c.x, c.z)

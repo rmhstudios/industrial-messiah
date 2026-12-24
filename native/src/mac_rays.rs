@@ -283,6 +283,8 @@ mod gpu {
             if count == 0 || tex.len() < 4 || cfg.len() < 256 {
                 return Ok(());
             }
+            // Everything that can fail on Godot's side comes first: Metal ends the game when an open encoder is dropped.
+            let tex = tex[..4].iter().map(|&t| borrow::<dyn MTLTexture>(t as usize)).collect::<Result<Vec<_>, _>>()?;
             self.frame += 1;
             let slot = self.frame % FRAMES;
             if let Some(old) = self.sent[slot].take() {
@@ -342,8 +344,8 @@ mod gpu {
                 for (b, i) in extra.iter().zip([6, 7, 8, 12, 9, 10, 11]) {
                     e.setBuffer_offset_atIndex(Some(b), 0, i);
                 }
-                for (i, &t) in tex.iter().take(4).enumerate() {
-                    e.setTexture_atIndex(Some(&*borrow::<dyn MTLTexture>(t as usize)?), i);
+                for (i, t) in tex.iter().enumerate() {
+                    e.setTexture_atIndex(Some(t), i);
                 }
             }
             for b in &self.blas {
@@ -365,5 +367,4 @@ mod gpu {
             self.ms
         }
     }
-    // A finished error on the way out must not leave the engine's queue waiting: every wait above has its signal committed first.
 }

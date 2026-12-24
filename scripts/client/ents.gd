@@ -159,14 +159,14 @@ func _up_wreck(e: Dictionary, dt: float) -> void:
 func pulls(id: int) -> bool: return view.values().any(func(e): return e.kind == "wreck" and int(e.hopper) == id)
 
 func _up_thopter(e: Dictionary, dt: float) -> void:
-	var g := ground(e.pos); var y := maxf(g + 0.05, e.x if e.driver else g + 0.05); e.yy = lerpf(e.get("yy", y), y, 1.0 - exp(-dt * 9.0)); e.node.position = Vector3(e.pos.x, e.yy, e.pos.y); var up: bool = e.driver != 0
-	e.power = move_toward(e.get("power", 0.0), 1.0 if up else 0.0, dt * 0.7); var v: float = e.spd / 45.0; var bank: float = e.get("bank", 0.0) if e.id == w.player.vehicle else clampf(angle_difference(e.get("ly", e.yaw), e.yaw) / maxf(dt, 0.001) * 0.10 * e.spd, -0.8, 0.8); e.roll = lerpf(e.get("roll", 0.0), bank, 1.0 - exp(-dt * 3.5)); e.ly = e.yaw; e.dip = lerpf(e.get("dip", 0.0), e.get("nose", 0.0) if e.id == w.player.vehicle else 0.0, 1.0 - exp(-dt * 3.0))
-	e.node.basis = Basis.from_euler(Vector3(-v * 0.24 - e.dip, e.yaw, e.roll)); var pw: float = e.power; e.beat = e.get("beat", 0.0) + dt * lerpf(17.0, 10.0, clampf(v, 0.0, 1.0)) * pw
-	for s in [-1.0, 1.0]:   # two sails: the tip follows the root a moment later. At rest they fold back
-		var n := "L" if s < 0.0 else "R"; var a: Node3D = e.node.get_node("wing" + n); var b: Node3D = e.node.get_node("tip" + n); if not e.has("arm"): e.arm = b.position - a.position; e.arm.x = absf(e.arm.x)
-		var wide := lerpf(0.40, 0.22, clampf(v, 0.0, 1.0)); a.basis = Basis.from_euler(Vector3(cos(e.beat) * 0.10 * pw, -s * (1.0 - pw) * 1.05, s * (sin(e.beat) * wide * pw + 0.10 - (1.0 - pw) * 0.16)))
-		b.position = a.position + a.basis * Vector3(e.arm.x * s, e.arm.y, e.arm.z); b.basis = a.basis * Basis.from_euler(Vector3(cos(e.beat - 1.1) * 0.12 * pw, -s * (1.0 - pw) * 0.25, s * (sin(e.beat - 1.1) * wide * 1.15 * pw - (1.0 - pw) * 0.10)))
-	e.dust.emitting = up and e.yy - g < 14.0 and e.power > 0.5 and not w.terrain.is_rock(e.pos.x, e.pos.y); e.dust.position = Vector3(e.pos.x, g + 0.2, e.pos.y)
+	var g := ground(e.pos); var y := maxf(g + 0.05, e.x if e.driver else g + 0.05); var was: float = e.get("yy", y); e.yy = lerpf(was, y, 1.0 - exp(-dt * 9.0)); e.node.position = Vector3(e.pos.x, e.yy, e.pos.y); var up: bool = e.driver != 0; var high: float = e.yy - g; var mine: bool = e.id == w.player.vehicle
+	e.power = move_toward(e.get("power", 0.0), 1.0 if up else 0.0, dt * 0.7); var v: float = e.spd / 45.0; var bank: float = e.get("bank", 0.0) if mine else clampf(angle_difference(e.get("ly", e.yaw), e.yaw) / maxf(dt, 0.001) * 0.10 * e.spd, -0.8, 0.8); e.roll = lerpf(e.get("roll", 0.0), bank, 1.0 - exp(-dt * 3.5)); e.ly = e.yaw; e.dip = lerpf(e.get("dip", 0.0), e.get("nose", 0.0) if mine else 0.0, 1.0 - exp(-dt * 3.0))
+	e.climb = lerpf(e.get("climb", 0.0), clampf((e.yy - was) / maxf(dt, 0.001), -40.0, 40.0), 1.0 - exp(-dt * 5.0))
+	e.fold = lerpf(e.get("fold", 0.0), smoothstep(7.0, 17.0, -e.climb) * smoothstep(3.0, 9.0, high), 1.0 - exp(-dt * 5.0))   # blades fold back in a dive and open again before the ground
+	e.gear = move_toward(e.get("gear", 0.0), 1.0 if up and high > 3.5 else 0.0, dt * 1.1)
+	e.node.basis = Basis.from_euler(Vector3(-v * 0.16 - e.dip + clampf(e.climb * 0.022, -0.45, 0.25), e.yaw, e.roll)); e.beat = fmod(e.get("beat", 0.0) + dt * lerpf(46.0, 58.0, clampf(v, 0.0, 1.0)) * e.power, TAU)
+	Flyer.pose(e.node, e.power, e.beat, e.fold, e.gear)
+	e.dust.emitting = up and high < 14.0 and e.power > 0.5 and not w.terrain.is_rock(e.pos.x, e.pos.y); e.dust.position = Vector3(e.pos.x, g + 0.2, e.pos.y)
 
 func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
 	var p := Vector3(e.pos.x, ground(e.pos), e.pos.y); e.node.transform = worms.step(e.id, e.state, e.t, e.pos, e.yaw, now, dt); e.head = e.node.position; _jaws(e, dt)

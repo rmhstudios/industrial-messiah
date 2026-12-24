@@ -35,15 +35,15 @@ class Plate extends PanelContainer:
 	func put(k: String, x: Variant) -> void: m.set_shader_parameter(k, x)
 ## A window: the front of a machine. Title plate of sandstone with a pilot lamp, and the workings behind it.
 const HEAD := 62.0
-static func frame() -> Plate: return Plate.new(Vector4(34, 11, 34, 30), {cut = Vector4(26, 26, 18, 18), slope = Vector2(14, 0), bevel = 5.0, lip = HEAD, pit = 14.0, lamp = 1.0})
+static func frame() -> Plate: return Plate.new(Vector4(40, 11, 40, 34), {cut = Vector4(26, 26, 18, 18), slope = Vector2(14, 0), bevel = 5.0, lip = HEAD, pit = 14.0, lamp = 1.0})
 ## Small plates that carry a line or two of text.
 static func tag(pad := Vector4(16, 9, 16, 10), c := Color.TRANSPARENT) -> Plate: return Plate.new(pad, {cut = Vector4(9, 9, 9, 9), bevel = 3.0, bar = c, bar_w = 6.0 if c.a > 0.0 else 0.0})
 
 ## Flat pieces with cut corners and a lit rim, drawn as one mesh: buttons, cards, sunk displays, key caps.
 class Cast extends StyleBox:
-	var top: Color; var low: Color; var hi: Color; var lo: Color; var cut := 6.0; var rim := 1.5; var bar := Color.TRANSPARENT; var _made := {}
+	var top: Color; var low: Color; var hi: Color; var lo: Color; var cut := 6.0; var rim := 1.5; var bar := Color.TRANSPARENT; var inset := Vector2.ZERO; var _made := {}   # inset: air kept free on the left and on top
 	func _draw(ci: RID, r: Rect2) -> void:
-		if r.size.x < 2.0 or r.size.y < 2.0: return
+		r = Rect2(r.position + inset, r.size - inset); if r.size.x < 2.0 or r.size.y < 2.0: return
 		if not _made.has(r.size):
 			if _made.size() > 24: _made.clear()
 			_made[r.size] = _make(r.size)
@@ -59,9 +59,9 @@ class Cast extends StyleBox:
 		return [ix, v, c]
 static var _box := {}
 ## kind: up is a raised plate, down a sunk one, flat has no rim. The same request gives the same box.
-static func box(bg: Color, cut := 6.0, pad := Vector2(14, 8), kind := "up", bar := Color.TRANSPARENT) -> StyleBox:
-	var key := [bg, cut, pad, kind, bar]; if _box.has(key): return _box[key]
-	var s := Cast.new(); s.cut = cut; s.bar = bar; s.top = bg.lightened(0.05) if kind == "up" else bg; s.low = bg.darkened(0.18) if kind == "up" else bg; s.rim = 0.01 if kind == "flat" else 1.5
+static func box(bg: Color, cut := 6.0, pad := Vector2(14, 8), kind := "up", bar := Color.TRANSPARENT, inset := Vector2.ZERO) -> StyleBox:
+	var key := [bg, cut, pad, kind, bar, inset]; if _box.has(key): return _box[key]
+	var s := Cast.new(); s.cut = cut; s.bar = bar; s.inset = inset; s.top = bg.lightened(0.05) if kind == "up" else bg; s.low = bg.darkened(0.18) if kind == "up" else bg; s.rim = 0.01 if kind == "flat" else 1.5
 	s.hi = Color(bg.lightened(0.34), bg.a) if kind == "up" else (Color(0, 0, 0, maxf(bg.a, 0.6)) if kind == "down" else bg); s.lo = Color(bg.darkened(0.62), bg.a) if kind == "up" else (Color("5a4836") if kind == "down" else bg); if kind == "down": s.top = bg.darkened(0.45); s.low = bg.lightened(0.05)
 	s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y; _box[key] = s; return s
 static func clear_box(pad := Vector2(14, 8)) -> StyleBox: var s := StyleBoxEmpty.new(); s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y; return s
@@ -91,8 +91,9 @@ static func scroll(c: Control, sz: Vector2) -> ScrollContainer:
 	var s := ScrollContainer.new(); s.custom_minimum_size = sz; s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.add_child(c); bars(s); return s
 static func bars(s: ScrollContainer) -> void:
 	for bar: ScrollBar in [s.get_v_scroll_bar(), s.get_h_scroll_bar()]:
-		bar.custom_minimum_size = Vector2(8, 8); for k in ["scroll", "scroll_focus"]: bar.add_theme_stylebox_override(k, box(PIT, 2, Vector2(3, 3), "down"))
-		for k in ["grabber", "grabber_highlight", "grabber_pressed"]: bar.add_theme_stylebox_override(k, box(COPPER if k == "grabber" else COPPER.lightened(0.2), 2, Vector2(3, 3)))
+		var air := Vector2(8, 0) if bar is VScrollBar else Vector2(0, 6); bar.custom_minimum_size = Vector2(8, 8) + air
+		for k in ["scroll", "scroll_focus"]: bar.add_theme_stylebox_override(k, box(PIT, 2, Vector2(3, 3), "down", Color.TRANSPARENT, air))
+		for k in ["grabber", "grabber_highlight", "grabber_pressed"]: bar.add_theme_stylebox_override(k, box(COPPER if k == "grabber" else COPPER.lightened(0.2), 2, Vector2(3, 3), "up", Color.TRANSPARENT, air))
 static func icon(n: String, s := 56.0) -> Control:
 	var p := "res://assets/icons/%s.png" % n; var t := TextureRect.new(); t.custom_minimum_size = Vector2(s, s); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; if ResourceLoader.exists(p): t.texture = load(p)
 	return t

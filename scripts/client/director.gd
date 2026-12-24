@@ -275,7 +275,7 @@ func _ui() -> void:
 		if q == "chat": h._chat(false)
 		for x in h.toasts.get_children(): x.queue_free()
 		if "ban_t" in h: h.banner.visible = false
-		if is_instance_valid(h.last): h.last.queue_free()
+		if is_instance_valid(h.last): h._stay(); p.control = false
 	get_tree().quit()
 ## What does not fit: plates over each other or off the picture, letters outside their plate, letters over letters. Works without a screen, see tests/ui.sh.
 func _misfits(h) -> Array:

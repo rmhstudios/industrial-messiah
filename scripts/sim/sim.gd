@@ -261,7 +261,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			var e: Ent = ents.get(a[0])
 			var busy: Ent = lifted() if e and e.kind == "airlifter" else null; if busy: toast("The airlifter is busy with the %s" % busy.sub, "bad", peer)
 			if e and e.kind in ["harvester", "thopter", "airlifter"] and busy == null and e.state not in ["away", "out", "land"] and e.driver == 0 and p.vehicle == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0) + (20.0 if Data.GIANTS.has(e.sub) or e.kind == "airlifter" else 0.0):
-				e.driver = peer; e.auto = false; p.vehicle = e.id; emit.call("drive", [e.id, e.pos, e.yaw, e.id], peer)
+				e.driver = peer; e.auto = false; p.vehicle = e.id; p.steer = Vector3(e.pos.x, e.y, e.pos.y); p.steer_yaw = e.yaw; emit.call("drive", [e.id, e.pos, e.yaw, e.id], peer)
 				if e.kind == "harvester": ach("first_harvester", peer); stats.drove = 1
 				elif e.kind == "thopter": ach("thopter", peer)
 			else: emit.call("drive", [0, Vector2.ZERO, 0.0, a[0]], peer)
@@ -287,7 +287,7 @@ func request(peer: int, act: String, a: Array) -> void:
 		"mount":
 			for e: Ent in ents.values():
 				if e.kind == "worm" and e.state in ["circle", "ride"] and has_gear(p, "hooks") and e.driver == 0 and e.pos.distance_to(p.p2()) < (60.0 if trust else 24.0) and (a.is_empty() or a[0] == e.id):
-					e.driver = peer; e.state = "ride"; e.t = 0.0; p.worm = e.id; p.vehicle = 0; emit.call("ride", [e.id, e.id], peer); ach("worm_ride", peer); stats.rides = stats.get("rides", 0) + 1; break
+					e.driver = peer; e.state = "ride"; e.t = 0.0; p.worm = e.id; p.vehicle = 0; p.steer = Vector3(e.pos.x, 0.0, e.pos.y); p.steer_yaw = e.yaw; emit.call("ride", [e.id, e.id], peer); ach("worm_ride", peer); stats.rides = stats.get("rides", 0) + 1; break
 			if p.worm == 0 and a.size() > 0: emit.call("ride", [0, a[0]], peer)
 		"dismount": _dismount(p)
 		"thump":
@@ -424,7 +424,7 @@ func _roll_out(e: Ent, b: Factory.B) -> void:
 	if b.type == "garage":
 		for far: int in [28, 22, 16]:   # as far as it gets, so that the next one fits behind it
 			if not _lane(c, f, far): continue
-			e.pos = c - f * 0.8; e.yaw = atan2(-f.x, -f.y); e.to = c + f * far; e.state = "out"; e.cd = 1.6; b.timer = 9.0; return
+			e.pos = c - f * 1.25; e.yaw = atan2(-f.x, -f.y); e.to = c + f * far; e.state = "out"; e.cd = 2.2; b.timer = 9.0; return
 		e.pos = _apron(c + f * 16.0)
 	else: e.pos = _apron(home() + Vector2(-16.0, 18.0))
 func _lane(c: Vector2, f: Vector2, far: int) -> bool:
@@ -711,7 +711,7 @@ func _flown(g: Ent) -> bool: var e := crane(); return e != null and int(e.hopper
 ## Beside the airfield if there is room, else on the closest flat rock round the shack.
 func _perch(e: Ent) -> Vector2:
 	var b := fac.station("airfield", e.pos)
-	if b and b.type == "airfield": for r: int in [20, 25, 31, 38]: for i in 16: var a := i * TAU / 16.0; var c := b.center() + Vector2.from_angle(a) * r; if _lands(c, _across(c), Data.AIRLIFTER, true, e): return c
+	if b and b.type == "airfield": for r: int in [36, 42, 30, 24]: for i in 16: var a := i * TAU / 16.0; var c := b.center() + Vector2.from_angle(a) * r; if _lands(c, _across(c), Data.AIRLIFTER, true, e): return c
 	var q := _yard(Data.AIRLIFTER, e.pos, e); return q if q.is_finite() else home() + Vector2(0, 40)
 func _hook(p: P, g: Ent) -> void:
 	var e: Ent = ents.get(p.vehicle); if e == null or e.kind != "airlifter" or e.hopper or g == null or not Data.GIANTS.has(g.sub) or g.lift > 0.0: return

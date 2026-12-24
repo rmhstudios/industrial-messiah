@@ -558,7 +558,7 @@ func test_garage() -> void:
 	var sv := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var o: Sim.Ent = sv.ents[h.id]; ok(Factory.gap(sv.fac.all[g.id], o.pos) > 3.0, "saved on its way, it stands outside")
 	run(s, 1.4); ok(Factory.gap(g, h.pos) == 0.0, "waits for the gate"); var side := 0.0; for i in 120: s.tick(); side = maxf(side, absf((h.pos - g.center()).cross(f)))
 	ok(h.state == "idle" and side < 0.1 and (h.pos - g.center()).dot(f) > 14.0, "rolls straight out: %s, %.1f m, %.2f aside" % [h.state, (h.pos - g.center()).dot(f), side]); ok(s.terrain.is_rock(h.pos.x, h.pos.y), "and stands on rock")
-	p.pos = s.terrain.at(h.pos); s.request(1, "enter", [h.id]); ok(p.vehicle == h.id, "now you can drive it"); s.request(1, "exit", [])
+	p.pos = s.terrain.at(h.pos); s.request(1, "enter", [h.id]); ok(p.vehicle == h.id and Vector2(p.steer.x, p.steer.z) == h.pos, "now you can drive it, and others see it where it stands"); s.request(1, "exit", [])
 	p.pos = s.terrain.at(g.center() + f * 9.0); for i in 4: s.request(1, "harvester", []); run(s, 9)
 	var hs := s.ents.values().filter(func(e): return e.kind == "harvester"); ok(hs.size() == 5, "five of them"); var least := 1e9
 	for a in hs: ok(a.state != "out" and Factory.gap(g, a.pos) > 0.0 and s.fac.at(Factory.tile(s.terrain.at(a.pos))) == null, "none is stuck in a wall at %s" % a.pos); for b in hs: if a != b: least = minf(least, a.pos.distance_to(b.pos))

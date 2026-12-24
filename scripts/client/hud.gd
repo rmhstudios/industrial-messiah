@@ -23,7 +23,7 @@ func _ready() -> void:
 	prompt = UI.Glass.new(14, 10, 0.55); _pin(prompt, 0.5, 0.5, Vector2(-150, 70), Vector2(300, 0)); var ph := UI.h(10); ph.alignment = BoxContainer.ALIGNMENT_CENTER; prompt.add_child(ph); prompt_k = UI.label(" E ", 14, UI.INK, "body", 700); prompt_k.add_theme_stylebox_override("normal", UI.box(UI.BONE, 6, Color.TRANSPARENT, Vector2(4, 1))); ph.add_child(prompt_k); ph.add_child(prompt_b); prompt_l = UI.label("", 15); ph.add_child(prompt_l); prompt.visible = false
 	_pin(banner, 0.5, 0.3, Vector2(-500, 0), Vector2(1000, 160)); banner.mouse_filter = Control.MOUSE_FILTER_IGNORE; dead_l = UI.title("", 40, UI.BAD); dead_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _pin(dead_l, 0.5, 0.45, Vector2(-500, 0), Vector2(1000, 60))
 	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 38)); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", 13, UI.BONE, "body", 500); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 160), Vector2(400, 60))
-	pin_card = UI.Glass.new(16, 12, 0.5); _pin(pin_card, 0, 0, Vector2(24, 150), Vector2(310, 0)); pin_card.visible = false; pin_card.add_child(UI.v(6))
+	pin_card = UI.Glass.new(16, 12, 0.5); _pin(pin_card, 0, 0, Vector2(24, 150), Vector2(310, 0)); pin_card.visible = false; pin_card.custom_minimum_size.x = 310; pin_card.add_child(UI.v(6))
 	Pad.host = self; Pad.changed.connect(_device); Pad.mouse(Settings.temp); _state(true)
 ## A drop shadow in proportion to the letters. A thick one fills in small text and makes it look doubled.
 func _shadow(l: Label) -> void:

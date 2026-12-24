@@ -94,7 +94,7 @@ void vertex() {
 		float k = INSTANCE_CUSTOM.z;
 		if (anim == 9) VERTEX.y *= 1.0 - 0.93 * k;   // slats fold up under the lintel
 		else if (anim == 10) { float w = TIME * 0.15 + k * 5.0 + sin(TIME * 0.9) * 0.4 * k; r = mat3(vec3(cos(w), 0, -sin(w)), vec3(0, 1, 0), vec3(sin(w), 0, cos(w))); }
-		else if (anim == 11) { vec2 q = VERTEX.xz; float a = 0.004 + 0.026 * k, rim = 1.0 - smoothstep(0.62, 0.88, length(q)); vec2 u = vec2(q.x * 7.0 + TIME * 1.1, q.y * 6.0 - TIME * 0.8 + sin(q.x * 4.0 + TIME * 0.5) * 1.5); VERTEX.y += a * rim * (sin(u.x) + sin(u.y)); NORMAL = normalize(NORMAL - vec3(cos(u.x) * 7.0, 0.0, cos(u.y) * 6.0) * a * rim); }
+		else if (anim == 11) { vec2 q = VERTEX.xz; float a = 0.003 + 0.012 * k, rim = 1.0 - smoothstep(0.62, 0.88, length(q)); vec2 u = vec2(q.x * 7.0 + TIME * 1.1, q.y * 6.0 - TIME * 0.8 + sin(q.x * 4.0 + TIME * 0.5) * 1.5); VERTEX.y += a * rim * (sin(u.x) + sin(u.y)); NORMAL = normalize(NORMAL - vec3(cos(u.x) * 7.0, 0.0, cos(u.y) * 6.0) * a * rim); }
 		else if (anim == 12) { float c = fract(TIME * 0.45); VERTEX.y -= k * 0.24 * (c < 0.12 ? c / 0.12 : 1.0 - smoothstep(0.30, 0.95, c)); }
 		else if (anim == 13) { float w = TIME * 9.0 * step(0.5, k); r = mat3(vec3(1, 0, 0), vec3(0, cos(w), sin(w)), vec3(0, -sin(w), cos(w))); }
 		else { float far = max(VERTEX.x - 0.45, 0.0), w = sin(TIME * 0.31) * 0.5 + sin(TIME * 0.83) * 0.2, d = -0.55 * (1.0 - min(storm * 1.5, 1.0)) + sin(TIME * 0.7) * 0.10; VERTEX.y += far * d + sin(far * 3.0 - TIME * (4.0 + storm * 6.0)) * 0.05 * far; VERTEX.z += sin(far * 2.2 - TIME * 3.1) * 0.05 * far; r = mat3(vec3(cos(w), 0, -sin(w)), vec3(0, 1, 0), vec3(sin(w), 0, cos(w))); }   // a windsock hangs, and stands out in a storm

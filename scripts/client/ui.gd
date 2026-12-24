@@ -132,9 +132,9 @@ static func glyph(c: CanvasItem, b: String, at: Vector2, h_: float) -> void:
 			if Pad.sony: c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color("dc9ac4") if b == "x" else (EYES if b == "a" else (GOOD if b == "y" else BAD)), t * 0.7, true)
 		"lb", "rb", "lt", "rt": c.draw_style_box(box(BONE, h_ * (0.28 if b.ends_with("b") else 0.45), Color.TRANSPARENT, Vector2.ZERO), Rect2(at - Vector2(0, r * 0.86), Vector2(W, h_ * 0.86))); word = CAPS["sony" if Pad.sony else "xbox"][b]; col = INK
 		"ls", "rs", "l3", "r3": c.draw_circle(m, r, ink, true, -1, true); c.draw_arc(m, r - t * 0.5, 0, TAU, 32, BONE, t, true); word = b[0].to_upper(); if b[1] == "3": c.draw_circle(m + Vector2(0, r * 0.98), t * 1.4, SPICE, true, -1, true)
-		"up", "down", "left", "right":
-			var a := r * 0.34; for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]: var e: Vector2 = m + d * r * 0.62; var s := Vector2(a, r * 0.38) if d.x == 0.0 else Vector2(r * 0.38, a); c.draw_rect(Rect2(e - s, s * 2.0), BONE if d == Pad.SIDES[b] else Color(BONE, 0.32))
-			c.draw_rect(Rect2(m - Vector2(a, a), Vector2(a, a) * 2.0), Color(BONE, 0.32))
+		"up", "down", "left", "right", "sides":
+			var a := r * 0.36; var dull := BONE.lerp(INK, 0.6); c.draw_rect(Rect2(m - Vector2(a, a), Vector2(a, a) * 2.0), dull)
+			for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]: var lit: bool = d.y == 0.0 if b == "sides" else d == Pad.SIDES[b]; var n := Vector2(absf(d.y), absf(d.x)) * a; c.draw_rect(Rect2(m + d * a - n, Vector2.ZERO).expand(m + d * r * 0.98 + n), BONE if lit else dull)
 		"back", "start":
 			c.draw_style_box(box(ink, r, Color(BONE, 0.8), Vector2.ZERO), Rect2(at - Vector2(0, r * 0.86), Vector2(W, h_ * 0.86))); var q := r * 0.36
 			for i in 3 if b == "start" else 0: c.draw_line(m + Vector2(-q * 1.2, (i - 1) * q), m + Vector2(q * 1.2, (i - 1) * q), BONE, t * 0.8, true)

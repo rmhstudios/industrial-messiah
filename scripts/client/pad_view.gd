@@ -6,7 +6,7 @@ extends CanvasLayer
 const LOW := ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm.:-"]; const HIGH := ["!?,;()/+&@", "QWERTYUIOP", "ASDFGHJKL\"", "ZXCVBNM.:_"]
 var block := Control.new(); var pen := Control.new(); var bar := UI.Glass.new(12, 10, 0.72); var keys := UI.Keys.make("", 14); var tip := UI.Glass.new(10, 10, 0.86); var tip_l := UI.label("", 13)
 var board := UI.Glass.new(18, 16, 0.86); var line := UI.label("", 17); var edit: LineEdit; var _done: Callable; var _no: Callable; var _was := ""; var _up := false; var _btns: Array = []
-var _r := Rect2(); var _beat := 0.0; var _box := UI.box(Color(UI.SPICE, 0.10), 13, UI.SPICE)
+var _r := Rect2(); var _beat := 0.0; var _box := UI.box(Color(UI.BONE, 0.07), 13, UI.BONE)
 
 func _ready() -> void:
 	layer = 20; process_mode = Node.PROCESS_MODE_ALWAYS; _box.set_border_width_all(2)
@@ -19,17 +19,20 @@ func _ready() -> void:
 	for n in [board, bar, tip]: n.mouse_filter = Control.MOUSE_FILTER_IGNORE; n.visible = false; add_child(n)
 	add_child(pen)
 
-func jump() -> void: _r = Rect2()
+var _new := true
+func jump() -> void: _r = Rect2(); _new = true
 func pulse() -> void: _beat = 1.0
 ## The highlighted control has changed.
 func told() -> void:
+	_new = true
 	var t := Pad.at.tooltip_text if is_instance_valid(Pad.at) else ""; tip_l.text = t; tip_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if t.length() > 50 else TextServer.AUTOWRAP_OFF; tip_l.custom_minimum_size.x = 340 if t.length() > 50 else 0; tip.reset_size()
 
 func _process(dt: float) -> void:
 	var r := Pad.root() if Pad.on else null; bar.visible = r != null; pen.visible = r != null and is_instance_valid(Pad.at); tip.visible = pen.visible and tip_l.text != ""; if r == null: return
 	if board.visible and not is_instance_valid(edit): board.visible = false; return
 	var S := pen.size; var w := r.get_global_rect()
-	keys.text = _says(r); bar.reset_size(); var y := w.end.y + 8.0; if y + bar.size.y > S.y - 4.0: y = w.position.y - bar.size.y - 8.0 if w.position.y > bar.size.y + 12.0 else S.y - bar.size.y - 10.0
+	if _new or Engine.get_process_frames() % 12 == 0: _new = false; keys.text = _says(r); bar.reset_size()
+	var y := w.end.y + 8.0; if y + bar.size.y > S.y - 4.0: y = w.position.y - bar.size.y - 8.0 if w.position.y > bar.size.y + 12.0 else S.y - bar.size.y - 10.0
 	bar.position = Vector2((S.x - bar.size.x) * 0.5, y); board.position = Vector2((S.x - board.size.x) * 0.5, S.y - board.size.y - bar.size.y - 24.0)
 	if not pen.visible: return
 	var q := Pad.at.get_global_rect(); _r = q if _r.size == Vector2.ZERO else Rect2(_r.position.lerp(q.position, 1.0 - exp(-dt * 38.0)), _r.size.lerp(q.size, 1.0 - exp(-dt * 38.0))); _beat = maxf(0.0, _beat - dt * 5.0); pen.queue_redraw()
@@ -39,9 +42,10 @@ func _ring() -> void:
 	pen.draw_style_box(_box, r)
 func _says(r: Control) -> String:
 	if board.visible: return "{a} type     {x} delete     {y} space     {lb} shift     {start} done     {b} cancel"
-	var t := "{ls} move     {rs} zoom     " if r.has_meta("pan") else ""; if Pad.at is Slider or Pad.at is OptionButton: t += "{left}{right} change     "
+	var t := "{ls} move     {rs} zoom     " if r.has_meta("pan") else ""; if Pad.at is Slider or Pad.at is OptionButton: t += "{sides} change     "
 	else: t += "{a} choose     "
 	if Pad.tabs(): t += "{lb}{rb} tabs     "
+	if Pad.rolls(): t += "{rs} scroll     "
 	if r.get_meta("turns", false): t += "{lt}{rt} windows     "
 	var out: String = r.get_meta("back", "close"); return (t + ("{b} " + out if out != "" else "")).strip_edges()
 

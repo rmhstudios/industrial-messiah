@@ -19,7 +19,7 @@ const WORDS := {xbox = {a = "A", b = "B", x = "X", y = "Y", lb = "LB", rb = "RB"
 const SIDES := {up = Vector2.UP, down = Vector2.DOWN, left = Vector2.LEFT, right = Vector2.RIGHT}
 
 var on := false; var sony := false; var host: Node; var dev := 0; var view: PadView; var at: Control   ## at: the highlighted control
-var _ax := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _rest := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _down := {}; var _more := false; var _free := true; var _still := 0.0; var _nudge := 0.0; var _boost := 0.0
+var _ax := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _rest := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _down := {}; var _pulled := {}; var _more := false; var _free := true; var _still := 0.0; var _nudge := 0.0; var _boost := 0.0
 var _root := 0; var _slot := ""; var _path: Array = []; var _rect := Rect2(); var _where := {}; var _fresh := false; var _side := ""; var _next := 0.0; var _reps := 0; var _hum := 0.0; var _hum_t := 0.0; var _busy := 0.0
 
 static func _with(a: Dictionary, b: Dictionary) -> Dictionary: var r := a.duplicate(); r.merge(b, true); return r
@@ -36,7 +36,7 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventJoypadMotion: _axis(e); get_viewport().set_input_as_handled()
 	elif on and (e is InputEventKey or e is InputEventMouseButton) and e.pressed: _switch(false)
 	elif on and e is InputEventMouseMotion and _still <= 0.0: _nudge += e.relative.length(); if _nudge > 24.0: _switch(false)
-func _from(d: int) -> void: if d != dev: dev = d; _ax.fill(0.0); _rest.fill(0.0); let_go(); relabel()
+func _from(d: int) -> void: if d != dev: dev = d; _ax.fill(0.0); _rest.fill(0.0); _pulled.clear(); let_go(); relabel()
 ## A worn stick reports small movements all the time, and may rest off centre. Neither may take over from the keyboard:
 ## only a deliberate push does, measured from where the stick was when the keyboard took over.
 func _axis(e: InputEventJoypadMotion) -> void:
@@ -45,9 +45,9 @@ func _axis(e: InputEventJoypadMotion) -> void:
 	if e.device != dev: return
 	_ax[e.axis] = e.axis_value; if not on: if push: _switch(true)
 	if not on or e.axis < JOY_AXIS_TRIGGER_LEFT: return
-	var b := "lt" if e.axis == JOY_AXIS_TRIGGER_LEFT else "rt"; var was := _down.has(b)
-	if not was and e.axis_value > 0.35: _button(b, true)
-	elif was and e.axis_value < 0.2: _button(b, false)
+	var b := "lt" if e.axis == JOY_AXIS_TRIGGER_LEFT else "rt"; var was: bool = _pulled.get(b, false)   # not _down: a trigger still held when a window opens must be let go before it counts again
+	if not was and e.axis_value > 0.35: _pulled[b] = true; _button(b, true)
+	elif was and e.axis_value < 0.2: _pulled[b] = false; _button(b, false)
 func _switch(x: bool) -> void:
 	_nudge = 0.0; if on == x: return
 	on = x; let_go(); _side = ""; if not on: _rest = _ax.duplicate(); view.shut(true)
@@ -57,7 +57,7 @@ func relabel() -> void:
 	var n := Input.get_joy_name(dev).to_lower(); var f: int = Settings.v.pad_face; sony = f == 2 or f == 0 and ["ps3", "ps4", "ps5", "sony", "playstation", "dualsense", "dualshock"].any(func(q): return n.contains(q)); changed.emit()
 func _plug(d: int, here: bool) -> void:
 	if here or d != dev or not on: return
-	_ax.fill(0.0); _switch(false); _rest.fill(0.0); if is_instance_valid(host) and host.has_method("pad_lost"): host.pad_lost()
+	_ax.fill(0.0); _switch(false); _rest.fill(0.0); _pulled.clear(); if is_instance_valid(host) and host.has_method("pad_lost"): host.pad_lost()
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and on: _ax.fill(0.0); let_go()
 ## free: there is something to point at. Otherwise the mouse looks around.
 func mouse(free: bool) -> void: _free = free; _cursor()
@@ -196,9 +196,14 @@ func _go(s: String) -> void:
 		if near: break
 	if near: _focus(near); Sfx.play("click", null, 0.3)
 	elif d.y != 0.0: _roll(d * 90.0)
+## The list to scroll: the one you are in, else the window's.
+func _list() -> ScrollContainer:
+	var r := root(); var sc := _box(at) if is_instance_valid(at) and r.is_ancestor_of(at) else null; if sc: return sc
+	for q in r.find_children("*", "ScrollContainer", true, false): if q.is_visible_in_tree(): return q
+	return null
+func rolls() -> bool: var sc := _list(); return sc != null and sc.get_child_count() > 0 and ((sc.get_child(0) as Control).size.y > sc.size.y + 8.0 or (sc.get_child(0) as Control).size.x > sc.size.x + 8.0)
 func _roll(v: Vector2) -> void:
-	var r := root(); var sc := _box(at) if is_instance_valid(at) and r.is_ancestor_of(at) else null; if sc == null: for q in r.find_children("*", "ScrollContainer", true, false): if q.is_visible_in_tree(): sc = q; break
-	if sc == null: return
+	var sc := _list(); if sc == null: return
 	if sc.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED: sc.scroll_horizontal += roundi(v.x if v.x != 0.0 else v.y)
 	else: sc.scroll_vertical += roundi(v.y)
 ## Left and right change a slider, a list or a switch.

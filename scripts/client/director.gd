@@ -117,7 +117,7 @@ func flight() -> void:
 	if k == 80: for q in s.fac.all.values(): if q.type == "belt2" and q.pos.y >= 60 and q.pos.y < 90: s.request(1, "remove", [q.id]); break
 	if k == 100: var L := ["build", "research", "market", "map", "stores", "deeds"]; Probe.go(); w.hud.tab = L[frames / 120 % 6]; w.hud._rebuild(true); Probe.lap("window " + w.hud.tab)
 	if k == 110: w.hud.close(); w.player.control = false
-	if frames % 700 == 0: Probe.go(); var_to_bytes(s.to_save()); Probe.lap("save")
+	if frames % 700 == 0: Probe.go(); s.to_save(false).duplicate(true); s.fac.capture(); Probe.lap("save")
 	if t > float(a.get("seconds", "40")) and not done: done = true; Probe.report(); get_tree().quit()
 
 ## Benchmark: flies a fixed circle over a full base with harvesters and a battle, then prints frame statistics.

@@ -20,7 +20,7 @@ class Ent:
 	var id := 0; var kind := ""; var sub := ""; var pos := Vector2.ZERO; var y := 0.0; var yaw := 0.0; var hp := 1.0; var maxhp := 1.0
 	var state := ""; var t := 0.0; var cd := 0.0; var driver := 0; var auto := false; var hopper := 0.0; var dig := false
 	var target := Vector2.ZERO; var tid := 0; var lift := 0.0; var pad := 0; var house := -1; var home := 0; var rogue := false; var kills := 0; var hit := false; var dist := 0.0
-	var call := 0.0; var span := 1.0; var from := Vector2.ZERO; var to := Vector2.ZERO; var quiet := 0.0; var said := 0.0; var queue := 0.0   ## giants: seconds until the airlifter is here, its flight, seconds of digging until an old worm hears it
+	var call := 0.0; var span := 1.0; var from := Vector2.ZERO; var to := Vector2.ZERO; var quiet := 0.0; var said := 0.0; var queue := 0.0; var bulk := 0.0   ## giants: seconds until the airlifter is here, its flight, seconds of digging until an old worm hears it
 
 ## A co-op game: each player's machine decides what they hit, what hits them and where their vehicle or worm goes, so
 ## nothing they do waits for the line. Off in tests and for scripted scenes, where the sim judges by itself.
@@ -680,7 +680,13 @@ func _giant(e: Ent, dt: float) -> void:
 		if n > 0.0: e.t = 0.6; e.quiet -= dt
 		if e.quiet <= 0.0: e.quiet = rng.randf_range(d.old[0], d.old[1]); spawn_worm(e.pos, false, false, "old", e.sub)
 	if rock and fac.home() and e.pos.distance_to(home()) < d.yard + 10.0:
-		var k := "refined" if d.refines else "raw_spice"; e.hp = minf(e.maxhp, e.hp + d.mend * dt); var n := clampf(minf(e.hopper, d.unload * dt), 0.0, maxf(0.0, floorf(_cap) - storage.get(k, 0) - e.dist)); e.hopper -= n; e.dist += n; var w := int(e.dist); e.dist -= w; deposit(k, w); if d.refines: deposit("residue", w)
+		var k := "refined" if d.refines else "raw_spice"; e.hp = minf(e.maxhp, e.hp + d.mend * dt); var all := minf(e.hopper, d.unload * dt); var n := clampf(all, 0.0, maxf(0.0, floorf(_cap) - storage.get(k, 0) - e.dist)); if fac.count.get("mast", 0): _bulk(e, all - n, d.bulk)
+		e.hopper -= n; e.dist += n; var w := int(e.dist); e.dist -= w; deposit(k, w); if d.refines: deposit("residue", w)
+
+## Full stores do not stop a giant: the airlifter takes the rest off-planet at a fixed price, which the market does not feel.
+func _bulk(e: Ent, n: float, price: float) -> void:
+	e.hopper -= n; var g := n * price * cost_mul(); credits += g; stats.earned = stats.get("earned", 0.0) + g; e.bulk += g
+	if e.hopper < 0.5 and e.bulk >= 1.0: toast("Stores full. The %s sold the rest off-planet for %s" % [e.sub, Data.fmt(e.bulk)], "good"); e.bulk = 0.0
 
 # ---------------------------------------------------------------- worms
 ## Everything making noise on open sand: [pos, loudness, ent id or 0]

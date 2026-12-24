@@ -4,23 +4,23 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 
 | Crew | To the last rank | Longest wait | Longest in the first 8 h | Spice in the 10 h after the last rank |
 |---|---|---|---|---|
-| Solo | 40.0 h | 179 min | 43 min | 22 % of the start |
-| Group of 2 | 35.1 h | 188 min | 40 min | 23 % |
-| Group of 4 | 34.4 h | 195 min | 41 min | 30 % |
-| Group of 8 | 32.5 h | 126 min | 42 min | 22 % |
+| Solo | 33.4 h | 91 min | 44 min | 71 % of the start |
+| Group of 2 | 36.9 h | 101 min | 41 min | 56 % |
+| Group of 4 | 32.4 h | 86 min | 41 min | 66 % |
+| Group of 8 | 30.8 h | 100 min | 37 min | 66 % |
 
 The game does not end there. Fields grow back (`REGROW`, storms not counted here), so the model also plays ten hours past the last rank and fails if less than 10 % of the first load comes in.
 
-The bot rarely has the frames to buy a giant harvester. `broadback=24` and `leviathan=33` in `tests/balance_sim.gd` hand it one at that hour, for its money. Owning one also changes what the bot sells and saves, so compare with `idle=1`, where it digs nothing (in brackets):
+The bot buys both giants by itself. `idle=1` lets them stand still, which shows what they are worth:
 
-| Crew | Given at | Broadback | Leviathan | Both |
-|---|---|---|---|---|
-| Solo | 24, 33 h | 33.0 h (38.7) | 35.9 h (38.7) | 33.0 h (38.7) |
-| Group of 2 | 21, 29 h | 35.2 h (33.9) | 36.7 h (34.6) | 35.3 h (33.9) |
-| Group of 4 | 19, 29 h | 30.5 h (34.5) | 33.6 h (34.5) | 30.4 h (34.5) |
-| Group of 8 | 15, 27 h | 30.3 h (30.1) | 34.1 h (33.9) | 30.0 h (30.1) |
+| Crew | To the last rank, idle | $ an hour after it, idle | working |
+|---|---|---|---|
+| Solo | 41.8 h | 1.22 M | 1.42 M |
+| Group of 2 | 55.3 h | 2.32 M | 3.25 M |
+| Group of 4 | 51.8 h | 2.22 M | 2.82 M |
+| Group of 8 | 46.9 h | 2.31 M | 2.59 M |
 
-For groups of 2 and 8 neither pays in this model. Two or three times the digging rate changes nothing: stores, market and power are the limit.
+Late stores are always full, so digging more is worth nothing by itself. That is why a giant sells off-planet what the stores cannot take (`bulk`).
 
 **This is a model, not a playtest.** It is good at finding dead ends and runaway growth. It cannot say what is fun. The long waits are all late in the game. Treat the first real playtests as more important than this table.
 
@@ -30,6 +30,7 @@ For groups of 2 and 8 neither pays in this model. Two or three times the digging
 |---|---|
 | Time to the last rank | `RESERVE`, then `CREWS[].reserve` |
 | How long a field needs to recover | `REGROW`, `STORM_GROW` |
+| What a giant is worth | `bulk`, `rate` in `GIANTS` |
 | Steps after the last rank | `LEGEND`, `LEGEND_DEPTH` |
 | Pace of one phase | that rank's `pct`, the `cost` of its tech |
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |

@@ -87,8 +87,9 @@ func _minute() -> void:
 		var d: Dictionary = Data.GIANTS[k]; if t >= gift[k] and not big.has(k) and credits >= d.price * cm: credits -= (d.price + (0.0 if techs.has(k) else float(Data.TECHS[k].cost))) * cm; techs[k] = true; big[k] = t; say(k)
 		if not big.has(k): continue
 		if idle: pass
-		elif d.refines: var free: float = maxf(0.0, cap() - st.get("refined", 0.0)) * 3.0; var bags := extract(minf(d.rate * 60.0 * 0.5, free)) / 3.0; add("refined", bags); add("residue", bags)   # half its time it is in the air or unloading
-		else: st["raw_spice"] = st.get("raw_spice", 0.0) + extract(minf(d.rate * 60.0 * 0.55, maxf(0.0, cap() * 1.5 - st.get("raw_spice", 0.0))))   # its worm comes later
+		else:   # half its time it is in the air or unloading. What the stores cannot take goes off-planet
+			var k2 := "refined" if d.refines else "raw_spice"; var per := 3.0 if d.refines else 1.0; var dug := extract(d.rate * 60.0 * (0.5 if d.refines else 0.55)) / per; var kept := add(k2, dug); if d.refines: add("residue", dug)
+			credits += (dug - kept) * d.bulk * cm; earned += (dug - kept) * d.bulk * cm
 		if t - big[k] > 240 and d.bite >= 1.0: big.erase(k); say("lost the " + k)   # now and then an old worm gets it
 	if mach.get("ore_fe", 0) == 0: add("ore_fe", 22.0 * n)
 	# power
@@ -106,11 +107,14 @@ func _minute() -> void:
 			if Data.RECIPES.has(k): for i in Data.RECIPES[k].input: if i in ["residue", "steel", "refined", "bile", "circuit", "gear", "motor"]: protect[i] = maxf(protect.get(i, 0.0), 1.0)
 	if sat < 0.9 and big.size() > 0: protect.fuel = 1500.0; protect.residue = 600.0   # short of power, fuel comes before steel
 	for r in ["ore_fe", "ore_cu", "sand", "water"]: util[r] = 1.0
-	for r in Data.RECIPES:
+	var order: Array = ["refined"] + Data.RECIPES.keys().filter(func(r): return r != "refined"); var asks := {}   # residue is shared out by who asks for how much, like a splitter does, so nobody takes it all
+	for r in order: if mach.get(r, 0) and Data.RECIPES[r].input.has("residue") and st.get(r, 0.0) < cap() * 0.95: asks[r] = mach[r] * 60.0 / Data.RECIPES[r].time * boost * Data.RECIPES[r].input.residue
+	for r in order:
 		var m: int = mach.get(r, 0); if m == 0: util[r] = 1.0; continue
 		var rc: Dictionary = Data.RECIPES[r]; var q: float = m * 60.0 / rc.time * boost; var want := q
 		for k in rc.input:
-			var a: float = maxf(0.0, st.get(k, 0.0) - (150.0 if k in ["plate", "wire", "gear", "steel", "glass", "circuit"] and r != "gear" else 0.0)) / rc.input[k]   # keep parts back for building
+			var a: float = maxf(0.0, st.get(k, 0.0) - (150.0 if k in ["plate", "wire", "gear", "steel", "glass", "circuit"] and (r != "gear" or st.get("gear", 0.0) > 600.0) else 0.0)) / rc.input[k]   # keep parts back for building
+			if k == "residue" and asks.has(r): var all: float = asks.values().reduce(func(x, y): return x + y, 0.0); a = minf(a, a * asks[r] / all); asks.erase(r)
 			if a < want * 0.9: starved[k] = maxf(starved.get(k, 0.0), 1.0 - a / want)
 			q = minf(q, a)
 		for k in rc.input: if protect.has(k) and not protect.has(r) and k != r: q = minf(q, maxf(0.0, st.get(k, 0.0) - protect[k] * 1.05) / rc.input[k])
@@ -175,7 +179,7 @@ func _expand() -> void:
 		if one != "": pay(Data.GIANTS[one].cost, Data.GIANTS[one].price * cm); big[one] = t; say(one); continue
 		if sat < 0.95:
 			if techs.has("reactor") and build("reactor", "reactor", gen): continue
-			if techs.has("fuel") and st.get("fuel", 0.0) > 60.0 and build("generator", "generator", gen): continue
+			if techs.has("fuel") and st.get("fuel", 0.0) > maxf(60.0, (gen.get("generator", 0) + 1) * 12.0 * 5.0) and build("generator", "generator", gen): continue
 			if techs.has("solar") and st.get("glass", 0.0) > 100 and st.get("circuit", 0.0) > 30 and build("solar", "solar", gen): continue
 			if build("turbine", "turbine", gen): continue
 		var want := ""; var worst := 1e9
@@ -188,7 +192,7 @@ func _expand() -> void:
 			if (m > 0 and util.get(r, 1.0) < 0.8) or (m == 0 and fed == 0.0): continue
 			if full > 0.3 and need > 1.0 and not starved.has(r): continue
 			if r == "refined" and st.get("raw_spice", 0.0) < 200.0: continue
-			var limit := {"ore_fe": 40, "ore_cu": 30}.get(r, 60) as int
+			var limit := int({"ore_fe": 40, "ore_cu": 30}.get(r, 60) * cm)
 			if m >= limit: continue
 			var s: float = full + m * 0.04 - (0.6 if keep.has(r) and need < 1.0 else 0.0) - (0.5 if m == 0 else 0.0) - starved.get(r, 0.0) * 0.7; if s < worst: worst = s; want = r
 		if want != "" and build(machine_of(want), want, mach): continue

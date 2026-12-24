@@ -3,8 +3,12 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.3.0"
-const RESERVE := 3800000.0        ## raw spice in the planet for a solo expedition
+const VERSION := "0.3.1"
+const RESERVE := 3800000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
+const REGROW := 28800.0           ## seconds until an emptied field is full again
+const STORM_GROW := 5.0           ## how much faster in a sandstorm
+const LEGEND := 0.05              ## share of RESERVE for every step after the last rank. There is no last step
+const LEGEND_DEPTH := 0.03        ## how much more the market takes for each of them
 const TILE := 2.0                ## metres per build tile
 const CELL := 8.0                ## metres per spice cell
 const WORLD := 2048.0            ## metres, square, centred on the hub
@@ -129,7 +133,7 @@ const BUILDINGS := {
 }
 const CATS := ["Base", "Logistics", "Production", "Spice", "Power", "Trade", "Worms", "Defence", "Faith"]
 
-## The campaign's spine. pct = share of the planet's spice extracted.
+## The campaign's spine. pct = spice taken as a share of what the planet held at the start. After the last one come `LEGEND` steps, for ever.
 const PROPHECIES := [
 	{pct = 0.0, title = "Offworlder", text = "Nobody knows your name. The sand does not care."},
 	{pct = 0.00005, title = "Sifter", text = "You have learned what the desert is worth."},
@@ -147,7 +151,7 @@ const PROPHECIES := [
 	{pct = 0.57, title = "The Awaited", text = "The old worm stirs under the Deep Desert."},
 	{pct = 0.71, title = "Shadow of the Messiah", text = "Your shadow falls on every dune."},
 	{pct = 0.86, title = "The Last Harvest", text = "All houses. All worms. One final field."},
-	{pct = 1.0, title = "Lissan al-Gaib", text = "Not one grain is left. As it was written."},
+	{pct = 1.0, title = "Lissan al-Gaib", text = "As it was written. The desert keeps giving."},
 ]
 
 ## share must sum to 1. ang in degrees, dist and r in metres. level = prophecy needed for the charter.
@@ -239,6 +243,13 @@ const ENEMIES := {
 	champion = {name = "House champion", hp = 420.0, dmg = 30.0, speed = 3.6, range = 3.2, wind = 0.9, cd = 2.0, shield = true, cost = 6.0},
 }
 const PLAYER_HP := 100.0
+## Steps climbed after the last rank.
+static func legend(taken: float, reserve: float) -> int: return maxi(0, floori((taken / reserve - 1.0) / LEGEND + 0.000001))
+## Spice taken at the current rank or step, and at the next: [from, to].
+static func climb(rank: int, taken: float, reserve: float) -> Array:
+	if rank + 1 < PROPHECIES.size(): return [PROPHECIES[rank].pct * reserve, PROPHECIES[rank + 1].pct * reserve]
+	var n := legend(taken, reserve); return [(1.0 + n * LEGEND) * reserve, (1.0 + (n + 1) * LEGEND) * reserve]
+static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
 ## Raiders' worth of trouble for one person at a rank. The first raid is three people, a finished planet draws two dozen.
 static func raid_size(rank: int) -> float: return 3.0 + maxf(0.0, rank - 3) * 1.6
 const LIGHT_DMG := 18.0
@@ -277,9 +288,9 @@ const ACHIEVEMENTS := {
 	catapult_far = {name = "Lawn Dart", desc = "Fly more than 150 metres."},
 	thopter = {name = "Flap Flap", desc = "Fly an ornithopter."},
 	pilgrims = {name = "Cult Following", desc = "House 50 pilgrims."},
-	half = {name = "Glass Half Empty", desc = "Extract half the planet."},
+	half = {name = "Glass Half Empty", desc = "Take half of what the planet held when you landed."},
 	statue = {name = "Humble", desc = "Build the Colossus."},
-	messiah = {name = "Lissan al-Gaib", desc = "Extract every last grain."},
+	messiah = {name = "Lissan al-Gaib", desc = "Take as much as the planet held when you landed."},
 	ng_plus = {name = "Not My First Planet", desc = "Begin a second planet."},
 	eight = {name = "Full Crew", desc = "Play with 8 people at once."},
 	clock_30 = {name = "Shift Lead", desc = "Work the same planet for 30 hours."},
@@ -328,7 +339,7 @@ const OBJECTIVES := [
 	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand. Give each product its own line and join them at the assembler.", goal = 40, mark = "", pick = "electronics"},
 	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Harvesters then work without you, but they do not run from worms.", goal = 1, mark = "harvester", pick = "autopilot"},
 	{id = "ride", text = "Research worm hooks, call a worm and ride it", why = "Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
-	{id = "messiah", text = "Take all the spice on the planet", why = "", goal = 1, mark = ""},
+	{id = "messiah", text = "Take as much spice as this planet held when you landed", why = "", goal = 1, mark = ""},
 ]
 ## The rank a step needs first: that of the research it is about, or its own.
 static func step_rank(i: int) -> int:

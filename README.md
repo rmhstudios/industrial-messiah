@@ -1,6 +1,6 @@
 # Industrial Messiah
 
-A desert automation sandbox for 1 to 8 players. Sift spice by hand, then drive a harvester, then build the factory that does it for you. Feed the sandworms or fight them. Hold off four great houses. Sell every last grain on the planet, and become the one they were waiting for.
+A desert automation sandbox for 1 to 8 players. Sift spice by hand, then drive a harvester, then build the factory that does it for you. Feed the sandworms or fight them. Hold off four great houses. The desert fills up again behind you, so the factory can grow for as long as you like. Become the one they were waiting for.
 
 ![A harvester at work](media/harvester.jpg)
 

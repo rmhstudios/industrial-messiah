@@ -342,8 +342,26 @@ func test_save() -> void:
 
 func test_finish() -> void:
 	var s := sim(); s.join(1, "A"); for i in s.claims.size(): s.claims[i] = true
-	for e in Data.ERGS.size(): s.spice.sweep(e)
-	run(s, 2); ok(s.level == Data.PROPHECIES.size() - 1 and s.finished, "finale at level %d" % s.level)
+	var told := []; s.emit = func(k, d, _t = 0): if k in ["finale", "toast"]: told.append([k, d])
+	s.spice.set_claims(s.claims); for e in Data.ERGS.size(): empty(s, e)
+	run(s, 2); ok(s.level == Data.PROPHECIES.size() - 1 and s.finished, "last rank at level %d" % s.level); ok(told.filter(func(q): return q[0] == "finale").size() == 1, "milestone told once")
+	# it goes on: the sand fills up, more can be taken, steps follow and the market grows
+	var d0 := s.depth("plate"); var r := s.spice.reserve; s.spice.grow(1.0); empty(s, 7); run(s, 2); ok(s.spice.extracted > r * 1.15, "more than the planet once held"); ok(Data.legend(s.spice.extracted, r) >= 3 and s.depth("plate") > d0, "steps after the last rank")
+	ok(told.any(func(q): return q[0] == "toast" and String(q[1][0]).begins_with("Lissan al-Gaib ")), "a step is told")
+	var c := Data.climb(s.level, s.spice.extracted, r); ok(c[0] <= s.spice.extracted and s.spice.extracted < c[1], "the bar has a next step")
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); told.clear(); t.emit = func(k, d, _t = 0): if k in ["finale", "toast"]: told.append([k, d])
+	run(t, 2); ok(told.is_empty() and t.level == s.level and absf(t.spice.extracted - s.spice.extracted) < 1.0, "loading tells nothing twice %s" % [told])
+func empty(s: Sim, e: int) -> void:
+	for i in 65536: var p := SpiceField.center(i); if s.spice.erg_at(p) == e: s.spice.take(p, 1e9, 0.0)
+func test_regrow() -> void:
+	var f := SpiceField.new(Terrain.new(3), 100000.0); f.set_claims([true, true, true, true, true, true, true, true]); var full := f.erg_left[0]; var c := Data.erg_center(0); var k := f.seek(c, []); var at := SpiceField.center(k); var had := f.amount_at(at)
+	f.take(at, 1e9, 0.0); f.nat.drain_dirty(); ok(f.amount_at(at) == 0.0 and f.seek(c, []) != k, "dug sand is left alone"); var ext := f.extracted
+	for i in 10: f.grow(0.05)
+	ok(absf(f.amount_at(at) - had * 0.5) < had * 0.01, "half back, %.1f of %.1f" % [f.amount_at(at), had]); ok(f.extracted == ext, "growing is not taking"); ok(f.nat.drain_dirty().size() == 3, "only that cell is sent")
+	for i in 20: f.grow(0.05)
+	ok(absf(f.amount_at(at) - had) < 0.01 and absf(f.erg_left[0] - full) < 1.0, "never more than at the start")
+	# a storm is worth going out after
+	var s := sim(); s.join(1, "A"); var q := SpiceField.center(s.spice.seek(Data.erg_center(0), [])); s.spice.take(q, 1e9, 0.0); run(s, 40); var calm := s.spice.amount_at(q); s.spice.take(q, 1e9, 0.0); s.storming = true; s.storm_t = 999.0; run(s, 40); ok(calm > 0.0 and s.spice.amount_at(q) > calm * 4.0, "storm %.3f, calm %.3f" % [s.spice.amount_at(q), calm])
 
 func test_speed() -> void:
 	var s := sim()

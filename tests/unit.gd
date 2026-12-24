@@ -173,6 +173,18 @@ func test_track() -> void:
 		b.step(1.0 / 60.0); tr.play(1.0 / 60.0); var v := tr.pos.distance_to(last) * 60.0; last = tr.pos; if now > 3.0: worst = maxf(worst, absf(v - 8.0))
 	ok(worst < 2.4, "speed stays even, worst error %.2f m/s" % worst); ok(last.distance_to(at.call(12.0)) < 3.2, "%.1f m behind" % last.distance_to(at.call(12.0)))
 
+## The quick copy for saves holds the same as asking every building.
+func test_save_copy() -> void:
+	var s := Sim.new(3, 1); Stage.rich(s); Stage.base(s); for i in 200: s.tick(0.1)
+	s.fac.capture(); var hurt: Factory.B = s.fac.all.values()[7]; hurt.hp *= 0.5; s.fac.remove(s.fac.all.values()[9]); for b: Factory.B in s.fac.machines: b.timer += 0.37; if b.kind == "sorter": b.filter = "gear"
+	for i in 20: s.tick(0.1)   # changes after a first copy must show in the second
+	var kinds := {}; var bad := 0; var r: Array = s.fac.save(); ok(r.size() == s.fac.all.size() and r.size() > 100, "every building is in it: %d" % r.size())
+	for q in r:
+		var b: Factory.B = s.fac.all[q[0]]; var want := [b.id, b.type, b.pos, b.rot, b.hp, b.recipe, b.filter]; kinds[b.kind] = true
+		if Factory.beltlike(b): var at := s.fac.nat.belt_state(b.id); want.append_array([int(at.x), at.y])
+		else: want.append_array([b.inv, b.out, s.fac.nat.mstate(b.id), b.acc, b.timer])
+		if q != want: bad += 1; if bad < 3: print("   ", q, "\n    ", want)
+	ok(bad == 0, "%d differ" % bad); ok(kinds.has("belt") and kinds.has("crafter"), "with conveyors and machines")
 func test_old_save() -> void:
 	var a := Sim.new(3, 2); var d := a.to_save(); d.format = 1; d.crew = 1; var b := Sim.from_save(d)
 	ok(b.crew == 2 and is_equal_approx(b.reserve_total(), Data.RESERVE * 1.75), "a small crew from 0.1.0 keeps its planet")

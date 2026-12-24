@@ -485,9 +485,10 @@ def harvester(M):
         elif t < 2*q+pi*rr: a = pi; py, pz = hl-(t-q-pi*rr), .06+2*rr
         else: b = (t-2*q-pi*rr)/rr; a = pi+b; py, pz = -hl-rr*sin(b), .06+rr+rr*cos(b)
         M.box('rubber', (0,py,pz), (.98,.235,.09), rot=(math.degrees(a),0,0), bevel=.012); M.box('dark', (0,py+.045*sin(a),pz-.045*cos(a)), (.86,.05,.05), rot=(math.degrees(a),0,0), bevel=0)
-    for k in (-1.45,1.45):   # sprockets with spokes, so one sees them turn
-        M.lathe('dark', (0,k,.62), [(.10,-.30),(.40,-.28),(.445,-.18),(.445,.18),(.40,.28),(.10,.30)], 20, rot=(0,90,0)); [(M.cyl('steel', (s*.27-(.03 if s < 0 else 0),k,.62), .13, .05, rot=(0,90,0), seg=12, bevel=0), M.bolts('steel', (s*.27-(.03 if s < 0 else 0),k,.62), .28, 5, .05, (0,90,0), .05)) for s in (-1,1)]
-    for k in (-.885,-.295,.295,.885): M.lathe('dark', (0,k,.40), [(.06,-.32),(.25,-.30),(.28,-.20),(.28,.20),(.25,.30),(.06,.32)], 16, rot=(0,90,0)); [(M.cyl('steel', (s*.29-(.05 if s < 0 else 0),k,.40), .09, .05, rot=(0,90,0), seg=10, bevel=0), M.bolts('steel', (s*.29-(.05 if s < 0 else 0),k,.40), .16, 3, .035, (0,90,0), .05)) for s in (-1,1)]
+    for k in (-1.45,1.45):   # sprockets with bolts, so one sees them turn
+        M.rig(11, (0,k,.62)); M.lathe('dark', (0,k,.62), [(.10,-.30),(.40,-.28),(.445,-.18),(.445,.18),(.40,.28),(.10,.30)], 20, rot=(0,90,0)); [(M.cyl('steel', (s*.27-(.03 if s < 0 else 0),k,.62), .13, .05, rot=(0,90,0), seg=12, bevel=0), M.bolts('steel', (s*.27-(.03 if s < 0 else 0),k,.62), .28, 5, .05, (0,90,0), .05)) for s in (-1,1)]
+    for k in (-.77,-.257,.257,.77): M.rig(11, (0,k,.345)); M.lathe('dark', (0,k,.345), [(.06,-.32),(.21,-.30),(.235,-.20),(.235,.20),(.21,.30),(.06,.32)], 16, rot=(0,90,0)); [(M.cyl('steel', (s*.29-(.05 if s < 0 else 0),k,.345), .08, .05, rot=(0,90,0), seg=10, bevel=0), M.bolts('steel', (s*.29-(.05 if s < 0 else 0),k,.345), .14, 3, .035, (0,90,0), .05)) for s in (-1,1)]
+    M.rig()
 
 def tri(M, m, p, thick):
     """Flat three sided pane, p counterclockwise seen from outside."""

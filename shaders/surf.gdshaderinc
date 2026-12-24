@@ -77,14 +77,11 @@ vec4 tread(float s) {   // a point of the track: ahead, up, and how far the plat
 	s -= a; if (s < l) return vec4(s - TL, TR, PI, 0.0); float q = (s - l) / TR; return vec4(TL + TR * sin(q), TR * cos(q), PI + q, 0.0);
 }
 // A harvester's track unit after it ran so many metres: the plates go round, the wheels turn.
-mat3 track(float metres, vec3 v, float frame, out vec3 from, out vec3 to) {
-	from = vec3(0.0); to = from; if (frame > 0.5) return mat3(1.0);
+mat3 track(float metres, vec3 v, vec2 uv, vec2 uv2, out vec3 from, out vec3 to) {
+	from = vec3(uv.y, uv2.x, uv2.y); to = from; if (uv.x > 10.0) return about_x(-metres / (abs(from.z) > 1.1 ? 0.515 : 0.235)); if (uv.x > 0.5) return mat3(1.0);
 	vec2 q = vec2(-v.z, v.y), n = vec2(q.x - clamp(q.x, -TL, TL), q.y); float len = max(length(n), 0.001);
-	if (len > TR - 0.105) {
-		float s = abs(q.x) <= TL ? (q.y < 0.0 ? TL - q.x : 3.0 * TL + PI * TR + q.x) : (q.x < 0.0 ? 2.0 * TL + TR * acos(clamp(-n.y / len, -1.0, 1.0)) : 4.0 * TL + PI * TR + TR * acos(clamp(n.y / len, -1.0, 1.0)));
-		vec4 a = tread(s), b = tread(s + metres); from = vec3(v.x, a.y, -a.x); to = vec3(v.x, b.y, -b.x); return about_x(-(b.z - a.z));
-	}
-	vec3 hub = abs(q.x) > 1.165 ? vec3(sign(q.x) * TL, 0.0, 0.50) : vec3(-0.885 + floor((q.x + 1.17) / 0.585) * 0.59, -0.22, 0.32); from = vec3(v.x, hub.y, -hub.x); to = from; return about_x(-metres / hub.z);
+	float s = abs(q.x) <= TL ? (q.y < 0.0 ? TL - q.x : 3.0 * TL + PI * TR + q.x) : (q.x < 0.0 ? 2.0 * TL + TR * acos(clamp(-n.y / len, -1.0, 1.0)) : 4.0 * TL + PI * TR + TR * acos(clamp(n.y / len, -1.0, 1.0)));
+	vec4 a = tread(s), b = tread(s + metres); from = vec3(v.x, a.y, -a.x); to = vec3(v.x, b.y, -b.x); return about_x(-(b.z - a.z));
 }
 // Small moving parts of a hull: uv.x what it does, the rest where it turns.
 mat3 rigged(vec2 uv, vec2 uv2, float work, float act, out vec3 from, out vec3 to) {
@@ -122,7 +119,7 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 		case 15: { float f = fract(work / 20.0); to.y = 5.55 * (ease5(0.12, 0.42, f) - ease5(0.58, 0.88, f)); to.x = 0.006 * sin(work * 23.0) * act * step(0.12, f) * step(f, 0.88); break; }   // the pod on its rails
 		case 17: { float up = smoothstep(0.0, 0.10, since) - ease5(1.3, 5.5, since); return about_x(1.15 * up + 0.16 * exp(-since * 4.0) * sin(since * 26.0) * smoothstep(0.06, 0.14, since)); }   // the throwing arm: up at once, wound down slowly
 		case 19: { float up = mix(c.x, c.y, ease5(0.0, c.y > 0.5 ? 0.42 : 1.1, since)); from = v; to = vec3(v.x, min(v.y + up * 2.62, 2.60 + v.y * 0.04), v.z); break; }   // a shutter: its slats go up behind the lintel
-		case 10: return track(c.x, v, uv.x, from, to);
+		case 10: return track(c.x, v, uv, uv2, from, to);
 		case 9: return rigged(uv, uv2, work, act, from, to);
 	}
 	return mat3(1.0);

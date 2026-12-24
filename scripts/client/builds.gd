@@ -19,7 +19,7 @@ func setup(f: Factory, terrain: Terrain) -> void:
 	for n in ["item", "pile", "ingot", "can"]:
 		var mesh: Mesh = Mats.model(n)[0].mesh.duplicate(); for i in mesh.get_surface_count(): mesh.surface_set_material(i, m)
 		var mi := Mats.multi(mesh, 256, false, true); mi.custom_aabb = AABB(Vector3(-1100, -50, -1100), Vector3(2200, 300, 2200)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); item_nodes.append(mi); item_rids.append(mi.multimesh.get_rid())
-	for b in fac.all.values(): touch(b); _near(b)
+	for b in fac.all.values(): touch(b); _near(b); _arm(b)
 	Settings.changed.connect(_opts); _trims(0.0, true); flush()
 func _opts() -> void:
 	for k in cells: for n in cells[k].nodes: n.visibility_range_end = Settings.v.builds if String(k).get_slice(",", 2) in SMALL else 0.0
@@ -71,19 +71,99 @@ func touch(b: Factory.B) -> void:
 func _leave(b: Factory.B) -> void:
 	if not b.data.has("vk"): return
 	var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var end: int = c.ids.size() - 1; b.data.erase("vk"); b.data.erase("vi"); c.ver += 1; changes += 1
-	if i != end: c.ids[i] = c.ids[end]; c.xf[i] = c.xf[end]; var o: Factory.B = fac.all.get(c.ids[i]); if o: o.data.vi = i   # the last one takes its place
+	if i != end: c.ids[i] = c.ids[end]; c.xf[i] = c.xf[end]; var o := _who(c.ids[i]); if o: o.data.vi = i   # the last one takes its place
 	c.ids.pop_back(); c.xf.pop_back(); if i != end and end <= c.cap: _write(c, i, false)
 	for n in c.nodes: n.multimesh.visible_instance_count = mini(end, c.cap)
-## What the shader knows of a building: does it work, and how fast does its belt run.
-func _state(id: int, on: bool) -> Color: var b: Factory.B = fac.all.get(id); return Color(float(on), float(b.def.speed) if b and Factory.beltlike(b) else 0.0, 0, 0)
+## The clockwork. A building's four numbers (see clockwork() in surf.gdshaderinc) change only when it starts, stops or is hit. The
+## shader works out from them where every wheel stands, so nothing here runs per frame or per machine.
+const LAG := 0.9; const BELT_LAG := 0.10; const WIND_BACK := 1020.0; const WORKS := ["derrick", "miner", "crafter", "seller", "burner", "thumper"]
+var gear := {}; var clock := 0.0; var wind := 0.0; var sat := 1.0; var _tilt := 0.42; var _az := 0.0   ## id -> Color(turned, speeds, what, since), wound back every 17 minutes to stay exact
+static func pack(now: float, then: float) -> float: return roundf(clampf(now, 0.0, 1.0) * 250.0) * 256.0 + roundf(clampf(then, 0.0, 1.0) * 250.0)
+## How fast it turns right now, and how far it has turned.
+func _pace(g: Color, lag: float) -> Vector2:
+	var a := floorf(g.g / 256.0) / 250.0; var b := fmod(g.g, 256.0) / 250.0; var t := maxf(clock - g.a, 0.0); var e := exp(-t / lag); return Vector2(lerpf(b, a, e), g.r + b * t + (a - b) * lag * (1.0 - e))
+func _who(id: int) -> Factory.B: var b: Factory.B = fac.all.get(id); return b if b or not sinking.has(id) else sinking[id][0]
+func _state(id: int) -> Color:
+	var b := _who(id); if b == null: return Color(0, 0, 1, -99)
+	if Factory.beltlike(b): return gear.get(id, Color(0, pack(1, 1), 4096.0 + float(b.def.speed) * 20.0, 0))
+	var harm := 8.0 * roundf(clampf(1.0 - b.hp / maxf(b.maxhp, 1.0) / 0.75, 0.0, 1.0) * 15.0); if not b.kind in WORKS: return Color(0, 0, 1.0 + harm, -99)
+	var g: Color = gear.get(id, Color(fposmod(id * 23.7, 60.0), 0, 0, 0)); g.b = (3.0 if sat < 0.35 and b.def.power < 0.0 else 2.0) + harm; return g
+func _spin(id: int, on: bool) -> void:
+	var b: Factory.B = fac.all.get(id); if b == null or not b.kind in WORKS: _act(id); return
+	var p := _pace(_state(id), LAG); var v := 0.0; if on: v = (1.0 if b.def.power >= 0.0 else lerpf(0.12, 1.0, sat)) * (0.92 + 0.08 * fposmod(id * 0.618, 1.0))
+	gear[id] = Color(fposmod(p.y, 60.0), pack(p.x, v), 0, clock); _act(id)
+## A belt whose goods cannot move on stops under them. It starts so that its marks fall in with its neighbours' again.
+func _halt(id: int, on: bool) -> void:
+	var b: Factory.B = fac.all.get(id); if b == null: return
+	var g := _state(id); var p := _pace(g, BELT_LAG); var r: float = float(b.def.speed) * 20.0; var gap := (2.0 if r > 15.0 else 1.0) / r
+	gear[id] = Color(fposmod(p.y, 2.0 / r), pack(p.x, 0.0), g.b, clock) if on else Color(p.y, pack(0.0, 1.0), g.b, clock + fposmod(p.y - BELT_LAG - clock, gap)); _act(id)
+func _tick(dt: float) -> void:
+	var w := get_parent() as World; var storm := 0.0
+	if w:
+		storm = w.sky.storm; var s: float = w.st.get("sat", 1.0); if absf(s - sat) > 0.04 or (s >= 1.0) != (sat >= 1.0): sat = s; for id in active: _spin(id, true)
+		var d := w.sky.sun_dir(); var up := smoothstep(0.02, 0.25, d.y); var k := 1.0 - exp(-dt * 0.4); _tilt = lerpf(_tilt, 0.4189 * up * clampf(1.6 - d.y, 0.0, 1.0), k); if up > 0.0: _az = lerp_angle(_az, atan2(d.x, d.z), k)
+	clock += dt; wind = fposmod(wind + dt * (1.1 + storm * 2.5), TAU * 20.0)
+	if clock >= WIND_BACK: _wind_back()
+	RenderingServer.global_shader_parameter_set("gears", Vector4(clock, wind, _az, _tilt))
+func _wind_back() -> void:
+	var all := {}
+	for id: int in gear.keys():
+		var b: Factory.B = fac.all.get(id); if b == null: gear.erase(id); continue
+		var line := Factory.beltlike(b); var g: Color = gear[id]; var p := _pace(g, BELT_LAG if line else LAG); var to := fmod(g.g, 256.0) / 250.0; if line and to > 0.5: all[id] = null; continue
+		all[id] = Color(fposmod(p.y, 2.0 / (float(b.def.speed) * 20.0) if line else 60.0), pack(p.x, to), g.b, 0.0)
+	clock -= WIND_BACK
+	for id in all: if all[id] == null: gear.erase(id)
+	for id in all: if all[id] != null: gear[id] = all[id]
+	for id in all: _act(id)
+	for id in guns: var q: Dictionary = guns[id]; q.shot -= WIND_BACK; q.since -= WIND_BACK; _aim(id)
+	for id in thrown: thrown[id] -= WIND_BACK; _act(id)
 func _write(c: Dictionary, i: int, count: bool) -> void:
-	var on := _state(c.ids[i], active.has(c.ids[i]))
-	for p in c.nodes.size(): var m: MultiMesh = c.nodes[p].multimesh; m.set_instance_transform(i, c.xf[i] * c.parts[p].xf); m.set_instance_custom_data(i, on); if count: m.visible_instance_count = mini(c.ids.size(), c.cap)
+	var on := _state(c.ids[i])
+	for p in c.nodes.size(): var m: MultiMesh = c.nodes[p].multimesh; m.set_instance_transform(i, c.xf[i] * c.parts[p].xf); m.set_instance_custom_data(i, on if p != c.get("own", -1) else _own(c.ids[i])); if count: m.visible_instance_count = mini(c.ids.size(), c.cap)
+
+## Guns look about, turn to what comes near before it is in reach, and kick when they fire. Numbers of their own for the part that turns.
+var guns := {}; var thrown := {}; var _prey: Array = []; var _scan := 0.0   ## guns: id -> yaw, from, to, since, shot, wait. thrown: catapult -> when
+func _own(id: int) -> Color: var g: Dictionary = guns.get(id, {}); return Color(g.from, g.to, g.shot, g.since) if g else Color(0, 0, 0, thrown.get(id, -99.0))
+func _aim(id: int) -> void:
+	var b: Factory.B = fac.all.get(id); if b == null or not b.data.has("vk"): return
+	var c: Dictionary = cells[b.data.vk]; var i: int = c.get("own", -1); if i >= 0 and i < c.nodes.size() and b.data.vi < c.cap: c.nodes[i].multimesh.set_instance_custom_data(b.data.vi, _own(id))
+static func _turned(g: Dictionary, t: float) -> float: var x := clampf((t - g.since) / 1.3, 0.0, 1.0); return lerpf(g.from, g.to, x * x * x * (x * (x * 6.0 - 15.0) + 10.0))
+func _guns(dt: float) -> void:
+	if guns.is_empty(): return
+	_scan -= dt; if _scan <= 0.0:
+		_scan = 0.15; _prey = []; var w := get_parent() as World; if w and sat > 0.15: for e in w.ents.view.values(): if e.kind == "enemy" or e.kind == "worm" and e.state in ["circle", "emerge"]: _prey.append(e)
+		for id: int in guns.keys():
+			var b: Factory.B = fac.all.get(id); if b == null: guns.erase(id); continue
+			var g: Dictionary = guns[id]; g.prey = null; if _prey.is_empty(): continue
+			var o := b.center(); var near: float = b.def.range * 1.25; var kind := "worm" if b.kind == "harpoon" else "enemy"; for e in _prey: if e.kind == kind: var d: float = o.distance_to(e.pos); if d < near: near = d; g.prey = e
+	for id: int in guns:
+		var g: Dictionary = guns[id]; var big: bool = g.big
+		if g.prey != null:
+			var b: Factory.B = fac.all.get(id); if b == null: continue
+			if not g.hot: g.yaw = _turned(g, clock); g.hot = true
+			var d: Vector2 = g.prey.pos - b.center(); var most := (1.3 if big else 4.5) * dt; g.yaw += clampf(angle_difference(g.yaw, atan2(-d.x, -d.y) - yaw(b.rot)) * (1.0 - exp(-dt * (4.0 if big else 12.0))), -most, most); g.from = g.yaw; g.to = g.yaw; g.since = clock - 9.0; g.wait = 2.0; _aim(id)
+		else:
+			g.wait -= dt; if g.wait > 0.0: continue
+			if sat < 0.15: g.wait = 1.0; continue
+			g.from = g.yaw if g.hot else _turned(g, clock); g.hot = false; g.from = wrapf(g.from, -PI, PI); g.to = clampf(g.from + randf_range(-1.1, 1.1), -1.7, 1.7); g.since = clock; g.wait = randf_range(3.0, 8.0) * (1.6 if big else 1.0); _aim(id)
+## A gun fired. p: where its shot was said to start, at: what it hit. -> where the shot leaves the barrel.
+func fired(p: Vector3, at: Vector3) -> Vector3:
+	for id: int in guns:
+		var b: Factory.B = fac.all.get(id); if b == null or absf(b.center().x - p.x) > 1.5 or absf(b.center().y - p.z) > 1.5 or not b.data.has("xf"): continue
+		var g: Dictionary = guns[id]; var o: Transform3D = b.data.xf; var d := at - o.origin; g.yaw = atan2(-d.x, -d.z) - yaw(b.rot); g.hot = true; g.from = g.yaw; g.to = g.yaw; g.since = clock - 9.0; g.shot = clock; g.wait = 2.0; g.side = -g.side; _aim(id)
+		return o * (Basis(Vector3.UP, g.yaw) * (Vector3(0, 0.45, -3.6) if g.big else Vector3(0.19 * g.side, 0.12, -1.9)) + Vector3(0, 1.6, 0))
+	return p
+## The arm of the catapult under somebody goes up.
+func throw(p: Vector2) -> void:
+	for b: Factory.B in fac.machines: if b.kind == "catapult" and b.center().distance_to(p) < 3.5: thrown[b.id] = clock; _aim(b.id)
+
+func _arm(b: Factory.B) -> void: if b.kind in ["turret", "harpoon"]: guns[b.id] = {yaw = 0.0, from = 0.0, to = 0.0, since = -99.0, shot = -99.0, wait = randf_range(0.5, 6.0), prey = null, hot = false, big = b.kind == "harpoon", side = 1.0}; _aim(b.id)
 ## Belts next to a changed building may bend differently now. Call after the change.
 func around(pos: Vector2i, size := 1) -> void:
 	for i in size: for q in [Vector2i(i, -1), Vector2i(i, size), Vector2i(-1, i), Vector2i(size, i)]: var o := fac.at(pos + q); if o and o.kind == "belt": touch(o)
 func added(b: Factory.B, now := false) -> void:
-	touch(b); around(b.pos, b.size); _near(b); if not now: young[b.id] = 0.0
+	if sinking.has(b.id): _leave(sinking[b.id][0]); sinking.erase(b.id)
+	touch(b); around(b.pos, b.size); _near(b); _arm(b); if not now: young[b.id] = 0.0
 ## Stonework that comes by itself where a roofed room ends: a parapet and a splayed foot on its outer walls, buttresses
 ## on its corners and where rooms meet. Only looks, nobody owns it. Kept as cells like any building, with -1 for an id.
 var _look_at := {}; var _trim := {}; var _fresh := {}; var _age := 0.0
@@ -127,21 +207,36 @@ func _share_lamps(cam: Vector3) -> void:
 	for q in lamps:
 		if q.stay or q.k > 0.0 or want.is_empty(): continue
 		q.id = want.keys()[0]; want.erase(q.id); q.stay = true
-## New buildings unfold out of the ground instead of popping up.
-var young := {}
+## New buildings are driven up out of the ground, slow over and settle. Belts are laid down, roofs are lowered on.
+var young := {}; var sinking := {}   ## sinking: id -> [building, seconds], already gone for the rules
+func _tall(c: Dictionary) -> float:
+	if not c.has("tall"): c.tall = 0.0; for p in c.parts: c.tall = maxf(c.tall, p.xf.origin.y + p.mesh.get_aabb().end.y)
+	return c.tall
 func grow(dt: float) -> void:
 	for id: int in young.keys():
 		var b: Factory.B = fac.all.get(id)
 		if b == null or not b.data.has("vi"): young.erase(id); continue
-		var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var k: float = young[id] + dt / (0.16 if Factory.beltlike(b) else 0.45); young[id] = k; if i >= c.cap: continue
-		var q := 1.0 - minf(k, 1.0); var up := 1.0 - q * q * q * 0.92; var out := 1.0 - q * q * 0.35; c.xf[i] = b.data.xf if k >= 1.0 else (b.data.xf as Transform3D) * Transform3D(Basis.from_scale(Vector3(out, up, out)), Vector3.ZERO)
-		_write(c, i, false); if k >= 1.0: young.erase(id)
-## Before the building leaves the factory. Call around() once it has.
-func removed(b: Factory.B) -> void: _near(b); _leave(b); belt_view.forget(b.id)
+		var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var small := Factory.beltlike(b); var k: float = young[id] + dt / (0.20 if small else 0.55 + 0.08 * b.size); young[id] = k; if i >= c.cap: continue
+		c.xf[i] = b.data.xf if k >= 1.0 else _rising(b, k, _tall(c)); _write(c, i, false); if k < 1.0: continue
+		young.erase(id); var w := get_parent() as World; if w and b.size > 1 and w.cam_pos().distance_to(b.data.xf.origin) < 90.0: w.fx.burst("land", b.data.xf.origin)
+	for id: int in sinking.keys():
+		var q: Array = sinking[id]; var b: Factory.B = q[0]; q[1] += dt / (0.16 if Factory.beltlike(b) else 0.40 + 0.05 * b.size); if q[1] >= 1.0 or not b.data.has("vk"): _leave(b); sinking.erase(id); gear.erase(id); continue
+		var c: Dictionary = cells[b.data.vk]; if b.data.vi >= c.cap: continue
+		var k: float = q[1] * q[1]; var lean := Basis(Vector3(sin(id * 2.4), 0, cos(id * 2.4)), 0.10 * k * (0.0 if b.kind == "shell" else 1.0)); var x: Transform3D = b.data.xf; c.xf[b.data.vi] = Transform3D(lean * x.basis, x.origin + Vector3.DOWN * (_tall(c) + 0.3) * k); _write(c, b.data.vi, false)
+static func _rising(b: Factory.B, k: float, tall: float) -> Transform3D:
+	var x: Transform3D = b.data.xf
+	if Factory.beltlike(b): var q := 1.0 - k * k; return x * Transform3D(Basis.from_scale(Vector3.ONE * (1.0 - q * 0.12)), Vector3.UP * 0.40 * q)
+	if b.kind == "shell" and b.def.layer == 1: var q := 1.0 - k; return x.translated(Vector3.UP * 1.1 * q * q * (1.0 + 2.0 * k))
+	var up := 1.0 - pow(1.0 - minf(k / 0.72, 1.0), 2.6); var after := maxf(k - 0.62, 0.0); var over := 0.05 * sin(after * 16.5) * exp(-after * 7.0) * smoothstep(0.62, 0.72, k); var still := (1.0 - up) * 0.010   # it grinds on its way
+	return Transform3D(Basis.from_euler(Vector3(sin(k * 31.0), 0, sin(k * 23.0 + 1.0)) * still) * x.basis, x.origin + Vector3.UP * (over - (tall + 0.2) * (1.0 - up)))
+## Before the building leaves the factory. Call around() once it has. It sinks away while the rest goes on.
+func removed(b: Factory.B, at_once := false) -> void:
+	_near(b); belt_view.forget(b.id); guns.erase(b.id); thrown.erase(b.id); young.erase(b.id); if at_once or not b.data.has("vk"): _leave(b); gear.erase(b.id)
+	else: sinking[b.id] = [b, 0.0]
 
 func flush() -> void:
 	for k in dirty:
-		var c: Dictionary = cells[k]; var type: String = String(k).get_slice(",", 2); c.parts = Mats.model(type); var n: int = c.ids.size(); for q in c.nodes: q.queue_free()
+		var c: Dictionary = cells[k]; var type: String = String(k).get_slice(",", 2); c.parts = Mats.model(type); c.own = c.parts.find_custom(func(p): return p.name == "head" or type == "catapult" and p.name == "arm"); var n: int = c.ids.size(); for q in c.nodes: q.queue_free()
 		c.nodes = []; c.cap = maxi(4, n * 2 if n > 4 else n)
 		for p in c.parts:
 			var mi := Mats.multi(p.mesh, c.cap); add_child(mi); c.nodes.append(mi)
@@ -150,26 +245,27 @@ func flush() -> void:
 	dirty.clear()
 
 func set_active(ids: PackedInt32Array) -> void:
-	var now := {}; for i in ids: now[i] = true
-	for i in now: if not active.has(i): _act(i, 1.0)
-	for i in active: if not now.has(i): _act(i, 0.0)
-	active = now
-func _act(id: int, v: float) -> void:
-	var b: Factory.B = fac.all.get(id); if b == null or not b.data.has("vi"): return
-	for n in cells[b.data.vk].nodes: if b.data.vi < n.multimesh.visible_instance_count: n.multimesh.set_instance_custom_data(b.data.vi, _state(id, v > 0.5))
+	var was := active; active = {}; for i in ids: active[i] = true
+	for i in active: if not was.has(i): _spin(i, true)
+	for i in was: if not active.has(i): _spin(i, false)
+func _act(id: int) -> void:
+	var b := _who(id); if b == null or not b.data.has("vi"): return
+	var c: Dictionary = cells[b.data.vk]; if b.data.vi >= c.cap: return
+	var s := _state(id); for p in c.nodes.size(): c.nodes[p].multimesh.set_instance_custom_data(b.data.vi, s if p != c.own else _own(id))
 
 ## Tells the item view where this belt runs.
 func _place(b: Factory.B) -> void:
 	var c := b.center(); var d := dirv(b.rot); var k := bend(b); var a := -d; if k != 0: a = Vector3(-d.z, 0, d.x) * k
 	var ya := t.height(c.x + a.x, c.y + a.z); var yb := t.height(c.x + d.x, c.y + d.z); var y := (ya + yb) * 0.5; var deck := fac.level_at(b.pos); if not is_nan(deck): y = deck; ya = y; yb = y
-	belt_view.place(b.id, PackedFloat32Array([c.x, y + 0.30, c.y, a.x, ya - y, a.z, d.x, yb - y, d.z, float(b.def.speed) * 10.0, 1.0 if b.kind == "tunnel" else 0.0]))
+	belt_view.place(b.id, PackedFloat32Array([c.x, y + 0.30, c.y, a.x, ya - y, a.z, d.x, yb - y, d.z, float(b.def.speed) * 10.0, {tunnel = 1.0, splitter = 2.0, sorter = 3.0}.get(b.kind, 0.0)]))
 func snapshot(bytes: PackedByteArray) -> void:
 	if fac.nat.belt_count() * 2 != bytes.size(): return
 	if belt_view.stale(): belt_view.order(fac.nat.belt_ids())
 	belt_view.snapshot(bytes)
 func update(dt: float, cam: Vector3) -> void:
-	if not _look_at.is_empty() or not _fresh.is_empty(): _trims(dt)
+	_tick(dt); if not _look_at.is_empty() or not _fresh.is_empty(): _trims(dt)
 	if not dirty.is_empty(): flush()
-	if not young.is_empty(): grow(dt)
-	_lamps(dt, cam)
-	if belt_view.len() > 0: belt_view.draw(dt, cam, Settings.v.belts, item_rids, ITEM_CAP)
+	if not young.is_empty() or not sinking.is_empty(): grow(dt)
+	_guns(dt); _lamps(dt, cam)
+	if belt_view.len() > 0:
+		belt_view.draw(dt, cam, Settings.v.belts, item_rids, ITEM_CAP); var h := belt_view.halts(40); for i in range(0, h.size(), 2): _halt(h[i], h[i + 1] > 0)

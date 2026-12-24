@@ -37,6 +37,7 @@ static func prepare(o: Dictionary) -> void:
 	var s := Net.sim; var n: String = o.shot; Stage.rich(s, 9, not n in ["shack", "home", "inside"])
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
+	if n == "works": Stage.works(s)
 	if n in ["hub", "factory", "dusk", "night", "vista", "bench", "frames"]: Stage.base(s)
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
@@ -60,6 +61,7 @@ static func prepare(o: Dictionary) -> void:
 func start() -> void:
 	if a.shot == "eyes": _eyes(); return
 	if a.shot == "desert": _desert(); return
+	if a.shot == "works": _works(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
 	if a.shot in ["ride", "drum", "drive"]: _play(); return
@@ -123,6 +125,19 @@ func _play() -> void:
 		if DisplayServer.get_name() == "headless": continue
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
 	get_tree().quit()
+## `--shot works`: every kind of machine in two rows at work, `--count` pictures `--step` seconds of clockwork apart. `--near seller,1` goes close to one, `--idle x` leaves them unfed, `--guns x` lets them fire.
+func _works() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = false; cam = p.cam; var ids := PackedInt32Array(); var at := Vector3(0, 0, 60); var from := Vector3(0, 17, 40); cam.fov = 50; var on: Array = []
+	for i in 3: await get_tree().process_frame
+	for b: Factory.B in w.fac.machines: ids.append(b.id); if String(a.get("near", "")).get_slice(",", 0) == b.type: on.append(b)
+	p.pos = w.terrain.at(Vector2(0, 118)); at.y = w.terrain.height(0, 60); if on: var b: Factory.B = on[0]; at = b.data.xf.origin + Vector3.UP * (b.size * 0.9 + 0.4); from = Vector3(1.2, 0.8, 2.0) * (b.size * 1.5 + 0.5) * float(String(a.near + ",1").get_slice(",", 1)); cam.fov = 40
+	cam.look_at_from_position(at + from, at); var n := int(a.get("count", "6")); var step := float(a.get("step", "0.8"))
+	for k in n:
+		w.builds.clock += step if k else 6.0; w.builds.wind += step * 1.3
+		if a.has("guns"): for id in w.builds.guns: var g: Factory.B = w.fac.all[id]; var c := g.center(); if k % 2 == 1: w.builds.clock += 3.0; var m := w.builds.fired(w.terrain.at(c), w.terrain.at(c) + Vector3(9.0 - k * 5.0, 1.0, 20.0)); w.builds.clock += 0.03; w.fx.beam(m, m + Vector3(9.0 - k * 5.0, 0, 20.0), Color(1.0, 0.5, 0.2), 0.03, 0.12)
+		for i in (6 if k == 0 else 2): w.builds.set_active(PackedInt32Array() if a.has("idle") else ids); await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % k)
+	print("SHOT works draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); get_tree().quit()
 func _eyes() -> void:
 	var p := w.player; p.control = false; w.hud.visible = o_hud(); p.pos = w.terrain.at(Vector2(0, 178)); p.yaw = PI; p.body_yaw = PI; p.first_person = true; p._in = 1.0
 	for q in EYES:
@@ -164,7 +179,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "ride", "drum", "desert", "drive"]: t += dt; return
+	if a.shot in ["eyes", "ride", "drum", "desert", "drive", "works"]: t += dt; return
 	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot == "step": return
 	t += dt; frames += 1

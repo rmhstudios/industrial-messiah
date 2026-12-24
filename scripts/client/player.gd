@@ -182,7 +182,7 @@ func plant() -> void:
 	if kneel_t > 0.0: return
 	set_build(""); removing = false; kneel_t = 1.05; _stake = t; Sfx.play("cloth", pos)   # it stands when the hands have pushed it in
 func launch(b: Factory.B) -> void:
-	var d := BuildView.dirv(b.rot); pos = Vector3(b.center().x, b.data.xf.origin.y + 2.4, b.center().y); vel = d * 40.0 + Vector3.UP * 26.0; grounded = false; launched = true; air_from = pos; yaw = atan2(-d.x, -d.z); trauma = 0.8; Net.send("launch"); w.fx.burst("land", pos)
+	var d := BuildView.dirv(b.rot); w.builds.throw(b.center()); pos = Vector3(b.center().x, b.data.xf.origin.y + 2.4, b.center().y); vel = d * 40.0 + Vector3.UP * 26.0; grounded = false; launched = true; air_from = pos; yaw = atan2(-d.x, -d.z); trauma = 0.8; Net.send("launch"); w.fx.burst("land", pos)
 
 func wish() -> Vector3:
 	var m := Pad.move() if control else Vector2.ZERO; var x := float(key(KEY_D)) - float(key(KEY_A)) + m.x; var z := float(key(KEY_S)) - float(key(KEY_W)) + m.y; var v := Vector3(x, 0, z).rotated(Vector3.UP, yaw); return v.limit_length(1.0) if v.length() > 0.1 else Vector3.ZERO

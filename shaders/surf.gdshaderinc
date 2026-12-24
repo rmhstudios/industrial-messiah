@@ -26,14 +26,15 @@ uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 global uniform float dark;
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float glow_power = 0.0;
-uniform int anim = 0;           // 1 spin Y, 2 spin Z, 3 piston Y, 4 swing X, 5 slow sweep Y
-uniform bool chevrons = false;   // a running belt. anim 6 straight, 7 and 8 bends; INSTANCE_CUSTOM.y is its speed
-uniform float hurt = 0.0;
+uniform int anim = 0;           // what moves, see ANIM in mats.gd and clockwork() below
+uniform bool chevrons = false;   // a running belt. anim 6 straight, 7 and 8 bends
 global uniform vec4 sand_color;
 global uniform float storm;
 global uniform float beat;       // of every drumstake, 1 is the blow
 varying vec4 baked;   // sky seen, worn edge, hollow
-varying vec3 op; varying vec3 on; varying float act; varying flat float run;
+global uniform vec4 gears;       // seconds of the clockwork, how far the wind has turned, where the sun stands, how far panels lean to it. BuildView sets it
+varying vec3 op; varying vec3 on; varying flat vec3 run;   // of a belt: metres gone, metres a second now, and at full speed
+varying flat float lamp; varying flat float harm;   // how bright its lights are, how broken it is
 varying flat vec3 shift;   // no two machines wear the same stains
 varying flat vec3 bx; varying flat vec3 by; varying flat vec3 bz;
 #ifdef FIGURE
@@ -58,8 +59,64 @@ const vec3 HOUSE[6] = vec3[](vec3(.60,.24,.05), vec3(.20,.012,.012), vec3(.02,.0
 mat2 rot2(float a) { float s = sin(a), c = cos(a); return mat2(vec2(c, s), vec2(-s, c)); }
 float hash1(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 
+#ifndef FIGURE
+// Everything a building does is worked out here from four numbers that change only when it starts, stops, aims or is hit:
+// INSTANCE_CUSTOM.x how far its gears had turned, y how fast they turned then and are to turn (two numbers up to 250), z what it is
+// (1 a thing, 2 a machine, 3 one without power, plus 8 times its damage, plus 4096 for a belt and its speed), w when that was.
+// So a machine runs up and down in its own time, nothing jumps, and it costs the processor nothing per frame. See BuildView._gear.
+const float LAG = 0.9, T60 = 0.10471976;   // whole multiples of T60 come round every minute, so the clock may be wound back
+float ease5(float a, float b, float x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * x * (x * (x * 6.0 - 15.0) + 10.0); }
+mat3 about_x(float a) { float s = sin(a), c = cos(a); return mat3(vec3(1, 0, 0), vec3(0, c, s), vec3(0, -s, c)); }
+mat3 about_y(float a) { float s = sin(a), c = cos(a); return mat3(vec3(c, 0, -s), vec3(0, 1, 0), vec3(s, 0, c)); }
+mat3 about_z(float a) { float s = sin(a), c = cos(a); return mat3(vec3(c, s, 0), vec3(-s, c, 0), vec3(0, 0, 1)); }
+// Looks one way, waits, turns, looks another way. -1 to 1.
+float look(float t, float seed, float hold) { float k = t / hold + seed * 37.0, i = floor(k); vec2 h = fract(sin(vec2(i, i + 1.0) * 12.9898 + seed * 78.233) * 43758.5453) * 2.0 - 1.0; return mix(h.x, h.y, ease5(0.0, 0.32, k - i)); }
+const float TL = 1.45, TR = 0.56;   // half the length of a harvester's track between its end wheels, and their radius with the plates on. tools/blender/models.py
+vec4 tread(float s) {   // a point of the track: ahead, up, and how far the plate there has turned over
+	float l = 2.0 * TL, a = PI * TR; s = mod(s, 2.0 * (l + a)); if (s < l) return vec4(TL - s, -TR, 0.0, 0.0); s -= l; if (s < a) { float q = s / TR; return vec4(-TL - TR * sin(q), -TR * cos(q), q, 0.0); }
+	s -= a; if (s < l) return vec4(s - TL, TR, PI, 0.0); float q = (s - l) / TR; return vec4(TL + TR * sin(q), TR * cos(q), PI + q, 0.0);
+}
+// -> how the point is turned, about `from`, which ends up at `to`.
+mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float work, float act, out vec3 from, out vec3 to) {
+	from = vec3(0.0); to = from; float since = max(gears.x - c.w, 0.0);
+	switch (anim) {
+		case 1: return about_y(work * T60 * 57.0);   // a fan
+		case 2: return about_z(gears.y * floor(17.0 + seed * 7.0) / 20.0);   // blades in the wind
+		case 3: to.y = (beat < 0.86 ? smoothstep(0.02, 0.80, beat) : 1.0 - pow((beat - 0.86) / 0.14, 2.0)) * 0.92 * act; break;
+		case 4: {   // an arm at the bench: swings over, dips, works, comes up
+			float k = work / 5.0, i = floor(k), f = k - i, side = mod(i, 2.0) * 2.0 - 1.0, down = 0.44 * (ease5(0.33, 0.45, f) - ease5(0.72, 0.88, f)) - 0.07 * (ease5(0.24, 0.32, f) - ease5(0.32, 0.38, f)) - 0.05 * (ease5(0.82, 0.88, f) - ease5(0.88, 1.0, f));
+			down += 0.012 * sin(work * T60 * 360.0) * act * step(0.45, f) * step(f, 0.72); return about_y(mix(side, -side, ease5(0.02, 0.30, f)) * 0.50) * about_x(-down); }
+		case 5: return about_y(look(gears.x, seed, 16.0) * 1.4);
+		case 16: return about_y(look(gears.x, seed, 6.4) * 2.2);
+		case 11: case 12: {   // a drill: bites its way down, is pulled up, starts over
+			float f = fract(work / 12.0), deep = ease5(0.0, 0.70, f) - ease5(0.74, 0.94, f); to = vec3(sin(work * 31.0), 0.0, cos(work * 27.0)) * 0.006 * act * deep; to.y = -deep * (anim == 11 ? 0.24 : 0.55); return about_y(work * T60 * 38.0); }
+		case 13: case 18: {   // a gun: x from where, y to where it turns, w since when, z when it fired
+			float t = max(gears.x - c.z, 0.0), kick = anim == 13 ? 0.16 * smoothstep(0.0, 0.025, t) * exp(-t * 7.0) : 0.42 * smoothstep(0.0, 0.04, t) * exp(-t * 1.8); mat3 m = about_y(mix(c.x, c.y, ease5(0.0, 1.3, since))); to = m * vec3(0.0, 0.0, kick); return m * about_x(kick * (anim == 13 ? 0.22 : 0.10)); }
+		case 14: { float a = 0.4189; vec2 d = normalize(sun.xz + 1e-5); float q = gears.w, s_ = sin(q), k = 1.0 - cos(q); vec3 x = vec3(d.y, 0.0, -d.x);   // leans to the sun
+			mat3 lean = mat3(vec3(1.0 - k * x.z * x.z, x.z * s_, k * x.x * x.z), vec3(-x.z * s_, cos(q), x.x * s_), vec3(k * x.x * x.z, -x.x * s_, 1.0 - k * x.x * x.x)); return lean * about_x(-a); }
+		case 15: { float f = fract(work / 20.0); to.y = 5.55 * (ease5(0.12, 0.42, f) - ease5(0.58, 0.88, f)); to.x = 0.006 * sin(work * 23.0) * act * step(0.12, f) * step(f, 0.88); break; }   // the pod on its rails
+		case 17: { float up = smoothstep(0.0, 0.10, since) - ease5(1.3, 5.5, since); return about_x(1.15 * up + 0.16 * exp(-since * 4.0) * sin(since * 26.0) * smoothstep(0.06, 0.14, since)); }   // the throwing arm: up at once, wound down slowly
+		case 10: {   // a track unit: c.x metres run
+			if (uv.x > 0.5) break;   // its frame
+			vec2 q = vec2(-v.z, v.y), n = vec2(q.x - clamp(q.x, -TL, TL), q.y); float far = length(n) - TR;
+			if (far > -0.105) {
+				float s = abs(q.x) <= TL ? (q.y < 0.0 ? TL - q.x : 2.0 * TL + PI * TR + q.x + TL) : (q.x < 0.0 ? 2.0 * TL + TR * acos(clamp(-n.y / length(n), -1.0, 1.0)) : 4.0 * TL + PI * TR + TR * acos(clamp(n.y / length(n), -1.0, 1.0)));
+				vec4 a = tread(s), b = tread(s + c.x); from = vec3(v.x, a.y, -a.x); to = vec3(v.x, b.y, -b.x); return about_x(-(b.z - a.z));
+			}
+			vec3 hub = abs(q.x) > 1.165 ? vec3(sign(q.x) * TL, 0.0, 0.50) : vec3(-0.885 + floor((q.x + 1.17) / 0.585) * 0.59, -0.22, 0.32);
+			from = vec3(v.x, hub.y, -hub.x); to = from; return about_x(-c.x / hub.z); }
+		case 9: {   // small moving parts of a hull: uv.x what it does, the rest where it turns
+			int k = int(uv.x + 0.5); if (k == 0) break; from = vec3(uv.y, uv2.x, uv2.y); to = from; float w = work * T60 * 19.0;
+			if (k == 1) return about_x(-w); if (k == 2) return about_z(w); if (k == 3) return about_y(work * T60 * 57.0); if (k == 8) return about_y(work * T60 * 9.0);
+			if (k == 4) to.y += 0.13 * sin(w); else if (k == 5) to.y -= 0.13 * sin(w); else if (k == 6) return about_x(0.17 * sin(w)); else if (k == 7) return about_x(0.34 * sin(work * T60 * 7.0 - from.y * 1.1) * (0.35 + 0.65 * act)); else if (k == 10) to.z += 0.20 * (ease5(0.0, 0.12, fract(work / 4.0)) - ease5(0.3, 0.8, fract(work / 4.0)));
+			break; }
+	}
+	return mat3(1.0);
+}
+#endif
+
 void vertex() {
-	act = INSTANCE_CUSTOM.x; run = INSTANCE_CUSTOM.y * 10.0; baked = COLOR; shift = vec3(0.0);
+	baked = COLOR; shift = vec3(0.0); lamp = 1.0; harm = 0.0; run = vec3(0.0);
 #ifdef FIGURE
 	who = INSTANCE_CUSTOM; int code = int(who.y + 0.5); int row = int(who.x + 0.5), slot = code >> 3; who.y = float(code & 7);
 	int k = int(UV.x * 256.0); int j = min(k >> 4, 15) * 3, o = min(k & 15, 15) * 3; float m = UV.y;   // two joints and the share of the second
@@ -84,16 +141,24 @@ void vertex() {
 	if (skull && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * nape).xyz) < 0.50) { VERTEX = nape.xyz; }   // you do not see your own head. Your shadow keeps it
 	}
 #else
-	op = VERTEX; on = NORMAL; shift = fract(float(INSTANCE_ID) * vec3(0.6180, 0.7549, 0.5698)); mat3 r = mat3(1.0); float t = TIME * act + float(INSTANCE_ID) * 1.7;
-	if (anim == 1) { r = mat3(vec3(cos(t * 4.0), 0, -sin(t * 4.0)), vec3(0, 1, 0), vec3(sin(t * 4.0), 0, cos(t * 4.0))); }
-	else if (anim == 2) { float w = TIME * (1.1 + storm * 2.5) + float(INSTANCE_ID) * 1.7; r = mat3(vec3(cos(w), sin(w), 0), vec3(-sin(w), cos(w), 0), vec3(0, 0, 1)); }
-	else if (anim == 3) { VERTEX.y += (beat < 0.86 ? smoothstep(0.02, 0.80, beat) : 1.0 - pow((beat - 0.86) / 0.14, 2.0)) * 0.92 * act; }
-	else if (anim == 4) { float w = sin(t * 2.6) * 0.5 * act; r = mat3(vec3(1, 0, 0), vec3(0, cos(w), sin(w)), vec3(0, -sin(w), cos(w))); }
-	else if (anim == 5) { float w = sin(TIME * 0.35 + float(INSTANCE_ID)) * 1.4; r = mat3(vec3(cos(w), 0, -sin(w)), vec3(0, 1, 0), vec3(sin(w), 0, cos(w))); }
+	vec4 c = INSTANCE_CUSTOM; op = VERTEX; on = NORMAL; float seed = fract(float(INSTANCE_ID) * 0.6180), work = 0.0, act = 0.0; bool gun = anim == 13 || anim == 18, own = gun || anim == 10 || anim == 17;
+	if (!own && c.z > 0.5) {
+		vec2 at = floor(MODEL_MATRIX[3].xz * 2.0 + 0.5); seed = fract(sin(dot(at, vec2(12.9898, 78.233))) * 437.5453);   // by place: another one's removal must not change it
+		float since = max(gears.x - c.w, 0.0), v0 = floor(c.y / 256.0) / 250.0, v1 = mod(c.y, 256.0) / 250.0, lag = c.z >= 4096.0 ? 0.10 : LAG, e = exp(-since / lag); act = mix(v1, v0, e); work = c.x + v1 * since + (v0 - v1) * lag * (1.0 - e);
+		if (c.z >= 4096.0) { run = vec3(mod(work * (c.z - 4096.0), 2.0), act * (c.z - 4096.0), c.z - 4096.0); }
+		else {
+			float what = mod(c.z, 8.0); harm = floor(c.z / 8.0) / 15.0;
+			if (what > 1.5) {   // at work: lit. Waiting for something: its lamps breathe. No power: dark, one flickers now and then
+				float rest = what > 2.5 ? 0.02 + 0.5 * step(0.97, fract(sin(floor(gears.x * 9.0 + seed * 90.0) * 12.9898) * 437.5453)) : 0.05 + 0.60 * pow(0.5 + 0.5 * sin(gears.x * 1.9 + seed * 6.28), 3.0); lamp = mix(rest, 1.0 + 0.10 * sin(work * 9.0) * sin(work * 5.3), act);
+				if (anim == 0 || anim == 9) VERTEX.xz += vec2(sin(work * 19.0), cos(work * 23.0)) * 0.0010 * act * max(op.y, 0.0);   // it shakes a little on its footing
+			}
+		}
+	}
+	shift = fract(seed * vec3(1.0, 7.549, 15.698)); vec3 from, to; mat3 r = clockwork(c, VERTEX, UV, UV2, (gears.z > 9.0 ? vec3(0.0) : vec3(sin(gears.z), 0.0, cos(gears.z))) * mat3(MODEL_MATRIX), seed, work, act, from, to);
 	if (COLOR.a < 0.99 && !IN_SHADOW_PASS) {   // a rail or cable, alpha is ten times its radius: never thinner than a pixel, or it breaks into dashes
 		float wide = COLOR.a * 0.1, dist = length((VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz), need = 1.25 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); VERTEX += NORMAL * max(0.0, min(need, wide * 6.0) - wide);
 	}
-	VERTEX = r * VERTEX; NORMAL = r * NORMAL; mat3 mm = mat3(MODEL_MATRIX) * r; bx = normalize(mm[0]); by = normalize(mm[1]); bz = normalize(mm[2]);
+	VERTEX = to + r * (VERTEX - from); NORMAL = r * NORMAL; mat3 mm = mat3(MODEL_MATRIX) * r; bx = normalize(mm[0]); by = normalize(mm[1]); bz = normalize(mm[2]);
 #endif
 }
 
@@ -138,7 +203,8 @@ void fragment() {
 	c *= mix(1.0, d.r * 2.0, detail);
 	if (chevrons) {
 		float side = op.x, along = -op.z; if (anim >= 7) { float s = anim == 8 ? 1.0 : -1.0; vec2 q = op.xz - vec2(s, -1.0); along = atan(-s * q.x, q.y) * 1.2732; side = length(q) - 1.0; }
-		float f = along - TIME * run, k = fract(f + abs(side) * 0.62), aa = fwidth(along) + 0.01; float mark = (smoothstep(0.0, aa, k) - smoothstep(0.24, 0.24 + aa, k)) * (1.0 - smoothstep(0.50, 0.53, abs(side)));
+		// marks one metre apart, on the fastest one two, or they would seem to run backwards. What moves far in a frame is smeared
+		float wide = run.z > 15.0 ? 2.0 : 1.0, f = (along - run.x) / wide, k = fract(f + abs(side) * 0.62 / wide), aa = fwidth(along) + 0.01 + run.y / 60.0 / wide; float mark = (smoothstep(0.0, aa, k) - smoothstep(0.24, 0.24 + aa, k)) * (1.0 - smoothstep(0.50, 0.53, abs(side)));
 		float rib = abs(fract(f * 8.0) - 0.5) * 2.0; c *= 0.8 + 0.35 * rib * clamp(1.0 - aa * 6.0, 0.0, 1.0); c = mix(c, vec3(0.62, 0.40, 0.12), mark * (0.62 + 0.5 * (d.r - 0.5)) * w.y);
 	}
 	// shade and wear are baked per corner of the mesh, far apart. The curve pulls the dark back to the joint it
@@ -164,12 +230,15 @@ void fragment() {
 		float drip = smoothstep(0.50, 0.74, run1 * 0.62 + run2 * 0.45 + pit * 0.22) * steep; c = mix(c, vec3(0.115, 0.042, 0.016), drip * grime * 0.75); c = mix(c, c * vec3(0.62, 0.56, 0.48), smoothstep(0.42, 0.66, blot) * grime * 0.7);
 		c *= mix(1.0, mix(0.42, 1.0, smoothstep(1.5, 7.5, op.y + (blot - 0.5) * 4.0)), grime); c = mix(c, vec3(0.03, 0.022, 0.016), pit * grime * 0.55); ro = mix(ro, 0.55, drip * grime * 0.5);
 	}
+	if (harm > 0.0) {   // soot and bare rust spread over what is badly hit
+		vec2 hu = (op.xz + op.y * vec2(0.7, 0.9)) * 0.16 + shift.xz; float hk = textureGrad(noise_t, hu, dFdx(hu), dFdy(hu)).r * 0.75 + d.r * 0.25, hm = smoothstep(0.66, 0.50, hk + (1.0 - harm) * 0.45); c = mix(c, vec3(0.022, 0.018, 0.015) + c * 0.10, hm * 0.88); ro = mix(ro, 0.92, hm); me *= 1.0 - hm;
+	}
 	vec3 nn = normalize(n + g * bump); vec3 wn = normalize(bx * nn.x + by * nn.y + bz * nn.z);
 	float up = wn.y + (d.r - 0.5) * 0.9; float ds = smoothstep(0.42, 0.98, up) * dust; ds = max(ds, dust * settle * 0.50 * exp(-max(op.y, 0.0) * 1.9) * smoothstep(0.35, 0.65, d.r + 0.12));
 	ds = max(ds, dust * pit * 0.55 * smoothstep(0.30, 0.70, d.r + 0.2)); ds *= mix(0.55, 1.0, seen); ds = clamp(ds, 0.0, 0.92); c = mix(c, sand_color.rgb * (0.75 + d.r * 0.5), ds);
 	ALBEDO = c; ROUGHNESS = clamp(mix(ro * mix(1.0, d.a * 1.35, detail * 0.8), 0.95, ds), 0.05, 1.0); METALLIC = me * (1.0 - ds); SPECULAR = 0.4; AO = seen; AO_LIGHT_AFFECT = 0.25;
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); if (!FRONT_FACING) { NORMAL = -NORMAL; }
-	EMISSION = glow * glow_power * (1.0 + dark * 1.8); if (through > 0.0) { BACKLIGHT = c * through; }
+	EMISSION = glow * glow_power * lamp * (1.0 + dark * 1.8); if (through > 0.0) { BACKLIGHT = c * through; }
 #ifdef FIGURE
 	EMISSION += vec3(1.0, 0.35, 0.15) * who.z * 1.6;
 	if (soft) { BACKLIGHT = c * 0.30; }

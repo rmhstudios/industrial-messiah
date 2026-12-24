@@ -71,7 +71,7 @@ func opening() -> bool:
 	# fight
 	p.weapon = 1; var e := s.spawn("enemy", p.p2() + Vector2(2, 0), "raider"); e.house = 0; done = await until(duel.bind(e), 25.0); ok = step("sword fight: raider hp %.0f, mine %.0f" % [e.hp, w.my_stat()[2]], e.hp <= 0) and ok
 	# save and load round trip
-	var d := s.to_save(); var s2 := Sim.from_save(bytes_to_var(var_to_bytes(d))); ok = step("save round trip", s2.fac.save() == s.fac.save() and s2.storage == s.storage and absf(s2.spice.extracted - s.spice.extracted) < 1.0) and ok; return ok
+	var d := s.to_save(); var s2 := Sim.from_save(bytes_to_var(var_to_bytes(d))); ok = step("save round trip", s2.fac.save() == s.fac.save() and s2.storage == d.storage and absf(s2.spice.extracted - s.spice.extracted) < 1.0) and ok; return ok
 
 func duel(e: Sim.Ent) -> bool:
 	var p := w.player; var q: Vector2 = e.pos - p.p2(); p.yaw = atan2(-q.x, -q.y)

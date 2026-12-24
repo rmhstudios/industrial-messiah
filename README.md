@@ -34,13 +34,19 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 ### With friends
 
-*New expedition*, switch on *Let others join*. People on your network see you under *Join a crew*. Over the internet, forward UDP 24545 or switch on UPnP and share your address. For an always-on world:
+*New expedition*, switch on *Let others join*. People on your network see you under *Join a crew*. Over the internet, forward UDP 24545 or switch on UPnP and share your address.
 
 In a running expedition, *Invite friends* in the pause menu shows the address. With Discord open, friends can join from your status.
+
+For an always-on world:
 
 ```bash
 ./IndustrialMessiah.x86_64 --headless -- --server x --port 24545 --crew 1 --name "Our Erg"
 ```
+
+Started again with the same name, it goes on with the same world. `--fresh` starts a new one.
+
+Every expedition keeps earlier copies of itself: *Load*, *Earlier*.
 
 ## Develop
 

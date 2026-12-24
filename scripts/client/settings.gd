@@ -57,9 +57,9 @@ var temp := false       ## when true nothing is written to disk (screenshots, tr
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for k in DEFS: v[k] = DEFS[k][3]
-	var c := ConfigFile.new()
-	if c.load(PATH) == OK:
-		for k in DEFS: v[k] = c.get_value("options", k, v[k])
+	var c := ConfigFile.new(); _good = _read(c, PATH)
+	if _good or _read(c, PATH + ".bak"):
+		for k in DEFS: var x = c.get_value("options", k, v[k]); if typeof(x) == typeof(v[k]) or (x is float and v[k] is int) or (x is int and v[k] is float): v[k] = x
 		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {})
 		for k in profile: profile[k] = c.get_value("me", k, profile[k])
 	else:
@@ -72,8 +72,13 @@ func _write() -> void:
 	_save_in = -1.0; if temp: return
 	var c := ConfigFile.new(); for k in v: c.set_value("options", k, v[k])
 	c.set_value("options", "preset", preset); c.set_value("me", "achievements", achievements); for k in profile: c.set_value("me", k, profile[k])
-	c.save(PATH)
-func _exit_tree() -> void: if _save_in >= 0.0: _write()
+	_disk.put(ProjectSettings.globalize_path(PATH), c.encode_to_text().to_utf8_buffer(), _good); _good = true
+func _exit_tree() -> void:
+	if _save_in >= 0.0: _write()
+	_disk.finish()
+## Achievements live here too, so it is written with the same care as a save and has a copy.
+var _disk := NativeSaves.new(); var _good := false
+static func _read(c: ConfigFile, p: String) -> bool: c.clear(); return FileAccess.file_exists(p) and c.load(p) == OK and c.has_section("me") and c.has_section("options")
 var _save_in := -1.0; var _apply_in := -1.0; var _mode := 0
 ## Dragging a slider calls this many times a second. Sound follows at once, graphics once the hand rests.
 func put(k: String, val) -> void:

@@ -46,7 +46,7 @@ Movement never shares a channel with reliable messages: a lost request would hol
 
 **Discovery**: the host broadcasts on UDP 24546 every 2 seconds. **UPnP** is optional and off by default.
 
-**Saves** are `user://saves/NAME.sav`: a magic number, a size and a zstd block of `Sim.to_save()`. They are written to a temporary file and renamed, so a crash cannot leave half a save. Autosave is every 3 minutes and on exit.
+**Saves** belong to the host. See `docs/ARCHITECTURE.md`, "Saves".
 
 ## Testing
 

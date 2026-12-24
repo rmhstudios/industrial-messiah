@@ -14,6 +14,7 @@ tests/opening.sh [seed]        # a bot plays the opening through the real client
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world
 tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
 tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them
+tests/saves.sh                 # kills a server while it writes, fills its disk, takes files away. No world may be lost
 tests/discord.sh               # two real games and a stand-in for the Discord app
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
 ```
@@ -26,7 +27,8 @@ Look at a screenshot after any visual change. Do not judge a shader or model fro
 |---|---|
 | `scripts/data.gd` | Every number and name in the game: items, recipes, buildings, tech, ranks, houses, achievements. Start here |
 | `scripts/sim/` | The rules. No nodes, no rendering, no input. Runs on the server |
-| `scripts/net.gd` | Transport, saves, LAN discovery, invitations |
+| `scripts/net.gd` | Transport, LAN discovery, invitations |
+| `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files |
 | `native/src/` | Rust: terrain, spice, factory, belts, sand, figures |

@@ -42,6 +42,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error }
 
+  native-test:
+    name: Test (rust)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd native && cargo test --locked
+
   native-windows:
     name: Rust core (${{ matrix.name }})
     strategy: { matrix: { include: [{ name: windows, os: windows-latest, lib: messiah_native.dll }] } }
@@ -61,7 +68,7 @@ jobs:
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
-      matrix: { suite: [check, unit, balance, opening, net, feel, frames, discord] }
+      matrix: { suite: [check, unit, balance, opening, net, feel, frames, discord, saves] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -170,7 +177,7 @@ jobs:
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    needs: [test, smoke, smoke-macos]
+    needs: [test, native-test, smoke, smoke-macos]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:

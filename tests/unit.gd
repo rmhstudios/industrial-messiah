@@ -181,6 +181,27 @@ func test_sand() -> void:
 	ok(same, "borders repeat the neighbour"); ok(low < 100, "the print is there: %d" % low); for i in 400: for k in s.step(1.0, 0.25, 99): s.bytes(k, 0.6)
 	ok(s.step(0.016, 0.006, 99).is_empty(), "wind fills it in for good"); s.stamp(seam.x, seam.y, 0.0, 0.5, 0.5, 0.2, 0.05); s.recenter(500.0, 500.0); ok(s.step(0.016, 0.006, 1).size() == 4, "a jump clears every old print at once")
 
+## Saves survive what can happen to files: damage, loss, a full disk, a second game, another version.
+func test_saves() -> void:
+	Saves.dir = "user://test_saves_%d/" % OS.get_process_id(); var w := Saves.new(); var s := sim(); s.credits = 1.0; var n := "A"; var put := func(c: float) -> String: s.credits = c; w.start(s, n); return w.finish()
+	var age := func(f: String, sec: int) -> void: OS.execute("python3", ["-c", "import os,sys;t=os.stat(sys.argv[1]).st_mtime-int(sys.argv[2]);os.utime(sys.argv[1],(t,t))", ProjectSettings.globalize_path(f), str(sec)])
+	var hurt := func(f: String) -> void: var b := FileAccess.get_file_as_bytes(f); b[b.size() / 2] ^= 1; var o := FileAccess.open(f, FileAccess.WRITE); o.store_buffer(b); o.close()
+	var got := func(copy := "") -> float: var r := Saves.open(n, copy); return r.sim.credits if r.has("sim") else -1.0
+	ok(put.call(1.0) == "" and got.call() == 1.0, "written and read"); age.call(Saves.file(n), 900); ok(put.call(2.0) == "" and Saves.copies(n).size() == 1 and got.call() == 2.0, "the one before is kept")
+	age.call(Saves.file(n), 300); put.call(2.4); put.call(2.6); put.call(3.0); ok(Saves.copies(n).size() == 3, "saving twice in a row does not push copies out"); var c: Array = Saves.copies(n); ok(got.call(c[-1].file) == 1.0, "an earlier one can be chosen")
+	ok(Saves.copies(n).size() == 4 and Saves.copies(n).any(func(q): return got.call(q.file) == 3.0), "choosing an earlier one keeps the last one")
+	age.call(Saves.file(n), -5); hurt.call(Saves.file(n)); var r := Saves.open(n); ok(r.has("sim") and r.sim.credits >= 2.4 and r.note.contains("damaged"), "falls back to the newest good one"); ok(FileAccess.file_exists(Saves.file(n)), "looking does not remove anything")
+	put.call(4.0); ok(got.call() == 4.0 and Array(DirAccess.get_files_at(Saves.shelf(n))).any(func(f): return f.contains("-damaged")), "the damaged one is set aside")
+	DirAccess.remove_absolute(Saves.file(n)); r = Saves.open(n); ok(r.has("sim") and r.note.contains("missing") and Saves.list().size() == 1, "a lost file is listed and opened from its copy")
+	var d := s.to_save(); var raw := var_to_bytes(d); var f := FileAccess.open(Saves.file("B"), FileAccess.WRITE); f.store_32(0x494D5331); f.store_32(raw.size()); f.store_buffer(raw.compress(FileAccess.COMPRESSION_ZSTD)); f.close()
+	r = Saves.open("B"); ok(r.has("sim") and Saves.copies("B").size() == 1, "a save from 0.2.0 opens, and stays as it was beside the new one")
+	d.format = 99; raw = var_to_bytes(d); NativeSaves.new().start(ProjectSettings.globalize_path(Saves.file("C")), ProjectSettings.globalize_path(Saves.shelf("C")), raw.size(), PackedByteArray(), raw.compress(FileAccess.COMPRESSION_ZSTD), 0); ok(Saves.open("C").get("error", "").contains("newer"), "one from the future is left alone")
+	d.format = 2; d.erase("claims"); ok(not Sim.sound(d) and not Sim.sound(null) and not Sim.sound([]), "half a world is refused")
+	ok(Saves.open("nothing").get("error", "").contains("missing"), "none at all"); var v := Saves.new(); ok(w.fresh("B") == "B 2" and v.fresh("B") == "B 3" and not v.claim("B 2"), "new names never meet an old save or another game")
+	w.release(); ok(v.claim("B 2"), "free again"); ok(w.fresh("a/b:c?. ") != "" and w.fresh("") == "Expedition", "odd names")
+	f = FileAccess.open(Saves.dir + "backups/D", FileAccess.WRITE); f.close(); f = FileAccess.open(Saves.dir + "wall", FileAccess.WRITE); f.close(); var old := Saves.dir; Saves.dir += "wall/"; ok(put.call(5.0) != "", "a place that cannot be written says so"); Saves.dir = old
+	s.join(2, "Ada").pack = {gear = 7}; ok(s.to_save().storage.gear == s.storage.gear + 7, "what people carry is not lost")
+	w.release(); v.release(); OS.execute("rm", ["-r", ProjectSettings.globalize_path(Saves.dir)])
 func test_save() -> void:
 	var s := sim(); s.credits = 1234; s.fac.add("smelter", Vector2i(10, 10), 0).inv = {ore_fe = 4}; s.extract(Data.erg_center(0), 50, 20); s.spawn("harvester", Vector2(5, 60)); run(s, 5)
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var t := Sim.from_save(d)

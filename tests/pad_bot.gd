@@ -123,7 +123,7 @@ func stations() -> void:
 		var saw := "%s, on the client %s, at %s, station %s %s" % [w.player.target.get("text", "nothing"), w.fac.at(b.pos) != null, w.player.p2(), b.center(), b.rot]
 		await press("x"); await wait(0.4); if hud.win == null: check("sees " + saw, false)
 		check("X opens the %s: %s" % [type, hud.tab], hud.win != null and hud.tab == {study = "research"}.get(type, type) and Pad.at != null)
-		if type == "garage": var n := s.count_ents("harvester"); await offer(); await press("a"); await wait(0.6); check("A buys a harvester", s.count_ents("harvester") == n + 1)
+		if type == "garage": var n := s.count_ents("harvester"); await offer(); await press("a"); await wait(0.6); check("A buys a harvester", s.count_ents("harvester") == n + 1); await wait(1.8); check("the gate is open: %.2f" % w.fac.at(b.pos).data.get("life", 0.0), w.fac.at(b.pos).data.get("life", 0.0) > 0.9)
 		if type == "workshop": await offer("Make"); await press("a"); await wait(0.6); check("A makes a blade", w.has_gear("blade2")); check("highlight stays in the rebuilt window", Pad.at != null and Pad.root().is_ancestor_of(Pad.at))
 		await press("b"); await wait(0.2); check("B closes the " + type, hud.win == null)
 	# away from everything a card sets the goal instead, and the shack has a hand press

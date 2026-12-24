@@ -1,0 +1,12 @@
+name: Mac probe
+on: { push: { branches: ['claude/metal-rt'] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sw_vers; sysctl -n machdep.cpu.brand_string; swiftc -O tools/probe/rt.swift -o rt && ./rt
+      - run: MTL_FORCE_RAYTRACING=1 ./rt | tail -4

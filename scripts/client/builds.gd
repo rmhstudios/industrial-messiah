@@ -101,7 +101,7 @@ func _halt(id: int, on: bool) -> void:
 func _tick(dt: float) -> void:
 	var w := get_parent() as World; var storm := 0.0
 	if w:
-		storm = w.sky.storm; var s: float = w.st.get("sat", 1.0); if absf(s - sat) > 0.04 or (s >= 1.0) != (sat >= 1.0): sat = s; for id in active: turn[id] = true
+		storm = w.sky.storm; var s: float = w.st.get("sat", 1.0); if absf(s - sat) > 0.04: sat = s; for id in active: turn[id] = true
 		var d := w.sky.sun_dir(); var up := smoothstep(0.02, 0.25, d.y); var k := 1.0 - exp(-dt * 0.4); _tilt = lerpf(_tilt, 0.4189 * up * clampf(1.6 - d.y, 0.0, 1.0), k); if up > 0.0: _az = lerp_angle(_az, atan2(d.x, d.z), k)
 	if not turn.is_empty(): var n := 12; for id: int in turn.keys(): turn.erase(id); _spin(id, active.has(id)); n -= 1; if n == 0: break
 	clock += dt; wind = fposmod(wind + dt * (1.1 + storm * 2.5), TAU * 20.0)
@@ -133,14 +133,15 @@ func _aim(id: int) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null or not b.data.has("vk"): return
 	var c: Dictionary = cells[b.data.vk]; var i: int = c.get("own", -1); if i >= 0 and i < c.nodes.size() and b.data.vi < c.cap: c.nodes[i].multimesh.set_instance_custom_data(b.data.vi, _own(id))
 static func _turned(g: Dictionary, t: float) -> float: var x := clampf((t - g.since) / 1.3, 0.0, 1.0); return lerpf(g.from, g.to, x * x * x * (x * (x * 6.0 - 15.0) + 10.0))
-func _guns(dt: float) -> void:
+func _guns(dt: float, cam: Vector3) -> void:
 	if guns.is_empty(): return
 	_scan -= dt; if _scan <= 0.0:
-		_scan = 0.15; _prey = []; var w := get_parent() as World; if w and sat > 0.15: for e in w.ents.view.values(): if e.kind == "enemy" or e.kind == "worm" and e.state in ["circle", "emerge"]: _prey.append(e)
+		_scan = 0.2; _prey = []; var w := get_parent() as World; if w and sat > 0.15: for e in w.ents.view.values(): if e.kind == "enemy" or e.kind == "worm" and e.state in ["circle", "emerge"]: _prey.append([e, e.pos, e.kind])
 		for id: int in guns.keys():
 			var b: Factory.B = fac.all.get(id); if b == null: guns.erase(id); continue
 			var g: Dictionary = guns[id]; g.prey = null; if _prey.is_empty(): continue
-			var o := b.center(); var near: float = b.def.range * 1.25; var kind := "worm" if b.kind == "harpoon" else "enemy"; for e in _prey: if e.kind == kind: var d: float = o.distance_to(e.pos); if d < near: near = d; g.prey = e
+			if b.data.has("xf") and (b.data.xf as Transform3D).origin.distance_squared_to(cam) > 40000.0: continue   # nobody sees it turn
+			var o := b.center(); var near: float = pow(b.def.range * 1.25, 2.0); var kind := "worm" if g.big else "enemy"; for q in _prey: if q[2] == kind: var d: float = o.distance_squared_to(q[1]); if d < near: near = d; g.prey = q[0]
 	for id: int in guns:
 		var g: Dictionary = guns[id]; var big: bool = g.big
 		if g.prey != null:
@@ -305,6 +306,6 @@ func update(dt: float, cam: Vector3) -> void:
 	_tick(dt); if not _look_at.is_empty() or not _fresh.is_empty(): _trims(dt)
 	if not dirty.is_empty(): flush()
 	if not young.is_empty() or not sinking.is_empty(): grow(dt)
-	_guns(dt); _doors(dt, cam); _lamps(dt, cam); _plumes(dt, cam)
+	_guns(dt, cam); _doors(dt, cam); _lamps(dt, cam); _plumes(dt, cam)
 	if belt_view.len() > 0:
 		belt_view.draw(dt, cam, Settings.v.belts, item_rids, ITEM_CAP); var h := belt_view.halts(12); for i in range(0, h.size(), 2): _halt(h[i], h[i + 1] > 0)

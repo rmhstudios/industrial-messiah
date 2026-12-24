@@ -479,16 +479,23 @@ def bed(M):
     M.box('dark', (.72,-.66,0), (.34,.40,.46), bevel=.03); M.ball('glow', (.72,-.66,.55), .07); M.cyl('copper', (.72,-.66,.45), .09, .03, seg=14)
 @model
 def rack(M):
-    rr = random.Random(6); [M.box('hull2', (x,y,0), (.07,.07,2.3), bevel=.01) for x in (-.88,.88) for y in (-.42,.42)]
-    for z in (.12,.82,1.52,2.2): M.box('hull', (0,0,z), (1.84,.92,.05), bevel=.012)
-    for z in (.17,.87,1.57):
-        x = -.78
-        while x < .55:
-            w = rr.uniform(.30,.52); k = rr.random(); h = rr.uniform(.28,.5)
-            if k < .3: M.cyl('copper', (x+w/2,0,z), w*.42, h, seg=16)
-            elif k < .75: M.box('hull' if k < .5 else 'rust', (x+w/2,.02,z), (w,.66,h), bevel=.03); M.box('dark', (x+w/2,.36,z+h*.4), (w*.4,.03,.05), bevel=0)
-            else: M.ball('sail', (x+w/2,0,z+.15), .22, (1.1,1.2,.75), seg=14)
-            x += w+.07
+    # sealed canisters with clamped lids, tied grain sacks that sag, latched crates, a coil and a folded blanket
+    rr = random.Random(11); [M.box('hull2', (x,y,0), (.06,.06,2.3), bevel=.01) for x in (-.88,.88) for y in (-.42,.42)]
+    for z in (.12,.82,1.52,2.2): M.box('hull', (0,0,z), (1.84,.92,.035), bevel=.008); [M.box('hull2', (0,y,z-.05), (1.76,.03,.07), bevel=.006) for y in (-.43,.43)]
+    for y in (-.42,.42): M.box('hull2', (0,y,1.15), (1.9,.012,.05), rot=(0,50 if y < 0 else -50,0), bevel=0) if y < 0 else None
+    def can(x, y, z, r, h, m):
+        M.lathe(m, (x,y,z), [(0,0),(r*.94,0),(r,.02),(r,h*.30),(r*1.035,h*.32),(r*1.035,h*.37),(r,h*.39),(r,h*.74),(r*.90,h*.84),(r*.90,h*.87)], seg=18)
+        M.lathe('steel', (x,y,z+h*.87), [(r*.95,0),(r*.97,.012),(r*.97,.04),(r*.80,.055),(r*.3,.06),(0,.06)], seg=18); M.box('dark', (x+r*.95,y,z+h*.76), (.03,.05,.12), bevel=.006)
+    def sack(x, y, z, r, h):
+        q = rr.uniform(0,360); M.lathe('cloth', (x,y,z), [(0,0),(r*.80,.0),(r*1.03,h*.13),(r*1.05,h*.32),(r*.93,h*.55),(r*.62,h*.74),(r*.26,h*.84),(r*.17,h*.87),(r*.24,h*.93),(r*.36,h),(r*.2,h*.985),(0,h*.95)], seg=26, rot=(rr.uniform(-5,5),rr.uniform(-5,5),q), lobes=9, depth=.035, wild=.02, grain=6.)
+        M.lathe('belt', (x,y,z+h*.855), [(r*.20,-.012),(r*.23,0),(r*.20,.014)], seg=12)
+    def box(x, z, w, h):
+        M.box('hull2' if rr.random() < .6 else 'rust', (x,.0,z), (w,.62,h), bevel=.012, taper=(.985,.985)); M.box('hull', (x,0,z+h-.05), (w+.02,.64,.05), bevel=.01)
+        for y in (-.315,.315): M.box('dark', (x,y,z+h*.62), (.05,.03,.10), bevel=.006); [M.box('steel', (x+k*(w*.5-.03),y,z+.0), (.035,.012,h), bevel=0) for k in (-1,1)]
+    can(-.66,.20,.155,.15,.46,'copper'); can(-.64,-.20,.155,.16,.40,'hull2'); sack(-.22,.10,.155,.23,.50); sack(.10,-.18,.155,.19,.42); box(.54,.155,.56,.34)
+    box(-.55,.855,.54,.38); can(-.08,.18,.855,.13,.44,'copper'); can(-.10,-.16,.855,.13,.38,'copper'); sack(.30,.06,.855,.22,.46); can(.68,.18,.855,.12,.50,'hull2'); can(.68,-.16,.855,.13,.34,'rust')
+    sack(-.60,.02,1.555,.24,.48); sack(-.16,.14,1.555,.19,.40); can(.20,.10,1.555,.15,.42,'rust')
+    for i in range(3): M.box('sail' if i % 2 else 'cloth2', (.62,0,1.555+i*.075), (.46-.02*i,.60-.03*i,.07), bevel=.032)
 @model
 def mast(M):
     plinth(M, 1.9, .28); M.box('concrete', (0,0,.2), (1.1,1.1,.9), taper=(.72,.72), bevel=.05); M.box('dark', (0,.44,.5), (.5,.14,.34), bevel=.02); M.box('glow', (0,.52,.6), (.34,.02,.10), bevel=0)
@@ -512,13 +519,16 @@ def shack(M):
     M.box('rock', (0,-.5,-.6), (5.2,4.4,.64), taper=(.97,.97), bevel=.06)
     def course(x0, y0, x1, y1, h, t=.62):
         L = math.hypot(x1-x0, y1-y0); a = math.degrees(math.atan2(y1-y0, x1-x0)); z = 0; row = 0
-        while z < h:
-            c = rr.uniform(.30,.44); x = -.12 if row % 2 else 0
-            while x < L-.12: w = min(rr.uniform(.42,.80), L-x+.1); k = (x+w/2)/L; M.box('rock' if rr.random() < .75 else 'concrete2', (x0+(x1-x0)*k+rr.uniform(-.03,.03), y0+(y1-y0)*k+rr.uniform(-.03,.03), z), (w*.985,t*rr.uniform(.9,1.08),c*.985), taper=(rr.uniform(.9,.99),rr.uniform(.88,.98)), rot=(rr.uniform(-2,2),rr.uniform(-2,2),a+rr.uniform(-3,3)), bevel=.045); x += w
+        M.box('concrete', ((x0+x1)/2,(y0+y1)/2,-.1), (L,t*.80,h+.06), rot=(0,0,a), taper=(.99,.86), bevel=.05)   # mud core, the stones stand a little proud of it
+        while z < h-.05:
+            c = min(rr.uniform(.20,.36), h-z+.04); x = -.16 if row % 2 else -.04
+            while x < L-.10:
+                w = min(rr.uniform(.26,.66), L-x+.12); k = (x+w/2)/L; q = rr.uniform(-.02,.02); lean = 1-.10*z/h
+                M.box('concrete2', (x0+(x1-x0)*k+q,y0+(y1-y0)*k+q,z), (w*.95,t*lean*rr.uniform(.93,1.10),c*.94), taper=(rr.uniform(.86,.97),rr.uniform(.86,.97)), rot=(rr.uniform(-3,3),rr.uniform(-3,3),a+rr.uniform(-3,3)), bevel=min(.055,c*.24)); x += w
             z += c; row += 1
     course(-2.2,-2.35, 2.2,-2.35, 1.9); course(-2.2,-2.2,-2.2,1.2, 1.7); course(2.2,-2.2,2.2,1.2, 1.7); course(-2.2,1.25,-.75,1.25, 1.9); course(.75,1.25,2.2,1.25, 1.9)
     L = Loft([(-2.9,2.45,1.05,.25,1.75,2.6),(-1.6,2.62,1.22,.25,1.72,2.6),(0,2.66,1.26,.25,1.72,2.6),(1.75,2.52,1.12,.25,1.78,2.6)]); wob = lambda q, n: n*.05*N.noise(q*1.3)
-    skin(M, 'dark', L, 10, 26, warp=wob); plates(M, 'hull', L, [0,.95,1.95,3.0], [i/16 for i in range(0,9)], .02, .01, .045, .012, 3, 2, jitter=.05, out=None, warp=wob, rng=rr, stagger=.3); plates(M, 'rust', L, [.2,1.2,2.2], [.10,.19,.30], .03, .075, .035, .01, 3, 2, jitter=.03, warp=wob, rng=rr)
+    skin(M, 'dark', L, 10, 26, warp=wob); plates(M, 'rust', L, [0,.95,1.95,3.0], [i/16 for i in range(0,9)], .02, .01, .045, .012, 3, 2, jitter=.05, out=None, warp=wob, rng=rr, stagger=.3); plates(M, 'hull2', L, [.2,1.2,2.2], [.10,.19,.30], .03, .075, .035, .01, 3, 2, jitter=.03, warp=wob, rng=rr)
     for y in (-2.0,-.6,.9): M.tube('hull2', [L((y+2.9)/1.55 if y < -1.3 else 1.4+(y+.6)*.8, v/20) + Vector((0,0,.10)) for v in range(0,11)], .045, 7)
     M.box('dark', (0,1.0,0), (1.5,.12,2.0), bevel=0); M.box('hull2', (0,1.36,1.92), (1.9,.34,.16), bevel=.03); M.poly('cloth', [(-.62,0),(-.02,.04),(-.08,-1.78),(-.5,-1.84),(-.66,-1.7)], .02, (0,1.46,1.92), (90,0,0), bevel=0)
     # the awning, slack between four poles

@@ -28,10 +28,10 @@ func update() -> void:
 	if absf(clock - _last) < 0.0002 and storm < 0.001: return
 	_last = clock; var d := sun_dir(); var h := d.y; var day := smoothstep(-0.06, 0.16, h); var dusk := (1.0 - smoothstep(0.05, 0.50, h)) * smoothstep(-0.20, 0.02, h); var night := 1.0 - smoothstep(-0.16, 0.05, h)
 	dark = clampf(1.0 - smoothstep(-0.08, 0.10, h) + storm * 0.7, 0.0, 1.0); RenderingServer.global_shader_parameter_set("dark", dark)
-	var hz := Color(0.80, 0.755, 0.685).lerp(Color(0.95, 0.56, 0.31), dusk).lerp(Color(0.13, 0.165, 0.245), night); var zn := Color(0.215, 0.335, 0.485).lerp(Color(0.235, 0.255, 0.37), dusk).lerp(Color(0.028, 0.042, 0.085), night)
+	var hz := Color(0.80, 0.755, 0.685).lerp(Color(0.94, 0.63, 0.40), dusk).lerp(Color(0.13, 0.165, 0.245), night); var zn := Color(0.215, 0.335, 0.485).lerp(Color(0.27, 0.33, 0.46), dusk).lerp(Color(0.028, 0.042, 0.085), night)
 	hz = hz.lerp(Color(0.62, 0.40, 0.22) * (0.25 + 0.75 * day), storm * 0.8)
 	hz_c = hz; zn_c = zn
-	var sc := Color(1.0, 0.90, 0.76).lerp(Color(1.0, 0.56, 0.27), dusk); mat.set_shader_parameter("horizon", hz); mat.set_shader_parameter("zenith", zn); mat.set_shader_parameter("sun_tint", sc); mat.set_shader_parameter("sun_dir", d); mat.set_shader_parameter("night", night); mat.set_shader_parameter("dusk", dusk); mat.set_shader_parameter("glare", day * (1.0 - dusk * 0.75))
+	var sc := Color(1.0, 0.90, 0.76).lerp(Color(1.0, 0.65, 0.38), dusk); mat.set_shader_parameter("horizon", hz); mat.set_shader_parameter("zenith", zn); mat.set_shader_parameter("sun_tint", sc); mat.set_shader_parameter("sun_dir", d); mat.set_shader_parameter("night", night); mat.set_shader_parameter("dusk", dusk); mat.set_shader_parameter("glare", day * (1.0 - dusk * 0.75))
 	var L := d if h > -0.03 else Vector3(-0.45, 0.62, -0.64).normalized(); sun.look_at_from_position(Vector3.ZERO, -L, Vector3.UP if absf(L.y) < 0.98 else Vector3.RIGHT)
 	if h > -0.03: sun.light_color = sc; sun.light_energy = 3.1 * smoothstep(-0.03, 0.22, h) * (1.0 - storm * 0.82)
 	else: sun.light_color = Color(0.55, 0.68, 1.0); sun.light_energy = 1.05 * smoothstep(-0.03, -0.18, h) * (1.0 - storm * 0.7)

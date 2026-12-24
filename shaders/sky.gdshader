@@ -25,6 +25,6 @@ void sky() {
 		float mv = mix(0.30, 1.0, night) * (1.0 - storm); c += (moon(d, normalize(vec3(-0.55, 0.42, -0.72)), 0.075, vec3(0.95, 0.90, 0.82), 0.1) + moon(d, normalize(vec3(-0.30, 0.56, -0.77)), 0.030, vec3(0.80, 0.84, 0.95), 0.6)) * mv;
 	}
 	if (!AT_CUBEMAP_PASS) { float l = dot(c, vec3(0.25, 0.65, 0.10)); c = mix(c, l * vec3(1.04, 1.0, 0.95), glare * 0.55); c = mix(c, horizon * vec3(0.92, 0.95, 1.0), glare * 0.42) * (1.0 + glare * 1.35 * (1.0 - storm)); }
-	c = mix(c, horizon * (AT_CUBEMAP_PASS ? 0.85 : 1.0), storm * 0.92); if (d.y < 0.0) { c = mix(c, horizon * (AT_CUBEMAP_PASS ? 0.8 : 1.0 + glare * 1.35 * (1.0 - storm)), min(-d.y * 5.0, 1.0)); }
+	float wall = smoothstep(0.0, 0.65, storm); if (wall > 0.0) { vec2 a = vec2(atan(d.z, d.x) * 0.95493, d.y); float roll = texture(noise_t, vec2(a.x - TIME * 0.006, a.y * 0.9 + TIME * 0.002)).r * 0.6 + texture(noise_t, vec2(a.x * 3.0 - TIME * 0.02, a.y * 2.4)).g * 0.4; c = mix(c, horizon * (AT_CUBEMAP_PASS ? 0.85 : (1.0 + glare * 1.35 * (1.0 - storm)) * mix(1.0, 0.62 + roll * 0.62, smoothstep(0.02, 0.30, d.y))), wall * 0.96); } if (d.y < 0.0) { c = mix(c, horizon * (AT_CUBEMAP_PASS ? 0.8 : 1.0 + glare * 1.35 * (1.0 - storm)), min(-d.y * 5.0, 1.0)); }
 	COLOR = c;
 }

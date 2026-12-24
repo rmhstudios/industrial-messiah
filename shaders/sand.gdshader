@@ -86,11 +86,13 @@ vec3 sand_tint(vec3 base, vec4 m1, vec4 m2, float cav, float lee) {
 	vec3 c = mix(base * vec3(1.02, 0.93, 0.82), base * vec3(1.13, 1.13, 1.12), smoothstep(0.34, 0.66, m1.r)); c = mix(c, base * vec3(1.04, 0.83, 0.65), smoothstep(0.50, 0.76, m1.g) * 0.65);
 	return c * mix(0.95, 1.05, m2.g) * mix(1.07, 0.85, smoothstep(-0.6, 1.1, cav)) * mix(vec3(1.0), vec3(0.97, 0.92, 0.86), lee);
 }
+// The wind never blows quite straight. Sines, because a texture has too few steps to move the ground by many metres.
+vec2 wander(vec2 p) { return vec2(9.0 * sin(dot(p, vec2(0.013, 0.021)) + 1.0) + 4.0 * sin(dot(p, vec2(-0.037, 0.022)) + 2.0) + 1.1 * sin(dot(p, vec2(0.071, 0.113))) + 0.45 * sin(dot(p, vec2(-0.26, 0.21))), 7.0 * sin(dot(p, vec2(0.017, -0.011))) + 1.5 * sin(dot(p, vec2(0.083, 0.049)))); }
 // One grown pattern in three sizes, bent by the ground. Returns the slope, h: height of the middle size.
 vec2 ripples(vec2 q, float dist, float ra, float calm, inout float grain, out float h) {
 	vec3 r1 = texture(ripple_t, q / 19.0).rgb; vec2 far = texture(ripple_t, vec2(q.x + q.y * 0.12, q.y - q.x * 0.12) / 170.0 + 0.3).rg; h = r1.z;
-	vec2 s = ((r1.xy - 0.5) * 0.44 * (0.3 + 0.7 * ra) + (far - 0.5) * 0.34) * calm; grain *= 1.0 + (r1.z - 0.5) * 0.10 * ra;
-	if (dist > 4.0 && dist < 90.0) { float k = ra * smoothstep(4.0, 9.0, dist) * (1.0 - smoothstep(50.0, 90.0, dist)); vec3 r0 = texture(ripple_t, vec2(q.x - q.y * 0.07, q.y + q.x * 0.07) / 3.4).rgb; s += (r0.xy - 0.5) * 0.85 * k; grain *= 1.0 + (r0.z - 0.5) * 0.24 * k; }
+	float off = smoothstep(4.0, 9.0, dist); vec2 s = ((r1.xy - 0.5) * 0.44 * (0.3 + 0.7 * ra) * off + (far - 0.5) * 0.34) * calm; grain *= 1.0 + (r1.z - 0.5) * 0.10 * ra * off;
+	if (dist > 4.0 && dist < 90.0) { float k = ra * off * (1.0 - smoothstep(50.0, 90.0, dist)); vec3 r0 = texture(ripple_t, vec2(q.x - q.y * 0.07, q.y + q.x * 0.07) / 3.4).rgb; s += (r0.xy - 0.5) * 0.85 * k; grain *= 1.0 + (r0.z - 0.5) * 0.24 * k; }
 	return WD * s.x + CW * s.y;
 }
 // Tongues where the slip face last gave way.
@@ -114,7 +116,7 @@ float spice(float rich, vec2 q, vec4 m3, float trough, float grain, inout vec3 c
 	if (rich < 0.002) { return 0.0; }
 	float streak = texture(noise_t, vec2(q.x * 0.009, q.y * 0.085)).r, fine = texture(noise_t, vec2(q.x * 0.045, q.y * 0.36) + 0.5).g; float pat = streak * 0.46 + fine * 0.24 + trough * 0.22 + m3.g * 0.08;
 	float k = smoothstep(-0.03, 0.09, pow(rich, 0.75) * 0.68 - pat), deep = smoothstep(0.00, 0.30, rich * 0.72 - pat); vec3 s = mix(vec3(0.40, 0.172, 0.060), vec3(0.200, 0.066, 0.018), deep);
-	c = mix(c, c * vec3(1.02, 0.78, 0.56), smoothstep(0.0, 0.5, rich) * 0.7); c = mix(c, s * (0.82 + 0.36 * m3.r) * grain, k * 0.92); ro = mix(ro, 0.60, k * 0.7); return k;
+	c = mix(c, c * vec3(1.00, 0.72, 0.48), smoothstep(0.0, 0.5, rich) * 0.85); c = mix(c, s * (0.82 + 0.36 * m3.r) * grain, k * 0.92); ro = mix(ro, 0.60, k * 0.7); return k;
 }
 // Single flat grains that catch the sun, see light(). Larger cells further off, so that they never fall between pixels.
 vec4 glitter(vec2 p, float dist, float sp) {
@@ -135,7 +137,7 @@ float stone(vec2 p, float dist, float rk, float above, vec4 m1, vec4 m2, vec4 m3
 	if (dist < 700.0) { vec4 bx = tap(cliff_t, cliff_n, wp.zy * 0.017 + 0.2), bz = tap(cliff_t, cliff_n, wp.xy * 0.017 + 0.2); rg += (vec3(0.0, bx.b - 0.5, bx.g - 0.5) * w.x + vec3(bz.g - 0.5, bz.b - 0.5, 0.0) * w.z) * 2.0; rl = mix(rl, bx.r * w.x + bz.r * w.z + rl * w.y, 0.35); }
 	vec3 rc = mix(vec3(0.085, 0.052, 0.036), vec3(0.265, 0.150, 0.085), smoothstep(0.32, 0.66, band)); rc = mix(rc, vec3(0.195, 0.128, 0.084), w.y * 0.75); rc *= 0.28 + rl * 1.45; rc *= 1.0 - seam * 0.45; rc = mix(rc, c * (0.52 + rl * 0.55), smoothstep(0.80, 0.97, n.y) * 0.62);   // dust lies on every flat stone
 	float steep = smoothstep(0.80, 0.66, n.y) * smoothstep(0.02, 0.14, rk), k = max(smoothstep(0.30, 0.62, rk + (rl - 0.5) * 0.7), steep); float drift = smoothstep(0.42, 0.72, m2.r * 0.6 + m3.g * 0.4 - (rl - 0.5) * 0.9 + (n.y - 0.95) * 3.0); k *= 1.0 - drift * 0.80 * smoothstep(0.86, 0.96, n.y) * (1.0 - smoothstep(26.0, 60.0, wp.y) * 0.75);
-	float over = above - (0.15 + 0.9 * smoothstep(0.40, 0.75, m1.b)) + (rl - 0.5) * 0.9; k *= mix(1.0, smoothstep(-0.5, 0.5, over), steep); float hug = mix(1.0, smoothstep(-0.6, 2.4, over) * 0.40 + 0.60, k * steep);   // shade where wall meets sand
+	float over = above - (0.15 + 0.5 * smoothstep(0.40, 0.75, m1.b)) + (rl - 0.5) * 0.9; k *= mix(1.0, smoothstep(-0.5, 0.5, over), steep); float hug = mix(1.0, smoothstep(-0.6, 2.4, over) * 0.40 + 0.60, k * steep);   // shade where wall meets sand
 	n = normalize(mix(vec3(n.x * 0.55, max(n.y, 0.62), n.z * 0.55), n, max(k, 1.0 - steep))); c = mix(mix(c, sand, steep), rc, k) * hug; g = mix(g * (1.0 - steep), rg, k); ro = mix(ro, clamp(rr * 1.2, 0.55, 1.0), k); return k;
 }
 // First and last sun of every spot, for all that lies beyond the shadow map. y: how much sky it sees.
@@ -149,7 +151,7 @@ float low_dust(float eye_y, float dist) {
 
 void fragment() {
 	vec2 p = wp.xz; float dist = length(CAMERA_POSITION_WORLD - wp), rk = COLOR.r; vec4 gr = texture(ground_t, (p + 1.0) / 2048.0 + 0.5); vec3 n = vec3(gr.x, 0.0, gr.y); float cav = gr.z; crest(n, cav, rk);
-	vec4 m1 = texture(noise_t, p * 0.0017), m2 = texture(noise_t, p * 0.013), m3 = texture(noise_t, p * 0.11); vec2 broad = textureLod(noise_t, p * 0.0017, 5.0).rg - 0.5, bend = textureLod(noise_t, p * 0.013 + 0.4, 5.0).rg - 0.5; float lee = smoothstep(0.26, 0.46, dot(n.xz, WD));   // slip face
+	vec4 m1 = texture(noise_t, p * 0.0017), m2 = texture(noise_t, p * 0.013), m3 = texture(noise_t, p * 0.11); float lee = smoothstep(0.26, 0.46, dot(n.xz, WD));   // slip face
 	vec3 base = sand_color.rgb, c = sand_tint(base, m1, m2, cav, lee), g = vec3(0.0); float ro = 0.94, grain = 1.0;
 	// ---- who walked here
 	float disturbed = tiled(track_t, clamp(p / 2048.0 + 0.5, 0.0, 1.0), 8.0, 128.0); float def = 0.0; vec2 dg = vec2(0.0);
@@ -160,7 +162,7 @@ void fragment() {
 	if (wave_n > 0) { disturbed += smoothstep(0.05, 0.8, swell(p)); }
 	disturbed = clamp(disturbed + smoothstep(0.012, 0.07, abs(def)), 0.0, 1.0);
 	// ---- ripples, slides, bare ground
-	float ra = ripple_k * (1.0 - disturbed * 0.95) * (1.0 - lee) * mix(0.35, 1.0, smoothstep(0.32, 0.62, m2.b)), trough = 0.5; vec2 q = vec2(dot(p, WD), dot(p, CW)) + broad * 60.0 + bend * vec2(5.0, 3.0);
+	float ra = ripple_k * (1.0 - disturbed * 0.95) * (1.0 - lee) * mix(0.35, 1.0, smoothstep(0.32, 0.62, m2.b)), trough = 0.5; vec2 q = vec2(dot(p, WD), dot(p, CW)) + wander(p);
 	g.xz += ripples(q, dist, ra, 1.0 - lee, grain, trough); if (dist < 9.0) { g.xz += near_ripples(p, m2, m3, ra, grain) * (1.0 - smoothstep(4.0, 9.0, dist)); }
 	slides(p, dist, lee, m1.b, g, grain);
 	// machinery rumble: fine standing waves around whatever is shaking

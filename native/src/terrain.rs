@@ -205,6 +205,7 @@ impl NativeTerrain {
             let (fi, fj) = (q % FIELD, q / FIELD); let m = ((fi as f32 + 0.5) * 128.0 - HALF, (fj as f32 + 0.5) * 128.0 - HALF); let mut out: [Vec<f32>; 4] = Default::default();
             for cj in 0..21 { for ci in 0..21 {
                 let mut d = Dice::at(seed, fi * 64 + ci, fj * 64 + cj); let (x, z) = (m.0 - 64.0 + (ci as f32 + d.roll()) * 6.0, m.1 - 64.0 + (cj as f32 + d.roll()) * 6.0); if is_rock(x, z) || clear.iter().any(|c| dist(x, z, (c.0, c.1)) < c.2) { continue; }
+                let y = level(h, x, z); if [(2.0, 0.0), (-2.0, 0.0), (0.0, 2.0), (0.0, -2.0)].iter().any(|o| (level(h, x + o.0, z + o.1) - y).abs() > 1.6) { continue; }   // half way up a wall
                 let foot = [(8.0, 0.0), (-8.0, 0.0), (0.0, 8.0), (0.0, -8.0), (4.0, 4.0), (-4.0, 4.0), (4.0, -4.0), (-4.0, -4.0)].iter().any(|o| is_rock(x + o.0, z + o.1)); let (gi, gj) = (((x + HALF) / STEP) as i64, ((z + HALF) / STEP) as i64); let b = bare(h, seed, gi, gj); let low = hollow(h, gi, gj) > 0.1;
                 let stone = if foot { 0.42 } else { b * 0.22 + 0.004 }; let bush = if foot { 0.05 } else { b * 0.07 + if low { 0.012 } else { 0.0 } }; let (r, turn, size) = (d.roll(), d.roll() * 6.2832, d.roll());
                 if r < stone { put(&mut out[0], m, x, z, turn, 0.45 + size * size * if foot { 2.6 } else { 1.2 }, 0.06, 1.0); } else if r < stone + bush { put(&mut out[1], m, x, z, turn, 0.6 + size * 0.9, 0.02, 0.4); }

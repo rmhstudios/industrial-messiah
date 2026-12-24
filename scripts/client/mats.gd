@@ -17,6 +17,7 @@ const SLOTS := {
 	stone = ["concrete", Color("8d7b66"), 0.13, 1.35, 1.6, 0.0, 0.9, 0.6, 0.0],   # concrete whose joints are modelled
 	husk = ["rust", Color("6b5a4b"), 0.32, 1.1, 1.3, 0.12, 0.88, 0.95, 1.35], rust = ["rust", Color("6a4330"), 0.45, 1.0, 1.3, 0.35, 0.78, 0.5, 0.0],
 	paint = ["metal", Color("c2b69c"), 0.22, 1.3, 1.6, 0.05, 0.86, 0.62, 0.0], paint2 = ["metal", Color("8b8271"), 0.22, 1.3, 1.6, 0.1, 0.82, 0.62, 0.0], oxide = ["metal", Color("96301a"), 0.22, 1.1, 1.6, 0.05, 0.82, 0.32, 0.0],
+	armour_a = ["metal", Color("b9ab8e"), 0.30, 1.3, 1.6, 0.05, 0.84, 0.62, 1.55], armour_b = ["metal", Color("7f7564"), 0.30, 1.3, 1.6, 0.1, 0.80, 0.62, 1.55], armour_c = ["metal", Color("8f2f1b"), 0.30, 1.1, 1.6, 0.05, 0.80, 0.36, 1.55],   # riveted sheets a person can judge the size by
 	glow = ["metal", Color("1a0d06"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], glowblue = ["metal", Color("060d1a"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0],
 }
 ## How edges look where they are rubbed: bare metal, pale concrete, faded cloth.
@@ -26,10 +27,11 @@ const WEAR := {
 	inner = [["wear", 0.0]], blade = [["wear", 0.10], ["wear_tint", Color("8d8272")], ["wear_metal", 0.85], ["wear_rough", 0.36]], armour = [["wear", 0.55], ["wear_tint", Color("8d8272")], ["wear_metal", 0.85], ["wear_rough", 0.36]], strut = [["wear", 0.12], ["wear_tint", Color("8d8272")], ["wear_metal", 0.85], ["wear_rough", 0.36]], copper = [["wear", 0.8], ["wear_tint", Color("d08d5c")], ["wear_metal", 0.95], ["wear_rough", 0.28]], white = [["wear", 0.85], ["wear_tint", Color("5a5046")], ["wear_metal", 0.2], ["wear_rough", 0.6]],
 	rust = [["wear", 0.6], ["wear_tint", Color("9a6a4a")], ["wear_metal", 0.15], ["wear_rough", 0.72]],   # rubbed rust is bare and pale, never polished
 	horn = [["wear", 0.45], ["wear_tint", Color("8a7458")], ["wear_metal", 0.0], ["wear_rough", 0.7]], worm = [["wear", 0.2], ["wear_tint", Color("8f7355")], ["wear_metal", 0.0], ["wear_rough", 0.8]], rock = [["wear", 0.45], ["wear_tint", Color("b08a66")], ["wear_metal", 0.0], ["wear_rough", 0.95]],
+	armour_a = [["wear", 0.7], ["wear_tint", Color("4a3527")], ["wear_metal", 0.4], ["wear_rough", 0.6], ["grime", 0.8], ["flake", 1.0]], armour_c = [["wear", 0.7], ["wear_tint", Color("8b7a66")], ["wear_metal", 0.4], ["wear_rough", 0.6], ["grime", 0.6], ["flake", 0.9]],
 	paint = [["wear", 0.6], ["wear_tint", Color("4a3527")], ["wear_metal", 0.4], ["wear_rough", 0.6], ["grime", 1.0]], oxide = [["wear", 0.6], ["wear_tint", Color("8b7a66")], ["wear_metal", 0.4], ["wear_rough", 0.6], ["grime", 0.6]],
 	skin = [["wear", 0.0]], glow = [["wear", 0.0]], glowblue = [["wear", 0.0]], glass = [["wear", 0.08], ["wear_tint", Color("6b7070")], ["wear_metal", 0.0], ["wear_rough", 0.3]],
 }
-const SAME := {paint2 = "paint", pit = "skin", armour2 = "armour", husk = "concrete", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", stone = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", water = "skin", spice = "skin"}
+const SAME := {paint2 = "paint", armour_b = "armour_a", pit = "skin", armour2 = "armour", husk = "concrete", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", stone = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", water = "skin", spice = "skin"}
 const ANIM := {"belt1/body": 6, "belt2/body": 6, "belt3/body": 6, "sorter/body": 6, "tunnel/body": 6, "corner_l/body": 7, "corner_r/body": 8, "derrick/drill": 1, "miner/drill": 1, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "thumper/ram": 3, "hub/dish": 5, "repair/arm": 5, "turret/head": 5, "harpoon/head": 5}
 static var _tex := {}; static var _mat := {}; static var _model := {}
 static var joints: ImageTexture; static var capes: ImageTexture
@@ -58,10 +60,10 @@ static func slot(n: String, anim := 0, figure := false, flies := false) -> Shade
 	for p in WEAR[SAME.get(n, n if WEAR.has(n) else "hull")]: m.set_shader_parameter(p[0], p[1])
 	if n == "glow": m.set_shader_parameter("glow", Color(1.0, 0.44, 0.13)); m.set_shader_parameter("glow_power", 2.6)
 	elif n == "glowblue": m.set_shader_parameter("glow", Color(0.22, 0.55, 1.0)); m.set_shader_parameter("glow_power", 2.4)
-	m.set_shader_parameter("noise_t", tex("noise")); m.set_shader_parameter("joint", 1 if n == "concrete" else (2 if n.begins_with("hull") else 0)); m.set_shader_parameter("macro", 0.0 if n.begins_with("glow") or n in ["glass", "belt", "water"] else (1.5 if n.begins_with("concrete") else 1.0))
+	m.set_shader_parameter("noise_t", tex("noise")); m.set_shader_parameter("joint", 1 if n == "concrete" else (2 if n.begins_with("hull") or n.begins_with("armour_") else 0)); m.set_shader_parameter("macro", 0.0 if n.begins_with("glow") or n in ["glass", "belt", "water"] else (1.5 if n.begins_with("concrete") else 1.0))
 	if n == "belt": m.set_shader_parameter("chevrons", true)
 	if flies or n in ["horn", "worm", "wormin", "tooth", "sail", "blade", "inner"]: m.set_shader_parameter("settle", 0.0)
-	if n in ["paint", "paint2", "oxide"]: m.set_shader_parameter("settle", 0.6)
+	if n in ["paint", "paint2", "oxide", "armour_a", "armour_b", "armour_c"]: m.set_shader_parameter("settle", 0.6)
 	if n == "sail": m.set_shader_parameter("through", 0.55)
 	if figure:
 		m.set_shader_parameter("joints", joints); m.set_shader_parameter("capes", capes); m.set_shader_parameter("house_slot", n == "house"); m.set_shader_parameter("uv_scale", s[2] * 2.0)

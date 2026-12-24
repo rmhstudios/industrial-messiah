@@ -1,6 +1,7 @@
 extends Node
 ## Plays through the real client: synthesized key and mouse events, camera aim, build ghosts, windows.
 ## `--bot opening` walks the first objectives. `--bot net` wanders and builds beside seven others, then reports.
+## `--bot status` goes through every situation the Discord status knows.
 ## `--bot feel` measures what a player on a bad line notices: how long actions take and how evenly others move.
 
 var w: World; var mode := ""; var out := ""; var log_: Array = []; var t := 0.0
@@ -10,9 +11,10 @@ func run() -> void:
 	var ok := false
 	if mode == "opening": ok = await opening()
 	elif mode == "play": ok = await play()
+	elif mode == "tow": ok = await tow()
 	elif mode == "feel": ok = await feel()
 	elif mode == "raid": ok = await raid()
-	elif mode == "greet": await until(func(): return not w.hud.askers.is_empty(), 90.0); await wait(0.5); await tap(KEY_Y); return
+	elif mode == "status": ok = await status()
 	else: ok = await net()
 	print("BOT %s %s" % [mode, "OK" if ok else "FAILED"]); for l in log_: print("  ", l)
 	await wait(0.3); get_tree().quit(0 if ok else 1)
@@ -29,9 +31,9 @@ func until(f: Callable, limit: float) -> bool:
 		await get_tree().process_frame
 	return false
 func walk(to: Vector2, near := 1.2, limit := 90.0) -> bool:
-	var p := w.player; key(KEY_W, true); key(KEY_SHIFT, true); var e := t + limit; var last := p.p2(); var stuck := 0.0; var side := 0.0
+	var p := w.player; key(KEY_W, true); key(KEY_SHIFT, true); var e := t + limit; var last := p.p2(); var stuck := 0.0; var side := 0.0; var turn := 1.2; var most := 1.0
 	while t < e and p.p2().distance_to(to) > near:
-		var d := to - p.p2(); side = maxf(0.0, side - 0.033); p.yaw = atan2(-d.x, -d.y) + (1.2 if side > 0.0 else 0.0); stuck = stuck + 0.033 if p.p2().distance_to(last) < 0.02 else 0.0; last = p.p2(); if stuck > 0.5: side = 1.0; stuck = 0.0
+		var d := to - p.p2(); side = maxf(0.0, side - 0.033); p.yaw = atan2(-d.x, -d.y) + (turn if side > 0.0 else 0.0); stuck = stuck + 0.033 if p.p2().distance_to(last) < 0.02 else 0.0; last = p.p2(); if stuck > 0.5: side = most; most += 0.7; turn = -turn if most > 3.0 else turn; stuck = 0.0   # further to the side each time, then the other way
 		await get_tree().process_frame
 	key(KEY_W, false); key(KEY_SHIFT, false); await wait(0.2); return p.p2().distance_to(to) <= near + 0.6
 func look(to: Vector3) -> void:
@@ -131,10 +133,14 @@ func _trip() -> void:
 func _do_harvester(_g: Array) -> void:
 	await have(Data.HARVESTER_COST); await until(func(): return Net.sim.credits >= Data.harvester_price(0, w.crew) * Data.CREWS[w.crew].cost, 60.0); Net.send("harvester"); await wait(0.6); var h := _nearest(); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.4)
 var pad_at := Vector2i(-9, 12)
+var track: Array[Vector2] = []   ## where the harvester went, to come back the same way
 func steer(to: Vector2, near: float) -> void:
-	var p := w.player; var e := t + 120.0; key(KEY_W, true)
+	var p := w.player; var e := t + 120.0; key(KEY_W, true); var last := p.vpos; var hung := 0.0
 	while t < e and p.vpos.distance_to(to) > near and p.vehicle:
 		var d := to - p.vpos; var off := angle_difference(p.vyaw, atan2(-d.x, -d.y)); key(KEY_A, off > 0.06); key(KEY_D, off < -0.06); await get_tree().process_frame
+		hung = hung + 0.05 if p.vpos.distance_to(last) < 0.1 and not p.dig else 0.0; last = p.vpos; if track.is_empty() or p.vpos.distance_to(track[-1]) > 18.0: track.append(p.vpos)
+		if hung > 1.5:   # nose against a rock: back off and go round
+			hung = 0.0; key(KEY_W, false); key(KEY_D, false); key(KEY_S, true); key(KEY_A, true); await wait(3.0); key(KEY_S, false); key(KEY_A, false); key(KEY_W, true); await wait(2.5)
 	for k in [KEY_W, KEY_A, KEY_D]: key(k, false)
 	await wait(0.3)
 func haul(n: float) -> void:
@@ -150,12 +156,29 @@ func _do_pad(_g: Array) -> void:
 func _do_power(_g: Array) -> void:
 	if w.player.vehicle: await tap(KEY_E); await wait(0.4)
 	await put("turbine", Vector2i(-18, 6))
+## Only the way to the lost harvester and back, on any world.
+func tow() -> bool:
+	var s := Net.sim; await wait(1.0); s.fac.add("shack", Vector2i(-2, -2), 0); s.emit.call("built", [s.fac.at(Vector2i(-2, -2)).id, "shack", Vector2i(-2, -2), 0, {}], 0); var h := s.spawn("harvester", Vector2(-12, 24)); h.maxhp = 600.0; h.hp = 600.0; h.state = "idle"; await wait(1.0)
+	s.fac.add("refinery", Vector2i(-2, 12), 0); s.emit.call("built", [s.fac.at(Vector2i(-2, 12)).id, "refinery", Vector2i(-2, 12), 0, {}], 0); await wait(0.3); await walk(Vector2(-12, 24), 7.0); await tap(KEY_E); await wait(0.4)
+	w.player.vyaw = 0.0; await tap(KEY_E); await wait(0.5); var out_ok := w.player.vehicle == 0 and w.player.surface(w.player.pos).size() < 3; step("get out beside a wall, not in it", out_ok)
+	var t0 := t; await _do_wreck([]); note("        there and back in %.0f s" % (t - t0)); return step("lost harvester brought home", out_ok and s.wrecks[0].is_empty() and w.player.vehicle != 0 and s.spice.extracted >= 1000.0)
+func _do_wreck(_g: Array) -> void:
+	var s := Net.sim; var p := w.player; var lost: Dictionary = {}; for e in w.ents.view.values(): if e.kind == "wreck" and (lost.is_empty() or e.pos.length() < lost.pos.length()): lost = e
+	if not p.vehicle: await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4)
+	var car := p.vehicle; var gate := Data.erg_center(0).normalized() * 95.0; track.clear(); await steer(gate, 12.0); await steer(lost.pos, 12.0); var back := track.duplicate(); back.reverse(); await tap(KEY_E); await wait(0.5); await walk(lost.pos, 5.5); await wait(0.3); note("        at the wreck: %s, harvester %.0f m away" % [p.target.get("text", "nothing"), w.ents.view[car].pos.distance_to(lost.pos)]); await tap(KEY_E); await wait(0.4)
+	note("        hooked: %s, %.0f m from home, worm sign %.0f" % [w.ents.pulls(car), p.p2().length(), s.threat]); await walk(w.ents.view[car].pos, 6.5); await wait(0.2)
+	if p.target.get("use", "") != "enter": await walk(w.ents.view[car].pos, 4.5)
+	await tap(KEY_E); await wait(0.4); var n := 0; for q in back: await steer(q, 9.0)
+	while s.wrecks[0] and n < 6: await steer(Vector2(-13, 28), 8.0); await wait(0.5); n += 1
+	note("        home: worm sign %.0f, spice taken %.0f, driving %s" % [s.threat, s.spice.extracted, p.vehicle == car])
 func _do_refine(_g: Array) -> void:
 	var s := Net.sim; var p := w.player; note("        rank 2 needs %.0f spice, has %.0f" % [s.spice.reserve * Data.PROPHECIES[2].pct, s.spice.extracted])
 	if not p.vehicle: await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4)
 	var n := 0; while s.level < 2 and n < 40: await haul(280.0); n += 1
 	note("        %d trips to rank 2" % n); await tap(KEY_E); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.5); note("        solars %.0f of 1500" % s.credits); await have({plate = 60, wire = 40}); Net.send("research", ["refining"]); await wait(0.6)
 	var a := pad_at + Vector2i(-6, 0); await put("refinery", a); await put("belt1", pad_at + Vector2i(-1, 1), 0, pad_at + Vector2i(-3, 1)); await put("belt1", a + Vector2i(2, -1), 0, Vector2i(a.x + 2, 2)); await put("belt1", Vector2i(a.x + 2, 2), 0, Vector2i(-7, 2)); await put("belt1", Vector2i(-7, 2), 0, Vector2i(-7, 0)); await put("belt1", Vector2i(-7, 0), 0, Vector2i(-3, 0))
+	var made := func() -> bool: return s.fac.made.get("refined", 0) >= 50
+	if not await until(made, 60.0): note("        the pad is empty: one more load"); await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4); await haul(200.0)
 func _do_lift(_g: Array) -> void:
 	var s := Net.sim; await _earn(3500); await tap(KEY_E)
 	await have({plate = 120, gear = 40}); Net.send("research", ["orbital"]); await wait(0.6); await put("seller", Vector2i(6, -8)); await put("port", Vector2i(3, -6)); w.guess.act("filter", [w.fac.at(Vector2i(3, -6)).id, "refined"]); await put("belt1", Vector2i(4, -6), 0, Vector2i(7, -6))
@@ -234,3 +257,45 @@ func _even(at: Callable, secs: float) -> Dictionary:
 	var s := v.duplicate(); s.sort(); var m: float = s[s.size() / 2]; var bad := 0; var dev := 0.0
 	for x in v: bad += int(x < m * 0.3 or x > m * 2.0); dev += absf(x - m)
 	return {speed = m, stutter = 100.0 * bad / v.size(), uneven = 100.0 * dev / v.size() / maxf(m, 0.01)}
+
+# ---------------------------------------------------------------- Discord status
+var _missed := 0
+## Waits until the status reads like this.
+func says(want: String) -> void:
+	var re := RegEx.create_from_string("^" + want + "$"); var good := await until(func(): return re.search(Discord.it.activity().details) != null, 5.0)
+	var a := Discord.it.activity(); step("%s   |   %s   |   %s   |   %s" % [a.details, a.state, a.assets.large_text, a.assets.get("small_text", "")] + ("" if good else "      WANTED " + want), good); if not good: _missed += 1
+func put_at(v: Vector2) -> void: w.player.pos = w.terrain.at(v); w.player.vel = Vector3.ZERO; await wait(0.2)
+func add(type: String, at: Vector2i) -> void: Net.sim.storage.plate = 500; Net.sim.storage.gear = 500; Net.send("build", [type, at, 0])
+func status() -> bool:
+	var s := Net.sim; var p := w.player; await wait(1.0); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.worm_cd = 1e9; s.clock = 0.4; var erg := Data.erg_center(0); var deep: Vector2 = w.terrain.deeps[0]
+	await says("Just landed, no roof yet")
+	p.set_build("shack"); await says("Building at the landing"); p.set_build(""); add("shack", Vector2i(-2, -2)); await says("Settling in at home"); add("smelter", Vector2i(8, 8)); await says("Running the works at home")
+	s.clock = 0.95; await says("Running the works at home at night"); s.clock = 0.4
+	await put_at(erg); await says("On foot in the First Erg"); key(KEY_CTRL, true); await says("Treading softly in the First Erg"); key(KEY_CTRL, false); await wait(0.3)
+	p.weapon = 2; mouse(true); await says("Sifting spice by hand in the First Erg"); mouse(false); p.set_build("belt1"); await says("Building in the First Erg"); p.set_build(""); await says("Sifting spice by hand in the First Erg")   # still counts
+	Discord.it.seen.left = 0.0; w.hud.open("map"); await says("Reading the map"); w.hud.close()
+	var o = w.terrain.ores[0]; await put_at(o.pos); p.weapon = 2; p.pitch = -0.6; mouse(true); await says("Digging %s by hand .*" % Data.ITEMS[o.item].name.to_lower()); mouse(false); await wait(0.3); Discord.it.seen.left = 0.0
+	Discord.it.seen.still = 1e3; await says("Taking a break .*"); p.yaw += 0.5; await says("On foot .*|Running .*")
+	# storm, with and without a roof
+	s.storming = true; s.storm_t = 1e9; s.storm = 1.0; await put_at(erg); await says("Out in a sandstorm in the First Erg"); s.storming = false; s.storm = 0.0; s.storm_t = 1e9; await says("On foot in the First Erg")
+	await put_at(Vector2(0, 8)); await wait(0.3); s.storage.plate = 900; Net.send("build", ["room", Vector2i(3, -2), 1]); await wait(0.6); await put_at(Vector2(9, -1)); await says("Indoors at home"); s.storming = true; s.storm = 1.0; await says("Sheltering from a sandstorm at home"); s.storming = false; s.storm = 0.0; await wait(0.6)
+	await put_at(Vector2(0, 8)); p.kneel_t = 0.9; await says("Mending at home"); await wait(1.0); Discord.it.seen.left = 0.0; await put_at(erg)
+	# vehicles
+	var h := s.spawn("harvester", erg + Vector2(6, 0)); h.maxhp = 600.0; h.hp = 600.0; h.state = "idle"; await until(func(): return w.ents.view.has(h.id), 5.0); p.enter(h.id, h.pos, 0.0); Net.send("enter", [h.id]); await says("Driving a harvester in the First Erg")
+	mouse(true); p.dig = true; await says("Harvesting spice in the First Erg"); p.dig = false; mouse(false); s.storming = true; s.storm = 1.0; await says("Driving a harvester in the First Erg, in a sandstorm"); s.storming = false; s.storm = 0.0; h.hopper = 300.0; await says("Hauling a full hopper in the First Erg"); h.hopper = 0.0
+	var worm := s.spawn_worm(h.pos); worm.pos = h.pos + Vector2(110, 0); await says("Driving a harvester in the First Erg, a worm close by"); s.ents.erase(worm.id)
+	h.lift = 1.0; await says("Lifted out by a carryall"); h.lift = 0.0; var lost := s.spawn("wreck", h.pos + Vector2(8, 0)); lost.home = 0; lost.hopper = h.id; await says("Towing a lost harvester in the First Erg"); s.ents.erase(lost.id); await wait(0.3); await tap(KEY_E); await wait(0.5)
+	var f := s.spawn("thopter", Vector2(20, 20)); f.maxhp = 100.0; f.hp = 100.0; await until(func(): return w.ents.view.has(f.id), 5.0); await put_at(Vector2(22, 22)); p.enter(f.id, f.pos, 0.0); Net.send("enter", [f.id]); await says("In an ornithopter at home")
+	key(KEY_SPACE, true); await says("Flying over home"); key(KEY_SPACE, false); p.enter(0, p.vpos, p.vyaw); Net.send("exit", [p.vpos, p.vy, p.vyaw]); await wait(0.5)
+	# worms
+	s.techs.thumpers = true; s.techs.hooks = true; await put_at(deep); s.storage.plate = 500; s.storage.gear = 500; await wait(0.5); await tap(KEY_H); await wait(1.5); p.pitch = -0.5; for b: Factory.B in s.fac.machines: if b.kind == "thumper": Net.send("thump", [b.id])
+	await says("Calling a worm in .*"); worm = s.spawn_worm(deep, false, true); worm.pos = deep + Vector2(20, 0); worm.state = "circle"; worm.t = 0.0; await says("Waiting to climb a sandworm in .*"); p.ride(worm.id); Net.send("mount", [worm.id]); await says("Riding a sandworm in .*")
+	p.ride(0); Net.send("dismount"); await wait(0.5); s.ents.erase(worm.id); s.players[1].hp = 100.0; await wait(1.0)
+	# raids
+	await put_at(Vector2(0, 12)); s.level = 3; s.start_raid(1); await says("Running the works at home, House Ostrakine on its way"); s.raid.t = 0.5; await says("Defending home against House Ostrakine, \\d+ left"); await put_at(erg); await says("On foot in the First Erg, House Ostrakine attacking home|Fighting House Ostrakine, \\d+ left")
+	for e: Sim.Ent in s.ents.values(): if e.kind == "enemy": e.pos = Vector2(10, 14); e.hp = 1e5; e.maxhp = 1e5
+	await put_at(Vector2(0, 12)); await says("Fighting House Ostrakine, \\d+ left"); s.players[1].shield_hp = 0.0; s.hurt_player(s.players[1], 1e4, Vector2(3, 12), false); await says("Taken by the desert.*"); for e: Sim.Ent in s.ents.values(): if e.kind == "enemy": s.ents.erase(e.id)
+	# ranks: on the way, and beyond the last one
+	s.spice.nat.extracted = s.spice.reserve * 1.32; s.level = Data.PROPHECIES.size() - 1; var end := await until(func(): return Discord.it.activity().state == "Lissan al-Gaib 7, 39 % to the next step" or Discord.it.activity().state == "Lissan al-Gaib 7, 40 % to the next step", 5.0); step("beyond the last rank: %s" % Discord.it.activity().state, end); if not end: _missed += 1
+	await until(func(): return s.players.size() == 1, 20.0); await wait(6.0)   # the pipe is slower than this bot
+	return _missed == 0

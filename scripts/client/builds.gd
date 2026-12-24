@@ -19,8 +19,8 @@ func setup(f: Factory, terrain: Terrain) -> void:
 	for n in ["item", "pile", "ingot", "can"]:
 		var mesh: Mesh = Mats.model(n)[0].mesh.duplicate(); for i in mesh.get_surface_count(): mesh.surface_set_material(i, m)
 		var mi := Mats.multi(mesh, 256, false, true); mi.custom_aabb = AABB(Vector3(-1100, -50, -1100), Vector3(2200, 300, 2200)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); item_nodes.append(mi); item_rids.append(mi.multimesh.get_rid())
-	for b in fac.all.values(): touch(b)
-	Settings.changed.connect(_opts); flush()
+	for b in fac.all.values(): touch(b); _near(b)
+	Settings.changed.connect(_opts); _trims(0.0, true); flush()
 func _opts() -> void:
 	for k in cells: for n in cells[k].nodes: n.visibility_range_end = Settings.v.builds if String(k).get_slice(",", 2) in SMALL else 0.0
 
@@ -83,7 +83,30 @@ func _write(c: Dictionary, i: int, count: bool) -> void:
 func around(pos: Vector2i, size := 1) -> void:
 	for i in size: for q in [Vector2i(i, -1), Vector2i(i, size), Vector2i(-1, i), Vector2i(size, i)]: var o := fac.at(pos + q); if o and o.kind == "belt": touch(o)
 func added(b: Factory.B, now := false) -> void:
-	touch(b); around(b.pos, b.size); if not now: young[b.id] = 0.0
+	touch(b); around(b.pos, b.size); _near(b); if not now: young[b.id] = 0.0
+## Stonework that comes by itself where a roofed room ends: a parapet and a splayed foot on its outer walls, buttresses
+## on its corners and where rooms meet. Only looks, nobody owns it. Kept as cells like any building, with -1 for an id.
+var _look_at := {}; var _trim := {}; var _fresh := {}; var _age := 0.0
+func _near(b: Factory.B) -> void: if not fac.shell.is_empty() or b.kind == "shell": for y in range(-2, b.size + 2): for x in range(-2, b.size + 2): _look_at[b.pos + Vector2i(x, y)] = true
+func _trims(dt: float, now := false) -> void:
+	_age += dt; var redo := {}
+	for p: Vector2i in _look_at:
+		var had: Array = _trim.get(p, []); var r := fac.stonework(p); if had.size() == r.size() and range(r.size()).all(func(i): return had[i][0] == r[i][0] and had[i][1] == r[i][1]): continue
+		var c := "%d,%d," % [floori(p.x / float(CELL)), floori(p.y / float(CELL))]
+		for x in had: cells[c + x[0]].at.erase(p); redo[c + x[0]] = true
+		for x in r:
+			var k: String = c + x[0]; if not cells.has(k): cells[k] = {ids = [], nodes = [], cap = 0, xf = [], ver = 0, at = {}}
+			if not cells[k].at.has(p): cells[k].at[p] = []
+			var old := had.any(func(h): return h[0] == x[0] and h[1] == x[1]); cells[k].at[p].append([x[1], -9.0 if now or old else _age]); redo[k] = true; if not now: _fresh[k] = _age
+		if r.is_empty(): _trim.erase(p)
+		else: _trim[p] = r
+	_look_at.clear(); for k in _fresh.keys(): redo[k] = true; if _age - _fresh[k] > 0.7: _fresh.erase(k)
+	for k: String in redo:
+		var c: Dictionary = cells[k]; c.xf = []; c.ids = []; c.ver += 1; changes += 1
+		for p in c.at: for x in c.at[p]: var g := clampf((_age - x[1]) / 0.6, 0.0, 1.0); c.xf.append((x[0] as Transform3D).scaled_local(Vector3(1, 1.0 - pow(1.0 - g, 3.0) * 0.95, 1))); c.ids.append(-1)
+		if c.ids.size() > c.cap: dirty[k] = true; continue
+		for i in c.ids.size(): _write(c, i, false)
+		for n in c.nodes: n.multimesh.visible_instance_count = c.ids.size()
 ## At night the machines nearest to you light the ground in front of them. A fixed set of lamps moves from one to the next.
 var lamps: Array = []; var dark := 0.0; var _look := 0.0
 func _lamps(dt: float, cam: Vector3) -> void:
@@ -114,7 +137,7 @@ func grow(dt: float) -> void:
 		var q := 1.0 - minf(k, 1.0); var up := 1.0 - q * q * q * 0.92; var out := 1.0 - q * q * 0.35; c.xf[i] = b.data.xf if k >= 1.0 else (b.data.xf as Transform3D) * Transform3D(Basis.from_scale(Vector3(out, up, out)), Vector3.ZERO)
 		_write(c, i, false); if k >= 1.0: young.erase(id)
 ## Before the building leaves the factory. Call around() once it has.
-func removed(b: Factory.B) -> void: _leave(b); belt_view.forget(b.id)
+func removed(b: Factory.B) -> void: _near(b); _leave(b); belt_view.forget(b.id)
 
 func flush() -> void:
 	for k in dirty:
@@ -145,6 +168,7 @@ func snapshot(bytes: PackedByteArray) -> void:
 	if belt_view.stale(): belt_view.order(fac.nat.belt_ids())
 	belt_view.snapshot(bytes)
 func update(dt: float, cam: Vector3) -> void:
+	if not _look_at.is_empty() or not _fresh.is_empty(): _trims(dt)
 	if not dirty.is_empty(): flush()
 	if not young.is_empty(): grow(dt)
 	_lamps(dt, cam)

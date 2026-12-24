@@ -14,6 +14,7 @@ var nat := NativeTerrain.new()
 var ores: Array = []               ## {item, pos: Vector2, r}
 var outposts := PackedVector2Array() ## one per erg
 var landmarks: Dictionary = {}     ## easter egg places
+var wrecks := PackedVector2Array() ## where `Data.WRECKS` lie
 var deeps := PackedVector2Array()  ## middles of the deep sand, nearest to the hub first
 static var _cache := {}
 
@@ -37,7 +38,7 @@ func _init(s := 1) -> void:
 		box = outposts[2] + Vector2(-24, 14), monkey = Data.erg_center(5) + Vector2.from_angle(4.4) * 196.0,
 	}
 
-	_find_deeps()
+	_find_deeps(); _find_wrecks()
 
 ## Spots with the most open sand around them, apart from each other and outside the spice.
 func _find_deeps() -> void:
@@ -54,6 +55,22 @@ func _find_deeps() -> void:
 	for gap in [330.0, 240.0, 150.0]:
 		for a in all: if out.size() < Data.DEEPS.size() and not out.any(func(o): return o.distance_to(a[1]) < gap): out.append(a[1])
 	out.sort_custom(func(a, b): return a.length() < b.length()); deeps = PackedVector2Array(out)
+## Open sand outside the fields, each in another direction. The first is on the side of the first field, so nobody has to search long.
+func _find_wrecks() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = seed * 13 + 5; var side := Data.erg_center(0).angle() + (0.75 if r.randf() < 0.5 else -0.75)
+	for i in Data.WRECKS.size():
+		var best := Vector2.ZERO; var most := -1e9
+		for n in 220:
+			var a := side + i * 2.4 + r.randf_range(-1.3, 1.3); var p := Vector2.from_angle(a) * (float(Data.WRECKS[i].dist) + r.randf_range(-35.0, 35.0)); var v := -absf(angle_difference(a, side + i * 2.4)) * 2.0
+			if is_rock(p.x, p.y): continue
+			for k in Data.ERGS.size(): if p.distance_to(Data.erg_center(k)) < float(Data.ERGS[k].r) + 25.0: v -= 40.0
+			for ring in [9.0, 18.0, 30.0]: for q in 8: var o: Vector2 = p + Vector2.from_angle(q * TAU / 8.0) * ring; v -= 3.0 * float(is_rock(o.x, o.y))
+			for d in deeps: if p.distance_to(d) < Data.DEEP_R + 20.0: v -= 20.0
+			if v < most: continue
+			var gate := Data.erg_center(0).normalized() * 95.0 if i == 0 else p.normalized() * 125.0; var way := gate.distance_to(p); var up := height(gate.x, gate.y)   # an open way home: it has to be towed
+			for k in range(1, int(way / 4.0)): var o := gate.lerp(p, k * 4.0 / way); var h := height(o.x, o.y); v -= 6.0 * float(absf(h - up) > 2.4); up = h
+			if v > most: most = v; best = p
+		wrecks.append(best)
 ## Which deep this is, or -1.
 func deep_at(p: Vector2) -> int:
 	for i in deeps.size(): if deeps[i].distance_to(p) < Data.DEEP_R: return i

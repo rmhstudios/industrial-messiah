@@ -11,6 +11,7 @@ tools/check.sh                 # parse every script, plus lints for the dangling
 tests/run.sh [test_name]       # unit tests, parallel
 tests/balance.sh               # campaign length for solo and groups of 2, 4 and 8, must stay 30 to 75 h
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
+tests/tow.sh [seed ...]        # out to the lost harvester and home with it on the cable, on several worlds
 tests/pad.sh                   # the same with a made-up controller, from the main menu through every window
 tests/raid.sh                  # one plain fighter against raids at three ranks. They must win
 tests/play.sh [seed]           # a bot follows the guide from an empty base to calling a worm. Run after touching progression
@@ -18,7 +19,7 @@ tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, com
 tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
 tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them
 tests/saves.sh                 # kills a server while it writes, fills its disk, takes files away. No world may be lost
-tests/discord.sh               # two real games and a stand-in for the Discord app
+tests/discord.sh               # the Discord status in every situation, with real games and a stand-in for the app
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
 ```
 
@@ -30,7 +31,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 |---|---|
 | `scripts/data.gd` | Every number and name in the game: items, recipes, buildings, tech, ranks, houses, achievements. Start here |
 | `scripts/sim/` | The rules. No nodes, no rendering, no input. Runs on the server |
-| `scripts/net.gd` | Transport, LAN discovery, invitations |
+| `scripts/net.gd` | Transport, LAN discovery, addresses for friends |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |

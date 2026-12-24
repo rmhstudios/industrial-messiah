@@ -4,6 +4,9 @@ extends Node
 
 ## `--shot eyes` looks through the player's own eyes and takes one picture per row: name, weapon, action, seconds into it, look up or down, speed.
 const EYES := [["stand", 0, 0, 1.0, -0.05, 0.0], ["down", 0, 0, 1.0, -1.25, 0.0], ["run", 0, 0, 1.3, -0.12, 8.0], ["sword", 1, 0, 1.0, -0.05, 0.0], ["sword_run", 1, 0, 1.2, -0.05, 8.0], ["cut0", 1, 4, 0.05, -0.05, 0.0], ["cut1", 1, 4, 0.09, -0.05, 0.0], ["cut2", 1, 4, 0.13, -0.05, 0.0], ["cut3", 1, 4, 0.20, -0.05, 0.0], ["heavy0", 1, 5, 0.25, -0.05, 0.0], ["heavy1", 1, 5, 0.33, -0.05, 0.0], ["heavy2", 1, 5, 0.37, -0.05, 0.0], ["heavy3", 1, 5, 0.45, -0.05, 0.0], ["guard", 1, 6, 0.6, -0.05, 0.0], ["lamp", 3, 0, 1.0, -0.15, 0.0], ["lamp_run", 3, 0, 1.2, -0.05, 8.0], ["place", 3, 17, 0.09, -0.15, 0.0], ["use", 0, 18, 0.18, -0.1, 0.0], ["pick0", 4, 8, 0.30, -0.35, 0.0], ["pick1", 4, 8, 0.43, -0.35, 0.0], ["stake0", 5, 15, 0.34, -0.5, 0.0], ["stake1", 5, 15, 0.62, -0.5, 0.0], ["dig", 2, 8, 0.9, -0.55, 0.0], ["dig2", 2, 8, 1.4, -0.55, 0.0], ["kneel", 0, 15, 0.8, -0.7, 0.0]]
+## `--shot desert` goes round the empty desert and takes one picture per row: name, clock, where, eye height, steps back from it, degrees turned, look up or down, lens, storm.
+## Prints the graphics time of each. `--only feet,mesa` takes just those.
+const DESERT := [["feet", 0.36, "deep", 1.7, 0.0, 200.0, -0.62, 60, 0.0], ["mid", 0.33, "deep", 1.7, 20.0, 200.0, -0.10, 60, 0.0], ["far", 0.40, "deep", 14.0, 60.0, 20.0, -0.06, 55, 0.0], ["noon", 0.47, "deep", 40.0, 120.0, 300.0, -0.16, 60, 0.0], ["spice", 0.34, "spice", 2.2, 74.0, 160.0, -0.10, 60, 0.0], ["spicefeet", 0.34, "spice", 1.7, 0.0, 160.0, -0.5, 60, 0.0], ["spicehigh", 0.42, "spice", 60.0, 150.0, 160.0, -0.38, 60, 0.0], ["mesa", 0.36, "mesa", 1.7, 34.0, 0.0, 0.08, 65, 0.0], ["foot", 0.36, "mesa", 1.7, 9.0, 0.0, -0.12, 65, 0.0], ["mesafar", 0.37, "mesa", 6.0, 210.0, 0.0, 0.02, 40, 0.0], ["ribs", 0.31, "ribs", 1.7, 11.0, 60.0, -0.05, 60, 0.0], ["pan", 0.35, "pan", 1.7, 16.0, 200.0, -0.16, 60, 0.0], ["crest", 0.31, "crest", 1.7, 26.0, 300.0, 0.06, 60, 0.25], ["evening", 0.725, "deep", 1.9, 40.0, 95.0, -0.03, 60, 0.0], ["storm", 0.45, "deep", 1.7, 20.0, 200.0, -0.04, 60, 0.75]]
 var w: World; var a := {}; var t := 0.0; var frames := 0; var cam: Camera3D
 const SHOTS := {
 	hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
@@ -11,12 +14,17 @@ const SHOTS := {
 
 static func prepare(o: Dictionary) -> void:
 	var s := Net.sim; var n: String = o.shot; Stage.rich(s, 9, not n in ["shack", "home", "inside"])
+	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["hub", "factory", "dusk", "night", "vista", "bench", "frames"]: Stage.base(s)
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
 	if n.begins_with("worm"): var e := s.spawn_worm(Data.erg_center(0)); e.pos = Data.erg_center(0); e.yaw = 0.15; e.state = "emerge"; e.dist = -1.0; e.t = 0.0
 	if n == "ride": var e := s.spawn_worm(Vector2(-150, 560)); e.state = "circle"; e.t = 0.0; e.yaw = 0.4; s.techs.hooks = true
+	if n in ["wreck", "tow"]:
+		s.tick(1.05); var at: Vector2 = s.terrain.wrecks[0]; var h := s.spawn("harvester", at + at.normalized() * -14.5); h.maxhp = 600; h.hp = 600; h.yaw = atan2(at.x, at.y); h.state = "idle"
+		for e: Sim.Ent in s.ents.values(): if n == "tow" and e.kind == "wreck" and e.home == 0: e.hopper = h.id; e.yaw = h.yaw
+		if n == "wreck": s.ents.erase(h.id)
 	if n == "drum": s.techs.thumpers = true
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
 	if n in ["fight", "bench", "frames"]: for i in 9: var e := s.spawn("enemy", Vector2(70 + (i % 3) * 3.0, 40 + i * 1.6), ["raider", "duelist", "champion"][i % 3]); e.house = i % 4; e.maxhp = 99999; e.hp = 99999
@@ -24,6 +32,7 @@ static func prepare(o: Dictionary) -> void:
 
 func start() -> void:
 	if a.shot == "eyes": _eyes(); return
+	if a.shot == "desert": _desert(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
 	if a.shot in ["ride", "drum"]: _play(); return
@@ -33,6 +42,7 @@ func start() -> void:
 		"home": p.pos = w.terrain.at(Vector2(3, 15)); p.body_yaw = -0.5
 		"inside": p.pos = w.terrain.at(Vector2(9, 5)); p.pos.y = w.fac.deck(Vector3(9, p.pos.y + 1.0, 5)); p.body_yaw = 2.2
 		"figure": p.pos = w.terrain.at(Vector2(0, 160)); p.body_yaw = 0.6; p.weapon = 1; p.anim = 1 << 5
+		"wreck", "tow": var at: Vector2 = w.terrain.wrecks[0]; var side := at.normalized().rotated(PI * 0.5); p.pos = w.terrain.at(at + side * 7.0); p.body_yaw = atan2(side.x, side.y)
 		"fight": p.pos = w.terrain.at(Vector2(68, 48)); p.body_yaw = -1.6; p.weapon = 1; p.pose = int(a.get("act", str(Figures.BLOCK))) | 32; p.anim = p.pose
 		"sand", "worm", "worm2": p.pos = w.terrain.at(Vector2(10, 262)); p.weapon = 1
 	if a.has("open"): w.hud.cat = int(a.get("tab", "0")); w.hud.market_tab = w.hud.cat; w.hud.set_tab = w.hud.cat; w.hud.open(a.open)
@@ -43,11 +53,12 @@ func place() -> void:
 	var s: Array = SHOTS.get(a.shot, SHOTS.hub); var e: Vector3 = s[1]; var l: Vector3 = s[2]; var g := func(v: Vector3) -> Vector3: return Vector3(v.x, w.terrain.height(v.x, v.z) + maxf(v.y, 0.0), v.z)
 	match a.shot:
 		"figure": var p := w.player.pos; e = p + Vector3(-1.3, 1.5, -2.5); l = p + Vector3(0, 1.05, 0); if a.has("eye"): var q: PackedFloat64Array = String(a.eye).split_floats(","); e = p + Vector3(q[0], q[1], q[2])
+		"wreck", "tow": var at: Vector2 = w.terrain.wrecks[0]; var side := at.normalized().rotated(PI * 0.5); e = g.call(Vector3(at.x + side.x * 19.0 + at.normalized().x * 9.0, 2.4, at.y + side.y * 19.0 + at.normalized().y * 9.0)); l = w.terrain.at(at - at.normalized() * (0.0 if a.shot == "wreck" else 4.0)) + Vector3.UP * 3.5
 		"fight": var p := w.player.pos; e = p + Vector3(-3.2, 2.1, 4.4); l = p + Vector3(3.5, 1.0, -3.5)
 		"shack": e = g.call(Vector3(-8.0, 1.7, 13.0)); l = g.call(Vector3(0, 1.6, 0))
 		"home": e = g.call(Vector3(-5.0, 3.6, 25.0)); l = g.call(Vector3(6, 2.2, 2))
 		"inside": var p := w.player.pos; e = p + Vector3(2.2, 1.7, 0.2); l = p + Vector3(-2.2, 1.2, -4.5)
-		"thopter": for x in w.ents.view.values(): if x.kind == "thopter": l = x.node.position; e = l + Vector3(-9, 2.2, -11)
+		"thopter": for x in w.ents.view.values(): if x.kind == "thopter": l = x.node.position; var q := String(a.get("eye", "-9,2.2,-11")).split_floats(","); e = l + Vector3(q[0], q[1], q[2]); e.y = maxf(e.y, w.terrain.height(e.x, e.z) + 0.6)
 		"harvester": for x in w.ents.view.values(): if x.kind == "harvester": l = x.node.position + Vector3(0, 3, 0); e = l + Vector3(13, 0.5, -15); e.y = w.terrain.height(e.x, e.z) + 2.2; break
 		"prints": e = g.call(Vector3(e.x, 9.0, e.z)); l = g.call(l)
 		"sand", "worm", "worm2": e = g.call(Vector3(e.x, 2.0, e.z)); l = g.call(l)
@@ -85,18 +96,55 @@ func _eyes() -> void:
 		while t < e: await get_tree().process_frame; _go(p, q[5])
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0])
 	get_tree().quit()
+func _desert() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
+	for q in DESERT:
+		if a.has("only") and not q[0] in String(a.only).split(","): continue
+		var o: Vector2 = w.terrain.deeps[0]; var f := Vector2.from_angle(deg_to_rad(q[5])); if q[2] == "spice": o = Data.erg_center(0)
+		if q[2] in ["ribs", "pan", "crest"]: o = _spot(q[2])
+		if q[2] == "mesa": var m := _mesa(); o = Vector2(m.x, m.y); f = f.rotated(m.z)
+		var e := w.terrain.at(o - f * q[4]) + Vector3.UP * float(q[3]); Net.sim.clock = q[1]; w.st.clock = q[1]; w.sky.clock = q[1]; Net.sim.storm = q[8]; w.st.storm = q[8]; w.sky.storm = q[8]; p.pos = w.terrain.at(o - f * (float(q[4]) + 6.0)); w.tv.update(e, 0.0, true); w.sky._last = -1.0; cam.fov = q[7]; cam.look_at_from_position(e, e + Vector3(f.x, tan(q[6]), f.y)); var best := 1e9
+		for i in int(a.get("frames", 12)): Net.sim.storm = q[8]; w.st.storm = q[8]; w.sky.storm = q[8]; await RenderingServer.frame_post_draw; if i > 3: best = minf(best, RenderingServer.viewport_get_measured_render_time_gpu(vp))
+		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0]); print("SHOT %s gpu %.1f ms" % [q[0], best])
+	get_tree().quit()
+## Where one of the things that lie about is: the nearest bones, a bush, or a crest that sand blows off.
+func _spot(k: String) -> Vector2:
+	var best := Vector2(300, 0); var near := 1e9
+	for l in w.tv.lying:
+		if l[3] != {ribs = 2, pan = 1, crest = 3}[k]: continue
+		for i in l[1]: var p: Vector3 = l[4] + l[0].get_instance_transform(i).origin; var r: float = absf(p.length() - 330.0) + (0.0 if k != "pan" or w.terrain.normal(p.x, p.z).y > 0.995 and not w.terrain.is_rock(p.x + 9, p.z) and not w.terrain.is_rock(p.x - 9, p.z) and not w.terrain.is_rock(p.x, p.z + 9) and not w.terrain.is_rock(p.x, p.z - 9) else 1000.0); if r < near: near = r; best = Vector2(p.x, p.z)
+	return best
+## The nearest tall cliff that faces open sand. x, y: its foot, z: the way into it.
+func _mesa() -> Vector3:
+	var best := Vector3(0, 300, 0); var top := 0.0
+	for i in 72:
+		var f := Vector2.from_angle(i * TAU / 72.0)
+		for d in range(230, 640, 4):
+			var c := f * float(d); if not w.terrain.is_rock(c.x, c.y): continue
+			var free := true; for k in range(8, 240, 8): var b := c - f * float(k); free = free and not w.terrain.is_rock(b.x, b.y) or d - k < 170
+			var u := c + f * 34.0; var h := w.terrain.height(u.x, u.y) - w.terrain.height(c.x, c.y); if free and h > top: top = h; best = Vector3(c.x, c.y, f.angle())
+			break
+	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "ride", "drum"]: t += dt; return
+	if a.shot in ["eyes", "ride", "drum", "desert"]: t += dt; return
 	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot == "step": return
 	t += dt; frames += 1
 	if a.shot in ["sand"]: w.player.pos = w.terrain.at(Vector2(20 - t * 9.0, 262 + t * 3.0)); w.player.ground_speed = 6.0; w.player.body_yaw = 1.2
 	if a.shot == "prints" and frames == 4: for i in 60: w.tv.stamp(w.terrain.at(Vector2(30 - i * 0.5, 244 + i * 0.52)), 0.8, 0.13, 0.23, 0.115, 0.05); w.tv.stamp(w.terrain.at(Vector2(4 + i * 0.5, 247 + i * 0.3)), -1.1, 0.5, 0.36, 0.16, 0.07)
-	if a.shot == "thopter": for e in Net.sim.ents.values(): if e.kind == "thopter": e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 24.0 * dt; e.y = w.terrain.height(e.pos.x, e.pos.y) + 9.0
+	if a.shot == "thopter": _flight(dt)
 	place(); if a.shot == "bench": bench(); return
 	if a.shot == "frames": flight(); return
 	if frames >= int(a.get("frames", 26)): set_script_done()
+## `--shot thopter --as park` or dive, `--eye x,y,z` from the machine.
+func _flight(dt: float) -> void:
+	var how: String = a.get("as", "fly")
+	for e in Net.sim.ents.values():
+		if e.kind != "thopter": continue
+		if how == "park": e.driver = 0; continue
+		e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 24.0 * dt; e.y = w.terrain.height(e.pos.x, e.pos.y) + (9.0 if how == "fly" else 70.0 - t * 24.0)
+	for x in w.ents.view.values(): if x.kind == "thopter" and frames < 4 and how != "park": x.power = 1.0; x.gear = 1.0
 var done := false
 func set_script_done() -> void:
 	if done: return

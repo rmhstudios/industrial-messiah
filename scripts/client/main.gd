@@ -25,7 +25,7 @@ func _ready() -> void:
 	if args.has("trailer") and not load("res://tools/trailer/shots.gd").can_instantiate(): get_tree().quit(1); return
 	if args.has("trailer"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "trailer"}, false); return
 	if args.has("bot"): Settings.temp = true
-	if args.get("bot", "") in ["opening", "play"]: Net.host({seed = int(args.get("seed", "5")), crew = 0, name = "bot"}, false); return
+	if args.get("bot", "") in ["opening", "play", "tow"]: Net.host({seed = int(args.get("seed", "5")), crew = 0, name = "bot"}, false); return
 	if args.has("state"): Settings.temp = true; Net.host({state = FileAccess.open(args.state, FileAccess.READ).get_var()[0], name = "shot"}, false); return
 	if args.has("shot"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "shot"}, false); return
 	if args.has("host"): Net.my_name = args.get("name", "Host"); Net.host({seed = 5, crew = 1, name = "test"}, true, int(args.get("port", str(Net.PORT)))); return
@@ -53,10 +53,6 @@ func _on(m: String, d: Variant) -> void:
 	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)
 	if film: film.w = world; world.director = film; world.add_child(film); film.start()
 	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
-## An invitation was accepted: leave what is running (it is saved) and go there.
-func follow(at: Array) -> void:
-	var e := Net.save_now(); if e != "": Net.sim.toast("Could not save: %s" % e, "bad", 1); return
-	Net.stop(false); _failed("Joining"); Net.my_name = Settings.profile.name; Net.join_any(at)
 func _failed(t: String) -> void:
 	if world: world.queue_free(); world = null
 	Pad.mouse(true)

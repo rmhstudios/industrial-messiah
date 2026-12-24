@@ -49,6 +49,20 @@ On foot you see your own arms, with the tool that fits the job: sword, pan, rock
 
 Capes hang from the shoulders and collide with torso, arms, legs and ground. They are solved after the pose, in parallel, at half rate more than 10 m away. `tests/run.sh test_cape` checks that none goes through the body.
 
+## Desert
+
+The heights are rules: saves, physics and the network depend on them. Everything else about the desert is looks, in `shaders/sand.gdshader`, one function per thing.
+
+- **At your feet** (`near_*`, to about 9 m) and **from there to the horizon** are separate, and blend between 4 and 9 m.
+- **Ripples** are one grown pattern (`ripple.png`) in three sizes. Mip maps calm it with distance, so it neither shimmers nor needs a fade of its own.
+- **`NativeTerrain.ground`** gives shading its normals, hollows, the height of a wall above the sand, and bare ground. It stays sharp where the mesh is coarse.
+- **`NativeTerrain.sunlit`** knows when the sun reaches and leaves every spot. Beyond the shadow map this makes the long shadows, on every preset. Change it together with `Data.sun_dir`.
+- **Sand never clings to a wall.** It lies on ledges and against the foot.
+- **Haze** is brighter than the land and as bright as the sky above it. The global `haze` is that colour. If a far mountain stands out lighter than the sky, the two have drifted apart.
+- **Stones, scrub, bones and blowing crests** come from `NativeTerrain.scatter`: the same for everyone, without collision.
+
+`tools/shot.sh OUT 1600x900 desert` takes the tour.
+
 ## Interface
 
 Apple's clarity with the film's restraint. Frosted dark glass, generous space, one accent colour, short soft motion. Titles are thin, wide and in capitals. Body text is Inter. Gauges are rings, like eclipses. Sounds are small wooden ticks, never beeps. Use `UI.Glass`, `UI.title`, `UI.button`, `UI.Ring`.
@@ -73,3 +87,7 @@ Most things need no explanation. Add words only when a player would otherwise ge
 | View distance | Metres. | *(empty, the value reads "1600 m")* |
 | Dart turret | Shoots raiders. Shields stop half the damage. | Shields stop half the damage. |
 | Spice derrick | | Drains the spice under it, 36 a minute. Hums, and worms can hear it. *(keep)* |
+
+## Stonework on player-built rooms
+
+Rooms get parapets (`crest`), splayed feet (`talus`) and buttresses (`bastion`) by themselves, wherever a roof ends. `Factory.stonework` decides where, `BuildView._trims` draws it. It is only looks: no cost, no health, no collision. A new wall piece needs nothing extra.

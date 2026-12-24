@@ -536,3 +536,17 @@ func test_leviathan_yard() -> void:
 	var w := s.fac.add("wall", Vector2i(200, 200), 0); var hp := w.hp; var o := s.spawn("worm", w.center() + Vector2(11, 0), "old"); s._bite(o); ok(w.hp < hp, "an old worm breaks walls further out"); var n := NativeWorms.new(); n.setup(s.terrain.nat)
 	for i in 60: n.begin(); n.step(1, "circle", i / 60.0, Vector2(300, 300), 0.0, 2.0, i / 60.0, 1.0 / 60.0)
 	var r: Array = n.rings(); ok(absf(r[0].basis.x.length() / 1.75 - 2.0) < 0.1 and r[0].origin.distance_to(r[1].origin) > 9.0, "and is drawn twice the size")
+
+## Friends among the houses make raids rarer, as the market window says, and a friend comes less often than a stranger.
+func test_raid_pace() -> void:
+	var n := []; var who := [0, 0]
+	for standing in [0.0, 40.0, 100.0]:
+		var s := sim(); s.level = 6; s.raid_t = 1.0; var came := 0; s.rep = [standing, standing, standing, standing]
+		for i in 40 * 3600: 
+			s._raid_second()
+			if s.raid: came += 1; s.raid = {}
+		n.append(came)
+	ok(n[0] >= 50 and n[0] <= 72, "strangers: %d raids in 40 hours" % n[0]); ok(absf(n[1] / float(n[0]) - 0.5) < 0.08, "standing 40: %d" % n[1]); ok(absf(n[2] / float(n[0]) - 0.25) < 0.06, "all friends: %d" % n[2])
+	var t := sim(); t.level = 6; t.rep = [80.0, 0.0, 0.0, 0.0]
+	for i in 400: t.start_raid(); who[int(t.raid.house == 0)] += 1; t.raid = {}
+	ok(who[1] < 20, "a friend came %d times in 400" % who[1]); t.rep[0] = -40.0; ok(t.hostility() > 1.0, "an offended house comes sooner")

@@ -34,6 +34,9 @@ func test_cockpit() -> void:
 				for m in c._cab.get_children(): if not m.transform.is_finite(): bad += 1
 				for m in c._hands.values(): if not m.transform.is_finite() or m.position.distance_to(Cockpit.CABS[k].eye) > 1.2: bad += 1
 			ok(bad == 0, "%s at %s fps: view and controls stay whole, hands in reach (%d bad)" % [k, fps, bad]); ok(off < 0.16 and worst < 0.35, "%s at %s fps: the head stays within %.3f m of its place, no jerk over %.2f m/s" % [k, fps, off, worst]); ends.append([n.global_transform.orthonormalized().affine_inverse() * c.eye, c._x.speed.x, c._x.steer.x])
+			if fps == 60:
+				var t0 := Time.get_ticks_usec(); for q in 300: c.look(0.0166)
+				print("    %s: %.0f us a frame" % [k, (Time.get_ticks_usec() - t0) / 300.0])
 			ok(hull.get_surface_override_material(0) != null and c._cab.visible, "%s: the hull makes room" % k); conf.v.cab = false; ok(not c.look(0.016) and hull.get_surface_override_material(0) == null and not c._cab.visible and not c._lamp.visible, "%s: and is whole from outside" % k); conf.v.cab = true; n.free()
 		for q in [1, 2]: ok(ends[0][0].origin.distance_to(ends[q][0].origin) < 0.03 and ends[0][0].basis.z.angle_to(ends[q][0].basis.z) < 0.02 and absf(ends[0][1] - ends[q][1]) < 0.03 and absf(ends[0][2] - ends[q][2]) < 0.06, "%s: the same end at any frame rate %s" % [k, [ends[0], ends[q]]])
 	conf.v.shake = 0.0; b.vehicle = 0; c.look(0.1); ok(not c.on, "nobody drives: no cockpit"); c.free(); b.cam.free(); conf.v.cab = kept[0]; conf.v.eyes = kept[1]; conf.v.shake = kept[2]

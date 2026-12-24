@@ -106,7 +106,8 @@ func place() -> void:
 	cam.fov = s[3]; cam.look_at_from_position(e, l)
 ## `--shot ride`, `drum` and `drive`: the real controls and the real camera. `--at 1,3.5` says at which seconds pictures are taken.
 func _play() -> void:
-	var p := w.player; w.hud.visible = o_hud(); await get_tree().process_frame; await get_tree().process_frame
+	var p := w.player; w.hud.visible = o_hud(); if not a.has("set-cab"): Settings.v.cab = false
+	await get_tree().process_frame; await get_tree().process_frame
 	while a.shot == "ride" and not w.ents.view.values().any(func(x): return x.kind == "worm"): p.pos = w.terrain.at(Vector2(-150, 560)); await get_tree().process_frame
 	if a.shot == "ride":
 		var e: Dictionary = w.ents.view.values().filter(func(x): return x.kind == "worm")[0]; for i in 12: p.pos = w.terrain.at(e.pos); p.yaw = e.yaw; await get_tree().process_frame

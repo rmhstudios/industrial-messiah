@@ -98,7 +98,7 @@ func pad_do(a: String, press: bool, b := "") -> void:
 		"guard": rmb = press
 		"done": if press: set_build("")
 		"run": if press and not held("sneak"): _run = true
-		"closer": if press and dist < (4.7 if vehicle else 2.3): see(true)
+		"closer": if press and dist < 2.3: see(true)
 		"farther": if press and seeing(): see(false)
 		_: if press: command(a)
 ## The controller was put down, taken away or a window opened: nothing stays pressed.

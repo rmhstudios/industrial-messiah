@@ -34,6 +34,10 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 - **Two halves.** `walk` owns hips and legs, `upper` owns torso, arms and weapon. So every action works while walking, sideways and backwards. Only the actions in `whole` move all of the body.
 - **Eyes lead.** `look` turns head and torso first, `yaw` turns the body.
 - **Every change blends.** `Blend` keeps the motion of the old action and fades it. `quick` sets how fast: short for a cut, long for kneeling.
+- **Legs start where they were.** A leap, a roll or a fall takes over the real pose of the legs, not the one planned for them.
+- **Weight.** `squat` is how far the knees give: a landing pushes it, standing up again starts from it.
+- **Nobody moves alike.** `habit` gives each person their own stride, swing and stoop. Use it for anything a crowd would do in step.
+- **Two hands.** `second_hand` puts the left hand on the handle, so an action only has to pose the right one.
 - **Prints, dust and sound** come from `landed`, the moment a foot comes down.
 
 A new action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures` checks sliding, jumps and sinking.

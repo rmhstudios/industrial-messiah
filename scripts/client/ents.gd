@@ -298,7 +298,7 @@ func docking(e: Dictionary, dt: float) -> bool:
 	e.pos = p.vpos; e.yaw = p.vyaw; e.x = p.vy; p.pos = Vector3(p.vpos.x, maxf(p.vy, ground(p.vpos)), p.vpos.y); return true
 func _up_airlifter(e: Dictionary, dt: float, night: float) -> void:
 	var A: Dictionary = Data.AIRLIFTER; var g: Dictionary = view.get(int(e.hopper), {}) if e.hopper else {}; var mine: bool = e.id == w.player.vehicle; var up: bool = e.driver != 0 or e.state == "home"; e.node.visible = e.state != "away" or e.driver != 0
-	if g: e.dock = 1.0 if e.dock == 0.0 and e.last == "" and g.x > 0.0 else minf(1.0, e.dock + dt / A.hook);   # whoever joins in mid-flight sees it held e.last = g.sub; e.let = 1.0
+	if g: e.dock = 1.0 if e.dock == 0.0 and e.last == "" and g.x > 0.0 else minf(1.0, e.dock + dt / A.hook); e.last = g.sub; e.let = 1.0   # whoever joins in mid-flight sees it held
 	elif e.dock > 0.0:   # let go: its feet are where they were, the hull is no longer part of it
 		if mine and e.dock >= 1.0: w.player.vy += A.high - A.perch; ride.take(w.player.vpos, w.player.vyaw, w.player.vy); e.x = w.player.vy
 		e.dock = 0.0

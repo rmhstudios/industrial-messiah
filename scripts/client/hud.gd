@@ -350,7 +350,7 @@ func on_build(_t: String) -> void: pass
 
 ## Windows with hundreds of parts take longer than a frame to make. So they are filled a few rows per frame, and the
 ## big ones are kept when closed and shown again if nothing they depend on has changed.
-const KEEP := ["build", "research", "market", "map", "stores"]; const FILL_US := 3000
+const KEEP := ["build", "research", "market", "map", "stores", "deeds"]; const FILL_US := 3000
 var cur := {}; var nxt := {}; var kept := {}; var _making := {}   ## {win, tab, slot, key, live, jobs, scroller, off, y}. nxt: replaces cur once it is full
 func _slot() -> String: return "%s%d" % [tab, {market = market_tab, build = cat}.get(tab, 0)]
 func _key() -> String:
@@ -360,6 +360,7 @@ func _key() -> String:
 		"research": return "%d,%d%s" % [t, s.level, pick()]
 		"map": return "%s%d" % [s.claims, s.level]
 		"stores": return "%d" % s.cap
+		"deeds": return "%d" % Settings.achievements.size()
 		"market":
 			if market_tab == 1: return "%d,%s" % [t, w.ents.view.values().reduce(func(a, e): return a + int(e.kind == "harvester") + 100 * int(e.kind == "thopter"), 0)]
 			if market_tab == 2: return "%d%s%s" % [s.level, s.rep, s.contracts.map(func(c): return [c.on, c.item, c.n, c.house])]
@@ -368,7 +369,7 @@ func _key() -> String:
 func _rebuild(anim := false) -> void:
 	var slot := _slot(); var key := _key(); if nxt: nxt.win.queue_free(); nxt = {}
 	if tab in KEEP and kept.has(slot) and kept[slot].key == key: _show(kept[slot], anim); return
-	var e := {tab = tab, slot = slot, key = key, live = [], jobs = [], scroller = null, y = 0}; _making = e; live = e.live; scroller = null; e.win = UI.Glass.new(24, 26, 0.70); e.win.set_meta("slot", slot); e.win.set_meta("keep", tab in KEEP or tab == "deeds"); e.win.set_meta("turns", tab in ORDER); var c := UI.v(16); e.win.add_child(c); var sz := Vector2(1040, 640)
+	var e := {tab = tab, slot = slot, key = key, live = [], jobs = [], scroller = null, y = 0}; _making = e; live = e.live; scroller = null; e.win = UI.Glass.new(24, 26, 0.70); e.win.set_meta("slot", slot); e.win.set_meta("keep", tab in KEEP); e.win.set_meta("turns", tab in ORDER); var c := UI.v(16); e.win.add_child(c); var sz := Vector2(1040, 640)
 	match tab:
 		"build": sz = Vector2(1120, 300); _build(c)
 		"research": _research(c)

@@ -8,8 +8,9 @@ const KIND := {worker = 0, raider = 1, duelist = 1, gunner = 1, saboteur = 0, gu
 var nat := NativeFigures.new(); var rids: Array[RID] = []; var img: Image
 
 func _ready() -> void:
-	nat.setup(ROWS); img = Image.create_empty(JOINTS * 3, ROWS, false, Image.FORMAT_RGBAF); Mats.joints = ImageTexture.create_from_image(img)
+	nat.setup(ROWS); img = Image.create_empty(JOINTS * 3, ROWS, false, Image.FORMAT_RGBAF); Mats.joints = ImageTexture.create_from_image(img); Mats.capes = ImageTexture.create_from_image(Image.create_empty(357, 25, false, Image.FORMAT_RGBAF))
 	for n in ["worker", "trooper", "champion"]:
 		var m := Mats.multi(Mats.model(n, true)[0].mesh, ROWS); m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); rids.append(m.multimesh.get_rid())
 func update(dt: float, cam: Vector3) -> void:
 	Mats.joints.update(Image.create_from_data(JOINTS * 3, ROWS, false, Image.FORMAT_RGBAF, nat.update(dt, cam, Settings.v.crowd, rids, ROWS)))
+	Mats.capes.update(Image.create_from_data(357, 25, false, Image.FORMAT_RGBAF, nat.capes()))

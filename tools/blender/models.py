@@ -293,48 +293,6 @@ def worm_seg(M):
     # one body ring, 3.4 m long, front +Y; each ring tucks under the one ahead
     M.lathe('worm', (0,0,0), [(2.70,-1.9),(2.90,-1.72),(2.98,-1.3),(3.02,-.8),(3.05,-.62),(2.90,-.56),(2.96,-.3),(3.02,.2),(3.07,.52),(2.92,.58),(2.97,.85),(3.03,1.3),(3.05,1.6),(2.86,1.68),(2.70,1.75)], 80, rot=(-90,0,0), lobes=26, depth=.016, wild=.17, grain=1.5)
 
-HAND = (.25,.012,.875)
-def held(M, name, f):
-    M.part(name); f(M); M.cur['off'] = __import__('mathutils').Vector(HAND)
-def body(M, armour, hood, accent):
-    """Articulated figure, 1.8 m, parts pivot at the joints. armour: house trooper, else desert suit."""
-    s1, s2 = ('hull2','dark') if armour else ('cloth2','leather')
-    M.lathe(s1, (0,0,.92), [(.155,0),(.165,.1),(.15,.2)], 16); M.part('torso', (0,0,1.05)); M.lathe(s1, (0,0,1.05), [(.15,0),(.165,.12),(.20,.30),(.205,.40),(.15,.50),(.07,.54)], 18, lobes=2, depth=.12)
-    for i in range(5): M.lathe(s2, (0,0,1.10+i*.075), [(.172+i*.008,0),(.180+i*.008,.012),(.172+i*.008,.03)], 18, lobes=2, depth=.12)
-    if armour: M.box('dark', (0,.13,1.22), (.34,.12,.30), taper=(1.1,.6), bevel=.03); M.box('dark', (0,-.13,1.2), (.34,.12,.34), taper=(1.1,.6), bevel=.03); M.box(accent, (0,.195,1.36), (.10,.02,.12), bevel=.005)
-    else: M.tube('dark', [(.08,.19,1.12),(.13,.19,1.3),(.10,.14,1.48),(.04,.13,1.56)], .012, 6); M.tube('dark', [(-.10,.18,1.10),(-.15,.16,1.35),(-.09,.10,1.52)], .012, 6); M.box('leather', (0,-.2,1.18), (.24,.10,.30), bevel=.03)
-    M.lathe('leather', (0,0,1.03), [(.172,0),(.18,.01),(.18,.06),(.172,.07)], 18, lobes=2, depth=.12)
-    M.part('head', (0,0,1.58), 'torso'); M.lathe('skin', (0,0,1.55), [(.055,0),(.055,.08)], 12); M.ball('skin', (0,.012,1.71), .098, (.88,1.0,1.18), 18); M.ball('skin', (0,.108,1.695), .018, (.8,1.2,1.4), 8)
-    if armour: M.ball('dark', (0,0,1.725), .128, (.95,1.05,1.15), 20, cut=-.02); M.box('dark', (0,.10,1.62), (.13,.07,.09), taper=(1.3,1), bevel=.015); M.box('glow', (0,.128,1.735), (.12,.012,.012), bevel=0)
-    else:
-        # face wrap over nose and mouth, shaded brow, small blue eyes
-        [M.ball('glowblue', (s*.033,.099,1.732), .0068, (1.5,.6,.8), seg=6) for s in (-1,1)]; M.lathe('cloth2', (0,.010,1.575), [(.082,0),(.098,.03),(.106,.08),(.104,.115),(.088,.135)], 20, lobes=3, depth=.03, wild=.012, grain=14); M.tube('dark', [(.012,.120,1.700),(.05,.112,1.672),(.092,.06,1.640),(.10,.0,1.60)], .0055, 6); M.ball('skin', (0,.085,1.765), .045, (1.5,.6,.34), 10)
-    if hood: M.cloth('cloth', [(1.872,.03,.03,.004),(1.862,.09,.10,.006),(1.80,.132,.148,.004),(1.70,.140,.145,-.018),(1.60,.125,.135,-.015),(1.54,.16,.15,-.01),(1.46,.25,.19,0)], 26, 5, .014, 74)
-    M.part('cape', (0,-.02,1.5), 'torso')
-    if hood: M.cloth('cloth', [(1.50,.215,.165,-.01),(1.38,.275,.215,-.02),(1.1,.29,.25,-.05),(.75,.33,.30,-.08),(.42,.37,.35,-.11)], 30, 9, .035, 120)
-    elif armour: M.cloth('cloth2', [(1.0,.18,.15,0),(.8,.21,.18,0),(.58,.24,.21,-.01)], 24, 7, .02, 60)
-    for s, n in ((-1,'L'),(1,'R')):
-        M.part('arm'+n, (s*.225,0,1.44), 'torso'); M.ball(s2 if armour else s1, (s*.235,0,1.43), .085 if armour else .068, seg=12); M.tube(s1, [(s*.235,0,1.43),(s*.246,0,1.23),(s*.25,0,1.16)], .055, 10, .045)
-        M.part('fore'+n, (s*.25,0,1.16), 'arm'+n); M.tube(s1, [(s*.25,0,1.16),(s*.25,.003,1.09),(s*.25,.01,.92)], .046, 10, .035); M.box(s2, (s*.25,.0,.93), (.085,.095,.17), taper=(1.15,1.1), bevel=.015); M.ball('leather' if not armour else 'dark', (s*.25,.012,.875), .042, (.8,1,1.3), 10)
-        M.part('leg'+n, (s*.095,0,.95)); M.tube(s1, [(s*.095,0,.97),(s*.096,.001,.88),(s*.099,.008,.60),(s*.10,.01,.52)], .082, 12, .06)
-        M.part('shin'+n, (s*.10,.01,.52), 'leg'+n); M.tube(s1, [(s*.10,.01,.52),(s*.10,.006,.44),(s*.10,-.008,.17),(s*.10,-.01,.10)], .06, 12, .045); M.box(s2, (s*.10,.045,.40), (.09,.05,.16), bevel=.015); M.part('foot'+n, (s*.10,-.01,.10), 'shin'+n); M.ball('leather' if not armour else 'dark', (s*.10,-.01,.10), .056, seg=12); M.box('leather' if not armour else 'dark', (s*.10,.04,0), (.10,.27,.12), taper=(.9,.6), shift=(0,-.05), bevel=.025)
-@model
-def worker(M): body(M, False, True, 'gold'); held(M, 'w1', blade); held(M, 'w2', sifter)
-@model
-def trooper(M): body(M, True, False, 'house'); held(M, 'w1', sword); held(M, 'w2', gun)
-@model
-def champion(M):
-    body(M, True, False, 'house'); M.part('crest', (0,0,1.8), 'head'); M.box('house', (0,-.03,1.82), (.03,.26,.14), taper=(1,.5), bevel=.008); M.part('mantle', (0,0,1.5), 'torso'); [M.box('dark', (s*.24,0,1.42), (.22,.26,.10), taper=(.6,.8), rot=(0,s*18,0), bevel=.03) for s in (-1,1)]; M.cloth('house', [(1.50,.2,.15,-.02),(1.3,.27,.2,-.04),(.8,.3,.28,-.10),(.25,.36,.36,-.16)], 28, 8, .035, 170); held(M, 'w1', sword)
-@model
-def blade(M):
-    # grip at the origin, blade along +Y. ivory curve like a worm tooth
-    M.tube('leather', [(0,-.09,0),(0,.06,0)], .016, 10); M.box('dark', (0,.075,-.012), (.07,.02,.024), bevel=.005); M.poly('tooth', [(-.017,.08),(-.020,.3),(-.006,.55),(.022,.78),(.014,.5),(.017,.3),(.018,.08)], .007, (0,0,-.0035), bevel=.0025); M.ball('dark', (0,-.10,0), .02, seg=10)
-@model
-def sword(M): M.tube('dark', [(0,-.11,0),(0,.07,0)], .017, 10); M.box('steel', (0,.085,-.014), (.13,.022,.028), bevel=.006); M.poly('steel', [(-.022,.09),(-.020,.80),(0,.90),(.020,.80),(.022,.09)], .009, (0,0,-.0045), bevel=.003)
-@model
-def gun(M): M.box('dark', (0,.15,-.04), (.05,.5,.08), bevel=.012); M.cyl('steel', (0,.38,.0), .014, .35, rot=(-90,0,0), seg=10); M.box('leather', (0,-.08,-.10), (.035,.06,.12), rot=(18,0,0), bevel=.01)
-@model
-def sifter(M): M.tube('leather', [(0,-.5,0),(0,.35,0)], .015, 8); M.lathe('steel', (0,.52,0), [(.19,0),(.21,.02),(.20,.06),(.18,.05)], 24); M.lathe('copper', (0,.52,.01), [(.18,0),(.01,-.03)], 24)
 @model
 def shield(M): M.ball('glowblue', (0,0,0), 1, seg=24)
 @model
@@ -377,4 +335,4 @@ def monkey(M):
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for n in (sys.argv[1:] or REG): R.seed(4); M = Model(n); REG[n](M); t = M.export_figure(OUT) if n in ('worker','trooper','champion') else M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)))
+    for n in (sys.argv[1:] or REG): R.seed(4); M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)))

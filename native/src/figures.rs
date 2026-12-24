@@ -5,15 +5,17 @@
 //!  * torso and head follow the eyes
 //!  * a change of action keeps the motion of the old one and lets it fade (`Blend`), so nothing jumps
 //! docs/ART_GUIDE.md, "Movement", explains how to add an action.
+use crate::cloth::{Cape, N as POINTS};
 use crate::terrain::NativeTerrain;
+use rayon::prelude::*;
 use godot::classes::RenderingServer;
 use godot::prelude::*;
 use std::f32::consts::{PI, TAU};
 
 pub const J: usize = 16;
 const PARENT: [usize; J] = [0, 0, 1, 1, 1, 4, 0, 6, 1, 8, 0, 10, 9, 9, 7, 11];
-const PIVOT: [[f32; 3]; J] = [[0.0, 0.95, 0.0], [0.0, 1.05, 0.0], [0.0, 1.58, 0.0], [0.0, 1.5, 0.02], [-0.225, 1.44, 0.0], [-0.25, 1.16, 0.0], [-0.095, 0.95, 0.0], [-0.10, 0.52, -0.01],
-    [0.225, 1.44, 0.0], [0.25, 1.16, 0.0], [0.095, 0.95, 0.0], [0.10, 0.52, -0.01], [0.25, 0.875, -0.012], [0.25, 0.875, -0.012], [-0.10, 0.10, 0.01], [0.10, 0.10, 0.01]];
+const PIVOT: [[f32; 3]; J] = [[0.0, 0.95, 0.0], [0.0, 1.05, 0.0], [0.0, 1.58, 0.0], [0.0, 1.5, 0.02], [-0.208, 1.44, 0.0], [-0.238, 1.16, 0.0], [-0.095, 0.95, 0.0], [-0.10, 0.52, -0.01],
+    [0.208, 1.44, 0.0], [0.238, 1.16, 0.0], [0.095, 0.95, 0.0], [0.10, 0.52, -0.01], [0.240, 0.815, -0.045], [0.240, 0.815, -0.045], [-0.10, 0.10, 0.01], [0.10, 0.10, 0.01]];
 const BODY: usize = 0;
 const TORSO: usize = 1;
 const HEAD: usize = 2;
@@ -31,6 +33,10 @@ const W2: usize = 13;
 const LEG: [[usize; 3]; 2] = [[LEGL, SHINL, 14], [LEGR, SHINR, 15]];
 const ANKLE: f32 = 0.10; // height of the ankle above the sole
 const REACH: f32 = 0.846; // a leg that is almost straight
+
+/// Capes that are simulated at the same time. Row 0 of their texture is one hanging still, for everyone further away.
+const CAPES: usize = 24;
+const CAPE_NEAR: f32 = 45.0;
 
 const SNEAK: i32 = 3;
 const LIGHT: i32 = 4;
@@ -84,13 +90,13 @@ impl Blend {
 /// at: the point on the ground under the ankle. t: how far through a step, 1 is planted. time: length of a step that is
 /// not part of the walk cycle.
 #[derive(Clone, Copy, Default)]
-struct Foot { at: Vector3, from: Vector3, t: f32, time: f32, yaw: f32, yaw0: f32, used: bool, pitch: Spring, high: f32, y: Spring, fk: Vector3 }
+struct Foot { at: Vector3, from: Vector3, to: Vector3, t: f32, time: f32, yaw: f32, yaw0: f32, turn: f32, used: bool, pitch: Spring, high: f32, y: Spring, fk: Vector3 }
 
 #[derive(Clone)]
 struct Fig {
     model: u8, alive: bool, fresh: bool, pos: Vector3, yaw: f32, look: f32, anim: i32, was: i32, weapon: i32, speed: f32, eye: f32, cols: [f32; 3], scale: f32, hand: Transform3D,
     t: f32, life: f32, combo: u32, seed: u32, last: Vector3, vel: Vector3, acc: Vector3, face: Spring, phase: f32, going: bool, foot: [Foot; 2], steps: u32,
-    ik: f32, hip: Spring, side: f32, head: Spring, nod: Spring, run: Spring, lean: [Spring; 2], arm: [Spring; 2], off: [Spring; 3], step_y: Spring, cape: [Spring; 2], blend: [Blend; J], flash: f32, fell: f32, out: [Transform3D; J],
+    ik: f32, hip: Spring, side: f32, head: Spring, nod: Spring, run: Spring, lag: Spring, over: Spring, drop: Spring, lean: [Spring; 2], arm: [Spring; 2], off: [Spring; 3], step_y: Spring, cape: [Spring; 2], blend: [Blend; J], flash: f32, fell: f32, out: [Transform3D; J],
 }
 
 /// Actions that move the whole body. All others leave the legs to `walk`.
@@ -142,6 +148,10 @@ fn upper(f: &Fig, r: &mut [[f32; 3]; J]) -> Vector3 {
 type Ground<'a> = &'a dyn Fn(f32, f32) -> f32;
 
 impl Fig {
+    /// Forgets all motion and stands up again where it is.
+    fn reset(&mut self) {
+        let z = Spring::default(); self.fresh = true; self.phase = 0.0; self.going = false; self.hip = z; self.head = z; self.nod = z; self.run = z; self.lag = z; self.over = z; self.drop = z; self.lean = [z; 2]; self.arm = [z; 2]; self.off = [z; 3]; self.cape = [z; 2]; self.blend = [Blend::NEW; J]; self.fell = 0.0; self.side = 1.0;
+    }
     /// Puts both feet under the body, for someone who just appeared.
     fn stand(&mut self) {
         self.last = self.pos; self.vel = Vector3::ZERO; self.acc = Vector3::ZERO; self.face = Spring { x: self.yaw, v: 0.0 }; self.step_y = Spring::default(); self.fresh = false; self.ik = if whole(self.anim) { 0.0 } else { 1.0 };
@@ -174,11 +184,11 @@ impl Fig {
                 if f.t >= 1.0 && !f.used && p >= duty || far_off { f.from = f.at; f.yaw0 = f.yaw; f.t = 0.0; f.used = true; f.time = if far_off && p < duty { 0.20 } else { 0.0 }; }
             }
             if f.t < 1.0 {
-                let q = if f.time > 0.0 { f.t + dt / f.time } else if moving { if p >= duty { f.t.max((p - duty) / (1.0 - duty)) } else { 1.0 } } else { f.t + dt / 0.24 }; f.t = q.min(1.0);
+                let q = if f.time > 0.0 { f.t + dt / f.time } else if moving { if p >= duty { f.t.max((p - duty) / (1.0 - duty)) } else { 1.0 } } else { f.t + dt / 0.24 }; let first = f.t == 0.0; f.t = q.min(f.t + dt / mix(0.13, 0.09, self.run.x)).min(1.0); // out of step: hurry, but do not jump
                 let left = if moving && f.time == 0.0 { (1.0 - f.t) * (1.0 - duty) / rate.max(0.1) } else { (1.0 - f.t) * f.time.max(0.24) };
                 let mut to = rest + hv * left + if moving { dir * (0.42 * far * c) } else { Vector3::ZERO }; if sneak && moving { to += right(yaw) * ((hash(id) - 0.5) * 0.22) + dir * ((hash(id + 77) - 0.5) * 0.20); }
-                let e = f.t * f.t * (3.0 - 2.0 * f.t); f.at = f.from.lerp(to, e); f.yaw = f.yaw0 + wrap(yaw - sd * mix(0.13, 0.03, self.run.x) - f.yaw0) * e;
-                let long = flat(to - f.from).length(); let arc = (f.t * PI).sin(); f.high = arc.powf(0.8) * (if sneak { 0.035 } else { mix(mix(0.055, 0.13, s(0.1, 1.6, long)), 0.27, self.run.x) }) * c;
+                f.to = if first { to } else { f.to + (to - f.to) * (1.0 - (-dt * 22.0).exp()) }; let to = f.to; let e = f.t * f.t * (3.0 - 2.0 * f.t); f.at = f.from.lerp(to, e); let turn = wrap(yaw - sd * mix(0.13, 0.03, self.run.x) - f.yaw0); f.turn = if first { turn } else { f.turn + wrap(turn - f.turn) }; f.yaw = f.yaw0 + f.turn * e; // the same way round for the whole step
+                let long = flat(to - f.from).length(); let arc = (f.t * PI).sin().max(0.0); f.high = arc.powf(0.8) * (if sneak { 0.035 } else { mix(mix(0.055, 0.13, s(0.1, 1.6, long)), 0.27, self.run.x) }) * c;
                 if sneak { f.at += right(yaw) * (sd * 0.13 * arc); }
                 if f.t >= 1.0 { f.high = 0.0; self.steps = self.steps.wrapping_add(1); steps.extend_from_slice(&[f.at.x, self.pos.y, f.at.z, f.yaw, sp, if sneak { 1.0 } else { 0.0 }]); }
             } else if !moving { let e = flat(f.at - rest).length() / c + wrap(f.yaw - yaw).abs() * 0.22; if e > worst.1 { worst = (i, e); } }
@@ -196,7 +206,7 @@ impl Fig {
         if carried { for f in &mut self.foot { f.at += flat(moved); f.from += flat(moved); } }
         let v0 = self.vel; let aim = if carried { Vector3::new(0.0, raw.y, 0.0) } else { raw }; self.vel += (aim - self.vel) * (1.0 - (-dt * 18.0).exp()); self.acc += ((self.vel - v0) / dt.max(1e-4) - self.acc) * (1.0 - (-dt * 12.0).exp());
         if !full && moved.y.abs() > 0.14 && !changed { self.step_y.x -= moved.y; } self.step_y.to(0.0, 0.06, dt);
-        self.face.x += wrap(self.yaw - self.face.x) - (self.yaw - self.face.x); self.face.to(self.yaw, if matches!(self.anim, LIGHT | HEAVY | DODGE) { 0.03 } else { 0.06 }, dt); // same way round
+        self.face.x = self.yaw - wrap(self.yaw - self.face.x); self.face.to(self.yaw, if matches!(self.anim, LIGHT | HEAVY | DODGE) { 0.03 } else { 0.06 }, dt); // same way round
         let spin = self.face.v; let sp = flat(self.vel).length() / c; self.run.to(s(2.4, 6.6, sp), 0.10, dt); if self.anim == FALL { self.fell = self.fell.min(self.vel.y); }
         if changed && self.was == FALL && !full { self.off[1].v += (self.fell * 0.42).max(-4.5); self.lean[0].v += (self.fell * 0.10).max(-1.4); } if self.anim != FALL { self.fell = 0.0; }
         self.walk(dt, ground, steps); let ik_to = if full { 0.0 } else { 1.0 }; let st = dt / 0.17; self.ik += (ik_to - self.ik).clamp(-st, st); let ik = self.ik * self.ik * (3.0 - 2.0 * self.ik);
@@ -210,9 +220,9 @@ impl Fig {
         let mut r = [[0f32; 3]; J]; calm(self, &mut r); if self.anim > 2 { let keep = [r[TORSO], r[HEAD]]; if !matches!(self.anim, SNEAK) { r = [[0f32; 3]; J]; r[TORSO][0] = keep[0][0] * 0.5; } } let mut off = upper(self, &mut r);
         let sway = if full { 0.0 } else { 1.0 }; let (l, q) = (self.arm[0].x, self.arm[1].x); let steady = if matches!(self.anim, 0 | SNEAK) { 1.0 } else { 0.35 };
         if !full {
-            let down = [self.foot[0].t >= 1.0, self.foot[1].t >= 1.0]; let u = self.run.x; let low = stance(self.anim, self.weapon)[0] + 0.035 * u; let air = !down[0] && !down[1]; let x = match down { [true, false] => -1.0, [false, true] => 1.0, _ => 0.0 };
-            off.y += -low + if air { 0.045 * u } else if x != 0.0 { mix(0.012, -0.035, u) } else { -0.018 }; off.x += x * mix(0.030, 0.012, u) + (self.life * 0.37 + self.seed as f32 * 1.7).sin() * 0.016 * (1.0 - s(0.1, 0.8, sp)); off.z += self.lean[0].x * 0.10;
-            let feet = wrap((self.foot[0].yaw + self.foot[1].yaw) * 0.5 - self.face.x); let lag = if self.going { 0.0 } else { feet.clamp(-0.6, 0.6) * 0.45 };
+            let down = [self.foot[0].t >= 1.0, self.foot[1].t >= 1.0]; let u = self.run.x; let low = stance(self.anim, self.weapon)[0] + 0.035 * u; let air = !down[0] && !down[1]; let x = match down { [true, false] => -1.0, [false, true] => 1.0, _ => 0.0 }; let x = self.over.to(x, 0.028, dt);
+            off.y += -low + if air { 0.045 * u } else { mix(-0.018, mix(0.012, -0.035, u), x.abs()) }; off.x += x * mix(0.030, 0.012, u) + (self.life * 0.37 + self.seed as f32 * 1.7).sin() * 0.016 * (1.0 - s(0.1, 0.8, sp)); off.z += self.lean[0].x * 0.10;
+            let feet = (wrap(self.foot[0].yaw - self.face.x) + wrap(self.foot[1].yaw - self.face.x)) * 0.5; let lag = self.lag.to(if self.going { 0.0 } else { feet.clamp(-0.6, 0.6) * 0.45 }, 0.05, dt);
             r[BODY][1] += self.hip.x + lag - (l - q) * mix(0.14, 0.22, u) * sway; r[BODY][2] += x * mix(-0.045, -0.03, u) + self.lean[1].x * 0.4; r[BODY][0] += self.lean[0].x * 0.35; r[TORSO][1] += -(self.hip.x + lag) * 0.9 + (l - q) * 0.10 * steady; r[TORSO][2] += self.lean[1].x * 0.6 + x * mix(0.045, 0.03, u); r[TORSO][0] += self.lean[0].x * 0.65; r[HEAD][0] -= self.lean[0].x * 0.75; r[HEAD][2] -= self.lean[1].x * 0.7;
         }
         if !matches!(self.anim, DODGE | DEAD) { let body = if matches!(self.anim, BLOCK | AIM | WIND) { 0.5 } else { 0.30 }; r[TORSO][1] += look * body * mix(1.0, 0.6, self.run.x); r[HEAD][1] += look * (1.0 - body * mix(1.0, 0.6, self.run.x)); r[TORSO][0] += nod * 0.22; r[HEAD][0] += nod * 0.50; }
@@ -231,7 +241,7 @@ impl Fig {
             sole[i] = slope * Basis::from_axis_angle(Vector3::UP, wrap(f.yaw - self.face.x)) * Basis::from_axis_angle(Vector3::RIGHT, -th);
             if f.t >= 1.0 && !full { let h = Vector3::new(ankle[i].x - hips.x - PIVOT[LEG[i][0]][0], 0.0, ankle[i].z - hips.z).length(); top = top.min(ankle[i].y + (REACH * REACH - h * h).max(0.16).sqrt()); }
         }
-        let hips = Vector3::new(hips.x, mix(hips.y, top, ik), hips.z);
+        let drop = self.drop.to((hips.y - top).max(0.0), 0.022, dt); let hips = Vector3::new(hips.x, hips.y - drop * ik, hips.z);
 
         // Joints from the hips outwards.
         let mut m = [Transform3D::IDENTITY; J]; m[BODY] = Transform3D::new(q[BODY], hips - q[BODY] * v3(PIVOT[BODY]));
@@ -270,19 +280,26 @@ fn leg(h: Vector3, a: Vector3, pole: Vector3, i: usize) -> (Basis, Basis, Vector
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-pub struct NativeFigures { f: Vec<Fig>, bufs: [Vec<f32>; 3], tex: Vec<f32>, rows: usize, born: u32, land: Option<Gd<NativeTerrain>>, steps: Vec<f32>, base: Base<RefCounted> }
+pub struct NativeFigures { f: Vec<Fig>, bufs: [Vec<f32>; 3], tex: Vec<f32>, rows: usize, born: u32, land: Option<Gd<NativeTerrain>>, steps: Vec<f32>, capes: Vec<Option<Box<Cape>>>, sheet: Vec<f32>, wind: Vector3, base: Base<RefCounted> }
 
 #[godot_api]
 impl NativeFigures {
-    #[func] fn setup(&mut self, rows: i64) { self.rows = rows as usize; self.tex = vec![0.0; self.rows * J * 12]; }
+    #[func] fn setup(&mut self, rows: i64) { self.rows = rows as usize; self.tex = vec![0.0; self.rows * J * 12]; self.sheet = vec![0.0; (CAPES + 1) * POINTS * 4];
+        let still = [Transform3D::IDENTITY; J]; let mut c = Cape::new(); for _ in 0..90 { c.step(&still, Transform3D::IDENTITY, 1.0, Vector3::ZERO, &|_, _| 0.0, 1.0 / 60.0); } c.write(Transform3D::IDENTITY, &mut self.sheet[..POINTS * 4]);
+    }
+    #[func] fn blow(&mut self, wind: Vector3) { self.wind = wind; }
+    /// Cape points for the shader, one row of texels per cape.
+    #[func] fn capes(&self) -> PackedByteArray { let b: Vec<u8> = self.sheet.iter().flat_map(|v| v.to_le_bytes()).collect(); PackedByteArray::from(b) }
+    /// How deep the cape of figure i is inside its body, and how far it is stretched. For tests.
+    #[func] fn cape_state(&self, i: i64) -> Vector4 { match (self.capes.get(i as usize), self.f.get(i as usize)) { (Some(Some(c)), Some(f)) => { let (a, b) = (c.inside(f.scale), c.stretch(f.scale)); Vector4::new(a.0, b.0, (a.1 * 1000 + a.2) as f32, b.1 as f32) } _ => Vector4::ZERO } }
     #[func] fn walk_on(&mut self, land: Gd<NativeTerrain>) { self.land = Some(land); }
     /// Reserve a figure. model: 0 worker, 1 trooper, 2 champion. Returns its slot, or -1 when full.
     #[func]
     fn spawn(&mut self, model: i64, scale: f32) -> i64 {
         self.born = self.born.wrapping_add(1); let z = Spring::default();
         let n = Fig { model: model as u8, alive: true, fresh: true, pos: Vector3::ZERO, yaw: 0.0, look: 0.0, anim: 0, was: 0, weapon: 1, speed: 0.0, eye: 0.0, cols: [0.0; 3], scale, hand: Transform3D::IDENTITY, t: 0.0, life: hash(self.born) * 40.0, combo: 0, seed: self.born, last: Vector3::ZERO, vel: Vector3::ZERO, acc: Vector3::ZERO, face: z, phase: 0.0, going: false, foot: [Foot::default(); 2], steps: 0,
-            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J] };
-        if let Some(i) = self.f.iter().position(|f| !f.alive) { self.f[i] = n; return i as i64; }
+            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J] };
+        if let Some(i) = self.f.iter().position(|f| !f.alive) { self.f[i] = n; if let Some(c) = self.capes.get_mut(i) { *c = None; } return i as i64; }
         if self.f.len() >= self.rows { return -1; } self.f.push(n); self.f.len() as i64 - 1
     }
     #[func] fn release(&mut self, i: i64) { if let Some(f) = self.f.get_mut(i as usize) { f.alive = false; } }
@@ -309,20 +326,30 @@ impl NativeFigures {
     /// Animate everyone near the camera, upload instance buffers, and return the joint texture data.
     #[func]
     fn update(&mut self, dt: f32, cam: Vector3, radius: f32, meshes: Array<Rid>, capacity: i64) -> PackedByteArray {
-        let cap = capacity as usize; for b in &mut self.bufs { b.clear(); } let r2 = radius * radius; let mut row = 0usize; self.steps.clear(); let mut made = Vec::new();
+        let cap = capacity as usize; for b in &mut self.bufs { b.clear(); } let r2 = radius * radius; let mut row = 0usize; self.steps.clear(); let mut made = Vec::new(); if self.capes.len() < self.f.len() { self.capes.resize_with(self.f.len(), || None); } let mut hang: Vec<(usize, usize, Transform3D)> = Vec::new();
         let land = self.land.as_ref().map(|l| l.bind()); let ground = |x: f32, z: f32| land.as_ref().map_or(0.0, |l| l.height(x, z));
         for (i, f) in self.f.iter_mut().enumerate() {
-            if !f.alive { continue; } if (f.pos - cam).length_squared() > r2 { f.fresh = true; continue; }
-            made.clear(); f.animate(dt.clamp(1e-4, 0.1), &ground, &mut made); for s in made.chunks(6) { self.steps.push(i as f32); self.steps.extend_from_slice(s); }
+            if !f.alive { continue; } let away = (f.pos - cam).length_squared(); if away > r2 { f.fresh = true; self.capes[i] = None; continue; }
+            if !(f.pos.is_finite() && f.yaw.is_finite() && f.look.is_finite() && f.eye.is_finite()) { continue; }
+            made.clear(); f.animate(dt.clamp(1e-4, 0.1), &ground, &mut made);
+            if !f.out.iter().all(|m| m.is_finite()) || !f.face.x.is_finite() { f.reset(); made.clear(); f.animate(1e-3, &ground, &mut made); } // must not happen, but nobody disappears for good
+            for s in made.chunks(6) { self.steps.push(i as f32); self.steps.extend_from_slice(s); }
             let base = &mut self.tex[row * J * 12..(row + 1) * J * 12];
             for j in 0..J {
                 let mut o = f.out[j]; if (j == W1 && f.weapon != 1) || (j == W2 && f.weapon != 2) { o.basis = Basis::from_scale(Vector3::ZERO); }
                 let q = &mut base[j * 12..j * 12 + 12]; for a in 0..3 { let w = o.basis.rows[a]; q[a * 4] = w.x; q[a * 4 + 1] = w.y; q[a * 4 + 2] = w.z; q[a * 4 + 3] = [o.origin.x, o.origin.y, o.origin.z][a]; }
             }
-            let (sy, cy) = f.face.x.sin_cos(); let c = f.scale; let y = f.pos.y + f.step_y.x;
-            let b = &mut self.bufs[f.model as usize]; if b.len() < cap * 16 { b.extend_from_slice(&[cy * c, 0.0, sy * c, f.pos.x, 0.0, c, 0.0, y, -sy * c, 0.0, cy * c, f.pos.z, row as f32, f.cols[0], f.cols[1], f.cols[2]]); }
+            let (sy, cy) = f.face.x.sin_cos(); let c = f.scale; let y = f.pos.y + f.step_y.x; let mut slot = 0;
+            if f.model != 1 && away < CAPE_NEAR * CAPE_NEAR && hang.len() < CAPES { slot = hang.len() + 1; hang.push((i, slot, Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(c, c, c)), Vector3::new(f.pos.x, y, f.pos.z)))); } else { self.capes[i] = None; }
+            let b = &mut self.bufs[f.model as usize]; if b.len() < cap * 16 { b.extend_from_slice(&[cy * c, 0.0, sy * c, f.pos.x, 0.0, c, 0.0, y, -sy * c, 0.0, cy * c, f.pos.z, row as f32, f.cols[0] + slot as f32 * 8.0, f.cols[1], f.cols[2]]); }
             row += 1; if row >= self.rows { break; }
         }
+        // Capes hang from the finished pose. The ground under each one is taken as a plane, so they can run side by side.
+        let mut work: Vec<_> = hang.iter().map(|&(i, slot, root)| { let p = root.origin; let (a, b, c) = (ground(p.x, p.z), ground(p.x + 0.6, p.z), ground(p.x, p.z + 0.6)); (i, slot, root, [p.x, p.z, a, (b - a) / 0.6, (c - a) / 0.6], self.capes[i].take().unwrap_or_else(|| Box::new(Cape::new()))) }).collect();
+        let figs: Vec<([Transform3D; J], f32)> = work.iter().map(|w| (self.f[w.0].out, self.f[w.0].scale)).collect(); let wind = self.wind; let dt = dt.clamp(0.0, 0.1);
+        let mut rows: Vec<&mut [f32]> = self.sheet[POINTS * 4..].chunks_mut(POINTS * 4).take(work.len()).collect();
+        work.par_iter_mut().zip(figs.par_iter()).zip(rows.par_iter_mut()).for_each(|((w, f), row)| { let g = w.3; w.4.step(&f.0, w.2, f.1, wind, &|x, z| g[2] + (x - g[0]) * g[3] + (z - g[1]) * g[4], dt); w.4.write(w.2, row); });
+        for w in work { self.capes[w.0] = Some(w.4); }
         let mut rs = RenderingServer::singleton();
         for (k, b) in self.bufs.iter_mut().enumerate() { let c = (b.len() / 16) as i32; b.resize(cap * 16, 0.0); if k >= meshes.len() { continue; } let id = meshes.at(k); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); rs.multimesh_set_visible_instances(id, c); }
         let bytes: Vec<u8> = self.tex.iter().flat_map(|v| v.to_le_bytes()).collect(); PackedByteArray::from(bytes)

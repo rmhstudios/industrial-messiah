@@ -3,6 +3,7 @@
 use godot::prelude::*;
 
 mod belts;
+mod cloth;
 mod discord;
 mod factory;
 mod figures;

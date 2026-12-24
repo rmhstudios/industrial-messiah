@@ -145,6 +145,17 @@ func test_invite() -> void:
 	ok(Invite.private("192.168.0.1") and Invite.private("172.20.1.1") and Invite.private("100.90.0.1") and not Invite.private("172.40.1.1") and not Invite.private("8.8.8.8"), "home addresses")
 	var q := PackedByteArray([0, 1, 0, 0, 0x21, 0x12, 0xA4, 0x42, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); var b := q.duplicate(); b[0] = 1; b[1] = 1; b.append_array(PackedByteArray([0x80, 0x22, 0, 3, 65, 66, 67, 0, 0, 0x20, 0, 8, 0, 1, 9, 9, 203 ^ 0x21, 0 ^ 0x12, 113 ^ 0xA4, 7 ^ 0x42]))
 	ok(Invite.read_stun(b, q) == "203.0.113.7", "address from the answer"); b[10] = 99; ok(Invite.read_stun(b, q) == "", "someone else's answer")
+## Swinging while spinning round, at every frame rate and past the half turn: nobody falls apart or disappears.
+func test_figures_spin() -> void:
+	for hz: int in [20, 60, 144, 240, 1000]:
+		var dt := 1.0 / hz; var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var yaw := 0.0; var broken := 0; var far := 0.0; var p := Vector3(5, 0, 5)
+		for q in mini(hz * 6, 3000):
+			var t := q * dt; yaw = wrapf(yaw + dt * 9.0, -PI, PI); p += Vector3(-sin(yaw), 0, -cos(yaw)) * 3.0 * dt; f.put(id, p, yaw, wrapf(yaw + 2.0, -PI, PI), [4, 0, 5, 4, 6][int(t * 3.0) % 5], 3.0, sin(t * 7.0) * 1.4, 1, 0.0, 0.0); f.update(dt, p, 100.0, [], 2)
+			for j in 16:
+				var x: Transform3D = f.joint(id, j)
+				if not x.is_finite(): broken += 1
+				elif j < 12: far = maxf(far, x.origin.distance_to(p + Vector3.UP))
+		ok(broken == 0, "%d fps: %d broken joints" % [hz, broken]); ok(far < 1.6, "%d fps: a joint is %.2f m away" % [hz, far])
 ## People move: planted feet stay put, nothing jumps when actions change, heads follow the eyes, prints land under feet.
 func test_figures() -> void:
 	var dt := 1.0 / 60.0; var go := func(sp: float, a: float) -> Vector3: return Vector3(-sin(a), 0, -cos(a)) * sp

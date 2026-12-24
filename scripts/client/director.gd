@@ -10,11 +10,14 @@ const SHOTS := {
 	prints = [0.66, Vector3(30, 0, 240), Vector3(8, 0, 268), 60], worm = [0.70, Vector3(62, 0, 268), Vector3(0, 10, 235), 50], worm2 = [0.66, Vector3(14, 0, 186), Vector3(0, 13, 232), 58], dusk = [0.735, Vector3(90, 0, 60), Vector3(-10, 6, 0), 55], night = [0.93, Vector3(-50, 10, 30), Vector3(0, 6, -10), 60], thopter = [0.64, Vector3(20, 0, 16), Vector3(0, 0, 0), 50], fight = [0.70, Vector3(0, 0, 0), Vector3(0, 0, 0), 48], vista = [0.30, Vector3(250, 46, 330), Vector3(-200, -10, -200), 60]}
 
 static func prepare(o: Dictionary) -> void:
-	var s := Net.sim; Stage.rich(s); var n: String = o.shot
+	var s := Net.sim; var n: String = o.shot; Stage.rich(s, 9, not n in ["shack", "home", "inside"])
+	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["hub", "factory", "dusk", "night", "vista", "bench", "frames"]: Stage.base(s)
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
 	if n.begins_with("worm"): var e := s.spawn_worm(Data.erg_center(0)); e.pos = Data.erg_center(0); e.yaw = 0.15; e.state = "emerge"; e.dist = -1.0; e.t = 0.0
+	if n == "ride": var e := s.spawn_worm(Vector2(-150, 560)); e.state = "circle"; e.t = 0.0; e.yaw = 0.4; s.techs.hooks = true
+	if n == "drum": s.techs.thumpers = true
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
 	if n in ["fight", "bench", "frames"]: for i in 9: var e := s.spawn("enemy", Vector2(70 + (i % 3) * 3.0, 40 + i * 1.6), ["raider", "duelist", "champion"][i % 3]); e.house = i % 4; e.maxhp = 99999; e.hp = 99999
 	var cam_shot: Array = SHOTS.get(n, SHOTS.hub); s.clock = float(o.get("clock", cam_shot[0]))
@@ -23,8 +26,12 @@ func start() -> void:
 	if a.shot == "eyes": _eyes(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
+	if a.shot in ["ride", "drum"]: _play(); return
 	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.hud.visible = o_hud(); var p := w.player
 	match a.shot:
+		"shack": p.pos = w.terrain.at(Vector2(1.5, 7.5)); p.body_yaw = 0.3
+		"home": p.pos = w.terrain.at(Vector2(3, 15)); p.body_yaw = -0.5
+		"inside": p.pos = w.terrain.at(Vector2(9, 5)); p.pos.y = w.fac.deck(Vector3(9, p.pos.y + 1.0, 5)); p.body_yaw = 2.2
 		"figure": p.pos = w.terrain.at(Vector2(0, 160)); p.body_yaw = 0.6; p.weapon = 1; p.anim = 1 << 5
 		"fight": p.pos = w.terrain.at(Vector2(68, 48)); p.body_yaw = -1.6; p.weapon = 1; p.pose = int(a.get("act", str(Figures.BLOCK))) | 32; p.anim = p.pose
 		"sand", "worm", "worm2": p.pos = w.terrain.at(Vector2(10, 262)); p.weapon = 1
@@ -37,6 +44,9 @@ func place() -> void:
 	match a.shot:
 		"figure": var p := w.player.pos; e = p + Vector3(-1.3, 1.5, -2.5); l = p + Vector3(0, 1.05, 0); if a.has("eye"): var q: PackedFloat64Array = String(a.eye).split_floats(","); e = p + Vector3(q[0], q[1], q[2])
 		"fight": var p := w.player.pos; e = p + Vector3(-3.2, 2.1, 4.4); l = p + Vector3(3.5, 1.0, -3.5)
+		"shack": e = g.call(Vector3(-8.0, 1.7, 13.0)); l = g.call(Vector3(0, 1.6, 0))
+		"home": e = g.call(Vector3(-5.0, 3.6, 25.0)); l = g.call(Vector3(6, 2.2, 2))
+		"inside": var p := w.player.pos; e = p + Vector3(2.2, 1.7, 0.2); l = p + Vector3(-2.2, 1.2, -4.5)
 		"thopter": for x in w.ents.view.values(): if x.kind == "thopter": l = x.node.position; e = l + Vector3(-9, 2.2, -11)
 		"harvester": for x in w.ents.view.values(): if x.kind == "harvester": l = x.node.position + Vector3(0, 3, 0); e = l + Vector3(13, 0.5, -15); e.y = w.terrain.height(e.x, e.z) + 2.2; break
 		"prints": e = g.call(Vector3(e.x, 9.0, e.z)); l = g.call(l)
@@ -44,6 +54,28 @@ func place() -> void:
 		"dusk": e = g.call(Vector3(e.x, 2.4, e.z))
 		_: e.y += 5.0; l.y += 5.0
 	cam.fov = s[3]; cam.look_at_from_position(e, l)
+## `--shot ride` and `--shot drum`: the real controls and the real camera. `--at 1,3.5` says at which seconds pictures are taken.
+func _play() -> void:
+	var p := w.player; w.hud.visible = o_hud(); await get_tree().process_frame; await get_tree().process_frame
+	while a.shot == "ride" and not w.ents.view.values().any(func(x): return x.kind == "worm"): p.pos = w.terrain.at(Vector2(-150, 560)); await get_tree().process_frame
+	if a.shot == "ride":
+		var e: Dictionary = w.ents.view.values().filter(func(x): return x.kind == "worm")[0]; for i in 12: p.pos = w.terrain.at(e.pos); p.yaw = e.yaw; await get_tree().process_frame
+		p.ride(e.id); Net.send("mount", [e.id])
+	if a.shot == "drum": var d := w.terrain.deeps[0]; p.pos = w.terrain.at(d + Vector2(3, 0)); p.yaw = 0.9; p.pitch = -0.45; p.set_physics_process(true)
+	if a.shot == "drum": while not p.grounded: await get_tree().process_frame
+	if a.shot == "drum": p.plant()
+	var t0 := t; var n := 0
+	for at in String(a.get("at", "1,3.5")).split_floats(","):
+		while t - t0 < at:
+			await get_tree().process_frame
+			if a.shot == "ride": p.yaw += sin(t * 0.8) * 0.5 * get_process_delta_time(); p.pitch = 0.02
+			elif t - t0 > 1.2: p.pitch = move_toward(p.pitch, 0.06, 0.02); for b in Net.sim.fac.machines: if b.kind == "thumper" and b.data.get("call", 0) >= 0 and t - t0 > 1.5: b.data.call = Data.DRUM_CALL
+		if a.has("far"):   # from beside, to see how it all fits together
+			var o := Camera3D.new(); add_child(o); o.fov = 50; o.look_at_from_position(p.pos + p.fwd().rotated(Vector3.UP, 1.4) * float(a.far) + Vector3.UP * 4.0, p.pos); o.make_current(); await get_tree().process_frame
+		print("PLAY worm ", p.worm, " pos ", p.pos, " cam ", p.cam.global_position, " view ", w.ents.view.values().filter(func(x): return x.kind == "worm").map(func(x): return [x.id, x.state, x.pos, x.yaw, w.ents.worms.head(x.id), w.ents.worms.seat(x.id)]))
+		if DisplayServer.get_name() == "headless": continue
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
+	get_tree().quit()
 func _eyes() -> void:
 	var p := w.player; p.control = false; w.hud.visible = o_hud(); p.pos = w.terrain.at(Vector2(0, 178)); p.yaw = PI; p.body_yaw = PI; p.first_person = true; p._in = 1.0
 	for q in EYES:
@@ -56,7 +88,7 @@ func _eyes() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot == "eyes": t += dt; return
+	if a.shot in ["eyes", "ride", "drum"]: t += dt; return
 	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot == "step": return
 	t += dt; frames += 1

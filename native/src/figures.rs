@@ -216,7 +216,8 @@ impl Fig {
     }
 
     fn animate(&mut self, dt: f32, ground: Ground, steps: &mut Vec<f32>) {
-        let c = self.scale; self.t += dt; self.life += dt; let moved = self.pos - self.last; if self.fresh || moved.length() > 4.0 { self.stand(); } self.last = self.pos; let full = whole(self.anim);
+        let c = self.scale; self.t += dt; self.life += dt; let mut moved = self.pos - self.last; if self.fresh || moved.length() > 4.0 { self.stand(); moved = Vector3::ZERO; }   // a jump across the map is not a step
+        self.last = self.pos; let full = whole(self.anim);
         // Another tool: the hands go down with the old one and come up with the new one, faster if it is needed at once.
         let hurry = if matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE) { 2.2 } else { 1.0 }; if self.tool != self.weapon { self.stow = if self.tool == 0 && self.stow < 0.01 { 1.0 } else { (self.stow + dt * hurry / 0.13).min(1.0) }; if self.stow >= 1.0 { self.tool = self.weapon; self.was = -1; } } else { self.stow = (self.stow - dt * hurry / 0.24).max(0.0); }
         let changed = self.anim != self.was;
@@ -336,7 +337,7 @@ pub struct NativeFigures { f: Vec<Fig>, bufs: [Vec<f32>; 3], tex: Vec<f32>, rows
 #[godot_api]
 impl NativeFigures {
     #[func] fn setup(&mut self, rows: i64) { self.rows = rows as usize; self.tex = vec![0.0; self.rows * ROW]; self.sheet = vec![0.0; (CAPES + 1) * POINTS * 4];
-        let still = [Transform3D::IDENTITY; J]; let mut c = Cape::new(); for _ in 0..90 { c.step(&still, Transform3D::IDENTITY, 1.0, Vector3::ZERO, &|_, _| 0.0, 1.0 / 60.0); } c.write(Transform3D::IDENTITY, &mut self.sheet[..POINTS * 4]);
+        let still = [Transform3D::IDENTITY; J]; let mut c = Cape::new(); for _ in 0..90 { c.step(&still, Transform3D::IDENTITY, 1.0, Vector3::ZERO, [0.0; 5], 1.0 / 60.0, crate::cloth::STEP); } c.write(Transform3D::IDENTITY, &mut self.sheet[..POINTS * 4]);
     }
     #[func] fn blow(&mut self, wind: Vector3) { self.wind = wind; }
     /// Cape points for the shader, one row of texels per cape.
@@ -403,7 +404,7 @@ impl NativeFigures {
         let mut work: Vec<_> = hang.iter().map(|&(i, slot, root)| { let p = root.origin; let (a, b, c) = (ground(p.x, p.z), ground(p.x + 0.6, p.z), ground(p.x, p.z + 0.6)); (i, slot, root, [p.x, p.z, a, (b - a) / 0.6, (c - a) / 0.6], self.capes[i].take().unwrap_or_else(|| Box::new(Cape::new()))) }).collect();
         let figs: Vec<([Transform3D; J], f32)> = work.iter().map(|w| (self.f[w.0].out, self.f[w.0].scale)).collect(); let wind = self.wind; let dt = dt.clamp(0.0, 0.1);
         let mut rows: Vec<&mut [f32]> = self.sheet[POINTS * 4..].chunks_mut(POINTS * 4).take(work.len()).collect();
-        work.par_iter_mut().zip(figs.par_iter()).zip(rows.par_iter_mut()).for_each(|((w, f), row)| { let g = w.3; w.4.step(&f.0, w.2, f.1, wind, &|x, z| g[2] + (x - g[0]) * g[3] + (z - g[1]) * g[4], dt); w.4.write(w.2, row); });
+        work.par_iter_mut().zip(figs.par_iter()).zip(rows.par_iter_mut()).for_each(|((w, f), row)| { let h = if (w.2.origin - cam).length_squared() < 100.0 { crate::cloth::STEP } else { crate::cloth::STEP * 2.0 }; w.4.step(&f.0, w.2, f.1, wind, w.3, dt, h); w.4.write(w.2, row); });
         for w in work { self.capes[w.0] = Some(w.4); }
         let mut rs = RenderingServer::singleton();
         for (k, b) in self.bufs.iter_mut().enumerate() { let c = (b.len() / 16) as i32; b.resize(cap * 16, 0.0); if k >= meshes.len() { continue; } let id = meshes.at(k); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); rs.multimesh_set_visible_instances(id, c); }

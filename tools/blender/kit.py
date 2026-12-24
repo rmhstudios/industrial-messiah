@@ -3,7 +3,7 @@ Godot sees front as -Z. Every material name is a slot that scripts/client/mats.g
 import bpy, bmesh, math, os
 from mathutils import Vector, Matrix, Euler
 
-COL = dict(hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), copper=(.62,.32,.17),
+COL = dict(rust=(.36,.18,.10), hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), copper=(.62,.32,.17),
     gold=(.85,.58,.22), rubber=(.045,.042,.04), glass=(.10,.16,.18), glow=(1,.42,.10), glowblue=(.18,.55,1), cloth=(.42,.34,.25), cloth2=(.13,.14,.17), quilt=(.20,.20,.23), leather=(.20,.13,.09), skin=(.52,.34,.24),
     worm=(.50,.40,.31), wormin=(.42,.17,.12), tooth=(.90,.84,.70), rock=(.55,.36,.24), spice=(.85,.36,.10), house=(.5,.1,.1), wing=(.5,.45,.38), duck=(.95,.75,.10), brick=(.70,.52,.33), water=(.1,.4,.7), white=(.85,.83,.78), belt=(.06,.06,.06), sail=(.66,.52,.36), horn=(.34,.31,.29))
 def mat(n):

@@ -4,6 +4,7 @@ extends Node
 
 signal changed
 signal sound   ## only volumes changed
+signal labels   ## other names for controller buttons
 const PATH := "user://settings.cfg"
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
 ## key: [label, group, kind, default, options or range, preset values, help]
@@ -40,8 +41,13 @@ const DEFS := {
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
 	guide = ["Guide", "Game", "bool", true, [], [], "Next step, its marker, and a short word when a new gauge appears."],
 	eyes = ["First person on foot", "Game", "bool", true, [], [], ""],
-	sens = ["Mouse sensitivity", "Game", "range", 1.0, [0.1, 4.0, 0.01], [], ""],
-	invert = ["Invert look", "Game", "bool", false, [], [], ""],
+	sens = ["Mouse sensitivity", "Controls", "range", 1.0, [0.1, 4.0, 0.01], [], ""],
+	invert = ["Invert look", "Controls", "bool", false, [], [], ""],
+	pad_sens = ["Stick sensitivity", "Controls", "range", 1.0, [0.2, 3.0, 0.01], [], ""],
+	pad_invert = ["Invert stick look", "Controls", "bool", false, [], [], ""],
+	pad_zone = ["Stick dead zone", "Controls", "range", 0.15, [0.05, 0.5, 0.01], [], "Raise it if the view drifts by itself."],
+	pad_buzz = ["Vibration", "Controls", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
+	pad_face = ["Button labels", "Controls", "opt", 0, ["Automatic", "Xbox", "PlayStation"], [], ""],
 	discord = ["Discord", "Game", "opt", 2, ["Off", "Status", "Status and invites"], [], "An invite tells your friend this computer's address."],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	ui = ["Interface size", "Game", "range", 1.0, [0.7, 1.6, 0.01], [], ""],
@@ -88,7 +94,8 @@ func put(k: String, val) -> void:
 	v[k] = val; save(); if not DEFS[k][5].is_empty(): preset = -1
 	if DEFS[k][1] == "Sound": sound.emit()
 	elif k == "ui": _apply_in = 0.45
-	elif DEFS[k][1] != "Game": _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
+	elif k == "pad_face": labels.emit()
+	elif not DEFS[k][1] in ["Game", "Controls"]: _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
 func use_preset(i: int, doit := true) -> void:
 	preset = i
 	for k in DEFS: if not DEFS[k][5].is_empty(): v[k] = DEFS[k][5][i]

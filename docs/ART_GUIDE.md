@@ -54,8 +54,12 @@ Most things need no explanation. Add words only when a player would otherwise ge
 
 | Element | Redundant | Better |
 |---|---|---|
-| Storage silos (research) | More room at the hub. | *(empty)* |
+| Storage silos (research) | More room in your stores. | *(empty)* |
 | Bulwark | Raiders have to cut through it. | *(empty)* |
 | View distance | Metres. | *(empty, the value reads "1600 m")* |
 | Dart turret | Shoots raiders. Shields stop half the damage. | Shields stop half the damage. |
 | Spice derrick | | Drains the spice under it, 36 a minute. Hums, and worms can hear it. *(keep)* |
+
+## Stonework on player-built rooms
+
+Rooms get parapets (`crest`), splayed feet (`talus`) and buttresses (`bastion`) by themselves, wherever a roof ends. `Factory.stonework` decides where, `BuildView._trims` draws it. It is only looks: no cost, no health, no collision. A new wall piece needs nothing extra.

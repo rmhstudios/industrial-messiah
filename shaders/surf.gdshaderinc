@@ -21,6 +21,7 @@ uniform float seams = 0.0;      // panel spacing in metres, 0 = none
 uniform int joint = 0;          // what the panels are held with: 1 tie holes of cast concrete, 2 rivets
 uniform float macro = 1.0;      // broad patches, so the texture's repeat does not show
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
+global uniform float dark;
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float glow_power = 0.0;
 uniform int anim = 0;           // 1 spin Y, 2 spin Z, 3 piston Y, 4 swing X, 5 slow sweep Y
@@ -144,7 +145,7 @@ void fragment() {
 	ds = max(ds, dust * pit * 0.55 * smoothstep(0.30, 0.70, d.r + 0.2)); ds *= mix(0.55, 1.0, seen); ds = clamp(ds, 0.0, 0.92); c = mix(c, sand_color.rgb * (0.75 + d.r * 0.5), ds);
 	ALBEDO = c; ROUGHNESS = clamp(mix(ro * mix(1.0, d.a * 1.35, detail * 0.8), 0.95, ds), 0.05, 1.0); METALLIC = me * (1.0 - ds); SPECULAR = 0.4; AO = seen; AO_LIGHT_AFFECT = 0.25;
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); if (!FRONT_FACING) { NORMAL = -NORMAL; }
-	EMISSION = glow * glow_power; if (through > 0.0) { BACKLIGHT = c * through; }
+	EMISSION = glow * glow_power * (1.0 + dark * 1.8); if (through > 0.0) { BACKLIGHT = c * through; }
 #ifdef FIGURE
 	EMISSION += vec3(1.0, 0.35, 0.15) * who.z * 1.6;
 	if (soft) { BACKLIGHT = c * 0.30; }

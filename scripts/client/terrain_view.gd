@@ -39,6 +39,8 @@ func _opts() -> void:
 func stamp(p: Vector3, yaw: float, w: float, l: float, depth: float, rim := 0.03) -> void:
 	if _n == 0 or t.is_rock(p.x, p.z): return
 	sand.stamp(p.x, p.z, yaw, w, l, depth, rim)
+## Small round waves around something that drums on the sand.
+func ripple(p: Vector3, r: float, long: float, high: float) -> void: if _n > 0 and not t.is_rock(p.x, p.z): sand.ripple(p.x, p.z, r, long, high)
 ## Long lived mark that wipes out wind ripples: roads form where harvesters drive.
 func scuff(p: Vector3, r: float, k := 0.5) -> void:
 	if not t.is_rock(p.x, p.z): traffic.scuff(p.x, p.z, r, k)

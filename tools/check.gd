@@ -7,5 +7,5 @@ func scan(d: String) -> Array:
 	return r
 func go() -> void:
 	var bad := 0
-	for f in scan("res://scripts") + ["res://tests/client_bot.gd", "res://tools/trailer/shots.gd"] + scan("res://shaders"): var x = load(f); if x == null or (x is GDScript and not x.can_instantiate()): bad += 1; print("BAD ", f)
+	for f in scan("res://scripts") + ["res://tests/client_bot.gd", "res://tests/pad_bot.gd", "res://tools/trailer/shots.gd"] + scan("res://shaders"): var x = load(f); if x == null or (x is GDScript and not x.can_instantiate()): bad += 1; print("BAD ", f)
 	print("scripts ok" if bad == 0 else "%d scripts failed" % bad); quit(1 if bad else 0)

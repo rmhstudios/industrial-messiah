@@ -4,7 +4,7 @@ var fails := 0; var n := 0
 func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
 func sim() -> Sim:
-	var s := Sim.new(5); s.storage = {}; for k in Data.ITEMS: s.storage[k] = 1000
+	var s := Sim.new(5); s.old_hub(); s.storage = {}; for k in Data.ITEMS: s.storage[k] = 1000
 	for t in Data.TECHS: s.techs[t] = true
 	return s
 func run(s: Sim, sec: float) -> void: for i in int(sec / Data.TICK): s.tick()
@@ -92,12 +92,97 @@ func test_harvester() -> void:
 	s.request(1, "auto", [h.id]); ok(h.auto, "autopilot"); s.threat = -1e6; run(s, 240)
 	ok(s.spice.extracted > 250.0, "extracted %.0f" % s.spice.extracted); ok(s.stats.get("unloaded", 0.0) > 200.0, "unloaded %.0f state %s" % [s.stats.get("unloaded", 0.0), h.state])
 
+## A new world: nothing stands, and everything about home comes from what you build.
+func test_base() -> void:
+	var s := Sim.new(5); var j := s.join(1, "A"); var p: Sim.P = s.players[1]; ok(s.fac.home() == null and s.hub_cap() == Data.BARE_CAP, "you start with nothing, cap %d" % s.hub_cap())
+	ok(s.fac.at(Factory.tile(j.pos)) == null, "free arrival"); p.pos = s.terrain.at(Vector2(4, 0))
+	s.request(1, "build", ["bed", Vector2i(6, 6), 0]); ok(s.fac.count.get("bed", 0) == 0, "a bunk needs a room"); s.storage = {plate = 900, gear = 100}
+	s.request(1, "build", ["shack", Vector2i(-1, -1), 0]); ok(s.fac.home() != null and s.hub_cap() == 400.0, "shack holds 400, has %d" % s.hub_cap()); s.request(1, "build", ["shack", Vector2i(8, 8), 0]); ok(s.fac.count.shack == 1, "one shack only"); s.storage = {plate = 900, gear = 100}
+	s.credits = 0.0; s.storage.raw_spice = 50; s.request(1, "sell", ["raw_spice", 10]); ok(s.credits == 0.0, "no mast, no trade"); s.request(1, "build", ["mast", Vector2i(4, -4), 0]); s.request(1, "sell", ["raw_spice", 10]); ok(s.credits > 0.0, "a mast brings buyers")
+	var had: int = s.storage.plate; s.request(1, "build", ["room", Vector2i(4, 1), 1]); var f := s.fac; ok(f.shell.size() == 30, "30 pieces, %d" % f.shell.size()); ok(had - s.storage.plate == 43, "room cost %d" % (had - s.storage.plate))
+	ok(f.indoors(Vector2i(5, 2)) and not f.indoors(Vector2i(8, 2)) and f.has_room(), "inside is inside")
+	had = s.storage.plate; s.request(1, "build", ["room", Vector2i(7, 1), 1]); ok(f.shell.size() == 57 and had - s.storage.plate < 43, "the neighbour shares a wall: %d pieces, %d plates" % [f.shell.size(), had - s.storage.plate])
+	var lo := 1e9; var hi := -1e9; for b in f.shell.values(): lo = minf(lo, b.level); hi = maxf(hi, b.level)
+	ok(lo == hi, "one level %.2f to %.2f" % [lo, hi])
+	s.request(1, "build", ["rack", Vector2i(4, 1), 0]); s.request(1, "build", ["bed", Vector2i(6, 1), 0]); ok(s.hub_cap() == 700.0 and s.beds.get("A", 0) > 0, "a rack adds 300"); ok(f.indoors(Factory.tile(s._arrival(1))), "you wake indoors")
+	s.request(1, "remove", [f.piece(Vector2i(4, 1), 0).id]); ok(f.piece(Vector2i(4, 1), 0) != null, "a foundation in use stays")
+	# doors and walls
+	var y := lo; ok(f.wall(Vector3(9.1, y, 4), Vector3(7.7, y, 4)) != null, "a wall stops you"); var dr: Factory.B = f.shell.values().filter(func(b): return b.type == "door")[0]; var dc := dr.center(); ok(f.wall(Vector3(dc.x, y, dc.y - 0.3), Vector3(dc.x, y, dc.y + 0.3)) == null and f.wall(Vector3(dc.x + 0.9, y, dc.y - 0.3), Vector3(dc.x + 0.9, y, dc.y + 0.3)) != null, "a doorway lets you through its middle"); ok(is_equal_approx(f.deck(Vector3(9, y, 3)), y) and f.deck(Vector3(9, y + 4.3, 3)) > y + 4.0, "you stand on foundation and roof")
+	# saving
+	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var t := Sim.from_save(d); ok(t.fac.shell.size() == f.shell.size() and t.fac.indoors(Vector2i(5, 2)) and t.beds == s.beds and t.hub_cap() == 700.0, "a base survives saving"); ok(t.fac.shell.keys().all(func(k): return is_equal_approx(t.fac.shell[k].level, f.shell[k].level)), "on the same level")
+	# breaking and mending
+	var bed: Factory.B = f.all[s.beds.A]; s.hurt_building(bed, 1e6); ok(f.all.has(bed.id), "nobody breaks a bunk"); var wall := f.piece(Vector2i(4, 1), 2); s.hurt_building(wall, 100.0); ok(wall.hp < wall.maxhp, "walls take damage")
+	for b: Factory.B in f.shell.values(): if b.def.layer == 2: s.hurt_building(b, 1e6)
+	ok(f.shell.values().all(func(b): return b.def.layer == 0), "without walls the roofs come down"); ok(not f.indoors(Vector2i(5, 2)), "and it is outdoors"); ok(s.ruins.size() == 39, "%d ruins" % s.ruins.size()); p.pos = s.terrain.at(Vector2(13, 5)); had = s.storage.plate; s.request(1, "mend", []); ok(s.ruins.is_empty() and f.shell.size() == 57 and f.indoors(Vector2i(5, 2)), "mended whole: %d pieces, %d ruins" % [f.shell.size(), s.ruins.size()]); ok(had - s.storage.plate in range(20, 70), "for %d plates" % (had - s.storage.plate))
+## Raiders come through a wall, and a wall holds them up long enough to matter.
+func test_raid_walls() -> void:
+	var s := Sim.new(5); s.join(1, "A"); s.players[1].pos = s.terrain.at(Vector2(-60, -60)); s.storage = {plate = 900}; s.fac.add("shack", Vector2i(-1, -1), 0)
+	for q in Factory.kit(Vector2i(4, 1), 1): s.fac.add(q[0], q[1], q[2])
+	s.fac.add("miner", Vector2i(5, 2), 0); s._count_buildings(); var e := s.spawn("enemy", Vector2(30, 5), "raider"); var t := 0.0; var broke := -1.0
+	while t < 240.0 and broke < 0.0: s.tick(0.05); t += 0.05; if s.ruins: broke = t
+	ok(broke > 8.0 and broke < 200.0, "a lone raider breaks something after %.0f s, stands at %s" % [broke, e.pos])
 func test_worm() -> void:
 	var s := sim(); s.join(1, "A"); var h := s.spawn("harvester", Data.erg_center(0)); h.maxhp = 600; h.hp = 600; h.dig = true; h.auto = true; h.state = "dig"; h.target = h.pos; s.techs.erase("carryall")
 	s.threat = 100.0; s.worm_cd = 0.0; run(s, 2); ok(s.count_ents("worm") == 1, "worm came"); run(s, 45); ok(h.hp < 600, "worm bites %.0f" % h.hp)
 	var t := sim(); t.join(1, "A"); t.fac.add("dock", Vector2i(10, 10), 0); h = t.spawn("harvester", Data.erg_center(0)); h.maxhp = 600; h.hp = 600; h.dig = true; h.auto = true; h.state = "dig"; h.target = h.pos
 	t.spawn_worm(h.pos); run(t, 40); ok(h.hp == 600, "carryall saves it")
 	var r := sim(); var p := r.join(1, "A"); var w := r.spawn_worm(Data.erg_center(0)); w.state = "circle"; w.t = 0.0; w.pos = Data.erg_center(0); p.pos = r.terrain.at(w.pos); r.request(1, "mount", []); ok(p.worm == w.id, "ride"); var a := w.pos; run(r, 5); ok(w.pos.distance_to(a) > 25, "worm carries rider")
+
+func test_thirst() -> void:
+	var s := sim(); var p := s.join(1, "A"); var said := []; s.emit = func(m, d, _p = 0): if m == "toast": said.append(d[0])
+	var out := Data.erg_center(0); s.clock = 0.5; s.storm_t = 1e9; s.raid_t = 1e9; p.pos = s.terrain.at(out); p.shade = false; ok(not s.shaded(p.pos), "noon has no shade on open sand")
+	run(s, 10); ok(absf(p.water - 98.0) < 0.3, "standing in the sun: %.1f" % p.water); p.run = true; p.moving = true; run(s, 10); ok(absf(p.water - 95.0) < 0.4, "running costs more: %.1f" % p.water); p.run = false; p.moving = false
+	s.clock = 0.0; run(s, 2); var was := p.water; run(s, 10); ok(p.water == was, "nights are free"); s.clock = 0.5; run(s, 2); p.vehicle = 99; was = p.water; run(s, 5); ok(p.water == was, "so are vehicles"); p.vehicle = 0
+	p.water = 24.0; run(s, 1); ok(said.any(func(t): return t.contains("Too thirsty")), "says why you cannot run")
+	p.water = 0.0; run(s, 90); ok(p.dead == 0.0 and absf(p.hp - Data.WATER.weak_hp) < 0.01, "thirst weakens but never kills: %.1f" % p.hp); p.hp = 20.0; run(s, 5); ok(p.hp == 20.0, "no healing without water")
+	var t := s.fac.add("windtrap", Vector2i(floori(out.x * 0.5) + 2, floori(out.y * 0.5)), 0); ok(t != null, "wind trap stands"); s.fac.add("generator", Vector2i(20, -20), 0).inv = {fuel = 20}; run(s, 12); ok(p.water > 90.0, "a wind trap fills the suit: %.0f" % p.water)
+	p.pos = Vector3(4, 5, 0); p.water = 10.0; run(s, 8); ok(p.water == 100.0, "so does the hub"); p.water = 0.0; s.kill_player(p); run(s, 9); ok(p.water == 100.0, "and the clinic")
+	s.clock = 0.27; var low := 0; for i in 200: var a := i * 2.4; if s.shaded(s.terrain.at(Vector2.from_angle(a) * (150.0 + i * 3.0))): low += 1
+	ok(low > 10 and low < 190, "early sun leaves shade in some places: %d of 200" % low)
+	for i in 8: var q := sim(); var j := q.join(i + 1, "B"); ok(q.fac.at(Vector2i(floori(j.pos.x * 0.5), floori(j.pos.z * 0.5))) == null and j.pos.z > 13.0, "arrives in the open, spice side")
+
+## Ride at every rock on the map: the worm must keep going, whatever the rider looks at.
+func _stones(f: Factory) -> Array:
+	var c := [0, 0, 0]
+	for i in 196: for q in f.stonework(Vector2i(i % 14, i / 14)): c[["crest", "talus", "bastion"].find(q[0])] += 1
+	return c
+func test_stonework() -> void:
+	var f := Sim.new(5).fac; for q in Factory.kit(Vector2i(4, 4), 1): f.add(q[0], q[1], q[2])
+	ok(_stones(f) == [12, 11, 4], "a lone room: 12 parapets, 11 feet, 4 corners, got %s" % [_stones(f)])
+	f.remove(f.piece(Vector2i(4, 4), 2)); ok(_stones(f)[0] == 11 and _stones(f)[2] == 3, "a lost wall takes its stonework along, got %s" % [_stones(f)])
+	f.add("panel", Vector2i(4, 4), 0); for q in Factory.kit(Vector2i(7, 4), 1): if f.can_place(q[0], q[1], q[2]) == "": f.add(q[0], q[1], q[2])
+	ok(_stones(f)[0] == 18 and _stones(f)[2] == 6, "two rooms share one outline, got %s" % [_stones(f)])
+	for q in f.stonework(Vector2i(4, 5)): ok((q[1] as Transform3D).basis.z.x < -0.9, "%s faces out" % q[0])
+func test_refund() -> void:
+	var s := Sim.new(5); var p := s.join(1, "A"); s.fac.add("shack", Vector2i(-2, -2), 0); s._count_buildings(); s.storage = {plate = 400}
+	s.request(1, "build", ["mast", Vector2i(-6, 2), 0]); var m: Factory.B = s.fac.at(Vector2i(-6, 2)); s.storage.plate = 400; s.request(1, "remove", [m.id])
+	ok(s.storage.plate == 415, "taking down with full stores loses nothing, got %d" % s.storage.plate)
+	ok(s.deposit("plate", 5) == 0, "stores above their limit take nothing new")
+	p.pack = {raw_spice = 30}; s.storage.raw_spice = 400; s.leave(1); ok(s.storage.raw_spice == 430, "leaving with full stores loses no pack")
+	s.join(1, "A"); s.storage = {plate = 100}; var b := s.fac.add("mast", Vector2i(-6, 2), 0); b.hp = b.maxhp * 0.2; var back := Factory.worth(b); s.request(1, "remove", [b.id])
+	ok(back.plate < 15 and back.plate > 0 and s.storage.plate == 100 + back.plate, "tearing down a broken one is no free repair, got %d" % back.plate)
+func test_worm_ride() -> void:
+	var s := sim(); var ter := s.terrain; var worst := 0.0; var inside := 0; var spin := 0.0; var rides := 0
+	for k in 48:
+		var pos := Vector2.from_angle(k * 0.7) * (200.0 + k * 14.0); if ter.is_rock(pos.x, pos.y): continue
+		var yaw := k * 1.3; var want := yaw; var still := 0.0; rides += 1; var last := pos
+		for i in 60 * 30:
+			if i % 300 == 0: want = yaw + sin(k * 7.0 + i) * 2.5
+			var to := Sim.steer_worm(ter, pos, yaw, want, 1.0 / 60.0); spin = maxf(spin, absf(angle_difference(yaw, to.z)) * 60.0); pos = Vector2(to.x, to.y); yaw = to.z
+			if pos.length() < Data.PLATEAU_R + 6.0: break
+			if ter.is_rock(pos.x, pos.y): inside += 1
+			if i % 60 == 59: still = still + 1.0 if pos.distance_to(last) < 4.0 else 0.0; worst = maxf(worst, still); last = pos
+	ok(rides > 25, "%d rides" % rides); ok(worst < 2.0, "never stuck, worst %.0f s" % worst); ok(inside < 60, "%d frames inside rock" % inside); ok(spin < 3.0, "turns at %.1f rad/s at most" % spin)
+	var p := s.join(1, "A"); var w := s.spawn_worm(Data.erg_center(0)); w.state = "circle"; w.pos = Data.erg_center(0); p.pos = ter.at(w.pos); s.request(1, "mount", []); var said := []; s.emit = func(m, d, _q = 0): if m == "toast": said.append(d[0])
+	s.trust = true; s.storm_t = 1e9; w.t = Data.WORM_TIRE - 16.0; run(s, 3); ok(said.filter(func(t): return t.contains("tires")).size() == 1 and p.worm == w.id, "warns once before it dives"); run(s, 14); ok(p.worm == 0, "then dives")
+
+## A wound thumper on open sand must bring a worm, wherever the rocks are.
+func test_thumper() -> void:
+	var came := 0; var tried := 0
+	for i in 12:
+		var s := sim(); s.raid_t = 1e9; var at := Data.erg_center(i % 5) + Vector2.from_angle(i * 1.9) * 60.0; var b := s.fac.add("thumper", Vector2i(floori(at.x * 0.5), floori(at.y * 0.5)), 0); b.timer = 180.0; tried += 1
+		for k in 1800: s.tick(); if s.ents.values().any(func(e): return e.kind == "worm" and e.state in ["emerge", "circle"]): came += 1; break
+	ok(came == tried, "%d of %d thumpers brought a worm in 3 minutes" % [came, tried])
 
 func test_combat() -> void:
 	var s := sim(); var p := s.join(1, "A"); p.pos = Vector3(30, 5, 0); s.techs.erase("blade3"); s.techs.erase("blade2")
@@ -146,6 +231,23 @@ func test_invite() -> void:
 	var q := PackedByteArray([0, 1, 0, 0, 0x21, 0x12, 0xA4, 0x42, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); var b := q.duplicate(); b[0] = 1; b[1] = 1; b.append_array(PackedByteArray([0x80, 0x22, 0, 3, 65, 66, 67, 0, 0, 0x20, 0, 8, 0, 1, 9, 9, 203 ^ 0x21, 0 ^ 0x12, 113 ^ 0xA4, 7 ^ 0x42]))
 	ok(Invite.read_stun(b, q) == "203.0.113.7", "address from the answer"); b[10] = 99; ok(Invite.read_stun(b, q) == "", "someone else's answer")
 ## Swinging while spinning round, at every frame rate and past the half turn: nobody falls apart or disappears.
+## A worm that bursts out, circles, is ridden and dives: no ring ever jumps, tears off or turns over, and the rider stands still on it.
+func test_worm_body() -> void:
+	var land := Terrain.new(7); var b := NativeWorms.new(); b.setup(land.nat); var dt := 1.0 / 60; var mid := Data.erg_center(0); var at := mid; var yaw := 0.3; var now := 0.0; var old: Array = []; var jump := 0.0; var tear := 0.0; var roll := 1.0; var shake := 0.0; var seat := Vector3.ZERO; var sv := Vector3.ZERO; var n := 0; var mean := 0.0; var under := -99.0; var when := 0.0
+	for part in [["emerge", 5.0, 0.0], ["circle", 6.0, 9.0], ["ride", 14.0, 21.0], ["leave", 3.0, 12.0]]:
+		var t := 0.0
+		while t < part[1]:
+			t += dt; now += dt; var home := mid - at; yaw = rotate_toward(yaw, atan2(-home.x, -home.y), 0.7 * dt) if home.length() > 45.0 else yaw + sin(now * 0.7) * 0.8 * dt; at += Vector2(-sin(yaw), -cos(yaw)) * float(part[2]) * dt; b.begin(); var us := Time.get_ticks_usec(); b.step(1, part[0], t, at, yaw, now, dt); b.buffer(); mean += Time.get_ticks_usec() - us; n += 1; var r: Array = b.rings()
+			for i in r.size():
+				if not old.is_empty() and part[0] != "emerge": jump = maxf(jump, r[i].origin.distance_to(old[i].origin) / dt)
+				if i > 0: tear = maxf(tear, r[i].origin.distance_to(r[i - 1].origin))
+				if part[0] == "ride" and t > 7.0: roll = minf(roll, r[i].basis.y.normalized().y)
+			var q := b.seat(1); var v := (q - seat) / dt; if part[0] == "ride" and t > 1.0 and (v - sv).length() > shake: shake = (v - sv).length(); when = t
+			if part[0] == "ride": under = maxf(under, land.height(q.x, q.z) - q.y)
+			seat = q; sv = v; old = r
+	ok(jump < 45.0, "rings move with the animal, fastest %.0f m/s" % jump); ok(tear < 8.2, "no gap between rings, widest %.1f m" % tear); ok(roll > 0.55, "back stays up while it is ridden, %.2f" % roll); ok(shake < 2.0, "the rider's place moves evenly, %.2f m/s in one frame at %.1f s" % [shake, when]); ok(under < 0.0, "the rider stands above the sand")
+	var cam := b.clear(b.seat(1) - Vector3.UP * 3.0, 1.6); ok(cam.distance_to(b.seat(1)) < 12.0 and cam.distance_to(b.rings()[2].origin) >= 6.8, "a camera inside the worm is put outside")
+	print("    one worm: %.0f us a frame" % (mean / n))
 ## In your own view: whatever you do next, the hands get there without a jump, and the right tool is in them.
 func test_hands() -> void:
 	var f := NativeFigures.new(); f.setup(4); var id := f.spawn(0, 1.0); var dt := 1.0 / 120; var p := Vector3(5, 0, 5); var t := 0.0; var worst := 0.0; var where := ""; var last := [Vector3.ZERO, Vector3.ZERO]; var vel := [Vector3.ZERO, Vector3.ZERO]; var n := 0

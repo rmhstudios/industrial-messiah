@@ -1,0 +1,137 @@
+extends "res://tests/client_bot.gd"
+## Plays with a made-up controller: joypad events go in at the very front, as from a real one, and everything after that is
+## the game. Starts in the main menu. Only the world is arranged by hand, so that there is something to use. See tests/pad.sh.
+
+const AXES := {lx = JOY_AXIS_LEFT_X, ly = JOY_AXIS_LEFT_Y, rx = JOY_AXIS_RIGHT_X, ry = JOY_AXIS_RIGHT_Y, lt = JOY_AXIS_TRIGGER_LEFT, rt = JOY_AXIS_TRIGGER_RIGHT}
+var good := true; var device := 0
+func run() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS   # goes on while the world stands still
+	await title(); await land(); await body(); await fight(); await building(); await windows(); await vehicles(); await trouble()
+	print("BOT pad %s" % ("OK" if good else "FAILED"))
+	await wait(0.2); get_tree().quit(0 if good else 1)
+func note(s: String) -> void: print("  %6.1f s  %s" % [t, s])
+func check(name: String, ok: bool) -> void: good = step(name, ok) and good
+func ev(b: String, down: bool) -> void:
+	if AXES.has(b): axis(b, float(down)); return
+	var e := InputEventJoypadButton.new(); e.device = device; e.pressed = down; e.button_index = Pad.BUTTONS.find_key(b); Input.parse_input_event(e); Input.flush_buffered_events()
+func axis(a: String, v: float) -> void: var e := InputEventJoypadMotion.new(); e.device = device; e.axis = AXES[a]; e.axis_value = v; Input.parse_input_event(e); Input.flush_buffered_events()
+func frames(n: int) -> void: for i in n: await get_tree().process_frame
+func press(b: String, n := 3) -> void: ev(b, true); await frames(n); ev(b, false); await frames(4)
+func times(b: String, n: int) -> void: for i in n: await press(b)
+func chord(b: String) -> void: ev("back", true); await frames(2); await press(b); ev("back", false); await frames(4)
+func words(c: Control) -> String: return c.text if c is Button or c is LineEdit else str(c)
+## Walks the highlight to a button by name, the way a thumb would.
+func go(name: String, way := "down", limit := 24) -> bool:
+	for i in limit:
+		if is_instance_valid(Pad.at) and words(Pad.at) == name: return true
+		await press(way)
+	return is_instance_valid(Pad.at) and words(Pad.at) == name
+
+func title() -> void:
+	var main := get_parent(); await wait(0.5); var m = main.menu; check("no highlight before a controller is touched", not Pad.on and Pad.at == null)
+	axis("lx", 0.12); await frames(2); check("a trembling stick is not a controller in use", not Pad.on); axis("lx", 0.0)
+	await press("down"); check("first press shows the highlight: %s" % words(Pad.at), Pad.on and Pad.at != null and Pad.view.pen.visible)
+	check("reach Settings", await go("Settings")); await press("a"); check("A opens it", m.page == "settings")
+	check("highlight starts in the list", Pad._box(Pad.at) != null); check("shoulders turn the pages", await _tab("Controls", m.hud_tools))
+	var was: float = Settings.v.sens; await press("right"); check("right raises a slider: %.2f to %.2f" % [was, Settings.v.sens], Settings.v.sens > was)
+	ev("right", true); await wait(1.0); ev("right", false); await frames(2); check("and goes on while held: %.2f" % Settings.v.sens, Settings.v.sens > was + 0.2); Settings.v.sens = 1.0
+	await press("down"); await press("a"); check("A throws a switch", Settings.v.invert); await press("left"); check("left switches it off", not Settings.v.invert)
+	await times("down", 5); check("reach the button labels", Pad.at is OptionButton); await times("right", 2); check("right picks the next: PlayStation", Pad.sony and Pad.say("{hit}") == "R2"); await times("left", 2)
+	for i in 6: await press("rb"); await press("down"); if Pad.at == null: check("highlight lost on page %d" % i, false)
+	await press("b"); check("B goes back, to where you were: %s" % words(Pad.at), m.page == "home" and words(Pad.at) == "Settings")
+	await go("Join a crew", "up"); await press("a"); check("join page", m.page == "join"); check("reach the address", await go(m.ip, "down") or Pad.at is LineEdit); await times("down", 1)
+	for i in 6: if not Pad.at is LineEdit: await press("up")
+	m.ip = ""; Pad.at.text = ""; await press("a"); check("A on a text field opens the letters", Pad.typing())
+	await press("up"); await press("a"); await press("x"); await press("a"); await press("a"); check("letters arrive: %s" % m.ip, m.ip == "11"); m.found["10.0.0.9"] = ["IMSS", "Late", 2, 24545, Data.VERSION]; m._news = true; await frames(4); check("a crew showing up does not close the letters", Pad.typing())
+	await press("start"); check("Start finishes", not Pad.typing() and m.ip == "11"); check("the new crew is listed and reachable", await go("Join")); await press("b")
+	check("reach New expedition", await go("New expedition", "up")); await press("a"); check("starts on Land", words(Pad.at) == "Land"); await times("up", 3); await press("a"); check("solo or group", m.o.open or Pad.at is UI.Switch or m.o.crew == 1)
+	check("reach Land", await go("Land")); m.o.open = false; m.o.crew = 0; ev("a", true); await frames(6); ev("a", false); check("land", await until(func(): return main.world != null, 10.0))
+func _tab(name: String, h) -> bool:
+	for i in 7:
+		if ["Display", "Lighting", "World", "Game", "Controls", "Sound"][h.set_tab] == name: return true
+		await press("rb")
+	return false
+
+func land() -> void:
+	Net.stop(false); Net.host({seed = 5, crew = 0, name = "bot"}, false); await frames(3); w = get_parent().world; Net.sim.raid_t = 1e9; await wait(0.8); check("in play, highlight gone", Pad.root() == null and w.player.control)
+	check("goals name the button", Pad.say(Data.OBJECTIVES[Data.step("sift")].text).contains("RT") and Pad.say(Data.OBJECTIVES[Data.step("stake")].text).contains("View + LB"))
+	check("a quiet start: only how to walk", w.hud.at_step("sift") or w.hud.hint.text.contains("{walk}") and not w.hud.top.visible); w.player.weapon = 1; await wait(0.4); check("drawn sword explains itself", w.hud.hint_box.visible); w.player.weapon = 0
+func body() -> void:
+	var p := w.player; p.pos = w.terrain.at(Vector2(0, 13)); p.yaw = PI; await wait(0.3); axis("ly", -0.5); await wait(0.8); var slow := p.ground_speed; axis("ly", -1.0); await wait(0.8); var full := p.ground_speed
+	check("half a push walks at %.1f, a full one at %.1f m/s" % [slow, full], slow > 0.8 and slow < full * 0.7 and full > 3.5); await press("l3"); await wait(0.8); check("stick pressed in: runs at %.1f m/s" % p.ground_speed, p.ground_speed > full * 1.4)
+	axis("ly", 0.0); await wait(0.6); check("stands still again", p.ground_speed < 0.1 and not p.held("run")); axis("lx", 0.10); await wait(0.3); check("dead zone", p.ground_speed < 0.05); axis("lx", 0.0)
+	var y := p.yaw; axis("rx", 0.3); await wait(0.5); axis("rx", 0.0); var a := absf(angle_difference(y, p.yaw)); y = p.yaw; axis("rx", 1.0); await wait(0.5); axis("rx", 0.0); var b := absf(angle_difference(y, p.yaw)); check("look: %.2f rad gently, %.2f at the rim" % [a, b], a > 0.02 and b > a * 5.0)
+	var q := p.pitch; axis("ry", -1.0); await wait(0.2); axis("ry", 0.0); check("stick up looks up", p.pitch > q); q = p.pitch; Settings.v.pad_invert = true; axis("ry", -1.0); await wait(0.2); axis("ry", 0.0); check("inverted", p.pitch < q); Settings.v.pad_invert = false
+	await press("a"); check("jump", not p.grounded); await wait(1.2); await press("b"); check("roll", p.dodge_t > 0.0); await wait(0.6)
+	ev("rb", true); axis("ly", -1.0); await wait(0.4); check("sandwalk at %.1f m/s" % p.ground_speed, p.anim & 31 == Figures.SNEAK and p.ground_speed < 2.2); axis("ly", 0.0); ev("l3", true); await wait(0.3); check("kneel", p.anim & 31 == Figures.KNEEL); ev("l3", false); ev("rb", false); await wait(0.2)
+	await press("r3"); check("overview", p.overview); await press("r3"); var d := p.dist; ev("up", true); await wait(1.2); ev("up", false); check("closer", p.dist < d); await press("up"); check("closest is first person", p.first_person); await press("down"); check("and back", not p.first_person); ev("down", true); await wait(0.5); ev("down", false); check("farther", p.dist > 2.3); p.dist = 4.4
+	await press("right"); check("shield asked for", w.me().get("shield_on", false)); await press("right")
+	var o = w.terrain.ores.filter(func(x): return x.item == "ore_fe")[0]; p.pos = w.terrain.at(o.pos); p.weapon = 2; await wait(0.3); ev("rt", true); var dug := await until(func(): return w.pack_load() >= 5, 15.0); check("dig: pack %d" % w.pack_load(), dug and p.anim & 31 == Figures.MINE); ev("rt", false); await wait(0.2); check("letting go stops", not p.lmb)
+	p.pos = w.terrain.at(Vector2(0, 13)); p.yaw = 0.0; p.pitch = -0.1; await wait(0.4); check("prompt shows the button", w.hud.prompt_b.visible and not w.hud.prompt_k.visible); await press("x"); await wait(0.6); check("X unloads", w.pack_load() == 0)
+	axis("ly", 0.0); await wait(0.5); p.pos = w.terrain.at(Vector2(0, 60)); p.yaw = PI; var me: Sim.P = Net.sim.players[w.my_id]; me.water = 10.0; await wait(0.6); axis("ly", -1.0); await press("l3"); await wait(0.8); check("too thirsty to run: %.1f m/s" % p.ground_speed, p.ground_speed > 3.0 and p.ground_speed < 5.0); axis("ly", 0.0); me.water = 100.0; await wait(0.5)
+
+func fight() -> void:
+	var p := w.player; p.weapon = 0; await press("y"); check("Y draws the sword", p.weapon == 1); var front := p.p2() + Vector2(-sin(p.yaw), -cos(p.yaw)) * 2.0
+	ev("lt", true); await frames(6); var f: int = w.me().fig; for i in 14: var j: Transform3D = w.figs.nat.joint(f, i); if not j.is_finite() or j.origin.distance_to(p.pos) > 4.0: note("joint %d of the guard: %s" % [i, j])
+	check("guard at once parries", p.anim & 31 == Figures.BLOCK and p.guard(front) == "parry"); await wait(0.5); check("a late one only blocks", p.guard(front) == "block"); ev("lt", false); await frames(3); check("guard down", p.guard(front) == "")
+	axis("lt", 0.28); await frames(3); check("a resting finger does not guard", not p.rmb); axis("lt", 0.0)
+	ev("lt", true); axis("ly", 0.7); axis("rx", 0.5); for n in 240: await get_tree().process_frame; for i in 14: var j: Transform3D = w.figs.nat.joint(f, i); if not j.is_finite() or j.origin.distance_to(p.pos) > 4.0: note("joint %d of the guard: %s at %s" % [i, j, p.pos]); n = 999
+	ev("lt", false); axis("ly", 0.0); axis("rx", 0.0); await wait(0.5)
+	await press("rt", 4); check("light blow", p.act == Figures.LIGHT); await wait(0.7); await press("rt", 24); check("held: slow blade", p.act == Figures.HEAVY); await wait(0.9)
+	var e := Net.sim.spawn("enemy", front, "raider"); e.house = 0; var won := await until(func():
+		var q: Vector2 = e.pos - p.p2(); p.yaw = atan2(-q.x, -q.y); if fmod(t, 0.6) < 0.018: ev("rt", true); ev("rt", false)
+		return e.hp <= 0 or p.dead, 25.0)
+	check("wins a duel", won and not p.dead); await wait(0.5)
+
+func aim(c: Vector2) -> void: await look(w.terrain.at(c))
+func building() -> void:
+	var p := w.player; var s := Net.sim; for k in Data.ITEMS: s.storage[k] = 900
+	await wait(0.6); axis("rt", 0.8); await frames(3); await press("lb"); axis("rt", 0.9); await frames(6); check("a trigger still held does not turn the window", w.hud.tab == "build" and not p.lmb); axis("rt", 0.0); await press("b")
+	await press("lb"); check("LB opens build, highlight on a card", w.hud.tab == "build" and Pad.at is Button and Pad._box(Pad.at) != null); var cat: int = w.hud.cat; await press("rb"); await wait(0.3); check("RB turns to the next kind", w.hud.cat == cat + 1 and Pad.at != null and Pad.root().is_ancestor_of(Pad.at)); await press("lb"); await wait(0.3); check("LB back", w.hud.cat == cat)
+	var first := Pad.at; await press("right"); check("right moves on", Pad.at != first); await press("left"); check("left returns", Pad.at == first); await press("a"); await wait(0.2); check("ghost of %s in hand" % p.build, p.build != "" and w.hud.win == null and p.control)
+	var home := Vector2(-20, 60); p.set_build("belt1"); p.pos = w.terrain.at(home); p.vel = Vector3.ZERO; await wait(0.3); await aim(home + Vector2(1, -7)); var r := p.rot; await press("x"); check("X turns", p.rot == (r + 1) % 4); await press("y"); check("Y turns back", p.rot == r)
+	var tile: Vector2i = p.path[0][0]; await press("a"); await wait(0.3); check("A places", w.fac.at(tile) != null); await aim(home + Vector2(-5, -9)); tile = p.path[0][0]; ev("rt", true); await frames(3); await aim(home + Vector2(5, -9)); var n := p.path.size(); ev("rt", false); await wait(0.4); check("hold and look: a line of %d" % n, n >= 5 and w.fac.at(tile) != null)
+	await press("b"); check("B is done", p.build == ""); await press("left"); check("D-pad left dismantles", p.removing); await aim(Vector3(w.terrain.at((Vector2(tile) + Vector2(0.5, 0.5)) * 2.0)).x * Vector2.RIGHT + Vector2(0, (tile.y + 0.5) * 2.0)); await press("rt"); await wait(0.4); check("RT takes it away", w.fac.at(tile) == null); await press("b"); check("B ends it", not p.removing and p.grounded and p.dodge_t <= 0.0)
+	var at := Vector2i(-18, 32); var b := s.fac.add("smelter", at, 0) if s.fac.can_place("smelter", at) == "" else null; if b: w.fac.add("smelter", at, 0, b.id); w.builds.added(w.fac.at(at)); p.pos = w.terrain.at(b.center() + Vector2(0, 5)); p.yaw = 0.0; p.pitch = -0.2; await wait(0.4)
+	if b: await press("x"); await wait(0.3); check("X opens the machine", w.hud.tab == "machine" and w.hud.win != null); var one := Pad.at; await press("down"); var way: Array = Pad._path; check("down reaches the next recipe", Pad.at != one); var was := Pad.at.get_instance_id(); await press("a"); await wait(0.2); check("choosing it rebuilds the window, highlight stays", Pad.at != null and Pad.at.get_instance_id() != was and Pad._path == way); await press("b"); check("B closes", w.hud.win == null)
+	else: check("place for a smelter", false)
+
+func windows() -> void:
+	var s := Net.sim; var hud = w.hud; await press("back"); await wait(0.3); check("View opens the map", hud.tab == "map" and hud.win != null); axis("ry", -1.0); await wait(0.4); axis("ry", 0.0); check("map closer: %.1f x" % hud.map_zoom, hud.map_zoom > 1.5); var m: Vector2 = hud.map_at; axis("lx", 1.0); await wait(0.3); axis("lx", 0.0); check("map moves", hud.map_at.x > m.x); await press("down"); check("and still has a highlight", Pad.at != null)
+	var seen := []
+	for i in 6: await press("rt"); await wait(0.6); seen.append(hud.tab); if Pad.at == null or not Pad.root().is_ancestor_of(Pad.at): check("highlight in " + hud.tab, false)
+	check("RT walks through %s" % ", ".join(seen), seen == ["stores", "deeds", "build", "research", "market", "map"]); await press("b"); check("B closes", hud.win == null and w.player.control)
+	for q in [["up", "research"], ["right", "market"], ["down", "stores"], ["left", "deeds"]]: await chord(q[0]); await wait(0.3); check("View and %s: %s" % q, hud.win != null and hud.tab == q[1]); await press("b")
+	check("and no map after it", hud.win == null); s.credits = 1e7; s.level = 3; await wait(0.7)
+	await chord("up"); await wait(0.6); var tries := 0
+	while (words(Pad.at) != "Learn" or Pad.at.disabled) and tries < 12: tries += 1; await press("right" if tries % 3 else "down")
+	var known: int = w.st.techs.size(); await press("a"); await wait(1.0); check("learns a technology: %d to %d" % [known, w.st.techs.size()], w.st.techs.size() > known); check("highlight outlives the rebuilt window: %s" % (words(Pad.at) if Pad.at else "none"), Pad.at != null and Pad.root().is_ancestor_of(Pad.at) and Pad.at.is_visible_in_tree())
+	var y: int = hud.scroller.scroll_vertical; axis("ry", 1.0); await wait(0.6); axis("ry", 0.0); check("right stick scrolls", hud.scroller.scroll_vertical > y + 100); await press("down"); check("then the highlight is picked up on screen", hud.scroller.get_global_rect().intersects(Pad.at.get_global_rect())); await press("b")
+	await chord("right"); await wait(0.6); var c := s.credits; s.storage.raw_spice = 500; await wait(0.7); await press("a"); await wait(0.3); check("sells with A: %s" % words(Pad.at), s.credits > c)
+	for i in 5: await press("rb"); await wait(0.5); if Pad.at == null: check("highlight in market page %d" % hud.market_tab, false)
+	check("market pages go round", hud.market_tab == 0); await press("b")
+	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await go("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await press("start"); check("Start closes it", hud.win == null)
+	await chord("a"); await frames(3); check("chat opens with letters", hud.chat.visible and Pad.typing()); await press("a"); await press("start"); await wait(0.2); check("sent", not hud.chat.visible and w.player.control and not Pad.typing()); await chord("y"); check("interface away", not hud.root.visible); await chord("y")
+
+func vehicles() -> void:
+	var p := w.player; var s := Net.sim; s.techs.harvester = true; s.techs.hooks = true; s.techs.autopilot = true; var c := Data.erg_center(0); p.pos = w.terrain.at(c); p.weapon = 0; var h := s.spawn("harvester", c + Vector2(7, 0)); await wait(0.6); await press("x"); await wait(0.4); check("X climbs into the harvester", p.vehicle == h.id)
+	var a := h.pos; axis("ly", -1.0); await wait(3.0); axis("ly", 0.0); check("stick drives: %.0f m" % a.distance_to(h.pos), a.distance_to(h.pos) > 10.0); await wait(1.5); a = h.pos; ev("rt", true); axis("lx", 0.6); var yw := p.vyaw; await wait(3.0); ev("rt", false); axis("lx", 0.0); check("trigger drives, stick steers", a.distance_to(h.pos) > 8.0 and p.vyaw < yw); a = h.pos; await wait(1.5); a = h.pos; ev("lt", true); await wait(2.0); ev("lt", false); check("other trigger backs up", a.distance_to(h.pos) > 3.0)
+	await press("a"); check("A lowers the drum", p.dig); await press("a"); check("and lifts it", not p.dig); await press("y"); check("Y: autopilot", await until(func(): return h.auto, 2.0)); await wait(0.3); if p.vehicle: await press("x")
+	await wait(0.4); check("out again", p.vehicle == 0); var th := s.spawn("thopter", p.p2() + Vector2(3, 0)); await wait(0.6); await press("x"); await wait(0.4)
+	if p.vehicle != th.id: note("in %d, wanted %d" % [p.vehicle, th.id])
+	axis("rt", 0.5); await wait(2.0); var half := p.vvy; axis("rt", 1.0); await wait(2.0); check("trigger climbs, as hard as you pull: %.1f and %.1f m/s" % [half, p.vvy], p.vehicle == th.id and half > 3.0 and p.vvy > half * 1.4); axis("rt", 0.0); axis("ly", -1.0); await wait(3.0); axis("ly", 0.0); check("flies at %.0f m/s" % p.vspd, p.vspd > 20.0); var alt := p.vy; ev("lt", true); await wait(1.5); ev("lt", false); check("comes down", p.vy < alt); await press("x"); check("jumps out and lands", await until(func(): return p.grounded and p.vehicle == 0, 15.0))
+	p.pos = w.terrain.at(c); await wait(0.3); var o := s.spawn("worm", c + Vector2(0, -14)); o.state = "circle"; o.maxhp = 900.0; o.hp = 900.0; await wait(0.4); await until(func(): return p.target.get("use", "") == "mount", 6.0); await press("x"); await wait(0.5); check("X mounts a worm", p.worm == o.id)
+	var e: Dictionary = w.ents.view.get(p.worm, {}); yw = e.get("yaw", 0.0); axis("rx", 0.8); await wait(1.0); axis("rx", 0.0); await wait(0.3); check("it turns with the stick", absf(angle_difference(yw, e.get("yaw", 0.0))) > 0.3); await press("x"); await wait(0.2); check("X lets go", p.worm == 0); s.ents.erase(o.id); await until(func(): return p.grounded, 8.0)
+
+func trouble() -> void:
+	var p := w.player; var s := Net.sim; p.pos = w.terrain.at(Vector2(0, 13)); await wait(0.5); await press("start"); await press("start")
+	axis("lx", 0.3); axis("rx", 0.12); await frames(2); key(KEY_V, true); key(KEY_V, false); await frames(2); check("a key: hints for the keyboard", not Pad.on and Pad.say("{use}") == "E"); p.first_person = false
+	var flips := [0]; var f := func(): flips[0] += 1
+	Pad.changed.connect(f); for i in 60: axis("lx", 0.3 + randf() * 0.12); axis("rx", 0.12 + randf() * 0.1); await get_tree().process_frame
+	check("a drifting stick changes nothing", flips[0] == 0 and not Pad.on and p.ground_speed < 0.1); axis("lx", 0.0); axis("rx", 0.0); await press("r3"); await press("r3"); check("a button does, once", flips[0] == 1 and Pad.on)
+	var e := InputEventMouseMotion.new(); e.relative = Vector2(3, 0); Input.parse_input_event(e); await frames(2); check("a nudged mouse does not", Pad.on); Pad.changed.disconnect(f)
+	device = 1; await press("r3"); await press("r3"); check("a second controller takes over", Pad.dev == 1)
+	ev("lt", true); p.weapon = 1; axis("ly", -1.0); await wait(0.4); Input.joy_connection_changed.emit(1, false); await frames(4); check("unplugged: nothing stays held", not p.rmb and not Pad.held("guard") and Pad.move() == Vector2.ZERO); check("the menu is up and hints are for the keyboard", w.hud.tab == "pause" and w.hud.win != null and not Pad.on)
+	var now := s.time; var at := p.pos; await wait(1.0); check("time stands still", s.time == now and p.pos == at); device = 0; await press("down"); check("another controller goes on from there", Pad.on and Pad.at != null); await press("b"); await wait(0.5); check("and the world too", s.time > now and w.hud.win == null and not get_tree().paused)
+	p.fall(); await frames(3); await press("a"); check("dead: buttons do not move you", not p.vel.y > 1.0); await press("start"); check("the menu still opens", w.hud.win != null); await press("start"); p.dead = false
+	w.hud.finale({made = {}, time = 10.0, earned = 5.0, kills = 1}); await wait(0.3); check("closing screen: %s" % words(Pad.at), Pad.at != null); await press("b"); check("B stays", p.control and Pad.root() == null)

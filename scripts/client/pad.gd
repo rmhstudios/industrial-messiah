@@ -1,0 +1,244 @@
+extends Node
+## Game controllers. Knows whether a controller or keyboard and mouse were used last, turns buttons into named actions and
+## moves a highlight through menus. Whoever is on screen (hud.gd or menu.gd) sets itself as `host` and answers `pad_*`.
+## Keyboard and mouse never pass through here, apart from being noticed. Controls keep their focus_mode, so the engine's
+## own focus, and with it what Space, Enter and the arrow keys do, stays as it is.
+
+signal changed   ## other device or other labels: redraw every hint
+const BUTTONS := {JOY_BUTTON_A: "a", JOY_BUTTON_B: "b", JOY_BUTTON_X: "x", JOY_BUTTON_Y: "y", JOY_BUTTON_BACK: "back", JOY_BUTTON_TOUCHPAD: "back", JOY_BUTTON_START: "start", JOY_BUTTON_LEFT_STICK: "l3", JOY_BUTTON_RIGHT_STICK: "r3", JOY_BUTTON_LEFT_SHOULDER: "lb", JOY_BUTTON_RIGHT_SHOULDER: "rb", JOY_BUTTON_DPAD_UP: "up", JOY_BUTTON_DPAD_DOWN: "down", JOY_BUTTON_DPAD_LEFT: "left", JOY_BUTTON_DPAD_RIGHT: "right"}
+## What each button does in each situation. Hints read it too. `more` counts while View is held. Keep the README in step.
+const FOOT := {ls = "walk", a = "jump", b = "roll", x = "use", y = "swap", lb = "build", rb = "sneak", lt = "guard", rt = "hit", l3 = "run", r3 = "overview", up = "closer", down = "farther", left = "remove", right = "shield", start = "pause"}
+const SEAT := {x = "use", lb = "build", up = "closer", down = "farther", right = "shield", start = "pause"}
+static var MAP := {
+	foot = FOOT, place = _with(FOOT, {a = "hit", b = "done", x = "turn", y = "turn_back", lt = "done"}), remove = _with(FOOT, {a = "hit", b = "remove", y = "", lt = "done"}),
+	drive = _with(SEAT, {a = "dig", y = "auto", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), ride = SEAT,
+	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", x = "yes", b = "no", y = "bare", rb = "picture", lb = "plant"}}
+## The same actions on the keyboard, as short as a hint needs them.
+const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", climb = "SPACE", descend = "CTRL", plant = "H", walk = "W A S D", run = "SHIFT", jump = "SPACE"}
+const WORDS := {xbox = {a = "A", b = "B", x = "X", y = "Y", lb = "LB", rb = "RB", lt = "LT", rt = "RT", back = "View", start = "Menu", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}, sony = {a = "Cross", b = "Circle", x = "Square", y = "Triangle", lb = "L1", rb = "R1", lt = "L2", rt = "R2", back = "Create", start = "Options", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}}
+const SIDES := {up = Vector2.UP, down = Vector2.DOWN, left = Vector2.LEFT, right = Vector2.RIGHT}
+
+var on := false; var sony := false; var host: Node; var dev := 0; var view: PadView; var at: Control   ## at: the highlighted control
+var _ax := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _rest := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _down := {}; var _pulled := {}; var _more := false; var _free := true; var _still := 0.0; var _nudge := 0.0; var _boost := 0.0
+var _root := 0; var _slot := ""; var _path: Array = []; var _rect := Rect2(); var _where := {}; var _fresh := false; var _side := ""; var _next := 0.0; var _reps := 0; var _hum := 0.0; var _hum_t := 0.0; var _busy := 0.0
+
+static func _with(a: Dictionary, b: Dictionary) -> Dictionary: var r := a.duplicate(); r.merge(b, true); return r
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS; view = PadView.new(); add_child(view); Input.joy_connection_changed.connect(_plug); Settings.labels.connect(relabel); relabel()
+
+# ---------------------------------------------------------------- which device
+func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton:
+		var b: String = BUTTONS.get(e.button_index, ""); if b == "": return
+		if e.pressed: _from(e.device); _switch(true)
+		if e.device == dev: _button(b, e.pressed)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventJoypadMotion: _axis(e); get_viewport().set_input_as_handled()
+	elif on and (e is InputEventKey or e is InputEventMouseButton) and e.pressed: _switch(false)
+	elif on and e is InputEventMouseMotion and _still <= 0.0: _nudge += e.relative.length(); if _nudge > 24.0: _switch(false)
+func _from(d: int) -> void: if d != dev: dev = d; _ax.fill(0.0); _rest.fill(0.0); _pulled.clear(); let_go(); relabel()
+## A worn stick reports small movements all the time, and may rest off centre. Neither may take over from the keyboard:
+## only a deliberate push does, measured from where the stick was when the keyboard took over.
+func _axis(e: InputEventJoypadMotion) -> void:
+	if e.axis < 0 or e.axis > 5: return
+	var push: bool = absf(e.axis_value) > 0.5 and (e.device != dev or absf(e.axis_value - _rest[e.axis]) > 0.4); if e.device != dev and push: _from(e.device)
+	if e.device != dev: return
+	_ax[e.axis] = e.axis_value; if not on: if push: _switch(true)
+	if not on or e.axis < JOY_AXIS_TRIGGER_LEFT: return
+	var b := "lt" if e.axis == JOY_AXIS_TRIGGER_LEFT else "rt"; var was: bool = _pulled.get(b, false)   # not _down: a trigger still held when a window opens must be let go before it counts again
+	if not was and e.axis_value > 0.35: _pulled[b] = true; _button(b, true)
+	elif was and e.axis_value < 0.2: _pulled[b] = false; _button(b, false)
+func _switch(x: bool) -> void:
+	_nudge = 0.0; if on == x: return
+	on = x; let_go(); _side = ""; if not on: _rest = _ax.duplicate(); view.shut(true)
+	else: get_viewport().gui_release_focus(); for q in get_tree().root.get_embedded_subwindows(): if q is Popup: q.hide()
+	_cursor(); changed.emit()
+func relabel() -> void:
+	var n := Input.get_joy_name(dev).to_lower(); var f: int = Settings.v.pad_face; sony = f == 2 or f == 0 and ["ps3", "ps4", "ps5", "sony", "playstation", "dualsense", "dualshock"].any(func(q): return n.contains(q)); changed.emit()
+func _plug(d: int, here: bool) -> void:
+	if here or d != dev or not on: return
+	_ax.fill(0.0); _switch(false); _rest.fill(0.0); _pulled.clear(); if is_instance_valid(host) and host.has_method("pad_lost"): host.pad_lost()
+func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and on: _ax.fill(0.0); let_go()
+## free: there is something to point at. Otherwise the mouse looks around.
+func mouse(free: bool) -> void: _free = free; _cursor()
+func _cursor() -> void: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not _free else (Input.MOUSE_MODE_HIDDEN if on else Input.MOUSE_MODE_VISIBLE); _still = 0.25
+
+# ---------------------------------------------------------------- playing
+## Round dead zone, then the full range again up to just before the rim, which many sticks never quite reach.
+static func zone(v: Vector2, dz: float) -> Vector2: var l := v.length(); return Vector2.ZERO if l <= dz else v / l * minf(1.0, (l - dz) / (0.95 - dz))
+func move() -> Vector2: return zone(Vector2(_ax[0], _ax[1]), Settings.v.pad_zone) if on else Vector2.ZERO
+## For vehicles: pushing almost straight ahead means straight ahead.
+func steer() -> Vector2: var m := move(); return Vector2(signf(m.x) * maxf(0.0, absf(m.x) - 0.15) / 0.85, signf(m.y) * maxf(0.0, absf(m.y) - 0.15) / 0.85)
+func trigger(b: String) -> float: return clampf((_ax[JOY_AXIS_TRIGGER_LEFT if b == "lt" else JOY_AXIS_TRIGGER_RIGHT] - 0.08) / 0.9, 0.0, 1.0) if on else 0.0
+## How far to turn in this frame, in radians. Fine near the centre, and a stick held at the rim speeds up.
+func look(dt: float) -> Vector2:
+	if not on: return Vector2.ZERO
+	var v := zone(Vector2(_ax[2], _ax[3]), Settings.v.pad_zone); _boost = move_toward(_boost, float(absf(v.x) > 0.9), dt * 2.5); v *= pow(v.length(), 0.8) * float(Settings.v.pad_sens) * dt; return Vector2(v.x * 2.9 * (1.0 + _boost * 0.6), v.y * (-2.0 if Settings.v.pad_invert else 2.0))
+func held(a: String) -> bool: return on and _down.values().has(a)
+func let_go() -> void: _down.clear(); _more = false; _hum = 0.0; if is_instance_valid(host) and host.has_method("pad_let_go"): host.pad_let_go()
+func _button(b: String, press: bool) -> void:
+	if not is_instance_valid(host): return
+	if not press:
+		if not _down.has(b): return
+		var a: String = _down[b]; _down.erase(b); if b == "back" and _more: _more = false; if a == "more": host.pad_do("map", true)
+		if root() == null and a != "" and b != "back": host.pad_do(a, false)
+		return
+	if root(): _down[b] = ""; _menu(b); return
+	if not host.has_method("pad_do"): return
+	if b == "back": _down[b] = "more"; _more = true; return
+	var a: String = MAP["more" if _more else host.pad_mode()].get(b, ""); if _more and a != "": _down.back = ""
+	_down[b] = a; if a != "": host.pad_do(a, true, b)
+
+# ---------------------------------------------------------------- shaking
+func buzz(weak: float, strong: float, secs: float) -> void:
+	if on and Settings.v.pad_buzz > 0.0: _busy = secs; Input.start_joy_vibration(dev, weak * Settings.v.pad_buzz, strong * Settings.v.pad_buzz, secs)
+## A lasting tremor. Say it every frame, it ends by itself.
+func hum(x: float) -> void: _hum = maxf(_hum, x)
+
+# ---------------------------------------------------------------- names of buttons
+func mode() -> String: return host.pad_mode() if is_instance_valid(host) and host.has_method("pad_mode") else "foot"
+## The buttons for an action right now: one, or two that are pressed together. Names of buttons stand for themselves.
+func find(a: String) -> Array:
+	if a == "map": return ["back"]
+	var m: Dictionary = MAP[mode()]; for b in m: if m[b] == a: return [b]
+	for b in MAP.more: if MAP.more[b] == a: return ["back", b]
+	for b in FOOT: if FOOT[b] == a: return [b]
+	return [a]
+## Fills in {action} in a sentence.
+func say(t: String) -> String:
+	for a in KEYS: if t.contains("{" + a + "}"): t = t.replace("{%s}" % a, " + ".join(find(a).map(func(b): return WORDS.sony[b] if sony else WORDS.xbox[b])) if on else ("LEFT MOUSE" if a == "hit" else KEYS[a]))
+	return t
+
+# ---------------------------------------------------------------- menus
+## The window to move through, or null while playing.
+func root() -> Control:
+	if view.board.visible: return view.board
+	var r: Control = host.pad_root() if is_instance_valid(host) else null; return r if is_instance_valid(r) and not r.is_queued_for_deletion() else null
+func typing() -> bool: return view.board.visible
+func _process(dt: float) -> void:
+	_still = maxf(0.0, _still - dt); _nudge = maxf(0.0, _nudge - dt * 60.0); _busy -= dt; _hum_t += dt
+	if _hum_t > 0.1: _hum_t = 0.0; if on and _hum > 0.02 and _busy <= 0.0: Input.start_joy_vibration(dev, minf(1.0, _hum * 0.7) * Settings.v.pad_buzz, minf(1.0, _hum * 0.45) * Settings.v.pad_buzz, 0.16)
+	if _hum_t == 0.0: _hum = 0.0
+	view.block.visible = on and root() != null; if not on: return
+	_track(); var r := root(); if r == null: return
+	var ls := zone(Vector2(_ax[0], _ax[1]), 0.3); var rs := zone(Vector2(_ax[2], _ax[3]), 0.2); var pan = r.get_meta("pan") if r.has_meta("pan") else null
+	if pan: pan.call(ls, rs.y, dt)
+	elif rs != Vector2.ZERO: _roll(rs * 1100.0 * dt)
+	var s := ""; for k in SIDES: if _down.has(k): s = k
+	if s == "" and pan == null and ls.length() > 0.4: s = ("right" if ls.x > 0 else "left") if absf(ls.x) > absf(ls.y) else ("down" if ls.y > 0 else "up")
+	if _side == "wait": if s != "": return
+	if s != _side: _reps = -1; _next = 0.0
+	var again := s == _side; _side = s; _next -= dt; if s == "" or _next > 0.0: return
+	_next = 0.085 if again else 0.38; _reps += 1; _go(s)
+## Notices that windows come, go and are rebuilt, and keeps the highlight on the same thing.
+func _track() -> void:
+	var r := root(); var id := r.get_instance_id() if r else 0
+	if id == _root:
+		if r and (not is_instance_valid(at) or not at.is_visible_in_tree()): _focus(_again(r, _path))
+		elif r: _rect = at.get_global_rect()
+		return
+	if _root == 0: let_go(); _side = "wait"   # whatever was held while playing does not move the highlight
+	_root = id; if r == null: at = null; _slot = ""; return
+	var slot: String = r.get_meta("slot", ""); var same := slot != "" and slot == _slot and not _fresh; _slot = slot; _fresh = false
+	if same: _focus(_again(r, _path))
+	elif _where.has(slot): _rect = _where[slot][1]; _focus(_again(r, _where[slot][0]))
+	else: _focus(_first(r))
+	view.jump()
+func _targets(n: Node, out: Array = []) -> Array:
+	for c in n.get_children():
+		if not c is Control or not c.visible: continue
+		if c is BaseButton or c is Slider or c is UI.Switch or c is LineEdit: out.append(c)
+		else: _targets(c, out)
+	return out
+func _way(r: Node, c: Node) -> Array:
+	var p := []
+	while c != r and c != null: p.push_front(c.get_index()); c = c.get_parent()
+	return p
+func _box(c: Node) -> ScrollContainer:
+	while c != null and not c is ScrollContainer: c = c.get_parent()
+	return c
+## Same place in the tree, else whatever is nearest to where it was.
+func _again(r: Control, way: Array) -> Control:
+	var l := _targets(r); var best: Control = null; var d := INF; var n: Node = r
+	for i in way: n = n.get_child(i) if n and i < n.get_child_count() else null
+	if n and n in l: return n
+	for c in l: var q := (c as Control).get_global_rect().get_center().distance_to(_rect.get_center()) + (4000.0 if _rect.size == Vector2.ZERO else 0.0); if q < d: d = q; best = c
+	return best if _rect.size != Vector2.ZERO else _first(r)
+## The window's own choice, else the first thing in the list, else the first thing below the title row.
+func _first(r: Control) -> Control:
+	if r.has_meta("first") and is_instance_valid(r.get_meta("first")): return r.get_meta("first")
+	var l := _targets(r); for c in l: if _box(c): return c
+	for c in l: var p := _way(r, c); if p.size() < 2 or p[1] > 0: return c
+	return l[0] if l else null
+func _focus(c: Control) -> void:
+	at = c; if c == null: return
+	var r := root(); _path = _way(r, c); var sc := _box(c)
+	if sc:
+		sc.ensure_control_visible(c); var l := _targets(sc); var body: Rect2 = sc.get_child(0).get_global_rect(); var b := c.get_global_rect(); var room := sc.size.y * 0.7   # first and last also show the heading or the rest beyond them
+		if l and c == l[0] and b.end.y - body.position.y < room: sc.scroll_vertical = 0; sc.scroll_horizontal = 0
+		elif l and c == l[-1] and body.end.y - b.position.y < room: sc.scroll_vertical = 1000000
+	_rect = c.get_global_rect(); if r.get_meta("keep", false): _where[_slot] = [_path, _rect]
+	view.told()
+func _go(s: String) -> void:
+	var r := root(); var d: Vector2 = SIDES[s]; if not is_instance_valid(at): _focus(_first(r)); return
+	if d.x != 0.0 and _adjust(int(d.x)): return
+	var a := at.get_global_rect(); var sc := _box(at); var seen := sc == null or sc.get_global_rect().intersects(a)
+	var near: Control = null; var best := INF
+	for pass_ in 2:   # the list you are in comes first, then the rest of the window
+		for c: Control in _targets(r):
+			var q := _box(c); if c == at or (q == sc) != (pass_ == 0) or (q != null and (q != sc or not seen) and not q.get_global_rect().grow(-4).intersects(c.get_global_rect())): continue
+			var b := c.get_global_rect(); var v := b.get_center() - a.get_center()
+			if not seen: var far := v.length(); if far < best: best = far; near = c   # scrolled away with the stick: pick up from what is on screen
+			if not seen or v.dot(d) < 4.0: continue
+			var gap := (maxf(b.position.y - a.end.y, a.position.y - b.end.y) if d.y != 0.0 else maxf(b.position.x - a.end.x, a.position.x - b.end.x)); var side := maxf(0.0, maxf(b.position.x - a.end.x, a.position.x - b.end.x) if d.y != 0.0 else maxf(b.position.y - a.end.y, a.position.y - b.end.y))
+			if gap < -6.0 or d.x != 0.0 and side > 0.0: continue
+			var cost := maxf(gap, 0.0) * 2.0 + side + absf(v.x if d.y != 0.0 else v.y) * 0.25; if cost < best: best = cost; near = c
+		if near: break
+	if near: _focus(near); Sfx.play("click", null, 0.3)
+	elif d.y != 0.0: _roll(d * 90.0)
+## The list to scroll: the one you are in, else the window's.
+func _list() -> ScrollContainer:
+	var r := root(); var sc := _box(at) if is_instance_valid(at) and r.is_ancestor_of(at) else null; if sc: return sc
+	for q in r.find_children("*", "ScrollContainer", true, false): if q.is_visible_in_tree(): return q
+	return null
+func rolls() -> bool: var sc := _list(); return sc != null and sc.get_child_count() > 0 and ((sc.get_child(0) as Control).size.y > sc.size.y + 8.0 or (sc.get_child(0) as Control).size.x > sc.size.x + 8.0)
+func _roll(v: Vector2) -> void:
+	var sc := _list(); if sc == null: return
+	if sc.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED: sc.scroll_horizontal += roundi(v.x if v.x != 0.0 else v.y)
+	else: sc.scroll_vertical += roundi(v.y)
+## Left and right change a slider, a list or a switch.
+func _adjust(d: int) -> bool:
+	if at is Slider: var step := maxf(at.step, snappedf((at.max_value - at.min_value) / 100.0, at.step)) * (1.0 if _reps < 12 else 4.0); at.value += d * step; return true
+	if at is UI.Switch: if at.on != (d > 0): at.flip()
+	if at is UI.Switch: return true
+	if at is OptionButton: _pick(clampi(at.selected + d, 0, at.item_count - 1)); return true
+	return false
+func _pick(i: int) -> void: if not at.disabled and i != at.selected: at.select(i); at.item_selected.emit(i); Sfx.play("click")
+func _menu(b: String) -> void:
+	if view.board.visible and view.key(b): return
+	match b:
+		"a": _press()
+		"b": host.pad_back()
+		"lb": _tab(-1)
+		"rb": _tab(1)
+		"lt": if host.has_method("pad_turn"): host.pad_turn(-1)
+		"rt": if host.has_method("pad_turn"): host.pad_turn(1)
+		"back": if host.has_method("pad_do"): host.pad_do("map", true)
+		"start": if host.has_method("pad_do"): host.pad_do("pause", true)
+func _press() -> void:
+	if not is_instance_valid(at) or not at.is_visible_in_tree(): return
+	view.pulse()
+	if at is LineEdit: type(at)
+	elif at is UI.Switch: at.flip()
+	elif at is Slider: pass
+	elif at.disabled: Sfx.play("bad", null, 0.5)
+	elif at is OptionButton: _pick((at.selected + 1) % at.item_count)
+	else: at.pressed.emit()
+func tabs() -> Control:
+	var r := root(); if r: for t in get_tree().get_nodes_in_group("tabs"): if r.is_ancestor_of(t) and t.is_visible_in_tree() and t.get_parent().get_index() == 0: return t
+	return null
+func _tab(d: int) -> void:
+	var t := tabs(); if t == null: return
+	var l: Array = t.get_child(0).get_children(); _fresh = true; l[posmod(int(t.get_meta("i")) + d, l.size())].pressed.emit()
+## Opens the letters for a text field. Without `done` the text just stays in the field.
+func type(e: LineEdit, done := Callable(), no := Callable()) -> void: view.open(e, done, no)

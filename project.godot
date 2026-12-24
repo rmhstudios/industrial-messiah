@@ -17,6 +17,7 @@ run/max_fps=0
 Settings="*res://scripts/client/settings.gd"
 Net="*res://scripts/net.gd"
 Sfx="*res://scripts/client/sfx.gd"
+Pad="*res://scripts/client/pad.gd"
 
 [discord]
 

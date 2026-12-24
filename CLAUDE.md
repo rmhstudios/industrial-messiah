@@ -11,6 +11,7 @@ tools/check.sh                 # parse every script, plus lints for the dangling
 tests/run.sh [test_name]       # unit tests, parallel
 tests/balance.sh               # campaign length for solo and groups of 2, 4 and 8, must stay 30 to 75 h
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
+tests/pad.sh                   # the same with a made-up controller, from the main menu through every window
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world
 tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
 tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them
@@ -30,6 +31,7 @@ Look at a screenshot after any visual change. Do not judge a shader or model fro
 | `scripts/net.gd` | Transport, LAN discovery, invitations |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
+| `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |
 | `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files |
 | `native/src/` | Rust: terrain, spice, factory, belts, sand, figures |
 | `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces |

@@ -140,7 +140,7 @@ func _hint() -> void:
 	var p := w.player; var t := ""
 	if p.build != "": t = "LMB place, drag for a line     R rotate     RMB done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
 	elif p.removing: t = "LMB dismantle (full refund)     X done"
-	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("LMB %s     F autopilot     E get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", e.get("hopper", 0), _harv().cap] if e.get("kind", "") == "harvester" else "W throttle     SPACE climb     CTRL descend     E land and get out")
+	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("LMB %s     F autopilot     %sE get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "L airlifter     " if e.sub == "leviathan" else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "W throttle     SPACE climb     CTRL descend     E land and get out")
 	elif p.worm: t = "Look to steer     E let go"
 	elif p.weapon == 1: t = "LMB cut     hold LMB slow blade     RMB guard     ALT roll     Q put away"
 	elif not at_step("sift"): t = "W A S D walk     SHIFT run     SPACE jump"
@@ -149,7 +149,7 @@ func _hint() -> void:
 		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("H drumstake")
 		t = "     ".join(k)
 	hint.text = t
-func _harv() -> Dictionary: return Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
+func _harv(e: Dictionary) -> Dictionary: return Data.LEVIATHAN if e.get("sub", "") == "leviathan" else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
 func _process(dt: float) -> void: Probe.go(); _frame(dt); Probe.lap("hud")
 func _frame(dt: float) -> void:
@@ -203,7 +203,9 @@ func _draw_stuck() -> void:
 		else: overlay.draw_string(UI.font("body", 700), q + Vector2(-3 if why == -3 else -5, 6), "?" if why == -3 else ("→" if why == -2 else ("…" if why == -4 else "≡")), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(UI.BONE, a))
 func _marks() -> Array:
 	var r := []; var p := w.player.pos; if p.length() > 90.0: r.append([Vector3(0, 26, 0), "Hub", UI.BONE])
-	for e in w.ents.view.values(): if e.kind == "harvester" and not e.driver and (e.hopper >= _harv().cap * 0.98 and not e.auto): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 9, e.pos.y), "Hopper full", UI.SPICE])
+	for e in w.ents.view.values(): if e.kind == "harvester" and not e.driver and (e.hopper >= _harv(e).cap * 0.98 and not e.auto): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 9, e.pos.y), "Hopper full", UI.SPICE])
+	var old := w.ents.view.values().any(func(e): return e.sub == "old" and e.state == "approach")
+	for e in w.ents.view.values(): if e.sub == "leviathan" and not w.ents.aloft(e) and (old or e.x > 1.0): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 24, e.pos.y), "Airlifter %d s" % ceilf((e.x - 1.0) * Data.LEVIATHAN.wait) if e.x > 1.0 else "L calls the airlifter", UI.BAD if old else UI.SPICE])
 	for id in w.ents.people: if id != w.my_id: var q: Dictionary = w.ents.people[id]; var n := ""; for s in w.st.players: if s[0] == id: n = s[1]
 	for s in w.st.players: if s[0] != w.my_id and w.ents.people.has(s[0]): r.append([w.ents.people[s[0]].get("at", Vector3.ZERO) + Vector3.UP * 2.3, s[1], UI.EYES])
 	return r
@@ -298,7 +300,7 @@ func _key() -> String:
 		"map": return "%s%d" % [s.claims, s.level]
 		"stores": return "%d" % s.cap
 		"market":
-			if market_tab == 1: return "%d,%s" % [t, w.ents.view.values().reduce(func(a, e): return a + int(e.kind == "harvester") + 100 * int(e.kind == "thopter"), 0)]
+			if market_tab == 1: return "%d,%s" % [t, w.ents.view.values().reduce(func(a, e): return a + (int(e.kind == "harvester") if e.sub == "" else 10000) + 100 * int(e.kind == "thopter"), 0)]
 			if market_tab == 2: return "%d%s%s" % [s.level, s.rep, s.contracts.map(func(c): return [c.on, c.item, c.n, c.house])]
 			return "%s%d" % [s.claims, s.level] if market_tab == 3 else ""
 	return ""
@@ -403,8 +405,8 @@ func _market(c: Control) -> void:
 				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); pr.text = "◎ %.2f" % w.st.price.get(k, Data.ITEMS[k].value); g.queue_redraw(); p.visible = have > 0 or w.st.price.has(k)
 				f.call(); live.append(f); v.add_child(p))
 		1:
-			var techs: Array = s.techs; var hc := 0; var tc := 0; for e in w.ents.view.values(): hc += int(e.kind == "harvester"); tc += int(e.kind == "thopter")
-			for q in [["harvester", "Spice harvester", "harvester", Data.HARVESTER_COST, Data.harvester_price(hc, w.crew) * Data.CREWS[w.crew].cost, "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], ["thopter", "Ornithopter", "thopter", {motor = 6, frame = 2}, 4000.0 * Data.CREWS[w.crew].cost, "%d of 8" % tc]]:
+			var techs: Array = s.techs; var hc := 0; var tc := 0; var lc := 0; for e in w.ents.view.values(): hc += int(e.kind == "harvester" and e.sub == ""); lc += int(e.sub == "leviathan"); tc += int(e.kind == "thopter")
+			for q in [["harvester", "Spice harvester", "harvester", Data.HARVESTER_COST, Data.harvester_price(hc, w.crew) * Data.CREWS[w.crew].cost, "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], ["thopter", "Ornithopter", "thopter", {motor = 6, frame = 2}, 4000.0 * Data.CREWS[w.crew].cost, "%d of 8" % tc], ["leviathan", "Leviathan crawler", "leviathan", Data.LEVIATHAN_COST, Data.LEVIATHAN_PRICE * Data.CREWS[w.crew].cost, "%d of 1" % lc]]:
 				var p := _card(16); var r := UI.h(20); p.add_child(r); r.add_child(UI.icon(q[0], 120)); var t := UI.v(6); r.add_child(t); t.add_child(UI.label(q[1], 20, UI.BONE, "body", 600)); t.add_child(UI.label(q[5], 13, UI.DIM)); t.add_child(UI.cost(q[3], s.storage, q[4], s.credits)); r.add_child(UI.gap()); var b := UI.button("Buy" if techs.has(q[2]) else "Research first", func(): Net.send(q[0]); _rebuild.call_deferred(), true); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.disabled = not techs.has(q[2]) or s.credits < q[4] or w.cant_afford(q[3]) != ""; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = not techs.has(q[2]) or w.st.credits < q[4] or w.cant_afford(q[3]) != "")
 		2:
 			if s.contracts.is_empty(): v.add_child(UI.label("No offers. A house sends one every few minutes." if s.level >= 2 else "Houses send contracts once you are a %s." % Data.PROPHECIES[2].title, 15, UI.DIM))

@@ -163,11 +163,11 @@ func test_ride() -> void:
 	var t := Terrain.of(5); var far := []
 	for fps in [20.0, 60.0, 240.0]:
 		var r := NativeRide.new(); r.setup(t.nat); r.take(Vector2(0, 40), PI, 0.0); var top := 0.0; var a := PackedFloat32Array(); var dt: float = 1.0 / fps
-		for i in int(8 * fps): a = r.crawl(1.0, 0.0, 9.5, true, dt); top = maxf(top, a[3]); r.sit(1, Vector2(a[0], a[1]), a[2], dt)
+		for i in int(8 * fps): a = r.crawl(1.0, 0.0, 9.5, true, 5.0, dt); top = maxf(top, a[3]); r.sit(1, Vector2(a[0], a[1]), a[2], Vector2(3.0, 4.2), dt)
 		ok(top > 8.4 and top < 9.7, "crawler top speed %.1f at %d frames" % [top, fps]); far.append(a[1]); var from := Vector2(a[0], a[1])
-		for i in int(4 * fps): a = r.crawl(0.0, 0.0, 9.5, true, dt); r.sit(1, Vector2(a[0], a[1]), a[2], dt)
+		for i in int(4 * fps): a = r.crawl(0.0, 0.0, 9.5, true, 5.0, dt); r.sit(1, Vector2(a[0], a[1]), a[2], Vector2(3.0, 4.2), dt)
 		ok(absf(a[3]) < 0.05 and from.distance_to(Vector2(a[0], a[1])) < 11.0, "crawler stops after %.1f m" % from.distance_to(Vector2(a[0], a[1])))
-		var sit: Transform3D = r.sit(1, Vector2(a[0], a[1]), a[2], dt); ok(absf(sit.origin.y - t.height(a[0], a[1])) < 0.7, "crawler rests on the ground, off by %.2f" % (sit.origin.y - t.height(a[0], a[1])))
+		var sit: Transform3D = r.sit(1, Vector2(a[0], a[1]), a[2], Vector2(3.0, 4.2), dt); ok(absf(sit.origin.y - t.height(a[0], a[1])) < 0.7, "crawler rests on the ground, off by %.2f" % (sit.origin.y - t.height(a[0], a[1])))
 	ok(absf(far[0] - far[2]) < 0.6, "same way at any frame rate: %s" % [far])
 	var f := NativeRide.new(); f.setup(t.nat); f.take(Vector2(0, 0), 0.0, t.height(0, 0)); var b := PackedFloat32Array()
 	for i in 600: b = f.fly(1.0, 0.0, float(i < 200), sin(i * 0.02), 0.0, 1.0 / 60)
@@ -175,7 +175,7 @@ func test_ride() -> void:
 	for i in 900: b = f.fly(0.0, 0.0, -1.0, 0.0, 0.0, 1.0 / 60); ok(b[4] >= t.height(b[0], b[1]) - 0.05, "over the ground") if b[4] < t.height(b[0], b[1]) - 0.05 else null
 	ok(b[4] < t.height(b[0], b[1]) + 0.3 and absf(b[3]) < 0.5, "lands and stands")
 	var j := NativeRide.new(); j.setup(t.nat)   # thrown about and stalled, it must never blow up
-	for i in 400: var s: Transform3D = j.sit(2, Vector2(sin(i * 0.9) * 3.0, i * 0.15), i * 0.7, [0.0, 0.001, 0.1, 0.016][i % 4]); ok(s.is_finite(), "springs stay finite") if not s.is_finite() else null
+	for i in 400: var s: Transform3D = j.sit(2, Vector2(sin(i * 0.9) * 3.0, i * 0.15), i * 0.7, Vector2(3.0, 4.2), [0.0, 0.001, 0.1, 0.016][i % 4]); ok(s.is_finite(), "springs stay finite") if not s.is_finite() else null
 ## Capes stay outside the body and whole, in a run, a fight and a storm.
 func test_cape() -> void:
 	for mode in ["run", "fight", "storm"]:
@@ -268,3 +268,27 @@ func test_speed() -> void:
 	for y in 10: for x in 12: s.fac.add("smelter", Vector2i(-60 + x * 3, 5 + y * 3), 0)
 	for i in 8: s.spawn("enemy", Vector2(200 + i, 0), "raider").hp = 50
 	run(s, 1); var t := Time.get_ticks_usec(); run(s, 10); var ms := (Time.get_ticks_usec() - t) / 100000.0; ok(ms < 45.0, "tick with 1500 belts: %.1f ms (budget 100)" % ms); print("  tick ", ms, " ms")
+
+## The leviathan refines as it digs, is flown to the hub and back, and is lost if nobody calls the airlifter.
+func test_leviathan() -> void:
+	var s := sim(); s.credits = 1e7; s.level = 0; s.raid_t = 1e9; s.storm_t = 1e9; for k in Data.LEVIATHAN_COST: s.storage[k] = 1000
+	s.join(1, "A"); s.request(1, "leviathan", []); s.request(1, "leviathan", []); var e := s.leviathan(); ok(e != null and s.credits == 1e7 - Data.LEVIATHAN_PRICE, "one is bought, no more"); ok(s.count_ents("harvester") == 0, "takes no place in the fleet")
+	run(s, 20); ok(e.lift == 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y) and e.pos.distance_to(e.to) < 0.1, "lands on rock at %s" % e.pos); ok(s._tile(e.pos) == null, "beside the buildings")
+	s.request(1, "enter", [e.id]); ok(e.driver == 0, "nobody jumps in from far away"); s.players[1].pos = s.terrain.at(e.pos + Vector2(14, 0)); s.request(1, "enter", [e.id]); ok(e.driver == 1, "enters beside the hull")
+	s.request(1, "lifter", []); ok(e.call > 0.0 and e.lift == 0.0, "the airlifter needs time"); run(s, 60); ok(e.lift == 0.0 and s.spice.amount_at(e.pos) > 0.0, "flown to a field, spice %.0f" % s.spice.amount_at(e.pos))
+	var x := s.spice.extracted; e.dig = true; e.quiet = 1e9; run(s, 10); var raw := s.spice.extracted - x; ok(absf(raw - Data.LEVIATHAN.rate * 10.0) < 20.0 and absf(e.hopper * 3.0 - raw) < 20.0, "digs %.0f, refined %.0f" % [raw, e.hopper]); ok(raw > 5.0 * 10.0 * s.harv().rate, "several times a harvester")
+	s.request(1, "lifter", []); var had: int = s.storage.refined; s._cap = 5000; run(s, 70); ok(e.lift == 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y) and e.hopper == 0.0 and s.storage.refined > had + 190, "brings it to the stores: %d" % (s.storage.refined - had))
+	# left digging: an old worm swallows it, and nothing else is lost
+	var l := sim(); l.raid_t = 1e9; l.storm_t = 1e9; var g := l.spawn("harvester", Data.erg_center(0), "leviathan"); g.maxhp = Data.LEVIATHAN.hp; g.hp = g.maxhp; g.dig = true; g.quiet = 5.0; run(l, 7); var worm: Sim.Ent = null
+	for o in l.ents.values(): if o.sub == "old": worm = o
+	ok(worm != null, "an old worm hears it"); var c := l.credits; run(l, 90); ok(l.leviathan() == null and l.credits == c, "swallowed whole, and only that")
+	# called in time, with a dock
+	var m := sim(); m.raid_t = 1e9; m.storm_t = 1e9; m.fac.add("dock", Vector2i(10, 10), 0); var h := m.spawn("harvester", Data.erg_center(0), "leviathan"); h.maxhp = Data.LEVIATHAN.hp; h.hp = h.maxhp; h.dig = true; h.quiet = 1.0; run(m, 6); m._call_lifter(h); ok(h.call <= Data.LEVIATHAN.near, "a dock is quicker"); run(m, 90); ok(m.leviathan() != null and h.hp == h.maxhp and m.terrain.is_rock(h.pos.x, h.pos.y), "called in time it is safe")
+	# the autopilot works by itself, field to hub and back, through a save in the air
+	m._cap = 100000; h.auto = true; h.state = "seek"; had = m.storage.refined; run(m, 420); ok(m.leviathan() != null and m.storage.refined > had + 1000, "autopilot brings %d" % (m.storage.refined - had))
+	if m.leviathan() == null: return
+	m._call_lifter(h); run(m, 25); var r := Sim.from_save(bytes_to_var(var_to_bytes(m.to_save()))); var back := r.leviathan(); ok(back != null and back.hopper == h.hopper and back.auto and back.maxhp == h.maxhp, "saved")
+	var row := []; for q in m.ent_snapshot(): if q[2] == "leviathan": row = q
+	ok(Wire.unpack_ents(Wire.pack_ents(1.0, [row])[0])[1][0][2] == "leviathan", "clients know what it is")
+	var d := m.to_save(); for q in d.harvesters: q.resize(8)
+	ok(Sim.sound(d) and Sim.from_save(d).count_ents("harvester") == 1, "a save from before still opens")

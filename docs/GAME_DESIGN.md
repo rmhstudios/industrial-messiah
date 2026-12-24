@@ -16,7 +16,7 @@ There are 17 ranks from *Offworlder* to *Lissan al-Gaib*. They unlock by share o
 | Pillar | Mechanics |
 |---|---|
 | Hands first, then machines | Sifter, driveable harvester, autopilot. Belts, smelters, refineries, assemblers, orbital lift |
-| The desert is alive | Machines and running raise worm sign. Rock is safe. Sandwalking is silent. Worms can be fled, killed, fed in pens, ridden |
+| The desert is alive | Machines and running raise worm sign. Rock is safe. Sandwalking is silent. Worms can be fled, killed, fed in pens, ridden. The leviathan crawler always wakes an old one: call its airlifter in time |
 | People want what you have | Four houses with their own raid mix. Contracts and gifts raise standing and make raids rarer |
 | Fighting is timing | Shields stop fast cuts. A held, slow blade gets through. Late guards parry. Rolling dodges |
 | Nobody gets stuck | Dismantling refunds everything. The hub sells basics at four times value. Dying costs time, not progress |

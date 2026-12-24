@@ -7,13 +7,16 @@ const EYES := [["stand", 0, 0, 1.0, -0.05, 0.0], ["down", 0, 0, 1.0, -1.25, 0.0]
 var w: World; var a := {}; var t := 0.0; var frames := 0; var cam: Camera3D
 const SHOTS := {
 	hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
-	prints = [0.66, Vector3(30, 0, 240), Vector3(8, 0, 268), 60], worm = [0.70, Vector3(62, 0, 268), Vector3(0, 10, 235), 50], worm2 = [0.66, Vector3(14, 0, 186), Vector3(0, 13, 232), 58], dusk = [0.735, Vector3(90, 0, 60), Vector3(-10, 6, 0), 55], night = [0.93, Vector3(-50, 10, 30), Vector3(0, 6, -10), 60], thopter = [0.64, Vector3(20, 0, 16), Vector3(0, 0, 0), 50], fight = [0.70, Vector3(0, 0, 0), Vector3(0, 0, 0), 48], vista = [0.30, Vector3(250, 46, 330), Vector3(-200, -10, -200), 60]}
+	prints = [0.66, Vector3(30, 0, 240), Vector3(8, 0, 268), 60], worm = [0.70, Vector3(62, 0, 268), Vector3(0, 10, 235), 50], worm2 = [0.66, Vector3(14, 0, 186), Vector3(0, 13, 232), 58], dusk = [0.735, Vector3(90, 0, 60), Vector3(-10, 6, 0), 55], night = [0.93, Vector3(-50, 10, 30), Vector3(0, 6, -10), 60], leviathan = [0.33, Vector3.ZERO, Vector3.ZERO, 46], leviathan_side = [0.68, Vector3.ZERO, Vector3.ZERO, 50], leviathan_night = [0.80, Vector3.ZERO, Vector3.ZERO, 50], leviathan_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], leviathan_worm = [0.70, Vector3.ZERO, Vector3.ZERO, 55], thopter = [0.64, Vector3(20, 0, 16), Vector3(0, 0, 0), 50], fight = [0.70, Vector3(0, 0, 0), Vector3(0, 0, 0), 48], vista = [0.30, Vector3(250, 46, 330), Vector3(-200, -10, -200), 60]}
 
 static func prepare(o: Dictionary) -> void:
 	var s := Net.sim; Stage.rich(s); var n: String = o.shot
 	if n in ["hub", "factory", "dusk", "night", "vista", "bench", "frames"]: Stage.base(s)
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
+	if n.begins_with("leviathan"): var e := s.spawn("harvester", _flat(s), "leviathan"); e.maxhp = 9e9; e.hp = 9e9; e.driver = 99; e.dig = n != "leviathan_up"; e.quiet = 1e9; e.yaw = 0.5
+	if n == "leviathan_worm": var e := s.spawn_worm(_flat(s), false, "old"); e.pos = _flat(s) + Vector2(38, 22); e.yaw = 0.9; e.state = "emerge"; e.dist = -1.0; e.t = 0.0
+	if n == "leviathan_up": for e in s.ents.values(): if e.sub == "leviathan": e.lift = 0.72; e.span = 1e6; e.from = e.pos; e.to = e.pos + Vector2(0.1, 0.1)
 	if n.begins_with("worm"): var e := s.spawn_worm(Data.erg_center(0)); e.pos = Data.erg_center(0); e.yaw = 0.15; e.state = "emerge"; e.dist = -1.0; e.t = 0.0
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
 	if n in ["fight", "bench", "frames"]: for i in 9: var e := s.spawn("enemy", Vector2(70 + (i % 3) * 3.0, 40 + i * 1.6), ["raider", "duelist", "champion"][i % 3]); e.house = i % 4; e.maxhp = 99999; e.hp = 99999
@@ -37,6 +40,7 @@ func place() -> void:
 	match a.shot:
 		"figure": var p := w.player.pos; e = p + Vector3(-1.3, 1.5, -2.5); l = p + Vector3(0, 1.05, 0); if a.has("eye"): var q: PackedFloat64Array = String(a.eye).split_floats(","); e = p + Vector3(q[0], q[1], q[2])
 		"fight": var p := w.player.pos; e = p + Vector3(-3.2, 2.1, 4.4); l = p + Vector3(3.5, 1.0, -3.5)
+		"leviathan", "leviathan_side", "leviathan_night", "leviathan_up", "leviathan_worm": for x in w.ents.view.values(): if x.sub == "leviathan": var o: Transform3D = Transform3D(Basis(Vector3.UP, x.yaw), x.node.position); var q: Array = {leviathan = [Vector3(27, 3, -42), Vector3(1, 7, -6)], leviathan_side = [Vector3(38, 2.2, 14), Vector3(0, 8, 1)], leviathan_night = [Vector3(-30, 3, -40), Vector3(0, 7, -4)], leviathan_up = [Vector3(55, -45, -58), Vector3(0, 6, 0)], leviathan_worm = [Vector3(-52, 4, -44), Vector3(8, 14, 0)]}[a.shot]; e = o * q[0]; l = o * q[1]; e.y = w.terrain.height(e.x, e.z) + maxf(q[0].y, 2.0); var m: Vector3 = o * (Vector3(15, 0, -27) if a.shot != "leviathan_side" else Vector3(15, 0, -3)); w.player.pos = w.terrain.at(Vector2(m.x, m.z)); w.player.body_yaw = x.yaw + 1.2
 		"thopter": for x in w.ents.view.values(): if x.kind == "thopter": l = x.node.position; e = l + Vector3(-9, 2.2, -11)
 		"harvester": for x in w.ents.view.values(): if x.kind == "harvester": l = x.node.position + Vector3(0, 3, 0); e = l + Vector3(13, 0.5, -15); e.y = w.terrain.height(e.x, e.z) + 2.2; break
 		"prints": e = g.call(Vector3(e.x, 9.0, e.z)); l = g.call(l)
@@ -97,3 +101,12 @@ func bench() -> void:
 	done = true; var sum := 0; for x in _us: sum += x
 	_us.sort(); var worst := _us[int(_us.size() * 0.99)]
 	print("BENCH %s | avg %.1f fps | 1%% low %.1f fps | render cpu %.2f ms | gpu %.2f ms | sim %.2f ms | %d draws | %d triangles" % [RenderingServer.get_video_adapter_name(), 1e6 * _us.size() / sum, 1e6 / worst, _cpu / n, _gpu / n, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]); get_tree().quit()
+
+## The flattest sand near a spice field, for things of fifty metres.
+static func _flat(s: Sim) -> Vector2:
+	var c := Data.erg_center(0); var best := c; var low := INF
+	for i in 400:
+		var q := c + Vector2.from_angle(i * 2.4) * i * 0.4; var a := INF; var b := -INF
+		for k in 16: var h := s.terrain.height(q.x + cos(k * TAU / 16.0) * (14.0 + 12.0 * (k % 2)), q.y + sin(k * TAU / 16.0) * (14.0 + 12.0 * (k % 2))); a = minf(a, h); b = maxf(b, h)
+		if b - a < low and s.spice.amount_at(q) > 0.0: low = b - a; best = q
+	return best

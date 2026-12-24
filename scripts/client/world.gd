@@ -156,6 +156,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"worm_death": fx.burst("worm", p); Sfx.play("worm_roar", p, 1.0)
 		"eaten": fx.burst("worm", p); fx.burst("smoke", p); Sfx.play("explode", p); shake(0.8)
 		"carryall": Sfx.play("thopter", p, 1.0)
+		"landed": fx.burst("blast", p); for i in 6: fx.burst("land", p + Vector3(cos(i * 1.05) * 9.0, 0.2, sin(i * 1.05) * 9.0)); shake(0.6 * (1.0 - clampf(cam_pos().distance_to(p) / 150.0, 0.0, 1.0))); Sfx.play("land", p); tv.scuff(p, 24.0, 0.6)
 		"horn": Sfx.play("horn")
 		"research": Sfx.play("research")
 		"objective": Sfx.play("objective")

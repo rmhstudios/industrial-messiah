@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.3.0"
+const VERSION := "0.4.0"
 const RESERVE := 3800000.0        ## raw spice in the planet for a solo expedition
 const TILE := 2.0                ## metres per build tile
 const CELL := 8.0                ## metres per spice cell
@@ -189,6 +189,7 @@ const TECHS := {
 	elixir = {name = "Prophet's elixir", level = 11, cost = 680000, items = {essence = 800, tooth = 60, core = 100}, desc = "One sip and you see every timeline. Mostly conveyor belts."},
 	reactor = {name = "Spice reactor", level = 11, cost = 540000, items = {frame = 400, core = 120}, desc = "900 kW of questionable physics."},
 	deep_drill = {name = "Deep drilling", level = 12, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Derricks work three times faster."},
+	leviathan = {name = "Leviathan crawler", level = 13, cost = 1100000, items = {frame = 700, core = 300, motor = 400}, desc = "Refines as it digs. Always wakes an old worm: call the airlifter in time, or lose it."},
 	colossus = {name = "The Colossus", level = 14, cost = 2400000, items = {elixir = 60, frame = 800}, desc = "They asked for a statue. You asked for a bigger one."},
 }
 
@@ -196,6 +197,14 @@ const HARVESTER_COST := {plate = 60, gear = 25}
 const HARVESTER_PRICE := 200.0
 const HARVESTER_GROWTH := 2.1     ## each extra harvester costs this much more Solars
 const HARVESTER := [{rate = 3.2, cap = 300.0}, {rate = 5.1, cap = 600.0}, {rate = 10.2, cap = 1400.0}]
+## The biggest crawler, one per crew. rate: raw spice a second. cap: refined spice. unload, mend: a second, on the rock by the hub.
+## old: seconds of digging in one place until an old worm comes. wait: seconds until the airlifter hooks on, near: the same with a carryall dock that has power.
+## see: how close a worm gets before the autopilot calls. fly: metres a second.
+const LEVIATHAN := {rate = 60.0, cap = 3000.0, radius = 22.0, hp = 2400.0, speed = 5.0, noise = 20.0, unload = 160.0, mend = 20.0, old = [90.0, 170.0], wait = 20.0, near = 10.0, see = 230.0, fly = 34.0}
+const LEVIATHAN_COST := {frame = 60, motor = 60, core = 20}
+const LEVIATHAN_PRICE := 250000.0
+const OLD_WORM := {size = 2.0, hp = 4.0, from = 480.0, bite = 28.0}
+const BIG := ["leviathan", "old"]   ## kinds of harvester and worm that are not the usual one
 const HAND_RATE := 1.5            ## raw spice a second with the hand sifter
 const HAND_ORE := 0.9
 const BUYABLE := ["plate", "wire", "gear", "glass"]   ## hub sells these at BUY_MARKUP x value, so nobody can get stuck
@@ -238,6 +247,7 @@ const ACHIEVEMENTS := {
 	first_harvester = {name = "Heavy Machinery Licence", desc = "Drive a harvester."},
 	full_hopper = {name = "Topped Off", desc = "Fill a hopper to the brim by hand."},
 	eaten = {name = "Business Expense", desc = "Lose a harvester to a worm."},
+	leviathan_eaten = {name = "Material Write-Off", desc = "Lose a leviathan to an old worm."},
 	close_call = {name = "Not Today", desc = "Get a harvester to rock with a worm right behind."},
 	autopilot = {name = "Look, No Hands", desc = "Put a harvester on autopilot."},
 	fleet = {name = "Convoy", desc = "Run 10 harvesters at once."},

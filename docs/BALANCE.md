@@ -4,10 +4,19 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 
 | Crew | Campaign | Longest wait |
 |---|---|---|
-| Solo | 37.0 h | 193 min |
-| Group of 2 | 38.6 h | 202 min |
-| Group of 4 | 34.6 h | 182 min |
-| Group of 8 | 39.2 h | 205 min |
+| Solo | 36.4 h | 193 min |
+| Group of 2 | 38.2 h | 214 min |
+| Group of 4 | 35.3 h | 170 min |
+| Group of 8 | 38.6 h | 218 min |
+
+The bot never buys the leviathan by itself: it is always short of frames. `leviathan=27` in `tests/balance_sim.gd` hands it one at 27 h, for its money, digging half the time and lost every four hours:
+
+| Crew | Given at | Campaign |
+|---|---|---|
+| Solo | 27 h | 31.8 h |
+| Group of 2 | 29 h | 37.9 h |
+| Group of 4 | 23 h | 32.1 h |
+| Group of 8 | 21 h | 33.5 h |
 
 **This is a model, not a playtest.** It is good at finding dead ends and runaway growth. It cannot say what is fun. The long waits are all late in the game. Treat the first real playtests as more important than this table.
 

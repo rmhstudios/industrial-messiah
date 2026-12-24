@@ -780,9 +780,9 @@ def shack(M):
     L = Loft([(-2.9,2.45,1.05,.25,1.75,2.6),(-1.6,2.62,1.22,.25,1.72,2.6),(0,2.66,1.26,.25,1.72,2.6),(1.75,2.52,1.12,.25,1.78,2.6)]); wob = lambda q, n: n*.05*N.noise(q*1.3)
     skin(M, 'dark', L, 10, 26, warp=wob)
     # sheets of every wreck around, in courses like tiles: each row laps over the one below
-    us = [0,.34,.72,1.08,1.46,1.84,2.22,2.60,3.0]; vs = [v/26 for v in range(14)]; pick = [[rr.choice(['rust','rust','hull2','hull','hull2','rust','dark']) for _ in range(13)] for _ in range(8)]
-    for m in ('rust','hull2','hull','dark'): plates(M, m, L, us, vs, .012, .012, .028, .008, 2, 1, jitter=.045, warp=lambda q, n: n*.05*N.noise(q*1.3) + n*.022*N.noise(q*5.1), rng=rr, stagger=.45, skip=lambda i, j: pick[i][j] != m)
-    for u, v, w, h, m in ((.5,.16,.42,.09,'hull'),(1.62,.24,.5,.11,'rust'),(2.3,.10,.36,.08,'hull2'),(1.1,.36,.44,.09,'rust'),(2.5,.33,.3,.08,'hull')):   # patches, bolted over the leaks
+    us = [0,.34,.72,1.08,1.46,1.84,2.22,2.60,3.0]; vs = [v/26 for v in range(14)]; pick = [[rr.choice(['rust','rust','hull2','concrete2','hull2','rust','stone']) for _ in range(13)] for _ in range(8)]
+    for m in ('rust','hull2','concrete2','stone'): plates(M, m, L, us, vs, .012, .012, .028, .008, 2, 1, jitter=.045, warp=lambda q, n: n*.05*N.noise(q*1.3) + n*.022*N.noise(q*5.1), rng=rr, stagger=.45, skip=lambda i, j: pick[i][j] != m)
+    for u, v, w, h, m in ((.5,.16,.42,.09,'hull2'),(1.62,.24,.5,.11,'rust'),(2.3,.10,.36,.08,'hull2'),(1.1,.36,.44,.09,'rust'),(2.5,.33,.3,.08,'rust')):   # patches, bolted over the leaks
         plate(M, m, L, (u-w/2,u+w/2,v-h/2,v+h/2), .085, .03, .01, 3, 2, warp=wob)
         for a in (-.43,.43):
             for b in (-.40,.40): M.ball('steel', L(u+w*a, v+h*b)*1 + _n(L, u+w*a, v+h*b)*.12, .028, seg=6)

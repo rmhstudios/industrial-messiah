@@ -34,11 +34,15 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 |---|---|
 | `TerrainView` | Chunked terrain with distance levels, spice tint map, the reactive sand window |
 | `BuildView` | One MultiMesh per model part and 32-tile cell, belt items drawn from Rust |
-| `EntView` | Interpolates snapshots, animates vehicles, worms, people |
-| `Figures` | Posed people. Rust writes joints to a texture, a shader bends one welded mesh |
+| `EntView` | Interpolates snapshots, animates vehicles, worms (`native/src/worm.rs`), people |
+| `Figures` | Posed people. Rust writes joints to a texture, a shader bends one welded mesh. Capes are cloth in `native/src/cloth.rs` |
 | `Fx`, `Sfx` | Pooled dust, sparks, beams, sound |
 | `SkyView` | Sun, moons, haze, day cycle. The only place that decides light colours |
-| `Player` | Camera, movement and collision against the height map and tile grid. There is no physics engine |
+| `Player` | Camera, movement and collision against the height map and tile grid. There is no physics engine. Vehicles are solved in `native/src/ride.rs`. To move one from outside, also call `ents.ride.take(pos, yaw, speed)`, or it drives back |
+
+## What a client is told about machines
+
+`active` lists the machines that work right now, `stuck` those that do not and the reason. Both are sent only when they change. The guide, the marker above a stopped machine and the machine window read them, so no view works out reasons of its own.
 
 ## Saves
 

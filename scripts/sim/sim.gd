@@ -20,6 +20,7 @@ class Ent:
 	var id := 0; var kind := ""; var sub := ""; var pos := Vector2.ZERO; var y := 0.0; var yaw := 0.0; var hp := 1.0; var maxhp := 1.0
 	var state := ""; var t := 0.0; var cd := 0.0; var driver := 0; var auto := false; var hopper := 0.0; var dig := false
 	var target := Vector2.ZERO; var tid := 0; var lift := 0.0; var pad := 0; var house := -1; var home := 0; var rogue := false; var kills := 0; var hit := false; var dist := 0.0
+	var call := 0.0; var span := 1.0; var from := Vector2.ZERO; var to := Vector2.ZERO; var quiet := 0.0; var said := 0.0; var queue := 0.0; var bulk := 0.0   ## giants: seconds until the airlifter is here, its flight, seconds of digging until an old worm hears it
 
 ## A co-op game: each player's machine decides what they hit, what hits them and where their vehicle or worm goes, so
 ## nothing they do waits for the line. Off in tests and for scripted scenes, where the sim judges by itself.
@@ -114,7 +115,7 @@ func has_tech(def: Dictionary) -> bool: return not def.has("tech") or techs.has(
 func harv() -> Dictionary: return Data.HARVESTER[2 if techs.has("harvester3") else (1 if techs.has("harvester2") else 0)]
 func count_ents(kind: String) -> int:
 	var n := 0
-	for e: Ent in ents.values(): if e.kind == kind: n += 1
+	for e: Ent in ents.values(): if e.kind == kind and not Data.GIANTS.has(e.sub): n += 1
 	return n
 func _obj(id: String, n: float) -> void:
 	if n <= 0.0 or objective >= Data.OBJECTIVES.size() or Data.OBJECTIVES[objective].id != id: return
@@ -239,13 +240,15 @@ func request(peer: int, act: String, a: Array) -> void:
 			if fac.store_near(p.p2()):
 				var n := mini(a[1], mini(storage.get(a[0], 0), Data.PACK - p.load())); if n > 0: storage[a[0]] -= n; p.pack[a[0]] = p.pack.get(a[0], 0) + n
 		"harvester": _buy_harvester(p)
+		"broadback", "leviathan": _buy_giant(p, act)
+		"lifter": var e: Ent = ents.get(int(a[0])) if a.size() > 0 else null; if e and Data.GIANTS.has(e.sub): _call_lifter(e)
 		"thopter":
 			if not _trade(peer): return
 			if techs.has("thopter") and count_ents("thopter") < 8 and can_afford({motor = 6, frame = 2}, 4000.0 * cost_mul()):
 				pay({motor = 6, frame = 2}, 4000.0 * cost_mul()); var e := spawn("thopter", _apron(home() + Vector2(18, -18))); e.maxhp = 200; e.hp = 200; toast("Ornithopter ready on the apron", "good")
 		"enter":
 			var e: Ent = ents.get(a[0])
-			if e and e.kind in ["harvester", "thopter"] and e.driver == 0 and p.vehicle == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0):
+			if e and e.kind in ["harvester", "thopter"] and e.driver == 0 and p.vehicle == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0) + (20.0 if Data.GIANTS.has(e.sub) else 0.0):
 				e.driver = peer; e.auto = false; p.vehicle = e.id; emit.call("drive", [e.id, e.pos, e.yaw, e.id], peer)
 				if e.kind == "harvester": ach("first_harvester", peer); stats.drove = 1
 				else: ach("thopter", peer)
@@ -390,6 +393,14 @@ func _buy_harvester(p: P) -> void:
 	pay(Data.HARVESTER_COST, c); var e := spawn("harvester", _apron(home() + Vector2(-16.0, 18.0))); e.maxhp = 600; e.hp = 600; e.state = "idle"
 	toast("Harvester delivered to the apron", "good"); if n + 1 >= 10: ach("fleet")
 
+func _buy_giant(p: P, sub: String) -> void:
+	var d: Dictionary = Data.GIANTS[sub]; var c: float = d.price * cost_mul(); if not techs.has(sub) or giant(sub): return
+	if not can_afford(d.cost, c): toast("Not enough Solars or materials", "bad", p.peer); return
+	if lifted(): toast("The airlifter is busy with the %s" % sub_name(lifted()), "bad", p.peer); return
+	var to := _yard(d) if fac.home() else Vector2.INF; if not to.is_finite(): toast("It needs %d by %d metres of flat rock near your shack" % [d.half.y * 2, d.half.x * 2], "bad", p.peer); return
+	pay(d.cost, c); var e := spawn("harvester", Vector2.ZERO, sub); e.maxhp = d.hp; e.hp = e.maxhp; e.state = "idle"
+	e.to = to; e.from = to + (to - home()).normalized() * 420.0; e.pos = e.from; e.span = 16.0; e.lift = 0.8; toast("The %s is coming in by air" % sub, "good")
+
 func spawn(kind: String, pos: Vector2, sub := "") -> Ent:
 	var e := Ent.new(); e.id = next_ent; next_ent += 1; e.kind = kind; e.sub = sub; e.pos = pos; ents[e.id] = e; return e
 
@@ -527,6 +538,7 @@ func _drive(e: Ent, to: Vector2, speed: float, dt: float) -> bool:
 	var f := Vector2(-sin(e.yaw), -cos(e.yaw)); e.pos += f * speed * dt * clampf(cos(angle_difference(e.yaw, want)), 0.15, 1.0); return false
 
 func _harvester(e: Ent, dt: float) -> void:
+	if Data.GIANTS.has(e.sub): _giant(e, dt); return
 	e.cd = maxf(0.0, e.cd - dt)
 	if e.lift > 0.0: e.lift = maxf(0.0, e.lift - dt / 22.0); return
 	var h := harv(); var pad: Factory.B = fac.all.get(e.pad)
@@ -561,6 +573,121 @@ func _harvester(e: Ent, dt: float) -> void:
 			var n := minf(e.hopper, dt * 60.0); e.hopper -= n; e.dist += n; var w := int(e.dist); e.dist -= w; deposit("raw_spice", w)
 		if e.hopper < 0.01: e.hopper = 0.0
 
+# ---------------------------------------------------------------- the giants
+## Factories on tracks, see Data.GIANTS. Too big for roads and pads: an airlifter carries them between field and shack, where they
+## unload straight into the stores. An old worm always comes for them in the end. There is one airlifter, so with two of them out somebody waits.
+func giant(sub: String) -> Ent:
+	for e: Ent in ents.values(): if e.sub == sub and e.kind == "harvester": return e
+	return null
+func leviathan() -> Ent: return giant("leviathan")
+func giants() -> Array: return ents.values().filter(func(e): return Data.GIANTS.has(e.sub))
+static func sub_name(e: Ent) -> String: return e.sub
+## The one the airlifter carries or is on its way to.
+func lifted() -> Ent:
+	for e: Ent in giants(): if e.call > 0.0 or e.lift > 0.0: return e
+	return null
+## The worm that is on its way to it.
+func hunter(e: Ent) -> Ent:
+	for o: Ent in ents.values(): if o.kind == "worm" and o.tid == e.id and o.state == "approach": return o
+	return null
+## From sand to the shack, from rock to the nearest good field. If the airlifter is taken, it waits its turn.
+func _call_lifter(e: Ent, to := Vector2.INF) -> void:
+	if e.call > 0.0 or e.lift > 0.0: return
+	if not to.is_finite(): to = _yard(Data.GIANTS[e.sub]) if not terrain.is_rock(e.pos.x, e.pos.y) else _field(e)
+	if not to.is_finite():
+		if e.said <= 0.0: e.said = 12.0; toast("No spice left on your fields" if terrain.is_rock(e.pos.x, e.pos.y) else _no_place(e), "bad")
+		return
+	var o := lifted(); e.to = to
+	if o: if e.queue <= 0.0: e.queue = time + 1.0; toast("The airlifter is busy with the %s. The %s is next" % [o.sub, e.sub], "bad")
+	if o: return
+	e.queue = 0.0; e.call = Data.AIRLIFTER.near if _docks() > 0 and fac.sat > 0.3 else Data.AIRLIFTER.wait; toast("Airlifter at the %s in %d s" % [e.sub, e.call], "good"); fx("carryall", terrain.at(e.pos), e.id)
+func _no_place(e: Ent) -> String: var h: Vector2 = Data.GIANTS[e.sub].half; return "The %s cannot land: clear %d by %d metres of flat rock near your shack" % [e.sub, h.y * 2, h.x * 2]
+## The airlifter is free again: first whoever has a worm after it, then whoever has waited longest.
+func _next_lift() -> void:
+	if lifted(): return
+	var best: Ent = null
+	for e: Ent in giants(): if e.queue > 0.0 and (best == null or [hunter(e) == null, e.queue] < [hunter(best) == null, best.queue]): best = e
+	if best: best.queue = 0.0; _call_lifter(best, Vector2.INF if hunter(best) else best.to)
+## A little into the field from the nearest rich cell, so that it does not come down on the rocks beside it. Not where the other one works.
+func _field(e: Ent) -> Vector2:
+	var avoid := []; for o: Ent in giants(): if o != e: avoid.append(o.to if o.lift > 0.0 else o.pos)
+	var k := spice.seek(e.pos, avoid); if k < 0: k = spice.seek(e.pos, []); if k < 0: return Vector2.INF
+	var c := SpiceField.center(k); c += (Data.erg_center(spice.erg_at(c)) - c).limit_length(18.0)
+	for i in 60: var q := c + Vector2.from_angle(i * 2.4) * sqrt(i) * 9.0; if not terrain.is_rock(q.x, q.y) and _lands(q, _across(q), Data.GIANTS[e.sub], false, e): return q
+	return Vector2.INF
+## It comes down with its side to the shack, so that it lies along the rim.
+func _across(q: Vector2) -> float: return (q - home()).angle()
+## Flat rock around the shack, long enough for the hull and clear of everything built. INF if there is none. `near`: rather on that side.
+func _yard(d: Dictionary, near := Vector2.INF, me: Ent = null) -> Vector2:
+	var h := home(); var a0 := (near - h).angle() if near.is_finite() else 0.0
+	for r in range(30, int(d.yard) - 8, 9):
+		for i in 28: var a := a0 + (i + 1) / 2 * (1 if i % 2 else -1) * TAU / 28.0; var c := h + Vector2.from_angle(a) * r; if _lands(c, a, d, true, me): return c
+	return Vector2.INF
+## Whether the hull fits there, lying across the direction a.
+func _lands(c: Vector2, a: float, d: Dictionary, rock := true, me: Ent = null) -> bool:
+	var y := terrain.height(c.x, c.y); var w := int(d.half.x); var l := int(d.half.y)
+	for o: Ent in giants(): if o != me and (o.to if o.lift > 0.0 else o.pos).distance_to(c) < 36.0: return false
+	if rock: for x in [0, -w + 1, w - 1]: for z in [0, -l, l, -l / 2, l / 2]: var q := c + Vector2(x, z).rotated(a); if not terrain.is_rock(q.x, q.y) or absf(terrain.height(q.x, q.y) - y) > 2.5: return false
+	var i := ceili(w / 1.4); var j := ceili(l / 1.4)   # at 1.4 m a step no tile slips through
+	for x in range(-i, i + 1): for z in range(-j, j + 1): var q := c + Vector2(x, z).rotated(a) * 1.4; var t := Vector2i(floori(q.x * 0.5), floori(q.y * 0.5)); if fac.at(t) or fac.piece(t, 0) or fac.piece(t, 1) or fac.piece(t, 2) or fac.piece(t, 3): return false
+	return true
+## A mauled one crawls.
+static func pace(sub: String, health: float) -> float: return Data.GIANTS[sub].speed * lerpf(0.45, 1.0, clampf(health * 1.4, 0.0, 1.0))
+func _giant(e: Ent, dt: float) -> void:
+	var d: Dictionary = Data.GIANTS[e.sub]; e.cd = maxf(0.0, e.cd - dt); e.t = maxf(0.0, e.t - dt); e.said = maxf(0.0, e.said - dt)
+	if e.lift > 0.0:
+		if e.lift < 0.3 and e.cd <= 0.0:   # somebody built there in the meantime: another place, or it waits in the air
+			e.cd = 2.0; var rocky := terrain.is_rock(e.to.x, e.to.y)
+			if not _lands(e.to, _across(e.to), d, rocky, e):
+				var to := _yard(d, Vector2.INF, e) if rocky else _field(e)
+				if to.is_finite(): e.from = e.pos; e.to = to; e.lift = 0.8; e.span = 10.0 + e.pos.distance_to(to) / Data.AIRLIFTER.fly
+				else: e.cd = 0.0; e.lift += dt / e.span; if e.said <= 0.0: e.said = 12.0; toast(_no_place(e), "bad")
+		e.lift = maxf(0.0, e.lift - dt / e.span); var q := 1.0 - e.lift; e.pos = e.from.lerp(e.to, smoothstep(0.14, 0.9, q)); var way := e.to - e.from; if q >= 0.6: way = (e.to - home()).orthogonal(); way *= signf(way.dot(Vector2(-sin(e.yaw), -cos(e.yaw))) + 0.001)
+		e.yaw = rotate_toward(e.yaw, atan2(-way.x, -way.y), dt * 0.35)
+		if e.lift <= 0.0: e.state = "unload" if terrain.is_rock(e.pos.x, e.pos.y) else "go"; e.target = e.to; e.quiet = rng.randf_range(d.old[0], d.old[1]); fx("landed", terrain.at(e.pos), e.id)
+		return
+	var rock := terrain.is_rock(e.pos.x, e.pos.y); var full: bool = e.hopper >= d.cap * 0.97 or d.home and e.hp < e.maxhp * 0.5; var top := pace(e.sub, e.hp / e.maxhp)
+	if e.queue > 0.0 and rock and terrain.is_rock(e.to.x, e.to.y): e.queue = 0.0   # it came home by itself
+	if e.queue > 0.0: _next_lift()
+	if e.call > 0.0:
+		e.call -= dt
+		if e.call <= 0.0: e.call = 0.0; e.lift = 1.0; e.dig = false; e.from = e.pos; e.span = 10.0 + e.pos.distance_to(e.to) / Data.AIRLIFTER.fly; var o := hunter(e); if o and o.pos.distance_to(e.pos) < 70.0: ach("close_call", e.driver)
+	elif e.auto:
+		var o := hunter(e); var flee: bool = o != null and o.pos.distance_to(e.pos) < d.see; if flee and e.said <= 0.0 and e.queue <= 0.0: _call_lifter(e, _yard(d))
+		if flee and e.queue > 0.0 and not rock: e.state = "home"   # nobody comes yet: stop digging, and drive if it can
+		match e.state:
+			"seek", "idle":
+				e.dig = false
+				if full: e.state = "home"
+				elif e.cd <= 0.0 and e.queue <= 0.0:
+					e.cd = 5.0; var to := _field(e)
+					if not to.is_finite(): e.state = "home" if e.hopper > 0.0 and not rock else "idle"
+					elif rock or to.distance_to(e.pos) > 90.0: _call_lifter(e, to)
+					else: e.target = to; e.state = "go"
+			"go": e.dig = spice.amount_at(e.pos) > 0.0; if _drive(e, e.target, top * 0.7, dt): e.state = "dig"; e.t = 1.0
+			"dig": e.dig = true; if e.t <= 0.0: e.state = "seek"
+			"home":
+				e.dig = false
+				if rock and e.pos.distance_to(home()) < d.yard: e.state = "unload"
+				elif d.home and e.queue > 0.0:   # the airlifter is taken: it sets out on its own tracks
+					if e.cd <= 0.0: e.cd = 6.0; e.target = _yard(d, e.pos, e)
+					if e.target.is_finite(): _drive(e, e.target, top, dt)
+			"unload": e.dig = false; if e.hopper <= 0.5 and e.hp >= e.maxhp * 0.95: e.state = "seek"
+		if full and e.state in ["go", "dig"]: e.state = "home"
+		if e.state == "home" and not rock and e.said <= 0.0 and e.queue <= 0.0: _call_lifter(e, _yard(d))
+	if e.dig and e.hopper < d.cap:
+		var per: float = Data.RECIPES.refined.input.raw_spice if d.refines else 1.0; var n := extract(e.pos, minf(d.rate * dt, (d.cap - e.hopper) * per), d.radius); e.hopper += n / per
+		if n > 0.0: e.t = 0.6; e.quiet -= dt
+		if e.quiet <= 0.0: e.quiet = rng.randf_range(d.old[0], d.old[1]); spawn_worm(e.pos, false, false, "old", e.sub)
+	if rock and fac.home() and e.pos.distance_to(home()) < d.yard + 10.0:
+		var k := "refined" if d.refines else "raw_spice"; e.hp = minf(e.maxhp, e.hp + d.mend * dt); var all := minf(e.hopper, d.unload * dt); var n := clampf(all, 0.0, maxf(0.0, floorf(_cap) - storage.get(k, 0) - e.dist)); if fac.count.get("mast", 0): _bulk(e, all - n, d.bulk)
+		e.hopper -= n; e.dist += n; var w := int(e.dist); e.dist -= w; deposit(k, w); if d.refines: deposit("residue", w)
+
+## Full stores do not stop a giant: the airlifter takes the rest off-planet at a fixed price, which the market does not feel.
+func _bulk(e: Ent, n: float, price: float) -> void:
+	e.hopper -= n; var g := n * price * cost_mul(); credits += g; stats.earned = stats.get("earned", 0.0) + g; e.bulk += g
+	if e.hopper < 0.5 and e.bulk >= 1.0: toast("Stores full. The %s sold the rest off-planet for %s" % [e.sub, Data.fmt(e.bulk)], "good"); e.bulk = 0.0
+
 # ---------------------------------------------------------------- worms
 ## Everything making noise on open sand: [pos, loudness, ent id or 0]
 ## The nearest harvester that can pull. One pulls one.
@@ -591,7 +718,7 @@ func _scrap(e: Ent) -> void:
 func noises() -> Array:
 	var r := []
 	for e: Ent in ents.values(): if e.kind == "wreck" and e.hopper and not terrain.is_rock(e.pos.x, e.pos.y): var h: Ent = ents.get(int(e.hopper)); if h and h.driver: r.append([e.pos, Data.TOW.noise, h.id])
-	for e: Ent in ents.values(): if e.kind == "harvester" and e.lift <= 0.0 and not terrain.is_rock(e.pos.x, e.pos.y) and (e.dig or e.driver or e.auto): r.append([e.pos, 5.0 if e.dig else 2.0, e.id])
+	for e: Ent in ents.values(): if e.kind == "harvester" and e.lift <= 0.0 and not terrain.is_rock(e.pos.x, e.pos.y) and (e.dig or e.driver or e.auto): r.append([e.pos, (5.0 if e.dig else 2.0) if e.sub == "" else (Data.GIANTS[e.sub].noise if e.dig else 4.0), e.id])
 	for b: Factory.B in fac.machines:
 		if b.kind == "thumper" and b.timer > 0.0: r.append([b.center(), 28.0, 0])
 		elif b.kind == "derrick" and b.active: r.append([b.center(), 1.2, 0])
@@ -610,14 +737,14 @@ func _pick_noise(ns: Array) -> Array:
 	return ns.back() if ns.size() > 0 else []
 
 ## A called worm (a thumper) comes in over the side with the least rock in its way.
-func spawn_worm(at: Vector2, rogue := false, called := false) -> Ent:
+func spawn_worm(at: Vector2, rogue := false, called := false, sub := "", prey := "leviathan") -> Ent:
 	var a := rng.randf() * TAU; if called: a = _open_side(at, a)
-	var from := at + Vector2(cos(a), sin(a)) * 330.0
+	var far: float = Data.OLD_WORM.from if sub == "old" else 330.0; var from := at + Vector2(cos(a), sin(a)) * far
 	for i in 12:
 		if absf(from.x) < 930.0 and absf(from.y) < 930.0 and not terrain.is_rock(from.x, from.y): break
-		a += 0.6; from = at + Vector2(cos(a), sin(a)) * 330.0
-	var e := spawn("worm", from); e.rogue = rogue; e.target = at; e.state = "approach"; e.maxhp = Data.WORM_HP * (1.0 + level * 0.12) * lerpf(1.0, float(crew_def().raid), 0.7); e.hp = e.maxhp; e.yaw = atan2(-(at.x - from.x), -(at.y - from.y))
-	toast(("WORM SIGN" if not called else "WORM SIGN: The thumper called it. " + ("Let it circle, then climb" if techs.has("hooks") else "Stand well clear")) if not rogue else "ROGUE WORM: it is coming for the base", "worm"); fx("wormsign", terrain.at(from), e.id); return e
+		a += 0.6; from = at + Vector2(cos(a), sin(a)) * far
+	var e := spawn("worm", from, sub); e.rogue = rogue; e.target = at; e.state = "approach"; e.maxhp = Data.WORM_HP * (1.0 + level * 0.12) * lerpf(1.0, float(crew_def().raid), 0.7) * (Data.OLD_WORM.hp if sub == "old" else 1.0); e.hp = e.maxhp; e.yaw = atan2(-(at.x - from.x), -(at.y - from.y))
+	toast((("WORM SIGN" if sub == "" else "OLD WORM: it is coming for the " + prey) if not called else "WORM SIGN: The thumper called it. " + ("Let it circle, then climb" if techs.has("hooks") else "Stand well clear")) if not rogue else "ROGUE WORM: it is coming for the base", "worm"); fx("wormsign", terrain.at(from), e.id); return e
 func _open_side(at: Vector2, a: float) -> float:
 	var best := a; var least := 999
 	for i in 16:
@@ -656,7 +783,7 @@ func _worm(e: Ent, dt: float) -> void:
 				elif not e.rogue and e.t > 6.0 and e.pos.distance_to(e.target) < 90.0: e.state = "circle"; e.t = 0.0; return
 			if e.rogue: var b := _rogue_target(e); if b: e.target = b.center(); e.tid = b.id
 			var h: Ent = ents.get(e.tid) if not e.rogue else null
-			if h and h.kind == "harvester" and h.pos.distance_to(e.pos) < 130.0 and h.lift <= 0.0 and _carryall(h): h.lift = 1.0; fx("carryall", terrain.at(h.pos), h.id); toast("Carryall inbound. Harvester lifted", "good"); e.tid = 0; e.state = "circle"; e.t = 0.0; return
+			if h and h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < 130.0 and h.lift <= 0.0 and _carryall(h): h.lift = 1.0; fx("carryall", terrain.at(h.pos), h.id); toast("Liftwing inbound. Harvester lifted", "good"); e.tid = 0; e.state = "circle"; e.t = 0.0; return
 			var sp := 15.0 if e.pos.distance_to(e.target) > 60.0 else 20.0
 			var d := e.target - e.pos; e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 1.6); var np := e.pos + f * sp * dt
 			if terrain.is_rock(np.x, np.y) and not (e.rogue and np.length() > 70.0): e.yaw += dt * 2.5; e.dist += dt
@@ -704,22 +831,27 @@ func _rogue_target(e: Ent) -> Factory.B:
 		var d := b.center().distance_to(e.pos) * (0.4 if b.type in ["worm_pen", "derrick", "pad"] else 1.0) + (300.0 if b.center().length() < 75.0 else 0.0)
 		if d < bd: bd = d; best = b
 	return best
+func _docks() -> int:
+	var n := 0
+	for b: Factory.B in fac.machines: if b.kind == "dock": n += 1
+	return n
 func _carryall(h: Ent) -> bool:
-	var docks := 0; var up := 0
-	for b: Factory.B in fac.machines: if b.kind == "dock": docks += 1
-	for o: Ent in ents.values(): if o.lift > 0.0: up += 1
-	return up < docks * 3 and fac.sat > 0.3
+	var up := 0
+	for o: Ent in ents.values(): if o.lift > 0.0 and o.sub == "": up += 1
+	return up < _docks() * 3 and fac.sat > 0.3
 func _bite(e: Ent) -> void:
+	var reach: float = Data.OLD_WORM.bite if e.sub == "old" else 12.0
 	for o: Ent in ents.values():
-		if o == e or o.lift > 0.0 or o.pos.distance_to(e.pos) > 12.0: continue
+		if o == e or o.lift > 0.0 or o.pos.distance_to(e.pos) > maxf(reach, 26.0 if Data.GIANTS.has(o.sub) else 0.0): continue
 		if o.kind == "harvester":
-			o.hp -= 380.0; o.hopper *= 0.25
+			o.hp -= 380.0 if e.sub == "" else (o.maxhp * Data.GIANTS[o.sub].bite if Data.GIANTS.has(o.sub) else 9999.0); o.hopper *= 0.25 if o.sub == "" else 0.7
 			if o.hp <= 0.0:
 				var d: P = players.get(o.driver); if d: _exit(d); hurt_player(d, 60.0, e.pos)
-				ents.erase(o.id); toast("A harvester was swallowed whole", "bad"); ach("eaten"); fx("eaten", terrain.at(o.pos))
+				ents.erase(o.id); toast("A harvester was swallowed whole" if o.sub == "" else "The %s was swallowed whole" % o.sub, "bad"); ach("eaten" if o.sub == "" else "leviathan_eaten"); fx("eaten", terrain.at(o.pos))
+			elif Data.GIANTS.has(o.sub) and e.sub == "old": toast("The %s was bitten and limps. Bring it home to mend" % o.sub, "bad")
 		elif o.kind in ["enemy", "guard"]: hurt_enemy(o, 500.0) if o.kind == "enemy" else ents.erase(o.id)
-	for p: P in players.values(): if p.vehicle == 0 and p.worm == 0 and p.p2().distance_to(e.pos) < 10.0: hurt_player(p, 85.0, e.pos, true, e.id, 12.0)
-	for b: Factory.B in fac.all.values(): if b.kind != "hub" and b.center().distance_to(e.pos) < 7.0 + b.size: hurt_building(b, 420.0 if b.kind != "thumper" else 999.0); if e.rogue: e.kills += 1
+	for p: P in players.values(): if p.vehicle == 0 and p.worm == 0 and p.p2().distance_to(e.pos) < reach - 2.0: hurt_player(p, 85.0, e.pos, true, e.id, reach)
+	for b: Factory.B in fac.all.values(): if b.kind != "hub" and b.center().distance_to(e.pos) < (7.0 if e.sub == "" else reach * 0.5) + b.size: hurt_building(b, 420.0 if b.kind != "thumper" else 999.0); if e.rogue: e.kills += 1
 
 # ---------------------------------------------------------------- raids
 func start_raid(house := -1, scale := 1.0) -> void:
@@ -834,7 +966,7 @@ func _second() -> void:
 		storm_t -= 1.0; storm = minf(1.0, storm + 0.05); if storm_t <= 0.0: storming = false; storm_t = rng.randf_range(900.0, 1700.0)
 	# worms
 	var ns := noises(); var loud := 0.0
-	for n in ns: loud += n[1]
+	for n in ns: loud += minf(n[1], 5.0) if ents.has(n[2]) else n[1]   # what is louder than a harvester calls something else, see _giant
 	worm_cd -= 1.0
 	if count_ents("worm") < 1 + level / 6: threat += minf(loud, 14.0) * 0.083
 	threat = maxf(0.0, threat - (0.4 if loud < 0.5 else 0.0))
@@ -927,7 +1059,7 @@ func _progress() -> void:
 func ent_snapshot() -> Array:
 	var r := []
 	for e: Ent in ents.values():
-		r.append([e.id, e.kind, e.sub, snappedf(e.pos.x, 0.01), snappedf(e.pos.y, 0.01), snappedf(e.yaw, 0.001), e.state, snappedf(e.t, 0.01), snappedf(e.hp / e.maxhp, 0.01), e.driver, e.hopper, e.lift if e.kind == "harvester" else e.y, e.dig and e.t > 0.0 if e.kind == "harvester" else e.rogue, e.house, e.auto])
+		r.append([e.id, e.kind, e.sub, snappedf(e.pos.x, 0.01), snappedf(e.pos.y, 0.01), snappedf(e.yaw, 0.001), e.state, snappedf(e.t, 0.01), snappedf(e.hp / e.maxhp, 0.01), e.driver, e.hopper, (3.0 if e.queue > 0.0 else (1.0 + e.call / Data.AIRLIFTER.wait if e.call > 0.0 else e.lift)) if e.kind == "harvester" else e.y, e.dig and e.t > 0.0 if e.kind == "harvester" else e.rogue, e.house, e.auto])
 	return r
 func player_snapshot() -> Array:
 	var r := []
@@ -946,7 +1078,7 @@ func to_save(whole := true) -> Dictionary:
 	for k in SAVE_KEYS: d[k] = get(k)
 	d.step = Data.OBJECTIVES[objective].id if objective < Data.OBJECTIVES.size() else ""
 	d.storage = storage.duplicate(); for p: P in players.values(): for k in p.pack: d.storage[k] = d.storage.get(k, 0) + p.pack[k]   # nobody is aboard when it is opened again
-	for e: Ent in ents.values(): if e.kind in ["harvester", "thopter"]: d.harvesters.append([e.id, e.kind, e.pos, e.yaw, e.hp, e.maxhp, e.hopper, e.auto])
+	for e: Ent in ents.values(): if e.kind in ["harvester", "thopter"]: d.harvesters.append([e.id, e.kind, e.pos if e.sub == "" or e.lift <= 0.0 else e.to, e.yaw, e.hp, e.maxhp, e.hopper, e.auto, e.sub])   # caught in the air, it has landed when the save is opened
 	return d
 ## Can this be opened? Asked before anything is built from it, so a strange file ends in a message and not in half a world.
 static func sound(d: Variant) -> bool:
@@ -963,5 +1095,5 @@ static func from_save(d: Dictionary) -> Sim:
 	for k in SAVE_KEYS: if d.has(k): s.set(k, d[k])
 	var st: String = d.step if d.get("step") is String else (Data.OLD_STEPS[d.objective] if d.get("objective") is int and d.objective >= 0 and d.objective < Data.OLD_STEPS.size() else ""); s.objective = Data.step(st); if not d.has("step"): s.obj_n = 0.0
 	s.fac.load_from(d.buildings); s.fac.load_made(d.made); s.spice.nat.load_amounts(d.amt); s.spice.nat.extracted = d.extracted; s.spice.set_claims(s.claims)
-	for h in d.harvesters: var e := Ent.new(); e.id = h[0]; e.kind = h[1]; e.pos = h[2]; e.yaw = h[3]; e.hp = h[4]; e.maxhp = h[5]; e.hopper = h[6]; e.auto = h[7]; e.state = "seek"; s.ents[e.id] = e
+	for h in d.harvesters: var e := Ent.new(); e.id = h[0]; e.kind = h[1]; e.pos = h[2]; e.yaw = h[3]; e.hp = h[4]; e.maxhp = h[5]; e.hopper = h[6]; e.auto = h[7]; e.sub = h[8] if h.size() > 8 and h[8] in Data.BIG else ""; e.quiet = Data.GIANTS.leviathan.old[1]; e.state = "seek"; s.ents[e.id] = e
 	s._count_buildings(); return s

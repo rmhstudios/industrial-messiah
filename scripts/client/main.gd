@@ -17,6 +17,7 @@ func _ready() -> void:
 		if not args.has("load") and not args.has("fresh") and not Settings.temp and Saves.exists(o.name): o.save = o.name   # started again: go on
 		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); print("SERVER ", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed] if e == "" else e); if e != "": get_tree().quit(1)
 		if e == "" and args.has("rich"): Stage.rich(Net.sim)
+		if e == "" and args.has("giants"): Stage.parade(self, Net.sim)
 		if e == "" and args.has("savestorm"): Saves.gap = 0; get_tree().process_frame.connect(func(): if not Net.saver.writing(): Net.save())   # tests/saves.sh
 		return
 	if args.has("preset"): Settings.temp = true; Settings.use_preset(int(args.preset))

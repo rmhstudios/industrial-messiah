@@ -3,7 +3,7 @@ class_name Wire
 
 const KINDS := ["harvester", "thopter", "worm", "enemy", "guard", "wreck"]
 const STATES := ["", "idle", "seek", "go", "dig", "home", "unload", "approach", "emerge", "circle", "ride", "leave", "walk", "wind", "stagger", "fight"]
-static var SUBS: Array = [""] + Data.ENEMIES.keys()
+static var SUBS: Array = [""] + Data.ENEMIES.keys() + Data.BIG
 const ROWS := 32
 
 ## rows as made by Sim.ent_snapshot(). An empty world still sends one packet, so that things can disappear.

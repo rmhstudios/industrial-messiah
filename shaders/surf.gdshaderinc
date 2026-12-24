@@ -17,6 +17,7 @@ uniform float wear_metal = 0.6;
 uniform float wear_rough = 0.35;
 uniform float through = 0.0;    // daylight through a sail
 uniform float settle = 1.0;     // sand that drifts up against the foot of things
+uniform float grime = 0.0;      // rust and oil running down steep faces, a dirty lower hull, blotches. For big machines
 uniform float seams = 0.0;      // panel spacing in metres, 0 = none
 uniform int joint = 0;          // what the panels are held with: 1 tie holes of cast concrete, 2 rivets
 uniform float macro = 1.0;      // broad patches, so the texture's repeat does not show
@@ -140,6 +141,11 @@ void fragment() {
 	// comes from, and the texture breaks it into grime and rubbed spots
 	float br = d.r - 0.5, open = 1.0 - pow(1.0 - clamp(baked.r, 0.0, 1.0), 1.9), seen = clamp(open + br * 3.2 * open * (1.0 - open), 0.0, 1.0), worn = smoothstep(0.42, 0.95, baked.g + br * 1.5) * 0.9, pit = smoothstep(0.38, 0.95, baked.b + br * 1.2);
 	c = mix(c, wear_tint, worn * wear); ro = mix(ro, wear_rough, worn * wear); float me = mix(metallic, wear_metal, worn * wear); c *= mix(0.42, 1.0, seen); ro += pit * 0.10;
+	if (grime > 0.0) {
+		float h = op.x * abs(n.z) + op.z * abs(n.x), steep = 1.0 - smoothstep(0.75, 0.97, abs(n.y)); float run1 = texture(det, vec2(h * 0.33, op.y * 0.022)).r, run2 = texture(det, vec2(h * 0.09 + 0.37, op.y * 0.012)).r, blot = texture(det, op.xz * 0.035 + op.y * 0.02).r;
+		float drip = smoothstep(0.50, 0.74, run1 * 0.62 + run2 * 0.45 + pit * 0.22) * steep; c = mix(c, vec3(0.115, 0.042, 0.016), drip * grime * 0.75); c = mix(c, c * vec3(0.62, 0.56, 0.48), smoothstep(0.42, 0.66, blot) * grime * 0.7);
+		c *= mix(1.0, mix(0.42, 1.0, smoothstep(1.5, 7.5, op.y + (blot - 0.5) * 4.0)), grime); c = mix(c, vec3(0.03, 0.022, 0.016), pit * grime * 0.55); ro = mix(ro, 0.55, drip * grime * 0.5);
+	}
 	vec3 nn = normalize(n + g * bump); vec3 wn = normalize(bx * nn.x + by * nn.y + bz * nn.z);
 	float up = wn.y + (d.r - 0.5) * 0.9; float ds = smoothstep(0.42, 0.98, up) * dust; ds = max(ds, dust * settle * 0.50 * exp(-max(op.y, 0.0) * 1.9) * smoothstep(0.35, 0.65, d.r + 0.12));
 	ds = max(ds, dust * pit * 0.55 * smoothstep(0.30, 0.70, d.r + 0.2)); ds *= mix(0.55, 1.0, seen); ds = clamp(ds, 0.0, 0.92); c = mix(c, sand_color.rgb * (0.75 + d.r * 0.5), ds);

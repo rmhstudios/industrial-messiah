@@ -3,8 +3,8 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.3.3"
-const RESERVE := 3800000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
+const VERSION := "0.3.5"
+const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
 const LEGEND := 0.05              ## share of RESERVE for every step after the last rank. There is no last step
@@ -108,7 +108,7 @@ const BUILDINGS := {
 	silo = {name = "Storage silo", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
 	pad = {name = "Harvester pad", cat = "Spice", size = 4, hp = 600, power = -5, kind = "pad", cap = 2000, cost = {plate = 40, gear = 8}, tech = "harvester", desc = "Harvesters unload here. Belts carry the spice away."},
 	derrick = {name = "Spice derrick", cat = "Spice", size = 2, hp = 300, power = -12, kind = "derrick", rate = 36.0, cost = {steel = 20, gear = 12, motor = 2}, tech = "derricks", place = "spice", desc = "Drains the spice under it, 36 a minute. Hums, and worms can hear it."},
-	dock = {name = "Carryall dock", cat = "Spice", size = 4, hp = 600, power = -20, kind = "dock", cost = {frame = 10, motor = 12, circuit = 20}, tech = "carryall", desc = "A carryall snatches up to 3 harvesters away from worms."},
+	dock = {name = "Liftwing dock", cat = "Spice", size = 4, hp = 600, power = -20, kind = "dock", cost = {frame = 10, motor = 12, circuit = 20}, tech = "carryall", desc = "A liftwing snatches up to 3 harvesters away from worms."},
 	miner = {name = "Ore miner", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 12}, place = "ore", desc = "60 ore a minute. Place it on an ore vein."},
 	sandpump = {name = "Silica pump", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 14, gear = 4}, tech = "glasswork", desc = "60 sand a minute, anywhere."},
 	windtrap = {name = "Wind trap", cat = "Production", size = 2, hp = 200, power = -3, kind = "miner", rate = 40.0, cost = {plate = 20, wire = 10}, tech = "windtraps", desc = "40 water a minute. Refills your suit when you stand close."},
@@ -136,21 +136,21 @@ const CATS := ["Base", "Logistics", "Production", "Spice", "Power", "Trade", "Wo
 ## The campaign's spine. pct = spice taken as a share of what the planet held at the start. After the last one come `LEGEND` steps, for ever.
 const PROPHECIES := [
 	{pct = 0.0, title = "Offworlder", text = "Nobody knows your name. The sand does not care."},
-	{pct = 0.00003, title = "Sifter", text = "You have learned what the desert is worth."},
-	{pct = 0.0005, title = "Prospector", text = "The guild has opened an account for you. With interest."},
-	{pct = 0.0013, title = "Crawler Boss", text = "The houses have noticed the dust you raise."},
-	{pct = 0.0027, title = "Spice Merchant", text = "Your prices are quoted in four accents."},
-	{pct = 0.006, title = "Foreman of the Erg", text = "They sing about your conveyor belts. Badly."},
-	{pct = 0.015, title = "Worm Keeper", text = "You feed what others flee."},
-	{pct = 0.035, title = "Baron of Belts", text = "Four houses have sworn to stop you. That is flattering."},
-	{pct = 0.066, title = "Sandsworn", text = "The desert people call you one of their own."},
-	{pct = 0.11, title = "Voice of the Dunes", text = "Pilgrims come. They ask about the smelters."},
-	{pct = 0.17, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
-	{pct = 0.25, title = "Breaker of Houses", text = "They send champions now."},
-	{pct = 0.35, title = "Rider of Storms", text = "Half the planet is in cans."},
-	{pct = 0.47, title = "The Awaited", text = "The old worm stirs under the Deep Desert."},
-	{pct = 0.62, title = "Shadow of the Messiah", text = "Your shadow falls on every dune."},
-	{pct = 0.8, title = "The Last Harvest", text = "All houses. All worms. One final field."},
+	{pct = 0.000012, title = "Sifter", text = "You have learned what the desert is worth."},
+	{pct = 0.000214, title = "Prospector", text = "The guild has opened an account for you. With interest."},
+	{pct = 0.000545, title = "Crawler Boss", text = "The houses have noticed the dust you raise."},
+	{pct = 0.00117, title = "Spice Merchant", text = "Your prices are quoted in four accents."},
+	{pct = 0.00257, title = "Foreman of the Erg", text = "They sing about your conveyor belts. Badly."},
+	{pct = 0.0064, title = "Worm Keeper", text = "You feed what others flee."},
+	{pct = 0.0148, title = "Baron of Belts", text = "Four houses have sworn to stop you. That is flattering."},
+	{pct = 0.0278, title = "Sandsworn", text = "The desert people call you one of their own."},
+	{pct = 0.0475, title = "Voice of the Dunes", text = "Pilgrims come. They ask about the smelters."},
+	{pct = 0.0752, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
+	{pct = 0.121, title = "Breaker of Houses", text = "They send champions now."},
+	{pct = 0.19, title = "Rider of Storms", text = "Half the planet is in cans."},
+	{pct = 0.29, title = "The Awaited", text = "The old worm stirs under the Deep Desert."},
+	{pct = 0.44, title = "Shadow of the Messiah", text = "Your shadow falls on every dune."},
+	{pct = 0.68, title = "The Last Harvest", text = "All houses. All worms. One final field."},
 	{pct = 1.0, title = "Lissan al-Gaib", text = "As it was written. The desert keeps giving."},
 ]
 
@@ -197,7 +197,7 @@ const TECHS := {
 	essence = {name = "Spice essence", level = 7, cost = 100000, items = {refined = 1500, bile = 150}, desc = "What navigators dream of."},
 	thopter = {name = "Ornithopter", level = 7, cost = 72000, items = {motor = 60, frame = 15}, desc = "Flap over your problems."},
 	repair = {name = "Repair towers", level = 7, cost = 64000, items = {circuit = 200, motor = 40}, desc = ""},
-	carryall = {name = "Carryall", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Harvesters stop getting eaten."},
+	carryall = {name = "Liftwing", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Harvesters stop getting eaten."},
 	harpoons = {name = "Harpoon batteries", level = 8, cost = 110000, items = {frame = 40, motor = 80}, desc = "Fight back against rogue worms."},
 	shrines = {name = "Pilgrim shrines", level = 9, cost = 180000, items = {glass = 1000, canned = 800}, desc = "Faith makes machines run faster. Do not ask how."},
 	express_belts = {name = "Express conveyors", level = 9, cost = 230000, items = {motor = 300, steel = 800}, desc = "600 items a minute."},
@@ -208,6 +208,8 @@ const TECHS := {
 	elixir = {name = "Prophet's elixir", level = 11, cost = 680000, items = {essence = 800, tooth = 60, core = 100}, desc = "One sip and you see every timeline. Mostly conveyor belts."},
 	reactor = {name = "Spice reactor", level = 12, cost = 540000, items = {frame = 400, core = 120}, desc = "900 kW of questionable physics."},
 	deep_drill = {name = "Deep drilling", level = 13, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Derricks work three times faster."},
+	broadback = {name = "Broadback hauler", level = 11, cost = 600000, items = {frame = 350, motor = 300, core = 60}, desc = "Raw spice for your refineries, the rest sold off-planet. Slow, and survives an old worm's bite."},
+	leviathan = {name = "Leviathan crawler", level = 14, cost = 1600000, items = {frame = 700, core = 300, motor = 400}, desc = "Refines as it digs, sells what stores cannot take. Wakes an old worm: call the airlifter, or lose it."},
 	colossus = {name = "The Colossus", level = 14, cost = 2400000, items = {elixir = 60, frame = 800}, desc = "They asked for a statue. You asked for a bigger one."},
 }
 
@@ -224,6 +226,17 @@ const WRECKS := [
 	{dist = 820.0, spice = 22000, items = {frame = 40, motor = 120, circuit = 300}},
 ]
 const TOW := {rope = 15.0, speed = 6.5, noise = 7.0, hook = 30.0, home = 50.0}   ## metres of cable, top speed of who pulls, how loud on sand, how near the harvester must stand, how near the stores it is broken up
+## The giants, one of each per crew. rate: raw spice a second. cap: what the hold takes, bagged if it refines on board, raw if not. unload, mend: a second, on the rock within `yard` metres of the shack. bulk: what one fetches off-planet when the stores are full, for a solo expedition.
+## old: seconds of digging in one place until an old worm comes. bite: share of its health such a bite takes. see: how close a worm gets before the autopilot calls. home: it can also drive home.
+## half: half its width and length for landing. Where the airlifter takes hold: Lifter.HOLD.
+const GIANTS := {
+	broadback = {name = "Broadback hauler", say = "Raw spice for your refineries. Armoured, slow", refines = false, home = true, rate = 80.0, cap = 14000.0, radius = 30.0, hp = 5200.0, speed = 3.6, noise = 8.0, unload = 700.0, bulk = 1.0, mend = 26.0, old = [240.0, 380.0], bite = 0.4, see = 200.0, yard = 130.0, half = Vector2(14, 31), cost = {frame = 30, motor = 40, core = 5}, price = 110000.0},
+	leviathan = {name = "Leviathan crawler", say = "Refines on board. One old worm ends it", refines = true, home = false, rate = 60.0, cap = 3000.0, radius = 22.0, hp = 2400.0, speed = 5.0, noise = 20.0, unload = 160.0, bulk = 6.0, mend = 20.0, old = [90.0, 170.0], bite = 9.0, see = 230.0, yard = 130.0, half = Vector2(11, 28), cost = {frame = 60, motor = 60, core = 20}, price = 250000.0},
+}
+## The one airlifter of a crew. wait: seconds until it hooks on, near: the same with a liftwing dock that has power. fly: metres a second.
+const AIRLIFTER := {wait = 20.0, near = 10.0, fly = 34.0}
+const OLD_WORM := {size = 2.0, hp = 4.0, from = 480.0, bite = 28.0}
+const BIG := ["leviathan", "old", "broadback"]   ## kinds of harvester and worm that are not the usual one
 const HAND_RATE := 1.5            ## raw spice a second with the hand sifter
 const HAND_ORE := 0.9
 const BUYABLE := ["plate", "wire", "gear", "glass"]   ## the market sells these at BUY_MARKUP x value, so nobody can get stuck
@@ -277,6 +290,7 @@ const ACHIEVEMENTS := {
 	first_harvester = {name = "Heavy Machinery Licence", desc = "Drive a harvester."},
 	full_hopper = {name = "Topped Off", desc = "Fill a hopper to the brim by hand."},
 	eaten = {name = "Business Expense", desc = "Lose a harvester to a worm."},
+	leviathan_eaten = {name = "Material Write-Off", desc = "Lose a leviathan to an old worm."},
 	close_call = {name = "Not Today", desc = "Get a harvester to rock with a worm right behind."},
 	autopilot = {name = "Look, No Hands", desc = "Put a harvester on autopilot."},
 	fleet = {name = "Convoy", desc = "Run 10 harvesters at once."},

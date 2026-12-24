@@ -70,11 +70,11 @@ static func doing(w: World, seen: Dictionary) -> Array:
 	if p.dead: return ["Taken by the desert", "desert", "", ""]
 	if p.worm: return ["Riding a sandworm %s" % at, "worm", "", ""]
 	if e.get("kind", "") == "harvester":
-		var cap: float = Data.HARVESTER[2 if s.techs.has("harvester3") else (1 if s.techs.has("harvester2") else 0)].cap; var hop := ["harvester", "Hopper %s of %s" % [Data.fmt(e.hopper), Data.fmt(cap)]]
-		if e.x > 0.0: return ["Lifted out by a carryall", "harvester"] + hop
+		var big: bool = Data.GIANTS.has(e.sub); var cap: float = Data.GIANTS[e.sub].cap if big else Data.HARVESTER[2 if s.techs.has("harvester3") else (1 if s.techs.has("harvester2") else 0)].cap; var hop := [e.sub if big else "harvester", "Hopper %s of %s" % [Data.fmt(e.hopper), Data.fmt(cap)]]
+		if e.x > 0.0: return ["In the air with the %s" % e.sub if big else "Lifted out by a Liftwing", "harvester"] + hop
 		if w.ents.pulls(p.vehicle): return ["Towing a lost harvester %s" % at, "harvester"] + hop
 		if e.flag: return ["Harvesting spice %s" % at, "harvester"] + hop
-		return [("Hauling a full hopper %s" if e.hopper >= cap else "Driving a harvester %s") % at, "harvester"] + hop
+		return [("Hauling a full hopper %s" if e.hopper >= cap else ("Driving the %s " % e.sub if big else "Driving a harvester ") + "%s") % at, "harvester"] + hop
 	if e.get("kind", "") == "thopter": return ["Flying %s" % place(w, here, true) if p.vy > w.terrain.height(here.x, here.y) + 2.0 else "In an ornithopter %s" % at, "desert", "thopter", "Ornithopter"]
 	if s.raid and s.raid.state != "warn":
 		var near: bool = w.ents.view.values().any(func(o): return o.kind == "enemy" and o.pos.distance_to(here) < 45.0); var left := ", %d left" % s.raid.n if s.raid.get("n", 0) else ""

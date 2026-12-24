@@ -119,7 +119,7 @@ func pay(items: Dictionary, solars := 0.0) -> void:
 func tech_items(id: String) -> Dictionary: return Data.tech_items(id, crew)
 func tech_cost(id: String) -> float: return Data.tech_cost(id, crew)
 func charter_cost(e: int) -> float: return Data.charter_cost(e, crew)
-func has_tech(def: Dictionary) -> bool: return not def.has("tech") or techs.has(def.tech)
+func has_tech(def: Dictionary) -> bool: return Data.knows(def, techs)
 func harv() -> Dictionary: return Data.HARVESTER[2 if techs.has("harvester3") else (1 if techs.has("harvester2") else 0)]
 func count_ents(kind: String) -> int:
 	var n := 0
@@ -254,14 +254,11 @@ func request(peer: int, act: String, a: Array) -> void:
 		"lifter": var e: Ent = ents.get(int(a[0])) if a.size() > 0 else null; if e and Data.GIANTS.has(e.sub): _call_lifter(e)
 		"hook": _hook(p, ents.get(int(a[0])))
 		"drop": _set_down(p)
-		"thopter":
-			if not _trade(peer): return
-			if techs.has("thopter") and count_ents("thopter") < 8 and can_afford({motor = 6, frame = 2}, 4000.0 * cost_mul()):
-				pay({motor = 6, frame = 2}, 4000.0 * cost_mul()); var e := spawn("thopter", _apron(home() + Vector2(18, -18))); e.maxhp = 200; e.hp = 200; toast("Ornithopter ready on the apron", "good")
+		"thopter": _buy_thopter(p)
 		"enter":
 			var e: Ent = ents.get(a[0])
 			var busy: Ent = lifted() if e and e.kind == "airlifter" else null; if busy: toast("The airlifter is busy with the %s" % busy.sub, "bad", peer)
-			if e and e.kind in ["harvester", "thopter", "airlifter"] and busy == null and e.state not in ["away", "out"] and e.driver == 0 and p.vehicle == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0) + (20.0 if Data.GIANTS.has(e.sub) or e.kind == "airlifter" else 0.0):
+			if e and e.kind in ["harvester", "thopter", "airlifter"] and busy == null and e.state not in ["away", "out", "land"] and e.driver == 0 and p.vehicle == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0) + (20.0 if Data.GIANTS.has(e.sub) or e.kind == "airlifter" else 0.0):
 				e.driver = peer; e.auto = false; p.vehicle = e.id; emit.call("drive", [e.id, e.pos, e.yaw, e.id], peer)
 				if e.kind == "harvester": ach("first_harvester", peer); stats.drove = 1
 				elif e.kind == "thopter": ach("thopter", peer)
@@ -423,8 +420,21 @@ func _lane(c: Vector2, f: Vector2, far: int) -> bool:
 	for i in range(7, far + 7): for j in range(-4, 5): var q := c + f * i + f.orthogonal() * j; var t := Vector2i(floori(q.x * 0.5), floori(q.y * 0.5)); if not terrain.is_rock(q.x, q.y) or fac.at(t) or fac.piece(t, 0): return false
 	return true
 
+func _buy_thopter(p: P) -> void:
+	if not techs.has("thopter") or count_ents("thopter") >= Data.THOPTER.most: return
+	var b := _at(p, "airfield"); if b == null: return
+	var c: float = Data.THOPTER.price * cost_mul(); if not can_afford(Data.THOPTER.cost, c): toast("Not enough Solars or materials", "bad", p.peer); return
+	pay(Data.THOPTER.cost, c); var e := spawn("thopter", Vector2.ZERO); e.maxhp = Data.THOPTER.hp; e.hp = e.maxhp; e.state = "idle"
+	if b.type != "airfield": e.pos = _apron(home() + Vector2(18, -18)); toast("Ornithopter ready on the apron", "good"); return
+	var c2 := b.center(); e.to = c2 if ents.values().all(func(o): return o == e or o.kind not in ["thopter", "airlifter", "harvester"] or (o.to if o.state == "land" else o.pos).distance_to(c2) > 9.0) else _apron(c2 + Vector2(Factory.DIRS[b.rot]) * 14.0)
+	var way := (c2 - home()).normalized() if c2.distance_to(home()) > 1.0 else Vector2.RIGHT; e.pos = e.to + way * 260.0; e.y = terrain.height(e.pos.x, e.pos.y) + 60.0; e.yaw = atan2(way.x, way.y); e.state = "land"; b.timer = 16.0; toast("Your ornithopter is coming in", "good")
+## Comes in by itself: fast and high from far away, slow over the spot, then straight down.
+func _land(e: Ent, dt: float) -> void:
+	var d := e.pos.distance_to(e.to); e.pos = e.pos.move_toward(e.to, dt * clampf(d * 0.45, 1.5, 34.0)); var low := fac.floor_at(e.pos, terrain.height(e.pos.x, e.pos.y))
+	e.y = maxf(low, move_toward(e.y, low + (0.0 if d < 0.6 else clampf(2.5 + d * 0.4, 0.0, 60.0)), dt * (16.0 if d > 8.0 else 3.0))); if d < 0.1 and e.y <= low + 0.02: e.state = "idle"
 func _buy_giant(p: P, sub: String) -> void:
 	var d: Dictionary = Data.GIANTS[sub]; var c: float = d.price * cost_mul(); if not techs.has(sub) or giant(sub): return
+	if _at(p, "airfield") == null: return
 	if not can_afford(d.cost, c): toast("Not enough Solars or materials", "bad", p.peer); return
 	if lifted(): toast("The airlifter is busy with the %s" % sub_name(lifted()), "bad", p.peer); return
 	if _pilot(): toast("%s is flying the airlifter" % _pilot().name, "bad", p.peer); return
@@ -502,6 +512,7 @@ func tick(dt := Data.TICK) -> void:
 		match e.kind:
 			"harvester": _harvester(e, dt)
 			"airlifter": _airlifter(e, dt)
+			"thopter": if e.state == "land": _land(e, dt)
 			"wreck": _wreck(e, dt)
 			"worm": _worm(e, dt)
 			"enemy": _enemy(e, dt)
@@ -676,7 +687,11 @@ func crane() -> Ent:
 	return null
 func _pilot() -> P: var e := crane(); return players.get(e.driver) if e else null
 func _flown(g: Ent) -> bool: var e := crane(); return e != null and int(e.hopper) == g.id and e.driver != 0
-func _perch(e: Ent) -> Vector2: var q := _yard(Data.AIRLIFTER, e.pos, e); return q if q.is_finite() else home() + Vector2(0, 40)
+## Beside the airfield if there is room, else on the closest flat rock round the shack.
+func _perch(e: Ent) -> Vector2:
+	var b := fac.station("airfield", e.pos)
+	if b and b.type == "airfield": for r: int in [20, 25, 31, 38]: for i in 16: var a := i * TAU / 16.0; var c := b.center() + Vector2.from_angle(a) * r; if _lands(c, _across(c), Data.AIRLIFTER, true, e): return c
+	var q := _yard(Data.AIRLIFTER, e.pos, e); return q if q.is_finite() else home() + Vector2(0, 40)
 func _hook(p: P, g: Ent) -> void:
 	var e: Ent = ents.get(p.vehicle); if e == null or e.kind != "airlifter" or e.hopper or g == null or not Data.GIANTS.has(g.sub) or g.lift > 0.0: return
 	if g.pos.distance_to(e.pos) > Data.AIRLIFTER.reach + (8.0 if trust else 0.0) or e.y - terrain.height(g.pos.x, g.pos.y) > 45.0: return
@@ -703,7 +718,7 @@ func _airlifter(e: Ent, dt: float) -> void:
 	var o := lifted()
 	if o: e.state = "away"; e.t = 9.0; e.pos = o.pos; return
 	if e.state == "away":
-		e.t -= dt; if e.t <= 0.0: e.pos = _perch(e); e.y = terrain.height(e.pos.x, e.pos.y); e.yaw = _across(e.pos); e.state = "idle"
+		e.t -= dt; if e.t <= 0.0: e.pos = _perch(e); e.y = terrain.height(e.pos.x, e.pos.y); e.yaw = -_across(e.pos); e.state = "idle"
 		return
 	if e.state != "home" and e.y > y + 1.5: e.state = "home"; e.to = _perch(e)   # left in the air
 	if e.state != "home": e.state = "idle"; e.y = y; return
@@ -1165,7 +1180,7 @@ func to_save(whole := true) -> Dictionary:
 	for k in SAVE_KEYS: d[k] = get(k)
 	d.step = Data.OBJECTIVES[objective].id if objective < Data.OBJECTIVES.size() else ""
 	d.storage = storage.duplicate(); for p: P in players.values(): for k in p.pack: d.storage[k] = d.storage.get(k, 0) + p.pack[k]   # nobody is aboard when it is opened again
-	for e: Ent in ents.values(): if e.kind in ["harvester", "thopter", "airlifter"]: d.harvesters.append([e.id, e.kind, e.to if e.state == "out" or e.sub != "" and e.lift > 0.0 else e.pos, e.yaw, e.hp, e.maxhp, e.hopper, e.auto, e.sub])   # caught in the air, it has landed when the save is opened
+	for e: Ent in ents.values(): if e.kind in ["harvester", "thopter", "airlifter"]: d.harvesters.append([e.id, e.kind, e.to if e.state in ["out", "land"] or e.sub != "" and e.lift > 0.0 else e.pos, e.yaw, e.hp, e.maxhp, e.hopper, e.auto, e.sub])   # caught in the air, it has landed when the save is opened
 	return d
 ## Can this be opened? Asked before anything is built from it, so a strange file ends in a message and not in half a world.
 static func sound(d: Variant) -> bool:
@@ -1185,5 +1200,5 @@ static func from_save(d: Dictionary) -> Sim:
 	for h in d.harvesters: var e := Ent.new(); e.id = h[0]; e.kind = h[1]; e.pos = h[2]; e.yaw = h[3]; e.hp = h[4]; e.maxhp = h[5]; e.hopper = h[6]; e.auto = h[7]; e.sub = h[8] if h.size() > 8 and h[8] in Data.BIG else ""; e.quiet = Data.GIANTS.leviathan.old[1]; e.state = "seek"; s.ents[e.id] = e
 	var up := s.crane(); if up: up.hopper = 0.0; up.y = s.terrain.height(up.pos.x, up.pos.y); up.state = "idle"
 	elif s.giants(): up = s.spawn("airlifter", s.home()); up.state = "away"
-	if not d.has("gifts"): s.gifts = {study = 1, garage = 1}
+	if not d.has("gifts"): s.gifts = {study = 1, garage = 1}; if Data.knows(Data.BUILDINGS.airfield, s.techs): s.gifts.airfield = 1
 	s._count_buildings(); return s

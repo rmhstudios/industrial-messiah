@@ -42,7 +42,7 @@ func _put(q: int, type: String, pos: Vector2i, rot: int) -> void:
 		return
 	var d: Dictionary = Data.BUILDINGS[type]; var there: Factory.B = w.fac.at(pos)
 	if there and there.type == type and there.kind == "belt" and there.id < TEMP and there.rot != posmod(rot, 4): w.fac.set_rot(there, posmod(rot, 4)); _changed(there, q); return
-	var cost := Data.build_cost(type, w.st.gifts); if d.has("tech") and not w.st.techs.has(d.tech) or d.kind != "shell" and w.fac.at(pos) != null or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(cost) != "": return   # replacing a belt is left to the host
+	var cost := Data.build_cost(type, w.st.gifts); if not Data.knows(d, w.st.techs) or d.kind != "shell" and w.fac.at(pos) != null or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(cost) != "": return   # replacing a belt is left to the host
 	_spend(q, cost); var id := _next; _next += 1; _temps[id] = q; w.placed([id, type, pos, posmod(rot, 4), float(d.hp), "", ""], true)
 func _cancel(b: Factory.B) -> void: if b: _undo[_name(b.type, b.pos, b.rot)] = true; _temps.erase(b.id); w.gone(b.id, false)
 ## A real building arrives. Takes away the guess that stood there. True if you have seen this one already.

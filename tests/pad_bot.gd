@@ -102,7 +102,7 @@ func windows() -> void:
 	for i in 6: await press("rt"); await wait(0.6); seen.append(hud.tab); if Pad.at == null or not Pad.root().is_ancestor_of(Pad.at): check("highlight in " + hud.tab, false)
 	check("RT walks through %s" % ", ".join(seen), seen == ["stores", "deeds", "build", "research", "market", "map"]); await press("b"); check("B closes", hud.win == null and w.player.control)
 	for q in [["up", "research"], ["right", "market"], ["down", "stores"], ["left", "deeds"]]: await chord(q[0]); await wait(0.3); check("View and %s: %s" % q, hud.win != null and hud.tab == q[1]); await press("b")
-	check("and no map after it", hud.win == null); s.credits = 1e7; s.level = 3; await wait(0.7)
+	check("and no map after it", hud.win == null); s.credits = 1e7; s.level = 3; w.player.pos = w.terrain.at(Vector2(0, 8)); await wait(0.7)   # beside the old hub, which is a research station, too
 	await chord("up"); await wait(0.6); var tries := 0
 	while (words(Pad.at) != "Learn" or Pad.at.disabled) and tries < 12: tries += 1; await press("right" if tries % 3 else "down")
 	var known: int = w.st.techs.size(); await press("a"); await wait(1.0); check("learns a technology: %d to %d" % [known, w.st.techs.size()], w.st.techs.size() > known); check("highlight outlives the rebuilt window: %s" % (words(Pad.at) if Pad.at else "none"), Pad.at != null and Pad.root().is_ancestor_of(Pad.at) and Pad.at.is_visible_in_tree())
@@ -119,7 +119,9 @@ func stations() -> void:
 	for type in ["study", "garage"]:
 		var b := raise(type); if b == null: check("place for " + type, false); continue
 		var f := Vector2(Factory.DIRS[b.rot]); w.player.p2(); w.player.pos = w.terrain.at(b.center() + f * (b.size + 2.5)); w.player.yaw = atan2(f.x, f.y); w.player.pitch = -0.1; await wait(0.9)
-		await press("x"); await wait(0.4); check("X opens the %s: %s" % [type, hud.tab], hud.win != null and hud.tab == {study = "research"}.get(type, type) and Pad.at != null)
+		var saw := "%s, on the client %s, at %s, station %s %s" % [w.player.target.get("text", "nothing"), w.fac.at(b.pos) != null, w.player.p2(), b.center(), b.rot]
+		await press("x"); await wait(0.4); if hud.win == null: check("sees " + saw, false)
+		check("X opens the %s: %s" % [type, hud.tab], hud.win != null and hud.tab == {study = "research"}.get(type, type) and Pad.at != null)
 		if type == "garage": var n := s.count_ents("harvester"); await offer(); await press("a"); await wait(0.6); check("A buys a harvester", s.count_ents("harvester") == n + 1)
 		await press("b"); await wait(0.2); check("B closes the " + type, hud.win == null)
 ## Moves until the highlight is on Buy.
@@ -131,7 +133,7 @@ func offer() -> void:
 func raise(type: String) -> Factory.B:
 	var s := Net.sim; var n: int = Data.BUILDINGS[type].size
 	for i in 900:
-		var q := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); for r in 4: if s.fac.can_place(type, q, r) == "" and s._lane((Vector2(q) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[r]), 16): var b := s.fac.add(type, q, r); s.emit.call("built", [b.id, type, q, r, {}], 0); return b
+		var q := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); for r in 4: if s.fac.can_place(type, q, r) == "" and s._lane((Vector2(q) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[r]), 16): var b := s.fac.add(type, q, r); w.placed([b.id, type, q, r, b.hp, "", ""], false); return b
 	return null
 
 func vehicles() -> void:

@@ -23,7 +23,7 @@ const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 const WATER := {walk = 0.2, run = 0.3, refill = 14.0, low = 25.0, weak = 1.5, weak_hp = 40.0, trap = 9.0}
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2}
+const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3}
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
@@ -99,6 +99,7 @@ const BUILDINGS := {
 	mast = {name = "Trade mast", cat = "Base", size = 1, hp = 250, power = 0, kind = "mast", cost = {plate = 15}, desc = "Calls buyers and sellers. Without one nobody trades with you."},
 	study = {name = "Research station", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 20, gear = 4}, prompt = "Research", desc = "All research happens here. Raiders leave it alone."},
 	garage = {name = "Garage", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 25, gear = 6}, tech = "harvester", prompt = "Open the garage", desc = "Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone."},
+	airfield = {name = "Airfield", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 120, steel = 40, motor = 4}, tech = "thopter", also = ["behemoth", "leviathan"], prompt = "Open the airfield", desc = "Buy ornithopters and giants here. Ornithopters land on the deck and the airlifter stands beside it."},
 	belt1 = {name = "Conveyor", cat = "Logistics", size = 1, hp = 40, power = 0, kind = "belt", speed = 0.2, cost = {plate = 1}, desc = "120 items a minute."},
 	belt2 = {name = "Fast conveyor", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "belt", speed = 0.5, cost = {plate = 1, gear = 1}, tech = "fast_belts", desc = "300 items a minute."},
 	belt3 = {name = "Express conveyor", cat = "Logistics", size = 1, hp = 90, power = 0, kind = "belt", speed = 1.0, cost = {steel = 1, motor = 1}, tech = "express_belts", desc = "600 items a minute."},
@@ -197,7 +198,7 @@ const TECHS := {
 	barracks = {name = "Sandsworn guards", level = 7, cost = 56000, items = {steel = 200, canned = 300}, desc = ""},
 	frames = {name = "Heavy frames", level = 7, cost = 76000, items = {steel = 600, gear = 400}, desc = "The bones of big machines."},
 	essence = {name = "Spice essence", level = 7, cost = 100000, items = {refined = 1500, bile = 150}, desc = "What navigators dream of."},
-	thopter = {name = "Ornithopter", level = 7, cost = 72000, items = {motor = 60, frame = 15}, desc = "Flap over your problems."},
+	thopter = {name = "Ornithopter", level = 7, cost = 72000, items = {motor = 60, frame = 15}, desc = "Build an airfield to buy one."},
 	repair = {name = "Repair towers", level = 7, cost = 64000, items = {circuit = 200, motor = 40}, desc = ""},
 	carryall = {name = "Liftwing", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Harvesters stop getting eaten."},
 	harpoons = {name = "Harpoon batteries", level = 8, cost = 110000, items = {frame = 40, motor = 80}, desc = "Fight back against rogue worms."},
@@ -216,7 +217,8 @@ const TECHS := {
 }
 
 const HARVESTER_COST := {plate = 35, gear = 20}
-const SOLD_AT := {harvester = "garage"}   ## which station sells it
+const THOPTER := {cost = {motor = 6, frame = 2}, price = 4000.0, most = 8, hp = 200.0}
+const SOLD_AT := {harvester = "garage", thopter = "airfield", behemoth = "airfield", leviathan = "airfield"}   ## which station sells it
 const HARVESTER_PRICE := 200.0
 const HARVESTER_GROWTH := 2.1     ## each extra harvester costs this much more Solars
 const HARVESTER := [{rate = 3.2, cap = 300.0}, {rate = 5.1, cap = 600.0}, {rate = 10.2, cap = 1400.0}]
@@ -406,9 +408,11 @@ static func harvester_price(owned: int, crew: int) -> float:
 
 static func tech_cost(id: String, crew: int) -> float: return float(TECHS[id].cost) * float(CREWS[crew].cost)
 ## What a building costs these people. Worlds from before stations get their first ones for nothing, see `Sim.gifts`.
+## Whether the crew may build or make this. "also" names other research that will do.
+static func knows(d: Dictionary, techs: Variant) -> bool: return not d.has("tech") or techs.has(d.tech) or d.get("also", []).any(func(t): return techs.has(t))
 static func build_cost(type: String, gifts: Dictionary) -> Dictionary: return {} if gifts.has(type) else BUILDINGS[type].cost
 ## Where research, vehicles and gear come from. An old hub does the work of the first two.
-const HUB_DOES := ["study", "garage"]
+const HUB_DOES := ["study", "garage", "airfield"]
 static func charter_cost(e: int, crew: int) -> float: return float(ERGS[e].charter) * float(CREWS[crew].cost)
 static func tech_items(id: String, crew: int) -> Dictionary:
 	var r := {}; var m := lerpf(1.0, float(CREWS[crew].cost), 0.6)

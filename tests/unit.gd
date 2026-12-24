@@ -511,7 +511,7 @@ func test_leviathan_yard() -> void:
 	s.fac.add("shack", Vector2i(-2, -2), 0); s._count_buildings(); s._cap = s.hub_cap(); var a := s._yard(D); ok(a.is_finite(), "room for it at %s" % a); var t := Vector2i(floori(a.x * 0.5) + 2, floori(a.y * 0.5) + 6)
 	for q in Factory.kit(t, 0): s.fac.add(q[0], q[1], q[2])
 	var b := s._yard(D); ok(b.is_finite() and b != a and not s._lands(a, s._across(a), D), "a room there moves it to %s" % b)
-	s.request(1, "leviathan", []); var e := s.leviathan(); ok(e != null, "bought"); if e == null: return
+	s.fac.add("airfield", Vector2i(-24, -3), 0); s.players[1].pos = s.terrain.at(Vector2(-42, 4)); s.request(1, "leviathan", []); var e := s.leviathan(); ok(e != null, "bought"); if e == null: return
 	run(s, 6); t = Vector2i(floori(e.to.x * 0.5), floori(e.to.y * 0.5)); var first := e.to; s.fac.add("wall", t, 0); run(s, 50); ok(e.lift == 0.0 and e.pos.distance_to(first) > 5.0 and s._lands(e.pos, s._across(e.pos), D, true, e), "a wall built meanwhile: it lands elsewhere")
 	# no place at all: it stays where it is and says so
 	var said := []; s.emit = func(m, d, _p): if m == "toast": said.append(d[0])
@@ -581,3 +581,20 @@ func test_raid_station() -> void:
 	for spot in [Vector2i(20, -1), Vector2i(20, -3), Vector2i(20, 1)]:
 		var s := base_sim(); s.players[1].pos = s.terrain.at(Vector2(-60, -60)); s.fac.add("study", spot, 0); s.fac.add("study", spot + Vector2i(0, 2), 0); s.raid = {state = "fight", t = 400.0, house = 0, budget = 5.0, lost = 0, n = 1, ang = 0.0}
 		var e := s.spawn("enemy", Vector2(60, 0), "raider"); e.maxhp = 1e9; e.hp = 1e9; e.state = "walk"; e.house = 0; run(s, 40); ok(e.pos.length() < 12.0, "a raider gets round it: at %s" % e.pos)
+func test_airfield() -> void:
+	var s := base_sim(); var p: Sim.P = s.players[1]; var said := []; s.emit = func(m, d, _t = 0): if m == "toast": said.append(d[0])
+	ok(not s.has_tech(Data.BUILDINGS.airfield), "not from the start"); s.techs.behemoth = true; ok(s.has_tech(Data.BUILDINGS.airfield), "a crew that only wants a giant may build one, too"); s.request(1, "behemoth", []); ok(s.giant("behemoth") == null and "airfield" in said[-1], "no giant without it: %s" % said[-1])
+	s.techs.thopter = true; s.request(1, "thopter", []); ok(s.count_ents("thopter") == 0, "no ornithopter either")
+	var at := Vector2i(9999, 0); for i in 900: var q := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 1.6); if at.x == 9999 and s.fac.can_place("airfield", q, 0) == "": at = q
+	ok(at.x != 9999, "there is room at home"); s.request(1, "build", ["airfield", at, 0]); var b: Factory.B = s.fac.at(at); if b == null: ok(false, "airfield stands"); return
+	p.pos = s.terrain.at(b.center() + Vector2(0, 9)); s.request(1, "thopter", []); var t: Sim.Ent = null; for e in s.ents.values(): if e.kind == "thopter": t = e
+	ok(t != null and t.state == "land" and t.pos.distance_to(b.center()) > 200.0 and t.y > s.terrain.height(t.pos.x, t.pos.y) + 40.0, "it comes from far away and high"); if t == null: return
+	s.request(1, "enter", [t.id]); ok(p.vehicle == 0, "nobody enters it up there"); var sv := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(sv.ents[t.id].pos == t.to and sv.ents[t.id].state != "land", "saved on its way, it has landed")
+	var jump := 0.0; var sec := 0.0; var was := Vector3(t.pos.x, t.y, t.pos.y)
+	while t.state == "land" and sec < 60.0: s.tick(); sec += Data.TICK; var now := Vector3(t.pos.x, t.y, t.pos.y); jump = maxf(jump, now.distance_to(was)); was = now
+	ok(t.state == "idle" and sec < 40.0 and jump < 45.0 * Data.TICK, "lands in %.0f s without a jump (%.2f m a tick)" % [sec, jump]); ok(t.pos.distance_to(b.center()) < 0.2 and absf(t.y - s.fac.floor_at(t.pos, -99.0)) < 0.05 and t.y > s.terrain.height(t.pos.x, t.pos.y) + 0.2, "wheels on the deck")
+	s.request(1, "thopter", []); var u: Sim.Ent = null; for e in s.ents.values(): if e.kind == "thopter" and e != t: u = e
+	ok(u != null and u.to.distance_to(t.pos) > 8.9, "the next one lands beside the first"); s.request(1, "behemoth", []); var g := s.giant("behemoth"); ok(g != null, "a giant is bought here: %s" % said[-1]); run(s, 60)
+	var up := s.crane(); ok(up != null and up.state == "idle", "the airlifter is there"); if up: note_("airlifter %.0f m from the airfield" % up.pos.distance_to(b.center())); ok(s._lands(up.pos, -up.yaw, Data.AIRLIFTER, true, up), "and stands clear of buildings")
+	var o := old_world(); ok(o.gifts.has("airfield"), "a world that already flies gets its first airfield free")
+func note_(t: String) -> void: print("    ", t)

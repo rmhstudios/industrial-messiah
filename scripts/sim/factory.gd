@@ -104,6 +104,17 @@ func wall(a: Vector3, b: Vector3, doors := true) -> B:
 		var c := w.center(); if absf(b.z - c.y if w.rot == 0 else b.x - c.x) > 0.72: return w
 	return null
 ## Height of what you stand on there, if it is part of a room, else NAN. Under a roof it is the foundation.
+## Where wheels and feet of something that lands stand: on an airfield, or on the ground.
+func floor_at(p: Vector2, ground: float) -> float:
+	var b := at(Vector2i(floori(p.x * 0.5), floori(p.y * 0.5))); if b == null or b.type != "airfield": return ground
+	if not b.data.has("floor"): b.data.floor = base_y(b.type, b.pos) + Data.TOP.airfield
+	return b.data.floor
+## The height at which a building stands on uneven rock.
+func base_y(type: String, pos: Vector2i) -> float:
+	var f := level_at(pos); if not is_nan(f): return f
+	var n: int = Data.BUILDINGS[type].size; var s := 0.0; var hi := -1e9; var c := 0
+	for y in n + 1: for x in n + 1: var h: float = sim.terrain.height((pos.x + x) * 2.0, (pos.y + y) * 2.0); s += h; hi = maxf(hi, h); c += 1
+	return lerpf(s / c, hi, 0.35)
 func deck(p: Vector3, step := 0.55) -> float:
 	if shell.is_empty(): return NAN
 	var t := tile(p); var r := piece(t, 1); if r and p.y + step >= r.level + Data.ROOM_H: return r.level + Data.ROOM_H + 0.25

@@ -111,7 +111,7 @@ func _where(m: String) -> Array:
 		"ore_fe", "ore_cu":
 			n = Data.ITEMS[m].name
 			for v in w.terrain.ores: if v.item == m and v.pos.length() < at.length(): at = v.pos
-		"study", "garage": var b: Factory.B = w.fac.station(m, p); if b: at = b.center(); n = Data.BUILDINGS[m].name
+		"study", "garage", "airfield": var b: Factory.B = w.fac.station(m, p); if b: at = b.center(); n = Data.BUILDINGS[m].name
 		"miner", "smelter", "pad", "port": for b: Factory.B in w.fac.machines: if b.type == m and b.center().distance_to(p) < at.distance_to(p): at = b.center(); n = b.def.name
 		"harvester":
 			for e in w.ents.view.values(): if e.kind == "harvester" and e.pos.distance_to(p) < at.distance_to(p) and e.id != w.player.vehicle: at = e.pos; n = "Harvester"
@@ -347,7 +347,7 @@ func on_build(_t: String) -> void: pass
 
 ## Windows with hundreds of parts take longer than a frame to make. So they are filled a few rows per frame, and the
 ## big ones are kept when closed and shown again if nothing they depend on has changed.
-const KEEP := ["build", "research", "market", "map", "stores", "deeds", "garage"]; const FILL_US := 3000
+const KEEP := ["build", "research", "market", "map", "stores", "deeds", "garage", "airfield"]; const FILL_US := 3000
 var cur := {}; var nxt := {}; var kept := {}; var _making := {}   ## {win, tab, slot, key, live, jobs, scroller, off, y}. nxt: replaces cur once it is full
 func _slot() -> String: return "%s%d" % [tab, {market = market_tab, build = cat}.get(tab, 0)]
 func _key() -> String:
@@ -357,7 +357,7 @@ func _key() -> String:
 		"research": return "%d,%d%s" % [t, s.level, pick()]
 		"map": return "%s%d" % [s.claims, s.level]
 		"stores": return "%d" % s.cap
-		"garage": return _fleet_key()
+		"garage", "airfield": return _fleet_key()
 		"deeds": return "%d" % Settings.achievements.size()
 		"market":
 			if market_tab == 1: return _fleet_key()
@@ -376,6 +376,7 @@ func _rebuild(anim := false) -> void:
 		"stores": sz = Vector2(860, 600); _stores(c)
 		"deeds": _deeds(c)
 		"garage": sz = Vector2(860, 560); _garage(c)
+		"airfield": sz = Vector2(860, 600); _airfield(c)
 		"machine": sz = Vector2(620, 460); _machine(c)
 		"pause": sz = Vector2(420, 530); _pause(c)
 		"invite": sz = Vector2(620, 340); _invite(c)
@@ -417,10 +418,10 @@ func _build(c: Control) -> void:
 	_head(c, "Build", UI.tabs(Data.CATS, cat, func(i): cat = i; _rebuild())); var r := UI.h(10)
 	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1060, 190); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(r); c.add_child(sc)
 	var all := Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat]); var first := pick()
-	var known_ := func(q): return not Data.BUILDINGS[q].has("tech") or w.st.techs.has(Data.BUILDINGS[q].tech)
+	var known_ := func(q): return Data.knows(Data.BUILDINGS[q], w.st.techs)
 	_rows(all.filter(func(q): return q == first) + all.filter(func(q): return q != first and known_.call(q)) + all.filter(func(q): return q != first and not known_.call(q)), func(k):
 		var d: Dictionary = Data.BUILDINGS[k]
-		var ok: bool = not d.has("tech") or w.st.techs.has(d.tech); var b := Button.new(); b.custom_minimum_size = Vector2(150, 176); b.focus_mode = Control.FOCUS_NONE; b.disabled = not ok; for q in [["normal", 0.06], ["hover", 0.16], ["pressed", 0.22], ["disabled", 0.025]]: b.add_theme_stylebox_override(q[0], UI.box(Color(UI.SPICE if k == pick() else UI.BONE, q[1] + (0.22 if k == pick() else 0.0)), 14))
+		var ok: bool = Data.knows(d, w.st.techs); var b := Button.new(); b.custom_minimum_size = Vector2(150, 176); b.focus_mode = Control.FOCUS_NONE; b.disabled = not ok; for q in [["normal", 0.06], ["hover", 0.16], ["pressed", 0.22], ["disabled", 0.025]]: b.add_theme_stylebox_override(q[0], UI.box(Color(UI.SPICE if k == pick() else UI.BONE, q[1] + (0.22 if k == pick() else 0.0)), 14))
 		b.tooltip_text = d.desc; var v := UI.v(4); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; v.offset_top = 8; v.offset_bottom = -8; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); var ic := UI.icon(k, 88); if not ok: ic.modulate = Color(0.3, 0.28, 0.25, 0.7)
 		v.add_child(ic); var n := UI.label(d.name, 13, UI.BONE if ok else UI.DIM, "body", 500); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(n)
 		if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_fill_cost.bind(co, Data.build_cost(k, w.st.gifts)))
@@ -583,9 +584,9 @@ func go_to(type: String) -> void:
 func _off_text(type: String) -> String: var n: String = Data.BUILDINGS[type].name; var d := off(type); return "%s, %d m" % [n, d] if d > 0.0 else "Build a%s %s" % ["n" if n[0] == "A" else "", n.to_lower()]
 ## Says where a window's work is done. While you stand there it says nothing, and everybody sees that somebody works at it.
 func _place(type: String) -> Button:
-	var b := UI.button("", go_to.bind(type), true, 13); var last_ := [0]; var tech: String = Data.BUILDINGS[type].get("tech", "")
+	var b := UI.button("", go_to.bind(type), true, 13); var last_ := [0]
 	live.append(func():
-		var d := off(type); b.visible = d != 0.0 and (d > 0.0 or tech == "" or w.st.techs.has(tech)); if b.visible: b.text = _off_text(type)
+		var d := off(type); b.visible = d != 0.0 and (d > 0.0 or Data.knows(Data.BUILDINGS[type], w.st.techs)); if b.visible: b.text = _off_text(type)
 		if d == 0.0 and win != null and Time.get_ticks_msec() - last_[0] > 2500: last_[0] = Time.get_ticks_msec(); Net.send("use", [w.fac.station(type, w.player.p2()).id]))
 	live.back().call(); return b
 func _learner(b: Button, it: Dictionary, co: float) -> void: b.disabled = off("study") != 0.0 or w.cant_afford(it) != "" or w.st.credits < co
@@ -593,18 +594,25 @@ func _learner(b: Button, it: Dictionary, co: float) -> void: b.disabled = off("s
 func _fleet(v: Control, kinds: Array) -> void:
 	var cm: float = Data.CREWS[w.crew].cost; var seen := w.ents.view.values(); var hc: int = seen.filter(func(e): return e.kind == "harvester" and e.sub == "").size(); var tc: int = seen.filter(func(e): return e.kind == "thopter").size()
 	for k in kinds:
-		var q: Array = {harvester = ["Spice harvester", Data.HARVESTER_COST, Data.harvester_price(hc, w.crew) * cm, "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], thopter = ["Ornithopter", {motor = 6, frame = 2}, 4000.0 * cm, "%d of 8" % tc]}.get(k, [])
+		var q: Array = {harvester = ["Spice harvester", Data.HARVESTER_COST, Data.harvester_price(hc, w.crew) * cm, "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], thopter = ["Ornithopter", Data.THOPTER.cost, Data.THOPTER.price * cm, "%d of %d in the field" % [tc, Data.THOPTER.most]]}.get(k, [])
 		if q.is_empty(): var d: Dictionary = Data.GIANTS[k]; q = [d.name, d.cost, d.price * cm, d.say + (". You have it" if seen.any(func(e): return e.sub == k) else "")]
 		var p := _card(16); var r := UI.h(20); p.add_child(r); r.add_child(UI.icon(k, 120)); var t := UI.v(6); r.add_child(t); t.add_child(UI.label(q[0], 20, UI.BONE, "body", 600)); t.add_child(UI.label(q[3], 13, UI.DIM)); t.add_child(UI.cost(q[1], w.st.storage, q[2], w.st.credits)); r.add_child(UI.gap()); v.add_child(p)
 		var at: String = Data.SOLD_AT.get(k, ""); var b := UI.button("", _order.bind(k, at), true); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
 		live.append(func(): var known_: bool = w.st.techs.has(k); var here: bool = at == "" or off(at) == 0.0; b.text = "Research first" if not known_ else ("Buy" if here else _off_text(at)); b.disabled = not known_ or here and (w.st.credits < q[2] or w.cant_afford(q[1]) != "")); live.back().call()
-func _fleet_key() -> String: return "%d,%s" % [w.st.techs.size(), w.ents.view.values().filter(func(e): return e.kind in ["harvester", "thopter"]).map(func(e): return e.id)]
+func _fleet_key() -> String: return "%d,%s" % [w.st.techs.size(), w.ents.view.values().filter(func(e): return e.kind in ["harvester", "thopter", "airlifter"]).map(func(e): return e.id)]
 func _order(k: String, at: String) -> void:
 	if at != "" and off(at) != 0.0: go_to(at); return
 	Net.send(k); _rebuild.call_deferred()
 func _garage(c: Control) -> void:
 	_head(c, "Garage", _place("garage")); var v := UI.v(8); _scroll(c, v, Vector2(808, 420)); _fleet(v, ["harvester"])
-	var mine := w.ents.view.values().filter(func(e): return e.kind == "harvester" and e.sub == "")
-	_rows(mine, func(e):
-		var p := _card(12); var r := UI.h(14); p.add_child(r); var ring := UI.Ring.new(40); ring.color = UI.SPICE; r.add_child(ring); var l := UI.label("", 14); r.add_child(l); r.add_child(UI.gap()); var m := UI.label("", 13, UI.DIM); r.add_child(m); v.add_child(p)
-		live.append(func(): var cap: float = _harv(e).cap; ring.value = e.hopper / cap; ring.text = "%d" % (100.0 * e.hopper / cap); l.text = "Someone drives it" if e.driver else ("On autopilot" if e.auto else "Stands still"); m.text = "%d m away" % e.pos.distance_to(w.player.p2())); live.back().call())
+	_mine(v, func(e): return e.kind == "harvester" and e.sub == "")
+func _airfield(c: Control) -> void:
+	_head(c, "Airfield", _place("airfield")); var v := UI.v(8); _scroll(c, v, Vector2(808, 460)); _fleet(v, ["thopter"] + Data.GIANTS.keys()); _mine(v, func(e): return e.kind in Data.FLIES or e.sub != "")
+## What the crew already has of these, how full it is and where it stands.
+func _mine(v: Control, which: Callable) -> void:
+	_rows(w.ents.view.values().filter(which), func(e):
+		var p := _card(12); var r := UI.h(14); p.add_child(r); var big: bool = Data.GIANTS.has(e.sub); var full: bool = e.kind == "harvester"
+		if full: var ring := UI.Ring.new(40); ring.color = UI.SPICE; r.add_child(ring); live.append(func(): var cap: float = Data.GIANTS[e.sub].cap if big else _harv(e).cap; ring.value = e.hopper / cap; ring.text = "%d" % (100.0 * e.hopper / cap))
+		var l := UI.label("", 14); r.add_child(l); r.add_child(UI.gap()); var m := UI.label("", 13, UI.DIM); r.add_child(m); v.add_child(p); var name_: String = Data.GIANTS[e.sub].name + ". " if big else ("Ornithopter. " if e.kind == "thopter" else ("Airlifter. " if e.kind == "airlifter" else ""))
+		live.append(func():
+			var who: Array = w.st.players.filter(func(q): return q[0] == e.driver); l.text = name_ + (who[0][1] if who else "On autopilot" if e.auto else "On its way" if e.state in ["away", "land", "out", "home"] else "Stands still"); m.text = "%d m away" % e.pos.distance_to(w.player.p2())); live.back().call())

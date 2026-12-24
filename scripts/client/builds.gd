@@ -24,11 +24,7 @@ func setup(f: Factory, terrain: Terrain) -> void:
 func _opts() -> void:
 	for k in cells: for n in cells[k].nodes: n.visibility_range_end = Settings.v.builds if String(k).get_slice(",", 2) in SMALL else 0.0
 
-func base_y(type: String, pos: Vector2i) -> float:
-	var f := fac.level_at(pos); if not is_nan(f): return f
-	var n: int = Data.BUILDINGS[type].size; var s := 0.0; var hi := -1e9; var c := 0
-	for y in n + 1: for x in n + 1: var h := t.height((pos.x + x) * 2.0, (pos.y + y) * 2.0); s += h; hi = maxf(hi, h); c += 1
-	return lerpf(s / c, hi, 0.35)
+func base_y(type: String, pos: Vector2i) -> float: return fac.base_y(type, pos)
 static func yaw(rot: int) -> float: return -PI * 0.5 - rot * PI * 0.5
 static func dirv(rot: int) -> Vector3: var d: Vector2i = Factory.DIRS[rot]; return Vector3(d.x, 0, d.y)
 

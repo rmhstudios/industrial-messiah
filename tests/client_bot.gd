@@ -144,6 +144,10 @@ func visit(type: String) -> void:
 	var b: Factory.B = w.fac.station(type, w.player.p2()); if b == null: note("no %s stands" % type); return
 	var f := Vector2(Factory.DIRS[b.rot]); await walk(b.center() + f * (b.size + 3.0), 1.5, 40.0); await look(w.terrain.at(b.center()) + Vector3.UP * 1.2); await wait(0.1)
 	if w.hud.off(type) != 0.0: note("the %s is %.0f m off" % [type, w.hud.off(type)])
+## An airfield out of nothing, for the bots that only want to fly.
+func field() -> void:
+	var s := Net.sim; if s.fac.station("airfield", w.player.p2()) == null: var q := spot("airfield", Factory.tile(w.player.pos), 0); var b := s.fac.add("airfield", q, 0); w.placed([b.id, "airfield", q, 0, b.hp, "", ""], false); await wait(0.3)
+	await visit("airfield")
 func learn(id: String) -> void:
 	await visit("study"); await tap(KEY_E); await wait(0.4); if w.hud.tab != "research" or w.hud.win == null: note("no research window at the station: %s" % [w.player.target])
 	Net.send("research", [id]); await wait(0.4)
@@ -246,7 +250,7 @@ func _big() -> Dictionary:
 func _board() -> bool:
 	var s := Net.sim; var ok := true; var p := w.player; await wait(1.0); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.level = 14; s.techs[big] = true; s.credits = 1e6; ok = step("pitch the shack", await place("shack", Vector2i(-2, -2))) and ok
 	for k in Data.GIANTS[big].cost: s.storage[k] = 100
-	await wait(0.6); w.hud.market_tab = 2; w.hud.open("market"); await wait(0.4); w.hud.close(); Net.send(big); ok = step("bought", await until(func(): return s.giant(big) != null and not _big().is_empty(), 3.0)) and ok
+	await wait(0.6); w.hud.market_tab = 2; w.hud.open("market"); await wait(0.4); w.hud.close(); await field(); await tap(KEY_E); await wait(0.4); ok = step("the airfield has a window", w.hud.win != null and w.hud.tab == "airfield") and ok; w.hud.close(); Net.send(big); ok = step("bought", await until(func(): return s.giant(big) != null and not _big().is_empty(), 3.0)) and ok
 	var e := s.giant(big); if e == null: return false
 	ok = step("lands %.0f m from the shack" % e.to.distance_to(s.home()), await until(func(): return e.lift <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 40.0)) and ok; await wait(1.5)
 	var side := Vector2(cos(e.yaw), -sin(e.yaw)); if side.dot(p.p2() - e.pos) < 0.0: side = -side
@@ -286,7 +290,7 @@ func fly_to(to: Vector2, up: float, near: float, limit := 90.0) -> bool:
 func pilot() -> bool:
 	var s := Net.sim; var p := w.player; var ok := true; await wait(1.0); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.level = 14; s.techs[big] = true; s.credits = 1e6; ok = step("pitch the shack", await place("shack", Vector2i(-2, -2))) and ok
 	for k in Data.GIANTS[big].cost: s.storage[k] = 100
-	Net.send(big); ok = step("bought", await until(func(): return s.giant(big) != null and not _big().is_empty(), 3.0)) and ok; var g := s.giant(big); if g == null: return false
+	await field(); Net.send(big); ok = step("bought", await until(func(): return s.giant(big) != null and not _big().is_empty(), 3.0)) and ok; var g := s.giant(big); if g == null: return false
 	ok = step("the airlifter parks", await until(func(): return s.crane() != null and s.crane().state == "idle", 60.0)) and ok; var e := s.crane(); await wait(1.0); var v: Dictionary = w.ents.view.get(e.id, {}); if v.is_empty(): return step("the client sees it", false)
 	ok = step("stands %.0f m from the giant, seen %.1f m above the ground" % [e.pos.distance_to(g.pos), v.node.position.y - w.terrain.height(e.pos.x, e.pos.y)], v.node.visible and absf(v.node.position.y - w.terrain.height(e.pos.x, e.pos.y) - Data.AIRLIFTER.perch) < 0.5) and ok
 	await walk(e.pos + (p.p2() - e.pos).normalized() * 13.0, 2.0); await tap(KEY_E); ok = step("climbs in", await until(func(): return p.vehicle == e.id, 3.0)) and ok; if p.vehicle != e.id: return false

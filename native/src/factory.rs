@@ -197,6 +197,16 @@ impl NativeFactory {
     #[func] fn set_out(&mut self, id: i64, v: PackedInt32Array) { if let Some(m) = self.mach(id) { self.m[m].out = dict_vec(&v, self.items); } }
     /// Conveyor contents as (item, progress).
     #[func] fn belt_state(&self, id: i64) -> Vector2 { self.slot_of.get(&id).map_or(Vector2::ZERO, |&s| Vector2::new(self.b[s as usize].item as f32, self.b[s as usize].prog)) }
+    /// Everything a save needs, in one call. Conveyors: ids, items, progress. Machines: ids, goods in, goods out (`items` numbers each), five state numbers each.
+    #[func] fn snapshot(&self) -> VarArray {
+        let (mut bi, mut bs, mut mi, mut inv, mut out, mut st) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for i in 0..self.b.len() {
+            if !self.live[i] { continue; }
+            if self.mach_of[i] == NONE { bi.push(self.id_of[i]); bs.push(Vector2::new(self.b[i].item as f32, self.b[i].prog)); continue; }
+            let m = &self.m[self.mach_of[i] as usize]; mi.push(self.id_of[i]); inv.extend_from_slice(&m.inv); out.extend_from_slice(&m.out); st.extend_from_slice(&[m.busy as i32 as f32, m.acc, m.timer, m.idle, m.rr as f32]);
+        }
+        varray![&PackedInt64Array::from(bi), &PackedVector2Array::from(bs), &PackedInt64Array::from(mi), &PackedInt32Array::from(inv), &PackedInt32Array::from(out), &PackedFloat32Array::from(st)]
+    }
     /// Save data: [busy, progress, burn timer, idle, round robin].
     #[func] fn mstate(&self, id: i64) -> PackedFloat32Array { self.mach(id).map_or(PackedFloat32Array::new(), |m| { let m = &self.m[m]; PackedFloat32Array::from(vec![m.busy as i32 as f32, m.acc, m.timer, m.idle, m.rr as f32]) }) }
     #[func] fn set_mstate(&mut self, id: i64, v: PackedFloat32Array) { if v.len() < 5 { return; } if let Some(m) = self.mach(id) { let (v, m) = (v.as_slice(), &mut self.m[m]); m.busy = v[0] > 0.5; m.acc = v[1]; m.timer = v[2]; m.idle = v[3]; m.rr = v[4] as u32; } }

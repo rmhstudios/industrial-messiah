@@ -889,8 +889,9 @@ func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "level", "claims", "glut", "time", "clock", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "finished", "next_ent", "ruins", "beds"]
 const FORMAT := 2
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
-func to_save() -> Dictionary:
-	var d := {format = FORMAT, buildings = fac.save(), made = fac.made, amt = spice.nat.amounts(), extracted = spice.extracted, harvesters = []}
+## `whole` off leaves the buildings out, for whoever adds them later: `Factory.rows(fac.capture())`.
+func to_save(whole := true) -> Dictionary:
+	var d := {format = FORMAT, buildings = fac.save() if whole else [], made = fac.made, amt = spice.nat.amounts(), extracted = spice.extracted, harvesters = []}
 	for k in SAVE_KEYS: d[k] = get(k)
 	d.step = Data.OBJECTIVES[objective].id if objective < Data.OBJECTIVES.size() else ""
 	d.storage = storage.duplicate(); for p: P in players.values(): for k in p.pack: d.storage[k] = d.storage.get(k, 0) + p.pack[k]   # nobody is aboard when it is opened again

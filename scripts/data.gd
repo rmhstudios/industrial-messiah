@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.4.0"
+const VERSION := "0.3.4"
 const RESERVE := 3800000.0        ## raw spice in the planet for a solo expedition
 const TILE := 2.0                ## metres per build tile
 const CELL := 8.0                ## metres per spice cell
@@ -104,7 +104,7 @@ const BUILDINGS := {
 	silo = {name = "Storage silo", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
 	pad = {name = "Harvester pad", cat = "Spice", size = 4, hp = 600, power = -5, kind = "pad", cap = 2000, cost = {plate = 40, gear = 8}, tech = "harvester", desc = "Harvesters unload here. Belts carry the spice away."},
 	derrick = {name = "Spice derrick", cat = "Spice", size = 2, hp = 300, power = -12, kind = "derrick", rate = 36.0, cost = {steel = 20, gear = 12, motor = 2}, tech = "derricks", place = "spice", desc = "Drains the spice under it, 36 a minute. Hums, and worms can hear it."},
-	dock = {name = "Carryall dock", cat = "Spice", size = 4, hp = 600, power = -20, kind = "dock", cost = {frame = 10, motor = 12, circuit = 20}, tech = "carryall", desc = "A carryall snatches up to 3 harvesters away from worms."},
+	dock = {name = "Liftwing dock", cat = "Spice", size = 4, hp = 600, power = -20, kind = "dock", cost = {frame = 10, motor = 12, circuit = 20}, tech = "carryall", desc = "A liftwing snatches up to 3 harvesters away from worms."},
 	miner = {name = "Ore miner", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 12}, place = "ore", desc = "60 ore a minute. Place it on an ore vein."},
 	sandpump = {name = "Silica pump", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 14, gear = 4}, tech = "glasswork", desc = "60 sand a minute, anywhere."},
 	windtrap = {name = "Wind trap", cat = "Production", size = 2, hp = 200, power = -3, kind = "miner", rate = 40.0, cost = {plate = 20, wire = 10}, tech = "windtraps", desc = "40 water a minute. Refills your suit when you stand close."},
@@ -193,7 +193,7 @@ const TECHS := {
 	essence = {name = "Spice essence", level = 7, cost = 100000, items = {refined = 1500, bile = 150}, desc = "What navigators dream of."},
 	thopter = {name = "Ornithopter", level = 7, cost = 72000, items = {motor = 60, frame = 15}, desc = "Flap over your problems."},
 	repair = {name = "Repair towers", level = 7, cost = 64000, items = {circuit = 200, motor = 40}, desc = ""},
-	carryall = {name = "Carryall", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Harvesters stop getting eaten."},
+	carryall = {name = "Liftwing", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Harvesters stop getting eaten."},
 	harpoons = {name = "Harpoon batteries", level = 8, cost = 110000, items = {frame = 40, motor = 80}, desc = "Fight back against rogue worms."},
 	shrines = {name = "Pilgrim shrines", level = 9, cost = 180000, items = {glass = 1000, canned = 800}, desc = "Faith makes machines run faster. Do not ask how."},
 	express_belts = {name = "Express conveyors", level = 9, cost = 230000, items = {motor = 300, steel = 800}, desc = "600 items a minute."},
@@ -215,12 +215,12 @@ const HARVESTER_GROWTH := 2.1     ## each extra harvester costs this much more S
 const HARVESTER := [{rate = 3.2, cap = 300.0}, {rate = 5.1, cap = 600.0}, {rate = 10.2, cap = 1400.0}]
 ## The giants, one of each per crew. rate: raw spice a second. cap: what the hold takes, bagged if it refines on board, raw if not. unload, mend: a second, on the rock within `yard` metres of the shack.
 ## old: seconds of digging in one place until an old worm comes. bite: share of its health such a bite takes. see: how close a worm gets before the autopilot calls. home: it can also drive home.
-## half: half its width and length for landing. grip: half the width and the height at which the airlifter takes hold.
+## half: half its width and length for landing. Where the airlifter takes hold: Lifter.HOLD.
 const GIANTS := {
-	broadback = {name = "Broadback hauler", say = "Raw spice for your refineries. Armoured, slow", refines = false, home = true, rate = 80.0, cap = 14000.0, radius = 30.0, hp = 5200.0, speed = 3.6, noise = 8.0, unload = 700.0, mend = 26.0, old = [240.0, 380.0], bite = 0.4, see = 200.0, yard = 130.0, half = Vector2(14, 31), grip = Vector2(8.8, 9.6), cost = {frame = 30, motor = 40, core = 5}, price = 110000.0},
-	leviathan = {name = "Leviathan crawler", say = "Refines on board. One old worm ends it", refines = true, home = false, rate = 60.0, cap = 3000.0, radius = 22.0, hp = 2400.0, speed = 5.0, noise = 20.0, unload = 160.0, mend = 20.0, old = [90.0, 170.0], bite = 9.0, see = 230.0, yard = 130.0, half = Vector2(11, 28), grip = Vector2(4.9, 14.2), cost = {frame = 60, motor = 60, core = 20}, price = 250000.0},
+	broadback = {name = "Broadback hauler", say = "Raw spice for your refineries. Armoured, slow", refines = false, home = true, rate = 80.0, cap = 14000.0, radius = 30.0, hp = 5200.0, speed = 3.6, noise = 8.0, unload = 700.0, mend = 26.0, old = [240.0, 380.0], bite = 0.4, see = 200.0, yard = 130.0, half = Vector2(14, 31), cost = {frame = 30, motor = 40, core = 5}, price = 110000.0},
+	leviathan = {name = "Leviathan crawler", say = "Refines on board. One old worm ends it", refines = true, home = false, rate = 60.0, cap = 3000.0, radius = 22.0, hp = 2400.0, speed = 5.0, noise = 20.0, unload = 160.0, mend = 20.0, old = [90.0, 170.0], bite = 9.0, see = 230.0, yard = 130.0, half = Vector2(11, 28), cost = {frame = 60, motor = 60, core = 20}, price = 250000.0},
 }
-## The one airlifter of a crew. wait: seconds until it hooks on, near: the same with a carryall dock that has power. fly: metres a second.
+## The one airlifter of a crew. wait: seconds until it hooks on, near: the same with a liftwing dock that has power. fly: metres a second.
 const AIRLIFTER := {wait = 20.0, near = 10.0, fly = 34.0}
 const OLD_WORM := {size = 2.0, hp = 4.0, from = 480.0, bite = 28.0}
 const BIG := ["leviathan", "old", "broadback"]   ## kinds of harvester and worm that are not the usual one

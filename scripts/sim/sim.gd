@@ -739,7 +739,7 @@ func _worm(e: Ent, dt: float) -> void:
 				elif not e.rogue and e.t > 6.0 and e.pos.distance_to(e.target) < 90.0: e.state = "circle"; e.t = 0.0; return
 			if e.rogue: var b := _rogue_target(e); if b: e.target = b.center(); e.tid = b.id
 			var h: Ent = ents.get(e.tid) if not e.rogue else null
-			if h and h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < 130.0 and h.lift <= 0.0 and _carryall(h): h.lift = 1.0; fx("carryall", terrain.at(h.pos), h.id); toast("Carryall inbound. Harvester lifted", "good"); e.tid = 0; e.state = "circle"; e.t = 0.0; return
+			if h and h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < 130.0 and h.lift <= 0.0 and _carryall(h): h.lift = 1.0; fx("carryall", terrain.at(h.pos), h.id); toast("Liftwing inbound. Harvester lifted", "good"); e.tid = 0; e.state = "circle"; e.t = 0.0; return
 			var sp := 15.0 if e.pos.distance_to(e.target) > 60.0 else 20.0
 			var d := e.target - e.pos; e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 1.6); var np := e.pos + f * sp * dt
 			if terrain.is_rock(np.x, np.y) and not (e.rogue and np.length() > 70.0): e.yaw += dt * 2.5; e.dist += dt

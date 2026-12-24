@@ -22,7 +22,7 @@ func _opts() -> void:
 	env.ssao_enabled = v.ao and rt < 2; env.ssil_enabled = v.gi == 1 and rt < 2; env.sdfgi_enabled = v.gi == 2 and rt < 2; env.ssr_enabled = v.ssr and rt < 3; env.glow_enabled = v.glow; env.volumetric_fog_enabled = v.fog; _last = -1.0
 
 func sun_dir() -> Vector3:
-	var a := (clock - 0.25) * TAU; return Vector3(cos(a) * 0.92, sin(a) * 0.86, 0.42 + 0.10 * sin(a)).normalized()
+	return Data.sun_dir(clock)
 
 func update() -> void:
 	if absf(clock - _last) < 0.0002 and storm < 0.001: return

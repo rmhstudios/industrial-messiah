@@ -54,7 +54,7 @@ Most things need no explanation. Add words only when a player would otherwise ge
 
 | Element | Redundant | Better |
 |---|---|---|
-| Storage silos (research) | More room at the hub. | *(empty)* |
+| Storage silos (research) | More room in your stores. | *(empty)* |
 | Bulwark | Raiders have to cut through it. | *(empty)* |
 | View distance | Metres. | *(empty, the value reads "1600 m")* |
 | Dart turret | Shoots raiders. Shields stop half the damage. | Shields stop half the damage. |

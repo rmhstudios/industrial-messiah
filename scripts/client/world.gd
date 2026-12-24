@@ -152,6 +152,8 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 	match n:
 		"swing": pass
 		"swing_hit": pass
+		"hook": fx.sparks(p + Vector3.UP * 1.5, 12); Sfx.play("clang", p)
+		"scrap": fx.burst("blast", p); fx.burst("smoke", p + Vector3.UP * 2.0); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
 		"hit": fx.sparks(p, 12); Sfx.play("hit", p); if ents.view.has(x): ents.view[x].flash = 1.0
 		"death": if not ents.fallen.has(x[0]): ents.died(x[0], x[1], p, x[2]); fx.burst("land", p); Sfx.play("fall", p)
 		"parry": fx.sparks(p + Vector3.UP * 1.3, 30); fx.flash(p + Vector3.UP, Color(1, 0.9, 0.6), 5.0, 9.0, 0.2); Sfx.play("parry", p); shake(0.3)

@@ -18,6 +18,7 @@ const SLOTS := {
 	husk = ["rust", Color("6b5a4b"), 0.32, 1.1, 1.3, 0.12, 0.88, 0.95, 1.35], rust = ["rust", Color("6a4330"), 0.45, 1.0, 1.3, 0.35, 0.78, 0.5, 0.0],
 	paint = ["metal", Color("c2b69c"), 0.22, 1.3, 1.6, 0.05, 0.86, 0.62, 0.0], paint2 = ["metal", Color("8b8271"), 0.22, 1.3, 1.6, 0.1, 0.82, 0.62, 0.0], oxide = ["metal", Color("96301a"), 0.22, 1.1, 1.6, 0.05, 0.82, 0.32, 0.0],
 	armour_a = ["metal", Color("b9ab8e"), 0.30, 1.3, 1.6, 0.05, 0.84, 0.62, 1.55], armour_b = ["metal", Color("7f7564"), 0.30, 1.3, 1.6, 0.1, 0.80, 0.62, 1.55], armour_c = ["metal", Color("8f2f1b"), 0.30, 1.1, 1.6, 0.05, 0.80, 0.36, 1.55],   # riveted sheets a person can judge the size by
+	enamel = ["metal", Color("efe4c8"), 0.5, 0.0, 0.10, 0.0, 0.45, 0.0, 0.0], pane = ["metal", Color("0d1718"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], tube = ["metal", Color("0d1718"), 0.5, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0], paper = ["metal", Color("b3996b"), 0.5, 0.0, 0.0, 0.0, 0.9, 0.0, 0.0],   # shaders of their own
 	glow = ["metal", Color("1a0d06"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], glowblue = ["metal", Color("060d1a"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0],
 }
 ## How edges look where they are rubbed: bare metal, pale concrete, faded cloth.
@@ -57,7 +58,7 @@ static func _fit(t: Texture2D) -> Texture2D:
 static func slot(n: String, anim := 0, figure := false, flies := false) -> ShaderMaterial:
 	var key := "%s/%d/%s/%s" % [n, anim, figure, flies]
 	if _mat.has(key): return _mat[key]
-	var s: Array = SLOTS.get(n, SLOTS.hull); var m := ShaderMaterial.new(); m.shader = load("res://shaders/figure.gdshader" if figure else ("res://shaders/film.gdshader" if n == "film" else "res://shaders/surf.gdshader"))
+	var s: Array = SLOTS.get(n, SLOTS.hull); var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % ("figure" if figure else (n if n in ["film", "pane", "tube", "paper"] else "surf")))
 	for p in [["det", tex(s[0])], ["det_n", tex(s[0] + "_n")], ["tint", s[1]], ["uv_scale", s[2]], ["detail", s[3]], ["bump", s[4]], ["metallic", s[5]], ["rough", s[6]], ["dust", s[7]], ["seams", s[8]], ["anim", anim]]: m.set_shader_parameter(p[0], p[1])
 	for p in WEAR[SAME.get(n, n if WEAR.has(n) else "hull")]: m.set_shader_parameter(p[0], p[1])
 	if n == "glow": m.set_shader_parameter("glow", Color(1.0, 0.44, 0.13)); m.set_shader_parameter("glow_power", 2.6)

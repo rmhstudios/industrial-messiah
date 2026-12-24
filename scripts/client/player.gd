@@ -5,16 +5,16 @@ extends Node3D
 
 const WALK := 4.6; const RUN := 8.2; const SNEAK := 2.1; const G := 19.0
 var w; var cam := Camera3D.new(); var pos := Vector3(0, 8, 13); var vel := Vector3.ZERO; var yaw := 0.0; var pitch := -0.15; var body_yaw := 0.0; var ground_speed := 0.0
-var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var _sit := 0.0; var _out := Vector3.ZERO; var _far := 0.0; var _back := 0.0; var _back_v := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true; var turning := false
+var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var _sit := 0.0; var _ride_y := 0.0; var _out := Vector3.ZERO; var _far := 0.0; var _back := 0.0; var _back_v := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true; var turning := false
 var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := false; var dodge_t := 0.0; var dodge_dir := Vector3.ZERO; var trauma := 0.0; var air_from := Vector3.INF; var launched := false
 var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _tilt := 0.0; var _fov := 0.0; var lens := 1.0
 # building
 var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []
 var kneel_t := 0.0; var do_t := 0.0; var doing := 0; var _stake := Vector2i(9999, 0); var _work := 2; var mine_t := 0.0;   ## do_t: a short gesture runs, `doing` says which. _work: pan or pick, whatever the ground asks for
-var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var _run := false; var _slow := 0.0; var camera_owned := true; var pose := -1; var puppet := false   ## puppet: a director poses the figure, no input or physics
+var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var _run := false; var _slow := 0.0; var camera_owned := true; var cab := Cockpit.new(); var helm := Vector3.ZERO; var pose := -1; var puppet := false   ## puppet: a director poses the figure, no input or physics
 
 func _ready() -> void:
-	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts)
+	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts); cab.w = w; cab.p = self; add_child(cab)   # helm: steering, throttle, lift as they are held now
 func _opts() -> void: _fov = Settings.v.fov; first_person = Settings.v.eyes and not puppet
 func key(k: Key) -> bool: return control and Input.is_physical_key_pressed(k)
 ## The same for either device. A stick pressed in keeps you running until you stop.
@@ -51,7 +51,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo:
 		_secret(e.physical_keycode)
 		match e.physical_keycode:
-			KEY_V: first_person = not first_person; Settings.put("eyes", first_person)
+			KEY_V: see(not seeing())
 			KEY_R: command("turn_back" if e.shift_pressed else "turn")
 			KEY_Q: command("swap")
 			KEY_1: weapon = 1
@@ -98,8 +98,8 @@ func pad_do(a: String, press: bool, b := "") -> void:
 		"guard": rmb = press
 		"done": if press: set_build("")
 		"run": if press and not held("sneak"): _run = true
-		"closer": if press and dist < 2.3: first_person = true
-		"farther": if press and first_person: first_person = false
+		"closer": if press and dist < 2.3: see(true)
+		"farther": if press and seeing(): see(false)
 		_: if press: command(a)
 ## The controller was put down, taken away or a window opened: nothing stays pressed.
 func pad_let_go() -> void: lmb = false; rmb = false; _run = false; drag = Vector2i(9999, 0); path = []
@@ -281,7 +281,7 @@ func _drive(dt: float) -> void:
 	var e: Dictionary = w.ents.view.get(vehicle, {}); if e.is_empty(): return
 	var m := Pad.steer() if control else Vector2.ZERO; var pull := Pad.trigger("rt") - Pad.trigger("lt") if control else 0.0
 	var th := float(key(KEY_W)) - float(key(KEY_S)) - m.y; var st := clampf(float(key(KEY_A)) - float(key(KEY_D)) - m.x, -1.0, 1.0); if e.kind == "harvester": th += pull
-	th = clampf(th, -1.0, 1.0)
+	th = clampf(th, -1.0, 1.0); helm = Vector3(st, th, 0.0 if e.kind == "harvester" else clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0))
 	var r: PackedFloat32Array
 	if e.kind == "harvester":
 		if w.ents.aloft(e): vpos = e.pos; vyaw = e.yaw; dig = false; pos = e.node.position; vspd = 0.0; w.ents.ride.take(vpos, vyaw, 0.0); return
@@ -323,10 +323,16 @@ func tick(dt: float) -> void:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
 		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
 
-## Is the picture taken through your own eyes?
-func inside() -> bool: return first_person and vehicle == 0 and worm == 0 and not overview and not dead and not puppet
+## From your own eyes or from behind: on foot and in the saddle or seat are remembered apart.
+func seeing() -> bool: return Settings.v.cab if vehicle or worm else first_person
+func see(own: bool) -> void:
+	if vehicle or worm: Settings.put("cab", own)
+	else: first_person = own; Settings.put("eyes", own)
+## Is the picture taken through your own eyes? In a vehicle the cockpit takes it.
+func inside() -> bool: return seeing() and vehicle == 0 and not overview and not dead and not puppet
 func _camera(dt: float) -> void:
-	trauma = maxf(0.0, trauma - dt * 0.9); var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); _in = move_toward(_in, float(want), dt * 3.2); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var k := smoothstep(0.0, 1.0, _in)
+	trauma = maxf(0.0, trauma - dt * 0.9); if cab.look(dt): return
+	var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); _in = move_toward(_in, float(want), dt * 3.2); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var k := smoothstep(0.0, 1.0, _in)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var at := Vector3.ZERO; var look := b
 	if k < 1.0:
 		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := pos + Vector3.UP * 1.58; var d := dist; var side := 0.55; var py := pitch; var yw := yaw
@@ -348,7 +354,9 @@ func _camera(dt: float) -> void:
 	if k > 0.0:   # the head of your own body, with most of the bobbing taken out
 		var fig: int = w.me().get("fig", -1); var neck: Vector3 = w.figs.nat.neck(fig) if fig >= 0 else Vector3.UP * 1.58
 		if absf(neck.x) + absf(neck.z) > 1.2 or neck.y < 0.3 or neck.y > 2.2: neck = Vector3.UP * 1.55
-		_eye = _eye.lerp(neck, 1.0 - exp(-dt * 11.0)); var own := pos + _eye + Vector3.UP * 0.125 + fwd() * (0.13 + 0.15 * smoothstep(0.35, 1.2, -pitch)); own.y = maxf(own.y, w.terrain.height(own.x, own.z) + 0.25); at = own if k >= 1.0 else at.lerp(own, k); look = b if k >= 1.0 else look.slerp(b, k)
+		_eye = _eye.lerp(neck, 1.0 - exp(-dt * 11.0)); var own := pos + _eye + Vector3.UP * 0.125 + fwd() * (0.13 + 0.15 * smoothstep(0.35, 1.2, -pitch)); own.y = maxf(own.y, w.terrain.height(own.x, own.z) + 0.25);
+		if worm: _ride_y = own.y if absf(_ride_y - own.y) > 2.0 else lerpf(_ride_y, own.y, 1.0 - exp(-dt * 18.0)); own.y = _ride_y   # the animal goes up and down faster than a stomach likes
+		at = own if k >= 1.0 else at.lerp(own, k); look = b if k >= 1.0 else look.slerp(b, k)
 		if want: roll = clampf((vel.x * cos(yaw) - vel.z * sin(yaw)) * -0.0022, -0.02, 0.02)
 	else: _eye = Vector3.UP * 1.55
 	_roll = lerpf(_roll, roll, 1.0 - exp(-dt * 4.0)); var sh: float = trauma * trauma * Settings.v.shake; var q := Vector3(sin(t * 41.0) * 0.03, sin(t * 37.0 + 2.0) * 0.03, sin(t * 29.0) * 0.04) * sh * (0.6 if want else 1.0)

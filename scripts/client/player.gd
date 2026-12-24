@@ -5,7 +5,7 @@ extends Node3D
 
 const WALK := 4.6; const RUN := 8.2; const SNEAK := 2.1; const G := 19.0
 var w; var cam := Camera3D.new(); var pos := Vector3(0, 8, 13); var vel := Vector3.ZERO; var yaw := 0.0; var pitch := -0.15; var body_yaw := 0.0; var ground_speed := 0.0
-var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true; var turning := false
+var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var _sit := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true; var turning := false
 var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := false; var dodge_t := 0.0; var dodge_dir := Vector3.ZERO; var trauma := 0.0; var air_from := Vector3.INF; var launched := false
 var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _tilt := 0.0; var _fov := 0.0; var lens := 1.0
 # building
@@ -260,7 +260,8 @@ func _ride(dt: float) -> void:
 	vpos = e.pos; vyaw = e.yaw; vy = 0.0; pos = w.ents.seat(e); body_yaw = e.yaw
 func ride(id: int) -> void:
 	var old := worm; worm = id
-	if id: set_build(""); vpos = w.ents.view[id].pos if w.ents.view.has(id) else p2(); return
+	if id: set_build(""); vpos = w.ents.view[id].pos if w.ents.view.has(id) else p2(); _wyaw = yaw; if w.ents.view.has(id): w.ents.mount(w.ents.view[id], pos)
+	if id: return
 	w.ents.release(old); vel = Vector3(-sin(vyaw), 0, -cos(vyaw)) * 11.0 + Vector3.UP * 7.0; grounded = false   # you leap off with its speed
 
 func _eggs(dt: float, walking: bool, kneel: bool) -> void:
@@ -322,15 +323,16 @@ func tick(dt: float) -> void:
 ## Is the picture taken through your own eyes?
 func inside() -> bool: return first_person and vehicle == 0 and worm == 0 and not overview and not dead and not puppet
 func _camera(dt: float) -> void:
-	trauma = maxf(0.0, trauma - dt * 0.9); var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); _in = move_toward(_in, float(want), dt * 3.2); var k := smoothstep(0.0, 1.0, _in)
+	trauma = maxf(0.0, trauma - dt * 0.9); var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); _in = move_toward(_in, float(want), dt * 3.2); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var k := smoothstep(0.0, 1.0, _in)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var at := Vector3.ZERO; var look := b
 	if k < 1.0:
 		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := pos + Vector3.UP * 1.58; var d := dist; var side := 0.55; var py := pitch; var yw := yaw
 		if vehicle: foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2) * (Data.GIANTS[w.ents.view[vehicle].sub].half.y * 0.122 if big else 1.0); foc.y += 9.0 if big else 0.0; if w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter": d *= 4.4; foc.y += 17.0
 		if vehicle: side = 0.0
-		elif worm:   # low behind the rider's shoulder, dragged along by the animal, with its whole back ahead
-			_wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 5.0)); yw = _wyaw + sin(t * 0.23) * 0.05; py = clampf(pitch * 0.8 - 0.04 + sin(t * 0.31) * 0.015, -0.9, 0.45); foc = pos + Vector3.UP * 2.3; d = clampf(dist * 1.9, 6.0, 44.0); side = 1.9 + sin(t * 0.17) * 0.4
-			roll = clampf(angle_difference(vyaw, yaw) * -0.10, -0.12, 0.12); kick = 9.0
+		elif worm or _sit > 0.01:   # low behind the rider's shoulder, dragged along by the animal, with its whole back ahead. Comes and goes gently
+			var s := smoothstep(0.0, 1.0, _sit); if worm == 0: _wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 6.0))
+			_wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 5.0)); yw = lerp_angle(yaw, _wyaw + sin(t * 0.23) * 0.05, s); py = lerpf(pitch, clampf(pitch * 0.8 - 0.04 + sin(t * 0.31) * 0.015, -0.9, 0.45), s); foc = pos + Vector3.UP * lerpf(1.58, 2.3, s); d = lerpf(dist, clampf(dist * 1.9, 6.0, 44.0), s); side = lerpf(0.55, 1.9 + sin(t * 0.17) * 0.4, s)
+			roll = clampf(angle_difference(vyaw, yaw) * -0.13, -0.15, 0.15) * s; kick = 9.0 * s
 		elif overview: foc = pos + Vector3.UP * 2.0; d = maxf(26.0, dist); side = 0.0; py = minf(pitch, -0.75)
 		look = Basis.from_euler(Vector3(py, yw, 0)); _cam_y = foc.y if absf(_cam_y - foc.y) > 6.0 else lerpf(_cam_y, foc.y, 1.0 - exp(-dt * (16.0 if not worm else 5.0))); foc.y = _cam_y; var step := d / 12.0; var tilt := 0.0
 		if not vehicle and not worm and not overview and build == "" and not removing:   # a wall behind you: rise and look down over your head, never from inside it

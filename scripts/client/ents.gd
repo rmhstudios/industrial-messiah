@@ -94,6 +94,7 @@ func _make(a: Array) -> Dictionary:
 		"thopter": e.node = Mats.node("thopter"); add_child(e.node); e.dust = w.fx.emitter("soft", 50, w.fx.proc(1.8, 1.4, Vector2(3, 8), Vector3(0, 0.1, 0), 88.0, Vector3(2, 0.1, 2), Vector3.ZERO, 2.4), 1.8); add_child(e.dust); e.dust.emitting = false
 		"worm":
 			e.node = Mats.node("worm_head"); add_child(e.node); e.dust = w.fx.emitter("soft", 130, w.fx.proc(4.5, 4.2, Vector2(1.5, 6), Vector3.UP, 70.0, Vector3(5, 0.4, 5), Vector3(0.7, -0.5, 0.4), 2.4), 4.5); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
+			var k: float = Data.OLD_WORM.size if e.sub == "old" else 1.0; e.pour = w.fx.emitter("soft", 110, w.fx.proc(1.7, 1.5 * k, Vector2(0.3, 2.2), Vector3.DOWN, 80.0, Vector3(3.6, 1.6, 3.6) * k, Vector3(0.3, -13.0, 0.2), 1.7, 0.9), 1.7); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
 		"wreck": _wreck(e)
 		"enemy", "guard": e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), 1.18 if e.sub == "champion" else 1.0); if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
@@ -144,9 +145,12 @@ func _giant(e: Dictionary) -> void:
 	for x in [-1.0, 1.0]: var l := SpotLight3D.new(); l.position = d.lamp * Vector3(x, 1, 1); l.rotation_degrees = Vector3(-11, 0, 0); l.spot_range = 95.0; l.spot_angle = 36.0; l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 0.0; l.spot_attenuation = 1.1; l.distance_fade_enabled = true; l.distance_fade_begin = 320.0; e.node.add_child(l); e.lamps.append(l)
 	_tracks(e)
 func _drop(e: Dictionary) -> void:
+	if e.kind == "worm" and e.state != "approach" and not e.has("gone") and worms.known(e.id): e.gone = 0.0; if e.state != "leave": e.state = "die"; e.t = 0.0
+	if e.has("gone") and e.gone == 0.0: _going.append(e); return
+	if _swallowed(e): e.node = null
 	ride.forget(e.id); worms.forget(e.id)
 	if e.get("lift"): _park(e)
-	for k in ["node", "dust", "shield", "rope"]: if e.get(k): e[k].queue_free()
+	for k in ["node", "dust", "shield", "rope", "pour"]: if e.get(k): e[k].queue_free()
 	if e.fig >= 0: w.figs.nat.release(e.fig)
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
 	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if sub == "champion" else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
@@ -174,6 +178,7 @@ func update(dt: float) -> void:
 			"airlifter": _up_airlifter(e, dt, night)
 			"worm": _up_worm(e, dt, stamping)
 			_: _up_fighter(e, dt, stamping)
+	_see_off(dt, stamping); _shove(dt)
 	var rings := worms.count(); worm_mm.multimesh.visible_instance_count = rings; if rings > 0: worm_mm.multimesh.buffer = worms.buffer()
 	var wn := _waves.size(); w.tv.mat.set_shader_parameter("wave_n", wn)
 	if wn > 0: _waves.resize(4); w.tv.mat.set_shader_parameter("wave", _waves)
@@ -291,23 +296,87 @@ func _up_thopter(e: Dictionary, dt: float) -> void:
 	Flyer.pose(e.node, e.power, e.beat, e.fold, e.gear)
 	e.dust.emitting = up and high < 14.0 and e.power > 0.5 and not w.terrain.is_rock(e.pos.x, e.pos.y); e.dust.position = Vector3(e.pos.x, g + 0.2, e.pos.y)
 
+const SLAM := 4.25   ## seconds into the leap when the head comes down, the same as in worm.rs
 func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
-	var big: float = Data.OLD_WORM.size if e.sub == "old" else 1.0; var p := Vector3(e.pos.x, ground(e.pos), e.pos.y); e.node.transform = worms.step(e.id, e.state, e.t, e.pos, e.yaw, big, now, dt); e.head = e.node.position; _jaws(e, dt)
+	var big: float = Data.OLD_WORM.size if e.sub == "old" else 1.0; var p := Vector3(e.pos.x, ground(e.pos), e.pos.y); e.node.transform = worms.step(e.id, e.state, e.t, e.pos, e.yaw, big, dt); var head: Vector3 = e.node.position; e.head = head; _jaws(e, dt)
+	var t0: float = e.get("last_t", 0.0) if e.get("last_state", "") == e.state else 0.0; e.last_t = e.t; e.last_state = e.state; var leap: bool = e.state == "emerge"; var on := Vector3(head.x, ground(Vector2(head.x, head.z)), head.z); var hear: float = 1.0 - clampf(w.cam_pos().distance_to(p) / (220.0 * big), 0.0, 1.0)
+	if e.state != "emerge": e.prey = {}
+	e.perch = minf(1.0, e.get("perch", 1.0) + dt / 1.5)
+	if leap and t0 < 0.42 and e.t >= 0.42 and e.t < 0.9: w.fx.burst("worm", on); if big > 1.0: w.fx.burst("worm", on + Vector3(9, 0, 4))
+	if leap and t0 < 0.42 and e.t >= 0.42 and e.t < 0.9: w.shake(0.75 * hear); w.tv.stamp(on, 0.0, 9.0 * big, 9.0 * big, 0.6, 0.4)
+	if leap and t0 < 1.08 and e.t >= 1.08 and e.t < 1.5: w.shake(0.45 * hear); Sfx.play("clang", head, 0.8)   # the beak claps shut
+	if leap and t0 < SLAM and e.t >= SLAM:   # forty tons of neck come down
+		var back := Vector3(sin(e.yaw), 0, cos(e.yaw)); w.shake(0.95 * hear); Sfx.play("land", on, 1.3); Sfx.play("explode", on, 0.5); w.fx.burst("worm", on + back * 7.0 * big); w.fx.burst("blast", on + back.cross(Vector3.UP) * 5.0 * big); w.fx.burst("blast", on - back.cross(Vector3.UP) * 5.0 * big)
+		w.tv.scuff(on, 20.0 * big, 0.8); w.tv.ripple(on, 17.0, 3.4, 0.16)
 	if stamping and e.state != "approach":
 		for q: Vector4 in worms.rubs(e.id):
-			var on := Vector3(q.x, q.y, q.z); w.tv.scuff(on, 7.0, 0.20); if w.cam_pos().distance_to(on) < 80.0: w.tv.stamp(on, q.w, WR * 0.8 * big, 3.0, 0.45, 0.25)
-	var under: bool = e.state == "approach"; e.dust.position = p + Vector3.UP * 0.5; e.dust.emitting = e.state in ["approach", "circle", "ride", "leave"]; e.wave = move_toward(e.get("wave", 0.0), 1.0 if under else 0.0, dt * (0.7 if under else 1.6)); if e.wave > 0.0 and _waves.size() < 4: _waves.append(Vector4(p.x, p.z, e.yaw, e.wave))
+			var at := Vector3(q.x, q.y, q.z); w.tv.scuff(at, 7.0, 0.20); if w.cam_pos().distance_to(at) < 80.0: w.tv.stamp(at, q.w, WR * 0.8 * big, 3.0, 0.45, 0.25)
+	var under: bool = e.state == "approach"; var hole := worms.hole(e.id); var rises: bool = leap and e.t < 0.5   # sand boils where the body goes through it, and streams off whatever has just come up
+	e.dust.position = Vector3(hole.x, hole.y + 0.5, hole.z) if hole.w >= 0.0 and e.state != "approach" else on + Vector3.UP * 0.5; e.dust.emitting = under or e.state in ["circle", "ride"] or hole.w >= 0.0 or rises
+	e.pour.position = head - e.node.basis.z.normalized() * 1.0 * big; e.pour.emitting = leap and head.y > on.y + 1.0 and e.t < 3.6 or e.state == "circle" and e.t < 2.5
+	var swell := 1.0 if under else (1.3 if rises else (0.45 if e.state == "leave" and head.y < on.y - WR * big else 0.0)); e.wave = move_toward(e.get("wave", 0.0), swell, dt * (0.7 if under else (1.2 if swell > 0.0 else 1.9))); if e.wave > 0.0 and _waves.size() < 4: _waves.append(Vector4(head.x, head.z, e.yaw, e.wave))
 	if stamping and under: w.tv.scuff(p, 9.0, 0.35)
-	var d: float = w.cam_pos().distance_to(p); if e.state != "leave" and d < 160.0: w.rumble((1.0 - d / 160.0) * (0.25 if e.id == w.player.worm else {emerge = 0.95, approach = 0.5}.get(e.state, 0.35)))
+	e.trek = e.get("trek", 0.0) + e.spd * dt; var push := pow(0.5 + 0.5 * sin(e.trek * TAU / (18.0 * big)), 3.0)   # you feel each contraction, not one long buzz
+	if hear > 0.0 and e.state not in ["leave", "die"]: w.rumble(hear * (0.10 + 0.14 * push if e.id == w.player.worm else (0.18 + 0.34 * push if under else (0.30 + 0.35 * smoothstep(0.0, 0.42, e.t) * (1.0 - smoothstep(0.42, 1.4, e.t)) if leap else 0.14 + 0.24 * push))))
 
-## The beak: wide open as it bursts out, shut when it comes down, breathing while it travels.
+## The beak: gapes as it breaks through, claps shut on the bite, opens once more at the top and is closed when it comes down.
 func _jaws(e: Dictionary, dt: float) -> void:
-	var t: float = e.t; var o := 0.06 + 0.05 * sin(now * 1.3 + e.id)
+	var t: float = e.t; var o := 0.09 + 0.05 * sin(now * 1.3 + e.id); var fast := 6.0
 	match e.state:
-		"emerge": o = 1.05 * smoothstep(0.15, 0.8, t) * (1.0 - smoothstep(2.9, 3.4, t))
-		"circle": o = 0.22 + 0.16 * sin(now * 1.7 + e.id)
-	e.jaw = lerpf(e.get("jaw", o), o, 1.0 - exp(-dt * 7.0))
-	for i in 4: var a := (i + 0.5) * PI * 0.5; e.node.get_node("jaw%d" % i).basis = Basis(Vector3.FORWARD.cross(Vector3(cos(a), sin(a), 0.0)), e.jaw + 0.03 * sin(now * 2.1 + i * 1.9))
+		"approach": o = 0.0
+		"emerge": o = 1.05 * smoothstep(0.18, 0.55, t) * (1.0 - smoothstep(0.98, 1.09, t)) + 0.62 * smoothstep(1.9, 2.8, t) * (1.0 - smoothstep(3.5, 4.0, t)); fast = 30.0 if t < 1.5 else 8.0; if t > 1.09: o += 0.08 * exp((1.09 - t) * 5.0) * absf(sin((t - 1.09) * 17.0)) + 0.03 * sin(t * 19.0) * smoothstep(2.3, 2.8, t) * (1.0 - smoothstep(3.3, 3.8, t))
+		"circle": o = 0.14 + 0.07 * sin(now * 1.1 + e.id) + 0.55 * pow(maxf(0.0, sin(now * 0.37 + e.id)), 14.0)
+		"leave": o = 0.02
+		"die": o = 0.12 + 0.55 * smoothstep(0.8, 2.6, t); fast = 3.0
+	var L: Array = e.get("jaws", [o, o, o, o]); e.jaws = L; e.jaw = o
+	for i in 4: L[i] = lerpf(L[i], o, 1.0 - exp(-dt * fast * (1.0 + 0.16 * sin(i * 2.4 + 0.7)))); var a := (i + 0.5) * PI * 0.5; e.node.get_node("jaw%d" % i).basis = Basis(Vector3.FORWARD.cross(Vector3(cos(a), sin(a), 0.0)), L[i] + 0.025 * sin(now * 1.7 + i * 1.9) * float(e.state in ["circle", "ride"]))
+
+## Worms the simulation is done with: they crawl on until the tail is under, or sink where they died.
+var _going: Array = []
+func _see_off(dt: float, stamping: bool) -> void:
+	for i in range(_going.size() - 1, -1, -1):
+		var e: Dictionary = _going[i]; e.t += dt; e.gone += dt; if e.state == "leave": e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 12.0 * dt
+		_up_worm(e, dt, stamping); if e.gone > 30.0 or e.gone > 0.5 and worms.under(e.id): _going.remove_at(i); _drop(e)
+
+## What worms do to harvesters: the ground lifts them, the body shoves them aside, and one that will not survive goes down whole.
+var _meals: Array = []   ## [node, worm, seconds, giant]
+func _doomed(e: Dictionary, by: Dictionary) -> bool:
+	if e.sub != "" or by.state != "emerge" or by.t > 1.7: return false
+	var L: Dictionary = by.get("prey", {}); by.prey = L; if not L.has(e.id) and by.t < 0.25: return false
+	if not L.has(e.id): L[e.id] = (by.sub == "old" or e.hp <= 380.0) and e.pos.distance_to(by.pos) < (Data.OLD_WORM.bite if by.sub == "old" else 12.0)   # settled as it comes up: the bite itself changes the numbers
+	return L[e.id]
+func _shove(dt: float) -> void:
+	var L := []; for e in view.values(): if e.kind == "worm": L.append(e)
+	for e in view.values():
+		if e.kind != "harvester" or aloft(e): continue
+		var by := {}; for o in L: if o.pos.distance_to(e.pos) < 150.0: by = o
+		var off: Vector2 = e.get("off", Vector2.ZERO); if by.is_empty() and off.length_squared() < 0.0001: continue
+		var giant: bool = Data.GIANTS.has(e.sub); var at: Vector3 = e.node.position; var want := Vector2.ZERO
+		if by and _doomed(e, by):   # tipped up by the rising beak, nose down into the throat
+			var k := smoothstep(0.40, 0.95, by.t); var q: Transform3D = by.node.transform.orthonormalized(); var into := Transform3D(Basis(q.basis.x, -q.basis.y, -q.basis.z), q * Vector3(0, 0, 2.0)); var from: Transform3D = e.node.transform; from.origin.y += _heave(by, e.pos)
+			e.node.transform = Transform3D(from.basis.orthonormalized().slerp(into.basis, k), Vector3(lerpf(from.origin.x, into.origin.x, k), maxf(lerpf(from.origin.y, into.origin.y, k), from.origin.y), lerpf(from.origin.z, into.origin.z, k))); continue
+		if by and not giant: want = worms.aside(at, 3.2)
+		if by and giant and by.state == "emerge" and by.t > 0.42 and by.t < 6.0 and by.pos.distance_to(e.pos) < 34.0: var s: float = by.t - 0.42; var away: Vector2 = e.pos - by.pos; away = away.normalized() if away.length() > 0.5 else Vector2(1, 0); e.node.basis = Basis(Vector3(away.y, 0, -away.x), 0.10 * exp(-s * 1.1) * sin(s * 5.2)) * e.node.basis
+		off = off.lerp(want, 1.0 - exp(-dt * (7.0 if want.length() > off.length() else 1.3))); e.off = off; var up := _heave(by, e.pos + off) if by and not giant else 0.0
+		if not giant: var there := e.pos + off as Vector2; e.node.position += Vector3(off.x, ground(there) - ground(e.pos) + up + off.length() * 0.10, off.y); if off.length() > 0.05: e.node.basis = Basis(Vector3(off.y, 0, -off.x).normalized(), minf(off.length() * 0.035, 0.32)) * e.node.basis
+	for i in range(_meals.size() - 1, -1, -1):
+		var m: Array = _meals[i]; m[2] += dt; var t: float = m[2]; var n: Node3D = m[0]
+		if m[3]: n.position.y -= dt * (1.0 + t * 2.6); n.rotate_object_local(Vector3.RIGHT, dt * 0.09 * minf(t, 2.0)); n.rotate_object_local(Vector3.BACK, dt * 0.05)
+		elif is_instance_valid(m[1].node): var q: Transform3D = m[1].node.transform.orthonormalized(); n.transform = Transform3D(Basis(q.basis.x, -q.basis.y, -q.basis.z), q * Vector3(0, 0, 2.0 + 9.0 * t * t * 1.6)); n.scale = Vector3.ONE * lerpf(1.0, 0.72, smoothstep(0.0, 0.5, t))
+		if t > (6.0 if m[3] else 0.8) or not is_instance_valid(m[1].node) and not m[3]: n.queue_free(); _meals.remove_at(i)
+## How far the ground is lifted there by a worm under it. The same shape as in sand.gdshader.
+func _heave(e: Dictionary, p: Vector2) -> float:
+	var h: float = e.get("wave", 0.0); if h <= 0.0 or w.terrain.is_rock(p.x, p.y): return 0.0
+	var d := p - Vector2(e.head.x, e.head.z); var f := Vector2(-sin(e.yaw), -cos(e.yaw)); var s := -d.dot(f); var u := d.dot(Vector2(f.y, -f.x)); var b := 7.5 + clampf(s, 0.0, 60.0) * 0.07; return 6.5 * h * (exp(-s * s / 60.0) if s < 0.0 else exp(-s / 38.0) * (0.86 + 0.14 * cos(s * 0.42))) * exp(-u * u / (b * b))
+## A harvester that is gone while a worm has it in its beak goes on down the throat. True if somebody took the node.
+func _swallowed(e: Dictionary) -> bool:
+	if e.kind != "harvester" or aloft(e): return false
+	for o in view.values():
+		if o.kind != "worm" or o.state != "emerge" or o.t > 3.0 or o.t < 0.8 or o.pos.distance_to(e.pos) > 40.0: continue
+		if e.sub == "": worms.gulp(o.id)
+		for c in e.node.find_children("*", "GPUParticles3D", true, false): c.emitting = false
+		_meals.append([e.node, o, 0.0, e.sub != ""]); return true
+	return false
 
 func _up_fighter(e: Dictionary, dt: float, _s: bool) -> void:
 	var g := ground(e.pos); e.flash = maxf(0.0, e.flash - dt * 5.0); var an := 0; var gun: bool = e.sub == "gunner"
@@ -333,6 +402,8 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	else:
 		var o: Vector3 = p.pos; p.track.play(dt); p.pos = p.track.pos; p.yaw = p.track.yaw; p.spd = lerpf(p.spd, minf(Vector2(p.pos.x - o.x, p.pos.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
 	var at: Vector3 = p.pos; var an: int = p.anim & 31; var wp: int = p.anim >> 5; var hide: bool = p.vehicle != 0
+	if p.worm and p.get("sat", 0) != p.worm and not me and view.has(p.worm): mount(view[p.worm], p.get("at", p.pos))
+	p.sat = p.worm
 	if p.worm and view.has(p.worm): var e: Dictionary = view[p.worm]; at = seat(e); p.yaw = e.yaw; an = Figures.RIDE; p.spd = 0.0
 	if p.dead: an = Figures.DEAD
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.0, 0.0)
@@ -340,4 +411,8 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))
 	if p.shield: p.shield.visible = p.sh and not hide and not (me and pl._in > 0.5); p.shield.position = at + Vector3.UP
 	p.at = at
-func seat(e: Dictionary) -> Vector3: return worms.seat(e.id) if worms.known(e.id) else w.terrain.at(e.pos) + Vector3.UP * WR
+func seat(e: Dictionary) -> Vector3:
+	var at: Vector3 = worms.seat(e.id) if worms.known(e.id) else w.terrain.at(e.pos) + Vector3.UP * WR; var k: float = e.get("perch", 1.0); if k >= 1.0: return at
+	var up := worms.climb(e.id, e.grip, k); up.y = maxf(up.y, w.terrain.height(up.x, up.z)); return up   # on hooks up the flank, always on the hide
+## Somebody climbs on from where they stand.
+func mount(e: Dictionary, from: Vector3) -> void: e.grip = from; e.perch = 0.0 if from.distance_to(w.terrain.at(e.pos)) < 60.0 else 1.0; worms.grab(e.id, from)

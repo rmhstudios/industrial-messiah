@@ -258,7 +258,7 @@ func test_worm_body() -> void:
 	for part in [["emerge", 5.0, 0.0], ["circle", 6.0, 9.0], ["ride", 14.0, 21.0], ["leave", 3.0, 12.0]]:
 		var t := 0.0
 		while t < part[1]:
-			t += dt; now += dt; var home := mid - at; yaw = rotate_toward(yaw, atan2(-home.x, -home.y), 0.7 * dt) if home.length() > 45.0 else yaw + sin(now * 0.7) * 0.8 * dt; at += Vector2(-sin(yaw), -cos(yaw)) * float(part[2]) * dt; b.begin(); var us := Time.get_ticks_usec(); b.step(1, part[0], t, at, yaw, 1.0, now, dt); b.buffer(); mean += Time.get_ticks_usec() - us; n += 1; var r: Array = b.rings()
+			t += dt; now += dt; var home := mid - at; yaw = rotate_toward(yaw, atan2(-home.x, -home.y), 0.7 * dt) if home.length() > 45.0 else yaw + sin(now * 0.7) * 0.8 * dt; at += Vector2(-sin(yaw), -cos(yaw)) * float(part[2]) * dt; b.begin(); var us := Time.get_ticks_usec(); b.step(1, part[0], t, at, yaw, 1.0, dt); b.buffer(); mean += Time.get_ticks_usec() - us; n += 1; var r: Array = b.rings()
 			for i in r.size():
 				if not old.is_empty() and part[0] != "emerge": jump = maxf(jump, r[i].origin.distance_to(old[i].origin) / dt)
 				if i > 0: tear = maxf(tear, r[i].origin.distance_to(r[i - 1].origin))
@@ -519,5 +519,25 @@ func test_leviathan_yard() -> void:
 	s._call_lifter(e); ok(e.call == 0.0 and said.any(func(q): return "cannot land" in q), "says there is no place: %s" % [said])
 	# a wall near the bite is hurt like any building
 	var w := s.fac.add("wall", Vector2i(200, 200), 0); var hp := w.hp; var o := s.spawn("worm", w.center() + Vector2(11, 0), "old"); s._bite(o); ok(w.hp < hp, "an old worm breaks walls further out"); var n := NativeWorms.new(); n.setup(s.terrain.nat)
-	for i in 60: n.begin(); n.step(1, "circle", i / 60.0, Vector2(300, 300), 0.0, 2.0, i / 60.0, 1.0 / 60.0)
+	for i in 60: n.begin(); n.step(1, "circle", i / 60.0, Vector2(300, 300), 0.0, 2.0, 1.0 / 60.0)
 	var r: Array = n.rings(); ok(absf(r[0].basis.x.length() / 1.75 - 2.0) < 0.1 and r[0].origin.distance_to(r[1].origin) > 9.0, "and is drawn twice the size")
+
+## The body of a worm through everything it does: no ring spins round, folds or jumps, the picture does not depend on the frame rate, and the tail goes under before it is taken away.
+func _crawl(fps: float) -> Dictionary:
+	var ter := Sim.new(5).terrain; var n := NativeWorms.new(); n.setup(ter.nat); var yaw := 0.3; var pos := Data.erg_center(0) + Vector2(sin(yaw), cos(yaw)) * 60.0; var r := {spin = 0.0, fold = 0.0, jump = 0.0, marks = []}; var was := []; var vel := []
+	for q in [["approach", 4, 15.0, 0.0], ["emerge", 5, 0.0, 0.0], ["circle", 12, 9.0, 0.32], ["ride", 6, 21.0, 0.0], ["leave", 26, 12.0, 0.0]]:
+		for i in int(q[1] * fps):
+			var dt := 1.0 / fps; yaw += q[3] * dt * 0.5; pos += Vector2(-sin(yaw), -cos(yaw)) * float(q[2]) * dt; yaw += q[3] * dt * 0.5; n.begin(); n.step(1, q[0], (i + 1) * dt, pos, yaw, 1.0, dt); var l: Array = n.rings(); var v := []
+			for k in l.size():
+				var x: Transform3D = l[k]; var o: Transform3D = was[k] if was else x; v.append((x.origin - o.origin) * fps); if x.origin.y < ter.height(x.origin.x, x.origin.z) - 5.0 or not was: continue
+				r.spin = maxf(r.spin, x.basis.y.normalized().angle_to(o.basis.y.normalized()) * fps); if vel and (q[0] != "leave" or i < 6 * fps): r.jump = maxf(r.jump, v[k].distance_to(vel[k]))
+				if k > 0: r.fold = maxf(r.fold, rad_to_deg(x.basis.z.normalized().angle_to((l[k - 1] as Transform3D).basis.z.normalized())))
+			vel = v if was else []; was = l; if i % int(fps) == 0 and q[0] != "leave": r.marks.append_array([l[0].origin, l[12].origin])
+	r.under = n.under(1); return r
+func test_worm_crawl() -> void:
+	var a := _crawl(60.0); var b := _crawl(20.0); var off := 0.0; for i in a.marks.size(): off = maxf(off, a.marks[i].distance_to(b.marks[i]))
+	ok(a.spin < 6.0, "no ring spins round, %.1f rad/s" % a.spin); ok(a.fold < 45.0, "no fold, %.0f degrees between two rings" % a.fold); ok(a.jump < 5.0, "no jump, %.1f m/s from one frame to the next" % a.jump)
+	ok(off < 2.5, "the same at 20 and 60 pictures a second, %.2f m apart" % off); ok(a.under and b.under, "the tail is under at the end")
+	var s := Sim.new(5); var n := NativeWorms.new(); n.setup(s.terrain.nat); var c := Data.erg_center(0); n.begin(); n.step(1, "circle", 1.0, c, 0.0, 1.0, 0.016); var from := s.terrain.at(c + Vector2(9, 14)); n.grab(1, from); var last := from; var far := 0.0
+	for i in 61: var p := n.climb(1, from, i / 60.0); far = maxf(far, p.distance_to(last)); last = p
+	ok(far < 0.8 and last.distance_to(n.seat(1)) < 0.05, "climbs on without a jump, %.2f m at most, and ends on the seat" % far)

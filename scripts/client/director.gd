@@ -48,6 +48,7 @@ static func prepare(o: Dictionary) -> void:
 	if Data.GIANTS.has(big) and n.ends_with("_up"): for e in s.giants(): e.lift = 0.72; e.span = 1e6; e.from = e.pos; e.to = e.pos + Vector2(0.1, 0.1)
 	if n.begins_with("worm"): var e := s.spawn_worm(Data.erg_center(0)); e.pos = Data.erg_center(0); e.yaw = 0.15; e.state = "emerge"; e.dist = -1.0; e.t = 0.0
 	if n == "ride": var e := s.spawn_worm(Vector2(-150, 560)); e.state = "circle"; e.t = 0.0; e.yaw = 0.4; s.techs.hooks = true
+	if n == "beast": var at := _flat(s); var e := s.spawn_worm(at, false, false, String(o.get("sub", ""))); e.yaw = 0.9; e.pos = at + Vector2(sin(0.9), cos(0.9)) * 52.0; e.target = at; if not o.has("alone"): var h := s.spawn("harvester", at); h.maxhp = 600.0; h.hp = float(o.get("hp", "300")); h.yaw = 2.2
 	if n in ["wreck", "tow"]:
 		s.tick(1.05); var at: Vector2 = s.terrain.wrecks[0]; var h := s.spawn("harvester", at + at.normalized() * -14.5); h.maxhp = 600; h.hp = 600; h.yaw = atan2(at.x, at.y); h.state = "idle"
 		for e: Sim.Ent in s.ents.values(): if n == "tow" and e.kind == "wreck" and e.home == 0: e.hopper = h.id; e.yaw = h.yaw
@@ -62,6 +63,7 @@ func start() -> void:
 	if a.shot == "desert": _desert(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
+	if a.shot == "beast": _beast(); return
 	if a.shot in ["ride", "drum", "drive"]: _play(); return
 	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.hud.visible = o_hud(); var p := w.player
 	match a.shot:
@@ -123,6 +125,26 @@ func _play() -> void:
 		if DisplayServer.get_name() == "headless": continue
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
 	get_tree().quit()
+## `--shot beast`: one worm through everything it does, a picture at each of these moments: what it is doing, seconds into it, camera (right, up, back from
+## where it comes up), what it looks at. `--only bite,slam`, `--sub old`, `--alone x` without the harvester, `--hp 600` for one that survives the bite.
+const BEAST := [["mound", "approach", 1.6, Vector3(-46, 3, 34), Vector3(0, 2, 12)], ["swell", "emerge", 0.35, Vector3(-46, 3, 14), Vector3(0, 8, 0)], ["breach", "emerge", 0.75, Vector3(-46, 3, 14), Vector3(0, 8, 0)], ["bite", "emerge", 1.12, Vector3(-46, 3, 14), Vector3(0, 8, 0)], ["rise", "emerge", 1.7, Vector3(-46, 3, 14), Vector3(0, 9, -4)], ["hang", "emerge", 2.6, Vector3(-46, 3, 14), Vector3(0, 9, -6)], ["fall", "emerge", 3.6, Vector3(-46, 3, 14), Vector3(0, 8, -8)], ["slam", "emerge", 4.4, Vector3(-46, 3, 14), Vector3(0, 6, -8)], ["after", "emerge", 4.95, Vector3(-46, 3, 14), Vector3(0, 6, -8)], ["crawl", "circle", 4.0, Vector3(-46, 14, -30), Vector3(0, 2, -14)], ["coil", "circle", 11.0, Vector3(-80, 60, 0), Vector3(-20, 0, 0)], ["dive", "leave", 1.5, Vector3(-60, 8, -30), Vector3(0, 2, -10)], ["down", "leave", 4.5, Vector3(-60, 8, -30), Vector3(0, 2, -10)], ["tail", "gone", 1.0, Vector3(-60, 8, -30), Vector3(0, 2, -10)], ["last", "gone", 4.0, Vector3(-60, 8, -30), Vector3(0, 2, -10)]]
+func _beast() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; cam.fov = 55.0; var s := Net.sim; var o: Sim.Ent = s.ents.values().filter(func(x): return x.kind == "worm")[0]; var base := Transform3D(Basis(Vector3.UP, o.yaw), w.terrain.at(o.target)); p.pos = w.terrain.at(o.target + Vector2(200, 0)); s.worm_cd = 1e9; s.threat = -1e9; var id := o.id; var since := {}; var v := {}
+	for q in BEAST:
+		if a.has("only") and not q[0] in String(a.only).split(","): continue
+		var k := 2.0 if o.sub == "old" else 1.0; var at := base; if q[1] in ["circle", "leave"]: at.origin = w.terrain.at(o.pos); at.basis = Basis(Vector3.UP, o.yaw)
+		while true:
+			if q[1] == "leave" and o.state == "circle": o.t = 40.0
+			v = w.ents.view.get(id, {}); var now: String = v.get("state", "gone"); if not since.has(now): since[now] = t
+			if q[1] in ["circle", "leave"] and now in ["circle", "leave"] and q[1] != now: at.origin = w.terrain.at(v.pos); at.basis = Basis(Vector3.UP, v.yaw)
+			if q[1] == "circle": at.origin = w.terrain.at(o.pos); at.basis = Basis(Vector3.UP, o.yaw)
+			var e: Vector3 = at * (q[3] * k); e.y = maxf(e.y, w.terrain.height(e.x, e.z) + q[3].y); cam.look_at_from_position(e, at * (q[4] * k)); if q[1] != "gone" or not has_meta("eye"): pass
+			else: cam.transform = get_meta("eye")
+			if q[1] == "leave": set_meta("eye", cam.transform)
+			if since.has(q[1]) and t - since[q[1]] >= q[2] or t > 90.0: break
+			await get_tree().process_frame
+		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0])
+	print("SHOT beast"); get_tree().quit()
 func _eyes() -> void:
 	var p := w.player; p.control = false; w.hud.visible = o_hud(); p.pos = w.terrain.at(Vector2(0, 178)); p.yaw = PI; p.body_yaw = PI; p.first_person = true; p._in = 1.0
 	for q in EYES:
@@ -164,7 +186,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "ride", "drum", "desert", "drive"]: t += dt; return
+	if a.shot in ["eyes", "ride", "drum", "desert", "drive", "beast"]: t += dt; return
 	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot == "step": return
 	t += dt; frames += 1

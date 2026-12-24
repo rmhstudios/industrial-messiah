@@ -23,7 +23,7 @@ const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 const WATER := {walk = 0.2, run = 0.3, refill = 14.0, low = 25.0, weak = 1.5, weak_hp = 40.0, trap = 9.0}
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3}
+const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1}
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
@@ -99,6 +99,7 @@ const BUILDINGS := {
 	mast = {name = "Trade mast", cat = "Base", size = 1, hp = 250, power = 0, kind = "mast", cost = {plate = 15}, desc = "Calls buyers and sellers. Without one nobody trades with you."},
 	study = {name = "Research station", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 20, gear = 4}, prompt = "Research", desc = "All research happens here. Raiders leave it alone."},
 	garage = {name = "Garage", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 25, gear = 6}, tech = "harvester", prompt = "Open the garage", desc = "Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone."},
+	workshop = {name = "Workshop", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 30, wire = 10, gear = 6}, tech = "blade2", also = ["windtraps", "shield", "hooks", "blade3"], prompt = "Work at the bench", desc = "Make your own gear here. Raiders leave it alone."},
 	airfield = {name = "Airfield", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 120, steel = 40, motor = 4}, tech = "thopter", also = ["behemoth", "leviathan"], prompt = "Open the airfield", desc = "Buy ornithopters and giants here. Ornithopters land on the deck and the airlifter stands beside it."},
 	belt1 = {name = "Conveyor", cat = "Logistics", size = 1, hp = 40, power = 0, kind = "belt", speed = 0.2, cost = {plate = 1}, desc = "120 items a minute."},
 	belt2 = {name = "Fast conveyor", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "belt", speed = 0.5, cost = {plate = 1, gear = 1}, tech = "fast_belts", desc = "300 items a minute."},
@@ -178,7 +179,7 @@ const TECHS := {
 	fast_belts = {name = "Fast conveyors", level = 3, cost = 6500, items = {gear = 80}, desc = "300 items a minute."},
 	sorting = {name = "Sorters and tunnels", level = 3, cost = 4500, items = {gear = 60, plate = 100}, desc = "Untangle the spaghetti."},
 	turrets = {name = "Dart turrets", level = 3, cost = 5000, items = {gear = 50, wire = 60}, desc = "The houses are coming."},
-	blade2 = {name = "Tempered blade", level = 2, cost = 3500, items = {plate = 80}, desc = "+50 % sword damage."},
+	blade2 = {name = "Tempered blade", level = 2, cost = 3500, items = {plate = 80}, desc = "+50 % sword damage. Each of you makes one at a workshop."},
 	glasswork = {name = "Glasswork", level = 3, cost = 4000, items = {plate = 100}, desc = "Silica pumps and glass."},
 	windtraps = {name = "Wind traps", level = 3, cost = 4500, items = {plate = 80, wire = 60}, desc = "Pull water from the air."},
 	silos = {name = "Storage silos", level = 2, cost = 3000, items = {plate = 120}, desc = ""},
@@ -204,7 +205,7 @@ const TECHS := {
 	harpoons = {name = "Harpoon batteries", level = 8, cost = 110000, items = {frame = 40, motor = 80}, desc = "Fight back against rogue worms."},
 	shrines = {name = "Pilgrim shrines", level = 9, cost = 180000, items = {glass = 1000, canned = 800}, desc = "Faith makes machines run faster. Do not ask how."},
 	express_belts = {name = "Express conveyors", level = 9, cost = 230000, items = {motor = 300, steel = 800}, desc = "600 items a minute."},
-	blade3 = {name = "Toothblade", level = 9, cost = 150000, items = {steel = 400, bile = 300}, desc = "A sword made of worm. Double damage."},
+	blade3 = {name = "Toothblade", level = 9, cost = 150000, items = {steel = 400, bile = 300}, desc = "A sword made of worm. Double damage. Made at a workshop."},
 	worm_teeth = {name = "Worm dentistry", level = 9, cost = 270000, items = {bile = 600, frame = 100}, desc = "Harvest teeth from penned worms. Gently."},
 	logic = {name = "Logic cores", level = 10, cost = 270000, items = {circuit = 1500, motor = 400}, desc = "A machine that thinks. Tell no one."},
 	harvester3 = {name = "Harvester Mk3", level = 10, cost = 380000, items = {frame = 300, core = 40}, desc = "Twice the digging rate of Mk2. Enormous hoppers."},
@@ -217,6 +218,18 @@ const TECHS := {
 }
 
 const HARVESTER_COST := {plate = 35, gear = 20}
+## Personal gear. Research shows how, then everyone makes their own at a workshop, once. It is never lost and never wears out.
+const GEAR := {
+	blade2 = {name = "Tempered blade", tech = "blade2", cost = {plate = 20, gear = 5}, say = "Your sword does 50 % more damage", sword = 1.5},
+	bag = {name = "Water bag", tech = "windtraps", cost = {glass = 10, wire = 10}, say = "Your water lasts half as long again", water = 1.5},
+	shield = {name = "Body shield", tech = "shield", cost = {circuit = 10, glass = 10}, say = "Stops fast blows and shots. {shield} turns it on. Worms hear it"},
+	hooks = {name = "Worm hooks", tech = "hooks", cost = {steel = 10, gear = 5}, say = "Climb a sandworm while it circles"},
+	blade3 = {name = "Toothblade", tech = "blade3", cost = {steel = 30, bile = 20}, say = "Your sword does double damage", sword = 2.0},
+}
+static func sword(has: Callable) -> float:
+	var r := 1.0
+	for k in GEAR: if GEAR[k].has("sword") and has.call(k): r = maxf(r, GEAR[k].sword)
+	return r
 const THOPTER := {cost = {motor = 6, frame = 2}, price = 4000.0, most = 8, hp = 200.0}
 const SOLD_AT := {harvester = "garage", thopter = "airfield", behemoth = "airfield", leviathan = "airfield"}   ## which station sells it
 const HARVESTER_PRICE := 200.0
@@ -370,7 +383,7 @@ const OBJECTIVES := [
 	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks a refinery once your stores are full of it.", goal = 50, mark = "", pick = "steelwork"},
 	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand. Give each product its own line and join them at the assembler.", goal = 40, mark = "", pick = "electronics"},
 	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Harvesters then work without you, but they do not run from worms.", goal = 1, mark = "harvester", pick = "autopilot"},
-	{id = "ride", text = "Research worm hooks, call a worm and ride it", why = "Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
+	{id = "ride", text = "Make worm hooks at a workshop, call a worm and ride it", why = "Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
 	{id = "messiah", text = "Take as much spice as this planet held when you landed", why = "", goal = 1, mark = ""},
 ]
 ## The rank a step needs first: that of the research it is about, or its own.
@@ -412,7 +425,7 @@ static func tech_cost(id: String, crew: int) -> float: return float(TECHS[id].co
 static func knows(d: Dictionary, techs: Variant) -> bool: return not d.has("tech") or techs.has(d.tech) or d.get("also", []).any(func(t): return techs.has(t))
 static func build_cost(type: String, gifts: Dictionary) -> Dictionary: return {} if gifts.has(type) else BUILDINGS[type].cost
 ## Where research, vehicles and gear come from. An old hub does the work of the first two.
-const HUB_DOES := ["study", "garage", "airfield"]
+const HUB_DOES := ["study", "garage", "airfield", "workshop"]
 static func charter_cost(e: int, crew: int) -> float: return float(ERGS[e].charter) * float(CREWS[crew].cost)
 static func tech_items(id: String, crew: int) -> Dictionary:
 	var r := {}; var m := lerpf(1.0, float(CREWS[crew].cost), 0.6)

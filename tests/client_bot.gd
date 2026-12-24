@@ -293,7 +293,7 @@ func pilot() -> bool:
 	await field(); Net.send(big); ok = step("bought", await until(func(): return s.giant(big) != null and not _big().is_empty(), 3.0)) and ok; var g := s.giant(big); if g == null: return false
 	ok = step("the airlifter parks", await until(func(): return s.crane() != null and s.crane().state == "idle", 60.0)) and ok; var e := s.crane(); await wait(1.0); var v: Dictionary = w.ents.view.get(e.id, {}); if v.is_empty(): return step("the client sees it", false)
 	ok = step("stands %.0f m from the giant, seen %.1f m above the ground" % [e.pos.distance_to(g.pos), v.node.position.y - w.terrain.height(e.pos.x, e.pos.y)], v.node.visible and absf(v.node.position.y - w.terrain.height(e.pos.x, e.pos.y) - Data.AIRLIFTER.perch) < 0.5) and ok
-	await walk(e.pos + (p.p2() - e.pos).normalized() * 13.0, 2.0); await tap(KEY_E); ok = step("climbs in", await until(func(): return p.vehicle == e.id, 3.0)) and ok; if p.vehicle != e.id: return false
+	await walk(e.pos + (p.p2() - e.pos).normalized() * 7.0, 2.0); await tap(KEY_E); ok = step("climbs in", await until(func(): return p.vehicle == e.id, 3.0)) and ok; if p.vehicle != e.id: return false
 	ok = step("over the giant", await fly_to(g.pos, 14.0, 9.0)) and ok; ok = step("prompt: %s" % w.hud._lift_hint(v).get_slice("     ", 3), "hook" in w.hud._lift_hint(v)) and ok
 	await tap(KEY_E); ok = step("hooks on", await until(func(): return g.lift > 0.0 and v.dock >= 1.0, 8.0)) and ok; await wait(0.5); var field: Vector2 = SpiceField.center(s.spice.seek(g.pos, [])); var most := 0.0
 	var gv := _big(); var hang := func() -> float: return gv.node.position.distance_to(v.node.position - v.node.basis.orthonormalized().y * Data.AIRLIFTER.high)
@@ -320,7 +320,7 @@ func _aboard() -> Dictionary:
 func wing_pilot() -> bool:
 	var s := Net.sim; var p := w.player; var ok := await until(func(): return s.players.size() >= 2, 60.0); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.level = 14; s.techs[big] = true; s.credits = 1e6; ok = step("pitch the shack", await place("shack", Vector2i(-2, -2))) and ok
 	for k in Data.GIANTS[big].cost: s.storage[k] = 100
-	Net.send(big); ok = step("bought and parked", await until(func(): return s.giant(big) != null and s.crane() != null and s.crane().state == "idle" and s.giant(big).lift <= 0.0, 90.0)) and ok; var g := s.giant(big); var e := s.crane(); g.quiet = 1e9; await wait(1.0); await walk(e.pos + (p.p2() - e.pos).normalized() * 13.0, 2.0); await tap(KEY_E); ok = step("pilot in", await until(func(): return p.vehicle == e.id, 3.0)) and ok; if p.vehicle != e.id: return false
+	await field(); Net.send(big); ok = step("bought and parked", await until(func(): return s.giant(big) != null and s.crane() != null and s.crane().state == "idle" and s.giant(big).lift <= 0.0, 90.0)) and ok; var g := s.giant(big); var e := s.crane(); g.quiet = 1e9; await wait(1.0); await walk(e.pos + (p.p2() - e.pos).normalized() * 7.0, 2.0); await tap(KEY_E); ok = step("pilot in", await until(func(): return p.vehicle == e.id, 3.0)) and ok; if p.vehicle != e.id: return false
 	ok = step("the other one is at the wheel", await until(func(): return g.driver != 0 and g.driver != 1, 60.0)) and ok; var who := g.driver
 	ok = step("over the giant", await fly_to(g.pos, 14.0, 9.0)) and ok; await tap(KEY_E); ok = step("hooked", await until(func(): return g.lift > 0.0, 8.0)) and ok; await wait(0.5); var field: Vector2 = SpiceField.center(s.spice.seek(g.pos, []))
 	ok = step("over the spice", await fly_to(field, 25.0, 8.0, 120.0)) and ok; ok = step("still at the wheel", g.driver == who) and ok; ok = step("down", await fly_to(p.vpos, 0.0, 9.0, 40.0)) and ok; await tap(KEY_E); ok = step("set down", await until(func(): return g.lift == 0.0 and e.hopper == 0.0, 3.0)) and ok; var from := g.pos
@@ -412,7 +412,7 @@ func status() -> bool:
 	var f := s.spawn("thopter", Vector2(20, 20)); f.maxhp = 100.0; f.hp = 100.0; await until(func(): return w.ents.view.has(f.id), 5.0); await put_at(Vector2(22, 22)); p.enter(f.id, f.pos, 0.0); Net.send("enter", [f.id]); await says("In an ornithopter at home")
 	key(KEY_SPACE, true); await says("Flying over home"); key(KEY_SPACE, false); p.enter(0, p.vpos, p.vyaw); Net.send("exit", [p.vpos, p.vy, p.vyaw]); await wait(0.5)
 	# worms
-	s.techs.thumpers = true; s.techs.hooks = true; await put_at(deep); s.storage.plate = 500; s.storage.gear = 500; await wait(0.5); await tap(KEY_H); await wait(1.5); p.pitch = -0.5; for b: Factory.B in s.fac.machines: if b.kind == "thumper": Net.send("thump", [b.id])
+	s.techs.thumpers = true; s.techs.hooks = true; s.gear["*"] = ["hooks"]; await put_at(deep); s.storage.plate = 500; s.storage.gear = 500; await wait(0.5); await tap(KEY_H); await wait(1.5); p.pitch = -0.5; for b: Factory.B in s.fac.machines: if b.kind == "thumper": Net.send("thump", [b.id])
 	await says("Calling a worm in .*"); worm = s.spawn_worm(deep, false, true); worm.pos = deep + Vector2(20, 0); worm.state = "circle"; worm.t = 0.0; await says("Waiting to climb a sandworm in .*"); p.ride(worm.id); Net.send("mount", [worm.id]); await says("Riding a sandworm in .*")
 	p.ride(0); Net.send("dismount"); await wait(0.5); s.ents.erase(worm.id); s.players[1].hp = 100.0; await wait(1.0)
 	# raids

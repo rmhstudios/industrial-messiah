@@ -6,6 +6,7 @@ func ok(c: bool, what: String) -> void:
 func sim() -> Sim:
 	var s := Sim.new(5); s.old_hub(); s.storage = {}; for k in Data.ITEMS: s.storage[k] = 1000
 	for t in Data.TECHS: s.techs[t] = true
+	s.gear["*"] = Data.GEAR.keys()
 	return s
 func run(s: Sim, sec: float) -> void: for i in int(sec / Data.TICK): s.tick()
 func _init() -> void:
@@ -135,7 +136,7 @@ func test_worm() -> void:
 	var r := sim(); var p := r.join(1, "A"); var w := r.spawn_worm(Data.erg_center(0)); w.state = "circle"; w.t = 0.0; w.pos = Data.erg_center(0); p.pos = r.terrain.at(w.pos); r.request(1, "mount", []); ok(p.worm == w.id, "ride"); var a := w.pos; run(r, 5); ok(w.pos.distance_to(a) > 25, "worm carries rider")
 
 func test_thirst() -> void:
-	var s := sim(); var p := s.join(1, "A"); var said := []; s.emit = func(m, d, _p = 0): if m == "toast": said.append(d[0])
+	var s := sim(); s.gear = {}; var p := s.join(1, "A"); var said := []; s.emit = func(m, d, _p = 0): if m == "toast": said.append(d[0])
 	var out := Data.erg_center(0); s.clock = 0.5; s.storm_t = 1e9; s.raid_t = 1e9; p.pos = s.terrain.at(out); p.shade = false; ok(not s.shaded(p.pos), "noon has no shade on open sand")
 	run(s, 10); ok(absf(p.water - 98.0) < 0.3, "standing in the sun: %.1f" % p.water); p.run = true; p.moving = true; run(s, 10); ok(absf(p.water - 95.0) < 0.4, "running costs more: %.1f" % p.water); p.run = false; p.moving = false
 	s.clock = 0.0; run(s, 2); var was := p.water; run(s, 10); ok(p.water == was, "nights are free"); s.clock = 0.5; run(s, 2); p.vehicle = 99; was = p.water; run(s, 5); ok(p.water == was, "so are vehicles"); p.vehicle = 0
@@ -191,7 +192,7 @@ func test_thumper() -> void:
 	ok(came == tried, "%d of %d thumpers brought a worm in 3 minutes" % [came, tried])
 
 func test_combat() -> void:
-	var s := sim(); var p := s.join(1, "A"); p.pos = Vector3(30, 5, 0); s.techs.erase("blade3"); s.techs.erase("blade2")
+	var s := sim(); var p := s.join(1, "A"); p.pos = Vector3(30, 5, 0); s.gear = {}
 	var e := s.spawn("enemy", Vector2(30, -2), "duelist"); e.maxhp = 85; e.hp = 85; e.cd = 99
 	s.request(1, "attack", [false, 0.0]); ok(e.hp == 85, "shield stops fast blade"); p.cd = 0; s.request(1, "attack", [true, 0.0]); ok(e.hp < 85, "slow blade cuts through")
 	p.block = true; p.block_t = 0.1; p.yaw = 0.0; s.hurt_player(p, 20, Vector2(30, -2)); ok(p.hp == 100, "parry"); p.block_t = 1.0; s.hurt_player(p, 20, Vector2(30, -2)); ok(p.hp == 95, "block %.0f" % p.hp)
@@ -598,3 +599,19 @@ func test_airfield() -> void:
 	var up := s.crane(); ok(up != null and up.state == "idle", "the airlifter is there"); if up: note_("airlifter %.0f m from the airfield" % up.pos.distance_to(b.center())); ok(s._lands(up.pos, -up.yaw, Data.AIRLIFTER, true, up), "and stands clear of buildings")
 	var o := old_world(); ok(o.gifts.has("airfield"), "a world that already flies gets its first airfield free")
 func note_(t: String) -> void: print("    ", t)
+## Gear is made by hand, once, by everyone for themselves.
+func test_workshop() -> void:
+	var s := base_sim(); var a: Sim.P = s.players[1]; var b := s.join(2, "Bo"); var said := []; s.emit = func(m, d, _t = 0): if m == "toast": said.append(d[0])
+	for k in Data.GEAR: ok(Data.TECHS.has(Data.GEAR[k].tech) and ResourceLoader.exists("res://assets/icons/gear_%s.png" % k), k + " has a technology and a picture"); for i in Data.GEAR[k].cost: ok(Data.ITEMS.has(i), "%s needs %s" % [k, i])
+	ok(not s.has_tech(Data.BUILDINGS.workshop), "nothing to make yet"); s.request(1, "research", ["blade2"]); ok(not s.techs.has("blade2"), "needs the station"); s.techs.windtraps = true; ok(s.has_tech(Data.BUILDINGS.workshop), "any plan for gear opens it"); s.techs.blade2 = true; s.techs.shield = true; s.techs.hooks = true
+	s.request(1, "craft", ["blade2"]); ok(s.gear.is_empty() and "workshop" in said[-1], "nowhere to make it: %s" % said[-1]); s.request(1, "shield", [true]); ok(not a.shield and "Make a body shield" in said[-1], "a plan is not a shield")
+	s.request(1, "build", ["workshop", Vector2i(4, -2), 1]); a.pos = s.terrain.at(Vector2(10, 6)); var had: int = s.storage.plate; s.request(1, "craft", ["blade2"]); ok(s.has_gear(a, "blade2") and not s.has_gear(b, "blade2") and s.storage.plate == had - 20, "one blade for one person"); s.request(1, "craft", ["blade2"]); ok(s.storage.plate == had - 20, "never twice")
+	s.request(1, "craft", ["blade3"]); ok(not s.has_gear(a, "blade3"), "not what nobody knows"); s.request(1, "craft", ["nonsense"]); s.request(1, "craft", ["shield"]); s.request(1, "shield", [true]); ok(a.shield, "now the shield works"); s.storage.steel = 0; s.request(1, "craft", ["hooks"]); ok(not s.has_gear(a, "hooks"), "no material, no hooks"); s.storage.steel = 100
+	ok(Data.sword(func(k): return s.has_gear(a, k)) == 1.5 and Data.sword(func(k): return s.has_gear(b, k)) == 1.0, "the blade counts for its owner"); var w := s.spawn_worm(Vector2(300, 0)); w.state = "circle"; w.t = 0.0; w.pos = a.p2(); s.request(1, "mount", []); ok(a.worm == 0, "no ride without hooks"); s.request(1, "craft", ["hooks"]); s.request(1, "mount", []); ok(a.worm == w.id, "and one with them")
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); t.join(7, "Ada"); t.join(8, "Bo"); ok(t.has_gear(t.players[7], "shield") and not t.has_gear(t.players[8], "shield"), "saved by name"); t.hurt_player(t.players[7], 1e9, Vector2.ZERO); ok(t.has_gear(t.players[7], "shield"), "not lost in death")
+	# water bag
+	var out := Data.erg_center(0); s = base_sim(); s.join(2, "Bo"); s.clock = 0.5; s.gear = {Bo = ["bag"]}; for q: Sim.P in s.players.values(): q.pos = s.terrain.at(out); q.shade = false
+	run(s, 30); ok(absf((100.0 - s.players[1].water) / (100.0 - s.players[2].water) - 1.5) < 0.05, "a bag makes water last half as long again: %.1f, %.1f" % [s.players[1].water, s.players[2].water])
+	# whoever had it before there were workshops keeps it, and so does everyone who joins that world
+	var o := old_world(); var ada := o.join(1, "Ada"); var neu := o.join(2, "Somebody new"); for k in ["blade2", "shield", "hooks"]: ok(o.has_gear(ada, k) and o.has_gear(neu, k), "old world keeps " + k)
+	ok(not o.has_gear(ada, "bag") and not o.has_gear(ada, "blade3") and o.gifts.has("workshop"), "only the new things have to be made, and the first bench is free"); var p := Sim.from_save(bytes_to_var(var_to_bytes(o.to_save()))); p.join(1, "Ada"); ok(p.has_gear(p.players[1], "hooks"), "still so after the next save")

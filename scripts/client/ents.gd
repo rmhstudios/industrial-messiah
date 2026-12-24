@@ -81,8 +81,8 @@ func crowd(ps: Array) -> void:
 
 ## Your sword, judged by what you see. Shows the result and returns the ids for the host.
 func cut(heavy: bool, yaw: float) -> Array:
-	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []; var techs: Array = w.st.techs
-	var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * (2.0 if techs.has("blade3") else (1.5 if techs.has("blade2") else 1.0))
+	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []
+	var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear)
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var far := d.length()
 		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)

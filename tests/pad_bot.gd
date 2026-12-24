@@ -116,20 +116,22 @@ func windows() -> void:
 ## A station by the controller alone: walk up, X, the highlight is on something useful, A buys, B closes.
 func stations() -> void:
 	var s := Net.sim; var hud = w.hud; s.techs.harvester = true; s.credits = 1e7; for k in Data.HARVESTER_COST: s.storage[k] = 900
-	for type in ["study", "garage"]:
+	s.techs.blade2 = true; s.techs.thopter = true; s.gear = {}
+	for type in ["study", "garage", "workshop", "airfield"]:
 		var b := raise(type); if b == null: check("place for " + type, false); continue
 		var f := Vector2(Factory.DIRS[b.rot]); w.player.p2(); w.player.pos = w.terrain.at(b.center() + f * (b.size + 2.5)); w.player.yaw = atan2(f.x, f.y); w.player.pitch = -0.1; await wait(0.9)
 		var saw := "%s, on the client %s, at %s, station %s %s" % [w.player.target.get("text", "nothing"), w.fac.at(b.pos) != null, w.player.p2(), b.center(), b.rot]
 		await press("x"); await wait(0.4); if hud.win == null: check("sees " + saw, false)
 		check("X opens the %s: %s" % [type, hud.tab], hud.win != null and hud.tab == {study = "research"}.get(type, type) and Pad.at != null)
 		if type == "garage": var n := s.count_ents("harvester"); await offer(); await press("a"); await wait(0.6); check("A buys a harvester", s.count_ents("harvester") == n + 1)
+		if type == "workshop": await offer("Make"); await press("a"); await wait(0.6); check("A makes a blade", w.has_gear("blade2")); check("highlight stays in the rebuilt window", Pad.at != null and Pad.root().is_ancestor_of(Pad.at))
 		await press("b"); await wait(0.2); check("B closes the " + type, hud.win == null)
-## Moves until the highlight is on Buy.
-func offer() -> void:
+## Moves until the highlight is on that button.
+func offer(what := "Buy") -> void:
 	for i in 14:
-		if words(Pad.at) == "Buy" and not Pad.at.disabled: return
+		if words(Pad.at) == what and not Pad.at.disabled: return
 		await press("right" if i % 3 == 2 else "down")
-	check("reaches Buy: %s" % words(Pad.at), false)
+	check("reaches %s: %s" % [what, words(Pad.at)], false)
 func raise(type: String) -> Factory.B:
 	var s := Net.sim; var n: int = Data.BUILDINGS[type].size
 	for i in 900:
@@ -137,7 +139,7 @@ func raise(type: String) -> Factory.B:
 	return null
 
 func vehicles() -> void:
-	var p := w.player; var s := Net.sim; s.techs.harvester = true; s.techs.hooks = true; s.techs.autopilot = true; var c := Data.erg_center(0); p.pos = w.terrain.at(c); p.weapon = 0; var h := s.spawn("harvester", c + Vector2(7, 0)); await wait(0.6); await press("x"); await wait(0.4); check("X climbs into the harvester", p.vehicle == h.id)
+	var p := w.player; var s := Net.sim; s.techs.harvester = true; s.techs.hooks = true; s.gear["*"] = ["hooks"]; s.techs.autopilot = true; var c := Data.erg_center(0); p.pos = w.terrain.at(c); p.weapon = 0; var h := s.spawn("harvester", c + Vector2(7, 0)); await wait(0.6); await press("x"); await wait(0.4); check("X climbs into the harvester", p.vehicle == h.id)
 	var a := h.pos; axis("ly", -1.0); await wait(3.0); axis("ly", 0.0); check("stick drives: %.0f m" % a.distance_to(h.pos), a.distance_to(h.pos) > 10.0); await wait(1.5); a = h.pos; ev("rt", true); axis("lx", 0.6); var yw := p.vyaw; await wait(3.0); ev("rt", false); axis("lx", 0.0); check("trigger drives, stick steers", a.distance_to(h.pos) > 8.0 and p.vyaw < yw); a = h.pos; await wait(1.5); a = h.pos; ev("lt", true); await wait(2.0); ev("lt", false); check("other trigger backs up", a.distance_to(h.pos) > 3.0)
 	await press("a"); check("A lowers the drum", p.dig); await press("a"); check("and lifts it", not p.dig); await press("y"); check("Y: autopilot", await until(func(): return h.auto, 2.0)); await wait(0.3); if p.vehicle: await press("x")
 	await wait(0.4); check("out again", p.vehicle == 0)

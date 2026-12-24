@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Shows everything once behind a cover before play starts, so that no model is loaded and no shader is compiled at the
 ## moment it first appears. Leaves by itself.
 
-const FRAMES := 24; const TABS := ["build", "research", "market", "map", "stores", "deeds", "garage", "airfield"]
+const FRAMES := 24; const TABS := ["build", "research", "market", "map", "stores", "deeds", "garage", "airfield", "workshop"]
 var w: World; var cover := ColorRect.new(); var stand := Node3D.new(); var n := 0
 
 func _ready() -> void:

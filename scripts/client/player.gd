@@ -161,7 +161,7 @@ func _use() -> void:
 		if vy - w.terrain.height(vpos.x, vpos.y) > 2.0: return   # it is a long way down
 	if vehicle: Net.send("exit", [vpos, vy, vyaw]); enter(0, vpos, vyaw); return
 	if worm: Net.send("dismount"); ride(0); return
-	if target.get("use", "") in ["deposit", "hub", "panel", "thump", "tow"]: gesture(Figures.USE)
+	if target.get("use", "") in ["deposit", "hub", "panel", "station", "thump", "tow"]: gesture(Figures.USE)
 	match target.get("use", ""):
 		"enter": var e: Dictionary = w.ents.view[target.id]; enter(e.id, e.pos, e.yaw); Net.send("enter", [e.id])
 		"mount": var id: int = target.id; ride(id); Net.send("mount", [id])
@@ -169,6 +169,7 @@ func _use() -> void:
 		"hub": w.hud.open("market")
 		"panel": w.hud.open_machine(target.b)
 		"stores": w.hud.open("stores")
+		"station": w.hud.open_station(target.b)
 		"bed": Net.send("bed", [target.b.id])
 		"mend": Net.send("mend"); kneel_t = 0.9
 		"tow": Net.send("tow", [target.id])
@@ -365,7 +366,7 @@ func _aim() -> void:
 	if vehicle or worm: return
 	var best := 9.0
 	for e in w.ents.view.values():
-		if e.kind in ["harvester", "thopter", "airlifter"] and e.driver == 0 and e.state not in ["away", "home"] or e.kind == "harvester" and e.driver == 0:
+		if e.kind in ["harvester", "thopter", "airlifter"] and e.driver == 0 and e.state not in ["away", "home", "out"] or e.kind == "harvester" and e.driver == 0 and e.state != "out":
 			var q: float = w.ents.gap(e, p2())
 			if q < 5.0 and q < best: best = q; target = {use = "enter", id = e.id, text = "Fly ornithopter" if e.kind == "thopter" else "Fly the airlifter" if e.kind == "airlifter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")}
 		elif e.kind == "wreck" and e.pos.distance_to(p2()) < 9.0 and e.pos.distance_to(p2()) - 4.0 < best:
@@ -384,6 +385,7 @@ func _aim() -> void:
 			elif b.kind == "thumper": target.use = "thump"; target.text = "Wind up drumstake"
 			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
 			elif b.kind == "bed": target.use = "bed"; target.text = "Make this bunk yours"
+			elif b.kind == "station" and Factory.gap(b, p2()) < Factory.use(b): target.use = "station"; target.text = b.def.prompt
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
 	var home: Factory.B = w.fac.store_near(p2()) if not removing and (b == null or b.def.has("reach")) else null
 	if home: target = {use = "deposit", text = "Unload pack"} if w.pack_load() > 0 else ({use = "hub" if home.type == "hub" else "stores", text = "Open the market" if home.type == "hub" else "Open the stores"} if b or home.center().distance_to(p2()) < 6.0 else {})
@@ -453,7 +455,7 @@ func _ghost() -> void:
 		if Data.BUILDINGS[build].kind in Factory.LOGISTICS and build != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
 		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
-	if why == "": why = w.cant_afford(Data.BUILDINGS[build].cost, path.size())
+	if why == "": why = w.cant_afford(Data.build_cost(build, w.st.gifts), path.size())
 	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
 	for i in _ghosts.size():
 		var g: Node3D = _ghosts[i]; g.visible = i < path.size(); if not g.visible: continue

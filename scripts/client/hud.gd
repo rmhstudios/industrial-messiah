@@ -98,7 +98,9 @@ var _done_t := 0.0
 ## Keeps the last two words together.
 func _tight(t: String) -> String: var i := t.rfind(" "); return t if i < 0 else t.left(i) + "\u00a0" + t.substr(i + 1)
 ## What the marker points at: [place, what it is called], or nothing.
-func goal() -> Array: var o: int = w.obj[0]; return [] if not Settings.v.guide or o >= Data.OBJECTIVES.size() or _done_t > 0.0 else _where(Data.OBJECTIVES[o].mark if _lack(o) <= 0.0 else ("harvester" if w.st.techs.has("harvester") and not w.player.vehicle else "spice"))
+func goal() -> Array:
+	if way != "": if off(way) > 0.0: return _where(way)
+	way = ""; var o: int = w.obj[0]; return [] if not Settings.v.guide or o >= Data.OBJECTIVES.size() or _done_t > 0.0 else _where(Data.OBJECTIVES[o].mark if _lack(o) <= 0.0 else ("harvester" if w.st.techs.has("harvester") and not w.player.vehicle else "spice"))
 ## Spice still missing for the rank this step needs.
 func _lack(o: int) -> float: var r := Data.step_rank(o); return 0.0 if w.st.level >= r else maxf(1.0, Data.PROPHECIES[r].pct * w.st.reserve - w.st.ext)
 func _where(m: String) -> Array:
@@ -109,8 +111,11 @@ func _where(m: String) -> Array:
 		"ore_fe", "ore_cu":
 			n = Data.ITEMS[m].name
 			for v in w.terrain.ores: if v.item == m and v.pos.length() < at.length(): at = v.pos
+		"study", "garage": var b: Factory.B = w.fac.station(m, p); if b: at = b.center(); n = Data.BUILDINGS[m].name
 		"miner", "smelter", "pad", "port": for b: Factory.B in w.fac.machines: if b.type == m and b.center().distance_to(p) < at.distance_to(p): at = b.center(); n = b.def.name
-		"harvester": for e in w.ents.view.values(): if e.kind == "harvester" and e.pos.distance_to(p) < at.distance_to(p) and e.id != w.player.vehicle: at = e.pos; n = "Harvester"
+		"harvester":
+			for e in w.ents.view.values(): if e.kind == "harvester" and e.pos.distance_to(p) < at.distance_to(p) and e.id != w.player.vehicle: at = e.pos; n = "Harvester"
+			if n == "": return _where("garage")
 		"wreck":
 			for e in w.ents.view.values(): if e.kind == "wreck" and e.pos.distance_to(p) < at.distance_to(p): at = e.pos; n = "Lost harvester"
 			if w.ents.view.values().any(func(e): return e.kind == "wreck" and e.hopper) and w.fac.home(): return _where("hub")
@@ -198,9 +203,9 @@ func _draw_overlay() -> void:
 ## The next step's place: a mark over it, or at the edge of the picture when you look elsewhere.
 func _draw_goal(c: Vector2) -> void:
 	var g := goal(); if g.is_empty() or win != null or w.player.dead: return
-	var p := w.player; var cam := p.cam; var d: float = (g[0] as Vector2).distance_to(p.p2()); var way := _where(Data.OBJECTIVES[w.obj[0]].get("to", ""))
-	if way:   # dots that run from one to the other, the way the goods will
-		var a: Vector2 = g[0]; var b2: Vector2 = way[0]; var n := int(clampf(a.distance_to(b2) / 2.2, 3, 40)); var k0 := fmod(Time.get_ticks_msec() * 0.0016, 1.0)
+	var p := w.player; var cam := p.cam; var d: float = (g[0] as Vector2).distance_to(p.p2()); var to := _where(Data.OBJECTIVES[w.obj[0]].get("to", "")) if way == "" else []
+	if to:   # dots that run from one to the other, the way the goods will
+		var a: Vector2 = g[0]; var b2: Vector2 = to[0]; var n := int(clampf(a.distance_to(b2) / 2.2, 3, 40)); var k0 := fmod(Time.get_ticks_msec() * 0.0016, 1.0)
 		for i in n: var k := (i + k0) / n; var g3 := w.terrain.at(a.lerp(b2, k)) + Vector3.UP * 1.1; if not cam.is_position_behind(g3): overlay.draw_circle(cam.unproject_position(g3), clampf(90.0 / g3.distance_to(cam.global_position), 1.5, 5.0), Color(UI.SPICE, 0.9 * sin(k * PI)), true, -1, true)
 	if d < 5.0: return
 	var at := w.terrain.at(g[0]) + Vector3.UP * clampf(d * 0.04, 2.6, 9.0); var back := cam.is_position_behind(at); var q := cam.unproject_position(at); var room := Rect2(Vector2(70, 230), overlay.size - Vector2(390, 400)); var t := Time.get_ticks_msec() * 0.001
@@ -240,7 +245,7 @@ func on_message(m: String, d: Variant) -> void:
 		"obj": _card_now()
 func toast(t: String, kind := "info") -> void:
 	if kind == "worm" and t.begins_with("WORM") or kind == "raid": Sfx.play("note"); big(t.get_slice(".", 0).get_slice(":", 0), t.get_slice("\"", 1) if kind == "raid" else (t.get_slice(": ", 1) if ": " in t else "Get to rock. Break your step."), UI.SPICE if kind == "worm" else UI.BAD, 3.0); return   # said once, large
-	var g := UI.Glass.new(12, 10, 0.55); var l := UI.wrap(UI.label(t, 14, {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.BONE)), 380); g.add_child(l); toasts.add_child(g); if toasts.get_child_count() > (2 if kind != "chat" else 5): var old := toasts.get_child(0); toasts.remove_child(old); old.queue_free()
+	var g := UI.Glass.new(12, 10, 0.55); var l := UI.wrap(UI.label(Pad.say(t) if kind != "chat" else t, 14, {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.BONE)), 380); g.add_child(l); toasts.add_child(g); if toasts.get_child_count() > (2 if kind != "chat" else 5): var old := toasts.get_child(0); toasts.remove_child(old); old.queue_free()
 	g.modulate.a = 0.0; var a := g.create_tween(); a.tween_property(g, "modulate:a", 1.0, 0.2); a.tween_interval(6.0 if kind != "chat" else 10.0); a.tween_property(g, "modulate:a", 0.0, 0.6); a.tween_callback(g.queue_free); if kind != "info": Sfx.play({good = "good", bad = "bad"}.get(kind, "note"))
 func big(t: String, sub: String, c := UI.BONE, hold := 4.5) -> void:
 	for q in banner.get_children(): q.queue_free()
@@ -342,19 +347,20 @@ func on_build(_t: String) -> void: pass
 
 ## Windows with hundreds of parts take longer than a frame to make. So they are filled a few rows per frame, and the
 ## big ones are kept when closed and shown again if nothing they depend on has changed.
-const KEEP := ["build", "research", "market", "map", "stores", "deeds"]; const FILL_US := 3000
+const KEEP := ["build", "research", "market", "map", "stores", "deeds", "garage"]; const FILL_US := 3000
 var cur := {}; var nxt := {}; var kept := {}; var _making := {}   ## {win, tab, slot, key, live, jobs, scroller, off, y}. nxt: replaces cur once it is full
 func _slot() -> String: return "%s%d" % [tab, {market = market_tab, build = cat}.get(tab, 0)]
 func _key() -> String:
 	var s := w.st; var t: int = s.techs.size()
 	match tab:
-		"build": return "%d%s" % [t, pick()]
+		"build": return "%d%s%s" % [t, pick(), s.gifts.keys()]
 		"research": return "%d,%d%s" % [t, s.level, pick()]
 		"map": return "%s%d" % [s.claims, s.level]
 		"stores": return "%d" % s.cap
+		"garage": return _fleet_key()
 		"deeds": return "%d" % Settings.achievements.size()
 		"market":
-			if market_tab == 1: return "%d,%s" % [t, w.ents.view.values().reduce(func(a, e): return a + (int(e.kind == "harvester") if e.sub == "" else 10000) + 100 * int(e.kind == "thopter"), 0)]
+			if market_tab == 1: return _fleet_key()
 			if market_tab == 2: return "%d%s%s" % [s.level, s.rep, s.contracts.map(func(c): return [c.on, c.item, c.n, c.house])]
 			return "%s%d" % [s.claims, s.level] if market_tab == 3 else ""
 	return ""
@@ -369,6 +375,7 @@ func _rebuild(anim := false) -> void:
 		"map": sz = Vector2(1180, 720); _map(c)
 		"stores": sz = Vector2(860, 600); _stores(c)
 		"deeds": _deeds(c)
+		"garage": sz = Vector2(860, 560); _garage(c)
 		"machine": sz = Vector2(620, 460); _machine(c)
 		"pause": sz = Vector2(420, 530); _pause(c)
 		"invite": sz = Vector2(620, 340); _invite(c)
@@ -416,7 +423,7 @@ func _build(c: Control) -> void:
 		var ok: bool = not d.has("tech") or w.st.techs.has(d.tech); var b := Button.new(); b.custom_minimum_size = Vector2(150, 176); b.focus_mode = Control.FOCUS_NONE; b.disabled = not ok; for q in [["normal", 0.06], ["hover", 0.16], ["pressed", 0.22], ["disabled", 0.025]]: b.add_theme_stylebox_override(q[0], UI.box(Color(UI.SPICE if k == pick() else UI.BONE, q[1] + (0.22 if k == pick() else 0.0)), 14))
 		b.tooltip_text = d.desc; var v := UI.v(4); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; v.offset_top = 8; v.offset_bottom = -8; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); var ic := UI.icon(k, 88); if not ok: ic.modulate = Color(0.3, 0.28, 0.25, 0.7)
 		v.add_child(ic); var n := UI.label(d.name, 13, UI.BONE if ok else UI.DIM, "body", 500); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(n)
-		if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_fill_cost.bind(co, d.cost))
+		if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_fill_cost.bind(co, Data.build_cost(k, w.st.gifts)))
 		else: var l := UI.label(Data.TECHS[d.tech].name, 11, UI.DIM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 		if ok: live.back().call(); b.pressed.connect(func(): close(); w.player.set_build(k))
 		r.add_child(b))
@@ -426,6 +433,7 @@ func _changed(c: Control, now: Array) -> bool: var h := hash(now); var y: bool =
 func _fill_cost(co: Control, cost: Dictionary) -> void:
 	if not _changed(co, cost.keys().map(func(i): return w.st.storage.get(i, 0) >= cost[i])): return
 	for q in co.get_children(): q.queue_free()
+	if cost.is_empty(): co.add_child(UI.label("Free", 12, UI.GOOD))
 	for i in cost: co.add_child(UI.Chip.make(i, 13)); co.add_child(UI.label(str(cost[i]), 12, UI.BONE if w.st.storage.get(i, 0) >= cost[i] else UI.BAD))
 func _fill_tech(holder: Control, b: Button, it: Dictionary, co: float) -> void:
 	if not _changed(holder, it.keys().map(func(i): return w.st.storage.get(i, 0) >= it[i]) + [w.st.credits >= co]): return
@@ -433,7 +441,7 @@ func _fill_tech(holder: Control, b: Button, it: Dictionary, co: float) -> void:
 	holder.add_child(UI.cost(it, w.st.storage, co, w.st.credits)); b.disabled = w.cant_afford(it) != "" or w.st.credits < co
 
 func _research(c: Control) -> void:
-	_head(c, "Research", UI.label("%d of %d known" % [w.st.techs.size(), Data.TECHS.size()], 14, UI.DIM)); var v := UI.v(20); _scroll(c, v, Vector2(988, 520))
+	var hr := UI.h(16); hr.add_child(_place("study")); hr.add_child(UI.label("%d of %d known" % [w.st.techs.size(), Data.TECHS.size()], 14, UI.DIM)); _head(c, "Research", hr); var v := UI.v(20); _scroll(c, v, Vector2(988, 520))
 	_rows(range(1, Data.PROPHECIES.size()), func(lv):
 		var g := UI.grid(3, 12); var n := 0
 		for k in Data.TECHS:
@@ -444,7 +452,7 @@ func _research(c: Control) -> void:
 			q.add_child(UI.gap())
 			if not done:
 				var it := Data.tech_items(k, w.crew); var co := Data.tech_cost(k, w.crew); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", func(): Net.send("research", [k]), true, 12); if open_: row.add_child(b)
-				var f := _fill_tech.bind(holder, b, it, co); f.call(); live.append(f)
+				for f in [_fill_tech.bind(holder, b, it, co), _learner.bind(b, it, co)]: f.call(); live.append(f)
 			g.add_child(p)
 		if n == 0: return
 		var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 13, UI.SPICE if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s spice" % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 12, UI.DIM))
@@ -461,9 +469,7 @@ func _market(c: Control) -> void:
 				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); pr.text = "◎ %.2f" % w.st.price.get(k, Data.ITEMS[k].value); g.queue_redraw(); p.visible = have > 0 or w.st.price.has(k)
 				f.call(); live.append(f); v.add_child(p))
 		1:
-			var techs: Array = s.techs; var hc := 0; var tc := 0; for e in w.ents.view.values(): hc += int(e.kind == "harvester" and e.sub == ""); tc += int(e.kind == "thopter")
-			for q in [["harvester", "Spice harvester", "harvester", Data.HARVESTER_COST, Data.harvester_price(hc, w.crew) * Data.CREWS[w.crew].cost, "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], ["thopter", "Ornithopter", "thopter", {motor = 6, frame = 2}, 4000.0 * Data.CREWS[w.crew].cost, "%d of 8" % tc]] + Data.GIANTS.keys().map(func(k): var d: Dictionary = Data.GIANTS[k]; return [k, d.name, k, d.cost, d.price * Data.CREWS[w.crew].cost, d.say + (". You have it" if w.ents.view.values().any(func(e): return e.sub == k) else "")]):
-				var p := _card(16); var r := UI.h(20); p.add_child(r); r.add_child(UI.icon(q[0], 120)); var t := UI.v(6); r.add_child(t); t.add_child(UI.label(q[1], 20, UI.BONE, "body", 600)); t.add_child(UI.label(q[5], 13, UI.DIM)); t.add_child(UI.cost(q[3], s.storage, q[4], s.credits)); r.add_child(UI.gap()); var b := UI.button("Buy" if techs.has(q[2]) else "Research first", func(): Net.send(q[0]); _rebuild.call_deferred(), true); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.disabled = not techs.has(q[2]) or s.credits < q[4] or w.cant_afford(q[3]) != ""; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = not techs.has(q[2]) or w.st.credits < q[4] or w.cant_afford(q[3]) != "")
+			_fleet(v, ["harvester", "thopter"] + Data.GIANTS.keys())
 		2:
 			if s.contracts.is_empty(): v.add_child(UI.label("No offers. A house sends one every few minutes." if s.level >= 2 else "Houses send contracts once you are a %s." % Data.PROPHECIES[2].title, 15, UI.DIM))
 			for i in s.contracts.size():
@@ -562,3 +568,43 @@ func finale(d: Dictionary) -> void:
 	var made := 0; for k in d.made: made += d.made[k]
 	for l in [UI.label("LISSAN AL-GAIB", 92, UI.BONE, "title", 200, 34), UI.label("As it was written. The desert keeps giving.", 20, UI.DIM, "body", 300), UI.label("%s on the planet     ◎ %s earned     %s goods made     %d raiders buried" % [UI.clock(d.time), UI.short(d.earned), UI.short(made), d.kills], 16)]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 	var r := UI.h(14); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r); r.add_child(UI.button("Keep going", _stay, true, 17)); if Net.sim: r.add_child(UI.button("Start a second planet", func(): var n: int = w.planet + 1; var cr := w.crew; var nm := Net.save_name + " II"; Settings.profile.planets += 1; Settings.unlock("ng_plus"); Net.host({crew = cr, planet = n, name = nm}, Net.online), false, 17))
+
+# ---------------------------------------------------------------- stations: reading is free everywhere, doing needs the place. See Sim._at
+var way := ""   ## the station you asked the way to. The mark in the world leads there until you arrive
+func open_station(b: Factory.B) -> void: open({study = "research"}.get(b.type, b.type))
+## Metres to the closest one: 0 within reach, below 0 if there is none.
+func off(type: String) -> float:
+	var b: Factory.B = w.fac.station(type, w.player.p2()); if b == null: return -1.0
+	var d := Factory.gap(b, w.player.p2()); return 0.0 if d <= Factory.use(b) else d
+## Shows the way there, or puts it in your hand if nobody has built it yet.
+func go_to(type: String) -> void:
+	close(); if off(type) < 0.0: w.player.set_build(type)
+	elif off(type) > 0.0: way = type
+func _off_text(type: String) -> String: var n: String = Data.BUILDINGS[type].name; var d := off(type); return "%s, %d m" % [n, d] if d > 0.0 else "Build a%s %s" % ["n" if n[0] == "A" else "", n.to_lower()]
+## Says where a window's work is done. While you stand there it says nothing, and everybody sees that somebody works at it.
+func _place(type: String) -> Button:
+	var b := UI.button("", go_to.bind(type), true, 13); var last_ := [0]; var tech: String = Data.BUILDINGS[type].get("tech", "")
+	live.append(func():
+		var d := off(type); b.visible = d != 0.0 and (d > 0.0 or tech == "" or w.st.techs.has(tech)); if b.visible: b.text = _off_text(type)
+		if d == 0.0 and win != null and Time.get_ticks_msec() - last_[0] > 2500: last_[0] = Time.get_ticks_msec(); Net.send("use", [w.fac.station(type, w.player.p2()).id]))
+	live.back().call(); return b
+func _learner(b: Button, it: Dictionary, co: float) -> void: b.disabled = off("study") != 0.0 or w.cant_afford(it) != "" or w.st.credits < co
+## What can be bought: the same cards in the market, where they only say where to go, and at the station itself.
+func _fleet(v: Control, kinds: Array) -> void:
+	var cm: float = Data.CREWS[w.crew].cost; var seen := w.ents.view.values(); var hc: int = seen.filter(func(e): return e.kind == "harvester" and e.sub == "").size(); var tc: int = seen.filter(func(e): return e.kind == "thopter").size()
+	for k in kinds:
+		var q: Array = {harvester = ["Spice harvester", Data.HARVESTER_COST, Data.harvester_price(hc, w.crew) * cm, "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], thopter = ["Ornithopter", {motor = 6, frame = 2}, 4000.0 * cm, "%d of 8" % tc]}.get(k, [])
+		if q.is_empty(): var d: Dictionary = Data.GIANTS[k]; q = [d.name, d.cost, d.price * cm, d.say + (". You have it" if seen.any(func(e): return e.sub == k) else "")]
+		var p := _card(16); var r := UI.h(20); p.add_child(r); r.add_child(UI.icon(k, 120)); var t := UI.v(6); r.add_child(t); t.add_child(UI.label(q[0], 20, UI.BONE, "body", 600)); t.add_child(UI.label(q[3], 13, UI.DIM)); t.add_child(UI.cost(q[1], w.st.storage, q[2], w.st.credits)); r.add_child(UI.gap()); v.add_child(p)
+		var at: String = Data.SOLD_AT.get(k, ""); var b := UI.button("", _order.bind(k, at), true); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
+		live.append(func(): var known_: bool = w.st.techs.has(k); var here: bool = at == "" or off(at) == 0.0; b.text = "Research first" if not known_ else ("Buy" if here else _off_text(at)); b.disabled = not known_ or here and (w.st.credits < q[2] or w.cant_afford(q[1]) != "")); live.back().call()
+func _fleet_key() -> String: return "%d,%s" % [w.st.techs.size(), w.ents.view.values().filter(func(e): return e.kind in ["harvester", "thopter"]).map(func(e): return e.id)]
+func _order(k: String, at: String) -> void:
+	if at != "" and off(at) != 0.0: go_to(at); return
+	Net.send(k); _rebuild.call_deferred()
+func _garage(c: Control) -> void:
+	_head(c, "Garage", _place("garage")); var v := UI.v(8); _scroll(c, v, Vector2(808, 420)); _fleet(v, ["harvester"])
+	var mine := w.ents.view.values().filter(func(e): return e.kind == "harvester" and e.sub == "")
+	_rows(mine, func(e):
+		var p := _card(12); var r := UI.h(14); p.add_child(r); var ring := UI.Ring.new(40); ring.color = UI.SPICE; r.add_child(ring); var l := UI.label("", 14); r.add_child(l); r.add_child(UI.gap()); var m := UI.label("", 13, UI.DIM); r.add_child(m); v.add_child(p)
+		live.append(func(): var cap: float = _harv(e).cap; ring.value = e.hopper / cap; ring.text = "%d" % (100.0 * e.hopper / cap); l.text = "Someone drives it" if e.driver else ("On autopilot" if e.auto else "Stands still"); m.text = "%d m away" % e.pos.distance_to(w.player.p2())); live.back().call())

@@ -176,6 +176,7 @@ static func part(cost: Dictionary, f: float) -> Dictionary:
 	return r
 ## What taking it down gives back: its price, less what mending it would cost.
 static func worth(b: B) -> Dictionary:
+	if b.recipe == GIFT: return {}   # it goes back to being a gift, see Sim.gifts
 	var r: Dictionary = b.def.cost.duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
 	var less := part(r, Data.MEND * hurt); for k in r: r[k] -= less[k]
 	return r
@@ -226,6 +227,16 @@ func cap() -> float:
 	var c := 0.0; for k in ["hub", "shack", "rack", "silo"]: c += count.get(k, 0) * Data.BUILDINGS[k].store
 	return maxf(c, Data.BARE_CAP)
 
+const GIFT := "gift"
+## The station of this kind closest to p, or null. An old hub stands in for some of them.
+func station(type: String, p: Vector2) -> B:
+	if count.get(type, 0) + count.get("hub", 0) == 0: return null
+	var best: B = null; var bd := INF
+	for b: B in machines: if b.type == type or b.type == "hub" and type in Data.HUB_DOES: var d := gap(b, p) - use(b); if d < bd: bd = d; best = b
+	return best
+## Metres from the edge of a building.
+static func gap(b: B, p: Vector2) -> float: var h := b.size * Data.TILE * 0.5; return ((p - b.center()).abs() - Vector2(h, h)).max(Vector2.ZERO).length()
+static func use(b: B) -> float: return b.def.get("use", 16.0)
 static func beltlike(b: B) -> bool: return b.kind in LOGISTICS
 
 ## "" if the building may stand here, otherwise the reason shown to the player.
@@ -261,6 +272,9 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		"rock":
 			if c.length() > Data.PLATEAU_R - 12.0: return "Too far from your landing"
 			return _flat(pos, n)
+		"solid":
+			if sand > 0: return "Needs solid rock"
+			if decks == 0 and hi - lo > 0.3 * n: return "Needs flat rock"
 		"sand": if sand < n * n * 0.9: return "Needs open sand"
 	return ""
 

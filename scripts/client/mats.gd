@@ -32,7 +32,7 @@ const WEAR := {
 	skin = [["wear", 0.0]], glow = [["wear", 0.0]], glowblue = [["wear", 0.0]], glass = [["wear", 0.08], ["wear_tint", Color("6b7070")], ["wear_metal", 0.0], ["wear_rough", 0.3]],
 }
 const SAME := {paint2 = "paint", armour_b = "armour_a", pit = "skin", armour2 = "armour", husk = "concrete", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", stone = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", water = "skin", spice = "skin"}
-const ANIM := {"belt1/body": 6, "belt2/body": 6, "belt3/body": 6, "sorter/body": 6, "tunnel/body": 6, "corner_l/body": 7, "corner_r/body": 8, "derrick/drill": 1, "miner/drill": 1, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "thumper/ram": 3, "hub/dish": 5, "repair/arm": 5, "turret/head": 5, "harpoon/head": 5}
+const ANIM := {"belt1/body": 6, "belt2/body": 6, "belt3/body": 6, "sorter/body": 6, "tunnel/body": 6, "corner_l/body": 7, "corner_r/body": 8, "derrick/drill": 1, "miner/drill": 1, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "thumper/ram": 3, "hub/dish": 5, "repair/arm": 5, "turret/head": 5, "harpoon/head": 5, "garage/gate": 9, "study/orrery": 10, "study/sand": 11, "workshop/ram": 12, "workshop/stone": 13, "airfield/sock": 14}
 static var _tex := {}; static var _mat := {}; static var _model := {}
 static var joints: ImageTexture; static var capes: ImageTexture
 

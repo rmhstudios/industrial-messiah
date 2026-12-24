@@ -75,7 +75,7 @@ func _leave(b: Factory.B) -> void:
 	c.ids.pop_back(); c.xf.pop_back(); if i != end and end <= c.cap: _write(c, i, false)
 	for n in c.nodes: n.multimesh.visible_instance_count = mini(end, c.cap)
 ## What the shader knows of a building: does it work, and how fast does its belt run.
-func _state(id: int, on: bool) -> Color: var b: Factory.B = fac.all.get(id); return Color(float(on), float(b.def.speed) if b and Factory.beltlike(b) else 0.0, 0, 0)
+func _state(id: int, on: bool) -> Color: var b: Factory.B = fac.all.get(id); return Color(float(on), float(b.def.speed) if b and Factory.beltlike(b) else 0.0, b.data.get("life", 0.0) if b else 0.0, 0)
 func _write(c: Dictionary, i: int, count: bool) -> void:
 	var on := _state(c.ids[i], active.has(c.ids[i]))
 	for p in c.nodes.size(): var m: MultiMesh = c.nodes[p].multimesh; m.set_instance_transform(i, c.xf[i] * c.parts[p].xf); m.set_instance_custom_data(i, on); if count: m.visible_instance_count = mini(c.ids.size(), c.cap)
@@ -154,8 +154,15 @@ func set_active(ids: PackedInt32Array) -> void:
 	for i in now: if not active.has(i): _act(i, 1.0)
 	for i in active: if not now.has(i): _act(i, 0.0)
 	active = now
+## Stations come to life slowly while somebody uses them, and calm down after. id -> true while that changes.
+var _waking := {}
+func _wake(dt: float) -> void:
+	for id: int in _waking.keys():
+		var b: Factory.B = fac.all.get(id); if b == null: _waking.erase(id); continue
+		var to := float(active.has(id)); b.data.life = move_toward(b.data.get("life", 0.0), to, dt / 1.4); _act(id, to); if b.data.life == to: _waking.erase(id)
 func _act(id: int, v: float) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null or not b.data.has("vi"): return
+	if b.kind == "station" and b.data.get("life", 0.0) != v: _waking[id] = true
 	for n in cells[b.data.vk].nodes: if b.data.vi < n.multimesh.visible_instance_count: n.multimesh.set_instance_custom_data(b.data.vi, _state(id, v > 0.5))
 
 ## Tells the item view where this belt runs.
@@ -171,5 +178,6 @@ func update(dt: float, cam: Vector3) -> void:
 	if not _look_at.is_empty() or not _fresh.is_empty(): _trims(dt)
 	if not dirty.is_empty(): flush()
 	if not young.is_empty(): grow(dt)
+	if not _waking.is_empty(): _wake(dt)
 	_lamps(dt, cam)
 	if belt_view.len() > 0: belt_view.draw(dt, cam, Settings.v.belts, item_rids, ITEM_CAP)

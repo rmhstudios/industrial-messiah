@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.3.6"
+const VERSION := "0.3.7"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -23,7 +23,7 @@ const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 const WATER := {walk = 0.2, run = 0.3, refill = 14.0, low = 25.0, weak = 1.5, weak_hp = 40.0, trap = 9.0}
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0}
+const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2}
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
@@ -97,6 +97,8 @@ const BUILDINGS := {
 	bed = {name = "Bunk", cat = "Base", size = 1, hp = 100, power = 0, kind = "bed", safe = true, indoor = true, cost = {plate = 8}, desc = "You wake here after a fall. Raiders leave it alone."},
 	rack = {name = "Storage rack", cat = "Base", size = 1, hp = 100, power = 0, kind = "rack", store = 300.0, reach = 6.0, safe = true, indoor = true, cost = {plate = 15}, desc = "+300 company storage for every item. Raiders leave it alone."},
 	mast = {name = "Trade mast", cat = "Base", size = 1, hp = 250, power = 0, kind = "mast", cost = {plate = 15}, desc = "Calls buyers and sellers. Without one nobody trades with you."},
+	study = {name = "Research station", cat = "Base", size = 2, hp = 400, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 20, gear = 4}, prompt = "Research", desc = "All research happens here. Raiders leave it alone."},
+	garage = {name = "Garage", cat = "Base", size = 6, hp = 900, power = 0, kind = "station", use = 6.0, safe = true, place = "solid", cost = {plate = 25, gear = 6}, tech = "harvester", prompt = "Open the garage", desc = "Buy harvesters here. They roll out at the gate, so leave room in front. Raiders leave it alone."},
 	belt1 = {name = "Conveyor", cat = "Logistics", size = 1, hp = 40, power = 0, kind = "belt", speed = 0.2, cost = {plate = 1}, desc = "120 items a minute."},
 	belt2 = {name = "Fast conveyor", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "belt", speed = 0.5, cost = {plate = 1, gear = 1}, tech = "fast_belts", desc = "300 items a minute."},
 	belt3 = {name = "Express conveyor", cat = "Logistics", size = 1, hp = 90, power = 0, kind = "belt", speed = 1.0, cost = {steel = 1, motor = 1}, tech = "express_belts", desc = "600 items a minute."},
@@ -106,7 +108,7 @@ const BUILDINGS := {
 	crate = {name = "Buffer crate", cat = "Logistics", size = 2, hp = 200, power = 0, kind = "crate", cap = 400, cost = {plate = 20}, desc = "Holds 400 items."},
 	port = {name = "Storage port", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "port", cost = {plate = 10, gear = 2}, desc = "Puts one chosen item from your stores onto conveyors."},
 	silo = {name = "Storage silo", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
-	pad = {name = "Harvester pad", cat = "Spice", size = 4, hp = 600, power = -5, kind = "pad", cap = 2000, cost = {plate = 40, gear = 8}, tech = "harvester", desc = "Harvesters unload here. Belts carry the spice away."},
+	pad = {name = "Harvester pad", cat = "Spice", size = 4, hp = 600, power = -5, kind = "pad", cap = 2000, cost = {plate = 25, gear = 5}, tech = "harvester", desc = "Harvesters unload here. Belts carry the spice away."},
 	derrick = {name = "Spice derrick", cat = "Spice", size = 2, hp = 300, power = -12, kind = "derrick", rate = 36.0, cost = {steel = 20, gear = 12, motor = 2}, tech = "derricks", place = "spice", desc = "Drains the spice under it, 36 a minute. Hums, and worms can hear it."},
 	dock = {name = "Liftwing dock", cat = "Spice", size = 4, hp = 600, power = -20, kind = "dock", cost = {frame = 10, motor = 12, circuit = 20}, tech = "carryall", desc = "A liftwing snatches up to 3 harvesters away from worms."},
 	miner = {name = "Ore miner", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 12}, place = "ore", desc = "60 ore a minute. Place it on an ore vein."},
@@ -168,7 +170,7 @@ const ERGS := [
 
 ## Research. level = prophecy rank needed, cost in Solars, items from company storage.
 const TECHS := {
-	harvester = {name = "Spice harvester", level = 1, cost = 150, items = {plate = 40, gear = 10}, desc = "Buy one at the market, then build a pad to unload it."},
+	harvester = {name = "Spice harvester", level = 1, cost = 150, items = {plate = 20, gear = 5}, desc = "Build a garage to buy one, then a pad to unload it."},
 	refining = {name = "Refining", level = 2, cost = 1500, items = {plate = 60, wire = 40}, desc = "Refined spice sells for far more than sand with ambitions."},
 	thumpers = {name = "Drumstakes", level = 2, cost = 900, items = {gear = 20}, desc = "Plant one in deep sand to call a worm."},
 	orbital = {name = "Orbital lift", level = 2, cost = 3500, items = {plate = 120, gear = 40}, desc = "Automatic sales."},
@@ -213,7 +215,8 @@ const TECHS := {
 	colossus = {name = "The Colossus", level = 14, cost = 2400000, items = {elixir = 60, frame = 800}, desc = "They asked for a statue. You asked for a bigger one."},
 }
 
-const HARVESTER_COST := {plate = 60, gear = 25}
+const HARVESTER_COST := {plate = 35, gear = 20}
+const SOLD_AT := {harvester = "garage"}   ## which station sells it
 const HARVESTER_PRICE := 200.0
 const HARVESTER_GROWTH := 2.1     ## each extra harvester costs this much more Solars
 const HARVESTER := [{rate = 3.2, cap = 300.0}, {rate = 5.1, cap = 600.0}, {rate = 10.2, cap = 1400.0}]
@@ -350,9 +353,11 @@ const OBJECTIVES := [
 	{id = "port", text = "Place a storage port by your shack and set it to plates with {use}", why = "It sends goods from your stores back out onto conveyors.", goal = 1, mark = "hub", pick = "port"},
 	{id = "gear", text = "Lead the port into an assembler, and the assembler back to your shack", why = "One machine's product is the next one's material. That is a factory.", goal = 10, mark = "port", pick = "assembler"},
 	{id = "room", text = "Build a whole room against your shack", why = "Indoors is shade and shelter. A bunk and storage racks go in there.", goal = 1, mark = "hub", pick = "room"},
+	{id = "study", text = "Build a research station with {build}", why = "You can read about research anywhere, but you learn it here.", goal = 1, mark = "hub", pick = "study"},
 	{id = "power", text = "Build a wind turbine", why = "Short of power, every machine runs slower.", goal = 1, mark = "", pick = "turbine"},
-	{id = "tech_harvester", text = "Research the spice harvester with {research}", why = "", goal = 1, mark = "", pick = "harvester"},
-	{id = "harvester", text = "Buy a harvester with {market}, then drive it with {use}", why = "", goal = 1, mark = "harvester", pick = "harvester"},
+	{id = "tech_harvester", text = "Research the spice harvester at the research station with {use}", why = "", goal = 1, mark = "study", pick = "harvester"},
+	{id = "garage", text = "Build a garage near your shack", why = "Harvesters roll out at its gate. Leave open ground in front of it.", goal = 1, mark = "hub", pick = "garage"},
+	{id = "harvester", text = "Buy a harvester at the garage, then drive it with {use}", why = "", goal = 1, mark = "harvester", pick = "harvester"},
 	{id = "pad", text = "Dig 300 spice with it, and unload on a harvester pad", why = "Machines on open sand call worms. When one comes, drive onto rock.", goal = 300, mark = "pad", pick = "pad"},
 	{id = "wreck", text = "Smoke in the dunes. Hook the lost harvester to yours with {use}, and tow it to your shack", why = "Its old load counts as yours. The drag is loud: worms come sooner.", goal = 1, mark = "wreck"},
 	{id = "refine", text = "Research refining. Lead spice from the pad through a refinery to your shack", why = "3 raw spice sell for 6. The refined spice they make sells for 11.", goal = 50, mark = "pad", pick = "refinery"},
@@ -400,6 +405,10 @@ static func harvester_price(owned: int, crew: int) -> float:
 	return HARVESTER_PRICE * pow(HARVESTER_GROWTH, owned * 10.0 / float(CREWS[crew].fleet))
 
 static func tech_cost(id: String, crew: int) -> float: return float(TECHS[id].cost) * float(CREWS[crew].cost)
+## What a building costs these people. Worlds from before stations get their first ones for nothing, see `Sim.gifts`.
+static func build_cost(type: String, gifts: Dictionary) -> Dictionary: return {} if gifts.has(type) else BUILDINGS[type].cost
+## Where research, vehicles and gear come from. An old hub does the work of the first two.
+const HUB_DOES := ["study", "garage"]
 static func charter_cost(e: int, crew: int) -> float: return float(ERGS[e].charter) * float(CREWS[crew].cost)
 static func tech_items(id: String, crew: int) -> Dictionary:
 	var r := {}; var m := lerpf(1.0, float(CREWS[crew].cost), 0.6)

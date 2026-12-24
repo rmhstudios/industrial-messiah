@@ -132,12 +132,32 @@ func _do_gear(_g: Array) -> void: await put("assembler", Vector2i(-12, -1)); awa
 func _do_tech_harvester(_g: Array) -> void:
 	if Net.sim.level < 1: note("        rank 1 is still away: %.0f spice of %.0f" % [Net.sim.spice.extracted, Net.sim.spice.reserve * Data.PROPHECIES[1].pct])
 	while Net.sim.level < 1: await _trip()
-	await have({plate = 40, gear = 10}); Net.send("research", ["harvester"])
+	await have(Data.TECHS.harvester.items); await learn("harvester")
 ## One walk to the spice and back with a full pack.
 func _trip() -> void:
 	var c := Data.erg_center(0); var q := w.spot_of_spice(); await walk(q + (c - q).normalized() * 6.0, 3.0); mouse(true); await until(func(): return w.pack_load() >= Data.PACK, 60.0); mouse(false); await walk(Vector2(-1, -1), 10.0); await tap(KEY_E); await wait(0.3)
 func _do_harvester(_g: Array) -> void:
-	await have(Data.HARVESTER_COST); await until(func(): return Net.sim.credits >= Data.harvester_price(0, w.crew) * Data.CREWS[w.crew].cost, 60.0); Net.send("harvester"); await wait(0.6); var h := _nearest(); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.4)
+	await have(Data.HARVESTER_COST); await until(func(): return Net.sim.credits >= Data.harvester_price(0, w.crew) * Data.CREWS[w.crew].cost, 60.0); await visit("garage"); await tap(KEY_E); await wait(0.5); note("        window at the garage: %s" % w.hud.tab); Net.send("harvester"); await wait(0.6); await tap(KEY_ESCAPE)
+	var h := _nearest(); await until(func(): return Net.sim.ents[h.id].state != "out", 20.0); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.4)
+## Walks to the station until its window would do something, and looks at it.
+func visit(type: String) -> void:
+	var b: Factory.B = w.fac.station(type, w.player.p2()); if b == null: note("no %s stands" % type); return
+	var f := Vector2(Factory.DIRS[b.rot]); await walk(b.center() + f * (b.size + 3.0), 1.5, 40.0); await look(w.terrain.at(b.center()) + Vector3.UP * 1.2); await wait(0.1)
+	if w.hud.off(type) != 0.0: note("the %s is %.0f m off" % [type, w.hud.off(type)])
+func learn(id: String) -> void:
+	await visit("study"); await tap(KEY_E); await wait(0.4); if w.hud.tab != "research" or w.hud.win == null: note("no research window at the station: %s" % [w.player.target])
+	Net.send("research", [id]); await wait(0.4)
+	if not Net.sim.techs.has(id): note("not learned %s: %.1f m, %s, solars %.0f, %s" % [id, w.hud.off("study"), w.player.p2(), Net.sim.credits, Net.sim.tech_items(id)])
+	await tap(KEY_ESCAPE); await wait(0.2)
+## The closest free ground to a tile that leaves the places alone the later steps use, and with an open lane in front of it.
+func spot(type: String, near: Vector2i, rot: int, lane := 0) -> Vector2i:
+	var n: int = Data.BUILDINGS[type].size; var keep := [Rect2i(-22, 10, 22, 8), Rect2i(-16, -3, 18, 6), Rect2i(-13, -13, 6, 6), Rect2i(-19, 5, 5, 5), Rect2i(2, -9, 10, 7), Rect2i(-7, -7, 3, 3)]
+	for i in 1500:
+		var q := near + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); if w.fac.can_place(type, q, rot) != "" or keep.any(func(r): return r.intersects(Rect2i(q - Vector2i.ONE, Vector2i(n + 2, n + 2)))): continue
+		if lane == 0 or Net.sim._lane((Vector2(q) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[rot]), lane): return q
+	note("no spot for " + type); return near
+func _do_study(_g: Array) -> void: await put("study", spot("study", Vector2i(-6, -10), 1), 1)
+func _do_garage(_g: Array) -> void: await put("garage", spot("garage", Vector2i(-6, 6), 1, 16), 1)
 var pad_at := Vector2i(-9, 12)
 var track: Array[Vector2] = []   ## where the harvester went, to come back the same way
 func steer(to: Vector2, near: float) -> void:
@@ -181,20 +201,20 @@ func _do_refine(_g: Array) -> void:
 	var s := Net.sim; var p := w.player; note("        rank 2 needs %.0f spice, has %.0f" % [s.spice.reserve * Data.PROPHECIES[2].pct, s.spice.extracted])
 	if not p.vehicle: await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4)
 	var n := 0; while s.level < 2 and n < 40: await haul(280.0); n += 1
-	note("        %d trips to rank 2" % n); await tap(KEY_E); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.5); note("        solars %.0f of 1500" % s.credits); await have({plate = 60, wire = 40}); Net.send("research", ["refining"]); await wait(0.6)
+	note("        %d trips to rank 2" % n); await tap(KEY_E); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.5); note("        solars %.0f of 1500" % s.credits); await have({plate = 60, wire = 40}); await learn("refining"); await wait(0.6)
 	var a := pad_at + Vector2i(-6, 0); await put("refinery", a); await put("belt1", pad_at + Vector2i(-1, 1), 0, pad_at + Vector2i(-3, 1)); await put("belt1", a + Vector2i(2, -1), 0, Vector2i(a.x + 2, 2)); await put("belt1", Vector2i(a.x + 2, 2), 0, Vector2i(-7, 2)); await put("belt1", Vector2i(-7, 2), 0, Vector2i(-7, 0)); await put("belt1", Vector2i(-7, 0), 0, Vector2i(-3, 0))
 	var made := func() -> bool: return s.fac.made.get("refined", 0) >= 50
 	if not await until(made, 60.0): note("        the pad is empty: one more load"); await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4); await haul(200.0)
 func _do_lift(_g: Array) -> void:
 	var s := Net.sim; await _earn(3500); await tap(KEY_E)
-	await have({plate = 120, gear = 40}); Net.send("research", ["orbital"]); await wait(0.6); await put("seller", Vector2i(6, -8)); await put("port", Vector2i(3, -6)); w.guess.act("filter", [w.fac.at(Vector2i(3, -6)).id, "refined"]); await put("belt1", Vector2i(4, -6), 0, Vector2i(7, -6))
+	await have({plate = 120, gear = 40}); await learn("orbital"); await wait(0.6); await put("seller", Vector2i(6, -8)); await put("port", Vector2i(3, -6)); w.guess.act("filter", [w.fac.at(Vector2i(3, -6)).id, "refined"]); await put("belt1", Vector2i(4, -6), 0, Vector2i(7, -6))
 ## Drives and sells until there is enough money. Gets into a harvester for it and stays there.
 func _earn(n: float) -> void:
 	var s := Net.sim; var k := 0; if not w.player.vehicle: await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4)
 	while s.credits < n and k < 40: await haul(280.0); k += 1; w.guess.act("sell", ["raw_spice", 999999]); w.guess.act("sell", ["refined", 999999]); w.guess.act("sell", ["gear", maxi(0, s.storage.get("gear", 0) - 100)]); await wait(0.4)
 	note("        %d trips for %.0f solars" % [k, n])
 func _do_stake(g: Array) -> void:
-	await _earn(900); await have({gear = 20}); Net.send("research", ["thumpers"]); await tap(KEY_E); await wait(0.6); await have(Data.BUILDINGS.thumper.cost); await walk(w.hud.goal()[0], 6.0); await tap(KEY_H)
+	await _earn(900); await have({gear = 20}); await tap(KEY_E); await learn("thumpers"); await wait(0.6); await have(Data.BUILDINGS.thumper.cost); await walk(w.hud.goal()[0], 6.0); await tap(KEY_H)
 	await until(func(): return w.fac.count.get("thumper", 0) > 0, 6.0); note("        drumstakes standing: %d" % w.fac.count.get("thumper", 0))
 
 ## One person with the first sword and nothing else holds off raids at several ranks. The bot only runs up and swings, a person does better.

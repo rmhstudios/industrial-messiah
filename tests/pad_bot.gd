@@ -6,7 +6,7 @@ const AXES := {lx = JOY_AXIS_LEFT_X, ly = JOY_AXIS_LEFT_Y, rx = JOY_AXIS_RIGHT_X
 var good := true; var device := 0
 func run() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # goes on while the world stands still
-	await title(); await land(); await body(); await fight(); await building(); await windows(); await vehicles(); await trouble()
+	await title(); await land(); await body(); await fight(); await building(); await windows(); await stations(); await vehicles(); await trouble()
 	print("BOT pad %s" % ("OK" if good else "FAILED"))
 	await wait(0.2); get_tree().quit(0 if good else 1)
 func note(s: String) -> void: print("  %6.1f s  %s" % [t, s])
@@ -112,6 +112,27 @@ func windows() -> void:
 	check("market pages go round", hud.market_tab == 0); await press("b")
 	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await go("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await press("start"); check("Start closes it", hud.win == null)
 	await chord("a"); await frames(3); check("chat opens with letters", hud.chat.visible and Pad.typing()); await press("a"); await press("start"); await wait(0.2); check("sent", not hud.chat.visible and w.player.control and not Pad.typing()); await chord("y"); check("interface away", not hud.root.visible); await chord("y")
+
+## A station by the controller alone: walk up, X, the highlight is on something useful, A buys, B closes.
+func stations() -> void:
+	var s := Net.sim; var hud = w.hud; s.techs.harvester = true; s.credits = 1e7; for k in Data.HARVESTER_COST: s.storage[k] = 900
+	for type in ["study", "garage"]:
+		var b := raise(type); if b == null: check("place for " + type, false); continue
+		var f := Vector2(Factory.DIRS[b.rot]); w.player.p2(); w.player.pos = w.terrain.at(b.center() + f * (b.size + 2.5)); w.player.yaw = atan2(f.x, f.y); w.player.pitch = -0.1; await wait(0.9)
+		await press("x"); await wait(0.4); check("X opens the %s: %s" % [type, hud.tab], hud.win != null and hud.tab == {study = "research"}.get(type, type) and Pad.at != null)
+		if type == "garage": var n := s.count_ents("harvester"); await offer(); await press("a"); await wait(0.6); check("A buys a harvester", s.count_ents("harvester") == n + 1)
+		await press("b"); await wait(0.2); check("B closes the " + type, hud.win == null)
+## Moves until the highlight is on Buy.
+func offer() -> void:
+	for i in 14:
+		if words(Pad.at) == "Buy" and not Pad.at.disabled: return
+		await press("right" if i % 3 == 2 else "down")
+	check("reaches Buy: %s" % words(Pad.at), false)
+func raise(type: String) -> Factory.B:
+	var s := Net.sim; var n: int = Data.BUILDINGS[type].size
+	for i in 900:
+		var q := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); for r in 4: if s.fac.can_place(type, q, r) == "" and s._lane((Vector2(q) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[r]), 16): var b := s.fac.add(type, q, r); s.emit.call("built", [b.id, type, q, r, {}], 0); return b
+	return null
 
 func vehicles() -> void:
 	var p := w.player; var s := Net.sim; s.techs.harvester = true; s.techs.hooks = true; s.techs.autopilot = true; var c := Data.erg_center(0); p.pos = w.terrain.at(c); p.weapon = 0; var h := s.spawn("harvester", c + Vector2(7, 0)); await wait(0.6); await press("x"); await wait(0.4); check("X climbs into the harvester", p.vehicle == h.id)

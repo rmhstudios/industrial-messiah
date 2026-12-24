@@ -26,7 +26,7 @@ uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 global uniform float dark;
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float glow_power = 0.0;
-uniform int anim = 0;           // 1 spin Y, 2 spin Z, 3 piston Y, 4 swing X, 5 slow sweep Y
+uniform int anim = 0;           // 1 spin Y, 2 spin Z, 3 piston Y, 4 swing X, 5 slow sweep Y, 9 to 14 stations
 uniform bool chevrons = false;   // a running belt. anim 6 straight, 7 and 8 bends; INSTANCE_CUSTOM.y is its speed
 uniform float hurt = 0.0;
 global uniform vec4 sand_color;
@@ -90,6 +90,15 @@ void vertex() {
 	else if (anim == 3) { VERTEX.y += (beat < 0.86 ? smoothstep(0.02, 0.80, beat) : 1.0 - pow((beat - 0.86) / 0.14, 2.0)) * 0.92 * act; }
 	else if (anim == 4) { float w = sin(t * 2.6) * 0.5 * act; r = mat3(vec3(1, 0, 0), vec3(0, cos(w), sin(w)), vec3(0, -sin(w), cos(w))); }
 	else if (anim == 5) { float w = sin(TIME * 0.35 + float(INSTANCE_ID)) * 1.4; r = mat3(vec3(cos(w), 0, -sin(w)), vec3(0, 1, 0), vec3(sin(w), 0, cos(w))); }
+	else if (anim >= 9) {   // stations. INSTANCE_CUSTOM.z eases to 1 while somebody works there
+		float k = INSTANCE_CUSTOM.z;
+		if (anim == 9) VERTEX.y *= 1.0 - 0.93 * k;   // slats fold up under the lintel
+		else if (anim == 10) { float w = TIME * 0.15 + k * 5.0 + sin(TIME * 0.9) * 0.4 * k; r = mat3(vec3(cos(w), 0, -sin(w)), vec3(0, 1, 0), vec3(sin(w), 0, cos(w))); }
+		else if (anim == 11) { vec2 q = VERTEX.xz; float a = 0.004 + 0.026 * k, rim = 1.0 - smoothstep(0.62, 0.88, length(q)); vec2 u = vec2(q.x * 7.0 + TIME * 1.1, q.y * 6.0 - TIME * 0.8 + sin(q.x * 4.0 + TIME * 0.5) * 1.5); VERTEX.y += a * rim * (sin(u.x) + sin(u.y)); NORMAL = normalize(NORMAL - vec3(cos(u.x) * 7.0, 0.0, cos(u.y) * 6.0) * a * rim); }
+		else if (anim == 12) { float c = fract(TIME * 0.45); VERTEX.y -= k * 0.24 * (c < 0.12 ? c / 0.12 : 1.0 - smoothstep(0.30, 0.95, c)); }
+		else if (anim == 13) { float w = TIME * 9.0 * step(0.5, k); r = mat3(vec3(1, 0, 0), vec3(0, cos(w), sin(w)), vec3(0, -sin(w), cos(w))); }
+		else { float far = max(VERTEX.x - 0.45, 0.0), w = sin(TIME * 0.31) * 0.5 + sin(TIME * 0.83) * 0.2, d = -0.55 * (1.0 - min(storm * 1.5, 1.0)) + sin(TIME * 0.7) * 0.10; VERTEX.y += far * d + sin(far * 3.0 - TIME * (4.0 + storm * 6.0)) * 0.05 * far; VERTEX.z += sin(far * 2.2 - TIME * 3.1) * 0.05 * far; r = mat3(vec3(cos(w), 0, -sin(w)), vec3(0, 1, 0), vec3(sin(w), 0, cos(w))); }   // a windsock hangs, and stands out in a storm
+	}
 	if (COLOR.a < 0.99 && !IN_SHADOW_PASS) {   // a rail or cable, alpha is ten times its radius: never thinner than a pixel, or it breaks into dashes
 		float wide = COLOR.a * 0.1, dist = length((VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz), need = 1.25 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); VERTEX += NORMAL * max(0.0, min(need, wide * 6.0) - wide);
 	}

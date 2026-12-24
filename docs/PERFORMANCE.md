@@ -8,6 +8,9 @@
 | Belt items | Rust writes positions straight into MultiMesh buffers |
 | Machine animation | In the vertex shader, driven by an "active" value per instance. Nothing moves on the CPU |
 | People | One welded mesh per type. Rust poses 16 joints each into a 48 x 128 texture, 0.03 ms for a raid |
+| Capes | Rust, one list per axis so the processor does several points at once, limbs far from a row skipped, half rate beyond 10 m. 24 capes: 0.88 ms, was 2.32 |
+| Vehicles, worm bodies | Rust, `ride.rs` and `worm.rs` |
+| Lamps at night | 14 lights that move to the machines nearest to you |
 | Terrain | Chunks with skirts. All 4 detail levels are built while loading, on all cores. Later only one is chosen |
 | Reactive sand | A window that wraps around the camera, in tiles. Only touched tiles are uploaded, at most 6 per frame |
 | Buildings | Placing or removing one edits one entry of one MultiMesh. Neighbours change only when their shape does |
@@ -31,7 +34,9 @@
 | Opening research, build, map | 28, 24, 13.5 ms | under 0.2 ms |
 | Crossing sand on foot | 6.9 ms | 0.8 ms |
 
-Still there: copying the world for a save, about 5 ms every three minutes.
+Since then people got capes, more joints in view and first person hands. In a battle over the same base the typical frame is 2.6 ms, the average 4 to 6 ms, most of it people. The slowest is 18 ms: a save, a newly opened window and a new goal in one frame.
+
+Still there: copying the world for a save, about 6 ms every three minutes, and 5 ms when the deeds open.
 
 Dynamic resolution looks at graphics time, not frame time, has few steps and takes them rarely, because every change of size costs a frame itself. `rendering/driver/threads/thread_model` stays at Safe: Godot marks the separate thread as experimental, and it has open crash reports with particles and window resizing.
 

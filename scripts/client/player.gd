@@ -315,6 +315,7 @@ func tick(dt: float) -> void:
 		elif worm: _ride(dt)
 		else: _physics(dt)
 	if pose >= 0: anim = pose
+	w.ents.wheel(dt)
 	if camera_owned: _camera(dt)
 	w.ents.own(dt)
 	_aim(); _send += dt

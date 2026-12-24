@@ -173,35 +173,46 @@ func update(dt: float) -> void:
 	var own := steered(); beat.step(dt); for id in people: people[id].beat.step(dt)
 	if _cranes.is_empty(): _cranes = {airlifter = [_build("airlifter")], liftwing = [_build("liftwing"), _build("liftwing")]}   # behind the loading cover
 	now += dt; stamp_t += dt; var stamping := stamp_t > 0.12; if stamping: stamp_t = 0.0
-	worms.begin(); _waves.clear(); var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y); var rum := Vector4.ZERO; var cam: Vector3 = w.cam_pos()
+	worms.begin(); _waves.clear(); var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y);
+	_night = night; _stamps = stamping; _rum = Vector4.ZERO; _late = {}
 	for e in view.values():
-		var old: Vector2 = e.get("was", e.pos); e.hold = maxf(0.0, e.get("hold", 0.0) - dt)
-		if e.id != own or aloft(e):
-			var tr: Track = e.track; tr.play(dt); e.pos = Vector2(tr.pos.x, tr.pos.z); e.yaw = tr.yaw
-			if e.kind in Data.FLIES: e.x = tr.pos.y
-			elif e.kind == "harvester": e.air = tr.pos.y; if e.air > 0.0: _steer(e, dt)
-		elif e.get("air", 0.0) > 0.0: e.air = maxf(0.0, e.air - dt * 3.0)
-		e.was = e.pos
-		e.t += dt; e.spd = lerpf(e.spd, minf((e.pos - old).length() / maxf(dt, 0.001), 40.0), 1.0 - exp(-dt * 8.0))
-		match e.kind:
-			"harvester":
-				var big: bool = Data.GIANTS.has(e.sub); if big: _up_giant(e, dt, night, stamping)
-				else: _up_harvester(e, dt, night, stamping)
-				var d: float = cam.distance_to(e.node.position); var s := (0.9 if e.flag else (0.35 if e.spd > 1.0 else 0.0)) * (1.0 - d / (180.0 if big else 60.0)); if s > rum.w: rum = Vector4(e.node.position.x, e.node.position.y, e.node.position.z, s)
-			"wreck": _up_wreck(e, dt)
-			"thopter": _up_thopter(e, dt)
-			"airlifter": _up_airlifter(e, dt, night)
-			"worm": _up_worm(e, dt, stamping)
-			_: _up_fighter(e, dt, stamping)
-	_see_off(dt, stamping); _shove(dt)
+		if e.id == own and e.kind in DRIVEN and not aloft(e): _late = e   # see wheel()
+		else: _one(e, dt, night, stamping)
+	_see_off(dt, stamping)
 	var rings := worms.count(); worm_mm.multimesh.visible_instance_count = rings; if rings > 0: worm_mm.multimesh.buffer = worms.buffer()
 	var wn := _waves.size(); w.tv.mat.set_shader_parameter("wave_n", wn)
 	if wn > 0: _waves.resize(4); w.tv.mat.set_shader_parameter("wave", _waves)
-	RenderingServer.global_shader_parameter_set("rumble", rum)
 	for id in people: if id != w.my_id: _up_person(id, people[id], dt)
 	for i in range(corpses.size() - 1, -1, -1):
 		var c: Array = corpses[i]; c[3] -= dt; w.figs.nat.put(c[0], c[1] - Vector3.UP * maxf(0.0, 1.5 - c[3]) * 0.4, c[2], c[2], Figures.DEAD, 0.0, 0.0, 0, c[4] + 1.0, 0.0); if c[3] <= 0.0: w.figs.nat.release(c[0]); corpses.remove_at(i)
 
+## What you drive is drawn after you have moved it and before the camera looks. A frame late, it would tremble in front of it at an uneven frame rate.
+const DRIVEN := ["harvester", "thopter", "airlifter"]
+var _late := {}; var _night := 0.0; var _stamps := false; var _rum := Vector4.ZERO
+func wheel(dt: float) -> void:
+	if _late and view.has(_late.id): _one(_late, dt, _night, _stamps)
+	_shove(dt)
+	RenderingServer.global_shader_parameter_set("rumble", _rum)
+func _one(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
+	var cam: Vector3 = w.cam_pos()
+	var old: Vector2 = e.get("was", e.pos); e.hold = maxf(0.0, e.get("hold", 0.0) - dt)
+	if e.id != steered() or aloft(e):
+		var tr: Track = e.track; tr.play(dt); e.pos = Vector2(tr.pos.x, tr.pos.z); e.yaw = tr.yaw
+		if e.kind in Data.FLIES: e.x = tr.pos.y
+		elif e.kind == "harvester": e.air = tr.pos.y; if e.air > 0.0: _steer(e, dt)
+	elif e.get("air", 0.0) > 0.0: e.air = maxf(0.0, e.air - dt * 3.0)
+	e.was = e.pos
+	e.t += dt; e.spd = lerpf(e.spd, minf((e.pos - old).length() / maxf(dt, 0.001), 40.0), 1.0 - exp(-dt * 8.0))
+	match e.kind:
+		"harvester":
+			var big: bool = Data.GIANTS.has(e.sub); if big: _up_giant(e, dt, night, stamping)
+			else: _up_harvester(e, dt, night, stamping)
+			var d: float = cam.distance_to(e.node.position); var s := (0.9 if e.flag else (0.35 if e.spd > 1.0 else 0.0)) * (1.0 - d / (180.0 if big else 60.0)); if s > _rum.w: _rum = Vector4(e.node.position.x, e.node.position.y, e.node.position.z, s)
+		"wreck": _up_wreck(e, dt)
+		"thopter": _up_thopter(e, dt)
+		"airlifter": _up_airlifter(e, dt, night)
+		"worm": _up_worm(e, dt, stamping)
+		_: _up_fighter(e, dt, stamping)
 func _up_harvester(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 	var lift := high(e)
 	var g := ground(e.pos); var up := Vector3.UP * (lift + sin(now * 23.0) * 0.012 * (1.0 if e.flag else 0.3))
@@ -384,11 +395,11 @@ func _shove(dt: float) -> void:
 		var off: Vector2 = e.get("off", Vector2.ZERO); if by.is_empty() and off.length_squared() < 0.0001: continue
 		var giant: bool = Data.GIANTS.has(e.sub); var at: Vector3 = e.node.position; var want := Vector2.ZERO
 		if by and _doomed(e, by):   # tipped up by the rising beak, nose down into the throat
-			var k := smoothstep(0.40, 0.95, by.t); var q: Transform3D = by.node.transform.orthonormalized(); var into := Transform3D(Basis(q.basis.x, -q.basis.y, -q.basis.z), q * Vector3(0, 0, 2.0)); var from: Transform3D = e.node.transform; from.origin.y += _bed(by, e.pos)
+			var k := smoothstep(0.40, 0.95, by.t); var q: Transform3D = by.node.transform.orthonormalized(); var into := Transform3D(Basis(q.basis.x, -q.basis.y, -q.basis.z), q * Vector3(0, 0, 2.0)); var from: Transform3D = e.node.transform; from.origin.y += _mound(by, e.pos)
 			e.node.transform = Transform3D(from.basis.orthonormalized().slerp(into.basis, k), Vector3(lerpf(from.origin.x, into.origin.x, k), maxf(lerpf(from.origin.y, into.origin.y, k), from.origin.y), lerpf(from.origin.z, into.origin.z, k))); continue
 		if by and not giant: want = worms.aside(at, 3.2)
 		if by and giant and by.state == "emerge" and by.t > 0.42 and by.t < 6.0 and by.pos.distance_to(e.pos) < 34.0: var s: float = by.t - 0.42; var away: Vector2 = e.pos - by.pos; away = away.normalized() if away.length() > 0.5 else Vector2(1, 0); e.node.basis = Basis(Vector3(away.y, 0, -away.x), 0.10 * exp(-s * 1.1) * sin(s * 5.2)) * e.node.basis
-		off = off.lerp(want, 1.0 - exp(-dt * (7.0 if want.length() > off.length() else 1.3))); e.off = off; var up := _bed(by, e.pos + off) if by and not giant else 0.0
+		off = off.lerp(want, 1.0 - exp(-dt * (7.0 if want.length() > off.length() else 1.3))); e.off = off; var up := _mound(by, e.pos + off) if by and not giant else 0.0
 		if not giant: var there := e.pos + off as Vector2; e.node.position += Vector3(off.x, ground(there) - ground(e.pos) + up + off.length() * 0.10, off.y); if off.length() > 0.05: e.node.basis = Basis(Vector3(off.y, 0, -off.x).normalized(), minf(off.length() * 0.035, 0.32)) * e.node.basis
 	for i in range(_meals.size() - 1, -1, -1):
 		var m: Array = _meals[i]; m[2] += dt; var t: float = m[2]; var n: Node3D = m[0]
@@ -396,7 +407,7 @@ func _shove(dt: float) -> void:
 		elif is_instance_valid(m[1].node): var q: Transform3D = m[1].node.transform.orthonormalized(); n.transform = Transform3D(Basis(q.basis.x, -q.basis.y, -q.basis.z), q * Vector3(0, 0, 2.0 + 9.0 * t * t * 1.6)); n.scale = Vector3.ONE * lerpf(1.0, 0.72, smoothstep(0.0, 0.5, t))
 		if t > (6.0 if m[3] else 0.8) or not is_instance_valid(m[1].node) and not m[3]: n.queue_free(); _meals.remove_at(i)
 ## The same under something as big as a harvester: it lies on the whole patch, not on the crest, and sinks in a little.
-func _bed(e: Dictionary, p: Vector2) -> float: return 0.2 * (_heave(e, p + Vector2(4.5, 0)) + _heave(e, p - Vector2(4.5, 0)) + _heave(e, p + Vector2(0, 4.5)) + _heave(e, p - Vector2(0, 4.5)))
+func _mound(e: Dictionary, p: Vector2) -> float: return 0.2 * (_heave(e, p + Vector2(4.5, 0)) + _heave(e, p - Vector2(4.5, 0)) + _heave(e, p + Vector2(0, 4.5)) + _heave(e, p - Vector2(0, 4.5)))
 ## How far the ground is lifted there by a worm under it. The same shape as in sand.gdshader.
 func _heave(e: Dictionary, p: Vector2) -> float:
 	var h: float = e.get("wave", 0.0); if h <= 0.0 or w.terrain.is_rock(p.x, p.y): return 0.0

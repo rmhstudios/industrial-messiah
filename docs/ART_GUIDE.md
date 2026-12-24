@@ -11,6 +11,7 @@ Bone `#efe3cf`, umber ink `#0f0c09`, spice `#e8843c`, spice-eye blue `#6fb1ff`. 
 - Brutalist mass: wide foot, tapering walls, one dark opening, deep ribs. No bolts-everywhere clutter
 - Machines are heavy and low. Flying things are insects
 - Worms are geology that moves: overlapping rings, lengthwise folds, a ring of baleen. No eyes
+- Our own designs. Take scale, haze, weight and wear from the great desert films, never a shape, suit, vehicle or creature
 - Dust settles on everything facing up. The surface shader does this, do not paint it
 
 ## Models
@@ -34,6 +35,19 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 - **Prints, dust and sound** come from `landed`, the moment a foot comes down.
 
 A new action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures` checks sliding, jumps and sinking.
+
+### Hands
+
+On foot you see your own arms, with the tool that fits the job: sword, pan, rock pick, lamp and slate, drumstake. `Player.tool()` picks it, `Player.gesture()` plays the movement.
+
+- **A tool changes out of sight.** `stow` lowers the hands, swaps at the bottom and raises them. Never swap a tool in view.
+- **The act happens when the hand gets there.** A building appears as the lamp comes down, not on the click.
+- **One set of poses.** Others see the same action from outside, so a new tool needs a carrying pose in `ready` and a look from both sides.
+- A tool is part of the worker model in `tools/blender/people.py` (`TOOLS`). The shader hides all but the one in use.
+
+### Cloth
+
+Capes hang from the shoulders and collide with torso, arms, legs and ground. They are solved after the pose, in parallel, at half rate more than 10 m away. `tests/run.sh test_cape` checks that none goes through the body.
 
 ## Interface
 

@@ -66,7 +66,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { suite: [check, unit, balance, opening, net, feel, frames, discord, saves] }
+      matrix: { suite: [check, unit, balance, opening, play, net, feel, frames, discord, saves] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -79,6 +79,7 @@ jobs:
           case ${{ matrix.suite }} in
             check) tools/check.sh ;;
             unit) tests/run.sh ;;
+            play) LIMIT=900 tests/play.sh ;;
             frames) LIMIT_MS=40 tests/frames.sh ;;   # shared machines are uneven, so this only catches gross hitches
             *) tests/${{ matrix.suite }}.sh ;;
           esac

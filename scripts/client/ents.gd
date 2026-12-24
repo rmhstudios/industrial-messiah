@@ -333,7 +333,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	else:
 		var o: Vector3 = p.pos; p.track.play(dt); p.pos = p.track.pos; p.yaw = p.track.yaw; p.spd = lerpf(p.spd, minf(Vector2(p.pos.x - o.x, p.pos.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
 	var at: Vector3 = p.pos; var an: int = p.anim & 31; var wp: int = p.anim >> 5; var hide: bool = p.vehicle != 0
-	if p.worm and view.has(p.worm): var e: Dictionary = view[p.worm]; at = seat(e); p.yaw = e.yaw; an = Figures.RIDE; p.spd = 0.0
+	if p.worm and view.has(p.worm): var e: Dictionary = view[p.worm]; at = seat(e); p.yaw = e.yaw; an = Figures.RIDE; wp = 0; p.spd = 0.0
 	if p.dead: an = Figures.DEAD
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.0, 0.0)
 	if me: w.figs.nat.eyes(p.fig, pl.inside() and pl._in > 0.5, pl.yaw, pl.pitch)

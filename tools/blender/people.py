@@ -47,6 +47,19 @@ def skin(bm):
                 off = FORE + ARM if fore[i] else REST; w = W[i].copy(); w[off] = 0
                 if w.sum() < .2: w = W[kd.find(bm.verts[i].co)[1]].copy()
                 W[i] = w / w.sum()
+    legs = [6, 7, 14, 10, 11, 15]; low = [v.co.z < .80 and W[v.index, legs].sum() > .5 for v in bm.verts]; seen = set()   # knees nearly touch: a piece belongs to the leg most of it is on, or a strap spans both
+    for a in range(len(W)):
+        if not low[a] or a in seen: continue
+        seen.add(a); todo = [a]; piece = []
+        while todo:
+            i = todo.pop(); piece.append(i)
+            for e in bm.verts[i].link_edges:
+                j = e.other_vert(bm.verts[i]).index
+                if low[j] and j not in seen: seen.add(j); todo.append(j)
+        l, r = W[np.ix_(piece, legs[:3])].sum(), W[np.ix_(piece, legs[3:])].sum()
+        if min(l, r) < .35*max(l, r):
+            good, bad = (legs[:3], legs[3:]) if l > r else (legs[3:], legs[:3])
+            for i in piece: W[i, good] += W[i, bad]; W[i, bad] = 0
     return W
 _arm = [i for i in used if BW[i][FORE + ARM].sum() > .6]; ARMS = KDTree(len(_arm)); [ARMS.insert(BV[i], i) for i in _arm]; ARMS.balance()
 HEAD = Vector((0, .02, 1.665)); _sk = {}

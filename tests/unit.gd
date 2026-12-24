@@ -113,7 +113,7 @@ func test_thirst() -> void:
 	for i in 8: var q := sim(); var j := q.join(i + 1, "B"); ok(q.fac.at(Vector2i(floori(j.pos.x * 0.5), floori(j.pos.z * 0.5))) == null and j.pos.z > 13.0, "arrives in the open, spice side")
 
 ## Ride at every rock on the map: the worm must keep going, whatever the rider looks at.
-func test_ride() -> void:
+func test_worm_ride() -> void:
 	var s := sim(); var ter := s.terrain; var worst := 0.0; var inside := 0; var spin := 0.0; var rides := 0
 	for k in 48:
 		var pos := Vector2.from_angle(k * 0.7) * (200.0 + k * 14.0); if ter.is_rock(pos.x, pos.y): continue

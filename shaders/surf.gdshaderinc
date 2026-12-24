@@ -90,6 +90,9 @@ void vertex() {
 	else if (anim == 3) { VERTEX.y += (beat < 0.86 ? smoothstep(0.02, 0.80, beat) : 1.0 - pow((beat - 0.86) / 0.14, 2.0)) * 0.92 * act; }
 	else if (anim == 4) { float w = sin(t * 2.6) * 0.5 * act; r = mat3(vec3(1, 0, 0), vec3(0, cos(w), sin(w)), vec3(0, -sin(w), cos(w))); }
 	else if (anim == 5) { float w = sin(TIME * 0.35 + float(INSTANCE_ID)) * 1.4; r = mat3(vec3(cos(w), 0, -sin(w)), vec3(0, 1, 0), vec3(sin(w), 0, cos(w))); }
+	if (COLOR.a < 0.99 && !IN_SHADOW_PASS) {   // a rail or cable, alpha is ten times its radius: never thinner than a pixel, or it breaks into dashes
+		float wide = COLOR.a * 0.1, dist = length((VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz), need = 1.25 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); VERTEX += NORMAL * max(0.0, min(need, wide * 6.0) - wide);
+	}
 	VERTEX = r * VERTEX; NORMAL = r * NORMAL; mat3 mm = mat3(MODEL_MATRIX) * r; bx = normalize(mm[0]); by = normalize(mm[1]); bz = normalize(mm[2]);
 #endif
 }
@@ -141,7 +144,8 @@ void fragment() {
 	// shade and wear are baked per corner of the mesh, far apart. The curve pulls the dark back to the joint it
 	// comes from, and the texture breaks it into grime and rubbed spots
 	float br = d.r - 0.5, open = 1.0 - pow(1.0 - clamp(baked.r, 0.0, 1.0), 1.9), seen = clamp(open + br * 3.2 * open * (1.0 - open), 0.0, 1.0), worn = smoothstep(0.42, 0.95, baked.g + br * 1.5) * 0.9, pit = smoothstep(0.38, 0.95, baked.b + br * 1.2);
-	c = mix(c, wear_tint, worn * wear); ro = mix(ro, wear_rough, worn * wear); float me = mix(metallic, wear_metal, worn * wear); c *= mix(0.42, 1.0, seen); ro += pit * 0.10;
+	c = mix(c, wear_tint, worn * wear); ro = mix(ro, wear_rough, worn * wear); float me = mix(metallic, wear_metal, worn * wear); float thin = smoothstep(0.006, 0.030, px) * smoothstep(0.05, 0.5, worn) * step(0.5, wear_metal * min(wear * 4.0, 1.0)); ro = mix(ro, max(ro, 0.75), thin); me *= 1.0 - 0.6 * thin;   // a metal edge thinner than a pixel does not glint, or it sparkles as a row of dots
+	c *= mix(0.42, 1.0, seen); ro += pit * 0.10;
 	if (flake > 0.0) {
 		bool ax = w.x == wm, ay = !ax && w.y == wm; vec2 v = ax ? op.zy : (ay ? op.xz : op.xy), u = v + shift.xy, ux = dFdx(u), uy = dFdy(u);
 		float broad = textureGrad(noise_t, u * 0.045, ux * 0.045, uy * 0.045).r, mid = textureGrad(noise_t, u * 0.7 + 0.3, ux * 0.7, uy * 0.7).g, small = textureGrad(noise_t, u * 2.9 + 0.7, ux * 2.9, uy * 2.9).r;

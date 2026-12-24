@@ -40,6 +40,7 @@ def shade(layers, far, lift, extra=None):
     with mp.get_context('fork').Pool(4) as pool: parts = pool.map(_shade, jobs, 1)
     out = [[] for _ in layers]; [out[j[0]].extend(p) for j, p in zip(jobs, parts)]; all_.free(); return out
 
+THIN = .055   # metres. Thinner tubes than this are rails, rungs and cables
 class Model:
     def __init__(s, name):   # floor: least sky a vertex sees. Raise it where black joints would sparkle from afar
         bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.parts = {}; s.cur = None; s.floor = 0.; s.size = 1.; s.part('body')
@@ -90,7 +91,11 @@ class Model:
             rings.append([bm.verts.new(p + x*math.cos(k/seg*math.tau)*rr + y*math.sin(k/seg*math.tau)*rr) for k in range(seg)])
         for a, b in zip(rings, rings[1:]):
             for i in range(seg): bm.faces.new((a[i], a[(i+1)%seg], b[(i+1)%seg], b[i]))
-        bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return s._add(bm, m, (0,0,0), (0,0,0), 0)
+        bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if max(r, r2 or 0) <= THIN:   # the shader keeps it at least a pixel wide
+            k = bm.verts.layers.float.new('thin')
+            for v in bm.verts: v[k] = r
+        return s._add(bm, m, (0,0,0), (0,0,0), 0)
     def poly(s, m, pts, thick, at=(0,0,0), rot=(0,0,0), bevel=.02):
         """Outline in XY extruded up by thick."""
         bm = bmesh.new(); f = bm.faces.new([bm.verts.new((x,y,0)) for x,y in pts]); r = bmesh.ops.extrude_face_region(bm, geom=[f]); bmesh.ops.translate(bm, verts=[v for v in r['geom'] if isinstance(v,bmesh.types.BMVert)], vec=(0,0,thick)); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return s._add(bm, m, at, rot, bevel)
@@ -126,9 +131,17 @@ class Model:
             col = bm.loops.layers.float_color.new('Color'); bm.verts.index_update()
             for f in bm.faces:
                 for l in f.loops: c = info[l.vert.index][1]; l[col] = (max(c[0], s.floor), *c[1:])
+            k = bm.verts.layers.float.get('thin'); round_ = []
+            if k:
+                for f in bm.faces:
+                    for l in f.loops:
+                        if l.vert[k] > 0: c = l[col]; l[col] = (c[0], c[1], c[2], min(l.vert[k]*s.size*10, .98)); s.thin = getattr(s, 'thin', 0) + 1
+                bm.edges.index_update(); round_ = [e.index for e in bm.edges if all(v[k] > 0 for v in e.verts) and len(e.link_faces) == 2 and e.calc_face_angle(0) < 1.4]
             bm.transform(Matrix.Translation(-p['at'])); me = bpy.data.meshes.new(n); bm.to_mesh(me); bm.free()
             for m in p['mats']: me.materials.append(mat(m))
-            me.set_sharp_from_angle(angle=math.radians(38)); me.color_attributes.active_color = me.color_attributes['Color']; o = bpy.data.objects.new(n, me); bpy.context.collection.objects.link(o); objs[n] = o; o.location = p['at']
+            me.set_sharp_from_angle(angle=math.radians(38))
+            for i in round_: me.edges[i].use_edge_sharp = False
+            me.color_attributes.active_color = me.color_attributes['Color']; o = bpy.data.objects.new(n, me); bpy.context.collection.objects.link(o); objs[n] = o; o.location = p['at']
         for n, p in s.parts.items():
             par = p['parent'] or ('body' if n != 'body' else None)
             if par: objs[n].parent = objs[par]; objs[n].location = p['at'] - s.parts[par]['at']

@@ -17,7 +17,7 @@ def plinth(M, w, h=.35, m='concrete2', d=None):
         r = Matrix.Rotation(i*pi/2, 3, 'Z'); n = max(2, round(l*2/1.5)); us = [0]+[(j+rr.uniform(-.14,.14))/n for j in range(1, n)]+[1]; q = Quad((-l,-o,-.6),(l,-o,-.6),(l-.05,-o+.05,h),(-l+.05,-o+.05,h)); t = Quad((-l+.05,-o+.05,h),(l-.05,-o+.05,h),(l-k,-o+k,h),(-l+k,-o+k,h))
         plates(M, m, lambda u, v, q=q, r=r: r @ q(u, v), us, [0,1], .025, -.12, .12, .03, out=r @ Vector((0,-1,0)), jitter=.02, rng=rr); plates(M, m, lambda u, v, t=t, r=r: r @ t(u, v), us, [0,1], .025, -.05, .05, .02, out=Vector((0,0,1)), jitter=.012, rng=rr)
     n = max(2, round(a*2/1.3)); f = Quad((-a+k,-b+k,h-.06),(a-k,-b+k,h-.06),(a-k,b-k,h-.06),(-a+k,b-k,h-.06)); plates(M, 'stone', f, [i/n for i in range(n+1)], [i/n for i in range(n+1)], .022, -.01, .04, .012, jitter=.012, rng=rr)
-def ribs(M, m, x, y, z, w, n, h, t=.06, step=.25, axis='x'):
+def ribbing(M, m, x, y, z, w, n, h, t=.06, step=.25, axis='x'):
     for i in range(n):
         o = (i-(n-1)/2)*step; M.box(m, (x+(o if axis=='x' else 0), y+(o if axis=='y' else 0), z), (t if axis=='x' else w, w if axis=='x' else t, h), bevel=.012)
 def np_(z, rows):
@@ -388,7 +388,7 @@ def port(M):
     for s in (-1,1): slab(M, 'stone', s*.72, .26, [(-.88,.2),(.66,.2),(.60,.62),(.20,1.18),(-.10,1.50),(-.70,1.50)], .035); slab(M, 'concrete2', s*.87, .07, [(-.70,.3),(.30,.3),(.02,1.02),(-.18,1.24),(-.58,1.24)], .015)
     slab(M, 'stone', 0, 1.24, [(-.84,.2),(-.48,.2),(-.42,1.44),(-.72,1.44)], .03); slab(M, 'hull', 0, 1.20, [(-.50,1.18),(.02,1.18),(.10,1.26),(-.16,1.50),(-.50,1.50)], .025); M.box('dark', (0,-.10,.28), (1.18,.75,.92), bevel=0); M.box('belt', (0,.36,.27), (1.12,.84,.06), bevel=0); [M.cyl('steel', (-.56,.02+.2*k,.31), .035, 1.12, rot=(0,90,0), seg=10, bevel=0) for k in range(4)]
     for i in range(6): M.poly('rubber', [(-.085,0),(.085,0),(.08,-.42),(-.08,-.42)], .012, (-.47+.188*i,.30,1.16), rot=(84,0,0), bevel=0)
-    M.box('glowblue', (0,.085,1.30), (.62,.03,.045), rot=(0,0,0), bevel=0); M.box('hull2', (0,-.33,1.50), (.66,.40,.10), taper=(.9,.8), bevel=.02); ribs(M, 'dark', 0, -.33, 1.59, .30, 6, .03, .03, .09); M.box('hull2', (.0,-.90,.55), (.52,.10,.60), bevel=.02); lamp(M, (.42,.10,1.44), .05)
+    M.box('glowblue', (0,.085,1.30), (.62,.03,.045), rot=(0,0,0), bevel=0); M.box('hull2', (0,-.33,1.50), (.66,.40,.10), taper=(.9,.8), bevel=.02); ribbing(M, 'dark', 0, -.33, 1.59, .30, 6, .03, .03, .09); M.box('hull2', (.0,-.90,.55), (.52,.10,.60), bevel=.02); lamp(M, (.42,.10,1.44), .05)
 
 def arc(r, a, b, n, c, s): return [(c[0]-s*r*sin(a+(b-a)*i/n), c[1]-r*cos(a+(b-a)*i/n)) for i in range(n+1)]
 def beltlegs(M):
@@ -438,7 +438,7 @@ def harvester(M):
     plates(M, 'hull2', L, [.5, 1.5, 2.5, 3.5, 4.5, 5.4], [.54, .60, .66], gap=.05, off=.02, thick=.06, nu=3, nv=2, rng=rng); plates(M, 'hull2', L, [.5, 1.5, 2.5, 3.5, 4.5, 5.4], [.84, .90, .96], gap=.05, off=.02, thick=.06, nu=3, nv=2, rng=rng)
     M.box('dark', (0,-.6,1.35), (3.4,7.6,.7), bevel=.06)
     # spine: conveyor housing with louvres
-    M.box('hull2', (0,-1.6,5.25), (1.15,5.2,.42), taper=(.78,.94), bevel=.05); ribs(M, 'dark', 0, -1.6, 5.62, .72, 14, .10, .10, .33, 'y')
+    M.box('hull2', (0,-1.6,5.25), (1.15,5.2,.42), taper=(.78,.94), bevel=.05); ribbing(M, 'dark', 0, -1.6, 5.62, .72, 14, .10, .10, .33, 'y')
     # bridge
     B = Loft([(1.0,.9,.7,.4,4.75,3.4),(1.6,1.35,.85,.6,4.75,3.6),(2.6,1.45,.80,.7,4.65,3.8),(3.25,1.30,.55,.6,4.55,4.0)]); skin(M, 'hull2', B, 10, 32); plates(M, 'hull', B, [.1, 1.0, 1.9, 2.75], [.03, .12, .20, .30, .38, .47], gap=.03, off=.0, thick=.05, nu=3, nv=2, rng=rng)
     for i in range(5): x = -.98+i*.49; M.box('glass', (x,3.22+.05*(2-abs(i-2)),4.34), (.44,.10,.52), rot=(-14,0,-(i-2)*7), bevel=.02, plain=True); M.box('hull2', (x-.245,3.27+.03*(2-abs(i-2.5)),4.30), (.05,.12,.60), rot=(-14,0,0), bevel=.01)
@@ -680,7 +680,7 @@ def leviathan(M):
     for s in (-1, 1):
         for y in (-13.6,-1.4): p = S({-13.6:2.07, -1.4:4.11}[y], .165 if s > 0 else .335); M.box('hull2', (p.x,y,p.z-.3), (1.5,2.2,1.0), taper=(.7,.7), bevel=.10, plain=True); M.poly('gold', [(-.8,0),(.8,0),(.55,1.1),(.25,1.45),(-.25,1.45),(-.55,1.1)], .34, (p.x-.17,y,p.z+.55), (90,0,90), .05); M.cyl('dark', (p.x-.24,y,p.z+1.42), .27, .48, rot=(0,90,0), seg=16, bevel=0)   # hoist lugs
     # spine walk with rails, exhaust stacks in two rows leaning astern, a heat exchanger between them
-    M.box('hull2', (0,-7.4,14.45), (2.3,17.5,.34), bevel=.05, plain=True); [M.box('dark', (0,-15.4+i*.98,14.79), (1.9,.62,.05), bevel=0) for i in range(17)]; ribs(M, 'steel', 0, -10.4, 14.8, .9, 12, .10, .42, 1.0, 'y')
+    M.box('hull2', (0,-7.4,14.45), (2.3,17.5,.34), bevel=.05, plain=True); [M.box('dark', (0,-15.4+i*.98,14.79), (1.9,.62,.05), bevel=0) for i in range(17)]; ribbing(M, 'steel', 0, -10.4, 14.8, .9, 12, .10, .42, 1.0, 'y')
     for s in (-1, 1): rail(M, [(s*1.1,-16,14.79),(s*1.1,1.1,14.79)], 1.05, step=1.7)
     for j, y in enumerate((-15.6,-11.9,-8.2)):
         for s in (-1, 1):
@@ -873,16 +873,6 @@ class Facet:
         for a, b in zip(R, R[1:]):
             for j in range(s.m): q = (j+1) % s.m; bm.faces.new((a[j], b[j], b[q], a[q]))
         bm.faces.new(R[0]); bm.faces.new(R[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); M._add(bm, m, (0,0,0), (0,0,0), 0)
-def pane(M, m, Q, r=(0,1,0,1), gap=.02, off=0., thick=.03, cham=.012):
-    """One flat plate on part r of a patch, gap in metres."""
-    w, h = Q.size(); a, b, c, d = r; plate(M, m, Q, (a+gap/w/2, b-gap/w/2, c+gap/h/2, d-gap/h/2), off, thick, cham)
-def foil(M, m, secs, bevel=0.):
-    """Solid blade with a diamond section. secs: [(leading point, trailing point, thickness, up)]"""
-    import bmesh; bm = bmesh.new(); R = []
-    for a, b, t, up in secs: a, b, up = Vector(a), Vector(b), Vector(up); c = a.lerp(b, .38); R.append([bm.verts.new(q) for q in (a, c+up*t/2, b, c-up*t/2)])
-    for a, b in zip(R, R[1:]):
-        for j in range(4): q = (j+1) % 4; bm.faces.new((a[j], b[j], b[q], a[q]))
-    bm.faces.new(R[0]); bm.faces.new(R[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); M._add(bm, m, (0,0,0), (0,0,0), bevel, 1)
 
 def limb(M, m, secs, bevel=.0):
     """Eight sided strut hanging down from the origin. secs: [(z, half width x, half width y, shift x)]"""
@@ -1360,4 +1350,4 @@ def shack(M):
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for n in (sys.argv[1:] or REG): R.seed(4); M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)))
+    for n in (sys.argv[1:] or REG): R.seed(4); M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts%s' % (n, t, len(M.parts), ', thin tubes' if getattr(M, 'thin', 0) else ''))

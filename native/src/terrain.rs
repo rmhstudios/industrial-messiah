@@ -45,7 +45,11 @@ impl NativeTerrain {
         let e: Vec<Erg> = ergs.as_slice().chunks(5).map(|c| Erg { c: (c[0], c[1]), r: c[2], out: (c[3], c[4]) }).collect();
         let s = (seed as i32).wrapping_mul(31);
         let warp = Noise::new(s + 1, 0.0021, 2); let ridge = Noise::new(s + 2, 0.011, 2); let dune = Noise::new(s + 3, 0.0034, 2);
-        let fine = Noise::new(s + 4, 0.045, 2); let rk = Noise::new(s + 5, 0.012, 4); let mesa = Noise::new(s + 6, 0.0032, 2);
+        let fine = Noise::new(s + 4, 0.045, 2); let rk = Noise::new(s + 5, 0.012, 4); let mesa = Noise::new(s + 6, 0.0032, 2); let cut = Noise::new(s + 7, 0.017, 3);
+        // Water that is long gone cut gullies into every cliff. Hard layers stand out as ledges.
+        let gully = |x: f32, z: f32| { let g = 1.0 - cut.at(x, z).abs(); g * g * g * g };
+        let ledges = |h: f32, step: f32, k: f32| { let u = h / step; lerp(h, (u.floor() + smooth(0.62, 0.98, u - u.floor())) * step, k) };
+        let cliff = |t: f32| 0.24 * smooth(0.0, 0.55, t) + 0.60 * smooth(0.42, 0.70, t) + 0.16 * smooth(0.66, 1.0, t);
         let rows: Vec<(Vec<f32>, Vec<u8>)> = (0..N).into_par_iter().map(|j| {
             let z = j as f32 * STEP - HALF; let mut hs = vec![0f32; N]; let mut rs = vec![0u8; N];
             for i in 0..N {
@@ -64,7 +68,7 @@ impl NativeTerrain {
                 let mut rm = 0f32;
                 let m = mesa.at(x + 5000.0, z - 3000.0);
                 if m > 0.28 && d > plateau_r + 25.0 {
-                    let mut ms = smooth(0.42, 0.50, m + rk.at(x, z) * 0.12);
+                    let mut ms = ((m + rk.at(x, z) * 0.12 - gully(x, z) * 0.052 - 0.395) / 0.115).clamp(0.0, 1.0);
                     if ms > 0.0 {
                         ms *= smooth(plateau_r + 25.0, plateau_r + 80.0, d);
                         for (k, g) in e.iter().enumerate() {
@@ -72,15 +76,15 @@ impl NativeTerrain {
                             if k > 0 { ms *= smooth(outpost_r + 10.0, outpost_r + 45.0, dist(x, z, g.out)); }
                         }
                         // terraced sandstone with undercut-looking strata
-                        let mut l = (0.5 + 0.5 * rk.at(x * 0.4, z * 0.4)) * 40.0 + 16.0; l = lerp(l, (l / 6.0).floor() * 6.0, 0.65);
-                        y += ms * l + ms * rk.at(x * 3.0, z * 3.0) * 3.5; rm = rm.max(smooth(0.05, 0.4, ms));
+                        let l = (0.5 + 0.5 * rk.at(x * 0.4, z * 0.4)) * 46.0 + 20.0;
+                        y += ledges(cliff(ms) * l + ms * rk.at(x * 3.0, z * 3.0) * 3.0, 5.5, 0.72).max(0.0) - ms * gully(x * 2.1, z * 2.1) * 3.4; rm = rm.max(smooth(0.05, 0.4, ms));
                     }
                 }
                 let edge = x.abs().max(z.abs());
                 if edge > 890.0 {
-                    let wl = smooth(945.0, 1005.0, edge + rk.at(x, z) * 45.0);
-                    let mut hh = 80.0 + 48.0 * rk.at(x * 0.7, z * 0.7); hh = lerp(hh, (hh / 9.0).floor() * 9.0, 0.5);
-                    y += wl * hh; rm = rm.max(smooth(0.03, 0.3, wl));
+                    let wl = ((edge + rk.at(x, z) * 45.0 - gully(x, z) * 34.0 - 928.0) / 72.0).clamp(0.0, 1.0);
+                    let mut hh = 80.0 + 48.0 * rk.at(x * 0.7, z * 0.7); hh += gully(x * 0.6 + 40.0, z * 0.6) * -22.0;
+                    y += ledges(cliff(wl) * hh, 8.5, 0.70) - wl * gully(x * 2.1, z * 2.1) * 5.0; rm = rm.max(smooth(0.03, 0.3, wl));
                 }
                 let mut flat = 0f32;
                 if d < plateau_r + 32.0 {

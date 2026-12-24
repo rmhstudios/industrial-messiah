@@ -188,7 +188,7 @@ impl Fig {
                 let left = if moving && f.time == 0.0 { (1.0 - f.t) * (1.0 - duty) / rate.max(0.1) } else { (1.0 - f.t) * f.time.max(0.24) };
                 let mut to = rest + hv * left + if moving { dir * (0.42 * far * c) } else { Vector3::ZERO }; if sneak && moving { to += right(yaw) * ((hash(id) - 0.5) * 0.22) + dir * ((hash(id + 77) - 0.5) * 0.20); }
                 f.to = if first { to } else { f.to + (to - f.to) * (1.0 - (-dt * 22.0).exp()) }; let to = f.to; let e = f.t * f.t * (3.0 - 2.0 * f.t); f.at = f.from.lerp(to, e); let turn = wrap(yaw - sd * mix(0.13, 0.03, self.run.x) - f.yaw0); f.turn = if first { turn } else { f.turn + wrap(turn - f.turn) }; f.yaw = f.yaw0 + f.turn * e; // the same way round for the whole step
-                let long = flat(to - f.from).length(); let arc = (f.t * PI).sin().max(0.0); f.high = arc.powf(0.8) * (if sneak { 0.035 } else { mix(mix(0.055, 0.13, s(0.1, 1.6, long)), 0.27, self.run.x) }) * c;
+                let long = flat(to - f.from).length(); let arc = (f.t * PI).sin().max(0.0); f.high = arc.powf(1.3) * (if sneak { 0.035 } else { mix(mix(0.055, 0.13, s(0.1, 1.6, long)), 0.27, self.run.x) }) * c;
                 if sneak { f.at += right(yaw) * (sd * 0.13 * arc); }
                 if f.t >= 1.0 { f.high = 0.0; self.steps = self.steps.wrapping_add(1); steps.extend_from_slice(&[f.at.x, self.pos.y, f.at.z, f.yaw, sp, if sneak { 1.0 } else { 0.0 }]); }
             } else if !moving { let e = flat(f.at - rest).length() / c + wrap(f.yaw - yaw).abs() * 0.22; if e > worst.1 { worst = (i, e); } }
@@ -272,7 +272,8 @@ impl Fig {
 fn dir_len(v: Vector3, yaw: f32) -> f32 { v.dot(fwd(yaw)) }
 /// Two bones from hip `h` to ankle `a`, knee towards `pole`. Returns both rotations, the knee and where the ankle ends up.
 fn leg(h: Vector3, a: Vector3, pole: Vector3, i: usize) -> (Basis, Basis, Vector3, Vector3) {
-    let (p0, p1, p2) = (v3(PIVOT[LEG[i][0]]), v3(PIVOT[LEG[i][1]]), v3(PIVOT[LEG[i][2]])); let (l1, l2) = ((p1 - p0).length(), (p2 - p1).length()); let v = a - h; let d = v.length().clamp(0.16, l1 + l2 - 0.001); let dir = if v.length() > 1e-4 { v.normalized() } else { Vector3::DOWN };
+    let (p0, p1, p2) = (v3(PIVOT[LEG[i][0]]), v3(PIVOT[LEG[i][1]]), v3(PIVOT[LEG[i][2]])); let (l1, l2) = ((p1 - p0).length(), (p2 - p1).length()); let v = a - h; let full = l1 + l2 - 0.001; let soft = 0.028; let d = v.length().max(0.16); let d = if d > full - soft { full - soft * (-(d - full + soft) / soft).exp() } else { d };   // a leg eases into full stretch, so the knee never snaps
+    let dir = if v.length() > 1e-4 { v.normalized() } else { Vector3::DOWN };
     let side = pole - dir * pole.dot(dir); let side = if side.length() > 1e-3 { side.normalized() } else { let z = Vector3::FORWARD - dir * Vector3::FORWARD.dot(dir); z.normalized() }; let cs = ((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d)).clamp(-1.0, 1.0); let sn = (1.0 - cs * cs).sqrt();
     let knee = h + (dir * cs + side * sn) * l1; let end = h + dir * d; let frame = |y: Vector3, f: Vector3| -> Basis { let y = y.normalized(); let x = y.cross(f).normalized(); Basis::from_cols(x, y, x.cross(y)) };
     (frame(h - knee, side) * frame(p0 - p1, Vector3::FORWARD).transposed(), frame(knee - end, side) * frame(p1 - p2, Vector3::FORWARD).transposed(), knee, end)

@@ -251,7 +251,7 @@ func request(peer: int, act: String, a: Array) -> void:
 		"enter":
 			var e: Ent = ents.get(a[0])
 			var busy: Ent = lifted() if e and e.kind == "airlifter" else null; if busy: toast("The airlifter is busy with the %s" % busy.sub, "bad", peer)
-			if e and e.kind in ["harvester", "thopter", "airlifter"] and busy == null and e.state != "away" and e.driver == 0 and p.vehicle == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0) + (20.0 if Data.GIANTS.has(e.sub) or e.kind == "airlifter" else 0.0):
+			if e and e.kind in ["harvester", "thopter", "airlifter"] and busy == null and (e.state != "away" or e.kind == "harvester") and e.driver == 0 and p.vehicle == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0) + (20.0 if Data.GIANTS.has(e.sub) or e.kind == "airlifter" else 0.0):
 				e.driver = peer; e.auto = false; p.vehicle = e.id; emit.call("drive", [e.id, e.pos, e.yaw, e.id], peer)
 				if e.kind == "harvester": ach("first_harvester", peer); stats.drove = 1
 				elif e.kind == "thopter": ach("thopter", peer)
@@ -548,7 +548,11 @@ func _harvester(e: Ent, dt: float) -> void:
 	if e.lift > 0.0: e.lift = maxf(0.0, e.lift - dt / 22.0); return
 	var h := harv(); var pad: Factory.B = fac.all.get(e.pad)
 	if e.auto:
+		var hunts := hunter(e) if e.state != "away" and not terrain.is_rock(e.pos.x, e.pos.y) else null
+		if hunts: e.state = "away"; e.dig = false; e.target = _shore(e); e.cd = 12.0   # nobody at the wheel who could be brave: it runs for the rock and waits there
 		match e.state:
+			"away":
+				if _drive(e, e.target, 9.5, dt) and e.cd <= 0.0 and hunter(e) == null: e.state = "seek"
 			"seek", "idle":
 				if e.hopper >= h.cap * 0.97: e.state = "home"
 				elif e.cd <= 0.0:
@@ -585,6 +589,15 @@ func giant(sub: String) -> Ent:
 	for e: Ent in ents.values(): if e.sub == sub and e.kind == "harvester": return e
 	return null
 func leviathan() -> Ent: return giant("leviathan")
+## The rock a harvester reaches soonest, turning included.
+func _shore(e: Ent) -> Vector2:
+	var best := home(); var least := INF
+	for r in range(12, 204, 12):
+		for i in 16:
+			var d := Vector2.from_angle(i * TAU / 16.0); var q := e.pos + d * r; var far := r + absf(angle_difference(e.yaw, atan2(-d.x, -d.y))) * 8.0
+			if far < least and terrain.is_rock(q.x, q.y): least = far; best = q + d * 8.0
+		if least < r: break
+	return best
 func giants() -> Array: return ents.values().filter(func(e): return Data.GIANTS.has(e.sub))
 static func sub_name(e: Ent) -> String: return e.sub
 ## The one the airlifter carries or is on its way to.
@@ -1015,8 +1028,11 @@ func _second() -> void:
 	else:
 		storm_t -= 1.0; storm = minf(1.0, storm + 0.05); if storm_t <= 0.0: storming = false; storm_t = rng.randf_range(900.0, 1700.0)
 	# worms
-	var ns := noises(); var loud := 0.0
-	for n in ns: loud += minf(n[1], 5.0) if ents.has(n[2]) else n[1]   # what is louder than a harvester calls something else, see _giant
+	var ns := noises(); var loud := 0.0; var wheels := 0.0
+	for n in ns:
+		if ents.has(n[2]): wheels += n[1]
+		else: loud += n[1]
+	loud += minf(wheels, Data.FLEET_NOISE)   # what is louder than a harvester calls something else, see _giant
 	worm_cd -= 1.0
 	if count_ents("worm") < 1 + level / 6: threat += minf(loud, 14.0) * 0.083
 	threat = maxf(0.0, threat - (0.4 if loud < 0.5 else 0.0))

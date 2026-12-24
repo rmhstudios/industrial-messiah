@@ -4,10 +4,10 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 
 | Crew | To the last rank | Longest wait | Longest in the first 8 h | Spice in the 10 h after the last rank |
 |---|---|---|---|---|
-| Solo | 33.4 h | 91 min | 44 min | 71 % of the start |
-| Group of 2 | 36.9 h | 101 min | 41 min | 56 % |
-| Group of 4 | 32.4 h | 86 min | 41 min | 66 % |
-| Group of 8 | 30.8 h | 100 min | 37 min | 66 % |
+| Solo | 34.0 h | 86 min | 44 min | 62 % of the start |
+| Group of 2 | 35.2 h | 89 min | 41 min | 59 % |
+| Group of 4 | 31.1 h | 74 min | 37 min | 67 % |
+| Group of 8 | 30.1 h | 71 min | 32 min | 67 % |
 
 The game does not end there. Fields grow back (`REGROW`, storms not counted here), so the model also plays ten hours past the last rank and fails if less than 10 % of the first load comes in.
 

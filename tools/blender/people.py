@@ -19,6 +19,35 @@ def weights(p, n, k=4):
     w = np.zeros(16); near = [q for q in KD.find_n(p, 40) if BN[q[1]].dot(n) > .35] or KD.find_n(p, k)
     for co, i, d in near[:k]: w += BW[i] / (d + .004)
     return w / w.sum()
+FORE, ARM, REST = [5, 9], [4, 8], [0, 1, 6, 7, 10, 11, 14, 15]
+def skin(bm):
+    """Weights for a whole piece. A forearm never touches trunk or leg, so where a piece says it does, the smaller patch is wrong."""
+    if not bm.verts: return []
+    bm.verts.ensure_lookup_table(); bm.verts.index_update(); W = np.array([weights(v.co, v.normal) for v in bm.verts])
+    for i, v in enumerate(bm.verts):   # no sleeve is this far from its arm
+        if v.co.z > .86 and W[i, FORE].sum() > .02 and math.hypot(abs(v.co.x) - .239, v.co.y + .03*smooth(1.16, .82, v.co.z)) > .062: W[i, FORE] = 0; W[i] = W[i]/W[i].sum() if W[i].sum() > .1 else np.eye(16)[1 if v.co.z > 1.05 else 0]
+    for _ in range(6):
+        fore = W[:, FORE].sum(1) > .02; rest = W[:, REST].sum(1) > .55; comp = -np.ones(len(W), int); size = []; touch = []
+        for a in range(len(W)):
+            if comp[a] >= 0 or not (fore[a] or rest[a]): continue
+            comp[a] = len(size); todo = [a]; n = 0; t = set(); kind = fore[a]
+            while todo:
+                i = todo.pop(); n += 1
+                for e in bm.verts[i].link_edges:
+                    j = e.other_vert(bm.verts[i]).index
+                    if not (fore[j] or rest[j]): continue
+                    if fore[j] != kind: t.add(j)
+                    elif comp[j] < 0: comp[j] = comp[a]; todo.append(j)
+            size.append(n); touch.append(t)
+        bad = {c for c in range(len(size)) for j in touch[c] if size[c] < size[comp[j]]}
+        if not bad: break
+        ok = [i for i in range(len(W)) if comp[i] not in bad]; kd = KDTree(len(ok)); [kd.insert(bm.verts[i].co, i) for i in ok]; kd.balance()
+        for i in range(len(W)):
+            if comp[i] in bad:
+                off = FORE + ARM if fore[i] else REST; w = W[i].copy(); w[off] = 0
+                if w.sum() < .2: w = W[kd.find(bm.verts[i].co)[1]].copy()
+                W[i] = w / w.sum()
+    return W
 HEAD = Vector((0, .02, 1.665)); _sk = {}
 _bt = BVHTree.FromPolygons([Vector(p) for p in BV], [[int(i) for i in dict.fromkeys(f)] for f in D['body']])
 _st = BVHTree.FromPolygons([Vector(p) for p in BV], [[int(i) for i in dict.fromkeys(f)] for f in D['tights']])
@@ -113,9 +142,10 @@ class Person:
         """A flat grid whose vertices are placed by the cloth simulation: UV.x 1..2 across, UV.y down, colour alpha the side."""
         s.sheet = (m, thick); return s
     def save(s):
+        W = [None if q[2] else skin(q[1]) for q in s.l]
         def joints(k, v):
             if s.l[k][2]: a = J.index(s.l[k][2]); return ((a*17+.5)/256, 0.)
-            ww = weights(v.co, v.normal); o = np.argsort(-ww); a, b = int(o[0]), int(o[1]); return ((a*16+b+.5)/256, float(ww[b]/(ww[a]+ww[b])))
+            ww = W[k][v.index]; o = np.argsort(-ww); a, b = int(o[0]), int(o[1]); return ((a*16+b+.5)/256, float(ww[b]/(ww[a]+ww[b])))
         baked = shade([(q[1], q[3]) for q in s.l], .30, .003, joints); names = []; out = bmesh.new(); uv = out.loops.layers.uv.new('UVMap'); col = out.loops.layers.float_color.new('Color')
         for m, bm, joint, wk in s.l:
             if m not in names: names.append(m)

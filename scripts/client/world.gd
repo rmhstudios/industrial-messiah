@@ -4,6 +4,7 @@ extends Node3D
 
 var terrain: Terrain; var spice: SpiceField; var fac: Factory; var claims: Array = []; var st := {}; var obj := [0, 0.0]; var crew := 0; var planet := 1; var my_id := 1
 var tv := TerrainView.new(); var sky := SkyView.new(); var builds := BuildView.new(); var figs := Figures.new(); var fx := Fx.new(); var ents := EntView.new(); var player := Player.new(); var hud; var post := ColorRect.new(); var rt
+var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.stuck
 var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var ambient: GPUParticles3D; var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
 
@@ -11,7 +12,8 @@ func setup(d: Dictionary) -> void:
 	guess.w = self
 	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); spice = SpiceField.new(terrain, Data.RESERVE * float(Data.CREWS[crew].reserve) * pow(1.7, planet - 1))
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
-	add_child(sky); add_child(tv); tv.setup(terrain, spice); add_child(figs); figs.nat.walk_on(terrain.nat); fx.w = self; add_child(fx); add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z) + PI; player.body_yaw = player.yaw; add_child(player); _scenery()
+	add_child(sky); add_child(tv); tv.setup(terrain, spice); add_child(figs); figs.nat.walk_on(terrain.nat); fx.w = self; add_child(fx); add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z) + PI; if obj[0] == 0: player.yaw = PI   # the first look falls on the desert, not on the wall of the hub
+	player.body_yaw = player.yaw; add_child(player); _scenery()
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); _pm = ShaderMaterial.new(); _pm.shader = load("res://shaders/post.gdshader"); post.material = _pm; post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(post)
 	hud = load("res://scripts/client/hud.gd").new(); hud.w = self; add_child(hud); if Discord.it: Discord.it.asked.connect(hud.ask)
 	rt = RayTracing.new(); rt.w = self; add_child(rt)
@@ -32,6 +34,22 @@ func pack_load() -> int:
 	return n
 func cant_afford(cost: Dictionary, n := 1) -> String:
 	for k in cost: if st.storage.get(k, 0) < cost[k] * n: return "Needs %d %s" % [cost[k] * n, Data.ITEMS[k].name.to_lower()]
+	return ""
+## The nearest good spice in a claimed field, on the side you come from.
+var _spot := Vector2.INF; var _spot_t := -1e9
+func spot_of_spice() -> Vector2:
+	var now := Time.get_ticks_msec() * 0.001; if _spot.is_finite() and now - _spot_t < 1.0: return _spot
+	_spot_t = now; var c := Data.erg_center(0); var a := player.p2(); if a.distance_to(c) < float(Data.ERGS[0].r): _spot = c; return c
+	for i in 80: var q := a.lerp(c, i / 80.0); if spice.amount_at(q) > 0.05: _spot = q + (c - a).normalized() * 7.0; return _spot
+	_spot = c; return c
+## Why this machine stands still, in words. "" while it runs.
+func trouble(b: Factory.B) -> String:
+	var why: int = stuck.get(b.id, 0); if why > 0: return "needs %s" % Data.ITEMS[Data.KEYS[why]].name.to_lower()
+	match why:
+		-1: return "output is full"
+		-2: return "no conveyor leads away"
+		-3: return "nothing chosen yet"
+		-4: return "the hub keeps its last %s" % b.recipe
 	return ""
 func shake(v: float) -> void: player.trauma = minf(1.0, player.trauma + v)
 
@@ -68,6 +86,7 @@ func _on(m: String, d: Variant) -> void:
 			var i := my_stat(); for k in 5: i[2 + k] = d[k]
 			if d[2] <= 0.0: player.dead = false
 		"active": builds.set_active(d)
+		"stuck": stuck = {}; for i in range(0, d.size(), 2): stuck[d[i]] = d[i + 1]
 		"spice": spice.nat.apply_tints(d); tv.set_spice(spice)
 		"badd":
 			var seen := guess.confirm(d); placed(d, not seen); guess.confirmed(d)
@@ -143,6 +162,17 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"charter": Sfx.play("objective")
 		"launch": fx.burst("land", p); Sfx.play("catapult", p)
 
+## All drumstakes strike together: the collar lands, sand jumps off the ground in a ring, and you feel it in your feet.
+var beat := 0.0
+func _drums(dt: float, c: Vector3) -> void:
+	beat += dt * 0.82; if beat < 1.0: RenderingServer.global_shader_parameter_set("beat", beat); return
+	beat = fmod(beat, 1.0); RenderingServer.global_shader_parameter_set("beat", beat)
+	for b: Factory.B in fac.machines:
+		if b.kind != "thumper" or not builds.active.has(b.id): continue
+		var p := terrain.at(b.center()); var d := p.distance_to(c); if d > 260.0: continue
+		Sfx.play("drum", p + Vector3.UP, 1.4); shake(0.22 * (1.0 - clampf(d / 45.0, 0.0, 1.0)))
+		if d < 120.0: fx.burst("land", p); tv.scuff(p, 3.4, 0.5); for i in 9: var a := i * TAU / 9.0 + beat * 7.0; tv.stamp(p + Vector3(cos(a), 0, sin(a)) * 1.5, -a, 0.55, 0.22, 0.05, 0.05)
+
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1); Probe.go()
 	sky.clock = fmod(sky.clock + dt / 1440.0, 1.0); var target: float = st.clock; if absf(angle_difference(sky.clock * TAU, target * TAU)) > 0.02: sky.clock = target
@@ -150,6 +180,6 @@ func _process(dt: float) -> void:
 	Probe.lap("sky"); if director: director.tick(dt)
 	Probe.lap("director")
 	for i in range(blows.size() - 1, -1, -1): blows[i][0] -= dt; if blows[i][0] <= 0.0: var d: Array = blows[i][1]; blows.remove_at(i); _struck(d)
-	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.update(dt, c); Probe.lap("builds"); figs.update(dt, c); ents.footfalls(); Probe.lap("figures"); tv.update(c, dt); Probe.lap("terrain"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
+	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.update(dt, c); ents.footfalls(); Probe.lap("figures"); tv.update(c, dt); Probe.lap("terrain"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
 	ambient.amount_ratio = clampf(0.45 + sky.storm, 0.0, 1.0); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35)
 	Sfx.scene(self, dt); Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

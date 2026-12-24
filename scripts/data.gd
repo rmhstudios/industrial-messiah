@@ -3,13 +3,18 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.2.1"
+const VERSION := "0.3.0"
 const RESERVE := 3800000.0        ## raw spice in the planet for a solo expedition
 const TILE := 2.0                ## metres per build tile
 const CELL := 8.0                ## metres per spice cell
 const WORLD := 2048.0            ## metres, square, centred on the hub
 const PLATEAU_R := 135.0         ## rock around the hub: worms cannot surface here
 const TICK := 0.1
+## Deep sand: far from any rock, marked on the map. A drumstake there always calls a worm.
+const DEEP_R := 60.0
+const DEEPS := ["The Hollow", "Long Quiet", "Swallower", "Old Mother's Bed", "Mile of Nothing"]
+const DRUM_TIME := 180.0             ## seconds a drumstake runs once wound
+const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
@@ -80,7 +85,7 @@ const BUILDINGS := {
 	sorter = {name = "Sorter", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "sorter", speed = 1.0, cost = {plate = 4, gear = 2}, tech = "sorting", desc = "Chosen item goes straight on. Everything else leaves by the sides."},
 	tunnel = {name = "Tunnel belt", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "tunnel", speed = 0.5, cost = {plate = 6, gear = 1}, tech = "sorting", desc = "Place two in a line, up to 6 tiles apart. Items pass underneath."},
 	crate = {name = "Buffer crate", cat = "Logistics", size = 2, hp = 200, power = 0, kind = "crate", cap = 400, cost = {plate = 20}, desc = "Holds 400 items."},
-	port = {name = "Storage port", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "port", cost = {plate = 10, gear = 2}, desc = "Puts one chosen item from company storage onto belts."},
+	port = {name = "Storage port", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "port", cost = {plate = 10, gear = 2}, desc = "Puts one chosen item from the hub onto conveyors."},
 	silo = {name = "Storage silo", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
 	pad = {name = "Harvester pad", cat = "Spice", size = 4, hp = 600, power = -5, kind = "pad", cap = 2000, cost = {plate = 40, gear = 8}, tech = "harvester", desc = "Harvesters unload here. Belts carry the spice away."},
 	derrick = {name = "Spice derrick", cat = "Spice", size = 2, hp = 300, power = -12, kind = "derrick", rate = 36.0, cost = {steel = 20, gear = 12, motor = 2}, tech = "derricks", place = "spice", desc = "Drains the spice under it, 36 a minute. Hums, and worms can hear it."},
@@ -97,7 +102,7 @@ const BUILDINGS := {
 	generator = {name = "Fuel generator", cat = "Power", size = 2, hp = 300, power = 160, kind = "burner", burn = "fuel", burn_rate = 12.0, cost = {steel = 20, motor = 4, circuit = 6}, tech = "fuel", desc = "160 kW. Burns 12 spice fuel a minute."},
 	reactor = {name = "Spice reactor", cat = "Power", size = 4, hp = 900, power = 900, kind = "burner", burn = "canned", burn_rate = 6.0, cost = {frame = 30, core = 10, motor = 30}, tech = "reactor", desc = "900 kW. Burns 6 canned spice a minute."},
 	worm_pen = {name = "Worm pen", cat = "Worms", size = 6, hp = 900, power = -20, kind = "crafter", cost = {steel = 60, glass = 60, motor = 8}, tech = "worm_pens", place = "sand", desc = "Raises small worms for bile and teeth. A hungry worm breaks out.", panel = "A hungry worm breaks out."},
-	thumper = {name = "Thumper", cat = "Worms", size = 1, hp = 60, power = 0, kind = "thumper", cost = {plate = 10, gear = 4}, tech = "thumpers", desc = "Calls worms here instead of your harvesters. Lasts 3 minutes per wind."},
+	thumper = {name = "Drumstake", cat = "Worms", size = 1, hp = 60, power = 0, kind = "thumper", cost = {plate = 10, gear = 4}, tech = "thumpers", place = "sand", desc = "Drums for 3 minutes and draws worms away from your harvesters. In deep sand one always comes."},
 	wall = {name = "Bulwark", cat = "Defence", size = 1, hp = 500, power = 0, kind = "wall", cost = {plate = 8}, desc = ""},
 	turret = {name = "Dart turret", cat = "Defence", size = 1, hp = 250, power = -5, kind = "turret", range = 26.0, dps = 14.0, cost = {plate = 20, gear = 8, wire = 10}, tech = "turrets", desc = "Shields stop half the damage."},
 	harpoon = {name = "Harpoon battery", cat = "Defence", size = 2, hp = 500, power = -15, kind = "harpoon", range = 70.0, dps = 45.0, cost = {steel = 30, motor = 6, frame = 4}, tech = "harpoons", desc = "The only turret that hurts a full grown worm."},
@@ -112,8 +117,8 @@ const CATS := ["Logistics", "Production", "Spice", "Power", "Trade", "Worms", "D
 ## The campaign's spine. pct = share of the planet's spice extracted.
 const PROPHECIES := [
 	{pct = 0.0, title = "Offworlder", text = "Nobody knows your name. The sand does not care."},
-	{pct = 0.00015, title = "Sifter", text = "You have learned what the desert is worth."},
-	{pct = 0.001, title = "Prospector", text = "The guild has opened an account for you. With interest."},
+	{pct = 0.00005, title = "Sifter", text = "You have learned what the desert is worth."},
+	{pct = 0.0005, title = "Prospector", text = "The guild has opened an account for you. With interest."},
 	{pct = 0.003, title = "Crawler Boss", text = "The houses have noticed the dust you raise."},
 	{pct = 0.0052, title = "Spice Merchant", text = "First Erg runs thin. The desert has more."},
 	{pct = 0.0125, title = "Foreman of the Erg", text = "They sing about your conveyor belts. Badly."},
@@ -146,7 +151,7 @@ const ERGS := [
 const TECHS := {
 	harvester = {name = "Spice harvester", level = 1, cost = 150, items = {plate = 40, gear = 10}, desc = "Buy one at the hub, then build a pad to unload it."},
 	refining = {name = "Refining", level = 2, cost = 1500, items = {plate = 60, wire = 40}, desc = "Refined spice sells for far more than sand with ambitions."},
-	thumpers = {name = "Thumpers", level = 2, cost = 900, items = {gear = 20}, desc = "Rhythm attracts worms. Use that."},
+	thumpers = {name = "Drumstakes", level = 2, cost = 900, items = {gear = 20}, desc = "Plant one in deep sand to call a worm."},
 	orbital = {name = "Orbital lift", level = 2, cost = 3500, items = {plate = 120, gear = 40}, desc = "Automatic sales."},
 	fast_belts = {name = "Fast conveyors", level = 3, cost = 6500, items = {gear = 80}, desc = "300 items a minute."},
 	sorting = {name = "Sorters and tunnels", level = 3, cost = 4500, items = {gear = 60, plate = 100}, desc = "Untangle the spaghetti."},
@@ -191,10 +196,11 @@ const HARVESTER_COST := {plate = 60, gear = 25}
 const HARVESTER_PRICE := 200.0
 const HARVESTER_GROWTH := 2.1     ## each extra harvester costs this much more Solars
 const HARVESTER := [{rate = 3.2, cap = 300.0}, {rate = 5.1, cap = 600.0}, {rate = 10.2, cap = 1400.0}]
-const HAND_RATE := 0.75            ## raw spice a second with the hand sifter
+const HAND_RATE := 1.5            ## raw spice a second with the hand sifter
 const HAND_ORE := 0.9
 const BUYABLE := ["plate", "wire", "gear", "glass"]   ## hub sells these at BUY_MARKUP x value, so nobody can get stuck
 const BUY_MARKUP := 4.0
+const PORT_KEEP := [0, 60, 200, 1000]   ## what a storage port can leave in the hub for building, the second is the default
 const PACK := 120                  ## items a person can carry
 const HUB_CAP := 1500.0
 const SILO_CAP := 1500.0
@@ -258,7 +264,7 @@ const ACHIEVEMENTS := {
 	ng_plus = {name = "Not My First Planet", desc = "Begin a second planet."},
 	eight = {name = "Full Crew", desc = "Play with 8 people at once."},
 	clock_30 = {name = "Shift Lead", desc = "Work the same planet for 30 hours."},
-	egg_rhythm = {name = "Without Rhythm", desc = "Sandwalk for a full minute. The worms are confused.", secret = true},
+	egg_rhythm = {name = "Out of Step", desc = "Sneak across open sand for a full minute. The worms are confused.", secret = true},
 	egg_duck = {name = "The Duke of Ducks", desc = "Kneel before true nobility.", secret = true},
 	egg_pyramid = {name = "So That's How", desc = "Find the tiny pyramid. 23,426 bricks. Somebody counted.", secret = true},
 	egg_box = {name = "What's in the Box?", desc = "Keep your hand in the box for 20 seconds.", secret = true},
@@ -269,26 +275,48 @@ const ACHIEVEMENTS := {
 	egg_night = {name = "Moonlighting", desc = "Stand on the highest rock at midnight.", secret = true},
 }
 
-## First-hour guidance. check = key evaluated in sim/progress.
+## The guide: one new idea per step, each at the moment it is needed. `why` is the one thing the step cannot show by itself.
+## goal: how much of it. mark: what the marker in the world and on the radar points at.
+## rank: needed first (steps about research take it from there), until then the card counts the spice that is missing. to: draws a dotted way from the mark to there. pick: the building, item or tech to
+## light up in the window the step opens. Finished steps are recognised in `Sim._done`, so order of play is free.
 const OBJECTIVES := [
-	{id = "sift", text = "Walk into the orange sand and hold LEFT MOUSE to sift spice", goal = 40},
-	{id = "deposit", text = "Return to the command hub and press E to unload", goal = 1},
-	{id = "ore", text = "Hold LEFT MOUSE on ferrite ore veins near the hub", goal = 60},
-	{id = "sell", text = "Open the market at the hub (P) and sell your spice", goal = 1},
-	{id = "miner", text = "Press B and place an ore miner on a ferrite vein", goal = 1},
-	{id = "smelter", text = "Build a smelter and connect it with conveyors", goal = 1},
-	{id = "feed_hub", text = "Run a conveyor of plates into the hub", goal = 20},
-	{id = "power", text = "Build a wind turbine. Machines slow down without power", goal = 1},
-	{id = "gear", text = "Build an assembler set to gearsets", goal = 1},
-	{id = "tech_harvester", text = "Research the spice harvester (T)", goal = 1},
-	{id = "harvester", text = "Buy a harvester at the hub and drive it (E)", goal = 1},
-	{id = "pad", text = "Build a harvester pad and unload 300 spice", goal = 300},
-	{id = "refine", text = "Research refining and refine 50 spice", goal = 50},
-	{id = "lift", text = "Automate sales with an orbital lift", goal = 1},
-	{id = "raid", text = "Survive your first raid. Shields only stop fast swings: hold for a slow one", goal = 1},
-	{id = "auto", text = "Put a harvester on autopilot", goal = 1},
-	{id = "messiah", text = "Extract all the spice on the planet", goal = 1},
+	{id = "reach", text = "Walk to the orange sand", why = "", goal = 1, mark = "spice"},
+	{id = "sift", text = "Hold LEFT MOUSE to sift spice", why = "", goal = 40, mark = ""},
+	{id = "deposit", text = "Unload at the hub with E", why = "", goal = 1, mark = "hub"},
+	{id = "sell", text = "Sell the spice with P", why = "", goal = 1, mark = "", pick = "raw_spice"},
+	{id = "ore", text = "Hold LEFT MOUSE on the ferrite vein", why = "", goal = 20, mark = "ore_fe"},
+	{id = "miner", text = "Place an ore miner on the vein with B", why = "It keeps digging while you do something else.", goal = 1, mark = "ore_fe", pick = "miner"},
+	{id = "smelter", text = "Place a smelter a few steps from the miner, towards the hub", why = "", goal = 1, mark = "miner", pick = "smelter"},
+	{id = "belt", text = "Drag a conveyor from the miner to the smelter", why = "Items run the way the arrows point.", goal = 1, mark = "miner", to = "smelter", pick = "belt1"},
+	{id = "feed_hub", text = "Drag a conveyor from the smelter to the hub", why = "Buildings are paid with what lies in the hub, wherever you are.", goal = 10, mark = "smelter", to = "hub", pick = "belt1"},
+	{id = "wire", text = "Build the same line on copper. Press E on the smelter to choose wire", why = "", goal = 16, mark = "ore_cu", pick = "miner"},
+	{id = "more", text = "Build a second ferrite line, so you have three smelters", why = "A miner digs only so fast. When you wait for something, build its line twice.", goal = 3, mark = "ore_fe", pick = "miner"},
+	{id = "port", text = "Place a storage port by the hub and set it to plates with E", why = "It sends goods from the hub back out onto conveyors.", goal = 1, mark = "hub", pick = "port"},
+	{id = "gear", text = "Lead the port into an assembler, and the assembler back to the hub", why = "One machine's product is the next one's material. That is a factory.", goal = 10, mark = "port", pick = "assembler"},
+	{id = "power", text = "Build a wind turbine", why = "Short of power, every machine runs slower.", goal = 1, mark = "", pick = "turbine"},
+	{id = "tech_harvester", text = "Research the spice harvester with T", why = "", goal = 1, mark = "", pick = "harvester"},
+	{id = "harvester", text = "Buy a harvester at the hub, then drive it with E", why = "", goal = 1, mark = "harvester", pick = "harvester"},
+	{id = "pad", text = "Dig 300 spice with it, and unload on a harvester pad", why = "Machines on open sand call worms. When one comes, drive onto rock.", goal = 300, mark = "pad", pick = "pad"},
+	{id = "refine", text = "Research refining. Lead spice from the pad through a refinery to the hub", why = "3 raw spice sell for 6. The refined spice they make sells for 11.", goal = 50, mark = "pad", pick = "refinery"},
+	{id = "lift", text = "Research the orbital lift and lead refined spice into it", why = "It sells by itself, but the price falls when you sell a lot of one thing.", goal = 1, mark = "", pick = "seller"},
+	{id = "stake", text = "Research drumstakes and plant one with H in deep sand", why = "The worm goes for the drum. Do not stand beside it.", goal = 1, mark = "deep", pick = "thumpers"},
+	{id = "raid", rank = 3, text = "Survive a raid. Q draws your sword", why = "Shields only stop fast swings. Hold LEFT MOUSE for a slow one.", goal = 1, mark = ""},
+	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks a refinery once the hub is full of it.", goal = 50, mark = "", pick = "steelwork"},
+	{id = "charter", rank = 4, text = "Buy the charter for a second erg at the hub", why = "A field gives less and less as it runs dry.", goal = 1, mark = "hub"},
+	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand. Give each product its own line and join them at the assembler.", goal = 40, mark = "", pick = "electronics"},
+	{id = "auto", text = "Research the autopilot and switch it on with F", why = "Harvesters then work without you, but they do not run from worms.", goal = 1, mark = "harvester", pick = "autopilot"},
+	{id = "ride", text = "Research worm hooks, call a worm and ride it", why = "Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
+	{id = "messiah", text = "Take all the spice on the planet", why = "", goal = 1, mark = ""},
 ]
+## The rank a step needs first: that of the research it is about, or its own.
+static func step_rank(i: int) -> int:
+	var d: Dictionary = OBJECTIVES[i]; var k: String = d.get("pick", ""); if BUILDINGS.has(k) and not TECHS.has(k): k = BUILDINGS[k].get("tech", "")
+	return maxi(d.get("rank", 0), TECHS[k].level if TECHS.has(k) else 0)
+static func step(id: String) -> int:
+	for i in OBJECTIVES.size(): if OBJECTIVES[i].id == id: return i
+	return OBJECTIVES.size()
+## The steps of saves from before 0.3.0, which counted positions.
+const OLD_STEPS := ["sift", "deposit", "ore", "sell", "miner", "smelter", "feed_hub", "power", "gear", "tech_harvester", "harvester", "pad", "refine", "lift", "raid", "auto", "messiah"]
 
 ## Item names <-> 1-based numbers used by the Rust core and the network.
 static var KEYS: Array = [""] + ITEMS.keys()

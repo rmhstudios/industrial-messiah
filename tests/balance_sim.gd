@@ -18,7 +18,7 @@ func _init() -> void:
 	for x in a: if x.is_valid_int(): crew = int(x)
 	var c: Dictionary = Data.CREWS[crew].duplicate(); for x in a: if "=" in x: c[x.get_slice("=", 0)] = float(x.get_slice("=", 1))
 	n = c.players; cm = c.cost; reserve = Data.RESERVE * c.reserve
-	st = {plate = 60.0, gear = 10.0}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
+	st = {plate = 100.0, gear = 10.0}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
 	while ext < reserve - 1.0 and t < 60 * 150: _minute(); t += 1
 	var h := t / 60.0
 	print("%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s)" % [c.name, h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at])

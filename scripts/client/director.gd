@@ -2,6 +2,8 @@ class_name Director
 extends Node
 ## Camera control for screenshots and the trailer. `--shot NAME --out FILE` renders one staged picture and quits.
 
+## `--shot eyes` looks through the player's own eyes and takes one picture per row: name, weapon, action, seconds into it, look up or down, speed.
+const EYES := [["stand", 0, 0, 1.0, -0.05, 0.0], ["down", 0, 0, 1.0, -1.25, 0.0], ["run", 0, 0, 1.3, -0.12, 8.0], ["sword", 1, 0, 1.0, -0.05, 0.0], ["sword_run", 1, 0, 1.2, -0.05, 8.0], ["cut0", 1, 4, 0.05, -0.05, 0.0], ["cut1", 1, 4, 0.09, -0.05, 0.0], ["cut2", 1, 4, 0.13, -0.05, 0.0], ["cut3", 1, 4, 0.20, -0.05, 0.0], ["heavy0", 1, 5, 0.25, -0.05, 0.0], ["heavy1", 1, 5, 0.33, -0.05, 0.0], ["heavy2", 1, 5, 0.37, -0.05, 0.0], ["heavy3", 1, 5, 0.45, -0.05, 0.0], ["guard", 1, 6, 0.6, -0.05, 0.0], ["dig", 2, 8, 0.9, -0.55, 0.0], ["dig2", 2, 8, 1.4, -0.55, 0.0], ["kneel", 0, 15, 0.8, -0.7, 0.0]]
 var w: World; var a := {}; var t := 0.0; var frames := 0; var cam: Camera3D
 const SHOTS := {
 	hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
@@ -18,6 +20,9 @@ static func prepare(o: Dictionary) -> void:
 	var cam_shot: Array = SHOTS.get(n, SHOTS.hub); s.clock = float(o.get("clock", cam_shot[0]))
 
 func start() -> void:
+	if a.shot == "eyes": _eyes(); return
+	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
+	if a.shot == "step": return
 	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.hud.visible = o_hud(); var p := w.player
 	match a.shot:
 		"figure": p.pos = w.terrain.at(Vector2(0, 160)); p.body_yaw = 0.6; p.weapon = 1; p.anim = 1 << 5
@@ -39,7 +44,21 @@ func place() -> void:
 		"dusk": e = g.call(Vector3(e.x, 2.4, e.z))
 		_: e.y += 5.0; l.y += 5.0
 	cam.fov = s[3]; cam.look_at_from_position(e, l)
+func _eyes() -> void:
+	var p := w.player; p.control = false; w.hud.visible = o_hud(); p.pos = w.terrain.at(Vector2(0, 178)); p.yaw = PI; p.body_yaw = PI; p.first_person = true; p._in = 1.0
+	for q in EYES:
+		if a.has("only") and not q[0] in String(a.only).split(","): continue
+		p.weapon = q[1]; p.pose = q[1] << 5; p.pitch = q[4]; var e := t + (0.7 if not a.has("quick") else 0.35)
+		while t < e: await get_tree().process_frame; _go(p, q[5])
+		p.pose = q[2] | (q[1] << 5); e = t + q[3]
+		while t < e: await get_tree().process_frame; _go(p, q[5])
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0])
+	get_tree().quit()
+func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
+	if a.shot == "eyes": t += dt; return
+	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
+	if a.shot == "step": return
 	t += dt; frames += 1
 	if a.shot in ["sand"]: w.player.pos = w.terrain.at(Vector2(20 - t * 9.0, 262 + t * 3.0)); w.player.ground_speed = 6.0; w.player.body_yaw = 1.2
 	if a.shot == "prints" and frames == 4: for i in 60: w.tv.stamp(w.terrain.at(Vector2(30 - i * 0.5, 244 + i * 0.52)), 0.8, 0.13, 0.23, 0.115, 0.05); w.tv.stamp(w.terrain.at(Vector2(4 + i * 0.5, 247 + i * 0.3)), -1.1, 0.5, 0.36, 0.16, 0.07)

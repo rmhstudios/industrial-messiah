@@ -23,6 +23,7 @@ uniform bool chevrons = false;   // a running belt. anim 6 straight, 7 and 8 ben
 uniform float hurt = 0.0;
 global uniform vec4 sand_color;
 global uniform float storm;
+global uniform float beat;       // of every drumstake, 1 is the blow
 varying vec4 baked;   // sky seen, worn edge, hollow
 varying vec3 op; varying vec3 on; varying float act; varying flat float run;
 varying flat vec3 bx; varying flat vec3 by; varying flat vec3 bz;
@@ -56,6 +57,8 @@ void vertex() {
 	bool cloth = UV.x >= 0.999; if (cloth) { j = 9; o = 9; m = 0.0; }
 	vec4 a = mix(texelFetch(joints, ivec2(j, row), 0), texelFetch(joints, ivec2(o, row), 0), m), b = mix(texelFetch(joints, ivec2(j + 1, row), 0), texelFetch(joints, ivec2(o + 1, row), 0), m), c = mix(texelFetch(joints, ivec2(j + 2, row), 0), texelFetch(joints, ivec2(o + 2, row), 0), m);
 	op = VERTEX; on = NORMAL;
+	bool skull = (j == 6 ? 1.0 - m : 0.0) + (o == 6 ? m : 0.0) > 0.45; vec4 nape = vec4(0.0, 1.50, 0.02, 1.0);
+	if (skull) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
 	if (cloth) {
 		vec3 p, du, dv; cape_surface(vec2(UV.x - 1.0, UV.y), slot, p, du, dv); vec3 n = normalize(cross(dv, du)); float side = COLOR.a; op = vec3(UV.x - 1.0, 1.0 - UV.y, 0.0); on = vec3(0.0, 0.0, side > 0.5 ? 1.0 : -1.0);
 		p += n * (side - 0.5) * 0.012; n = side > 0.5 ? n : -n; vec3 x = normalize(du), y = normalize(-dv);
@@ -66,12 +69,13 @@ void vertex() {
 	vec4 v = vec4(VERTEX, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = normalize(vec3(dot(a.xyz, NORMAL), dot(b.xyz, NORMAL), dot(c.xyz, NORMAL)));
 	bx = vec3(a.x, b.x, c.x); by = vec3(a.y, b.y, c.y); bz = vec3(a.z, b.z, c.z);
 	mat3 mm = mat3(MODEL_MATRIX); bx = normalize(mm * bx + 1e-6); by = normalize(mm * by + 1e-6); bz = normalize(mm * bz + 1e-6);
+	if (skull && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * nape).xyz) < 0.50) { VERTEX = nape.xyz; }   // you do not see your own head. Your shadow keeps it
 	}
 #else
 	op = VERTEX; on = NORMAL; mat3 r = mat3(1.0); float t = TIME * act + float(INSTANCE_ID) * 1.7;
 	if (anim == 1) { r = mat3(vec3(cos(t * 4.0), 0, -sin(t * 4.0)), vec3(0, 1, 0), vec3(sin(t * 4.0), 0, cos(t * 4.0))); }
 	else if (anim == 2) { float w = TIME * (1.1 + storm * 2.5) + float(INSTANCE_ID) * 1.7; r = mat3(vec3(cos(w), sin(w), 0), vec3(-sin(w), cos(w), 0), vec3(0, 0, 1)); }
-	else if (anim == 3) { VERTEX.y += (abs(sin(TIME * 3.1)) - 0.5) * 0.5 * act; }
+	else if (anim == 3) { VERTEX.y += (beat < 0.86 ? smoothstep(0.02, 0.80, beat) : 1.0 - pow((beat - 0.86) / 0.14, 2.0)) * 0.92 * act; }
 	else if (anim == 4) { float w = sin(t * 2.6) * 0.5 * act; r = mat3(vec3(1, 0, 0), vec3(0, cos(w), sin(w)), vec3(0, -sin(w), cos(w))); }
 	else if (anim == 5) { float w = sin(TIME * 0.35 + float(INSTANCE_ID)) * 1.4; r = mat3(vec3(cos(w), 0, -sin(w)), vec3(0, 1, 0), vec3(sin(w), 0, cos(w))); }
 	VERTEX = r * VERTEX; NORMAL = r * NORMAL; mat3 mm = mat3(MODEL_MATRIX) * r; bx = normalize(mm[0]); by = normalize(mm[1]); bz = normalize(mm[2]);

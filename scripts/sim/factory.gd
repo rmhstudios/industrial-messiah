@@ -112,7 +112,8 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	if beltlike(b): belts += 1
 	else: machines.append(b)
 	if b.kind == "crafter": set_recipe(b, Data.recipes_for(type)[0])
-	elif b.kind == "thumper": b.timer = 180.0
+	elif b.kind == "port": set_recipe(b, str(Data.PORT_KEEP[1]))
+	elif b.kind == "thumper": b.timer = Data.DRUM_TIME
 	return b
 
 func remove(b: B) -> void:
@@ -121,7 +122,10 @@ func remove(b: B) -> void:
 	if beltlike(b): belts -= 1
 	else: machines.erase(b)
 func set_rot(b: B, r: int) -> void: b.rot = r; nat.set_rot(b.id, r)
-func set_recipe(b: B, r: String) -> void: b.recipe = r; nat.set_recipe(b.id, RECIPE_IDS.find(r))
+## For a storage port the recipe is how many of the item it leaves in the hub.
+func set_recipe(b: B, r: String) -> void:
+	b.recipe = r; if b.kind == "port": nat.set_keep(b.id, int(r)); return
+	nat.set_recipe(b.id, RECIPE_IDS.find(r))
 func set_filter(b: B, item: String) -> void: b.filter = item
 
 func tick(dt: float) -> void:

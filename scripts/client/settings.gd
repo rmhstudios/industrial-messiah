@@ -37,6 +37,8 @@ const DEFS := {
 	crowd = ["People distance", "World", "range", 200, [40, 500, 1], [70, 110, 160, 220, 400], ""],
 	post = ["Film finish", "World", "range", 1.0, [0.0, 1.0, 0.01], [0.0, 1.0, 1.0, 1.0, 1.0], "Colour grade, grain and vignette."],
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
+	guide = ["Guide", "Game", "bool", true, [], [], "Next step, its marker, and a short word when a new gauge appears."],
+	eyes = ["First person on foot", "Game", "bool", true, [], [], ""],
 	sens = ["Mouse sensitivity", "Game", "range", 1.0, [0.1, 4.0, 0.01], [], ""],
 	invert = ["Invert look", "Game", "bool", false, [], [], ""],
 	discord = ["Discord", "Game", "opt", 2, ["Off", "Status", "Status and invites"], [], "An invite tells your friend this computer's address."],
@@ -50,7 +52,7 @@ const DEFS := {
 var v := {}
 var preset := 3
 var achievements := {}
-var profile := {name = "", rides = 0, planets = 0, last_ip = ""}
+var profile := {name = "", rides = 0, planets = 0, last_ip = "", tips = []}
 var _t := 0.0; var _avg := 16.0
 var temp := false       ## when true nothing is written to disk (screenshots, trailer, tests)
 

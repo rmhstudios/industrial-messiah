@@ -46,7 +46,7 @@ func _init(s := 1, crew_i := 0, planet_n := 1) -> void:
 	for i in Data.ERGS.size(): claims.append(i == 0)
 	difficulty = 1.0 + 0.35 * (planet - 1)
 	fac.add("hub", Vector2i(-3, -3), 0)
-	storage = {plate = 60, gear = 10}
+	storage = {plate = 100, gear = 10}
 
 func crew_def() -> Dictionary: return Data.CREWS[crew]
 func reserve_total() -> float: return Data.RESERVE * float(crew_def().reserve) * pow(1.7, planet - 1)
@@ -101,26 +101,43 @@ func count_ents(kind: String) -> int:
 	return n
 func _obj(id: String, n: float) -> void:
 	if n <= 0.0 or objective >= Data.OBJECTIVES.size() or Data.OBJECTIVES[objective].id != id: return
-	obj_n += n
+	_obj_at(obj_n + n)
+func _obj_at(n: float) -> void:
+	var was := obj_n; obj_n = n
 	if obj_n >= Data.OBJECTIVES[objective].goal:
-		objective += 1; obj_n = 0.0; credits += 15.0 * objective; fx("objective", Vector3.ZERO); emit.call("obj", [objective, 0.0], 0); _obj_retro()
-	elif int(obj_n) != int(obj_n - n): emit.call("obj", [objective, obj_n], 0)
-## Skip steps the crew has already done out of order.
-func _obj_retro() -> void:
+		objective += 1; obj_n = 0.0; credits += 15.0 * objective; fx("objective", Vector3.ZERO); emit.call("obj", [objective, 0.0], 0); _obj_look()
+	elif int(obj_n) != int(was): emit.call("obj", [objective, obj_n], 0)
+## Looks at the world once a second: a step counts however and whenever it was done.
+func _obj_look() -> void:
 	if objective >= Data.OBJECTIVES.size(): return
-	var id: String = Data.OBJECTIVES[objective].id; var g: float = Data.OBJECTIVES[objective].goal
-	var types := {miner = "miner", smelter = "smelter", power = "turbine", lift = "seller"}
-	if types.has(id):
-		if fac.count.get(types[id], 0) > 0: _obj(id, g)
-		return
+	var n := _done(Data.OBJECTIVES[objective].id); if n > obj_n: _obj_at(n)
+func _done(id: String) -> float:
 	match id:
-		"gear": if fac.made.get("gear", 0) > 0: _obj(id, g)
-		"tech_harvester": if techs.has("harvester"): _obj(id, g)
-		"harvester": if stats.get("drove", 0) > 0: _obj(id, g)
-		"pad": if stats.get("unloaded", 0.0) >= 300: _obj(id, g)
-		"refine": if fac.made.get("refined", 0) >= 50: _obj(id, g)
-		"raid": if raids_won > 0: _obj(id, g)
-		"auto": if stats.get("autos", 0) > 0: _obj(id, g)
+		"reach":
+			for p: P in players.values(): if spice.amount_at(p.p2()) > 0.05: return 1.0
+			return float(spice.extracted > 0.0)
+		"sift": return spice.extracted
+		"deposit": return float(storage.get("raw_spice", 0) > 0 or stats.get("sold", 0) > 0)
+		"sell": return float(stats.get("sold", 0) > 0)
+		"ore": return 99.0 * int(fac.count.get("miner", 0) > 0)
+		"miner", "smelter": return float(fac.count.get(id, 0) > 0)
+		"more": return float(fac.count.get("smelter", 0))
+		"port": for b: Factory.B in fac.machines: if b.kind == "port" and b.filter != "": return 1.0
+		"belt": return float(fac.made.get("plate", 0) > 0)
+		"wire", "steel", "circuit": return float(fac.made.get(id, 0))
+		"gear": return float(fac.made.get("gear", 0))
+		"tech_harvester": return float(techs.has("harvester"))
+		"harvester": return float(stats.get("drove", 0))
+		"pad": return stats.get("unloaded", 0.0)
+		"power": return float(fac.count.get("turbine", 0) > 0)
+		"refine": return float(fac.made.get("refined", 0))
+		"lift": return float(stats.get("auto_sold", 0) > 0)
+		"raid": return float(raids_won > 0)
+		"stake": return float(stats.get("called", 0) > 0)
+		"auto": return float(stats.get("autos", 0))
+		"charter": return float(claims.count(true) > 1)
+		"ride": return float(stats.get("rides", 0) > 0)
+	return 0.0
 
 # ---------------------------------------------------------------- players
 func join(peer: int, name: String) -> P:
@@ -161,7 +178,7 @@ func request(peer: int, act: String, a: Array) -> void:
 				for d in [b.inv, b.out]: for k in d: deposit(k, d[k])
 				_kill_building(b, false)
 		"recipe":
-			var b: Factory.B = fac.all.get(a[0])
+			var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "port" and a[1] is String and int(a[1]) in Data.PORT_KEEP: fac.set_recipe(b, str(int(a[1]))); _upd(b, p); return
 			if b and Data.RECIPES.has(a[1]) and Data.RECIPES[a[1]].machine == b.type and has_tech(Data.RECIPES[a[1]]):
 				for k in b.inv: deposit(k, b.inv[k])
 				fac.set_recipe(b, a[1]); _upd(b, p)
@@ -199,7 +216,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			var e: Ent = ents.get(a[0])
 			if e and e.kind in ["harvester", "thopter"] and e.driver == 0 and p.vehicle == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0):
 				e.driver = peer; e.auto = false; p.vehicle = e.id; emit.call("drive", [e.id, e.pos, e.yaw, e.id], peer)
-				if e.kind == "harvester": ach("first_harvester", peer); stats.drove = 1; _obj("harvester", 1)
+				if e.kind == "harvester": ach("first_harvester", peer); stats.drove = 1
 				else: ach("thopter", peer)
 			else: emit.call("drive", [0, Vector2.ZERO, 0.0, a[0]], peer)
 		"exit":
@@ -210,17 +227,17 @@ func request(peer: int, act: String, a: Array) -> void:
 			if e and e.kind == "harvester" and techs.has("autopilot"):
 				if e.driver == peer: _exit(p)
 				e.auto = not e.auto; e.state = "seek"; e.dig = false
-				if e.auto: ach("autopilot"); stats.autos = 1; _obj("auto", 1)
+				if e.auto: ach("autopilot"); stats.autos = 1
 		"attack": _player_attack(p, a[0], a[1], a[2] if a.size() > 2 else [])
 		"took": take_hit(p, clampf(a[0], 0.0, 400.0), a[1], a[2], a[3])
 		"mount":
 			for e: Ent in ents.values():
 				if e.kind == "worm" and e.state in ["circle", "ride"] and techs.has("hooks") and e.driver == 0 and e.pos.distance_to(p.p2()) < (60.0 if trust else 24.0) and (a.is_empty() or a[0] == e.id):
-					e.driver = peer; e.state = "ride"; e.t = 0.0; p.worm = e.id; p.vehicle = 0; emit.call("ride", [e.id, e.id], peer); ach("worm_ride", peer); break
+					e.driver = peer; e.state = "ride"; e.t = 0.0; p.worm = e.id; p.vehicle = 0; emit.call("ride", [e.id, e.id], peer); ach("worm_ride", peer); stats.rides = stats.get("rides", 0) + 1; break
 			if p.worm == 0 and a.size() > 0: emit.call("ride", [0, a[0]], peer)
 		"dismount": _dismount(p)
 		"thump":
-			var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "thumper": b.timer = 180.0; toast("Thumper wound", "info", peer)
+			var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "thumper": b.timer = Data.DRUM_TIME; b.data.call = 0; b.hp = b.maxhp
 		"launch": fx_others("launch", p.pos, 0, peer); ach("catapult", peer)
 		"landed": if a[0] > 150.0: ach("catapult_far", peer)
 		"accept": if a[0] < contracts.size() and not contracts[a[0]].on: contracts[a[0]].on = true; contracts[a[0]].left = 1200.0
@@ -242,6 +259,9 @@ func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false) -> bool
 	if not has_tech(def): return false
 	var c: Vector2 = (Vector2(pos) + Vector2.ONE * def.size * 0.5) * Data.TILE
 	if c.distance_to(p.p2()) > (170.0 if quiet else 60.0): return false
+	var there := fac.at(pos); if there and there.type == type and there.kind == "belt":   # drawn over again: it turns, for nothing
+		if there.rot != posmod(rot, 4): fac.set_rot(there, posmod(rot, 4)); _upd(there, p)
+		return true
 	var why := fac.can_place(type, pos)
 	if why != "":
 		if not quiet: toast(why, "bad", p.peer)
@@ -253,11 +273,7 @@ func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false) -> bool
 func _built(b: Factory.B) -> void:
 	match b.kind:
 		"belt": ach("first_belt")
-		"miner": if b.type == "miner": _obj("miner", 1)
-		"wind": _obj("power", 1)
-		"seller": _obj("lift", 1)
 		"statue": ach("statue"); toast("The Colossus stands. Very humble.", "faith")
-	if b.type == "smelter": _obj("smelter", 1)
 	if b.type == "worm_pen": ach("worm_pen")
 	if b.kind == "belt" and fac.belts >= 500: ach("belts_500")
 	_count_buildings()
@@ -281,7 +297,6 @@ func _research(p: P, id: String) -> void:
 	var it := tech_items(id)
 	if not can_afford(it, tech_cost(id)): toast("Research needs more Solars or materials", "bad", p.peer); return
 	pay(it, tech_cost(id)); techs[id] = true; toast("Research complete: " + Data.TECHS[id].name, "good"); fx("research", Vector3.ZERO, id)
-	if id == "harvester": _obj("tech_harvester", 1)
 
 func _buy_harvester(p: P) -> void:
 	var n := count_ents("harvester"); var c := Data.harvester_price(n, crew) * cost_mul()
@@ -432,7 +447,7 @@ func _harvester(e: Ent, dt: float) -> void:
 		for b: Factory.B in fac.machines:
 			if b.kind == "pad" and b.center().distance_to(e.pos) < 7.0:
 				var room: float = b.def.cap - fac.nat.out_of(b.id, 1); var n := minf(minf(e.hopper, dt * maxf(60.0, h.cap / 6.0)), room); b.acc += n; e.hopper -= n
-				var w := int(b.acc); b.acc -= w; fac.nat.put_out(b.id, 1, w); stats.unloaded = stats.get("unloaded", 0.0) + n; _obj("pad", n)
+				var w := int(b.acc); b.acc -= w; fac.nat.put_out(b.id, 1, w); stats.unloaded = stats.get("unloaded", 0.0) + n
 		if e.pos.length() < 16.0:
 			var n := minf(e.hopper, dt * 60.0); e.hopper -= n; e.dist += n; var w := int(e.dist); e.dist -= w; deposit("raw_spice", w)
 		if e.hopper < 0.01: e.hopper = 0.0
@@ -664,7 +679,7 @@ func _second() -> void:
 	if level >= 6: rogue_t -= 1.0; if rogue_t <= 0.0: rogue_t = rng.randf_range(2400.0, 3600.0); var b := _rogue_target(Ent.new()); if b: spawn_worm(b.center(), true)
 	_raid_second(); _towers(); _contracts_second(); _progress()
 	for b: Factory.B in fac.machines:
-		if b.kind == "thumper": b.timer = maxf(0.0, b.timer - 1.0)
+		if b.kind == "thumper" and b.timer > 0.0: b.timer = maxf(0.0, b.timer - 1.0); _drum(b)
 		if b.type == "worm_pen" and b.idle > 420.0: toast("A starving worm broke out of its pen", "worm"); _kill_building(b)
 	guards_t -= 1.0
 	if guards_t <= 0.0:
@@ -672,11 +687,21 @@ func _second() -> void:
 		for e: Ent in ents.values(): if e.kind == "guard": have[e.home] = have.get(e.home, 0) + 1
 		for b: Factory.B in fac.machines: if b.kind == "barracks" and have.get(b.id, 0) < b.def.guards: var g := spawn("guard", b.center() + Vector2(4.5, 0)); g.home = b.id; g.maxhp = 120.0 + level * 12.0; g.hp = g.maxhp
 	if fac.made.get("plate", 0) > 0: ach("first_plate")
-	if fac.made.get("gear", 0) > 0: _obj("gear", 1)
-	if fac.made.get("refined", 0) >= 50: _obj("refine", 50)
+	_obj_look()
 	if credits >= 1000000.0: ach("million")
 	if time >= 108000.0: ach("clock_30")
 	if stats.get("auto_sold", 0) > 0: ach("first_sale")
+
+## In deep sand somebody is always listening. Each stake gets one worm at a time.
+func _drum(b: Factory.B) -> void:
+	if terrain.deep_at(b.center()) < 0: return
+	b.data.call = b.data.get("call", 0) + 1; if b.data.call < Data.DRUM_CALL or count_ents("worm") >= 2 + level / 6: return
+	b.data.call = -50; stats.called = stats.get("called", 0) + 1; spawn_worm(b.center())
+## Everything that moves for the eye: machines at work and stakes that drum.
+func active_ids() -> PackedInt32Array:
+	var r := fac.nat.active_ids()
+	for b: Factory.B in fac.machines: if b.kind == "thumper" and b.timer > 0.0: r.append(b.id)
+	return r
 
 func _towers() -> void:
 	for b: Factory.B in fac.machines:
@@ -735,12 +760,13 @@ func player_snapshot() -> Array:
 func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), roundf(p.water), p.seq] if p else []
 func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
-const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "level", "claims", "glut", "time", "clock", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "raids_won", "contracts", "contract_t", "rep", "stats", "objective", "obj_n", "finished", "next_ent"]
+const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "level", "claims", "glut", "time", "clock", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "finished", "next_ent"]
 const FORMAT := 2
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 func to_save() -> Dictionary:
 	var d := {format = FORMAT, buildings = fac.save(), made = fac.made, amt = spice.nat.amounts(), extracted = spice.extracted, harvesters = []}
 	for k in SAVE_KEYS: d[k] = get(k)
+	d.step = Data.OBJECTIVES[objective].id if objective < Data.OBJECTIVES.size() else ""
 	d.storage = storage.duplicate(); for p: P in players.values(): for k in p.pack: d.storage[k] = d.storage.get(k, 0) + p.pack[k]   # nobody is aboard when it is opened again
 	for e: Ent in ents.values(): if e.kind in ["harvester", "thopter"]: d.harvesters.append([e.id, e.kind, e.pos, e.yaw, e.hp, e.maxhp, e.hopper, e.auto])
 	return d
@@ -758,6 +784,7 @@ static func from_save(d: Dictionary) -> Sim:
 	var s := Sim.new(d.seed, d.crew, d.planet)
 	for b in s.fac.all.values(): s.fac.remove(b)
 	for k in SAVE_KEYS: if d.has(k): s.set(k, d[k])
+	var st: String = d.step if d.get("step") is String else (Data.OLD_STEPS[d.objective] if d.get("objective") is int and d.objective >= 0 and d.objective < Data.OLD_STEPS.size() else ""); s.objective = Data.step(st); if not d.has("step"): s.obj_n = 0.0
 	s.fac.load_from(d.buildings); s.fac.load_made(d.made); s.spice.nat.load_amounts(d.amt); s.spice.nat.extracted = d.extracted; s.spice.set_claims(s.claims)
 	for h in d.harvesters: var e := Ent.new(); e.id = h[0]; e.kind = h[1]; e.pos = h[2]; e.yaw = h[3]; e.hp = h[4]; e.maxhp = h[5]; e.hopper = h[6]; e.auto = h[7]; e.state = "seek"; s.ents[e.id] = e
 	s._count_buildings(); return s

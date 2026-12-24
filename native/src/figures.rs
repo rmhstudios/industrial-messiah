@@ -97,6 +97,7 @@ struct Fig {
     model: u8, alive: bool, fresh: bool, pos: Vector3, yaw: f32, look: f32, anim: i32, was: i32, weapon: i32, speed: f32, eye: f32, cols: [f32; 3], scale: f32, hand: Transform3D,
     t: f32, life: f32, combo: u32, seed: u32, last: Vector3, vel: Vector3, acc: Vector3, face: Spring, phase: f32, going: bool, foot: [Foot; 2], steps: u32,
     ik: f32, hip: Spring, side: f32, head: Spring, nod: Spring, run: Spring, lag: Spring, over: Spring, drop: Spring, lean: [Spring; 2], arm: [Spring; 2], off: [Spring; 3], step_y: Spring, cape: [Spring; 2], blend: [Blend; J], flash: f32, fell: f32, out: [Transform3D; J],
+    eyes: Option<(f32, f32)>, hold: f32, sway: [Spring; 2],
 }
 
 /// Actions that move the whole body. All others leave the legs to `walk`.
@@ -218,6 +219,11 @@ impl Fig {
 
         // Pose of the upper body, then what the legs and eyes add to it.
         let mut r = [[0f32; 3]; J]; calm(self, &mut r); if self.anim > 2 { let keep = [r[TORSO], r[HEAD]]; if !matches!(self.anim, SNEAK) { r = [[0f32; 3]; J]; r[TORSO][0] = keep[0][0] * 0.5; } } let mut off = upper(self, &mut r);
+        if self.eyes.is_some() && self.anim == 0 { let u = self.run.x; let br = (self.life * 1.55).sin() * 0.012;   // ready, and low while running
+            if self.weapon == 1 { r[ARMR] = [mix(0.62, 0.35, u) + br, mix(0.10, 0.45, u), 0.10]; r[FORER][0] = mix(1.32, 1.55, u); r[W1] = [mix(-0.62, -0.95, u), 0.0, mix(0.10, 0.75, u)]; r[ARML] = [0.55 - br, -0.35, -0.1]; r[FOREL][0] = mix(1.25, 1.5, u); }
+            if self.weapon == 2 { r[ARMR] = [mix(0.60, 0.40, u) + br, 0.10, 0.08]; r[FORER][0] = 1.30; r[W2] = [-0.55, 0.0, 0.0]; r[ARML] = [0.75 - br, -0.45, 0.0]; r[FOREL][0] = 1.15; } }
+        if self.eyes.is_some() && self.anim == LIGHT { r[ARMR][0] -= 0.10; r[ARMR][1] *= 0.55; }
+        if self.eyes.is_some() && self.anim == HEAVY { let k = s(0.0, 0.26, self.t) - s(0.29, 0.41, self.t) * 0.36; r[ARMR] = [2.0 * k, -0.25, 0.0]; r[ARML] = [1.95 * k, -0.45, 0.0]; r[FORER][0] = r[FORER][0].max(0.25); }
         let sway = if full { 0.0 } else { 1.0 }; let (l, q) = (self.arm[0].x, self.arm[1].x); let steady = if matches!(self.anim, 0 | SNEAK) { 1.0 } else { 0.35 };
         if !full {
             let down = [self.foot[0].t >= 1.0, self.foot[1].t >= 1.0]; let u = self.run.x; let low = stance(self.anim, self.weapon)[0] + 0.035 * u; let air = !down[0] && !down[1]; let x = match down { [true, false] => -1.0, [false, true] => 1.0, _ => 0.0 }; let x = self.over.to(x, 0.028, dt);
@@ -252,6 +258,7 @@ impl Fig {
             let low = [(HEAD, [0.0, 1.84, 0.0]), (HEAD, [0.0, 1.70, 0.13]), (TORSO, [0.0, 1.45, 0.24]), (TORSO, [0.0, 1.18, 0.26]), (BODY, [0.0, 0.92, 0.15]), (BODY, [0.0, 0.86, 0.0]), (SHINL, [-0.1, 0.52, -0.07]), (SHINR, [0.1, 0.52, -0.07]), (14, [-0.1, 0.0, -0.15]), (15, [0.1, 0.0, -0.15]), (14, [-0.1, 0.0, 0.09]), (15, [0.1, 0.0, 0.09])].iter().map(|(j, p)| (m[*j] * v3(*p)).y).fold(f32::MAX, f32::min);
             let lift = (-low * rest).max(-low.min(0.0) * (1.0 - ik)); let lift = if rest > 0.0 && low > 0.0 { -low * rest } else { lift }; for x in &mut m { x.origin.y += lift; }
         }
+        if let Some((yaw, pitch)) = self.eyes { self.arms_in_view(&mut m, &r, &q, yaw, pitch, dt); }
         for i in 0..2 {
             let [a, b, e] = LEG[i]; let (h, kn, an) = (m[a] * v3(PIVOT[a]), m[b] * v3(PIVOT[b]), m[e] * v3(PIVOT[e])); self.foot[i].fk = rot * (an * c) + root;
             if ik < 0.001 { continue; }
@@ -267,6 +274,20 @@ impl Fig {
         for (k, w) in [trail, (-lv.x * 0.05 + spin * 0.045).clamp(-0.5, 0.5)].into_iter().enumerate() { let n = (dt / 0.012).ceil().clamp(1.0, 8.0); let h = dt / n; for _ in 0..n as i32 { let z = &mut self.cape[k]; z.v += ((w - z.x) * 85.0 - z.v * 10.0) * h; z.x += z.v * h; } }
         let hang = if matches!(self.anim, DODGE | DEAD) { [self.cape[0].x * 0.3, 0.0, 0.0] } else { [(self.cape[0].x - pitch).clamp(-1.2, 0.35), 0.0, (self.cape[1].x - roll).clamp(-0.5, 0.5)] }; let p = v3(PIVOT[CAPE]); let k = turn(hang); m[CAPE] = m[TORSO] * Transform3D::new(k, p - k * p); self.out = m;
         self.hand = Transform3D::new(rot * Basis::from_scale(Vector3::new(c, c, c)), root) * m[W1] * Transform3D::new(Basis::IDENTITY, v3(PIVOT[W1]));
+    }
+}
+impl Fig {
+    /// Seen through your own eyes, whatever the hands hold follows the view: the arms hang from a neck that looks where you
+    /// look. Empty hands stay with the body.
+    fn arms_in_view(&mut self, m: &mut [Transform3D; J], r: &[[f32; 3]; J], q: &[Basis; J], yaw: f32, pitch: f32, dt: f32) {
+        let busy = matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE); let hold = if self.anim == DODGE || self.anim == DEAD { 0.0 } else if busy || self.weapon != 0 { 1.0 } else { 0.0 }; self.hold += (hold - self.hold) * (1.0 - (-dt * 9.0).exp());
+        let want = wrap(yaw - self.face.x); self.sway[0].x = want - wrap(want - self.sway[0].x); self.sway[0].to(want, 0.022, dt); self.sway[1].to(pitch, 0.022, dt); if self.hold < 0.002 { return; }
+        let (ya, pi) = (want + (self.sway[0].x - want).clamp(-0.12, 0.12), pitch.clamp(-0.95, 1.1) + (self.sway[1].x - pitch).clamp(-0.10, 0.10));
+        // Swings keep a part of the turn of the body, else the blade would leave the picture.
+        let own = match self.anim { LIGHT => 0.22, HEAVY => 0.25, _ => 0.0 }; let swing = turn([r[TORSO][0] * own * 0.5, (r[TORSO][1] + r[BODY][1]) * own, r[TORSO][2] * own]);
+        let view = Basis::from_axis_angle(Vector3::UP, ya) * Basis::from_axis_angle(Vector3::RIGHT, pi) * swing; let neck = v3(PIVOT[HEAD]); let at = m[TORSO] * neck; let body = m[TORSO].basis.orthonormalized().get_quaternion();
+        let b = Basis::from_quaternion(body.slerp(view.orthonormalized().get_quaternion(), self.hold)); let bob = (self.phase * TAU).sin() * 0.012 * s(0.5, 4.0, flat(self.vel).length()); let up = Vector3::new(bob * 0.8, 0.055 + bob.abs(), -0.05) * self.hold;
+        let frame = Transform3D::new(b, at + b * up - b * neck); for j in [ARML, FOREL, ARMR, FORER, W1, W2] { let p = v3(PIVOT[j]); let up = PARENT[j]; m[j] = if up == TORSO { frame } else { m[up] } * Transform3D::new(q[j], p - q[j] * p); }
     }
 }
 fn dir_len(v: Vector3, yaw: f32) -> f32 { v.dot(fwd(yaw)) }
@@ -299,7 +320,7 @@ impl NativeFigures {
     fn spawn(&mut self, model: i64, scale: f32) -> i64 {
         self.born = self.born.wrapping_add(1); let z = Spring::default();
         let n = Fig { model: model as u8, alive: true, fresh: true, pos: Vector3::ZERO, yaw: 0.0, look: 0.0, anim: 0, was: 0, weapon: 1, speed: 0.0, eye: 0.0, cols: [0.0; 3], scale, hand: Transform3D::IDENTITY, t: 0.0, life: hash(self.born) * 40.0, combo: 0, seed: self.born, last: Vector3::ZERO, vel: Vector3::ZERO, acc: Vector3::ZERO, face: z, phase: 0.0, going: false, foot: [Foot::default(); 2], steps: 0,
-            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J] };
+            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J], eyes: None, hold: 0.0, sway: [z; 2] };
         if let Some(i) = self.f.iter().position(|f| !f.alive) { self.f[i] = n; if let Some(c) = self.capes.get_mut(i) { *c = None; } return i as i64; }
         if self.f.len() >= self.rows { return -1; } self.f.push(n); self.f.len() as i64 - 1
     }
@@ -317,6 +338,10 @@ impl NativeFigures {
         let Some(f) = self.f.get_mut(i as usize) else { return }; let anim = anim as i32; if anim != f.anim { f.anim = anim; f.t = 0.0; if anim == LIGHT || anim == STAGGER { f.combo += 1; } }
         f.pos = pos; f.yaw = yaw; f.look = look; f.speed = speed; f.eye = pitch; f.weapon = weapon as i32; f.cols = [house, flash, speed];
     }
+    /// Seen through this one's own eyes: where they look. Call every frame, `on` false for everybody else.
+    #[func] fn eyes(&mut self, i: i64, on: bool, yaw: f32, pitch: f32) { if let Some(f) = self.f.get_mut(i as usize) { f.eyes = if on { Some((yaw, pitch)) } else { None }; if !on { f.hold = 0.0; } } }
+    /// From the feet to the base of the skull, as last posed.
+    #[func] fn neck(&self, i: i64) -> Vector3 { self.f.get(i as usize).map_or(Vector3::UP * 1.58, |f| Basis::from_axis_angle(Vector3::UP, f.face.x) * (f.out[TORSO] * v3(PIVOT[HEAD])) * f.scale + Vector3::UP * f.step_y.x) }
     /// The same action again, from the start.
     #[func] fn restart(&mut self, i: i64) { if let Some(f) = self.f.get_mut(i as usize) { f.t = 0.0; f.combo += 1; f.was = -1; } }
     #[func] fn hand(&self, i: i64) -> Transform3D { self.f.get(i as usize).map_or(Transform3D::IDENTITY, |f| f.hand) }

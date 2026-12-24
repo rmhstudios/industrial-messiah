@@ -24,7 +24,8 @@ func _ready() -> void:
 	if args.has("trailer") and not load("res://tools/trailer/shots.gd").can_instantiate(): get_tree().quit(1); return
 	if args.has("trailer"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "trailer"}, false); return
 	if args.has("bot"): Settings.temp = true
-	if args.get("bot", "") == "opening": Net.host({seed = int(args.get("seed", "5")), crew = 0, name = "bot"}, false); return
+	if args.get("bot", "") in ["opening", "play"]: Net.host({seed = int(args.get("seed", "5")), crew = 0, name = "bot"}, false); return
+	if args.has("state"): Settings.temp = true; Net.host({state = FileAccess.open(args.state, FileAccess.READ).get_var()[0], name = "shot"}, false); return
 	if args.has("shot"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "shot"}, false); return
 	if args.has("host"): Net.my_name = args.get("name", "Host"); Net.host({seed = 5, crew = 1, name = "test"}, true, int(args.get("port", str(Net.PORT)))); return
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.join(args.join); return
@@ -41,7 +42,7 @@ func _on(m: String, d: Variant) -> void:
 	if world: world.queue_free()
 	var film = load("res://tools/trailer/shots.gd").new() if args.has("trailer") else null; if film: film.a = args; film.prepare(Net.sim)
 	if film: var q: Vector3 = d.pos; d = Net.sim.welcome(); d.you = 1; d.pos = q
-	if args.has("shot"): Director.prepare(args); for k in ["you", "pos"]: pass
+	if args.has("shot") and not args.has("state"): Director.prepare(args)
 	if args.has("shot"): var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(); d.you = you; d.pos = p
 	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
 	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new() if load("res://tests/client_bot.gd").can_instantiate() else null; if bot == null: get_tree().quit(1); return

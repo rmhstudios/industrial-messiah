@@ -22,7 +22,7 @@ struct Recipe { time: f32, input: Vec<(u8, i32)>, output: Vec<(u8, i32)> }
 struct Bld { prog: f32, speed: f32, next: u32, link: u32, from: u32, x: i32, y: i32, kind: Kind, item: u8, rot: u8, filter: u8 }
 struct Mach {
     slot: u32, size: i32, power: f32, rate: f32, cap: i32, recipe: i32, product: u8, burn: u8, busy: bool, active: bool, rr: u32,
-    acc: f32, timer: f32, idle: f32, load: f32, inv: Vec<i32>, out: Vec<i32>, outs: Vec<u32>, total: i32,
+    acc: f32, timer: f32, idle: f32, still: f32, load: f32, inv: Vec<i32>, out: Vec<i32>, outs: Vec<u32>, total: i32,
 }
 
 #[derive(GodotClass)]
@@ -51,7 +51,12 @@ impl NativeFactory {
         }
         for mi in 0..self.m.len() {
             let (s, n) = (self.m[mi].slot as usize, self.m[mi].size); let (x, y) = (self.b[s].x, self.b[s].y); let mut outs = vec![];
-            for k in 0..n { for (dx, dy, r) in [(n, k, 0u8), (k, n, 1), (-1, k, 2), (k, -1, 3)] { let o = self.at(x + dx, y + dy); if o != NONE && self.b[o as usize].kind.belt() && self.b[o as usize].rot == r { outs.push(o); } } }
+            for k in 0..n { for (dx, dy, r) in [(n, k, 0u8), (k, n, 1), (-1, k, 2), (k, -1, 3)] {
+                let o = self.at(x + dx, y + dy); if o == NONE || !self.b[o as usize].kind.belt() { continue; } let q = &self.b[o as usize];
+                // A conveyor that leads away. Or one that begins here and runs along the side: it was meant for this machine.
+                let begins = || q.kind == Kind::Belt && q.rot != (r + 2) % 4 && { let d = DIRS[q.rot as usize]; self.at(q.x - d.0, q.y - d.1) == NONE } && !(0..4).any(|i| { let f = self.at(q.x + DIRS[i].0, q.y + DIRS[i].1); f != NONE && self.b[f as usize].kind.belt() && (self.b[f as usize].next == o || self.b[f as usize].kind == Kind::Splitter) });
+                if q.rot == r || begins() { outs.push(o); }
+            } }
             self.m[mi].outs = outs;
         }
         let mut seen = vec![false; self.b.len()]; let mut chain = vec![];
@@ -163,7 +168,7 @@ impl NativeFactory {
         let i = s as usize; self.id_of[i] = id; self.live[i] = true; self.rrs[i] = 0; self.mach_of[i] = NONE; self.slot_of.insert(id, s); let sz = n[0] as i32;
         if !k.belt() {
             self.mach_of[i] = self.m.len() as u32;
-            self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0 });
+            self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, still: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0 });
         }
         for b in 0..sz { for a in 0..sz { self.tiles.insert((x + a, y + b), s); } }
         self.topo = true;
@@ -179,6 +184,8 @@ impl NativeFactory {
     #[func] fn id_at(&self, x: i64, y: i64) -> i64 { let s = self.at(x as i32, y as i32); if s == NONE { 0 } else { self.id_of[s as usize] } }
     #[func] fn set_rot(&mut self, id: i64, rot: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].rot = rot as u8; self.topo = true; } }
     #[func] fn set_filter(&mut self, id: i64, item: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].filter = item as u8; } }
+    /// A port leaves this many of its item in the hub.
+    #[func] fn set_keep(&mut self, id: i64, n: i64) { if let Some(m) = self.mach(id) { self.m[m].cap = n.max(0) as i32; } }
     #[func] fn set_recipe(&mut self, id: i64, r: i64) { if let Some(m) = self.mach(id) { let m = &mut self.m[m]; m.recipe = r as i32; m.busy = false; m.acc = 0.0; m.inv.iter_mut().for_each(|v| *v = 0); } }
     #[func] fn inv(&self, id: i64) -> PackedInt32Array { self.mach(id).map_or(PackedInt32Array::new(), |m| PackedInt32Array::from(self.m[m].inv.clone())) }
     #[func] fn out(&self, id: i64) -> PackedInt32Array { self.mach(id).map_or(PackedInt32Array::new(), |m| PackedInt32Array::from(self.m[m].out.clone())) }
@@ -222,13 +229,14 @@ impl NativeFactory {
                 }
                 Kind::Pad => for _ in 0..self.m[mi].outs.len() { if self.m[mi].out[raw] > 0 && self.emit(mi, raw as u8) { self.m[mi].out[raw] -= 1; } else { break; } },
                 Kind::Crate => if self.m[mi].total > 0 { for it in 1..self.items { if self.m[mi].inv[it] > 0 && self.emit(mi, it as u8) { self.m[mi].inv[it] -= 1; self.m[mi].total -= 1; break; } } },
-                Kind::Port => { let f = self.b[slot].filter; if f != 0 { for _ in 0..self.m[mi].outs.len() { if self.storage[f as usize] > 0 && self.emit(mi, f) { self.storage[f as usize] -= 1; } else { break; } } } }
+                Kind::Port => { let f = self.b[slot].filter; if f != 0 { for _ in 0..self.m[mi].outs.len() { if self.storage[f as usize] > self.m[mi].cap && self.emit(mi, f) { self.storage[f as usize] -= 1; } else { break; } } } }
                 Kind::Seller => {
                     let sat = self.sat; let items = self.items; let m = &mut self.m[mi]; m.timer = (m.timer + dt * 10.0 * sat).min(4.0); m.active = m.total > 0;
                     while m.timer >= 1.0 { m.timer -= 1.0; if m.total == 0 { continue; } for q in 0..items { let it = (m.rr as usize + q) % items; if m.inv[it] > 0 { m.inv[it] -= 1; m.total -= 1; m.rr = (it as u32 + 1) % items as u32; self.sold[it] += 1; self.auto_sold += 1; break; } } }
                 }
                 _ => {}
             }
+            let m = &mut self.m[mi]; if m.active { m.still = 0.0; } else { m.still += dt; }
         }
         PackedInt32Array::from(self.storage.clone())
     }
@@ -239,6 +247,26 @@ impl NativeFactory {
     /// Conveyor ids in the same order as belt_bytes().
     #[func]
     fn belt_ids(&mut self) -> PackedInt32Array { if self.topo { self.rebuild(); } PackedInt32Array::from(self.order.iter().map(|&s| self.id_of[s as usize] as i32).collect::<Vec<_>>()) }
+    /// Machines that have stood still for a while and why, as [id, reason]: an item number it waits for, -1 no room for what it
+    /// makes, -2 nothing leads away from it, -3 nothing chosen.
+    #[func]
+    fn stuck(&self) -> PackedInt32Array {
+        let mut r = vec![];
+        for m in &self.m {
+            if m.active || m.still < 4.0 { continue; } let id = self.id_of[m.slot as usize] as i32; let k = self.b[m.slot as usize].kind;
+            let why = match k {
+                Kind::Crafter if m.recipe < 0 => -3,
+                Kind::Crafter => { let rc = &self.recipes[m.recipe as usize]; if let Some(q) = rc.input.iter().find(|q| m.inv[q.0 as usize] < q.1) { q.0 as i32 } else if m.outs.is_empty() { -2 } else { -1 } }
+                Kind::Miner | Kind::Derrick => if m.outs.is_empty() { -2 } else { -1 },
+                Kind::Port => if self.b[m.slot as usize].filter == 0 { -3 } else if m.outs.is_empty() { -2 } else if self.storage[self.b[m.slot as usize].filter as usize] <= m.cap { -4 } else { continue },
+                Kind::Pad => if m.outs.is_empty() && m.out[self.raw_item as usize] > 0 { -2 } else { continue },
+                Kind::Burner => m.burn as i32,
+                _ => continue,
+            };
+            r.push(id); r.push(why);
+        }
+        PackedInt32Array::from(r)
+    }
     /// Machines currently working, as a flat [id, active] list for client animation.
     #[func]
     fn active_ids(&self) -> PackedInt32Array { PackedInt32Array::from(self.m.iter().filter(|m| m.active).map(|m| self.id_of[m.slot as usize] as i32).collect::<Vec<_>>()) }

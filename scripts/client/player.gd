@@ -7,16 +7,16 @@ const WALK := 4.6; const RUN := 8.2; const SNEAK := 2.1; const G := 19.0
 ## How tall a building is to someone walking into it.
 const TOP := {hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0}
 var w; var cam := Camera3D.new(); var pos := Vector3(0, 8, 13); var vel := Vector3.ZERO; var yaw := 0.0; var pitch := -0.15; var body_yaw := 0.0; var ground_speed := 0.0
-var anim := 0; var weapon := 0; var first_person := false; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true; var turning := false
+var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true; var turning := false
 var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := false; var dodge_t := 0.0; var dodge_dir := Vector3.ZERO; var trauma := 0.0; var air_from := Vector3.INF; var launched := false
 var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var vvy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _fov := 0.0; var lens := 1.0
 # building
 var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []
-var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var camera_owned := true; var puppet := false   ## puppet: a director poses the figure, no input or physics
+var kneel_t := 0.0; var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var camera_owned := true; var pose := -1; var puppet := false   ## puppet: a director poses the figure, no input or physics
 
 func _ready() -> void:
 	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts)
-func _opts() -> void: _fov = Settings.v.fov
+func _opts() -> void: _fov = Settings.v.fov; first_person = Settings.v.eyes and not puppet
 func key(k: Key) -> bool: return control and Input.is_physical_key_pressed(k)
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
 func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
@@ -38,7 +38,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		konami.append(e.physical_keycode); if konami.size() > 10: konami.pop_front()
 		if konami == [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]: Net.send("egg", ["egg_code"]); w.fx.burst("spice", pos); for i in 6: w.fx.burst("blast", pos + Vector3.UP * i)
 		match e.physical_keycode:
-			KEY_V: first_person = not first_person
+			KEY_V: first_person = not first_person; Settings.put("eyes", first_person)
 			KEY_R: if build != "": rot = (rot + 1) % 4 if not e.shift_pressed else (rot + 3) % 4
 			KEY_Q: if hands(): weapon = (weapon + 1) % 3; Sfx.play("draw" if weapon == 1 else "cloth", pos)
 			KEY_1: weapon = 1
@@ -48,6 +48,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_E: _use()
 			KEY_F: if vehicle: Net.send("auto", [vehicle])
 			KEY_G: Net.send("shield", [not w.me().get("shield_on", false)]); w.me()["shield_on"] = not w.me().get("shield_on", false)
+			KEY_H: plant()
 			KEY_TAB: overview = not overview
 			KEY_SPACE: if hands() and grounded: vel.y = 6.8; grounded = false; Sfx.play("cloth", pos)
 			KEY_ALT: if hands() and grounded and dodge_t <= 0.0: dodge_dir = wish() if wish().length() > 0.1 else -fwd(); dodge_t = 0.42; act = 0; w.fx.burst("land", pos); Sfx.play("cloth", pos)
@@ -97,6 +98,12 @@ func _use() -> void:
 		"panel": w.hud.open_machine(target.b)
 		"thump": Net.send("thump", [target.b.id])
 		"launch": launch(target.b)
+## A drumstake goes into the sand right in front of you.
+func plant() -> void:
+	if not hands() or not grounded or not w.st.techs.has("thumpers"): return
+	var at := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.7; var t := Vector2i(floori(at.x * 0.5), floori(at.y * 0.5)); var no: String = w.fac.can_place("thumper", t); if no == "": no = w.cant_afford(Data.BUILDINGS.thumper.cost)
+	if no: w.hud.toast(no, "bad"); return
+	set_build(""); kneel_t = 0.9; w.guess.act("build", ["thumper", t, 0])
 func launch(b: Factory.B) -> void:
 	var d := BuildView.dirv(b.rot); pos = Vector3(b.center().x, b.data.xf.origin.y + 2.4, b.center().y); vel = d * 40.0 + Vector3.UP * 26.0; grounded = false; launched = true; air_from = pos; yaw = atan2(-d.x, -d.z); trauma = 0.8; Net.send("launch"); w.fx.burst("land", pos)
 
@@ -112,7 +119,7 @@ func surface(p: Vector3, step := 0.55) -> Array:   ## [floor height, blocked by 
 
 func _physics(dt: float) -> void:
 	var wd := wish(); var sneak := key(KEY_CTRL); var run := key(KEY_SHIFT) and not sneak and act == 0; var sp := SNEAK if sneak else (RUN if run else WALK)
-	if act == Figures.HEAVY or anim & 31 == Figures.MINE: sp *= 0.25
+	if act == Figures.HEAVY or anim & 31 == Figures.MINE or kneel_t > 0.0: sp *= 0.25
 	elif anim & 31 == Figures.BLOCK or act: sp *= 0.55
 	var s := surface(pos); var sand: bool = not w.terrain.is_rock(pos.x, pos.z) and s[1] == null; if sand and not sneak: sp *= 0.88
 	if grounded: var up := maxf(0.0, w.terrain.height(pos.x + wd.x, pos.z + wd.z) - pos.y); sp /= 1.0 + up * 1.1
@@ -133,18 +140,21 @@ func _physics(dt: float) -> void:
 	else: grounded = false
 	ground_speed = Vector2(vel.x, vel.z).length(); var face := wd if act == 0 and not rmb and not lmb else fwd()
 	if face.length() > 0.1: body_yaw = lerp_angle(body_yaw, atan2(-face.x, -face.z), 1.0 - exp(-dt * 20.0))
+	elif first_person:   # standing: the hips follow once the eyes have gone far enough
+		var off := absf(angle_difference(body_yaw, yaw)); if off > 0.7: turning = true
+		if turning: body_yaw = rotate_toward(body_yaw, yaw, dt * (3.0 + off * 6.0)); turning = off > 0.08
 	elif weapon == 1:   # sword drawn and standing: turn on the spot once the eyes have gone far enough
 		var off := absf(angle_difference(body_yaw, yaw)); if off > 1.0: turning = true
 		if turning: body_yaw = rotate_toward(body_yaw, yaw, dt * 5.0); turning = off > 0.12
 	# choose the pose
-	act_t += dt; if act == Figures.LIGHT and act_t > 0.27 or act == Figures.HEAVY and act_t > 0.62: act = 0
+	act_t += dt; kneel_t = maxf(0.0, kneel_t - dt); if act == Figures.LIGHT and act_t > 0.27 or act == Figures.HEAVY and act_t > 0.62: act = 0
 	var a := 0; var mining := false
 	if act: a = act
 	elif dodge_t > 0.0: a = Figures.DODGE
 	elif not grounded and (pos.y - f > 0.7 or launched): a = Figures.FALL
 	elif rmb and weapon == 1 and build == "": a = Figures.BLOCK
 	elif lmb and weapon != 1 and build == "": weapon = 2; a = Figures.MINE; mining = true
-	elif key(KEY_C): a = Figures.KNEEL
+	elif key(KEY_C) or kneel_t > 0.0: a = Figures.KNEEL
 	elif sneak: a = Figures.SNEAK
 	anim = a | (weapon << 5); if lmb: lmb_t += dt
 	if mining and fmod(act_t, 0.6) < dt: var hit := pos + fwd() * 1.1; w.fx.burst("spice" if w.spice.amount_at(Vector2(hit.x, hit.z)) > 0.0 else "step", hit); w.tv.stamp(hit, yaw, 0.35, 0.3, 0.06, 0.03); Sfx.play("sift", pos)
@@ -203,28 +213,40 @@ func tick(dt: float) -> void:
 		if vehicle: _drive(dt)
 		elif worm: _ride(dt)
 		else: _physics(dt)
+	if pose >= 0: anim = pose
 	if camera_owned: _camera(dt)
 	_aim(); _send += dt
 	if _send >= 0.0333:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(key(KEY_SHIFT) and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
 		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
 
+## Is the picture taken through your own eyes?
+func inside() -> bool: return first_person and vehicle == 0 and worm == 0 and not overview and not dead and not puppet
 func _camera(dt: float) -> void:
-	trauma = maxf(0.0, trauma - dt * 0.9); var foc := pos + Vector3.UP * 1.58; var d := dist; var side := 0.55; var py := pitch
-	if vehicle: foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2); side = 0.0
-	elif worm: foc = pos + Vector3.UP * 3.0; d = maxf(16.0, dist * 3.0); side = 0.0
-	elif overview: foc = pos + Vector3.UP * 2.0; d = maxf(26.0, dist); side = 0.0; py = minf(pitch, -0.75)
-	var b := Basis.from_euler(Vector3(py, yaw, 0)); _cam_y = foc.y if absf(_cam_y - foc.y) > 6.0 else lerpf(_cam_y, foc.y, 1.0 - exp(-dt * 16.0)); foc.y = _cam_y; var at := foc
-	if first_person and not vehicle and not worm and not overview: at = pos + Vector3.UP * 1.66 - b.z * 0.10
-	else:
-		at = foc + b.x * side; var step := d / 12.0; var to := at
+	trauma = maxf(0.0, trauma - dt * 0.9); var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); _in = move_toward(_in, float(want), dt * 3.2); var k := smoothstep(0.0, 1.0, _in)
+	var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var at := Vector3.ZERO; var look := b
+	if k < 1.0:
+		var foc := pos + Vector3.UP * 1.58; var d := dist; var side := 0.55; var py := pitch; var yw := yaw
+		if vehicle: foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2); side = 0.0
+		elif worm:   # low behind the rider's shoulder, dragged along by the animal, with its whole back ahead
+			_wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 5.0)); yw = _wyaw + sin(t * 0.23) * 0.05; py = clampf(pitch * 0.8 - 0.04 + sin(t * 0.31) * 0.015, -0.9, 0.45); foc = pos + Vector3.UP * 1.9; d = clampf(dist * 1.75, 5.0, 40.0); side = 1.7 + sin(t * 0.17) * 0.4
+			roll = clampf(angle_difference(vyaw, yaw) * -0.10, -0.12, 0.12); kick = 9.0
+		elif overview: foc = pos + Vector3.UP * 2.0; d = maxf(26.0, dist); side = 0.0; py = minf(pitch, -0.75)
+		look = Basis.from_euler(Vector3(py, yw, 0)); _cam_y = foc.y if absf(_cam_y - foc.y) > 6.0 else lerpf(_cam_y, foc.y, 1.0 - exp(-dt * (16.0 if not worm else 5.0))); foc.y = _cam_y; at = foc + look.x * side; var step := d / 12.0; var to := at
 		for i in 12:
-			var n := at + b.z * step * (i + 1)
+			var n := at + look.z * step * (i + 1)
 			if surface(n, 0.0)[0] + 0.35 > n.y or surface(n, 0.0).size() > 2: break
 			else: to = n
 		at = to; at.y = maxf(at.y, w.terrain.height(at.x, at.z) + 0.4)
-	var sh: float = trauma * trauma * Settings.v.shake; var t := Time.get_ticks_msec() * 0.001; var q := Vector3(sin(t * 41.0) * 0.03, sin(t * 37.0 + 2.0) * 0.03, sin(t * 29.0) * 0.04) * sh
-	cam.global_transform = Transform3D(Basis.from_euler(Vector3(py, yaw, 0) + q), at); cam.fov = lerpf(cam.fov, _fov + clampf(ground_speed - 5.0, 0.0, 6.0) * 1.2 + (minf(absf(vspd), 46.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
+	if k > 0.0:   # the head of your own body, with most of the bobbing taken out
+		var fig: int = w.me().get("fig", -1); var neck: Vector3 = w.figs.nat.neck(fig) if fig >= 0 else Vector3.UP * 1.58
+		if absf(neck.x) + absf(neck.z) > 1.2 or neck.y < 0.3 or neck.y > 2.2: neck = Vector3.UP * 1.55
+		_eye = _eye.lerp(neck, 1.0 - exp(-dt * 11.0)); var own := pos + _eye + Vector3.UP * 0.125 + fwd() * (0.13 + 0.15 * smoothstep(0.35, 1.2, -pitch)); own.y = maxf(own.y, w.terrain.height(own.x, own.z) + 0.25); at = own if k >= 1.0 else at.lerp(own, k); look = b if k >= 1.0 else look.slerp(b, k)
+		if want: roll = clampf((vel.x * cos(yaw) - vel.z * sin(yaw)) * -0.0022, -0.02, 0.02)
+	else: _eye = Vector3.UP * 1.55
+	_roll = lerpf(_roll, roll, 1.0 - exp(-dt * 4.0)); var sh: float = trauma * trauma * Settings.v.shake; var q := Vector3(sin(t * 41.0) * 0.03, sin(t * 37.0 + 2.0) * 0.03, sin(t * 29.0) * 0.04) * sh * (0.6 if want else 1.0)
+	cam.near = 0.035 if k > 0.5 else 0.08; cam.global_transform = Transform3D(look * Basis.from_euler(q + Vector3(0, 0, _roll)), at)
+	cam.fov = lerpf(cam.fov, _fov + kick + clampf(ground_speed - 5.0, 0.0, 6.0) * 1.2 + (minf(absf(vspd), 46.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
 
 func _aim() -> void:
 	target = {}; if dead: return
@@ -242,14 +264,34 @@ func _aim() -> void:
 	var b: Factory.B = null; for i in 14: var q := pos + Vector3.UP * 1.2 + d * i * 0.6; b = w.fac.at(Vector2i(floori(q.x * 0.5), floori(q.z * 0.5))); if b: break
 	if removing and cursor.is_finite(): b = w.fac.at(Vector2i(floori(cursor.x * 0.5), floori(cursor.z * 0.5))) if b == null else b
 	if b:
-		target = {b = b, text = b.def.name}
+		var bad: String = w.trouble(b); target = {b = b, text = b.def.name + ("   " + bad if bad else "")}
 		if not removing:
 			if b.kind in ["crafter", "sorter", "port"]: target.use = "panel"
-			elif b.kind == "thumper": target.use = "thump"; target.text = "Wind thumper"
+			elif b.kind == "thumper": target.use = "thump"; target.text = "Wind up drumstake"
 			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
 	if p2().length() < 22.0 and (b == null or b.kind == "hub") and not removing: target = {use = "deposit", text = "Unload pack"} if w.pack_load() > 0 else {use = "hub", text = "Open the hub"}
 	if p2().distance_to(w.terrain.landmarks.box) < 3.0: target = {use = "", text = "Put your hand in the box (hold)"}
 
+func _taken(t: Vector2i) -> bool: var b: Factory.B = w.fac.at(t); return b != null and not Factory.beltlike(b)
+## A line may be drawn from machine to machine: the parts on top of them fall away. If it ends beside a machine, it turns into it.
+func _ends() -> void:
+	var from: Factory.B = w.fac.at(path[0][0]); var to: Factory.B = w.fac.at(path[-1][0])
+	while path.size() > 1 and _taken(path[0][0]): path.pop_front()
+	while path.size() > 1 and _taken(path[-1][0]): path.pop_back()
+	if path.size() > 1 and build.begins_with("belt"):   # ending on another line joins it from the side instead of cutting it
+		var on: Factory.B = w.fac.at(path[-1][0]); var d: Vector2i = path[-1][0] - path[-2][0]; if on and on.kind == "belt" and Factory.DIRS[on.rot].x * d.x + Factory.DIRS[on.rot].y * d.y == 0: path.pop_back(); path[-1][1] = Factory.DIRS.find(d); return
+	if not build.begins_with("belt") or to and _taken(to.pos): return
+	var e: Array = path[-1]; if w.fac.at(e[0] + Factory.DIRS[e[1]]): return
+	for i in 4:
+		var b: Factory.B = w.fac.at(e[0] + Factory.DIRS[i]); if b and b != from and not Factory.beltlike(b) and i != (int(e[1]) + 2) % 4 and b.kind in ["hub", "crafter", "crate", "seller", "burner"]: e[1] = i; rot = i; return
+func _blocked() -> String:
+	var first: Factory.B = w.fac.at(path[0][0]); var again := first != null and first.kind == "belt" and first.type == build
+	if again and first.rot != path[0][1] and w.fac.at(path[0][0] + Factory.DIRS[first.rot]): return "Branch off with a splitter"
+	for i in range(1, path.size()):
+		var b: Factory.B = w.fac.at(path[i][0]); if b == null: continue
+		if not Factory.beltlike(b): return "Something is in the way"
+		if b.kind == "belt" and b.rot != path[i][1]: return "Another conveyor is in the way"
+	return "" if again and (path.size() > 1 or first.rot != path[0][1]) else w.fac.can_place(build, path[0][0])
 func _ghost() -> void:
 	path = []; why = ""; if not cursor.is_finite(): for g in _ghosts: g.visible = false
 	if not cursor.is_finite(): why = "Too far away"; return
@@ -259,11 +301,14 @@ func _ghost() -> void:
 		while a != t and guard < 80:
 			guard += 1; var s := Vector2i(dx, 0) if (xfirst and a.x != t.x) or a.y == t.y else Vector2i(0, dz); path.append([a, Factory.DIRS.find(s) if build.begins_with("belt") else rot]); a += s
 		path.append([t, path.back()[1]]); rot = path.back()[1]
+		_ends()
 	else: path = [[t, rot]]
 	while _ghosts.size() < mini(path.size(), 80):
 		var g := Mats.node(build); w.add_child(g); _ghosts.append(g)
-		for m in g.get_children(): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	why = w.fac.can_place(build, path[0][0]); if why == "": why = w.cant_afford(Data.BUILDINGS[build].cost, path.size())
+		if Data.BUILDINGS[build].kind in Factory.LOGISTICS and build != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
+		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	why = _blocked()
+	if why == "": why = w.cant_afford(Data.BUILDINGS[build].cost, path.size())
 	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
 	for i in _ghosts.size():
 		var g: Node3D = _ghosts[i]; g.visible = i < path.size(); if not g.visible: continue

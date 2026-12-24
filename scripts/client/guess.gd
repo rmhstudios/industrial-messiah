@@ -37,7 +37,8 @@ func _take(d: Dictionary, solars: float) -> void: w.st.credits -= solars; for k 
 func _changed(b: Factory.B, q: int) -> void: b.data.asked = q; w.builds.touch(b); w.builds.around(b.pos)
 
 func _put(q: int, type: String, pos: Vector2i, rot: int) -> void:
-	var d: Dictionary = Data.BUILDINGS[type]
+	var d: Dictionary = Data.BUILDINGS[type]; var there: Factory.B = w.fac.at(pos)
+	if there and there.type == type and there.kind == "belt" and there.id < TEMP and there.rot != posmod(rot, 4): w.fac.set_rot(there, posmod(rot, 4)); _changed(there, q); return
 	if d.has("tech") and not w.st.techs.has(d.tech) or w.fac.at(pos) != null or w.fac.can_place(type, pos) != "" or w.cant_afford(d.cost) != "": return   # replacing a belt is left to the host
 	_spend(q, d.cost); var id := _next; _next += 1; _temps[id] = q; w.placed([id, type, pos, posmod(rot, 4), float(d.hp), "", ""], true)
 func _cancel(b: Factory.B) -> void: if b: _undo["%s%s" % [b.type, b.pos]] = true; _temps.erase(b.id); w.gone(b.id, false)

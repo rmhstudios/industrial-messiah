@@ -10,7 +10,7 @@ signal failed(text: String)
 const PORT := 24545; const LAN_PORT := 24546
 var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var sim_ms := 0.0
-var sent := 0; var _soon := false; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
+var sent := 0; var _soon := false; var _stuck := 0; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
 var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status := ""; var host_label := ""
 
 func _ready() -> void:
@@ -29,6 +29,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 		if not saver.claim(o.save): return "That expedition is already running in another window"
 		var r := Saves.open(o.save, o.get("copy", "")); if r.has("error"): saver.release(); return r.error
 		sim = r.sim; save_name = o.save; note = r.note
+	elif o.has("state"): sim = Sim.from_save(o.state)
 	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); save_name = o.get("name", "Expedition") if Settings.temp else saver.fresh(o.get("name", "Expedition"))
 	sim.emit = _emit; sim.trust = true
 	if open:
@@ -182,7 +183,9 @@ func _process(dt: float) -> void:
 		if remote and b.size() > 0: _cast(func(id, c, s): _belts.rpc_id(id, c, s), b)
 	Probe.lap("movement")
 	if _ts >= 0.5 or (_soon and _ts >= 0.08): _ts = 0.0; _soon = false; _emit("state", sim.slow_state()); Probe.lap("state")
-	if _ta >= 0.5: _ta = 0.0; _emit("active", sim.fac.nat.active_ids()); Probe.lap("active")
+	if _ta >= 0.5:
+		_ta = 0.0; _emit("active", sim.active_ids()); var no := sim.fac.nat.stuck(); var h := hash([no, ready_peers.size()]); if h != _stuck: _stuck = h; _emit("stuck", no)
+		Probe.lap("active")
 	if _tsp >= 1.0:
 		_tsp = 0.0; var s := sim.spice.nat.drain_dirty(); if s.size() > 0: _emit("spice", s)
 		Probe.lap("spice")

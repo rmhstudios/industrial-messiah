@@ -9,6 +9,7 @@ func _process(dt: float) -> void: t += dt
 func run() -> void:
 	var ok := false
 	if mode == "opening": ok = await opening()
+	elif mode == "play": ok = await play()
 	elif mode == "feel": ok = await feel()
 	elif mode == "greet": await until(func(): return not w.hud.askers.is_empty(), 90.0); await wait(0.5); await tap(KEY_Y); return
 	else: ok = await net()
@@ -39,7 +40,7 @@ func place(type: String, tile: Vector2i, rot := 0, to := Vector2i(9999, 0)) -> b
 	if not await walk((c + goal) * 0.5 + (Vector2(0, 7) if to.x == 9999 else Vector2(0, 9)), 2.5): note("could not reach " + type)
 	w.player.set_build(type); w.player.rot = rot; await look(w.terrain.at(c)); if w.player.why != "": note("%s: %s at %s, wanted %s" % [type, w.player.why, w.player.path, tile])
 	mouse(true); if to.x != 9999: await look(w.terrain.at(goal))
-	mouse(false); await wait(0.4); w.player.set_build(""); var b := w.fac.at(tile); if b == null or b.type != type: note("%s was not placed" % type); return false
+	var placed: Vector2i = w.player.path[0][0] if w.player.path else tile; mouse(false); await wait(0.4); w.player.set_build(""); var b := w.fac.at(tile if to.x == 9999 or mode != "play" else placed); if b == null or b.type != type: note("%s was not placed" % type); return false
 	return true
 func step(name: String, ok: bool) -> bool: note(("ok    " if ok else "FAIL  ") + name); return ok
 
@@ -72,6 +73,79 @@ func opening() -> bool:
 	p.weapon = 1; var e := s.spawn("enemy", p.p2() + Vector2(2, 0), "raider"); e.house = 0; done = await until(duel.bind(e), 25.0); ok = step("sword fight: raider hp %.0f, mine %.0f" % [e.hp, w.my_stat()[2]], e.hp <= 0) and ok
 	# save and load round trip
 	var d := s.to_save(); var s2 := Sim.from_save(bytes_to_var(var_to_bytes(d))); ok = step("save round trip", s2.fac.save() == s.fac.save() and s2.storage == d.storage and absf(s2.spice.extracted - s.spice.extracted) < 1.0) and ok; return ok
+
+## `--bot play` is a new player: nothing is given to it, it does what the card says and walks where the marker points.
+## Prints how long each step took and what it had to wait for. With `--out DIR` it leaves a save at the start of every step.
+func play() -> bool:
+	var s := Net.sim; var p := w.player; var ok := true; await wait(0.5); var last := t; var total := t
+	while s.objective <= Data.step("lift"):
+		var o := s.objective; var id: String = Data.OBJECTIVES[o].id; var g: Array = w.hud.goal(); if out: _keep(id)
+		var m := Callable(self, "_do_" + id); await m.call(g); var done := await until(func(): return s.objective > o, 900.0)
+		ok = step("%-15s %5.0f s   plates %d wire %d gears %d solars %.0f spice taken %.0f rank %d power %d/%d" % [id, t - last, s.storage.get("plate", 0), s.storage.get("wire", 0), s.storage.get("gear", 0), s.credits, s.spice.extracted, s.level, s.fac.draw, s.fac.gen], done) and ok; last = t
+		if not done: note("the card says: %s   player at %s, stuck machines %s" % [Data.OBJECTIVES[o].text, p.p2(), w.stuck.keys().map(func(k): return [w.fac.all[k].type, w.fac.all[k].pos, w.stuck[k]])]); note(" ".join(w.fac.all.values().filter(func(b): return not b.type.begins_with("belt") or b.pos.x in [13, 14, 15] and b.pos.y > 14).map(func(b): return "%s%s/%d" % [b.type, b.pos, b.rot]))); break
+		await wait(1.5)
+	note("%.1f minutes in all" % ((t - total) / 60.0)); return ok
+func _keep(id: String) -> void: DirAccess.make_dir_recursive_absolute(out); var f := FileAccess.open(out + "/" + id + ".step", FileAccess.WRITE); f.store_var([Net.sim.to_save(), w.player.pos, w.player.yaw])
+func have(cost: Dictionary, n := 1) -> void:
+	var t0 := t; await until(func(): return w.cant_afford(cost, n) == "", 600.0); if t - t0 > 3.0: note("        waited %.0f s for %s" % [t - t0, cost])
+## Places it as soon as it can be paid for. Lines are drawn from inside one machine to inside the other.
+func put(type: String, tile: Vector2i, rot := 0, to := Vector2i(9999, 0)) -> void: await have(Data.BUILDINGS[type].cost, 1 if to.x == 9999 else absi(to.x - tile.x) + absi(to.y - tile.y) + 1); await place(type, tile, rot, to)
+func tile(v: Vector2) -> Vector2i: return Vector2i(floori(v.x / 2), floori(v.y / 2))
+func _do_reach(g: Array) -> void: await walk(g[0], 3.0)
+func _do_sift(_g: Array) -> void: mouse(true); await until(func(): return w.pack_load() >= 42, 90.0); mouse(false)
+func _do_deposit(g: Array) -> void: await walk(g[0], 19.0); await tap(KEY_E)
+func _do_sell(_g: Array) -> void: await tap(KEY_P); await wait(1.0); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.6); await tap(KEY_ESCAPE)
+func _do_ore(g: Array) -> void: await walk(g[0], 2.0); mouse(true); await until(func(): return w.my_stat()[3].get("ore_fe", 0) >= 20, 60.0); mouse(false)
+var fe := Vector2i.ZERO; var cu := Vector2i.ZERO
+func _do_miner(g: Array) -> void: fe = tile(g[0]) - Vector2i(1, 1); await put("miner", fe)
+func _do_smelter(_g: Array) -> void: await put("smelter", fe + Vector2i(-6, 0))
+func _do_belt(_g: Array) -> void: await put("belt1", fe + Vector2i(0, 1), 0, fe + Vector2i(-5, 1))
+func _do_feed_hub(_g: Array) -> void: await put("belt1", fe + Vector2i(-6, 1), 0, Vector2i(0, 1))
+func _do_wire(g: Array) -> void:
+	cu = tile(g[0]) - Vector2i(1, 1); await put("miner", cu); await put("smelter", cu + Vector2i(-6, 0)); w.hud.open_machine(w.fac.at(cu + Vector2i(-6, 0))); await wait(0.5); w.guess.act("recipe", [w.fac.at(cu + Vector2i(-6, 0)).id, "wire"]); w.hud.close()
+	await put("belt1", cu + Vector2i(0, 1), 0, cu + Vector2i(-5, 1)); await put("belt1", cu + Vector2i(-6, 1), 0, Vector2i(0, -1))
+func _do_more(_g: Array) -> void: await put("miner", fe + Vector2i(0, 3)); await put("smelter", fe + Vector2i(-6, 3)); await put("belt1", fe + Vector2i(0, 4), 0, fe + Vector2i(-5, 4)); await put("belt1", fe + Vector2i(-6, 4), 0, fe + Vector2i(-8, 4)); await put("belt1", fe + Vector2i(-8, 4), 0, Vector2i(fe.x - 8, 1))
+func _do_port(_g: Array) -> void: await put("port", Vector2i(-14, 0)); w.guess.act("filter", [w.fac.at(Vector2i(-14, 0)).id, "plate"])
+func _do_gear(_g: Array) -> void: await put("assembler", Vector2i(-12, -1)); await put("belt1", Vector2i(-13, 0)); await put("belt1", Vector2i(-9, 0), 0, Vector2i(-4, 0))
+func _do_tech_harvester(_g: Array) -> void:
+	if Net.sim.level < 1: note("        rank 1 is still away: %.0f spice of %.0f" % [Net.sim.spice.extracted, Net.sim.spice.reserve * Data.PROPHECIES[1].pct])
+	while Net.sim.level < 1: await _trip()
+	await have({plate = 40, gear = 10}); Net.send("research", ["harvester"])
+## One walk to the spice and back with a full pack.
+func _trip() -> void:
+	var c := Data.erg_center(0); var q := w.spot_of_spice(); await walk(q + (c - q).normalized() * 6.0, 3.0); mouse(true); await until(func(): return w.pack_load() >= Data.PACK, 60.0); mouse(false); await walk(Vector2.ZERO, 19.0); await tap(KEY_E); await wait(0.3)
+func _do_harvester(_g: Array) -> void:
+	await have(Data.HARVESTER_COST); await until(func(): return Net.sim.credits >= Data.harvester_price(0, w.crew) * Data.CREWS[w.crew].cost, 60.0); Net.send("harvester"); await wait(0.6); var h := _nearest(); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.4)
+var pad_at := Vector2i(-9, 12)
+func steer(to: Vector2, near: float) -> void:
+	var p := w.player; var e := t + 120.0; key(KEY_W, true)
+	while t < e and p.vpos.distance_to(to) > near and p.vehicle:
+		var d := to - p.vpos; var off := angle_difference(p.vyaw, atan2(-d.x, -d.y)); key(KEY_A, off > 0.06); key(KEY_D, off < -0.06); await get_tree().process_frame
+	for k in [KEY_W, KEY_A, KEY_D]: key(k, false)
+	await wait(0.3)
+func haul(n: float) -> void:
+	var p := w.player; var s := Net.sim; var goal: float = s.stats.get("unloaded", 0.0) + n; var pad := (Vector2(pad_at) + Vector2(2, 2)) * 2.0
+	while s.stats.get("unloaded", 0.0) < goal and p.vehicle:
+		var c := Data.erg_center(0); await steer(c + Vector2(-22, -30), 12.0); if not p.dig: mouse(true); mouse(false)
+		var a := 0.0; var e := t + 160.0
+		while t < e and w.ents.view[p.vehicle].hopper < w.hud._harv().cap * 0.97: a += 0.9; await steer(c + Vector2.from_angle(a) * 34.0, 8.0)
+		if p.dig: mouse(true); mouse(false)
+		await steer(pad, 4.0); await until(func(): return not w.ents.view.has(p.vehicle) or w.ents.view[p.vehicle].hopper < 1.0, 30.0)
+func _do_pad(_g: Array) -> void:
+	var p := w.player; await tap(KEY_E); await wait(0.4); await put("pad", pad_at); await put("belt1", pad_at + Vector2i(4, 1), 0, Vector2i(-2, 3)); var h := _nearest(); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.4); await haul(301.0)
+func _do_power(_g: Array) -> void:
+	if w.player.vehicle: await tap(KEY_E); await wait(0.4)
+	await put("turbine", Vector2i(-18, 6))
+func _do_refine(_g: Array) -> void:
+	var s := Net.sim; var p := w.player; note("        rank 2 needs %.0f spice, has %.0f" % [s.spice.reserve * Data.PROPHECIES[2].pct, s.spice.extracted])
+	if not p.vehicle: await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4)
+	var n := 0; while s.level < 2 and n < 40: await haul(280.0); n += 1
+	note("        %d trips to rank 2" % n); await tap(KEY_E); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.5); note("        solars %.0f of 1500" % s.credits); await have({plate = 60, wire = 40}); Net.send("research", ["refining"]); await wait(0.6)
+	var a := pad_at + Vector2i(-6, 0); await put("refinery", a); await put("belt1", pad_at + Vector2i(-1, 1), 0, pad_at + Vector2i(-3, 1)); await put("belt1", a + Vector2i(2, -1), 0, Vector2i(a.x + 2, 2)); await put("belt1", Vector2i(a.x + 2, 2), 0, Vector2i(-4, 2))
+func _do_lift(_g: Array) -> void:
+	var s := Net.sim; if w.player.vehicle: await tap(KEY_E)
+	while s.credits < 3500: await until(func(): return false, 30.0); w.guess.act("sell", ["raw_spice", 999999]); w.guess.act("sell", ["refined", 999999]); w.guess.act("sell", ["gear", maxi(0, s.storage.get("gear", 0) - 100)])
+	await have({plate = 120, gear = 40}); Net.send("research", ["orbital"]); await wait(0.6); await put("seller", Vector2i(6, -8)); await put("port", Vector2i(3, -6)); w.guess.act("filter", [w.fac.at(Vector2i(3, -6)).id, "refined"]); await put("belt1", Vector2i(4, -6), 0, Vector2i(7, -6))
 
 func duel(e: Sim.Ent) -> bool:
 	var p := w.player; var q: Vector2 = e.pos - p.p2(); p.yaw = atan2(-q.x, -q.y)

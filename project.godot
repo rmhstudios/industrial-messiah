@@ -71,6 +71,10 @@ storm={
 "type": "float",
 "value": 0.0
 }
+beat={
+"type": "float",
+"value": 0.0
+}
 rumble={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

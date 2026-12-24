@@ -60,6 +60,7 @@ static func prepare(o: Dictionary) -> void:
 func start() -> void:
 	if a.shot == "eyes": _eyes(); return
 	if a.shot == "desert": _desert(); return
+	if a.shot == "people": _people(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
 	if a.shot in ["ride", "drum", "drive"]: _play(); return
@@ -133,6 +134,22 @@ func _eyes() -> void:
 		while t < e: await get_tree().process_frame; _go(p, q[5])
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0])
 	get_tree().quit()
+## `--shot people`: eight at a time, each at something else, one picture every tenth of a second. Model, action, tool, speed, seconds between the starts, how long it lasts.
+const PEOPLE := [[0, 0, 0, 4.0, 9.0, 9.0], [1, 0, 1, 6.5, 9.0, 9.0], [0, 8, 2, 0.0, 9.0, 9.0], [0, 5, 1, 0.0, 1.2, 0.62], [1, 4, 1, 0.0, 0.8, 0.27], [0, 13, 0, 5.0, 1.2, 0.72], [1, 11, 1, 0.0, 9.0, 9.0], [2, 6, 1, 0.0, 9.0, 9.0]]
+func _people() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var ids := []; var at := Vector2(0, 178); p.pos = w.terrain.at(at + Vector2(0, 40)); cam.fov = 34.0; var mid := w.terrain.at(at)
+	for q in PEOPLE: ids.append(w.figs.nat.spawn(q[0], 1.18 if q[0] == 2 else 1.0))
+	cam.look_at_from_position(mid + Vector3(0, 2.0, 15.5), mid + Vector3(0, 0.9, 0)); var begun := t; var n := 0; var when := 2.0
+	while n < int(a.get("frames", 10)):
+		await get_tree().process_frame; var s := t - begun; if s < 0.5: continue
+		for i in PEOPLE.size():
+			var q: Array = PEOPLE[i]; var k := fmod(s - 1.6 + 9.0, q[4]) if q[4] < 9.0 else s - 1.9; var on: bool = k >= 0.0 and k < q[5]; var o := w.terrain.at(at + Vector2(i * 1.9 - 6.6, 0)); var yaw := -PI * 0.5 + 0.5 * float(q[3] == 0.0)
+			if q[3] > 0.0: o = w.terrain.at(Vector2(o.x, o.z) + Vector2((s - 2.45) * q[3], -1.5 * (1 + i % 2)))
+			if q[1] == 13 and on: o.y += maxf(0.0, 6.8 * k - 9.5 * k * k)
+			w.figs.nat.put(ids[i], o, yaw, yaw, q[1] if on else 0, q[3], 0.0, q[2], float(i % 4 + 1) if q[0] else 0.0, 0.0)
+		if s < when: continue
+		when += 0.1; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
+	get_tree().quit()
 func _desert() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
 	for q in DESERT:
@@ -164,7 +181,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "ride", "drum", "desert", "drive"]: t += dt; return
+	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive"]: t += dt; return
 	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot == "step": return
 	t += dt; frames += 1

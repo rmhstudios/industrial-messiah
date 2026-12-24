@@ -18,7 +18,7 @@ func shots() -> Array:
 	# 3  the harvester, low and huge
 	{d = 6.3, clock = 0.690, pre = 3.0, rt = 3, setup = func(): dig(Vector2(76, 234), 0.45), cam = func(q): var h := at("h0"); var b := Basis(Vector3.UP, hy("h0")); var e := h + b * Vector3(9.5 - q * 5.0, 0, -17 + q * 3.0); return [g(e.x, e.z, 1.3 + q * 0.4), h + Vector3(0, 3.4, 0), 40]},
 	# 4  the hub at golden hour
-	{d = 6.0, clock = 0.708, pre = 1.0, rt = 2, base = true, people = 5, cam = func(q): return [g(52 - q * 12, 46 - q * 4, 3.0 + ease_(q) * 13), g(-4, 0, 9), 44]},
+	{d = 4.5, clock = 0.708, pre = 1.0, rt = 2, base = true, people = 5, cam = func(q): return [g(52 - q * 12, 46 - q * 4, 3.0 + ease_(q) * 13), g(-4, 0, 9), 44]},
 	# 5  refinery row
 	{d = 5.5, clock = 0.700, pre = 9.0, rt = 3, base = true, cam = func(q): return [g(-46 + q * 5, 0 - q * 7, 2.3), g(-39, -40, 3.4), 40]},
 	# 6  one belt, close
@@ -28,7 +28,7 @@ func shots() -> Array:
 	# 8  ornithopter over the dunes
 	{d = 5.0, clock = 0.640, pre = 1.0, setup = func(): fly(Vector2(170, 330), 1.05), cam = func(q): var p := at("fly"); var b := Basis(Vector3.UP, hy("fly")); return [p + b * Vector3(-11 + q * 17, 1.6 + q * 1.4, -12 - q * 1.5), p + b * Vector3(0, 0, -2), 46]},
 	# 9  the fleet from above
-	{d = 4.5, clock = 0.660, pre = 4.0, fleet = 8, cam = func(q): return [Vector3(-70 + q * 26, 62 - q * 6, 330 - q * 14), g(0, 236, 0), 48]},
+	{d = 3.0, clock = 0.660, pre = 4.0, fleet = 8, cam = func(q): return [Vector3(-70 + q * 26, 62 - q * 6, 330 - q * 14), g(0, 236, 0), 48]},
 	# 10 the crew runs
 	{d = 3.2, clock = 0.700, pre = 1.4, run = 7, cam = func(q): var p: Vector3 = crew[3].pos; return [g(p.x - 7.5, p.z - 5.0 - q * 2.5, 1.1), p + Vector3(0, 1.1, 0), 38]},
 	# 11 wormsign
@@ -43,6 +43,8 @@ func shots() -> Array:
 	{d = 3.5, clock = 0.925, pre = 1.2, base = true, raid = true, cam = func(q): return [g(76 - q * 2, 15, 7.6), g(101, -5, 1.0), 48]},
 	# 16 riding the worm into the sun
 	{d = 9.5, clock = 0.722, pre = 5.0, setup = func(): ride(Vector2(-330, 250), -1.45), cam = func(q0): var q: float = lerpf(0.52, -0.04, ease_(q0)); var p := at("worm"); var b := Basis(Vector3.UP, hy("worm")); var e := p + b * Vector3(24 - q * 13, 0, -30 + q * 62); return [Vector3(e.x, maxf(s.terrain.height(e.x, e.z) + 3.0, p.y + 7 + q * 5), e.z), p + b * Vector3(0, 7.5, 4 - q * 8), 50]},
+	# 17 through your own eyes
+	{d = 3.0, clock = 0.700, pre = 1.2, eyes = true},
 	]
 
 func prepare(sim: Sim) -> void:
@@ -52,6 +54,7 @@ func prepare(sim: Sim) -> void:
 	if S.has("setup"): S.setup.call()
 	if S.get("fight"):
 		for i in S.fight: var e := s.spawn("enemy", Vector2(71 + (i % 3) * 3.2 + (i / 3) * 2.0, 39 + (i / 3) * 3.0 - (i % 2) * 1.5), ["raider", "duelist", "champion"][i % 3] if not S.get("close") else "duelist"); e.house = i % 4 if not S.get("close") else 1; e.maxhp = 9e5; e.hp = 9e5
+	if S.has("eyes"): for i in 2: var e := s.spawn("enemy", Vector2(65.6 + i * 2.1, 38.6 - i * 0.9), "duelist" if i else "raider"); e.house = i + 1; e.maxhp = 9e5; e.hp = 9e5
 	if S.get("raid"): for i in 16: var e := s.spawn("enemy", Vector2(118 + (i % 4) * 4.0, -20 + i * 2.2), ["raider", "gunner", "saboteur"][i % 3]); e.house = i % 4; e.maxhp = 9e5; e.hp = 9e5
 	for i in S.get("people", 0) + S.get("run", 0): var p := s.join(i + 2, "crew%d" % i); crew.append(p); p.shield = false
 func dig(p: Vector2, yaw: float, digging := true) -> void: var e := s.spawn("harvester", p); e.yaw = yaw; e.driver = 77; e.dig = digging; e.maxhp = 9e5; e.hp = 9e5; tag.h0 = e
@@ -67,6 +70,7 @@ func start() -> void:
 	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.player.puppet = true; w.hud.visible = false; w.player.pos = Vector3(0, -80, 900); DirAccess.make_dir_recursive_absolute(a.out); t = -float(S.pre)
 	if n == 12: w._fx("emerge", g(0, 236), 0)
 	if tag.has("worm") and n == 16: var e: Sim.Ent = tag.worm; e.state = "ride"; e.driver = 1; s.players[1].worm = e.id; w.player.worm = e.id
+	if S.has("eyes"): w.player.puppet = false; w.player.camera_owned = true; w.player.first_person = true; w.player._in = 1.0; w.player.weapon = 1; cam.attributes = null; return
 	cam.attributes = _dof() if n in [1, 2, 6, 14] else null; _aim()
 func _dof() -> CameraAttributesPractical: var c := CameraAttributesPractical.new(); c.dof_blur_far_enabled = true; c.dof_blur_far_distance = 12.0; c.dof_blur_far_transition = 30.0; c.dof_blur_amount = 0.06; return c
 func _aim() -> void: var c: Array = S.cam.call(clampf(t / S.d, 0.0, 1.0)); cam.fov = c[2] * 0.82; cam.look_at_from_position(c[0], c[1])
@@ -86,9 +90,12 @@ func tick(dt: float) -> void:
 	if n == 16: p.yaw = -1.45 + sin(t * 0.35) * 0.25; s.players[1].yaw = p.yaw; tag.worm.t = 0.0; p.pos = w.ents.seat(ev("worm")) if ev("worm").has("head") else p.pos
 	for i in crew.size():
 		var c: Sim.P = crew[i]
+		c.stamp = s.time   # without one nobody is drawn
 		if S.get("run"): var q: Vector2 = Vector2(-20 + (i % 3) * 2.6 - i * 0.9, 180 + i * 1.7) + Vector2(0.35, 0.94) * 7.2 * (t + S.pre); c.pos = g(q.x, q.y); c.yaw = atan2(-0.35, -0.94); c.anim = 1 << 5
 		else: var k := i * 1.3; var q: Vector2 = Vector2(14 + i * 5.0, 22 + (i * 7) % 12) + Vector2.from_angle(k) * 1.6 * (t + S.pre); c.pos = g(q.x, q.y); c.yaw = atan2(-cos(k), -sin(k)); c.anim = 0
-	_aim(); var total := int(S.d * 24.0)
+	if S.has("eyes"): _own_eyes()
+	else: _aim()
+	var total := int(S.d * 24.0)
 	if a.has("probe"): var due := false; for k: int in [3, total / 2, total - 3]: due = due or (t * 24.0 > k - 14.0 and t * 24.0 < k + 2.0); get_viewport().disable_3d = not due   # skip drawing between samples
 	if not a.has("probe"): get_viewport().scaling_3d_scale = 0.12 if t < -0.5 else 1.0   # run-up is never seen
 	if t < 0.0: return
@@ -96,6 +103,9 @@ func tick(dt: float) -> void:
 	if a.has("from") and f < int(a.from) or f > int(a.get("to", "99999")): f += 1; _end(total); return
 	busy = true; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/%04d.jpg" % [a.out, f], 0.96); f += 1; busy = false; _end(total)
 func _end(total: int) -> void: if f >= mini(total, int(a.get("to", "99999")) + 1): print("FILMED shot ", n, " frames ", f); get_tree().quit()
+func _own_eyes() -> void:
+	var p := w.player; p.pos = g(66.6, 41.6); p.yaw = 0.05 + sin(t * 1.3) * 0.05; p.body_yaw = p.yaw; p.pitch = -0.04; p.weapon = 1; p.dead = false; w.hurt = 0.0; s.players[1].pos = p.pos; s.players[1].hp = 100.0
+	var k := t; p.pose = (Figures.BLOCK if k < 0.75 else (Figures.LIGHT if k < 1.2 else (0 if k < 1.6 else (Figures.HEAVY if k < 2.3 else 0)))) | (1 << 5)
 func _fight(dt: float) -> void:
 	var p := w.player; p.pos = g(68, 42.0) if S.get("close") else g(67.6, 42.4); p.weapon = 1; p.body_yaw = -0.9; p.yaw = p.body_yaw; var k := fmod(t + 5.0, 1.55); var pose := Figures.BLOCK if k < 0.62 else (Figures.LIGHT if k < 0.95 else (Figures.HEAVY if k < 1.45 else 0)); p.anim = pose | (1 << 5)
 	s.players[1].pos = p.pos; s.players[1].hp = 100.0; s.players[1].block = k < 0.62; s.players[1].yaw = p.yaw

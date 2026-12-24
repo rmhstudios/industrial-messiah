@@ -3,7 +3,7 @@ Godot sees front as -Z. Every material name is a slot that scripts/client/mats.g
 import bpy, bmesh, math, os
 from mathutils import Vector, Matrix, Euler
 
-COL = dict(rust=(.36,.18,.10), hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), copper=(.62,.32,.17),
+COL = dict(rust=(.36,.18,.10), hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), stone=(.60,.51,.40), copper=(.62,.32,.17),
     gold=(.85,.58,.22), rubber=(.045,.042,.04), glass=(.10,.16,.18), glow=(1,.42,.10), glowblue=(.18,.55,1), cloth=(.42,.34,.25), cloth2=(.13,.14,.17), quilt=(.20,.20,.23), leather=(.20,.13,.09), skin=(.52,.34,.24),
     worm=(.50,.40,.31), wormin=(.42,.17,.12), tooth=(.90,.84,.70), rock=(.55,.36,.24), spice=(.85,.36,.10), house=(.5,.1,.1), wing=(.5,.45,.38), duck=(.95,.75,.10), brick=(.70,.52,.33), water=(.1,.4,.7), white=(.85,.83,.78), belt=(.06,.06,.06), sail=(.66,.52,.36), film=(.10,.09,.08), blade=(.12,.115,.11), inner=(.02,.02,.02), armour=(.16,.155,.145), armour2=(.09,.088,.085), horn=(.34,.31,.29))
 def mat(n):
@@ -41,7 +41,8 @@ def shade(layers, far, lift, extra=None):
     out = [[] for _ in layers]; [out[j[0]].extend(p) for j, p in zip(jobs, parts)]; all_.free(); return out
 
 class Model:
-    def __init__(s, name): bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.parts = {}; s.cur = None; s.part('body')
+    def __init__(s, name):   # floor: least sky a vertex sees. Raise it where black joints would sparkle from afar
+        bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.parts = {}; s.cur = None; s.floor = 0.; s.part('body')
     def part(s, name, at=(0,0,0), parent=None):
         s.cur = dict(name=name, at=Vector(at), bm=bmesh.new(), mats=[], parent=parent); s.parts[name] = s.cur; return s
     def _mi(s, m):
@@ -75,8 +76,8 @@ class Model:
             rings.append([bm.verts.new((r*(1+depth*math.cos(lobes*i/seg*math.tau))*math.cos(i/seg*math.tau), r*(1+depth*math.cos(lobes*i/seg*math.tau))*math.sin(i/seg*math.tau), z)) for i in range(seg)])
         for a, b in zip(rings, rings[1:]):
             for i in range(seg): bm.faces.new((a[i], a[(i+1)%seg], b[(i+1)%seg], b[i]))
-        if prof[0][0] > 1e-3: bm.faces.new(rings[0][::-1])
-        if prof[-1][0] > 1e-3: bm.faces.new(rings[-1])
+        if prof[0][0] > 1e-3 and prof[0] != prof[-1]: bm.faces.new(rings[0][::-1])   # a profile that closes on itself is a ring
+        if prof[-1][0] > 1e-3 and prof[0] != prof[-1]: bm.faces.new(rings[-1])
         if wild:  # organic skin: stretched noise along the axis, so folds run lengthwise
             from mathutils import noise
             for v in bm.verts:
@@ -85,7 +86,7 @@ class Model:
     def tube(s, m, pts, r, seg=10, r2=None):
         pts = [Vector(p) for p in pts]; bm = bmesh.new(); rings = []; up = Vector((0,0,1)); n = len(pts)
         for i, p in enumerate(pts):
-            d = (pts[min(i+1,n-1)] - pts[max(i-1,0)]).normalized(); x = d.cross(up); x = Vector((1,0,0)) if x.length < 1e-3 else x.normalized(); y = d.cross(x).normalized(); rr = r + ((r2 if r2 is not None else r) - r)*i/(n-1)
+            d = (pts[min(i+1,n-1)] - pts[max(i-1,0)]).normalized(); x = d.cross(up) if i == 0 else x - d*x.dot(d); x = Vector((1,0,0)) if x.length < 1e-3 else x.normalized(); y = d.cross(x).normalized(); rr = r + ((r2 if r2 is not None else r) - r)*i/(n-1)
             rings.append([bm.verts.new(p + x*math.cos(k/seg*math.tau)*rr + y*math.sin(k/seg*math.tau)*rr) for k in range(seg)])
         for a, b in zip(rings, rings[1:]):
             for i in range(seg): bm.faces.new((a[i], a[(i+1)%seg], b[(i+1)%seg], b[i]))
@@ -124,7 +125,7 @@ class Model:
         for (n, p), bm, info in zip(s.parts.items(), L, baked):
             col = bm.loops.layers.float_color.new('Color'); bm.verts.index_update()
             for f in bm.faces:
-                for l in f.loops: l[col] = info[l.vert.index][1]
+                for l in f.loops: c = info[l.vert.index][1]; l[col] = (max(c[0], s.floor), *c[1:])
             bm.transform(Matrix.Translation(-p['at'])); me = bpy.data.meshes.new(n); bm.to_mesh(me); bm.free()
             for m in p['mats']: me.materials.append(mat(m))
             me.set_sharp_from_angle(angle=math.radians(38)); me.color_attributes.active_color = me.color_attributes['Color']; o = bpy.data.objects.new(n, me); bpy.context.collection.objects.link(o); objs[n] = o; o.location = p['at']

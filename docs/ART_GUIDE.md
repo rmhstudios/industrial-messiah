@@ -24,6 +24,8 @@ python tools/blender/models.py worm_head worm_seg
 
 Needs `pip install bpy numpy`.
 
+`detail.py` holds what makes a building look built: `mass` (a leaning block of masonry with recessed openings), `plates` on a `Drum`, `Quad` or `Loft`, `slab`, `pipe`, `rail`, `ladder`, `cage`, `walk`. `sculpt.py` carves smooth bodies such as the statue from blended volumes. Keep a building between 5k and 30k triangles, the statue under 40k. Rails thinner than 6 cm across break up from afar.
+
 ## Movement
 
 People have no recorded clips. `native/src/figures.rs` works out every pose from what the body is doing.

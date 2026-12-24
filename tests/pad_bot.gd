@@ -106,7 +106,7 @@ func windows() -> void:
 	await chord("up"); await wait(0.6); var tries := 0
 	while (words(Pad.at) != "Learn" or Pad.at.disabled) and tries < 12: tries += 1; await press("right" if tries % 3 else "down")
 	var known: int = w.st.techs.size(); await press("a"); await wait(1.0); check("learns a technology: %d to %d" % [known, w.st.techs.size()], w.st.techs.size() > known); check("highlight outlives the rebuilt window: %s" % (words(Pad.at) if Pad.at else "none"), Pad.at != null and Pad.root().is_ancestor_of(Pad.at) and Pad.at.is_visible_in_tree())
-	var y: int = hud.scroller.scroll_vertical; axis("ry", 1.0); await wait(0.6); axis("ry", 0.0); check("right stick scrolls", hud.scroller.scroll_vertical > y + 100); await press("down"); check("then the highlight is picked up on screen", hud.scroller.get_global_rect().intersects(Pad.at.get_global_rect())); await press("b")
+	var y: int = hud.scroller.scroll_vertical; axis("ry", 1.0); await wait(0.6); axis("ry", 0.0); check("right stick scrolls", hud.scroller.scroll_vertical > y + 100); await press("down"); await wait(0.2); check("then the highlight is picked up in the list: %s" % words(Pad.at), hud.scroller.is_ancestor_of(Pad.at) and hud.scroller.get_global_rect().intersects(Pad.at.get_global_rect())); await press("b")
 	await chord("right"); await wait(0.6); var c := s.credits; s.storage.raw_spice = 500; await wait(0.7); await press("a"); await wait(0.3); check("sells with A: %s" % words(Pad.at), s.credits > c)
 	for i in 5: await press("rb"); await wait(0.5); if Pad.at == null: check("highlight in market page %d" % hud.market_tab, false)
 	check("market pages go round", hud.market_tab == 0); await press("b")

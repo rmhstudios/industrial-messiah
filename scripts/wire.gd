@@ -1,7 +1,7 @@
 class_name Wire
 ## Packs the many small position updates into bytes. Every packet stays below 1200 bytes, so the internet never splits one.
 
-const KINDS := ["harvester", "thopter", "worm", "enemy", "guard"]
+const KINDS := ["harvester", "thopter", "worm", "enemy", "guard", "wreck"]
 const STATES := ["", "idle", "seek", "go", "dig", "home", "unload", "approach", "emerge", "circle", "ride", "leave", "walk", "wind", "stagger", "fight"]
 static var SUBS: Array = [""] + Data.ENEMIES.keys() + Data.BIG
 const ROWS := 32

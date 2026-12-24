@@ -156,7 +156,7 @@ func _use() -> void:
 	if vehicle and w.ents.view.get(vehicle, {}).get("sub", "") in Data.GIANTS and w.ents.high(w.ents.view[vehicle]) > 1.0: return
 	if vehicle: Net.send("exit", [vpos, vy, vyaw]); enter(0, vpos, vyaw); return
 	if worm: Net.send("dismount"); ride(0); return
-	if target.get("use", "") in ["deposit", "hub", "panel", "thump"]: gesture(Figures.USE)
+	if target.get("use", "") in ["deposit", "hub", "panel", "thump", "tow"]: gesture(Figures.USE)
 	match target.get("use", ""):
 		"enter": var e: Dictionary = w.ents.view[target.id]; enter(e.id, e.pos, e.yaw); Net.send("enter", [e.id])
 		"mount": var id: int = target.id; ride(id); Net.send("mount", [id])
@@ -166,6 +166,7 @@ func _use() -> void:
 		"stores": w.hud.open("stores")
 		"bed": Net.send("bed", [target.b.id])
 		"mend": Net.send("mend"); kneel_t = 0.9
+		"tow": Net.send("tow", [target.id])
 		"thump": Net.send("thump", [target.b.id])
 		"launch": launch(target.b)
 ## A drumstake goes into the sand right in front of you.
@@ -210,8 +211,9 @@ func _physics(dt: float) -> void:
 	vel = Vector3(hv.x, vel.y - G * dt, hv.z); var push := Vector3.ZERO
 	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0
 	var mv := (Vector3(vel.x, 0, vel.z) + push) * dt
+	var caught: bool = surface(pos).size() > 2   # inside something solid: nothing may hold you there
 	for ax in [Vector3(mv.x, 0, 0), Vector3(0, 0, mv.z)]:
-		var n: Vector3 = pos + ax; var probe: Vector3 = n + ax.normalized() * 0.32; if surface(probe).size() < 3 and w.fac.wall(pos, probe) == null: pos = n
+		var n: Vector3 = pos + ax; var probe: Vector3 = n + ax.normalized() * 0.32; if caught or surface(probe).size() < 3 and w.fac.wall(pos, probe) == null: pos = n
 	pos.x = clampf(pos.x, -1000, 1000); pos.z = clampf(pos.z, -1000, 1000); pos.y += vel.y * dt; var f: float = surface(pos)[0]
 	if pos.y <= f or (grounded and pos.y - f < 0.45 and vel.y <= 0.0):
 		if not grounded and vel.y < -7.0: w.fx.burst("land", Vector3(pos.x, f, pos.z)); w.tv.stamp(Vector3(pos.x, f, pos.z), yaw, 0.5, 0.5, 0.14, 0.06); Sfx.play("land", pos); trauma = maxf(trauma, minf(0.6, -vel.y * 0.02))
@@ -278,15 +280,22 @@ func _drive(dt: float) -> void:
 		if w.ents.aloft(e): vpos = e.pos; vyaw = e.yaw; dig = false; pos = e.node.position; vspd = 0.0; w.ents.ride.take(vpos, vyaw, 0.0); return
 		var big: bool = Data.GIANTS.has(e.sub); var way := Vector2(-sin(vyaw), -cos(vyaw)) * (signf(th) if th else signf(vspd)); var free := true
 		for x in ([-7.0, 0.0, 7.0] if big else [0.0]): var ahead: Vector2 = vpos + way * (27.0 if big else 5.0) + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind == "pad" and not big)
-		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (9.5 if not dig else 4.2), free, 27.0 if big else 5.0, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
+		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)), free, 27.0 if big else 5.0, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
 	else: r = w.ents.ride.fly(th, -st, clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0), yaw, pitch, dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
 	vpos = Vector2(r[0], r[1]); vyaw = wrapf(r[2], -PI, PI); vspd = r[3]
 	e.pos = vpos; e.yaw = vyaw; e.x = vy if e.kind == "thopter" else e.x; pos = Vector3(vpos.x, maxf(vy, w.terrain.height(vpos.x, vpos.y)), vpos.y)
 
+## Out on the right, or on the next side where nothing is built and no cliff stands.
+func _beside(near := 6.0) -> Vector3:
+	for far in [near, near + 3.0, near + 7.0]: for a in [0.0, PI, 0.8, -0.8, PI - 0.8, PI + 0.8, PI * 0.5, -PI * 0.5]:
+		var p := Vector3(vpos.x + cos(vyaw + a) * far, 0, vpos.y - sin(vyaw + a) * far); p.y = w.terrain.height(p.x, p.z); if absf(p.y - w.terrain.height(vpos.x, vpos.y)) > 4.0: continue
+		if [Vector3.ZERO, Vector3(0.7, 0, 0), Vector3(-0.7, 0, 0), Vector3(0, 0, 0.7), Vector3(0, 0, -0.7)].all(func(o): return surface(p + o).size() < 3): return p
+	return Vector3(vpos.x + cos(vyaw) * near, 0, vpos.y - sin(vyaw) * near)
 func enter(id: int, at: Vector2, yw: float) -> void:
 	var old := vehicle; Sfx.play("hatch", pos)
 	if id: vehicle = id; vpos = at; vyaw = yw; yaw = yw; vspd = 0.0; dig = false; vy = w.terrain.height(at.x, at.y); w.ents.ride.take(at, yw, vy); set_build("")
-	else: var side: float = Data.GIANTS[w.ents.view[old].sub].half.x + 2.0 if Data.GIANTS.has(w.ents.view.get(old, {}).get("sub", "")) else 6.0; pos = Vector3(vpos.x + cos(vyaw) * side, 0, vpos.y - sin(vyaw) * side); pos.y = w.terrain.height(pos.x, pos.z) + (vy - w.terrain.height(vpos.x, vpos.y) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
+	else:
+		var half: float = Data.GIANTS[w.ents.view[old].sub].half.x if Data.GIANTS.has(w.ents.view.get(old, {}).get("sub", "")) else 4.0; pos = _beside(half + 2.0); pos.y = w.terrain.height(pos.x, pos.z) + (vy - w.terrain.height(vpos.x, vpos.y) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
 	if id == 0: w.ents.release(old)
 
 func tick(dt: float) -> void:
@@ -351,6 +360,9 @@ func _aim() -> void:
 		if e.kind in ["harvester", "thopter"] and e.driver == 0:
 			var q: float = w.ents.gap(e, p2())
 			if q < 5.0 and q < best: best = q; target = {use = "enter", id = e.id, text = "Fly ornithopter" if e.kind == "thopter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")}
+		elif e.kind == "wreck" and e.pos.distance_to(p2()) < 9.0 and e.pos.distance_to(p2()) - 4.0 < best:
+			best = e.pos.distance_to(p2()) - 4.0; var near: bool = w.ents.view.values().any(func(h): return h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < Data.TOW.hook)
+			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy to carry. Bring a harvester"}
 		elif e.kind == "worm" and e.state == "circle" and e.driver == 0 and e.pos.distance_to(p2()) < 24.0 and w.st.get("techs", []).has("hooks"): target = {use = "mount", id = e.id, text = "Plant hooks and climb"}; return
 	if target: return
 	var b: Factory.B = null; for i in 14: var q := pos + Vector3.UP * 1.2 + d * i * 0.6; b = w.fac.at(Vector2i(floori(q.x * 0.5), floori(q.z * 0.5))); if b: break

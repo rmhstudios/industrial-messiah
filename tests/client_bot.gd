@@ -10,6 +10,7 @@ func run() -> void:
 	var ok := false
 	if mode == "opening": ok = await opening()
 	elif mode == "play": ok = await play()
+	elif mode == "tow": ok = await tow()
 	elif mode == "feel": ok = await feel()
 	elif mode == "raid": ok = await raid()
 	elif mode in Data.GIANTS: big = mode; ok = await leviathan()
@@ -31,9 +32,9 @@ func until(f: Callable, limit: float) -> bool:
 		await get_tree().process_frame
 	return false
 func walk(to: Vector2, near := 1.2, limit := 90.0) -> bool:
-	var p := w.player; key(KEY_W, true); key(KEY_SHIFT, true); var e := t + limit; var last := p.p2(); var stuck := 0.0; var side := 0.0
+	var p := w.player; key(KEY_W, true); key(KEY_SHIFT, true); var e := t + limit; var last := p.p2(); var stuck := 0.0; var side := 0.0; var turn := 1.2; var most := 1.0
 	while t < e and p.p2().distance_to(to) > near:
-		var d := to - p.p2(); side = maxf(0.0, side - 0.033); p.yaw = atan2(-d.x, -d.y) + (1.2 if side > 0.0 else 0.0); stuck = stuck + 0.033 if p.p2().distance_to(last) < 0.02 else 0.0; last = p.p2(); if stuck > 0.5: side = 1.0; stuck = 0.0
+		var d := to - p.p2(); side = maxf(0.0, side - 0.033); p.yaw = atan2(-d.x, -d.y) + (turn if side > 0.0 else 0.0); stuck = stuck + 0.033 if p.p2().distance_to(last) < 0.02 else 0.0; last = p.p2(); if stuck > 0.5: side = most; most += 0.7; turn = -turn if most > 3.0 else turn; stuck = 0.0   # further to the side each time, then the other way
 		await get_tree().process_frame
 	key(KEY_W, false); key(KEY_SHIFT, false); await wait(0.2); return p.p2().distance_to(to) <= near + 0.6
 func look(to: Vector3) -> void:
@@ -133,10 +134,14 @@ func _trip() -> void:
 func _do_harvester(_g: Array) -> void:
 	await have(Data.HARVESTER_COST); await until(func(): return Net.sim.credits >= Data.harvester_price(0, w.crew) * Data.CREWS[w.crew].cost, 60.0); Net.send("harvester"); await wait(0.6); var h := _nearest(); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.4)
 var pad_at := Vector2i(-9, 12)
+var track: Array[Vector2] = []   ## where the harvester went, to come back the same way
 func steer(to: Vector2, near: float) -> void:
-	var p := w.player; var e := t + 120.0; key(KEY_W, true)
+	var p := w.player; var e := t + 120.0; key(KEY_W, true); var last := p.vpos; var hung := 0.0
 	while t < e and p.vpos.distance_to(to) > near and p.vehicle:
 		var d := to - p.vpos; var off := angle_difference(p.vyaw, atan2(-d.x, -d.y)); key(KEY_A, off > 0.06); key(KEY_D, off < -0.06); await get_tree().process_frame
+		hung = hung + 0.05 if p.vpos.distance_to(last) < 0.1 and not p.dig else 0.0; last = p.vpos; if track.is_empty() or p.vpos.distance_to(track[-1]) > 18.0: track.append(p.vpos)
+		if hung > 1.5:   # nose against a rock: back off and go round
+			hung = 0.0; key(KEY_W, false); key(KEY_D, false); key(KEY_S, true); key(KEY_A, true); await wait(3.0); key(KEY_S, false); key(KEY_A, false); key(KEY_W, true); await wait(2.5)
 	for k in [KEY_W, KEY_A, KEY_D]: key(k, false)
 	await wait(0.3)
 func haul(n: float) -> void:
@@ -152,12 +157,29 @@ func _do_pad(_g: Array) -> void:
 func _do_power(_g: Array) -> void:
 	if w.player.vehicle: await tap(KEY_E); await wait(0.4)
 	await put("turbine", Vector2i(-18, 6))
+## Only the way to the lost harvester and back, on any world.
+func tow() -> bool:
+	var s := Net.sim; await wait(1.0); s.fac.add("shack", Vector2i(-2, -2), 0); s.emit.call("built", [s.fac.at(Vector2i(-2, -2)).id, "shack", Vector2i(-2, -2), 0, {}], 0); var h := s.spawn("harvester", Vector2(-12, 24)); h.maxhp = 600.0; h.hp = 600.0; h.state = "idle"; await wait(1.0)
+	s.fac.add("refinery", Vector2i(-2, 12), 0); s.emit.call("built", [s.fac.at(Vector2i(-2, 12)).id, "refinery", Vector2i(-2, 12), 0, {}], 0); await wait(0.3); await walk(Vector2(-12, 24), 7.0); await tap(KEY_E); await wait(0.4)
+	w.player.vyaw = 0.0; await tap(KEY_E); await wait(0.5); var out_ok := w.player.vehicle == 0 and w.player.surface(w.player.pos).size() < 3; step("get out beside a wall, not in it", out_ok)
+	var t0 := t; await _do_wreck([]); note("        there and back in %.0f s" % (t - t0)); return step("lost harvester brought home", out_ok and s.wrecks[0].is_empty() and w.player.vehicle != 0 and s.spice.extracted >= 1000.0)
+func _do_wreck(_g: Array) -> void:
+	var s := Net.sim; var p := w.player; var lost: Dictionary = {}; for e in w.ents.view.values(): if e.kind == "wreck" and (lost.is_empty() or e.pos.length() < lost.pos.length()): lost = e
+	if not p.vehicle: await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4)
+	var car := p.vehicle; var gate := Data.erg_center(0).normalized() * 95.0; track.clear(); await steer(gate, 12.0); await steer(lost.pos, 12.0); var back := track.duplicate(); back.reverse(); await tap(KEY_E); await wait(0.5); await walk(lost.pos, 5.5); await wait(0.3); note("        at the wreck: %s, harvester %.0f m away" % [p.target.get("text", "nothing"), w.ents.view[car].pos.distance_to(lost.pos)]); await tap(KEY_E); await wait(0.4)
+	note("        hooked: %s, %.0f m from home, worm sign %.0f" % [w.ents.pulls(car), p.p2().length(), s.threat]); await walk(w.ents.view[car].pos, 6.5); await wait(0.2)
+	if p.target.get("use", "") != "enter": await walk(w.ents.view[car].pos, 4.5)
+	await tap(KEY_E); await wait(0.4); var n := 0; for q in back: await steer(q, 9.0)
+	while s.wrecks[0] and n < 6: await steer(Vector2(-13, 28), 8.0); await wait(0.5); n += 1
+	note("        home: worm sign %.0f, spice taken %.0f, driving %s" % [s.threat, s.spice.extracted, p.vehicle == car])
 func _do_refine(_g: Array) -> void:
 	var s := Net.sim; var p := w.player; note("        rank 2 needs %.0f spice, has %.0f" % [s.spice.reserve * Data.PROPHECIES[2].pct, s.spice.extracted])
 	if not p.vehicle: await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4)
 	var n := 0; while s.level < 2 and n < 40: await haul(280.0); n += 1
 	note("        %d trips to rank 2" % n); await tap(KEY_E); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.5); note("        solars %.0f of 1500" % s.credits); await have({plate = 60, wire = 40}); Net.send("research", ["refining"]); await wait(0.6)
 	var a := pad_at + Vector2i(-6, 0); await put("refinery", a); await put("belt1", pad_at + Vector2i(-1, 1), 0, pad_at + Vector2i(-3, 1)); await put("belt1", a + Vector2i(2, -1), 0, Vector2i(a.x + 2, 2)); await put("belt1", Vector2i(a.x + 2, 2), 0, Vector2i(-7, 2)); await put("belt1", Vector2i(-7, 2), 0, Vector2i(-7, 0)); await put("belt1", Vector2i(-7, 0), 0, Vector2i(-3, 0))
+	var made := func() -> bool: return s.fac.made.get("refined", 0) >= 50
+	if not await until(made, 60.0): note("        the pad is empty: one more load"); await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4); await haul(200.0)
 func _do_lift(_g: Array) -> void:
 	var s := Net.sim; await _earn(3500); await tap(KEY_E)
 	await have({plate = 120, gear = 40}); Net.send("research", ["orbital"]); await wait(0.6); await put("seller", Vector2i(6, -8)); await put("port", Vector2i(3, -6)); w.guess.act("filter", [w.fac.at(Vector2i(3, -6)).id, "refined"]); await put("belt1", Vector2i(4, -6), 0, Vector2i(7, -6))

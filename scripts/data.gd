@@ -3,8 +3,12 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.3.4"
-const RESERVE := 3800000.0        ## raw spice in the planet for a solo expedition
+const VERSION := "0.3.5"
+const RESERVE := 3800000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
+const REGROW := 28800.0           ## seconds until an emptied field is full again
+const STORM_GROW := 5.0           ## how much faster in a sandstorm
+const LEGEND := 0.05              ## share of RESERVE for every step after the last rank. There is no last step
+const LEGEND_DEPTH := 0.03        ## how much more the market takes for each of them
 const TILE := 2.0                ## metres per build tile
 const CELL := 8.0                ## metres per spice cell
 const WORLD := 2048.0            ## metres, square, centred on the hub
@@ -129,25 +133,25 @@ const BUILDINGS := {
 }
 const CATS := ["Base", "Logistics", "Production", "Spice", "Power", "Trade", "Worms", "Defence", "Faith"]
 
-## The campaign's spine. pct = share of the planet's spice extracted.
+## The campaign's spine. pct = spice taken as a share of what the planet held at the start. After the last one come `LEGEND` steps, for ever.
 const PROPHECIES := [
 	{pct = 0.0, title = "Offworlder", text = "Nobody knows your name. The sand does not care."},
-	{pct = 0.00005, title = "Sifter", text = "You have learned what the desert is worth."},
+	{pct = 0.00003, title = "Sifter", text = "You have learned what the desert is worth."},
 	{pct = 0.0005, title = "Prospector", text = "The guild has opened an account for you. With interest."},
-	{pct = 0.003, title = "Crawler Boss", text = "The houses have noticed the dust you raise."},
-	{pct = 0.0052, title = "Spice Merchant", text = "First Erg runs thin. The desert has more."},
-	{pct = 0.0125, title = "Foreman of the Erg", text = "They sing about your conveyor belts. Badly."},
-	{pct = 0.033, title = "Worm Keeper", text = "You feed what others flee."},
-	{pct = 0.062, title = "Baron of Belts", text = "Four houses have sworn to stop you. That is flattering."},
-	{pct = 0.105, title = "Sandsworn", text = "The desert people call you one of their own."},
-	{pct = 0.165, title = "Voice of the Dunes", text = "Pilgrims come. They ask about the smelters."},
-	{pct = 0.24, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
-	{pct = 0.33, title = "Breaker of Houses", text = "They send champions now."},
-	{pct = 0.44, title = "Rider of Storms", text = "Half the planet is in cans."},
-	{pct = 0.57, title = "The Awaited", text = "The old worm stirs under the Deep Desert."},
-	{pct = 0.71, title = "Shadow of the Messiah", text = "Your shadow falls on every dune."},
-	{pct = 0.86, title = "The Last Harvest", text = "All houses. All worms. One final field."},
-	{pct = 1.0, title = "Lissan al-Gaib", text = "Not one grain is left. As it was written."},
+	{pct = 0.0013, title = "Crawler Boss", text = "The houses have noticed the dust you raise."},
+	{pct = 0.0027, title = "Spice Merchant", text = "Your prices are quoted in four accents."},
+	{pct = 0.006, title = "Foreman of the Erg", text = "They sing about your conveyor belts. Badly."},
+	{pct = 0.015, title = "Worm Keeper", text = "You feed what others flee."},
+	{pct = 0.035, title = "Baron of Belts", text = "Four houses have sworn to stop you. That is flattering."},
+	{pct = 0.066, title = "Sandsworn", text = "The desert people call you one of their own."},
+	{pct = 0.11, title = "Voice of the Dunes", text = "Pilgrims come. They ask about the smelters."},
+	{pct = 0.17, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
+	{pct = 0.25, title = "Breaker of Houses", text = "They send champions now."},
+	{pct = 0.35, title = "Rider of Storms", text = "Half the planet is in cans."},
+	{pct = 0.47, title = "The Awaited", text = "The old worm stirs under the Deep Desert."},
+	{pct = 0.62, title = "Shadow of the Messiah", text = "Your shadow falls on every dune."},
+	{pct = 0.8, title = "The Last Harvest", text = "All houses. All worms. One final field."},
+	{pct = 1.0, title = "Lissan al-Gaib", text = "As it was written. The desert keeps giving."},
 ]
 
 ## share must sum to 1. ang in degrees, dist and r in metres. level = prophecy needed for the charter.
@@ -171,10 +175,10 @@ const TECHS := {
 	fast_belts = {name = "Fast conveyors", level = 3, cost = 6500, items = {gear = 80}, desc = "300 items a minute."},
 	sorting = {name = "Sorters and tunnels", level = 3, cost = 4500, items = {gear = 60, plate = 100}, desc = "Untangle the spaghetti."},
 	turrets = {name = "Dart turrets", level = 3, cost = 5000, items = {gear = 50, wire = 60}, desc = "The houses are coming."},
-	blade2 = {name = "Tempered blade", level = 3, cost = 3500, items = {plate = 80}, desc = "+50 % sword damage."},
+	blade2 = {name = "Tempered blade", level = 2, cost = 3500, items = {plate = 80}, desc = "+50 % sword damage."},
 	glasswork = {name = "Glasswork", level = 3, cost = 4000, items = {plate = 100}, desc = "Silica pumps and glass."},
 	windtraps = {name = "Wind traps", level = 3, cost = 4500, items = {plate = 80, wire = 60}, desc = "Pull water from the air."},
-	silos = {name = "Storage silos", level = 3, cost = 3000, items = {plate = 120}, desc = ""},
+	silos = {name = "Storage silos", level = 2, cost = 3000, items = {plate = 120}, desc = ""},
 	canning = {name = "Canning", level = 4, cost = 12000, items = {refined = 150, plate = 200}, desc = "Canned spice: the export standard."},
 	steelwork = {name = "Duneforged steel", level = 4, cost = 14000, items = {plate = 300, residue = 200}, desc = "Residue has a use after all."},
 	electronics = {name = "Electronics", level = 4, cost = 18000, items = {wire = 300, glass = 150}, desc = ""},
@@ -202,8 +206,8 @@ const TECHS := {
 	logic = {name = "Logic cores", level = 10, cost = 270000, items = {circuit = 1500, motor = 400}, desc = "A machine that thinks. Tell no one."},
 	harvester3 = {name = "Harvester Mk3", level = 10, cost = 380000, items = {frame = 300, core = 40}, desc = "Twice the digging rate of Mk2. Enormous hoppers."},
 	elixir = {name = "Prophet's elixir", level = 11, cost = 680000, items = {essence = 800, tooth = 60, core = 100}, desc = "One sip and you see every timeline. Mostly conveyor belts."},
-	reactor = {name = "Spice reactor", level = 11, cost = 540000, items = {frame = 400, core = 120}, desc = "900 kW of questionable physics."},
-	deep_drill = {name = "Deep drilling", level = 12, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Derricks work three times faster."},
+	reactor = {name = "Spice reactor", level = 12, cost = 540000, items = {frame = 400, core = 120}, desc = "900 kW of questionable physics."},
+	deep_drill = {name = "Deep drilling", level = 13, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Derricks work three times faster."},
 	broadback = {name = "Broadback hauler", level = 11, cost = 600000, items = {frame = 350, motor = 300, core = 60}, desc = "A wide strip of raw spice for your refineries. Slow, and survives an old worm's bite."},
 	leviathan = {name = "Leviathan crawler", level = 14, cost = 1600000, items = {frame = 700, core = 300, motor = 400}, desc = "Refines as it digs. Always wakes an old worm: call the airlifter in time, or lose it."},
 	colossus = {name = "The Colossus", level = 14, cost = 2400000, items = {elixir = 60, frame = 800}, desc = "They asked for a statue. You asked for a bigger one."},
@@ -213,6 +217,15 @@ const HARVESTER_COST := {plate = 60, gear = 25}
 const HARVESTER_PRICE := 200.0
 const HARVESTER_GROWTH := 2.1     ## each extra harvester costs this much more Solars
 const HARVESTER := [{rate = 3.2, cap = 300.0}, {rate = 5.1, cap = 600.0}, {rate = 10.2, cap = 1400.0}]
+## Harvesters lost long ago, nearest first. Towed home they give their old load, which counts as taken, and parts. dist from the landing, spice for a solo expedition.
+const WRECKS := [
+	{dist = 300.0, spice = 1200, items = {plate = 60, gear = 30}},
+	{dist = 430.0, spice = 2200, items = {plate = 200, wire = 200, gear = 100}},
+	{dist = 560.0, spice = 5000, items = {steel = 150, circuit = 60}},
+	{dist = 690.0, spice = 11000, items = {steel = 400, circuit = 150, motor = 50}},
+	{dist = 820.0, spice = 22000, items = {frame = 40, motor = 120, circuit = 300}},
+]
+const TOW := {rope = 15.0, speed = 6.5, noise = 7.0, hook = 30.0, home = 50.0}   ## metres of cable, top speed of who pulls, how loud on sand, how near the harvester must stand, how near the stores it is broken up
 ## The giants, one of each per crew. rate: raw spice a second. cap: what the hold takes, bagged if it refines on board, raw if not. unload, mend: a second, on the rock within `yard` metres of the shack.
 ## old: seconds of digging in one place until an old worm comes. bite: share of its health such a bite takes. see: how close a worm gets before the autopilot calls. home: it can also drive home.
 ## half: half its width and length for landing. Where the airlifter takes hold: Lifter.HOLD.
@@ -252,6 +265,13 @@ const ENEMIES := {
 	champion = {name = "House champion", hp = 420.0, dmg = 30.0, speed = 3.6, range = 3.2, wind = 0.9, cd = 2.0, shield = true, cost = 6.0},
 }
 const PLAYER_HP := 100.0
+## Steps climbed after the last rank.
+static func legend(taken: float, reserve: float) -> int: return maxi(0, floori((taken / reserve - 1.0) / LEGEND + 0.000001))
+## Spice taken at the current rank or step, and at the next: [from, to].
+static func climb(rank: int, taken: float, reserve: float) -> Array:
+	if rank + 1 < PROPHECIES.size(): return [PROPHECIES[rank].pct * reserve, PROPHECIES[rank + 1].pct * reserve]
+	var n := legend(taken, reserve); return [(1.0 + n * LEGEND) * reserve, (1.0 + (n + 1) * LEGEND) * reserve]
+static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
 ## Raiders' worth of trouble for one person at a rank. The first raid is three people, a finished planet draws two dozen.
 static func raid_size(rank: int) -> float: return 3.0 + maxf(0.0, rank - 3) * 1.6
 const LIGHT_DMG := 18.0
@@ -291,9 +311,9 @@ const ACHIEVEMENTS := {
 	catapult_far = {name = "Lawn Dart", desc = "Fly more than 150 metres."},
 	thopter = {name = "Flap Flap", desc = "Fly an ornithopter."},
 	pilgrims = {name = "Cult Following", desc = "House 50 pilgrims."},
-	half = {name = "Glass Half Empty", desc = "Extract half the planet."},
+	half = {name = "Glass Half Empty", desc = "Take half of what the planet held when you landed."},
 	statue = {name = "Humble", desc = "Build the Colossus."},
-	messiah = {name = "Lissan al-Gaib", desc = "Extract every last grain."},
+	messiah = {name = "Lissan al-Gaib", desc = "Take as much as the planet held when you landed."},
 	ng_plus = {name = "Not My First Planet", desc = "Begin a second planet."},
 	eight = {name = "Full Crew", desc = "Play with 8 people at once."},
 	clock_30 = {name = "Shift Lead", desc = "Work the same planet for 30 hours."},
@@ -333,16 +353,17 @@ const OBJECTIVES := [
 	{id = "tech_harvester", text = "Research the spice harvester with {research}", why = "", goal = 1, mark = "", pick = "harvester"},
 	{id = "harvester", text = "Buy a harvester with {market}, then drive it with {use}", why = "", goal = 1, mark = "harvester", pick = "harvester"},
 	{id = "pad", text = "Dig 300 spice with it, and unload on a harvester pad", why = "Machines on open sand call worms. When one comes, drive onto rock.", goal = 300, mark = "pad", pick = "pad"},
+	{id = "wreck", text = "Smoke in the dunes. Hook the lost harvester to yours with {use}, and tow it to your shack", why = "Its old load counts as yours. The drag is loud: worms come sooner.", goal = 1, mark = "wreck"},
 	{id = "refine", text = "Research refining. Lead spice from the pad through a refinery to your shack", why = "3 raw spice sell for 6. The refined spice they make sells for 11.", goal = 50, mark = "pad", pick = "refinery"},
 	{id = "lift", text = "Research the orbital lift and lead refined spice into it", why = "It sells by itself, but the price falls when you sell a lot of one thing.", goal = 1, mark = "", pick = "seller"},
 	{id = "stake", text = "Research drumstakes and plant one with {plant} in deep sand", why = "The worm goes for the drum. Do not stand beside it.", goal = 1, mark = "deep", pick = "thumpers"},
 	{id = "raid", rank = 3, text = "Survive a raid. {swap} draws your sword", why = "Shields only stop fast swings. Hold {hit} for a slow one.", goal = 1, mark = ""},
+	{id = "charter", rank = 3, text = "Buy the charter for a second erg with {market}", why = "A field gives less and less as it runs dry.", goal = 1, mark = "hub"},
 	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks a refinery once your stores are full of it.", goal = 50, mark = "", pick = "steelwork"},
-	{id = "charter", rank = 4, text = "Buy the charter for a second erg with {market}", why = "A field gives less and less as it runs dry.", goal = 1, mark = "hub"},
 	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand. Give each product its own line and join them at the assembler.", goal = 40, mark = "", pick = "electronics"},
 	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Harvesters then work without you, but they do not run from worms.", goal = 1, mark = "harvester", pick = "autopilot"},
 	{id = "ride", text = "Research worm hooks, call a worm and ride it", why = "Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
-	{id = "messiah", text = "Take all the spice on the planet", why = "", goal = 1, mark = ""},
+	{id = "messiah", text = "Take as much spice as this planet held when you landed", why = "", goal = 1, mark = ""},
 ]
 ## The rank a step needs first: that of the research it is about, or its own.
 static func step_rank(i: int) -> int:

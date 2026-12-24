@@ -312,6 +312,10 @@ const OBJECTIVES := [
 static func step_rank(i: int) -> int:
 	var d: Dictionary = OBJECTIVES[i]; var k: String = d.get("pick", ""); if BUILDINGS.has(k) and not TECHS.has(k): k = BUILDINGS[k].get("tech", "")
 	return maxi(d.get("rank", 0), TECHS[k].level if TECHS.has(k) else 0)
+## A port keeps back what buildings are made of. Everything else is there to be sent out.
+static func port_keep(item: String) -> int:
+	for k in BUILDINGS: if BUILDINGS[k].get("cost", {}).has(item): return PORT_KEEP[1]
+	return PORT_KEEP[0]
 static func step(id: String) -> int:
 	for i in OBJECTIVES.size(): if OBJECTIVES[i].id == id: return i
 	return OBJECTIVES.size()

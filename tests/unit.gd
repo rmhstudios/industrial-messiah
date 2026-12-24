@@ -142,6 +142,17 @@ func test_thirst() -> void:
 	for i in 8: var q := sim(); var j := q.join(i + 1, "B"); ok(q.fac.at(Vector2i(floori(j.pos.x * 0.5), floori(j.pos.z * 0.5))) == null and j.pos.z > 13.0, "arrives in the open, spice side")
 
 ## Ride at every rock on the map: the worm must keep going, whatever the rider looks at.
+func _stones(f: Factory) -> Array:
+	var c := [0, 0, 0]
+	for i in 196: for q in f.stonework(Vector2i(i % 14, i / 14)): c[["crest", "talus", "bastion"].find(q[0])] += 1
+	return c
+func test_stonework() -> void:
+	var f := Sim.new(5).fac; for q in Factory.kit(Vector2i(4, 4), 1): f.add(q[0], q[1], q[2])
+	ok(_stones(f) == [12, 11, 4], "a lone room: 12 parapets, 11 feet, 4 corners, got %s" % [_stones(f)])
+	f.remove(f.piece(Vector2i(4, 4), 2)); ok(_stones(f)[0] == 11 and _stones(f)[2] == 3, "a lost wall takes its stonework along, got %s" % [_stones(f)])
+	f.add("panel", Vector2i(4, 4), 0); for q in Factory.kit(Vector2i(7, 4), 1): if f.can_place(q[0], q[1], q[2]) == "": f.add(q[0], q[1], q[2])
+	ok(_stones(f)[0] == 18 and _stones(f)[2] == 6, "two rooms share one outline, got %s" % [_stones(f)])
+	for q in f.stonework(Vector2i(4, 5)): ok((q[1] as Transform3D).basis.z.x < -0.9, "%s faces out" % q[0])
 func test_refund() -> void:
 	var s := Sim.new(5); var p := s.join(1, "A"); s.fac.add("shack", Vector2i(-2, -2), 0); s._count_buildings(); s.storage = {plate = 400}
 	s.request(1, "build", ["mast", Vector2i(-6, 2), 0]); var m: Factory.B = s.fac.at(Vector2i(-6, 2)); s.storage.plate = 400; s.request(1, "remove", [m.id])

@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from kit import Model
 from detail import Loft, Quad, plate, plates, hull as skin, clad, ladder, rail, ram, hose, lamp
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); R = random.Random(4)
-from mathutils import Vector, noise
+from mathutils import Vector, Matrix, noise
 sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau
 REG = {}
 def model(f): REG[f.__name__] = f; return f
@@ -434,6 +434,11 @@ def bmesh_box(x0, x1, a, b, z0, z1):
     import bmesh; bm = bmesh.new(); v = [bm.verts.new(p) for p in ((x0,-a,z0),(x1,-a,z0),(x1,a,z0),(x0,a,z0),(x0,-b,z1),(x1,-b,z1),(x1,b,z1),(x0,b,z1))]
     for f in ((0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)): bm.faces.new([v[i] for i in f])
     return bm
+def bmesh_wedge(x0, x1, y0, y1, w0, w1, z0, z1):
+    """A block whose front runs from y0 below to y1 above, its back from w0 to w1."""
+    import bmesh; bm = bmesh.new(); v = [bm.verts.new(p) for p in ((x0,y0,z0),(x1,y0,z0),(x1,w0,z0),(x0,w0,z0),(x0,y1,z1),(x1,y1,z1),(x1,w1,z1),(x0,w1,z1))]
+    for f in ((0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)): bm.faces.new([v[i] for i in f])
+    return bm
 def _frame(M):
     """What every wall shares: posts that hide the joints, a footing of field stone, a dark coping."""
     for x, w in ((-1,.66),(1,.62)): M.box('concrete', (x,0,-.35), (w,w,4.36), taper=(.80,.80), bevel=.035); M.box('concrete', (x,0,1.32), (w*.99,w*.99,.09), bevel=.02); M.box('hull2', (x,0,3.62), (w*.90,w*.90,.10), bevel=.015)
@@ -472,6 +477,33 @@ def roof(M):
         for j in range(2): M.box('concrete', (-.5+i,-.5+j,.20), (.975,.975,.05), bevel=.014)
     for i in (-1,0,1): M.box('hull2', (i*.66,0,-.16), (.16,2.0,.20), taper=(1.2,1), bevel=.02)
     M.box('hull2', (0,0,-.05), (2.0,.12,.10), bevel=.015)
+@model
+def crest(M):
+    # stands on the outer wall of a roofed room, facing -y: a heavy parapet that leans in
+    M.fine = .5; rr = random.Random(21)
+    for a, b, h in ((-1,-.36,.98),(-.36,.36,.70),(.36,1,.98)):
+        w = b-a; q = Quad((a,-.46,0),(b,-.46,0),(b,-.24,h),(a,-.24,h)); M._add(bmesh_wedge(a, b, -.42, -.20, .20, .10, 0, h), 'concrete2', (0,0,4.0), (0,0,0), 0)
+        plates(M, 'concrete', lambda u, v, q=q: q(u, v)+Vector((0,0,4.0)), [0,1], [0,.52,1], .012, 0, .05, .016, out=Vector((0,-1,0)), jitter=.012, rng=rr)
+        M.box('concrete', ((a+b)/2,-.05,4.0+h), (w-.015,.52,.12), bevel=.025)
+    M.box('hull2', (0,-.46,3.94), (2.0,.12,.12), bevel=.02); M.box('dark', (0,-.42,4.30), (.34,.10,.09), bevel=.01)
+    for x in (-.68,.68): M.box('concrete2', (x,-.52,3.62), (.24,.30,.40), taper=(1,1.5), bevel=.03)
+@model
+def talus(M):
+    # the splayed foot of the same wall
+    M.fine = .5; rr = random.Random(22)
+    for k, (x, w) in enumerate(((-.67,.62),(0,.64),(.68,.60))): M._add(bmesh_wedge(x-w/2, x+w/2, -.58-.03*rr.random(), -.30, 0, 0, -.35, .82+.16*rr.random()), 'concrete' if k != 1 else 'concrete2', (0,0,0), (0,0,0), .02)
+@model
+def bastion(M):
+    # a tapering buttress, leaning into the corner it holds. -y -x is outside
+    M.fine = .5; rr = random.Random(33); H = 5.35; at = lambda z: (1.02-.46*z/H)
+    for z0, z1 in ((-.4,1.25),(1.25,2.55),(2.55,3.8),(3.8,H)):
+        a, b = at(z0), at(z1); M._add(bmesh_box(-a+.05, a-.05, a-.05, b-.05, z0, z1), 'concrete2', (0,0,0), (0,0,0), 0)
+        for k in range(4):
+            r = Matrix.Rotation(k*pi/2, 3, 'Z'); q = Quad((-a,-a,z0+.012),(a,-a,z0+.012),(b,-b,z1-.012),(-b,-b,z1-.012)); c = .36+.28*rr.random()
+            plates(M, 'concrete', lambda u, v, q=q, r=r: r @ q(u, v), [0,c,1], [0,1], .012, -.05, .06+.02*rr.random(), .02, out=r @ Vector((0,-1,0)), jitter=.02, rng=rr)
+    M.box('hull2', (0,0,3.66), (1.50,1.50,.13), bevel=.02); M.box('concrete', (0,0,H-.02), (1.36,1.36,.20), taper=(.94,.94), bevel=.04); M.box('concrete2', (0,0,H+.18), (.92,.92,.34), taper=(.72,.72), bevel=.04)
+    for k in range(4): r = k*90; c, s = cos(r*pi/180), sin(r*pi/180); M.box('dark', (.70*s,-.70*c,4.18), (.16,.12,.72), rot=(0,0,r), bevel=.01); M.box('glow', (.685*s,-.685*c,4.26), (.05,.12,.56), rot=(0,0,r), bevel=0)
+    for i in range(9): a = i/9*tau; M.box('rock', (1.02*cos(a),1.02*sin(a),-.3), (.42*rr.uniform(.8,1.1),.40,.40+.28*rr.random()), taper=(.8,.7), rot=(0,0,a*57.3+rr.uniform(-12,12)), bevel=.05)
 @model
 def bed(M):
     M.box('hull', (0,0,.12), (1.0,1.94,.16), bevel=.03); [M.box('hull2', (x,y,0), (.08,.08,.3), bevel=.01) for x in (-.44,.44) for y in (-.86,.86)]

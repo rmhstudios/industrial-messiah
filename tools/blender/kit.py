@@ -3,7 +3,7 @@ Godot sees front as -Z. Every material name is a slot that scripts/client/mats.g
 import bpy, bmesh, math, os
 from mathutils import Vector, Matrix, Euler
 
-COL = dict(paint=(.68,.58,.44), paint2=(.46,.42,.36), oxide=(.46,.17,.10), rust=(.36,.18,.10), hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), stone=(.60,.51,.40), copper=(.62,.32,.17),
+COL = dict(armour_a=(.68,.58,.44), armour_b=(.46,.42,.36), armour_c=(.46,.17,.10), paint=(.68,.58,.44), paint2=(.46,.42,.36), oxide=(.46,.17,.10), rust=(.36,.18,.10), hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), stone=(.60,.51,.40), copper=(.62,.32,.17),
     gold=(.85,.58,.22), rubber=(.045,.042,.04), glass=(.10,.16,.18), glow=(1,.42,.10), glowblue=(.18,.55,1), cloth=(.42,.34,.25), cloth2=(.13,.14,.17), quilt=(.20,.20,.23), leather=(.20,.13,.09), skin=(.52,.34,.24),
     worm=(.50,.40,.31), wormin=(.42,.17,.12), tooth=(.90,.84,.70), rock=(.55,.36,.24), spice=(.85,.36,.10), house=(.5,.1,.1), wing=(.5,.45,.38), duck=(.95,.75,.10), brick=(.70,.52,.33), water=(.1,.4,.7), white=(.85,.83,.78), belt=(.06,.06,.06), sail=(.66,.52,.36), film=(.10,.09,.08), blade=(.12,.115,.11), inner=(.02,.02,.02), strut=(.12,.115,.11), pit=(.02,.02,.02), armour=(.16,.155,.145), armour2=(.09,.088,.085), horn=(.34,.31,.29))
 def mat(n):
@@ -42,7 +42,7 @@ def shade(layers, far, lift, extra=None):
 
 class Model:
     def __init__(s, name):   # floor: least sky a vertex sees. Raise it where black joints would sparkle from afar
-        bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.parts = {}; s.cur = None; s.floor = 0.; s.part('body')
+        bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.parts = {}; s.cur = None; s.floor = 0.; s.size = 1.; s.part('body')
     def part(s, name, at=(0,0,0), parent=None):
         s.cur = dict(name=name, at=Vector(at), bm=bmesh.new(), mats=[], parent=parent); s.parts[name] = s.cur; return s
     def _mi(s, m):
@@ -111,7 +111,7 @@ class Model:
         """far: how far shade reaches, fine: longest edge, so shade has points to live on."""
         global GREY; GREY = s.name in ('item', 'pile', 'ingot', 'can'); L = []
         for n, p in s.parts.items():
-            bm = p['bm']; bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.transform(Matrix.Translation(p['at'])); L.append(bm)
+            bm = p['bm']; bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); p['at'] = p['at']*s.size; bm.transform(Matrix.Translation(p['at']) @ Matrix.Scale(s.size, 4)); L.append(bm)
         lo = Vector([min((v.co[i] for bm in L for v in bm.verts), default=0) for i in range(3)]); hi = Vector([max((v.co[i] for bm in L for v in bm.verts), default=1) for i in range(3)]); size = (hi-lo).length
         far = far or min(max(size*.16, .05), 2.2); fine = fine or getattr(s, 'fine', 0) or max(size*.055, .10)
         for bm in L:

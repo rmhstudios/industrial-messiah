@@ -240,7 +240,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			if fac.store_near(p.p2()):
 				var n := mini(a[1], mini(storage.get(a[0], 0), Data.PACK - p.load())); if n > 0: storage[a[0]] -= n; p.pack[a[0]] = p.pack.get(a[0], 0) + n
 		"harvester": _buy_harvester(p)
-		"broadback", "leviathan": _buy_giant(p, act)
+		"behemoth", "leviathan": _buy_giant(p, act)
 		"lifter": var e: Ent = ents.get(int(a[0])) if a.size() > 0 else null; if e and Data.GIANTS.has(e.sub): _call_lifter(e)
 		"thopter":
 			if not _trade(peer): return

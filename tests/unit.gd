@@ -441,29 +441,29 @@ func test_leviathan() -> void:
 	var d := m.to_save(); for q in d.harvesters: q.resize(8)
 	ok(Sim.sound(d) and Sim.from_save(d).count_ents("harvester") == 1, "a save from before still opens")
 
-## The broadback brings raw spice, lives through an old worm's bite, limps, mends at home and drives there by itself.
-func test_broadback() -> void:
-	var d: Dictionary = Data.GIANTS.broadback; var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s._cap = 3000; var e := s.spawn("harvester", Data.erg_center(0), "broadback"); e.maxhp = d.hp; e.hp = d.hp; e.quiet = 1e9; e.dig = true
+## The behemoth brings raw spice, lives through an old worm's bite, limps, mends at home and drives there by itself.
+func test_behemoth() -> void:
+	var d: Dictionary = Data.GIANTS.behemoth; var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s._cap = 3000; var e := s.spawn("harvester", Data.erg_center(0), "behemoth"); e.maxhp = d.hp; e.hp = d.hp; e.quiet = 1e9; e.dig = true
 	var x := s.spice.extracted; run(s, 10); var raw := s.spice.extracted - x; ok(absf(raw - d.rate * 10.0) < 30.0 and absf(e.hopper - raw) < 1.0, "digs %.0f and keeps it raw: %.0f" % [raw, e.hopper]); e.dig = false
-	var o := s.spawn("worm", e.pos, "old"); s._bite(o); s.ents.erase(o.id); ok(s.giant("broadback") == e and absf(e.hp / e.maxhp - (1.0 - d.bite)) < 0.01, "one bite leaves %.0f %%" % (100.0 * e.hp / e.maxhp)); ok(Sim.pace("broadback", e.hp / e.maxhp) < d.speed * 0.95, "and it limps")
+	var o := s.spawn("worm", e.pos, "old"); s._bite(o); s.ents.erase(o.id); ok(s.giant("behemoth") == e and absf(e.hp / e.maxhp - (1.0 - d.bite)) < 0.01, "one bite leaves %.0f %%" % (100.0 * e.hp / e.maxhp)); ok(Sim.pace("behemoth", e.hp / e.maxhp) < d.speed * 0.95, "and it limps")
 	e.pos = s._yard(d); e.hopper = 9000.0; var had: int = s.storage.get("raw_spice", 0); run(s, 60); var got: float = s.storage.raw_spice - had; ok(s.storage.raw_spice == 3000 and absf(got + e.hopper + e.dist - 9000.0) < 1.0, "stores full and no mast, nothing lost: %.0f and %.0f" % [got, e.hopper]); var c := s.credits; var left := e.hopper; s.fac.add("mast", Vector2i(60, 60), 0); run(s, 20); ok(e.hopper < 0.5 and absf(s.credits - c - left * d.bulk) < 5.0 and s.storage.raw_spice == 3000 and s.glut.get("raw_spice", 0.0) == 0.0, "with one the rest is sold off-planet: %.0f for %.0f" % [left, s.credits - c]); ok(e.hp > d.hp * 0.8, "mends")
-	var q := s.spawn("worm", e.pos, "old"); s._bite(q); s._bite(q); s._bite(q); ok(s.giant("broadback") == null, "three bites are the end")
+	var q := s.spawn("worm", e.pos, "old"); s._bite(q); s._bite(q); s._bite(q); ok(s.giant("behemoth") == null, "three bites are the end")
 ## One airlifter for both: the second call waits, a worm goes before the queue, the autopilot copes, and saves keep both.
 func test_airlifter() -> void:
 	var said := []; var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s._cap = 1e6; s.join(1, "A"); s.emit = func(m, d, _p): if m == "toast": said.append(d[0])
-	var two := []; for k in ["leviathan", "broadback"]: var e := s.spawn("harvester", Data.erg_center(0) + Vector2(50.0 * two.size(), 0), k); e.maxhp = Data.GIANTS[k].hp; e.hp = e.maxhp; e.quiet = 1e9; two.append(e)
+	var two := []; for k in ["leviathan", "behemoth"]: var e := s.spawn("harvester", Data.erg_center(0) + Vector2(50.0 * two.size(), 0), k); e.maxhp = Data.GIANTS[k].hp; e.hp = e.maxhp; e.quiet = 1e9; two.append(e)
 	var a: Sim.Ent = two[0]; var b: Sim.Ent = two[1]; s.request(1, "lifter", [a.id]); s.request(1, "lifter", [b.id]); ok(a.call > 0.0 and b.call == 0.0 and b.queue > 0.0 and said.any(func(t): return "busy" in t), "the second waits: %s" % [said])
-	var row := []; for r in s.ent_snapshot(): if r[2] == "broadback": row = r
+	var row := []; for r in s.ent_snapshot(): if r[2] == "behemoth": row = r
 	ok(row[11] > 2.5, "clients see it wait"); var both := false; for i in 90: run(s, 1); both = both or (a.lift > 0.0 or a.call > 0.0) and (b.lift > 0.0 or b.call > 0.0)
 	ok(not both, "never both at once"); run(s, 60); ok(a.lift == 0.0 and b.lift == 0.0 and s.terrain.is_rock(a.pos.x, a.pos.y) and s.terrain.is_rock(b.pos.x, b.pos.y) and a.pos.distance_to(b.pos) > 30.0, "both home, %.0f m apart" % a.pos.distance_to(b.pos))
 	# a third asks first, the one with a worm goes first
 	a.pos = Data.erg_center(0); b.pos = a.pos + Vector2(60, 0); a.queue = 1.0; a.to = s._yard(Data.GIANTS.leviathan); b.queue = 2.0; b.to = a.to; var o := s.spawn("worm", b.pos + Vector2(300, 0), "old"); o.state = "approach"; o.tid = b.id; s._next_lift(); ok(b.call > 0.0 and a.queue > 0.0, "the one with a worm goes first"); s.ents.erase(o.id)
-	# the airlifter is taken for good: the broadback drives home, the leviathan waits
-	b.call = 0.0; a.queue = 0.0; a.call = 1e9; b.hopper = Data.GIANTS.broadback.cap; b.auto = true; b.state = "seek"; b.pos = Data.erg_center(0); had_ = s.storage.get("raw_spice", 0); for i in 40: run(s, 10); if b.hopper < 1.0: break
+	# the airlifter is taken for good: the behemoth drives home, the leviathan waits
+	b.call = 0.0; a.queue = 0.0; a.call = 1e9; b.hopper = Data.GIANTS.behemoth.cap; b.auto = true; b.state = "seek"; b.pos = Data.erg_center(0); had_ = s.storage.get("raw_spice", 0); for i in 40: run(s, 10); if b.hopper < 1.0: break
 	ok(b.hopper < 1.0 and s.storage.raw_spice > had_ + 10000, "drove home and unloaded %d" % (s.storage.raw_spice - had_))
 	# both on autopilot for ten minutes
 	a.call = 0.0; for e in two: e.auto = true; e.state = "seek"; e.queue = 0.0; e.hopper = 0.0
-	var r0: int = s.storage.get("refined", 0); var w0: int = s.storage.raw_spice; run(s, 600); ok(s.giant("broadback") != null and s.leviathan() != null and s.storage.refined > r0 + 1000 and s.storage.raw_spice > w0 + 5000, "together on autopilot: refined %d, raw %d" % [s.storage.refined - r0, s.storage.raw_spice - w0])
+	var r0: int = s.storage.get("refined", 0); var w0: int = s.storage.raw_spice; run(s, 600); ok(s.giant("behemoth") != null and s.leviathan() != null and s.storage.refined > r0 + 1000 and s.storage.raw_spice > w0 + 5000, "together on autopilot: refined %d, raw %d" % [s.storage.refined - r0, s.storage.raw_spice - w0])
 	var back := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(back.giants().size() == 2, "saved both")
 var had_ := 0
 

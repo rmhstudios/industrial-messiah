@@ -269,19 +269,19 @@ const ACHIEVEMENTS := {
 	egg_night = {name = "Moonlighting", desc = "Stand on the highest rock at midnight.", secret = true},
 }
 
-## First-hour guidance. check = key evaluated in sim/progress.
+## First-hour guidance. check = key evaluated in sim/progress. {action} becomes the key or button, see Pad.say.
 const OBJECTIVES := [
-	{id = "sift", text = "Walk into the orange sand and hold LEFT MOUSE to sift spice", goal = 40},
-	{id = "deposit", text = "Return to the command hub and press E to unload", goal = 1},
-	{id = "ore", text = "Hold LEFT MOUSE on ferrite ore veins near the hub", goal = 60},
-	{id = "sell", text = "Open the market at the hub (P) and sell your spice", goal = 1},
-	{id = "miner", text = "Press B and place an ore miner on a ferrite vein", goal = 1},
+	{id = "sift", text = "Walk into the orange sand and hold {hit} to sift spice", goal = 40},
+	{id = "deposit", text = "Return to the command hub and press {use} to unload", goal = 1},
+	{id = "ore", text = "Hold {hit} on ferrite ore veins near the hub", goal = 60},
+	{id = "sell", text = "Open the market at the hub ({market}) and sell your spice", goal = 1},
+	{id = "miner", text = "Press {build} and place an ore miner on a ferrite vein", goal = 1},
 	{id = "smelter", text = "Build a smelter and connect it with conveyors", goal = 1},
 	{id = "feed_hub", text = "Run a conveyor of plates into the hub", goal = 20},
 	{id = "power", text = "Build a wind turbine. Machines slow down without power", goal = 1},
 	{id = "gear", text = "Build an assembler set to gearsets", goal = 1},
-	{id = "tech_harvester", text = "Research the spice harvester (T)", goal = 1},
-	{id = "harvester", text = "Buy a harvester at the hub and drive it (E)", goal = 1},
+	{id = "tech_harvester", text = "Research the spice harvester ({research})", goal = 1},
+	{id = "harvester", text = "Buy a harvester at the hub and drive it ({use})", goal = 1},
 	{id = "pad", text = "Build a harvester pad and unload 300 spice", goal = 300},
 	{id = "refine", text = "Research refining and refine 50 spice", goal = 50},
 	{id = "lift", text = "Automate sales with an orbital lift", goal = 1},

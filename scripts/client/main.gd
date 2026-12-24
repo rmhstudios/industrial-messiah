@@ -1,6 +1,6 @@
 extends Node
 ## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
-## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh], --join IP, --host x (open expedition for tests), --name S, --nosave, --shot NAME --out FILE, --trailer PART
+## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh], --join IP, --host x (open expedition for tests), --name S, --nosave, --shot NAME --out FILE, --menushot PAGE, --pad x|letters, --trailer PART
 
 var world: World; var menu; var args := {}
 
@@ -21,6 +21,7 @@ func _ready() -> void:
 		return
 	if args.has("preset"): Settings.temp = true; Settings.use_preset(int(args.preset))
 	for k in Settings.DEFS: if args.has("set-" + k): Settings.temp = true; Settings.v[k] = str_to_var(args["set-" + k]); Settings.apply()
+	if args.has("pad"): Pad.relabel(); Pad._switch(true)   # pictures as with a controller. --pad letters also opens the letters
 	if args.has("trailer") and not load("res://tools/trailer/shots.gd").can_instantiate(): get_tree().quit(1); return
 	if args.has("trailer"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "trailer"}, false); return
 	if args.has("bot"): Settings.temp = true
@@ -29,8 +30,10 @@ func _ready() -> void:
 	if args.has("host"): Net.my_name = args.get("name", "Host"); Net.host({seed = 5, crew = 1, name = "test"}, true, int(args.get("port", str(Net.PORT)))); return
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.join(args.join); return
 	_menu()
+	if args.get("bot", "") == "pad": add_child(load("res://tests/pad_bot.gd").new()); return   # starts in the menu and lands by itself
 	if args.has("past"): menu.past = args.past
 	if args.has("menushot"): menu.go(args.menushot, false); for k in 14: await get_tree().process_frame
+	if args.get("pad", "") == "letters": Pad.type(Pad._targets(menu.panel).filter(func(c): return c is LineEdit)[0]); for k in 6: await get_tree().process_frame
 	if args.has("menushot"): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(args.out); print("SHOT menu"); get_tree().quit()
 
 func _menu() -> void:
@@ -44,6 +47,7 @@ func _on(m: String, d: Variant) -> void:
 	if args.has("shot"): Director.prepare(args); for k in ["you", "pos"]: pass
 	if args.has("shot"): var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(); d.you = you; d.pos = p
 	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
+	if args.get("bot", "") == "pad": return
 	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new() if load("res://tests/client_bot.gd").can_instantiate() else null; if bot == null: get_tree().quit(1); return
 	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)
 	if film: film.w = world; world.director = film; world.add_child(film); film.start()
@@ -54,7 +58,7 @@ func follow(at: Array) -> void:
 	Net.stop(false); _failed("Joining"); Net.my_name = Settings.profile.name; Net.join_any(at)
 func _failed(t: String) -> void:
 	if world: world.queue_free(); world = null
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Pad.mouse(true)
 	if menu == null: _menu()
 	if menu: menu.notice(t)
 	else: print(t)

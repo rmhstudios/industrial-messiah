@@ -76,7 +76,7 @@ static func choice(opts: Array, i: int, f: Callable, w := 200.0) -> OptionButton
 static func tabs(names: Array, i: int, f: Callable, size := 13) -> Control:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", box(Color(0, 0, 0, 0.25), 13, Color.TRANSPARENT, Vector2(4, 4))); var r := h(2); p.add_child(r)
 	for k in names.size(): var b := button(names[k], f.bind(k), k == i, size); r.add_child(b); if k != i: b.add_theme_stylebox_override("normal", box(Color.TRANSPARENT, 11))
-	return p
+	p.set_meta("i", i); p.add_to_group("tabs"); return p
 static func cost(items: Dictionary, have: Dictionary, solars := 0.0, credits := 0.0) -> HBoxContainer:
 	var r := h(10)
 	if solars > 0.0: r.add_child(label("◎ " + short(solars), 13, BONE if credits >= solars else BAD))
@@ -104,7 +104,8 @@ class Chip extends Control:
 class Switch extends Control:
 	var on := false; var k := 0.0; var f: Callable
 	func _init() -> void: custom_minimum_size = Vector2(46, 26); size_flags_vertical = Control.SIZE_SHRINK_CENTER; mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	func _gui_input(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: on = not on; Sfx.play("click"); create_tween().tween_method(func(x: float): k = x; queue_redraw(), k, float(on), 0.16); f.call(on)
+	func _gui_input(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: flip()
+	func flip() -> void: on = not on; Sfx.play("click"); create_tween().tween_method(func(x: float): k = x; queue_redraw(), k, float(on), 0.16); f.call(on)
 	func _draw() -> void: draw_style_box(UI.box(Color(UI.BONE, 0.18).lerp(UI.SPICE, k), 13), Rect2(0, 0, 46, 26)); draw_circle(Vector2(13 + 20 * k, 13), 10.5, Color.WHITE, true, -1.0, true)
 ## Eclipse gauge: a thin ring that fills, with a value inside.
 class Ring extends Control:
@@ -114,3 +115,57 @@ class Ring extends Control:
 	func _draw() -> void:
 		var c := size * 0.5; var r := size.x * 0.5 - 3.0; draw_circle(c, r, Color(0.06, 0.05, 0.04, 0.45), true, -1.0, true); draw_arc(c, r, 0, TAU, 64, Color(UI.BONE, 0.14), w, true); if shown > 0.003: draw_arc(c, r, -PI / 2, -PI / 2 + TAU * shown, 64, color, w, true)
 		var fo := UI.font("body", 500); var fs := int(size.x * 0.26); var sz := fo.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs); draw_string(fo, c + Vector2(-sz.x * 0.5, fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.BONE)
+
+## One button of a controller, drawn. `b` is its name in Pad.BUTTONS, or lt, rt, ls, rs. `at` is the middle of its left side.
+const FACE := {a = GOOD, b = BAD, x = EYES, y = Color("e8c65a")}; const CAPS := {xbox = {lb = "LB", rb = "RB", lt = "LT", rt = "RT"}, sony = {lb = "L1", rb = "R1", lt = "L2", rt = "R2"}}
+static func glyph_w(b: String, h_: float) -> float: return h_ * (1.55 if b in CAPS.xbox else (1.3 if b in ["back", "start"] else 1.0))
+static func glyph(c: CanvasItem, b: String, at: Vector2, h_: float) -> void:
+	var W := glyph_w(b, h_); var m := at + Vector2(W * 0.5, 0); var r := h_ * 0.5; var t := maxf(1.4, h_ * 0.085); var ink := Color(INK, 0.92); var word := ""; var col := BONE
+	match b:
+		"a", "b", "x", "y":
+			c.draw_circle(m, r, ink, true, -1, true); c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color(FACE[b], 0.55), t * 0.7, true); col = FACE[b]; var q := r * 0.44
+			if not Pad.sony: word = b.to_upper()
+			elif b == "a": c.draw_line(m - Vector2(q, q), m + Vector2(q, q), EYES, t, true); c.draw_line(m + Vector2(-q, q), m + Vector2(q, -q), EYES, t, true)
+			elif b == "b": c.draw_arc(m, q * 1.15, 0, TAU, 24, BAD, t, true)
+			elif b == "x": c.draw_rect(Rect2(m - Vector2(q, q), Vector2(q, q) * 2.0), Color("dc9ac4"), false, t, true)
+			else: c.draw_polyline(PackedVector2Array([m + Vector2(0, -q * 1.25), m + Vector2(q * 1.2, q * 0.8), m + Vector2(-q * 1.2, q * 0.8), m + Vector2(0, -q * 1.25)]), GOOD, t, true)
+			if Pad.sony: c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color("dc9ac4") if b == "x" else (EYES if b == "a" else (GOOD if b == "y" else BAD)), t * 0.7, true)
+		"lb", "rb", "lt", "rt": c.draw_style_box(box(BONE, h_ * (0.28 if b.ends_with("b") else 0.45), Color.TRANSPARENT, Vector2.ZERO), Rect2(at - Vector2(0, r * 0.86), Vector2(W, h_ * 0.86))); word = CAPS["sony" if Pad.sony else "xbox"][b]; col = INK
+		"ls", "rs", "l3", "r3": c.draw_circle(m, r, ink, true, -1, true); c.draw_arc(m, r - t * 0.5, 0, TAU, 32, BONE, t, true); word = b[0].to_upper(); if b[1] == "3": c.draw_circle(m + Vector2(0, r * 0.98), t * 1.4, SPICE, true, -1, true)
+		"up", "down", "left", "right":
+			var a := r * 0.34; for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]: var e: Vector2 = m + d * r * 0.62; var s := Vector2(a, r * 0.38) if d.x == 0.0 else Vector2(r * 0.38, a); c.draw_rect(Rect2(e - s, s * 2.0), BONE if d == Pad.SIDES[b] else Color(BONE, 0.32))
+			c.draw_rect(Rect2(m - Vector2(a, a), Vector2(a, a) * 2.0), Color(BONE, 0.32))
+		"back", "start":
+			c.draw_style_box(box(ink, r, Color(BONE, 0.8), Vector2.ZERO), Rect2(at - Vector2(0, r * 0.86), Vector2(W, h_ * 0.86))); var q := r * 0.36
+			for i in 3 if b == "start" else 0: c.draw_line(m + Vector2(-q * 1.2, (i - 1) * q), m + Vector2(q * 1.2, (i - 1) * q), BONE, t * 0.8, true)
+			for i in 3 if b == "back" and Pad.sony else 0: var d := Vector2.from_angle(-PI / 2 + (i - 1) * 0.7); c.draw_line(m + d * q * 0.5 + Vector2(0, q * 0.6), m + d * q * 1.7 + Vector2(0, q * 0.6), BONE, t * 0.8, true)
+			for o in [-0.45, 0.45] if b == "back" and not Pad.sony else []: c.draw_rect(Rect2(m + Vector2(q * (o - 0.9), q * (o - 0.75)), Vector2(q * 1.8, q * 1.5)), ink, true); c.draw_rect(Rect2(m + Vector2(q * (o - 0.9), q * (o - 0.75)), Vector2(q * 1.8, q * 1.5)), BONE, false, t * 0.7, true)
+	if word != "": var fo := font("body", 700); var fs := int(h_ * (0.62 if word.length() == 1 else 0.52)); var sz := fo.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs); c.draw_string(fo, m + Vector2(-sz.x * 0.5, (fo.get_ascent(fs) - fo.get_descent(fs)) * 0.5), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+## Text with keys in it: "{hit} dig     {use} get out". An {action} becomes the key's name, or the button drawn, whichever
+## device was used last. Follows a change of device by itself. Buttons can be named directly: {rs}.
+class Keys extends Control:
+	var text := "": set = _set_text
+	var px := 14; var align := 0.0; var _rows: Array = []; static var _re: RegEx
+	static func make(t: String, size := 14, side := 0.0) -> Keys: var k := Keys.new(); k.px = size; k.align = side; k.text = t; k.mouse_filter = Control.MOUSE_FILTER_IGNORE; k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return k
+	func _ready() -> void: Pad.changed.connect(_fit)
+	func _set_text(t: String) -> void: if t != text: text = t; _fit()
+	func _gh() -> float: return px * 1.45
+	func _lh() -> float: return maxf(UI.font("body", 500).get_height(px), _gh() if Pad.on else 0.0) + 3.0
+	func _fit() -> void:
+		if _re == null: _re = RegEx.create_from_string("\\{(\\w+)\\}|[^{]+")
+		_rows.clear(); var W := 0.0; var fo := UI.font("body", 500)
+		for l in text.split("\n"):
+			var row := []; var x := 0.0
+			for m in _re.search_all(l):
+				var a := m.get_string(1); var parts: Array = [m.get_string()] if a == "" else (Pad.find(a) if Pad.on else [Pad.KEYS.get(a, a)])
+				for q: String in parts: var g := a != "" and Pad.on; var ww := UI.glyph_w(q, _gh()) + 3.0 if g else fo.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x; row.append([g, q, x]); x += ww
+			_rows.append([row, x]); W = maxf(W, x)
+		custom_minimum_size = Vector2(ceilf(W), ceilf(_lh() * _rows.size() - 3.0)); update_minimum_size(); queue_redraw()
+	func _draw() -> void:
+		var fo := UI.font("body", 500); var lh := _lh(); var y := (size.y - (lh * _rows.size() - 3.0)) * 0.5
+		for r in _rows:
+			var x0: float = (size.x - r[1]) * align; var mid := y + (lh - 3.0) * 0.5
+			for q in r[0]:
+				if q[0]: UI.glyph(self, q[1], Vector2(x0 + q[2], mid), _gh())
+				else: draw_string(fo, Vector2(x0 + q[2], mid + (fo.get_ascent(px) - fo.get_descent(px)) * 0.5), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px, UI.BONE)
+			y += lh

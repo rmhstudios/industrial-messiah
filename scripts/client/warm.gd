@@ -23,5 +23,5 @@ func _process(_dt: float) -> void:
 ## Drawing a letter for the first time in a size is slow. These are the sizes that pop up during play, outside of windows.
 func _letters() -> void:
 	var all := ""; for i in range(32, 127): all += char(i)
-	for q in [[14, "body", 400, 0], [13, "body", 400, 0], [16, "body", 600, 0], [18, "body", 300, 0], [58, "title", 200, 22], [9, "body", 500, 0]]: var l := UI.label(all + "✦◎", q[0], UI.INK, q[1], q[2], q[3]); cover.add_child(l)
+	for q in [[14, "body", 400, 0], [13, "body", 400, 0], [16, "body", 600, 0], [18, "body", 300, 0], [58, "title", 200, 22], [9, "body", 500, 0], [10, "body", 700, 0], [12, "body", 700, 0]]: var l := UI.label(all + "✦◎", q[0], UI.INK, q[1], q[2], q[3]); cover.add_child(l)
 func _skip() -> bool: return w.director != null and not Probe.on

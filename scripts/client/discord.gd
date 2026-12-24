@@ -1,75 +1,116 @@
 class_name Discord
 extends Node
-## Your Discord status, in detail, and invitations. See "Discord" in docs/NETWORKING.md.
-## Discord only carries a short secret from the host to whoever accepts. Ours is the list of the host's addresses.
+## Your Discord status. Says what you do, where, and what threatens you, and how far the crew has come. See "Discord" in docs/NETWORKING.md.
 
 const GAME := "https://github.com/rmhstudios/industrial-messiah"; const ART := "https://raw.githubusercontent.com/rmhstudios/industrial-messiah/main/"
-const GAP := 4.0   ## Discord takes five updates in twenty seconds
-enum {OFF, STATUS, INVITES}
+const GAP := 4.0      ## Discord takes five updates in twenty seconds
+const LINGER := 12.0  ## work counts this long after the last move, so the text does not jump between two scoops of sand
+const READ := 2.5     ## a window counts once it has been open this long
+const REST := 180.0   ## without a step or a look around, you are taking a break
+const WINDOWS := {market = ["At the market", "mast"], research = ["Choosing research", "reactor"], map = ["Reading the map", "mast"], stores = ["Going through the stores", "rack"], build = ["Choosing what to build", "assembler"], deeds = ["Looking back at the deeds", "statue"], pause = ["In the menu", ""], settings = ["In the menu", ""], invite = ["In the menu", ""]}
 static var it: Discord   ## null when there is nothing to talk to
-signal asked(who: Dictionary)   ## {id, name}: a friend wants to join
-var main; var pipe; var me := ""; var _t := 0.0; var _said := ""; var _n := 0; var _began := int(Time.get_unix_time_from_system()); var _was_in := false; var _hello := false
+var main; var pipe; var _t := 0.0; var _said := ""; var _n := 0; var _began := int(Time.get_unix_time_from_system()); var _was_in := false
+## What the last moments were about. work: ["spice", ore or "mend", seconds left]. open and still: seconds a window is open, seconds without moving.
+var seen := {work = "", left = 0.0, open = 0.0, still = 0.0, spot = Vector3.ZERO, at = Vector3.ZERO, eyes = Vector2.ZERO}
 
 static func app_id() -> String: var e := OS.get_environment("MESSIAH_DISCORD_ID"); return e if e != "" else str(ProjectSettings.get_setting("discord/application_id", ""))
-static func on() -> bool: return it != null and it.pipe != null and it.pipe.ready()
-static func invites() -> bool: return app_id() != "" and Settings.v.discord == INVITES
 
-func _ready() -> void: it = self; Settings.changed.connect(_switch); _switch()
+func _ready() -> void: it = self; process_mode = PROCESS_MODE_ALWAYS; Settings.changed.connect(_switch); _switch()
 func _exit_tree() -> void: it = null; pipe = null
 func _switch() -> void:
-	if (Settings.v.discord != OFF) == (pipe != null): return
-	if pipe: pipe = null; _said = ""; _hello = false; return
-	pipe = DiscordPipe.open(app_id())
-	if not OS.has_feature("editor") and not Settings.temp: DiscordPipe.register(app_id(), OS.get_executable_path())
+	if Settings.v.discord == (pipe != null): return
+	_said = ""; pipe = DiscordPipe.open(app_id()) if Settings.v.discord else null
 func _process(dt: float) -> void:
 	if pipe == null: return
-	_t += dt; for t in pipe.take(): _heard(JSON.parse_string(t))
-	if not pipe.ready(): _hello = false; _said = ""; return
-	if not _hello: _hello = true; for e in ["ACTIVITY_JOIN", "ACTIVITY_JOIN_REQUEST"]: _say("SUBSCRIBE", {}, e)
+	watch(dt); _t += dt; for t in pipe.take(): _heard(JSON.parse_string(t))
+	if not pipe.ready(): _said = ""; return
 	if _t < GAP: return
 	var a := activity(); var s := JSON.stringify(a); if s == _said: _t = GAP - 1.0; return
-	_t = 0.0; _said = s; _say("SET_ACTIVITY", {pid = OS.get_process_id(), activity = a})
-func _say(cmd: String, args: Dictionary, evt := "") -> void:
-	_n += 1; var d := {cmd = cmd, args = args, nonce = str(_n)}; if evt != "": d.evt = evt
-	pipe.send(JSON.stringify(d))
+	_t = 0.0; _said = s; _n += 1; pipe.send(JSON.stringify({cmd = "SET_ACTIVITY", args = {pid = OS.get_process_id(), activity = a}, nonce = str(_n)}))
 func _heard(d: Variant) -> void:
-	if not d is Dictionary or not d.get("data") is Dictionary: return
-	match d.get("evt"):
-		"READY": me = str(d.data.get("user", {}).get("username", ""))
-		"ERROR": push_warning("Discord: %s" % d.data.get("message", ""))
-		"ACTIVITY_JOIN": var at := Invite.read(str(d.data.get("secret", ""))); if at.size() > 0 and Settings.v.discord == INVITES: main.follow(at)
-		"ACTIVITY_JOIN_REQUEST":
-			var u: Dictionary = d.data.get("user", {}); var g = u.get("global_name"); if u.has("id") and can_invite(): asked.emit({id = str(u.id), name = str(g if g else u.get("username", "Someone")).left(32)})
-func answer(id: String, yes: bool) -> void: if on(): _say("SEND_ACTIVITY_JOIN_INVITE" if yes else "CLOSE_ACTIVITY_REQUEST", {user_id = id})
-func can_invite() -> bool: return Settings.v.discord == INVITES and Net.online and Net.party.at.size() > 0
+	if d is Dictionary and d.get("evt") == "ERROR" and d.get("data") is Dictionary: push_warning("Discord: %s" % d.data.get("message", ""))
+
+func watch(dt: float) -> void:
+	var w: World = main.world; if w == null: seen.left = 0.0; seen.open = 0.0; seen.still = 0.0; return
+	var p := w.player; seen.left = maxf(0.0, seen.left - dt); seen.open = seen.open + dt if w.hud.win else 0.0
+	if p.pos.distance_to(seen.at) > 0.3 or Vector2(p.yaw, p.pitch).distance_to(seen.eyes) > 0.02 or w.hud.win: seen.still = 0.0; seen.at = p.pos; seen.eyes = Vector2(p.yaw, p.pitch)
+	else: seen.still += dt
+	if p.vehicle or p.worm or p.dead or p.pos.distance_to(seen.spot) > 8.0: seen.left = 0.0
+	if p.vehicle or p.worm or p.dead: return
+	var job := ""
+	if p.kneel_t > 0.5 and p._stake.x == 9999: job = "mend"   # pushing a drumstake in ends with the same movement
+	elif p.anim & 31 == Figures.MINE: var q := p.p2() + Vector2(-sin(p.yaw), -cos(p.yaw)) * 1.2; job = w.terrain.ore_at(q); if job == "" and w.spice.amount_at(q) > 0.0: job = "spice"
+	if job != "": seen.work = job; seen.left = LINGER; seen.spot = p.pos
 
 # ---------------------------------------------------------------- what the status says
 static func _fit(t: String) -> String: return t if t.length() <= 128 else t.left(127) + "…"
+static func _many(n: int, one: String) -> String: return "%s %s%s" % [Data.fmt(n), one, "" if n == 1 else "s"]
 func activity() -> Dictionary:
 	var w: World = main.world; if (w != null) != _was_in: _was_in = w != null; _began = int(Time.get_unix_time_from_system())
-	var a := {type = 0, timestamps = {start = _began}, assets = {large_image = ART + "docs/discord/desert.jpg", large_text = "Industrial Messiah"}, instance = false}
-	if w == null or w.st.is_empty(): a.details = "At the title screen"; a.buttons = [{label = "Get the game", url = GAME + "/releases"}]; return a
-	var s := w.st; var d := doing(w); a.details = _fit(d[0]); a.state = _fit("%s, %s spice taken" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(s.ext)])
-	a.assets.large_text = _fit("%s, ◎ %s" % ["1 building" if w.fac.all.size() == 1 else Data.fmt(w.fac.all.size()) + " buildings", UI.short(snappedf(s.credits, 100.0))]); a.assets.large_image = ART + "docs/discord/%s.jpg" % d[1]
-	if d[2] != "": a.assets.small_image = ART + "assets/icons/%s.png" % d[2]; a.assets.small_text = _fit(d[3])
-	if not Net.online: a.buttons = [{label = "Get the game", url = GAME + "/releases"}]; return a
-	a.party = {id = Net.party.id, size = [maxi(1, s.players.size()), Data.MAX_PLAYERS]}   # Discord writes "(3 of 8)" behind the state
-	if can_invite() and s.players.size() < Data.MAX_PLAYERS: a.secrets = {join = Net.write_invite()}; a.instance = true   # it shows either buttons or a way in, not both
-	else: a.buttons = [{label = "Get the game", url = GAME + "/releases"}]
+	var a := {type = 0, timestamps = {start = _began}, assets = {large_image = ART + "docs/discord/desert.jpg", large_text = "Industrial Messiah"}, buttons = [{label = "Get the game", url = GAME + "/releases"}], instance = false}
+	if w == null or w.st.is_empty(): a.details = "At the title screen"; return a
+	var d := doing(w, seen); a.details = _fit(d[0] + danger(w, d[0])); a.state = _fit(rank(w.st)); a.assets.large_image = ART + "docs/discord/%s.jpg" % d[1]; a.assets.large_text = _fit(works(w))
+	if d[2] != "" and ResourceLoader.exists("res://assets/icons/%s.png" % d[2]): a.assets.small_image = ART + "assets/icons/%s.png" % d[2]; a.assets.small_text = _fit(d[3])
+	if Net.online and Net.party.id != "": a.party = {id = Net.party.id, size = [clampi(w.st.players.size(), 1, Data.MAX_PLAYERS), Data.MAX_PLAYERS]}   # Discord writes "(3 of 8)" behind the state
 	return a
+## Rank and the way to the next one.
+static func rank(s: Dictionary) -> String:
+	var c := Data.climb(s.level, s.ext, s.reserve); var last: bool = s.level + 1 >= Data.PROPHECIES.size()
+	return "%s, %d %% to %s" % [Data.title(s.level, s.ext, s.reserve), clampi(floori((s.ext - c[0]) / (c[1] - c[0]) * 100.0), 0, 99), "the next step" if last else Data.PROPHECIES[s.level + 1].title]
+## What the crew owns.
+static func works(w: World) -> String:
+	var t := ["Planet %d" % w.planet] if w.planet > 1 else []; t.append("%s spice taken" % UI.short(w.st.ext)); t.append(_many(w.fac.machines.size(), "building"))   # walls and floors do not count
+	if w.fac.belts: t.append(_many(w.fac.belts, "conveyor"))
+	var n: int = w.ents.view.values().reduce(func(k, e): return k + int(e.kind == "harvester"), 0); if n: t.append(_many(n, "harvester"))
+	t.append("◎ %s" % UI.short(snappedf(w.st.credits, 100.0))); return ", ".join(t)
 ## [what you are doing, large picture, small picture, its text]
-static func doing(w: World) -> Array:
-	var s := w.st; var p := w.player; var at := place(p.p2(), w.claims); var e: Dictionary = w.ents.view.get(p.vehicle, {})
-	if s.raid and s.raid.get("state", "") != "warn": return ["Defending against %s, %d left" % [Data.HOUSES[s.raid.house].name, s.raid.n], "battle", "barracks", "Raids won: %d" % s.get("raids_won", 0)]
-	if s.raid: return ["%s is on its way" % Data.HOUSES[s.raid.house].name, "battle", "barracks", "Raids won: %d" % s.get("raids_won", 0)]
+static func doing(w: World, seen: Dictionary) -> Array:
+	var s := w.st; var p := w.player; var here := Vector2(p.vpos) if p.vehicle or p.worm else p.p2(); var at := place(w, here); var home := here.length() < Data.PLATEAU_R; var e: Dictionary = w.ents.view.get(p.vehicle, {}); var load := w.pack_load(); var pack := ["rack", "%d in the pack" % load] if load else ["", ""]
+	if Net.halt: return ["Paused", "desert", "", ""]
 	if p.dead: return ["Taken by the desert", "desert", "", ""]
-	if p.worm: return ["Riding a sandworm %s" % at, "worm", "thumper", "Sandworm"]
-	if e.get("kind", "") == "harvester": return ["Harvesting spice %s" % at, "harvester", "harvester", "Hopper %d of %d" % [snappedi(e.get("hopper", 0), 50), (Data.GIANTS[e.sub] if Data.GIANTS.has(e.sub) else Data.HARVESTER[2 if s.techs.has("harvester3") else (1 if s.techs.has("harvester2") else 0)]).cap]]
-	if e.get("kind", "") == "thopter": return ["Flying %s" % at, "desert", "thopter", "Ornithopter"]
-	if s.storm > 0.5: return ["Waiting out a sandstorm %s" % at, "desert", "", ""]
-	if p.build != "": return ["Building %s" % at, "factory", p.build if ResourceLoader.exists("res://assets/icons/%s.png" % p.build) else "", Data.BUILDINGS[p.build].name]
-	return ["Running the works %s" % at if at == "at home" else "On foot %s" % at, "factory" if at == "at home" else "desert", "", ""]
-static func place(p: Vector2, _claims: Array) -> String:
-	if p.length() < 110.0: return "at home"
-	for i in Data.ERGS.size(): if p.distance_to(Data.erg_center(i)) < Data.ERGS[i].r * 1.15: return "in %s" % (("the " if Data.ERGS[i].name.begins_with("First") else "") + Data.ERGS[i].name)
-	return "in the open desert"
+	if p.worm: return ["Riding a sandworm %s" % at, "worm", "", ""]
+	if e.get("kind", "") == "harvester":
+		var big: bool = Data.GIANTS.has(e.sub); var cap: float = Data.GIANTS[e.sub].cap if big else Data.HARVESTER[2 if s.techs.has("harvester3") else (1 if s.techs.has("harvester2") else 0)].cap; var hop := [e.sub if big else "harvester", "Hopper %s of %s" % [Data.fmt(e.hopper), Data.fmt(cap)]]
+		if e.x > 0.0: return ["In the air with the %s" % e.sub if big else "Lifted out by a Liftwing", "harvester"] + hop
+		if w.ents.pulls(p.vehicle): return ["Towing a lost harvester %s" % at, "harvester"] + hop
+		if e.flag: return ["Harvesting spice %s" % at, "harvester"] + hop
+		return [("Hauling a full hopper %s" if e.hopper >= cap else ("Driving the %s " % e.sub if big else "Driving a harvester ") + "%s") % at, "harvester"] + hop
+	if e.get("kind", "") == "airlifter":
+		var g: Dictionary = w.ents.view.get(int(e.hopper), {}) if e.hopper else {}
+		return [("Flying the %s %s" % [g.sub, place(w, here, true)] if g else "At the controls of the airlifter %s" % at), "harvester", g.sub if g else "", "Carried by the airlifter" if g else ""]
+	if e.get("kind", "") == "thopter": return ["Flying %s" % place(w, here, true) if p.vy > w.terrain.height(here.x, here.y) + 2.0 else "In an ornithopter %s" % at, "desert", "thopter", "Ornithopter"]
+	if s.raid and s.raid.state != "warn":
+		var near: bool = w.ents.view.values().any(func(o): return o.kind == "enemy" and o.pos.distance_to(here) < 45.0); var left := ", %d left" % s.raid.n if s.raid.get("n", 0) else ""
+		if near or home: return ["%s %s%s" % ["Fighting" if near else "Defending home against", Data.HOUSES[s.raid.house].name, left], "battle", "turret", _many(s.raids_won, "raid") + " won" if s.raids_won else "First raid"]
+	var worm: Dictionary = {}; for o in w.ents.view.values(): if o.kind == "worm" and o.state == "circle" and o.driver == 0 and o.pos.distance_to(here) < 70.0: worm = o
+	if worm and s.techs.has("hooks") and not home: return ["Waiting to climb a sandworm %s" % at, "worm", "", ""]
+	if w.terrain.deep_at(here) >= 0: for b: Factory.B in w.fac.machines: if b.kind == "thumper" and w.builds.active.has(b.id) and b.center().distance_to(here) < 90.0: return ["Calling a worm %s" % at, "worm", "thumper", "Drumstake"]
+	if p.build != "": return ["Building %s" % at, "factory", p.build, Data.BUILDINGS[p.build].name]
+	if p.removing: return ["Dismantling %s" % at, "factory", "", ""]
+	if seen.open > READ and w.hud.win:
+		if w.hud.tab == "machine" and w.hud.machine: return ["Setting up a machine %s" % at, "factory", w.hud.machine.type, w.hud.machine.def.name]
+		if WINDOWS.has(w.hud.tab): var q: Array = WINDOWS[w.hud.tab]; return [q[0], "factory" if home else "desert", q[1], q[0]]
+	if seen.left > 0.0:
+		if seen.work == "mend": return ["Mending %s" % at, "factory", "repair", "Repairs"]
+		return ["%s by hand %s" % ["Sifting spice" if seen.work == "spice" else "Digging " + Data.ITEMS[seen.work].name.to_lower(), at], "desert"] + pack
+	var roof := w.fac.indoors(Factory.tile(p.pos)); var bare := w.fac.all.is_empty()
+	if s.storm > 0.5: return ["Sheltering from a sandstorm %s" % at if roof else "Out in a sandstorm %s" % at, "desert"] + pack
+	if seen.still > REST: return ["Taking a break %s" % at, "factory" if home and not bare else "desert", "", ""]
+	if home and bare: return ["Just landed, no roof yet", "desert"] + pack
+	if home: return [("Indoors at home" if roof else ("Running the works at home" if w.fac.machines.any(func(b): return b.kind in ["miner", "derrick", "crafter"]) else "Settling in at home")) + night(w), "factory"] + pack
+	return [("Treading softly %s" if p.anim & 31 == Figures.SNEAK else "On foot %s") % at + night(w), "desert"] + pack
+static func night(w: World) -> String: return " at night" if w.sky.clock < 0.21 or w.sky.clock > 0.82 else ""
+## The most pressing trouble around you, unless the text already speaks of it.
+static func danger(w: World, said: String) -> String:
+	var s := w.st; var p := w.player; var here := Vector2(p.vpos) if p.vehicle or p.worm else p.p2()
+	if Net.halt: return ""
+	if not p.worm and not "worm" in said and w.ents.view.values().any(func(e): return e.kind == "worm" and e.driver == 0 and e.state in ["approach", "emerge", "circle"] and e.pos.distance_to(here) < 130.0): return ", a worm close by"
+	if s.raid and not Data.HOUSES[s.raid.house].name in said: return ", %s %s" % [Data.HOUSES[s.raid.house].name, "on its way" if s.raid.state == "warn" else "attacking home"]
+	return ", in a sandstorm" if s.storm > 0.5 and not "storm" in said else ""
+static func place(w: World, p: Vector2, above := false) -> String:
+	var on := "over" if above else "in"; var the := func(n: String) -> String: return n if "'s " in n else "the " + n.trim_prefix("The ")
+	if p.length() < Data.PLATEAU_R: return ("over " if above else "at ") + ("the landing" if w.fac.all.is_empty() else "home")
+	var deep := w.terrain.deep_at(p); if deep >= 0: return "%s %s" % [on, the.call(Data.DEEPS[deep])]
+	for i in Data.ERGS.size(): if p.distance_to(Data.erg_center(i)) < Data.ERGS[i].r * 1.1: return "%s %s" % [on, the.call(Data.ERGS[i].name)]
+	if w.terrain.is_rock(p.x, p.y): return "over the rocks" if above else "on the rocks"
+	return "%s the open desert" % on

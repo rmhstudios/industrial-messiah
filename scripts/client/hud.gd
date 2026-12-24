@@ -269,8 +269,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_M: command("map")
 		KEY_I: command("stores")
 		KEY_J: command("deeds")
-		KEY_Y: command("yes")
-		KEY_N: command("no")
 		KEY_ENTER: command("chat")
 		KEY_ESCAPE:
 			if win: close()
@@ -282,7 +280,6 @@ func _unhandled_input(e: InputEvent) -> void:
 func command(a: String) -> bool:
 	match a:
 		"build", "research", "market", "map", "stores", "deeds": toggle(a)
-		"yes", "no": _answer(a == "yes")
 		"chat": _chat(true)
 		"bare": root.visible = not root.visible
 		"picture": DirAccess.make_dir_recursive_absolute("user://shots"); get_viewport().get_texture().get_image().save_png("user://shots/%d.png" % Time.get_unix_time_from_system()); toast("Picture saved")
@@ -294,7 +291,7 @@ const ORDER := ["build", "research", "market", "map", "stores", "deeds"]
 func pad_mode() -> String: return w.player.pad_mode()
 func pad_let_go() -> void: w.player.pad_let_go()
 func pad_do(a: String, press: bool, b := "") -> void:
-	var mine := a in ORDER or a in ["yes", "no", "chat", "bare", "picture", "pause"]; if not mine: w.player.pad_do(a, press, b); return
+	var mine := a in ORDER or a in ["chat", "bare", "picture", "pause"]; if not mine: w.player.pad_do(a, press, b); return
 	if not press: return
 	if a != "pause": command(a)
 	elif win: close()
@@ -314,7 +311,7 @@ func _freeze(x: bool) -> void:
 	if frozen != x: frozen = x; Net.halt = x; get_tree().paused = x; process_mode = Node.PROCESS_MODE_ALWAYS if x else Node.PROCESS_MODE_INHERIT
 func _exit_tree() -> void: _freeze(false)
 func _device() -> void:
-	_state(); if askers: _ask()
+	_state()
 	if Pad.on and chat.visible: _letters()
 func _letters() -> void: Pad.type(chat, func(t): chat.text_submitted.emit(t), _chat.bind(false))
 ## Stick: move about. Other stick: closer and farther.
@@ -322,24 +319,6 @@ var map_at := Vector2(300, 300); var map_zoom := 1.0
 func _pan(v: Vector2, z: float, dt: float) -> void:
 	if v == Vector2.ZERO and z == 0.0: return
 	map_zoom = clampf(map_zoom * exp(-z * dt * 2.0), 1.0, 4.0); var h := 300.0 / map_zoom; map_at = (map_at + v * dt * 460.0 / map_zoom).clamp(Vector2(h, h), Vector2(600.0 - h, 600.0 - h)); for f in cur.live: if f.get_object() is Control: f.call()
-## Friends who asked to join through Discord, oldest first.
-var askers := []; var ask_card: Control
-func ask(who: Dictionary) -> void:
-	if askers.any(func(a): return a.id == who.id): return
-	askers.append(who); if askers.size() == 1: _ask()
-func _ask() -> void:
-	if ask_card: ask_card.queue_free(); ask_card = null
-	if askers.is_empty(): return
-	var who: Dictionary = askers[0]; ask_card = UI.Glass.new(14, 14, 0.7); var r := UI.h(12); ask_card.add_child(r); r.add_child(UI.label("%s wants to join" % who.name, 16, UI.BONE, "body", 500)); for q in [["Y  Let in", true], ["N  Not now", false]]:
-		if Pad.on: r.add_child(UI.Keys.make("{yes}" if q[1] else "{no}", 13))
-		r.add_child(UI.button(q[0].substr(3) if Pad.on else q[0], _answer.bind(q[1]), q[1], 13))
-	_pin(ask_card, 0.5, 0.0, Vector2(-190, 128), Vector2(380, 56)); UI.appear(ask_card); Sfx.play("note")
-	get_tree().create_timer(30.0).timeout.connect(func(): if is_instance_valid(self) and askers and askers[0] == who: _answer(false))
-func _answer(yes: bool) -> void:
-	if askers.is_empty(): return
-	var who: Dictionary = askers.pop_front(); if Discord.it: Discord.it.answer(who.id, yes)
-	if yes: toast("Invitation sent to %s" % who.name, "good")
-	_ask()
 func _chat(on: bool) -> void:
 	chat.visible = on; chat.text = ""; w.player.control = not on and win == null; if on: chat.grab_focus()
 	Pad.mouse(on or win != null); if on and Pad.on: _letters()
@@ -531,11 +510,10 @@ func _pause(c: Control) -> void:
 func _invite(c: Control) -> void:
 	_head(c, "Invite friends")
 	if not Net.online: c.add_child(UI.wrap(UI.label("Anyone with the address can join.", 15, UI.DIM), 560)); c.add_child(UI.gap()); c.add_child(UI.button("Open to friends", func(): var e := Net.open_up(); if e != "": toast(e, "bad"); _rebuild(), true, 16)); return
-	var r := UI.h(14); r.custom_minimum_size.y = 44; var a := UI.label("", 22, UI.BONE, "body", 500); var h := UI.label("", 13, UI.DIM); r.add_child(a); r.add_child(UI.gap()); var b := UI.button("Copy", func(): DisplayServer.clipboard_set(a.text); toast("Address copied", "good"), true); r.add_child(b); c.add_child(r); c.add_child(UI.wrap(h, 560)); c.add_child(UI.line()); var dc := UI.label("", 15); c.add_child(UI.wrap(dc, 560))
+	var r := UI.h(14); r.custom_minimum_size.y = 44; var a := UI.label("", 22, UI.BONE, "body", 500); var h := UI.label("", 13, UI.DIM); r.add_child(a); r.add_child(UI.gap()); var b := UI.button("Copy", func(): DisplayServer.clipboard_set(a.text); toast("Address copied", "good"), true); r.add_child(b); c.add_child(r); c.add_child(UI.wrap(h, 560))
 	live.append(func():
 		a.text = Net.party.at[0] if Net.party.at else ""; var out: bool = a.text != "" and not Invite.private(a.text.get_slice(":", 0)); b.disabled = a.text == ""
-		h.text = Net.upnp_status if Net.upnp_status != "" else ("" if out else ("Asking the router" if Net.finding() else "Works on your own network"))
-		dc.text = "" if Discord.app_id() == "" else ("In Discord, press the plus beside the message box and pick Industrial Messiah. Friends can also ask to join from your profile." if Discord.on() and Discord.it.can_invite() else ("Discord invites are off in the settings." if Settings.v.discord != Discord.INVITES else ("Start Discord to invite from there." if not Discord.on() else ""))))
+		h.text = Net.upnp_status if Net.upnp_status != "" else ("" if out else ("Asking the router" if Net.finding() else "Works on your own network")))
 	live.back().call()
 
 func _map(c: Control) -> void:

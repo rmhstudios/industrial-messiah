@@ -18,7 +18,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
 	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); ready_peers.erase(id); _me.erase(id))
 	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, Data.VERSION))
-	multiplayer.connection_failed.connect(func(): if not _trying: stop(); failed.emit("Could not reach that server"))
+	multiplayer.connection_failed.connect(func(): stop(); failed.emit("Could not reach that server"))
 	multiplayer.server_disconnected.connect(func(): stop(); failed.emit("The host closed the session"))
 
 func my_id() -> int: return multiplayer.get_unique_id() if multiplayer.multiplayer_peer else 1
@@ -46,34 +46,18 @@ func open_up(port := PORT, upnp := true) -> String:
 	var p := ENetMultiplayerPeer.new(); if p.create_server(port, Data.MAX_PLAYERS - (0 if dedicated else 1)) != OK: return "Port %d is already in use" % port
 	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; _lan = PacketPeerUDP.new(); _lan.set_broadcast_enabled(true); _lan.set_dest_address("255.255.255.255", LAN_PORT); host_label = "%s's expedition" % my_name
 	my_port = port; public_ip = ""; upnp_status = ""; party = {id = "%x" % (randi() << 20 | randi() & 0xfffff), at = []}; _announce()
-	var ask := not dedicated and Discord.invites(); if upnp or ask: _upnp = Thread.new(); _upnp.start(_open_port.bind(port, upnp, ask))
+	if upnp: _upnp = Thread.new(); _upnp.start(_open_port.bind(port))
 	return ""
 
 # ---------------------------------------------------------------- being found
-## at: addresses under which the crew can be reached. Everyone in it knows them, so everyone can invite.
-var party := {id = "", at = []}; var public_ip := ""; var my_port := PORT; var _joined := ""; var _trying := false
+## at: addresses under which the crew can be reached. Everyone in it knows them, so everyone can pass them on.
+var party := {id = "", at = []}; var public_ip := ""; var my_port := PORT; var _joined := ""
 func finding() -> bool: return _upnp != null
 func _announce() -> void:
 	party.at = [] if dedicated else (["%s:%d" % [public_ip, my_port]] if public_ip != "" else []) + Invite.home_addresses().slice(0, 3).map(func(a): return "%s:%d" % [a, my_port])
 	_emit("party", party)
-func write_invite() -> String:
-	var r := ""; for a in party.at: if (r + ";" + a).length() <= 127: r += (";" if r else "") + a
-	return r
-## Tries one address after the other. Those on your own network first, if you share one.
-func join_any(at: Array) -> void:
-	var mine := Invite.home_addresses().map(func(a): return a.substr(0, a.rfind("."))); var near := func(a: String) -> bool: return a.substr(0, a.rfind(".")) in mine or a.begins_with("127.")
-	var order := at.filter(near) + at.filter(func(a): return not near.call(a)); _trying = true
-	for a in order:
-		if join(a) != "": continue
-		var p := multiplayer.multiplayer_peer; var end := Time.get_ticks_msec() + 4000
-		while multiplayer.multiplayer_peer == p and p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTING and Time.get_ticks_msec() < end: await get_tree().process_frame
-		if multiplayer.multiplayer_peer != p and _trying and multiplayer.multiplayer_peer != null: return   # someone chose something else meanwhile
-		if multiplayer.multiplayer_peer == p and p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: _trying = false; return
-		stop()
-	_trying = false; failed.emit("Could not reach that crew")
-func _open_port(port: int, upnp: bool, ask: bool) -> void:
-	if upnp: _map_port(port)
-	if ask and public_ip == "": public_ip = Invite.ask_address()
+func _open_port(port: int) -> void:
+	_map_port(port)
 	if Invite.private(public_ip): public_ip = ""; upnp_status = "Your provider shares one address between homes. Friends need a VPN such as Tailscale."
 func _map_port(port: int) -> void:
 	var u := UPNP.new(); var r := u.discover(2000)

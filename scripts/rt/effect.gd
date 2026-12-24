@@ -28,7 +28,7 @@ func _u(t: int, b: int, r: RID, s := RID()) -> RDUniform:
 func _src(n: String) -> String: return FileAccess.get_file_as_string("res://scripts/rt/%s.txt" % n)
 func _setup() -> void:
 	ready = true; rd = RenderingServer.get_rendering_device(); late = RT.on_mac() or OS.has_environment("RT_LATE"); var hc := "#version 460\n" + ("#define LATE\n" if late else "") + _src("common")
-	for n in ["temporal", "blur", "composite"]:
+	for n in ["temporal", "blur", "composite"] + (["seen"] if late else []):
 		var c := RDShaderSource.new(); c.source_compute = hc + _src(n); var q := rd.shader_compile_spirv_from_source(c); if q.compile_error_compute != "": failed = q.compile_error_compute; push_error("RT %s: %s" % [n, failed]); return
 		sh[n] = rd.shader_create_from_spirv(q); cp[n] = rd.compute_pipeline_create(sh[n])
 	bufs.cfg = rd.storage_buffer_create(256); var s := RDSamplerState.new(); s.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; s.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; samp = rd.sampler_create(s); near = rd.sampler_create(RDSamplerState.new())
@@ -57,6 +57,7 @@ func _inst(e: Array) -> RDAccelerationStructureInstance: var n := RDAcceleration
 func _textures(s: Vector2i) -> void:
 	for t in tex.values(): rd.free_rid(t)
 	tex.clear(); size = s; reset = true; held = {}; var f := RDTextureFormat.new(); f.width = s.x; f.height = s.y; f.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+	if late: f.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT; tex.seen = rd.texture_create(f, RDTextureView.new())
 	for n in ["irr", "ref", "i0", "i1", "r0", "r1", "b0", "b1", "g0", "g1"]: f.format = RenderingDevice.DATA_FORMAT_R32G32_UINT if n[0] == "g" else RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT; tex[n] = rd.texture_create(f, RDTextureView.new())
 
 ## Which copies of which meshes stand where, scenery first.
@@ -100,6 +101,7 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	var SB := RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER; var IM := RenderingDevice.UNIFORM_TYPE_IMAGE; var TX := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE; var dep := rb.get_depth_layer(0); var nor := rb.get_texture("forward_clustered", "normal_roughness"); var cfg := _u(SB, 15, bufs.cfg); var cs := UniformSetCacheRD
 	var trace := func() -> void:
 		var us := cs.get_cache(sh.trace, 0, [_u(RenderingDevice.UNIFORM_TYPE_ACCELERATION_STRUCTURE, 0, tlas), _u(IM, 1, tex.irr), _u(IM, 2, tex.ref), _u(SB, 3, bufs.n), _u(SB, 4, bufs.ix), _u(SB, 5, bufs.m), _u(TX, 6, dep, near), _u(TX, 7, nor, near), cfg]); var L := rd.raytracing_list_begin(); rd.raytracing_list_bind_raytracing_pipeline(L, pipe); rd.raytracing_list_bind_uniform_set(L, us, 0); rd.raytracing_list_trace_rays(L, 0, sbt, (s.x + 1) / 2 if half else s.x, s.y, 1); rd.raytracing_list_end()
+	if mac and frame % 20 == 0 and OS.has_environment("RT_DEBUG"): print("RT chip ms %.1f" % mac.ms())
 	if mac:   # Godot only takes notes now and draws later. So what lies in these textures is still the last frame, and that is what gets traced
 		var now := {cfg = fb, at = sent[0], ids = sent[1], tex = PackedInt64Array([_metal(dep), _metal(nor), _metal(tex.irr), _metal(tex.ref)]), size = s}; var was := held; held = now; if was.is_empty() or was.tex != now.tex: return
 		failed = mac.trace(was.cfg, was.at, was.ids, was.tex, s); if failed != "": push_error("Metal rays: " + failed); return
@@ -107,7 +109,9 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	elif held.is_empty() or held.size != s: trace.call(); held = {size = s}; return
 	var o := str(flip); var h := str(1 - flip); _run("temporal", [_u(TX, 0, tex.irr, near), _u(TX, 1, tex.ref, near), _u(TX, 2, tex["i" + h], samp), _u(TX, 3, tex["r" + h], samp), _u(TX, 4, tex["g" + h], near), _u(TX, 5, dep, near), _u(IM, 6, tex["i" + o]), _u(IM, 7, tex["r" + o]), _u(IM, 8, tex["g" + o]), _u(TX, 9, nor, near), cfg]); reset = false
 	var a: RID = tex["i" + o]; for i in (3 if level == 1 else 4): var b: RID = tex.b0 if i % 2 == 0 else tex.b1; _run("blur", [_u(TX, 0, a, near), _u(TX, 1, tex["g" + o], near), _u(IM, 3, b), cfg], PackedInt32Array([1 << i, 0, 0, 0]).to_byte_array()); a = b
-	_run("composite", [_u(IM, 0, rb.get_color_layer(0)), _u(TX, 1, a, near), _u(TX, 2, tex["r" + o], near), _u(TX, 3, tex["g" + o], near), cfg])
+	var pic := rb.get_color_layer(0); var last := [_u(IM, 0, pic), _u(TX, 1, a, near), _u(TX, 2, tex["r" + o], near), _u(TX, 3, tex["g" + o], near), cfg]
+	if late: _run("seen", [_u(TX, 0, pic, near), _u(IM, 1, tex.seen), cfg]); last.append(_u(TX, 4, tex.seen, near))
+	_run("composite", last)
 	if late and mac == null: trace.call()
 func _metal(r: RID) -> int: return rd.get_driver_resource(RenderingDevice.DRIVER_RESOURCE_TEXTURE, r, 0)
 func _run(n: String, u: Array, pc := PackedByteArray()) -> void:

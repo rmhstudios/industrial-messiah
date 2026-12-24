@@ -17,6 +17,8 @@ func run() -> void:
 	elif mode in Data.GIANTS: big = mode; ok = await leviathan()
 	elif mode == "crawl": ok = await crawl()
 	elif mode == "pilot": big = "behemoth"; ok = await pilot()
+	elif mode == "wing" and Net.sim != null: big = "behemoth"; ok = await wing_pilot()
+	elif mode == "wing": big = "behemoth"; ok = await wing_driver()
 	elif mode == "status": ok = await status()
 	else: ok = await net()
 	print("BOT %s %s" % [mode, "OK" if ok else "FAILED"]); for l in log_: print("  ", l)
@@ -286,6 +288,27 @@ func crawl() -> bool:
 		ok = await until(end, 100.0); await wait(13.0)
 	var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close(); return ok
 
+## A crew of two: the host flies, the other sits at the wheel of the giant, is carried out, and digs.
+func _aboard() -> Dictionary:
+	for q in w.ents.view.values(): if q.kind == "airlifter": return q
+	return {}
+func wing_pilot() -> bool:
+	var s := Net.sim; var p := w.player; var ok := await until(func(): return s.players.size() >= 2, 60.0); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.level = 14; s.techs[big] = true; s.credits = 1e6; ok = step("pitch the shack", await place("shack", Vector2i(-2, -2))) and ok
+	for k in Data.GIANTS[big].cost: s.storage[k] = 100
+	Net.send(big); ok = step("bought and parked", await until(func(): return s.giant(big) != null and s.crane() != null and s.crane().state == "idle" and s.giant(big).lift <= 0.0, 90.0)) and ok; var g := s.giant(big); var e := s.crane(); g.quiet = 1e9; await wait(1.0); await walk(e.pos + (p.p2() - e.pos).normalized() * 13.0, 2.0); await tap(KEY_E); ok = step("pilot in", await until(func(): return p.vehicle == e.id, 3.0)) and ok; if p.vehicle != e.id: return false
+	ok = step("the other one is at the wheel", await until(func(): return g.driver != 0 and g.driver != 1, 60.0)) and ok; var who := g.driver
+	ok = step("over the giant", await fly_to(g.pos, 14.0, 9.0)) and ok; await tap(KEY_E); ok = step("hooked", await until(func(): return g.lift > 0.0, 8.0)) and ok; await wait(0.5); var field: Vector2 = SpiceField.center(s.spice.seek(g.pos, []))
+	ok = step("over the spice", await fly_to(field, 25.0, 8.0, 120.0)) and ok; ok = step("still at the wheel", g.driver == who) and ok; ok = step("down", await fly_to(p.vpos, 0.0, 9.0, 40.0)) and ok; await tap(KEY_E); ok = step("set down", await until(func(): return g.lift == 0.0 and e.hopper == 0.0, 3.0)) and ok; var from := g.pos
+	await fly_to(p.vpos + Vector2(60, 0), 20.0, 10.0, 30.0); ok = step("it drives off by itself and digs: %.0f m, %.0f on board" % [g.pos.distance_to(from), g.hopper], await until(func(): return g.pos.distance_to(from) > 5.0 and g.hopper > 20.0, 40.0)) and ok; await wait(3.0); return ok
+func wing_driver() -> bool:
+	var p := w.player; var ok := step("sees both on the ground", await until(func(): return not _big().is_empty() and _big().x <= 0.0 and not _aboard().is_empty() and _aboard().driver != 0, 150.0)); var g := _big(); await wait(0.5)
+	var side := Vector2(cos(g.yaw), -sin(g.yaw)); if side.dot(p.p2() - g.pos) < 0.0: side = -side
+	await walk(g.pos + side * (Data.GIANTS[big].half.x + 1.0), 1.2); await tap(KEY_E); ok = step("at the wheel", await until(func(): return p.vehicle == g.id, 4.0)) and ok; if p.vehicle != g.id: return false
+	ok = step("lifted", await until(func(): return g.x > 0.0, 60.0)) and ok; await wait(1.5); var c := _aboard(); var most := 0.0; var gap := 0.0; var jump := 0.0; var was: Vector3 = p.pos; var top := 0.0; var t0 := t; var up := func() -> Vector3: return c.node.position - c.node.basis.orthonormalized().y * Data.AIRLIFTER.high
+	while g.x > 0.0 and t - t0 < 150.0:
+		await get_tree().process_frame; most = maxf(most, g.node.position.distance_to(up.call())) if g.x > 0.0 else most; gap = maxf(gap, p.pos.distance_to(g.node.position)) if g.x > 0.0 else gap; var d := p.pos.distance_to(was); jump = maxf(jump, d); was = p.pos; top = maxf(top, p.pos.y - w.terrain.height(p.pos.x, p.pos.z))
+	ok = step("carried for %.0f s, up to %.0f m high" % [t - t0, top], top > 15.0 and t - t0 > 5.0) and ok; ok = step("hangs %.2f m off the hooks at most, rider %.2f m from the hull, largest step %.1f m" % [most, gap, jump], most < 0.5 and gap < 1.5 and jump < 6.0) and ok
+	await wait(1.0); ok = step("still at the wheel, on the sand", p.vehicle == g.id and not p.dead and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 1.0) and ok; var from := p.vpos; mouse(true); await wait(0.1); mouse(false); key(KEY_W, true); ok = step("drives and digs", await until(func(): return p.vpos.distance_to(from) > 8.0 and g.hopper > 20.0, 40.0)) and ok; key(KEY_W, false); await wait(4.0); return ok
 func net() -> bool:
 	var me := w.my_id; seed(me); await wait(1.5); var p := w.player; var ang := (String(Net.my_name).to_int() - 1) * TAU / 8.0; await walk(Vector2.from_angle(ang) * 46.0, 3.0, 14.0); await until(func(): return t > 17.0, 20.0); var base := Vector2i(floori(p.pos.x * 0.5) - 3, floori(p.pos.z * 0.5) + 2)
 	Net.send("chat", ["hello from %d" % me]); for i in 6: w.guess.act("build", ["belt1", base + Vector2i(i, 0), 0])

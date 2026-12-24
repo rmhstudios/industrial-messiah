@@ -21,4 +21,8 @@ for q in c:
 bad=[k for k in far if n[k]<60 or far[k]>{'stands':.5,'drives':1,'flies':6}[k]]
 print('  host and client:',', '.join(f'{k} {far[k]:.2f} m apart at most ({n[k]} frames)' for k in far)); print('LEVIATHAN SAME PLACE' if not bad else f'LEVIATHAN FAILED {bad}'); sys.exit(bool(bad))
 PY
+# A crew of two: the host flies the airlifter, the other one sits in the giant it carries
+timeout 115 $G --headless --path . --max-fps 60 -- --nosave --host x --port $((P + 2)) --bot wing > "$D/wing_host.log" 2>&1 & A=$!; sleep 4
+timeout 110 $G --headless --path . --max-fps 60 -- --join 127.0.0.1:$((P + 2)) --name Bot2 --bot wing > "$D/wing_client.log" 2>&1 & B=$!; wait $A $B
+for f in host client; do grep -E '^BOT|FAIL|SCRIPT ERROR|handle_crash' "$D/wing_$f.log"; grep -q "BOT wing OK" "$D/wing_$f.log" || R=1; grep -qE 'SCRIPT ERROR|handle_crash' "$D/wing_$f.log" && R=1; done
 echo "logs: $D"; exit $R

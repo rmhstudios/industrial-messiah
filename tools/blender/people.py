@@ -144,6 +144,7 @@ class Person:
     def save(s):
         W = [None if q[2] else skin(q[1]) for q in s.l]
         def joints(k, v):
+            if s.l[k][2] in TOOLS: a, n = TOOLS[s.l[k][2]]; return ((J.index(a)*16+n+.5)/256, 2.)   # V 2: part of tool n, drawn while it is held
             if s.l[k][2]: a = J.index(s.l[k][2]); return ((a*17+.5)/256, 0.)
             ww = W[k][v.index]; o = np.argsort(-ww); a, b = int(o[0]), int(o[1]); return ((a*16+b+.5)/256, float(ww[b]/(ww[a]+ww[b])))
         baked = shade([(q[1], q[3]) for q in s.l], .30, .003, joints); names = []; out = bmesh.new(); uv = out.loops.layers.uv.new('UVMap'); col = out.loops.layers.float_color.new('Color')
@@ -230,7 +231,7 @@ def worker(P):
     P.dome('glass', (-80,80), (-1,17), lambda a, b: .019, .006, (28,5), soft=10)
     P.dome('leather', (-82,82), (-7,0), lambda a, b: .024, .012, (30,3), soft=10); P.dome('leather', (-180,180), (17,25), lambda a, b: .022, .012, (48,3), soft=10)
     for s in (-1, 1): P.lathe('copper', [(.017,0),(.020,.003),(.020,.012),(.015,.016),(.014,.012),(.002,.012)], HEAD + Vector((s*.060,.092,-.062)), (-90,0,-s*36), 18, 'head')
-    scarf(P, 'cloth'); hood(P, 'cloth'); still(P); leaf(P); sifter(P); P.cloth('cloth')
+    scarf(P, 'cloth'); hood(P, 'cloth'); still(P); leaf(P); sifter(P); wand(P); pick(P); stake(P); P.cloth('cloth')
 
 def harness(P, m):
     """A strap over the left shoulder down to a satchel on the right hip."""
@@ -262,6 +263,7 @@ def still(P):
     P.tube('rubber', [(-.058,-.215,1.395),(-.085,-.20,1.44),(-.115,-.14,1.475),(-.125,-.05,1.480),(-.118,.05,1.455),(-.085,.105,1.42),(-.06,.135,1.36)], .009, 8, 'torso'); P.lathe('copper', [(.012,0),(.014,.002),(.014,.018),(.010,.022)], (-.06,.137,1.345), (-90,0,0), 12, 'torso')
 
 GRIP = Vector((.240, .045, .815))
+TOOLS = dict(w1=('w1',1), w2=('w2',2), b3=('w2',3), l3=('foreL',3), p4=('w2',4), s5=('w2',5))   # joint it hangs on, number of the tool
 def blade_of(P, m, pts, thick, joint, ridge=.5):
     """A blade from half outlines (left x, right x, y): thick in the middle, sharp at both edges."""
     bm = bmesh.new(); R = []
@@ -285,6 +287,31 @@ def sifter(P):
     g = lambda *q: GRIP + Vector(q); P.tube('leather', [g(0,-.52+k*.055,.004*sin(k)) for k in range(17)], .014, 10, 'w2'); [P.lathe('steel', [(.017,0),(.019,.003),(.019,.016),(.017,.019)], g(0,y,0), (-90,0,0), 14, 'w2') for y in (-.50,-.12,.12,.33)]
     P.lathe('hull', [(.03,-.040),(.12,-.038),(.176,-.020),(.198,.018),(.206,.020),(.206,.028),(.194,.026),(.170,-.010),(.116,-.028),(.03,-.030)], g(0,.545,0), (0,0,0), 36, 'w2'); P.tube('copper', [g(.206*cos(a/40*tau), .545+.206*sin(a/40*tau), .026) for a in range(41)], .0065, 8, 'w2')
     [P.box('steel', g(.10*cos(a), .545+.10*sin(a), -.0405), (.150,.010,.006), (0,0,math.degrees(a)), 'w2', .002) for a in (0,pi/3,2*pi/3,pi,4*pi/3,5*pi/3)]
+def wand(P):
+    """Survey set for building: a hand lamp that draws the plan on the ground, and a slate for the other hand."""
+    g = lambda *q: GRIP + Vector(q); P.tube('leather', [g(0,-.070+k*.013,0) for k in range(11)], .0175, 14, 'b3', flat=.85); P.lathe('copper', [(.012,0),(.021,.004),(.021,.014),(.012,.018)], g(0,-.086,0), (-90,0,0), 18, 'b3')
+    P.lathe('hull2', [(.018,0),(.027,.012),(.029,.050),(.036,.075),(.036,.118),(.031,.126),(.026,.120),(.024,.100)], g(0,.058,0), (-90,0,0), 28, 'b3'); P.lathe('copper', [(.0365,0),(.0395,.003),(.0395,.011),(.0365,.014)], g(0,.142,0), (-90,0,0), 28, 'b3'); P.lathe('glowblue', [(.001,.004),(.014,.003),(.024,0)], g(0,.158,0), (-90,0,0), 24, 'b3')
+    for k in range(3): a = k*tau/3+.5; P.box('steel', g(.033*cos(a), .196, .033*sin(a)), (.007,.050,.007), (0,-math.degrees(a),0), 'b3', .0015); P.box('glowblue', g(.031*cos(a), .223, .031*sin(a)), (.005,.006,.005), (0,-math.degrees(a),0), 'b3', .001)
+    P.box('dark', g(0,.085,.036), (.014,.050,.014), joint='b3', bevel=.003); P.box('glow', g(0,.085,.0435), (.006,.030,.003), joint='b3', bevel=.001)
+    c = Vector((-.128, .058, .792)); q = lambda x, z, y=0: c + Vector((x, y, z))
+    P.box('hull2', c, (.196,.012,.148), joint='l3', bevel=.005); P.box('dark', q(0,0,.0055), (.176,.004,.126), joint='l3', bevel=.002); [P.box('copper', q(s*.094, t*.070, .001), (.016,.017,.016), joint='l3', bevel=.003) for s in (-1,1) for t in (-1,1)]
+    for k in range(7): P.box('glowblue', q(-.075+k*.025, 0, .0078), (.0009,.0012,.112), joint='l3', bevel=0.0002)
+    for k in range(5): P.box('glowblue', q(0, -.050+k*.025, .0078), (.158,.0012,.0009), joint='l3', bevel=0.0002)
+    for x, z, w, h in ((-.0375,.0125,.022,.022), (.0125,.0125,.022,.022), (.0500,-.0250,.046,.046)): P.box('glow', q(x,z,.0082), (w,.0012,h), joint='l3', bevel=.0005)
+    P.box('leather', q(-.100,-.005,-.004), (.016,.022,.090), joint='l3', bevel=.005); P.tube('rubber', [q(.05,-.074), q(.03,-.090), q(-.03,-.092), q(-.06,-.074)], .004, 8, 'l3')
+def pick(P):
+    """Rock pick: a chisel before, a beak behind."""
+    g = lambda *q: GRIP + Vector(q); P.tube('leather', [g(0,-.17+k*.022,.002*sin(k*1.7)) for k in range(16)], .0165, 12, 'p4', flat=.8); P.tube('hull', [g(0,.15+k*.03,0) for k in range(10)], .0140, 12, 'p4', flat=.75); P.lathe('steel', [(.010,0),(.022,.005),(.022,.016),(.012,.022)], g(0,-.195,0), (-90,0,0), 16, 'p4')
+    P.box('steel', g(0,.425,0), (.040,.056,.060), joint='p4', bevel=.008); [P.lathe('copper', [(.017,0),(.0215,.003),(.0215,.012),(.017,.015)], g(0,y,0), (-90,0,0), 18, 'p4') for y in (.378,.170)]
+    blade = lambda pts: [P.box('steel', g(0,y,z), (w,h,d), (r,0,0), 'p4', min(.004,w*.3)) for z,y,w,h,d,r in pts]
+    blade([(-.045,.424,.034,.046,.050,0), (-.085,.420,.030,.038,.050,5), (-.125,.413,.025,.029,.050,10), (-.162,.404,.019,.020,.044,14), (-.192,.395,.011,.012,.034,18), (.045,.424,.036,.044,.050,0), (.080,.422,.044,.034,.044,-3), (.110,.419,.054,.020,.036,-6), (.132,.416,.060,.009,.024,-8)])
+def stake(P):
+    """The drumstake, folded for the way."""
+    g = lambda *q: GRIP + Vector(q); P.tube('steel', [g(0,-.30+k*.06,0) for k in range(16)], .017, 14, 's5'); P.tube('leather', [g(0,-.075+k*.015,0) for k in range(11)], .021, 14, 's5')
+    for k in range(12): a = k*.8; P.box('copper', g(.024*cos(a), .42+k*.014, .024*sin(a)), (.028,.006,.012), (0,-math.degrees(a),10), 's5', .002)
+    P.lathe('horn', [(.030,0),(.085,.010),(.118,.034),(.122,.056),(.112,.056),(.060,.030),(.025,.026)], g(0,.215,0), (-90,0,0), 36, 's5'); P.lathe('copper', [(.120,0),(.127,.004),(.120,.008)], g(0,.262,0), (-90,0,0), 36, 's5'); P.lathe('quilt', [(.121,0),(.119,.007),(.050,.004),(.02,.002)], g(0,.272,0), (-90,0,0), 36, 's5')
+    P.lathe('concrete', [(.020,0),(.066,.008),(.074,.030),(.070,.066),(.048,.080),(.020,.082)], g(0,-.215,0), (-90,0,0), 30, 's5'); P.lathe('hull', [(.018,0),(.040,.006),(.044,.026),(.030,.044),(.016,.046)], g(0,-.33,0), (-90,0,0), 24, 's5'); P.lathe('glow', [(.001,.003),(.010,.002),(.013,0)], g(0,-.336,0), (90,0,0), 16, 's5')
+    for k in range(3): a = k*tau/3; P.tube('hull2', [g(.028*cos(a),.33,.028*sin(a)), g(.036*cos(a),.45,.036*sin(a)), g(.026*cos(a),.57,.026*sin(a))], .0085, 10, 's5', .005)
 def carbine(P):
     g = lambda *q: GRIP + Vector(q); b = lambda *a, **k: P.box(*a, joint='w2', **k)
     b('leather', g(0,-.005,-.005), (.034,.050,.115), rot=(-14,0,0), bevel=.010, taper=(1,1.1)); b('hull2', g(0,.135,.070), (.052,.340,.072), bevel=.010); b('dark', g(0,-.105,.062), (.044,.170,.058), bevel=.012); b('dark', g(0,-.200,.050), (.040,.030,.110), bevel=.010); b('steel', g(0,.120,.112), (.030,.240,.016), bevel=.004)

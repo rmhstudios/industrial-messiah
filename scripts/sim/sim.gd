@@ -206,7 +206,9 @@ func request(peer: int, act: String, a: Array) -> void:
 				for k in b.inv: deposit(k, b.inv[k])
 				fac.set_recipe(b, a[1]); _upd(b, p)
 		"filter":
-			var b: Factory.B = fac.all.get(a[0]); if b and Data.ITEMS.has(a[1]) and b.kind in ["sorter", "port"]: fac.set_filter(b, a[1]); _upd(b, p)
+			var b: Factory.B = fac.all.get(a[0]); if b and Data.ITEMS.has(a[1]) and b.kind in ["sorter", "port"]:
+				if b.kind == "port" and b.filter != a[1] and int(b.recipe) == Data.port_keep(b.filter if b.filter else "plate"): fac.set_recipe(b, str(Data.port_keep(a[1])))
+				fac.set_filter(b, a[1]); _upd(b, p)
 		"rotate":
 			var b: Factory.B = fac.all.get(a[0]); if b and b.type != "hub": fac.set_rot(b, (b.rot + 1) % 4); _upd(b, p)
 		"research": _research(p, a[0])

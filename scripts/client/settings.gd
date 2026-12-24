@@ -71,7 +71,7 @@ func _ready() -> void:
 		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {})
 		for k in profile: profile[k] = c.get_value("me", k, profile[k])
 	else:
-		var n := RenderingServer.get_video_adapter_type(); use_preset(4 if n == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU and false else (3 if n == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU else (0 if n == RenderingDevice.DEVICE_TYPE_CPU else 1)), false)
+		var n := RenderingServer.get_video_adapter_type(); use_preset(3 if n == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU else (0 if n == RenderingDevice.DEVICE_TYPE_CPU else 1), false)
 	apply()
 
 ## Written half a second later, off the busy moment that asked for it.
@@ -98,6 +98,7 @@ func put(k: String, val) -> void:
 func use_preset(i: int, doit := true) -> void:
 	preset = i
 	for k in DEFS: if not DEFS[k][5].is_empty(): v[k] = DEFS[k][5][i]
+	if v.upscaler == 2 and OS.get_name() == "macOS": v.upscaler = 4   # Apple chips have their own
 	if doit: apply(); save()
 
 func apply() -> void:

@@ -75,7 +75,7 @@ func opening() -> bool:
 	if dr: await walk(dr.center() + Vector2(0, -2), 0.8); await walk(dr.center() + Vector2(0, 4), 1.0)
 	# drive a harvester
 	s.techs.harvester = true; var h := s.spawn("harvester", p.p2() + Vector2(9, 0)); await wait(0.5); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.5); ok = step("enter harvester", p.vehicle == h.id) and ok
-	var from := h.pos; key(KEY_W, true); p.yaw = 0; await wait(6.0); key(KEY_W, false); ok = step("drove %.0f m" % h.pos.distance_to(from), h.pos.distance_to(from) > 15.0) and ok; h.pos = c; w.ents.view[h.id].pos = c; p.vpos = c; await wait(0.2); mouse(true); await wait(0.1); mouse(false); key(KEY_W, true); await wait(8.0); key(KEY_W, false); ok = step("harvested %d into the hopper" % h.hopper, h.hopper > 10) and ok; await tap(KEY_E); await wait(0.5); ok = step("leave harvester", p.vehicle == 0) and ok
+	var from := h.pos; key(KEY_W, true); p.yaw = 0; await wait(6.0); key(KEY_W, false); ok = step("drove %.0f m" % h.pos.distance_to(from), h.pos.distance_to(from) > 15.0) and ok; h.pos = c; w.ents.view[h.id].pos = c; p.vpos = c; w.ents.ride.take(c, p.vyaw, 0.0); await wait(0.2); mouse(true); await wait(0.1); mouse(false); key(KEY_W, true); await wait(8.0); key(KEY_W, false); ok = step("harvested %d into the hopper" % h.hopper, h.hopper > 10) and ok; await tap(KEY_E); await wait(0.5); ok = step("leave harvester", p.vehicle == 0) and ok
 	var th := s.spawn("thopter", p.p2() + Vector2(8, 0)); await wait(0.5); await walk(th.pos, 4.0); await tap(KEY_E); await wait(0.5); key(KEY_SPACE, true); await wait(3.0); key(KEY_W, true); await wait(4.0); ok = step("thopter at %.0f m, %.0f m/s" % [p.vy, p.vspd], p.vehicle == th.id and p.vy - w.terrain.height(p.vpos.x, p.vpos.y) > 15.0) and ok; key(KEY_SPACE, false); key(KEY_W, false)
 	await tap(KEY_E); ok = step("step out mid-air and survive the fall", await until(func(): return p.grounded and not p.vehicle, 12.0)) and ok
 	# fight
@@ -87,7 +87,7 @@ func opening() -> bool:
 ## Prints how long each step took and what it had to wait for. With `--out DIR` it leaves a save at the start of every step.
 func play() -> bool:
 	var s := Net.sim; var p := w.player; var ok := true; await wait(0.5); var last := t; var total := t
-	while s.objective <= Data.step("lift"):
+	while s.objective <= Data.step("stake"):
 		var o := s.objective; var id: String = Data.OBJECTIVES[o].id; var g: Array = w.hud.goal(); if out: _keep(id)
 		var m := Callable(self, "_do_" + id); await m.call(g); var done := await until(func(): return s.objective > o, 900.0)
 		ok = step("%-15s %5.0f s   plates %d wire %d gears %d solars %.0f spice taken %.0f rank %d power %d/%d" % [id, t - last, s.storage.get("plate", 0), s.storage.get("wire", 0), s.storage.get("gear", 0), s.credits, s.spice.extracted, s.level, s.fac.draw, s.fac.gen], done) and ok; last = t
@@ -156,9 +156,16 @@ func _do_refine(_g: Array) -> void:
 	note("        %d trips to rank 2" % n); await tap(KEY_E); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.5); note("        solars %.0f of 1500" % s.credits); await have({plate = 60, wire = 40}); Net.send("research", ["refining"]); await wait(0.6)
 	var a := pad_at + Vector2i(-6, 0); await put("refinery", a); await put("belt1", pad_at + Vector2i(-1, 1), 0, pad_at + Vector2i(-3, 1)); await put("belt1", a + Vector2i(2, -1), 0, Vector2i(a.x + 2, 2)); await put("belt1", Vector2i(a.x + 2, 2), 0, Vector2i(-4, 2))
 func _do_lift(_g: Array) -> void:
-	var s := Net.sim; if w.player.vehicle: await tap(KEY_E)
-	while s.credits < 3500: await until(func(): return false, 30.0); w.guess.act("sell", ["raw_spice", 999999]); w.guess.act("sell", ["refined", 999999]); w.guess.act("sell", ["gear", maxi(0, s.storage.get("gear", 0) - 100)])
+	var s := Net.sim; await _earn(3500); await tap(KEY_E)
 	await have({plate = 120, gear = 40}); Net.send("research", ["orbital"]); await wait(0.6); await put("seller", Vector2i(6, -8)); await put("port", Vector2i(3, -6)); w.guess.act("filter", [w.fac.at(Vector2i(3, -6)).id, "refined"]); await put("belt1", Vector2i(4, -6), 0, Vector2i(7, -6))
+## Drives and sells until there is enough money. Gets into a harvester for it and stays there.
+func _earn(n: float) -> void:
+	var s := Net.sim; var k := 0; if not w.player.vehicle: await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4)
+	while s.credits < n and k < 40: await haul(280.0); k += 1; w.guess.act("sell", ["raw_spice", 999999]); w.guess.act("sell", ["refined", 999999]); w.guess.act("sell", ["gear", maxi(0, s.storage.get("gear", 0) - 100)]); await wait(0.4)
+	note("        %d trips for %.0f solars" % [k, n])
+func _do_stake(g: Array) -> void:
+	await _earn(900); await have({gear = 20}); Net.send("research", ["thumpers"]); await tap(KEY_E); await wait(0.6); await have(Data.BUILDINGS.thumper.cost); await walk(w.hud.goal()[0], 6.0); await tap(KEY_H)
+	await until(func(): return w.fac.count.get("thumper", 0) > 0, 6.0); note("        drumstakes standing: %d" % w.fac.count.get("thumper", 0))
 
 func duel(e: Sim.Ent) -> bool:
 	var p := w.player; var q: Vector2 = e.pos - p.p2(); p.yaw = atan2(-q.x, -q.y)

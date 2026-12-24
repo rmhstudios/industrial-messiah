@@ -36,7 +36,7 @@ func _process(dt: float) -> void:
 	bar.position = Vector2((S.x - bar.size.x) * 0.5, y); board.position = Vector2((S.x - board.size.x) * 0.5, S.y - board.size.y - bar.size.y - 24.0)
 	if not pen.visible: return
 	var q := Pad.at.get_global_rect(); _r = q if _r.size == Vector2.ZERO else Rect2(_r.position.lerp(q.position, 1.0 - exp(-dt * 38.0)), _r.size.lerp(q.size, 1.0 - exp(-dt * 38.0))); _beat = maxf(0.0, _beat - dt * 5.0); pen.queue_redraw()
-	if tip.visible: tip.position = Vector2(clampf(q.get_center().x - tip.size.x * 0.5, 8.0, S.x - tip.size.x - 8.0), q.position.y - tip.size.y - 12.0 if q.position.y > tip.size.y + 20.0 else q.end.y + 12.0)
+	if tip.visible: tip.position = Vector2(clampf(q.get_center().x - tip.size.x * 0.5, 8.0, S.x - tip.size.x - 8.0), bar.position.y - tip.size.y - 6.0 if bar.position.y < w.position.y else (q.position.y - tip.size.y - 12.0 if q.position.y > tip.size.y + 20.0 else q.end.y + 12.0))
 func _ring() -> void:
 	var r := _r.grow(4.0 - _beat * 4.0); var sc := Pad._box(Pad.at) if is_instance_valid(Pad.at) else null; if sc: r = r.intersection(sc.get_global_rect().grow(5.0)); if r.size.y < 4.0 or r.size.x < 4.0: return
 	pen.draw_style_box(_box, r)

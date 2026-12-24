@@ -711,7 +711,7 @@ func _flown(g: Ent) -> bool: var e := crane(); return e != null and int(e.hopper
 ## Beside the airfield if there is room, else on the closest flat rock round the shack.
 func _perch(e: Ent) -> Vector2:
 	var b := fac.station("airfield", e.pos)
-	if b and b.type == "airfield": for r: int in [36, 42, 30, 24]: for i in 16: var a := i * TAU / 16.0; var c := b.center() + Vector2.from_angle(a) * r; if _lands(c, _across(c), Data.AIRLIFTER, true, e): return c
+	if b and b.type == "airfield": for r: int in [46, 52, 40, 32]: for i in 16: var a := i * TAU / 16.0; var c := b.center() + Vector2.from_angle(a) * r; if _lands(c, _across(c), Data.AIRLIFTER, true, e): return c
 	var q := _yard(Data.AIRLIFTER, e.pos, e); return q if q.is_finite() else home() + Vector2(0, 40)
 func _hook(p: P, g: Ent) -> void:
 	var e: Ent = ents.get(p.vehicle); if e == null or e.kind != "airlifter" or e.hopper or g == null or not Data.GIANTS.has(g.sub) or g.lift > 0.0: return

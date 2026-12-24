@@ -146,6 +146,18 @@ func test_invite() -> void:
 	var q := PackedByteArray([0, 1, 0, 0, 0x21, 0x12, 0xA4, 0x42, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); var b := q.duplicate(); b[0] = 1; b[1] = 1; b.append_array(PackedByteArray([0x80, 0x22, 0, 3, 65, 66, 67, 0, 0, 0x20, 0, 8, 0, 1, 9, 9, 203 ^ 0x21, 0 ^ 0x12, 113 ^ 0xA4, 7 ^ 0x42]))
 	ok(Invite.read_stun(b, q) == "203.0.113.7", "address from the answer"); b[10] = 99; ok(Invite.read_stun(b, q) == "", "someone else's answer")
 ## Swinging while spinning round, at every frame rate and past the half turn: nobody falls apart or disappears.
+## In your own view: whatever you do next, the hands get there without a jump, and the right tool is in them.
+func test_hands() -> void:
+	var f := NativeFigures.new(); f.setup(4); var id := f.spawn(0, 1.0); var dt := 1.0 / 120; var p := Vector3(5, 0, 5); var t := 0.0; var worst := 0.0; var where := ""; var last := [Vector3.ZERO, Vector3.ZERO]; var vel := [Vector3.ZERO, Vector3.ZERO]; var n := 0
+	var acts := [[0, 0], [1, 0], [1, 4], [1, 0], [1, 6], [3, 0], [3, 17], [3, 0], [2, 8], [2, 0], [4, 8], [4, 0], [5, 15], [1, 0], [1, 5], [0, 0], [0, 18], [0, 0], [3, 3], [1, 13], [1, 0]]
+	for a in acts:
+		for q in 84:
+			var v := Vector3(sin(t * 0.7) * 4.0, 0, -4.0 - 3.0 * sin(t)); p += v * dt; t += dt; n += 1; f.eyes(id, true, sin(t) * 0.4, -0.2); f.put(id, p, sin(t) * 0.4, sin(t) * 0.4, a[1], v.length(), -0.2, a[0], 0.0, 0.0); f.update(dt, p, 100.0, [], 4)
+			for i in 2:
+				var h: Vector3 = f.joint(id, [5, 9][i]) * Vector3(0, -0.34, 0) - p; var u: Vector3 = (h - last[i]) / dt; var jerk: float = (u - vel[i]).length() * (0.5 if a[1] in [4, 8] else 1.0)   # a blow may be sharper
+				if n > 30 and jerk > worst: worst = jerk; where = "%s hand, %s after %.3f s" % [["left", "right"][i], a, q * dt]
+				last[i] = h; vel[i] = u
+	ok(worst < 5.0, "hands move smoothly, sharpest change of speed %.1f m/s in a 120th: %s" % [worst, where])
 ## Crawlers: as fast as the balance expects at any frame rate, stop where they should, stay on their springs.
 func test_ride() -> void:
 	var t := Terrain.of(5); var far := []

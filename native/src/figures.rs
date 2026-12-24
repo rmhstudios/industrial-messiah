@@ -52,6 +52,13 @@ const FALL: i32 = 13;
 const SIT: i32 = 14;
 const KNEEL: i32 = 15;
 const AIM: i32 = 16;
+const PLACE: i32 = 17;
+const USE: i32 = 18;
+/// What the hands hold: 0 nothing, 1 blade, 2 pan or carbine, and the player's survey lamp with its slate, rock pick and folded drumstake.
+const LAMP: i32 = 3;
+const PICK: i32 = 4;
+const STAKE: i32 = 5;
+const ROW: usize = J * 12 + 4; // joints, then the tool
 
 fn s(a: f32, b: f32, x: f32) -> f32 { crate::noise::smooth(a, b, x) }
 fn mix(a: f32, b: f32, k: f32) -> f32 { a + (b - a) * k }
@@ -97,17 +104,17 @@ struct Fig {
     model: u8, alive: bool, fresh: bool, pos: Vector3, yaw: f32, look: f32, anim: i32, was: i32, weapon: i32, speed: f32, eye: f32, cols: [f32; 3], scale: f32, hand: Transform3D,
     t: f32, life: f32, combo: u32, seed: u32, last: Vector3, vel: Vector3, acc: Vector3, face: Spring, phase: f32, going: bool, foot: [Foot; 2], steps: u32,
     ik: f32, hip: Spring, side: f32, head: Spring, nod: Spring, run: Spring, lag: Spring, over: Spring, drop: Spring, lean: [Spring; 2], arm: [Spring; 2], off: [Spring; 3], step_y: Spring, cape: [Spring; 2], blend: [Blend; J], flash: f32, fell: f32, out: [Transform3D; J],
-    eyes: Option<(f32, f32)>, hold: f32, sway: [Spring; 2],
+    eyes: Option<(f32, f32)>, hold: Spring, sway: [Spring; 2], tool: i32, stow: f32, swing: [Spring; 3], jolt: [Spring; 2],
 }
 
 /// Actions that move the whole body. All others leave the legs to `walk`.
 fn whole(a: i32) -> bool { matches!(a, DODGE | DEAD | RIDE | FALL | SIT | KNEEL) }
 /// How feet stand during an action: [how low, how wide, how far the left one is in front].
 fn stance(a: i32, weapon: i32) -> [f32; 3] {
-    match a { SNEAK => [0.12, 0.05, 0.10], LIGHT => [0.07, 0.06, 0.17], HEAVY => [0.11, 0.07, 0.27], BLOCK => [0.08, 0.06, 0.19], MINE => [0.17, 0.09, 0.17], STAGGER => [0.09, 0.07, -0.20], WIND => [0.08, 0.06, 0.21], AIM => [0.05, 0.05, 0.18], _ => if weapon == 1 { [0.035, 0.03, 0.09] } else { [0.025, 0.012, 0.035] } }
+    match a { SNEAK => [0.12, 0.05, 0.10], LIGHT => [0.07, 0.06, 0.17], HEAVY => [0.11, 0.07, 0.27], BLOCK => [0.08, 0.06, 0.19], MINE => if weapon == PICK { [0.11, 0.09, 0.24] } else { [0.17, 0.09, 0.17] }, STAGGER => [0.09, 0.07, -0.20], WIND => [0.08, 0.06, 0.21], AIM => [0.05, 0.05, 0.18], _ => if weapon == 1 { [0.035, 0.03, 0.09] } else { [0.025, 0.012, 0.035] } }
 }
 /// Half life of the old motion when an action begins.
-fn quick(a: i32) -> f32 { match a { DODGE => 0.028, LIGHT => 0.030, HEAVY => 0.050, STAGGER => 0.035, BLOCK | DEAD | FALL => 0.055, WIND | AIM => 0.075, SNEAK | KNEEL | SIT => 0.13, _ => 0.095 } }
+fn quick(a: i32) -> f32 { match a { DODGE => 0.028, LIGHT => 0.030, HEAVY => 0.050, STAGGER => 0.035, BLOCK | DEAD | FALL | PLACE => 0.055, WIND | AIM | USE => 0.075, SNEAK | KNEEL | SIT => 0.13, _ => 0.095 } }
 
 /// Upper body for walking, running and standing. The arms answer the legs, so they are right at every speed.
 fn calm(f: &Fig, r: &mut [[f32; 3]; J]) {
@@ -117,8 +124,10 @@ fn calm(f: &Fig, r: &mut [[f32; 3]; J]) {
     let out = 0.09 + 0.03 * breath * still + 0.05 * run; r[ARML][2] = -out; r[ARMR][2] = out; r[ARML][1] = -0.10 - 0.28 * run; r[ARMR][1] = 0.10 + 0.28 * run;
     let twist = (l - q) * mix(0.16, 0.30, run) * go; r[TORSO][1] = twist; r[TORSO][0] = -0.015 + breath * 0.014 * mix(1.0, 0.4, go); r[TORSO][2] = slow * 0.018 * still;
     r[HEAD][1] = -twist * 0.8 + still * 0.10 * s(0.55, 0.9, (t * 0.19 + sd).sin()) * (t * 0.31 + sd).sin().signum(); r[HEAD][0] = breath * -0.010;
-    if f.weapon == 1 { r[W1][0] = -0.35; r[ARMR][0] = r[ARMR][0] * 0.55 + 0.10; r[FORER][0] = mix(0.42, 1.0, run); r[ARMR][2] = 0.16; } else { r[W1][0] = -0.35; }
-    if f.weapon == 2 { r[W2][0] = -0.30; r[ARMR][0] = r[ARMR][0] * 0.6 + 0.08; }
+    if f.tool == 1 { r[W1][0] = -0.35; r[ARMR][0] = r[ARMR][0] * 0.55 + 0.10; r[FORER][0] = mix(0.42, 1.0, run); r[ARMR][2] = 0.16; } else { r[W1][0] = -0.35; }
+    if matches!(f.tool, 2 | PICK) { r[W2][0] = -0.30; r[ARMR][0] = r[ARMR][0] * 0.6 + 0.08; }
+    if f.tool == LAMP { let b = breath * 0.012; r[ARMR] = [0.40 + q * -0.15 + b, 0.05, 0.10]; r[FORER][0] = 1.05; r[W2][0] = -1.25; r[ARML] = [0.52 + l * -0.10 - b, -0.30, -0.06]; r[FOREL][0] = 1.35; r[HEAD][0] -= 0.10 * still; }
+    if f.tool == STAKE { r[ARMR] = [0.55, 0.0, 0.10]; r[FORER][0] = 1.0; r[W2][0] = -0.9; r[ARML] = [0.75, -0.60, 0.0]; r[FOREL][0] = 1.0; }
 }
 /// Pose of the action. Angles are [bend, turn, tilt] in the joint's own space. Forward is a negative bend for the torso and a
 /// positive one for limbs. Returns how far the hips move with it.
@@ -129,6 +138,11 @@ fn upper(f: &Fig, r: &mut [[f32; 3]; J]) -> Vector3 {
         LIGHT => { let k = s(0.0, 0.055, t); let w = s(0.045, 0.175, t); let o = s(0.17, 0.30, t); r[TORSO] = [-0.10 - 0.08 * w, (0.80 * k - 1.70 * w + 0.25 * o) * dir, 0.10 * dir * (k - w)]; r[BODY][1] = (0.22 * k - 0.55 * w + 0.15 * o) * dir; r[ARMR] = [1.30 + 0.12 * k, (0.55 * k - 1.15 * w) * dir, 0.05]; r[FORER][0] = 0.75 * k - 0.62 * w + 0.35 * o; r[W1] = [-0.45 - 0.95 * w + 0.2 * o, 0.0, -1.1 * dir]; r[ARML] = [-0.25 - 0.25 * w, 0.0, -0.35]; r[FOREL][0] = 0.95; r[HEAD][1] = -(r[TORSO][1] + r[BODY][1]) * 0.8; off = fwd(0.0) * (0.10 * w); }
         HEAVY => { let k = s(0.0, 0.26, t); let w = s(0.29, 0.41, t); let o = s(0.44, 0.62, t); r[TORSO] = [0.20 * k - 0.66 * w + 0.12 * o, 0.45 * k - 0.95 * w, 0.0]; r[BODY] = [0.05 * k - 0.14 * w, 0.2 * k - 0.4 * w, 0.0]; r[ARMR][0] = 2.75 * k - 2.0 * w; r[FORER][0] = 0.95 * k - 0.78 * w; r[ARML] = [2.35 * k - 1.55 * w, -0.4, 0.0]; r[FOREL][0] = 1.05 - 0.3 * w; r[W1][0] = -0.2 - 1.05 * w; r[HEAD] = [-r[TORSO][0] * 0.6, -(r[TORSO][1] + r[BODY][1]) * 0.8, 0.0]; off = fwd(0.0) * (0.20 * w - 0.08 * k) + Vector3::DOWN * (0.09 * w - 0.03 * k); }
         BLOCK => { let j = b * 0.012; r[TORSO] = [-0.09 + j, 0.34, 0.0]; r[ARMR] = [1.25 + j, 0.55, 0.0]; r[FORER][0] = 0.85; r[W1] = [-0.55, 0.0, 0.95]; r[ARML] = [0.95 - j, -0.35, 0.0]; r[FOREL][0] = 1.35; r[HEAD][1] = -0.30; }
+        MINE if f.tool == PICK => { let k = (t / 0.6).fract(); let l = s(0.0, 0.50, k) - s(0.56, 0.72, k); let hit = (-((k - 0.72) * 16.0).powi(2)).exp(); let n = (t / 0.6).floor() * 2.4; let j = n.sin() * 0.10;   // up slowly, down hard, and never twice on the same spot
+            r[TORSO] = [-0.36 + 0.30 * l - 0.05 * hit, 0.16 - 0.22 * l + j, 0.0]; r[BODY][1] = 0.10 * l; r[HEAD] = [0.16 - 0.16 * l, -0.10, 0.0]; r[ARMR] = [mix(0.62, 1.75, l), j, 0.06]; r[FORER][0] = mix(0.70, 1.45, l) + 0.10 * hit; r[W2] = [mix(-0.95, -0.25, l) + 0.16 * hit, 0.0, 0.0]; r[ARML] = [mix(0.72, 1.62, l), -0.62, 0.0]; r[FOREL][0] = mix(0.85, 1.30, l);
+            if f.eyes.is_some() { r[ARMR] = [mix(0.98, 0.80, l), j * 0.6 - 0.10, 0.04]; r[FORER][0] = mix(0.62, 1.62, l) + 0.10 * hit; r[W2][0] = mix(-1.15, -0.62, l) + 0.18 * hit; r[ARML] = [mix(0.92, 0.72, l), -0.62, 0.0]; r[FOREL][0] = mix(0.72, 1.42, l); } off = fwd(0.0) * (0.05 - 0.07 * l) + Vector3::DOWN * (0.05 - 0.06 * l); }
+        PLACE => { let k = s(0.0, 0.08, t) - s(0.11, 0.34, t); r[ARMR][0] += 0.42 * k; r[FORER][0] -= 0.62 * k; r[W2][0] += 0.12 * k; r[ARML][0] -= 0.05 * k; r[TORSO][0] -= 0.05 * k; r[TORSO][1] += 0.10 * k; r[HEAD][1] -= 0.08 * k; }
+        USE => { let k = s(0.0, 0.15, t) - s(0.22, 0.46, t); r[ARML] = [mix(r[ARML][0], if f.eyes.is_some() { 1.50 } else { 1.32 }, k), mix(r[ARML][1], -0.30, k), mix(r[ARML][2], 0.0, k)]; r[FOREL][0] = mix(r[FOREL][0], 0.42, k) + 0.5 * k * (1.0 - k); r[TORSO][0] -= 0.08 * k; r[TORSO][1] -= 0.16 * k; r[HEAD][1] += 0.12 * k; }
         MINE => { let c = t * 5.2; let q = c.sin(); let z = (c - 0.6).sin(); r[TORSO] = [-0.52 - z * 0.05, q * 0.26, q * 0.05]; r[BODY][1] = z * 0.09; r[HEAD] = [0.14, -q * 0.18, 0.0]; r[ARMR] = [0.95 + q * 0.20, 0.0, 0.05]; r[FORER][0] = 0.38 - z * 0.12; r[ARML] = [1.05 + q * 0.20, -0.45, 0.0]; r[FOREL][0] = 0.28 + z * 0.12; r[W2][0] = -0.35 + z * 0.14; off = Vector3::new(z * 0.02, q * 0.015, 0.0); }
         STAGGER => { let k = s(0.0, 0.05, t) * (1.0 - s(0.25, 0.95, t)); let w = (t * 17.0).sin() * (-t * 5.0).exp(); r[TORSO] = [0.46 * k + w * 0.10, 0.25 * k * dir, w * 0.08]; r[BODY][0] = 0.12 * k; r[HEAD][0] = -0.40 * k - w * 0.12; r[ARML] = [0.3 * k, 0.0, -0.95 * k - 0.1]; r[ARMR] = [0.2 * k, 0.0, 0.95 * k + 0.1]; r[FOREL][0] = 0.35 + 0.4 * k; r[FORER][0] = 0.35 + 0.3 * k; off = fwd(0.0) * (-0.13 * k) + Vector3::DOWN * (0.05 * k); }
         WIND => { let k = s(0.0, 0.38, t); let j = (t * 23.0).sin() * 0.010 * s(0.3, 0.6, t); r[TORSO] = [0.09 * k, 0.62 * k + j, 0.0]; r[BODY][1] = 0.20 * k; r[ARMR] = [2.3 * k + j, 0.5, 0.0]; r[FORER][0] = 1.0; r[W1][0] = -0.2; r[ARML] = [0.65, 0.0, -0.1]; r[FOREL][0] = 1.1; r[HEAD][1] = -0.65 * k; off = fwd(0.0) * (-0.07 * k); }
@@ -140,7 +154,8 @@ fn upper(f: &Fig, r: &mut [[f32; 3]; J]) -> Vector3 {
         RIDE => { off.y = -0.14 + b * 0.012; let g = (f.life * 3.1).sin(); r[LEGL] = [0.5, 0.0, -0.22]; r[LEGR] = [0.12, 0.0, 0.22]; r[SHINL][0] = -0.75; r[SHINR][0] = -0.45; r[14][0] = 0.25; r[15][0] = 0.33; r[TORSO] = [-0.2 + b * 0.05, 0.0, g * 0.04 - f.lean[1].x]; r[ARML][0] = 1.15 + b * 0.06; r[ARMR][0] = 1.15 - b * 0.06; r[FOREL][0] = 0.35 - b * 0.05; r[FORER][0] = 0.35 + b * 0.05; r[HEAD][0] = 0.15; }
         FALL => { let k = s(3.0, -7.0, f.vel.y); let w = f.life * 7.5; let fl = k * s(0.25, 0.7, t); r[LEGL][0] = mix(1.05, 0.35, k); r[LEGR][0] = mix(-0.25, 0.10, k); r[SHINL][0] = mix(-1.35, -0.55, k); r[SHINR][0] = mix(-0.55, -0.45, k); r[14][0] = -0.35; r[15][0] = -0.45; r[ARML] = [mix(-0.4, 0.5, k) + w.sin() * 0.25 * fl, 0.0, -mix(0.35, 1.15, k) + w.cos() * 0.2 * fl]; r[ARMR] = [mix(0.8, 0.4, k) - w.sin() * 0.25 * fl, 0.0, mix(0.35, 1.15, k) + w.cos() * 0.2 * fl]; r[FOREL][0] = mix(0.9, 0.4, k); r[FORER][0] = mix(0.9, 0.4, k); r[TORSO][0] = mix(-0.20, -0.10, k); r[HEAD][0] = -0.12 * k; }
         SIT => { off.y = -0.5; r[LEGL][0] = 1.45; r[LEGR][0] = 1.45; r[SHINL][0] = -1.3; r[SHINR][0] = -1.3; r[ARML][0] = 0.8; r[ARMR][0] = 0.8; r[FOREL][0] = 0.6; r[FORER][0] = 0.6; r[TORSO][0] = b * 0.02; }
-        KNEEL => { off.y = -0.47; r[LEGL][0] = 0.12; r[SHINL][0] = -1.72; r[14][0] = -0.2; r[LEGR][0] = 1.45; r[SHINR][0] = -1.45; r[15][0] = 0.0; r[TORSO][0] = -0.33 + b * 0.015; r[HEAD][0] = -0.35; r[ARML] = [1.0, -0.5, 0.0]; r[ARMR] = [1.0, 0.5, 0.0]; r[FOREL][0] = 1.2; r[FORER][0] = 1.2; }
+        KNEEL => { off.y = -0.47; r[LEGL][0] = 0.12; r[SHINL][0] = -1.72; r[14][0] = -0.2; r[LEGR][0] = 1.45; r[SHINR][0] = -1.45; r[15][0] = 0.0; r[TORSO][0] = -0.33 + b * 0.015; r[HEAD][0] = -0.35; r[ARML] = [1.0, -0.5, 0.0]; r[ARMR] = [1.0, 0.5, 0.0]; r[FOREL][0] = 1.2; r[FORER][0] = 1.2;
+            if f.tool == STAKE { let k = s(0.10, 0.34, t); let p = s(0.40, 0.60, t); let w = (t * 34.0).sin() * 0.02 * p; let p = if f.eyes.is_some() { p * 0.62 } else { p }; r[TORSO][0] = -0.30 - 0.22 * p; r[ARMR] = [mix(0.9, 1.45, k) - 0.55 * p, 0.10 + w, 0.0]; r[FORER][0] = mix(1.0, 0.75, k) - 0.35 * p; r[W2][0] = mix(-0.9, -3.75, k) + 0.85 * p; r[ARML] = [mix(0.9, 1.45, k) - 0.55 * p, -0.62, 0.0]; r[FOREL][0] = mix(1.0, 0.75, k) - 0.35 * p; } }
         _ => {}
     }
     off
@@ -151,11 +166,11 @@ type Ground<'a> = &'a dyn Fn(f32, f32) -> f32;
 impl Fig {
     /// Forgets all motion and stands up again where it is.
     fn reset(&mut self) {
-        let z = Spring::default(); self.fresh = true; self.phase = 0.0; self.going = false; self.hip = z; self.head = z; self.nod = z; self.run = z; self.lag = z; self.over = z; self.drop = z; self.lean = [z; 2]; self.arm = [z; 2]; self.off = [z; 3]; self.cape = [z; 2]; self.blend = [Blend::NEW; J]; self.fell = 0.0; self.side = 1.0;
+        let z = Spring::default(); self.fresh = true; self.phase = 0.0; self.going = false; self.hip = z; self.head = z; self.nod = z; self.run = z; self.lag = z; self.over = z; self.drop = z; self.lean = [z; 2]; self.arm = [z; 2]; self.off = [z; 3]; self.cape = [z; 2]; self.swing = [z; 3]; self.jolt = [z; 2]; self.tool = self.weapon; self.stow = 0.0; self.blend = [Blend::NEW; J]; self.fell = 0.0; self.side = 1.0;
     }
     /// Puts both feet under the body, for someone who just appeared.
     fn stand(&mut self) {
-        self.last = self.pos; self.vel = Vector3::ZERO; self.acc = Vector3::ZERO; self.face = Spring { x: self.yaw, v: 0.0 }; self.step_y = Spring::default(); self.fresh = false; self.ik = if whole(self.anim) { 0.0 } else { 1.0 };
+        self.last = self.pos; self.vel = Vector3::ZERO; self.acc = Vector3::ZERO; self.face = Spring { x: self.yaw, v: 0.0 }; self.step_y = Spring::default(); self.fresh = false; self.tool = self.weapon; self.stow = 0.0; self.ik = if whole(self.anim) { 0.0 } else { 1.0 };
         for i in 0..2 { self.foot[i] = Foot { t: 1.0, yaw: self.yaw, at: self.rest(i, 0.0), ..Foot::default() }; }
     }
     /// Where a foot belongs when nobody is walking.
@@ -201,7 +216,10 @@ impl Fig {
     }
 
     fn animate(&mut self, dt: f32, ground: Ground, steps: &mut Vec<f32>) {
-        let c = self.scale; self.t += dt; self.life += dt; let moved = self.pos - self.last; if self.fresh || moved.length() > 4.0 { self.stand(); } self.last = self.pos; let full = whole(self.anim); let changed = self.anim != self.was;
+        let c = self.scale; self.t += dt; self.life += dt; let moved = self.pos - self.last; if self.fresh || moved.length() > 4.0 { self.stand(); } self.last = self.pos; let full = whole(self.anim);
+        // Another tool: the hands go down with the old one and come up with the new one, faster if it is needed at once.
+        let hurry = if matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE) { 2.2 } else { 1.0 }; if self.tool != self.weapon { self.stow = if self.tool == 0 && self.stow < 0.01 { 1.0 } else { (self.stow + dt * hurry / 0.13).min(1.0) }; if self.stow >= 1.0 { self.tool = self.weapon; self.was = -1; } } else { self.stow = (self.stow - dt * hurry / 0.24).max(0.0); }
+        let changed = self.anim != self.was;
         // Motion of the body, as smooth values.
         let raw = moved / dt.max(1e-4); let raw = if raw.length() > 60.0 { Vector3::ZERO } else { raw }; let carried = self.speed < 0.15 && !full && flat(raw).length() > 0.3 && flat(raw).length() < 14.0;
         if carried { for f in &mut self.foot { f.at += flat(moved); f.from += flat(moved); } }
@@ -218,13 +236,11 @@ impl Fig {
         for i in 0..2 { let ahead = -local(self.foot[i].at - self.pos).z / c; self.arm[i].to(ahead.clamp(-0.6, 0.6), 0.030, dt); }
 
         // Pose of the upper body, then what the legs and eyes add to it.
-        let mut r = [[0f32; 3]; J]; calm(self, &mut r); if self.anim > 2 { let keep = [r[TORSO], r[HEAD]]; if !matches!(self.anim, SNEAK) { r = [[0f32; 3]; J]; r[TORSO][0] = keep[0][0] * 0.5; } } let mut off = upper(self, &mut r);
-        if self.eyes.is_some() && self.anim == 0 { let u = self.run.x; let br = (self.life * 1.55).sin() * 0.012;   // ready, and low while running
-            if self.weapon == 1 { r[ARMR] = [mix(0.62, 0.35, u) + br, mix(0.10, 0.45, u), 0.10]; r[FORER][0] = mix(1.32, 1.55, u); r[W1] = [mix(-0.62, -0.95, u), 0.0, mix(0.10, 0.75, u)]; r[ARML] = [0.55 - br, -0.35, -0.1]; r[FOREL][0] = mix(1.25, 1.5, u); }
-            if self.weapon == 2 { r[ARMR] = [mix(0.60, 0.40, u) + br, 0.10, 0.08]; r[FORER][0] = 1.30; r[W2] = [-0.55, 0.0, 0.0]; r[ARML] = [0.75 - br, -0.45, 0.0]; r[FOREL][0] = 1.15; } }
+        let mut r = [[0f32; 3]; J]; calm(self, &mut r); if self.eyes.is_some() { self.ready(&mut r); } if self.anim > 2 { let keep = [r[TORSO], r[HEAD]]; if !matches!(self.anim, SNEAK | PLACE | USE) { r = [[0f32; 3]; J]; r[TORSO][0] = keep[0][0] * 0.5; } } let mut off = upper(self, &mut r);
+        if self.eyes.is_some() && matches!(self.anim, SNEAK | FALL) && self.tool != 0 { let mut a = [[0f32; 3]; J]; calm(self, &mut a); self.ready(&mut a); let k = if self.anim == FALL { 0.22 } else { -0.05 }; for j in [ARML, FOREL, ARMR, FORER, W1, W2] { r[j] = a[j]; } r[ARMR][0] += k; r[ARML][0] += k; }
         if self.eyes.is_some() && self.anim == LIGHT { r[ARMR][0] -= 0.10; r[ARMR][1] *= 0.55; }
         if self.eyes.is_some() && self.anim == HEAVY { let k = s(0.0, 0.26, self.t) - s(0.29, 0.41, self.t) * 0.36; r[ARMR] = [2.0 * k, -0.25, 0.0]; r[ARML] = [1.95 * k, -0.45, 0.0]; r[FORER][0] = r[FORER][0].max(0.25); }
-        let sway = if full { 0.0 } else { 1.0 }; let (l, q) = (self.arm[0].x, self.arm[1].x); let steady = if matches!(self.anim, 0 | SNEAK) { 1.0 } else { 0.35 };
+        let sway = if full { 0.0 } else { 1.0 }; let (l, q) = (self.arm[0].x, self.arm[1].x); let steady = if matches!(self.anim, 0 | SNEAK | PLACE | USE) { 1.0 } else { 0.35 };
         if !full {
             let down = [self.foot[0].t >= 1.0, self.foot[1].t >= 1.0]; let u = self.run.x; let low = stance(self.anim, self.weapon)[0] + 0.035 * u; let air = !down[0] && !down[1]; let x = match down { [true, false] => -1.0, [false, true] => 1.0, _ => 0.0 }; let x = self.over.to(x, 0.028, dt);
             off.y += -low + if air { 0.045 * u } else { mix(-0.018, mix(0.012, -0.035, u), x.abs()) }; off.x += x * mix(0.030, 0.012, u) + (self.life * 0.37 + self.seed as f32 * 1.7).sin() * 0.016 * (1.0 - s(0.1, 0.8, sp)); off.z += self.lean[0].x * 0.10;
@@ -277,16 +293,29 @@ impl Fig {
     }
 }
 impl Fig {
+    /// How tools are carried when you look past them yourself: ready, and lower while running.
+    fn ready(&self, r: &mut [[f32; 3]; J]) {
+        let u = self.run.x; let br = (self.life * 1.55).sin() * 0.012;
+        match self.tool {
+            1 => { r[ARMR] = [mix(0.62, 0.35, u) + br, mix(0.10, 0.45, u), 0.10]; r[FORER][0] = mix(1.32, 1.55, u); r[W1] = [mix(-0.62, -0.95, u), 0.0, mix(0.10, 0.75, u)]; r[ARML] = [0.55 - br, -0.35, -0.1]; r[FOREL][0] = mix(1.25, 1.5, u); }
+            2 => { r[ARMR] = [mix(0.60, 0.40, u) + br, 0.10, 0.08]; r[FORER][0] = 1.30; r[W2] = [-0.55, 0.0, 0.0]; r[ARML] = [0.75 - br, -0.45, 0.0]; r[FOREL][0] = 1.15; }
+            LAMP => { r[ARMR] = [mix(0.68, 0.56, u) + br, 0.02, 0.10]; r[FORER][0] = mix(1.22, 1.42, u); r[W2] = [mix(-1.62, -1.30, u), 0.06, 0.0]; r[ARML] = [mix(0.86, 0.72, u) - br, -0.10, -0.02]; r[FOREL][0] = mix(1.28, 1.40, u); }
+            PICK => { r[ARMR] = [mix(0.62, 0.42, u) + br, 0.06, 0.08]; r[FORER][0] = 1.30; r[W2] = [-0.75, 0.0, mix(0.0, 0.35, u)]; r[ARML] = [0.72 - br, -0.50, 0.0]; r[FOREL][0] = 1.15; }
+            STAKE => { r[ARMR] = [0.70 + br, 0.0, 0.08]; r[FORER][0] = 1.15; r[W2] = [-1.0, 0.0, 0.25]; r[ARML] = [0.85 - br, -0.60, 0.0]; r[FOREL][0] = 1.05; }
+            _ => {}
+        }
+    }
     /// Seen through your own eyes, whatever the hands hold follows the view: the arms hang from a neck that looks where you
     /// look. Empty hands stay with the body.
     fn arms_in_view(&mut self, m: &mut [Transform3D; J], r: &[[f32; 3]; J], q: &[Basis; J], yaw: f32, pitch: f32, dt: f32) {
-        let busy = matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE); let hold = if self.anim == DODGE || self.anim == DEAD { 0.0 } else if busy || self.weapon != 0 { 1.0 } else { 0.0 }; self.hold += (hold - self.hold) * (1.0 - (-dt * 9.0).exp());
-        let want = wrap(yaw - self.face.x); self.sway[0].x = want - wrap(want - self.sway[0].x); self.sway[0].to(want, 0.022, dt); self.sway[1].to(pitch, 0.022, dt); if self.hold < 0.002 { return; }
-        let (ya, pi) = (want + (self.sway[0].x - want).clamp(-0.12, 0.12), pitch.clamp(-0.95, 1.1) + (self.sway[1].x - pitch).clamp(-0.10, 0.10));
+        let busy = matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE | PLACE | USE) || self.tool != 0; let hold = if matches!(self.anim, DODGE | DEAD) || !busy { 0.0 } else { 1.0 }; let hold = self.hold.to(hold, if hold > 0.5 { 0.045 } else { 0.08 }, dt).clamp(0.0, 1.0);
+        let want = wrap(yaw - self.face.x); self.sway[0].x = want - wrap(want - self.sway[0].x); self.sway[0].to(want, 0.022, dt); self.sway[1].to(pitch, 0.022, dt);
         // Swings keep a part of the turn of the body, else the blade would leave the picture.
-        let own = match self.anim { LIGHT => 0.22, HEAVY => 0.25, _ => 0.0 }; let swing = turn([r[TORSO][0] * own * 0.5, (r[TORSO][1] + r[BODY][1]) * own, r[TORSO][2] * own]);
-        let view = Basis::from_axis_angle(Vector3::UP, ya) * Basis::from_axis_angle(Vector3::RIGHT, pi) * swing; let neck = v3(PIVOT[HEAD]); let at = m[TORSO] * neck; let body = m[TORSO].basis.orthonormalized().get_quaternion();
-        let b = Basis::from_quaternion(body.slerp(view.orthonormalized().get_quaternion(), self.hold)); let bob = (self.phase * TAU).sin() * 0.012 * s(0.5, 4.0, flat(self.vel).length()); let up = Vector3::new(bob * 0.8, 0.055 + bob.abs(), -0.05) * self.hold;
+        let own = match self.anim { LIGHT => 0.22, HEAVY => 0.25, _ => 0.0 }; for (k, w) in [r[TORSO][0] * own * 0.5, (r[TORSO][1] + r[BODY][1]) * own, r[TORSO][2] * own].into_iter().enumerate() { self.swing[k].to(w, 0.014, dt); }
+        self.jolt[0].to((-self.acc.y * 0.0030).clamp(-0.06, 0.05), 0.055, dt); self.jolt[1].to((flat(self.acc).dot(fwd(yaw)) * 0.0016).clamp(-0.03, 0.03), 0.07, dt); if hold < 0.002 { return; }
+        let late = (self.sway[0].x - want).clamp(-0.12, 0.12); let down = self.stow * self.stow * (3.0 - 2.0 * self.stow); let (ya, pi) = (want + late, pitch.clamp(-0.95, 1.1) + (self.sway[1].x - pitch).clamp(-0.10, 0.10) - down * 0.55);
+        let view = Basis::from_axis_angle(Vector3::UP, ya) * Basis::from_axis_angle(Vector3::RIGHT, pi) * Basis::from_axis_angle(Vector3::BACK, late * -0.5) * turn([self.swing[0].x, self.swing[1].x, self.swing[2].x]); let neck = v3(PIVOT[HEAD]); let at = m[TORSO] * neck; let body = m[TORSO].basis.orthonormalized().get_quaternion();
+        let b = Basis::from_quaternion(body.slerp(view.orthonormalized().get_quaternion(), hold)); let bob = (self.phase * TAU).sin() * 0.012 * s(0.5, 4.0, flat(self.vel).length()); let up = Vector3::new(bob * 0.8, 0.055 + bob.abs() + self.jolt[0].x - down * 0.34, -0.05 + self.jolt[1].x) * hold;
         let frame = Transform3D::new(b, at + b * up - b * neck); for j in [ARML, FOREL, ARMR, FORER, W1, W2] { let p = v3(PIVOT[j]); let up = PARENT[j]; m[j] = if up == TORSO { frame } else { m[up] } * Transform3D::new(q[j], p - q[j] * p); }
     }
 }
@@ -306,7 +335,7 @@ pub struct NativeFigures { f: Vec<Fig>, bufs: [Vec<f32>; 3], tex: Vec<f32>, rows
 
 #[godot_api]
 impl NativeFigures {
-    #[func] fn setup(&mut self, rows: i64) { self.rows = rows as usize; self.tex = vec![0.0; self.rows * J * 12]; self.sheet = vec![0.0; (CAPES + 1) * POINTS * 4];
+    #[func] fn setup(&mut self, rows: i64) { self.rows = rows as usize; self.tex = vec![0.0; self.rows * ROW]; self.sheet = vec![0.0; (CAPES + 1) * POINTS * 4];
         let still = [Transform3D::IDENTITY; J]; let mut c = Cape::new(); for _ in 0..90 { c.step(&still, Transform3D::IDENTITY, 1.0, Vector3::ZERO, &|_, _| 0.0, 1.0 / 60.0); } c.write(Transform3D::IDENTITY, &mut self.sheet[..POINTS * 4]);
     }
     #[func] fn blow(&mut self, wind: Vector3) { self.wind = wind; }
@@ -320,7 +349,7 @@ impl NativeFigures {
     fn spawn(&mut self, model: i64, scale: f32) -> i64 {
         self.born = self.born.wrapping_add(1); let z = Spring::default();
         let n = Fig { model: model as u8, alive: true, fresh: true, pos: Vector3::ZERO, yaw: 0.0, look: 0.0, anim: 0, was: 0, weapon: 1, speed: 0.0, eye: 0.0, cols: [0.0; 3], scale, hand: Transform3D::IDENTITY, t: 0.0, life: hash(self.born) * 40.0, combo: 0, seed: self.born, last: Vector3::ZERO, vel: Vector3::ZERO, acc: Vector3::ZERO, face: z, phase: 0.0, going: false, foot: [Foot::default(); 2], steps: 0,
-            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J], eyes: None, hold: 0.0, sway: [z; 2] };
+            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J], eyes: None, hold: z, sway: [z; 2], tool: 1, stow: 0.0, swing: [z; 3], jolt: [z; 2] };
         if let Some(i) = self.f.iter().position(|f| !f.alive) { self.f[i] = n; if let Some(c) = self.capes.get_mut(i) { *c = None; } return i as i64; }
         if self.f.len() >= self.rows { return -1; } self.f.push(n); self.f.len() as i64 - 1
     }
@@ -339,7 +368,7 @@ impl NativeFigures {
         f.pos = pos; f.yaw = yaw; f.look = look; f.speed = speed; f.eye = pitch; f.weapon = weapon as i32; f.cols = [house, flash, speed];
     }
     /// Seen through this one's own eyes: where they look. Call every frame, `on` false for everybody else.
-    #[func] fn eyes(&mut self, i: i64, on: bool, yaw: f32, pitch: f32) { if let Some(f) = self.f.get_mut(i as usize) { f.eyes = if on { Some((yaw, pitch)) } else { None }; if !on { f.hold = 0.0; } } }
+    #[func] fn eyes(&mut self, i: i64, on: bool, yaw: f32, pitch: f32) { if let Some(f) = self.f.get_mut(i as usize) { f.eyes = if on { Some((yaw, pitch)) } else { None }; if !on { f.hold = Spring::default(); } } }
     /// From the feet to the base of the skull, as last posed.
     #[func] fn neck(&self, i: i64) -> Vector3 { self.f.get(i as usize).map_or(Vector3::UP * 1.58, |f| Basis::from_axis_angle(Vector3::UP, f.face.x) * (f.out[TORSO] * v3(PIVOT[HEAD])) * f.scale + Vector3::UP * f.step_y.x) }
     /// The same action again, from the start.
@@ -360,9 +389,9 @@ impl NativeFigures {
             made.clear(); f.animate(dt.clamp(1e-4, 0.1), &ground, &mut made);
             if !f.out.iter().all(|m| m.is_finite()) || !f.face.x.is_finite() { f.reset(); made.clear(); f.animate(1e-3, &ground, &mut made); } // must not happen, but nobody disappears for good
             for s in made.chunks(6) { self.steps.push(i as f32); self.steps.extend_from_slice(s); }
-            let base = &mut self.tex[row * J * 12..(row + 1) * J * 12];
+            let base = &mut self.tex[row * ROW..(row + 1) * ROW]; base[J * 12] = f.tool as f32;
             for j in 0..J {
-                let mut o = f.out[j]; if (j == W1 && f.weapon != 1) || (j == W2 && f.weapon != 2) { o.basis = Basis::from_scale(Vector3::ZERO); }
+                let mut o = f.out[j]; if (j == W1 || j == W2) && f.eyes.is_none() { let k = 1.0 - f.stow.powi(3); o = o * Transform3D::new(Basis::from_scale(Vector3::new(k, k, k)), v3(PIVOT[j]) * (1.0 - k)); }
                 let q = &mut base[j * 12..j * 12 + 12]; for a in 0..3 { let w = o.basis.rows[a]; q[a * 4] = w.x; q[a * 4 + 1] = w.y; q[a * 4 + 2] = w.z; q[a * 4 + 3] = [o.origin.x, o.origin.y, o.origin.z][a]; }
             }
             let (sy, cy) = f.face.x.sin_cos(); let c = f.scale; let y = f.pos.y + f.step_y.x; let mut slot = 0;

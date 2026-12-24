@@ -12,7 +12,8 @@ var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := f
 var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _fov := 0.0; var lens := 1.0
 # building
 var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []
-var kneel_t := 0.0; var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var camera_owned := true; var pose := -1; var puppet := false   ## puppet: a director poses the figure, no input or physics
+var kneel_t := 0.0; var do_t := 0.0; var doing := 0; var _stake := Vector2i(9999, 0); var _work := 2; var mine_t := 0.0;   ## do_t: a short gesture runs, `doing` says which. _work: pan or pick, whatever the ground asks for
+var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var camera_owned := true; var pose := -1; var puppet := false   ## puppet: a director poses the figure, no input or physics
 
 func _ready() -> void:
 	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts)
@@ -20,6 +21,13 @@ func _opts() -> void: _fov = Settings.v.fov; first_person = Settings.v.eyes and 
 func key(k: Key) -> bool: return control and Input.is_physical_key_pressed(k)
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
 func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
+## What the hands hold now. The job decides, and the tool you chose comes back after it.
+func tool() -> int:
+	if kneel_t > 0.0: return Figures.STAKE
+	if build != "" or removing: return Figures.LAMP
+	return _work if weapon == 2 else weapon
+## A short movement of the hands for something that happens at once.
+func gesture(a: int) -> void: doing = a; do_t = 0.36 if a == Figures.PLACE else 0.48; if anim & 31 == a and w.ents.people.has(w.my_id): w.figs.nat.restart(w.ents.people[w.my_id].fig)
 func hands() -> bool: return control and vehicle == 0 and worm == 0 and not dead
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -60,7 +68,7 @@ func _press() -> void:
 	if vehicle: dig = not dig; return
 	if build != "": drag = tile_at(cursor) if cursor.is_finite() else Vector2i(9999, 0); return
 	if removing:
-		if target.has("b"): w.guess.act("remove", [target.b.id])
+		if target.has("b"): w.guess.act("remove", [target.b.id]); gesture(Figures.PLACE)
 		return
 	lmb = true; lmb_t = 0.0
 func _release() -> void:
@@ -68,6 +76,7 @@ func _release() -> void:
 		if drag.x != 9999 and cursor.is_finite():
 			if path.size() > 1: w.guess.act("line", [build, path])
 			else: w.guess.act("build", [build, tile_at(cursor), rot])
+			gesture(Figures.PLACE)
 		drag = Vector2i(9999, 0); path = []; return
 	if lmb and weapon == 1 and hands() and act == 0: attack(lmb_t > 0.24)
 	lmb = false
@@ -90,6 +99,7 @@ func fall() -> void:
 func _use() -> void:
 	if vehicle: Net.send("exit", [vpos, vy, vyaw]); enter(0, vpos, vyaw); return
 	if worm: Net.send("dismount"); ride(0); return
+	if target.get("use", "") in ["deposit", "hub", "panel", "thump"]: gesture(Figures.USE)
 	match target.get("use", ""):
 		"enter": var e: Dictionary = w.ents.view[target.id]; enter(e.id, e.pos, e.yaw); Net.send("enter", [e.id])
 		"mount": var id: int = target.id; ride(id); Net.send("mount", [id])
@@ -103,7 +113,8 @@ func plant() -> void:
 	if not hands() or not grounded or not w.st.techs.has("thumpers"): return
 	var at := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.7; var t := Vector2i(floori(at.x * 0.5), floori(at.y * 0.5)); var no: String = w.fac.can_place("thumper", t); if no == "": no = w.cant_afford(Data.BUILDINGS.thumper.cost)
 	if no: w.hud.toast(no, "bad"); return
-	set_build(""); kneel_t = 0.9; w.guess.act("build", ["thumper", t, 0])
+	if kneel_t > 0.0: return
+	set_build(""); removing = false; kneel_t = 1.05; _stake = t; Sfx.play("cloth", pos)   # it stands when the hands have pushed it in
 func launch(b: Factory.B) -> void:
 	var d := BuildView.dirv(b.rot); pos = Vector3(b.center().x, b.data.xf.origin.y + 2.4, b.center().y); vel = d * 40.0 + Vector3.UP * 26.0; grounded = false; launched = true; air_from = pos; yaw = atan2(-d.x, -d.z); trauma = 0.8; Net.send("launch"); w.fx.burst("land", pos)
 
@@ -147,17 +158,21 @@ func _physics(dt: float) -> void:
 		var off := absf(angle_difference(body_yaw, yaw)); if off > 1.0: turning = true
 		if turning: body_yaw = rotate_toward(body_yaw, yaw, dt * 5.0); turning = off > 0.12
 	# choose the pose
-	act_t += dt; kneel_t = maxf(0.0, kneel_t - dt); if act == Figures.LIGHT and act_t > 0.27 or act == Figures.HEAVY and act_t > 0.62: act = 0
+	act_t += dt; do_t = maxf(0.0, do_t - dt); kneel_t = maxf(0.0, kneel_t - dt); if _stake.x != 9999 and kneel_t < 0.42: w.guess.act("build", ["thumper", _stake, 0]); w.fx.burst("land", w.terrain.at((Vector2(_stake) + Vector2(0.5, 0.5)) * 2.0)); trauma = maxf(trauma, 0.12); _stake = Vector2i(9999, 0)
+	if act == Figures.LIGHT and act_t > 0.27 or act == Figures.HEAVY and act_t > 0.62: act = 0
 	var a := 0; var mining := false
 	if act: a = act
 	elif dodge_t > 0.0: a = Figures.DODGE
 	elif not grounded and (pos.y - f > 0.7 or launched): a = Figures.FALL
 	elif rmb and weapon == 1 and build == "": a = Figures.BLOCK
-	elif lmb and weapon != 1 and build == "": weapon = 2; a = Figures.MINE; mining = true
+	elif lmb and weapon != 1 and build == "" and not removing: weapon = 2; a = Figures.MINE; mining = true
 	elif key(KEY_C) or kneel_t > 0.0: a = Figures.KNEEL
+	elif do_t > 0.0: a = doing
 	elif sneak: a = Figures.SNEAK
-	anim = a | (weapon << 5); if lmb: lmb_t += dt
-	if mining and fmod(act_t, 0.6) < dt: var hit := pos + fwd() * 1.1; w.fx.burst("spice" if w.spice.amount_at(Vector2(hit.x, hit.z)) > 0.0 else "step", hit); w.tv.stamp(hit, yaw, 0.35, 0.3, 0.06, 0.03); Sfx.play("sift", pos)
+	if weapon == 2 and not mining: var there := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.2; _work = Figures.PICK if w.terrain.ore_at(there) != "" else 2
+	anim = a | (tool() << 5); if lmb: lmb_t += dt
+	mine_t = mine_t + dt if mining else 0.0
+	if mining and fmod(mine_t + 0.17, 0.6) < dt: var hit := pos + fwd() * 1.1; w.fx.burst("spice" if w.spice.amount_at(Vector2(hit.x, hit.z)) > 0.0 else "step", hit); w.tv.stamp(hit, yaw, 0.35, 0.3, 0.06, 0.03); Sfx.play("sift", pos)
 	_eggs(dt, sneak and wd.length() > 0.1 and sand, a == Figures.KNEEL)
 
 ## Riding: you look, it follows. Runs here, so the worm answers at once. The server hears where it went.

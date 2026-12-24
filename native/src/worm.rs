@@ -34,8 +34,8 @@ fn frame(dir: Vector3, f: Vector3, bank: f32) -> (Vector3, Vector3) {
     let x = dir.cross(up); let up = (up + x * bank).normalized(); (dir.cross(up).normalized(), up)
 }
 /// The leap, for a worm of the usual size: seconds against metres ahead and metres up. It swells, breaks through, bites at 1.1 s when the simulation does, hangs, and falls like a tower.
-const AHEAD: [(f32, f32); 8] = [(0.0, 0.0), (0.45, 0.0), (1.1, 1.2), (1.9, 5.2), (2.7, 11.5), (3.5, 17.5), (4.25, 22.0), (5.0, 26.5)];
-const LEAP: [(f32, f32); 7] = [(0.45, -6.4), (1.1, 6.5), (1.9, 13.8), (2.7, 15.0), (3.5, 10.0), (4.25, 2.3), (5.0, 3.0)];
+const AHEAD: [(f32, f32); 8] = [(0.0, 0.0), (0.45, 0.0), (1.1, 1.0), (1.9, 4.6), (2.7, 11.5), (3.5, 20.0), (4.25, 26.0), (5.0, 30.5)];
+const LEAP: [(f32, f32); 7] = [(0.45, -6.4), (1.1, 7.0), (1.9, 19.0), (2.7, 24.0), (3.5, 18.0), (4.25, 2.3), (5.0, 3.0)];
 const SLAM: f32 = 4.25;
 const CYCLE: f32 = 18.0; // metres it crawls from one contraction to the next
 const REACH: f32 = 1.45; // metres a ring slides ahead of the crawl and back, so that it nearly stands still when it presses down

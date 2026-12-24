@@ -65,7 +65,8 @@ var _spot := Transform3D.IDENTITY
 func place() -> void:
 	var s: Array = SHOTS.get(a.shot, SHOTS.hub); var e: Vector3 = s[1]; var l: Vector3 = s[2]; var g := func(v: Vector3) -> Vector3: return Vector3(v.x, w.terrain.height(v.x, v.z) + maxf(v.y, 0.0), v.z)
 	if a.shot in CRANE:
-		var q: Array = CRANE[a.shot]; for x in w.ents.view.values(): if x.kind == "harvester" and _spot == Transform3D.IDENTITY: _spot = Transform3D(Basis(Vector3.UP, x.yaw + (PI if a.has("flip") else 0.0)), w.terrain.at(x.pos))
+		var q: Array = CRANE[a.shot].duplicate(); if a.has("eye"): var v: PackedFloat64Array = String(a.eye).split_floats(","); q[2] = Vector3(v[0], v[1], v[2]); q[3] = Vector3(v[3], v[4], v[5])   # --eye camera, look at
+		for x in w.ents.view.values(): if x.kind == "harvester" and _spot == Transform3D.IDENTITY: _spot = Transform3D(Basis(Vector3.UP, x.yaw + (PI if a.has("flip") else 0.0)), w.terrain.at(x.pos))
 		e = _spot * q[2]; l = _spot * q[3]; e.y = w.terrain.height(e.x, e.z) + q[2].y; var m: Vector3 = _spot * q[4]; w.player.pos = w.terrain.at(Vector2(m.x, m.z)); w.player.body_yaw = _spot.basis.get_euler().y + 2.4; cam.fov = q[5]; cam.look_at_from_position(e, l); return
 	match a.shot:
 		"figure": var p := w.player.pos; e = p + Vector3(-1.3, 1.5, -2.5); l = p + Vector3(0, 1.05, 0); if a.has("eye"): var q: PackedFloat64Array = String(a.eye).split_floats(","); e = p + Vector3(q[0], q[1], q[2])
@@ -81,7 +82,7 @@ func place() -> void:
 		"dusk": e = g.call(Vector3(e.x, 2.4, e.z))
 		_: e.y += 5.0; l.y += 5.0
 	cam.fov = s[3]; cam.look_at_from_position(e, l)
-## `--shot ride` and `--shot drum`: the real controls and the real camera. `--at 1,3.5` says at which seconds pictures are taken.
+## `--shot ride`, `drum` and `drive`: the real controls and the real camera. `--at 1,3.5` says at which seconds pictures are taken.
 func _play() -> void:
 	var p := w.player; w.hud.visible = o_hud(); await get_tree().process_frame; await get_tree().process_frame
 	while a.shot == "ride" and not w.ents.view.values().any(func(x): return x.kind == "worm"): p.pos = w.terrain.at(Vector2(-150, 560)); await get_tree().process_frame
@@ -118,7 +119,7 @@ func _eyes() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "ride", "drum"]: t += dt; return
+	if a.shot in ["eyes", "ride", "drum", "drive"]: t += dt; return
 	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot == "step": return
 	t += dt; frames += 1

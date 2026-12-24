@@ -209,9 +209,9 @@ func _up_giant(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 	e.dust.emitting = e.flag; e.trail.emitting = e.spd > 0.6 and not air and not w.terrain.is_rock(e.pos.x, e.pos.y); e.smoke.emitting = (work or e.hopper > 1.0 and not air) if e.sub == "leviathan" else e.flag
 	for l in e.lamps: l.light_energy = 16.0 * night if work or air else 0.0
 	var left: float = maxf(0.0, e.x - 1.0) if e.x <= 2.5 else 0.0; e.wait = lerpf(e.wait, left, 1.0 - exp(-dt * 5.0)) if left > 0.0 and e.wait > 0.0 else left; _crane(e, dt, e.wait * Data.AIRLIFTER.wait, night); e.odo += e.spd * dt; var d: float = w.cam_pos().distance_to(at)
-	if e.odo < 1.3 or air: return
-	e.odo = 0.0; w.tv.scuff(at + f * 12.0, 9.0, 0.12); w.tv.scuff(at - f * 12.0, 9.0, 0.12)
-	if d < 170.0: for s in [-1, 1]: for z in ([-1.0, 1.0] if d < 60.0 else [-1.0]): w.tv.stamp(at + r * s * tr.feet.x + f * z * tr.feet.y, e.yaw, tr.half, 0.8, 0.34, 0.2)
+	if e.odo < tr.pitch or air: return   # one print per plate
+	e.odo = 0.0; w.tv.scuff(at + f * 12.0, 9.0, 0.09); w.tv.scuff(at - f * 12.0, 9.0, 0.09)
+	if d < 170.0: for s in [-1, 1]: for z in ([-1.0, 1.0] if d < 60.0 else [-1.0]): w.tv.stamp(at + r * s * tr.feet.x + f * z * tr.feet.y, e.yaw, tr.half, 0.30, 0.26, 0.09)
 	if d < 170.0 and e.flag: w.tv.stamp(at + f * 22.0, e.yaw, 6.6, 1.6, 0.5, 0.25)
 ## The flying crane over a crawler: comes from the shack, hooks on, carries, lets go and leaves. left: seconds until it must hold.
 func _crane(e: Dictionary, dt: float, left: float, night: float) -> void:

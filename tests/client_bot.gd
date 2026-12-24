@@ -10,6 +10,7 @@ func run() -> void:
 	var ok := false
 	if mode == "opening": ok = await opening()
 	elif mode == "feel": ok = await feel()
+	elif mode == "greet": await until(func(): return not w.hud.askers.is_empty(), 90.0); await wait(0.5); await tap(KEY_Y); return
 	else: ok = await net()
 	print("BOT %s %s" % [mode, "OK" if ok else "FAILED"]); for l in log_: print("  ", l)
 	await wait(0.3); get_tree().quit(0 if ok else 1)

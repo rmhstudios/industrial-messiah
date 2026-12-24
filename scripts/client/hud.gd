@@ -121,6 +121,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_M: toggle("map")
 		KEY_I: toggle("stores")
 		KEY_J: toggle("deeds")
+		KEY_Y: _answer(true)
+		KEY_N: _answer(false)
 		KEY_ENTER: _chat(true)
 		KEY_ESCAPE:
 			if win: close()
@@ -129,6 +131,22 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_F1: root.visible = not root.visible
 		KEY_F11: Settings.put("window", 0 if Settings.v.window else 1)
 		KEY_F12: DirAccess.make_dir_recursive_absolute("user://shots"); get_viewport().get_texture().get_image().save_png("user://shots/%d.png" % Time.get_unix_time_from_system()); toast("Picture saved")
+## Friends who asked to join through Discord, oldest first.
+var askers := []; var ask_card: Control
+func ask(who: Dictionary) -> void:
+	if askers.any(func(a): return a.id == who.id): return
+	askers.append(who); if askers.size() == 1: _ask()
+func _ask() -> void:
+	if ask_card: ask_card.queue_free(); ask_card = null
+	if askers.is_empty(): return
+	var who: Dictionary = askers[0]; ask_card = UI.Glass.new(14, 14, 0.7); var r := UI.h(12); ask_card.add_child(r); r.add_child(UI.label("%s wants to join" % who.name, 16, UI.BONE, "body", 500)); for q in [["Y  Let in", true], ["N  Not now", false]]: r.add_child(UI.button(q[0], _answer.bind(q[1]), q[1], 13))
+	_pin(ask_card, 0.5, 0.0, Vector2(-190, 128), Vector2(380, 56)); UI.appear(ask_card); Sfx.play("note")
+	get_tree().create_timer(30.0).timeout.connect(func(): if is_instance_valid(self) and askers and askers[0] == who: _answer(false))
+func _answer(yes: bool) -> void:
+	if askers.is_empty(): return
+	var who: Dictionary = askers.pop_front(); if Discord.it: Discord.it.answer(who.id, yes)
+	if yes: toast("Invitation sent to %s" % who.name, "good")
+	_ask()
 func _chat(on: bool) -> void: chat.visible = on; chat.text = ""; w.player.control = not on and win == null; if on: chat.grab_focus(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or win else Input.MOUSE_MODE_CAPTURED
 func toggle(t: String) -> void:
 	if win and tab == t: close()
@@ -170,7 +188,8 @@ func _rebuild(anim := false) -> void:
 		"stores": sz = Vector2(860, 600); _stores(c)
 		"deeds": _deeds(c)
 		"machine": sz = Vector2(620, 460); _machine(c)
-		"pause": sz = Vector2(420, 470); _pause(c)
+		"pause": sz = Vector2(420, 530); _pause(c)
+		"invite": sz = Vector2(620, 340); _invite(c)
 		"settings": sz = Vector2(980, 680); settings_page(c, self, func(): open("pause"))
 	e.scroller = scroller; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz); e.off = [e.win.offset_left, e.win.offset_top, e.win.offset_right, e.win.offset_bottom]
 	var same: bool = not anim and not cur.is_empty() and cur.slot == slot; if same and is_instance_valid(cur.scroller): e.y = cur.scroller.scroll_vertical
@@ -293,8 +312,17 @@ func _machine(c: Control) -> void:
 		v.add_child(g); if b.filter: v.add_child(UI.label(Data.ITEMS[b.filter].name, 14))
 	_scroll(c, v, Vector2(568, 250)); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [b.id]))); f.add_child(UI.gap()); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [b.id]); close())); c.add_child(f)
 func _pause(c: Control) -> void:
-	_head(c, "Paused" if not Net.online else "Menu"); for q in [["Return", close, true], ["Settings", func(): open("settings"), false], ["Deeds", func(): open("deeds"), false], ["Save now", func(): Net.save(); toast("Saved", "good"), false], ["Leave planet", func(): Net.stop(); Net.failed.emit(""), false], ["Quit to desktop", func(): Net.stop(); get_tree().quit(), false]]: var b := UI.button(q[0], q[1], q[2], 16); b.custom_minimum_size = Vector2(366, 44); c.add_child(b)
-	if Net.online and Net.sim: c.add_child(UI.wrap(UI.label("Hosting on UDP port %d. %s" % [Net.PORT, Net.upnp_status], 12, UI.DIM), 360))
+	_head(c, "Paused" if not Net.online else "Menu"); for q in [["Return", close, true], ["Invite friends", func(): open("invite"), false], ["Settings", func(): open("settings"), false], ["Deeds", func(): open("deeds"), false], ["Save now", func(): Net.save(); toast("Saved", "good"), false], ["Leave planet", func(): Net.stop(); Net.failed.emit(""), false], ["Quit to desktop", func(): Net.stop(); get_tree().quit(), false]]: var b := UI.button(q[0], q[1], q[2], 16); b.custom_minimum_size = Vector2(366, 44); c.add_child(b)
+
+func _invite(c: Control) -> void:
+	_head(c, "Invite friends")
+	if not Net.online: c.add_child(UI.wrap(UI.label("Anyone with the address can join.", 15, UI.DIM), 560)); c.add_child(UI.gap()); c.add_child(UI.button("Open to friends", func(): var e := Net.open_up(); if e != "": toast(e, "bad"); _rebuild(), true, 16)); return
+	var r := UI.h(14); r.custom_minimum_size.y = 44; var a := UI.label("", 22, UI.BONE, "body", 500); var h := UI.label("", 13, UI.DIM); r.add_child(a); r.add_child(UI.gap()); var b := UI.button("Copy", func(): DisplayServer.clipboard_set(a.text); toast("Address copied", "good"), true); r.add_child(b); c.add_child(r); c.add_child(UI.wrap(h, 560)); c.add_child(UI.line()); var dc := UI.label("", 15); c.add_child(UI.wrap(dc, 560))
+	live.append(func():
+		a.text = Net.party.at[0] if Net.party.at else ""; var out: bool = a.text != "" and not Invite.private(a.text.get_slice(":", 0)); b.disabled = a.text == ""
+		h.text = Net.upnp_status if Net.upnp_status != "" else ("" if out else ("Asking the router" if Net.finding() else "Works on your own network"))
+		dc.text = "" if Discord.app_id() == "" else ("In Discord, press the plus beside the message box and pick Industrial Messiah. Friends can also ask to join from your profile." if Discord.on() and Discord.it.can_invite() else ("Discord invites are off in the settings." if Settings.v.discord != Discord.INVITES else ("Start Discord to invite from there." if not Discord.on() else ""))))
+	live.back().call()
 
 func _map(c: Control) -> void:
 	_head(c, "The planet", UI.button("Charters", func(): market_tab = 3; open("market"))); if map_tex == null: map_tex = ImageTexture.create_from_image(Image.create_from_data(600, 600, false, Image.FORMAT_RGB8, w.terrain.nat.map_rgb(600)))
@@ -317,7 +345,7 @@ func settings_page(c: Control, host, back: Callable) -> void:
 	if set_tab < 3: var p := UI.h(14); c.add_child(p); p.add_child(UI.label("Preset", 14, UI.DIM)); p.add_child(UI.tabs(Settings.PRESETS + ["Custom"], Settings.preset if Settings.preset >= 0 else 5, _preset.bind(host)))
 	var v := UI.v(4)
 	for k in Settings.DEFS:
-		var d: Array = Settings.DEFS[k]; if d[1] != groups[set_tab]: continue
+		var d: Array = Settings.DEFS[k]; if d[1] != groups[set_tab] or k == "discord" and Discord.app_id() == "": continue
 		var row := UI.h(16); row.custom_minimum_size.y = 46; var t := UI.v(0); t.custom_minimum_size.x = 540; t.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_child(t); t.add_child(UI.label(d[0], 15)); var help: String = d[6]; if k == "rt" and not RT.supported(): help = "Not available: " + RT.why()
 		if help != "": t.add_child(UI.label(help, 12, UI.DIM))
 		row.add_child(UI.gap())

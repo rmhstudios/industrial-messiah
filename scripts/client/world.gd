@@ -13,7 +13,8 @@ func setup(d: Dictionary) -> void:
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
 	add_child(sky); add_child(tv); tv.setup(terrain, spice); add_child(figs); fx.w = self; add_child(fx); add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z) + PI; player.body_yaw = player.yaw; add_child(player); _scenery()
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); _pm = ShaderMaterial.new(); _pm.shader = load("res://shaders/post.gdshader"); post.material = _pm; post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(post)
-	hud = load("res://scripts/client/hud.gd").new(); hud.w = self; add_child(hud); rt = RayTracing.new(); rt.w = self; add_child(rt)
+	hud = load("res://scripts/client/hud.gd").new(); hud.w = self; add_child(hud); if Discord.it: Discord.it.asked.connect(hud.ask)
+	rt = RayTracing.new(); rt.w = self; add_child(rt)
 	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0, true)
 	sky.clock = st.clock; sky.update(); if DisplayServer.get_name() != "headless" or Probe.on: var q := Warm.new(); q.w = self; add_child(q)
 func _exit_tree() -> void:

@@ -1,6 +1,6 @@
 extends Node
 ## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
-## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE], --join IP, --name S, --shot NAME --out FILE, --trailer PART
+## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE], --join IP, --host x (open expedition for tests), --name S, --shot NAME --out FILE, --trailer PART
 
 var world: World; var menu; var args := {}
 
@@ -10,6 +10,7 @@ func _ready() -> void:
 		if u[i].begins_with("--"): var v := u[i + 1] if i + 1 < u.size() and not u[i + 1].begins_with("--") else ""; args[u[i].trim_prefix("--")] = v
 		i += 1
 	Net.message.connect(_on); Net.failed.connect(_failed)
+	if Discord.app_id() != "" and not args.has("server") and not args.has("shot") and not args.has("trailer"): var dc := Discord.new(); dc.main = self; add_child(dc)
 	if args.has("server"):
 		Net.dedicated = true; var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated")}; if args.has("load"): o.save = args.load
 		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); print("SERVER ", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed] if e == "" else e); if e != "": get_tree().quit(1)
@@ -22,6 +23,7 @@ func _ready() -> void:
 	if args.has("bot"): Settings.temp = true
 	if args.get("bot", "") == "opening": Net.host({seed = int(args.get("seed", "5")), crew = 0, name = "bot"}, false); return
 	if args.has("shot"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "shot"}, false); return
+	if args.has("host"): Net.my_name = args.get("name", "Host"); Net.host({seed = 5, crew = 1, name = "test"}, true, int(args.get("port", str(Net.PORT)))); return
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.join(args.join); return
 	_menu()
 	if args.has("menushot"): menu.go(args.menushot, false); for k in 14: await get_tree().process_frame
@@ -42,6 +44,8 @@ func _on(m: String, d: Variant) -> void:
 	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)
 	if film: film.w = world; world.director = film; world.add_child(film); film.start()
 	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
+## An invitation was accepted: leave what is running (it is saved) and go there.
+func follow(at: Array) -> void: Net.stop(); _failed("Joining"); Net.my_name = Settings.profile.name; Net.join_any(at)
 func _failed(t: String) -> void:
 	if world: world.queue_free(); world = null
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

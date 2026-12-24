@@ -39,6 +39,7 @@ const DEFS := {
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
 	sens = ["Mouse sensitivity", "Game", "range", 1.0, [0.1, 4.0, 0.01], [], ""],
 	invert = ["Invert look", "Game", "bool", false, [], [], ""],
+	discord = ["Discord", "Game", "opt", 2, ["Off", "Status", "Status and invites"], [], "An invite tells your friend this computer's address."],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	ui = ["Interface size", "Game", "range", 1.0, [0.7, 1.6, 0.01], [], ""],
 	stats = ["Show performance", "Game", "bool", false, [], [], ""],

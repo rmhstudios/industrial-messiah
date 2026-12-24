@@ -140,6 +140,11 @@ func test_old_save() -> void:
 	var a := Sim.new(3, 2); var d := a.to_save(); d.format = 1; d.crew = 1; var b := Sim.from_save(d)
 	ok(b.crew == 2 and is_equal_approx(b.reserve_total(), Data.RESERVE * 1.75), "a small crew from 0.1.0 keeps its planet")
 	ok(Sim.from_save(Sim.new(3, 1).to_save()).crew == 1, "a new group stays a group")
+func test_invite() -> void:
+	ok(Invite.read("1.2.3.4:24545;192.168.1.9:24545") == ["1.2.3.4:24545", "192.168.1.9:24545"], "both addresses"); ok(Invite.read("evil.example:80;1.2.3.4;1.2.3.400:5;1.2.3.4:0;1.2.3.4:99999;;x").is_empty(), "nothing else gets through")
+	ok(Invite.private("192.168.0.1") and Invite.private("172.20.1.1") and Invite.private("100.90.0.1") and not Invite.private("172.40.1.1") and not Invite.private("8.8.8.8"), "home addresses")
+	var q := PackedByteArray([0, 1, 0, 0, 0x21, 0x12, 0xA4, 0x42, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); var b := q.duplicate(); b[0] = 1; b[1] = 1; b.append_array(PackedByteArray([0x80, 0x22, 0, 3, 65, 66, 67, 0, 0, 0x20, 0, 8, 0, 1, 9, 9, 203 ^ 0x21, 0 ^ 0x12, 113 ^ 0xA4, 7 ^ 0x42]))
+	ok(Invite.read_stun(b, q) == "203.0.113.7", "address from the answer"); b[10] = 99; ok(Invite.read_stun(b, q) == "", "someone else's answer")
 func test_resolution() -> void:
 	var S = load("res://scripts/client/settings.gd"); ok(S.next_step(0, 10.0, 16.6) == 0, "fast enough stays"); var i: int = S.next_step(0, 30.0, 16.6); ok(i > 2 and 30.0 * S.cost(i) < 16.6, "one jump is enough: %d" % i)
 	ok(S.next_step(i, 30.0 * S.cost(i), 16.6) == i, "and it stays there"); ok(S.next_step(0, 400.0, 16.6) == S.STEPS.size() - 1, "lowest step at worst"); ok(S.next_step(3, 5.0, 16.6) == 2, "comes back one step at a time")

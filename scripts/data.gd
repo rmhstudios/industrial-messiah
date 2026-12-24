@@ -13,6 +13,7 @@ const TICK := 0.1
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
+const MAX_PLAYERS := 8
 const CREWS := [
 	{name = "Solo", players = 1, reserve = 1.0, cost = 1.0, raid = 1.0, fleet = 10},
 	{name = "Group", players = 4, reserve = 2.0, cost = 2.0, raid = 1.9, fleet = 26},

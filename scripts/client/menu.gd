@@ -35,7 +35,7 @@ func go(p: String, anim := true) -> void:
 			"settings": sz = Vector2(980, 680); hud_tools.settings_page(c, self, go.bind("home"))
 		g.custom_minimum_size = sz; g.anchor_left = 0.5; g.anchor_right = 0.5; g.anchor_top = 0.5; g.anchor_bottom = 0.5; g.offset_left = -sz.x / 2; g.offset_right = sz.x / 2; g.offset_top = -sz.y / 2; g.offset_bottom = sz.y / 2; root.add_child(g)
 	if anim: UI.appear(panel)
-func _crew(i: int) -> void: o.crew = i; o.open = i > 0; go("new", false)
+func _crew(i: int) -> void: o.crew = i; o.open = i > 0; o.upnp = i > 0; go("new", false)
 func _big(t: String, f: Callable, pri := false) -> Button:
 	var b := UI.button(t, f, pri, 17); b.custom_minimum_size = Vector2(280, 46); if not pri: b.add_theme_stylebox_override("normal", UI.box(Color(UI.INK, 0.42), 11))
 	return b

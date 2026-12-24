@@ -18,6 +18,10 @@ Settings="*res://scripts/client/settings.gd"
 Net="*res://scripts/net.gd"
 Sfx="*res://scripts/client/sfx.gd"
 
+[discord]
+
+application_id=""
+
 [display]
 
 window/size/viewport_width=1600

@@ -3,7 +3,7 @@ extends Node3D
 ## Sun, moons, haze and the day cycle. A hard sun, shadows filled by a cool sky, haze that only gathers with distance.
 
 var sun := DirectionalLight3D.new(); var we := WorldEnvironment.new(); var env := Environment.new(); var mat := ShaderMaterial.new(); var attr := CameraAttributesPractical.new()
-var clock := 0.35; var storm := 0.0; var _last := -1.0; var hz_c := Color.WHITE; var zn_c := Color.WHITE   ## sky colours, read by the ray tracer
+var dark := 0.0; var clock := 0.35; var storm := 0.0; var _last := -1.0; var hz_c := Color.WHITE; var zn_c := Color.WHITE   ## sky colours, read by the ray tracer
 
 func _ready() -> void:
 	mat.shader = load("res://shaders/sky.gdshader"); mat.set_shader_parameter("noise_t", Mats.tex("noise")); var s := Sky.new(); s.sky_material = mat; s.radiance_size = Sky.RADIANCE_SIZE_128; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -27,13 +27,14 @@ func sun_dir() -> Vector3:
 func update() -> void:
 	if absf(clock - _last) < 0.0002 and storm < 0.001: return
 	_last = clock; var d := sun_dir(); var h := d.y; var day := smoothstep(-0.06, 0.16, h); var dusk := (1.0 - smoothstep(0.05, 0.50, h)) * smoothstep(-0.20, 0.02, h); var night := 1.0 - smoothstep(-0.16, 0.05, h)
+	dark = clampf(1.0 - smoothstep(-0.08, 0.10, h) + storm * 0.7, 0.0, 1.0); RenderingServer.global_shader_parameter_set("dark", dark)
 	var hz := Color(0.80, 0.755, 0.685).lerp(Color(0.95, 0.56, 0.31), dusk).lerp(Color(0.13, 0.165, 0.245), night); var zn := Color(0.215, 0.335, 0.485).lerp(Color(0.235, 0.255, 0.37), dusk).lerp(Color(0.028, 0.042, 0.085), night)
 	hz = hz.lerp(Color(0.62, 0.40, 0.22) * (0.25 + 0.75 * day), storm * 0.8)
 	hz_c = hz; zn_c = zn
 	var sc := Color(1.0, 0.90, 0.76).lerp(Color(1.0, 0.56, 0.27), dusk); mat.set_shader_parameter("horizon", hz); mat.set_shader_parameter("zenith", zn); mat.set_shader_parameter("sun_tint", sc); mat.set_shader_parameter("sun_dir", d); mat.set_shader_parameter("night", night); mat.set_shader_parameter("dusk", dusk)
 	var L := d if h > -0.03 else Vector3(-0.45, 0.62, -0.64).normalized(); sun.look_at_from_position(Vector3.ZERO, -L, Vector3.UP if absf(L.y) < 0.98 else Vector3.RIGHT)
 	if h > -0.03: sun.light_color = sc; sun.light_energy = 3.1 * smoothstep(-0.03, 0.22, h) * (1.0 - storm * 0.82)
-	else: sun.light_color = Color(0.55, 0.68, 1.0); sun.light_energy = 0.85 * smoothstep(-0.03, -0.18, h) * (1.0 - storm * 0.7)
-	env.ambient_light_energy = lerpf(2.4, 0.62, day); env.background_energy_multiplier = lerpf(1.0, 1.25, day); env.tonemap_exposure = lerpf(1.6, 0.92, day)
+	else: sun.light_color = Color(0.55, 0.68, 1.0); sun.light_energy = 1.05 * smoothstep(-0.03, -0.18, h) * (1.0 - storm * 0.7)
+	env.ambient_light_energy = lerpf(3.1, 0.62, day); env.background_energy_multiplier = lerpf(1.0, 1.25, day); env.tonemap_exposure = lerpf(1.6, 0.92, day)
 	env.fog_light_color = hz; env.fog_light_energy = lerpf(1.0, 1.15, day); env.fog_density = lerpf(0.00062, 0.030, storm * storm); env.fog_height_density = 0.002 + storm * 0.05; env.volumetric_fog_density = 0.0005 + dusk * 0.0012 + storm * 0.03
 	RenderingServer.global_shader_parameter_set("storm", storm)

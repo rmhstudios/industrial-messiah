@@ -220,7 +220,8 @@ func net() -> bool:
 		if i == 5: await tap(KEY_SPACE)
 		if i % 3 == 0: p.attack(i % 2 == 0)
 		await wait(1.0)
-	key(KEY_W, false); await wait(4.0); var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify({id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext})); f.close(); await wait(3.0); return w.ents.people.size() >= 8
+	key(KEY_W, false); await wait(4.0); var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify({id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext})); f.close(); var all := w.ents.people.size() >= 8
+	await until(func(): return Array(DirAccess.get_files_at(out.get_base_dir())).filter(func(q): return q.ends_with(".json")).size() >= 8, 25.0); return all   # nobody leaves before the slowest has looked around
 
 ## Two clients. Bot1 walks a circle and drives, Bot2 watches it and times its own actions. See tests/feel.sh.
 func feel() -> bool:

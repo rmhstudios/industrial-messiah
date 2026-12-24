@@ -99,6 +99,43 @@ func test_worm() -> void:
 	t.spawn_worm(h.pos); run(t, 40); ok(h.hp == 600, "carryall saves it")
 	var r := sim(); var p := r.join(1, "A"); var w := r.spawn_worm(Data.erg_center(0)); w.state = "circle"; w.t = 0.0; w.pos = Data.erg_center(0); p.pos = r.terrain.at(w.pos); r.request(1, "mount", []); ok(p.worm == w.id, "ride"); var a := w.pos; run(r, 5); ok(w.pos.distance_to(a) > 25, "worm carries rider")
 
+func test_thirst() -> void:
+	var s := sim(); var p := s.join(1, "A"); var said := []; s.emit = func(m, d, _p = 0): if m == "toast": said.append(d[0])
+	var out := Data.erg_center(0); s.clock = 0.5; s.storm_t = 1e9; s.raid_t = 1e9; p.pos = s.terrain.at(out); p.shade = false; ok(not s.shaded(p.pos), "noon has no shade on open sand")
+	run(s, 10); ok(absf(p.water - 98.0) < 0.3, "standing in the sun: %.1f" % p.water); p.run = true; p.moving = true; run(s, 10); ok(absf(p.water - 95.0) < 0.4, "running costs more: %.1f" % p.water); p.run = false; p.moving = false
+	s.clock = 0.0; run(s, 2); var was := p.water; run(s, 10); ok(p.water == was, "nights are free"); s.clock = 0.5; run(s, 2); p.vehicle = 99; was = p.water; run(s, 5); ok(p.water == was, "so are vehicles"); p.vehicle = 0
+	p.water = 24.0; run(s, 1); ok(said.any(func(t): return t.contains("Too thirsty")), "says why you cannot run")
+	p.water = 0.0; run(s, 90); ok(p.dead == 0.0 and absf(p.hp - Data.WATER.weak_hp) < 0.01, "thirst weakens but never kills: %.1f" % p.hp); p.hp = 20.0; run(s, 5); ok(p.hp == 20.0, "no healing without water")
+	var t := s.fac.add("windtrap", Vector2i(floori(out.x * 0.5) + 2, floori(out.y * 0.5)), 0); ok(t != null, "wind trap stands"); s.fac.add("generator", Vector2i(20, -20), 0).inv = {fuel = 20}; run(s, 12); ok(p.water > 90.0, "a wind trap fills the suit: %.0f" % p.water)
+	p.pos = Vector3(4, 5, 0); p.water = 10.0; run(s, 8); ok(p.water == 100.0, "so does the hub"); p.water = 0.0; s.kill_player(p); run(s, 9); ok(p.water == 100.0, "and the clinic")
+	s.clock = 0.27; var low := 0; for i in 200: var a := i * 2.4; if s.shaded(s.terrain.at(Vector2.from_angle(a) * (150.0 + i * 3.0))): low += 1
+	ok(low > 10 and low < 190, "early sun leaves shade in some places: %d of 200" % low)
+	for i in 8: var q := sim(); var j := q.join(i + 1, "B"); ok(q.fac.at(Vector2i(floori(j.pos.x * 0.5), floori(j.pos.z * 0.5))) == null and j.pos.z > 13.0, "arrives in the open, spice side")
+
+## Ride at every rock on the map: the worm must keep going, whatever the rider looks at.
+func test_worm_ride() -> void:
+	var s := sim(); var ter := s.terrain; var worst := 0.0; var inside := 0; var spin := 0.0; var rides := 0
+	for k in 48:
+		var pos := Vector2.from_angle(k * 0.7) * (200.0 + k * 14.0); if ter.is_rock(pos.x, pos.y): continue
+		var yaw := k * 1.3; var want := yaw; var still := 0.0; rides += 1; var last := pos
+		for i in 60 * 30:
+			if i % 300 == 0: want = yaw + sin(k * 7.0 + i) * 2.5
+			var to := Sim.steer_worm(ter, pos, yaw, want, 1.0 / 60.0); spin = maxf(spin, absf(angle_difference(yaw, to.z)) * 60.0); pos = Vector2(to.x, to.y); yaw = to.z
+			if pos.length() < Data.PLATEAU_R + 6.0: break
+			if ter.is_rock(pos.x, pos.y): inside += 1
+			if i % 60 == 59: still = still + 1.0 if pos.distance_to(last) < 4.0 else 0.0; worst = maxf(worst, still); last = pos
+	ok(rides > 25, "%d rides" % rides); ok(worst < 2.0, "never stuck, worst %.0f s" % worst); ok(inside < 60, "%d frames inside rock" % inside); ok(spin < 3.0, "turns at %.1f rad/s at most" % spin)
+	var p := s.join(1, "A"); var w := s.spawn_worm(Data.erg_center(0)); w.state = "circle"; w.pos = Data.erg_center(0); p.pos = ter.at(w.pos); s.request(1, "mount", []); var said := []; s.emit = func(m, d, _q = 0): if m == "toast": said.append(d[0])
+	s.trust = true; s.storm_t = 1e9; w.t = Data.WORM_TIRE - 16.0; run(s, 3); ok(said.filter(func(t): return t.contains("tires")).size() == 1 and p.worm == w.id, "warns once before it dives"); run(s, 14); ok(p.worm == 0, "then dives")
+
+## A wound thumper on open sand must bring a worm, wherever the rocks are.
+func test_thumper() -> void:
+	var came := 0; var tried := 0
+	for i in 12:
+		var s := sim(); s.raid_t = 1e9; var at := Data.erg_center(i % 5) + Vector2.from_angle(i * 1.9) * 60.0; var b := s.fac.add("thumper", Vector2i(floori(at.x * 0.5), floori(at.y * 0.5)), 0); b.timer = 180.0; tried += 1
+		for k in 1800: s.tick(); if s.ents.values().any(func(e): return e.kind == "worm" and e.state in ["emerge", "circle"]): came += 1; break
+	ok(came == tried, "%d of %d thumpers brought a worm in 3 minutes" % [came, tried])
+
 func test_combat() -> void:
 	var s := sim(); var p := s.join(1, "A"); p.pos = Vector3(30, 5, 0); s.techs.erase("blade3"); s.techs.erase("blade2")
 	var e := s.spawn("enemy", Vector2(30, -2), "duelist"); e.maxhp = 85; e.hp = 85; e.cd = 99

@@ -150,7 +150,7 @@ func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
 			var on := Vector3(q.x, q.y, q.z); w.tv.scuff(on, 7.0, 0.20); if w.cam_pos().distance_to(on) < 80.0: w.tv.stamp(on, q.w, WR * 0.8, 3.0, 0.45, 0.25)
 	var under: bool = e.state == "approach"; e.dust.position = p + Vector3.UP * 0.5; e.dust.emitting = e.state in ["approach", "circle", "ride", "leave"]; e.wave = move_toward(e.get("wave", 0.0), 1.0 if under else 0.0, dt * (0.7 if under else 1.6)); if e.wave > 0.0 and _waves.size() < 4: _waves.append(Vector4(p.x, p.z, e.yaw, e.wave))
 	if stamping and under: w.tv.scuff(p, 9.0, 0.35)
-	var d: float = w.cam_pos().distance_to(p); if e.state != "leave" and d < 160.0: w.shake((1.0 - d / 160.0) * (0.5 if e.state != "emerge" else 1.6) * dt * 6.0)
+	var d: float = w.cam_pos().distance_to(p); if e.state != "leave" and d < 160.0: w.rumble((1.0 - d / 160.0) * (0.25 if e.id == w.player.worm else {emerge = 0.95, approach = 0.5}.get(e.state, 0.35)))
 
 ## The beak: wide open as it bursts out, shut when it comes down, breathing while it travels.
 func _jaws(e: Dictionary, dt: float) -> void:

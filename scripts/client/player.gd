@@ -241,6 +241,7 @@ func _physics(dt: float) -> void:
 	elif dodge_t > 0.0: a = Figures.DODGE
 	elif not grounded and (pos.y - f > 0.7 or launched or not (rmb and weapon == 1) and (vel.y > 2.0 or anim & 31 == Figures.FALL)): a = Figures.FALL   # from the push off until the feet touch down
 	elif rmb and weapon == 1 and build == "": a = Figures.BLOCK
+	elif lmb and weapon == 1 and build == "" and lmb_t > 0.20: a = Figures.WIND   # held for the slow blade: others see it coming
 	elif lmb and weapon != 1 and build == "" and not removing: weapon = 2; a = Figures.MINE; mining = true
 	elif held("kneel") or kneel_t > 0.0: a = Figures.KNEEL
 	elif do_t > 0.0: a = doing

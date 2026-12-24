@@ -337,6 +337,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	var at: Vector3 = p.pos; var an: int = p.anim & 31; var wp: int = p.anim >> 5; var hide: bool = p.vehicle != 0
 	if p.worm and view.has(p.worm): var e: Dictionary = view[p.worm]; at = seat(e); p.yaw = e.yaw; an = Figures.RIDE; wp = 0; p.spd = 0.0
 	if p.dead: an = Figures.DEAD
+	elif me and an == Figures.WIND and pl.inside(): an = Figures.IDLE   # through your own eyes the blade stays in the picture until it is swung
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.0, 0.0)
 	if me: w.figs.nat.eyes(p.fig, pl.inside() and pl._in > 0.5, pl.yaw, pl.pitch)
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))

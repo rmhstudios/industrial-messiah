@@ -521,3 +521,51 @@ func test_leviathan_yard() -> void:
 	var w := s.fac.add("wall", Vector2i(200, 200), 0); var hp := w.hp; var o := s.spawn("worm", w.center() + Vector2(11, 0), "old"); s._bite(o); ok(w.hp < hp, "an old worm breaks walls further out"); var n := NativeWorms.new(); n.setup(s.terrain.nat)
 	for i in 60: n.begin(); n.step(1, "circle", i / 60.0, Vector2(300, 300), 0.0, 2.0, i / 60.0, 1.0 / 60.0)
 	var r: Array = n.rings(); ok(absf(r[0].basis.x.length() / 1.75 - 2.0) < 0.1 and r[0].origin.distance_to(r[1].origin) > 9.0, "and is drawn twice the size")
+
+## Whatever people do one after the other, legs and body start from where they were, and come to rest on the ground.
+func test_people_moves() -> void:
+	# name: [seconds, wanted speed, action, tool] at a time, sharpest change of speed allowed for hips, knees, ankles and head in metres a second within one frame
+	var plans := {
+		leap = [2.4, func(t): return [7.2, 13 if t > 0.8 and t < 1.5 else 0, 0, 6.8 if t > 0.8 and t < 0.82 else 0.0], 13.0], jump = [2.2, func(t): return [0.0, 13 if t > 0.8 and t < 1.5 else 0, 0, 6.8 if t > 0.8 and t < 0.82 else 0.0], 11.0],
+		drop_dead = [2.2, func(t): return [7.2 if t < 0.8 else 0.0, 11 if t > 0.8 else 0, 1, 0.0], 9.0], fall_back = [2.2, func(t): return [0.0, 11 if t > 0.8 else 0, 1, 0.0], 9.0], get_up = [3.4, func(t): return [0.0, 11 if t > 0.4 and t < 2.0 else 0, 1, 0.0], 9.0], sift = [4.4, func(t): return [0.0, 8 if t > 0.4 and t < 3.2 else 0, 2, 0.0], 5.0], turn_back = [3.0, func(t): return [7.2 if t < 1.0 else -7.2, 0, 0, 0.0], 32.0]}
+	for k: String in plans:
+		for uneven in [false, true]:
+			var f := NativeFigures.new(); f.setup(1); var id := f.spawn(0, 1.0); var p := Vector3(5, 0, 5); var v := Vector3.ZERO; var yaw := 0.0; var t := 0.0; var i := 0; var last := []; var speed := []; var worst := 0.0; var where := ""; var deep := 0.0; var up := 0.0
+			while t < plans[k][0]:
+				var dt: float = [0.008, 0.028, 0.011, 0.017, 0.040, 0.009][i % 6] if uneven else 1.0 / 60.0; i += 1; var a: Array = plans[k][1].call(t); t += dt; var hv := lerpf(v.z, -a[0], 1.0 - exp(-dt * 11.0)); if a[1] == 11: hv = 0.0
+				v = Vector3(0, a[3] if a[3] > 0.0 else v.y - 19.0 * dt, hv); p += v * dt; if p.y < 0.0: p.y = 0.0; v.y = 0.0
+				yaw = lerp_angle(yaw, 0.0 if a[0] >= 0.0 else PI, 1.0 - exp(-dt * 20.0)); f.put(id, p, yaw, yaw, 0 if a[1] == 13 and p.y <= 0.0 else a[1], absf(hv), 0.0, a[2], 0.0, 0.0); f.update(dt, p, 100.0, [], 1)
+				var now := []; for j in [0, 7, 11, 14, 15, 2]: now.append(f.joint(id, j).origin)
+				if i > 12:
+					for j in 6: var u: Vector3 = (now[j] - last[j]) / dt; if (u - speed[j]).length() > worst: worst = (u - speed[j]).length(); where = "joint %d at %.2f s" % [[0, 7, 11, 14, 15, 2][j], t]
+				speed = range(6).map(func(j): return (now[j] - last[j]) / dt if last else Vector3.ZERO); last = now
+				if p.y <= 0.0: for j in [14, 15]: for s: Vector3 in [Vector3(0, -0.1, -0.13), Vector3(0, -0.1, 0.09)]: deep = minf(deep, (f.joint(id, j) * s).y)
+			for j in [14, 15]: up = maxf(up, (f.joint(id, j) * Vector3(0, -0.1, 0)).y)
+			ok(worst < plans[k][2] * (1.5 if uneven else 1.0), "%s%s: %s changes speed by %.1f m/s in one frame" % [k, " uneven" if uneven else "", where, worst]); ok(deep > -0.09, "%s: a foot %.2f m deep" % [k, -deep]); ok(up < 0.02 or a_dead(k) or v.length() > 1.0, "%s: ends %.2f m above the ground" % [k, up])
+func a_dead(k: String) -> bool: return k in ["drop_dead", "fall_back"]
+## Guard, slow blade and everything else at any frame rate, with leaps across the map and numbers that are not numbers: every joint stays a joint, near its body.
+func test_people_fuzz() -> void:
+	seed(4); var broken := ""; var far := 0.0
+	for n_ in 4:
+		var f := NativeFigures.new(); f.setup(1); var id := f.spawn(n_ % 3, 1.0); var p := Vector3.ZERO; var v := Vector3.ZERO; var yaw := 0.0; var pitch := 0.0; var act := 0; var left := 0.0; var tool := 1; var eyes := n_ % 2 == 0
+		for i in 1800:
+			var dt: float = [1.0 / 60, 1.0 / 144, 1.0 / 20, randf() * 0.1, 0.0004, 0.25][randi() % 6]; left -= dt; var nan := randf() < 0.002
+			if left <= 0.0: act = [6, 6, 10, 5, 4, 0, 6, 9, 7, 3, 13, 11, 8, 15, 16, 17, 18, 12, 14][randi() % 19]; left = randf() * (0.8 if act != 6 else 2.0) + 0.02; tool = 1 if act in [4, 5, 6, 10] else randi() % 6
+			if randf() < 0.01: eyes = not eyes
+			if randf() < 0.002 and not nan: p += Vector3(randf() * 9.0, randf(), 3)
+			v = v.lerp(Vector3(randf_range(-9, 9), randf_range(-3, 3) if act == 13 else 0.0, randf_range(-9, 9)), 0.1); p += v * minf(dt, 0.05); yaw = wrapf(yaw + randf_range(-1, 1) * (0.1 if randf() < 0.9 else 3.0), -PI, PI); pitch = clampf(pitch + randf_range(-0.2, 0.2), -1.45, 1.3)
+			f.eyes(id, eyes, yaw, pitch); f.put(id, p if not nan else Vector3(NAN, 0, 0), yaw if not nan else NAN, yaw + randf_range(-3, 3), act, v.length(), pitch, tool, 0.0, 0.0); f.update(dt, p, 100.0, [], 1)
+			for j in 16:
+				var x: Transform3D = f.joint(id, j)
+				if not x.is_finite() or j != 3 and absf(x.basis.determinant() - 1.0) > 0.02: broken = "joint %d in action %d, step %d of %d" % [j, act, i, n_]
+				elif not nan and j != 3: far = maxf(far, x.origin.distance_to(p + Vector3.UP))
+	ok(broken == "", "a pose fell apart: " + broken); ok(far < 2.0, "a joint is %.2f m from the body" % far)
+## A crowd told to do the same thing at the same moment does not move as one.
+func test_crowd() -> void:
+	var f := NativeFigures.new(); f.setup(12); var ids := []; for i in 12: ids.append(f.spawn(1, 1.0))
+	var z := 0.0; var down := {}; var spread := 0.0
+	for q in 300:
+		z -= 6.5 * minf(1.0, q / 15.0) / 60.0; for i in 12: f.put(ids[i], Vector3(i * 2.0, 0, z), 0.0, 0.0, 0, 6.5, 0.0, 1, 0.0, 0.0)
+		f.update(1.0 / 60, Vector3(12, 0, z), 200.0, [], 12); var a := f.landed(); for i in range(0, a.size(), 7): if q > 180: down[q] = down.get(q, 0) + 1
+		if q > 180: var lo := 9.0; var hi := -9.0; for i in ids: var s: float = f.joint(i, 14).origin.z - z; lo = minf(lo, s); hi = maxf(hi, s); spread = maxf(spread, hi - lo) if hi > lo else spread
+	ok(down.values().max() <= 6, "%d of 12 set a foot down in the same frame" % down.values().max()); ok(spread > 0.7, "legs are spread over the stride: %.2f m" % spread)

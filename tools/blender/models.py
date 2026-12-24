@@ -323,8 +323,27 @@ def broadback(M):
     bm.faces.new(R[0]); bm.faces.new(R[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); M._add(bm, 'dark', (0,0,0), (0,0,0), 0, smooth=False)
     for s in (-1, 1):
         for i, (a, b) in enumerate(zip(T, T[1:])):
-            clad(M, patch(s, a, b, (0, 1)), 'paint', big=4.2, thick=.16, gap=.09, rng=rng, busy=.20, bolts=False); clad(M, patch(s, a, b, (1, 2)), 'oxide' if i not in (0, 4) else 'paint', big=3.6, thick=.14, gap=.08, rng=rng, busy=.26, bolts=False)
+            clad(M, patch(s, a, b, (1, 2)), 'oxide' if i not in (0, 4) else 'paint', big=3.6, thick=.14, gap=.08, rng=rng, busy=.26, bolts=False)
             for k, m, r in ((0, 'hull', .20), (1, 'oxide', .15)): M.tube(m, [(s*a[1+2*k],a[0],a[2+2*k]+.05),(s*b[1+2*k],b[0],b[2+2*k]+.05)], r, 6)
+    # the slopes: four courses of armour, each tucked under the one above so that it throws a shadow, over ribs, with a pipe run and tie-downs
+    def slab(m, q, n, lift, t):   # q: four corners from the upper edge round, lift: how far each stands off
+        bm = bmesh.new(); lo = [bm.verts.new(p+n*l) for p, l in zip(q, lift)]; hi = [bm.verts.new(p+n*(l+t)) for p, l in zip(q, lift)]; bm.faces.new(hi); bm.faces.new(lo); [bm.faces.new((lo[k], lo[(k+1) % 4], hi[(k+1) % 4], hi[k])) for k in range(4)]; bmesh.ops.recalc_face_normals(bm, faces=bm.faces); M._add(bm, m, (0,0,0), (0,0,0), .03, smooth=False)
+    for s in (-1, 1):
+        S = lambda y, t: V((s*(at_y(y,1)+(at_y(y,3)-at_y(y,1))*t), y, at_y(y,2)+(at_y(y,4)-at_y(y,2))*t)); nrm = lambda y: ((S(y+.05,.5)-S(y-.05,.5)).cross(S(y,.6)-S(y,.4))*-s).normalized()
+        for c in range(4):
+            y = -28.0; k = 0
+            while y < 22.9:
+                L = rng.choice((1.9,2.8,3.4,4.6)); e = min(y+L, 23.3); e = next((q[0] for q in T[1:-1] if y+.4 < q[0] < e), e); m = (y+e)/2; n = nrm(m); z = rng.random(); t0, t1 = c*.25-.02*(c > 0), (c+1)*.25+.035+.03*(rng.random() < .3); g = .05; k += 1
+                if z > .07 and e-y > .5:
+                    dent = .05 if rng.random() < .15 else 0; slab('paint2' if z < .20 else ('oxide' if .20 < z < .235 else 'paint'), [S(y+g,t0),S(e-g,t0),S(e-g,min(t1,1.03)),S(y+g,min(t1,1.03))], n, [.05,.05+dent,.36-dent,.36], .13)
+                    if z > .80 and e-y > 1.7: [slab('dark', [S(m-.6,t0+.09+q*.028),S(m+.6,t0+.09+q*.028),S(m+.6,t0+.105+q*.028),S(m-.6,t0+.105+q*.028)], n, [.34]*4, .05) for q in range(4)]
+                    elif z > .66 and e-y > 1.7: slab('hull2', [S(m-.55,t0+.07),S(m+.55,t0+.07),S(m+.55,t0+.19),S(m-.55,t0+.19)], n, [.24,.24,.36,.36], .09); M.box('steel', S(m,t0+.13)+n*.42, (.34,.10,.10), bevel=0)
+                else: [M.tube('copper' if q else 'steel', [S(y,t0+.07+q*.07)+n*.16, S(e,t0+.07+q*.07)+n*.16], .09, 6) for q in range(3)]
+                if k % 3 == 0 and c in (1, 3): p = S(y,t1-.08)+n*.5; M.tube('steel', [p-V((0,.22,.12)), p-V((0,.2,0))+n*.16, p+V((0,.2,0))+n*.16, p+V((0,.22,-.12))], .05, 5)
+                y = e
+        for y in (-23.5,-19,-13.6,-9,-3.8,1.2,6,11.2,16.5): n = nrm(y+.1); slab('hull', [S(y-.22,-.02),S(y+.22,-.02),S(y+.22,1.03),S(y-.22,1.03)], n, [.30,.30,.52,.52], .30); [M.cyl('steel', S(y,t)+n*.80, .11, .10, rot=(0,s*50,0), seg=6, bevel=0) for t in (.12,.37,.62,.87)]
+        for t, q, m in ((.535,.20,'copper'),(.585,.11,'steel')): M.tube(m, [S(y,t)+nrm(y+.1)*.95 for y in (-22.5,-16,-9.1,-1,5.9,12,16)], q, 8)
+        for y in range(-20, 16, 5): M.box('hull2', S(y,.56)+nrm(y+.1)*.72, (.5,.24,.62), rot=(0,s*38,0), bevel=0, plain=True)
     # deck: six holds with ore showing through their gratings, coamings and hinged lids, and plating between them
     for j, y in enumerate((11.2, 2.4, -6.6)):
         for s in (-1, 1):
@@ -358,6 +377,9 @@ def broadback(M):
         for y in (-13.2,4.6):
             x = (at_y(y, 3)+at_y(y, 5))/2; z = at_y(y, 6); M.box('hull', (s*(x+.08),y,z+.15), (.34,1.5,2.4), taper=(.9,.9), bevel=.05, plain=True); M.box('dark', (s*(x+.25),y,z+.25), (.08,1.0,2.0), bevel=.02, plain=True); M.box('glow', (s*(x+.30),y,z+2.35), (.08,.4,.07), bevel=0)
             M.box('hull2', (s*(x+.7),y,z-.05), (1.4,2.4,.14), bevel=.02, plain=True); rail(M, [(s*(x+1.35),y-1.2,z+.09),(s*(x+1.35),y+1.2,z+.09)], 1.05, step=1.2); ladder(M, (s*(x+1.4),y,.7), (s*(x+1.4),y,z+.1), .5, side=(0,1,0))
+    for s in (-1, 1):
+        for k in range(13): y = -21.5+k*3.1; M.box('paint2' if k % 4 else 'hull2', (s*(at_y(y,1)-.55),y,deck(0,y)-.05), (.5,.9+.5*(k % 3),.42), taper=(.8,.9), bevel=.03, plain=True)
+    M.box('hull2', (-5.2,-18.5,deck(0,-18.5)+.02), (3.4,9.8,.10), rot=(math.degrees(math.atan2(deck(0,-15)-deck(0,-22),7)),0,0), bevel=0, plain=True)
     # tower on the starboard quarter: two offset storeys, a slit of windows, a mast
     X, Y = 5.2, -15.2; z = deck(0, Y); M.box('paint', (X,Y,z-.2), (5.2,7.4,1.9), taper=(.90,.90), bevel=.10); M.box('hull', (X,Y+.4,z+1.65), (4.2,5.6,.35), bevel=.05, plain=True); M.box('paint', (X-.2,Y+.6,z+1.95), (3.7,4.8,1.45), taper=(.86,.84), shift=(0,-.15), bevel=.08, plain=True)
     for k in range(6): M.box('glow' if k != 4 else 'glass', (X-1.75+k*.62,Y+2.86,z+2.45), (.46,.05,.48), rot=(12,0,0), bevel=0); M.box('glow' if k not in (0, 3) else 'glass', (X-2.0,Y-1.0+k*.62,z+2.45), (.05,.46,.48), rot=(0,9,0), bevel=0)
@@ -372,8 +394,15 @@ def broadback(M):
     M.poly('paint', [(-9.6,0),(9.6,0),(7.9,3.0),(-7.9,3.0)], .5, (0,23.2,4.6), (-9,0,0), .08); clad(M, Quad((-9.0,23.5,5.14),(9.0,23.5,5.14),(7.6,25.9,4.76),(-7.6,25.9,4.76)), 'oxide', big=3.0, thick=.10, gap=.08, rng=rng, busy=.12, bolts=False); [M.box('steel', (-7.2+k*.96,26.1,3.95), (.40,.8,.24), rot=(-24,0,0), taper=(.6,.5), bevel=0) for k in range(16)]
     for k in range(6): M.box('glow' if k != 2 else 'glass', (-3.3+k*1.32,23.72,5.42), (.7,.14,.20), rot=(-9,0,0), bevel=0)
     for s in (-1, 1):
-        J = [(9.2,21.0),(10.6,20.6),(14.2,29.2),(13.7,30.2),(12.9,29.9),(8.0,23.6)]; M.poly('hull', [(s*a, b) for a, b in J], .8, (0,0,.35), (0,0,0), .08); M.poly('paint', [(s*a, b) for a, b in ((9.4,21.2),(10.5,21.0),(13.7,28.7),(13.3,29.5),(12.8,29.2),(8.5,23.6))], 1.7, (0,0,1.05), (0,0,0), .10); M.tube('oxide', [(s*8.6,23.6,2.85),(s*13.0,29.3,2.85),(s*13.7,28.8,2.85),(s*10.5,21.0,2.85)], .13, 6)
-        for k in range(6): t = k/5; M.box('steel', (s*(8.2+4.9*t),23.9+6.0*t,.15), (.42,1.3,.50), taper=(.5,.4), rot=(-14,0,-s*39), bevel=0)
+        # a mouldboard hollow like a plough, ribbed behind, with a cutting edge in worn pieces
+        A, B = V((s*8.3,23.3,0)), V((s*13.3,29.8,0)); D = (B-A).normalized(); N = V((D.y*s,-D.x*s,0)); L = (B-A).length; W = [(.0,-.05),(.34,.55),(.50,1.15),(.44,1.8),(.14,2.45),(-.18,2.85)]; at = lambda u, k, o=0: A+D*u+N*(W[k][0]+o)+V((0,0,W[k][1]))
+        for k in range(5):
+            for q in range(4): u0, u1 = L*q/4+.03, L*(q+1)/4-.03; slab('steel' if k < 2 else ('oxide' if k == 4 else ('paint2' if (q+k) % 3 == 0 else 'paint')), [at(u0,k+1),at(u1,k+1),at(u1,k),at(u0,k)], N, [0,0,0,0], .16)
+        for q in range(6): u = .25+(L-.5)*q/5; M.poly('hull', [(.18,0),(1.75,0),(1.65,.7),(1.0,2.0),(.72,2.8),(.05,2.8),(.34,2.4),(.62,1.8),(.68,1.15),(.54,.55)], .20, A+D*(u-.1), (90,0,math.degrees(math.atan2(N.y,N.x))), .03)
+        for z, o, w in ((.35,1.35,.26),(1.45,1.05,.20),(2.6,.55,.24)): M.tube('hull2', [A+N*(o+.1)+V((0,0,z)), B+N*(o+.1)+V((0,0,z))], w, 8)
+        for q in range(8): u = L*(q+.5)/8; M.box('steel', A+D*u-N*.10+V((0,0,-.32+.05*(q*5 % 3))), (.95,.24,.62), taper=(.94,.35), rot=(0,0,math.degrees(math.atan2(D.y,D.x))), bevel=0); [M.cyl('dark', A+D*(u+w)+N*-.02+V((0,0,.18)), .07, .10, rot=(90,0,math.degrees(math.atan2(D.y,D.x))), seg=6, bevel=0) for w in (-.28,.28)]
+        for q in range(3): p = B-D*.1; M.box('steel', p+D*.45+V((0,0,-.2+q*.55)), (1.1,.34,.42), taper=(.4,.5), rot=(0,-14,math.degrees(math.atan2(D.y,D.x))), bevel=0)   # tip teeth
+        M.box('hull2', (s*9.0,21.6,.9), (1.7,3.6,1.5), taper=(.8,.8), bevel=.10, plain=True); M.tube('copper', [(s*9.2,20.6,4.0),(s*10.2,22.6,3.7),(s*10.7,25.0,2.9)], .07, 6)
         ram(M, (s*9.3,19.6,4.4), (s*11.7,25.6,2.9), .24); ram(M, (s*8.3,20.4,4.6), (s*10.1,25.2,2.95), .18); lamp(M, (s*8.4,25.0,5.4), .26); lamp(M, (s*13.2,28.6,3.2), .18); M.lathe('steel', (s*8.0,24.6,1.9), [(1.25,0),(1.3,.05),(1.3,.3),(.7,.42),(.05,.44)], 18, rot=(0,s*90,0))
     M.box('dark', (0,21.6,1.4), (15.0,2.0,3.4), bevel=.08, plain=True)
     # track units: frame, wheels and covers. The plates themselves run round in the game, see EntView

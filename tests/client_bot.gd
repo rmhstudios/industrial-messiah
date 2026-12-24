@@ -144,7 +144,7 @@ func haul(n: float) -> void:
 	while s.stats.get("unloaded", 0.0) < goal and p.vehicle:
 		var c := Data.erg_center(0); await steer(c + Vector2(-22, -30), 12.0); if not p.dig: mouse(true); mouse(false)
 		var a := 0.0; var e := t + 160.0
-		while t < e and w.ents.view[p.vehicle].hopper < w.hud._harv().cap * 0.97: a += 0.9; await steer(c + Vector2.from_angle(a) * 34.0, 8.0)
+		while t < e and w.ents.view[p.vehicle].hopper < w.hud._harv(w.ents.view[p.vehicle]).cap * 0.97: a += 0.9; await steer(c + Vector2.from_angle(a) * 34.0, 8.0)
 		if p.dig: mouse(true); mouse(false)
 		await steer(pad, 4.0); await until(func(): return not w.ents.view.has(p.vehicle) or w.ents.view[p.vehicle].hopper < 1.0, 30.0)
 func _do_pad(_g: Array) -> void:

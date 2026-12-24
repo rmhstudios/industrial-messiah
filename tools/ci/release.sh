@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Packs the three exported builds in dist/ and puts them on the Releases page. Run by CI, see .github/workflows/build.yml.
-# A tag gets its own release. main replaces the pre-release "latest". DRY=1 only packs.
+# main publishes v<Data.VERSION> if it does not exist yet, and always replaces the pre-release "latest". A pushed tag v1.2.3
+# works too.
 set -euo pipefail
 cd "$(dirname "$0")/../.."; mkdir -p out; O=$PWD/out
 (cd dist/IndustrialMessiah-windows && zip -qr "$O/IndustrialMessiah-windows.zip" .)
@@ -15,13 +16,15 @@ cat > notes.md <<'N'
 
 Needs a graphics card with Vulkan 1.2, or Metal on a Mac. Everyone in a multiplayer game needs the same version.
 N
-ls -la out; [ -z "${DRY:-}" ] || exit 0
+ls -la out
 R="--repo $GITHUB_REPOSITORY"
-if [[ $GITHUB_REF == refs/tags/* ]]; then
-	if gh release view "$GITHUB_REF_NAME" $R > /dev/null 2>&1; then gh release upload "$GITHUB_REF_NAME" out/* --clobber $R
-	else gh release create "$GITHUB_REF_NAME" out/* $R --title "Industrial Messiah ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag; fi
-else
-	printf '\nBuilt from `main` at %s.\n' "$GITHUB_SHA" >> notes.md
-	gh release delete latest --cleanup-tag --yes $R 2> /dev/null || true
-	gh release create latest out/* $R --prerelease --target "$GITHUB_SHA" --title "Latest build from main" --notes-file notes.md
-fi
+version() { # NAME: a permanent release. A second run for the same tag replaces its files
+	if gh release view "$1" $R > /dev/null 2>&1; then gh release upload "$1" out/* --clobber $R
+	else gh release create "$1" out/* $R --latest --target "$GITHUB_SHA" --title "Industrial Messiah ${1#v}" --notes-file notes.md; fi
+}
+if [[ $GITHUB_REF == refs/tags/* ]]; then version "$GITHUB_REF_NAME"; exit; fi
+V=v$(sed -n 's/^const VERSION := "\(.*\)".*/\1/p' scripts/data.gd); [ "$V" != v ]
+gh release view "$V" $R > /dev/null 2>&1 || version "$V"   # published once, later pushes leave it alone
+printf '\nBuilt from `main` at %s.\n' "$GITHUB_SHA" >> notes.md
+gh release delete latest --cleanup-tag --yes $R 2> /dev/null || true
+gh release create latest out/* $R --prerelease --target "$GITHUB_SHA" --title "Latest build from main" --notes-file notes.md

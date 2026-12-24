@@ -160,8 +160,8 @@ jobs:
     strategy: { matrix: { include: [{ dir: macos, os: macos-latest }] } }
     steps: *smoke
 
-  # Every playable build goes to the Releases page. A tag v1.2.3 makes a permanent release. A push to main replaces the
-  # pre-release "latest". Pull requests only leave artifacts on their own run.
+  # Every playable build goes to the Releases page. A push to main publishes the version in scripts/data.gd if it is
+  # new, and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')

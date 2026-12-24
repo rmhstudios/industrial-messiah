@@ -42,7 +42,7 @@ Look at a screenshot after any visual change. Do not judge a shader or model fro
 7. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 6 calls for one.
 8. **Original names only.** Common desert words are fine. Do not add names, logos or quotes from the books or films.
 9. **Record every outside asset** in `docs/ASSETS.md`. CC0 or OFL only.
-10. Bump `Data.VERSION` when the network messages or save layout change.
+10. Bump `Data.VERSION` when the network messages or save layout change. The next merge to `main` then publishes that version under Releases.
 
 ## Traps that have bitten us
 

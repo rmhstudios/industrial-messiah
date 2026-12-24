@@ -18,7 +18,7 @@ func go(p: String, anim := true) -> void:
 	if p == "home":
 		panel = Control.new(); panel.set_anchors_preset(Control.PRESET_FULL_RECT); panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(panel); c.anchor_left = 0.5; c.anchor_right = 0.5; c.anchor_top = 0.16; c.offset_left = -600; c.offset_right = 600; panel.add_child(c)
 		var a := UI.label("INDUSTRIAL", 34, UI.BONE, "title", 300, 34); var b := UI.label("MESSIAH", 118, UI.BONE, "title", 200, 58); for l in [a, b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(l)
-		var sq := Control.new(); sq.custom_minimum_size.y = 74; c.add_child(sq); var s := UI.label("Whoever sells all the spice is the one they were waiting for.", 17, UI.BONE, "body", 300); hud_tools._shadow(s); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(s); var sp := Control.new(); sp.custom_minimum_size.y = 22; c.add_child(sp); var bs := UI.v(10); bs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; c.add_child(bs); var saves := Net.list_saves()
+		var sq := Control.new(); sq.custom_minimum_size.y = 74; c.add_child(sq); var s := UI.label("Whoever sells all the spice is the one they were waiting for.", 17, UI.INK, "body", 500); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(s); var sp := Control.new(); sp.custom_minimum_size.y = 22; c.add_child(sp); var bs := UI.v(10); bs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; c.add_child(bs); var saves := Net.list_saves()
 		if saves.size() > 0: bs.add_child(_big("Continue", func(): _host({save = saves[0][0]}), true))
 		for q in [["New expedition", "new"], ["Load", "load"], ["Join a crew", "join"], ["Settings", "settings"]]: if q[1] != "load" or saves.size() > 1: bs.add_child(_big(q[0], go.bind(q[1]), saves.is_empty() and q[1] == "new"))
 		bs.add_child(_big("Quit", func(): get_tree().quit()))
@@ -35,7 +35,9 @@ func go(p: String, anim := true) -> void:
 			"settings": sz = Vector2(980, 680); hud_tools.settings_page(c, self, go.bind("home"))
 		g.custom_minimum_size = sz; g.anchor_left = 0.5; g.anchor_right = 0.5; g.anchor_top = 0.5; g.anchor_bottom = 0.5; g.offset_left = -sz.x / 2; g.offset_right = sz.x / 2; g.offset_top = -sz.y / 2; g.offset_bottom = sz.y / 2; root.add_child(g)
 	if anim: UI.appear(panel)
-func _big(t: String, f: Callable, pri := false) -> Button: var b := UI.button(t, f, pri, 17); b.custom_minimum_size = Vector2(280, 46); return b
+func _big(t: String, f: Callable, pri := false) -> Button:
+	var b := UI.button(t, f, pri, 17); b.custom_minimum_size = Vector2(280, 46); if not pri: b.add_theme_stylebox_override("normal", UI.box(Color(UI.INK, 0.42), 11))
+	return b
 func _top(c: Control, t: String) -> void: var r := UI.h(12); r.add_child(UI.title(t, 24)); r.add_child(UI.gap()); r.add_child(UI.button("Back", go.bind("home"))); c.add_child(r)
 func _row(t: String, x: Control) -> Control: var r := UI.h(16); r.custom_minimum_size.y = 40; r.add_child(UI.label(t, 15)); r.add_child(UI.gap()); r.add_child(x); return r
 func _host(q: Dictionary) -> void: Net.my_name = Settings.profile.name; Settings.save(); note.text = "Descending"; await get_tree().process_frame; await get_tree().process_frame; var e := Net.host(q, o.open, Net.PORT, o.upnp); if e != "": notice(e)

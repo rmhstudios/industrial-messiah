@@ -15,12 +15,12 @@ func act(a: String, d := []) -> void:
 	match a:
 		"build": _put(q, d[0], d[1], d[2])
 		"line": for t in d[1]: _put(q, d[0], t[0], t[1])
-		"remove": if b and b.type != "hub" and w.fac.held(b) == "": _spend(q, b.def.cost, 0.0, -1); w.gone(b.id, false)
+		"remove": if b and b.type != "hub" and w.fac.held(b) == "": _spend(q, Factory.worth(b), 0.0, -1); w.gone(b.id, false)
 		"rotate": if b and b.type != "hub": w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
 		"recipe": if b: w.fac.set_recipe(b, d[1]); _changed(b, q)
 		"filter": if b: w.fac.set_filter(b, d[1]); _changed(b, q)
 		"sell":
-			var n := mini(d[1], w.st.storage.get(d[0], 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost)
+			var n := mini(d[1], w.st.storage.get(d[0], 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(w.st.ext, w.st.reserve))
 			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], Data.ITEMS[d[0]].value) * deep * (1.0 - exp(-n / deep)))
 		"buy": var c: float = Data.ITEMS[d[0]].value * Data.BUY_MARKUP * d[1]; if w.st.credits >= c and w.st.storage.get(d[0], 0) + d[1] <= w.st.cap: _spend(q, {d[0]: -d[1]}, c)
 		"deposit":

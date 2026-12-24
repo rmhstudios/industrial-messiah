@@ -71,6 +71,7 @@ func _make(a: Array) -> Dictionary:
 		"thopter": e.node = Mats.node("thopter"); add_child(e.node); e.dust = w.fx.emitter("soft", 50, w.fx.proc(1.8, 1.4, Vector2(3, 8), Vector3(0, 0.1, 0), 88.0, Vector3(2, 0.1, 2), Vector3.ZERO, 2.4), 1.8); add_child(e.dust); e.dust.emitting = false
 		"worm":
 			e.node = Mats.node("worm_head"); add_child(e.node); e.dust = w.fx.emitter("soft", 130, w.fx.proc(4.5, 4.2, Vector2(1.5, 6), Vector3.UP, 70.0, Vector3(5, 0.4, 5), Vector3(0.7, -0.5, 0.4), 2.4), 4.5); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
+		"wreck": _wreck(e)
 		"enemy", "guard": e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), 1.18 if e.sub == "champion" else 1.0); if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
 func _bubble(c: Color) -> MeshInstance3D:
@@ -84,7 +85,7 @@ func _harvester(e: Dictionary) -> void:
 	for x in [-1.8, 1.8]: var l := SpotLight3D.new(); l.position = Vector3(x, 3.1, -4.2); l.rotation_degrees = Vector3(-12, 0, 0); l.spot_range = 45.0; l.spot_angle = 34.0; l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 0.0; l.spot_attenuation = 1.2; l.distance_fade_enabled = true; l.distance_fade_begin = 180.0; e.node.add_child(l); e.lamps.append(l)
 func _drop(e: Dictionary) -> void:
 	ride.forget(e.id); worms.forget(e.id)
-	for k in ["node", "dust", "shield", "lift"]: if e.get(k): e[k].queue_free()
+	for k in ["node", "dust", "shield", "lift", "rope"]: if e.get(k): e[k].queue_free()
 	if e.fig >= 0: w.figs.nat.release(e.fig)
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
 	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if sub == "champion" else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
@@ -104,6 +105,7 @@ func update(dt: float) -> void:
 		match e.kind:
 			"harvester":
 				_up_harvester(e, dt, night, stamping); var d: float = cam.distance_to(e.node.position); var s := (0.9 if e.flag else (0.35 if e.spd > 1.0 else 0.0)) * (1.0 - d / 60.0); if s > rum.w: rum = Vector4(e.node.position.x, e.node.position.y, e.node.position.z, s)
+			"wreck": _up_wreck(e, dt)
 			"thopter": _up_thopter(e, dt)
 			"worm": _up_worm(e, dt, stamping)
 			_: _up_fighter(e, dt, stamping)
@@ -132,6 +134,29 @@ func _up_harvester(e: Dictionary, dt: float, night: float, stamping: bool) -> vo
 			for s in [-1, 1]: w.tv.stamp(at + r * s * 2.75 + f * 2.2, e.yaw, 0.52, 0.36, 0.16, 0.07); w.tv.stamp(at + r * s * 2.75 - f * 3.0, e.yaw, 0.52, 0.16, 0.10, 0.02)
 			if e.flag: w.tv.stamp(at + f * 4.6, e.yaw, 2.7, 0.8, 0.34, 0.16)
 		w.tv.scuff(at, 4.0, 0.10)
+
+## Smoke that rises as a column, seen from afar: thick from the first metre, and nothing slows it down.
+func _column() -> ParticleProcessMaterial:
+	var p: ParticleProcessMaterial = w.fx.proc(16.0, 1.7, Vector2(4.2, 5.2), Vector3(0.05, 1, 0.02), 2.5, Vector3(0.5, 0.1, 0.5), Vector3(0.16, -0.05, 0.07), 3.8); p.damping_min = 0.0; p.damping_max = 0.0; p.lifetime_randomness = 0.15
+	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0.0)); g.set_color(1, Color(1, 1, 1, 0.0)); g.add_point(0.02, Color(1, 1, 1, 1.0)); g.add_point(0.35, Color(1, 1, 1, 0.8)); g.add_point(0.7, Color(1, 1, 1, 0.35)); p.color_ramp.gradient = g
+	var c := Curve.new(); c.add_point(Vector2(0, 0.34)); c.add_point(Vector2(0.4, 0.62)); c.add_point(Vector2(1, 1.0)); p.scale_curve.curve = c; return p
+const LOST := {hull = "husk", house = "husk", copper = "rust", glow = "dark", glass = "dark"}   ## what years in the sand did to a harvester: no light, bare plates
+## A lost harvester lies tilted in the sand and smokes. On the cable it stands up and is dragged.
+func _wreck(e: Dictionary) -> void:
+	e.node = Mats.node("harvester"); add_child(e.node); e.up = 0.0; e.odo = 0.0; for m in e.node.get_children(): for i in m.mesh.get_surface_count(): var n: String = LOST.get(Mats.kind(m.mesh.surface_get_material(i)), ""); if n: m.set_surface_override_material(i, Mats.slot(n))
+	e.dust = w.fx.emitter("smoke", 170, _column(), 16.0); e.dust.preprocess = 16.0; e.dust.visibility_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 120, 120)); add_child(e.dust)
+	e.rope = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.07; c.bottom_radius = 0.07; c.height = 1.0; c.radial_segments = 5; c.rings = 1; e.rope.mesh = c; e.rope.material_override = Mats.slot("rubber"); e.rope.visible = false; add_child(e.rope)
+func _up_wreck(e: Dictionary, dt: float) -> void:
+	var by: Dictionary = view.get(int(e.hopper), {}); var on := not by.is_empty(); if on: var q := Sim.trail(e.pos, e.yaw, by.pos, dt); e.pos = q[0]; e.yaw = q[1]
+	e.up = move_toward(e.up, 1.0 if on else 0.0, dt * 0.6); var k: float = smoothstep(0.0, 1.0, e.up); var at: Vector3 = w.terrain.at(e.pos)
+	var sat: Transform3D = ride.sit(e.id, e.pos, e.yaw, dt); e.node.transform = Transform3D(sat.basis * Basis.from_euler(Vector3(0.16, 0.0, 0.24) * (1.0 - k)), sat.origin + Vector3.DOWN * lerpf(1.5, 0.35, k)); e.dust.position = at + Vector3.UP * lerpf(3.2, 5.0, k); e.dust.emitting = true
+	e.rope.visible = on; if not on: return
+	var a: Vector3 = by.node.position + by.node.basis.orthonormalized() * Vector3(0, 1.4, 5.2); var b: Vector3 = e.node.position + e.node.basis.orthonormalized() * Vector3(0, 1.4, -4.6); var d := b - a; if d.length() < 0.3: return
+	var y := d.normalized(); var x := y.cross(Vector3.UP).normalized(); e.rope.transform = Transform3D(Basis(x, d, x.cross(y)), (a + b) * 0.5)
+	e.odo += e.spd * dt; if e.odo > 0.7: e.odo = 0.0; var r := Vector3(cos(e.yaw), 0, -sin(e.yaw)); w.tv.scuff(at, 5.0, 0.16); if w.cam_pos().distance_to(at) < 90.0: for s in [-1, 1]: w.tv.stamp(at + r * s * 2.6, e.yaw, 0.7, 0.9, 0.24, 0.12)
+	if e.spd > 1.0 and not w.terrain.is_rock(e.pos.x, e.pos.y) and randf() < dt * 5.0: w.fx.burst("land", at)
+## Whether this harvester has a wreck on its cable.
+func pulls(id: int) -> bool: return view.values().any(func(e): return e.kind == "wreck" and int(e.hopper) == id)
 
 func _up_thopter(e: Dictionary, dt: float) -> void:
 	var g := ground(e.pos); var y := maxf(g + 0.05, e.x if e.driver else g + 0.05); var was: float = e.get("yy", y); e.yy = lerpf(was, y, 1.0 - exp(-dt * 9.0)); e.node.position = Vector3(e.pos.x, e.yy, e.pos.y); var up: bool = e.driver != 0; var high: float = e.yy - g; var mine: bool = e.id == w.player.vehicle

@@ -14,7 +14,7 @@ const SLOTS := {
 	armour = ["metal", Color("3a3833"), 0.34, 0.8, 0.8, 0.55, 0.44, 0.30, 0.0], armour2 = ["metal", Color("232220"), 0.34, 0.8, 0.8, 0.55, 0.42, 0.34, 0.0], film = ["metal", Color("1d1814"), 0.5, 0.0, 0.0, 0.0, 0.22, 0.0, 0.0], quilt = ["cloth", Color("4c4a47"), 2.4, 0.9, 1.1, 0.0, 0.9, 0.5, 0.0],
 	house = ["cloth", Color("a8521a"), 0.8, 0.7, 0.6, 0.0, 0.85, 0.35, 0.0], wing = ["metal", Color("a39a8c"), 0.6, 0.4, 0.4, 0.35, 0.45, 0.25, 0.0], duck = ["leather", Color("e5b21c"), 0.5, 0.2, 0.2, 0.0, 0.4, 0.15, 0.0], brick = ["concrete", Color("b08d62"), 0.4, 1.0, 1.4, 0.0, 0.95, 0.5, 0.2],
 	white = ["metal", Color("c7bdac"), 0.5, 0.5, 0.6, 0.1, 0.6, 0.2, 0.0], water = ["metal", Color("2f6f9a"), 0.5, 0.2, 0.2, 0.0, 0.1, 0.0, 0.0],
-	rust = ["rust", Color("6a4330"), 0.45, 1.0, 1.3, 0.35, 0.78, 0.5, 0.0],
+	husk = ["rust", Color("6b5a4b"), 0.32, 1.1, 1.3, 0.12, 0.88, 0.95, 1.35], rust = ["rust", Color("6a4330"), 0.45, 1.0, 1.3, 0.35, 0.78, 0.5, 0.0],
 	glow = ["metal", Color("1a0d06"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], glowblue = ["metal", Color("060d1a"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0],
 }
 ## How edges look where they are rubbed: bare metal, pale concrete, faded cloth.
@@ -25,7 +25,7 @@ const WEAR := {
 	horn = [["wear", 0.45], ["wear_tint", Color("8a7458")], ["wear_metal", 0.0], ["wear_rough", 0.7]], worm = [["wear", 0.2], ["wear_tint", Color("8f7355")], ["wear_metal", 0.0], ["wear_rough", 0.8]], rock = [["wear", 0.45], ["wear_tint", Color("b08a66")], ["wear_metal", 0.0], ["wear_rough", 0.95]],
 	skin = [["wear", 0.0]], glow = [["wear", 0.0]], glowblue = [["wear", 0.0]], glass = [["wear", 0.08], ["wear_tint", Color("6b7070")], ["wear_metal", 0.0], ["wear_rough", 0.3]],
 }
-const SAME := {rust = "copper", armour2 = "armour", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", water = "skin", spice = "skin"}
+const SAME := {armour2 = "armour", husk = "concrete", rust = "copper", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", water = "skin", spice = "skin"}
 const ANIM := {"belt1/body": 6, "belt2/body": 6, "belt3/body": 6, "sorter/body": 6, "tunnel/body": 6, "corner_l/body": 7, "corner_r/body": 8, "derrick/drill": 1, "miner/drill": 1, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "thumper/ram": 3, "hub/dish": 5, "repair/arm": 5, "turret/head": 5, "harpoon/head": 5}
 static var _tex := {}; static var _mat := {}; static var _model := {}
 static var joints: ImageTexture; static var capes: ImageTexture
@@ -33,6 +33,9 @@ static var joints: ImageTexture; static var capes: ImageTexture
 static func tex(n: String) -> Texture2D:
 	if not _tex.has(n): _tex[n] = load("res://assets/textures/%s.png" % n)
 	return _tex[n]
+static func kind(m: Material) -> String:   ## the name `slot` made it by
+	for k in _mat: if _mat[k] == m: return String(k).get_slice("/", 0)
+	return ""
 static func slot(n: String, anim := 0, figure := false) -> ShaderMaterial:
 	var key := "%s/%d/%s" % [n, anim, figure]
 	if _mat.has(key): return _mat[key]

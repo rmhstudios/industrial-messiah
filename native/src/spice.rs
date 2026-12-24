@@ -1,4 +1,4 @@
-//! The finite resource. One f32 per 8 m cell; all cells together are the planet's reserve.
+//! Spice in the sand. One f32 per 8 m cell. What is taken grows back, never beyond what the cell held at the start.
 use crate::noise::Noise;
 use crate::terrain::NativeTerrain;
 use godot::prelude::*;
@@ -77,14 +77,21 @@ impl NativeSpice {
     #[func] fn erg_total(&self, e: i64) -> f64 { self.total[e as usize] }
     #[func] fn left_all(&self) -> PackedFloat32Array { PackedFloat32Array::from(self.left.iter().map(|v| v.max(0.0) as f32).collect::<Vec<_>>()) }
     #[func] fn take(&mut self, p: Vector2, want: f32, radius: f32) -> f32 { self.take_at(p.x, p.y, want, radius) }
+    /// The wind brings spice back: `part` of what every cell held at the start. Cells are only sent out when their tint changes.
     #[func]
-    fn sweep(&mut self, e: i64) { for k in 0..self.amt.len() { if self.erg[k] as i64 == e + 1 && self.amt[k] > 0.0 { let a = self.amt[k]; self.sub(k, a); } } self.left[e as usize] = 0.0; }
+    fn grow(&mut self, part: f32) {
+        for k in 0..self.amt.len() {
+            let full = self.first[k]; let old = self.amt[k]; if old >= full { continue; }
+            let was = self.tint(k); let new = (old + full * part).min(full); self.amt[k] = new; self.left[self.erg[k] as usize - 1] += (new - old) as f64;
+            if !self.mark[k] && self.tint(k) != was { self.mark[k] = true; self.dirty.push(k as i32); }
+        }
+    }
     /// Best nearby cell for an automatic harvester: close, rich, and not where another one is heading.
     #[func]
     fn seek(&self, p: Vector2, avoid: PackedVector2Array) -> i64 {
         let dens = self.reserve as f32 * 0.00002; let mut best = (-1i64, f32::MAX);
         for k in 0..self.amt.len() {
-            let a = self.amt[k]; if a <= 0.0 || !self.claims[self.erg[k] as usize - 1] { continue; }
+            let a = self.amt[k]; if a <= self.first[k] * 0.06 || !self.claims[self.erg[k] as usize - 1] { continue; } // freshly dug sand is left to recover
             let q = center(k as i32); let s = ((q.0 - p.x).powi(2) + (q.1 - p.y).powi(2)).sqrt() * (1.0 + dens / (a + 0.1)); if s >= best.1 { continue; }
             if avoid.as_slice().iter().any(|v| (v.x - q.0).powi(2) + (v.y - q.1).powi(2) < 400.0) { continue; }
             best = (k as i64, s);

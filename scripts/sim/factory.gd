@@ -171,6 +171,32 @@ func level_for(type: String, pos: Vector2i, rot: int) -> float:
 	return snappedf(hi + 0.2, 0.05)
 ## Why this cannot be taken down yet, or "".
 func held(b: B) -> String: return "Take down what stands on it first" if b.kind == "shell" and b.def.layer == 0 and (at(b.pos) or piece(b.pos, 1) or edges(b.pos).any(func(e): return e != null)) else ""
+static func part(cost: Dictionary, f: float) -> Dictionary:
+	var r := {}; for k in cost: r[k] = ceili(cost[k] * f)
+	return r
+## What taking it down gives back: its price, less what mending it would cost.
+static func worth(b: B) -> Dictionary:
+	var r: Dictionary = b.def.cost.duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
+	var less := part(r, Data.MEND * hurt); for k in r: r[k] -= less[k]
+	return r
+static func _stand(at: Vector3, out: Vector3, k := Vector3.ONE) -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)).scaled_local(k), at)
+## Stonework that a room gets for free at this tile: [model, where]. See BuildView.
+func stonework(p: Vector2i) -> Array:
+	var r := []; var here := piece(p, 1) != null; var v := Vector3(p.x * 2.0, 0, p.y * 2.0)
+	for s in 2:   # the walls on two sides of this tile
+		var w := piece(p, 2 + s); var step := Vector2i(1 - s, s); if w == null or here == (piece(p - step, 1) != null): continue
+		var out := Vector3(step.x, 0, step.y) * (-1.0 if here else 1.0); var at := v + Vector3(s, 0, 1 - s) + Vector3.UP * w.level
+		r.append(["crest", _stand(at, out)]); if w.type != "door" and at(p - step if here else p) == null: r.append(["talus", _stand(at, out)])
+	var q := []; var mid := Vector2.ZERO   # the corner of this tile
+	for d in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]: if piece(p + d, 1): q.append(d); mid += Vector2(d) + Vector2(0.5, 0.5)
+	var side := [piece(p, 2), piece(p + Vector2i(0, -1), 2), piece(p, 3), piece(p + Vector2i(-1, 0), 3)]; var o := Vector3(-signf(mid.x), 0, -signf(mid.y))
+	if q.size() == 1:
+		var a: B = side[0 if q[0].y == 0 else 1]; var b: B = side[2 if q[0].x == 0 else 3]
+		if a and b and at(p + Vector2i(-1 - q[0].x, -1 - q[0].y)) == null: r.append(["bastion", _stand(v + o * 0.36 + Vector3.UP * a.level, Vector3.BACK)])
+	elif q.size() == 2 and mid.length() > 0.5:   # a straight wall, held where another one meets it from inside
+		var run := [side[0], side[1]] if mid.y == 0.0 else [side[2], side[3]]; var joint: B = (side[2] if mid.x > 0.0 else side[3]) if mid.y == 0.0 else (side[0] if mid.y > 0.0 else side[1])
+		if joint and run.all(func(w): return w != null and w.type != "door"): r.append(["bastion", _stand(v + o * 0.30 + Vector3.UP * joint.level, Vector3.BACK, Vector3(0.80, 0.93, 0.80))])
+	return r
 ## What a room still costs there, less the pieces it shares with its neighbours.
 func kit_cost(pos: Vector2i, rot: int) -> Dictionary:
 	var cost := {}

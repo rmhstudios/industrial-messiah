@@ -166,9 +166,9 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"explode": fx.burst("blast", p); fx.burst("smoke", p); fx.flash(p + Vector3.UP, Color(1, 0.55, 0.2), 14.0, 28.0, 0.35); Sfx.play("explode", p); shake(0.5)
 		"chip": fx.sparks(p + Vector3.UP * 0.4, 6); Sfx.play("chip", p)
 		"wormsign": Sfx.play("wormsign", p, 1.0)
-		"emerge": fx.burst("worm", p); fx.burst("worm", p + Vector3(6, 0, 3)); Sfx.play("worm_roar", p, 1.2); shake(1.0 - clampf(cam_pos().distance_to(p) / 300.0, 0.0, 1.0)); tv.scuff(p, 26.0, 1.0); tv.stamp(p, 0.0, 9.0, 9.0, 0.6, 0.4)
+		"emerge": Sfx.play("worm_roar", p, 1.2); tv.scuff(p, 26.0, 1.0)   # dust and shaking come with the breach, the bite and the fall, see EntView._up_worm
 		"worm_death": fx.burst("worm", p); Sfx.play("worm_roar", p, 1.0)
-		"eaten": fx.burst("worm", p); fx.burst("smoke", p); Sfx.play("explode", p); shake(0.8)
+		"eaten": fx.burst("smoke", p); fx.burst("blast", p); Sfx.play("explode", p); shake(0.5)
 		"carryall": Sfx.play("thopter", p, 1.0)
 		"landed": fx.burst("blast", p); for i in 6: fx.burst("land", p + Vector3(cos(i * 1.05) * 9.0, 0.2, sin(i * 1.05) * 9.0)); shake(0.6 * (1.0 - clampf(cam_pos().distance_to(p) / 150.0, 0.0, 1.0))); Sfx.play("land", p); tv.scuff(p, 24.0, 0.6)
 		"horn": Sfx.play("horn")

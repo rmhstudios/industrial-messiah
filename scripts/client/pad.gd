@@ -11,10 +11,10 @@ const FOOT := {ls = "walk", a = "jump", b = "roll", x = "use", y = "swap", lb = 
 const SEAT := {x = "use", lb = "build", up = "closer", down = "farther", right = "shield", start = "pause"}
 static var MAP := {
 	foot = FOOT, place = _with(FOOT, {a = "hit", b = "done", x = "turn", y = "turn_back", lt = "done"}), remove = _with(FOOT, {a = "hit", b = "remove", y = "", lt = "done"}),
-	drive = _with(SEAT, {a = "dig", y = "auto", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), ride = SEAT,
-	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", x = "yes", b = "no", y = "bare", rb = "picture", lb = "plant"}}
+	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), ride = SEAT,
+	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "picture", lb = "plant", lt = "lifter"}}
 ## The same actions on the keyboard, as short as a hint needs them.
-const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", climb = "SPACE", descend = "CTRL", plant = "H", walk = "W A S D", run = "SHIFT", jump = "SPACE"}
+const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", climb = "SPACE", descend = "CTRL", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE"}
 const WORDS := {xbox = {a = "A", b = "B", x = "X", y = "Y", lb = "LB", rb = "RB", lt = "LT", rt = "RT", back = "View", start = "Menu", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}, sony = {a = "Cross", b = "Circle", x = "Square", y = "Triangle", lb = "L1", rb = "R1", lt = "L2", rt = "R2", back = "Create", start = "Options", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}}
 const SIDES := {up = Vector2.UP, down = Vector2.DOWN, left = Vector2.LEFT, right = Vector2.RIGHT}
 
@@ -193,6 +193,8 @@ func _go(s: String) -> void:
 			var gap := (maxf(b.position.y - a.end.y, a.position.y - b.end.y) if d.y != 0.0 else maxf(b.position.x - a.end.x, a.position.x - b.end.x)); var side := maxf(0.0, maxf(b.position.x - a.end.x, a.position.x - b.end.x) if d.y != 0.0 else maxf(b.position.y - a.end.y, a.position.y - b.end.y))
 			if gap < -6.0 or d.x != 0.0 and side > 0.0: continue
 			var cost := maxf(gap, 0.0) * 2.0 + side + absf(v.x if d.y != 0.0 else v.y) * 0.25; if cost < best: best = cost; near = c
+		if not near and not seen and pass_ == 0:   # nothing to pick on this part of the page: back to the closest thing in the list, not out to the close button
+			for c: Control in _targets(sc): var far := absf(c.get_global_rect().get_center().y - sc.get_global_rect().get_center().y) + absf(c.get_global_rect().get_center().x - a.get_center().x) * 0.25; if far < best: best = far; near = c
 		if near: break
 	if near: _focus(near); Sfx.play("click", null, 0.3)
 	elif d.y != 0.0: _roll(d * 90.0)

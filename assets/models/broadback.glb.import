@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bwbhrgb2yanxm"
-path="res://.godot/imported/carryall.glb-18e924cca76b22b8defaac28f65abfed.scn"
+uid="uid://cgmcr5kf7ih8l"
+path="res://.godot/imported/broadback.glb-4cb08df100aadb1ea6b6e59060fc305c.scn"
 
 [deps]
 
-source_file="res://assets/models/carryall.glb"
-dest_files=["res://.godot/imported/carryall.glb-18e924cca76b22b8defaac28f65abfed.scn"]
+source_file="res://assets/models/broadback.glb"
+dest_files=["res://.godot/imported/broadback.glb-4cb08df100aadb1ea6b6e59060fc305c.scn"]
 
 [params]
 

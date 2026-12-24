@@ -32,13 +32,15 @@ func _frame() -> void:
 	var c := w.cam_pos(); var key := [w.builds.changes, Vector3i(c / 24.0)]; var names = null; _cells = {}; if key != _key: _key = key; names = _statics(c)
 	var dyn: Array = []
 	for e in w.ents.view.values():
-		if e.get("node"): _node(dyn, e.node.name if fx.first.has(String(e.kind)) else {harvester = "harvester", thopter = "thopter", worm = "worm_head"}[e.kind], e.node)
-		if e.get("lift"): _node(dyn, "carryall", e.lift)
+		if e.get("node"): _node(dyn, e.sub if Data.GIANTS.has(e.sub) else (e.node.name if fx.first.has(String(e.kind)) else {harvester = "harvester", thopter = "thopter", worm = "worm_head"}[e.kind]), e.node)
+		if e.get("lift"): _node(dyn, e.lift.kind, e.lift.body)
 		if not e.get("node") and e.pos.distance_to(Vector2(c.x, c.z)) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, e.yaw).scaled(Vector3.ONE * (1.18 if e.sub == "champion" else 1.0)), Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y), e.pos.y))])
 	for x: Transform3D in w.ents.worms.rings(): if x.origin.distance_to(c) < 500.0: for p in Mats.model("worm_seg"): dyn.append(["worm_seg/" + p.name, x * p.xf])
 	for p in w.ents.people.values(): if p.has("at") and p.at.distance_to(c) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, p.yaw), p.at)])
 	var cm := get_viewport().get_camera_3d(); fx.near_far = Vector2(cm.near, cm.far); fx.submit(_cells, names, dyn, w.sky)
 func _node(out: Array, model: String, n: Node3D) -> void:
+	if model in Lifter.KIT: for k: Node3D in n.get_children(): out.append([model + "/" + String(k.get_meta("part", k.name)), k.global_transform]) # arms and fans are copies
+	if model in Lifter.KIT: return
 	for p in Mats.model(model): var k: Node3D = n.get_node_or_null(NodePath(p.name)); if k: out.append([model + "/" + p.name, k.global_transform])
 ## Scenery goes over in cells of 64 m, the same ones BuildView draws. Only cells that changed are sent again.
 func _statics(c: Vector3) -> Array:

@@ -2,6 +2,16 @@ class_name Stage
 extends RefCounted
 ## Builds showcase situations directly in the simulation. Used by screenshots, the trailer and benchmarks.
 
+## Both giants and an old worm go through everything they can be, for tests/net.sh.
+static func parade(at: Node, s: Sim) -> void:
+	var l := []; for k in Data.GIANTS: var e := s.spawn("harvester", Data.erg_center(0) + Vector2(60.0 * l.size(), 0), k); e.maxhp = 1e9; e.hp = 1e9; l.append(e)
+	var o := s.spawn("worm", Data.erg_center(0) + Vector2(0, 200), "old"); o.maxhp = 1e9; o.hp = 1e9; l.append(o); var n := [0]; var t := Timer.new(); t.wait_time = 0.4; at.add_child(t); t.start()
+	t.timeout.connect(func():
+		n[0] += 1
+		for e: Sim.Ent in l:
+			if not s.ents.has(e.id): s.ents[e.id] = e
+			var w: Array = ["approach", "emerge", "circle", "leave"] if e.kind == "worm" else ["idle", "seek", "go", "dig", "home", "unload"]; e.state = w[n[0] % w.size()]; if e.kind == "worm": e.t = 0.0; continue
+			var k: int = n[0] % 4; e.lift = 0.6 if k == 1 else 0.0; e.from = e.pos; e.to = e.pos; e.span = 20.0; e.call = 9.0 if k == 2 else 0.0; e.queue = 5.0 if k == 3 else 0.0; e.dig = k == 0; e.auto = n[0] % 3 == 0; e.hopper = n[0] * 10.0; e.quiet = 1e9)
 static func rich(s: Sim, level := 9, hub := true) -> void:
 	if hub and s.fac.home() == null: s.old_hub()
 	for t in Data.TECHS: s.techs[t] = true

@@ -1,6 +1,6 @@
 # Industrial Messiah
 
-A desert automation sandbox for 1 to 8 players. Sift spice by hand, then drive a harvester, then build the factory that does it for you. Feed the sandworms or fight them. Hold off four great houses. Sell every last grain on the planet, and become the one they were waiting for.
+A desert automation sandbox for 1 to 8 players. Sift spice by hand, then drive a harvester, then build the factory that does it for you. Feed the sandworms or fight them. Hold off four great houses. The desert fills up again behind you, so the factory can grow for as long as you like. Become the one they were waiting for.
 
 ![A harvester at work](media/harvester.jpg)
 
@@ -29,7 +29,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Right mouse | guard. Late guards parry | E | use, enter, leave |
 | Alt | roll | F | autopilot, in a harvester |
 | 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
-| H | plant a drumstake | | |
+| H | plant a drumstake | L | call the airlifter for a giant harvester |
 
 **You start with nothing but a shack in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and silos for stores, a mast to trade, a bunk to wake in. Rubble can be mended for half the price.
 
@@ -52,11 +52,11 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | LB (L1) | build menu | build menu | build menu | build menu |
 | RB (R1) | sandwalk. With the left stick pressed: kneel | sandwalk | | |
 | D-pad up, down | camera closer, farther. Closest is first person | same | same | same |
-| D-pad left, right | dismantle, shield | dismantle, shield | shield | shield |
+| D-pad left, right | dismantle, shield | dismantle, shield | airlifter (giants), shield | shield |
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. On a worm, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, X and B to answer someone who wants to join, Y to hide the interface, RB for a picture.
+While dismantling, RT or A takes a building away and B ends it. On a worm, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the airlifter.
 
 | In windows | |
 |---|---|
@@ -73,7 +73,7 @@ A on a text field opens letters to type with. If the controller comes loose whil
 
 *New expedition*, switch on *Let others join*. People on your network see you under *Join a crew*. Over the internet, forward UDP 24545 or switch on UPnP and share your address.
 
-In a running expedition, *Invite friends* in the pause menu shows the address. With Discord open, friends can join from your status.
+In a running expedition, *Invite friends* in the pause menu shows the address.
 
 For an always-on world:
 

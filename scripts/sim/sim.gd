@@ -67,6 +67,9 @@ func deposit(item: String, n: int) -> int:
 	var take := mini(n, int(_cap - storage.get(item, 0))); if take <= 0: return 0
 	storage[item] = storage.get(item, 0) + take
 	_obj("feed_hub", take if item == "plate" else 0); return take
+## Gives back what the crew already owned. It never vanishes because the stores are full: they hold it above the limit until it is used.
+func refund(items: Dictionary) -> void:
+	for k in items: if items[k] > 0: storage[k] = storage.get(k, 0) + items[k]
 var _cap := Data.BARE_CAP
 ## The headquarters that worlds from before 0.3 were given. Showcases and tests of large factories stand around it.
 func old_hub() -> void: fac.add("hub", Vector2i(-3, -3), 0); _count_buildings()
@@ -172,7 +175,7 @@ func _arrival(peer: int) -> Vector3:
 	return terrain.at(q) + Vector3.UP
 func leave(peer: int) -> void:
 	var p: P = players.get(peer); if not p: return
-	_exit(p); for k in p.pack: deposit(k, p.pack[k])
+	_exit(p); refund(p.pack)
 	toast(p.name + " left the crew"); players.erase(peer)
 
 func welcome() -> Dictionary:
@@ -197,8 +200,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			var b: Factory.B = fac.all.get(a[0])
 			if b and fac.held(b) != "": toast(fac.held(b), "bad", peer); return
 			if b and b.type != "hub":
-				for k in b.def.cost: deposit(k, b.def.cost[k])
-				for d in [b.inv, b.out]: for k in d: deposit(k, d[k])
+				refund(Factory.worth(b)); refund(b.inv); refund(b.out)
 				_kill_building(b, false)
 		"recipe":
 			var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "port" and a[1] is String and int(a[1]) in Data.PORT_KEEP: fac.set_recipe(b, str(int(a[1]))); _upd(b, p); return
@@ -324,7 +326,7 @@ func _kill_building(b: Factory.B, violent := true) -> void:
 	if violent:
 		stats.lost = stats.get("lost", 0) + 1; if not raid.is_empty(): raid.lost = raid.get("lost", 0) + 1
 		if b.type == "worm_pen": _rogue(b.center())
-	if b.kind == "shell" and b.def.layer == 2: for r in fac.falling(): _kill_building(r, violent); if not violent: for k in r.def.cost: deposit(k, r.def.cost[k])
+	if b.kind == "shell" and b.def.layer == 2: for r in fac.falling(): _kill_building(r, violent); if not violent: refund(Factory.worth(r))
 
 # ---------------------------------------------------------------- mending
 var ruins: Array = []              ## what raiders and worms broke: [type, tile, rot, recipe, filter, centre]
@@ -356,8 +358,7 @@ func _mend(p: P) -> void:
 	var bill := []; for k in spent: if spent[k] > 0: bill.append("%d %s" % [spent[k], Data.ITEMS[k].name.to_lower()])
 	toast(", ".join(t) + (" for " + ", ".join(bill) if bill else ""), "good", p.peer)
 func _part(cost: Dictionary, f: float) -> Dictionary:
-	var r := {}; for k in cost: r[k] = ceili(cost[k] * f)
-	return r
+	return Factory.part(cost, f)
 func hurt_building(b: Factory.B, n: float) -> void:
 	if b.def.get("safe", false): return
 	b.hp -= n

@@ -142,6 +142,14 @@ func test_thirst() -> void:
 	for i in 8: var q := sim(); var j := q.join(i + 1, "B"); ok(q.fac.at(Vector2i(floori(j.pos.x * 0.5), floori(j.pos.z * 0.5))) == null and j.pos.z > 13.0, "arrives in the open, spice side")
 
 ## Ride at every rock on the map: the worm must keep going, whatever the rider looks at.
+func test_refund() -> void:
+	var s := Sim.new(5); var p := s.join(1, "A"); s.fac.add("shack", Vector2i(-2, -2), 0); s._count_buildings(); s.storage = {plate = 400}
+	s.request(1, "build", ["mast", Vector2i(-6, 2), 0]); var m: Factory.B = s.fac.at(Vector2i(-6, 2)); s.storage.plate = 400; s.request(1, "remove", [m.id])
+	ok(s.storage.plate == 415, "taking down with full stores loses nothing, got %d" % s.storage.plate)
+	ok(s.deposit("plate", 5) == 0, "stores above their limit take nothing new")
+	p.pack = {raw_spice = 30}; s.storage.raw_spice = 400; s.leave(1); ok(s.storage.raw_spice == 430, "leaving with full stores loses no pack")
+	s.join(1, "A"); s.storage = {plate = 100}; var b := s.fac.add("mast", Vector2i(-6, 2), 0); b.hp = b.maxhp * 0.2; var back := Factory.worth(b); s.request(1, "remove", [b.id])
+	ok(back.plate < 15 and back.plate > 0 and s.storage.plate == 100 + back.plate, "tearing down a broken one is no free repair, got %d" % back.plate)
 func test_worm_ride() -> void:
 	var s := sim(); var ter := s.terrain; var worst := 0.0; var inside := 0; var spin := 0.0; var rides := 0
 	for k in 48:

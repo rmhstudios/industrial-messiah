@@ -165,6 +165,14 @@ func level_for(type: String, pos: Vector2i, rot: int) -> float:
 	return snappedf(hi + 0.2, 0.05)
 ## Why this cannot be taken down yet, or "".
 func held(b: B) -> String: return "Take down what stands on it first" if b.kind == "shell" and b.def.layer == 0 and (at(b.pos) or piece(b.pos, 1) or edges(b.pos).any(func(e): return e != null)) else ""
+static func part(cost: Dictionary, f: float) -> Dictionary:
+	var r := {}; for k in cost: r[k] = ceili(cost[k] * f)
+	return r
+## What taking it down gives back: its price, less what mending it would cost.
+static func worth(b: B) -> Dictionary:
+	var r: Dictionary = b.def.cost.duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
+	var less := part(r, Data.MEND * hurt); for k in r: r[k] -= less[k]
+	return r
 ## What a room still costs there, less the pieces it shares with its neighbours.
 func kit_cost(pos: Vector2i, rot: int) -> Dictionary:
 	var cost := {}

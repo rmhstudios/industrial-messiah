@@ -273,7 +273,13 @@ func pilot() -> bool:
 	ok = step("over the giant", await fly_to(g.pos, 14.0, 9.0)) and ok; ok = step("prompt: %s" % w.hud._lift_hint(v).get_slice("     ", 3), "hook" in w.hud._lift_hint(v)) and ok
 	await tap(KEY_E); ok = step("hooks on", await until(func(): return g.lift > 0.0 and v.dock >= 1.0, 8.0)) and ok; await wait(0.5); var field: Vector2 = SpiceField.center(s.spice.seek(g.pos, [])); var most := 0.0
 	var gv := _big(); var hang := func() -> float: return gv.node.position.distance_to(v.node.position - v.node.basis.orthonormalized().y * Data.AIRLIFTER.high)
+	var claws := func() -> float:   # how far the worst of the four is from where it bites
+		var h: Dictionary = Lifter.HOLD[big]; var far := 0.0
+		for i in 2: for side in [-1.0, 1.0]: var at: Vector2 = h.back if i else h.front; far = maxf(far, (gv.node.global_transform * (Vector3((at.x + 1.7) * side, at.y + 1.7, h.z[i]) * float(h.size))).distance_to(v.node.body.get_node("claw%s%d" % ["L" if side < 0.0 else "R", i]).global_position))
+		return far
+	ok = step("the claws hold on: %.2f m off" % claws.call(), claws.call() < 1.0) and ok
 	var t0 := t; ok = step("over the spice %.0f m away" % field.distance_to(g.pos), await fly_to(field, 25.0, 8.0, 120.0)) and ok; most = hang.call(); ok = step("%.0f s in the air; the hull hangs %.2f m off its hooks, host and client %.1f m apart" % [t - t0, most, g.pos.distance_to(p.vpos)], most < 0.1 and g.pos.distance_to(p.vpos) < 1.5) and ok
+	ok = step("and still do in the air: %.2f m off" % claws.call(), claws.call() < 1.0) and ok
 	await tap(KEY_E); await wait(0.3); ok = step("too high to let go", int(e.hopper) == g.id) and ok
 	ok = step("comes down", await fly_to(p.vpos, 0.0, 9.0, 40.0)) and ok; var top: float = v.node.position.y; await tap(KEY_E); ok = step("set down on spice", await until(func(): return e.hopper == 0.0 and g.lift == 0.0, 3.0) and s.spice.amount_at(g.pos) > 0.0) and ok; await wait(0.3); ok = step("without a jump: %.1f m" % absf(v.node.position.y - top), absf(v.node.position.y - top) < 2.5) and ok
 	var nest := s._perch(e); var back := await fly_to(nest, 0.0, 6.0, 120.0); ok = step("flies home empty, %.1f m off, %.1f m up, %.1f m/s, %.0f m from the shack" % [p.vpos.distance_to(nest), p.vy - w.terrain.height(p.vpos.x, p.vpos.y), p.vspd, nest.distance_to(s.home())], back) and ok; await tap(KEY_E); await wait(0.6); ok = step("gets out", p.vehicle == 0 and not p.dead and e.driver == 0) and ok

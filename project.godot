@@ -69,6 +69,10 @@ sand_color={
 "type": "color",
 "value": Color(0.50, 0.352, 0.232, 1)
 }
+haze={
+"type": "color",
+"value": Color(0.8, 0.755, 0.685, 1)
+}
 storm={
 "type": "float",
 "value": 0.0

@@ -5,10 +5,11 @@
 | Models, icons | `tools/blender/` in this repository | same as the project |
 | Sound and music | `tools/audio/synth.py`, synthesized from nothing | same as the project |
 | `tools/art/scans/` | Packed by `tools/art/pack_textures.py` from [Poly Haven](https://polyhaven.com): concrete_wall_003, blue_metal_plate, rusty_metal_02, rock_face_03, cliff_side, brown_leather, sandstone_cracks, sand_01 | CC0 |
-| `assets/textures/` | Built from those scans by `tools/art/textures.py`, which adds everything finer than a scan pixel. `noise` and `cloth` are generated from nothing | CC0 |
+| `assets/textures/` | Built from those scans by `tools/art/textures.py`, which adds everything finer than a scan pixel. `noise`, `cloth`, `ripple` and `pan` are generated from nothing | CC0 |
 | `assets/fonts/Inter.ttf` | [rsms/inter](https://github.com/rsms/inter) | SIL OFL 1.1, text beside the file |
 | `assets/fonts/Jost.ttf` | [Google Fonts](https://fonts.google.com/specimen/Jost) | SIL OFL 1.1, text beside the file |
 | `assets/fonts/Symbols.ttf` | four signs (◎ ✦ ✕ →) cut from [DejaVu Sans](https://dejavu-fonts.github.io) and renamed | Bitstream Vera licence, text beside the file |
+| Body and face proportions of people | base mesh of [MakeHuman](http://www.makehumancommunity.org), brought in by `tools/blender/human_import.py`, shaped and dressed in `people.py` | CC0 |
 | Shrine monkey | Blender's built-in Suzanne mesh | free to use |
 
 The setting is inspired by desert science fiction in general and by the look of recent films. Houses, characters and texts are original. *Lissan al-Gaib* is used at the project owner's request. If this is ever sold, have someone qualified check that title and the marketing against existing trademarks.

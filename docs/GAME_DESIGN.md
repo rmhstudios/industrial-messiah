@@ -12,6 +12,20 @@
 
 There are 17 ranks from *Offworlder* to *Lissan al-Gaib*. They unlock by share of planet extracted (`Data.PROPHECIES`), early ones minutes apart, late ones hours apart.
 
+## The first half hour
+
+`Data` holds the guide: 27 steps, one new idea each, in the order a player needs them. Hands, selling, first miner, belt, smelter, power, then refining, assembling, and at last a worm.
+
+- A step names the goal and marks the place in the world and on the radar. It does not list keys the player has used before.
+- A gauge appears when it first matters.
+- Nothing waits for the guide. Whoever runs ahead skips the steps already done.
+- A new port keeps back goods that buildings are made of (`Data.port_keep`), so nobody ships away the parts for the next step by accident.
+- `tests/play.sh` plays all of it with real keys. It should take 30 to 35 minutes.
+
+## The deeps
+
+Regions of deep sand, marked on map and radar. A drumstake planted there always calls a worm, which is the way to ride one. Anywhere else it draws worms away from the harvesters.
+
 ## Pillars and how they are served
 
 | Pillar | Mechanics |
@@ -35,4 +49,4 @@ Deadpan. The prophecy is about throughput. Text is short and never explains the 
 
 ## Secrets (spoilers)
 
-Walk without rhythm for a minute. Kneel to the duck. Find the pyramid, the box and the monkey. Die ten times. Enter an old code. Arrive with a famous name. Stand on the highest rock at midnight. After the end, a second planet waits with 1.7 times the spice.
+Walk with broken steps for a minute. Kneel to the duck. Find the pyramid, the box and the monkey. Die ten times. Enter an old code. Arrive with a famous name. Stand on the highest rock at midnight. After the end, a second planet waits with 1.7 times the spice.

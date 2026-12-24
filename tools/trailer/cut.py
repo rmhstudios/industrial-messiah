@@ -4,13 +4,13 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 SRC, OUT = sys.argv[1], sys.argv[2]; ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'); FPS, W, H = 24, 1280, 720
-CUT = [(0,5.5),(1,5.5),(2,5.5),(3,6.3),(4,6.0),(5,5.5),(6,4.0),(7,4.3),(8,5.0),(9,4.5),(10,3.2),(11,4.7),(12,6.0),(15,3.5),(13,3.5),(14,2.5),(16,9.5)]
+CUT = [(0,5.5),(1,5.5),(2,5.5),(3,6.3),(4,4.5),(5,5.5),(6,4.0),(7,4.3),(8,5.0),(9,3.0),(10,3.2),(11,4.7),(12,6.0),(15,3.5),(17,3.0),(13,3.5),(14,2.5),(16,9.5)]
 AT, t = {}, 0.0
 for n, d in CUT: AT[n] = t; t += d
 END, TOTAL = t, 90.0
 # text, start, end, size, letter spacing, y
 CAPS = [('ONE PLANET', 1.4, 5.0, 20, 10, 673), ('EVERY GRAIN IS COUNTED', AT[1]+1.2, AT[1]+5.0, 20, 10, 673), ('BEGIN WITH YOUR HANDS', AT[2]+.9, AT[2]+5.0, 20, 10, 673), ('THEN WITH MACHINES', AT[3]+1.0, AT[3]+5.4, 20, 10, 673),
-        ('THEN WITH EVERYTHING', AT[5]+.8, AT[6]+2.6, 20, 10, 673), ('UP TO EIGHT PLAYERS', AT[9]+.5, AT[10]+2.8, 20, 10, 673), ('FOUR HOUSES WANT WHAT YOU HAVE', AT[15]+.4, AT[13]+3.0, 20, 10, 673), ('BECOME WHAT WAS FORETOLD', AT[16]+.8, AT[16]+5.0, 20, 10, 673),
+        ('THEN WITH EVERYTHING', AT[5]+.8, AT[6]+2.6, 20, 10, 673), ('UP TO EIGHT PLAYERS', AT[9]+.5, AT[10]+2.8, 20, 10, 673), ('FOUR HOUSES WANT WHAT YOU HAVE', AT[15]+.4, AT[17]+2.8, 20, 10, 673), ('BECOME WHAT WAS FORETOLD', AT[16]+.8, AT[16]+5.0, 20, 10, 673),
         ('INDUSTRIAL', 82.0, 90, 64, 30, 296), ('MESSIAH', 82.0, 90, 64, 30, 372), ('WINDOWS   MACOS   LINUX', END+.9, 90, 15, 7, 478), ('ALL SCENES CAPTURED IN ENGINE', END+1.4, 90, 11, 4, 512)]
 def font(size, wght=300):
     f = ImageFont.truetype(f'{ROOT}/assets/fonts/Jost.ttf', size)
@@ -38,10 +38,11 @@ def frame(i):
             im = im*(1-np.clip(np.roll(m, (1, 1), (0, 1))*shade*a, 0, 1)); im = im*(1-m*a)+m*a*np.array([.96,.90,.80], np.float32)
     return (im*255+.5).astype(np.uint8).tobytes()
 # sound effect, start, length (0 = whole), gain dB, fade in, fade out
-S = [('wind',0,30,-9,2,3),('storm',AT[11],10,-15,1,3),('sift',AT[2]+.4,0,-8,0,0),('sift',AT[2]+2.4,0,-8,0,0),('sift',AT[2]+4.2,0,-9,0,0),('harvester',AT[3],6.6,-5,.6,1),('factory',AT[4]+1,18,-10,2,2),('thopter',AT[8],5.2,-6,.4,.6),('harvester',AT[9],4.8,-10,.4,.6),
+S = [('wind',0,30,-9,2,3),('storm',AT[11],10,-15,1,3),('sift',AT[2]+.4,0,-8,0,0),('sift',AT[2]+2.4,0,-8,0,0),('sift',AT[2]+4.2,0,-9,0,0),('harvester',AT[3],6.6,-5,.6,1),('factory',AT[4]+1,18,-10,2,2),('thopter',AT[8],5.2,-6,.4,.6),('harvester',AT[9],3.3,-10,.4,.6),
      ('wormsign',AT[11]+.2,0,-6,0,0),('rumble',AT[11],6.5,-3,1.5,1.5),('worm_roar',AT[12]+.75,0,-1,0,0),('explode',AT[12]+.05,0,-5,0,0),('storm',AT[12],6,-11,.2,2),('rumble',AT[16],8.5,-8,1.5,2),('wind',AT[16],14,-9,1,4),('horn',AT[15]+.1,0,-7,0,0)]
 S += [(f'step_sand{i%4+1}', AT[1]+.25+i*.48, 0, -7, 0, 0) for i in range(11)] + [(f'step_sand{i%4+1}', AT[10]+.1+i*.17, 0, -11, 0, 0) for i in range(17)]
 S += [('explode', AT[15]+.3+i*.55, 0, -9-i%3, 0, 0) for i in range(6)] + [('dart', AT[15]+.2+i*.23, 0, -13, 0, 0) for i in range(13)]
+S += [(a, AT[17]+x, 0, g, 0, 0) for a, x, g in [('parry',.5,-6),('swing1',.85,-8),('hit',1.0,-9),('swing_heavy',1.85,-6),('shield',2.05,-8)]]
 S += [(a, AT[13]+x, 0, g, 0, 0) for a, x, g in [('clang',.55,-7),('swing1',1.15,-9),('hit',1.35,-8),('parry',2.05,-5),('swing_heavy',2.75,-7),('shield',2.95,-9)]] + [(a, AT[14]+x, 0, g, 0, 0) for a, x, g in [('parry',.45,-3),('swing2',.95,-8),('swing_heavy',1.35,-5),('shield',1.62,-6),('parry',2.0,-4)]]
 GAIN = 0.0   # fixed gain and a limiter, no automatic levelling: the quiet start must stay quiet
 def sound(out):

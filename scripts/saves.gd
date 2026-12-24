@@ -15,8 +15,8 @@ static func shelf(n: String) -> String: return dir + "backups/" + n + "/"
 # ---------------------------------------------------------------- writing
 ## The world is copied at once, between two ticks. Packing and writing happen elsewhere and need nothing from the game.
 func start(s: Sim, n: String) -> void:
-	finish(); var raw := var_to_bytes(s.to_save()); _to = n; _meta = var_to_bytes({v = Data.VERSION, time = s.time, part = s.spice.fraction()})
-	_task = WorkerThreadPool.add_task(func(): _pack = [raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
+	finish(); var d := s.to_save(false).duplicate(true); var b := s.fac.capture(); _to = n; _meta = var_to_bytes({v = Data.VERSION, time = s.time, part = s.spice.fraction()})
+	_task = WorkerThreadPool.add_task(func(): d.buildings = Factory.rows(b); var raw := var_to_bytes(d); _pack = [raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
 ## Call every frame. DONE comes once per save, then error says how it went, empty is good.
 func poll(wait := false) -> int:
 	if _to == "": return IDLE

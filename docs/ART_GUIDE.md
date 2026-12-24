@@ -11,6 +11,7 @@ Bone `#efe3cf`, umber ink `#0f0c09`, spice `#e8843c`, spice-eye blue `#6fb1ff`. 
 - Brutalist mass: wide foot, tapering walls, one dark opening, deep ribs. No bolts-everywhere clutter
 - Machines are heavy and low. Flying things are insects
 - Worms are geology that moves: overlapping rings, lengthwise folds, a ring of baleen. No eyes
+- Our own designs. Take scale, haze, weight and wear from the great desert films, never a shape, suit, vehicle or creature
 - Dust settles on everything facing up. The surface shader does this, do not paint it
 
 ## Models
@@ -36,6 +37,33 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 - **Prints, dust and sound** come from `landed`, the moment a foot comes down.
 
 A new action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures` checks sliding, jumps and sinking.
+
+### Hands
+
+On foot you see your own arms, with the tool that fits the job: sword, pan, rock pick, lamp and slate, drumstake. `Player.tool()` picks it, `Player.gesture()` plays the movement.
+
+- **A tool changes out of sight.** `stow` lowers the hands, swaps at the bottom and raises them. Never swap a tool in view.
+- **The act happens when the hand gets there.** A building appears as the lamp comes down, not on the click.
+- **One set of poses.** Others see the same action from outside, so a new tool needs a carrying pose in `ready` and a look from both sides.
+- A tool is part of the worker model in `tools/blender/people.py` (`TOOLS`). The shader hides all but the one in use.
+
+### Cloth
+
+Capes hang from the shoulders and collide with torso, arms, legs and ground. They are solved after the pose, in parallel, at half rate more than 10 m away. `tests/run.sh test_cape` checks that none goes through the body.
+
+## Desert
+
+The heights are rules: saves, physics and the network depend on them. Everything else about the desert is looks, in `shaders/sand.gdshader`, one function per thing.
+
+- **At your feet** (`near_*`, to about 9 m) and **from there to the horizon** are separate, and blend between 4 and 9 m.
+- **Ripples** are one grown pattern (`ripple.png`) in three sizes. Mip maps calm it with distance, so it neither shimmers nor needs a fade of its own.
+- **`NativeTerrain.ground`** gives shading its normals, hollows, the height of a wall above the sand, and bare ground. It stays sharp where the mesh is coarse.
+- **`NativeTerrain.sunlit`** knows when the sun reaches and leaves every spot. Beyond the shadow map this makes the long shadows, on every preset. Change it together with `Data.sun_dir`.
+- **Sand never clings to a wall.** It lies on ledges and against the foot.
+- **Haze** is brighter than the land and as bright as the sky above it. The global `haze` is that colour. If a far mountain stands out lighter than the sky, the two have drifted apart.
+- **Stones, scrub, bones and blowing crests** come from `NativeTerrain.scatter`: the same for everyone, without collision.
+
+`tools/shot.sh OUT 1600x900 desert` takes the tour.
 
 ## Interface
 

@@ -8,15 +8,19 @@
 | Belt items | Rust writes positions straight into MultiMesh buffers |
 | Machine animation | In the vertex shader, driven by an "active" value per instance. Nothing moves on the CPU |
 | People | One welded mesh per type. Rust poses 16 joints each into a 48 x 128 texture, 0.03 ms for a raid |
+| Capes | Rust, one list per axis so the processor does several points at once, limbs far from a row skipped, half rate beyond 10 m. 24 capes: 0.88 ms, was 2.32 |
+| Vehicles, worm bodies | Rust, `ride.rs` and `worm.rs` |
+| Lamps at night | 14 lights that move to the machines nearest to you |
 | Terrain | Chunks with skirts. All 4 detail levels are built while loading, on all cores. Later only one is chosen |
+| Desert | Normals, hollows, bare ground (11 MB half floats with mips) and the hours of sun for every spot (0.5 MB) are worked out once while loading, about 1.5 s on 4 busy cores. Stones, scrub and blowing sand: one MultiMesh per kind and 128 m field, cut off by distance, thinned by *Stones and scrub* and *Dust density* |
 | Reactive sand | A window that wraps around the camera, in tiles. Only touched tiles are uploaded, at most 6 per frame |
 | Buildings | Placing or removing one edits one entry of one MultiMesh. Neighbours change only when their shape does |
 | Lights, beams, dust | Made once, then reused |
 | Collision | Height map and tile grid. The physics server is switched off |
 | Materials | Two packed textures, read once per axis that faces the camera. Plus one read for broad patches and two for close detail, only where it shows |
-| Textures | 73 MB: concrete, rock, cliff, sand and hide at 2048, the rest at 1024 or mixed. *Texture detail: Half* leaves out the biggest level, 18 MB |
+| Textures | 77 MB: concrete, rock, cliff, sand and hide at 2048, the rest at 1024 or mixed. *Texture detail: Half* leaves out the biggest level, 18 MB |
 | Interface | Readouts update at 2 Hz. Windows are filled 3 ms per frame, the big ones are kept and shown again |
-| Saving | Packing and writing happen on another thread |
+| Saving | Only a copy is made between two ticks, 1.8 ms for 2300 buildings, was 6. Rust hands over all belts and machines in one call, the rest of a building's row is kept and replaced only after a change (`Factory.capture`). Unpacking, packing and writing happen on another thread |
 
 ## No hitches
 
@@ -32,7 +36,9 @@
 | Opening research, build, map | 28, 24, 13.5 ms | under 0.2 ms |
 | Crossing sand on foot | 6.9 ms | 0.8 ms |
 
-Still there: copying the world for a save, about 5 ms every three minutes.
+Since then people got capes, more joints in view and first person hands. In a battle over the same base the typical frame is 2.6 ms, the average 4 to 6 ms, most of it people. The slowest is 13 ms: a save, a newly opened window and a new goal in one frame.
+
+Still there: 6 ms when the deeds open.
 
 Dynamic resolution looks at graphics time, not frame time, has few steps and takes them rarely, because every change of size costs a frame itself. `rendering/driver/threads/thread_model` stays at Safe: Godot marks the separate thread as experimental, and it has open crash reports with particles and window resizing.
 

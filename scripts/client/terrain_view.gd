@@ -5,22 +5,39 @@ extends Node3D
 
 const CHUNK := 64; const SIDE := 16; const LEVELS := 4; const RANGE := 0.6
 const UPLOADS := 6                    ## most sand tiles sent to the graphics card per frame
-var t: Terrain; var mat := ShaderMaterial.new(); var storm := 0.0
+var t: Terrain; var mat := ShaderMaterial.new(); var storm := 0.0; var clock := 0.5
 var chunks: Array = []; var sand := NativeSand.new(); var traffic := NativeTraffic.new(); var deform_tex: Texture2DArray; var track_tex: Texture2DArray; var spice_tex: ImageTexture
 var _n := 0; var _cursor := 0
 
 func setup(terrain: Terrain, spice: SpiceField) -> void:
 	t = terrain; mat.shader = load("res://shaders/sand.gdshader")
-	for k in [["noise_t", "noise"], ["sand_t", "sand"], ["sand_n", "sand_n"], ["cliff_t", "cliff"], ["cliff_n", "cliff_n"], ["rock_t", "rock"], ["rock_n", "rock_n"]]: mat.set_shader_parameter(k[0], Mats.tex(k[1]))
+	for k in [["noise_t", "noise"], ["sand_t", "sand"], ["sand_n", "sand_n"], ["cliff_t", "cliff"], ["cliff_n", "cliff_n"], ["rock_t", "rock"], ["rock_n", "rock_n"], ["ripple_t", "ripple"], ["pan_t", "pan"], ["pan_n", "pan_n"]]: mat.set_shader_parameter(k[0], Mats.tex(k[1]))
 	set_spice(spice); track_tex = _layers(64, NativeTraffic.TILE, 0); mat.set_shader_parameter("track_t", track_tex)
 	var at := PackedInt32Array(); for j in SIDE: for i in SIDE: at.append_array([i * CHUNK, j * CHUNK])
-	var made := []; for l in LEVELS: made.append(t.nat.chunks(at, CHUNK >> l, 1 << l))
+	var gi := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGBAH, t.nat.ground(t.seed)); gi.generate_mipmaps(); mat.set_shader_parameter("ground_t", ImageTexture.create_from_image(gi)); mat.set_shader_parameter("sunlit_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RG8, t.nat.sunlit())))
+	var tall: PackedFloat32Array = t.nat.relief(at, CHUNK); var made := []; for l in LEVELS: made.append(t.nat.chunks(at, CHUNK >> l, 1 << l))
 	for j in SIDE: for i in SIDE:
 		var m := MeshInstance3D.new(); m.position = Vector3(i * 128.0 - 1024.0, 0, j * 128.0 - 1024.0); m.material_override = mat; var meshes := []
 		for l in LEVELS: var a := ArrayMesh.new(); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[l][j * SIDE + i]); meshes.append(a)
-		add_child(m); chunks.append({node = m, lod = -1, meshes = meshes, c = Vector2(i * 128.0 - 960.0, j * 128.0 - 960.0)})
+		add_child(m); chunks.append({node = m, lod = -1, meshes = meshes, far = 1.0 + smoothstep(18.0, 45.0, tall[j * SIDE + i]), c = Vector2(i * 128.0 - 960.0, j * 128.0 - 960.0)})
 	var far := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(16000, 16000); far.mesh = pm; far.position.y = -14.0; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.74, 0.58, 0.42); fm.roughness = 1.0; far.material_override = fm; far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far)
-	Settings.changed.connect(_opts); _opts()
+	_scatter(); Settings.changed.connect(_opts); _opts()
+
+## Stones, dry scrub, bones, and the sand that blows off crests. [model, seen from how far, setting that thins it out]
+const LYING := [["stones", 150.0, "scatter"], ["scrub", 240.0, "scatter"], ["ribs", 800.0, ""], ["", 420.0, "particles"]]
+var lying: Array = []; var spray := ShaderMaterial.new()
+func _scatter() -> void:
+	var keep := PackedFloat32Array([0, 0, Data.PLATEAU_R + 40.0]); for i in Data.ERGS.size(): var c := Data.erg_center(i); keep.append_array([c.x, c.y, float(Data.ERGS[i].r), t.outposts[i].x, t.outposts[i].y, Terrain.OUTPOST_R + 25.0])
+	spray.shader = load("res://shaders/spray.gdshader"); spray.set_shader_parameter("noise_t", Mats.tex("noise")); var sheet := spray_mesh()
+	for q in t.nat.scatter(t.seed, keep):
+		var k: Array = LYING[q[0]]; var n: int = q[2].size() / 16; var m := Mats.multi(sheet if k[0] == "" else Mats.model(k[0])[0].mesh, n); m.multimesh.buffer = q[2]; m.position = Vector3(q[1].x, 0, q[1].y); m.visibility_range_end = k[1]; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if q[0] in [0, 3] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; add_child(m); lying.append([m.multimesh, n, k[2], q[0], m.position])
+## A sheet that leaves the crest and sinks, and three fins along the wind, so that there is something to see from the side.
+func spray_mesh() -> ArrayMesh:
+	var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES); var rise := func(u: float) -> float: return 0.9 * sin(minf(u * 1.9, 1.0) * PI * 0.5) - 1.5 * u * u
+	var quad := func(f: Callable, nu: int, nv: int) -> void: for i in nu: for j in nv: for c in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]: var u: float = float(i + c[0]) / nu; var v: float = float(j + c[1]) / nv; s.set_uv(Vector2(u, v)); s.set_normal(Vector3.UP); s.add_vertex(f.call(u, v))
+	quad.call(func(u: float, v: float) -> Vector3: return Vector3((v - 0.5) * 11.0, rise.call(u) * 0.8, u * 11.0 - 0.4), 6, 3)
+	for x in [-3.4, 0.0, 3.4]: quad.call(func(u: float, v: float) -> Vector3: return Vector3(x, rise.call(u) - 0.25 + v * (0.5 + u * 1.3), u * 11.0 - 0.4), 6, 1)
+	var m := s.commit(); m.surface_set_material(0, spray); return m
 
 func _layers(n: int, side: int, v: int) -> Texture2DArray:
 	var b := PackedByteArray(); b.resize(side * side); b.fill(v); var im := Image.create_from_data(side, side, false, Image.FORMAT_R8, b); var L: Array[Image] = []; for i in n: L.append(im)
@@ -31,6 +48,8 @@ func set_spice(s: SpiceField) -> void:
 	else: spice_tex = ImageTexture.create_from_image(im); mat.set_shader_parameter("spice_t", spice_tex)
 
 func _opts() -> void:
+	mat.set_shader_parameter("shadow_far", 1e6 if Settings.v.rt > 0 and RT.supported() else (Settings.v.shadow_dist if Settings.v.shadow > 0 else 0.0))
+	for l in lying: l[0].visible_instance_count = int(ceilf(l[1] * clampf(Settings.v[l[2]], 0.0, 1.0))) if l[2] != "" else l[1]
 	var q: int = Settings.v.sand; var n: int = [0, 768, 1536][q]; mat.set_shader_parameter("detail_on", q > 0)
 	if n == _n: return   # other options changed, keep the prints
 	_n = n; if n > 0: sand.setup(n, 0.125 if q == 1 else 0.083); deform_tex = _layers(sand.layers(), NativeSand.TILE, 128); mat.set_shader_parameter("deform_t", deform_tex); mat.set_shader_parameter("deform_side", sqrt(sand.layers())); mat.set_shader_parameter("deform_range", RANGE)
@@ -46,10 +65,10 @@ func scuff(p: Vector3, r: float, k := 0.5) -> void:
 	if not t.is_rock(p.x, p.z): traffic.scuff(p.x, p.z, r, k)
 
 func update(cam: Vector3, dt: float, warm := false) -> void:
-	var k: float = Settings.v.terrain; var view: float = Settings.v.view + 100.0
+	mat.set_shader_parameter("day", (clock - 0.25) * 2.0 if clock > 0.25 and clock < 0.75 else -1.0); var k := 1.0; var view: float = Settings.v.view + 100.0
 	for q in (chunks.size() if warm else 64):
 		var c: Dictionary = chunks[_cursor]; _cursor = (_cursor + 1) % chunks.size()
-		var d := maxf(absf(cam.x - c.c.x), absf(cam.z - c.c.y)) - 64.0; var want := 0 if d < 90.0 * k else (1 if d < 260.0 * k else (2 if d < 620.0 * k else 3)); c.node.visible = d < view
+		var d := maxf(absf(cam.x - c.c.x), absf(cam.z - c.c.y)) - 64.0; k = Settings.v.terrain * float(c.far); var want := 0 if d < 90.0 * k else (1 if d < 260.0 * k else (2 if d < 620.0 * k else 3)); c.node.visible = d < view
 		if want != c.lod: c.node.mesh = c.meshes[want]; c.lod = want
 	if _n > 0:
 		sand.recenter(cam.x, cam.z); mat.set_shader_parameter("deform_win", sand.window())

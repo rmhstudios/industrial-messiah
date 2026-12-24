@@ -118,6 +118,25 @@ def cloth():
     g = np.random.default_rng(101); ph = (((i+j) % 4) % 2 + np.where(over, b, a) + .5)/2; bow = np.sin(np.clip(ph, 0, 1)*np.pi); h = np.sqrt(np.clip(1-(np.where(over, a, b)*2)**2, 0, 1))*.7+bow*.5
     ply = np.sin((np.where(over, b+a*.9, a+b*.9))*2*np.pi*2)*.10; thread = np.where(over, g.normal(size=n)[i % n], g.normal(size=n)[j % n]); slub = np.where(over, noise(102, 1, 200, .6, 40, 1)*0+noise(103, 3, 100, .4, 1, 30), noise(104, 3, 100, .4, 30, 1))
     t.add(h+ply, 150); t.r += (h-.8)*20+thread*.9+slub*1.3+ply*20+noise(105, 200, 1000, .2)*2; f = scratches(106, 1500, 10, 60, None, .3, 1, 1.5); t.r += f*22; t.add(blur(f, .6), 20); t.add(blur(slub, 2), 10); t.a += -h*10+noise(107, 4, 60, 1)*5; t.save('cloth', 13, 1024)
+def ripple():
+    """Wind ripples, wind toward +u, about 17 a tile: R, G = slope, B = height. Sand waves are a pattern that grows by itself: every
+    wave length but one dies out, waves across the wind win, and where two sets meet they fork. Then the wind pushes them over."""
+    N = 512; k0 = 17.; ky, kx = np.meshgrid(np.fft.fftfreq(N, 1/N), np.fft.rfftfreq(N, 1/N), indexing='ij'); f = lambda a: np.fft.irfft2(a, (N, N)); K = (kx*kx+ky*ky)/k0**2
+    grow = .30-(1-K)**2*1.3-.20*(ky/k0)**2; u = np.random.default_rng(110).standard_normal((N, N))*.1; m = np.random.default_rng(111).standard_normal((N, N)); q = np.hypot(kx, ky); m = f(np.fft.rfft2(m)*(q > 0)*np.exp(-(q/2.6)**2)); m = .26+.20*norm(m); d = .5
+    for _ in range(110): u = f((np.fft.rfft2(u+d*(m*u-u**3)))/(1-d*grow))
+    h = nd.zoom(np.pad(u, 8, 'wrap'), S//N, order=3, mode='grid-wrap', grid_mode=True)[8*S//N:-8*S//N, 8*S//N:-8*S//N]; h = h/h.std()
+    y, x = np.mgrid[0:S, 0:S].astype(np.float32); w = S/k0; x += noise(113, 1, 7, 1.2)*w*.30; b = h
+    for _ in range(3): b = nd.map_coordinates(h, [y, x-w*.095*b], order=1, mode='grid-wrap')   # crests lean downwind
+    h = blur(b, 4); h = h+noise(112, 10, 90, 1.6)*.07; gx, gy = slope(h, 1); z = 40/max(gx.std(), gy.std())
+    c = np.stack([128+gx*z, 128+gy*z, 128+h/h.std()*42], 2).reshape(S//2, 2, S//2, 2, 3).mean((1, 3)); Image.fromarray(np.flipud(c.round().clip(1, 255).astype(np.uint8))).save(f'{OUT}/ripple.png', optimize=True); print('ripple     slope %5.1f %5.1f' % (gx.std()*z, gy.std()*z))
+def pan():
+    # ground the wind has laid bare: 6 m a tile. Dried mud in plates with curled rims, gravel on top. G is height, so that sand can lie in the cracks
+    t = Tex(rough=128); w1, w2 = noise(120, 3, 60, 1.3)*9, noise(121, 3, 60, 1.3)*9; y, x = np.mgrid[0:S, 0:S]; warp = lambda a: nd.map_coordinates(a, [y+w1, x+w2], order=1, mode='grid-wrap')
+    d1, d2, i = cells(122, 150); e = warp(d2-d1); plate = np.random.default_rng(123).normal(size=150)[i]; plate = nd.map_coordinates(plate, [y+w1, x+w2], order=0, mode='grid-wrap'); crack = 1-smooth(.02, .15, e+noise(124, 30, 300, .8)*.012); rim = np.exp(-((e-.24)/.13)**2)
+    d1, d2, i = cells(125, 1300); e2 = warp(d2-d1); fine = (1-smooth(.0, .11, e2))*smooth(.5, 1.8, noise(126, 2, 9, 1.2))
+    h = -crack*1.0+rim*.25-fine*.35+noise(127, 6, 700, 1.0)*.05; t.add(blur(h, 1.2), 210); t.r += plate*6+rim*9-crack*34-fine*16+noise(128, 60, 1000, .4)*4
+    d1, d2, i = cells(129, 17000); g = np.random.default_rng(130); has = g.random(17000)[i] < .13*np.exp(noise(131, 2, 8, 1.2)*.8); r = (.18+.26*g.random(17000)**2)[i]; st = np.where(has, np.sqrt(np.clip(1-(d1/r)**2, 0, 1)), 0); t.add(blur(st, .8)*1., 60); t.r += (st > 0)*(g.normal(size=17000)[i]*15-7)   # gravel
+    hh = blur(h+st*.7, 1); t.a = 128+hh/hh.std()*34; t.save('pan', 20, 1024)
 def value_noise():
     """Four channels of cloud: broad, broad, middle, fine. Same clouds as ever, sharper by one octave."""
     N = 1024
@@ -130,6 +149,6 @@ def value_noise():
         a += m-a.mean(); return ((a-lo)/(hi-lo)*255).clip(0, 255).round().astype(np.uint8)
     Image.fromarray(np.stack([one(1, 4), one(2, 4), one(3, 16), one(4, 32)], 2), 'RGBA').save(f'{OUT}/noise.png', optimize=True); print('noise')
 
-ALL = dict(concrete=concrete, metal=metal, rust=rust, rock=rock, cliff=cliff, leather=leather, hide=hide, sand=sand, cloth=cloth, noise=value_noise)
+ALL = dict(concrete=concrete, metal=metal, rust=rust, rock=rock, cliff=cliff, leather=leather, hide=hide, sand=sand, cloth=cloth, ripple=ripple, pan=pan, noise=value_noise)
 if __name__ == '__main__':
     for k in sys.argv[1:] or ALL: ALL[k]()

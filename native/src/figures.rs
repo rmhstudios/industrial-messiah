@@ -201,7 +201,8 @@ impl Fig {
     }
 
     fn animate(&mut self, dt: f32, ground: Ground, steps: &mut Vec<f32>) {
-        let c = self.scale; self.t += dt; self.life += dt; let moved = self.pos - self.last; if self.fresh || moved.length() > 4.0 { self.stand(); } self.last = self.pos; let full = whole(self.anim); let changed = self.anim != self.was;
+        let c = self.scale; self.t += dt; self.life += dt; let mut moved = self.pos - self.last; if self.fresh || moved.length() > 4.0 { self.stand(); moved = Vector3::ZERO; }   // a jump across the map is not a step
+        self.last = self.pos; let full = whole(self.anim); let changed = self.anim != self.was;
         // Motion of the body, as smooth values.
         let raw = moved / dt.max(1e-4); let raw = if raw.length() > 60.0 { Vector3::ZERO } else { raw }; let carried = self.speed < 0.15 && !full && flat(raw).length() > 0.3 && flat(raw).length() < 14.0;
         if carried { for f in &mut self.foot { f.at += flat(moved); f.from += flat(moved); } }

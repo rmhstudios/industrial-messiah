@@ -456,5 +456,7 @@ func _ghost() -> void:
 	if why == "": why = w.cant_afford(Data.BUILDINGS[build].cost, path.size())
 	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
 	for i in _ghosts.size():
-		var g: Node3D = _ghosts[i]; g.visible = i < path.size(); if not g.visible: continue
-		var n: int = Data.BUILDINGS[build].size; var t2: Vector2i = path[i][0]; var c := (Vector2(t2) + Vector2(n, n) * 0.5) * 2.0; g.transform = Transform3D(Basis(Vector3.UP, BuildView.yaw(path[i][1])), Vector3(c.x, w.builds.base_y(build, t2) + 0.03, c.y))
+		var g: Node3D = _ghosts[i]; var seen := g.visible; g.visible = i < path.size(); if not g.visible: continue
+		var n: int = Data.BUILDINGS[build].size; var t2: Vector2i = path[i][0]; var c := (Vector2(t2) + Vector2(n, n) * 0.5) * 2.0; var to := Transform3D(Basis(Vector3.UP, BuildView.yaw(path[i][1])), Vector3(c.x, w.builds.base_y(build, t2) + 0.03, c.y))
+		if seen and path.size() == 1: BuildView.glide(g, to, get_process_delta_time())
+		else: g.transform = to

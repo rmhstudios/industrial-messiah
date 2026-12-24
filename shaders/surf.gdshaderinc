@@ -76,6 +76,31 @@ vec4 tread(float s) {   // a point of the track: ahead, up, and how far the plat
 	float l = 2.0 * TL, a = PI * TR; s = mod(s, 2.0 * (l + a)); if (s < l) return vec4(TL - s, -TR, 0.0, 0.0); s -= l; if (s < a) { float q = s / TR; return vec4(-TL - TR * sin(q), -TR * cos(q), q, 0.0); }
 	s -= a; if (s < l) return vec4(s - TL, TR, PI, 0.0); float q = (s - l) / TR; return vec4(TL + TR * sin(q), TR * cos(q), PI + q, 0.0);
 }
+// A harvester's track unit after it ran so many metres: the plates go round, the wheels turn.
+mat3 track(float metres, vec3 v, float frame, out vec3 from, out vec3 to) {
+	from = vec3(0.0); to = from; if (frame > 0.5) return mat3(1.0);
+	vec2 q = vec2(-v.z, v.y), n = vec2(q.x - clamp(q.x, -TL, TL), q.y); float len = max(length(n), 0.001);
+	if (len > TR - 0.105) {
+		float s = abs(q.x) <= TL ? (q.y < 0.0 ? TL - q.x : 3.0 * TL + PI * TR + q.x) : (q.x < 0.0 ? 2.0 * TL + TR * acos(clamp(-n.y / len, -1.0, 1.0)) : 4.0 * TL + PI * TR + TR * acos(clamp(n.y / len, -1.0, 1.0)));
+		vec4 a = tread(s), b = tread(s + metres); from = vec3(v.x, a.y, -a.x); to = vec3(v.x, b.y, -b.x); return about_x(-(b.z - a.z));
+	}
+	vec3 hub = abs(q.x) > 1.165 ? vec3(sign(q.x) * TL, 0.0, 0.50) : vec3(-0.885 + floor((q.x + 1.17) / 0.585) * 0.59, -0.22, 0.32); from = vec3(v.x, hub.y, -hub.x); to = from; return about_x(-metres / hub.z);
+}
+// Small moving parts of a hull: uv.x what it does, the rest where it turns.
+mat3 rigged(vec2 uv, vec2 uv2, float work, float act, out vec3 from, out vec3 to) {
+	int k = int(uv.x + 0.5); from = vec3(uv.y, uv2.x, uv2.y); to = from; float w = work * T60 * 19.0, f = fract(work / 4.0);
+	switch (k) {
+		case 1: return about_x(-w);
+		case 2: return about_z(w);
+		case 3: return about_y(w * 3.0);
+		case 8: return about_y(work * T60 * 9.0);
+		case 4: to.y += 0.13 * sin(w); break;
+		case 5: to.y -= 0.13 * sin(w); break;
+		case 6: return about_x(0.17 * sin(w));
+		case 7: return about_x(0.34 * sin(work * T60 * 7.0 - from.y * 1.1) * (0.35 + 0.65 * act));
+	}
+	return mat3(1.0);
+}
 // -> how the point is turned, about `from`, which ends up at `to`.
 mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float work, float act, out vec3 from, out vec3 to) {
 	from = vec3(0.0); to = from; float since = max(gears.x - c.w, 0.0);
@@ -96,20 +121,8 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 			mat3 lean = mat3(vec3(1.0 - k * x.z * x.z, x.z * s_, k * x.x * x.z), vec3(-x.z * s_, cos(q), x.x * s_), vec3(k * x.x * x.z, -x.x * s_, 1.0 - k * x.x * x.x)); return lean * about_x(-a); }
 		case 15: { float f = fract(work / 20.0); to.y = 5.55 * (ease5(0.12, 0.42, f) - ease5(0.58, 0.88, f)); to.x = 0.006 * sin(work * 23.0) * act * step(0.12, f) * step(f, 0.88); break; }   // the pod on its rails
 		case 17: { float up = smoothstep(0.0, 0.10, since) - ease5(1.3, 5.5, since); return about_x(1.15 * up + 0.16 * exp(-since * 4.0) * sin(since * 26.0) * smoothstep(0.06, 0.14, since)); }   // the throwing arm: up at once, wound down slowly
-		case 10: {   // a track unit: c.x metres run
-			if (uv.x > 0.5) break;   // its frame
-			vec2 q = vec2(-v.z, v.y), n = vec2(q.x - clamp(q.x, -TL, TL), q.y); float far = length(n) - TR;
-			if (far > -0.105) {
-				float s = abs(q.x) <= TL ? (q.y < 0.0 ? TL - q.x : 2.0 * TL + PI * TR + q.x + TL) : (q.x < 0.0 ? 2.0 * TL + TR * acos(clamp(-n.y / length(n), -1.0, 1.0)) : 4.0 * TL + PI * TR + TR * acos(clamp(n.y / length(n), -1.0, 1.0)));
-				vec4 a = tread(s), b = tread(s + c.x); from = vec3(v.x, a.y, -a.x); to = vec3(v.x, b.y, -b.x); return about_x(-(b.z - a.z));
-			}
-			vec3 hub = abs(q.x) > 1.165 ? vec3(sign(q.x) * TL, 0.0, 0.50) : vec3(-0.885 + floor((q.x + 1.17) / 0.585) * 0.59, -0.22, 0.32);
-			from = vec3(v.x, hub.y, -hub.x); to = from; return about_x(-c.x / hub.z); }
-		case 9: {   // small moving parts of a hull: uv.x what it does, the rest where it turns
-			int k = int(uv.x + 0.5); if (k == 0) break; from = vec3(uv.y, uv2.x, uv2.y); to = from; float w = work * T60 * 19.0;
-			if (k == 1) return about_x(-w); if (k == 2) return about_z(w); if (k == 3) return about_y(work * T60 * 57.0); if (k == 8) return about_y(work * T60 * 9.0);
-			if (k == 4) to.y += 0.13 * sin(w); else if (k == 5) to.y -= 0.13 * sin(w); else if (k == 6) return about_x(0.17 * sin(w)); else if (k == 7) return about_x(0.34 * sin(work * T60 * 7.0 - from.y * 1.1) * (0.35 + 0.65 * act)); else if (k == 10) to.z += 0.20 * (ease5(0.0, 0.12, fract(work / 4.0)) - ease5(0.3, 0.8, fract(work / 4.0)));
-			break; }
+		case 10: return track(c.x, v, uv.x, from, to);
+		case 9: return rigged(uv, uv2, work, act, from, to);
 	}
 	return mat3(1.0);
 }

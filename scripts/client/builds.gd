@@ -77,6 +77,7 @@ func _leave(b: Factory.B) -> void:
 ## The clockwork. A building's four numbers (see clockwork() in surf.gdshaderinc) change only when it starts, stops or is hit. The
 ## shader works out from them where every wheel stands, so nothing here runs per frame or per machine.
 const LAG := 0.9; const BELT_LAG := 0.10; const WIND_BACK := 1020.0; const WORKS := ["derrick", "miner", "crafter", "seller", "burner", "thumper"]
+var turn := {}   ## machines to start or stop, a few a frame
 var gear := {}; var clock := 0.0; var wind := 0.0; var sat := 1.0; var _tilt := 0.42; var _az := 0.0   ## id -> Color(turned, speeds, what, since), wound back every 17 minutes to stay exact
 static func pack(now: float, then: float) -> float: return roundf(clampf(now, 0.0, 1.0) * 250.0) * 256.0 + roundf(clampf(then, 0.0, 1.0) * 250.0)
 ## How fast it turns right now, and how far it has turned.
@@ -100,8 +101,9 @@ func _halt(id: int, on: bool) -> void:
 func _tick(dt: float) -> void:
 	var w := get_parent() as World; var storm := 0.0
 	if w:
-		storm = w.sky.storm; var s: float = w.st.get("sat", 1.0); if absf(s - sat) > 0.04 or (s >= 1.0) != (sat >= 1.0): sat = s; for id in active: _spin(id, true)
+		storm = w.sky.storm; var s: float = w.st.get("sat", 1.0); if absf(s - sat) > 0.04 or (s >= 1.0) != (sat >= 1.0): sat = s; for id in active: turn[id] = true
 		var d := w.sky.sun_dir(); var up := smoothstep(0.02, 0.25, d.y); var k := 1.0 - exp(-dt * 0.4); _tilt = lerpf(_tilt, 0.4189 * up * clampf(1.6 - d.y, 0.0, 1.0), k); if up > 0.0: _az = lerp_angle(_az, atan2(d.x, d.z), k)
+	if not turn.is_empty(): var n := 12; for id: int in turn.keys(): turn.erase(id); _spin(id, active.has(id)); n -= 1; if n == 0: break
 	clock += dt; wind = fposmod(wind + dt * (1.1 + storm * 2.5), TAU * 20.0)
 	if clock >= WIND_BACK: _wind_back()
 	RenderingServer.global_shader_parameter_set("gears", Vector4(clock, wind, _az, _tilt))
@@ -207,6 +209,26 @@ func _share_lamps(cam: Vector3) -> void:
 	for q in lamps:
 		if q.stay or q.k > 0.0 or want.is_empty(): continue
 		q.id = want.keys()[0]; want.erase(q.id); q.stay = true
+## Smoke of what works and of what is badly hit, near the player. A few plumes, made while loading and lent out: [emitter, building, seconds until free].
+const FLUES := {smelter = [Vector3(-0.45, 5.2, 0.75), 0.9, "smoke"], refinery = [Vector3(1.72, 7.4, 1.05), 0.7, "soft"], generator = [Vector3(0.85, 4.7, 1.18), 0.8, "smoke"], reactor = [Vector3(0, 7.6, 0), 1.0, "thin"]}
+const PLUME := 5.0; var plumes: Array = []; var _puff := 0.0
+func _plumes(dt: float, cam: Vector3) -> void:
+	var w := get_parent() as World; if w == null or Settings.v.particles < 0.05: return
+	if plumes.is_empty(): for i in 8: var p := w.fx.proc(PLUME, 0.85, Vector2(1.2, 2.2), Vector3(0.05, 1, 0.02), 7.0, Vector3(0.16, 0.05, 0.16), Vector3(0.55, 0.05, 0.25), 2.8, 0.62); var e := w.fx.emitter("smoke", 26, p, PLUME); e.emitting = false; e.visible = false; e.visibility_aabb = AABB(Vector3(-8, -2, -8), Vector3(26, 24, 22)); add_child(e); plumes.append([e, -1, 0.0])
+	_puff -= dt; if _puff > 0.0: return
+	_puff = 0.5; var near := []; var from := {}
+	for b: Factory.B in fac.machines:
+		if not b.data.has("xf"): continue
+		var hit := b.hp < b.maxhp * 0.45; if not hit and not (b.type in FLUES and active.has(b.id)): continue
+		var d: float = (b.data.xf as Transform3D).origin.distance_squared_to(cam) * (0.3 if hit else 1.0); if d < 26000.0: near.append([d, b.id]); from[b.id] = [Vector3(0.2, b.size * 0.8, 0.1), 1.2, "smoke"] if hit else FLUES[b.type]
+	near.sort_custom(func(x, y): return x[0] < y[0]); var want := {}; for q in near.slice(0, plumes.size()): want[q[1]] = true
+	for q in plumes:
+		if want.has(q[1]): want.erase(q[1]); q[0].emitting = true; q[2] = PLUME
+		else: q[0].emitting = false; q[2] -= 0.5; q[0].visible = q[2] > 0.0
+	for q in plumes: if q[2] <= 0.0 and not want.is_empty(): var id: int = want.keys()[0]; want.erase(id); var f: Array = from[id]; q[1] = id; q[2] = PLUME; q[0].material_override = w.fx._dust[f[2]]; q[0].position = (fac.all[id].data.xf as Transform3D) * f[0]; q[0].amount_ratio = minf(f[1], 1.0); q[0].visible = true; q[0].emitting = true
+## A ghost glides from tile to tile and turns, it does not leap. Far off it is there at once.
+static func glide(g: Node3D, to: Transform3D, dt: float) -> void: g.transform = to if g.position.distance_squared_to(to.origin) > 36.0 or not g.visible else g.transform.orthonormalized().interpolate_with(to, 1.0 - exp(-dt * 22.0))
+
 ## New buildings are driven up out of the ground, slow over and settle. Belts are laid down, roofs are lowered on.
 var young := {}; var sinking := {}   ## sinking: id -> [building, seconds], already gone for the rules
 func _tall(c: Dictionary) -> float:
@@ -246,8 +268,8 @@ func flush() -> void:
 
 func set_active(ids: PackedInt32Array) -> void:
 	var was := active; active = {}; for i in ids: active[i] = true
-	for i in active: if not was.has(i): _spin(i, true)
-	for i in was: if not active.has(i): _spin(i, false)
+	for i in active: if not was.has(i): turn[i] = true
+	for i in was: if not active.has(i): turn[i] = true
 func _act(id: int) -> void:
 	var b := _who(id); if b == null or not b.data.has("vi"): return
 	var c: Dictionary = cells[b.data.vk]; if b.data.vi >= c.cap: return
@@ -266,6 +288,6 @@ func update(dt: float, cam: Vector3) -> void:
 	_tick(dt); if not _look_at.is_empty() or not _fresh.is_empty(): _trims(dt)
 	if not dirty.is_empty(): flush()
 	if not young.is_empty() or not sinking.is_empty(): grow(dt)
-	_guns(dt); _lamps(dt, cam)
+	_guns(dt); _lamps(dt, cam); _plumes(dt, cam)
 	if belt_view.len() > 0:
-		belt_view.draw(dt, cam, Settings.v.belts, item_rids, ITEM_CAP); var h := belt_view.halts(40); for i in range(0, h.size(), 2): _halt(h[i], h[i + 1] > 0)
+		belt_view.draw(dt, cam, Settings.v.belts, item_rids, ITEM_CAP); var h := belt_view.halts(12); for i in range(0, h.size(), 2): _halt(h[i], h[i + 1] > 0)

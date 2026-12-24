@@ -19,6 +19,7 @@ func run() -> void:
 	elif mode == "pilot": big = "behemoth"; ok = await pilot()
 	elif mode == "wing" and Net.sim != null: big = "behemoth"; ok = await wing_pilot()
 	elif mode == "wing": big = "behemoth"; ok = await wing_driver()
+	elif mode == "smooth": big = "behemoth"; ok = await smooth()
 	elif mode == "status": ok = await status()
 	else: ok = await net()
 	print("BOT %s %s" % [mode, "OK" if ok else "FAILED"]); for l in log_: print("  ", l)
@@ -272,7 +273,13 @@ func pilot() -> bool:
 	ok = step("over the giant", await fly_to(g.pos, 14.0, 9.0)) and ok; ok = step("prompt: %s" % w.hud._lift_hint(v).get_slice("     ", 3), "hook" in w.hud._lift_hint(v)) and ok
 	await tap(KEY_E); ok = step("hooks on", await until(func(): return g.lift > 0.0 and v.dock >= 1.0, 8.0)) and ok; await wait(0.5); var field: Vector2 = SpiceField.center(s.spice.seek(g.pos, [])); var most := 0.0
 	var gv := _big(); var hang := func() -> float: return gv.node.position.distance_to(v.node.position - v.node.basis.orthonormalized().y * Data.AIRLIFTER.high)
+	var claws := func() -> float:   # how far the worst of the four is from where it bites
+		var h: Dictionary = Lifter.HOLD[big]; var far := 0.0
+		for i in 2: for side in [-1.0, 1.0]: var at: Vector2 = h.back if i else h.front; far = maxf(far, (gv.node.global_transform * (Vector3((at.x + 1.7) * side, at.y + 1.7, h.z[i]) * float(h.size))).distance_to(v.node.body.get_node("claw%s%d" % ["L" if side < 0.0 else "R", i]).global_position))
+		return far
+	ok = step("the claws hold on: %.2f m off" % claws.call(), claws.call() < 1.0) and ok
 	var t0 := t; ok = step("over the spice %.0f m away" % field.distance_to(g.pos), await fly_to(field, 25.0, 8.0, 120.0)) and ok; most = hang.call(); ok = step("%.0f s in the air; the hull hangs %.2f m off its hooks, host and client %.1f m apart" % [t - t0, most, g.pos.distance_to(p.vpos)], most < 0.1 and g.pos.distance_to(p.vpos) < 1.5) and ok
+	ok = step("and still do in the air: %.2f m off" % claws.call(), claws.call() < 1.0) and ok
 	await tap(KEY_E); await wait(0.3); ok = step("too high to let go", int(e.hopper) == g.id) and ok
 	ok = step("comes down", await fly_to(p.vpos, 0.0, 9.0, 40.0)) and ok; var top: float = v.node.position.y; await tap(KEY_E); ok = step("set down on spice", await until(func(): return e.hopper == 0.0 and g.lift == 0.0, 3.0) and s.spice.amount_at(g.pos) > 0.0) and ok; await wait(0.3); ok = step("without a jump: %.1f m" % absf(v.node.position.y - top), absf(v.node.position.y - top) < 2.5) and ok
 	var nest := s._perch(e); var back := await fly_to(nest, 0.0, 6.0, 120.0); ok = step("flies home empty, %.1f m off, %.1f m up, %.1f m/s, %.0f m from the shack" % [p.vpos.distance_to(nest), p.vy - w.terrain.height(p.vpos.x, p.vpos.y), p.vspd, nest.distance_to(s.home())], back) and ok; await tap(KEY_E); await wait(0.6); ok = step("gets out", p.vehicle == 0 and not p.dead and e.driver == 0) and ok
@@ -398,3 +405,26 @@ func status() -> bool:
 	s.spice.nat.extracted = s.spice.reserve * 1.32; s.level = Data.PROPHECIES.size() - 1; var end := await until(func(): return Discord.it.activity().state == "Lissan al-Gaib 7, 39 % to the next step" or Discord.it.activity().state == "Lissan al-Gaib 7, 40 % to the next step", 5.0); step("beyond the last rank: %s" % Discord.it.activity().state, end); if not end: _missed += 1
 	await until(func(): return s.players.size() == 1, 20.0); await wait(6.0)   # the pipe is slower than this bot
 	return _missed == 0
+
+## Is a giant carried smoothly? Writes down hull, crane and camera in every frame of a whole flight, and looks for jerks: changes of
+## speed within one frame, in m/s for places and degrees/s for turns. Something this heavy has none.
+func smooth() -> bool:
+	var tape := []; var p := w.player; var ok: bool = await _board(); var g := _big(); if not ok or g.is_empty(): return false
+	var rec := func() -> void:
+		var l: Node3D = g.get("lift") if g.get("lift") else null; var q: Basis = g.node.basis.orthonormalized(); var c: Basis = p.cam.global_basis
+		tape.append([t, g.node.position, q, l.position if l and l.visible else Vector3.INF, l.basis.orthonormalized() if l and l.visible else Basis(), p.cam.global_position, c, g.x, g.node.position.y - w.terrain.height(g.pos.x, g.pos.y)])
+	await wait(1.0); get_tree().process_frame.connect(rec); await tap(KEY_L); ok = step("in the air", await until(func(): return g.x > 0.0 and g.x <= 1.0, 40.0)) and ok; ok = step("and down again", await until(func(): return g.x <= 0.0, 90.0)) and ok; await wait(6.0); get_tree().process_frame.disconnect(rec)
+	var slow := maxf(1.0, (tape[-1][0] - tape[0][0]) / tape.size() * 60.0)   # the limits are meant for 60 frames a second, longer frames hold more of the same movement
+	for q in [["hull", 1, 2, 4.0, 25.0], ["airlifter", 3, 4, 5.0, 45.0], ["camera", 5, 6, 2.5, 5.0]]:
+		var worst := 0.0; var at := 0.0; var spin := 0.0; var spin_at := 0.0; var sum := 0.0; var n := 0
+		for i in range(2, tape.size()):
+			var a: Array = tape[i - 2]; var b: Array = tape[i - 1]; var c: Array = tape[i]; if not (a[q[1]].is_finite() and b[q[1]].is_finite() and c[q[1]].is_finite()) or q[0] == "camera" and c[7] < 0.005: continue   # it may shake as the thing touches down
+			var d1: float = maxf(b[0] - a[0], 0.001); var d2: float = maxf(c[0] - b[0], 0.001); var j: float = ((c[q[1]] - b[q[1]]) / d2 - (b[q[1]] - a[q[1]]) / d1).length(); sum += j; n += 1
+			if j > worst: worst = j; at = c[7]
+			var r: float = rad_to_deg((_turn(b[q[2]], c[q[2]]) / d2 - _turn(a[q[2]], b[q[2]]) / d1).length()); if r > spin: spin = r; spin_at = c[7]
+		ok = step("%s: at most %.2f m/s and %.1f degrees/s of jerk in one frame (at %.2f, %.2f of the lift), %.3f m/s on average" % [q[0], worst, spin, at, spin_at, sum / maxi(n, 1)], n > 600 and worst < q[3] * slow and spin < q[4]) and ok
+	var low := INF; for q in tape: if q[7] > 0.25 and q[7] < 0.7: low = minf(low, q[8])
+	ok = step("never lower than %.0f m over the dunes on the way" % low, low > 30.0) and ok
+	if out: var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(tape.map(func(q): return [q[0], q[1].x, q[1].y, q[1].z, q[3].x if q[3].is_finite() else 0.0, q[3].y if q[3].is_finite() else 0.0, q[3].z if q[3].is_finite() else 0.0, q[5].x, q[5].y, q[5].z, q[7], q[8]]))); f.close()
+	return ok
+func _turn(a: Basis, b: Basis) -> Vector3: var q := (b * a.inverse()).get_rotation_quaternion(); var an := wrapf(q.get_angle(), -PI, PI); return q.get_axis() * an if absf(an) > 1e-5 else Vector3.ZERO

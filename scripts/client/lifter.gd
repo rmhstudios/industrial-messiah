@@ -5,7 +5,7 @@ extends Node3D
 
 ## Where things hang on each model, right side, front is -Z. arm: length of thigh and shin. claw: its size. See crane_* in tools/blender/models.py.
 const KIT := {
-	airlifter = {pods = [Vector3(17.1, 0.35, -12.0), Vector3(17.1, 0.35, 12.0)], fans = [-3.45, 3.45], hips = [Vector3(4.2, -1.1, -15.0), Vector3(4.2, -1.1, 14.5)], arm = Vector2(7.5, 15.5), claw = 1.0, winch = [Vector3(3.1, -4.4, 1.4), Vector3(3.1, -4.4, 13.6)], spin = 11.0, hover = 4.2, gap = 17.0, far = 460.0, dust = 1.0},
+	airlifter = {pods = [Vector3(17.1, 0.35, -12.0), Vector3(17.1, 0.35, 12.0)], fans = [-3.45, 3.45], hips = [Vector3(4.2, -1.1, -15.0), Vector3(4.2, -1.1, 14.5)], arm = Vector2(7.5, 15.5), claw = 1.0, winch = [Vector3(3.1, -4.4, 1.4), Vector3(3.1, -4.4, 13.6)], spin = 11.0, hover = 6.4, gap = 17.0, far = 460.0, dust = 1.0},
 	liftwing = {pods = [Vector3(4.85, 0.1, -0.1)], fans = [-1.25, 1.25], hips = [Vector3(1.0, -0.3, -2.5), Vector3(1.0, -0.3, 3.0)], arm = Vector2(2.6, 4.9), claw = 0.306, winch = [], spin = 17.0, hover = 1.2, gap = 6.0, far = 120.0, dust = 0.4}}
 static var HOLD := {
 	leviathan = hold(22.8, 6.16, 4.96, -9.76, 18.1, [Vector3(3.2, 11.92, 1.12), Vector3(3.2, 11.92, 10.88)]).merged({back = Vector2(5.36, 4.48), bite = [0.0, 0.62], size = 1.25}, true),
@@ -18,7 +18,7 @@ static var HOLD := {
 static func hold(high: float, half: float, grip: float, front: float, back: float, lugs := []) -> Dictionary: return {high = high, front = Vector2(half, grip), back = Vector2(half, grip), z = [front, back], lugs = lugs, bite = [0.0, 0.0]}
 
 var kind := ""; var body: Node3D; var grab := {}; var total := 0.0; var off := 0.0   ## seconds since it let go
-var _begin := Vector3.ZERO; var _way := Vector3.FORWARD; var _vel := Vector3.ZERO; var _lean := 0.0; var _tilt := 0.0; var _roll := 0.0; var _spin := 0.0; var _yaw := 0.0; var _last := Transform3D.IDENTITY; var _dust: GPUParticles3D; var _lamp := SpotLight3D.new(); var _new := true
+var _begin := Vector3.ZERO; var _way := Vector3.FORWARD; var _vel := Vector3.ZERO; var _lean := 0.0; var _tilt := 0.0; var _roll := 0.0; var _spin := 0.0; var _yaw := 0.0; var _last := Transform3D.IDENTITY; var _dust: GPUParticles3D; var _lamp := SpotLight3D.new(); var _new := true; var _extra := Vector3.ZERO; var _since := 0.0; var _turn := 0.0
 
 static func make(k: String, w) -> Lifter:
 	var r := Lifter.new(); r.kind = k; r.name = k; r.visible = false; r.body = Mats.node(k); r.add_child(r.body); var s: float = KIT[k].dust
@@ -60,23 +60,28 @@ static func _along(d: Vector3, out: Vector3) -> Basis: var y := -d.normalized();
 ## Sent out: `left` seconds until it must have hooked on. Comes from the direction `way` lies, or from where it is if it is still leaving.
 func fetch(g: Dictionary, left: float, hull: Transform3D, way: Vector3) -> void:
 	var k: Dictionary = KIT[kind]; var dock: Vector3 = hull.origin + Vector3.UP * g.high * g.get("size", 1.0); body.scale = Vector3.ONE * g.get("size", 1.0); var f := way.normalized() if way.length() > 1.0 else hull.basis.z
-	if _new: _begin = f * minf(k.far, 55.0 * left) + Vector3.UP * (k.far * 0.16); position = dock + _begin; _yaw = atan2(f.x, f.z); _vel = Vector3.ZERO
-	else: _begin = position - dock
-	grab = g; total = left; off = 0.0; _way = f; visible = true; _new = false
+	if _new: _begin = f * minf(k.far, 55.0 * left) + Vector3.UP * (k.far * 0.16); position = dock + _begin; _yaw = atan2(f.x, f.z); _vel = Vector3.ZERO; _turn = 0.0; _extra = Vector3.ZERO
+	else: _begin = position - dock; _extra = _vel + _begin * 1.5 / maxf(left - k.hover, 1.0)   # it was still leaving: swings round from the speed it has
+	_since = 0.0; grab = g; total = left; off = 0.0; _way = f; visible = true; _new = false
 ## left > 0: on its way. held: carries the hull. Otherwise it lets go and leaves; false once it is gone.
 func fly(dt: float, left: float, held: bool, hull: Transform3D, ground: float, sand: bool, night: float) -> bool:
 	var k: Dictionary = KIT[kind]; var hov: float = k.hover; var was := position; var level := hull.basis.get_euler().y; var reach := 1.0; var grip := 1.0; var line := 1.0; var turn := level; var at: Vector3 = hull.origin + hull.basis.y * grab.high * grab.get("size", 1.0); var on := 1.0
 	if held: _last = Transform3D(hull.basis, at)
 	elif left > 0.0:
 		var u := clampf((left - hov) / maxf(total - hov, 0.1), 0.0, 1.0); var drop := smoothstep(0.28, 0.85, left / hov) * float(k.gap); on = 1.0 - smoothstep(0.02, 0.3, left / hov); grip = on; line = 1.0 - smoothstep(0.12, 0.75, left / hov); reach = 1.0 - smoothstep(0.8, 1.7, left / hov)
-		at += _begin * u * u * (1.5 - 0.5 * u) + Vector3.UP * drop * (1.0 - u * u) + Vector3(sin(left * 0.9), sin(left * 1.7) * 0.6, cos(left * 0.7)) * (1.0 - on) * k.claw * 0.5; turn = lerp_angle(level, atan2(_way.x, _way.z), smoothstep(0.03, 0.45, u)); _last = Transform3D(hull.basis, at)
+		_since += dt; at += _extra * _since * exp(-_since * 0.9) * (1.0 - on)
+		at += _begin * u * u * (1.5 - 0.5 * u) + Vector3.UP * drop * (1.0 - u * u) + Vector3(sin(left * 0.9), sin(left * 1.7) * 0.6, cos(left * 0.7)) * (1.0 - on) * (1.0 - u) * k.claw * 0.5; turn = lerp_angle(level, atan2(_way.x, _way.z), smoothstep(0.03, 0.45, u)); _last = Transform3D(hull.basis, at)
 	else:
 		off += dt; var free := off / (hov * 0.4); on = 1.0 - smoothstep(0.3, 1.0, free); grip = 1.0 - smoothstep(0.0, 0.8, free); line = 1.0 - smoothstep(0.1, 1.6, free); reach = 1.0 - smoothstep(1.6, 3.2, free); var s := maxf(0.0, off - hov * 0.32); var go := Vector3(_way.x, 0, _way.z)
 		at = _last.origin + Vector3.UP * (4.5 * s * s / (1.0 + 0.10 * s)) * lerpf(1.0, 0.8, k.claw) * 0.6 + go * 3.4 * maxf(0.0, s - 1.0) * maxf(0.0, s - 1.0); turn = lerp_angle(_last.basis.get_euler().y, atan2(-go.x, -go.z), smoothstep(1.0, 6.0, s))
 	var v: Vector3 = (at - was) / maxf(dt, 0.001); if dt <= 0.0 or v.length() > 300.0: v = _vel
-	var mid := _vel.lerp(v, 1.0 - exp(-dt * 5.0)); var push := (mid - _vel) / maxf(dt, 0.001); _vel = mid; var f := Vector3(-sin(_yaw), 0, -cos(_yaw)); var way := angle_difference(_yaw, turn); _yaw = turn
+	var mid := _vel.lerp(v, 1.0 - exp(-dt * 5.0)); var push := (mid - _vel) / maxf(dt, 0.001); _vel = mid; var f := Vector3(-sin(_yaw), 0, -cos(_yaw)); var way := angle_difference(_yaw, turn)
+	if held or on >= 1.0: _yaw = turn; _turn = 0.0
+	else:
+		var h := dt; while h > 0.0: var d := minf(h, 0.01); h -= d; _turn += (angle_difference(_yaw, turn) * 5.0 - _turn * 4.5) * d; _yaw = wrapf(_yaw + _turn * d, -PI, PI)
+		way = _turn * dt
 	_lean = lerpf(_lean, clampf(-push.dot(f) * 0.016 - push.y * 0.004, -0.20, 0.20), 1.0 - exp(-dt * 2.2)); _tilt = lerpf(_tilt, clampf(-_vel.dot(f) * 0.013, -0.55, 0.40), 1.0 - exp(-dt * 2.5))
-	var free_ := Basis.from_euler(Vector3(_lean, _yaw, clampf(way / maxf(dt, 0.001) * 0.35, -0.22, 0.22))); position = at; basis = free_.slerp(hull.basis.orthonormalized() if left > 0.0 or held else _last.basis.orthonormalized(), on)
+	_roll = lerpf(_roll, clampf(way / maxf(dt, 0.001) * 0.35, -0.22, 0.22), 1.0 - exp(-dt * 2.0)); var free_ := Basis.from_euler(Vector3(_lean, _yaw, _roll)); position = at; basis = free_.slerp(hull.basis.orthonormalized() if left > 0.0 or held else _last.basis.orthonormalized(), on)
 	_spin = fmod(_spin + dt * float(k.spin) * (1.15 if held else 1.0), TAU * 10.0); pose(body, grab, reach, grip, line, _tilt, _spin)
 	var low: bool = position.y - ground < 58.0 * (0.35 + 0.65 * k.dust); _dust.emitting = low and sand; _dust.position = Vector3(position.x, ground + 0.4, position.z); _lamp.light_energy = 26.0 * k.dust * night
 	return held or left > 0.0 or off < hov * 0.4 + 11.0

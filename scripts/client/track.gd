@@ -6,7 +6,7 @@ extends RefCounted
 ## One sender's clock. Follows it at a small delay that grows with the unevenness of the line and shrinks again.
 class Beat:
 	var t := -1.0; var lag := 0.12   ## the moment being shown, on the sender's clock, and how far that is behind the newest
-	var _now := 0.0; var _gap := 0.05; var _last := -1.0; var _base := 0.0; var _seen: Array[Vector2] = []; var _n := 0
+	var _now := 0.0; var _gap := 0.05; var _last := -1.0; var _base := 0.0; var _seen: Array[Vector2] = []; var _n := 0; var _pace := 0.0
 	func heard(stamp: float) -> void:
 		if stamp < _last - 1.0: _last = -1.0; _seen.clear()   # the sender started over
 		if stamp <= _last: return
@@ -18,7 +18,7 @@ class Beat:
 	func step(dt: float) -> void:
 		_now += dt; if _seen.is_empty(): return
 		var want := _now - _base - lag; if t < 0.0 or absf(want - t) > 0.6: t = want; return
-		t += dt + clampf((want - t - dt) * 3.0, -0.08, 0.08) * dt   # speed up or slow down by at most 8 %, nobody sees that
+		_pace = lerpf(_pace, clampf((want - t - dt) * 3.0, -0.08, 0.08), 1.0 - exp(-dt * 6.0)); t += dt + _pace * dt   # speed up or slow down by at most 8 %, and gently: a jet at full speed shows a sudden change
 
 var beat: Beat; var pos := Vector3.ZERO; var yaw := 0.0
 var _t := PackedFloat64Array(); var _p := PackedVector3Array(); var _y := PackedFloat64Array(); var _err := Vector3.ZERO; var _guess := false; var _fix := false; var _vel := Vector3.ZERO

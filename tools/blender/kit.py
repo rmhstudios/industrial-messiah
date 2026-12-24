@@ -3,9 +3,9 @@ Godot sees front as -Z. Every material name is a slot that scripts/client/mats.g
 import bpy, bmesh, math, os
 from mathutils import Vector, Matrix, Euler
 
-COL = dict(hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), copper=(.62,.32,.17),
-    gold=(.85,.58,.22), rubber=(.045,.042,.04), glass=(.10,.16,.18), glow=(1,.42,.10), glowblue=(.18,.55,1), cloth=(.42,.34,.25), cloth2=(.16,.14,.13), leather=(.20,.13,.09), skin=(.52,.34,.24),
-    worm=(.50,.40,.31), wormin=(.42,.17,.12), tooth=(.90,.84,.70), rock=(.55,.36,.24), spice=(.85,.36,.10), house=(.5,.1,.1), wing=(.5,.45,.38), duck=(.95,.75,.10), brick=(.70,.52,.33), water=(.1,.4,.7), white=(.85,.83,.78))
+COL = dict(rust=(.36,.18,.10), hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), copper=(.62,.32,.17),
+    gold=(.85,.58,.22), rubber=(.045,.042,.04), glass=(.10,.16,.18), glow=(1,.42,.10), glowblue=(.18,.55,1), cloth=(.42,.34,.25), cloth2=(.13,.14,.17), quilt=(.20,.20,.23), leather=(.20,.13,.09), skin=(.52,.34,.24),
+    worm=(.50,.40,.31), wormin=(.42,.17,.12), tooth=(.90,.84,.70), rock=(.55,.36,.24), spice=(.85,.36,.10), house=(.5,.1,.1), wing=(.5,.45,.38), duck=(.95,.75,.10), brick=(.70,.52,.33), water=(.1,.4,.7), white=(.85,.83,.78), belt=(.06,.06,.06), sail=(.66,.52,.36), horn=(.34,.31,.29))
 def mat(n):
     m = bpy.data.materials.get(n)
     if not m:
@@ -13,6 +13,32 @@ def mat(n):
         b.inputs['Roughness'].default_value = .3 if n in ('glass','gold','steel') else .75; b.inputs['Metallic'].default_value = 1 if n in ('steel','gold','copper','dark') else 0
         if n.startswith('glow'): b.inputs['Emission Color'].default_value = (*COL[n], 1); b.inputs['Emission Strength'].default_value = 6
     return m
+
+GREY = False   # goods on belts carry their own colour: shade only
+DRAFT = bool(os.environ.get('DRAFT'))   # DRAFT=1: shapes only, no baked shade
+def _soft(a, b, x): t = min(max((x-a)/(b-a), 0), 1); return t*t*(3-2*t)
+def _shade(job):
+    k, lo, hi = job; layers, tree, rays, far, lift, extra = _JOB; bm, wk = layers[k]; out = []
+    for v in bm.verts[lo:hi]:
+        n = v.normal; hit = 0.
+        if not DRAFT:
+            q = n.to_track_quat('Z', 'Y')
+            for r in rays:
+                h = tree.ray_cast(v.co + n*lift, q @ r, far)
+                if h[0]: hit += 1 - h[3]/far*.7
+        es = [e.calc_face_angle_signed(0) for e in v.link_edges if len(e.link_faces) == 2]; c, c0 = max(es, default=0), min(es, default=0)
+        out.append((extra and extra(k, v), ((1-hit/len(rays),)*3 if GREY else (1-hit/len(rays), _soft(.25, .8, c)*wk, _soft(.2, .8, -c0))) + (1.,)))
+    return out
+def shade(layers, far, lift, extra=None):
+    """Per vertex: how much sky it sees, how rubbed its edge is, how deep in a corner it lies. -> [[(extra(k, v), colour)]].
+    layers: [(bmesh in one common space, wear)]. All of them cast shade on each other. Spread over the processor's cores."""
+    global _JOB; import multiprocessing as mp; from mathutils.bvhtree import BVHTree
+    all_ = bmesh.new()
+    for bm, w in layers: bm.normal_update(); bm.verts.ensure_lookup_table(); me = bpy.data.meshes.new('t'); bm.to_mesh(me); all_.from_mesh(me); bpy.data.meshes.remove(me)
+    rays = [Vector((math.sin(a)*r, math.cos(a)*r, math.sqrt(1-r*r))) for a, r in ((i*2.39996, math.sqrt((i+.5)/32)) for i in range(32))]; _JOB = (layers, BVHTree.FromBMesh(all_), rays, far, lift, extra)
+    jobs = [(k, i, min(i+400, len(q[0].verts))) for k, q in enumerate(layers) for i in range(0, len(q[0].verts), 400)]
+    with mp.get_context('fork').Pool(4) as pool: parts = pool.map(_shade, jobs, 1)
+    out = [[] for _ in layers]; [out[j[0]].extend(p) for j, p in zip(jobs, parts)]; all_.free(); return out
 
 class Model:
     def __init__(s, name): bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.parts = {}; s.cur = None; s.part('body')
@@ -80,39 +106,30 @@ class Model:
         for i in range(n):
             p = Vector(at) + M @ Vector((r*math.cos(i/n*math.tau), r*math.sin(i/n*math.tau), 0)); s.cyl(m, p, size, h, seg=6, rot=rot, bevel=0)
         return s
-    def export_figure(s, out):
-        """One mesh for the whole figure. UV.x carries the joint number so the GPU can pose it (see native/src/figures.rs)."""
-        J = ['body','torso','head','cape','armL','foreL','legL','shinL','armR','foreR','legR','shinR','w1','w2','footL','footR']; same = {'crest':'head','mantle':'cape'}
-        # Around knees, ankles, elbows and hips a vertex follows two joints, so limbs bend instead of hinging. The part of UV.x
-        # after the joint number says how much: below .5 shared with the joint above, over .5 with the one below.
-        limb = {'foreL':'armL','foreR':'armR','shinL':'legL','shinR':'legR','legL':'body','legR':'body','footL':'shinL','footR':'shinR'}; below = {v:k for k,v in limb.items() if v != 'body'}
-        def share(n, z):
-            if n in limb: w = .5 - (s.parts[n]['at'].z - z) / .16; w = min(max(w, 0), .5)
-            else: w = 0
-            if w > 0: return .5 - w*.9
-            if n in below: w = .5 - (z - s.parts[below[n]]['at'].z) / .16; return .5 + min(max(w, 0), .5)*.9
-            return .5
-        names = []; bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap')
+    def export(s, out, far=None, fine=None):
+        """far: how far shade reaches, fine: longest edge, so shade has points to live on."""
+        global GREY; GREY = s.name in ('item', 'pile', 'ingot', 'can'); L = []
         for n, p in s.parts.items():
-            q = p['bm']; q.transform(Matrix.Translation(p.get('off', p['at']))); remap = []
-            for m in p['mats']:
-                if m not in names: names.append(m)
-                remap.append(names.index(m))
-            for f in q.faces: f.material_index = remap[f.material_index]
-            j = J.index(same.get(n, n)); me = bpy.data.meshes.new('t'); q.to_mesh(me); q.free(); k = len(bm.faces); bm.from_mesh(me); bm.faces.ensure_lookup_table()
-            for f in bm.faces[k:]:
-                for l in f.loops: l[uv].uv = ((j+share(n, l.vert.co.z))/16, 1-min(max(l.vert.co.z/2.2, 0), 1))
-        me = bpy.data.meshes.new(s.name); bm.to_mesh(me); bm.free(); [me.materials.append(mat(m)) for m in names]; me.set_sharp_from_angle(angle=math.radians(38))
-        o = bpy.data.objects.new('body', me); bpy.context.collection.objects.link(o)
-        bpy.ops.export_scene.gltf(filepath=os.path.join(out, s.name + '.glb'), export_apply=True, export_yup=True, export_animations=False, export_texcoords=True); return len(me.polygons)
-    def export(s, out):
-        objs = {}
-        for n, p in s.parts.items():
-            me = bpy.data.meshes.new(n); bm = p['bm']; bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.to_mesh(me); bm.free()
+            bm = p['bm']; bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.transform(Matrix.Translation(p['at'])); L.append(bm)
+        lo = Vector([min((v.co[i] for bm in L for v in bm.verts), default=0) for i in range(3)]); hi = Vector([max((v.co[i] for bm in L for v in bm.verts), default=1) for i in range(3)]); size = (hi-lo).length
+        far = far or min(max(size*.16, .05), 2.2); fine = fine or getattr(s, 'fine', 0) or max(size*.055, .10)
+        for bm in L:
+            for _ in range(3):
+                es = [e for e in bm.edges if e.calc_length() > fine]
+                if not es or len(bm.faces) > 40000: break
+                bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True)
+            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+        ground = bmesh.new(); r = size*2; q = [ground.verts.new((x*r, y*r, -.02 if lo.z < -.3 else lo.z-.001)) for x, y in ((-1,-1),(1,-1),(1,1),(-1,1))]; ground.faces.new(q); sits = lo.z < -.3
+        baked = shade([(bm, 1.) for bm in L] + ([(ground, 0.)] if sits else []), far, size*.0006 + .001); ground.free(); objs = {}
+        for (n, p), bm, info in zip(s.parts.items(), L, baked):
+            col = bm.loops.layers.float_color.new('Color'); bm.verts.index_update()
+            for f in bm.faces:
+                for l in f.loops: l[col] = info[l.vert.index][1]
+            bm.transform(Matrix.Translation(-p['at'])); me = bpy.data.meshes.new(n); bm.to_mesh(me); bm.free()
             for m in p['mats']: me.materials.append(mat(m))
-            me.set_sharp_from_angle(angle=math.radians(38)); o = bpy.data.objects.new(n, me); bpy.context.collection.objects.link(o); objs[n] = o; o.location = p['at']
+            me.set_sharp_from_angle(angle=math.radians(38)); me.color_attributes.active_color = me.color_attributes['Color']; o = bpy.data.objects.new(n, me); bpy.context.collection.objects.link(o); objs[n] = o; o.location = p['at']
         for n, p in s.parts.items():
             par = p['parent'] or ('body' if n != 'body' else None)
             if par: objs[n].parent = objs[par]; objs[n].location = p['at'] - s.parts[par]['at']
-        bpy.ops.export_scene.gltf(filepath=os.path.join(out, s.name + '.glb'), export_apply=True, export_yup=True, export_animations=False, export_texcoords=False, export_extras=False)
-        return sum(len(o.data.loop_triangles) or len(o.data.polygons) for o in objs.values())
+        bpy.ops.export_scene.gltf(filepath=os.path.join(out, s.name + '.glb'), export_apply=True, export_yup=True, export_animations=False, export_texcoords=False, export_extras=False, export_vertex_color='NAME', export_vertex_color_name='Color', export_all_vertex_colors=False)
+        return sum(sum(len(q.vertices)-2 for q in o.data.polygons) for o in objs.values())

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://6ev60adhnv4b"
-path="res://.godot/imported/sifter.glb-083e3493de5f17e58d5bcdee455b8faa.scn"
+uid="uid://c5mmp4ckbbqbs"
+path="res://.godot/imported/shack.glb-180b9eacb6112bbeb431846dbfd0170d.scn"
 
 [deps]
 
-source_file="res://assets/models/sifter.glb"
-dest_files=["res://.godot/imported/sifter.glb-083e3493de5f17e58d5bcdee455b8faa.scn"]
+source_file="res://assets/models/shack.glb"
+dest_files=["res://.godot/imported/shack.glb-180b9eacb6112bbeb431846dbfd0170d.scn"]
 
 [params]
 

@@ -11,6 +11,9 @@ tools/check.sh                 # parse every script, plus lints for the dangling
 tests/run.sh [test_name]       # unit tests, parallel
 tests/balance.sh               # campaign length for solo and groups of 2, 4 and 8, must stay 30 to 75 h
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
+tests/pad.sh                   # the same with a made-up controller, from the main menu through every window
+tests/raid.sh                  # one plain fighter against raids at three ranks. They must win
+tests/play.sh [seed]           # a bot follows the guide from an empty base to calling a worm. Run after touching progression
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world
 tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
 tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them
@@ -19,7 +22,7 @@ tests/discord.sh               # two real games and a stand-in for the Discord a
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
 ```
 
-Look at a screenshot after any visual change. Do not judge a shader or model from code.
+Look at a screenshot after any visual change. `--shot eyes` shows every first person tool and blow, `ride` and `drum` the worm camera and the drumstake (`tools/shot.sh OUT 960x540 eyes`). `tools/look.sh OUT.png NAME` shows one model. Do not judge a shader or model from code.
 
 ## Where things are
 
@@ -30,10 +33,11 @@ Look at a screenshot after any visual change. Do not judge a shader or model fro
 | `scripts/net.gd` | Transport, LAN discovery, invitations |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
+| `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |
 | `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files |
-| `native/src/` | Rust: terrain, spice, factory, belts, sand, figures |
+| `native/src/` | Rust: terrain, spice, factory, belts, sand, figures, cloth, worms, vehicles |
 | `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces |
-| `tools/blender/models.py` | All models as code. `tools/audio/synth.py` all sound, `tools/art/` textures |
+| `tools/blender/models.py`, `people.py` | All models as code. `tools/audio/synth.py` all sound, `tools/art/` textures |
 | `docs/` | Read the one for the area you touch. `docs/ARCHITECTURE.md` first |
 
 ## Rules
@@ -41,7 +45,7 @@ Look at a screenshot after any visual change. Do not judge a shader or model fro
 1. **Rules live in `Sim`, clients only ask.** Add an action to `Sim.request`, tell clients with `emit`. Shared state changes only there.
 2. **Nothing a player does waits for the line.** Co-op, so the client is trusted: it moves, hits, dodges, drives and rides by itself, and `Guess` shows the result of requests at once. Others' movement goes through `Track`. See `docs/NETWORKING.md`.
 3. **Numbers go in `data.gd`.** After changing one, run `tests/balance.sh`.
-4. **No per-item or per-tile loops in GDScript at frame rate.** Put them in Rust or a shader. See `docs/PERFORMANCE.md`.
+4. **What runs every frame or over many things is Rust or a shader.** Physics, cloth, animation, worms, belts, sand. GDScript is for rules, menus and glue, where Rust gains nothing. Measure with `tests/frames.sh` before and after a move. See `docs/PERFORMANCE.md`.
 5. **Nothing for the first time during play.** Models, shaders, windows and pools are made behind the loading cover, see `Warm` and `docs/PERFORMANCE.md`.
 6. **One MultiMesh, not many nodes.** Repeated machines, belts, rocks and people never get their own node.
 7. **UI is built only from `UI` helpers** in `scripts/client/ui.gd`. No raw colours or fonts elsewhere.

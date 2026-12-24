@@ -8,6 +8,7 @@
 | `assets/fonts/Inter.ttf` | [rsms/inter](https://github.com/rsms/inter) | SIL OFL 1.1, text beside the file |
 | `assets/fonts/Jost.ttf` | [Google Fonts](https://fonts.google.com/specimen/Jost) | SIL OFL 1.1, text beside the file |
 | `assets/fonts/Symbols.ttf` | four signs (◎ ✦ ✕ →) cut from [DejaVu Sans](https://dejavu-fonts.github.io) and renamed | Bitstream Vera licence, text beside the file |
+| Body and face proportions of people | base mesh of [MakeHuman](http://www.makehumancommunity.org), brought in by `tools/blender/human_import.py`, shaped and dressed in `people.py` | CC0 |
 | Shrine monkey | Blender's built-in Suzanne mesh | free to use |
 
 The setting is inspired by desert science fiction in general and by the look of recent films. Houses, characters and texts are original. *Lissan al-Gaib* is used at the project owner's request. If this is ever sold, have someone qualified check that title and the marketing against existing trademarks.

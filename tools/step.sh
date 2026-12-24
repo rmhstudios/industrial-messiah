@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# tools/step.sh STATES OUT STEP[:window] ...   What a player sees at the start of a guide step. STATES is the folder tests/play.sh SEED STATES filled.
+cd "$(dirname "$0")/.."; S=$1; O=$2; shift 2; mkdir -p "$O"; export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-$(ls /usr/share/vulkan/icd.d/lvp*.json 2>/dev/null | head -1)}; R=${SIZE:-960x540}
+printf '%s\n' "$@" | xargs -P "${JOBS:-3}" -I{} bash -c 'n={}; o=${n#*:}; [ "$o" = "$n" ] && o=; n=${n%%:*}; timeout ${LIMIT:-110} xvfb-run -a -s "-screen 0 '"$R"'x24" ${GODOT:-godot} --path . --rendering-method forward_plus --audio-driver Dummy --resolution '"$R"' --fixed-fps ${FPS:-15} -- --shot step --state "'"$S"'/$n.step" ${o:+--open $o} --frames ${FRAMES:-30} --out "'"$O"'/$n$o.png" --preset ${PRE:-1} --set-scale 1.0 --set-upscaler 0 '"$EXTRA"' 2>&1 | grep -hE "SHOT|SCRIPT ERROR|SHADER ERROR|at: .*res://" | cut -c1-200'

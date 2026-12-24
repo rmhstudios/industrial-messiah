@@ -4,6 +4,7 @@ extends Node3D
 
 var terrain: Terrain; var spice: SpiceField; var fac: Factory; var claims: Array = []; var st := {}; var obj := [0, 0.0]; var crew := 0; var planet := 1; var my_id := 1
 var tv := TerrainView.new(); var sky := SkyView.new(); var builds := BuildView.new(); var figs := Figures.new(); var fx := Fx.new(); var ents := EntView.new(); var player := Player.new(); var hud; var post := ColorRect.new(); var rt
+var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.stuck
 var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var ambient: GPUParticles3D; var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
 
@@ -11,7 +12,8 @@ func setup(d: Dictionary) -> void:
 	guess.w = self
 	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); spice = SpiceField.new(terrain, Data.RESERVE * float(Data.CREWS[crew].reserve) * pow(1.7, planet - 1))
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
-	add_child(sky); add_child(tv); tv.setup(terrain, spice); add_child(figs); figs.nat.walk_on(terrain.nat); fx.w = self; add_child(fx); add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z) + PI; player.body_yaw = player.yaw; add_child(player); _scenery()
+	add_child(sky); add_child(tv); tv.setup(terrain, spice); add_child(figs); figs.nat.walk_on(terrain.nat); fx.w = self; add_child(fx); add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z)   # out from the hub, over the spice
+	player.body_yaw = player.yaw; add_child(player); _scenery()
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); _pm = ShaderMaterial.new(); _pm.shader = load("res://shaders/post.gdshader"); post.material = _pm; post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(post)
 	hud = load("res://scripts/client/hud.gd").new(); hud.w = self; add_child(hud); if Discord.it: Discord.it.asked.connect(hud.ask)
 	rt = RayTracing.new(); rt.w = self; add_child(rt)
@@ -33,6 +35,24 @@ func pack_load() -> int:
 func cant_afford(cost: Dictionary, n := 1) -> String:
 	for k in cost: if st.storage.get(k, 0) < cost[k] * n: return "Needs %d %s" % [cost[k] * n, Data.ITEMS[k].name.to_lower()]
 	return ""
+## The nearest good spice in a claimed field, on the side you come from.
+var _spot := Vector2.INF; var _spot_t := -1e9
+func spot_of_spice() -> Vector2:
+	var now := Time.get_ticks_msec() * 0.001; if _spot.is_finite() and now - _spot_t < 1.0: return _spot
+	_spot_t = now; var c := Data.erg_center(0); var a := player.p2(); if a.distance_to(c) < float(Data.ERGS[0].r): _spot = c; return c
+	for i in 80: var q := a.lerp(c, i / 80.0); if spice.amount_at(q) > 0.05: _spot = q + (c - a).normalized() * 7.0; return _spot
+	_spot = c; return c
+## Why this machine stands still, in words. "" while it runs.
+func trouble(b: Factory.B) -> String:
+	var why: int = stuck.get(b.id, 0); if why > 0: return "needs %s" % Data.ITEMS[Data.KEYS[why]].name.to_lower()
+	match why:
+		-1: return "output is full"
+		-2: return "no conveyor leads away"
+		-3: return "nothing chosen yet"
+		-4: return "your stores keep their last %s" % b.recipe
+	return ""
+## Holds a steady tremble. Unlike shake() it does not add up, however long it lasts.
+func rumble(v: float) -> void: player.trauma = maxf(player.trauma, v)
 func shake(v: float) -> void: player.trauma = minf(1.0, player.trauma + v)
 
 func _scenery() -> void:
@@ -63,11 +83,13 @@ func _on(m: String, d: Variant) -> void:
 	match m:
 		"state":
 			var i := my_stat(); st = d; claims = d.claims; for k in st.players.size(): if st.players[k][0] == my_id: guess.caught_up(st.players[k][7]); if i[1] != "": i[7] = st.players[k][7]; st.players[k] = i   # "me" is newer
+			_show_rubble()
 		"me":
 			if d.is_empty() or d[5] < guess.mine: return   # older than what you did since
 			var i := my_stat(); for k in 5: i[2 + k] = d[k]
 			if d[2] <= 0.0: player.dead = false
 		"active": builds.set_active(d)
+		"stuck": stuck = {}; for i in range(0, d.size(), 2): stuck[d[i]] = d[i + 1]
 		"spice": spice.nat.apply_tints(d); tv.set_spice(spice)
 		"badd":
 			var seen := guess.confirm(d); placed(d, not seen); guess.confirmed(d)
@@ -86,20 +108,29 @@ func _on(m: String, d: Variant) -> void:
 			if d[0] == 0 and player.worm == d[1]: player.ride(0)
 			elif d[0] and player.worm != d[0]: player.ride(d[0])
 		"strike": blows.append([ents.beat.lag, d])   # you see enemies a moment late, so the blow lands when its swing does
-		"hurt": hurt = minf(1.0, hurt + d[0] * 0.02); shake(0.35); Sfx.play("hurt", player.pos)
+		"hurt": hurt = minf(1.0, hurt + d[0] * 0.02); shake(0.35); Sfx.play("hurt", player.pos); Pad.buzz(0.5, clampf(0.25 + d[0] * 0.02, 0.3, 1.0), 0.22)
 		"died": player.fall()
-		"spawn": player.dead = false; player.pos = d; player.vel = Vector3.ZERO
+		"spawn": player.dead = false; player.pos = d; player.vel = Vector3.ZERO; player.yaw = atan2(-d.x, -d.z)
 		"obj": obj = d
-		"ach": if Settings.unlock(d): hud.achievement(d); Sfx.play("ach")
+		"ach": if Settings.unlock(d): hud.achievement(d)
 		"fx": _fx(d[0], d[1], d[2])
 	hud.on_message(m, d)
 
 ## Puts a building into the client's world, with noise and dust unless you have seen that already.
 func placed(d: Array, loud: bool) -> void:
-	var o := fac.at(d[2]); if o and o.kind == "belt": builds.removed(o)   # a belt laid over another one replaces it
+	var piece: bool = Data.BUILDINGS[d[1]].kind == "shell"; var o := fac.at(d[2]) if not piece else null; if o and o.kind == "belt": builds.removed(o)   # a belt laid over another one replaces it
 	var b := fac.add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if d[5] != "": fac.set_recipe(b, d[5])
 	if d[6] != "": b.filter = d[6]
-	builds.added(b); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0: fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
+	builds.added(b, not loud); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0 and (not piece or randf() < 0.3): fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
+## What was wrecked and can be raised again lies about as rubble.
+func near_ruin(p: Vector2) -> bool: return ruins().any(func(r): return (r[5] as Vector2).distance_to(p) < 6.0)
+func ruins() -> Array: return st.get("ruins", [])
+var _rubble: MultiMeshInstance3D; var _rubble_n := -1
+func _show_rubble() -> void:
+	var r := ruins(); if hash(r) == _rubble_n: return
+	_rubble_n = hash(r); if _rubble == null: _rubble = Mats.multi(Mats.model("rubble")[0].mesh, 80); add_child(_rubble)
+	_rubble.multimesh.visible_instance_count = mini(r.size(), 80)
+	for i in mini(r.size(), 80): var c: Vector2 = r[i][5]; var k: float = Data.BUILDINGS[r[i][0]].size; _rubble.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 2.1).scaled(Vector3(k, sqrt(k), k)), terrain.at(c)))
 func gone(id: int, violent: bool, quiet := false) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null: return
 	var c := terrain.at(b.center()); builds.removed(b); fac.remove(b); builds.around(b.pos, b.size); if quiet: return
@@ -111,8 +142,8 @@ func _struck(d: Array) -> void:
 	if player.dead or d[3] and not ents.view.has(d[3]) and d[4] > 0.0: return   # it fell before its swing landed
 	if player.dodge_t > 0.0 or d[4] > 0.0 and d[3] and (ents.view[d[3]].pos as Vector2).distance_to(player.p2()) > d[4] + 1.0: return
 	var how := player.guard(d[1]); var n: float = d[0]; var me_ := my_stat()
-	if how == "parry": _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
-	elif how == "block": _fx("block", player.pos, 0); n *= 0.25
+	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
+	elif how == "block": Pad.buzz(0.4, 0.5, 0.12); _fx("block", player.pos, 0); n *= 0.25
 	if n > 0.0 and me_[5] > 0.0 and (not d[2] or n < 25.0): var s := minf(me_[5], n); me_[5] -= s; n -= s; _fx("shield", player.pos, 0)
 	if n > 0.0: me_[2] = maxf(0.0, me_[2] - n); _on("hurt", [n, d[1]])
 	guess.mine = Net.send("took", [d[0], d[1], d[2], how]); if me_[2] <= 0.0: player.fall()
@@ -143,6 +174,17 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"charter": Sfx.play("objective")
 		"launch": fx.burst("land", p); Sfx.play("catapult", p)
 
+## All drumstakes strike together: the collar lands, sand jumps off the ground in a ring, and you feel it in your feet.
+var beat := 0.0
+func _drums(dt: float, c: Vector3) -> void:
+	beat += dt * 0.82; if beat < 1.0: RenderingServer.global_shader_parameter_set("beat", beat); return
+	beat = fmod(beat, 1.0); RenderingServer.global_shader_parameter_set("beat", beat)
+	for b: Factory.B in fac.machines:
+		if b.kind != "thumper" or not builds.active.has(b.id): continue
+		var p := terrain.at(b.center()); var d := p.distance_to(c); if d > 260.0: continue
+		Sfx.play("drum", p + Vector3.UP, 1.4); shake(0.22 * (1.0 - clampf(d / 45.0, 0.0, 1.0)))
+		if d < 120.0: fx.burst("land", p); tv.scuff(p, 3.4, 0.5); tv.ripple(p, 4.2, 0.62, 0.055)
+
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1); Probe.go()
 	sky.clock = fmod(sky.clock + dt / 1440.0, 1.0); var target: float = st.clock; if absf(angle_difference(sky.clock * TAU, target * TAU)) > 0.02: sky.clock = target
@@ -150,6 +192,6 @@ func _process(dt: float) -> void:
 	Probe.lap("sky"); if director: director.tick(dt)
 	Probe.lap("director")
 	for i in range(blows.size() - 1, -1, -1): blows[i][0] -= dt; if blows[i][0] <= 0.0: var d: Array = blows[i][1]; blows.remove_at(i); _struck(d)
-	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.update(dt, c); Probe.lap("builds"); figs.update(dt, c); ents.footfalls(); Probe.lap("figures"); tv.update(c, dt); Probe.lap("terrain"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
-	ambient.amount_ratio = clampf(0.45 + sky.storm, 0.0, 1.0); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35)
+	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.update(dt, c, sky.storm); ents.footfalls(); Probe.lap("figures"); tv.update(c, dt); Probe.lap("terrain"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
+	ambient.amount_ratio = clampf(0.15 + sky.storm, 0.0, 1.0); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35)
 	Sfx.scene(self, dt); Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

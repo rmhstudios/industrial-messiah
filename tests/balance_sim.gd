@@ -18,7 +18,7 @@ func _init() -> void:
 	for x in a: if x.is_valid_int(): crew = int(x)
 	var c: Dictionary = Data.CREWS[crew].duplicate(); for x in a: if "=" in x: c[x.get_slice("=", 0)] = float(x.get_slice("=", 1))
 	n = c.players; cm = c.cost; reserve = Data.RESERVE * c.reserve
-	st = {plate = 60.0, gear = 10.0}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
+	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate, gear = 10.0}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
 	while ext < reserve - 1.0 and t < 60 * 150: _minute(); t += 1
 	var h := t / 60.0
 	print("%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s)" % [c.name, h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at])
@@ -40,7 +40,8 @@ func say(s: String) -> void: log.append("%6.2fh  L%d  $%s  %s" % [t / 60.0, leve
 func unlock(s: String) -> void:
 	if t - last_buy > worst_gap and level < 14: worst_gap = t - last_buy; gap_at = "before %s at %.1fh" % [s, t / 60.0]
 	last_buy = t; say(s)
-func cap() -> float: return (Data.HUB_CAP + silos * Data.SILO_CAP) * maxf(1.0, cm)
+var racks := 0; var room := false
+func cap() -> float: return (Data.BUILDINGS.shack.store + racks * Data.BUILDINGS.rack.store + silos * Data.BUILDINGS.silo.store) * maxf(1.0, cm)
 func add(k: String, v: float) -> float: var q := minf(v, cap() - st.get(k, 0.0)); st[k] = st.get(k, 0.0) + q; made[k] = made.get(k, 0.0) + q; return q
 func has(k: String, v: float) -> bool: return st.get(k, 0.0) >= v
 func afford(items: Dictionary, money := 0.0, keep := {}) -> bool:
@@ -77,7 +78,7 @@ func _minute() -> void:
 	var room: float = cap() * 1.5 - st.get("raw_spice", 0.0); var got := extract(minf(rate(), maxf(room, 0.0))); st["raw_spice"] = st.get("raw_spice", 0.0) + got
 	if mach.get("ore_fe", 0) == 0: add("ore_fe", 22.0 * n)
 	# power
-	var g: float = 40.0 + gen.get("turbine", 0) * 24.0 + gen.get("solar", 0) * 22.0; var d := derr * 12.0 + harv * 2.0
+	var g: float = float(Data.BUILDINGS.shack.power) + gen.get("turbine", 0) * 24.0 + gen.get("solar", 0) * 22.0; var d := derr * 12.0 + harv * 2.0
 	for r in mach: d += mach[r] * -float(Data.BUILDINGS[{"ore_fe": "miner", "ore_cu": "miner", "sand": "sandpump", "water": "windtrap"}.get(r, Data.RECIPES[r].machine if Data.RECIPES.has(r) else "miner")].power)
 	for q in [["generator", "fuel", 12.0, 160.0], ["reactor", "canned", 6.0, 900.0]]:
 		var u: float = minf(gen.get(q[0], 0), st.get(q[1], 0.0) / q[2]); g += u * q[3]; st[q[1]] = st.get(q[1], 0.0) - u * q[2] * clampf(d / maxf(g, 1.0), 0.2, 1.0)
@@ -105,6 +106,8 @@ func _minute() -> void:
 		for k in rc.output: add(k, q * rc.output[k])
 	if verbose and t % 60 == 0: say("GOAL %s $%.0f boost %.2f starved %s util %s" % [keep, keep_money, boost, starved, util]); say("raw/min %.0f sat %.2f mach %s gen %s st %s" % [rate(), sat, mach, gen, _short()])
 	labour = minf(labour + n * pow(n, -0.15) * FOCUS, 12.0 * n)
+	if not room and mach.get("plate", 0) > 1 and has("plate", 120.0): st.plate -= 45.0 + 8.0; room = true; labour -= PLACE_MIN; say("ROOM")   # a roof and a bunk, then shelves as they fill up
+	if room and racks < 9 and has("plate", 60.0) and st.values().any(func(v): return v > cap() * 0.8) or room and racks < 9 and keep.values().any(func(v): return v > cap() * 0.7) and has("plate", 30.0): st.plate -= Data.BUILDINGS.rack.cost.plate; racks += 1; labour -= PLACE_MIN * 0.3
 	_goals(); _expand(); _market()
 	var f := ext / reserve
 	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct - 0.000001: level += 1; rank_t[level] = t / 60.0; unlock("RANK " + Data.PROPHECIES[level].title)
@@ -139,7 +142,7 @@ func build(type: String, key: String, into: Dictionary) -> bool:
 	var def: Dictionary = Data.BUILDINGS[type]; if def.has("tech") and not techs.has(def.tech): return false
 	var it: Dictionary = def.cost.duplicate(); it["plate"] = it.get("plate", 0) + 6
 	if labour < PLACE_MIN: return false
-	if not afford(it) and techs.is_empty(): # early on people top up at the hub
+	if not afford(it) and (techs.is_empty() or mach.get("plate", 0) == 0): # early on people top up at the hub
 		for k in it: 
 			var miss: float = it[k] - st.get(k, 0.0); var c: float = Data.ITEMS[k].value * Data.BUY_MARKUP * miss
 			if miss > 0.0 and k in Data.BUYABLE and credits - c > 0.0: credits -= c; st[k] = it[k]

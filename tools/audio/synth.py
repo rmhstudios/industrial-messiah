@@ -34,7 +34,9 @@ def metal(d, f, n=9, dec=5., seed=0):
     r = np.random.default_rng(seed); t = T(d); return sum(np.sin(TAU*f*k*(1 + r.uniform(-.01, .01))*t + r.random()*6)*np.exp(-t*dec*(1 + i*.35))/(1 + i*.5) for i, k in enumerate((1, 1.51, 2.32, 2.76, 3.9, 5.4, 6.7, 8.2, 10.1)[:n]))
 def thump(d, f0=110, f1=38, k=6): return sweep(d, f0, f1, k)*env(d, .002, None, 2.4)
 
+def drum(): d = 1.5; save('drum', taiko(d, 44) + .5*filt(noise(d), 200, 1400)*env(d, .001, .05) + .30*filt(noise(d), 700, 3200)*env(d, .01, .35), .9)
 def sfx():
+    drum()
     for i in range(4):
         d = .26; save(f'step_sand{i+1}', filt(noise(d), 380 + i*70, 3400)*env(d, .03, None, 2.2)*wobble(d, 60, .7) + .35*filt(noise(d), None, 180)*env(d, .01, .12), .5)
         d = .16; save(f'step_rock{i+1}', filt(noise(d), 900, 6000)*env(d, .001, .05, 3)*.5 + thump(d, 190 + i*18, 90)*.6 + filt(noise(d), 300, 1400)*env(d, .002, .12)*.4, .5)
@@ -161,4 +163,4 @@ def track(k):
     save('music_' + n, o, .85, 4, n not in ('trailer',))
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops', *tracks()]: dict(sfx=sfx, loops=loops).get(a, lambda: track(a))()
+    for a in sys.argv[1:] or ['sfx', 'loops', *tracks()]: dict(sfx=sfx, loops=loops, drum=drum).get(a, lambda: track(a))()

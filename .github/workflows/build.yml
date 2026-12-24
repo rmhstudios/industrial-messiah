@@ -30,16 +30,9 @@ jobs:
           key: cargo-${{ matrix.name }}-${{ hashFiles('native/Cargo.lock', 'native/src/**') }}
           restore-keys: cargo-${{ matrix.name }}-
       - name: Build
-        if: matrix.name != 'macos'
         shell: bash
+        env: { MACOSX_DEPLOYMENT_TARGET: '13.0' }
         run: cd native && cargo build --release --locked && mkdir -p bin && cp target/release/${{ matrix.lib }} bin/
-      - name: Build universal
-        if: matrix.name == 'macos'
-        env: { MACOSX_DEPLOYMENT_TARGET: '11.0' }
-        run: |
-          cd native; rustup target add x86_64-apple-darwin aarch64-apple-darwin; mkdir -p bin
-          cargo build --release --locked --target x86_64-apple-darwin --target aarch64-apple-darwin
-          lipo -create target/*-apple-darwin/release/${{ matrix.lib }} -output bin/${{ matrix.lib }}; lipo -info bin/${{ matrix.lib }}
       - uses: actions/upload-artifact@v4
         with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error }
 
@@ -58,14 +51,6 @@ jobs:
     timeout-minutes: 25
     steps: *build
 
-  # Built on Intel machines, which are easier to get than Apple ones. The result is universal.
-  native-macos:
-    name: Rust core (${{ matrix.name }})
-    strategy: { matrix: { include: [{ name: macos, os: macos-15-intel, lib: libmessiah_native.dylib }] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    steps: *build
-
   test:
     name: Test (${{ matrix.suite }})
     needs: native-linux
@@ -73,7 +58,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { suite: [check, unit, balance, opening, net, feel, frames, discord, saves] }
+      matrix: { suite: [check, unit, balance, opening, pad, play, net, feel, frames, discord, saves] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -86,6 +71,7 @@ jobs:
           case ${{ matrix.suite }} in
             check) tools/check.sh ;;
             unit) tests/run.sh ;;
+            play) LIMIT=900 tests/play.sh ;;
             frames) LIMIT_MS=40 tests/frames.sh ;;   # shared machines are uneven, so this only catches gross hitches
             *) tests/${{ matrix.suite }}.sh ;;
           esac
@@ -101,7 +87,7 @@ jobs:
         include:
           - { preset: Windows, dir: windows, file: IndustrialMessiah.exe }
           - { preset: Linux, dir: linux, file: IndustrialMessiah.x86_64 }
-    steps: &export
+    steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: native-*, path: native/bin, merge-multiple: true }
@@ -118,19 +104,46 @@ jobs:
           # Shaders are compiled into the build, so players do not wait for them. That needs a graphics driver, a software one will do.
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers > /dev/null
           xvfb-run -a godot --path . --rendering-method forward_plus --audio-driver Dummy --export-release ${{ matrix.preset }} build/${{ matrix.dir }}/${{ matrix.file }} 2>&1 | tee export.txt | grep -vE '^\[ *[0-9]+% \]' || true
-          # Only Godot on Apple silicon can compile shaders for Mac. There the loading cover does it on first start.
-          [ ${{ matrix.preset }} = macOS ] || grep -q baking_shaders export.txt || { echo "Shaders were not compiled into this build"; exit 1; }
+          grep -q baking_shaders export.txt || { echo "Shaders were not compiled into this build"; exit 1; }
           ls -la build/${{ matrix.dir }}; test -s build/${{ matrix.dir }}/${{ matrix.file }}
       - uses: actions/upload-artifact@v4
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: 'build/${{ matrix.dir }}', if-no-files-found: error }
 
-  export-macos:
-    name: Export (${{ matrix.preset }})
-    needs: [native-linux, native-macos]
-    runs-on: ubuntu-22.04
-    timeout-minutes: 25
-    strategy: { matrix: { include: [{ preset: macOS, dir: macos, file: IndustrialMessiah.zip }] } }
-    steps: *export
+  # Apple silicon only. All in one job, because free Macs are rare: GitHub gives up on a job that finds none for 15 minutes.
+  # On a Mac, because only Godot there can compile shaders for Metal.
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: cargo-macos-${{ hashFiles('native/Cargo.lock', 'native/src/**') }}
+          restore-keys: cargo-macos-
+      - name: Rust core
+        env: { MACOSX_DEPLOYMENT_TARGET: '13.0' }
+        run: cd native && cargo build --release --locked && mkdir -p bin && cp target/release/libmessiah_native.dylib bin/
+      - run: tools/ci/godot.sh $GODOT_VERSION templates
+      - name: Export
+        run: |
+          tools/ci/import.sh; mkdir -p build/macos
+          godot --path . --rendering-method forward_plus --audio-driver Dummy --export-release macOS build/macos/IndustrialMessiah.zip 2>&1 | tee export.txt | grep -vE '^\[ *[0-9]+% \]' || true
+          grep -q baking_shaders export.txt || { echo "Shaders were not compiled into this build"; exit 1; }
+          ls -la build/macos; unzip -p build/macos/IndustrialMessiah.zip '*Contents/Info.plist' | grep -A1 GameMode
+      - uses: actions/upload-artifact@v4
+        with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error }
+      - name: Start
+        run: |
+          mkdir game; cd game; unzip -q ../build/macos/IndustrialMessiah.zip; X=$(find . -path '*Contents/MacOS/*' -type f | head -1); codesign -dv "$X" 2>&1 | head -5; lipo -archs "$X"
+          "$X" --headless --quit-after 600 -- --server x > log.txt 2>&1 & P=$!
+          for i in $(seq 60); do grep -q 'SERVER listening' log.txt && break; sleep 1; done
+          cat log.txt; kill $P 2>/dev/null || true
+          grep -q 'SERVER listening' log.txt
+          ! grep -q 'SCRIPT ERROR' log.txt
 
   smoke:
     name: Start on ${{ matrix.os }}
@@ -143,7 +156,7 @@ jobs:
         include:
           - { dir: linux, os: ubuntu-22.04 }
           - { dir: windows, os: windows-latest }
-    steps: &smoke
+    steps:
       - uses: actions/download-artifact@v4
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: game }
       - name: Run a dedicated server for ten seconds
@@ -153,7 +166,6 @@ jobs:
           case ${{ matrix.dir }} in
             linux) chmod +x IndustrialMessiah.x86_64; X=./IndustrialMessiah.x86_64 ;;
             windows) X=./IndustrialMessiah.exe ;;
-            macos) unzip -q IndustrialMessiah.zip; X=$(find . -path '*Contents/MacOS/*' -type f | head -1) ;;
           esac
           "$X" --headless --quit-after 600 -- --server x > log.txt 2>&1 & P=$!
           for i in $(seq 60); do grep -q 'SERVER listening' log.txt && break; sleep 1; done
@@ -161,29 +173,12 @@ jobs:
           grep -q 'SERVER listening' log.txt
           ! grep -q 'SCRIPT ERROR' log.txt
 
-  smoke-macos:
-    name: Start on ${{ matrix.os }}
-    needs: export-macos
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { include: [{ dir: macos, os: macos-15-intel }] } }
-    steps: *smoke
-
-  # Same check on Apple silicon. Not needed for a release, because GitHub sometimes has no such machine free for a long time.
-  smoke-macos-arm:
-    name: Start on ${{ matrix.os }}
-    needs: export-macos
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    strategy: { matrix: { include: [{ dir: macos, os: macos-latest }] } }
-    steps: *smoke
-
   # Every playable build goes to the Releases page. A push to main publishes the version in scripts/data.gd if it is
   # new, and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    needs: [test, native-test, smoke, smoke-macos]
+    needs: [test, native-test, smoke, macos]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: { contents: write }

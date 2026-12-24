@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b2kfeqrjo6dpx"
-path="res://.godot/imported/sword.glb-71c319795b8822864dc033d81dd9d7fb.scn"
+uid="uid://di5vg6bovrt8b"
+path="res://.godot/imported/bed.glb-b121624995887e5255a9db139c221ef5.scn"
 
 [deps]
 
-source_file="res://assets/models/sword.glb"
-dest_files=["res://.godot/imported/sword.glb-71c319795b8822864dc033d81dd9d7fb.scn"]
+source_file="res://assets/models/bed.glb"
+dest_files=["res://.godot/imported/bed.glb-b121624995887e5255a9db139c221ef5.scn"]
 
 [params]
 

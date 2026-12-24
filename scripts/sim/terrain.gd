@@ -14,6 +14,7 @@ var nat := NativeTerrain.new()
 var ores: Array = []               ## {item, pos: Vector2, r}
 var outposts := PackedVector2Array() ## one per erg
 var landmarks: Dictionary = {}     ## easter egg places
+var deeps := PackedVector2Array()  ## middles of the deep sand, nearest to the hub first
 static var _cache := {}
 
 ## Planets are immutable, so the host's server and client share one.
@@ -35,6 +36,28 @@ func _init(s := 1) -> void:
 		peak = nat.peak(), duck = outposts[4] + Vector2(27, 9), pyramid = Data.erg_center(3) + Vector2.from_angle(1.9) * 172.0,
 		box = outposts[2] + Vector2(-24, 14), monkey = Data.erg_center(5) + Vector2.from_angle(4.4) * 196.0,
 	}
+
+	_find_deeps()
+
+## Spots with the most open sand around them, apart from each other and outside the spice.
+func _find_deeps() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = seed * 7 + 3; var all := []
+	for i in 900:
+		var p := Vector2.from_angle(r.randf() * TAU) * r.randf_range(300.0, 860.0); var free := 0
+		for k in Data.ERGS.size(): if p.distance_to(Data.erg_center(k)) < float(Data.ERGS[k].r) + 25.0: free = -99
+		if free < 0 or is_rock(p.x, p.y): continue
+		for ring in [30.0, 55.0, 80.0, 110.0, 150.0]:
+			for a in 12: var q: Vector2 = p + Vector2.from_angle(a * TAU / 12.0) * ring; free += int(not is_rock(q.x, q.y))
+			if free % 12: break
+		all.append([free - p.length() * 0.012, p])
+	all.sort_custom(func(a, b): return a[0] > b[0]); var out := []
+	for gap in [330.0, 240.0, 150.0]:
+		for a in all: if out.size() < Data.DEEPS.size() and not out.any(func(o): return o.distance_to(a[1]) < gap): out.append(a[1])
+	out.sort_custom(func(a, b): return a.length() < b.length()); deeps = PackedVector2Array(out)
+## Which deep this is, or -1.
+func deep_at(p: Vector2) -> int:
+	for i in deeps.size(): if deeps[i].distance_to(p) < Data.DEEP_R: return i
+	return -1
 
 func height(x: float, z: float) -> float: return nat.height(x, z)
 func at(p: Vector2) -> Vector3: return Vector3(p.x, nat.height(p.x, p.y), p.y)

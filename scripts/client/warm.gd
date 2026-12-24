@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Shows everything once behind a cover before play starts, so that no model is loaded and no shader is compiled at the
 ## moment it first appears. Leaves by itself.
 
-const FRAMES := 24; const TABS := ["build", "research", "market", "map", "stores"]
+const FRAMES := 24; const TABS := ["build", "research", "market", "map", "stores", "deeds"]
 var w: World; var cover := ColorRect.new(); var stand := Node3D.new(); var n := 0
 
 func _ready() -> void:
@@ -19,9 +19,11 @@ func _process(_dt: float) -> void:
 	if n == 2: w.fx.sparks(at); w.fx.beam(at, at + Vector3.UP, Color.BLACK); w.fx.flash(at, Color.BLACK, 0.1, 5.0, 0.2)
 	if n >= 4 and n - 4 < TABS.size() and not _skip(): w.hud.rehearse(TABS[n - 4])
 	if n == 3: _letters()
-	if n == FRAMES or _skip(): stand.queue_free(); set_process(false); var t := create_tween(); t.tween_property(cover, "color:a", 0.0, 0.0 if _skip() else 0.6); t.tween_callback(queue_free)
+	if n == FRAMES or _skip():
+		stand.queue_free(); set_process(false); for l in cover.get_children(): l.queue_free()   # letters would stay behind while the cover fades
+		var t := create_tween(); t.tween_property(cover, "color:a", 0.0, 0.0 if _skip() else 0.6); t.tween_callback(queue_free)
 ## Drawing a letter for the first time in a size is slow. These are the sizes that pop up during play, outside of windows.
 func _letters() -> void:
 	var all := ""; for i in range(32, 127): all += char(i)
-	for q in [[14, "body", 400, 0], [13, "body", 400, 0], [16, "body", 600, 0], [18, "body", 300, 0], [58, "title", 200, 22], [9, "body", 500, 0]]: var l := UI.label(all + "✦◎", q[0], UI.INK, q[1], q[2], q[3]); cover.add_child(l)
+	for q in [[14, "body", 400, 0], [13, "body", 400, 0], [16, "body", 600, 0], [18, "body", 300, 0], [58, "title", 200, 22], [9, "body", 500, 0], [10, "body", 700, 0], [12, "body", 700, 0]]: var l := UI.label(all + "✦◎", q[0], UI.INK, q[1], q[2], q[3]); cover.add_child(l)
 func _skip() -> bool: return w.director != null and not Probe.on

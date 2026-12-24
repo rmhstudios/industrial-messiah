@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b1irsp0d3eu"
-path="res://.godot/imported/gun.glb-9db223c0f30efb6417ced3c92b39dcfd.scn"
+uid="uid://genqwysd5kah"
+path="res://.godot/imported/rubble.glb-42e1191cd7f1a1e15a31dab20e2c1152.scn"
 
 [deps]
 
-source_file="res://assets/models/gun.glb"
-dest_files=["res://.godot/imported/gun.glb-9db223c0f30efb6417ced3c92b39dcfd.scn"]
+source_file="res://assets/models/rubble.glb"
+dest_files=["res://.godot/imported/rubble.glb-42e1191cd7f1a1e15a31dab20e2c1152.scn"]
 
 [params]
 

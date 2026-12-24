@@ -25,6 +25,7 @@ func _opts() -> void:
 	for k in cells: for n in cells[k].nodes: n.visibility_range_end = Settings.v.builds if String(k).get_slice(",", 2) in SMALL else 0.0
 
 func base_y(type: String, pos: Vector2i) -> float:
+	var f := fac.level_at(pos); if not is_nan(f): return f
 	var n: int = Data.BUILDINGS[type].size; var s := 0.0; var hi := -1e9; var c := 0
 	for y in n + 1: for x in n + 1: var h := t.height((pos.x + x) * 2.0, (pos.y + y) * 2.0); s += h; hi = maxf(hi, h); c += 1
 	return lerpf(s / c, hi, 0.35)
@@ -43,8 +44,13 @@ func bend(b: Factory.B) -> int:
 	return 0 if fr == fl else (1 if fr else -1)
 func shape(b: Factory.B) -> String:
 	var k := bend(b); return b.type if k == 0 else ("corner_r" if k > 0 else "corner_l")
+## Where a piece of a room goes, standing or still wished for.
+func piece_at(type: String, pos: Vector2i, rot: int, level := NAN) -> Transform3D:
+	var l: int = Data.BUILDINGS[type].layer; var c := Vector2(pos) * 2.0 + (Vector2.ONE if l < 2 else (Vector2(0, 1) if rot & 1 == 0 else Vector2(1, 0))); var y := level if not is_nan(level) else fac.level_for(type, pos, rot)
+	return Transform3D(Basis(Vector3.UP, yaw(rot & 1 if l == 2 else 0)), Vector3(c.x, y + (Data.ROOM_H if l == 1 else 0.0), c.y))
 func transform_of(b: Factory.B) -> Transform3D:
-	var c := b.center(); var d := dirv(b.rot)
+	if b.kind == "shell": return piece_at(b.type, b.pos, b.rot, b.level)
+	var c := b.center(); var d := dirv(b.rot); var deck := fac.level_at(b.pos); if not is_nan(deck) and b.size == 1: return Transform3D(Basis(Vector3.UP, yaw(b.rot)), Vector3(c.x, deck, c.y))
 	if b.size == 1 and b.kind != "wall" and b.kind != "turret" and b.kind != "repair" and b.kind != "thumper":
 		var hf := t.height(c.x + d.x, c.y + d.z); var hb := t.height(c.x - d.x, c.y - d.z); if bend(b) != 0: var m := (hf + hb) * 0.5; hf = m; hb = m
 		return Transform3D(Basis(Vector3(-d.z, 0, d.x), Vector3.UP, Vector3(-d.x, (hb - hf) * 0.5, -d.z)), Vector3(c.x, (hf + hb) * 0.5, c.y))
@@ -68,13 +74,45 @@ func _leave(b: Factory.B) -> void:
 	if i != end: c.ids[i] = c.ids[end]; c.xf[i] = c.xf[end]; var o: Factory.B = fac.all.get(c.ids[i]); if o: o.data.vi = i   # the last one takes its place
 	c.ids.pop_back(); c.xf.pop_back(); if i != end and end <= c.cap: _write(c, i, false)
 	for n in c.nodes: n.multimesh.visible_instance_count = mini(end, c.cap)
+## What the shader knows of a building: does it work, and how fast does its belt run.
+func _state(id: int, on: bool) -> Color: var b: Factory.B = fac.all.get(id); return Color(float(on), float(b.def.speed) if b and Factory.beltlike(b) else 0.0, 0, 0)
 func _write(c: Dictionary, i: int, count: bool) -> void:
-	var on := Color(1.0 if active.has(c.ids[i]) else 0.0, 0, 0, 0)
+	var on := _state(c.ids[i], active.has(c.ids[i]))
 	for p in c.nodes.size(): var m: MultiMesh = c.nodes[p].multimesh; m.set_instance_transform(i, c.xf[i] * c.parts[p].xf); m.set_instance_custom_data(i, on); if count: m.visible_instance_count = mini(c.ids.size(), c.cap)
 ## Belts next to a changed building may bend differently now. Call after the change.
 func around(pos: Vector2i, size := 1) -> void:
 	for i in size: for q in [Vector2i(i, -1), Vector2i(i, size), Vector2i(-1, i), Vector2i(size, i)]: var o := fac.at(pos + q); if o and o.kind == "belt": touch(o)
-func added(b: Factory.B) -> void: touch(b); around(b.pos, b.size)
+func added(b: Factory.B, now := false) -> void:
+	touch(b); around(b.pos, b.size); if not now: young[b.id] = 0.0
+## At night the machines nearest to you light the ground in front of them. A fixed set of lamps moves from one to the next.
+var lamps: Array = []; var dark := 0.0; var _look := 0.0
+func _lamps(dt: float, cam: Vector3) -> void:
+	if lamps.is_empty(): for i in 14: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.62, 0.30); l.omni_attenuation = 1.3; l.light_specular = 0.6; add_child(l); lamps.append({l = l, id = -1, k = 0.0})
+	_look -= dt; if _look <= 0.0: _look = 0.5; _share_lamps(cam)
+	for i in lamps.size():
+		var q: Dictionary = lamps[i]; var b: Factory.B = fac.all.get(q.id); q.k = move_toward(q.k, 1.0 if b and q.get("stay", false) else 0.0, dt * 1.6); var on: float = q.k * dark; q.l.visible = on > 0.01; if b == null or not q.l.visible: continue
+		var x: Transform3D = b.data.get("xf", Transform3D.IDENTITY); var big := b.kind == "hub"; q.l.position = x.origin + x.basis.z.normalized() * (b.size + 1.2) + Vector3.UP * (5.5 if big else 2.6); q.l.omni_range = 26.0 if big else 9.0 + b.size; q.l.light_energy = on * (7.0 if big else 2.6) * (1.0 if active.has(q.id) or big else 0.55)
+func _share_lamps(cam: Vector3) -> void:
+	var near := []
+	if dark > 0.02:
+		for b: Factory.B in fac.machines:
+			if b.size < 2 or not b.data.has("xf"): continue
+			var d := (b.data.xf as Transform3D).origin.distance_squared_to(cam) / (9.0 if b.kind == "hub" else 1.0); if d < 25600.0: near.append([d, b.id])
+	near.sort_custom(func(a, b): return a[0] < b[0]); var want := {}
+	for q in near.slice(0, lamps.size() - 2): want[q[1]] = true
+	for q in lamps: q.stay = want.erase(q.id)
+	for q in lamps:
+		if q.stay or q.k > 0.0 or want.is_empty(): continue
+		q.id = want.keys()[0]; want.erase(q.id); q.stay = true
+## New buildings unfold out of the ground instead of popping up.
+var young := {}
+func grow(dt: float) -> void:
+	for id: int in young.keys():
+		var b: Factory.B = fac.all.get(id)
+		if b == null or not b.data.has("vi"): young.erase(id); continue
+		var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var k: float = young[id] + dt / (0.16 if Factory.beltlike(b) else 0.45); young[id] = k; if i >= c.cap: continue
+		var q := 1.0 - minf(k, 1.0); var up := 1.0 - q * q * q * 0.92; var out := 1.0 - q * q * 0.35; c.xf[i] = b.data.xf if k >= 1.0 else (b.data.xf as Transform3D) * Transform3D(Basis.from_scale(Vector3(out, up, out)), Vector3.ZERO)
+		_write(c, i, false); if k >= 1.0: young.erase(id)
 ## Before the building leaves the factory. Call around() once it has.
 func removed(b: Factory.B) -> void: _leave(b); belt_view.forget(b.id)
 
@@ -95,12 +133,12 @@ func set_active(ids: PackedInt32Array) -> void:
 	active = now
 func _act(id: int, v: float) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null or not b.data.has("vi"): return
-	for n in cells[b.data.vk].nodes: if b.data.vi < n.multimesh.visible_instance_count: n.multimesh.set_instance_custom_data(b.data.vi, Color(v, 0, 0, 0))
+	for n in cells[b.data.vk].nodes: if b.data.vi < n.multimesh.visible_instance_count: n.multimesh.set_instance_custom_data(b.data.vi, _state(id, v > 0.5))
 
 ## Tells the item view where this belt runs.
 func _place(b: Factory.B) -> void:
 	var c := b.center(); var d := dirv(b.rot); var k := bend(b); var a := -d; if k != 0: a = Vector3(-d.z, 0, d.x) * k
-	var ya := t.height(c.x + a.x, c.y + a.z); var yb := t.height(c.x + d.x, c.y + d.z); var y := (ya + yb) * 0.5
+	var ya := t.height(c.x + a.x, c.y + a.z); var yb := t.height(c.x + d.x, c.y + d.z); var y := (ya + yb) * 0.5; var deck := fac.level_at(b.pos); if not is_nan(deck): y = deck; ya = y; yb = y
 	belt_view.place(b.id, PackedFloat32Array([c.x, y + 0.30, c.y, a.x, ya - y, a.z, d.x, yb - y, d.z, float(b.def.speed) * 10.0, 1.0 if b.kind == "tunnel" else 0.0]))
 func snapshot(bytes: PackedByteArray) -> void:
 	if fac.nat.belt_count() * 2 != bytes.size(): return
@@ -108,4 +146,6 @@ func snapshot(bytes: PackedByteArray) -> void:
 	belt_view.snapshot(bytes)
 func update(dt: float, cam: Vector3) -> void:
 	if not dirty.is_empty(): flush()
+	if not young.is_empty(): grow(dt)
+	_lamps(dt, cam)
 	if belt_view.len() > 0: belt_view.draw(dt, cam, Settings.v.belts, item_rids, ITEM_CAP)

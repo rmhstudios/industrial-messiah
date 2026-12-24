@@ -17,6 +17,7 @@ run/max_fps=0
 Settings="*res://scripts/client/settings.gd"
 Net="*res://scripts/net.gd"
 Sfx="*res://scripts/client/sfx.gd"
+Pad="*res://scripts/client/pad.gd"
 
 [discord]
 
@@ -65,9 +66,17 @@ limits/time/time_rollover_secs=3600
 
 sand_color={
 "type": "color",
-"value": Color(0.70, 0.545, 0.395, 1)
+"value": Color(0.50, 0.352, 0.232, 1)
 }
 storm={
+"type": "float",
+"value": 0.0
+}
+dark={
+"type": "float",
+"value": 0.0
+}
+beat={
 "type": "float",
 "value": 0.0
 }

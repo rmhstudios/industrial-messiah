@@ -16,7 +16,7 @@ NORT=1 EXTRA="--probe x" tools/trailer/film.sh /tmp/film 480x201 3 12
 Then film all of it (about an hour without a graphics card) and cut:
 
 ```bash
-tools/trailer/film.sh /tmp/film 1280x536 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
+tools/trailer/film.sh /tmp/film 1280x536 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17
 ```
 
 ```bash

@@ -13,10 +13,16 @@ const TN: i32 = 1024;
 #[derive(Default, Clone, Copy)]
 struct Tile { live: bool, dirty: bool, age: f32 }
 
+/// A freshly pressed patch whose edges still slide.
+#[derive(Clone, Copy)]
+struct Loose { i0: i32, i1: i32, j0: i32, j1: i32, left: f32 }
+const REPOSE: f32 = 0.60;    // tan of the steepest slope dry sand can hold
+const SLIDE: f32 = 1.8;      // seconds a patch is followed
+
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeSand {
-    n: i32, side: i32, texel: f32, ox: i32, oz: i32, d: Vec<f32>, tiles: Vec<Tile>, next: usize, all: bool,
+    n: i32, side: i32, texel: f32, ox: i32, oz: i32, d: Vec<f32>, tiles: Vec<Tile>, next: usize, all: bool, loose: Vec<Loose>, flip: bool,
     base: Base<RefCounted>,
 }
 impl NativeSand {
@@ -37,6 +43,21 @@ impl NativeSand {
         } }
     }
 }
+impl NativeSand {
+    /// Whatever stands steeper than sand can runs downhill, grain for grain: nothing is lost, walls slump, holes fill from the rim.
+    fn slump(&mut self, dt: f32) {
+        let hold = REPOSE * self.texel; let k = (1.0 - (-dt * 9.0).exp()) * 0.25; let mut ls = std::mem::take(&mut self.loose); self.flip = !self.flip; let n = self.n;
+        for l in &mut ls {
+            l.left -= dt; let (i0, i1, j0, j1) = (l.i0.max(self.ox), l.i1.min(self.ox + n - 2), l.j0.max(self.oz), l.j1.min(self.oz + n - 2)); if i0 > i1 || j0 > j1 { l.left = 0.0; continue; } let mut most = 0.0f32;
+            for a in j0..=j1 { let j = if self.flip { a } else { j0 + j1 - a }; for b in i0..=i1 {
+                let i = if self.flip { b } else { i0 + i1 - b }; let o = self.ix(i, j);
+                for q in [self.ix(i + 1, j), self.ix(i, j + 1)] { let d = self.d[o] - self.d[q]; let over = d.abs() - hold; if over > 0.0 { let m = over * k * d.signum(); self.d[o] -= m; self.d[q] += m; most = most.max(m.abs()); } }
+            } }
+            if most > 0.00025 { self.touch(i0, i1 + 1, j0, j1 + 1); } else { l.left = 0.0; }
+        }
+        ls.retain(|l| l.left > 0.0); self.loose = ls;
+    }
+}
 #[godot_api]
 impl NativeSand {
     /// n must be a multiple of 192.
@@ -54,6 +75,16 @@ impl NativeSand {
         self.ox = nx; self.oz = nz;
     }
     #[func] fn window(&self) -> Vector4 { Vector4::new(self.ox as f32 * self.texel, self.oz as f32 * self.texel, self.n as f32 * self.texel, self.texel) }
+    /// Rings of small waves around something that drums on the ground.
+    #[func]
+    fn ripple(&mut self, x: f32, z: f32, r: f32, long: f32, high: f32) {
+        let q = |v: f32| (v / self.texel).floor() as i32; let (j0, j1, i0, i1) = (q(z - r).max(self.oz), q(z + r).min(self.oz + self.n - 1), q(x - r).max(self.ox), q(x + r).min(self.ox + self.n - 1)); if j0 > j1 || i0 > i1 { return; }
+        for j in j0..=j1 { for i in i0..=i1 {
+            let (dx, dz) = ((i as f32 + 0.5) * self.texel - x, (j as f32 + 0.5) * self.texel - z); let e = (dx * dx + dz * dz).sqrt(); if e >= r { continue; }
+            let fade = 1.0 - e / r; let bend = (dx.atan2(dz) * 3.0 + e).sin() * 0.05 + (dx.atan2(dz) * 7.0 - e * 2.0).sin() * 0.025; let want = ((e + bend) / long * std::f32::consts::TAU).cos() * high * fade * fade.sqrt(); let k = self.ix(i, j); self.d[k] += (want - self.d[k]) * 0.45 * fade.sqrt();
+        } }
+        self.touch(i0, i1, j0, j1);
+    }
     /// Press an oriented ellipse into the sand. depth in metres (negative piles up); displaced sand forms a rim.
     #[func]
     fn stamp(&mut self, x: f32, z: f32, yaw: f32, half_w: f32, half_l: f32, depth: f32, rim: f32) {
@@ -65,12 +96,13 @@ impl NativeSand {
             if e < 1.0 { let t = -depth * (1.0 - e.powi(4)); self.d[k] = if depth > 0.0 { self.d[k].min(t.max(self.d[k] - depth)) } else { self.d[k].max(t) }; }
             else { let t = 1.0 - (e - 1.0) / 0.7; let v = rim * t * (1.0 - t) * 4.0; if self.d[k] < v { self.d[k] += (v - self.d[k]) * 0.6; } }
         } }
-        self.touch(i0, i1, j0, j1);
+        self.touch(i0, i1, j0, j1); if depth.abs() < 0.015 { return; }
+        if self.loose.len() >= 48 { self.loose.remove(0); } self.loose.push(Loose { i0, i1, j0, j1, left: SLIDE });
     }
     /// Wind fills prints, `rate` per second, a few tiles each frame in turn. Returns the tiles to upload, at most `most`.
     #[func]
     fn step(&mut self, dt: f32, rate: f32, most: i64) -> PackedInt32Array {
-        let m = self.tiles.len(); let mut turns = self.tiles.iter().filter(|t| t.live).count().div_ceil(20); for t in &mut self.tiles { t.age += dt * rate; }
+        self.slump(dt.min(0.05)); let m = self.tiles.len(); let mut turns = self.tiles.iter().filter(|t| t.live).count().div_ceil(20); for t in &mut self.tiles { t.age += dt * rate; }
         for _ in 0..m {
             if turns == 0 { break; } let k = self.next; self.next = (self.next + 1) % m; if !self.tiles[k].live { continue; } turns -= 1; if self.tiles[k].age < 0.002 { continue; }
             let f = (-self.tiles[k].age).exp(); let (tx, ty) = (k as i32 % self.side * T, k as i32 / self.side * T); let mut top = 0.0f32;

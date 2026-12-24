@@ -11,7 +11,7 @@ cat > notes.md <<'N'
 | System | File | First start |
 |---|---|---|
 | Windows | `IndustrialMessiah-windows.zip` | Unzip, run `IndustrialMessiah.exe`. SmartScreen warns because the build is not signed: *More info*, *Run anyway* |
-| macOS (Apple and Intel) | `IndustrialMessiah-macos.zip` | Unzip, right click the app, *Open*. If it is still refused, allow it under *Privacy & Security* |
+| macOS 13 or newer, Apple silicon | `IndustrialMessiah-macos.zip` | Unzip, right click the app, *Open*. If it is still refused, allow it under *Privacy & Security* |
 | Linux | `IndustrialMessiah-linux.tar.gz` | Unpack, run `./IndustrialMessiah.x86_64` |
 
 Needs a graphics card with Vulkan 1.2, or Metal on a Mac. Everyone in a multiplayer game needs the same version.

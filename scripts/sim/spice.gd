@@ -1,0 +1,30 @@
+class_name SpiceField
+extends RefCounted
+## The finite resource, 256 x 256 cells of 8 m. Thin wrapper: storage and searches live in native/src/spice.rs.
+
+var nat := NativeSpice.new()
+var reserve: float: get = _reserve
+var extracted: float: get = _extracted
+var erg_left: PackedFloat32Array: get = _left
+
+func _init(t: Terrain, total: float) -> void:
+	var e := PackedFloat32Array()
+	for i in Data.ERGS.size(): var c := Data.erg_center(i); e.append_array([c.x, c.y, float(Data.ERGS[i].r), float(Data.ERGS[i].share)])
+	nat.setup(t.nat, t.seed, total, e)
+
+func _reserve() -> float: return nat.reserve
+func _extracted() -> float: return nat.extracted
+func _left() -> PackedFloat32Array: return nat.left_all()
+var erg_total: PackedFloat32Array: get = _total
+func _total() -> PackedFloat32Array:
+	var r := PackedFloat32Array(); for i in Data.ERGS.size(): r.append(nat.erg_total(i))
+	return r
+static func center(i: int) -> Vector2: return Vector2((i % 256 + 0.5) * Data.CELL - 1024.0, (i / 256 + 0.5) * Data.CELL - 1024.0)
+func set_claims(c: Array) -> void: for i in c.size(): nat.set_claim(i, c[i])
+func fraction() -> float: return clampf(nat.extracted / nat.reserve, 0.0, 1.0)
+func amount_at(p: Vector2) -> float: return nat.amount_at(p)
+func erg_at(p: Vector2) -> int: return nat.erg_at(p)
+## Take up to `want` from claimed cells around p.
+func take(p: Vector2, want: float, radius: float) -> float: return nat.take(p, want, radius)
+func sweep(e: int) -> void: nat.sweep(e)
+func seek(p: Vector2, avoid: Array) -> int: return nat.seek(p, PackedVector2Array(avoid))

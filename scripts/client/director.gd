@@ -1,0 +1,61 @@
+class_name Director
+extends Node
+## Camera control for screenshots and the trailer. `--shot NAME --out FILE` renders one staged picture and quits.
+
+var w: World; var a := {}; var t := 0.0; var frames := 0; var cam: Camera3D
+const SHOTS := {
+	hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
+	worm = [0.70, Vector3(62, 0, 268), Vector3(0, 10, 235), 50], worm2 = [0.66, Vector3(14, 0, 186), Vector3(0, 13, 232), 58], dusk = [0.735, Vector3(90, 0, 60), Vector3(-10, 6, 0), 55], night = [0.93, Vector3(-50, 10, 30), Vector3(0, 6, -10), 60], thopter = [0.64, Vector3(20, 0, 16), Vector3(0, 0, 0), 50], fight = [0.70, Vector3(0, 0, 0), Vector3(0, 0, 0), 48], vista = [0.30, Vector3(250, 46, 330), Vector3(-200, -10, -200), 60]}
+
+static func prepare(o: Dictionary) -> void:
+	var s := Net.sim; Stage.rich(s); var n: String = o.shot
+	if n in ["hub", "factory", "dusk", "night", "vista", "bench"]: Stage.base(s)
+	if n in ["harvester", "vista", "bench"]: Stage.harvesters(s, 5)
+	if n.begins_with("worm"): var e := s.spawn_worm(Data.erg_center(0)); e.pos = Data.erg_center(0); e.yaw = 0.15; e.state = "emerge"; e.dist = -1.0; e.t = 0.0
+	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
+	if n in ["fight", "bench"]: for i in 9: var e := s.spawn("enemy", Vector2(70 + (i % 3) * 3.0, 40 + i * 1.6), ["raider", "duelist", "champion"][i % 3]); e.house = i % 4; e.maxhp = 99999; e.hp = 99999
+	var cam_shot: Array = SHOTS.get(n, SHOTS.hub); s.clock = float(o.get("clock", cam_shot[0]))
+
+func start() -> void:
+	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.hud.visible = o_hud(); var p := w.player
+	match a.shot:
+		"figure": p.pos = w.terrain.at(Vector2(0, 160)); p.body_yaw = 0.6; p.weapon = 1; p.anim = 1 << 5
+		"fight": p.pos = w.terrain.at(Vector2(68, 48)); p.body_yaw = -1.6; p.weapon = 1; p.anim = Figures.BLOCK | 32
+		"sand", "worm", "worm2": p.pos = w.terrain.at(Vector2(10, 262)); p.weapon = 1
+	if a.has("open"): w.hud.cat = int(a.get("tab", "0")); w.hud.market_tab = w.hud.cat; w.hud.set_tab = w.hud.cat; w.hud.open(a.open)
+	if a.shot.begins_with("worm"): w._fx("emerge", w.terrain.at(Data.erg_center(0)), 0)
+	place()
+func o_hud() -> bool: return a.has("hud")
+func place() -> void:
+	var s: Array = SHOTS.get(a.shot, SHOTS.hub); var e: Vector3 = s[1]; var l: Vector3 = s[2]; var g := func(v: Vector3) -> Vector3: return Vector3(v.x, w.terrain.height(v.x, v.z) + maxf(v.y, 0.0), v.z)
+	match a.shot:
+		"figure": var p := w.player.pos; e = p + Vector3(-1.3, 1.5, -2.5); l = p + Vector3(0, 1.05, 0)
+		"fight": var p := w.player.pos; e = p + Vector3(-3.2, 2.1, 4.4); l = p + Vector3(3.5, 1.0, -3.5)
+		"thopter": for x in w.ents.view.values(): if x.kind == "thopter": l = x.node.position; e = l + Vector3(-9, 2.2, -11)
+		"harvester": for x in w.ents.view.values(): if x.kind == "harvester": l = x.node.position + Vector3(0, 3, 0); e = l + Vector3(13, 0.5, -15); e.y = w.terrain.height(e.x, e.z) + 2.2; break
+		"sand", "worm", "worm2": e = g.call(Vector3(e.x, 2.0, e.z)); l = g.call(l)
+		"dusk": e = g.call(Vector3(e.x, 2.4, e.z))
+		_: e.y += 5.0; l.y += 5.0
+	cam.fov = s[3]; cam.look_at_from_position(e, l)
+func tick(dt: float) -> void:
+	t += dt; frames += 1
+	if a.shot in ["sand"]: w.player.pos = w.terrain.at(Vector2(20 - t * 9.0, 262 + t * 3.0)); w.player.ground_speed = 6.0; w.player.body_yaw = 1.2
+	if a.shot == "thopter": for e in Net.sim.ents.values(): if e.kind == "thopter": e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 24.0 * dt; e.y = w.terrain.height(e.pos.x, e.pos.y) + 9.0
+	place(); if a.shot == "bench": bench(); return
+	if frames >= int(a.get("frames", 26)): set_script_done()
+var done := false
+func set_script_done() -> void:
+	if done: return
+	done = true; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out); print("SHOT ", a.out, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " cpu ms ", snappedf(w.frame_ms, 0.01), " sim ms ", snappedf(Net.sim_ms, 0.01)); get_tree().quit()
+## Benchmark: flies a fixed circle over a full base with harvesters and a battle, then prints frame statistics.
+var _us: PackedInt64Array = []; var _cpu := 0.0; var _gpu := 0.0; var _last := 0
+func bench() -> void:
+	var warm := 60; var n := int(a.get("frames", 600)); var an := TAU * clampf(float(frames - warm) / n, 0.0, 1.0); var vp := get_viewport().get_viewport_rid(); var now := Time.get_ticks_usec()
+	cam.fov = 60.0; var e := Vector3(sin(an) * 95.0, 0, cos(an) * 95.0); e.y = w.terrain.height(e.x, e.z) + 16.0; cam.look_at_from_position(e, Vector3(0, w.terrain.height(0, 0) + 5.0, 0))
+	if frames == 1: RenderingServer.viewport_set_measure_render_time(vp, true); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0
+	if frames > warm: _us.append(now - _last); _cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp); _gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+	_last = now
+	if done or frames < warm + n: return
+	done = true; var sum := 0; for x in _us: sum += x
+	_us.sort(); var worst := _us[int(_us.size() * 0.99)]
+	print("BENCH %s | avg %.1f fps | 1%% low %.1f fps | render cpu %.2f ms | gpu %.2f ms | sim %.2f ms | %d draws | %d triangles" % [RenderingServer.get_video_adapter_name(), 1e6 * _us.size() / sum, 1e6 / worst, _cpu / n, _gpu / n, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]); get_tree().quit()

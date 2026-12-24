@@ -1,0 +1,117 @@
+//! The finite resource. One f32 per 8 m cell; all cells together are the planet's reserve.
+use crate::noise::Noise;
+use crate::terrain::NativeTerrain;
+use godot::prelude::*;
+
+pub const W: i32 = 256;
+const HALF: f32 = 1024.0;
+const CELL: f32 = 8.0;
+
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+pub struct NativeSpice {
+    amt: Vec<f32>, first: Vec<f32>, erg: Vec<u8>,
+    #[var] reserve: f64,
+    #[var] extracted: f64,
+    left: Vec<f64>, total: Vec<f64>, centers: Vec<(f32, f32, f32)>,
+    pub claims: Vec<bool>,
+    dirty: Vec<i32>, mark: Vec<bool>,
+    base: Base<RefCounted>,
+}
+
+fn center(i: i32) -> (f32, f32) { (((i % W) as f32 + 0.5) * CELL - HALF, ((i / W) as f32 + 0.5) * CELL - HALF) }
+fn cell(x: f32, z: f32) -> i32 { let i = ((x + HALF) / CELL).floor() as i32; let j = ((z + HALF) / CELL).floor() as i32; if i < 0 || j < 0 || i >= W || j >= W { -1 } else { j * W + i } }
+
+impl NativeSpice {
+    fn sub(&mut self, k: usize, mut n: f32) -> f32 {
+        self.amt[k] -= n;
+        if self.amt[k] < self.first[k] * 0.02 { n += self.amt[k]; self.amt[k] = 0.0; } // wind takes the last dusting, still counts
+        self.extracted += n as f64; self.left[self.erg[k] as usize - 1] -= n as f64;
+        if !self.mark[k] { self.mark[k] = true; self.dirty.push(k as i32); }
+        n
+    }
+    pub fn take_at(&mut self, x: f32, z: f32, want: f32, radius: f32) -> f32 {
+        let c = cell(x, z); if c < 0 { return 0.0; }
+        let (cx, cy) = (c % W, c / W); let rr = (radius / CELL).ceil() as i32; let lim = (radius + 4.0) * (radius + 4.0); let mut got = 0.0;
+        for ring in 0..=rr { for j in cy - ring..=cy + ring { for i in cx - ring..=cx + ring {
+            if (i - cx).abs().max((j - cy).abs()) != ring || i < 0 || j < 0 || i >= W || j >= W { continue; }
+            let k = (j * W + i) as usize;
+            if self.amt[k] <= 0.0 || !self.claims[self.erg[k] as usize - 1] { continue; }
+            if ring > 0 { let q = center(k as i32); if (q.0 - x).powi(2) + (q.1 - z).powi(2) > lim { continue; } }
+            let n = (want - got).min(self.amt[k]); self.sub(k, n); got += n;
+            if got >= want - 1e-4 { return got; }
+        } } }
+        got
+    }
+}
+
+#[godot_api]
+impl NativeSpice {
+    /// ergs: flat [x, z, radius, share] per erg.
+    #[func]
+    fn setup(&mut self, t: Gd<NativeTerrain>, seed: i64, total: f64, ergs: PackedFloat32Array) {
+        let t = t.bind(); let n = (W * W) as usize; self.reserve = total; self.extracted = 0.0;
+        self.amt = vec![0.0; n]; self.first = vec![0.0; n]; self.erg = vec![0; n]; self.mark = vec![false; n]; self.left.clear(); self.total.clear(); self.centers.clear(); self.claims.clear();
+        let noise = Noise::new(seed as i32 + 77, 0.016, 3);
+        for (e, g) in ergs.as_slice().chunks(4).enumerate() {
+            let (x, z, r, share) = (g[0], g[1], g[2], g[3] as f64); let mut sum = 0f64; let mut cells = vec![];
+            for k in 0..n {
+                let p = center(k as i32); let q = ((p.0 - x).powi(2) + (p.1 - z).powi(2)).sqrt() / r; if q > 1.4 { continue; }
+                let q = q + noise.at(p.0, p.1) * 0.35; if q >= 1.0 || t.is_rock(p.0, p.1) || self.erg[k] != 0 { continue; }
+                let v = 0.35 + (1.0 - q); self.amt[k] = v; self.erg[k] = e as u8 + 1; sum += v as f64; cells.push(k);
+            }
+            let m = (total * share / sum) as f32; let mut real = 0f64;
+            for k in cells { self.amt[k] *= m; self.first[k] = self.amt[k]; real += self.amt[k] as f64; }
+            self.left.push(real); self.total.push(real); self.centers.push((x, z, r)); self.claims.push(e == 0);
+        }
+        self.reserve = self.total.iter().sum();
+    }
+    #[func] fn set_claim(&mut self, e: i64, on: bool) { self.claims[e as usize] = on; }
+    #[func] fn index_of(&self, p: Vector2) -> i64 { cell(p.x, p.y) as i64 }
+    #[func] fn center_of(&self, i: i64) -> Vector2 { let c = center(i as i32); Vector2::new(c.0, c.1) }
+    #[func] fn amount_at(&self, p: Vector2) -> f32 { let k = cell(p.x, p.y); if k < 0 { 0.0 } else { self.amt[k as usize] } }
+    /// Fraction of the original amount left in this cell, for tinting and prospecting.
+    #[func] fn rich_at(&self, p: Vector2) -> f32 { let k = cell(p.x, p.y); if k < 0 || self.first[k as usize] <= 0.0 { 0.0 } else { self.amt[k as usize] / self.first[k as usize] } }
+    #[func] fn erg_at(&self, p: Vector2) -> i64 { let k = cell(p.x, p.y); if k < 0 { -1 } else { self.erg[k as usize] as i64 - 1 } }
+    #[func] fn erg_left(&self, e: i64) -> f64 { self.left[e as usize].max(0.0) }
+    #[func] fn erg_total(&self, e: i64) -> f64 { self.total[e as usize] }
+    #[func] fn left_all(&self) -> PackedFloat32Array { PackedFloat32Array::from(self.left.iter().map(|v| v.max(0.0) as f32).collect::<Vec<_>>()) }
+    #[func] fn take(&mut self, p: Vector2, want: f32, radius: f32) -> f32 { self.take_at(p.x, p.y, want, radius) }
+    #[func]
+    fn sweep(&mut self, e: i64) { for k in 0..self.amt.len() { if self.erg[k] as i64 == e + 1 && self.amt[k] > 0.0 { let a = self.amt[k]; self.sub(k, a); } } self.left[e as usize] = 0.0; }
+    /// Best nearby cell for an automatic harvester: close, rich, and not where another one is heading.
+    #[func]
+    fn seek(&self, p: Vector2, avoid: PackedVector2Array) -> i64 {
+        let dens = self.reserve as f32 * 0.00002; let mut best = (-1i64, f32::MAX);
+        for k in 0..self.amt.len() {
+            let a = self.amt[k]; if a <= 0.0 || !self.claims[self.erg[k] as usize - 1] { continue; }
+            let q = center(k as i32); let s = ((q.0 - p.x).powi(2) + (q.1 - p.y).powi(2)).sqrt() * (1.0 + dens / (a + 0.1)); if s >= best.1 { continue; }
+            if avoid.as_slice().iter().any(|v| (v.x - q.0).powi(2) + (v.y - q.1).powi(2) < 400.0) { continue; }
+            best = (k as i64, s);
+        }
+        best.0
+    }
+    #[func] fn amounts(&self) -> PackedFloat32Array { PackedFloat32Array::from(self.amt.clone()) }
+    #[func]
+    fn load_amounts(&mut self, a: PackedFloat32Array) {
+        self.amt = a.to_vec(); self.left.iter_mut().for_each(|v| *v = 0.0);
+        for k in 0..self.amt.len() { if self.erg[k] > 0 { self.left[self.erg[k] as usize - 1] += self.amt[k] as f64; } }
+    }
+    /// 256 x 256 R8 richness map: 0 none, 255 richest untouched sand.
+    #[func]
+    fn map_bytes(&self) -> PackedByteArray { PackedByteArray::from((0..self.amt.len()).map(|k| self.tint(k)).collect::<Vec<_>>()) }
+    /// Client side: apply the triples made by drain_dirty().
+    #[func]
+    fn apply_tints(&mut self, b: PackedByteArray) {
+        for c in b.as_slice().chunks(3) { let k = u16::from_le_bytes([c[0], c[1]]) as usize; if self.erg[k] == 0 { continue; }
+            let e = self.erg[k] as usize - 1; let full = self.total[e] as f32 / 400.0; let v = c[2] as f32 / 255.0 / (0.45 + 0.55 * (self.first[k] / full.max(0.01)).min(1.0)) * self.first[k]; self.left[e] += (v - self.amt[k]) as f64; self.amt[k] = v; }
+    }
+    /// Changed cells since the last call as [index u16, tint u8] triples, ready for the network.
+    #[func]
+    fn drain_dirty(&mut self) -> PackedByteArray {
+        let mut v = Vec::with_capacity(self.dirty.len() * 3); let d = std::mem::take(&mut self.dirty);
+        for k in d { self.mark[k as usize] = false; v.extend((k as u16).to_le_bytes()); v.push(self.tint(k as usize)); }
+        PackedByteArray::from(v)
+    }
+}
+impl NativeSpice { fn tint(&self, k: usize) -> u8 { if self.first[k] <= 0.0 { 0 } else { let e = self.erg[k] as usize - 1; let full = self.total[e] as f32 / 400.0; ((self.amt[k] / self.first[k]) * (0.45 + 0.55 * (self.first[k] / full.max(0.01)).min(1.0)) * 255.0) as u8 } } }

@@ -1,0 +1,245 @@
+//! Conveyors, machines and power. Behaviour is specified by tests/unit.gd (belts, logic, chain).
+//! Hot state is a flat Vec in downstream-first order, so a full belt moves as one and stays in cache.
+use crate::spice::NativeSpice;
+use godot::prelude::*;
+use rustc_hash::FxHashMap;
+
+const DIRS: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
+const NONE: u32 = u32::MAX;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+enum Kind { Belt, Splitter, Sorter, Tunnel, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Seller, Wind, Solar, Burner, Other }
+impl Kind {
+    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, _ => Other } }
+    fn belt(self) -> bool { (self as u8) < 4 }
+}
+
+struct Recipe { time: f32, input: Vec<(u8, i32)>, output: Vec<(u8, i32)> }
+
+/// 32 bytes: two per cache line.
+#[derive(Clone)]
+struct Bld { prog: f32, speed: f32, next: u32, link: u32, from: u32, x: i32, y: i32, kind: Kind, item: u8, rot: u8, filter: u8 }
+struct Mach {
+    slot: u32, size: i32, power: f32, rate: f32, cap: i32, recipe: i32, product: u8, burn: u8, busy: bool, active: bool, rr: u32,
+    acc: f32, timer: f32, idle: f32, load: f32, inv: Vec<i32>, out: Vec<i32>, outs: Vec<u32>, total: i32,
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+pub struct NativeFactory {
+    b: Vec<Bld>, id_of: Vec<i64>, entry: Vec<bool>, rrs: Vec<u8>, slot_of: FxHashMap<i64, u32>, mach_of: Vec<u32>, free: Vec<u32>, live: Vec<bool>,
+    m: Vec<Mach>, tiles: FxHashMap<(i32, i32), u32>, order: Vec<u32>, topo: bool, recipes: Vec<Recipe>, items: usize,
+    storage: Vec<i32>, cap: i32, made: Vec<i64>, sold: Vec<i32>, spice: Option<Gd<NativeSpice>>,
+    #[var] version: i64, #[var] gen_kw: f32, #[var] draw_kw: f32, #[var] sat: f32, #[var] raw_item: i64, #[var] auto_sold: i64,
+    base: Base<RefCounted>,
+}
+
+impl NativeFactory {
+    fn at(&self, x: i32, y: i32) -> u32 { self.tiles.get(&(x, y)).copied().unwrap_or(NONE) }
+    fn rebuild(&mut self) {
+        self.topo = false; self.version += 1; self.order.clear();
+        let mut ids: Vec<u32> = (0..self.b.len() as u32).filter(|&s| self.live[s as usize]).collect(); ids.sort_by_key(|&s| self.id_of[s as usize]);
+        for &s in &ids { let i = s as usize; self.b[i].next = NONE; self.b[i].link = NONE; self.entry[i] = false; }
+        for &s in &ids {
+            let b = self.b[s as usize].clone(); let d = DIRS[b.rot as usize];
+            if b.kind == Kind::Tunnel && self.b[s as usize].link == NONE {
+                for k in 1..7 { let o = self.at(b.x + d.0 * k, b.y + d.1 * k);
+                    if o != NONE && self.b[o as usize].kind == Kind::Tunnel && self.b[o as usize].rot == b.rot && self.b[o as usize].link == NONE { self.b[s as usize].link = o; self.entry[s as usize] = true; self.b[o as usize].link = s; break; } }
+            }
+            if b.kind.belt() { self.b[s as usize].next = self.at(b.x + d.0, b.y + d.1); }
+        }
+        for mi in 0..self.m.len() {
+            let (s, n) = (self.m[mi].slot as usize, self.m[mi].size); let (x, y) = (self.b[s].x, self.b[s].y); let mut outs = vec![];
+            for k in 0..n { for (dx, dy, r) in [(n, k, 0u8), (k, n, 1), (-1, k, 2), (k, -1, 3)] { let o = self.at(x + dx, y + dy); if o != NONE && self.b[o as usize].kind.belt() && self.b[o as usize].rot == r { outs.push(o); } } }
+            self.m[mi].outs = outs;
+        }
+        let mut seen = vec![false; self.b.len()]; let mut chain = vec![];
+        for &s in &ids {
+            let mut c = s; chain.clear();
+            while c != NONE && self.b[c as usize].kind.belt() && !seen[c as usize] { seen[c as usize] = true; chain.push(c); let q = &self.b[c as usize]; c = if q.kind == Kind::Tunnel && self.entry[c as usize] { q.link } else { q.next }; }
+            self.order.extend(chain.iter().rev());
+        }
+    }
+    fn accept(&mut self, s: u32, item: u8, from: u32) -> bool {
+        let i = s as usize; let k = self.b[i].kind;
+        if k.belt() {
+            let b = &self.b[i]; if b.item != 0 { return false; }
+            match k {
+                Kind::Belt => if from != NONE && b.next == from && self.b[from as usize].kind.belt() && self.b[from as usize].next == s { return false; },
+                Kind::Tunnel => if b.link != NONE && !self.entry[i] && from != b.link { return false; },
+                _ => {}
+            }
+            let b = &mut self.b[i]; b.item = item; b.prog = 0.0; b.from = from; return true;
+        }
+        let m = &mut self.m[self.mach_of[i] as usize]; let it = item as usize;
+        match k {
+            Kind::Crafter => {
+                if m.recipe < 0 { return false; }
+                let need = self.recipes[m.recipe as usize].input.iter().find(|q| q.0 == item).map_or(0, |q| q.1);
+                if need == 0 || m.inv[it] >= (need * 3).max(4) { return false; }
+                m.inv[it] += 1; true
+            }
+            Kind::Hub => { if self.storage[it] >= self.cap { return false; } self.storage[it] += 1; true }
+            Kind::Crate | Kind::Seller => { if m.total >= m.cap { return false; } m.inv[it] += 1; m.total += 1; true }
+            Kind::Burner => { if item != m.burn || m.inv[it] >= 20 { return false; } m.inv[it] += 1; true }
+            _ => false,
+        }
+    }
+    fn emit(&mut self, mi: usize, item: u8) -> bool {
+        let n = self.m[mi].outs.len() as u32; let (rr, slot) = (self.m[mi].rr, self.m[mi].slot);
+        for i in 0..n { let o = self.m[mi].outs[((rr + i) % n) as usize]; if self.accept(o, item, slot) { self.m[mi].rr = (rr + i + 1) % n; return true; } }
+        false
+    }
+    fn flush(&mut self, mi: usize, item: u8) { while self.m[mi].out[item as usize] > 0 && self.emit(mi, item) { self.m[mi].out[item as usize] -= 1; } }
+    fn belts(&mut self) {
+        for oi in 0..self.order.len() {
+            let s = self.order[oi]; let i = s as usize; let b = &mut self.b[i];
+            if b.item == 0 { continue; }
+            if b.prog < 1.0 { b.prog += b.speed; if b.prog < 0.999 { continue; } b.prog = 1.0; }
+            let (item, next, rot, x, y) = (b.item, b.next, b.rot as i32, b.x, b.y);
+            let ok = match b.kind {
+                Kind::Belt => next != NONE && self.accept(next, item, s),
+                Kind::Tunnel => { let l = self.b[i].link; if self.entry[i] { self.accept(l, item, s) } else { next != NONE && self.accept(next, item, s) } }
+                Kind::Splitter => { let from = self.b[i].from; let rr = self.rrs[i] as i32; let mut done = false;
+                    for k in 0..4 { let d = (rr + k) % 4; let o = self.at(x + DIRS[d as usize].0, y + DIRS[d as usize].1);
+                        if o == NONE || o == from || (self.b[o as usize].kind.belt() && self.b[o as usize].rot as i32 == (d + 2) % 4) { continue; }
+                        if self.accept(o, item, s) { self.rrs[i] = ((d + 1) % 4) as u8; done = true; break; } }
+                    done }
+                Kind::Sorter => if item == self.b[i].filter { next != NONE && self.accept(next, item, s) } else { let rr = self.rrs[i] as i32; let mut done = false;
+                    for k in 0..2 { let d = (rot + if (rr + k) % 2 == 0 { 1 } else { 3 }) % 4; let o = self.at(x + DIRS[d as usize].0, y + DIRS[d as usize].1);
+                        if o == NONE || (self.b[o as usize].kind.belt() && self.b[o as usize].rot as i32 == (d + 2) % 4) { continue; }
+                        if self.accept(o, item, s) { self.rrs[i] = ((rr + k + 1) % 2) as u8; done = true; break; } }
+                    done },
+                _ => false,
+            };
+            if ok { let b = &mut self.b[i]; b.item = 0; b.prog = 0.0; }
+        }
+    }
+    fn power(&mut self, dt: f32, storm: f32, sun: f32) {
+        let (mut g, mut d) = (0f32, 0f32);
+        for m in &mut self.m {
+            match self.b[m.slot as usize].kind {
+                Kind::Wind => g += m.power * (1.0 + storm * 0.8), Kind::Solar => g += m.power * sun,
+                Kind::Burner => { if m.timer <= 0.0 && m.inv[m.burn as usize] > 0 { m.inv[m.burn as usize] -= 1; m.timer = 60.0 / m.rate; } m.active = m.timer > 0.0; if m.active { m.timer -= dt * m.load.clamp(0.15, 1.0); g += m.power; } }
+                k => if m.power > 0.0 { g += m.power } else if m.power < 0.0 { d -= m.power * if m.active || k == Kind::Other { 1.0 } else { 0.2 } },
+            }
+        }
+        self.gen_kw = g; self.draw_kw = d; self.sat = if d <= g { 1.0 } else { (g / d).max(0.12) }; let l = (d / g.max(1.0)).clamp(0.0, 1.0);
+        for m in &mut self.m { m.load = l; }
+    }
+    fn craft(&mut self, mi: usize, dt: f32) {
+        let r = self.m[mi].recipe; if r < 0 { self.m[mi].active = false; return; } let r = r as usize;
+        for q in 0..self.recipes[r].output.len() { let it = self.recipes[r].output[q].0; self.flush(mi, it); }
+        let rc = &self.recipes[r]; let m = &mut self.m[mi];
+        if !m.busy {
+            if rc.input.iter().any(|q| m.inv[q.0 as usize] < q.1) { m.active = false; m.idle += dt; return; }
+            if rc.output.iter().any(|q| m.out[q.0 as usize] >= (q.1 * 2).max(4)) { m.active = false; return; }
+            for q in &rc.input { m.inv[q.0 as usize] -= q.1; } m.busy = true; m.acc = 0.0;
+        }
+        m.active = true; m.idle = 0.0; m.acc += dt / rc.time;
+        if m.acc >= 1.0 { m.busy = false; m.acc = 0.0; for q in &rc.output { m.out[q.0 as usize] += q.1; self.made[q.0 as usize] += q.1 as i64; } }
+    }
+    fn mach(&self, id: i64) -> Option<usize> { self.slot_of.get(&id).map(|&s| self.mach_of[s as usize]).filter(|&m| m != NONE).map(|m| m as usize) }
+}
+
+fn dict_vec(a: &PackedInt32Array, n: usize) -> Vec<i32> { let mut v = a.to_vec(); v.resize(n, 0); v }
+
+#[godot_api]
+impl NativeFactory {
+    /// recipes: [[seconds, [item, n, item, n], [item, n]], ...] with 1-based item indices.
+    #[func]
+    fn setup(&mut self, items: i64, recipes: VarArray, spice: Gd<NativeSpice>, raw: i64) {
+        self.items = items as usize + 1; self.spice = Some(spice); self.raw_item = raw; self.sat = 1.0; self.storage = vec![0; self.items]; self.made = vec![0; self.items]; self.sold = vec![0; self.items];
+        let pairs = |v: PackedInt32Array| v.as_slice().chunks(2).map(|c| (c[0] as u8, c[1])).collect::<Vec<_>>();
+        self.recipes = recipes.iter_shared().map(|r| { let r = r.to::<VarArray>(); Recipe { time: r.at(0).to::<f64>() as f32, input: pairs(r.at(1).to()), output: pairs(r.at(2).to()) } }).collect();
+    }
+    /// nums: [size, speed, power, rate, cap, product item, burn item]
+    #[func]
+    fn add(&mut self, id: i64, kind: GString, x: i64, y: i64, rot: i64, nums: PackedFloat32Array) {
+        let n = nums.as_slice(); let k = Kind::parse(&kind.to_string()); let (x, y) = (x as i32, y as i32);
+        let nb = Bld { prog: 0.0, speed: n[1], next: NONE, link: NONE, from: NONE, x, y, kind: k, item: 0, rot: rot as u8, filter: 0 };
+        let s = if let Some(s) = self.free.pop() { self.b[s as usize] = nb; s } else { self.b.push(nb); self.id_of.push(0); self.entry.push(false); self.rrs.push(0); self.mach_of.push(NONE); self.live.push(false); self.b.len() as u32 - 1 };
+        let i = s as usize; self.id_of[i] = id; self.live[i] = true; self.rrs[i] = 0; self.mach_of[i] = NONE; self.slot_of.insert(id, s); let sz = n[0] as i32;
+        if !k.belt() {
+            self.mach_of[i] = self.m.len() as u32;
+            self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0 });
+        }
+        for b in 0..sz { for a in 0..sz { self.tiles.insert((x + a, y + b), s); } }
+        self.topo = true;
+    }
+    #[func]
+    fn remove(&mut self, id: i64) {
+        let Some(s) = self.slot_of.remove(&id) else { return }; let i = s as usize; self.live[i] = false; self.b[i].item = 0; self.free.push(s); let mi = self.mach_of[i];
+        let sz = if mi != NONE { self.m[mi as usize].size } else { 1 }; let (x, y) = (self.b[i].x, self.b[i].y);
+        for b in 0..sz { for a in 0..sz { if self.tiles.get(&(x + a, y + b)) == Some(&s) { self.tiles.remove(&(x + a, y + b)); } } }
+        if mi != NONE { self.m.swap_remove(mi as usize); if (mi as usize) < self.m.len() { let o = self.m[mi as usize].slot; self.mach_of[o as usize] = mi; } self.mach_of[i] = NONE; }
+        self.topo = true;
+    }
+    #[func] fn id_at(&self, x: i64, y: i64) -> i64 { let s = self.at(x as i32, y as i32); if s == NONE { 0 } else { self.id_of[s as usize] } }
+    #[func] fn set_rot(&mut self, id: i64, rot: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].rot = rot as u8; self.topo = true; } }
+    #[func] fn set_filter(&mut self, id: i64, item: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].filter = item as u8; } }
+    #[func] fn set_recipe(&mut self, id: i64, r: i64) { if let Some(m) = self.mach(id) { let m = &mut self.m[m]; m.recipe = r as i32; m.busy = false; m.acc = 0.0; m.inv.iter_mut().for_each(|v| *v = 0); } }
+    #[func] fn inv(&self, id: i64) -> PackedInt32Array { self.mach(id).map_or(PackedInt32Array::new(), |m| PackedInt32Array::from(self.m[m].inv.clone())) }
+    #[func] fn out(&self, id: i64) -> PackedInt32Array { self.mach(id).map_or(PackedInt32Array::new(), |m| PackedInt32Array::from(self.m[m].out.clone())) }
+    #[func] fn out_of(&self, id: i64, item: i64) -> i64 { self.mach(id).map_or(0, |m| self.m[m].out[item as usize] as i64) }
+    #[func] fn put_inv(&mut self, id: i64, item: i64, n: i64) { if let Some(m) = self.mach(id) { self.m[m].inv[item as usize] += n as i32; self.m[m].total += n as i32; } }
+    #[func] fn put_out(&mut self, id: i64, item: i64, n: i64) { if let Some(m) = self.mach(id) { self.m[m].out[item as usize] += n as i32; } }
+    #[func] fn put_belt(&mut self, id: i64, item: i64, prog: f32) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].item = item as u8; self.b[s as usize].prog = prog; } }
+    #[func] fn set_inv(&mut self, id: i64, v: PackedInt32Array) { if let Some(m) = self.mach(id) { self.m[m].inv = dict_vec(&v, self.items); self.m[m].total = v.as_slice().iter().sum(); } }
+    #[func] fn set_out(&mut self, id: i64, v: PackedInt32Array) { if let Some(m) = self.mach(id) { self.m[m].out = dict_vec(&v, self.items); } }
+    /// Conveyor contents as (item, progress).
+    #[func] fn belt_state(&self, id: i64) -> Vector2 { self.slot_of.get(&id).map_or(Vector2::ZERO, |&s| Vector2::new(self.b[s as usize].item as f32, self.b[s as usize].prog)) }
+    /// Save data: [busy, progress, burn timer, idle, round robin].
+    #[func] fn mstate(&self, id: i64) -> PackedFloat32Array { self.mach(id).map_or(PackedFloat32Array::new(), |m| { let m = &self.m[m]; PackedFloat32Array::from(vec![m.busy as i32 as f32, m.acc, m.timer, m.idle, m.rr as f32]) }) }
+    #[func] fn set_mstate(&mut self, id: i64, v: PackedFloat32Array) { if v.len() < 5 { return; } if let Some(m) = self.mach(id) { let (v, m) = (v.as_slice(), &mut self.m[m]); m.busy = v[0] > 0.5; m.acc = v[1]; m.timer = v[2]; m.idle = v[3]; m.rr = v[4] as u32; } }
+    /// [active, progress, idle seconds, burn timer]
+    #[func] fn status(&self, id: i64) -> Vector4 { self.mach(id).map_or(Vector4::ZERO, |m| { let m = &self.m[m]; Vector4::new(m.active as i32 as f32, m.acc, m.idle, m.timer) }) }
+    #[func] fn belt_count(&mut self) -> i64 { if self.topo { self.rebuild(); } self.order.len() as i64 }
+    #[func] fn made_all(&self) -> PackedInt64Array { PackedInt64Array::from(self.made.clone()) }
+    #[func] fn load_made(&mut self, v: PackedInt64Array) { self.made = v.to_vec(); self.made.resize(self.items, 0); }
+
+    /// One fixed step. `storage` is company storage by item index; the updated copy is returned. `sold` is read with take_sold().
+    #[func]
+    fn tick(&mut self, dt: f32, stock: PackedInt32Array, cap: i64, boost: f32, storm: f32, sun: f32, drill: f32) -> PackedInt32Array {
+        if self.topo { self.rebuild(); }
+        self.storage = dict_vec(&stock, self.items); self.cap = cap as i32; self.belts(); self.power(dt, storm, sun);
+        let k = self.sat * boost; let spice = self.spice.clone(); let raw = self.raw_item as usize;
+        for mi in 0..self.m.len() {
+            let slot = self.m[mi].slot as usize;
+            match self.b[slot].kind {
+                Kind::Crafter => self.craft(mi, dt * k),
+                Kind::Miner => {
+                    let p = self.m[mi].product; let m = &mut self.m[mi]; m.active = !m.outs.is_empty() && m.out[p as usize] < 5;
+                    if m.active { m.acc += m.rate / 60.0 * dt * k; }
+                    while m.acc >= 1.0 { m.acc -= 1.0; m.out[p as usize] += 1; self.made[p as usize] += 1; }
+                    self.flush(mi, p);
+                }
+                Kind::Derrick => {
+                    let (x, y) = ((self.b[slot].x as f32 + 1.0) * 2.0, (self.b[slot].y as f32 + 1.0) * 2.0); let m = &mut self.m[mi]; m.active = m.out[raw] < 8 && !m.outs.is_empty();
+                    if m.active { if let Some(sp) = &spice { let got = sp.clone().bind_mut().take_at(x, y, m.rate / 60.0 * dt * k * drill, 20.0); m.acc += got; m.active = got > 0.0; } while m.acc >= 1.0 { m.acc -= 1.0; m.out[raw] += 1; } }
+                    self.flush(mi, raw as u8);
+                }
+                Kind::Pad => for _ in 0..self.m[mi].outs.len() { if self.m[mi].out[raw] > 0 && self.emit(mi, raw as u8) { self.m[mi].out[raw] -= 1; } else { break; } },
+                Kind::Crate => if self.m[mi].total > 0 { for it in 1..self.items { if self.m[mi].inv[it] > 0 && self.emit(mi, it as u8) { self.m[mi].inv[it] -= 1; self.m[mi].total -= 1; break; } } },
+                Kind::Port => { let f = self.b[slot].filter; if f != 0 { for _ in 0..self.m[mi].outs.len() { if self.storage[f as usize] > 0 && self.emit(mi, f) { self.storage[f as usize] -= 1; } else { break; } } } }
+                Kind::Seller => {
+                    let sat = self.sat; let items = self.items; let m = &mut self.m[mi]; m.timer = (m.timer + dt * 10.0 * sat).min(4.0); m.active = m.total > 0;
+                    while m.timer >= 1.0 { m.timer -= 1.0; if m.total == 0 { continue; } for q in 0..items { let it = (m.rr as usize + q) % items; if m.inv[it] > 0 { m.inv[it] -= 1; m.total -= 1; m.rr = (it as u32 + 1) % items as u32; self.sold[it] += 1; self.auto_sold += 1; break; } } }
+                }
+                _ => {}
+            }
+        }
+        PackedInt32Array::from(self.storage.clone())
+    }
+    #[func] fn take_sold(&mut self) -> PackedInt32Array { let v = std::mem::replace(&mut self.sold, vec![0; self.items]); if v.iter().all(|&n| n == 0) { PackedInt32Array::new() } else { PackedInt32Array::from(v) } }
+    /// Two bytes per conveyor in processing order: item, progress. This is what goes over the wire.
+    #[func]
+    fn belt_bytes(&mut self) -> PackedByteArray { if self.topo { self.rebuild(); } let mut v = Vec::with_capacity(self.order.len() * 2); for &s in &self.order { let b = &self.b[s as usize]; v.push(b.item); v.push((b.prog * 255.0) as u8); } PackedByteArray::from(v) }
+    /// Conveyor ids in the same order as belt_bytes().
+    #[func]
+    fn belt_ids(&mut self) -> PackedInt32Array { if self.topo { self.rebuild(); } PackedInt32Array::from(self.order.iter().map(|&s| self.id_of[s as usize] as i32).collect::<Vec<_>>()) }
+    /// Machines currently working, as a flat [id, active] list for client animation.
+    #[func]
+    fn active_ids(&self) -> PackedInt32Array { PackedInt32Array::from(self.m.iter().filter(|m| m.active).map(|m| self.id_of[m.slot as usize] as i32).collect::<Vec<_>>()) }
+}

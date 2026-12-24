@@ -1,0 +1,123 @@
+extends Node
+## Session and transport. One process may be server, client or both. The host's own client gets messages by direct
+## call, remote clients by RPC, so both follow exactly the same path. See docs/NETWORKING.md.
+
+signal message(name: String, data: Variant)
+signal snapshot(ents: Array, players: Array)
+signal belts(bytes: PackedByteArray)
+signal failed(text: String)
+const PORT := 24545; const LAN_PORT := 24546; const SAVES := "user://saves/"
+var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"
+var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var sim_ms := 0.0
+var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status := ""; var host_label := ""
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); ready_peers.erase(id))
+	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, Data.VERSION))
+	multiplayer.connection_failed.connect(func(): stop(); failed.emit("Could not reach that server"))
+	multiplayer.server_disconnected.connect(func(): stop(); failed.emit("The host closed the session"))
+
+func my_id() -> int: return multiplayer.get_unique_id() if multiplayer.multiplayer_peer else 1
+
+## o: {crew, planet, seed} or {save = name}; open = accept other players.
+func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
+	stop()
+	if o.has("save"):
+		var d = read_save(o.save); if d == null: return "That save could not be read"
+		sim = Sim.from_save(d); save_name = o.save
+	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); save_name = o.get("name", "Expedition")
+	sim.emit = _emit
+	if open:
+		var p := ENetMultiplayerPeer.new(); var e := p.create_server(port, 8 if dedicated else 7)
+		if e != OK: sim = null; return "Port %d is already in use" % port
+		p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; _lan = PacketPeerUDP.new(); _lan.set_broadcast_enabled(true); _lan.set_dest_address("255.255.255.255", LAN_PORT); host_label = "%s's expedition" % my_name
+		if upnp: _upnp = Thread.new(); _upnp.start(_open_port.bind(port))
+	else: multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	if not dedicated: _welcome(1, my_name)
+	return ""
+func _open_port(port: int) -> void:
+	var u := UPNP.new(); var r := u.discover(2000)
+	if r == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():
+		r = u.add_port_mapping(port, port, "Industrial Messiah", "UDP"); upnp_status = "Port open. Address: %s" % u.query_external_address() if r == OK else "Router refused. Forward UDP %d by hand." % port
+	else: upnp_status = "No UPnP router found. Forward UDP %d by hand." % port
+
+func join(ip: String, port := PORT) -> String:
+	stop(); if ip.contains(":") and ip.count(":") == 1: port = int(ip.get_slice(":", 1)); ip = ip.get_slice(":", 0)
+	var p := ENetMultiplayerPeer.new(); if p.create_client(ip, port) != OK: return "That address does not look right"
+	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; return ""
+func stop() -> void:
+	if sim: save()
+	if _upnp and _upnp.is_started(): _upnp.wait_to_finish()
+	sim = null; ready_peers.clear(); online = false; _lan = null
+	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
+
+# ---------------------------------------------------------------- saves
+func save() -> void:
+	if sim == null or Settings.temp: return
+	DirAccess.make_dir_recursive_absolute(SAVES); var b := var_to_bytes(sim.to_save()); var f := FileAccess.open(SAVES + save_name + ".tmp", FileAccess.WRITE); if f == null: return
+	f.store_32(0x494D5331); f.store_32(b.size()); f.store_buffer(b.compress(FileAccess.COMPRESSION_ZSTD)); f.close(); DirAccess.rename_absolute(SAVES + save_name + ".tmp", SAVES + save_name + ".sav")
+func read_save(n: String) -> Variant:
+	var f := FileAccess.open(SAVES + n + ".sav", FileAccess.READ); if f == null or f.get_32() != 0x494D5331: return null
+	var s := f.get_32(); var b := f.get_buffer(f.get_length() - 8).decompress(s, FileAccess.COMPRESSION_ZSTD); return bytes_to_var(b) if b.size() == s else null
+func list_saves() -> Array:
+	var r := []; for n in DirAccess.get_files_at(SAVES) if DirAccess.dir_exists_absolute(SAVES) else PackedStringArray(): if n.ends_with(".sav"): r.append([n.get_basename(), FileAccess.get_modified_time(SAVES + n)])
+	r.sort_custom(func(a, b): return a[1] > b[1]); return r
+
+# ---------------------------------------------------------------- client -> server
+@rpc("any_peer", "reliable") func _hello(name: String, version: String) -> void:
+	var id := multiplayer.get_remote_sender_id(); if sim == null: return
+	if version != Data.VERSION: _msg.rpc_id(id, "kick", "Version mismatch: host runs %s" % Data.VERSION); return
+	_welcome(id, name)
+func _welcome(id: int, name: String) -> void:
+	var p := sim.join(id, name); var w := sim.welcome(); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id)
+func send(act: String, args := []) -> void:
+	if sim: sim.request(1, act, args)
+	elif multiplayer.multiplayer_peer: _req.rpc_id(1, act, args)
+@rpc("any_peer", "reliable") func _req(act: String, args: Array) -> void:
+	if sim: sim.request(multiplayer.get_remote_sender_id(), act, args)
+## s: [pos, yaw, pitch, anim, flags, vehicle pos, vehicle y, vehicle yaw, dig]
+func send_state(s: Array) -> void:
+	if sim: _apply_state(1, s)
+	elif multiplayer.multiplayer_peer and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: _state.rpc_id(1, s)
+@rpc("any_peer", "unreliable_ordered") func _state(s: Array) -> void: if sim: _apply_state(multiplayer.get_remote_sender_id(), s)
+func _apply_state(id: int, s: Array) -> void:
+	var p: Sim.P = sim.players.get(id); if p == null or s.size() < 9 or not s[0] is Vector3 or not (s[0] as Vector3).is_finite(): return
+	var f: int = s[4]; p.yaw = s[1]; p.pitch = s[2]; p.anim = s[3]
+	p.run = f & 1; p.sneak = f & 2; p.block = f & 4; p.moving = f & 16; p.mine = f & 32
+	if f & 64 and p.dodge <= 0.0 and p.cd <= 0.0: p.dodge = 0.35
+	if p.dead > 0.0 or p.worm: return
+	p.pos = s[0]; var e: Sim.Ent = sim.ents.get(p.vehicle)
+	if e and e.driver == id and e.lift <= 0.0: e.pos = (s[5] as Vector2).limit_length(1300.0); e.y = s[6]; e.yaw = s[7]; e.dig = s[8] and e.kind == "harvester"; p.pos = Vector3(e.pos.x, e.y if e.kind == "thopter" else sim.terrain.height(e.pos.x, e.pos.y), e.pos.y)
+
+# ---------------------------------------------------------------- server -> client
+func _emit(msg: String, data: Variant, peer := 0) -> void:
+	for id in (ready_peers if peer == 0 else {peer: true}):
+		if id == 1 and not dedicated: message.emit(msg, data)
+		elif ready_peers.has(id) and _alive(id): _msg.rpc_id(id, msg, data)
+@rpc("authority", "reliable") func _msg(msg: String, data: Variant) -> void:
+	if msg == "kick": stop(); failed.emit(data); return
+	message.emit(msg, data)
+@rpc("authority", "unreliable_ordered", "call_remote", 1) func _snap(b: PackedByteArray, n: int) -> void: var a: Array = bytes_to_var(b.decompress(n, FileAccess.COMPRESSION_ZSTD)); snapshot.emit(a[0], a[1])
+@rpc("authority", "unreliable_ordered", "call_remote", 2) func _belts(b: PackedByteArray, n: int) -> void: belts.emit(b.decompress(n, FileAccess.COMPRESSION_ZSTD))
+func _alive(id: int) -> bool: return multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(id)
+func _cast(f: Callable, b: PackedByteArray) -> void:
+	var c := b.compress(FileAccess.COMPRESSION_ZSTD); for id in ready_peers: if (id != 1 or dedicated) and _alive(id): f.call(id, c, b.size())
+
+func _process(dt: float) -> void:
+	if sim == null: return
+	_acc = minf(_acc + dt, 0.5); var t := Time.get_ticks_usec(); var n := 0
+	while _acc >= Data.TICK and n < 4: _acc -= Data.TICK; sim.tick(); n += 1
+	if n > 0: sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t) / 1000.0 / n, 0.1)
+	_te += dt; _tb += dt; _ts += dt; _tsp += dt; _save_t += dt; var remote := ready_peers.size() > (0 if dedicated else 1)
+	if _te >= 0.0999: _te = 0.0; var a := sim.ent_snapshot(); var p := sim.player_snapshot(); if not dedicated: snapshot.emit(a, p)
+	if _te == 0.0 and remote: _cast(func(id, c, s): _snap.rpc_id(id, c, s), var_to_bytes([sim.ent_snapshot(), sim.player_snapshot()]))
+	if _tb >= 0.2:
+		_tb = 0.0; var b := sim.belt_snapshot(); if not dedicated: belts.emit(b)
+		if remote and b.size() > 0: _cast(func(id, c, s): _belts.rpc_id(id, c, s), b)
+	if _ts >= 0.5: _ts = 0.0; _emit("state", sim.slow_state()); _emit("active", sim.fac.nat.active_ids())
+	if _tsp >= 1.0:
+		_tsp = 0.0; var s := sim.spice.nat.drain_dirty(); if s.size() > 0: _emit("spice", s)
+	if _save_t > 180.0: _save_t = 0.0; save()
+	if _lan: _lan_t += dt; if _lan_t > 2.0: _lan_t = 0.0; _lan.put_packet(var_to_bytes(["IMSS", host_label, sim.players.size(), PORT, Data.VERSION]))
+func _notification(what: int) -> void: if what == NOTIFICATION_WM_CLOSE_REQUEST: stop()

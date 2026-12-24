@@ -1,0 +1,244 @@
+class_name Player
+extends Node3D
+## Local player: camera, movement, building, driving and fighting. Collision is done straight against the
+## heightmap and the tile grid, so there is no physics engine cost at all.
+
+const WALK := 4.6; const RUN := 8.2; const SNEAK := 2.1; const G := 19.0
+## How tall a building is to someone walking into it.
+const TOP := {hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0}
+var w; var cam := Camera3D.new(); var pos := Vector3(0, 8, 13); var vel := Vector3.ZERO; var yaw := 0.0; var pitch := -0.15; var body_yaw := 0.0; var ground_speed := 0.0
+var anim := 0; var weapon := 0; var first_person := false; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true
+var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := false; var dodge_t := 0.0; var dodge_dir := Vector3.ZERO; var trauma := 0.0; var air_from := Vector3.INF; var launched := false
+var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var vvy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _cam_y := 0.0; var _fov := 0.0; var lens := 1.0
+# building
+var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []
+var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var camera_owned := true; var puppet := false   ## puppet: a director poses the figure, no input or physics
+
+func _ready() -> void:
+	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts)
+func _opts() -> void: _fov = Settings.v.fov
+func key(k: Key) -> bool: return control and Input.is_physical_key_pressed(k)
+func p2() -> Vector2: return Vector2(pos.x, pos.z)
+func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
+func hands() -> bool: return control and vehicle == 0 and worm == 0 and not dead
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not control: return
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var s: float = 0.0024 * Settings.v.sens; yaw = wrapf(yaw - e.relative.x * s, -PI, PI); pitch = clampf(pitch - e.relative.y * s * (-1.0 if Settings.v.invert else 1.0), -1.45, 1.3)
+	elif e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed: _press()
+			else: _release()
+		elif e.button_index == MOUSE_BUTTON_RIGHT:
+			rmb = e.pressed; if e.pressed and (build != "" or removing): set_build("")
+		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: dist = maxf(2.2, dist * 0.9)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: dist = minf(60.0, dist * 1.1)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		konami.append(e.physical_keycode); if konami.size() > 10: konami.pop_front()
+		if konami == [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]: Net.send("egg", ["egg_code"]); w.fx.burst("spice", pos); for i in 6: w.fx.burst("blast", pos + Vector3.UP * i)
+		match e.physical_keycode:
+			KEY_V: first_person = not first_person
+			KEY_R: if build != "": rot = (rot + 1) % 4 if not e.shift_pressed else (rot + 3) % 4
+			KEY_Q: if hands(): weapon = (weapon + 1) % 3; Sfx.play("draw" if weapon == 1 else "cloth", pos)
+			KEY_1: weapon = 1
+			KEY_2: weapon = 2
+			KEY_3: weapon = 0
+			KEY_X: set_build(""); removing = not removing
+			KEY_E: _use()
+			KEY_F: if vehicle: Net.send("auto", [vehicle])
+			KEY_G: Net.send("shield", [not w.me().get("shield_on", false)]); w.me()["shield_on"] = not w.me().get("shield_on", false)
+			KEY_TAB: overview = not overview
+			KEY_SPACE: if hands() and grounded: vel.y = 6.8; grounded = false; Sfx.play("cloth", pos)
+			KEY_ALT: if hands() and grounded and dodge_t <= 0.0: dodge_dir = wish() if wish().length() > 0.1 else -fwd(); dodge_t = 0.42; act = 0; w.fx.burst("land", pos); Sfx.play("cloth", pos)
+
+func set_build(t: String) -> void:
+	build = t; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
+	_ghosts = []; w.hud.on_build(t)
+func _press() -> void:
+	if vehicle: dig = not dig; return
+	if build != "": drag = tile_at(cursor) if cursor.is_finite() else Vector2i(9999, 0); return
+	if removing:
+		if target.has("b"): Net.send("remove", [target.b.id])
+		return
+	lmb = true; lmb_t = 0.0
+func _release() -> void:
+	if build != "":
+		if drag.x != 9999 and cursor.is_finite():
+			if path.size() > 1: Net.send("line", [build, path])
+			else: Net.send("build", [build, tile_at(cursor), rot])
+		drag = Vector2i(9999, 0); path = []; return
+	if lmb and weapon == 1 and hands() and act == 0: attack(lmb_t > 0.24)
+	lmb = false
+func attack(heavy: bool) -> void:
+	act = Figures.HEAVY if heavy else Figures.LIGHT; act_t = 0.0; body_yaw = yaw; Sfx.play("swing_heavy" if heavy else "swing", pos)
+	if heavy: get_tree().create_timer(0.30).timeout.connect(func(): Net.send("attack", [true, yaw]))
+	else: Net.send("attack", [false, yaw])
+	vel += fwd() * (3.0 if heavy else 2.2)
+
+func _use() -> void:
+	if vehicle: Net.send("exit"); return
+	if worm: Net.send("dismount"); return
+	match target.get("use", ""):
+		"enter": Net.send("enter", [target.id])
+		"mount": Net.send("mount")
+		"deposit": Net.send("deposit"); Sfx.play("drop", pos)
+		"hub": w.hud.open("market")
+		"panel": w.hud.open_machine(target.b)
+		"thump": Net.send("thump", [target.b.id])
+		"launch": launch(target.b)
+func launch(b: Factory.B) -> void:
+	var d := BuildView.dirv(b.rot); pos = Vector3(b.center().x, b.data.xf.origin.y + 2.4, b.center().y); vel = d * 40.0 + Vector3.UP * 26.0; grounded = false; launched = true; air_from = pos; yaw = atan2(-d.x, -d.z); trauma = 0.8; Net.send("launch"); w.fx.burst("land", pos)
+
+func wish() -> Vector3:
+	var x := float(key(KEY_D)) - float(key(KEY_A)); var z := float(key(KEY_S)) - float(key(KEY_W)); var v := Vector3(x, 0, z).rotated(Vector3.UP, yaw); return v.normalized() if v.length() > 0.1 else Vector3.ZERO
+func tile_at(p: Vector3) -> Vector2i: var n: int = Data.BUILDINGS[build].size if build != "" else 1; return Vector2i(floori((p.x - n + 1.0) / 2.0 + 0.0), floori((p.z - n + 1.0) / 2.0 + 0.0))
+
+func surface(p: Vector3, step := 0.55) -> Array:   ## [floor height, blocked by building]
+	var g: float = w.terrain.height(p.x, p.z); var b: Factory.B = w.fac.at(Vector2i(floori(p.x * 0.5), floori(p.z * 0.5)))
+	if b == null or not b.data.has("xf"): return [g, null]
+	var top: float = b.data.xf.origin.y + TOP.get(b.type, 2.0); if p.y + step >= top: return [maxf(g, top), b]
+	return [g, b, true]
+
+func _physics(dt: float) -> void:
+	var wd := wish(); var sneak := key(KEY_CTRL); var run := key(KEY_SHIFT) and not sneak and act == 0; var sp := SNEAK if sneak else (RUN if run else WALK)
+	if act == Figures.HEAVY or anim & 31 == Figures.MINE: sp *= 0.25
+	elif anim & 31 == Figures.BLOCK or act: sp *= 0.55
+	var s := surface(pos); var sand: bool = not w.terrain.is_rock(pos.x, pos.z) and s[1] == null; if sand and not sneak: sp *= 0.88
+	if grounded: var up := maxf(0.0, w.terrain.height(pos.x + wd.x, pos.z + wd.z) - pos.y); sp /= 1.0 + up * 1.1
+	dodge_t = maxf(0.0, dodge_t - dt); var hv := Vector3(vel.x, 0, vel.z)
+	if dodge_t > 0.0: hv = dodge_dir * 9.5
+	elif launched: hv += wd * dt * 6.0
+	else: hv = hv.lerp(wd * sp, 1.0 - exp(-dt * (11.0 if grounded else 2.0)))
+	vel = Vector3(hv.x, vel.y - G * dt, hv.z); var push := Vector3.ZERO
+	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0
+	var mv := (Vector3(vel.x, 0, vel.z) + push) * dt
+	for ax in [Vector3(mv.x, 0, 0), Vector3(0, 0, mv.z)]:
+		var n: Vector3 = pos + ax; var probe: Vector3 = n + ax.normalized() * 0.32; if surface(probe).size() < 3: pos = n
+	pos.x = clampf(pos.x, -1000, 1000); pos.z = clampf(pos.z, -1000, 1000); pos.y += vel.y * dt; var f: float = surface(pos)[0]
+	if pos.y <= f or (grounded and pos.y - f < 0.45 and vel.y <= 0.0):
+		if not grounded and vel.y < -7.0: w.fx.burst("land", Vector3(pos.x, f, pos.z)); w.tv.stamp(Vector3(pos.x, f, pos.z), yaw, 0.5, 0.5, 0.14, 0.06); Sfx.play("land", pos); trauma = maxf(trauma, minf(0.6, -vel.y * 0.02))
+		if launched: launched = false; Net.send("landed", [Vector2(pos.x - air_from.x, pos.z - air_from.z).length()])
+		pos.y = f; vel.y = 0.0; grounded = true
+	else: grounded = false
+	ground_speed = Vector2(vel.x, vel.z).length(); var face := wd if act == 0 and not rmb and not lmb else fwd()
+	if face.length() > 0.1: body_yaw = lerp_angle(body_yaw, atan2(-face.x, -face.z), 1.0 - exp(-dt * 12.0))
+	# choose the pose
+	act_t += dt; if act == Figures.LIGHT and act_t > 0.27 or act == Figures.HEAVY and act_t > 0.62: act = 0
+	var a := 0; var mining := false
+	if act: a = act
+	elif dodge_t > 0.0: a = Figures.DODGE
+	elif not grounded and (pos.y - f > 0.7 or launched): a = Figures.FALL
+	elif rmb and weapon == 1 and build == "": a = Figures.BLOCK
+	elif lmb and weapon != 1 and build == "": weapon = 2; a = Figures.MINE; mining = true
+	elif key(KEY_C): a = Figures.KNEEL
+	elif sneak: a = Figures.SNEAK
+	anim = a | (weapon << 5); if lmb: lmb_t += dt
+	if mining and fmod(act_t, 0.6) < dt: var hit := pos + fwd() * 1.1; w.fx.burst("spice" if w.spice.amount_at(Vector2(hit.x, hit.z)) > 0.0 else "step", hit); w.tv.stamp(hit, yaw, 0.35, 0.3, 0.06, 0.03); Sfx.play("sift", pos)
+	_eggs(dt, sneak and wd.length() > 0.1 and sand, a == Figures.KNEEL)
+
+func _eggs(dt: float, walking: bool, kneel: bool) -> void:
+	rhythm = rhythm + dt if walking else maxf(0.0, rhythm - dt * 3.0); if rhythm > 60.0: rhythm = -1e9; Net.send("egg", ["egg_rhythm"])
+	var L: Dictionary = w.terrain.landmarks; var q := p2()
+	if kneel and q.distance_to(L.duck) < 4.0: Net.send("egg", ["egg_duck"])
+	if q.distance_to(L.monkey) < 5.0: Net.send("egg", ["egg_monkey"])
+	if q.distance_to(L.pyramid) < 4.0: Net.send("egg", ["egg_pyramid"])
+	if q.distance_to(L.peak) < 9.0 and (w.sky.clock < 0.02 or w.sky.clock > 0.98): Net.send("egg", ["egg_night"])
+	if q.distance_to(L.box) < 3.0 and key(KEY_E):
+		box_t += dt
+		if box_t > 20.0: box_t = -1e9; Net.send("egg", ["egg_box"])
+	elif box_t > 0.0: box_t = 0.0
+
+func _drive(dt: float) -> void:
+	var e: Dictionary = w.ents.view.get(vehicle, {}); if e.is_empty(): return
+	var th := float(key(KEY_W)) - float(key(KEY_S)); var st := float(key(KEY_A)) - float(key(KEY_D))
+	if e.kind == "harvester":
+		if e.x > 0.0: vpos = e.pb; vyaw = e.yb; e.pos = (e.pos as Vector2).lerp(e.pb, dt * 4.0); return
+		var top := 9.5 if not dig else 4.2; vspd = move_toward(vspd, th * top * (1.0 if th > 0.0 else 0.5), dt * 4.5); vyaw += st * dt * 0.75 * clampf(absf(vspd) * 0.4 + 0.25, 0.0, 1.0); var f := Vector2(-sin(vyaw), -cos(vyaw)); var n := vpos + f * vspd * dt
+		var ahead := n + f * signf(vspd) * 5.0; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); var steep: float = (w.terrain.height(ahead.x, ahead.y) - w.terrain.height(vpos.x, vpos.y)) * signf(vspd)
+		if (b == null or b.kind in ["pad", "belt"]) and steep < 5.5: vpos = n.clampf(-920, 920)
+		else: vspd = 0.0
+		vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
+	else:
+		var g: float = w.terrain.height(vpos.x, vpos.y); vspd = move_toward(vspd, (th * 46.0 if th > 0.0 else th * 16.0) if vy - g > 0.6 else 0.0, dt * 16.0); var lift := float(key(KEY_SPACE)) - float(key(KEY_CTRL)); vvy = lerpf(vvy, lift * 15.0 + pitch * vspd * 0.55 * float(vspd > 8.0), 1.0 - exp(-dt * 2.2)); vyaw = lerp_angle(vyaw, yaw, 1.0 - exp(-dt * 1.8))
+		vpos = (vpos + Vector2(-sin(vyaw), -cos(vyaw)) * vspd * dt + Vector2(-cos(vyaw), sin(vyaw)) * st * 11.0 * dt).clampf(-985, 985); vy = clampf(vy + vvy * dt, g, 260.0); if vy <= g + 0.02: vvy = maxf(vvy, 0.0)
+	e.pos = vpos; e.yaw = vyaw; e.x = vy if e.kind == "thopter" else e.x; pos = Vector3(vpos.x, maxf(vy, w.terrain.height(vpos.x, vpos.y)), vpos.y)
+
+func enter(id: int, at: Vector2, yw: float) -> void:
+	if id: vehicle = id; vpos = at; vyaw = yw; yaw = yw; vspd = 0.0; dig = false; vy = w.terrain.height(at.x, at.y); vvy = 0.0; set_build("")
+	else: pos = Vector3(vpos.x + cos(vyaw) * 6.0, 0, vpos.y - sin(vyaw) * 6.0); pos.y = w.terrain.height(pos.x, pos.z) + (vy - w.terrain.height(vpos.x, vpos.y) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
+	w.ents.local_vehicle = vehicle
+
+func tick(dt: float) -> void:
+	dt = minf(dt, 0.05)
+	if not dead and not puppet:
+		if vehicle: _drive(dt)
+		elif worm:
+			var e: Dictionary = w.ents.view.get(worm, {})
+			if not e.is_empty(): pos = w.ents.seat(e); body_yaw = e.yaw
+		else: _physics(dt)
+	if camera_owned: _camera(dt)
+	_aim(); _send += dt
+	if _send > 0.066:
+		_send = 0.0; var a := anim & 31; var fl := int(key(KEY_SHIFT) and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
+		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig])
+
+func _camera(dt: float) -> void:
+	trauma = maxf(0.0, trauma - dt * 0.9); var foc := pos + Vector3.UP * 1.58; var d := dist; var side := 0.55; var py := pitch
+	if vehicle: foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2); side = 0.0
+	elif worm: foc = pos + Vector3.UP * 3.0; d = maxf(16.0, dist * 3.0); side = 0.0
+	elif overview: foc = pos + Vector3.UP * 2.0; d = maxf(26.0, dist); side = 0.0; py = minf(pitch, -0.75)
+	var b := Basis.from_euler(Vector3(py, yaw, 0)); _cam_y = foc.y if absf(_cam_y - foc.y) > 6.0 else lerpf(_cam_y, foc.y, 1.0 - exp(-dt * 16.0)); foc.y = _cam_y; var at := foc
+	if first_person and not vehicle and not worm and not overview: at = pos + Vector3.UP * 1.66 - b.z * 0.10
+	else:
+		at = foc + b.x * side; var step := d / 12.0; var to := at
+		for i in 12:
+			var n := at + b.z * step * (i + 1)
+			if surface(n, 0.0)[0] + 0.35 > n.y or surface(n, 0.0).size() > 2: break
+			else: to = n
+		at = to; at.y = maxf(at.y, w.terrain.height(at.x, at.z) + 0.4)
+	var sh: float = trauma * trauma * Settings.v.shake; var t := Time.get_ticks_msec() * 0.001; var q := Vector3(sin(t * 41.0) * 0.03, sin(t * 37.0 + 2.0) * 0.03, sin(t * 29.0) * 0.04) * sh
+	cam.global_transform = Transform3D(Basis.from_euler(Vector3(py, yaw, 0) + q), at); cam.fov = lerpf(cam.fov, _fov + clampf(ground_speed - 5.0, 0.0, 6.0) * 1.2 + (minf(absf(vspd), 46.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
+
+func _aim() -> void:
+	target = {}; if dead: return
+	var o := cam.global_position; var d := -cam.global_basis.z; var hit: Vector3 = w.terrain.nat.raycast(o, d, 140.0); cursor = hit if hit.is_finite() and hit.distance_to(pos) < 60.0 else Vector3.INF
+	if build != "": _ghost(); return
+	for g in _ghosts: g.visible = false
+	if vehicle or worm: return
+	var best := 9.0
+	for e in w.ents.view.values():
+		if e.kind in ["harvester", "thopter"] and e.driver == 0:
+			var q: float = e.pos.distance_to(p2()) - 4.0
+			if q < 5.0 and q < best: best = q; target = {use = "enter", id = e.id, text = "Drive harvester" if e.kind == "harvester" else "Fly ornithopter"}
+		elif e.kind == "worm" and e.state in ["circle", "ride"] and e.pos.distance_to(p2()) < 24.0 and w.st.get("techs", []).has("hooks"): target = {use = "mount", text = "Plant hooks and climb"}; return
+	if target: return
+	var b: Factory.B = null; for i in 14: var q := pos + Vector3.UP * 1.2 + d * i * 0.6; b = w.fac.at(Vector2i(floori(q.x * 0.5), floori(q.z * 0.5))); if b: break
+	if removing and cursor.is_finite(): b = w.fac.at(Vector2i(floori(cursor.x * 0.5), floori(cursor.z * 0.5))) if b == null else b
+	if b:
+		target = {b = b, text = b.def.name}
+		if not removing:
+			if b.kind in ["crafter", "sorter", "port"]: target.use = "panel"
+			elif b.kind == "thumper": target.use = "thump"; target.text = "Wind thumper"
+			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
+	if p2().length() < 22.0 and (b == null or b.kind == "hub") and not removing: target = {use = "deposit", text = "Unload pack"} if w.pack_load() > 0 else {use = "hub", text = "Open the hub"}
+	if p2().distance_to(w.terrain.landmarks.box) < 3.0: target = {use = "", text = "Put your hand in the box (hold)"}
+
+func _ghost() -> void:
+	path = []; why = ""; if not cursor.is_finite(): for g in _ghosts: g.visible = false
+	if not cursor.is_finite(): why = "Too far away"; return
+	var t := tile_at(cursor)
+	if drag.x != 9999 and Data.BUILDINGS[build].size == 1 and drag != t:
+		var a := drag; var dx := signi(t.x - a.x); var dz := signi(t.y - a.y); var xfirst := absi(t.x - a.x) >= absi(t.y - a.y); var guard := 0
+		while a != t and guard < 80:
+			guard += 1; var s := Vector2i(dx, 0) if (xfirst and a.x != t.x) or a.y == t.y else Vector2i(0, dz); path.append([a, Factory.DIRS.find(s) if build.begins_with("belt") else rot]); a += s
+		path.append([t, path.back()[1]]); rot = path.back()[1]
+	else: path = [[t, rot]]
+	while _ghosts.size() < mini(path.size(), 80):
+		var g := Mats.node(build); w.add_child(g); _ghosts.append(g)
+		for m in g.get_children(): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	why = w.fac.can_place(build, path[0][0]); if why == "": why = w.cant_afford(Data.BUILDINGS[build].cost, path.size())
+	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
+	for i in _ghosts.size():
+		var g: Node3D = _ghosts[i]; g.visible = i < path.size(); if not g.visible: continue
+		var n: int = Data.BUILDINGS[build].size; var t2: Vector2i = path[i][0]; var c := (Vector2(t2) + Vector2(n, n) * 0.5) * 2.0; g.transform = Transform3D(Basis(Vector3.UP, BuildView.yaw(path[i][1])), Vector3(c.x, w.builds.base_y(build, t2) + 0.03, c.y))

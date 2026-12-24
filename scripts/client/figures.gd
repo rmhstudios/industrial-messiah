@@ -1,0 +1,15 @@
+class_name Figures
+extends Node3D
+## Everyone on two legs. Posed in Rust, skinned on the GPU, drawn with one MultiMesh per model.
+
+const ROWS := 128
+enum { IDLE = 0, SNEAK = 3, LIGHT, HEAVY, BLOCK, DODGE, MINE, STAGGER, WIND, DEAD, RIDE, FALL, SIT, KNEEL, AIM }
+const KIND := {worker = 0, raider = 1, duelist = 1, gunner = 1, saboteur = 0, guard = 0, champion = 2}
+var nat := NativeFigures.new(); var rids: Array[RID] = []; var img: Image
+
+func _ready() -> void:
+	nat.setup(ROWS); img = Image.create_empty(42, ROWS, false, Image.FORMAT_RGBAF); Mats.joints = ImageTexture.create_from_image(img)
+	for n in ["worker", "trooper", "champion"]:
+		var m := Mats.multi(Mats.model(n, true)[0].mesh, ROWS); m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); rids.append(m.multimesh.get_rid())
+func update(dt: float, cam: Vector3) -> void:
+	Mats.joints.update(Image.create_from_data(42, ROWS, false, Image.FORMAT_RGBAF, nat.update(dt, cam, Settings.v.crowd, rids, ROWS)))

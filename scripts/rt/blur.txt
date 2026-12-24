@@ -1,0 +1,12 @@
+// Edge aware wavelet blur. Step doubles each pass; history length narrows it once the picture has settled.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform sampler2D t_in; layout(set = 0, binding = 1) uniform sampler2D t_z; layout(set = 0, binding = 2) uniform sampler2D t_norm; layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D o;
+layout(push_constant) uniform PC { ivec4 k; } pc;
+void main() {
+	ivec2 q = ivec2(gl_GlobalInvocationID.xy); ivec2 sz = ivec2(C.size.xy); if (any(greaterThanEqual(q, sz))) return; vec4 c = texelFetch(t_in, q, 0); float z = texelFetch(t_z, q, 0).r; if (z > 9e5) { imageStore(o, q, c); return; }
+	vec3 n = texelFetch(t_norm, q, 0).xyz * 2.0 - 1.0; float L = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) L += dot(texelFetch(t_in, clamp(q + ivec2(x, y), ivec2(0), sz - 1), 0).rgb, vec3(0.3, 0.6, 0.1)) / 9.0;   // compare with the local mean, one noisy pixel says nothing
+	vec3 sum = c.rgb * 0.38; float ws = 0.38; int st = pc.k.x; const float g[3] = float[](0.375, 0.25, 0.0625); float tight = mix(1.2, 3.2, clamp(c.a / 24.0, 0.0, 1.0)); float dzx = abs(texelFetch(t_z, min(q + ivec2(1, 0), sz - 1), 0).r - z), dzy = abs(texelFetch(t_z, min(q + ivec2(0, 1), sz - 1), 0).r - z); float sl = min(max(dzx, dzy), z * 0.05) + z * 0.002 + 0.01;
+	for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { if (x == 0 && y == 0) continue; ivec2 p = q + ivec2(x, y) * st; if (any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, sz))) continue;
+		vec3 a = texelFetch(t_in, p, 0).rgb; float pz = texelFetch(t_z, p, 0).r; vec3 pn = texelFetch(t_norm, p, 0).xyz * 2.0 - 1.0; float w = g[abs(x)] * g[abs(y)] * exp(-abs(pz - z) / (sl * float(st) * length(vec2(x, y)))) * pow(max(dot(n, pn), 0.0), 20.0) * exp(-abs(dot(a, vec3(0.3, 0.6, 0.1)) - L) * tight); sum += a * w; ws += w; }
+	imageStore(o, q, vec4(sum / ws, c.a));
+}

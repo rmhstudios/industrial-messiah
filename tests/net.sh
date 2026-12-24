@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Dedicated server plus N headless clients (default 8). Everyone builds, walks, fights and chats, then all worlds must match.
+cd "$(dirname "$0")/.."; N=${1:-8}; P=${PORT:-24590}; G=${GODOT:-godot}; D=$(mktemp -d); PIDS=()
+$G --headless --path . --max-fps 60 -- --server x --port $P --crew 2 --rich x > "$D/server.log" 2>&1 & SRV=$!
+for i in $(seq 60); do grep -q "SERVER listening" "$D/server.log" && break; sleep 0.25; done
+for i in $(seq "$N"); do timeout 80 $G --headless --path . --max-fps 30 -- --join 127.0.0.1:$P --name "Bot$i" --bot net --out "$D/$i.json" > "$D/$i.log" 2>&1 & PIDS+=($!); sleep 0.2; done
+for p in "${PIDS[@]}"; do wait "$p"; done; kill $SRV; wait $SRV 2>/dev/null
+python3 - "$D" "$N" <<'PY'
+import json,sys,glob,re
+d,n=sys.argv[1],int(sys.argv[2]); r=[json.load(open(f)) for f in sorted(glob.glob(d+'/*.json'))]; bad=[]
+if len(r)!=n: bad.append(f'{len(r)} of {n} clients reported')
+if any(x['players']<n or x['names']<n for x in r): bad.append('someone did not see everyone')
+if len({(x['buildings'],x['hash']) for x in r})!=1: bad.append(f"worlds differ: {[(x['buildings'],x['hash']) for x in r]}")
+errs=[l for f in glob.glob(d+'/*.log') for l in open(f) if re.search('SCRIPT ERROR|handle_crash|^ERROR',l) and 'leaked' not in l and 'still in use' not in l]
+if r and r[0]["buildings"]<n*4: bad.append("only %d buildings"%r[0]["buildings"])
+if errs: bad.append('errors: '+' '.join(sorted(set(errs))[:4]))
+print('NETWORK OK: %d clients, %d players seen, %d buildings, identical worlds'%(len(r),r[0]['players'] if r else 0,r[0]['buildings'] if r else 0) if not bad else 'NETWORK FAILED\n  '+'\n  '.join(bad)); sys.exit(bool(bad))
+PY
+R=$?; [ $R = 0 ] && rm -rf "$D" || echo "logs: $D"; exit $R

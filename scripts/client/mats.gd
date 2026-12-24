@@ -1,0 +1,57 @@
+class_name Mats
+extends RefCounted
+## Turns Blender material slots into game materials and caches models split into parts.
+
+## slot: [texture, tint, uv scale, detail, bump, metallic, roughness, dust, seams]
+const SLOTS := {
+	hull = ["metal", Color("6f5a46"), 0.30, 1.1, 1.3, 0.3, 0.58, 0.6, 1.35], hull2 = ["metal", Color("453930"), 0.30, 0.9, 1.2, 0.3, 0.58, 0.8, 0.9], dark = ["metal", Color("25221f"), 0.4, 0.9, 1.0, 0.5, 0.5, 0.55, 0.0],
+	steel = ["rust", Color("77726b"), 0.4, 0.6, 0.8, 0.85, 0.38, 0.35, 0.0], concrete = ["concrete", Color("8a7359"), 0.16, 1.15, 1.6, 0.0, 0.9, 0.55, 2.4], concrete2 = ["concrete", Color("5e4e3e"), 0.16, 1.15, 1.6, 0.0, 0.9, 0.7, 0.0],
+	copper = ["rust", Color("8a4a2c"), 0.5, 0.5, 0.7, 0.8, 0.42, 0.35, 0.0], gold = ["metal", Color("c79043"), 0.6, 0.4, 0.4, 1.0, 0.28, 0.12, 0.0], rubber = ["leather", Color("191715"), 0.5, 0.8, 1.5, 0.0, 0.85, 0.95, 0.0],
+	glass = ["metal", Color("0d1718"), 0.5, 0.2, 0.1, 0.4, 0.10, 0.28, 0.0], cloth = ["cloth", Color("6d5a45"), 1.6, 0.8, 0.9, 0.0, 0.95, 0.55, 0.0], cloth2 = ["cloth", Color("37312c"), 1.8, 0.8, 0.9, 0.0, 0.92, 0.45, 0.0],
+	leather = ["leather", Color("35241a"), 1.6, 0.9, 1.0, 0.0, 0.62, 0.3, 0.0], skin = ["leather", Color("8a5d44"), 1.5, 0.25, 0.3, 0.0, 0.58, 0.05, 0.0], worm = ["hide", Color("58453a"), 0.13, 1.5, 3.2, 0.0, 0.74, 0.34, 0.0], wormin = ["hide", Color("32160f"), 0.3, 1.0, 1.6, 0.0, 0.42, 0.0, 0.0],
+	tooth = ["leather", Color("d8c9a8"), 0.8, 0.5, 0.5, 0.0, 0.42, 0.05, 0.0], rock = ["rock", Color("7d5a40"), 0.18, 1.3, 2.0, 0.0, 0.95, 0.75, 0.0], spice = ["sand", Color("a84a16"), 0.8, 1.0, 1.5, 0.0, 0.7, 0.0, 0.0],
+	house = ["cloth", Color("a8521a"), 0.8, 0.7, 0.6, 0.0, 0.85, 0.35, 0.0], wing = ["metal", Color("a39a8c"), 0.6, 0.4, 0.4, 0.35, 0.45, 0.25, 0.0], duck = ["leather", Color("e5b21c"), 0.5, 0.2, 0.2, 0.0, 0.4, 0.15, 0.0], brick = ["concrete", Color("b08d62"), 0.4, 1.0, 1.4, 0.0, 0.95, 0.5, 0.2],
+	white = ["metal", Color("c7bdac"), 0.5, 0.5, 0.6, 0.1, 0.6, 0.2, 0.0], water = ["metal", Color("2f6f9a"), 0.5, 0.2, 0.2, 0.0, 0.1, 0.0, 0.0],
+	glow = ["metal", Color("1a0d06"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], glowblue = ["metal", Color("060d1a"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0],
+}
+const ANIM := {"derrick/drill": 1, "miner/drill": 1, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "thumper/ram": 3, "hub/dish": 5, "repair/arm": 5, "turret/head": 5, "harpoon/head": 5}
+static var _tex := {}; static var _mat := {}; static var _model := {}
+static var joints: ImageTexture
+
+static func tex(n: String) -> Texture2D:
+	if not _tex.has(n): _tex[n] = load("res://assets/textures/%s.png" % n)
+	return _tex[n]
+static func slot(n: String, anim := 0, figure := false) -> ShaderMaterial:
+	var key := "%s/%d/%s" % [n, anim, figure]
+	if _mat.has(key): return _mat[key]
+	var s: Array = SLOTS.get(n, SLOTS.hull); var m := ShaderMaterial.new(); m.shader = load("res://shaders/figure.gdshader" if figure else "res://shaders/surf.gdshader")
+	for p in [["det", tex(s[0])], ["tint", s[1]], ["uv_scale", s[2]], ["detail", s[3]], ["bump", s[4]], ["metallic", s[5]], ["rough", s[6]], ["dust", s[7]], ["seams", s[8]], ["anim", anim]]: m.set_shader_parameter(p[0], p[1])
+	if n == "glow": m.set_shader_parameter("glow", Color(1.0, 0.44, 0.13)); m.set_shader_parameter("glow_power", 5.0)
+	elif n == "glowblue": m.set_shader_parameter("glow", Color(0.22, 0.55, 1.0)); m.set_shader_parameter("glow_power", 4.0)
+	if figure:
+		m.set_shader_parameter("joints", joints); m.set_shader_parameter("house_slot", n == "house"); m.set_shader_parameter("uv_scale", s[2] * 2.0)
+		if n.begins_with("cloth") or n == "house": m.set_shader_parameter("flutter", 0.05)
+		m.set_shader_parameter("dust", s[7] * 0.45)
+	_mat[key] = m; return m
+
+## -> [{name, mesh, xf}] with materials assigned.
+static func model(n: String, figure := false) -> Array:
+	if _model.has(n): return _model[n]
+	var r := []; var root: Node = (load("res://assets/models/%s.glb" % n) as PackedScene).instantiate()
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var x := mi.transform; var q := mi.get_parent()
+		while q is Node3D and q != root: x = q.transform * x; q = q.get_parent()
+		var a: int = ANIM.get(n + "/" + mi.name, 0)
+		for i in mi.mesh.get_surface_count():
+			var om := mi.mesh.surface_get_material(i); mi.mesh.surface_set_material(i, slot(om.resource_name if om else "hull", a, figure))
+		r.append({name = String(mi.name), mesh = mi.mesh, xf = x})
+	root.free(); _model[n] = r; return r
+
+## A Node3D with one MeshInstance3D per part.
+static func node(n: String) -> Node3D:
+	var r := Node3D.new(); r.name = n
+	for p in model(n): var m := MeshInstance3D.new(); m.name = p.name; m.mesh = p.mesh; m.transform = p.xf; r.add_child(m)
+	return r
+static func multi(mesh: Mesh, cap: int, custom := true, colors := false) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = custom; mm.use_colors = colors; mm.mesh = mesh; mm.instance_count = cap; mm.visible_instance_count = 0
+	var i := MultiMeshInstance3D.new(); i.multimesh = mm; return i

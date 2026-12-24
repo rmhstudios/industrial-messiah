@@ -1,0 +1,55 @@
+extends Node
+## Sound. `play(name, where, volume)` picks a random variant and a free voice. `scene()` keeps six positional
+## loops on whatever is nearest and picks music. All audio is synthesized by tools/audio/synth.py.
+
+const VOICES := 20; const LOOPS := {harvester = 90.0, thopter = 140.0, factory = 45.0, rumble = 170.0}
+var bank := {}; var pool: Array = []; var flat: Array = []; var loops := {}; var amb := {}; var mus: Array = []; var track := ""; var cur := 0; var _t := 0.0; var _hold := 0.0; var _last := {}; var muted := false
+
+func _ready() -> void:
+	muted = DisplayServer.get_name() == "headless"; if muted: return
+	for b in ["Music", "Effects"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b); AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
+	for f in ResourceLoader.list_directory("res://assets/audio"):
+		if f.ends_with(".ogg") and not f.begins_with("music_"): var n := f.trim_suffix(".ogg").rstrip("0123456789"); if not bank.has(n): bank[n] = []
+		if f.ends_with(".ogg") and not f.begins_with("music_"): bank[f.trim_suffix(".ogg").rstrip("0123456789")].append(load("res://assets/audio/" + f))
+	for i in VOICES: var p := AudioStreamPlayer3D.new(); p.bus = "Effects"; p.unit_size = 9.0; p.max_distance = 420.0; p.attenuation_filter_cutoff_hz = 6500.0; p.attenuation_filter_db = -18.0; add_child(p); pool.append(p)
+	for i in 6: var p := AudioStreamPlayer.new(); p.bus = "Effects"; add_child(p); flat.append(p)
+	for i in 2: var p := AudioStreamPlayer.new(); p.bus = "Music"; p.volume_db = -60.0; add_child(p); mus.append(p)
+	Settings.changed.connect(_vol); _vol()
+func _vol() -> void: _bus("Master", Settings.v.master); _bus("Music", Settings.v.music); _bus("Effects", Settings.v.sfx)
+func _bus(b: String, x: float) -> void: var i := AudioServer.get_bus_index(b); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(x, 0.0001))); AudioServer.set_bus_mute(i, x <= 0.001)
+
+func play(n: String, at = null, vol := 1.0) -> void:
+	if muted or not bank.has(n): return
+	var now := Time.get_ticks_msec(); if now - _last.get(n, -999) < 35: return
+	_last[n] = now; var s: AudioStream = bank[n].pick_random(); var list := flat if at == null else pool; var p = list[0]
+	for q in list: if not q.playing: p = q; break
+	p.stream = s; p.volume_db = linear_to_db(maxf(vol, 0.01)) - (4.0 if at == null else 0.0); p.pitch_scale = 1.0 if at == null else randf_range(0.93, 1.07); if at != null: p.position = at; p.unit_size = 34.0 if n in ["worm_roar", "wormsign", "explode", "thopter"] else 9.0
+	p.play(); list.erase(p); list.append(p)
+
+func _loop(n: String, pos: Vector3, vol: float, pitch := 1.0) -> void:
+	if not loops.has(n): var p := AudioStreamPlayer3D.new(); p.bus = "Effects"; var s: AudioStreamOggVorbis = bank[n][0]; s.loop = true; p.stream = s; p.unit_size = 14.0; p.max_distance = LOOPS[n] * 3.0; p.volume_db = -60.0; add_child(p); loops[n] = p
+	var p: AudioStreamPlayer3D = loops[n]; p.position = p.position.lerp(pos, 0.5) if p.playing and p.position.distance_to(pos) < 40.0 else pos; p.volume_db = lerpf(p.volume_db, linear_to_db(maxf(vol, 0.001)), 0.3); p.pitch_scale = pitch; if vol > 0.01 and not p.playing: p.play()
+	elif vol <= 0.01 and p.volume_db < -50.0: p.stop()
+func _amb(n: String, vol: float) -> void:
+	if not amb.has(n): var p := AudioStreamPlayer.new(); p.bus = "Effects"; var s: AudioStreamOggVorbis = bank[n][0]; s.loop = true; p.stream = s; p.volume_db = -60.0; add_child(p); amb[n] = p; p.play()
+	amb[n].volume_db = lerpf(amb[n].volume_db, linear_to_db(maxf(vol, 0.001)), 0.12)
+
+func scene(w: World, dt: float) -> void:
+	_t += dt; if muted or _t < 0.1: return
+	_t = 0.0; var c := w.cam_pos(); var alt := c.y - w.terrain.height(c.x, c.z); _amb("wind", 0.16 + clampf(alt * 0.006, 0, 0.3) + absf(w.player.vspd) * 0.004); _amb("storm", w.sky.storm * 0.8)
+	var near := {}; var danger := 0
+	for e in w.ents.view.values():
+		var k: String = {harvester = "harvester", thopter = "thopter", worm = "rumble"}.get(e.kind, ""); var p := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 2.0, e.pos.y); var d := p.distance_to(c); if e.kind == "enemy" and d < 70.0 or e.kind == "worm" and e.state in ["approach", "emerge"] and d < 200.0: danger += 1
+		if k == "" or e.kind == "worm" and e.state == "pen": continue
+		if e.kind == "thopter" and not e.driver or e.kind == "harvester" and not e.driver and not e.auto: continue
+		if d < near.get(k, [LOOPS[k]])[0]: near[k] = [d, p, e]
+	var best := LOOPS.factory; for b in w.fac.machines: var d := Vector3(b.center().x, c.y, b.center().y).distance_to(c); if d < best and b.active: best = d; near.factory = [d, Vector3(b.center().x, c.y - 2.0, b.center().y), null]
+	for k in LOOPS: var n: Array = near.get(k, []); if n: _loop(k, n[1], {harvester = 0.8, thopter = 0.9, factory = 0.35, rumble = 1.3}[k], 1.0 + (absf(w.player.vspd) * 0.006 if n[2] and n[2].id == w.player.vehicle else 0.0))
+	for k in LOOPS: if not near.has(k) and loops.has(k): _loop(k, loops[k].position, 0.0)
+	_hold -= 0.1; var night: bool = w.sky.clock < 0.21 or w.sky.clock > 0.82; var want := "battle" if danger > 0 or w.st.get("raid") and w.st.raid.get("state", "") != "warn" else ("night" if night else ("work" if near.has("factory") and w.fac.machines.size() > 14 else "calm"))
+	if want == "battle" or _hold <= 0.0: if want != track: music(want); _hold = 25.0 if want == "battle" else 45.0
+
+func music(n: String) -> void:
+	if muted or n == track: return
+	var path := "res://assets/audio/music_%s.ogg" % n; if not ResourceLoader.exists(path): return
+	track = n; var old = mus[cur]; cur = 1 - cur; var p = mus[cur]; var s: AudioStreamOggVorbis = load(path); s.loop = n != "trailer"; p.stream = s; p.volume_db = -40.0; p.play(); var fade := 1.2 if n == "battle" else 5.0; var t := create_tween().set_parallel(); t.tween_property(p, "volume_db", -9.0, fade); t.tween_property(old, "volume_db", -60.0, fade * 1.2); t.chain().tween_callback(func(): if old != mus[cur]: old.stop())

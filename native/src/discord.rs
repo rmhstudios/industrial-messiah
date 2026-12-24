@@ -177,11 +177,6 @@ impl DiscordPipe {
     fn take(&self) -> PackedStringArray {
         self.back.try_iter().map(|t| GString::from(t.as_str())).collect()
     }
-    /// Tells the system how to start the game when an invitation is accepted while it is closed. Only for this user account.
-    #[func]
-    fn register(id: GString, exe: GString) -> bool {
-        register(&id.to_string(), &exe.to_string()).is_some()
-    }
 }
 impl Drop for DiscordPipe {
     fn drop(&mut self) {
@@ -190,46 +185,4 @@ impl Drop for DiscordPipe {
             t.join().ok();
         }
     }
-}
-
-/// Writes only if something else is there, so it costs nothing on every later start.
-#[cfg(unix)]
-fn write_once(dir: std::path::PathBuf, name: &str, text: &str) -> Option<bool> {
-    std::fs::create_dir_all(&dir).ok()?;
-    let f = dir.join(name);
-    if std::fs::read_to_string(&f).is_ok_and(|t| t == text) {
-        return Some(false);
-    }
-    std::fs::write(f, text).ok()?;
-    Some(true)
-}
-#[cfg(target_os = "macos")]
-fn register(id: &str, exe: &str) -> Option<()> {
-    // The place Discord itself looks for start commands on a Mac.
-    let dir = std::path::PathBuf::from(std::env::var("HOME").ok()?).join("Library/Application Support/discord/games");
-    let exe = exe.replace('\\', "\\\\").replace('"', "\\\"");
-    write_once(dir, &format!("{id}.json"), &format!("{{\"command\": \"{exe}\"}}")).map(|_| ())
-}
-#[cfg(all(unix, not(target_os = "macos")))]
-fn register(id: &str, exe: &str) -> Option<()> {
-    let dir = std::env::var("XDG_DATA_HOME").map(std::path::PathBuf::from).or_else(|_| std::env::var("HOME").map(|h| std::path::PathBuf::from(h).join(".local/share"))).ok()?.join("applications");
-    let exe = exe.replace('\\', "\\\\").replace('"', "\\\"").replace('%', "%%");
-    let text = format!("[Desktop Entry]\nName=Industrial Messiah\nExec=\"{exe}\" %u\nType=Application\nNoDisplay=true\nCategories=Game;\nMimeType=x-scheme-handler/discord-{id};\n");
-    if write_once(dir, &format!("discord-{id}.desktop"), &text)? {
-        std::process::Command::new("xdg-mime").args(["default", &format!("discord-{id}.desktop"), &format!("x-scheme-handler/discord-{id}")]).status().ok()?;
-    }
-    Some(())
-}
-#[cfg(windows)]
-fn register(id: &str, exe: &str) -> Option<()> {
-    use std::os::windows::process::CommandExt;
-    let exe = exe.replace('/', "\\");
-    let key = format!(r"HKCU\Software\Classes\discord-{id}");
-    for (k, name, val) in [(key.clone(), "", "URL:Run Industrial Messiah".to_string()), (key.clone(), "URL Protocol", String::new()), (format!(r"{key}\shell\open\command"), "", format!("\"{exe}\" \"%1\""))] {
-        let mut c = std::process::Command::new("reg");
-        c.args(["add", &k, "/f", "/d", &val]).creation_flags(0x0800_0000); // no console window
-        if name.is_empty() { c.arg("/ve") } else { c.args(["/v", name]) };
-        c.status().ok()?;
-    }
-    Some(())
 }

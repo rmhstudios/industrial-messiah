@@ -56,7 +56,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. On a worm, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, X and B to answer someone who wants to join, Y to hide the interface, RB for a picture.
+While dismantling, RT or A takes a building away and B ends it. On a worm, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture.
 
 | In windows | |
 |---|---|
@@ -73,7 +73,7 @@ A on a text field opens letters to type with. If the controller comes loose whil
 
 *New expedition*, switch on *Let others join*. People on your network see you under *Join a crew*. Over the internet, forward UDP 24545 or switch on UPnP and share your address.
 
-In a running expedition, *Invite friends* in the pause menu shows the address. With Discord open, friends can join from your status.
+In a running expedition, *Invite friends* in the pause menu shows the address.
 
 For an always-on world:
 

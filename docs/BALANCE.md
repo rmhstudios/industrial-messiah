@@ -4,19 +4,19 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 
 | Crew | Campaign | Longest wait |
 |---|---|---|
-| Solo | 36.4 h | 193 min |
-| Group of 2 | 38.2 h | 214 min |
-| Group of 4 | 35.3 h | 170 min |
-| Group of 8 | 38.6 h | 218 min |
+| Solo | 39.4 h | 195 min |
+| Group of 2 | 44.9 h | 217 min |
+| Group of 4 | 36.2 h | 177 min |
+| Group of 8 | 39.7 h | 178 min |
 
-The bot never buys the leviathan by itself: it is always short of frames. `leviathan=27` in `tests/balance_sim.gd` hands it one at 27 h, for its money, digging half the time and lost every four hours:
+The bot rarely has the frames to buy a leviathan. `leviathan=31` in `tests/balance_sim.gd` hands it one at 31 h, for its money, digging half the time and lost every four hours. With it the bot also sells refined spice below its usual floor and saves fuel, so compare with a crawler that digs nothing (`rate = 0`):
 
-| Crew | Given at | Campaign |
-|---|---|---|
-| Solo | 27 h | 31.8 h |
-| Group of 2 | 29 h | 37.9 h |
-| Group of 4 | 23 h | 32.1 h |
-| Group of 8 | 21 h | 33.5 h |
+| Crew | Given at | Campaign | Digs nothing |
+|---|---|---|---|
+| Solo | 31 h | 33.0 h | 35.9 h |
+| Group of 2 | 41 h | 45.5 h | 44.3 h |
+| Group of 4 | 27 h | 33.8 h | 31.9 h |
+| Group of 8 | 28 h | 35.5 h | 35.4 h |
 
 **This is a model, not a playtest.** It is good at finding dead ends and runaway growth. It cannot say what is fun. The long waits are all late in the game. Treat the first real playtests as more important than this table.
 

@@ -11,6 +11,9 @@ func run() -> void:
 	if mode == "opening": ok = await opening()
 	elif mode == "play": ok = await play()
 	elif mode == "feel": ok = await feel()
+	elif mode == "raid": ok = await raid()
+	elif mode == "leviathan": ok = await leviathan()
+	elif mode == "crawl": ok = await crawl()
 	elif mode == "greet": await until(func(): return not w.hud.askers.is_empty(), 90.0); await wait(0.5); await tap(KEY_Y); return
 	else: ok = await net()
 	print("BOT %s %s" % [mode, "OK" if ok else "FAILED"]); for l in log_: print("  ", l)
@@ -47,13 +50,15 @@ func step(name: String, ok: bool) -> bool: note(("ok    " if ok else "FAIL  ") +
 func opening() -> bool:
 	var s := Net.sim; var ok := true; var p := w.player; await wait(0.5); s.raid_t = 1e9
 	var start := p.p2(); await tap(KEY_SPACE); await wait(0.2); ok = step("jump leaves the ground", not p.grounded) and ok; await wait(1.0)
+	ok = step("nothing stands but the wreck you came in: %d buildings" % w.fac.all.size(), w.fac.all.is_empty()) and ok; ok = step("pitch the shack", await place("shack", Vector2i(-2, -2))) and ok
 	var c := Data.erg_center(0); var edge := c; for i in 60: var q := start.lerp(c, i / 60.0); if s.spice.amount_at(q) > 0.05: edge = q; break
 	ok = step("walk %d m to the spice" % start.distance_to(edge), await walk(edge + (c - edge).normalized() * 8.0)) and ok
 	mouse(true); var done := await until(func(): return w.pack_load() >= 40, 75.0); mouse(false); ok = step("sift spice: pack %d" % w.pack_load(), done) and ok
-	ok = step("walk home", await walk(Vector2(0, 13), 3.0)) and ok; await wait(0.3); await tap(KEY_E); await wait(0.6); ok = step("unload: stores hold %d" % s.storage.get("raw_spice", 0), s.storage.get("raw_spice", 0) >= 40) and ok
+	ok = step("walk home", await walk(Vector2(0, 9), 3.0)) and ok; await wait(0.3); await tap(KEY_E); await wait(0.6); ok = step("unload: stores hold %d" % s.storage.get("raw_spice", 0), s.storage.get("raw_spice", 0) >= 40) and ok
 	var o = null; for q in w.terrain.ores: if q.item == "ore_fe" and (o == null or q.pos.length() < o.pos.length()): o = q
 	ok = step("walk to ferrite", await walk(o.pos, 2.0)) and ok; mouse(true); done = await until(func(): return w.my_stat()[3].get("ore_fe", 0) >= 60, 90.0); mouse(false); ok = step("dig ore", done) and ok
-	await tap(KEY_P); await wait(0.3); ok = step("P opens the hub market", w.hud.win != null and w.hud.tab == "market") and ok; Net.send("sell", ["raw_spice", 40]); await wait(0.6); ok = step("sell: %.0f solars" % s.credits, s.credits > 0) and ok; await tap(KEY_ESCAPE)
+	await tap(KEY_P); await wait(0.3); ok = step("no market without a mast", w.hud.win == null) and ok; ok = step("raise the mast", await place("mast", Vector2i(-6, 2))) and ok
+	await tap(KEY_P); await wait(0.3); ok = step("P opens the market", w.hud.win != null and w.hud.tab == "market") and ok; Net.send("sell", ["raw_spice", 40]); await wait(0.6); ok = step("sell: %.0f solars" % s.credits, s.credits > 0) and ok; await tap(KEY_ESCAPE)
 	var sp := Vector2i(floori(o.pos.x / 2), floori(o.pos.y / 2)); ok = step("place miner", await place("miner", sp - Vector2i(1, 1), 0)) and ok
 	s.storage.plate = 400; s.storage.gear = 60; s.storage.wire = 60; await wait(0.6)
 	# find clear ground for a smelter and run belts miner -> smelter -> hub
@@ -64,9 +69,16 @@ func opening() -> bool:
 	for i in 5: w.hud.market_tab = i; w.hud.open("market"); await wait(0.6)
 	w.hud.close(); for i in 5: w.hud.set_tab = i; w.hud.open("settings"); await wait(0.2)
 	w.hud.close(); w.hud.open_machine(w.fac.at(out_t + Vector2i(6, -1))); await wait(0.6); ok = step("machine window", w.hud.win != null) and ok; w.hud.close()
+	# a room: walls stop you, the doorway does not, a bunk goes in and what breaks can be mended
+	await walk(Vector2(-10, -20), 3.0); var rt := Vector2i(-7, -16); p.set_build("room"); p.rot = 1; await look(w.terrain.at((Vector2(rt) + Vector2(1.5, 1.5)) * 2.0)); mouse(true); await wait(0.1); mouse(false); await wait(0.5); p.set_build(""); ok = step("place a whole room: %d pieces" % w.fac.shell.size(), w.fac.shell.size() == 30) and ok
+	var dr: Factory.B = null; for b in w.fac.shell.values(): if b.type == "door": dr = b
+	if dr: var inn := dr.center() + Vector2(0, -3); await walk(dr.center() + Vector2(0, 3), 0.6); ok = step("walk in through the doorway", await walk(inn, 0.9, 6.0) and w.fac.indoors(Factory.tile(p.pos))) and ok; p.yaw = PI * 0.5; key(KEY_W, true); await wait(1.5); key(KEY_W, false); ok = step("a wall stops you", w.fac.indoors(Factory.tile(p.pos))) and ok
+	Net.send("build", ["bed", rt, 0]); await wait(0.4); ok = step("a bunk of your own", s.beds.size() == 1) and ok; var pl := w.fac.piece(rt + Vector2i(0, 1), 2)
+	if pl: s.hurt_building(s.fac.all[pl.id], 9999.0); await wait(0.5); ok = step("a broken wall leaves rubble", s.ruins.size() == 1 and w.near_ruin(s.ruins[0][5])) and ok; Net.send("mend"); await wait(0.5); ok = step("and can be mended", s.ruins.is_empty() and w.fac.shell.size() == 30) and ok
+	if dr: await walk(dr.center() + Vector2(0, -2), 0.8); await walk(dr.center() + Vector2(0, 4), 1.0)
 	# drive a harvester
 	s.techs.harvester = true; var h := s.spawn("harvester", p.p2() + Vector2(9, 0)); await wait(0.5); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.5); ok = step("enter harvester", p.vehicle == h.id) and ok
-	var from := h.pos; key(KEY_W, true); p.yaw = 0; await wait(6.0); key(KEY_W, false); ok = step("drove %.0f m" % h.pos.distance_to(from), h.pos.distance_to(from) > 15.0) and ok; h.pos = c; w.ents.view[h.id].pos = c; p.vpos = c; await wait(0.2); mouse(true); await wait(0.1); mouse(false); key(KEY_W, true); await wait(8.0); key(KEY_W, false); ok = step("harvested %d into the hopper" % h.hopper, h.hopper > 10) and ok; await tap(KEY_E); await wait(0.5); ok = step("leave harvester", p.vehicle == 0) and ok
+	var from := h.pos; key(KEY_W, true); p.yaw = 0; await wait(6.0); key(KEY_W, false); ok = step("drove %.0f m" % h.pos.distance_to(from), h.pos.distance_to(from) > 15.0) and ok; h.pos = c; w.ents.view[h.id].pos = c; p.vpos = c; w.ents.ride.take(c, p.vyaw, 0.0); await wait(0.2); mouse(true); await wait(0.1); mouse(false); key(KEY_W, true); await wait(8.0); key(KEY_W, false); ok = step("harvested %d into the hopper" % h.hopper, h.hopper > 10) and ok; await tap(KEY_E); await wait(0.5); ok = step("leave harvester", p.vehicle == 0) and ok
 	var th := s.spawn("thopter", p.p2() + Vector2(8, 0)); await wait(0.5); await walk(th.pos, 4.0); await tap(KEY_E); await wait(0.5); key(KEY_SPACE, true); await wait(3.0); key(KEY_W, true); await wait(4.0); ok = step("thopter at %.0f m, %.0f m/s" % [p.vy, p.vspd], p.vehicle == th.id and p.vy - w.terrain.height(p.vpos.x, p.vpos.y) > 15.0) and ok; key(KEY_SPACE, false); key(KEY_W, false)
 	await tap(KEY_E); ok = step("step out mid-air and survive the fall", await until(func(): return p.grounded and not p.vehicle, 12.0)) and ok
 	# fight
@@ -94,6 +106,10 @@ func tile(v: Vector2) -> Vector2i: return Vector2i(floori(v.x / 2), floori(v.y /
 func _do_reach(g: Array) -> void: await walk(g[0], 3.0)
 func _do_sift(_g: Array) -> void: mouse(true); await until(func(): return w.pack_load() >= 42, 90.0); mouse(false)
 func _do_deposit(g: Array) -> void: await walk(g[0], 19.0); await tap(KEY_E)
+func _do_shack(_g: Array) -> void: await put("shack", Vector2i(-2, -2))
+func _do_mast(_g: Array) -> void: await put("mast", Vector2i(-6, 2))
+func _do_room(_g: Array) -> void:
+	await have(w.fac.kit_cost(Vector2i(4, -9), 1)); await walk(Vector2(11, -6), 2.0); w.player.set_build("room"); w.player.rot = 1; await look(w.terrain.at(Vector2(11, -15))); mouse(true); await wait(0.1); mouse(false); await wait(0.5); w.player.set_build("")
 func _do_sell(_g: Array) -> void: await tap(KEY_P); await wait(1.0); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.6); await tap(KEY_ESCAPE)
 func _do_ore(g: Array) -> void: await walk(g[0], 2.0); mouse(true); await until(func(): return w.my_stat()[3].get("ore_fe", 0) >= 20, 60.0); mouse(false)
 var fe := Vector2i.ZERO; var cu := Vector2i.ZERO
@@ -154,10 +170,69 @@ func _do_stake(g: Array) -> void:
 	await _earn(900); await have({gear = 20}); Net.send("research", ["thumpers"]); await tap(KEY_E); await wait(0.6); await have(Data.BUILDINGS.thumper.cost); await walk(w.hud.goal()[0], 6.0); await tap(KEY_H)
 	await until(func(): return w.fac.count.get("thumper", 0) > 0, 6.0); note("        drumstakes standing: %d" % w.fac.count.get("thumper", 0))
 
+## One person with the first sword and nothing else holds off raids at several ranks. The bot only runs up and swings, a person does better.
+func raid() -> bool:
+	var s := Net.sim; var p := w.player; await wait(0.5); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.storage.plate = 900; Net.send("build", ["shack", Vector2i(-2, -2), 0]); await wait(0.3); Net.send("build", ["room", Vector2i(3, -2), 1]); await wait(0.3); s.fac.add("miner", Vector2i(-8, 0), 0); s._count_buildings(); var good := true
+	for lv in [3, 5, 8]:
+		s.level = lv; s.players[1].hp = 100.0; var won := s.raids_won; for b: Factory.B in s.fac.all.values(): b.hp = b.maxhp
+		s.start_raid(1); s.raid.t = 0.5; await wait(1.8); var n := s.count_ents("enemy"); var low := 100.0; var falls := 0; var was := false; var from := t; var lost := s.ruins.size(); p.weapon = 1
+		while not s.raid.is_empty() and t - from < 240.0:
+			var near: Sim.Ent = null; for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and e.hp > 0.0 and (near == null or e.pos.distance_to(p.p2()) < near.pos.distance_to(p.p2())): near = e
+			low = minf(low, w.my_stat()[2]); if p.dead and not was: falls += 1
+			was = p.dead; if near == null or p.dead: key(KEY_W, false); await get_tree().process_frame; continue
+			key(KEY_W, near.pos.distance_to(p.p2()) > 1.9 and near.pos.length() < 70.0); duel(near); await get_tree().process_frame
+		key(KEY_W, false); note("rank %d: %d raiders, %.0f s, fell %d times, lowest health %.0f, %d pieces broken" % [lv, n, t - from, falls, low, s.ruins.size() - lost]); note("       won" if s.raids_won > won else "       lost"); good = good and falls <= {3: 1, 5: 2, 8: 5}[lv] and s.raids_won > won; s.ruins.clear(); await wait(4.0)
+	return good
 func duel(e: Sim.Ent) -> bool:
 	var p := w.player; var q: Vector2 = e.pos - p.p2(); p.yaw = atan2(-q.x, -q.y)
-	if fmod(t, 0.6) < 0.034: mouse(true); mouse(false)
+	if Data.ENEMIES.get(e.sub, {}).get("shield", false):   # only a slow blade gets through a shield
+		if fmod(t, 1.4) < 0.034: mouse(true)
+		elif fmod(t, 1.4) > 0.7 and w.player.lmb: mouse(false)
+	elif fmod(t, 0.6) < 0.034: mouse(true); mouse(false)
 	return e.hp <= 0 or not Net.sim.ents.has(e.id) or p.dead
+
+func _big() -> Dictionary:
+	for q in w.ents.view.values(): if q.sub == "leviathan": return q
+	return {}
+## Bought, landed and entered through the real client.
+func _board() -> bool:
+	var s := Net.sim; var ok := true; var p := w.player; await wait(1.0); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.level = 14; s.techs.leviathan = true; s.credits = 1e6; ok = step("pitch the shack", await place("shack", Vector2i(-2, -2))) and ok
+	for k in Data.LEVIATHAN_COST: s.storage[k] = 100
+	await wait(0.6); w.hud.market_tab = 2; w.hud.open("market"); await wait(0.4); w.hud.close(); Net.send("leviathan"); ok = step("bought", await until(func(): return s.leviathan() != null and not _big().is_empty(), 3.0)) and ok
+	var e := s.leviathan(); if e == null: return false
+	ok = step("lands %.0f m from the shack" % e.to.distance_to(s.home()), await until(func(): return e.lift <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 40.0)) and ok; await wait(1.5)
+	var side := Vector2(cos(e.yaw), -sin(e.yaw)); if side.dot(p.p2() - e.pos) < 0.0: side = -side
+	await walk(e.pos + side * 11.5, 1.2); await tap(KEY_E); ok = step("climbs in", await until(func(): return p.vehicle == e.id, 3.0)) and ok; return ok
+## The whole round of the big crawler: field, full hold, airlifter, stores, and a worm that comes too late.
+func leviathan() -> bool:
+	var ok := await _board(); var s := Net.sim; var p := w.player; var e := s.leviathan(); if not ok: return false
+	await tap(KEY_L); ok = step("L calls the airlifter: %.0f s" % e.call, await until(func(): return e.call > 0.0, 2.0)) and ok
+	ok = step("carried to the spice", await until(func(): return e.lift <= 0.0 and e.call <= 0.0 and s.spice.amount_at(e.pos) > 0.0, 90.0)) and ok; await wait(1.0); ok = step("still at the wheel, client and host agree to %.1f m" % p.vpos.distance_to(e.pos), p.vehicle == e.id and p.vpos.distance_to(e.pos) < 1.0) and ok
+	e.quiet = 1e9; mouse(true); await wait(0.1); mouse(false); var t0 := t; var way := 0.0; var ran := false
+	while t - t0 < 400.0 and not ran:   # towards the nearest spice, like somebody at the wheel
+		var k := s.spice.seek(e.pos, []); if k < 0: break
+		var to := SpiceField.center(k) - e.pos; var off := angle_difference(p.vyaw, atan2(-to.x, -to.y)) if to.length() > 6.0 else 0.0
+		key(KEY_W, to.length() > 6.0 and absf(off) < 1.2); key(KEY_A, off > 0.1); key(KEY_D, off < -0.1); var was := e.pos; await wait(0.25); way += was.distance_to(e.pos); ran = e.hopper >= Data.LEVIATHAN.cap - 1.0
+	key(KEY_W, false); key(KEY_A, false); key(KEY_D, false)
+	ok = step("hold %.0f after %.0f s and %.0f m" % [e.hopper, t - t0, way], ran) and ok; ok = step("client shows it: %d" % _big().hopper, absf(_big().hopper - e.hopper) < 5.0) and ok; if p.dig: mouse(true); await wait(0.1); mouse(false)
+	var had: float = s.storage.get("refined", 0); var hold := e.hopper; await tap(KEY_L); ok = step("carried home", await until(func(): return e.lift <= 0.0 and e.call <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 90.0)) and ok; await wait(12.0)
+	var got: float = s.storage.get("refined", 0) - had; ok = step("stores full at %d, the rest stays on board: %.0f" % [s.storage.refined, e.hopper], s.storage.refined == int(s._cap) and absf(got + e.hopper + e.dist - hold) < 1.0) and ok
+	s.techs.silos = true; var put := 0; for k in Data.BUILDINGS.silo.cost: s.storage[k] = 9999
+	for y in range(-40, 40): for x in range(-40, 40): if put < 12 and Vector2(x, y).length() > 12 and s.fac.can_place("silo", Vector2i(x, y)) == "" and e.pos.distance_to(Vector2(x, y) * 2.0) > 40.0: s.fac.add("silo", Vector2i(x, y), 0); put += 1
+	s._count_buildings(); s._cap = s.hub_cap(); await until(func(): return e.hopper <= 0.5, 40.0); ok = step("with %d silos the hold empties: %.1f left" % [put, e.hopper], e.hopper <= 0.5) and ok; got = s.storage.refined - had; ok = step("nothing lost: %.0f of %.0f" % [got + e.hopper + e.dist, hold], absf(got + e.hopper + e.dist - hold) < 1.0) and ok
+	await tap(KEY_L); await until(func(): return e.lift <= 0.0 and e.call <= 0.0 and s.spice.amount_at(e.pos) > 0.0, 90.0); await wait(1.0); e.quiet = 3.0; mouse(true); await wait(0.1); mouse(false); ok = step("an old worm comes", await until(func(): return s.hunter(e) != null, 12.0)) and ok
+	await wait(1.0); await tap(KEY_L); ok = step("lifted out at once called", await until(func(): return e.lift > 0.0, 30.0)) and ok; ok = step("safe on the rock", await until(func(): return e.lift <= 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y), 60.0) and s.leviathan() == e and not p.dead) and ok
+	await wait(1.0); await tap(KEY_E); await wait(0.5); return step("climbs out", p.vehicle == 0 and not p.dead) and ok
+## Host and one client write down where they see the crawler, by the wall clock. See tests/leviathan.sh.
+func crawl() -> bool:
+	var r := []; var p := w.player; var host := Net.sim != null; var ok := true; var note_ := func(): var b := _big(); if not b.is_empty(): r.append([Time.get_unix_time_from_system(), b.pos.x, b.pos.y, b.yaw, b.x, w.ents.high(b), b.node.position.y])
+	get_tree().process_frame.connect(note_)
+	if host:
+		ok = await until(func(): return w.ents.people.size() >= 1 or w.st.players.size() >= 2, 40.0); ok = await _board() and ok; await tap(KEY_L); await wait(2.0); await until(func(): return Net.sim.leviathan().lift <= 0.0 and Net.sim.leviathan().call <= 0.0, 90.0); await wait(1.0); key(KEY_W, true); await wait(4.0); key(KEY_A, true); await wait(5.0); key(KEY_A, false); key(KEY_W, false); await wait(4.0); Net.send("chat", ["done"]); await wait(1.0)
+	else:
+		var end := func() -> bool: return not _big().is_empty() and _big().driver != 0 and _big().x <= 0.0 and not w.terrain.is_rock(_big().pos.x, _big().pos.y)
+		ok = await until(end, 100.0); await wait(13.0)
+	var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close(); return ok
 
 func net() -> bool:
 	var me := w.my_id; seed(me); await wait(1.5); var p := w.player; var ang := (String(Net.my_name).to_int() - 1) * TAU / 8.0; await walk(Vector2.from_angle(ang) * 46.0, 3.0, 14.0); await until(func(): return t > 17.0, 20.0); var base := Vector2i(floori(p.pos.x * 0.5) - 3, floori(p.pos.z * 0.5) + 2)

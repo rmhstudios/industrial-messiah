@@ -70,8 +70,8 @@ static func doing(w: World) -> Array:
 	if s.storm > 0.5: return ["Waiting out a sandstorm %s" % at, "desert", "", ""]
 	if p.build != "": return ["Building %s" % at, "factory", p.build if ResourceLoader.exists("res://assets/icons/%s.png" % p.build) else "", Data.BUILDINGS[p.build].name]
 	if s.ext >= s.reserve - 0.5: return ["Lissan al-Gaib. Not one grain is left", "desert", "statue", "Finished"]
-	return ["Running the works %s" % at if at == "at the hub" else "On foot %s" % at, "factory" if at == "at the hub" else "desert", "", ""]
+	return ["Running the works %s" % at if at == "at home" else "On foot %s" % at, "factory" if at == "at home" else "desert", "", ""]
 static func place(p: Vector2, _claims: Array) -> String:
-	if p.length() < 110.0: return "at the hub"
+	if p.length() < 110.0: return "at home"
 	for i in Data.ERGS.size(): if p.distance_to(Data.erg_center(i)) < Data.ERGS[i].r * 1.15: return "in %s" % (("the " if Data.ERGS[i].name.begins_with("First") else "") + Data.ERGS[i].name)
 	return "in the open desert"

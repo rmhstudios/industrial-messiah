@@ -18,6 +18,7 @@ uniform float wear_rough = 0.35;
 uniform float through = 0.0;    // daylight through a sail
 uniform float settle = 1.0;     // sand that drifts up against the foot of things
 uniform float grime = 0.0;      // rust and oil running down steep faces, a dirty lower hull, blotches. For big machines
+uniform float flake = 0.0;      // old paint: chips through primer to rust, faded patches, scratches. For hulls people stand next to
 uniform float seams = 0.0;      // panel spacing in metres, 0 = none
 uniform int joint = 0;          // what the panels are held with: 1 tie holes of cast concrete, 2 rivets
 uniform float macro = 1.0;      // broad patches, so the texture's repeat does not show
@@ -141,6 +142,19 @@ void fragment() {
 	// comes from, and the texture breaks it into grime and rubbed spots
 	float br = d.r - 0.5, open = 1.0 - pow(1.0 - clamp(baked.r, 0.0, 1.0), 1.9), seen = clamp(open + br * 3.2 * open * (1.0 - open), 0.0, 1.0), worn = smoothstep(0.42, 0.95, baked.g + br * 1.5) * 0.9, pit = smoothstep(0.38, 0.95, baked.b + br * 1.2);
 	c = mix(c, wear_tint, worn * wear); ro = mix(ro, wear_rough, worn * wear); float me = mix(metallic, wear_metal, worn * wear); c *= mix(0.42, 1.0, seen); ro += pit * 0.10;
+	if (flake > 0.0) {
+		bool ax = w.x == wm, ay = !ax && w.y == wm; vec2 v = ax ? op.zy : (ay ? op.xz : op.xy), u = v + shift.xy, ux = dFdx(u), uy = dFdy(u);
+		float broad = textureGrad(noise_t, u * 0.045, ux * 0.045, uy * 0.045).r, mid = textureGrad(noise_t, u * 0.7 + 0.3, ux * 0.7, uy * 0.7).g, small = textureGrad(noise_t, u * 2.9 + 0.7, ux * 2.9, uy * 2.9).r;
+		c *= mix(0.93, 1.14, smoothstep(0.30, 0.70, broad)) * (1.0 + (mid - 0.5) * 0.14);   // bleached by the sun, unevenly
+		// it lifts along joints and worn edges first, the middle of a sheet stays whole
+		vec2 q = 0.5 - abs(fract(v / max(seams, 0.5)) - 0.5); float edge = exp(-min(q.x, q.y) * max(seams, 0.5) * 11.0) + smoothstep(0.35, 0.9, baked.g) * 0.8;
+		float k = mid * 0.34 + small * 0.46 + (broad - 0.5) * 0.30 + min(edge, 1.2) * 0.20, soft_ = 0.010 + px * 0.5;
+		float primer = smoothstep(0.735 - soft_, 0.735 + soft_, k) * flake, bare = smoothstep(0.765 - soft_, 0.765 + soft_, k) * flake;
+		c = mix(c, c * vec3(0.50, 0.36, 0.28), primer * 0.8); c = mix(c, mix(vec3(0.070, 0.036, 0.022), vec3(0.15, 0.135, 0.12), mid), bare); ro = mix(ro, 0.62, bare); me = mix(me, 0.30, bare);
+		if (!ay) {   // rust weeps down from the joints
+			float run_ = textureGrad(noise_t, vec2(u.x * 1.7, u.y * 0.05), ux * vec2(1.7, 0.05), uy * vec2(1.7, 0.05)).g; float below = fract(-v.y / max(seams, 0.5)); c = mix(c, c * vec3(0.66, 0.46, 0.34), smoothstep(0.66, 0.84, run_) * exp(-below * 2.6) * flake * 0.75);
+		}
+	}
 	if (grime > 0.0) {
 		float h = op.x * abs(n.z) + op.z * abs(n.x), steep = 1.0 - smoothstep(0.75, 0.97, abs(n.y)); float run1 = texture(det, vec2(h * 0.33, op.y * 0.022)).r, run2 = texture(det, vec2(h * 0.09 + 0.37, op.y * 0.012)).r, blot = texture(det, op.xz * 0.035 + op.y * 0.02).r;
 		float drip = smoothstep(0.50, 0.74, run1 * 0.62 + run2 * 0.45 + pit * 0.22) * steep; c = mix(c, vec3(0.115, 0.042, 0.016), drip * grime * 0.75); c = mix(c, c * vec3(0.62, 0.56, 0.48), smoothstep(0.42, 0.66, blot) * grime * 0.7);

@@ -134,8 +134,11 @@ func _up_harvester(e: Dictionary, dt: float, night: float, stamping: bool) -> vo
 func _up_thopter(e: Dictionary, dt: float) -> void:
 	var g := ground(e.pos); var y := maxf(g + 0.05, e.x if e.driver else g + 0.05); e.yy = lerpf(e.get("yy", y), y, 1.0 - exp(-dt * 9.0)); e.node.position = Vector3(e.pos.x, e.yy, e.pos.y); var up: bool = e.driver != 0
 	e.power = move_toward(e.get("power", 0.0), 1.0 if up else 0.0, dt * 0.7); var v: float = e.spd / 45.0; e.roll = lerpf(e.get("roll", 0.0), clampf(angle_difference(e.get("ly", e.yaw), e.yaw) / maxf(dt, 0.001) * 0.35, -0.6, 0.6), dt * 3.0); e.ly = e.yaw
-	e.node.basis = Basis.from_euler(Vector3(-v * 0.30, e.yaw, e.roll)); var beat := now * 62.0
-	for i in 4: for s in [["L", -1.0], ["R", 1.0]]: var n: Node3D = e.node.get_node("wing%d%s" % [i, s[0]]); n.rotation = Vector3(0, 0, s[1] * (sin(beat + i * 1.7) * 0.30 * e.power - (1.0 - e.power) * 0.12)); n.rotation.y = s[1] * (1.0 - e.power) * 0.35
+	e.node.basis = Basis.from_euler(Vector3(-v * 0.30, e.yaw, e.roll)); var pw: float = e.power; e.beat = e.get("beat", 0.0) + dt * lerpf(17.0, 10.0, clampf(v, 0.0, 1.0)) * pw
+	for s in [-1.0, 1.0]:   # two sails: the tip follows the root a moment later. At rest they fold back
+		var n := "L" if s < 0.0 else "R"; var a: Node3D = e.node.get_node("wing" + n); var b: Node3D = e.node.get_node("tip" + n); if not e.has("arm"): e.arm = b.position - a.position; e.arm.x = absf(e.arm.x)
+		var wide := lerpf(0.40, 0.22, clampf(v, 0.0, 1.0)); a.basis = Basis.from_euler(Vector3(cos(e.beat) * 0.10 * pw, -s * (1.0 - pw) * 1.05, s * (sin(e.beat) * wide * pw + 0.10 - (1.0 - pw) * 0.16)))
+		b.position = a.position + a.basis * Vector3(e.arm.x * s, e.arm.y, e.arm.z); b.basis = a.basis * Basis.from_euler(Vector3(cos(e.beat - 1.1) * 0.12 * pw, -s * (1.0 - pw) * 0.25, s * (sin(e.beat - 1.1) * wide * 1.15 * pw - (1.0 - pw) * 0.10)))
 	e.dust.emitting = up and e.yy - g < 14.0 and e.power > 0.5 and not w.terrain.is_rock(e.pos.x, e.pos.y); e.dust.position = Vector3(e.pos.x, g + 0.2, e.pos.y)
 
 func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
@@ -149,7 +152,7 @@ func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
 		"circle", "ride": y = WR * (0.55 if e.state == "circle" else 0.62) + sin(now * 0.9 + e.id) * 0.8; look = (f + Vector3.UP * cos(now * 0.9 + e.id) * 0.06).normalized()
 		"leave": y = WR * 0.5 - t * 3.2; look = (f - Vector3.UP * 0.35).normalized()
 	e.y3 = lerpf(e.y3, y, 1.0 - exp(-dt * (9.0 if e.state == "emerge" else 3.0))); var head := Vector3(p.x, g + e.y3, p.z); e.look = (e.get("look", look) as Vector3).slerp(look, 1.0 - exp(-dt * 5.0)).normalized()
-	var up := Vector3.UP if absf(e.look.y) < 0.93 else -f; var bz: Vector3 = -e.look; var bx := up.cross(bz).normalized(); e.node.transform = Transform3D(Basis(bx, bz.cross(bx), bz).scaled(Vector3.ONE * WS), head); e.head = head
+	var up := Vector3.UP if absf(e.look.y) < 0.93 else -f; var bz: Vector3 = -e.look; var bx := up.cross(bz).normalized(); e.node.transform = Transform3D(Basis(bx, bz.cross(bx), bz).scaled(Vector3.ONE * WS), head); e.head = head; _jaws(e, dt)
 	var tr: Array = e.trail
 	if tr.is_empty(): for i in 60: tr.append(head - (e.look if e.state != "emerge" else Vector3.UP) * i * 3.0)
 	if tr[0].distance_to(head) > 1.4: tr.push_front(head)
@@ -169,6 +172,15 @@ func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
 	var under: bool = e.state == "approach"; e.dust.position = Vector3(p.x, g + 0.5, p.z); e.dust.emitting = e.state in ["approach", "circle", "ride", "leave"]; e.wave = move_toward(e.get("wave", 0.0), 1.0 if under else 0.0, dt * (0.7 if under else 1.6)); if e.wave > 0.0 and _waves.size() < 4: _waves.append(Vector4(p.x, p.z, e.yaw, e.wave))
 	if stamping and under: w.tv.scuff(p, 9.0, 0.35)
 	var d: float = w.cam_pos().distance_to(p); if e.state != "leave" and d < 160.0: w.shake((1.0 - d / 160.0) * (0.5 if e.state != "emerge" else 1.6) * dt * 6.0)
+
+## The beak: wide open as it bursts out, shut when it comes down, breathing while it travels.
+func _jaws(e: Dictionary, dt: float) -> void:
+	var t: float = e.t; var o := 0.06 + 0.05 * sin(now * 1.3 + e.id)
+	match e.state:
+		"emerge": o = 1.05 * smoothstep(0.15, 0.8, t) * (1.0 - smoothstep(2.9, 3.4, t))
+		"circle": o = 0.22 + 0.16 * sin(now * 1.7 + e.id)
+	e.jaw = lerpf(e.get("jaw", o), o, 1.0 - exp(-dt * 7.0))
+	for i in 4: var a := (i + 0.5) * PI * 0.5; e.node.get_node("jaw%d" % i).basis = Basis(Vector3.FORWARD.cross(Vector3(cos(a), sin(a), 0.0)), e.jaw + 0.03 * sin(now * 2.1 + i * 1.9))
 
 func _up_fighter(e: Dictionary, dt: float, _s: bool) -> void:
 	var g := ground(e.pos); e.flash = maxf(0.0, e.flash - dt * 5.0); var an := 0; var gun: bool = e.sub == "gunner"

@@ -68,8 +68,10 @@ func _leave(b: Factory.B) -> void:
 	if i != end: c.ids[i] = c.ids[end]; c.xf[i] = c.xf[end]; var o: Factory.B = fac.all.get(c.ids[i]); if o: o.data.vi = i   # the last one takes its place
 	c.ids.pop_back(); c.xf.pop_back(); if i != end and end <= c.cap: _write(c, i, false)
 	for n in c.nodes: n.multimesh.visible_instance_count = mini(end, c.cap)
+## What the shader knows of a building: does it work, and how fast does its belt run.
+func _state(id: int, on: bool) -> Color: var b: Factory.B = fac.all.get(id); return Color(float(on), float(b.def.speed) if b and Factory.beltlike(b) else 0.0, 0, 0)
 func _write(c: Dictionary, i: int, count: bool) -> void:
-	var on := Color(1.0 if active.has(c.ids[i]) else 0.0, 0, 0, 0)
+	var on := _state(c.ids[i], active.has(c.ids[i]))
 	for p in c.nodes.size(): var m: MultiMesh = c.nodes[p].multimesh; m.set_instance_transform(i, c.xf[i] * c.parts[p].xf); m.set_instance_custom_data(i, on); if count: m.visible_instance_count = mini(c.ids.size(), c.cap)
 ## Belts next to a changed building may bend differently now. Call after the change.
 func around(pos: Vector2i, size := 1) -> void:
@@ -95,7 +97,7 @@ func set_active(ids: PackedInt32Array) -> void:
 	active = now
 func _act(id: int, v: float) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null or not b.data.has("vi"): return
-	for n in cells[b.data.vk].nodes: if b.data.vi < n.multimesh.visible_instance_count: n.multimesh.set_instance_custom_data(b.data.vi, Color(v, 0, 0, 0))
+	for n in cells[b.data.vk].nodes: if b.data.vi < n.multimesh.visible_instance_count: n.multimesh.set_instance_custom_data(b.data.vi, _state(id, v > 0.5))
 
 ## Tells the item view where this belt runs.
 func _place(b: Factory.B) -> void:

@@ -13,15 +13,18 @@ uniform float wear = 0.7;       // rubbed edges
 uniform vec3 wear_tint : source_color = vec3(0.55);
 uniform float wear_metal = 0.6;
 uniform float wear_rough = 0.35;
+uniform float through = 0.0;    // daylight through a sail
+uniform float settle = 1.0;     // sand that drifts up against the foot of things
 uniform float seams = 0.0;      // panel spacing in metres, 0 = none
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float glow_power = 0.0;
 uniform int anim = 0;           // 1 spin Y, 2 spin Z, 3 piston Y, 4 swing X, 5 slow sweep Y
+uniform bool chevrons = false;   // a running belt. anim 6 straight, 7 and 8 bends; INSTANCE_CUSTOM.y is its speed
 uniform float hurt = 0.0;
 global uniform vec4 sand_color;
 global uniform float storm;
 varying vec4 baked;   // sky seen, worn edge, hollow
-varying vec3 op; varying vec3 on; varying float act;
+varying vec3 op; varying vec3 on; varying float act; varying flat float run;
 varying flat vec3 bx; varying flat vec3 by; varying flat vec3 bz;
 #ifdef FIGURE
 uniform sampler2D joints : filter_nearest, repeat_disable;
@@ -46,7 +49,7 @@ mat2 rot2(float a) { float s = sin(a), c = cos(a); return mat2(vec2(c, s), vec2(
 float hash1(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 
 void vertex() {
-	act = INSTANCE_CUSTOM.x; baked = COLOR;
+	act = INSTANCE_CUSTOM.x; run = INSTANCE_CUSTOM.y * 10.0; baked = COLOR;
 #ifdef FIGURE
 	who = INSTANCE_CUSTOM; int code = int(who.y + 0.5); int row = int(who.x + 0.5), slot = code >> 3; who.y = float(code & 7);
 	int k = int(UV.x * 256.0); int j = min(k >> 4, 15) * 3, o = min(k & 15, 15) * 3; float m = UV.y;   // two joints and the share of the second
@@ -91,14 +94,19 @@ void fragment() {
 		c *= 0.90 + 0.18 * hash1(id); c *= 1.0 - seam * 0.55; ro += (hash1(id + 7.0) - 0.5) * 0.10;
 	}
 	c *= mix(1.0, d.r * 2.0, detail);
+	if (chevrons) {
+		float side = op.x, along = -op.z; if (anim >= 7) { float s = anim == 8 ? 1.0 : -1.0; vec2 q = op.xz - vec2(s, -1.0); along = atan(-s * q.x, q.y) * 1.2732; side = length(q) - 1.0; }
+		float f = along - TIME * run, k = fract(f + abs(side) * 0.62), aa = fwidth(along) + 0.01; float mark = (smoothstep(0.0, aa, k) - smoothstep(0.24, 0.24 + aa, k)) * (1.0 - smoothstep(0.50, 0.53, abs(side)));
+		float rib = abs(fract(f * 8.0) - 0.5) * 2.0; c *= 0.8 + 0.35 * rib * clamp(1.0 - aa * 6.0, 0.0, 1.0); c = mix(c, vec3(0.62, 0.40, 0.12), mark * (0.62 + 0.5 * (d.r - 0.5)) * w.y);
+	}
 	float seen = baked.r, worn = clamp(baked.g * (0.35 + d.r * 1.5) - 0.12, 0.0, 1.0), pit = baked.b;
 	c = mix(c, wear_tint, worn * wear); ro = mix(ro, wear_rough, worn * wear); float me = mix(metallic, wear_metal, worn * wear); c *= mix(0.42, 1.0, seen); ro += pit * 0.10;
 	vec3 nn = normalize(n + g * bump); vec3 wn = normalize(bx * nn.x + by * nn.y + bz * nn.z);
-	float up = wn.y + (d.r - 0.5) * 0.9; float ds = smoothstep(0.42, 0.98, up) * dust; ds = max(ds, dust * 0.65 * exp(-max(op.y, 0.0) * 1.1) * smoothstep(0.35, 0.65, d.r + 0.12));
+	float up = wn.y + (d.r - 0.5) * 0.9; float ds = smoothstep(0.42, 0.98, up) * dust; ds = max(ds, dust * settle * 0.50 * exp(-max(op.y, 0.0) * 1.9) * smoothstep(0.35, 0.65, d.r + 0.12));
 	ds = max(ds, dust * pit * 0.55 * smoothstep(0.30, 0.70, d.r + 0.2)); ds *= mix(0.55, 1.0, seen); ds = clamp(ds, 0.0, 0.92); c = mix(c, sand_color.rgb * (0.75 + d.r * 0.5), ds);
 	ALBEDO = c; ROUGHNESS = clamp(mix(ro * mix(1.0, d.a * 1.35, detail * 0.8), 0.95, ds), 0.05, 1.0); METALLIC = me * (1.0 - ds); SPECULAR = 0.4; AO = seen; AO_LIGHT_AFFECT = 0.25;
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); if (!FRONT_FACING) { NORMAL = -NORMAL; }
-	EMISSION = glow * glow_power;
+	EMISSION = glow * glow_power; if (through > 0.0) { BACKLIGHT = c * through; }
 #ifdef FIGURE
 	EMISSION += vec3(1.0, 0.35, 0.15) * who.z * 1.6;
 	if (soft) { BACKLIGHT = c * 0.30; }

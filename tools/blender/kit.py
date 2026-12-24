@@ -5,7 +5,7 @@ from mathutils import Vector, Matrix, Euler
 
 COL = dict(hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), copper=(.62,.32,.17),
     gold=(.85,.58,.22), rubber=(.045,.042,.04), glass=(.10,.16,.18), glow=(1,.42,.10), glowblue=(.18,.55,1), cloth=(.42,.34,.25), cloth2=(.13,.14,.17), quilt=(.20,.20,.23), leather=(.20,.13,.09), skin=(.52,.34,.24),
-    worm=(.50,.40,.31), wormin=(.42,.17,.12), tooth=(.90,.84,.70), rock=(.55,.36,.24), spice=(.85,.36,.10), house=(.5,.1,.1), wing=(.5,.45,.38), duck=(.95,.75,.10), brick=(.70,.52,.33), water=(.1,.4,.7), white=(.85,.83,.78))
+    worm=(.50,.40,.31), wormin=(.42,.17,.12), tooth=(.90,.84,.70), rock=(.55,.36,.24), spice=(.85,.36,.10), house=(.5,.1,.1), wing=(.5,.45,.38), duck=(.95,.75,.10), brick=(.70,.52,.33), water=(.1,.4,.7), white=(.85,.83,.78), belt=(.06,.06,.06), sail=(.66,.52,.36), horn=(.34,.31,.29))
 def mat(n):
     m = bpy.data.materials.get(n)
     if not m:
@@ -14,6 +14,7 @@ def mat(n):
         if n.startswith('glow'): b.inputs['Emission Color'].default_value = (*COL[n], 1); b.inputs['Emission Strength'].default_value = 6
     return m
 
+GREY = False   # goods on belts carry their own colour: shade only
 DRAFT = bool(os.environ.get('DRAFT'))   # DRAFT=1: shapes only, no baked shade
 def _soft(a, b, x): t = min(max((x-a)/(b-a), 0), 1); return t*t*(3-2*t)
 def _shade(job):
@@ -26,7 +27,7 @@ def _shade(job):
                 h = tree.ray_cast(v.co + n*lift, q @ r, far)
                 if h[0]: hit += 1 - h[3]/far*.7
         es = [e.calc_face_angle_signed(0) for e in v.link_edges if len(e.link_faces) == 2]; c, c0 = max(es, default=0), min(es, default=0)
-        out.append((extra and extra(k, v), (1-hit/len(rays), _soft(.25, .8, c)*wk, _soft(.2, .8, -c0), 1.)))
+        out.append((extra and extra(k, v), ((1-hit/len(rays),)*3 if GREY else (1-hit/len(rays), _soft(.25, .8, c)*wk, _soft(.2, .8, -c0))) + (1.,)))
     return out
 def shade(layers, far, lift, extra=None):
     """Per vertex: how much sky it sees, how rubbed its edge is, how deep in a corner it lies. -> [[(extra(k, v), colour)]].
@@ -107,17 +108,17 @@ class Model:
         return s
     def export(s, out, far=None, fine=None):
         """far: how far shade reaches, fine: longest edge, so shade has points to live on."""
-        L = []
+        global GREY; GREY = s.name in ('item', 'pile', 'ingot', 'can'); L = []
         for n, p in s.parts.items():
             bm = p['bm']; bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.transform(Matrix.Translation(p['at'])); L.append(bm)
         lo = Vector([min((v.co[i] for bm in L for v in bm.verts), default=0) for i in range(3)]); hi = Vector([max((v.co[i] for bm in L for v in bm.verts), default=1) for i in range(3)]); size = (hi-lo).length
-        far = far or min(max(size*.16, .05), 2.2); fine = fine or max(size*.055, .10)
+        far = far or min(max(size*.16, .05), 2.2); fine = fine or getattr(s, 'fine', 0) or max(size*.055, .10)
         for bm in L:
             for _ in range(3):
                 es = [e for e in bm.edges if e.calc_length() > fine]
                 if not es or len(bm.faces) > 40000: break
                 bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True)
-            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4]); bmesh.ops.recalc_face_normals(bm, faces=[]) if False else None
+            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
         ground = bmesh.new(); r = size*2; q = [ground.verts.new((x*r, y*r, -.02 if lo.z < -.3 else lo.z-.001)) for x, y in ((-1,-1),(1,-1),(1,1),(-1,1))]; ground.faces.new(q); sits = lo.z < -.3
         baked = shade([(bm, 1.) for bm in L] + ([(ground, 0.)] if sits else []), far, size*.0006 + .001); ground.free(); objs = {}
         for (n, p), bm, info in zip(s.parts.items(), L, baked):
@@ -130,5 +131,5 @@ class Model:
         for n, p in s.parts.items():
             par = p['parent'] or ('body' if n != 'body' else None)
             if par: objs[n].parent = objs[par]; objs[n].location = p['at'] - s.parts[par]['at']
-        bpy.ops.export_scene.gltf(filepath=os.path.join(out, s.name + '.glb'), export_apply=True, export_yup=True, export_animations=False, export_texcoords=False, export_extras=False, export_vertex_color='ACTIVE')
+        bpy.ops.export_scene.gltf(filepath=os.path.join(out, s.name + '.glb'), export_apply=True, export_yup=True, export_animations=False, export_texcoords=False, export_extras=False, export_vertex_color='NAME', export_vertex_color_name='Color', export_all_vertex_colors=False)
         return sum(sum(len(q.vertices)-2 for q in o.data.polygons) for o in objs.values())

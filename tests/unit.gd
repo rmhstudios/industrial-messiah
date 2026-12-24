@@ -145,6 +145,28 @@ func test_invite() -> void:
 	ok(Invite.private("192.168.0.1") and Invite.private("172.20.1.1") and Invite.private("100.90.0.1") and not Invite.private("172.40.1.1") and not Invite.private("8.8.8.8"), "home addresses")
 	var q := PackedByteArray([0, 1, 0, 0, 0x21, 0x12, 0xA4, 0x42, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); var b := q.duplicate(); b[0] = 1; b[1] = 1; b.append_array(PackedByteArray([0x80, 0x22, 0, 3, 65, 66, 67, 0, 0, 0x20, 0, 8, 0, 1, 9, 9, 203 ^ 0x21, 0 ^ 0x12, 113 ^ 0xA4, 7 ^ 0x42]))
 	ok(Invite.read_stun(b, q) == "203.0.113.7", "address from the answer"); b[10] = 99; ok(Invite.read_stun(b, q) == "", "someone else's answer")
+## People move: planted feet stay put, nothing jumps when actions change, heads follow the eyes, prints land under feet.
+func test_figures() -> void:
+	var dt := 1.0 / 60.0; var go := func(sp: float, a: float) -> Vector3: return Vector3(-sin(a), 0, -cos(a)) * sp
+	var plans := {walk = func(_t): return [go.call(4.6, 0.0), 0], run = func(_t): return [go.call(8.2, 0.0), 0], sideways = func(_t): return [go.call(2.5, PI / 2), 6], backwards = func(_t): return [go.call(2.5, PI), 6], stop = func(t): return [go.call(4.6 if t < 1.0 else 0.0, 0.0), 0], fight = func(t): return [go.call(2.0, 0.0), [6, 4, 0, 5, 5, 9, 9, 7, 0][int(t * 3.0) % 9]]}
+	for k: String in plans:
+		var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var p := Vector3(5, 0, 5); var v := Vector3.ZERO; var last := []; var slip := 0.0; var n_ := 0; var jump := 0.0; var under := 0.0; var at := 0.0; var falls := 0
+		for q in 180:
+			var a: Array = plans[k].call(q * dt); v = v.lerp(a[0], 1.0 - exp(-dt * 11.0)); p += v * dt; f.put(id, p, 0.0, 0.0, a[1], v.length(), 0.0, 1, 0.0, 0.0); f.update(dt, p, 100.0, [], 2); falls += f.landed().size() / 7
+			var now := []; for j in 16: now.append(f.joint(id, j))
+			if last and q > 10:
+				for j in [14, 15]:
+					var best := 99.0; var down := false
+					for s: Vector3 in [Vector3(0, -0.1, -0.13), Vector3(0, -0.1, 0.09)]: var w: Vector3 = now[j] * s; at = q * dt if w.y < under else at; under = minf(under, w.y); down = down or w.y < 0.012; best = minf(best, Vector2(w.x - (last[j] * s).x, w.z - (last[j] * s).z).length() / dt)
+					if down and a[1] != 7: slip += best; n_ += 1
+				for j in [1, 2, 4, 5, 6, 8, 9, 10]:
+					var r: Quaternion = (now[j].basis.orthonormalized() * (last[j] as Transform3D).basis.orthonormalized().transposed()).get_rotation_quaternion(); jump = maxf(jump, r.get_angle())
+			last = now
+		ok(slip / maxi(n_, 1) < 0.9, "%s: feet slide %.2f m/s" % [k, slip / maxi(n_, 1)]); ok(jump < (1.0 if k == "fight" else 0.4), "%s: a joint jumps %.2f rad in one frame" % [k, jump]); ok(under > -0.09, "%s: a foot sinks %.2f m at %.2f s" % [k, -under, at]); ok(falls >= 4, "%s: %d steps" % [k, falls])
+	var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var turned := func(look: float) -> float:
+		for q in 60: f.put(id, Vector3.ZERO, 0.0, look, 0, 0.0, 0.0, 0, 0.0, 0.0); f.update(dt, Vector3.ZERO, 100.0, [], 2)
+		return (f.joint(id, 2).basis * Vector3.FORWARD).signed_angle_to(Vector3.FORWARD, Vector3.DOWN)
+	ok(absf(turned.call(0.8) - 0.8) < 0.25, "looks to the side"); ok(absf(turned.call(-0.8) + 0.8) < 0.25, "and to the other"); ok(absf(turned.call(3.1)) < 0.35, "but not behind itself")
 func test_resolution() -> void:
 	var S = load("res://scripts/client/settings.gd"); ok(S.next_step(0, 10.0, 16.6) == 0, "fast enough stays"); var i: int = S.next_step(0, 30.0, 16.6); ok(i > 2 and 30.0 * S.cost(i) < 16.6, "one jump is enough: %d" % i)
 	ok(S.next_step(i, 30.0 * S.cost(i), 16.6) == i, "and it stays there"); ok(S.next_step(0, 400.0, 16.6) == S.STEPS.size() - 1, "lowest step at worst"); ok(S.next_step(3, 5.0, 16.6) == 2, "comes back one step at a time")

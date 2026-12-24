@@ -7,7 +7,7 @@ const WALK := 4.6; const RUN := 8.2; const SNEAK := 2.1; const G := 19.0
 ## How tall a building is to someone walking into it.
 const TOP := {hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0}
 var w; var cam := Camera3D.new(); var pos := Vector3(0, 8, 13); var vel := Vector3.ZERO; var yaw := 0.0; var pitch := -0.15; var body_yaw := 0.0; var ground_speed := 0.0
-var anim := 0; var weapon := 0; var first_person := false; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true
+var anim := 0; var weapon := 0; var first_person := false; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var control := true; var turning := false
 var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := false; var dodge_t := 0.0; var dodge_dir := Vector3.ZERO; var trauma := 0.0; var air_from := Vector3.INF; var launched := false
 var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var vvy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _fov := 0.0; var lens := 1.0
 # building
@@ -132,7 +132,10 @@ func _physics(dt: float) -> void:
 		pos.y = f; vel.y = 0.0; grounded = true
 	else: grounded = false
 	ground_speed = Vector2(vel.x, vel.z).length(); var face := wd if act == 0 and not rmb and not lmb else fwd()
-	if face.length() > 0.1: body_yaw = lerp_angle(body_yaw, atan2(-face.x, -face.z), 1.0 - exp(-dt * 12.0))
+	if face.length() > 0.1: body_yaw = lerp_angle(body_yaw, atan2(-face.x, -face.z), 1.0 - exp(-dt * 20.0))
+	elif weapon == 1:   # sword drawn and standing: turn on the spot once the eyes have gone far enough
+		var off := absf(angle_difference(body_yaw, yaw)); if off > 1.0: turning = true
+		if turning: body_yaw = rotate_toward(body_yaw, yaw, dt * 5.0); turning = off > 0.12
 	# choose the pose
 	act_t += dt; if act == Figures.LIGHT and act_t > 0.27 or act == Figures.HEAVY and act_t > 0.62: act = 0
 	var a := 0; var mining := false
@@ -204,7 +207,7 @@ func tick(dt: float) -> void:
 	_aim(); _send += dt
 	if _send >= 0.0333:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(key(KEY_SHIFT) and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
-		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm])
+		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
 
 func _camera(dt: float) -> void:
 	trauma = maxf(0.0, trauma - dt * 0.9); var foc := pos + Vector3.UP * 1.58; var d := dist; var side := 0.55; var py := pitch

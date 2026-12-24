@@ -39,8 +39,8 @@ func crowd(ps: Array) -> void:
 	var seen := {}; var own := steered()
 	for a in ps:
 		var id: int = a[0]; seen[id] = true; var p: Dictionary = people.get(id, {})
-		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], step = 0.0, shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = Track.Beat.new(), track = Track.new()}; people[id] = p; p.track.seat(p.beat, a[1], a[2])
-		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; if id == w.my_id or a[9] <= 0.0: continue
+		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], look = a[12], shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = Track.Beat.new(), track = Track.new()}; people[id] = p; p.track.seat(p.beat, a[1], a[2])
+		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; p.look = a[12]; if id == w.my_id or a[9] <= 0.0: continue
 		p.beat.heard(a[9]); p.track.push(a[9], a[1], a[2]); var e: Dictionary = view.get(p.vehicle if p.vehicle else p.worm, {})
 		if e and e.id != own and e.driver == id and _by_player(e): e.track.follow(p.beat, _at3(e), e.yaw); e.track.push(a[9], Vector3(a[10].x, a[10].y if e.kind == "thopter" else 0.0, a[10].z), a[11])
 	for id in people.keys(): if not seen.has(id): w.figs.nat.release(people[id].fig); if people[id].shield: people[id].shield.queue_free()
@@ -84,7 +84,8 @@ func _drop(e: Dictionary) -> void:
 	for k in ["node", "dust", "shield", "lift"]: if e.get(k): e[k].queue_free()
 	if e.fig >= 0: w.figs.nat.release(e.fig)
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
-	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if sub == "champion" else 1.0); if f >= 0: corpses.append([f, pos, yaw, 6.0, view.get(id, {}).get("house", 0)])
+	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if sub == "champion" else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
+	if f >= 0: corpses.append([f, pos, yaw, 6.0, view.get(id, {}).get("house", 0)])
 	if corpses.size() > 14: w.figs.nat.release(corpses[0][0]); corpses.pop_front()
 
 func ground(p: Vector2) -> float: return w.terrain.height(p.x, p.y)
@@ -112,7 +113,7 @@ func update(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("rumble", rum)
 	for id in people: _up_person(id, people[id], dt)
 	for i in range(corpses.size() - 1, -1, -1):
-		var c: Array = corpses[i]; c[3] -= dt; w.figs.nat.put(c[0], c[1] - Vector3.UP * maxf(0.0, 1.5 - c[3]) * 0.4, c[2], Figures.DEAD, 0.0, 0.0, 0, c[4] + 1.0, 0.0); if c[3] <= 0.0: w.figs.nat.release(c[0]); corpses.remove_at(i)
+		var c: Array = corpses[i]; c[3] -= dt; w.figs.nat.put(c[0], c[1] - Vector3.UP * maxf(0.0, 1.5 - c[3]) * 0.4, c[2], c[2], Figures.DEAD, 0.0, 0.0, 0, c[4] + 1.0, 0.0); if c[3] <= 0.0: w.figs.nat.release(c[0]); corpses.remove_at(i)
 
 func _up_harvester(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 	var lift := 0.0; if e.x > 0.0: lift = sin(clampf(e.x, 0.0, 1.0) * PI) * 34.0
@@ -177,26 +178,26 @@ func _up_fighter(e: Dictionary, dt: float, _s: bool) -> void:
 		"walk", "fight", "idle", "": an = Figures.AIM if gun and e.spd < 0.4 else Figures.IDLE
 	if e.kind == "enemy" and e.get("ls", "") == "wind" and e.state == "walk": e.swing = 0.3
 	e.ls = e.state; e.swing = maxf(0.0, e.get("swing", 0.0) - dt); if e.swing > 0.0 and not gun: an = Figures.LIGHT if e.sub != "champion" else Figures.HEAVY
-	w.figs.nat.put(e.fig, Vector3(e.pos.x, g, e.pos.y), e.yaw, an, e.spd, 0.0, 2 if gun else 1, float(e.house + 1) if e.kind == "enemy" else 0.0, e.flash); _steps(e, Vector3(e.pos.x, g, e.pos.y), e.yaw, dt, e.spd)
+	w.figs.nat.put(e.fig, Vector3(e.pos.x, g, e.pos.y), e.yaw, _watch(e), an, e.spd, 0.0, 2 if gun else 1, float(e.house + 1) if e.kind == "enemy" else 0.0, e.flash)
 	if e.get("shield"): e.shield.position = Vector3(e.pos.x, g + 1.0, e.pos.y); e.shield.visible = e.state != "stagger"; e.shield.material_override.set_shader_parameter("power", 0.35 + e.flash * 2.0)
-func _steps(e: Dictionary, p: Vector3, yaw: float, dt: float, spd: float) -> void:
-	if spd < 0.4 or p.distance_squared_to(w.cam_pos()) > 4900.0: return
-	e.step += spd * dt; var stride := 0.95 if spd < 4.0 else 1.35
-	if e.step > stride:
-		e.step = 0.0; e.side = -e.get("side", 1.0); var r: Vector3 = Vector3(cos(yaw), 0, -sin(yaw)) * 0.12 * e.side; w.foot(p + r, yaw, spd)
+## Heads follow you when you come close.
+func _watch(e: Dictionary) -> float: var d: Vector2 = w.player.p2() - e.pos; return atan2(-d.x, -d.y) if d.length_squared() < 500.0 and not w.player.dead else float(e.yaw)
+## Prints, dust and sound exactly where and when a foot comes down.
+func footfalls() -> void:
+	var a: PackedFloat32Array = w.figs.nat.landed(); var cam: Vector3 = w.cam_pos()
+	for i in range(0, a.size(), 7): var p := Vector3(a[i + 1], a[i + 2], a[i + 3]); if p.distance_squared_to(cam) < 4900.0: w.foot(p, a[i + 4], a[i + 5], a[i + 6] > 0.5)
 
 func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	var me: bool = id == w.my_id; var pl = w.player
 	if me and not pl.puppet: p.vehicle = pl.vehicle; p.worm = pl.worm; p.dead = pl.dead
-	if me: p.pos = pl.pos; p.yaw = pl.body_yaw; p.pitch = pl.pitch; p.anim = pl.anim; p.spd = pl.ground_speed; p.vel = pl.vel
+	if me: p.pos = pl.pos; p.yaw = pl.body_yaw; p.pitch = pl.pitch; p.look = pl.yaw if not pl.puppet else pl.body_yaw; p.anim = pl.anim; p.spd = pl.ground_speed; p.vel = pl.vel
 	else:
 		var o: Vector3 = p.pos; p.track.play(dt); p.pos = p.track.pos; p.yaw = p.track.yaw; p.spd = lerpf(p.spd, minf(Vector2(p.pos.x - o.x, p.pos.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
 	var at: Vector3 = p.pos; var an: int = p.anim & 31; var wp: int = p.anim >> 5; var hide: bool = p.vehicle != 0 or (me and pl.first_person and not p.worm)
 	if p.worm and view.has(p.worm): var e: Dictionary = view[p.worm]; at = seat(e); p.yaw = e.yaw; an = Figures.RIDE; p.spd = 0.0
 	if p.dead: an = Figures.DEAD
-	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, an, p.spd, p.pitch, wp, 0.0, 0.0)
+	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.0, 0.0)
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))
 	if p.shield: p.shield.visible = p.sh and not hide; p.shield.position = at + Vector3.UP
-	if not hide and not p.worm and not p.dead and at.y < w.terrain.height(at.x, at.z) + 0.3 and an < 7: _steps(p, at, p.yaw, dt, p.spd)
 	p.at = at
 func seat(e: Dictionary) -> Vector3: return e.seat if e.has("seat") else (e.get("head", Vector3.ZERO) as Vector3) - Vector3(-sin(e.yaw), 0, -cos(e.yaw)) * 9.0 + Vector3.UP * WR * 0.97

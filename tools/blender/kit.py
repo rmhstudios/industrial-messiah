@@ -82,7 +82,16 @@ class Model:
         return s
     def export_figure(s, out):
         """One mesh for the whole figure. UV.x carries the joint number so the GPU can pose it (see native/src/figures.rs)."""
-        J = ['body','torso','head','cape','armL','foreL','legL','shinL','armR','foreR','legR','shinR','w1','w2']; same = {'crest':'head','mantle':'cape'}
+        J = ['body','torso','head','cape','armL','foreL','legL','shinL','armR','foreR','legR','shinR','w1','w2','footL','footR']; same = {'crest':'head','mantle':'cape'}
+        # Around knees, ankles, elbows and hips a vertex follows two joints, so limbs bend instead of hinging. The part of UV.x
+        # after the joint number says how much: below .5 shared with the joint above, over .5 with the one below.
+        limb = {'foreL':'armL','foreR':'armR','shinL':'legL','shinR':'legR','legL':'body','legR':'body','footL':'shinL','footR':'shinR'}; below = {v:k for k,v in limb.items() if v != 'body'}
+        def share(n, z):
+            if n in limb: w = .5 - (s.parts[n]['at'].z - z) / .16; w = min(max(w, 0), .5)
+            else: w = 0
+            if w > 0: return .5 - w*.9
+            if n in below: w = .5 - (z - s.parts[below[n]]['at'].z) / .16; return .5 + min(max(w, 0), .5)*.9
+            return .5
         names = []; bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap')
         for n, p in s.parts.items():
             q = p['bm']; q.transform(Matrix.Translation(p.get('off', p['at']))); remap = []
@@ -92,7 +101,7 @@ class Model:
             for f in q.faces: f.material_index = remap[f.material_index]
             j = J.index(same.get(n, n)); me = bpy.data.meshes.new('t'); q.to_mesh(me); q.free(); k = len(bm.faces); bm.from_mesh(me); bm.faces.ensure_lookup_table()
             for f in bm.faces[k:]:
-                for l in f.loops: l[uv].uv = ((j+.5)/16, 1-min(max(l.vert.co.z/2.2, 0), 1))
+                for l in f.loops: l[uv].uv = ((j+share(n, l.vert.co.z))/16, 1-min(max(l.vert.co.z/2.2, 0), 1))
         me = bpy.data.meshes.new(s.name); bm.to_mesh(me); bm.free(); [me.materials.append(mat(m)) for m in names]; me.set_sharp_from_angle(angle=math.radians(38))
         o = bpy.data.objects.new('body', me); bpy.context.collection.objects.link(o)
         bpy.ops.export_scene.gltf(filepath=os.path.join(out, s.name + '.glb'), export_apply=True, export_yup=True, export_animations=False, export_texcoords=True); return len(me.polygons)

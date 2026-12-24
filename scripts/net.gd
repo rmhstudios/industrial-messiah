@@ -14,7 +14,7 @@ var sent := 0; var _soon := false; var _ta := 0.0; var _tm := 0.0; var _me := {}
 var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status := ""; var host_label := ""
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
 	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); ready_peers.erase(id); _me.erase(id))
 	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, Data.VERSION))
 	multiplayer.connection_failed.connect(func(): if not _trying: stop(); failed.emit("Could not reach that server"))
@@ -117,15 +117,15 @@ func send(act: String, args := []) -> int:
 	return sent
 @rpc("any_peer", "reliable") func _req(act: String, args: Array) -> void:
 	if sim: sim.request(multiplayer.get_remote_sender_id(), act, args); _soon = true
-## s: [pos, yaw, pitch, anim, flags, vehicle pos, vehicle y, vehicle yaw, dig, time, id of the vehicle or worm being steered]
+## s: [pos, yaw, pitch, anim, flags, vehicle pos, vehicle y, vehicle yaw, dig, time, id of the vehicle or worm being steered, where the eyes go]
 ## Own channel: on a shared one, a lost request would hold back all movement behind it.
 func send_state(s: Array) -> void:
 	if sim: _apply_state(1, s)
 	elif multiplayer.multiplayer_peer and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: _state.rpc_id(1, s)
 @rpc("any_peer", "unreliable_ordered", "call_remote", 3) func _state(s: Array) -> void: if sim: _apply_state(multiplayer.get_remote_sender_id(), s)
 func _apply_state(id: int, s: Array) -> void:
-	var p: Sim.P = sim.players.get(id); if p == null or s.size() < 11 or not s[5] is Vector2 or not (s[5] as Vector2).is_finite() or not s[0] is Vector3 or not (s[0] as Vector3).is_finite(): return
-	var f: int = s[4]; p.stamp = s[9]; p.steer = Vector3(s[5].x, s[6], s[5].y); p.steer_yaw = s[7]; p.yaw = s[1]; p.pitch = s[2]; p.anim = s[3]
+	var p: Sim.P = sim.players.get(id); if p == null or s.size() < 12 or not s[5] is Vector2 or not (s[5] as Vector2).is_finite() or not s[0] is Vector3 or not (s[0] as Vector3).is_finite(): return
+	var f: int = s[4]; p.stamp = s[9]; p.steer = Vector3(s[5].x, s[6], s[5].y); p.steer_yaw = s[7]; p.yaw = s[1]; p.pitch = s[2]; p.anim = s[3]; p.look = s[11]
 	p.run = f & 1; p.sneak = f & 2; p.block = f & 4; p.moving = f & 16; p.mine = f & 32
 	if f & 64 and p.dodge <= 0.0 and p.cd <= 0.0: p.dodge = 0.35
 	if p.dead > 0.0: return
@@ -150,7 +150,9 @@ func _emit(msg: String, data: Variant, peer := 0) -> void:
 @rpc("authority", "unreliable_ordered", "call_remote", 1) func _snap(b: PackedByteArray) -> void: var a := Wire.unpack_ents(b); ents.emit(a[0], a[1], a[2], a[3])
 @rpc("authority", "unreliable_ordered", "call_remote", 4) func _folk(b: PackedByteArray) -> void: people.emit(Wire.unpack_people(b))
 @rpc("authority", "unreliable_ordered", "call_remote", 2) func _belts(b: PackedByteArray, n: int) -> void: belts.emit(b.decompress(n, FileAccess.COMPRESSION_ZSTD))
-func _alive(id: int) -> bool: return multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(id)
+func _alive(id: int) -> bool:   # several can leave in the same instant, then some are gone before we hear of it
+	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer; if p == null or not multiplayer.get_peers().has(id): return false
+	var q := p.get_peer(id); return q != null and q.get_state() == ENetPacketPeer.STATE_CONNECTED
 func _cast(f: Callable, b: PackedByteArray) -> void:
 	var c := b.compress(FileAccess.COMPRESSION_ZSTD); for id in ready_peers: if (id != 1 or dedicated) and _alive(id): f.call(id, c, b.size())
 

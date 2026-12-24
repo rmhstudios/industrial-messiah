@@ -9,7 +9,7 @@ class P:
 	var hp := 100.0; var pack := {}; var mine := false; var macc := 0.0; var run := false; var sneak := false
 	var block := false; var block_t := 0.0; var dodge := 0.0; var shield := false; var shield_hp := 0.0; var hurt_t := 0.0
 	var vehicle := 0; var worm := 0; var dead := 0.0; var deaths := 0; var parries := 0; var cd := 0.0; var moving := false; var water := 100.0
-	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0   ## requests handled, time of the last position, what they steer
+	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var look := 0.0   ## requests handled, time of the last position, what they steer
 	func p2() -> Vector2: return Vector2(pos.x, pos.z)
 	func load() -> int:
 		var n := 0
@@ -729,7 +729,7 @@ func ent_snapshot() -> Array:
 	return r
 func player_snapshot() -> Array:
 	var r := []
-	for p: P in players.values(): r.append([p.peer, p.pos, snappedf(p.yaw, 0.01), snappedf(p.pitch, 0.01), p.anim, p.vehicle, p.worm, p.dead > 0.0, p.shield and p.shield_hp > 0.0, p.stamp, p.steer, p.steer_yaw])
+	for p: P in players.values(): r.append([p.peer, p.pos, snappedf(p.yaw, 0.01), snappedf(p.pitch, 0.01), p.anim, p.vehicle, p.worm, p.dead > 0.0, p.shield and p.shield_hp > 0.0, p.stamp, p.steer, p.steer_yaw, p.look])
 	return r
 ## What a player sees of themselves. seq tells their machine which of its own guesses are now included.
 func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), roundf(p.water), p.seq] if p else []

@@ -23,6 +23,7 @@ varying flat vec3 bx; varying flat vec3 by; varying flat vec3 bz;
 uniform sampler2D joints : filter_nearest, repeat_disable;
 uniform bool house_slot = false;
 varying flat vec4 who;
+const int ABOVE[16] = int[](0, 0, 1, 1, 1, 4, 0, 6, 1, 8, 0, 10, 9, 9, 7, 11); const int BELOW[16] = int[](0, 1, 2, 3, 5, 5, 7, 14, 9, 9, 11, 15, 12, 13, 14, 15);
 const vec3 HOUSE[6] = vec3[](vec3(.60,.24,.05), vec3(.20,.012,.012), vec3(.02,.07,.24), vec3(.42,.27,.03), vec3(.03,.12,.03), vec3(.40,.36,.30));
 #endif
 
@@ -32,8 +33,13 @@ float hash1(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yx
 void vertex() {
 	act = INSTANCE_CUSTOM.x;
 #ifdef FIGURE
-	who = INSTANCE_CUSTOM; int j = int(UV.x * 16.0) * 3; int row = int(who.x + 0.5);
+	who = INSTANCE_CUSTOM; int k = int(UV.x * 16.0); int j = k * 3; int row = int(who.x + 0.5);
 	vec4 a = texelFetch(joints, ivec2(j, row), 0), b = texelFetch(joints, ivec2(j + 1, row), 0), c = texelFetch(joints, ivec2(j + 2, row), 0);
+	float two = (fract(UV.x * 16.0) - 0.5) / 0.9;   // near a bend: shared with the joint above (negative) or below
+	if (abs(two) > 0.01) {
+		int o = (two < 0.0 ? ABOVE[k] : BELOW[k]) * 3; float m = abs(two);
+		a = mix(a, texelFetch(joints, ivec2(o, row), 0), m); b = mix(b, texelFetch(joints, ivec2(o + 1, row), 0), m); c = mix(c, texelFetch(joints, ivec2(o + 2, row), 0), m);
+	}
 	op = VERTEX; on = NORMAL;
 	if (flutter > 0.0 && j == 9) { float h = clamp(1.45 - VERTEX.y, 0.0, 1.2); float f = TIME * (5.0 + who.w) + VERTEX.x * 9.0 + VERTEX.y * 5.0; VERTEX.z += sin(f) * h * flutter * (0.4 + who.w * 0.12 + storm * 1.5); VERTEX.x += cos(f * 0.8) * h * flutter * 0.4; }
 	vec4 v = vec4(VERTEX, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = normalize(vec3(dot(a.xyz, NORMAL), dot(b.xyz, NORMAL), dot(c.xyz, NORMAL)));

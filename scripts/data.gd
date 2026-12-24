@@ -235,7 +235,7 @@ const ENEMIES := {
 	raider = {name = "Raider", hp = 60.0, dmg = 11.0, speed = 4.6, range = 2.4, wind = 0.55, cd = 1.5, shield = false, cost = 1.0},
 	duelist = {name = "Shield duelist", hp = 85.0, dmg = 16.0, speed = 4.2, range = 2.6, wind = 0.6, cd = 1.7, shield = true, cost = 2.0},
 	gunner = {name = "Dart gunner", hp = 45.0, dmg = 8.0, speed = 4.0, range = 22.0, wind = 0.8, cd = 2.2, shield = false, cost = 1.6},
-	saboteur = {name = "Saboteur", hp = 50.0, dmg = 90.0, speed = 6.0, range = 2.6, wind = 1.6, cd = 3.0, shield = false, cost = 1.8},
+	saboteur = {name = "Saboteur", hp = 50.0, dmg = 20.0, burn = 90.0, speed = 6.0, range = 2.6, wind = 1.6, cd = 3.0, shield = false, cost = 1.8},
 	champion = {name = "House champion", hp = 420.0, dmg = 30.0, speed = 3.6, range = 3.2, wind = 0.9, cd = 2.0, shield = true, cost = 6.0},
 }
 const PLAYER_HP := 100.0

@@ -14,6 +14,12 @@ func _init() -> void:
 		if m.name.begins_with("test_") and (only.is_empty() or m.name in only): var t := Time.get_ticks_msec(); call(m.name); print(m.name, " ", Time.get_ticks_msec() - t, "ms")
 	print("%d checks, %d failed, %d ms" % [n, fails, Time.get_ticks_msec() - t0]); quit(1 if fails else 0)
 
+## Nobody dies of one blow: not at the last rank, not by the one who carries a charge for your walls.
+func test_blows() -> void:
+	for k in Data.ENEMIES:
+		var s := sim(); s.raid_t = 1e9; s.join(1, "A"); s.level = Data.PROPHECIES.size() - 1; var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(60, 60)); p.hp = Data.PLAYER_HP; p.shield = false
+		var e := s.spawn("enemy", p.p2() + Vector2(0, 2.0), k); e.yaw = 0.0; e.dist = 1.0; e.target = p.p2(); s._enemy_strike(e, Data.ENEMIES[k]); ok(p.hp < Data.PLAYER_HP and p.hp >= 40.0, "%s leaves %.0f of 100" % [k, p.hp])
+
 func test_data() -> void:
 	var share := 0.0
 	for e in Data.ERGS: share += e.share

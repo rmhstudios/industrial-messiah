@@ -774,7 +774,7 @@ func _enemy_strike(e: Ent, d: Dictionary) -> void:
 		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6: g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
 	else:
 		var b: Factory.B = fac.all.get(e.tid)
-		if b: hurt_building(b, dmg * (1.0 if e.sub != "gunner" else 0.5)); fx("bash" if e.sub != "saboteur" else "explode", terrain.at(e.target) + Vector3.UP); if e.sub == "saboteur": hurt_enemy(e, 25.0)
+		if b: hurt_building(b, dmg * float(d.get("burn", d.dmg)) / float(d.dmg) * (1.0 if e.sub != "gunner" else 0.5)); fx("bash" if e.sub != "saboteur" else "explode", terrain.at(e.target) + Vector3.UP); if e.sub == "saboteur": hurt_enemy(e, 25.0)
 func _guard(e: Ent, dt: float) -> void:
 	e.t += dt; e.cd = maxf(0.0, e.cd - dt); var home: Factory.B = fac.all.get(e.home)
 	if not home: ents.erase(e.id); return

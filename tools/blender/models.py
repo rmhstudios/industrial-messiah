@@ -1209,7 +1209,9 @@ def door(M):
     for s in (-1, 1):
         M.box('concrete2', (s*.79,0,0), (.16,.60,2.62), taper=(.8,.86), bevel=.02); M.box('concrete2', (0,s*.34,2.56), (1.72,.42,.26), taper=(.96,.7), bevel=.035); M.box('copper', (0,s*.50,2.60), (1.2,.05,.07), bevel=.01); M.box('glow', (0,s*.47,2.50), (.30,.08,.05), bevel=0)
     M.box('rock', (0,0,-.3), (1.5,.7,.335), bevel=.03)
-    M.box('hull', (-.66,.05,.04), (.10,.52,2.5), bevel=.02); [M.cyl('steel', (-.60,-.12,z), .03, .34, seg=8, rot=(-90,0,0)) for z in (.9,1.5)]   # the leaf, slid into its pocket
+    M.part('leaf', (0,0,0))   # a shutter. The shader pushes its slats up behind the lintel, see case 19 of clockwork()
+    for i in range(12): z = .06+i*.205; M.box('hull' if i % 6 else 'copper', (0,.02,z), (1.50,.07,.185), bevel=.012); M.box('hull2', (0,.02,z+.185), (1.50,.045,.022), bevel=0)
+    M.box('dark', (0,.02,.035), (1.50,.13,.07), bevel=.012); [M.box('hull2', (x,.02+s*.05,.72), (.05,.03,1.30), bevel=0) for x in (-.5,.5) for s in (-1,1)]; [M.box('glow', (0,.02+s*.045,1.50), (.34,.02,.035), bevel=0) for s in (-1,1)]
 @model
 def floor(M):
     M.fine = .55; rr = random.Random(3); M.box('concrete2', (0,0,-1.0), (2.0,2.0,.955), bevel=0)

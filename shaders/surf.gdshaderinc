@@ -121,6 +121,7 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 			mat3 lean = mat3(vec3(1.0 - k * x.z * x.z, x.z * s_, k * x.x * x.z), vec3(-x.z * s_, cos(q), x.x * s_), vec3(k * x.x * x.z, -x.x * s_, 1.0 - k * x.x * x.x)); return lean * about_x(-a); }
 		case 15: { float f = fract(work / 20.0); to.y = 5.55 * (ease5(0.12, 0.42, f) - ease5(0.58, 0.88, f)); to.x = 0.006 * sin(work * 23.0) * act * step(0.12, f) * step(f, 0.88); break; }   // the pod on its rails
 		case 17: { float up = smoothstep(0.0, 0.10, since) - ease5(1.3, 5.5, since); return about_x(1.15 * up + 0.16 * exp(-since * 4.0) * sin(since * 26.0) * smoothstep(0.06, 0.14, since)); }   // the throwing arm: up at once, wound down slowly
+		case 19: { float up = mix(c.x, c.y, ease5(0.0, c.y > 0.5 ? 0.42 : 1.1, since)); from = v; to = vec3(v.x, min(v.y + up * 2.62, 2.60 + v.y * 0.04), v.z); break; }   // a shutter: its slats go up behind the lintel
 		case 10: return track(c.x, v, uv.x, from, to);
 		case 9: return rigged(uv, uv2, work, act, from, to);
 	}
@@ -154,7 +155,7 @@ void vertex() {
 	if (skull && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * nape).xyz) < 0.50) { VERTEX = nape.xyz; }   // you do not see your own head. Your shadow keeps it
 	}
 #else
-	vec4 c = INSTANCE_CUSTOM; op = VERTEX; on = NORMAL; float seed = fract(float(INSTANCE_ID) * 0.6180), work = 0.0, act = 0.0; bool gun = anim == 13 || anim == 18, own = gun || anim == 10 || anim == 17;
+	vec4 c = INSTANCE_CUSTOM; op = VERTEX; on = NORMAL; float seed = fract(float(INSTANCE_ID) * 0.6180), work = 0.0, act = 0.0; bool gun = anim == 13 || anim == 18, own = gun || anim == 10 || anim == 17 || anim == 19;
 	if (!own && c.z > 0.5) {
 		vec2 at = floor(MODEL_MATRIX[3].xz * 2.0 + 0.5); seed = fract(sin(dot(at, vec2(12.9898, 78.233))) * 437.5453);   // by place: another one's removal must not change it
 		float since = max(gears.x - c.w, 0.0), v0 = floor(c.y / 256.0) / 250.0, v1 = mod(c.y, 256.0) / 250.0, lag = c.z >= 4096.0 ? 0.10 : LAG, e = exp(-since / lag); act = mix(v1, v0, e); work = c.x + v1 * since + (v0 - v1) * lag * (1.0 - e);

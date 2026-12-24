@@ -118,14 +118,17 @@ func _wind_back() -> void:
 	for id in all: if all[id] != null: gear[id] = all[id]
 	for id in all: _act(id)
 	for id in guns: var q: Dictionary = guns[id]; q.shot -= WIND_BACK; q.since -= WIND_BACK; _aim(id)
-	for id in thrown: thrown[id] -= WIND_BACK; _act(id)
+	for id in thrown: thrown[id] -= WIND_BACK; _aim(id)
+	for id in doors: doors[id].a -= WIND_BACK; _aim(id)
 func _write(c: Dictionary, i: int, count: bool) -> void:
 	var on := _state(c.ids[i])
 	for p in c.nodes.size(): var m: MultiMesh = c.nodes[p].multimesh; m.set_instance_transform(i, c.xf[i] * c.parts[p].xf); m.set_instance_custom_data(i, on if p != c.get("own", -1) else _own(c.ids[i])); if count: m.visible_instance_count = mini(c.ids.size(), c.cap)
 
 ## Guns look about, turn to what comes near before it is in reach, and kick when they fire. Numbers of their own for the part that turns.
 var guns := {}; var thrown := {}; var _prey: Array = []; var _scan := 0.0   ## guns: id -> yaw, from, to, since, shot, wait. thrown: catapult -> when
-func _own(id: int) -> Color: var g: Dictionary = guns.get(id, {}); return Color(g.from, g.to, g.shot, g.since) if g else Color(0, 0, 0, thrown.get(id, -99.0))
+func _own(id: int) -> Color:
+	if doors.has(id): return doors[id]
+	var g: Dictionary = guns.get(id, {}); return Color(g.from, g.to, g.shot, g.since) if g else Color(0, 0, 0, thrown.get(id, -99.0))
 func _aim(id: int) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null or not b.data.has("vk"): return
 	var c: Dictionary = cells[b.data.vk]; var i: int = c.get("own", -1); if i >= 0 and i < c.nodes.size() and b.data.vi < c.cap: c.nodes[i].multimesh.set_instance_custom_data(b.data.vi, _own(id))
@@ -155,11 +158,25 @@ func fired(p: Vector3, at: Vector3) -> Vector3:
 		var g: Dictionary = guns[id]; var o: Transform3D = b.data.xf; var d := at - o.origin; g.yaw = atan2(-d.x, -d.z) - yaw(b.rot); g.hot = true; g.from = g.yaw; g.to = g.yaw; g.since = clock - 9.0; g.shot = clock; g.wait = 2.0; g.side = -g.side; _aim(id)
 		return o * (Basis(Vector3.UP, g.yaw) * (Vector3(0, 0.45, -3.6) if g.big else Vector3(0.19 * g.side, 0.12, -1.9)) + Vector3(0, 1.6, 0))
 	return p
+## Shutters go up for whoever comes near, and down behind them. The rules know nothing of it: a doorway is always open.
+var doors := {}; var _knock := 0.0   ## id -> Color(from, to, 0, since)
+func _doors(dt: float, cam: Vector3) -> void:
+	_knock -= dt; if _knock > 0.0 or doors.is_empty(): return
+	_knock = 0.1; var w := get_parent() as World; if w == null: return
+	var who: Array[Vector3] = [w.player.pos]; for p in w.ents.people.values(): who.append(p.pos)
+	for e in w.ents.view.values(): if e.kind == "enemy": who.append(Vector3(e.pos.x, w.player.pos.y, e.pos.y))
+	for id: int in doors:
+		var b: Factory.B = fac.all.get(id); if b == null or not b.data.has("xf"): continue
+		var at: Vector3 = b.data.xf.origin; if at.distance_squared_to(cam) > 10000.0: continue
+		var c: Color = doors[id]; var near := 5.0 if c.g > 0.5 else 4.2; var open := who.any(func(p): return absf(p.x - at.x) + absf(p.z - at.z) < near and absf(p.y - at.y) < 5.0); if open == (c.g > 0.5) or clock - c.a < 0.45: continue
+		doors[id] = Color(c.g, 1.0 if open else 0.0, 0, clock); _aim(id)
 ## The arm of the catapult under somebody goes up.
 func throw(p: Vector2) -> void:
 	for b: Factory.B in fac.machines: if b.kind == "catapult" and b.center().distance_to(p) < 3.5: thrown[b.id] = clock; _aim(b.id)
 
-func _arm(b: Factory.B) -> void: if b.kind in ["turret", "harpoon"]: guns[b.id] = {yaw = 0.0, from = 0.0, to = 0.0, since = -99.0, shot = -99.0, wait = randf_range(0.5, 6.0), prey = null, hot = false, big = b.kind == "harpoon", side = 1.0}; _aim(b.id)
+func _arm(b: Factory.B) -> void:
+	if b.type == "door": doors[b.id] = Color(0, 0, 0, -99.0); _aim(b.id)
+	if b.kind in ["turret", "harpoon"]: guns[b.id] = {yaw = 0.0, from = 0.0, to = 0.0, since = -99.0, shot = -99.0, wait = randf_range(0.5, 6.0), prey = null, hot = false, big = b.kind == "harpoon", side = 1.0}; _aim(b.id)
 ## Belts next to a changed building may bend differently now. Call after the change.
 func around(pos: Vector2i, size := 1) -> void:
 	for i in size: for q in [Vector2i(i, -1), Vector2i(i, size), Vector2i(-1, i), Vector2i(size, i)]: var o := fac.at(pos + q); if o and o.kind == "belt": touch(o)
@@ -253,12 +270,12 @@ static func _rising(b: Factory.B, k: float, tall: float) -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(sin(k * 31.0), 0, sin(k * 23.0 + 1.0)) * still) * x.basis, x.origin + Vector3.UP * (over - (tall + 0.2) * (1.0 - up)))
 ## Before the building leaves the factory. Call around() once it has. It sinks away while the rest goes on.
 func removed(b: Factory.B, at_once := false) -> void:
-	_near(b); belt_view.forget(b.id); guns.erase(b.id); thrown.erase(b.id); young.erase(b.id); if at_once or not b.data.has("vk"): _leave(b); gear.erase(b.id)
+	_near(b); belt_view.forget(b.id); guns.erase(b.id); doors.erase(b.id); thrown.erase(b.id); young.erase(b.id); if at_once or not b.data.has("vk"): _leave(b); gear.erase(b.id)
 	else: sinking[b.id] = [b, 0.0]
 
 func flush() -> void:
 	for k in dirty:
-		var c: Dictionary = cells[k]; var type: String = String(k).get_slice(",", 2); c.parts = Mats.model(type); c.own = c.parts.find_custom(func(p): return p.name == "head" or type == "catapult" and p.name == "arm"); var n: int = c.ids.size(); for q in c.nodes: q.queue_free()
+		var c: Dictionary = cells[k]; var type: String = String(k).get_slice(",", 2); c.parts = Mats.model(type); c.own = c.parts.find_custom(func(p): return p.name == "head" or p.name == "leaf" or type == "catapult" and p.name == "arm"); var n: int = c.ids.size(); for q in c.nodes: q.queue_free()
 		c.nodes = []; c.cap = maxi(4, n * 2 if n > 4 else n)
 		for p in c.parts:
 			var mi := Mats.multi(p.mesh, c.cap); add_child(mi); c.nodes.append(mi)
@@ -288,6 +305,6 @@ func update(dt: float, cam: Vector3) -> void:
 	_tick(dt); if not _look_at.is_empty() or not _fresh.is_empty(): _trims(dt)
 	if not dirty.is_empty(): flush()
 	if not young.is_empty() or not sinking.is_empty(): grow(dt)
-	_guns(dt); _lamps(dt, cam); _plumes(dt, cam)
+	_guns(dt); _doors(dt, cam); _lamps(dt, cam); _plumes(dt, cam)
 	if belt_view.len() > 0:
 		belt_view.draw(dt, cam, Settings.v.belts, item_rids, ITEM_CAP); var h := belt_view.halts(12); for i in range(0, h.size(), 2): _halt(h[i], h[i + 1] > 0)

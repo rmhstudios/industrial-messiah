@@ -46,9 +46,9 @@ func scene(w: World, dt: float) -> void:
 	_t = 0.0; var c := w.cam_pos(); var alt := c.y - w.terrain.height(c.x, c.z); _amb("wind", 0.16 + clampf(alt * 0.006, 0, 0.3) + absf(w.player.vspd) * 0.004); _amb("storm", w.sky.storm * 0.8)
 	var near := {}; var danger := 0
 	for e in w.ents.view.values():
-		var k: String = {harvester = "harvester", thopter = "thopter", worm = "rumble"}.get(e.kind, ""); var p := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 2.0, e.pos.y); var d := p.distance_to(c); if e.kind == "enemy" and d < 70.0 or e.kind == "worm" and e.state in ["approach", "emerge"] and d < 200.0: danger += 1
+		var k: String = {harvester = "harvester", thopter = "thopter", airlifter = "thopter", worm = "rumble"}.get(e.kind, ""); var p := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 2.0, e.pos.y); var d := p.distance_to(c); if e.kind == "enemy" and d < 70.0 or e.kind == "worm" and e.state in ["approach", "emerge"] and d < 200.0: danger += 1
 		if k == "" or e.kind == "worm" and e.state == "pen": continue
-		if e.kind == "thopter" and not e.driver or e.kind == "harvester" and not e.driver and not e.auto: continue
+		if e.kind in Data.FLIES and not e.driver and e.state != "home" or e.kind == "harvester" and not e.driver and not e.auto: continue
 		if d < near.get(k, [LOOPS[k]])[0]: near[k] = [d, p, e]
 	for e in w.ents.view.values(): if e.get("lift"): var d: float = e.lift.position.distance_to(c); if d < near.get("thopter", [LOOPS.thopter])[0]: near.thopter = [d, e.lift.position, null, 0.55 if e.sub else 0.75]   # flying cranes: the same beat, slower
 	var best := LOOPS.factory; for b in w.fac.machines: var d := Vector3(b.center().x, c.y, b.center().y).distance_to(c); if d < best and b.active: best = d; near.factory = [d, Vector3(b.center().x, c.y - 2.0, b.center().y), null]

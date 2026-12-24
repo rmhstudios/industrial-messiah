@@ -8,8 +8,9 @@ const KIT := {
 	airlifter = {pods = [Vector3(17.1, 0.35, -12.0), Vector3(17.1, 0.35, 12.0)], fans = [-3.45, 3.45], hips = [Vector3(4.2, -1.1, -15.0), Vector3(4.2, -1.1, 14.5)], arm = Vector2(7.5, 15.5), claw = 1.0, winch = [Vector3(3.1, -4.4, 1.4), Vector3(3.1, -4.4, 13.6)], spin = 11.0, hover = 4.2, gap = 17.0, far = 460.0, dust = 1.0},
 	liftwing = {pods = [Vector3(4.85, 0.1, -0.1)], fans = [-1.25, 1.25], hips = [Vector3(1.0, -0.3, -2.5), Vector3(1.0, -0.3, 3.0)], arm = Vector2(2.6, 4.9), claw = 0.306, winch = [], spin = 17.0, hover = 1.2, gap = 6.0, far = 120.0, dust = 0.4}}
 static var HOLD := {
-	leviathan = hold(27.0, 7.7, 6.2, -12.2, 22.6, [Vector3(4.0, 14.9, 1.4), Vector3(4.0, 14.9, 13.6)]).merged({back = Vector2(6.7, 5.6), bite = [0.0, 0.62]}, true),
-	behemoth = hold(23.0, 12.6, 5.2, -12.0, 15.0, [Vector3(3.6, 10.95, 2.1), Vector3(3.6, 10.95, 11.1)]).merged({back = Vector2(13.9, 5.6), size = 1.25}, true),
+	leviathan = hold(22.8, 6.16, 4.96, -9.76, 18.1, [Vector3(3.2, 11.92, 1.12), Vector3(3.2, 11.92, 10.88)]).merged({back = Vector2(5.36, 4.48), bite = [0.0, 0.62], size = 1.25}, true),
+	perch = hold(14.4, 13.0, 0.2, -15.0, 14.5).merged({size = 1.25}, true),
+	behemoth = hold(22.8, 12.6, 5.2, -12.0, 15.0, [Vector3(3.6, 10.95, 2.1), Vector3(3.6, 10.95, 11.1)]).merged({back = Vector2(13.9, 5.6), size = 1.25}, true),
 	harvester = hold(9.3, 2.72, 2.95, -1.75, 3.75)}
 ## What an arm needs to know about a hull, in metres from the crawler's origin. high: how far above it the crane hangs. half: half the
 ## width where the claws bite. grip: height of the bite. front, back: along the hull, front is negative. lugs: eyes for the cables, right side. size: how much bigger the crane is for this hull, the rest is before that.
@@ -17,7 +18,7 @@ static var HOLD := {
 static func hold(high: float, half: float, grip: float, front: float, back: float, lugs := []) -> Dictionary: return {high = high, front = Vector2(half, grip), back = Vector2(half, grip), z = [front, back], lugs = lugs, bite = [0.0, 0.0]}
 
 var kind := ""; var body: Node3D; var grab := {}; var total := 0.0; var off := 0.0   ## seconds since it let go
-var _begin := Vector3.ZERO; var _way := Vector3.FORWARD; var _vel := Vector3.ZERO; var _lean := 0.0; var _tilt := 0.0; var _spin := 0.0; var _yaw := 0.0; var _last := Transform3D.IDENTITY; var _dust: GPUParticles3D; var _lamp := SpotLight3D.new(); var _new := true
+var _begin := Vector3.ZERO; var _way := Vector3.FORWARD; var _vel := Vector3.ZERO; var _lean := 0.0; var _tilt := 0.0; var _roll := 0.0; var _spin := 0.0; var _yaw := 0.0; var _last := Transform3D.IDENTITY; var _dust: GPUParticles3D; var _lamp := SpotLight3D.new(); var _new := true
 
 static func make(k: String, w) -> Lifter:
 	var r := Lifter.new(); r.kind = k; r.name = k; r.visible = false; r.body = Mats.node(k); r.add_child(r.body); var s: float = KIT[k].dust
@@ -79,4 +80,12 @@ func fly(dt: float, left: float, held: bool, hull: Transform3D, ground: float, s
 	_spin = fmod(_spin + dt * float(k.spin) * (1.15 if held else 1.0), TAU * 10.0); pose(body, grab, reach, grip, line, _tilt, _spin)
 	var low: bool = position.y - ground < 58.0 * (0.35 + 0.65 * k.dust); _dust.emitting = low and sand; _dust.position = Vector3(position.x, ground + 0.4, position.z); _lamp.light_energy = 26.0 * k.dust * night
 	return held or left > 0.0 or off < hov * 0.4 + 11.0
+## Flown by somebody, or parked: this machine is told where it is and what its arms do.
+func pilot(dt: float, at: Vector3, yaw: float, bank: float, nose: float, h: Dictionary, reach: float, grip: float, line: float, power: float, ground: float, sand: bool, night: float) -> void:
+	var v := (at - position) / maxf(dt, 0.001); if dt <= 0.0 or v.length() > 200.0: v = Vector3.ZERO
+	_vel = _vel.lerp(v, 1.0 - exp(-dt * 5.0)); _yaw = yaw; body.scale = Vector3.ONE * h.get("size", 1.0); var f := Vector3(-sin(yaw), 0, -cos(yaw))
+	_lean = lerpf(_lean, clampf(-nose * 0.6 - _vel.dot(f) * 0.003, -0.16, 0.16), 1.0 - exp(-dt * 2.0)); _roll = lerpf(_roll, clampf(bank * 0.5, -0.22, 0.22), 1.0 - exp(-dt * 2.0)); _tilt = lerpf(_tilt, clampf(-_vel.dot(f) * 0.013, -0.55, 0.40) * power, 1.0 - exp(-dt * 2.5))
+	position = at; basis = Basis.from_euler(Vector3(_lean, yaw, _roll) * minf(1.0, power)); if power <= 0.0: basis = Basis(Vector3.UP, yaw)
+	_spin = fmod(_spin + dt * float(KIT[kind].spin) * power, TAU * 10.0); pose(body, h, reach, grip, line, _tilt, _spin); _new = false; off = 0.0
+	_dust.emitting = power > 0.4 and at.y - ground < 48.0 and sand; _dust.position = Vector3(at.x, ground + 0.4, at.z); _lamp.light_energy = 26.0 * night * power
 func rest() -> void: visible = false; _new = true; off = 0.0; _dust.emitting = false; _vel = Vector3.ZERO; _lean = 0.0; _tilt = 0.0

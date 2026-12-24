@@ -290,9 +290,9 @@ func test_ride() -> void:
 		var sit: Transform3D = r.sit(1, Vector2(a[0], a[1]), a[2], Vector2(3.0, 4.2), dt); ok(absf(sit.origin.y - t.height(a[0], a[1])) < 0.7, "crawler rests on the ground, off by %.2f" % (sit.origin.y - t.height(a[0], a[1])))
 	ok(absf(far[0] - far[2]) < 0.6, "same way at any frame rate: %s" % [far])
 	var f := NativeRide.new(); f.setup(t.nat); f.take(Vector2(0, 0), 0.0, t.height(0, 0)); var b := PackedFloat32Array()
-	for i in 600: b = f.fly(1.0, 0.0, float(i < 200), sin(i * 0.02), 0.0, 1.0 / 60)
+	for i in 600: b = f.fly(1.0, 0.0, float(i < 200), sin(i * 0.02), 0.0, 0.0, 1.0 / 60)
 	ok(b[3] > 38.0 and b[3] < 46.5, "ornithopter speed %.1f" % b[3])
-	for i in 900: b = f.fly(0.0, 0.0, -1.0, 0.0, 0.0, 1.0 / 60); ok(b[4] >= t.height(b[0], b[1]) - 0.05, "over the ground") if b[4] < t.height(b[0], b[1]) - 0.05 else null
+	for i in 900: b = f.fly(0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0 / 60); ok(b[4] >= t.height(b[0], b[1]) - 0.05, "over the ground") if b[4] < t.height(b[0], b[1]) - 0.05 else null
 	ok(b[4] < t.height(b[0], b[1]) + 0.3 and absf(b[3]) < 0.5, "lands and stands")
 	var j := NativeRide.new(); j.setup(t.nat)   # thrown about and stalled, it must never blow up
 	for i in 400: var s: Transform3D = j.sit(2, Vector2(sin(i * 0.9) * 3.0, i * 0.15), i * 0.7, Vector2(3.0, 4.2), [0.0, 0.001, 0.1, 0.016][i % 4]); ok(s.is_finite(), "springs stay finite") if not s.is_finite() else null
@@ -469,6 +469,24 @@ func test_airlifter() -> void:
 	var r0: int = s.storage.get("refined", 0); var w0: int = s.storage.raw_spice; run(s, 600); ok(s.giant("behemoth") != null and s.leviathan() != null and s.storage.refined > r0 + 1000 and s.storage.raw_spice > w0 + 5000, "together on autopilot: refined %d, raw %d" % [s.storage.refined - r0, s.storage.raw_spice - w0])
 	var back := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(back.giants().size() == 2, "saved both")
 var had_ := 0
+
+## Somebody flies the airlifter: hook, carry, set down, and what happens when the pilot leaves.
+func test_pilot() -> void:
+	var said := []; var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s._cap = 1e6; s.join(1, "A"); s.join(2, "B"); s.emit = func(m, d, _p): if m == "toast": said.append(d[0])
+	s.level = 14; s.techs.behemoth = true; s.credits = 1e7; for k in Data.GIANTS.behemoth.cost: s.storage[k] = 500
+	s.request(1, "behemoth", []); var g := s.giant("behemoth"); ok(g != null and s.crane() != null and s.crane().state == "away", "it brings the giant: %s" % [said]); run(s, 45); var e := s.crane(); if g == null or e == null: return
+	ok(e.state == "idle" and s.terrain.is_rock(e.pos.x, e.pos.y) and e.pos.distance_to(g.pos) > 30.0, "then it stands by the shack, %.0f m from the giant" % e.pos.distance_to(g.pos))
+	var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; a.pos = s.terrain.at(e.pos + Vector2(10, 0)); s.request(1, "enter", [e.id]); ok(e.driver == 1 and a.vehicle == e.id, "anybody can fly it")
+	b.pos = s.terrain.at(e.pos + Vector2(10, 0)); s.request(2, "enter", [e.id]); ok(b.vehicle == 0, "one at a time"); s.request(1, "hook", [g.id]); ok(e.hopper == 0.0, "nothing to hook from here")
+	s.request(2, "lifter", [g.id]); ok(g.call == 0.0 and g.queue > 0.0 and said.any(func(t): return "is flying it" in t), "who calls it is told who has it"); g.queue = 0.0
+	var fly := func(to: Vector2, up: float) -> void: e.pos = to; e.y = s.terrain.height(to.x, to.y) + up; run(s, 0.2)
+	fly.call(g.pos + Vector2(6, 3), 18.0); s.request(1, "hook", [g.id]); ok(int(e.hopper) == g.id and g.lift == 0.0, "hooks on, still on the ground"); run(s, Data.AIRLIFTER.hook + 0.2); ok(g.lift > 0.0, "and holds")
+	var field := Data.erg_center(0); fly.call(field, 30.0); ok(g.pos.distance_to(field) < 0.1, "the giant hangs under it"); s.request(1, "drop", []); ok(int(e.hopper) == g.id, "too high to let go")
+	var o := s.spawn("worm", field, "old"); var hp := g.hp; s._bite(o); s.ents.erase(o.id); ok(g.hp == hp, "a worm cannot reach it there")
+	fly.call(field, 1.0); s.request(1, "drop", []); ok(e.hopper == 0.0 and g.lift == 0.0 and g.pos.distance_to(field) < 0.1, "set down on the sand: %s" % [said.slice(-1)]); var sv := s.to_save()
+	fly.call(field, 18.0); s.request(1, "hook", [g.id]); run(s, 3.0); fly.call(field + Vector2(40, 0), 40.0); s._exit(a); run(s, 0.3); ok(e.state == "away" and g.lift > 0.5, "without a pilot it takes the giant home by itself"); run(s, 60.0); ok(g.lift == 0.0 and s.terrain.is_rock(g.pos.x, g.pos.y) and e.state == "idle", "both home: %s" % e.state)
+	a.pos = s.terrain.at(e.pos + Vector2(10, 0)); s.request(1, "enter", [e.id]); fly.call(field, 60.0); s._exit(a); run(s, 90.0); ok(e.state == "idle" and s.terrain.is_rock(e.pos.x, e.pos.y) and absf(e.y - s.terrain.height(e.pos.x, e.pos.y)) < 0.2, "left in the air it flies home, %.0f m to go" % e.pos.distance_to(e.to))
+	var back := Sim.from_save(bytes_to_var(var_to_bytes(sv))); ok(back.crane() != null and back.crane().hopper == 0.0 and back.giants().size() == 1, "saved"); run(back, 3.0); ok(back.giant("behemoth").lift == 0.0, "and at rest when opened")
 
 ## Whatever the sim can send about vehicles and worms must be in the lists of Wire, or every client fails on every snapshot.
 func test_giants_wire() -> void:

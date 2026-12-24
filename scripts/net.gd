@@ -139,7 +139,7 @@ func _apply_state(id: int, s: Array) -> void:
 		var m: Sim.Ent = sim.ents.get(p.worm); if sim.trust and m and m.driver == id and s[10] == m.id: var to := (s[5] as Vector2).limit_length(1300.0); m.dist += m.pos.distance_to(to); m.pos = to; m.yaw = s[7]
 		return
 	p.pos = s[0]; var e: Sim.Ent = sim.ents.get(p.vehicle)
-	if e and e.driver == id and e.lift <= 0.0 and s[10] == e.id: e.pos = (s[5] as Vector2).limit_length(1300.0); e.y = s[6]; e.yaw = s[7]; e.dig = s[8] and e.kind == "harvester"; p.pos = Vector3(e.pos.x, e.y if e.kind == "thopter" else sim.terrain.height(e.pos.x, e.pos.y), e.pos.y)
+	if e and e.driver == id and e.lift <= 0.0 and s[10] == e.id: e.pos = (s[5] as Vector2).limit_length(1300.0); e.y = s[6]; e.yaw = s[7]; e.dig = s[8] and e.kind == "harvester"; p.pos = Vector3(e.pos.x, e.y if e.kind in Data.FLIES else sim.terrain.height(e.pos.x, e.pos.y), e.pos.y)
 
 # ---------------------------------------------------------------- server -> client
 ## peer: 0 is everyone, a negative number everyone but that peer (who has already shown it).

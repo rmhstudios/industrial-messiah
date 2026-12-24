@@ -55,15 +55,17 @@ impl NativeRide {
         PackedFloat32Array::from(&[self.x, self.z, self.yaw, self.vx * -self.yaw.sin() + self.vz * -self.yaw.cos()][..])
     }
     /// An ornithopter for one frame. Returns [x, z, yaw, forward speed, height, bank, nose].
-    #[func] fn fly(&mut self, throttle: f32, slide: f32, lift: f32, yaw: f32, pitch: f32, dt: f32) -> PackedFloat32Array {
+    /// load: 0 an ornithopter, 1 the empty airlifter, 2 with a giant under it. Heavier is slower to start, to stop and to turn.
+    #[func] fn fly(&mut self, throttle: f32, slide: f32, lift: f32, yaw: f32, pitch: f32, load: f32, dt: f32) -> PackedFloat32Array {
+        let k = 1.0 / (1.0 + load * 0.8); let top = 46.0 - 8.0 * load;
         let Some(l) = &self.land else { return PackedFloat32Array::new() }; let l = l.bind(); self.rest += dt.clamp(0.0, 0.1); let (mut bank, mut nose) = (0.0, 0.0);
         while self.rest >= H {
             self.rest -= H; let (fx, fz) = (-self.yaw.sin(), -self.yaw.cos()); let (rx, rz) = (-fz, fx); let (mut v, mut s) = (self.vx * fx + self.vz * fz, self.vx * rx + self.vz * rz);
             let g = l.height(self.x, self.z); let high = self.y - g; let air = high > 0.6;
-            let a = if !air { -v * 6.0 } else if throttle > 0.0 { 24.0 - 24.0 / (46.0 * 46.0) * v * v.abs() } else if throttle < 0.0 { if v > 0.0 { -20.0 } else { -14.0 - 14.0 / 256.0 * v * v.abs() } } else { -v * 0.55 }; v += a * H;
-            let b = slide * 26.0 - s * if air { 2.3 } else { 8.0 }; s += b * H;
-            let turn = ((yaw - self.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI) * 2.2; self.spin += (turn.clamp(-1.6, 1.6) - self.spin) * (5.0 * H); self.yaw += self.spin * H;
-            let climb = lift * 15.0 + if v > 8.0 { pitch * v * 0.55 } else { 0.0 }; self.up += (climb - self.up) * (2.4 * H);
+            let a = if !air { -v * 6.0 } else if throttle > 0.0 { k * (24.0 - 24.0 / (top * top) * v * v.abs()) } else if throttle < 0.0 { if v > 0.0 { -20.0 * k } else { k * (-14.0 - 14.0 / 256.0 * v * v.abs()) } } else { -v * 0.55 * k.sqrt() }; v += a * H;
+            let b = slide * 26.0 * k - s * if air { 2.3 * k.sqrt() } else { 8.0 }; s += b * H;
+            let turn = ((yaw - self.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI) * 2.2 * k; self.spin += (turn.clamp(-1.6 * k, 1.6 * k) - self.spin) * (5.0 * k * H); self.yaw += self.spin * H;
+            let climb = lift * (15.0 - 2.5 * load) + if v > 8.0 { pitch * v * 0.55 * k } else { 0.0 }; self.up += (climb - self.up) * (2.4 * k.sqrt() * H);
             if self.up < 0.0 { self.up = self.up.max(-high * 1.6 - 0.7); } // the cushion of air under the wings
             self.y = (self.y + self.up * H).clamp(g, 260.0); if self.y <= g { self.up = self.up.max(0.0); }
             (self.vx, self.vz) = (fx * v + rx * s, fz * v + rz * s); self.x = (self.x + self.vx * H).clamp(-985.0, 985.0); self.z = (self.z + self.vz * H).clamp(-985.0, 985.0);

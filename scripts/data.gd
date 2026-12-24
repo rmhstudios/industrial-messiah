@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.3.2"
+const VERSION := "0.3.3"
 const RESERVE := 3800000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -136,21 +136,21 @@ const CATS := ["Base", "Logistics", "Production", "Spice", "Power", "Trade", "Wo
 ## The campaign's spine. pct = spice taken as a share of what the planet held at the start. After the last one come `LEGEND` steps, for ever.
 const PROPHECIES := [
 	{pct = 0.0, title = "Offworlder", text = "Nobody knows your name. The sand does not care."},
-	{pct = 0.00005, title = "Sifter", text = "You have learned what the desert is worth."},
+	{pct = 0.00003, title = "Sifter", text = "You have learned what the desert is worth."},
 	{pct = 0.0005, title = "Prospector", text = "The guild has opened an account for you. With interest."},
-	{pct = 0.003, title = "Crawler Boss", text = "The houses have noticed the dust you raise."},
-	{pct = 0.0052, title = "Spice Merchant", text = "First Erg runs thin. The desert has more."},
-	{pct = 0.0125, title = "Foreman of the Erg", text = "They sing about your conveyor belts. Badly."},
-	{pct = 0.033, title = "Worm Keeper", text = "You feed what others flee."},
-	{pct = 0.062, title = "Baron of Belts", text = "Four houses have sworn to stop you. That is flattering."},
-	{pct = 0.105, title = "Sandsworn", text = "The desert people call you one of their own."},
-	{pct = 0.165, title = "Voice of the Dunes", text = "Pilgrims come. They ask about the smelters."},
-	{pct = 0.24, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
-	{pct = 0.33, title = "Breaker of Houses", text = "They send champions now."},
-	{pct = 0.44, title = "Rider of Storms", text = "Half the planet is in cans."},
-	{pct = 0.57, title = "The Awaited", text = "The old worm stirs under the Deep Desert."},
-	{pct = 0.71, title = "Shadow of the Messiah", text = "Your shadow falls on every dune."},
-	{pct = 0.86, title = "The Last Harvest", text = "All houses. All worms. One final field."},
+	{pct = 0.0013, title = "Crawler Boss", text = "The houses have noticed the dust you raise."},
+	{pct = 0.0027, title = "Spice Merchant", text = "Your prices are quoted in four accents."},
+	{pct = 0.006, title = "Foreman of the Erg", text = "They sing about your conveyor belts. Badly."},
+	{pct = 0.015, title = "Worm Keeper", text = "You feed what others flee."},
+	{pct = 0.035, title = "Baron of Belts", text = "Four houses have sworn to stop you. That is flattering."},
+	{pct = 0.066, title = "Sandsworn", text = "The desert people call you one of their own."},
+	{pct = 0.11, title = "Voice of the Dunes", text = "Pilgrims come. They ask about the smelters."},
+	{pct = 0.17, title = "Prophet of Throughput", text = "It is written: the factory must grow."},
+	{pct = 0.25, title = "Breaker of Houses", text = "They send champions now."},
+	{pct = 0.35, title = "Rider of Storms", text = "Half the planet is in cans."},
+	{pct = 0.47, title = "The Awaited", text = "The old worm stirs under the Deep Desert."},
+	{pct = 0.62, title = "Shadow of the Messiah", text = "Your shadow falls on every dune."},
+	{pct = 0.8, title = "The Last Harvest", text = "All houses. All worms. One final field."},
 	{pct = 1.0, title = "Lissan al-Gaib", text = "As it was written. The desert keeps giving."},
 ]
 
@@ -175,10 +175,10 @@ const TECHS := {
 	fast_belts = {name = "Fast conveyors", level = 3, cost = 6500, items = {gear = 80}, desc = "300 items a minute."},
 	sorting = {name = "Sorters and tunnels", level = 3, cost = 4500, items = {gear = 60, plate = 100}, desc = "Untangle the spaghetti."},
 	turrets = {name = "Dart turrets", level = 3, cost = 5000, items = {gear = 50, wire = 60}, desc = "The houses are coming."},
-	blade2 = {name = "Tempered blade", level = 3, cost = 3500, items = {plate = 80}, desc = "+50 % sword damage."},
+	blade2 = {name = "Tempered blade", level = 2, cost = 3500, items = {plate = 80}, desc = "+50 % sword damage."},
 	glasswork = {name = "Glasswork", level = 3, cost = 4000, items = {plate = 100}, desc = "Silica pumps and glass."},
 	windtraps = {name = "Wind traps", level = 3, cost = 4500, items = {plate = 80, wire = 60}, desc = "Pull water from the air."},
-	silos = {name = "Storage silos", level = 3, cost = 3000, items = {plate = 120}, desc = ""},
+	silos = {name = "Storage silos", level = 2, cost = 3000, items = {plate = 120}, desc = ""},
 	canning = {name = "Canning", level = 4, cost = 12000, items = {refined = 150, plate = 200}, desc = "Canned spice: the export standard."},
 	steelwork = {name = "Duneforged steel", level = 4, cost = 14000, items = {plate = 300, residue = 200}, desc = "Residue has a use after all."},
 	electronics = {name = "Electronics", level = 4, cost = 18000, items = {wire = 300, glass = 150}, desc = ""},
@@ -206,8 +206,8 @@ const TECHS := {
 	logic = {name = "Logic cores", level = 10, cost = 270000, items = {circuit = 1500, motor = 400}, desc = "A machine that thinks. Tell no one."},
 	harvester3 = {name = "Harvester Mk3", level = 10, cost = 380000, items = {frame = 300, core = 40}, desc = "Twice the digging rate of Mk2. Enormous hoppers."},
 	elixir = {name = "Prophet's elixir", level = 11, cost = 680000, items = {essence = 800, tooth = 60, core = 100}, desc = "One sip and you see every timeline. Mostly conveyor belts."},
-	reactor = {name = "Spice reactor", level = 11, cost = 540000, items = {frame = 400, core = 120}, desc = "900 kW of questionable physics."},
-	deep_drill = {name = "Deep drilling", level = 12, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Derricks work three times faster."},
+	reactor = {name = "Spice reactor", level = 12, cost = 540000, items = {frame = 400, core = 120}, desc = "900 kW of questionable physics."},
+	deep_drill = {name = "Deep drilling", level = 13, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Derricks work three times faster."},
 	colossus = {name = "The Colossus", level = 14, cost = 2400000, items = {elixir = 60, frame = 800}, desc = "They asked for a statue. You asked for a bigger one."},
 }
 
@@ -344,8 +344,8 @@ const OBJECTIVES := [
 	{id = "lift", text = "Research the orbital lift and lead refined spice into it", why = "It sells by itself, but the price falls when you sell a lot of one thing.", goal = 1, mark = "", pick = "seller"},
 	{id = "stake", text = "Research drumstakes and plant one with {plant} in deep sand", why = "The worm goes for the drum. Do not stand beside it.", goal = 1, mark = "deep", pick = "thumpers"},
 	{id = "raid", rank = 3, text = "Survive a raid. {swap} draws your sword", why = "Shields only stop fast swings. Hold {hit} for a slow one.", goal = 1, mark = ""},
+	{id = "charter", rank = 3, text = "Buy the charter for a second erg with {market}", why = "A field gives less and less as it runs dry.", goal = 1, mark = "hub"},
 	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks a refinery once your stores are full of it.", goal = 50, mark = "", pick = "steelwork"},
-	{id = "charter", rank = 4, text = "Buy the charter for a second erg with {market}", why = "A field gives less and less as it runs dry.", goal = 1, mark = "hub"},
 	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand. Give each product its own line and join them at the assembler.", goal = 40, mark = "", pick = "electronics"},
 	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Harvesters then work without you, but they do not run from worms.", goal = 1, mark = "harvester", pick = "autopilot"},
 	{id = "ride", text = "Research worm hooks, call a worm and ride it", why = "Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},

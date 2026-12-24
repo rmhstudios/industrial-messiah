@@ -176,6 +176,8 @@ func _do_refine(_g: Array) -> void:
 	var n := 0; while s.level < 2 and n < 40: await haul(280.0); n += 1
 	note("        %d trips to rank 2" % n); await tap(KEY_E); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.5); note("        solars %.0f of 1500" % s.credits); await have({plate = 60, wire = 40}); Net.send("research", ["refining"]); await wait(0.6)
 	var a := pad_at + Vector2i(-6, 0); await put("refinery", a); await put("belt1", pad_at + Vector2i(-1, 1), 0, pad_at + Vector2i(-3, 1)); await put("belt1", a + Vector2i(2, -1), 0, Vector2i(a.x + 2, 2)); await put("belt1", Vector2i(a.x + 2, 2), 0, Vector2i(-7, 2)); await put("belt1", Vector2i(-7, 2), 0, Vector2i(-7, 0)); await put("belt1", Vector2i(-7, 0), 0, Vector2i(-3, 0))
+	var made := func() -> bool: return s.fac.made.get("refined", 0) >= 50
+	if not await until(made, 60.0): note("        the pad is empty: one more load"); await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4); await haul(200.0)
 func _do_lift(_g: Array) -> void:
 	var s := Net.sim; await _earn(3500); await tap(KEY_E)
 	await have({plate = 120, gear = 40}); Net.send("research", ["orbital"]); await wait(0.6); await put("seller", Vector2i(6, -8)); await put("port", Vector2i(3, -6)); w.guess.act("filter", [w.fac.at(Vector2i(3, -6)).id, "refined"]); await put("belt1", Vector2i(4, -6), 0, Vector2i(7, -6))

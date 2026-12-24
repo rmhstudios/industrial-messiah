@@ -188,7 +188,7 @@ func _drums(dt: float, c: Vector3) -> void:
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1); Probe.go()
 	sky.clock = fmod(sky.clock + dt / 1440.0, 1.0); var target: float = st.clock; if absf(angle_difference(sky.clock * TAU, target * TAU)) > 0.02: sky.clock = target
-	sky.storm = lerpf(sky.storm, st.storm, dt * 0.5); sky.update(); tv.storm = sky.storm
+	sky.storm = lerpf(sky.storm, st.storm, dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
 	Probe.lap("sky"); if director: director.tick(dt)
 	Probe.lap("director")
 	for i in range(blows.size() - 1, -1, -1): blows[i][0] -= dt; if blows[i][0] <= 0.0: var d: Array = blows[i][1]; blows.remove_at(i); _struck(d)

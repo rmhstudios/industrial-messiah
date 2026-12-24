@@ -6,6 +6,7 @@ uniform vec3 sun_tint : source_color = vec3(1.0, 0.86, 0.66);
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform float night = 0.0;
 uniform float dusk = 0.0;
+uniform float glare = 0.0;    // how white hot the sky looks. Only to the eye: the light it gives stays the same
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 global uniform float storm;
 float h3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -23,6 +24,7 @@ void sky() {
 		if (night > 0.01) { vec3 q = d * 640.0; vec3 id = floor(q); float r = h3(id); float st = smoothstep(0.9975, 1.0, r) * 1.6 * (0.35 + 0.65 * fract(r * 7919.0)) * smoothstep(0.75, 0.05, length(fract(q) - 0.5)) * (0.6 + 0.4 * sin(TIME * 2.0 + r * 900.0)); float band = exp(-pow(dot(d, normalize(vec3(0.55, 0.35, -0.75))) * 3.2, 2.0)); c += (vec3(0.85, 0.92, 1.0) * st * 3.0 + vec3(0.10, 0.11, 0.16) * band * texture(noise_t, d.xz * 0.7).r * 0.35) * night * (1.0 - haze) * (1.0 - storm); }
 		float mv = mix(0.30, 1.0, night) * (1.0 - storm); c += (moon(d, normalize(vec3(-0.55, 0.42, -0.72)), 0.075, vec3(0.95, 0.90, 0.82), 0.1) + moon(d, normalize(vec3(-0.30, 0.56, -0.77)), 0.030, vec3(0.80, 0.84, 0.95), 0.6)) * mv;
 	}
-	c = mix(c, horizon * 0.85, storm * 0.92); if (d.y < 0.0) { c = mix(c, horizon * 0.8, min(-d.y * 5.0, 1.0)); }
+	if (!AT_CUBEMAP_PASS) { float l = dot(c, vec3(0.25, 0.65, 0.10)); c = mix(c, l * vec3(1.04, 1.0, 0.94), glare * 0.45) * (1.0 + glare * 0.85 * (1.0 - storm)); }
+	c = mix(c, horizon * (AT_CUBEMAP_PASS ? 0.85 : 1.0), storm * 0.92); if (d.y < 0.0) { c = mix(c, horizon * (AT_CUBEMAP_PASS ? 0.8 : 1.0 + glare * 0.85 * (1.0 - storm)), min(-d.y * 5.0, 1.0)); }
 	COLOR = c;
 }

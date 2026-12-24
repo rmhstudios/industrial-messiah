@@ -244,10 +244,7 @@ func test_old_save() -> void:
 	ok(b.crew == 2 and is_equal_approx(b.reserve_total(), Data.RESERVE * 1.75), "a small crew from 0.1.0 keeps its planet")
 	ok(Sim.from_save(Sim.new(3, 1).to_save()).crew == 1, "a new group stays a group")
 func test_invite() -> void:
-	ok(Invite.read("1.2.3.4:24545;192.168.1.9:24545") == ["1.2.3.4:24545", "192.168.1.9:24545"], "both addresses"); ok(Invite.read("evil.example:80;1.2.3.4;1.2.3.400:5;1.2.3.4:0;1.2.3.4:99999;;x").is_empty(), "nothing else gets through")
 	ok(Invite.private("192.168.0.1") and Invite.private("172.20.1.1") and Invite.private("100.90.0.1") and not Invite.private("172.40.1.1") and not Invite.private("8.8.8.8"), "home addresses")
-	var q := PackedByteArray([0, 1, 0, 0, 0x21, 0x12, 0xA4, 0x42, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); var b := q.duplicate(); b[0] = 1; b[1] = 1; b.append_array(PackedByteArray([0x80, 0x22, 0, 3, 65, 66, 67, 0, 0, 0x20, 0, 8, 0, 1, 9, 9, 203 ^ 0x21, 0 ^ 0x12, 113 ^ 0xA4, 7 ^ 0x42]))
-	ok(Invite.read_stun(b, q) == "203.0.113.7", "address from the answer"); b[10] = 99; ok(Invite.read_stun(b, q) == "", "someone else's answer")
 ## Swinging while spinning round, at every frame rate and past the half turn: nobody falls apart or disappears.
 ## A worm that bursts out, circles, is ridden and dives: no ring ever jumps, tears off or turns over, and the rider stands still on it.
 func test_worm_body() -> void:

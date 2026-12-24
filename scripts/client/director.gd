@@ -135,15 +135,17 @@ func _beast() -> void:
 		var k := 2.0 if o.sub == "old" else 1.0; var at := base; if q[1] in ["circle", "leave"]: at.origin = w.terrain.at(o.pos); at.basis = Basis(Vector3.UP, o.yaw)
 		while true:
 			if q[1] == "leave" and o.state == "circle": o.t = 40.0
-			v = w.ents.view.get(id, {}); var now: String = v.get("state", "gone"); if not since.has(now): since[now] = t
+			v = w.ents.view.get(id, {}); var now: String = v.get("state", "gone"); if not since.has(now) and (now != "gone" or since.has("leave")): since[now] = t
 			if q[1] in ["circle", "leave"] and now in ["circle", "leave"] and q[1] != now: at.origin = w.terrain.at(v.pos); at.basis = Basis(Vector3.UP, v.yaw)
 			if q[1] == "circle": at.origin = w.terrain.at(o.pos); at.basis = Basis(Vector3.UP, o.yaw)
 			var e: Vector3 = at * (q[3] * k); e.y = maxf(e.y, w.terrain.height(e.x, e.z) + q[3].y); cam.look_at_from_position(e, at * (q[4] * k)); if q[1] != "gone" or not has_meta("eye"): pass
 			else: cam.transform = get_meta("eye")
 			if q[1] == "leave": set_meta("eye", cam.transform)
-			if since.has(q[1]) and t - since[q[1]] >= q[2] or t > 90.0: break
+			if since.has(q[1]) and t - since[q[1]] >= q[2] or t > 200.0: break
+			get_viewport().disable_3d = not since.has(q[1]) or t - since[q[1]] < q[2] - 1.3   # software Vulkan is slow: draw only what leads up to a picture
 			await get_tree().process_frame
-		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0])
+		var g: Array = w.ents._going; print("  %-7s %5.1f s  %s %.1f s  %s" % [q[0], t, v.get("state", "gone"), t - since.get(q[1], t), "" if g.is_empty() else "going: head %.1f over the sand, last ring %.1f" % [g[0].head.y - w.terrain.height(g[0].head.x, g[0].head.z), w.ents.worms.rings()[23].origin.y - w.terrain.height(w.ents.worms.rings()[23].origin.x, w.ents.worms.rings()[23].origin.z)]])
+		get_viewport().disable_3d = false; if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0])
 	print("SHOT beast"); get_tree().quit()
 func _eyes() -> void:
 	var p := w.player; p.control = false; w.hud.visible = o_hud(); p.pos = w.terrain.at(Vector2(0, 178)); p.yaw = PI; p.body_yaw = PI; p.first_person = true; p._in = 1.0

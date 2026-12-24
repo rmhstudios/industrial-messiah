@@ -12,7 +12,8 @@ func setup(d: Dictionary) -> void:
 	guess.w = self
 	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); spice = SpiceField.new(terrain, Data.RESERVE * float(Data.CREWS[crew].reserve) * pow(1.7, planet - 1))
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
-	add_child(sky); add_child(tv); tv.setup(terrain, spice); add_child(figs); figs.nat.walk_on(terrain.nat); fx.w = self; add_child(fx); add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z); player.body_yaw = player.yaw; add_child(player); _scenery()
+	add_child(sky); add_child(tv); tv.setup(terrain, spice); add_child(figs); figs.nat.walk_on(terrain.nat); fx.w = self; add_child(fx); add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z)   # out from the hub, over the spice
+	player.body_yaw = player.yaw; add_child(player); _scenery()
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); _pm = ShaderMaterial.new(); _pm.shader = load("res://shaders/post.gdshader"); post.material = _pm; post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(post)
 	hud = load("res://scripts/client/hud.gd").new(); hud.w = self; add_child(hud); if Discord.it: Discord.it.asked.connect(hud.ask)
 	rt = RayTracing.new(); rt.w = self; add_child(rt)
@@ -48,7 +49,7 @@ func trouble(b: Factory.B) -> String:
 		-1: return "output is full"
 		-2: return "no conveyor leads away"
 		-3: return "nothing chosen yet"
-		-4: return "the hub keeps its last %s" % b.recipe
+		-4: return "your stores keep their last %s" % b.recipe
 	return ""
 ## Holds a steady tremble. Unlike shake() it does not add up, however long it lasts.
 func rumble(v: float) -> void: player.trauma = maxf(player.trauma, v)
@@ -82,6 +83,7 @@ func _on(m: String, d: Variant) -> void:
 	match m:
 		"state":
 			var i := my_stat(); st = d; claims = d.claims; for k in st.players.size(): if st.players[k][0] == my_id: guess.caught_up(st.players[k][7]); if i[1] != "": i[7] = st.players[k][7]; st.players[k] = i   # "me" is newer
+			_show_rubble()
 		"me":
 			if d.is_empty() or d[5] < guess.mine: return   # older than what you did since
 			var i := my_stat(); for k in 5: i[2 + k] = d[k]
@@ -106,7 +108,7 @@ func _on(m: String, d: Variant) -> void:
 			if d[0] == 0 and player.worm == d[1]: player.ride(0)
 			elif d[0] and player.worm != d[0]: player.ride(d[0])
 		"strike": blows.append([ents.beat.lag, d])   # you see enemies a moment late, so the blow lands when its swing does
-		"hurt": hurt = minf(1.0, hurt + d[0] * 0.02); shake(0.35); Sfx.play("hurt", player.pos)
+		"hurt": hurt = minf(1.0, hurt + d[0] * 0.02); shake(0.35); Sfx.play("hurt", player.pos); Pad.buzz(0.5, clampf(0.25 + d[0] * 0.02, 0.3, 1.0), 0.22)
 		"died": player.fall()
 		"spawn": player.dead = false; player.pos = d; player.vel = Vector3.ZERO; player.yaw = atan2(-d.x, -d.z)
 		"obj": obj = d
@@ -116,10 +118,19 @@ func _on(m: String, d: Variant) -> void:
 
 ## Puts a building into the client's world, with noise and dust unless you have seen that already.
 func placed(d: Array, loud: bool) -> void:
-	var o := fac.at(d[2]); if o and o.kind == "belt": builds.removed(o)   # a belt laid over another one replaces it
+	var piece: bool = Data.BUILDINGS[d[1]].kind == "shell"; var o := fac.at(d[2]) if not piece else null; if o and o.kind == "belt": builds.removed(o)   # a belt laid over another one replaces it
 	var b := fac.add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if d[5] != "": fac.set_recipe(b, d[5])
 	if d[6] != "": b.filter = d[6]
-	builds.added(b, not loud); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0: fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
+	builds.added(b, not loud); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0 and (not piece or randf() < 0.3): fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
+## What was wrecked and can be raised again lies about as rubble.
+func near_ruin(p: Vector2) -> bool: return ruins().any(func(r): return (r[5] as Vector2).distance_to(p) < 6.0)
+func ruins() -> Array: return st.get("ruins", [])
+var _rubble: MultiMeshInstance3D; var _rubble_n := -1
+func _show_rubble() -> void:
+	var r := ruins(); if hash(r) == _rubble_n: return
+	_rubble_n = hash(r); if _rubble == null: _rubble = Mats.multi(Mats.model("rubble")[0].mesh, 80); add_child(_rubble)
+	_rubble.multimesh.visible_instance_count = mini(r.size(), 80)
+	for i in mini(r.size(), 80): var c: Vector2 = r[i][5]; var k: float = Data.BUILDINGS[r[i][0]].size; _rubble.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 2.1).scaled(Vector3(k, sqrt(k), k)), terrain.at(c)))
 func gone(id: int, violent: bool, quiet := false) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null: return
 	var c := terrain.at(b.center()); builds.removed(b); fac.remove(b); builds.around(b.pos, b.size); if quiet: return
@@ -131,8 +142,8 @@ func _struck(d: Array) -> void:
 	if player.dead or d[3] and not ents.view.has(d[3]) and d[4] > 0.0: return   # it fell before its swing landed
 	if player.dodge_t > 0.0 or d[4] > 0.0 and d[3] and (ents.view[d[3]].pos as Vector2).distance_to(player.p2()) > d[4] + 1.0: return
 	var how := player.guard(d[1]); var n: float = d[0]; var me_ := my_stat()
-	if how == "parry": _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
-	elif how == "block": _fx("block", player.pos, 0); n *= 0.25
+	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
+	elif how == "block": Pad.buzz(0.4, 0.5, 0.12); _fx("block", player.pos, 0); n *= 0.25
 	if n > 0.0 and me_[5] > 0.0 and (not d[2] or n < 25.0): var s := minf(me_[5], n); me_[5] -= s; n -= s; _fx("shield", player.pos, 0)
 	if n > 0.0: me_[2] = maxf(0.0, me_[2] - n); _on("hurt", [n, d[1]])
 	guess.mine = Net.send("took", [d[0], d[1], d[2], how]); if me_[2] <= 0.0: player.fall()

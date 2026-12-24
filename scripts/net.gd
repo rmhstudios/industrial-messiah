@@ -11,6 +11,7 @@ const PORT := 24545; const LAN_PORT := 24546
 var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var sim_ms := 0.0
 var sent := 0; var _soon := false; var _stuck := 0; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
+var halt := false   ## Time stands still. Only alone, and only when a controller has come loose
 var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status := ""; var host_label := ""
 
 func _ready() -> void:
@@ -89,7 +90,7 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release()
 	if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
-	sim = null; sent = 0; _me.clear(); ready_peers.clear(); online = false; _lan = null; party = {id = "", at = []}
+	sim = null; halt = false; sent = 0; _me.clear(); ready_peers.clear(); online = false; _lan = null; party = {id = "", at = []}
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -165,6 +166,7 @@ func _process(dt: float) -> void:
 	if NativeEnd.asked(): stop(); get_tree().quit(); return
 	if sim == null: return
 	if _upnp and not _upnp.is_alive(): _upnp.wait_to_finish(); _upnp = null; _announce()
+	if halt and not online: _said(saver.poll()); return
 	Probe.go(); _acc = minf(_acc + dt, 0.5); var t := Time.get_ticks_usec(); var n := 0
 	while _acc >= Data.TICK and n < 4: _acc -= Data.TICK; sim.tick(); n += 1
 	if n > 0: sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t) / 1000.0 / n, 0.1)

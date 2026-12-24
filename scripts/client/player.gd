@@ -11,12 +11,20 @@ var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var d
 # building
 var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []
 var kneel_t := 0.0; var do_t := 0.0; var doing := 0; var _stake := Vector2i(9999, 0); var _work := 2; var mine_t := 0.0;   ## do_t: a short gesture runs, `doing` says which. _work: pan or pick, whatever the ground asks for
-var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var camera_owned := true; var pose := -1; var puppet := false   ## puppet: a director poses the figure, no input or physics
+var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var _run := false; var _slow := 0.0; var camera_owned := true; var pose := -1; var puppet := false   ## puppet: a director poses the figure, no input or physics
 
 func _ready() -> void:
 	add_child(cam); cam.near = 0.08; cam.far = 4200.0; ghost_mat.shader = load("res://shaders/ghost.gdshader"); cam.current = true; _opts(); Settings.changed.connect(_opts)
 func _opts() -> void: _fov = Settings.v.fov; first_person = Settings.v.eyes and not puppet
 func key(k: Key) -> bool: return control and Input.is_physical_key_pressed(k)
+## The same for either device. A stick pressed in keeps you running until you stop.
+func held(a: String) -> bool:
+	match a:
+		"run": return key(KEY_SHIFT) or control and _run
+		"sneak": return key(KEY_CTRL) or control and Pad.held("sneak")
+		"kneel": return key(KEY_C) or control and Pad.held("sneak") and Pad.held("run")
+		"use": return key(KEY_E) or control and Pad.held("use")
+	return false
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
 func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
 ## What the hands hold now. The job decides, and the tool you chose comes back after it.
@@ -41,30 +49,76 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: dist = maxf(2.2, dist * 0.9)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: dist = minf(60.0, dist * 1.1)
 	elif e is InputEventKey and e.pressed and not e.echo:
-		konami.append(e.physical_keycode); if konami.size() > 10: konami.pop_front()
-		if konami == [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]: Net.send("egg", ["egg_code"]); w.fx.burst("spice", pos); for i in 6: w.fx.burst("blast", pos + Vector3.UP * i)
+		_secret(e.physical_keycode)
 		match e.physical_keycode:
 			KEY_V: first_person = not first_person; Settings.put("eyes", first_person)
-			KEY_R: if build != "": rot = (rot + 1) % 4 if not e.shift_pressed else (rot + 3) % 4
-			KEY_Q: if hands(): weapon = (weapon + 1) % 3; Sfx.play("draw" if weapon == 1 else "cloth", pos)
+			KEY_R: command("turn_back" if e.shift_pressed else "turn")
+			KEY_Q: command("swap")
 			KEY_1: weapon = 1
 			KEY_2: weapon = 2
 			KEY_3: weapon = 0
-			KEY_X: set_build(""); removing = not removing
-			KEY_E: _use()
-			KEY_F: if vehicle: Net.send("auto", [vehicle])
-			KEY_G: Net.send("shield", [not w.me().get("shield_on", false)]); w.me()["shield_on"] = not w.me().get("shield_on", false)
-			KEY_H: plant()
-			KEY_TAB: overview = not overview
-			KEY_SPACE: if hands() and grounded: vel.y = 6.8; grounded = false; Sfx.play("cloth", pos)
-			KEY_ALT: if hands() and grounded and dodge_t <= 0.0: dodge_dir = wish() if wish().length() > 0.1 else -fwd(); dodge_t = 0.42; act = 0; w.fx.burst("land", pos); Sfx.play("cloth", pos)
+			KEY_X: command("remove")
+			KEY_E: command("use")
+			KEY_F: command("auto")
+			KEY_G: command("shield")
+			KEY_H: command("plant")
+			KEY_TAB: command("overview")
+			KEY_SPACE: command("jump")
+			KEY_ALT: command("roll")
+
+## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
+func command(a: String) -> void:
+	match a:
+		"turn": if build != "": rot = (rot + 1) % 4
+		"turn_back": if build != "": rot = (rot + 3) % 4
+		"swap": if hands(): weapon = (weapon + 1) % 3; Sfx.play("draw" if weapon == 1 else "cloth", pos)
+		"remove": var was := removing and build == ""; set_build(""); removing = not was
+		"use": _use()
+		"auto": if vehicle: Net.send("auto", [vehicle])
+		"shield": Net.send("shield", [not w.me().get("shield_on", false)]); w.me()["shield_on"] = not w.me().get("shield_on", false)
+		"plant": plant()
+		"overview": overview = not overview
+		"jump": if hands() and grounded: vel.y = 6.8; grounded = false; Sfx.play("cloth", pos)
+		"roll": if hands() and grounded and dodge_t <= 0.0: dodge_dir = wish().normalized() if wish().length() > 0.1 else -fwd(); dodge_t = 0.42; act = 0; w.fx.burst("land", pos); Sfx.play("cloth", pos)
+
+# ---------------------------------------------------------------- controller
+const CODE := {up = KEY_UP, down = KEY_DOWN, left = KEY_LEFT, right = KEY_RIGHT, a = KEY_A, b = KEY_B}
+func pad_mode() -> String:
+	if vehicle: return "drive" if w.ents.view.get(vehicle, {}).get("kind", "") == "harvester" else "fly"
+	return "ride" if worm else ("place" if build != "" else ("remove" if removing else "foot"))
+func pad_do(a: String, press: bool, b := "") -> void:
+	if press and CODE.has(b): _secret(CODE[b])
+	if not control: return
+	match a:
+		"hit", "dig":
+			if press: _press()
+			else: _release()
+		"guard": rmb = press
+		"done": if press: set_build("")
+		"run": if press and not held("sneak"): _run = true
+		"closer": if press and dist < 2.3: first_person = true
+		"farther": if press and first_person: first_person = false
+		_: if press: command(a)
+## The controller was put down, taken away or a window opened: nothing stays pressed.
+func pad_let_go() -> void: lmb = false; rmb = false; _run = false; drag = Vector2i(9999, 0); path = []
+func _pad(dt: float) -> void:
+	if not Pad.on or not control: return
+	var v := Pad.look(dt); yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
+	if Pad.held("closer"): dist = maxf(2.2, dist * exp(-dt * 1.7))
+	elif Pad.held("farther"): dist = minf(60.0, dist * exp(dt * 1.7))
+	_slow = _slow + dt if Pad.move().length() < 0.3 else 0.0; if _slow > 0.2 or not hands(): _run = false   # a flick from left to right does not count as stopping
+	Pad.hum(minf(0.55, trauma * trauma) + (0.10 if vehicle and dig else 0.0))
+
+func _secret(k: int) -> void:
+	konami.append(k); if konami.size() > 10: konami.pop_front()
+	if konami == [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]: Net.send("egg", ["egg_code"]); w.fx.burst("spice", pos); for i in 6: w.fx.burst("blast", pos + Vector3.UP * i)
 
 func set_build(t: String) -> void:
 	build = t; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
-	_ghosts = []; w.hud.on_build(t)
+	_ghosts = []; _kit_rot = -1; w.hud.on_build(t)
 func _press() -> void:
 	if vehicle: dig = not dig; return
-	if build != "": drag = tile_at(cursor) if cursor.is_finite() else Vector2i(9999, 0); return
+	if build != "": _edge = rot; drag = tile_at(cursor) if cursor.is_finite() else Vector2i(9999, 0); return
 	if removing:
 		if target.has("b"): w.guess.act("remove", [target.b.id]); gesture(Figures.PLACE)
 		return
@@ -73,7 +127,7 @@ func _release() -> void:
 	if build != "":
 		if drag.x != 9999 and cursor.is_finite():
 			if path.size() > 1: w.guess.act("line", [build, path])
-			else: w.guess.act("build", [build, tile_at(cursor), rot])
+			elif path: w.guess.act("build", [build, path[0][0], path[0][1]])
 			gesture(Figures.PLACE)
 		drag = Vector2i(9999, 0); path = []; return
 	if lmb and weapon == 1 and hands() and act == 0: attack(lmb_t > 0.24)
@@ -84,7 +138,9 @@ func attack(heavy: bool) -> void:
 	else: _cut(false)
 	vel += fwd() * (3.0 if heavy else 2.2)
 
-func _cut(heavy: bool) -> void: if not dead: Net.send("attack", [heavy, yaw, w.ents.cut(heavy, yaw)])
+func _cut(heavy: bool) -> void:
+	if dead: return
+	var hits: Array = w.ents.cut(heavy, yaw); Net.send("attack", [heavy, yaw, hits]); if hits: Pad.buzz(0.5, 0.9 if heavy else 0.45, 0.14 if heavy else 0.09)
 ## How you meet a blow from there: "parry" if you raised the blade just in time, "block", or "" for not at all.
 func guard(from: Vector2) -> String:
 	if anim & 31 != Figures.BLOCK or absf(angle_difference(yaw, atan2(-(from.x - pos.x), -(from.y - pos.z)))) > 1.3: return ""
@@ -104,6 +160,9 @@ func _use() -> void:
 		"deposit": w.guess.act("deposit"); Sfx.play("drop", pos)
 		"hub": w.hud.open("market")
 		"panel": w.hud.open_machine(target.b)
+		"stores": w.hud.open("stores")
+		"bed": Net.send("bed", [target.b.id])
+		"mend": Net.send("mend"); kneel_t = 0.9
 		"thump": Net.send("thump", [target.b.id])
 		"launch": launch(target.b)
 ## A drumstake goes into the sand right in front of you.
@@ -117,17 +176,26 @@ func launch(b: Factory.B) -> void:
 	var d := BuildView.dirv(b.rot); pos = Vector3(b.center().x, b.data.xf.origin.y + 2.4, b.center().y); vel = d * 40.0 + Vector3.UP * 26.0; grounded = false; launched = true; air_from = pos; yaw = atan2(-d.x, -d.z); trauma = 0.8; Net.send("launch"); w.fx.burst("land", pos)
 
 func wish() -> Vector3:
-	var x := float(key(KEY_D)) - float(key(KEY_A)); var z := float(key(KEY_S)) - float(key(KEY_W)); var v := Vector3(x, 0, z).rotated(Vector3.UP, yaw); return v.normalized() if v.length() > 0.1 else Vector3.ZERO
-func tile_at(p: Vector3) -> Vector2i: var n: int = Data.BUILDINGS[build].size if build != "" else 1; return Vector2i(floori((p.x - n + 1.0) / 2.0 + 0.0), floori((p.z - n + 1.0) / 2.0 + 0.0))
+	var m := Pad.move() if control else Vector2.ZERO; var x := float(key(KEY_D)) - float(key(KEY_A)) + m.x; var z := float(key(KEY_S)) - float(key(KEY_W)) + m.y; var v := Vector3(x, 0, z).rotated(Vector3.UP, yaw); return v.limit_length(1.0) if v.length() > 0.1 else Vector3.ZERO
+## Walls stand on the edge nearest to where you look. While you draw a line they keep to the side it began with.
+func _wall_at(p: Vector3) -> Array:
+	var t := Factory.tile(p); var f := Vector2(p.x * 0.5 - t.x, p.z * 0.5 - t.y); var best := []; var bd := 9.0
+	for q in [[t, 0, f.x], [t + Vector2i(1, 0), 0, 1.0 - f.x], [t, 1, f.y], [t + Vector2i(0, 1), 1, 1.0 - f.y]]: if q[2] < bd and (drag.x == 9999 or q[1] == _edge): bd = q[2]; best = [q[0], q[1]]
+	return best
+var _edge := 0; var _kit_rot := -1
+func tile_at(p: Vector3) -> Vector2i:
+	if build != "" and Data.BUILDINGS[build].get("layer", 0) == 2: return _wall_at(p)[0]
+	var n: int = Data.BUILDINGS[build].size if build != "" else 1; return Vector2i(floori((p.x - n + 1.0) / 2.0 + 0.0), floori((p.z - n + 1.0) / 2.0 + 0.0))
 
 func surface(p: Vector3, step := 0.55) -> Array:   ## [floor height, blocked by building]
 	var g: float = w.terrain.height(p.x, p.z); var b: Factory.B = w.fac.at(Vector2i(floori(p.x * 0.5), floori(p.z * 0.5)))
+	var k: float = w.fac.deck(p, step); if not is_nan(k) and (p.y + step >= k or b == null): g = maxf(g, k)
 	if b == null or not b.data.has("xf"): return [g, null]
 	var top: float = b.data.xf.origin.y + Data.TOP.get(b.type, 2.0); if p.y + step >= top: return [maxf(g, top), b]
 	return [g, b, true]
 
 func _physics(dt: float) -> void:
-	var wd := wish(); var sneak := key(KEY_CTRL); var run: bool = key(KEY_SHIFT) and not sneak and act == 0 and w.my_stat()[6] >= Data.WATER.low; var sp := SNEAK if sneak else (RUN if run else WALK)
+	var wd := wish(); var sneak := held("sneak"); var run: bool = held("run") and not sneak and act == 0 and w.my_stat()[6] >= Data.WATER.low; var sp := SNEAK if sneak else (RUN if run else WALK)
 	if act == Figures.HEAVY or anim & 31 == Figures.MINE or kneel_t > 0.0: sp *= 0.25
 	elif anim & 31 == Figures.BLOCK or act: sp *= 0.55
 	var s := surface(pos); var sand: bool = not w.terrain.is_rock(pos.x, pos.z) and s[1] == null; if sand and not sneak: sp *= 0.88
@@ -140,7 +208,7 @@ func _physics(dt: float) -> void:
 	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0
 	var mv := (Vector3(vel.x, 0, vel.z) + push) * dt
 	for ax in [Vector3(mv.x, 0, 0), Vector3(0, 0, mv.z)]:
-		var n: Vector3 = pos + ax; var probe: Vector3 = n + ax.normalized() * 0.32; if surface(probe).size() < 3: pos = n
+		var n: Vector3 = pos + ax; var probe: Vector3 = n + ax.normalized() * 0.32; if surface(probe).size() < 3 and w.fac.wall(pos, probe) == null: pos = n
 	pos.x = clampf(pos.x, -1000, 1000); pos.z = clampf(pos.z, -1000, 1000); pos.y += vel.y * dt; var f: float = surface(pos)[0]
 	if pos.y <= f or (grounded and pos.y - f < 0.45 and vel.y <= 0.0):
 		if not grounded and vel.y < -7.0: w.fx.burst("land", Vector3(pos.x, f, pos.z)); w.tv.stamp(Vector3(pos.x, f, pos.z), yaw, 0.5, 0.5, 0.14, 0.06); Sfx.play("land", pos); trauma = maxf(trauma, minf(0.6, -vel.y * 0.02))
@@ -164,7 +232,7 @@ func _physics(dt: float) -> void:
 	elif not grounded and (pos.y - f > 0.7 or launched): a = Figures.FALL
 	elif rmb and weapon == 1 and build == "": a = Figures.BLOCK
 	elif lmb and weapon != 1 and build == "" and not removing: weapon = 2; a = Figures.MINE; mining = true
-	elif key(KEY_C) or kneel_t > 0.0: a = Figures.KNEEL
+	elif held("kneel") or kneel_t > 0.0: a = Figures.KNEEL
 	elif do_t > 0.0: a = doing
 	elif sneak: a = Figures.SNEAK
 	if weapon == 2 and not mining: var there := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.2; _work = Figures.PICK if w.terrain.ore_at(there) != "" else 2
@@ -192,20 +260,22 @@ func _eggs(dt: float, walking: bool, kneel: bool) -> void:
 	if q.distance_to(L.monkey) < 5.0: Net.send("egg", ["egg_monkey"])
 	if q.distance_to(L.pyramid) < 4.0: Net.send("egg", ["egg_pyramid"])
 	if q.distance_to(L.peak) < 9.0 and (w.sky.clock < 0.02 or w.sky.clock > 0.98): Net.send("egg", ["egg_night"])
-	if q.distance_to(L.box) < 3.0 and key(KEY_E):
+	if q.distance_to(L.box) < 3.0 and held("use"):
 		box_t += dt
 		if box_t > 20.0: box_t = -1e9; Net.send("egg", ["egg_box"])
 	elif box_t > 0.0: box_t = 0.0
 
 func _drive(dt: float) -> void:
 	var e: Dictionary = w.ents.view.get(vehicle, {}); if e.is_empty(): return
-	var th := float(key(KEY_W)) - float(key(KEY_S)); var st := float(key(KEY_A)) - float(key(KEY_D))
+	var m := Pad.steer() if control else Vector2.ZERO; var pull := Pad.trigger("rt") - Pad.trigger("lt") if control else 0.0
+	var th := float(key(KEY_W)) - float(key(KEY_S)) - m.y; var st := clampf(float(key(KEY_A)) - float(key(KEY_D)) - m.x, -1.0, 1.0); if e.kind == "harvester": th += pull
+	th = clampf(th, -1.0, 1.0)
 	var r: PackedFloat32Array
 	if e.kind == "harvester":
 		if e.x > 0.0: vpos = e.srv; vyaw = e.srv_yaw; e.pos = (e.pos as Vector2).lerp(e.srv, dt * 4.0); w.ents.ride.take(vpos, vyaw, 0.0); return
 		var ahead := vpos + Vector2(-sin(vyaw), -cos(vyaw)) * (signf(th) if th else signf(vspd)) * 5.0; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5)))
 		r = w.ents.ride.crawl(th, st, 9.5 if not dig else 4.2, b == null or b.kind in ["pad", "belt"], dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
-	else: r = w.ents.ride.fly(th, -st, float(key(KEY_SPACE)) - float(key(KEY_CTRL)), yaw, pitch, dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
+	else: r = w.ents.ride.fly(th, -st, clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0), yaw, pitch, dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
 	vpos = Vector2(r[0], r[1]); vyaw = wrapf(r[2], -PI, PI); vspd = r[3]
 	e.pos = vpos; e.yaw = vyaw; e.x = vy if e.kind == "thopter" else e.x; pos = Vector3(vpos.x, maxf(vy, w.terrain.height(vpos.x, vpos.y)), vpos.y)
 
@@ -218,6 +288,7 @@ func enter(id: int, at: Vector2, yw: float) -> void:
 func tick(dt: float) -> void:
 	_clock += dt; dt = minf(dt, 0.05); block_t = block_t + dt if anim & 31 == Figures.BLOCK else 0.0
 	if not dead and not puppet:
+		_pad(dt)
 		if vehicle: _drive(dt)
 		elif worm: _ride(dt)
 		else: _physics(dt)
@@ -225,7 +296,7 @@ func tick(dt: float) -> void:
 	if camera_owned: _camera(dt)
 	_aim(); _send += dt
 	if _send >= 0.0333:
-		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(key(KEY_SHIFT) and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
+		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
 		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
 
 ## Is the picture taken through your own eyes?
@@ -260,8 +331,10 @@ func _camera(dt: float) -> void:
 
 ## How many steps back the camera can go from there before it meets ground or a building.
 func _room(from: Vector3, back: Vector3, step: float) -> int:
-	for i in 12: var n := from + back * step * (i + 1); var s := surface(n, 0.0); if s[0] + 0.35 > n.y or s.size() > 2: return i
+	for i in 12: var n := from + back * step * (i + 1); var s := surface(n, 0.0); if s[0] + 0.35 > n.y or s.size() > 2 or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3): return i
 	return 12
+
+func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
 
 func _aim() -> void:
 	target = {}; if dead: return
@@ -278,13 +351,19 @@ func _aim() -> void:
 	if target: return
 	var b: Factory.B = null; for i in 14: var q := pos + Vector3.UP * 1.2 + d * i * 0.6; b = w.fac.at(Vector2i(floori(q.x * 0.5), floori(q.z * 0.5))); if b: break
 	if removing and cursor.is_finite(): b = w.fac.at(Vector2i(floori(cursor.x * 0.5), floori(cursor.z * 0.5))) if b == null else b
+	var shell: Factory.B = w.fac.look(o, d, 14.0); if removing and shell and (b == null or shell.def.layer): b = shell
+	elif b == null and shell and shell.hp < shell.maxhp * 0.98: b = shell
 	if b:
 		var bad: String = w.trouble(b); target = {b = b, text = b.def.name + ("   " + bad if bad else "")}
 		if not removing:
 			if b.kind in ["crafter", "sorter", "port"]: target.use = "panel"
 			elif b.kind == "thumper": target.use = "thump"; target.text = "Wind up drumstake"
 			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
-	if p2().length() < 22.0 and (b == null or b.kind == "hub") and not removing: target = {use = "deposit", text = "Unload pack"} if w.pack_load() > 0 else ({use = "hub", text = "Open the hub"} if b or p2().length() < 13.0 else {})
+			elif b.kind == "bed": target.use = "bed"; target.text = "Make this bunk yours"
+			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
+	var home: Factory.B = w.fac.store_near(p2()) if not removing and (b == null or b.def.has("reach")) else null
+	if home: target = {use = "deposit", text = "Unload pack"} if w.pack_load() > 0 else ({use = "hub" if home.type == "hub" else "stores", text = "Open the market" if home.type == "hub" else "Open the stores"} if b or home.center().distance_to(p2()) < 6.0 else {})
+	if not removing and (b and b.hp < b.maxhp * 0.98 or not target.has("use") and w.near_ruin(p2())): target = {b = b, use = "mend", text = "Mend everything near" + ("   %s %d %%" % [b.def.name, b.hp / b.maxhp * 100.0] if b else "")}
 	if p2().distance_to(w.terrain.landmarks.box) < 3.0: target = {use = "", text = "Put your hand in the box (hold)"}
 
 func _taken(t: Vector2i) -> bool: var b: Factory.B = w.fac.at(t); return b != null and not Factory.beltlike(b)
@@ -307,9 +386,36 @@ func _blocked() -> String:
 		if not Factory.beltlike(b): return "Something is in the way"
 		if b.kind == "belt" and b.rot != path[i][1]: return "Another conveyor is in the way"
 	return "" if again and (path.size() > 1 or first.rot != path[0][1]) else w.fac.can_place(build, path[0][0])
+## The same for foundations and roofs, which fill a field, for walls, which make a line, and for a whole room.
+func _ghost_room() -> void:
+	var d: Dictionary = Data.BUILDINGS[build]; var cost: Dictionary = d.cost; var n := 1
+	if d.kind == "kit":
+		path = [[tile_at(cursor), rot]]; why = w.fac.can_place(build, path[0][0], rot); cost = w.fac.kit_cost(path[0][0], rot)
+		if _kit_rot != rot or _ghosts.size() != 1:
+			for g in _ghosts: g.queue_free()
+			var all := Node3D.new(); w.add_child(all); _ghosts = [all]; _kit_rot = rot
+			for q in Factory.kit(Vector2i.ZERO, rot): var g := Mats.node(q[0]); g.transform = w.builds.piece_at(q[0], q[1], q[2], 0.0); all.add_child(g); for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ghosts[0].visible = true; _ghosts[0].position = Vector3(path[0][0].x * 2.0, w.fac.level_for("floor", path[0][0], 0) + 0.02, path[0][0].y * 2.0)
+	else:
+		var t := tile_at(cursor); var r := 0
+		if d.layer == 2: var e := _wall_at(cursor); if e.is_empty(): return
+		if d.layer == 2: r = _wall_at(cursor)[1]
+		if drag.x == 9999: _edge = r; rot = r; path = [[t, r]]
+		elif d.layer == 2:
+			var v := t - drag; var l := v.y if r == 0 else v.x; for i in mini(absi(l), 39) + 1: path.append([drag + (Vector2i(0, i * signi(l)) if r == 0 else Vector2i(i * signi(l), 0)), r])
+		else:
+			for y in mini(absi(t.y - drag.y), 8) + 1: for x in mini(absi(t.x - drag.x), 8) + 1: path.append([drag + Vector2i(x * signi(t.x - drag.x), y * signi(t.y - drag.y)), 0])
+		var free := path.filter(func(q): return not w.fac.shell.has(Factory.key(build, q[0], q[1]))); if free: path = free
+		why = w.fac.can_place(build, path[0][0], path[0][1]); n = path.size()
+		while _ghosts.size() < path.size():
+			var g := Mats.node(build); w.add_child(g); _ghosts.append(g); for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in _ghosts.size(): _ghosts[i].visible = i < path.size(); if i < path.size(): _ghosts[i].transform = w.builds.piece_at(build, path[i][0], path[i][1]).translated(Vector3.UP * 0.02)
+	if why == "": why = w.cant_afford(cost, n)
+	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
 func _ghost() -> void:
 	path = []; why = ""; if not cursor.is_finite(): for g in _ghosts: g.visible = false
 	if not cursor.is_finite(): why = "Too far away"; return
+	if Data.BUILDINGS[build].kind in ["shell", "kit"]: _ghost_room(); return
 	var t := tile_at(cursor)
 	if drag.x != 9999 and Data.BUILDINGS[build].size == 1 and drag != t:
 		var a := drag; var dx := signi(t.x - a.x); var dz := signi(t.y - a.y); var xfirst := absi(t.x - a.x) >= absi(t.y - a.y); var guard := 0
@@ -322,7 +428,7 @@ func _ghost() -> void:
 		var g := Mats.node(build); w.add_child(g); _ghosts.append(g)
 		if Data.BUILDINGS[build].kind in Factory.LOGISTICS and build != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
 		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	why = _blocked()
+	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
 	if why == "": why = w.cant_afford(Data.BUILDINGS[build].cost, path.size())
 	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
 	for i in _ghosts.size():

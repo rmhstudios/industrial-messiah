@@ -1,4 +1,0 @@
-// The picture once more, for composite.txt to read while it writes the first. Only on a Mac.
-layout(local_size_x = 8, local_size_y = 8) in;
-layout(set = 0, binding = 0) uniform sampler2D t; layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D o;
-void main() { ivec2 q = ivec2(gl_GlobalInvocationID.xy); if (all(lessThan(q, ivec2(C.size.xy)))) imageStore(o, q, texelFetch(t, q, 0)); }

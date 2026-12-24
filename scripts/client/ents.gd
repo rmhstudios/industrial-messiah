@@ -5,6 +5,7 @@ extends Node3D
 const WR := 5.34   ## how thick a worm is
 var w; var _waves: Array[Vector4] = []; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var worms := NativeWorms.new(); var stamp_t := 0.0; var corpses: Array = []; var now := 0.0; var beat := Track.Beat.new(); var fallen := {}; var _stamp := -1.0; var _parts := 0; var _seen := {}   ## beat: the server's clock. fallen: enemies you cut down before the server said so
 
+var _cranes := {}   ## flying cranes that wait for work
 var ride := NativeRide.new()   ## how vehicles move and hang on their springs
 
 func _ready() -> void:
@@ -37,7 +38,7 @@ func steered() -> int: return 0 if w.player.puppet else (w.player.vehicle if w.p
 ## Hanging under a carryall. A leviathan that still waits for its airlifter counts down from 2 to 1 instead.
 func aloft(e: Dictionary) -> bool: return e.kind == "harvester" and e.get("x", 0.0) > 0.0 and e.x <= 1.0
 ## What an own vehicle in the air shows comes from the host.
-func high(e: Dictionary) -> float: var q: float = e.x; return (minf(smoothstep(0.0, 0.22, q), 1.0 - smoothstep(0.78, 1.0, q)) * 58.0 if e.sub == "leviathan" else sin(q * PI) * 34.0) if aloft(e) else 0.0
+func high(e: Dictionary) -> float: var q: float = e.x; return (minf(smoothstep(0.0, 0.22, q), 1.0 - smoothstep(0.78, 1.0, q)) * 58.0 if e.sub == "leviathan" else minf(smoothstep(0.05, 0.30, q), 1.0 - smoothstep(0.66, 0.86, q)) * 34.0) if aloft(e) else 0.0
 func _by_player(e: Dictionary) -> bool:
 	if e.driver == 0 or aloft(e): return false
 	var p: Dictionary = people.get(e.driver, {}); return not p.is_empty() and p.stamp > 0.0 and e.id in [p.vehicle, p.worm]
@@ -94,7 +95,7 @@ func _harvester(e: Dictionary) -> void:
 	for x in [-1.8, 1.8]: var l := SpotLight3D.new(); l.position = Vector3(x, 3.1, -4.2); l.rotation_degrees = Vector3(-12, 0, 0); l.spot_range = 45.0; l.spot_angle = 34.0; l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 0.0; l.spot_attenuation = 1.2; l.distance_fade_enabled = true; l.distance_fade_begin = 180.0; e.node.add_child(l); e.lamps.append(l)
 ## The big crawler. Its bogies are parts of their own and follow the ground one by one.
 func _leviathan(e: Dictionary) -> void:
-	e.node = Mats.node("leviathan"); add_child(e.node); e.vel = 0.0; e.odo = 0.0; e.lamps = []; e.wait = 1.0; e.off = 0.0
+	e.node = Mats.node("leviathan"); add_child(e.node); e.vel = 0.0; e.odo = 0.0; e.lamps = []; e.wait = 0.0
 	e.dust = w.fx.emitter("soft", 170, w.fx.proc(5.0, 4.2, Vector2(2, 8), Vector3(0, 1, 0.5), 60.0, Vector3(6.5, 0.4, 2.0), Vector3(1.0, 0.1, 0.6), 2.6), 5.0); e.dust.position = Vector3(0, 1.0, -23.5)
 	e.trail = w.fx.emitter("thin", 120, w.fx.proc(4.5, 3.0, Vector2(0.4, 2.0), Vector3.UP, 75.0, Vector3(8.0, 0.1, 18.0), Vector3(0.7, 0.1, 0.4), 2.4), 4.5); e.trail.position = Vector3(0, 0.4, 0)
 	e.smoke = w.fx.emitter("smoke", 90, w.fx.proc(6.0, 1.7, Vector2(3, 6), Vector3(0, 1, 0.3), 9.0, Vector3(3.6, 0.1, 4.0), Vector3(1.2, 0.4, 0.8), 3.2, 0.7), 6.0); e.smoke.position = Vector3(0, 19.6, 13.2)
@@ -103,7 +104,8 @@ func _leviathan(e: Dictionary) -> void:
 	e.bogies = e.node.get_children().filter(func(q): return String(q.name).begins_with("bogie")).map(func(q): return [q, q.position])
 func _drop(e: Dictionary) -> void:
 	ride.forget(e.id); worms.forget(e.id)
-	for k in ["node", "dust", "shield", "lift"]: if e.get(k): e[k].queue_free()
+	if e.get("lift"): _park(e)
+	for k in ["node", "dust", "shield"]: if e.get(k): e[k].queue_free()
 	if e.fig >= 0: w.figs.nat.release(e.fig)
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
 	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if sub == "champion" else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
@@ -113,6 +115,7 @@ func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
 func ground(p: Vector2) -> float: return w.terrain.height(p.x, p.y)
 func update(dt: float) -> void:
 	var own := steered(); beat.step(dt); for id in people: people[id].beat.step(dt)
+	if _cranes.is_empty(): _cranes = {airlifter = [_build("airlifter")], liftwing = [_build("liftwing"), _build("liftwing")]}   # behind the loading cover
 	now += dt; stamp_t += dt; var stamping := stamp_t > 0.12; if stamping: stamp_t = 0.0
 	worms.begin(); _waves.clear(); var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y); var rum := Vector4.ZERO; var cam: Vector3 = w.cam_pos()
 	for e in view.values():
@@ -141,8 +144,7 @@ func _up_harvester(e: Dictionary, dt: float, night: float, stamping: bool) -> vo
 	var g := ground(e.pos); var up := Vector3.UP * (lift + sin(now * 23.0) * 0.012 * (1.0 if e.flag else 0.3))
 	if lift < 0.5: var on: Transform3D = ride.sit(e.id, e.pos, e.yaw, Vector2(3.0, 4.2), dt); e.node.transform = on.translated(up)
 	else: ride.forget(e.id); e.node.position = Vector3(e.pos.x, g, e.pos.y) + up; e.node.basis = e.node.basis.orthonormalized().slerp(Basis(Vector3.UP, e.yaw), 1.0 - exp(-dt * 6.0))
-	if lift > 0.5 and not e.get("lift"): e.lift = Mats.node("carryall"); add_child(e.lift)
-	if e.get("lift"): e.lift.position = e.node.position + Vector3(0, 8.5 + (0.0 if lift > 0.5 else 30.0), 0); e.lift.rotation.y = e.yaw; if e.x <= 0.0: e.lift.queue_free(); e.lift = null
+	_crane(e, dt, maxf(0.0, e.x - 0.86) * 22.0, night)   # it needs three seconds to get there and hook on, see high
 	var drum: Node3D = e.node.get_node("drum"); e.drum_v = lerpf(e.get("drum_v", 0.0), 7.0 if e.flag else (1.2 if e.spd > 1.0 else 0.0), dt * 2.0); drum.rotate_x(-e.drum_v * dt)
 	var work: bool = e.driver or e.auto; e.dust.emitting = e.flag; e.trail.emitting = e.spd > 1.2 and lift < 0.5 and not w.terrain.is_rock(e.pos.x, e.pos.y); e.smoke.emitting = work
 	for l in e.lamps: l.light_energy = (7.0 * night + 0.0) if work else 0.0
@@ -166,21 +168,21 @@ func _up_leviathan(e: Dictionary, dt: float, night: float, stamping: bool) -> vo
 	e.drum_v = lerpf(e.get("drum_v", 0.0), 3.4 if e.flag else (0.6 if e.spd > 0.5 and not air else 0.0), dt * 1.2); node.get_node("drum").rotate_x(-e.drum_v * dt); node.get_node("drum2").rotate_x(e.drum_v * 1.6 * dt)
 	e.dust.emitting = e.flag; e.trail.emitting = e.spd > 0.6 and not air and not w.terrain.is_rock(e.pos.x, e.pos.y); e.smoke.emitting = work or e.hopper > 1.0 and not air
 	for l in e.lamps: l.light_energy = 16.0 * night if work or air else 0.0
-	_airlifter(e, dt); e.odo += e.spd * dt; var d: float = w.cam_pos().distance_to(at)
+	e.wait = lerpf(e.wait, maxf(0.0, e.x - 1.0), 1.0 - exp(-dt * 5.0)) if e.x > 1.0 and e.wait > 0.0 else maxf(0.0, e.x - 1.0); _crane(e, dt, e.wait * Data.LEVIATHAN.wait, night); e.odo += e.spd * dt; var d: float = w.cam_pos().distance_to(at)
 	if e.odo < 1.3 or air: return
 	e.odo = 0.0; w.tv.scuff(at + f * 12.0, 9.0, 0.12); w.tv.scuff(at - f * 12.0, 9.0, 0.12)
 	if d < 170.0: for s in [-1, 1]: for z in [14.6, -18.4]: w.tv.stamp(at + r * s * 7.25 + f * z, e.yaw, 1.1, 0.8, 0.24, 0.12)
 	if d < 170.0 and e.flag: w.tv.stamp(at + f * 22.0, e.yaw, 6.6, 1.6, 0.5, 0.25)
-## Comes from the hub, hooks on, carries, and leaves upwards.
-func _airlifter(e: Dictionary, dt: float) -> void:
+## The flying crane over a crawler: comes from the shack, hooks on, carries, lets go and leaves. left: seconds until it must hold.
+func _crane(e: Dictionary, dt: float, left: float, night: float) -> void:
 	if e.x <= 0.0 and not e.get("lift"): return
-	if not e.get("lift"):
-		e.lift = Mats.node("carryall"); e.lift.scale = Vector3.ONE * 3.0; add_child(e.lift); e.wait = e.x - 1.0 if e.x > 1.0 else 0.0
-		var rope := CylinderMesh.new(); rope.top_radius = 0.04; rope.bottom_radius = 0.04; rope.radial_segments = 6; rope.rings = 0; rope.height = 1.0; rope.material = Mats.slot("dark"); e.ropes = Node3D.new(); e.lift.add_child(e.ropes)
-		for x in [-1.0, 1.0]: for z in [0.47, 4.5]: var a := Vector3(x * 1.9, -3.6, z); var b := Vector3(x * 1.4, -0.1, clampf(z - 2.4, -2.0, 2.0)); var m := MeshInstance3D.new(); m.mesh = rope; m.transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())) * Basis.from_scale(Vector3(1, a.distance_to(b), 1)), (a + b) * 0.5); e.ropes.add_child(m)
-	e.off = 0.0 if e.x > 0.0 else e.off + dt; e.wait = lerpf(e.wait, maxf(0.0, e.x - 1.0), 1.0 - exp(-dt * 5.0)); e.ropes.visible = e.wait < 0.06 and e.off <= 0.0
-	var q: float = maxf(e.wait, 0.0); var from := Vector3(-e.pos.x, 0, -e.pos.y).limit_length(1.0); e.lift.position = e.node.position + Vector3.UP * (27.0 + q * 90.0 + e.off * e.off * 7.0) + from * (q * 420.0 + e.off * e.off * 9.0); e.lift.rotation = Vector3(0.12 * minf(q * 6.0, 1.0), e.yaw, sin(now * 0.8) * 0.02)
-	if e.off > 6.0: e.lift.queue_free(); e.lift = null
+	var big: bool = e.sub != ""; var kind := "airlifter" if big else "liftwing"; var hull: Transform3D = e.node.transform
+	if not e.get("lift"): e.lift = _cranes[kind].pop_back() if _cranes[kind] else _build(kind)
+	if e.x > 0.0 and (not e.lift.visible or e.lift.off > 0.0): e.lift.fetch(Lifter.HOLD.get(e.sub, Lifter.HOLD.leviathan if big else Lifter.HOLD.harvester), left, hull, Vector3(-e.pos.x, 0, -e.pos.y))
+	var p: Vector3 = e.lift.position
+	if not e.lift.fly(dt, left, e.x > 0.0 and left <= 0.0, hull, ground(Vector2(p.x, p.z)), not w.terrain.is_rock(p.x, p.z), night): _park(e)
+func _build(kind: String) -> Lifter: var l := Lifter.make(kind, w); add_child(l); return l
+func _park(e: Dictionary) -> void: e.lift.rest(); _cranes[e.lift.kind].append(e.lift); e.lift = null
 
 func _up_thopter(e: Dictionary, dt: float) -> void:
 	var g := ground(e.pos); var y := maxf(g + 0.05, e.x if e.driver else g + 0.05); e.yy = lerpf(e.get("yy", y), y, 1.0 - exp(-dt * 9.0)); e.node.position = Vector3(e.pos.x, e.yy, e.pos.y); var up: bool = e.driver != 0

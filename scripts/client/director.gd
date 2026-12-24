@@ -9,12 +9,30 @@ const SHOTS := {
 	hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
 	prints = [0.66, Vector3(30, 0, 240), Vector3(8, 0, 268), 60], worm = [0.70, Vector3(62, 0, 268), Vector3(0, 10, 235), 50], worm2 = [0.66, Vector3(14, 0, 186), Vector3(0, 13, 232), 58], dusk = [0.735, Vector3(90, 0, 60), Vector3(-10, 6, 0), 55], night = [0.93, Vector3(-50, 10, 30), Vector3(0, 6, -10), 60], leviathan = [0.33, Vector3.ZERO, Vector3.ZERO, 46], leviathan_side = [0.68, Vector3.ZERO, Vector3.ZERO, 50], leviathan_night = [0.80, Vector3.ZERO, Vector3.ZERO, 50], leviathan_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], leviathan_worm = [0.70, Vector3.ZERO, Vector3.ZERO, 55], thopter = [0.64, Vector3(20, 0, 16), Vector3(0, 0, 0), 50], fight = [0.70, Vector3(0, 0, 0), Vector3(0, 0, 0), 48], vista = [0.30, Vector3(250, 46, 330), Vector3(-200, -10, -200), 60]}
 
+## Flying cranes at work. Clock, frames before the picture, camera, look at, person (all from the crawler), field of view.
+const CRANE := {
+	crane_in = [0.36, 100, Vector3(-56, 2.0, -54), Vector3(-2, 27, 0), Vector3(-48, 0, -46), 68], crane_hook = [0.36, 86, Vector3(-44, 2.2, -46), Vector3(2, 17, -2), Vector3(-39, 0, -38), 58], crane_fly = [0.72, 40, Vector3(-46, 2.0, -70), Vector3(0, 66, 0), Vector3(-42, 0, -60), 66],
+	crane_land = [0.35, 40, Vector3(-46, 2.2, -50), Vector3(2, 22, 0), Vector3(-40, 0, -41), 62], crane_off = [0.35, 125, Vector3(-46, 2.2, -50), Vector3(2, 27, 0), Vector3(-40, 0, -41), 66], crane_small = [0.70, 40, Vector3(-15, 1.8, -17), Vector3(0, 9, 0), Vector3(-10.5, 0, -13.5), 74]}
+static func _crane(s: Sim, n: String) -> void:
+	var small := n == "crane_small"; var yard := n in ["crane_land", "crane_off"]
+	var at := s._yard() if yard else _flat(s); var e := s.spawn("harvester", at, "" if small else "leviathan"); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = 0.5; e.to = at; e.from = at; e.span = 26.0
+	if yard: e.yaw = s._across(at); e.from = at + (at - s.home()).normalized() * 200.0
+	match n:
+		"crane_in": e.call = 8.0
+		"crane_hook": e.call = 3.0
+		"crane_fly": e.lift = 0.72; e.from = at + Vector2(30, 60); e.to = at - Vector2(200, 400); e.yaw = 0.46; e.pos = e.from
+		"crane_land": e.lift = 0.12
+		"crane_off": e.lift = 0.03
+		"crane_small": e.lift = 0.84
+
 static func prepare(o: Dictionary) -> void:
 	var s := Net.sim; var n: String = o.shot; Stage.rich(s, 9, not n in ["shack", "home", "inside"])
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["hub", "factory", "dusk", "night", "vista", "bench", "frames"]: Stage.base(s)
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
+	if n in ["crane_land", "crane_off"]: Stage.home(s, 5)
+	if n in CRANE: _crane(s, n)
 	if n.begins_with("leviathan"): var e := s.spawn("harvester", _flat(s), "leviathan"); e.maxhp = 9e9; e.hp = 9e9; e.driver = 99; e.dig = n != "leviathan_up"; e.quiet = 1e9; e.yaw = 0.5
 	if n == "leviathan_worm": var e := s.spawn_worm(_flat(s), false, false, "old"); e.pos = _flat(s) + Vector2(38, 22); e.yaw = 0.9; e.state = "emerge"; e.dist = -1.0; e.t = 0.0
 	if n == "leviathan_up": for e in s.ents.values(): if e.sub == "leviathan": e.lift = 0.72; e.span = 1e6; e.from = e.pos; e.to = e.pos + Vector2(0.1, 0.1)
@@ -23,7 +41,7 @@ static func prepare(o: Dictionary) -> void:
 	if n == "drum": s.techs.thumpers = true
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
 	if n in ["fight", "bench", "frames"]: for i in 9: var e := s.spawn("enemy", Vector2(70 + (i % 3) * 3.0, 40 + i * 1.6), ["raider", "duelist", "champion"][i % 3]); e.house = i % 4; e.maxhp = 99999; e.hp = 99999
-	var cam_shot: Array = SHOTS.get(n, SHOTS.hub); s.clock = float(o.get("clock", cam_shot[0]))
+	var cam_shot: Array = SHOTS.get(n, SHOTS.hub); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else cam_shot[0]))
 
 func start() -> void:
 	if a.shot == "eyes": _eyes(); return
@@ -42,8 +60,12 @@ func start() -> void:
 	if a.shot.begins_with("worm"): w._fx("emerge", w.terrain.at(Data.erg_center(0)), 0)
 	place()
 func o_hud() -> bool: return a.has("hud")
+var _spot := Transform3D.IDENTITY
 func place() -> void:
 	var s: Array = SHOTS.get(a.shot, SHOTS.hub); var e: Vector3 = s[1]; var l: Vector3 = s[2]; var g := func(v: Vector3) -> Vector3: return Vector3(v.x, w.terrain.height(v.x, v.z) + maxf(v.y, 0.0), v.z)
+	if a.shot in CRANE:
+		var q: Array = CRANE[a.shot]; for x in w.ents.view.values(): if x.kind == "harvester" and _spot == Transform3D.IDENTITY: _spot = Transform3D(Basis(Vector3.UP, x.yaw), w.terrain.at(x.pos))
+		e = _spot * q[2]; l = _spot * q[3]; e.y = w.terrain.height(e.x, e.z) + q[2].y; var m: Vector3 = _spot * q[4]; w.player.pos = w.terrain.at(Vector2(m.x, m.z)); w.player.body_yaw = _spot.basis.get_euler().y + 2.4; cam.fov = q[5]; cam.look_at_from_position(e, l); return
 	match a.shot:
 		"figure": var p := w.player.pos; e = p + Vector3(-1.3, 1.5, -2.5); l = p + Vector3(0, 1.05, 0); if a.has("eye"): var q: PackedFloat64Array = String(a.eye).split_floats(","); e = p + Vector3(q[0], q[1], q[2])
 		"fight": var p := w.player.pos; e = p + Vector3(-3.2, 2.1, 4.4); l = p + Vector3(3.5, 1.0, -3.5)
@@ -101,7 +123,7 @@ func tick(dt: float) -> void:
 	if a.shot == "thopter": for e in Net.sim.ents.values(): if e.kind == "thopter": e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 24.0 * dt; e.y = w.terrain.height(e.pos.x, e.pos.y) + 9.0
 	place(); if a.shot == "bench": bench(); return
 	if a.shot == "frames": flight(); return
-	if frames >= int(a.get("frames", 26)): set_script_done()
+	if frames >= int(a.get("frames", CRANE[a.shot][1] if a.shot in CRANE else 26)): set_script_done()
 var done := false
 func set_script_done() -> void:
 	if done: return

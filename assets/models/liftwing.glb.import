@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bwbhrgb2yanxm"
-path="res://.godot/imported/carryall.glb-18e924cca76b22b8defaac28f65abfed.scn"
+uid="uid://drj1erj5m0wpm"
+path="res://.godot/imported/liftwing.glb-bd6dd970e48799c06a56097d37df40cc.scn"
 
 [deps]
 
-source_file="res://assets/models/carryall.glb"
-dest_files=["res://.godot/imported/carryall.glb-18e924cca76b22b8defaac28f65abfed.scn"]
+source_file="res://assets/models/liftwing.glb"
+dest_files=["res://.godot/imported/liftwing.glb-bd6dd970e48799c06a56097d37df40cc.scn"]
 
 [params]
 

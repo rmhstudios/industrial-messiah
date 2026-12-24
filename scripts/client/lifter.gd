@@ -9,10 +9,10 @@ const KIT := {
 	liftwing = {pods = [Vector3(4.85, 0.1, -0.1)], fans = [-1.25, 1.25], hips = [Vector3(1.0, -0.3, -2.5), Vector3(1.0, -0.3, 3.0)], arm = Vector2(2.6, 4.9), claw = 0.306, winch = [], spin = 17.0, hover = 1.2, gap = 6.0, far = 120.0, dust = 0.4}}
 static var HOLD := {
 	leviathan = hold(27.0, 7.7, 6.2, -12.2, 22.6, [Vector3(4.0, 14.9, 1.4), Vector3(4.0, 14.9, 13.6)]).merged({back = Vector2(6.7, 5.6), bite = [0.0, 0.62]}, true),
-	broadback = hold(23.0, 12.6, 5.2, -12.0, 15.0, [Vector3(3.6, 10.95, 2.1), Vector3(3.6, 10.95, 11.1)]).merged({back = Vector2(13.9, 5.6)}, true),
+	broadback = hold(23.0, 12.6, 5.2, -12.0, 15.0, [Vector3(3.6, 10.95, 2.1), Vector3(3.6, 10.95, 11.1)]).merged({back = Vector2(13.9, 5.6), size = 1.25}, true),
 	harvester = hold(9.3, 2.72, 2.95, -1.75, 3.75)}
 ## What an arm needs to know about a hull, in metres from the crawler's origin. high: how far above it the crane hangs. half: half the
-## width where the claws bite. grip: height of the bite. front, back: along the hull, front is negative. lugs: eyes for the cables, right side.
+## width where the claws bite. grip: height of the bite. front, back: along the hull, front is negative. lugs: eyes for the cables, right side. size: how much bigger the crane is for this hull, the rest is before that.
 ## Reach: half up to 16 and high - grip from 13 to 21 for the airlifter.
 static func hold(high: float, half: float, grip: float, front: float, back: float, lugs := []) -> Dictionary: return {high = high, front = Vector2(half, grip), back = Vector2(half, grip), z = [front, back], lugs = lugs, bite = [0.0, 0.0]}
 
@@ -58,13 +58,13 @@ static func _along(d: Vector3, out: Vector3) -> Basis: var y := -d.normalized();
 
 ## Sent out: `left` seconds until it must have hooked on. Comes from the direction `way` lies, or from where it is if it is still leaving.
 func fetch(g: Dictionary, left: float, hull: Transform3D, way: Vector3) -> void:
-	var k: Dictionary = KIT[kind]; var dock: Vector3 = hull.origin + Vector3.UP * g.high; var f := way.normalized() if way.length() > 1.0 else hull.basis.z
+	var k: Dictionary = KIT[kind]; var dock: Vector3 = hull.origin + Vector3.UP * g.high * g.get("size", 1.0); body.scale = Vector3.ONE * g.get("size", 1.0); var f := way.normalized() if way.length() > 1.0 else hull.basis.z
 	if _new: _begin = f * minf(k.far, 55.0 * left) + Vector3.UP * (k.far * 0.16); position = dock + _begin; _yaw = atan2(f.x, f.z); _vel = Vector3.ZERO
 	else: _begin = position - dock
 	grab = g; total = left; off = 0.0; _way = f; visible = true; _new = false
 ## left > 0: on its way. held: carries the hull. Otherwise it lets go and leaves; false once it is gone.
 func fly(dt: float, left: float, held: bool, hull: Transform3D, ground: float, sand: bool, night: float) -> bool:
-	var k: Dictionary = KIT[kind]; var hov: float = k.hover; var was := position; var level := hull.basis.get_euler().y; var reach := 1.0; var grip := 1.0; var line := 1.0; var turn := level; var at: Vector3 = hull.origin + hull.basis.y * grab.high; var on := 1.0
+	var k: Dictionary = KIT[kind]; var hov: float = k.hover; var was := position; var level := hull.basis.get_euler().y; var reach := 1.0; var grip := 1.0; var line := 1.0; var turn := level; var at: Vector3 = hull.origin + hull.basis.y * grab.high * grab.get("size", 1.0); var on := 1.0
 	if held: _last = Transform3D(hull.basis, at)
 	elif left > 0.0:
 		var u := clampf((left - hov) / maxf(total - hov, 0.1), 0.0, 1.0); var drop := smoothstep(0.28, 0.85, left / hov) * float(k.gap); on = 1.0 - smoothstep(0.02, 0.3, left / hov); grip = on; line = 1.0 - smoothstep(0.12, 0.75, left / hov); reach = 1.0 - smoothstep(0.8, 1.7, left / hov)

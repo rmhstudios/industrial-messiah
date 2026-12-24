@@ -42,7 +42,7 @@ def shade(layers, far, lift, extra=None):
 
 class Model:
     def __init__(s, name):   # floor: least sky a vertex sees. Raise it where black joints would sparkle from afar
-        bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.parts = {}; s.cur = None; s.floor = 0.; s.part('body')
+        bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.parts = {}; s.cur = None; s.floor = 0.; s.size = 1.; s.part('body')
     def part(s, name, at=(0,0,0), parent=None):
         s.cur = dict(name=name, at=Vector(at), bm=bmesh.new(), mats=[], parent=parent); s.parts[name] = s.cur; return s
     def _mi(s, m):
@@ -111,7 +111,7 @@ class Model:
         """far: how far shade reaches, fine: longest edge, so shade has points to live on."""
         global GREY; GREY = s.name in ('item', 'pile', 'ingot', 'can'); L = []
         for n, p in s.parts.items():
-            bm = p['bm']; bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.transform(Matrix.Translation(p['at'])); L.append(bm)
+            bm = p['bm']; bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); p['at'] = p['at']*s.size; bm.transform(Matrix.Translation(p['at']) @ Matrix.Scale(s.size, 4)); L.append(bm)
         lo = Vector([min((v.co[i] for bm in L for v in bm.verts), default=0) for i in range(3)]); hi = Vector([max((v.co[i] for bm in L for v in bm.verts), default=1) for i in range(3)]); size = (hi-lo).length
         far = far or min(max(size*.16, .05), 2.2); fine = fine or getattr(s, 'fine', 0) or max(size*.055, .10)
         for bm in L:

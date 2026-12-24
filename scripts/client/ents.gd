@@ -32,7 +32,7 @@ func _at3(e: Dictionary) -> Vector3: return Vector3(e.pos.x, e.x if e.kind == "t
 ## How far somebody on foot is from the side of a vehicle.
 func gap(e: Dictionary, p: Vector2) -> float:
 	if not Data.GIANTS.has(e.sub): return e.pos.distance_to(p) - 4.0
-	var f := Vector2(-sin(e.yaw), -cos(e.yaw)); return p.distance_to(e.pos + f * clampf((p - e.pos).dot(f), -20.0, 18.0)) - Data.GIANTS[e.sub].half.x + 1.0
+	var f := Vector2(-sin(e.yaw), -cos(e.yaw)); var h: Vector2 = Data.GIANTS[e.sub].half; return p.distance_to(e.pos + f * clampf((p - e.pos).dot(f), 8.0 - h.y, h.y - 10.0)) - h.x + 1.0
 ## The giant a call for the airlifter means: the one you drive, else the one with a worm close by, else the nearest out on the sand.
 func pick() -> Dictionary:
 	var best := {}; var least := INF; var me: Vector2 = w.player.p2(); var worms_ := view.values().filter(func(o): return o.sub == "old" and o.state == "approach")
@@ -107,7 +107,7 @@ func _harvester(e: Dictionary) -> void:
 ## Running gear of the big crawlers: the wheels a track runs round [ahead, up, radius], from the front over the top, how far out it sits and half its width.
 const TRACKS := {
 	leviathan = {loop = [[15.2, 2.0, 1.74], [-15.2, 2.0, 1.74], [-13.4, 0.18, 0.98], [13.4, 0.18, 0.98]], half = 1.7, feet = Vector2(8.6, 14.0), pitch = 0.96, dust = Vector3(0, 1.0, -23.5), smoke = Vector3(0, 19.6, 13.2), lamp = Vector3(6.6, 5.5, -21.9)},
-	broadback = {loop = [[5.7, 1.5, 1.42], [-5.7, 1.5, 1.42]], half = 2.25, feet = Vector2(11.0, 21.0), pitch = 0.82, dust = Vector3(0, 0.8, -24.5), smoke = Vector3(0, 4.2, 29.0), lamp = Vector3(8.4, 5.4, -25.2)},
+	broadback = {loop = [[7.125, 1.875, 1.775], [-7.125, 1.875, 1.775]], half = 2.8, feet = Vector2(13.75, 26.25), pitch = 1.025, dust = Vector3(0, 1.0, -30.6), smoke = Vector3(0, 5.25, 36.3), lamp = Vector3(10.5, 6.75, -31.5)},
 }
 ## Points along a track, one per plate: [ahead, up, angle, how far round]. The plates keep this order and slide along it.
 static func lap(loop: Array) -> Curve2D:
@@ -236,7 +236,7 @@ func _up_giant(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 	if e.odo < tr.pitch or air: return   # one print per plate
 	e.odo = 0.0; w.tv.scuff(at + f * 12.0, 9.0, 0.09); w.tv.scuff(at - f * 12.0, 9.0, 0.09)
 	if d < 170.0: for s in [-1, 1]: for z in ([-1.0, 1.0] if d < 60.0 else [-1.0]): w.tv.stamp(at + r * s * tr.feet.x + f * z * tr.feet.y, e.yaw, tr.half, 0.30, 0.26, 0.09)
-	if d < 170.0 and e.flag: w.tv.stamp(at + f * 22.0, e.yaw, 6.6, 1.6, 0.5, 0.25)
+	if d < 170.0 and e.flag: w.tv.stamp(at + f * (Data.GIANTS[e.sub].half.y - 6.0), e.yaw, Data.GIANTS[e.sub].half.x * 0.6, 1.6, 0.5, 0.25)
 ## The flying crane over a crawler: comes from the shack, hooks on, carries, lets go and leaves. left: seconds until it must hold.
 func _crane(e: Dictionary, dt: float, left: float, night: float) -> void:
 	if (e.x <= 0.0 or e.x > 2.5) and not e.get("lift"): return

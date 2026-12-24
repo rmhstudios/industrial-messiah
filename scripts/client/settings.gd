@@ -42,6 +42,7 @@ const DEFS := {
 	discord = ["Discord", "Game", "opt", 2, ["Off", "Status", "Status and invites"], [], "An invite tells your friend this computer's address."],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	ui = ["Interface size", "Game", "range", 1.0, [0.7, 1.6, 0.01], [], ""],
+	full_hud = ["Show every readout", "Game", "bool", false, [], [], "Off: each appears once it matters."],
 	stats = ["Show performance", "Game", "bool", false, [], [], ""],
 	master = ["Master volume", "Sound", "range", 0.8, [0.0, 1.0, 0.01], [], ""],
 	music = ["Music", "Sound", "range", 0.6, [0.0, 1.0, 0.01], [], ""],

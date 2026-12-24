@@ -10,6 +10,11 @@ const CELL := 8.0                ## metres per spice cell
 const WORLD := 2048.0            ## metres, square, centred on the hub
 const PLATEAU_R := 135.0         ## rock around the hub: worms cannot surface here
 const TICK := 0.1
+## Water in your suit, 0 to 100. Only sunlit sand takes it. Below `low` you cannot run, at 0 you weaken to `weak_hp`, but thirst never kills.
+const WATER := {walk = 0.2, run = 0.3, refill = 14.0, low = 25.0, weak = 1.5, weak_hp = 40.0, trap = 9.0}
+const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
+## How tall a building is to someone walking into it.
+const TOP := {hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0}
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
@@ -297,6 +302,10 @@ static func _index() -> Dictionary:
 	var r := {"": 0}; var i := 1
 	for k in ITEMS: r[k] = i; i += 1
 	return r
+
+## Where the sun stands. The sky draws it there and shade falls from there.
+static func sun_dir(clock: float) -> Vector3:
+	var a := (clock - 0.25) * TAU; return Vector3(cos(a) * 0.92, sin(a) * 0.86, 0.42 + 0.10 * sin(a)).normalized()
 
 static func erg_center(i: int) -> Vector2:
 	var e: Dictionary = ERGS[i]

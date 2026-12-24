@@ -1,5 +1,16 @@
 extends Node
 ## Models under the game's own light, side by side: tools/look.sh OUT.png name[:yaw[:pitch[:zoom[:pose]]]] ...  pose of an ornithopter: fly, turn (a stroke later), dive
+## @slot shows a material on a wall, a ball and a drum instead. cliff and sand, which only the ground wears, count as slots here.
+static func swatch(n: String) -> Node3D:
+	var r := Node3D.new(); var s: ShaderMaterial = Mats.slot({cliff = "rock", sand = "spice", noise = "white", metal = "hull", rust = "steel", hide = "worm"}.get(n, n)); s = s.duplicate(); s.set_shader_parameter("settle", 0.0)
+	if n == "cliff": s.set_shader_parameter("det", Mats.tex("cliff")); s.set_shader_parameter("det_n", Mats.tex("cliff_n")); s.set_shader_parameter("tint", Color("a07a58"))
+	elif n == "sand": s.set_shader_parameter("tint", Color("c9a67e"))
+	elif n == "noise": s.set_shader_parameter("det", Mats.tex("noise")); s.set_shader_parameter("bump", 0.0); s.set_shader_parameter("detail", 1.0)
+	var w := BoxMesh.new(); w.size = Vector3(2.4, 2.0, 0.4); var b := SphereMesh.new(); b.radius = 0.55; b.height = 1.1; var d := CylinderMesh.new(); d.top_radius = 0.42; d.bottom_radius = 0.42; d.height = 1.2
+	for q in [[w, Vector3(0, 1.0, 0.5)], [b, Vector3(0.62, 0.55, 1.35)], [d, Vector3(-0.66, 0.6, 1.25)]]:   # vertex colours: open sky, no wear, no hollow
+		var a: Array = q[0].get_mesh_arrays(); var c := PackedColorArray(); c.resize(a[Mesh.ARRAY_VERTEX].size()); c.fill(Color(1, 0, 0, 1)); a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_TANGENT] = null
+		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var m := MeshInstance3D.new(); m.mesh = am; m.material_override = s; m.position = q[1]; r.add_child(m)
+	return r
 func _ready() -> void:
 	var root := get_window()
 	var a := OS.get_cmdline_user_args(); var out: String = a[0]; var names := a.slice(1); var n := names.size(); var cols := ceili(sqrt(n)); var rows := ceili(float(n) / cols); var cell := Vector2i(root.size.x / cols, root.size.y / rows)
@@ -7,7 +18,7 @@ func _ready() -> void:
 	for i in n:
 		var q: PackedStringArray = names[i].split(":"); var vp := SubViewport.new(); vp.own_world_3d = true; vp.size = cell; vp.msaa_3d = Viewport.MSAA_4X; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(vp)
 		var sky := SkyView.new(); vp.add_child(sky); sky.clock = 0.36; sky.sun.shadow_enabled = true; sky.sun.directional_shadow_max_distance = 120.0; sky.update(); sky.env.ssao_enabled = true
-		var m := Mats.node(q[0]); vp.add_child(m); if q.size() > 4: Flyer.pose(m, 1.0, {fly = 0.6, turn = 3.4, dive = 1.0}[q[4]], float(q[4] == "dive"), 1.0)
+		var m := swatch(q[0].substr(1)) if q[0].begins_with("@") else Mats.node(q[0]); vp.add_child(m); if q.size() > 4: Flyer.pose(m, 1.0, {fly = 0.6, turn = 3.4, dive = 1.0}[q[4]], float(q[4] == "dive"), 1.0)
 		var box := AABB(); var first := true
 		for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false): var b := mi.global_transform * mi.get_aabb(); box = b if first else box.merge(b); first = false
 		var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(400, 400); g.mesh = pm; var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.70, 0.545, 0.395); sm.roughness = 1.0; g.material_override = sm; g.position.y = minf(0.0, box.position.y) if box.position.y > -1.5 else 0.0; vp.add_child(g)

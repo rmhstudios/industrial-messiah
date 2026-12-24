@@ -230,6 +230,10 @@ static func sword(has: Callable) -> float:
 	var r := 1.0
 	for k in GEAR: if GEAR[k].has("sword") and has.call(k): r = maxf(r, GEAR[k].sword)
 	return r
+## The hand press in the shack: slow and wasteful, but it gets a crew going again that has spent its last plates.
+const PRESS := {plate = {ore_fe = 15}, wire = {ore_cu = 10}, gear = {plate = 15}}
+const PRESS_MAKES := 5
+const PRESS_TIME := 10.0
 const THOPTER := {cost = {motor = 6, frame = 2}, price = 4000.0, most = 8, hp = 200.0}
 const SOLD_AT := {harvester = "garage", thopter = "airfield", behemoth = "airfield", leviathan = "airfield"}   ## which station sells it
 const HARVESTER_PRICE := 200.0

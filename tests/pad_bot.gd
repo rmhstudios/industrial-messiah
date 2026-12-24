@@ -126,6 +126,10 @@ func stations() -> void:
 		if type == "garage": var n := s.count_ents("harvester"); await offer(); await press("a"); await wait(0.6); check("A buys a harvester", s.count_ents("harvester") == n + 1)
 		if type == "workshop": await offer("Make"); await press("a"); await wait(0.6); check("A makes a blade", w.has_gear("blade2")); check("highlight stays in the rebuilt window", Pad.at != null and Pad.root().is_ancestor_of(Pad.at))
 		await press("b"); await wait(0.2); check("B closes the " + type, hud.win == null)
+	# away from everything a card sets the goal instead, and the shack has a hand press
+	w.player.pos = w.terrain.at(Vector2(-20, 60)); s.level = 3; s.techs.erase("refining"); await wait(0.7); await chord("up"); await wait(0.5); await offer("Set goal"); await press("a"); await wait(0.8); check("A sets a goal: %s" % [s.pin], s.pin.size() == 2 and hud.pin_card.visible); check("the button follows: %s" % words(Pad.at), words(Pad.at) == "Drop goal"); await press("a"); await wait(0.8); check("and drops it", s.pin.is_empty() and not hud.pin_card.visible); await press("b")
+	w.player.pos = w.terrain.at(Vector2(0, 8)); for k in ["ore_fe", "ore_cu"]: s.storage[k] = 90
+	await wait(0.7); await chord("down"); await wait(0.5); await offer("Press"); await press("a"); await wait(0.4); check("A works the hand press", s.players.values()[0].press != ""); await press("b")
 ## Moves until the highlight is on that button.
 func offer(what := "Buy") -> void:
 	for i in 14:

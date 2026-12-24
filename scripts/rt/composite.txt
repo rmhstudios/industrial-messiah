@@ -1,8 +1,8 @@
 // Re-light: colour * new irradiance / old irradiance. Albedo cancels, so no G-buffer is needed. Fog is kept.
 layout(local_size_x = 8, local_size_y = 8) in;
-layout(set = 0, binding = 0, rgba16f) uniform image2D color; layout(set = 0, binding = 1) uniform sampler2D t_irr; layout(set = 0, binding = 2) uniform sampler2D t_ref; layout(set = 0, binding = 3) uniform sampler2D t_z;
+layout(set = 0, binding = 0, rgba16f) uniform image2D color; layout(set = 0, binding = 1) uniform sampler2D t_irr; layout(set = 0, binding = 2) uniform sampler2D t_ref; layout(set = 0, binding = 3) uniform usampler2D t_g;
 void main() {
-	ivec2 q = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(q, ivec2(C.size.xy)))) return; float z = texelFetch(t_z, q, 0).r; if (z > 9e5) return;
+	ivec2 q = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(q, ivec2(C.size.xy)))) return; float z = uintBitsToFloat(texelFetch(t_g, q, 0).r); if (z > 9e5) return;
 	vec4 c = imageLoad(color, q); vec3 k = clamp(texelFetch(t_irr, q, 0).rgb, vec3(0.0), vec3(3.0)); vec3 r = texelFetch(t_ref, q, 0).rgb; vec2 u = (vec2(q) + 0.5) * C.size.zw; float f = fogf(length(world(u, z) - C.cam[3].xyz)); vec3 fogc = C.fog.rgb * f;
 	if (C.opt.x > 6.5) { imageStore(color, q, vec4(k, 1.0)); return; }
 	float bright = max(c.r, max(c.g, c.b)); float emit = smoothstep(2.6, 4.5, bright); vec3 lit = max(c.rgb - fogc, vec3(0.0)); vec3 o = lit * mix(k, vec3(1.0), emit) ; o = max(o + r * (1.0 - f), o * 0.55) + min(c.rgb, fogc);   // a reflection may replace the sky's share, never the surface itself

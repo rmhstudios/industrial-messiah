@@ -3,7 +3,7 @@
 One process can be server, client or both. The rules never know which.
 
 ```
- input -> Player ----- send_state (15 Hz, unreliable) ----.
+ input -> Player ----- send_state (30 Hz, unreliable) ----.
           HUD    ----- request(action, args) -----------.  |
                                                          v  v
                                                     Net (transport)
@@ -11,7 +11,7 @@ One process can be server, client or both. The rules never know which.
                                      Sim.tick() at 10 Hz (server only)
                                      Terrain  Spice  Factory   <- thin GDScript over Rust
                                                          |
-          snapshot 10 Hz, belts 5 Hz, state 2 Hz, events as they happen
+          people 30 Hz, others 10 Hz, belts 5 Hz, state 2 Hz, events as they happen
                                                          v
  World._on(message) -> BuildView  EntView  TerrainView  Fx  Sfx  HUD
 ```

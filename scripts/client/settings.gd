@@ -3,6 +3,7 @@ extends Node
 ## Views listen to `changed` and read values with Settings.v.<key>.
 
 signal changed
+signal sound   ## only volumes changed
 const PATH := "user://settings.cfg"
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
 ## key: [label, group, kind, default, options or range, preset values, help]
@@ -10,45 +11,47 @@ const DEFS := {
 	upscaler = ["Upscaling", "Display", "opt", 2, ["Bilinear", "FSR 1", "FSR 2.2", "MetalFX Spatial", "MetalFX Temporal"], [1, 1, 2, 2, 2], "FSR 2.2 looks best. MetalFX needs a Mac."],
 	scale = ["Render scale", "Display", "range", 0.77, [0.33, 1.5, 0.01], [0.5, 0.6, 0.67, 0.77, 1.0], "Resolution of the 3D world before upscaling. Lower is faster."],
 	dynres = ["Dynamic resolution", "Display", "bool", false, [], [true, true, false, false, false], "Lowers render scale to hold the target frame rate."],
-	target = ["Target frame rate", "Display", "range", 60, [30, 240, 5], [60, 60, 60, 60, 60], "Only for dynamic resolution."],
+	target = ["Target frame rate", "Display", "range", 60, [30, 240, 1], [60, 60, 60, 60, 60], "Only for dynamic resolution."],
 	fps = ["Frame rate limit", "Display", "opt", 0, ["Unlimited", "30", "60", "90", "120", "144", "240"], [], ""],
 	vsync = ["V-Sync", "Display", "opt", 1, ["Off", "On", "Adaptive", "Mailbox"], [], ""],
 	window = ["Window", "Display", "opt", 0, ["Windowed", "Borderless", "Exclusive fullscreen"], [], ""],
 	aa = ["Edge smoothing", "Display", "opt", 0, ["Off", "FXAA", "SMAA", "TAA", "MSAA 2x", "MSAA 4x"], [0, 1, 0, 0, 0], "Leave off with FSR 2.2, which already does it."],
 	bg = ["Limit to 15 fps in background", "Display", "bool", true, [], [], ""],
 	shadow = ["Shadow quality", "Lighting", "opt", 3, ["Off", "Low", "Medium", "High", "Ultra"], [0, 1, 2, 3, 4], ""],
-	shadow_dist = ["Shadow distance", "Lighting", "range", 260, [40, 600, 10], [60, 90, 160, 260, 420], ""],
+	shadow_dist = ["Shadow distance", "Lighting", "range", 260, [40, 600, 1], [60, 90, 160, 260, 420], ""],
 	gi = ["Bounce light", "Lighting", "opt", 1, ["Off", "Screen space", "SDFGI"], [0, 0, 0, 1, 2], "SDFGI looks best and costs the most."],
 	ao = ["Ambient occlusion", "Lighting", "bool", true, [], [false, false, true, true, true], "Contact shadows in corners."],
 	ssr = ["Screen reflections", "Lighting", "bool", false, [], [false, false, false, false, true], ""],
 	glow = ["Glow", "Lighting", "bool", true, [], [false, true, true, true, true], ""],
 	fog = ["Volumetric haze", "Lighting", "bool", false, [], [false, false, false, true, true], "Light shafts through dust and storms."],
 	rt = ["Hardware ray tracing", "Lighting", "opt", 0, ["Off", "Shadows", "Shadows + ambient", "Full (reflections)"], [0, 0, 0, 0, 0], ""],
-	view = ["View distance", "World", "range", 1600, [400, 2600, 50], [700, 1000, 1400, 1800, 2600], ""],
-	terrain = ["Terrain detail", "World", "range", 1.0, [0.3, 2.5, 0.1], [0.4, 0.7, 1.0, 1.3, 2.0], ""],
-	lod = ["Model detail", "World", "range", 1.0, [0.2, 3.0, 0.1], [0.3, 0.6, 1.0, 1.3, 2.0], ""],
+	rays = ["Rays per pixel", "Lighting", "opt", 0, ["Half", "Full"], [0, 0, 0, 0, 1], "Only for ray tracing. Half looks the same when standing still."],
+	view = ["View distance", "World", "range", 1600, [400, 2600, 1], [700, 1000, 1400, 1800, 2600], ""],
+	terrain = ["Terrain detail", "World", "range", 1.0, [0.3, 2.5, 0.01], [0.4, 0.7, 1.0, 1.3, 2.0], ""],
+	lod = ["Model detail", "World", "range", 1.0, [0.2, 3.0, 0.01], [0.3, 0.6, 1.0, 1.3, 2.0], ""],
 	sand = ["Reactive sand", "World", "opt", 2, ["Off", "Low", "High"], [0, 1, 2, 2, 2], "Footprints, tracks and worm wakes."],
-	particles = ["Dust density", "World", "range", 1.0, [0.0, 2.0, 0.1], [0.2, 0.5, 0.8, 1.0, 1.5], ""],
+	particles = ["Dust density", "World", "range", 1.0, [0.0, 2.0, 0.01], [0.2, 0.5, 0.8, 1.0, 1.5], ""],
 	soft = ["Soft particles", "World", "bool", true, [], [false, false, true, true, true], "Dust fades where it touches the ground."],
-	belts = ["Belt item distance", "World", "range", 220, [40, 600, 10], [70, 120, 180, 260, 450], ""],
-	builds = ["Small building distance", "World", "range", 500, [100, 1500, 50], [220, 350, 500, 800, 1500], "Belts, splitters and walls."],
-	crowd = ["People distance", "World", "range", 200, [40, 500, 10], [70, 110, 160, 220, 400], ""],
-	post = ["Film finish", "World", "range", 1.0, [0.0, 1.0, 0.1], [0.0, 1.0, 1.0, 1.0, 1.0], "Colour grade, grain and vignette."],
+	belts = ["Belt item distance", "World", "range", 220, [40, 600, 1], [70, 120, 180, 260, 450], ""],
+	builds = ["Small building distance", "World", "range", 500, [100, 1500, 1], [220, 350, 500, 800, 1500], "Belts, splitters and walls."],
+	crowd = ["People distance", "World", "range", 200, [40, 500, 1], [70, 110, 160, 220, 400], ""],
+	post = ["Film finish", "World", "range", 1.0, [0.0, 1.0, 0.01], [0.0, 1.0, 1.0, 1.0, 1.0], "Colour grade, grain and vignette."],
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
-	sens = ["Mouse sensitivity", "Game", "range", 1.0, [0.1, 4.0, 0.05], [], ""],
+	sens = ["Mouse sensitivity", "Game", "range", 1.0, [0.1, 4.0, 0.01], [], ""],
 	invert = ["Invert look", "Game", "bool", false, [], [], ""],
-	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.1], [], ""],
-	ui = ["Interface size", "Game", "range", 1.0, [0.7, 1.6, 0.05], [], ""],
+	discord = ["Discord", "Game", "opt", 2, ["Off", "Status", "Status and invites"], [], "An invite tells your friend this computer's address."],
+	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
+	ui = ["Interface size", "Game", "range", 1.0, [0.7, 1.6, 0.01], [], ""],
 	stats = ["Show performance", "Game", "bool", false, [], [], ""],
-	master = ["Master volume", "Sound", "range", 0.8, [0.0, 1.0, 0.05], [], ""],
-	music = ["Music", "Sound", "range", 0.6, [0.0, 1.0, 0.05], [], ""],
-	sfx = ["Effects", "Sound", "range", 0.9, [0.0, 1.0, 0.05], [], ""],
+	master = ["Master volume", "Sound", "range", 0.8, [0.0, 1.0, 0.01], [], ""],
+	music = ["Music", "Sound", "range", 0.6, [0.0, 1.0, 0.01], [], ""],
+	sfx = ["Effects", "Sound", "range", 0.9, [0.0, 1.0, 0.01], [], ""],
 }
 var v := {}
 var preset := 3
 var achievements := {}
 var profile := {name = "", rides = 0, planets = 0, last_ip = ""}
-var _t := 0.0; var _avg := 0.016; var _dyn := 1.0
+var _t := 0.0; var _avg := 16.0
 var temp := false       ## when true nothing is written to disk (screenshots, trailer, tests)
 
 func _ready() -> void:
@@ -63,14 +66,21 @@ func _ready() -> void:
 		var n := RenderingServer.get_video_adapter_type(); use_preset(4 if n == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU and false else (3 if n == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU else (0 if n == RenderingDevice.DEVICE_TYPE_CPU else 1)), false)
 	apply()
 
-func save() -> void:
-	if temp: return
+## Written half a second later, off the busy moment that asked for it.
+func save() -> void: _save_in = 0.5
+func _write() -> void:
+	_save_in = -1.0; if temp: return
 	var c := ConfigFile.new(); for k in v: c.set_value("options", k, v[k])
 	c.set_value("options", "preset", preset); c.set_value("me", "achievements", achievements); for k in profile: c.set_value("me", k, profile[k])
 	c.save(PATH)
+func _exit_tree() -> void: if _save_in >= 0.0: _write()
+var _save_in := -1.0; var _apply_in := -1.0; var _mode := 0
+## Dragging a slider calls this many times a second. Sound follows at once, graphics once the hand rests.
 func put(k: String, val) -> void:
-	v[k] = val; if not DEFS[k][5].is_empty(): preset = -1
-	apply(); save()
+	v[k] = val; save(); if not DEFS[k][5].is_empty(): preset = -1
+	if DEFS[k][1] == "Sound": sound.emit()
+	elif k == "ui": _apply_in = 0.45
+	elif DEFS[k][1] != "Game": _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
 func use_preset(i: int, doit := true) -> void:
 	preset = i
 	for k in DEFS: if not DEFS[k][5].is_empty(): v[k] = DEFS[k][5][i]
@@ -78,7 +88,7 @@ func use_preset(i: int, doit := true) -> void:
 
 func apply() -> void:
 	if DisplayServer.get_name() == "headless": changed.emit(); return
-	var vp := get_viewport(); _dyn = 1.0; var up: int = v.upscaler
+	var vp := get_viewport(); _step = 0; _wait = 4.0; RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), v.dynres); var up: int = v.upscaler
 	if up >= 3 and OS.get_name() != "macOS": up = 2
 	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2, Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up] if v.scale < 1.0 or up == 2 else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = minf(v.scale, 1.0) if up > 0 else v.scale
@@ -91,7 +101,8 @@ func apply() -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality([0, 1, 2, 3, 4][v.shadow])
 	RenderingServer.environment_set_ssao_quality([0, 1, 2, 2, 3][clampi(preset if preset >= 0 else 3, 0, 4)], true, 0.5, 2, 50, 300)
 	if not temp:
-		DisplayServer.window_set_vsync_mode(v.vsync); DisplayServer.window_set_mode([DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][v.window]) if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_MAXIMIZED or v.window > 0 else null
+		DisplayServer.window_set_vsync_mode(v.vsync)
+		if v.window != _mode: _mode = v.window; DisplayServer.window_set_mode([DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][v.window])   # only on a real change: on a Mac each call can start the full-screen animation again
 	Engine.max_fps = [0, 30, 60, 90, 120, 144, 240][v.fps]; get_window().content_scale_factor = v.ui
 	changed.emit()
 
@@ -99,15 +110,27 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and v.get("bg", false) and not temp: Engine.max_fps = 15
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and v.has("fps"): Engine.max_fps = [0, 30, 60, 90, 120, 144, 240][v.fps]
 
-## Dynamic resolution: gentle steps down when over budget, slower steps up when there is headroom.
+## Dynamic resolution. Every change makes the engine rebuild its screen buffers, which is a hitch of its own, so there are
+## few steps and they are taken rarely. Judged by graphics time, because a slower processor is not helped by fewer pixels.
+const STEPS := [1.0, 0.88, 0.77, 0.67, 0.59, 0.5]
+var _step := 0; var _calm := 0.0; var _wait := 4.0
 func _process(dt: float) -> void:
-	_avg = lerpf(_avg, dt, 0.05); _t += dt
-	if not v.dynres or _t < 0.5 or DisplayServer.get_name() == "headless": return
-	_t = 0.0; var want := 1.0 / float(v.target)
-	if _avg > want * 1.08: _dyn = maxf(0.5, _dyn - 0.06)
-	elif _avg < want * 0.86: _dyn = minf(1.0, _dyn + 0.03)
-	else: return
-	get_viewport().scaling_3d_scale = clampf(v.scale * _dyn, 0.33, 1.0)
+	if _apply_in >= 0.0: _apply_in -= dt; if _apply_in < 0.0: apply()
+	if _save_in >= 0.0: _save_in -= dt; if _save_in < 0.0: _write()
+	if not v.dynres or DisplayServer.get_name() == "headless": return
+	var vp := get_viewport(); var g := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()); _avg = lerpf(_avg, g if g > 0.0 else dt * 1000.0, 0.06); _t += dt; if _t < 0.7: return
+	_t = 0.0; var i := next_step(_step, _avg, 1000.0 / float(v.target)); _calm = _calm + 0.7 if i < _step else 0.0
+	if i == _step or (i < _step and _calm < _wait): return
+	_wait = minf(_wait * 2.0, 60.0) if i > _step else _wait; _calm = 0.0; _avg *= cost(i) / cost(_step); _step = i; _t = -0.5; vp.scaling_3d_scale = clampf(v.scale * STEPS[i], 0.33, 1.5)
+## Share of graphics time at a step: about a fifth does not depend on resolution.
+static func cost(i: int) -> float: return 0.2 + 0.8 * STEPS[i] * STEPS[i]
+## ms: graphics time now, want: time available. Goes down as far as needed at once, comes back one step at a time.
+static func next_step(i: int, ms: float, want: float) -> int:
+	if ms > want * 0.95:
+		for k in range(i + 1, STEPS.size()): if ms * cost(k) / cost(i) < want * 0.9: return k
+		return STEPS.size() - 1
+	if i > 0 and ms * cost(i - 1) / cost(i) < want * 0.82: return i - 1
+	return i
 
 func unlock(id: String) -> bool:
 	if achievements.has(id) or not Data.ACHIEVEMENTS.has(id): return false

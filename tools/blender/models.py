@@ -314,10 +314,10 @@ def body(M, armour, hood, accent):
     if hood: M.cloth('cloth', [(1.50,.215,.165,-.01),(1.38,.275,.215,-.02),(1.1,.29,.25,-.05),(.75,.33,.30,-.08),(.42,.37,.35,-.11)], 30, 9, .035, 120)
     elif armour: M.cloth('cloth2', [(1.0,.18,.15,0),(.8,.21,.18,0),(.58,.24,.21,-.01)], 24, 7, .02, 60)
     for s, n in ((-1,'L'),(1,'R')):
-        M.part('arm'+n, (s*.225,0,1.44), 'torso'); M.ball(s2 if armour else s1, (s*.235,0,1.43), .085 if armour else .068, seg=12); M.tube(s1, [(s*.235,0,1.43),(s*.25,0,1.16)], .055, 10, .045)
-        M.part('fore'+n, (s*.25,0,1.16), 'arm'+n); M.tube(s1, [(s*.25,0,1.17),(s*.25,.01,.92)], .046, 10, .035); M.box(s2, (s*.25,.0,.93), (.085,.095,.17), taper=(1.15,1.1), bevel=.015); M.ball('leather' if not armour else 'dark', (s*.25,.012,.875), .042, (.8,1,1.3), 10)
-        M.part('leg'+n, (s*.095,0,.95)); M.tube(s1, [(s*.095,0,.96),(s*.10,.01,.52)], .082, 12, .06)
-        M.part('shin'+n, (s*.10,.01,.52), 'leg'+n); M.tube(s1, [(s*.10,.01,.53),(s*.10,-.01,.12)], .06, 12, .045); M.box(s2, (s*.10,.045,.40), (.09,.05,.16), bevel=.015); M.box('leather' if not armour else 'dark', (s*.10,.04,0), (.10,.27,.12), taper=(.9,.6), shift=(0,-.05), bevel=.025)
+        M.part('arm'+n, (s*.225,0,1.44), 'torso'); M.ball(s2 if armour else s1, (s*.235,0,1.43), .085 if armour else .068, seg=12); M.tube(s1, [(s*.235,0,1.43),(s*.246,0,1.23),(s*.25,0,1.16)], .055, 10, .045)
+        M.part('fore'+n, (s*.25,0,1.16), 'arm'+n); M.tube(s1, [(s*.25,0,1.16),(s*.25,.003,1.09),(s*.25,.01,.92)], .046, 10, .035); M.box(s2, (s*.25,.0,.93), (.085,.095,.17), taper=(1.15,1.1), bevel=.015); M.ball('leather' if not armour else 'dark', (s*.25,.012,.875), .042, (.8,1,1.3), 10)
+        M.part('leg'+n, (s*.095,0,.95)); M.tube(s1, [(s*.095,0,.97),(s*.096,.001,.88),(s*.099,.008,.60),(s*.10,.01,.52)], .082, 12, .06)
+        M.part('shin'+n, (s*.10,.01,.52), 'leg'+n); M.tube(s1, [(s*.10,.01,.52),(s*.10,.006,.44),(s*.10,-.008,.17),(s*.10,-.01,.10)], .06, 12, .045); M.box(s2, (s*.10,.045,.40), (.09,.05,.16), bevel=.015); M.part('foot'+n, (s*.10,-.01,.10), 'shin'+n); M.ball('leather' if not armour else 'dark', (s*.10,-.01,.10), .056, seg=12); M.box('leather' if not armour else 'dark', (s*.10,.04,0), (.10,.27,.12), taper=(.9,.6), shift=(0,-.05), bevel=.025)
 @model
 def worker(M): body(M, False, True, 'gold'); held(M, 'w1', blade); held(M, 'w2', sifter)
 @model

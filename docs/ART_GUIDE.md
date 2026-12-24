@@ -23,6 +23,18 @@ python tools/blender/models.py worm_head worm_seg
 
 Needs `pip install bpy numpy`.
 
+## Movement
+
+People have no recorded clips. `native/src/figures.rs` works out every pose from what the body is doing.
+
+- **Feet first.** A foot stays where it was put down until its next step, legs are solved to reach it. Stride, rhythm and time in the air follow the speed. Standing people step when they turn or change stance. Never move a planted foot.
+- **Two halves.** `walk` owns hips and legs, `upper` owns torso, arms and weapon. So every action works while walking, sideways and backwards. Only the actions in `whole` move all of the body.
+- **Eyes lead.** `look` turns head and torso first, `yaw` turns the body.
+- **Every change blends.** `Blend` keeps the motion of the old action and fades it. `quick` sets how fast: short for a cut, long for kneeling.
+- **Prints, dust and sound** come from `landed`, the moment a foot comes down.
+
+A new action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures` checks sliding, jumps and sinking.
+
 ## Interface
 
 Apple's clarity with the film's restraint. Frosted dark glass, generous space, one accent colour, short soft motion. Titles are thin, wide and in capitals. Body text is Inter. Gauges are rings, like eclipses. Sounds are small wooden ticks, never beeps. Use `UI.Glass`, `UI.title`, `UI.button`, `UI.Ring`.

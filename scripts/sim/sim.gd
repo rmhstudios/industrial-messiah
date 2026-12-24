@@ -9,6 +9,7 @@ class P:
 	var hp := 100.0; var pack := {}; var mine := false; var macc := 0.0; var run := false; var sneak := false
 	var block := false; var block_t := 0.0; var dodge := 0.0; var shield := false; var shield_hp := 0.0; var hurt_t := 0.0
 	var vehicle := 0; var worm := 0; var dead := 0.0; var deaths := 0; var parries := 0; var cd := 0.0; var moving := false; var water := 100.0
+	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var look := 0.0   ## requests handled, time of the last position, what they steer
 	func p2() -> Vector2: return Vector2(pos.x, pos.z)
 	func load() -> int:
 		var n := 0
@@ -20,6 +21,9 @@ class Ent:
 	var state := ""; var t := 0.0; var cd := 0.0; var driver := 0; var auto := false; var hopper := 0.0; var dig := false
 	var target := Vector2.ZERO; var tid := 0; var lift := 0.0; var pad := 0; var house := -1; var home := 0; var rogue := false; var kills := 0; var hit := false; var dist := 0.0
 
+## A co-op game: each player's machine decides what they hit, what hits them and where their vehicle or worm goes, so
+## nothing they do waits for the line. Off in tests and for scripted scenes, where the sim judges by itself.
+var trust := false
 var emit: Callable = func(_m, _d, _p = 0): pass
 var terrain: Terrain
 var spice: SpiceField
@@ -57,6 +61,8 @@ func sunlight() -> float: return clampf(sin((clock - 0.25) * TAU) * 1.6, 0.0, 1.
 func toast(text: String, kind := "info", peer := 0) -> void: emit.call("toast", [text, kind], peer)
 func ach(id: String, peer := 0) -> void: emit.call("ach", id, peer)
 func fx(name: String, p: Vector3, extra = 0) -> void: emit.call("fx", [name, p, extra], 0)
+## The same, but not for the player who has shown it already.
+func fx_others(name: String, p: Vector3, extra, peer: int) -> void: emit.call("fx", [name, p, extra], -peer if trust else 0)
 
 # ---------------------------------------------------------------- economy
 func deposit(item: String, n: int) -> int:
@@ -137,14 +143,14 @@ func slow_state() -> Dictionary:
 	var pr := {}
 	for k in glut: pr[k] = snappedf(price(k), 0.001)
 	var ps := []
-	for p: P in players.values(): ps.append([p.peer, p.name, p.hp, p.pack, p.dead, p.shield_hp, p.water])
+	for p: P in players.values(): ps.append([p.peer, p.name, p.hp, p.pack, p.dead, p.shield_hp, p.water, p.seq])
 	return {storage = storage, credits = credits, techs = techs.keys(), level = level, claims = claims, price = pr, gen = fac.gen, draw = fac.draw, sat = fac.sat, clock = clock, storm = storm,
-		threat = threat, raid = raid, raid_t = raid_t, contracts = contracts, rep = rep, ext = spice.extracted, reserve = spice.reserve, left = spice.erg_left, time = time, cap = _cap, pil = _pil, made = fac.made,
+		threat = threat, raid = raid, raid_t = raid_t, contracts = contracts, rep = rep, raids_won = raids_won, ext = spice.extracted, reserve = spice.reserve, left = spice.erg_left, time = time, cap = _cap, pil = _pil, made = fac.made,
 		players = ps, stat = stats, won = raids_won, done = finished}
 
 func request(peer: int, act: String, a: Array) -> void:
 	var p: P = players.get(peer); if not p: return
-	if p.dead > 0.0 and act != "chat": return
+	p.seq += 1; if p.dead > 0.0 and act in ["attack", "took", "enter", "mount", "deposit", "withdraw", "launch"]: return
 	match act:
 		"build": _build(p, a[0], a[1], a[2])
 		"line": for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true): break
@@ -158,11 +164,11 @@ func request(peer: int, act: String, a: Array) -> void:
 			var b: Factory.B = fac.all.get(a[0])
 			if b and Data.RECIPES.has(a[1]) and Data.RECIPES[a[1]].machine == b.type and has_tech(Data.RECIPES[a[1]]):
 				for k in b.inv: deposit(k, b.inv[k])
-				fac.set_recipe(b, a[1]); _upd(b)
+				fac.set_recipe(b, a[1]); _upd(b, p)
 		"filter":
-			var b: Factory.B = fac.all.get(a[0]); if b and Data.ITEMS.has(a[1]) and b.kind in ["sorter", "port"]: fac.set_filter(b, a[1]); _upd(b)
+			var b: Factory.B = fac.all.get(a[0]); if b and Data.ITEMS.has(a[1]) and b.kind in ["sorter", "port"]: fac.set_filter(b, a[1]); _upd(b, p)
 		"rotate":
-			var b: Factory.B = fac.all.get(a[0]); if b and b.kind != "hub": fac.set_rot(b, (b.rot + 1) % 4); _upd(b)
+			var b: Factory.B = fac.all.get(a[0]); if b and b.kind != "hub": fac.set_rot(b, (b.rot + 1) % 4); _upd(b, p)
 		"research": _research(p, a[0])
 		"charter":
 			var e: int = a[0]
@@ -191,26 +197,31 @@ func request(peer: int, act: String, a: Array) -> void:
 				pay({motor = 6, frame = 2}, 4000.0 * cost_mul()); var e := spawn("thopter", Vector2(18, -18) + Vector2(count_ents("thopter") * 7.0, 0)); e.maxhp = 200; e.hp = 200; toast("Ornithopter ready on the apron", "good")
 		"enter":
 			var e: Ent = ents.get(a[0])
-			if e and e.kind in ["harvester", "thopter"] and e.driver == 0 and p.vehicle == 0 and e.pos.distance_to(p.p2()) < 11.0:
-				e.driver = peer; e.auto = false; p.vehicle = e.id; emit.call("drive", [e.id, e.pos, e.yaw], peer)
+			if e and e.kind in ["harvester", "thopter"] and e.driver == 0 and p.vehicle == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0):
+				e.driver = peer; e.auto = false; p.vehicle = e.id; emit.call("drive", [e.id, e.pos, e.yaw, e.id], peer)
 				if e.kind == "harvester": ach("first_harvester", peer); stats.drove = 1; _obj("harvester", 1)
 				else: ach("thopter", peer)
-		"exit": _exit(p)
+			else: emit.call("drive", [0, Vector2.ZERO, 0.0, a[0]], peer)
+		"exit":
+			var e: Ent = ents.get(p.vehicle); if trust and e and e.driver == peer and e.lift <= 0.0 and a.size() > 2: e.pos = (a[0] as Vector2).limit_length(1300.0); e.y = a[1]; e.yaw = a[2]
+			_exit(p)
 		"auto":
 			var e: Ent = ents.get(a[0])
 			if e and e.kind == "harvester" and techs.has("autopilot"):
 				if e.driver == peer: _exit(p)
 				e.auto = not e.auto; e.state = "seek"; e.dig = false
 				if e.auto: ach("autopilot"); stats.autos = 1; _obj("auto", 1)
-		"attack": _player_attack(p, a[0], a[1])
+		"attack": _player_attack(p, a[0], a[1], a[2] if a.size() > 2 else [])
+		"took": take_hit(p, clampf(a[0], 0.0, 400.0), a[1], a[2], a[3])
 		"mount":
 			for e: Ent in ents.values():
-				if e.kind == "worm" and e.state in ["circle", "ride"] and techs.has("hooks") and e.driver == 0 and e.pos.distance_to(p.p2()) < 24.0:
-					e.driver = peer; e.state = "ride"; e.t = 0.0; p.worm = e.id; p.vehicle = 0; emit.call("ride", e.id, peer); ach("worm_ride", peer); break
+				if e.kind == "worm" and e.state in ["circle", "ride"] and techs.has("hooks") and e.driver == 0 and e.pos.distance_to(p.p2()) < (60.0 if trust else 24.0) and (a.is_empty() or a[0] == e.id):
+					e.driver = peer; e.state = "ride"; e.t = 0.0; p.worm = e.id; p.vehicle = 0; emit.call("ride", [e.id, e.id], peer); ach("worm_ride", peer); break
+			if p.worm == 0 and a.size() > 0: emit.call("ride", [0, a[0]], peer)
 		"dismount": _dismount(p)
 		"thump":
 			var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "thumper": b.timer = 180.0; toast("Thumper wound", "info", peer)
-		"launch": fx("launch", p.pos); ach("catapult", peer)
+		"launch": fx_others("launch", p.pos, 0, peer); ach("catapult", peer)
 		"landed": if a[0] > 150.0: ach("catapult_far", peer)
 		"accept": if a[0] < contracts.size() and not contracts[a[0]].on: contracts[a[0]].on = true; contracts[a[0]].left = 1200.0
 		"deliver": _deliver(p, a[0])
@@ -223,7 +234,7 @@ func request(peer: int, act: String, a: Array) -> void:
 		"finale": pass
 
 func gift_cost() -> float: return snappedf(200.0 * pow(2.1, minf(level, 12)) * cost_mul(), 10.0)
-func _upd(b: Factory.B) -> void: emit.call("bupd", [b.id, b.rot, b.hp, b.recipe, b.filter], 0)
+func _upd(b: Factory.B, by: P = null) -> void: emit.call("bupd", [b.id, b.rot, b.hp, b.recipe, b.filter, by.peer if by else 0, by.seq if by else 0], 0)
 
 func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false) -> bool:
 	if not Data.BUILDINGS.has(type) or type == "hub": return false
@@ -285,46 +296,52 @@ func spawn(kind: String, pos: Vector2, sub := "") -> Ent:
 func _exit(p: P) -> void:
 	_dismount(p); var e: Ent = ents.get(p.vehicle)
 	if e: e.driver = 0; e.dig = false; if e.kind == "harvester": e.state = "idle"
-	if p.vehicle: p.vehicle = 0; emit.call("drive", [0, Vector2.ZERO, 0.0], p.peer)
+	if p.vehicle: var id := p.vehicle; p.vehicle = 0; emit.call("drive", [0, Vector2.ZERO, 0.0, id], p.peer)
 func _dismount(p: P) -> void:
 	var w: Ent = ents.get(p.worm); if w: w.driver = 0; w.state = "leave"; w.t = 0.0
-	if p.worm: p.worm = 0; emit.call("ride", 0, p.peer)
+	if p.worm: var id := p.worm; p.worm = 0; emit.call("ride", [0, id], p.peer)
 
-func hurt_player(p: P, n: float, from: Vector2, melee := true) -> void:
-	if p.dead > 0.0 or p.dodge > 0.0: return
-	if p.block and absf(angle_difference(p.yaw, atan2(-(from.x - p.pos.x), -(from.y - p.pos.z)))) < 1.3:
-		if p.block_t < 0.28:
+## Something swings at a player. Their own machine judges whether they dodged or blocked in time, by what they saw.
+func hurt_player(p: P, n: float, from: Vector2, melee := true, by := 0, reach := 0.0) -> void:
+	if p.dead > 0.0: return
+	if trust: emit.call("strike", [n, from, melee, by, reach], p.peer); return
+	if p.dodge > 0.0: return
+	var up := p.block and absf(angle_difference(p.yaw, atan2(-(from.x - p.pos.x), -(from.y - p.pos.z)))) < 1.3
+	take_hit(p, n, from, melee, "" if not up else ("parry" if p.block_t < 0.28 else "block"))
+func take_hit(p: P, n: float, from: Vector2, melee: bool, how: String) -> void:
+	if how != "":
+		if how == "parry":
 			p.parries += 1; ach("parry", p.peer); if p.parries >= 10: ach("parry_10", p.peer)
-			fx("parry", p.pos)
+			fx_others("parry", p.pos, 0, p.peer)
 			for e: Ent in ents.values(): if e.kind == "enemy" and e.pos.distance_to(from) < 1.0: e.cd = 2.5; e.state = "stagger"; e.t = 0.0
 			return
-		n *= 0.25; fx("block", p.pos)
+		n *= 0.25; fx_others("block", p.pos, 0, p.peer)
 	if p.shield and p.shield_hp > 0.0 and (not melee or n < 25.0):
-		var s := minf(p.shield_hp, n); p.shield_hp -= s; n -= s; fx("shield", p.pos)
+		var s := minf(p.shield_hp, n); p.shield_hp -= s; n -= s; fx_others("shield", p.pos, 0, p.peer)
 	if n <= 0.0: return
-	p.hp -= n; p.hurt_t = 6.0; p.parries = 0; emit.call("hurt", [n, from], p.peer)
+	p.hp -= n; p.hurt_t = 6.0; p.parries = 0; if not trust: emit.call("hurt", [n, from], p.peer)
 	if p.hp <= 0.0: kill_player(p)
 func kill_player(p: P) -> void:
 	_exit(p); p.hp = 0.0; p.dead = 8.0; p.deaths += 1; p.pack = {}; toast(p.name + " fell. The clinic will send them back.", "bad"); emit.call("died", p.deaths, p.peer)
 	if p.deaths >= 10: ach("egg_ghola", p.peer)
 
 func sword() -> float: return 2.0 if techs.has("blade3") else (1.5 if techs.has("blade2") else 1.0)
-func _player_attack(p: P, heavy: bool, yaw: float) -> void:
-	if p.cd > 0.0 or p.vehicle: return
+func _player_attack(p: P, heavy: bool, yaw: float, hits: Array) -> void:
+	if p.vehicle or (p.cd > 0.0 and not trust): return
 	p.cd = 0.62 if heavy else 0.26
 	var o := p.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * sword(); var any := false
 	for e: Ent in ents.values():
 		if e.kind == "enemy":
 			var d := e.pos - o
-			if d.length() < (3.6 if heavy else 3.2) and (d.length() < 1.0 or f.dot(d.normalized()) > 0.35):
+			if (d.length() < 14.0 and hits.has(e.id)) if trust else (d.length() < (3.6 if heavy else 3.2) and (d.length() < 1.0 or f.dot(d.normalized()) > 0.35)):
 				any = true
-				if Data.ENEMIES[e.sub].shield and not heavy: fx("shield", terrain.at(e.pos) + Vector3.UP * 1.2); continue
+				if Data.ENEMIES[e.sub].shield and not heavy: fx_others("shield", terrain.at(e.pos) + Vector3.UP * 1.2, 0, p.peer); continue
 				if Data.ENEMIES[e.sub].shield: ach("slow_blade", p.peer)
 				hurt_enemy(e, dmg, p.peer); if heavy: e.state = "stagger"; e.t = 0.0; e.cd = maxf(e.cd, 0.9)
-		elif e.kind == "worm" and e.state in ["circle", "emerge"] and e.pos.distance_to(o) < 13.0: any = true; hurt_worm(e, dmg * 0.8)
+		elif e.kind == "worm" and e.state in ["circle", "emerge"] and (e.pos.distance_to(o) < 30.0 and hits.has(e.id) if trust else e.pos.distance_to(o) < 13.0): any = true; hurt_worm(e, dmg * 0.8)
 	fx("swing_hit" if any else "swing", p.pos + Vector3.UP * 1.3, p.peer)
 func hurt_enemy(e: Ent, n: float, peer := 0) -> void:
-	e.hp -= n; e.hit = true; fx("hit", terrain.at(e.pos) + Vector3.UP * 1.2, e.id)
+	e.hp -= n; e.hit = true; fx_others("hit", terrain.at(e.pos) + Vector3.UP * 1.2, e.id, peer)
 	if e.hp <= 0.0:
 		ents.erase(e.id); fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); stats.kills = stats.get("kills", 0) + 1; credits += (4.0 + level * level * 3.0) * Data.ENEMIES[e.sub].cost
 		if peer: ach("first_kill", peer); if e.sub == "champion": ach("champion")
@@ -481,21 +498,26 @@ func _worm(e: Ent, dt: float) -> void:
 			e.yaw += dt * 0.32; var np := e.pos + f * 9.0 * dt
 			if terrain.is_rock(np.x, np.y): e.yaw += dt * 2.0
 			else: e.pos = np
-			for p: P in players.values(): if p.vehicle == 0 and p.p2().distance_to(e.pos) < 5.0 and not techs.has("hooks"): hurt_player(p, 30.0 * dt, e.pos)
+			for p: P in players.values(): if p.vehicle == 0 and p.p2().distance_to(e.pos) < 5.0 and not techs.has("hooks") and int(e.t * 2.0) != int((e.t - dt) * 2.0): hurt_player(p, 15.0, e.pos)
 			if e.t > 32.0: e.state = "leave"; e.t = 0.0
 		"ride":
 			var r: P = players.get(e.driver)
 			if not r: e.state = "leave"; e.t = 0.0; return
+			if trust:   # steered by the rider's machine, see Net._apply_state
+				if e.pos.length() < Data.PLATEAU_R + 4.0: _dismount(r); return
+				_trample(e, dt); return
 			e.yaw = rotate_toward(e.yaw, r.yaw, dt * 0.9); var np := e.pos + f * 21.0 * dt; e.dist += 21.0 * dt
 			if terrain.is_rock(np.x, np.y) or absf(np.x) > 925.0 or absf(np.y) > 925.0:
 				e.yaw += dt * 2.0
 				if np.length() < Data.PLATEAU_R + 6.0: _dismount(r)
 			else: e.pos = np
-			if e.dist > 2000.0: ach("worm_ride_far", e.driver)
-			for o: Ent in ents.values(): if o.kind == "enemy" and o.pos.distance_to(e.pos) < 9.0: hurt_enemy(o, 400.0 * dt, e.driver)
-			if e.t > 150.0: _dismount(r)
+			_trample(e, dt)
 		"leave": e.pos += f * 12.0 * dt; if e.t > 7.0: ents.erase(e.id)
 
+func _trample(e: Ent, dt: float) -> void:
+	if e.dist > 2000.0: ach("worm_ride_far", e.driver)
+	for o: Ent in ents.values(): if o.kind == "enemy" and o.pos.distance_to(e.pos) < 9.0: hurt_enemy(o, 400.0 * dt); if o.hp <= 0.0: ach("first_kill", e.driver)
+	var r: P = players.get(e.driver); if e.t > 150.0 and r: _dismount(r)
 func _rogue_target(e: Ent) -> Factory.B:
 	var cur: Factory.B = fac.all.get(e.tid); if cur: return cur
 	var best: Factory.B = null; var bd := 1e18
@@ -518,7 +540,7 @@ func _bite(e: Ent) -> void:
 				var d: P = players.get(o.driver); if d: _exit(d); hurt_player(d, 60.0, e.pos)
 				ents.erase(o.id); toast("A harvester was swallowed whole", "bad"); ach("eaten"); fx("eaten", terrain.at(o.pos))
 		elif o.kind in ["enemy", "guard"]: hurt_enemy(o, 500.0) if o.kind == "enemy" else ents.erase(o.id)
-	for p: P in players.values(): if p.vehicle == 0 and p.worm == 0 and p.p2().distance_to(e.pos) < 10.0: hurt_player(p, 85.0, e.pos)
+	for p: P in players.values(): if p.vehicle == 0 and p.worm == 0 and p.p2().distance_to(e.pos) < 10.0: hurt_player(p, 85.0, e.pos, true, e.id, 12.0)
 	for b: Factory.B in fac.all.values(): if b.kind != "hub" and b.center().distance_to(e.pos) < 7.0 + b.size: hurt_building(b, 420.0 if b.kind != "thumper" else 999.0); if e.rogue: e.kills += 1
 
 # ---------------------------------------------------------------- raids
@@ -606,7 +628,7 @@ func _enemy_strike(e: Ent, d: Dictionary) -> void:
 		var f := Vector2(-sin(e.yaw), -cos(e.yaw))
 		for p: P in players.values():
 			var q := p.p2() - e.pos
-			if p.dead <= 0.0 and q.length() < d.range + 0.6 and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0); done = true; break
+			if p.dead <= 0.0 and q.length() < d.range + 0.6 and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
 		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6: g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
 	else:
 		var b: Factory.B = fac.all.get(e.tid)
@@ -707,17 +729,20 @@ func ent_snapshot() -> Array:
 	return r
 func player_snapshot() -> Array:
 	var r := []
-	for p: P in players.values(): r.append([p.peer, p.pos, snappedf(p.yaw, 0.01), snappedf(p.pitch, 0.01), p.anim, p.vehicle, p.worm, p.dead > 0.0, p.shield and p.shield_hp > 0.0])
+	for p: P in players.values(): r.append([p.peer, p.pos, snappedf(p.yaw, 0.01), snappedf(p.pitch, 0.01), p.anim, p.vehicle, p.worm, p.dead > 0.0, p.shield and p.shield_hp > 0.0, p.stamp, p.steer, p.steer_yaw, p.look])
 	return r
+## What a player sees of themselves. seq tells their machine which of its own guesses are now included.
+func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), roundf(p.water), p.seq] if p else []
 func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
 const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "level", "claims", "glut", "time", "clock", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "raids_won", "contracts", "contract_t", "rep", "stats", "objective", "obj_n", "finished", "next_ent"]
 func to_save() -> Dictionary:
-	var d := {format = 1, buildings = fac.save(), made = fac.made, amt = spice.nat.amounts(), extracted = spice.extracted, harvesters = []}
+	var d := {format = 2, buildings = fac.save(), made = fac.made, amt = spice.nat.amounts(), extracted = spice.extracted, harvesters = []}
 	for k in SAVE_KEYS: d[k] = get(k)
 	for e: Ent in ents.values(): if e.kind in ["harvester", "thopter"]: d.harvesters.append([e.id, e.kind, e.pos, e.yaw, e.hp, e.maxhp, e.hopper, e.auto])
 	return d
 static func from_save(d: Dictionary) -> Sim:
+	if d.format < 2 and d.crew > 0: d.crew += 1   # 0.1.0 had two sizes of group, now kept behind the new one
 	var s := Sim.new(d.seed, d.crew, d.planet)
 	for b in s.fac.all.values(): s.fac.remove(b)
 	for k in SAVE_KEYS: if d.has(k): s.set(k, d[k])

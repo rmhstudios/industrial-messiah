@@ -1,10 +1,13 @@
 struct P { vec3 n; float t; uint m; };
 struct M { float r, g, b, rough, er, eg, eb, metal; uint vs, is, kind, pad; };
 layout(set = 0, binding = 15, std430) readonly buffer Cfg {
-	mat4 cam; mat4 prev_view; vec4 proj; vec4 size; vec4 sun; vec4 sun_col; vec4 zenith; vec4 horizon; vec4 fog; vec4 opt;   // proj: x.x y.y near far; size: w h 1/w 1/h; opt: level frame reset history
+	mat4 cam; mat4 prev_view; vec4 proj; vec4 size; vec4 sun; vec4 sun_col; vec4 zenith; vec4 horizon; vec4 fog; vec4 opt;   // proj: x.x y.y near far; size: w h 1/w 1/h; sun_col.w: 1 = trace every other pixel; opt: level frame reset history
 } C;
 float lin(float d) { return C.proj.z * C.proj.w / (C.proj.z + d * (C.proj.w - C.proj.z)); }
 vec3 world(vec2 uv, float z) { vec2 q = vec2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0); return (C.cam * vec4(q.x / C.proj.x * z, q.y / C.proj.y * z, -z, 1.0)).xyz; }
 vec3 sky(vec3 d) { return mix(C.horizon.rgb, C.zenith.rgb, smoothstep(0.0, 0.75, d.y)); }
 vec3 amb(vec3 n) { return mix(C.horizon.rgb, C.zenith.rgb, n.y > 0.0 ? mix(0.23, 0.83, n.y) : 0.23 * (1.0 + n.y)); }
 float fogf(float dist) { return 1.0 - exp(-dist * C.fog.w); }
+// Guide texture: depth and normal of a pixel in one read. x: depth in metres, y: normal as an octahedron.
+uvec2 guide(float z, vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); vec2 o = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0); return uvec2(floatBitsToUint(z), packSnorm2x16(o)); }
+vec3 guide_n(uint v) { vec2 o = unpackSnorm2x16(v); vec3 n = vec3(o, 1.0 - abs(o.x) - abs(o.y)); float t = max(-n.z, 0.0); n.x += n.x >= 0.0 ? -t : t; n.y += n.y >= 0.0 ? -t : t; return normalize(n); }

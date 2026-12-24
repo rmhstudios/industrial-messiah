@@ -20,6 +20,23 @@ pub struct NativeTerrain {
 
 fn dist(ax: f32, ay: f32, b: (f32, f32)) -> f32 { ((ax - b.0).powi(2) + (ay - b.1).powi(2)).sqrt() }
 
+type Chunk = (Vec<Vector3>, Vec<Vector3>, Vec<Color>);
+fn chunk(h: &[f32], rock: &[u8], gx: i64, gz: i64, cells: i64, stride: i64) -> Chunk {
+    let n = (cells + 3) as usize; let lim = N as i64 - 1;
+    let mut v = Vec::with_capacity(n * n); let mut no = Vec::with_capacity(n * n); let mut co = Vec::with_capacity(n * n);
+    let at = |i: i64, j: i64| h[(j.clamp(0, lim) * N as i64 + i.clamp(0, lim)) as usize];
+    for j in 0..n as i64 { for i in 0..n as i64 {
+        let (ci, cj) = ((i - 1).clamp(0, cells), (j - 1).clamp(0, cells)); let (g, k) = (gx + ci * stride, gz + cj * stride);
+        let skirt = i == 0 || j == 0 || i == n as i64 - 1 || j == n as i64 - 1;
+        v.push(Vector3::new((ci * stride) as f32 * STEP, at(g, k) - if skirt { 1.5 * stride as f32 } else { 0.0 }, (cj * stride) as f32 * STEP));
+        no.push(Vector3::new(at(g - 1, k) - at(g + 1, k), 2.0 * STEP, at(g, k - 1) - at(g, k + 1)).normalized());
+        // concavity: hollows hold shadow and dust, crests catch light
+        let l = 4; let cav = (at(g - l, k) + at(g + l, k) + at(g, k - l) + at(g, k + l)) * 0.25 - at(g, k);
+        co.push(Color::from_rgba(rock[(k.clamp(0, lim) * N as i64 + g.clamp(0, lim)) as usize] as f32 / 255.0, (0.5 + cav * 0.16).clamp(0.0, 1.0), 0.0, 1.0));
+    } }
+    (v, no, co)
+}
+
 #[godot_api]
 impl NativeTerrain {
     /// ergs: flat [x, z, radius, outpost_x, outpost_z] per erg. The first erg has no outpost.
@@ -144,26 +161,20 @@ impl NativeTerrain {
         for j in 0..n { for i in 0..n { v.push(self.h[((gz + j).clamp(0, lim) * N as i64 + (gx + i).clamp(0, lim)) as usize]); } }
         PackedFloat32Array::from(v)
     }
-    /// Mesh arrays for one square chunk: `cells` quads per side, `stride` heightmap samples per quad, plus a skirt that hides LOD seams.
+    /// Mesh arrays for square chunks at the corners `at` (x, z, x, z, ...), worked out on all cores: `cells` quads per side,
+    /// `stride` heightmap samples per quad, plus a skirt that hides seams between detail levels.
     #[func]
-    fn chunk(&self, gx: i64, gz: i64, cells: i64, stride: i64) -> VarArray {
-        let n = (cells + 3) as usize; let lim = N as i64 - 1;
-        let mut v = Vec::with_capacity(n * n); let mut no = Vec::with_capacity(n * n); let mut co = Vec::with_capacity(n * n);
-        let at = |i: i64, j: i64| self.h[(j.clamp(0, lim) * N as i64 + i.clamp(0, lim)) as usize];
-        for j in 0..n as i64 { for i in 0..n as i64 {
-            let (ci, cj) = ((i - 1).clamp(0, cells), (j - 1).clamp(0, cells)); let (g, k) = (gx + ci * stride, gz + cj * stride);
-            let skirt = i == 0 || j == 0 || i == n as i64 - 1 || j == n as i64 - 1;
-            v.push(Vector3::new((ci * stride) as f32 * STEP, at(g, k) - if skirt { 1.5 * stride as f32 } else { 0.0 }, (cj * stride) as f32 * STEP));
-            no.push(Vector3::new(at(g - 1, k) - at(g + 1, k), 2.0 * STEP, at(g, k - 1) - at(g, k + 1)).normalized());
-            // concavity: hollows hold shadow and dust, crests catch light
-            let l = 4; let cav = (at(g - l, k) + at(g + l, k) + at(g, k - l) + at(g, k + l)) * 0.25 - at(g, k);
-            co.push(Color::from_rgba(self.rock[(k.clamp(0, lim) * N as i64 + g.clamp(0, lim)) as usize] as f32 / 255.0, (0.5 + cav * 0.16).clamp(0.0, 1.0), 0.0, 1.0));
-        } }
-        let mut ix = Vec::with_capacity((n - 1) * (n - 1) * 6);
+    fn chunks(&self, at: PackedInt32Array, cells: i64, stride: i64) -> VarArray {
+        let (h, rock) = (&self.h, &self.rock);
+        let made: Vec<Chunk> = at.as_slice().par_chunks(2).map(|c| chunk(h, rock, c[0] as i64, c[1] as i64, cells, stride)).collect();
+        let n = (cells + 3) as usize; let mut ix = Vec::with_capacity((n - 1) * (n - 1) * 6);
         for j in 0..n - 1 { for i in 0..n - 1 { let a = (j * n + i) as i32; let b = a + n as i32; ix.extend([a, a + 1, b, a + 1, b + 1, b]); } }
-        let mut r = VarArray::new(); r.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
-        r.set(ArrayType::VERTEX.ord() as usize, &PackedVector3Array::from(v).to_variant()); r.set(ArrayType::NORMAL.ord() as usize, &PackedVector3Array::from(no).to_variant());
-        r.set(ArrayType::COLOR.ord() as usize, &PackedColorArray::from(co).to_variant()); r.set(ArrayType::INDEX.ord() as usize, &PackedInt32Array::from(ix).to_variant()); r
+        let ix = PackedInt32Array::from(ix).to_variant();
+        made.into_iter().map(|(v, no, co)| {
+            let mut r = VarArray::new(); r.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
+            r.set(ArrayType::VERTEX.ord() as usize, &PackedVector3Array::from(v).to_variant()); r.set(ArrayType::NORMAL.ord() as usize, &PackedVector3Array::from(no).to_variant());
+            r.set(ArrayType::COLOR.ord() as usize, &PackedColorArray::from(co).to_variant()); r.set(ArrayType::INDEX.ord() as usize, &ix); r.to_variant()
+        }).collect()
     }
     /// First point where a ray meets the ground, or an all-INF vector.
     #[func]

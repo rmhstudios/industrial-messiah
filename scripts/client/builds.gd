@@ -6,8 +6,8 @@ extends Node3D
 const CELL := 32
 const SMALL := ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "wall", "port"]
 var fac: Factory; var t: Terrain
-var cells := {}            ## "x,y,type" -> {ids: [], nodes: [], cap}
-var dirty := {}; var active := {}; var belt_view := NativeBeltView.new(); var item_nodes: Array = []; var item_rids: Array[RID] = []; var _ver := -1
+var cells := {}            ## "x,y,type" -> {ids, xf, nodes, parts, cap, ver}: ver counts changes, for the ray tracer
+var changes := 0; var dirty := {}; var active := {}; var belt_view := NativeBeltView.new(); var item_nodes: Array = []; var item_rids: Array[RID] = []
 const ITEM_CAP := 6000
 const SHAPES := {raw_spice = 1, ore_fe = 1, ore_cu = 1, sand = 1, residue = 1, feed = 1, plate = 2, steel = 2, wire = 2, refined = 2, glass = 2, canned = 3, fuel = 3, water = 3, bile = 3, essence = 3, elixir = 3}
 
@@ -18,7 +18,7 @@ func setup(f: Factory, terrain: Terrain) -> void:
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.68; m.metallic = 0.15; m.albedo_texture = null; m.normal_enabled = false
 	for n in ["item", "pile", "ingot", "can"]:
 		var mesh: Mesh = Mats.model(n)[0].mesh.duplicate(); for i in mesh.get_surface_count(): mesh.surface_set_material(i, m)
-		var mi := Mats.multi(mesh, ITEM_CAP, false, true); mi.custom_aabb = AABB(Vector3(-1100, -50, -1100), Vector3(2200, 300, 2200)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); item_nodes.append(mi); item_rids.append(mi.multimesh.get_rid())
+		var mi := Mats.multi(mesh, 256, false, true); mi.custom_aabb = AABB(Vector3(-1100, -50, -1100), Vector3(2200, 300, 2200)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); item_nodes.append(mi); item_rids.append(mi.multimesh.get_rid())
 	for b in fac.all.values(): touch(b)
 	Settings.changed.connect(_opts); flush()
 func _opts() -> void:
@@ -50,36 +50,42 @@ func transform_of(b: Factory.B) -> Transform3D:
 		return Transform3D(Basis(Vector3(-d.z, 0, d.x), Vector3.UP, Vector3(-d.x, (hb - hf) * 0.5, -d.z)), Vector3(c.x, (hf + hb) * 0.5, c.y))
 	return Transform3D(Basis(Vector3.UP, yaw(b.rot)), Vector3(c.x, base_y(b.type, b.pos), c.y))
 
+## Every change touches one instance. A cell is rewritten only when it runs out of room.
 func _key(b: Factory.B) -> String: return "%d,%d,%s" % [floori(b.pos.x / float(CELL)), floori(b.pos.y / float(CELL)), shape(b)]
 func touch(b: Factory.B) -> void:
-	var k := _key(b); if b.data.get("vk", "") != k:
-		if b.data.has("vk") and cells.has(b.data.vk): cells[b.data.vk].ids.erase(b.id); dirty[b.data.vk] = true
-		b.data.vk = k
-		if not cells.has(k): cells[k] = {ids = [], nodes = [], cap = 0, xf = []}
-		cells[k].ids.append(b.id)
-	dirty[k] = true
-func around(pos: Vector2i) -> void:
-	for d in Factory.DIRS: var o := fac.at(pos + d); if o and o.kind == "belt": touch(o)
-func added(b: Factory.B) -> void: touch(b); if Factory.beltlike(b): around(b.pos)
-func removed(b: Factory.B) -> void:
-	if b.data.has("vk"): cells[b.data.vk].ids.erase(b.id); dirty[b.data.vk] = true
-	if Factory.beltlike(b): around(b.pos)
+	var k := _key(b)
+	if b.data.get("vk", "") != k:
+		_leave(b); b.data.vk = k
+		if not cells.has(k): cells[k] = {ids = [], nodes = [], cap = 0, xf = [], ver = 0}
+		b.data.vi = cells[k].ids.size(); cells[k].ids.append(b.id); cells[k].xf.append(null)
+	var c: Dictionary = cells[k]; b.data.xf = transform_of(b); c.xf[b.data.vi] = b.data.xf; c.ver += 1; changes += 1
+	if c.ids.size() > c.cap: dirty[k] = true
+	else: _write(c, b.data.vi, true)
+	if Factory.beltlike(b): _place(b)
+func _leave(b: Factory.B) -> void:
+	if not b.data.has("vk"): return
+	var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var end: int = c.ids.size() - 1; b.data.erase("vk"); b.data.erase("vi"); c.ver += 1; changes += 1
+	if i != end: c.ids[i] = c.ids[end]; c.xf[i] = c.xf[end]; var o: Factory.B = fac.all.get(c.ids[i]); if o: o.data.vi = i   # the last one takes its place
+	c.ids.pop_back(); c.xf.pop_back(); if i != end and end <= c.cap: _write(c, i, false)
+	for n in c.nodes: n.multimesh.visible_instance_count = mini(end, c.cap)
+func _write(c: Dictionary, i: int, count: bool) -> void:
+	var on := Color(1.0 if active.has(c.ids[i]) else 0.0, 0, 0, 0)
+	for p in c.nodes.size(): var m: MultiMesh = c.nodes[p].multimesh; m.set_instance_transform(i, c.xf[i] * c.parts[p].xf); m.set_instance_custom_data(i, on); if count: m.visible_instance_count = mini(c.ids.size(), c.cap)
+## Belts next to a changed building may bend differently now. Call after the change.
+func around(pos: Vector2i, size := 1) -> void:
+	for i in size: for q in [Vector2i(i, -1), Vector2i(i, size), Vector2i(-1, i), Vector2i(size, i)]: var o := fac.at(pos + q); if o and o.kind == "belt": touch(o)
+func added(b: Factory.B) -> void: touch(b); around(b.pos, b.size)
+## Before the building leaves the factory. Call around() once it has.
+func removed(b: Factory.B) -> void: _leave(b); belt_view.forget(b.id)
 
 func flush() -> void:
 	for k in dirty:
-		var c: Dictionary = cells[k]; var type: String = String(k).get_slice(",", 2); var parts := Mats.model(type); var n: int = c.ids.size()
-		if n > c.cap or c.nodes.is_empty():
-			for q in c.nodes: q.queue_free()
-			c.nodes = []; c.cap = maxi(4, n * 2 if n > 4 else n)
-			for p in parts:
-				var mi := Mats.multi(p.mesh, c.cap); add_child(mi); c.nodes.append(mi)
-				if type in SMALL: mi.visibility_range_end = Settings.v.builds; mi.visibility_range_end_margin = 12.0
-		for pi in parts.size(): c.nodes[pi].multimesh.visible_instance_count = n
-		c.xf = []
-		for i in n:
-			var b: Factory.B = fac.all.get(c.ids[i]); if b == null: continue
-			var x := transform_of(b); c.xf.append(x); b.data.xf = x; b.data.vi = i
-			for pi in parts.size(): c.nodes[pi].multimesh.set_instance_transform(i, x * parts[pi].xf); c.nodes[pi].multimesh.set_instance_custom_data(i, Color(1.0 if active.has(b.id) else 0.0, 0, 0, 0))
+		var c: Dictionary = cells[k]; var type: String = String(k).get_slice(",", 2); c.parts = Mats.model(type); var n: int = c.ids.size(); for q in c.nodes: q.queue_free()
+		c.nodes = []; c.cap = maxi(4, n * 2 if n > 4 else n)
+		for p in c.parts:
+			var mi := Mats.multi(p.mesh, c.cap); add_child(mi); c.nodes.append(mi)
+			if type in SMALL: mi.visibility_range_end = Settings.v.builds; mi.visibility_range_end_margin = 12.0
+		for i in n: _write(c, i, i == n - 1)
 	dirty.clear()
 
 func set_active(ids: PackedInt32Array) -> void:
@@ -91,18 +97,14 @@ func _act(id: int, v: float) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null or not b.data.has("vi"): return
 	for n in cells[b.data.vk].nodes: if b.data.vi < n.multimesh.visible_instance_count: n.multimesh.set_instance_custom_data(b.data.vi, Color(v, 0, 0, 0))
 
-func _layout() -> void:
-	var ids := fac.nat.belt_ids(); var f := PackedFloat32Array(); f.resize(ids.size() * 11); var o := 0
-	for id in ids:
-		var b: Factory.B = fac.all[id]; var c := b.center(); var d := dirv(b.rot); var k := bend(b); var y := t.height(c.x, c.y); var a := -d
-		if k != 0: a = Vector3(-d.z, 0, d.x) * k
-		var ya := t.height(c.x + a.x, c.y + a.z); var yb := t.height(c.x + d.x, c.y + d.z); y = (ya + yb) * 0.5
-		for v in [c.x, y + 0.30, c.y, a.x, ya - y, a.z, d.x, yb - y, d.z, float(b.def.speed) * 10.0, 1.0 if b.kind == "tunnel" else 0.0]: f[o] = v; o += 1
-	belt_view.layout(f)
-
+## Tells the item view where this belt runs.
+func _place(b: Factory.B) -> void:
+	var c := b.center(); var d := dirv(b.rot); var k := bend(b); var a := -d; if k != 0: a = Vector3(-d.z, 0, d.x) * k
+	var ya := t.height(c.x + a.x, c.y + a.z); var yb := t.height(c.x + d.x, c.y + d.z); var y := (ya + yb) * 0.5
+	belt_view.place(b.id, PackedFloat32Array([c.x, y + 0.30, c.y, a.x, ya - y, a.z, d.x, yb - y, d.z, float(b.def.speed) * 10.0, 1.0 if b.kind == "tunnel" else 0.0]))
 func snapshot(bytes: PackedByteArray) -> void:
 	if fac.nat.belt_count() * 2 != bytes.size(): return
-	if _ver != fac.nat.version: _ver = fac.nat.version; _layout()
+	if belt_view.stale(): belt_view.order(fac.nat.belt_ids())
 	belt_view.snapshot(bytes)
 func update(dt: float, cam: Vector3) -> void:
 	if not dirty.is_empty(): flush()

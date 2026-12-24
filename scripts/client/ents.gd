@@ -1,28 +1,66 @@
 class_name EntView
 extends Node3D
-## Harvesters, ornithopters, worms, raiders, guards and other players, smoothed between 10 Hz snapshots.
+## Harvesters, ornithopters, worms, raiders, guards and other players. Track plays back what others move.
 
 const SEGS := 24; const WS := 1.75; const GAP := 3.3 * WS; const WR := 3.05 * WS
-var w; var _waves: Array[Vector4] = []; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var _worms := 0; var worm_xf: Array[Transform3D] = []; var stamp_t := 0.0; var corpses: Array = []; var local_vehicle := 0; var now := 0.0; var interval := 0.1; var _last := 0.0
+var w; var _waves: Array[Vector4] = []; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var _worms := 0; var worm_xf: Array[Transform3D] = []; var stamp_t := 0.0; var corpses: Array = []; var now := 0.0; var beat := Track.Beat.new(); var fallen := {}; var _stamp := -1.0; var _parts := 0; var _seen := {}   ## beat: the server's clock. fallen: enemies you cut down before the server said so
 
 func _ready() -> void:
 	worm_mm = Mats.multi(Mats.model("worm_seg")[0].mesh, SEGS * 8); worm_mm.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 300, 2400)); add_child(worm_mm)
 
-func snapshot(es: Array, ps: Array) -> void:
-	interval = lerpf(interval, clampf(now - _last, 0.05, 0.3), 0.2); _last = now; var seen := {}
+## Things the server moves, once per tick. A big raid comes in several parts.
+func snapshot(stamp: float, es: Array, part: int, parts: int) -> void:
+	beat.heard(stamp); var own: int = steered(); if stamp != _stamp: _stamp = stamp; _parts = 0; _seen = {}
+	_parts += 1
 	for a in es:
-		var id: int = a[0]; seen[id] = true; var e: Dictionary = view.get(id, {})
-		if e.is_empty(): e = _make(a); view[id] = e
-		e.pa = e.pos if e.has("pos") else Vector2(a[3], a[4]); e.pb = Vector2(a[3], a[4]); e.ya = e.get("yaw", a[5]); e.yb = a[5]; e.st = now; e.hp = a[8]; e.driver = a[9]; e.hopper = a[10]; e.x = a[11]; e.flag = a[12]; e.auto = a[14]
-		if e.state != a[6]: e.state = a[6]; e.t = a[7]
-	for id in view.keys(): if not seen.has(id): _drop(view[id]); view.erase(id)
-	seen = {}
+		var id: int = a[0]; _seen[id] = true; if fallen.has(id): continue
+		var e: Dictionary = view.get(id, {}); if e.is_empty(): e = _make(a); view[id] = e; e.track = Track.new(); e.track.seat(beat, _p3(a), a[5])
+		e.srv = Vector2(a[3], a[4]); e.srv_yaw = a[5]; e.hp = a[8]; e.driver = a[9]; e.hopper = a[10]; e.flag = a[12]; e.auto = a[14]; if id != own or e.kind == "harvester": e.x = a[11]
+		if e.state != a[6] and now > e.get("sure", 0.0): e.state = a[6]; e.t = a[7]
+		if id == own:
+			e.driver = w.my_id; if e.kind == "worm": e.state = "ride"
+		elif e.get("hold", 0.0) > 0.0 and a[9] == w.my_id: e.driver = 0   # you let go, the server does not know yet
+		elif _by_player(e): pass
+		else: e.hold = 0.0; e.track.follow(beat, _at3(e), e.yaw); e.track.push(stamp, _p3(a), a[5])
+	if _parts == parts: for id in view.keys(): if not _seen.has(id): _drop(view[id]); view.erase(id)
+	for id in fallen.keys(): if now > fallen[id]: fallen.erase(id)
+func _p3(a: Array) -> Vector3: return Vector3(a[3], a[11] if a[1] == "thopter" else 0.0, a[4])
+func _at3(e: Dictionary) -> Vector3: return Vector3(e.pos.x, e.x if e.kind == "thopter" else 0.0, e.pos.y)
+## What this player steers right now. Nothing from outside may move it.
+func steered() -> int: return 0 if w.player.puppet else (w.player.vehicle if w.player.vehicle else w.player.worm)
+func _by_player(e: Dictionary) -> bool:
+	if e.driver == 0 or (e.kind == "harvester" and e.x > 0.0): return false
+	var p: Dictionary = people.get(e.driver, {}); return not p.is_empty() and p.stamp > 0.0 and e.id in [p.vehicle, p.worm]
+## You let go of a vehicle or worm: from here on it moves as the server says, starting where you left it.
+func release(id: int) -> void: var e: Dictionary = view.get(id, {}); if e: e.hold = 3.0; e.driver = 0; e.track.seat(beat, _at3(e), e.yaw)
+
+## People and what they steer, each on the clock of their own machine.
+func crowd(ps: Array) -> void:
+	var seen := {}; var own := steered()
 	for a in ps:
 		var id: int = a[0]; seen[id] = true; var p: Dictionary = people.get(id, {})
-		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], step = 0.0, shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null}; people[id] = p
-		p.pa = p.pos; p.pb = a[1]; p.ya = p.yaw; p.yb = a[2]; p.st = now; p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]
+		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], look = a[12], shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = Track.Beat.new(), track = Track.new()}; people[id] = p; p.track.seat(p.beat, a[1], a[2])
+		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; p.look = a[12]; if id == w.my_id or a[9] <= 0.0: continue
+		p.beat.heard(a[9]); p.track.push(a[9], a[1], a[2]); var e: Dictionary = view.get(p.vehicle if p.vehicle else p.worm, {})
+		if e and e.id != own and e.driver == id and _by_player(e): e.track.follow(p.beat, _at3(e), e.yaw); e.track.push(a[9], Vector3(a[10].x, a[10].y if e.kind == "thopter" else 0.0, a[10].z), a[11])
 	for id in people.keys(): if not seen.has(id): w.figs.nat.release(people[id].fig); if people[id].shield: people[id].shield.queue_free()
 	for id in people.keys(): if not seen.has(id): people.erase(id)
+
+## Your sword, judged by what you see. Shows the result and returns the ids for the host.
+func cut(heavy: bool, yaw: float) -> Array:
+	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []; var techs: Array = w.st.techs
+	var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * (2.0 if techs.has("blade3") else (1.5 if techs.has("blade2") else 1.0))
+	for e in view.values():
+		var d: Vector2 = e.pos - o; var far := d.length()
+		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
+		if e.kind != "enemy" or far > (3.6 if heavy else 3.2) or (far > 1.0 and f.dot(d / far) < 0.35): continue
+		ids.append(e.id); var at: Vector3 = w.terrain.at(e.pos) + Vector3.UP * 1.2; var k: Dictionary = Data.ENEMIES[e.sub]
+		if k.shield and not heavy: w._fx("shield", at, 0); continue
+		w._fx("hit", at, e.id); e.hp -= dmg / (k.hp * (1.0 + w.st.level * 0.07) * (1.0 + 0.35 * (w.planet - 1))); if heavy: _stagger(e)
+		if e.hp <= 0.001: w._fx("death", w.terrain.at(e.pos), [e.id, e.sub, e.yaw]); fallen[e.id] = now + 1.5; _drop(e); view.erase(e.id)
+	return ids
+func _stagger(e: Dictionary) -> void: e.state = "stagger"; e.t = 0.0; e.sure = now + 0.4
+func parried(from: Vector2) -> void: for e in view.values(): if e.kind == "enemy" and e.pos.distance_to(from) < 2.0: _stagger(e)
 
 func _make(a: Array) -> Dictionary:
 	var e := {id = a[0], kind = a[1], sub = a[2], state = "", t = 0.0, pos = Vector2(a[3], a[4]), yaw = a[5], house = a[13], fig = -1, step = 0.0, flash = 0.0, spd = 0.0, node = null}
@@ -46,7 +84,8 @@ func _drop(e: Dictionary) -> void:
 	for k in ["node", "dust", "shield", "lift"]: if e.get(k): e[k].queue_free()
 	if e.fig >= 0: w.figs.nat.release(e.fig)
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
-	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if sub == "champion" else 1.0); if f >= 0: corpses.append([f, pos, yaw, 6.0, view.get(id, {}).get("house", 0)])
+	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if sub == "champion" else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
+	if f >= 0: corpses.append([f, pos, yaw, 6.0, view.get(id, {}).get("house", 0)])
 	if corpses.size() > 14: w.figs.nat.release(corpses[0][0]); corpses.pop_front()
 
 func ground(p: Vector2) -> float: return w.terrain.height(p.x, p.y)
@@ -55,10 +94,13 @@ func align(p: Vector2, yaw: float, span: float) -> Basis:
 	var fw := Vector3(f.x * span * 2.0, a - b, f.y * span * 2.0).normalized(); var ri := Vector3(r.x * span * 1.2, c - d, r.y * span * 1.2).normalized(); var up := ri.cross(fw).normalized(); return Basis(fw.cross(up).normalized(), up, -fw)
 
 func update(dt: float) -> void:
+	var own := steered(); beat.step(dt); for id in people: people[id].beat.step(dt)
 	now += dt; stamp_t += dt; var stamping := stamp_t > 0.12; if stamping: stamp_t = 0.0
 	_worms = 0; worm_xf.clear(); _waves.clear(); var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y); var rum := Vector4.ZERO; var cam: Vector3 = w.cam_pos()
 	for e in view.values():
-		var k := clampf((now - e.st) / interval, 0.0, 1.25); var old: Vector2 = e.pos; if e.id != local_vehicle: e.pos = (e.pa as Vector2).lerp(e.pb, k); e.yaw = lerp_angle(e.ya, e.yb, minf(k, 1.0))
+		var old: Vector2 = e.get("was", e.pos); e.hold = maxf(0.0, e.get("hold", 0.0) - dt)
+		if e.id != own: var tr: Track = e.track; tr.play(dt); e.pos = Vector2(tr.pos.x, tr.pos.z); e.yaw = tr.yaw; if e.kind == "thopter": e.x = tr.pos.y
+		e.was = e.pos
 		e.t += dt; e.spd = lerpf(e.spd, minf((e.pos - old).length() / maxf(dt, 0.001), 40.0), 1.0 - exp(-dt * 8.0))
 		match e.kind:
 			"harvester":
@@ -71,7 +113,7 @@ func update(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("rumble", rum)
 	for id in people: _up_person(id, people[id], dt)
 	for i in range(corpses.size() - 1, -1, -1):
-		var c: Array = corpses[i]; c[3] -= dt; w.figs.nat.put(c[0], c[1] - Vector3.UP * maxf(0.0, 1.5 - c[3]) * 0.4, c[2], Figures.DEAD, 0.0, 0.0, 0, c[4] + 1.0, 0.0); if c[3] <= 0.0: w.figs.nat.release(c[0]); corpses.remove_at(i)
+		var c: Array = corpses[i]; c[3] -= dt; w.figs.nat.put(c[0], c[1] - Vector3.UP * maxf(0.0, 1.5 - c[3]) * 0.4, c[2], c[2], Figures.DEAD, 0.0, 0.0, 0, c[4] + 1.0, 0.0); if c[3] <= 0.0: w.figs.nat.release(c[0]); corpses.remove_at(i)
 
 func _up_harvester(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 	var lift := 0.0; if e.x > 0.0: lift = sin(clampf(e.x, 0.0, 1.0) * PI) * 34.0
@@ -136,25 +178,26 @@ func _up_fighter(e: Dictionary, dt: float, _s: bool) -> void:
 		"walk", "fight", "idle", "": an = Figures.AIM if gun and e.spd < 0.4 else Figures.IDLE
 	if e.kind == "enemy" and e.get("ls", "") == "wind" and e.state == "walk": e.swing = 0.3
 	e.ls = e.state; e.swing = maxf(0.0, e.get("swing", 0.0) - dt); if e.swing > 0.0 and not gun: an = Figures.LIGHT if e.sub != "champion" else Figures.HEAVY
-	w.figs.nat.put(e.fig, Vector3(e.pos.x, g, e.pos.y), e.yaw, an, e.spd, 0.0, 2 if gun else 1, float(e.house + 1) if e.kind == "enemy" else 0.0, e.flash); _steps(e, Vector3(e.pos.x, g, e.pos.y), e.yaw, dt, e.spd)
+	w.figs.nat.put(e.fig, Vector3(e.pos.x, g, e.pos.y), e.yaw, _watch(e), an, e.spd, 0.0, 2 if gun else 1, float(e.house + 1) if e.kind == "enemy" else 0.0, e.flash)
 	if e.get("shield"): e.shield.position = Vector3(e.pos.x, g + 1.0, e.pos.y); e.shield.visible = e.state != "stagger"; e.shield.material_override.set_shader_parameter("power", 0.35 + e.flash * 2.0)
-func _steps(e: Dictionary, p: Vector3, yaw: float, dt: float, spd: float) -> void:
-	if spd < 0.4 or p.distance_squared_to(w.cam_pos()) > 4900.0: return
-	e.step += spd * dt; var stride := 0.95 if spd < 4.0 else 1.35
-	if e.step > stride:
-		e.step = 0.0; e.side = -e.get("side", 1.0); var r: Vector3 = Vector3(cos(yaw), 0, -sin(yaw)) * 0.12 * e.side; w.foot(p + r, yaw, spd)
+## Heads follow you when you come close.
+func _watch(e: Dictionary) -> float: var d: Vector2 = w.player.p2() - e.pos; return atan2(-d.x, -d.y) if d.length_squared() < 500.0 and not w.player.dead else float(e.yaw)
+## Prints, dust and sound exactly where and when a foot comes down.
+func footfalls() -> void:
+	var a: PackedFloat32Array = w.figs.nat.landed(); var cam: Vector3 = w.cam_pos()
+	for i in range(0, a.size(), 7): var p := Vector3(a[i + 1], a[i + 2], a[i + 3]); if p.distance_squared_to(cam) < 4900.0: w.foot(p, a[i + 4], a[i + 5], a[i + 6] > 0.5)
 
 func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	var me: bool = id == w.my_id; var pl = w.player
-	if me: p.pos = pl.pos; p.yaw = pl.body_yaw; p.pitch = pl.pitch; p.anim = pl.anim; p.spd = pl.ground_speed; p.vel = pl.vel
+	if me and not pl.puppet: p.vehicle = pl.vehicle; p.worm = pl.worm; p.dead = pl.dead
+	if me: p.pos = pl.pos; p.yaw = pl.body_yaw; p.pitch = pl.pitch; p.look = pl.yaw if not pl.puppet else pl.body_yaw; p.anim = pl.anim; p.spd = pl.ground_speed; p.vel = pl.vel
 	else:
-		var k := clampf((now - p.st) / interval, 0.0, 1.2); var o: Vector3 = p.pos; p.pos = (p.pa as Vector3).lerp(p.pb, k); p.yaw = lerp_angle(p.ya, p.yb, minf(k, 1.0)); p.spd = lerpf(p.spd, minf(Vector2(p.pos.x - o.x, p.pos.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
+		var o: Vector3 = p.pos; p.track.play(dt); p.pos = p.track.pos; p.yaw = p.track.yaw; p.spd = lerpf(p.spd, minf(Vector2(p.pos.x - o.x, p.pos.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
 	var at: Vector3 = p.pos; var an: int = p.anim & 31; var wp: int = p.anim >> 5; var hide: bool = p.vehicle != 0 or (me and pl.first_person and not p.worm)
 	if p.worm and view.has(p.worm): var e: Dictionary = view[p.worm]; at = seat(e); p.yaw = e.yaw; an = Figures.RIDE; p.spd = 0.0
 	if p.dead: an = Figures.DEAD
-	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, an, p.spd, p.pitch, wp, 0.0, 0.0)
+	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.0, 0.0)
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))
 	if p.shield: p.shield.visible = p.sh and not hide; p.shield.position = at + Vector3.UP
-	if not hide and not p.worm and not p.dead and at.y < w.terrain.height(at.x, at.z) + 0.3 and an < 7: _steps(p, at, p.yaw, dt, p.spd)
 	p.at = at
 func seat(e: Dictionary) -> Vector3: return e.seat if e.has("seat") else (e.get("head", Vector3.ZERO) as Vector3) - Vector3(-sin(e.yaw), 0, -cos(e.yaw)) * 9.0 + Vector3.UP * WR * 0.97

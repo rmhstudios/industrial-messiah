@@ -118,7 +118,7 @@ func _on(m: String, d: Variant) -> void:
 
 ## Puts a building into the client's world, with noise and dust unless you have seen that already.
 func placed(d: Array, loud: bool) -> void:
-	var piece: bool = Data.BUILDINGS[d[1]].kind == "shell"; var o := fac.at(d[2]) if not piece else null; if o and o.kind == "belt": builds.removed(o)   # a belt laid over another one replaces it
+	var piece: bool = Data.BUILDINGS[d[1]].kind == "shell"; var o := fac.at(d[2]) if not piece else null; if o and o.kind == "belt": builds.removed(o, true)   # a belt laid over another one replaces it
 	var b := fac.add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if d[5] != "": fac.set_recipe(b, d[5])
 	if d[6] != "": b.filter = d[6]
 	builds.added(b, not loud); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0 and (not piece or randf() < 0.3): fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
@@ -160,8 +160,8 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"block": fx.sparks(p + Vector3.UP * 1.2, 10); Sfx.play("clang", p)
 		"shield": fx.flash(p + Vector3.UP, Color(0.3, 0.6, 1.0), 2.5, 5.0, 0.18); Sfx.play("shield", p)
 		"dart": fx.beam(p, x, Color(1.0, 0.75, 0.4), 0.015, 0.10); Sfx.play("dart", p)
-		"tracer": fx.beam(p, x, Color(1.0, 0.5, 0.2), 0.04, 0.12); fx.flash(p, Color(1, 0.6, 0.3), 4.0, 9.0, 0.10); fx.sparks(x, 8); Sfx.play("dart", p, 0.7)
-		"harpoon": fx.beam(p, x, Color(1.6, 1.3, 0.9), 0.07, 0.5); Sfx.play("harpoon", p); shake(0.1)
+		"tracer": p = builds.fired(p, x); fx.beam(p, x, Color(1.0, 0.5, 0.2), 0.04, 0.12); fx.flash(p, Color(1, 0.6, 0.3), 4.0, 9.0, 0.10); fx.sparks(x, 8); Sfx.play("dart", p, 0.7)
+		"harpoon": p = builds.fired(p, x); fx.beam(p, x, Color(1.6, 1.3, 0.9), 0.07, 0.5); Sfx.play("harpoon", p); shake(0.1)
 		"bash": fx.burst("land", p); fx.sparks(p, 8); Sfx.play("clang", p)
 		"explode": fx.burst("blast", p); fx.burst("smoke", p); fx.flash(p + Vector3.UP, Color(1, 0.55, 0.2), 14.0, 28.0, 0.35); Sfx.play("explode", p); shake(0.5)
 		"chip": fx.sparks(p + Vector3.UP * 0.4, 6); Sfx.play("chip", p)
@@ -175,7 +175,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"research": Sfx.play("research")
 		"objective": Sfx.play("objective")
 		"charter": Sfx.play("objective")
-		"launch": fx.burst("land", p); Sfx.play("catapult", p)
+		"launch": builds.throw(Vector2(p.x, p.z)); fx.burst("land", p); Sfx.play("catapult", p)
 
 ## All drumstakes strike together: the collar lands, sand jumps off the ground in a ring, and you feel it in your feet.
 var beat := 0.0

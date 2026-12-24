@@ -589,3 +589,25 @@ func test_worm_crawl() -> void:
 	var s := Sim.new(5); var n := NativeWorms.new(); n.setup(s.terrain.nat); var c := Data.erg_center(0); n.begin(); n.step(1, "circle", 1.0, c, 0.0, 1.0, 0.016); var from := s.terrain.at(c + Vector2(9, 14)); n.grab(1, from); var last := from; var far := 0.0
 	for i in 61: var p := n.climb(1, from, i / 60.0); far = maxf(far, p.distance_to(last)); last = p
 	ok(far < 0.8 and last.distance_to(n.seat(1)) < 0.05, "climbs on without a jump, %.2f m at most, and ends on the seat" % far)
+
+## Goods on conveyors glide: none jumps, stops on a free line or goes much faster than its belt, round corners, at any frame rate, though the server tells only five times a second.
+func test_belt_view() -> void:
+	for q in [["belt1", 60], ["belt2", 20], ["belt3", 60]]:
+		var s := sim(); s.raid_t = 1e9; for k in s.storage: s.storage[k] = 500000
+		var o := Vector2i(300, 300); var p := s.fac.add("port", o, 0); p.filter = "plate"; var L := []; var D := [Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)]
+		for i in range(1, 9): L.append([o + Vector2i(i, 0), 0])
+		for i in 8: L.append([o + Vector2i(9, i), 1])
+		for i in 8: L.append([o + Vector2i(9 - i, 8), 2])
+		s.fac.add("seller", o + Vector2i(-2, 7), 0); var v := NativeBeltView.new(); var shapes := PackedInt32Array([0]); var tints := PackedColorArray([Color.WHITE]); for k in Data.ITEMS: shapes.append(0); tints.append(Color.WHITE)
+		v.setup(shapes, tints, 1); var speed: float = Data.BUILDINGS[q[0]].speed; var was_dir := 0
+		for e in L: var b := s.fac.add(q[0], e[0], e[1]); var c := b.center(); var a: Vector3 = -D[was_dir]; var d: Vector3 = D[e[1]]; was_dir = e[1]; v.place(b.id, PackedFloat32Array([c.x, 1.0, c.y, a.x, 0.0, a.z, d.x, 0.0, d.z, speed * 10.0, 0.0]))
+		v.order(s.fac.nat.belt_ids()); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.instance_count = 256; var rids: Array[RID] = [mm.get_rid()]
+		var dt: float = 1.0 / q[1]; var acc := 0.0; var told := 0.0; var was := {}; var seen := 0; var fast := 0.0; var slow := 0
+		for f in 16 * int(q[1]):
+			acc += dt; told += dt; while acc >= Data.TICK - 1e-6: acc -= Data.TICK; s.tick()
+			if told >= 0.2 - 1e-6: told -= 0.2; v.snapshot(s.belt_snapshot())
+			v.draw(dt, Vector3(610, 1, 610), 500.0, rids, 256); var at := v.things(); var now := {}
+			for i in range(0, at.size(), 4): now[at[i]] = Vector3(at[i + 1], 0, at[i + 3])
+			if f > 8 * int(q[1]): for k in now: if was.has(k): seen += 1; var g: float = now[k].distance_to(was[k]) / dt / (speed * 20.0); fast = maxf(fast, g); slow += int(g < 0.2)
+			was = now
+		ok(seen > 500 and fast < 1.7, "%s at %d fps: never faster than %.2f times its belt (%d seen)" % [q[0], q[1], fast, seen]); ok(slow < seen * 0.01, "%s at %d fps: stood still in %d of %d" % [q[0], q[1], slow, seen])

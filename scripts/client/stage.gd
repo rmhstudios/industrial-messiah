@@ -60,6 +60,13 @@ static func base(s: Sim) -> void:
 	belt(s, "belt2", Vector2i(-4, 43), Vector2i(-4, 4))
 	for i in 8: put(s, "wall", Vector2i(44, -8 + i * 2)); put(s, "turret", Vector2i(42, -7 + i * 2))
 	put(s, "harpoon", Vector2i(38, 14)); put(s, "worm_pen", Vector2i(-24, 74)); s._count_buildings()
+## One of every machine, facing the same way, on the plain south of the hub.
+static func works(s: Sim) -> void:
+	var x := -26; for k in ["smelter", "assembler", "refinery", "generator", "reactor", "seller", "silo"]: s.fac.add(k, Vector2i(x, 24), 1); x += int(Data.BUILDINGS[k].size) + 3
+	x = -24; for k in ["miner", "derrick", "sandpump", "windtrap", "turbine", "solar", "catapult", "harpoon", "repair", "turret", "thumper", "splitter"]: s.fac.add(k, Vector2i(x, 32), 1); x += int(Data.BUILDINGS[k].size) + 2
+	for i in 3: var p := s.fac.add("port", Vector2i(-24, 37 + i * 2), 0); p.filter = ["plate", "raw_spice", "circuit"][i]; belt(s, "belt%d" % (i + 1), Vector2i(-23, 37 + i * 2), Vector2i(20 - i * 2, 37 + i * 2)); belt(s, "belt%d" % (i + 1), Vector2i(21 - i * 2, 37 + i * 2), Vector2i(21 - i * 2, 45))
+	for q in Factory.kit(Vector2i(30, 36), 0): s.fac.add(q[0], q[1], q[2])
+	s._count_buildings()
 static func harvesters(s: Sim, n: int, erg := 0) -> void:
 	var c := Data.erg_center(erg)
 	for i in n: var e := s.spawn("harvester", c + Vector2.from_angle(i * 1.9) * (14.0 + i * 11.0)); e.maxhp = 600; e.hp = 600; e.auto = true; e.state = "seek"; e.yaw = i * 1.3

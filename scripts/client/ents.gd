@@ -112,12 +112,36 @@ func _make(a: Array) -> Dictionary:
 func _bubble(c: Color) -> MeshInstance3D:
 	var m: MeshInstance3D = MeshInstance3D.new(); m.mesh = Mats.model("shield")[0].mesh.duplicate(); var s := ShaderMaterial.new(); s.shader = load("res://shaders/shield.gdshader"); s.set_shader_parameter("noise_t", Mats.tex("noise")); s.set_shader_parameter("col", c); s.set_shader_parameter("power", 0.45); m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.scale = Vector3(0.62, 1.05, 0.62); add_child(m); return m
 func _harvester(e: Dictionary) -> void:
-	e.node = Mats.node("harvester"); add_child(e.node); e.vel = 0.0; e.odo = 0.0
+	e.node = Mats.node("harvester"); add_child(e.node); e.vel = 0.0; e.odo = 0.0; _units(e)
 	e.dust = w.fx.emitter("soft", 90, w.fx.proc(3.4, 1.9, Vector2(1.5, 5), Vector3(0, 1, 0.4), 62.0, Vector3(2.6, 0.2, 1.0), Vector3(0.8, 0.15, 0.5), 2.5), 3.4); e.node.add_child(e.dust); e.dust.position = Vector3(0, 0.6, -5.2)
 	e.trail = w.fx.emitter("thin", 70, w.fx.proc(3.0, 1.6, Vector2(0.4, 1.6), Vector3.UP, 70.0, Vector3(2.9, 0.1, 3.0), Vector3(0.6, 0.1, 0.4), 2.4), 3.0); e.node.add_child(e.trail); e.trail.position = Vector3(0, 0.3, 2.5)
 	e.smoke = w.fx.emitter("smoke", 34, w.fx.proc(2.8, 0.55, Vector2(2, 4), Vector3(0, 1, 0.3), 12.0, Vector3(1.1, 0.05, 0.1), Vector3(0.9, 0.3, 0.6), 2.8, 0.7), 2.8); e.node.add_child(e.smoke); e.smoke.position = Vector3(0, 6.6, 4.4)
 	e.lamps = []
 	for x in [-1.8, 1.8]: var l := SpotLight3D.new(); l.position = Vector3(x, 3.1, -4.2); l.rotation_degrees = Vector3(-12, 0, 0); l.spot_range = 45.0; l.spot_angle = 34.0; l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 0.0; l.spot_attenuation = 1.2; l.distance_fade_enabled = true; l.distance_fade_begin = 180.0; e.node.add_child(l); e.lamps.append(l)
+## The four track units of a harvester. Each follows the ground under it, and the shader runs its plates round by the metres in the custom data.
+const UNITS := [Vector3(-2.75, 0.62, -2.35), Vector3(2.75, 0.62, -2.35), Vector3(-2.75, 0.62, 3.05), Vector3(2.75, 0.62, 3.05)]; const LAP := 9.31858   ## LAP: metres once round, see tread() in surf.gdshaderinc
+static func treads(node: Node3D) -> void:
+	var one: MeshInstance3D = node.get_node("tread"); var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_custom_data = true; m.mesh = one.mesh; m.instance_count = 4; m.custom_aabb = AABB(Vector3(-3.6, -0.8, -4.6), Vector3(7.2, 3.0, 10.0))
+	for k in 4: m.set_instance_transform(k, Transform3D(Basis.IDENTITY, UNITS[k])); m.set_instance_custom_data(k, Color(0, 0, 0, 0))
+	node.remove_child(one); one.free(); var i := MultiMeshInstance3D.new(); i.name = "tread"; i.multimesh = m; node.add_child(i)
+func _units(e: Dictionary) -> void: e.units = e.node.get_node("tread").multimesh; e.run = [0.0, 0.0]; e.sag = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+## Moves each side by so many metres and lets every unit find its ground.
+func _roll(e: Dictionary, left: float, right: float, dt: float, air: bool) -> void:
+	e.run[0] = fposmod(e.run[0] + left, LAP); e.run[1] = fposmod(e.run[1] + right, LAP); var x: Transform3D = e.node.transform; var f := -x.basis.z; var k := 1.0 - exp(-dt * 14.0); var lean := asin(clampf(f.y, -1.0, 1.0))
+	for i in 4:
+		var y := -0.26; var tip := 0.0
+		if not air: var o: Vector3 = x * (UNITS[i] - Vector3(0, 0.62, 0)); var a := ground(Vector2(o.x + f.x * 1.3, o.z + f.z * 1.3)); var b := ground(Vector2(o.x - f.x * 1.3, o.z - f.z * 1.3)); y = clampf((a + b) * 0.5 - o.y - 0.03, -0.30, 0.22); tip = clampf(atan2(a - b, 2.6) - lean, -0.22, 0.22)
+		e.sag[i] = (e.sag[i] as Vector2).lerp(Vector2(y, tip), k if dt > 0.0 else 1.0); e.units.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, e.sag[i].y), UNITS[i] + Vector3.UP * e.sag[i].x)); e.units.set_instance_custom_data(i, Color(e.run[i & 1], 0, 0, 0))
+## How far each track ran since the last frame: [left, right].
+func _run(e: Dictionary, half: float) -> Vector2:
+	var step: Vector2 = e.pos - e.get("tp", e.pos); var by: float = step.dot(Vector2(-sin(e.yaw), -cos(e.yaw))); var twist: float = angle_difference(e.get("ty", e.yaw), e.yaw) * half; e.tp = e.pos; e.ty = e.yaw; return Vector2(by - twist, by + twist) if step.length() < 4.0 else Vector2.ZERO
+## An engine: hums while someone is at the wheel, labours when it speeds up, climbs or digs. 0 to 1, slow to follow. Shakes its hull a little. -> how much it shakes
+func _engine(e: Dictionary, dt: float, on: bool) -> float:
+	var push: float = clampf((e.spd - e.get("spd0", e.spd)) / maxf(dt, 0.001) * 0.25, 0.0, 0.5); e.spd0 = e.spd; var want := (0.22 + push + clampf(e.spd / 12.0, 0.0, 0.35) + (0.45 if e.flag else 0.0)) if on else 0.0
+	e.load = lerpf(e.get("load", 0.0), minf(want, 1.0), 1.0 - exp(-dt * (3.0 if want > e.get("load", 0.0) else 1.2))); e.lit = move_toward(e.get("lit", 0.0), 1.0 if on else 0.0, dt * 2.2); return e.load
+## The drum bites, slows, frees itself: never quite even.
+func _drum(e: Dictionary, dt: float, dig: float, roll: float, heavy: float) -> void:
+	var v := dig * (0.86 + 0.10 * sin(now * 2.3 + e.id) + 0.07 * sin(now * 5.1 + e.id * 2.0)) if e.flag else roll; e.drum_v = lerpf(e.get("drum_v", 0.0), v, 1.0 - exp(-dt * (heavy if v > e.get("drum_v", 0.0) else heavy * 0.6)))
 ## Running gear of the big crawlers: the wheels a track runs round [ahead, up, radius], from the front over the top, how far out it sits and half its width.
 const TRACKS := {
 	leviathan = {loop = [[15.2, 2.0, 1.74], [-15.2, 2.0, 1.74], [-13.4, 0.18, 0.98], [13.4, 0.18, 0.98]], half = 1.7, feet = Vector2(8.6, 14.0), pitch = 0.96, dust = Vector3(0, 1.0, -23.5), smoke = Vector3(0, 19.6, 13.2), lamp = Vector3(6.6, 5.5, -21.9)},
@@ -214,14 +238,15 @@ func _one(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 		"worm": _up_worm(e, dt, stamping)
 		_: _up_fighter(e, dt, stamping)
 func _up_harvester(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
-	var lift := high(e)
-	var g := ground(e.pos); var up := Vector3.UP * (lift + sin(now * 23.0) * 0.012 * (1.0 if e.flag else 0.3))
-	if lift < 0.5: var on: Transform3D = ride.sit(e.id, e.pos, e.yaw, Vector2(3.0, 4.2), dt); e.node.transform = on.translated(up)
+	var lift := high(e); var work: bool = e.driver or e.auto; var shake := _engine(e, dt, work and lift < 0.5)
+	var g := ground(e.pos); var rock := w.terrain.is_rock(e.pos.x, e.pos.y) as bool; var d := 0.010 * shake; var hum := Vector3(sin(now * 13.1 + e.id) * d, (sin(now * 17.0 + e.id * 3.0) + 0.6 * sin(now * 11.3)) * d, 0.0)
+	if lift < 0.5: var on: Transform3D = ride.sit(e.id, e.pos, e.yaw, Vector2(3.0, 4.2), dt); e.node.transform = Transform3D(on.basis * Basis.from_euler(Vector3(sin(now * 9.7 + e.id) * d * 0.22, 0, sin(now * 14.3 + e.id) * d * 0.4)), on.origin + hum + Vector3.UP * lift)
 	else: ride.forget(e.id); _hang(e, dt, lift, Vector2(3.0, 4.2), 1.0)
+	var run := _run(e, 2.75) if lift < 0.5 else Vector2.ZERO; if w.cam_pos().distance_squared_to(e.node.position) < 90000.0: _roll(e, run.x, run.y, dt, lift >= 0.5)
 	e.wait = _count(e.get("wait", 0.0), maxf(0.0, e.x - 0.86), dt / 22.0); _crane(e, dt, e.wait * 22.0, night)   # it needs three seconds to get there and hook on, see high
-	var drum: Node3D = e.node.get_node("drum"); e.drum_v = lerpf(e.get("drum_v", 0.0), 7.0 if e.flag else (1.2 if e.spd > 1.0 else 0.0), dt * 2.0); drum.rotate_x(-e.drum_v * dt)
-	var work: bool = e.driver or e.auto; e.dust.emitting = e.flag; e.trail.emitting = e.spd > 1.2 and lift < 0.5 and not w.terrain.is_rock(e.pos.x, e.pos.y); e.smoke.emitting = work
-	for l in e.lamps: l.light_energy = (7.0 * night + 0.0) if work else 0.0
+	_drum(e, dt, 7.0, minf(e.spd * 0.5, 1.6) if lift < 0.5 else 0.0, 2.0); e.node.get_node("drum").rotate_x(-e.drum_v * dt); e.dust.emitting = e.drum_v > 2.0 and lift < 0.5; e.dust.amount_ratio = clampf(e.drum_v / 4.5, 0.2, 1.0)
+	e.trail.emitting = e.spd > 0.8 and lift < 0.5 and not rock; e.trail.amount_ratio = clampf(e.spd / 7.0, 0.15, 1.0); e.smoke.emitting = e.load > 0.05; e.smoke.amount_ratio = clampf(e.load, 0.1, 1.0)
+	for l in e.lamps: l.light_energy = 7.0 * night * e.lit
 	e.odo += e.spd * dt
 	if e.odo > 0.55 and lift < 0.5:
 		e.odo = 0.0; var f := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); var r := Vector3(cos(e.yaw), 0, -sin(e.yaw)); var at := Vector3(e.pos.x, g, e.pos.y)
@@ -238,13 +263,14 @@ func _column() -> ParticleProcessMaterial:
 const LOST := {hull = "husk", house = "husk", copper = "rust", glow = "dark", glass = "dark"}   ## what years in the sand did to a harvester: no light, bare plates
 ## A lost harvester lies tilted in the sand and smokes. On the cable it stands up and is dragged.
 func _wreck(e: Dictionary) -> void:
-	e.node = Mats.node("harvester"); add_child(e.node); e.up = 0.0; e.odo = 0.0; for m in e.node.get_children(): for i in m.mesh.get_surface_count(): var n: String = LOST.get(Mats.kind(m.mesh.surface_get_material(i)), ""); if n: m.set_surface_override_material(i, Mats.slot(n))
+	e.node = Mats.node("harvester"); add_child(e.node); e.up = 0.0; e.odo = 0.0; _units(e); e.units.mesh = e.units.mesh.duplicate(); for i in e.units.mesh.get_surface_count(): if Mats.kind(e.units.mesh.surface_get_material(i)).begins_with("hull"): e.units.mesh.surface_set_material(i, Mats.slot("husk", 10))
+	for m in e.node.get_children(): if m is MeshInstance3D: for i in m.mesh.get_surface_count(): var n: String = LOST.get(Mats.kind(m.mesh.surface_get_material(i)), ""); if n: m.set_surface_override_material(i, Mats.slot(n))
 	e.dust = w.fx.emitter("smoke", 170, _column(), 16.0); e.dust.preprocess = 16.0; e.dust.visibility_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 120, 120)); add_child(e.dust)
 	e.rope = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.07; c.bottom_radius = 0.07; c.height = 1.0; c.radial_segments = 5; c.rings = 1; e.rope.mesh = c; e.rope.material_override = Mats.slot("rubber"); e.rope.visible = false; add_child(e.rope)
 func _up_wreck(e: Dictionary, dt: float) -> void:
 	var by: Dictionary = view.get(int(e.hopper), {}); var on := not by.is_empty(); if on: var q := Sim.trail(e.pos, e.yaw, by.pos, dt); e.pos = q[0]; e.yaw = q[1]
 	e.up = move_toward(e.up, 1.0 if on else 0.0, dt * 0.6); var k: float = smoothstep(0.0, 1.0, e.up); var at: Vector3 = w.terrain.at(e.pos)
-	var sat: Transform3D = ride.sit(e.id, e.pos, e.yaw, Vector2(3.0, 4.2), dt); e.node.transform = Transform3D(sat.basis * Basis.from_euler(Vector3(0.16, 0.0, 0.24) * (1.0 - k)), sat.origin + Vector3.DOWN * lerpf(1.5, 0.35, k)); e.dust.position = at + Vector3.UP * lerpf(3.2, 5.0, k); e.dust.emitting = true
+	var sat: Transform3D = ride.sit(e.id, e.pos, e.yaw, Vector2(3.0, 4.2), dt); e.node.transform = Transform3D(sat.basis * Basis.from_euler(Vector3(0.16, 0.0, 0.24) * (1.0 - k)), sat.origin + Vector3.DOWN * lerpf(1.5, 0.35, k)); _roll(e, 0.0, 0.0, dt, false); e.dust.position = at + Vector3.UP * lerpf(3.2, 5.0, k); e.dust.emitting = true   # its tracks are seized
 	e.rope.visible = on; if not on: return
 	var a: Vector3 = by.node.position + by.node.basis.orthonormalized() * Vector3(0, 1.4, 5.2); var b: Vector3 = e.node.position + e.node.basis.orthonormalized() * Vector3(0, 1.4, -4.6); var d := b - a; if d.length() < 0.3: return
 	var y := d.normalized(); var x := y.cross(Vector3.UP).normalized(); e.rope.transform = Transform3D(Basis(x, d, x.cross(y)), (a + b) * 0.5)
@@ -256,18 +282,18 @@ func _up_giant(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 	var up := high(e); var g := ground(e.pos); var air := up > 0.4; var work: bool = (e.driver or e.auto) and not air; var node: Node3D = e.node; var at := Vector3(e.pos.x, g, e.pos.y); var tr: Dictionary = TRACKS[e.sub]; var long: float = tr.loop[0][0]
 	var crane_ := carrier(e); var flown: bool = not crane_.is_empty() and crane_.dock >= 1.0
 	if flown: ride.forget(e.id)   # hangs where the airlifter holds it, see _up_airlifter
-	elif not air: node.transform = ride.sit(e.id, e.pos, e.yaw, tr.feet, dt).translated(Vector3.UP * (up + sin(now * 17.0) * (0.014 if e.flag else 0.004)))
+	elif not air: node.transform = ride.sit(e.id, e.pos, e.yaw, tr.feet, dt).translated(Vector3.UP * (up + (sin(now * 11.0 + e.id) + 0.6 * sin(now * 7.3)) * 0.011 * e.get("load", 0.0)))
 	else: ride.forget(e.id); _hang(e, dt, up, tr.feet, 0.6)
 	var f := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); var r := Vector3(cos(e.yaw), 0, -sin(e.yaw)); var k := 1.0 - exp(-dt * 9.0)
 	for q in e.bogies:
 		var b: Node3D = q[0]; var rest: Vector3 = q[1]; var o: Vector3 = node.transform * rest; var y := -0.9; var tip := 0.0
 		if not air: var u := ground(Vector2(o.x + f.x * long, o.z + f.z * long)); var v := ground(Vector2(o.x - f.x * long, o.z - f.z * long)); y = clampf((u + v + 2.0 * ground(Vector2(o.x, o.z))) * 0.25 - o.y - 0.3, -1.6, 1.2); tip = clampf(atan2(u - v, long * 2.0) - node.basis.get_euler().x, -0.2, 0.2)
 		b.position.y = lerpf(b.position.y, rest.y + y, k); b.rotation.x = lerp_angle(b.rotation.x, tip, k)
-	var step: Vector2 = e.pos - e.get("tp", e.pos); var ahead: float = step.dot(Vector2(f.x, f.z)); var twist: float = angle_difference(e.get("ty", e.yaw), e.yaw) * tr.feet.x; e.tp = e.pos; e.ty = e.yaw
-	if not air and step.length() < 4.0 and w.cam_pos().distance_to(at) < 260.0: for i in 2: var by: float = ahead + twist * (1.0 if i else -1.0); if absf(by) > 0.0005: _plates(e, i, by)   # the plates that touch the sand stand still on it
-	e.drum_v = lerpf(e.get("drum_v", 0.0), 3.4 if e.flag else (0.6 if e.spd > 0.5 and not air else 0.0), dt * 1.2); node.get_node("drum").rotate_x(-e.drum_v * dt); if node.has_node("drum2"): node.get_node("drum2").rotate_x(e.drum_v * 1.6 * dt)
-	e.dust.emitting = e.flag; e.trail.emitting = e.spd > 0.6 and not air and not w.terrain.is_rock(e.pos.x, e.pos.y); e.smoke.emitting = (work or e.hopper > 1.0 and not air) if e.sub == "leviathan" else e.flag
-	for l in e.lamps: l.light_energy = 16.0 * night if work or air else 0.0
+	var run := _run(e, tr.feet.x)
+	if not air and w.cam_pos().distance_to(at) < 260.0: for i in 2: var by := run[i]; if absf(by) > 0.0005: _plates(e, i, by)   # the plates that touch the sand stand still on it
+	_engine(e, dt, work); _drum(e, dt, 3.4, minf(e.spd * 0.25, 0.8) if not air else 0.0, 1.1); node.get_node("drum").rotate_x(-e.drum_v * dt); if node.has_node("drum2"): node.get_node("drum2").rotate_x(e.drum_v * 1.6 * dt)
+	e.dust.emitting = e.drum_v > 1.0 and not air; e.dust.amount_ratio = clampf(e.drum_v / 3.0, 0.1, 1.0); e.trail.emitting = e.spd > 0.4 and not air and not w.terrain.is_rock(e.pos.x, e.pos.y); e.trail.amount_ratio = clampf(e.spd / 5.0, 0.15, 1.0); e.smoke.amount_ratio = clampf(maxf(e.load, 0.35 if e.sub == "leviathan" else e.drum_v / 3.0), 0.1, 1.0); e.smoke.emitting = (work or e.hopper > 1.0 and not air) if e.sub == "leviathan" else e.drum_v > 1.0 and not air
+	e.lit = move_toward(e.lit, 1.0 if work or air else 0.0, dt * 1.5); for l in e.lamps: l.light_energy = 16.0 * night * e.lit
 	var left: float = maxf(0.0, e.x - 1.0) if e.x <= 2.5 else 0.0; e.wait = _count(e.wait, left, dt / Data.AIRLIFTER.wait); _crane(e, dt, e.wait * Data.AIRLIFTER.wait, night); e.odo += e.spd * dt; var d: float = w.cam_pos().distance_to(at)
 	if e.odo < tr.pitch or air: return   # one print per plate
 	e.odo = 0.0; w.tv.scuff(at + f * 12.0, 9.0, 0.09); w.tv.scuff(at - f * 12.0, 9.0, 0.09)

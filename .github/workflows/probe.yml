@@ -1,12 +1,27 @@
 name: Mac probe
 on: { push: { branches: ['claude/metal-rt'] } }
 permissions: { contents: read }
+concurrency: { group: mac-probe, cancel-in-progress: true }
+env: { GODOT_VERSION: '4.8' }
 jobs:
   probe:
-    strategy: { fail-fast: false, matrix: { os: [macos-latest, macos-26] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    runs-on: macos-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: sw_vers; sysctl -n machdep.cpu.brand_string; swiftc -O tools/probe/rt.swift -o rt && ./rt
-      - run: MTL_FORCE_RAYTRACING=1 ./rt | tail -4
+      - run: swiftc -O tools/probe/rt.swift -o rt && ./rt native/src/mac_rays.metal
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\nnative/target", key: "cargo-macos-${{ hashFiles('native/Cargo.lock', 'native/src/**') }}", restore-keys: cargo-macos- }
+      - run: cd native && MACOSX_DEPLOYMENT_TARGET=13.0 cargo build --release --locked && mkdir -p bin && cp target/release/libmessiah_native.dylib bin/
+      - run: tools/ci/godot.sh $GODOT_VERSION
+      - run: tools/ci/import.sh
+      - name: Pictures
+        run: |
+          mkdir -p out; export MAC_RAYS_SOFT=1 RT_DEBUG=1
+          for l in 0 3 9 8 7; do
+            perl -e 'alarm shift; exec @ARGV' 240 godot --path . --rendering-method forward_plus --audio-driver Dummy --resolution 640x360 --fixed-fps 30 -- --shot hub --out out/rt$l.png --preset 3 --set-scale 1.0 --set-upscaler 0 --set-aa 0 --set-rt $l > out/rt$l.log 2>&1 || echo "ended with $?"
+            tail -n 25 out/rt$l.log
+          done; ls -la out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-pictures, path: out }

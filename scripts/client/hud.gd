@@ -4,7 +4,7 @@ extends CanvasLayer
 
 var w: World; var root := Control.new(); var live: Array = []; var win: UI.Glass; var tab := ""; var scroller: ScrollContainer; var machine: Factory.B
 var counter: Label; var rank: Label; var bar: Control; var obj_card: UI.Glass; var obj_text: Label; var obj_bar: ColorRect; var credits: Label; var info: Label; var r_hp := UI.Ring.new(62); var r_sh := UI.Ring.new(48); var r_wa := UI.Ring.new(48); var r_pack := UI.Ring.new(48); var r_threat := UI.Ring.new(40); var r_power := UI.Ring.new(40)
-var top: VBoxContainer; var tr: UI.Glass; var vit: HBoxContainer; var radar: Control; var obj_why: Label; var _step := -1; var _tips := []; var _tip: Control
+var top: VBoxContainer; var tr: UI.Glass; var vit: HBoxContainer; var radar: Control; var obj_why: Label; var _step := -1; var _tips := []; var _tip: Control; var rank_box: Control
 var toasts := UI.v(8); var prompt: UI.Glass; var prompt_l: Label; var prompt_k: Label; var hint: Label; var hint_box: UI.Glass; var overlay := Control.new(); var chat: LineEdit; var banner := UI.v(6); var perf: Label; var bbar: UI.Glass; var cat := 0; var shown_credits := 0.0; var shown_left := -1.0; var market_tab := 0; var ach_q: Array = []; var ach_busy := false; var map_tex: ImageTexture; var dead_l: Label; var _spent := 0.0; var set_tab := 0
 
 func _ready() -> void:
@@ -13,7 +13,7 @@ func _ready() -> void:
 	# the big number: one planet, one counter, everybody watches it fall
 	top = UI.v(2); _pin(top, 0.5, 0, Vector2(-260, 18), Vector2(520, 0)); top.alignment = BoxContainer.ALIGNMENT_CENTER; var cp := UI.caps("Spice in the sand", 12, UI.BONE); cp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; top.add_child(cp)
 	counter = UI.label("0", 46, UI.BONE, "title", 200, 4); counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _shadow(counter); top.add_child(counter); bar = Control.new(); bar.custom_minimum_size = Vector2(520, 8); bar.draw.connect(_draw_bar); top.add_child(bar); rank = UI.label("", 14, UI.BONE, "title", 500, 3); rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var rb := UI.Glass.new(10, 6, 0.5); rb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; var rm := MarginContainer.new(); for q in ["margin_left", "margin_right"]: rm.add_theme_constant_override(q, 8)
-	rm.add_child(rank); rb.add_child(rm); var sp := Control.new(); sp.custom_minimum_size.y = 4; top.add_child(sp); top.add_child(rb)
+	rm.add_child(rank); rb.add_child(rm); var sp := Control.new(); sp.custom_minimum_size.y = 4; top.add_child(sp); top.add_child(rb); rank_box = rb
 	obj_card = UI.Glass.new(16, 16, 0.5); _pin(obj_card, 0, 0, Vector2(24, 22), Vector2(310, 0)); var ov := UI.v(6); obj_card.add_child(ov); obj_text = UI.wrap(UI.label("", 16, UI.BONE, "body", 500), 276); ov.add_child(obj_text); obj_why = UI.wrap(UI.label("", 13, UI.DIM), 276); ov.add_child(obj_why); obj_bar = ColorRect.new(); obj_bar.color = UI.SPICE; obj_bar.custom_minimum_size = Vector2(0, 2); obj_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; ov.add_child(obj_bar)
 	var col := UI.v(12); _pin(col, 1, 0, Vector2(-276, 22), Vector2(252, 0)); tr = UI.Glass.new(16, 14, 0.5); col.add_child(tr); radar = Control.new(); radar.custom_minimum_size = Vector2(252, 176); radar.mouse_filter = Control.MOUSE_FILTER_IGNORE; radar.draw.connect(_draw_radar); col.add_child(radar); var tv := UI.v(8); tr.add_child(tv); var th := UI.h(10); tv.add_child(th); th.add_child(UI.label("◎", 20, UI.SPICE)); th.add_child(UI.gap()); credits = UI.label("0", 24, UI.BONE, "body", 300); th.add_child(credits); tv.add_child(UI.line()); var tb := UI.h(12); tv.add_child(tb); tb.add_child(r_power); tb.add_child(r_threat); info = UI.label("", 13, UI.BONE); info.size_flags_vertical = Control.SIZE_SHRINK_CENTER; tb.add_child(info)
 	vit = UI.h(12); _pin(vit, 0.5, 1, Vector2(-130, -92), Vector2(260, 70)); vit.alignment = BoxContainer.ALIGNMENT_CENTER; for r in [r_wa, r_hp, r_sh, r_pack]: r.size_flags_vertical = Control.SIZE_SHRINK_CENTER; vit.add_child(r)
@@ -34,7 +34,7 @@ func _pin(c: Control, ax: float, ay: float, o: Vector2, s: Vector2) -> void:
 func _state(first := false) -> void:
 	var s := w.st; var pct: float = s.ext / s.reserve; var P := Data.PROPHECIES; rank.text = P[s.level].title.to_upper(); if s.level + 1 < P.size(): rank.text += "   ·   NEXT IN %s" % Data.fmt(maxf(1.0, ceilf(P[s.level + 1].pct * s.reserve - s.ext)))
 	if first: shown_credits = s.credits; shown_left = s.reserve - s.ext
-	bar.queue_redraw(); var me := w.my_stat(); r_hp.value = me[2] / 100.0; r_hp.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_sh.visible = s.techs.has("shield"); r_wa.value = me[6] / 100.0; r_pack.value = w.pack_load() / float(Data.PACK); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
+	bar.queue_redraw(); var me := w.my_stat(); r_hp.value = me[2] / 100.0; r_hp.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_wa.value = me[6] / 100.0; r_wa.color = Color("5fa8d8") if me[6] >= Data.WATER.low else UI.BAD; r_pack.value = w.pack_load() / float(Data.PACK); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
 	r_power.value = clampf(s.gen / maxf(s.draw, 1.0), 0, 1); r_power.color = UI.GOOD if s.sat >= 1.0 else UI.BAD; r_threat.value = clampf(s.threat / 100.0, 0, 1); var ck := int(s.clock * 24.0 * 60.0); var li := []; if known("power"): li.append("%d / %d kW" % [s.draw, s.gen])
 	if known("threat"): li.append("Worm sign %d %%" % maxf(s.threat, 0.0))
 	li.append("%02d:%02d%s" % [ck / 60, ck % 60, "   Storm" if s.storm > 0.3 else ""]); info.text = "\n".join(li)
@@ -50,12 +50,12 @@ func _state(first := false) -> void:
 # ---------------------------------------------------------------- the guide
 ## A gauge appears when it first means something, with one short word about it. Those who know the game see all at once.
 ## name: [step that brings it, what to say]
-const GAUGES := {pack = ["sift", "Your pack. It holds %d." % Data.PACK], money = ["sell", ""], count = ["sell", "All the spice left on this planet. Take it all."], water = ["ore", "Water. Open sand costs it, the hub refills it."], threat = ["harvester", "Worm sign. At 100 % one comes. Rock is safe."], power = ["gear", "Power. Too little of it slows every machine."]}
+const GAUGES := {pack = ["sift", "Your pack. It holds %d." % Data.PACK], money = ["sell", ""], count = ["sell", "All the spice left on this planet. Take it all."], water = ["ore", "Water. Sunlit sand costs it, the hub refills it."], threat = ["harvester", "Worm sign. At 100 % one comes. Rock is safe."], power = ["gear", "Power. Too little of it slows every machine."]}
 func known(g: String) -> bool:
 	if not Settings.v.guide or w.obj[0] >= Data.step(GAUGES[g][0]): return true
 	match g:
 		"pack": return w.pack_load() > 0
-		"water": return w.my_stat()[6] < 80.0
+		"water": return w.my_stat()[6] < 90.0
 		"threat": return w.st.threat > 15.0
 		"power": return w.st.draw > w.st.gen * 0.8
 	return false
@@ -67,7 +67,12 @@ func _show_known(first: bool) -> void:
 		if on and not c.visible and not first:
 			c.modulate.a = 0.0; create_tween().tween_property(c, "modulate:a", 1.0, 0.8); if GAUGES[g][1] != "" and not Settings.profile.get("tips", []).has(g): _tips.append([g, GAUGES[g][1], c])
 		c.visible = on
+	var all: bool = not Settings.v.guide; var armed: bool = w.player.weapon == 1; var me := w.my_stat()   # the rest only while it has something to say
+	_reveal(r_hp, all or me[2] < 100.0 or armed, first); _reveal(r_sh, w.st.techs.has("shield") and (all or armed or me[5] > 0.0), first); _reveal(rank_box, all or w.st.level > 0 or not w.st.raid.is_empty(), first)
 	if _tips and _tip == null: _say()
+func _reveal(c: Control, on: bool, now := false) -> void:
+	if c.visible == on: return
+	c.visible = on; c.modulate.a = 1.0; if on and not now: c.modulate.a = 0.0; c.create_tween().tween_property(c, "modulate:a", 1.0, 0.7)
 func _say() -> void:
 	if _tips.is_empty(): return
 	var q: Array = _tips.pop_front(); var c: Control = q[2]; await get_tree().process_frame; if not is_instance_valid(c): return
@@ -148,7 +153,7 @@ func _hint() -> void:
 		var k := []; for q in [["miner", "B build"], ["tech_harvester", "T research"], ["sell", "P market"], ["reach", "M map"], ["feed_hub", "I stores"], ["miner", "TAB from above"], ["harvester", "Q sword"]]: if at_step(q[0]): k.append(q[1])
 		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("H drumstake")
 		t = "     ".join(k)
-	hint.text = t
+	hint.text = t; hint_box.visible = t != ""
 func _harv() -> Dictionary: return Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
 func _process(dt: float) -> void: Probe.go(); _frame(dt); Probe.lap("hud")
@@ -166,8 +171,9 @@ func _draw_bar() -> void:
 	var s := w.st; var W := bar.size.x; var f: float = s.ext / s.reserve; bar.draw_rect(Rect2(0, 3, W, 2), Color(UI.BONE, 0.22)); bar.draw_rect(Rect2(0, 3, W * f, 2), UI.SPICE); for p in Data.PROPHECIES: bar.draw_rect(Rect2(W * p.pct - 0.5, 1, 1, 6), Color(UI.BONE, 0.75 if f >= p.pct else 0.35)); bar.draw_circle(Vector2(W * f, 4), 4, UI.SPICE, true, -1, true)
 func _draw_overlay() -> void:
 	var W := overlay.size.x; var H := overlay.size.y; var d0 := Color(0.05, 0.035, 0.02, 0.0); var d1 := Color(0.05, 0.035, 0.02, 0.50)
-	overlay.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(W, 0), Vector2(W, 190), Vector2(0, 190)]), PackedColorArray([d1, d1, d0, d0])); overlay.draw_polygon(PackedVector2Array([Vector2(0, H - 150), Vector2(W, H - 150), Vector2(W, H), Vector2(0, H)]), PackedColorArray([d0, d0, d1, d1]))
-	var c := overlay.size * 0.5; var p := w.player; if win == null and not p.dead and not p.vehicle: overlay.draw_circle(c, 2.0, Color(UI.BONE, 0.85), true, -1, true); overlay.draw_arc(c, 9, 0, TAU, 32, Color(UI.BONE, 0.18 if not p.lmb else 0.6), 1.2, true)
+	if top.visible: overlay.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(W, 0), Vector2(W, 190), Vector2(0, 190)]), PackedColorArray([d1, d1, d0, d0]))
+	if hint_box.visible: overlay.draw_polygon(PackedVector2Array([Vector2(0, H - 150), Vector2(W, H - 150), Vector2(W, H), Vector2(0, H)]), PackedColorArray([d0, d0, d1, d1]))
+	var c := overlay.size * 0.5; var p := w.player; if win == null and not p.dead and not p.vehicle: overlay.draw_circle(c, 2.0, Color(UI.BONE, 0.85), true, -1, true); if p.lmb or p.weapon == 1 or p.build != "" or p.removing: overlay.draw_arc(c, 9, 0, TAU, 32, Color(UI.BONE, 0.18 if not p.lmb else 0.6), 1.2, true)
 	if p.lmb and p.weapon == 1: overlay.draw_arc(c, 13, -PI / 2, -PI / 2 + TAU * clampf(p.lmb_t / 0.24, 0, 1), 32, UI.SPICE, 2.0, true)
 	var yaw := p.yaw
 	for e in w.ents.view.values():
@@ -196,7 +202,7 @@ func _draw_stuck() -> void:
 	var cam := w.player.cam; var n := 0
 	for id in w.stuck:
 		var b: Factory.B = w.fac.all.get(id); if b == null or not b.data.has("xf"): continue
-		var at: Vector3 = b.data.xf.origin + Vector3.UP * (Player.TOP.get(b.type, 2.0) + 1.0); var d := at.distance_to(cam.global_position); if d > 42.0 or cam.is_position_behind(at): continue
+		var at: Vector3 = b.data.xf.origin + Vector3.UP * (Data.TOP.get(b.type, 2.0) + 1.0); var d := at.distance_to(cam.global_position); if d > 42.0 or cam.is_position_behind(at): continue
 		n += 1; if n > 12: return
 		var q := cam.unproject_position(at); var a := clampf(1.5 - d / 32.0, 0.0, 1.0); var why: int = w.stuck[id]; overlay.draw_circle(q, 13.0, Color(0.06, 0.05, 0.04, 0.6 * a), true, -1, true); overlay.draw_arc(q, 13.0, 0, TAU, 32, Color(UI.BAD, a), 1.5, true)
 		if why > 0: overlay.draw_circle(q, 6.0, Color(Data.ITEMS[Data.KEYS[why]].color, a), true, -1, true)
@@ -218,17 +224,23 @@ func on_message(m: String, d: Variant) -> void:
 		"finale": finale(d)
 		"obj": _card_now()
 func toast(t: String, kind := "info") -> void:
-	var g := UI.Glass.new(12, 10, 0.55); var l := UI.wrap(UI.label(t, 14, {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.BONE)), 380); g.add_child(l); toasts.add_child(g); if toasts.get_child_count() > 5: toasts.get_child(0).queue_free()
-	g.modulate.a = 0.0; var a := g.create_tween(); a.tween_property(g, "modulate:a", 1.0, 0.2); a.tween_interval(6.0 if kind != "chat" else 10.0); a.tween_property(g, "modulate:a", 0.0, 0.6); a.tween_callback(g.queue_free); Sfx.play({good = "good", bad = "bad"}.get(kind, "note"))
-	if kind == "worm" and t.begins_with("WORM") or kind == "raid": big(t.get_slice(".", 0).get_slice(":", 0), t.get_slice("\"", 1) if kind == "raid" else "Get to rock. Break your step.", UI.SPICE if kind == "worm" else UI.BAD, 3.0)
+	if kind == "worm" and t.begins_with("WORM") or kind == "raid": Sfx.play("note"); big(t.get_slice(".", 0).get_slice(":", 0), t.get_slice("\"", 1) if kind == "raid" else (t.get_slice(": ", 1) if ": " in t else "Get to rock. Break your step."), UI.SPICE if kind == "worm" else UI.BAD, 3.0); return   # said once, large
+	var g := UI.Glass.new(12, 10, 0.55); var l := UI.wrap(UI.label(t, 14, {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.BONE)), 380); g.add_child(l); toasts.add_child(g); if toasts.get_child_count() > (2 if kind != "chat" else 5): var old := toasts.get_child(0); toasts.remove_child(old); old.queue_free()
+	g.modulate.a = 0.0; var a := g.create_tween(); a.tween_property(g, "modulate:a", 1.0, 0.2); a.tween_interval(6.0 if kind != "chat" else 10.0); a.tween_property(g, "modulate:a", 0.0, 0.6); a.tween_callback(g.queue_free); if kind != "info": Sfx.play({good = "good", bad = "bad"}.get(kind, "note"))
 func big(t: String, sub: String, c := UI.BONE, hold := 4.5) -> void:
 	for q in banner.get_children(): q.queue_free()
 	var a := UI.label(t.to_upper(), 58, c, "title", 200, 22); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _shadow(a); banner.add_child(a); var b := UI.label(sub, 18, UI.BONE, "body", 300); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _shadow(b); banner.add_child(b); banner.modulate.a = 0.0; var k := banner.create_tween(); k.tween_property(banner, "modulate:a", 1.0, 0.7); k.tween_interval(hold); k.tween_property(banner, "modulate:a", 0.0, 1.0)
 func prophecy(l: int) -> void: big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0); Sfx.play("prophecy"); if win: _rebuild.call_deferred()
 func achievement(id: String) -> void: ach_q.append(id); if not ach_busy: _next_ach()
+## Deeds wait: not in the first ten minutes, not in a fight, not over other news.
+func _calm() -> bool:
+	if w.st.time < 600.0 or toasts.get_child_count() > 0 or banner.modulate.a > 0.01 and banner.get_child_count() > 0 or not w.st.raid.is_empty(): return false
+	for e in w.ents.view.values(): if e.kind == "enemy" or e.kind == "worm" and e.state != "leave": return false
+	return true
 func _next_ach() -> void:
 	if ach_q.is_empty(): ach_busy = false; return
-	ach_busy = true; var d: Dictionary = Data.ACHIEVEMENTS[ach_q.pop_front()]; var g := UI.Glass.new(28, 12, 0.7); g.m.set_shader_parameter("accent", Color(UI.SPICE, 0.8)); var r := UI.h(14); g.add_child(r); var e := UI.Ring.new(38); e.value = 1.0; e.color = UI.SPICE; e.text = "✦"; r.add_child(e); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(d.name, 16, UI.BONE, "body", 600)); c.add_child(UI.label(d.desc, 13, UI.DIM)); r.add_child(Control.new()); _pin(g, 0.5, 0, Vector2(-190, 196), Vector2(380, 0)); UI.appear(g, Vector2(0, -30), 0.4); var t := g.create_tween(); t.tween_interval(4.2); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); _next_ach())
+	ach_busy = true; if not _calm(): get_tree().create_timer(3.0).timeout.connect(_next_ach); return
+	Sfx.play("ach"); var d: Dictionary = Data.ACHIEVEMENTS[ach_q.pop_front()]; var g := UI.Glass.new(28, 12, 0.7); g.m.set_shader_parameter("accent", Color(UI.SPICE, 0.8)); var r := UI.h(14); g.add_child(r); var e := UI.Ring.new(38); e.value = 1.0; e.color = UI.SPICE; e.text = "✦"; r.add_child(e); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(d.name, 16, UI.BONE, "body", 600)); c.add_child(UI.label(d.desc, 13, UI.DIM)); r.add_child(Control.new()); _pin(g, 0.5, 0, Vector2(-190, 196), Vector2(380, 0)); UI.appear(g, Vector2(0, -30), 0.4); var t := g.create_tween(); t.tween_interval(4.2); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); _next_ach())
 
 # ---------------------------------------------------------------- windows
 func _unhandled_input(e: InputEvent) -> void:

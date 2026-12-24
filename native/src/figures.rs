@@ -216,7 +216,8 @@ impl Fig {
     }
 
     fn animate(&mut self, dt: f32, ground: Ground, steps: &mut Vec<f32>) {
-        let c = self.scale; self.t += dt; self.life += dt; let moved = self.pos - self.last; if self.fresh || moved.length() > 4.0 { self.stand(); } self.last = self.pos; let full = whole(self.anim);
+        let c = self.scale; self.t += dt; self.life += dt; let mut moved = self.pos - self.last; if self.fresh || moved.length() > 4.0 { self.stand(); moved = Vector3::ZERO; }   // a jump across the map is not a step
+        self.last = self.pos; let full = whole(self.anim);
         // Another tool: the hands go down with the old one and come up with the new one, faster if it is needed at once.
         let hurry = if matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE) { 2.2 } else { 1.0 }; if self.tool != self.weapon { self.stow = if self.tool == 0 && self.stow < 0.01 { 1.0 } else { (self.stow + dt * hurry / 0.13).min(1.0) }; if self.stow >= 1.0 { self.tool = self.weapon; self.was = -1; } } else { self.stow = (self.stow - dt * hurry / 0.24).max(0.0); }
         let changed = self.anim != self.was;

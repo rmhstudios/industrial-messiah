@@ -8,7 +8,7 @@ class P:
 	var peer := 1; var name := "Worker"; var pos := Vector3.ZERO; var yaw := 0.0; var pitch := 0.0; var anim := 0
 	var hp := 100.0; var pack := {}; var mine := false; var macc := 0.0; var run := false; var sneak := false
 	var block := false; var block_t := 0.0; var dodge := 0.0; var shield := false; var shield_hp := 0.0; var hurt_t := 0.0
-	var vehicle := 0; var worm := 0; var dead := 0.0; var deaths := 0; var parries := 0; var cd := 0.0; var moving := false; var water := 100.0
+	var vehicle := 0; var worm := 0; var dead := 0.0; var deaths := 0; var parries := 0; var cd := 0.0; var moving := false; var water := 100.0; var shade := false; var well := false; var parched := 0
 	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var look := 0.0   ## requests handled, time of the last position, what they steer
 	func p2() -> Vector2: return Vector2(pos.x, pos.z)
 	func load() -> int:
@@ -142,12 +142,17 @@ func _done(id: String) -> float:
 # ---------------------------------------------------------------- players
 func join(peer: int, name: String) -> P:
 	var p := P.new(); p.peer = peer; p.name = name.strip_edges().left(20); if p.name == "": p.name = "Worker"
-	var a := peer % 8 * 0.785; p.pos = terrain.at(Vector2(cos(a), sin(a)) * 13.0) + Vector3.UP
-	players[peer] = p; toast(p.name + " joined the crew")
+	p.pos = _arrival(peer); players[peer] = p; if players.size() > 1: toast(p.name + " joined the crew")
 	var low := p.name.to_lower()
 	for n in ["paul", "duncan", "chani", "stilgar", "leto", "jessica", "gurney", "muad'dib"]: if low == n: ach("egg_name", peer); toast("The desert remembers that name.", "faith", peer)
 	if players.size() >= 8: ach("eight")
 	return p
+## Out of the hub's shadow on the side of the first erg, so the spice is what you see. Later the ground there may be built on.
+func _arrival(peer: int) -> Vector3:
+	var out := Data.erg_center(0).angle(); var q := Vector2.ZERO
+	for i in 32:
+		q = Vector2.from_angle(out + (peer % 8 - 3.5) * 0.11 + i * 0.196) * 16.0; if fac.at(Vector2i(floori(q.x * 0.5), floori(q.y * 0.5))) == null: break
+	return terrain.at(q) + Vector3.UP
 func leave(peer: int) -> void:
 	var p: P = players.get(peer); if not p: return
 	_exit(p); for k in p.pack: deposit(k, p.pack[k])
@@ -386,13 +391,12 @@ func _players(dt: float) -> void:
 	for p: P in players.values():
 		if p.dead > 0.0:
 			p.dead -= dt
-			if p.dead <= 0.0: p.hp = Data.PLAYER_HP; p.dead = 0.0; var a := rng.randf() * TAU; p.pos = terrain.at(Vector2(cos(a), sin(a)) * 13.0) + Vector3.UP; emit.call("spawn", p.pos, p.peer)
+			if p.dead <= 0.0: p.hp = Data.PLAYER_HP; p.dead = 0.0; p.water = 100.0; p.parched = 0; p.pos = _arrival(p.peer); emit.call("spawn", p.pos, p.peer)
 			continue
 		p.cd = maxf(0.0, p.cd - dt); p.dodge = maxf(0.0, p.dodge - dt); p.block_t = p.block_t + dt if p.block else 0.0; p.hurt_t = maxf(0.0, p.hurt_t - dt)
-		if p.hurt_t <= 0.0: p.hp = minf(Data.PLAYER_HP, p.hp + dt * 6.0); p.shield_hp = minf(60.0, p.shield_hp + dt * 12.0) if p.shield else 0.0
+		if p.hurt_t <= 0.0: p.hp = minf(Data.PLAYER_HP, p.hp + dt * 6.0) if p.water > 0.0 else p.hp; p.shield_hp = minf(60.0, p.shield_hp + dt * 12.0) if p.shield else 0.0
 		var o := p.p2(); var sand := not terrain.is_rock(o.x, o.y)
-		if p.vehicle == 0 and sand and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * 0.14)
-		elif o.length() < 25.0: p.water = minf(100.0, p.water + dt * 14.0)
+		_thirst(p, dt, sand)
 		if p.mine and p.vehicle == 0 and p.load() < Data.PACK:
 			var f := o + Vector2(-sin(p.yaw), -cos(p.yaw)) * 2.0; var ore := terrain.ore_at(f)
 			if ore != "":
@@ -404,6 +408,29 @@ func _players(dt: float) -> void:
 		if p.worm:
 			var w: Ent = ents.get(p.worm)
 			if w: p.pos = Vector3(w.pos.x, terrain.height(w.pos.x, w.pos.y) + 5.0, w.pos.y)
+
+func _thirst(p: P, dt: float, sand: bool) -> void:
+	if p.well or p.p2().length() < 25.0:
+		p.water = minf(100.0, p.water + dt * Data.WATER.refill)
+		if p.water > 70.0: p.parched = mini(p.parched, 1)
+	elif p.vehicle == 0 and sand and not p.shade and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * (Data.WATER.run if p.run and p.moving else Data.WATER.walk))
+	if p.water <= 0.0 and p.hp > Data.WATER.weak_hp: p.hp = maxf(Data.WATER.weak_hp, p.hp - dt * Data.WATER.weak)
+	var now := 3 if p.water <= 0.0 else (2 if p.water < Data.WATER.low else (1 if p.water < 70.0 else 0)); if now <= p.parched: return
+	p.parched = now; toast(["", "The sun is drying you out. Shade and night spare your water", "Too thirsty to run. Drink at the hub or a wind trap", "Your water is gone. You grow weak and stop healing"][now], "info" if now == 1 else "bad", p.peer)
+## Does something stand between them and the sun? Ground up to 90 m away, buildings up to 14 m.
+func shaded(at: Vector3) -> bool:
+	var d := Data.sun_dir(clock); if d.y <= 0.02: return true
+	var o := at + Vector3.UP * 1.2; var s := 1.5
+	while s < 90.0:
+		var q := o + d * s; var g := terrain.height(q.x, q.z); if g > q.y: return true
+		if s < 14.0: var b := fac.at(Vector2i(floori(q.x * 0.5), floori(q.z * 0.5))); if b and g + Data.TOP.get(b.type, 2.0) > q.y: return true
+		s *= 1.25
+	return false
+## Sun and wells change slowly, so once a second is enough.
+func _suits() -> void:
+	for p: P in players.values():
+		p.shade = shaded(p.pos); p.well = false
+		for b: Factory.B in fac.machines: if b.type == "windtrap" and b.center().distance_to(p.p2()) < Data.WATER.trap and fac.sat > 0.1: p.well = true; break
 
 func _nearest_pad(e: Ent) -> Factory.B:
 	var best: Factory.B = null; var bd := 1e18; var busy := {}
@@ -476,13 +503,40 @@ func _pick_noise(ns: Array) -> Array:
 		x -= n[1]; if x <= 0.0: return n
 	return ns.back() if ns.size() > 0 else []
 
-func spawn_worm(at: Vector2, rogue := false) -> Ent:
-	var a := rng.randf() * TAU; var from := at + Vector2(cos(a), sin(a)) * 330.0
+## A called worm (a thumper) comes in over the side with the least rock in its way.
+func spawn_worm(at: Vector2, rogue := false, called := false) -> Ent:
+	var a := rng.randf() * TAU; if called: a = _open_side(at, a)
+	var from := at + Vector2(cos(a), sin(a)) * 330.0
 	for i in 12:
 		if absf(from.x) < 930.0 and absf(from.y) < 930.0 and not terrain.is_rock(from.x, from.y): break
 		a += 0.6; from = at + Vector2(cos(a), sin(a)) * 330.0
 	var e := spawn("worm", from); e.rogue = rogue; e.target = at; e.state = "approach"; e.maxhp = Data.WORM_HP * (1.0 + level * 0.12) * lerpf(1.0, float(crew_def().raid), 0.7); e.hp = e.maxhp; e.yaw = atan2(-(at.x - from.x), -(at.y - from.y))
-	toast("WORM SIGN" if not rogue else "ROGUE WORM: it is coming for the base", "worm"); fx("wormsign", terrain.at(from), e.id); return e
+	toast(("WORM SIGN" if not called else "WORM SIGN: The thumper called it. " + ("Let it circle, then climb" if techs.has("hooks") else "Stand well clear")) if not rogue else "ROGUE WORM: it is coming for the base", "worm"); fx("wormsign", terrain.at(from), e.id); return e
+func _open_side(at: Vector2, a: float) -> float:
+	var best := a; var least := 999
+	for i in 16:
+		var t := a + i * TAU / 16.0; var n := 0; for k in 40: var q := at + Vector2.from_angle(t) * (k + 1) * 8.25; if terrain.is_rock(q.x, q.y) or absf(q.x) > 930.0 or absf(q.y) > 930.0: n += 1
+		if n < least: least = n; best = t
+	return best
+func _thumping(at: Vector2) -> bool:
+	for b: Factory.B in fac.machines: if b.kind == "thumper" and b.timer > 0.0 and b.center().distance_to(at) < 8.0: return true
+	return false
+static func _worm_ground(ter: Terrain, q: Vector2) -> bool: return absf(q.x) < 925.0 and absf(q.y) < 925.0 and (q.length() < Data.PLATEAU_R + 6.0 or not ter.is_rock(q.x, q.y))
+## One step of a ridden worm: turns to where the rider looks, but goes round rock and the edge of the map instead of
+## stopping at it. The plateau counts as open, because riding home is how you get off. Returns x, y, yaw.
+static func steer_worm(ter: Terrain, pos: Vector2, yaw: float, want: float, dt: float) -> Vector3:
+	var free := func(y: float) -> float:   # metres until something is in the way, 28 at most
+		for s in [Data.WORM_RIDE * dt * 0.45, 0.4, 0.9, 1.5, 4.0, 7.0, 10.0, 13.5, 17.0, 21.0, 25.0]: if not _worm_ground(ter, pos + Vector2(-sin(y), -cos(y)) * s): return s
+		return 28.0
+	var goal := want
+	if free.call(want) < 28.0:
+		var least := 1e9
+		for i in 24: var y := want + i * TAU / 24.0; var c: float = absf(angle_difference(y, want)) + 0.6 * absf(angle_difference(y, yaw)) + (28.0 - free.call(y)) * 0.4; if c < least: least = c; goal = y
+	var ahead: bool = free.call(yaw) > 13.0; yaw = rotate_toward(yaw, yaw + angle_difference(yaw, goal), dt * (Data.WORM_TURN if ahead else 2.6))
+	var n := pos + Vector2(-sin(yaw), -cos(yaw)) * Data.WORM_RIDE * dt * (1.0 if ahead else 0.45)
+	if not _worm_ground(ter, n):   # nose against the rock: slide off sideways, or turn on the spot
+		n = pos + Vector2(-sin(goal), -cos(goal)) * Data.WORM_RIDE * dt * 0.45; if not _worm_ground(ter, n) and _worm_ground(ter, pos): n = pos
+	return Vector3(n.x, n.y, yaw)
 func _rogue(at: Vector2) -> void: ach("worm_escape"); var e := spawn_worm(at, true); e.pos = at; e.state = "emerge"; e.t = 0.0
 
 func _worm(e: Ent, dt: float) -> void:
@@ -504,6 +558,7 @@ func _worm(e: Ent, dt: float) -> void:
 			if d.length() < 5.0: e.state = "emerge"; e.t = 0.0; e.hit = false; fx("emerge", terrain.at(e.pos), e.id)
 			elif e.t > 70.0 or e.dist > 12.0: 
 				if h and h.driver: ach("close_call", h.driver)
+				if not e.rogue and _thumping(e.target): threat = 100.0; worm_cd = 6.0   # it could not get here. The thumper still beats, so another tries
 				e.state = "leave"; e.t = 0.0
 		"emerge":
 			if e.t > 1.1 and e.dist >= 0.0: e.dist = -1.0; _bite(e)
@@ -523,18 +578,18 @@ func _worm(e: Ent, dt: float) -> void:
 			if trust:   # steered by the rider's machine, see Net._apply_state
 				if e.pos.length() < Data.PLATEAU_R + 4.0: _dismount(r); return
 				_trample(e, dt); return
-			e.yaw = rotate_toward(e.yaw, r.yaw, dt * 0.9); var np := e.pos + f * 21.0 * dt; e.dist += 21.0 * dt
-			if terrain.is_rock(np.x, np.y) or absf(np.x) > 925.0 or absf(np.y) > 925.0:
-				e.yaw += dt * 2.0
-				if np.length() < Data.PLATEAU_R + 6.0: _dismount(r)
-			else: e.pos = np
+			var to := steer_worm(terrain, e.pos, e.yaw, r.yaw, dt); var np := Vector2(to.x, to.y)
+			if np.length() < Data.PLATEAU_R + 6.0 and terrain.is_rock(np.x, np.y): _dismount(r); return
+			e.dist += np.distance_to(e.pos); e.pos = np; e.yaw = to.z
 			_trample(e, dt)
 		"leave": e.pos += f * 12.0 * dt; if e.t > 7.0: ents.erase(e.id)
 
 func _trample(e: Ent, dt: float) -> void:
 	if e.dist > 2000.0: ach("worm_ride_far", e.driver)
 	for o: Ent in ents.values(): if o.kind == "enemy" and o.pos.distance_to(e.pos) < 9.0: hurt_enemy(o, 400.0 * dt); if o.hp <= 0.0: ach("first_kill", e.driver)
-	var r: P = players.get(e.driver); if e.t > 150.0 and r: _dismount(r)
+	var r: P = players.get(e.driver); if not r: return
+	if e.t > Data.WORM_TIRE: _dismount(r)
+	elif e.t > Data.WORM_TIRE - 15.0 and e.t - dt <= Data.WORM_TIRE - 15.0: toast("The worm tires. It dives in 15 seconds", "bad", r.peer)
 func _rogue_target(e: Ent) -> Factory.B:
 	var cur: Factory.B = fac.all.get(e.tid); if cur: return cur
 	var best: Factory.B = null; var bd := 1e18
@@ -676,10 +731,10 @@ func _second() -> void:
 	worm_cd -= 1.0
 	if count_ents("worm") < 1 + level / 6: threat += minf(loud, 14.0) * 0.083
 	threat = maxf(0.0, threat - (0.4 if loud < 0.5 else 0.0))
-	if threat >= 100.0 and worm_cd <= 0.0 and ns.size() > 0: threat = 0.0; worm_cd = 45.0; spawn_worm(_pick_noise(ns)[0])
+	if threat >= 100.0 and worm_cd <= 0.0 and ns.size() > 0: threat = 0.0; worm_cd = 45.0; var at: Vector2 = _pick_noise(ns)[0]; spawn_worm(at, false, _thumping(at))
 	threat = minf(threat, 100.0)
 	if level >= 6: rogue_t -= 1.0; if rogue_t <= 0.0: rogue_t = rng.randf_range(2400.0, 3600.0); var b := _rogue_target(Ent.new()); if b: spawn_worm(b.center(), true)
-	_raid_second(); _towers(); _contracts_second(); _progress()
+	_suits(); _raid_second(); _towers(); _contracts_second(); _progress()
 	for b: Factory.B in fac.machines:
 		if b.kind == "thumper" and b.timer > 0.0: b.timer = maxf(0.0, b.timer - 1.0); _drum(b)
 		if b.type == "worm_pen" and b.idle > 420.0: toast("A starving worm broke out of its pen", "worm"); _kill_building(b)

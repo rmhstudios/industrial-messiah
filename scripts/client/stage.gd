@@ -3,6 +3,7 @@ extends RefCounted
 ## Builds showcase situations directly in the simulation. Used by screenshots, the trailer and benchmarks.
 
 static func rich(s: Sim, level := 9) -> void:
+	if s.fac.home() == null: s.old_hub()
 	for t in Data.TECHS: s.techs[t] = true
 	for k in Data.ITEMS: s.storage[k] = 900 + (hash(k) % 500)
 	s.credits = 4.2e6; s.level = level; s.objective = Data.OBJECTIVES.size() - 1; s._cap = 6000

@@ -107,10 +107,10 @@ func _secret(k: int) -> void:
 
 func set_build(t: String) -> void:
 	build = t; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
-	_ghosts = []; w.hud.on_build(t)
+	_ghosts = []; _kit_rot = -1; w.hud.on_build(t)
 func _press() -> void:
 	if vehicle: dig = not dig; return
-	if build != "": drag = tile_at(cursor) if cursor.is_finite() else Vector2i(9999, 0); return
+	if build != "": _edge = rot; drag = tile_at(cursor) if cursor.is_finite() else Vector2i(9999, 0); return
 	if removing:
 		if target.has("b"): w.guess.act("remove", [target.b.id])
 		return
@@ -119,7 +119,7 @@ func _release() -> void:
 	if build != "":
 		if drag.x != 9999 and cursor.is_finite():
 			if path.size() > 1: w.guess.act("line", [build, path])
-			else: w.guess.act("build", [build, tile_at(cursor), rot])
+			elif path: w.guess.act("build", [build, path[0][0], path[0][1]])
 		drag = Vector2i(9999, 0); path = []; return
 	if lmb and weapon == 1 and hands() and act == 0: attack(lmb_t > 0.24)
 	lmb = false
@@ -150,6 +150,9 @@ func _use() -> void:
 		"deposit": w.guess.act("deposit"); Sfx.play("drop", pos)
 		"hub": w.hud.open("market")
 		"panel": w.hud.open_machine(target.b)
+		"stores": w.hud.open("stores")
+		"bed": Net.send("bed", [target.b.id])
+		"mend": Net.send("mend"); kneel_t = 0.9
 		"thump": Net.send("thump", [target.b.id])
 		"launch": launch(target.b)
 ## A drumstake goes into the sand right in front of you.
@@ -163,10 +166,19 @@ func launch(b: Factory.B) -> void:
 
 func wish() -> Vector3:
 	var m := Pad.move() if control else Vector2.ZERO; var x := float(key(KEY_D)) - float(key(KEY_A)) + m.x; var z := float(key(KEY_S)) - float(key(KEY_W)) + m.y; var v := Vector3(x, 0, z).rotated(Vector3.UP, yaw); return v.limit_length(1.0) if v.length() > 0.1 else Vector3.ZERO
-func tile_at(p: Vector3) -> Vector2i: var n: int = Data.BUILDINGS[build].size if build != "" else 1; return Vector2i(floori((p.x - n + 1.0) / 2.0 + 0.0), floori((p.z - n + 1.0) / 2.0 + 0.0))
+## Walls stand on the edge nearest to where you look. While you draw a line they keep to the side it began with.
+func _wall_at(p: Vector3) -> Array:
+	var t := Factory.tile(p); var f := Vector2(p.x * 0.5 - t.x, p.z * 0.5 - t.y); var best := []; var bd := 9.0
+	for q in [[t, 0, f.x], [t + Vector2i(1, 0), 0, 1.0 - f.x], [t, 1, f.y], [t + Vector2i(0, 1), 1, 1.0 - f.y]]: if q[2] < bd and (drag.x == 9999 or q[1] == _edge): bd = q[2]; best = [q[0], q[1]]
+	return best
+var _edge := 0; var _kit_rot := -1
+func tile_at(p: Vector3) -> Vector2i:
+	if build != "" and Data.BUILDINGS[build].get("layer", 0) == 2: return _wall_at(p)[0]
+	var n: int = Data.BUILDINGS[build].size if build != "" else 1; return Vector2i(floori((p.x - n + 1.0) / 2.0 + 0.0), floori((p.z - n + 1.0) / 2.0 + 0.0))
 
 func surface(p: Vector3, step := 0.55) -> Array:   ## [floor height, blocked by building]
 	var g: float = w.terrain.height(p.x, p.z); var b: Factory.B = w.fac.at(Vector2i(floori(p.x * 0.5), floori(p.z * 0.5)))
+	var k: float = w.fac.deck(p, step); if not is_nan(k) and (p.y + step >= k or b == null): g = maxf(g, k)
 	if b == null or not b.data.has("xf"): return [g, null]
 	var top: float = b.data.xf.origin.y + Data.TOP.get(b.type, 2.0); if p.y + step >= top: return [maxf(g, top), b]
 	return [g, b, true]
@@ -185,7 +197,7 @@ func _physics(dt: float) -> void:
 	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0
 	var mv := (Vector3(vel.x, 0, vel.z) + push) * dt
 	for ax in [Vector3(mv.x, 0, 0), Vector3(0, 0, mv.z)]:
-		var n: Vector3 = pos + ax; var probe: Vector3 = n + ax.normalized() * 0.32; if surface(probe).size() < 3: pos = n
+		var n: Vector3 = pos + ax; var probe: Vector3 = n + ax.normalized() * 0.32; if surface(probe).size() < 3 and w.fac.wall(pos, probe) == null: pos = n
 	pos.x = clampf(pos.x, -1000, 1000); pos.z = clampf(pos.z, -1000, 1000); pos.y += vel.y * dt; var f: float = surface(pos)[0]
 	if pos.y <= f or (grounded and pos.y - f < 0.45 and vel.y <= 0.0):
 		if not grounded and vel.y < -7.0: w.fx.burst("land", Vector3(pos.x, f, pos.z)); w.tv.stamp(Vector3(pos.x, f, pos.z), yaw, 0.5, 0.5, 0.14, 0.06); Sfx.play("land", pos); trauma = maxf(trauma, minf(0.6, -vel.y * 0.02))
@@ -305,8 +317,10 @@ func _camera(dt: float) -> void:
 
 ## How many steps back the camera can go from there before it meets ground or a building.
 func _room(from: Vector3, back: Vector3, step: float) -> int:
-	for i in 12: var n := from + back * step * (i + 1); var s := surface(n, 0.0); if s[0] + 0.35 > n.y or s.size() > 2: return i
+	for i in 12: var n := from + back * step * (i + 1); var s := surface(n, 0.0); if s[0] + 0.35 > n.y or s.size() > 2 or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3): return i
 	return 12
+
+func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
 
 func _aim() -> void:
 	target = {}; if dead: return
@@ -323,13 +337,19 @@ func _aim() -> void:
 	if target: return
 	var b: Factory.B = null; for i in 14: var q := pos + Vector3.UP * 1.2 + d * i * 0.6; b = w.fac.at(Vector2i(floori(q.x * 0.5), floori(q.z * 0.5))); if b: break
 	if removing and cursor.is_finite(): b = w.fac.at(Vector2i(floori(cursor.x * 0.5), floori(cursor.z * 0.5))) if b == null else b
+	var shell: Factory.B = w.fac.look(o, d, 14.0); if removing and shell and (b == null or shell.def.layer): b = shell
+	elif b == null and shell and shell.hp < shell.maxhp * 0.98: b = shell
 	if b:
 		var bad: String = w.trouble(b); target = {b = b, text = b.def.name + ("   " + bad if bad else "")}
 		if not removing:
 			if b.kind in ["crafter", "sorter", "port"]: target.use = "panel"
 			elif b.kind == "thumper": target.use = "thump"; target.text = "Wind up drumstake"
 			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
-	if p2().length() < 22.0 and (b == null or b.kind == "hub") and not removing: target = {use = "deposit", text = "Unload pack"} if w.pack_load() > 0 else ({use = "hub", text = "Open the hub"} if b or p2().length() < 13.0 else {})
+			elif b.kind == "bed": target.use = "bed"; target.text = "Make this bunk yours"
+			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
+	var home: Factory.B = w.fac.store_near(p2()) if not removing and (b == null or b.def.has("reach")) else null
+	if home: target = {use = "deposit", text = "Unload pack"} if w.pack_load() > 0 else ({use = "hub" if home.type == "hub" else "stores", text = "Open the market" if home.type == "hub" else "Open the stores"} if b or home.center().distance_to(p2()) < 6.0 else {})
+	if not removing and (b and b.hp < b.maxhp * 0.98 or not target.has("use") and w.near_ruin(p2())): target = {b = b, use = "mend", text = "Mend everything near" + ("   %s %d %%" % [b.def.name, b.hp / b.maxhp * 100.0] if b else "")}
 	if p2().distance_to(w.terrain.landmarks.box) < 3.0: target = {use = "", text = "Put your hand in the box (hold)"}
 
 func _taken(t: Vector2i) -> bool: var b: Factory.B = w.fac.at(t); return b != null and not Factory.beltlike(b)
@@ -352,9 +372,36 @@ func _blocked() -> String:
 		if not Factory.beltlike(b): return "Something is in the way"
 		if b.kind == "belt" and b.rot != path[i][1]: return "Another conveyor is in the way"
 	return "" if again and (path.size() > 1 or first.rot != path[0][1]) else w.fac.can_place(build, path[0][0])
+## The same for foundations and roofs, which fill a field, for walls, which make a line, and for a whole room.
+func _ghost_room() -> void:
+	var d: Dictionary = Data.BUILDINGS[build]; var cost: Dictionary = d.cost; var n := 1
+	if d.kind == "kit":
+		path = [[tile_at(cursor), rot]]; why = w.fac.can_place(build, path[0][0], rot); cost = w.fac.kit_cost(path[0][0], rot)
+		if _kit_rot != rot or _ghosts.size() != 1:
+			for g in _ghosts: g.queue_free()
+			var all := Node3D.new(); w.add_child(all); _ghosts = [all]; _kit_rot = rot
+			for q in Factory.kit(Vector2i.ZERO, rot): var g := Mats.node(q[0]); g.transform = w.builds.piece_at(q[0], q[1], q[2], 0.0); all.add_child(g); for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ghosts[0].visible = true; _ghosts[0].position = Vector3(path[0][0].x * 2.0, w.fac.level_for("floor", path[0][0], 0) + 0.02, path[0][0].y * 2.0)
+	else:
+		var t := tile_at(cursor); var r := 0
+		if d.layer == 2: var e := _wall_at(cursor); if e.is_empty(): return
+		if d.layer == 2: r = _wall_at(cursor)[1]
+		if drag.x == 9999: _edge = r; rot = r; path = [[t, r]]
+		elif d.layer == 2:
+			var v := t - drag; var l := v.y if r == 0 else v.x; for i in mini(absi(l), 39) + 1: path.append([drag + (Vector2i(0, i * signi(l)) if r == 0 else Vector2i(i * signi(l), 0)), r])
+		else:
+			for y in mini(absi(t.y - drag.y), 8) + 1: for x in mini(absi(t.x - drag.x), 8) + 1: path.append([drag + Vector2i(x * signi(t.x - drag.x), y * signi(t.y - drag.y)), 0])
+		var free := path.filter(func(q): return not w.fac.shell.has(Factory.key(build, q[0], q[1]))); if free: path = free
+		why = w.fac.can_place(build, path[0][0], path[0][1]); n = path.size()
+		while _ghosts.size() < path.size():
+			var g := Mats.node(build); w.add_child(g); _ghosts.append(g); for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in _ghosts.size(): _ghosts[i].visible = i < path.size(); if i < path.size(): _ghosts[i].transform = w.builds.piece_at(build, path[i][0], path[i][1]).translated(Vector3.UP * 0.02)
+	if why == "": why = w.cant_afford(cost, n)
+	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
 func _ghost() -> void:
 	path = []; why = ""; if not cursor.is_finite(): for g in _ghosts: g.visible = false
 	if not cursor.is_finite(): why = "Too far away"; return
+	if Data.BUILDINGS[build].kind in ["shell", "kit"]: _ghost_room(); return
 	var t := tile_at(cursor)
 	if drag.x != 9999 and Data.BUILDINGS[build].size == 1 and drag != t:
 		var a := drag; var dx := signi(t.x - a.x); var dz := signi(t.y - a.y); var xfirst := absi(t.x - a.x) >= absi(t.y - a.y); var guard := 0
@@ -367,7 +414,7 @@ func _ghost() -> void:
 		var g := Mats.node(build); w.add_child(g); _ghosts.append(g)
 		if Data.BUILDINGS[build].kind in Factory.LOGISTICS and build != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
 		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	why = _blocked()
+	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
 	if why == "": why = w.cant_afford(Data.BUILDINGS[build].cost, path.size())
 	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
 	for i in _ghosts.size():

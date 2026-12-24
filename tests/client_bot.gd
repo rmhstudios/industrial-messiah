@@ -47,13 +47,15 @@ func step(name: String, ok: bool) -> bool: note(("ok    " if ok else "FAIL  ") +
 func opening() -> bool:
 	var s := Net.sim; var ok := true; var p := w.player; await wait(0.5); s.raid_t = 1e9
 	var start := p.p2(); await tap(KEY_SPACE); await wait(0.2); ok = step("jump leaves the ground", not p.grounded) and ok; await wait(1.0)
+	ok = step("nothing stands but the wreck you came in: %d buildings" % w.fac.all.size(), w.fac.all.is_empty()) and ok; ok = step("pitch the shack", await place("shack", Vector2i(-2, -2))) and ok
 	var c := Data.erg_center(0); var edge := c; for i in 60: var q := start.lerp(c, i / 60.0); if s.spice.amount_at(q) > 0.05: edge = q; break
 	ok = step("walk %d m to the spice" % start.distance_to(edge), await walk(edge + (c - edge).normalized() * 8.0)) and ok
 	mouse(true); var done := await until(func(): return w.pack_load() >= 40, 75.0); mouse(false); ok = step("sift spice: pack %d" % w.pack_load(), done) and ok
-	ok = step("walk home", await walk(Vector2(0, 13), 3.0)) and ok; await wait(0.3); await tap(KEY_E); await wait(0.6); ok = step("unload: stores hold %d" % s.storage.get("raw_spice", 0), s.storage.get("raw_spice", 0) >= 40) and ok
+	ok = step("walk home", await walk(Vector2(0, 9), 3.0)) and ok; await wait(0.3); await tap(KEY_E); await wait(0.6); ok = step("unload: stores hold %d" % s.storage.get("raw_spice", 0), s.storage.get("raw_spice", 0) >= 40) and ok
 	var o = null; for q in w.terrain.ores: if q.item == "ore_fe" and (o == null or q.pos.length() < o.pos.length()): o = q
 	ok = step("walk to ferrite", await walk(o.pos, 2.0)) and ok; mouse(true); done = await until(func(): return w.my_stat()[3].get("ore_fe", 0) >= 60, 90.0); mouse(false); ok = step("dig ore", done) and ok
-	await tap(KEY_P); await wait(0.3); ok = step("P opens the hub market", w.hud.win != null and w.hud.tab == "market") and ok; Net.send("sell", ["raw_spice", 40]); await wait(0.6); ok = step("sell: %.0f solars" % s.credits, s.credits > 0) and ok; await tap(KEY_ESCAPE)
+	await tap(KEY_P); await wait(0.3); ok = step("no market without a mast", w.hud.win == null) and ok; ok = step("raise the mast", await place("mast", Vector2i(-6, 2))) and ok
+	await tap(KEY_P); await wait(0.3); ok = step("P opens the market", w.hud.win != null and w.hud.tab == "market") and ok; Net.send("sell", ["raw_spice", 40]); await wait(0.6); ok = step("sell: %.0f solars" % s.credits, s.credits > 0) and ok; await tap(KEY_ESCAPE)
 	var sp := Vector2i(floori(o.pos.x / 2), floori(o.pos.y / 2)); ok = step("place miner", await place("miner", sp - Vector2i(1, 1), 0)) and ok
 	s.storage.plate = 400; s.storage.gear = 60; s.storage.wire = 60; await wait(0.6)
 	# find clear ground for a smelter and run belts miner -> smelter -> hub
@@ -64,6 +66,13 @@ func opening() -> bool:
 	for i in 5: w.hud.market_tab = i; w.hud.open("market"); await wait(0.6)
 	w.hud.close(); for i in 5: w.hud.set_tab = i; w.hud.open("settings"); await wait(0.2)
 	w.hud.close(); w.hud.open_machine(w.fac.at(out_t + Vector2i(6, -1))); await wait(0.6); ok = step("machine window", w.hud.win != null) and ok; w.hud.close()
+	# a room: walls stop you, the doorway does not, a bunk goes in and what breaks can be mended
+	await walk(Vector2(-10, -20), 3.0); var rt := Vector2i(-7, -16); p.set_build("room"); p.rot = 1; await look(w.terrain.at((Vector2(rt) + Vector2(1.5, 1.5)) * 2.0)); mouse(true); await wait(0.1); mouse(false); await wait(0.5); p.set_build(""); ok = step("place a whole room: %d pieces" % w.fac.shell.size(), w.fac.shell.size() == 30) and ok
+	var dr: Factory.B = null; for b in w.fac.shell.values(): if b.type == "door": dr = b
+	if dr: var inn := dr.center() + Vector2(0, -3); await walk(dr.center() + Vector2(0, 3), 0.6); ok = step("walk in through the doorway", await walk(inn, 0.9, 6.0) and w.fac.indoors(Factory.tile(p.pos))) and ok; p.yaw = PI * 0.5; key(KEY_W, true); await wait(1.5); key(KEY_W, false); ok = step("a wall stops you", w.fac.indoors(Factory.tile(p.pos))) and ok
+	Net.send("build", ["bed", rt, 0]); await wait(0.4); ok = step("a bunk of your own", s.beds.size() == 1) and ok; var pl := w.fac.piece(rt + Vector2i(0, 1), 2)
+	if pl: s.hurt_building(s.fac.all[pl.id], 9999.0); await wait(0.5); ok = step("a broken wall leaves rubble", s.ruins.size() == 1 and w.near_ruin(s.ruins[0][5])) and ok; Net.send("mend"); await wait(0.5); ok = step("and can be mended", s.ruins.is_empty() and w.fac.shell.size() == 30) and ok
+	if dr: await walk(dr.center() + Vector2(0, -2), 0.8); await walk(dr.center() + Vector2(0, 4), 1.0)
 	# drive a harvester
 	s.techs.harvester = true; var h := s.spawn("harvester", p.p2() + Vector2(9, 0)); await wait(0.5); await walk(h.pos, 7.0); await tap(KEY_E); await wait(0.5); ok = step("enter harvester", p.vehicle == h.id) and ok
 	var from := h.pos; key(KEY_W, true); p.yaw = 0; await wait(6.0); key(KEY_W, false); ok = step("drove %.0f m" % h.pos.distance_to(from), h.pos.distance_to(from) > 15.0) and ok; h.pos = c; w.ents.view[h.id].pos = c; p.vpos = c; await wait(0.2); mouse(true); await wait(0.1); mouse(false); key(KEY_W, true); await wait(8.0); key(KEY_W, false); ok = step("harvested %d into the hopper" % h.hopper, h.hopper > 10) and ok; await tap(KEY_E); await wait(0.5); ok = step("leave harvester", p.vehicle == 0) and ok
@@ -94,6 +103,10 @@ func tile(v: Vector2) -> Vector2i: return Vector2i(floori(v.x / 2), floori(v.y /
 func _do_reach(g: Array) -> void: await walk(g[0], 3.0)
 func _do_sift(_g: Array) -> void: mouse(true); await until(func(): return w.pack_load() >= 42, 90.0); mouse(false)
 func _do_deposit(g: Array) -> void: await walk(g[0], 19.0); await tap(KEY_E)
+func _do_shack(_g: Array) -> void: await put("shack", Vector2i(-2, -2))
+func _do_mast(_g: Array) -> void: await put("mast", Vector2i(-6, 2))
+func _do_room(_g: Array) -> void:
+	await have(w.fac.kit_cost(Vector2i(4, -9), 1)); await walk(Vector2(11, -6), 2.0); w.player.set_build("room"); w.player.rot = 1; await look(w.terrain.at(Vector2(11, -15))); mouse(true); await wait(0.1); mouse(false); await wait(0.5); w.player.set_build("")
 func _do_sell(_g: Array) -> void: await tap(KEY_P); await wait(1.0); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.6); await tap(KEY_ESCAPE)
 func _do_ore(g: Array) -> void: await walk(g[0], 2.0); mouse(true); await until(func(): return w.my_stat()[3].get("ore_fe", 0) >= 20, 60.0); mouse(false)
 var fe := Vector2i.ZERO; var cu := Vector2i.ZERO

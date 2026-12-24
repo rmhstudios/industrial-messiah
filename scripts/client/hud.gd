@@ -50,7 +50,7 @@ func _state(first := false) -> void:
 # ---------------------------------------------------------------- the guide
 ## A gauge appears when it first means something, with one short word about it. Those who know the game see all at once.
 ## name: [step that brings it, what to say]
-const GAUGES := {pack = ["sift", "Your pack. It holds %d." % Data.PACK], money = ["sell", ""], count = ["sell", "All the spice left on this planet. Take it all."], water = ["ore", "Water. Sunlit sand costs it, the hub refills it."], threat = ["harvester", "Worm sign. At 100 % one comes. Rock is safe."], power = ["gear", "Power. Too little of it slows every machine."]}
+const GAUGES := {pack = ["sift", "Your pack. It holds %d." % Data.PACK], money = ["sell", ""], count = ["sell", "All the spice left on this planet. Take it all."], water = ["ore", "Water. Sunlit sand costs it. Shade saves it, home refills it."], threat = ["harvester", "Worm sign. At 100 % one comes. Rock is safe."], power = ["gear", "Power. Too little of it slows every machine."]}
 func known(g: String) -> bool:
 	if not Settings.v.guide or w.obj[0] >= Data.step(GAUGES[g][0]): return true
 	match g:
@@ -105,7 +105,7 @@ func _where(m: String) -> Array:
 	var p := w.player.p2(); var at := Vector2.INF; var n := ""
 	match m:
 		"spice": at = w.spot_of_spice(); n = "Spice"
-		"hub": at = Vector2.ZERO; n = "Hub"
+		"hub": var home: Factory.B = w.fac.home(); if home: at = home.center(); n = home.def.name
 		"ore_fe", "ore_cu":
 			n = Data.ITEMS[m].name
 			for v in w.terrain.ores: if v.item == m and v.pos.length() < at.length(): at = v.pos
@@ -126,7 +126,7 @@ func _draw_radar() -> void:
 	for i in Data.ERGS.size(): var v: Vector2 = P.call(Data.erg_center(i)); var r: float = Data.ERGS[i].r * k; if v.length() < R + r: _ring(c, v, r, R, Color(UI.SPICE, 0.9 if w.claims[i] else 0.4))
 	if w.st.techs.has("thumpers"): for q in w.terrain.deeps: var v: Vector2 = P.call(q); var r := Data.DEEP_R * k; if v.length() < R + r: _ring(c, v, r, R, Color(UI.EYES, 0.8))
 	for o in w.terrain.ores: pip.call(o.pos, 3.0, Color(Data.ITEMS[o.item].color).lightened(0.25))
-	pip.call(Vector2.ZERO, 5.0, UI.BONE)
+	var home: Factory.B = w.fac.home(); if home: pip.call(home.center(), 5.0, UI.BONE)
 	for e in w.ents.view.values(): pip.call(e.pos, 4.5 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in ["harvester", "thopter"] else (UI.GOOD if e.kind == "guard" else UI.BAD))
 	for id in w.ents.people: if id != w.my_id: var q: Vector3 = w.ents.people[id].pos; pip.call(Vector2(q.x, q.z), 3.0, UI.EYES)
 	var g := goal(); if g: var v: Vector2 = P.call(g[0]); var far := v.length() > R - 8.0; var at := c + v.limit_length(R - 8.0); var b := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005); radar.draw_circle(at, 4.0, UI.SPICE, true, -1, true); radar.draw_arc(at, 6.0 + 5.0 * b, 0, TAU, 24, Color(UI.SPICE, 0.9 - 0.8 * b), 1.5, true); if far: var d := v.normalized(); radar.draw_colored_polygon(PackedVector2Array([c + d * (R - 1.0), c + d.rotated(0.09) * (R - 8.0), c + d.rotated(-0.09) * (R - 8.0)]), UI.SPICE)
@@ -210,7 +210,7 @@ func _draw_stuck() -> void:
 		if why > 0: overlay.draw_circle(q, 6.0, Color(Data.ITEMS[Data.KEYS[why]].color, a), true, -1, true)
 		else: overlay.draw_string(UI.font("body", 700), q + Vector2(-3 if why == -3 else -5, 6), "?" if why == -3 else ("→" if why == -2 else ("…" if why == -4 else "≡")), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(UI.BONE, a))
 func _marks() -> Array:
-	var r := []; var p := w.player.pos; if p.length() > 90.0: r.append([Vector3(0, 26, 0), "Hub", UI.BONE])
+	var r := []; var p := w.player.pos; var home: Factory.B = w.fac.home(); if home and home.center().distance_to(w.player.p2()) > 90.0: r.append([w.terrain.at(home.center()) + Vector3.UP * (26.0 if home.type == "hub" else 9.0), home.def.name, UI.BONE])
 	for e in w.ents.view.values(): if e.kind == "harvester" and not e.driver and (e.hopper >= _harv().cap * 0.98 and not e.auto): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 9, e.pos.y), "Hopper full", UI.SPICE])
 	for id in w.ents.people: if id != w.my_id: var q: Dictionary = w.ents.people[id]; var n := ""; for s in w.st.players: if s[0] == id: n = s[1]
 	for s in w.st.players: if s[0] != w.my_id and w.ents.people.has(s[0]): r.append([w.ents.people[s[0]].get("at", Vector3.ZERO) + Vector3.UP * 2.3, s[1], UI.EYES])
@@ -334,6 +334,7 @@ func toggle(t: String) -> void:
 	if win and tab == t: close()
 	else: open(t)
 func open(t: String) -> void:
+	if t == "market" and not w.fac.trading(): toast("Raise a trade mast first", "bad"); return
 	var k := pick(); if t == "build" and Data.BUILDINGS.has(k): cat = Data.CATS.find(Data.BUILDINGS[k].cat)
 	elif t == "market" and not at_step("ore"): market_tab = 0
 	elif t == "market" and w.obj[0] == Data.step("harvester"): market_tab = 1
@@ -455,7 +456,7 @@ func _research(c: Control) -> void:
 		v.add_child(hd); v.add_child(g))
 
 func _market(c: Control) -> void:
-	_head(c, "The hub", UI.tabs(["Sell", "Fleet", "Contracts", "Charters", "Buy parts"], market_tab, func(i): market_tab = i; _rebuild())); var v := UI.v(8); var s := w.st; _scroll(c, v, Vector2(988, 520))
+	_head(c, "Market", UI.tabs(["Sell", "Fleet", "Contracts", "Charters", "Buy parts"], market_tab, func(i): market_tab = i; _rebuild())); var v := UI.v(8); var s := w.st; _scroll(c, v, Vector2(988, 520))
 	match market_tab:
 		0:
 			_rows(Data.ITEMS.keys(), func(k):
@@ -501,7 +502,7 @@ func _machine(c: Control) -> void:
 	else:
 		var g := UI.grid(9, 8); for k in Data.ITEMS: var bt := UI.button("", func(): w.guess.act("filter", [b.id, k]); b.filter = k; _rebuild(), b.filter == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); bt.add_child(ch); g.add_child(bt)
 		v.add_child(g); if b.filter: v.add_child(UI.label(Data.ITEMS[b.filter].name, 14))
-		if b.kind == "port": var r := UI.h(12); r.add_child(UI.label("Leaves in the hub", 14)); r.add_child(UI.gap()); r.add_child(UI.tabs(Data.PORT_KEEP.map(func(n): return str(n)), maxi(0, Data.PORT_KEEP.find(int(b.recipe))), func(i: int): b.recipe = str(Data.PORT_KEEP[i]); w.guess.act("recipe", [b.id, b.recipe]); _rebuild())); v.add_child(r)
+		if b.kind == "port": var r := UI.h(12); r.add_child(UI.label("Leaves in your stores", 14)); r.add_child(UI.gap()); r.add_child(UI.tabs(Data.PORT_KEEP.map(func(n): return str(n)), maxi(0, Data.PORT_KEEP.find(int(b.recipe))), func(i: int): b.recipe = str(Data.PORT_KEEP[i]); w.guess.act("recipe", [b.id, b.recipe]); _rebuild())); v.add_child(r)
 	_scroll(c, v, Vector2(568, 250)); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [b.id]))); f.add_child(UI.gap()); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [b.id]); close())); c.add_child(f)
 var _sure := false
 func _go(quit: bool) -> void:

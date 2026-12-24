@@ -419,6 +419,122 @@ def monkey(M):
     M.box('concrete2', (0,0,-.5), (2.2,2.2,1.3), taper=(.85,.85), bevel=.06); bm = bmesh.new(); bmesh.ops.create_monkey(bm); bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, smooth=1.0, use_grid_fill=True); M._add(bm, 'gold', (0,0,1.75), (0,0,180), 0)
     for a in range(5): M.cyl('white', (1.5*cos(a*1.2),1.5*sin(a*1.2),0), .06, .3+.1*a, seg=8)
 
+# ---------------------------------------------------------------- the base: pieces of 2 m, walls 4 m high, centred on their edge
+def _holes(M, y, zs, xs=(-.45,.45), s=1):
+    for z in zs:
+        for x in xs: M.cyl('dark', (x, y, z), .035, .03, seg=8, rot=(-90*s,0,0), bevel=0)
+def _cast(M, x0, x1, z0, z1, t=.36, rng=None):
+    """One lift of poured concrete, both faces cut into slabs that never quite line up."""
+    rng = rng or R; w = x1-x0; h = z1-z0; bat = lambda z: t/2 + (4-z)*.028
+    for s in (-1, 1):
+        q = Quad((x0,s*bat(z0),z0),(x1,s*bat(z0),z0),(x1,s*bat(z1),z1),(x0,s*bat(z1),z1)); c = .42+.16*rng.random()
+        plates(M, 'concrete', q, [0, c, 1], [0, 1], .008, 0, .035+.02*rng.random(), .014, out=Vector((0,s,0)), jitter=.018, rng=rng)
+    bm = bmesh_box(x0, x1, bat(z0), bat(z1), z0, z1); M._add(bm, 'concrete2', (0,0,0), (0,0,0), 0)
+def bmesh_box(x0, x1, a, b, z0, z1):
+    import bmesh; bm = bmesh.new(); v = [bm.verts.new(p) for p in ((x0,-a,z0),(x1,-a,z0),(x1,a,z0),(x0,a,z0),(x0,-b,z1),(x1,-b,z1),(x1,b,z1),(x0,b,z1))]
+    for f in ((0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)): bm.faces.new([v[i] for i in f])
+    return bm
+def _frame(M):
+    """What every wall shares: posts that hide the joints, a footing of field stone, a dark coping."""
+    for x, w in ((-1,.66),(1,.62)): M.box('concrete', (x,0,-.35), (w,w,4.36), taper=(.80,.80), bevel=.035); M.box('concrete', (x,0,1.32), (w*.99,w*.99,.09), bevel=.02); M.box('hull2', (x,0,3.62), (w*.90,w*.90,.10), bevel=.015)
+    rr = random.Random(11)
+    for s in (-1, 1):
+        for i in range(4): M.box('rock', (-.62+i*.41,s*.27,-.3), (.40*rr.uniform(.85,1.05),.24,.46+.2*rr.random()), taper=(.86,.7), rot=(0,0,rr.uniform(-7,7)), bevel=.05)
+@model
+def panel(M):
+    M.fine = .5; _frame(M); rr = random.Random(5)
+    for a, b in ((0,1.36),(1.36,2.74),(2.74,4.0)): _cast(M, -.75, .75, a, b, rng=rr)
+    for s in (-1, 1): _holes(M, s*.25, (1.0,1.75), s=s); _holes(M, s*.215, (2.35,3.1), s=s)
+    M.box('dark', (0,.27,3.28), (.62,.05,.20), bevel=.01); vent(M, (0,.30,3.28), .58, .20, 3)
+@model
+def window(M):
+    M.fine = .5; _frame(M); rr = random.Random(8); _cast(M, -.75, .75, 0, 1.36, rng=rr); _cast(M, -.75, .75, 2.74, 4.0, rng=rr)
+    for a, b in ((-.75,-.42),(-.10,.10),(.42,.75)): _cast(M, a, b, 1.36, 2.74, rng=rr)
+    for x in (-.26,.26): M.box('dark', (x,0,1.36), (.32,.06,1.38), bevel=0); M.box('glow', (x,-.03,1.42), (.24,.02,1.22), bevel=0); [M.box('copper', (x,s*.20,1.36), (.34,.10,.07), bevel=.015) for s in (-1,1)]
+    for s in (-1, 1): M.box('concrete2', (0,s*.30,2.72), (1.5,.36,.16), taper=(1,.7), bevel=.03); _holes(M, s*.25, (.95,), s=s)
+@model
+def door(M):
+    M.fine = .5; _frame(M); rr = random.Random(9); _cast(M, -.75, .75, 2.78, 4.0, rng=rr)
+    for s in (-1, 1):
+        M.box('concrete2', (s*.79,0,0), (.16,.60,2.62), taper=(.8,.86), bevel=.02); M.box('concrete2', (0,s*.34,2.56), (1.72,.42,.26), taper=(.96,.7), bevel=.035); M.box('copper', (0,s*.50,2.60), (1.2,.05,.07), bevel=.01); M.box('glow', (0,s*.47,2.50), (.30,.08,.05), bevel=0)
+    M.box('rock', (0,0,-.3), (1.5,.7,.335), bevel=.03)
+    M.box('hull', (-.66,.05,.04), (.10,.52,2.5), bevel=.02); [M.cyl('steel', (-.60,-.12,z), .03, .34, seg=8, rot=(-90,0,0)) for z in (.9,1.5)]   # the leaf, slid into its pocket
+@model
+def floor(M):
+    M.fine = .55; rr = random.Random(3); M.box('concrete2', (0,0,-1.0), (2.0,2.0,.955), bevel=0)
+    for i in range(2):
+        for j in range(3):
+            w = 1.0; d = 2/3; M.box('rock' if rr.random() < .2 else 'concrete', (-.5+i, -1+d*(j+.5), -.09), (w-.022, d-.022, .088+.002*rr.random()), bevel=.014)
+@model
+def roof(M):
+    M.fine = .55; M.box('concrete2', (0,0,.03), (2.0,2.0,.19), bevel=0)
+    for i in range(2):
+        for j in range(2): M.box('concrete', (-.5+i,-.5+j,.20), (.975,.975,.05), bevel=.014)
+    for i in (-1,0,1): M.box('hull2', (i*.66,0,-.16), (.16,2.0,.20), taper=(1.2,1), bevel=.02)
+    M.box('hull2', (0,0,-.05), (2.0,.12,.10), bevel=.015)
+@model
+def bed(M):
+    M.box('hull', (0,0,.12), (1.0,1.94,.16), bevel=.03); [M.box('hull2', (x,y,0), (.08,.08,.3), bevel=.01) for x in (-.44,.44) for y in (-.86,.86)]
+    M.box('sail', (0,-.05,.26), (.92,1.7,.14), bevel=.06, taper=(.96,.98)); M.box('cloth', (0,.22,.36), (.98,1.1,.09), bevel=.04); M.box('cloth', (0,-.72,.38), (.62,.34,.13), bevel=.055); M.box('hull', (0,-.99,.1), (1.0,.06,.62), bevel=.02)
+    M.box('dark', (.72,-.66,0), (.34,.40,.46), bevel=.03); M.ball('glow', (.72,-.66,.55), .07); M.cyl('copper', (.72,-.66,.45), .09, .03, seg=14)
+@model
+def rack(M):
+    rr = random.Random(6); [M.box('hull2', (x,y,0), (.07,.07,2.3), bevel=.01) for x in (-.88,.88) for y in (-.42,.42)]
+    for z in (.12,.82,1.52,2.2): M.box('hull', (0,0,z), (1.84,.92,.05), bevel=.012)
+    for z in (.17,.87,1.57):
+        x = -.78
+        while x < .55:
+            w = rr.uniform(.30,.52); k = rr.random(); h = rr.uniform(.28,.5)
+            if k < .3: M.cyl('copper', (x+w/2,0,z), w*.42, h, seg=16)
+            elif k < .75: M.box('hull' if k < .5 else 'rust', (x+w/2,.02,z), (w,.66,h), bevel=.03); M.box('dark', (x+w/2,.36,z+h*.4), (w*.4,.03,.05), bevel=0)
+            else: M.ball('sail', (x+w/2,0,z+.15), .22, (1.1,1.2,.75), seg=14)
+            x += w+.07
+@model
+def mast(M):
+    plinth(M, 1.9, .28); M.box('concrete', (0,0,.2), (1.1,1.1,.9), taper=(.72,.72), bevel=.05); M.box('dark', (0,.44,.5), (.5,.14,.34), bevel=.02); M.box('glow', (0,.52,.6), (.34,.02,.10), bevel=0)
+    legs = [(cos(a)*.42, sin(a)*.42) for a in (pi/4, 3*pi/4, 5*pi/4, 7*pi/4)]
+    for i, (x, y) in enumerate(legs):
+        M.tube('hull2', [(x,y,.9),(x*.30,y*.30,6.4)], .045, 8)
+        for j in range(6): t, u = j/6, (j+1)/6; q = legs[(i+1) % 4]; k = lambda f: 1-.7*f; M.tube('steel', [(x*k(t),y*k(t),.9+5.5*t),(q[0]*k(u),q[1]*k(u),.9+5.5*u)], .016, 5)
+    M.lathe('copper', (0,.34,5.0), [(.05,0),(.34,.07),(.55,.20),(.60,.26),(.55,.24),(.30,.10),(0,.05)], 24, rot=(-62,0,0)); M.tube('steel', [(0,.34,5.0),(0,.78,5.24)], .02, 6)
+    M.tube('hull2', [(0,0,6.2),(0,0,7.3)], .022, 6); M.ball('glow', (0,0,7.3), .07); [M.box('steel', (0,0,6.5+i*.22), (.9-i*.2,.03,.03), bevel=0) for i in range(3)]
+    M.poly('cloth', [(0,0),(1.25,-.14),(1.1,-.42),(1.3,-.70),(0,-.62)], .015, (.05,0,6.1), (90,0,0), bevel=0)
+@model
+def rubble(M):
+    rr = random.Random(12)
+    for i in range(26):
+        a = rr.random()*tau; r = 1.0*rr.random()**.7; k = rr.uniform(.12,.42)*(1.2-r*.6); M.box(['concrete','concrete2','rock','rust'][rr.choice((0,0,1,1,2,3))], (r*cos(a),r*sin(a),-.06+.22*(1-r)*rr.random()), (k*1.3,k,k*.8), taper=(rr.uniform(.5,.9),rr.uniform(.5,.9)), rot=(rr.uniform(-35,35),rr.uniform(-35,35),rr.random()*180), bevel=.02)
+    for i in range(5): a = rr.random()*tau; M.tube('rust', [(.3*cos(a),.3*sin(a),0),(.8*cos(a),.8*sin(a),.3+.4*rr.random()),(1.0*cos(a+.2),1.0*sin(a+.2),.25+.5*rr.random())], .018, 5)
+@model
+def shack(M):
+    """Field stone, the bent shell of a dead crawler for a roof, canvas for shade, a barrel for dew."""
+    from mathutils import noise as N; rr = random.Random(4); M.fine = .42
+    M.box('rock', (0,-.5,-.6), (5.2,4.4,.64), taper=(.97,.97), bevel=.06)
+    def course(x0, y0, x1, y1, h, t=.62):
+        L = math.hypot(x1-x0, y1-y0); a = math.degrees(math.atan2(y1-y0, x1-x0)); z = 0; row = 0
+        while z < h:
+            c = rr.uniform(.30,.44); x = -.12 if row % 2 else 0
+            while x < L-.12: w = min(rr.uniform(.42,.80), L-x+.1); k = (x+w/2)/L; M.box('rock' if rr.random() < .75 else 'concrete2', (x0+(x1-x0)*k+rr.uniform(-.03,.03), y0+(y1-y0)*k+rr.uniform(-.03,.03), z), (w*.985,t*rr.uniform(.9,1.08),c*.985), taper=(rr.uniform(.9,.99),rr.uniform(.88,.98)), rot=(rr.uniform(-2,2),rr.uniform(-2,2),a+rr.uniform(-3,3)), bevel=.045); x += w
+            z += c; row += 1
+    course(-2.2,-2.35, 2.2,-2.35, 1.9); course(-2.2,-2.2,-2.2,1.2, 1.7); course(2.2,-2.2,2.2,1.2, 1.7); course(-2.2,1.25,-.75,1.25, 1.9); course(.75,1.25,2.2,1.25, 1.9)
+    L = Loft([(-2.9,2.45,1.05,.25,1.75,2.6),(-1.6,2.62,1.22,.25,1.72,2.6),(0,2.66,1.26,.25,1.72,2.6),(1.75,2.52,1.12,.25,1.78,2.6)]); wob = lambda q, n: n*.05*N.noise(q*1.3)
+    skin(M, 'dark', L, 10, 26, warp=wob); plates(M, 'hull', L, [0,.95,1.95,3.0], [i/16 for i in range(0,9)], .02, .01, .045, .012, 3, 2, jitter=.05, out=None, warp=wob, rng=rr, stagger=.3); plates(M, 'rust', L, [.2,1.2,2.2], [.10,.19,.30], .03, .075, .035, .01, 3, 2, jitter=.03, warp=wob, rng=rr)
+    for y in (-2.0,-.6,.9): M.tube('hull2', [L((y+2.9)/1.55 if y < -1.3 else 1.4+(y+.6)*.8, v/20) + Vector((0,0,.10)) for v in range(0,11)], .045, 7)
+    M.box('dark', (0,1.0,0), (1.5,.12,2.0), bevel=0); M.box('hull2', (0,1.36,1.92), (1.9,.34,.16), bevel=.03); M.poly('cloth', [(-.62,0),(-.02,.04),(-.08,-1.78),(-.5,-1.84),(-.66,-1.7)], .02, (0,1.46,1.92), (90,0,0), bevel=0)
+    # the awning, slack between four poles
+    import bmesh; bm = bmesh.new(); n = 18; V = {}
+    for i in range(n+1):
+        for j in range(n+1): u, v = i/n, j/n; x = -2.3+4.6*u; y = 1.3+1.65*v; V[i,j] = bm.verts.new((x, y, 2.42-.42*v-.30*sin(pi*u)*sin(pi*v)-.12*sin(pi*u)*v+.025*sin(u*34+v*3)*v+.03*N.noise(Vector((x*2,y*2,0)))))
+    for i in range(n):
+        for j in range(n): bm.faces.new((V[i,j],V[i+1,j],V[i+1,j+1],V[i,j+1]))
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=.02); M._add(bm, 'sail', (0,0,0), (0,0,0), 0)
+    for x in (-2.25,2.25): M.tube('hull2', [(x,2.86,-.3),(x*1.01,2.93,2.12)], .05, 8); M.tube('rubber', [(x,2.92,2.05),(x*1.28,3.0,-.1)], .012, 5)
+    M.box('hull2', (1.45,2.2,.74), (1.3,.62,.07), bevel=.02); [M.box('hull2', (1.45+s*.55,2.2,0), (.08,.5,.74), bevel=.01) for s in (-1,1)]; M.box('copper', (1.15,2.2,.81), (.30,.22,.18), rot=(0,0,18), bevel=.03); lamp(M, (1.75,2.15,.95), .10)
+    for x, y, z, r in ((-1.75,2.25,0,12),(-1.1,2.4,0,-8),(-1.5,2.3,.52,28)): M.box('hull', (x,y,z), (.62,.52,.52), rot=(0,0,r), bevel=.04); M.box('dark', (x,y,z+.20), (.64,.54,.05), rot=(0,0,r), bevel=.01)
+    M.lathe('copper', (-2.72,.2,-.05), [(.34,0),(.38,.08),(.36,.32),(.39,.36),(.36,.40),(.38,.74),(.30,.92),(.10,.97)], 24); M.tube('hull2', [(-2.72,-.05,-.1),(-2.72,-.05,3.3)], .04, 8)
+    for i in range(6): a = -.95+i*.38; b = a+.38; M.poly('cloth', [(0,0),(1.25*sin(a),1.25*cos(a)),(1.18*sin((a+b)/2),1.18*cos((a+b)/2)),(1.25*sin(b),1.25*cos(b))], .012, (-2.72,0,2.0), (90,0,0), bevel=0)
+    M.tube('hull2', [(1.9,-1.9,2.2),(1.95,-1.95,4.4)], .035, 8); M.ball('glow', (1.95,-1.95,4.42), .06)
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for n in (sys.argv[1:] or REG): R.seed(4); M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)))

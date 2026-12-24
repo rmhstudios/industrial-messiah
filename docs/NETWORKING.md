@@ -57,12 +57,15 @@ Both tests run through `tools/lag_proxy.py`, which delays, shuffles and drops pa
 
 ## Discord
 
-`native/src/discord.rs` owns the pipe to the Discord app on its own thread. `scripts/client/discord.gd` decides what to say: rank, spice sold, what you are doing and where, the vehicle, raids, crew size, time played. No SDK. `tests/discord.sh` runs two real games against a stand-in for the app.
+`native/src/discord.rs` owns the pipe to the Discord app on its own thread. `scripts/client/discord.gd` decides what to say. No SDK, and no invitations: Discord only opens those to approved applications.
+
+| Line | Says |
+|---|---|
+| First | what you do and where, then the most pressing trouble: a worm close by, a raid, a storm. `doing()`, `danger()`, `place()` |
+| Second | rank and the way to the next one, crew size when others can join. `rank()` |
+| Over the large picture | planet, spice taken, buildings, harvesters, money. `works()` |
+| Over the small picture | the vehicle's hopper, the pack, the machine or building in hand, raids won |
+
+`doing()` goes from the most to the least urgent, first match wins. A new vehicle, window or activity needs a line there and one in `status()` of `tests/client_bot.gd`. Work counts for 12 s after the last move and windows after 2.5 s, so the text stays calm. `tests/discord.sh` takes a real game through every situation, beside a stand-in for the app.
 
 **Setting it up.** Create an application at <https://discord.com/developers/applications>. Its name is what Discord shows after "Playing". Put its *Application ID* in `project.godot` under `discord/application_id`. The ID is public, it is not a key. While it is empty the feature and its setting are hidden. `MESSIAH_DISCORD_ID` overrides it for tests. The pictures come from `docs/discord/` and `assets/icons/` on `main`, so a renamed file there breaks the status of released builds.
-
-**Invitations.** Discord hands a text of at most 128 letters from the host to whoever accepts. Ours is the list of the host's addresses, public one first, sent to the crew as `party`, so everyone in it can invite. `Net.join_any` tries them in turn, starting with those on a shared home network. `Invite.read` lets nothing but addresses through. Joining a friend saves and leaves the running expedition.
-
-The public address comes from the router (UPnP). If the port was opened by hand, one question to `stun.cloudflare.com` finds it, only while invites are on. Nothing relays traffic: without UPnP, a hand-made port rule or a VPN, friends outside your home cannot connect.
-
-**Starting from an invitation.** `DiscordPipe.register` tells Windows, macOS or Linux how to start the game for this user account. Discord then repeats the invitation once the game has connected.

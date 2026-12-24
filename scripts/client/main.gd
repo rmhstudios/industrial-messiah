@@ -54,10 +54,6 @@ func _on(m: String, d: Variant) -> void:
 	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)
 	if film: film.w = world; world.director = film; world.add_child(film); film.start()
 	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
-## An invitation was accepted: leave what is running (it is saved) and go there.
-func follow(at: Array) -> void:
-	var e := Net.save_now(); if e != "": Net.sim.toast("Could not save: %s" % e, "bad", 1); return
-	Net.stop(false); _failed("Joining"); Net.my_name = Settings.profile.name; Net.join_any(at)
 func _failed(t: String) -> void:
 	if world: world.queue_free(); world = null
 	Pad.mouse(true)

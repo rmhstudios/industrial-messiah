@@ -11,10 +11,17 @@ func _ready() -> void:
 	for f in ResourceLoader.list_directory("res://assets/audio"):
 		if f.ends_with(".ogg") and not f.begins_with("music_"): var n := f.trim_suffix(".ogg").rstrip("0123456789"); if not bank.has(n): bank[n] = []
 		if f.ends_with(".ogg") and not f.begins_with("music_"): bank[f.trim_suffix(".ogg").rstrip("0123456789")].append(load("res://assets/audio/" + f))
+	for f in ResourceLoader.list_directory("res://assets/audio"): if f.begins_with("music_") and f.ends_with(".ogg"): ResourceLoader.load_threaded_request("res://assets/audio/" + f)
 	for i in VOICES: var p := AudioStreamPlayer3D.new(); p.bus = "Effects"; p.unit_size = 9.0; p.max_distance = 420.0; p.attenuation_filter_cutoff_hz = 6500.0; p.attenuation_filter_db = -18.0; add_child(p); pool.append(p)
 	for i in 6: var p := AudioStreamPlayer.new(); p.bus = "Effects"; add_child(p); flat.append(p)
 	for i in 2: var p := AudioStreamPlayer.new(); p.bus = "Music"; p.volume_db = -60.0; add_child(p); mus.append(p)
-	Settings.changed.connect(_vol); _vol()
+	Settings.sound.connect(_vol); _vol()
+## A headset can change its sampling rate while we play: a call starts, or macOS enters full screen. The sound system then
+## sometimes stops asking for sound. Choosing the output again wakes it.
+var _quiet := 0.0
+func _process(dt: float) -> void:
+	_quiet += dt; if muted or _quiet < 1.5 or AudioServer.get_time_since_last_mix() < 1.0: return
+	_quiet = 0.0; var d := AudioServer.output_device; AudioServer.output_device = "Default"; AudioServer.output_device = d
 func _vol() -> void: _bus("Master", Settings.v.master); _bus("Music", Settings.v.music); _bus("Effects", Settings.v.sfx)
 func _bus(b: String, x: float) -> void: var i := AudioServer.get_bus_index(b); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(x, 0.0001))); AudioServer.set_bus_mute(i, x <= 0.001)
 
@@ -52,4 +59,4 @@ func scene(w: World, dt: float) -> void:
 func music(n: String) -> void:
 	if muted or n == track: return
 	var path := "res://assets/audio/music_%s.ogg" % n; if not ResourceLoader.exists(path): return
-	track = n; var old = mus[cur]; cur = 1 - cur; var p = mus[cur]; var s: AudioStreamOggVorbis = load(path); s.loop = n != "trailer"; p.stream = s; p.volume_db = -40.0; p.play(); var fade := 1.2 if n == "battle" else 5.0; var t := create_tween().set_parallel(); t.tween_property(p, "volume_db", -9.0, fade); t.tween_property(old, "volume_db", -60.0, fade * 1.2); t.chain().tween_callback(func(): if old != mus[cur]: old.stop())
+	track = n; var old = mus[cur]; cur = 1 - cur; var p = mus[cur]; var s: AudioStreamOggVorbis = ResourceLoader.load_threaded_get(path) if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else load(path); s.loop = n != "trailer"; p.stream = s; p.volume_db = -40.0; p.play(); var fade := 1.2 if n == "battle" else 5.0; var t := create_tween().set_parallel(); t.tween_property(p, "volume_db", -9.0, fade); t.tween_property(old, "volume_db", -60.0, fade * 1.2); t.chain().tween_callback(func(): if old != mus[cur]: old.stop())

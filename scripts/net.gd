@@ -49,16 +49,21 @@ func join(ip: String, port := PORT) -> String:
 	var p := ENetMultiplayerPeer.new(); if p.create_client(ip, port) != OK: return "That address does not look right"
 	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; return ""
 func stop() -> void:
-	if sim: save()
+	if sim: save(true)
 	if _upnp and _upnp.is_started(): _upnp.wait_to_finish()
 	sim = null; sent = 0; _me.clear(); ready_peers.clear(); online = false; _lan = null
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
-func save() -> void:
+func save(wait := false) -> void:
 	if sim == null or Settings.temp: return
-	DirAccess.make_dir_recursive_absolute(SAVES); var b := var_to_bytes(sim.to_save()); var f := FileAccess.open(SAVES + save_name + ".tmp", FileAccess.WRITE); if f == null: return
-	f.store_32(0x494D5331); f.store_32(b.size()); f.store_buffer(b.compress(FileAccess.COMPRESSION_ZSTD)); f.close(); DirAccess.rename_absolute(SAVES + save_name + ".tmp", SAVES + save_name + ".sav")
+	var b := var_to_bytes(sim.to_save()); var n := SAVES + save_name; _saved()
+	_saving = WorkerThreadPool.add_task(func(): _write_save(b, n)); if wait: _saved()   # packing and writing need nothing from the game
+var _saving := -1
+func _saved() -> void: if _saving >= 0: WorkerThreadPool.wait_for_task_completion(_saving); _saving = -1
+static func _write_save(b: PackedByteArray, n: String) -> void:
+	DirAccess.make_dir_recursive_absolute(SAVES); var f := FileAccess.open(n + ".tmp", FileAccess.WRITE); if f == null: return
+	f.store_32(0x494D5331); f.store_32(b.size()); f.store_buffer(b.compress(FileAccess.COMPRESSION_ZSTD)); f.close(); DirAccess.rename_absolute(n + ".tmp", n + ".sav")
 func read_save(n: String) -> Variant:
 	var f := FileAccess.open(SAVES + n + ".sav", FileAccess.READ); if f == null or f.get_32() != 0x494D5331: return null
 	var s := f.get_32(); var b := f.get_buffer(f.get_length() - 8).decompress(s, FileAccess.COMPRESSION_ZSTD); return bytes_to_var(b) if b.size() == s else null
@@ -117,9 +122,10 @@ func _cast(f: Callable, b: PackedByteArray) -> void:
 
 func _process(dt: float) -> void:
 	if sim == null: return
-	_acc = minf(_acc + dt, 0.5); var t := Time.get_ticks_usec(); var n := 0
+	Probe.go(); _acc = minf(_acc + dt, 0.5); var t := Time.get_ticks_usec(); var n := 0
 	while _acc >= Data.TICK and n < 4: _acc -= Data.TICK; sim.tick(); n += 1
 	if n > 0: sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t) / 1000.0 / n, 0.1)
+	if n > 0: Probe.lap("sim")
 	if n > 0:   # things the server moves: once per tick, stamped with the tick's time
 		var a := sim.ent_snapshot(); if not dedicated: ents.emit(sim.time, a, 0, 1)
 		if ready_peers.size() > (0 if dedicated else 1): var parts := Wire.pack_ents(sim.time, a); for id in ready_peers: if (id != 1 or dedicated) and _alive(id): for b in parts: _snap.rpc_id(id, b)
@@ -132,10 +138,12 @@ func _process(dt: float) -> void:
 	if _tb >= 0.2:
 		_tb = 0.0; var b := sim.belt_snapshot(); if not dedicated: belts.emit(b)
 		if remote and b.size() > 0: _cast(func(id, c, s): _belts.rpc_id(id, c, s), b)
-	if _ts >= 0.5 or (_soon and _ts >= 0.08): _ts = 0.0; _soon = false; _emit("state", sim.slow_state())
-	if _ta >= 0.5: _ta = 0.0; _emit("active", sim.fac.nat.active_ids())
+	Probe.lap("movement")
+	if _ts >= 0.5 or (_soon and _ts >= 0.08): _ts = 0.0; _soon = false; _emit("state", sim.slow_state()); Probe.lap("state")
+	if _ta >= 0.5: _ta = 0.0; _emit("active", sim.fac.nat.active_ids()); Probe.lap("active")
 	if _tsp >= 1.0:
 		_tsp = 0.0; var s := sim.spice.nat.drain_dirty(); if s.size() > 0: _emit("spice", s)
-	if _save_t > 180.0: _save_t = 0.0; save()
+		Probe.lap("spice")
+	if _save_t > 180.0: _save_t = 0.0; Probe.go(); save(); Probe.lap("save")
 	if _lan: _lan_t += dt; if _lan_t > 2.0: _lan_t = 0.0; _lan.put_packet(var_to_bytes(["IMSS", host_label, sim.players.size(), PORT, Data.VERSION]))
 func _notification(what: int) -> void: if what == NOTIFICATION_WM_CLOSE_REQUEST: stop()

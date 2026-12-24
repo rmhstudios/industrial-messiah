@@ -15,8 +15,9 @@ const TICK := 0.1
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
 const CREWS := [
 	{name = "Solo", players = 1, reserve = 1.0, cost = 1.0, raid = 1.0, fleet = 10},
-	{name = "Small crew (2-3)", players = 3, reserve = 1.75, cost = 1.9, raid = 1.5, fleet = 16},
-	{name = "Full crew (4-8)", players = 8, reserve = 2.6, cost = 3.8, raid = 2.4, fleet = 26},
+	{name = "Group", players = 4, reserve = 2.0, cost = 2.0, raid = 1.9, fleet = 26},
+	{name = "Small crew", players = 3, reserve = 1.75, cost = 1.9, raid = 1.5, fleet = 16},   # this and the next: only in saves from 0.1.0
+	{name = "Full crew", players = 8, reserve = 2.6, cost = 3.8, raid = 2.4, fleet = 26},
 ]
 
 ## The guild ship only really wants spice: machine parts have shallow markets on purpose.

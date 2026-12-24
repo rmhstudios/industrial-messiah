@@ -1,14 +1,20 @@
 // Reproject last frame, clamp it to what the neighbourhood says is possible, blend.
 layout(local_size_x = 8, local_size_y = 8) in;
-layout(set = 0, binding = 0) uniform sampler2D t_irr; layout(set = 0, binding = 1) uniform sampler2D t_ref; layout(set = 0, binding = 2) uniform sampler2D h_irr; layout(set = 0, binding = 3) uniform sampler2D h_ref; layout(set = 0, binding = 4) uniform sampler2D h_z; layout(set = 0, binding = 5) uniform sampler2D t_depth;
-layout(set = 0, binding = 6, rgba16f) uniform writeonly image2D o_irr; layout(set = 0, binding = 7, rgba16f) uniform writeonly image2D o_ref; layout(set = 0, binding = 8, r32f) uniform writeonly image2D o_z;
+layout(set = 0, binding = 0) uniform sampler2D t_irr; layout(set = 0, binding = 1) uniform sampler2D t_ref; layout(set = 0, binding = 2) uniform sampler2D h_irr; layout(set = 0, binding = 3) uniform sampler2D h_ref; layout(set = 0, binding = 4) uniform usampler2D h_g; layout(set = 0, binding = 5) uniform sampler2D t_depth; layout(set = 0, binding = 9) uniform sampler2D t_norm;
+layout(set = 0, binding = 6, rgba16f) uniform writeonly image2D o_irr; layout(set = 0, binding = 7, rgba16f) uniform writeonly image2D o_ref; layout(set = 0, binding = 8, rg32ui) uniform writeonly uimage2D o_g;
+bool mine(ivec2 p) { return C.sun_col.w < 0.5 || ((p.x + p.y + int(C.opt.y)) & 1) == 0; }   // traced this frame
 void main() {
 	ivec2 q = ivec2(gl_GlobalInvocationID.xy); ivec2 sz = ivec2(C.size.xy); if (any(greaterThanEqual(q, sz))) return;
-	float dz = texelFetch(t_depth, q, 0).r; float z = dz <= 0.0 ? 1e6 : lin(dz); imageStore(o_z, q, vec4(z)); vec4 c = texelFetch(t_irr, q, 0), r = texelFetch(t_ref, q, 0); if (dz <= 0.0) { imageStore(o_irr, q, vec4(1.0, 1.0, 1.0, 1.0)); imageStore(o_ref, q, vec4(0.0)); return; }
-	vec3 m1 = vec3(0.0), m2 = vec3(0.0); vec4 r1 = vec4(0.0); vec3 r2 = vec3(0.0); for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec3 a = texelFetch(t_irr, clamp(q + ivec2(x, y), ivec2(0), sz - 1), 0).rgb; m1 += a; m2 += a * a; vec4 b = texelFetch(t_ref, clamp(q + ivec2(x, y), ivec2(0), sz - 1), 0); b.rgb *= b.a; r1 += b; r2 += b.rgb * b.rgb; } m1 /= 25.0; vec3 sd = sqrt(max(m2 / 25.0 - m1 * m1, vec3(0.0)));
-	float rn = max(r1.a, 1.0); vec3 rm = r1.rgb / rn, rs = sqrt(max(r2 / rn - rm * rm, vec3(0.0))); if (r.a > 0.0) r.rgb = mix(clamp(r.rgb, rm - rs, rm + rs), rm, 0.5);   // reflections: no fireflies, light spatial filter
-	
+	float dz = texelFetch(t_depth, q, 0).r; if (dz <= 0.0) { imageStore(o_g, q, uvec4(guide(1e6, vec3(0.0, 0.0, 1.0)), 0u, 0u)); imageStore(o_irr, q, vec4(1.0)); imageStore(o_ref, q, vec4(0.0)); return; }
+	float z = lin(dz); imageStore(o_g, q, uvec4(guide(z, normalize(texelFetch(t_norm, q, 0).xyz * 2.0 - 1.0)), 0u, 0u)); vec4 c = texelFetch(t_irr, q, 0), r = vec4(0.0); bool mirror = C.opt.x > 2.5;
+	vec3 m1 = vec3(0.0), m2 = vec3(0.0), r2 = vec3(0.0); vec4 r1 = vec4(0.0); float k = 0.0; int odd = mine(q) ? 0 : 1;   // every other neighbour is enough, and with half the rays the only ones there are
+	for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { if (((x + y) & 1) != odd) continue; ivec2 p = clamp(q + ivec2(x, y), ivec2(0), sz - 1); if (!mine(p)) continue; vec4 a = texelFetch(t_irr, p, 0); if (a.a > 0.0) { m1 += a.rgb; m2 += a.rgb * a.rgb; k += 1.0; } if (mirror) { vec4 b = texelFetch(t_ref, p, 0); b.rgb *= b.a; r1 += b; r2 += b.rgb * b.rgb; } }
+	if (k > 0.0) { m1 /= k; m2 /= k; } else m1 = vec3(1.0); vec3 sd = sqrt(max(m2 - m1 * m1, vec3(0.0))); bool traced = mine(q);
+	float rn = max(r1.a, 1.0); vec3 rm = r1.rgb / rn, rs = sqrt(max(r2 / rn - rm * rm, vec3(0.0))); if (mirror) { r = traced ? texelFetch(t_ref, q, 0) : r; if (r.a > 0.0) r.rgb = mix(clamp(r.rgb, rm - rs, rm + rs), rm, 0.5); }   // reflections: no fireflies, light spatial filter
+	if (!traced) { c.rgb = m1; if (r1.a > 0.5) r = vec4(rm, 1.0); }
+
 	vec3 w = world((vec2(q) + 0.5) * C.size.zw, z); vec4 pv = C.prev_view * vec4(w, 1.0); float pz = -pv.z; vec2 pu = vec2(pv.x * C.proj.x / pz, -pv.y * C.proj.y / pz) * 0.5 + 0.5; float len = 0.0; vec3 hi = c.rgb; vec4 hr = r;
-	if (C.opt.z < 0.5 && pz > 0.0 && all(greaterThan(pu, vec2(0.0))) && all(lessThan(pu, vec2(1.0)))) { float oz = textureLod(h_z, pu, 0.0).r; if (abs(oz - pz) < 0.04 * pz + 0.15) { vec4 h = textureLod(h_irr, pu, 0.0); len = h.a; hi = clamp(h.rgb, m1 - sd * 1.6 - 0.02, m1 + sd * 1.6 + 0.02); hr = textureLod(h_ref, pu, 0.0); hr.rgb = clamp(hr.rgb, rm - rs * 1.5 - 0.02, rm + rs * 1.5 + 0.02); } }
+	if (C.opt.z < 0.5 && pz > 0.0 && all(greaterThan(pu, vec2(0.0))) && all(lessThan(pu, vec2(1.0)))) { float oz = uintBitsToFloat(texelFetch(h_g, ivec2(pu * C.size.xy), 0).r); if (abs(oz - pz) < 0.04 * pz + 0.15) { vec4 h = textureLod(h_irr, pu, 0.0); len = h.a; hi = clamp(h.rgb, m1 - sd * 1.6 - 0.02, m1 + sd * 1.6 + 0.02); if (mirror) { hr = textureLod(h_ref, pu, 0.0); hr.rgb = clamp(hr.rgb, rm - rs * 1.5 - 0.02, rm + rs * 1.5 + 0.02); } } }
+	if (!traced && len >= 1.0) { imageStore(o_irr, q, vec4(hi, len)); imageStore(o_ref, q, hr); return; }   // nothing new here, what we knew still holds
 	len = min(len + 1.0, C.opt.w); float a = 1.0 / len; imageStore(o_irr, q, vec4(mix(hi, c.rgb, a), len)); imageStore(o_ref, q, mix(hr, r, max(a, 0.08)));
 }

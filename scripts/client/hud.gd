@@ -2,7 +2,7 @@ extends CanvasLayer
 ## In-game interface. Fixed readouts are built once and updated from the 2 Hz state message. Windows are rebuilt
 ## only when something structural changes; numbers inside them update through `live` callbacks.
 
-var w: World; var root := Control.new(); var live: Array = []; var win: UI.Glass; var tab := ""; var win_key := ""; var scroller: ScrollContainer; var machine: Factory.B
+var w: World; var root := Control.new(); var live: Array = []; var win: UI.Glass; var tab := ""; var scroller: ScrollContainer; var machine: Factory.B
 var counter: Label; var rank: Label; var bar: Control; var obj_card: UI.Glass; var obj_text: Label; var obj_bar: ColorRect; var credits: Label; var info: Label; var r_hp := UI.Ring.new(62); var r_sh := UI.Ring.new(48); var r_wa := UI.Ring.new(48); var r_pack := UI.Ring.new(48); var r_threat := UI.Ring.new(40); var r_power := UI.Ring.new(40)
 var toasts := UI.v(8); var prompt: UI.Glass; var prompt_l: Label; var prompt_k: Label; var hint: Label; var hint_box: UI.Glass; var overlay := Control.new(); var chat: LineEdit; var banner := UI.v(6); var perf: Label; var bbar: UI.Glass; var cat := 0; var shown_credits := 0.0; var shown_left := -1.0; var market_tab := 0; var ach_q: Array = []; var ach_busy := false; var map_tex: ImageTexture; var dead_l: Label; var _spent := 0.0; var set_tab := 0
 
@@ -35,15 +35,16 @@ func _state(first := false) -> void:
 	bar.queue_redraw(); var me := w.my_stat(); r_hp.value = me[2] / 100.0; r_hp.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_sh.visible = s.techs.has("shield"); r_wa.value = me[6] / 100.0; r_pack.value = w.pack_load() / float(Data.PACK); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
 	r_power.value = clampf(s.gen / maxf(s.draw, 1.0), 0, 1); r_power.color = UI.GOOD if s.sat >= 1.0 else UI.BAD; r_threat.value = clampf(s.threat / 100.0, 0, 1); var ck := int(s.clock * 24.0 * 60.0); info.text = "%d / %d kW\nWorm sign %d %%\n%02d:%02d%s" % [s.draw, s.gen, maxf(s.threat, 0.0), ck / 60, ck % 60, "   Storm" if s.storm > 0.3 else ""]
 	var o: int = w.obj[0]; if o < Data.OBJECTIVES.size(): var d: Dictionary = Data.OBJECTIVES[o]; obj_text.text = d.text + ("  %d / %d" % [w.obj[1], d.goal] if d.goal > 1 else ""); obj_bar.custom_minimum_size.x = 276.0 * clampf(w.obj[1] / float(d.goal) if d.id != "messiah" else pct, 0, 1)
-	for c in live: c.call()
-	if win: var k := _key(); if k != win_key: _rebuild()
+	if cur:
+		for c in cur.live: c.call()
+		if tab in KEEP and nxt.is_empty() and _key() != cur.key: _rebuild()
 	if s.raid and s.raid.get("state", "") == "warn": rank.text = "%s ARRIVES IN %d S" % [Data.HOUSES[s.raid.house].name.to_upper(), s.raid.t]; rank.add_theme_color_override("font_color", UI.BAD)
 	elif s.raid: rank.text = "%s   ·   %d LEFT" % [Data.HOUSES[s.raid.house].name.to_upper(), s.raid.n]; rank.add_theme_color_override("font_color", UI.BAD)
 	else: rank.add_theme_color_override("font_color", UI.BONE)
 	_hint()
 
 ## Your own action changed something: show it now, not at the next update.
-func refresh() -> void: _state(); for f in live: f.call()
+func refresh() -> void: _state()
 
 func _hint() -> void:
 	var p := w.player; var t := ""
@@ -56,7 +57,10 @@ func _hint() -> void:
 	hint.text = t
 func _harv() -> Dictionary: return Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
-func _process(dt: float) -> void:
+func _process(dt: float) -> void: Probe.go(); _frame(dt); Probe.lap("hud")
+func _frame(dt: float) -> void:
+	if cur and cur.jobs: _fill(cur, FILL_US)
+	if nxt: _fill(nxt, FILL_US); if nxt.jobs.is_empty(): var e := nxt; nxt = {}; _show(e, false)
 	var s := w.st; var left: float = s.reserve - s.ext; shown_left = lerpf(shown_left, left, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(ceilf(shown_left)) if left > 0.5 else "0"; credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
 	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); if prompt.visible: prompt_l.text = t.text; prompt_k.visible = t.has("use") and t.use != "" or w.player.box_t > 0.0
 	overlay.queue_redraw(); dead_l.text = "THE DESERT TAKES YOU   %d" % ceilf(w.my_stat()[4]) if w.player.dead else ""; if Engine.get_process_frames() % 10 == 0: _hint()
@@ -132,13 +136,32 @@ func toggle(t: String) -> void:
 func open(t: String) -> void: tab = t; w.player.control = false; w.player.lmb = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _rebuild(true); Sfx.play("open")
 func open_machine(b: Factory.B) -> void: machine = b; open("machine")
 func close() -> void:
-	if win: win.queue_free(); win = null
-	live.clear(); w.player.control = true; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; Sfx.play("close"); Settings.save()
+	if nxt: nxt.win.queue_free(); nxt = {}
+	if cur: _put_away(cur); cur = {}; win = null
+	w.player.control = true; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; Sfx.play("close"); Settings.save()
 func on_build(_t: String) -> void: pass
-func _key() -> String: var s := w.st; return "%s%d%d%s%d%s%d" % [tab, s.techs.size(), s.level, str(s.claims), s.contracts.size(), str(s.contracts.map(func(c): return c.on)), market_tab]
+
+## Windows with hundreds of parts take longer than a frame to make. So they are filled a few rows per frame, and the
+## big ones are kept when closed and shown again if nothing they depend on has changed.
+const KEEP := ["build", "research", "market", "map", "stores"]; const FILL_US := 3000
+var cur := {}; var nxt := {}; var kept := {}; var _making := {}   ## {win, tab, slot, key, live, jobs, scroller, off, y}. nxt: replaces cur once it is full
+func _slot() -> String: return "%s%d" % [tab, {market = market_tab, build = cat}.get(tab, 0)]
+func _key() -> String:
+	var s := w.st; var t: int = s.techs.size()
+	match tab:
+		"build": return "%d" % t
+		"research": return "%d,%d" % [t, s.level]
+		"map": return "%s%d" % [s.claims, s.level]
+		"stores": return "%d" % s.cap
+		"market":
+			if market_tab == 1: return "%d,%s" % [t, w.ents.view.values().reduce(func(a, e): return a + int(e.kind == "harvester") + 100 * int(e.kind == "thopter"), 0)]
+			if market_tab == 2: return "%d%s%s" % [s.level, s.rep, s.contracts.map(func(c): return [c.on, c.item, c.n, c.house])]
+			return "%s%d" % [s.claims, s.level] if market_tab == 3 else ""
+	return ""
 func _rebuild(anim := false) -> void:
-	var y := scroller.scroll_vertical if is_instance_valid(scroller) and win and not anim else 0; if win: win.queue_free()
-	live.clear(); scroller = null; win_key = _key(); win = UI.Glass.new(24, 26, 0.70); var c := UI.v(16); win.add_child(c); var sz := Vector2(1040, 640)
+	var slot := _slot(); var key := _key(); if nxt: nxt.win.queue_free(); nxt = {}
+	if tab in KEEP and kept.has(slot) and kept[slot].key == key: _show(kept[slot], anim); return
+	var e := {tab = tab, slot = slot, key = key, live = [], jobs = [], scroller = null, y = 0}; _making = e; live = e.live; scroller = null; e.win = UI.Glass.new(24, 26, 0.70); var c := UI.v(16); e.win.add_child(c); var sz := Vector2(1040, 640)
 	match tab:
 		"build": sz = Vector2(1120, 300); _build(c)
 		"research": _research(c)
@@ -149,8 +172,33 @@ func _rebuild(anim := false) -> void:
 		"machine": sz = Vector2(620, 460); _machine(c)
 		"pause": sz = Vector2(420, 470); _pause(c)
 		"settings": sz = Vector2(980, 680); settings_page(c, self, func(): open("pause"))
-	win.custom_minimum_size = sz; _pin(win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz); if anim: UI.appear(win)
-	if scroller: scroller.set_deferred("scroll_vertical", y)
+	e.scroller = scroller; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz); e.off = [e.win.offset_left, e.win.offset_top, e.win.offset_right, e.win.offset_bottom]
+	var same: bool = not anim and not cur.is_empty() and cur.slot == slot; if same and is_instance_valid(cur.scroller): e.y = cur.scroller.scroll_vertical
+	_fill(e, FILL_US); if same and e.jobs: e.win.visible = false; nxt = e   # the old one stays up until this one is complete
+	else: _show(e, anim)
+## Makes one row per key, now or in the next frames.
+func _rows(keys: Array, make: Callable) -> void: _making.jobs.append([keys, make, 0])
+func _fill(e: Dictionary, us: int) -> void:
+	live = e.live; var t := Time.get_ticks_usec()
+	while e.jobs and Time.get_ticks_usec() - t < us:
+		var j: Array = e.jobs[0]; if j[2] < j[0].size(): j[1].call(j[0][j[2]]); j[2] += 1
+		else: e.jobs.pop_front()
+	if cur: live = cur.live
+func _show(e: Dictionary, anim: bool) -> void:
+	if cur and cur.win != e.win: _put_away(cur)
+	if tab in KEEP:
+		if kept.has(e.slot) and kept[e.slot].win != e.win: kept[e.slot].win.queue_free()
+		kept[e.slot] = e
+	cur = e; win = e.win; live = e.live; scroller = e.scroller; win.process_mode = Node.PROCESS_MODE_INHERIT; win.visible = true; win.offset_left = e.off[0]; win.offset_top = e.off[1]; win.offset_right = e.off[2]; win.offset_bottom = e.off[3]
+	for f in live: f.call()
+	if anim: UI.appear(win)
+	if e.y > 0 and scroller: scroller.set_deferred("scroll_vertical", e.y); e.y = 0
+func _put_away(e: Dictionary) -> void:
+	if kept.has(e.slot) and kept[e.slot].win == e.win: e.win.visible = false; e.win.process_mode = Node.PROCESS_MODE_DISABLED
+	else: e.win.queue_free()
+## While loading: makes a window completely, so that its letters and pictures are ready.
+func rehearse(t: String) -> void: tab = t; _rebuild(); _fill(cur, 1000000); _put_away(cur); cur = {}; win = null
+
 func _head(c: Control, t: String, right: Control = null) -> void:
 	var r := UI.h(16); r.add_child(UI.title(t, 26)); r.add_child(UI.gap()); if right: r.add_child(right)
 	var x := UI.button("✕", close); x.custom_minimum_size = Vector2(36, 36); r.add_child(x); c.add_child(r)
@@ -158,28 +206,32 @@ func _scroll(c: Control, body: Control, sz: Vector2) -> void: scroller = UI.scro
 func _card(pad := 14.0) -> PanelContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(Color(UI.BONE, 0.055), 14, Color.TRANSPARENT, Vector2(pad, pad))); return p
 
 func _build(c: Control) -> void:
-	_head(c, "Build", UI.tabs(Data.CATS, cat, func(i): cat = i; _rebuild())); var r := UI.h(10); var any := false
-	for k in Data.BUILDINGS:
-		var d: Dictionary = Data.BUILDINGS[k]; if d.cat != Data.CATS[cat]: continue
-		var ok: bool = not d.has("tech") or w.st.techs.has(d.tech); any = true; var b := Button.new(); b.custom_minimum_size = Vector2(150, 176); b.focus_mode = Control.FOCUS_NONE; b.disabled = not ok; for q in [["normal", 0.06], ["hover", 0.16], ["pressed", 0.22], ["disabled", 0.025]]: b.add_theme_stylebox_override(q[0], UI.box(Color(UI.BONE, q[1]), 14))
+	_head(c, "Build", UI.tabs(Data.CATS, cat, func(i): cat = i; _rebuild())); var r := UI.h(10)
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1060, 190); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(r); c.add_child(sc)
+	_rows(Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat]), func(k):
+		var d: Dictionary = Data.BUILDINGS[k]
+		var ok: bool = not d.has("tech") or w.st.techs.has(d.tech); var b := Button.new(); b.custom_minimum_size = Vector2(150, 176); b.focus_mode = Control.FOCUS_NONE; b.disabled = not ok; for q in [["normal", 0.06], ["hover", 0.16], ["pressed", 0.22], ["disabled", 0.025]]: b.add_theme_stylebox_override(q[0], UI.box(Color(UI.BONE, q[1]), 14))
 		b.tooltip_text = d.desc; var v := UI.v(4); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; v.offset_top = 8; v.offset_bottom = -8; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); var ic := UI.icon(k, 88); if not ok: ic.modulate = Color(0.3, 0.28, 0.25, 0.7)
 		v.add_child(ic); var n := UI.label(d.name, 13, UI.BONE if ok else UI.DIM, "body", 500); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(n)
 		if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_fill_cost.bind(co, d.cost))
 		else: var l := UI.label(Data.TECHS[d.tech].name, 11, UI.DIM); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 		if ok: live.back().call(); b.pressed.connect(func(): close(); w.player.set_build(k))
-		r.add_child(b)
-	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1060, 190); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(r); c.add_child(sc)
+		r.add_child(b))
 
+## Runs twice a second for every card, so it does nothing until what you can afford changes.
+func _changed(c: Control, now: Array) -> bool: var h := hash(now); var y: bool = c.get_meta("had", 0) != h; c.set_meta("had", h); return y
 func _fill_cost(co: Control, cost: Dictionary) -> void:
+	if not _changed(co, cost.keys().map(func(i): return w.st.storage.get(i, 0) >= cost[i])): return
 	for q in co.get_children(): q.queue_free()
 	for i in cost: co.add_child(UI.Chip.make(i, 13)); co.add_child(UI.label(str(cost[i]), 12, UI.BONE if w.st.storage.get(i, 0) >= cost[i] else UI.BAD))
 func _fill_tech(holder: Control, b: Button, it: Dictionary, co: float) -> void:
+	if not _changed(holder, it.keys().map(func(i): return w.st.storage.get(i, 0) >= it[i]) + [w.st.credits >= co]): return
 	for z in holder.get_children(): z.queue_free()
 	holder.add_child(UI.cost(it, w.st.storage, co, w.st.credits)); b.disabled = w.cant_afford(it) != "" or w.st.credits < co
 
 func _research(c: Control) -> void:
-	_head(c, "Research", UI.label("%d of %d known" % [w.st.techs.size(), Data.TECHS.size()], 14, UI.DIM)); var v := UI.v(20)
-	for lv in range(1, Data.PROPHECIES.size()):
+	_head(c, "Research", UI.label("%d of %d known" % [w.st.techs.size(), Data.TECHS.size()], 14, UI.DIM)); var v := UI.v(20); _scroll(c, v, Vector2(988, 520))
+	_rows(range(1, Data.PROPHECIES.size()), func(lv):
 		var g := UI.grid(3, 12); var n := 0
 		for k in Data.TECHS:
 			var d: Dictionary = Data.TECHS[k]; if d.level != lv: continue
@@ -190,19 +242,18 @@ func _research(c: Control) -> void:
 				var it := Data.tech_items(k, w.crew); var co := Data.tech_cost(k, w.crew); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", func(): Net.send("research", [k]), true, 12); if open_: row.add_child(b)
 				var f := _fill_tech.bind(holder, b, it, co); f.call(); live.append(f)
 			g.add_child(p)
-		if n: var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 13, UI.SPICE if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s %% extracted" % String.num(Data.PROPHECIES[lv].pct * 100, 2), 12, UI.DIM)); v.add_child(hd); v.add_child(g)
-	_scroll(c, v, Vector2(988, 520))
+		if n: var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 13, UI.SPICE if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s %% extracted" % String.num(Data.PROPHECIES[lv].pct * 100, 2), 12, UI.DIM)); v.add_child(hd); v.add_child(g))
 
 func _market(c: Control) -> void:
-	_head(c, "The hub", UI.tabs(["Sell", "Fleet", "Contracts", "Charters", "Buy parts"], market_tab, func(i): market_tab = i; _rebuild())); var v := UI.v(8); var s := w.st
+	_head(c, "The hub", UI.tabs(["Sell", "Fleet", "Contracts", "Charters", "Buy parts"], market_tab, func(i): market_tab = i; _rebuild())); var v := UI.v(8); var s := w.st; _scroll(c, v, Vector2(988, 520))
 	match market_tab:
 		0:
-			for k in Data.ITEMS:
+			_rows(Data.ITEMS.keys(), func(k):
 				var p := _card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); n.custom_minimum_size.x = 190; r.add_child(n); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 90; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 100; r.add_child(pr); var g := Control.new(); g.custom_minimum_size = Vector2(180, 6); g.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(g); r.add_child(UI.gap())
 				g.draw.connect(func(): var f: float = w.st.price.get(k, Data.ITEMS[k].value) / Data.ITEMS[k].value; g.draw_rect(Rect2(0, 2, 180, 2), Color(UI.BONE, 0.15)); g.draw_rect(Rect2(0, 2, 180 * f, 2), UI.GOOD.lerp(UI.BAD, 1.0 - f)))
 				for q in [1, 50, 500, 999999]: r.add_child(UI.button("All" if q > 9999 else str(q), func(): w.guess.act("sell", [k, q]), false, 12))
 				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); pr.text = "◎ %.2f" % w.st.price.get(k, Data.ITEMS[k].value); g.queue_redraw(); p.visible = have > 0 or w.st.price.has(k)
-				f.call(); live.append(f); v.add_child(p)
+				f.call(); live.append(f); v.add_child(p))
 		1:
 			var techs: Array = s.techs; var hc := 0; var tc := 0; for e in w.ents.view.values(): hc += int(e.kind == "harvester"); tc += int(e.kind == "thopter")
 			for q in [["harvester", "Spice harvester", "harvester", Data.HARVESTER_COST, Data.harvester_price(hc, w.crew) * Data.CREWS[w.crew].cost, "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], ["thopter", "Ornithopter", "thopter", {motor = 6, frame = 2}, 4000.0 * Data.CREWS[w.crew].cost, "%d of 8" % tc]]:
@@ -213,21 +264,18 @@ func _market(c: Control) -> void:
 				var d: Dictionary = s.contracts[i]; var p := _card(14); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(d.item, 32)); var t := UI.v(2); r.add_child(t); t.add_child(UI.label("%s wants %d %s" % [Data.HOUSES[d.house].name, d.n, Data.ITEMS[d.item].name.to_lower()], 16)); var l := UI.label("", 13, UI.DIM); t.add_child(l); live.append(func(): if i < w.st.contracts.size(): l.text = "Pays ◎ %s     %s left     you have %d" % [Data.fmt(d.pay), UI.clock(w.st.contracts[i].left), w.st.storage.get(d.item, 0)]); live.back().call(); r.add_child(UI.gap()); r.add_child(UI.button("Deliver" if d.on else "Accept", func(): Net.send("deliver" if d.on else "accept", [i]), true)); v.add_child(p)
 			v.add_child(UI.caps("Standing", 12)); for i in 4: var h: Dictionary = Data.HOUSES[i]; var p := _card(12); var r := UI.h(14); p.add_child(r); var n := UI.label(h.name, 15); n.custom_minimum_size.x = 170; r.add_child(n); var q := UI.label("\"%s\"" % h.motto, 13, UI.DIM); q.custom_minimum_size.x = 260; r.add_child(q); r.add_child(UI.label("%+d" % s.rep[i], 15, UI.GOOD if s.rep[i] > 0 else UI.DIM)); r.add_child(UI.label("raids less often" if s.rep[i] >= 40 else "", 12, UI.GOOD)); r.add_child(UI.gap()); r.add_child(UI.button("Send gift  ◎ %s" % UI.short(snappedf(200.0 * pow(2.1, minf(s.level, 12)) * Data.CREWS[w.crew].cost, 10.0)), func(): Net.send("gift", [i]), false, 12)); v.add_child(p)
 		3:
-			for i in Data.ERGS.size(): var d: Dictionary = Data.ERGS[i]; var p := _card(14); var r := UI.h(16); p.add_child(r); var rg := UI.Ring.new(46); rg.color = UI.SPICE; r.add_child(rg); live.append(func(): rg.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); rg.text = "%d" % (rg.value * 100)); live.back().call(); var t := UI.v(2); r.add_child(t); t.add_child(UI.label(d.name, 17, UI.BONE, "body", 600)); t.add_child(UI.label("%s spice, %d m out" % [UI.short(w.spice.nat.erg_total(i)), d.dist], 13, UI.DIM)); r.add_child(UI.gap()); var have: bool = s.claims[i]; var co := Data.charter_cost(i, w.crew); var b := UI.button("Yours" if have else (("◎ " + UI.short(co)) if s.level >= d.level else "Needs " + Data.PROPHECIES[d.level].title), func(): Net.send("charter", [i]), not have); b.disabled = have or s.level < d.level or s.credits < co; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = w.st.claims[i] or w.st.level < d.level or w.st.credits < co)
+			_rows(range(Data.ERGS.size()), func(i): var d: Dictionary = Data.ERGS[i]; var p := _card(14); var r := UI.h(16); p.add_child(r); var rg := UI.Ring.new(46); rg.color = UI.SPICE; r.add_child(rg); live.append(func(): rg.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); rg.text = "%d" % (rg.value * 100)); live.back().call(); var t := UI.v(2); r.add_child(t); t.add_child(UI.label(d.name, 17, UI.BONE, "body", 600)); t.add_child(UI.label("%s spice, %d m out" % [UI.short(w.spice.nat.erg_total(i)), d.dist], 13, UI.DIM)); r.add_child(UI.gap()); var have: bool = s.claims[i]; var co := Data.charter_cost(i, w.crew); var b := UI.button("Yours" if have else (("◎ " + UI.short(co)) if s.level >= d.level else "Needs " + Data.PROPHECIES[d.level].title), func(): Net.send("charter", [i]), not have); b.disabled = have or s.level < d.level or s.credits < co; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = w.st.claims[i] or w.st.level < d.level or w.st.credits < co))
 		4:
-			v.add_child(UI.label("%d times what they sell for." % Data.BUY_MARKUP, 14, UI.DIM)); for k in Data.BUYABLE: var p := _card(12); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); r.add_child(UI.label(Data.ITEMS[k].name, 16)); r.add_child(UI.gap()); v.add_child(p); r.add_child(UI.label("◎ %.1f each" % (Data.ITEMS[k].value * Data.BUY_MARKUP), 14, UI.DIM)); for n in [10, 50, 200]: r.add_child(UI.button("+%d" % n, func(): w.guess.act("buy", [k, n]), false, 13))
-	_scroll(c, v, Vector2(988, 520))
+			v.add_child(UI.label("%d times what they sell for." % Data.BUY_MARKUP, 14, UI.DIM)); _rows(Data.BUYABLE, func(k): var p := _card(12); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); r.add_child(UI.label(Data.ITEMS[k].name, 16)); r.add_child(UI.gap()); v.add_child(p); r.add_child(UI.label("◎ %.1f each" % (Data.ITEMS[k].value * Data.BUY_MARKUP), 14, UI.DIM)); for n in [10, 50, 200]: r.add_child(UI.button("+%d" % n, func(): w.guess.act("buy", [k, n]), false, 13)))
 
 func _stores(c: Control) -> void:
-	_head(c, "Stores", UI.label("Capacity %s of each" % UI.short(w.st.cap), 14, UI.DIM)); var g := UI.grid(3, 10)
-	for k in Data.ITEMS: var p := _card(12); p.custom_minimum_size = Vector2(258, 58); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); var t := UI.v(0); r.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 14)); var l := UI.label("", 12, UI.DIM); t.add_child(l); r.add_child(UI.gap()); var b := UI.button("Take 20", func(): w.guess.act("withdraw", [k, 20]), false, 11); r.add_child(b); live.append(func(): l.text = "%s     made %s" % [Data.fmt(w.st.storage.get(k, 0)), UI.short(w.st.made.get(k, 0))]; b.visible = w.player.p2().length() < 22.0 and w.st.storage.get(k, 0) > 0; p.modulate.a = 1.0 if w.st.storage.get(k, 0) > 0 else 0.45); live.back().call(); g.add_child(p)
-	_scroll(c, g, Vector2(808, 480))
+	_head(c, "Stores", UI.label("Capacity %s of each" % UI.short(w.st.cap), 14, UI.DIM)); var g := UI.grid(3, 10); _scroll(c, g, Vector2(808, 480))
+	_rows(Data.ITEMS.keys(), func(k): var p := _card(12); p.custom_minimum_size = Vector2(258, 58); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); var t := UI.v(0); r.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 14)); var l := UI.label("", 12, UI.DIM); t.add_child(l); r.add_child(UI.gap()); var b := UI.button("Take 20", func(): w.guess.act("withdraw", [k, 20]), false, 11); r.add_child(b); live.append(func(): l.text = "%s     made %s" % [Data.fmt(w.st.storage.get(k, 0)), UI.short(w.st.made.get(k, 0))]; b.visible = w.player.p2().length() < 22.0 and w.st.storage.get(k, 0) > 0; p.modulate.a = 1.0 if w.st.storage.get(k, 0) > 0 else 0.45); live.back().call(); g.add_child(p))
 func _deeds(c: Control) -> void:
-	_head(c, "Deeds", UI.label("%d of %d" % [Settings.achievements.size(), Data.ACHIEVEMENTS.size()], 14, UI.DIM)); var g := UI.grid(3, 10)
-	for k in Data.ACHIEVEMENTS:
+	_head(c, "Deeds", UI.label("%d of %d" % [Settings.achievements.size(), Data.ACHIEVEMENTS.size()], 14, UI.DIM)); var g := UI.grid(3, 10); _scroll(c, g, Vector2(988, 520))
+	_rows(Data.ACHIEVEMENTS.keys(), func(k):
 		var d: Dictionary = Data.ACHIEVEMENTS[k]; var got: bool = Settings.achievements.has(k); var p := _card(12); p.custom_minimum_size = Vector2(318, 66); p.modulate.a = 1.0 if got else 0.5; var t := UI.v(2); p.add_child(t); t.add_child(UI.label(("✦  " if got else "") + (d.name if got or not d.has("secret") else "Hidden deed"), 14, UI.SPICE if got else UI.BONE, "body", 600)); if got or not d.has("secret"): t.add_child(UI.wrap(UI.label(d.desc, 12, UI.DIM), 290))
-		g.add_child(p)
-	_scroll(c, g, Vector2(988, 520))
+		g.add_child(p))
 func _machine(c: Control) -> void:
 	var b := machine; if b == null or not w.fac.all.has(b.id): close.call_deferred(); return
 	_head(c, b.def.name); var tip: String = b.def.get("panel", b.def.desc); var v := UI.v(8)
@@ -276,12 +324,13 @@ func settings_page(c: Control, host, back: Callable) -> void:
 		match d[2]:
 			"bool": row.add_child(UI.toggle(Settings.v[k], func(x): Settings.put(k, x)))
 			"opt": var o := UI.choice(d[4], Settings.v[k], func(x): Settings.put(k, x)); o.disabled = k == "rt" and not RT.supported(); row.add_child(o)
-			"range": var l := UI.label(_val(k, Settings.v[k]), 14, UI.DIM); l.custom_minimum_size.x = 56; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; row.add_child(l); row.add_child(UI.slider(Settings.v[k], d[4], func(x): Settings.put(k, x); l.text = _val(k, x)))
+			"range": row.add_child(UI.number(Settings.v[k], d[4], _val.bind(k), 0.01 if k in PERCENT else 1.0, func(x): Settings.put(k, x)))
 		v.add_child(row); v.add_child(UI.line())
 	scroller = UI.scroll(v, Vector2(928, 480)); c.add_child(scroller)
 ## The unit goes on the value, so no setting needs a line that only says "Metres".
-static func _val(k: String, x: float) -> String:
-	if k in ["scale", "master", "music", "sfx", "ui", "shake", "post"]: return "%d %%" % roundi(x * 100)
+const PERCENT := ["scale", "master", "music", "sfx", "ui", "shake", "post"]
+static func _val(x: float, k: String) -> String:
+	if k in PERCENT: return "%d %%" % roundi(x * 100)
 	return str(int(x)) + (" fps" if k == "target" else ("°" if k == "fov" else " m")) if x >= 20 else "%.2f" % x
 
 func finale(d: Dictionary) -> void:

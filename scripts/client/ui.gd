@@ -7,7 +7,7 @@ const INK := Color("0f0c09"); const BONE := Color("efe3cf"); const DIM := Color(
 static var _f := {}
 static func font(kind := "body", weight := 400, track := 0) -> Font:
 	var k := "%s%d/%d" % [kind, weight, track]
-	if not _f.has(k): var v := FontVariation.new(); v.base_font = load("res://assets/fonts/%s.ttf" % ("Jost" if kind == "title" else "Inter")); v.variation_opentype = {"wght": weight}; v.spacing_glyph = track; _f[k] = v
+	if not _f.has(k): var v := FontVariation.new(); v.base_font = load("res://assets/fonts/%s.ttf" % ("Jost" if kind == "title" else "Inter")); v.fallbacks = [load("res://assets/fonts/Symbols.ttf")]; v.variation_opentype = {"wght": weight}; v.spacing_glyph = track; _f[k] = v
 	return _f[k]
 static func label(t: String, size := 15, c := BONE, kind := "body", weight := 400, track := 0) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_override("font", font(kind, weight, track)); l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", c); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; return l
@@ -52,6 +52,23 @@ static func slider(val: float, r: Array, f: Callable, w := 200.0) -> HSlider:
 	var im := GradientTexture2D.new(); im.width = 20; im.height = 20; im.fill = GradientTexture2D.FILL_RADIAL; im.fill_from = Vector2(0.5, 0.5); im.fill_to = Vector2(1.0, 0.5); var gr := Gradient.new(); gr.set_color(0, Color.WHITE); gr.set_color(1, Color(1, 1, 1, 0)); gr.add_point(0.88, Color.WHITE); im.gradient = gr
 	for k in ["grabber", "grabber_highlight"]: s.add_theme_icon_override(k, im)
 	s.value_changed.connect(f); return s
+## A slider with its value beside it. Double-click either one to type a number. `show` turns a value into text,
+## `unit` is what one typed unit is worth: 0.01 for percentages.
+static func number(val: float, r: Array, show: Callable, unit: float, f: Callable) -> HBoxContainer:
+	var row := h(16); var l := label(show.call(val), 14, DIM); l.custom_minimum_size = Vector2(64, 30); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.mouse_filter = Control.MOUSE_FILTER_STOP; l.mouse_default_cursor_shape = Control.CURSOR_IBEAM; l.tooltip_text = "Double-click to type"
+	var s := slider(val, r, func(x): l.text = show.call(x); f.call(x)); var e := edit("", "", func(_t): pass, 64); e.custom_minimum_size.y = 30; e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.visible = false; for q in ["normal", "focus"]: var b := box(Color(0, 0, 0, 0.28), 8, Color(SPICE, 0.7), Vector2(6, 2)); e.add_theme_stylebox_override(q, b)
+	var start := func(): e.text = String.num(s.value / unit, 2); l.visible = false; e.visible = true; e.grab_focus(); e.select_all()
+	var stop := func(keep: bool):
+		if not e.visible: return
+		var t := e.text.replace(",", ".").strip_edges(); e.visible = false; l.visible = true; if keep and t.trim_suffix("%").strip_edges().is_valid_float(): s.value = clampf(t.trim_suffix("%").to_float() * unit, r[0], r[1])
+	l.gui_input.connect(func(q: InputEvent): if q is InputEventMouseButton and q.double_click and q.button_index == MOUSE_BUTTON_LEFT: l.accept_event(); start.call())
+	var was := [val]   # the first click of the two has already moved the slider, so remember where it stood
+	s.gui_input.connect(func(q: InputEvent):
+		if not (q is InputEventMouseButton and q.pressed and q.button_index == MOUSE_BUTTON_LEFT): return
+		if q.double_click: s.accept_event(); s.value = was[0]; start.call()
+		else: was[0] = s.value)
+	e.text_submitted.connect(func(_t): stop.call(true)); e.focus_exited.connect(func(): stop.call(true)); e.gui_input.connect(func(q: InputEvent): if q is InputEventKey and q.pressed and q.physical_keycode == KEY_ESCAPE: e.accept_event(); stop.call(false))
+	row.add_child(l); row.add_child(e); row.add_child(s); return row
 static func choice(opts: Array, i: int, f: Callable, w := 200.0) -> OptionButton:
 	var o := OptionButton.new(); for t in opts: o.add_item(t)
 	o.selected = i; o.custom_minimum_size = Vector2(w, 34); o.focus_mode = Control.FOCUS_NONE; o.add_theme_font_override("font", font()); o.add_theme_font_size_override("font_size", 14); o.add_theme_color_override("font_color", BONE); for k in ["normal", "hover", "pressed"]: o.add_theme_stylebox_override(k, box(Color(BONE, 0.10 if k == "normal" else 0.18), 10))

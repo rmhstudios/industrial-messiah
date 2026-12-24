@@ -1,6 +1,6 @@
 extends Node
 ## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
-## Flags after `--`: --server [--port N --crew 0..2 --name S --load SAVE], --join IP, --name S, --shot NAME --out FILE, --trailer PART
+## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE], --join IP, --name S, --shot NAME --out FILE, --trailer PART
 
 var world: World; var menu; var args := {}
 
@@ -11,7 +11,7 @@ func _ready() -> void:
 		i += 1
 	Net.message.connect(_on); Net.failed.connect(_failed)
 	if args.has("server"):
-		Net.dedicated = true; var o := {crew = int(args.get("crew", "2")), name = args.get("name", "Dedicated")}; if args.has("load"): o.save = args.load
+		Net.dedicated = true; var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated")}; if args.has("load"): o.save = args.load
 		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); print("SERVER ", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed] if e == "" else e); if e != "": get_tree().quit(1)
 		if e == "" and args.has("rich"): Stage.rich(Net.sim)
 		return

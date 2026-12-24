@@ -5,11 +5,12 @@ extends Node3D
 var w; var _dust := {}; var _pool := {}; var quad := QuadMesh.new(); var beams: Array = []; var lights: Array = []
 
 func _ready() -> void:
+	_pools()
 	quad.size = Vector2(1, 1)
 	for k in [["soft", 0.62, Color(1, 1, 1)], ["thin", 0.30, Color(1, 1, 1)], ["smoke", 0.55, Color(0.33, 0.30, 0.28)], ["spice", 0.6, Color(1.0, 0.52, 0.25)]]:
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/dust.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); m.set_shader_parameter("density", k[1]); m.set_shader_parameter("tint", k[2]); _dust[k[0]] = m
 	var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; s.vertex_color_use_as_albedo = true; s.albedo_color = Color(6, 2.6, 0.8); s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; s.billboard_keep_scale = true; _dust.spark = s
-	Settings.changed.connect(func(): for k in ["soft", "thin", "smoke", "spice"]: _dust[k].set_shader_parameter("soft", Settings.v.soft)); Settings.changed.emit()
+	Settings.changed.connect(func(): for k in ["soft", "thin", "smoke", "spice"]: _dust[k].set_shader_parameter("soft", Settings.v.soft)); Settings.changed.connect(_emitters); _emitters(); Settings.changed.emit()
 
 ## life s, size m, vel m/s range, up bias, spread deg, box emission half extents, gravity
 func proc(life: float, size: float, vel: Vector2, dir: Vector3, spread: float, box: Vector3, grav: Vector3, grow := 2.4, alpha := 1.0) -> ParticleProcessMaterial:
@@ -25,33 +26,37 @@ const BURSTS := {
 	blast = ["soft", 60, 3.2, 1.8, Vector2(3, 10), Vector3.UP, 75.0, Vector3(0.8, 0.2, 0.8), Vector3(0.6, -1.0, 0.3), 2.8], worm = ["soft", 170, 6.0, 5.5, Vector2(6, 24), Vector3.UP, 58.0, Vector3(6, 0.5, 6), Vector3(0.8, -4.0, 0.5), 2.6], smoke = ["smoke", 30, 2.6, 1.0, Vector2(1, 4), Vector3.UP, 60.0, Vector3(0.5, 0.3, 0.5), Vector3(0.4, 0.8, 0.2), 2.8], spice = ["spice", 14, 1.2, 0.3, Vector2(0.5, 1.8), Vector3.UP, 60.0, Vector3(0.15, 0.02, 0.15), Vector3(0.3, -0.6, 0.2), 2.4]}
 func burst(kind: String, at: Vector3) -> void:
 	if Settings.v.particles < 0.05 or (w and w.cam_pos().distance_to(at) > 420.0): return
-	if not _pool.has(kind): _pool[kind] = []
-	var e: GPUParticles3D = null
-	for x in _pool[kind]: if not x.emitting and Time.get_ticks_msec() > x.get_meta("free", 0): e = x; break
-	if e == null:
-		var limit := 24 if kind in ["puff", "step"] else 8
-		if _pool[kind].size() >= limit: e = _pool[kind][randi() % limit]
-		else:
-			var b: Array = BURSTS[kind]; e = emitter(b[0], b[1], proc(b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9]), b[2]); e.one_shot = true; e.explosiveness = 0.92 if kind != "worm" else 0.7; e.emitting = false; if kind == "worm": e.visibility_aabb = AABB(Vector3(-80, -20, -80), Vector3(160, 140, 160))
-			add_child(e); _pool[kind].append(e)
-	e.global_position = at; e.set_meta("free", Time.get_ticks_msec() + int(e.lifetime * 1000)); e.restart(); e.emitting = true
+	_fire(kind, at)
 func sparks(at: Vector3, n := 14) -> void:
-	if Settings.v.particles < 0.05: return
-	var key := "spark"; if not _pool.has(key): _pool[key] = []
-	var e: GPUParticles3D = null
-	if _pool[key].size() >= 10: e = _pool[key].pop_front()
-	else:
-		var p := proc(0.35, 0.035, Vector2(3, 8), Vector3.UP, 80.0, Vector3.ONE * 0.05, Vector3(0, -12, 0), 1.0); e = emitter("spark", n, p, 0.35); e.one_shot = true; e.explosiveness = 1.0; add_child(e)
-	_pool[key].append(e); e.global_position = at; e.restart(); e.emitting = true; flash(at, Color(1, 0.6, 0.25), 2.0, 5.0, 0.12)
+	if Settings.v.particles >= 0.05: _pool.spark[0].amount_ratio = minf(1.0, n / 30.0); _fire("spark", at); flash(at, Color(1, 0.6, 0.25), 2.0, 5.0, 0.12)
+## The emitter that has been idle longest.
+func _fire(kind: String, at: Vector3) -> void: var L: Array = _pool[kind]; var e: GPUParticles3D = L.pop_front(); L.append(e); e.position = at; e.restart(); e.emitting = true
+
+## Every burst that can happen is made while loading. Emitters of a kind share one material.
+var _made := -1.0
+func _emitters() -> void:
+	if _made == Settings.v.particles: return
+	_made = Settings.v.particles; for k in _pool: for e in _pool[k]: e.queue_free()
+	_pool = {spark = []}; var sp := proc(0.35, 0.035, Vector2(3, 8), Vector3.UP, 80.0, Vector3.ONE * 0.05, Vector3(0, -12, 0), 1.0); for i in 10: _pool.spark.append(_shot(emitter("spark", 30, sp, 0.35), 1.0))
+	for kind in BURSTS:
+		var b: Array = BURSTS[kind]; var p := proc(b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9]); _pool[kind] = []
+		for i in (24 if kind in ["puff", "step"] else 8): var e := _shot(emitter(b[0], b[1], p, b[2]), 0.92 if kind != "worm" else 0.7); _pool[kind].append(e); if kind == "worm": e.visibility_aabb = AABB(Vector3(-80, -20, -80), Vector3(160, 140, 160))
+func _shot(e: GPUParticles3D, x: float) -> GPUParticles3D: e.emitting = false; e.one_shot = true; e.explosiveness = x; add_child(e); return e
+## Lights and beams are made once and lent out: creating them in the middle of a fight costs frames.
 func flash(at: Vector3, c: Color, energy: float, r: float, t: float) -> void:
-	if lights.size() > 10: return
-	var l := OmniLight3D.new(); l.light_color = c; l.light_energy = energy; l.omni_range = r; add_child(l); l.global_position = at; lights.append([l, t, t, energy])
+	var q: Array = []; for x in lights: if x[1] <= 0.0: q = x; break
+	if q.is_empty(): return
+	var l: OmniLight3D = q[0]; l.light_color = c; l.light_energy = energy; l.omni_range = r; l.position = at; l.visible = true; q[1] = t; q[2] = t; q[3] = energy
 func beam(a: Vector3, b: Vector3, c: Color, r := 0.02, t := 0.12) -> void:
-	var m := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = r; cy.bottom_radius = r; cy.height = 1.0; cy.radial_segments = 5; cy.rings = 1; m.mesh = cy; var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; s.albedo_color = c; m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
-	var d := b - a; if d.length() < 0.05: m.queue_free(); return
-	var y := d.normalized(); var x := y.cross(Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).normalized(); m.global_transform = Transform3D(Basis(x, d, x.cross(y)), (a + b) * 0.5); beams.append([m, t, t, s, c])
+	var d := b - a; if d.length() < 0.05: return
+	var q: Array = beams[0]; for x in beams: if x[1] < q[1]: q = x
+	var y := d.normalized(); var x := y.cross(Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).normalized(); q[0].transform = Transform3D(Basis(x * r, d, x.cross(y) * r), (a + b) * 0.5); q[0].visible = true; q[1] = t; q[2] = t; q[4] = c; q[3].albedo_color = c
+func _pools() -> void:
+	for i in 10: var l := OmniLight3D.new(); l.visible = false; add_child(l); lights.append([l, 0.0, 1.0, 0.0])
+	var cy := CylinderMesh.new(); cy.top_radius = 1.0; cy.bottom_radius = 1.0; cy.height = 1.0; cy.radial_segments = 5; cy.rings = 1
+	for i in 32:
+		var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		var m := MeshInstance3D.new(); m.mesh = cy; m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visible = false; add_child(m); beams.append([m, 0.0, 1.0, s, Color.WHITE])
 func update(dt: float) -> void:
-	for i in range(beams.size() - 1, -1, -1):
-		var q: Array = beams[i]; q[1] -= dt; q[3].albedo_color = q[4] * maxf(0.0, q[1] / q[2]); if q[1] <= 0.0: q[0].queue_free(); beams.remove_at(i)
-	for i in range(lights.size() - 1, -1, -1):
-		var q: Array = lights[i]; q[1] -= dt; q[0].light_energy = q[3] * maxf(0.0, q[1] / q[2]); if q[1] <= 0.0: q[0].queue_free(); lights.remove_at(i)
+	for q in beams: if q[1] > 0.0: q[1] -= dt; q[3].albedo_color = q[4] * maxf(0.0, q[1] / q[2]); q[0].visible = q[1] > 0.0
+	for q in lights: if q[1] > 0.0: q[1] -= dt; q[0].light_energy = q[3] * maxf(0.0, q[1] / q[2]); q[0].visible = q[1] > 0.0

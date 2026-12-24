@@ -26,7 +26,7 @@ func go(p: String, anim := true) -> void:
 		var g := UI.Glass.new(26, 30, 0.6); panel = g; g.add_child(c); var sz := Vector2(620, 440)
 		match p:
 			"new":
-				_top(c, "New expedition"); c.add_child(_row("Name", UI.edit(o.name, "", func(t): o.name = t.validate_filename(), 300))); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300))); c.add_child(_row("Crew", UI.tabs(Data.CREWS.map(func(x): return x.name), o.crew, func(i): o.crew = i; if i > 0: o.open = true; go("new", false)))); c.add_child(UI.wrap(UI.label("Bigger crews get a richer planet, dearer research and harder raids. Up to 8 can join later whatever you pick.", 13, UI.DIM), 540))
+				_top(c, "New expedition"); c.add_child(_row("Name", UI.edit(o.name, "", func(t): o.name = t.validate_filename(), 300))); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300))); c.add_child(_row("Crew", UI.tabs(["Solo", "Group"], o.crew, _crew))); c.add_child(UI.wrap(UI.label("A group gets a richer planet, dearer research and harder raids. Up to 8 can play either way.", 13, UI.DIM), 540))
 				c.add_child(_row("Let others join", UI.toggle(o.open, func(x): o.open = x))); c.add_child(_row("Open router port automatically (UPnP)", UI.toggle(o.upnp, func(x): o.upnp = x))); c.add_child(UI.gap()); c.add_child(UI.button("Land", func(): _host({crew = o.crew, name = o.name if o.name != "" else "Expedition"}), true, 17))
 			"load": _top(c, "Load"); for s in Net.list_saves().slice(0, 8): c.add_child(_row(s[0], UI.button("Land", func(): _host({save = s[0]}), true)))
 			"join":
@@ -35,6 +35,7 @@ func go(p: String, anim := true) -> void:
 			"settings": sz = Vector2(980, 680); hud_tools.settings_page(c, self, go.bind("home"))
 		g.custom_minimum_size = sz; g.anchor_left = 0.5; g.anchor_right = 0.5; g.anchor_top = 0.5; g.anchor_bottom = 0.5; g.offset_left = -sz.x / 2; g.offset_right = sz.x / 2; g.offset_top = -sz.y / 2; g.offset_bottom = sz.y / 2; root.add_child(g)
 	if anim: UI.appear(panel)
+func _crew(i: int) -> void: o.crew = i; o.open = i > 0; go("new", false)
 func _big(t: String, f: Callable, pri := false) -> Button:
 	var b := UI.button(t, f, pri, 17); b.custom_minimum_size = Vector2(280, 46); if not pri: b.add_theme_stylebox_override("normal", UI.box(Color(UI.INK, 0.42), 11))
 	return b

@@ -16,7 +16,8 @@ var log := []; var verbose := false; var rank_t := {}; var earned := 0.0; var ma
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); verbose = "--verbose" in a
 	for x in a: if x.is_valid_int(): crew = int(x)
-	var c: Dictionary = Data.CREWS[crew]; n = c.players; cm = c.cost; reserve = Data.RESERVE * c.reserve
+	var c: Dictionary = Data.CREWS[crew].duplicate(); for x in a: if "=" in x: c[x.get_slice("=", 0)] = float(x.get_slice("=", 1))
+	n = c.players; cm = c.cost; reserve = Data.RESERVE * c.reserve
 	st = {plate = 60.0, gear = 10.0}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
 	while ext < reserve - 1.0 and t < 60 * 150: _minute(); t += 1
 	var h := t / 60.0

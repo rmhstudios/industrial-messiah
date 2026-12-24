@@ -6,9 +6,10 @@ uniform sampler2D sand_t : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D cliff_t : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_t : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D spice_t : filter_linear, repeat_disable;
-uniform sampler2D deform_t : filter_linear, repeat_enable;
-uniform sampler2D track_t : filter_linear, repeat_disable;   // long lived coarse disturbance (whole world)
+uniform sampler2DArray deform_t : filter_linear, repeat_disable;   // tiles of 192 texels, each with a border of its neighbours
+uniform sampler2DArray track_t : filter_linear, repeat_disable;   // long lived coarse disturbance (whole world)
 uniform vec4 deform_win;          // origin xz, size, texel
+uniform float deform_side = 8.0;  // tiles per side
 uniform float deform_range = 0.6;
 uniform float ripple_k = 1.0;
 uniform bool detail_on = true;
@@ -35,7 +36,8 @@ void vertex() {
 }
 
 float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float deform(vec2 p) { return (texture(deform_t, p / deform_win.z).r * 255.0 - 128.0) / 127.0 * deform_range; }
+float tiled(sampler2DArray t, vec2 uv, float side, float n) { vec2 g = uv * side, c = min(floor(g), side - 1.0); return textureLod(t, vec3(((g - c) * n + 1.0) / (n + 2.0), c.y * side + c.x), 0.0).r; }
+float deform(vec2 p) { return (tiled(deform_t, fract(p / deform_win.z), deform_side, 192.0) * 255.0 - 128.0) / 127.0 * deform_range; }
 
 void fragment() {
 	vec2 p = wp.xz; float dist = length(CAMERA_POSITION_WORLD - wp); vec3 n = normalize(wn0); float slope = 1.0 - n.y;
@@ -44,7 +46,7 @@ void fragment() {
 	vec3 base = sand_color.rgb; vec3 c = mix(base * vec3(0.90, 0.84, 0.77), base * vec3(1.06, 1.05, 1.04), m1.r); c *= mix(0.93, 1.07, m2.g); c *= mix(1.10, 0.80, smoothstep(0.42, 0.75, COLOR.g));
 	vec3 g = vec3(0.0); float ro = 0.94;
 	// ---- wind ripples: three wavelengths, bent by noise, gone on slip faces
-	float disturbed = texture(track_t, p / 2048.0 + 0.5).r; float def = 0.0; vec2 dg = vec2(0.0); float winf = 0.0;
+	float disturbed = tiled(track_t, clamp(p / 2048.0 + 0.5, 0.0, 1.0), 8.0, 128.0); float def = 0.0; vec2 dg = vec2(0.0); float winf = 0.0;
 	if (detail_on) {
 		vec2 q = (p - deform_win.xy) / deform_win.z; float e = min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)); winf = smoothstep(0.0, 0.06, e);
 		if (winf > 0.0) { float t = deform_win.w; def = deform(p); float hx = deform(p + vec2(t, 0.0)), hz = deform(p + vec2(0.0, t)), lx = deform(p - vec2(t, 0.0)), lz = deform(p - vec2(0.0, t)); dg = vec2(hx - lx, hz - lz) / (2.0 * t) * winf; def *= winf; }

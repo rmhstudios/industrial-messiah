@@ -1,15 +1,15 @@
 class_name RayTracing
 extends Node
 ## Mirrors the scene for hardware rays and drives RTEffect. Costs nothing while the setting is off.
-## Main thread: collects meshes once, instance transforms every frame. Render thread: everything on the GPU.
+## Main thread: collects meshes once, scenery when it changes, everything that moves each frame. Render thread: everything on the GPU.
 
 const NEAR_BUILD := 260.0; const NEAR_BELT := 70.0; const NEAR_ROCK := 200.0; const MAX := 4000
-var w: World; var fx: RTEffect; var comp: Compositor; var ids := {}; var stat: Array = []; var _key := []; var on := false
+var w: World; var fx: RTEffect; var comp: Compositor; var _key := []; var on := false; var _rocks := {}; var _sent := {}; var _cells := {}
 func _ready() -> void: process_priority = 100; Settings.changed.connect(_opts); _opts()
 func _opts() -> void:
 	on = Settings.v.rt > 0 and RT.supported(); if on and fx == null: _build()
 	if w.player.cam: w.player.cam.compositor = comp if on else null
-	if fx: fx.level = Settings.v.rt; fx.reset = true
+	if fx: fx.level = Settings.v.rt; fx.half = Settings.v.rays == 0 and fx.level < 7; fx.reset = true; _key = []
 func _exit_tree() -> void: if fx: RenderingServer.call_on_render_thread(fx.release)
 
 func _build() -> void:
@@ -27,9 +27,9 @@ func _person() -> Array:
 	var st := SurfaceTool.new(); for b in [[Vector3(0, 1.62, 0), Vector3(0.24, 0.30, 0.26)], [Vector3(0, 1.18, 0), Vector3(0.44, 0.62, 0.28)], [Vector3(-0.12, 0.44, 0), Vector3(0.18, 0.88, 0.2)], [Vector3(0.12, 0.44, 0), Vector3(0.18, 0.88, 0.2)], [Vector3(-0.31, 1.1, 0), Vector3(0.12, 0.66, 0.14)], [Vector3(0.31, 1.1, 0), Vector3(0.12, 0.66, 0.14)], [Vector3(0, 0.95, 0.16), Vector3(0.52, 1.1, 0.05)]]: var q := BoxMesh.new(); q.size = b[1]; st.append_from(q, 0, Transform3D(Basis(), b[0]))
 	var a := st.commit_to_arrays(); return [a[0].to_byte_array(), a[1].to_byte_array(), a[Mesh.ARRAY_INDEX].to_byte_array(), Color("4a3c30").srgb_to_linear(), 0.9, Color.BLACK, 0.0, 0]
 
-func _process(_d: float) -> void:
-	if not on: return
-	var c := w.cam_pos(); var key := [w.fac.nat.version, Vector3i(c / 24.0)]; if key != _key: _key = key; _statics(c)
+func _process(_d: float) -> void: if on: Probe.go(); _frame(); Probe.lap("ray tracing")
+func _frame() -> void:
+	var c := w.cam_pos(); var key := [w.builds.changes, Vector3i(c / 24.0)]; var names = null; _cells = {}; if key != _key: _key = key; names = _statics(c)
 	var dyn: Array = []
 	for e in w.ents.view.values():
 		if e.get("node"): _node(dyn, e.node.name if fx.first.has(String(e.kind)) else {harvester = "harvester", thopter = "thopter", worm = "worm_head"}[e.kind], e.node)
@@ -37,14 +37,22 @@ func _process(_d: float) -> void:
 		if not e.get("node") and e.pos.distance_to(Vector2(c.x, c.z)) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, e.yaw).scaled(Vector3.ONE * (1.18 if e.sub == "champion" else 1.0)), Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y), e.pos.y))])
 	for x in w.ents.worm_xf: if x.origin.distance_to(c) < 500.0: for p in Mats.model("worm_seg"): dyn.append(["worm_seg/" + p.name, x * p.xf])
 	for p in w.ents.people.values(): if p.has("at") and p.at.distance_to(c) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, p.yaw), p.at)])
-	var cm := get_viewport().get_camera_3d(); fx.near_far = Vector2(cm.near, cm.far); fx.submit(stat, dyn, w.sky)
+	var cm := get_viewport().get_camera_3d(); fx.near_far = Vector2(cm.near, cm.far); fx.submit(_cells, names, dyn, w.sky)
 func _node(out: Array, model: String, n: Node3D) -> void:
 	for p in Mats.model(model): var k: Node3D = n.get_node_or_null(NodePath(p.name)); if k: out.append([model + "/" + p.name, k.global_transform])
-func _statics(c: Vector3) -> void:
-	stat = [["terrain", Transform3D.IDENTITY]]; var c2 := Vector2(c.x, c.z)
-	for b: Factory.B in w.fac.all.values():
-		if stat.size() > MAX - 400: break
-		var d := b.center().distance_to(c2); if d > (NEAR_BELT if b.kind == "belt" else NEAR_BUILD): continue
-		var n := w.builds.shape(b); var x := w.builds.transform_of(b); for p in Mats.model(n): stat.append([n + "/" + p.name, x * p.xf])
-	for s in w.statics: if stat.size() < MAX - 200 and s[1].origin.distance_to(c) < (NEAR_ROCK if String(s[0]).begins_with("rock") else 400.0): for p in Mats.model(s[0]): stat.append([s[0] + "/" + p.name, s[1] * p.xf])
-	fx.static_dirty = true
+## Scenery goes over in cells of 64 m, the same ones BuildView draws. Only cells that changed are sent again.
+func _statics(c: Vector3) -> Array:
+	var out := {}; var near: Array = [[-1.0, "terrain"]]; var c2 := Vector2(c.x, c.z)
+	if _rocks.is_empty():
+		out.terrain = [["terrain", Transform3D.IDENTITY]]; _rocks.none = [Vector2.INF, 0.0]
+		for s in w.statics:
+			var o: Vector3 = s[1].origin; var g := Vector2i(floori(o.x / 64.0), floori(o.z / 64.0)); var k := "r%d,%d" % [g.x, g.y]; if not out.has(k): out[k] = []; _rocks[k] = [(Vector2(g) + Vector2(0.5, 0.5)) * 64.0, NEAR_ROCK]
+			if not String(s[0]).begins_with("rock"): _rocks[k][1] = 400.0
+			for p in Mats.model(s[0]): out[k].append([s[0] + "/" + p.name, s[1] * p.xf])
+	for k in _rocks: var d: float = _rocks[k][0].distance_to(c2) - 32.0; if d < _rocks[k][1]: near.append([d, k])
+	for k: String in w.builds.cells:
+		var b: Dictionary = w.builds.cells[k]; var n := k.split(","); var d := ((Vector2(n[0].to_int(), n[1].to_int()) + Vector2(0.5, 0.5)) * 64.0).distance_to(c2) - 32.0; if d > (NEAR_BELT if n[2] in BuildView.SMALL or n[2].begins_with("corner") else NEAR_BUILD): continue
+		near.append([d, k]); if _sent.get(k) == b.ver: continue
+		_sent[k] = b.ver; var L := []; for p in Mats.model(n[2]): var m: String = n[2] + "/" + p.name; for x in b.xf: L.append([m, x * p.xf])
+		out[k] = L
+	near.sort_custom(func(a, b): return a[0] < b[0]); _cells = out; return near.map(func(a): return a[1])

@@ -44,3 +44,8 @@ static func harvesters(s: Sim, n: int, erg := 0) -> void:
 	var c := Data.erg_center(erg)
 	for i in n: var e := s.spawn("harvester", c + Vector2.from_angle(i * 1.9) * (14.0 + i * 11.0)); e.maxhp = 600; e.hp = 600; e.auto = true; e.state = "seek"; e.yaw = i * 1.3
 	for i in 3: put(s, "derrick", Vector2i(int(c.x / 2) - 14 + i * 9, int(c.y / 2) + 20))
+## 24 rows of smelters with their belts: about what a finished planet looks like.
+static func city(s: Sim) -> void:
+	for r in 12: for x in 14:
+		var p := Vector2i(-110 + x * 4 + (r % 2) * 60, 40 + r * 7); var b := put(s, "smelter", p, 1); if b: belt(s, "belt2", p + Vector2i(1, -3), p + Vector2i(1, -1)); belt(s, "belt2", p + Vector2i(1, 2), p + Vector2i(1, 3))
+	for r in 12: belt(s, "belt3", Vector2i(-50, 124 + r), Vector2i(50, 124 + r)); s.fac.give(s.fac.at(Vector2i(-50, 124 + r)), "plate", 1) if s.fac.has_method("give") else null

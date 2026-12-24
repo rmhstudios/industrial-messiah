@@ -15,16 +15,19 @@ void near(vec3 o, vec3 ot, vec3 d, float mx) { go(OBJ, o, d, 0.01, mx); P b = p;
 // Terrain in the tracer is coarser than on screen, so it gets a longer dead zone than buildings do.
 float visible(vec3 o, vec3 n, float bias) {
 	vec3 d = normalize(C.sun.xyz + sph() * C.sun.w); if (dot(d, n) <= 0.0) return 0.0;
-	const uint f = gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT;
-	traceRayEXT(tlas, f, OBJ, 0, 0, 0, o + n * bias, 0.01, d, 400.0, 0); if (p.t >= 0.0) return 0.0;
+	const uint f = gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsSkipClosestHitShaderEXT; p.t = 0.0;   // the miss shader sets -1. Nobody asks what was hit
+	traceRayEXT(tlas, f, OBJ, 0, 0, 0, o + n * bias, 0.01, d, 400.0, 0); if (p.t >= 0.0) return 0.0; p.t = 0.0;
 	traceRayEXT(tlas, f, TER, 0, 0, 0, o + n * 0.35, 2.0, d, 1600.0, 0); return p.t >= 0.0 ? 0.0 : 1.0;
 }
+// From a surface the tracer itself found: both meshes agree there, so one ray is enough.
+float lit(vec3 h, vec3 n) { vec3 d = normalize(C.sun.xyz + sph() * C.sun.w); if (dot(d, n) <= 0.0) return 0.0; p.t = 0.0; traceRayEXT(tlas, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsSkipClosestHitShaderEXT, OBJ | TER, 0, 0, 0, h + n * 0.05, 0.02, d, 500.0, 0); return p.t >= 0.0 ? 0.0 : 1.0; }
 vec3 shade(vec3 o, vec3 d, bool sunray) {   // radiance arriving along a secondary ray
 	M k = m[p.m]; vec3 n = dot(p.n, d) > 0.0 ? -p.n : p.n; vec3 h = o + d * p.t; float t = p.t; vec3 a = vec3(k.r, k.g, k.b); vec3 e = vec3(k.er, k.eg, k.eb); float nl = max(dot(n, C.sun.xyz), 0.0);
-	vec3 L = amb(n) * 0.75; if (sunray && nl > 0.0) L += C.sun_col.rgb * nl * visible(h, n, 0.05); vec3 c = a * L + e; return mix(c, C.fog.rgb, fogf(t));
+	vec3 L = amb(n) * 0.75; if (sunray && nl > 0.0) L += C.sun_col.rgb * nl * lit(h, n); vec3 c = a * L + e; return mix(c, C.fog.rgb, fogf(t));
 }
 void main() {
-	ivec2 q = ivec2(gl_LaunchIDEXT.xy); s = uint(q.x) * 1973u + uint(q.y) * 9277u * 131u + uint(C.opt.y) * 26699u * 977u; R(); R();
+	ivec2 q = ivec2(gl_LaunchIDEXT.xy); if (C.sun_col.w > 0.5) { q.x = q.x * 2 + ((q.y + int(C.opt.y)) & 1); if (q.x >= int(C.size.x)) return; }   // a checkerboard. The other half has its turn next frame, temporal.txt fills in
+	 s = uint(q.x) * 1973u + uint(q.y) * 9277u * 131u + uint(C.opt.y) * 26699u * 977u; R(); R();
 	float dz = texelFetch(t_depth, q, 0).r; if (dz <= 0.0) { imageStore(o_irr, q, vec4(1.0, 1.0, 1.0, 0.0)); imageStore(o_ref, q, vec4(0.0)); return; }
 	vec2 uv = (vec2(q) + 0.5) * C.size.zw; float z = lin(dz); vec3 w = world(uv, z); vec4 nr = texelFetch(t_norm, q, 0); float ro = nr.w > 0.5 ? 1.0 - nr.w : nr.w; ro *= 255.0 / 127.0;
 	vec3 n = normalize(mat3(C.cam) * (nr.xyz * 2.0 - 1.0)); vec3 eye = C.cam[3].xyz; vec3 v = normalize(w - eye); float bias = 0.02 + z * 0.0012; int level = int(C.opt.x);

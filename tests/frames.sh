@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Finds hitches on the processor side: flies over a planet-sized factory and prints the slowest frames and what they did.
+# Usage: tests/frames.sh [more flags, e.g. --preset 4 --seconds 20]. LIMIT_MS fails the run above that 99.9 % frame time.
+cd "$(dirname "$0")/.."; O=$(timeout 170 "${GODOT:-godot}" --headless --path . --fixed-fps 60 -- --shot frames --preset 3 "$@" 2>&1); echo "$O" | grep -vE '^Godot|^$|Initialize'
+T=$(echo "$O" | awk '$1=="FRAME"{print $4}'); [ -n "$T" ] || { echo "FRAMES FAILED: no report"; exit 1; }
+if awk "BEGIN{exit !($T > ${LIMIT_MS:-1e9})}"; then echo "FRAMES FAILED: $T ms, limit $LIMIT_MS ms"; exit 1; fi; echo "FRAMES OK"

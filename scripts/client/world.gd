@@ -15,7 +15,7 @@ func setup(d: Dictionary) -> void:
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); _pm = ShaderMaterial.new(); _pm.shader = load("res://shaders/post.gdshader"); post.material = _pm; post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(post)
 	hud = load("res://scripts/client/hud.gd").new(); hud.w = self; add_child(hud); rt = RayTracing.new(); rt.w = self; add_child(rt)
 	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0, true)
-	sky.clock = st.clock; sky.update()
+	sky.clock = st.clock; sky.update(); if DisplayServer.get_name() != "headless" or Probe.on: var q := Warm.new(); q.w = self; add_child(q)
 func _exit_tree() -> void:
 	for c in [[Net.message, _on], [Net.ents, ents.snapshot], [Net.people, ents.crowd], [Net.belts, builds.snapshot]]: if c[0].is_connected(c[1]): c[0].disconnect(c[1])
 func _opts() -> void: post.visible = Settings.v.post > 0.0; _pm.set_shader_parameter("strength", Settings.v.post)
@@ -101,7 +101,7 @@ func placed(d: Array, loud: bool) -> void:
 	builds.added(b); var c := terrain.at(b.center()); if loud and c.distance_to(player.pos) < 150.0: fx.burst("land" if b.size < 3 else "blast", c); Sfx.play("build", c, 0.6 + b.size * 0.1); tv.scuff(c, b.size * 2.2, 0.9)
 func gone(id: int, violent: bool, quiet := false) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null: return
-	var c := terrain.at(b.center()); builds.removed(b); fac.remove(b); if quiet: return
+	var c := terrain.at(b.center()); builds.removed(b); fac.remove(b); builds.around(b.pos, b.size); if quiet: return
 	fx.burst("blast" if violent or b.size > 1 else "land", c); Sfx.play("explode" if violent else "unbuild", c)
 	if violent: fx.burst("smoke", c); fx.flash(c + Vector3.UP * 2.0, Color(1, 0.5, 0.2), 9.0, 22.0, 0.4)
 
@@ -143,11 +143,12 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"launch": fx.burst("land", p); Sfx.play("catapult", p)
 
 func _process(dt: float) -> void:
-	var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1)
+	var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1); Probe.go()
 	sky.clock = fmod(sky.clock + dt / 1440.0, 1.0); var target: float = st.clock; if absf(angle_difference(sky.clock * TAU, target * TAU)) > 0.02: sky.clock = target
 	sky.storm = lerpf(sky.storm, st.storm, dt * 0.5); sky.update(); tv.storm = sky.storm
-	if director: director.tick(dt)
+	Probe.lap("sky"); if director: director.tick(dt)
+	Probe.lap("director")
 	for i in range(blows.size() - 1, -1, -1): blows[i][0] -= dt; if blows[i][0] <= 0.0: var d: Array = blows[i][1]; blows.remove_at(i); _struck(d)
-	ents.update(dt); player.tick(dt); var c := cam_pos(); builds.update(dt, c); figs.update(dt, c); tv.update(c, dt); fx.update(dt); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
+	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.update(dt, c); Probe.lap("builds"); figs.update(dt, c); Probe.lap("figures"); tv.update(c, dt); Probe.lap("terrain"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
 	ambient.amount_ratio = clampf(0.45 + sky.storm, 0.0, 1.0); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35)
-	Sfx.scene(self, dt); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
+	Sfx.scene(self, dt); Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

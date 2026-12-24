@@ -136,6 +136,24 @@ func test_track() -> void:
 		b.step(1.0 / 60.0); tr.play(1.0 / 60.0); var v := tr.pos.distance_to(last) * 60.0; last = tr.pos; if now > 3.0: worst = maxf(worst, absf(v - 8.0))
 	ok(worst < 2.4, "speed stays even, worst error %.2f m/s" % worst); ok(last.distance_to(at.call(12.0)) < 3.2, "%.1f m behind" % last.distance_to(at.call(12.0)))
 
+func test_old_save() -> void:
+	var a := Sim.new(3, 2); var d := a.to_save(); d.format = 1; d.crew = 1; var b := Sim.from_save(d)
+	ok(b.crew == 2 and is_equal_approx(b.reserve_total(), Data.RESERVE * 1.75), "a small crew from 0.1.0 keeps its planet")
+	ok(Sim.from_save(Sim.new(3, 1).to_save()).crew == 1, "a new group stays a group")
+func test_resolution() -> void:
+	var S = load("res://scripts/client/settings.gd"); ok(S.next_step(0, 10.0, 16.6) == 0, "fast enough stays"); var i: int = S.next_step(0, 30.0, 16.6); ok(i > 2 and 30.0 * S.cost(i) < 16.6, "one jump is enough: %d" % i)
+	ok(S.next_step(i, 30.0 * S.cost(i), 16.6) == i, "and it stays there"); ok(S.next_step(0, 400.0, 16.6) == S.STEPS.size() - 1, "lowest step at worst"); ok(S.next_step(3, 5.0, 16.6) == 2, "comes back one step at a time")
+
+## Prints must survive tile seams and the wrap of the field, and flat desert must cost no uploads.
+func test_sand() -> void:
+	var s := NativeSand.new(); s.setup(768, 0.125); s.recenter(100.0, 50.0); ok(s.step(0.016, 0.006, 99).is_empty(), "flat sand is not uploaded")
+	var w := s.window(); var o := Vector2i(roundi(w.x / 0.125), roundi(w.y / 0.125)); var seam := Vector2(ceilf(o.x / 192.0) * 24.0 + 24.0, ceilf(o.y / 192.0) * 24.0 + 24.0); s.stamp(seam.x, seam.y, 0.0, 0.5, 0.5, 0.2, 0.05)
+	var d := s.step(0.016, 0.006, 99); ok(d.size() == 4, "a print on a corner touches 4 tiles, not %d" % d.size()); var c := {}; for i in d: c[i] = s.bytes(i, 0.6)
+	var t := Vector2i(posmod(roundi(seam.x / 0.125), 768) / 192, posmod(roundi(seam.y / 0.125), 768) / 192); var a: PackedByteArray = c[t.y * 4 + t.x]; var b: PackedByteArray = c[t.y * 4 + posmod(t.x - 1, 4)]
+	var same := true; var low := 255; for j in 194: same = same and a[j * 194] == b[j * 194 + 192] and a[j * 194 + 1] == b[j * 194 + 193]; low = mini(low, a[j * 194 + 1])
+	ok(same, "borders repeat the neighbour"); ok(low < 100, "the print is there: %d" % low); for i in 400: for k in s.step(1.0, 0.25, 99): s.bytes(k, 0.6)
+	ok(s.step(0.016, 0.006, 99).is_empty(), "wind fills it in for good"); s.stamp(seam.x, seam.y, 0.0, 0.5, 0.5, 0.2, 0.05); s.recenter(500.0, 500.0); ok(s.step(0.016, 0.006, 1).size() == 4, "a jump clears every old print at once")
+
 func test_save() -> void:
 	var s := sim(); s.credits = 1234; s.fac.add("smelter", Vector2i(10, 10), 0).inv = {ore_fe = 4}; s.extract(Data.erg_center(0), 50, 20); s.spawn("harvester", Vector2(5, 60)); run(s, 5)
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var t := Sim.from_save(d)

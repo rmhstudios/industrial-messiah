@@ -212,6 +212,23 @@ func test_invite() -> void:
 	var q := PackedByteArray([0, 1, 0, 0, 0x21, 0x12, 0xA4, 0x42, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); var b := q.duplicate(); b[0] = 1; b[1] = 1; b.append_array(PackedByteArray([0x80, 0x22, 0, 3, 65, 66, 67, 0, 0, 0x20, 0, 8, 0, 1, 9, 9, 203 ^ 0x21, 0 ^ 0x12, 113 ^ 0xA4, 7 ^ 0x42]))
 	ok(Invite.read_stun(b, q) == "203.0.113.7", "address from the answer"); b[10] = 99; ok(Invite.read_stun(b, q) == "", "someone else's answer")
 ## Swinging while spinning round, at every frame rate and past the half turn: nobody falls apart or disappears.
+## A worm that bursts out, circles, is ridden and dives: no ring ever jumps, tears off or turns over, and the rider stands still on it.
+func test_worm_body() -> void:
+	var land := Terrain.new(7); var b := NativeWorms.new(); b.setup(land.nat); var dt := 1.0 / 60; var mid := Data.erg_center(0); var at := mid; var yaw := 0.3; var now := 0.0; var old: Array = []; var jump := 0.0; var tear := 0.0; var roll := 1.0; var shake := 0.0; var seat := Vector3.ZERO; var sv := Vector3.ZERO; var n := 0; var mean := 0.0; var under := -99.0; var when := 0.0
+	for part in [["emerge", 5.0, 0.0], ["circle", 6.0, 9.0], ["ride", 14.0, 21.0], ["leave", 3.0, 12.0]]:
+		var t := 0.0
+		while t < part[1]:
+			t += dt; now += dt; var home := mid - at; yaw = rotate_toward(yaw, atan2(-home.x, -home.y), 0.7 * dt) if home.length() > 45.0 else yaw + sin(now * 0.7) * 0.8 * dt; at += Vector2(-sin(yaw), -cos(yaw)) * float(part[2]) * dt; b.begin(); var us := Time.get_ticks_usec(); b.step(1, part[0], t, at, yaw, now, dt); b.buffer(); mean += Time.get_ticks_usec() - us; n += 1; var r: Array = b.rings()
+			for i in r.size():
+				if not old.is_empty() and part[0] != "emerge": jump = maxf(jump, r[i].origin.distance_to(old[i].origin) / dt)
+				if i > 0: tear = maxf(tear, r[i].origin.distance_to(r[i - 1].origin))
+				if part[0] == "ride" and t > 7.0: roll = minf(roll, r[i].basis.y.normalized().y)
+			var q := b.seat(1); var v := (q - seat) / dt; if part[0] == "ride" and t > 1.0 and (v - sv).length() > shake: shake = (v - sv).length(); when = t
+			if part[0] == "ride": under = maxf(under, land.height(q.x, q.z) - q.y)
+			seat = q; sv = v; old = r
+	ok(jump < 45.0, "rings move with the animal, fastest %.0f m/s" % jump); ok(tear < 8.2, "no gap between rings, widest %.1f m" % tear); ok(roll > 0.55, "back stays up while it is ridden, %.2f" % roll); ok(shake < 2.0, "the rider's place moves evenly, %.2f m/s in one frame at %.1f s" % [shake, when]); ok(under < 0.0, "the rider stands above the sand")
+	var cam := b.clear(b.seat(1) - Vector3.UP * 3.0, 1.6); ok(cam.distance_to(b.seat(1)) < 12.0 and cam.distance_to(b.rings()[2].origin) >= 6.8, "a camera inside the worm is put outside")
+	print("    one worm: %.0f us a frame" % (mean / n))
 ## In your own view: whatever you do next, the hands get there without a jump, and the right tool is in them.
 func test_hands() -> void:
 	var f := NativeFigures.new(); f.setup(4); var id := f.spawn(0, 1.0); var dt := 1.0 / 120; var p := Vector3(5, 0, 5); var t := 0.0; var worst := 0.0; var where := ""; var last := [Vector3.ZERO, Vector3.ZERO]; var vel := [Vector3.ZERO, Vector3.ZERO]; var n := 0

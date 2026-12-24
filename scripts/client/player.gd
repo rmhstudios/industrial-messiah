@@ -29,7 +29,7 @@ func p2() -> Vector2: return Vector2(pos.x, pos.z)
 func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
 ## What the hands hold now. The job decides, and the tool you chose comes back after it.
 func tool() -> int:
-	if kneel_t > 0.0: return Figures.STAKE
+	if kneel_t > 0.0: return Figures.STAKE if _stake.x != 9999 else 0
 	if build != "" or removing: return Figures.LAMP
 	return _work if weapon == 2 else weapon
 ## A short movement of the hands for something that happens at once.
@@ -308,7 +308,7 @@ func _camera(dt: float) -> void:
 		var foc := pos + Vector3.UP * 1.58; var d := dist; var side := 0.55; var py := pitch; var yw := yaw
 		if vehicle: foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2); side = 0.0
 		elif worm:   # low behind the rider's shoulder, dragged along by the animal, with its whole back ahead
-			_wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 5.0)); yw = _wyaw + sin(t * 0.23) * 0.05; py = clampf(pitch * 0.8 - 0.04 + sin(t * 0.31) * 0.015, -0.9, 0.45); foc = pos + Vector3.UP * 1.9; d = clampf(dist * 1.75, 5.0, 40.0); side = 1.7 + sin(t * 0.17) * 0.4
+			_wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 5.0)); yw = _wyaw + sin(t * 0.23) * 0.05; py = clampf(pitch * 0.8 - 0.04 + sin(t * 0.31) * 0.015, -0.9, 0.45); foc = pos + Vector3.UP * 2.3; d = clampf(dist * 1.9, 6.0, 44.0); side = 1.9 + sin(t * 0.17) * 0.4
 			roll = clampf(angle_difference(vyaw, yaw) * -0.10, -0.12, 0.12); kick = 9.0
 		elif overview: foc = pos + Vector3.UP * 2.0; d = maxf(26.0, dist); side = 0.0; py = minf(pitch, -0.75)
 		look = Basis.from_euler(Vector3(py, yw, 0)); _cam_y = foc.y if absf(_cam_y - foc.y) > 6.0 else lerpf(_cam_y, foc.y, 1.0 - exp(-dt * (16.0 if not worm else 5.0))); foc.y = _cam_y; var step := d / 12.0; var tilt := 0.0
@@ -316,7 +316,9 @@ func _camera(dt: float) -> void:
 			var most := -1; for u in [0.0, 0.25, 0.5, 0.75, 1.0, 1.25]:
 				var q0 := maxf(py - u, -1.45); var free := _room(foc + look.x * side, Basis.from_euler(Vector3(q0, yw, 0)).z, step); if free > most: most = free; tilt = py - q0
 				if free * step >= 1.7: break
-		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side; at += look.z * step * _room(at, look.z, step); at.y = maxf(at.y, w.terrain.height(at.x, at.z) + 0.4)
+		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side; at += look.z * step * _room(at, look.z, step)
+		if worm: at = w.ents.worms.clear(at, 1.6)
+		at.y = maxf(at.y, w.terrain.height(at.x, at.z) + 0.4)
 	if k > 0.0:   # the head of your own body, with most of the bobbing taken out
 		var fig: int = w.me().get("fig", -1); var neck: Vector3 = w.figs.nat.neck(fig) if fig >= 0 else Vector3.UP * 1.58
 		if absf(neck.x) + absf(neck.z) > 1.2 or neck.y < 0.3 or neck.y > 2.2: neck = Vector3.UP * 1.55

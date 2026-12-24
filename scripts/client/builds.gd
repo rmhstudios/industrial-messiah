@@ -82,7 +82,17 @@ func _write(c: Dictionary, i: int, count: bool) -> void:
 ## Belts next to a changed building may bend differently now. Call after the change.
 func around(pos: Vector2i, size := 1) -> void:
 	for i in size: for q in [Vector2i(i, -1), Vector2i(i, size), Vector2i(-1, i), Vector2i(size, i)]: var o := fac.at(pos + q); if o and o.kind == "belt": touch(o)
-func added(b: Factory.B) -> void: touch(b); around(b.pos, b.size)
+func added(b: Factory.B, now := false) -> void:
+	touch(b); around(b.pos, b.size); if not now: young[b.id] = 0.0
+## New buildings unfold out of the ground instead of popping up.
+var young := {}
+func grow(dt: float) -> void:
+	for id: int in young.keys():
+		var b: Factory.B = fac.all.get(id)
+		if b == null or not b.data.has("vi"): young.erase(id); continue
+		var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var k: float = young[id] + dt / (0.16 if Factory.beltlike(b) else 0.45); young[id] = k; if i >= c.cap: continue
+		var q := 1.0 - minf(k, 1.0); var up := 1.0 - q * q * q * 0.92; var out := 1.0 - q * q * 0.35; c.xf[i] = b.data.xf if k >= 1.0 else (b.data.xf as Transform3D) * Transform3D(Basis.from_scale(Vector3(out, up, out)), Vector3.ZERO)
+		_write(c, i, false); if k >= 1.0: young.erase(id)
 ## Before the building leaves the factory. Call around() once it has.
 func removed(b: Factory.B) -> void: _leave(b); belt_view.forget(b.id)
 
@@ -115,5 +125,5 @@ func snapshot(bytes: PackedByteArray) -> void:
 	if belt_view.stale(): belt_view.order(fac.nat.belt_ids())
 	belt_view.snapshot(bytes)
 func update(dt: float, cam: Vector3) -> void:
-	if not dirty.is_empty(): flush()
+	if not dirty.is_empty(): flush(); grow(dt)
 	if belt_view.len() > 0: belt_view.draw(dt, cam, Settings.v.belts, item_rids, ITEM_CAP)

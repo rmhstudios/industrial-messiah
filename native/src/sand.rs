@@ -75,6 +75,16 @@ impl NativeSand {
         self.ox = nx; self.oz = nz;
     }
     #[func] fn window(&self) -> Vector4 { Vector4::new(self.ox as f32 * self.texel, self.oz as f32 * self.texel, self.n as f32 * self.texel, self.texel) }
+    /// Rings of small waves around something that drums on the ground.
+    #[func]
+    fn ripple(&mut self, x: f32, z: f32, r: f32, long: f32, high: f32) {
+        let q = |v: f32| (v / self.texel).floor() as i32; let (j0, j1, i0, i1) = (q(z - r).max(self.oz), q(z + r).min(self.oz + self.n - 1), q(x - r).max(self.ox), q(x + r).min(self.ox + self.n - 1)); if j0 > j1 || i0 > i1 { return; }
+        for j in j0..=j1 { for i in i0..=i1 {
+            let (dx, dz) = ((i as f32 + 0.5) * self.texel - x, (j as f32 + 0.5) * self.texel - z); let e = (dx * dx + dz * dz).sqrt(); if e >= r { continue; }
+            let fade = 1.0 - e / r; let bend = (dx.atan2(dz) * 3.0 + e).sin() * 0.05 + (dx.atan2(dz) * 7.0 - e * 2.0).sin() * 0.025; let want = ((e + bend) / long * std::f32::consts::TAU).cos() * high * fade * fade.sqrt(); let k = self.ix(i, j); self.d[k] += (want - self.d[k]) * 0.45 * fade.sqrt();
+        } }
+        self.touch(i0, i1, j0, j1);
+    }
     /// Press an oriented ellipse into the sand. depth in metres (negative piles up); displaced sand forms a rim.
     #[func]
     fn stamp(&mut self, x: f32, z: f32, yaw: f32, half_w: f32, half_l: f32, depth: f32, rim: f32) {

@@ -9,7 +9,7 @@ A desert automation sandbox for 1 to 8 players. Sift spice by hand, then drive a
 | ![A sandworm rises](media/worm.jpg) | ![Refinery row](media/refinery.jpg) |
 | ![Riding a worm](media/ride.jpg) | ![Night raid](media/raid.jpg) |
 
-Rendered in the engine. The harvester and refinery pictures use ray tracing.
+Rendered in the engine. These pictures use ray tracing.
 
 ## Play
 

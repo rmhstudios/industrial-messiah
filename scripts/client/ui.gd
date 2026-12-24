@@ -91,9 +91,9 @@ static func scroll(c: Control, sz: Vector2) -> ScrollContainer:
 	var s := ScrollContainer.new(); s.custom_minimum_size = sz; s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.add_child(c); bars(s); return s
 static func bars(s: ScrollContainer) -> void:
 	for bar: ScrollBar in [s.get_v_scroll_bar(), s.get_h_scroll_bar()]:
-		var air := Vector2(8, 0) if bar is VScrollBar else Vector2(0, 6); bar.custom_minimum_size = Vector2(8, 8) + air
-		for k in ["scroll", "scroll_focus"]: bar.add_theme_stylebox_override(k, box(PIT, 2, Vector2(3, 3), "down", Color.TRANSPARENT, air))
-		for k in ["grabber", "grabber_highlight", "grabber_pressed"]: bar.add_theme_stylebox_override(k, box(COPPER if k == "grabber" else COPPER.lightened(0.2), 2, Vector2(3, 3), "up", Color.TRANSPARENT, air))
+		var air := Vector2(8, 0) if bar is VScrollBar else Vector2(0, 6); var pad := Vector2(8, 3) if bar is VScrollBar else Vector2(3, 7)   # the container leaves room for the margins of the box, not for the size of the bar
+		for k in ["scroll", "scroll_focus"]: bar.add_theme_stylebox_override(k, box(PIT, 2, pad, "down", Color.TRANSPARENT, air))
+		for k in ["grabber", "grabber_highlight", "grabber_pressed"]: bar.add_theme_stylebox_override(k, box(COPPER if k == "grabber" else COPPER.lightened(0.2), 2, pad, "up", Color.TRANSPARENT, air))
 static func icon(n: String, s := 56.0) -> Control:
 	var p := "res://assets/icons/%s.png" % n; var t := TextureRect.new(); t.custom_minimum_size = Vector2(s, s); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; if ResourceLoader.exists(p): t.texture = load(p)
 	return t

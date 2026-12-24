@@ -103,6 +103,7 @@ func find(a: String) -> Array:
 	var m: Dictionary = MAP[mode()]; for b in m: if m[b] == a: return [b]
 	for b in MAP.more: if MAP.more[b] == a: return ["back", b]
 	for b in FOOT: if FOOT[b] == a: return [b]
+	for k in MAP: for b in MAP[k]: if MAP[k][b] == a: return [b]   # told on foot about something you do in a vehicle
 	return [a]
 ## Fills in {action} in a sentence.
 func say(t: String) -> String:

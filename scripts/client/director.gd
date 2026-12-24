@@ -34,13 +34,14 @@ static func _crane(s: Sim, n: String, big := "leviathan") -> void:
 		"crane_small": e.lift = 0.84
 
 static func prepare(o: Dictionary) -> void:
-	var s := Net.sim; var n: String = o.shot; Stage.rich(s, 9, not n in ["shack", "home", "inside"])
+	var s := Net.sim; var n: String = o.shot; Stage.rich(s, 9, not n in ["shack", "home", "inside"] + STATION.keys())
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["hub", "factory", "dusk", "night", "vista", "bench", "frames"]: Stage.base(s)
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
 	if n in ["crane_land", "crane_off"]: Stage.home(s, 5)
+	if n in STATION: _stations(s, n)
 	if n in CRANE: _crane(s, n, o.get("giant", "leviathan"))
 	if n == "drive": var e := s.spawn("harvester", _flat(s), o.get("giant", "leviathan")); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = 0.5; e.auto = true; e.state = "go"; e.target = e.pos + Vector2(-sin(0.5), -cos(0.5)) * 400.0
 	var big: String = n.get_slice("_", 0); if Data.GIANTS.has(big): var e := s.spawn("harvester", _flat(s), big); e.maxhp = 9e9; e.hp = 9e9; e.driver = 99; e.dig = not n.ends_with("_up"); e.quiet = 1e9; e.yaw = 0.5
@@ -55,7 +56,7 @@ static func prepare(o: Dictionary) -> void:
 	if n == "drum": s.techs.thumpers = true
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
 	if n in ["fight", "bench", "frames"]: for i in 9: var e := s.spawn("enemy", Vector2(70 + (i % 3) * 3.0, 40 + i * 1.6), ["raider", "duelist", "champion"][i % 3]); e.house = i % 4; e.maxhp = 99999; e.hp = 99999
-	var cam_shot: Array = SHOTS.get(n, SHOTS.hub); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else cam_shot[0]))
+	var cam_shot: Array = SHOTS.get(n, SHOTS.hub); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else (STATION[n][0] if n in STATION else cam_shot[0])))
 
 func start() -> void:
 	if a.shot == "eyes": _eyes(); return
@@ -72,13 +73,28 @@ func start() -> void:
 		"wreck", "tow": var at: Vector2 = w.terrain.wrecks[0]; var side := at.normalized().rotated(PI * 0.5); p.pos = w.terrain.at(at + side * 7.0); p.body_yaw = atan2(side.x, side.y)
 		"fight": p.pos = w.terrain.at(Vector2(68, 48)); p.body_yaw = -1.6; p.weapon = 1; p.pose = int(a.get("act", str(Figures.BLOCK))) | 32; p.anim = p.pose
 		"sand", "worm", "worm2": p.pos = w.terrain.at(Vector2(10, 262)); p.weapon = 1
+	if a.shot in STATION: p.pos = _at_station(STATION[a.shot][4]); var at: Vector2 = w.fac.station(STATION[a.shot][1], Vector2.ZERO).center() - p.p2(); p.body_yaw = atan2(-at.x, -at.y); p.yaw = p.body_yaw
 	if a.has("open"): w.hud.cat = int(a.get("tab", "0")); w.hud.market_tab = w.hud.cat; w.hud.set_tab = w.hud.cat; w.hud.open(a.open)
 	if a.shot.begins_with("worm"): w._fx("emerge", w.terrain.at(Data.erg_center(0)), 0)
 	place()
+## Stations, seen from the front of one: [clock, which, eye, what it looks at, where somebody stands, field of view]. In metres from its middle, the front is -z.
+const STATION := {
+	st_yard = [0.36, "study", Vector3(16, 9.0, -30), Vector3(-6, 1.0, 4), Vector3(0.4, 0, -3.0), 62], st_yard_night = [0.93, "study", Vector3(16, 9.0, -30), Vector3(-6, 1.0, 4), Vector3(0.4, 0, -3.0), 62],
+	st_study = [0.36, "study", Vector3(4.6, 2.2, -5.6), Vector3(0, 1.2, 0), Vector3(-1.0, 0, -2.7), 48], st_study_near = [0.66, "study", Vector3(0.9, 1.7, -3.4), Vector3(-0.1, 1.15, 0), Vector3(9, 0, -9), 62], st_study_night = [0.93, "study", Vector3(3.2, 1.9, -5.0), Vector3(0, 1.2, 0), Vector3(-1.0, 0, -2.7), 52],
+	st_workshop = [0.36, "workshop", Vector3(-4.4, 2.2, -5.6), Vector3(0, 1.3, 0), Vector3(0.9, 0, -2.6), 48], st_workshop_near = [0.66, "workshop", Vector3(-0.6, 1.7, -3.5), Vector3(0.1, 1.35, 0), Vector3(9, 0, -9), 62], st_workshop_night = [0.93, "workshop", Vector3(-3.2, 1.9, -5.0), Vector3(0, 1.3, 0), Vector3(0.9, 0, -2.6), 52],
+	st_garage = [0.36, "garage", Vector3(15, 3.0, -24), Vector3(0, 3.6, -2), Vector3(6.6, 0, -7.6), 52], st_garage_near = [0.66, "garage", Vector3(6.6, 1.7, -9.0), Vector3(3.0, 2.6, -4), Vector3(5.4, 0, -7.2), 66], st_garage_night = [0.93, "garage", Vector3(-13, 2.4, -19), Vector3(0, 3.6, -2), Vector3(6.6, 0, -7.6), 54],
+	st_airfield = [0.36, "airfield", Vector3(15, 6.0, -20), Vector3(-1, 2.6, 0), Vector3(3.4, 0, -7.4), 56], st_airfield_near = [0.66, "airfield", Vector3(6.4, 1.8, -7.6), Vector3(-1.5, 1.6, 1.0), Vector3(4.2, 0, -5.4), 66], st_airfield_night = [0.93, "airfield", Vector3(-15, 5.0, -19), Vector3(0, 2.4, 0), Vector3(3.4, 0, -7.4), 56],
+}
+static func _stations(s: Sim, n: String) -> void:
+	Stage.stations(s); var q: Array = STATION[n]
+	if q[1] == "garage": var b := s.fac.station("garage", Vector2.ZERO); var f := Vector2(Factory.DIRS[b.rot]); var e := s.spawn("harvester", b.center() + f * (6.0 if n != "st_garage_near" else 1.0)); e.maxhp = 600; e.hp = 600; e.yaw = atan2(-f.x, -f.y); e.state = "out"; e.to = b.center() + f * 26.0; e.cd = 1e9
+	if q[1] == "airfield": var b := s.fac.station("airfield", Vector2.ZERO); var e := s.spawn("thopter", b.center()); e.maxhp = 200; e.hp = 200; e.yaw = 0.6; e.state = "idle"; var c := s.spawn("airlifter", b.center() + Vector2(0, 60)); c.state = "away"; c.t = 0.0
+func _at_station(q: Vector3) -> Vector3: var b: Factory.B = w.fac.station(STATION[a.shot][1], Vector2.ZERO); var x: Transform3D = b.data.xf; var r := x * Vector3(q.x, 0, q.z); r.y = maxf(w.terrain.height(r.x, r.z), x.origin.y if Vector2(q.x, q.z).length() < b.size else -1e9) + q.y; return r
 func o_hud() -> bool: return a.has("hud")
 var _crane_at := Transform3D.IDENTITY
 func place() -> void:
 	var s: Array = SHOTS.get(a.shot, SHOTS.hub); var e: Vector3 = s[1]; var l: Vector3 = s[2]; var g := func(v: Vector3) -> Vector3: return Vector3(v.x, w.terrain.height(v.x, v.z) + maxf(v.y, 0.0), v.z)
+	if a.shot in STATION: var q: Array = STATION[a.shot]; cam.fov = q[5]; cam.look_at_from_position(_at_station(q[2]), _at_station(q[3])); return
 	if a.shot in CRANE:
 		var q: Array = CRANE[a.shot].duplicate(); if a.has("eye"): var v: PackedFloat64Array = String(a.eye).split_floats(","); q[2] = Vector3(v[0], v[1], v[2]); q[3] = Vector3(v[3], v[4], v[5])   # --eye camera, look at
 		for x in w.ents.view.values(): if x.kind == ("airlifter" if a.shot == "lift_park" else "harvester") and _crane_at == Transform3D.IDENTITY: _crane_at = Transform3D(Basis(Vector3.UP, x.yaw + (PI if a.has("flip") else 0.0)), w.terrain.at(x.pos))

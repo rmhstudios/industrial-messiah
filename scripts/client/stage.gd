@@ -29,6 +29,15 @@ static func home(s: Sim, rooms := 5) -> void:
 	for q in [["bed", 3, -2], ["rack", 5, 1], ["rack", 4, 1], ["rack", 3, 4]]: put(s, q[0], Vector2i(q[1], q[2]))
 	if rooms: put(s, "windtrap", Vector2i(-7, -5)); put(s, "turbine", Vector2i(-16, -9)); put(s, "turret", Vector2i(-7, 7))
 	s._count_buildings()
+## The four stations round the shack, the garage and the airfield with their free ground, and somebody working at each.
+static func stations(s: Sim, busy := true) -> void:
+	home(s, 5)
+	for q in [["study", Vector2i(-4, 7), 1, 0], ["workshop", Vector2i(-8, 8), 1, 0], ["garage", Vector2i(14, -9), 1, 28], ["airfield", Vector2i(-19, 8), 1, 0]]:
+		var n: int = Data.BUILDINGS[q[0]].size
+		for i in 1200:
+			var t: Vector2i = q[1] + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.8); if s.fac.can_place(q[0], t, q[2]) != "" or q[3] and not s._lane((Vector2(t) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[q[2]]), q[3]): continue
+			var b := s.fac.add(q[0], t, q[2]); b.timer = 1e9 if busy else 0.0; break
+	s._count_buildings()
 static func belt(s: Sim, type: String, a: Vector2i, b: Vector2i) -> void:
 	var d := Vector2i(signi(b.x - a.x), signi(b.y - a.y)); var r := Factory.DIRS.find(d)
 	while true:

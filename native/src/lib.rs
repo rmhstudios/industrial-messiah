@@ -8,6 +8,7 @@ mod factory;
 mod figures;
 mod noise;
 mod sand;
+mod saves;
 mod spice;
 mod terrain;
 

@@ -311,8 +311,13 @@ func _machine(c: Control) -> void:
 		var g := UI.grid(9, 8); for k in Data.ITEMS: var bt := UI.button("", func(): w.guess.act("filter", [b.id, k]); b.filter = k; _rebuild(), b.filter == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); bt.add_child(ch); g.add_child(bt)
 		v.add_child(g); if b.filter: v.add_child(UI.label(Data.ITEMS[b.filter].name, 14))
 	_scroll(c, v, Vector2(568, 250)); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [b.id]))); f.add_child(UI.gap()); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [b.id]); close())); c.add_child(f)
+var _sure := false
+func _go(quit: bool) -> void:
+	var e := Net.save_now(); if e != "" and not _sure: _sure = true; toast("Could not save: %s. Choose it again to leave without saving." % e, "bad"); return
+	Net.stop(false); if quit: get_tree().quit()
+	else: Net.failed.emit("")
 func _pause(c: Control) -> void:
-	_head(c, "Paused" if not Net.online else "Menu"); for q in [["Return", close, true], ["Invite friends", func(): open("invite"), false], ["Settings", func(): open("settings"), false], ["Deeds", func(): open("deeds"), false], ["Save now", func(): Net.save(); toast("Saved", "good"), false], ["Leave planet", func(): Net.stop(); Net.failed.emit(""), false], ["Quit to desktop", func(): Net.stop(); get_tree().quit(), false]]: var b := UI.button(q[0], q[1], q[2], 16); b.custom_minimum_size = Vector2(366, 44); c.add_child(b)
+	_head(c, "Paused" if not Net.online else "Menu"); for q in [["Return", close, true], ["Invite friends", func(): open("invite"), false], ["Settings", func(): open("settings"), false], ["Deeds", func(): open("deeds"), false], ["Save now", func(): Net.save(true), false], ["Leave planet", _go.bind(false), false], ["Quit to desktop", _go.bind(true), false]]: var b := UI.button(q[0], q[1], q[2], 16); b.custom_minimum_size = Vector2(366, 44); b.visible = q[0] != "Save now" or Net.sim != null; c.add_child(b)
 
 func _invite(c: Control) -> void:
 	_head(c, "Invite friends")

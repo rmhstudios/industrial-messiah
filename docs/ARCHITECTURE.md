@@ -38,6 +38,27 @@ One process can be server, client or both. The rules never know which.
 | `SkyView` | Sun, moons, haze, day cycle. The only place that decides light colours |
 | `Player` | Camera, movement and collision against the height map and tile grid. There is no physics engine |
 
+## Saves
+
+`user://saves/NAME.sav`, every 3 minutes, on leaving, on quitting and when the system ends the game (Ctrl+C, service manager, logout). `Sim.to_save()` copies the world between two ticks, `scripts/saves.gd` packs it on another thread, `native/src/saves.rs` puts it on disk.
+
+**Rule: at every moment one complete save exists.** Written beside the old one, forced onto the disk, read back, then the names are swapped. A failed write leaves the old one alone, tells the player and is tried again a minute later. Leaving with a failed save needs a second click.
+
+| What goes wrong | What happens |
+|---|---|
+| Crash, kill, power cut while writing | The last save is still whole |
+| File damaged (CRC-32 over everything) or gone | The newest copy that can be read is opened, and the player is told. The damaged file is set aside, not deleted |
+| Player regrets something | *Load*, *Earlier*: any copy. The save it replaces is kept too |
+| New version of the game | The last save of the old version is kept for good |
+| Save from a newer version | Refused and left untouched |
+| New expedition with a name in use | Becomes "NAME 2" |
+| Two games, one save | The second is refused |
+| Server started again | Goes on with the world of its `--name`. `--fresh` starts a new one |
+
+Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
+
+Changing what is saved: raise `Sim.FORMAT`, translate older saves in `Sim.from_save`, teach `Sim.sound` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.
+
 ## Adding things
 
 **A building**: a row in `Data.BUILDINGS`, a function with the same name in `tools/blender/models.py`, an icon (`tools/blender/icons.py NAME`), its height in `Player.TOP`. If it does something new, a `kind` branch in `Sim` or in `native/src/factory.rs`.

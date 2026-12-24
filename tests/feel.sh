@@ -2,7 +2,7 @@
 # What a player on a bad line feels: server, lag_proxy.py and two clients. Prints response times and how evenly others move.
 # LAG=one way ms, JITTER=ms, LOSS=%. Default is a poor home connection: 150 ms ping, uneven, 2 % lost.
 cd "$(dirname "$0")/.."; P=${PORT:-24690}; G=${GODOT:-godot}; D=$(mktemp -d); LAG=${LAG:-75}
-$G --headless --path . --max-fps 60 -- --server x --port $P --crew 1 --rich x > "$D/server.log" 2>&1 & SRV=$!
+$G --headless --path . --max-fps 60 -- --nosave --server x --port $P --crew 1 --rich x > "$D/server.log" 2>&1 & SRV=$!
 python3 tools/lag_proxy.py $((P + 1)) $P $LAG "${JITTER:-30}" "${LOSS:-2}" > "$D/proxy.log" & PRX=$!
 for i in $(seq 60); do grep -q "SERVER listening" "$D/server.log" && break; sleep 0.25; done; PIDS=()
 for i in 1 2; do timeout 100 $G --headless --path . --max-fps 60 -- --join 127.0.0.1:$((P + 1)) --name "Bot$i" --bot feel --out "$D/$i.json" > "$D/$i.log" 2>&1 & PIDS+=($!); sleep 0.5; done

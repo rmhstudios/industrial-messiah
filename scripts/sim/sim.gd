@@ -736,11 +736,23 @@ func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), 
 func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
 const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "level", "claims", "glut", "time", "clock", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "raids_won", "contracts", "contract_t", "rep", "stats", "objective", "obj_n", "finished", "next_ent"]
+const FORMAT := 2
+const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 func to_save() -> Dictionary:
-	var d := {format = 2, buildings = fac.save(), made = fac.made, amt = spice.nat.amounts(), extracted = spice.extracted, harvesters = []}
+	var d := {format = FORMAT, buildings = fac.save(), made = fac.made, amt = spice.nat.amounts(), extracted = spice.extracted, harvesters = []}
 	for k in SAVE_KEYS: d[k] = get(k)
+	d.storage = storage.duplicate(); for p: P in players.values(): for k in p.pack: d.storage[k] = d.storage.get(k, 0) + p.pack[k]   # nobody is aboard when it is opened again
 	for e: Ent in ents.values(): if e.kind in ["harvester", "thopter"]: d.harvesters.append([e.id, e.kind, e.pos, e.yaw, e.hp, e.maxhp, e.hopper, e.auto])
 	return d
+## Can this be opened? Asked before anything is built from it, so a strange file ends in a message and not in half a world.
+static func sound(d: Variant) -> bool:
+	if not d is Dictionary or not d.get("format") is int or d.format < 1 or d.format > FORMAT: return false
+	for k in KINDS: if typeof(d.get(k)) != KINDS[k]: return false
+	if not d.get("amt") is PackedFloat32Array or d.amt.size() != 65536 or d.crew < 0 or d.crew >= Data.CREWS.size() or not d.has("made"): return false
+	for k in ["credits", "extracted", "time"]: if not (d.get(k) is float or d.get(k) is int) or not is_finite(d[k]): return false
+	for b in d.buildings: if not b is Array or b.size() < 9 or not Data.BUILDINGS.has(b[1]): return false
+	for h in d.harvesters: if not h is Array or h.size() < 8: return false
+	return true
 static func from_save(d: Dictionary) -> Sim:
 	if d.format < 2 and d.crew > 0: d.crew += 1   # 0.1.0 had two sizes of group, now kept behind the new one
 	var s := Sim.new(d.seed, d.crew, d.planet)

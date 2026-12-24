@@ -7,7 +7,7 @@ signal ents(stamp: float, rows: Array, part: int, parts: int)
 signal people(rows: Array)
 signal belts(bytes: PackedByteArray)
 signal failed(text: String)
-const PORT := 24545; const LAN_PORT := 24546; const SAVES := "user://saves/"
+const PORT := 24545; const LAN_PORT := 24546
 var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var sim_ms := 0.0
 var sent := 0; var _soon := false; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
@@ -24,17 +24,20 @@ func my_id() -> int: return multiplayer.get_unique_id() if multiplayer.multiplay
 
 ## o: {crew, planet, seed} or {save = name}; open = accept other players.
 func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
-	stop()
+	stop(); var note := ""
 	if o.has("save"):
-		var d = read_save(o.save); if d == null: return "That save could not be read"
-		sim = Sim.from_save(d); save_name = o.save
-	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); save_name = o.get("name", "Expedition")
+		if not saver.claim(o.save): return "That expedition is already running in another window"
+		var r := Saves.open(o.save, o.get("copy", "")); if r.has("error"): saver.release(); return r.error
+		sim = r.sim; save_name = o.save; note = r.note
+	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); save_name = o.get("name", "Expedition") if Settings.temp else saver.fresh(o.get("name", "Expedition"))
 	sim.emit = _emit; sim.trust = true
 	if open:
 		var e := open_up(port, upnp)
-		if e != "": sim = null; return e
+		if e != "": sim = null; saver.release(); return e
 	else: multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	if not Settings.temp: NativeEnd.listen()
 	if not dedicated: _welcome(1, my_name)
+	if note != "": print("SAVE ", note); sim.toast(note, "bad", 1)
 	return ""
 ## Lets others into a running expedition.
 func open_up(port := PORT, upnp := true) -> String:
@@ -80,28 +83,29 @@ func join(ip: String, port := PORT) -> String:
 	stop(); _joined = ip if ip.contains(":") else "%s:%d" % [ip, port]; if ip.contains(":") and ip.count(":") == 1: port = int(ip.get_slice(":", 1)); ip = ip.get_slice(":", 0)
 	var p := ENetMultiplayerPeer.new(); if p.create_client(ip, port) != OK: return "That address does not look right"
 	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; return ""
-func stop() -> void:
-	if sim: save(true)
+## keep: false when it has just been saved.
+func stop(keep := true) -> void:
+	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
+	saver.release()
 	if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
 	sim = null; sent = 0; _me.clear(); ready_peers.clear(); online = false; _lan = null; party = {id = "", at = []}
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
-func save(wait := false) -> void:
+## tell: the player asked for it and wants to hear that it worked.
+func save(tell := false) -> void:
 	if sim == null or Settings.temp: return
-	var b := var_to_bytes(sim.to_save()); var n := SAVES + save_name; _saved()
-	_saving = WorkerThreadPool.add_task(func(): _write_save(b, n)); if wait: _saved()   # packing and writing need nothing from the game
-var _saving := -1
-func _saved() -> void: if _saving >= 0: WorkerThreadPool.wait_for_task_completion(_saving); _saving = -1
-static func _write_save(b: PackedByteArray, n: String) -> void:
-	DirAccess.make_dir_recursive_absolute(SAVES); var f := FileAccess.open(n + ".tmp", FileAccess.WRITE); if f == null: return
-	f.store_32(0x494D5331); f.store_32(b.size()); f.store_buffer(b.compress(FileAccess.COMPRESSION_ZSTD)); f.close(); DirAccess.rename_absolute(n + ".tmp", n + ".sav")
-func read_save(n: String) -> Variant:
-	var f := FileAccess.open(SAVES + n + ".sav", FileAccess.READ); if f == null or f.get_32() != 0x494D5331: return null
-	var s := f.get_32(); var b := f.get_buffer(f.get_length() - 8).decompress(s, FileAccess.COMPRESSION_ZSTD); return bytes_to_var(b) if b.size() == s else null
-func list_saves() -> Array:
-	var r := []; for n in DirAccess.get_files_at(SAVES) if DirAccess.dir_exists_absolute(SAVES) else PackedStringArray(): if n.ends_with(".sav"): r.append([n.get_basename(), FileAccess.get_modified_time(SAVES + n)])
-	r.sort_custom(func(a, b): return a[1] > b[1]); return r
+	_said(saver.poll(true)); _tell = tell; saver.start(sim, save_name); _save_t = 0.0
+## Saves and waits for it. Empty when all is well, else what went wrong.
+func save_now() -> String:
+	if sim == null or Settings.temp: return ""
+	saver.finish(); saver.start(sim, save_name); return saver.finish()
+var saver := Saves.new(); var _tell := false
+func _said(r: int) -> void:
+	if r != Saves.DONE or sim == null: return
+	if saver.error != "": _save_t = maxf(_save_t, 120.0); printerr("SAVE FAILED ", saver.error); sim.toast("Could not save: %s" % saver.error, "bad", 1)   # again in a minute
+	elif _tell: sim.toast("Saved", "good", 1)
+	_tell = false
 
 # ---------------------------------------------------------------- client -> server
 @rpc("any_peer", "reliable") func _hello(name: String, version: String) -> void:
@@ -157,6 +161,7 @@ func _cast(f: Callable, b: PackedByteArray) -> void:
 	var c := b.compress(FileAccess.COMPRESSION_ZSTD); for id in ready_peers: if (id != 1 or dedicated) and _alive(id): f.call(id, c, b.size())
 
 func _process(dt: float) -> void:
+	if NativeEnd.asked(): stop(); get_tree().quit(); return
 	if sim == null: return
 	if _upnp and not _upnp.is_alive(): _upnp.wait_to_finish(); _upnp = null; _announce()
 	Probe.go(); _acc = minf(_acc + dt, 0.5); var t := Time.get_ticks_usec(); var n := 0
@@ -181,6 +186,7 @@ func _process(dt: float) -> void:
 	if _tsp >= 1.0:
 		_tsp = 0.0; var s := sim.spice.nat.drain_dirty(); if s.size() > 0: _emit("spice", s)
 		Probe.lap("spice")
-	if _save_t > 180.0: _save_t = 0.0; Probe.go(); save(); Probe.lap("save")
+	if _save_t > 180.0: Probe.go(); save(); Probe.lap("save")
+	_said(saver.poll())
 	if _lan: _lan_t += dt; if _lan_t > 2.0: _lan_t = 0.0; _lan.put_packet(var_to_bytes(["IMSS", host_label, sim.players.size(), PORT, Data.VERSION]))
 func _notification(what: int) -> void: if what == NOTIFICATION_WM_CLOSE_REQUEST: stop()

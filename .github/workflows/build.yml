@@ -19,6 +19,7 @@ jobs:
     name: Rust core (${{ matrix.name }})
     strategy: { matrix: { include: [{ name: linux, os: ubuntu-22.04, lib: libmessiah_native.so }] } }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps: &build
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -42,10 +43,19 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'native-${{ matrix.name }}', path: 'native/bin/${{ matrix.lib }}', if-no-files-found: error }
 
+  native-test:
+    name: Test (rust)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd native && cargo test --locked
+
   native-windows:
     name: Rust core (${{ matrix.name }})
     strategy: { matrix: { include: [{ name: windows, os: windows-latest, lib: messiah_native.dll }] } }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps: *build
 
   # Built on Intel machines, which are easier to get than Apple ones. The result is universal.
@@ -53,15 +63,17 @@ jobs:
     name: Rust core (${{ matrix.name }})
     strategy: { matrix: { include: [{ name: macos, os: macos-15-intel, lib: libmessiah_native.dylib }] } }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps: *build
 
   test:
     name: Test (${{ matrix.suite }})
     needs: native-linux
     runs-on: ubuntu-22.04
+    timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { suite: [check, unit, balance, opening, net, feel, frames, discord] }
+      matrix: { suite: [check, unit, balance, opening, net, feel, frames, discord, saves] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -69,10 +81,7 @@ jobs:
       - uses: actions/cache@v4
         with: { path: ~/godot, key: 'godot-${{ env.GODOT_VERSION }}' }
       - run: tools/ci/godot.sh $GODOT_VERSION
-      # The first import registers the native classes, the second one uses them.
-      - run: |
-          godot --headless --path . --import || true
-          godot --headless --path . --import
+      - run: tools/ci/import.sh
       - run: |
           case ${{ matrix.suite }} in
             check) tools/check.sh ;;
@@ -85,6 +94,7 @@ jobs:
     name: Export (${{ matrix.preset }})
     needs: [native-linux, native-windows]
     runs-on: ubuntu-22.04
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -103,8 +113,7 @@ jobs:
           key: godot-templates-${{ env.GODOT_VERSION }}
       - run: tools/ci/godot.sh $GODOT_VERSION templates
       - run: |
-          godot --headless --path . --import || true
-          godot --headless --path . --import
+          tools/ci/import.sh
           mkdir -p build/${{ matrix.dir }}
           # Shaders are compiled into the build, so players do not wait for them. That needs a graphics driver, a software one will do.
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers > /dev/null
@@ -119,6 +128,7 @@ jobs:
     name: Export (${{ matrix.preset }})
     needs: [native-linux, native-macos]
     runs-on: ubuntu-22.04
+    timeout-minutes: 25
     strategy: { matrix: { include: [{ preset: macOS, dir: macos, file: IndustrialMessiah.zip }] } }
     steps: *export
 
@@ -126,6 +136,7 @@ jobs:
     name: Start on ${{ matrix.os }}
     needs: export
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -154,6 +165,7 @@ jobs:
     name: Start on ${{ matrix.os }}
     needs: export-macos
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     strategy: { fail-fast: false, matrix: { include: [{ dir: macos, os: macos-15-intel }] } }
     steps: *smoke
 
@@ -162,6 +174,7 @@ jobs:
     name: Start on ${{ matrix.os }}
     needs: export-macos
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     strategy: { matrix: { include: [{ dir: macos, os: macos-latest }] } }
     steps: *smoke
 
@@ -170,8 +183,9 @@ jobs:
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    needs: [test, smoke, smoke-macos]
+    needs: [test, native-test, smoke, smoke-macos]
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4

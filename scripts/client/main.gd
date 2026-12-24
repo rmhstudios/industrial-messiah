@@ -1,6 +1,6 @@
 extends Node
 ## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
-## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE], --join IP, --host x (open expedition for tests), --name S, --shot NAME --out FILE, --trailer PART
+## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh], --join IP, --host x (open expedition for tests), --name S, --nosave, --shot NAME --out FILE, --trailer PART
 
 var world: World; var menu; var args := {}
 
@@ -11,10 +11,13 @@ func _ready() -> void:
 		i += 1
 	Net.message.connect(_on); Net.failed.connect(_failed)
 	if Discord.app_id() != "" and not args.has("server") and not args.has("shot") and not args.has("trailer"): var dc := Discord.new(); dc.main = self; add_child(dc)
+	if args.has("nosave"): Settings.temp = true
 	if args.has("server"):
 		Net.dedicated = true; var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated")}; if args.has("load"): o.save = args.load
+		if not args.has("load") and not args.has("fresh") and not Settings.temp and Saves.exists(o.name): o.save = o.name   # started again: go on
 		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); print("SERVER ", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed] if e == "" else e); if e != "": get_tree().quit(1)
 		if e == "" and args.has("rich"): Stage.rich(Net.sim)
+		if e == "" and args.has("savestorm"): Saves.gap = 0; get_tree().process_frame.connect(func(): if not Net.saver.writing(): Net.save())   # tests/saves.sh
 		return
 	if args.has("preset"): Settings.temp = true; Settings.use_preset(int(args.preset))
 	for k in Settings.DEFS: if args.has("set-" + k): Settings.temp = true; Settings.v[k] = str_to_var(args["set-" + k]); Settings.apply()
@@ -26,6 +29,7 @@ func _ready() -> void:
 	if args.has("host"): Net.my_name = args.get("name", "Host"); Net.host({seed = 5, crew = 1, name = "test"}, true, int(args.get("port", str(Net.PORT)))); return
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.join(args.join); return
 	_menu()
+	if args.has("past"): menu.past = args.past
 	if args.has("menushot"): menu.go(args.menushot, false); for k in 14: await get_tree().process_frame
 	if args.has("menushot"): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(args.out); print("SHOT menu"); get_tree().quit()
 
@@ -45,7 +49,9 @@ func _on(m: String, d: Variant) -> void:
 	if film: film.w = world; world.director = film; world.add_child(film); film.start()
 	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
 ## An invitation was accepted: leave what is running (it is saved) and go there.
-func follow(at: Array) -> void: Net.stop(); _failed("Joining"); Net.my_name = Settings.profile.name; Net.join_any(at)
+func follow(at: Array) -> void:
+	var e := Net.save_now(); if e != "": Net.sim.toast("Could not save: %s" % e, "bad", 1); return
+	Net.stop(false); _failed("Joining"); Net.my_name = Settings.profile.name; Net.join_any(at)
 func _failed(t: String) -> void:
 	if world: world.queue_free(); world = null
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

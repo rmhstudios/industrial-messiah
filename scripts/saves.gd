@@ -1,0 +1,83 @@
+class_name Saves extends RefCounted
+## Saves, their copies and which of them to open. native/src/saves.rs puts them on disk. See docs/ARCHITECTURE.md, "Saves".
+## An object of this class writes one save at a time. The static part lists and opens them.
+
+static var dir := "user://saves/"
+static var gap := 60   ## seconds between two copies at least
+enum { IDLE, BUSY, DONE }
+var error := ""
+var _disk := NativeSaves.new(); var _task := -1; var _pack := []; var _to := ""; var _meta := PackedByteArray()
+
+static func _os(p: String) -> String: return ProjectSettings.globalize_path(p)
+static func file(n: String) -> String: return dir + n + ".sav"
+static func shelf(n: String) -> String: return dir + "backups/" + n + "/"
+
+# ---------------------------------------------------------------- writing
+## The world is copied at once, between two ticks. Packing and writing happen elsewhere and need nothing from the game.
+func start(s: Sim, n: String) -> void:
+	finish(); var raw := var_to_bytes(s.to_save()); _to = n; _meta = var_to_bytes({v = Data.VERSION, time = s.time, part = s.spice.fraction()})
+	_task = WorkerThreadPool.add_task(func(): _pack = [raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
+## Call every frame. DONE comes once per save, then error says how it went, empty is good.
+func poll(wait := false) -> int:
+	if _to == "": return IDLE
+	if _task >= 0:
+		if not wait and not WorkerThreadPool.is_task_completed(_task): return BUSY
+		WorkerThreadPool.wait_for_task_completion(_task); _task = -1; _disk.start(_os(file(_to)), _os(shelf(_to)), _pack[0], _meta, _pack[1], gap); _pack = []
+	if not wait and _disk.busy(): return BUSY
+	error = _disk.finish(); _to = ""; return DONE
+func finish() -> String: return "" if poll(true) == IDLE else error
+func writing() -> bool: return _to != ""
+## False when another running game has this save open.
+func claim(n: String) -> bool: return _disk.lock(_os(dir + "backups/" + n + ".lock"))
+func release() -> void: finish(); _disk.unlock()
+## A name nothing is saved under yet, so that a new expedition never replaces an old one. It is ours afterwards.
+func fresh(n: String) -> String:
+	n = n.validate_filename().strip_edges().left(60).trim_suffix("."); if n == "": n = "Expedition"
+	var r := n; var i := 2
+	while exists(r) or not claim(r): r = "%s %d" % [n, i]; i += 1
+	return r
+
+# ---------------------------------------------------------------- finding
+static func exists(n: String) -> bool: return FileAccess.file_exists(file(n)) or not copies(n).is_empty()
+static func _entry(n: String, f: String, at: int) -> Dictionary:
+	var m = bytes_to_var(NativeSaves.peek(_os(f))) if NativeSaves.peek(_os(f)).size() >= 4 else null
+	return {name = n, file = f, at = at, time = float(m.time) if m is Dictionary and m.has("time") else -1.0, v = str(m.get("v", "")) if m is Dictionary else ""}
+## Every expedition, last played first. One whose file is gone is listed as long as it has a copy.
+static func list() -> Array:
+	var r := []; var seen := {}
+	for f in DirAccess.get_files_at(dir) if DirAccess.dir_exists_absolute(dir) else PackedStringArray(): if f.ends_with(".sav"): var n := f.trim_suffix(".sav"); seen[n] = true; r.append(_entry(n, dir + f, FileAccess.get_modified_time(dir + f)))
+	for n in DirAccess.get_directories_at(dir + "backups") if DirAccess.dir_exists_absolute(dir + "backups") else PackedStringArray():
+		if not seen.has(n): var c := copies(n); if c.size() > 0: r.append(c[0])
+	r.sort_custom(func(a, b): return a.at > b.at); return r
+## Copies of one expedition, newest first.
+static func copies(n: String) -> Array:
+	var r := []; if not DirAccess.dir_exists_absolute(shelf(n)): return r
+	for f in DirAccess.get_files_at(shelf(n)): if f.ends_with(".sav") and not f.contains("-damaged"): r.append(_entry(n, shelf(n) + f, int(f)))
+	r.sort_custom(func(a, b): return a.at > b.at); return r
+
+# ---------------------------------------------------------------- opening
+## {sim, note} or {error}. copy: the file of a copy the player chose. Without one it takes the newest that can be read.
+static func open(n: String, copy := "") -> Dictionary:
+	var main := file(n); var tries := [copy] if copy != "" else [main] + copies(n).map(func(c): return c.file); var why := ""
+	for f in tries:
+		var r := _open(f)
+		if r.has("sim"):
+			if (f == copy or (f == main and r.v != Data.VERSION)) and not NativeSaves.read(_os(main)).is_empty(): NativeSaves.pin(_os(main), _os(shelf(n)))   # what this one replaces stays, whatever comes
+			if f != main and copy == "": r.note = "The last save was %s. This one is from %s." % ["damaged" if FileAccess.file_exists(main) else "missing", when(int(f.get_file()))]
+			return r
+		if r.newer: return {error = "That save needs a newer version of the game"}   # an older copy would quietly throw progress away
+		if why == "": why = "That save is damaged" if FileAccess.file_exists(f) else "That save is missing"
+	return {error = why}
+static func _open(f: String) -> Dictionary:
+	var bad := {newer = false}; var r := NativeSaves.read(_os(f)); if r.size() < 3 or r[0] <= 0 or r[0] > 1 << 28: return bad
+	var b: PackedByteArray = r[2].decompress(r[0], FileAccess.COMPRESSION_ZSTD); if b.size() != r[0]: return bad
+	var d = bytes_to_var(b); if d is Dictionary and d.get("format") is int and d.format > Sim.FORMAT: return {newer = true}
+	if not Sim.sound(d): return bad
+	var s = Sim.from_save(d); var m = bytes_to_var(r[1]) if r[1].size() >= 4 else {}
+	return {sim = s, note = "", newer = false, v = m.get("v", "") if m is Dictionary else ""} if s is Sim else bad
+
+## A time of day for today, with the date for older ones.
+static func when(at: int) -> String:
+	var off := int(Time.get_time_zone_from_system().bias) * 60; var t := Time.get_datetime_dict_from_unix_time(at + off); var now := int(Time.get_unix_time_from_system()) + off; var days := now / 86400 - (at + off) / 86400
+	var hm := "%d:%02d" % [t.hour, t.minute]; if days == 0: return hm
+	return "yesterday %s" % hm if days == 1 else "%d %s %s" % [t.day, ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][t.month - 1], hm if days < 300 else str(t.year)]

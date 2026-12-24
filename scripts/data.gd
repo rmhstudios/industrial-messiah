@@ -208,7 +208,7 @@ const TECHS := {
 	elixir = {name = "Prophet's elixir", level = 11, cost = 680000, items = {essence = 800, tooth = 60, core = 100}, desc = "One sip and you see every timeline. Mostly conveyor belts."},
 	reactor = {name = "Spice reactor", level = 12, cost = 540000, items = {frame = 400, core = 120}, desc = "900 kW of questionable physics."},
 	deep_drill = {name = "Deep drilling", level = 13, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Derricks work three times faster."},
-	broadback = {name = "Broadback hauler", level = 11, cost = 600000, items = {frame = 350, motor = 300, core = 60}, desc = "Raw spice for your refineries, the rest sold off-planet. Slow, and survives an old worm's bite."},
+	behemoth = {name = "Behemoth hauler", level = 11, cost = 600000, items = {frame = 350, motor = 300, core = 60}, desc = "Raw spice for your refineries, the rest sold off-planet. Slow, and survives an old worm's bite."},
 	leviathan = {name = "Leviathan crawler", level = 14, cost = 1600000, items = {frame = 700, core = 300, motor = 400}, desc = "Refines as it digs, sells what stores cannot take. Wakes an old worm: call the airlifter, or lose it."},
 	colossus = {name = "The Colossus", level = 14, cost = 2400000, items = {elixir = 60, frame = 800}, desc = "They asked for a statue. You asked for a bigger one."},
 }
@@ -230,13 +230,13 @@ const TOW := {rope = 15.0, speed = 6.5, noise = 7.0, hook = 30.0, home = 50.0}  
 ## old: seconds of digging in one place until an old worm comes. bite: share of its health such a bite takes. see: how close a worm gets before the autopilot calls. home: it can also drive home.
 ## half: half its width and length for landing. Where the airlifter takes hold: Lifter.HOLD.
 const GIANTS := {
-	broadback = {name = "Broadback hauler", say = "Raw spice for your refineries. Armoured, slow", refines = false, home = true, rate = 80.0, cap = 14000.0, radius = 30.0, hp = 5200.0, speed = 3.6, noise = 8.0, unload = 700.0, bulk = 1.0, mend = 26.0, old = [240.0, 380.0], bite = 0.4, see = 200.0, yard = 130.0, half = Vector2(17.5, 38.5), cost = {frame = 30, motor = 40, core = 5}, price = 110000.0},
+	behemoth = {name = "Behemoth hauler", say = "Raw spice for your refineries. Armoured, slow", refines = false, home = true, rate = 80.0, cap = 14000.0, radius = 30.0, hp = 5200.0, speed = 3.6, noise = 8.0, unload = 700.0, bulk = 1.0, mend = 26.0, old = [240.0, 380.0], bite = 0.4, see = 200.0, yard = 130.0, half = Vector2(17.5, 38.5), cost = {frame = 30, motor = 40, core = 5}, price = 110000.0},
 	leviathan = {name = "Leviathan crawler", say = "Refines on board. One old worm ends it", refines = true, home = false, rate = 60.0, cap = 3000.0, radius = 22.0, hp = 2400.0, speed = 5.0, noise = 20.0, unload = 160.0, bulk = 6.0, mend = 20.0, old = [90.0, 170.0], bite = 9.0, see = 230.0, yard = 130.0, half = Vector2(11, 28), cost = {frame = 60, motor = 60, core = 20}, price = 250000.0},
 }
 ## The one airlifter of a crew. wait: seconds until it hooks on, near: the same with a liftwing dock that has power. fly: metres a second.
 const AIRLIFTER := {wait = 20.0, near = 10.0, fly = 34.0}
 const OLD_WORM := {size = 2.0, hp = 4.0, from = 480.0, bite = 28.0}
-const BIG := ["leviathan", "old", "broadback"]   ## kinds of harvester and worm that are not the usual one
+const BIG := ["leviathan", "old", "behemoth"]   ## kinds of harvester and worm that are not the usual one
 const HAND_RATE := 1.5            ## raw spice a second with the hand sifter
 const HAND_ORE := 0.9
 const BUYABLE := ["plate", "wire", "gear", "glass"]   ## the market sells these at BUY_MARKUP x value, so nobody can get stuck

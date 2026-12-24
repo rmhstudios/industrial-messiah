@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://da1you2pvworm"
-path.s3tc="res://.godot/imported/broadback.png-07482208a689095b2eb2b80f2e50289e.s3tc.ctex"
-path.etc2="res://.godot/imported/broadback.png-07482208a689095b2eb2b80f2e50289e.etc2.ctex"
+path.s3tc="res://.godot/imported/behemoth.png-d9ecfe6ded460afb6726bd0961aec05a.s3tc.ctex"
+path.etc2="res://.godot/imported/behemoth.png-d9ecfe6ded460afb6726bd0961aec05a.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/icons/broadback.png"
-dest_files=["res://.godot/imported/broadback.png-07482208a689095b2eb2b80f2e50289e.s3tc.ctex", "res://.godot/imported/broadback.png-07482208a689095b2eb2b80f2e50289e.etc2.ctex"]
+source_file="res://assets/icons/behemoth.png"
+dest_files=["res://.godot/imported/behemoth.png-d9ecfe6ded460afb6726bd0961aec05a.s3tc.ctex", "res://.godot/imported/behemoth.png-d9ecfe6ded460afb6726bd0961aec05a.etc2.ctex"]
 
 [params]
 

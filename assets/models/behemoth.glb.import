@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cgmcr5kf7ih8l"
-path="res://.godot/imported/broadback.glb-4cb08df100aadb1ea6b6e59060fc305c.scn"
+path="res://.godot/imported/behemoth.glb-cd7b2b6da5a7e417e4516519325db842.scn"
 
 [deps]
 
-source_file="res://assets/models/broadback.glb"
-dest_files=["res://.godot/imported/broadback.glb-4cb08df100aadb1ea6b6e59060fc305c.scn"]
+source_file="res://assets/models/behemoth.glb"
+dest_files=["res://.godot/imported/behemoth.glb-cd7b2b6da5a7e417e4516519325db842.scn"]
 
 [params]
 

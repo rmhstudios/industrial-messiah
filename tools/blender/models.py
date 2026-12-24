@@ -530,7 +530,7 @@ def underside(M, y0, y1, half, z, n):
         elif q == 5: M.box('dark', (0,y,z(y)-.10), (w*.9,L-.6,.3), bevel=0, plain=True); [M.box('steel', (0,y+d*(L-.8)/8,z(y)-.27), (w*.84,.14,.10), bevel=0) for d in range(-3, 4)]
         else: M.box('hull2', (0,y,z(y)-.05), (w*.96,L-.55,.24), bevel=0, plain=True); M.box('hull', ((q-3)*w*.10,y,z(y)-.14), (w*.34,L*.42,.20), bevel=0, plain=True)
 @model
-def broadback(M):
+def behemoth(M):
     # 58 m ore barge as drawn here, 72 m in the game (M.size: TRACKS, GIANTS.half and Lifter.HOLD follow it). A faceted shell shaped like a boat, widest behind the middle, over six wide track units. Two rows of open holds beside a pipe spine, a low tower on the starboard quarter, splayed plough jaws ahead of the drum.
     import bmesh; from mathutils import Euler; M.fine = 5.25; M.size = 1.25; rng = random.Random(21); V = Vector; add = M._add; M._add = lambda bm, m, at, rot, bevel, seg=1, smooth=True: add(bm, m, at, rot, bevel, 1, smooth)
     # stations from stern to bow: y, deck half width and height, shoulder, hem, keel height

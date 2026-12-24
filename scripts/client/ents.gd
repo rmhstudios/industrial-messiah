@@ -107,7 +107,7 @@ func _harvester(e: Dictionary) -> void:
 ## Running gear of the big crawlers: the wheels a track runs round [ahead, up, radius], from the front over the top, how far out it sits and half its width.
 const TRACKS := {
 	leviathan = {loop = [[15.2, 2.0, 1.74], [-15.2, 2.0, 1.74], [-13.4, 0.18, 0.98], [13.4, 0.18, 0.98]], half = 1.7, feet = Vector2(8.6, 14.0), pitch = 0.96, dust = Vector3(0, 1.0, -23.5), smoke = Vector3(0, 19.6, 13.2), lamp = Vector3(6.6, 5.5, -21.9)},
-	broadback = {loop = [[7.125, 1.875, 1.775], [-7.125, 1.875, 1.775]], half = 2.8, feet = Vector2(13.75, 26.25), pitch = 1.025, dust = Vector3(0, 1.0, -30.6), smoke = Vector3(0, 5.25, 36.3), lamp = Vector3(10.5, 6.75, -31.5)},
+	behemoth = {loop = [[7.125, 1.875, 1.775], [-7.125, 1.875, 1.775]], half = 2.8, feet = Vector2(13.75, 26.25), pitch = 1.025, dust = Vector3(0, 1.0, -30.6), smoke = Vector3(0, 5.25, 36.3), lamp = Vector3(10.5, 6.75, -31.5)},
 }
 ## Points along a track, one per plate: [ahead, up, angle, how far round]. The plates keep this order and slide along it.
 static func lap(loop: Array) -> Curve2D:

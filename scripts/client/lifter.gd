@@ -9,7 +9,7 @@ const KIT := {
 	liftwing = {pods = [Vector3(4.85, 0.1, -0.1)], fans = [-1.25, 1.25], hips = [Vector3(1.0, -0.3, -2.5), Vector3(1.0, -0.3, 3.0)], arm = Vector2(2.6, 4.9), claw = 0.306, winch = [], spin = 17.0, hover = 1.2, gap = 6.0, far = 120.0, dust = 0.4}}
 static var HOLD := {
 	leviathan = hold(27.0, 7.7, 6.2, -12.2, 22.6, [Vector3(4.0, 14.9, 1.4), Vector3(4.0, 14.9, 13.6)]).merged({back = Vector2(6.7, 5.6), bite = [0.0, 0.62]}, true),
-	broadback = hold(23.0, 12.6, 5.2, -12.0, 15.0, [Vector3(3.6, 10.95, 2.1), Vector3(3.6, 10.95, 11.1)]).merged({back = Vector2(13.9, 5.6), size = 1.25}, true),
+	behemoth = hold(23.0, 12.6, 5.2, -12.0, 15.0, [Vector3(3.6, 10.95, 2.1), Vector3(3.6, 10.95, 11.1)]).merged({back = Vector2(13.9, 5.6), size = 1.25}, true),
 	harvester = hold(9.3, 2.72, 2.95, -1.75, 3.75)}
 ## What an arm needs to know about a hull, in metres from the crawler's origin. high: how far above it the crane hangs. half: half the
 ## width where the claws bite. grip: height of the bite. front, back: along the hull, front is negative. lugs: eyes for the cables, right side. size: how much bigger the crane is for this hull, the rest is before that.

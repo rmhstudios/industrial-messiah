@@ -550,3 +550,16 @@ func test_raid_pace() -> void:
 	var t := sim(); t.level = 6; t.rep = [80.0, 0.0, 0.0, 0.0]
 	for i in 400: t.start_raid(); who[int(t.raid.house == 0)] += 1; t.raid = {}
 	ok(who[1] < 20, "a friend came %d times in 400" % who[1]); t.rep[0] = -40.0; ok(t.hostility() > 1.0, "an offended house comes sooner")
+
+## A pen nobody has fed yet holds no worm. A hungry one warns first, and a save does not forget which it is.
+func test_pen() -> void:
+	var said := []; var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.join(1, "A"); s.techs.worm_pens = true; s.emit = func(m, d, _p): if m == "toast": said.append(d[0])
+	var b := s.fac.add("worm_pen", Vector2i(60, 60), 0); s._built(b); ok(b.idle < -9e4, "new pen: %.0f" % b.idle); s.fac.nat.set_mstate(b.id, PackedFloat32Array([0, 0, 0, -5000.0, 0])); run(s, 5); ok(s.fac.all.has(b.id) and said.is_empty(), "an empty pen stays: %s" % [said])
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.fac.all[b.id].idle < -4000.0, "a save knows that nobody lives there: %.0f" % t.fac.all[b.id].idle)
+	var warned := 0; for i in range(170, 440): s.fac.nat.set_mstate(b.id, PackedFloat32Array([0, 0, 0, float(i), 0])); s._second(); warned = said.filter(func(x): return "no feed" in x).size(); if not s.fac.all.has(b.id): break
+	ok(warned == 1, "warned %d times" % warned); ok(not s.fac.all.has(b.id), "and out it comes")
+func test_hum() -> void:
+	var said := []; var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.join(1, "A"); s.techs.shield = true; s.emit = func(m, d, _p): if m == "toast": said.append(d[0])
+	var p: Sim.P = s.players[1]; p.shield = true; p.pos = s.terrain.at(Vector2(4, 4)); for i in 3: s._hum(p)
+	ok(said.is_empty(), "quiet on rock"); p.pos = s.terrain.at(Data.erg_center(0)); for i in 3: s._hum(p)
+	ok(said.size() == 1, "says it once on sand: %s" % [said]); p.shield = false; s._hum(p); p.shield = true; s._hum(p); ok(said.size() == 2, "and again when it is switched on there")

@@ -344,6 +344,8 @@ func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
 	var t0: float = e.get("last_t", 0.0) if e.get("last_state", "") == e.state else 0.0; e.last_t = e.t; e.last_state = e.state; var leap: bool = e.state == "emerge"; var on := Vector3(head.x, ground(Vector2(head.x, head.z)), head.z); var hear: float = 1.0 - clampf(w.cam_pos().distance_to(p) / (220.0 * big), 0.0, 1.0)
 	if e.state != "emerge": e.prey = {}
 	e.perch = minf(1.0, e.get("perch", 1.0) + dt / 1.5)
+	if e.has("hand"):   # whoever climbs keeps up with the worm, but never flies: beside rock it coils on the spot and its flank swings round
+		var goal := _hold(e); var far: float = goal.distance_to(e.hand); e.hand = e.hand.move_toward(goal, (Data.WORM_RIDE + 14.0) * dt); if e.perch >= 1.0 and far < 0.05: e.erase("hand")
 	if leap and t0 < 0.42 and e.t >= 0.42 and e.t < 0.9: w.fx.burst("worm", on); if big > 1.0: w.fx.burst("worm", on + Vector3(9, 0, 4))
 	if leap and t0 < 0.42 and e.t >= 0.42 and e.t < 0.9: w.shake(0.75 * hear); w.tv.stamp(on, 0.0, 9.0 * big, 9.0 * big, 0.6, 0.4)
 	if leap and t0 < 1.08 and e.t >= 1.08 and e.t < 1.5: w.shake(0.45 * hear); Sfx.play("clang", head, 0.8)   # the beak claps shut
@@ -458,8 +460,9 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))
 	if p.shield: p.shield.visible = p.sh and not hide and not (me and pl._in > 0.5); p.shield.position = at + Vector3.UP
 	p.at = at
-func seat(e: Dictionary) -> Vector3:
+func seat(e: Dictionary) -> Vector3: return e.hand if e.has("hand") else _hold(e)
+func _hold(e: Dictionary) -> Vector3:
 	var at: Vector3 = worms.seat(e.id) if worms.known(e.id) else w.terrain.at(e.pos) + Vector3.UP * WR; var k: float = e.get("perch", 1.0); if k >= 1.0: return at
 	var up := worms.climb(e.id, e.grip, k); up.y = maxf(up.y, w.terrain.height(up.x, up.z)); return up   # on hooks up the flank, always on the hide
 ## Somebody climbs on from where they stand.
-func mount(e: Dictionary, from: Vector3) -> void: e.grip = from; e.perch = 0.0 if from.distance_to(w.terrain.at(e.pos)) < 60.0 else 1.0; worms.grab(e.id, from)
+func mount(e: Dictionary, from: Vector3) -> void: e.grip = from; e.perch = 0.0 if from.distance_to(w.terrain.at(e.pos)) < 60.0 else 1.0; worms.grab(e.id, from); if e.perch < 1.0: e.hand = from

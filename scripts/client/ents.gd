@@ -18,7 +18,9 @@ func snapshot(stamp: float, es: Array, part: int, parts: int) -> void:
 	for a in es:
 		var id: int = a[0]; _seen[id] = true; if fallen.has(id): continue
 		var e: Dictionary = view.get(id, {}); if e.is_empty(): e = _make(a); view[id] = e; e.track = Track.new(); e.track.seat(beat, _p3(a), a[5])
-		e.srv = Vector2(a[3], a[4]); e.srv_yaw = a[5]; e.hp = a[8]; e.driver = a[9]; e.hopper = a[10]; e.flag = a[12]; e.auto = a[14]; if id != own or e.kind == "harvester": e.x = a[11]
+		e.srv = Vector2(a[3], a[4]); e.srv_yaw = a[5]; e.hp = a[8]; e.driver = a[9]; e.hopper = a[10]; e.flag = a[12]; e.auto = a[14]; if id != own or e.kind == "harvester":
+			if id == own and not aloft(e) and a[11] > 0.0 and a[11] <= 1.0: e.track.seat(beat, _at3(e), e.yaw)
+			e.x = a[11]
 		if e.state != a[6] and now > e.get("sure", 0.0): e.state = a[6]; e.t = a[7]
 		if id == own and not aloft(e):
 			e.driver = w.my_id; if e.kind == "worm": e.state = "ride"
@@ -27,8 +29,17 @@ func snapshot(stamp: float, es: Array, part: int, parts: int) -> void:
 		else: e.hold = 0.0; e.track.follow(beat, _at3(e), e.yaw); e.track.push(stamp, _p3(a), a[5])
 	if _parts == parts: for id in view.keys(): if not _seen.has(id): _drop(view[id]); view.erase(id)
 	for id in fallen.keys(): if now > fallen[id]: fallen.erase(id)
-func _p3(a: Array) -> Vector3: return Vector3(a[3], a[11] if a[1] in Data.FLIES else 0.0, a[4])
-func _at3(e: Dictionary) -> Vector3: return Vector3(e.pos.x, e.x if e.kind in Data.FLIES else 0.0, e.pos.y)
+func _p3(a: Array) -> Vector3: return Vector3(a[3], a[11] if a[1] in Data.FLIES else (_rise(a[2], a[11]) if a[1] == "harvester" else 0.0), a[4])
+## How high the airlifter or liftwing holds a crawler: q runs from 1 to 0 on the way.
+static func _rise(sub: String, q: float) -> float:
+	if q <= 0.0 or q > 1.0: return 0.0
+	return minf(smoothstep(0.0, 0.26, q), 1.0 - smoothstep(0.74, 1.0, q)) * 58.0 if Data.GIANTS.has(sub) else minf(smoothstep(0.05, 0.30, q), 1.0 - smoothstep(0.66, 0.86, q)) * 34.0
+## What a load in the air measures its height from: the land all around, so that it does not copy every dune it passes.
+func _bed(p: Vector2, up: float) -> float:
+	var g := ground(p); var k := smoothstep(1.0, 40.0, up); if k <= 0.0: return g
+	var s := g; for i in 12: s += ground(p + Vector2.from_angle(i * TAU / 12.0) * (45.0 if i % 2 else 90.0))
+	return lerpf(g, s / 13.0, k)
+func _at3(e: Dictionary) -> Vector3: return Vector3(e.pos.x, e.x if e.kind in Data.FLIES else e.get("air", 0.0), e.pos.y)
 ## How far somebody on foot is from the side of a vehicle.
 func gap(e: Dictionary, p: Vector2) -> float:
 	if e.kind == "airlifter": return e.pos.distance_to(p) - 15.0
@@ -49,7 +60,7 @@ func steered() -> int: return 0 if w.player.puppet else (w.player.vehicle if w.p
 ## Hanging under a liftwing. A giant that still waits for its airlifter counts down from 2 to 1 instead.
 func aloft(e: Dictionary) -> bool: return e.kind == "harvester" and e.get("x", 0.0) > 0.0 and e.x <= 1.0
 ## What an own vehicle in the air shows comes from the host.
-func high(e: Dictionary) -> float: var by := carrier(e); var q: float = e.x; return maxf(0.0, by.x - ground(e.pos)) if by.get("dock", 0.0) >= 1.0 else (minf(smoothstep(0.0, 0.22, q), 1.0 - smoothstep(0.78, 1.0, q)) * 58.0 if Data.GIANTS.has(e.sub) else minf(smoothstep(0.05, 0.30, q), 1.0 - smoothstep(0.66, 0.86, q)) * 34.0) if aloft(e) else 0.0
+func high(e: Dictionary) -> float: var by := carrier(e); return maxf(0.0, by.x - ground(e.pos)) if by.get("dock", 0.0) >= 1.0 else float(e.get("air", 0.0))
 func _by_player(e: Dictionary) -> bool:
 	if e.driver == 0 or aloft(e): return false
 	var p: Dictionary = people.get(e.driver, {}); return not p.is_empty() and p.stamp > 0.0 and e.id in [p.vehicle, p.worm]
@@ -161,7 +172,11 @@ func update(dt: float) -> void:
 	worms.begin(); _waves.clear(); var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y); var rum := Vector4.ZERO; var cam: Vector3 = w.cam_pos()
 	for e in view.values():
 		var old: Vector2 = e.get("was", e.pos); e.hold = maxf(0.0, e.get("hold", 0.0) - dt)
-		if e.id != own or aloft(e): var tr: Track = e.track; tr.play(dt); e.pos = Vector2(tr.pos.x, tr.pos.z); e.yaw = tr.yaw; if e.kind in Data.FLIES: e.x = tr.pos.y
+		if e.id != own or aloft(e):
+			var tr: Track = e.track; tr.play(dt); e.pos = Vector2(tr.pos.x, tr.pos.z); e.yaw = tr.yaw
+			if e.kind in Data.FLIES: e.x = tr.pos.y
+			elif e.kind == "harvester": e.air = tr.pos.y; if e.air > 0.0: _steer(e, dt)
+		elif e.get("air", 0.0) > 0.0: e.air = maxf(0.0, e.air - dt * 3.0)
 		e.was = e.pos
 		e.t += dt; e.spd = lerpf(e.spd, minf((e.pos - old).length() / maxf(dt, 0.001), 40.0), 1.0 - exp(-dt * 8.0))
 		match e.kind:
@@ -186,8 +201,8 @@ func _up_harvester(e: Dictionary, dt: float, night: float, stamping: bool) -> vo
 	var lift := high(e)
 	var g := ground(e.pos); var up := Vector3.UP * (lift + sin(now * 23.0) * 0.012 * (1.0 if e.flag else 0.3))
 	if lift < 0.5: var on: Transform3D = ride.sit(e.id, e.pos, e.yaw, Vector2(3.0, 4.2), dt); e.node.transform = on.translated(up)
-	else: ride.forget(e.id); e.node.position = Vector3(e.pos.x, g, e.pos.y) + up; e.node.basis = e.node.basis.orthonormalized().slerp(Basis(Vector3.UP, e.yaw), 1.0 - exp(-dt * 6.0))
-	_crane(e, dt, maxf(0.0, e.x - 0.86) * 22.0, night)   # it needs three seconds to get there and hook on, see high
+	else: ride.forget(e.id); _hang(e, dt, lift, Vector2(3.0, 4.2), 1.0)
+	e.wait = _count(e.get("wait", 0.0), maxf(0.0, e.x - 0.86), dt / 22.0); _crane(e, dt, e.wait * 22.0, night)   # it needs three seconds to get there and hook on, see high
 	var drum: Node3D = e.node.get_node("drum"); e.drum_v = lerpf(e.get("drum_v", 0.0), 7.0 if e.flag else (1.2 if e.spd > 1.0 else 0.0), dt * 2.0); drum.rotate_x(-e.drum_v * dt)
 	var work: bool = e.driver or e.auto; e.dust.emitting = e.flag; e.trail.emitting = e.spd > 1.2 and lift < 0.5 and not w.terrain.is_rock(e.pos.x, e.pos.y); e.smoke.emitting = work
 	for l in e.lamps: l.light_energy = (7.0 * night + 0.0) if work else 0.0
@@ -225,8 +240,8 @@ func _up_giant(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 	var up := high(e); var g := ground(e.pos); var air := up > 0.4; var work: bool = (e.driver or e.auto) and not air; var node: Node3D = e.node; var at := Vector3(e.pos.x, g, e.pos.y); var tr: Dictionary = TRACKS[e.sub]; var long: float = tr.loop[0][0]
 	var crane_ := carrier(e); var flown: bool = not crane_.is_empty() and crane_.dock >= 1.0
 	if flown: ride.forget(e.id)   # hangs where the airlifter holds it, see _up_airlifter
-	elif not air: node.transform = ride.sit(e.id, e.pos, e.yaw, tr.feet, dt).translated(Vector3.UP * sin(now * 17.0) * (0.014 if e.flag else 0.004))
-	else: ride.forget(e.id); node.position = at + Vector3.UP * up; node.basis = node.basis.orthonormalized().slerp(Basis.from_euler(Vector3(sin(now * 0.7) * 0.018, e.yaw, cos(now * 0.9) * 0.02)), 1.0 - exp(-dt * 2.0))
+	elif not air: node.transform = ride.sit(e.id, e.pos, e.yaw, tr.feet, dt).translated(Vector3.UP * (up + sin(now * 17.0) * (0.014 if e.flag else 0.004)))
+	else: ride.forget(e.id); _hang(e, dt, up, tr.feet, 0.6)
 	var f := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); var r := Vector3(cos(e.yaw), 0, -sin(e.yaw)); var k := 1.0 - exp(-dt * 9.0)
 	for q in e.bogies:
 		var b: Node3D = q[0]; var rest: Vector3 = q[1]; var o: Vector3 = node.transform * rest; var y := -0.9; var tip := 0.0
@@ -237,11 +252,27 @@ func _up_giant(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 	e.drum_v = lerpf(e.get("drum_v", 0.0), 3.4 if e.flag else (0.6 if e.spd > 0.5 and not air else 0.0), dt * 1.2); node.get_node("drum").rotate_x(-e.drum_v * dt); if node.has_node("drum2"): node.get_node("drum2").rotate_x(e.drum_v * 1.6 * dt)
 	e.dust.emitting = e.flag; e.trail.emitting = e.spd > 0.6 and not air and not w.terrain.is_rock(e.pos.x, e.pos.y); e.smoke.emitting = (work or e.hopper > 1.0 and not air) if e.sub == "leviathan" else e.flag
 	for l in e.lamps: l.light_energy = 16.0 * night if work or air else 0.0
-	var left: float = maxf(0.0, e.x - 1.0) if e.x <= 2.5 else 0.0; e.wait = lerpf(e.wait, left, 1.0 - exp(-dt * 5.0)) if left > 0.0 and e.wait > 0.0 else left; _crane(e, dt, e.wait * Data.AIRLIFTER.wait, night); e.odo += e.spd * dt; var d: float = w.cam_pos().distance_to(at)
+	var left: float = maxf(0.0, e.x - 1.0) if e.x <= 2.5 else 0.0; e.wait = _count(e.wait, left, dt / Data.AIRLIFTER.wait); _crane(e, dt, e.wait * Data.AIRLIFTER.wait, night); e.odo += e.spd * dt; var d: float = w.cam_pos().distance_to(at)
 	if e.odo < tr.pitch or air: return   # one print per plate
 	e.odo = 0.0; w.tv.scuff(at + f * 12.0, 9.0, 0.09); w.tv.scuff(at - f * 12.0, 9.0, 0.09)
 	if d < 170.0: for s in [-1, 1]: for z in ([-1.0, 1.0] if d < 60.0 else [-1.0]): w.tv.stamp(at + r * s * tr.feet.x + f * z * tr.feet.y, e.yaw, tr.half, 0.30, 0.26, 0.09)
 	if d < 170.0 and e.flag: w.tv.stamp(at + f * (Data.GIANTS[e.sub].half.y - 6.0), e.yaw, Data.GIANTS[e.sub].half.x * 0.6, 1.6, 0.5, 0.25)
+## Counts down by itself: the server says it ten times a second only, and a clock that moves in steps makes a flight of steps.
+static func _count(shown: float, told: float, by: float) -> float:
+	if told <= 0.0 or shown <= 0.0 or absf(shown - told) > 0.1: return told
+	shown -= by; return maxf(0.0005, shown + (told - shown) * minf(1.0, by * 20.0))
+## Turns like something heavy, however the course jumps: a spring that never swings past.
+func _steer(e: Dictionary, dt: float) -> void:
+	if e.get("steer_t", -1.0) < now - 0.3: e.head_ = e.yaw; e.turn_ = 0.0
+	e.steer_t = now; var h := dt; while h > 0.0: var d := minf(h, 0.01); h -= d; e.turn_ += (angle_difference(e.head_, e.yaw) * 4.0 - e.turn_ * 4.0) * d; e.head_ = wrapf(e.head_ + e.turn_ * d, -PI, PI)
+	e.yaw = e.head_
+## A crawler in the air: leans back as it is pulled along, into its turns, and takes on the lie of the land before it touches it.
+func _hang(e: Dictionary, dt: float, up: float, feet: Vector2, k: float) -> void:
+	var at := Vector3(e.pos.x, _bed(e.pos, up) + up, e.pos.y); var v: Vector3 = (at - e.get("hung", at)) / maxf(dt, 0.001); if v.length() > 120.0 or e.get("hang_t", -1.0) < now - 0.3: v = Vector3.ZERO; e.pull = Vector3.ZERO; e.hung_v = Vector3.ZERO; e.tilt = e.node.basis.orthonormalized()
+	e.hang_t = now; e.hung = at; var was: Vector3 = e.hung_v; e.hung_v = was.lerp(v, 1.0 - exp(-dt * 3.0)); e.pull = e.pull.lerp((e.hung_v - was) / maxf(dt, 0.001), 1.0 - exp(-dt * 2.0))
+	var f := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); var r := Vector3(cos(e.yaw), 0, -sin(e.yaw)); ride.forget(e.id); var land: Transform3D = ride.sit(e.id, e.pos, e.yaw, feet, 0.0); ride.forget(e.id)
+	var free := Basis.from_euler(Vector3(clampf(e.pull.dot(f) * -0.014 * k, -0.10, 0.10) + sin(now * 0.7) * 0.010, e.yaw, clampf(e.pull.dot(r) * -0.014 * k, -0.10, 0.10) + cos(now * 0.53) * 0.010)); var near := 1.0 - smoothstep(0.4, 9.0, up)
+	e.tilt = e.tilt.slerp(free.slerp(land.basis.orthonormalized(), near), 1.0 - exp(-dt * lerpf(2.0, 16.0, near))).orthonormalized(); e.node.transform = Transform3D(e.tilt, at.lerp(Vector3(at.x, land.origin.y + up, at.z), near))
 ## The flying crane over a crawler: comes from the shack, hooks on, carries, lets go and leaves. left: seconds until it must hold.
 func _crane(e: Dictionary, dt: float, left: float, night: float) -> void:
 	if (e.x <= 0.0 or e.x > 2.5 or carrier(e)) and not e.get("lift"): return

@@ -88,7 +88,7 @@ func _apron(want: Vector2) -> Vector2:
 		if free: return q
 	return want
 
-func depth(item: String) -> float: return float(Data.ITEMS[item].depth) * cost_mul()
+func depth(item: String) -> float: return float(Data.ITEMS[item].depth) * cost_mul() * (1.0 + Data.LEGEND_DEPTH * Data.legend(spice.extracted, spice.reserve))
 func price(item: String) -> float: return float(Data.ITEMS[item].value) * exp(-glut.get(item, 0.0) / depth(item))
 func market_sell(item: String, n: int) -> float:
 	var d := depth(item); var g: float = glut.get(item, 0.0); var v: float = Data.ITEMS[item].value
@@ -541,7 +541,7 @@ func _harvester(e: Ent, dt: float) -> void:
 					if k < 0: e.state = "home" if e.hopper > 0.0 else "idle"; e.cd = 5.0
 					else: e.target = SpiceField.center(k); e.state = "go"
 			"go": e.dig = spice.amount_at(e.pos) > 0.0; if _drive(e, e.target, 7.0, dt): e.state = "dig"
-			"dig": e.dig = true; _drive(e, e.target + Vector2(3, 0).rotated(time * 0.4), 1.2, dt); if spice.amount_at(e.target) <= 0.0: e.state = "seek"; e.dig = false
+			"dig": e.dig = true; _drive(e, e.target + Vector2(3, 0).rotated(time * 0.4), 1.2, dt); if spice.nat.rich_at(e.target) < 0.03: e.state = "seek"; e.dig = false
 			"home":
 				e.dig = false
 				if e.cd <= 0.0: var b := _nearest_pad(e); e.pad = b.id if b else 0; pad = b; e.cd = 4.0
@@ -901,15 +901,26 @@ func _deliver(p: P, i: int) -> void:
 	if not c.on or storage.get(c.item, 0) < c.n: toast("Not enough %s in storage" % Data.ITEMS[c.item].name.to_lower(), "bad", p.peer); return
 	storage[c.item] -= c.n; credits += c.pay; rep[c.house] = minf(100.0, rep[c.house] + 10.0); contracts.remove_at(i); toast("Contract filled: +%s Solars" % Data.fmt(c.pay), "good")
 
+var _grow := 0.0; var _thin := {}; var _legend := -1   ## seconds of wind not yet used, fields already called empty, steps already told
 var _laid := false
 func _progress() -> void:
 	spice.set_claims(claims); stats.extracted = spice.extracted
-	for e in claims.size(): if claims[e] and spice.erg_left[e] > 0.0 and spice.erg_left[e] < spice.erg_total[e] * 0.012: spice.sweep(e); toast("%s is dry. The wind took the rest." % Data.ERGS[e].name, "faith")
+	_grow += Data.STORM_GROW if storming else 1.0; if _grow >= 4.0: spice.grow(_grow / Data.REGROW); _grow = 0.0
+	for e in claims.size():
+		if not claims[e]: continue
+		var f := spice.erg_left[e] / spice.erg_total[e]
+		if f > 0.25: _thin.erase(e)
+		if f < 0.06 and not _thin.has(e):
+			_thin[e] = true
+			if _legend >= 0: toast("%s is nearly empty. The wind brings spice back in time, a storm faster" % Data.ERGS[e].name, "faith")
 	var f := spice.fraction() if spice.extracted < spice.reserve - 1.0 else 1.0
 	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct:
 		level += 1; emit.call("prophecy", level, 0); if level == 3: raid_t = 240.0
 		if level == 15: start_raid(rng.randi_range(0, 3), 2.2); spawn_worm(Data.erg_center(7), true)
 	if f >= 0.5: ach("half")
+	var l := Data.legend(spice.extracted, spice.reserve)
+	if l > _legend and _legend >= 0: toast("%s. The market takes %d %% more" % [Data.title(level, spice.extracted, spice.reserve), roundi(l * Data.LEGEND_DEPTH * 100.0)], "faith")
+	_legend = l
 	if f >= 1.0 and not finished: finished = true; ach("messiah"); emit.call("finale", {time = time, earned = stats.get("earned", 0.0), kills = stats.get("kills", 0), made = fac.made}, 0)
 
 # ---------------------------------------------------------------- snapshots and saves

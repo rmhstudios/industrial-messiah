@@ -1,6 +1,8 @@
 # Game design
 
-**One planet, one number.** The amount of spice left in the sand sits at the top of the screen from the first minute to the last, and it only goes down. That is the whole game's promise: you can see the end from the start, and it looks impossible. The model is *How They Built the Pyramids*: a huge visible goal, tiny first steps, and each new tool making the last hour's work look quaint.
+**One planet, one number, no end.** The spice you have ever taken sits at the top of the screen from the first hour on, and it only climbs. It makes your rank. The model is *How They Built the Pyramids*: a huge visible goal, tiny first steps, and each new tool making the last hour's work look quaint. The last rank is a milestone, not an ending: steps come after it for ever, and each makes the market a little deeper.
+
+**Fields recover.** An emptied field fills up again in `Data.REGROW` seconds, `STORM_GROW` times faster in a storm. So a field is something to come back to, not to use up. One field cannot feed a big factory, which is why the next charter still matters.
 
 ## The loop
 
@@ -55,4 +57,4 @@ Deadpan. The prophecy is about throughput. Text is short and never explains the 
 
 ## Secrets (spoilers)
 
-Walk with broken steps for a minute. Kneel to the duck. Find the pyramid, the box and the monkey. Die ten times. Enter an old code. Arrive with a famous name. Stand on the highest rock at midnight. After the end, a second planet waits with 1.7 times the spice.
+Walk with broken steps for a minute. Kneel to the duck. Find the pyramid, the box and the monkey. Die ten times. Enter an old code. Arrive with a famous name. Stand on the highest rock at midnight. After the last rank, a second planet waits with 1.7 times the spice.

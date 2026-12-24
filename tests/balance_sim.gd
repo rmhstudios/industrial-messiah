@@ -22,10 +22,12 @@ func _init() -> void:
 	while ext < reserve - 1.0 and t < 60 * 150: _minute(); t += 1
 	var h := t / 60.0
 	print("%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s)" % [c.name, h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at])
+	var e0 := ext; var c0 := earned; for i in 60 * 10: t += 1; _minute()   # ten hours after the last rank
+	var on := (ext - e0) / reserve; print("  after the last rank: %d %% more spice in 10 h, $%s an hour" % [roundi(on * 100.0), Data.fmt((earned - c0) / 10.0)])
 	var s := "  ranks:"
 	for i in range(1, Data.PROPHECIES.size()): s += " %d@%.1fh" % [i, rank_t.get(i, 999.0)]
 	print(s); if verbose: for l in log: print("   ", l)
-	var good: bool = h >= MIN_HOURS and h <= MAX_HOURS and rank_t.get(1, 99) < 0.5 and rank_t.get(3, 99) < 4.0 and worst_gap <= 240
+	var good: bool = h >= MIN_HOURS and h <= MAX_HOURS and rank_t.get(1, 99) < 0.5 and rank_t.get(3, 99) < 4.0 and worst_gap <= 240 and on > 0.1
 	print("  BALANCE ", "OK" if good else "FAIL"); quit(0 if good else 1)
 
 func _sum(d: Dictionary) -> int:
@@ -61,7 +63,7 @@ func extract(want: float) -> float:
 	for e in left.size():
 		if claims[e] and left[e] > 0.0:
 			# thin fields are slower to work
-			var q := minf(want - got, left[e] * 0.12 + 5.0); left[e] = maxf(0.0, left[e] - q); if left[e] < reserve * Data.ERGS[e].share * 0.012: got += left[e]; left[e] = 0.0
+			var q := minf(want - got, left[e] * 0.12 + 5.0); left[e] = maxf(0.0, left[e] - q)
 			got += q; if got >= want - 0.01: break
 	ext += got; return got
 
@@ -74,6 +76,7 @@ func rate() -> float:
 
 var sat := 1.0; var util := {}; var starved := {}
 func _minute() -> void:
+	for e in left.size(): left[e] = minf(reserve * Data.ERGS[e].share, left[e] + reserve * Data.ERGS[e].share * 60.0 / Data.REGROW)   # storms are left out
 	for k in glut: glut[k] *= exp(-60.0 / Data.MARKET_RECOVERY)
 	var room: float = cap() * 1.5 - st.get("raw_spice", 0.0); var got := extract(minf(rate(), maxf(room, 0.0))); st["raw_spice"] = st.get("raw_spice", 0.0) + got
 	if mach.get("ore_fe", 0) == 0: add("ore_fe", 22.0 * n)

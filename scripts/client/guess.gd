@@ -1,0 +1,55 @@
+class_name Guess
+extends RefCounted
+## Shows the result of your own action at once instead of after a trip to the host and back. Each guess remembers the
+## number of the request it belongs to. When the host reports that request as handled, its word replaces the guess.
+## The host's own client needs none of this: its requests are answered immediately.
+
+const TEMP := 1 << 30                 ## ids from here on are buildings the host has not confirmed yet
+var w; var _next := TEMP; var _temps := {}; var _undo := {}; var _spent: Array = []   ## _spent: [request, items taken, solars taken]
+var mine := 0                         ## last request that changed your own health or pack
+
+func act(a: String, d := []) -> void:
+	if a == "remove" and int(d[0]) >= TEMP: _cancel(w.fac.all.get(d[0])); return   # not confirmed yet: remove it once it is
+	var b: Factory.B = w.fac.all.get(d[0]) if a in ["remove", "rotate", "recipe", "filter"] else null; if b and b.id >= TEMP: return
+	var q := Net.send(a, d); if Net.sim: return
+	match a:
+		"build": _put(q, d[0], d[1], d[2])
+		"line": for t in d[1]: _put(q, d[0], t[0], t[1])
+		"remove": if b and b.kind != "hub": _spend(q, b.def.cost, 0.0, -1); w.gone(b.id, false)
+		"rotate": if b and b.kind != "hub": w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
+		"recipe": if b: w.fac.set_recipe(b, d[1]); _changed(b, q)
+		"filter": if b: w.fac.set_filter(b, d[1]); _changed(b, q)
+		"sell":
+			var n := mini(d[1], w.st.storage.get(d[0], 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost)
+			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], Data.ITEMS[d[0]].value) * deep * (1.0 - exp(-n / deep)))
+		"buy": var c: float = Data.ITEMS[d[0]].value * Data.BUY_MARKUP * d[1]; if w.st.credits >= c and w.st.storage.get(d[0], 0) + d[1] <= w.st.cap: _spend(q, {d[0]: -d[1]}, c)
+		"deposit":
+			var p: Dictionary = w.my_stat()[3]; var got := {}; for k in p: got[k] = -mini(p[k], int(w.st.cap - w.st.storage.get(k, 0)))
+			_spend(q, got); w.my_stat()[3] = {}; mine = q
+		"withdraw":
+			var n := mini(d[1], mini(w.st.storage.get(d[0], 0), Data.PACK - w.pack_load())); var p: Dictionary = w.my_stat()[3].duplicate(); if n > 0: _spend(q, {d[0]: n}); p[d[0]] = p.get(d[0], 0) + n; w.my_stat()[3] = p; mine = q
+	w.hud.refresh()
+
+func _spend(q: int, items: Dictionary, solars := 0.0, sign := 1) -> void:
+	var d := {}; for k in items: d[k] = items[k] * sign
+	_spent.append([q, d, solars]); _take(d, solars)
+func _take(d: Dictionary, solars: float) -> void: w.st.credits -= solars; for k in d: w.st.storage[k] = w.st.storage.get(k, 0) - d[k]
+func _changed(b: Factory.B, q: int) -> void: b.data.asked = q; w.builds.touch(b); w.builds.around(b.pos)
+
+func _put(q: int, type: String, pos: Vector2i, rot: int) -> void:
+	var d: Dictionary = Data.BUILDINGS[type]
+	if d.has("tech") and not w.st.techs.has(d.tech) or w.fac.at(pos) != null or w.fac.can_place(type, pos) != "" or w.cant_afford(d.cost) != "": return   # replacing a belt is left to the host
+	_spend(q, d.cost); var id := _next; _next += 1; _temps[id] = q; w.placed([id, type, pos, posmod(rot, 4), float(d.hp), "", ""], true)
+func _cancel(b: Factory.B) -> void: if b: _undo["%s%s" % [b.type, b.pos]] = true; _temps.erase(b.id); w.gone(b.id, false)
+## A real building arrives. Takes away the guess that stood there. True if you have seen this one already.
+func confirm(d: Array) -> bool:
+	if Net.sim: return false
+	var n: int = Data.BUILDINGS[d[1]].size; var same := false
+	for y in n: for x in n:
+		var o: Factory.B = w.fac.at(d[2] + Vector2i(x, y)); if o and o.id >= TEMP: same = same or (o.type == d[1] and o.pos == d[2]); _temps.erase(o.id); w.gone(o.id, false, true)
+	return same
+func confirmed(d: Array) -> void: var k := "%s%s" % [d[1], d[2]]; if _undo.has(k): _undo.erase(k); act("remove", [d[0]])
+## The host has handled every request up to q, and st is its word on the stores. Add only what it cannot know yet.
+func caught_up(q: int) -> void:
+	for id in _temps.keys(): if _temps[id] <= q: _temps.erase(id); w.gone(id, false)   # refused
+	_spent = _spent.filter(func(s): return s[0] > q); for s in _spent: _take(s[1], s[2])

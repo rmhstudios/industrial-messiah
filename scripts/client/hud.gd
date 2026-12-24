@@ -42,6 +42,9 @@ func _state(first := false) -> void:
 	else: rank.add_theme_color_override("font_color", UI.BONE)
 	_hint()
 
+## Your own action changed something: show it now, not at the next update.
+func refresh() -> void: _state(); for f in live: f.call()
+
 func _hint() -> void:
 	var p := w.player; var t := ""
 	if p.build != "": t = "LMB place, drag for a line     R rotate     RMB done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
@@ -197,7 +200,7 @@ func _market(c: Control) -> void:
 			for k in Data.ITEMS:
 				var p := _card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); n.custom_minimum_size.x = 190; r.add_child(n); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 90; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 100; r.add_child(pr); var g := Control.new(); g.custom_minimum_size = Vector2(180, 6); g.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(g); r.add_child(UI.gap())
 				g.draw.connect(func(): var f: float = w.st.price.get(k, Data.ITEMS[k].value) / Data.ITEMS[k].value; g.draw_rect(Rect2(0, 2, 180, 2), Color(UI.BONE, 0.15)); g.draw_rect(Rect2(0, 2, 180 * f, 2), UI.GOOD.lerp(UI.BAD, 1.0 - f)))
-				for q in [1, 50, 500, 999999]: r.add_child(UI.button("All" if q > 9999 else str(q), func(): Net.send("sell", [k, q]), false, 12))
+				for q in [1, 50, 500, 999999]: r.add_child(UI.button("All" if q > 9999 else str(q), func(): w.guess.act("sell", [k, q]), false, 12))
 				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); pr.text = "◎ %.2f" % w.st.price.get(k, Data.ITEMS[k].value); g.queue_redraw(); p.visible = have > 0 or w.st.price.has(k)
 				f.call(); live.append(f); v.add_child(p)
 		1:
@@ -212,12 +215,12 @@ func _market(c: Control) -> void:
 		3:
 			for i in Data.ERGS.size(): var d: Dictionary = Data.ERGS[i]; var p := _card(14); var r := UI.h(16); p.add_child(r); var rg := UI.Ring.new(46); rg.color = UI.SPICE; r.add_child(rg); live.append(func(): rg.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); rg.text = "%d" % (rg.value * 100)); live.back().call(); var t := UI.v(2); r.add_child(t); t.add_child(UI.label(d.name, 17, UI.BONE, "body", 600)); t.add_child(UI.label("%s spice, %d m out" % [UI.short(w.spice.nat.erg_total(i)), d.dist], 13, UI.DIM)); r.add_child(UI.gap()); var have: bool = s.claims[i]; var co := Data.charter_cost(i, w.crew); var b := UI.button("Yours" if have else (("◎ " + UI.short(co)) if s.level >= d.level else "Needs " + Data.PROPHECIES[d.level].title), func(): Net.send("charter", [i]), not have); b.disabled = have or s.level < d.level or s.credits < co; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = w.st.claims[i] or w.st.level < d.level or w.st.credits < co)
 		4:
-			v.add_child(UI.label("%d times what they sell for." % Data.BUY_MARKUP, 14, UI.DIM)); for k in Data.BUYABLE: var p := _card(12); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); r.add_child(UI.label(Data.ITEMS[k].name, 16)); r.add_child(UI.gap()); v.add_child(p); r.add_child(UI.label("◎ %.1f each" % (Data.ITEMS[k].value * Data.BUY_MARKUP), 14, UI.DIM)); for n in [10, 50, 200]: r.add_child(UI.button("+%d" % n, func(): Net.send("buy", [k, n]), false, 13))
+			v.add_child(UI.label("%d times what they sell for." % Data.BUY_MARKUP, 14, UI.DIM)); for k in Data.BUYABLE: var p := _card(12); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); r.add_child(UI.label(Data.ITEMS[k].name, 16)); r.add_child(UI.gap()); v.add_child(p); r.add_child(UI.label("◎ %.1f each" % (Data.ITEMS[k].value * Data.BUY_MARKUP), 14, UI.DIM)); for n in [10, 50, 200]: r.add_child(UI.button("+%d" % n, func(): w.guess.act("buy", [k, n]), false, 13))
 	_scroll(c, v, Vector2(988, 520))
 
 func _stores(c: Control) -> void:
 	_head(c, "Stores", UI.label("Capacity %s of each" % UI.short(w.st.cap), 14, UI.DIM)); var g := UI.grid(3, 10)
-	for k in Data.ITEMS: var p := _card(12); p.custom_minimum_size = Vector2(258, 58); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); var t := UI.v(0); r.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 14)); var l := UI.label("", 12, UI.DIM); t.add_child(l); r.add_child(UI.gap()); var b := UI.button("Take 20", func(): Net.send("withdraw", [k, 20]), false, 11); r.add_child(b); live.append(func(): l.text = "%s     made %s" % [Data.fmt(w.st.storage.get(k, 0)), UI.short(w.st.made.get(k, 0))]; b.visible = w.player.p2().length() < 22.0 and w.st.storage.get(k, 0) > 0; p.modulate.a = 1.0 if w.st.storage.get(k, 0) > 0 else 0.45); live.back().call(); g.add_child(p)
+	for k in Data.ITEMS: var p := _card(12); p.custom_minimum_size = Vector2(258, 58); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); var t := UI.v(0); r.add_child(t); t.add_child(UI.label(Data.ITEMS[k].name, 14)); var l := UI.label("", 12, UI.DIM); t.add_child(l); r.add_child(UI.gap()); var b := UI.button("Take 20", func(): w.guess.act("withdraw", [k, 20]), false, 11); r.add_child(b); live.append(func(): l.text = "%s     made %s" % [Data.fmt(w.st.storage.get(k, 0)), UI.short(w.st.made.get(k, 0))]; b.visible = w.player.p2().length() < 22.0 and w.st.storage.get(k, 0) > 0; p.modulate.a = 1.0 if w.st.storage.get(k, 0) > 0 else 0.45); live.back().call(); g.add_child(p)
 	_scroll(c, g, Vector2(808, 480))
 func _deeds(c: Control) -> void:
 	_head(c, "Deeds", UI.label("%d of %d" % [Settings.achievements.size(), Data.ACHIEVEMENTS.size()], 14, UI.DIM)); var g := UI.grid(3, 10)
@@ -236,11 +239,11 @@ func _machine(c: Control) -> void:
 			var r := UI.h(8); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 14; r.offset_right = -14; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; bt.add_child(r)
 			for i in d.input: r.add_child(UI.label("%d" % d.input[i], 14)); r.add_child(UI.Chip.make(i, 24))
 			r.add_child(UI.label("→", 18, UI.DIM)); for i in d.output: r.add_child(UI.label("%d" % d.output[i], 14)); r.add_child(UI.Chip.make(i, 24))
-			r.add_child(UI.label(Data.ITEMS[d.output.keys()[0]].name, 14)); r.add_child(UI.gap()); r.add_child(UI.label("%.0f / min" % (60.0 / d.time * d.output.values()[0]), 13, UI.DIM)); bt.pressed.connect(func(): Net.send("recipe", [b.id, k]); b.recipe = k; Sfx.play("click"); _rebuild()); v.add_child(bt)
+			r.add_child(UI.label(Data.ITEMS[d.output.keys()[0]].name, 14)); r.add_child(UI.gap()); r.add_child(UI.label("%.0f / min" % (60.0 / d.time * d.output.values()[0]), 13, UI.DIM)); bt.pressed.connect(func(): w.guess.act("recipe", [b.id, k]); b.recipe = k; Sfx.play("click"); _rebuild()); v.add_child(bt)
 	else:
-		var g := UI.grid(9, 8); for k in Data.ITEMS: var bt := UI.button("", func(): Net.send("filter", [b.id, k]); b.filter = k; _rebuild(), b.filter == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); bt.add_child(ch); g.add_child(bt)
+		var g := UI.grid(9, 8); for k in Data.ITEMS: var bt := UI.button("", func(): w.guess.act("filter", [b.id, k]); b.filter = k; _rebuild(), b.filter == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); bt.add_child(ch); g.add_child(bt)
 		v.add_child(g); if b.filter: v.add_child(UI.label(Data.ITEMS[b.filter].name, 14))
-	_scroll(c, v, Vector2(568, 250)); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): Net.send("rotate", [b.id]))); f.add_child(UI.gap()); f.add_child(UI.button("Dismantle", func(): Net.send("remove", [b.id]); close())); c.add_child(f)
+	_scroll(c, v, Vector2(568, 250)); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [b.id]))); f.add_child(UI.gap()); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [b.id]); close())); c.add_child(f)
 func _pause(c: Control) -> void:
 	_head(c, "Paused" if not Net.online else "Menu"); for q in [["Return", close, true], ["Settings", func(): open("settings"), false], ["Deeds", func(): open("deeds"), false], ["Save now", func(): Net.save(); toast("Saved", "good"), false], ["Leave planet", func(): Net.stop(); Net.failed.emit(""), false], ["Quit to desktop", func(): Net.stop(); get_tree().quit(), false]]: var b := UI.button(q[0], q[1], q[2], 16); b.custom_minimum_size = Vector2(366, 44); c.add_child(b)
 	if Net.online and Net.sim: c.add_child(UI.wrap(UI.label("Hosting on UDP port %d. %s" % [Net.PORT, Net.upnp_status], 12, UI.DIM), 360))

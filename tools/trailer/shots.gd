@@ -46,7 +46,7 @@ func shots() -> Array:
 	]
 
 func prepare(sim: Sim) -> void:
-	s = sim; n = int(a.trailer); S = shots()[n]; Stage.rich(s); s.clock = S.clock; for i in Data.ERGS.size(): pass
+	s = sim; s.trust = false; n = int(a.trailer); S = shots()[n]; Stage.rich(s); s.clock = S.clock; for i in Data.ERGS.size(): pass
 	if S.get("base"): Stage.base(s); Stage.belt(s, "belt2", Vector2i(-24, -40), Vector2i(-24, -38))
 	if S.get("fleet"): Stage.harvesters(s, S.fleet)
 	if S.has("setup"): S.setup.call()

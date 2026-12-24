@@ -11,7 +11,8 @@ tools/check.sh                 # parse every script, plus lints for the dangling
 tests/run.sh [test_name]       # unit tests, parallel
 tests/balance.sh               # campaign length per crew size, must stay 30 to 75 h
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
-tests/net.sh [clients]         # dedicated server + 8 clients, compares everyone's world
+tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world
+tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
 ```
 
@@ -33,16 +34,17 @@ Look at a screenshot after any visual change. Do not judge a shader or model fro
 
 ## Rules
 
-1. **Rules live in `Sim`, clients only ask.** Add an action to `Sim.request`, validate everything there, tell clients with `emit`. Never change game state in `scripts/client/`.
-2. **Numbers go in `data.gd`.** After changing one, run `tests/balance.sh`.
-3. **No per-item or per-tile loops in GDScript at frame rate.** Put them in Rust or a shader. See `docs/PERFORMANCE.md`.
-4. **One MultiMesh, not many nodes.** Repeated machines, belts, rocks and people never get their own node.
-5. **UI is built only from `UI` helpers** in `scripts/client/ui.gd`. No raw colours or fonts elsewhere.
-6. **No redundant text.** No small label above a title (eyebrow), and no line that repeats what a name, icon, number or control already shows. A description is optional and `""` is the normal value. Write one only for what a player could not guess: a cost, a limit, a side effect, a unit, a place. Full rule with examples: `docs/ART_GUIDE.md`, "Words on screen". `tools/lint_text.py` checks it.
-7. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 6 calls for one.
-8. **Original names only.** Common desert words are fine. Do not add names, logos or quotes from the books or films.
-9. **Record every outside asset** in `docs/ASSETS.md`. CC0 or OFL only.
-10. Bump `Data.VERSION` when the network messages or save layout change. The next merge to `main` then publishes that version under Releases.
+1. **Rules live in `Sim`, clients only ask.** Add an action to `Sim.request`, tell clients with `emit`. Shared state changes only there.
+2. **Nothing a player does waits for the line.** Co-op, so the client is trusted: it moves, hits, dodges, drives and rides by itself, and `Guess` shows the result of requests at once. Others' movement goes through `Track`. See `docs/NETWORKING.md`.
+3. **Numbers go in `data.gd`.** After changing one, run `tests/balance.sh`.
+4. **No per-item or per-tile loops in GDScript at frame rate.** Put them in Rust or a shader. See `docs/PERFORMANCE.md`.
+5. **One MultiMesh, not many nodes.** Repeated machines, belts, rocks and people never get their own node.
+6. **UI is built only from `UI` helpers** in `scripts/client/ui.gd`. No raw colours or fonts elsewhere.
+7. **No redundant text.** No small label above a title (eyebrow), and no line that repeats what a name, icon, number or control already shows. A description is optional and `""` is the normal value. Write one only for what a player could not guess: a cost, a limit, a side effect, a unit, a place. Full rule with examples: `docs/ART_GUIDE.md`, "Words on screen". `tools/lint_text.py` checks it.
+8. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 7 calls for one.
+9. **Original names only.** Common desert words are fine. Do not add names, logos or quotes from the books or films.
+10. **Record every outside asset** in `docs/ASSETS.md`. CC0 or OFL only.
+11. Bump `Data.VERSION` when the network messages or save layout change. The next merge to `main` then publishes that version under Releases.
 
 ## Traps that have bitten us
 

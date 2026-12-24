@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.1.0"
+const VERSION := "0.2.0"
 const RESERVE := 3800000.0        ## raw spice in the planet for a solo expedition
 const TILE := 2.0                ## metres per build tile
 const CELL := 8.0                ## metres per spice cell

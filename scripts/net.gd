@@ -3,17 +3,19 @@ extends Node
 ## call, remote clients by RPC, so both follow exactly the same path. See docs/NETWORKING.md.
 
 signal message(name: String, data: Variant)
-signal snapshot(ents: Array, players: Array)
+signal ents(stamp: float, rows: Array, part: int, parts: int)
+signal people(rows: Array)
 signal belts(bytes: PackedByteArray)
 signal failed(text: String)
 const PORT := 24545; const LAN_PORT := 24546; const SAVES := "user://saves/"
 var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var sim_ms := 0.0
+var sent := 0; var _soon := false; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
 var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status := ""; var host_label := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); ready_peers.erase(id))
+	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); ready_peers.erase(id); _me.erase(id))
 	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, Data.VERSION))
 	multiplayer.connection_failed.connect(func(): stop(); failed.emit("Could not reach that server"))
 	multiplayer.server_disconnected.connect(func(): stop(); failed.emit("The host closed the session"))
@@ -27,7 +29,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 		var d = read_save(o.save); if d == null: return "That save could not be read"
 		sim = Sim.from_save(d); save_name = o.save
 	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); save_name = o.get("name", "Expedition")
-	sim.emit = _emit
+	sim.emit = _emit; sim.trust = true
 	if open:
 		var p := ENetMultiplayerPeer.new(); var e := p.create_server(port, 8 if dedicated else 7)
 		if e != OK: sim = null; return "Port %d is already in use" % port
@@ -49,7 +51,7 @@ func join(ip: String, port := PORT) -> String:
 func stop() -> void:
 	if sim: save()
 	if _upnp and _upnp.is_started(): _upnp.wait_to_finish()
-	sim = null; ready_peers.clear(); online = false; _lan = null
+	sim = null; sent = 0; _me.clear(); ready_peers.clear(); online = false; _lan = null
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -71,34 +73,43 @@ func list_saves() -> Array:
 	_welcome(id, name)
 func _welcome(id: int, name: String) -> void:
 	var p := sim.join(id, name); var w := sim.welcome(); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id)
-func send(act: String, args := []) -> void:
-	if sim: sim.request(1, act, args)
+func send(act: String, args := []) -> int:
+	sent += 1
+	if sim: sim.request(1, act, args); _soon = true
 	elif multiplayer.multiplayer_peer: _req.rpc_id(1, act, args)
+	return sent
 @rpc("any_peer", "reliable") func _req(act: String, args: Array) -> void:
-	if sim: sim.request(multiplayer.get_remote_sender_id(), act, args)
-## s: [pos, yaw, pitch, anim, flags, vehicle pos, vehicle y, vehicle yaw, dig]
+	if sim: sim.request(multiplayer.get_remote_sender_id(), act, args); _soon = true
+## s: [pos, yaw, pitch, anim, flags, vehicle pos, vehicle y, vehicle yaw, dig, time, id of the vehicle or worm being steered]
+## Own channel: on a shared one, a lost request would hold back all movement behind it.
 func send_state(s: Array) -> void:
 	if sim: _apply_state(1, s)
 	elif multiplayer.multiplayer_peer and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: _state.rpc_id(1, s)
-@rpc("any_peer", "unreliable_ordered") func _state(s: Array) -> void: if sim: _apply_state(multiplayer.get_remote_sender_id(), s)
+@rpc("any_peer", "unreliable_ordered", "call_remote", 3) func _state(s: Array) -> void: if sim: _apply_state(multiplayer.get_remote_sender_id(), s)
 func _apply_state(id: int, s: Array) -> void:
-	var p: Sim.P = sim.players.get(id); if p == null or s.size() < 9 or not s[0] is Vector3 or not (s[0] as Vector3).is_finite(): return
-	var f: int = s[4]; p.yaw = s[1]; p.pitch = s[2]; p.anim = s[3]
+	var p: Sim.P = sim.players.get(id); if p == null or s.size() < 11 or not s[5] is Vector2 or not (s[5] as Vector2).is_finite() or not s[0] is Vector3 or not (s[0] as Vector3).is_finite(): return
+	var f: int = s[4]; p.stamp = s[9]; p.steer = Vector3(s[5].x, s[6], s[5].y); p.steer_yaw = s[7]; p.yaw = s[1]; p.pitch = s[2]; p.anim = s[3]
 	p.run = f & 1; p.sneak = f & 2; p.block = f & 4; p.moving = f & 16; p.mine = f & 32
 	if f & 64 and p.dodge <= 0.0 and p.cd <= 0.0: p.dodge = 0.35
-	if p.dead > 0.0 or p.worm: return
+	if p.dead > 0.0: return
+	if p.worm:   # the rider steers on their own machine
+		var m: Sim.Ent = sim.ents.get(p.worm); if sim.trust and m and m.driver == id and s[10] == m.id: var to := (s[5] as Vector2).limit_length(1300.0); m.dist += m.pos.distance_to(to); m.pos = to; m.yaw = s[7]
+		return
 	p.pos = s[0]; var e: Sim.Ent = sim.ents.get(p.vehicle)
-	if e and e.driver == id and e.lift <= 0.0: e.pos = (s[5] as Vector2).limit_length(1300.0); e.y = s[6]; e.yaw = s[7]; e.dig = s[8] and e.kind == "harvester"; p.pos = Vector3(e.pos.x, e.y if e.kind == "thopter" else sim.terrain.height(e.pos.x, e.pos.y), e.pos.y)
+	if e and e.driver == id and e.lift <= 0.0 and s[10] == e.id: e.pos = (s[5] as Vector2).limit_length(1300.0); e.y = s[6]; e.yaw = s[7]; e.dig = s[8] and e.kind == "harvester"; p.pos = Vector3(e.pos.x, e.y if e.kind == "thopter" else sim.terrain.height(e.pos.x, e.pos.y), e.pos.y)
 
 # ---------------------------------------------------------------- server -> client
+## peer: 0 is everyone, a negative number everyone but that peer (who has already shown it).
 func _emit(msg: String, data: Variant, peer := 0) -> void:
-	for id in (ready_peers if peer == 0 else {peer: true}):
+	for id in (ready_peers if peer <= 0 else {peer: true}):
+		if id == -peer: continue
 		if id == 1 and not dedicated: message.emit(msg, data)
 		elif ready_peers.has(id) and _alive(id): _msg.rpc_id(id, msg, data)
 @rpc("authority", "reliable") func _msg(msg: String, data: Variant) -> void:
 	if msg == "kick": stop(); failed.emit(data); return
 	message.emit(msg, data)
-@rpc("authority", "unreliable_ordered", "call_remote", 1) func _snap(b: PackedByteArray, n: int) -> void: var a: Array = bytes_to_var(b.decompress(n, FileAccess.COMPRESSION_ZSTD)); snapshot.emit(a[0], a[1])
+@rpc("authority", "unreliable_ordered", "call_remote", 1) func _snap(b: PackedByteArray) -> void: var a := Wire.unpack_ents(b); ents.emit(a[0], a[1], a[2], a[3])
+@rpc("authority", "unreliable_ordered", "call_remote", 4) func _folk(b: PackedByteArray) -> void: people.emit(Wire.unpack_people(b))
 @rpc("authority", "unreliable_ordered", "call_remote", 2) func _belts(b: PackedByteArray, n: int) -> void: belts.emit(b.decompress(n, FileAccess.COMPRESSION_ZSTD))
 func _alive(id: int) -> bool: return multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(id)
 func _cast(f: Callable, b: PackedByteArray) -> void:
@@ -109,13 +120,20 @@ func _process(dt: float) -> void:
 	_acc = minf(_acc + dt, 0.5); var t := Time.get_ticks_usec(); var n := 0
 	while _acc >= Data.TICK and n < 4: _acc -= Data.TICK; sim.tick(); n += 1
 	if n > 0: sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t) / 1000.0 / n, 0.1)
-	_te += dt; _tb += dt; _ts += dt; _tsp += dt; _save_t += dt; var remote := ready_peers.size() > (0 if dedicated else 1)
-	if _te >= 0.0999: _te = 0.0; var a := sim.ent_snapshot(); var p := sim.player_snapshot(); if not dedicated: snapshot.emit(a, p)
-	if _te == 0.0 and remote: _cast(func(id, c, s): _snap.rpc_id(id, c, s), var_to_bytes([sim.ent_snapshot(), sim.player_snapshot()]))
+	if n > 0:   # things the server moves: once per tick, stamped with the tick's time
+		var a := sim.ent_snapshot(); if not dedicated: ents.emit(sim.time, a, 0, 1)
+		if ready_peers.size() > (0 if dedicated else 1): var parts := Wire.pack_ents(sim.time, a); for id in ready_peers: if (id != 1 or dedicated) and _alive(id): for b in parts: _snap.rpc_id(id, b)
+	_ta += dt; _tm += dt; _te += dt; _tb += dt; _ts += dt; _tsp += dt; _save_t += dt; var remote := ready_peers.size() > (0 if dedicated else 1)
+	if _te >= 0.0333:   # people and what they drive: passed on as fast as they send it
+		_te = fmod(_te, 0.0333); var q := sim.player_snapshot(); if not dedicated: people.emit(q)
+		if remote: var b := Wire.pack_people(q); for id in ready_peers: if (id != 1 or dedicated) and _alive(id): _folk.rpc_id(id, b)
+	if _tm >= 0.1:   # your own health and pack, as soon as they change
+		_tm = 0.0; for id in ready_peers: var m := sim.me(id); var h := m.hash(); if _me.get(id) != h: _me[id] = h; _emit("me", m, id)
 	if _tb >= 0.2:
 		_tb = 0.0; var b := sim.belt_snapshot(); if not dedicated: belts.emit(b)
 		if remote and b.size() > 0: _cast(func(id, c, s): _belts.rpc_id(id, c, s), b)
-	if _ts >= 0.5: _ts = 0.0; _emit("state", sim.slow_state()); _emit("active", sim.fac.nat.active_ids())
+	if _ts >= 0.5 or (_soon and _ts >= 0.08): _ts = 0.0; _soon = false; _emit("state", sim.slow_state())
+	if _ta >= 0.5: _ta = 0.0; _emit("active", sim.fac.nat.active_ids())
 	if _tsp >= 1.0:
 		_tsp = 0.0; var s := sim.spice.nat.drain_dirty(); if s.size() > 0: _emit("spice", s)
 	if _save_t > 180.0: _save_t = 0.0; save()

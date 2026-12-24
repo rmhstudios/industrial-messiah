@@ -1,6 +1,7 @@
 extends Node
 ## Plays through the real client: synthesized key and mouse events, camera aim, build ghosts, windows.
 ## `--bot opening` walks the first objectives. `--bot net` wanders and builds beside seven others, then reports.
+## `--bot feel` measures what a player on a bad line notices: how long actions take and how evenly others move.
 
 var w: World; var mode := ""; var out := ""; var log_: Array = []; var t := 0.0
 func _ready() -> void: call_deferred("run")
@@ -8,6 +9,7 @@ func _process(dt: float) -> void: t += dt
 func run() -> void:
 	var ok := false
 	if mode == "opening": ok = await opening()
+	elif mode == "feel": ok = await feel()
 	else: ok = await net()
 	print("BOT %s %s" % [mode, "OK" if ok else "FAILED"]); for l in log_: print("  ", l)
 	await wait(0.3); get_tree().quit(0 if ok else 1)
@@ -77,12 +79,45 @@ func duel(e: Sim.Ent) -> bool:
 
 func net() -> bool:
 	var me := w.my_id; seed(me); await wait(1.5); var p := w.player; var ang := (String(Net.my_name).to_int() - 1) * TAU / 8.0; await walk(Vector2.from_angle(ang) * 46.0, 3.0, 14.0); await until(func(): return t > 17.0, 20.0); var base := Vector2i(floori(p.pos.x * 0.5) - 3, floori(p.pos.z * 0.5) + 2)
-	Net.send("chat", ["hello from %d" % me]); for i in 6: Net.send("build", ["belt1", base + Vector2i(i, 0), 0])
-	await wait(0.15)
+	Net.send("chat", ["hello from %d" % me]); for i in 6: w.guess.act("build", ["belt1", base + Vector2i(i, 0), 0])
+	w.guess.act("remove", [w.fac.at(base + Vector2i(5, 0)).id if w.fac.at(base + Vector2i(5, 0)) else 0]); await wait(1.5)   # taken back before the host has even heard of it
+	var turn := w.fac.at(base + Vector2i(4, 0)); if turn: for i in 3: w.guess.act("rotate", [turn.id])
 	key(KEY_W, true)
 	for i in 14:
 		p.yaw = randf() * TAU; p.weapon = 1
 		if i == 5: await tap(KEY_SPACE)
 		if i % 3 == 0: p.attack(i % 2 == 0)
 		await wait(1.0)
-	key(KEY_W, false); await wait(4.0); var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify({id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, ext = w.st.ext})); f.close(); await wait(3.0); return w.ents.people.size() >= 8
+	key(KEY_W, false); await wait(4.0); var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify({id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext})); f.close(); await wait(3.0); return w.ents.people.size() >= 8
+
+## Two clients. Bot1 walks a circle and drives, Bot2 watches it and times its own actions. See tests/feel.sh.
+func feel() -> bool:
+	var p := w.player; var lead := Net.my_name == "Bot1"; await until(func(): return w.ents.people.size() >= 2, 20.0); var r := {}; var dt := func() -> float: return get_process_delta_time()
+	if lead:
+		for i in 2: Net.send("harvester")
+		await walk(Vector2(30, 20), 2.0, 8.0); key(KEY_W, true); key(KEY_SHIFT, true); var e := t + 12.0
+		while t < e: p.yaw += 0.35 * dt.call(); await get_tree().process_frame
+		key(KEY_W, false); key(KEY_SHIFT, false); var h := _nearest(); await walk(h.pos, 7.0, 15.0); await wait(0.2); p._use(); await until(func(): return p.vehicle != 0, 3.0); key(KEY_W, true); key(KEY_A, true); await wait(14.0); key(KEY_A, false); key(KEY_W, false)
+	else:
+		await wait(6.0); var id: int = w.ents.people.keys().filter(func(k): return k != w.my_id)[0]; r.walk = await _even(func(): var q: Vector3 = w.ents.people[id].pos; return Vector2(q.x, q.z), 8.0)
+		var b := Vector2i(floori(p.pos.x * 0.5) + 3, floori(p.pos.z * 0.5) + 3); p.set_build("belt1"); await look(w.terrain.at((Vector2(b) + Vector2(0.5, 0.5)) * 2.0)); r.build = await _time(func(): b = p.path[0][0]; mouse(true); mouse(false); return w.fac.at(b) == null, func(): return w.fac.at(p.tile_at(p.cursor)) != null); p.set_build("")
+		var car := func(): return w.ents.view.values().filter(func(q): return q.driver == id)
+		await until(func(): return car.call().size() > 0, 25.0); await wait(3.0)
+		if car.call().size() > 0: var c: Dictionary = car.call()[0]; r.drive = await _even(func(): return c.pos, 7.0)
+		# a refused building must vanish again and give its price back
+		var plates: int = w.st.storage.plate; w.guess.act("build", ["silo", Vector2i(floori(p.pos.x * 0.5) + 60, floori(p.pos.z * 0.5)), 0]); r.guessed = w.fac.all.keys().any(func(k): return k >= Guess.TEMP); await wait(1.2); r.refused = not w.fac.all.keys().any(func(k): return k >= Guess.TEMP) and w.st.storage.plate >= plates
+		await walk(_nearest().pos, 7.0, 20.0); await wait(0.3); r.enter = await _time(func(): p._use(), func(): return p.vehicle != 0); await wait(0.6); r.leave = await _time(func(): p._use(), func(): return p.vehicle == 0); await wait(1.0); r.stayed = p.vehicle == 0 and not p.dead
+	if out != "" and not lead: var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close()
+	return true
+func _nearest() -> Dictionary:
+	var h := {}; for q in w.ents.view.values(): if q.kind == "harvester" and q.driver == 0 and (h.is_empty() or q.pos.distance_to(w.player.p2()) < h.pos.distance_to(w.player.p2())): h = q
+	return h
+func _time(f: Callable, done: Callable) -> float:
+	var a := Time.get_ticks_usec(); f.call(); await until(done, 5.0); return (Time.get_ticks_usec() - a) / 1000.0
+## Share of frames in which something that moves steadily stands still or jumps, and how much its speed varies.
+func _even(at: Callable, secs: float) -> Dictionary:
+	var v := []; var last: Vector2 = at.call(); var e := t + secs
+	while t < e: await get_tree().process_frame; var q: Vector2 = at.call(); v.append(q.distance_to(last) / maxf(get_process_delta_time(), 0.001)); last = q
+	var s := v.duplicate(); s.sort(); var m: float = s[s.size() / 2]; var bad := 0; var dev := 0.0
+	for x in v: bad += int(x < m * 0.3 or x > m * 2.0); dev += absf(x - m)
+	return {speed = m, stutter = 100.0 * bad / v.size(), uneven = 100.0 * dev / v.size() / maxf(m, 0.01)}

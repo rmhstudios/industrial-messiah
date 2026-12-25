@@ -8,13 +8,16 @@ mod discord;
 mod factory;
 mod figures;
 mod mac_rays;
+mod mic;
 mod noise;
 mod ride;
 mod sand;
 mod saves;
 mod spice;
 mod terrain;
+mod tongue;
 mod tree;
+mod voice;
 mod worm;
 
 struct Messiah;

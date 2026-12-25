@@ -97,6 +97,8 @@ func building() -> void:
 	else: check("place for a smelter", false)
 
 func windows() -> void:
+	ev("back", true); await frames(2); ev("rt", true); await frames(3); check("View and RT: talk, and no throttle", Pad.held("talk") and Pad.trigger("rt") == 0.0); ev("back", false); await frames(3); check("still talking with View let go, no map", Pad.held("talk") and w.hud.win == null); ev("rt", false); await frames(3); check("RT up ends it", not Pad.held("talk"))
+	var z: bool = Settings.v.tongue; await chord("b"); check("View and B: Zhurakh", Settings.v.tongue != z); await chord("b")
 	var s := Net.sim; var hud = w.hud; await press("back"); await wait(0.3); check("View opens the map", hud.tab == "map" and hud.win != null); axis("ry", -1.0); await wait(0.4); axis("ry", 0.0); check("map closer: %.1f x" % hud.map_zoom, hud.map_zoom > 1.5); var m: Vector2 = hud.map_at; axis("lx", 1.0); await wait(0.3); axis("lx", 0.0); check("map moves", hud.map_at.x > m.x); await press("down"); check("and still has a highlight", Pad.at != null)
 	var seen := []
 	for i in 6: await press("rt"); await wait(0.6); seen.append(hud.tab); if Pad.at == null or not Pad.root().is_ancestor_of(Pad.at): check("highlight in " + hud.tab, false)

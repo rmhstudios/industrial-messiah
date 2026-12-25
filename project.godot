@@ -18,6 +18,13 @@ Settings="*res://scripts/client/settings.gd"
 Net="*res://scripts/net.gd"
 Sfx="*res://scripts/client/sfx.gd"
 Pad="*res://scripts/client/pad.gd"
+Voice="*res://scripts/client/voice.gd"
+
+[audio]
+
+; On a Mac without a microphone this would take all sound away, so native/src/mic.rs listens there.
+driver/enable_input=true
+driver/enable_input.macos=false
 
 [discord]
 

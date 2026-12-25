@@ -453,12 +453,12 @@ func _shove(dt: float) -> void:
 		else: n.transform = _thrown(m[1], m[4], t); if old < LANDS and t >= LANDS: _crash(n.position)
 		for q in [LANDS + 0.9, LANDS + 2.3]: if old < q and t >= q: w.fx.burst("soul", Vector3(n.position.x, ground(Vector2(n.position.x, n.position.z)) + 0.4, n.position.z))
 		if t > 6.8: n.queue_free(); _lost.remove_at(i)
-const LANDS := 1.55   ## seconds into the leap when a harvester it threw comes down
+const LANDS := 1.95   ## seconds into the leap when a harvester it threw comes down
 ## Where a harvester is that the serpent has thrown: up and over onto its side, then the garden closes over it. stood: where it was. by: the serpent
 func _thrown(stood: Transform3D, by: Dictionary, t: float) -> Transform3D:
-	var k := clampf((t - 0.40) / (LANDS - 0.40), 0.0, 1.0); var o := stood.origin; var d := Vector2(o.x, o.z) - (by.pos as Vector2); d = d.normalized() if d.length() > 0.5 else Vector2(cos(by.yaw), -sin(by.yaw))
-	var p := Vector2(o.x, o.z) + d * 15.0 * k; var over := Basis(Vector3(d.y, 0, -d.x), 1.95 * k * (2.0 - k) - 0.38 * smoothstep(0.0, 0.5, t - LANDS)); var sink := maxf(0.0, t - LANDS - 0.7)
-	return Transform3D(over * stood.basis, Vector3(p.x, lerpf(o.y, ground(p) + 2.0, k) + 30.0 * k * (1.0 - k) - 0.28 * sink * sink, p.y))
+	var k := clampf((t - 0.66) / (LANDS - 0.66), 0.0, 1.0); var o := stood.origin; var d := Vector2(o.x, o.z) - (by.pos as Vector2); d = d.normalized() if d.length() > 0.5 else Vector2(cos(by.yaw), -sin(by.yaw))
+	var p := Vector2(o.x, o.z) + d * 22.0 * k; var over := Basis(Vector3(d.y, 0, -d.x), 1.95 * k * (2.0 - k) - 0.38 * smoothstep(0.0, 0.5, t - LANDS)); var sink := maxf(0.0, t - LANDS - 0.7)
+	return Transform3D(over * stood.basis, Vector3(p.x, lerpf(o.y, ground(p) + 2.0, k) + 46.0 * k * (1.0 - k) - 0.28 * sink * sink, p.y))
 func _crash(p: Vector3) -> void: w.fx.burst("worm", p); w.fx.burst("clod", p); w.tv.stamp(p, 0.0, 6.0, 4.0, 0.5, 0.3); w.shake(0.6 * (1.0 - clampf(w.cam_pos().distance_to(p) / 120.0, 0.0, 1.0))); Sfx.play("explode", p, 0.7); w.garden.shake(p, 16.0, 0.8)
 ## The same under something as big as a harvester: it lies on the whole patch, not on the crest, and sinks in a little.
 func _mound(e: Dictionary, p: Vector2) -> float: return 0.2 * (_heave(e, p + Vector2(4.5, 0)) + _heave(e, p - Vector2(4.5, 0)) + _heave(e, p + Vector2(0, 4.5)) + _heave(e, p - Vector2(0, 4.5)))

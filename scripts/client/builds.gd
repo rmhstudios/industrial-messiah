@@ -110,7 +110,7 @@ func _lamps(dt: float, cam: Vector3) -> void:
 	_look -= dt; if _look <= 0.0: _look = 0.5; _share_lamps(cam)
 	for i in lamps.size():
 		var q: Dictionary = lamps[i]; var b: Factory.B = fac.all.get(q.id); q.k = move_toward(q.k, 1.0 if b and q.get("stay", false) else 0.0, dt * 1.6); var on: float = q.k * dark; q.l.visible = on > 0.01; if b == null or not q.l.visible: continue
-		var x: Transform3D = b.data.get("xf", Transform3D.IDENTITY); var big := b.kind == "hub"; q.l.position = x.origin + x.basis.z.normalized() * (b.size + 1.2) + Vector3.UP * (5.5 if big else 2.6); q.l.omni_range = 26.0 if big else 9.0 + b.size; q.l.light_energy = on * (7.0 if big else 2.6) * (1.0 if active.has(q.id) or big else 0.55)
+		var x: Transform3D = b.data.get("xf", Transform3D.IDENTITY); var big := b.kind == "hub"; var st := b.kind == "station"; q.l.position = x.origin + x.basis.z.normalized() * ((-b.size if st else b.size) + (-1.2 if st else 1.2)) + Vector3.UP * (5.5 if big or st and b.size > 4 else 2.6); q.l.omni_range = 26.0 if big else 9.0 + b.size; q.l.light_energy = on * (7.0 if big else 5.0 if st and b.size > 4 else 2.6) * (1.0 if active.has(q.id) or big else 0.55)
 func _share_lamps(cam: Vector3) -> void:
 	var near := []
 	if dark > 0.02:

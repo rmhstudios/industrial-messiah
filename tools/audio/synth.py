@@ -144,23 +144,10 @@ def tracks():
         for k in range(17): t = T(3.4); f = N([0, 0, 1, 0][k % 4] - 12); add(o, k*4.138, filt(sat(sum(np.sin(TAU*f*j*t + j)/j**.7 for j in range(1, 20))*np.clip(1 - t/3.4, 0, 1)**1.5*np.minimum(t/.03, 1), 1.2), None, 1300), .28)
         for i, c in enumerate([(12, 19), (13, 20), (12, 19), (16, 22)]): add(o, 16 + i*12, pad(o, c, 15, .12, 2400))
         line(o, 33, [(12, 1.), (13, .5), (12, .5), (10, .5), (8, .5), (7, 2.), (8, .5), (7, .5), (4, 2.)], .24); return o, 'battle'
-    def trailer():  # 90 s, cut to the picture: quiet, build, hit at 60, silence at 80, last hit at 82
-        o = np.zeros((int(92*SR), 2)); w = np.stack([filt(noise(30), 90, 600)*wobble(30, .5, .8) for _ in (0, 1)], 1); w *= np.clip(1 - T(30)/30, 0, 1)[:, None]; add(o, 0, w, .5)
-        for i, c in enumerate([(0,), (0, 7), (0, 7, 12), (1, 8, 13), (0, 7, 12), (-2, 5, 10), (1, 8, 13)]): add(o, i*8, pad(o, c, 12, .15 + i*.012, 700 + i*170))
-        line(o, 5, A[:4], .3); line(o, 21, B[:4], .3, -.2)
-        for k in range(8): add(o, k*4 + 2, taiko(3, 46), .55)
-        drums(o, 32, 48, 72, 'O.......o...o...', .8); drums(o, 45.33, 60, 96, 'O..oO..oO.oOo.oo', .8); drums(o, 45.33, 60, 96, 'x.x.x.xxx.x.xxxx', .6)
-        seq = [0, 12, 7, 12, 1, 12, 7, 13]; s = 60/96/2
-        for k in range(int(28/s)): add(o, 32 + k*s, pluck(N(seq[k % 8] + 12), .7), .10 + .10*min(k*s/28, 1), .5*np.sin(k*.4))
-        drums(o, 60, 79.5, 120, 'O.oOO.oOO.oOOoOO', 1.05); drums(o, 60, 79.5, 120, 'xxkxxxkxxxkxxkxx', .7); drums(o, 60, 79.5, 60, 'O...............', 1.2, 42)
-        for i, c in enumerate([(0, 12, 19, 24), (1, 13, 20, 25), (-2, 10, 17, 22), (0, 12, 19, 28)]): add(o, 60 + i*5, pad(o, c, 7, .2, 3400))
-        for k in range(5): t = T(4); f = N([0, 1, -2, 0, 0][k] - 12); add(o, 60 + k*4, filt(sat(sum(np.sin(TAU*f*j*t + j)/j**.6 for j in range(1, 24))*np.clip(1 - t/4, 0, 1)*np.minimum(t/.02, 1), 1.4), None, 1500), .34)
-        line(o, 62, [(12, 1.6), (13, .8), (12, 1.), (16, 2.4), (13, .8), (12, 3.2)], .34); d = 3.; add(o, 57, filt(noise(d), 400, 6000)*(T(d)/d)**3, .5); add(o, 77, filt(noise(d), 400, 6000)*(T(d)/d)**3, .6)
-        o[int(80*SR):] = 0; add(o, 82, taiko(4, 40), 1.6); add(o, 82, pad(o, (-12, 0, 7, 12), 10, .3, 1500), 1); return o, 'trailer'
-    return dict(title=title, calm=calm, night=night, work=work, battle=battle, trailer=trailer)
+    return dict(title=title, calm=calm, night=night, work=work, battle=battle)
 def track(k):
     o, n = tracks()[k](); o = verb(o, 4.2, .42, 3600)[:len(o)]; o = filt(o, 28); o = sat(o/np.percentile(np.abs(o), 99.9)*.95)
-    save('music_' + n, o, .85, 4, n not in ('trailer',))
+    save('music_' + n, o, .85, 4, True)
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for a in sys.argv[1:] or ['sfx', 'loops', *tracks()]: dict(sfx=sfx, loops=loops, drum=drum).get(a, lambda: track(a))()

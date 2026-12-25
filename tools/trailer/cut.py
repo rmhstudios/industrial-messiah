@@ -11,7 +11,7 @@ FILES = {n: sorted(glob.glob(f'{SRC}/{n}/*.jpg')) for n in AT}; cv2.setNumThread
 SAND = {'dead', 'ripple', 'steps', 'dug', 'drum', 'taken', 'run', 'stand', 'behind'}
 START = {'eyes': 6}   # frames to skip at the start of a shot
 SHUTTER = {'taken': .35, 'behind': .35, 'eyes': .4, 'art': 0}   # share of a frame the shutter is open, .5 is what film does
-LOOK = {'night': (.95, 1.25), 'steps': (1.18, 1.0), 'drum': (1.15, 1.0), 'ripple': (1.12, 1.0), 'swords': (1.1, 1.0), 'behind': (1.05, 1.0)}   # exposure, how cold the shadows are
+LOOK = {'night': (.95, 1.25), 'steps': (1.18, 1.0), 'drum': (1.15, 1.0), 'ripple': (1.12, 1.0), 'swords': (.92, 1.0), 'wings': (.88, 1.0), 'behind': (1.05, 1.0)}   # exposure, how cold the shadows are
 _d = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_FAST); gx, gy = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(PH, dtype=np.float32))
 def load(n, k):
     fs = FILES[n]; f = fs[min(max(0, k), len(fs)-1)] if fs else None

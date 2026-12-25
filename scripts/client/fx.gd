@@ -41,7 +41,7 @@ func _emitters() -> void:
 	_pool = {spark = []}; var sp := proc(0.35, 0.035, Vector2(3, 8), Vector3.UP, 80.0, Vector3.ONE * 0.05, Vector3(0, -12, 0), 1.0); for i in 10: _pool.spark.append(_shot(emitter("spark", 30, sp, 0.35), 1.0))
 	for kind in BURSTS:
 		var b: Array = BURSTS[kind]; var p := proc(b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9]); _pool[kind] = []
-		for i in (24 if kind in ["puff", "step"] else 8): var e := _shot(emitter(b[0], b[1], p, b[2]), 0.92 if kind != "worm" else 0.7); _pool[kind].append(e); if kind == "worm": e.visibility_aabb = AABB(Vector3(-80, -20, -80), Vector3(160, 140, 160))
+		for i in ({puff = 24, step = 24, fire = 16}.get(kind, 8)): var e := _shot(emitter(b[0], b[1], p, b[2]), 0.92 if kind != "worm" else 0.7); _pool[kind].append(e); if kind == "worm": e.visibility_aabb = AABB(Vector3(-80, -20, -80), Vector3(160, 140, 160))
 func _shot(e: GPUParticles3D, x: float) -> GPUParticles3D: e.emitting = false; e.one_shot = true; e.explosiveness = x; add_child(e); return e
 ## Lights and beams are made once and lent out: creating them in the middle of a fight costs frames.
 func flash(at: Vector3, c: Color, energy: float, r: float, t: float) -> void:

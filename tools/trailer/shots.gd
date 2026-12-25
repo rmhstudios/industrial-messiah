@@ -37,20 +37,19 @@ func shots() -> Dictionary:
 	# three: it comes
 	"sky": {d = 4.6, clock = 0.704, pre = 3.0, base = true, hand = 1.1, people = 6, away = 27.0, storm = func(q): return 0.10 + 0.55 * q * q, setup = func(): for i in 5: fly(Vector2(-150 - [0, 34, 22, 66, 90][i], -30 + [6, 34, -26, 52, -4][i]), -1.45 + [0.0, 0.05, -0.05, 0.08, 0.02][i], "f%d" % i, 19.0 + [0, 7, 3, 10, 5][i]), cam = func(q): return [g(46 - q * 2.0, 26 - q * 1.5, 1.7), g(-20, 2, 15 + 5.0 * q), 54]},
 	"hunt": {d = 3.6, clock = 0.690, pre = 3.0, fleet = 6, hand = 0.5, setup = func(): for i in 3: worm("approach", E0 + Vector2(96 + i * 14, 26 - i * 34), yaw_to(Vector2(-1, -0.1 + i * 0.22)), "w%d" % i), go = 14.0, swell = 1.4, cam = func(q): return [Vector3(62 - q * 10, 44 - q * 4, 326 - q * 10), g(18, 236, 0), 50]},
-	"taken": {d = 5.6, clock = 0.712, pre = 0.4, slow = 0.62, hand = 1.6, eaten = true, setup = func(): dig(o2(0, 0), yaw_to(SIDE), false); rise(0, 0, yaw_to(SIDE - SUN * 0.5)), cam = func(q): return [o(-24 + q * 2.0, 15 - q * 2, 2.2), o(0, 0, 5.0 + 11.0 * ease_(minf(1.0, q * 2.6))), 62]},
-	"night": {d = 3.2, clock = 0.925, pre = 1.2, base = true, raid = true, hand = 1.8, cam = func(q): return [g(83 - q * 3, 11 - q * 2, 2.3), g(104, -7, 2.0), 50]},
-	"run": {d = 4.6, clock = 0.708, pre = 0.9, slow = 0.72, run = 7, hand = 1.7, dof = 26.0, setup = func(): rise(34, -4, back), cam = func(q): var p: Vector3 = crew[3].pos; return [g2(Vector2(p.x, p.z) - SUN * (7.4 - q * 1.2) + SIDE * 2.2, 0.8), p + side3(16.0, -1.0, 5.0 + 2.0 * q), 58]},
+	"taken": {d = 5.6, thin = 0.5, clock = 0.712, pre = 0.4, slow = 0.62, hand = 1.6, eaten = true, setup = func(): dig(o2(0, 0), yaw_to(SIDE), false); rise(0, 0, yaw_to(SIDE * 0.53 - SUN * 0.85)), cam = func(q): return [o(-24 + q * 2.0, 15 - q * 2, 2.2), o(0, 0, 5.0 + 12.5 * ease_(minf(1.0, q * 2.6)) + 5.0 * q), 66]},
+	"night": {d = 3.2, clock = 0.925, pre = 1.2, base = true, raid = true, hand = 1.8, cam = func(q): return [g(80 - q * 1.5, 15 - q * 2.5, 5.4 - q * 0.6), g(104, -7, 1.6), 46]},
+	"run": {d = 4.6, thin = 0.55, clock = 0.708, pre = 0.9, slow = 0.72, run = 7, hand = 1.7, dof = 26.0, setup = func(): rise(34, -4, back), cam = func(q): var p: Vector3 = crew[3].pos; return [g2(Vector2(p.x, p.z) - SUN * (7.4 - q * 1.2) + SIDE * 2.2, 0.8), p + side3(16.0, -1.0, 5.0 + 2.0 * q), 58]},
 	"swords": {d = 2.6, gust = 0.30, clock = 0.722, pre = 1.3, fight = 6, hand = 1.5, cam = func(q): return [a3(-2.9 + q * 0.5, -1.5 + q * 0.5, 0.75), a3(2.0, 0.2, 1.3), 54]},
 	"parry": {d = 2.1, clock = 0.724, pre = 2.35, slow = 0.7, fight = 2, close = true, hand = 1.0, dof = 7.0, cam = func(q): return [a3(-0.5 + q * 0.4, 3.0 - q * 0.4, 1.0), a3(1.0, 0.0, 1.3), 40]},
 	"wings": {d = 2.8, clock = 0.700, pre = 1.0, hand = 1.6, storm = func(_q): return 0.22, setup = func(): fly(Vector2(170, 330), 1.05), cam = func(q): var p := at("fly"); var b := Basis(Vector3.UP, hy("fly")); return [p + b * Vector3(-10 + q * 16, 0.6 + q * 1.4, -13 - q * 1.5), p + b * Vector3(0, 0, -2), 46]},
 	"eyes": {d = 2.2, clock = 0.706, pre = 1.3, eyes = true},
 	"falls": {d = 4.0, clock = 0.742, pre = 4.0, base = true, hand = 1.7, blasts = true, slow = 0.8, storm = func(_q): return 0.12, cam = func(q): return [g(-51 + q * 3, -9 - q * 4, 1.9), g(-36, -39, 7.0), 54]},
 	# four: the one who stays
-	"stand": {d = 7.0, clock = 0.722, pre = 3.2, wait = 0.5, maw = [0.72, 2.2], gust = 0.45, slow = 0.60, hand = 0.8, setup = func(): rise(34, -3, back); still(o2(0, 0), face), cam = func(q): return [o(-7.4 + q * 1.4, 1.9 - q * 0.6, 0.6), o(20, -1.6, 6.5 + 2.6 * ease_(minf(1.0, q * 2.2))), 66]},
-	"ride": {d = 8.0, clock = 0.722, pre = 5.0, hand = 1.2, ride = true, maw = [0.62, 0.0], storm = func(_q): return 0.10, setup = func(): worm("circle", Vector2(-330, 250), -1.45), cam = func(q0): var q := ease_(q0); var p := at("worm"); var b := Basis(Vector3.UP, hy("worm")); var e := p + b * Vector3(7.0 + q * 11.0, 0, -36.0 + q * 48.0); return [Vector3(e.x, maxf(s.terrain.height(e.x, e.z) + 1.6, p.y - 2.0 + q * 11.0), e.z), p + b * Vector3(0, 2.0 + q * 7.0, q * 14.0), 54]},
+	"stand": {d = 7.0, thin = 0.55, clock = 0.722, pre = 3.2, wait = 0.5, maw = [0.72, 2.2], gust = 0.45, slow = 0.60, hand = 0.8, setup = func(): rise(29, -2, back); still(o2(0, 0), face), cam = func(q): return [o(-7.4 + q * 1.4, 1.9 - q * 0.6, 0.6), o(20, -1.6, 6.5 + 2.6 * ease_(minf(1.0, q * 2.2))), 66]},
+	"ride": {d = 8.0, clock = 0.722, pre = 5.0, hand = 1.2, ride = true, maw = [0.62, 0.0], storm = func(_q): return 0.10, setup = func(): worm("circle", Vector2(-330, 250), -1.45), cam = func(q0): var q := ease_(q0); var p := at("worm"); var b := Basis(Vector3.UP, hy("worm")); var e := p + b * Vector3(7.0 + q * 8.0, 0, -36.0 + q * 50.0); return [Vector3(e.x, maxf(s.terrain.height(e.x, e.z) + 1.6, p.y - 2.0 + q * 11.0), e.z), p + b * Vector3(0, 2.0 + q * 7.4, q * 17.0), 54]},
 	"behind": {d = 4.0, clock = 0.733, pre = 3.2, gust = 0.35, slow = 0.62, wait = 1.0, hand = 0.6, setup = func(): rise(27, 2.5, back); still(o2(0, 0), back), cam = func(q): return [o(-3.6 - q * 0.5, 0.7, 1.25), o(1.0, 0.5, 1.75 + 0.75 * ease_(q)), 58]},
 	# stills
-	"feet": {d = 1.0, clock = 0.60, pre = 2.0, setup = func(): still(o2(0, 0), face), cam = func(q): return [o(0.2, 3.0, 0.5), o(0, 0, 0.5), 45]},
 	"art_hero": {d = 6.0, clock = 0.722, pre = 3.2, wait = -0.2, gust = 0.50, slow = 0.60, setup = func(): rise(26, 0, back); still(o2(0, 0), face), cam = func(_q): return [o(-7.0, 0.4, 0.7), o(20, 0, 11.0), 66]},
 	"art_wide": {d = 6.0, clock = 0.722, pre = 3.2, wait = -0.2, gust = 0.50, slow = 0.60, setup = func(): rise(30, 0, back); still(o2(0, 0), face), cam = func(_q): return [o(-8.0, 0.5, 0.8), o(20, 0, 9.0), 56]},
 	"art_tall": {d = 6.0, clock = 0.722, pre = 3.2, wait = -0.2, gust = 0.50, slow = 0.60, setup = func(): rise(24, 0, back); still(o2(0, 0), face), cam = func(_q): return [o(-7.0, 0.3, 0.7), o(20, 0, 12.0), 84]},
@@ -79,7 +78,7 @@ func hero_at() -> Vector3: return w.player.pos
 
 func start() -> void:
 	process_priority = 50   # after the world has moved everything, before the rays see it
-	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.player.puppet = true; w.hud.visible = false; w.player.pos = Vector3(0, -80, 900); DirAccess.make_dir_recursive_absolute(a.out); t = -float(S.pre)
+	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.player.puppet = true; w.hud.visible = a.has("hud"); w.player.pos = Vector3(0, -80, 900); DirAccess.make_dir_recursive_absolute(a.out); t = -float(S.pre)
 	if S.get("ride"): var e: Sim.Ent = tag.worm; e.state = "ride"; e.driver = 1; s.players[1].worm = e.id; w.player.worm = e.id
 	if S.has("eyes"): w.player.puppet = false; w.player.camera_owned = true; w.player.first_person = true; w.player._in = 1.0; w.player.weapon = 1; cam.attributes = null; return
 	cam.attributes = _dof(S.dof) if S.has("dof") else null; _aim()
@@ -100,13 +99,19 @@ func tick(dt: float) -> void:
 	w.figs.gust = S.get("gust", 0.0)
 	if S.has("walk"): var k: Array = S.walk; var dir: Vector2 = (k[1] - k[0]).normalized(); var q: Vector2 = k[0] + dir * k[2] * (t + S.pre); p.pos = g(q.x, q.y); p.body_yaw = yaw_to(dir); p.ground_speed = k[2]; p.anim = 1 << 5
 	if hero.has("p"): p.pos = g(hero.p.x, hero.p.y, -0.09); p.body_yaw = hero.y; p.anim = hero.a
+	if S.has("thin") and once("thin"):   # sand that falls off the worm, not a cloud that hides it
+		for e: GPUParticles3D in w.fx._pool.worm: e.amount_ratio = S.thin; var m: ParticleProcessMaterial = e.process_material; m.gravity = Vector3(1.6, -9.0, 0.8)
+		var wp: ParticleProcessMaterial = w.fx._pool.worm[0].process_material; wp.scale_min *= 0.55; wp.scale_max *= 0.55
+	if S.has("thin") and ev("worm").has("dust"): ev("worm").dust.amount_ratio = 0.35
 	if tag.has("worm") and tag.worm.state == "emerge" and t >= S.get("wait", -99.0) and once("burst"): w._fx("emerge", at("worm") * Vector3(1, 0, 1) + Vector3(0, g2(tag.worm.pos).y, 0), 0)
 	if t < S.get("wait", -99.0): tag.worm.t = 0.0; if ev("worm").has("t"): ev("worm").t = 0.0
 	if S.get("ride") and fmod(t + 9.0, 0.13) < dt and ev("worm").has("head"): var h := at("worm"); var b := Basis(Vector3.UP, hy("worm")); var k := 1.0 if fmod(t * 7.7 + 70.0, 2.0) < 1.0 else -1.0; var u := h + b * Vector3(k * 5.0, 0, -1.0); w.fx.burst("blast", g(u.x, u.z, 0.4))   # it ploughs
 	if S.has("fight"): _fight(dt)
 	if S.get("raid") and t > -0.2 and fmod(t + 5.0, 0.42) < dt: var k := fmod(t * 7.3 + 40.0, 6.0); w._fx("explode", g(96 + k * 3.2, 2 - fmod(k * 5.1, 9.0) * 1.6), 0)
 	if S.get("raid"): p.pos = g(82, 8); p.body_yaw = -1.7; p.anim = Figures.AIM | (1 << 5)
-	if S.get("blasts") and t > -1.5 and fmod(t + 5.0, 0.34) < real: var k := fmod(t * 5.7 + 60.0, 9.0); var u := g(-46.0 + fmod(k * 11.3, 20.0), -23.0 - fmod(k * 7.7, 24.0), 1.5 + fmod(k * 3.1, 7.0)); for y in 3: w._fx("explode", u + Vector3(y * 1.6 - 1.6, y * 2.4, 0), 0)
+	if S.get("blasts") and t > -1.5 and fmod(t + 5.0, 0.17) < real:   # small ones all over, now and then a big one
+		var k := fmod(t * 5.7 + 60.0, 9.0); var u := g(-46.0 + fmod(k * 11.3, 20.0), -21.0 - fmod(k * 7.7, 24.0), 1.5 + fmod(k * 3.1, 7.0)); var big: bool = fmod(t + 5.0, 1.19) < 0.17
+		for y in 4 if big else 1: w._fx("explode", u + Vector3(fmod(y * 1.7, 3.0) - 1.0, y * 2.6, fmod(y * 2.3, 3.0) - 1.0), 0)
 	if S.has("go"): for k: String in tag: var e: Sim.Ent = tag[k]; if e.kind == "worm": e.state = "approach"; e.t = 0.0; e.target = e.pos + Vector2(-sin(e.yaw), -cos(e.yaw)) * 200.0; if not e.has_meta("from"): e.set_meta("from", e.pos)
 	if S.has("go"): for k: String in tag: var e: Sim.Ent = tag[k]; if e.kind == "worm": e.pos = e.get_meta("from") + Vector2(-sin(e.yaw), -cos(e.yaw)) * S.go * (t + S.pre)   # straight on. The simulation would steer round rock
 	if tag.has("drum"): tag.drum.timer = Data.DRUM_TIME

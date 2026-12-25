@@ -51,6 +51,11 @@ func _pin(c: Control, ax: float, ay: float, o: Vector2, s: Vector2, to: Control 
 	c.anchor_left = ax; c.anchor_right = ax; c.anchor_top = ay; c.anchor_bottom = ay; c.offset_left = o.x; c.offset_top = o.y; c.offset_right = o.x + s.x; c.offset_bottom = o.y + s.y; if ax == 1.0: c.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	to.add_child(c)
 
+## The plate with water and spice stands in the middle, and in a cab at the left, clear of the dials.
+func _sill(cab: bool) -> void:
+	var ax := 0.0 if cab else 0.5; if vit.anchor_left == ax: return
+	vit.grow_horizontal = Control.GROW_DIRECTION_END if cab else Control.GROW_DIRECTION_BOTH; vit.set_anchor_and_offset(SIDE_LEFT, ax, -8.0 if cab else 0.0); vit.set_anchor_and_offset(SIDE_RIGHT, ax, -8.0 if cab else 0.0)
+	chat.position.x = 24.0 if not cab else vit.size.x + 24.0
 func _state(first := false) -> void:
 	var s := w.st; rank.text = "%s   ·   NEXT IN %s" % [Data.title(s.level, s.ext, s.reserve).to_upper(), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
 	if first: shown_credits = s.credits; shown_ext = s.ext
@@ -184,7 +189,7 @@ func _hint() -> void:
 		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} drumstake")
 		t = "     ".join(k)
 	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("     {a} say something" if Net.online else "")
-	hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible else 0.0) - 66.0; hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
+	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
 func _process(dt: float) -> void: Probe.go(); _frame(dt); Probe.lap("hud")

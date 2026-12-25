@@ -308,19 +308,18 @@ def face(P):
     """Open, tired, kind: strong brows over warm eyes, a lean jaw."""
     bm = P.keep(P.body(), lambda c: c.z > 1.40 and abs(c.x) < .13)
     for v in bm.verts:
-        for s in (-1, 1): d = v.co - Vector((s*.0335, .100, 1.6475)); k = 1-smooth(.4, 1., math.hypot(d.x/.026, d.z/.022)); v.co.z += (.0030 if d.z > 0 else -.0026)*k*smooth(0, .003, abs(d.z)) if v.co.y > .06 else 0
+        for s in (-1, 1): d = v.co - Vector((s*.0335, .100, 1.6475)); k = 1-smooth(.4, 1., math.hypot(d.x/.026, d.z/.022)); v.co.z += (.0014 if d.z > 0 else -.0022)*k*smooth(0, .003, abs(d.z)) if v.co.y > .06 else 0
         k = smooth(1.62, 1.54, v.co.z)*smooth(0, .05, v.co.y)*smooth(1.50, 1.53, v.co.z); v.co.x *= 1 - .13*k
     global _face; P.fine(bm, 1); _face = BVHTree.FromBMesh(bm); mouth = lambda p: math.hypot(p.x/(.0225), (p.z-1.5762)/.0072) < 1 and p.y > .09   # the skin is parted by colour: lips, a beard's shadow, the rest
     parts = {'lip': lambda p: mouth(p), 'stubble': lambda p: not mouth(p) and jaw(p) > .5, 'skin': lambda p: not mouth(p) and jaw(p) <= .5}; normals = {tuple(round(c, 5) for c in v.co): v.normal.copy() for v in bm.verts}
     for name, f in parts.items(): q = bm.copy(); P.keep(q, f); P.add(name, q, wear=0)
     for s in (-1, 1):
         c = Vector((s*.0335, .0835, 1.6470)); b = bmesh.new(); bmesh.ops.create_uvsphere(b, u_segments=16, v_segments=12, radius=.0148); b.transform(Matrix.Translation(c)); P.add('sclera', b, 'head', 0, solid=True)
-        P.lathe('holy', [(.001,-.003),(.0088,-.003),(.0088,.0010),(.001,.0022)], c + Vector((0,.0135,0)), (-90,0,0), 18, 'head'); P.lathe('pupil', [(.001,-.001),(.0048,0),(.0042,.0010),(.001,.0014)], c + Vector((0,.0152,0)), (-90,0,0), 14, 'head'); P.lathe('white', [(.0005,-.001),(.0019,0),(.0005,.0008)], c + Vector((.0026,.0168,.0026)), (-90,0,0), 8, 'head')
-        
+        P.lathe('holy', [(.001,-.003),(.0098,-.003),(.0098,.0008),(.001,.0022)], c + Vector((0,.0135,0)), (-90,0,0), 18, 'head'); P.lathe('gild', [(.001,-.001),(.0036,0),(.0030,.0010),(.001,.0014)], c + Vector((0,.0152,0)), (-90,0,0), 14, 'head'); P.lathe('white', [(.0005,-.001),(.0019,0),(.0005,.0008)], c + Vector((.0026,.0168,.0026)), (-90,0,0), 8, 'head')   # light looks out of the eyes: a gold heart, no black
         for i in range(46):   # the brow, hair by hair: upright by the nose, lying flat toward the temple
             u = (i % 23 + .5)/23; row = i//23; a0 = 8+27*u; b0 = -1.2 + 6.4*sin(min(1,u*1.25)*pi*.62) - 5.*smooth(.65,1,u) + (row-.5)*2.6*(1-.75*u); q = at_skin(s*a0, b0)
             if q: p, n = q; d = Vector((s*(.35+.75*u), 0, .75-1.05*u)); d = (d - n*d.dot(n)).normalized(); e = p + d*(.0115-.002*u); lock(P, 'hair', [p - n*.001, p.lerp(e,.4) + n*.0022, p.lerp(e,.75) + n*.0020, e + n*.0004], .00125, 3, .9)
-        lock(P, 'hair', [Vector((s*.0215,.0985,1.6495)), Vector((s*.0335,.1010,1.6555)), Vector((s*.0475,.0935,1.6490))], .0017, 5, .8)
+        lock(P, 'hair', [Vector((s*.0215,.0985,1.6495)), Vector((s*.0335,.1010,1.6541)), Vector((s*.0475,.0935,1.6484))], .0019, 5, .8)
 def halo(P):
     """Light, not metal: a ring, a finer one inside it, and rays that make a cross."""
     C = Vector((0, -.105, 1.710)); ring = lambda r, w, n=96: P.tube('halo', [C + Vector((sin(k/n*tau)*r, 0, cos(k/n*tau)*r)) for k in range(n+1)], w, 6, 'head')
@@ -378,6 +377,21 @@ def himation(P, m):
     bmesh.ops.smooth_vert(bm, verts=[v for r in G[1:-1] for v in r], factor=.5, use_axis_x=False, use_axis_y=True, use_axis_z=False)
     for a, b in zip(G, G[1:]): [bm.faces.new((a[i], b[i], b[i+1], a[i+1])) for i in range(X)]
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update(); (sum(f.normal.y for f in bm.faces) < 0) and bmesh.ops.reverse_faces(bm, faces=bm.faces[:]); P.thicken(bm, .005); P.side[len(P.l)] = 'trunk'; P.add(m, bm, wear=.1)
+def tuck(P, under, over, gap=.011, low=.93):
+    """Presses the layers `under` below those that lie `over` them, or linen would show through wool in ragged spots."""
+    from mathutils.bvhtree import BVHTree
+    T = [BVHTree.FromBMesh(P.l[i][1]) for i in over]; n = 0
+    for i in under:
+        for v in P.l[i][1].verts:
+            if v.co.z < low: continue
+            h = _st.find_nearest(v.co)
+            if not h[0]: continue
+            a, o = h[0], h[1]
+            if v.co.z < 1.13 and abs(v.co.x) < .24: a = Vector((0, .006, v.co.z)); o = (v.co-a).normalized()   # skirts hang free of the skin: measure from the middle
+            off = (v.co-a).dot(o); D = [q[3] for q in (t.ray_cast(a, o, .40) for t in T) if q[0]]
+            if D and off > min(D)-gap: v.co += o*(max(min(D)-gap, .0015)-off); n += 1
+        P.l[i][1].normal_update()
+    print('TUCK', n, flush=True)
 def sandals(P):
     bm = P.keep(P.body(), lambda c: c.z < .52); P.cut(bm, [((0,0,.50),(0,0,1))]); P.add('skin', bm, wear=0)
     for s in (-1, 1):
@@ -395,7 +409,7 @@ def worker(P):
     face(P); hair(P); beard(P)
     for q in P.l:   # a little more head than nature gives, so a face reads from afar
         for v in q[1].verts: k = .12*smooth(1.495, 1.585, v.co.z); v.co = Vector((v.co.x*(1+k), .02+(v.co.y-.02)*(1+k), 1.50+(v.co.z-1.50)*(1+k)))
-    halo(P); robe(P, 'cloth'); himation(P, 'wool')
+    halo(P); k = len(P.l); robe(P, 'cloth'); n = len(P.l); himation(P, 'wool'); tuck(P, [i for i in range(k, n) if P.l[i][0] == 'cloth'], range(n, len(P.l)))
     bm = P.keep(P.body(), lambda c: abs(c.x) > .17 and c.z < 1.10); P.side[len(P.l)] = 'arm'; P.add('skin', bm, wear=0)
     sandals(P); leaf(P); flame(P); sifter(P); wand(P); pick(P); stake(P); P.cloth('cloth')
 

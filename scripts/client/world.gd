@@ -24,6 +24,8 @@ func _exit_tree() -> void:
 func _opts() -> void: post.visible = Settings.v.post > 0.0; _pm.set_shader_parameter("strength", Settings.v.post)
 
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
+## What I made at a workshop. See Data.GEAR.
+func has_gear(id: String) -> bool: return my_stat().size() > 1 and id in st.get("gear", {}).get(my_stat()[1], []) or id in st.get("gear", {}).get("*", [])
 func me() -> Dictionary: return ents.people.get(my_id, {})
 func my_stat() -> Array:
 	for p in st.get("players", []): if p[0] == my_id: return p
@@ -173,6 +175,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"landed": fx.burst("blast", p); for i in 6: fx.burst("land", p + Vector3(cos(i * 1.05) * 9.0, 0.2, sin(i * 1.05) * 9.0)); shake(0.6 * (1.0 - clampf(cam_pos().distance_to(p) / 150.0, 0.0, 1.0))); Sfx.play("land", p); tv.scuff(p, 24.0, 0.6)
 		"horn": Sfx.play("horn")
 		"research": Sfx.play("research")
+		"gear": Sfx.play("build", p); fx.burst("land", p)
 		"objective": Sfx.play("objective")
 		"charter": Sfx.play("objective")
 		"launch": builds.throw(Vector2(p.x, p.z)); fx.burst("land", p); Sfx.play("catapult", p)

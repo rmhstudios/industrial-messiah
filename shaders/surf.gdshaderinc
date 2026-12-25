@@ -103,6 +103,7 @@ mat3 rigged(vec2 uv, vec2 uv2, float work, float act, out vec3 from, out vec3 to
 	return mat3(1.0);
 }
 // -> how the point is turned, about `from`, which ends up at `to`.
+vec2 swell(vec2 q) { return vec2(q.x * 7.0 + TIME * 1.1, q.y * 6.0 - TIME * 0.8 + sin(q.x * 4.0 + TIME * 0.5) * 1.5); }   // the sand in the planning basin
 mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float work, float act, out vec3 from, out vec3 to) {
 	from = vec3(0.0); to = from; float since = max(gears.x - c.w, 0.0);
 	switch (anim) {
@@ -125,6 +126,15 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 		case 19: { float up = mix(c.x, c.y, ease5(0.0, c.y > 0.5 ? 0.42 : 1.1, since)); from = v; to = vec3(v.x, min(v.y + up * 2.62, 2.60 + v.y * 0.04), v.z); break; }   // a shutter: its slats go up behind the lintel
 		case 10: return track(c.x, v, uv, uv2, from, to);
 		case 9: return rigged(uv, uv2, work, act, from, to);
+		// stations. x eases to 1 while somebody works there
+		case 20: from = v; to = vec3(v.x, v.y * (1.0 - 0.93 * c.x), v.z); break;   // slats fold up under the lintel
+		case 21: return about_y(TIME * 0.15 + c.x * 5.0 + sin(TIME * 0.9) * 0.4 * c.x);
+		case 22: { vec2 u = swell(v.xz); from = v; to = v + vec3(0.0, (0.003 + 0.012 * c.x) * (1.0 - smoothstep(0.62, 0.88, length(v.xz))) * (sin(u.x) + sin(u.y)), 0.0); break; }
+		case 23: { float f = fract(TIME * 0.45); to.y = -c.x * 0.24 * (f < 0.12 ? f / 0.12 : 1.0 - smoothstep(0.30, 0.95, f)); break; }
+		case 24: return about_x(TIME * 9.0 * step(0.5, c.x));
+		case 25: {   // a windsock hangs, and stands out in a storm
+			float far = max(v.x - 0.45, 0.0), d = -0.55 * (1.0 - min(storm * 1.5, 1.0)) + sin(TIME * 0.7) * 0.10; vec3 q = v; q.y += far * d + sin(far * 3.0 - TIME * (4.0 + storm * 6.0)) * 0.05 * far; q.z += sin(far * 2.2 - TIME * 3.1) * 0.05 * far;
+			mat3 m = about_y(sin(TIME * 0.31) * 0.5 + sin(TIME * 0.83) * 0.2); from = v; to = m * q; return m; }
 	}
 	return mat3(1.0);
 }
@@ -170,6 +180,7 @@ void vertex() {
 		}
 	}
 	shift = fract(seed * vec3(1.0, 7.549, 15.698)); vec3 from, to; mat3 r = clockwork(c, VERTEX, UV, UV2, (gears.z > 9.0 ? vec3(0.0) : vec3(sin(gears.z), 0.0, cos(gears.z))) * mat3(MODEL_MATRIX), seed, work, act, from, to);
+	if (anim == 22) { vec2 u = swell(VERTEX.xz); NORMAL = normalize(NORMAL - vec3(cos(u.x) * 7.0, 0.0, cos(u.y) * 6.0) * (0.003 + 0.012 * c.x) * (1.0 - smoothstep(0.62, 0.88, length(VERTEX.xz)))); }
 	if (COLOR.a < 0.99 && !IN_SHADOW_PASS) {   // a rail or cable, alpha is ten times its radius: never thinner than a pixel, or it breaks into dashes
 		float wide = COLOR.a * 0.1, dist = length((VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz), need = 1.25 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); VERTEX += NORMAL * max(0.0, min(need, wide * 6.0) - wide);
 	}

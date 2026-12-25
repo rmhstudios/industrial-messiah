@@ -81,8 +81,8 @@ func crowd(ps: Array) -> void:
 
 ## Your sword, judged by what you see. Shows the result and returns the ids for the host.
 func cut(heavy: bool, yaw: float) -> Array:
-	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []; var techs: Array = w.st.techs
-	var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * (2.0 if techs.has("blade3") else (1.5 if techs.has("blade2") else 1.0))
+	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []
+	var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear)
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var far := d.length()
 		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
@@ -355,7 +355,7 @@ func _build(kind: String) -> Lifter: var l := Lifter.make(kind, w); add_child(l)
 func _park(e: Dictionary) -> void: e.lift.rest(); _cranes[e.lift.kind].append(e.lift); e.lift = null
 
 func _up_thopter(e: Dictionary, dt: float) -> void:
-	var g := ground(e.pos); var y := maxf(g + 0.05, e.x if e.driver else g + 0.05); var was: float = e.get("yy", y); e.yy = lerpf(was, y, 1.0 - exp(-dt * 9.0)); e.node.position = Vector3(e.pos.x, e.yy, e.pos.y); var up: bool = e.driver != 0; var high: float = e.yy - g; var mine: bool = e.id == w.player.vehicle
+	var g: float = w.fac.floor_at(e.pos, ground(e.pos)); var up: bool = e.driver != 0 or e.state == "land"; var y := maxf(g + 0.05, e.x if up else g + 0.05); var was: float = e.get("yy", y); e.yy = lerpf(was, y, 1.0 - exp(-dt * 9.0)); e.node.position = Vector3(e.pos.x, e.yy, e.pos.y); var high: float = e.yy - g; var mine: bool = e.id == w.player.vehicle
 	e.power = move_toward(e.get("power", 0.0), 1.0 if up else 0.0, dt * 0.7); var v: float = e.spd / 45.0; var bank: float = e.get("bank", 0.0) if mine else clampf(angle_difference(e.get("ly", e.yaw), e.yaw) / maxf(dt, 0.001) * 0.10 * e.spd, -0.8, 0.8); e.roll = lerpf(e.get("roll", 0.0), bank, 1.0 - exp(-dt * 3.5)); e.ly = e.yaw; e.dip = lerpf(e.get("dip", 0.0), e.get("nose", 0.0) if mine else 0.0, 1.0 - exp(-dt * 3.0))
 	e.climb = lerpf(e.get("climb", 0.0), clampf((e.yy - was) / maxf(dt, 0.001), -40.0, 40.0), 1.0 - exp(-dt * 5.0))
 	e.fold = lerpf(e.get("fold", 0.0), smoothstep(7.0, 17.0, -e.climb) * smoothstep(3.0, 9.0, high), 1.0 - exp(-dt * 5.0))   # blades fold back in a dive and open again before the ground

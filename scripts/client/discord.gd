@@ -83,7 +83,7 @@ static func doing(w: World, seen: Dictionary) -> Array:
 		var near: bool = w.ents.view.values().any(func(o): return o.kind == "enemy" and o.pos.distance_to(here) < 45.0); var left := ", %d left" % s.raid.n if s.raid.get("n", 0) else ""
 		if near or home: return ["%s %s%s" % ["Fighting" if near else "Defending home against", Data.HOUSES[s.raid.house].name, left], "battle", "turret", _many(s.raids_won, "raid") + " won" if s.raids_won else "First raid"]
 	var worm: Dictionary = {}; for o in w.ents.view.values(): if o.kind == "worm" and o.state == "circle" and o.driver == 0 and o.pos.distance_to(here) < 70.0: worm = o
-	if worm and s.techs.has("hooks") and not home: return ["Waiting to climb a sandworm %s" % at, "worm", "", ""]
+	if worm and w.has_gear("hooks") and not home: return ["Waiting to climb a sandworm %s" % at, "worm", "", ""]
 	if w.terrain.deep_at(here) >= 0: for b: Factory.B in w.fac.machines: if b.kind == "thumper" and w.builds.active.has(b.id) and b.center().distance_to(here) < 90.0: return ["Calling a worm %s" % at, "worm", "thumper", "Drumstake"]
 	if p.build != "": return ["Building %s" % at, "factory", p.build, Data.BUILDINGS[p.build].name]
 	if p.removing: return ["Dismantling %s" % at, "factory", "", ""]

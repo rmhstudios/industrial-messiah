@@ -24,11 +24,7 @@ func setup(f: Factory, terrain: Terrain) -> void:
 func _opts() -> void:
 	for k in cells: for n in cells[k].nodes: n.visibility_range_end = Settings.v.builds if String(k).get_slice(",", 2) in SMALL else 0.0
 
-func base_y(type: String, pos: Vector2i) -> float:
-	var f := fac.level_at(pos); if not is_nan(f): return f
-	var n: int = Data.BUILDINGS[type].size; var s := 0.0; var hi := -1e9; var c := 0
-	for y in n + 1: for x in n + 1: var h := t.height((pos.x + x) * 2.0, (pos.y + y) * 2.0); s += h; hi = maxf(hi, h); c += 1
-	return lerpf(s / c, hi, 0.35)
+func base_y(type: String, pos: Vector2i) -> float: return fac.base_y(type, pos)
 static func yaw(rot: int) -> float: return -PI * 0.5 - rot * PI * 0.5
 static func dirv(rot: int) -> Vector3: var d: Vector2i = Factory.DIRS[rot]; return Vector3(d.x, 0, d.y)
 
@@ -86,11 +82,13 @@ func _pace(g: Color, lag: float) -> Vector2:
 func _who(id: int) -> Factory.B: var b: Factory.B = fac.all.get(id); return b if b or not sinking.has(id) else sinking[id][0]
 func _state(id: int) -> Color:
 	var b := _who(id); if b == null: return Color(0, 0, 1, -99)
+	if b.kind == "station": return Color(b.data.get("life", 0.0), 0, 1.0 + 8.0 * roundf(clampf(1.0 - b.hp / maxf(b.maxhp, 1.0) / 0.75, 0.0, 1.0) * 15.0), -99)
 	if Factory.beltlike(b): return gear.get(id, Color(0, pack(1, 1), 4096.0 + float(b.def.speed) * 20.0, 0))
 	var harm := 8.0 * roundf(clampf(1.0 - b.hp / maxf(b.maxhp, 1.0) / 0.75, 0.0, 1.0) * 15.0); if not b.kind in WORKS: return Color(0, 0, 1.0 + harm, -99)
 	var g: Color = gear.get(id, Color(fposmod(id * 23.7, 60.0), 0, 0, 0)); g.b = (3.0 if sat < 0.35 and b.def.power < 0.0 else 2.0) + harm; return g
 func _spin(id: int, on: bool) -> void:
-	var b: Factory.B = fac.all.get(id); if b == null or not b.kind in WORKS: _act(id); return
+	var b: Factory.B = fac.all.get(id); if b == null or not b.kind in WORKS: _act(id); if b and b.kind == "station": _waking[id] = true
+	if b == null or not b.kind in WORKS: return
 	var p := _pace(_state(id), LAG); var v := 0.0; if on: v = (1.0 if b.def.power >= 0.0 else lerpf(0.12, 1.0, sat)) * (0.92 + 0.08 * fposmod(id * 0.618, 1.0))
 	gear[id] = Color(fposmod(p.y, 60.0), pack(p.x, v), 0, clock); _act(id)
 ## A belt whose goods cannot move on stops under them. It starts so that its marks fall in with its neighbours' again.
@@ -214,7 +212,7 @@ func _lamps(dt: float, cam: Vector3) -> void:
 	_look -= dt; if _look <= 0.0: _look = 0.5; _share_lamps(cam)
 	for i in lamps.size():
 		var q: Dictionary = lamps[i]; var b: Factory.B = fac.all.get(q.id); q.k = move_toward(q.k, 1.0 if b and q.get("stay", false) else 0.0, dt * 1.6); var on: float = q.k * dark; q.l.visible = on > 0.01; if b == null or not q.l.visible: continue
-		var x: Transform3D = b.data.get("xf", Transform3D.IDENTITY); var big := b.kind == "hub"; q.l.position = x.origin + x.basis.z.normalized() * (b.size + 1.2) + Vector3.UP * (5.5 if big else 2.6); q.l.omni_range = 26.0 if big else 9.0 + b.size; q.l.light_energy = on * (7.0 if big else 2.6) * (1.0 if active.has(q.id) or big else 0.55)
+		var x: Transform3D = b.data.get("xf", Transform3D.IDENTITY); var big := b.kind == "hub"; var st := b.kind == "station"; q.l.position = x.origin + x.basis.z.normalized() * ((-b.size if st else b.size) + (-1.2 if st else 1.2)) + Vector3.UP * (5.5 if big or st and b.size > 4 else 2.6); q.l.omni_range = 26.0 if big else 9.0 + b.size; q.l.light_energy = on * (7.0 if big else 5.0 if st and b.size > 4 else 2.6) * (1.0 if active.has(q.id) or big else 0.55)
 func _share_lamps(cam: Vector3) -> void:
 	var near := []
 	if dark > 0.02:
@@ -292,6 +290,12 @@ func _act(id: int) -> void:
 	var b := _who(id); if b == null or not b.data.has("vi"): return
 	var c: Dictionary = cells[b.data.vk]; if b.data.vi >= c.cap: return
 	var s := _state(id); for p in c.nodes.size(): c.nodes[p].multimesh.set_instance_custom_data(b.data.vi, s if p != c.own else _own(id))
+## Stations come to life slowly while somebody uses them, and calm down after. id -> true while that changes.
+var _waking := {}
+func _wake(dt: float) -> void:
+	for id: int in _waking.keys():
+		var b: Factory.B = fac.all.get(id); if b == null: _waking.erase(id); continue
+		var to := float(active.has(id)); b.data.life = move_toward(b.data.get("life", 0.0), to, dt / 1.4); _act(id); if b.data.life == to: _waking.erase(id)
 
 ## Tells the item view where this belt runs.
 func _place(b: Factory.B) -> void:
@@ -306,6 +310,7 @@ func update(dt: float, cam: Vector3) -> void:
 	_tick(dt); if not _look_at.is_empty() or not _fresh.is_empty(): _trims(dt)
 	if not dirty.is_empty(): flush()
 	if not young.is_empty() or not sinking.is_empty(): grow(dt)
+	if not _waking.is_empty(): _wake(dt)
 	_guns(dt, cam); _doors(dt, cam); _lamps(dt, cam); _plumes(dt, cam)
 	if belt_view.len() > 0:
 		belt_view.draw(dt, cam, Settings.v.belts, item_rids, ITEM_CAP); var h := belt_view.halts(12); for i in range(0, h.size(), 2): _halt(h[i], h[i + 1] > 0)

@@ -22,7 +22,7 @@ func go(p: String, anim := true) -> void:
 	note.text = ""; var c := UI.v(12)
 	if p == "home":
 		panel = Control.new(); panel.set_anchors_preset(Control.PRESET_FULL_RECT); panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(panel); c.anchor_left = 0.5; c.anchor_right = 0.5; c.anchor_top = 0.09; c.pivot_offset = Vector2(600, 0); c.offset_left = -600; c.offset_right = 600; panel.add_child(c)
-		var a := UI.label("INDUSTRIAL", 40, UI.STAMP, "title", 400, 24); var b := UI.label("MESSIAH", 156, UI.STAMP, "title", 400, 18); for l in [a, b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(l)
+		var a := UI.label("INDUSTRIAL", 36, UI.STAMP, "title", 400, 36); var b := UI.label("MESSIAH", 128, UI.STAMP, "title", 300, 58); for l in [a, b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(l)
 		var sq := Control.new(); sq.custom_minimum_size.y = 14; c.add_child(sq); var s := UI.label("Whoever sells all the spice is the one they were waiting for.", 18, UI.STAMP, "body", 600); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(s); var sp := Control.new(); sp.custom_minimum_size.y = 18; c.add_child(sp); var bs := UI.v(10); bs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; c.add_child(bs); var saves := Saves.list()
 		if saves.size() > 0: bs.add_child(_big("Continue", func(): _host({save = saves[0].name}), true))
 		for q in [["New expedition", "new"], ["Load", "load"], ["Join a crew", "join"], ["Settings", "settings"]]: if q[1] != "load" or saves.size() > 0: bs.add_child(_big(q[0], go.bind(q[1]), saves.is_empty() and q[1] == "new"))

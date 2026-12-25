@@ -1,5 +1,5 @@
 //! How vehicles move. Small fixed steps, so the feel does not depend on the frame rate.
-//! Crawlers have mass, limited grip and four sprung track units. Ornithopters carry their momentum through a turn.
+//! Crawlers have mass, limited grip and four sprung track units. Flyers carry their momentum through a turn.
 use crate::terrain::NativeTerrain;
 use godot::prelude::*;
 use rustc_hash::FxHashMap;
@@ -54,8 +54,8 @@ impl NativeRide {
         }
         PackedFloat32Array::from(&[self.x, self.z, self.yaw, self.vx * -self.yaw.sin() + self.vz * -self.yaw.cos()][..])
     }
-    /// An ornithopter for one frame. Returns [x, z, yaw, forward speed, height, bank, nose].
-    /// load: 0 an ornithopter, 1 the empty airlifter, 2 with a giant under it. Heavier is slower to start, to stop and to turn.
+    /// A wheel of eyes for one frame. Returns [x, z, yaw, forward speed, height, bank, nose].
+    /// load: 0 a wheel of eyes, 1 the empty airlifter, 2 with a giant under it. Heavier is slower to start, to stop and to turn.
     #[func] fn fly(&mut self, throttle: f32, slide: f32, lift: f32, yaw: f32, pitch: f32, load: f32, dt: f32) -> PackedFloat32Array {
         let k = 1.0 / (1.0 + load * 0.8); let top = 46.0 - 8.0 * load;
         let Some(l) = &self.land else { return PackedFloat32Array::new() }; let l = l.bind(); self.rest += dt.clamp(0.0, 0.1); let (mut bank, mut nose) = (0.0, 0.0);

@@ -1,6 +1,6 @@
 class_name EntView
 extends Node3D
-## Harvesters, ornithopters, worms, raiders, guards and other players. Track plays back what others move.
+## Harvesters, wheels of eyes, worms, raiders, guards and other players. Track plays back what others move.
 
 const WR := 5.34   ## how thick a worm is
 var w; var _waves: Array[Vector4] = []; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var worms := NativeWorms.new(); var stamp_t := 0.0; var corpses: Array = []; var now := 0.0; var beat := Track.Beat.new(); var fallen := {}; var _stamp := -1.0; var _parts := 0; var _seen := {}   ## beat: the server's clock. fallen: enemies you cut down before the server said so
@@ -359,10 +359,11 @@ func _up_thopter(e: Dictionary, dt: float) -> void:
 	var g: float = w.fac.floor_at(e.pos, ground(e.pos)); var up: bool = e.driver != 0 or e.state == "land"; var y := maxf(g + 0.05, e.x if up else g + 0.05); var was: float = e.get("yy", y); e.yy = lerpf(was, y, 1.0 - exp(-dt * 9.0)); e.node.position = Vector3(e.pos.x, e.yy, e.pos.y); var high: float = e.yy - g; var mine: bool = e.id == w.player.vehicle
 	e.power = move_toward(e.get("power", 0.0), 1.0 if up else 0.0, dt * 0.7); var v: float = e.spd / 45.0; var bank: float = e.get("bank", 0.0) if mine else clampf(angle_difference(e.get("ly", e.yaw), e.yaw) / maxf(dt, 0.001) * 0.10 * e.spd, -0.8, 0.8); e.roll = lerpf(e.get("roll", 0.0), bank, 1.0 - exp(-dt * 3.5)); e.ly = e.yaw; e.dip = lerpf(e.get("dip", 0.0), e.get("nose", 0.0) if mine else 0.0, 1.0 - exp(-dt * 3.0))
 	e.climb = lerpf(e.get("climb", 0.0), clampf((e.yy - was) / maxf(dt, 0.001), -40.0, 40.0), 1.0 - exp(-dt * 5.0))
-	e.fold = lerpf(e.get("fold", 0.0), smoothstep(7.0, 17.0, -e.climb) * smoothstep(3.0, 9.0, high), 1.0 - exp(-dt * 5.0))   # blades fold back in a dive and open again before the ground
+	e.fold = lerpf(e.get("fold", 0.0), smoothstep(7.0, 17.0, -e.climb) * smoothstep(3.0, 9.0, high), 1.0 - exp(-dt * 5.0))   # wings fold back in a dive and open again before the ground
 	e.gear = move_toward(e.get("gear", 0.0), 1.0 if up and high > 3.5 else 0.0, dt * 1.1)
-	e.node.basis = Basis.from_euler(Vector3(-v * 0.16 - e.dip + clampf(e.climb * 0.022, -0.45, 0.25), e.yaw, e.roll)); e.beat = fmod(e.get("beat", 0.0) + dt * lerpf(46.0, 58.0, clampf(v, 0.0, 1.0)) * e.power, TAU)
-	Flyer.pose(e.node, e.power, e.beat, e.fold, e.gear)
+	e.node.basis = Basis.from_euler(Vector3(-v * 0.16 - e.dip + clampf(e.climb * 0.022, -0.45, 0.25), e.yaw, e.roll)); var pull := clampf(1.0 - 0.45 * clampf(v, 0.0, 1.0) + e.climb * 0.03, 0.35, 1.0)   # it glides when it is fast, and works to climb
+	e.beat = fmod(e.get("beat", 0.0) + dt * lerpf(1.5, 4.2 + 3.2 * pull, e.power), TAU); e.turn = e.get("turn", float(e.id % 7)) + dt * (0.6 + e.power * (0.7 + 1.3 * clampf(v, 0.0, 1.0)))
+	Flyer.pose(e.node, e.power * pull, e.beat, e.fold, e.gear, e.turn)
 	e.dust.emitting = up and high < 14.0 and e.power > 0.5 and not w.terrain.is_rock(e.pos.x, e.pos.y); e.dust.position = Vector3(e.pos.x, g + 0.2, e.pos.y)
 
 const SLAM := 4.25   ## seconds into the leap when the head comes down, the same as in worm.rs

@@ -57,7 +57,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | `worm`, `worm_pen`, `old` | serpent, serpent pit, the old serpent |
 | `thumper`, `drum` | ram's horn |
 | `hooks` | shepherd's crook |
-| `thopter` | wheel of eyes (model `ophan`) |
+| `thopter` | wheel of eyes |
 | `carryall`, `airlifter`, `lifter` | seraph |
 | `orbital`, `seller` | Tower of Babel |
 | `shield` | halo |

@@ -1,8 +1,8 @@
 extends Node
-## Models under the game's own light, side by side: tools/look.sh OUT.png name[:yaw[:pitch[:zoom[:pose]]]] ...  pose of an ornithopter: fly, turn (a stroke later), dive. Of a flying crane: hold, open, tuck, wide
+## Models under the game's own light, side by side: tools/look.sh OUT.png name[:yaw[:pitch[:zoom[:pose]]]] ...  pose of the wheel of eyes: fly, turn (a stroke later), dive. Of a flying crane: hold, open, tuck, wide
 ## @slot shows a material on a wall, a ball and a drum instead. cliff and sand, which only the ground wears, count as slots here.
 static func _pose(m: Node3D, q: PackedStringArray) -> void:
-	if q[0] == "thopter": Flyer.pose(m, 1.0, {fly = 0.6, turn = 3.4, dive = 1.0}[q[4]], float(q[4] == "dive"), 1.0); return
+	if q[0] == "thopter": Flyer.pose(m, 1.0, {fly = 0.6, turn = 3.4, dive = 1.0}[q[4]], float(q[4] == "dive"), 1.0, 1.0); return
 	var t: Array = {hold = [1.0, 1.0, 1.0, 0.0], open = [1.0, 0.0, 0.5, 0.0], tuck = [0.0, 0.0, 0.0, -0.3], wide = [1.0, 1.0, 1.0, 0.0]}[q[4]]; Lifter.pose(m, Lifter.hold(24.0, 14.5, 9.0, -13.0, 17.0, [Vector3(9.0, 12.5, 1.4), Vector3(9.0, 12.5, 13.6)]) if q[4] == "wide" else Lifter.HOLD.leviathan if q[0] == "airlifter" else Lifter.HOLD.harvester, t[0], t[1], t[2], t[3], 0.4)
 static func swatch(n: String) -> Node3D:
 	var r := Node3D.new(); var s: ShaderMaterial = Mats.slot({cliff = "rock", sand = "spice", noise = "white", metal = "hull", rust = "steel", hide = "worm"}.get(n, n)); s = s.duplicate(); s.set_shader_parameter("settle", 0.0)

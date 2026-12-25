@@ -10,7 +10,7 @@ const CABS := {
 	harvester = {at = Vector3(0, 3.77, -2.5), eye = Vector3(0, 1.18, 0), cut = [Vector3(-1.6, 3.7, -3.9), Vector3(1.6, 5.75, -0.9)], wheel = Vector3.BACK, follow = Vector2(0.9, 0.85), dust = 1.6, lamp = [Vector3(0.1, 1.42, -0.1), 2.6, 0.55], peer = 0.05, top = 9.5},
 	behemoth = {at = Vector3(0, 5.9, -28.9), eye = Vector3(0, 1.62, 0), cut = [Vector3(-2.5, 5.75, -31.5), Vector3(2.5, 8.3, -26.0)], wheel = Vector3(0, 0.471, 0.882), follow = Vector2(0.9, 0.9), dust = 2.4, lamp = [Vector3(0.3, 1.95, 0.3), 4.5, 1.3], peer = 0.12, top = 3.6},
 	leviathan = {at = Vector3(0, 9.3, -11.3), eye = Vector3(0, 1.62, 0), cut = [Vector3(-4.8, 8.95, -13.25), Vector3(4.8, 13.2, -3.0)], wheel = Vector3(0, 0.908, 0.419), follow = Vector2(0.9, 0.9), dust = 2.4, lamp = [Vector3(0.6, 2.1, 0.4), 6.0, 1.5], peer = 0.12, top = 5.0},
-	thopter = {at = Vector3.ZERO, eye = Vector3(0, 2.20, -2.34), cut = [Vector3(-1.05, 1.2, -5.02), Vector3(1.05, 3.05, -1.62)], wheel = Vector3.BACK, follow = Vector2(0.35, 0.55), dust = 3.0, lamp = [Vector3(0, 2.05, -2.75), 1.6, 0.16], peer = 0.10, top = 46.0},
+	thopter = {at = Vector3(0, 1.3, 2.14), eye = Vector3(0, 2.20, -2.34), cut = [Vector3(-2.0, 1.6, -3.4), Vector3(2.0, 5.4, 2.4)], wheel = Vector3.BACK, follow = Vector2(0.35, 0.55), dust = 3.0, lamp = [Vector3(0, 2.05, -2.75), 1.6, 0.16], peer = 0.10, top = 46.0},
 	airlifter = {at = Vector3(0, -5, 0), eye = Vector3(0, 4.70, -25.0), cut = [Vector3(-4.2, -3.6, -25.75), Vector3(4.2, 2.7, -17.55)], wheel = Vector3(0, 0.431, 0.902), follow = Vector2(0.35, 0.55), dust = 7.0, lamp = [Vector3(0, 4.9, -24.7), 3.2, 0.4], peer = 0.34, top = 38.0}}
 ## What the gloves hold: [part, where on it, direction of the bar, direction of the wrist]. A second place is for the lever that does something.
 const HANDS := {
@@ -67,16 +67,13 @@ func _enter(e: Dictionary) -> void:
 	kind = which(e); on = true; _id = e.id; _new = true; _shut = 1.0; _cab = _cabs[kind]; _cab.visible = true; _x = {}; _goal = {}; _part = {}; _reach = 0.0; _dug = p.dig; _bob = Vector2.ZERO; _bobv = Vector2.ZERO
 	for m in _cab.get_children(): _part[String(m.name)] = m; if not m.has_meta("rest"): m.set_meta("rest", m.transform)
 	_body = (e.node.body if e.node is Lifter else e.node).get_node("body"); for i in _cuts[kind].size(): _body.set_surface_override_material(i, _cuts[kind][i])
-	if e.kind == "thopter": _legs(e.node, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)   # folded, they would reach into your lap
 	var l: Array = CABS[kind].lamp; _lamp.position = l[0]; _lamp.omni_range = l[1]; _lamp.visible = true; _clouds(CABS[kind].dust); for h in _hands.values(): h.visible = true
 	if _part.has("paper"): Mats.slot("paper").set_shader_parameter("half_w", _part.paper.get_aabb().size.x * 0.5)
 func _leave() -> void:
 	if not on: return
 	on = false; _shut = 1.0; _cab.visible = false; _lamp.visible = false; _clouds(0.4); if is_instance_valid(_body): for i in _body.get_surface_override_material_count(): _body.set_surface_override_material(i, null)
 	for h in _hands.values(): h.visible = false
-	if is_instance_valid(_body): _legs(_body.get_parent(), GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	p._in = float(p.vehicle == 0 and p.first_person); p._eye = Vector3.UP * 1.55
-func _legs(n: Node, how: int) -> void: for k in ["thighAL", "thighAR", "shinAL", "shinAR"]: if n.has_node(k): n.get_node(k).cast_shadow = how
 func _clouds(near: float) -> void: for k in ["soft", "thin", "smoke", "spice"]: w.fx._dust[k].set_shader_parameter("near", near)
 
 ## What the glasses should show and where the levers should stand.

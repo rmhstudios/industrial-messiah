@@ -258,6 +258,22 @@ def _ophan(M, part):   # whole, or one ring at a time, so that they can turn aga
         for th, z, span, ln, y, sw in ((56,2.1,9.6,6.6,-.75,.12),(10,.4,12.0,7.8,-.35,.20),(-44,-1.6,9.2,6.4,.0,.05)): pinion(M, Vector((s*math.sqrt(max(0, 3.95**2-z*z))*.90, y, z)), s, th, span, ln, sw)
 for _n, _p in (('ophan', ''), ('ophan_a', 'a'), ('ophan_b', 'b'), ('ophan_w', 'w')): REG[_n] = lambda M, p=_p: _ophan(M, p)
 
+@model
+def thopter(M):
+    # the wheel of eyes that somebody flies: a great eye you sit inside, wheels within wheels around it, six wings. y is ahead
+    M.flies = True; M.fine = 4.; C = Vector((0,.9,3.5)); w, l = 1.42, 2.15; M.ball('feather', C, 1., (w,l,w), 40)
+    at = lambda r0, r1, lift: [(max(.004, r0+(r1-r0)*i/8), l*math.sqrt(max(0, 1-((r0+(r1-r0)*i/8)/w)**2))+lift) for i in range(8, -1, -1)]; face = (-90,0,0)
+    M.lathe('gild', C, at(1.02,1.16,.035), 44, rot=face); M.lathe('eye', C, at(0,1.04,.02), 44, rot=face); M.lathe('dark', C, at(0,.47,.035), 32, rot=face); M.ball('feather', C+Vector((.27,l*.955,.34)), .13, (1,.35,1), 12)
+    for i in range(16): a = i*tau/16; M.tube('gild', [C+Vector((cos(a)*r, l*math.sqrt(1-(r/w)**2)+.035, sin(a)*r)) for r in (.52,.70,.88,1.03)], .018, 5)   # the iris is the glass you look through
+    for k in range(3):   # the back of the head wears feathers
+        n = 16; y = -.15-.62*k; r = w*math.sqrt(1-(y/l)**2); bm = bmesh.new()
+        for i in range(n): a = (i+.5*(k % 2))*tau/n; o = Vector((cos(a),0,sin(a))); plume(bm, C+o*r*.98+Vector((0,y,0)), (Vector((0,-1,0))-o*(.10+.24*k)).normalized(), Vector((-sin(a),0,cos(a))), 1.25, r*3.2/n, .04)
+        tidy(bm); put(M, ('peach','feather','lilac')[k], bm)
+    H = Vector((0,0,C.z))   # the hinge of the wheels, where the pilot's head is
+    for k, (m, r, d, eyes) in enumerate((('gild',3.02,.66,12),('peach',2.40,.50,10),('lilac',1.90,.36,8))): M.part('ring%d' % k, H); wheel_(M, m, H, (0,1,0), r, d, eyes, 'peach' if m == 'gild' else 'gild')
+    for s, q in ((-1,'L'),(1,'R')):
+        for k, (th, z, span, ln, y, sw) in enumerate(((58,1.35,6.8,3.9,-.50,.12),(14,.30,8.6,4.5,-.22,.20),(-36,-1.05,6.4,3.5,.05,.05))): r = H+Vector((s*math.sqrt(3.0**2-z*z)*.93, y, z)); M.part('wing%d%s' % (k, q), r); pinion(M, r, s, th, span, ln, sw)
+
 # ---- the cherubim that carry: the parts and joints Lifter.KIT asks for, wearing feathers and wheels
 def wheel_(M, m, c, n, r, w, eyes=0, lid='peach', fat=.62, a0=0.):
     """A ring around the axis n with eyes on its outer side, r to the middle of the band, w wide."""

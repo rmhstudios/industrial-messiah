@@ -2,9 +2,20 @@ class_name Stage
 extends RefCounted
 ## Builds showcase situations directly in the simulation. Used by screenshots, the trailer and benchmarks.
 
+## Both giants and an old worm go through everything they can be, for tests/net.sh.
+static func parade(at: Node, s: Sim) -> void:
+	var l := []; for k in Data.GIANTS: var e := s.spawn("harvester", Data.erg_center(0) + Vector2(60.0 * l.size(), 0), k); e.maxhp = 1e9; e.hp = 1e9; l.append(e)
+	var o := s.spawn("worm", Data.erg_center(0) + Vector2(0, 200), "old"); o.maxhp = 1e9; o.hp = 1e9; l.append(o); var n := [0]; var t := Timer.new(); t.wait_time = 0.4; at.add_child(t); t.start()
+	t.timeout.connect(func():
+		n[0] += 1
+		for e: Sim.Ent in l:
+			if not s.ents.has(e.id): s.ents[e.id] = e
+			var w: Array = ["approach", "emerge", "circle", "leave"] if e.kind == "worm" else ["idle", "seek", "go", "dig", "home", "unload"]; e.state = w[n[0] % w.size()]; if e.kind == "worm": e.t = 0.0; continue
+			var k: int = n[0] % 4; e.lift = 0.6 if k == 1 else 0.0; e.from = e.pos; e.to = e.pos; e.span = 20.0; e.call = 9.0 if k == 2 else 0.0; e.queue = 5.0 if k == 3 else 0.0; e.dig = k == 0; e.auto = n[0] % 3 == 0; e.hopper = n[0] * 10.0; e.quiet = 1e9)
 static func rich(s: Sim, level := 9, hub := true) -> void:
 	if hub and s.fac.home() == null: s.old_hub()
 	for t in Data.TECHS: s.techs[t] = true
+	s.gear["*"] = Data.GEAR.keys()
 	for k in Data.ITEMS: s.storage[k] = 900 + (hash(k) % 500)
 	s.credits = 4.2e6; s.level = level; s.objective = Data.OBJECTIVES.size() - 1; s._cap = 6000
 	for i in s.claims.size(): s.claims[i] = true
@@ -17,6 +28,15 @@ static func home(s: Sim, rooms := 5) -> void:
 		for q in Factory.kit(at, [1, 2, 2, 0, 0][i]): if s.fac.can_place(q[0], q[1], q[2]) == "": s.fac.add(q[0], q[1], q[2])
 	for q in [["bed", 3, -2], ["rack", 5, 1], ["rack", 4, 1], ["rack", 3, 4]]: put(s, q[0], Vector2i(q[1], q[2]))
 	if rooms: put(s, "windtrap", Vector2i(-7, -5)); put(s, "turbine", Vector2i(-16, -9)); put(s, "turret", Vector2i(-7, 7))
+	s._count_buildings()
+## The four stations round the shack, the garage and the airfield with their free ground, and somebody working at each.
+static func stations(s: Sim, busy := true) -> void:
+	home(s, 5)
+	for q in [["study", Vector2i(-4, 7), 1, 0], ["workshop", Vector2i(-8, 8), 1, 0], ["garage", Vector2i(14, -9), 1, 28], ["airfield", Vector2i(-19, 8), 1, 0]]:
+		var n: int = Data.BUILDINGS[q[0]].size
+		for i in 1200:
+			var t: Vector2i = q[1] + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 0.8); if s.fac.can_place(q[0], t, q[2]) != "" or q[3] and not s._lane((Vector2(t) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[q[2]]), q[3]): continue
+			var b := s.fac.add(q[0], t, q[2]); b.timer = 1e9 if busy else 0.0; break
 	s._count_buildings()
 static func belt(s: Sim, type: String, a: Vector2i, b: Vector2i) -> void:
 	var d := Vector2i(signi(b.x - a.x), signi(b.y - a.y)); var r := Factory.DIRS.find(d)
@@ -50,6 +70,13 @@ static func base(s: Sim) -> void:
 	belt(s, "belt2", Vector2i(-4, 43), Vector2i(-4, 4))
 	for i in 8: put(s, "wall", Vector2i(44, -8 + i * 2)); put(s, "turret", Vector2i(42, -7 + i * 2))
 	put(s, "harpoon", Vector2i(38, 14)); put(s, "worm_pen", Vector2i(-24, 74)); s._count_buildings()
+## One of every machine, facing the same way, on the plain south of the hub.
+static func works(s: Sim) -> void:
+	var x := -26; for k in ["smelter", "assembler", "refinery", "generator", "reactor", "seller", "silo"]: s.fac.add(k, Vector2i(x, 24), 1); x += int(Data.BUILDINGS[k].size) + 3
+	x = -24; for k in ["miner", "derrick", "sandpump", "windtrap", "turbine", "solar", "catapult", "harpoon", "repair", "turret", "thumper", "splitter"]: s.fac.add(k, Vector2i(x, 32), 1); x += int(Data.BUILDINGS[k].size) + 2
+	for i in 3: var p := s.fac.add("port", Vector2i(-24, 37 + i * 2), 0); p.filter = ["plate", "raw_spice", "circuit"][i]; belt(s, "belt%d" % (i + 1), Vector2i(-23, 37 + i * 2), Vector2i(20 - i * 2, 37 + i * 2)); belt(s, "belt%d" % (i + 1), Vector2i(21 - i * 2, 37 + i * 2), Vector2i(21 - i * 2, 45))
+	for q in Factory.kit(Vector2i(30, 36), 0): s.fac.add(q[0], q[1], q[2])
+	s._count_buildings()
 static func harvesters(s: Sim, n: int, erg := 0) -> void:
 	var c := Data.erg_center(erg)
 	for i in n: var e := s.spawn("harvester", c + Vector2.from_angle(i * 1.9) * (14.0 + i * 11.0)); e.maxhp = 600; e.hp = 600; e.auto = true; e.state = "seek"; e.yaw = i * 1.3

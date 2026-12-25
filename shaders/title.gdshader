@@ -1,20 +1,13 @@
 shader_type canvas_item;
-// Title backdrop: an eclipse in haze over slow moving dune ridges. One full screen quad.
-uniform sampler2D noise_t : repeat_enable, filter_linear_mipmap;
-// Dunes have long windward faces and short sharp crests, so each octave is a skewed ridge.
-float crest(float x) { float f = fract(x); return f < 0.68 ? smoothstep(0.0, 0.68, f) : 1.0 - smoothstep(0.68, 1.12, f) * 1.0; }
-float ridge(float x, float s, float o) { return crest(x * s + o + 0.13 * sin(x * s * 3.1 + o * 9.0)) * 0.6 + crest(x * s * 2.37 + o * 4.7) * 0.28 + sin(x * s * 1.3 + o * 7.0) * 0.12; }
+// The seat under the old tree, drawn by the game itself (tools/trailer/shots.gd, eden_throne). It drifts a little and petals fall.
+uniform float gone = 0.0;   // the living garden behind it is ready
+uniform sampler2D art : source_color, filter_linear; uniform sampler2D noise_t : repeat_enable, filter_linear_mipmap;
+vec4 petals(vec2 p, float px, float s, float speed, float seed) {
+	p *= s; p.y -= TIME * speed; p.x += TIME * speed * 0.45 + sin(p.y * 0.7 + seed) * 0.35; vec2 id = floor(p), f = fract(p) - 0.5; float r = fract(sin(dot(id + seed, vec2(12.99, 78.23))) * 43758.5); if (r > 0.20) { return vec4(0.0); }
+	float a = r * 90.0 + TIME * (0.6 + r * 3.0); f += (vec2(fract(r * 57.0), fract(r * 131.0)) - 0.5) * 0.5; f = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * f; f.y *= 1.7 + sin(TIME * 1.7 + r * 60.0) * 0.6; float d = length(f) + f.x * 0.25; float w = s * 1.5 * px;
+	return vec4(mix(vec3(0.62, 0.30, 0.46), mix(vec3(1.0, 0.60, 0.73), vec3(1.0, 0.82, 0.88), fract(r * 311.0)), smoothstep(0.085 + w, 0.085, d)), smoothstep(0.098 + w, 0.098, d));
+}
 void fragment() {
-	vec2 a = vec2(SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, 1.0); vec2 p = (UV - vec2(0.5, 0.0)) * a; float t = TIME * 0.0035;
-	vec3 c = mix(vec3(0.36, 0.30, 0.265), vec3(0.84, 0.65, 0.45), smoothstep(0.0, 0.72, UV.y));
-	vec2 s = p - vec2(0.0, 0.33); float r = length(s); c += vec3(0.42, 0.30, 0.18) * exp(-r * 4.2);
-	c = mix(c, vec3(0.98, 0.90, 0.76), smoothstep(0.202, 0.199, r) * 0.55); c = mix(c, vec3(0.13, 0.09, 0.065), smoothstep(0.1845, 0.182, length(s - vec2(0.012, -0.006))) * 0.30);
-	for (int i = 0; i < 6; i++) {
-		float k = float(i) / 5.0; float sc = mix(1.9, 0.62, k); float o = 0.31 + k * 2.9 + t * (0.4 + k * 2.4); float h = 0.635 + k * 0.215 - (ridge(p.x, sc, o) - 0.4) * (0.045 + 0.10 * k); float e = UV.y - h;
-		vec3 far = vec3(0.77, 0.57, 0.38); vec3 near = vec3(0.105, 0.066, 0.042); vec3 d = mix(far, near, pow(k, 0.62));
-		float rip = texture(noise_t, vec2(p.x * 0.5 + t * k, e * 5.0 + k)).r - 0.5; d *= 1.0 + rip * 0.13 * smoothstep(0.0, 0.05, e);
-		d = mix(d, vec3(0.90, 0.68, 0.45), exp(-max(e, 0.0) * 22.0) * 0.30 * (1.0 - k * 0.55)); d *= 1.0 - smoothstep(0.0, 0.30, e) * 0.35;
-		c = mix(c, d, smoothstep(0.0, 0.0020, e));
-	}
-	c *= 1.0 - dot(UV - 0.5, UV - 0.5) * 0.7; c += (fract(sin(dot(FRAGCOORD.xy + fract(TIME) * 37.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.02; COLOR = vec4(c, 1.0);
+	float asp = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, has = 16.0 / 9.0; vec2 u = UV - 0.5; if (asp > has) { u.y *= has / asp; } else { u.x *= asp / has; } u = u * (0.955 + 0.012 * sin(TIME * 0.09)) + 0.5 + vec2(sin(TIME * 0.07), cos(TIME * 0.05)) * 0.010;
+	vec3 c = texture(art, vec2(1.0 - u.x, u.y)).rgb; vec2 p = (UV - 0.5) * vec2(asp, 1.0); vec4 a = petals(p, SCREEN_PIXEL_SIZE.y, 5.0, 0.22, 3.0); c = mix(c, a.rgb, a.a); a = petals(p + 0.3, SCREEN_PIXEL_SIZE.y, 8.0, 0.30, 9.0); c = mix(c, a.rgb, a.a * 0.9); COLOR = vec4(c, 1.0 - gone);
 }

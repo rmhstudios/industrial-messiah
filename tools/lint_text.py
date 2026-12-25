@@ -2,7 +2,7 @@
 import re, sys, os, glob
 os.chdir(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 # The only places where a small capital label is right: it names a group in a list, or a number that means nothing alone.
-HEADINGS = {'"Spice taken"', '"Standing"', '"On your network"', 'Data.PROPHECIES[lv].title'}
+HEADINGS = {'"Manna taken"', '"Standing"', '"On your network"', 'Data.PROPHECIES[lv].title'}
 FILLER = re.compile(r'^(this|toggles?|enables?|disables?|controls?|adjusts?|sets?|changes?|allows?|lets you|used (to|for|by)|click|press here|here you|a list of|shows?|displays?|choose|select|manage|view your)\b', re.I)
 UNITS = {'metre', 'meter', 'second', 'percent', 'fps', 'pixel', 'degree', 'minute'}
 STOP = set('a an the of for to in on at by and or with your you it its is are be from all every more new'.split())

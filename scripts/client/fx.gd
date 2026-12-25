@@ -7,11 +7,11 @@ var w; var _dust := {}; var _pool := {}; var quad := QuadMesh.new(); var beams: 
 func _ready() -> void:
 	_pools()
 	quad.size = Vector2(1, 1)
-	for k in [["soft", 0.62, Color(1, 1, 1)], ["thin", 0.30, Color(1, 1, 1)], ["smoke", 0.55, Color(0.33, 0.30, 0.28)], ["spice", 0.6, Color(1.0, 0.52, 0.25)], ["fire", 1.0, Color(0.10, 0.085, 0.075)]]:
+	for k in [["soft", 0.50, Color(0.93, 0.76, 0.70)], ["thin", 0.30, Color(0.96, 0.86, 0.78)], ["smoke", 0.55, Color(0.33, 0.30, 0.28)], ["spice", 0.6, Color(1.0, 0.52, 0.25)], ["fire", 1.0, Color(0.10, 0.085, 0.075)], ["ink", 0.95, Color(0.045, 0.004, 0.016)], ["soil", 0.95, Color(0.60, 0.40, 0.36)], ["clod", 1.6, Color(0.30, 0.17, 0.19)]]:
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/dust.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); m.set_shader_parameter("density", k[1]); m.set_shader_parameter("tint", k[2]); _dust[k[0]] = m
-	_dust.fire.set_shader_parameter("glow", 11.0)
-	var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; s.vertex_color_use_as_albedo = true; s.albedo_color = Color(6, 2.6, 0.8); s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; s.billboard_keep_scale = true; _dust.spark = s
-	Settings.changed.connect(func(): for k in ["soft", "thin", "smoke", "spice", "fire"]: _dust[k].set_shader_parameter("soft", Settings.v.soft)); Settings.changed.connect(_emitters); _emitters(); Settings.changed.emit()
+	_dust.fire.set_shader_parameter("glow", 11.0); var pm := ShaderMaterial.new(); pm.shader = load("res://shaders/petal.gdshader"); _dust.petal = pm
+	var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; s.vertex_color_use_as_albedo = true; s.albedo_color = Color(6, 2.6, 0.8); var dg := Gradient.new(); dg.set_color(0, Color.WHITE); dg.set_color(1, Color(1, 1, 1, 0)); dg.set_offset(0, 0.35); dg.set_offset(1, 0.95); var dt := GradientTexture2D.new(); dt.gradient = dg; dt.width = 32; dt.height = 32; dt.fill = GradientTexture2D.FILL_RADIAL; dt.fill_from = Vector2(0.5, 0.5); dt.fill_to = Vector2(1.0, 0.5); s.albedo_texture = dt; s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; s.billboard_keep_scale = true; _dust.spark = s
+	Settings.changed.connect(func(): for k in ["soft", "thin", "smoke", "spice", "fire", "soil", "clod"]: _dust[k].set_shader_parameter("soft", Settings.v.soft)); Settings.changed.connect(_emitters); _emitters(); Settings.changed.emit()
 
 ## life s, size m, vel m/s range, up bias, spread deg, box emission half extents, gravity
 func proc(life: float, size: float, vel: Vector2, dir: Vector3, spread: float, box: Vector3, grav: Vector3, grow := 2.4, alpha := 1.0) -> ParticleProcessMaterial:
@@ -23,11 +23,12 @@ func emitter(mat: String, amount: int, p: ParticleProcessMaterial, life: float) 
 	var e := GPUParticles3D.new(); e.amount = maxi(1, int(amount * maxf(0.05, Settings.v.particles))); e.lifetime = life; e.process_material = p; e.draw_pass_1 = quad; e.material_override = _dust[mat]; e.visibility_aabb = AABB(Vector3(-25, -10, -25), Vector3(50, 40, 50)); e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; e.fixed_fps = 0; e.interpolate = false; return e
 
 const BURSTS := {
+	ink = ["ink", 22, 0.7, 0.16, Vector2(1.5, 6.5), Vector3.UP, 75.0, Vector3(0.12, 0.2, 0.12), Vector3(0.0, -4.5, 0.0), 2.6],
 	puff = ["thin", 5, 0.9, 0.22, Vector2(0.3, 0.9), Vector3.UP, 70.0, Vector3(0.1, 0.02, 0.1), Vector3(0.3, -0.2, 0.1), 2.2], step = ["thin", 7, 1.1, 0.30, Vector2(0.5, 1.4), Vector3.UP, 60.0, Vector3(0.12, 0.02, 0.12), Vector3(0.4, -0.3, 0.2), 2.4], land = ["soft", 26, 1.8, 0.7, Vector2(1.5, 4.0), Vector3(0, 0.25, 0), 85.0, Vector3(0.3, 0.05, 0.3), Vector3(0.4, -0.3, 0.2), 2.6],
-	fire = ["fire", 44, 2.4, 1.3, Vector2(2.5, 9), Vector3.UP, 68.0, Vector3(0.7, 0.4, 0.7), Vector3(0.4, 2.2, 0.2), 2.8], blast = ["soft", 60, 3.2, 1.8, Vector2(3, 10), Vector3.UP, 75.0, Vector3(0.8, 0.2, 0.8), Vector3(0.6, -1.0, 0.3), 2.8], worm = ["soft", 300, 6.0, 9.0, Vector2(5, 22), Vector3.UP, 58.0, Vector3(6, 0.5, 6), Vector3(0.8, -4.0, 0.5), 2.6], smoke = ["smoke", 30, 2.6, 1.0, Vector2(1, 4), Vector3.UP, 60.0, Vector3(0.5, 0.3, 0.5), Vector3(0.4, 0.8, 0.2), 2.8], spice = ["spice", 14, 1.2, 0.3, Vector2(0.5, 1.8), Vector3.UP, 60.0, Vector3(0.15, 0.02, 0.15), Vector3(0.3, -0.6, 0.2), 2.4]}
+	fire = ["fire", 44, 2.4, 1.3, Vector2(2.5, 9), Vector3.UP, 68.0, Vector3(0.7, 0.4, 0.7), Vector3(0.4, 2.2, 0.2), 2.8], blast = ["soft", 60, 3.2, 1.8, Vector2(3, 10), Vector3.UP, 75.0, Vector3(0.8, 0.2, 0.8), Vector3(0.6, -1.0, 0.3), 2.8], worm = ["soil", 90, 2.6, 4.2, Vector2(3, 13), Vector3.UP, 78.0, Vector3(6, 0.4, 6), Vector3(0.6, -7.0, 0.4), 2.0], clod = ["clod", 80, 2.4, 1.9, Vector2(8, 24), Vector3.UP, 38.0, Vector3(5, 0.4, 5), Vector3(0, -19.0, 0), 1.0], bloom = ["petal", 420, 5.5, 1.35, Vector2(6, 26), Vector3.UP, 52.0, Vector3(6, 0.5, 6), Vector3(0.8, -8.0, 0.5), 1.0], petals = ["petal", 60, 3.6, 0.34, Vector2(1.5, 6.0), Vector3.UP, 70.0, Vector3(0.7, 0.6, 0.7), Vector3(0.5, -2.6, 0.3), 1.0], smoke = ["smoke", 30, 2.6, 1.0, Vector2(1, 4), Vector3.UP, 60.0, Vector3(0.5, 0.3, 0.5), Vector3(0.4, 0.8, 0.2), 2.8], spice = ["spice", 14, 1.2, 0.3, Vector2(0.5, 1.8), Vector3.UP, 60.0, Vector3(0.15, 0.02, 0.15), Vector3(0.3, -0.6, 0.2), 2.4]}
 func burst(kind: String, at: Vector3) -> void:
 	if Settings.v.particles < 0.05 or (w and w.cam_pos().distance_to(at) > 420.0): return
-	_fire(kind, at)
+	_fire(kind, at); for k in {worm = ["clod", "bloom"], blast = ["petals"]}.get(kind, []): _fire(k, at)   # earth, clods and flowers, each falling in its own time
 func sparks(at: Vector3, n := 14) -> void:
 	if Settings.v.particles >= 0.05: _pool.spark[0].amount_ratio = minf(1.0, n / 30.0); _fire("spark", at); flash(at, Color(1, 0.6, 0.25), 2.0, 5.0, 0.12)
 ## The emitter that has been idle longest.
@@ -41,7 +42,7 @@ func _emitters() -> void:
 	_pool = {spark = []}; var sp := proc(0.35, 0.035, Vector2(3, 8), Vector3.UP, 80.0, Vector3.ONE * 0.05, Vector3(0, -12, 0), 1.0); for i in 10: _pool.spark.append(_shot(emitter("spark", 30, sp, 0.35), 1.0))
 	for kind in BURSTS:
 		var b: Array = BURSTS[kind]; var p := proc(b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9]); _pool[kind] = []
-		for i in ({puff = 24, step = 24, fire = 16}.get(kind, 8)): var e := _shot(emitter(b[0], b[1], p, b[2]), 0.92 if kind != "worm" else 0.7); _pool[kind].append(e); if kind == "worm": e.visibility_aabb = AABB(Vector3(-80, -20, -80), Vector3(160, 140, 160))
+		for i in ({puff = 24, step = 24, fire = 16}.get(kind, 8)): var e := _shot(emitter(b[0], b[1], p, b[2]), 0.92 if not kind in ["worm", "clod", "bloom"] else 0.8); _pool[kind].append(e); if kind in ["worm", "clod", "bloom"]: e.visibility_aabb = AABB(Vector3(-80, -20, -80), Vector3(160, 140, 160))
 func _shot(e: GPUParticles3D, x: float) -> GPUParticles3D: e.emitting = false; e.one_shot = true; e.explosiveness = x; add_child(e); return e
 ## Lights and beams are made once and lent out: creating them in the middle of a fight costs frames.
 func flash(at: Vector3, c: Color, energy: float, r: float, t: float) -> void:

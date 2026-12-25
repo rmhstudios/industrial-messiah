@@ -2,9 +2,17 @@
 
 Forward+ on Vulkan (Metal on Mac). `SkyView` sets light and haze, all other code reads it.
 
-## Sand
+## The painter
 
-`shaders/sand.gdshader`. Three scales of wind ripple that fade with distance, spice tint and depletion from a 256 x 256 map, glints toward the sun, soft streaks. Footprints, tracks and craters come from `NativeSand`: a wrapping height window around the camera. Red is depth, green is loose sand that catches light. Prints fill in with wind, faster in storms.
+`shaders/post.gdshader`, a full-screen pass after everything else: strokes along the shapes, thin plum lines from depth and normals, softened colour, paper. *Painting* in the settings scales it. Whatever hides behind a stroke need not be drawn finely.
+
+## Ground
+
+`shaders/sand.gdshader`. Meadow colours, manna tint and depletion from a 256 x 256 map. Footprints, tracks and craters come from `NativeSand`: a wrapping height window around the camera. Red is depth, green is loose ground that catches light. Prints fill in with wind, faster in storms.
+
+## Plants, leaves, water
+
+See "Garden" in `docs/ART_GUIDE.md`. All movement is in the vertex shaders. The processor only moves loose leaves.
 
 ## Surfaces
 
@@ -39,7 +47,7 @@ Albedo cancels out, so no G-buffer is needed. The fog share of the colour is lef
 
 Passes: `raygen` traces and packs depth and normal into one guide texture that all later passes read, `temporal` reprojects and clamps history, `blur` is a 3 to 4 step wavelet filter with 12 taps in a diamond, `composite` applies. Shadow rays stop at the first hit and run no hit shader. It runs at internal resolution, before FSR, so upscaling makes it cheaper.
 
-`RayTracing` mirrors the scene. Terrain, buildings and rocks are kept in cells of 64 m. Only cells that changed are listed again. Vehicles, worms and people (as simple boxes) are listed every frame. Meshes share one vertex and one index buffer.
+`RayTracing` mirrors the scene. Terrain, buildings and rocks are kept in cells of 64 m. Only cells that changed are listed again. Vehicles, serpents and people are listed every frame. People are simple boxes in a layer of their own that only shadow rays look at, from 70 cm on: the drawn body is inside its boxes. Meshes share one vertex and one index buffer.
 
 Debug views: `--set-rt 7` normals, `8` ray distance against depth (green is right), `9` sun visibility. Set the environment variable `RT_DEBUG=1` to print the projection.
 

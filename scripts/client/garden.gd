@@ -1,0 +1,141 @@
+class_name Garden
+extends Node3D
+## What grows in Eden, what stands in it, and the water. Where plants stand and how much life is left is worked out in native/src/garden.rs.
+## Here: which fields are near enough to be drawn, a few new ones per frame.
+
+const KIND := ["tuft", "tuftfar", "lily", "lilywhite", "sunflower", "bloomfar", "olive", "cypress", "pomegranate", "deadtree", "olivefar", "cypressfar", "pomegranatefar"]
+## layer: [side of a field, drawn how far, setting that thins it out]
+const LAYERS := [[8.0, 15.0], [16.0, 46.0], [32.0, 125.0], [16.0, 170.0], [64.0, 110.0], [256.0, 1500.0]]
+const PER_FRAME := 5
+const TREE := 52.0       ## metres to which trees show every leaf, at model detail 1
+const BLOOM := 44.0      ## the same for flowers
+const LOOSE := 1100.0    ## leaves that lie about or fall at the same time
+const CROWN := ["leafcrown", "leafdark", "blossom", "bark", "fruit"]
+const TICK := 0.7        ## seconds between two looks at what is left of the garden
+var w: World; var nat := NativeGarden.new(); var water := MeshInstance3D.new(); var life_tex: ImageTexture; var level := -99.0
+var _f := {}; var _want: Array = []; var _at := Vector3.INF; var _t := 0.0; var _seen_builds := -1; var _staged := false; var _wet: ShaderMaterial; var changes := 0
+var loose := NativeLeaves.new(); var _lm: MultiMeshInstance3D; var _count := -1; var _shook := 0; var _seen := false; var _spot := Vector3.INF
+var trees := {}          ## fields of trees for the ray tracer: name -> {ver, xf = [[model, transform]]}
+
+func setup(world: World) -> void:
+	w = world; Settings.changed.connect(_opts); var clear := PackedFloat32Array([0, 0, 24.0]); var fields := PackedFloat32Array()
+	for i in Data.ERGS.size(): var c := Data.erg_center(i); fields.append_array([c.x, c.y, float(Data.ERGS[i].r)]); clear.append_array([w.terrain.outposts[i].x, w.terrain.outposts[i].y, Terrain.OUTPOST_R + 4.0])
+	for q in w.terrain.wrecks: clear.append_array([q.x, q.y, 9.0])
+	for k in w.terrain.landmarks: var q: Vector2 = w.terrain.landmarks[k]; clear.append_array([q.x, q.y, 6.0])
+	nat.setup(w.terrain.nat, w.terrain.seed, clear, fields, 0.075); _pool(); _built(); _tend(1.0); _opts()
+func _pool() -> void:
+	level = nat.level; var pm := PlaneMesh.new(); pm.size = Vector2(5000, 5000); water.mesh = pm; water.position.y = level; _wet = ShaderMaterial.new(); _wet.shader = load("res://shaders/river.gdshader"); _wet.set_shader_parameter("noise_t", Mats.tex("noise")); var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RGB8, fb)))
+	water.material_override = _wet; water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not water.is_inside_tree(): add_child(water)
+	water.visible = level > -90.0; _paint()
+func _paint() -> void:
+	var im := Image.create_from_data(256, 256, false, Image.FORMAT_R8, nat.map_bytes())
+	if life_tex: life_tex.update(im); return
+	life_tex = ImageTexture.create_from_image(im); for m: ShaderMaterial in [w.tv.mat, _wet]: m.set_shader_parameter("life_t", life_tex)
+func _built() -> void:
+	if _seen_builds == w.builds.changes: return
+	_seen_builds = w.builds.changes; var a := PackedInt32Array(); for b: Factory.B in w.fac.all.values(): a.append_array([b.pos.x, b.pos.y, b.size])
+	nat.build(a); var c := w.cam_pos(); for k: Vector3i in _f: var s: float = LAYERS[k.x][0]; if Vector2((k.y + 0.5) * s, (k.z + 0.5) * s).distance_to(Vector2(c.x, c.z)) < 160.0: _f[k].old = true
+## What smokes takes the life out of the land around it, and so does every harvester that digs.
+func _tend(part: float) -> void:
+	var heat := PackedFloat32Array(); var far := Data.PLATEAU_R
+	for b: Factory.B in w.fac.machines: if b.def.power < 0 and b.kind != "shell": var c := b.center(); if c.length() > far * 0.6: heat.append_array([c.x, c.y, 10.0 + b.size * 5.0, 0.8])
+	for e in w.ents.view.values(): if e.kind == "harvester" and e.get("flag", false): heat.append_array([e.pos.x, e.pos.y, 34.0 if Data.GIANTS.has(e.sub) else 15.0, 0.9])
+	var hit := nat.tend(w.spice.nat, w.spice.nat.extracted / maxf(1.0, w.spice.nat.reserve) if w.st.is_empty() else float(w.st.get("ext", 0.0)) / maxf(1.0, w.spice.nat.reserve), heat, part); if hit.is_empty(): return
+	_paint(); var m := {}; for i in hit: m[Vector2i(i % 64 - 32, i / 64 - 32)] = true
+	for k: Vector3i in _f:
+		var s: float = LAYERS[k.x][0] / 32.0
+		if s <= 1.0:
+			if m.has(Vector2i(floori((k.y + 0.5) * s), floori((k.z + 0.5) * s))): _f[k].old = true
+			continue
+		for a in int(s): for b in int(s): if m.has(Vector2i(k.y * int(s) + a, k.z * int(s) + b)): _f[k].old = true
+func _opts() -> void:
+	_at = Vector3.INF; for k in _f.keys(): _drop(k)
+func _drop(k: Vector3i) -> void:
+	for m in _f[k].nodes: m.queue_free()
+	_f.erase(k); if k.x == 4: trees.erase("t%d,%d" % [k.y, k.z])
+
+## Which fields belong on screen. Only asked again after a few steps.
+func _look(c: Vector3) -> void:
+	_at = c; _want.clear(); var keep := {}; var thick: float = Settings.v.scatter
+	for l in LAYERS.size():
+		var s: float = LAYERS[l][0]; var r: float = minf(LAYERS[l][1], Settings.v.view); if thick <= 0.0 and l < 4: continue
+		if l == 0 and thick < 0.6: continue
+		var n := ceili(r / s) + 1; var o := Vector2i(floori(c.x / s), floori(c.z / s))
+		for j in range(-n, n + 1): for i in range(-n, n + 1):
+			var k := Vector3i(l, o.x + i, o.y + j); var d := Vector2((k.y + 0.5) * s - c.x, (k.z + 0.5) * s - c.z).length() - s * 0.75; if d > r + 6.0: continue
+			keep[k] = true; if not _f.has(k): _want.append([d - (400.0 if l >= 4 else 0.0), k])
+	for k in _f.keys(): if not keep.has(k): _drop(k)
+	_want.sort_custom(func(a, b): return a[0] > b[0])
+func _grow(k: Vector3i) -> void:
+	var s: float = LAYERS[k.x][0]; var L := nat.field(k.x, k.y, k.z, s, clampf(Settings.v.scatter, 0.0, 1.0), w.tv.traffic); var old: Array = _f[k].nodes if _f.has(k) else []; var nodes := []; var mid := Vector3((k.y + 0.5) * s, 0.0, (k.z + 0.5) * s); var q: float = Settings.v.lod; var show: Array = []
+	for i in range(0, L.size(), 2):
+		var n: String = KIND[L[i]]; var v: PackedFloat32Array = L[i + 1]; var m := Mats.multi(Mats.model(n)[0].mesh, v.size() / 12, false); m.multimesh.buffer = v; m.multimesh.visible_instance_count = -1; m.position = mid; var span := _span(k.x, n, q); m.set_instance_shader_parameter("span", span); m.visibility_range_end = span.w + s; if span.x > s: m.visibility_range_begin = span.x - s
+		if k.x < 4: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.layers = 1; add_child(m); nodes.append(m)
+		if k.x == 4: for a in range(0, v.size(), 12): show.append([n, Transform3D(Basis(Vector3(v[a], v[a + 4], v[a + 8]), Vector3(v[a + 1], v[a + 5], v[a + 9]), Vector3(v[a + 2], v[a + 6], v[a + 10])), Vector3(v[a + 3], v[a + 7], v[a + 11]) + mid)])
+	for m in old: m.queue_free()
+	_f[k] = {nodes = nodes, old = false}; if k.x == 4: changes += 1; _seen = false; trees["t%d,%d" % [k.y, k.z]] = {ver = changes, xf = show}
+func _span(l: int, n: String, q: float) -> Vector4:
+	var t := TREE * q; var b := BLOOM * minf(q, 1.5)
+	match l:
+		0: return Vector4(0, 0, 10, 15)
+		1: return Vector4(0, 0, 36, 46)
+		2: return Vector4(8, 24, 100, 125)
+		3: return Vector4(b * 0.8, b, 135, 170) if n == "bloomfar" else Vector4(0, 0, b * 0.8, b)
+	if n == "deadtree": return Vector4(0, 0, t * 0.92, t * 1.06) if l == 4 else Vector4(t * 0.86, t, 620, 700)
+	return Vector4(t * 0.86, t, 1420, 1500) if n.ends_with("far") else Vector4(0, 0, t * 0.92, t * 1.06)
+
+func update(c: Vector3, dt: float, all := false) -> void:
+	_t += dt; if _t > TICK and not _staged: _t = 0.0; _built(); _tend(0.05)
+	if c.distance_squared_to(_at) > 9.0: _look(c)
+	var n := 0
+	while not _want.is_empty() and (all or n < PER_FRAME): _grow(_want.pop_back()[1]); n += 1
+	if n < PER_FRAME: for k in _f.keys(): if _f[k].old: _grow(k); n += 1; if n >= PER_FRAME: break
+	_drift(c, dt, _wade(c))
+## Grass and flowers bend away from whoever comes through.
+func _wade(c: Vector3) -> PackedVector4Array:
+	var a := PackedVector4Array(); var me := w.player.pos; a.append(Vector4(me.x, me.y, me.z, 0.75))
+	for p in w.ents.people.values(): if a.size() < 8 and p.has("at") and p.at.distance_to(c) < 30.0 and p.at.distance_to(me) > 0.5: a.append(Vector4(p.at.x, p.at.y, p.at.z, 0.75))
+	for e in w.ents.view.values():
+		if a.size() >= 8: break
+		var q := Vector3(e.pos.x, 0, e.pos.y); if Vector2(q.x - c.x, q.z - c.z).length() > 60.0: continue
+		a.append(Vector4(q.x, w.terrain.height(q.x, q.z), q.z, {harvester = 5.0, worm = 6.0}.get(e.kind, 0.75)))
+	var n := a.size(); a.resize(8); for k in ["leaf", "petal", "petalwhite", "sun", "bloom"]: var m := Mats.slot(k); m.set_shader_parameter("push", a); m.set_shader_parameter("push_n", n)
+	return a.slice(0, n)
+## Leaves on their way down. How many there are follows the setting that thins out the grass.
+func _drift(c: Vector3, dt: float, feet: PackedVector4Array) -> void:
+	var want := int(LOOSE * clampf(Settings.v.scatter, 0.0, 1.0))
+	if want != _count:
+		_count = want; loose.setup(w.terrain.nat, want); if _lm: _lm.queue_free(); _lm = null
+		if want > 0: var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/loose.gdshader"); _lm = Mats.multi(_leaf(), want, false, true); _lm.material_override = mat; _lm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _lm.custom_aabb = AABB(Vector3.ONE * -80.0, Vector3.ONE * 160.0); add_child(_lm); _near(c)
+	if _count == 0: return
+	var o := c.snappedf(8.0); _lm.position = o
+	if o != _spot: _spot = o; _seen = false
+	if not _seen: _seen = true; _near(c)
+	_lm.multimesh.buffer = loose.step(dt, o, w.sky.storm, feet, nat, 0.45); _lm.multimesh.visible_instance_count = -1
+	var k := loose.shaking(); if k == 0 and _shook == 0: return
+	_shook = k; var a := loose.shaken(); for q in CROWN: var m := Mats.slot(q); m.set_shader_parameter("shook", a); m.set_shader_parameter("shook_n", k)
+## The trees whose leaves are worth watching.
+func _near(c: Vector3) -> void:
+	var a := PackedFloat32Array(); for f in trees.values(): for q in f.xf:
+		var x: Transform3D = q[1]; var i := ["olive", "cypress", "pomegranate"].find(q[0]); if i >= 0 and x.origin.distance_squared_to(c) < 3600.0: a.append_array([x.origin.x, x.origin.y, x.origin.z, x.basis.x.length(), i])
+	loose.stand(a)
+## The ground trembles, or someone strikes a trunk.
+func shake(p: Vector3, reach: float, power: float) -> void: loose.shake(p, reach, power)
+static func _leaf() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var q := [Vector3(0, 0, -0.17), Vector3(0.075, 0.03, -0.01), Vector3(0, 0, 0), Vector3(-0.075, 0.03, -0.01), Vector3(0, 0.025, 0.17)]
+	for i in [0, 1, 2, 0, 2, 3, 1, 4, 2, 2, 4, 3]: st.add_vertex(q[i])
+	st.generate_normals(); return st.commit()
+
+# ---------------------------------------------------------------- scenes staged by hand: the trailer, the title, screenshots
+## o: near (where the camera is), water, waste: [[x, z, reach, border]] used up, clear: [[x, z, r]] nothing grows, stand: [[model, x, z, turn, size, up]]
+func plant(world: World, mid: Vector2, o: Dictionary) -> void:
+	if w == null: w = world; world.garden.queue_free(); world.garden = self; Settings.changed.connect(_opts)
+	_staged = true; var c := PackedFloat32Array(); for q in o.get("clear", []): c.append_array([q[0], q[1], q[2]])
+	nat.setup(w.terrain.nat, int(o.get("seed", w.terrain.seed)), c, PackedFloat32Array(), 0.0); nat.pool(mid, 420.0, float(o.get("water", 0.16))); var a := PackedFloat32Array(); for q in o.get("waste", []): a.append_array([q[0], q[1], q[2], q[3]])
+	nat.waste(a); life_tex = null; _seen_builds = -1; _built(); _pool(); _opts()
+	for q in o.get("stand", []): stand(q[0], Vector2(q[1], q[2]), q[3] if q.size() > 3 else 0.0, q[4] if q.size() > 4 else 1.0, q[5] if q.size() > 5 else 0.0)
+func stand(n: String, p: Vector2, yaw: float, s: float, up: float, rays := true) -> Node3D:
+	var x := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(p.x, w.terrain.height(p.x, p.y) + up, p.y)); var d := Mats.node(n); d.transform = x; add_child(d); if rays: w.statics.append([n, x])
+	return d

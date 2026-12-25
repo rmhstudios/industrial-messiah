@@ -17,6 +17,9 @@ uniform sampler2D sunlit_t : filter_linear, repeat_disable;       // first and l
 uniform sampler2D spice_t : filter_linear, repeat_disable;
 uniform sampler2DArray deform_t : filter_linear, repeat_disable;   // tiles of 192 texels, each with a border of its neighbours
 uniform sampler2DArray track_t : filter_linear, repeat_disable;   // long lived coarse disturbance (whole world)
+uniform sampler2D grass_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D grass_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D moss_c : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D moss_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D life_t : filter_linear, repeat_disable, hint_default_white;   // what is left of the garden, one texel for 8 m. See native/src/garden.rs
 uniform vec4 deform_win;          // origin xz, size, texel
 uniform float deform_side = 8.0;  // tiles per side
 uniform float deform_range = 0.6;
@@ -55,13 +58,9 @@ float deform(vec2 p) { return (tiled(deform_t, fract(p / deform_win.z), deform_s
 
 
 // ---- the ground at your feet, up to about 9 m: ripples, single grains, lumps, and grit on flat rock
-vec2 near_ripples(vec2 p, vec4 m2, vec4 m3, float ra, inout float grain) {
-	vec2 g = vec2(0.0); float bend = (m2.r - 0.5) * 9.0 + (m3.r - 0.5) * 1.1;
-	for (int i = 0; i < 3; i++) {
-		float wl = i == 0 ? 1.9 : (i == 1 ? 0.46 : 0.15); float u = (dot(p, WD) + bend * (i == 0 ? 1.6 : (i == 1 ? 0.55 : 0.16))) / wl; float fd = 1.0 - smoothstep(0.12, 0.42, fwidth(u)); if (fd <= 0.0) { continue; }
-		u += sin(u * TAU) * 0.075; float s = sin(u * TAU), co = cos(u * TAU); float k = (i == 0 ? 0.055 : (i == 1 ? 0.20 : 0.16)) * ra * fd; float sl = co * (1.0 - 0.35 * s); g -= WD * sl * k; grain *= 1.0 + s * k * 0.30;
-	}
-	return g;
+// The same grown pattern once more, small: it forks and ends like the big one, which rows of sines never do.
+vec2 near_ripples(vec2 q, float ra, inout float grain) {
+	vec3 r = texture(ripple_t, vec2(q.x + q.y * 0.21, q.y - q.x * 0.21) / 1.45 + 0.6).rgb; grain *= 1.0 + (r.z - 0.5) * 0.12 * ra; vec2 s = (r.xy - 0.5) * 0.34 * ra; return WD * s.x + CW * s.y;
 }
 void near_grains(vec2 p, float dist, inout vec3 g, inout vec3 c) {
 	if (dist < 60.0) { vec4 s = tap(sand_t, sand_n, p * 0.55); float k = 1.0 - smoothstep(20.0, 60.0, dist); g.x += (s.g - 0.5) * 0.35 * k; g.z += (s.b - 0.5) * 0.35 * k; c *= mix(1.0, 0.72 + s.r * 0.56, k * 0.8); }
@@ -91,8 +90,8 @@ vec2 wander(vec2 p) { return vec2(9.0 * sin(dot(p, vec2(0.013, 0.021)) + 1.0) + 
 // One grown pattern in three sizes, bent by the ground. Returns the slope, h: height of the middle size.
 vec2 ripples(vec2 q, float dist, float ra, float calm, inout float grain, out float h) {
 	vec3 r1 = texture(ripple_t, q / 19.0).rgb; vec2 far = texture(ripple_t, vec2(q.x + q.y * 0.12, q.y - q.x * 0.12) / 170.0 + 0.3).rg; h = r1.z;
-	float off = smoothstep(4.0, 9.0, dist); vec2 s = ((r1.xy - 0.5) * 0.44 * (0.3 + 0.7 * ra) * off + (far - 0.5) * 0.34) * calm; grain *= 1.0 + (r1.z - 0.5) * 0.10 * ra * off;
-	if (dist > 4.0 && dist < 90.0) { float k = ra * off * (1.0 - smoothstep(50.0, 90.0, dist)); vec3 r0 = texture(ripple_t, vec2(q.x - q.y * 0.07, q.y + q.x * 0.07) / 3.4).rgb; s += (r0.xy - 0.5) * 0.85 * k; grain *= 1.0 + (r0.z - 0.5) * 0.24 * k; }
+	float off = mix(0.55, 1.0, smoothstep(4.0, 12.0, dist)); vec2 s = ((r1.xy - 0.5) * 0.44 * (0.3 + 0.7 * ra) * off + (far - 0.5) * 0.34) * calm; grain *= 1.0 + (r1.z - 0.5) * 0.10 * ra * off;
+	if (dist < 90.0) { float k = ra * (1.0 - smoothstep(50.0, 90.0, dist)); vec3 r0 = texture(ripple_t, vec2(q.x - q.y * 0.07, q.y + q.x * 0.07) / 3.4).rgb; s += (r0.xy - 0.5) * 0.85 * k; grain *= 1.0 + (r0.z - 0.5) * 0.24 * k; }
 	return WD * s.x + CW * s.y;
 }
 // Tongues where the slip face last gave way.
@@ -115,8 +114,8 @@ void drifting(vec2 p, vec3 base, float dist, float cav, float wob, inout vec3 g,
 float spice(float rich, vec2 q, vec4 m3, float trough, float grain, inout vec3 c, inout float ro) {
 	if (rich < 0.002) { return 0.0; }
 	float streak = texture(noise_t, vec2(q.x * 0.009, q.y * 0.085)).r, fine = texture(noise_t, vec2(q.x * 0.045, q.y * 0.36) + 0.5).g; float pat = streak * 0.46 + fine * 0.24 + trough * 0.22 + m3.g * 0.08;
-	float k = smoothstep(-0.03, 0.09, pow(rich, 0.75) * 0.68 - pat), deep = smoothstep(0.00, 0.30, rich * 0.72 - pat); vec3 s = mix(vec3(0.40, 0.172, 0.060), vec3(0.200, 0.066, 0.018), deep);
-	c = mix(c, c * vec3(1.00, 0.72, 0.48), smoothstep(0.0, 0.5, rich) * 0.85); c = mix(c, s * (0.82 + 0.36 * m3.r) * grain, k * 0.92); ro = mix(ro, 0.60, k * 0.7); return k;
+	float k = smoothstep(-0.03, 0.09, pow(rich, 0.75) * 0.68 - pat), deep = smoothstep(0.00, 0.30, rich * 0.72 - pat); vec3 s = mix(vec3(0.86, 0.56, 0.16), vec3(0.95, 0.70, 0.24), deep);
+	c = mix(c, c * vec3(1.15, 1.05, 0.80), smoothstep(0.0, 0.5, rich) * 0.6); c = mix(c, s * (0.82 + 0.36 * m3.r) * grain, k * 0.92); ro = mix(ro, 0.60, k * 0.7); return k;
 }
 // Single flat grains that catch the sun, see light(). Larger cells further off, so that they never fall between pixels.
 vec4 glitter(vec2 p, float dist, float sp) {
@@ -135,7 +134,7 @@ float stone(vec2 p, float dist, float rk, float above, vec4 m1, vec4 m2, vec4 m3
 	float ly = wp.y + (m1.g - 0.5) * 9.0 + (m2.r - 0.5) * 2.2; float band = texture(noise_t, vec2(ly * 0.021, 0.37)).r * 0.6 + texture(noise_t, vec2(ly * 0.11, 0.71)).g * 0.4;
 	float seam = smoothstep(0.42, 0.5, abs(fract(ly / 5.5) - 0.5)) * (1.0 - w.y); rg.y -= (smoothstep(0.30, 0.44, fract(ly / 5.5)) - smoothstep(0.88, 0.99, fract(ly / 5.5))) * 0.35 * (1.0 - w.y);   // undercut beds
 	if (dist < 700.0) { vec4 bx = vec4(0.5), bz = bx; if (w.x > 0.03) { bx = tap(cliff_t, cliff_n, wp.zy * 0.017 + 0.2); } if (w.z > 0.03) { bz = tap(cliff_t, cliff_n, wp.xy * 0.017 + 0.2); } rg += (vec3(0.0, bx.b - 0.5, bx.g - 0.5) * w.x + vec3(bz.g - 0.5, bz.b - 0.5, 0.0) * w.z) * 2.0; rl = mix(rl, bx.r * w.x + bz.r * w.z + rl * w.y, 0.35); }
-	vec3 rc = mix(vec3(0.085, 0.052, 0.036), vec3(0.265, 0.150, 0.085), smoothstep(0.32, 0.66, band)); rc = mix(rc, vec3(0.195, 0.128, 0.084), w.y * 0.75); rc *= 0.28 + rl * 1.45; rc *= 1.0 - seam * 0.45; rc = mix(rc, c * (0.52 + rl * 0.55), smoothstep(0.80, 0.97, n.y) * 0.62);   // dust lies on every flat stone
+	vec3 rc = mix(vec3(0.46, 0.21, 0.27), vec3(0.74, 0.46, 0.33), smoothstep(0.32, 0.66, band)); rc = mix(rc, vec3(0.70, 0.52, 0.44), w.y * 0.75); rc *= 0.72 + rl * 0.45; rg *= 0.5; rc *= 1.0 - seam * 0.30; rc = mix(rc, c * (0.52 + rl * 0.55), smoothstep(0.80, 0.97, n.y) * 0.62);   // dust lies on every flat stone
 	float steep = smoothstep(0.80, 0.66, n.y) * smoothstep(0.02, 0.14, rk), k = max(smoothstep(0.30, 0.62, rk + (rl - 0.5) * 0.7), steep); float drift = smoothstep(0.42, 0.72, m2.r * 0.6 + m3.g * 0.4 - (rl - 0.5) * 0.9 + (n.y - 0.95) * 3.0); k *= 1.0 - drift * 0.80 * smoothstep(0.86, 0.96, n.y) * (1.0 - smoothstep(26.0, 60.0, wp.y) * 0.75);
 	float over = above - (0.15 + 0.5 * smoothstep(0.40, 0.75, m1.b)) + (rl - 0.5) * 0.9; k *= mix(1.0, smoothstep(-0.5, 0.5, over), steep); float hug = mix(1.0, smoothstep(-0.6, 2.4, over) * 0.40 + 0.60, k * steep);   // shade where wall meets sand
 	n = normalize(mix(vec3(n.x * 0.55, max(n.y, 0.62), n.z * 0.55), n, max(k, 1.0 - steep))); c = mix(mix(c, sand, steep), rc, k) * hug; g = mix(g * (1.0 - steep), rg, k); ro = mix(ro, clamp(rr * 1.2, 0.55, 1.0), k); return k;
@@ -146,9 +145,20 @@ vec2 sun_on(vec2 p, float dist) {
 }
 // Dust that hangs low: it fills the hollows between far dunes and drowns the feet of the mountains, their tops stand clear.
 float low_dust(float eye_y, float dist) {
-	float a = exp(-max(wp.y - 2.0, 0.0) / 16.0), b = exp(-max(eye_y - 2.0, 0.0) / 16.0), dy = (max(eye_y, 2.0) - max(wp.y, 2.0)) / 16.0; float low = abs(dy) < 0.02 ? a : (a - b) / dy; return (1.0 - exp(-max(dist - 60.0, 0.0) * 0.00100 * max(low, 0.0))) * (1.0 - storm);
+	float a = exp(-max(wp.y - 2.0, 0.0) / 16.0), b = exp(-max(eye_y - 2.0, 0.0) / 16.0), dy = (max(eye_y, 2.0) - max(wp.y, 2.0)) / 16.0; float low = abs(dy) < 0.02 ? a : (a - b) / dy; return (1.0 - exp(-max(dist - 60.0, 0.0) * 0.00045 * max(low, 0.0))) * (1.0 - storm);
 }
 
+// How much of the garden is left here. 1 is Eden, 0 is ash.
+float garden(vec2 p, float n) { float l = textureLod(life_t, p / 2048.0 + 0.5, 0.0).r; return smoothstep(0.16, 0.60, l + (n - 0.5) * 2.4 * l * (1.0 - l)); }
+// Grass, moss and fallen petals. Far away only its tones are left.
+void meadow(float gd, vec2 p, float dist, float cav, vec4 m1, vec4 m2, vec4 m3, float walked, inout vec3 g, inout vec3 c, inout float ro) {
+	if (gd <= 0.0) { return; }
+	vec3 a = texture(grass_c, p / 2.6).rgb, b = texture(moss_c, p / 7.3 + 0.2).rgb, far_c = texture(grass_c, p / 23.0).rgb; float l = dot(mix(mix(a, b, smoothstep(0.45, 0.6, m2.b)), far_c, 0.35), vec3(0.3, 0.6, 0.1)); float up = smoothstep(0.35, -0.25, cav);
+	vec3 dark = vec3(0.034, 0.140, 0.074), mid = vec3(0.058, 0.205, 0.082), lit_c = vec3(0.165, 0.285, 0.092); float t = clamp(l * 2.6 * (0.6 + m2.r * 0.8) + (m1.g - 0.5) * 0.7 + up * 0.15, 0.0, 1.0); vec3 k = mix(mix(dark, mid, smoothstep(0.0, 0.5, t)), lit_c, smoothstep(0.5, 1.0, t));
+	k *= 0.78 - walked * 0.20;
+	float edge = smoothstep(0.02, 0.22, gd - (m3.g - 0.3) * 0.5), burnt = smoothstep(0.75, 0.30, gd); k = mix(k, vec3(0.78, 0.66, 0.34), burnt * 0.85); c = mix(c, k, edge); vec2 gn = (texture(grass_n, p / 2.6).rg - 0.5) * 2.0 * smoothstep(60.0, 10.0, dist); g = mix(g, vec3(gn.x, 0.0, gn.y) * 0.22, edge); ro = mix(ro, 0.88, edge);
+	
+}
 void fragment() {
 	vec2 p = wp.xz; float dist = length(CAMERA_POSITION_WORLD - wp), rk = COLOR.r; vec4 gr = texture(ground_t, (p + 1.0) / 2048.0 + 0.5); vec3 n = vec3(gr.x, 0.0, gr.y); float cav = gr.z; crest(n, cav, rk);
 	vec4 m1 = texture(noise_t, p * 0.0017), m2 = texture(noise_t, p * 0.013), m3 = texture(noise_t, p * 0.11); float lee = smoothstep(0.26, 0.46, dot(n.xz, WD));   // slip face
@@ -163,7 +173,7 @@ void fragment() {
 	disturbed = clamp(disturbed + smoothstep(0.012, 0.07, abs(def)), 0.0, 1.0);
 	// ---- ripples, slides, bare ground
 	float ra = ripple_k * (1.0 - disturbed * 0.95) * (1.0 - lee) * mix(0.35, 1.0, smoothstep(0.32, 0.62, m2.b)), trough = 0.5; vec2 q = vec2(dot(p, WD), dot(p, CW)) + wander(p);
-	g.xz += ripples(q, dist, ra, 1.0 - lee, grain, trough); if (dist < 9.0) { g.xz += near_ripples(p, m2, m3, ra, grain) * (1.0 - smoothstep(4.0, 9.0, dist)); }
+	g.xz += ripples(q, dist, ra, 1.0 - lee, grain, trough); if (dist < 9.0) { g.xz += near_ripples(q, ra * (1.0 - smoothstep(3.0, 9.0, dist)), grain); }
 	slides(p, dist, lee, m1.b, g, grain);
 	// machinery rumble: fine standing waves around whatever is shaking
 	float rd = distance(wp, rumble.xyz); if (rumble.w > 0.0 && rd < 26.0) { float a = rumble.w * (1.0 - rd / 26.0) * 0.55; vec2 dir = normalize(p - rumble.xz + 0.001); float wv = sin(rd * 16.0 - TIME * 34.0) * sin(rd * 9.0 + TIME * 21.0); g.xz += dir * wv * a; }
@@ -172,14 +182,18 @@ void fragment() {
 	if (wave_n > 0) {   // churned, sliding sand on the swell
 		float h = swell(p); if (h > 0.02) { g.xz -= vec2(swell(p + vec2(0.7, 0.0)) - h, swell(p + vec2(0.0, 0.7)) - h) / 0.7; float k = smoothstep(0.1, 1.6, h); g.xz += (m3.rg - 0.5) * 1.3 * k + (texture(noise_t, p * 0.35 + vec2(0.0, TIME * 0.05)).rg - 0.5) * 0.8 * k; c *= 1.0 - k * 0.10 * m3.b; }
 	}
-	drifting(p, base, dist, cav, m2.r, g, c);
+	float gd = garden(p, m1.r * 0.45 + m2.g * 0.55); if (gd < 0.9) { drifting(p, base, dist, cav, m2.r, g, c); } meadow(gd, p, dist, cav, m1, m2, m3, disturbed, g, c, ro);
+	c *= mix(vec3(1.0), mix(vec3(0.66, 0.47, 0.25), vec3(0.80, 0.62, 0.34), m2.g), smoothstep(0.55, 0.10, gd));   // what is left when all is taken: dry clay
 	// ---- footprints and tracks
 	g.xz -= dg * 1.5; c *= 1.0 - clamp(-def * 3.6, 0.0, 0.48); c *= 1.0 + clamp(def * 1.6, 0.0, 0.16);
-	float sp = spice(rich, q, m3, trough, grain, c, ro); glint = glitter(p, dist, sp); glint.w *= 1.0 - pan;
+	vec3 turf = c; float tr = ro; float sp = spice(rich * smoothstep(0.15, 0.85, gd), q, m3, trough, grain, c, ro); glint = glitter(p, dist, sp); glint.w *= 1.0 - pan;
+	if (gd > 0.0) { float dew = smoothstep(0.57, 0.62, texture(noise_t, p * 0.055).r * 0.62 + texture(noise_t, p * 0.42).g * 0.42); c = mix(c, turf, gd * (1.0 - dew)); ro = mix(ro, tr, gd * (1.0 - dew)); }   // manna lies in the grass like dew
 	if (rk > 0.01) { glint.w *= 1.0 - stone(p, dist, rk, max(gr.w, 0.0) * 16.0, m1, m2, m3, base, n, g, c, ro); }
+	if (rk > 0.01 && gd > 0.0) { float ivy = smoothstep(0.55, 0.85, n.y + (m2.g - 0.5) * 0.7) * 0.75 + smoothstep(0.60, 0.72, m2.r * 0.6 + m3.b * 0.4) * 0.5; vec3 mo = texture(moss_c, p / 5.0).rgb; c = mix(c, mix(vec3(0.10, 0.34, 0.20), vec3(0.34, 0.56, 0.24), dot(mo, vec3(1.6))), clamp(ivy, 0.0, 0.9) * gd * smoothstep(0.1, 0.5, rk));
+		c = mix(c, turf, smoothstep(0.86, 0.96, n.y) * gd * 0.94); }   // on top of a flat stone it is the same meadow
 	// ---- light and air
 	vec2 su = sun_on(p, dist); lit = su.x; c = mix(c, sand_color.rgb, storm * 0.25); float dust = low_dust(CAMERA_POSITION_WORLD.y, dist); glint.w *= 1.0 - dust;
-	vec3 wn = normalize(n + g); ALBEDO = c * (1.0 - dust); EMISSION = haze.rgb * vec3(1.0, 0.94, 0.86) * dust; ROUGHNESS = ro; SPECULAR = 0.25 * (1.0 - dust); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); AO = (1.0 - smoothstep(-0.2, 1.6, cav) * 0.35) * mix(0.55, 1.0, su.y);
+	vec3 wn = normalize(n + g); ALBEDO = c * (1.0 - dust); EMISSION = haze.rgb * vec3(1.0, 0.94, 0.86) * dust; ROUGHNESS = gd > 0.5 && rk < 0.35 ? 1.0 : min(ro, 0.93); SPECULAR = 0.25 * (1.0 - dust); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); AO = (1.0 - smoothstep(-0.2, 1.6, cav) * 0.35) * mix(0.55, 1.0, su.y);
 }
 void light() {
 	float sh = LIGHT_IS_DIRECTIONAL ? lit : 1.0; vec3 l = LIGHT_COLOR * ATTENUATION * sh; float nl = dot(NORMAL, LIGHT), f = 1.0 - max(dot(NORMAL, VIEW), 0.0);

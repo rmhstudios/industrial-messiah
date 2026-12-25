@@ -85,13 +85,13 @@ impl NativeSand {
         } }
         self.touch(i0, i1, j0, j1);
     }
-    /// Press an oriented ellipse into the sand. depth in metres (negative piles up); displaced sand forms a rim.
+    /// Press an oriented ellipse into the sand, or a straight bar with round ends if it is over three times as wide as long (track plates). depth in metres (negative piles up); displaced sand forms a rim.
     #[func]
     fn stamp(&mut self, x: f32, z: f32, yaw: f32, half_w: f32, half_l: f32, depth: f32, rim: f32) {
         let (s, c) = yaw.sin_cos(); let r = half_w.max(half_l) * 1.7 + self.texel; let q = |v: f32| (v / self.texel).floor() as i32;
         let (j0, j1, i0, i1) = (q(z - r).max(self.oz), q(z + r).min(self.oz + self.n - 1), q(x - r).max(self.ox), q(x + r).min(self.ox + self.n - 1)); if j0 > j1 || i0 > i1 { return; }
         for j in j0..=j1 { for i in i0..=i1 {
-            let (dx, dz) = ((i as f32 + 0.5) * self.texel - x, (j as f32 + 0.5) * self.texel - z); let (a, b) = ((dx * c - dz * s) / half_w, (dx * s + dz * c) / half_l); let e = (a * a + b * b).sqrt(); if e > 1.7 { continue; }
+            let (dx, dz) = ((i as f32 + 0.5) * self.texel - x, (j as f32 + 0.5) * self.texel - z); let (u, b) = (dx * c - dz * s, (dx * s + dz * c) / half_l); let a = if half_w > half_l * 3.0 { (u.abs() - half_w + half_l).max(0.0) / half_l } else { u / half_w }; let e = (a * a + b * b).sqrt(); if e > 1.7 { continue; }
             let k = self.ix(i, j);
             if e < 1.0 { let t = -depth * (1.0 - e.powi(4)); self.d[k] = if depth > 0.0 { self.d[k].min(t.max(self.d[k] - depth)) } else { self.d[k].max(t) }; }
             else { let t = 1.0 - (e - 1.0) / 0.7; let v = rim * t * (1.0 - t) * 4.0; if self.d[k] < v { self.d[k] += (v - self.d[k]) * 0.6; } }
@@ -128,6 +128,10 @@ impl NativeSand {
 pub struct NativeTraffic {
     #[init(val = vec![0; (TN * TN) as usize])] d: Vec<u8>, #[init(val = [false; 64])] dirty: [bool; 64],
     base: Base<RefCounted>,
+}
+impl NativeTraffic {
+    /// 0..1: how worn the ground is here.
+    pub fn worn(&self, x: f32, z: f32) -> f32 { let i = (((x + 1024.0) * 0.5) as i32).clamp(0, TN - 1); let j = (((z + 1024.0) * 0.5) as i32).clamp(0, TN - 1); self.d[(j * TN + i) as usize] as f32 / 255.0 }
 }
 #[godot_api]
 impl NativeTraffic {

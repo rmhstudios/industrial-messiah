@@ -20,7 +20,7 @@ func act(a: String, d := []) -> void:
 		"recipe": if b: w.fac.set_recipe(b, d[1]); _changed(b, q)
 		"filter": if b: w.fac.set_filter(b, d[1]); _changed(b, q)
 		"sell":
-			var n := mini(d[1], w.st.storage.get(d[0], 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(w.st.ext, w.st.reserve))
+			var n := mini(d[1], w.st.storage.get(d[0], 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(w.st.ext, w.st.reserve)) * Data.psalm(w.st.psalms, "plenty")
 			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], Data.ITEMS[d[0]].value) * deep * (1.0 - exp(-n / deep)))
 		"buy": var c: float = Data.ITEMS[d[0]].value * Data.BUY_MARKUP * d[1]; if w.st.credits >= c and w.st.storage.get(d[0], 0) + d[1] <= w.st.cap: _spend(q, {d[0]: -d[1]}, c)
 		"deposit":
@@ -42,8 +42,8 @@ func _put(q: int, type: String, pos: Vector2i, rot: int) -> void:
 		return
 	var d: Dictionary = Data.BUILDINGS[type]; var there: Factory.B = w.fac.at(pos)
 	if there and there.type == type and there.kind == "belt" and there.id < TEMP and there.rot != posmod(rot, 4): w.fac.set_rot(there, posmod(rot, 4)); _changed(there, q); return
-	if d.has("tech") and not w.st.techs.has(d.tech) or d.kind != "shell" and w.fac.at(pos) != null or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(d.cost) != "": return   # replacing a belt is left to the host
-	_spend(q, d.cost); var id := _next; _next += 1; _temps[id] = q; w.placed([id, type, pos, posmod(rot, 4), float(d.hp), "", ""], true)
+	var cost := Data.build_cost(type, w.st.gifts); if not Data.knows(d, w.st.techs) or d.kind != "shell" and w.fac.at(pos) != null or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(cost) != "": return   # replacing a belt is left to the host
+	_spend(q, cost); var id := _next; _next += 1; _temps[id] = q; w.placed([id, type, pos, posmod(rot, 4), float(d.hp), "", ""], true)
 func _cancel(b: Factory.B) -> void: if b: _undo[_name(b.type, b.pos, b.rot)] = true; _temps.erase(b.id); w.gone(b.id, false)
 ## A real building arrives. Takes away the guess that stood there. True if you have seen this one already.
 func confirm(d: Array) -> bool:

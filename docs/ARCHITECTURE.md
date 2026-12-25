@@ -20,7 +20,7 @@ One process can be server, client or both. The rules never know which.
 
 ## Simulation (`scripts/sim`)
 
-`Sim` holds players (`P`), moving things (`Ent`: harvester, thopter, worm, enemy, guard) and campaign state. Everything a player can do goes through `request(peer, act, args)`. Everything clients learn goes through `emit(message, data, peer)`; in tests `emit` is a function that collects messages.
+`Sim` holds players (`P`), moving things (`Ent`: harvester, thopter, worm, enemy, guard; see "Names in code" in `CLAUDE.md`) and campaign state. Everything a player can do goes through `request(peer, act, args)`. Everything clients learn goes through `emit(message, data, peer)`; in tests `emit` is a function that collects messages.
 
 `Terrain`, `SpiceField` and `Factory` wrap native classes. `Factory.B` looks like a plain object, but `item`, `inv`, `out`, `active` and `prog` read from Rust. Set `recipe` and `filter` through `set_recipe` and the property, so the native side sees it.
 
@@ -32,13 +32,15 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 
 | View | Job |
 |---|---|
-| `TerrainView` | Chunked terrain with distance levels, spice tint map, the reactive sand window |
+| `TerrainView` | Chunked terrain with distance levels, manna tint map, the window of footprints and tracks |
+| `Garden` | Grass, flowers, trees, rivers, loose leaves. `shake` for anything that hits the ground |
 | `BuildView` | One MultiMesh per model part and 32-tile cell, belt items drawn from Rust |
-| `EntView` | Interpolates snapshots, animates vehicles, worms (`native/src/worm.rs`), people |
+| `EntView` | Interpolates snapshots, animates vehicles, serpents (`native/src/worm.rs`), people |
 | `Figures` | Posed people. Rust writes joints to a texture, a shader bends one welded mesh. Capes are cloth in `native/src/cloth.rs` |
 | `Fx`, `Sfx` | Pooled dust, sparks, beams, sound |
 | `SkyView` | Sun, moons, haze, day cycle. The only place that decides light colours |
 | `Player` | Camera, movement and collision against the height map and tile grid. There is no physics engine. Vehicles are solved in `native/src/ride.rs`. To move one from outside, also call `ents.ride.take(pos, yaw, speed)`, or it drives back |
+| `Cockpit` | The seat of every vehicle: interiors (`cab_*` models), needles, levers, gloves and the camera inside. All stand ready from the loading cover on. The hull leaves out a box (`surf_cut.gdshader`) for the cab |
 
 ## What a client is told about machines
 

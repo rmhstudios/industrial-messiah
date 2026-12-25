@@ -1,6 +1,6 @@
 # Industrial Messiah
 
-Dune-inspired automation sandbox. Godot 4.8, GDScript for rules and UI, Rust (GDExtension) for anything per tile, cell, texel or joint. 1 to 8 players. The host keeps the shared world, each player's own machine decides what that player does.
+The industrialization of paradise: an automation sandbox in a painted Garden of Eden. Godot 4.8, GDScript for rules and UI, Rust (GDExtension) for anything per tile, cell, texel or joint. 1 to 8 players. The host keeps the shared world, each player's own machine decides what that player does.
 
 ## Commands
 
@@ -13,8 +13,12 @@ tests/balance.sh               # campaign length for solo and groups of 2, 4 and
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
 tests/tow.sh [seed ...]        # out to the lost harvester and home with it on the cable, on several worlds
 tests/pad.sh                   # the same with a made-up controller, from the main menu through every window
+tests/title.sh                 # the live world behind the title: it stays alive, is never saved and is gone once a game starts
+tests/leviathan.sh             # both giants: a whole round through the real client, then host and client must see it in the same place
 tests/raid.sh                  # one plain fighter against raids at three ranks. They must win
 tests/play.sh [seed]           # a bot follows the guide from an empty base to calling a worm. Run after touching progression
+tests/server.sh                # a server rests while nobody is on it and goes on where it stopped
+tests/password.sh              # who does not know the password stays out, and it never crosses the network
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world
 tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
 tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them
@@ -23,7 +27,7 @@ tests/discord.sh               # the Discord status in every situation, with rea
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
 ```
 
-Look at a screenshot after any visual change. `--shot eyes` shows every first person tool and blow, `ride` and `drum` the worm camera and the drumstake (`tools/shot.sh OUT 960x540 eyes`). `tools/look.sh OUT.png NAME` shows one model. Do not judge a shader or model from code.
+Look at a screenshot after any visual change. `--shot eyes` shows every first person tool and blow, `ride` and `drum` the serpent camera and the ram's horn, `duel` a whole fight in pictures, `grove` and `river` the wind and the water, `arms` the hands. `tools/strip.sh OUT.png ACT WHO` lays one movement out as a strip. `tools/look.sh OUT.png NAME` shows one model. Do not judge a shader or model from code.
 
 ## Where things are
 
@@ -36,10 +40,30 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |
 | `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files. On a Mac `mac_rays.metal` traces, a copy to keep in step |
-| `native/src/` | Rust: terrain, spice, factory, belts, sand, figures, cloth, worms, vehicles, rays on a Mac |
-| `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces |
-| `tools/blender/models.py`, `people.py` | All models as code. `tools/audio/synth.py` all sound, `tools/art/` textures |
+| `native/src/` | Rust: terrain, spice, factory, belts, ground, figures, `strokes` (sword paths), `tempo` (time in a fight), cloth, `garden` (plants, flow of water), `leaves` (loose ones), worms, vehicles, rays on a Mac |
+| `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces, `post.gdshader` paints the finished picture |
+| `tools/blender/models.py`, `eden.py`, `people.py` | All models as code: buildings, creatures and plants, people. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
 | `docs/` | Read the one for the area you touch. `docs/ARCHITECTURE.md` first |
+
+## Names in code and names on screen
+
+The game used to be set in a desert. Ids, message names and saves keep the old words, so old worlds still load. Players only ever read the new ones. Never put an old word on screen.
+
+| In code | On screen |
+|---|---|
+| `spice`, `raw_spice`, `refined` | manna |
+| `sand` (terrain, views) | the ground, grass. The item is silica sand |
+| `worm`, `worm_pen`, `old` | serpent, serpent pit, the old serpent |
+| `thumper`, `drum` | ram's horn |
+| `hooks` | shepherd's crook |
+| `thopter` | wheel of eyes (model `ophan`) |
+| `carryall`, `airlifter`, `lifter` | seraph |
+| `orbital`, `seller` | Tower of Babel |
+| `shield` | halo |
+| `blade3` | flaming sword |
+| `bag`, `bile`, `tooth` | water skin, serpent gall, serpent scale |
+| `erg`, `deep` | field, deep grass |
+| `solaris`, money | talents |
 
 ## Rules
 
@@ -52,7 +76,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 7. **UI is built only from `UI` helpers** in `scripts/client/ui.gd`. No raw colours or fonts elsewhere.
 8. **No redundant text.** No small label above a title (eyebrow), and no line that repeats what a name, icon, number or control already shows. A description is optional and `""` is the normal value. Write one only for what a player could not guess: a cost, a limit, a side effect, a unit, a place. Full rule with examples: `docs/ART_GUIDE.md`, "Words on screen". `tools/lint_text.py` checks it.
 9. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 8 calls for one.
-10. **Original names only.** Common desert words are fine. Do not add names, logos or quotes from the books or films.
+10. **Eden, never Dune.** Names and quotes come from scripture in King James wording, or are plain words. Nothing from desert novels or films. God is never shown, and nobody says who the messiah is.
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
 12. Bump `Data.VERSION` when the network messages or save layout change. The next merge to `main` then publishes that version under Releases.
 

@@ -23,6 +23,8 @@ fn center(i: i32) -> (f32, f32) { (((i % W) as f32 + 0.5) * CELL - HALF, ((i / W
 fn cell(x: f32, z: f32) -> i32 { let i = ((x + HALF) / CELL).floor() as i32; let j = ((z + HALF) / CELL).floor() as i32; if i < 0 || j < 0 || i >= W || j >= W { -1 } else { j * W + i } }
 
 impl NativeSpice {
+    /// Share of its first load that a cell still has. None outside the fields.
+    pub fn ratio(&self, k: usize) -> Option<f32> { if self.first[k] > 0.0 { Some(self.amt[k] / self.first[k]) } else { None } }
     fn sub(&mut self, k: usize, mut n: f32) -> f32 {
         self.amt[k] -= n;
         if self.amt[k] < self.first[k] * 0.02 { n += self.amt[k]; self.amt[k] = 0.0; } // wind takes the last dusting, still counts

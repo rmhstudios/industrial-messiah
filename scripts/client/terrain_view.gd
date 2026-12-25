@@ -11,7 +11,7 @@ var _n := 0; var _cursor := 0
 
 func setup(terrain: Terrain, spice: SpiceField) -> void:
 	t = terrain; mat.shader = load("res://shaders/sand.gdshader")
-	for k in [["noise_t", "noise"], ["sand_t", "sand"], ["sand_n", "sand_n"], ["cliff_t", "cliff"], ["cliff_n", "cliff_n"], ["rock_t", "rock"], ["rock_n", "rock_n"], ["ripple_t", "ripple"], ["pan_t", "pan"], ["pan_n", "pan_n"]]: mat.set_shader_parameter(k[0], Mats.tex(k[1]))
+	for k in [["noise_t", "noise"], ["sand_t", "sand"], ["sand_n", "sand_n"], ["cliff_t", "cliff"], ["cliff_n", "cliff_n"], ["rock_t", "rock"], ["rock_n", "rock_n"], ["ripple_t", "ripple"], ["pan_t", "pan"], ["pan_n", "pan_n"], ["grass_c", "grass_c"], ["grass_n", "grass_n"], ["moss_c", "moss_c"], ["moss_n", "moss_n"]]: mat.set_shader_parameter(k[0], Mats.tex(k[1]))
 	set_spice(spice); track_tex = _layers(64, NativeTraffic.TILE, 0); mat.set_shader_parameter("track_t", track_tex)
 	var at := PackedInt32Array(); for j in SIDE: for i in SIDE: at.append_array([i * CHUNK, j * CHUNK])
 	var gi := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGBAH, t.nat.ground(t.seed)); gi.generate_mipmaps(); mat.set_shader_parameter("ground_t", ImageTexture.create_from_image(gi)); mat.set_shader_parameter("sunlit_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RG8, t.nat.sunlit())))
@@ -20,7 +20,7 @@ func setup(terrain: Terrain, spice: SpiceField) -> void:
 		var m := MeshInstance3D.new(); m.position = Vector3(i * 128.0 - 1024.0, 0, j * 128.0 - 1024.0); m.material_override = mat; var meshes := []
 		for l in LEVELS: var a := ArrayMesh.new(); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[l][j * SIDE + i]); meshes.append(a)
 		add_child(m); chunks.append({node = m, lod = -1, meshes = meshes, far = 1.0 + smoothstep(18.0, 45.0, tall[j * SIDE + i]), c = Vector2(i * 128.0 - 960.0, j * 128.0 - 960.0)})
-	var far := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(16000, 16000); far.mesh = pm; far.position.y = -14.0; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.74, 0.58, 0.42); fm.roughness = 1.0; far.material_override = fm; far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far)
+	var far := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(16000, 16000); far.mesh = pm; far.position.y = -14.0; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.10, 0.13, 0.07); fm.roughness = 1.0; far.material_override = fm; far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far)
 	_scatter(); Settings.changed.connect(_opts); _opts()
 
 ## Stones, dry scrub, bones, and the sand that blows off crests. [model, seen from how far, setting that thins it out]
@@ -30,6 +30,7 @@ func _scatter() -> void:
 	var keep := PackedFloat32Array([0, 0, Data.PLATEAU_R + 40.0]); for i in Data.ERGS.size(): var c := Data.erg_center(i); keep.append_array([c.x, c.y, float(Data.ERGS[i].r), t.outposts[i].x, t.outposts[i].y, Terrain.OUTPOST_R + 25.0])
 	spray.shader = load("res://shaders/spray.gdshader"); spray.set_shader_parameter("noise_t", Mats.tex("noise")); var sheet := spray_mesh()
 	for q in t.nat.scatter(t.seed, keep):
+		if q[0] in [1, 3] or q[0] == 2 and q[1].distance_to(Data.erg_center(5)) > 330.0: continue   # nothing dry in a garden, but for the Valley of Dry Bones
 		var k: Array = LYING[q[0]]; var n: int = q[2].size() / 16; var m := Mats.multi(sheet if k[0] == "" else Mats.model(k[0])[0].mesh, n); m.multimesh.buffer = q[2]; m.position = Vector3(q[1].x, 0, q[1].y); m.visibility_range_end = k[1]; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if q[0] in [0, 3] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; add_child(m); lying.append([m.multimesh, n, k[2], q[0], m.position])
 ## A sheet that leaves the crest and sinks, and three fins along the wind, so that there is something to see from the side.
 func spray_mesh() -> ArrayMesh:

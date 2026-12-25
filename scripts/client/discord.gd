@@ -59,7 +59,7 @@ static func rank(s: Dictionary) -> String:
 	return "%s, %d %% to %s" % [Data.title(s.level, s.ext, s.reserve), clampi(floori((s.ext - c[0]) / (c[1] - c[0]) * 100.0), 0, 99), "the next step" if last else Data.PROPHECIES[s.level + 1].title]
 ## What the crew owns.
 static func works(w: World) -> String:
-	var t := ["Planet %d" % w.planet] if w.planet > 1 else []; t.append("%s spice taken" % UI.short(w.st.ext)); t.append(_many(w.fac.machines.size(), "building"))   # walls and floors do not count
+	var t := ["Garden %d" % w.planet] if w.planet > 1 else []; t.append("%s manna taken" % UI.short(w.st.ext)); t.append(_many(w.fac.machines.size(), "building"))   # walls and floors do not count
 	if w.fac.belts: t.append(_many(w.fac.belts, "conveyor"))
 	var n: int = w.ents.view.values().reduce(func(k, e): return k + int(e.kind == "harvester"), 0); if n: t.append(_many(n, "harvester"))
 	t.append("◎ %s" % UI.short(snappedf(w.st.credits, 100.0))); return ", ".join(t)
@@ -67,21 +67,24 @@ static func works(w: World) -> String:
 static func doing(w: World, seen: Dictionary) -> Array:
 	var s := w.st; var p := w.player; var here := Vector2(p.vpos) if p.vehicle or p.worm else p.p2(); var at := place(w, here); var home := here.length() < Data.PLATEAU_R; var e: Dictionary = w.ents.view.get(p.vehicle, {}); var load := w.pack_load(); var pack := ["rack", "%d in the pack" % load] if load else ["", ""]
 	if Net.halt: return ["Paused", "desert", "", ""]
-	if p.dead: return ["Taken by the desert", "desert", "", ""]
-	if p.worm: return ["Riding a sandworm %s" % at, "worm", "", ""]
+	if p.dead: return ["Returned to dust", "desert", "", ""]
+	if p.worm: return ["Riding a serpent %s" % at, "worm", "", ""]
 	if e.get("kind", "") == "harvester":
-		var cap: float = Data.HARVESTER[2 if s.techs.has("harvester3") else (1 if s.techs.has("harvester2") else 0)].cap; var hop := ["harvester", "Hopper %s of %s" % [Data.fmt(e.hopper), Data.fmt(cap)]]
-		if e.x > 0.0: return ["Lifted out by a carryall", "harvester"] + hop
+		var big: bool = Data.GIANTS.has(e.sub); var cap: float = Data.GIANTS[e.sub].cap if big else Data.HARVESTER[2 if s.techs.has("harvester3") else (1 if s.techs.has("harvester2") else 0)].cap; var hop := [e.sub if big else "harvester", "Hopper %s of %s" % [Data.fmt(e.hopper), Data.fmt(cap)]]
+		if e.x > 0.0: return ["In the air with the %s" % e.sub if big else "Lifted out by a seraph", "harvester"] + hop
 		if w.ents.pulls(p.vehicle): return ["Towing a lost harvester %s" % at, "harvester"] + hop
-		if e.flag: return ["Harvesting spice %s" % at, "harvester"] + hop
-		return [("Hauling a full hopper %s" if e.hopper >= cap else "Driving a harvester %s") % at, "harvester"] + hop
-	if e.get("kind", "") == "thopter": return ["Flying %s" % place(w, here, true) if p.vy > w.terrain.height(here.x, here.y) + 2.0 else "In an ornithopter %s" % at, "desert", "thopter", "Ornithopter"]
+		if e.flag: return ["Harvesting manna %s" % at, "harvester"] + hop
+		return [("Hauling a full hopper %s" if e.hopper >= cap else ("Driving the %s " % e.sub if big else "Driving a harvester ") + "%s") % at, "harvester"] + hop
+	if e.get("kind", "") == "airlifter":
+		var g: Dictionary = w.ents.view.get(int(e.hopper), {}) if e.hopper else {}
+		return [("Flying the %s %s" % [g.sub, place(w, here, true)] if g else "At the controls of the cherub %s" % at), "harvester", g.sub if g else "", "Carried by the cherub" if g else ""]
+	if e.get("kind", "") == "thopter": return ["Flying %s" % place(w, here, true) if p.vy > w.terrain.height(here.x, here.y) + 2.0 else "In a wheel of eyes %s" % at, "desert", "thopter", "Wheel of eyes"]
 	if s.raid and s.raid.state != "warn":
 		var near: bool = w.ents.view.values().any(func(o): return o.kind == "enemy" and o.pos.distance_to(here) < 45.0); var left := ", %d left" % s.raid.n if s.raid.get("n", 0) else ""
 		if near or home: return ["%s %s%s" % ["Fighting" if near else "Defending home against", Data.HOUSES[s.raid.house].name, left], "battle", "turret", _many(s.raids_won, "raid") + " won" if s.raids_won else "First raid"]
 	var worm: Dictionary = {}; for o in w.ents.view.values(): if o.kind == "worm" and o.state == "circle" and o.driver == 0 and o.pos.distance_to(here) < 70.0: worm = o
-	if worm and s.techs.has("hooks") and not home: return ["Waiting to climb a sandworm %s" % at, "worm", "", ""]
-	if w.terrain.deep_at(here) >= 0: for b: Factory.B in w.fac.machines: if b.kind == "thumper" and w.builds.active.has(b.id) and b.center().distance_to(here) < 90.0: return ["Calling a worm %s" % at, "worm", "thumper", "Drumstake"]
+	if worm and w.has_gear("hooks") and not home: return ["Waiting to climb a serpent %s" % at, "worm", "", ""]
+	if w.terrain.deep_at(here) >= 0: for b: Factory.B in w.fac.machines: if b.kind == "thumper" and w.builds.active.has(b.id) and b.center().distance_to(here) < 90.0: return ["Calling a serpent %s" % at, "worm", "thumper", "Ram's horn"]
 	if p.build != "": return ["Building %s" % at, "factory", p.build, Data.BUILDINGS[p.build].name]
 	if p.removing: return ["Dismantling %s" % at, "factory", "", ""]
 	if seen.open > READ and w.hud.win:
@@ -89,9 +92,9 @@ static func doing(w: World, seen: Dictionary) -> Array:
 		if WINDOWS.has(w.hud.tab): var q: Array = WINDOWS[w.hud.tab]; return [q[0], "factory" if home else "desert", q[1], q[0]]
 	if seen.left > 0.0:
 		if seen.work == "mend": return ["Mending %s" % at, "factory", "repair", "Repairs"]
-		return ["%s by hand %s" % ["Sifting spice" if seen.work == "spice" else "Digging " + Data.ITEMS[seen.work].name.to_lower(), at], "desert"] + pack
+		return ["%s by hand %s" % ["Sifting manna" if seen.work == "spice" else "Digging " + Data.ITEMS[seen.work].name.to_lower(), at], "desert"] + pack
 	var roof := w.fac.indoors(Factory.tile(p.pos)); var bare := w.fac.all.is_empty()
-	if s.storm > 0.5: return ["Sheltering from a sandstorm %s" % at if roof else "Out in a sandstorm %s" % at, "desert"] + pack
+	if s.storm > 0.5: return ["Sheltering from a whirlwind %s" % at if roof else "Out in a whirlwind %s" % at, "desert"] + pack
 	if seen.still > REST: return ["Taking a break %s" % at, "factory" if home and not bare else "desert", "", ""]
 	if home and bare: return ["Just landed, no roof yet", "desert"] + pack
 	if home: return [("Indoors at home" if roof else ("Running the works at home" if w.fac.machines.any(func(b): return b.kind in ["miner", "derrick", "crafter"]) else "Settling in at home")) + night(w), "factory"] + pack
@@ -101,13 +104,13 @@ static func night(w: World) -> String: return " at night" if w.sky.clock < 0.21 
 static func danger(w: World, said: String) -> String:
 	var s := w.st; var p := w.player; var here := Vector2(p.vpos) if p.vehicle or p.worm else p.p2()
 	if Net.halt: return ""
-	if not p.worm and not "worm" in said and w.ents.view.values().any(func(e): return e.kind == "worm" and e.driver == 0 and e.state in ["approach", "emerge", "circle"] and e.pos.distance_to(here) < 130.0): return ", a worm close by"
+	if not p.worm and not "serpent" in said and w.ents.view.values().any(func(e): return e.kind == "worm" and e.driver == 0 and e.state in ["approach", "emerge", "circle"] and e.pos.distance_to(here) < 130.0): return ", a serpent close by"
 	if s.raid and not Data.HOUSES[s.raid.house].name in said: return ", %s %s" % [Data.HOUSES[s.raid.house].name, "on its way" if s.raid.state == "warn" else "attacking home"]
-	return ", in a sandstorm" if s.storm > 0.5 and not "storm" in said else ""
+	return ", in a whirlwind" if s.storm > 0.5 and not "whirlwind" in said else ""
 static func place(w: World, p: Vector2, above := false) -> String:
 	var on := "over" if above else "in"; var the := func(n: String) -> String: return n if "'s " in n else "the " + n.trim_prefix("The ")
 	if p.length() < Data.PLATEAU_R: return ("over " if above else "at ") + ("the landing" if w.fac.all.is_empty() else "home")
 	var deep := w.terrain.deep_at(p); if deep >= 0: return "%s %s" % [on, the.call(Data.DEEPS[deep])]
 	for i in Data.ERGS.size(): if p.distance_to(Data.erg_center(i)) < Data.ERGS[i].r * 1.1: return "%s %s" % [on, the.call(Data.ERGS[i].name)]
 	if w.terrain.is_rock(p.x, p.y): return "over the rocks" if above else "on the rocks"
-	return "%s the open desert" % on
+	return "%s the open garden" % on

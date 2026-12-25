@@ -3,6 +3,7 @@ extends CompositorEffect
 ## The GPU half: one TLAS rebuild, one trace dispatch, temporal filter, wavelet blur, composite.
 ## On a Mac the first two happen in MacRays, one frame late. See "On a Mac" in docs/RENDERING.md.
 
+const LAYER := {"terrain": 2, "person/": 4}   ## the rest is 1. See OBJ, TER and PPL in raygen.txt
 var rd: RenderingDevice; var level := 1; var half := true; var cells := {}; var order: Array = []; var fresh := {}   ## cells: name -> instances. fresh: name -> [[mesh, transform], ...] waiting to replace them
 var reset := true; var static_dirty := true; var mats: Array = []; var first := {}; var geos := {}; var _dy: Array = []; var _sky := {}; var mx := Mutex.new(); var ready := false; var failed := ""
 var pos_b := PackedByteArray(); var nrm_b := PackedByteArray(); var idx_b := PackedByteArray(); var blas := {}; var tlas: RID; var pipe: RID; var sbt: RID; var hr := 0; var sh := {}; var cp := {}; var bufs := {}; var tex := {}; var size := Vector2i.ZERO; var frame := 0; var flip := 0; var prev := Transform3D.IDENTITY; var samp: RID; var near: RID; var inst: Array[RDAccelerationStructureInstance] = []; var n_static := 0; var near_far := Vector2(0.08, 4200.0)
@@ -20,7 +21,8 @@ func submit(new_cells: Dictionary, names: Variant, d: Array, sky: SkyView) -> vo
 	mx.lock(); fresh.merge(new_cells, true); _dy = d; if names != null: order = names; static_dirty = true
 	if not new_cells.is_empty(): static_dirty = true
 	var e := sky.env; var hz := sky.hz_c.srgb_to_linear(); var zn := sky.zn_c.srgb_to_linear(); var k: float = e.ambient_light_energy * e.background_energy_multiplier; var f := e.fog_light_color.srgb_to_linear(); var sc := sky.sun.light_color.srgb_to_linear() * sky.sun.light_energy
-	_sky = {sun = sky.sun.global_basis.z, col = sc, hz = hz * k, zn = zn * k, fog = Color(f.r * e.fog_light_energy, f.g * e.fog_light_energy, f.b * e.fog_light_energy, e.fog_density)}; mx.unlock()
+	_sky = {sun = sky.sun.global_basis.z, col = Color(sc.r * 0.77, sc.g * 0.91, sc.b * 1.16),   # as bright and as cool as the picture without rays
+		 hz = hz * k * 1.40, zn = zn * k * 1.6, fog = Color(f.r * e.fog_light_energy, f.g * e.fog_light_energy, f.b * e.fog_light_energy, e.fog_density * 2.6)}; mx.unlock()
 
 func _u(t: int, b: int, r: RID, s := RID()) -> RDUniform:
 	var x := RDUniform.new(); x.uniform_type = t; x.binding = b; if s.is_valid(): x.add_id(s)
@@ -53,7 +55,7 @@ func _setup_vulkan(m: PackedByteArray) -> void:
 		for g in geos[k]: var a := RDAccelerationStructureGeometry.new(); a.flags = RenderingDevice.ACCELERATION_STRUCTURE_GEOMETRY_OPAQUE_BIT; a.vertex_buffer = bufs.v; a.vertex_stride = 12; a.vertex_format = RenderingDevice.DATA_FORMAT_R32G32B32_SFLOAT; a.vertex_count = total; a.index_buffer = bufs.i; a.index_offset = g[2] * 4; a.index_count = g[3]; L.append(a)
 		blas[k] = rd.blas_create(L, RenderingDevice.ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT); rd.blas_build(blas[k])
 	tlas = rd.tlas_create(RayTracing.MAX + 600, RenderingDevice.ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT)
-func _inst(e: Array) -> RDAccelerationStructureInstance: var n := RDAccelerationStructureInstance.new(); var key: String = e[0]; n.blas = blas[key]; n.transform = e[1]; n.id = first[key]; n.mask = 2 if key == "terrain" else 1; n.hit_sbt_range = hr; n.flags = RenderingDevice.ACCELERATION_STRUCTURE_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT; return n
+func _inst(e: Array) -> RDAccelerationStructureInstance: var n := RDAccelerationStructureInstance.new(); var key: String = e[0]; n.blas = blas[key]; n.transform = e[1]; n.id = first[key]; n.mask = LAYER.get(key, 1); n.hit_sbt_range = hr; n.flags = RenderingDevice.ACCELERATION_STRUCTURE_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT; return n
 func _textures(s: Vector2i) -> void:
 	for t in tex.values(): rd.free_rid(t)
 	tex.clear(); size = s; reset = true; held = {}; var f := RDTextureFormat.new(); f.width = s.x; f.height = s.y; f.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
@@ -79,7 +81,7 @@ func _gather_mac(again: bool, new_cells: Dictionary, names: Array, dy: Array) ->
 var fixed := []
 func _numbers(L: Array) -> Array:
 	var at := PackedFloat32Array(); var ids := PackedInt32Array()
-	for e in L: if which.has(e[0]): var x: Transform3D = e[1]; var b := x.basis; var o := x.origin; at.append_array([b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z, o.x, o.y, o.z]); ids.append_array([which[e[0]], first[e[0]], 2 if e[0] == "terrain" else 1])
+	for e in L: if which.has(e[0]): var x: Transform3D = e[1]; var b := x.basis; var o := x.origin; at.append_array([b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z, o.x, o.y, o.z]); ids.append_array([which[e[0]], first[e[0]], LAYER.get(e[0], 1)])
 	return [at, ids]
 
 func _render_callback(_t: int, data: RenderData) -> void:

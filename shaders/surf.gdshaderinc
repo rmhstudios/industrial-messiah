@@ -17,6 +17,8 @@ uniform float wear_metal = 0.6;
 uniform float wear_rough = 0.35;
 uniform float through = 0.0;    // daylight through a sail
 uniform float settle = 1.0;     // sand that drifts up against the foot of things
+uniform float grime = 0.0;      // rust and oil running down steep faces, a dirty lower hull, blotches. For big machines
+uniform float flake = 0.0;      // old paint: chips through primer to rust, faded patches, scratches. For hulls people stand next to
 uniform float seams = 0.0;      // panel spacing in metres, 0 = none
 uniform int joint = 0;          // what the panels are held with: 1 tie holes of cast concrete, 2 rivets
 uniform float macro = 1.0;      // broad patches, so the texture's repeat does not show
@@ -24,22 +26,34 @@ uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 global uniform float dark;
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float glow_power = 0.0;
-uniform int anim = 0;           // 1 spin Y, 2 spin Z, 3 piston Y, 4 swing X, 5 slow sweep Y
-uniform bool chevrons = false;   // a running belt. anim 6 straight, 7 and 8 bends; INSTANCE_CUSTOM.y is its speed
-uniform float hurt = 0.0;
+uniform int anim = 0;           // what moves, see ANIM in mats.gd and clockwork() below
+uniform bool chevrons = false;   // a running belt. anim 6 straight, 7 and 8 bends
+#ifdef CUT
+uniform vec3 cut_lo; uniform vec3 cut_hi;   // the part of a hull that makes room for the cab you sit in, see cockpit.gd
+#endif
 global uniform vec4 sand_color;
 global uniform float storm;
 global uniform float beat;       // of every drumstake, 1 is the blow
 varying vec4 baked;   // sky seen, worn edge, hollow
-varying vec3 op; varying vec3 on; varying float act; varying flat float run;
+global uniform vec4 gears;       // seconds of the clockwork, how far the wind has turned, where the sun stands, how far panels lean to it. BuildView sets it
+varying vec3 op; varying vec3 on; varying flat vec3 run;   // of a belt: metres gone, metres a second now, and at full speed
+varying flat float lamp; varying flat float harm;   // how bright its lights are, how broken it is
+#ifdef WRAITH
+varying vec3 shift;
+#else
 varying flat vec3 shift;   // no two machines wear the same stains
+#endif
 varying flat vec3 bx; varying flat vec3 by; varying flat vec3 bz;
 #ifdef FIGURE
 uniform sampler2D joints : filter_nearest, repeat_disable;
+uniform bool light = false;   // made of light: the pen leaves it alone
+uniform int cloak = 1;   // who wears one: 0 nobody, 1 everybody, 2 every second figure
 uniform sampler2D capes : filter_nearest, repeat_disable;   // points of the simulated cloth, native/src/cloth.rs
 uniform bool house_slot = false;
 uniform bool soft = false;          // cloth: light shines through
-varying flat vec4 who;
+varying flat vec4 who; varying flat float limb;   // 1 an arm, 2 what it holds
+uniform int arms = 1;   // how your own are drawn: 0 bare, 1 bound in linen, 2 gloves, 3 made of light, 4 not at all
+uniform bool flesh = false;
 const ivec2 CAPE = ivec2(17, 21);
 vec3 cape_at(ivec2 q, int row) { q = clamp(q, ivec2(0), CAPE - 1); return texelFetch(capes, ivec2(q.y * CAPE.x + q.x, row), 0).xyz; }
 // A smooth surface through the points: position, and the two directions along it.
@@ -56,8 +70,86 @@ const vec3 HOUSE[6] = vec3[](vec3(.60,.24,.05), vec3(.20,.012,.012), vec3(.02,.0
 mat2 rot2(float a) { float s = sin(a), c = cos(a); return mat2(vec2(c, s), vec2(-s, c)); }
 float hash1(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 
+#ifndef FIGURE
+// Everything a building does is worked out here from four numbers that change only when it starts, stops, aims or is hit:
+// INSTANCE_CUSTOM.x how far its gears had turned, y how fast they turned then and are to turn (two numbers up to 250), z what it is
+// (1 a thing, 2 a machine, 3 one without power, plus 8 times its damage, plus 4096 for a belt and its speed), w when that was.
+// So a machine runs up and down in its own time, nothing jumps, and it costs the processor nothing per frame. See BuildView._gear.
+const float LAG = 0.9, T60 = 0.10471976;   // whole multiples of T60 come round every minute, so the clock may be wound back
+float ease5(float a, float b, float x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * x * (x * (x * 6.0 - 15.0) + 10.0); }
+mat3 about_x(float a) { float s = sin(a), c = cos(a); return mat3(vec3(1, 0, 0), vec3(0, c, s), vec3(0, -s, c)); }
+mat3 about_y(float a) { float s = sin(a), c = cos(a); return mat3(vec3(c, 0, -s), vec3(0, 1, 0), vec3(s, 0, c)); }
+mat3 about_z(float a) { float s = sin(a), c = cos(a); return mat3(vec3(c, s, 0), vec3(-s, c, 0), vec3(0, 0, 1)); }
+// Looks one way, waits, turns, looks another way. -1 to 1.
+float look(float t, float seed, float hold) { float k = t / hold + seed * 37.0, i = floor(k); vec2 h = fract(sin(vec2(i, i + 1.0) * 12.9898 + seed * 78.233) * 43758.5453) * 2.0 - 1.0; return mix(h.x, h.y, ease5(0.0, 0.32, k - i)); }
+const float TL = 1.45, TR = 0.56;   // half the length of a harvester's track between its end wheels, and their radius with the plates on. tools/blender/models.py
+vec4 tread(float s) {   // a point of the track: ahead, up, and how far the plate there has turned over
+	float l = 2.0 * TL, a = PI * TR; s = mod(s, 2.0 * (l + a)); if (s < l) return vec4(TL - s, -TR, 0.0, 0.0); s -= l; if (s < a) { float q = s / TR; return vec4(-TL - TR * sin(q), -TR * cos(q), q, 0.0); }
+	s -= a; if (s < l) return vec4(s - TL, TR, PI, 0.0); float q = (s - l) / TR; return vec4(TL + TR * sin(q), TR * cos(q), PI + q, 0.0);
+}
+// A harvester's track unit after it ran so many metres: the plates go round, the wheels turn.
+mat3 track(float metres, vec3 v, vec2 uv, vec2 uv2, out vec3 from, out vec3 to) {
+	from = vec3(uv.y, uv2.x, uv2.y); to = from; if (uv.x > 10.0) return about_x(-metres * TAU / (4.0 * TL + TAU * TR) * (abs(from.z) > 1.1 ? 3.0 : 6.0));   // whole turns in a lap, as metres start over after one
+	 if (uv.x > 0.5) return mat3(1.0);
+	vec2 q = vec2(-v.z, v.y), n = vec2(q.x - clamp(q.x, -TL, TL), q.y); float len = max(length(n), 0.001);
+	float s = abs(q.x) <= TL ? (q.y < 0.0 ? TL - q.x : 3.0 * TL + PI * TR + q.x) : (q.x < 0.0 ? 2.0 * TL + TR * acos(clamp(-n.y / len, -1.0, 1.0)) : 4.0 * TL + PI * TR + TR * acos(clamp(n.y / len, -1.0, 1.0)));
+	vec4 a = tread(s), b = tread(s + metres); from = vec3(v.x, a.y, -a.x); to = vec3(v.x, b.y, -b.x); return about_x(-(b.z - a.z));
+}
+// Small moving parts of a hull: uv.x what it does, the rest where it turns.
+mat3 rigged(vec2 uv, vec2 uv2, float work, float act, out vec3 from, out vec3 to) {
+	int k = int(uv.x + 0.5); from = vec3(uv.y, uv2.x, uv2.y); to = from; float w = work * T60 * 19.0, f = fract(work / 4.0);
+	switch (k) {
+		case 1: return about_x(-w);
+		case 2: return about_z(w);
+		case 3: return about_y(w * 3.0);
+		case 8: return about_y(work * T60 * 9.0);
+		case 4: to.y += 0.13 * sin(w); break;
+		case 5: to.y -= 0.13 * sin(w); break;
+		case 6: return about_x(0.17 * sin(w));
+		case 7: return about_x(0.34 * sin(work * T60 * 7.0 - from.y * 1.1) * (0.35 + 0.65 * act));
+	}
+	return mat3(1.0);
+}
+// -> how the point is turned, about `from`, which ends up at `to`.
+vec2 swell(vec2 q) { return vec2(q.x * 7.0 + TIME * 1.1, q.y * 6.0 - TIME * 0.8 + sin(q.x * 4.0 + TIME * 0.5) * 1.5); }   // the sand in the planning basin
+mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float work, float act, out vec3 from, out vec3 to) {
+	from = vec3(0.0); to = from; float since = max(gears.x - c.w, 0.0);
+	switch (anim) {
+		case 1: return about_y(work * T60 * 57.0);   // a fan
+		case 2: return about_z(gears.y * floor(17.0 + seed * 7.0) / 20.0);   // blades in the wind
+		case 3: to.y = (beat < 0.86 ? smoothstep(0.02, 0.80, beat) : 1.0 - pow((beat - 0.86) / 0.14, 2.0)) * 0.92 * act; break;
+		case 4: {   // an arm at the bench: swings over, dips, works, comes up
+			float k = work / 5.0, i = floor(k), f = k - i, side = mod(i, 2.0) * 2.0 - 1.0, down = 0.44 * (ease5(0.33, 0.45, f) - ease5(0.72, 0.88, f)) - 0.07 * (ease5(0.24, 0.32, f) - ease5(0.32, 0.38, f)) - 0.05 * (ease5(0.82, 0.88, f) - ease5(0.88, 1.0, f));
+			down += 0.012 * sin(work * T60 * 360.0) * act * step(0.45, f) * step(f, 0.72); return about_y(mix(side, -side, ease5(0.02, 0.30, f)) * 0.50) * about_x(-down); }
+		case 5: return about_y(look(gears.x, seed, 16.0) * 1.4);
+		case 16: return about_y(look(gears.x, seed, 6.4) * 2.2);
+		case 11: case 12: {   // a drill: bites its way down, is pulled up, starts over
+			float f = fract(work / 12.0), deep = ease5(0.0, 0.70, f) - ease5(0.74, 0.94, f); to = vec3(sin(work * 31.0), 0.0, cos(work * 27.0)) * 0.006 * act * deep; to.y = -deep * (anim == 11 ? 0.24 : 0.55); return about_y(work * T60 * 38.0); }
+		case 13: case 18: {   // a gun: x from where, y to where it turns, w since when, z when it fired
+			float t = max(gears.x - c.z, 0.0), kick = anim == 13 ? 0.16 * smoothstep(0.0, 0.025, t) * exp(-t * 7.0) : 0.42 * smoothstep(0.0, 0.04, t) * exp(-t * 1.8); mat3 m = about_y(mix(c.x, c.y, ease5(0.0, 1.3, since))); to = m * vec3(0.0, 0.0, kick); return m * about_x(kick * (anim == 13 ? 0.22 : 0.10)); }
+		case 14: { float a = 0.4189; vec2 d = normalize(sun.xz + 1e-5); float q = gears.w, s_ = sin(q), k = 1.0 - cos(q); vec3 x = vec3(d.y, 0.0, -d.x);   // leans to the sun
+			mat3 lean = mat3(vec3(1.0 - k * x.z * x.z, x.z * s_, k * x.x * x.z), vec3(-x.z * s_, cos(q), x.x * s_), vec3(k * x.x * x.z, -x.x * s_, 1.0 - k * x.x * x.x)); return lean * about_x(-a); }
+		case 15: { float f = fract(work / 20.0); to.y = 5.55 * (ease5(0.12, 0.42, f) - ease5(0.58, 0.88, f)); to.x = 0.006 * sin(work * 23.0) * act * step(0.12, f) * step(f, 0.88); break; }   // the pod on its rails
+		case 17: { float up = smoothstep(0.0, 0.10, since) - ease5(1.3, 5.5, since); return about_x(1.15 * up + 0.16 * exp(-since * 4.0) * sin(since * 26.0) * smoothstep(0.06, 0.14, since)); }   // the throwing arm: up at once, wound down slowly
+		case 19: { float up = mix(c.x, c.y, ease5(0.0, c.y > 0.5 ? 0.42 : 1.1, since)); from = v; to = vec3(v.x, min(v.y + up * 2.62, 2.60 + v.y * 0.04), v.z); break; }   // a shutter: its slats go up behind the lintel
+		case 10: return track(c.x, v, uv, uv2, from, to);
+		case 9: return rigged(uv, uv2, work, act, from, to);
+		// stations. x eases to 1 while somebody works there
+		case 20: from = v; to = vec3(v.x, v.y * (1.0 - 0.93 * c.x), v.z); break;   // slats fold up under the lintel
+		case 21: return about_y(TIME * 0.15 + c.x * 5.0 + sin(TIME * 0.9) * 0.4 * c.x);
+		case 22: { vec2 u = swell(v.xz); from = v; to = v + vec3(0.0, (0.003 + 0.012 * c.x) * (1.0 - smoothstep(0.62, 0.88, length(v.xz))) * (sin(u.x) + sin(u.y)), 0.0); break; }
+		case 23: { float f = fract(TIME * 0.45); to.y = -c.x * 0.24 * (f < 0.12 ? f / 0.12 : 1.0 - smoothstep(0.30, 0.95, f)); break; }
+		case 24: return about_x(TIME * 9.0 * step(0.5, c.x));
+		case 25: {   // a windsock hangs, and stands out in a storm
+			float far = max(v.x - 0.45, 0.0), d = -0.55 * (1.0 - min(storm * 1.5, 1.0)) + sin(TIME * 0.7) * 0.10; vec3 q = v; q.y += far * d + sin(far * 3.0 - TIME * (4.0 + storm * 6.0)) * 0.05 * far; q.z += sin(far * 2.2 - TIME * 3.1) * 0.05 * far;
+			mat3 m = about_y(sin(TIME * 0.31) * 0.5 + sin(TIME * 0.83) * 0.2); from = v; to = m * q; return m; }
+	}
+	return mat3(1.0);
+}
+#endif
+
 void vertex() {
-	act = INSTANCE_CUSTOM.x; run = INSTANCE_CUSTOM.y * 10.0; baked = COLOR; shift = vec3(0.0);
+	baked = COLOR; shift = vec3(0.0); lamp = 1.0; harm = 0.0; run = vec3(0.0);
 #ifdef FIGURE
 	who = INSTANCE_CUSTOM; int code = int(who.y + 0.5); int row = int(who.x + 0.5), slot = code >> 3; who.y = float(code & 7);
 	int k = int(UV.x * 256.0); int j = min(k >> 4, 15) * 3, o = min(k & 15, 15) * 3; float m = UV.y;   // two joints and the share of the second
@@ -65,34 +157,74 @@ void vertex() {
 	bool away = m > 1.5; m = away ? 0.0 : m;
 	bool cloth = UV.x >= 0.999; if (cloth) { j = 9; o = 9; m = 0.0; }
 	vec4 a = mix(texelFetch(joints, ivec2(j, row), 0), texelFetch(joints, ivec2(o, row), 0), m), b = mix(texelFetch(joints, ivec2(j + 1, row), 0), texelFetch(joints, ivec2(o + 1, row), 0), m), c = mix(texelFetch(joints, ivec2(j + 2, row), 0), texelFetch(joints, ivec2(o + 2, row), 0), m);
-	op = VERTEX; on = NORMAL;
+	if (!cloth && !away && (j == 27 || o == 27 || j == 15 || o == 15)) {   // from the wrist down the hand turns with what it holds
+		float w = smoothstep(0.905, 0.850, VERTEX.y); int h = VERTEX.x > 0.0 ? 49 : 52;
+		if (w > 0.0) { a = mix(a, texelFetch(joints, ivec2(h, row), 0), w); b = mix(b, texelFetch(joints, ivec2(h + 1, row), 0), w); c = mix(c, texelFetch(joints, ivec2(h + 2, row), 0), w); }
+	}
+	op = VERTEX; on = NORMAL; limb = cloth ? 0.0 : (UV.y > 1.5 ? 2.0 : float((j >= 12 && j <= 15) || (j >= 24 && j <= 27) || (o >= 12 && o <= 15) || (o >= 24 && o <= 27)));
+	if (limb == 1.0 && arms > 2 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) > 0.50) { limb = 3.0; }   // only you see yourself like that
+	if (limb == 1.0 && (arms == 4 || (arms == 3 && !flesh))) { away = true; }
+	if (arms == 2 && flesh && limb == 1.0) { VERTEX += NORMAL * 0.004 * smoothstep(0.935, 0.925, VERTEX.y); }
 	bool skull = (j == 6 ? 1.0 - m : 0.0) + (o == 6 ? m : 0.0) > 0.45; vec4 nape = vec4(0.0, 1.50, 0.02, 1.0);
-	if (skull) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
+	if (skull || cloth) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
 	if (cloth) {
 		vec3 p, du, dv; cape_surface(vec2(UV.x - 1.0, UV.y), slot, p, du, dv); vec3 n = normalize(cross(dv, du)); float side = COLOR.a; op = vec3(UV.x - 1.0, 1.0 - UV.y, 0.0); on = vec3(0.0, 0.0, side > 0.5 ? 1.0 : -1.0);
 		p += n * (side - 0.5) * 0.012; n = side > 0.5 ? n : -n; vec3 x = normalize(du), y = normalize(-dv);
 		if (slot > 0) { a = vec4(1, 0, 0, 0); b = vec4(0, 1, 0, 0); c = vec4(0, 0, 1, 0); }
 		vec4 v = vec4(p, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = normalize(vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)));
 		vec3 zz = normalize(cross(x, y)); mat3 mm = mat3(MODEL_MATRIX) * mat3(vec3(a.x, b.x, c.x), vec3(a.y, b.y, c.y), vec3(a.z, b.z, c.z)); bx = normalize(mm * x); by = normalize(mm * y); bz = normalize(mm * zz);
+		if (cloak == 0 || (cloak == 2 && (row & 1) == 0)) VERTEX = vec3(0.0, -50.0, 0.0);
 	} else {
 	vec4 v = vec4(VERTEX, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = normalize(vec3(dot(a.xyz, NORMAL), dot(b.xyz, NORMAL), dot(c.xyz, NORMAL)));
 	bx = vec3(a.x, b.x, c.x); by = vec3(a.y, b.y, c.y); bz = vec3(a.z, b.z, c.z);
 	mat3 mm = mat3(MODEL_MATRIX); bx = normalize(mm * bx + 1e-6); by = normalize(mm * by + 1e-6); bz = normalize(mm * bz + 1e-6);
 	if (away) VERTEX = vec3(0.0, -50.0, 0.0);
+	if (light) {   // a halo has no edge: whoever looks at it sees the whole ring, behind the head
+		vec4 h = vec4(0.0, 1.710, 0.0, 1.0); vec3 hw = (MODEL_MATRIX * vec4(dot(a, h), dot(b, h), dot(c, h), 1.0)).xyz, to = normalize(CAMERA_POSITION_WORLD - hw), sx = normalize(cross(INV_VIEW_MATRIX[1].xyz, to));
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(hw - to * 0.15 + sx * op.x + cross(to, sx) * (op.y - 1.710), 1.0)).xyz;
+	}
 	if (skull && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * nape).xyz) < 0.50) { VERTEX = nape.xyz; }   // you do not see your own head. Your shadow keeps it
 	}
+	if ((skull || cloth) && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * nape).xyz) < 0.50) { VERTEX = nape.xyz; }   // you do not see your own head, nor the cape that swings past it when you stop. Your shadow keeps both
+#ifdef WRAITH
+	float beat12 = floor(TIME * 12.0) / 12.0; vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; run = vec3(who.w < -0.5 ? -who.w - 1.0 : 0.0, float(row) * 0.37, beat12);
+	vec3 N = normalize(mat3(MODEL_MATRIX) * NORMAL); float n0 = textureLod(noise_t, at.xz * 0.45 + vec2(at.y * 0.35 - beat12 * 0.55, run.y), 1.0).r, high = smoothstep(0.2, 1.8, op.y);
+#ifdef SHELL
+	at += N * (0.015 + (0.030 + 0.13 * n0) * high) + vec3(0.0, 1.0, 0.0) * max(n0 - 0.40, 0.0) * (0.10 + 1.7 * high) * (0.4 + 0.6 * max(N.y, 0.0)); at += normalize(at - MAIN_CAM_INV_VIEW_MATRIX[3].xyz) * 0.34; shift = N; if (away) { at.y = -50.0; }   // it burns behind the body, never before it
+	bool tool = m > 1.5 || (UV.x < 0.999 && UV.y > 1.5); if (tool || cloth) { at.y = -50.0; }
 #else
-	op = VERTEX; on = NORMAL; shift = fract(float(INSTANCE_ID) * vec3(0.6180, 0.7549, 0.5698)); mat3 r = mat3(1.0); float t = TIME * act + float(INSTANCE_ID) * 1.7;
-	if (anim == 1) { r = mat3(vec3(cos(t * 4.0), 0, -sin(t * 4.0)), vec3(0, 1, 0), vec3(sin(t * 4.0), 0, cos(t * 4.0))); }
-	else if (anim == 2) { float w = TIME * (1.1 + storm * 2.5) + float(INSTANCE_ID) * 1.7; r = mat3(vec3(cos(w), sin(w), 0), vec3(-sin(w), cos(w), 0), vec3(0, 0, 1)); }
-	else if (anim == 3) { VERTEX.y += (beat < 0.86 ? smoothstep(0.02, 0.80, beat) : 1.0 - pow((beat - 0.86) / 0.14, 2.0)) * 0.92 * act; }
-	else if (anim == 4) { float w = sin(t * 2.6) * 0.5 * act; r = mat3(vec3(1, 0, 0), vec3(0, cos(w), sin(w)), vec3(0, -sin(w), cos(w))); }
-	else if (anim == 5) { float w = sin(TIME * 0.35 + float(INSTANCE_ID)) * 1.4; r = mat3(vec3(cos(w), 0, -sin(w)), vec3(0, 1, 0), vec3(sin(w), 0, cos(w))); }
-	VERTEX = r * VERTEX; NORMAL = r * NORMAL; mat3 mm = mat3(MODEL_MATRIX) * r; bx = normalize(mm[0]); by = normalize(mm[1]); bz = normalize(mm[2]);
+	at += N * (n0 - 0.5) * 0.05 * (1.0 - smoothstep(0.02, 0.10, metallic)); shift = N;
+#endif
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+#endif
+#else
+	vec4 c = INSTANCE_CUSTOM; op = VERTEX; on = NORMAL; float seed = fract(float(INSTANCE_ID) * 0.6180), work = 0.0, act = 0.0; bool gun = anim == 13 || anim == 18, own = gun || anim == 10 || anim == 17 || anim == 19;
+	if (!own && c.z > 0.5) {
+		vec2 at = floor(MODEL_MATRIX[3].xz * 2.0 + 0.5); seed = fract(sin(dot(at, vec2(12.9898, 78.233))) * 437.5453);   // by place: another one's removal must not change it
+		float since = max(gears.x - c.w, 0.0), v0 = floor(c.y / 256.0) / 250.0, v1 = mod(c.y, 256.0) / 250.0, lag = c.z >= 4096.0 ? 0.10 : LAG, e = exp(-since / lag); act = mix(v1, v0, e); work = c.x + v1 * since + (v0 - v1) * lag * (1.0 - e);
+		if (c.z >= 4096.0) { run = vec3(mod(work * (c.z - 4096.0), 2.0), act * (c.z - 4096.0), c.z - 4096.0); }
+		else {
+			float what = mod(c.z, 8.0); harm = floor(c.z / 8.0) / 15.0;
+			if (what > 1.5) {   // at work: lit. Waiting for something: its lamps breathe. No power: dark, one flickers now and then
+				float rest = what > 2.5 ? 0.02 + 0.5 * step(0.97, fract(sin(floor(gears.x * 9.0 + seed * 90.0) * 12.9898) * 437.5453)) : 0.05 + 0.60 * pow(0.5 + 0.5 * sin(gears.x * 1.9 + seed * 6.28), 3.0); lamp = mix(rest, 1.0 + 0.10 * sin(work * 9.0) * sin(work * 5.3), act);
+				if (anim == 0 || anim == 9) VERTEX.xz += vec2(sin(work * 19.0), cos(work * 23.0)) * 0.0010 * act * max(op.y, 0.0);   // it shakes a little on its footing
+			}
+		}
+	}
+	shift = fract(seed * vec3(1.0, 7.549, 15.698)); vec3 from, to; mat3 r = clockwork(c, VERTEX, UV, UV2, (gears.z > 9.0 ? vec3(0.0) : vec3(sin(gears.z), 0.0, cos(gears.z))) * mat3(MODEL_MATRIX), seed, work, act, from, to);
+	if (anim == 22) { vec2 u = swell(VERTEX.xz); NORMAL = normalize(NORMAL - vec3(cos(u.x) * 7.0, 0.0, cos(u.y) * 6.0) * (0.003 + 0.012 * c.x) * (1.0 - smoothstep(0.62, 0.88, length(VERTEX.xz)))); }
+	if (COLOR.a < 0.99 && !IN_SHADOW_PASS) {   // a rail or cable, alpha is ten times its radius: never thinner than a pixel, or it breaks into dashes
+		float wide = COLOR.a * 0.1, dist = length((VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz), need = 1.25 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); VERTEX += NORMAL * max(0.0, min(need, wide * 6.0) - wide);
+	}
+	VERTEX = to + r * (VERTEX - from); NORMAL = r * NORMAL; mat3 mm = mat3(MODEL_MATRIX) * r; bx = normalize(mm[0]); by = normalize(mm[1]); bz = normalize(mm[2]);
 #endif
 }
 
+#ifndef WRAITH
 void fragment() {
+#ifdef CUT
+	if (all(greaterThan(op, cut_lo)) && all(lessThan(op, cut_hi))) { discard; }
+#endif
 	vec3 n = normalize(on); vec3 w = pow(abs(n), vec3(5.0)); w /= w.x + w.y + w.z; vec3 p = op * uv_scale + shift;
 	vec3 dx = dFdx(p), dy = dFdy(p); vec4 d = vec4(0.0); vec3 g = vec3(0.0);
 	if (w.x > 0.04) { vec4 q = tap(p.zy, dx.zy, dy.zy); d += q * w.x; g += vec3(0.0, q.b - 0.5, q.g - 0.5) * w.x; }
@@ -105,6 +237,15 @@ void fragment() {
 		d.r += (q.r - 0.5) * fine * 0.95; g += ax ? vec3(0.0, s.y, s.x) : (ay ? vec3(s.x, 0.0, s.y) : vec3(s.x, s.y, 0.0));
 	}
 	vec3 c = tint; float ro = rough;
+#ifdef FIGURE
+	float spun = 0.0;
+	if (flesh && limb > 0.5 && limb < 1.5) {
+		vec2 q = vec2(abs(op.x) - 0.232, op.z + 0.030); float a = atan(q.y, q.x) / TAU, e;
+		if (arms == 1 && op.y > 0.800) {   // strips of linen, wound upwards, each lying over the one below
+			float b = op.y / 0.030 + a + sin(a * TAU * 2.0 + floor(op.y / 0.030 + a) * 2.4) * 0.10; e = fract(b); c = mix(vec3(0.93, 0.86, 0.74), vec3(0.80, 0.70, 0.62), fract(floor(b) * 0.618)); c *= mix(0.42, 1.0, smoothstep(0.0, 0.30, e)) * mix(1.12, 1.0, smoothstep(1.0, 0.85, e)); ro = 0.9;
+		} else if (arms == 2 && op.y < 0.935) { float cuff = smoothstep(0.900, 0.904, op.y); c = mix(vec3(0.95, 0.90, 0.84), vec3(1.0, 0.66, 0.20), cuff); ro = mix(0.8, 0.4, cuff); c *= mix(1.0, 0.5, smoothstep(0.004, 0.0, abs(op.y - 0.899))); }
+	}
+#endif
 #ifndef FIGURE
 	vec2 mu = (op.xz + op.y * vec2(0.61, 0.83)) * 0.052 + shift.xy; vec4 mc = textureGrad(noise_t, mu, dFdx(mu), dFdy(mu)); c *= 1.0 + (mc.r - 0.5) * 0.42 * macro; ro += (mc.g - 0.5) * 0.16 * macro;
 #endif
@@ -133,21 +274,52 @@ void fragment() {
 	c *= mix(1.0, d.r * 2.0, detail);
 	if (chevrons) {
 		float side = op.x, along = -op.z; if (anim >= 7) { float s = anim == 8 ? 1.0 : -1.0; vec2 q = op.xz - vec2(s, -1.0); along = atan(-s * q.x, q.y) * 1.2732; side = length(q) - 1.0; }
-		float f = along - TIME * run, k = fract(f + abs(side) * 0.62), aa = fwidth(along) + 0.01; float mark = (smoothstep(0.0, aa, k) - smoothstep(0.24, 0.24 + aa, k)) * (1.0 - smoothstep(0.50, 0.53, abs(side)));
+		// marks one metre apart, on the fastest one two, or they would seem to run backwards. What moves far in a frame is smeared
+		float wide = run.z > 15.0 ? 2.0 : 1.0, f = (along - run.x) / wide, k = fract(f + abs(side) * 0.62 / wide), aa = fwidth(along) + 0.01 + run.y / 60.0 / wide; float mark = (smoothstep(0.0, aa, k) - smoothstep(0.24, 0.24 + aa, k)) * (1.0 - smoothstep(0.50, 0.53, abs(side)));
 		float rib = abs(fract(f * 8.0) - 0.5) * 2.0; c *= 0.8 + 0.35 * rib * clamp(1.0 - aa * 6.0, 0.0, 1.0); c = mix(c, vec3(0.62, 0.40, 0.12), mark * (0.62 + 0.5 * (d.r - 0.5)) * w.y);
 	}
 	// shade and wear are baked per corner of the mesh, far apart. The curve pulls the dark back to the joint it
 	// comes from, and the texture breaks it into grime and rubbed spots
 	float br = d.r - 0.5, open = 1.0 - pow(1.0 - clamp(baked.r, 0.0, 1.0), 1.9), seen = clamp(open + br * 3.2 * open * (1.0 - open), 0.0, 1.0), worn = smoothstep(0.42, 0.95, baked.g + br * 1.5) * 0.9, pit = smoothstep(0.38, 0.95, baked.b + br * 1.2);
-	c = mix(c, wear_tint, worn * wear); ro = mix(ro, wear_rough, worn * wear); float me = mix(metallic, wear_metal, worn * wear); c *= mix(0.42, 1.0, seen); ro += pit * 0.10;
+	c = mix(c, wear_tint, worn * wear); ro = mix(ro, wear_rough, worn * wear); float me = mix(metallic, wear_metal, worn * wear); float thin = smoothstep(0.006, 0.030, px) * smoothstep(0.05, 0.5, worn) * step(0.5, wear_metal * min(wear * 4.0, 1.0)); ro = mix(ro, max(ro, 0.75), thin); me *= 1.0 - 0.6 * thin;   // a metal edge thinner than a pixel does not glint, or it sparkles as a row of dots
+	c *= mix(0.42, 1.0, seen); ro += pit * 0.10;
+	if (flake > 0.0) {
+		bool ax = w.x == wm, ay = !ax && w.y == wm; vec2 v = ax ? op.zy : (ay ? op.xz : op.xy), u = v + shift.xy, ux = dFdx(u), uy = dFdy(u);
+		float broad = textureGrad(noise_t, u * 0.045, ux * 0.045, uy * 0.045).r, mid = textureGrad(noise_t, u * 0.7 + 0.3, ux * 0.7, uy * 0.7).g, small = textureGrad(noise_t, u * 2.9 + 0.7, ux * 2.9, uy * 2.9).r;
+		c *= mix(0.93, 1.14, smoothstep(0.30, 0.70, broad)) * (1.0 + (mid - 0.5) * 0.14);   // bleached by the sun, unevenly
+		// it lifts along joints and worn edges first, the middle of a sheet stays whole
+		vec2 q = 0.5 - abs(fract(v / max(seams, 0.5)) - 0.5); float edge = exp(-min(q.x, q.y) * max(seams, 0.5) * 11.0) + smoothstep(0.35, 0.9, baked.g) * 0.8;
+		float k = mid * 0.34 + small * 0.46 + (broad - 0.5) * 0.30 + min(edge, 1.2) * 0.20, soft_ = 0.010 + px * 0.5;
+		float primer = smoothstep(0.735 - soft_, 0.735 + soft_, k) * flake, bare = smoothstep(0.765 - soft_, 0.765 + soft_, k) * flake;
+		c = mix(c, c * vec3(0.50, 0.36, 0.28), primer * 0.8); c = mix(c, mix(vec3(0.070, 0.036, 0.022), vec3(0.15, 0.135, 0.12), mid), bare); ro = mix(ro, 0.62, bare); me = mix(me, 0.30, bare);
+		if (!ay) {   // rust weeps down from the joints
+			float run_ = textureGrad(noise_t, vec2(u.x * 1.7, u.y * 0.05), ux * vec2(1.7, 0.05), uy * vec2(1.7, 0.05)).g; float below = fract(-v.y / max(seams, 0.5)); c = mix(c, c * vec3(0.66, 0.46, 0.34), smoothstep(0.66, 0.84, run_) * exp(-below * 2.6) * flake * 0.75);
+		}
+	}
+	if (grime > 0.0) {
+		float h = op.x * abs(n.z) + op.z * abs(n.x), steep = 1.0 - smoothstep(0.75, 0.97, abs(n.y)); float run1 = texture(det, vec2(h * 0.33, op.y * 0.022)).r, run2 = texture(det, vec2(h * 0.09 + 0.37, op.y * 0.012)).r, blot = texture(det, op.xz * 0.035 + op.y * 0.02).r;
+		float drip = smoothstep(0.50, 0.74, run1 * 0.62 + run2 * 0.45 + pit * 0.22) * steep; c = mix(c, vec3(0.115, 0.042, 0.016), drip * grime * 0.75); c = mix(c, c * vec3(0.62, 0.56, 0.48), smoothstep(0.42, 0.66, blot) * grime * 0.7);
+		c *= mix(1.0, mix(0.42, 1.0, smoothstep(1.5, 7.5, op.y + (blot - 0.5) * 4.0)), grime); c = mix(c, vec3(0.03, 0.022, 0.016), pit * grime * 0.55); ro = mix(ro, 0.55, drip * grime * 0.5);
+	}
+	if (harm > 0.0) {   // soot and bare rust spread over what is badly hit
+		vec2 hu = (op.xz + op.y * vec2(0.7, 0.9)) * 0.16 + shift.xz; float hk = textureGrad(noise_t, hu, dFdx(hu), dFdy(hu)).r * 0.75 + d.r * 0.25, hm = smoothstep(0.66, 0.50, hk + (1.0 - harm) * 0.45); c = mix(c, vec3(0.022, 0.018, 0.015) + c * 0.10, hm * 0.88); ro = mix(ro, 0.92, hm); me *= 1.0 - hm;
+	}
 	vec3 nn = normalize(n + g * bump); vec3 wn = normalize(bx * nn.x + by * nn.y + bz * nn.z);
 	float up = wn.y + (d.r - 0.5) * 0.9; float ds = smoothstep(0.42, 0.98, up) * dust; ds = max(ds, dust * settle * 0.50 * exp(-max(op.y, 0.0) * 1.9) * smoothstep(0.35, 0.65, d.r + 0.12));
 	ds = max(ds, dust * pit * 0.55 * smoothstep(0.30, 0.70, d.r + 0.2)); ds *= mix(0.55, 1.0, seen); ds = clamp(ds, 0.0, 0.92); c = mix(c, sand_color.rgb * (0.75 + d.r * 0.5), ds);
-	ALBEDO = c; ROUGHNESS = clamp(mix(ro * mix(1.0, d.a * 1.35, detail * 0.8), 0.95, ds), 0.05, 1.0); METALLIC = me * (1.0 - ds); SPECULAR = 0.4; AO = seen; AO_LIGHT_AFFECT = 0.25;
-	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); if (!FRONT_FACING) { NORMAL = -NORMAL; }
-	EMISSION = glow * glow_power * (1.0 + dark * 1.8); if (through > 0.0) { BACKLIGHT = c * through; }
+	ALBEDO = c; ROUGHNESS = clamp(mix(ro * mix(1.0, d.a * 1.35, detail * 0.8), 0.95, ds), 0.05, 1.0); METALLIC = me * (1.0 - ds); SPECULAR = tint == vec3(0.0) ? 0.0 : 0.4; AO = seen; AO_LIGHT_AFFECT = 0.25;
 #ifdef FIGURE
-	EMISSION += vec3(1.0, 0.35, 0.15) * who.z * 1.6;
+	if (light) ROUGHNESS = 1.0;
+#endif
+	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); if (!FRONT_FACING) { NORMAL = -NORMAL; }
+	EMISSION = glow * glow_power * lamp * (1.0 + dark * 1.8); if (through > 0.0) { BACKLIGHT = c * through; }
+#ifdef FIGURE
+	EMISSION += vec3(1.0, 0.35, 0.15) * who.z * (0.08 + 1.5 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0));   // hit: its edge flares. Lit all over it is a paper cut-out
 	if (soft) { BACKLIGHT = c * 0.30; }
+	if (arms == 3 && flesh && limb > 0.5 && limb < 1.5) {   // light in the shape of a hand, which thins out towards the elbow
+		float tw = floor(TIME * 12.0) / 12.0, n1 = texture(noise_t, vec2(op.x + op.z, op.y * 0.6) * 2.2 + vec2(0.0, -tw * 0.30)).r, rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.6); if (n1 < smoothstep(0.90, 1.12, op.y) * 0.95) { discard; }
+		ALBEDO = vec3(0.35, 0.30, 0.22); BACKLIGHT = vec3(0.0); EMISSION = mix(vec3(1.05, 0.90, 0.66), vec3(1.6, 0.80, 0.20), clamp(rim * 1.1 + smoothstep(0.95, 1.10, op.y) * 0.6, 0.0, 1.0)) * (0.62 + 0.3 * n1); ROUGHNESS = 0.97; METALLIC = 0.0;
+	}
 #endif
 }
+#endif

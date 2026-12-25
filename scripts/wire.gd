@@ -1,9 +1,9 @@
 class_name Wire
 ## Packs the many small position updates into bytes. Every packet stays below 1200 bytes, so the internet never splits one.
 
-const KINDS := ["harvester", "thopter", "worm", "enemy", "guard", "wreck"]
-const STATES := ["", "idle", "seek", "go", "dig", "home", "unload", "approach", "emerge", "circle", "ride", "leave", "walk", "wind", "stagger", "fight"]
-static var SUBS: Array = [""] + Data.ENEMIES.keys()
+const KINDS := ["harvester", "thopter", "worm", "enemy", "guard", "wreck", "airlifter"]
+const STATES := ["", "idle", "seek", "go", "dig", "home", "unload", "approach", "emerge", "circle", "ride", "leave", "walk", "wind", "stagger", "fight", "away", "fly", "out", "land"]
+static var SUBS: Array = [""] + Data.ENEMIES.keys() + Data.BIG
 const ROWS := 32
 
 ## rows as made by Sim.ent_snapshot(). An empty world still sends one packet, so that things can disappear.

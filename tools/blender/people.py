@@ -47,6 +47,19 @@ def skin(bm):
                 off = FORE + ARM if fore[i] else REST; w = W[i].copy(); w[off] = 0
                 if w.sum() < .2: w = W[kd.find(bm.verts[i].co)[1]].copy()
                 W[i] = w / w.sum()
+    legs = [6, 7, 14, 10, 11, 15]; low = [v.co.z < .80 and W[v.index, legs].sum() > .5 for v in bm.verts]; seen = set()   # knees nearly touch: a piece belongs to the leg most of it is on, or a strap spans both
+    for a in range(len(W)):
+        if not low[a] or a in seen: continue
+        seen.add(a); todo = [a]; piece = []
+        while todo:
+            i = todo.pop(); piece.append(i)
+            for e in bm.verts[i].link_edges:
+                j = e.other_vert(bm.verts[i]).index
+                if low[j] and j not in seen: seen.add(j); todo.append(j)
+        l, r = W[np.ix_(piece, legs[:3])].sum(), W[np.ix_(piece, legs[3:])].sum()
+        if min(l, r) < .35*max(l, r):
+            good, bad = (legs[:3], legs[3:]) if l > r else (legs[3:], legs[:3])
+            for i in piece: W[i, good] += W[i, bad]; W[i, bad] = 0
     return W
 _arm = [i for i in used if BW[i][FORE + ARM].sum() > .6]; ARMS = KDTree(len(_arm)); [ARMS.insert(BV[i], i) for i in _arm]; ARMS.balance()
 HEAD = Vector((0, .02, 1.665)); _sk = {}
@@ -165,7 +178,7 @@ class Person:
             if joint is None and len(w):
                 arm = w[:, FORE + ARM].sum(1); bad = [e for e in bm.edges if abs(arm[e.verts[0].index] - arm[e.verts[1].index]) > (.30 if e.verts[0].co.z < 1.30 else .55)]
                 if bad: c = np.mean([(abs(e.verts[0].co.x), e.verts[0].co.y, e.verts[0].co.z) for e in bad], 0); print('  TORN %s: %d of %d edges join arm and trunk near %.2f %.2f %.2f' % (m, len(bad), len(bm.edges), *c))
-        baked = shade([(q[1], q[3]) for q in s.l], .30, .003, joints); names = []; out = bmesh.new(); uv = out.loops.layers.uv.new('UVMap'); col = out.loops.layers.float_color.new('Color')
+        baked = shade([(q[1], q[3]) for q in s.l], .30, .003, joints, {k for k, q in enumerate(s.l) if q[2] in TOOLS or q[2] in ('foreL', 'foreR') or q[0] in ('halo', 'hair', 'hairlight')}); names = []; out = bmesh.new(); uv = out.loops.layers.uv.new('UVMap'); col = out.loops.layers.float_color.new('Color')
         for m, bm, joint, wk in s.l:
             if m not in names: names.append(m)
             info = baked.pop(0)
@@ -181,7 +194,7 @@ class Person:
                     for x in range(X):
                         q = [(x,y), (x+1,y), (x+1,y+1), (x,y+1)]; q = q if side else q[::-1]; f = out.faces.new([g[b][a] for a, b in q]); f.material_index = mi; f.smooth = True
                         for l, (a, b) in zip(f.loops, q): l[uv].uv = (1 + a/X, 1 - b/Y); l[col] = (1, 0, 0, side)
-        me = bpy.data.meshes.new(s.name); out.to_mesh(me); [me.materials.append(mat(n)) for n in names]; me.set_sharp_from_angle(angle=rad(50)); me.color_attributes.active_color = me.color_attributes['Color']; me.color_attributes.render_color_index = 0
+        me = bpy.data.meshes.new(s.name); out.to_mesh(me); [me.materials.append(mat(n)) for n in names]; me.set_sharp_from_angle(angle=rad(50)); soft_ = [i for i, n in enumerate(names) if n.startswith('hair')]; sharp = me.attributes.get('sharp_edge'); ek = {e.key: e.index for e in me.edges}; [setattr(sharp.data[ek[k]], 'value', False) for p in me.polygons if sharp and p.material_index in soft_ for k in p.edge_keys]; me.color_attributes.active_color = me.color_attributes['Color']; me.color_attributes.render_color_index = 0
         o = bpy.data.objects.new('body', me); bpy.context.collection.objects.link(o); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, s.name + '.glb'), export_apply=True, export_yup=True, export_animations=False, export_texcoords=True, export_vertex_color='ACTIVE')
         [print('  %-9s %6d tris' % (q[0], sum(len(f.verts)-2 for f in q[1].faces))) for q in s.l if DRAFT and len(q[1].faces) > 700]; print('PERSON %-9s %d tris' % (s.name, sum(len(p.vertices)-2 for p in me.polygons)))
 
@@ -229,27 +242,161 @@ def belt(P, m, buckle, pouch, z=1.005):
     for x, a in ((-.150,-52), (.150,52), (-.105,-24), (-.12,-150), (.12,150)): r = rad(a); P.box(pouch, (sin(r)*.198,cos(r)*.142+.004,z-.012), (.062,.034,.078), (0,0,-a), 'body', .010, (.94,.8)); P.box(m, (sin(r)*.216,cos(r)*.160+.004,z+.012), (.064,.010,.030), (0,0,-a), 'body', .003)
 
 # ---------------------------------------------------------------- the settler: what players wear
-def worker(P):
-    suit(P, 'cloth2'); gloves(P, 'leather'); boots(P, 'leather', 'rubber', 'cloth'); belt(P, 'leather', 'copper', 'leather')
-    # quilted breast and back, three plates of scuffed ceramic over it
-    P.plate('quilt', lambda c: abs(c.x) < .22 and 1.0 < c.z < 1.52, [((0,0,1.47),(0,0,1)), ((0,0,1.045),(0,0,-1)), ((.165,0,1.3),(1,0,.22)), ((-.165,0,1.3),(-1,0,.22))], .016, .010, .004, 10, 1, only='chest', press=lambda p: .0075*abs(sin((p.z+.03*abs(p.x))*pi/.036))**.45)
-    for s in (-1, 1): P.plate('white', lambda c, s=s: c.x*s > -.02 and c.y > .0 and 1.2 < c.z < 1.47, [((s*.008,0,0),(-s,0,0)), ((0,0,1.425),(s*.35,0,1)), ((0,0,1.275),(s*-.30,0,-1)), ((s*.150,0,0),(s,0,.25)), ((0,.03,0),(0,-1,0))], .031, .008, .003, 14, 1)
-    P.plate('white', lambda c: abs(c.x) < .15 and c.y > 0 and 1.05 < c.z < 1.30, [((0,0,1.225),(0,0,1)), ((0,0,1.120),(0,0,-1)), ((.095,0,1.17),(1,0,-.4)), ((-.095,0,1.17),(-1,0,-.4)), ((0,.03,0),(0,-1,0))], .029, .008, .003, 14, 1)
+def at(a, b, off=0.): r = skull(a, b, 5); d = Vector((sin(rad(a))*cos(rad(b)), cos(rad(a))*cos(rad(b)), sin(rad(b)))); return HEAD + d*(r+off)
+def lock(P, m, pts, r, seg=6, flat=.55):
+    """A lock of hair along pts: thin at the root, full in the middle, fading to a point, flat against what it lies on."""
+    Q = [Vector(p) for p in pts]; K = []
+    for a, b, c, d in zip([Q[0]]+Q[:-2], Q[:-1], Q[1:], Q[2:]+[Q[-1]]): K += [.5*((2*b)+(c-a)*u+(2*a-5*b+4*c-d)*u*u+(3*b-a-3*c+d)*u**3) for u in (0, .5)]
+    K.append(Q[-1]); n = len(K); bm = bmesh.new(); R = []
+    for i, p in enumerate(K):
+        u = i/(n-1); d = (K[min(i+1,n-1)]-K[max(i-1,0)]).normalized(); o = Vector((p.x, p.y-HEAD.y, 0)); o = (o - d*o.dot(d)).normalized() if o.length > 1e-3 else d.cross(Vector((1,0,0))).normalized(); x = d.cross(o); w = r*(.45+.65*sin(min(1, u*1.35+.08)*pi*.62))*(1-smooth(.55,1.,u)*.95)
+        R.append([bm.verts.new(p + x*cos(k/seg*tau)*w*1.45 + o*sin(k/seg*tau)*w*flat) for k in range(seg)])
+    for a, b in zip(R, R[1:]): [bm.faces.new((a[k], a[(k+1)%seg], b[(k+1)%seg], b[k])) for k in range(seg)]
+    bm.faces.new(R[0][::-1]); bm.faces.new(R[-1]); P.add(m, bm, 'head', .2, solid=True)
+def clump(P, pts, r, kids=7, spread=1., steps=.34, frizz=.0016, g=None):
+    """Hair as it grows: strands that start side by side and draw together to a point, no two quite alike."""
+    Q = [Vector(p) for p in pts]; K = []
+    for a, b, c, d in zip([Q[0]]+Q[:-2], Q[:-1], Q[1:], Q[2:]+[Q[-1]]): K += [.5*((2*b)+(c-a)*u+(2*a-5*b+4*c-d)*u*u+(3*b-a-3*c+d)*u**3) for u in ((0,.34,.67) if steps < .4 else (0,.5))]
+    K.append(Q[-1]); n = len(K); F = []
+    for i, p in enumerate(K):
+        d = (K[min(i+1,n-1)]-K[max(i-1,0)]).normalized(); o = Vector((p.x, p.y-HEAD.y, max(0,p.z-HEAD.z)*.9)); o = (o - d*o.dot(d)); o = o.normalized() if o.length > 1e-3 else Vector((0,0,1)); F.append((p, d.cross(o), o))
+    for q in range(kids):
+        e = (q+.5)/kids*2-1; e += .25*(g.random()-.5); lift = .30*(1-e*e)+.35*g.random(); ph = g.random()*tau; end = 1-.16*g.random()*(q != kids//2); m = 'hairlight' if g.random() < .22 else 'hair'; bm = bmesh.new(); R = []; N = max(4, int(n*end)); w0 = r*1.55/kids*(1+.35*g.random())
+        for i in range(N):
+            u = i/(N-1); p, x, o = F[i]; s = r*spread*(1-.72*smooth(.25,1,u)); c = p + x*(e*s + frizz*sin(ph+u*9)) + o*(lift*r*.55*(1-u*.6) + frizz*.6*sin(ph*2+u*7)); w = w0*(.55+.55*sin(min(1,u*1.25+.12)*pi*.6))*(1-smooth(.62,1,u)*.94)
+            R.append([bm.verts.new(c + x*cos(k/4*tau)*w*1.35 + o*sin(k/4*tau)*w*1.1) for k in range(4)])
+        for a, b in zip(R, R[1:]): [bm.faces.new((a[k], a[(k+1)%4], b[(k+1)%4], b[k])) for k in range(4)]
+        bm.faces.new(R[0][::-1]); bm.faces.new(R[-1]); P.add(m, bm, 'head', .1, solid=True)
+PART = 13   # degrees off the middle where the hair divides
+def hair(P, m='hair'):
+    """Thick and tousled: a low hairline, a parting off the middle, locks over the brow, waves that flick out at the neck."""
+    import random; g = random.Random(11)
+    P.dome(m, (-180,180), (41,89), lambda a, b: .001 + .007*smooth(41,74,b), .006, (44,14), soft=9, edge=lambda a, b, x, y: (a, b + (1-y)*(8*math.exp(-((a-PART)/13)**2) - 44*smooth(48,78,abs(a)) - 22*smooth(80,120,abs(a)))))
+    top = lambda a, off: at(PART + (a-PART)*.4, 82, off)
+    # over the brow: every lock leaves the parting, rises, and falls to a point of its own. (from, tip across, tip height, size)
+    # One side is swept back off the forehead, the other falls over the brow, and one strand hangs between the eyes.
+    for q, (a, ta, tb, r) in enumerate(((36,62,-14,.0150), (30,56,8,.0140), (23,47,22,.0130), (16,33,30,.0110), (6,-8,-4,.0100), (3,-22,14,.0140), (-6,-38,6,.0150), (-15,-50,-6,.0160), (-24,-63,-20,.0150))):
+        s = 1 if a > PART else -1; up = .012 if s > 0 else 0; clump(P, [top(a, .012), at(PART+(a-PART)*.9, 64, .017+up*.4), at(a+(ta-a)*.40, 46, .019+up*.8), at(a+(ta-a)*.80+s*5, 28+tb*.25, .016+up*.5), at(ta+s*2, tb*.6+8, .010), at(ta-s*4, tb, .009)], r*1.05, 7 if r > .0105 else 4, g=g)
+    for layer in (0, 1, 2):
+        for s in (-1, 1):
+            n = 12 - layer
+            for i in range(n):
+                k = (i+.45*layer+.35*g.random())/n; a = 58 + 124*k; c = rad(a); off = .001 + .005*layer; q = at(s*a, 10 - 6*layer*(1-k), off); end = 1.505 - .050*k + .050*layer*(1-.4*k) + .022*g.random(); ph = g.random()*tau; L = q.z-end; o = Vector((s*sin(c), cos(c), 0)); tw = Vector((s*cos(c), -sin(c), 0))*(1 if i % 2 else -1)
+                p = [top(s*a*.7, .012), at(s*(20+a*.5), 66, .012 + .003*layer), at(s*(8+a*.85), 40, off+.003), q]
+                for u, w, h in ((.30,.000,.4), (.58,-.010,.9), (.82,.002,.7), (1.,.017+.009*g.random(),.0)): p.append(q + Vector((0,0,-L*u + (.005 if u == 1. else 0))) + o*(w + .004*sin(ph+u*6)) + tw*(.012*h*sin(ph*.3+1) + (.008 if u == 1. else 0)))
+                clump(P, [Vector((v.x*.95, v.y, v.z)) for v in p], .0150 + .005*g.random(), 6, g=g)
+def jaw(p):
+    """1 where a beard grows, 0 where it does not."""
+    d = p - HEAD; a = abs(math.degrees(math.atan2(d.x, d.y))); b = math.degrees(math.asin(max(-1, min(1, d.z/max(d.length, 1e-4)))))
+    lip = math.hypot(p.x/.024, (p.z-1.5760)/.0095); edge = -33 - 13*smooth(8,34,a) + 34*smooth(38,86,a); return smooth(edge+2, edge-5, b)*smooth(1.496, 1.512, p.z)*(1 if a < 92 else 0)*smooth(.9, 1.15, lip)*(0 if p.y < .02 else 1)
+def beard(P, m='hair'):
+    """A week's growth: the skin darkens along the jaw, short hairs lie on it, fuller at the chin and over the lip."""
+    import random; g = random.Random(8); pts = []
+    for _ in range(9000):
+        a = g.uniform(-84,84); b = g.uniform(-72,-4); q = at_skin(a, b)
+        if q is None: continue
+        k = jaw(q[0]); chin = math.exp(-(a/24)**2)*smooth(-44,-54,b); lipk = math.exp(-((q[0].z-1.5905)/.0045)**2)*(abs(q[0].x) < .030)
+        if k > .5 and g.random() < .16 + .42*chin + .75*lipk: pts.append((q, chin, lipk, a))
+    for (p, n), chin, lipk, a in pts:
+        l = .0085 + .0230*chin*(.7+.5*g.random()) + .0060*lipk; s = 1 if a > 0 else -1; down = Vector((s*(.75 if lipk > .4 else -.20*chin), .10+.25*chin, -1)); down = (down - n*down.dot(n)*.75).normalized(); e = p + down*l + n*(.0018 + .005*chin) + Vector((g.uniform(-1,1), 0, 0))*l*.18
+        lock(P, 'hairlight' if g.random() < .15 else m, [p - n*.001, p.lerp(e,.35) + n*.0016, p.lerp(e,.7) + n*.0018, e], .00062 + .00050*chin + .00025*lipk, 3, .8)
+def at_skin(a, b):
+    d = Vector((sin(rad(a))*cos(rad(b)), cos(rad(a))*cos(rad(b)), sin(rad(b)))); h = _face.ray_cast(HEAD + d*.35, -d, .30); return (h[0], h[1]) if h[0] else None
+_face = None
+def face(P):
+    """Open, tired, kind: strong brows over warm eyes, a lean jaw."""
+    bm = P.keep(P.body(), lambda c: c.z > 1.40 and abs(c.x) < .13)
+    for v in bm.verts:
+        for s in (-1, 1): d = v.co - Vector((s*.0335, .100, 1.6475)); k = 1-smooth(.4, 1., math.hypot(d.x/.026, d.z/.022)); v.co.z += (.0030 if d.z > 0 else -.0026)*k*smooth(0, .003, abs(d.z)) if v.co.y > .06 else 0
+        k = smooth(1.62, 1.54, v.co.z)*smooth(0, .05, v.co.y)*smooth(1.50, 1.53, v.co.z); v.co.x *= 1 - .13*k
+    global _face; P.fine(bm, 1); _face = BVHTree.FromBMesh(bm); mouth = lambda p: math.hypot(p.x/(.0225), (p.z-1.5762)/.0072) < 1 and p.y > .09   # the skin is parted by colour: lips, a beard's shadow, the rest
+    parts = {'lip': lambda p: mouth(p), 'stubble': lambda p: not mouth(p) and jaw(p) > .5, 'skin': lambda p: not mouth(p) and jaw(p) <= .5}; normals = {tuple(round(c, 5) for c in v.co): v.normal.copy() for v in bm.verts}
+    for name, f in parts.items(): q = bm.copy(); P.keep(q, f); P.add(name, q, wear=0)
     for s in (-1, 1):
-        P.plate('white', lambda c, s=s: c.x*s > .12 and 1.28 < c.z < 1.55, [((s*.155,0,1.44),(-s,0,-.35)), ((0,0,1.335),(s*.25,0,-1))], .020, .008, .003, 10, 1, only='soft')
-        P.plate('white', lambda c, s=s: c.x*s > 0 and c.y > -.02 and .40 < c.z < .66, [((0,0,.585),(0,0,1)), ((0,0,.455),(0,0,-1)), ((0,.020,.5),(0,-1,0))], .024, .010, .004, 12, 1)
-        P.plate('leather', lambda c, s=s: c.x*s > 0 and .30 < c.z < .66, [((0,0,.545),(0,0,1)), ((0,0,.515),(0,0,-1))], .018, .006, .002, 8)
-    wraps(P, 'cloth', 1, .975, 1.135, 6); wraps(P, 'cloth', -1, .975, 1.135, 6); P.plate('leather', lambda c: c.x < -.186 and .95 < c.z < 1.12, [((0,0,1.075),(0,0,1)), ((0,0,1.000),(0,0,-1)), ((-.238,0,0),(1,0,0))], .030, .010, .004, 10, only='arm')
-    P.box('glass', (-.300,.004,1.036), (.010,.036,.052), (0,0,0), 'foreL', .003); P.box('glowblue', (-.3055,.004,1.050), (.004,.026,.005), (0,0,0), 'foreL', .001)
-    harness(P, 'leather')
-    # head: skin, wrapped cloth, a smooth mask with one slit of dark glass
-    P.dome('cloth2', (-180,180), (-52,89), .008, .006, (40,18), soft=9)
-    ring = lambda x: x*x
-    P.dome('white', (-74,74), (-47,-4), lambda a, b: .013 + .016*math.exp(-(a/34)**2)*smooth(-50,-18,b), .007, (26,12), soft=9, edge=lambda a, b, x, y: (a, b + 7*ring(x)*(1-y) - 3*ring(x)*y))
-    P.dome('glass', (-80,80), (-1,17), lambda a, b: .019, .006, (28,5), soft=10)
-    P.dome('leather', (-82,82), (-7,0), lambda a, b: .024, .012, (30,3), soft=10); P.dome('leather', (-180,180), (17,25), lambda a, b: .022, .012, (48,3), soft=10)
-    for s in (-1, 1): P.lathe('copper', [(.017,0),(.020,.003),(.020,.012),(.015,.016),(.014,.012),(.002,.012)], HEAD + Vector((s*.060,.092,-.062)), (-90,0,-s*36), 18, 'head')
-    scarf(P, 'cloth'); hood(P, 'cloth'); still(P); leaf(P); sifter(P); wand(P); pick(P); stake(P); P.cloth('cloth')
+        c = Vector((s*.0335, .0835, 1.6470)); b = bmesh.new(); bmesh.ops.create_uvsphere(b, u_segments=16, v_segments=12, radius=.0148); b.transform(Matrix.Translation(c)); P.add('sclera', b, 'head', 0, solid=True)
+        P.lathe('iris', [(.001,-.003),(.0088,-.003),(.0088,.0010),(.001,.0022)], c + Vector((0,.0135,0)), (-90,0,0), 18, 'head'); P.lathe('pupil', [(.001,-.001),(.0048,0),(.0042,.0010),(.001,.0014)], c + Vector((0,.0152,0)), (-90,0,0), 14, 'head'); P.lathe('white', [(.0005,-.001),(.0019,0),(.0005,.0008)], c + Vector((.0026,.0168,.0026)), (-90,0,0), 8, 'head')
+        
+        for i in range(46):   # the brow, hair by hair: upright by the nose, lying flat toward the temple
+            u = (i % 23 + .5)/23; row = i//23; a0 = 8+27*u; b0 = -1.2 + 6.4*sin(min(1,u*1.25)*pi*.62) - 5.*smooth(.65,1,u) + (row-.5)*2.6*(1-.75*u); q = at_skin(s*a0, b0)
+            if q: p, n = q; d = Vector((s*(.35+.75*u), 0, .75-1.05*u)); d = (d - n*d.dot(n)).normalized(); e = p + d*(.0115-.002*u); lock(P, 'hair', [p - n*.001, p.lerp(e,.4) + n*.0022, p.lerp(e,.75) + n*.0020, e + n*.0004], .00125, 3, .9)
+        lock(P, 'hair', [Vector((s*.0215,.0985,1.6495)), Vector((s*.0335,.1010,1.6555)), Vector((s*.0475,.0935,1.6490))], .0017, 5, .8)
+def halo(P):
+    """Light, not metal: a ring, a finer one inside it, and rays that make a cross."""
+    C = Vector((0, -.105, 1.710)); ring = lambda r, w, n=96: P.tube('halo', [C + Vector((sin(k/n*tau)*r, 0, cos(k/n*tau)*r)) for k in range(n+1)], w, 6, 'head')
+    ring(.205, .0056); ring(.184, .0020)
+    for k in range(72):
+        a = k/72*tau; big = k % 18 == 0; mid = k % 6 == 0; near = min(abs((math.degrees(a)+45) % 90 - 45), 45); l = .150 if big else .070 if mid else .020 + .055*max(0, 1-near/17); r0 = .218
+        if k == 36: continue
+        d = Vector((sin(a), 0, cos(a))); x = Vector((cos(a), 0, -sin(a))); w = .0062 if big else .0030 if mid else .0018; b = bmesh.new(); q = [b.verts.new(C + d*r + x*o + Vector((0, y, 0))) for r, o, y in ((r0,-w,0), (r0,w,0), (r0+l*.35,w*1.25,0), (r0+l,0,0), (r0+l*.35,-w*1.25,0))]; f = b.faces.new(q); b.normal_update(); P.thicken(b, .002); P.add('halo', b, 'head', 0)
+def pleat(a, u, s=0.): return (abs(sin(9.5*a+.8*sin(3*a+s)+.5*u))**.7 - .55) + .35*sin(4*a+s+u)
+def fray(a, k=1.): return k*(.007*sin(31*a)+.006*sin(47*a+1)+.010*sin(5*a+2))
+def tier(P, mat_, z0, z1, lift=0., slant=0., n=108, Z=26, tw=0.):
+    """A skirt in pleats from z0 to z1. slant: how much lower it hangs on the left. The hem is worn."""
+    bm = bmesh.new(); R = []
+    for j in range(Z+1):
+        t = j/Z; ring = []
+        for i in range(n):
+            a = i/n*tau; z = z0 + (z1 + slant*cos(a) - z0)*t; u = min(max((1.115-z)/1.07, 0), 1); w = .150 + .118*u**1.25; d = .108 + .128*u**1.35; f = (.004 + .024*u**.8)*(1 if not tw else .75); p = pleat(a + tw*t, u, tw*3)
+            ring.append(bm.verts.new((cos(a)*(w + lift + f*p), sin(a)*(d + lift + f*p) + .006 - .030*u*u*(sin(a) < 0)*abs(sin(a)), z + (fray(a) if j == Z else 0))))
+        R.append(ring)
+    for a, b in zip(R, R[1:]): [bm.faces.new((a[i], b[i], b[(i+1)%n], a[(i+1)%n])) for i in range(n)]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update(); P.thicken(bm, .006); P.side[len(P.l)] = 'trunk'; P.add(mat_, bm, wear=.1)
+def robe(P, m):
+    """A plain linen chiton to the ankles, girded high with a cord, with wide sleeves."""
+    bm = P.keep(P.body('tights'), lambda c: c.z < 1.56 and (c.z > 1.085 if abs(c.x) < .185 else c.z > 1.120)); P.relax(bm, 26); P.fine(bm, 1); P.cut(bm, [((0,.08,1.445),(0,.55,.84)), ((0,0,1.500),(0,0,1))]); P.puff(bm, lambda p: (.022 if abs(p.x) < .185 else .012 + .010*smooth(1.24,1.36,p.z)) + folds(p)*.5 + (.0055*sin(p.x*95+2*sin(p.z*11))*smooth(1.50,1.36,p.z) if abs(p.x) < .17 else 0)); P.thicken(bm, .006); P.add(m, bm, wear=.1)
+    tier(P, m, 1.115, .055)
+    bm = P.keep(P.body('tights'), lambda c: 1.0 < c.z < 1.50); P.puff(bm, lambda p: .006 + .019*smooth(.055, .025, abs(abs(p.x)-.165))*smooth(1.12,1.17,p.z)*smooth(1.40,1.34,p.z)); P.add(m, bm, wear=0)   # a shirt under it all, fuller below the arms, so no gap shows through
+    for s in (-1, 1):   # sleeves hang from the forearm, longest behind
+        bm = bmesh.new(); R = []; n = 40; Z = 14
+        for j in range(Z+1):
+            u = j/Z; r = .050 + .020*smooth(0,.14,u) + .046*u**1.6
+            R.append([bm.verts.new((s*(.232+.006*u) + cos(a)*(r*.80+.006*u*sin(6*a)), -.012 - .050*u*u + sin(a)*(r*1.12+.006*u*sin(6*a+1)), 1.235 - .250*u - .085*u*u*max(0,-sin(a)) + (fray(a,.4) if j == Z else 0))) for a in (i/n*tau for i in range(n))])
+        for a, b in zip(R, R[1:]): [bm.faces.new((a[i], b[i], b[(i+1)%n], a[(i+1)%n])) for i in range(n)]
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update(); P.thicken(bm, .005); P.add(m, bm, 'foreL' if s < 0 else 'foreR', .1)
+    for z, h, o in ((1.108,.006,.030), (1.094,.006,.031)): P.plate('leather', lambda c: abs(c.x) < .19 and .95 < c.z < 1.25, [((0,0,z+h),(0,0,1)), ((0,0,z-h),(0,0,-1))], o, .009, .003, 14, 1)
+def himation(P, m):
+    """The scholar's wrap: one great length of undyed wool, round the hips, up across the breast, over the shoulders, loose about the neck."""
+    tier(P, m, 1.135, .47, .027, .13, tw=.55)
+    N = Vector((.72,0,.69)); P.plate(m, lambda c: 1.0 < c.z < 1.56 and abs(c.x) < .20, [((.115,0,1.262), N), ((-.105,0,1.262), -N), ((-.166,0,1.45), (-1,0,.25))], lambda p: .034+.0065*sin((p.x*.72+p.z*.69)*120+3*p.x), .007, .002, 12, 1, only='chest')
+    # over both shoulders, longer on the left
+    P.plate(m, lambda c: 1.12 < c.z < 1.56 and abs(c.x) < .33, [((0,0,1.512),(0,0,1)), ((0,0,1.285),(.42,-.12,-1))], lambda p: .026 + .0065*sin(p.z*105 + abs(p.x)*46 + 2.2*sin(p.x*13)) + .004*noise.noise(p*24), .007, .002, 24, 1, only='soft')
+    # loose folds round the neck, deep in front
+    for i, (rx, ry, z, dip, r) in enumerate(((.082,.080,1.512,.030,.020), (.104,.098,1.497,.058,.023), (.130,.114,1.476,.088,.024))):
+        bm = bmesh.new(); R = []; K = 44; n = 10
+        for k in range(K):
+            a = k/K*tau; o = Vector((cos(a), sin(a), 0)); f = max(0, sin(a)); c = Vector((cos(a)*rx, sin(a)*ry*(1+.22*f) + .004, z - dip*f**1.6 + .010*sin(a*2+i*1.7) - .012*abs(cos(a))*i)); h = _st.find_nearest(c); d = (c-h[0]).dot(h[1]); c += h[1]*max(.030-d, 0)
+            R.append([bm.verts.new(c + (o*cos(q/n*tau)*1.15 + Vector((0,0,1))*sin(q/n*tau)*.95)*r*(1+.22*noise.noise(Vector((a*2+i*5, q*.8, i)))+.12*sin(q/n*tau*3+a*3+i))) for q in range(n)])
+        for a, b in zip(R, R[1:]+R[:1]): [bm.faces.new((a[q], a[(q+1)%n], b[(q+1)%n], b[q])) for q in range(n)]
+        P.add(m, bm, 'torso', .1, solid=True)
+    # the end thrown over the left shoulder
+    bm = bmesh.new(); G = []; X, Z = 16, 30
+    for j in range(Z+1):
+        u = j/Z; z = 1.455 - .80*u; G.append([])
+        for i in range(X+1):
+            t = i/X; x = -.128 + (t-.5)*(.095+.050*u); hx = max(x, -.118); h = _st.ray_cast(Vector((hx, .6, z)), Vector((0,-1,0)), .8); y = max((h[0].y if h[0] else .02) + .054 - .55*(hx-x)*smooth(.25,0,u), .150 + .085*max(0,u-.34) if u > .2 else 0); G[-1].append(bm.verts.new((x, y + .009*sin(t*19+u*2)*(.4+u), z - .02*t*u + (fray(t*3) if j == Z else 0))))
+    bmesh.ops.smooth_vert(bm, verts=[v for r in G[1:-1] for v in r], factor=.5, use_axis_x=False, use_axis_y=True, use_axis_z=False)
+    for a, b in zip(G, G[1:]): [bm.faces.new((a[i], b[i], b[i+1], a[i+1])) for i in range(X)]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update(); (sum(f.normal.y for f in bm.faces) < 0) and bmesh.ops.reverse_faces(bm, faces=bm.faces[:]); P.thicken(bm, .005); P.side[len(P.l)] = 'trunk'; P.add(m, bm, wear=.1)
+def sandals(P):
+    bm = P.keep(P.body(), lambda c: c.z < .52); P.cut(bm, [((0,0,.50),(0,0,1))]); P.add('skin', bm, wear=0)
+    for s in (-1, 1):
+        ft = 'footL' if s < 0 else 'footR'; F = [Vector(BV[i]) for i in used if BV[i][2] < .06 and BV[i][0]*s > 0]; y0, y1 = min(p.y for p in F), max(p.y for p in F); bm = bmesh.new(); L = []; n = 28
+        for z, g in ((-.012,.0),(-.010,.005),(.006,.006),(.008,.002)):
+            ring = []
+            for i in range(n):
+                a = i/n*tau; y = (y0+y1)/2+sin(a)*((y1-y0)/2+.006+g); B = [p.x for p in F if abs(p.y-min(max(y,y0+.012),y1-.012)) < .022]; lo, hi = min(B), max(B); ring.append(bm.verts.new(((lo+hi)/2+cos(a)/max(abs(cos(a)),.55)*((hi-lo)/2+.004+g) if abs(cos(a)) > .55 else (lo+hi)/2+cos(a)/.55*((hi-lo)/2+.004+g), y, z)))
+            L.append(ring)
+        for a, b in zip(L, L[1:]): [bm.faces.new((a[i], a[(i+1)%n], b[(i+1)%n], b[i])) for i in range(n)]
+        bm.faces.new(L[0][::-1]); bm.faces.new(L[-1]); P.add('leather', bm, ft, solid=True)
+        for (c, no) in (((s*.10,.115,.05),(0,.94,.34)), ((s*.10,.065,.07),(0,.80,.60)), ((s*.10,0,.125),(0,.15,1)), ((s*.10,0,.175),(0,-.12,1)), ((s*.10,0,.235),(0,.12,1))): v = Vector(no).normalized(); c = Vector(c); P.plate('leather', lambda q, s=s, c=c: q.x*s > 0 and (q-c).length < .13, [(c+v*.009, v), (c-v*.009, -v)], .004, .004, .001, 2)
+def worker(P):
+    """The pilgrim: slight and tall, wild hair, a short beard, a linen chiton, a wool wrap, light behind the head. The cloak is a layer of its own."""
+    face(P); hair(P); beard(P)
+    for q in P.l:   # a little more head than nature gives, so a face reads from afar
+        for v in q[1].verts: k = .12*smooth(1.495, 1.585, v.co.z); v.co = Vector((v.co.x*(1+k), .02+(v.co.y-.02)*(1+k), 1.50+(v.co.z-1.50)*(1+k)))
+    halo(P); robe(P, 'cloth'); himation(P, 'wool')
+    bm = P.keep(P.body(), lambda c: abs(c.x) > .17 and c.z < 1.10); P.side[len(P.l)] = 'arm'; P.add('skin', bm, wear=0)
+    sandals(P); leaf(P); sifter(P); wand(P); pick(P); stake(P); P.cloth('cloth')
 
 def harness(P, m):
     """A strap over the left shoulder down to a satchel on the right hip."""
@@ -305,6 +452,7 @@ def sifter(P):
     g = lambda *q: GRIP + Vector(q); P.tube('leather', [g(0,-.52+k*.055,.004*sin(k)) for k in range(17)], .014, 10, 'w2'); [P.lathe('steel', [(.017,0),(.019,.003),(.019,.016),(.017,.019)], g(0,y,0), (-90,0,0), 14, 'w2') for y in (-.50,-.12,.12,.33)]
     P.lathe('hull', [(.03,-.040),(.12,-.038),(.176,-.020),(.198,.018),(.206,.020),(.206,.028),(.194,.026),(.170,-.010),(.116,-.028),(.03,-.030)], g(0,.545,0), (0,0,0), 36, 'w2'); P.tube('copper', [g(.206*cos(a/40*tau), .545+.206*sin(a/40*tau), .026) for a in range(41)], .0065, 8, 'w2')
     [P.box('steel', g(.10*cos(a), .545+.10*sin(a), -.0405), (.150,.010,.006), (0,0,math.degrees(a)), 'w2', .002) for a in (0,pi/3,2*pi/3,pi,4*pi/3,5*pi/3)]
+    P.lathe('spice', [(.182,-.002),(.160,.004),(.120,.009),(.080,.018),(.045,.026),(.018,.030),(.002,.031)], g(.012,.538,0), (0,0,0), 40, 'w2')   # what it just scooped: an empty pan is a black disc in your face
 def wand(P):
     """Survey set for building: a hand lamp that draws the plan on the ground, and a slate for the other hand."""
     g = lambda *q: GRIP + Vector(q); P.tube('leather', [g(0,-.070+k*.013,0) for k in range(11)], .0175, 14, 'b3', flat=.85); P.lathe('copper', [(.012,0),(.021,.004),(.021,.014),(.012,.018)], g(0,-.086,0), (-90,0,0), 18, 'b3')
@@ -356,11 +504,14 @@ def armour(P, big):
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces); y*sum(f.normal.y for f in bm.faces) < 0 and bmesh.ops.reverse_faces(bm, faces=bm.faces[:]); P.thicken(bm, .006); P.add(h, bm, 'body', .5)
     P.box('dark', (0,-.170,1.300), (.170,.050,.170), (3,0,0), 'torso', .014); [P.box('steel', (x,-.198,1.300), (.012,.010,.130), (3,0,0), 'torso', .003) for x in (-.055,-.018,.018,.055)]
 def helm(P, m, trim):
-    """Smooth casque, slats before the eyes, a low keel from brow to nape, and lames that guard the neck."""
-    P.dome('dark', (-180,180), (-50,89), .012, .006, (32,12), soft=10); P.dome(m, (-180,180), (14,89), lambda a, b: .034 + .010*math.exp(-(a/12)**2)*smooth(10,40,b), .010, (48,12), soft=12); P.dome(m, (62,298), (-34,16), .034, .010, (36,8), soft=12)
-    P.dome(m, (-64,64), (-56,-15), lambda a, b: .034 + .018*math.exp(-(a/30)**2)*smooth(-20,-44,b), .009, (26,8), soft=12)
-    for i in range(5): P.dome('steel' if i % 2 == 0 else 'dark', (-66,66), (-14+i*5.6, -10.4+i*5.6), .030 + .003*(i%2 == 0), .007, (22,2), soft=12, bevel=.0015)
-    P.dome('glowblue', (-52,52), (-12,13), .016, .002, (18,2), soft=12, bevel=0); P.dome(trim, (-180,180), (12,17), .040, .008, (48,2), soft=12)
+    """A knight's helm: plain casque, a keel from brow to chin, one dark slit to see through and holes to breathe through. Nothing looks out."""
+    P.dome('hollow', (-180,180), (-50,89), .012, .006, (32,12), soft=10); keel = lambda a: .012*math.exp(-(a/13)**2)
+    P.dome(m, (-180,180), (9,89), lambda a, b: .034 + keel(a)*smooth(89,60,b), .010, (56,14), soft=12); P.dome(m, (62,298), (-34,11), .034, .010, (36,8), soft=12)
+    P.dome(m, (-66,66), (-56,-1), lambda a, b: .034 + keel(a) + .016*math.exp(-(a/30)**2)*smooth(-18,-44,b), .010, (36,12), soft=12)   # the face, up to the slit
+    P.dome(m, (-6,6), (-2,10), lambda a, b: .034 + keel(a), .010, (6,4), soft=12); P.dome(trim, (-180,180), (9,14), lambda a, b: .040 + keel(a), .008, (56,2), soft=12); P.dome(trim, (-66,66), (-4,-.5), lambda a, b: .040 + keel(a), .007, (36,2), soft=12)
+    for s in (-1,1):
+        for r in range(3):
+            for c in range(3): P.dome('hollow', (s*(20+c*9)-1.6, s*(20+c*9)+1.6), (-17-r*7, -14-r*7), lambda a, b: .0345 + keel(a) + .016*math.exp(-(a/30)**2)*smooth(-18,-44,b), .012, (2,2), soft=12, bevel=0)
     for i in range(3): P.lathe(m, [(.106+.010*i,.0), (.118+.012*i,-.034), (.124+.012*i,-.034), (.113+.010*i,.002)], (0,.012,1.560-.022*i), (6,0,0), 32, 'torso' if i == 2 else 'head', (1,1.06,1))
     for s in (-1, 1): P.lathe('steel', [(.022,0),(.026,.004),(.026,.012),(.018,.016),(.004,.016)], (s*.120,.010,1.655), (0,s*90,0), 20, 'head')
 def trooper(P): armour(P, False); helm(P, 'hull2', 'house'); hook(P); carbine(P)

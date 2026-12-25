@@ -12,12 +12,13 @@ const PORT := 24545; const LAN_PORT := 24546
 var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var sim_ms := 0.0
 var sent := 0; var _soon := false; var _stuck := 0; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
+var title := false   ## the world behind the title screen: never saved, never open to others
 var halt := false   ## Time stands still. Only alone, and only when a controller has come loose
 var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status := ""; var host_label := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
-	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); ready_peers.erase(id); _me.erase(id); _flow.erase(id); _ear(id, false))
+	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); ready_peers.erase(id); _me.erase(id); _door.erase(id); _flow.erase(id); _ear(id, false))
 	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, Data.VERSION))
 	multiplayer.connection_failed.connect(func(): stop(); failed.emit("Could not reach that server"))
 	multiplayer.server_disconnected.connect(func(): stop(); failed.emit("The host closed the session"))
@@ -27,18 +28,19 @@ func my_id() -> int: return multiplayer.get_unique_id() if multiplayer.multiplay
 ## o: {crew, planet, seed} or {save = name}; open = accept other players.
 func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 	stop(); var note := ""
+	title = o.has("title")
 	if o.has("save"):
 		if not saver.claim(o.save): return "That expedition is already running in another window"
 		var r := Saves.open(o.save, o.get("copy", "")); if r.has("error"): saver.release(); return r.error
 		sim = r.sim; save_name = o.save; note = r.note
 	elif o.has("state"): sim = Sim.from_save(o.state)
-	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); save_name = o.get("name", "Expedition") if Settings.temp else saver.fresh(o.get("name", "Expedition"))
-	sim.emit = _emit; sim.trust = true
+	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); save_name = o.get("name", "Expedition") if Settings.temp or title else saver.fresh(o.get("name", "Expedition"))
+	sim.emit = _emit; sim.trust = true; lock = String(o.get("lock", ""))
 	if open:
 		var e := open_up(port, upnp)
 		if e != "": sim = null; saver.release(); return e
 	else: multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	if not Settings.temp: NativeEnd.listen()
+	if not Settings.temp and not title: NativeEnd.listen()
 	if not dedicated: _welcome(1, my_name)
 	if note != "": print("SAVE ", note); sim.toast(note, "bad", 1)
 	return ""
@@ -75,17 +77,17 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release()
 	if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
-	sim = null; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); online = false; _lan = null; party = {id = "", at = []}
+	sim = null; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); lock = ""; online = false; _lan = null; party = {id = "", at = []}
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
 ## tell: the player asked for it and wants to hear that it worked.
 func save(tell := false) -> void:
-	if sim == null or Settings.temp: return
+	if sim == null or Settings.temp or title: return
 	_said(saver.poll(true)); _tell = tell; saver.start(sim, save_name); _save_t = 0.0
 ## Saves and waits for it. Empty when all is well, else what went wrong.
 func save_now() -> String:
-	if sim == null or Settings.temp: return ""
+	if sim == null or Settings.temp or title: return ""
 	saver.finish(); saver.start(sim, save_name); return saver.finish()
 var saver := Saves.new(); var _tell := false
 func _said(r: int) -> void:
@@ -97,8 +99,25 @@ func _said(r: int) -> void:
 # ---------------------------------------------------------------- client -> server
 @rpc("any_peer", "reliable") func _hello(name: String, version: String) -> void:
 	var id := multiplayer.get_remote_sender_id(); if sim == null: return
-	if version != Data.VERSION: _msg.rpc_id(id, "kick", "Version mismatch: host runs %s" % Data.VERSION); return
-	_welcome(id, name)
+	if ready_peers.has(id) or _door.has(id): return
+	if version != Data.VERSION: _turn_away(id, "Version mismatch: host runs %s" % Data.VERSION); return
+	if lock == "": _welcome(id, name); return
+	_door[id] = [Crypto.new().generate_random_bytes(16), name.left(40)]; _msg.rpc_id(id, "lock", _door[id][0])
+	get_tree().create_timer(10.0).timeout.connect(func(): if _door.has(id): _turn_away(id, "No answer from you"))
+
+## A crew can have a password. It never travels: the host sends 16 random bytes, the guest sends back what those and the
+## password make together. One try for each connection, and the refusal takes a second, so guessing is slow.
+var lock := ""; var key := ""; var _door := {}   ## lock: ours as host, key: what we try as guest, _door: who still has to answer
+static func proof(salt: PackedByteArray, word: String) -> PackedByteArray: return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, ("messiah" + word).to_utf8_buffer(), salt)
+@rpc("any_peer", "reliable") func _answer(b: PackedByteArray) -> void:
+	var id := multiplayer.get_remote_sender_id(); if sim == null or not _door.has(id) or _door[id].size() < 2: return
+	var d: Array = _door[id]; _door[id] = []
+	if b.size() == 32 and Crypto.new().constant_time_compare(proof(d[0], lock), b): _door.erase(id); _welcome(id, d[1]); return
+	await get_tree().create_timer(1.0).timeout; _turn_away(id, "This crew has a password" if b.size() < 2 else "Wrong password")
+func _turn_away(id: int, why: String) -> void:
+	_door.erase(id); if sim == null or not _alive(id): return
+	if dedicated: print("SERVER turned someone away: ", why)
+	_msg.rpc_id(id, "kick", why); await get_tree().create_timer(3.0).timeout; if sim and _alive(id) and not ready_peers.has(id): multiplayer.multiplayer_peer.disconnect_peer(id)
 func _welcome(id: int, name: String) -> void:
 	var p := sim.join(id, name); var w := sim.welcome(); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)
 func send(act: String, args := []) -> int:
@@ -162,6 +181,7 @@ func _emit(msg: String, data: Variant, peer := 0) -> void:
 		elif ready_peers.has(id) and _alive(id): _msg.rpc_id(id, msg, data)
 @rpc("authority", "reliable") func _msg(msg: String, data: Variant) -> void:
 	if msg == "kick": stop(); failed.emit(data); return
+	if msg == "lock": _answer.rpc_id(1, proof(data, key) if key != "" else PackedByteArray([0])); return
 	if msg == "party":   # a dedicated server does not know its own address, but we found it
 		party = data; if party.at.is_empty() and not _joined.begins_with("127."): party.at = [_joined]
 	message.emit(msg, data)
@@ -179,6 +199,7 @@ func _process(dt: float) -> void:
 	if sim == null: return
 	if _upnp and not _upnp.is_alive(): _upnp.wait_to_finish(); _upnp = null; _announce()
 	if halt and not online: _said(saver.poll()); return
+	if _rest(): _said(saver.poll()); _beacon(dt); return
 	Probe.go(); _acc = minf(_acc + dt, 0.5); var t := Time.get_ticks_usec(); var n := 0
 	while _acc >= Data.TICK and n < 4: _acc -= Data.TICK; sim.tick(); n += 1
 	if n > 0: sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t) / 1000.0 / n, 0.1)
@@ -206,5 +227,13 @@ func _process(dt: float) -> void:
 		Probe.lap("spice")
 	if _save_t > 180.0: Probe.go(); save(); Probe.lap("save")
 	_said(saver.poll())
+	_beacon(dt)
+func _beacon(dt: float) -> void:
 	if _lan: _lan_t += dt; if _lan_t > 2.0: _lan_t = 0.0; _lan.put_packet(var_to_bytes(["IMSS", host_label, sim.players.size(), PORT, Data.VERSION]))
+## A server with nobody on it saves and waits, so that no raid comes and nobody dies of thirst while the crew is asleep. --awake x keeps it going.
+var resting := false; var awake := false
+func _rest() -> bool:
+	var r := dedicated and not awake and sim.players.is_empty()
+	if r != resting: resting = r; print("SERVER ", "rests, nobody is here, at %.1f s" % sim.time if r else "goes on at %.1f s" % sim.time); _acc = 0.0; if r: save()
+	return r
 func _notification(what: int) -> void: if what == NOTIFICATION_WM_CLOSE_REQUEST: stop()

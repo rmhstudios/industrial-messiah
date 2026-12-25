@@ -8,18 +8,19 @@ const INK := Color("0f0c09"); const BONE := Color("efe3cf"); const DIM := Color(
 const AMBER := Color("ffbe70"); const WATER := Color("4fa3b8"); const IRON := Color("33281e"); const PIT := Color("0d0a07"); const COPPER := Color("a5683d"); const STONE := Color("cdb48c")
 const STAMP := Color("1c1108"); const RUST := Color("6e1606")   ## letters on stone, and a warning on stone
 static var _f := {}
-## body: to read. title: stamped through a stencil. num: broad figures for counters and gauges.
+## body: Inter, to read. title: Jost, thin and set wide, cut into stone and sky. num: Jost with figures of one width for counters and gauges.
 static func font(kind := "body", weight := 400, track := 0) -> Font:
 	var k := "%s%d/%d" % [kind, weight, track]
 	if not _f.has(k):
-		var v := FontVariation.new(); v.base_font = load("res://assets/fonts/%s.ttf" % ("SairaStencilOne" if kind == "title" else "Saira")); v.fallbacks = [load("res://assets/fonts/Symbols.ttf"), load("res://assets/fonts/Inter.ttf")]; v.spacing_glyph = track
-		if kind != "title": var ts := TextServerManager.get_primary_interface(); v.variation_opentype = {ts.name_to_tag("wght"): weight + 30, ts.name_to_tag("wdth"): 108 if kind == "num" else 90}   # by number: written as words they are ignored
+		var v := FontVariation.new(); v.base_font = load("res://assets/fonts/%s.ttf" % ("Inter" if kind == "body" else "Jost")); v.fallbacks = [load("res://assets/fonts/Symbols.ttf"), load("res://assets/fonts/Inter.ttf")]; v.spacing_glyph = track
+		var ts := TextServerManager.get_primary_interface(); v.variation_opentype = {ts.name_to_tag("wght"): weight}   # by number: written as words they are ignored
+		if kind == "num": v.opentype_features = {ts.name_to_tag("tnum"): 1}
 		_f[k] = v
 	return _f[k]
 static func label(t: String, size := 15, c := BONE, kind := "body", weight := 400, track := 0) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_override("font", font(kind, weight, track)); l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", c); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; return l
-static func title(t: String, size := 22, c := BONE) -> Label: return label(t.to_upper(), size, c, "title", 400, int(size * 0.10))
-static func caps(t: String, size := 13, c := DIM) -> Label: return label(t.to_upper(), size, c, "body", 600, 2)
+static func title(t: String, size := 22, c := BONE) -> Label: return label(t.to_upper(), size, c, "title", 400, int(size * 0.28))
+static func caps(t: String, size := 13, c := DIM) -> Label: return label(t.to_upper(), size, c, "title", 500, 3)
 static func wrap(l: Label, w: float) -> Label: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = w; return l
 static func glow(l: Label) -> Label: l.add_theme_color_override("font_shadow_color", Color(1.0, 0.5, 0.12, 0.16)); l.add_theme_constant_override("shadow_offset_x", 0); l.add_theme_constant_override("shadow_offset_y", 0); l.add_theme_constant_override("shadow_outline_size", 10); return l
 static func cast_tex() -> Texture2D: return load("res://assets/textures/ui_cast.png")

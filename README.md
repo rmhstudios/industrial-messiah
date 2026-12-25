@@ -86,7 +86,7 @@ For an always-on world:
 ./IndustrialMessiah.x86_64 --headless -- --server x --port 24545 --crew 1 --name "Our Erg"
 ```
 
-Started again with the same name, it goes on with the same world. `--fresh` starts a new one.
+Started again with the same name, it goes on with the same world. `--fresh` starts a new one. While nobody is on it, the world waits. Setting one up: [docs/SERVER.md](docs/SERVER.md).
 
 Every expedition keeps earlier copies of itself: *Load*, *Earlier*.
 

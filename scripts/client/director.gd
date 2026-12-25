@@ -40,7 +40,7 @@ static func prepare(o: Dictionary) -> void:
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n == "works": Stage.works(s)
-	if n in ["hub", "factory", "dusk", "night", "vista", "bench", "frames"]: Stage.base(s)
+	if n in ["hub", "factory", "dusk", "night", "vista", "bench", "frames", "ui"]: Stage.base(s)
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
 	if n in ["crane_land", "crane_off"]: Stage.home(s, 5)
@@ -60,6 +60,7 @@ static func prepare(o: Dictionary) -> void:
 		var c := _flat(s); s.techs.hooks = true; for k in ["", "behemoth", "leviathan"]: var e := s.spawn("harvester", c + Vector2(0, {behemoth = 110, leviathan = -110}.get(k, 0)), k); e.maxhp = 9e9; e.hp = 6.5e9; e.quiet = 1e9; e.yaw = 0.5; e.hopper = 0.58 * (Data.GIANTS[k].cap if k else 600.0)
 		s.spawn("thopter", c + Vector2(40, 0)).yaw = 0.5; var l := s.spawn("airlifter", c + Vector2(90, 60)); l.yaw = 0.5; l.state = "idle"
 	if n == "drum": s.techs.thumpers = true
+	if n == "ui": s.spawn("harvester", Vector2(30, 300)); s.spawn("airlifter", Vector2(-20, 330))
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
 	if n in ["fight", "bench", "frames"]: for i in 9: var e := s.spawn("enemy", Vector2(70 + (i % 3) * 3.0, 40 + i * 1.6), ["raider", "duelist", "champion"][i % 3]); e.house = i % 4; e.maxhp = 99999; e.hp = 99999
 	var cam_shot: Array = SHOTS.get(n, SHOTS.hub); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else cam_shot[0]))
@@ -69,6 +70,7 @@ func start() -> void:
 	if a.shot == "desert": _desert(); return
 	if a.shot == "people": _people(); return
 	if a.shot == "works": _works(); return
+	if a.shot == "ui": _ui(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
 	if a.shot == "beast": _beast(); return
@@ -258,7 +260,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "cab"]: t += dt; return
+	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "cab", "ui"]: t += dt; return
 	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot == "step": return
 	t += dt; frames += 1
@@ -316,3 +318,87 @@ static func _flat(s: Sim) -> Vector2:
 		for k in 16: var h := s.terrain.height(q.x + cos(k * TAU / 16.0) * (14.0 + 12.0 * (k % 2)), q.y + sin(k * TAU / 16.0) * (14.0 + 12.0 * (k % 2))); a = minf(a, h); b = maxf(b, h)
 		if b - a < low and s.spice.amount_at(q) > 0.0: low = b - a; best = q
 	return best
+
+## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
+## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, deeds = 0, crafter = 0, port = 0, pause = 0, invite = 0, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
+const UI_VIEWS := ["spawn", "early", "main", "armed", "place", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "finale"]
+func _ui() -> void:
+	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
+		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
+	var p := w.player; var h = w.hud; var s := Net.sim; cam = p.cam; p.control = false; p.camera_owned = false; p.pos = w.terrain.at(Vector2(10, 262)); var e := w.terrain.at(Vector2(60, 235)) + Vector3.UP * 2.0; cam.fov = 60; cam.look_at_from_position(e, w.terrain.at(Vector2(-40, 300)) + Vector3.UP * 2.0); p.yaw = 0.9; h.visible = false
+	var sheet := CanvasLayer.new(); sheet.layer = 1; add_child(sheet); var pic := TextureRect.new(); pic.set_anchors_preset(Control.PRESET_FULL_RECT); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_SCALE; sheet.add_child(pic)
+	if a.has("bg"): pic.texture = ImageTexture.create_from_image(Image.load_from_file(a.bg))
+	elif DisplayServer.get_name() == "headless": pass
+	else: for i in 20: await RenderingServer.frame_post_draw
+	if not a.has("bg") and DisplayServer.get_name() != "headless": pic.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	get_viewport().disable_3d = true; h.visible = true; w.set_process(false); s.contracts = [{house = 0, item = "refined", n = 120, pay = 2600.0, left = 1500.0, on = false}, {house = 2, item = "canned", n = 40, pay = 3900.0, left = 700.0, on = true}]; s.rep = [12.0, -4.0, 45.0, 0.0]
+	for q in UI_VIEWS + UI_WINDOWS.keys():
+		if a.has("only") and not q in String(a.only).split(","): continue
+		Stage.rich(s); s.objective = Data.OBJECTIVES.size() - 2; Settings.profile.tips = h.GAUGES.keys(); s.spice.nat.extracted = s.spice.reserve * 0.062; s.fac.gen = 640.0; s.fac.draw = 512.0; s.fac.sat = 1.0; s.threat = 38.0; s.raid = {}; var m := w.my_stat(); m[2] = 100.0; m[3] = {raw_spice = 26}; m[5] = 60.0; m[6] = 74.0; m[4] = 0.0; p.weapon = 0; p.build = ""; p.target = {}; p.vehicle = 0; p.dead = false; h.machine = null; var secs := 0.7
+		match q:
+			"spawn", "early": s.techs.clear(); s.storage.clear(); s.credits = 0.0 if q == "spawn" else 412.0; s.level = 0; s.objective = 0 if q == "spawn" else Data.step("miner"); s.spice.nat.extracted = 0.0 if q == "spawn" else 640.0; s.threat = 0.0; s.fac.gen = 0.0; s.fac.draw = 0.0; m[3] = {}; m[6] = 100.0 if q == "spawn" else 62.0; m[5] = 0.0
+			"armed": p.weapon = 1; m[2] = 44.0; m[5] = 25.0; m[6] = 13.0; m[3] = {raw_spice = 100}; s.threat = 91.0; s.fac.sat = 0.5; s.fac.gen = 300.0
+			"place": p.build = "refinery"
+			"drive": for x in w.ents.view.values(): if x.kind == "harvester": p.vehicle = x.id
+			"lift": for x in w.ents.view.values(): if x.kind == "airlifter": p.vehicle = x.id
+			"prompt": p.target = {use = "stores", text = "Open the stores"}
+		w.obj = [s.objective, 0.0]
+		await get_tree().create_timer(0.6).timeout
+		match q:
+			"toasts": h.toast("Not enough water in your stores", "bad"); h.toast("Contract delivered. House Merisandt pays ◎ 3,900", "good"); secs = 0.5
+			"deed": h.ach_busy = false; h.ach_q = []; s.time = 9999.0; await get_tree().create_timer(0.6).timeout; h.achievement("first_harvester")
+			"tip": h._tips.append(["water", h.GAUGES.water[1], h.r_wa]); h._say()
+			"warn": s.raid = {house = 0, state = "warn", t = 42.0, ang = 0.0, budget = 3, lost = 0, n = 0}; h.toast("RAID. House Vharrow \"Weight is truth.\"", "raid"); secs = 1.4
+			"raid": s.raid = {house = 2, state = "on", t = 0.0, ang = 0.0, budget = 3, lost = 0, n = 7}
+			"worm": s.threat = 100.0; h.toast("WORM. It heads for your harvester", "worm"); secs = 1.4
+			"rank": h.prophecy(9); secs = 1.4
+			"dead": p.dead = true; m[2] = 0.0; m[4] = 7.0
+			"chat": h.toast("Ilyra   The harvester is full, I bring it home", "chat"); h.toast("Tahn   Worm sign at the second field", "chat"); h._chat(true); h.chat.text = "On my way"
+			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
+		if UI_WINDOWS.has(q):
+			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i
+			if q in ["crafter", "port"]:
+				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}[q]: h.machine = b
+				h.open("machine")
+			else: h.open({build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
+			h.market_tab = i; if h.tab == "market": h._rebuild()
+		await get_tree().create_timer(secs).timeout; for l in _misfits(h): print("UI %s: %s" % [q, l])
+		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		if h.win: h.close()
+		if q == "chat": h._chat(false)
+		for x in h.toasts.get_children(): x.queue_free()
+		if "ban_t" in h: h.banner.visible = false
+		if is_instance_valid(h.last): h._stay(); p.control = false
+	get_tree().quit()
+## What does not fit: plates over each other or off the picture, letters outside their plate, letters over letters. Works without a screen, see tests/ui.sh.
+func _misfits(h) -> Array:
+	var out := []; var all := Rect2(Vector2.ZERO, h.root.size).grow(13.0); var plates: Array = h.root.find_children("*", "PanelContainer", true, false).filter(func(c): return c is UI.Plate and c.is_visible_in_tree() and _clearly(c) and not c.is_queued_for_deletion())
+	for c: UI.Plate in plates:
+		var r := c.get_global_rect(); if not all.encloses(r): out.append("plate off the picture %s in %s" % [r, h.root.size])
+		for o: UI.Plate in plates: if o.get_instance_id() > c.get_instance_id() and r.grow(-2.0).intersects(o.get_global_rect()) and not c in [h.banner, h.dead_box] and not o in [h.banner, h.dead_box] and not c.is_ancestor_of(o) and not o.is_ancestor_of(c): out.append("plates meet: %s and %s" % [_says(c), _says(o)])
+	var seen := []
+	for l: Control in h.root.find_children("*", "Label", true, false) + h.root.find_children("*", "Button", true, false) + h.root.find_children("*", "Control", true, false).filter(func(c): return c is UI.Keys):
+		if not l.is_visible_in_tree() or not _clearly(l) or l.get("text") == "" and l.get_child_count() == 0: continue
+		var r := l.get_global_rect(); var sc := l.get_parent(); var holder: Control = null
+		while sc and sc != h.root:
+			if sc is UI.Plate and holder == null: holder = sc
+			if sc is ScrollContainer: break
+			sc = sc.get_parent()
+		if sc is ScrollContainer: var b: Rect2 = sc.get_global_rect(); if r.position.x < b.position.x - 1.0 or (sc as ScrollContainer).horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED and r.end.x > b.end.x + 1.0: out.append("cut off at the side: %s" % _says(l))
+		if sc is ScrollContainer and not (sc.get_global_rect() as Rect2).encloses(r): continue
+		if holder and not holder.get_global_rect().grow(1.0).encloses(r): out.append("outside its plate: %s" % _says(l))
+		if l is Label and (l as Label).autowrap_mode == TextServer.AUTOWRAP_OFF and not (l as Label).clip_text: var z := (l as Label).get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, (l as Label).get_theme_font_size("font_size")) * l.get_global_transform().get_scale(); r = Rect2(r.position + Vector2(((r.size.x - z.x) * 0.5) if (l as Label).horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER else ((r.size.x - z.x) if (l as Label).horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT else 0.0), 0.0), Vector2(z.x, r.size.y))
+		for o in seen:
+			if h.banner.is_ancestor_of(l) != h.banner.is_ancestor_of(o[0]) and (h.top.is_ancestor_of(l) or h.top.is_ancestor_of(o[0])): continue   # news slides out from behind the lintel
+			elif (o[1] as Rect2).grow(-1.5).intersects(r.grow(-1.5)) and not (o[0] as Node).is_ancestor_of(l) and not l.is_ancestor_of(o[0]): out.append("over each other: %s and %s" % [_says(o[0]), _says(l)])
+		seen.append([l, r])
+	return out
+func _says(c: Node) -> String:
+	if c.get("text"): return "\"%s\"" % String(c.text).left(40)
+	for l in c.find_children("*", "Label", true, false): if l.text != "" and l.visible: return "\"%s\"" % String(l.text).left(40)
+	return str(c)
+func _clearly(c: Node) -> bool:
+	var k := 1.0
+	while c is CanvasItem: k *= (c as CanvasItem).modulate.a; c = c.get_parent()
+	return k > 0.5

@@ -6,7 +6,7 @@ const AXES := {lx = JOY_AXIS_LEFT_X, ly = JOY_AXIS_LEFT_Y, rx = JOY_AXIS_RIGHT_X
 var good := true; var device := 0
 func run() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # goes on while the world stands still
-	await title(); await land(); await body(); await fight(); await building(); await windows(); await vehicles(); await trouble()
+	looks(); await title(); await land(); await body(); await fight(); await building(); await windows(); await vehicles(); await trouble()
 	print("BOT pad %s" % ("OK" if good else "FAILED"))
 	await wait(0.2); get_tree().quit(0 if good else 1)
 func note(s: String) -> void: print("  %6.1f s  %s" % [t, s])
@@ -138,3 +138,20 @@ func trouble() -> void:
 	var now := s.time; var at := p.pos; await wait(1.0); check("time stands still", s.time == now and p.pos == at); device = 0; await press("down"); check("another controller goes on from there", Pad.on and Pad.at != null); await press("b"); await wait(0.5); check("and the world too", s.time > now and w.hud.win == null and not get_tree().paused)
 	p.fall(); await frames(3); await press("a"); check("dead: buttons do not move you", not p.vel.y > 1.0); await press("start"); check("the menu still opens", w.hud.win != null); await press("start"); p.dead = false
 	w.hud.finale({made = {}, time = 10.0, earned = 5.0, kills = 1}); await wait(0.3); check("closing screen: %s" % words(Pad.at), Pad.at != null); await press("b"); check("B stays", p.control and Pad.root() == null)
+
+## The interface: letters that can be read, letters that exist, and plates that stay inside their place.
+func looks() -> void:
+	var lum := func(c: Color) -> float: var q := c.srgb_to_linear(); return 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b
+	var iron := Color("2f271f"); var face := UI.IRON.lightened(0.05)
+	for q in [["bone on iron", UI.BONE, iron], ["dim on iron", UI.DIM, iron], ["dim on a card", UI.DIM, face], ["bad on a card", UI.BAD, face], ["good on a card", UI.GOOD, face], ["amber in its window", UI.AMBER, Color("35200f")], ["stamp on stone", UI.STAMP, Color("a38b69")], ["warning on stone", UI.RUST, Color("b89d77")], ["stamp on spice", UI.STAMP, UI.SPICE.darkened(0.18)]]:
+		var a: float = lum.call(q[1]); var b: float = lum.call(q[2]); var k := (maxf(a, b) + 0.05) / (minf(a, b) + 0.05); check( "%s: %.1f to 1" % [q[0], k], k >= 4.5)
+	var seen := "✦✕◎→…°×−"
+	for l: Dictionary in [Data.ITEMS, Data.BUILDINGS, Data.TECHS, Data.ACHIEVEMENTS]: for k in l: seen += l[k].name + l[k].get("desc", "")
+	for kind in ["body", "title", "num"]: var f := UI.font(kind, 500); for ch in seen: if not f.has_char(ch.unicode_at(0)): check("%s has no %s" % [kind, ch], false); break
+	var re := RegEx.create_from_string("UI\\.(label|caps)\\([^\\n]*?, (\\d+)[,)]")
+	for n in ["hud", "menu", "pad_view"]: for m in re.search_all(FileAccess.get_file_as_string("res://scripts/client/%s.gd" % n)): if int(m.get_string(2)) > 5 and int(m.get_string(2)) < 13: check("%s: letters of %s are too small: %s" % [n, m.get_string(2), m.get_string().left(60)], false)
+	check("the same box is made once", UI.box(UI.IRON, 9) == UI.box(UI.IRON, 9))
+	for s in [Vector2(6, 6), Vector2(40, 20), Vector2(900, 60)]:
+		for k in ["up", "down", "flat"]:
+			var q: Array = (UI.box(UI.SPICE, 14, Vector2(4, 4), k, UI.SPICE) as UI.Cast)._make(s); var room := Rect2(Vector2.ZERO, s).grow(0.01); var fine: bool = q[1].size() == q[2].size() and Array(q[0]).max() < q[1].size(); for v: Vector2 in q[1]: fine = fine and room.has_point(v)
+			if not fine: check("a %s box of %s leaves its place" % [k, s], false)

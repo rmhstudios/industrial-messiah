@@ -71,7 +71,18 @@ The heights are rules: saves, physics and the network depend on them. Everything
 
 ## Interface
 
-Apple's clarity with the film's restraint. Frosted dark glass, generous space, one accent colour, short soft motion. Titles are thin, wide and in capitals. Body text is Inter. Gauges are rings, like eclipses. Sounds are small wooden ticks, never beeps. Use `UI.Glass`, `UI.title`, `UI.button`, `UI.Ring`.
+Instruments made of the world. No thinking machines, so nothing looks like a computer: no neon, no glass panes, no thin lines that draw themselves.
+
+- **Three materials.** Cast iron carries (`UI.Plate`), sandstone carries letters that name something (title plates, ranks), copper and glass hold what flows. Corners are cut, sides lean like the bunkers, sand lies on upper rims.
+- **Light is amber and means a figure that matters**: the counter, money, a lamp on a machine that runs. Everything else is bone on iron.
+- **Water is water.** It stands in a glass tube. Spice is glowing grain in a hopper. The worm is a needle on a strip of paper. Health is a tally of blocks. See `UI.Gauge`.
+- **Plates hang from the edges**, never float. News comes down from behind the lintel at the top. The middle of the view stays free. While a window is open the plates step aside.
+- **A window is the front of a machine** (`UI.frame()`): title stamped in stone beside a pilot lamp, the workings in a sunk screen.
+- **Letters.** Saira for reading, broad Saira for figures, Saira Stencil for what is stamped. Nothing under 13. Letters straight on the desert always have a dark edge, bright sand swallows them otherwise.
+- **Everything holds still** unless its value moves. Shaders move water, needle and grain (`shaders/gauge.gdshader`), scripts only pass new values. Plates (`plate.gdshader`) are one quad each and read one small texture. Buttons and cards are `UI.box`, one mesh each and sharp at every size.
+- Sounds are small wooden ticks, never beeps.
+
+`tools/shot.sh OUT 1600x900 ui` shows every situation and every window. `EXTRA="--hud x --only main,map --bg OUT/x.png"` takes a few of them over a picture, which is much quicker.
 
 ### Words on screen
 

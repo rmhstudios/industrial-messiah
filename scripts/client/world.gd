@@ -6,7 +6,8 @@ var terrain: Terrain; var spice: SpiceField; var fac: Factory; var claims: Array
 var aura: Aura; var garden := Garden.new(); var tv := TerrainView.new(); var sky := SkyView.new(); var builds := BuildView.new(); var figs := Figures.new(); var fx := Fx.new(); var ents := EntView.new(); var player := Player.new(); var hud; var post := ColorRect.new(); var rt
 var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.stuck
 var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
-var ambient: GPUParticles3D; var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
+var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
+var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
 
 func setup(d: Dictionary) -> void:
 	guess.w = self
@@ -87,7 +88,15 @@ func _scenery() -> void:
 		var mi := Mats.multi(Mats.model("rock" + String(k).get_slice(",", 0))[0].mesh, lists[k].size()); for i in lists[k].size(): mi.multimesh.set_instance_transform(i, lists[k][i]); statics.append(["rock" + String(k).get_slice(",", 0), lists[k][i]]); mi.multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))
 		mi.multimesh.visible_instance_count = lists[k].size(); mi.visibility_range_end = 700.0; add_child(mi)
 	ambient = fx.emitter("thin", 110, fx.proc(5.0, 3.2, Vector2(3, 8), Vector3(0.86, 0.02, 0.51), 9.0, Vector3(34, 0.6, 34), Vector3(0.6, 0.0, 0.3), 2.2, 0.55), 5.0); ambient.visibility_aabb = AABB(Vector3(-90, -20, -90), Vector3(180, 60, 180)); ambient.local_coords = false; add_child(ambient)
+	var fall := fx.proc(11.0, 0.20, Vector2(0.3, 1.1), Vector3(0.86, -0.25, 0.51), 40.0, Vector3(15, 4, 15), Vector3(0.10, -0.16, 0.06), 1.0); fall.turbulence_enabled = true; fall.turbulence_noise_strength = 0.9; fall.turbulence_noise_scale = 5.0; fall.turbulence_influence_min = 0.05; fall.turbulence_influence_max = 0.16
+	var hang := fx.proc(9.0, 0.10, Vector2(0.05, 0.35), Vector3.UP, 180.0, Vector3(13, 3, 13), Vector3(0.02, 0.01, 0.01), 1.0)
+	for q in [["blossom", 340, fall, 11.0], ["mote", 150, hang, 9.0]]: var g := fx.emitter(q[0], q[1], q[2], q[3]); g.visibility_aabb = AABB(Vector3(-60, -30, -60), Vector3(120, 60, 120)); g.local_coords = false; g.preprocess = 8.0; add_child(g); drifting.append(g)
 
+## The air is full of petals and points of light. After a jump they start anew, as if they had always been here.
+func _air(c: Vector3) -> void:
+	for g in drifting:
+		var to := c + Vector3.UP * (3.0 if g == drifting[0] else 0.5); var far := g.position.distance_to(to) > 25.0; g.position = to; g.emitting = not player.cab.on
+		if far and g.emitting: g.restart()
 func foot(p: Vector3, yaw: float, spd: float, soft := false) -> void:
 	steps += 1; var g := terrain.height(p.x, p.z); if terrain.is_rock(p.x, p.z) or p.y > g + 0.2: Sfx.play("step_rock", p, 0.25 if soft else 0.5); return
 	tv.stamp(p, yaw, 0.13, 0.23, 0.15 if spd > 5.0 else 0.115, 0.05); fx.burst("step" if spd > 5.0 else "puff", p); Sfx.play("step_sand", p, 0.25 if soft else (0.45 if spd < 3.0 else 0.8))
@@ -214,6 +223,6 @@ func _process(dt: float) -> void:
 	Probe.lap("director")
 	for i in range(blows.size() - 1, -1, -1): blows[i][0] -= dt; if blows[i][0] <= 0.0: var d: Array = blows[i][1]; blows.remove_at(i); _struck(d)
 	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); tv.update(c, dt); Probe.lap("terrain"); garden.update(c, dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
-	ambient.amount_ratio = clampf(0.15 + sky.storm, 0.0, 1.0); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); _drift()
+	ambient.emitting = sky.storm > 0.02; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); _drift()
 	if not director is TitleScene: Sfx.scene(self, dt)
 	Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

@@ -395,6 +395,44 @@ def organ(M):
     for i, h in enumerate(H): x = (i-4)*.66; y = -2.6-.30*(4-abs(i-4))*.4; M.lathe('gild' if i % 2 == 0 else 'copper', (x,y,3.0), [(.10,0),(.27,.9),(.29,1.0),(.29,h),(.34,h+.05),(.34,h+.22),(.27,h+.22),(.25,h-.4)], 18); M.box('dark', (x,y+.27,4.15), (.24,.06,.36), bevel=.0)
     for x in (-1.9,1.9): spire(M, 'marble', (x,2.75,7.0), .42, 4.6); M.box('marble', (x,2.75,.6), (.62,.6,6.6), bevel=.04)
     spire(M, 'gild', (0,2.4,11.3), .20, 2.6)
+def horn(pts, r0, r1, seg=28, turns=1.6, wall=.86):
+    """A ram's horn along pts, hollow: ridges run round it and its fold winds along it."""
+    bm = bmesh.new(); R = []; n = len(pts); x = side((pts[1]-pts[0]).normalized())
+    def ring(p, d, r, u):
+        nonlocal x; x = (x-d*x.dot(d)).normalized(); y = d.cross(x); f = 1+.045*sin(u*150)*min(1, u*4)*(u < .9)
+        return [bm.verts.new(p+(x*cos(k/seg*tau)+y*sin(k/seg*tau)*.84)*r*f*(1+.16*max(0, cos(k/seg*tau-u*turns*tau))**6)) for k in range(seg)]
+    for i, p in enumerate(pts): u = i/(n-1); R.append(ring(p, (pts[min(i+1,n-1)]-pts[max(i-1,0)]).normalized(), r0+(r1-r0)*(.42*u+.58*u**3.2), u))
+    d = (pts[-1]-pts[-2]).normalized(); inner = [ring(pts[-1]-d*b, d, r1*k, 1) for b, k in ((0., wall), (r1*.7, wall*.72), (r1*1.7, wall*.36))]
+    for a, b in zip(R+inner[:1], (R+inner[:1])[1:]):
+        for k in range(seg): bm.faces.new((a[k], a[(k+1)%seg], b[(k+1)%seg], b[k]))
+    bm.faces.new(R[0][::-1]); dark = bmesh.new(); V = [[dark.verts.new(v.co) for v in q] for q in inner]
+    for a, b in zip(V, V[1:]):
+        for k in range(seg): dark.faces.new((a[k], a[(k+1)%seg], b[(k+1)%seg], b[k]))
+    dark.faces.new(V[-1]); return bm, dark
+def curl(n, u0=0., u1=1.):
+    """The line of a great horn from its lips: low behind the stand, sweeping forward and up, with a turn to the side."""
+    P = [Vector(q) for q in ((.10,-.92,1.02), (.06,-.62,.66), (0,-.12,.62), (-.10,.34,1.02), (-.10,.50,1.62), (.02,.62,2.16), (.16,.98,2.58))]; r = []
+    for i in range(n):
+        t = (u0+(u1-u0)*i/(n-1))*(len(P)-1); k = min(int(t), len(P)-2); f = t-k; a, b, c, d = P[max(k-1,0)], P[k], P[k+1], P[min(k+2,len(P)-1)]
+        r.append(b*1. + (c-a)*.5*f + (a-b*2.5+c*2-d*.5)*f*f + (b*1.5-a*.5-c*1.5+d*.5)*f**3)
+    return r
+@model
+def thumper(M):
+    """A ram's horn taller than a man, on two forked posts. It rocks as it sounds, and rings of light leave it."""
+    M.lathe('concrete', (0,0,0), [(.02,-.35),(.90,-.35),(.86,.05),(.80,.10),(.72,.12),(.02,.12)], 36); M.lathe('concrete2', (0,0,.12), [(.02,0),(.62,0),(.60,.09),(.54,.12),(.02,.12)], 32)
+    for y, z, s in ((-.40,.50,.30), (.30,.80,.26)):   # what it lies in: an olive branch that forks
+        limb(M, 'bark', [Vector((0,y*.8,.15)), Vector((.02,y*.9,z*.45)), Vector((0,y,z-.22))], .10, .075, 10, .12, y)
+        for k in (-1,1): limb(M, 'bark', [Vector((0,y,z-.26)), Vector((k*s*.8,y,z-.10)), Vector((k*s,y+.02,z+.20)), Vector((k*s*.86,y+.03,z+.36))], .065, .035, 8, .10, y+k)
+    rng = random.Random(9); leaves(M, 'leafcrown', [(Vector((k*(.28+rng.uniform(-.03,.05)), y+rng.uniform(-.05,.05), z+rng.uniform(-.12,.34))), Vector((k*rng.uniform(.2,1), rng.uniform(-.8,.8), rng.uniform(-.1,.9))), rng.uniform(.16,.26), .075, rng.uniform(0,6)) for y, z in ((-.40,.50),(.30,.80)) for k in (-1,1) for _ in range(9)])
+    M.part('ram', (0,0,.62)); C = curl(150); out, dark = horn(C, .045, .50, 24); put(M, 'wool', out); put(M, 'dark', dark)
+    M.tube('gild', [C[0]+(C[0]-C[1]).normalized()*.05, C[0], C[5]], .062, 18, .050)
+    for u, r in ((.17,.092),(.44,.150),(.86,.365)):   # bands of gold
+        i = int(u*149); d = (C[i+1]-C[i-1]).normalized(); x = side(d); y = d.cross(x); M.tube('gild', [C[i]+(x*cos(k/28*tau)+y*sin(k/28*tau)*.86)*r for k in range(29)], .026, 8)
+    e = C[-1]; d = (C[-1]-C[-2]).normalized(); x = side(d); y = d.cross(x); M.tube('gild', [e+(x*cos(k/40*tau)+y*sin(k/40*tau)*.84)*.485 for k in range(41)], .034, 8)
+    c = C[30]; M.tube('cloth2', [c+Vector((0,0,-.08)), c+Vector((.16,-.05,-.30)), c+Vector((.10,-.03,-.52))], .018, 8); M.lathe('cloth2', tuple(c+Vector((.10,-.03,-.80))), [(.01,0),(.060,.02),(.050,.18),(.022,.26),(.01,.28)], 14)
+    M.part('call', tuple(e))   # rings of light. The shader sends them off
+    for r, w in ((.40,.020),(.50,.013),(.60,.008)): M.tube('glow', [e+(x*cos(k/48*tau)+y*sin(k/48*tau))*r for k in range(49)], w, 6)
+
 @model
 def smelter(M):
     # the same as a machine you build: a chapel with a hearth behind its door, a rose window and organ pipes that smoke

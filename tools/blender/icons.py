@@ -5,7 +5,7 @@ from mathutils import Vector, Matrix
 import re; lin = lambda h: tuple(((int(h[i:i+2], 16)/255 + .055)/1.055)**2.4 for i in (0, 2, 4))
 H = os.path.dirname(os.path.abspath(__file__)); IN, OUT = H + '/../../assets/models/', H + '/../../assets/icons/'
 COL.update({k: lin(c) for k, c in re.findall(r'(\w+) = \["\w+", Color\("(\w{6})', open(H + '/../../scripts/client/mats.gd').read())})   # the colours the game paints with
-COL['eye'] = lin('ffc62e')   # the game paints the iris with a shader
+COL['eye'] = lin('ffc62e'); COL['leafcrown'] = lin('6fc48a')   # the game paints the iris with a shader
 def room():
     # a whole room, half its roof left off
     q = [('floor', x*2, y*2, 0) for x in range(3) for y in range(3)] + [('roof', x*2, 0, 0) for x in range(3)] + [('panel', x*2, -1, 0) for x in range(3)] + [('panel', -1, y*2, 90) for y in range(3)] + [(('panel','door','window')[x], x*2, 5, 0) for x in range(3)] + [(('window','panel','panel')[y], 5, y*2, 90) for y in range(3)]
@@ -16,17 +16,26 @@ def gear(n):
     """What people make at the workshop. Only its picture is needed, so the model is not kept."""
     import tempfile; from kit import Model; from detail import Quad
     M = Model(n); M.fine = .3; U = (0, 0, 0)
-    def blade(m, L, w, tip):   # upright in the picture plane, tip to the upper left
-        M.poly(m, [(-w,.0),(w,.0),(w*.9,L*.55),(tip,L),(-w*.95,L*.8)], .022, U, (90,0,0), .006); M.box('copper', (0,0,-.03), (w*5.2,.07,.06), bevel=.012); M.cyl('leather', (0,0,-.36), .036, .32, seg=12, bevel=.004); [M.lathe('copper', (0,0,-.34+k*.07), [(.036,0),(.041,.012),(.036,.024)], 14) for k in range(5)]; M.ball('copper', (0,0,-.39), .055, seg=14)
-    if n == 'gear_blade2': blade('steel', 1.0, .055, .05); M.box('glow', (0,-.016,.40), (.012,.006,.66), bevel=0); M.box('glow', (0,.016,.40), (.012,.006,.66), bevel=0)
-    elif n == 'gear_blade3': blade('white', 1.0, .075, -.10); [M.poly('white', [(0,0),(.09,.03),(0,.09)], .02, (.062-.004*k,0,.10+.11*k), (90,0,0), .004) for k in range(7)]; [M.box('dark', (-.01,s*.013,.42), (.03,.006,.6), bevel=0) for s in (-1,1)]
-    elif n == 'gear_bag':
-        M.lathe('leather', U, [(.02,0),(.30,.04),(.36,.20),(.35,.42),(.26,.62),(.10,.72),(.085,.78),(.02,.79)], 26, sc=(1,.55,1)) if 'sc' in Model.lathe.__code__.co_varnames else M.lathe('leather', U, [(.02,0),(.26,.04),(.31,.20),(.30,.42),(.22,.62),(.10,.72),(.085,.78),(.02,.79)], 26)
-        M.lathe('copper', (0,0,.76), [(.09,0),(.10,.03),(.10,.12),(.06,.14),(.02,.14)], 18); [M.lathe('hull2', (0,0,z), [(r,0),(r+.02,.015),(r+.02,.055),(r,.07)], 26) for z, r in ((.17,.305),(.44,.29))]; M.tube('leather', [(-.10,0,.80),(-.34,0,.98),(-.05,0,1.22),(.30,0,1.02),(.10,0,.80)], .022, 8); M.lathe('glass', (0,.30,.30), [(.01,0),(.07,.0),(.08,.02),(.01,.05)], 16, rot=(-90,0,0))
-    elif n == 'gear_shield':
-        M.lathe('leather', U, [(.40,-.09),(.43,-.09),(.43,.09),(.40,.09),(.40,-.09)], 34, rot=(0,0,0)); M.lathe('hull', (0,.44,0), [(.02,.10),(.12,.09),(.19,.05),(.21,0),(.02,0)], 22, rot=(-90,0,0)); M.lathe('glowblue', (0,.50,0), [(.01,.07),(.07,.06),(.09,.03),(.01,.03)], 18, rot=(-90,0,0)); [M.lathe('copper', (.44*sin_(a),.44*cos_(a),0), [(.02,.05),(.06,.05),(.07,0),(.02,0)], 14, rot=(-90,0,-a)) for a in (-52,52,100,-100)]
-    else:   # a pair of worm hooks
-        for s, y in ((-1,0),(1,.12)): M.tube('hull2', [(s*.10,y,-.45),(s*.16,y,.45)], .028, 10); M.tube('steel', [(s*.16,y,.42),(s*.20,y,.70),(s*.36,y,.84),(s*.54,y,.76),(s*.60,y,.56)], .026, 9); M.poly('steel', [(-.05,0),(.05,0),(.01,-.20)], .03, (s*.60,y,.58), (90,0,0), .006); [M.lathe('leather', (s*.10+s*.06*k/6,y,-.40+k*.075), [(.03,0),(.042,.01),(.042,.055),(.03,.065)], 12) for k in range(5)]; M.ball('copper', (s*.10,y,-.47), .045, seg=12)
+    flat = lambda m, pts, t=.022, at=U, b=.006: M.poly(m, pts, t, at, (90,0,0), b)   # upright in the picture plane
+    def sword(m, k=1.):
+        flat(m, [(-.055*k,.02),(-.045*k,.14),(-.085*k,.42),(-.095*k,.62),(-.06*k,.84),(0,1.02),(.06*k,.84),(.095*k,.62),(.085*k,.42),(.045*k,.14),(.055*k,.02)]); M.cyl('leather', (0,0,-.21), .038, .36, seg=14, bevel=.004)
+        for q in range(5): M.lathe('cloth2', (0,0,-.34+q*.07), [(.036,0),(.043,.012),(.036,.024)], 14)
+        M.box('gild', (0,0,0), (.34,.075,.055), bevel=.016); [M.ball('gild', (q*.18,0,0), .042, seg=14) for q in (-1,1)]; M.ball('gild', (0,0,-.42), .058, seg=14)
+    if n == 'gear_blade2': sword('steel', 1.15); [flat('white', [(-.012,.10),(-.016,.60),(0,.84),(.016,.60),(.012,.10)], .008, (0,y,0), 0) for y in (-.012,.020)]
+    elif n == 'gear_blade3':   # it burns: tongues of coral behind tongues of gold
+        def fire(m, y, w, h, s): flat(m, [(-.06,.0)] + [q for k in range(6) for q in ((-w*(.55+.45*math.sin(.5+k*.52)), .06+k*.155*h), (-w*(.98+.55*math.sin(.7+k*.5))-.03*s, .24+k*.155*h))][:-1] + [(.02*s,1.18*h)] + [q for k in range(5,-1,-1) for q in ((w*(.98+.55*math.sin(.7+k*.5))+.03*s, .19+k*.155*h), (w*(.55+.45*math.sin(.5+k*.52)), .02+k*.155*h))] + [(.06,.0)], .02, (0,y,0), 0)
+        fire('copper', -.05, .17, 1.10, 1); fire('hull', -.025, .125, 1.0, -1); sword('white', .92)
+    elif n == 'gear_bag':   # a goatskin with a wooden stopper
+        M.lathe('leather', U, [(.02,0),(.20,.03),(.31,.14),(.34,.30),(.30,.48),(.19,.66),(.10,.78),(.075,.88),(.02,.89)], 30); M.lathe('gild', (0,0,.80), [(.085,0),(.105,.02),(.105,.06),(.08,.08)], 20); M.lathe('barkwhite', (0,0,.88), [(.05,0),(.055,.07),(.075,.09),(.075,.14),(.02,.16)], 16)
+        M.tube('cloth2', [(.09,0,.84),(.40,0,.86),(.58,0,.58),(.50,0,.24),(.30,0,.14)], .026, 9); [M.box('cloth2', (.335*math.cos(q*.16-1.85)*.99,-.0+.335*math.sin(q*.16-1.85)*.99,.30+.02*(q%2)), (.03,.03,.09), (1,1), (0,0,math.degrees(q*.16-1.85)), .006) for q in range(5)]
+        M.lathe('water', (.16,.36,-.06), [(.002,.0),(.055,.03),(.065,.07),(.045,.13),(.002,.22)], 16)
+    elif n == 'gear_shield':   # a halo: the ring, a finer one in it, and rays that make a cross
+        for r, w in ((.44,.030),(.36,.013)): M.tube('gild', [(r*sin_(k*7.5),0,r*cos_(k*7.5)) for k in range(49)], w, 10)
+        for k in range(24): a = k*15; l = .24 if k % 6 == 0 else .13 if k % 3 == 0 else .07; w = .040 if k % 6 == 0 else .022; flat('halo', [(q*cos_(a)+r*sin_(a), r*cos_(a)-q*sin_(a)) for q, r in ((-w,.50),(w,.50),(w*1.2,.50+l*.35),(0,.50+l),(-w*1.2,.50+l*.35))][::-1], .02, (0,.01,0), .003)
+    else:   # a shepherd's crook
+        P = [(0,0,-.50),(.01,0,-.10),(-.01,0,.30),(0,0,.62)] + [(.20-(.20-.018*k)*cos_(k*30), 0, .70+(.21-.015*k)*sin_(k*30)) for k in range(1,10)]; M.tube('bark', P, .040, 12, .024); M.tube('leather', [(.004,0,-.02),(-.005,0,.10),(-.008,0,.22)], .052, 12)
+        for z in (-.04,.24): M.lathe('gild', (0,0,z), [(.045,-.02),(.060,-.01),(.060,.01),(.045,.02)], 16)
+        M.lathe('gild', (0,0,-.56), [(.004,0),(.036,.04),(.046,.10),(.040,.12)], 14); M.tube('cloth2', [(.05,0,.24),(.13,.02,.14),(.11,.02,.02),(.16,.02,-.08)], .016, 7)
     d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/' + n + '.glb')
 sin_ = lambda a: math.sin(math.radians(a)); cos_ = lambda a: math.cos(math.radians(a))
 for n in sys.argv[1:]:

@@ -34,7 +34,11 @@ def metal(d, f, n=9, dec=5., seed=0):
     r = np.random.default_rng(seed); t = T(d); return sum(np.sin(TAU*f*k*(1 + r.uniform(-.01, .01))*t + r.random()*6)*np.exp(-t*dec*(1 + i*.35))/(1 + i*.5) for i, k in enumerate((1, 1.51, 2.32, 2.76, 3.9, 5.4, 6.7, 8.2, 10.1)[:n]))
 def thump(d, f0=110, f1=38, k=6): return sweep(d, f0, f1, k)*env(d, .002, None, 2.4)
 
-def drum(): d = 1.5; save('drum', taiko(d, 44) + .5*filt(noise(d), 200, 1400)*env(d, .001, .05) + .30*filt(noise(d), 700, 3200)*env(d, .01, .35), .9)
+def drum():
+    """The ram's horn, one short blast: the lips catch, it breaks upwards from D to A and holds, a little rough, with breath round it and the valley answering."""
+    global R; keep, R = R, np.random.default_rng(44); d = 1.25; t = T(d); up = 1/(1 + np.exp(-(t - .16)*48)); f = 146.8*(1 + .5*up)*(1 - .10*np.exp(-t*30))*(1 + .012*np.sin(TAU*6.2*t)*np.clip((t - .4)/.3, 0, 1))*(1 - .16*np.clip((t - .82)/.3, 0, 1)**2)
+    p = np.cumsum(f)/SR; g = np.clip(t/.035, 0, 1)*np.clip((1.02 - t)/.28, 0, 1)**1.3*(.80 + .20*up); x = sum(np.sin(TAU*p*k + .7*k)*np.exp(-(k - 1)*(.36 - .13*g))*(1 + .9*np.exp(-((146.8*1.5*k - 820)/260)**2)) for k in range(1, 15))*g
+    x = sat(x*.8*(1 + .10*wobble(d, 34))) + .11*filt(noise(d), 500, 3800)*g; save('drum', verb(filt(x, 90, 4200), 2.2, .34, 3000)[:int(2.4*SR)], .8); R = keep
 def fight():
     """Swords. The knights are ink and smoke, so a hit is a heavy blow into something that tears and breathes out, never flesh. A parry rings like a
     bell in the key of the music, D and A, the one bright sound in a fight. A knight that falls lets go of a breath and the bell answers from afar."""

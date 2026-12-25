@@ -36,10 +36,11 @@ func _opts() -> void:
 
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
-func has_gear(id: String) -> bool: return my_stat().size() > 1 and id in st.get("gear", {}).get(my_stat()[1], []) or id in st.get("gear", {}).get("*", [])
+func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
 func me() -> Dictionary: return ents.people.get(my_id, {})
-func my_stat() -> Array:
-	for p in st.get("players", []): if p[0] == my_id: return p
+func my_stat() -> Array: return stat(my_id)
+func stat(id: int) -> Array:
+	for p in st.get("players", []): if p[0] == id: return p
 	return [my_id, "", 100.0, {}, 0.0, 0.0, 100.0, 0]
 func pack_load() -> int:
 	var n := 0; var k: Dictionary = my_stat()[3]

@@ -36,8 +36,13 @@ global uniform float storm;
 global uniform float beat;       // of every drumstake, 1 is the blow
 varying vec4 baked;   // sky seen, worn edge, hollow
 global uniform vec4 gears;       // seconds of the clockwork, how far the wind has turned, where the sun stands, how far panels lean to it. BuildView sets it
-varying vec3 op; varying vec3 on; varying flat vec3 run;   // of a belt: metres gone, metres a second now, and at full speed
+varying vec3 op; varying vec3 on;
 varying flat float lamp; varying flat float harm;   // how bright its lights are, how broken it is
+#ifdef FIRE
+varying vec3 run;
+#else
+varying flat vec3 run;   // of a belt: metres gone, metres a second now, and at full speed
+#endif
 #ifdef WRAITH
 varying vec3 shift;
 #else
@@ -117,7 +122,8 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 	switch (anim) {
 		case 1: return about_y(work * T60 * 57.0);   // a fan
 		case 2: return about_z(gears.y * floor(17.0 + seed * 7.0) / 20.0);   // blades in the wind
-		case 3: to.y = (beat < 0.86 ? smoothstep(0.02, 0.80, beat) : 1.0 - pow((beat - 0.86) / 0.14, 2.0)) * 0.92 * act; break;
+		case 3: return about_x(0.07 * smoothstep(0.0, 0.07, beat) * exp(-beat * 4.5) * act);   // a horn: rocks back as it sounds
+		case 26: { float f = smoothstep(0.0, 1.0, min(beat * 1.25, 1.0)); from = v; to = (v * (0.55 + 2.1 * f) + vec3(0.12, 0.62, -0.62) * 1.9 * f) * act * step(beat, 0.8); break; }   // its rings of light
 		case 4: {   // an arm at the bench: swings over, dips, works, comes up
 			float k = work / 5.0, i = floor(k), f = k - i, side = mod(i, 2.0) * 2.0 - 1.0, down = 0.44 * (ease5(0.33, 0.45, f) - ease5(0.72, 0.88, f)) - 0.07 * (ease5(0.24, 0.32, f) - ease5(0.32, 0.38, f)) - 0.05 * (ease5(0.82, 0.88, f) - ease5(0.88, 1.0, f));
 			down += 0.012 * sin(work * T60 * 360.0) * act * step(0.45, f) * step(f, 0.72); return about_y(mix(side, -side, ease5(0.02, 0.30, f)) * 0.50) * about_x(-down); }
@@ -197,6 +203,10 @@ void vertex() {
 #endif
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 #endif
+#ifdef FIRE
+	float t12 = floor(TIME * 12.0) / 12.0, up = -op.z - 0.115, wide = (op.x - 0.24) + (op.y - 0.815); run = vec3(up / 0.80, wide, t12 + float(row) * 0.37);
+	VERTEX += (inverse(MODEL_MATRIX) * vec4(0.0, 1.0, 0.0, 0.0)).xyz * (0.025 + 0.05 * run.x) * (0.4 + textureLod(noise_t, vec2(up * 1.3, t12 * 0.9), 1.0).r); if (fract(INSTANCE_CUSTOM.y) < 0.1) { VERTEX = vec3(0.0, -50.0, 0.0); }
+#endif
 #else
 	vec4 c = INSTANCE_CUSTOM; op = VERTEX; on = NORMAL; float seed = fract(float(INSTANCE_ID) * 0.6180), work = 0.0, act = 0.0; bool gun = anim == 13 || anim == 18, own = gun || anim == 10 || anim == 17 || anim == 19;
 	if (!own && c.z > 0.5) {
@@ -220,7 +230,7 @@ void vertex() {
 #endif
 }
 
-#ifndef WRAITH
+#if !defined(WRAITH) && !defined(FIRE)
 void fragment() {
 #ifdef CUT
 	if (all(greaterThan(op, cut_lo)) && all(lessThan(op, cut_hi))) { discard; }

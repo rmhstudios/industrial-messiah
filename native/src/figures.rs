@@ -177,7 +177,7 @@ fn upper(f: &Fig, r: &mut [[f32; 3]; J]) -> Vector3 {
             r[TORSO] = [0.02 * up - 0.16 * top - 0.26 * down, g * 0.16, 0.0]; r[HEAD][0] = 0.10 * up - 0.12 * down; r[BODY][0] = -0.45 * s(16.0, 34.0, flat(f.vel).length()); if f.tool != 0 { r[W1][0] = -0.55; r[W2][0] = -0.7; } }
         SIT => { off.y = -0.5; r[LEGL][0] = 1.45; r[LEGR][0] = 1.45; r[SHINL][0] = -1.3; r[SHINR][0] = -1.3; r[ARML][0] = 0.8; r[ARMR][0] = 0.8; r[FOREL][0] = 0.6; r[FORER][0] = 0.6; r[TORSO][0] = b * 0.02; }
         KNEEL => { off.y = -0.47; r[LEGL][0] = 0.12; r[SHINL][0] = -1.72; r[14][0] = -0.2; r[LEGR][0] = 1.45; r[SHINR][0] = -1.45; r[15][0] = 0.0; r[TORSO][0] = -0.33 + b * 0.015; r[HEAD][0] = -0.35; r[ARML] = [1.0, -0.5, 0.0]; r[ARMR] = [1.0, 0.5, 0.0]; r[FOREL][0] = 1.2; r[FORER][0] = 1.2;
-            if f.tool == STAKE { let k = s(0.10, 0.34, t); let p = s(0.40, 0.60, t); let w = (t * 34.0).sin() * 0.02 * p; let p = if f.eyes.is_some() { p * 0.62 } else { p }; r[TORSO][0] = -0.30 - 0.22 * p; r[ARMR] = [mix(0.9, 1.45, k) - 0.55 * p, 0.10 + w, 0.0]; r[FORER][0] = mix(1.0, 0.75, k) - 0.35 * p; r[W2][0] = mix(-0.9, -3.75, k) + 0.85 * p; r[ARML] = [mix(0.9, 1.45, k) - 0.55 * p, -0.62, 0.0]; r[FOREL][0] = mix(1.0, 0.75, k) - 0.35 * p; } }
+            if f.tool == STAKE { let k = s(0.10, 0.34, t); let p = s(0.40, 0.60, t); let w = (t * 34.0).sin() * 0.02 * p; let p = if f.eyes.is_some() { p * 0.62 } else { p }; r[TORSO][0] = -0.30 - 0.22 * p; r[ARMR] = [mix(0.9, 1.45, k) - 0.55 * p, 0.10 + w, 0.0]; r[FORER][0] = mix(1.0, 0.75, k) - 0.35 * p; r[W2][0] = mix(-0.9, -0.61, k) + 0.85 * p; r[ARML] = [mix(0.9, 1.45, k) - 0.55 * p, -0.62, 0.0]; r[FOREL][0] = mix(1.0, 0.75, k) - 0.35 * p; } }
         _ => {}
     }
     off
@@ -397,13 +397,13 @@ impl NativeFigures {
     /// Is this frame a new drawing? `rate`: drawings a second, 0 for as many as there are frames. Takes real time, so poses change as
     /// often when the world is slowed down.
     #[func] fn draw(&mut self, real: f32, rate: f32) { self.clock += real; if rate <= 0.0 { self.drawn = true; return; } self.drawn = self.clock * rate >= 1.0; if self.drawn { self.clock = (self.clock - 1.0 / rate).clamp(0.0, 1.0 / rate); } }
-    /// What the blades leave in the air: points, uv (x: age, y: from the guard to the tip), colour (r: 1 for a house's knight) and
+    /// What the blades leave in the air: points, uv (x: age, y: from the guard to the tip), colour (r: 1 for a house's knight, b: 1 for a flaming sword) and
     /// triangles. Empty when nobody cuts.
     #[func]
     fn arcs(&self) -> VarArray {
         let (mut p, mut u, mut c, mut idx) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for f in &self.f {
-            let n = f.arc.len(); if !f.alive || n < 2 { continue; } let col = Color::from_rgba((f.model != 0) as i32 as f32, (f.anim == HEAVY) as i32 as f32, 0.0, 1.0); let at = |i: i32| f.arc[i.clamp(0, n as i32 - 1) as usize];
+            let n = f.arc.len(); if !f.alive || n < 2 { continue; } let col = Color::from_rgba((f.model != 0) as i32 as f32, (f.anim == HEAVY) as i32 as f32, (f.cols[0].fract() > 0.1) as i32 as f32, 1.0); let at = |i: i32| f.arc[i.clamp(0, n as i32 - 1) as usize];
             let first = p.len() as i32; let mut rows = 0; let cr = |a: Vector3, b: Vector3, c: Vector3, d: Vector3, t: f32| (b * 2.0 + (c - a) * t + (a * 2.0 - b * 5.0 + c * 4.0 - d) * (t * t) + (b * 3.0 - a - c * 3.0 + d) * (t * t * t)) * 0.5;
             for i in 0..n as i32 - 1 { let (e0, e1, e2, e3) = (at(i - 1), at(i), at(i + 1), at(i + 2)); let last = i == n as i32 - 2; for k in 0..if last { 7 } else { 6 } { let t = k as f32 / 6.0; let (a, b) = (cr(e0.a, e1.a, e2.a, e3.a, t), cr(e0.b, e1.b, e2.b, e3.b, t)); let age = mix(e1.age, e2.age, t) / ARC; p.push(a); p.push(b); u.push(Vector2::new(age, 0.0)); u.push(Vector2::new(age, 1.0)); c.push(col); c.push(col); rows += 1; } }
             for r in 0..rows - 1 { let i = first + r * 2; idx.extend_from_slice(&[i, i + 1, i + 2, i + 1, i + 3, i + 2]); }
@@ -432,7 +432,7 @@ impl NativeFigures {
         let Some(o) = self.f.get(from as usize).cloned() else { return }; let Some(f) = self.f.get_mut(i as usize) else { return }; let (seed, alive) = (f.seed, f.alive); *f = o; f.seed = seed; f.alive = alive;
     }
     /// yaw: where the body faces. look: where the eyes go. speed 0 while the ground moves means being carried.
-    /// weapon: 0 none, 1 blade, 2 tool or gun. house and flash go to the shader.
+    /// weapon: 0 none, 1 blade, 2 tool or gun. house and flash go to the shader, a quarter more on the house sets the blade on fire.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn put(&mut self, i: i64, pos: Vector3, yaw: f32, look: f32, anim: i64, speed: f32, pitch: f32, weapon: i64, house: f32, flash: f32) {

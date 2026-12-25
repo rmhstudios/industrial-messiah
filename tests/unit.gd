@@ -669,7 +669,7 @@ func base_sim(trusting := false) -> Sim:
 	s.players[1].pos = s.terrain.at(Vector2(0, 8)); s.request(1, "build", ["shack", Vector2i(-2, -2), 0]); return s
 func test_stations() -> void:
 	var s := base_sim(); var p: Sim.P = s.players[1]; var said := []; s.emit = func(m, d, _t = 0): if m == "toast": said.append(d[0])
-	s.request(1, "research", ["harvester"]); ok(s.techs.is_empty() and "Build a research station" in said[-1], "nothing is learned without a station: %s" % [said])
+	s.request(1, "research", ["harvester"]); ok(s.techs.is_empty() and "Build a scriptorium" in said[-1], "nothing is learned without a station: %s" % [said])
 	s.request(1, "build", ["study", Vector2i(4, -2), 1]); var st: Factory.B = s.fac.at(Vector2i(4, -2)); ok(st != null and st.type == "study", "it stands"); if st == null: return
 	p.pos = s.terrain.at(st.center() + Vector2(0, 2.0 + 6.5)); s.request(1, "research", ["harvester"]); ok(s.techs.is_empty() and "7 m away" in said[-1] or "6 m away" in said[-1], "half a metre too far: %s" % said[-1])
 	p.pos = s.terrain.at(st.center() + Vector2(0, 2.0 + 5.5)); var had: float = s.credits; s.request(1, "research", ["harvester"]); ok(s.techs.has("harvester") and s.credits < had, "learned at the station"); ok(st.id in s.active_ids(), "and it is seen working"); run(s, 8); ok(not st.id in s.active_ids(), "for a while")
@@ -724,7 +724,7 @@ func test_raid_station() -> void:
 		var e := s.spawn("enemy", Vector2(60, 0), "raider"); e.maxhp = 1e9; e.hp = 1e9; e.state = "walk"; e.house = 0; run(s, 40); ok(e.pos.length() < 12.0, "a raider gets round it: at %s" % e.pos)
 func test_airfield() -> void:
 	var s := base_sim(); var p: Sim.P = s.players[1]; var said := []; s.emit = func(m, d, _t = 0): if m == "toast": said.append(d[0])
-	ok(not s.has_tech(Data.BUILDINGS.airfield), "not from the start"); s.techs.behemoth = true; ok(s.has_tech(Data.BUILDINGS.airfield), "a crew that only wants a giant may build one, too"); s.request(1, "behemoth", []); ok(s.giant("behemoth") == null and "airfield" in said[-1], "no giant without it: %s" % said[-1])
+	ok(not s.has_tech(Data.BUILDINGS.airfield), "not from the start"); s.techs.behemoth = true; ok(s.has_tech(Data.BUILDINGS.airfield), "a crew that only wants a giant may build one, too"); s.request(1, "behemoth", []); ok(s.giant("behemoth") == null and "landing flower" in said[-1], "no giant without it: %s" % said[-1])
 	s.techs.thopter = true; s.request(1, "thopter", []); ok(s.count_ents("thopter") == 0, "no wheel of eyes either")
 	var at := Vector2i(9999, 0); for i in 900: var q := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 1.6); if at.x == 9999 and s.fac.can_place("airfield", q, 0) == "": at = q
 	ok(at.x != 9999, "there is room at home"); s.request(1, "build", ["airfield", at, 0]); var b: Factory.B = s.fac.at(at); if b == null: ok(false, "airfield stands"); return
@@ -745,7 +745,7 @@ func test_workshop() -> void:
 	for k in Data.GEAR: ok(Data.TECHS.has(Data.GEAR[k].tech) and ResourceLoader.exists("res://assets/icons/gear_%s.png" % k), k + " has a technology and a picture"); for i in Data.GEAR[k].cost: ok(Data.ITEMS.has(i), "%s needs %s" % [k, i])
 	for k in Data.GEAR: var m := RegEx.create_from_string("\\{(\\w+)\\}").search(Data.GEAR[k].say); ok(m == null or FileAccess.get_file_as_string("res://scripts/client/pad.gd").contains(m.get_string(1) + " = \""), "a key with a name: " + k)
 	ok(not s.has_tech(Data.BUILDINGS.workshop), "nothing to make yet"); s.request(1, "research", ["blade2"]); ok(not s.techs.has("blade2"), "needs the station"); s.techs.windtraps = true; ok(s.has_tech(Data.BUILDINGS.workshop), "any plan for gear opens it"); s.techs.blade2 = true; s.techs.shield = true; s.techs.hooks = true
-	s.request(1, "craft", ["blade2"]); ok(s.gear.is_empty() and "workshop" in said[-1], "nowhere to make it: %s" % said[-1]); s.request(1, "shield", [true]); ok(not a.shield and "Make a halo" in said[-1], "a plan is not a shield")
+	s.request(1, "craft", ["blade2"]); ok(s.gear.is_empty() and "carpenter's shop" in said[-1], "nowhere to make it: %s" % said[-1]); s.request(1, "shield", [true]); ok(not a.shield and "Make a halo" in said[-1], "a plan is not a shield")
 	s.request(1, "build", ["workshop", Vector2i(4, -2), 1]); a.pos = s.terrain.at(Vector2(10, 6)); var had: int = s.storage.plate; s.request(1, "craft", ["blade2"]); ok(s.has_gear(a, "blade2") and not s.has_gear(b, "blade2") and s.storage.plate == had - 20, "one blade for one person"); s.request(1, "craft", ["blade2"]); ok(s.storage.plate == had - 20, "never twice")
 	s.request(1, "craft", ["blade3"]); ok(not s.has_gear(a, "blade3"), "not what nobody knows"); s.request(1, "craft", ["nonsense"]); s.request(1, "craft", ["shield"]); s.request(1, "shield", [true]); ok(a.shield, "now the shield works"); s.storage.steel = 0; s.request(1, "craft", ["hooks"]); ok(not s.has_gear(a, "hooks"), "no material, no hooks"); s.storage.steel = 100
 	ok(Data.sword(func(k): return s.has_gear(a, k)) == 1.5 and Data.sword(func(k): return s.has_gear(b, k)) == 1.0, "the blade counts for its owner"); var w := s.spawn_worm(Vector2(300, 0)); w.state = "circle"; w.t = 0.0; w.pos = a.p2(); s.request(1, "mount", []); ok(a.worm == 0, "no ride without hooks"); s.request(1, "craft", ["hooks"]); s.request(1, "mount", []); ok(a.worm == w.id, "and one with them")

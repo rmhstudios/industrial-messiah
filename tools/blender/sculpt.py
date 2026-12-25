@@ -1,5 +1,5 @@
 """Sculpted stone: a body described as distances, melted together, then turned into one skin and thinned where it is flat.
-Only numpy, no extra package. `colossus()` is the robed figure of the statue, 3 to 26 m high, front +Y."""
+Only numpy, no extra package. `shepherd_*` is the figure of the statue, 3 to 25 m high, front +Y."""
 import bpy, bmesh, numpy as np
 F = np.float32
 
@@ -36,40 +36,38 @@ def carve(M, m, fun, lo, hi, h, tris):
     d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1., tris/(2*len(Q))); e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); bm = bmesh.new(); bm.from_mesh(e.to_mesh())
     bpy.data.objects.remove(o); M._add(bm, m, (0,0,0), (0,0,0), 0)
 
-GRIP = 3.75   # where the sword stands
-def colossus(P):
-    X, Y, Z = P; th = np.arctan2(X, Y); ab = np.abs(X); side = np.sign(X); R = np.sqrt(X*X+Y*Y)+1e-4; low = np.clip((15.5-Z)/12.5, 0, 1)
-    def tube(rows):   # an upright body of elliptic sections
-        a, b = table(Z, rows, 1), table(Z, rows, 2); q = np.sqrt((X/a)**2+(Y/b)**2)+1e-4; return R*(1-1/q)
-    # gown: long pleats from the belt, pulled flat over the leg that carries no weight
-    knee = curve(P, [(-.85,.5,13.8),(-1.15,1.75,8.9),(-1.25,1.25,3.0)], [1.0,1.02,.9]); taut = 1-.75*np.exp(-np.clip(knee, 0, 9)**2*1.6)*step(3.5, 6.5, Z)
-    f = 22*th + 1.6*np.sin(2*th+.7) + 1.1*np.sin(3*th+Z*.22) + .5*np.sin(5*th-Z*.31); gown = tube([(2.5,3.35,2.75),(3.2,3.3,2.7),(5,2.95,2.4),(9,2.55,2.05),(13,2.3,1.8),(15.6,2.15,1.65),(17.5,2.4,1.8),(19.4,2.35,1.55),(20.6,1.5,1.2),(24,1.2,1.1)])
-    gown = smin(gown, knee, 1.1) - (pleat(f)-.62)*(.07+.36*low**.8)*taut - (pleat(11*th+2.1*np.sin(th*2+Z*.12))-.6)*.22*low*taut
-    gown = smax(gown, Z-20.9, .5); lap = (Z-17.6)*.42 - X; gown = gown - .13*step(-.05, .05, lap)*step(.0, .9, Y)*step(14, 15.5, Z) - (pleat(17*th+1.5*np.sin(Z*.5+th*2))-.6)*.20*step(20.5, 17.5, Z)*step(12, 15, Z)
-    # mantle: a heavy sheet over shoulders and upper arms, open in front, its edge doubled over
-    m = [(2.5,4.35,3.75),(3.4,4.3,3.7),(6,4.05,3.35),(10,3.80,2.95),(13,3.78,2.65),(15.0,3.88,2.45),(17.0,3.55,2.20),(18.8,3.12,1.95),(19.8,2.62,1.75),(20.6,1.85,1.60),(21.4,1.45,1.5),(26,1.3,1.4)]
-    k = np.clip((19.8-Z)/16.5, 0, 1); g = 13*th + 1.0*np.sin(2*th+1.3) + .8*np.sin(3*th+.6+Z*.10) + .45*np.sin(th*5+Z*.17); g2 = 26*th + 1.7*np.sin(3*th+Z*.21) + 2.0*np.sin(2*th); out = smax(tube(m), Z-20.9, .6)
-    out = out - (pleat(g, .03)-.60)*(.16+.66*k**.8)*step(20.6, 18.6, Z) - (pleat(g2)-.6)*(.07+.17*step(.25, .9, k))*step(20.4, 18.8, Z); wd = table(Z, [(2.5,2.35),(6,2.05),(11,1.75),(14,2.1),(16,1.75),(18.5,1.15),(20.5,.55),(26,.4)], 1) + .16*np.sin(Z*1.1+side*.8) + .07*np.sin(Z*2.7+side)
-    gap = np.where(Y > 0, wd-ab, -9.); hem = np.exp(-((ab-wd-.22)/.22)**2)*(Y > 0)*.17; mantle = smax(smax(out-hem, -(out+.62), .12), gap, .22); mantle = smax(mantle, 3.25+.10*np.sin(th*7+1)-Z, .1)
-    d = smin(gown, mantle, .10); d = np.minimum(d, ball(P, (-1.35,2.75,3.05), (.62,1.25,.50))); d = np.minimum(d, ball(P, (1.15,2.35,3.05), (.60,1.15,.46)))   # toes under the hem
-    # hood with a serene face deep inside
-    q = np.sqrt((X/1.15)**2+((Z-22.35)/1.62)**2)+1e-4; hood = smin(ball(P, (0,-.12,22.55), (1.78,1.95,2.45)), rod(P, (0,-.55,23.6), (0,-1.0,24.75), 1.05, .42), 1.4); hood = smin(hood, rod(P, (0,-.35,21.5), (0,-.25,20.0), 1.62, 2.15), 1.2)
-    hood = hood - (pleat((q*2.3 + .35*np.sin(np.arctan2(X, Z-22.3)*3+.8))*tau_/1.5)-.6)*.17*step(1.05, 1.35, q)*step(-1.9, .2, Y); hood = hood - .16*np.exp(-((q-1.13)/.13)**2)*step(.2, .8, Y)
-    hole = smax(ball(P, (0,1.9,22.25), (1.13,2.3,1.62)), -Y-.05, .1); hood = smax(hood, -hole, .10); d = smin(d, hood, .35)
-    face = ball(P, (0,.42,22.15), (.93,.98,1.42)); face = smin(face, ball(P, (0,1.12,21.05), (.34,.30,.26)), .35); face = smin(face, ball(P, (0,1.18,22.78), (.72,.24,.13)), .20)
-    face = smin(face, rod(P, (0,1.30,22.70), (0,1.63,22.02), .10, .17), .12); face = smin(face, ball(P, (0,1.42,21.96), (.26,.17,.10)), .10); face = smax(face, -ball(P, (.37,1.62,22.45), (.27,.34,.20)), .14); face = smax(face, -ball(P, (-.37,1.62,22.45), (.27,.34,.20)), .14)
-    for s in (-1, 1): face = np.minimum(face, ball(P, (s*.37,1.19,22.44), (.21,.20,.13))); face = smin(face, ball(P, (s*.52,1.02,21.98), (.27,.27,.24)), .25)
-    face = smin(face, ball(P, (0,1.36,21.60), (.30,.15,.075)), .05); face = smin(face, ball(P, (0,1.32,21.44), (.25,.15,.085)), .05); d = smin(d, face, .12)
-    # arms: wide sleeves that hang from the forearm, open at the wrist
-    for s, zw in ((1, 14.75), (-1, 13.62)):
-        a, b = np.array((s*3.05,.75,15.15)), np.array((s*.80,GRIP-.12,zw)); v = b-a; L = np.sqrt((v*v).sum()); v = v/L; u = np.cross(v, (0,0,1)); u /= np.sqrt((u*u).sum()); w = np.cross(u, v); p = [X-a[0], Y-a[1], Z-a[2]]
-        t = p[0]*v[0]+p[1]*v[1]+p[2]*v[2]; e = p[0]*u[0]+p[1]*u[1]+p[2]*u[2]; h = p[0]*w[0]+p[1]*w[1]+p[2]*w[2]; k = np.clip(t/L, -.2, 1); drop = .20+1.25*np.clip(k, 0, 1)**1.4; rv, rh = .72+drop*.62, .74+.06*k
-        c = np.sqrt((e/rh)**2+((h+drop*.62)/rv)**2)+1e-4; q = np.sqrt(e*e+(h+drop*.62)**2); sl = q*(1-1/c); fold = (pleat((t*1.0+.55*(h+drop)+.12*np.sin(e*4+s))*tau_/.62)-.6)*.17*step(-.35, .5, h*-1+.55)
-        sl = smax(sl-fold, t-L*.76-.10*np.sin(h*2.2), .10); sl = smax(sl, -1.0-t, .3); sl = smax(sl, -smax(q*(1-1/c)+.17, L*.50-t, .1), .06); d = smin(d, sl, .28)
-        d = np.minimum(d, rod(P, a+v*L*.35, b-v*.22, .50, .30))   # forearm and wrist
-        gx = np.array((0,GRIP,0)); hand = ball(P, (s*.50,GRIP-.06,zw), (.27,.36,.58)); hand = smin(hand, rod(P, b-v*.35, (s*.52,GRIP-.02,zw), .30, .32), .25)
-        for i in range(4):   # fingers close round the grip
-            z = zw+.42-.275*i; ln = (2.75, 2.95, 2.85, 2.5)[i]; r = .40; arc = [(s*r*np.cos(q_), GRIP+r*np.sin(q_), z-.05*np.sin(q_)) for q_ in np.linspace(.05, ln, 7)]; hand = smin(hand, curve(P, arc, [.155,.165,.150,.155,.140,.135,.115]), .07)
-        r = .42; hand = smin(hand, curve(P, [(s*.42,GRIP-.22,zw+.30),(s*.20,GRIP-.42,zw+.50),(-s*.12,GRIP-.42,zw+.62),(-s*.36,GRIP-.16,zw+.62)], [.19,.17,.15,.12]), .10); d = np.minimum(d, hand)
-    return d
 tau_ = 2*np.pi
+def tube(P, rows):
+    """An upright body of elliptic sections: [(z, half width, half depth)]"""
+    X, Y, Z = P; q = np.sqrt((X/table(Z, rows, 1))**2+(Y/table(Z, rows, 2))**2)+1e-4; return (np.sqrt(X*X+Y*Y)+1e-4)*(1-1/q)
+def shepherd_robe(P):
+    X, Y, Z = P; th = np.arctan2(X, Y); low = np.clip((15.5-Z)/12.5, 0, 1); knee = curve(P, [(.75,.45,13.6),(1.0,1.75,8.7),(1.05,1.1,3.0)], [.95,.98,.85]); taut = 1-.8*np.exp(-np.clip(knee, 0, 9)**2*1.4)*step(3.5, 6.5, Z)
+    d = tube(P, [(2.5,2.9,2.45),(3.2,2.85,2.4),(5,2.5,2.05),(9,2.15,1.75),(13,1.95,1.5),(15.4,1.75,1.35),(17.5,2.05,1.5),(19.2,2.15,1.35),(20.2,1.35,1.05),(21.2,.72,.72),(24,.66,.66)]); d = smin(d, knee, 1.0) - (pleat(16*th+1.4*np.sin(2*th+.7)+.9*np.sin(3*th+Z*.22))-.6)*(.05+.36*low**.8)*taut
+    d = smax(d, Z-21.6, .3)
+    for s in (-1, 1):   # sleeves to the elbow, then bare arms that come together before the chest
+        a, b, c = (s*1.95,0,18.7), (s*2.55,.75,15.4), (s*.95,2.75,15.75); d = smin(d, rod(P, a, b, .78, .98), .35); d = np.minimum(d, rod(P, b, c, .50, .30))
+        h = ball(P, (s*.66,3.05,15.85), (.60,.62,.24)); h = smin(h, rod(P, c, (s*.72,2.95,15.8), .29, .30), .2)
+        for k in range(4): x = s*(1.02-.17*k); h = smin(h, curve(P, [(x*.95,3.15+.10*k,15.85),(x*.95,3.62+.10*k,16.02),(x*.86,3.80+.08*k,16.42),(x*.74,3.70+.06*k,16.72)], [.16,.15,.13,.10]), .06)
+        h = smin(h, curve(P, [(s*1.10,2.95,15.95),(s*1.22,3.10,16.35),(s*1.02,3.22,16.72)], [.17,.14,.11]), .08); d = np.minimum(d, h)
+    for x, y in ((-.95,2.35),(1.05,2.75)): d = np.minimum(d, ball(P, (x,y,3.05), (.48,1.0,.36)))
+    n = rod(P, (0,-.05,20.0), (0,.18,22.3), .62, .56); f = ball(P, (0,.42,23.15), (.92,1.02,1.40)); f = f*1.
+    for s in (-1, 1): f = smax(f, -ball(P, (s*.37,1.55,23.34), (.27,.34,.19)), .16); f = smin(f, curve(P, [(s*.10,1.40,23.62),(s*.36,1.33,23.72),(s*.66,1.05,23.60)], [.07,.08,.05]), .10); f = smin(f, ball(P, (s*.37,1.13,23.32), (.24,.20,.15)), .04); f = smin(f, ball(P, (s*.48,1.05,22.90), (.26,.24,.24)), .25)
+    f = smin(f, curve(P, [(0,1.38,23.62),(0,1.49,23.25),(0,1.60,22.93)], [.085,.10,.125]), .12); f = smin(f, curve(P, [(-.15,1.46,22.88),(.15,1.46,22.88)], .075), .08); f = smin(f, ball(P, (0,1.27,22.43), (.19,.12,.055)), .04); return np.minimum(smin(d, n, .3), f)
+def shepherd_wrap(P):
+    """A long cloth: over his right shoulder, round the back, across the hips. Its folds run the way it is pulled."""
+    X, Y, Z = P; th = np.arctan2(X, Y); front = step(-.6, .6, Y); body = tube(P, [(4,3.10,2.70),(6,2.85,2.45),(9,2.55,2.20),(13,2.35,1.95),(15.4,2.10,1.75),(17.5,2.32,1.85),(19.0,2.42,1.70),(20.0,1.75,1.40),(21.2,1.0,1.0)])
+    body = smin(body, curve(P, [(.75,.6,13.6),(1.0,1.95,8.7),(1.05,1.3,4.0)], [1.1,1.15,1.05]), .9); top = np.where(X < 0, 14.6-X*3.6, 14.6-X*1.0)*front + (20.4-np.clip(X+.6, 0, 9)*2.2)*(1-front); pull = Z*1.25 + X*2.1*front - X*1.2*(1-front)
+    d = body - (pleat(pull*1.35+1.1*np.sin(th*2.5)+.5*np.sin(Z*.5))-.6)*(.34+.16*step(15, 9, Z)) - (pleat(pull*3.1+1.5*np.sin(th*2))-.6)*.10 - .12*np.exp(-((Z-top+.35)/.35)**2); d = smax(smax(d, -(d+.5), .1), Z-top, .22); d = smax(d, 5.2+X*.55+.12*np.sin(th*6)-Z, .16)
+    d = smin(d, smax(rod(P, (-1.95,.0,18.9), (-2.62,.72,15.3), 1.02, 1.22) - (pleat(pull*2.1)-.6)*.30, 14.2-Z+.2*np.sin(Y*3), .15), .3)
+    t = [(-2.75,.55,15.0),(-2.95,.75,12.0),(-2.85,.9,8.2)]; fall = curve(P, t, [.62,.72,.80]) - (pleat(np.arctan2(X+2.9, Y-.7)*8+Z*.3)-.6)*.42; return smin(d, smax(fall, 7.9+.35*np.sin(X*5)-Z, .12), .25)
+def lock(P, a, b, r0, r1, w, ph, n=12):
+    k = [i/(n-1) for i in range(n)]; f = lambda t: tuple(p+(q-p)*t for p, q in zip(a, b)); g = [(f(t)[0]+w*t**.6*np.sin(ph+t*9.5), f(t)[1]+w*.7*t**.6*np.cos(ph+t*9.5), f(t)[2]) for t in k]; return curve(P, g, [(r0+(r1-r0)*t)*(1.1 if t < .85 else .7) for t in k])
+def shepherd_hair(P):
+    """Parted in the middle, waves down to the shoulders, a beard to the collar."""
+    X, Y, Z = P; d = smax(ball(P, (0,.10,23.45), (1.12,1.20,1.36)), Y-.62-.55*step(23.9, 24.5, Z)+np.abs(X)*-.10, .15); d = d + .05*np.exp(-(X/.05)**2)*step(23.8, 24.2, Z) - (pleat(np.arctan2(Y-.2, np.abs(X)+.15)*17+Z*1.2)-.6)*.07
+    for s in (-1, 1):
+        for a in ((s*.30,1.02,24.33), ): d = smin(d, curve(P, [a,(s*.80,.95,23.95),(s*1.04,.62,23.3)], [.15,.22,.26]), .15)
+        for i, (x, y, z, x2, y2, z2, r) in enumerate(((.88,.58,23.55,1.25,.95,20.1,.17),(.96,.38,23.6,1.55,.62,19.6,.20),(.98,.08,23.6,1.66,.15,19.2,.23),(.92,-.25,23.6,1.50,-.42,18.9,.25),(.78,-.55,23.6,1.12,-1.02,18.6,.27),(.50,-.82,23.6,.66,-1.42,18.4,.28),(.16,-.95,23.6,.20,-1.60,18.2,.28))): d = smin(d, lock(P, (s*x,y,z), (s*x2,y2,z2), r, r*1.25, .20, i*1.3+s), .09)
+    d = np.minimum(d, smax(ball(P, (0,.55,22.55), (.94,.86,.95)), -smin(ball(P, (0,1.20,23.10), (.66,.9,.62)), ball(P, (0,1.5,22.45), (.21,.5,.065)), .06), .06) - (pleat(X*21+1.2*np.sin(Z*2.6))-.6)*.055); d = np.minimum(d, curve(P, [(-.42,1.18,22.36),(-.2,1.38,22.60),(0,1.44,22.62),(.2,1.38,22.60),(.42,1.18,22.36)], [.07,.11,.09,.11,.07]))
+    for i, x in enumerate((-.55,-.28,0,.28,.55)): d = smin(d, lock(P, (x*1.1,1.02-abs(x)*.35,22.15), (x*.55,1.45-abs(x)*.3,20.75+abs(x)*.8), .27, .10, .07, i*1.9), .09)
+    return d

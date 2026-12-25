@@ -27,7 +27,7 @@ global uniform float dark;
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float glow_power = 0.0;
 uniform int anim = 0;           // what moves, see ANIM in mats.gd and clockwork() below
-uniform bool chevrons = false;   // a running belt. anim 6 straight, 7 and 8 bends
+uniform bool chevrons = false;   // the water of a channel. anim 6 straight, 7 and 8 bends
 #ifdef CUT
 uniform vec3 cut_lo; uniform vec3 cut_hi;   // the part of a hull that makes room for the cab you sit in, see cockpit.gd
 #endif
@@ -287,9 +287,11 @@ void fragment() {
 	c *= mix(1.0, d.r * 2.0, detail);
 	if (chevrons) {
 		float side = op.x, along = -op.z; if (anim >= 7) { float s = anim == 8 ? 1.0 : -1.0; vec2 q = op.xz - vec2(s, -1.0); along = atan(-s * q.x, q.y) * 1.2732; side = length(q) - 1.0; }
-		// marks one metre apart, on the fastest one two, or they would seem to run backwards. What moves far in a frame is smeared
-		float wide = run.z > 15.0 ? 2.0 : 1.0, f = (along - run.x) / wide, k = fract(f + abs(side) * 0.62 / wide), aa = fwidth(along) + 0.01 + run.y / 60.0 / wide; float mark = (smoothstep(0.0, aa, k) - smoothstep(0.24, 0.24 + aa, k)) * (1.0 - smoothstep(0.50, 0.53, abs(side)));
-		float rib = abs(fract(f * 8.0) - 0.5) * 2.0; c *= 0.8 + 0.35 * rib * clamp(1.0 - aa * 6.0, 0.0, 1.0); c = mix(c, vec3(0.62, 0.40, 0.12), mark * (0.62 + 0.5 * (d.r - 0.5)) * w.y);
+		// water. Little bow waves one metre apart show the way, on the fastest one two, or they would seem to run backwards. What moves far in a frame is smeared
+		float wide = run.z > 15.0 ? 2.0 : 1.0, go = along - run.x, f = go / wide, aa = fwidth(along) + 0.03 + run.y / 60.0 / wide; vec2 q1 = vec2(go * 0.5, side * 0.62), q2 = vec2(go * 0.5 + 0.37, side * 0.9 + 0.4);
+		vec2 s1 = textureGrad(noise_t, q1, dFdx(q1), dFdy(q1)).rg, s2 = textureGrad(noise_t, q2, dFdx(q2), dFdy(q2)).rg; float k = fract(f + side * side * 1.1 / wide + (s1.g - 0.5) * 0.10), near = 1.0 - smoothstep(0.012, 0.05, px);
+		float wave = (smoothstep(0.0, aa, k) - smoothstep(0.10, 0.12 + aa, k)) * (1.0 - smoothstep(0.42, 0.56, abs(side))), foam = smoothstep(0.57, 0.71, abs(side) + (s2.r - 0.5) * 0.36), glint = smoothstep(0.55, 0.62, s1.r) * near;
+		c = mix(vec3(0.10, 0.50, 0.62), vec3(0.03, 0.28, 0.50), smoothstep(0.40, 0.60, s2.g)); c = mix(c, vec3(0.86, 0.98, 1.0), clamp(wave * (0.45 + 0.55 * w.y) + foam * 0.75 + glint * 0.35, 0.0, 0.92)); ro = 0.25;
 	}
 	// shade and wear are baked per corner of the mesh, far apart. The curve pulls the dark back to the joint it
 	// comes from, and the texture breaks it into grime and rubbed spots

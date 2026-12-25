@@ -1,5 +1,5 @@
 extends Node
-## Models under the game's own light, side by side: tools/look.sh OUT.png name[:yaw[:pitch[:zoom[:pose]]]] ...  pose of the wheel of eyes: fly, turn (a stroke later), dive. Of a flying crane: hold, open, tuck, wide
+## Models under the game's own light, side by side: tools/look.sh OUT.png name[:yaw[:pitch[:zoom[:pose[:height]]]]] ...  height 0 to 1: what to look at. pose of the wheel of eyes: fly, turn (a stroke later), dive. Of a flying crane: hold, open, tuck, wide
 ## @slot shows a material on a wall, a ball and a drum instead. cliff and sand, which only the ground wears, count as slots here.
 static func _pose(m: Node3D, q: PackedStringArray) -> void:
 	if q[0] == "thopter": Flyer.pose(m, 1.0, {fly = 0.6, turn = 3.4, dive = 1.0}[q[4]], float(q[4] == "dive"), 1.0, 1.0); return
@@ -21,13 +21,14 @@ func _ready() -> void:
 	for i in n:
 		var q: PackedStringArray = names[i].split(":"); var vp := SubViewport.new(); vp.own_world_3d = true; vp.size = cell; vp.msaa_3d = Viewport.MSAA_4X; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(vp)
 		var sky := SkyView.new(); vp.add_child(sky); sky.clock = 0.36; sky.sun.shadow_enabled = true; sky.sun.directional_shadow_max_distance = 120.0; sky.update(); sky.env.ssao_enabled = true
-		var m := swatch(q[0].substr(1)) if q[0].begins_with("@") else Mats.node(q[0]); vp.add_child(m); if q.size() > 4: _pose(m, q)
+		var m := swatch(q[0].substr(1)) if q[0].begins_with("@") else Mats.node(q[0]); vp.add_child(m); if q.size() > 4 and q[4] != "-": _pose(m, q)
 		var box := AABB(); var first := true
 		for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false): var b := mi.global_transform * mi.get_aabb(); box = b if first else box.merge(b); first = false
 		var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(400, 400); g.mesh = pm; var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.70, 0.545, 0.395); sm.roughness = 1.0; g.material_override = sm; g.position.y = minf(0.0, box.position.y) if box.position.y > -1.5 else 0.0; vp.add_child(g)
 		var c := Camera3D.new(); vp.add_child(c); c.fov = 32.0; var yaw := deg_to_rad(float(q[1]) if q.size() > 1 else 35.0); var pit := deg_to_rad(float(q[2]) if q.size() > 2 else 12.0); var z := float(q[3]) if q.size() > 3 else 1.0
 		if box.position.y < -1.5: g.visible = false
-		var mid := box.get_center(); var r := box.size.length() * 1.15 / z; c.position = mid + Vector3(sin(yaw) * cos(pit), sin(pit), -cos(yaw) * cos(pit)) * r; c.look_at(mid); c.current = true
+		var mid := box.get_center(); if q.size() > 5: mid.y = box.position.y + box.size.y * float(q[5])
+		var r := box.size.length() * 1.15 / z; c.position = mid + Vector3(sin(yaw) * cos(pit), sin(pit), -cos(yaw) * cos(pit)) * r; c.look_at(mid); c.current = true
 		var t := TextureRect.new(); t.texture = vp.get_texture(); t.position = Vector2(cell.x * (i % cols), cell.y * (i / cols)); t.size = cell; add_child(t)
 	for i in 8: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png(out); print("LOOK ", out); get_tree().quit()

@@ -209,7 +209,7 @@ func _frame(dt: float) -> void:
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
 	overlay.queue_redraw(); main.visible = win == null; radar.visible = win == null; right.visible = win == null or win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
 	if Engine.get_process_frames() % 10 == 0: _hint()
-	perf.visible = Settings.v.stats; if perf.visible: perf.text = "%d fps   frame %.1f ms   script %.2f ms   sim %.2f ms\n%d draws   %.2f M tris   %d belts   scale %d %%" % [Engine.get_frames_per_second(), 1000.0 / maxf(1, Engine.get_frames_per_second()), w.frame_ms, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, w.fac.belts, get_viewport().scaling_3d_scale * 100]
+	perf.visible = Settings.v.stats; if perf.visible: perf.text = "%d fps   frame %.1f ms   script %.2f ms   sim %.2f ms\n%d draws   %.2f M tris   %d streams   scale %d %%" % [Engine.get_frames_per_second(), 1000.0 / maxf(1, Engine.get_frames_per_second()), w.frame_ms, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, w.fac.belts, get_viewport().scaling_3d_scale * 100]
 
 func _draw_overlay() -> void:
 	var c := overlay.size * 0.5; var p := w.player; if win == null and not p.dead and not p.vehicle: overlay.draw_circle(c, 3.4, Color(UI.INK, 0.45), true, -1, true); overlay.draw_circle(c, 2.0, UI.BONE, true, -1, true); if p.lmb or p.weapon == 1 or p.build != "" or p.removing: overlay.draw_arc(c, 9, 0, TAU, 32, Color(UI.BONE, 0.18 if not p.lmb else 0.6), 1.2, true)
@@ -711,7 +711,7 @@ func _pin_now() -> void:
 	var key := [k, open_, ready_, w.st.credits >= co] + it.keys().map(func(i): return mini(w.st.storage.get(i, 0), it[i])); if key == _pin_key: return
 	_pin_key = key; var v := _pin_v; for z in v.get_children(): v.remove_child(z); z.queue_free()
 	var h := UI.h(8); v.add_child(h); h.add_child(UI.label(Data.TECHS[k].name, 15, UI.BONE, "body", 600)); h.add_child(UI.gap()); if w.st.players.size() > 1: h.add_child(UI.label(q[1], 13, UI.DIM))
-	if ready_: v.add_child(UI.wrap(UI.label("Ready. Go to the research station" if w.fac.station("study", w.player.p2()) else "Ready. Build a research station", 14, UI.GOOD), 276))
+	if ready_: v.add_child(UI.wrap(UI.label("Ready. Go to the scriptorium" if w.fac.station("study", w.player.p2()) else "Ready. Build a scriptorium", 14, UI.GOOD), 276))
 	elif not open_: v.add_child(UI.label("Opens at rank %d" % Data.TECHS[k].level, 14, UI.DIM))
 	else:
 		var g := UI.h(12); v.add_child(g); if co > 0.0: g.add_child(UI.label("◎ " + UI.short(co), 14, UI.BONE if w.st.credits >= co else UI.BAD))

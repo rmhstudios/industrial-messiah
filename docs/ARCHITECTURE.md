@@ -69,7 +69,7 @@ Changing what is saved: raise `Sim.FORMAT`, translate older saves in `Sim.from_s
 
 ## Adding things
 
-**A building**: a row in `Data.BUILDINGS`, a function with the same name in `tools/blender/models.py`, an icon (`tools/blender/icons.py NAME`), its height in `Player.TOP`. If it does something new, a `kind` branch in `Sim` or in `native/src/factory.rs`.
+**A building**: a row in `Data.BUILDINGS`, a function with the same name in `tools/blender/eden.py`, an icon (`tools/blender/icons.py NAME`), its height in `Player.TOP`. If it does something new, a `kind` branch in `Sim` or in `native/src/factory.rs`.
 
 **A recipe or item**: a row in `Data.RECIPES` or `Data.ITEMS`. The interface, network and saves follow.
 

@@ -399,7 +399,7 @@ func _aim() -> void:
 			if b.kind in ["crafter", "sorter", "port"]: target.use = "panel"
 			elif b.kind == "thumper": target.use = "thump"; target.text = "Sound the ram's horn"
 			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
-			elif b.kind == "bed": target.use = "bed"; target.text = "Make this bunk yours"
+			elif b.kind == "bed": target.use = "bed"; target.text = "Make this bed yours"
 			elif b.kind == "station" and Factory.gap(b, p2()) < Factory.use(b): target.use = "station"; target.text = b.def.prompt
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
 	var home: Factory.B = w.fac.store_near(p2()) if not removing and (b == null or b.def.has("reach")) else null
@@ -425,7 +425,7 @@ func _blocked() -> String:
 	for i in range(1, path.size()):
 		var b: Factory.B = w.fac.at(path[i][0]); if b == null: continue
 		if not Factory.beltlike(b): return "Something is in the way"
-		if b.kind == "belt" and b.rot != path[i][1]: return "Another conveyor is in the way"
+		if b.kind == "belt" and b.rot != path[i][1]: return "Another stream is in the way"
 	return "" if again and (path.size() > 1 or first.rot != path[0][1]) else w.fac.can_place(build, path[0][0])
 ## The same for foundations and roofs, which fill a field, for walls, which make a line, and for a whole room.
 func _ghost_room() -> void:

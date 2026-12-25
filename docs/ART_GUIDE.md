@@ -40,6 +40,23 @@ Needs `pip install bpy numpy`.
 
 `detail.py` holds what makes a building look built: `mass` (a leaning block of masonry with recessed openings), `plates` on a `Drum`, `Quad` or `Loft`, `slab`, `pipe`, `rail`, `ladder`, `cage`, `walk`. `sculpt.py` carves smooth bodies such as the statue from blended volumes. Keep a building between 5k and 30k triangles, the statue under 40k. Rails thinner than 6 cm across break up from afar.
 
+### Machines are creatures, plants and small buildings
+
+Nothing in the garden looks like a factory. Names on screen follow the shape, keys in `Data` and file names keep the old word.
+
+| Key | Shape | Name |
+|---|---|---|
+| `belt1` `belt2` `belt3` | marble channel on arches, goods drift on the water, bow waves show the way (Genesis 2:10) | Stream |
+| `harvester` | ladybird, a reel of petals in front, lilies for chimneys | Manna harvester |
+| `behemoth` | tortoise with a garden on its shell (Job 40:15) | Behemoth |
+| `leviathan` | whale with stars on its back, riding on two waves (Job 41:1) | Leviathan |
+| `garage` `airfield` `study` `workshop` | the ark, a flower to land on, an open scroll, the carpenter's shop | Ark, Landing flower, Scriptorium, Carpenter's shop |
+
+- Holy figures have open eyes that glow (`holy` in `Mats.SLOTS`). The statue sleeps, soldiers have no eyes, the serpent's eye does not glow.
+- Large bodies wear plain pastels (`sail`, `white`, `peach`, `sea`, `stem`) with thin `gild` rims. `hull` and `armour` carry rivets, so keep them for small parts.
+- Leaves on anything that drives need `leafcrown` or `blossom`. `leaf` bends away from vehicles like grass does.
+- Cabins are built by `models.cab_*` and dressed by `eden.dressed`, which swaps materials. The parts that move keep their names.
+
 ## Movement
 
 Drawn like an animated film: **poses change on twos**, twelve times a second, while the camera and the body's path stay smooth. Never put the camera, the ground under a foot or your own aim on twos.

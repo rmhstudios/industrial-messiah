@@ -60,7 +60,7 @@ static func rank(s: Dictionary) -> String:
 ## What the crew owns.
 static func works(w: World) -> String:
 	var t := ["Garden %d" % w.planet] if w.planet > 1 else []; t.append("%s manna taken" % UI.short(w.st.ext)); t.append(_many(w.fac.machines.size(), "building"))   # walls and floors do not count
-	if w.fac.belts: t.append(_many(w.fac.belts, "conveyor"))
+	if w.fac.belts: t.append(_many(w.fac.belts, "stream"))
 	var n: int = w.ents.view.values().reduce(func(k, e): return k + int(e.kind == "harvester"), 0); if n: t.append(_many(n, "harvester"))
 	t.append("◎ %s" % UI.short(snappedf(w.st.credits, 100.0))); return ", ".join(t)
 ## [what you are doing, large picture, small picture, its text]

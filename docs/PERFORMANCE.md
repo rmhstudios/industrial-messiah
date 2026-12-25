@@ -13,6 +13,7 @@
 | Lamps at night | 14 lights that move to the machines nearest to you |
 | Terrain | Chunks with skirts. All 4 detail levels are built while loading, on all cores. Later only one is chosen |
 | Garden | Normals, hollows, bare ground (11 MB half floats with mips) and the hours of sun for every spot (0.5 MB) are worked out once while loading, about 1.5 s on 4 busy cores. Plants: one MultiMesh per kind and field, simple models from 110 m on, thinned by a setting. Flow of rivers: 15 ms, once |
+| What is left of the garden | Rust, every 0.7 s. The pattern in which land withers is worked out once, every smoking machine marks only the cells around it, and only buildings that came or went are entered. 7 ms and 3 ms before, both under 1 now. Which fields belong on screen is Rust too: 3.6 ms at worst before |
 | Loose leaves | Rust, up to 1100 of them, 0.012 ms a frame |
 | Reactive ground | A window that wraps around the camera, in tiles. Only touched tiles are uploaded, at most 6 per frame |
 | Buildings | Placing or removing one edits one entry of one MultiMesh. Neighbours change only when their shape does |

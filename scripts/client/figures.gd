@@ -19,11 +19,11 @@ func _ready() -> void:
 var gust := 0.0   ## wind on cloth without sand in the air, for the trailer
 ## dt: how far the movements go on. real: seconds that passed for whoever watches, which sets when a pose is drawn anew.
 func update(dt: float, cam: Vector3, storm := 0.0, real := -1.0) -> void:
-	nat.draw(real if real >= 0.0 else dt, 12.0 if Settings.v.get("twos", true) else 0.0)
+	Probe.go(); nat.draw(real if real >= 0.0 else dt, 12.0 if Settings.v.get("twos", true) else 0.0)
 	nat.blow(Vector3(0.86, 0.0, 0.51) * lerpf(2.2, 15.0, maxf(storm, gust)))   # the way the sand streams, see sand.gdshader
 	var c := get_viewport().get_camera_3d()
 	if c: var h := tan(deg_to_rad(c.fov) * 0.5); var v := get_viewport().get_visible_rect().size; var k: float = float(Settings.v.lod) * 0.7 / h; nat.watch(-c.global_basis.z, h * sqrt(1.0 + pow(v.x / maxf(v.y, 1.0), 2.0)) * 1.2, NEAR * k, MID * k)
-	Mats.joints.update(Image.create_from_data(WIDTH, ROWS, false, Image.FORMAT_RGBAF, nat.update(dt, cam, Settings.v.crowd, rids, ROWS)))
+	Probe.lap("f draw"); var jb: PackedByteArray = nat.update(dt, cam, Settings.v.crowd, rids, ROWS); Probe.lap("f update"); Mats.joints.update(Image.create_from_data(WIDTH, ROWS, false, Image.FORMAT_RGBAF, jb)); Probe.lap("f joints")
 	Mats.capes.update(Image.create_from_data(357, 25, false, Image.FORMAT_RGBAF, nat.capes()))
-	var a: Array = nat.arcs(); var am: ArrayMesh = arc.mesh; if am.get_surface_count(): am.clear_surfaces()
+	Probe.lap("f capes"); var a: Array = nat.arcs(); var am: ArrayMesh = arc.mesh; if am.get_surface_count(): am.clear_surfaces()
 	if a: var q := []; q.resize(Mesh.ARRAY_MAX); q[Mesh.ARRAY_VERTEX] = a[0]; q[Mesh.ARRAY_TEX_UV] = a[1]; q[Mesh.ARRAY_COLOR] = a[2]; q[Mesh.ARRAY_INDEX] = a[3]; am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q)

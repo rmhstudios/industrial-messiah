@@ -20,7 +20,8 @@ func submit(new_cells: Dictionary, names: Variant, d: Array, sky: SkyView) -> vo
 	mx.lock(); fresh.merge(new_cells, true); _dy = d; if names != null: order = names; static_dirty = true
 	if not new_cells.is_empty(): static_dirty = true
 	var e := sky.env; var hz := sky.hz_c.srgb_to_linear(); var zn := sky.zn_c.srgb_to_linear(); var k: float = e.ambient_light_energy * e.background_energy_multiplier; var f := e.fog_light_color.srgb_to_linear(); var sc := sky.sun.light_color.srgb_to_linear() * sky.sun.light_energy
-	_sky = {sun = sky.sun.global_basis.z, col = sc, hz = hz * k, zn = zn * k, fog = Color(f.r * e.fog_light_energy, f.g * e.fog_light_energy, f.b * e.fog_light_energy, e.fog_density)}; mx.unlock()
+	_sky = {sun = sky.sun.global_basis.z, col = Color(sc.r * 0.77, sc.g * 0.91, sc.b * 1.16),   # as bright and as cool as the picture without rays
+		 hz = hz * k * 1.40, zn = zn * k * 1.6, fog = Color(f.r * e.fog_light_energy, f.g * e.fog_light_energy, f.b * e.fog_light_energy, e.fog_density * 2.6)}; mx.unlock()
 
 func _u(t: int, b: int, r: RID, s := RID()) -> RDUniform:
 	var x := RDUniform.new(); x.uniform_type = t; x.binding = b; if s.is_valid(): x.add_id(s)

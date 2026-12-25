@@ -3,7 +3,10 @@
 | Asset | Source | Licence |
 |---|---|---|
 | Models, icons | `tools/blender/` in this repository | same as the project |
-| Sound and music | `tools/audio/synth.py`, synthesized from nothing | same as the project |
+| Sound effects | `tools/audio/synth.py`, synthesized from nothing | same as the project |
+| Music | written and played by `tools/audio/music.py` and `keys.py`; voices, strings and the few bells are synthesized | same as the project |
+| `tools/audio/clocks.flac` | ticks from freesound.org, not altered: [212181](https://freesound.org/people/OwlStorm/sounds/212181/) by OwlStorm and [339069](https://freesound.org/people/cabled_mess/sounds/339069/) by cabled_mess | CC0 |
+| Piano in the music | recordings of the Salamander Grand Piano V3 by Alexander Holm ([github](https://github.com/sfzinstruments/SalamanderGrandPiano)), pitched and softened; the samples are not in the repository | CC BY 3.0: name the author in the game's credits |
 | `tools/art/scans/` | Packed by `tools/art/pack_textures.py` from [Poly Haven](https://polyhaven.com): concrete_wall_003, blue_metal_plate, rusty_metal_02, rock_face_03, cliff_side, brown_leather, sandstone_cracks, sand_01 | CC0 |
 | `assets/textures/` | Built from those scans by `tools/art/textures.py`, which adds everything finer than a scan pixel. `noise`, `cloth`, `ripple` and `pan` are generated from nothing | CC0 |
 | `assets/fonts/Inter.ttf` | [rsms/inter](https://github.com/rsms/inter) | SIL OFL 1.1, text beside the file |

@@ -38,7 +38,7 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files. On a Mac `mac_rays.metal` traces, a copy to keep in step |
 | `native/src/` | Rust: terrain, spice, factory, belts, sand, figures, cloth, worms, vehicles, rays on a Mac |
 | `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces |
-| `tools/blender/models.py`, `people.py` | All models as code. `tools/audio/synth.py` all sound, `tools/art/` textures |
+| `tools/blender/models.py`, `people.py` | All models as code. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
 | `docs/` | Read the one for the area you touch. `docs/ARCHITECTURE.md` first |
 
 ## Rules

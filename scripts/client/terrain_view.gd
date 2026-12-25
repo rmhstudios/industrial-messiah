@@ -11,7 +11,7 @@ var _n := 0; var _cursor := 0
 
 func setup(terrain: Terrain, spice: SpiceField) -> void:
 	t = terrain; mat.shader = load("res://shaders/sand.gdshader")
-	for k in [["noise_t", "noise"], ["sand_t", "sand"], ["sand_n", "sand_n"], ["cliff_t", "cliff"], ["cliff_n", "cliff_n"], ["rock_t", "rock"], ["rock_n", "rock_n"], ["ripple_t", "ripple"], ["pan_t", "pan"], ["pan_n", "pan_n"]]: mat.set_shader_parameter(k[0], Mats.tex(k[1]))
+	for k in [["noise_t", "noise"], ["sand_t", "sand"], ["sand_n", "sand_n"], ["cliff_t", "cliff"], ["cliff_n", "cliff_n"], ["rock_t", "rock"], ["rock_n", "rock_n"], ["ripple_t", "ripple"], ["pan_t", "pan"], ["pan_n", "pan_n"], ["grass_c", "grass_c"], ["grass_n", "grass_n"], ["moss_c", "moss_c"], ["moss_n", "moss_n"]]: mat.set_shader_parameter(k[0], Mats.tex(k[1]))
 	set_spice(spice); track_tex = _layers(64, NativeTraffic.TILE, 0); mat.set_shader_parameter("track_t", track_tex)
 	var at := PackedInt32Array(); for j in SIDE: for i in SIDE: at.append_array([i * CHUNK, j * CHUNK])
 	var gi := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGBAH, t.nat.ground(t.seed)); gi.generate_mipmaps(); mat.set_shader_parameter("ground_t", ImageTexture.create_from_image(gi)); mat.set_shader_parameter("sunlit_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RG8, t.nat.sunlit())))
@@ -20,7 +20,7 @@ func setup(terrain: Terrain, spice: SpiceField) -> void:
 		var m := MeshInstance3D.new(); m.position = Vector3(i * 128.0 - 1024.0, 0, j * 128.0 - 1024.0); m.material_override = mat; var meshes := []
 		for l in LEVELS: var a := ArrayMesh.new(); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[l][j * SIDE + i]); meshes.append(a)
 		add_child(m); chunks.append({node = m, lod = -1, meshes = meshes, far = 1.0 + smoothstep(18.0, 45.0, tall[j * SIDE + i]), c = Vector2(i * 128.0 - 960.0, j * 128.0 - 960.0)})
-	var far := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(16000, 16000); far.mesh = pm; far.position.y = -14.0; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.74, 0.58, 0.42); fm.roughness = 1.0; far.material_override = fm; far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far)
+	var far := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(16000, 16000); far.mesh = pm; far.position.y = -14.0; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.10, 0.13, 0.07); fm.roughness = 1.0; far.material_override = fm; far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far)
 	_scatter(); Settings.changed.connect(_opts); _opts()
 
 ## Stones, dry scrub, bones, and the sand that blows off crests. [model, seen from how far, setting that thins it out]

@@ -1,5 +1,5 @@
-"""All sound and music for the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|NAME of a track...]   Output: assets/audio/*.ogg"""
+"""The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
+Usage: python tools/audio/synth.py [sfx|loops|drum]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -97,57 +97,6 @@ def pad(L, notes, d, amp=.22, dark=1100):
     return np.stack([filt(sum(voice(N(n), d, c + 3) for n in notes), None, dark)*g*amp for c in (0, 1)], 1)
 def duduk(f0, f1, d):  # reed with breath and slow vibrato, sliding in
     t = T(d); f = f1 + (f0 - f1)*np.exp(-t*14); f = f*(1 + .011*np.sin(TAU*5.1*t)*np.clip((t - .35)/.5, 0, 1)); p = np.cumsum(f)/SR; x = sum(np.sin(TAU*p*k + .3*k)*a for k, a in enumerate((1, .15, .62, .1, .34, .06, .16, .03, .07), 1)); g = np.clip(t/.12, 0, 1)*np.clip((d - t)/.28, 0, 1)*(.85 + .15*np.sin(TAU*5.1*t)); return (filt(x, 200, 2600) + filt(R.standard_normal(len(t)), 900, 3600)*.05)*g
-def pluck(f, d=1.6):  # Karplus-Strong string, made with a comb in the frequency domain for speed
-    t = T(d); k = np.arange(1, 24); return (np.sin(TAU*f*k[:, None]*t*(1 + .00008*k[:, None]**2))*np.exp(-t*(2.2 + k[:, None]*.55))*(np.sin(k*.9)/k)[:, None]).sum(0)
-def add(o, at, x, g=1., pan=0.):
-    if x.ndim == 1: x = np.stack([x*(1 - max(pan, 0)), x*(1 + min(pan, 0))], 1)
-    i = int(at*SR); n = min(len(x), len(o) - i)
-    if n > 0: o[i:i + n] += x[:n]*g
-def drums(o, a, b, bpm, pat, g=1., f=62):
-    s = 60/bpm/4; i = 0; hits = {'O': (taiko(1.8, f), 1), 'o': (taiko(1., f*1.5), .5), 'x': (filt(noise(.12), 1200, 5000)*env(.12, .001, .08), .35), 'k': (metal(.3, 900, 5, 22, 5)*.5, .3)}
-    while a + i*s < b: 
-        c = pat[i % len(pat)]
-        if c in hits: add(o, a + i*s, hits[c][0], hits[c][1]*g*R.uniform(.82, 1.05), R.uniform(-.25, .25))
-        i += 1
-def line(o, at, notes, g=.35, pan=0., oct=24):
-    p = None
-    for n, d in notes:
-        if n is not None: add(o, at, duduk(N((p if p is not None else n - 1) + oct), N(n + oct), d*1.04), g, pan); p = n
-        else: p = None
-        at += d
-A = [(7, 2.5), (8, .7), (7, 2.6), (None, .6), (4, 1.2), (5, .6), (4, .6), (1, .7), (0, 3.6), (None, 1.4)]
-B = [(12, 1.6), (10, .5), (8, .5), (7, 2.6), (None, .4), (8, .7), (7, .5), (5, .6), (4, 1.8), (1, .8), (0, 4.)]
-def tracks():
-    def title():
-        o = np.zeros((int(76*SR), 2))
-        for i, c in enumerate([(0, 7, 12), (0, 8, 12), (1, 8, 13), (0, 7, 12), (0, 7, 16), (-2, 5, 12), (1, 8, 13), (0, 7, 12)]): add(o, i*9, pad(o, c, 12.5), 1)
-        line(o, 14, A, .3, -.15); line(o, 32, B, .3, .1); line(o, 50, A, .28, 0); add(o, 50, pad(o, (24, 31), 20, .05, 2600)); drums(o, 27, 68, 54, 'O.......o.....o.', .8); return o, 'title'
-    def calm():
-        o = np.zeros((int(110*SR), 2))
-        for i, c in enumerate([(0, 7), (0, 7, 13), (1, 8), (0, 7), (-2, 5, 10), (0, 7, 16), (1, 8, 13), (0, 7)]): add(o, i*13, pad(o, c, 18, .17, 800))
-        for k in range(46): add(o, 4 + k*2.25 + R.uniform(-.1, .1), pluck(N([0, 7, 12, 13, 16, 19][R.integers(6)] + 12)), .16, R.uniform(-.6, .6))
-        line(o, 22, A, .2, .3); line(o, 66, B, .2, -.3); return o, 'calm'
-    def night():
-        o = np.zeros((int(96*SR), 2))
-        for i, c in enumerate([(-12, 0, 7), (-12, 1, 8), (-12, 0, 5), (-12, 0, 7), (-14, -2, 5), (-12, 0, 7)]): add(o, i*15, pad(o, c, 21, .2, 520))
-        for k in range(16): t = T(6); f = N([24, 31, 25, 28][R.integers(4)] + 12); add(o, 3 + k*5.6, np.sin(TAU*f*t)*np.exp(-t*1.1)*np.minimum(t/.02, 1) + .3*np.sin(TAU*f*2.01*t)*np.exp(-t*2), .07, R.uniform(-.8, .8))
-        line(o, 40, A[:5], .13, .4, 12); return o, 'night'
-    def work():
-        o = np.zeros((int(104*SR), 2)); s = 60/84/2
-        for i, c in enumerate([(0, 7), (0, 8), (1, 8), (0, 7), (-2, 5), (0, 7), (1, 8, 13), (0, 7, 12)]): add(o, i*12.4, pad(o, c, 16, .13, 900))
-        seq = [0, 12, 7, 12, 1, 12, 7, 13, 0, 12, 7, 16, 5, 13, 8, 7]
-        for k in range(int(96/s)): add(o, 2 + k*s, pluck(N(seq[k % 16] + 12), .8), .15*(1 if k % 4 == 0 else .6), .5*np.sin(k*.4))
-        drums(o, 12, 98, 84, 'O...x.k.o...x.kk', .5, 52); drums(o, 46, 98, 84, '..x...x...x.x.x.', .4); line(o, 36, B, .17, .25); line(o, 70, A, .17, -.25); return o, 'work'
-    def battle():
-        o = np.zeros((int(72*SR), 2))
-        drums(o, 0, 70, 116, 'O..oO..oO.oOo.oo', 1.0); drums(o, 8, 70, 116, 'x.xxx.xxx.xxxxkx', .7); drums(o, 0, 70, 58, 'O...............', 1.1, 44)
-        for k in range(17): t = T(3.4); f = N([0, 0, 1, 0][k % 4] - 12); add(o, k*4.138, filt(sat(sum(np.sin(TAU*f*j*t + j)/j**.7 for j in range(1, 20))*np.clip(1 - t/3.4, 0, 1)**1.5*np.minimum(t/.03, 1), 1.2), None, 1300), .28)
-        for i, c in enumerate([(12, 19), (13, 20), (12, 19), (16, 22)]): add(o, 16 + i*12, pad(o, c, 15, .12, 2400))
-        line(o, 33, [(12, 1.), (13, .5), (12, .5), (10, .5), (8, .5), (7, 2.), (8, .5), (7, .5), (4, 2.)], .24); return o, 'battle'
-    return dict(title=title, calm=calm, night=night, work=work, battle=battle)
-def track(k):
-    o, n = tracks()[k](); o = verb(o, 4.2, .42, 3600)[:len(o)]; o = filt(o, 28); o = sat(o/np.percentile(np.abs(o), 99.9)*.95)
-    save('music_' + n, o, .85, 4, True)
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops', *tracks()]: dict(sfx=sfx, loops=loops, drum=drum).get(a, lambda: track(a))()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum)[a]()

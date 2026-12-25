@@ -65,9 +65,13 @@ limits/time/time_rollover_secs=3600
 
 [shader_globals]
 
+rays={
+"type": "float",
+"value": 0.0
+}
 sand_color={
 "type": "color",
-"value": Color(0.50, 0.352, 0.232, 1)
+"value": Color(0.86, 0.68, 0.58, 1)
 }
 haze={
 "type": "color",

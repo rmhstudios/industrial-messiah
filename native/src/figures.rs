@@ -395,9 +395,9 @@ impl NativeFigures {
                 let mut o = f.out[j]; if (j == W1 || j == W2) && f.eyes.is_none() { let k = 1.0 - f.stow.powi(3); o = o * Transform3D::new(Basis::from_scale(Vector3::new(k, k, k)), v3(PIVOT[j]) * (1.0 - k)); }
                 let q = &mut base[j * 12..j * 12 + 12]; for a in 0..3 { let w = o.basis.rows[a]; q[a * 4] = w.x; q[a * 4 + 1] = w.y; q[a * 4 + 2] = w.z; q[a * 4 + 3] = [o.origin.x, o.origin.y, o.origin.z][a]; }
             }
-            let (sy, cy) = f.face.x.sin_cos(); let c = f.scale; let y = f.pos.y + f.step_y.x; let mut slot = 0;
-            if f.model != 1 && away < CAPE_NEAR * CAPE_NEAR && hang.len() < CAPES { slot = hang.len() + 1; hang.push((i, slot, Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(c, c, c)), Vector3::new(f.pos.x, y, f.pos.z)))); } else { self.capes[i] = None; }
-            let b = &mut self.bufs[f.model as usize]; if b.len() < cap * 16 { b.extend_from_slice(&[cy * c, 0.0, sy * c, f.pos.x, 0.0, c, 0.0, y, -sy * c, 0.0, cy * c, f.pos.z, row as f32, f.cols[0] + slot as f32 * 8.0, f.cols[1], f.cols[2]]); }
+            let (sy, cy) = f.face.x.sin_cos(); let (c, up) = if f.model == 0 { (f.scale * 0.86, f.scale * 1.05) } else { (f.scale, f.scale) }; let y = f.pos.y + f.step_y.x; let mut slot = 0;
+            if f.model != 1 && away < CAPE_NEAR * CAPE_NEAR && hang.len() < CAPES { slot = hang.len() + 1; hang.push((i, slot, Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(c, up, c)), Vector3::new(f.pos.x, y, f.pos.z)))); } else { self.capes[i] = None; }
+            let b = &mut self.bufs[f.model as usize]; if b.len() < cap * 16 { b.extend_from_slice(&[cy * c, 0.0, sy * c, f.pos.x, 0.0, up, 0.0, y, -sy * c, 0.0, cy * c, f.pos.z, row as f32, f.cols[0] + slot as f32 * 8.0, f.cols[1], f.cols[2]]); }
             row += 1; if row >= self.rows { break; }
         }
         // Capes hang from the finished pose. The ground under each one is taken as a plane, so they can run side by side.

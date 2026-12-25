@@ -8,13 +8,13 @@ const NEAR_BUILD := 260.0; const NEAR_BELT := 70.0; const NEAR_ROCK := 200.0; co
 var w: World; var fx: RTEffect; var comp: Compositor; var _key := []; var on := false; var _rocks := {}; var _sent := {}; var _cells := {}; var known := {}   ## models that can be traced
 func _ready() -> void: process_priority = 100; Settings.changed.connect(_opts); _opts()
 func _opts() -> void:
-	on = Settings.v.rt > 0 and RT.supported(); if on and fx == null: _build()
+	on = Settings.v.rt > 0 and RT.supported(); RenderingServer.global_shader_parameter_set("rays", float(on)); if on and fx == null: _build()
 	if w.player.cam: w.player.cam.compositor = comp if on else null
 	if fx: fx.level = Settings.v.rt; fx.half = Settings.v.rays == 0 and fx.level < 7; fx.reset = true; _key = []
 func _exit_tree() -> void: if fx: RenderingServer.call_on_render_thread(fx.release)
 
 func _build() -> void:
-	fx = RTEffect.new(); comp = Compositor.new(); comp.compositor_effects = [fx]; var t: Array = w.terrain.nat.rt_mesh(2); var sand := Color("c9a57a").srgb_to_linear(); var rock := Color("7a5c44").srgb_to_linear()
+	fx = RTEffect.new(); comp = Compositor.new(); comp.compositor_effects = [fx]; var t: Array = w.terrain.nat.rt_mesh(2); var sand := Color("c6cbb6").srgb_to_linear(); var rock := Color("a08fae").srgb_to_linear()
 	fx.add_mesh("terrain", [[t[0], t[1], t[2], sand, 1.0, Color.BLACK, 0.0, 1]]); fx.mats.append([rock, 1.0, Color.BLACK, 0.0, 1, 0, 0]); fx.add_mesh("person", [_person()])
 	for f in ResourceLoader.list_directory("res://assets/models"):
 		var n := f.get_basename(); if not f.ends_with(".glb") or n in ["worker", "trooper", "champion"]: continue
@@ -26,7 +26,7 @@ func _build() -> void:
 			fx.add_mesh(n + "/" + p.name, geo)
 func _person() -> Array:
 	var st := SurfaceTool.new(); for b in [[Vector3(0, 1.62, 0), Vector3(0.24, 0.30, 0.26)], [Vector3(0, 1.18, 0), Vector3(0.44, 0.62, 0.28)], [Vector3(-0.12, 0.44, 0), Vector3(0.18, 0.88, 0.2)], [Vector3(0.12, 0.44, 0), Vector3(0.18, 0.88, 0.2)], [Vector3(-0.31, 1.1, 0), Vector3(0.12, 0.66, 0.14)], [Vector3(0.31, 1.1, 0), Vector3(0.12, 0.66, 0.14)], [Vector3(0, 0.95, 0.16), Vector3(0.52, 1.1, 0.05)]]: var q := BoxMesh.new(); q.size = b[1]; st.append_from(q, 0, Transform3D(Basis(), b[0]))
-	var a := st.commit_to_arrays(); return [a[0].to_byte_array(), a[1].to_byte_array(), a[Mesh.ARRAY_INDEX].to_byte_array(), Color("4a3c30").srgb_to_linear(), 0.9, Color.BLACK, 0.0, 0]
+	var a := st.commit_to_arrays(); return [a[0].to_byte_array(), a[1].to_byte_array(), a[Mesh.ARRAY_INDEX].to_byte_array(), Color("e9dccb").srgb_to_linear(), 0.9, Color.BLACK, 0.0, 0]
 
 func _process(_d: float) -> void:
 	if on and fx.failed != "": RT.broken = fx.failed; Settings.changed.emit()   # back to ordinary shadows, for this session

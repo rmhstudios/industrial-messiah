@@ -36,6 +36,8 @@ varying flat vec3 shift;   // no two machines wear the same stains
 varying flat vec3 bx; varying flat vec3 by; varying flat vec3 bz;
 #ifdef FIGURE
 uniform sampler2D joints : filter_nearest, repeat_disable;
+uniform bool light = false;   // made of light: the pen leaves it alone
+uniform int cloak = 1;   // who wears one: 0 nobody, 1 everybody, 2 every second figure
 uniform sampler2D capes : filter_nearest, repeat_disable;   // points of the simulated cloth, native/src/cloth.rs
 uniform bool house_slot = false;
 uniform bool soft = false;          // cloth: light shines through
@@ -74,11 +76,16 @@ void vertex() {
 		if (slot > 0) { a = vec4(1, 0, 0, 0); b = vec4(0, 1, 0, 0); c = vec4(0, 0, 1, 0); }
 		vec4 v = vec4(p, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = normalize(vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)));
 		vec3 zz = normalize(cross(x, y)); mat3 mm = mat3(MODEL_MATRIX) * mat3(vec3(a.x, b.x, c.x), vec3(a.y, b.y, c.y), vec3(a.z, b.z, c.z)); bx = normalize(mm * x); by = normalize(mm * y); bz = normalize(mm * zz);
+		if (cloak == 0 || (cloak == 2 && (row & 1) == 0)) VERTEX = vec3(0.0, -50.0, 0.0);
 	} else {
 	vec4 v = vec4(VERTEX, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = normalize(vec3(dot(a.xyz, NORMAL), dot(b.xyz, NORMAL), dot(c.xyz, NORMAL)));
 	bx = vec3(a.x, b.x, c.x); by = vec3(a.y, b.y, c.y); bz = vec3(a.z, b.z, c.z);
 	mat3 mm = mat3(MODEL_MATRIX); bx = normalize(mm * bx + 1e-6); by = normalize(mm * by + 1e-6); bz = normalize(mm * bz + 1e-6);
 	if (away) VERTEX = vec3(0.0, -50.0, 0.0);
+	if (light) {   // a halo has no edge: whoever looks at it sees the whole ring, behind the head
+		vec4 h = vec4(0.0, 1.710, 0.0, 1.0); vec3 hw = (MODEL_MATRIX * vec4(dot(a, h), dot(b, h), dot(c, h), 1.0)).xyz, to = normalize(CAMERA_POSITION_WORLD - hw), sx = normalize(cross(INV_VIEW_MATRIX[1].xyz, to));
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(hw - to * 0.15 + sx * op.x + cross(to, sx) * (op.y - 1.710), 1.0)).xyz;
+	}
 	if (skull && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * nape).xyz) < 0.50) { VERTEX = nape.xyz; }   // you do not see your own head. Your shadow keeps it
 	}
 #else
@@ -143,7 +150,10 @@ void fragment() {
 	vec3 nn = normalize(n + g * bump); vec3 wn = normalize(bx * nn.x + by * nn.y + bz * nn.z);
 	float up = wn.y + (d.r - 0.5) * 0.9; float ds = smoothstep(0.42, 0.98, up) * dust; ds = max(ds, dust * settle * 0.50 * exp(-max(op.y, 0.0) * 1.9) * smoothstep(0.35, 0.65, d.r + 0.12));
 	ds = max(ds, dust * pit * 0.55 * smoothstep(0.30, 0.70, d.r + 0.2)); ds *= mix(0.55, 1.0, seen); ds = clamp(ds, 0.0, 0.92); c = mix(c, sand_color.rgb * (0.75 + d.r * 0.5), ds);
-	ALBEDO = c; ROUGHNESS = clamp(mix(ro * mix(1.0, d.a * 1.35, detail * 0.8), 0.95, ds), 0.05, 1.0); METALLIC = me * (1.0 - ds); SPECULAR = 0.4; AO = seen; AO_LIGHT_AFFECT = 0.25;
+	ALBEDO = c; ROUGHNESS = clamp(mix(ro * mix(1.0, d.a * 1.35, detail * 0.8), 0.95, ds), 0.05, 1.0); METALLIC = me * (1.0 - ds); SPECULAR = tint == vec3(0.0) ? 0.0 : 0.4; AO = seen; AO_LIGHT_AFFECT = 0.25;
+#ifdef FIGURE
+	if (light) ROUGHNESS = 1.0;
+#endif
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	EMISSION = glow * glow_power * (1.0 + dark * 1.8); if (through > 0.0) { BACKLIGHT = c * through; }
 #ifdef FIGURE

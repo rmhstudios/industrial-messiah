@@ -1,35 +1,35 @@
 class_name UI
 extends RefCounted
-## Design system. Apple's clarity (frosted glass, generous space, soft motion, one accent) with the film's
-## restraint (thin wide-tracked capitals, bone on umber, eclipse circles). Everything visual comes from here.
+## Design system. A page of a picture book: cream paper with a thick plum outline, round letters, coral for the one thing that
+## matters. Generous space and soft motion. Everything visual comes from here.
 
-const INK := Color("0f0c09"); const BONE := Color("efe3cf"); const DIM := Color("b7a78f"); const FAINT := Color(0.94, 0.89, 0.81, 0.14); const SPICE := Color("e8843c"); const EYES := Color("6fb1ff"); const GOOD := Color("a9c77d"); const BAD := Color("e2583e")
+const INK := Color("fffaf0"); const BONE := Color("3a2349"); const DIM := Color("6d5884"); const FAINT := Color(0.23, 0.14, 0.29, 0.16); const SPICE := Color("ff8371"); const EYES := Color("3f93e6"); const GOOD := Color("3aa676"); const BAD := Color("e03e62")
 static var _f := {}
 static func font(kind := "body", weight := 400, track := 0) -> Font:
 	var k := "%s%d/%d" % [kind, weight, track]
-	if not _f.has(k): var v := FontVariation.new(); v.base_font = load("res://assets/fonts/%s.ttf" % ("Jost" if kind == "title" else "Inter")); v.fallbacks = [load("res://assets/fonts/Symbols.ttf")]; v.variation_opentype = {"wght": weight}; v.spacing_glyph = track; _f[k] = v
+	if not _f.has(k): var v := FontVariation.new(); v.base_font = load("res://assets/fonts/%s.ttf" % ("GrenzeGotisch" if kind == "title" else "Nunito")); v.fallbacks = [load("res://assets/fonts/Symbols.ttf")]; v.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): maxi(weight, 600) if kind == "body" else weight}; v.spacing_glyph = track; _f[k] = v
 	return _f[k]
 static func label(t: String, size := 15, c := BONE, kind := "body", weight := 400, track := 0) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_override("font", font(kind, weight, track)); l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", c); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; return l
-static func title(t: String, size := 22, c := BONE) -> Label: return label(t.to_upper(), size, c, "title", 300, int(size * 0.28))
-static func caps(t: String, size := 11, c := DIM) -> Label: return label(t.to_upper(), size, c, "title", 400, 3)
+static func title(t: String, size := 22, c := BONE) -> Label: return label(t, int(size * 1.35), c, "title", 600)
+static func caps(t: String, size := 11, c := DIM) -> Label: return label(t, int(size * 1.25), c, "body", 700)
 static func wrap(l: Label, w: float) -> Label: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = w; return l
 
 class Glass extends PanelContainer:
 	var m := ShaderMaterial.new()
 	func _init(radius := 18.0, pad := 18.0, alpha := 0.62) -> void:
-		m.shader = load("res://shaders/glass.gdshader"); m.set_shader_parameter("radius", radius); m.set_shader_parameter("tint", Color(0.075, 0.06, 0.048, alpha)); material = m
+		m.shader = load("res://shaders/glass.gdshader"); m.set_shader_parameter("radius", radius); m.set_shader_parameter("tint", Color(1.0, 0.975, 0.93, minf(alpha + 0.30, 0.96))); material = m
 		var s := StyleBoxFlat.new(); s.bg_color = Color.WHITE; s.set_content_margin_all(pad); add_theme_stylebox_override("panel", s); pass
 	var _sz := Vector2.ZERO
 	func _process(_d: float) -> void: if size != _sz: _sz = size; m.set_shader_parameter("size", size)
 static func box(bg: Color, r := 10.0, border := Color.TRANSPARENT, pad := Vector2(14, 8)) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = bg; s.set_corner_radius_all(int(r)); s.corner_detail = 8; s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y
-	if border.a > 0: s.set_border_width_all(1); s.border_color = border
+	if border.a > 0: s.set_border_width_all(2 if border == BONE else 1); s.border_color = border
 	return s
 static func button(t: String, f: Callable, primary := false, size := 14) -> Button:
-	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", font("body", 500)); b.add_theme_font_size_override("font_size", size); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var c := SPICE if primary else BONE; b.add_theme_color_override("font_color", INK if primary else BONE); b.add_theme_color_override("font_hover_color", INK if primary else Color.WHITE); b.add_theme_color_override("font_pressed_color", INK if primary else BONE); b.add_theme_color_override("font_disabled_color", Color(DIM, 0.45))
-	b.add_theme_stylebox_override("normal", box(c if primary else Color(c, 0.10), 11)); b.add_theme_stylebox_override("hover", box(c.lightened(0.12) if primary else Color(c, 0.20), 11)); b.add_theme_stylebox_override("pressed", box(c.darkened(0.15) if primary else Color(c, 0.28), 11)); b.add_theme_stylebox_override("disabled", box(Color(BONE, 0.04), 11))
+	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", font("body", 800)); b.add_theme_font_size_override("font_size", size); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var c := SPICE if primary else BONE; b.add_theme_color_override("font_color", INK if primary else BONE); b.add_theme_color_override("font_hover_color", INK if primary else BONE); b.add_theme_color_override("font_pressed_color", INK if primary else BONE); b.add_theme_color_override("font_disabled_color", Color(DIM, 0.45))
+	b.add_theme_stylebox_override("normal", box(c if primary else INK, 14, BONE)); b.add_theme_stylebox_override("hover", box(c.lightened(0.18) if primary else Color("ffe2a0"), 14, BONE)); b.add_theme_stylebox_override("pressed", box(c.darkened(0.12) if primary else Color("ffcf73"), 14, BONE)); b.add_theme_stylebox_override("disabled", box(Color(INK, 0.5), 14, Color(BONE, 0.25)))
 	b.pressed.connect(func(): Sfx.play("click"); f.call()); return b
 static func v(sep := 10) -> VBoxContainer: var c := VBoxContainer.new(); c.add_theme_constant_override("separation", sep); return c
 static func h(sep := 10) -> HBoxContainer: var c := HBoxContainer.new(); c.add_theme_constant_override("separation", sep); return c
@@ -45,7 +45,7 @@ static func icon(n: String, s := 56.0) -> Control:
 	var p := "res://assets/icons/%s.png" % n; var t := TextureRect.new(); t.custom_minimum_size = Vector2(s, s); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; if ResourceLoader.exists(p): t.texture = load(p)
 	return t
 static func edit(t: String, hint: String, f: Callable, w := 260.0) -> LineEdit:
-	var e := LineEdit.new(); e.text = t; e.placeholder_text = hint; e.custom_minimum_size = Vector2(w, 38); e.add_theme_font_override("font", font()); e.add_theme_font_size_override("font_size", 15); e.add_theme_color_override("font_color", BONE); e.add_theme_color_override("font_placeholder_color", Color(DIM, 0.6)); e.add_theme_stylebox_override("normal", box(Color(0, 0, 0, 0.28), 10, FAINT)); e.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 10, Color(SPICE, 0.7))); e.text_changed.connect(f); return e
+	var e := LineEdit.new(); e.text = t; e.placeholder_text = hint; e.custom_minimum_size = Vector2(w, 38); e.add_theme_font_override("font", font()); e.add_theme_font_size_override("font_size", 15); e.add_theme_color_override("font_color", BONE); e.add_theme_color_override("font_placeholder_color", Color(DIM, 0.6)); e.add_theme_stylebox_override("normal", box(Color(1, 1, 1, 0.75), 10, FAINT)); e.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 10, Color(SPICE, 0.7))); e.text_changed.connect(f); return e
 static func toggle(on: bool, f: Callable) -> Control: var t := Switch.new(); t.on = on; t.k = float(on); t.f = f; return t
 static func slider(val: float, r: Array, f: Callable, w := 200.0) -> HSlider:
 	var s := HSlider.new(); s.min_value = r[0]; s.max_value = r[1]; s.step = r[2]; s.value = val; s.custom_minimum_size = Vector2(w, 22); s.focus_mode = Control.FOCUS_NONE; s.size_flags_vertical = Control.SIZE_SHRINK_CENTER; var g := box(Color(BONE, 0.16), 3, Color.TRANSPARENT, Vector2(0, 2)); var a := box(SPICE, 3, Color.TRANSPARENT, Vector2(0, 2)); s.add_theme_stylebox_override("slider", g); s.add_theme_stylebox_override("grabber_area", a); s.add_theme_stylebox_override("grabber_area_highlight", a)
@@ -56,7 +56,7 @@ static func slider(val: float, r: Array, f: Callable, w := 200.0) -> HSlider:
 ## `unit` is what one typed unit is worth: 0.01 for percentages.
 static func number(val: float, r: Array, show: Callable, unit: float, f: Callable) -> HBoxContainer:
 	var row := h(16); var l := label(show.call(val), 14, DIM); l.custom_minimum_size = Vector2(64, 30); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.mouse_filter = Control.MOUSE_FILTER_STOP; l.mouse_default_cursor_shape = Control.CURSOR_IBEAM; l.tooltip_text = "Double-click to type"
-	var s := slider(val, r, func(x): l.text = show.call(x); f.call(x)); var e := edit("", "", func(_t): pass, 64); e.custom_minimum_size.y = 30; e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.visible = false; for q in ["normal", "focus"]: var b := box(Color(0, 0, 0, 0.28), 8, Color(SPICE, 0.7), Vector2(6, 2)); e.add_theme_stylebox_override(q, b)
+	var s := slider(val, r, func(x): l.text = show.call(x); f.call(x)); var e := edit("", "", func(_t): pass, 64); e.custom_minimum_size.y = 30; e.alignment = HORIZONTAL_ALIGNMENT_RIGHT; e.visible = false; for q in ["normal", "focus"]: var b := box(Color(1, 1, 1, 0.75), 8, Color(SPICE, 0.7), Vector2(6, 2)); e.add_theme_stylebox_override(q, b)
 	var start := func(): e.text = String.num(s.value / unit, 2); l.visible = false; e.visible = true; e.grab_focus(); e.select_all()
 	var stop := func(keep: bool):
 		if not e.visible: return
@@ -72,9 +72,9 @@ static func number(val: float, r: Array, show: Callable, unit: float, f: Callabl
 static func choice(opts: Array, i: int, f: Callable, w := 200.0) -> OptionButton:
 	var o := OptionButton.new(); for t in opts: o.add_item(t)
 	o.selected = i; o.custom_minimum_size = Vector2(w, 34); o.focus_mode = Control.FOCUS_NONE; o.add_theme_font_override("font", font()); o.add_theme_font_size_override("font_size", 14); o.add_theme_color_override("font_color", BONE); for k in ["normal", "hover", "pressed"]: o.add_theme_stylebox_override(k, box(Color(BONE, 0.10 if k == "normal" else 0.18), 10))
-	var p := o.get_popup(); p.add_theme_stylebox_override("panel", box(Color("1d1712"), 12, FAINT, Vector2(6, 6))); p.add_theme_stylebox_override("hover", box(Color(SPICE, 0.35), 8)); p.add_theme_font_override("font", font()); p.add_theme_color_override("font_color", BONE); p.transparent_bg = true; o.item_selected.connect(f); return o
+	var p := o.get_popup(); p.add_theme_stylebox_override("panel", box(Color("fff8ea"), 12, FAINT, Vector2(6, 6))); p.add_theme_stylebox_override("hover", box(Color(SPICE, 0.35), 8)); p.add_theme_font_override("font", font()); p.add_theme_color_override("font_color", BONE); p.transparent_bg = true; o.item_selected.connect(f); return o
 static func tabs(names: Array, i: int, f: Callable, size := 13) -> Control:
-	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", box(Color(0, 0, 0, 0.25), 13, Color.TRANSPARENT, Vector2(4, 4))); var r := h(2); p.add_child(r)
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", box(Color(BONE, 0.08), 13, Color.TRANSPARENT, Vector2(4, 4))); var r := h(2); p.add_child(r)
 	for k in names.size(): var b := button(names[k], f.bind(k), k == i, size); r.add_child(b); if k != i: b.add_theme_stylebox_override("normal", box(Color.TRANSPARENT, 11))
 	p.set_meta("i", i); p.add_to_group("tabs"); return p
 static func cost(items: Dictionary, have: Dictionary, solars := 0.0, credits := 0.0) -> HBoxContainer:
@@ -113,7 +113,7 @@ class Ring extends Control:
 	func _init(s := 54.0) -> void: custom_minimum_size = Vector2(s, s); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _process(dt: float) -> void: if absf(shown - value) > 0.001: shown = lerpf(shown, value, 1.0 - exp(-dt * 9.0)); queue_redraw()
 	func _draw() -> void:
-		var c := size * 0.5; var r := size.x * 0.5 - 3.0; draw_circle(c, r, Color(0.06, 0.05, 0.04, 0.45), true, -1.0, true); draw_arc(c, r, 0, TAU, 64, Color(UI.BONE, 0.14), w, true); if shown > 0.003: draw_arc(c, r, -PI / 2, -PI / 2 + TAU * shown, 64, color, w, true)
+		var c := size * 0.5; var r := size.x * 0.5 - 3.0; draw_circle(c, r, Color(1.0, 0.975, 0.93, 0.80), true, -1.0, true); draw_arc(c, r, 0, TAU, 64, Color(UI.BONE, 0.14), w, true); if shown > 0.003: draw_arc(c, r, -PI / 2, -PI / 2 + TAU * shown, 64, color, w, true)
 		var fo := UI.font("body", 500); var fs := int(size.x * 0.26); var sz := fo.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs); draw_string(fo, c + Vector2(-sz.x * 0.5, fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.BONE)
 
 ## One button of a controller, drawn. `b` is its name in Pad.BUTTONS, or lt, rt, ls, rs. `at` is the middle of its left side.

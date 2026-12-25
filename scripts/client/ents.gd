@@ -178,13 +178,17 @@ func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
 	var d: float = w.cam_pos().distance_to(p); if e.state != "leave" and d < 160.0: w.rumble((1.0 - d / 160.0) * (0.25 if e.id == w.player.worm else {emerge = 0.95, approach = 0.5}.get(e.state, 0.35)))
 
 ## The beak: wide open as it bursts out, shut when it comes down, breathing while it travels.
+## The serpent has one eye and no mouth. `wide` lifts the lids, and every few seconds it blinks.
+static func lids(node: Node3D, wide: float, t: float) -> void:
+	var b := fposmod(t, 5.3); var shut := smoothstep(0.0, 0.09, b) * (1.0 - smoothstep(0.13, 0.30, b)); var a := minf(wide, 1.2) * 0.38 + 0.02 * sin(t * 1.3)
+	for i in 4: node.get_node("jaw%d" % i).basis = Basis(Vector3.RIGHT, lerpf(a, -0.80, shut) if i < 2 else lerpf(-a * 0.8, 0.62, shut))
 func _jaws(e: Dictionary, dt: float) -> void:
 	var t: float = e.t; var o := 0.06 + 0.05 * sin(now * 1.3 + e.id)
 	match e.state:
 		"emerge": o = 1.05 * smoothstep(0.15, 0.8, t) * (1.0 - smoothstep(2.9, 3.4, t))
 		"circle": o = 0.22 + 0.16 * sin(now * 1.7 + e.id)
 	e.jaw = lerpf(e.get("jaw", o), o, 1.0 - exp(-dt * 7.0))
-	for i in 4: var a := (i + 0.5) * PI * 0.5; e.node.get_node("jaw%d" % i).basis = Basis(Vector3.FORWARD.cross(Vector3(cos(a), sin(a), 0.0)), e.jaw + 0.03 * sin(now * 2.1 + i * 1.9))
+	lids(e.node, e.jaw, now + e.id * 1.7)
 
 func _up_fighter(e: Dictionary, dt: float, _s: bool) -> void:
 	var g := ground(e.pos); e.flash = maxf(0.0, e.flash - dt * 5.0); var an := 0; var gun: bool = e.sub == "gunner"

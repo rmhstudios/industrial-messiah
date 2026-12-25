@@ -1,9 +1,9 @@
 extends CanvasLayer
-## Title screen: a slow live view of the desert, a few words, nothing else.
+## Title screen: the seat under the old tree, the name of the game and what you can do. Nothing else.
 
 var root := Control.new(); var panel: Control; var note: Label; var o := {crew = 0, open = false, upnp = false, name = "First Expedition"}; var lan := PacketPeerUDP.new(); var found := {}; var page := "home"; var hud_tools; var bg: ColorRect; var ip := ""; var past := ""
 func _ready() -> void:
-	layer = 10; root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); bg = ColorRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); var m := ShaderMaterial.new(); m.shader = load("res://shaders/title.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); bg.material = m; root.add_child(bg)
+	layer = 10; root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); bg = ColorRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); var m := ShaderMaterial.new(); m.shader = load("res://shaders/title.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); m.set_shader_parameter("art", load("res://assets/ui/title.jpg")); bg.material = m; root.add_child(bg)
 	if Settings.profile.name == "": Settings.profile.name = ["Muzzafar", "Ilyra", "Tahn", "Sefa", "Odrin", "Kesh"].pick_random()
 	ip = Settings.profile.last_ip; hud_tools = load("res://scripts/client/hud.gd").new(); lan.bind(Net.LAN_PORT); note = UI.label("", 15, UI.BAD); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note.anchor_right = 1.0; note.anchor_top = 0.94; note.anchor_bottom = 1.0; root.add_child(note); Pad.host = self; Pad.mouse(true); go("home"); Sfx.music("title")
 func _exit_tree() -> void: lan.close(); hud_tools.free()
@@ -21,9 +21,10 @@ func go(p: String, anim := true) -> void:
 	page = p; _news = false; if panel: panel.queue_free()
 	note.text = ""; var c := UI.v(12)
 	if p == "home":
-		panel = Control.new(); panel.set_anchors_preset(Control.PRESET_FULL_RECT); panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(panel); c.anchor_left = 0.5; c.anchor_right = 0.5; c.anchor_top = 0.16; c.offset_left = -600; c.offset_right = 600; panel.add_child(c)
-		var a := UI.label("INDUSTRIAL", 34, UI.BONE, "title", 300, 34); var b := UI.label("MESSIAH", 118, UI.BONE, "title", 200, 58); for l in [a, b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(l)
-		var sq := Control.new(); sq.custom_minimum_size.y = 74; c.add_child(sq); var s := UI.label("Whoever sells all the spice is the one they were waiting for.", 17, UI.INK, "body", 500); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(s); var sp := Control.new(); sp.custom_minimum_size.y = 22; c.add_child(sp); var bs := UI.v(10); bs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; c.add_child(bs); var saves := Saves.list()
+		panel = Control.new(); panel.set_anchors_preset(Control.PRESET_FULL_RECT); panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(panel); c.anchor_left = 0.0; c.anchor_top = 0.0; c.offset_left = 84; c.offset_top = 36; c.offset_right = 760; panel.add_child(c)
+		c.add_theme_constant_override("separation", -108); for q in [["Industrial", 104], ["Messiah", 184]]:
+			var l := UI.label(q[0], q[1], UI.INK, "title", 800); l.add_theme_color_override("font_outline_color", UI.BONE); l.add_theme_constant_override("outline_size", int(q[1] * 0.12)); c.add_child(l)
+		var bs := UI.v(12); bs.anchor_top = 1.0; bs.anchor_bottom = 1.0; bs.offset_left = 92; bs.offset_bottom = -64; bs.grow_vertical = Control.GROW_DIRECTION_BEGIN; panel.add_child(bs); var saves := Saves.list()
 		if saves.size() > 0: bs.add_child(_big("Continue", func(): _host({save = saves[0].name}), true))
 		for q in [["New expedition", "new"], ["Load", "load"], ["Join a crew", "join"], ["Settings", "settings"]]: if q[1] != "load" or saves.size() > 0: bs.add_child(_big(q[0], go.bind(q[1]), saves.is_empty() and q[1] == "new"))
 		bs.add_child(_big("Quit", func(): get_tree().quit()))
@@ -49,7 +50,7 @@ func go(p: String, anim := true) -> void:
 	panel.set_meta("slot", p); panel.set_meta("keep", p == "home"); panel.set_meta("back", "" if p == "home" else "back"); if anim: UI.appear(panel)
 func _crew(i: int) -> void: o.crew = i; o.open = i > 0; o.upnp = i > 0; go("new", false)
 func _big(t: String, f: Callable, pri := false) -> Button:
-	var b := UI.button(t, f, pri, 17); b.custom_minimum_size = Vector2(280, 46); if not pri: b.add_theme_stylebox_override("normal", UI.box(Color(UI.INK, 0.42), 11))
+	var b := UI.button(t, f, pri, 20); b.custom_minimum_size = Vector2(290, 52)
 	return b
 func _past(n: String) -> void: past = n; go("past")
 func _top(c: Control, t: String, back := "home") -> void: var r := UI.h(12); r.add_child(UI.title(t, 24)); r.add_child(UI.gap()); r.add_child(UI.button("Back", go.bind(back))); c.add_child(r)
@@ -59,5 +60,5 @@ func _saved(t: String, s: Dictionary, x: Control) -> Control:
 	var r := UI.h(14); r.custom_minimum_size.y = 40; if t != "": var n := UI.label(t, 15); n.clip_text = true; n.custom_minimum_size.x = 190; r.add_child(n)
 	r.add_child(UI.label(Saves.when(s.at).capitalize() if s.at > 0 else "", 13, UI.DIM)); r.add_child(UI.gap()); if s.time >= 0.0: r.add_child(UI.label(UI.clock(s.time) + " played", 13, UI.DIM))
 	r.add_child(x); return r
-func _host(q: Dictionary) -> void: Net.my_name = Settings.profile.name; Settings.save(); note.text = "Descending"; await get_tree().process_frame; await get_tree().process_frame; var e := Net.host(q, o.open, Net.PORT, o.upnp); if e != "": notice(e)
+func _host(q: Dictionary) -> void: Net.my_name = Settings.profile.name; Settings.save(); Loading.open(get_tree()); await get_tree().create_timer(0.9).timeout; var e := Net.host(q, o.open, Net.PORT, o.upnp); if e != "": Loading.done(); notice(e)
 func _join(a: String) -> void: Net.my_name = Settings.profile.name; Settings.profile.last_ip = a; Settings.save(); note.text = "Connecting"; var e := Net.join(a.strip_edges()); if e != "": notice(e)

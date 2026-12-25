@@ -1,6 +1,6 @@
 extends Node
 ## Sound. `play(name, where, volume)` picks a random variant and a free voice. `scene()` keeps six positional
-## loops on whatever is nearest and picks music. All audio is synthesized by tools/audio/synth.py.
+## loops on whatever is nearest and picks music. Effects come from tools/audio/synth.py, music from tools/audio/music.py.
 
 const VOICES := 20; const LOOPS := {harvester = 90.0, thopter = 140.0, factory = 45.0, rumble = 170.0}
 var bank := {}; var pool: Array = []; var flat: Array = []; var loops := {}; var amb := {}; var mus: Array = []; var track := ""; var cur := 0; var _t := 0.0; var _hold := 0.0; var _last := {}; var muted := false

@@ -11,8 +11,8 @@ func _ready() -> void:
 	layer = 5; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); overlay.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE; overlay.draw.connect(_draw_overlay); root.add_child(overlay)
 	map_tex = ImageTexture.create_from_image(Image.create_from_data(600, 600, false, Image.FORMAT_RGB8, w.terrain.nat.map_rgb(600)))
 	# the big number: one planet, one counter, everybody watches it climb
-	top = UI.v(2); _pin(top, 0.5, 0, Vector2(-260, 18), Vector2(520, 0)); top.alignment = BoxContainer.ALIGNMENT_CENTER; var cp := UI.caps("Spice taken", 12, UI.BONE); cp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; top.add_child(cp)
-	counter = UI.label("0", 46, UI.BONE, "title", 200, 4); counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _shadow(counter); top.add_child(counter); bar = Control.new(); bar.custom_minimum_size = Vector2(520, 8); bar.draw.connect(_draw_bar); top.add_child(bar); rank = UI.label("", 14, UI.BONE, "title", 500, 3); rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var rb := UI.Glass.new(10, 6, 0.5); rb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; var rm := MarginContainer.new(); for q in ["margin_left", "margin_right"]: rm.add_theme_constant_override(q, 8)
+	top = UI.v(2); _pin(top, 0.5, 0, Vector2(-260, 18), Vector2(520, 0)); top.alignment = BoxContainer.ALIGNMENT_CENTER; var cp := UI.caps("Manna taken", 12, UI.BONE); cp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _halo(cp); top.add_child(cp)
+	counter = UI.label("0", 46, UI.BONE, "title", 200, 4); counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _halo(counter); top.add_child(counter); bar = Control.new(); bar.custom_minimum_size = Vector2(520, 8); bar.draw.connect(_draw_bar); top.add_child(bar); rank = UI.label("", 15, UI.BONE, "body", 700); rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var rb := UI.Glass.new(10, 6, 0.5); rb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; var rm := MarginContainer.new(); for q in ["margin_left", "margin_right"]: rm.add_theme_constant_override(q, 8)
 	rm.add_child(rank); rb.add_child(rm); var sp := Control.new(); sp.custom_minimum_size.y = 4; top.add_child(sp); top.add_child(rb); rank_box = rb
 	obj_card = UI.Glass.new(16, 16, 0.5); _pin(obj_card, 0, 0, Vector2(24, 22), Vector2(310, 0)); var ov := UI.v(6); obj_card.add_child(ov); obj_text = UI.wrap(UI.label("", 16, UI.BONE, "body", 500), 276); ov.add_child(obj_text); obj_why = UI.wrap(UI.label("", 13, UI.DIM), 276); ov.add_child(obj_why); obj_bar = ColorRect.new(); obj_bar.color = UI.SPICE; obj_bar.custom_minimum_size = Vector2(0, 2); obj_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; ov.add_child(obj_bar)
 	var col := UI.v(12); _pin(col, 1, 0, Vector2(-276, 22), Vector2(252, 0)); tr = UI.Glass.new(16, 14, 0.5); col.add_child(tr); radar = Control.new(); radar.custom_minimum_size = Vector2(252, 176); radar.mouse_filter = Control.MOUSE_FILTER_IGNORE; radar.draw.connect(_draw_radar); col.add_child(radar); var tv := UI.v(8); tr.add_child(tv); var th := UI.h(10); tv.add_child(th); th.add_child(UI.label("◎", 20, UI.SPICE)); th.add_child(UI.gap()); credits = UI.label("0", 24, UI.BONE, "body", 300); th.add_child(credits); tv.add_child(UI.line()); var tb := UI.h(12); tv.add_child(tb); tb.add_child(r_power); tb.add_child(r_threat); info = UI.label("", 13, UI.BONE); info.size_flags_vertical = Control.SIZE_SHRINK_CENTER; tb.add_child(info)
@@ -25,18 +25,19 @@ func _ready() -> void:
 	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 38)); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", 13, UI.BONE, "body", 500); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 160), Vector2(400, 60))
 	Pad.host = self; Pad.changed.connect(_device); Pad.mouse(Settings.temp); _state(true)
 ## A drop shadow in proportion to the letters. A thick one fills in small text and makes it look doubled.
+func _halo(l: Label) -> void: l.add_theme_color_override("font_outline_color", UI.INK); l.add_theme_constant_override("outline_size", 10)   # dark words on any sky
 func _shadow(l: Label) -> void:
-	var px := l.get_theme_font_size("font_size"); l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55)); l.add_theme_constant_override("shadow_offset_x", 0); l.add_theme_constant_override("shadow_offset_y", 1); l.add_theme_constant_override("shadow_outline_size", 0 if px < 24 else px / 12)
+	var px := l.get_theme_font_size("font_size"); l.add_theme_color_override("font_shadow_color", Color(1.0, 0.98, 0.94, 0.9)); l.add_theme_constant_override("shadow_offset_x", 0); l.add_theme_constant_override("shadow_offset_y", 1); l.add_theme_constant_override("shadow_outline_size", 0 if px < 24 else px / 12)
 func _pin(c: Control, ax: float, ay: float, o: Vector2, s: Vector2) -> void:
 	c.anchor_left = ax; c.anchor_right = ax; c.anchor_top = ay; c.anchor_bottom = ay; c.offset_left = o.x; c.offset_top = o.y; c.offset_right = o.x + s.x; c.offset_bottom = o.y + s.y; if ax == 1.0: c.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	root.add_child(c)
 
 func _state(first := false) -> void:
-	var s := w.st; rank.text = "%s   ·   NEXT IN %s" % [Data.title(s.level, s.ext, s.reserve).to_upper(), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
+	var s := w.st; rank.text = "%s   ·   next in %s" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
 	if first: shown_credits = s.credits; shown_ext = s.ext
 	bar.queue_redraw(); var me := w.my_stat(); r_hp.value = me[2] / 100.0; r_hp.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_wa.value = me[6] / 100.0; r_wa.color = Color("5fa8d8") if me[6] >= Data.WATER.low else UI.BAD; r_pack.value = w.pack_load() / float(Data.PACK); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
 	r_power.value = clampf(s.gen / maxf(s.draw, 1.0), 0, 1); r_power.color = UI.GOOD if s.sat >= 1.0 else UI.BAD; r_threat.value = clampf(s.threat / 100.0, 0, 1); var ck := int(s.clock * 24.0 * 60.0); var li := []; if known("power"): li.append("%d / %d kW" % [s.draw, s.gen])
-	if known("threat"): li.append("Worm sign %d %%" % maxf(s.threat, 0.0))
+	if known("threat"): li.append("Serpent %d %%" % maxf(s.threat, 0.0))
 	li.append("%02d:%02d%s" % [ck / 60, ck % 60, "   Storm" if s.storm > 0.3 else ""]); info.text = "\n".join(li)
 	_card_now(); _show_known(first)
 	if cur:
@@ -50,7 +51,7 @@ func _state(first := false) -> void:
 # ---------------------------------------------------------------- the guide
 ## A gauge appears when it first means something, with one short word about it. Those who know the game see all at once.
 ## name: [step that brings it, what to say]
-const GAUGES := {pack = ["sift", "Your pack. It holds %d." % Data.PACK], money = ["sell", ""], count = ["sell", "All the spice you ever took. It makes your rank. Fields fill up again, fastest in a storm."], water = ["ore", "Water. Sunlit sand costs it. Shade saves it, home refills it."], threat = ["harvester", "Worm sign. At 100 % one comes. Rock is safe."], power = ["gear", "Power. Too little of it slows every machine."]}
+const GAUGES := {pack = ["sift", "Your pack. It holds %d." % Data.PACK], money = ["sell", ""], count = ["sell", "All the manna you ever took. It makes your rank. Fields fill up again, fastest in a storm."], water = ["ore", "Water. Sunlit sand costs it. Shade saves it, home refills it."], threat = ["harvester", "Serpent. At 100 % one comes. Rock is safe."], power = ["gear", "Power. Too little of it slows every machine."]}
 func known(g: String) -> bool:
 	if not Settings.v.guide or w.obj[0] >= Data.step(GAUGES[g][0]): return true
 	match g:
@@ -91,7 +92,7 @@ func _card_now() -> void:
 		_step = o; _done_t = 0.0
 	if _done_t > 0.0: return
 	obj_text.add_theme_color_override("font_color", UI.BONE); obj_bar.color = UI.SPICE; obj_text.text = _tight(Pad.say(d.text)) + ("  %d\u00a0/\u00a0%d" % [w.obj[1], d.goal] if d.goal > 1 else ""); obj_why.text = _tight(Pad.say(d.why))
-	var lack := _lack(o); if lack > 0.0: obj_text.text = "Take %s more spice from the planet" % Data.fmt(ceilf(lack)); obj_why.text = "That makes you a %s and opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title
+	var lack := _lack(o); if lack > 0.0: obj_text.text = "Take %s more manna from the planet" % Data.fmt(ceilf(lack)); obj_why.text = "That makes you a %s and opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title
 	obj_why.visible = obj_why.text != ""
 	obj_bar.custom_minimum_size.x = 276.0 * clampf(w.obj[1] / float(d.goal) if d.id != "messiah" and lack <= 0.0 else w.st.ext / maxf(w.st.ext + lack, w.st.reserve if d.id == "messiah" else 1.0), 0, 1); obj_card.reset_size()
 var _done_t := 0.0
@@ -104,7 +105,7 @@ func _lack(o: int) -> float: var r := Data.step_rank(o); return 0.0 if w.st.leve
 func _where(m: String) -> Array:
 	var p := w.player.p2(); var at := Vector2.INF; var n := ""
 	match m:
-		"spice": at = w.spot_of_spice(); n = "Spice"
+		"spice": at = w.spot_of_spice(); n = "Manna"
 		"hub": var home: Factory.B = w.fac.home(); if home: at = home.center(); n = home.def.name
 		"ore_fe", "ore_cu":
 			n = Data.ITEMS[m].name
@@ -120,7 +121,7 @@ func pick() -> String: var o: int = w.obj[0]; return Data.OBJECTIVES[o].get("pic
 
 const RADAR := 210.0   ## metres from the middle to the rim
 func _draw_radar() -> void:
-	var R := 86.0; var c := Vector2(radar.size.x - R - 2.0, R + 2.0); var p := w.player.p2(); var yaw := w.player.yaw; var k := R / RADAR; radar.draw_circle(c, R + 1.0, Color(0.06, 0.05, 0.04, 0.55), true, -1, true)
+	var R := 86.0; var c := Vector2(radar.size.x - R - 2.0, R + 2.0); var p := w.player.p2(); var yaw := w.player.yaw; var k := R / RADAR; radar.draw_circle(c, R + 1.0, Color(1.0, 0.975, 0.93, 0.55), true, -1, true)
 	if map_tex:
 		var a := PackedVector2Array(); var u := PackedVector2Array(); for i in 48: var d := Vector2.from_angle(i * TAU / 48.0); a.append(c + d * R); u.append((p + d.rotated(-yaw) * RADAR) / 2048.0 + Vector2(0.5, 0.5))
 		radar.draw_polygon(a, PackedColorArray([Color(1, 1, 1, 0.62)]), u, map_tex)
@@ -155,7 +156,7 @@ func _hint() -> void:
 	else:
 		var k := []; for q in [["miner", "build"], ["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"], ["miner", "overview"], ["harvester", "swap"]]:
 			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "sword"}.get(q[1], q[1])])
-		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} drumstake")
+		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} ram's horn")
 		t = "     ".join(k)
 	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("     {a} say something" if Net.online else "")
 	hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
@@ -175,7 +176,7 @@ func _frame(dt: float) -> void:
 func _draw_bar() -> void:
 	var s := w.st; var W := bar.size.x; var c := Data.climb(s.level, s.ext, s.reserve); var f := clampf((s.ext - c[0]) / (c[1] - c[0]), 0, 1); bar.draw_rect(Rect2(0, 3, W, 2), Color(UI.BONE, 0.22)); bar.draw_rect(Rect2(0, 3, W * f, 2), UI.SPICE); bar.draw_circle(Vector2(W * f, 4), 4, UI.SPICE, true, -1, true)
 func _draw_overlay() -> void:
-	var W := overlay.size.x; var H := overlay.size.y; var d0 := Color(0.05, 0.035, 0.02, 0.0); var d1 := Color(0.05, 0.035, 0.02, 0.50)
+	var W := overlay.size.x; var H := overlay.size.y; var d0 := Color(1.0, 0.97, 0.92, 0.0); var d1 := Color(1.0, 0.97, 0.92, 0.42)
 	if top.visible: overlay.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(W, 0), Vector2(W, 190), Vector2(0, 190)]), PackedColorArray([d1, d1, d0, d0]))
 	if hint_box.visible: overlay.draw_polygon(PackedVector2Array([Vector2(0, H - 150), Vector2(W, H - 150), Vector2(W, H), Vector2(0, H)]), PackedColorArray([d0, d0, d1, d1]))
 	var c := overlay.size * 0.5; var p := w.player; if win == null and not p.dead and not p.vehicle: overlay.draw_circle(c, 2.0, Color(UI.BONE, 0.85), true, -1, true); if p.lmb or p.weapon == 1 or p.build != "" or p.removing: overlay.draw_arc(c, 9, 0, TAU, 32, Color(UI.BONE, 0.18 if not p.lmb else 0.6), 1.2, true)
@@ -185,7 +186,7 @@ func _draw_overlay() -> void:
 		if e.kind == "worm" and e.state in ["approach", "emerge"] or e.kind == "enemy" and e.id % 4 == 0:
 			var d: Vector2 = e.pos - Vector2(p.pos.x, p.pos.z); var a := atan2(d.x, d.y) - yaw; var dir := Vector2(sin(a), cos(a)); dir = Vector2(-dir.x, -dir.y) if false else Vector2(d.rotated(yaw).x, d.rotated(yaw).y).normalized(); var col := UI.BAD if e.kind == "enemy" else UI.SPICE; var R := 150.0 if e.kind == "worm" else 170.0; var q := c + dir * R
 			overlay.draw_arc(c, R, dir.angle() - 0.11, dir.angle() + 0.11, 12, Color(col, clampf(1.3 - d.length() / 320.0, 0.15, 0.95)), 3.0 if e.kind == "worm" else 2.0, true); if e.kind == "worm": overlay.draw_string(UI.font("body", 500), q + dir * 22 - Vector2(16, -5), "%d m" % d.length(), HORIZONTAL_ALIGNMENT_CENTER, 40, 12, col)
-	var cam := p.cam; for m in _marks(): if not cam.is_position_behind(m[0]): var q := cam.unproject_position(m[0]); overlay.draw_circle(q, 3, Color(m[2], 0.8), false, 1.2, true); overlay.draw_string(UI.font("body", 500), q + Vector2(9, 4), "%s  %d m" % [m[1], m[0].distance_to(p.pos)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(m[2], 0.8))
+	var cam := p.cam; for m in _marks(): if not cam.is_position_behind(m[0]) and not Rect2(overlay.size.x * 0.5 - 340, 0, 680, 140).has_point(cam.unproject_position(m[0])): var q := cam.unproject_position(m[0]); overlay.draw_circle(q, 3, Color(m[2], 0.8), false, 1.2, true); overlay.draw_string(UI.font("body", 500), q + Vector2(9, 4), "%s  %d m" % [m[1], m[0].distance_to(p.pos)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(m[2], 0.8))
 	_draw_goal(c); _draw_stuck()
 ## The next step's place: a mark over it, or at the edge of the picture when you look elsewhere.
 func _draw_goal(c: Vector2) -> void:
@@ -209,7 +210,7 @@ func _draw_stuck() -> void:
 		var b: Factory.B = w.fac.all.get(id); if b == null or not b.data.has("xf"): continue
 		var at: Vector3 = b.data.xf.origin + Vector3.UP * (Data.TOP.get(b.type, 2.0) + 1.0); var d := at.distance_to(cam.global_position); if d > 42.0 or cam.is_position_behind(at): continue
 		n += 1; if n > 12: return
-		var q := cam.unproject_position(at); var a := clampf(1.5 - d / 32.0, 0.0, 1.0); var why: int = w.stuck[id]; overlay.draw_circle(q, 13.0, Color(0.06, 0.05, 0.04, 0.6 * a), true, -1, true); overlay.draw_arc(q, 13.0, 0, TAU, 32, Color(UI.BAD, a), 1.5, true)
+		var q := cam.unproject_position(at); var a := clampf(1.5 - d / 32.0, 0.0, 1.0); var why: int = w.stuck[id]; overlay.draw_circle(q, 13.0, Color(1.0, 0.975, 0.93, 0.6 * a), true, -1, true); overlay.draw_arc(q, 13.0, 0, TAU, 32, Color(UI.BAD, a), 1.5, true)
 		if why > 0: overlay.draw_circle(q, 6.0, Color(Data.ITEMS[Data.KEYS[why]].color, a), true, -1, true)
 		else: overlay.draw_string(UI.font("body", 700), q + Vector2(-3 if why == -3 else -5, 6), "?" if why == -3 else ("→" if why == -2 else ("…" if why == -4 else "≡")), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(UI.BONE, a))
 func _marks() -> Array:
@@ -437,7 +438,7 @@ func _research(c: Control) -> void:
 				var f := _fill_tech.bind(holder, b, it, co); f.call(); live.append(f)
 			g.add_child(p)
 		if n == 0: return
-		var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 13, UI.SPICE if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s spice" % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 12, UI.DIM))
+		var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 13, UI.SPICE if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s manna" % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 12, UI.DIM))
 		v.add_child(hd); v.add_child(g))
 
 func _market(c: Control) -> void:
@@ -452,7 +453,7 @@ func _market(c: Control) -> void:
 				f.call(); live.append(f); v.add_child(p))
 		1:
 			var techs: Array = s.techs; var hc := 0; var tc := 0; for e in w.ents.view.values(): hc += int(e.kind == "harvester"); tc += int(e.kind == "thopter")
-			for q in [["harvester", "Spice harvester", "harvester", Data.HARVESTER_COST, Data.harvester_price(hc, w.crew) * Data.CREWS[w.crew].cost, "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], ["thopter", "Ornithopter", "thopter", {motor = 6, frame = 2}, 4000.0 * Data.CREWS[w.crew].cost, "%d of 8" % tc]]:
+			for q in [["harvester", "Manna harvester", "harvester", Data.HARVESTER_COST, Data.harvester_price(hc, w.crew) * Data.CREWS[w.crew].cost, "%d of %d in the field" % [hc, Data.CREWS[w.crew].fleet]], ["thopter", "Wheel of eyes", "thopter", {motor = 6, frame = 2}, 4000.0 * Data.CREWS[w.crew].cost, "%d of 8" % tc]]:
 				var p := _card(16); var r := UI.h(20); p.add_child(r); r.add_child(UI.icon(q[0], 120)); var t := UI.v(6); r.add_child(t); t.add_child(UI.label(q[1], 20, UI.BONE, "body", 600)); t.add_child(UI.label(q[5], 13, UI.DIM)); t.add_child(UI.cost(q[3], s.storage, q[4], s.credits)); r.add_child(UI.gap()); var b := UI.button("Buy" if techs.has(q[2]) else "Research first", func(): Net.send(q[0]); _rebuild.call_deferred(), true); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.disabled = not techs.has(q[2]) or s.credits < q[4] or w.cant_afford(q[3]) != ""; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = not techs.has(q[2]) or w.st.credits < q[4] or w.cant_afford(q[3]) != "")
 		2:
 			if s.contracts.is_empty(): v.add_child(UI.label("No offers. A house sends one every few minutes." if s.level >= 2 else "Houses send contracts once you are a %s." % Data.PROPHECIES[2].title, 15, UI.DIM))
@@ -460,7 +461,7 @@ func _market(c: Control) -> void:
 				var d: Dictionary = s.contracts[i]; var p := _card(14); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(d.item, 32)); var t := UI.v(2); r.add_child(t); t.add_child(UI.label("%s wants %d %s" % [Data.HOUSES[d.house].name, d.n, Data.ITEMS[d.item].name.to_lower()], 16)); var l := UI.label("", 13, UI.DIM); t.add_child(l); live.append(func(): if i < w.st.contracts.size(): l.text = "Pays ◎ %s     %s left     you have %d" % [Data.fmt(d.pay), UI.clock(w.st.contracts[i].left), w.st.storage.get(d.item, 0)]); live.back().call(); r.add_child(UI.gap()); r.add_child(UI.button("Deliver" if d.on else "Accept", func(): Net.send("deliver" if d.on else "accept", [i]), true)); v.add_child(p)
 			v.add_child(UI.caps("Standing", 12)); for i in 4: var h: Dictionary = Data.HOUSES[i]; var p := _card(12); var r := UI.h(14); p.add_child(r); var n := UI.label(h.name, 15); n.custom_minimum_size.x = 170; r.add_child(n); var q := UI.label("\"%s\"" % h.motto, 13, UI.DIM); q.custom_minimum_size.x = 260; r.add_child(q); r.add_child(UI.label("%+d" % s.rep[i], 15, UI.GOOD if s.rep[i] > 0 else UI.DIM)); r.add_child(UI.label("raids less often" if s.rep[i] >= 40 else "", 12, UI.GOOD)); r.add_child(UI.gap()); r.add_child(UI.button("Send gift  ◎ %s" % UI.short(snappedf(200.0 * pow(2.1, minf(s.level, 12)) * Data.CREWS[w.crew].cost, 10.0)), func(): Net.send("gift", [i]), false, 12)); v.add_child(p)
 		3:
-			_rows(range(Data.ERGS.size()), func(i): var d: Dictionary = Data.ERGS[i]; var p := _card(14); var r := UI.h(16); p.add_child(r); var rg := UI.Ring.new(46); rg.color = UI.SPICE; r.add_child(rg); live.append(func(): rg.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); rg.text = "%d" % (rg.value * 100)); live.back().call(); var t := UI.v(2); r.add_child(t); t.add_child(UI.label(d.name, 17, UI.BONE, "body", 600)); t.add_child(UI.label("%s spice, %d m out" % [UI.short(w.spice.nat.erg_total(i)), d.dist], 13, UI.DIM)); r.add_child(UI.gap()); var have: bool = s.claims[i]; var co := Data.charter_cost(i, w.crew); var b := UI.button("Yours" if have else (("◎ " + UI.short(co)) if s.level >= d.level else "Needs " + Data.PROPHECIES[d.level].title), func(): Net.send("charter", [i]), not have); b.disabled = have or s.level < d.level or s.credits < co; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = w.st.claims[i] or w.st.level < d.level or w.st.credits < co))
+			_rows(range(Data.ERGS.size()), func(i): var d: Dictionary = Data.ERGS[i]; var p := _card(14); var r := UI.h(16); p.add_child(r); var rg := UI.Ring.new(46); rg.color = UI.SPICE; r.add_child(rg); live.append(func(): rg.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); rg.text = "%d" % (rg.value * 100)); live.back().call(); var t := UI.v(2); r.add_child(t); t.add_child(UI.label(d.name, 17, UI.BONE, "body", 600)); t.add_child(UI.label("%s manna, %d m out" % [UI.short(w.spice.nat.erg_total(i)), d.dist], 13, UI.DIM)); r.add_child(UI.gap()); var have: bool = s.claims[i]; var co := Data.charter_cost(i, w.crew); var b := UI.button("Yours" if have else (("◎ " + UI.short(co)) if s.level >= d.level else "Needs " + Data.PROPHECIES[d.level].title), func(): Net.send("charter", [i]), not have); b.disabled = have or s.level < d.level or s.credits < co; r.add_child(b); v.add_child(p); live.append(func(): b.disabled = w.st.claims[i] or w.st.level < d.level or w.st.credits < co))
 		4:
 			v.add_child(UI.label("%d times what they sell for." % Data.BUY_MARKUP, 14, UI.DIM)); _rows(Data.BUYABLE, func(k): var p := _card(12); var r := UI.h(14); p.add_child(r); r.add_child(UI.Chip.make(k, 28)); r.add_child(UI.label(Data.ITEMS[k].name, 16)); r.add_child(UI.gap()); v.add_child(p); r.add_child(UI.label("◎ %.1f each" % (Data.ITEMS[k].value * Data.BUY_MARKUP), 14, UI.DIM)); for n in [10, 50, 200]: r.add_child(UI.button("+%d" % n, func(): w.guess.act("buy", [k, n]), false, 13)))
 
@@ -510,7 +511,7 @@ func _map(c: Control) -> void:
 	_making.win.set_meta("pan", _pan); _head(c, "The planet", UI.button("Charters", func(): market_tab = 3; open("market")));
 	var r := UI.h(20); c.add_child(r); var m := Control.new(); m.custom_minimum_size = Vector2(600, 600); m.clip_contents = true; r.add_child(m); m.draw.connect(_draw_map.bind(m)); live.append(m.queue_redraw); var v := UI.v(10); r.add_child(v)
 	for i in Data.ERGS.size(): var q := UI.h(12); v.add_child(q); var g := UI.Ring.new(40); g.color = UI.SPICE if w.claims[i] else UI.DIM; q.add_child(g); live.append(func(): g.value = minf(1.0, w.st.left[i] / w.spice.nat.erg_total(i)); g.text = "%d" % ceilf(g.value * 100)); live.back().call(); var t := UI.v(0); q.add_child(t); t.add_child(UI.label(Data.ERGS[i].name, 15, UI.BONE if w.claims[i] else UI.DIM, "body", 500)); t.add_child(UI.label("Claimed" if w.claims[i] else "Charter ◎ %s, %s" % [UI.short(Data.charter_cost(i, w.crew)), Data.PROPHECIES[Data.ERGS[i].level].title], 12, UI.DIM))
-	v.add_child(UI.gap()); for q in [["You", UI.EYES], ["Harvester", UI.SPICE], ["Worm or raider", UI.BAD], ["Building", UI.BONE], ["Deep sand", UI.EYES]]: var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 12, UI.DIM)); v.add_child(h)
+	v.add_child(UI.gap()); for q in [["You", UI.EYES], ["Harvester", UI.SPICE], ["Serpent or raider", UI.BAD], ["Building", UI.BONE], ["Deep sand", UI.EYES]]: var h := UI.h(8); var d := ColorRect.new(); d.color = q[1]; d.custom_minimum_size = Vector2(9, 9); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(d); h.add_child(UI.label(q[0], 12, UI.DIM)); v.add_child(h)
 func _draw_map(m: Control) -> void:
 	m.draw_set_transform(Vector2(300, 300) - map_at * map_zoom, 0.0, Vector2.ONE * map_zoom)
 	m.draw_texture_rect(map_tex, Rect2(0, 0, 600, 600), false); var k := 600.0 / 2048.0; var P := func(p: Vector2) -> Vector2: return (p + Vector2(1024, 1024)) * k; m.draw_texture_rect(w.tv.spice_tex, Rect2(0, 0, 600, 600), false, Color(1.0, 0.42, 0.10, 1.0)) if false else null
@@ -550,5 +551,5 @@ func _stay() -> void: last.queue_free(); w.player.control = true; Pad.mouse(fals
 func finale(d: Dictionary) -> void:
 	close(); Sfx.play("prophecy"); w.player.control = false; Pad.mouse(true); var bg := ColorRect.new(); last = bg; bg.color = Color(UI.INK, 0.0); bg.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(bg); bg.create_tween().tween_property(bg, "color:a", 0.86, 3.0); var v := UI.v(18); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.set_anchors_preset(Control.PRESET_FULL_RECT); bg.add_child(v)
 	var made := 0; for k in d.made: made += d.made[k]
-	for l in [UI.label("LISSAN AL-GAIB", 92, UI.BONE, "title", 200, 34), UI.label("As it was written. The desert keeps giving.", 20, UI.DIM, "body", 300), UI.label("%s on the planet     ◎ %s earned     %s goods made     %d raiders buried" % [UI.clock(d.time), UI.short(d.earned), UI.short(made), d.kills], 16)]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+	for l in [UI.label("IT IS FINISHED", 92, UI.BONE, "title", 200, 34), UI.label("As it was written. The garden is yours.", 20, UI.DIM, "body", 300), UI.label("%s on the planet     ◎ %s earned     %s goods made     %d raiders buried" % [UI.clock(d.time), UI.short(d.earned), UI.short(made), d.kills], 16)]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 	var r := UI.h(14); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r); r.add_child(UI.button("Keep going", _stay, true, 17)); if Net.sim: r.add_child(UI.button("Start a second planet", func(): var n: int = w.planet + 1; var cr := w.crew; var nm := Net.save_name + " II"; Settings.profile.planets += 1; Settings.unlock("ng_plus"); Net.host({crew = cr, planet = n, name = nm}, Net.online), false, 17))

@@ -33,6 +33,7 @@ func _ready() -> void:
 	_menu()
 	if args.get("bot", "") == "pad": add_child(load("res://tests/pad_bot.gd").new()); return   # starts in the menu and lands by itself
 	if args.has("past"): menu.past = args.past
+	if args.has("quote"): var ld := Loading.new(); Loading._i = int(args.quote) - 1; add_child(ld); ld.t = 2.0; for k in 4: await get_tree().process_frame
 	if args.has("menushot"): menu.go(args.menushot, false); for k in 14: await get_tree().process_frame
 	if args.get("pad", "") == "letters": Pad.type(Pad._targets(menu.panel).filter(func(c): return c is LineEdit)[0]); for k in 6: await get_tree().process_frame
 	if args.has("menushot"): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(args.out); print("SHOT menu"); get_tree().quit()

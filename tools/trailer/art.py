@@ -14,10 +14,10 @@ if __name__ == '__main__':
     SRC, OUT = sys.argv[1:3]; wide, tall, eye = [Image.open(f'{SRC}/{n}.png').convert('RGB') for n in ('wide', 'tall', 'eye')]
     # store
     header = name(crop(wide, 920, 430, .5, .62), 400, .03, .05); save(header, 'store/header_capsule.png'); save(name(crop(wide, 1232, 706), 540, .03, .05), 'store/main_capsule.png'); save(name(crop(tall, 748, 896, .4), 620, None, .035), 'store/vertical_capsule.png')
-    save(name(crop(wide, 462, 174, .62, .45, 1.35), 262, .02, .12), 'store/small_capsule.png'); save(name(crop(wide, 707, 232, .5, .52), 300, .025, .06), 'store/bundle_header.png')
+    save(name(crop(wide, 462, 174, .30, .36, 2.0), 262, .02, .12), 'store/small_capsule.png'); save(name(crop(wide, 707, 232, .5, .52), 300, .025, .06), 'store/bundle_header.png')
     a = np.asarray(crop(wide, 1438, 810).filter(ImageFilter.GaussianBlur(2)), np.float32)*.30+PLUM*.42; save(Image.fromarray(a.astype(np.uint8)), 'store/page_background.png')   # dark, the page's white letters stand on it
     # library
-    save(name(crop(tall, 600, 900, .40), 520, None, .04), 'library/library_capsule.png'); save(header, 'library/library_header.png'); save(crop(wide, 3840, 1240, .5, .62), 'library/library_hero.png'); save(logo(1280), 'library/library_logo.png'); save(logo(3000), 'logo/logo_large.png')
+    save(name(crop(tall, 600, 900, .40), 520, None, .04), 'library/library_capsule.png'); save(header, 'library/library_header.png'); save(crop(wide, 3840, 1240, .5, .47), 'library/library_hero.png'); save(logo(1280), 'library/library_logo.png'); save(logo(3000), 'logo/logo_large.png')
     # icons
     save(emblem(eye, 1024), 'icons/icon_1024.png'); save(emblem(eye, 512, .22), 'icons/shortcut_icon_512.png'); save(emblem(eye, 184).convert('RGB'), 'icons/app_icon_184.jpg', quality=95)
     emblem(eye, 256, .22).save(f'{OUT}/icons/shortcut_icon.ico', sizes=[(s, s) for s in (256, 128, 64, 48, 32, 16)]); emblem(eye, 1024, .22).save(f'{OUT}/icons/icon.icns')

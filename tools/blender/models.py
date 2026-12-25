@@ -60,23 +60,6 @@ def flywheel(M, at, r, w=.10, m='hull', spokes=5):
     M.cyl('gold', (at[0]+w*.3,at[1]+r*.6,at[2]), .045, .10, rot=(0,90,0), seg=10, bevel=0); M.box('gold', (at[0],at[1]+(r+.004),at[2]-.06), (w*.9,.012,.12), bevel=0)
 
 @model
-def smelter(M):
-    # a furnace: buttressed block, a hearth sunk deep into its front, two banded stacks
-    M.fine = .8; plinth(M, 4); mass(M, (0,-.35,.3), (1.66,1.42), (1.22,.98), 2.45, dict(front=[0,.24,.76,1],back=3,left=3,right=3), [0,.36,.68,1], {('front',1,0):'dark',('left',1,1):'vent',('right',1,1):'vent',('back',1,1):'vent',('front',1,2):'slit'}, thick=.24, seed=8)
-    for s in (-1,1):   # cheeks and lintel of the hearth
-        slab(M, 'stone', s*.88, .34, [(.55,.25),(1.78,.25),(1.72,.75),(1.45,1.55),(.55,1.75)], .04); slab(M, 'hull2', s*.68, .08, [(.6,.3),(1.62,.3),(1.40,1.38),(.6,1.38)], .015); frustum(M, 'stone', (s*1.66,-.95), (.26,.30), (.10,.18), .25, 2.1, .03, (-s*.24,0))
-    slab(M, 'stone', 0, 2.1, [(.70,1.35),(1.58,1.35),(1.42,1.78),(.70,1.92)], .04); M.box('hull', (0,1.55,1.24), (1.42,.10,.16), bevel=.02); M.box('dark', (0,1.0,.28), (1.36,.9,.10), bevel=0); M.box('glow', (0,.98,.40), (1.2,.62,.10), taper=(.8,.8), bevel=.02); M.box('glow', (0,.74,.42), (1.24,.06,.55), bevel=.01)
-    for i in range(7): M.cyl('hull2', (-.54+i*.18,1.46,.34), .024, .92, seg=6, bevel=0)
-    M.box('hull2', (0,1.52,.30), (1.38,.16,.10), bevel=.02); M.box('hull2', (0,1.46,.80), (1.30,.05,.05), bevel=.01)
-    for x, y, r, h in ((-.58,-.75,.56,2.15),(.62,-.65,.42,1.35)):
-        z = 2.95; L = [(r*1.12,0),(r*1.12,.16),(r,.26),(r*.80,h-.35),(r*.86,h-.22),(r*.96,h-.10),(r*.96,h)]; plates(M, 'stone', Drum((x,y,z), L), [i/7 for i in range(8)], [0,2,2.5,3], .02, -.06, .07, .015, 4, 1, jitter=.012); M.lathe('concrete2', (x,y,z), [(q-.05,a) for q, a in L]+[(r*.66,h),(r*.60,h-.55)], 24); M.ball('glow', (x,y,z+h-.42), r*.60, (1,1,.2), 16)
-        for k in (.35,.62): M.lathe('hull2', (x,y,z+h*k), [(r*(1-.2*k)+.015,-.05),(r*(1-.2*k)+.05,-.04),(r*(1-.2*k)+.05,.04),(r*(1-.2*k)+.015,.05)], 24)
-        M.lathe('hull2', (x,y,z+h-.10), [(r*.97,0),(r*1.04,.02),(r*1.04,.12),(r*.70,.12),(r*.66,0),(r*.97,0)], 24)
-    # the bellows: a flywheel on the right wall, a rod, and a leather box that breathes behind it
-    M.box('hull2', (1.70,.62,.3), (.16,.50,1.05), taper=(1,.7), bevel=.02); M.rig(1, (1.84,.62,1.22)); flywheel(M, (1.84,.62,1.22), .50); M.rig(4, (1.84,-.42,1.1)); M.box('hull', (1.72,-.42,1.42), (.34,.62,.12), bevel=.02); M.box('leather', (1.72,-.42,1.02), (.26,.50,.42), bevel=.05); M.tube('steel', [(1.86,-.42,1.48),(1.86,-.42,1.86)], .035, 8); M.rig(); M.box('hull2', (1.70,-.42,.3), (.42,.74,.72), bevel=.03)
-    ladder(M, (-.95,-1.93,.3), (-.72,-1.36,4.85)); pipe(M, 'copper', [(1.10,.10,2.6),(1.10,.10,3.05),(1.10,-.25,3.35),(.95,-.45,3.4)], .085); pipe(M, 'hull2', [(-1.55,.7,.3),(-1.55,.7,1.2),(-1.3,.45,1.4)], .07); lamp(M, (.98,.86,2.35), .08)
-
-@model
 def assembler(M):
     # a workshop hall between two buttressed walls, saw-tooth roof lights, an arm that reaches over the bench
     M.fine = .9; plinth(M, 6); mass(M, (0,-.62,.3), (1.95,2.02), (1.88,1.90), 1.95, dict(front=3,back=4,left=1,right=1), [0,.5,1], {('front',1,1):'dark',('back',1,1):'vent',('back',2,1):'vent'}, thick=.16, m='hull', core='dark', seed=3, post=0, crown=0, bare=('left','right'))
@@ -197,30 +180,6 @@ def windtrap(M):
     for x in (-.55,.55): M.tube('steel', [(x,np_(z, front)-.10,z) for z in (1.3,2.2,3.3,4.6,5.6,6.2)], .035, 8)
     frustum(M, 'concrete2', (0,1.25), (.98,.42), (.92,.36), .25, .82, .04); M.box('dark', (0,1.25,.80), (1.55,.50,.05), bevel=.01); M.box('water', (0,1.25,.835), (1.45,.42,.02), bevel=0); pipe(M, 'copper', [(0,.75,1.15),(0,1.20,1.15),(0,1.20,.95)], .055, 10); M.ball('glowblue', (0,1.70,.60), .07)
     M.lathe('hull', (.55,-1.55,.25), [(.34,0),(.38,.05),(.38,1.35),(.30,1.52),(.02,1.58)], 20); pipe(M, 'copper', [(.55,-1.55,1.8),(.55,-1.55,2.05),(.55,-1.05,2.05)], .06, 10); ladder(M, (-.5,-1.92,.3), (-.5,-1.02,6.7)); rail(M, [(-.95,-.45,6.72),(.95,-.45,6.72)], .7)
-
-@model
-def seller(M):
-    # orbital lift: three blades of stone carry a ring. A pod climbs the rails between them
-    M.fine = 1.1; rr = random.Random(7); frustum(M, 'concrete2', (0,0), (3.93,3.93), (3.88,3.88), -.8, .20); plinth(M, 8, .28)
-    B = [(1.55,.2),(3.62,.2),(3.50,1.2),(3.05,3.2),(2.62,5.4),(2.42,7.2),(2.30,7.75),(1.62,7.75),(1.58,6.6),(1.78,4.6),(1.92,2.6),(1.72,1.1)]
-    def turn(f, t):   # everything of one blade is made facing +Y, then swung round
-        import bmesh; keep = M.cur['bm']; M.cur['bm'] = bmesh.new(); f(); b = M.cur['bm']; b.transform(Matrix.Rotation(t, 4, 'Z')); import bpy; me = bpy.data.meshes.new('t'); b.to_mesh(me); b.free(); keep.from_mesh(me); bpy.data.meshes.remove(me); M.cur['bm'] = keep
-    def blade():
-        slab(M, 'stone', 0, .86, B, .07); [slab(M, 'concrete2', s*.46, .10, [(y*.985+.03,z*.95+.2) for y, z in ((1.95,.3),(3.32,.3),(3.22,1.2),(2.80,3.2),(2.42,5.2),(2.26,6.8),(1.82,6.8),(2.02,4.6),(2.14,2.6))], .03) for s in (-1,1)]
-        for s in (-1,1):
-            for z0, z1 in ((.55,1.75),(1.85,3.05),(3.15,4.35),(4.45,5.7),(5.8,6.9)): a = lambda z: (np_(z, B[7:]+[B[0]][::-1])+.20, np_(z, B[1:7])-.20); (a0, b0), (a1, b1) = a(z0), a(z1); slab(M, 'stone', s*.54, .10, [(a0,z0),(b0,z0),(b1,z1),(a1,z1)], .025)
-        for z in (1.1,2.3,3.6,4.9): y = np_(z, B[1:7]); M.box('dark', (0,y-.02,z), (.40,.16,.62), rot=(11,0,0), bevel=.01); M.box('hull2', (0,y+.02,z+.10), (.44,.14,.05), rot=(11,0,0), bevel=.01); M.box('hull2', (0,y+.0,z+.35), (.44,.14,.05), rot=(11,0,0), bevel=.01)
-        frustum(M, 'concrete2', (0,2.75), (.72,1.10), (.58,.96), .2, .85, .05); M.tube('steel', [(0,1.12,.9),(0,1.12,7.3)], .06, 10); [M.box('hull2', (0,1.42,z), (.14,.62,.12), bevel=.02) for z in (1.6,3.2,4.75,6.4)]; pipe(M, 'copper', [(.30,3.55,.3),(.30,3.42,1.3),(.30,2.98,3.3),(.30,2.56,5.4),(.30,2.36,7.1)], .055, 8)
-    for a in range(3): turn(blade, a*tau/3)
-    Rg = [(1.52,0),(1.98,.0),(2.22,.22),(2.22,.72),(2.02,.98),(1.52,.98)]; M.lathe('hull2', (0,0,7.55), Rg+[(1.40,.80),(1.40,.18),(1.52,0)], 44); D = Drum((0,0,7.55), Rg); plates(M, 'hull', D, [i/15 for i in range(16)], [1.05,2,3,3.95], .03, 0, .05, .015, 3, 1, jitter=.012, rng=rr); [M.box('glow', (1.38*cos(a),1.38*sin(a),7.95), (.05,.42,.08), rot=(0,0,math.degrees(a)), bevel=0) for a in [i*tau/9 for i in range(9)]]
-    rail(M, ring((0,0,8.53), 1.94, 24), .85, step=1.1); cage(M, (.62,3.35,.85), (.62,2.36,8.4), out=(0,1,0))
-    M.lathe('hull2', (0,0,4.62), [(1.16,0),(1.36,0),(1.46,.10),(1.46,.28),(1.36,.38),(1.16,.38),(1.16,0)], 40); M.bolts('steel', (0,0,5.0), 1.30, 18, .035)
-    M.lathe('dark', (0,0,.24), [(1.62,0),(1.62,.22),(1.50,.34),(1.30,.40),(1.22,.64),(1.12,.66),(1.02,.30),(.02,.26)], 40); M.lathe('glow', (0,0,.92), [(1.13,0),(1.19,.02),(1.13,.04)], 40); [M.box('hull2', (1.42*cos(a),1.42*sin(a),.25), (.52,.16,.62), taper=(.45,.8), rot=(0,0,math.degrees(a)), shift=(-.12,0), bevel=.02) for a in [i*tau/12 for i in range(12)]]
-    mass(M, (-2.75,-2.75,.24), (.95,.95), (.82,.82), 2.45, 2, [0,.88,1], {('right',1,0):'door',('front',0,0):'vent'}, thick=.14, seed=9, post=.20, crown=.12); rail(M, [(-3.45,-3.45,2.95),(-2.05,-3.45,2.95),(-2.05,-2.05,2.95),(-3.45,-2.05,2.95),(-3.45,-3.45,2.95)], .7); M.tube('steel', [(-3.2,-3.2,2.9),(-3.2,-3.2,5.4)], .025, 6); hose(M, (-2.2,-2.2,2.6), (-1.1,-1.1,1.0), .35, .06)
-    M.part('pod', (0,0,1.0)); L = [(.46,0),(.62,.14),(.80,.42),(.85,1.0),(.84,1.6),(.72,2.25),(.48,2.72),(.22,2.95),(.02,3.05)]; M.lathe('dark', (0,0,1.0), [(q-.02,z) for q, z in L], 28); D = Drum((0,0,1.0), L)
-    for i in range(1, 7): plates(M, 'hull' if i % 3 else 'white', D, [(j+.5*(i % 2))/6 for j in range(7)], [i, i+1], .02, 0, .03, .01, 3, 1, rng=rr)
-    for i in range(3): a = i*tau/3+pi/2; c, q = cos(a), sin(a); M.box('hull2', (.93*c,.93*q,1.35), (.26,.34,.5), rot=(0,0,math.degrees(a)), bevel=.03); M.box('hull2', (.93*c,.93*q,2.35), (.26,.34,.3), rot=(0,0,math.degrees(a)), bevel=.03); b = a+tau/6; M.box('dark', (.84*cos(b),.84*sin(b),1.05), (.42,.07,.85), taper=(.4,1), rot=(0,0,math.degrees(b)), bevel=.01)
-    M.lathe('glow', (0,0,1.0), [(.34,-.02),(.40,0),(.34,.02)], 20)
 
 @model
 def turbine(M):

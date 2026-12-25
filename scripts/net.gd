@@ -154,6 +154,7 @@ func _process(dt: float) -> void:
 	if sim == null: return
 	if _upnp and not _upnp.is_alive(): _upnp.wait_to_finish(); _upnp = null; _announce()
 	if halt and not online: _said(saver.poll()); return
+	if _rest(): _said(saver.poll()); _beacon(dt); return
 	Probe.go(); _acc = minf(_acc + dt, 0.5); var t := Time.get_ticks_usec(); var n := 0
 	while _acc >= Data.TICK and n < 4: _acc -= Data.TICK; sim.tick(); n += 1
 	if n > 0: sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t) / 1000.0 / n, 0.1)
@@ -180,5 +181,13 @@ func _process(dt: float) -> void:
 		Probe.lap("spice")
 	if _save_t > 180.0: Probe.go(); save(); Probe.lap("save")
 	_said(saver.poll())
+	_beacon(dt)
+func _beacon(dt: float) -> void:
 	if _lan: _lan_t += dt; if _lan_t > 2.0: _lan_t = 0.0; _lan.put_packet(var_to_bytes(["IMSS", host_label, sim.players.size(), PORT, Data.VERSION]))
+## A server with nobody on it saves and waits, so that no raid comes and nobody dies of thirst while the crew is asleep. --awake x keeps it going.
+var resting := false; var awake := false
+func _rest() -> bool:
+	var r := dedicated and not awake and sim.players.is_empty()
+	if r != resting: resting = r; print("SERVER ", "rests, nobody is here, at %.1f s" % sim.time if r else "goes on at %.1f s" % sim.time); _acc = 0.0; if r: save()
+	return r
 func _notification(what: int) -> void: if what == NOTIFICATION_WM_CLOSE_REQUEST: stop()

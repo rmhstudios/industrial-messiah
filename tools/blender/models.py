@@ -54,20 +54,6 @@ def girder(M, a, b, y, z, w=.9, h=.85, bay=1.0):
         for i, x in enumerate(X): M.box('hull2', (x,y+dy,z), (.08,.07,h), bevel=0); (M.tube('hull2', [(x,y+dy,z+(0 if i % 2 else h)),(X[i+1],y+dy,z+(h if i % 2 else 0))], .035, 6) if i < n else None)
     for i, x in enumerate(X): M.box('hull2', (x,y,z-.03), (.07,w,.06), bevel=0); M.box('hull2', (x,y,z+h-.03), (.07,w,.06), bevel=0)
     plates(M, 'hull2', Quad((a,y-w/2,z+h),(b,y-w/2,z+h),(b,y+w/2,z+h),(a,y+w/2,z+h)), [i/(n//2) for i in range(n//2+1)], [0,1], .02, .03, .04, .01); [rail(M, [(a,y+d,z+h+.07),(b,y+d,z+h+.07)], .85, step=1.2) for d in (-w/2,w/2)]
-@model
-def shrine(M):
-    # two horns of stone close round a hanging light
-    M.fine = .9; plinth(M, 6, .3); rr = random.Random(6)
-    for i in range(3):
-        w = 2.62-i*.48; z = .3+i*.28; frustum(M, 'concrete2', (0,0), (w-.12,w-.12), (w-.12,w-.12), z, z+.26); n = 4-i//2
-        for k in range(4): r = Matrix.Rotation(k*pi/2, 3, 'Z'); q = Quad((-w,-w,z),(w,-w,z),(w,-w,z+.28),(-w,-w,z+.28)); t = Quad((-w,-w,z+.28),(w,-w,z+.28),(w-.6,-w+.6,z+.28),(-w+.6,-w+.6,z+.28)); us = [0]+[(j+rr.uniform(-.1,.1))/n for j in range(1, n)]+[1]; plates(M, 'stone', lambda u, v, q=q, r=r: r @ q(u, v), us, [0,1], .02, -.12, .12, .025, out=r @ Vector((0,-1,0)), rng=rr); plates(M, 'stone', lambda u, v, t=t, r=r: r @ t(u, v), us, [0,1], .02, -.05, .05, .015, out=Vector((0,0,1)), jitter=.01, rng=rr)
-    M.box('stone', (0,0,1.1), (2.6,2.6,.06), bevel=.02, plain=True); H = [curve(q, 4) for q in (((2.05,1.1),(2.30,2.0),(2.28,3.2),(1.98,4.5),(1.40,5.6),(.55,6.4),(.10,6.62)),((.20,6.36),(.62,5.75),(1.05,4.9),(1.32,3.9),(1.36,2.9),(1.24,1.95),(1.05,1.1)),((1.90,1.4),(2.12,2.1),(2.10,3.2),(1.83,4.4),(1.35,5.35)),((1.12,5.25),(1.46,4.1),(1.52,3.0),(1.42,2.1),(1.30,1.4)))]
-    for s in (-1,1):
-        o = [(s*x, z) for x, z in H[0]+H[1]]; o = o if s > 0 else o[::-1]; M.poly('stone', o, 1.3, (0,.65,0), rot=(90,0,0), bevel=.06); i_ = [(s*x, z) for x, z in H[2]+H[3]]; i_ = i_ if s > 0 else i_[::-1]; M.poly('concrete2', i_, 1.46, (0,.73,0), rot=(90,0,0), bevel=.03)
-        for z, x in ((1.7,2.24),(2.5,2.34),(3.3,2.30),(4.1,2.12)): M.box('gild', (s*x,0,z), (.12,.62,.34), bevel=.015)
-    M.ball('glow', (0,0,3.7), .42); M.lathe('gold', (0,0,3.7), [(.70,-.03),(.76,0),(.70,.03),(.66,0),(.70,-.03)], 40, rot=(90,0,0)); M.lathe('copper', (0,0,3.7), [(.90,-.02),(.93,0),(.90,.02),(.88,0),(.90,-.02)], 40, rot=(90,0,40)); M.tube('steel', [(0,0,6.35),(0,0,4.62)], .014, 6)
-    M.lathe('stone', (0,0,1.15), [(.52,0),(.50,.12),(.36,.22),(.40,.62),(.56,.74),(.56,.82),(.42,.82),(.34,.72),(.02,.70)], 24); [M.cyl('white', (2.05*cos(a),2.05*sin(a),.58), .06, .22+.2*rr.random(), seg=8) for a in [i*.7 for i in range(9)] if abs(cos(a)) < .95]; [M.ball('glow', (1.0*cos(a),1.0*sin(a),1.24), .045, seg=6) for a in [i*tau/7+.4 for i in range(7)]]
-
 def arc(r, a, b, n, c, s): return [(c[0]-s*r*sin(a+(b-a)*i/n), c[1]-r*cos(a+(b-a)*i/n)) for i in range(n+1)]
 @model
 def arrow(M): M.poly('glow', [(-.5,-.55),(0,-.15),(.5,-.55),(.5,.05),(0,.55),(-.5,.05)], .10, (0,0,0), bevel=.02)
@@ -310,48 +296,6 @@ def shield(M): M.ball('glowblue', (0,0,0), 1, seg=24)
 
 
 @model
-def veins(M):
-    for i in range(26):
-        a = R.random()*tau; r = 6.3*math.sqrt(R.random()); h = .3+R.random()*.9; M.box('white' if i%3 else 'rock', (r*cos(a),r*sin(a),-.3), (.5+R.random(),.4+R.random()*.7,h), taper=(.3,.4), rot=(R.uniform(-25,25),R.uniform(-25,25),R.random()*180), bevel=.05)
-def boulder(M, seed, sx, sy, sz):
-    import bmesh; from mathutils import noise, Vector
-    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1)
-    for v in bm.verts:
-        n = noise.fractal(v.co*1.3+Vector((seed*7,0,0)), 1.0, 2.0, 4); q = v.co*(1+.32*n); q.z = round(q.z*4)/4*.45+q.z*.55; v.co = Vector((q.x*sx, q.y*sy, max(q.z,-.35)*sz))
-    M._add(bm, 'rock', (0,0,0), (0,0,0), 0)
-@model
-def rock1(M): boulder(M, 1, 2.4, 1.7, 1.8)
-@model
-def rock2(M): boulder(M, 2, 1.3, 1.6, 1.0)
-@model
-def rock3(M): boulder(M, 3, 3.4, 2.2, 4.2)
-# ---- small things that lie about in the desert, set out by NativeTerrain.scatter. Thousands of them: few triangles
-@model
-def stones(M):
-    import bmesh; from mathutils import noise, Vector
-    M.fine = 9
-    for i in range(8):
-        a = R.random()*tau; r = (0 if i == 0 else .35+.95*R.random()); k = .30 if i == 0 else .07+.13*R.random()**2; bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3 if i == 0 else 2, radius=1)
-        for v in bm.verts: q = v.co*(1+.42*noise.noise(v.co*1.1+Vector((i*7.3,0,0)))); v.co = Vector((q.x*k*1.35, q.y*k, max(q.z, -.3)*k*.72))
-        M._add(bm, 'rock', (r*cos(a), r*sin(a), k*.05), (0,0,R.random()*360), 0)
-
-@model
-def ribs(M):
-    # something large died here long ago. Its back lies in the sand
-    import bmesh; from mathutils import Vector
-    M.fine = 9
-    for i in range(9):
-        y = -3.4+i*.85; k = sin(pi*(i+1.3)/11)**.7; w, h = 1.35*k, 2.5*k
-        for s in (-1,1):
-            if (i, s) in ((2,1),(6,-1)): continue
-            f = .55 if (i, s) in ((4,1),(7,1)) else 1.; pts = [(s*w*sin(t*2.35)*1.05, y+.25*t+.05*sin(i*3+s), -.35+h*(1-cos(t*2.35))*.60) for t in [f*j/13 for j in range(14)]]
-            bm = bmesh.new(); rings = []
-            for j, p in enumerate(pts):   # flat like a rib, not round like a pipe
-                d = (Vector(pts[min(j+1,13)])-Vector(pts[max(j-1,0)])).normalized(); u = Vector((0,1,0)).cross(d).normalized(); v = d.cross(u); r = (.13*k+.03)*(1-(j/13)**2*(.75 if f == 1 else .1)); rings.append([bm.verts.new(Vector(p)+u*cos(a*tau/8)*r*.55+v*sin(a*tau/8)*r) for a in range(8)])
-            for a, b in zip(rings, rings[1:]):
-                for j in range(8): bm.faces.new((a[j], a[(j+1)%8], b[(j+1)%8], b[j]))
-            bm.faces.new(rings[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); M._add(bm, 'tooth', (0,0,0), (0,0,0), 0)
-@model
 def duck(M):
     M.box('concrete2', (0,0,-.5), (1.4,1.4,1.4), taper=(.8,.8), bevel=.05); M.ball('duck', (0,-.05,1.2), .38, (.85,1.15,.8)); M.ball('duck', (0,.22,1.68), .25); M.ball('glow', (0,.47,1.65), .10, (1.1,1.2,.45), 12); [M.ball('dark', (s*.10,.42,1.75), .03, seg=8) for s in (-1,1)]; M.lathe('gold', (0,.2,1.9), [(.12,0),(.13,.05),(.15,.16),(.11,.10),(.11,0)], 10, lobes=5, depth=.12)
 @model
@@ -398,42 +342,6 @@ def _frame(M):
 
 
 
-@model
-def rack(M):
-    # sealed canisters with clamped lids, tied grain sacks that sag, latched crates, a coil and a folded blanket
-    rr = random.Random(11); [M.box('leather', (x,y,0), (.09,.09,2.3), bevel=.01) for x in (-.88,.88) for y in (-.42,.42)]
-    for z in (.12,.82,1.52,2.2): M.box('leather', (0,0,z), (1.84,.92,.045), bevel=.008); [M.box('gild', (0,y,z-.05), (1.76,.03,.07), bevel=.006) for y in (-.43,.43)]
-    for y in (-.42,.42): M.box('leather', (0,y,1.15), (1.9,.012,.05), rot=(0,50 if y < 0 else -50,0), bevel=0) if y < 0 else None
-    def can(x, y, z, r, h, m):
-        M.lathe(m, (x,y,z), [(0,0),(r*.94,0),(r,.02),(r,h*.30),(r*1.035,h*.32),(r*1.035,h*.37),(r,h*.39),(r,h*.74),(r*.90,h*.84),(r*.90,h*.87)], seg=18)
-        M.lathe('gild', (x,y,z+h*.87), [(r*.95,0),(r*.97,.012),(r*.97,.04),(r*.80,.055),(r*.3,.06),(0,.06)], seg=18); M.box('gild', (x+r*.95,y,z+h*.76), (.03,.05,.12), bevel=.006)
-    def sack(x, y, z, r, h):
-        q = rr.uniform(0,360); M.lathe('cloth', (x,y,z), [(0,0),(r*.80,.0),(r*1.03,h*.13),(r*1.05,h*.32),(r*.93,h*.55),(r*.62,h*.74),(r*.26,h*.84),(r*.17,h*.87),(r*.24,h*.93),(r*.36,h),(r*.2,h*.985),(0,h*.95)], seg=26, rot=(rr.uniform(-5,5),rr.uniform(-5,5),q), lobes=9, depth=.035, wild=.02, grain=6.)
-        M.lathe('belt', (x,y,z+h*.855), [(r*.20,-.012),(r*.23,0),(r*.20,.014)], seg=12)
-    def box(x, z, w, h):
-        M.box('hull' if rr.random() < .6 else 'sail', (x,.0,z), (w,.62,h), bevel=.012, taper=(.985,.985)); M.box('leather', (x,0,z+h-.05), (w+.02,.64,.05), bevel=.01)
-        for y in (-.315,.315): M.box('gild', (x,y,z+h*.62), (.05,.03,.10), bevel=.006); [M.box('leather', (x+k*(w*.5-.03),y,z+.0), (.035,.012,h), bevel=0) for k in (-1,1)]
-    can(-.66,.20,.155,.15,.46,'copper'); can(-.64,-.20,.155,.16,.40,'concrete'); sack(-.22,.10,.155,.23,.50); sack(.10,-.18,.155,.19,.42); box(.54,.155,.56,.34)
-    box(-.55,.855,.54,.38); can(-.08,.18,.855,.13,.44,'copper'); can(-.10,-.16,.855,.13,.38,'copper'); sack(.30,.06,.855,.22,.46); can(.68,.18,.855,.12,.50,'concrete'); can(.68,-.16,.855,.13,.34,'cloth2')
-    sack(-.60,.02,1.555,.24,.48); sack(-.16,.14,1.555,.19,.40); can(.20,.10,1.555,.15,.42,'cloth2')
-    for i in range(3): M.box('sail' if i % 2 else 'cloth2', (.62,0,1.555+i*.075), (.46-.02*i,.60-.03*i,.07), bevel=.032)
-@model
-def rubble(M):
-    # what is left of a cast wall: a low heap of grit, slabs snapped along ragged edges, shards sunk in it, thin torn rods
-    import bmesh; from mathutils import noise as N; rr = random.Random(5); M.fine = .5
-    bm = bmesh.new(); n = 26; R = []; hgt = lambda x, y: max(0, 1-(x*x+y*y)/1.02)**1.4*.34*(1+.7*N.noise(Vector((x*2.3,y*2.3,1)))) + .05*N.noise(Vector((x*9,y*9,4)))*max(0, 1-(x*x+y*y))
-    for i in range(1, 9): q = i/8*1.02; R.append([bm.verts.new((q*math.cos(j/n*tau)*(1+.12*N.noise(Vector((j*.9,i*.2,2)))), q*math.sin(j/n*tau)*(1+.12*N.noise(Vector((j*.9,i*.2,7)))), 0)) for j in range(n)])
-    top = bm.verts.new((0,0,0)); [bm.faces.new((top,R[0][j],R[0][(j+1)%n])) for j in range(n)]
-    for a, b in zip(R, R[1:]): [bm.faces.new((a[j],b[j],b[(j+1)%n],a[(j+1)%n])) for j in range(n)]
-    for v in bm.verts: v.co.z = hgt(v.co.x, v.co.y)-.03
-    M._add(bm, 'concrete2', (0,0,0), (0,0,0), 0)
-    def slab(x, y, r, th, rot, m='concrete'):
-        k = rr.randint(6,9); M.poly(m, [(r*rr.uniform(.62,1.08)*math.cos((i+rr.uniform(-.25,.25))/k*tau), r*rr.uniform(.5,.95)*math.sin((i+rr.uniform(-.25,.25))/k*tau)) for i in range(k)], th, (x,y,hgt(x,y)-th*.35+rr.uniform(0,.05)), rot, bevel=.012)
-    slab(-.18,.10,.52,.15,(24,-10,20)); slab(.42,-.22,.40,.14,(-18,22,75)); slab(-.42,-.46,.34,.13,(12,30,140), 'concrete2'); slab(.20,.52,.30,.12,(-34,8,200))
-    for i in range(30):
-        a = rr.uniform(0,tau); q = rr.uniform(.15,1.05); x, y = q*math.cos(a), q*math.sin(a); slab(x, y, rr.uniform(.05,.17)*(1.2-q*.5), rr.uniform(.04,.10), (rr.uniform(-50,50),rr.uniform(-50,50),rr.uniform(0,360)), rr.choice(['concrete','concrete2','concrete2']))
-    for x, y, a, h in ((-.30,.22,.6,.42),(-.12,.30,1.1,.34),(.02,.26,1.5,.46),(.55,-.10,-.5,.30),(.62,-.24,-.2,.24)):
-        z = hgt(x,y); M.tube('rust', [(x,y,z-.1),(x+.03*math.cos(a),y+.03*math.sin(a),z+h*.5),(x+.12*math.cos(a),y+.12*math.sin(a),z+h*.85),(x+.27*math.cos(a),y+.27*math.sin(a),z+h*.92)], .011, 6)
 class Cab:
     def __init__(s, M, eye): s.M = M; s.eye = Vector(eye); s.focus = s.eye - Vector((0,1.1,0)); M.fine = .8; M.floor = .42; M.grime = .45
     def look(s, at): n = (s.focus-Vector(at)).normalized(); r = n.to_track_quat('Z','Y'); return n, r @ Vector((1,0,0)), r @ Vector((0,1,0)), tuple(math.degrees(a) for a in r.to_euler())

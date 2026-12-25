@@ -73,7 +73,7 @@ const ROCKS := 80.0   ## side of a field of rocks. Small, so that few of them re
 func _scenery() -> void:
 	# ore veins, landmarks and boulders. Boulders share three MultiMeshes per region.
 	for o in terrain.ores:
-		var n := Mats.node("veins"); var c: Color = Data.ITEMS[o.item].color; for m in n.get_children(): for i in m.mesh.get_surface_count(): if m.mesh.surface_get_material(i) == Mats.slot("white"): var q: ShaderMaterial = Mats.slot("white").duplicate(); q.set_shader_parameter("tint", c); q.set_shader_parameter("metallic", 0.55); q.set_shader_parameter("rough", 0.45); q.set_shader_parameter("dust", 0.25); m.set_surface_override_material(i, q)
+		var n := Mats.node("veins"); var c: Color = Data.ITEMS[o.item].color; for m in n.get_children(): for i in m.mesh.get_surface_count(): if m.mesh.surface_get_material(i) == Mats.slot("white"): var q: ShaderMaterial = Mats.slot("white").duplicate(); q.set_shader_parameter("tint", Color.from_hsv(c.h, minf(1.0, c.s * 1.5), maxf(c.v, 0.82))); q.set_shader_parameter("metallic", 0.1); q.set_shader_parameter("rough", 0.45); q.set_shader_parameter("dust", 0.25); m.set_surface_override_material(i, q)
 		n.position = terrain.at(o.pos); n.rotation.y = o.pos.x; add_child(n); statics.append(["veins", n.transform])
 	for k in ["duck", "pyramid", "box", "monkey"]: var n := Mats.node(k); n.position = terrain.at(terrain.landmarks[k]); n.rotation.y = 0.7; add_child(n); statics.append([k, n.transform])
 	var sign := Label3D.new(); sign.text = "23,426 BRICKS\n(we counted)"; sign.font_size = 48; sign.pixel_size = 0.004; sign.position = terrain.at(terrain.landmarks.pyramid) + Vector3(0, 0.55, 2.1); sign.modulate = Color(0.2, 0.12, 0.06); sign.visibility_range_end = 30.0; add_child(sign)

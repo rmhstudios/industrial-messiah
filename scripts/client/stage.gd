@@ -78,7 +78,7 @@ static func works(s: Sim) -> void:
 	x = -40; for k in ["sorter", "tunnel", "wall", "bed", "rack"]: s.fac.add(k, Vector2i(x, 32), 0); x += 3
 	for i in 3: var p := s.fac.add("port", Vector2i(-24, 37 + i * 2), 0); p.filter = ["plate", "raw_spice", "circuit"][i]; belt(s, "belt%d" % (i + 1), Vector2i(-23, 37 + i * 2), Vector2i(20 - i * 2, 37 + i * 2)); belt(s, "belt%d" % (i + 1), Vector2i(21 - i * 2, 37 + i * 2), Vector2i(21 - i * 2, 45))
 	for q in Factory.kit(Vector2i(30, 36), 0): s.fac.add(q[0], q[1], q[2])
-	s._count_buildings()
+	s._count_buildings(); s.ruins.append(["smelter", Vector2i(-4, 48), 0, "", "", Vector2(-9, 100)])
 static func harvesters(s: Sim, n: int, erg := 0) -> void:
 	var c := Data.erg_center(erg)
 	for i in n: var e := s.spawn("harvester", c + Vector2.from_angle(i * 1.9) * (14.0 + i * 11.0)); e.maxhp = 600; e.hp = 600; e.auto = true; e.state = "seek"; e.yaw = i * 1.3

@@ -6,7 +6,7 @@
 
 ## The loop
 
-1. Pitch a shack on the rock where you landed. Nothing else stands in this garden.
+1. Pitch a cottage on the rock where you landed. Nothing else stands in this garden.
 2. Carry manna by hand. It is slow on purpose, so the first machine feels like a miracle.
 3. Sell, research, automate the step that hurts most.
 4. Success raises the threat: digging draws serpents, wealth draws raids.
@@ -16,7 +16,7 @@ There are 17 ranks from *Dust of the Ground* to *Keeper of Eden*. They unlock by
 
 ## The first half hour
 
-`Data` holds the guide: 27 steps, one new idea each, in the order a player needs them. Hands, selling, first miner, belt, smelter, power, then refining, assembling, and at last a serpent.
+`Data` holds the guide: 27 steps, one new idea each, in the order a player needs them. Hands, selling, first miner, stream, fire, power, then refining, assembling, and at last a serpent.
 
 - A step names the goal and marks the place in the world and on the radar. It does not list keys the player has used before.
 - A gauge appears when it first matters.
@@ -38,14 +38,14 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 
 | Pillar | Mechanics |
 |---|---|
-| Hands first, then machines | Sifter, driveable harvester, autopilot. Belts, smelters, refineries, assemblers, Tower of Babel |
+| Hands first, then machines | Sifter, driveable harvester, autopilot. Streams, refiner's fires, refineries, craftsmen's halls, Tower of Babel |
 | The garden is alive | Machines and running rouse serpents. Rock is safe. Broken steps are silent. Serpents can be fled, killed, fed in pits, ridden. The giant harvesters wake the old one: call the one seraph in time. The leviathan dies of one strike, the behemoth limps home |
 | People want what you have | Four houses with their own raid mix. Contracts and gifts raise standing and make raids rarer |
-| Home is what you build | Shack, then floors, walls, windows, doors and roofs, or a whole room at once. Rooms keep the storm and the sun out. A bunk is where you wake. Racks and silos are your stores, a mast brings the buyers |
-| Work has a place | Reading is free everywhere, doing needs its station: learning at a research station, harvesters at a garage, wheels of eyes and giants at an airfield, personal gear at a workshop. Materials always come out of the stores, stations need no power and nothing can break them, so nobody is ever locked out. `Sim._at` is the one check |
+| Home is what you build | Cottage, then floors, walls, windows, doors and roofs, or a whole room at once. Rooms keep the storm and the sun out. A bed is where you wake. Shelves and granaries are your stores, a mast brings the buyers |
+| Work has a place | Reading is free everywhere, doing needs its station: learning at the scriptorium, harvesters at an ark, wheels of eyes and giants at a landing flower, personal gear at a carpenter's shop. Materials always come out of the stores, stations need no power and nothing can break them, so nobody is ever locked out. `Sim._at` is the one check |
 | Damage is a chore, not a loss | Raiders and serpents break walls and machines, never a bunk or what is in your stores. Rubble marks what stood there, and mending raises it again for half its price |
 | Fighting is timing | Halos stop fast cuts. A held, slow blade gets through. Late guards parry. Rolling dodges |
-| Nobody gets stuck | Dismantling refunds everything. The hand press in the shack makes plates, wire and gears out of ore. A trade mast sells basics at four times value. Dying costs time, not progress |
+| Nobody gets stuck | Dismantling refunds everything. The hand press in the cottage makes plates, wire and gears out of ore. A trade mast sells basics at four times value. Dying costs time, not progress |
 | Bring friends | More people means a bigger garden, dearer research, larger raids. Anyone may join or leave at any time |
 
 ## Raids

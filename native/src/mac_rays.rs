@@ -80,6 +80,7 @@ mod gpu {
     type R<T> = Retained<P<T>>;
     type Blas = R<dyn MTLAccelerationStructure>;
     const FRAMES: usize = 4; // more than Godot keeps in flight
+    const PATIENCE: usize = 6; // passes in a row that may run out of time. One hang takes all that are in flight with it
     const CODE: &str = include_str!("mac_rays.metal");
 
     /// What our own tree needs instead of `blas` and `scene`.
@@ -106,6 +107,7 @@ mod gpu {
         most: usize,
         frame: usize,
         ms: f64,
+        late: usize,
     }
 
     /// Godot keeps owning it, we only hold on to it.
@@ -148,7 +150,7 @@ mod gpu {
             let f = some(lib.newFunctionWithName(&NSString::from_str("trace")), "the shader")?;
             let pipe = dev.newComputePipelineStateWithFunction_error(&f).map_err(|e| e.localizedDescription().to_string())?;
             let event = some(dev.newEvent(), "an event")?;
-            Ok(Self { soft, dev, queue, pipe, event, tick: 0, bufs: vec![], blas: vec![], all: None, scene: None, scratch: None, placed: vec![], sent: vec![None; FRAMES], most: 0, frame: 0, ms: 0.0 })
+            Ok(Self { soft, dev, queue, pipe, event, tick: 0, bufs: vec![], blas: vec![], all: None, scene: None, scratch: None, placed: vec![], sent: vec![None; FRAMES], most: 0, frame: 0, ms: 0.0, late: 0 })
         }
         fn buffer(&self, b: &[u8]) -> Result<R<dyn MTLBuffer>, String> {
             let p = NonNull::new(b.as_ptr() as *mut _).filter(|_| !b.is_empty()).ok_or("an empty mesh list")?;
@@ -290,9 +292,17 @@ mod gpu {
             if let Some(old) = self.sent[slot].take() {
                 old.waitUntilCompleted(); // long done, unless the chip is several frames behind
                 if let Some(e) = old.error() {
-                    return Err(e.localizedDescription().to_string());
+                    // Its time runs while it waits for the engine's own drawing. A slow frame there is no reason to do without rays from
+                    // now on: that pass is lost, the next one is right again.
+                    self.late += 1;
+                    if e.code() != MTLCommandBufferError::Timeout.0 as isize || self.late > PATIENCE {
+                        return Err(e.localizedDescription().to_string());
+                    }
+                    godot::prelude::godot_print!("Rays: a pass ran out of time, {} in a row", self.late);
+                } else {
+                    self.late = 0;
+                    self.ms = (old.GPUEndTime() - old.GPUStartTime()) * 1000.0;
                 }
-                self.ms = (old.GPUEndTime() - old.GPUStartTime()) * 1000.0;
             }
             // SAFETY: the buffer holds `most` of these, and the frame that read it last is over.
             let out = unsafe { std::slice::from_raw_parts_mut(self.placed[slot].contents().as_ptr() as *mut MTLAccelerationStructureUserIDInstanceDescriptor, count) };

@@ -24,10 +24,10 @@ def ir(d, dark=4000, seed=1): r = np.random.default_rng(seed); t = T(d); x = r.s
 def verb(x, d=2.5, wet=.3, dark=4000):
     if x.ndim == 1: x = np.stack([x, x], 1)
     h = ir(d, dark); y = np.stack([fftconvolve(x[:, c], h[:, c]) for c in (0, 1)], 1); o = np.zeros_like(y); o[:len(x)] = x*(1 - wet*.5); return o + y*wet
-def save(n, x, peak=.8, q=4, loop=False):
+def save(n, x, peak=.8, q=4, loop=False):   # loop None: runs in a circle already
     if loop:  # crossfade the tail into the head so the loop has no seam
         f = int(min(len(x)/SR*.2, 4)*SR); w = np.sqrt(np.linspace(0, 1, f)); w = w[:, None] if x.ndim == 2 else w; h = x[:f]*w + x[-f:]*w[::-1]; x = np.concatenate([h, x[f:-f]])
-    else: k = min(400, len(x)//4); w = np.linspace(1, 0, k); x[-k:] *= w[:, None] if x.ndim == 2 else w
+    elif loop is not None: k = min(400, len(x)//4); w = np.linspace(1, 0, k); x[-k:] *= w[:, None] if x.ndim == 2 else w
     x = x/max(np.abs(x).max(), 1e-9)*peak; ch = 1 if x.ndim == 1 else 2
     p = subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', str(ch), '-i', '-', '-c:a', 'libvorbis', '-q:a', str(q), OUT + n + '.ogg'], input=x.astype('<f4').tobytes()); assert p.returncode == 0; print(n, round(len(x)/SR, 1))
 def metal(d, f, n=9, dec=5., seed=0):
@@ -90,11 +90,22 @@ def voice(f, d, seed=0, vow=(520, 1000, 2500)):  # choir-like: detuned saws thro
     return filt(x, None, 700)*.5 + sum(filt(x, v*.86, v*1.14)*a for v, a in zip(vow, (1, .55, .16)))
 def taiko(d=1.8, f=62): t = T(d); return sat(np.sin(TAU*np.cumsum(f + 70*np.exp(-t*26))/SR)*np.exp(-t*3.4)*1.8) + filt(R.standard_normal(len(t)), 120, 1300)*np.exp(-t*24)*.6
 
+def wings():
+    """Six great wings: seven slow beats in six seconds, each a push of air with a rustle of feathers behind it, over wheels that hum in D and A."""
+    global R; keep, R = R, np.random.default_rng(43); d = 6.; e = 1.; t = T(d + e); n = 7; x = np.zeros(len(t))
+    for lag, a, lo, hi in ((0., 1., 60, 420), (.14, .62, 90, 700), (.29, .42, 140, 1100)):   # three pairs, one after the other
+        f = (t*n/d - lag) % 1.; push = np.clip(f/.16, 0, 1)**2*np.exp(-np.clip(f - .16, 0, None)*6.5); back = np.exp(-((f - .66)/.11)**2)*.30
+        x += filt(noise(d + e), lo, hi)*(push + back)*a*1.5 + filt(noise(d + e), 1500, 5200)*np.clip(push - .25, 0, 1)*a*.16
+    c = len(t) - len(T(d)); w = np.sqrt(np.linspace(0, 1, c)); x[:c] = x[:c]*w + x[-c:]*w[::-1]; x = x[:-c]; t = T(d)
+    f = lambda q: round(q*d)/d   # whole waves in the loop
+    hum = sum(np.sin(TAU*f(q)*t + p)*a*(.75 + .25*np.sin(TAU*m/d*t + p)) for q, a, p, m in ((73.4, 1., 0, 1), (110., .7, 1.1, 2), (146.8, .5, 2.3, 1), (220., .22, .4, 3), (293.7, .10, 1.9, 2)))
+    save('thopter', x + hum*.085, .7, 3, None); R = keep
+
 def loops():
     d = 22.; save('wind', np.stack([filt(noise(d), 90, 620)*wobble(d, .5, .8) + .35*filt(noise(d), 700, 1500)*wobble(d, .8, .95)**2 for _ in (0, 1)], 1), .5, 3, True)
     d = 16.; save('storm', np.stack([sat(filt(noise(d), 70, 1300)*wobble(d, 1.1, .6)*1.4) + .6*filt(noise(d), 1600, 6000)*wobble(d, 2.5, .7) for _ in (0, 1)], 1), .75, 3, True)
     d = 8.; t = T(d); e = sum(np.sin(TAU*36*k*t + k*1.3)/k**.8 for k in range(1, 16))*(.7 + .3*np.sin(TAU*9*t)); save('harvester', sat(filt(e, None, 520)*.5) + filt(noise(d), 60, 480)*(.6 + .4*np.sin(TAU*4.5*t)) + filt(noise(d), 1400, 4800)*.12*(.5 + .5*np.sin(TAU*2.25*t))**4 + .10*np.sin(TAU*288*t)*(.5 + .5*np.sin(TAU*2.25*t)), .7, 3, True)
-    d = 6.; t = T(d); fl = np.clip(np.sin(TAU*22*t), 0, 1)**1.5; save('thopter', filt(noise(d), 80, 900)*fl*1.5 + sat(np.sin(TAU*22*t)*1.4)*.5 + sum(np.sin(TAU*110*k*t)/k for k in range(1, 6))*.10 + filt(noise(d), 2000, 6000)*fl*.22, .7, 3, True)
+    wings()
     d = 12.; t = T(d); m = filt(noise(d), 50, 300)*.8 + sum(np.sin(TAU*50*k*t)/k for k in (1, 2, 4))*.14
     for i in range(24): m = m + mix(d, (i*.5, thump(.2, 120 if i % 2 else 90, 50)*.55), (i*.5 + .22, filt(noise(.12), 900, 3500)*env(.12, .01)*.35), (i*.5 + .33, metal(.15, 480, 4, 26, i % 4)*.05))
     save('factory', m, .55, 3, True)
@@ -109,4 +120,4 @@ def duduk(f0, f1, d):  # reed with breath and slow vibrato, sliding in
     t = T(d); f = f1 + (f0 - f1)*np.exp(-t*14); f = f*(1 + .011*np.sin(TAU*5.1*t)*np.clip((t - .35)/.5, 0, 1)); p = np.cumsum(f)/SR; x = sum(np.sin(TAU*p*k + .3*k)*a for k, a in enumerate((1, .15, .62, .1, .34, .06, .16, .03, .07), 1)); g = np.clip(t/.12, 0, 1)*np.clip((d - t)/.28, 0, 1)*(.85 + .15*np.sin(TAU*5.1*t)); return (filt(x, 200, 2600) + filt(R.standard_normal(len(t)), 900, 3600)*.05)*g
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings)[a]()

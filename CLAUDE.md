@@ -36,8 +36,8 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |
-| `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files |
-| `native/src/` | Rust: terrain, spice, factory, belts, sand, figures, cloth, worms, vehicles |
+| `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files. On a Mac `mac_rays.metal` traces, a copy to keep in step |
+| `native/src/` | Rust: terrain, spice, factory, belts, sand, figures, cloth, worms, vehicles, rays on a Mac |
 | `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces |
 | `tools/blender/models.py`, `people.py` | All models as code. `tools/audio/synth.py` all sound, `tools/art/` textures |
 | `docs/` | Read the one for the area you touch. `docs/ARCHITECTURE.md` first |

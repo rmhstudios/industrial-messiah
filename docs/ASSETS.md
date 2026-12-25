@@ -10,6 +10,7 @@
 | `assets/fonts/Saira.ttf` | [Omnibus-Type/Saira](https://github.com/Omnibus-Type/Saira), from [Google Fonts](https://fonts.google.com/specimen/Saira) | SIL OFL 1.1, text beside the file. The letters of the interface |
 | `assets/fonts/SairaStencilOne.ttf` | [Google Fonts](https://fonts.google.com/specimen/Saira+Stencil+One) | SIL OFL 1.1, text beside the file. Titles |
 | `assets/fonts/Jost.ttf` | [Google Fonts](https://fonts.google.com/specimen/Jost) | SIL OFL 1.1, text beside the file. Numbers painted on machines and the trailer |
+| Voice in the trailer, not in the repository | [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) speech model, a mix of two of its British voices | Apache 2.0 |
 | `assets/fonts/Symbols.ttf` | four signs (◎ ✦ ✕ →) cut from [DejaVu Sans](https://dejavu-fonts.github.io) and renamed | Bitstream Vera licence, text beside the file |
 | Body and face proportions of people | base mesh of [MakeHuman](http://www.makehumancommunity.org), brought in by `tools/blender/human_import.py`, shaped and dressed in `people.py` | CC0 |
 | Shrine monkey | Blender's built-in Suzanne mesh | free to use |

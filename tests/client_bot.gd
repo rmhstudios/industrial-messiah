@@ -21,9 +21,23 @@ func run() -> void:
 	elif mode == "wing": big = "behemoth"; ok = await wing_driver()
 	elif mode == "smooth": big = "behemoth"; ok = await smooth()
 	elif mode == "status": ok = await status()
+	elif mode == "rays": ok = await rays()
 	else: ok = await net()
 	print("BOT %s %s" % [mode, "OK" if ok else "FAILED"]); for l in log_: print("  ", l)
 	await wait(0.3); get_tree().quit(0 if ok else 1)
+## Everything that is drawn has to be in the traced scene too, or it throws no shadow. Needs no card that can trace: it compares names.
+func rays() -> bool:
+	var s: Sim = Net.sim; Stage.rich(s, 9, false); Stage.stations(s, false); var c: Vector2 = Vector2(w.player.pos.x, w.player.pos.z); var i := 0
+	for k in ["harvester", "leviathan", "behemoth", "thopter"]: s.spawn("thopter" if k == "thopter" else "harvester", c + Vector2(60 + i * 70, 60), k if k in Data.GIANTS else ""); i += 1
+	w.fac.load_from(s.welcome().buildings); for b in w.fac.all.values(): w.builds.touch(b)
+	await wait(1.5); for g in ["leviathan", "behemoth"]: for e in s.ents.values(): if e.sub == g: e.call = 12.0; e.to = e.pos + Vector2(200, 0)
+	await wait(4.0); w.rt._build(); w.rt._frame(); var fx: RTEffect = w.rt.fx; var seen := {}; var lost := {}; var kinds := {}
+	for d in fx._dy: seen[d[0]] = true
+	for k in w.rt._cells: for d in w.rt._cells[k]: seen[d[0]] = true
+	for k in seen: if not fx.geos.has(k): lost[k] = true
+	for k in seen: kinds[k.get_slice("/", 0)] = true
+	note("%d parts of %d models traced, unknown: %s" % [seen.size(), kinds.size(), lost.keys()]); note(" ".join(kinds.keys())); note("cells %d of builds, camera %s, buildings %d" % [w.builds.cells.size(), w.cam_pos(), s.fac.all.size()]); note("around: " + str(w.ents.view.values().map(func(e): return e.kind + "/" + str(e.sub) + (" lifted" if e.get("lift") else ""))))
+	return lost.is_empty() and seen.size() > 60
 func note(s: String) -> void: log_.append("%6.1f s  %s" % [t, s])
 func wait(s: float) -> void:
 	var e := t + s; while t < e: await get_tree().process_frame

@@ -237,6 +237,8 @@ const GIANTS := {
 const AIRLIFTER := {wait = 20.0, near = 10.0, fly = 34.0, hook = 2.6, perch = 18.0, high = 28.5, reach = 16.0, half = Vector2(17, 20), yard = 150.0}   ## seconds to hook on, how high it stands on its arms and over a hull, how far off it may be to hook
 const FLIES := ["thopter", "airlifter"]   ## vehicles whose height the pilot decides
 const FLEET_NOISE := 5.0   ## all vehicles together call worms no faster than one digging harvester, or a fleet would only feed them
+## Seconds without feed until a pen warns and until its worm is out. empty: nobody has moved in yet.
+const PEN := {warn = 180.0, out = 420.0, empty = 1e5}
 const OLD_WORM := {size = 2.0, hp = 4.0, from = 480.0, bite = 28.0}
 const BIG := ["leviathan", "old", "behemoth"]   ## kinds of harvester and worm that are not the usual one
 const HAND_RATE := 1.5            ## raw spice a second with the hand sifter

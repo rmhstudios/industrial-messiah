@@ -87,6 +87,8 @@ impl Spring {
 struct Blend { off: Vector3, vel: Vector3, out: Basis, spin: Vector3 }
 impl Blend {
     const NEW: Self = Self { off: Vector3::ZERO, vel: Vector3::ZERO, out: Basis::IDENTITY, spin: Vector3::ZERO };
+    /// The joint ended up somewhere else: what comes next starts from there. `from` is where it was a moment ago.
+    fn hold(&mut self, real: Basis, from: Basis, dt: f32) { self.spin = log(real * from.transposed()) / dt.max(1e-4); self.out = real; }
     fn run(&mut self, pose: Basis, changed: bool, half: f32, dt: f32) -> Basis {
         if changed { self.off = log(self.out * pose.transposed()); self.vel = self.spin.limit_length(Some(14.0)); }
         let y = 0.693 / half; let j1 = self.vel + self.off * y; let e = (-y * dt).exp(); self.off = (self.off + j1 * dt) * e; self.vel = (self.vel - j1 * (y * dt)) * e;
@@ -97,7 +99,7 @@ impl Blend {
 /// at: the point on the ground under the ankle. t: how far through a step, 1 is planted. time: length of a step that is
 /// not part of the walk cycle.
 #[derive(Clone, Copy, Default)]
-struct Foot { at: Vector3, from: Vector3, to: Vector3, t: f32, time: f32, yaw: f32, yaw0: f32, turn: f32, used: bool, pitch: Spring, high: f32, y: Spring, fk: Vector3 }
+struct Foot { at: Vector3, from: Vector3, to: Vector3, floor: f32, t: f32, time: f32, yaw: f32, yaw0: f32, turn: f32, used: bool, pitch: Spring, high: f32, y: Spring, fk: Vector3 }
 
 #[derive(Clone)]
 struct Fig {
@@ -105,25 +107,28 @@ struct Fig {
     t: f32, life: f32, combo: u32, seed: u32, last: Vector3, vel: Vector3, acc: Vector3, face: Spring, phase: f32, going: bool, foot: [Foot; 2], steps: u32,
     ik: f32, hip: Spring, side: f32, head: Spring, nod: Spring, run: Spring, lag: Spring, over: Spring, drop: Spring, lean: [Spring; 2], arm: [Spring; 2], off: [Spring; 3], step_y: Spring, cape: [Spring; 2], blend: [Blend; J], flash: f32, fell: f32, out: [Transform3D; J],
     eyes: Option<(f32, f32)>, hold: Spring, sway: [Spring; 2], tool: i32, stow: f32, swing: [Spring; 3], jolt: [Spring; 2],
+    squat: Spring, lift: Spring, grip: Spring, grab: f32, fade: f32, way: f32, // knees that give, clearance above the ground, second hand on the handle, half life of the old motion, which way a fall or a leap goes
 }
 
 /// Actions that move the whole body. All others leave the legs to `walk`.
-fn whole(a: i32) -> bool { matches!(a, DODGE | DEAD | RIDE | FALL | SIT | KNEEL) }
+fn whole(a: i32) -> bool { matches!(a, DODGE | DEAD | FALL | SIT | KNEEL) }
 /// How feet stand during an action: [how low, how wide, how far the left one is in front].
 fn stance(a: i32, weapon: i32) -> [f32; 3] {
-    match a { SNEAK => [0.12, 0.05, 0.10], LIGHT => [0.07, 0.06, 0.17], HEAVY => [0.11, 0.07, 0.27], BLOCK => [0.08, 0.06, 0.19], MINE => if weapon == PICK { [0.11, 0.09, 0.24] } else { [0.17, 0.09, 0.17] }, STAGGER => [0.09, 0.07, -0.20], WIND => [0.08, 0.06, 0.21], AIM => [0.05, 0.05, 0.18], _ => if weapon == 1 { [0.035, 0.03, 0.09] } else { [0.025, 0.012, 0.035] } }
+    match a { SNEAK => [0.12, 0.05, 0.10], LIGHT => [0.07, 0.06, 0.17], HEAVY => [0.11, 0.07, 0.27], BLOCK => [0.08, 0.06, 0.19], MINE => if weapon == PICK { [0.11, 0.09, 0.24] } else { [0.24, 0.12, 0.22] }, STAGGER => [0.09, 0.07, -0.20], WIND => [0.08, 0.06, 0.21], RIDE => [0.15, 0.11, 0.20], AIM => [0.05, 0.05, 0.18], _ => if weapon == 1 { [0.035, 0.03, 0.09] } else { [0.025, 0.012, 0.035] } }
 }
 /// Half life of the old motion when an action begins.
 fn quick(a: i32) -> f32 { match a { DODGE => 0.028, LIGHT => 0.030, HEAVY => 0.050, STAGGER => 0.035, BLOCK | DEAD | FALL | PLACE => 0.055, WIND | AIM | USE => 0.075, SNEAK | KNEEL | SIT => 0.13, _ => 0.095 } }
 
+/// Everybody has a way of moving: a number from -1 to 1 for each trait, always the same for the same person.
+fn habit(f: &Fig, k: u32) -> f32 { hash(f.seed.wrapping_mul(31).wrapping_add(k)) * 2.0 - 1.0 }
 /// Upper body for walking, running and standing. The arms answer the legs, so they are right at every speed.
 fn calm(f: &Fig, r: &mut [[f32; 3]; J]) {
     let (run, l, q) = (f.run.x, f.arm[0].x, f.arm[1].x); let go = (f.vel.length() * 0.5).min(1.0); let still = 1.0 - go; let (t, sd) = (f.life, f.seed as f32 * 1.7);
-    let breath = (t * 1.55 + sd).sin(); let slow = (t * 0.37 + sd).sin(); let gain = mix(0.75, 1.95, run) * go; let rear = 0.30 * run; let el = mix(mix(0.20, 0.34, go), 1.32, run);
+    let breath = (t * 1.55 + sd).sin(); let slow = (t * 0.37 + sd).sin(); let gain = mix(0.75, 1.95, run) * go * (1.0 + 0.18 * habit(f, 1)); let rear = 0.30 * run; let el = mix(mix(0.20, 0.34, go), 1.32, run) * (1.0 + 0.14 * habit(f, 2));
     r[ARML][0] = 0.02 - rear + l * -gain + breath * 0.016 * still; r[ARMR][0] = 0.02 - rear + q * -gain - breath * 0.012 * still; r[FOREL][0] = el + (-l).max(-0.2) * 0.55 * go; r[FORER][0] = el + 0.06 + (-q).max(-0.2) * 0.55 * go;
-    let out = 0.09 + 0.03 * breath * still + 0.05 * run; r[ARML][2] = -out; r[ARMR][2] = out; r[ARML][1] = -0.10 - 0.28 * run; r[ARMR][1] = 0.10 + 0.28 * run;
-    let twist = (l - q) * mix(0.16, 0.30, run) * go; r[TORSO][1] = twist; r[TORSO][0] = -0.015 + breath * 0.014 * mix(1.0, 0.4, go); r[TORSO][2] = slow * 0.018 * still;
-    r[HEAD][1] = -twist * 0.8 + still * 0.10 * s(0.55, 0.9, (t * 0.19 + sd).sin()) * (t * 0.31 + sd).sin().signum(); r[HEAD][0] = breath * -0.010;
+    let out = 0.09 + 0.03 * breath * still + 0.05 * run + 0.03 * habit(f, 3); r[ARML][2] = -out; r[ARMR][2] = out; r[ARML][1] = -0.10 - 0.28 * run; r[ARMR][1] = 0.10 + 0.28 * run;
+    let twist = (l - q) * mix(0.16, 0.30, run) * go; r[TORSO][1] = twist; r[TORSO][0] = -0.015 - 0.045 * habit(f, 4) + breath * 0.014 * mix(1.0, 0.4, go); r[TORSO][2] = slow * 0.018 * still;
+    r[HEAD][1] = -twist * 0.8 + still * 0.10 * s(0.55, 0.9, (t * 0.19 + sd).sin()) * (t * 0.31 + sd).sin().signum(); r[HEAD][0] = 0.03 * habit(f, 4) + breath * -0.010;
     if f.tool == 1 { r[W1][0] = -0.35; r[ARMR][0] = r[ARMR][0] * 0.55 + 0.10; r[FORER][0] = mix(0.42, 1.0, run); r[ARMR][2] = 0.16; } else { r[W1][0] = -0.35; }
     if matches!(f.tool, 2 | PICK) { r[W2][0] = -0.30; r[ARMR][0] = r[ARMR][0] * 0.6 + 0.08; }
     if f.tool == LAMP { let b = breath * 0.012; r[ARMR] = [0.40 + q * -0.15 + b, 0.05, 0.10]; r[FORER][0] = 1.05; r[W2][0] = -1.25; r[ARML] = [0.52 + l * -0.10 - b, -0.30, -0.06]; r[FOREL][0] = 1.35; r[HEAD][0] -= 0.10 * still; }
@@ -136,23 +141,32 @@ fn upper(f: &Fig, r: &mut [[f32; 3]; J]) -> Vector3 {
     match f.anim {
         SNEAK => { let (l, q) = (f.arm[0].x, f.arm[1].x); let w = (f.life * 1.9).sin(); r[ARML] = [0.15 - l * 0.5, -0.1, -0.55 - 0.15 * w]; r[ARMR] = [0.15 - q * 0.5, 0.1, 0.50 - 0.15 * w]; r[FOREL][0] = 0.65; r[FORER][0] = 0.55; r[TORSO][1] = (l - q) * 0.45; r[TORSO][0] = -0.16; r[TORSO][2] = w * 0.05; r[HEAD][1] = -(l - q) * 0.35; r[HEAD][0] = 0.10; }
         LIGHT => { let k = s(0.0, 0.055, t); let w = s(0.045, 0.175, t); let o = s(0.17, 0.30, t); r[TORSO] = [-0.10 - 0.08 * w, (0.80 * k - 1.70 * w + 0.25 * o) * dir, 0.10 * dir * (k - w)]; r[BODY][1] = (0.22 * k - 0.55 * w + 0.15 * o) * dir; r[ARMR] = [1.30 + 0.12 * k, (0.55 * k - 1.15 * w) * dir, 0.05]; r[FORER][0] = 0.75 * k - 0.62 * w + 0.35 * o; r[W1] = [-0.45 - 0.95 * w + 0.2 * o, 0.0, -1.1 * dir]; r[ARML] = [-0.25 - 0.25 * w, 0.0, -0.35]; r[FOREL][0] = 0.95; r[HEAD][1] = -(r[TORSO][1] + r[BODY][1]) * 0.8; off = fwd(0.0) * (0.10 * w); }
-        HEAVY => { let k = s(0.0, 0.26, t); let w = s(0.29, 0.41, t); let o = s(0.44, 0.62, t); r[TORSO] = [0.20 * k - 0.66 * w + 0.12 * o, 0.45 * k - 0.95 * w, 0.0]; r[BODY] = [0.05 * k - 0.14 * w, 0.2 * k - 0.4 * w, 0.0]; r[ARMR][0] = 2.75 * k - 2.0 * w; r[FORER][0] = 0.95 * k - 0.78 * w; r[ARML] = [2.35 * k - 1.55 * w, -0.4, 0.0]; r[FOREL][0] = 1.05 - 0.3 * w; r[W1][0] = -0.2 - 1.05 * w; r[HEAD] = [-r[TORSO][0] * 0.6, -(r[TORSO][1] + r[BODY][1]) * 0.8, 0.0]; off = fwd(0.0) * (0.20 * w - 0.08 * k) + Vector3::DOWN * (0.09 * w - 0.03 * k); }
+        HEAVY => { let k = s(0.0, 0.26, t); let w = s(0.29, 0.41, t); let o = s(0.44, 0.62, t); r[TORSO] = [0.20 * k - 0.66 * w + 0.12 * o, 0.45 * k - 0.95 * w, 0.0]; r[BODY] = [0.05 * k - 0.14 * w, 0.2 * k - 0.4 * w, 0.0]; r[ARMR][0] = 2.75 * k - 2.0 * w; r[FORER][0] = 0.95 * k - 0.78 * w; r[ARML] = [2.35 * k - 1.55 * w, -0.4, 0.0]; r[FOREL][0] = 1.05 - 0.3 * w; r[W1][0] = -0.2 - if f.eyes.is_some() { 1.05 } else { 0.50 } * w; if f.eyes.is_none() { r[ARMR][1] = 0.42 * w; r[ARMR][2] = -0.34 * (k - w); } r[HEAD] = [-r[TORSO][0] * 0.6, -(r[TORSO][1] + r[BODY][1]) * 0.8, 0.0]; off = fwd(0.0) * (0.20 * w - 0.08 * k) + Vector3::DOWN * (0.09 * w - 0.03 * k + 0.07 * w * (1.0 - s(0.46, 0.62, t))); }
         BLOCK => { let j = b * 0.012; r[TORSO] = [-0.09 + j, 0.34, 0.0]; r[ARMR] = [1.25 + j, 0.55, 0.0]; r[FORER][0] = 0.85; r[W1] = [-0.55, 0.0, 0.95]; r[ARML] = [0.95 - j, -0.35, 0.0]; r[FOREL][0] = 1.35; r[HEAD][1] = -0.30; }
         MINE if f.tool == PICK => { let k = (t / 0.6).fract(); let l = s(0.0, 0.50, k) - s(0.56, 0.72, k); let hit = (-((k - 0.72) * 16.0).powi(2)).exp(); let n = (t / 0.6).floor() * 2.4; let j = n.sin() * 0.10;   // up slowly, down hard, and never twice on the same spot
             r[TORSO] = [-0.36 + 0.30 * l - 0.05 * hit, 0.16 - 0.22 * l + j, 0.0]; r[BODY][1] = 0.10 * l; r[HEAD] = [0.16 - 0.16 * l, -0.10, 0.0]; r[ARMR] = [mix(0.62, 1.75, l), j, 0.06]; r[FORER][0] = mix(0.70, 1.45, l) + 0.10 * hit; r[W2] = [mix(-0.95, -0.25, l) + 0.16 * hit, 0.0, 0.0]; r[ARML] = [mix(0.72, 1.62, l), -0.62, 0.0]; r[FOREL][0] = mix(0.85, 1.30, l);
             if f.eyes.is_some() { r[ARMR] = [mix(0.98, 0.80, l), j * 0.6 - 0.10, 0.04]; r[FORER][0] = mix(0.62, 1.62, l) + 0.10 * hit; r[W2][0] = mix(-1.15, -0.62, l) + 0.18 * hit; r[ARML] = [mix(0.92, 0.72, l), -0.62, 0.0]; r[FOREL][0] = mix(0.72, 1.42, l); } off = fwd(0.0) * (0.05 - 0.07 * l) + Vector3::DOWN * (0.05 - 0.06 * l); }
         PLACE => { let k = s(0.0, 0.08, t) - s(0.11, 0.34, t); r[ARMR][0] += 0.42 * k; r[FORER][0] -= 0.62 * k; r[W2][0] += 0.12 * k; r[ARML][0] -= 0.05 * k; r[TORSO][0] -= 0.05 * k; r[TORSO][1] += 0.10 * k; r[HEAD][1] -= 0.08 * k; }
         USE => { let k = s(0.0, 0.15, t) - s(0.22, 0.46, t); r[ARML] = [mix(r[ARML][0], if f.eyes.is_some() { 1.50 } else { 1.32 }, k), mix(r[ARML][1], -0.30, k), mix(r[ARML][2], 0.0, k)]; r[FOREL][0] = mix(r[FOREL][0], 0.42, k) + 0.5 * k * (1.0 - k); r[TORSO][0] -= 0.08 * k; r[TORSO][1] -= 0.16 * k; r[HEAD][1] += 0.12 * k; }
+        MINE if f.eyes.is_none() => { let p = (t / 1.2).fract(); let go = s(0.10, 0.36, p) - s(0.44, 0.62, p); let up = if p < 0.10 { 1.0 - s(-0.08, 0.10, p) } else { s(0.42, 0.62, p) * (1.0 - s(0.92, 1.10, p)) }; let shake = (s(0.58, 0.66, p) - s(0.88, 0.96, p)) * (p * 1.2 * TAU * 4.0).sin();   // drive the pan through the sand, lift it, shake the grains out
+            r[TORSO] = [-0.80 - 0.10 * go + 0.34 * up, -0.46 + 0.20 * go - 0.06 * up + shake * 0.05, shake * 0.02]; r[BODY] = [-0.12, 0.10 * go + shake * 0.02, 0.0]; r[HEAD] = [0.24 - 0.10 * up, 0.34 - 0.18 * go, 0.0]; r[ARMR] = [mix(0.42, 0.98, go) + 0.10 * up, 0.50, 0.04 + shake * 0.07]; r[FORER][0] = mix(0.75, 0.25, go) + 0.45 * up; r[W2] = [mix(-0.90, -0.74, go) - 0.10 * up, shake * 0.10, shake * 0.16]; r[ARML] = [0.95 + 0.2 * go, -0.45, 0.0]; r[FOREL][0] = 0.5; off = Vector3::new(shake * 0.012, -0.05 * go + 0.05 * up, -0.09 * go); }
         MINE => { let c = t * 5.2; let q = c.sin(); let z = (c - 0.6).sin(); r[TORSO] = [-0.52 - z * 0.05, q * 0.26, q * 0.05]; r[BODY][1] = z * 0.09; r[HEAD] = [0.14, -q * 0.18, 0.0]; r[ARMR] = [0.95 + q * 0.20, 0.0, 0.05]; r[FORER][0] = 0.38 - z * 0.12; r[ARML] = [1.05 + q * 0.20, -0.45, 0.0]; r[FOREL][0] = 0.28 + z * 0.12; r[W2][0] = -0.35 + z * 0.14; off = Vector3::new(z * 0.02, q * 0.015, 0.0); }
         STAGGER => { let k = s(0.0, 0.05, t) * (1.0 - s(0.25, 0.95, t)); let w = (t * 17.0).sin() * (-t * 5.0).exp(); r[TORSO] = [0.46 * k + w * 0.10, 0.25 * k * dir, w * 0.08]; r[BODY][0] = 0.12 * k; r[HEAD][0] = -0.40 * k - w * 0.12; r[ARML] = [0.3 * k, 0.0, -0.95 * k - 0.1]; r[ARMR] = [0.2 * k, 0.0, 0.95 * k + 0.1]; r[FOREL][0] = 0.35 + 0.4 * k; r[FORER][0] = 0.35 + 0.3 * k; off = fwd(0.0) * (-0.13 * k) + Vector3::DOWN * (0.05 * k); }
-        WIND => { let k = s(0.0, 0.38, t); let j = (t * 23.0).sin() * 0.010 * s(0.3, 0.6, t); r[TORSO] = [0.09 * k, 0.62 * k + j, 0.0]; r[BODY][1] = 0.20 * k; r[ARMR] = [2.3 * k + j, 0.5, 0.0]; r[FORER][0] = 1.0; r[W1][0] = -0.2; r[ARML] = [0.65, 0.0, -0.1]; r[FOREL][0] = 1.1; r[HEAD][1] = -0.65 * k; off = fwd(0.0) * (-0.07 * k); }
-        AIM => { r[TORSO] = [-0.04 + b * 0.008, 0.5, 0.0]; r[ARMR] = [1.45 + b * 0.008, 0.0, 0.0]; r[FORER][0] = 0.10; r[ARML] = [1.35, -0.55, 0.0]; r[FOREL][0] = 0.25; r[HEAD][1] = -0.42; r[W2][0] = -1.5; }
+        WIND => { let k = s(0.0, 0.38, t); let j = (t * 23.0 + f.seed as f32).sin() * 0.010 * s(0.3, 0.6, t); r[TORSO] = [0.09 * k, 0.62 * k + j, 0.0]; r[BODY][1] = 0.20 * k; r[ARMR] = [2.3 * k + j, 0.5, 0.0]; r[FORER][0] = 1.0; r[W1][0] = -0.2; r[ARML] = [0.65, 0.0, -0.1]; r[FOREL][0] = 1.1; r[HEAD][1] = -0.65 * k; off = fwd(0.0) * (-0.07 * k); }
+        AIM => { r[TORSO] = [-0.10 + b * 0.008, -0.55, 0.03]; r[ARMR] = [0.82 + b * 0.008, 0.58, 0.10]; r[FORER][0] = 0.82; r[ARML] = [1.20, -0.20, 0.0]; r[FOREL][0] = 0.45; r[HEAD] = [0.04, 0.42, -0.10]; r[W2] = [-1.56, 0.0, -0.10]; }   // side on, the butt at the shoulder, the other hand under the barrel
         DODGE => { let k = (t / 0.37).min(1.0); let k = k * k * (3.0 - 2.0 * k) * 0.35 + k * 0.65; let c = (k * PI).sin().max(0.0).sqrt(); r[BODY][0] = -k * TAU; r[LEGL][0] = 0.3 + 1.5 * c; r[LEGR][0] = 0.1 + 1.5 * c; r[SHINL][0] = -0.4 - 1.7 * c; r[SHINR][0] = -0.5 - 1.5 * c; r[TORSO][0] = -0.2 - 0.95 * c; r[HEAD][0] = -0.75 * c; for a in [ARML, ARMR] { r[a][0] = 0.4 + 0.9 * c; } for a in [FOREL, FORER] { r[a][0] = 0.6 + 1.1 * c; } off.y = -0.46 * c - 0.05; }
-        DEAD => { let back = hash(f.seed) > 0.45; let g = s(0.0, 0.32, t); let k = s(0.16, 0.78, t); let k = k * k * mix(1.0, k, 0.5); let bump = (s(0.78, 0.86, t) - s(0.86, 1.05, t)) * 0.03; let d = if back { 1.0 } else { -1.0 };
-            r[BODY] = [d * 1.50 * k, 0.35 * d * k, 0.0]; off = Vector3::new(0.0, -0.36 * g * (1.0 - k) - 0.80 * k + bump, d * 0.25 * k); let kn = g * (1.0 - k); r[LEGL][0] = 0.75 * kn + 0.22 * k; r[LEGR][0] = 0.55 * kn - 0.05 * k; r[SHINL][0] = -1.5 * kn - 0.45 * k; r[SHINR][0] = -1.3 * kn - 0.12 * k;
-            r[TORSO] = [-0.35 * kn * d, 0.2 * k, 0.0]; r[ARML] = [0.3 * kn, 0.0, -0.4 * g - 0.7 * k]; r[ARMR] = [0.2 * kn, 0.0, 0.4 * g + 0.5 * k]; r[FOREL][0] = 0.5; r[FORER][0] = 0.3 + 0.3 * k; r[HEAD] = [0.3 * kn * d, 0.5 * k, 0.0]; r[14][0] = -0.5 * k; r[15][0] = -0.4 * k; }
-        RIDE => { off.y = -0.14 + b * 0.012; let g = (f.life * 3.1).sin(); r[LEGL] = [0.5, 0.0, -0.22]; r[LEGR] = [0.12, 0.0, 0.22]; r[SHINL][0] = -0.75; r[SHINR][0] = -0.45; r[14][0] = 0.25; r[15][0] = 0.33; r[TORSO] = [-0.2 + b * 0.05, 0.0, g * 0.04 - f.lean[1].x]; r[ARML][0] = 1.15 + b * 0.06; r[ARMR][0] = 1.15 - b * 0.06; r[FOREL][0] = 0.35 - b * 0.05; r[FORER][0] = 0.35 + b * 0.05; r[HEAD][0] = 0.15; }
-        FALL => { let k = s(3.0, -7.0, f.vel.y); let w = f.life * 7.5; let fl = k * s(0.25, 0.7, t); r[LEGL][0] = mix(1.05, 0.35, k); r[LEGR][0] = mix(-0.25, 0.10, k); r[SHINL][0] = mix(-1.35, -0.55, k); r[SHINR][0] = mix(-0.55, -0.45, k); r[14][0] = -0.35; r[15][0] = -0.45; r[ARML] = [mix(-0.4, 0.5, k) + w.sin() * 0.25 * fl, 0.0, -mix(0.35, 1.15, k) + w.cos() * 0.2 * fl]; r[ARMR] = [mix(0.8, 0.4, k) - w.sin() * 0.25 * fl, 0.0, mix(0.35, 1.15, k) + w.cos() * 0.2 * fl]; r[FOREL][0] = mix(0.9, 0.4, k); r[FORER][0] = mix(0.9, 0.4, k); r[TORSO][0] = mix(-0.20, -0.10, k); r[HEAD][0] = -0.12 * k; }
+        DEAD if f.way > 0.0 => { let a = s(0.0, 0.32, t); let b = s(0.24, 0.66, t); let b = b * b; let kn = a * (1.0 - b); let hit = (t - 0.58).max(0.0); let jolt = (hit * 26.0).sin() * (-hit * 9.0).exp() * 0.16;   // the knees go, they sit down, fold, and the back and then the head hit the sand
+            r[BODY] = [1.50 * b - 0.10 * kn, 0.30 * b, 0.0]; off = Vector3::new(0.0, 0.0, 0.20 * a + 0.42 * b); r[LEGL][0] = 1.75 * kn + 0.62 * b; r[LEGR] = [1.60 * kn + 0.06 * b, 0.0, 0.14 * b]; r[SHINL][0] = -2.15 * kn - 1.05 * b; r[SHINR][0] = -2.05 * kn - 0.14 * b; r[14][0] = 0.45 * kn - 0.15 * b; r[15][0] = 0.45 * kn - 0.40 * b;
+            r[TORSO] = [-0.62 * kn + jolt * 0.5, 0.22 * b, 0.0]; r[HEAD] = [-0.55 * a * (1.0 - s(0.55, 0.72, t)) + jolt, 0.55 * b, 0.0]; r[ARML] = [0.75 * kn + 0.10 * b, 0.0, -0.30 * a - 0.95 * b]; r[ARMR] = [0.60 * kn - 0.22 * b, 0.0, 0.25 * a + 0.75 * b]; r[FOREL][0] = 0.55 + 0.35 * b + jolt; r[FORER][0] = mix(0.45, 0.08, b) + jolt * 0.5; r[W1] = [mix(-0.4, -1.62, b), 0.0, 0.0]; r[W2][0] = -1.2 * b; }
+        DEAD => { let a = s(0.0, 0.30, t); let b = s(0.24, 0.70, t); let b = b * b; let kn = a * (1.0 - b); let hit = (t - 0.62).max(0.0); let jolt = (hit * 24.0).sin() * (-hit * 9.0).exp() * 0.12;   // down on the knees, over, and flat on the face
+            r[BODY] = [-0.10 * kn - 1.50 * b, 0.0, 0.10 * b]; off = Vector3::new(0.0, 0.0, -0.36 * a - 0.40 * b); r[LEGL][0] = 0.10 * kn - 0.04 * b; r[LEGR] = [0.30 * kn + 0.35 * b, 0.0, 0.22 * b]; r[SHINL][0] = -1.55 * kn - 0.10 * b; r[SHINR][0] = -1.75 * kn - 0.75 * b; r[14][0] = -0.6 * a - 0.7 * b; r[15][0] = -0.6 * a - 0.5 * b;
+            r[TORSO] = [-0.45 * kn + 0.06 * b + jolt * 0.5, 0.12 * b, 0.0]; r[HEAD] = [-0.50 * kn + 0.18 * b + jolt, 0.75 * b, 0.0]; r[ARML] = [0.35 * a + 1.55 * b, -0.25 * b, -0.15 * a - 0.55 * b]; r[FOREL][0] = 0.40 + 0.95 * b; r[ARMR] = [0.25 * kn - 0.12 * b, 0.0, 0.15 * a + 0.32 * b]; r[FORER][0] = 0.35 * (1.0 - b) + 0.10; r[W1] = [mix(-0.4, -1.65, b), 0.0, 0.0]; r[W2][0] = -1.5 * b; }
+        RIDE => { let g = (f.life * 3.1).sin() * 0.6 + (f.life * 1.7).sin() * 0.4; let (sh, tilt) = ((-f.acc.y * 0.006).clamp(-0.10, 0.12), f.lean[1].x); off = Vector3::new(g * 0.02, -0.02 + b * 0.012 - sh, 0.02); r[BODY][0] = -0.06; r[TORSO] = [-0.24 + b * 0.03 - sh * 0.8, 0.0, g * 0.035 - tilt * 1.2];   // both hands on the lines, knees soft, the back takes the rolling
+            let pull = f.face.v.clamp(-1.5, 1.5) * 0.16; r[ARML] = [0.92 + b * 0.05 + pull, -0.10, -0.16]; r[ARMR] = [0.92 - b * 0.05 - pull, 0.10, 0.16]; r[FOREL][0] = 0.72 - b * 0.05 - pull; r[FORER][0] = 0.72 + b * 0.05 + pull; r[HEAD][0] = 0.20 + sh; }
+        FALL => { let v = f.vel.y; let up = s(0.5, 4.5, v); let down = s(-0.5, -6.0, v); let top = (1.0 - up) * (1.0 - down); let long = s(-9.0, -17.0, v).max(s(16.0, 30.0, flat(f.vel).length()) * 0.6) * s(0.2, 0.6, t); let w = f.life * 7.5; let g = s(2.0, 6.0, flat(f.vel).length()) * f.way;   // push off, gather the legs, reach for the ground
+            let tuck = 0.55 * top + 0.38 * down + 0.10 * up; let (l, q) = (tuck + 0.12 + g * (0.42 - 0.22 * down), tuck - 0.12 - g * (0.42 - 0.22 * down)); r[LEGL][0] = l + w.sin() * 0.3 * long; r[LEGR][0] = q - w.sin() * 0.3 * long; let bend = 0.18 * up + 1.10 * top + 0.62 * down; r[SHINL][0] = -bend - (-g).max(0.0) * 0.55 - 0.1; r[SHINR][0] = -bend - g.max(0.0) * 0.55 - 0.1; r[LEGL][2] = -0.05; r[LEGR][2] = 0.05;
+            let toe = -0.75 * up - 0.40 * top + 0.06 * down; r[14][0] = toe; r[15][0] = toe - 0.08; let open = 0.35 * up + 0.55 * top + 0.80 * down + 0.4 * long; r[ARML] = [0.75 * up + 0.35 * top + 0.45 * down - g * 0.45 + w.sin() * 0.3 * long, 0.0, -open + w.cos() * 0.25 * long]; r[ARMR] = [0.65 * up + 0.35 * top + 0.40 * down + g * 0.45 - w.sin() * 0.3 * long, 0.0, open + w.cos() * 0.25 * long]; r[FOREL][0] = 0.95 - 0.35 * down; r[FORER][0] = 0.85 - 0.30 * down;
+            r[TORSO] = [0.02 * up - 0.16 * top - 0.26 * down, g * 0.16, 0.0]; r[HEAD][0] = 0.10 * up - 0.12 * down; r[BODY][0] = -0.45 * s(16.0, 34.0, flat(f.vel).length()); if f.tool != 0 { r[W1][0] = -0.55; r[W2][0] = -0.7; } }
         SIT => { off.y = -0.5; r[LEGL][0] = 1.45; r[LEGR][0] = 1.45; r[SHINL][0] = -1.3; r[SHINR][0] = -1.3; r[ARML][0] = 0.8; r[ARMR][0] = 0.8; r[FOREL][0] = 0.6; r[FORER][0] = 0.6; r[TORSO][0] = b * 0.02; }
         KNEEL => { off.y = -0.47; r[LEGL][0] = 0.12; r[SHINL][0] = -1.72; r[14][0] = -0.2; r[LEGR][0] = 1.45; r[SHINR][0] = -1.45; r[15][0] = 0.0; r[TORSO][0] = -0.33 + b * 0.015; r[HEAD][0] = -0.35; r[ARML] = [1.0, -0.5, 0.0]; r[ARMR] = [1.0, 0.5, 0.0]; r[FOREL][0] = 1.2; r[FORER][0] = 1.2;
             if f.tool == STAKE { let k = s(0.10, 0.34, t); let p = s(0.40, 0.60, t); let w = (t * 34.0).sin() * 0.02 * p; let p = if f.eyes.is_some() { p * 0.62 } else { p }; r[TORSO][0] = -0.30 - 0.22 * p; r[ARMR] = [mix(0.9, 1.45, k) - 0.55 * p, 0.10 + w, 0.0]; r[FORER][0] = mix(1.0, 0.75, k) - 0.35 * p; r[W2][0] = mix(-0.9, -3.75, k) + 0.85 * p; r[ARML] = [mix(0.9, 1.45, k) - 0.55 * p, -0.62, 0.0]; r[FOREL][0] = mix(1.0, 0.75, k) - 0.35 * p; } }
@@ -166,12 +180,12 @@ type Ground<'a> = &'a dyn Fn(f32, f32) -> f32;
 impl Fig {
     /// Forgets all motion and stands up again where it is.
     fn reset(&mut self) {
-        let z = Spring::default(); self.fresh = true; self.phase = 0.0; self.going = false; self.hip = z; self.head = z; self.nod = z; self.run = z; self.lag = z; self.over = z; self.drop = z; self.lean = [z; 2]; self.arm = [z; 2]; self.off = [z; 3]; self.cape = [z; 2]; self.swing = [z; 3]; self.jolt = [z; 2]; self.tool = self.weapon; self.stow = 0.0; self.blend = [Blend::NEW; J]; self.fell = 0.0; self.side = 1.0;
+        let z = Spring::default(); self.fresh = true; self.phase = 0.0; self.going = false; self.hip = z; self.head = z; self.nod = z; self.run = z; self.lag = z; self.over = z; self.drop = z; self.lean = [z; 2]; self.arm = [z; 2]; self.off = [z; 3]; self.cape = [z; 2]; self.swing = [z; 3]; self.jolt = [z; 2]; self.tool = self.weapon; self.stow = 0.0; self.blend = [Blend::NEW; J]; self.fell = 0.0; self.side = 1.0; self.squat = z; self.lift = z; self.grip = z; self.foot = [Foot { t: 1.0, ..Foot::default() }; 2];
     }
     /// Puts both feet under the body, for someone who just appeared.
     fn stand(&mut self) {
         self.last = self.pos; self.vel = Vector3::ZERO; self.acc = Vector3::ZERO; self.face = Spring { x: self.yaw, v: 0.0 }; self.step_y = Spring::default(); self.fresh = false; self.tool = self.weapon; self.stow = 0.0; self.ik = if whole(self.anim) { 0.0 } else { 1.0 };
-        for i in 0..2 { self.foot[i] = Foot { t: 1.0, yaw: self.yaw, at: self.rest(i, 0.0), ..Foot::default() }; }
+        for i in 0..2 { self.foot[i] = Foot { t: 1.0, yaw: self.yaw, at: self.rest(i, 0.0), floor: self.pos.y, y: Spring { x: self.pos.y, v: 0.0 }, ..Foot::default() }; }
     }
     /// Where a foot belongs when nobody is walking.
     fn rest(&self, i: usize, move_: f32) -> Vector3 {
@@ -183,76 +197,87 @@ impl Fig {
         // Hips turn towards the way they go. Walking backwards they turn away from it.
         let mut d = wrap((-dir.x).atan2(-dir.z) - self.face.x); let back = if self.side < 0.0 { d.abs() > 1.35 } else { d.abs() > 1.85 }; self.side = if back { -1.0 } else { 1.0 }; if back { d = wrap(d + PI); }
         let go = s(0.25, 1.2, sp); let hip = self.hip.to(d.clamp(-0.85, 0.85) * 0.85 * go, 0.09, dt); let yaw = self.face.x + hip;
-        let across = 1.0 - 0.25 * (dir.dot(fwd(yaw)).abs() < 0.8) as i32 as f32; let far = (if sp < 1.6 { mix(0.42, 0.70, sp / 1.6) } else { mix(0.70, 0.96, s(1.6, 7.6, sp)) }) * across; let duty = (if sp < 1.6 { 0.62 } else { mix(0.62, 0.25, s(0.4, 6.4, sp).powf(0.8)) }).clamp(0.24, 0.62);
+        let across = 1.0 - 0.25 * (dir.dot(fwd(yaw)).abs() < 0.8) as i32 as f32; let far = (if sp < 1.6 { mix(0.42, 0.70, sp / 1.6) } else { mix(0.70, 0.96, s(1.6, 7.6, sp)) }) * across * (1.0 + 0.07 * habit(self, 0)); let duty = (if sp < 1.6 { 0.62 } else { mix(0.62, 0.25, s(0.4, 6.4, sp).powf(0.8)) }).clamp(0.24, 0.62);
         let moving = sp > if self.going { 0.30 } else { 0.45 };
         if moving && !self.going { // begin with the foot that is further behind
-            let b = |i: usize| dir.dot(self.foot[i].at - self.pos); let i = if self.foot[0].t < 1.0 { 1 } else if self.foot[1].t < 1.0 { 0 } else { (b(1) < b(0)) as usize }; self.phase = (duty + 1.0 - i as f32 * 0.5).fract(); for f in &mut self.foot { f.used = false; } }
+            let b = |i: usize| dir.dot(self.foot[i].at - self.pos); let i = if self.foot[0].t < 1.0 { 1 } else if self.foot[1].t < 1.0 { 0 } else if (b(1) - b(0)).abs() < 0.03 { (self.seed & 1) as usize } else { (b(1) < b(0)) as usize }; self.phase = (duty + 1.0 - i as f32 * 0.5).fract(); for f in &mut self.foot { f.used = false; } }
         self.going = moving; let mut rate = if moving { sp * duty / far } else { 0.0 }; if sneak { rate *= 1.0 + 0.45 * (self.life * 2.7 + 2.0 * (self.life * 1.13).sin()).sin(); } // no rhythm on purpose
         self.phase = (self.phase + rate * dt).fract();
-        let hips = self.pos; let mut worst = (0usize, 0.0f32);
+        // Feet follow the sand, or the floor the body stands on when that is above it.
+        let hips = self.pos; let above = hips.y - ground(hips.x, hips.z) > 0.06 * c; let floor = |x: f32, z: f32| { let g = ground(x, z); if above || (g - hips.y).abs() > 0.55 * c { hips.y } else { g } };
+        let mut worst = (0usize, 0.0f32);
         for i in 0..2 {
             let sd = if i == 0 { -1.0 } else { 1.0 }; let p = (self.phase + i as f32 * 0.5).fract(); let rest = self.rest(i, go); let other = self.foot[1 - i].t; let id = self.steps.wrapping_mul(2).wrapping_add(i as u32).wrapping_add(self.seed); let mut f = self.foot[i];
             let gone = flat(f.at - hips).length() / c;
-            if gone > 2.2 { f = Foot { t: 1.0, at: rest, yaw, ..Foot::default() }; }
+            if gone > 2.2 { f = Foot { t: 1.0, at: Vector3::new(rest.x, hips.y, rest.z), floor: hips.y, y: Spring { x: hips.y, v: 0.0 }, yaw, ..Foot::default() }; }
             if moving {
                 if p < duty { f.used = false; }
-                let far_off = gone > 0.72 && f.t >= 1.0 && other >= 1.0;
+                let far_off = (gone > 0.72 || wrap(f.yaw - yaw).abs() > 1.5) && f.t >= 1.0 && other >= 1.0;
                 if f.t >= 1.0 && !f.used && p >= duty || far_off { f.from = f.at; f.yaw0 = f.yaw; f.t = 0.0; f.used = true; f.time = if far_off && p < duty { 0.20 } else { 0.0 }; }
             }
             if f.t < 1.0 {
                 let q = if f.time > 0.0 { f.t + dt / f.time } else if moving { if p >= duty { f.t.max((p - duty) / (1.0 - duty)) } else { 1.0 } } else { f.t + dt / 0.24 }; let first = f.t == 0.0; f.t = q.min(f.t + dt / mix(0.13, 0.09, self.run.x)).min(1.0); // out of step: hurry, but do not jump
                 let left = if moving && f.time == 0.0 { (1.0 - f.t) * (1.0 - duty) / rate.max(0.1) } else { (1.0 - f.t) * f.time.max(0.24) };
                 let mut to = rest + hv * left + if moving { dir * (0.42 * far * c) } else { Vector3::ZERO }; if sneak && moving { to += right(yaw) * ((hash(id) - 0.5) * 0.22) + dir * ((hash(id + 77) - 0.5) * 0.20); }
-                f.to = if first { to } else { f.to + (to - f.to) * (1.0 - (-dt * 22.0).exp()) }; let to = f.to; let e = f.t * f.t * (3.0 - 2.0 * f.t); f.at = f.from.lerp(to, e); let turn = wrap(yaw - sd * mix(0.13, 0.03, self.run.x) - f.yaw0); f.turn = if first { turn } else { f.turn + wrap(turn - f.turn) }; f.yaw = f.yaw0 + f.turn * e; // the same way round for the whole step
+                f.to = if first { to } else { f.to + (to - f.to) * (1.0 - (-dt * 18.0).exp()) }; let to = f.to; let e = f.t * f.t * (3.0 - 2.0 * f.t); let goal = f.from.lerp(to, e); f.at += (goal - f.at).limit_length(Some((9.0 + 1.4 * sp) * c * dt)); let turn = wrap(yaw - sd * mix(0.13, 0.03, self.run.x) - f.yaw0); f.turn = if first { turn } else { f.turn + wrap(turn - f.turn) }; f.yaw = f.yaw0 + f.turn * e; // the same way round for the whole step
                 let long = flat(to - f.from).length(); let arc = (f.t * PI).sin().max(0.0); f.high = arc.powf(1.3) * (if sneak { 0.035 } else { mix(mix(0.055, 0.13, s(0.1, 1.6, long)), 0.27, self.run.x) }) * c;
                 if sneak { f.at += right(yaw) * (sd * 0.13 * arc); }
                 if f.t >= 1.0 { f.high = 0.0; self.steps = self.steps.wrapping_add(1); steps.extend_from_slice(&[f.at.x, self.pos.y, f.at.z, f.yaw, sp, if sneak { 1.0 } else { 0.0 }]); }
             } else if !moving { let e = flat(f.at - rest).length() / c + wrap(f.yaw - yaw).abs() * 0.22; if e > worst.1 { worst = (i, e); } }
             // Bend at the ball of the foot when it trails, land on the heel when it leads.
             let trail = dir_len(hips - f.at, f.yaw) / c; let swing = f.t < 1.0; let want = if swing { mix(mix(0.55, 1.15, self.run.x) * (1.0 - s(0.15, 0.75, f.t)), -0.24 * go, s(0.4, 0.95, f.t)) } else if trail > 0.0 { s(0.10, 0.58, trail) * 0.85 } else { -s(0.12, 0.5, -trail) * 0.30 };
-            f.pitch.to(want, 0.022, dt); let g = ground(f.at.x, f.at.z); let y = if (g - self.pos.y).abs() < 0.55 * c { g } else { self.pos.y }; if (f.y.x - y).abs() > 1.2 { f.y = Spring { x: y, v: 0.0 }; } f.y.to(y, 0.014, dt); f.at.y = f.y.x; self.foot[i] = f;
+            f.pitch.to(want, 0.022, dt); if swing || self.ik < 1.0 || (f.floor - hips.y).abs() > 0.62 * c { f.floor = floor(f.at.x, f.at.z); } if (f.y.x - f.floor).abs() > 1.2 { f.y = Spring { x: f.floor, v: 0.0 }; } f.y.to(f.floor, if above { 0.030 } else { 0.014 }, dt); f.at.y = f.y.x; self.foot[i] = f;
         }
         if !moving && self.foot[0].t >= 1.0 && self.foot[1].t >= 1.0 && worst.1 > 0.085 { let f = &mut self.foot[worst.0]; f.from = f.at; f.yaw0 = f.yaw; f.t = 0.0; f.time = mix(0.34, 0.20, s(0.1, 0.5, worst.1)); }
     }
 
     fn animate(&mut self, dt: f32, ground: Ground, steps: &mut Vec<f32>) {
-        let c = self.scale; self.t += dt; self.life += dt; let mut moved = self.pos - self.last; if self.fresh || moved.length() > 4.0 { self.stand(); moved = Vector3::ZERO; }   // a jump across the map is not a step
+        let c = self.scale; self.t += dt; self.life += dt; let mut moved = self.pos - self.last; if self.fresh || moved.length() > 4.0 { let rose = self.was == DEAD && self.anim != DEAD; self.stand(); self.squat = Spring { x: if rose { 0.44 } else { 0.0 }, v: 0.0 }; if rose { self.blend = [Blend::NEW; J]; } moved = Vector3::ZERO; }   // a jump across the map is not a step
         self.last = self.pos; let full = whole(self.anim);
         // Another tool: the hands go down with the old one and come up with the new one, faster if it is needed at once.
         let hurry = if matches!(self.anim, LIGHT | HEAVY | BLOCK | MINE) { 2.2 } else { 1.0 }; if self.tool != self.weapon { self.stow = if self.tool == 0 && self.stow < 0.01 { 1.0 } else { (self.stow + dt * hurry / 0.13).min(1.0) }; if self.stow >= 1.0 { self.tool = self.weapon; self.was = -1; } } else { self.stow = (self.stow - dt * hurry / 0.24).max(0.0); }
         let changed = self.anim != self.was;
         // Motion of the body, as smooth values.
         let raw = moved / dt.max(1e-4); let raw = if raw.length() > 60.0 { Vector3::ZERO } else { raw }; let carried = self.speed < 0.15 && !full && flat(raw).length() > 0.3 && flat(raw).length() < 14.0;
-        if carried { for f in &mut self.foot { f.at += flat(moved); f.from += flat(moved); } }
-        let v0 = self.vel; let aim = if carried { Vector3::new(0.0, raw.y, 0.0) } else { raw }; self.vel += (aim - self.vel) * (1.0 - (-dt * 18.0).exp()); self.acc += ((self.vel - v0) / dt.max(1e-4) - self.acc) * (1.0 - (-dt * 12.0).exp());
-        if !full && moved.y.abs() > 0.14 && !changed { self.step_y.x -= moved.y; } self.step_y.to(0.0, 0.06, dt);
-        self.face.x = self.yaw - wrap(self.yaw - self.face.x); self.face.to(self.yaw, if matches!(self.anim, LIGHT | HEAVY | DODGE) { 0.03 } else { 0.06 }, dt); // same way round
+        if carried || self.anim == RIDE { for f in &mut self.foot { f.at += flat(moved); f.from += flat(moved); f.to += flat(moved); f.floor += moved.y; f.y.x += moved.y; } }
+        let v0 = self.vel; let aim = if carried || self.anim == RIDE { Vector3::new(0.0, raw.y, 0.0) } else { raw }; self.vel += (aim - self.vel) * (1.0 - (-dt * 18.0).exp()); self.acc += ((self.vel - v0) / dt.max(1e-4) - self.acc) * (1.0 - (-dt * 12.0).exp());
+        if !full && moved.y.abs() > (7.5 * dt).max(0.14) && !changed && self.anim != RIDE { self.step_y.x -= moved.y; } self.step_y.to(0.0, 0.06, dt);
+        self.face.x = self.yaw - wrap(self.yaw - self.face.x); { let from = self.face.x; let quick = matches!(self.anim, LIGHT | HEAVY | DODGE | BLOCK); self.face.to(self.yaw, if quick { 0.03 } else { 0.06 }, dt); if !quick { let most = 11.0; let turned = self.face.x - from; if turned.abs() > most * dt { self.face.x = from + turned.signum() * most * dt; self.face.v = self.face.v.clamp(-most, most); } } } // same way round, and nobody spins like a top
         let spin = self.face.v; let sp = flat(self.vel).length() / c; self.run.to(s(2.4, 6.6, sp), 0.10, dt); if self.anim == FALL { self.fell = self.fell.min(self.vel.y); }
-        if changed && self.was == FALL && !full { self.off[1].v += (self.fell * 0.42).max(-4.5); self.lean[0].v += (self.fell * 0.10).max(-1.4); } if self.anim != FALL { self.fell = 0.0; }
-        self.walk(dt, ground, steps); let ik_to = if full { 0.0 } else { 1.0 }; let st = dt / 0.17; self.ik += (ik_to - self.ik).clamp(-st, st); let ik = self.ik * self.ik * (3.0 - 2.0 * self.ik);
+        if changed {
+            if !full || self.anim == FALL { self.off[1].x += self.lift.x; self.lift = Spring::default(); }
+            self.fade = if self.was == DEAD { 0.10 } else { quick(self.anim) }; let ahead = |i: usize| dir_len(self.foot[i].at - self.pos, self.face.x);
+            if self.anim == DEAD { let v = dir_len(self.vel, self.face.x); self.way = if v > 2.5 { -1.0 } else if v < -1.0 || hash(self.seed.wrapping_add(self.steps)) > 0.45 { 1.0 } else { -1.0 }; }   // running they fall on their face
+            if self.anim == FALL { self.way = if ahead(0) > ahead(1) { 1.0 } else { -1.0 }; } if self.was == DEAD && !full { self.squat = Spring { x: 0.60, v: 0.0 }; }
+            if full { self.off[1].x -= self.drop.x * self.ik; self.drop = Spring::default(); }
+            if self.was == FALL && !full { let f = -self.fell; self.squat.v += (0.30 * f + 0.016 * f * f).clamp(0.0, 7.0); self.lean[0].v += (self.fell * 0.10).max(-1.4); }   // the knees take the landing
+        }
+        let slow = if self.squat.x > 0.30 { 0.16 } else { 0.10 }; self.squat.to(0.0, slow, dt); if self.anim != FALL { self.fell = 0.0; }
+        self.walk(dt, ground, steps); let ik_to = if full { 0.0 } else { 1.0 }; let st = dt / 0.17; self.ik = if full { 0.0 } else { (self.ik + (ik_to - self.ik).clamp(-st, st)).clamp(0.0, 1.0) }; let ik = self.ik * self.ik * (3.0 - 2.0 * self.ik);
         // Eyes: as far as a neck and a spine go. What is behind you, you do not stare at.
         let l = wrap(self.look - self.face.x); let see = 1.0 - s(1.9, 2.6, l.abs()); let look = self.head.to(if self.anim == DEAD { 0.0 } else { l.clamp(-1.25, 1.25) * see }, 0.075, dt); let nod = self.nod.to(if self.anim == DEAD || self.anim == DODGE { 0.0 } else { self.eye * mix(0.35, 1.0, see) }, 0.05, dt);
         let (sy, cy) = self.face.x.sin_cos(); let local = |v: Vector3| Vector3::new(v.x * cy - v.z * sy, v.y, v.x * sy + v.z * cy); let a = local(self.acc); let lv = local(self.vel);
         self.lean[0].to((lv.z * 0.037 + a.z.clamp(-18.0, 18.0) * 0.011).clamp(-0.46, 0.30), 0.07, dt); self.lean[1].to((-lv.x * 0.010 - a.x.clamp(-18.0, 18.0) * 0.011 + spin.clamp(-6.0, 6.0) * lv.z * -0.0035).clamp(-0.28, 0.28), 0.07, dt);
-        for i in 0..2 { let ahead = -local(self.foot[i].at - self.pos).z / c; self.arm[i].to(ahead.clamp(-0.6, 0.6), 0.030, dt); }
+        for i in 0..2 { let ahead = -local(self.foot[i].at - self.pos).z / c; let a = &mut self.arm[i]; let from = a.x; a.to(ahead.clamp(-0.6, 0.6), 0.030, dt); let most = 6.5; if (a.x - from).abs() > most * dt { a.x = from + (a.x - from).signum() * most * dt; a.v = a.v.clamp(-most, most); } }
 
         // Pose of the upper body, then what the legs and eyes add to it.
         let mut r = [[0f32; 3]; J]; calm(self, &mut r); if self.eyes.is_some() { self.ready(&mut r); } if self.anim > 2 { let keep = [r[TORSO], r[HEAD]]; if !matches!(self.anim, SNEAK | PLACE | USE) { r = [[0f32; 3]; J]; r[TORSO][0] = keep[0][0] * 0.5; } } let mut off = upper(self, &mut r);
         if self.eyes.is_some() && matches!(self.anim, SNEAK | FALL) && self.tool != 0 { let mut a = [[0f32; 3]; J]; calm(self, &mut a); self.ready(&mut a); let k = if self.anim == FALL { 0.22 } else { -0.05 }; for j in [ARML, FOREL, ARMR, FORER, W1, W2] { r[j] = a[j]; } r[ARMR][0] += k; r[ARML][0] += k; }
         if self.eyes.is_some() && self.anim == LIGHT { r[ARMR][0] -= 0.10; r[ARMR][1] *= 0.55; }
-        if self.eyes.is_some() && self.anim == HEAVY { let k = s(0.0, 0.26, self.t) - s(0.29, 0.41, self.t) * 0.36; r[ARMR] = [2.0 * k, -0.25, 0.0]; r[ARML] = [1.95 * k, -0.45, 0.0]; r[FORER][0] = r[FORER][0].max(0.25); }
+        if self.eyes.is_some() && self.anim == HEAVY { let k = s(0.0, 0.26, self.t) - s(0.29, 0.41, self.t) * 0.36; r[ARMR] = [1.62 * k, -0.25, 0.0]; r[ARML] = [1.46 * k, -0.45, 0.0]; r[FORER][0] = r[FORER][0].max(0.25); }   // higher, and the arms would stand beside the eyes like walls
         let sway = if full { 0.0 } else { 1.0 }; let (l, q) = (self.arm[0].x, self.arm[1].x); let steady = if matches!(self.anim, 0 | SNEAK | PLACE | USE) { 1.0 } else { 0.35 };
         if !full {
             let down = [self.foot[0].t >= 1.0, self.foot[1].t >= 1.0]; let u = self.run.x; let low = stance(self.anim, self.weapon)[0] + 0.035 * u; let air = !down[0] && !down[1]; let x = match down { [true, false] => -1.0, [false, true] => 1.0, _ => 0.0 }; let x = self.over.to(x, 0.028, dt);
             off.y += -low + if air { 0.045 * u } else { mix(-0.018, mix(0.012, -0.035, u), x.abs()) }; off.x += x * mix(0.030, 0.012, u) + (self.life * 0.37 + self.seed as f32 * 1.7).sin() * 0.016 * (1.0 - s(0.1, 0.8, sp)); off.z += self.lean[0].x * 0.10;
             let feet = (wrap(self.foot[0].yaw - self.face.x) + wrap(self.foot[1].yaw - self.face.x)) * 0.5; let lag = self.lag.to(if self.going { 0.0 } else { feet.clamp(-0.6, 0.6) * 0.45 }, 0.05, dt);
+            let give = self.squat.x; off.y -= give; r[TORSO][0] -= give * 1.5; r[HEAD][0] += give * 1.0; r[ARML][2] -= give * 1.3 * steady; r[ARMR][2] += give * 1.3 * steady; r[ARML][0] += give * 0.9 * steady; r[ARMR][0] += give * 0.7 * steady;
             r[BODY][1] += self.hip.x + lag - (l - q) * mix(0.14, 0.22, u) * sway; r[BODY][2] += x * mix(-0.045, -0.03, u) + self.lean[1].x * 0.4; r[BODY][0] += self.lean[0].x * 0.35; r[TORSO][1] += -(self.hip.x + lag) * 0.9 + (l - q) * 0.10 * steady; r[TORSO][2] += self.lean[1].x * 0.6 + x * mix(0.045, 0.03, u); r[TORSO][0] += self.lean[0].x * 0.65; r[HEAD][0] -= self.lean[0].x * 0.75; r[HEAD][2] -= self.lean[1].x * 0.7;
         }
         if !matches!(self.anim, DODGE | DEAD) { let body = if matches!(self.anim, BLOCK | AIM | WIND) { 0.5 } else { 0.30 }; r[TORSO][1] += look * body * mix(1.0, 0.6, self.run.x); r[HEAD][1] += look * (1.0 - body * mix(1.0, 0.6, self.run.x)); r[TORSO][0] += nod * 0.22; r[HEAD][0] += nod * 0.50; }
         r[HEAD][1] = r[HEAD][1].clamp(-1.2, 1.2);
-        let half = quick(self.anim); if changed { self.was = self.anim; } if self.cols[1] > 0.85 && self.flash < 0.5 { let k = hash(self.combo.wrapping_add(self.steps)); self.blend[TORSO].vel += Vector3::new(3.2, (k - 0.5) * 7.0, (k - 0.5) * 3.0); self.blend[HEAD].vel += Vector3::new(-4.0, 0.0, (0.5 - k) * 5.0); } self.flash = self.cols[1];
-        for (i, w) in [off.x, off.y, off.z].into_iter().enumerate() { self.off[i].to(w, if full { half.min(0.05) } else { mix(0.055, 0.035, self.run.x) }, dt); } let off = if self.anim == DODGE { Vector3::new(self.off[0].x, off.y, self.off[2].x) } else { Vector3::new(self.off[0].x, self.off[1].x, self.off[2].x) };
-        let mut q = [Basis::IDENTITY; J]; for j in 0..J { if j != CAPE { q[j] = self.blend[j].run(turn(r[j]), changed, half, dt); } }
+        let half = self.fade; if changed { self.was = self.anim; } if self.cols[1] > 0.85 && self.flash < 0.5 { let k = hash(self.combo.wrapping_add(self.steps)); self.blend[TORSO].vel += Vector3::new(3.2, (k - 0.5) * 7.0, (k - 0.5) * 3.0); self.blend[HEAD].vel += Vector3::new(-4.0, 0.0, (0.5 - k) * 5.0); } self.flash = self.cols[1];
+        for (i, w) in [off.x, off.y, off.z].into_iter().enumerate() { self.off[i].to(w, if self.anim == DODGE { 0.012 } else if full { half.min(0.05) } else { mix(0.055, 0.035, self.run.x) }, dt); } let off = Vector3::new(self.off[0].x, self.off[1].x, self.off[2].x);
+        let legs = LEG.map(|l| l.map(|j| self.blend[j].out)); let mut q = [Basis::IDENTITY; J]; for j in 0..J { if j != CAPE { q[j] = self.blend[j].run(turn(r[j]), changed, half, dt); } }
 
         // Hips no higher than both planted feet can reach.
         let rot = Basis::from_axis_angle(Vector3::UP, self.face.x); let root = self.pos + Vector3::UP * self.step_y.x; let inv = rot.transposed(); let to_model = |w: Vector3| inv * (w - root) / c;
@@ -269,21 +294,23 @@ impl Fig {
         // Joints from the hips outwards.
         let mut m = [Transform3D::IDENTITY; J]; m[BODY] = Transform3D::new(q[BODY], hips - q[BODY] * v3(PIVOT[BODY]));
         for j in 1..J { if j == CAPE { continue; } let p = v3(PIVOT[j]); m[j] = m[PARENT[j]] * Transform3D::new(q[j], p - q[j] * p); }
+        if self.eyes.is_none() { self.second_hand(&mut m, dt); }
         // A roll and a fall rest on whatever is lowest: skull, back, seat, knees or feet.
-        let rest = match self.anim { DODGE => s(0.0, 0.07, self.t), DEAD => s(0.5, 0.9, self.t), _ => 0.0 };
-        if rest > 0.0 || ik < 0.999 && self.anim != FALL {
-            let low = [(HEAD, [0.0, 1.84, 0.0]), (HEAD, [0.0, 1.70, 0.13]), (TORSO, [0.0, 1.45, 0.24]), (TORSO, [0.0, 1.18, 0.26]), (BODY, [0.0, 0.92, 0.15]), (BODY, [0.0, 0.86, 0.0]), (SHINL, [-0.1, 0.52, -0.07]), (SHINR, [0.1, 0.52, -0.07]), (14, [-0.1, 0.0, -0.15]), (15, [0.1, 0.0, -0.15]), (14, [-0.1, 0.0, 0.09]), (15, [0.1, 0.0, 0.09])].iter().map(|(j, p)| (m[*j] * v3(*p)).y).fold(f32::MAX, f32::min);
-            let lift = (-low * rest).max(-low.min(0.0) * (1.0 - ik)); let lift = if rest > 0.0 && low > 0.0 { -low * rest } else { lift }; for x in &mut m { x.origin.y += lift; }
+        let rest = match self.anim { DODGE => s(0.0, 0.07, self.t), DEAD => s(0.0, 0.12, self.t), _ => 0.0 };
+        {
+            let low = [(HEAD, [0.0, 1.84, 0.0]), (HEAD, [0.0, 1.70, 0.13]), (TORSO, [0.0, 1.45, 0.24]), (TORSO, [0.0, 1.18, 0.26]), (BODY, [0.0, 0.92, 0.15]), (BODY, [0.0, 0.86, 0.0]), (SHINL, [-0.1, 0.52, -0.07]), (SHINR, [0.1, 0.52, -0.07]), (14, [-0.1, 0.0, -0.15]), (15, [0.1, 0.0, -0.15]), (14, [-0.1, 0.0, 0.09]), (15, [0.1, 0.0, 0.09])].iter().map(|(j, p)| (m[*j] * v3(*p)).y).fold(f32::MAX, f32::min) + if self.anim == DEAD { 0.06 * s(0.5, 0.9, self.t) } else { 0.0 };   // the dead sink into the sand a little
+            let lift = (-low * rest).max(-low.min(0.0) * (1.0 - ik)); let lift = if rest > 0.0 && low > 0.0 { -low * rest } else if self.anim == FALL || rest == 0.0 && ik > 0.999 { 0.0 } else { lift }; let lift = if rest >= 1.0 { self.lift = Spring { x: lift, v: 0.0 }; lift } else { self.lift.to(lift, 0.010, dt) }; for x in &mut m { x.origin.y += lift; }
         }
         if let Some((yaw, pitch)) = self.eyes { self.arms_in_view(&mut m, &r, &q, yaw, pitch, dt); }
         for i in 0..2 {
             let [a, b, e] = LEG[i]; let (h, kn, an) = (m[a] * v3(PIVOT[a]), m[b] * v3(PIVOT[b]), m[e] * v3(PIVOT[e])); self.foot[i].fk = rot * (an * c) + root;
             if ik < 0.001 { continue; }
-            let goal = an.lerp(ankle[i], ik); let front = m[BODY].basis * Vector3::FORWARD; let toe = sole[i] * Vector3::FORWARD; let free = kn - h.lerp(an, 0.5); let free = if free.length() > 0.02 { free.normalized() } else { front };
-            let pole = free.lerp((flat(front) + flat(toe) * 0.8).normalized_or_zero(), ik); let (thigh, shin, knee, end) = leg(h, goal, pole, i); m[a] = Transform3D::new(thigh, h - thigh * v3(PIVOT[a])); m[b] = Transform3D::new(shin, knee - shin * v3(PIVOT[b]));
+            let goal = an.lerp(ankle[i], ik); let front = m[BODY].basis * Vector3::FORWARD; let toe = { let (sn, cs) = (wrap(self.foot[i].yaw - self.face.x - self.hip.x).sin() * 0.55).sin_cos(); let f = flat(front); Vector3::new(f.x * cs + f.z * sn, 0.0, f.z * cs - f.x * sn) }; let free = kn - h.lerp(an, 0.5); let free = if free.length() > 0.02 { free.normalized() } else { front };
+            let pole = free.lerp(toe.normalized_or_zero(), ik); let (thigh, shin, knee, end) = leg(h, goal, pole, i); m[a] = Transform3D::new(thigh, h - thigh * v3(PIVOT[a])); m[b] = Transform3D::new(shin, knee - shin * v3(PIVOT[b]));
             let foot = exp(log(sole[i] * m[e].basis.transposed()) * ik) * m[e].basis; m[e] = Transform3D::new(foot, end - foot * v3(PIVOT[e]));
+            let real = [m[BODY].basis.transposed() * m[a].basis, m[a].basis.transposed() * m[b].basis, m[b].basis.transposed() * m[e].basis]; for k in 0..3 { self.blend[LEG[i][k]].hold(real[k], legs[i][k], dt); }
         }
-        if full && self.ik < 0.5 { for f in &mut self.foot { let y = f.y; let fk = f.fk; *f = Foot { at: Vector3::new(fk.x, self.pos.y, fk.z), t: 1.0, yaw: self.face.x, y, fk, used: true, ..Foot::default() }; } self.going = false; }
+        if full { for f in &mut self.foot { let fk = f.fk; *f = Foot { at: Vector3::new(fk.x, self.pos.y, fk.z), t: 1.0, yaw: self.face.x, floor: self.pos.y, y: Spring { x: self.pos.y, v: 0.0 }, fk, used: true, ..Foot::default() }; } self.going = false; }
 
         // Cloth: hangs, trails, swings on, and stays clear of the leg behind.
         let heel = (0..2).map(|i| (m[LEG[i][1]] * v3(PIVOT[LEG[i][2]])).z).fold(0.0, f32::max); let up = m[TORSO].basis; let pitch = (up * Vector3::UP).z.atan2((up * Vector3::UP).y); let roll = -(up * Vector3::UP).x.atan2((up * Vector3::UP).y);
@@ -294,6 +321,15 @@ impl Fig {
     }
 }
 impl Fig {
+    /// The left hand holds on to whatever the right one swings: the arm is solved to reach a place on the handle.
+    fn second_hand(&mut self, m: &mut [Transform3D; J], dt: f32) {
+        let (at, on) = match (self.anim, self.tool) { (MINE, PICK) => (0.09, 1.0), (MINE, 2) => (-0.24, 1.0), (HEAVY, 1) => (0.055, 1.0), (AIM, 2) => (-0.20, 1.0), (KNEEL, STAKE) => (0.12, 1.0), _ => (0.0, 0.0) }; let g = self.grip.to(on, 0.045, dt).clamp(0.0, 1.0); if g < 0.002 || on == 0.0 && self.grip.x < 0.01 { return; }
+        if on > 0.0 { self.grab = at; } let tool = if self.tool == 1 { W1 } else { W2 }; let hand = Vector3::new(0.240, 0.815, -0.045 + self.grab); let (p0, p1, p2) = (v3(PIVOT[ARML]), v3(PIVOT[FOREL]), Vector3::new(-0.240, 0.815, -0.045));
+        let (sh, el, wr) = (m[ARML] * p0, m[FOREL] * p1, m[FOREL] * p2); let goal = wr.lerp(m[tool] * hand, g); let (l1, l2) = ((p1 - p0).length(), (p2 - p1).length()); let v = goal - sh; let d = v.length().clamp(0.12, l1 + l2 - 0.012); let dir = if v.length() > 1e-3 { v.normalized() } else { Vector3::DOWN };
+        let out = m[TORSO].basis * Vector3::new(-0.60, -0.75, 0.30); let side = out - dir * out.dot(dir); let side = if side.length() > 1e-3 { side.normalized() } else { return }; let cs = ((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d)).clamp(-1.0, 1.0); let knee = sh + (dir * cs + side * (1.0 - cs * cs).sqrt()) * l1;
+        let swing = |j: usize, from: Vector3, to: Vector3, m: &mut [Transform3D; J], pin: usize, at: Vector3| { let (a, b) = (from.normalized(), to.normalized()); let ax = a.cross(b); let l = ax.length(); if l > 1e-5 { m[j].basis = Basis::from_axis_angle(ax / l, l.atan2(a.dot(b))) * m[j].basis; } m[j].origin = at - m[j].basis * v3(PIVOT[pin]); };
+        swing(ARML, el - sh, knee - sh, m, ARML, sh); let now = m[ARML].basis.orthonormalized(); m[ARML] = Transform3D::new(now, sh - now * p0); let bent = m[FOREL].basis; swing(FOREL, bent * (p2 - p1), sh + dir * d - knee, m, FOREL, knee); let now = m[FOREL].basis.orthonormalized(); m[FOREL] = Transform3D::new(now, knee - now * p1);
+    }
     /// How tools are carried when you look past them yourself: ready, and lower while running.
     fn ready(&self, r: &mut [[f32; 3]; J]) {
         let u = self.run.x; let br = (self.life * 1.55).sin() * 0.012;
@@ -350,7 +386,7 @@ impl NativeFigures {
     fn spawn(&mut self, model: i64, scale: f32) -> i64 {
         self.born = self.born.wrapping_add(1); let z = Spring::default();
         let n = Fig { model: model as u8, alive: true, fresh: true, pos: Vector3::ZERO, yaw: 0.0, look: 0.0, anim: 0, was: 0, weapon: 1, speed: 0.0, eye: 0.0, cols: [0.0; 3], scale, hand: Transform3D::IDENTITY, t: 0.0, life: hash(self.born) * 40.0, combo: 0, seed: self.born, last: Vector3::ZERO, vel: Vector3::ZERO, acc: Vector3::ZERO, face: z, phase: 0.0, going: false, foot: [Foot::default(); 2], steps: 0,
-            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J], eyes: None, hold: z, sway: [z; 2], tool: 1, stow: 0.0, swing: [z; 3], jolt: [z; 2] };
+            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J], eyes: None, hold: z, sway: [z; 2], tool: 1, stow: 0.0, swing: [z; 3], jolt: [z; 2], squat: z, lift: z, grip: z, grab: 0.0, fade: 0.05, way: 1.0 };
         if let Some(i) = self.f.iter().position(|f| !f.alive) { self.f[i] = n; if let Some(c) = self.capes.get_mut(i) { *c = None; } return i as i64; }
         if self.f.len() >= self.rows { return -1; } self.f.push(n); self.f.len() as i64 - 1
     }
@@ -365,11 +401,12 @@ impl NativeFigures {
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn put(&mut self, i: i64, pos: Vector3, yaw: f32, look: f32, anim: i64, speed: f32, pitch: f32, weapon: i64, house: f32, flash: f32) {
-        let Some(f) = self.f.get_mut(i as usize) else { return }; let anim = anim as i32; if anim != f.anim { f.anim = anim; f.t = 0.0; if anim == LIGHT || anim == STAGGER { f.combo += 1; } }
+        let Some(f) = self.f.get_mut(i as usize) else { return }; let anim = anim as i32; let ok = |v: f32, old: f32| if v.is_finite() { v } else { old }; let pos = if pos.is_finite() { pos } else { f.pos }; let (yaw, look, speed, pitch, flash) = (ok(yaw, f.yaw), ok(look, f.look), ok(speed, 0.0), ok(pitch, 0.0), ok(flash, 0.0));   // one bad number, and somebody would vanish
+        if anim != f.anim { f.anim = anim; f.t = 0.0; if anim == LIGHT || anim == STAGGER { f.combo += 1; } }
         f.pos = pos; f.yaw = yaw; f.look = look; f.speed = speed; f.eye = pitch; f.weapon = weapon as i32; f.cols = [house, flash, speed];
     }
     /// Seen through this one's own eyes: where they look. Call every frame, `on` false for everybody else.
-    #[func] fn eyes(&mut self, i: i64, on: bool, yaw: f32, pitch: f32) { if let Some(f) = self.f.get_mut(i as usize) { f.eyes = if on { Some((yaw, pitch)) } else { None }; if !on { f.hold = Spring::default(); } } }
+    #[func] fn eyes(&mut self, i: i64, on: bool, yaw: f32, pitch: f32) { if let Some(f) = self.f.get_mut(i as usize) { f.eyes = if on && yaw.is_finite() && pitch.is_finite() { Some((yaw, pitch)) } else { None }; if !on { f.hold = Spring::default(); } } }
     /// From the feet to the base of the skull, as last posed.
     #[func] fn neck(&self, i: i64) -> Vector3 { self.f.get(i as usize).map_or(Vector3::UP * 1.58, |f| Basis::from_axis_angle(Vector3::UP, f.face.x) * (f.out[TORSO] * v3(PIVOT[HEAD])) * f.scale + Vector3::UP * f.step_y.x) }
     /// The same action again, from the start.
@@ -386,7 +423,6 @@ impl NativeFigures {
         let land = self.land.as_ref().map(|l| l.bind()); let ground = |x: f32, z: f32| land.as_ref().map_or(0.0, |l| l.height(x, z));
         for (i, f) in self.f.iter_mut().enumerate() {
             if !f.alive { continue; } let away = (f.pos - cam).length_squared(); if away > r2 { f.fresh = true; self.capes[i] = None; continue; }
-            if !(f.pos.is_finite() && f.yaw.is_finite() && f.look.is_finite() && f.eye.is_finite()) { continue; }
             made.clear(); f.animate(dt.clamp(1e-4, 0.1), &ground, &mut made);
             if !f.out.iter().all(|m| m.is_finite()) || !f.face.x.is_finite() { f.reset(); made.clear(); f.animate(1e-3, &ground, &mut made); } // must not happen, but nobody disappears for good
             for s in made.chunks(6) { self.steps.push(i as f32); self.steps.extend_from_slice(s); }

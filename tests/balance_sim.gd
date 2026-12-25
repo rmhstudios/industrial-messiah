@@ -19,7 +19,7 @@ func _init() -> void:
 	for x in a: if x.is_valid_int(): crew = int(x)
 	var c: Dictionary = Data.CREWS[crew].duplicate(); for x in a: if "=" in x: c[x.get_slice("=", 0)] = float(x.get_slice("=", 1))
 	n = c.players; cm = c.cost; reserve = Data.RESERVE * c.reserve
-	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate, gear = 10.0}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
+	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate - Data.BUILDINGS.study.cost.plate, gear = 10.0 - Data.BUILDINGS.study.cost.gear}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
 	for k in Data.GIANTS: gift[k] = c.get(k, INF) * 60.0   # leviathan=26: what if it is bought at 26 h? The bot itself is short of frames for it
 	idle = c.has("idle")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
 	while ext < reserve - 1.0 and t < 60 * 150: _minute(); t += 1
@@ -173,7 +173,8 @@ func _expand() -> void:
 	for step in 6:
 		if labour < PLACE_MIN: return
 		if techs.has("harvester") and harv < int(Data.CREWS[crew].fleet) and (harv < n or techs.has("autopilot")) and st.get("raw_spice", 0.0) < cap() * 0.7:
-			var c := Data.harvester_price(harv, crew) * cm; var it := Data.HARVESTER_COST.duplicate(); it.plate += 50; it.gear += 10
+			var c := Data.harvester_price(harv, crew) * cm; var it := Data.HARVESTER_COST.duplicate(); it.plate += Data.BUILDINGS.pad.cost.plate + 10; it.gear += Data.BUILDINGS.pad.cost.gear + 2   # a pad and its belts
+			if harv == 0: for k in Data.BUILDINGS.garage.cost: it[k] += Data.BUILDINGS.garage.cost[k]
 			if c < maxf(400.0 * cm, credits * 0.5) and afford(it, c): pay(it, c); harv += 1; labour -= PLACE_MIN * 2.0; say("harvester %d" % harv); continue
 		var one := ""; for k in Data.GIANTS: if one == "" and not big.has(k) and techs.has(k) and afford(Data.GIANTS[k].cost, Data.GIANTS[k].price * cm): one = k
 		if one != "": pay(Data.GIANTS[one].cost, Data.GIANTS[one].price * cm); big[one] = t; say(one); continue

@@ -81,8 +81,8 @@ func crowd(ps: Array) -> void:
 
 ## Your sword, judged by what you see. Shows the result and returns the ids for the host.
 func cut(heavy: bool, yaw: float) -> Array:
-	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []; var techs: Array = w.st.techs
-	var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * (2.0 if techs.has("blade3") else (1.5 if techs.has("blade2") else 1.0))
+	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []
+	var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear)
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var far := d.length()
 		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
@@ -105,18 +105,43 @@ func _make(a: Array) -> Dictionary:
 		"thopter": e.node = Mats.node("thopter"); add_child(e.node); e.dust = w.fx.emitter("soft", 50, w.fx.proc(1.8, 1.4, Vector2(3, 8), Vector3(0, 0.1, 0), 88.0, Vector3(2, 0.1, 2), Vector3.ZERO, 2.4), 1.8); add_child(e.dust); e.dust.emitting = false
 		"worm":
 			e.node = Mats.node("worm_head"); add_child(e.node); e.dust = w.fx.emitter("soft", 130, w.fx.proc(4.5, 4.2, Vector2(1.5, 6), Vector3.UP, 70.0, Vector3(5, 0.4, 5), Vector3(0.7, -0.5, 0.4), 2.4), 4.5); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
+			var k: float = Data.OLD_WORM.size if e.sub == "old" else 1.0; e.pour = w.fx.emitter("soft", 110, w.fx.proc(1.7, 1.5 * k, Vector2(0.3, 2.2), Vector3.DOWN, 80.0, Vector3(3.6, 1.6, 3.6) * k, Vector3(0.3, -13.0, 0.2), 1.7, 0.9), 1.7); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
 		"wreck": _wreck(e)
-		"enemy", "guard": e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), 1.18 if e.sub == "champion" else 1.0); if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
+		"enemy", "guard": e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if e.sub == "champion" else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0))); if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
 func _bubble(c: Color) -> MeshInstance3D:
 	var m: MeshInstance3D = MeshInstance3D.new(); m.mesh = Mats.model("shield")[0].mesh.duplicate(); var s := ShaderMaterial.new(); s.shader = load("res://shaders/shield.gdshader"); s.set_shader_parameter("noise_t", Mats.tex("noise")); s.set_shader_parameter("col", c); s.set_shader_parameter("power", 0.45); m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.scale = Vector3(0.62, 1.05, 0.62); add_child(m); return m
 func _harvester(e: Dictionary) -> void:
-	e.node = Mats.node("harvester"); add_child(e.node); e.vel = 0.0; e.odo = 0.0
+	e.node = Mats.node("harvester"); add_child(e.node); e.vel = 0.0; e.odo = 0.0; _units(e)
 	e.dust = w.fx.emitter("soft", 90, w.fx.proc(3.4, 1.9, Vector2(1.5, 5), Vector3(0, 1, 0.4), 62.0, Vector3(2.6, 0.2, 1.0), Vector3(0.8, 0.15, 0.5), 2.5), 3.4); e.node.add_child(e.dust); e.dust.position = Vector3(0, 0.6, -5.2)
 	e.trail = w.fx.emitter("thin", 70, w.fx.proc(3.0, 1.6, Vector2(0.4, 1.6), Vector3.UP, 70.0, Vector3(2.9, 0.1, 3.0), Vector3(0.6, 0.1, 0.4), 2.4), 3.0); e.node.add_child(e.trail); e.trail.position = Vector3(0, 0.3, 2.5)
 	e.smoke = w.fx.emitter("smoke", 34, w.fx.proc(2.8, 0.55, Vector2(2, 4), Vector3(0, 1, 0.3), 12.0, Vector3(1.1, 0.05, 0.1), Vector3(0.9, 0.3, 0.6), 2.8, 0.7), 2.8); e.node.add_child(e.smoke); e.smoke.position = Vector3(0, 6.6, 4.4)
 	e.lamps = []
 	for x in [-1.8, 1.8]: var l := SpotLight3D.new(); l.position = Vector3(x, 3.1, -4.2); l.rotation_degrees = Vector3(-12, 0, 0); l.spot_range = 45.0; l.spot_angle = 34.0; l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 0.0; l.spot_attenuation = 1.2; l.distance_fade_enabled = true; l.distance_fade_begin = 180.0; e.node.add_child(l); e.lamps.append(l)
+## The four track units of a harvester. Each follows the ground under it, and the shader runs its plates round by the metres in the custom data.
+const UNITS := [Vector3(-2.75, 0.62, -2.35), Vector3(2.75, 0.62, -2.35), Vector3(-2.75, 0.62, 3.05), Vector3(2.75, 0.62, 3.05)]; const LAP := 9.31858   ## LAP: metres once round, see tread() in surf.gdshaderinc
+static func treads(node: Node3D) -> void:
+	var one: MeshInstance3D = node.get_node("tread"); var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_custom_data = true; m.mesh = one.mesh; m.instance_count = 4; m.custom_aabb = AABB(Vector3(-3.6, -0.8, -4.6), Vector3(7.2, 3.0, 10.0))
+	for k in 4: m.set_instance_transform(k, Transform3D(Basis.IDENTITY, UNITS[k])); m.set_instance_custom_data(k, Color(0, 0, 0, 0))
+	node.remove_child(one); one.free(); var i := MultiMeshInstance3D.new(); i.name = "tread"; i.multimesh = m; node.add_child(i)
+func _units(e: Dictionary) -> void: e.units = e.node.get_node("tread").multimesh; e.run = [0.0, 0.0]; e.sag = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+## Moves each side by so many metres and lets every unit find its ground.
+func _roll(e: Dictionary, left: float, right: float, dt: float, air: bool) -> void:
+	e.run[0] = fposmod(e.run[0] + left, LAP); e.run[1] = fposmod(e.run[1] + right, LAP); var x: Transform3D = e.node.transform; var f := -x.basis.z; var k := 1.0 - exp(-dt * 14.0); var lean := asin(clampf(f.y, -1.0, 1.0))
+	for i in 4:
+		var y := -0.26; var tip := 0.0
+		if not air: var o: Vector3 = x * (UNITS[i] - Vector3(0, 0.62, 0)); var a := ground(Vector2(o.x + f.x * 1.3, o.z + f.z * 1.3)); var b := ground(Vector2(o.x - f.x * 1.3, o.z - f.z * 1.3)); y = clampf((a + b) * 0.5 - o.y - 0.03, -0.30, 0.22); tip = clampf(atan2(a - b, 2.6) - lean, -0.22, 0.22)
+		e.sag[i] = (e.sag[i] as Vector2).lerp(Vector2(y, tip), k if dt > 0.0 else 1.0); e.units.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, e.sag[i].y), UNITS[i] + Vector3.UP * e.sag[i].x)); e.units.set_instance_custom_data(i, Color(e.run[i & 1], 0, 0, 0))
+## How far each track ran since the last frame: [left, right].
+func _run(e: Dictionary, half: float) -> Vector2:
+	var step: Vector2 = e.pos - e.get("tp", e.pos); var by: float = step.dot(Vector2(-sin(e.yaw), -cos(e.yaw))); var twist: float = angle_difference(e.get("ty", e.yaw), e.yaw) * half; e.tp = e.pos; e.ty = e.yaw; return Vector2(by - twist, by + twist) if step.length() < 4.0 else Vector2.ZERO
+## An engine: hums while someone is at the wheel, labours when it speeds up, climbs or digs. 0 to 1, slow to follow. Shakes its hull a little. -> how much it shakes
+func _engine(e: Dictionary, dt: float, on: bool) -> float:
+	var push: float = clampf((e.spd - e.get("spd0", e.spd)) / maxf(dt, 0.001) * 0.25, 0.0, 0.5); e.spd0 = e.spd; var want := (0.22 + push + clampf(e.spd / 12.0, 0.0, 0.35) + (0.45 if e.flag else 0.0)) if on else 0.0
+	e.load = lerpf(e.get("load", 0.0), minf(want, 1.0), 1.0 - exp(-dt * (3.0 if want > e.get("load", 0.0) else 1.2))); e.lit = move_toward(e.get("lit", 0.0), 1.0 if on else 0.0, dt * 2.2); return e.load
+## The drum bites, slows, frees itself: never quite even.
+func _drum(e: Dictionary, dt: float, dig: float, roll: float, heavy: float) -> void:
+	var v := dig * (0.86 + 0.10 * sin(now * 2.3 + e.id) + 0.07 * sin(now * 5.1 + e.id * 2.0)) if e.flag else roll; e.drum_v = lerpf(e.get("drum_v", 0.0), v, 1.0 - exp(-dt * (heavy if v > e.get("drum_v", 0.0) else heavy * 0.6)))
 ## Running gear of the big crawlers: the wheels a track runs round [ahead, up, radius], from the front over the top, how far out it sits and half its width.
 const TRACKS := {
 	leviathan = {loop = [[15.2, 2.0, 1.74], [-15.2, 2.0, 1.74], [-13.4, 0.18, 0.98], [13.4, 0.18, 0.98]], half = 1.7, feet = Vector2(8.6, 14.0), pitch = 0.96, dust = Vector3(0, 1.0, -23.5), smoke = Vector3(0, 19.6, 13.2), lamp = Vector3(6.6, 5.5, -21.9)},
@@ -155,9 +180,12 @@ func _giant(e: Dictionary) -> void:
 	for x in [-1.0, 1.0]: var l := SpotLight3D.new(); l.position = d.lamp * Vector3(x, 1, 1); l.rotation_degrees = Vector3(-11, 0, 0); l.spot_range = 95.0; l.spot_angle = 36.0; l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 0.0; l.spot_attenuation = 1.1; l.distance_fade_enabled = true; l.distance_fade_begin = 320.0; e.node.add_child(l); e.lamps.append(l)
 	_tracks(e)
 func _drop(e: Dictionary) -> void:
+	if e.kind == "worm" and e.state != "approach" and not e.has("gone") and worms.known(e.id): e.gone = 0.0; if e.state != "leave": e.state = "die"; e.t = 0.0
+	if e.has("gone") and e.gone == 0.0: _going.append(e); return
+	if _swallowed(e): e.node = null
 	ride.forget(e.id); worms.forget(e.id)
 	if e.get("lift"): _park(e)
-	for k in ["node", "dust", "shield", "rope"]: if e.get(k): e[k].queue_free()
+	for k in ["node", "dust", "shield", "rope", "pour"]: if e.get(k): e[k].queue_free()
 	if e.fig >= 0: w.figs.nat.release(e.fig)
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
 	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if sub == "champion" else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
@@ -169,43 +197,56 @@ func update(dt: float) -> void:
 	var own := steered(); beat.step(dt); for id in people: people[id].beat.step(dt)
 	if _cranes.is_empty(): _cranes = {airlifter = [_build("airlifter")], liftwing = [_build("liftwing"), _build("liftwing")]}   # behind the loading cover
 	now += dt; stamp_t += dt; var stamping := stamp_t > 0.12; if stamping: stamp_t = 0.0
-	worms.begin(); _waves.clear(); var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y); var rum := Vector4.ZERO; var cam: Vector3 = w.cam_pos()
+	worms.begin(); _waves.clear(); var night: float = 1.0 - smoothstep(0.0, 0.25, w.sky.sun_dir().y);
+	_night = night; _stamps = stamping; _rum = Vector4.ZERO; _late = {}
 	for e in view.values():
-		var old: Vector2 = e.get("was", e.pos); e.hold = maxf(0.0, e.get("hold", 0.0) - dt)
-		if e.id != own or aloft(e):
-			var tr: Track = e.track; tr.play(dt); e.pos = Vector2(tr.pos.x, tr.pos.z); e.yaw = tr.yaw
-			if e.kind in Data.FLIES: e.x = tr.pos.y
-			elif e.kind == "harvester": e.air = tr.pos.y; if e.air > 0.0: _steer(e, dt)
-		elif e.get("air", 0.0) > 0.0: e.air = maxf(0.0, e.air - dt * 3.0)
-		e.was = e.pos
-		e.t += dt; e.spd = lerpf(e.spd, minf((e.pos - old).length() / maxf(dt, 0.001), 40.0), 1.0 - exp(-dt * 8.0))
-		match e.kind:
-			"harvester":
-				var big: bool = Data.GIANTS.has(e.sub); if big: _up_giant(e, dt, night, stamping)
-				else: _up_harvester(e, dt, night, stamping)
-				var d: float = cam.distance_to(e.node.position); var s := (0.9 if e.flag else (0.35 if e.spd > 1.0 else 0.0)) * (1.0 - d / (180.0 if big else 60.0)); if s > rum.w: rum = Vector4(e.node.position.x, e.node.position.y, e.node.position.z, s)
-			"wreck": _up_wreck(e, dt)
-			"thopter": _up_thopter(e, dt)
-			"airlifter": _up_airlifter(e, dt, night)
-			"worm": _up_worm(e, dt, stamping)
-			_: _up_fighter(e, dt, stamping)
+		if e.id == own and e.kind in DRIVEN and not aloft(e): _late = e   # see wheel()
+		else: _one(e, dt, night, stamping)
+	_see_off(dt, stamping)
 	var rings := worms.count(); worm_mm.multimesh.visible_instance_count = rings; if rings > 0: worm_mm.multimesh.buffer = worms.buffer()
 	var wn := _waves.size(); w.tv.mat.set_shader_parameter("wave_n", wn)
 	if wn > 0: _waves.resize(4); w.tv.mat.set_shader_parameter("wave", _waves)
-	RenderingServer.global_shader_parameter_set("rumble", rum)
-	for id in people: _up_person(id, people[id], dt)
+	for id in people: if id != w.my_id: _up_person(id, people[id], dt)
 	for i in range(corpses.size() - 1, -1, -1):
 		var c: Array = corpses[i]; c[3] -= dt; w.figs.nat.put(c[0], c[1] - Vector3.UP * maxf(0.0, 1.5 - c[3]) * 0.4, c[2], c[2], Figures.DEAD, 0.0, 0.0, 0, c[4] + 1.0, 0.0); if c[3] <= 0.0: w.figs.nat.release(c[0]); corpses.remove_at(i)
 
+## What you drive is drawn after you have moved it and before the camera looks. A frame late, it would tremble in front of it at an uneven frame rate.
+const DRIVEN := ["harvester", "thopter", "airlifter"]
+var _late := {}; var _night := 0.0; var _stamps := false; var _rum := Vector4.ZERO
+func wheel(dt: float) -> void:
+	if _late and view.has(_late.id): _one(_late, dt, _night, _stamps)
+	_shove(dt)
+	RenderingServer.global_shader_parameter_set("rumble", _rum)
+func _one(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
+	var cam: Vector3 = w.cam_pos()
+	var old: Vector2 = e.get("was", e.pos); e.hold = maxf(0.0, e.get("hold", 0.0) - dt)
+	if e.id != steered() or aloft(e):
+		var tr: Track = e.track; tr.play(dt); e.pos = Vector2(tr.pos.x, tr.pos.z); e.yaw = tr.yaw
+		if e.kind in Data.FLIES: e.x = tr.pos.y
+		elif e.kind == "harvester": e.air = tr.pos.y; if e.air > 0.0 or aloft(e): _steer(e, dt)
+	elif e.get("air", 0.0) > 0.0: e.air = maxf(0.0, e.air - dt * 3.0)
+	e.was = e.pos; e.shown = e.yaw
+	e.t += dt; e.spd = lerpf(e.spd, minf((e.pos - old).length() / maxf(dt, 0.001), 40.0), 1.0 - exp(-dt * 8.0))
+	match e.kind:
+		"harvester":
+			var big: bool = Data.GIANTS.has(e.sub); if big: _up_giant(e, dt, night, stamping)
+			else: _up_harvester(e, dt, night, stamping)
+			var d: float = cam.distance_to(e.node.position); var s := (0.9 if e.flag else (0.35 if e.spd > 1.0 else 0.0)) * (1.0 - d / (180.0 if big else 60.0)); if s > _rum.w: _rum = Vector4(e.node.position.x, e.node.position.y, e.node.position.z, s)
+		"wreck": _up_wreck(e, dt)
+		"thopter": _up_thopter(e, dt)
+		"airlifter": _up_airlifter(e, dt, night)
+		"worm": _up_worm(e, dt, stamping)
+		_: _up_fighter(e, dt, stamping)
 func _up_harvester(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
-	var lift := high(e)
-	var g := ground(e.pos); var up := Vector3.UP * (lift + sin(now * 23.0) * 0.012 * (1.0 if e.flag else 0.3))
-	if lift < 0.5: var on: Transform3D = ride.sit(e.id, e.pos, e.yaw, Vector2(3.0, 4.2), dt); e.node.transform = on.translated(up)
+	var lift := high(e); var work: bool = e.driver or e.auto; var shake := _engine(e, dt, work and lift < 0.5)
+	var g := ground(e.pos); var rock := w.terrain.is_rock(e.pos.x, e.pos.y) as bool; var d := 0.010 * shake; var hum := Vector3(sin(now * 13.1 + e.id) * d, (sin(now * 17.0 + e.id * 3.0) + 0.6 * sin(now * 11.3)) * d, 0.0)
+	if lift < 0.5: var on: Transform3D = ride.sit(e.id, e.pos, e.yaw, Vector2(3.0, 4.2), dt); e.node.transform = Transform3D(on.basis * Basis.from_euler(Vector3(sin(now * 9.7 + e.id) * d * 0.22, 0, sin(now * 14.3 + e.id) * d * 0.4)), on.origin + hum + Vector3.UP * lift)
 	else: ride.forget(e.id); _hang(e, dt, lift, Vector2(3.0, 4.2), 1.0)
+	var run := _run(e, 2.75) if lift < 0.5 else Vector2.ZERO; if w.cam_pos().distance_squared_to(e.node.position) < 90000.0: _roll(e, run.x, run.y, dt, lift >= 0.5)
 	e.wait = _count(e.get("wait", 0.0), maxf(0.0, e.x - 0.86), dt / 22.0); _crane(e, dt, e.wait * 22.0, night)   # it needs three seconds to get there and hook on, see high
-	var drum: Node3D = e.node.get_node("drum"); e.drum_v = lerpf(e.get("drum_v", 0.0), 7.0 if e.flag else (1.2 if e.spd > 1.0 else 0.0), dt * 2.0); drum.rotate_x(-e.drum_v * dt)
-	var work: bool = e.driver or e.auto; e.dust.emitting = e.flag; e.trail.emitting = e.spd > 1.2 and lift < 0.5 and not w.terrain.is_rock(e.pos.x, e.pos.y); e.smoke.emitting = work
-	for l in e.lamps: l.light_energy = (7.0 * night + 0.0) if work else 0.0
+	_drum(e, dt, 7.0, minf(e.spd * 0.5, 1.6) if lift < 0.5 else 0.0, 2.0); e.node.get_node("drum").rotate_x(-e.drum_v * dt); e.dust.emitting = e.drum_v > 2.0 and lift < 0.5; e.dust.amount_ratio = clampf(e.drum_v / 4.5, 0.2, 1.0)
+	e.trail.emitting = e.spd > 0.8 and lift < 0.5 and not rock; e.trail.amount_ratio = clampf(e.spd / 7.0, 0.15, 1.0); e.smoke.emitting = e.load > 0.05; e.smoke.amount_ratio = clampf(e.load, 0.1, 1.0)
+	for l in e.lamps: l.light_energy = 7.0 * night * e.lit
 	e.odo += e.spd * dt
 	if e.odo > 0.55 and lift < 0.5:
 		e.odo = 0.0; var f := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); var r := Vector3(cos(e.yaw), 0, -sin(e.yaw)); var at := Vector3(e.pos.x, g, e.pos.y)
@@ -222,13 +263,14 @@ func _column() -> ParticleProcessMaterial:
 const LOST := {hull = "husk", house = "husk", copper = "rust", glow = "dark", glass = "dark"}   ## what years in the sand did to a harvester: no light, bare plates
 ## A lost harvester lies tilted in the sand and smokes. On the cable it stands up and is dragged.
 func _wreck(e: Dictionary) -> void:
-	e.node = Mats.node("harvester"); add_child(e.node); e.up = 0.0; e.odo = 0.0; for m in e.node.get_children(): for i in m.mesh.get_surface_count(): var n: String = LOST.get(Mats.kind(m.mesh.surface_get_material(i)), ""); if n: m.set_surface_override_material(i, Mats.slot(n))
+	e.node = Mats.node("harvester"); add_child(e.node); e.up = 0.0; e.odo = 0.0; _units(e); e.units.mesh = e.units.mesh.duplicate(); for i in e.units.mesh.get_surface_count(): if Mats.kind(e.units.mesh.surface_get_material(i)).begins_with("hull"): e.units.mesh.surface_set_material(i, Mats.slot("husk", 10))
+	for m in e.node.get_children(): if m is MeshInstance3D: for i in m.mesh.get_surface_count(): var n: String = LOST.get(Mats.kind(m.mesh.surface_get_material(i)), ""); if n: m.set_surface_override_material(i, Mats.slot(n))
 	e.dust = w.fx.emitter("smoke", 170, _column(), 16.0); e.dust.preprocess = 16.0; e.dust.visibility_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 120, 120)); add_child(e.dust)
 	e.rope = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.07; c.bottom_radius = 0.07; c.height = 1.0; c.radial_segments = 5; c.rings = 1; e.rope.mesh = c; e.rope.material_override = Mats.slot("rubber"); e.rope.visible = false; add_child(e.rope)
 func _up_wreck(e: Dictionary, dt: float) -> void:
 	var by: Dictionary = view.get(int(e.hopper), {}); var on := not by.is_empty(); if on: var q := Sim.trail(e.pos, e.yaw, by.pos, dt); e.pos = q[0]; e.yaw = q[1]
 	e.up = move_toward(e.up, 1.0 if on else 0.0, dt * 0.6); var k: float = smoothstep(0.0, 1.0, e.up); var at: Vector3 = w.terrain.at(e.pos)
-	var sat: Transform3D = ride.sit(e.id, e.pos, e.yaw, Vector2(3.0, 4.2), dt); e.node.transform = Transform3D(sat.basis * Basis.from_euler(Vector3(0.16, 0.0, 0.24) * (1.0 - k)), sat.origin + Vector3.DOWN * lerpf(1.5, 0.35, k)); e.dust.position = at + Vector3.UP * lerpf(3.2, 5.0, k); e.dust.emitting = true
+	var sat: Transform3D = ride.sit(e.id, e.pos, e.yaw, Vector2(3.0, 4.2), dt); e.node.transform = Transform3D(sat.basis * Basis.from_euler(Vector3(0.16, 0.0, 0.24) * (1.0 - k)), sat.origin + Vector3.DOWN * lerpf(1.5, 0.35, k)); _roll(e, 0.0, 0.0, dt, false); e.dust.position = at + Vector3.UP * lerpf(3.2, 5.0, k); e.dust.emitting = true   # its tracks are seized
 	e.rope.visible = on; if not on: return
 	var a: Vector3 = by.node.position + by.node.basis.orthonormalized() * Vector3(0, 1.4, 5.2); var b: Vector3 = e.node.position + e.node.basis.orthonormalized() * Vector3(0, 1.4, -4.6); var d := b - a; if d.length() < 0.3: return
 	var y := d.normalized(); var x := y.cross(Vector3.UP).normalized(); e.rope.transform = Transform3D(Basis(x, d, x.cross(y)), (a + b) * 0.5)
@@ -240,18 +282,18 @@ func _up_giant(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 	var up := high(e); var g := ground(e.pos); var air := up > 0.4; var work: bool = (e.driver or e.auto) and not air; var node: Node3D = e.node; var at := Vector3(e.pos.x, g, e.pos.y); var tr: Dictionary = TRACKS[e.sub]; var long: float = tr.loop[0][0]
 	var crane_ := carrier(e); var flown: bool = not crane_.is_empty() and crane_.dock >= 1.0
 	if flown: ride.forget(e.id)   # hangs where the airlifter holds it, see _up_airlifter
-	elif not air: node.transform = ride.sit(e.id, e.pos, e.yaw, tr.feet, dt).translated(Vector3.UP * (up + sin(now * 17.0) * (0.014 if e.flag else 0.004)))
+	elif not air: node.transform = ride.sit(e.id, e.pos, e.yaw, tr.feet, dt).translated(Vector3.UP * (up + (sin(now * 11.0 + e.id) + 0.6 * sin(now * 7.3)) * 0.011 * e.get("load", 0.0)))
 	else: ride.forget(e.id); _hang(e, dt, up, tr.feet, 0.6)
 	var f := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); var r := Vector3(cos(e.yaw), 0, -sin(e.yaw)); var k := 1.0 - exp(-dt * 9.0)
 	for q in e.bogies:
 		var b: Node3D = q[0]; var rest: Vector3 = q[1]; var o: Vector3 = node.transform * rest; var y := -0.9; var tip := 0.0
 		if not air: var u := ground(Vector2(o.x + f.x * long, o.z + f.z * long)); var v := ground(Vector2(o.x - f.x * long, o.z - f.z * long)); y = clampf((u + v + 2.0 * ground(Vector2(o.x, o.z))) * 0.25 - o.y - 0.3, -1.6, 1.2); tip = clampf(atan2(u - v, long * 2.0) - node.basis.get_euler().x, -0.2, 0.2)
 		b.position.y = lerpf(b.position.y, rest.y + y, k); b.rotation.x = lerp_angle(b.rotation.x, tip, k)
-	var step: Vector2 = e.pos - e.get("tp", e.pos); var ahead: float = step.dot(Vector2(f.x, f.z)); var twist: float = angle_difference(e.get("ty", e.yaw), e.yaw) * tr.feet.x; e.tp = e.pos; e.ty = e.yaw
-	if not air and step.length() < 4.0 and w.cam_pos().distance_to(at) < 260.0: for i in 2: var by: float = ahead + twist * (1.0 if i else -1.0); if absf(by) > 0.0005: _plates(e, i, by)   # the plates that touch the sand stand still on it
-	e.drum_v = lerpf(e.get("drum_v", 0.0), 3.4 if e.flag else (0.6 if e.spd > 0.5 and not air else 0.0), dt * 1.2); node.get_node("drum").rotate_x(-e.drum_v * dt); if node.has_node("drum2"): node.get_node("drum2").rotate_x(e.drum_v * 1.6 * dt)
-	e.dust.emitting = e.flag; e.trail.emitting = e.spd > 0.6 and not air and not w.terrain.is_rock(e.pos.x, e.pos.y); e.smoke.emitting = (work or e.hopper > 1.0 and not air) if e.sub == "leviathan" else e.flag
-	for l in e.lamps: l.light_energy = 16.0 * night if work or air else 0.0
+	var run := _run(e, tr.feet.x)
+	if not air and w.cam_pos().distance_to(at) < 260.0: for i in 2: var by := run[i]; if absf(by) > 0.0005: _plates(e, i, by)   # the plates that touch the sand stand still on it
+	_engine(e, dt, work); _drum(e, dt, 3.4, minf(e.spd * 0.25, 0.8) if not air else 0.0, 1.1); node.get_node("drum").rotate_x(-e.drum_v * dt); if node.has_node("drum2"): node.get_node("drum2").rotate_x(e.drum_v * 1.6 * dt)
+	e.dust.emitting = e.drum_v > 1.0 and not air; e.dust.amount_ratio = clampf(e.drum_v / 3.0, 0.1, 1.0); e.trail.emitting = e.spd > 0.4 and not air and not w.terrain.is_rock(e.pos.x, e.pos.y); e.trail.amount_ratio = clampf(e.spd / 5.0, 0.15, 1.0); e.smoke.amount_ratio = clampf(maxf(e.load, 0.35 if e.sub == "leviathan" else e.drum_v / 3.0), 0.1, 1.0); e.smoke.emitting = (work or e.hopper > 1.0 and not air) if e.sub == "leviathan" else e.drum_v > 1.0 and not air
+	e.lit = move_toward(e.lit, 1.0 if work or air else 0.0, dt * 1.5); for l in e.lamps: l.light_energy = 16.0 * night * e.lit
 	var left: float = maxf(0.0, e.x - 1.0) if e.x <= 2.5 else 0.0; e.wait = _count(e.wait, left, dt / Data.AIRLIFTER.wait); _crane(e, dt, e.wait * Data.AIRLIFTER.wait, night); e.odo += e.spd * dt; var d: float = w.cam_pos().distance_to(at)
 	if e.odo < tr.pitch or air: return   # one print per plate
 	e.odo = 0.0; w.tv.scuff(at + f * 12.0, 9.0, 0.09); w.tv.scuff(at - f * 12.0, 9.0, 0.09)
@@ -263,7 +305,7 @@ static func _count(shown: float, told: float, by: float) -> float:
 	shown -= by; return maxf(0.0005, shown + (told - shown) * minf(1.0, by * 20.0))
 ## Turns like something heavy, however the course jumps: a spring that never swings past.
 func _steer(e: Dictionary, dt: float) -> void:
-	if e.get("steer_t", -1.0) < now - 0.3: e.head_ = e.yaw; e.turn_ = 0.0
+	if e.get("steer_t", -1.0) < now - 0.3: e.head_ = e.get("shown", e.yaw); e.turn_ = 0.0   # what was on screen, not what the server rounded it to: 29 m out in the cab a sixth of a degree is 8 cm
 	e.steer_t = now; var h := dt; while h > 0.0: var d := minf(h, 0.01); h -= d; e.turn_ += (angle_difference(e.head_, e.yaw) * 4.0 - e.turn_ * 4.0) * d; e.head_ = wrapf(e.head_ + e.turn_ * d, -PI, PI)
 	e.yaw = e.head_
 ## A crawler in the air: leans back as it is pulled along, into its turns, and takes on the lie of the land before it touches it.
@@ -313,7 +355,7 @@ func _build(kind: String) -> Lifter: var l := Lifter.make(kind, w); add_child(l)
 func _park(e: Dictionary) -> void: e.lift.rest(); _cranes[e.lift.kind].append(e.lift); e.lift = null
 
 func _up_thopter(e: Dictionary, dt: float) -> void:
-	var g := ground(e.pos); var y := maxf(g + 0.05, e.x if e.driver else g + 0.05); var was: float = e.get("yy", y); e.yy = lerpf(was, y, 1.0 - exp(-dt * 9.0)); e.node.position = Vector3(e.pos.x, e.yy, e.pos.y); var up: bool = e.driver != 0; var high: float = e.yy - g; var mine: bool = e.id == w.player.vehicle
+	var g: float = w.fac.floor_at(e.pos, ground(e.pos)); var up: bool = e.driver != 0 or e.state == "land"; var y := maxf(g + 0.05, e.x if up else g + 0.05); var was: float = e.get("yy", y); e.yy = lerpf(was, y, 1.0 - exp(-dt * 9.0)); e.node.position = Vector3(e.pos.x, e.yy, e.pos.y); var high: float = e.yy - g; var mine: bool = e.id == w.player.vehicle
 	e.power = move_toward(e.get("power", 0.0), 1.0 if up else 0.0, dt * 0.7); var v: float = e.spd / 45.0; var bank: float = e.get("bank", 0.0) if mine else clampf(angle_difference(e.get("ly", e.yaw), e.yaw) / maxf(dt, 0.001) * 0.10 * e.spd, -0.8, 0.8); e.roll = lerpf(e.get("roll", 0.0), bank, 1.0 - exp(-dt * 3.5)); e.ly = e.yaw; e.dip = lerpf(e.get("dip", 0.0), e.get("nose", 0.0) if mine else 0.0, 1.0 - exp(-dt * 3.0))
 	e.climb = lerpf(e.get("climb", 0.0), clampf((e.yy - was) / maxf(dt, 0.001), -40.0, 40.0), 1.0 - exp(-dt * 5.0))
 	e.fold = lerpf(e.get("fold", 0.0), smoothstep(7.0, 17.0, -e.climb) * smoothstep(3.0, 9.0, high), 1.0 - exp(-dt * 5.0))   # blades fold back in a dive and open again before the ground
@@ -322,23 +364,91 @@ func _up_thopter(e: Dictionary, dt: float) -> void:
 	Flyer.pose(e.node, e.power, e.beat, e.fold, e.gear)
 	e.dust.emitting = up and high < 14.0 and e.power > 0.5 and not w.terrain.is_rock(e.pos.x, e.pos.y); e.dust.position = Vector3(e.pos.x, g + 0.2, e.pos.y)
 
+const SLAM := 4.25   ## seconds into the leap when the head comes down, the same as in worm.rs
 func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
-	var big: float = Data.OLD_WORM.size if e.sub == "old" else 1.0; var p := Vector3(e.pos.x, ground(e.pos), e.pos.y); e.node.transform = worms.step(e.id, e.state, e.t, e.pos, e.yaw, big, now, dt); e.head = e.node.position; _jaws(e, dt)
+	var big: float = Data.OLD_WORM.size if e.sub == "old" else 1.0; var p := Vector3(e.pos.x, ground(e.pos), e.pos.y); e.node.transform = worms.step(e.id, e.state, e.t, e.pos, e.yaw, big, dt); var head: Vector3 = e.node.position; e.head = head; _jaws(e, dt)
+	var t0: float = e.get("last_t", 0.0) if e.get("last_state", "") == e.state else 0.0; e.last_t = e.t; e.last_state = e.state; var leap: bool = e.state == "emerge"; var on := Vector3(head.x, ground(Vector2(head.x, head.z)), head.z); var hear: float = 1.0 - clampf(w.cam_pos().distance_to(p) / (220.0 * big), 0.0, 1.0)
+	if e.state != "emerge": e.prey = {}
+	e.perch = minf(1.0, e.get("perch", 1.0) + dt / 1.5)
+	if e.has("hand"):   # whoever climbs keeps up with the worm, but never flies: beside rock it coils on the spot and its flank swings round
+		var goal := _hold(e); var far: float = goal.distance_to(e.hand); e.hand = e.hand.move_toward(goal, (Data.WORM_RIDE + 14.0) * dt); if e.perch >= 1.0 and far < 0.05: e.erase("hand")
+	if leap and t0 < 0.42 and e.t >= 0.42 and e.t < 0.9: w.fx.burst("worm", on); if big > 1.0: w.fx.burst("worm", on + Vector3(9, 0, 4))
+	if leap and t0 < 0.42 and e.t >= 0.42 and e.t < 0.9: w.shake(0.75 * hear); w.tv.stamp(on, 0.0, 9.0 * big, 9.0 * big, 0.6, 0.4)
+	if leap and t0 < 1.08 and e.t >= 1.08 and e.t < 1.5: w.shake(0.45 * hear); Sfx.play("clang", head, 0.8)   # the beak claps shut
+	if leap and t0 < SLAM and e.t >= SLAM:   # forty tons of neck come down
+		var back := Vector3(sin(e.yaw), 0, cos(e.yaw)); w.shake(0.95 * hear); Sfx.play("land", on, 1.3); Sfx.play("explode", on, 0.5); w.fx.burst("worm", on + back * 7.0 * big); w.fx.burst("blast", on + back.cross(Vector3.UP) * 5.0 * big); w.fx.burst("blast", on - back.cross(Vector3.UP) * 5.0 * big)
+		w.tv.scuff(on, 20.0 * big, 0.8); w.tv.ripple(on, 17.0, 3.4, 0.16)
 	if stamping and e.state != "approach":
 		for q: Vector4 in worms.rubs(e.id):
-			var on := Vector3(q.x, q.y, q.z); w.tv.scuff(on, 7.0, 0.20); if w.cam_pos().distance_to(on) < 80.0: w.tv.stamp(on, q.w, WR * 0.8 * big, 3.0, 0.45, 0.25)
-	var under: bool = e.state == "approach"; e.dust.position = p + Vector3.UP * 0.5; e.dust.emitting = e.state in ["approach", "circle", "ride", "leave"]; e.wave = move_toward(e.get("wave", 0.0), 1.0 if under else 0.0, dt * (0.7 if under else 1.6)); if e.wave > 0.0 and _waves.size() < 4: _waves.append(Vector4(p.x, p.z, e.yaw, e.wave))
+			var at := Vector3(q.x, q.y, q.z); w.tv.scuff(at, 7.0, 0.20); if w.cam_pos().distance_to(at) < 80.0: w.tv.stamp(at, q.w, WR * 0.8 * big, 3.0, 0.45, 0.25)
+	var under: bool = e.state == "approach"; var hole := worms.hole(e.id); var rises: bool = leap and e.t < 0.5   # sand boils where the body goes through it, and streams off whatever has just come up
+	e.dust.position = Vector3(hole.x, hole.y + 0.5, hole.z) if hole.w >= 0.0 and e.state != "approach" else on + Vector3.UP * 0.5; e.dust.emitting = under or e.state in ["circle", "ride"] or hole.w >= 0.0 or rises
+	e.pour.position = head - e.node.basis.z.normalized() * 1.0 * big; e.pour.emitting = leap and head.y > on.y + 1.0 and e.t < 3.6 or e.state == "circle" and e.t < 2.5
+	var swell := 1.0 if under else (1.3 if rises else (0.45 if e.state == "leave" and head.y < on.y - WR * big else 0.0)); e.wave = move_toward(e.get("wave", 0.0), swell, dt * (0.7 if under else (1.2 if swell > 0.0 else 1.9))); if e.wave > 0.0 and _waves.size() < 4: _waves.append(Vector4(head.x, head.z, e.yaw, e.wave))
 	if stamping and under: w.tv.scuff(p, 9.0, 0.35)
-	var d: float = w.cam_pos().distance_to(p); if e.state != "leave" and d < 160.0: w.rumble((1.0 - d / 160.0) * (0.25 if e.id == w.player.worm else {emerge = 0.95, approach = 0.5}.get(e.state, 0.35)))
+	e.trek = e.get("trek", 0.0) + e.spd * dt; var push := pow(0.5 + 0.5 * sin(e.trek * TAU / (18.0 * big)), 3.0)   # you feel each contraction, not one long buzz
+	if hear > 0.0 and e.state not in ["leave", "die"]: w.rumble(hear * (0.10 + 0.14 * push if e.id == w.player.worm else (0.18 + 0.34 * push if under else (0.30 + 0.35 * smoothstep(0.0, 0.42, e.t) * (1.0 - smoothstep(0.42, 1.4, e.t)) if leap else 0.14 + 0.24 * push))))
 
-## The beak: wide open as it bursts out, shut when it comes down, breathing while it travels.
+## The beak: gapes as it breaks through, claps shut on the bite, opens once more at the top and is closed when it comes down.
 func _jaws(e: Dictionary, dt: float) -> void:
-	var t: float = e.t; var o := 0.06 + 0.05 * sin(now * 1.3 + e.id)
+	var t: float = e.t; var o := 0.09 + 0.05 * sin(now * 1.3 + e.id); var fast := 6.0
 	match e.state:
-		"emerge": o = 1.05 * smoothstep(0.15, 0.8, t) * (1.0 - smoothstep(2.9, 3.4, t))
-		"circle": o = 0.22 + 0.16 * sin(now * 1.7 + e.id)
-	e.jaw = lerpf(e.get("jaw", o), o, 1.0 - exp(-dt * 7.0))
-	for i in 4: var a := (i + 0.5) * PI * 0.5; e.node.get_node("jaw%d" % i).basis = Basis(Vector3.FORWARD.cross(Vector3(cos(a), sin(a), 0.0)), e.jaw + 0.03 * sin(now * 2.1 + i * 1.9))
+		"approach": o = 0.0
+		"emerge": o = 1.05 * smoothstep(0.18, 0.55, t) * (1.0 - smoothstep(0.98, 1.09, t)) + 0.62 * smoothstep(1.9, 2.8, t) * (1.0 - smoothstep(3.5, 4.0, t)); fast = 30.0 if t < 1.5 else 8.0; if t > 1.09: o += 0.08 * exp((1.09 - t) * 5.0) * absf(sin((t - 1.09) * 17.0)) + 0.03 * sin(t * 19.0) * smoothstep(2.3, 2.8, t) * (1.0 - smoothstep(3.3, 3.8, t))
+		"circle": o = 0.14 + 0.07 * sin(now * 1.1 + e.id) + 0.55 * pow(maxf(0.0, sin(now * 0.37 + e.id)), 14.0)
+		"leave": o = 0.02
+		"die": o = 0.12 + 0.55 * smoothstep(0.8, 2.6, t); fast = 3.0
+	var L: Array = e.get("jaws", [o, o, o, o]); e.jaws = L; e.jaw = o
+	for i in 4: L[i] = lerpf(L[i], o, 1.0 - exp(-dt * fast * (1.0 + 0.16 * sin(i * 2.4 + 0.7)))); var a := (i + 0.5) * PI * 0.5; e.node.get_node("jaw%d" % i).basis = Basis(Vector3.FORWARD.cross(Vector3(cos(a), sin(a), 0.0)), L[i] + 0.025 * sin(now * 1.7 + i * 1.9) * float(e.state in ["circle", "ride"]))
+
+## Worms the simulation is done with: they crawl on until the tail is under, or sink where they died.
+var _going: Array = []
+func _see_off(dt: float, stamping: bool) -> void:
+	for i in range(_going.size() - 1, -1, -1):
+		var e: Dictionary = _going[i]; e.t += dt; e.gone += dt; if e.state == "leave": e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 12.0 * dt
+		_up_worm(e, dt, stamping); if e.gone > 30.0 or e.gone > 0.5 and worms.under(e.id): _going.remove_at(i); _drop(e)
+
+## What worms do to harvesters: the ground lifts them, the body shoves them aside, and one that will not survive goes down whole.
+var _meals: Array = []   ## [node, worm, seconds, giant]
+func _doomed(e: Dictionary, by: Dictionary) -> bool:
+	if e.sub != "" or by.state != "emerge" or by.t > 1.7: return false
+	var L: Dictionary = by.get("prey", {}); by.prey = L; if not L.has(e.id) and by.t < 0.25: return false
+	if not L.has(e.id): L[e.id] = (by.sub == "old" or e.hp < 0.636) and e.pos.distance_to(by.pos) < (Data.OLD_WORM.bite if by.sub == "old" else 12.0)   # settled as it comes up: the bite itself changes the numbers. It takes 380 of 600
+	return L[e.id]
+func _shove(dt: float) -> void:
+	var L := []; for e in view.values(): if e.kind == "worm": L.append(e)
+	for e in view.values():
+		if e.kind != "harvester" or aloft(e): continue
+		var by := {}; for o in L: if o.pos.distance_to(e.pos) < 150.0: by = o
+		var off: Vector2 = e.get("off", Vector2.ZERO); if by.is_empty() and off.length_squared() < 0.0001: continue
+		var giant: bool = Data.GIANTS.has(e.sub); var at: Vector3 = e.node.position; var want := Vector2.ZERO
+		if by and _doomed(e, by):   # tipped up by the rising beak, nose down into the throat
+			var k := smoothstep(0.40, 0.95, by.t); var q: Transform3D = by.node.transform.orthonormalized(); var into := Transform3D(Basis(q.basis.x, -q.basis.y, -q.basis.z), q * Vector3(0, 0, 2.0)); var from: Transform3D = e.node.transform; from.origin.y += _mound(by, e.pos)
+			e.node.transform = Transform3D(from.basis.orthonormalized().slerp(into.basis, k), Vector3(lerpf(from.origin.x, into.origin.x, k), maxf(lerpf(from.origin.y, into.origin.y, k), from.origin.y), lerpf(from.origin.z, into.origin.z, k))); continue
+		if by and not giant: want = worms.aside(at, 3.2)
+		if by and giant and by.state == "emerge" and by.t > 0.42 and by.t < 6.0 and by.pos.distance_to(e.pos) < 34.0: var s: float = by.t - 0.42; var away: Vector2 = e.pos - by.pos; away = away.normalized() if away.length() > 0.5 else Vector2(1, 0); e.node.basis = Basis(Vector3(away.y, 0, -away.x), 0.10 * exp(-s * 1.1) * sin(s * 5.2)) * e.node.basis
+		off = off.lerp(want, 1.0 - exp(-dt * (7.0 if want.length() > off.length() else 1.3))); e.off = off; var up := _mound(by, e.pos + off) if by and not giant else 0.0
+		if not giant: var there := e.pos + off as Vector2; e.node.position += Vector3(off.x, ground(there) - ground(e.pos) + up + off.length() * 0.10, off.y); if off.length() > 0.05: e.node.basis = Basis(Vector3(off.y, 0, -off.x).normalized(), minf(off.length() * 0.035, 0.32)) * e.node.basis
+	for i in range(_meals.size() - 1, -1, -1):
+		var m: Array = _meals[i]; m[2] += dt; var t: float = m[2]; var n: Node3D = m[0]
+		if m[3]: n.position.y -= dt * (1.0 + t * 2.6); n.rotate_object_local(Vector3.RIGHT, dt * 0.09 * minf(t, 2.0)); n.rotate_object_local(Vector3.BACK, dt * 0.05)
+		elif is_instance_valid(m[1].node): var q: Transform3D = m[1].node.transform.orthonormalized(); n.transform = Transform3D(Basis(q.basis.x, -q.basis.y, -q.basis.z), q * Vector3(0, 0, 2.0 + 9.0 * t * t * 1.6)); n.scale = Vector3.ONE * lerpf(1.0, 0.72, smoothstep(0.0, 0.5, t))
+		if t > (6.0 if m[3] else 0.8) or not is_instance_valid(m[1].node) and not m[3]: n.queue_free(); _meals.remove_at(i)
+## The same under something as big as a harvester: it lies on the whole patch, not on the crest, and sinks in a little.
+func _mound(e: Dictionary, p: Vector2) -> float: return 0.2 * (_heave(e, p + Vector2(4.5, 0)) + _heave(e, p - Vector2(4.5, 0)) + _heave(e, p + Vector2(0, 4.5)) + _heave(e, p - Vector2(0, 4.5)))
+## How far the ground is lifted there by a worm under it. The same shape as in sand.gdshader.
+func _heave(e: Dictionary, p: Vector2) -> float:
+	var h: float = e.get("wave", 0.0); if h <= 0.0 or w.terrain.is_rock(p.x, p.y): return 0.0
+	var d := p - Vector2(e.head.x, e.head.z); var f := Vector2(-sin(e.yaw), -cos(e.yaw)); var s := -d.dot(f); var u := d.dot(Vector2(f.y, -f.x)); var b := 7.5 + clampf(s, 0.0, 60.0) * 0.07; return 6.5 * h * (exp(-s * s / 60.0) if s < 0.0 else exp(-s / 38.0) * (0.86 + 0.14 * cos(s * 0.42))) * exp(-u * u / (b * b))
+## A harvester that is gone while a worm has it in its beak goes on down the throat. True if somebody took the node.
+func _swallowed(e: Dictionary) -> bool:
+	if e.kind != "harvester" or aloft(e): return false
+	for o in view.values():
+		if o.kind != "worm" or o.state != "emerge" or o.t > 3.0 or o.t < 0.8 or o.pos.distance_to(e.pos) > 40.0: continue
+		if e.sub == "": worms.gulp(o.id)
+		for c in e.node.find_children("*", "GPUParticles3D", true, false): c.emitting = false
+		_meals.append([e.node, o, 0.0, e.sub != ""]); return true
+	return false
 
 func _up_fighter(e: Dictionary, dt: float, _s: bool) -> void:
 	var g := ground(e.pos); e.flash = maxf(0.0, e.flash - dt * 5.0); var an := 0; var gun: bool = e.sub == "gunner"
@@ -357,6 +467,8 @@ func footfalls() -> void:
 	var a: PackedFloat32Array = w.figs.nat.landed(); var cam: Vector3 = w.cam_pos()
 	for i in range(0, a.size(), 7): var p := Vector3(a[i + 1], a[i + 2], a[i + 3]); if p.distance_squared_to(cam) < 4900.0: w.foot(p, a[i + 4], a[i + 5], a[i + 6] > 0.5)
 
+## Yourself, after you have moved this frame: a step late, the body would tremble against the camera at an uneven frame rate.
+func own(dt: float) -> void: if people.has(w.my_id): _up_person(w.my_id, people[w.my_id], dt)
 func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	var me: bool = id == w.my_id; var pl = w.player
 	if me and not pl.puppet: p.vehicle = pl.vehicle; p.worm = pl.worm; p.dead = pl.dead
@@ -364,11 +476,19 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	else:
 		var o: Vector3 = p.pos; p.track.play(dt); p.pos = p.track.pos; p.yaw = p.track.yaw; p.spd = lerpf(p.spd, minf(Vector2(p.pos.x - o.x, p.pos.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
 	var at: Vector3 = p.pos; var an: int = p.anim & 31; var wp: int = p.anim >> 5; var hide: bool = p.vehicle != 0
-	if p.worm and view.has(p.worm): var e: Dictionary = view[p.worm]; at = seat(e); p.yaw = e.yaw; an = Figures.RIDE; p.spd = 0.0
+	if p.worm and p.get("sat", 0) != p.worm and not me and view.has(p.worm): mount(view[p.worm], p.get("at", p.pos))
+	p.sat = p.worm
+	if p.worm and view.has(p.worm): var e: Dictionary = view[p.worm]; at = seat(e); p.yaw = e.yaw; an = Figures.RIDE; wp = 0; p.spd = 0.0
 	if p.dead: an = Figures.DEAD
+	elif me and an == Figures.WIND and pl.inside(): an = Figures.IDLE   # through your own eyes the blade stays in the picture until it is swung
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.0, 0.0)
 	if me: w.figs.nat.eyes(p.fig, pl.inside() and pl._in > 0.5, pl.yaw, pl.pitch)
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))
 	if p.shield: p.shield.visible = p.sh and not hide and not (me and pl._in > 0.5); p.shield.position = at + Vector3.UP
 	p.at = at
-func seat(e: Dictionary) -> Vector3: return worms.seat(e.id) if worms.known(e.id) else w.terrain.at(e.pos) + Vector3.UP * WR
+func seat(e: Dictionary) -> Vector3: return e.hand if e.has("hand") else _hold(e)
+func _hold(e: Dictionary) -> Vector3:
+	var at: Vector3 = worms.seat(e.id) if worms.known(e.id) else w.terrain.at(e.pos) + Vector3.UP * WR; var k: float = e.get("perch", 1.0); if k >= 1.0: return at
+	var up := worms.climb(e.id, e.grip, k); up.y = maxf(up.y, w.terrain.height(up.x, up.z)); return up   # on hooks up the flank, always on the hide
+## Somebody climbs on from where they stand.
+func mount(e: Dictionary, from: Vector3) -> void: e.grip = from; e.perch = 0.0 if from.distance_to(w.terrain.at(e.pos)) < 60.0 else 1.0; worms.grab(e.id, from); if e.perch < 1.0: e.hand = from

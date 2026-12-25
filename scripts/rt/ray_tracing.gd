@@ -41,7 +41,8 @@ func _frame() -> void:
 func _node(out: Array, model: String, n: Node3D) -> void:
 	if model in Lifter.KIT: for k: Node3D in n.get_children(): out.append([model + "/" + String(k.get_meta("part", k.name)), k.global_transform]) # arms and fans are copies
 	if model in Lifter.KIT: return
-	for p in Mats.model(model): var k: Node3D = n.get_node_or_null(NodePath(p.name)); if k: out.append([model + "/" + p.name, k.global_transform])
+	if model == "harvester": for u in EntView.UNITS: out.append(["harvester/tread", n.global_transform * Transform3D(Basis.IDENTITY, u)])   # drawn four times
+	for p in Mats.model(model): var k: Node3D = null if p.name == "tread" else n.get_node_or_null(NodePath(p.name)); if k: out.append([model + "/" + p.name, k.global_transform])
 ## Scenery goes over in cells of 64 m, the same ones BuildView draws. Only cells that changed are sent again.
 func _statics(c: Vector3) -> Array:
 	var out := {}; var near: Array = [[-1.0, "terrain"]]; var c2 := Vector2(c.x, c.z)

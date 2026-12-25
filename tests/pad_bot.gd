@@ -6,7 +6,7 @@ const AXES := {lx = JOY_AXIS_LEFT_X, ly = JOY_AXIS_LEFT_Y, rx = JOY_AXIS_RIGHT_X
 var good := true; var device := 0
 func run() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # goes on while the world stands still
-	await title(); await land(); await body(); await fight(); await building(); await windows(); await vehicles(); await trouble()
+	looks(); await title(); await land(); await body(); await fight(); await building(); await windows(); await stations(); await vehicles(); await trouble()
 	print("BOT pad %s" % ("OK" if good else "FAILED"))
 	await wait(0.2); get_tree().quit(0 if good else 1)
 func note(s: String) -> void: print("  %6.1f s  %s" % [t, s])
@@ -102,7 +102,7 @@ func windows() -> void:
 	for i in 6: await press("rt"); await wait(0.6); seen.append(hud.tab); if Pad.at == null or not Pad.root().is_ancestor_of(Pad.at): check("highlight in " + hud.tab, false)
 	check("RT walks through %s" % ", ".join(seen), seen == ["stores", "deeds", "build", "research", "market", "map"]); await press("b"); check("B closes", hud.win == null and w.player.control)
 	for q in [["up", "research"], ["right", "market"], ["down", "stores"], ["left", "deeds"]]: await chord(q[0]); await wait(0.3); check("View and %s: %s" % q, hud.win != null and hud.tab == q[1]); await press("b")
-	check("and no map after it", hud.win == null); s.credits = 1e7; s.level = 3; await wait(0.7)
+	check("and no map after it", hud.win == null); s.credits = 1e7; s.level = 3; w.player.pos = w.terrain.at(Vector2(0, 8)); await wait(0.7)   # beside the old hub, which is a research station, too
 	await chord("up"); await wait(0.6); var tries := 0
 	while (words(Pad.at) != "Learn" or Pad.at.disabled) and tries < 12: tries += 1; await press("right" if tries % 3 else "down")
 	var known: int = w.st.techs.size(); await press("a"); await wait(1.0); check("learns a technology: %d to %d" % [known, w.st.techs.size()], w.st.techs.size() > known); check("highlight outlives the rebuilt window: %s" % (words(Pad.at) if Pad.at else "none"), Pad.at != null and Pad.root().is_ancestor_of(Pad.at) and Pad.at.is_visible_in_tree())
@@ -113,8 +113,38 @@ func windows() -> void:
 	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await go("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await press("start"); check("Start closes it", hud.win == null)
 	await chord("a"); await frames(3); check("chat opens with letters", hud.chat.visible and Pad.typing()); await press("a"); await press("start"); await wait(0.2); check("sent", not hud.chat.visible and w.player.control and not Pad.typing()); await chord("y"); check("interface away", not hud.root.visible); await chord("y")
 
+## A station by the controller alone: walk up, X, the highlight is on something useful, A buys, B closes.
+func stations() -> void:
+	var s := Net.sim; var hud = w.hud; s.techs.harvester = true; s.credits = 1e7; for k in Data.HARVESTER_COST: s.storage[k] = 900
+	s.techs.blade2 = true; s.techs.thopter = true; s.gear = {}
+	for type in ["study", "garage", "workshop", "airfield"]:
+		var b := raise(type); if b == null: check("place for " + type, false); continue
+		var f := Vector2(Factory.DIRS[b.rot]); w.player.p2(); w.player.pos = w.terrain.at(b.center() + f * (b.size + 2.5)); w.player.yaw = atan2(f.x, f.y); w.player.pitch = -0.1; await wait(0.9)
+		var saw := "%s, on the client %s, at %s, station %s %s" % [w.player.target.get("text", "nothing"), w.fac.at(b.pos) != null, w.player.p2(), b.center(), b.rot]
+		await press("x"); await wait(0.4); if hud.win == null: check("sees " + saw, false)
+		check("X opens the %s: %s" % [type, hud.tab], hud.win != null and hud.tab == {study = "research"}.get(type, type) and Pad.at != null)
+		if type == "garage": var n := s.count_ents("harvester"); await offer(); await press("a"); await wait(0.6); check("A buys a harvester", s.count_ents("harvester") == n + 1); await wait(1.8); check("the gate is open: %.2f" % w.fac.at(b.pos).data.get("life", 0.0), w.fac.at(b.pos).data.get("life", 0.0) > 0.9)
+		if type == "workshop": await offer("Make"); await press("a"); await wait(0.6); check("A makes a blade", w.has_gear("blade2")); check("highlight stays in the rebuilt window", Pad.at != null and Pad.root().is_ancestor_of(Pad.at))
+		await press("b"); await wait(0.2); check("B closes the " + type, hud.win == null)
+	# away from everything a card sets the goal instead, and the shack has a hand press
+	w.player.pos = w.terrain.at(Vector2(-20, 60)); s.level = 3; s.techs.erase("refining"); await wait(0.7); await chord("up"); await wait(0.5); await offer("Set goal"); await press("a"); await wait(0.8); check("A sets a goal: %s" % [s.pin], s.pin.size() == 2 and hud.pin_card.visible); check("the button follows: %s" % words(Pad.at), words(Pad.at) == "Drop goal"); await press("a"); await wait(0.8); check("and drops it", s.pin.is_empty() and not hud.pin_card.visible); await press("b")
+	w.player.pos = w.terrain.at(Vector2(0, 8)); for k in ["ore_fe", "ore_cu"]: s.storage[k] = 90
+	await wait(0.7); await chord("down"); await wait(0.5); await offer("Press"); await press("a"); await wait(0.4); check("A works the hand press", s.players.values()[0].press != ""); await press("b")
+## Moves until the highlight is on that button.
+func offer(what := "Buy") -> void:
+	for i in 14:
+		if words(Pad.at) == what and not Pad.at.disabled: return
+		await press("right" if i % 3 == 2 else "down")
+	check("reaches %s: %s" % [what, words(Pad.at)], false)
+func raise(type: String) -> Factory.B:
+	var s := Net.sim; var n: int = Data.BUILDINGS[type].size
+	for i in 900:
+		var q := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); for r in 4: if s.fac.can_place(type, q, r) == "" and s._lane((Vector2(q) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[r]), 16): var b := s.fac.add(type, q, r); w.placed([b.id, type, q, r, b.hp, "", ""], false); return b
+	return null
+
 func vehicles() -> void:
-	var p := w.player; var s := Net.sim; s.techs.harvester = true; s.techs.hooks = true; s.techs.autopilot = true; var c := Data.erg_center(0); p.pos = w.terrain.at(c); p.weapon = 0; var h := s.spawn("harvester", c + Vector2(7, 0)); await wait(0.6); await press("x"); await wait(0.4); check("X climbs into the harvester", p.vehicle == h.id)
+	var p := w.player; var s := Net.sim; s.techs.harvester = true; s.techs.hooks = true; s.gear["*"] = ["hooks"]; s.techs.autopilot = true; var c := Data.erg_center(0); p.pos = w.terrain.at(c); p.weapon = 0; var h := s.spawn("harvester", c + Vector2(7, 0)); await wait(0.6); await press("x"); await wait(0.4); check("X climbs into the harvester", p.vehicle == h.id)
+	var foot := p.first_person; check("you sit inside", p.cab.on and p.cab.kind == "harvester"); await press("down"); check("farther: looks from outside", not p.cab.on and not p.seeing() and p.first_person == foot); var far := p.dist; ev("up", true); await wait(1.2); ev("up", false); check("closer", p.dist < far); await press("up"); check("closest: back inside", p.cab.on and p.first_person == foot); p.dist = far
 	var a := h.pos; axis("ly", -1.0); await wait(3.0); axis("ly", 0.0); check("stick drives: %.0f m" % a.distance_to(h.pos), a.distance_to(h.pos) > 10.0); await wait(1.5); a = h.pos; ev("rt", true); axis("lx", 0.6); var yw := p.vyaw; await wait(3.0); ev("rt", false); axis("lx", 0.0); check("trigger drives, stick steers", a.distance_to(h.pos) > 8.0 and p.vyaw < yw); a = h.pos; await wait(1.5); a = h.pos; ev("lt", true); await wait(2.0); ev("lt", false); check("other trigger backs up", a.distance_to(h.pos) > 3.0)
 	await press("a"); check("A lowers the drum", p.dig); await press("a"); check("and lifts it", not p.dig); await press("y"); check("Y: autopilot", await until(func(): return h.auto, 2.0)); await wait(0.3); if p.vehicle: await press("x")
 	await wait(0.4); check("out again", p.vehicle == 0)
@@ -137,3 +167,20 @@ func trouble() -> void:
 	var now := s.time; var at := p.pos; await wait(1.0); check("time stands still", s.time == now and p.pos == at); device = 0; await press("down"); check("another controller goes on from there", Pad.on and Pad.at != null); await press("b"); await wait(0.5); check("and the world too", s.time > now and w.hud.win == null and not get_tree().paused)
 	p.fall(); await frames(3); await press("a"); check("dead: buttons do not move you", not p.vel.y > 1.0); await press("start"); check("the menu still opens", w.hud.win != null); await press("start"); p.dead = false
 	w.hud.finale({made = {}, time = 10.0, earned = 5.0, kills = 1}); await wait(0.3); check("closing screen: %s" % words(Pad.at), Pad.at != null); await press("b"); check("B stays", p.control and Pad.root() == null)
+
+## The interface: letters that can be read, letters that exist, and plates that stay inside their place.
+func looks() -> void:
+	var lum := func(c: Color) -> float: var q := c.srgb_to_linear(); return 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b
+	var iron := Color("2f271f"); var face := UI.IRON.lightened(0.05)
+	for q in [["bone on iron", UI.BONE, iron], ["dim on iron", UI.DIM, iron], ["dim on a card", UI.DIM, face], ["bad on a card", UI.BAD, face], ["good on a card", UI.GOOD, face], ["amber in its window", UI.AMBER, Color("35200f")], ["stamp on stone", UI.STAMP, Color("a38b69")], ["warning on stone", UI.RUST, Color("b89d77")], ["stamp on spice", UI.STAMP, UI.SPICE.darkened(0.18)]]:
+		var a: float = lum.call(q[1]); var b: float = lum.call(q[2]); var k := (maxf(a, b) + 0.05) / (minf(a, b) + 0.05); check( "%s: %.1f to 1" % [q[0], k], k >= 4.5)
+	var seen := "✦✕◎→…°×−"
+	for l: Dictionary in [Data.ITEMS, Data.BUILDINGS, Data.TECHS, Data.ACHIEVEMENTS]: for k in l: seen += l[k].name + l[k].get("desc", "")
+	for kind in ["body", "title", "num"]: var f := UI.font(kind, 500); for ch in seen: if not f.has_char(ch.unicode_at(0)): check("%s has no %s" % [kind, ch], false); break
+	var re := RegEx.create_from_string("UI\\.(label|caps)\\([^\\n]*?, (\\d+)[,)]")
+	for n in ["hud", "menu", "pad_view"]: for m in re.search_all(FileAccess.get_file_as_string("res://scripts/client/%s.gd" % n)): if int(m.get_string(2)) > 5 and int(m.get_string(2)) < 13: check("%s: letters of %s are too small: %s" % [n, m.get_string(2), m.get_string().left(60)], false)
+	check("the same box is made once", UI.box(UI.IRON, 9) == UI.box(UI.IRON, 9))
+	for s in [Vector2(6, 6), Vector2(40, 20), Vector2(900, 60)]:
+		for k in ["up", "down", "flat"]:
+			var q: Array = (UI.box(UI.SPICE, 14, Vector2(4, 4), k, UI.SPICE) as UI.Cast)._make(s); var room := Rect2(Vector2.ZERO, s).grow(0.01); var fine: bool = q[1].size() == q[2].size() and Array(q[0]).max() < q[1].size(); for v: Vector2 in q[1]: fine = fine and room.has_point(v)
+			if not fine: check("a %s box of %s leaves its place" % [k, s], false)

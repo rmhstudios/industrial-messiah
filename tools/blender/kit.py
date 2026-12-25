@@ -42,10 +42,13 @@ def shade(layers, far, lift, extra=None):
 
 THIN = .055   # metres. Thinner tubes than this are rails, rungs and cables
 class Model:
-    def __init__(s, name):   # floor: least sky a vertex sees. Raise it where black joints would sparkle from afar
-        bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.parts = {}; s.cur = None; s.floor = 0.; s.size = 1.; s.part('body')
+    def __init__(s, name):   # floor: least sky a vertex sees. Raise it where black joints would sparkle from afar. grime: most dirt a corner holds
+        bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.parts = {}; s.cur = None; s.floor = 0.; s.grime = 1.; s.size = 1.; s.part('body')
     def part(s, name, at=(0,0,0), parent=None):
-        s.cur = dict(name=name, at=Vector(at), bm=bmesh.new(), mats=[], parent=parent); s.parts[name] = s.cur; return s
+        s._rig = None; s.cur = dict(name=name, at=Vector(at), bm=bmesh.new(), mats=[], parent=parent); s.parts[name] = s.cur; return s
+    def rig(s, code=0, at=(0,0,0)):
+        """What is made from here on turns or slides about `at` while the building works. code: see case 9 of clockwork() in surf.gdshaderinc. rig() ends it."""
+        s._rig = (code, *at) if code else None; return s
     def _mi(s, m):
         if m not in s.cur['mats']: s.cur['mats'].append(m)
         return s.cur['mats'].index(m)
@@ -56,6 +59,10 @@ class Model:
         M = Matrix.Translation(Vector(at) - s.cur['at']) @ Euler([math.radians(a) for a in rot]).to_matrix().to_4x4(); bm.transform(M)
         mi = s._mi(m)
         for f in bm.faces: f.material_index = mi; f.smooth = smooth
+        if s._rig:
+            for n, q in zip(('rk','rx','ry','rz'), s._rig):
+                k = bm.verts.layers.float.new(n)
+                for v in bm.verts: v[k] = q
         me = bpy.data.meshes.new('t'); bm.to_mesh(me); bm.free(); s.cur['bm'].from_mesh(me); bpy.data.meshes.remove(me); return s
     def box(s, m, at, size, taper=(1,1), rot=(0,0,0), bevel=.04, shift=(0,0)):
         """Box standing on `at`. taper scales the top, shift slides it."""
@@ -130,7 +137,12 @@ class Model:
         for (n, p), bm, info in zip(s.parts.items(), L, baked):
             col = bm.loops.layers.float_color.new('Color'); bm.verts.index_update()
             for f in bm.faces:
-                for l in f.loops: c = info[l.vert.index][1]; l[col] = (max(c[0], s.floor), *c[1:])
+                for l in f.loops: c = info[l.vert.index][1]; l[col] = (max(c[0], s.floor), c[1], min(c[2], s.grime), *c[3:])
+            rk = bm.verts.layers.float.get('rk')
+            if rk:   # Godot reads x, up, back. An export turns the second number of each pair round
+                q = [bm.verts.layers.float[n] for n in ('rx','ry','rz')]; u0 = bm.loops.layers.uv.new('rig'); u1 = bm.loops.layers.uv.new('rig2'); at = p['at'] if n != 'body' else Vector()
+                for f in bm.faces:
+                    for l in f.loops: a, b, c = (l.vert[k]*s.size for k in q); l[u0].uv = (l.vert[rk], 1-(a-at.x)); l[u1].uv = (c-at.z, 1+(b-at.y))
             k = bm.verts.layers.float.get('thin'); round_ = []
             if k:
                 for f in bm.faces:
@@ -145,5 +157,5 @@ class Model:
         for n, p in s.parts.items():
             par = p['parent'] or ('body' if n != 'body' else None)
             if par: objs[n].parent = objs[par]; objs[n].location = p['at'] - s.parts[par]['at']
-        bpy.ops.export_scene.gltf(filepath=os.path.join(out, s.name + '.glb'), export_apply=True, export_yup=True, export_animations=False, export_texcoords=False, export_extras=False, export_vertex_color='NAME', export_vertex_color_name='Color', export_all_vertex_colors=False)
+        bpy.ops.export_scene.gltf(filepath=os.path.join(out, s.name + '.glb'), export_apply=True, export_yup=True, export_animations=False, export_texcoords=any('rig' in o.data.uv_layers for o in objs.values()), export_extras=False, export_vertex_color='NAME', export_vertex_color_name='Color', export_all_vertex_colors=False)
         return sum(sum(len(q.vertices)-2 for q in o.data.polygons) for o in objs.values())

@@ -18,6 +18,7 @@ const SLOTS := {
 	husk = ["rust", Color("6b5a4b"), 0.32, 1.1, 1.3, 0.12, 0.88, 0.95, 1.35], rust = ["rust", Color("6a4330"), 0.45, 1.0, 1.3, 0.35, 0.78, 0.5, 0.0],
 	paint = ["metal", Color("c2b69c"), 0.22, 1.3, 1.6, 0.05, 0.86, 0.62, 0.0], paint2 = ["metal", Color("8b8271"), 0.22, 1.3, 1.6, 0.1, 0.82, 0.62, 0.0], oxide = ["metal", Color("96301a"), 0.22, 1.1, 1.6, 0.05, 0.82, 0.32, 0.0],
 	armour_a = ["metal", Color("b9ab8e"), 0.30, 1.3, 1.6, 0.05, 0.84, 0.62, 1.55], armour_b = ["metal", Color("7f7564"), 0.30, 1.3, 1.6, 0.1, 0.80, 0.62, 1.55], armour_c = ["metal", Color("8f2f1b"), 0.30, 1.1, 1.6, 0.05, 0.80, 0.36, 1.55],   # riveted sheets a person can judge the size by
+	enamel = ["metal", Color("efe4c8"), 0.5, 0.0, 0.10, 0.0, 0.45, 0.0, 0.0], pane = ["metal", Color("0d1718"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], tube = ["metal", Color("0d1718"), 0.5, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0], paper = ["metal", Color("b3996b"), 0.5, 0.0, 0.0, 0.0, 0.9, 0.0, 0.0],   # shaders of their own
 	glow = ["metal", Color("1a0d06"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], glowblue = ["metal", Color("060d1a"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0],
 }
 ## How edges look where they are rubbed: bare metal, pale concrete, faded cloth.
@@ -32,7 +33,10 @@ const WEAR := {
 	skin = [["wear", 0.0]], glow = [["wear", 0.0]], glowblue = [["wear", 0.0]], glass = [["wear", 0.08], ["wear_tint", Color("6b7070")], ["wear_metal", 0.0], ["wear_rough", 0.3]],
 }
 const SAME := {paint2 = "paint", armour_b = "armour_a", pit = "skin", armour2 = "armour", husk = "concrete", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", stone = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", water = "skin", spice = "skin"}
-const ANIM := {"belt1/body": 6, "belt2/body": 6, "belt3/body": 6, "sorter/body": 6, "tunnel/body": 6, "corner_l/body": 7, "corner_r/body": 8, "derrick/drill": 1, "miner/drill": 1, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "thumper/ram": 3, "hub/dish": 5, "repair/arm": 5, "turret/head": 5, "harpoon/head": 5}
+## what each part does, see clockwork() in surf.gdshaderinc. 9: the body has small moving parts of its own, made with M.rig in models.py
+const ANIM := {"belt1/body": 6, "belt2/body": 6, "belt3/body": 6, "sorter/body": 6, "tunnel/body": 6, "corner_l/body": 7, "corner_r/body": 8, "derrick/drill": 12, "miner/drill": 11, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "thumper/ram": 3, "hub/dish": 5, "repair/arm": 16, "turret/head": 13, "harpoon/head": 18, "solar/panel": 14, "seller/pod": 15, "catapult/arm": 17, "door/leaf": 19, "harvester/tread": 10,
+	"smelter/body": 9, "refinery/body": 9, "generator/body": 9, "reactor/body": 9, "windtrap/body": 9, "splitter/body": 9,
+	"garage/gate": 20, "study/orrery": 21, "study/sand": 22, "workshop/ram": 23, "workshop/stone": 24, "airfield/sock": 25}
 static var _tex := {}; static var _mat := {}; static var _model := {}
 static var joints: ImageTexture; static var capes: ImageTexture
 
@@ -55,7 +59,7 @@ static func _fit(t: Texture2D) -> Texture2D:
 static func slot(n: String, anim := 0, figure := false, flies := false) -> ShaderMaterial:
 	var key := "%s/%d/%s/%s" % [n, anim, figure, flies]
 	if _mat.has(key): return _mat[key]
-	var s: Array = SLOTS.get(n, SLOTS.hull); var m := ShaderMaterial.new(); m.shader = load("res://shaders/figure.gdshader" if figure else ("res://shaders/film.gdshader" if n == "film" else "res://shaders/surf.gdshader"))
+	var s: Array = SLOTS.get(n, SLOTS.hull); var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % ("figure" if figure else (n if n in ["film", "pane", "tube", "paper"] else "surf")))
 	for p in [["det", tex(s[0])], ["det_n", tex(s[0] + "_n")], ["tint", s[1]], ["uv_scale", s[2]], ["detail", s[3]], ["bump", s[4]], ["metallic", s[5]], ["rough", s[6]], ["dust", s[7]], ["seams", s[8]], ["anim", anim]]: m.set_shader_parameter(p[0], p[1])
 	for p in WEAR[SAME.get(n, n if WEAR.has(n) else "hull")]: m.set_shader_parameter(p[0], p[1])
 	if n == "glow": m.set_shader_parameter("glow", Color(1.0, 0.44, 0.13)); m.set_shader_parameter("glow_power", 2.6)
@@ -89,6 +93,7 @@ static func node(n: String) -> Node3D:
 	var r := Node3D.new(); r.name = n
 	for p in model(n): var m := MeshInstance3D.new(); m.name = p.name; m.mesh = p.mesh; m.transform = p.xf; r.add_child(m)
 	if n == "thopter": Flyer.dress(r)
+	if n == "harvester": EntView.treads(r)
 	if n in Lifter.KIT: Lifter.dress(r)
 	return r
 static func multi(mesh: Mesh, cap: int, custom := true, colors := false) -> MultiMeshInstance3D:

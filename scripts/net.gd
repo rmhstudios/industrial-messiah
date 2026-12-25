@@ -115,7 +115,8 @@ func send_state(s: Array) -> void:
 @rpc("any_peer", "unreliable_ordered", "call_remote", 3) func _state(s: Array) -> void: if sim: _apply_state(multiplayer.get_remote_sender_id(), s)
 func _apply_state(id: int, s: Array) -> void:
 	var p: Sim.P = sim.players.get(id); if p == null or s.size() < 12 or not s[5] is Vector2 or not (s[5] as Vector2).is_finite() or not s[0] is Vector3 or not (s[0] as Vector3).is_finite(): return
-	var f: int = s[4]; p.stamp = s[9]; p.steer = Vector3(s[5].x, s[6], s[5].y); p.steer_yaw = s[7]; p.yaw = s[1]; p.pitch = s[2]; p.anim = s[3]; p.look = s[11]
+	var f: int = s[4]; p.stamp = s[9]; if s[10] == (p.vehicle if p.vehicle else p.worm): p.steer = Vector3(s[5].x, s[6], s[5].y); p.steer_yaw = s[7]   # sent before they climbed in, it is about something else
+	p.yaw = s[1]; p.pitch = s[2]; p.anim = s[3]; p.look = s[11]
 	p.run = f & 1; p.sneak = f & 2; p.block = f & 4; p.moving = f & 16; p.mine = f & 32
 	if f & 64 and p.dodge <= 0.0 and p.cd <= 0.0: p.dodge = 0.35
 	if p.dead > 0.0: return

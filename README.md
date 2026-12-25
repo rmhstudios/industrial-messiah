@@ -33,6 +33,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **You start with nothing but a shack in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and silos for stores, a mast to trade, a bunk to wake in. Rubble can be mended for half the price.
 
+**Work happens at stations.** You can read the research list anywhere, but learning needs a research station. Harvesters come out of a garage, ornithopters and giants land at an airfield, and at a workshop everyone makes their own blade, shield, water bag and worm hooks.
+
 **Shields stop fast blades.** Hold the attack for a slow one.
 
 **With a controller** everything works too, menus included. Press any button and the hints change over. PlayStation names are in brackets where they differ.

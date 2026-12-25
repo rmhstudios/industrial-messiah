@@ -104,6 +104,17 @@ func wall(a: Vector3, b: Vector3, doors := true) -> B:
 		var c := w.center(); if absf(b.z - c.y if w.rot == 0 else b.x - c.x) > 0.72: return w
 	return null
 ## Height of what you stand on there, if it is part of a room, else NAN. Under a roof it is the foundation.
+## Where wheels and feet of something that lands stand: on an airfield, or on the ground.
+func floor_at(p: Vector2, ground: float) -> float:
+	var b := at(Vector2i(floori(p.x * 0.5), floori(p.y * 0.5))); if b == null or b.type != "airfield": return ground
+	if not b.data.has("floor"): b.data.floor = base_y(b.type, b.pos) + Data.TOP.airfield
+	return b.data.floor
+## The height at which a building stands on uneven rock.
+func base_y(type: String, pos: Vector2i) -> float:
+	var f := level_at(pos); if not is_nan(f): return f
+	var n: int = Data.BUILDINGS[type].size; var s := 0.0; var hi := -1e9; var c := 0
+	for y in n + 1: for x in n + 1: var h: float = sim.terrain.height((pos.x + x) * 2.0, (pos.y + y) * 2.0); s += h; hi = maxf(hi, h); c += 1
+	return lerpf(s / c, hi, 0.35)
 func deck(p: Vector3, step := 0.55) -> float:
 	if shell.is_empty(): return NAN
 	var t := tile(p); var r := piece(t, 1); if r and p.y + step >= r.level + Data.ROOM_H: return r.level + Data.ROOM_H + 0.25
@@ -176,6 +187,7 @@ static func part(cost: Dictionary, f: float) -> Dictionary:
 	return r
 ## What taking it down gives back: its price, less what mending it would cost.
 static func worth(b: B) -> Dictionary:
+	if b.recipe == GIFT: return {}   # it goes back to being a gift, see Sim.gifts
 	var r: Dictionary = b.def.cost.duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
 	var less := part(r, Data.MEND * hurt); for k in r: r[k] -= less[k]
 	return r
@@ -226,6 +238,16 @@ func cap() -> float:
 	var c := 0.0; for k in ["hub", "shack", "rack", "silo"]: c += count.get(k, 0) * Data.BUILDINGS[k].store
 	return maxf(c, Data.BARE_CAP)
 
+const GIFT := "gift"
+## The station of this kind closest to p, or null. An old hub stands in for some of them.
+func station(type: String, p: Vector2) -> B:
+	if count.get(type, 0) + count.get("hub", 0) == 0: return null
+	var best: B = null; var bd := INF
+	for b: B in machines: if b.type == type or b.type == "hub" and type in Data.HUB_DOES: var d := gap(b, p) - use(b); if d < bd: bd = d; best = b
+	return best
+## Metres from the edge of a building.
+static func gap(b: B, p: Vector2) -> float: var h := b.size * Data.TILE * 0.5; return ((p - b.center()).abs() - Vector2(h, h)).max(Vector2.ZERO).length()
+static func use(b: B) -> float: return b.def.get("use", 16.0)
 static func beltlike(b: B) -> bool: return b.kind in LOGISTICS
 
 ## "" if the building may stand here, otherwise the reason shown to the player.
@@ -261,6 +283,9 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		"rock":
 			if c.length() > Data.PLATEAU_R - 12.0: return "Too far from your landing"
 			return _flat(pos, n)
+		"solid":
+			if sand > 0: return "Needs solid rock"
+			if decks == 0 and hi - lo > 0.3 * n: return "Needs flat rock"
 		"sand": if sand < n * n * 0.9: return "Needs open sand"
 	return ""
 

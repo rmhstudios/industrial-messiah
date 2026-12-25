@@ -602,6 +602,7 @@ func _drive(e: Ent, to: Vector2, speed: float, dt: float) -> bool:
 	var f := Vector2(-sin(e.yaw), -cos(e.yaw)); e.pos += f * speed * dt * clampf(cos(angle_difference(e.yaw, want)), 0.15, 1.0); return false
 
 func _harvester(e: Ent, dt: float) -> void:
+	if e.state == "stage": return   # moved by the title screen
 	if Data.GIANTS.has(e.sub): _giant(e, dt); return
 	e.cd = maxf(0.0, e.cd - dt)
 	if e.lift > 0.0: e.lift = maxf(0.0, e.lift - dt / 22.0); return

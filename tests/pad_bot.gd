@@ -31,7 +31,7 @@ func title() -> void:
 	var main := get_parent(); await wait(0.5); var m = main.menu; check("no highlight before a controller is touched", not Pad.on and Pad.at == null)
 	axis("lx", 0.12); await frames(2); check("a trembling stick is not a controller in use", not Pad.on); axis("lx", 0.0)
 	await press("down"); check("first press shows the highlight: %s" % words(Pad.at), Pad.on and Pad.at != null and Pad.view.pen.visible)
-	check("reach Settings", await go("Settings")); await press("a"); check("A opens it", m.page == "settings")
+	check("reach Settings", await go("Settings", "right")); await press("a"); check("A opens it", m.page == "settings")
 	check("highlight starts in the list", Pad._box(Pad.at) != null); check("shoulders turn the pages", await _tab("Controls", m.hud_tools))
 	var was: float = Settings.v.sens; await press("right"); check("right raises a slider: %.2f to %.2f" % [was, Settings.v.sens], Settings.v.sens > was)
 	ev("right", true); await wait(1.0); ev("right", false); await frames(2); check("and goes on while held: %.2f" % Settings.v.sens, Settings.v.sens > was + 0.2); Settings.v.sens = 1.0
@@ -39,12 +39,12 @@ func title() -> void:
 	await times("down", 5); check("reach the button labels", Pad.at is OptionButton); await times("right", 2); check("right picks the next: PlayStation", Pad.sony and Pad.say("{hit}") == "R2"); await times("left", 2)
 	for i in 6: await press("rb"); await press("down"); if Pad.at == null: check("highlight lost on page %d" % i, false)
 	await press("b"); check("B goes back, to where you were: %s" % words(Pad.at), m.page == "home" and words(Pad.at) == "Settings")
-	await go("Join a crew", "up"); await press("a"); check("join page", m.page == "join"); check("reach the address", await go(m.ip, "down") or Pad.at is LineEdit); await times("down", 1)
+	await go("Join a crew", "left"); await press("a"); check("join page", m.page == "join"); check("reach the address", await go(m.ip, "down") or Pad.at is LineEdit); await times("down", 1)
 	for i in 6: if not Pad.at is LineEdit: await press("up")
 	m.ip = ""; Pad.at.text = ""; await press("a"); check("A on a text field opens the letters", Pad.typing())
 	await press("up"); await press("a"); await press("x"); await press("a"); await press("a"); check("letters arrive: %s" % m.ip, m.ip == "11"); m.found["10.0.0.9"] = ["IMSS", "Late", 2, 24545, Data.VERSION]; m._news = true; await frames(4); check("a crew showing up does not close the letters", Pad.typing())
 	await press("start"); check("Start finishes", not Pad.typing() and m.ip == "11"); check("the new crew is listed and reachable", await go("Join")); await press("b")
-	check("reach New expedition", await go("New expedition", "up")); await press("a"); check("starts on Land", words(Pad.at) == "Land"); await times("up", 3); await press("a"); check("solo or group", m.o.open or Pad.at is UI.Switch or m.o.crew == 1)
+	check("reach New expedition", await go("New expedition", "left")); await press("a"); check("starts on Land", words(Pad.at) == "Land"); await times("up", 3); await press("a"); check("solo or group", m.o.open or Pad.at is UI.Switch or m.o.crew == 1)
 	check("reach Land", await go("Land")); m.o.open = false; m.o.crew = 0; ev("a", true); await frames(6); ev("a", false); check("land", await until(func(): return main.world != null, 10.0))
 func _tab(name: String, h) -> bool:
 	for i in 7:

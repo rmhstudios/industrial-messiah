@@ -11,6 +11,7 @@ const PORT := 24545; const LAN_PORT := 24546
 var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var sim_ms := 0.0
 var sent := 0; var _soon := false; var _stuck := 0; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
+var title := false   ## the world behind the title screen: never saved, never open to others
 var halt := false   ## Time stands still. Only alone, and only when a controller has come loose
 var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status := ""; var host_label := ""
 
@@ -26,18 +27,19 @@ func my_id() -> int: return multiplayer.get_unique_id() if multiplayer.multiplay
 ## o: {crew, planet, seed} or {save = name}; open = accept other players.
 func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 	stop(); var note := ""
+	title = o.has("title")
 	if o.has("save"):
 		if not saver.claim(o.save): return "That expedition is already running in another window"
 		var r := Saves.open(o.save, o.get("copy", "")); if r.has("error"): saver.release(); return r.error
 		sim = r.sim; save_name = o.save; note = r.note
 	elif o.has("state"): sim = Sim.from_save(o.state)
-	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); save_name = o.get("name", "Expedition") if Settings.temp else saver.fresh(o.get("name", "Expedition"))
+	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); save_name = o.get("name", "Expedition") if Settings.temp or title else saver.fresh(o.get("name", "Expedition"))
 	sim.emit = _emit; sim.trust = true
 	if open:
 		var e := open_up(port, upnp)
 		if e != "": sim = null; saver.release(); return e
 	else: multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	if not Settings.temp: NativeEnd.listen()
+	if not Settings.temp and not title: NativeEnd.listen()
 	if not dedicated: _welcome(1, my_name)
 	if note != "": print("SAVE ", note); sim.toast(note, "bad", 1)
 	return ""
@@ -74,17 +76,17 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release()
 	if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
-	sim = null; halt = false; sent = 0; _me.clear(); ready_peers.clear(); online = false; _lan = null; party = {id = "", at = []}
+	sim = null; title = false; halt = false; sent = 0; _me.clear(); ready_peers.clear(); online = false; _lan = null; party = {id = "", at = []}
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
 ## tell: the player asked for it and wants to hear that it worked.
 func save(tell := false) -> void:
-	if sim == null or Settings.temp: return
+	if sim == null or Settings.temp or title: return
 	_said(saver.poll(true)); _tell = tell; saver.start(sim, save_name); _save_t = 0.0
 ## Saves and waits for it. Empty when all is well, else what went wrong.
 func save_now() -> String:
-	if sim == null or Settings.temp: return ""
+	if sim == null or Settings.temp or title: return ""
 	saver.finish(); saver.start(sim, save_name); return saver.finish()
 var saver := Saves.new(); var _tell := false
 func _said(r: int) -> void:

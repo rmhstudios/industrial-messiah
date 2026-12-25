@@ -391,7 +391,7 @@ pub struct NativeFigures { f: Vec<Fig>, bufs: [Vec<f32>; 3], tex: Vec<f32>, rows
 
 #[godot_api]
 impl NativeFigures {
-    #[func] fn setup(&mut self, rows: i64) { self.rows = rows as usize; self.tex = vec![0.0; self.rows * ROW]; self.sheet = vec![0.0; (CAPES + 1) * POINTS * 4];
+    #[func] fn setup(&mut self, rows: i64) { self.drawn = true; self.rows = rows as usize; self.tex = vec![0.0; self.rows * ROW]; self.sheet = vec![0.0; (CAPES + 1) * POINTS * 4];
         let still = [Transform3D::IDENTITY; J]; let mut c = Cape::new(); for _ in 0..90 { c.step(&still, Transform3D::IDENTITY, 1.0, Vector3::ZERO, [0.0; 5], 1.0 / 60.0, crate::cloth::STEP); } c.write(Transform3D::IDENTITY, &mut self.sheet[..POINTS * 4]);
     }
     /// Is this frame a new drawing? `rate`: drawings a second, 0 for as many as there are frames. Takes real time, so poses change as

@@ -109,7 +109,7 @@ impl NativeGarden {
     /// 256 x 256 R8, for the ground and the water.
     #[func] fn map_bytes(&self) -> PackedByteArray { PackedByteArray::from(self.life.iter().map(|v| (v * 255.0) as u8).collect::<Vec<_>>()) }
     #[func] fn stream_at(&self, p: Vector2) -> Vector2 { self.current(p.x, p.y) }
-    #[func] fn life_at(&self, p: Vector2) -> f32 { sample(&self.life, p.x, p.y) }
+    #[func] pub fn life_at(&self, p: Vector2) -> f32 { sample(&self.life, p.x, p.y) }
     /// Everything that stands in one field. layer 0: thick grass right here. 1: grass. 2: grass far away. 3: flowers. 4: trees with every leaf. 5: the same trees from far away, in larger fields. Returns [kind, 3x4 matrices for a MultiMesh, ...], measured from the middle of the field.
     #[func]
     fn field(&self, layer: i64, i: i64, j: i64, side: f32, thin: f32, paths: Option<Gd<NativeTraffic>>) -> VarArray {

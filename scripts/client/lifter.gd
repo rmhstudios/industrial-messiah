@@ -42,6 +42,7 @@ static func pose(n: Node3D, h: Dictionary, reach: float, grip: float, line: floa
 	var k: Dictionary = KIT[String(n.name).rstrip("0123456789")]; var c: float = k.claw
 	for s in [-1.0, 1.0]:
 		var id := "L" if s < 0.0 else "R"; var m := Vector3(s, 1, 1)
+		var up: Node3D = n.get_node("wing" + id); up.basis = Basis(Vector3.BACK, s * (0.10 * sin(spin * 0.11) - 0.05 - 0.35 * absf(tilt)))   # beats slowly, lies lower the faster it goes
 		for i in k.pods.size():
 			var x := Transform3D(Basis(Vector3.RIGHT, tilt), k.pods[i] * m); n.get_node("pod%s%d" % [id, i]).transform = x
 			for j in k.fans.size(): n.get_node("fan%s%d%d" % [id, i, j]).transform = x * Transform3D(Basis(Vector3.UP, (spin + i * 0.3) * (s if (i + j) % 2 else -s)), Vector3(0, 0, k.fans[j]))

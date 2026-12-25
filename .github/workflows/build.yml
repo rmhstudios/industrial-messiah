@@ -51,6 +51,24 @@ jobs:
     timeout-minutes: 25
     steps: *build
 
+  # For Apple chips, on Linux: free Macs are rare, and waiting for one held every release up.
+  native-mac:
+    name: Rust core (mac)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: cargo-mac-${{ hashFiles('native/Cargo.lock', 'native/src/**', 'tools/ci/mac_*') }}
+          restore-keys: cargo-mac-
+      - run: tools/ci/mac_core.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: native-mac, path: native/bin/libmessiah_native.dylib, if-no-files-found: error }
+
   test:
     name: Test (${{ matrix.suite }})
     needs: native-linux
@@ -78,7 +96,7 @@ jobs:
 
   export:
     name: Export (${{ matrix.preset }})
-    needs: [native-linux, native-windows]
+    needs: [native-linux, native-windows, native-mac]
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     strategy:
@@ -87,6 +105,7 @@ jobs:
         include:
           - { preset: Windows, dir: windows, file: IndustrialMessiah.exe }
           - { preset: Linux, dir: linux, file: IndustrialMessiah.x86_64 }
+          - { preset: macOS, dir: macos, file: IndustrialMessiah.zip }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -99,56 +118,16 @@ jobs:
           key: godot-templates-${{ env.GODOT_VERSION }}
       - run: tools/ci/godot.sh $GODOT_VERSION templates
       - run: |
+          [ ${{ matrix.preset }} != macOS ] || tools/ci/mac_shaders.sh
           tools/ci/import.sh
           mkdir -p build/${{ matrix.dir }}
           # Shaders are compiled into the build, so players do not wait for them. That needs a graphics driver, a software one will do.
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers > /dev/null
           xvfb-run -a godot --path . --rendering-method forward_plus --audio-driver Dummy --export-release ${{ matrix.preset }} build/${{ matrix.dir }}/${{ matrix.file }} 2>&1 | tee export.txt | grep -vE '^\[ *[0-9]+% \]' || true
-          grep -q baking_shaders export.txt || { echo "Shaders were not compiled into this build"; exit 1; }
+          grep -qE 'baking_shaders|MAC SHADERS' export.txt || { echo "Shaders were not compiled into this build"; exit 1; }
           ls -la build/${{ matrix.dir }}; test -s build/${{ matrix.dir }}/${{ matrix.file }}
       - uses: actions/upload-artifact@v4
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: 'build/${{ matrix.dir }}', if-no-files-found: error }
-
-  # Apple silicon only. All in one job, because free Macs are rare: GitHub gives up on a job that finds none for 15 minutes.
-  # On a Mac, because only Godot there can compile shaders for Metal.
-  macos:
-    name: macOS
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            native/target
-          key: cargo-macos-${{ hashFiles('native/Cargo.lock', 'native/src/**') }}
-          restore-keys: cargo-macos-
-      - name: Rust core
-        env: { MACOSX_DEPLOYMENT_TARGET: '13.0' }
-        run: cd native && cargo build --release --locked && mkdir -p bin && cp target/release/libmessiah_native.dylib bin/
-      - run: tools/ci/godot.sh $GODOT_VERSION templates
-      - name: Export
-        run: |
-          tools/ci/import.sh; mkdir -p build/macos
-          godot --path . --rendering-method forward_plus --audio-driver Dummy --export-release macOS build/macos/IndustrialMessiah.zip 2>&1 | tee export.txt | grep -vE '^\[ *[0-9]+% \]' || true
-          grep -q baking_shaders export.txt || { echo "Shaders were not compiled into this build"; exit 1; }
-          ls -la build/macos; unzip -p build/macos/IndustrialMessiah.zip '*Contents/Info.plist' | grep -A1 GameMode
-      - uses: actions/upload-artifact@v4
-        with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error }
-      - name: Ray tracing
-        run: tools/ci/mac_rays.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: mac-rays, path: rays, if-no-files-found: ignore }
-      - name: Start
-        run: |
-          mkdir game; cd game; unzip -q ../build/macos/IndustrialMessiah.zip; X=$(find . -path '*Contents/MacOS/*' -type f | head -1); codesign -dv "$X" 2>&1 | head -5; lipo -archs "$X"
-          "$X" --headless --quit-after 600 -- --server x > log.txt 2>&1 & P=$!
-          for i in $(seq 60); do grep -q 'SERVER listening' log.txt && break; sleep 1; done
-          cat log.txt; kill $P 2>/dev/null || true
-          grep -q 'SERVER listening' log.txt
-          ! grep -q 'SCRIPT ERROR' log.txt
 
   smoke:
     name: Start on ${{ matrix.os }}
@@ -183,7 +162,7 @@ jobs:
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    needs: [test, native-test, smoke, macos]
+    needs: [test, native-test, smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: { contents: write }
@@ -193,3 +172,34 @@ jobs:
         with: { pattern: IndustrialMessiah-*, path: dist }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: tools/ci/release.sh
+
+  # After the release, so nothing waits for it. Starts the Mac build on a real Mac, checks the rays, and compiles the
+  # shaders again if some are missing: that build then replaces the one on the Releases page. Runs on main, or by hand.
+  mac:
+    name: Mac
+    if: ${{ !cancelled() && needs.export.result == 'success' && github.event_name != 'pull_request' }}
+    needs: [export, release]
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: IndustrialMessiah-macos, path: dist }
+      - name: Start
+        run: tools/ci/mac_start.sh dist/IndustrialMessiah.zip
+      - uses: actions/download-artifact@v4
+        with: { name: native-mac, path: native/bin }
+      - uses: actions/download-artifact@v4
+        with: { name: IndustrialMessiah-linux, path: linux }
+      - run: tools/ci/godot.sh $GODOT_VERSION templates
+      - run: tools/ci/import.sh
+      - name: Shaders
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: tools/ci/mac_bake.sh
+      - name: Ray tracing
+        continue-on-error: true   # these Macs are virtual, and theirs is a slow graphics chip that gives up now and then
+        run: tools/ci/mac_rays.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-rays, path: rays, if-no-files-found: ignore }

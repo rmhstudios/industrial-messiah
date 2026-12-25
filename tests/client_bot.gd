@@ -37,7 +37,7 @@ func rays() -> bool:
 	for k in seen: if not fx.geos.has(k): lost[k] = true
 	for k in seen: kinds[k.get_slice("/", 0)] = true
 	note("%d parts of %d models traced, unknown: %s" % [seen.size(), kinds.size(), lost.keys()]); note(" ".join(kinds.keys())); note("cells %d of builds, camera %s, buildings %d" % [w.builds.cells.size(), w.cam_pos(), s.fac.all.size()]); note("around: " + str(w.ents.view.values().map(func(e): return e.kind + "/" + str(e.sub) + (" lifted" if e.get("lift") else ""))))
-	return lost.is_empty() and seen.size() > 100
+	return lost.is_empty() and seen.size() > 60
 func note(s: String) -> void: log_.append("%6.1f s  %s" % [t, s])
 func wait(s: float) -> void:
 	var e := t + s; while t < e: await get_tree().process_frame

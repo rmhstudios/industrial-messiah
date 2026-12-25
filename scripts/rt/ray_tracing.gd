@@ -15,7 +15,7 @@ func _exit_tree() -> void: if fx: RenderingServer.call_on_render_thread(fx.relea
 
 func _build() -> void:
 	fx = RTEffect.new(); comp = Compositor.new(); comp.compositor_effects = [fx]; var t: Array = w.terrain.nat.rt_mesh(2); var sand := Color("c9a57a").srgb_to_linear(); var rock := Color("7a5c44").srgb_to_linear()
-	fx.add_mesh("terrain", [[t[0], t[1], t[2], sand, 1.0, Color.BLACK, 0.0, 1]]); fx.mats.append([rock, 1.0, Color.BLACK, 0.0, 1, 0, 0]); fx.add_mesh("person", [_person()])
+	fx.add_mesh("terrain", [[t[0], t[1], t[2], sand, 1.0, Color.BLACK, 0.0, 1]]); fx.mats.append([rock, 1.0, Color.BLACK, 0.0, 1, 0, 0]); fx.add_mesh("person/", [_person()])
 	for f in ResourceLoader.list_directory("res://assets/models"):
 		var n := f.get_basename(); if not f.ends_with(".glb") or n in ["worker", "trooper", "champion"]: continue
 		var parts := Mats.model(n); known[n] = true
@@ -40,6 +40,7 @@ func _frame() -> void:
 		if not e.get("node") and e.pos.distance_to(Vector2(c.x, c.z)) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, e.yaw).scaled(Vector3.ONE * (1.18 if e.sub == "champion" else 1.0)), Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y), e.pos.y))])
 	if w.ents.worm_mm.visible: for x: Transform3D in w.ents.worms.rings(): if x.origin.distance_to(c) < 500.0: for p in Mats.model("worm_seg"): dyn.append(["worm_seg/" + p.name, x * p.xf])
 	for p in w.ents.people.values(): if p.has("at") and p.at.distance_to(c) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, p.yaw), p.at)])
+	var me := w.player; if me.vehicle == 0 and not me.dead: dyn.append(["person/", Transform3D(Basis(Vector3.UP, me.body_yaw), me.pos)])
 	var cm := get_viewport().get_camera_3d(); fx.near_far = Vector2(cm.near, cm.far); fx.submit(_cells, names, dyn, w.sky)
 func _node(out: Array, model: String, n: Node3D) -> void:
 	if model in Lifter.KIT: for k: Node3D in n.get_children(): out.append([model + "/" + String(k.get_meta("part", k.name)), k.global_transform]) # arms and fans are copies

@@ -921,17 +921,21 @@ func start_raid(house := -1, scale := 1.0) -> void:
 	if not raid.is_empty(): return
 	if house < 0:
 		var w := []; var s := 0.0
-		for i in 4: w.append(maxf(0.05, 1.0 - rep[i] / 80.0)); s += w[i]
+		for i in 4: w.append(grudge(i)); s += w[i]
 		var x := rng.randf() * s; house = 3
 		for i in 4: x -= w[i]; if x <= 0.0: house = i; break
 	var ang := rng.randf() * TAU
 	raid = {house = house, state = "warn", t = 45.0, ang = ang, budget = raid_budget() * scale, lost = 0, n = 0}
 	toast("%s approaches. \"%s\"" % [Data.HOUSES[house].name, Data.HOUSES[house].motto], "raid"); fx("horn", Vector3.ZERO)
+## How eager a house is to come: 1 for one that does not know you, half at a standing of 40, next to nothing from 80 on.
+func grudge(house: int) -> float: return maxf(0.05, 1.0 - rep[house] / 80.0)
+## How fast the time to the next raid runs. Friends make it slow, a fourth at least.
+func hostility() -> float: return maxf(0.25, (grudge(0) + grudge(1) + grudge(2) + grudge(3)) * 0.25)
 func raid_budget() -> float: return Data.raid_size(level) * float(crew_def().raid) * difficulty * (0.7 + 0.3 * maxi(1, players.size()) / float(crew_def().players))
 func _raid_second() -> void:
 	if raid.is_empty():
-		if level >= 3: raid_t -= 1.0
-		if raid_t <= 0.0: start_raid(); raid_t = rng.randf_range(1300.0, 1900.0)
+		if level >= 3: raid_t -= hostility()
+		if raid_t <= 0.0: start_raid(); raid_t = rng.randf_range(Data.RAID_EVERY.x, Data.RAID_EVERY.y)
 		return
 	raid.t -= 1.0; var foes := count_ents("enemy"); raid.n = foes
 	if raid.state == "warn" and raid.t <= 0.0:
@@ -951,7 +955,7 @@ func _raid_second() -> void:
 func _end_raid(won: bool) -> void:
 	if raid.is_empty(): return
 	if won:
-		raids_won += 1; var g: float = raid.budget * (18.0 + level * level * 14.0) * lerpf(1.0, cost_mul(), 0.5); credits += g; toast("Raid broken. Salvage worth %s Solars" % Data.fmt(g), "good"); _obj("raid", 1)
+		raids_won += 1; var g: float = raid.budget * (27.0 + level * level * 21.0) * lerpf(1.0, cost_mul(), 0.5); credits += g; toast("Raid broken. Salvage worth %s Solars%s" % [Data.fmt(g), ". Turrets hold the base while you are away" if raids_won == 1 and fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); _obj("raid", 1)
 		if raid.lost == 0: ach("raid_clean")
 		if raids_won >= 25: ach("raids_25")
 	for e: Ent in ents.values(): if e.kind == "enemy": ents.erase(e.id)

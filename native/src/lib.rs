@@ -7,12 +7,14 @@ mod cloth;
 mod discord;
 mod factory;
 mod figures;
+mod mac_rays;
 mod noise;
 mod ride;
 mod sand;
 mod saves;
 mod spice;
 mod terrain;
+mod tree;
 mod worm;
 
 struct Messiah;

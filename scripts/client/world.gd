@@ -155,7 +155,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"swing": pass
 		"swing_hit": pass
 		"hook": fx.sparks(p + Vector3.UP * 1.5, 12); Sfx.play("clang", p)
-		"scrap": fx.burst("blast", p); fx.burst("smoke", p + Vector3.UP * 2.0); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
+		"scrap": fx.burst("blast", p); fx.burst("fire", p + Vector3.UP * 2.0); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
 		"hit": fx.sparks(p, 12); Sfx.play("hit", p); if ents.view.has(x): ents.view[x].flash = 1.0
 		"death": if not ents.fallen.has(x[0]): ents.died(x[0], x[1], p, x[2]); fx.burst("land", p); Sfx.play("fall", p)
 		"parry": fx.sparks(p + Vector3.UP * 1.3, 30); fx.flash(p + Vector3.UP, Color(1, 0.9, 0.6), 5.0, 9.0, 0.2); Sfx.play("parry", p); shake(0.3)
@@ -165,7 +165,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"tracer": p = builds.fired(p, x); fx.beam(p, x, Color(1.0, 0.5, 0.2), 0.04, 0.12); fx.flash(p, Color(1, 0.6, 0.3), 4.0, 9.0, 0.10); fx.sparks(x, 8); Sfx.play("dart", p, 0.7)
 		"harpoon": p = builds.fired(p, x); fx.beam(p, x, Color(1.6, 1.3, 0.9), 0.07, 0.5); Sfx.play("harpoon", p); shake(0.1)
 		"bash": fx.burst("land", p); fx.sparks(p, 8); Sfx.play("clang", p)
-		"explode": fx.burst("blast", p); fx.burst("smoke", p); fx.flash(p + Vector3.UP, Color(1, 0.55, 0.2), 14.0, 28.0, 0.35); Sfx.play("explode", p); shake(0.5)
+		"explode": fx.burst("blast", p); fx.burst("fire", p + Vector3.UP); fx.flash(p + Vector3.UP * 2.0, Color(1, 0.55, 0.2), 20.0, 36.0, 0.5); Sfx.play("explode", p); shake(0.5)
 		"chip": fx.sparks(p + Vector3.UP * 0.4, 6); Sfx.play("chip", p)
 		"wormsign": Sfx.play("wormsign", p, 1.0)
 		"emerge": Sfx.play("worm_roar", p, 1.2); tv.scuff(p, 26.0, 1.0)   # dust and shaking come with the breach, the bite and the fall, see EntView._up_worm

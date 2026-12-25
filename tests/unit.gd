@@ -98,6 +98,21 @@ func test_harvester() -> void:
 	s.request(1, "auto", [h.id]); ok(h.auto, "autopilot"); s.threat = -1e6; run(s, 240)
 	ok(s.spice.extracted > 250.0, "extracted %.0f" % s.spice.extracted); ok(s.stats.get("unloaded", 0.0) > 200.0, "unloaded %.0f state %s" % [s.stats.get("unloaded", 0.0), h.state])
 
+## On autopilot they run for the rock when a worm hunts them, work on afterwards, and a fleet calls no more worms than one of them.
+func test_autopilot() -> void:
+	var lost := 0; var fled := 0; var dug := 0.0; var worms := []
+	for n in [1, 5]:
+		var s := sim(); s.credits = 1e6; s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.techs.autopilot = true; s.fac.add("pad", Vector2i(-6, 34), 0); var hs := []; var came := {}; var ran := {}
+		for i in n: var h := s.spawn("harvester", Data.erg_center(0) + Vector2.from_angle(i * 1.3) * 30.0); h.hp = 1000; h.maxhp = 1000; h.auto = true; h.state = "seek"; hs.append(h)
+		for i in 24000:
+			s.tick(0.1); if i % 5: continue
+			for e: Sim.Ent in s.ents.values(): if e.kind == "worm": came[e.id] = true
+			for h: Sim.Ent in hs: if h.state == "away": ran[h.id] = true
+		for h: Sim.Ent in hs: if not s.ents.has(h.id): lost += 1
+		worms.append(came.size()); fled += ran.size(); dug += s.spice.extracted
+	ok(lost == 0, "%d of 6 eaten in 40 minutes, %d ran" % [lost, fled]); ok(fled > 0, "they do run"); ok(worms[1] <= worms[0] + 3, "worms: %d for one, %d for five" % worms); ok(dug > 6000.0, "and they still dig: %.0f" % dug)
+	var t := sim(); t.join(1, "A"); t.credits = 1e6; var d := t.spawn("harvester", Data.erg_center(0)); d.auto = true; d.state = "away"; var q: Sim.P = t.players[1]; q.pos = t.terrain.at(d.pos + Vector2(4, 0)); t.request(1, "enter", [d.id]); ok(q.vehicle == d.id, "you can climb into one that runs")
+
 ## A new world: nothing stands, and everything about home comes from what you build.
 func test_base() -> void:
 	var s := Sim.new(5); var j := s.join(1, "A"); var p: Sim.P = s.players[1]; ok(s.fac.home() == null and s.hub_cap() == Data.BARE_CAP, "you start with nothing, cap %d" % s.hub_cap())
@@ -128,7 +143,7 @@ func test_raid_walls() -> void:
 	while t < 240.0 and broke < 0.0: s.tick(0.05); t += 0.05; if s.ruins: broke = t
 	ok(broke > 8.0 and broke < 200.0, "a lone raider breaks something after %.0f s, stands at %s" % [broke, e.pos])
 func test_worm() -> void:
-	var s := sim(); s.join(1, "A"); var h := s.spawn("harvester", Data.erg_center(0)); h.maxhp = 600; h.hp = 600; h.dig = true; h.auto = true; h.state = "dig"; h.target = h.pos; s.techs.erase("carryall")
+	var s := sim(); s.join(1, "A"); var h := s.spawn("harvester", Data.erg_center(0)); h.maxhp = 600; h.hp = 600; h.dig = true; h.driver = 1; s.players[1].vehicle = h.id; s.techs.erase("carryall")   # one on autopilot would run, see test_autopilot
 	s.threat = 100.0; s.worm_cd = 0.0; run(s, 2); ok(s.count_ents("worm") == 1, "worm came"); run(s, 45); ok(h.hp < 600, "worm bites %.0f" % h.hp)
 	var t := sim(); t.join(1, "A"); t.fac.add("dock", Vector2i(10, 10), 0); h = t.spawn("harvester", Data.erg_center(0)); h.maxhp = 600; h.hp = 600; h.dig = true; h.auto = true; h.state = "dig"; h.target = h.pos
 	t.spawn_worm(h.pos); run(t, 40); ok(h.hp == 600, "carryall saves it")

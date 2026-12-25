@@ -19,7 +19,7 @@ const DEEP_R := 60.0
 const DEEPS := ["The Hollow", "Long Quiet", "Swallower", "Old Mother's Bed", "Mile of Nothing"]
 const DRUM_TIME := 180.0             ## seconds a drumstake runs once wound
 const DRUM_CALL := 12                ## seconds of drumming until a worm answers
-## Water in your suit, 0 to 100. Only sunlit sand takes it. Below `low` you cannot run, at 0 you weaken to `weak_hp`, but thirst never kills.
+## Water in your skin, 0 to 100. Only sunlit ground takes it. Below `low` you cannot run, at 0 you weaken to `weak_hp`, but thirst never kills.
 const WATER := {walk = 0.2, run = 0.3, refill = 14.0, low = 25.0, weak = 1.5, weak_hp = 40.0, trap = 9.0}
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
 ## How tall a building is to someone walking into it.
@@ -115,15 +115,15 @@ const BUILDINGS := {
 	dock = {name = "Seraph perch", cat = "Manna", size = 4, hp = 600, power = -20, kind = "dock", cost = {frame = 10, motor = 12, circuit = 20}, tech = "carryall", desc = "A seraph snatches up to 3 harvesters away from serpents."},
 	miner = {name = "Ore miner", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 12}, place = "ore", desc = "60 ore a minute. Place it on an ore vein."},
 	sandpump = {name = "Silica pump", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 14, gear = 4}, tech = "glasswork", desc = "60 sand a minute, anywhere."},
-	windtrap = {name = "Wind trap", cat = "Production", size = 2, hp = 200, power = -3, kind = "miner", rate = 40.0, cost = {plate = 20, wire = 10}, tech = "windtraps", desc = "40 water a minute. Refills your suit when you stand close."},
+	windtrap = {name = "Dew lily", cat = "Production", size = 2, hp = 200, power = -3, kind = "miner", rate = 40.0, cost = {plate = 20, wire = 10}, tech = "windtraps", desc = "40 water a minute. Fills your water when you stand close."},
 	smelter = {name = "Smelter", cat = "Production", size = 2, hp = 250, power = -6, kind = "crafter", cost = {plate = 16}, desc = "Plates, wire, glass, steel.", panel = ""},
 	assembler = {name = "Assembler", cat = "Production", size = 3, hp = 300, power = -10, kind = "crafter", cost = {plate = 30, wire = 10}, desc = "Gears, circuits, motors, canned manna and more.", panel = ""},
 	refinery = {name = "Refinery", cat = "Production", size = 3, hp = 350, power = -14, kind = "crafter", cost = {plate = 40, gear = 10, wire = 20}, tech = "refining", desc = "Refined manna, fuel, serpent feed, essence, living water.", panel = ""},
 	seller = {name = "Tower of Babel", cat = "Trade", size = 4, hp = 800, power = -15, kind = "seller", cost = {plate = 60, gear = 20, wire = 40}, tech = "orbital", desc = "Sells everything belts bring it, at the market price."},
-	turbine = {name = "Wind turbine", cat = "Power", size = 2, hp = 150, power = 24, kind = "wind", cost = {plate = 16, wire = 8}, desc = "24 kW, more in a storm."},
-	solar = {name = "Solar array", cat = "Power", size = 2, hp = 120, power = 45, kind = "solar", cost = {glass = 20, circuit = 4, plate = 10}, tech = "solar", desc = "45 kW in full sun, nothing at night."},
-	generator = {name = "Fuel generator", cat = "Power", size = 2, hp = 300, power = 160, kind = "burner", burn = "fuel", burn_rate = 12.0, cost = {steel = 20, motor = 4, circuit = 6}, tech = "fuel", desc = "160 kW. Burns 12 manna fuel a minute."},
-	reactor = {name = "Manna reactor", cat = "Power", size = 4, hp = 900, power = 900, kind = "burner", burn = "canned", burn_rate = 6.0, cost = {frame = 30, core = 10, motor = 30}, tech = "reactor", desc = "900 kW. Burns 6 canned manna a minute."},
+	turbine = {name = "Wind flower", cat = "Power", size = 2, hp = 150, power = 24, kind = "wind", cost = {plate = 16, wire = 8}, desc = "24 kW, more in a storm."},
+	solar = {name = "Great sunflower", cat = "Power", size = 2, hp = 120, power = 45, kind = "solar", cost = {glass = 20, circuit = 4, plate = 10}, tech = "solar", desc = "45 kW in full sun, nothing at night."},
+	generator = {name = "Burning bush", cat = "Power", size = 2, hp = 300, power = 160, kind = "burner", burn = "fuel", burn_rate = 12.0, cost = {steel = 20, motor = 4, circuit = 6}, tech = "fuel", desc = "160 kW. Burns 12 manna fuel a minute, and is not consumed."},
+	reactor = {name = "Pillar of fire", cat = "Power", size = 4, hp = 900, power = 900, kind = "burner", burn = "canned", burn_rate = 6.0, cost = {frame = 30, core = 10, motor = 30}, tech = "reactor", desc = "900 kW. Burns 6 canned manna a minute."},
 	worm_pen = {name = "Serpent pit", cat = "Serpents", size = 6, hp = 900, power = -20, kind = "crafter", cost = {steel = 60, glass = 60, motor = 8}, tech = "worm_pens", place = "sand", desc = "Raises small serpents for gall and scales. A hungry one breaks out.", panel = "A hungry serpent breaks out."},
 	thumper = {name = "Ram's horn", cat = "Serpents", size = 1, hp = 60, power = 0, kind = "thumper", cost = {plate = 10, gear = 4}, tech = "thumpers", place = "sand", desc = "Sounds for 3 minutes and draws serpents away from your harvesters. In deep grass one always comes."},
 	wall = {name = "Bulwark", cat = "Defence", size = 1, hp = 500, power = 0, kind = "wall", cost = {plate = 8}, desc = ""},
@@ -181,16 +181,16 @@ const TECHS := {
 	turrets = {name = "Dart turrets", level = 3, cost = 5000, items = {gear = 50, wire = 60}, desc = "The four houses are coming."},
 	blade2 = {name = "Tempered blade", level = 2, cost = 3500, items = {plate = 80}, desc = "+50 % sword damage. Each of you makes one at a workshop."},
 	glasswork = {name = "Glasswork", level = 3, cost = 4000, items = {plate = 100}, desc = "Silica pumps and glass."},
-	windtraps = {name = "Wind traps", level = 3, cost = 4500, items = {plate = 80, wire = 60}, desc = "Pull water from the air."},
+	windtraps = {name = "Dew lilies", level = 3, cost = 4500, items = {plate = 80, wire = 60}, desc = "They drink the morning air."},
 	silos = {name = "Storage silos", level = 2, cost = 3000, items = {plate = 120}, desc = ""},
 	canning = {name = "Canning", level = 4, cost = 12000, items = {refined = 150, plate = 200}, desc = "Canned manna: the export standard."},
 	steelwork = {name = "Fireforged steel", level = 4, cost = 14000, items = {plate = 300, residue = 200}, desc = "Residue has a use after all."},
 	electronics = {name = "Electronics", level = 4, cost = 18000, items = {wire = 300, glass = 150}, desc = ""},
 	autopilot = {name = "Harvester autopilot", level = 3, cost = 5000, items = {wire = 60, gear = 40}, desc = "Harvesters drive themselves, and run for the rock when a serpent comes."},
 	motors = {name = "Motors", level = 5, cost = 30000, items = {steel = 150, wire = 400}, desc = ""},
-	fuel = {name = "Manna fuel", level = 5, cost = 34000, items = {residue = 600, water = 300}, desc = "Fuel generators."},
+	fuel = {name = "Manna fuel", level = 5, cost = 34000, items = {residue = 600, water = 300}, desc = "Lights the burning bush."},
 	shield = {name = "Halo", level = 5, cost = 26000, items = {circuit = 80, glass = 80}, desc = "Stops fast attacks. Drives serpents mad in the open."},
-	solar = {name = "Solar arrays", level = 5, cost = 28000, items = {glass = 200, circuit = 50}, desc = "Let there be light."},
+	solar = {name = "Great sunflowers", level = 5, cost = 28000, items = {glass = 200, circuit = 50}, desc = "Let there be light."},
 	catapult = {name = "Pilgrim catapult", level = 5, cost = 12000, items = {gear = 100}, desc = "Public transport."},
 	hooks = {name = "Shepherd's crook", level = 6, cost = 36000, items = {steel = 100, gear = 100}, desc = "A serpent that trusts you carries you."},
 	worm_pens = {name = "Serpent pits", level = 6, cost = 38000, items = {steel = 250, glass = 250, motor = 30}, desc = "Farm serpents for gall."},
@@ -210,7 +210,7 @@ const TECHS := {
 	logic = {name = "Logic cores", level = 10, cost = 270000, items = {circuit = 1500, motor = 400}, desc = "A machine that thinks. Tell no one."},
 	harvester3 = {name = "Harvester Mk3", level = 10, cost = 380000, items = {frame = 300, core = 40}, desc = "Twice the digging rate of Mk2. Enormous hoppers."},
 	elixir = {name = "Living water", level = 11, cost = 680000, items = {essence = 800, tooth = 60, core = 100}, desc = "Whoever drinks shall never thirst. Mostly they see conveyor belts."},
-	reactor = {name = "Manna reactor", level = 12, cost = 540000, items = {frame = 400, core = 120}, desc = "900 kW of questionable physics."},
+	reactor = {name = "Pillar of fire", level = 12, cost = 540000, items = {frame = 400, core = 120}, desc = "To give them light, by day and night."},
 	deep_drill = {name = "Deep drilling", level = 13, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Derricks work three times faster."},
 	behemoth = {name = "Behemoth hauler", level = 11, cost = 600000, items = {frame = 350, motor = 300, core = 60}, desc = "Raw manna for your refineries, the rest sold abroad. Slow, and survives an old serpent's coils."},
 	leviathan = {name = "Leviathan crawler", level = 14, cost = 1600000, items = {frame = 700, core = 300, motor = 400}, desc = "Refines as it digs, sells what stores cannot take. Wakes an old serpent: call the cherub, or lose it."},
@@ -393,7 +393,7 @@ const OBJECTIVES := [
 	{id = "gear", text = "Lead the port into an assembler, and the assembler back to your shack", why = "One machine's product is the next one's material. That is a factory.", goal = 10, mark = "port", pick = "assembler"},
 	{id = "room", text = "Build a whole room against your shack", why = "Indoors is shade and shelter. A bunk and storage racks go in there.", goal = 1, mark = "hub", pick = "room"},
 	{id = "study", text = "Build a research station with {build}", why = "You can read about research anywhere, but you learn it here.", goal = 1, mark = "hub", pick = "study"},
-	{id = "power", text = "Build a wind turbine", why = "Short of power, every machine runs slower.", goal = 1, mark = "", pick = "turbine"},
+	{id = "power", text = "Build a wind flower", why = "Short of power, every machine runs slower.", goal = 1, mark = "", pick = "turbine"},
 	{id = "tech_harvester", text = "Research the manna harvester at the research station with {use}", why = "", goal = 1, mark = "study", pick = "harvester"},
 	{id = "garage", text = "Build a garage near your shack", why = "Harvesters roll out at its gate. Leave open ground in front of it.", goal = 1, mark = "hub", pick = "garage"},
 	{id = "harvester", text = "Buy a harvester at the garage, then drive it with {use}", why = "", goal = 1, mark = "harvester", pick = "harvester"},

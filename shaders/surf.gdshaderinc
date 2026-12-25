@@ -111,6 +111,9 @@ mat3 rigged(vec2 uv, vec2 uv2, float work, float act, out vec3 from, out vec3 to
 		case 4: to.y += 0.13 * sin(w); break;
 		case 5: to.y -= 0.13 * sin(w); break;
 		case 6: return about_x(0.17 * sin(w));
+		case 9: { float t = floor(TIME * 12.0) / 12.0, h = act * (0.86 + 0.20 * sin(t * 7.3 + from.x * 9.0 + from.z * 5.0) + 0.12 * sin(t * 11.9 - from.z * 13.0)); return mat3(vec3(0.35 + 0.65 * act, 0.0, 0.0), vec3(sin(t * 5.1 + from.z * 7.0) * 0.07, 0.10 + h, cos(t * 4.3 + from.x * 7.0) * 0.07), vec3(0.0, 0.0, 0.35 + 0.65 * act)); }   // a tongue of fire: embers when nothing feeds it
+		case 10: { float g = fract(work / 3.0 + from.z * 3.1); to.y -= 4.0 * g * g; return mat3(step(0.001, act) * smoothstep(0.0, 0.12, g)); }   // a drop
+		case 11: return about_y(-work * T60 * 6.0);
 		case 7: return about_x(0.34 * sin(work * T60 * 7.0 - from.y * 1.1) * (0.35 + 0.65 * act));
 	}
 	return mat3(1.0);

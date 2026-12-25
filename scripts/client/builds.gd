@@ -227,7 +227,7 @@ func _share_lamps(cam: Vector3) -> void:
 		if q.stay or q.k > 0.0 or want.is_empty(): continue
 		q.id = want.keys()[0]; want.erase(q.id); q.stay = true
 ## Smoke of what works and of what is badly hit, near the player. A few plumes, made while loading and lent out: [emitter, building, seconds until free].
-const FLUES := {smelter = [Vector3(0, 5.75, 1.60), 0.7, "smoke"], refinery = [Vector3(1.72, 7.4, 1.05), 0.7, "soft"], generator = [Vector3(0.85, 4.7, 1.18), 0.8, "smoke"], reactor = [Vector3(0, 7.6, 0), 1.0, "thin"]}
+const FLUES := {smelter = [Vector3(0, 5.75, 1.60), 0.7, "smoke"], refinery = [Vector3(1.72, 7.4, 1.05), 0.7, "soft"], generator = [Vector3(0, 4.3, 0), 0.5, "thin"], reactor = [Vector3(0, 8.2, 0), 1.0, "thin"]}
 const PLUME := 5.0; var plumes: Array = []; var _puff := 0.0
 func _plumes(dt: float, cam: Vector3) -> void:
 	var w := get_parent() as World; if w == null or Settings.v.particles < 0.05: return

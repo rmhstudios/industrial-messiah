@@ -395,6 +395,97 @@ def organ(M):
     for i, h in enumerate(H): x = (i-4)*.66; y = -2.6-.30*(4-abs(i-4))*.4; M.lathe('gild' if i % 2 == 0 else 'copper', (x,y,3.0), [(.10,0),(.27,.9),(.29,1.0),(.29,h),(.34,h+.05),(.34,h+.22),(.27,h+.22),(.25,h-.4)], 18); M.box('dark', (x,y+.27,4.15), (.24,.06,.36), bevel=.0)
     for x in (-1.9,1.9): spire(M, 'marble', (x,2.75,7.0), .42, 4.6); M.box('marble', (x,2.75,.6), (.62,.6,6.6), bevel=.04)
     spire(M, 'gild', (0,2.4,11.3), .20, 2.6)
+def petal(M, m, at, d, n, L, W, cup=.25, bend=.3, tip=.35, rows=7, cols=4, thick=.03):
+    """One petal of a flower somebody built: from `at` along d, n is the side that looks up. cup: its edges rise, bend: its end falls back."""
+    at, d, n = Vector(at), Vector(d).normalized(), Vector(n); n = (n-d*n.dot(d)).normalized(); x = d.cross(n); bm = bmesh.new(); T = []
+    for off in (0., thick):
+        g = []
+        for j in range(rows+1):
+            t = j/rows; w = W*.5*(sin(pi*min(1., (t*.86+.14))**(1.25-tip))**.75 if t < 1 else .0)+(.02 if t == 1 else 0); c = at+d*L*(t-.12*abs(bend)*t*t)+n*L*bend*(-t*t+.55*t)
+            g.append([bm.verts.new(c+x*w*(2*i/cols-1)+n*(cup*w*(2*i/cols-1)**2-off*(1-.6*t))) for i in range(cols+1)])
+        T.append(g)
+    for k, g in enumerate(T):
+        for j in range(rows):
+            for i in range(cols): q = (g[j][i], g[j][i+1], g[j+1][i+1], g[j+1][i]); bm.faces.new(q if k == 0 else q[::-1])
+    A, B = T; rim = [(j, 0) for j in range(rows+1)]+[(rows, i) for i in range(1, cols+1)]+[(j, cols) for j in range(rows-1, -1, -1)]+[(0, i) for i in range(cols-1, 0, -1)]
+    for a, b in zip(rim, rim[1:]+rim[:1]): bm.faces.new((A[a[0]][a[1]], A[b[0]][b[1]], B[b[0]][b[1]], B[a[0]][a[1]]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, m, bm)
+def tongues(M, at, r, h, n, seed=1, fat=.75, code=9):
+    """A fire: tongues that rise from where they stand while it burns and sink to embers when it does not."""
+    rng = random.Random(seed); at = Vector(at)
+    for i in range(n):
+        a = i*2.4; q = r*math.sqrt((i+.3)/n); o = at+Vector((cos(a)*q, sin(a)*q, 0)); H = h*(1.05-.62*(q/r)**1.5)*rng.uniform(.75, 1.1); w = (.15+.09*rng.random())*(r**.5)*fat*(1.25 if q < r*.5 else 1); lean = Vector((-cos(a), -sin(a), 0))*q*.55; tw = rng.uniform(-1, 1)
+        P = [o+lean*t+Vector((sin(t*5+tw*3)*w*.45, cos(t*4+tw*5)*w*.45, H*t)) for t in (0,.12,.28,.46,.64,.82,1)]; M.rig(code, tuple(o)); bm = bmesh.new(); R = []
+        for p, k in zip(P, (.55,.95,1.0,.78,.50,.24,.02)): R.append([bm.verts.new(p+Vector((cos(b), sin(b), 0))*w*k) for b in [j*tau/6 for j in range(6)]])
+        for u, v in zip(R, R[1:]):
+            for j in range(6): bm.faces.new((u[j], u[(j+1)%6], v[(j+1)%6], v[j]))
+        put(M, 'halo' if i < n*.30 else 'gild' if i % 3 == 0 else 'glow', bm); M.rig()
+@model
+def windtrap(M):
+    # the dew lily: a white cup six metres tall that drinks the morning air. What it gathers falls from its lip into a basin
+    M.fine = .8; rng = random.Random(4); plinth(M, 4, .28); M.lathe('marble', (0,.55,.20), [(1.05,0),(1.18,.08),(1.20,.62),(1.12,.70),(1.00,.66),(.96,.20),(.02,.20)], 36); M.lathe('water', (0,.55,.20), [(.02,.52),(.98,.52)], 32); M.lathe('gild', (0,.55,.20), [(1.17,.58),(1.23,.61),(1.23,.68),(1.15,.72),(1.17,.58)], 36)
+    S = [Vector(q) for q in ((0,-1.15,.2),(.05,-1.25,1.2),(.02,-1.20,2.3),(-.02,-.92,3.3),(0,-.50,4.05))]; M.tube('stem', S, .24, 14, .17); [M.lathe('gild', tuple(S[k]), [(.20,-.05),(.29,-.03),(.29,.03),(.20,.05),(.20,-.05)], 18, rot=(-8*k,0,0)) for k in (1,3)]
+    for a, l, w in ((-.5,1.9,.85),(1.1,1.5,.70),(3.5,1.8,.80),(2.5,1.3,.62),(4.7,1.4,.65)): petal(M, 'stem', S[0]+Vector((cos(a)*.15, sin(a)*.15, .06)), (cos(a)*.75, sin(a)*.55, 1.0), (-cos(a), -sin(a), .7), l, w, .35, .75, .2)
+    ax = Vector((0,.56,1)).normalized(); c = S[-1]; e1 = Vector((1,0,0)); e2 = ax.cross(e1); ring_ = lambda a: e1*cos(a)+e2*sin(a)
+    M.lathe('stem', c, [(.16,-.12),(.30,.02),(.40,.22),(.36,.34),(.02,.36)], 20, rot=(-29.2,0,0))
+    for k, (m, L, W, up) in enumerate((('marble',2.35,1.38,1.05),('white',2.25,1.22,1.55))):
+        for i in range(3 if k else 3): a = (i+.5*k)*tau/3+pi/2+(pi/3 if k else 0)*0; o = ring_(a); petal(M, m, c+ax*.18+o*.20, o*.80+ax*up, ax-o*.6, L, W, .55, .62, .42, 9, 6, .035)
+    for i in range(6): a = i*tau/6+.3; o = ring_(a); p = c+ax*.25; q = [p+o*.05, p+ax*.7+o*.12, p+ax*1.25+o*.30, p+ax*1.60+o*.52]; M.tube('gild', q, .030, 7, .022); M.ball('gild', q[-1], .085, (1,1,.6), 10)
+    M.tube('stem', [c+ax*.2, c+ax*1.2, c+ax*1.75], .06, 8, .045); M.ball('peach', c+ax*1.80, .12, (1,1,.8), 12)
+    lip = Vector((0,.62,4.85))
+    for i in range(4): M.rig(10, (0,.55+.12*((i*7)%3-1),4.70)); M.lathe('water', (.30*cos(i*2.1),.55+.30*sin(i*2.1),4.62), [(.002,-.10),(.055,-.05),(.065,0),(.040,.08),(.002,.20)], 10); M.rig()
+    M.ball('glowblue', (1.55,1.55,.55), .07); M.cyl('marble', (1.55,1.55,.26), .09, .24, seg=12)
+@model
+def turbine(M):
+    # the wind flower: petals on a tall stem. It is the first thing a crew builds, so it is seen from everywhere
+    M.fine = .9; plinth(M, 4, .3); M.lathe('marble', (0,0,.22), [(.95,0),(.98,.10),(.80,.22),(.62,.52),(.50,.70),(.02,.72)], 28); M.lathe('gild', (0,0,.80), [(.50,0),(.58,.02),(.58,.10),(.48,.12),(.50,0)], 24)
+    S = [Vector((.05*sin(t*5), 0-.10*sin(t*3), .85+6.0*t)) for t in [i/12 for i in range(13)]]; M.tube('stem', S, .34, 16, .17)
+    for t, a, l in ((.02,.4,1.9),(.02,2.5,1.7),(.02,4.6,1.8),(.30,1.2,1.25),(.42,4.0,1.15),(.62,2.4,.80)): p = S[int(t*12)]; o = Vector((cos(a), sin(a), 0)); petal(M, 'stem', p+o*.18, o*.95+Vector((0,0,.85)), Vector((0,0,1))-o*.6, l, l*.42, .35, .70, .25)
+    M.lathe('stem', (0,-.42,7.25), [(.02,-.05),(.20,.0),(.40,.30),(.46,.75),(.36,1.05),(.02,1.08)], 22, rot=(-90,0,0))
+    for i in range(7): a = i*tau/7; o = Vector((cos(a),0,sin(a))); petal(M, 'stem', Vector((0,.40,7.25))+o*.36, o*.9+Vector((0,.35,0)), Vector((0,1,0)), .62, .34, .2, .5, .1)
+    M.tube('stem', [S[-1], S[-1]+Vector((0,-.05,.25)), Vector((0,-.1,7.25))], .19, 12)
+    M.part('rotor', (0,.95,7.25)); C = Vector((0,.92,7.25)); M.lathe('gild', (0,.70,7.25), [(.02,-.05),(.42,0),(.50,.10),(.44,.26),(.24,.40),(.02,.44)], 28, rot=(-90,0,0))
+    for i in range(16): a = i*2.4; q = .40*math.sqrt((i+.5)/16); M.ball('copper', (cos(a)*q, 1.12-.25*q*q*4*.4, 7.25+sin(a)*q), .045, seg=8)
+    for i in range(6):   # each a little turned about its own length, or the wind would find no hold
+        a = i*tau/6; o = Vector((sin(a),0,cos(a))); f = Vector((cos(a),0,-sin(a))); petal(M, ('sail','white')[i % 2], C+o*.34-Vector((0,.06,0)), o, Vector((0,1,0))+f*.55, 3.05, 1.42, .16, .16, .30, 9, 6, .05); M.tube('gild', [C+o*.30-Vector((0,.03,0)), C+o*1.0+Vector((0,.02,0)), C+o*1.7+Vector((0,.05,0))], .045, 7, .015)
+@model
+def solar(M):
+    # the great sunflower: its face follows the sun
+    M.fine = .8; plinth(M, 4, .25); M.lathe('concrete', (0,0,.18), [(.80,0),(.82,.10),(.55,.24),(.40,.40),(.02,.42)], 26); S = [Vector((.05*sin(t*4),-.10*sin(t*pi),.45+1.95*t)) for t in [i/8 for i in range(9)]]; M.tube('stem', S, .22, 14, .15)
+    for a, l, z in ((.3,1.55,0),(2.2,1.45,1),(3.6,1.55,0),(5.2,1.40,1)): o = Vector((cos(a), sin(a), 0)); petal(M, 'stem', S[z]+o*.12, o+Vector((0,0,.62)), Vector((0,0,1)), l, l*.52, .30, .72, .3)
+    H = Vector((0,0,2.55)); Q = Matrix.Rotation(math.radians(24), 3, 'X'); u = lambda *q: H+Q @ Vector(q); up = Q @ Vector((0,0,1)); M.part('panel', tuple(H))
+    M.lathe('stem', tuple(H), [(.10,-.26),(.45,-.20),(.95,-.06),(.98,.0),(.02,.0)], 28, rot=(24,0,0)); M.lathe('leather', tuple(H), [(.98,-.02),(1.02,.05),(.92,.13),(.55,.10),(.02,.06)], 32, rot=(24,0,0))
+    for i in range(150):   # the seeds are what drinks the light: glass in the spiral every sunflower grows
+        a = i*2.39996; r = .90*math.sqrt((i+.5)/150); M.ball('glass' if (i // 5) % 2 else 'copper', u(cos(a)*r, sin(a)*r, .075+.06*(r/.9)**2), .046, (1,1,.75), 6)
+    for k, (n, L, W, m) in enumerate(((16,.98,.44,'duck'),(16,.84,.40,'gild'))):
+        for i in range(n): a = (i+.5*k)*tau/n; o = Q @ Vector((cos(a), sin(a), 0)); petal(M, m, u(cos(a)*.90, sin(a)*.90, .03-.05*k), o+up*(.10+.18*k)*(1 if i % 2 else .4), up, L*(1+.08*sin(i*2.7)), W, .25, .22*(1 if i % 3 else -.2), .15, 6, 4, .025)
+@model
+def generator(M):
+    # the burning bush: it stands on an altar, burns, and is not consumed
+    M.fine = .8; rng = random.Random(21); plinth(M, 4, .3); frustum(M, 'marble', (0,0), (1.40,1.40), (1.30,1.30), .25, .62, .04); frustum(M, 'stone', (0,0), (1.12,1.12), (1.04,1.04), .60, 1.42, .04); frustum(M, 'marble', (0,0), (1.24,1.24), (1.26,1.26), 1.40, 1.62, .04)
+    for i in range(4):   # horns at the corners, a coal grate in every side
+        a = i*pi/2; Q = Matrix.Rotation(a, 3, 'Z'); q = lambda *v: tuple(Q @ Vector(v)); M.tube('gild', [q(1.12,1.12,1.58), q(1.20,1.20,1.80), q(1.12,1.12,2.02)], .11, 10, .02); arch(M, 'marble', q(0,1.10,.64), .74, .76, .16, .10, i*90, 8); M.box('dark', q(0,1.06,.64), (.74,.10,.55), rot=(0,0,i*90), bevel=0); M.box('glow', q(0,1.10,.66), (.60,.05,.24), rot=(0,0,i*90), bevel=0); [M.cyl('gild', q(x,1.15,.66), .018, .50, seg=6, bevel=0) for x in (-.2,0,.2)]
+    M.lathe('dark', (0,0,1.56), [(.98,.06),(.90,.12),(.02,.10)], 24); [M.ball('rust', (cos(i*2.4)*.86*math.sqrt(i/26), sin(i*2.4)*.86*math.sqrt(i/26), 1.70), rng.uniform(.09,.15), (1,1,.7), 7) for i in range(26)]
+    T = []; [grow(M, 'bark', rng, Vector((cos(a)*.16, sin(a)*.16, 1.62)), Vector((cos(a)*.45, sin(a)*.45, 1)), .60, .075, 3, T, .35, .30, (2,3), .74, 7, 4) for a in (.4,2.5,4.6)]
+    leaves(M, 'leafcrown', [(p+Vector([rng.uniform(-.16,.16) for _ in range(3)]), Vector([rng.uniform(-1,1), rng.uniform(-1,1), rng.uniform(-.2,1)]), rng.uniform(.17,.28), .11, rng.uniform(0,6)) for p, *_ in [(t[0] if isinstance(t, (tuple, list)) else t,) for t in T] for _ in range(9)])
+    tongues(M, (0,0,1.62), .92, 3.0, 34, 3, .50)
+    for s in (-1,1): M.rig(1, (s*1.52,0,1.02)); flywheel(M, (s*1.52,0,1.02), .54, .12, 'gild'); M.rig(); M.box('marble', (s*1.36,0,.28), (.16,.40,.86), bevel=.02)
+@model
+def reactor(M):
+    # the pillar of fire that went before them by night: eight columns, two rings of gold that turn about each other, and wings bowed over it
+    M.fine = 1.2; rng = random.Random(6); plinth(M, 8, .35); M.lathe('marble', (0,0,.25), [(3.55,0),(3.55,.30),(3.15,.32),(3.15,.62),(2.75,.64),(2.75,.94),(1.55,.96),(1.45,.80),(.02,.80)], 48); M.lathe('gild', (0,0,1.18), [(1.42,0),(1.58,.02),(1.58,.12),(1.42,.14),(1.42,0)], 40)
+    for i in range(8):
+        a = (i+.5)*tau/8; o = Vector((cos(a), sin(a), 0)); p = o*2.98; M.lathe('marble', (p.x,p.y,.55), [(.34,0),(.36,.10),(.27,.18),(.25,.30),(.21,4.05),(.27,4.15),(.36,4.30),(.36,4.42),(.02,4.42)], 16, lobes=8, depth=.05) ; M.lathe('gild', (p.x,p.y,4.62), [(.25,0),(.30,.03),(.30,.09),(.25,.12),(.25,0)], 14)
+        tongues(M, p+Vector((0,0,4.96)), .20, .95, 4, 40+i)
+    M.lathe('marble', (0,0,4.92), [(2.70,0),(3.26,0),(3.30,.10),(3.24,.26),(2.72,.26),(2.70,0)], 56); M.lathe('gild', (0,0,5.02), [(3.27,0),(3.33,.02),(3.33,.08),(3.27,.10),(3.27,0)], 56)
+    tongues(M, (0,0,1.05), 1.30, 6.6, 44, 9); tongues(M, (0,0,3.6), .95, 4.1, 20, 13)
+    for code, r, tilt in ((8,2.10,16),(11,2.42,-20)):   # wheels within wheels
+        M.rig(code, (0,0,3.55)); Q = Matrix.Rotation(math.radians(tilt), 3, 'X'); c = Vector((0,0,3.55)); M.tube('gild', [c+Q @ Vector((cos(k/64*tau)*r, sin(k/64*tau)*r, 0)) for k in range(65)], .085, 10)
+        for k in range(12): a = k*tau/12; o = Q @ Vector((cos(a), sin(a), 0)); M.ball('white', c+o*r, .17, (1,1,1), 14); M.ball('eye', c+o*(r+.10), .095, (1,1,1), 12)
+        M.rig()
+    for s in (-1,1):   # two wings that meet over the fire's back
+        root = Vector((s*1.0,-3.35,1.2)); wing(M, 'feather', root, Vector((s*.42,.10,1)).normalized(), Vector((-s*.75,.10,.45)).normalized(), Vector((s*.75,-.10,-.45)).normalized(), 5.6, 18, 1.9, .60, 'gild', 3); M.box('marble', (s*1.0,-3.35,.3), (.6,.6,1.1), taper=(.8,.8), bevel=.04)
+
 def horn(pts, r0, r1, seg=28, turns=1.6, wall=.86):
     """A ram's horn along pts, hollow: ridges run round it and its fold winds along it."""
     bm = bmesh.new(); R = []; n = len(pts); x = side((pts[1]-pts[0]).normalized())

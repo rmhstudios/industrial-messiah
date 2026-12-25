@@ -1,6 +1,6 @@
 extends Node
 ## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
-## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh], --join IP, --host x (open expedition for tests), --name S, --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 for the living title], --pad x|letters, --trailer PART
+## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x], --join IP, --host x (open expedition for tests), --name S, --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 for the living title], --pad x|letters, --trailer PART
 
 var world: World; var menu; var args := {}
 var scene: World   ## what runs behind the title
@@ -14,7 +14,7 @@ func _ready() -> void:
 	if Discord.app_id() != "" and not args.has("server") and not args.has("shot") and not args.has("trailer"): var dc := Discord.new(); dc.main = self; add_child(dc)
 	if args.has("nosave"): Settings.temp = true
 	if args.has("server"):
-		Net.dedicated = true; var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated")}; if args.has("load"): o.save = args.load
+		Net.dedicated = true; Net.awake = args.has("awake"); var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated")}; if args.has("load"): o.save = args.load
 		if not args.has("load") and not args.has("fresh") and not Settings.temp and Saves.exists(o.name): o.save = o.name   # started again: go on
 		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); print("SERVER ", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed] if e == "" else e); if e != "": get_tree().quit(1)
 		if e == "" and args.has("rich"): Stage.rich(Net.sim)

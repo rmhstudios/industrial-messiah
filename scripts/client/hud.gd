@@ -272,7 +272,7 @@ func on_message(m: String, d: Variant) -> void:
 		"finale": finale(d)
 		"obj": _card_now()
 func toast(t: String, kind := "info") -> void:
-	if kind == "worm" and t.begins_with("SERPENT") or kind == "raid": Sfx.play("note"); big(t.get_slice(".", 0).get_slice(":", 0), t.get_slice("\"", 1) if kind == "raid" else (t.get_slice(": ", 1) if ": " in t else "Get to rock. Break your step."), UI.SPICE if kind == "worm" else UI.BAD, 3.0); return   # said once, large
+	if kind == "worm" and t.begins_with("SERPENT") or kind == "raid": Sfx.play("note"); big(t.get_slice(".", 0).get_slice(":", 0), t.get_slice("\"", 1) if kind == "raid" else (t.get_slice(": ", 1) if ": " in t else "Get to rock. Break your step."), UI.AMBER if kind == "worm" else UI.BAD, 3.0); return   # said once, large
 	if kind != "chat": t = Pad.say(t)
 	var c: Color = {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.STONE); var g := UI.Plate.new(Vector4(32, 9, 16, 10), {cut = Vector4(0, 10, 10, 0), bar = c, bar_w = 14.0}); var l := UI.label(t, 15, UI.BONE.lerp(c, 0.45), "body", 500); if l.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > 390.0: UI.wrap(l, 390)
 	g.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; g.add_child(l); toasts.add_child(g); if toasts.get_child_count() > (2 if kind != "chat" else 5): var old := toasts.get_child(0); toasts.remove_child(old); old.queue_free()
@@ -493,7 +493,7 @@ func _research(c: Control) -> void:
 				for f in [_fill_tech.bind(holder, b, it, co), _learner.bind(b, it, co, k)]: f.call(); live.append(f)
 			g.add_child(p)
 		if n == 0: return
-		var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 15, UI.SPICE if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s manna" % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 14, UI.DIM))
+		var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 15, UI.AMBER if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s manna" % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 14, UI.DIM))
 		v.add_child(hd); v.add_child(g))
 
 func _market(c: Control) -> void:
@@ -523,7 +523,7 @@ func _stores(c: Control) -> void:
 func _deeds(c: Control) -> void:
 	_head(c, "Deeds", _count("%d of %d" % [Settings.achievements.size(), Data.ACHIEVEMENTS.size()])); var g := UI.grid(3, 10); _scroll(c, g, Vector2(976, 520))
 	_rows(Data.ACHIEVEMENTS.keys(), func(k):
-		var d: Dictionary = Data.ACHIEVEMENTS[k]; var got: bool = Settings.achievements.has(k); var p := UI.card(12); p.custom_minimum_size = Vector2(310, 66); p.modulate.a = 1.0 if got else 0.6; var t := UI.v(2); p.add_child(t); t.add_child(UI.label(("✦  " if got else "") + (d.name if got or not d.has("secret") else "Hidden deed"), 15, UI.SPICE if got else UI.BONE, "body", 600)); if got or not d.has("secret"): t.add_child(UI.wrap(UI.label(d.desc, 13, UI.DIM), 280))
+		var d: Dictionary = Data.ACHIEVEMENTS[k]; var got: bool = Settings.achievements.has(k); var p := UI.card(12); p.custom_minimum_size = Vector2(310, 66); p.modulate.a = 1.0 if got else 0.78; var t := UI.v(2); p.add_child(t); t.add_child(UI.label(("✦  " if got else "") + (d.name if got or not d.has("secret") else "Hidden deed"), 15, UI.AMBER if got else UI.BONE, "body", 600)); if got or not d.has("secret"): t.add_child(UI.wrap(UI.label(d.desc, 13, UI.DIM), 280))
 		g.add_child(p))
 func _machine(c: Control) -> void:
 	var b := machine; if b == null or not w.fac.all.has(b.id): close.call_deferred(); return
@@ -568,7 +568,7 @@ func _draw_map(m: Control) -> void:
 	m.draw_set_transform(Vector2(300, 300) - map_at * map_zoom, 0.0, Vector2.ONE * map_zoom)
 	var lm: ShaderMaterial = (m.get_child(0) as ColorRect).material; lm.set_shader_parameter("at", map_at / 600.0); lm.set_shader_parameter("span", 1.0 / map_zoom); var k := 600.0 / 2048.0; var P := func(p: Vector2) -> Vector2: return (p + Vector2(1024, 1024)) * k
 	for i in Data.ERGS.size(): var c: Vector2 = P.call(Data.erg_center(i)); var R: float = Data.ERGS[i].r * k; var f: float = w.st.left[i] / w.spice.nat.erg_total(i); m.draw_circle(c, R, Color(UI.SPICE, 0.08 + 0.26 * f), true, -1, true); m.draw_arc(c, R, 0, TAU, 64, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, R, 0, TAU, 64, UI.SPICE if w.claims[i] else UI.BONE, 1.4, true); _name(m, c, String(Data.ERGS[i].name), 13, UI.BONE)
-	for i in w.terrain.deeps.size(): var c: Vector2 = P.call(w.terrain.deeps[i]); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, UI.WATER, 1.4, true); _name(m, c, Data.DEEPS[i], 13, UI.WATER.lightened(0.5))
+	for i in w.terrain.deeps.size(): var c: Vector2 = P.call(w.terrain.deeps[i]); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, UI.WATER, 1.4, true); _name(m, c, Data.DEEPS[i], 13, UI.EYES.darkened(0.42))
 	for b: Factory.B in w.fac.all.values(): var q: Vector2 = P.call(b.center()); var z := maxf(1.0, b.size * 2.0 * k); m.draw_rect(Rect2(q - Vector2(z, z) * 0.5, Vector2(z, z)), Color(UI.BONE, 0.8))
 	for e in w.ents.view.values(): if e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper: m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in ["harvester", "thopter", "wreck", "airlifter"] else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
 	for id in w.ents.people: var a: Dictionary = w.ents.people[id]; var q: Vector2 = P.call(Vector2(a.pos.x, a.pos.z)); var f := Vector2(-sin(a.yaw), -cos(a.yaw)); var l := PackedVector2Array([q + f * 9.0, q - f * 6.0 + f.orthogonal() * 6.0, q - f * 2.5, q - f * 6.0 - f.orthogonal() * 6.0, q + f * 9.0]); m.draw_colored_polygon(l.slice(0, 4), UI.BONE if id == w.my_id else UI.EYES); m.draw_polyline(l, UI.INK, 1.4, true)

@@ -78,7 +78,7 @@ static func faces(b: Button, on := false, cut := 9.0) -> void:
 	for q in [["normal", WARM if on else IRON], ["hover", Color("ffdf9c") if on else Color("fff0cc")], ["pressed", Color("ffe2a8")], ["disabled", OFF]]: b.add_theme_stylebox_override(q[0], box(q[1], cut, Vector2(14, 8), "down" if q[0] == "pressed" else "up", SPICE if on else Color.TRANSPARENT))
 static func button(t: String, f: Callable, primary := false, size := 14) -> Button:
 	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_override("font", font("body", 600, 1)); b.add_theme_font_size_override("font_size", size); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var c := SPICE if primary else INK; var ink := Color("fffdf8") if primary else BONE; for q in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, ink)
+	var c := SPICE if primary else INK; var ink := BONE; for q in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, ink)
 	b.add_theme_color_override("font_disabled_color", Color(DIM, 0.5)); b.add_theme_stylebox_override("normal", box(c, 6)); b.add_theme_stylebox_override("hover", box(c.lightened(0.22) if primary else Color("ffe9bd"), 6)); b.add_theme_stylebox_override("pressed", box(c.darkened(0.10) if primary else Color("ffd98f"), 6)); b.add_theme_stylebox_override("disabled", box(OFF, 6, Vector2(14, 8), "down"))
 	b.pressed.connect(func(): Sfx.play("click"); f.call()); return b
 ## What the engine draws by itself: notes at the mouse pointer.

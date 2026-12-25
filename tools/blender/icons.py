@@ -33,7 +33,7 @@ for n in sys.argv[1:]:
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
     if n == 'room': room()
     elif n.startswith('gear_'): gear(n); s = bpy.context.scene
-    else: bpy.ops.import_scene.gltf(filepath=IN + n + '.glb')
+    else: bpy.ops.import_scene.gltf(filepath=IN + AS.get(n, n) + '.glb')
     import bmesh
     for o in [o for o in s.objects if o.type == 'MESH']:   # two faces in one plane trace black: lift every loose piece by its own hair's breadth
         b = bmesh.new(); b.from_mesh(o.data); left = set(b.verts); i = 0

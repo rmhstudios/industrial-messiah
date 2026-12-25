@@ -69,7 +69,7 @@ Free Macs at GitHub are rare, so nothing waits for one. The job *Rust core (mac)
 
 After a release the job *Mac* starts the build on a real one. If shaders are missing, as after a new Godot version, it compiles them and replaces the download. By hand: *Actions, Build, Run workflow*.
 
-- **"undefined symbol" in *Rust core (mac)*:** the core calls a system function it did not call before. Add it to `tools/ci/mac_symbols.txt`
+- **"undefined symbol" in *Rust core (mac)*:** the core calls a system function it did not call before, or the Rust version in `mac_core.sh` was raised. Add it to `tools/ci/mac_symbols.txt`
 
 ## Upscaling
 

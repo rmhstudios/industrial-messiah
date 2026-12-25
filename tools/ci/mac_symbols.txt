@@ -94,6 +94,7 @@ _pthread_mutexattr_settype
 _pthread_setname_np
 _pthread_threadid_np
 _read
+_readdir
 _readdir_r
 _realloc
 _recv

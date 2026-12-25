@@ -269,7 +269,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	EMISSION = glow * glow_power * lamp * (1.0 + dark * 1.8); if (through > 0.0) { BACKLIGHT = c * through; }
 #ifdef FIGURE
-	EMISSION += vec3(1.0, 0.35, 0.15) * who.z * 1.6;
+	EMISSION += vec3(1.0, 0.35, 0.15) * who.z * (0.08 + 1.5 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0));   // hit: its edge flares. Lit all over it is a paper cut-out
 	if (soft) { BACKLIGHT = c * 0.30; }
 #endif
 }

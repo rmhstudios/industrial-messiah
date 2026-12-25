@@ -318,6 +318,7 @@ def sifter(P):
     g = lambda *q: GRIP + Vector(q); P.tube('leather', [g(0,-.52+k*.055,.004*sin(k)) for k in range(17)], .014, 10, 'w2'); [P.lathe('steel', [(.017,0),(.019,.003),(.019,.016),(.017,.019)], g(0,y,0), (-90,0,0), 14, 'w2') for y in (-.50,-.12,.12,.33)]
     P.lathe('hull', [(.03,-.040),(.12,-.038),(.176,-.020),(.198,.018),(.206,.020),(.206,.028),(.194,.026),(.170,-.010),(.116,-.028),(.03,-.030)], g(0,.545,0), (0,0,0), 36, 'w2'); P.tube('copper', [g(.206*cos(a/40*tau), .545+.206*sin(a/40*tau), .026) for a in range(41)], .0065, 8, 'w2')
     [P.box('steel', g(.10*cos(a), .545+.10*sin(a), -.0405), (.150,.010,.006), (0,0,math.degrees(a)), 'w2', .002) for a in (0,pi/3,2*pi/3,pi,4*pi/3,5*pi/3)]
+    P.lathe('spice', [(.182,-.002),(.160,.004),(.120,.009),(.080,.018),(.045,.026),(.018,.030),(.002,.031)], g(.012,.538,0), (0,0,0), 40, 'w2')   # what it just scooped: an empty pan is a black disc in your face
 def wand(P):
     """Survey set for building: a hand lamp that draws the plan on the ground, and a slate for the other hand."""
     g = lambda *q: GRIP + Vector(q); P.tube('leather', [g(0,-.070+k*.013,0) for k in range(11)], .0175, 14, 'b3', flat=.85); P.lathe('copper', [(.012,0),(.021,.004),(.021,.014),(.012,.018)], g(0,-.086,0), (-90,0,0), 18, 'b3')

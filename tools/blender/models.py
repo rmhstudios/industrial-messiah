@@ -4,6 +4,8 @@ import sys, os, math, random
 sys.path.insert(0, os.path.dirname(__file__))
 from kit import Model
 from detail import Loft, Quad, Drum, plate, plates, hull as skin, clad, ladder, rail, ram, hose, lamp, frustum, mass, slab, pipe, ring, walk, cage, wheel, _n
+import kit
+kit.COL.update(gild=(.80,.55,.18),marble=(.86,.84,.80))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); R = random.Random(4)
 from mathutils import Vector, Matrix, Euler, noise
 sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau
@@ -53,19 +55,6 @@ def girder(M, a, b, y, z, w=.9, h=.85, bay=1.0):
     for i, x in enumerate(X): M.box('hull2', (x,y,z-.03), (.07,w,.06), bevel=0); M.box('hull2', (x,y,z+h-.03), (.07,w,.06), bevel=0)
     plates(M, 'hull2', Quad((a,y-w/2,z+h),(b,y-w/2,z+h),(b,y+w/2,z+h),(a,y+w/2,z+h)), [i/(n//2) for i in range(n//2+1)], [0,1], .02, .03, .04, .01); [rail(M, [(a,y+d,z+h+.07),(b,y+d,z+h+.07)], .85, step=1.2) for d in (-w/2,w/2)]
 @model
-def pad(M):
-    # an unloading bay: a grated pit between low walls, a gantry with a suction head over it
-    M.fine = 1.1; plinth(M, 8, .2); M.box('dark', (0,0,.14), (5.0,6.2,.08), bevel=0, plain=True); [M.box('steel', (0,-2.8+i*.35,.20), (4.7,.07,.07), bevel=0) for i in range(17)]; [M.box('hull2', (x,0,.18), (.14,6.2,.07), bevel=.01) for x in (-2.45,-.8,.8,2.45)]
-    for s in (-1,1):
-        mass(M, (s*3.38,.55,.2), (.46,2.75), (.26,2.62), 1.35, dict(front=1,back=1,left=6,right=6), [0,.5,1], {('left' if s > 0 else 'right',1,0):'slit',('left' if s > 0 else 'right',4,0):'slit'}, thick=.13, seed=4+s, post=.20, crown=.12); [frustum(M, 'stone', (s*3.74,y), (.18,.20), (.05,.14), .15, 1.2, .03, (-s*.16,0)) for y in (-1.4,.55,2.5)]
-        mass(M, (s*3.30,-3.15,.2), (.60,.72), (.36,.42), 4.0, 2, [0,.25,.5,.75,1], {('front',0,3):'dark'}, thick=.14, seed=7+s, post=.22); M.box('hull2', (s*3.2,-3.15,4.3), (.62,1.05,.30), bevel=.04)
-        [M.box('glow', (s*2.75,y,.21), (.10,.8,.04), bevel=0) for y in (3.0,-2.2)]; lamp(M, (s*2.6,-2.62,4.25), .11); [M.box('gold' if j % 2 else 'dark', (s*2.72,-1.6+j*.5,.20), (.16,.42,.02), bevel=0) for j in range(9)]
-    girder(M, -3.1, 3.1, -3.15, 4.55, .9, .75); ladder(M, (3.90,-3.15,.2), (3.72,-3.15,4.6), side=(0,1,0)); M.box('hull', (0,-3.1,3.98), (1.5,1.15,.55), taper=(.85,.85), bevel=.05); M.lathe('hull2', (0,-2.95,2.95), [(.62,0),(.66,.05),(.42,.55),(.30,.75),(.30,1.1)], 20); [M.lathe('rubber', (0,-2.95,3.70+k*.09), [(.30,0),(.35,.045),(.30,.09)], 18) for k in range(4)]; hose(M, (.5,-3.1,4.3), (2.9,-3.0,4.1), .5, .07); hose(M, (.5,-3.2,4.3), (2.9,-3.2,4.2), .35, .05)
-
-@model
-def wall(M): M.box('concrete', (0,0,-.8), (1.98,1.98,3.4), taper=(1,.5), bevel=.06); M.box('concrete2', (0,0,2.55), (1.98,1.2,.35), bevel=.04); M.box('dark', (0,.86,1.5), (1.2,.06,.10), rot=(-10,0,0), bevel=.01)
-
-@model
 def shrine(M):
     # two horns of stone close round a hanging light
     M.fine = .9; plinth(M, 6, .3); rr = random.Random(6)
@@ -75,19 +64,9 @@ def shrine(M):
     M.box('stone', (0,0,1.1), (2.6,2.6,.06), bevel=.02, plain=True); H = [curve(q, 4) for q in (((2.05,1.1),(2.30,2.0),(2.28,3.2),(1.98,4.5),(1.40,5.6),(.55,6.4),(.10,6.62)),((.20,6.36),(.62,5.75),(1.05,4.9),(1.32,3.9),(1.36,2.9),(1.24,1.95),(1.05,1.1)),((1.90,1.4),(2.12,2.1),(2.10,3.2),(1.83,4.4),(1.35,5.35)),((1.12,5.25),(1.46,4.1),(1.52,3.0),(1.42,2.1),(1.30,1.4)))]
     for s in (-1,1):
         o = [(s*x, z) for x, z in H[0]+H[1]]; o = o if s > 0 else o[::-1]; M.poly('stone', o, 1.3, (0,.65,0), rot=(90,0,0), bevel=.06); i_ = [(s*x, z) for x, z in H[2]+H[3]]; i_ = i_ if s > 0 else i_[::-1]; M.poly('concrete2', i_, 1.46, (0,.73,0), rot=(90,0,0), bevel=.03)
-        for z, x in ((1.7,2.24),(2.5,2.34),(3.3,2.30),(4.1,2.12)): M.box('dark', (s*x,0,z), (.12,.62,.34), bevel=.015)
+        for z, x in ((1.7,2.24),(2.5,2.34),(3.3,2.30),(4.1,2.12)): M.box('gild', (s*x,0,z), (.12,.62,.34), bevel=.015)
     M.ball('glow', (0,0,3.7), .42); M.lathe('gold', (0,0,3.7), [(.70,-.03),(.76,0),(.70,.03),(.66,0),(.70,-.03)], 40, rot=(90,0,0)); M.lathe('copper', (0,0,3.7), [(.90,-.02),(.93,0),(.90,.02),(.88,0),(.90,-.02)], 40, rot=(90,0,40)); M.tube('steel', [(0,0,6.35),(0,0,4.62)], .014, 6)
     M.lathe('stone', (0,0,1.15), [(.52,0),(.50,.12),(.36,.22),(.40,.62),(.56,.74),(.56,.82),(.42,.82),(.34,.72),(.02,.70)], 24); [M.cyl('white', (2.05*cos(a),2.05*sin(a),.58), .06, .22+.2*rr.random(), seg=8) for a in [i*.7 for i in range(9)] if abs(cos(a)) < .95]; [M.ball('glow', (1.0*cos(a),1.0*sin(a),1.24), .045, seg=6) for a in [i*tau/7+.4 for i in range(7)]]
-
-@model
-def dock(M):
-    # the carryall's roost: a marked landing stone under a high gantry with a fuelling boom
-    M.fine = 1.1; plinth(M, 8, .28); M.lathe('dark', (0,.3,.20), [(3.0,0),(3.0,.12),(2.75,.12),(2.75,0),(3.0,0)], 48); M.lathe('glow', (0,.3,.20), [(2.3,0),(2.3,.11),(2.22,.11),(2.22,0),(2.3,0)], 48); M.lathe('hull2', (0,.3,.24), [(1.2,.08),(1.0,.10),(.02,.10)], 32); [M.box('dark', (1.72*cos(a),.3+1.72*sin(a),.28), (.75,.16,.03), rot=(0,0,math.degrees(a)), bevel=0) for a in [i*pi/2 for i in range(4)]]; [M.ball('glow', (3.3*cos(a),.3+3.2*sin(a),.32), .07, (1,1,.6), 8) for a in [i*tau/8+.2 for i in range(8)] if .3+3.2*sin(a) > -2]
-    for s in (-1,1):
-        mass(M, (s*3.18,-2.80,.28), (.68,1.02), (.36,.50), 5.7, 2, [0,.2,.4,.6,.8,1], {('front',1,4):'dark',('front',0,2):'dark'}, thick=.16, seed=5+s, post=.26); [frustum(M, 'stone', (s*3.18,-2.80+d*1.0), (.20,.26), (.12,.06), .25, 3.0, .03, (0,-d*.36)) for d in (-1,1)]; M.box('hull2', (s*3.1,-2.8,6.1), (.70,1.2,.24), bevel=.04)
-    girder(M, -3.05, 3.05, -2.8, 6.38, 1.0, .85); ladder(M, (-3.90,-2.8,.3), (-3.60,-2.8,6.4), side=(0,1,0)); M.box('hull', (0,-2.7,5.85), (1.3,1.3,.50), taper=(1.1,1), bevel=.05)
-    M.box('hull2', (0,-1.75,5.95), (.34,1.9,.30), taper=(.8,.95), bevel=.03); ram(M, (0,-2.3,5.6), (0,-1.0,5.95), .07); pipe(M, 'copper', [(.26,-2.6,6.2),(.26,-.95,6.2),(0,-.80,5.6),(0,-.80,4.5)], .085); M.lathe('hull2', (0,-.80,4.05), [(.20,0),(.24,.04),(.24,.18),(.13,.34),(.10,.50)], 18); hose(M, (-.2,-2.5,5.9), (-.05,-.80,4.6), .55, .05)
-    mass(M, (2.95,2.95,.28), (.66,.66), (.56,.56), 1.7, 2, [0,.5,1], {('left',0,1):'slit',('back',1,1):'slit'}, thick=.12, seed=2, post=.18, crown=.10); M.tube('steel', [(3.2,3.2,2.1),(3.2,3.2,4.6)], .025, 6); [M.lathe('hull', (-3.2+.72*k,3.2,.28), [(.30,0),(.33,.05),(.33,.9),(.24,1.06),(.02,1.10)], 18) for k in range(2)]; pipe(M, 'copper', [(-3.2,3.2,1.4),(-3.2,3.2,1.62),(-2.48,3.2,1.62),(-2.48,3.2,1.4)], .05, 8)
 
 @model
 def statue(M):
@@ -107,52 +86,29 @@ def statue(M):
     for s in (-1,1): M.ball('glowblue', (s*.37,1.36,22.43), .075, (1.5,.5,.55), 10)
     [M.box('stone', (sx*5.15,sy*5.15,.9), (1.25,1.25,1.35), taper=(.78,.78), bevel=.06, plain=True) for sx in (-1,1) for sy in (-1,1)]
 
-@model
-def crate(M):
-    # a strongbox of plate held by heavy frames, filled through a hatch in the lid
-    M.fine = .8; plinth(M, 4, .2); mass(M, (0,0,.18), (1.66,1.66), (1.54,1.54), 1.92, dict(front=[0,.34,.66,1],back=[0,.34,.66,1],left=[0,.34,.66,1],right=[0,.34,.66,1]), [0,.5,1], {('front',1,0):'dark'}, thick=.12, m='hull', core='dark', seed=3, post=.24, crown=0)
-    for k in range(4):   # frames, pressed ribs, feet
-        r = Matrix.Rotation(k*pi/2, 3, 'Z'); d = k*90
-        for x in (-.55,.55): p = r @ Vector((x,1.62,0)); M.box('hull2', (p.x,p.y,.16), (.20,.20,2.02), rot=(3.6 if k % 2 == 0 else 0, 0, d), taper=(.9,.8), bevel=.025)
-        for x in (-1.05,1.05):
-            for j in range(4): p = r @ Vector((x-.27+.18*j,1.645,1.24)); M.box('hull', (p.x,p.y,1.22), (.07,.06,.70), rot=(0,0,d), bevel=.02)
-        p = r @ Vector((0,1.68,0)); M.box('hull2', (p.x,p.y,.92), (3.2,.10,.14), rot=(0,0,d), bevel=.02)
-    M.box('hull', (0,0,2.08), (3.10,3.10,.12), bevel=.03, plain=True); plates(M, 'hull', Quad((-1.5,-1.5,2.2),(1.5,-1.5,2.2),(1.5,1.5,2.2),(-1.5,1.5,2.2)), [0,.33,.67,1], [0,.33,.67,1], .03, 0, .04, .012, skip=lambda i, j: i == 1 and j == 1); M.lathe('hull2', (0,0,2.2), [(.52,0),(.54,.10),(.44,.12),(.42,.04),(.02,.10)], 28); wheel(M, (0,0,2.34), .20, (0,0,0))
-    for s in (-1,1): M.tube('steel', [(s*1.2,-1.0,2.24),(s*1.2,-1.0,2.42),(s*1.2,1.0,2.42),(s*1.2,1.0,2.24)], .03, 8)
-    M.box('dark', (0,1.70,.45), (.62,.06,.42), bevel=.01); M.box('glow', (0,1.74,.80), (.30,.02,.035), bevel=0); ladder(M, (1.05,-1.72,.2), (1.05,-1.66,2.3))
-
-@model
-def port(M):
-    # goods come up from the stores through a throat of stone and roll out onto the belt
-    M.fine = .6; frustum(M, 'concrete2', (0,0), (.95,.95), (.93,.93), -.5, .26); q = Quad((-.93,-.93,.26),(.93,-.93,.26),(.93,.93,.26),(-.93,.93,.26)); plates(M, 'concrete2', q, [0,.33,.67,1], [0,.5,1], .015, -.01, .05, .012)
-    for s in (-1,1): slab(M, 'stone', s*.72, .26, [(-.88,.2),(.66,.2),(.60,.62),(.20,1.18),(-.10,1.50),(-.70,1.50)], .035); slab(M, 'concrete2', s*.87, .07, [(-.70,.3),(.30,.3),(.02,1.02),(-.18,1.24),(-.58,1.24)], .015)
-    slab(M, 'stone', 0, 1.24, [(-.84,.2),(-.48,.2),(-.42,1.44),(-.72,1.44)], .03); slab(M, 'hull', 0, 1.20, [(-.50,1.18),(.02,1.18),(.10,1.26),(-.16,1.50),(-.50,1.50)], .025); M.box('dark', (0,-.10,.28), (1.18,.75,.92), bevel=0); M.box('belt', (0,.36,.27), (1.12,.84,.06), bevel=0); [M.cyl('steel', (-.56,.02+.2*k,.31), .035, 1.12, rot=(0,90,0), seg=10, bevel=0) for k in range(4)]
-    for i in range(6): M.poly('rubber', [(-.085,0),(.085,0),(.08,-.42),(-.08,-.42)], .012, (-.47+.188*i,.30,1.16), rot=(84,0,0), bevel=0)
-    M.box('glowblue', (0,.085,1.30), (.62,.03,.045), rot=(0,0,0), bevel=0); M.box('hull2', (0,-.33,1.50), (.66,.40,.10), taper=(.9,.8), bevel=.02); ribbing(M, 'dark', 0, -.33, 1.59, .30, 6, .03, .03, .09); M.box('hull2', (.0,-.90,.55), (.52,.10,.60), bevel=.02); lamp(M, (.42,.10,1.44), .05)
-
 def arc(r, a, b, n, c, s): return [(c[0]-s*r*sin(a+(b-a)*i/n), c[1]-r*cos(a+(b-a)*i/n)) for i in range(n+1)]
 def beltlegs(M):
-    for y in (-.62,.62): [M.box('concrete2', (s*.80,y,-.5), (.24,.26,.52), taper=(.7,.7), bevel=.02) for s in (-1,1)]; M.box('dark', (0,y,-.06), (1.5,.07,.10), bevel=.01)
+    for y in (-.62,.62): [M.box('marble', (s*.80,y,-.5), (.24,.26,.52), taper=(.7,.7), bevel=.02) for s in (-1,1)]; M.box('dark', (0,y,-.06), (1.5,.07,.10), bevel=.01)
 def beltbase(M, m, light):
     """A rubber belt on rollers between two steel channels. The shader moves the slot `belt` and its chevrons."""
     M.fine = .7; beltlegs(M); M.box('belt', (0,0,.205), (1.46,2.0,.075), bevel=0)
     for y in (-.75,-.25,.25,.75): M.cyl('steel', (-.76,y,.125), .07, 1.52, rot=(0,90,0), seg=10, bevel=0)
     for s in (-1,1):
-        M.box(m, (s*.86,0,.02), (.07,2.0,.36), bevel=0); M.box(m, (s*.82,0,.375), (.17,2.0,.035), bevel=.008); M.box(m, (s*.90,0,.02), (.12,2.0,.035), bevel=0)
+        M.box('marble', (s*.86,0,.02), (.09,2.0,.36), bevel=0); M.box(m, (s*.82,0,.375), (.17,2.0,.035), bevel=.008); M.box(m, (s*.90,0,.02), (.12,2.0,.035), bevel=0)
         for y in (-.75,-.25,.25,.75): M.cyl('dark', (s*.895-.02,y,.125), .05, .04, rot=(0,90,0), seg=8, bevel=0)
         for y in (-.5,.5): M.poly('gold', [(-.045,-.10),(0,-.05),(.045,-.10),(.045,.03),(0,.10),(-.045,.03)], .008, (s*.82,y,.41), bevel=0)
         if light: M.box(light, (s*.925,0,.23), (.03,1.7,.05), bevel=0)
 @model
 def belt1(M): beltbase(M, 'hull', None)
 @model
-def belt2(M): beltbase(M, 'hull2', 'glow')
+def belt2(M): beltbase(M, 'sail', 'glow')
 @model
-def belt3(M): beltbase(M, 'dark', 'glowblue')
+def belt3(M): beltbase(M, 'cloth2', 'glowblue')
 def corner(M, s):
     """Belt fed from the side: s=1 enters from the right (+X), leaves to the front (+Y)."""
-    M.fine = .6; c = (s*1.,1.); q = pi/2; ring = lambda r0, r1, n=12: arc(r1, 0, q, n, c, s) + arc(r0, q, 0, n, c, s); M.box('concrete2', (-s*.62,-.62,-.5), (.3,.3,.52), rot=(0,0,45), taper=(.7,.7), bevel=.02); M.box('concrete2', (s*.72,.72,-.5), (.3,.3,.52), taper=(.7,.7), bevel=.02)
+    M.fine = .6; c = (s*1.,1.); q = pi/2; ring = lambda r0, r1, n=12: arc(r1, 0, q, n, c, s) + arc(r0, q, 0, n, c, s); M.box('marble', (-s*.62,-.62,-.5), (.3,.3,.52), rot=(0,0,45), taper=(.7,.7), bevel=.02); M.box('marble', (s*.72,.72,-.5), (.3,.3,.52), taper=(.7,.7), bevel=.02)
     M.poly('belt', ring(.27,1.73), .075, (0,0,.205), bevel=0)
-    for r in (.14,1.86): M.poly('hull', ring(r-.035,r+.035), .36, (0,0,.02), bevel=0); M.poly('hull', ring(max(r-.085,.02),r+.085) if r > 1 else ring(r-.05,r+.12), .035, (0,0,.375), bevel=.008)
+    for r in (.14,1.86): M.poly('marble', ring(r-.045,r+.045), .36, (0,0,.02), bevel=0); M.poly('hull', ring(max(r-.085,.02),r+.085) if r > 1 else ring(r-.05,r+.12), .035, (0,0,.375), bevel=.008)
     for i in range(4): a = (i+.5)*q/4; x, y = c[0]-s*sin(a), c[1]-cos(a); M.tube('steel', [(c[0]-s*.2*sin(a),c[1]-.2*cos(a),.125),(c[0]-s*1.8*sin(a),c[1]-1.8*cos(a),.125)], .065, 8)
     for a in (.4,1.17): x, y = c[0]-s*1.86*sin(a), c[1]-1.86*cos(a); M.poly('gold', [(-.045,-.10),(0,-.05),(.045,-.10),(.045,.03),(0,.10),(-.045,.03)], .008, (x,y,.41), rot=(0,0,s*(90-math.degrees(a))), bevel=0)
 @model
@@ -161,13 +117,6 @@ def corner_l(M): corner(M, -1)
 def corner_r(M): corner(M, 1)
 @model
 def arrow(M): M.poly('glow', [(-.5,-.55),(0,-.15),(.5,-.55),(.5,.05),(0,.55),(-.5,.05)], .10, (0,0,0), bevel=.02)
-@model
-def splitter(M): M.box('hull', (0,0,-.35), (1.9,1.9,.75), bevel=.05, plain=True); M.box('dark', (0,0,.4), (1.3,1.3,.12), bevel=.03); M.rig(8, (0,0,.5)); M.lathe('steel', (0,0,.5), [(.5,0),(.45,.12),(.01,.16)], 24); [M.box('dark', (.25*cos(a),.25*sin(a),.605), (.34,.05,.03), rot=(0,16,math.degrees(a)), bevel=0) for a in (0,tau/3,-tau/3)]; M.rig(); [M.box('glow', (.75*cos(a),.75*sin(a),.41), (.08,.3,.04), rot=(0,0,math.degrees(a)), bevel=0) for a in (0,pi/2,pi,-pi/2)]
-@model
-def sorter(M): M.box('hull', (0,0,-.35), (1.9,1.9,.75), bevel=.05, plain=True); [M.box('hull2', (s*.8,0,.3), (.25,1.4,.9), bevel=.04) for s in (-1,1)]; M.box('hull2', (0,0,1.1), (1.9,1.0,.28), bevel=.05); M.box('glowblue', (0,.52,1.18), (.9,.03,.08), bevel=0); M.box('belt', (0,0,.38), (1.2,1.9,.06), bevel=0)
-@model
-def tunnel(M): M.box('concrete', (0,-.35,-.6), (1.96,1.25,1.75), taper=(.9,.6), bevel=.06); M.box('dark', (0,.28,.05), (1.4,.7,.7), bevel=.03); [M.box('hull', (s*.86,.5,-.4), (.12,1.0,.81), bevel=.02) for s in (-1,1)]; M.box('belt', (0,.5,.205), (1.46,1.0,.075), bevel=0)
-
 @model
 def harvester(M):
     # 12 m crawler. A beetle: overlapping shell plates over an open engine bay, four track units on arms, a wide intake in front.
@@ -874,28 +823,23 @@ def bastion(M):
     for k in range(4): r = k*90; c, s = cos(r*pi/180), sin(r*pi/180); M.box('dark', (.70*s,-.70*c,4.18), (.16,.12,.72), rot=(0,0,r), bevel=.01); M.box('glow', (.685*s,-.685*c,4.26), (.05,.12,.56), rot=(0,0,r), bevel=0)
     for i in range(9): a = i/9*tau; M.box('rock', (1.02*cos(a),1.02*sin(a),-.3), (.42*rr.uniform(.8,1.1),.40,.40+.28*rr.random()), taper=(.8,.7), rot=(0,0,a*57.3+rr.uniform(-12,12)), bevel=.05)
 @model
-def bed(M):
-    M.box('hull', (0,0,.12), (1.0,1.94,.16), bevel=.03); [M.box('hull2', (x,y,0), (.08,.08,.3), bevel=.01) for x in (-.44,.44) for y in (-.86,.86)]
-    M.box('sail', (0,-.05,.26), (.92,1.7,.14), bevel=.06, taper=(.96,.98)); M.box('cloth', (0,.22,.36), (.98,1.1,.09), bevel=.04); M.box('cloth', (0,-.72,.38), (.62,.34,.13), bevel=.055); M.box('hull', (0,-.99,.1), (1.0,.06,.62), bevel=.02)
-    M.box('dark', (.72,-.66,0), (.34,.40,.46), bevel=.03); M.ball('glow', (.72,-.66,.55), .07); M.cyl('copper', (.72,-.66,.45), .09, .03, seg=14)
-@model
 def rack(M):
     # sealed canisters with clamped lids, tied grain sacks that sag, latched crates, a coil and a folded blanket
-    rr = random.Random(11); [M.box('hull2', (x,y,0), (.06,.06,2.3), bevel=.01) for x in (-.88,.88) for y in (-.42,.42)]
-    for z in (.12,.82,1.52,2.2): M.box('hull', (0,0,z), (1.84,.92,.035), bevel=.008); [M.box('hull2', (0,y,z-.05), (1.76,.03,.07), bevel=.006) for y in (-.43,.43)]
-    for y in (-.42,.42): M.box('hull2', (0,y,1.15), (1.9,.012,.05), rot=(0,50 if y < 0 else -50,0), bevel=0) if y < 0 else None
+    rr = random.Random(11); [M.box('leather', (x,y,0), (.09,.09,2.3), bevel=.01) for x in (-.88,.88) for y in (-.42,.42)]
+    for z in (.12,.82,1.52,2.2): M.box('leather', (0,0,z), (1.84,.92,.045), bevel=.008); [M.box('gild', (0,y,z-.05), (1.76,.03,.07), bevel=.006) for y in (-.43,.43)]
+    for y in (-.42,.42): M.box('leather', (0,y,1.15), (1.9,.012,.05), rot=(0,50 if y < 0 else -50,0), bevel=0) if y < 0 else None
     def can(x, y, z, r, h, m):
         M.lathe(m, (x,y,z), [(0,0),(r*.94,0),(r,.02),(r,h*.30),(r*1.035,h*.32),(r*1.035,h*.37),(r,h*.39),(r,h*.74),(r*.90,h*.84),(r*.90,h*.87)], seg=18)
-        M.lathe('steel', (x,y,z+h*.87), [(r*.95,0),(r*.97,.012),(r*.97,.04),(r*.80,.055),(r*.3,.06),(0,.06)], seg=18); M.box('dark', (x+r*.95,y,z+h*.76), (.03,.05,.12), bevel=.006)
+        M.lathe('gild', (x,y,z+h*.87), [(r*.95,0),(r*.97,.012),(r*.97,.04),(r*.80,.055),(r*.3,.06),(0,.06)], seg=18); M.box('gild', (x+r*.95,y,z+h*.76), (.03,.05,.12), bevel=.006)
     def sack(x, y, z, r, h):
         q = rr.uniform(0,360); M.lathe('cloth', (x,y,z), [(0,0),(r*.80,.0),(r*1.03,h*.13),(r*1.05,h*.32),(r*.93,h*.55),(r*.62,h*.74),(r*.26,h*.84),(r*.17,h*.87),(r*.24,h*.93),(r*.36,h),(r*.2,h*.985),(0,h*.95)], seg=26, rot=(rr.uniform(-5,5),rr.uniform(-5,5),q), lobes=9, depth=.035, wild=.02, grain=6.)
         M.lathe('belt', (x,y,z+h*.855), [(r*.20,-.012),(r*.23,0),(r*.20,.014)], seg=12)
     def box(x, z, w, h):
-        M.box('hull2' if rr.random() < .6 else 'rust', (x,.0,z), (w,.62,h), bevel=.012, taper=(.985,.985)); M.box('hull', (x,0,z+h-.05), (w+.02,.64,.05), bevel=.01)
-        for y in (-.315,.315): M.box('dark', (x,y,z+h*.62), (.05,.03,.10), bevel=.006); [M.box('steel', (x+k*(w*.5-.03),y,z+.0), (.035,.012,h), bevel=0) for k in (-1,1)]
-    can(-.66,.20,.155,.15,.46,'copper'); can(-.64,-.20,.155,.16,.40,'hull2'); sack(-.22,.10,.155,.23,.50); sack(.10,-.18,.155,.19,.42); box(.54,.155,.56,.34)
-    box(-.55,.855,.54,.38); can(-.08,.18,.855,.13,.44,'copper'); can(-.10,-.16,.855,.13,.38,'copper'); sack(.30,.06,.855,.22,.46); can(.68,.18,.855,.12,.50,'hull2'); can(.68,-.16,.855,.13,.34,'rust')
-    sack(-.60,.02,1.555,.24,.48); sack(-.16,.14,1.555,.19,.40); can(.20,.10,1.555,.15,.42,'rust')
+        M.box('hull' if rr.random() < .6 else 'sail', (x,.0,z), (w,.62,h), bevel=.012, taper=(.985,.985)); M.box('leather', (x,0,z+h-.05), (w+.02,.64,.05), bevel=.01)
+        for y in (-.315,.315): M.box('gild', (x,y,z+h*.62), (.05,.03,.10), bevel=.006); [M.box('leather', (x+k*(w*.5-.03),y,z+.0), (.035,.012,h), bevel=0) for k in (-1,1)]
+    can(-.66,.20,.155,.15,.46,'copper'); can(-.64,-.20,.155,.16,.40,'concrete'); sack(-.22,.10,.155,.23,.50); sack(.10,-.18,.155,.19,.42); box(.54,.155,.56,.34)
+    box(-.55,.855,.54,.38); can(-.08,.18,.855,.13,.44,'copper'); can(-.10,-.16,.855,.13,.38,'copper'); sack(.30,.06,.855,.22,.46); can(.68,.18,.855,.12,.50,'concrete'); can(.68,-.16,.855,.13,.34,'cloth2')
+    sack(-.60,.02,1.555,.24,.48); sack(-.16,.14,1.555,.19,.40); can(.20,.10,1.555,.15,.42,'cloth2')
     for i in range(3): M.box('sail' if i % 2 else 'cloth2', (.62,0,1.555+i*.075), (.46-.02*i,.60-.03*i,.07), bevel=.032)
 @model
 def rubble(M):

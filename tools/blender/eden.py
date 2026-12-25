@@ -914,6 +914,74 @@ def hub(M):
     for r, n_, m in ((1.05,(.25,.1,1),'gild'),(1.45,(1,.2,.35),'gild')):
         n_ = Vector(n_).normalized(); ring_(M, m, (0,0,14.6), n_, r, .10, 44, 8); x = side(n_); y = n_.cross(x)
         for k in range(8): o = x*cos(k*tau/8)+y*sin(k*tau/8); p = Vector((0,0,14.6))+o*r; M.ball('white', p, .17, seg=12); M.ball('cloth2', p+o*.11, .10, seg=9)
+@model
+def pad(M):
+    # the threshing floor: harvesters empty themselves through a golden grate, under a great shell
+    M.fine = 1.1; plinth(M, 8, .2); M.box('dark', (0,0,.14), (5.0,6.2,.08), bevel=0, plain=True); [M.box('gild', (0,-2.8+i*.62,.20), (4.7,.13,.08), bevel=0) for i in range(10)]; [M.box('gild', (x,0,.18), (.18,6.2,.08), bevel=.01) for x in (-2.45,-.8,.8,2.45)]; rng = random.Random(6)
+    for s in (-1,1):
+        M.box('marble', (s*3.40,.55,.16), (.86,5.5,.72), taper=(.88,.98), bevel=.07); M.box('gild', (s*3.40,.55,.80), (.88,5.52,.09), bevel=.02); M.box('leather', (s*3.40,.55,.86), (.60,5.2,.05), bevel=0)
+        for i in range(24):   # wheat along both sides
+            p = Vector((s*3.40+rng.uniform(-.18,.18), -1.95+i*.215, .88)); h = rng.uniform(.38,.62); e = p+Vector((rng.uniform(-.12,.12), rng.uniform(-.12,.12), h)); M.tube('hull', [p, (p+e)/2+Vector((.03,0,0)), e], .035, 5); M.lathe('hull', e, [(.03,-.12),(.13,-.02),(.10,.08),(.15,.14),(.11,.24),(.14,.30),(.09,.40),(.11,.46),(.05,.58),(.01,.74)], 7, rot=(rng.uniform(-14,14), rng.uniform(-14,14), 0))
+        column(M, s*3.30, -3.15, .2, 4.0, .30); M.box('marble', (s*3.30,-3.15,.16), (1.1,1.1,.30), bevel=.04); M.ball('glow', (s*3.30,-3.15,5.42), .24, seg=12); [M.box('glow', (s*2.75,y,.21), (.12,.8,.05), bevel=0) for y in (3.0,-2.2)]
+    M.box('marble', (0,-3.15,4.2), (7.7,.95,.50), bevel=.06); M.box('gild', (0,-2.66,4.50), (7.5,.07,.13), bevel=.01); M.box('marble', (0,-3.15,4.7), (7.2,.75,.16), bevel=.03)
+    for s in (-1,1): M.lathe('gild', (s*3.30,-3.15,4.86), [(.30,0),(.34,.06),(.16,.18),(.30,.36),(.02,.40)], 16)
+    c = Vector((0,-2.95,4.25)); M.tube('gild', [c, c-Vector((0,0,.45))], .20, 12); n = 11
+    for k in range(n):   # the shell, ribs fanning out and down
+        a = (k-(n-1)/2)/n*2.5; d = Vector((sin(a)*.95, .30, -cos(a)*.95)); petal(M, 'peach' if k % 2 else 'white', c-Vector((0,0,.30)), d, Vector((0,1,.25)), 1.35, .46, .5, .35, .75, 6, 4, .05)
+    M.ball('gild', c+Vector((0,.12,-.35)), .22, seg=12)
+@model
+def dock(M):
+    # a nest for a seraph, with a halo over it
+    M.fine = 1.1; plinth(M, 8, .28); M.lathe('marble', (0,.3,.18), [(3.55,0),(3.52,.10),(3.30,.16),(.02,.16)], 48); rng = random.Random(9)
+    for i in range(96):   # branches, laid round and round
+        a = rng.random()*tau; r = 2.92+rng.gauss(0,.18); z = .38+rng.random()*.62; l = rng.uniform(.38,.72); t = rng.uniform(-.10,.10); q = [Vector((cos(a+u*l)*(r+t*u*3+.10*u*u), .3+sin(a+u*l)*(r+t*u*3+.10*u*u), z+rng.uniform(-.05,.05)+.10*u*rng.uniform(-1,1))) for u in (-1,-.5,0,.5,1)]; M.tube(('leather','hull','copper','leather')[i % 4], q, rng.uniform(.055,.095), 5, .04)
+    for i in range(26): a = rng.random()*tau; r = rng.uniform(.5,2.5); p = Vector((cos(a)*r, .3+sin(a)*r, .36)); petal(M, ('white','peach','lilac')[i % 3], p, (rng.uniform(-1,1), rng.uniform(-1,1), .10), (0,0,1), rng.uniform(.6,.95), .30, .25, .2, .4, 4, 3, .02)
+    for i in range(12): a = i*tau/12+.2; o = Vector((cos(a), sin(a), 0)); [petal(M, 'stem', o*3.1+Vector((0,.3,.75)), (o.x+rng.uniform(-.5,.5), o.y+rng.uniform(-.5,.5), rng.uniform(.2,.9)), (0,0,1), .55, .22, .2, .5, .3, 3, 2, .015) for _ in range(2)]
+    for s in (-1,1): column(M, s*2.75, -3.2, .28, 5.9, .26); M.ball('gild', (s*2.75,-3.2,6.32), .22, seg=12); M.ball('glow', (s*3.35,3.35,1.05), .20, seg=12); M.lathe('marble', (s*3.35,3.35,.2), [(.34,0),(.32,.10),(.16,.20),(.13,.60),(.24,.70),(.02,.72)], 16)
+    M.tube('gild', [Vector((2.75*cos(k*pi/14), -3.2, 6.2+1.55*sin(k*pi/14))) for k in range(15)], .13, 8); h = Vector((0,-3.15,6.35)); ring_(M, 'gild', h, (0,1,0), 1.05, .13, 48, 10); ring_(M, 'halo', h, (0,1,0), .76, .07, 40, 8); M.tube('gild', [h+Vector((0,-.05,1.05)), (0,-3.2,7.75)], .06, 6)
+    for k in range(12): a = k*tau/12; o = Vector((cos(a), 0, sin(a))); M.tube('gild', [h+o*1.15, h+o*(1.62 if k % 2 == 0 else 1.40)], .07, 6, .02)
+@model
+def crate(M):
+    # a chest with carrying poles and wings on its lid
+    M.fine = .8; plinth(M, 4, .2); M.box('leather', (0,0,.42), (2.95,2.75,1.22), taper=(1.04,1.04), bevel=.05); M.box('gild', (0,0,.34), (3.12,2.92,.20), bevel=.05); M.box('gild', (0,0,1.52), (3.22,3.02,.18), bevel=.05); [M.lathe('gild', (sx*1.35,sy*1.25,.16), [(.10,0),(.17,.05),(.17,.14),(.10,.20),(.02,.20)], 12) for sx in (-1,1) for sy in (-1,1)]
+    for sx in (-1,1):
+        for sy in (-1,1): M.box('gild', (sx*1.47,sy*1.37,.42), (.20,.20,1.2), taper=(1.04,1.04), bevel=.03)
+        M.tube('leather', [(sx*1.72,-1.98,1.12),(sx*1.72,1.98,1.12)], .085, 9); [M.ball('gild', (sx*1.72,y,1.12), .13, seg=10) for y in (-1.95,1.95)]; [ring_(M, 'gild', (sx*1.72,y,1.12), (0,1,0), .13, .045, 16, 6) for y in (-.9,.9)]
+    B = [(-1.55,0)]+[(1.55*-cos(k*pi/10), .52*sin(k*pi/10)) for k in range(1,10)]+[(1.55,0)]; M.poly('hull', B, 2.86, (0,1.43,1.70), (90,0,0), .03); [M.poly('gild', [(x*1.03, z*1.06) for x, z in B], .20, (0,y,1.69), (90,0,0), .02) for y in (1.46,.10,-1.26)]
+    for k in range(4): a = k*pi/2; o = Vector((sin(a), cos(a), 0)); p = o*(1.40 if k % 2 == 0 else 1.50)+Vector((0,0,1.0)); M.lathe('gild', p, [(.42,0),(.44,.05),(.34,.08),(.32,.03),(.02,.05)], 24, rot=(-90,0,-math.degrees(a))); M.ball('cloth2' if k % 2 else 'glow', p+o*.06, .17, (1,1,1), 12)
+    [petal(M, 'white' if k else 'peach', (s*(.12+.05*k),-.04*k,2.20), (s*(.55+.38*k), 0, 1.0-.36*k), (0,1,.1), 1.25-.12*k, .50, .15, -.15, .45, 7, 4, .04) for s in (-1,1) for k in range(3)]
+    M.ball('gild', (0,0,2.30), .16, seg=12)
+@model
+def port(M):
+    # goods come out of the stores through a small doorway with a curtain
+    M.fine = .6; frustum(M, 'marble', (0,0), (.96,.96), (.93,.93), -.5, .24, .02); M.box('belt', (0,.36,.24), (1.12,1.0,.07), bevel=0); [M.box('marble', (s*.72,.40,.22), (.24,1.02,.22), bevel=.03) for s in (-1,1)]
+    M.box('marble', (0,-.50,.22), (1.72,.82,1.02), bevel=.06); M.lathe('copper', (0,-.50,1.22), [(1.02,0),(1.04,.05),(.72,.26),(.30,.42),(.02,.46)], 24); M.ball('gild', (0,-.50,1.74), .10, seg=10); ring_(M, 'gild', (0,-.50,1.25), (0,0,1), 1.01, .035, 28, 6)
+    arch(M, 'marble', (0,-.08,.24), 1.10, 1.06, .22, .16); M.box('dark', (0,-.10,.28), (1.08,.06,.80), bevel=0); [sheet(M, 'sail' if k % 2 == 0 else 'white', lambda u, v, k=k: Vector((-.52+1.04*(k+u)/5, .02+.05*sin(u*pi)+.10*v*v, 1.10-.52*v)), 3, 4, .015) for k in range(5)]
+@model
+def splitter(M):
+    # a sunflower that turns and hands out what comes to it
+    M.box('marble', (0,0,-.35), (1.92,1.92,.72), bevel=.05, plain=True); ring_(M, 'gild', (0,0,.37), (0,0,1), .80, .05, 32, 6); M.rig(8, (0,0,.45)); [petal(M, 'hull', (cos(a)*.24,sin(a)*.24,.44), (cos(a), sin(a), .12), (0,0,1), .48, .22, .2, .2, .35, 4, 3, .03) for a in [k*tau/12 for k in range(12)]]; M.lathe('copper', (0,0,.42), [(.30,0),(.30,.07),(.20,.13),(.02,.15)], 22); [M.ball('leather', (.17*cos(a),.17*sin(a),.565), .035, seg=6) for a in [k*tau/7 for k in range(7)]]; M.rig(); [M.ball('glow', (.80*cos(a),.80*sin(a),.40), .075, (1,1,.6), 8) for a in [pi/4+k*pi/2 for k in range(4)]]
+@model
+def sorter(M):
+    # an eye over the belt that knows one thing from another
+    M.box('marble', (0,0,-.35), (1.92,1.92,.70), bevel=.05, plain=True); M.box('belt', (0,0,.36), (1.2,1.9,.06), bevel=0); [M.box('marble', (s*.78,0,.32), (.26,.90,.42), bevel=.04) for s in (-1,1)]; [M.tube('gild', [Vector((s_*.78*1, 0, .70)) for s_ in (s,)]+[Vector((s*.78*cos(k*pi/12), 0, .72+.58*sin(k*pi/12))) for k in range(1,7)], .075, 8) for s in (-1,1)]
+    watcher(M, (0,.04,1.34), .27, .85, .1, 2)
+@model
+def tunnel(M):
+    # a burrow under a mound of grass and flowers
+    rng = random.Random(5); M.box('belt', (0,.5,.205), (1.46,1.0,.075), bevel=0); D = [(.71-1.42*(1-cos(k/8*pi/3)), -.286+1.505*sin(k/8*pi/3)) for k in range(9)]; D = [(x, max(z, 0)) for x, z in D]; M.poly('dark', [(-.71,-.3)]+[(-x, z) for x, z in D]+[(x, z) for x, z in D[::-1][1:]]+[(.71,-.3)], .10, (0,.24,.02), (90,0,0), 0); [M.box('marble', (s*.86,.5,-.4), (.14,1.0,.80), bevel=.02) for s in (-1,1)]; M.ball('stem', (0,-.32,-.30), 1.0, (.97,.66,1.52), 20, cut=-.4)
+    arch(M, 'marble', (0,.28,.02), 1.42, 1.02, .26, .15)
+    for i in range(13): a = rng.uniform(.1, pi-.1); b = rng.uniform(-.9,.5); n = Vector((cos(a), b, sin(a))).normalized(); p = Vector((n.x*.97, -.32+n.y*.66, -.30+n.z*1.52)); M.ball(('petal','white','sun','lilac')[i % 4] if i % 4 not in (0,2) else ('sail' if i % 4 == 0 else 'hull'), p, .12, (1,1,.6), 8)
+@model
+def wall(M):
+    M.box('marble', (0,0,-.8), (1.98,1.98,3.3), taper=(1,.52), bevel=.06); M.box('copper', (0,0,2.46), (1.98,1.26,.20), bevel=.05); M.box('marble', (0,0,2.64), (1.98,.80,.24), taper=(1,.6), bevel=.05); G = [Vector((-.99+1.98*k/10, .74, 1.92-.42*sin(k/10*pi))) for k in range(11)]; M.tube('stem', G, .075, 6)   # a garland that goes on from one piece to the next
+    for k in range(1,10): p = G[k]; petal(M, 'stem', p, ((-1)**k*.7, .5, -.5), (0,1,.2), .30, .17, .2, .3, .3, 3, 2, .015); (k % 3 == 0) and M.ball('sail' if k % 2 else 'hull', p+Vector((0,.08,0)), .10, seg=8)
+    M.ball('sail', (-.99,.72,1.94), .13, seg=8); M.ball('sail', (.99,.72,1.94), .13, seg=8)
+@model
+def bed(M):
+    M.box('leather', (0,0,.14), (1.0,1.94,.14), bevel=.04); [M.lathe('leather', (x,y,0), [(.05,0),(.07,.05),(.05,.12),(.06,.32)], 10) for x in (-.43,.43) for y in (-.86,.86)]; M.box('sail', (0,-.02,.26), (.92,1.76,.15), bevel=.065, taper=(.96,.98)); M.box('cloth', (0,.24,.37), (.99,1.18,.09), bevel=.04); [M.box('cloth2', (0,y,.375), (1.0,.13,.092), bevel=.03) for y in (.05,.62)]; M.box('white', (0,-.72,.39), (.64,.36,.14), bevel=.06)
+    M.poly('leather', [(-.52,0),(.52,0),(.52,.42)]+[(.52*cos(k*pi/10), .42+.40*sin(k*pi/10)) for k in range(1,10)]+[(-.52,.42)], .07, (0,-.95,.08), (90,0,0), .02); M.lathe('gild', (0,-.93,.62), [(.15,0),(.15,.02),(.02,.03)], 18, rot=(-90,0,0)); [M.tube('gild', [(cos(a)*.18,-.92,.62+sin(a)*.18),(cos(a)*.27,-.92,.62+sin(a)*.27)], .017, 5) for a in [k*tau/10 for k in range(10)]]
+    M.lathe('concrete', (.74,-.66,0), [(.15,0),(.20,.12),(.20,.28),(.14,.40),(.19,.45),(.02,.45)], 18); M.lathe('gild', (.74,-.66,.45), [(.09,0),(.10,.02),(.03,.05),(.07,.09),(.02,.09)], 12); M.ball('glow', (.74,-.66,.60), .07, (1,1,1.25), 10)
 
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

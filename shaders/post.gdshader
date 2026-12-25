@@ -13,16 +13,18 @@ uniform float chalk = 1.0;     // pastel dust and canvas
 uniform vec4 faces[6];         // people near by: middle on the screen, reach. The brush is finest on a face
 uniform vec2 drift = vec2(0.0);   // the paint follows the view when it turns, in screen heights
 uniform float plate = 1.0;     // how far tones settle into steps
+uniform float rush = 0.0;      // a blow has just landed: every stroke flies out from the middle, and the rim goes dark
 uniform float wrath = 0.0;     // 1: only ink, bone and blood are left
 global uniform vec4 sand_color; global uniform float dark;
 const vec3 W = vec3(0.2126, 0.7152, 0.0722), PLUM = vec3(0.165, 0.095, 0.215);
-// The ground coat: the calmest of four neighbourhoods wins, which keeps edges and flattens the rest.
+// The ground coat: the calmest of four neighbourhoods wins, which keeps edges and flattens the rest. Every tap lies between
+// four pixels, so four of them see what sixteen would.
 vec3 coat(vec2 u, vec2 px) {
 	vec3 best = vec3(0.0); float low = 1e9;
 	for (int k = 0; k < 4; k++) {
-		vec2 s = vec2(k % 2 == 0 ? 1.0 : -1.0, k < 2 ? 1.0 : -1.0); vec3 m = vec3(0.0), v = vec3(0.0);
-		for (int i = 0; i < 3; i++) { for (int j = 0; j < 3; j++) { vec3 c = textureLod(screen, u + vec2(float(i), float(j)) * s * px * 1.35, 0.0).rgb; m += c; v += c * c; } }
-		m /= 9.0; v = abs(v / 9.0 - m * m); float e = v.r + v.g + v.b; if (e < low) { low = e; best = m; }
+		vec2 s = vec2(k % 2 == 0 ? 1.0 : -1.0, k < 2 ? 1.0 : -1.0) * px;
+		vec3 a = textureLod(screen, u + s * vec2(0.4, 0.5), 0.0).rgb, b = textureLod(screen, u + s * vec2(2.4, 0.4), 0.0).rgb, c = textureLod(screen, u + s * vec2(0.5, 2.5), 0.0).rgb, d = textureLod(screen, u + s * vec2(2.3, 2.3), 0.0).rgb;
+		vec3 m = (a + b + c + d) * 0.25, v = abs((a * a + b * b + c * c + d * d) * 0.25 - m * m); float e = v.r + v.g + v.b; if (e < low) { low = e; best = m; }
 	}
 	return best;
 }
@@ -33,21 +35,20 @@ float hairs(vec2 p, float id) { return textureLod(noise_t, vec2(p.x * 0.022 + id
 float apart(vec3 a, vec3 b) { return distance(a / max(max(a.r, max(a.g, a.b)), 0.02), b / max(max(b.r, max(b.g, b.b)), 0.02)) + abs(sqrt(dot(a, W)) - sqrt(dot(b, W))) * 1.3; }
 // One layer of dabs. Each picks up one colour where it stands, runs along the form there, and is refused where the colour is not its own.
 void dabs(inout vec3 col, inout float lit, inout float body, vec2 at, vec2 asp, float s, float lod, float near, float amount) {
-	vec3 here = col; vec2 g = floor(at / s); float top = -1.0; vec3 pick = vec3(0.0); vec2 P = vec2(0.0), F = vec2(1.0, 0.0); float K = 0.0, M = 0.0;
+	vec3 here = col; vec2 g = floor(at / s); float top = -1.0; vec3 pick = vec3(0.0); vec2 P = vec2(0.0), F = vec2(1.0, 0.0); float K = 0.0, M = 0.0, H = 0.5;
 	for (int i = -1; i <= 1; i++) { for (int j = -1; j <= 1; j++) {
 		vec2 id = g + vec2(float(i), float(j)); vec3 r = hash(id, s * 91.0), r2 = hash(id + 17.0, s * 53.0); if (r.z <= top) { continue; }
 		vec2 c = (id + 0.5 + (r.xy - 0.5) * 0.7) * s, d = at - c; if (dot(d, d) > s * s * 1.10) { continue; }
-		vec2 u = (c - drift) / asp, e = vec2(s * 0.42) / asp; vec3 own = textureLod(screen, u, lod).rgb;
-		float a = dot(textureLod(screen, u + vec2(e.x, 0.0), lod).rgb, W) - dot(textureLod(screen, u - vec2(e.x, 0.0), lod).rgb, W), b = dot(textureLod(screen, u + vec2(0.0, e.y), lod).rgb, W) - dot(textureLod(screen, u - vec2(0.0, e.y), lod).rgb, W);
+		vec2 u = (c - drift) / asp, e = vec2(s * 0.55) / asp; vec3 own = textureLod(screen, u, lod).rgb; if (apart(own, here) > near) { continue; }
+		float lum = dot(own, W), a = (dot(textureLod(screen, u + vec2(e.x, 0.0), lod).rgb, W) - lum) * 1.5, b = (dot(textureLod(screen, u + vec2(0.0, e.y), lod).rgb, W) - lum) * 1.5;
 		float turn = (textureLod(noise_t, c * 0.30, 3.0).g - 0.5) * 5.0 + (r2.x - 0.5) * 0.7 + 0.15; vec2 f = vec2(cos(turn), sin(turn)), t = vec2(-b, a); float n = length(t);
-		if (dot(t, f) < 0.0) { t = -t; } f = normalize(mix(f, t / max(n, 1e-4), smoothstep(0.012, 0.07, n)) + 1e-4);
-		vec2 p = vec2(dot(d, f), dot(d, vec2(-f.y, f.x))) / s; p.y += (r2.y - 0.5) * 0.45 * p.x * p.x; float k = r2.z, h = hairs(p / 0.34, k);
+		if (dot(t, f) < 0.0) { t = -t; } f = normalize(mix(f, t / max(n, 1e-4), smoothstep(0.012, 0.07, n)) + 1e-4); if (rush > 0.01) { vec2 o = c - drift - 0.5 * asp; float far = length(o); o /= max(far, 1e-3); if (dot(o, f) < 0.0) { f = -f; } f = normalize(mix(f, o, rush * smoothstep(0.10, 0.45, far))); }
+		vec2 p = vec2(dot(d, f), dot(d, vec2(-f.y, f.x))) / s; p.y += (r2.y - 0.5) * 0.45 * p.x * p.x; if (abs(p.x) > 1.0 || abs(p.y) > 0.40) { continue; } float k = r2.z, h = hairs(p / 0.34, k);
 		float mask = min(0.98 - abs(p.x) - (h - 0.5) * 1.5 * step(0.0, p.x), (0.34 - abs(p.y)) * 1.6 - (h - 0.5) * 0.18); if (mask < 0.0) { continue; }
-		if (apart(own, here) > near) { continue; }
-		top = r.z; pick = own; P = p; F = f; K = k; M = mask;
+		top = r.z; pick = own; P = p; F = f; K = k; M = mask; H = h;
 	} }
 	if (top < 0.0) { return; }
-	float h = hairs(P / 0.34, K); vec2 L = vec2(-0.62, -0.78), q = vec2(dot(L, F), dot(L, vec2(-F.y, F.x))) * 0.055;   // the lamp stands to the upper left
+	float h = H; vec2 L = vec2(-0.62, -0.78), q = vec2(dot(L, F), dot(L, vec2(-F.y, F.x))) * 0.055;   // the lamp stands to the upper left
 	float rise = smoothstep(0.0, 0.10, M) + h * 1.5; vec2 Q = P + q; float m2 = min(0.98 - abs(Q.x) - (h - 0.5) * 1.5 * step(0.0, Q.x), (0.34 - abs(Q.y)) * 1.6 - (h - 0.5) * 0.18), there = smoothstep(0.0, 0.10, m2) + hairs(Q / 0.34, K) * 1.5;
 	float cover = smoothstep(0.0, 0.035, M) * amount; pick *= 1.0 + ((K - 0.5) * 0.15 + (h - 0.5) * 0.26) * mix(1.0, 0.6, smoothstep(0.45, 0.9, dot(pick, W))); pick *= mix(vec3(0.965, 0.99, 1.045), vec3(1.035, 1.005, 0.95), fract(K * 7.7));   // no two loads of paint are the same
 	col = mix(col, pick, cover); lit = mix(lit, clamp(rise - there, -1.0, 1.0), cover); body = mix(body, h, cover);
@@ -57,7 +58,7 @@ vec3 pastel(vec3 c, float l, float rough) {
 	float t = mix(l, steps(l, 6.0, rough * 0.5), plate * 0.30), hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), sat = (hi - lo) / max(hi, 0.004); vec3 hue = c / max(hi, 0.004);
 	float v = mix(0.30, 1.0, pow(smoothstep(0.02, mix(0.86, 0.60, dark), t), 0.88)); hue = mix(vec3(1.0), hue, mix(1.30, 0.94, smoothstep(0.25, 0.9, sat)));
 	vec3 o = clamp(hue, 0.0, 1.0) * v; o = mix(o, o * vec3(0.90, 0.84, 1.22), smoothstep(0.50, 0.08, t) * 0.85);   // lilac shade
-	o = mix(o, vec3(1.0, 0.985, 0.955), smoothstep(0.86, 1.0, l) * 0.20); return mix(PLUM, o, smoothstep(0.004, 0.050, l + dark * 0.05));
+	o = mix(o, vec3(1.0, 0.985, 0.955), smoothstep(0.86, 1.0, l) * 0.20); return mix(mix(vec3(0.060, 0.022, 0.045), PLUM, smoothstep(0.0005, 0.005, l + dark * 0.05)), o, smoothstep(0.004, 0.050, l + dark * 0.05));   // only what gives back no light at all is black
 }
 vec3 inked(vec3 c, float l, float rough) {
 	float t = mix(l, steps(l, 7.0, rough), plate * 0.62); t = smoothstep(0.035, 0.86, t); float red = smoothstep(0.12, 0.42, c.r - max(c.g, c.b) * 1.15); vec3 h = c / max(l, 0.004);
@@ -83,7 +84,7 @@ void fragment() {
 	col = clamp(col, 0.0, 1.0); col = mix(col, col * col * (3.0 - 2.0 * col), 0.22 * (1.0 - wrath)); float grey = dot(col, W); col = mix(vec3(grey), col, 1.0 + 0.22 * smoothstep(0.55, 0.95, grey) * (1.0 - wrath)); col = pow(max(col, vec3(0.0)), vec3(1.0 + 0.60 * smoothstep(0.60, 0.92, grey) * (1.0 - wrath)));   // light paint keeps its colour, and pale things stand apart
 	vec3 c = mix(raw, col, strength);
 	// ---- lens and paper
-	float edge = v + (n1.r - 0.5) * 0.10; c *= mix(vec3(1.0), mix(vec3(0.93, 0.88, 1.0), vec3(0.28), wrath), smoothstep(0.18, 0.62, edge) * strength); c = mix(c, vec3(0.92, 0.22, 0.34), hurt * smoothstep(0.05, 0.45, edge)); c = mix(c, sand_color.rgb * 0.95, veil * (0.35 + v));
+	float edge = v + (n1.r - 0.5) * 0.10; c *= mix(vec3(1.0), mix(vec3(0.93, 0.88, 1.0), vec3(0.28), wrath), smoothstep(0.18, 0.62, edge) * strength); c = mix(c, c * vec3(0.62, 0.34, 0.50), rush * 0.45 * smoothstep(0.05, 0.42, edge)); c = mix(c, vec3(0.92, 0.22, 0.34), hurt * smoothstep(0.05, 0.45, edge)); c = mix(c, sand_color.rgb * 0.95, veil * (0.35 + v));
 	float n = fract(sin(dot(FRAGCOORD.xy + fract(TIME) * 91.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; c += (n * grain + (n2.g - 0.5) * 0.030 * smoothstep(0.3, 0.9, l)) * strength; c *= 1.0 - fade; if (abs(q.y) > 0.5 - letterbox) { c = vec3(0.0); }
 	COLOR = vec4(c, 1.0);
 }

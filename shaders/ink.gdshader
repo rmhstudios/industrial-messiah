@@ -19,8 +19,8 @@ void fragment() {
 	vec3 a = texture(noise_t, q * 1.3 + beat).rgb, b = texture(noise_t, q * 4.5 - beat * 1.7).rgb; vec2 still_u = u; u += ((a.rg - 0.5) * 2.2 + (b.rg - 0.5) * 1.4) * px * res;
 	mat4 ip = INV_PROJECTION_MATRIX; float d0 = raw(u); vec4 nr = textureLod(normal_t, u, 0.0); bool meadow = d0 > 1e-6 && nr.a > 0.985; float c = metres(u, d0, ip), press = (0.55 + 0.9 * smoothstep(0.25, 0.65, a.b * 0.6 + b.b * 0.4)) * width, line = 0.0;
 	// ---- the heavy pen: am I just outside something nearer than what I see?
-	for (int i = 0; i < 24; i++) {
-		float t = float(i % 12) * 0.523599 + (i < 12 ? 0.0 : 0.2618), k = i < 12 ? 1.0 : 0.5, reach = NEAR_PEN * k * press; vec2 w = u + vec2(cos(t), sin(t)) * reach * res * px; float d = raw(w); float m = metres(w, d, ip), jump = (c - m) / m;
+	for (int i = 0; i < 16; i++) {   // ten far, six near
+		bool far = i < 10; float t = far ? float(i) * 0.628319 : float(i) * 1.047198 + 0.3142, k = far ? 1.0 : 0.5, reach = NEAR_PEN * k * press; vec2 w = u + vec2(cos(t), sin(t)) * reach * res * px; float d = raw(w); float m = metres(w, d, ip), jump = (c - m) / m;
 		if (jump < 0.004) { continue; }
 		float grown = textureLod(normal_t, w, 0.0).a, pen = mix(NEAR_PEN, FAR_PEN, smoothstep(5.0, 140.0, m)) * press, lim = 0.07 + 0.10 * k; if (grown > 0.985) { if (c < 90.0) { continue; } pen *= 0.6; lim = 1.2; } else if (grown > 0.95) { pen *= 0.7; lim = max(lim, 2.5 / m); } else if (meadow) { lim *= 0.10; }
 		line = max(line, smoothstep(lim, lim * 1.6, jump) * smoothstep(pen + 0.7, pen - 0.7, reach));
@@ -33,9 +33,9 @@ void fragment() {
 	}
 	// ---- shade behind, light on the rim
 	float back = 0.0, rim = 0.0, sum = 0.0; float c1 = metres(still_u, raw(still_u), ip); float turn0 = texture(noise_t, q * 9.0).r * 6.28;
-	for (int i = 0; i < 20; i++) {
-		float k = (float(i) + 0.5) / 20.0, t = float(i) * 2.39996 + turn0; vec2 o = vec2(cos(t), sin(t)); float reach = mix(5.0, 46.0, k * k); vec2 w = still_u + o * reach * res * px; float d = raw(w), m = metres(w, d, ip), weight = 1.0 - k * 0.75; sum += weight;
-		back += weight * smoothstep(0.06, 0.45, (c1 - m) / m) * (d > 1e-6 && textureLod(normal_t, w, 0.0).a < 0.985 ? 1.0 : 0.0);
+	for (int i = 0; i < 12; i++) {
+		float k = (float(i) + 0.5) / 12.0, t = float(i) * 2.39996 + turn0; vec2 o = vec2(cos(t), sin(t)); float reach = mix(5.0, 46.0, k * k); vec2 w = still_u + o * reach * res * px; float d = raw(w), m = metres(w, d, ip), weight = 1.0 - k * 0.75; sum += weight;
+		float over = smoothstep(0.06, 0.45, (c1 - m) / m); if (over > 0.0 && d > 1e-6 && textureLod(normal_t, w, 0.0).a < 0.985) { back += weight * over; }
 		if (o.y < 0.35) { rim += weight * smoothstep(0.10, 0.5, (m - c1) / c1) * smoothstep(20.0, 6.0, reach); }
 	}
 	back = back / sum * smoothstep(5500.0, 5000.0, c1) * 1.15; rim = clamp(rim / sum * 3.2, 0.0, 1.0) * (nr.a < 0.985 ? 1.0 : 0.0) * smoothstep(220.0, 60.0, c1);

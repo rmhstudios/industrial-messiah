@@ -67,6 +67,14 @@ static func _fit(t: Texture2D) -> Texture2D:
 	if Settings.v.tex == 0 and i.has_mipmaps(): i = Image.create_from_data(i.get_width() / 2, i.get_height() / 2, i.get_mipmap_count() > 1, i.get_format(), i.get_data().slice(i.get_mipmap_offset(1)))
 	if soft and i.is_compressed(): i.decompress()
 	return ImageTexture.create_from_image(i)
+## A knight of the houses is drawn with two materials whatever its parts are made of: smoke and fire, and a sword.
+static func _wraith(steel: bool) -> ShaderMaterial:
+	var key := "wraith/%s" % steel
+	if _mat.has(key): return _mat[key]
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/wraith.gdshader"); m.set_shader_parameter("steel", steel); var all := [m]
+	if not steel: var a := ShaderMaterial.new(); a.shader = load("res://shaders/wraith_aura.gdshader"); m.next_pass = a; all.append(a)
+	for q: ShaderMaterial in all: q.set_shader_parameter("noise_t", tex("noise")); q.set_shader_parameter("joints", joints); q.set_shader_parameter("capes", capes)
+	_mat[key] = m; return m
 static func slot(n: String, anim := 0, figure := false, flies := false) -> ShaderMaterial:
 	var key := "%s/%d/%s/%s" % [n, anim, figure, flies]
 	if _mat.has(key): return _mat[key]
@@ -104,7 +112,7 @@ static func model(n: String, figure := false) -> Array:
 		while q is Node3D and q != root: x = q.transform * x; q = q.get_parent()
 		var a: int = ANIM.get(n + "/" + mi.name, 0)
 		for i in mi.mesh.get_surface_count():
-			var om := mi.mesh.surface_get_material(i); mi.mesh.surface_set_material(i, slot(om.resource_name if om else "hull", a, figure, n in Lifter.KIT))
+			var om := mi.mesh.surface_get_material(i); mi.mesh.surface_set_material(i, _wraith(om != null and om.resource_name == "steel") if n in ["trooper", "champion"] and figure else slot(om.resource_name if om else "hull", a, figure, n in Lifter.KIT))
 		r.append({name = String(mi.name), mesh = mi.mesh, xf = x})
 	root.free(); _model[n] = r; return r
 

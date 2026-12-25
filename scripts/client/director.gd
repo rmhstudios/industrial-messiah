@@ -75,6 +75,7 @@ func start() -> void:
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
 	if a.shot == "beast": _beast(); return
+	if a.shot == "duel": _duel(); return
 	if a.shot in ["ride", "drum", "drive"]: _play(); return
 	if a.shot == "cab": _cabs(); return
 	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.hud.visible = o_hud(); var p := w.player
@@ -263,6 +264,17 @@ func _desert() -> void:
 		for i in int(a.get("frames", 12)): Net.sim.storm = q[8]; w.st.storm = q[8]; w.sky.storm = q[8]; await RenderingServer.frame_post_draw; if i > 3: best = minf(best, RenderingServer.viewport_get_measured_render_time_gpu(vp))
 		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0]); print("SHOT %s gpu %.1f ms" % [q[0], best])
 	get_tree().quit()
+## One blow against knights, picture by picture: --act light|heavy, --third for the view over the shoulder, --every N.
+func _duel() -> void:
+	var p := w.player; p.control = false; w.hud.visible = o_hud(); p.first_person = not a.has("third"); p._in = float(p.first_person); p.weapon = 1; p.pos = w.terrain.at(Vector2(68, 48)); p.yaw = -1.6; p.body_yaw = -1.6; p.pitch = -0.06; p.dist = 3.4; var s := Net.sim; s.clock = 0.42; w.sky.clock = 0.42
+	var f := Vector2(-sin(p.yaw), -cos(p.yaw)); var r := Vector2(f.y, -f.x); var i := 0
+	for q in [["raider", 2.3, 0.1], ["champion", 5.0, -1.9], ["raider", 5.6, 1.8], ["duelist", 8.0, 0.6]]: var e := s.spawn("enemy", p.p2() + f * q[1] + r * q[2], q[0]); e.house = 1; e.hp = 20.0 if q[1] < 3.0 and a.has("kill") else 9999.0; e.maxhp = maxf(e.hp, 100.0); e.yaw = p.yaw + PI
+	for k in 26: await get_tree().process_frame; if a.has("clock"): print("T %d %d ms" % [k, Time.get_ticks_msec()])
+	p.attack(a.get("act", "heavy") == "heavy"); var every := int(a.get("every", 2))
+	for k in int(a.get("frames", 24)):
+		await RenderingServer.frame_post_draw
+		if k % every == 0: get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%02d.png" % i); i += 1
+	print("SHOT duel"); get_tree().quit()
 ## Where one of the things that lie about is: the nearest bones, a bush, or a crest that sand blows off.
 func _spot(k: String) -> Vector2:
 	var best := Vector2(300, 0); var near := 1e9
@@ -283,7 +295,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "cab", "ui"]: t += dt; return
+	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "duel", "cab", "ui"]: t += dt; return
 	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot == "step": return
 	t += dt; frames += 1

@@ -21,6 +21,7 @@ func setup(d: Dictionary) -> void:
 	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0, true); garden.update(player.pos, 0.0, true)
 	sky.clock = st.clock; sky.update(); if DisplayServer.get_name() != "headless" or Probe.on: var q := Warm.new(); q.w = self; add_child(q)
 func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 	for c in [[Net.message, _on], [Net.ents, ents.snapshot], [Net.people, ents.crowd], [Net.belts, builds.snapshot]]: if c[0].is_connected(c[1]): c[0].disconnect(c[1])
 var ink := ShaderMaterial.new(); var ink_quad := MeshInstance3D.new()
 var _turn := Vector2.ZERO; var _look := Vector2.ZERO
@@ -117,7 +118,7 @@ func _on(m: String, d: Variant) -> void:
 			if d[0] == 0 and player.worm == d[1]: player.ride(0)
 			elif d[0] and player.worm != d[0]: player.ride(d[0])
 		"strike": blows.append([ents.beat.lag, d])   # you see enemies a moment late, so the blow lands when its swing does
-		"hurt": hurt = minf(1.0, hurt + d[0] * 0.02); shake(0.35); Sfx.play("hurt", player.pos); Pad.buzz(0.5, clampf(0.25 + d[0] * 0.02, 0.3, 1.0), 0.22)
+		"hurt": tempo.strike(4); hurt = minf(1.0, hurt + d[0] * 0.02); shake(0.35); Sfx.play("hurt", player.pos); Pad.buzz(0.5, clampf(0.25 + d[0] * 0.02, 0.3, 1.0), 0.22)
 		"died": player.fall()
 		"spawn": player.dead = false; player.pos = d; player.vel = Vector3.ZERO; player.yaw = atan2(-d.x, -d.z)
 		"obj": obj = d
@@ -151,7 +152,7 @@ func _struck(d: Array) -> void:
 	if player.dead or d[3] and not ents.view.has(d[3]) and d[4] > 0.0: return   # it fell before its swing landed
 	if player.dodge_t > 0.0 or d[4] > 0.0 and d[3] and (ents.view[d[3]].pos as Vector2).distance_to(player.p2()) > d[4] + 1.0: return
 	var how := player.guard(d[1]); var n: float = d[0]; var me_ := my_stat()
-	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
+	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); tempo.strike(3); _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0
 	elif how == "block": Pad.buzz(0.4, 0.5, 0.12); _fx("block", player.pos, 0); n *= 0.25
 	if n > 0.0 and me_[5] > 0.0 and (not d[2] or n < 25.0): var s := minf(me_[5], n); me_[5] -= s; n -= s; _fx("shield", player.pos, 0)
 	if n > 0.0: me_[2] = maxf(0.0, me_[2] - n); _on("hurt", [n, d[1]])
@@ -163,7 +164,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"swing_hit": pass
 		"hook": fx.sparks(p + Vector3.UP * 1.5, 12); Sfx.play("clang", p)
 		"scrap": fx.burst("blast", p); fx.burst("fire", p + Vector3.UP * 2.0); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
-		"hit": fx.sparks(p, 12); Sfx.play("hit", p); if ents.view.has(x): ents.view[x].flash = 1.0
+		"hit": fx.sparks(p, 12); fx.burst("ink", p); Sfx.play("hit", p); if ents.view.has(x): ents.view[x].flash = 1.0
 		"death": if not ents.fallen.has(x[0]): ents.died(x[0], x[1], p, x[2]); fx.burst("land", p); Sfx.play("fall", p)
 		"parry": fx.sparks(p + Vector3.UP * 1.3, 30); fx.flash(p + Vector3.UP, Color(1, 0.9, 0.6), 5.0, 9.0, 0.2); Sfx.play("parry", p); shake(0.3)
 		"block": fx.sparks(p + Vector3.UP * 1.2, 10); Sfx.play("clang", p)
@@ -198,14 +199,18 @@ func _drums(dt: float, c: Vector3) -> void:
 		Sfx.play("drum", p + Vector3.UP, 1.4); shake(0.22 * (1.0 - clampf(d / 45.0, 0.0, 1.0)))
 		if d < 120.0: fx.burst("land", p); tv.scuff(p, 3.4, 0.5); tv.ripple(p, 4.2, 0.62, 0.055)
 
+var tempo := NativeTempo.new(); var slow := 1.0   ## how much slower than the world the fighters move, see tempo.rs
 func _process(dt: float) -> void:
-	var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1); Probe.go()
+	var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1); var real := dt / maxf(Engine.time_scale, 0.01); var k := tempo.step(real) if Settings.v.tempo else 1.0; Probe.go()
+	# Alone, the whole world holds its breath. With others in it only what you see of the fight does.
+	var alone := Net.sim != null and not Net.online; if not director or director.get("a") and director.a.shot == "duel": Engine.time_scale = k if alone else 1.0
+	slow = 1.0 if alone else k; _pm.set_shader_parameter("rush", tempo.heat())
 	sky.clock = fmod(sky.clock + dt / 1440.0, 1.0); var target: float = st.clock; if absf(angle_difference(sky.clock * TAU, target * TAU)) > 0.02: sky.clock = target
 	sky.storm = lerpf(sky.storm, st.storm, dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
 	Probe.lap("sky"); if director: director.tick(dt)
 	Probe.lap("director")
 	for i in range(blows.size() - 1, -1, -1): blows[i][0] -= dt; if blows[i][0] <= 0.0: var d: Array = blows[i][1]; blows.remove_at(i); _struck(d)
-	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.update(dt, c, sky.storm); ents.footfalls(); Probe.lap("figures"); tv.update(c, dt); Probe.lap("terrain"); garden.update(c, dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
+	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); tv.update(c, dt); Probe.lap("terrain"); garden.update(c, dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
 	ambient.amount_ratio = clampf(0.15 + sky.storm, 0.0, 1.0); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); _drift()
 	if not director is TitleScene: Sfx.scene(self, dt)
 	Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

@@ -14,6 +14,8 @@ mod ride;
 mod sand;
 mod saves;
 mod spice;
+mod strokes;
+mod tempo;
 mod terrain;
 mod tree;
 mod worm;

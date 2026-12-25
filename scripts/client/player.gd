@@ -134,15 +134,14 @@ func _release() -> void:
 		drag = Vector2i(9999, 0); path = []; return
 	if lmb and weapon == 1 and hands() and act == 0: attack(lmb_t > 0.24)
 	lmb = false
+var MEETS := NativeFigures.meets(); var _due := -1.0; var _lean := 1.0   ## when the blade reaches what stands before you
 func attack(heavy: bool) -> void:
-	act = Figures.HEAVY if heavy else Figures.LIGHT; act_t = 0.0; body_yaw = yaw; Sfx.play("swing_heavy" if heavy else "swing", pos)
-	if heavy: get_tree().create_timer(0.30, false).timeout.connect(_cut.bind(true))
-	else: _cut(false)
-	vel += fwd() * (3.0 if heavy else 2.2)
+	act = Figures.HEAVY if heavy else Figures.LIGHT; act_t = 0.0; _due = MEETS.y if heavy else MEETS.x; body_yaw = yaw; Sfx.play("swing_heavy" if heavy else "swing", pos)
+	if not heavy: vel += fwd() * 3.4
 
 func _cut(heavy: bool) -> void:
 	if dead: return
-	var hits: Array = w.ents.cut(heavy, yaw); Net.send("attack", [heavy, yaw, hits]); if hits: Pad.buzz(0.5, 0.9 if heavy else 0.45, 0.14 if heavy else 0.09)
+	var hits: Array = w.ents.cut(heavy, yaw); Net.send("attack", [heavy, yaw, hits]); _lean = -_lean if absf(_lean) > 0.5 else 1.0; if hits: Pad.buzz(0.5, 0.9 if heavy else 0.45, 0.14 if heavy else 0.09)
 ## How you meet a blow from there: "parry" if you raised the blade just in time, "block", or "" for not at all.
 func guard(from: Vector2) -> String:
 	if anim & 31 != Figures.BLOCK or absf(angle_difference(yaw, atan2(-(from.x - pos.x), -(from.y - pos.z)))) > 1.3: return ""
@@ -235,8 +234,11 @@ func _physics(dt: float) -> void:
 		var off := absf(angle_difference(body_yaw, yaw)); if off > 1.0: turning = true
 		if turning: body_yaw = rotate_toward(body_yaw, yaw, dt * 5.0); turning = off > 0.12
 	# choose the pose
-	act_t += dt; do_t = maxf(0.0, do_t - dt); kneel_t = maxf(0.0, kneel_t - dt); if _stake.x != 9999 and kneel_t < 0.42: w.guess.act("build", ["thumper", _stake, 0]); w.fx.burst("land", w.terrain.at((Vector2(_stake) + Vector2(0.5, 0.5)) * 2.0)); trauma = maxf(trauma, 0.12); _stake = Vector2i(9999, 0)
-	if act == Figures.LIGHT and act_t > 0.27 or act == Figures.HEAVY and act_t > 0.62: act = 0
+	var before := act_t; act_t += dt * w.slow
+	if act == Figures.HEAVY and before < 0.27 and act_t >= 0.27: w.tempo.strike(5); vel += fwd() * 6.0   # the breath before it falls
+	if _due >= 0.0 and act and act_t >= _due: _due = -1.0; _cut(act == Figures.HEAVY)
+	do_t = maxf(0.0, do_t - dt); kneel_t = maxf(0.0, kneel_t - dt); if _stake.x != 9999 and kneel_t < 0.42: w.guess.act("build", ["thumper", _stake, 0]); w.fx.burst("land", w.terrain.at((Vector2(_stake) + Vector2(0.5, 0.5)) * 2.0)); trauma = maxf(trauma, 0.12); _stake = Vector2i(9999, 0)
+	if act == Figures.LIGHT and act_t > 0.27 or act == Figures.HEAVY and act_t > 0.62: act = 0; _due = -1.0
 	var a := 0; var mining := false
 	if act: a = act
 	elif dodge_t > 0.0: a = Figures.DODGE
@@ -360,9 +362,9 @@ func _camera(dt: float) -> void:
 		at = own if k >= 1.0 else at.lerp(own, k); look = b if k >= 1.0 else look.slerp(b, k)
 		if want: roll = clampf((vel.x * cos(yaw) - vel.z * sin(yaw)) * -0.0022, -0.02, 0.02)
 	else: _eye = Vector3.UP * 1.55
-	_roll = lerpf(_roll, roll, 1.0 - exp(-dt * 4.0)); var sh: float = trauma * trauma * Settings.v.shake; var q := Vector3(sin(t * 41.0) * 0.03, sin(t * 37.0 + 2.0) * 0.03, sin(t * 29.0) * 0.04) * sh * (0.6 if want else 1.0)
+	_roll = lerpf(_roll, roll, 1.0 - exp(-dt * (4.0 + w.tempo.heat() * 14.0))); var sh: float = trauma * trauma * Settings.v.shake; roll += w.tempo.heat() * 0.045 * _lean * Settings.v.shake; var q := Vector3(sin(t * 41.0) * 0.03, sin(t * 37.0 + 2.0) * 0.03, sin(t * 29.0) * 0.04) * sh * (0.6 if want else 1.0)
 	cam.near = 0.035 if k > 0.5 else 0.08; cam.global_transform = Transform3D(look * Basis.from_euler(q + Vector3(0, 0, _roll)), at)
-	cam.fov = lerpf(cam.fov, _fov + kick + clampf(ground_speed - 5.0, 0.0, 6.0) * 1.2 + (minf(absf(vspd), 46.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
+	cam.fov = lerpf(cam.fov, _fov + kick - w.tempo.heat() * 9.0 * Settings.v.shake + clampf(ground_speed - 5.0, 0.0, 6.0) * 1.2 + (minf(absf(vspd), 46.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
 
 ## How many steps back the camera can go from there before it meets ground or a building.
 func _room(from: Vector3, back: Vector3, step: float) -> int:

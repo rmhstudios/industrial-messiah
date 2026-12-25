@@ -90,6 +90,7 @@ func cut(heavy: bool, yaw: float) -> Array:
 		ids.append(e.id); var at: Vector3 = w.terrain.at(e.pos) + Vector3.UP * 1.2; var k: Dictionary = Data.ENEMIES[e.sub]
 		if k.shield and not heavy: w._fx("shield", at, 0); continue
 		w._fx("hit", at, e.id); e.hp -= dmg / (k.hp * (1.0 + w.st.level * 0.07) * (1.0 + 0.35 * (w.planet - 1))); if heavy: _stagger(e)
+		if e.sub not in ["", "drone"]: w.tempo.strike(2 if e.hp <= 0.001 else int(heavy)); e.pos += f * (0.55 if heavy else 0.22)   # driven back
 		if e.hp <= 0.001: w._fx("death", w.terrain.at(e.pos), [e.id, e.sub, e.yaw]); fallen[e.id] = now + 1.5; _drop(e); view.erase(e.id)
 	return ids
 func _stagger(e: Dictionary) -> void: e.state = "stagger"; e.t = 0.0; e.sure = now + 0.4
@@ -456,7 +457,7 @@ func _swallowed(e: Dictionary) -> bool:
 	return false
 
 func _up_fighter(e: Dictionary, dt: float, _s: bool) -> void:
-	var g := ground(e.pos); e.flash = maxf(0.0, e.flash - dt * 5.0); var an := 0; var gun: bool = e.sub == "gunner"
+	var g := ground(e.pos); e.flash = maxf(0.0, e.flash - dt / maxf(Engine.time_scale, 0.05) * 5.0); var an := 0; var gun: bool = e.sub == "gunner"
 	match e.state:
 		"stagger": an = Figures.STAGGER
 		"wind": an = Figures.AIM if gun else (Figures.WIND if e.kind == "enemy" else Figures.LIGHT)

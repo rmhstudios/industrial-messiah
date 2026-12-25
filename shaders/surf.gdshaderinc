@@ -38,7 +38,11 @@ varying vec4 baked;   // sky seen, worn edge, hollow
 global uniform vec4 gears;       // seconds of the clockwork, how far the wind has turned, where the sun stands, how far panels lean to it. BuildView sets it
 varying vec3 op; varying vec3 on; varying flat vec3 run;   // of a belt: metres gone, metres a second now, and at full speed
 varying flat float lamp; varying flat float harm;   // how bright its lights are, how broken it is
+#ifdef WRAITH
+varying vec3 shift;
+#else
 varying flat vec3 shift;   // no two machines wear the same stains
+#endif
 varying flat vec3 bx; varying flat vec3 by; varying flat vec3 bz;
 #ifdef FIGURE
 uniform sampler2D joints : filter_nearest, repeat_disable;
@@ -151,6 +155,10 @@ void vertex() {
 	bool away = m > 1.5; m = away ? 0.0 : m;
 	bool cloth = UV.x >= 0.999; if (cloth) { j = 9; o = 9; m = 0.0; }
 	vec4 a = mix(texelFetch(joints, ivec2(j, row), 0), texelFetch(joints, ivec2(o, row), 0), m), b = mix(texelFetch(joints, ivec2(j + 1, row), 0), texelFetch(joints, ivec2(o + 1, row), 0), m), c = mix(texelFetch(joints, ivec2(j + 2, row), 0), texelFetch(joints, ivec2(o + 2, row), 0), m);
+	if (!cloth && !away && (j == 27 || o == 27 || j == 15 || o == 15)) {   // from the wrist down the hand turns with what it holds
+		float w = smoothstep(0.905, 0.850, VERTEX.y); int h = VERTEX.x > 0.0 ? 49 : 52;
+		if (w > 0.0) { a = mix(a, texelFetch(joints, ivec2(h, row), 0), w); b = mix(b, texelFetch(joints, ivec2(h + 1, row), 0), w); c = mix(c, texelFetch(joints, ivec2(h + 2, row), 0), w); }
+	}
 	op = VERTEX; on = NORMAL;
 	bool skull = (j == 6 ? 1.0 - m : 0.0) + (o == 6 ? m : 0.0) > 0.45; vec4 nape = vec4(0.0, 1.50, 0.02, 1.0);
 	if (skull || cloth) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
@@ -173,6 +181,17 @@ void vertex() {
 	if (skull && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * nape).xyz) < 0.50) { VERTEX = nape.xyz; }   // you do not see your own head. Your shadow keeps it
 	}
 	if ((skull || cloth) && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * nape).xyz) < 0.50) { VERTEX = nape.xyz; }   // you do not see your own head, nor the cape that swings past it when you stop. Your shadow keeps both
+#ifdef WRAITH
+	float beat12 = floor(TIME * 12.0) / 12.0; vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; run = vec3(who.w < -0.5 ? -who.w - 1.0 : 0.0, float(row) * 0.37, beat12);
+	vec3 N = normalize(mat3(MODEL_MATRIX) * NORMAL); float n0 = textureLod(noise_t, at.xz * 0.45 + vec2(at.y * 0.35 - beat12 * 0.55, run.y), 1.0).r, high = smoothstep(0.2, 1.8, op.y);
+#ifdef SHELL
+	at += N * (0.015 + (0.030 + 0.13 * n0) * high) + vec3(0.0, 1.0, 0.0) * max(n0 - 0.40, 0.0) * (0.10 + 1.7 * high) * (0.4 + 0.6 * max(N.y, 0.0)); at += normalize(at - MAIN_CAM_INV_VIEW_MATRIX[3].xyz) * 0.34; shift = N; if (away) { at.y = -50.0; }   // it burns behind the body, never before it
+	bool tool = m > 1.5 || (UV.x < 0.999 && UV.y > 1.5); if (tool || cloth) { at.y = -50.0; }
+#else
+	at += N * (n0 - 0.5) * 0.05 * (1.0 - smoothstep(0.02, 0.10, metallic)); shift = N;
+#endif
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+#endif
 #else
 	vec4 c = INSTANCE_CUSTOM; op = VERTEX; on = NORMAL; float seed = fract(float(INSTANCE_ID) * 0.6180), work = 0.0, act = 0.0; bool gun = anim == 13 || anim == 18, own = gun || anim == 10 || anim == 17 || anim == 19;
 	if (!own && c.z > 0.5) {
@@ -196,6 +215,7 @@ void vertex() {
 #endif
 }
 
+#ifndef WRAITH
 void fragment() {
 #ifdef CUT
 	if (all(greaterThan(op, cut_lo)) && all(lessThan(op, cut_hi))) { discard; }
@@ -284,3 +304,4 @@ void fragment() {
 	if (soft) { BACKLIGHT = c * 0.30; }
 #endif
 }
+#endif

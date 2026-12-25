@@ -6,6 +6,7 @@ use crate::spice::NativeSpice;
 use crate::terrain::{NativeTerrain, HALF, N, STEP};
 use godot::prelude::*;
 use rayon::prelude::*;
+use rustc_hash::FxHashSet;
 
 const W: usize = 256;
 const CELL: f32 = 8.0;
@@ -19,7 +20,7 @@ const KINDS: usize = 13;
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeGarden {
-    land: Option<Gd<NativeTerrain>>, seed: i64, life: Vec<f32>, shown: Vec<f32>, built: Vec<bool>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
+    land: Option<Gd<NativeTerrain>>, seed: i64, life: Vec<f32>, shown: Vec<f32>, order: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
     #[var] pub level: f32,
     base: Base<RefCounted>,
 }
@@ -66,7 +67,7 @@ impl NativeGarden {
     /// clear: flat [x, z, radius] where nothing may grow. fields: the same for the meadows where manna falls: flowers, no trees. water: share of the land that lies under it.
     #[func]
     fn setup(&mut self, land: Gd<NativeTerrain>, seed: i64, clear: PackedFloat32Array, fields: PackedFloat32Array, water: f32) {
-        let three = |a: PackedFloat32Array| a.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect::<Vec<_>>(); self.seed = seed; self.clear = three(clear); self.fields = three(fields); self.life = vec![1.0; W * W]; self.shown = vec![1.0; W * W]; self.built = vec![false; TILES * TILES];
+        let three = |a: PackedFloat32Array| a.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect::<Vec<_>>(); self.seed = seed; self.clear = three(clear); self.fields = three(fields); self.life = vec![1.0; W * W]; self.shown = vec![1.0; W * W]; self.hit = vec![false; 64 * 64]; let n = Noise::new(seed as i32 + 411, 0.0062, 3); self.order = (0..W * W).into_par_iter().map(|k| n.at(((k % W) as f32 + 0.5) * CELL - HALF, ((k / W) as f32 + 0.5) * CELL - HALF)).collect(); self.built = vec![false; TILES * TILES];
         { let t = land.bind(); let mut hs: Vec<f32> = (0..N * N).step_by(7).filter(|&k| { let (x, z) = ((k % N) as f32 * STEP - HALF, (k / N) as f32 * STEP - HALF); x.abs() < 900.0 && z.abs() < 900.0 && t.rock[k] < 40 }).map(|k| t.h[k]).collect(); hs.sort_by(f32::total_cmp); self.level = if water <= 0.0 { -999.0 } else { hs[((hs.len() - 1) as f32 * water) as usize] }; }
         self.land = Some(land);
     }
@@ -81,16 +82,25 @@ impl NativeGarden {
         self.built.iter_mut().for_each(|b| *b = false); let h = TILES as i32 / 2;
         for c in at.as_slice().chunks(3) { for j in c[1]..c[1] + c[2] { for i in c[0]..c[0] + c[2] { let (a, b) = (i + h, j + h); if a >= 0 && b >= 0 && a < TILES as i32 && b < TILES as i32 { self.built[(b * TILES as i32 + a) as usize] = true; } } } }
     }
-    /// Life moves towards what is left of it. spent: share of the garden's manna that was ever taken. heat: flat [x, z, reach, strength] of everything that smokes.
-    /// Returns the cells of 32 m (numbered row by row, 64 to a row) that look different now.
+    /// The same for what came and went since: flat [x, z, side, 1 or 0], in the order in which it happened.
     #[func]
-    fn tend(&mut self, manna: Gd<NativeSpice>, spent: f32, heat: PackedFloat32Array, part: f32) -> PackedInt32Array {
-        let left: Vec<Option<f32>> = { let m = manna.bind(); (0..W * W).map(|k| m.ratio(k)).collect() }; let n = Noise::new(self.seed as i32 + 411, 0.0062, 3); let hot: Vec<[f32; 4]> = heat.as_slice().chunks(4).map(|c| [c[0], c[1], c[2], c[3]]).collect(); let s = spent.clamp(0.0, 1.0).powf(0.7);
+    fn rebuild(&mut self, at: PackedInt32Array) {
+        let h = TILES as i32 / 2; for c in at.as_slice().chunks(4) { for j in c[1]..c[1] + c[2] { for i in c[0]..c[0] + c[2] { let (a, b) = (i + h, j + h); if a >= 0 && b >= 0 && a < TILES as i32 && b < TILES as i32 { self.built[(b * TILES as i32 + a) as usize] = c[3] != 0; } } } }
+    }
+    /// Life moves towards what is left of it. spent: share of the garden's manna that was ever taken. heat: flat [x, z, reach, strength] of everything that smokes.
+    /// Returns whether anything looks different now. `touched` knows where.
+    #[func]
+    fn tend(&mut self, manna: Gd<NativeSpice>, spent: f32, heat: PackedFloat32Array, part: f32) -> bool {
+        let left: Vec<Option<f32>> = { let m = manna.bind(); (0..W * W).map(|k| m.ratio(k)).collect() }; let mut cool = vec![1.0f32; W * W];
+        for h in heat.as_slice().chunks(4) {
+            let at = |v: f32| ((v + HALF) / CELL - 0.5).clamp(0.0, W as f32 - 1.0); let (x0, x1, z0, z1) = (at(h[0] - h[2]).ceil() as usize, at(h[0] + h[2]) as usize, at(h[1] - h[2]).ceil() as usize, at(h[1] + h[2]) as usize);
+            for j in z0..=z1 { for i in x0..=x1 { let (x, z) = ((i as f32 + 0.5) * CELL - HALF, (j as f32 + 0.5) * CELL - HALF); let d = ((x - h[0]).powi(2) + (z - h[1]).powi(2)).sqrt(); if d < h[2] { cool[j * W + i] *= 1.0 - h[3] * smooth(h[2], h[2] * 0.35, d); } } }
+        }
+        let order = &self.order; let s = spent.clamp(0.0, 1.0).powf(0.7);
         self.life.par_iter_mut().enumerate().for_each(|(k, v)| {
-            let (x, z) = (((k % W) as f32 + 0.5) * CELL - HALF, ((k / W) as f32 + 0.5) * CELL - HALF); let mut to = smooth(-0.55, 0.05, n.at(x, z) + 0.62 - s * 1.05);
+            let mut to = smooth(-0.55, 0.05, order[k] + 0.62 - s * 1.05);
             if let Some(r) = left[k] { to = to.min(0.10 + 0.90 * smooth(0.0, 0.65, r)); }
-            for h in &hot { let d = ((x - h[0]).powi(2) + (z - h[1]).powi(2)).sqrt(); if d < h[2] { to *= 1.0 - h[3] * smooth(h[2], h[2] * 0.35, d); } }
-            *v += (to - *v).clamp(-part, part);
+            to *= cool[k]; *v += (to - *v).clamp(-part, part);
         });
         self.changed()
     }
@@ -98,11 +108,33 @@ impl NativeGarden {
     #[func]
     fn waste(&mut self, at: PackedFloat32Array) {
         let q: Vec<[f32; 4]> = at.as_slice().chunks(4).map(|c| [c[0], c[1], c[2], c[3]]).collect();
-        self.life.par_iter_mut().enumerate().for_each(|(k, v)| { let (x, z) = (((k % W) as f32 + 0.5) * CELL - HALF, ((k / W) as f32 + 0.5) * CELL - HALF); *v = q.iter().map(|c| smooth(-0.5, 0.8, (((x - c[0]).powi(2) + (z - c[1]).powi(2)).sqrt() - c[2]) / c[3])).fold(1.0, f32::min); }); let _ = self.changed();
+        self.life.par_iter_mut().enumerate().for_each(|(k, v)| { let (x, z) = (((k % W) as f32 + 0.5) * CELL - HALF, ((k / W) as f32 + 0.5) * CELL - HALF); *v = q.iter().map(|c| smooth(-0.5, 0.8, (((x - c[0]).powi(2) + (z - c[1]).powi(2)).sqrt() - c[2]) / c[3])).fold(1.0, f32::min); }); self.changed();
     }
-    fn changed(&mut self) -> PackedInt32Array {
-        let mut hit = vec![false; 64 * 64]; for k in 0..W * W { if (self.life[k] - self.shown[k]).abs() > 0.055 { self.shown[k] = self.life[k]; hit[(k / W / 4) * 64 + (k % W) / 4] = true; } }
-        PackedInt32Array::from(hit.iter().enumerate().filter(|q| *q.1).map(|q| q.0 as i32).collect::<Vec<_>>())
+    fn changed(&mut self) -> bool {
+        self.hit.fill(false); let mut any = false; for k in 0..W * W { if (self.life[k] - self.shown[k]).abs() > 0.055 { self.shown[k] = self.life[k]; any = true; self.hit[(k / W / 4) * 64 + (k % W) / 4] = true; } } any
+    }
+    /// Which fields belong on screen, seen from `c`. layers: flat [side, reach], a reach below zero leaves the layer out. Returns what has
+    /// to go and what is missing, the most urgent last. `forget` first when everything is to be planted anew.
+    #[func]
+    fn look(&mut self, c: Vector3, layers: PackedFloat32Array, first: i64) -> VarArray {
+        let mut keep = FxHashSet::default(); let mut want: Vec<(f32, [i32; 3])> = vec![];
+        for (l, q) in layers.as_slice().chunks(2).enumerate() {
+            let (s, r) = (q[0], q[1]); if r < 0.0 { continue; } let n = (r / s).ceil() as i32 + 1; let (x, z) = ((c.x / s).floor() as i32, (c.z / s).floor() as i32);
+            for j in z - n..=z + n { for i in x - n..=x + n {
+                let d = (((i as f32 + 0.5) * s - c.x).powi(2) + ((j as f32 + 0.5) * s - c.z).powi(2)).sqrt() - s * 0.75; if d > r + 6.0 { continue; }
+                let k = [l as i32, i, j]; keep.insert(k); if !self.up.contains(&k) { want.push((d - if l as i64 >= first { 400.0 } else { 0.0 }, k)); }
+            } }
+        }
+        want.sort_by(|a, b| b.0.total_cmp(&a.0)); let all = |v: Vec<[i32; 3]>| Array::from_iter(v.into_iter().map(|k| Vector3i::new(k[0], k[1], k[2])));
+        let gone: Vec<_> = self.up.iter().filter(|k| !keep.contains(*k)).copied().collect(); for k in &gone { self.up.remove(k); }
+        let mut r = VarArray::new(); r.push(&all(gone).to_variant()); r.push(&all(want.into_iter().map(|w| w.1).collect()).to_variant()); r
+    }
+    #[func] fn planted(&mut self, k: Vector3i) { self.up.insert([k.x, k.y, k.z]); }
+    #[func] fn forget(&mut self) { self.up.clear(); }
+    /// Does the field (i, j) of this side lie on land that `tend` changed?
+    #[func]
+    fn touched(&self, i: i32, j: i32, side: f32) -> bool {
+        let at = |v: f32| ((v + HALF) / 32.0).clamp(0.0, 63.0) as usize; let (x, z) = (i as f32 * side, j as f32 * side); (at(z)..=at(z + side - 0.1)).any(|b| (at(x)..=at(x + side - 0.1)).any(|a| self.hit[b * 64 + a]))
     }
     /// 512 x 512 RGB8: where the water runs (0.5 is still) and how deep it is, 4 m at most.
     #[func] fn flow_bytes(&mut self) -> PackedByteArray { self.stream(); PackedByteArray::from(self.flow.iter().flat_map(|f| [(f[0] * 0.5 + 0.5) * 255.0, (f[1] * 0.5 + 0.5) * 255.0, (f[2] / 4.0).clamp(0.0, 1.0) * 255.0]).map(|v| v as u8).collect::<Vec<_>>()) }

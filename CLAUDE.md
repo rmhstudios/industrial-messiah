@@ -10,6 +10,7 @@ godot --headless --path . --import   # run twice on a fresh clone: first registe
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
 tests/run.sh [test_name]       # unit tests, parallel
 tests/balance.sh               # campaign length for solo and groups of 2, 4 and 8, must stay 30 to 75 h
+tests/defence.sh [all]          # raids on a base nobody is at: automatic defence must hold. all: the whole table
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
 tests/tow.sh [seed ...]        # out to the lost harvester and home with it on the cable, on several worlds
 tests/pad.sh                   # the same with a made-up controller, from the main menu through every window

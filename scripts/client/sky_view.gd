@@ -35,7 +35,7 @@ func update() -> void:
 	var L := d if h > -0.03 else Vector3(-0.45, 0.62, -0.64).normalized(); sun.look_at_from_position(Vector3.ZERO, -L, Vector3.UP if absf(L.y) < 0.98 else Vector3.RIGHT)
 	if h > -0.03: sun.light_color = sc; sun.light_energy = 2.35 * smoothstep(-0.03, 0.22, h) * (1.0 - storm * 0.82)
 	else: sun.light_color = Color(0.55, 0.68, 1.0); sun.light_energy = 1.05 * smoothstep(-0.03, -0.18, h) * (1.0 - storm * 0.7)
-	env.ambient_light_energy = lerpf(3.4, 0.72, day); env.background_energy_multiplier = lerpf(1.0, 1.25, day); env.tonemap_exposure = lerpf(1.6, 0.66, day)
+	var low := dusk * day; env.ambient_light_energy = lerpf(3.4, 0.72, day) + 1.5 * low; env.background_energy_multiplier = lerpf(1.0, 1.25, day) - 0.22 * low; env.tonemap_exposure = lerpf(1.6, 0.66, day) * (1.0 + 0.32 * low)   # a low sun grazes the meadow, so the pink sky has to light it
 	var gl := 1.0 + day * (1.0 - dusk * 0.75) * 0.35 * (1.0 - storm); var fe := lerpf(1.0, 0.85, day) * gl; env.fog_light_color = hz; env.fog_light_energy = fe; env.fog_density = lerpf(0.00040, 0.030, storm * storm)
 	var hl := hz.srgb_to_linear() * fe; RenderingServer.global_shader_parameter_set("haze", Color(hl.r, hl.g, hl.b).linear_to_srgb()); env.fog_height_density = 0.0008 + storm * 0.05; env.volumetric_fog_density = 0.0005 + dusk * 0.0012 + storm * 0.03
 	RenderingServer.global_shader_parameter_set("storm", storm)

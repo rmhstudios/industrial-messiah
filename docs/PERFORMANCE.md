@@ -13,6 +13,7 @@
 | Lamps at night | 14 lights that move to the machines nearest to you |
 | Terrain | Chunks with skirts. All 4 detail levels are built while loading, on all cores. Later only one is chosen |
 | Garden | Normals, hollows, bare ground (11 MB half floats with mips) and the hours of sun for every spot (0.5 MB) are worked out once while loading, about 1.5 s on 4 busy cores. Plants: one MultiMesh per kind and field, simple models from 110 m on, thinned by a setting. Flow of rivers: 15 ms, once |
+| What is left of the garden | Rust, every 0.7 s. The pattern in which land withers is worked out once, every smoking machine marks only the cells around it, and only buildings that came or went are entered. 7 ms and 3 ms before, now 1.4 and 0.01. Which fields belong on screen is Rust too: 3.6 ms at worst before |
 | Loose leaves | Rust, up to 1100 of them, 0.012 ms a frame |
 | Reactive ground | A window that wraps around the camera, in tiles. Only touched tiles are uploaded, at most 6 per frame |
 | Buildings | Placing or removing one edits one entry of one MultiMesh. Neighbours change only when their shape does |
@@ -54,6 +55,15 @@ Render scale with FSR 2.2, then shadows, volumetric haze, global illumination, s
 ```bash
 tools/shot.sh /tmp/out 960x540 hub factory
 ```
+
+`EXTRA="--census"` adds where the triangles come from: what is seen, what goes into shadow maps, the plants by kind, and the shadows of each group, found by hiding it. **Most triangles are shadows**, because every shadow map draws its casters again:
+
+| Scene | Before | Now |
+|---|---|---|
+| A pilgrim in the lilies | 4.5 M | 1.5 M |
+| Harvester at work | 5.1 M | 2.2 M |
+
+What made the difference: people are sorted into four batches by distance (`Figures.PLAIN`, `NativeFigures.watch`), the last of which is plain and only casts shadows, and trees cast the shadow of their far shape (`Garden.LAYERS`, `SHADE`). `Mats.plainer` makes the simpler meshes from what the import already worked out. A batch always draws its most detailed mesh, so anything with many triangles that stands in a crowd needs this.
 
 For numbers to compare, the benchmark flies one lap over a full base with a battle in it:
 

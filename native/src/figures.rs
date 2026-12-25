@@ -387,7 +387,7 @@ fn leg(h: Vector3, a: Vector3, pole: Vector3, i: usize) -> (Basis, Basis, Vector
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-pub struct NativeFigures { f: Vec<Fig>, bufs: [Vec<f32>; 3], tex: Vec<f32>, rows: usize, born: u32, land: Option<Gd<NativeTerrain>>, steps: Vec<f32>, capes: Vec<Option<Box<Cape>>>, sheet: Vec<f32>, wind: Vector3, clock: f32, drawn: bool, base: Base<RefCounted> }
+pub struct NativeFigures { f: Vec<Fig>, bufs: [Vec<f32>; 12], view: (Vector3, f32, f32, f32), tex: Vec<f32>, rows: usize, born: u32, land: Option<Gd<NativeTerrain>>, steps: Vec<f32>, capes: Vec<Option<Box<Cape>>>, sheet: Vec<f32>, wind: Vector3, clock: f32, drawn: bool, base: Base<RefCounted> }
 
 #[godot_api]
 impl NativeFigures {
@@ -453,6 +453,9 @@ impl NativeFigures {
     #[func] fn joint(&self, i: i64, j: i64) -> Transform3D { let f = &self.f[i as usize]; let c = f.scale; let w = Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(c, c, c)), f.pos + Vector3::UP * f.step_y.x); let m = f.out[j as usize]; w * Transform3D::new(m.basis, m * v3(PIVOT[j as usize])) }
     /// Every foot set down in the last update: slot, x, y, z, direction, speed, 1 if sneaking.
     #[func] fn landed(&self) -> PackedFloat32Array { PackedFloat32Array::from(self.steps.as_slice()) }
+    /// Who is drawn how. ahead: where the camera looks, wide: tangent of half its view, corners included. Up to `near` metres in full
+    /// detail, up to `mid` in less, the rest in little. The batches are model + 3 * (0 full, 1 less, 2 little, 3 shadow only).
+    #[func] fn watch(&mut self, ahead: Vector3, wide: f32, near: f32, mid: f32) { self.view = (ahead, wide, near * near, mid * mid); }
     /// Animate everyone near the camera, upload instance buffers, and return the joint texture data.
     #[func]
     fn update(&mut self, dt: f32, cam: Vector3, radius: f32, meshes: Array<Rid>, capacity: i64) -> PackedByteArray {
@@ -473,7 +476,10 @@ impl NativeFigures {
             for (n, o) in f.fists.iter().enumerate() { let at = J * 12 + 4 + n * 12; let q = &mut base[at..at + 12]; for a in 0..3 { let w = o.basis.rows[a]; q[a * 4] = w.x; q[a * 4 + 1] = w.y; q[a * 4 + 2] = w.z; q[a * 4 + 3] = [o.origin.x, o.origin.y, o.origin.z][a]; } }
             let (sy, cy) = f.face.x.sin_cos(); let (c, up) = if f.model == 0 { (f.scale * 0.86, f.scale * 1.05) } else { (f.scale, f.scale) }; let y = f.pos.y + f.step_y.x; let mut slot = 0;
             if f.model != 1 && away < CAPE_NEAR * CAPE_NEAR && hang.len() < CAPES { slot = hang.len() + 1; hang.push((i, slot, Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(c, up, c)), Vector3::new(f.pos.x, y, f.pos.z)))); } else { self.capes[i] = None; }
-            let b = &mut self.bufs[f.model as usize]; if b.len() < cap * 16 { b.extend_from_slice(&[cy * c, 0.0, sy * c, f.pos.x, 0.0, up, 0.0, y, -sy * c, 0.0, cy * c, f.pos.z, row as f32, f.cols[0] + slot as f32 * 8.0, f.cols[1], if f.anim == DEAD && f.model != 0 { -1.0 - (f.t - 0.25).max(0.0) } else { f.cols[2] }]); }
+            let me = [cy * c, 0.0, sy * c, f.pos.x, 0.0, up, 0.0, y, -sy * c, 0.0, cy * c, f.pos.z, row as f32, f.cols[0] + slot as f32 * 8.0, f.cols[1], if f.anim == DEAD && f.model != 0 { -1.0 - (f.t - 0.25).max(0.0) } else { f.cols[2] }];
+            let (ahead, wide, near, mid) = self.view; let d = f.pos + Vector3::UP * f.scale - cam; let along = d.dot(ahead); let seen = wide <= 0.0 || along > -3.0 && (d.length_squared() - along * along).max(0.0).sqrt() < along.max(0.0) * wide + 3.0 * (1.0 + wide);
+            let level = if wide <= 0.0 || away < near { 0 } else if away < mid { 1 } else { 2 };
+            for k in [if seen { level } else { 9 }, 3] { if k < 4 { let b = &mut self.bufs[f.model as usize + 3 * k]; if b.len() < cap * 16 { b.extend_from_slice(&me); } } }
             row += 1; if row >= self.rows { break; }
         }
         // Capes hang from the finished pose. The ground under each one is taken as a plane, so they can run side by side.

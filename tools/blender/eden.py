@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import kit, bmesh
 from kit import Model
 from detail import Loft, plate, plates, hull as skin
-from models import armour, _norm, HIDE, ROCKY, foil
+from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook
 from mathutils import Vector, Matrix, noise, Quaternion
 kit.COL.update(bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), stained=(.7,.05,.05))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
@@ -80,11 +80,11 @@ def pinion(M, root, s, th, span, L, sweep=0., rows=ROWS, eyes=1, front=1.):
         tidy(bm); put(M, m, bm)
     M.tube(rows[-1][0], [A(i/12)+Y*front*span*.03-f*span*.004 for i in range(13)], span*.050, 10, span*.016)
     for k in range(eyes): q = .30+.26*k; eye_(M, A(q)+f*span*.10+Y*front*span*.075, Y*front, span*(.050-.010*k), e)
-def eye_(M, c, n, r, along, lid='gild', iris='eye'):
+def eye_(M, c, n, r, along, lid='gild', iris='eye', seg=18):
     """A plain eye: white almond, gold iris, a slit, a rim."""
     n = n.normalized(); X = (along-n*along.dot(n)).normalized(); Y = n.cross(X); Q = Matrix((X, Y, n)).transposed(); rot = [math.degrees(a) for a in Q.to_euler()]
-    M.ball('feather', c, r, (1.35,.86,.42), 18, rot); M.tube(lid, [c+X*cos(a)*r*1.38+Y*sin(a)*r*.90+n*r*.10 for a in [i*tau/28 for i in range(29)]], r*.11, 6)
-    M.ball(iris, c+n*r*.20, r*.62, (1,1,.42), 18, rot); M.ball('dark', c+n*r*.34, r*.42, (.36,1,.36), 12, rot)
+    M.ball('feather', c, r, (1.35,.86,.42), seg, rot); M.tube(lid, [c+X*cos(a)*r*1.38+Y*sin(a)*r*.90+n*r*.10 for a in [i*tau/(seg+seg//2) for i in range(seg+seg//2+1)]], r*.11, 6 if seg > 12 else 4)
+    M.ball(iris, c+n*r*.20, r*.62, (1,1,.42), seg, rot); M.ball('dark', c+n*r*.34, r*.42, (.36,1,.36), max(6, seg*2//3), rot)
 @model
 def cypress(M):
     # a black flame, 13 m
@@ -148,11 +148,11 @@ def lump(M, m, L, seed, sub=2, wild=.16):
         put(M, m, bm)
 def trunk(M, h, r, lean=(0,0)): limb(M, 'bark', [Vector((0,0,-.5)), Vector((lean[0]*.4,lean[1]*.4,h*.5)), Vector((lean[0],lean[1],h))], r, r*.55, seg=6)
 @model
-def olivefar(M): trunk(M, 2.9, .34, (.3,.1)); lump(M, 'leafcrown', [((-1.5,.3,4.4),(2.7,2.5,1.7)),((1.6,-.6,4.9),(2.8,2.6,1.7)),((.1,.9,5.7),(2.3,2.2,1.4))], 3)
+def olivefar(M): M.fine = 99; trunk(M, 2.9, .34, (.3,.1)); lump(M, 'leafcrown', [((-1.5,.3,4.4),(2.7,2.5,1.7)),((1.6,-.6,4.9),(2.8,2.6,1.7)),((.1,.9,5.7),(2.3,2.2,1.4))], 3)
 @model
-def cypressfar(M): trunk(M, 1.6, .22); lump(M, 'leafdark', [((0,0,6.9),(1.05,1.05,6.4))], 5, 2, .12)
+def cypressfar(M): M.fine = 99; trunk(M, 1.6, .22); lump(M, 'leafdark', [((0,0,6.9),(1.05,1.05,6.4))], 5, 2, .12)
 @model
-def pomegranatefar(M): trunk(M, 2.5, .30, (-.2,.2)); lump(M, 'blossom', [((-1.4,-.5,3.7),(2.5,2.4,1.6)),((1.5,.5,4.0),(2.6,2.4,1.6)),((0,0,4.8),(2.0,2.0,1.2))], 8)
+def pomegranatefar(M): M.fine = 99; trunk(M, 2.5, .30, (-.2,.2)); lump(M, 'blossom', [((-1.4,-.5,3.7),(2.5,2.4,1.6)),((1.5,.5,4.0),(2.6,2.4,1.6)),((0,0,4.8),(2.0,2.0,1.2))], 8)
 @model
 def bloomfar(M):
     """A flower from far away: five petals on a stalk nobody sees."""
@@ -257,6 +257,99 @@ def _ophan(M, part):   # whole, or one ring at a time, so that they can turn aga
     for s in (-1,1):
         for th, z, span, ln, y, sw in ((56,2.1,9.6,6.6,-.75,.12),(10,.4,12.0,7.8,-.35,.20),(-44,-1.6,9.2,6.4,.0,.05)): pinion(M, Vector((s*math.sqrt(max(0, 3.95**2-z*z))*.90, y, z)), s, th, span, ln, sw)
 for _n, _p in (('ophan', ''), ('ophan_a', 'a'), ('ophan_b', 'b'), ('ophan_w', 'w')): REG[_n] = lambda M, p=_p: _ophan(M, p)
+
+# ---- the cherubim that carry: the parts and joints Lifter.KIT asks for, wearing feathers and wheels
+def wheel_(M, m, c, n, r, w, eyes=0, lid='peach', fat=.62, a0=0.):
+    """A ring around the axis n with eyes on its outer side, r to the middle of the band, w wide."""
+    n = Vector(n).normalized(); X = side(n); Y = n.cross(X); c = Vector(c); seg = 56 if r > 2 else 36; bm = bmesh.new()
+    V = [[bm.verts.new(c+(X*cos(a)+Y*sin(a))*(r+w*.5*cos(b))+n*w*fat*sin(b)) for b in [j*tau/8 for j in range(8)]] for a in [i*tau/seg for i in range(seg)]]
+    [bm.faces.new((V[i][j], V[(i+1)%seg][j], V[(i+1)%seg][(j+1)%8], V[i][(j+1)%8])) for i in range(seg) for j in range(8)]; bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, m, bm)
+    for i in range(eyes): a = a0+i*tau/eyes; o = X*cos(a)+Y*sin(a); e = (o+n*(.9 if i % 2 else -.9)).normalized(); eye_(M, c+o*r+e*w*.45, e, w*.40, o.cross(n), lid, seg=8)
+def coat(M, B, y0, y1, n, m, long, wide, mats, skip=lambda y, a: False):
+    """Rows of feathers over a body, tail first, so that each row lies on the one behind it. B(y, a): point, a from 0 to 1 around."""
+    G = {}
+    for i in range(n):
+        y = y0+(y1-y0)*(i+.5)/n
+        for j in range(m):
+            a = (j+.5*(i % 2))/m
+            if skip(y, a): continue
+            q = B(y, a); x = (B(y, a+.02)-B(y, a-.02)).normalized(); d = (B(y-.3*long, a)-q).normalized(); o = d.cross(x).normalized(); o = -o if o.dot(q-Vector((0,q.y,0))) < 0 else o; x = o.cross(d) if x.cross(d).dot(o) > 0 else x
+            plume(G.setdefault(mats[i % len(mats)], bmesh.new()), q+o*.04*wide, (d+o*.10).normalized(), x, long, wide, .04)
+    for k, bm in G.items(): tidy(bm); put(M, k, bm)
+def vane(M, root, tip, s, L, lift=.10, n=9, rows=ROWS):
+    """A wing held flat: feathers trail back along -Y from an arm that runs from root to tip."""
+    root, tip = Vector(root), Vector(tip); sp = (tip-root).length; e = (tip-root).normalized(); up = Vector((0,0,1)); A = lambda q: root+(tip-root)*q+up*sp*lift*sin(q*pi)
+    for i, (m, k, _, h) in enumerate(rows):
+        bm = bmesh.new(); c = max(3, n-i)
+        for j in range(c): q = (j+.5)/c; d = (Vector((0,-1,0))+e*(.10+.55*q*q)-up*.10).normalized(); x = d.cross(up).normalized()*s; plume(bm, A(q)+up*sp*(.02+h*.22+.006*(j % 2))+Vector((0,sp*.03,0)), d, x, L*k*(.80+.30*sin(q*pi)), sp*.66/c*1.5, -.05)
+        tidy(bm); put(M, m, bm)
+    M.tube('gild', [A(i/10) for i in range(11)], sp*.050, 10, sp*.034)
+def reach(M, k, A, B):
+    """Arm and hand: a rounded upper arm, a forearm in a feather cuff, gilded bands, two fingers and a thumb. Same joints as crane_arm in models.py."""
+    def cuff(z, r, l, m, n=9):
+        bm = bmesh.new()
+        for i in range(n): a = i*tau/n; o = Vector((cos(a), sin(a), 0)); plume(bm, o*r+Vector((0,0,z)), (o*.26-Vector((0,0,1))).normalized(), Vector((-sin(a), cos(a), 0)), l, r*tau/n*1.5, -.06)
+        tidy(bm); put(M, m, bm)
+    def band(z, r, h): M.lathe('gild', (0,0,z), [(r*.9,-h),(r*1.10,-h*.8),(r*1.18,0),(r*1.10,h*.8),(r*.9,h)], 16)
+    M.part('thigh', (0,0,0)); M.ball('gild', (0,0,0), 1.02*k, seg=18); M.lathe('peach', (0,0,0), [(.02,-A),(.62*k,-A+.1*k),(.72*k,-A*.86),(.98*k,-A*.55),(1.04*k,-A*.34),(.86*k,-A*.10),(.6*k,0),(.02,.1*k)], 16); cuff(-A*.06, .80*k, A*.52, 'lilac'); band(-A*.80, .72*k, .26*k)
+    M.part('shin', (0,0,0)); M.ball('gild', (0,0,0), .86*k, seg=18); M.lathe('peach', (0,0,0), [(.02,-B),(.40*k,-B+.1*k),(.42*k,-B*.88),(.62*k,-B*.52),(.86*k,-B*.22),(.80*k,-B*.08),(.55*k,0),(.02,.1*k)], 16); cuff(-B*.05, .74*k, B*.40, 'lilac', 10); cuff(-B*.02, .80*k, B*.22, 'feather', 9); [band(-B*t, r*k, .22*k) for t, r in ((.62,.60),(.90,.44))]
+    P = lambda y, Q: [Vector((x*k, y*k, h*k)) for x, h in Q]
+    M.part('claw', (0,0,0)); M.ball('gild', (0,0,0), .72*k, (1,1.7,1), 18)
+    for y in (-1.0, 1.0): M.tube('peach', P(y, [(0,0),(.12,-.8),(0,-1.6),(-.45,-2.35),(-1.1,-2.80),(-1.75,-2.92)]), .50*k, 10, .34*k); M.tube('gild', P(y, [(-1.6,-2.92),(-2.1,-2.86),(-2.75,-2.55)]), .36*k, 10, .06*k)
+    M.part('thumb', (0,0,0)); M.tube('peach', P(0, [(0,0),(-.7,.25),(-1.45,.05),(-1.95,-.42)]), .52*k, 10, .34*k); M.tube('gild', P(0, [(-1.86,-.32),(-2.2,-.8),(-2.32,-1.35)]), .35*k, 10, .06*k)
+def rim(M, k, R, C, eyes):
+    """What lifts: two wheels full of eyes, a turning flower of feathers in each. Wheel axis is Z."""
+    M.part('pod', (0,0,0))
+    for c in C: wheel_(M, 'gild', (0,c,0), (0,0,1), R+.36*k, .66*k, eyes, 'peach', .85, .35)
+    for x in (-1, 1): M.ball('peach', (x*1.0*k,0,0), .55*k, (1,1.2,1), 12)
+    M.part('fan', (0,0,0))
+    for i, (m, r, n, tw, w) in enumerate((('peach', 1., 8, 24, .80), ('lilac', .62, 8, 30, .62))):
+        bm = bmesh.new()
+        for j in range(n): a = (j+.5*i)*tau/n; o = Vector((cos(a), sin(a), 0)); t = Vector((-sin(a), cos(a), 0)); x = t*cos(math.radians(tw))-Vector((0,0,1))*sin(math.radians(tw)); plume(bm, o*.18*R+Vector((0,0,.10*k*i)), o, x, R*(r-.20), R*w*.62, .03)
+        tidy(bm); put(M, m, bm)
+    M.ball('feather', (0,0,.05*k), .20*R, (1,1,.75), 18); [eye_(M, Vector((0,0,s*.12*R)), Vector((0,0,s)), .13*R, Vector((0,1,0))) for s in (-1, 1)]
+def tube_body(secs):
+    """secs: (y, half width, half height, height of the middle), from tail to head."""
+    def at(y):
+        i = 0
+        while i < len(secs)-2 and y > secs[i+1][0]: i += 1
+        a, b = secs[i], secs[i+1]; t = min(max((y-a[0])/(b[0]-a[0]), 0), 1); t = t*t*(3-2*t); return [a[q]+(b[q]-a[q])*t for q in (1,2,3)]
+    def B(y, a): w, h, z = at(y); return Vector((cos(a*tau)*w, y, z+sin(a*tau)*h))
+    return B
+def torso(M, B, y0, y1, n=22, m=20):
+    bm = bmesh.new(); V = [[bm.verts.new(B(y0+(y1-y0)*i/n, j/m)) for j in range(m)] for i in range(n+1)]; [bm.faces.new((V[i][j], V[i+1][j], V[i+1][(j+1)%m], V[i][(j+1)%m])) for i in range(n) for j in range(m)]; bm.faces.new(V[0]); bm.faces.new(V[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'lilac', bm)
+def train(M, y, z, r, L, n, w):
+    """The tail: a fan of long feathers, an eye near the end of each second one."""
+    for i in range(n):
+        q = (i/(n-1)-.5)*2; d = Vector((q*.62, -1, .20+.16*cos(q*pi*.5))).normalized(); x = d.cross(Vector((0,0,1))).normalized(); bm = bmesh.new(); l = L*(1-.22*abs(q)); p = Vector((q*r, y, z+.03*L*(i % 2))); plume(bm, p, d, x, l, w, .10); tidy(bm); put(M, ('lilac', 'peach')[i % 2], bm)
+        if i % 2: eye_(M, p+d*l*.84+Vector((0,0,1))*l*.10, Vector((0,.15,1)), w*.26, x)
+def raise_(M, root, th, span, L, sw, eyes):   # the wings it lifts above itself, parts of their own so that they can beat
+    for s, q in ((-1,'L'),(1,'R')): M.part('wing'+q, (s*root[0],root[1],root[2])); pinion(M, Vector((s*root[0],root[1],root[2])), s, th, span, L, sw, eyes=eyes)
+@model
+def airlifter(M):
+    # the cherub: carries the giants, 55 m long. The head is a glass eye that somebody flies from, so its facets are those of cab_airlifter
+    M.flies = True; M.fine = 7.; B = tube_body([(-17,.9,.9,1.2),(-13,2.6,2.3,.6),(-4,3.9,3.3,.4),(6,4.1,3.5,.4),(14,3.3,2.8,.2),(17.4,2.7,2.3,-.2)]); torso(M, B, -17, 17.4); coat(M, B, -14.5, 16.8, 9, 13, 5.6, 2.9, ('feather','feather','peach'), lambda y, a: .62 < a < .88)
+    H = Facet([(17.4,(1.5,-2.9),(2.9,-2.0),(3.6,-.2),(2.8,1.6),(.9,2.3)),(21.0,(1.4,-3.1),(2.7,-2.2),(3.4,-.6),(2.5,1.0),(.7,1.6)),(24.2,(.9,-2.8),(1.8,-2.2),(2.3,-1.2),(1.6,-.1),(.45,.3)),(25.8,(.4,-2.4),(.8,-2.1),(1.0,-1.6),(.7,-1.1),(.2,-.9))])
+    for i in range(3):
+        for j in range(10): pane(M, 'glass' if i < 2 else 'eye', H.cell(i, j), (0,1,0,1), .06, 0, .05, .02)
+        r = H.k[i]; [M.tube('gild', [r[j], r[(j+1)%10]], .22 if i == 0 else .10, 6) for j in range(10)]; [M.tube('gild', [r[j], H.k[i+1][j]], .08, 5) for j in range(10)]
+    M.ball('dark', (0,25.75,-1.72), 1.02, (1,.40,.80), 16); wheel_(M, 'gild', (0,17.0,-.3), (0,1,0), 3.75, .95, 10, 'lilac'); wheel_(M, 'gild', (0,1.0,.4), (0,1,.0), 7.0, 1.15, 14, 'peach'); wheel_(M, 'lilac', (0,1.0,.4), (.0,.86,.5), 5.75, .80, 0)
+    train(M, -14.8, 1.0, 1.0, 14.5, 9, 2.5)
+    for s in (-1, 1):
+        for y in (-12., 12.): vane(M, (s*2.4,y+.6,1.0), (s*16.4,y+.4,.5), s, 9.6, .10, 9)
+        for y in (-14.5, 15.0): M.ball('gild', (s*3.3,y,-1.1), 1.35, seg=18)
+        for y in (-13.6, -1.4): M.lathe('gild', (s*3.1,y,-4.3), [(.02,0),(.75,0),(1.0,.3),(.92,1.4),(.6,2.0),(.02,2.0)], 16)
+    raise_(M, (2.2,1.5,2.9), 52, 15.5, 9.5, .30, 2); rim(M, 1., 3.05, (-3.45,3.45), 8); reach(M, 1., 7.5, 15.5); crane_hook(GILD(M), 1.)
+@model
+def liftwing(M):
+    # the small sister, for harvesters: one pair of double wheels, a plain eye for a head
+    M.flies = True; M.fine = 2.5; B = tube_body([(-4.8,.25,.25,.2),(-3.4,.75,.66,.1),(0,1.08,.95,.08),(3,.95,.85,.05),(4.6,.6,.55,-.02)]); torso(M, B, -4.8, 4.6, 12, 16); coat(M, B, -4.0, 4.4, 6, 10, 2.1, 1.05, ('feather','peach'), lambda y, a: .62 < a < .88)
+    M.ball('feather', (0,5.1,-.05), 1.0, seg=30); C = Vector((0,5.1,-.05)); at = lambda r0, r1, lift: [(max(.004, r0+(r1-r0)*i/6), math.sqrt(1-(r0+(r1-r0)*i/6)**2)+lift) for i in range(6, -1, -1)]; M.lathe('dark', C, at(.56,.66,.010), 32, rot=(-90,0,0)); M.lathe('eye', C, at(0,.57,.014), 32, rot=(-90,0,0)); M.lathe('dark', C, at(0,.27,.022), 24, rot=(-90,0,0)); wheel_(M, 'gild', (0,4.35,0), (0,1,0), 1.22, .30, 8, 'lilac'); wheel_(M, 'gild', (0,-.2,.1), (0,1,0), 2.05, .36, 10, 'peach')
+    train(M, -4.2, .2, .3, 4.4, 7, .85)
+    for s in (-1, 1): vane(M, (s*.7,.7,.3), (s*4.5,.5,.14), s, 3.3, .10, 7); [M.ball('gild', (s*.84,y,-.3), .42, seg=14) for y in (-3.0, 2.5)]
+    raise_(M, (.62,.5,.8), 52, 4.7, 3.0, .30, 1); rim(M, .34, 1.05, (-1.25,1.25), 6); reach(M, .306, 2.6, 4.9)
+def GILD(M):
+    add = M._add; M._add = lambda bm, m, *a, **k: add(bm, dict(strut='gild', gold='gild', steel='feather').get(m, m), *a, **k); return M
 
 # ---- built over the garden
 def arch(M, m, at, w, h, d, t, rot=0, n=12):

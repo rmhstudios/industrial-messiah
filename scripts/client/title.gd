@@ -1,12 +1,13 @@
 class_name TitleScene
 extends Node
-## What moves behind the title: the real game, a small world of its own with nobody at the controls. The great harvester
-## works against the evening sun with a small one near it, now and then an ornithopter comes over, and further out a worm. Nothing here is saved or shared.
+## What moves behind the title: the real game, a small world of its own with nobody at the controls. One sits in the shade of
+## the old tree and looks out over the garden. Far off a harvester eats its way through it, now and then a wheel of eyes comes over, and further
+## out the serpent. Nothing here is saved or shared.
 
 const SUN := Vector2(-0.894, 0.447)   ## where it goes down
 const SIDE := Vector2(0.447, 0.894)   ## left of that, seen from the camera
-const HERE := Vector2(525, 100)   ## a dune above the Glass Flats, open ground all the way to the sun
-const CLOCK := 0.712
+const HERE := Vector2(160, -220)   ## where the seat stands: open land to the horizon, and level ground for the great harvester
+const CLOCK := 0.66
 const LAP := 46.0   ## seconds until everything comes round again
 var w: World; var s: Sim; var t := 0.0; var tag := {}; var sent := {}
 static func at(on: float, side: float) -> Vector2: return HERE + SUN * on + SIDE * side
@@ -14,9 +15,12 @@ static func to(d: Vector2) -> float: return atan2(-d.x, -d.y)
 ## Quiet weather and nobody around, so the same picture comes up every time.
 static func prepare(sim: Sim) -> void: sim.clock = CLOCK; sim.raid_t = 1e9; sim.storm_t = 1e9; sim.rogue_t = 1e9; sim.worm_cd = 1e9; sim.contract_t = 1e9; sim.threat = -1e9
 func start() -> void:
-	process_priority = 50; s = Net.sim; s.trust = false; var p := w.player; p.camera_owned = false; p.control = false; p.puppet = true; p.pos = w.terrain.at(HERE) + Vector3.DOWN * 80.0; w.hud.visible = false
+	process_priority = 50; s = Net.sim; s.trust = false; var p := w.player; p.camera_owned = false; p.control = false; p.puppet = true; p.pos = w.terrain.at(HERE) + Vector3.DOWN * 0.09; p.body_yaw = to(-SUN + SIDE * 0.55); p.anim = Figures.SIT; w.hud.visible = false
 	for n in [w.hud, p]: n.set_process(false); n.set_process_unhandled_input(false)
-	_dig("big", "behemoth", at(100, -10)); _dig("small", "", at(66, 26)); tick(0.0)
+	var tree := at(1.6, -3.4); var d := SIDE - SUN * 0.10; var eye := at(-3.8, 1.5); var g := Garden.new(); w.add_child(g)
+	var open := [[9, 5, 5], [18, 7, 9], [32, 9, 14], [54, 12, 22], [90, 16, 34], [140, 22, 50], [210, 34, 60]].map(func(q): var c := at(q[0], q[1]); return [c.x, c.y, float(q[2])])
+	g.plant(w, at(5, 0), {meadow = open, water = 0.24, clear = [[HERE.x, HERE.y, 1.7], [tree.x, tree.y, 1.4], [eye.x, eye.y, 3.2]], waste = [[at(131, 11).x, at(131, 11).y, 26.0, 9.0]], stand = [["throne", HERE.x, HERE.y, p.body_yaw], ["oldtree", tree.x, tree.y, atan2(d.y, -d.x), 0.95]]})
+	w.rt._rocks = {}; _dig("big", "behemoth", at(131, 11)); _dig("small", "", at(66, 17)); tick(0.0)
 func _dig(k: String, sub: String, p: Vector2) -> void: var e := s.spawn("harvester", p, sub); e.driver = 77; e.dig = true; e.maxhp = 9e5; e.hp = 9e5; e.state = "stage"; e.t = 1.0; tag[k] = e
 ## Drives round and round, metres a second.
 func _roll(k: String, mid: Vector2, wide: Vector2, v: float, from: float) -> void:
@@ -26,11 +30,11 @@ func _once(k: String, from: float) -> bool:
 	sent[k] = n; return true
 ## Called by World every frame. Without a sim, while a friend's world is on its way, only the camera goes on.
 func tick(dt: float) -> void:
-	t += dt; var q := 0.5 - 0.5 * cos(t / LAP * PI); var e := at(-2.0 + q * 4.0, 2.5 - q * 5.0); var l := at(100, 0); var h := w.terrain.height(e.x, e.y)
-	w.player.cam.fov = 40.0; w.player.cam.look_at_from_position(Vector3(e.x, h + 2.4, e.y), Vector3(l.x, h + 2.4 + 100.0 * tan(deg_to_rad(6.5)), l.y))
+	t += dt; var q := 0.5 - 0.5 * cos(t / LAP * PI); var e := at(-4.6 + q * 0.7, 1.7 - q * 0.35); var l := at(0, 1.15); var h := w.terrain.height(HERE.x, HERE.y); w.figs.gust = 0.25
+	w.player.cam.fov = 44.0; w.player.cam.look_at_from_position(Vector3(e.x, w.terrain.height(e.x, e.y) + 1.25, e.y), Vector3(l.x, h + 1.42, l.y))
 	if s == null or Net.sim != s: return
-	s.clock = CLOCK; _roll("big", at(100, -12), Vector2(14, 34), 2.4, 1.1); _roll("small", at(68, 27), Vector2(8, 15), 2.6, 4.0)
-	if _once("fly", 9.0): var f := s.spawn("thopter", at(-30, 40)); f.driver = 77; f.yaw = to(SUN - SIDE * 0.13); tag.fly = f
-	if tag.has("fly"): var f: Sim.Ent = tag.fly; var k := fmod(t - 9.0, LAP); f.pos = at(-30 + k * 18.0, 40 - k * 2.4); f.y = h + 6.0 + k * 2.0
+	s.clock = CLOCK; _roll("big", at(131, 11), Vector2(12, 22), 2.4, 1.1); _roll("small", at(66, 17), Vector2(7, 12), 2.6, 4.0)
+	if _once("fly", 9.0): var f := s.spawn("thopter", at(-30, 3)); f.driver = 77; f.yaw = to(SUN - SIDE * 0.05); tag.fly = f
+	if tag.has("fly"): var f: Sim.Ent = tag.fly; var k := fmod(t - 9.0, LAP); f.pos = at(-30 + k * 13.0, 3 - k * 0.65); f.y = h + 7.0 + k * 1.5
 	if tag.has("fly") and fmod(t - 9.0, LAP) > 24.0: s.ents.erase(tag.fly.id); tag.erase("fly")
-	if _once("worm", 20.0): var o := s.spawn_worm(at(215, 74)); o.pos = at(215, 74); o.yaw = to(-SIDE); o.state = "emerge"; o.dist = -1.0; o.t = 0.0
+	if _once("worm", 20.0): var o := s.spawn_worm(at(96, 8)); o.pos = at(96, 8); o.yaw = to(-SIDE); o.state = "emerge"; o.dist = -1.0; o.t = 0.0

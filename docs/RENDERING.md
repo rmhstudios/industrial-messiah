@@ -59,6 +59,7 @@ Godot 4.8 traces only with Vulkan. Its Metal driver refuses, but hands out its o
 
 - **One frame late.** While effects run, Godot only takes notes and draws later. Depth and normals still hold the last frame, so that is what is traced, with last frame's camera and scene. `temporal.txt` with `LATE` looks up where each spot was. `RT_LATE=1` does the same on Vulkan, to compare. The pictures match
 - **Order.** Godot leaves its textures untracked. An event makes the trace wait for the last frame and this frame wait for the trace
+- **A late pass is skipped.** Its time limit runs while it waits for the last frame. Up to six in a row may run out of time (`PATIENCE`), after that, or with any other error, rays are off for the session
 - **`mac_rays.metal` is `raygen.txt`, `hit.txt` and `common.txt` once more.** Change them together
 - **Testing.** GitHub's Macs are virtual and cannot trace. `tools/ci/mac_rays.sh` compiles the shader and compares traced distances with the screen and the finished picture with one without rays. Those Macs cannot do volumetric fog either and draw everything black with it, so it is off there. There `MAC_RAYS_SOFT=1` puts our own box tree (`native/src/tree.rs`) in place of Apple's, everything else stays the same. Apple's part is only compiled there, so after changing `find`, `load` or `plan`, run `SOFT= tools/ci/mac_rays.sh` on a real Mac
 

@@ -17,4 +17,6 @@
 | Body and face proportions of people | base mesh of [MakeHuman](http://www.makehumancommunity.org), brought in by `tools/blender/human_import.py`, shaped and dressed in `people.py` | CC0 |
 | Shrine monkey | Blender's built-in Suzanne mesh | free to use |
 
+The game names all of them under *Credits* in the main menu (`Menu.THANKS`) and shows the licence texts there. `tools/licences.py` collects those of the Rust crates; run it after changing `native/Cargo.toml`.
+
 Setting, characters and creatures are original, with names and verses from the King James Bible, which is in the public domain outside the United Kingdom. There the Crown holds rights in it: have someone qualified look at the quotes and at the title before the game is sold.

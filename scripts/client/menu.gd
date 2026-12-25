@@ -21,6 +21,21 @@ func _process(_d: float) -> void:
 var _news := false
 ## Controller, see pad.gd
 func pad_root() -> Control: return panel
+var legal := 0   ## which half of the credits
+const THANKS := [
+	["Piano", "Salamander Grand Piano V3, recorded by Alexander Holm. Licensed under Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0). Pitched and softened for this game."],
+	["Clocks", "OwlStorm and cabled_mess on freesound.org"], ["Stone, metal and leather", "Poly Haven"], ["People", "Shaped from the base mesh of MakeHuman"],
+	["Letters", "Nunito, Grenze Gotisch, Jost and DejaVu Sans"], ["Engine", "Godot Engine, with godot-rust"], ["Verses", "The King James Bible"]]
+## One text a frame, so that the page opens at once.
+func _fill(l: Control) -> void:
+	for t in _licences():
+		if not is_instance_valid(l): return
+		l.add_child(UI.wrap(UI.label(t, 14), 650)); await get_tree().process_frame
+static func _licences() -> PackedStringArray:
+	var t := PackedStringArray(["GODOT ENGINE\n\n" + Engine.get_license_text()]); for f in ["fonts/OFL-Nunito", "fonts/OFL-GrenzeGotisch", "fonts/OFL-Jost", "fonts/LICENSE-Symbols", "licences/rust"]: t.append(FileAccess.get_file_as_string("res://assets/%s.txt" % f))
+	var parts := "PARTS OF GODOT ENGINE\n"; for q in Engine.get_copyright_info(): for p in q.parts: parts += "\n%s: %s. %s" % [q.name, ", ".join(p.copyright), p.license]
+	t.append(parts); var all := Engine.get_license_info(); for k in all: t.append("%s\n\n%s" % [k, all[k]])
+	return t
 func pad_back() -> void: if page != "home": go("load" if page == "past" else "home")
 func go(p: String, anim := true) -> void:
 	page = p; _news = false; if panel: panel.queue_free()
@@ -31,7 +46,7 @@ func go(p: String, anim := true) -> void:
 			var l := UI.label(q[0], q[1], UI.INK, "title", 800); l.add_theme_color_override("font_outline_color", UI.BONE); l.add_theme_constant_override("outline_size", int(q[1] * 0.12)); c.add_child(l)
 		row = UI.v(12); row.anchor_top = 1.0; row.anchor_bottom = 1.0; row.offset_left = 92; row.offset_bottom = -64; row.grow_vertical = Control.GROW_DIRECTION_BEGIN; panel.add_child(row); var bs := row; var saves := Saves.list()
 		if saves.size() > 0: bs.add_child(_big("Continue", func(): _host({save = saves[0].name}), true))
-		for q in [["New expedition", "new"], ["Load", "load"], ["Join a crew", "join"], ["Settings", "settings"]]: if q[1] != "load" or saves.size() > 0: bs.add_child(_big(q[0], go.bind(q[1]), saves.is_empty() and q[1] == "new"))
+		for q in [["New expedition", "new"], ["Load", "load"], ["Join a crew", "join"], ["Settings", "settings"], ["Credits", "credits"]]: if q[1] != "load" or saves.size() > 0: bs.add_child(_big(q[0], go.bind(q[1]), saves.is_empty() and q[1] == "new"))
 		bs.add_child(_big("Quit", func(): get_tree().quit()))
 	else:
 		var g := UI.frame(); panel = g; g.add_child(c); var sz := Vector2(632, 444)
@@ -50,6 +65,14 @@ func go(p: String, anim := true) -> void:
 			"join":
 				_top(c, "Join a crew"); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300))); c.add_child(_row("Address", UI.edit(ip, "192.168.1.20 or host.example:24545", func(t): ip = t, 300))); c.add_child(_row("Password", _secret(Net.key, func(t): Net.key = t))); c.add_child(UI.button("Connect", func(): _join(ip), true, 17)); c.add_child(UI.caps("On your network", 14)); if found.is_empty(): c.add_child(UI.label("Listening for hosts", 14, UI.DIM))
 				for k in found: c.add_child(_row("%s   %d aboard" % [found[k][1], found[k][2]], UI.button("Join", func(): _join(k), true)))
+			"credits":
+				sz = Vector2(760, 640); _top(c, "Credits"); var l := UI.v(10); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.add_child(UI.tabs(["Thanks", "Licences"], legal, func(i): legal = i; go("credits", false)))
+				if legal == 0:
+					c.add_child(UI.scroll(l, Vector2(680, 460)))
+					for q in THANKS: var d := UI.card(12); var t := UI.v(3); d.add_child(t); t.add_child(UI.label(q[0], 17, UI.BONE, "body", 600)); t.add_child(UI.wrap(UI.label(q[1], 15), 610)); l.add_child(d)
+				else:
+					c.add_child(UI.scroll(l, Vector2(680, 460)))
+					_fill(l)
 			"settings": sz = Vector2(996, 684); hud_tools.settings_page(c, self, go.bind("home"))
 		g.custom_minimum_size = sz; g.anchor_left = 0.5; g.anchor_right = 0.5; g.anchor_top = 0.5; g.anchor_bottom = 0.5; g.offset_left = -sz.x / 2; g.offset_right = sz.x / 2; g.offset_top = -sz.y / 2; g.offset_bottom = sz.y / 2; g.pivot_offset = sz * 0.5; root.add_child(g)
 	_fit(); panel.set_meta("slot", p); panel.set_meta("keep", p == "home"); panel.set_meta("back", "" if p == "home" else "back"); if anim: UI.appear(panel)

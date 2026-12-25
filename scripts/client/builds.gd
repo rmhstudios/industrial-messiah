@@ -7,7 +7,7 @@ const CELL := 32
 const SMALL := ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "wall", "port"]
 var fac: Factory; var t: Terrain
 var cells := {}            ## "x,y,type" -> {ids, xf, nodes, parts, cap, ver}: ver counts changes, for the ray tracer
-var changes := 0; var dirty := {}; var active := {}; var belt_view := NativeBeltView.new(); var item_nodes: Array = []; var item_rids: Array[RID] = []
+var changes := 0; var moved := PackedInt32Array(); var dirty := {}; var active := {}; var belt_view := NativeBeltView.new(); var item_nodes: Array = []; var item_rids: Array[RID] = []
 const ITEM_CAP := 6000
 const SHAPES := {raw_spice = 1, ore_fe = 1, ore_cu = 1, sand = 1, residue = 1, feed = 1, plate = 2, steel = 2, wire = 2, refined = 2, glass = 2, canned = 3, fuel = 3, water = 3, bile = 3, essence = 3, elixir = 3}
 
@@ -52,6 +52,7 @@ func transform_of(b: Factory.B) -> Transform3D:
 		return Transform3D(Basis(Vector3(-d.z, 0, d.x), Vector3.UP, Vector3(-d.x, (hb - hf) * 0.5, -d.z)), Vector3(c.x, (hf + hb) * 0.5, c.y))
 	return Transform3D(Basis(Vector3.UP, yaw(b.rot)), Vector3(c.x, base_y(b.type, b.pos), c.y))
 
+## moved: what came (1) and went (0) since the garden last looked, flat [x, z, side, 1 or 0] in tiles.
 ## Every change touches one instance. A cell is rewritten only when it runs out of room.
 func _key(b: Factory.B) -> String: return "%d,%d,%s" % [floori(b.pos.x / float(CELL)), floori(b.pos.y / float(CELL)), shape(b)]
 func touch(b: Factory.B) -> void:
@@ -59,14 +60,14 @@ func touch(b: Factory.B) -> void:
 	if b.data.get("vk", "") != k:
 		_leave(b); b.data.vk = k
 		if not cells.has(k): cells[k] = {ids = [], nodes = [], cap = 0, xf = [], ver = 0}
-		b.data.vi = cells[k].ids.size(); cells[k].ids.append(b.id); cells[k].xf.append(null)
+		moved.append_array([b.pos.x, b.pos.y, b.size, 1]); b.data.vi = cells[k].ids.size(); cells[k].ids.append(b.id); cells[k].xf.append(null)
 	var c: Dictionary = cells[k]; b.data.xf = transform_of(b); c.xf[b.data.vi] = b.data.xf; c.ver += 1; changes += 1
 	if c.ids.size() > c.cap: dirty[k] = true
 	else: _write(c, b.data.vi, true)
 	if Factory.beltlike(b): _place(b)
 func _leave(b: Factory.B) -> void:
 	if not b.data.has("vk"): return
-	var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var end: int = c.ids.size() - 1; b.data.erase("vk"); b.data.erase("vi"); c.ver += 1; changes += 1
+	var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var end: int = c.ids.size() - 1; b.data.erase("vk"); b.data.erase("vi"); moved.append_array([b.pos.x, b.pos.y, b.size, 0]); c.ver += 1; changes += 1
 	if i != end: c.ids[i] = c.ids[end]; c.xf[i] = c.xf[end]; var o := _who(c.ids[i]); if o: o.data.vi = i   # the last one takes its place
 	c.ids.pop_back(); c.xf.pop_back(); if i != end and end <= c.cap: _write(c, i, false)
 	for n in c.nodes: n.multimesh.visible_instance_count = mini(end, c.cap)

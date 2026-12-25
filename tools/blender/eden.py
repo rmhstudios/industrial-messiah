@@ -969,9 +969,13 @@ def sorter(M):
 @model
 def tunnel(M):
     # a burrow under a mound of grass and flowers
-    rng = random.Random(5); M.box('belt', (0,.5,.205), (1.46,1.0,.075), bevel=0); D = [(.71-1.42*(1-cos(k/8*pi/3)), -.286+1.505*sin(k/8*pi/3)) for k in range(9)]; D = [(x, max(z, 0)) for x, z in D]; M.poly('dark', [(-.71,-.3)]+[(-x, z) for x, z in D]+[(x, z) for x, z in D[::-1][1:]]+[(.71,-.3)], .10, (0,.24,.02), (90,0,0), 0); [M.box('marble', (s*.86,.5,-.4), (.14,1.0,.80), bevel=.02) for s in (-1,1)]; M.ball('stem', (0,-.32,-.30), 1.0, (.97,.66,1.52), 20, cut=-.4)
+    rng = random.Random(5); M.box('belt', (0,.5,.205), (1.46,1.0,.075), bevel=0); D = [(.71-1.42*(1-cos(k/8*pi/3)), -.286+1.505*sin(k/8*pi/3)) for k in range(9)]; D = [(x, max(z, 0)) for x, z in D]; M.poly('dark', [(-.71,-.3)]+[(-x, z) for x, z in D]+[(x, z) for x, z in D[::-1][1:]]+[(.71,-.3)], .10, (0,.39,.02), (90,0,0), 0); [M.box('marble', (s*.86,.5,-.4), (.14,1.0,.80), bevel=.02) for s in (-1,1)]; M.ball('stem', (0,-.32,-.30), 1.0, (.97,.66,1.52), 20, cut=-.4)
     arch(M, 'marble', (0,.28,.02), 1.42, 1.02, .26, .15)
-    for i in range(13): a = rng.uniform(.1, pi-.1); b = rng.uniform(-.9,.5); n = Vector((cos(a), b, sin(a))).normalized(); p = Vector((n.x*.97, -.32+n.y*.66, -.30+n.z*1.52)); M.ball(('petal','white','sun','lilac')[i % 4] if i % 4 not in (0,2) else ('sail' if i % 4 == 0 else 'hull'), p, .12, (1,1,.6), 8)
+    M.poly('marble', [(-.17,-.10),(.17,-.10),(.10,.16),(0,.24),(-.10,.16)], .30, (0,.43,1.00), (90,0,0), .02)
+    for i in range(15):
+        a = rng.uniform(.15, pi-.15); b = rng.uniform(-.9,.35); n = Vector((cos(a), b, sin(a))).normalized(); p = Vector((n.x*.95, -.32+n.y*.65, -.30+n.z*1.50)); x = side(n); y = n.cross(x)
+        for k in range(5): q = k/5*tau+i; petal(M, ('sail','white','hull','lilac')[i % 4], p, x*cos(q)+y*sin(q)+n*.35, n, .17, .13, .15, .2, .3, 3, 2, .012)
+        M.ball('sun', p+n*.03, .045, seg=6)
 @model
 def wall(M):
     M.box('marble', (0,0,-.8), (1.98,1.98,3.3), taper=(1,.52), bevel=.06); M.box('copper', (0,0,2.46), (1.98,1.26,.20), bevel=.05); M.box('marble', (0,0,2.64), (1.98,.80,.24), taper=(1,.6), bevel=.05); G = [Vector((-.99+1.98*k/10, .74, 1.92-.42*sin(k/10*pi))) for k in range(11)]; M.tube('stem', G, .075, 6)   # a garland that goes on from one piece to the next
@@ -982,6 +986,23 @@ def bed(M):
     M.box('leather', (0,0,.14), (1.0,1.94,.14), bevel=.04); [M.lathe('leather', (x,y,0), [(.05,0),(.07,.05),(.05,.12),(.06,.32)], 10) for x in (-.43,.43) for y in (-.86,.86)]; M.box('sail', (0,-.02,.26), (.92,1.76,.15), bevel=.065, taper=(.96,.98)); M.box('cloth', (0,.24,.37), (.99,1.18,.09), bevel=.04); [M.box('cloth2', (0,y,.375), (1.0,.13,.092), bevel=.03) for y in (.05,.62)]; M.box('white', (0,-.72,.39), (.64,.36,.14), bevel=.06)
     M.poly('leather', [(-.52,0),(.52,0),(.52,.42)]+[(.52*cos(k*pi/10), .42+.40*sin(k*pi/10)) for k in range(1,10)]+[(-.52,.42)], .07, (0,-.95,.08), (90,0,0), .02); M.lathe('gild', (0,-.93,.62), [(.15,0),(.15,.02),(.02,.03)], 18, rot=(-90,0,0)); [M.tube('gild', [(cos(a)*.18,-.92,.62+sin(a)*.18),(cos(a)*.27,-.92,.62+sin(a)*.27)], .017, 5) for a in [k*tau/10 for k in range(10)]]
     M.lathe('concrete', (.74,-.66,0), [(.15,0),(.20,.12),(.20,.28),(.14,.40),(.19,.45),(.02,.45)], 18); M.lathe('gild', (.74,-.66,.45), [(.09,0),(.10,.02),(.03,.05),(.07,.09),(.02,.09)], 12); M.ball('glow', (.74,-.66,.60), .07, (1,1,1.25), 10)
+@model
+def statue(M):
+    # 25 m: somebody gentle with long hair, a young tree in his hands. Carved in sculpt.py
+    from sculpt import carve, shepherd_robe, shepherd_wrap, shepherd_hair; M.fine = 1.2; rng = random.Random(7)
+    for z, h, r, m in ((-.6,1.3,5.8,'marble'),(.7,.9,4.95,'hull'),(1.6,1.45,4.25,'marble')): M.lathe(m, (0,0,z), [(r+.16,0),(r+.16,h*.14),(r,h*.24),(r,h*.80),(r+.13,h*.88),(r+.13,h),(.02,h)], 40); M.lathe('gild', (0,0,z+h*.80), [(r-.02,0),(r+.09,.03),(r+.09,.09),(r-.02,.12),(r-.02,0)], 40)
+    carve(M, 'marble', shepherd_robe, (-4.2,-3.6,2.9), (4.2,4.6,24.9), .085, 17000); carve(M, 'lilac', shepherd_wrap, (-4.4,-3.8,3.6), (4.4,4.6,21.6), .085, 11000); carve(M, 'gild', shepherd_hair, (-2.4,-2.4,17.6), (2.4,2.2,25.1), .06, 9000)
+    for s in (-1,1): M.tube('dark', [(s*(.17+.40*t), 1.365-.17*t*t+.02*sin(pi*t), 23.29-.075*sin(pi*t)) for t in (0,.2,.4,.6,.8,1)], .022, 5)
+    c = Vector((0,-.95,23.5)); ring_(M, 'gild', c, (0,1,0), 2.35, .10, 56, 8); ring_(M, 'gild', c, (0,1,0), 1.95, .045, 48, 6)
+    for i in range(24): a = i/24*tau; d = Vector((cos(a),0,sin(a))); petal(M, 'gild' if i % 2 else 'white', c+d*2.42, d, (0,1,0), 1.15 if i % 2 else .75, .30, .1, 0, .3, 4, 2, .04)
+    M.ball('seed', (0,3.55,16.08), .62, (1,1,.55), 14); tips = []; grow(M, 'bark', rng, Vector((0,3.55,16.1)), Vector((-.02,.02,1)), 1.25, .15, 3, tips, .22, .45, (3,3), .72, 8, 5, .06); L = []
+    for p, d, r in tips:
+        for _ in range(16): o = Vector((rng.gauss(0,1),rng.gauss(0,1),rng.gauss(0,1))).normalized(); L.append((p+o*rng.uniform(.05,.42), (o+Vector((0,0,.3))), rng.uniform(.34,.52), .24, rng.uniform(0,tau)))
+    leaves(M, 'leaf', L); [M.ball('sail' if i % 2 else 'glow', p+Vector((0,.12,-.22)), .13, seg=8) for i, (p, d, r) in enumerate(tips[::3])]
+    for i in range(22):   # flowers people have left at his feet
+        a = i/22*tau+rng.uniform(-.08,.08); r = 5.35 if i % 2 else 4.6; o = Vector((sin(a)*r, cos(a)*r, .70 if i % 2 else 1.60)); m = ('sail','white','hull','lilac')[i % 4]
+        for k in range(6): b = k/6*tau+i; petal(M, m, o+Vector((0,0,.16)), Vector((cos(b),sin(b),.55)), (0,0,1), .36, .24, .2, .25, .3, 3, 2, .02)
+        M.ball('sun', o+Vector((0,0,.24)), .10, seg=8); M.tube('stem', [o-Vector((0,0,.05)), o+Vector((0,0,.18))], .035, 5)
 
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

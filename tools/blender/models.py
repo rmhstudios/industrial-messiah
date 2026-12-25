@@ -68,24 +68,6 @@ def shrine(M):
     M.ball('glow', (0,0,3.7), .42); M.lathe('gold', (0,0,3.7), [(.70,-.03),(.76,0),(.70,.03),(.66,0),(.70,-.03)], 40, rot=(90,0,0)); M.lathe('copper', (0,0,3.7), [(.90,-.02),(.93,0),(.90,.02),(.88,0),(.90,-.02)], 40, rot=(90,0,40)); M.tube('steel', [(0,0,6.35),(0,0,4.62)], .014, 6)
     M.lathe('stone', (0,0,1.15), [(.52,0),(.50,.12),(.36,.22),(.40,.62),(.56,.74),(.56,.82),(.42,.82),(.34,.72),(.02,.70)], 24); [M.cyl('white', (2.05*cos(a),2.05*sin(a),.58), .06, .22+.2*rr.random(), seg=8) for a in [i*.7 for i in range(9)] if abs(cos(a)) < .95]; [M.ball('glow', (1.0*cos(a),1.0*sin(a),1.24), .045, seg=6) for a in [i*tau/7+.4 for i in range(7)]]
 
-@model
-def statue(M):
-    # robed colossus, 27 m, both hands on the hilt of a sword that stands before it. Carved in sculpt.py
-    from sculpt import colossus, carve, GRIP; M.fine = 1.3; rr = random.Random(12)
-    for z0, z1, w0, w1, n in ((-.6,1.0,5.88,5.70,4),(1.0,2.05,5.05,4.94,4),(2.05,3.2,4.72,4.58,3)):   # stepped base of fitted blocks
-        M.box('concrete2', (0,0,z0), (w0*2-.3,w0*2-.3,z1-z0-.03), bevel=0, plain=True)
-        for k in range(4):
-            r = Matrix.Rotation(k*pi/2, 3, 'Z'); q = Quad((-w0,-w0,z0),(w0,-w0,z0),(w1,-w1,z1),(-w1,-w1,z1)); us = [0]+[(i+rr.uniform(-.16,.16))/n for i in range(1, n)]+[1]
-            plates(M, 'stone', lambda u, v, q=q, r=r: r @ q(u, v), us, [0,1], .05, -.32, .32, .05, out=r @ Vector((0,-1,0)), jitter=.05, rng=rr)
-        plates(M, 'stone', Quad((-w1,-w1,z1),(w1,-w1,z1),(w1,w1,z1),(-w1,w1,z1)), [i/4 for i in range(5)], [i/4 for i in range(5)], .04, -.10, .10, .04, jitter=.02, rng=rr)
-    carve(M, 'stone', colossus, (-5.6,-4.9,2.95), (5.6,5.4,26.4), .085, 29000)
-    y = GRIP; M.poly('steel', [(-.36,0),(-.30,.10),(-.10,.13),(-.07,.08),(.07,.08),(.10,.13),(.30,.10),(.36,0),(.30,-.10),(.10,-.13),(.07,-.08),(-.07,-.08),(-.10,-.13),(-.30,-.10)], 8.7, (0,y,3.75), bevel=0); M.poly('steel', [(-.36,0),(0,.13),(.36,0),(0,-.13)], .75, (0,y,3.0), bevel=0)
-    M.lathe('hull2', (0,y,12.40), [(.40,0),(.42,.10),(.30,.24),(.23,.36)], 16); M.tube('hull2', [(-1.75,y,12.26),(-1.45,y,12.42),(-.5,y,12.50),(.5,y,12.50),(1.45,y,12.42),(1.75,y,12.26)], .15, 10)
-    for s in (-1,1): M.lathe('gold', (s*1.72,y,12.28), [(.15,-.02),(.20,.03),(.20,.10),(.12,.20),(.01,.26)], 12, rot=(0,s*118,0))
-    M.lathe('leather', (0,y,12.7), [(.22,0),(.245,.1),(.235,2.6),(.22,2.75)], 14); M.lathe('gold', (0,y,15.36), [(.24,0),(.28,.06),(.25,.12)], 16); M.lathe('hull2', (0,y,15.46), [(.25,0),(.36,.14),(.38,.34),(.27,.50),(.10,.58),(.01,.59)], 8)
-    for s in (-1,1): M.ball('glowblue', (s*.37,1.36,22.43), .075, (1.5,.5,.55), 10)
-    [M.box('stone', (sx*5.15,sy*5.15,.9), (1.25,1.25,1.35), taper=(.78,.78), bevel=.06, plain=True) for sx in (-1,1) for sy in (-1,1)]
-
 def arc(r, a, b, n, c, s): return [(c[0]-s*r*sin(a+(b-a)*i/n), c[1]-r*cos(a+(b-a)*i/n)) for i in range(n+1)]
 def beltlegs(M):
     for y in (-.62,.62): [M.box('marble', (s*.80,y,-.5), (.24,.26,.52), taper=(.7,.7), bevel=.02) for s in (-1,1)]; M.box('dark', (0,y,-.06), (1.5,.07,.10), bevel=.01)

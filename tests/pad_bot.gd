@@ -40,7 +40,7 @@ func title() -> void:
 	for i in 6: await press("rb"); await press("down"); if Pad.at == null: check("highlight lost on page %d" % i, false)
 	await press("b"); check("B goes back, to where you were: %s" % words(Pad.at), m.page == "home" and words(Pad.at) == "Settings")
 	await go("Join a crew", "left"); await press("a"); check("join page", m.page == "join"); check("reach the address", await go(m.ip, "down") or Pad.at is LineEdit); await times("down", 1)
-	for i in 6: if not Pad.at is LineEdit: await press("up")
+	for i in 6: if not Pad.at is LineEdit or Pad.at.secret: await press("up")
 	m.ip = ""; Pad.at.text = ""; await press("a"); check("A on a text field opens the letters", Pad.typing())
 	await press("up"); await press("a"); await press("x"); await press("a"); await press("a"); check("letters arrive: %s" % m.ip, m.ip == "11"); m.found["10.0.0.9"] = ["IMSS", "Late", 2, 24545, Data.VERSION]; m._news = true; await frames(4); check("a crew showing up does not close the letters", Pad.typing())
 	await press("start"); check("Start finishes", not Pad.typing() and m.ip == "11"); check("the new crew is listed and reachable", await go("Join")); await press("b")

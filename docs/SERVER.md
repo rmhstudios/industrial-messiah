@@ -14,6 +14,8 @@ You do not need one to play together: any player can host from the menu, and the
 
 Let UDP 24545 through the firewall, at the provider too. Players pick *Join a crew* and type the address. The same name goes on with the same world. `--fresh` starts a new one.
 
+Set a password, or whoever finds the address can join: `--password "..."`, or the environment variable `MESSIAH_PASSWORD`, which other users of that machine cannot see in the list of programs. Players enter it below the address. It is never sent, only a proof that they know it. The rest of the traffic is not encrypted, so do not reuse one that matters.
+
 ## Keep it running (Linux with systemd)
 
 Put the game in `/opt/messiah`, make a user for it, and save this as `/etc/systemd/system/messiah.service`:
@@ -24,6 +26,7 @@ Description=Industrial Messiah
 After=network-online.target
 
 [Service]
+Environment="MESSIAH_PASSWORD=choose your own"
 User=messiah
 WorkingDirectory=/opt/messiah
 ExecStart=/opt/messiah/IndustrialMessiah.x86_64 --headless -- --server x --port 24545 --crew 1 --name "Our Erg"
@@ -37,4 +40,4 @@ WantedBy=multi-user.target
 sudo systemctl enable --now messiah
 ```
 
-Worlds are in `~/.local/share/godot/app_userdata/Industrial Messiah/saves` of that user. Copy that folder to back them up. There is no password: whoever knows the address can join.
+Worlds are in `~/.local/share/godot/app_userdata/Industrial Messiah/saves` of that user. Copy that folder to back them up.

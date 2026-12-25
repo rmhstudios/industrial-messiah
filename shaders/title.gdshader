@@ -1,5 +1,6 @@
 shader_type canvas_item;
 // Title backdrop: an eclipse in haze over slow moving dune ridges, with leaning towers of masonry standing in the sand. One full screen quad.
+uniform float gone = 0.0;   // the real desert behind it is ready
 uniform sampler2D noise_t : repeat_enable, filter_linear_mipmap;
 // Dunes have long windward faces and short sharp crests, so each octave is a skewed ridge.
 float crest(float x) { float f = fract(x); return f < 0.68 ? smoothstep(0.0, 0.68, f) : 1.0 - smoothstep(0.68, 1.0, f); }
@@ -30,5 +31,5 @@ void fragment() {
 		d = mix(d, vec3(0.90, 0.68, 0.45), exp(-max(e, 0.0) * 22.0) * 0.30 * (1.0 - k * 0.55)); d *= 1.0 - smoothstep(0.0, 0.30, e) * 0.35;
 		c = mix(c, d, smoothstep(0.0, 0.0020, e));
 	}
-	c *= 1.0 - dot(UV - 0.5, UV - 0.5) * 0.7; c += (fract(sin(dot(FRAGCOORD.xy + fract(TIME) * 37.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.02; COLOR = vec4(c, 1.0);
+	c *= 1.0 - dot(UV - 0.5, UV - 0.5) * 0.7; c += (fract(sin(dot(FRAGCOORD.xy + fract(TIME) * 37.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.02; COLOR = vec4(c, 1.0 - gone);
 }

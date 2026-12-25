@@ -1,0 +1,19 @@
+extends Node
+## Watches the title screen, then starts a game from it. See tests/title.sh.
+var bad := 0
+func check(t: String, ok: bool) -> void:
+	if not ok: bad += 1; print("FAIL ", t)
+func seconds(x: float) -> void: for i in int(x * 30.0): await get_tree().process_frame
+func _ready() -> void:
+	var m = get_parent(); await seconds(1.0); var before := Saves.list().size(); check("a world runs behind the menu", m.scene != null and m.menu != null and Net.title)
+	var ti: TitleScene = m.scene.director; var worms := 0; var flights := 0; var most := 0; var who := []; var cranes := 0
+	for i in 100:
+		await seconds(1.0); var k: Array = Net.sim.ents.values().map(func(e): return e.kind); worms += k.count("worm"); flights += k.count("thopter"); cranes += k.count("airlifter"); 
+		if k.size() > most: most = k.size(); who = k
+		for q in ["big", "small"]: check("the %s one is there at %d s" % [q, i], Net.sim.ents.has(ti.tag[q].id) and not m.scene.terrain.is_rock(ti.tag[q].pos.x, ti.tag[q].pos.y))
+	check("a worm came", worms > 0); check("an ornithopter came", flights > 0); check("no crane is sent for", cranes == 0); check("they leave again, at most %s" % [who], most <= 9)
+	check("the menu has the picture", m.menu.live and not m.menu.bg.visible and not m.scene.hud.visible)
+	Settings.temp = false; Net.save(); check("it is never saved", Net.save_now() == "" and Saves.list().size() == before); Settings.temp = true
+	Net.stop(); m._failed("Could not reach that server"); await seconds(1.0); check("it comes back after a failed join", m.scene != null and Net.title and m.menu.note.text != "")
+	Net.host({seed = 3, crew = 0, name = "bot"}, false); await seconds(1.0); check("a game ends it", m.scene == null and m.menu == null and not Net.title and m.world != null and m.world.hud.visible)
+	check("only one world is left", m.get_children().filter(func(c): return c is World).size() == 1); print("BOT title ", "FAILED" if bad else "OK"); get_tree().quit(1 if bad else 0)

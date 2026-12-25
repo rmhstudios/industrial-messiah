@@ -386,7 +386,7 @@ func _key() -> String:
 	var s := w.st; var t: int = s.techs.size()
 	match tab:
 		"build": return "%d%s%s" % [t, pick(), s.gifts.keys()]
-		"research": return "%d,%d%s" % [t, s.level, pick()]
+		"research": return "%d,%d%s%s" % [t, s.level, pick(), s.psalms]
 		"map": return "%s%d" % [s.claims, s.level]
 		"stores": return "%d" % s.cap
 		"garage", "airfield": return _fleet_key()
@@ -479,7 +479,7 @@ func _fill_tech(holder: Control, b: Button, it: Dictionary, co: float) -> void:
 	holder.add_child(UI.cost(it, w.st.storage, co, w.st.credits)); b.disabled = w.cant_afford(it) != "" or w.st.credits < co
 
 func _research(c: Control) -> void:
-	var hr := UI.h(16); hr.add_child(_place("study")); hr.add_child(_count("%d of %d known" % [w.st.techs.size(), Data.TECHS.size()])); _head(c, "Research", hr); var v := UI.v(20); _scroll(c, v, Vector2(976, 520))
+	var hr := UI.h(16); hr.add_child(_place("study")); hr.add_child(_count("%d of %d known" % [w.st.techs.size(), Data.TECHS.size()])); _head(c, "Research", hr); var v := UI.v(20); _scroll(c, v, Vector2(976, 520)); _psalms(v)
 	_rows(range(1, Data.PROPHECIES.size()), func(lv):
 		var g := UI.grid(3, 12); var n := 0
 		for k in Data.TECHS:
@@ -495,6 +495,19 @@ func _research(c: Control) -> void:
 		if n == 0: return
 		var hd := UI.h(12); hd.add_child(UI.caps(Data.PROPHECIES[lv].title, 15, UI.AMBER if w.st.level >= lv else UI.DIM)); if w.st.level < lv: hd.add_child(UI.label("opens at %s manna" % Data.fmt(ceilf(Data.PROPHECIES[lv].pct * w.st.reserve)), 14, UI.DIM))
 		v.add_child(hd); v.add_child(g))
+
+## Verses that can be learned for ever. Shown first, for they are what a crew comes back for.
+func _psalms(v: Control) -> void:
+	var g := UI.grid(3, 12)
+	for k in Data.PSALMS:
+		var d: Dictionary = Data.PSALMS[k]; if w.st.level < d.level: continue
+		var had: int = w.st.psalms.get(k, 0); var it := Data.psalm_items(k, had, w.crew); var co := Data.psalm_cost(k, had, w.crew); var p := UI.card(12); p.custom_minimum_size = Vector2(310, 112); var q := UI.v(5); p.add_child(q)
+		var h := UI.h(); q.add_child(h); h.add_child(UI.label(d.name, 15, UI.BONE, "body", 600)); h.add_child(UI.gap()); if had: h.add_child(UI.label("%d" % had, 15, UI.GOOD, "body", 600))
+		q.add_child(UI.wrap(UI.label(d.desc % roundi(d.gain * (had + 1) * 100.0), 13, UI.DIM), 276)); q.add_child(UI.gap())
+		var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", func(): Net.send("psalm", [k]), true, 13); row.add_child(b)
+		var f := func(): _fill_tech(holder, b, it, co); b.disabled = not _can_learn(it, co)
+		f.call(); live.append(f); g.add_child(p)
+	if g.get_child_count(): v.add_child(g)
 
 func _market(c: Control) -> void:
 	_head(c, "Market", UI.tabs(["Sell", "Fleet", "Contracts", "Charters", "Buy parts"], market_tab, func(i): market_tab = i; _rebuild())); var v := UI.v(8); var s := w.st; var purse := _count(""); (c.get_child(0) as Control).add_child(purse); (c.get_child(0) as Control).move_child(purse, 3); live.append(func(): purse.text = "" if right.visible else "◎ " + UI.short(w.st.credits)); live.back().call(); _scroll(c, v, Vector2(976, 520))

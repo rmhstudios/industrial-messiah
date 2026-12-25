@@ -21,6 +21,14 @@ func test_blows() -> void:
 		var s := sim(); s.raid_t = 1e9; s.join(1, "A"); s.level = Data.PROPHECIES.size() - 1; var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(60, 60)); p.hp = Data.PLAYER_HP; p.shield = false
 		var e := s.spawn("enemy", p.p2() + Vector2(0, 2.0), k); e.yaw = 0.0; e.dist = 1.0; e.target = p.p2(); s._enemy_strike(e, Data.ENEMIES[k]); ok(p.hp < Data.PLAYER_HP and p.hp >= 40.0, "%s leaves %.0f of 100" % [k, p.hp])
 
+## A verse costs more every time, does what it says and is still there when the world is opened again.
+func test_psalms() -> void:
+	var s := sim(); s.join(1, "A"); s.raid_t = 1e9; s.level = 5; s.credits = 1e9; s.trust = true; var b := s.fac.add("study", Vector2i(12, 12), 0); s.players[1].pos = s.terrain.at(b.center() + Vector2(4, 0))
+	s.request(1, "psalm", ["labour"]); ok(s.psalms.is_empty(), "not before its rank"); s.level = 9; var f := s.faith_boost(); var d := s.depth("plate"); var c0 := s.credits
+	s.request(1, "psalm", ["labour"]); var c1 := s.credits; s.request(1, "psalm", ["labour"]); ok(s.psalms.get("labour", 0) == 2 and c1 - s.credits > (c0 - c1) * 1.2, "each verse is dearer")
+	ok(is_equal_approx(s.faith_boost(), f * (1.0 + 2.0 * Data.PSALMS.labour.gain)), "machines run faster"); s.request(1, "psalm", ["plenty"]); ok(s.depth("plate") > d, "the market takes more"); s.request(1, "psalm", ["nothing"])
+	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.psalms == s.psalms, "kept in the save")
+
 func test_data() -> void:
 	var share := 0.0
 	for e in Data.ERGS: share += e.share

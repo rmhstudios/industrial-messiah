@@ -30,7 +30,7 @@ var terrain: Terrain
 var spice: SpiceField
 var fac: Factory
 var seed := 1; var crew := 0; var planet := 1
-var storage := {}; var credits := 0.0; var techs := {}; var level := 0; var claims: Array = []
+var storage := {}; var credits := 0.0; var techs := {}; var psalms := {}; var level := 0; var claims: Array = []
 var glut := {}                     ## item -> recently sold units, drives prices down
 var players := {}; var ents := {}; var next_ent := 1
 var time := 0.0; var clock := 0.30 ## clock: 0..1 day fraction
@@ -53,7 +53,7 @@ func reserve_total() -> float: return Data.RESERVE * float(crew_def().reserve) *
 func cost_mul() -> float: return float(crew_def().cost)
 func hub_cap() -> float:
 	return fac.cap() * maxf(1.0, cost_mul())
-func faith_boost() -> float: return 1.0 + minf(0.5, pilgrims() * 0.005)
+func faith_boost() -> float: return (1.0 + minf(0.5, pilgrims() * 0.005)) * Data.psalm(psalms, "labour")
 var _pil := 0
 func pilgrims() -> int: return _pil
 func sunlight() -> float: return clampf(sin((clock - 0.25) * TAU) * 1.6, 0.0, 1.0) * (1.0 - storm * 0.7)
@@ -99,7 +99,7 @@ func _apron(want: Vector2) -> Vector2:
 		if free: return q
 	return want
 
-func depth(item: String) -> float: return float(Data.ITEMS[item].depth) * cost_mul() * (1.0 + Data.LEGEND_DEPTH * Data.legend(spice.extracted, spice.reserve))
+func depth(item: String) -> float: return float(Data.ITEMS[item].depth) * cost_mul() * (1.0 + Data.LEGEND_DEPTH * Data.legend(spice.extracted, spice.reserve)) * Data.psalm(psalms, "plenty")
 func price(item: String) -> float: return float(Data.ITEMS[item].value) * exp(-glut.get(item, 0.0) / depth(item))
 func market_sell(item: String, n: int) -> float:
 	var d := depth(item); var g: float = glut.get(item, 0.0); var v: float = Data.ITEMS[item].value
@@ -199,7 +199,7 @@ func slow_state() -> Dictionary:
 	for k in glut: pr[k] = snappedf(price(k), 0.001)
 	var ps := []
 	for p: P in players.values(): ps.append([p.peer, p.name, p.hp, p.pack, p.dead, p.shield_hp, p.water, p.seq, p.press, snappedf(p.press_t, 0.1)])
-	return {storage = storage, credits = credits, techs = techs.keys(), level = level, claims = claims, price = pr, gen = fac.gen, draw = fac.draw, sat = fac.sat, clock = clock, storm = storm,
+	return {storage = storage, credits = credits, techs = techs.keys(), psalms = psalms, level = level, claims = claims, price = pr, gen = fac.gen, draw = fac.draw, sat = fac.sat, clock = clock, storm = storm,
 		threat = threat, raid = raid, raid_t = raid_t, contracts = contracts, rep = rep, raids_won = raids_won, ruins = ruins, gifts = gifts, gear = gear, pin = pin, ext = spice.extracted, reserve = spice.reserve, left = spice.erg_left, time = time, cap = _cap, pil = _pil, made = fac.made,
 		players = ps, stat = stats, won = raids_won, done = finished}
 
@@ -228,6 +228,7 @@ func request(peer: int, act: String, a: Array) -> void:
 		"rotate":
 			var b: Factory.B = fac.all.get(a[0]); if b and b.type != "hub": fac.set_rot(b, (b.rot + 1) % 4); _upd(b, p)
 		"research": _research(p, a[0])
+		"psalm": _psalm(p, str(a[0]))
 		"use": var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "station" and Factory.gap(b, p.p2()) < 26.0: b.timer = 5.0   # somebody works at it, for everyone to see
 		"charter":
 			var e: int = a[0]
@@ -409,6 +410,12 @@ func _research(p: P, id: String) -> void:
 	if not can_afford(it, tech_cost(id)): toast("Research needs more talents or materials", "bad", p.peer); return
 	pay(it, tech_cost(id)); techs[id] = true; if pin and pin[0] == id: pin = []
 	toast("Research complete: " + Data.TECHS[id].name + (". Make yours at a workshop" if Data.GEAR.has(id) else "") if players.size() < 2 else "%s learned %s" % [p.name, Data.TECHS[id].name], "good"); fx("research", Vector3.ZERO, id)
+
+func _psalm(p: P, id: String) -> void:
+	if not Data.PSALMS.has(id) or level < Data.PSALMS[id].level or not _at(p, "study"): return
+	var had: int = psalms.get(id, 0); var it := Data.psalm_items(id, had, crew); var c := Data.psalm_cost(id, had, crew)
+	if not can_afford(it, c): toast("Research needs more talents or materials", "bad", p.peer); return
+	pay(it, c); psalms[id] = had + 1; toast("%s, verse %d" % [Data.PSALMS[id].name, had + 1], "good"); fx("research", Vector3.ZERO, id)
 
 func _buy_harvester(p: P) -> void:
 	var n := count_ents("harvester"); var c := Data.harvester_price(n, crew) * cost_mul()
@@ -633,7 +640,7 @@ func _harvester(e: Ent, dt: float) -> void:
 			"unload": if e.hopper <= 0.5: e.state = "seek"
 		if e.hopper >= h.cap and e.state in ["go", "dig"]: e.state = "home"
 	if e.dig and e.hopper < h.cap:
-		var n := extract(e.pos, minf(h.rate * dt, h.cap - e.hopper), 9.0); e.hopper += n; e.t = 0.6 if n > 0.0 else e.t
+		var n := extract(e.pos, minf(h.rate * Data.psalm(psalms, "harvest") * dt, h.cap - e.hopper), 9.0); e.hopper += n; e.t = 0.6 if n > 0.0 else e.t
 		if e.hopper >= h.cap - 0.01 and e.driver: ach("full_hopper", e.driver)
 	e.t = maxf(0.0, e.t - dt)
 	if e.hopper > 0.0:
@@ -809,7 +816,7 @@ func _giant(e: Ent, dt: float) -> void:
 		if full and e.state in ["go", "dig"]: e.state = "home"
 		if e.state == "home" and not rock and e.said <= 0.0 and e.queue <= 0.0: _call_lifter(e, _yard(d))
 	if e.dig and e.hopper < d.cap:
-		var per: float = Data.RECIPES.refined.input.raw_spice if d.refines else 1.0; var n := extract(e.pos, minf(d.rate * dt, (d.cap - e.hopper) * per), d.radius); e.hopper += n / per
+		var per: float = Data.RECIPES.refined.input.raw_spice if d.refines else 1.0; var n := extract(e.pos, minf(d.rate * Data.psalm(psalms, "harvest") * dt, (d.cap - e.hopper) * per), d.radius); e.hopper += n / per
 		if n > 0.0: e.t = 0.6; e.quiet -= dt
 		if e.quiet <= 0.0: e.quiet = rng.randf_range(d.old[0], d.old[1]); spawn_worm(e.pos, false, false, "old", e.sub)
 	if rock and fac.home() and e.pos.distance_to(home()) < d.yard + 10.0:
@@ -1099,7 +1106,7 @@ func _guard(e: Ent, dt: float) -> void:
 	var to := foe.pos if foe else home.center() + Vector2.from_angle(e.id * 2.1) * 6.0; var d := to - e.pos
 	if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0)
 	if foe and bd < 2.6:
-		e.state = "fight"; if e.cd <= 0.0: e.cd = 1.2; e.state = "wind"; hurt_enemy(foe, (16.0 + level * 2.0) * Data.sword(func(k): return techs.has(k)))
+		e.state = "fight"; if e.cd <= 0.0: e.cd = 1.2; e.state = "wind"; hurt_enemy(foe, (16.0 + level * 2.0) * Data.psalm(psalms, "shelter") * Data.sword(func(k): return techs.has(k)))
 	elif d.length() > 1.5: e.state = "walk"; e.pos += d.normalized() * 5.2 * dt
 	else: e.state = "idle"
 
@@ -1162,9 +1169,9 @@ func _towers() -> void:
 			"turret":
 				var best: Ent = null; var bd: float = b.def.range
 				for e: Ent in ents.values(): if e.kind == "enemy": var q := e.pos.distance_to(b.center()); if q < bd: bd = q; best = e
-				if best: fx("tracer", terrain.at(b.center()) + Vector3.UP * 2.2, terrain.at(best.pos) + Vector3.UP * 1.2); hurt_enemy(best, b.def.dps * fac.sat * (1.0 + level * 0.06) * (0.5 if Data.ENEMIES[best.sub].shield else 1.0))
+				if best: fx("tracer", terrain.at(b.center()) + Vector3.UP * 2.2, terrain.at(best.pos) + Vector3.UP * 1.2); hurt_enemy(best, b.def.dps * fac.sat * (1.0 + level * 0.06) * Data.psalm(psalms, "shelter") * (0.5 if Data.ENEMIES[best.sub].shield else 1.0))
 			"harpoon":
-				for e: Ent in ents.values(): if e.kind == "worm" and e.driver == 0 and (e.rogue or e.state == "circle") and e.pos.distance_to(b.center()) < b.def.range: fx("harpoon", terrain.at(b.center()) + Vector3.UP * 3.0, terrain.at(e.pos) + Vector3.UP * 3.0); hurt_worm(e, b.def.dps * fac.sat); break
+				for e: Ent in ents.values(): if e.kind == "worm" and e.driver == 0 and (e.rogue or e.state == "circle") and e.pos.distance_to(b.center()) < b.def.range: fx("harpoon", terrain.at(b.center()) + Vector3.UP * 3.0, terrain.at(e.pos) + Vector3.UP * 3.0); hurt_worm(e, b.def.dps * fac.sat * Data.psalm(psalms, "shelter")); break
 			"repair":
 				for o: Factory.B in fac.all.values(): if o.hp < o.maxhp and o.center().distance_to(b.center()) < b.def.range: o.hp = minf(o.maxhp, o.hp + 12.0 * fac.sat); _upd(o); break
 				for e: Ent in ents.values(): if e.kind == "harvester" and e.pos.distance_to(b.center()) < b.def.range: e.hp = minf(e.maxhp, e.hp + 10.0 * fac.sat)
@@ -1224,7 +1231,7 @@ func player_snapshot() -> Array:
 func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), roundf(p.water), p.seq] if p else []
 func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
-const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "level", "claims", "glut", "time", "clock", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin"]
+const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin"]
 const FORMAT := 2
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## `whole` off leaves the buildings out, for whoever adds them later: `Factory.rows(fac.capture())`.

@@ -1,25 +1,37 @@
 # Art guide
 
-The mood is a desert film shot in natural light: bleached days, long amber evenings, blue nights. Monuments are huge, plain and matte. People are small.
+Paradise, painted in oil by a gentle hand, with a factory growing in it. Bright pastel, soft shade, thin tinted lines. It should feel like a dream you do not want to wake from. Only the wrath is dark: ink, bone and blood red.
 
 ## Colour
 
-Bone `#efe3cf`, umber ink `#0f0c09`, spice `#e8843c`, spice-eye blue `#6fb1ff`. Blue is rare and means *alive* or *powered by spice*. Greens and saturated reds belong to houses only.
+Cream paper `#fffaf0`, plum ink `#3a2349`, coral `#ff8371`, gold, lilac, leaf green, sky. `Mats` holds the colours of every material.
+
+- **Nothing is black** and no line is: lines are plum, thin, and thinner still far away.
+- **Things must stand out.** Neighbours differ in lightness first, then in hue. Grass steps back behind what stands on it.
+- **Red with black means wrath**, nothing else.
 
 ## Form
 
-- Brutalist mass: wide foot, tapering walls, one dark opening, deep ribs. No bolts-everywhere clutter
-- Machines are heavy and low. Flying things are insects
-- Worms are geology that moves: overlapping rings, lengthwise folds, a ring of baleen. No eyes
-- Our own designs. Take scale, haze, weight and wear from the great desert films, never a shape, suit, vehicle or creature
-- Dust settles on everything facing up. The surface shader does this, do not paint it
+- Read the shape as a black cut-out first. Detail comes last
+- Buildings are pale masonry with a coral foot and lilac iron. Machines are yellow and plum, heavy and low
+- Creatures follow scripture, not zoology: wheels within wheels full of eyes, six wings, a serpent with one plain eye
+- **No mouths, on anything hostile.** Soldiers have no eyes either: shadows in the shape of knights
+- The messiah is gentle, thin and calm, in a scholar's wrap. Never comic
+- Our own designs. Nothing from desert novels or films
+
+## The painter
+
+`shaders/post.gdshader` turns the picture into strokes that follow the shapes, then adds lines and paper. It is the look of the game, so judge everything through it. *Painting* in the settings sets its strength.
+
+- Fine texture is wasted: a stroke swallows it. Put the work into colour and silhouette.
+- It holds bright greens back a little. Do not make up for that in a material.
 
 ## Models
 
-`tools/blender/models.py` builds every model from code with the helpers in `kit.py` (box, lathe, tube, cloth, ball). Units are metres, Z up, front is +Y. Material names (`concrete`, `hull`, `glow`, ...) map to game materials in `Mats.SLOTS`. Parts that move are separate objects made with `M.part(name, pivot)`.
+`tools/blender/models.py` builds buildings and machines, `eden.py` plants and creatures, all from code with the helpers in `kit.py` (box, lathe, tube, cloth, ball). Units are metres, Z up, front is +Y. Material names (`concrete`, `hull`, `glow`, ...) map to game materials in `Mats.SLOTS`. Parts that move are separate objects made with `M.part(name, pivot)`.
 
 ```bash
-python tools/blender/models.py worm_head worm_seg
+python tools/blender/eden.py serpent_head serpent_seg
 ```
 
 Needs `pip install bpy numpy`.
@@ -27,6 +39,8 @@ Needs `pip install bpy numpy`.
 `detail.py` holds what makes a building look built: `mass` (a leaning block of masonry with recessed openings), `plates` on a `Drum`, `Quad` or `Loft`, `slab`, `pipe`, `rail`, `ladder`, `cage`, `walk`. `sculpt.py` carves smooth bodies such as the statue from blended volumes. Keep a building between 5k and 30k triangles, the statue under 40k. Rails thinner than 6 cm across break up from afar.
 
 ## Movement
+
+Drawn like an animated film: **poses change on twos**, twelve times a second, while the camera and the body's path stay smooth. Never put the camera, the ground under a foot or your own aim on twos.
 
 People have no recorded clips. `native/src/figures.rs` works out every pose from what the body is doing.
 
@@ -38,13 +52,15 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 - **Weight.** `squat` is how far the knees give: a landing pushes it, standing up again starts from it.
 - **Nobody moves alike.** `habit` gives each person their own stride, swing and stoop. Use it for anything a crowd would do in step.
 - **Two hands.** `second_hand` puts the left hand on the handle, so an action only has to pose the right one.
+- **Swords are drawn, not swung.** `strokes.rs` holds the path of every blow as keys: where the hilt is and where the blade points. The hilt sits in the hollow of the fist (`PALM`), and the arm follows the sword. A heavy blow has a path of its own in first person, so that arms never cover the view.
+- **Time is part of a blow.** `tempo.rs`: the world stops for a blink on a hit, crawls, then rushes on. Only near you, never for others.
 - **Prints, dust and sound** come from `landed`, the moment a foot comes down.
 
 A new action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures` checks sliding, jumps and sinking.
 
 ### Hands
 
-On foot you see your own arms, with the tool that fits the job: sword, pan, rock pick, lamp and slate, drumstake. `Player.tool()` picks it, `Player.gesture()` plays the movement.
+On foot you see your own hands bound in linen (*Your hands* in the settings offers bare, gloves, light and none), with the tool that fits the job: sword, pan, rock pick, lamp and slate, ram's horn. `Player.tool()` picks it, `Player.gesture()` plays the movement.
 
 - **A tool changes out of sight.** `stow` lowers the hands, swaps at the bottom and raises them. Never swap a tool in view.
 - **The act happens when the hand gets there.** A building appears as the lamp comes down, not on the click.
@@ -55,34 +71,35 @@ On foot you see your own arms, with the tool that fits the job: sword, pan, rock
 
 Capes hang from the shoulders and collide with torso, arms, legs and ground. They are solved after the pose, in parallel, at half rate more than 10 m away. `tests/run.sh test_cape` checks that none goes through the body.
 
-## Desert
+## Garden
 
-The heights are rules: saves, physics and the network depend on them. Everything else about the desert is looks, in `shaders/sand.gdshader`, one function per thing.
+The heights are rules: saves, physics and the network depend on them. Everything else about the garden is looks.
 
-- **At your feet** (`near_*`, to about 9 m) and **from there to the horizon** are separate, and blend between 4 and 9 m.
-- **Ripples** are one grown pattern (`ripple.png`) in three sizes. Mip maps calm it with distance, so it neither shimmers nor needs a fade of its own.
-- **`NativeTerrain.ground`** gives shading its normals, hollows, the height of a wall above the sand, and bare ground. It stays sharp where the mesh is coarse.
+- **Ground** is `shaders/sand.gdshader`, plants are `scripts/client/garden.gd` over `native/src/garden.rs`: the same for everyone, without collision.
+- **Plants come in fields**, one MultiMesh each. Full trees stand within 110 m, simple ones beyond that in large fields. Every field takes one slot for its own shader values and there are 4096, so keep fields few.
+- **Trees move like hair in water**: gusts run through them, boughs lag behind, leaves flutter on twos (`leaf.gdshader`). `Garden.shake(where, reach, power)` makes them tremble and drop leaves. Call it for anything that hits the ground.
+- **Loose leaves** (`leaves.rs`) fall, slide downhill, pile up, float down rivers and fly up from feet.
+- **Rivers** follow the slope. `NativeGarden.stream` works out the flow around banks once, `river.gdshader` drags strokes and foam along it.
 - **`NativeTerrain.sunlit`** knows when the sun reaches and leaves every spot. Beyond the shadow map this makes the long shadows, on every preset. Change it together with `Data.sun_dir`.
-- **Sand never clings to a wall.** It lies on ledges and against the foot.
 - **Haze** is brighter than the land and as bright as the sky above it. The global `haze` is that colour. If a far mountain stands out lighter than the sky, the two have drifted apart.
-- **Stones, scrub, bones and blowing crests** come from `NativeTerrain.scatter`: the same for everyone, without collision.
+- **The factory costs paradise.** Grass and flowers go where you build and dig.
 
-`tools/shot.sh OUT 1600x900 desert` takes the tour.
+`tools/shot.sh OUT 1600x900 grove river` shows wind and water.
 
 ## Interface
 
-Instruments made of the world. No thinking machines, so nothing looks like a computer: no neon, no glass panes, no thin lines that draw themselves.
+Pages of an illuminated book, not a computer.
 
-- **Three materials.** Cast iron carries (`UI.Plate`), sandstone carries letters that name something (title plates, ranks), copper and glass hold what flows. Corners are cut, sides lean like the bunkers, sand lies on upper rims.
-- **Light is amber and means a figure that matters**: the counter, money, a lamp on a machine that runs. Everything else is bone on iron.
-- **Water is water.** It stands in a glass tube. Spice is glowing grain in a hopper. The worm is a needle on a strip of paper. Health is a tally of blocks. See `UI.Gauge`.
-- **Plates hang from the edges**, never float. News comes down from behind the lintel at the top. The middle of the view stays free. While a window is open the plates step aside.
-- **A window is the front of a machine** (`UI.frame()`): title stamped in stone beside a pilot lamp, the workings in a sunk screen.
-- **Letters.** Jost for titles and figures, thin and set wide, Inter for reading. Nothing under 13. Letters straight on the desert always have a dark edge, bright sand swallows them otherwise.
-- **Everything holds still** unless its value moves. Shaders move water, needle and grain (`shaders/gauge.gdshader`), scripts only pass new values. Plates (`plate.gdshader`) are one quad each and read one small texture. Buttons and cards are `UI.box`, one mesh each and sharp at every size.
+- **Paper carries, plum writes.** `UI.INK` is the paper and `UI.BONE` the ink: the names are older than the look. Coral marks what is chosen, and always carries dark letters.
+- **Orange letters are a figure that matters**: the counter, money, a title. Use `UI.AMBER`. `UI.SPICE` is too light to write with.
+- **Water is water.** It stands in a glass. Manna is grain in a hopper. The serpent is a line on a strip of paper. Health is a tally of blocks. See `UI.Gauge`.
+- **Plates hang from the edges**, never float. News comes down from the top. The middle of the view stays free. While a window is open the plates step aside.
+- **Letters.** Grenze Gotisch for titles, Nunito for everything else. Nothing under 13. Letters straight on the garden have a pale edge.
+- **Everything holds still** unless its value moves. Shaders move water, needle and grain (`shaders/gauge.gdshader`), scripts only pass new values. Plates (`plate.gdshader`) are one quad each. Buttons and cards are `UI.box`, one mesh each and sharp at every size.
+- **Loading screens** are black with a white verse, a quiet clock underneath.
 - Sounds are small wooden ticks, never beeps.
 
-`tools/shot.sh OUT 1600x900 ui` shows every situation and every window. `EXTRA="--hud x --only main,map --bg OUT/x.png"` takes a few of them over a picture, which is much quicker.
+`tools/shot.sh OUT 1600x900 ui` shows every situation and every window. `EXTRA="--hud x --only main,map --bg OUT/x.png"` takes a few of them over a picture, which is much quicker. Menu pictures come from `tools/blender/icons.py`, which reads the colours from `Mats`.
 
 ### Words on screen
 
@@ -102,8 +119,8 @@ Most things need no explanation. Add words only when a player would otherwise ge
 | Storage silos (research) | More room in your stores. | *(empty)* |
 | Bulwark | Raiders have to cut through it. | *(empty)* |
 | View distance | Metres. | *(empty, the value reads "1600 m")* |
-| Dart turret | Shoots raiders. Shields stop half the damage. | Shields stop half the damage. |
-| Spice derrick | | Drains the spice under it, 36 a minute. Hums, and worms can hear it. *(keep)* |
+| Dart turret | Shoots raiders. Halos stop half the damage. | Halos stop half the damage. |
+| Manna derrick | | Drains the manna under it, 36 a minute. Hums, and serpents can hear it. *(keep)* |
 
 ## Stonework on player-built rooms
 

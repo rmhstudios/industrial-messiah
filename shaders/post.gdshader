@@ -7,7 +7,8 @@ shader_type canvas_item;
 uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 uniform float strength = 1.0; uniform float grain = 0.010; uniform float hurt = 0.0; uniform float veil = 0.0; uniform float letterbox = 0.0; uniform float fade = 0.0;
-uniform float paint = 1.0;     // how far detail melts into strokes
+uniform float paint = 1.0;     // how far detail melts into strokes. 0 leaves only the colours, and costs next to nothing
+uniform bool small = true;     // the second, smaller layer of dabs
 uniform float relief = 1.0;    // how thick the paint stands
 uniform float chalk = 1.0;     // pastel dust and canvas
 uniform vec4 faces[6];         // people near by: middle on the screen, reach. The brush is finest on a face
@@ -72,7 +73,7 @@ void fragment() {
 	vec3 raw = textureLod(screen, u, 0.0).rgb; float lit = 0.0, body = 0.5, load = mix(1.0, 0.55, fine);
 	if (paint > 0.0) {
 		vec2 br = px * mix(1.0, 0.40, fine); raw = mix(raw, coat(u + ((n2.rg - 0.5) * 1.6) * br * (1.0 - fine), br), paint * mix(1.0, 0.45, fine)); float pl = log2(1.0 / SCREEN_PIXEL_SIZE.y);
-		dabs(raw, lit, body, at, asp, 0.030, pl - 6.8, 0.085, paint * (1.0 - near_by) * 0.80); dabs(raw, lit, body, at, asp, 0.0135, pl - 8.0, 0.105, paint * (1.0 - fine) * mix(0.72, 0.45, near_by));
+		dabs(raw, lit, body, at, asp, 0.030, pl - 6.8, 0.085, paint * (1.0 - near_by) * 0.80); if (small) { dabs(raw, lit, body, at, asp, 0.0135, pl - 8.0, 0.105, paint * (1.0 - fine) * mix(0.72, 0.45, near_by)); }
 		if (fine > 0.05) { dabs(raw, lit, body, at, asp, 0.0070, pl - 9.0, 0.06, paint * fine * 0.35); }
 	}
 	float l = dot(raw, W), rough = (n2.b - 0.5) * 0.10 + (n1.g - 0.5) * 0.06;

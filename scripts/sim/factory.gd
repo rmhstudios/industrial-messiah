@@ -330,7 +330,7 @@ func set_filter(b: B, item: String) -> void: b.filter = item
 
 func tick(dt: float) -> void:
 	var before := pack(sim.storage); var plates: int = before[Data.IDX.plate]
-	var after := nat.tick(dt, before, sim._cap, sim.faith_boost(), sim.storm, sim.sunlight(), 3.0 if sim.techs.has("deep_drill") else 1.0)
+	var after := nat.tick(dt, before, sim._cap, sim.faith_boost(), sim.storm, sim.sunlight(), (3.0 if sim.techs.has("deep_drill") else 1.0) * Data.psalm(sim.psalms, "harvest") / Data.psalm(sim.psalms, "labour"))
 	if after != before:
 		for i in range(1, after.size()): if after[i] != before[i]: sim.storage[Data.KEYS[i]] = after[i]
 		if after[Data.IDX.plate] > plates: sim._obj("feed_hub", after[Data.IDX.plate] - plates)

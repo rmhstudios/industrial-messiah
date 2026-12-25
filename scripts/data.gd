@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.3.8"
+const VERSION := "0.4.0"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -141,7 +141,7 @@ const CATS := ["Base", "Logistics", "Production", "Manna", "Power", "Trade", "Se
 const PROPHECIES := [
 	{pct = 0.0, title = "Dust of the Ground", text = "Nobody knows your name. The lilies do not care."},
 	{pct = 0.000012, title = "Gleaner", text = "You have learned what the garden is worth."},
-	{pct = 0.000214, title = "Husbandman", text = "The temple has opened an account for you. With interest."},
+	{pct = 0.00014, title = "Husbandman", text = "The temple has opened an account for you. With interest."},
 	{pct = 0.000545, title = "Tiller", text = "Four rivers have tasted the smoke you raise."},
 	{pct = 0.00117, title = "Manna Merchant", text = "Your prices are quoted in four accents."},
 	{pct = 0.00257, title = "Foreman of the Field", text = "They sing about your conveyor belts. Badly."},
@@ -216,6 +216,21 @@ const TECHS := {
 	leviathan = {name = "Leviathan crawler", level = 14, cost = 1600000, items = {frame = 700, core = 300, motor = 400}, desc = "Refines as it digs, sells what stores cannot take. Wakes an old serpent: call the cherub, or lose it."},
 	colossus = {name = "The Colossus", level = 14, cost = 2400000, items = {elixir = 60, frame = 800}, desc = "They asked for a statue. You asked for a bigger one."},
 }
+
+## Research without an end: each is learned again and again, a verse at a time, dearer every time. They fill the long roads between late ranks with
+## small steps that can be felt. gain: per verse, of the first value. They add up, they do not multiply.
+const PSALMS := {
+	labour = {name = "Psalm of Labour", level = 6, cost = 26000, items = {steel = 80, motor = 20}, gain = 0.04, desc = "Machines work %d %% faster."},
+	harvest = {name = "Psalm of Harvest", level = 7, cost = 34000, items = {refined = 400, steel = 120}, gain = 0.05, desc = "Harvesters and derricks dig %d %% faster."},
+	shelter = {name = "Psalm of Shelter", level = 7, cost = 30000, items = {steel = 200, circuit = 60}, gain = 0.10, desc = "Turrets, harpoons and watchmen strike %d %% harder."},
+	plenty = {name = "Psalm of Plenty", level = 8, cost = 48000, items = {canned = 500, glass = 200}, gain = 0.05, desc = "The market takes %d %% more before prices fall."},
+}
+const PSALM_GROWTH := 1.38
+static func psalm_cost(id: String, had: int, crew: int) -> float: return snappedf(float(PSALMS[id].cost) * float(CREWS[crew].cost) * pow(PSALM_GROWTH, had), 1000.0)
+static func psalm_items(id: String, had: int, crew: int) -> Dictionary:
+	var r := {}; for k in PSALMS[id].items: r[k] = int(snappedf(PSALMS[id].items[k] * pow(1.0 + (PSALM_GROWTH - 1.0) * 0.5, had) * lerpf(1.0, CREWS[crew].cost, 0.6), 5.0))
+	return r
+static func psalm(sung: Dictionary, id: String) -> float: return 1.0 + float(sung.get(id, 0)) * float(PSALMS[id].gain)
 
 const HARVESTER_COST := {plate = 35, gear = 20}
 ## Personal gear. Research shows how, then everyone makes their own at a workshop, once. It is never lost and never wears out.

@@ -226,8 +226,8 @@ def serpent_head(M):
     for s in (-1,1):
         foil(M, 'dark', [(at(r, s*pi/2, .08)-Vector((w,0,0)), at(r, s*pi/2, .08)+Vector((w,0,0)), .07, Vector((0,1,0))) for r, w in ((0,.30),(.40,.21),(.88,.015))])
     M.ball('feather', at(.72, 2.25, .06), .20, (1,.35,1), 14)
-    for s in (-1,1):
-        for th, z, span, ln, y, sw in ((60,1.0,11.0,8.0,-2.9,.10),(12,.3,14.5,9.6,-2.4,.22),(-46,-.8,10.5,7.6,-2.0,.05)): pinion(M, Vector((s*1.2, y, z)), s, th, span, ln, sw)
+    for i, s in enumerate((-1,1)):   # wing0 to wing2 on one side, wing3 to wing5 on the other: they lie along the neck under the ground and open above it
+        for k, (th, z, span, ln, y, sw) in enumerate(((60,1.0,11.0,8.0,-2.9,.10),(12,.3,14.5,9.6,-2.4,.22),(-46,-.8,10.5,7.6,-2.0,.05))): r = Vector((s*1.2, y, z)); M.part('wing%d' % (i*3+k), r); pinion(M, r, s, th, span, ln, sw, rows=(('peach', 1.0, 9, .0), ('lilac', .66, 8, .10), ('scale', .38, 7, .20)))   # warm against the sky, where an angel is white
     for j in range(4):   # lids: above and below, left and right. Open they frame the eye like an almond
         up = j < 2; sd = 1 if j % 2 else -1; M.part('jaw%d' % j, C)
         def P(u, v, up=up, sd=sd, r=2.40):

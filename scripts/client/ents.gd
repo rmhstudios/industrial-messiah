@@ -105,8 +105,8 @@ func _make(a: Array) -> Dictionary:
 		"airlifter": e.node = _build("airlifter"); e.dock = 0.0; e.let = 0.0; e.last = ""
 		"thopter": e.node = Mats.node("thopter"); add_child(e.node); e.dust = w.fx.emitter("soft", 50, w.fx.proc(1.8, 1.4, Vector2(3, 8), Vector3(0, 0.1, 0), 88.0, Vector3(2, 0.1, 2), Vector3.ZERO, 2.4), 1.8); add_child(e.dust); e.dust.emitting = false
 		"worm":
-			e.node = Mats.node("serpent_head"); add_child(e.node); e.dust = w.fx.emitter("soft", 130, w.fx.proc(4.5, 4.2, Vector2(1.5, 6), Vector3.UP, 70.0, Vector3(5, 0.4, 5), Vector3(0.7, -0.5, 0.4), 2.4), 4.5); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
-			var k: float = Data.OLD_WORM.size if e.sub == "old" else 1.0; e.pour = w.fx.emitter("soft", 110, w.fx.proc(1.7, 1.5 * k, Vector2(0.3, 2.2), Vector3.DOWN, 80.0, Vector3(3.6, 1.6, 3.6) * k, Vector3(0.3, -13.0, 0.2), 1.7, 0.9), 1.7); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
+			e.node = Mats.node("serpent_head"); add_child(e.node); e.dust = w.fx.emitter("soil", 70, w.fx.proc(2.2, 1.9, Vector2(1.5, 5), Vector3.UP, 72.0, Vector3(5, 0.4, 5), Vector3(0.5, -3.0, 0.3), 2.0, 0.8), 2.2); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
+			var k: float = Data.OLD_WORM.size if e.sub == "old" else 1.0; e.pour = w.fx.emitter("petal", 220, w.fx.proc(2.6, 0.95 * k, Vector2(0.3, 3.0), Vector3.DOWN, 80.0, Vector3(3.8, 1.8, 3.8) * k, Vector3(0.6, -7.0, 0.4), 1.0), 2.6); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
 		"wreck": _wreck(e)
 		"enemy", "guard": e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if e.sub == "champion" else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0))); if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
@@ -406,6 +406,19 @@ func _jaws(e: Dictionary, dt: float) -> void:
 	var L: Array = e.get("jaws", [o, o, o, o]); e.jaws = L; e.jaw = o
 	for i in 4: L[i] = lerpf(L[i], o, 1.0 - exp(-dt * fast * (1.0 + 0.16 * sin(i * 2.4 + 0.7))))
 	lids(e.node, L[0], now + e.id * 1.7)
+	var open := 0.0; var beat := 0.0
+	match e.state:
+		"emerge": open = smoothstep(0.55, 1.35, t) * (1.0 - 0.65 * smoothstep(3.3, 4.1, t)); beat = 0.24 * smoothstep(1.2, 2.0, t) * (1.0 - smoothstep(3.0, 3.6, t))
+		"circle": open = 0.42; beat = 0.07
+		"ride": open = 0.96; beat = 0.10
+		"die": open = 0.30 * (1.0 - smoothstep(1.0, 3.0, t))
+	e.wing = lerpf(e.get("wing", 0.0), open, 1.0 - exp(-dt * (9.0 if open > e.get("wing", 0.0) else 4.0))); e.glide = move_toward(e.get("glide", 0.0), 1.0 if e.state == "ride" else 0.0, dt * 0.8); wings(e.node, e.wing, beat, now * (3.1 - 1.5 * e.glide) + e.id, smoothstep(0.0, 1.0, e.glide))
+const WING := [60.0, 12.0, -46.0]; const GLIDE := [6.0, -14.0, -40.0]   ## degrees above level: as built in tools/blender/eden.py, and with a rider, who has to see over them
+## Six wings: 0 lies along the neck, 1 spread wide. The lower ones follow the upper ones by a little.
+static func wings(node: Node3D, open: float, beat: float, t: float, glide := 0.0) -> void:
+	for i in 6:
+		var s := -1.0 if i < 3 else 1.0; var low := deg_to_rad(GLIDE[i % 3] - WING[i % 3]) * glide; var a := deg_to_rad(WING[i % 3]) + low; var d := Vector3(s * cos(a), sin(a), 0); var ph := t - float(i % 3) * 0.7
+		node.get_node("wing%d" % i).basis = Basis(d.cross(Vector3.BACK).normalized(), (1.0 - open) * 1.36 + beat * sin(ph)) * Basis(Vector3.BACK, s * (beat * 0.8 * cos(ph) + low))
 
 ## Worms the simulation is done with: they crawl on until the tail is under, or sink where they died.
 var _going: Array = []

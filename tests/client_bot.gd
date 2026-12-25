@@ -20,6 +20,7 @@ func run() -> void:
 	elif mode == "wing" and Net.sim != null: big = "behemoth"; ok = await wing_pilot()
 	elif mode == "wing": big = "behemoth"; ok = await wing_driver()
 	elif mode == "smooth": big = "behemoth"; ok = await smooth()
+	elif mode == "voice": ok = await voices()
 	elif mode == "status": ok = await status()
 	elif mode == "rays": ok = await rays()
 	else: ok = await net()
@@ -38,6 +39,48 @@ func rays() -> bool:
 	for k in seen: kinds[k.get_slice("/", 0)] = true
 	note("%d parts of %d models traced, unknown: %s" % [seen.size(), kinds.size(), lost.keys()]); note(" ".join(kinds.keys())); note("cells %d of builds, camera %s, buildings %d" % [w.builds.cells.size(), w.cam_pos(), s.fac.all.size()]); note("around: " + str(w.ents.view.values().map(func(e): return e.kind + "/" + str(e.sub) + (" lifted" if e.get("lift") else ""))))
 	return lost.is_empty() and seen.size() > 60
+## Something like speech: a buzzing tone that glides, loud and quiet four times a second.
+var _ph := 0.0; var _sp := 0.0
+func speech(dt: float) -> PackedVector2Array:
+	var x := PackedVector2Array(); x.resize(int(dt * 48000.0))
+	for i in x.size():
+		_sp += 1.0 / 48000.0; _ph += (130.0 + 30.0 * sin(TAU * 0.4 * _sp)) / 48000.0; var s := 0.0; for k in range(1, 9): s += sin(TAU * _ph * k) / k
+		s *= 0.14 * (0.55 - 0.45 * cos(TAU * 4.0 * _sp)); x[i] = Vector2(s, s)
+	return x
+## tests/voice.sh. Everyone has a part, by name: Mouth speaks, Ear and Far listen, Deaf has voices off, Flood misbehaves.
+var _got := {}
+func voices() -> bool:
+	var me := Net.my_name; var ok := true; var ids := {}; Net.voice.connect(func(id: int, b: PackedByteArray): var g: Dictionary = _got.get_or_add(id, {n = 0, odd = 0, plain = 0, tongue = 0, bytes = 0}); g.n += 1; g.bytes += b.size(); g["tongue" if b[0] & 1 else "plain"] += 1; g.odd += int(not NativeEar.sane(b)))
+	Voice.fake = speech; ok = step("all are here", await until(func(): return w.st.players.size() >= 5, 40.0)) and ok; for p in w.st.players: ids[p[1]] = p[0]
+	var id: int = ids.get("Mouth", -1)
+	match me:
+		"Mouth":
+			ok = step("someone listens", await until(Voice.company, 10.0)) and ok; await wait(3.0); ok = step("the microphone is closed", not Voice._open) and ok; var h := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).host; _sent(h); _sum = [0.0, 0.0]; await wait(4.0); var before := _sent(h)
+			key(KEY_N, true); await wait(4.0); ok = step("it is open while the key is down", Voice._open and Voice.live and Voice.speaking().size() > 0) and ok; var with := _sent(h); key(KEY_N, false); note("speaking adds %.1f kbit/s and %.0f packets/s with all headers" % [(with[0] - before[0] * 2.0 + (with[1] - before[1] * 2.0) * 28) * 8 / 4000.0, (with[1] - before[1] * 2.0) / 4.0])
+			await wait(1.0); ok = step("nothing goes out with the key up", not Voice.live) and ok; w.player.pos = w.terrain.at(w.player.p2() + Vector2(220, 0)); await wait(1.5); await tap(KEY_K); ok = step("K: Zhurakh", Settings.v.tongue) and ok; key(KEY_N, true); await wait(4.0); key(KEY_N, false); await wait(1.0)
+			w.hud._chat(true); key(KEY_N, true); await wait(0.5); ok = step("typing an n does not speak", not Voice.live) and ok; key(KEY_N, false); w.hud._chat(false); Settings.put("voice", 0); await wait(0.3); ok = step("voice off closes the microphone", not Voice._open) and ok; await wait(2.0)
+		"Flood":
+			var m := NativeMouth.at(48000.0, 1); var good := []; while good.size() < 40: good.append_array(m.feed(speech(0.1), true, false))
+			await until(func(): return _got.has(id), 30.0); var e := t + 8.0; var sent := 0; var odd := [PackedByteArray(), PackedByteArray([1, 2, 3]), good[0] + good[1] + good[2]]; var bad := PackedByteArray(); bad.resize(120); odd.append(bad)
+			while t < e:
+				for i in 12: Net.talk(good[(sent + i) % good.size()] if i % 3 else odd[i / 3]); sent += 1
+				await get_tree().process_frame
+			note("sent %d packets" % sent)
+		_:
+			var seen := {near = false, radio = false, plain = false, zhurakh = false}
+			await until(func():
+				for s in Voice.speaking(): if s[0] == id: seen["zhurakh" if s[2] else "plain"] = true
+				for s in Voice.slots: if s.who == id and s.ear.speaking(): seen.near = seen.near or s.g.x > 0.8 and s.g.y < 0.1; seen.radio = seen.radio or s.g.y > 0.5 and s.g.x < 0.05
+				if me == "Far" and Voice.slots.any(func(s): return s.who == ids.Flood) and not Voice.muted.has(ids.Flood): Voice.mute(ids.Flood, true)
+				return false, 28.0)
+			var g: Dictionary = _got.get(id, {n = 0, odd = 0, plain = 0, tongue = 0, bytes = 1}); var f: Dictionary = _got.get(ids.get("Flood", 0), {n = 0, odd = 0}); var c := []; for s in Voice.slots: c.append(Array(s.ear.count()))
+			if me == "Ear": await wait(8.0)   # the others are not done yet
+			if me == "Deaf": return step("voices off: nothing arrives", _got.is_empty()) and ok
+			note("from Mouth %s, %d bytes each. Flood %s. Ears %s" % [g, g.bytes / maxi(1, g.n), f, c]); ok = step("heard plain and in Zhurakh, near and by radio: %s" % seen, not false in seen.values()) and ok; ok = step("two times 4 s of packets", g.plain > 85 and g.plain < 115 and g.tongue > 85 and g.tongue < 115) and ok
+			ok = step("no malformed packet came through", g.odd + f.odd == 0) and ok; ok = step("the flood is held back", f.n > 100 and f.n < 32 * 9 + 20) and ok
+	return ok
+func _sent(h: ENetConnection) -> Array: _sum[0] += h.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA); _sum[1] += h.pop_statistic(ENetConnection.HOST_TOTAL_SENT_PACKETS); return _sum.duplicate()
+var _sum := [0.0, 0.0]
 func note(s: String) -> void: log_.append("%6.1f s  %s" % [t, s])
 func wait(s: float) -> void:
 	var e := t + s; while t < e: await get_tree().process_frame

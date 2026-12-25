@@ -46,7 +46,7 @@ enum Does { Come, Burst, Circle, Carry, Go, Die }
 /// How fast the simulation moves it.
 fn pace(d: Does) -> f32 { match d { Does::Come => 15.0, Does::Circle => 9.0, Does::Carry => 21.0, Does::Go => 12.0, _ => 0.0 } }
 
-struct Worm { way: VecDeque<(Vector3, Vector3)>, does: Does, from: f32, high: f32, look: Vector3, aim: Vector3, head: Vector3, ring: [Vector3; RINGS], up: [Vector3; RINGS], fat: [f32; RINGS], gone: f32, yaw: f32, turn: f32, sway: f32, crawl: f32, fall: f32, since: f32, thud: f32, gulp: f32, off: Vector3, base: Vector3, slip: Vector2, arch: f32, grip: Vector3, big: f32, under: bool }
+struct Worm { way: VecDeque<(Vector3, Vector3)>, does: Does, from: f32, high: f32, look: Vector3, aim: Vector3, head: Vector3, ring: [Vector3; RINGS], up: [Vector3; RINGS], fat: [f32; RINGS], gone: f32, yaw: f32, turn: f32, sway: f32, crawl: f32, fall: f32, since: f32, thud: f32, off: Vector3, base: Vector3, slip: Vector2, arch: f32, grip: Vector3, big: f32, under: bool }
 
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
@@ -64,7 +64,7 @@ impl NativeWorms {
         let Some(l) = &self.land else { return Transform3D::IDENTITY }; let l = l.bind(); let dt = dt.clamp(0.0, 0.1);
         let does = match state.to_string().as_str() { "emerge" => Does::Burst, "circle" => Does::Circle, "ride" => Does::Carry, "leave" => Does::Go, "die" => Does::Die, _ => Does::Come };
         let f = Vector3::new(-yaw.sin(), 0.0, -yaw.cos()); let side = f.cross(Vector3::UP); let low = -thick * 1.55; let lie = thick * 0.5; let first = !self.w.contains_key(&id);
-        let w = self.w.entry(id).or_insert_with(|| { let high = match does { Does::Come | Does::Burst => low, _ => lie }; Worm { way: VecDeque::new(), does, from: high, high, look: f, aim: f, head: Vector3::ZERO, ring: [Vector3::ZERO; RINGS], up: [Vector3::UP; RINGS], fat: [1.0; RINGS], gone: 0.0, yaw, turn: 0.0, sway: 0.0, crawl: 0.0, fall: 0.0, since: 0.0, thud: 9.0, gulp: 1e6, off: Vector3::ZERO, base: Vector3::ZERO, slip: Vector2::ZERO, arch: 0.0, grip: Vector3::ZERO, big, under: false } });
+        let w = self.w.entry(id).or_insert_with(|| { let high = match does { Does::Come | Does::Burst => low, _ => lie }; Worm { way: VecDeque::new(), does, from: high, high, look: f, aim: f, head: Vector3::ZERO, ring: [Vector3::ZERO; RINGS], up: [Vector3::UP; RINGS], fat: [1.0; RINGS], gone: 0.0, yaw, turn: 0.0, sway: 0.0, crawl: 0.0, fall: 0.0, since: 0.0, thud: 9.0, off: Vector3::ZERO, base: Vector3::ZERO, slip: Vector2::ZERO, arch: 0.0, grip: Vector3::ZERO, big, under: false } });
         let fresh = first || w.does != does; if fresh {
             // Something this heavy does not change its pace in an instant: it lags behind the simulation, or runs on, and makes up for it.
             if !first && !matches!(does, Does::Burst) && !matches!(w.does, Does::Burst) { w.slip.y += pace(w.does) - pace(does); }
@@ -107,7 +107,7 @@ impl NativeWorms {
         w.gone += w.head.distance_to(p).min(6.0); w.head = p;
         let from = w.way[0].0; let gone = p - from; let n = (gone.length() / STEP).floor(); if n >= 1.0 { let d = gone.normalized() * STEP; let flat = Vector3::new(d.x, 0.0, d.z); let way = if flat.length() > 0.35 * STEP { flat.normalized() } else { f }; for i in 1..=n as usize { w.way.push_front((from + d * i as f32, way)); } }   // where it really went, not where the simulation says it looks
         // What still hangs in the air from the leap comes down, faster and faster, and lies on the sand. A dead one sinks into it.
-        w.thud += dt; w.gulp += dt * 13.0; let mut up = false;
+        w.thud += dt; let mut up = false;
         if does != Does::Burst || t > 2.4 {
             w.fall = (w.fall + dt * 11.0).min(15.0 * big); let most = w.fall * dt; let mut far = 0.0; let mut old = p; let ground = if does == Does::Die { w.high.min(lie) } else { lie };
             for q in w.way.iter_mut() { far += q.0.distance_to(old); old = q.0; let rest = l.height(q.0.x, q.0.z) + ground; let over = q.0.y - rest; if over > 0.0 { up |= over > 2.5 * big; q.0.y -= (over * near(5.0, dt)).min(most) * s(0.0, 12.0 * big, far); } }
@@ -138,13 +138,11 @@ impl NativeWorms {
         w.under = true;
         for k in 0..RINGS {
             let bend = d[(k + 2).min(RINGS - 1)].cross(d[k.max(2) - 2]).y * 0.25; let f_ = [-3.0, -1.5, 0.0, 1.5, 3.0].iter().fold(Vector3::ZERO, |q, o| { let (i, u) = find((dist[k] + o * big).max(0.0)); let n = way.len() - 1; q + way[i.max(1).min(n + 1) - 1].1.lerp(way[i.min(n)].1, u) }).try_normalized().unwrap_or(f); let flat = Vector3::new(d[k].x, 0.0, d[k].z); let f_ = f_.lerp(flat.try_normalized().unwrap_or(f_), s(0.2, 0.6, flat.length())).try_normalized().unwrap_or(f_); let (x, up) = frame(d[k], f_, (-bend * 1.0).clamp(-0.3, 0.3) * w.sway.min(1.0)); w.up[k] = up;
-            let z = gap[k].clamp(0.8, 1.35); let fat = z.powf(-0.4) * (1.0 + 0.24 * bell((dist[k] / big - w.gulp) / 6.0)); w.fat[k] = fat; let q = w.ring[k]; if q.y > l.height(q.x, q.z) - size[k] * 3.1 { w.under = false; }
+            let z = gap[k].clamp(0.8, 1.35); let fat = z.powf(-0.4); w.fat[k] = fat; let q = w.ring[k]; if q.y > l.height(q.x, q.z) - size[k] * 3.1 { w.under = false; }
             if self.xf.len() < MAX { let wide = size[k] * fat; self.xf.push(Transform3D::new(Basis::from_cols(x * wide, up * wide, -d[k] * (size[k] * z)), q)); }
         }
         let (x, up) = frame(w.look, f, 0.0); Transform3D::new(Basis::from_cols(x * unit, up * unit, -w.look * unit), p)
     }
-    /// Something big goes down its throat: a bulge that wanders along the body.
-    #[func] fn gulp(&mut self, id: i64) { if let Some(w) = self.w.get_mut(&id) { w.gulp = 2.0; } }
     /// Has the last bit of it gone under?
     #[func] fn under(&self, id: i64) -> bool { self.w.get(&id).is_none_or(|w| w.under) }
     /// Where the body goes through the sand, the place nearest to the head, and how far down the body that is. w is -1 if it lies on top or is all under.

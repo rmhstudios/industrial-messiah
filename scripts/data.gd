@@ -201,7 +201,7 @@ const TECHS := {
 	essence = {name = "Manna essence", level = 7, cost = 100000, items = {refined = 1500, bile = 150}, desc = "What angels eat."},
 	thopter = {name = "Wheel of eyes", level = 7, cost = 72000, items = {motor = 60, frame = 15}, desc = "Build an airfield to buy one."},
 	repair = {name = "Repair towers", level = 7, cost = 64000, items = {circuit = 200, motor = 40}, desc = ""},
-	carryall = {name = "Seraph", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Harvesters stop getting eaten."},
+	carryall = {name = "Seraph", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Lifts harvesters away before a serpent rises."},
 	harpoons = {name = "Harpoon batteries", level = 8, cost = 110000, items = {frame = 40, motor = 80}, desc = "Fight back against rogue serpents."},
 	shrines = {name = "Pilgrim shrines", level = 9, cost = 180000, items = {glass = 1000, canned = 800}, desc = "Faith makes machines run faster. Do not ask how."},
 	express_belts = {name = "Express conveyors", level = 9, cost = 230000, items = {motor = 300, steel = 800}, desc = "600 items a minute."},

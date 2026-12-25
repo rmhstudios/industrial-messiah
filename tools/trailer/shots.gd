@@ -1,8 +1,8 @@
 extends Node
 ## The trailer, as code. `-- --trailer NAME --out DIR` renders one shot to DIR/0000.jpg and on. `--probe x` writes only three
 ## frames, `--probe 10,50` those two. Each shot: duration, time of day, seconds to run before filming, set-up, camera. `slow` is slow motion, `hand` how
-## much the camera shakes, `storm` how much sand is in the air, `rt` the level of ray tracing (3 unless given). Names that
-## begin with art_ are stills for tools/trailer/art.py. Cut by tools/trailer/cut.py.
+## much the camera shakes, `storm` how much sand is in the air, `rt` the level of ray tracing (3 unless given). Cut by
+## tools/trailer/cut.py. The still pictures for Steam come from the living title instead, see docs/CONTRIBUTING.md.
 
 var w: World; var a := {}; var n := ""; var t := 0.0; var f := 0; var fps := 30.0; var S: Dictionary; var s: Sim; var cam: Camera3D; var hero := {}; var crew: Array = []; var tag := {}; var busy := false; var done := {}
 const E0 := Vector2(0, 240)
@@ -74,10 +74,6 @@ func shots() -> Dictionary:
 	"tr_eyes": {d = 2.2, clock = 0.722, pre = 1.3, eyes = true, wrath = 1.0, eden = _wrath, cam = func(_q): return [a3(0, 0, 1.6), a3(5, 0, 1.6), 60]},
 	"tr_parry": {d = 1.6, clock = 0.724, pre = 4.0, slow = 0.40, beat = 0.88, fight = 2, close = true, wrath = 1.0, hand = 0.9, eden = _wrath, cam = func(q): return [a3(-0.5 + q * 0.4, 3.0 - q * 0.4, 1.0), a3(1.0, 0.0, 1.3), 40]},
 	"tr_throne": {d = 6.0, clock = 0.66, pre = 2.0, gust = 0.25, setup = func(): still(o2(0, 0), yaw_to(-SUN - SIDE * 0.55), Figures.SIT), eden = _throne, cam = func(q): var e := ease_(q); return [o(-4.9 + e * 1.5, -1.75 + e * 0.45, 1.25), o(0, -1.15 + e * 0.75, 1.42), 54]},
-	# stills
-	"art_hero": {d = 6.0, clock = 0.722, pre = 3.2, wait = -0.2, gust = 0.50, slow = 0.60, setup = func(): rise(26, 0, back); still(o2(0, 0), face), cam = func(_q): return [o(-7.0, 0.4, 0.7), o(20, 0, 11.0), 66]},
-	"art_wide": {d = 6.0, clock = 0.722, pre = 3.2, wait = -0.2, gust = 0.50, slow = 0.60, setup = func(): rise(30, 0, back); still(o2(0, 0), face), cam = func(_q): return [o(-8.0, 0.5, 0.8), o(20, 0, 9.0), 56]},
-	"art_tall": {d = 6.0, clock = 0.722, pre = 3.2, wait = -0.2, gust = 0.50, slow = 0.60, setup = func(): rise(24, 0, back); still(o2(0, 0), face), cam = func(_q): return [o(-7.0, 0.3, 0.7), o(20, 0, 12.0), 84]},
 	}
 ## Metres ahead, to the left and up, seen along the evening sun, as a step from anywhere.
 func side3(on: float, side: float, up: float) -> Vector3: return Vector3(SUN.x * on + SIDE.x * side, up, SUN.y * on + SIDE.y * side)

@@ -119,7 +119,7 @@ func test_autopilot() -> void:
 			for h: Sim.Ent in hs: if h.state == "away": ran[h.id] = true
 		for h: Sim.Ent in hs: if not s.ents.has(h.id): lost += 1
 		worms.append(came.size()); fled += ran.size(); dug += s.spice.extracted
-	ok(lost == 0, "%d of 6 eaten in 40 minutes, %d ran" % [lost, fled]); ok(fled > 0, "they do run"); ok(worms[1] <= worms[0] + 3, "serpents: %d for one, %d for five" % worms); ok(dug > 6000.0, "and they still dig: %.0f" % dug)
+	ok(lost == 0, "%d of 6 lost in 40 minutes, %d ran" % [lost, fled]); ok(fled > 0, "they do run"); ok(worms[1] <= worms[0] + 3, "serpents: %d for one, %d for five" % worms); ok(dug > 6000.0, "and they still dig: %.0f" % dug)
 	var t := sim(); t.join(1, "A"); t.credits = 1e6; var d := t.spawn("harvester", Data.erg_center(0)); d.auto = true; d.state = "away"; var q: Sim.P = t.players[1]; q.pos = t.terrain.at(d.pos + Vector2(4, 0)); t.request(1, "enter", [d.id]); ok(q.vehicle == d.id, "you can climb into one that runs")
 
 ## A new world: nothing stands, and everything about home comes from what you build.
@@ -456,10 +456,10 @@ func test_leviathan() -> void:
 	s.request(1, "lifter", [e.id]); ok(e.call > 0.0 and e.lift == 0.0, "the cherub needs time"); run(s, 60); ok(e.lift == 0.0 and s.spice.amount_at(e.pos) > 0.0, "flown to a field, manna %.0f" % s.spice.amount_at(e.pos))
 	var x := s.spice.extracted; e.dig = true; e.quiet = 1e9; run(s, 10); var raw := s.spice.extracted - x; ok(absf(raw - Data.GIANTS.leviathan.rate * 10.0) < 20.0 and absf(e.hopper * 3.0 - raw) < 20.0, "digs %.0f, refined %.0f" % [raw, e.hopper]); ok(raw > 5.0 * 10.0 * s.harv().rate, "several times a harvester")
 	s.request(1, "lifter", [e.id]); var had: int = s.storage.refined; s._cap = 5000; run(s, 70); ok(e.lift == 0.0 and s.terrain.is_rock(e.pos.x, e.pos.y) and e.hopper == 0.0 and s.storage.refined > had + 190, "brings it to the stores: %d" % (s.storage.refined - had))
-	# left digging: an old worm swallows it, and nothing else is lost
+	# left digging: the old serpent takes it, and nothing else is lost
 	var l := sim(); l.raid_t = 1e9; l.storm_t = 1e9; var g := l.spawn("harvester", Data.erg_center(0), "leviathan"); g.maxhp = Data.GIANTS.leviathan.hp; g.hp = g.maxhp; g.dig = true; g.quiet = 5.0; run(l, 7); var worm: Sim.Ent = null
 	for o in l.ents.values(): if o.sub == "old": worm = o
-	ok(worm != null, "an old serpent hears it"); var c := l.credits; run(l, 90); ok(l.leviathan() == null and l.credits == c, "swallowed whole, and only that")
+	ok(worm != null, "an old serpent hears it"); var c := l.credits; run(l, 90); ok(l.leviathan() == null and l.credits == c, "cast down, and only that")
 	# called in time, with a dock
 	var m := sim(); m.raid_t = 1e9; m.storm_t = 1e9; m.fac.add("dock", Vector2i(10, 10), 0); var h := m.spawn("harvester", Data.erg_center(0), "leviathan"); h.maxhp = Data.GIANTS.leviathan.hp; h.hp = h.maxhp; h.dig = true; h.quiet = 1.0; run(m, 6); m._call_lifter(h); ok(h.call <= Data.AIRLIFTER.near, "a dock is quicker"); run(m, 90); ok(m.leviathan() != null and h.hp == h.maxhp and m.terrain.is_rock(h.pos.x, h.pos.y), "called in time it is safe")
 	# the autopilot works by itself, field to hub and back, through a save in the air

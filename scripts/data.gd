@@ -404,9 +404,9 @@ const OBJECTIVES := [
 	{id = "stake", text = "Research ram's horns and plant one with {plant} in deep grass", why = "The serpent goes for the horn. Do not stand beside it.", goal = 1, mark = "deep", pick = "thumpers"},
 	{id = "raid", rank = 3, text = "Survive a raid. {swap} draws your sword", why = "Shields only stop fast swings. Hold {hit} for a slow one.", goal = 1, mark = ""},
 	{id = "charter", rank = 3, text = "Buy the charter for a second field with {market}", why = "A field gives less and less as it runs dry.", goal = 1, mark = "hub"},
+	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Harvesters then work without you, and run from serpents. A rogue one still gets them.", goal = 1, mark = "harvester", pick = "autopilot"},
 	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks a refinery once your stores are full of it.", goal = 50, mark = "", pick = "steelwork"},
 	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand. Give each product its own line and join them at the assembler.", goal = 40, mark = "", pick = "electronics"},
-	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Harvesters then work without you, and run from serpents. A rogue one still gets them.", goal = 1, mark = "harvester", pick = "autopilot"},
 	{id = "ride", text = "Make a shepherd's crook at a workshop, call a serpent and ride it", why = "Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
 	{id = "messiah", text = "Take as much manna as this garden held when you landed", why = "", goal = 1, mark = ""},
 ]

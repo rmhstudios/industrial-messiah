@@ -209,7 +209,7 @@ func _trims(dt: float, now := false) -> void:
 ## At night the machines nearest to you light the ground in front of them. A fixed set of lamps moves from one to the next.
 var lamps: Array = []; var dark := 0.0; var _look := 0.0
 func _lamps(dt: float, cam: Vector3) -> void:
-	if lamps.is_empty(): for i in 14: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.62, 0.30); l.omni_attenuation = 1.3; l.light_specular = 0.6; add_child(l); lamps.append({l = l, id = -1, k = 0.0})
+	if lamps.is_empty(): for i in 14: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.80, 0.56); l.omni_attenuation = 1.3; l.light_specular = 0.6; add_child(l); lamps.append({l = l, id = -1, k = 0.0})
 	_look -= dt; if _look <= 0.0: _look = 0.5; _share_lamps(cam)
 	for i in lamps.size():
 		var q: Dictionary = lamps[i]; var b: Factory.B = fac.all.get(q.id); q.k = move_toward(q.k, 1.0 if b and q.get("stay", false) else 0.0, dt * 1.6); var on: float = q.k * dark; q.l.visible = on > 0.01; if b == null or not q.l.visible: continue

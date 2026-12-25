@@ -4,10 +4,10 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 
 | Crew | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Solo | 33.1 h | 55 min | 34 min | +123 % |
-| Group of 2 | 34.2 h | 69 min | 37 min | +107 % |
-| Group of 4 | 32.4 h | 63 min | 38 min | +107 % |
-| Group of 8 | 31.3 h | 53 min | 34 min | +107 % |
+| Solo | 32.6 h | 50 min | 30 min | +122 % |
+| Group of 2 | 33.4 h | 53 min | 29 min | +106 % |
+| Group of 4 | 31.9 h | 64 min | 27 min | +107 % |
+| Group of 8 | 33.2 h | 57 min | 32 min | +93 % |
 
 The game does not end there. Fields grow back (`REGROW`, storms not counted here), so the model also plays ten hours past the last rank and fails if less than 10 % of the first load comes in.
 
@@ -17,12 +17,14 @@ The bot buys both giants by itself. `idle=1` lets them stand still, which shows 
 
 | Crew | To the last rank, idle | $ an hour after it, idle | working |
 |---|---|---|---|
-| Solo | 39.1 h | 1.82 M | 2.41 M |
-| Group of 2 | 52.0 h | 2.32 M | 4.56 M |
-| Group of 4 | 49.5 h | 2.47 M | 4.54 M |
-| Group of 8 | 46.2 h | 3.17 M | 4.38 M |
+| Solo | 38.8 h | 1.82 M | 2.38 M |
+| Group of 2 | 50.7 h | 2.80 M | 4.63 M |
+| Group of 4 | 49.0 h | 2.64 M | 4.53 M |
+| Group of 8 | 48.9 h | 2.48 M | 3.68 M |
 
 Late stores are always full, so digging more is worth nothing by itself. That is why a giant sells far away what the stores cannot take (`bulk`).
+
+**From hand to machine.** Driving the first harvester is fun for two hours, not for four. The autopilot used to cost 12000 and came at 4.2 h, and manna stood still at 65 a minute from the first hour until then. At 5000 it comes at 2.9 h, four more harvesters follow within half an hour, and the flow is five times as large. Look for such flat stretches with `--verbose`: `raw/min` should grow every hour.
 
 **This is a model, not a playtest.** It is good at finding dead ends and runaway growth. It cannot say what is fun. The long waits are all late in the game. Treat the first real playtests as more important than this table.
 

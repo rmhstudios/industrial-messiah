@@ -60,23 +60,6 @@ def flywheel(M, at, r, w=.10, m='hull', spokes=5):
     M.cyl('gold', (at[0]+w*.3,at[1]+r*.6,at[2]), .045, .10, rot=(0,90,0), seg=10, bevel=0); M.box('gold', (at[0],at[1]+(r+.004),at[2]-.06), (w*.9,.012,.12), bevel=0)
 
 @model
-def smelter(M):
-    # a furnace: buttressed block, a hearth sunk deep into its front, two banded stacks
-    M.fine = .8; plinth(M, 4); mass(M, (0,-.35,.3), (1.66,1.42), (1.22,.98), 2.45, dict(front=[0,.24,.76,1],back=3,left=3,right=3), [0,.36,.68,1], {('front',1,0):'dark',('left',1,1):'vent',('right',1,1):'vent',('back',1,1):'vent',('front',1,2):'slit'}, thick=.24, seed=8)
-    for s in (-1,1):   # cheeks and lintel of the hearth
-        slab(M, 'stone', s*.88, .34, [(.55,.25),(1.78,.25),(1.72,.75),(1.45,1.55),(.55,1.75)], .04); slab(M, 'hull2', s*.68, .08, [(.6,.3),(1.62,.3),(1.40,1.38),(.6,1.38)], .015); frustum(M, 'stone', (s*1.66,-.95), (.26,.30), (.10,.18), .25, 2.1, .03, (-s*.24,0))
-    slab(M, 'stone', 0, 2.1, [(.70,1.35),(1.58,1.35),(1.42,1.78),(.70,1.92)], .04); M.box('hull', (0,1.55,1.24), (1.42,.10,.16), bevel=.02); M.box('dark', (0,1.0,.28), (1.36,.9,.10), bevel=0); M.box('glow', (0,.98,.40), (1.2,.62,.10), taper=(.8,.8), bevel=.02); M.box('glow', (0,.74,.42), (1.24,.06,.55), bevel=.01)
-    for i in range(7): M.cyl('hull2', (-.54+i*.18,1.46,.34), .024, .92, seg=6, bevel=0)
-    M.box('hull2', (0,1.52,.30), (1.38,.16,.10), bevel=.02); M.box('hull2', (0,1.46,.80), (1.30,.05,.05), bevel=.01)
-    for x, y, r, h in ((-.58,-.75,.56,2.15),(.62,-.65,.42,1.35)):
-        z = 2.95; L = [(r*1.12,0),(r*1.12,.16),(r,.26),(r*.80,h-.35),(r*.86,h-.22),(r*.96,h-.10),(r*.96,h)]; plates(M, 'stone', Drum((x,y,z), L), [i/7 for i in range(8)], [0,2,2.5,3], .02, -.06, .07, .015, 4, 1, jitter=.012); M.lathe('concrete2', (x,y,z), [(q-.05,a) for q, a in L]+[(r*.66,h),(r*.60,h-.55)], 24); M.ball('glow', (x,y,z+h-.42), r*.60, (1,1,.2), 16)
-        for k in (.35,.62): M.lathe('hull2', (x,y,z+h*k), [(r*(1-.2*k)+.015,-.05),(r*(1-.2*k)+.05,-.04),(r*(1-.2*k)+.05,.04),(r*(1-.2*k)+.015,.05)], 24)
-        M.lathe('hull2', (x,y,z+h-.10), [(r*.97,0),(r*1.04,.02),(r*1.04,.12),(r*.70,.12),(r*.66,0),(r*.97,0)], 24)
-    # the bellows: a flywheel on the right wall, a rod, and a leather box that breathes behind it
-    M.box('hull2', (1.70,.62,.3), (.16,.50,1.05), taper=(1,.7), bevel=.02); M.rig(1, (1.84,.62,1.22)); flywheel(M, (1.84,.62,1.22), .50); M.rig(4, (1.84,-.42,1.1)); M.box('hull', (1.72,-.42,1.42), (.34,.62,.12), bevel=.02); M.box('leather', (1.72,-.42,1.02), (.26,.50,.42), bevel=.05); M.tube('steel', [(1.86,-.42,1.48),(1.86,-.42,1.86)], .035, 8); M.rig(); M.box('hull2', (1.70,-.42,.3), (.42,.74,.72), bevel=.03)
-    ladder(M, (-.95,-1.93,.3), (-.72,-1.36,4.85)); pipe(M, 'copper', [(1.10,.10,2.6),(1.10,.10,3.05),(1.10,-.25,3.35),(.95,-.45,3.4)], .085); pipe(M, 'hull2', [(-1.55,.7,.3),(-1.55,.7,1.2),(-1.3,.45,1.4)], .07); lamp(M, (.98,.86,2.35), .08)
-
-@model
 def assembler(M):
     # a workshop hall between two buttressed walls, saw-tooth roof lights, an arm that reaches over the bench
     M.fine = .9; plinth(M, 6); mass(M, (0,-.62,.3), (1.95,2.02), (1.88,1.90), 1.95, dict(front=3,back=4,left=1,right=1), [0,.5,1], {('front',1,1):'dark',('back',1,1):'vent',('back',2,1):'vent'}, thick=.16, m='hull', core='dark', seed=3, post=0, crown=0, bare=('left','right'))
@@ -197,30 +180,6 @@ def windtrap(M):
     for x in (-.55,.55): M.tube('steel', [(x,np_(z, front)-.10,z) for z in (1.3,2.2,3.3,4.6,5.6,6.2)], .035, 8)
     frustum(M, 'concrete2', (0,1.25), (.98,.42), (.92,.36), .25, .82, .04); M.box('dark', (0,1.25,.80), (1.55,.50,.05), bevel=.01); M.box('water', (0,1.25,.835), (1.45,.42,.02), bevel=0); pipe(M, 'copper', [(0,.75,1.15),(0,1.20,1.15),(0,1.20,.95)], .055, 10); M.ball('glowblue', (0,1.70,.60), .07)
     M.lathe('hull', (.55,-1.55,.25), [(.34,0),(.38,.05),(.38,1.35),(.30,1.52),(.02,1.58)], 20); pipe(M, 'copper', [(.55,-1.55,1.8),(.55,-1.55,2.05),(.55,-1.05,2.05)], .06, 10); ladder(M, (-.5,-1.92,.3), (-.5,-1.02,6.7)); rail(M, [(-.95,-.45,6.72),(.95,-.45,6.72)], .7)
-
-@model
-def seller(M):
-    # orbital lift: three blades of stone carry a ring. A pod climbs the rails between them
-    M.fine = 1.1; rr = random.Random(7); frustum(M, 'concrete2', (0,0), (3.93,3.93), (3.88,3.88), -.8, .20); plinth(M, 8, .28)
-    B = [(1.55,.2),(3.62,.2),(3.50,1.2),(3.05,3.2),(2.62,5.4),(2.42,7.2),(2.30,7.75),(1.62,7.75),(1.58,6.6),(1.78,4.6),(1.92,2.6),(1.72,1.1)]
-    def turn(f, t):   # everything of one blade is made facing +Y, then swung round
-        import bmesh; keep = M.cur['bm']; M.cur['bm'] = bmesh.new(); f(); b = M.cur['bm']; b.transform(Matrix.Rotation(t, 4, 'Z')); import bpy; me = bpy.data.meshes.new('t'); b.to_mesh(me); b.free(); keep.from_mesh(me); bpy.data.meshes.remove(me); M.cur['bm'] = keep
-    def blade():
-        slab(M, 'stone', 0, .86, B, .07); [slab(M, 'concrete2', s*.46, .10, [(y*.985+.03,z*.95+.2) for y, z in ((1.95,.3),(3.32,.3),(3.22,1.2),(2.80,3.2),(2.42,5.2),(2.26,6.8),(1.82,6.8),(2.02,4.6),(2.14,2.6))], .03) for s in (-1,1)]
-        for s in (-1,1):
-            for z0, z1 in ((.55,1.75),(1.85,3.05),(3.15,4.35),(4.45,5.7),(5.8,6.9)): a = lambda z: (np_(z, B[7:]+[B[0]][::-1])+.20, np_(z, B[1:7])-.20); (a0, b0), (a1, b1) = a(z0), a(z1); slab(M, 'stone', s*.54, .10, [(a0,z0),(b0,z0),(b1,z1),(a1,z1)], .025)
-        for z in (1.1,2.3,3.6,4.9): y = np_(z, B[1:7]); M.box('dark', (0,y-.02,z), (.40,.16,.62), rot=(11,0,0), bevel=.01); M.box('hull2', (0,y+.02,z+.10), (.44,.14,.05), rot=(11,0,0), bevel=.01); M.box('hull2', (0,y+.0,z+.35), (.44,.14,.05), rot=(11,0,0), bevel=.01)
-        frustum(M, 'concrete2', (0,2.75), (.72,1.10), (.58,.96), .2, .85, .05); M.tube('steel', [(0,1.12,.9),(0,1.12,7.3)], .06, 10); [M.box('hull2', (0,1.42,z), (.14,.62,.12), bevel=.02) for z in (1.6,3.2,4.75,6.4)]; pipe(M, 'copper', [(.30,3.55,.3),(.30,3.42,1.3),(.30,2.98,3.3),(.30,2.56,5.4),(.30,2.36,7.1)], .055, 8)
-    for a in range(3): turn(blade, a*tau/3)
-    Rg = [(1.52,0),(1.98,.0),(2.22,.22),(2.22,.72),(2.02,.98),(1.52,.98)]; M.lathe('hull2', (0,0,7.55), Rg+[(1.40,.80),(1.40,.18),(1.52,0)], 44); D = Drum((0,0,7.55), Rg); plates(M, 'hull', D, [i/15 for i in range(16)], [1.05,2,3,3.95], .03, 0, .05, .015, 3, 1, jitter=.012, rng=rr); [M.box('glow', (1.38*cos(a),1.38*sin(a),7.95), (.05,.42,.08), rot=(0,0,math.degrees(a)), bevel=0) for a in [i*tau/9 for i in range(9)]]
-    rail(M, ring((0,0,8.53), 1.94, 24), .85, step=1.1); cage(M, (.62,3.35,.85), (.62,2.36,8.4), out=(0,1,0))
-    M.lathe('hull2', (0,0,4.62), [(1.16,0),(1.36,0),(1.46,.10),(1.46,.28),(1.36,.38),(1.16,.38),(1.16,0)], 40); M.bolts('steel', (0,0,5.0), 1.30, 18, .035)
-    M.lathe('dark', (0,0,.24), [(1.62,0),(1.62,.22),(1.50,.34),(1.30,.40),(1.22,.64),(1.12,.66),(1.02,.30),(.02,.26)], 40); M.lathe('glow', (0,0,.92), [(1.13,0),(1.19,.02),(1.13,.04)], 40); [M.box('hull2', (1.42*cos(a),1.42*sin(a),.25), (.52,.16,.62), taper=(.45,.8), rot=(0,0,math.degrees(a)), shift=(-.12,0), bevel=.02) for a in [i*tau/12 for i in range(12)]]
-    mass(M, (-2.75,-2.75,.24), (.95,.95), (.82,.82), 2.45, 2, [0,.88,1], {('right',1,0):'door',('front',0,0):'vent'}, thick=.14, seed=9, post=.20, crown=.12); rail(M, [(-3.45,-3.45,2.95),(-2.05,-3.45,2.95),(-2.05,-2.05,2.95),(-3.45,-2.05,2.95),(-3.45,-3.45,2.95)], .7); M.tube('steel', [(-3.2,-3.2,2.9),(-3.2,-3.2,5.4)], .025, 6); hose(M, (-2.2,-2.2,2.6), (-1.1,-1.1,1.0), .35, .06)
-    M.part('pod', (0,0,1.0)); L = [(.46,0),(.62,.14),(.80,.42),(.85,1.0),(.84,1.6),(.72,2.25),(.48,2.72),(.22,2.95),(.02,3.05)]; M.lathe('dark', (0,0,1.0), [(q-.02,z) for q, z in L], 28); D = Drum((0,0,1.0), L)
-    for i in range(1, 7): plates(M, 'hull' if i % 3 else 'white', D, [(j+.5*(i % 2))/6 for j in range(7)], [i, i+1], .02, 0, .03, .01, 3, 1, rng=rr)
-    for i in range(3): a = i*tau/3+pi/2; c, q = cos(a), sin(a); M.box('hull2', (.93*c,.93*q,1.35), (.26,.34,.5), rot=(0,0,math.degrees(a)), bevel=.03); M.box('hull2', (.93*c,.93*q,2.35), (.26,.34,.3), rot=(0,0,math.degrees(a)), bevel=.03); b = a+tau/6; M.box('dark', (.84*cos(b),.84*sin(b),1.05), (.42,.07,.85), taper=(.4,1), rot=(0,0,math.degrees(b)), bevel=.01)
-    M.lathe('glow', (0,0,1.0), [(.34,-.02),(.40,0),(.34,.02)], 20)
 
 @model
 def turbine(M):
@@ -495,13 +454,6 @@ def tri(M, m, p, thick):
     import bmesh; bm = bmesh.new(); n = (p[1]-p[0]).cross(p[2]-p[0]).normalized(); g = (p[0]+p[1]+p[2])/3; a = [bm.verts.new(q) for q in p]; b = [bm.verts.new(q-n*thick) for q in p]; bm.faces.new(a)
     for i in range(3): bm.faces.new((a[i], b[i], b[(i+1) % 3], a[(i+1) % 3]))
     M._add(bm, m, (0,0,0), (0,0,0), 0)
-def film(M, rows):
-    """Skin between two edges: one sheet, seen from both sides."""
-    import bmesh; bm = bmesh.new(); R = [[bm.verts.new(a), bm.verts.new(b)] for a, b in rows]
-    for a, b in zip(R, R[1:]): bm.faces.new((a[0], b[0], b[1], a[1]))
-    M._add(bm, 'film', (0,0,0), (0,0,0), 0)
-THOPTER_WINGS = ((1.30,2.66),(.36,2.74),(-.58,2.70)); THOPTER_SPAN = (8.2,8.8,7.8)   # hinge (y, z) of the three blades on a side, their length
-THOPTER_LEGS = (('A',(.58,1.95,1.52),(1.50,2.45,1.98),(1.95,3.05,.05)),('B',(.56,-.95,1.72),(1.52,-1.60,2.02),(2.05,-2.35,.05)))   # hip, knee, foot
 class Facet:
     """Body of flat faces along Y. secs from back to front: (y, keel, low, chine, shoulder, ridge), each (half width, z). Face 0 lies right over the chine, 2 on top, 7 is the belly."""
     def __init__(s, secs, cx=0.):
@@ -782,109 +734,6 @@ def leviathan(M):
     for k in range(97): x = -5.9+k*11.8/96; t = abs(x)*2.0; W.append([bm.verts.new((x+d, A[1]+r*cos(t), A[2]+r*sin(t))) for d, r in ((-.04,.40),(-.02,1.12),(.02,1.12),(.04,.40))])
     for a, b in zip(W, W[1:]): [bm.faces.new((a[i], a[i+1], b[i+1], b[i])) for i in range(3)]
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); M._add(bm, 'steel', (0,0,0), (0,0,0), 0)
-
-@model
-def thopter(M):
-    # a dragonfly in armour: flat faceted plates, a glass head, a thin tail, six rigid blades on two gearboxes, four folding legs
-    # Hinges here are read back by scripts/client/flyer.gd. Wings are built straight out to the side, legs standing.
-    rng = random.Random(5); up = Vector((0,0,1))
-    B = Facet([(-2.1,(.13,1.86),(.27,1.93),(.37,2.16),(.30,2.40),(.13,2.52)),(-1.1,(.26,1.54),(.54,1.68),(.74,2.10),(.60,2.60),(.24,2.84)),(.4,(.32,1.34),(.68,1.54),(.90,2.06),(.72,2.70),(.28,2.98)),(1.6,(.30,1.27),(.64,1.46),(.86,2.00),(.70,2.64),(.26,2.94)),
-        (2.15,(.28,1.25),(.62,1.42),(.90,1.94),(.73,2.55),(.23,2.84)),(3.05,(.25,1.21),(.58,1.36),(.89,1.80),(.69,2.37),(.18,2.65)),(3.95,(.19,1.23),(.46,1.33),(.71,1.66),(.53,2.06),(.13,2.26)),(4.65,(.13,1.30),(.31,1.37),(.48,1.57),(.35,1.82),(.09,1.93)),(5.0,(.06,1.40),(.13,1.43),(.20,1.52),(.14,1.62),(.04,1.66))])
-    B.core(M, 'inner')
-    for i in range(B.n):
-        for j in range(10):
-            Q = B.cell(i, j); w, h = Q.size()
-            if 4 <= i <= 6 and j in (0,1,3,4,5,9): continue   # glass
-            m = 'armour' if j in (0,1,2,3,4) else 'armour2'
-            if w > 1.1 and h > .25:
-                t = rng.choice((.36,.62)); [pane(M, m if rng.random() > .3 else 'armour2', Q, r, .014, 0, .024+.012*rng.random()) for r in ((0,t,0,1),(t,1,0,1))]
-                x = (t+1)/2 if t < .5 else t/2; pane(M, 'armour2', Q, (x-.13/w*1.4, x+.13/w*1.4, .5-.10/h, .5+.10/h), 0, .035, .012, .008); [pane(M, 'steel', Q, (x+k*.15/w-.012/w, x+k*.15/w+.012/w, .5+q*.075/h-.012/h, .5+q*.075/h+.012/h), 0, .035, .010, .004) for k in (-1,1) for q in (-1,1)]
-            else: pane(M, m, Q, gap=.016, thick=.026+.010*rng.random())
-    # head: every pane is broken over a point in its middle, like the eye of an insect
-    for i in (4, 5, 6):
-        for j in (0,1,3,4,5,9):
-            Q = B.cell(i, j); low = j in (5, 9); c = Q.c; mid = Q(.5, .5) + (c[1]-c[0]).cross(c[3]-c[0]).normalized()*(.030 if low else .065)
-            for a, b in ((0,1),(1,2),(2,3),(3,0)):
-                T = [c[a], c[b], mid]; g = sum(T, Vector())/3; n = (T[1]-T[0]).cross(T[2]-T[0]).normalized(); T = [p+(g-p).normalized()*.022 for p in T]; tri(M, 'glass', [p+n*.012 for p in T], .03)
-        for j in (0,1,3,4,5,9): a, b = B.k[i][j], B.k[i+1][j]; M.tube('blade', [a, b], .021, 5)
-        ring = B.k[i]; [M.tube('blade', [ring[j], ring[(j+1) % 10]], .030 if i > 4 else .045, 5) for j in (0,1,3,4,5,9)]
-    ring = B.k[7]; [M.tube('blade', [ring[j], ring[(j+1) % 10]], .028, 5) for j in range(10)]
-    # tail: long armoured segments, each a little wider at its end than the start of the next
-    n = 6; ys = [-1.85-6.35*(k/n)**.94 for k in range(n+1)]; rad = lambda y: .345-.255*((-1.85-y)/6.35)**.8; zc = lambda y: 2.18+.0062*(y+1.85)**2
-    def sec(y, r): z = zc(y); return (y, (r*.34,z-r*.92), (r*.78,z-r*.60), (r*1.02,z+r*.05), (r*.70,z+r*.66), (r*.24,z+r*1.0))
-    M.tube('inner', [(0,y,zc(y)) for y in ys], .27, 10, .06)
-    for a, b in zip(ys, ys[1:]):
-        r0, r1 = rad(a), rad(b); S = Facet([sec(b+.05, r1*1.09), sec((a+b)/2, (r0+r1)*.51), sec(a-.035, r0*.97)]); S.core(M, 'inner', .012); [pane(M, 'armour' if q < 5 else 'armour2', S.cell(k, q), gap=.010, thick=.016, cham=.007) for q in range(10) for k in (0, 1)]
-        foil(M, 'blade', [((0,a-.12,zc(a)+r0*.92),(0,b+.10,zc(b)+r1*1.0),.05,(1,0,0)),((0,a-.45,zc(a)+r0*1.0+.07),(0,b+.12,zc(b)+r1*1.0+.05),.012,(1,0,0))])
-    e = zc(-8.2)
-    for s in (-1, 1): foil(M, 'blade', [((s*.05,-7.35,e+.03),(s*.05,-8.15,e+.03),.07,(0,0,1)),((s*.98,-8.25,e+.46),(s*.98,-8.60,e+.46),.03,(0,0,1)),((s*1.20,-8.62,e+.55),(s*1.20,-8.76,e+.55),.010,(0,0,1))]); foil(M, 'blade', [((s*.04,-7.6,e-.02),(s*.04,-8.15,e-.02),.05,(0,0,1)),((s*.44,-8.25,e-.40),(s*.44,-8.5,e-.40),.015,(0,0,1))])
-    M.lathe('armour2', (0,-8.2,e), [(.10,0),(.10,.12),(.05,.34),(.012,.62)], 8, rot=(90,0,0)); M.ball('glow', (0,-8.28,e+.10), .035, (1,1.6,.6), 8)
-    # spine: gearbox cooler between the wings
-    M.box('dark', (0,.35,2.98), (.50,2.0,.16), taper=(.7,.86), bevel=.03, plain=True); [M.box('steel', (0,-.45+k*.16,3.10), (.30,.045,.07), rot=(28,0,0), bevel=.006) for k in range(11)]; foil(M, 'blade', [((0,1.30,2.95),(0,-1.0,2.86),.12,(1,0,0)),((0,.55,3.30),(0,-1.05,3.02),.04,(1,0,0))])
-    M.tube('dark', [(.13,-.9,2.95),(.13,-1.25,3.75)], .014, 5, .005)
-    # chin: sensor ball, two probes like jaws
-    M.lathe('armour2', (0,3.75,1.24), [(.19,0),(.21,-.05),(.17,-.12)], 10); M.ball('dark', (0,3.77,1.10), .145, seg=14); M.ball('glass', (0,3.86,1.06), .085, seg=10)
-    for s in (-1, 1):
-        M.cur = M.parts['body']; M.tube('dark', [(s*.17,4.55,1.38),(s*.20,5.0,1.30)], .040, 7, .032); M.tube('dark', [(s*.20,4.95,1.31),(s*.19,5.75,1.24)], .024, 6, .010)
-        M.box('dark', (s*.335,4.20,1.24), (.17,.16,.12), bevel=.02); lamp(M, (s*.335,4.29,1.30), .055)
-        # shoulder gearbox: one long faceted housing, the wings come out of three collars
-        G = Facet([(-1.75,(.07,2.38),(.12,2.42),(.14,2.52),(.11,2.62),(.05,2.66)),(-1.05,(.14,2.30),(.26,2.40),(.30,2.64),(.22,2.88),(.10,2.96)),(.4,(.17,2.26),(.31,2.38),(.36,2.68),(.26,2.98),(.11,3.08)),(1.55,(.14,2.28),(.27,2.38),(.31,2.62),(.22,2.86),(.09,2.94)),(2.25,(.05,2.38),(.10,2.41),(.12,2.48),(.09,2.55),(.04,2.58))], s*.80)
-        G.core(M, 'inner')
-        for i in range(G.n):
-            for j in range(10):
-                Q = G.cell(i, j); side = j in ((0, 9) if s > 0 else (4, 5)); hid = j in ((4, 5) if s > 0 else (0, 9))
-                if hid: continue
-                if i in (1, 2) and not side and Q.size()[1] > .15: [pane(M, 'armour', Q, r, .014, 0, .022+.012*rng.random()) for r in ((0,.5,0,1),(.5,1,0,1))]
-                else: pane(M, 'armour' if not side else 'armour2', Q, gap=.014, thick=.024)
-        for k, (y, z) in enumerate(THOPTER_WINGS):
-            M.lathe('blade', (s*1.02,y,z), [(.27,0),(.27,.09),(.22,.16),(.19,.16),(.17,.05)], 12, rot=(0,s*90,0)); M.ball('dark', (s*1.10,y,z), .155, seg=14); M.bolts('steel', (s*1.125,y,z), .235, 6, .015, (0,s*90,0), .015)
-            hose(M, (s*.82,y+.32,z+.12), (s*1.08,y+.18,z+.08), -.04, .014, n=5)
-        # intake: a wedge that grows out of the flank and opens forward, exhaust slots behind it
-        W = [(-.35,.80,.84,1.80,1.98),(.7,.80,1.05,1.64,2.10),(1.62,.78,1.16,1.60,2.16)]; ring = lambda q, g=0.: [Vector(p) for p in ((s*q[1],q[0],q[3]+g),(s*(q[2]-.10),q[0],q[3]+g),(s*(q[2]-g),q[0],q[3]+.12+g),(s*(q[2]-g),q[0],q[4]-.10-g),(s*(q[2]-.14),q[0],q[4]-g),(s*q[1],q[0],q[4]-g))]
-        for a, b in zip(W, W[1:]):
-            A, D = ring(a), ring(b)
-            for k in range(5): Q = Quad(A[k], D[k], D[k+1], A[k+1]) if s > 0 else Quad(D[k], A[k], A[k+1], D[k+1]); pane(M, 'armour2' if k in (0, 4) else 'armour', Q, gap=.006, thick=.03, cham=.010)
-        A = ring(W[2]); M.box('inner', (s*.90,1.12,1.70), (.36,.78,.36), bevel=.01, plain=True); [M.tube('blade', [A[k], A[k+1]], .024, 5) for k in range(5)]; [M.box('dark', (s*(.86+.085*q),1.50,1.64), (.014,.14,.48), rot=(0,0,s*10), bevel=0) for q in range(4)]
-        for q in range(4): M.box('dark', (s*(.80-.035*q),-.50-.17*q,1.94+.01*q), (.10,.09,.30), rot=(0,0,-s*20), bevel=.012, taper=(1,.7))
-        M.lathe('dark', (s*.36,-1.72,2.38), [(.13,-.4),(.15,0),(.145,.30),(.115,.30),(.10,.05)], 8, rot=(90,0,0)); M.lathe('glow', (s*.36,-1.81,2.38), [(.02,0),(.095,.0),(.095,.01),(.02,.01)], 8, rot=(90,0,0))
-        # legs: thigh and shin are parts of their own, hip sockets stay on the body
-        for n, H, K, F in THOPTER_LEGS:
-            H, K, F = (Vector((s*q[0], q[1], q[2])) for q in (H, K, F)); side = 'L' if s < 0 else 'R'; M.cur = M.parts['body']; M.ball('dark', H, .17, seg=14); M.lathe('armour2', H-Vector((s*.10,0,0)), [(.24,-.10),(.24,.06),(.18,.12)], 10, rot=(0,s*90,0))
-            d = (K-H).normalized(); o = d.cross(up).normalized(); q = o.cross(d).normalized(); q = q if q.z > 0 else -q
-            M.part('thigh'+n+side, H); foil(M, 'blade', [(H+d*.08+q*.09, H+d*.08-q*.11, .11, o),(H+d*.55+q*.15, H+d*.55-q*.13, .15, o),(K-d*.10+q*.09, K-d*.10-q*.08, .11, o)], .008); ram(M, H-q*.12+d*.12, K-q*.10-d*.12, .032); M.lathe('blade', K-o*.09, [(.02,0),(.08,0),(.095,.02),(.095,.16),(.08,.18),(.02,.18)], 10, rot=[math.degrees(a) for a in o.to_track_quat('Z','Y').to_euler()])
-            d = (F-K).normalized(); o = d.cross(Vector((0,1,0))).normalized(); q = o.cross(d).normalized(); L = (F-K).length
-            M.part('shin'+n+side, K); foil(M, 'blade', [(K-d*.10+q*.02, K-d*.10-q*.05, .05, o),(K+d*.10+q*.12, K+d*.10-q*.07, .10, o),(K+d*L*.40+q*.085, K+d*L*.40-q*.05, .09, o),(F-d*.42+q*.04, F-d*.42-q*.035, .05, o)], .006); M.tube('steel', [F-d*.50, F-d*.06], .030, 8); hose(M, K+q*.10, F-d*.45+q*.05, .02, .011, n=5); M.ball('dark', F-d*.07, .055, seg=10)
-            f = 1 if K.y > 0 else -1
-            for a, l in ((-22,.42),(22,.42),(180,.26)): a = math.radians(a); t = Vector((sin(a), cos(a)*f, 0)); c = Vector((F.x, F.y, .07)); x = Vector((t.y,-t.x,0)); foil(M, 'blade', [(c+x*.055+up*.02, c-x*.055+up*.02, .07, up),(c+t*l*.6+x*.05-up*.03, c+t*l*.6-x*.05-up*.03, .05, up),(c+t*l-up*.062, c+t*l+x*.01-up*.062, .008, up)])
-        # wings: a solid forward spar, a dark film behind it in a thin frame. Straight edges, square cut tip.
-        for k, (y, z) in enumerate(THOPTER_WINGS):
-            J = Vector((s*1.10, y, z)); L = THOPTER_SPAN[k]; M.part('wing%d%s' % (k, 'L' if s < 0 else 'R'), J); X = Vector((s,0,0)); Y = Vector((0,1,0))
-            E = [(.0,.09,.09),(.05,.10,.10),(.17,.25,.44),(.55,.22,.41),(.90,.13,.26),(1.0,-.06,.17)]   # share of the length, reach forward, reach back
-            def edge(t, i): 
-                for a, b in zip(E, E[1:]):
-                    if t <= b[0]: return a[i]+(b[i]-a[i])*(t-a[0])/(b[0]-a[0])
-                return E[-1][i]
-            at = lambda t, v, h=0.: J + X*(t*L) + Y*(edge(t, 1)*(1-v)-edge(t, 2)*v) + up*(h+.10*sin(t*pi*.5))   # v 0 leading edge, 1 trailing edge
-            T = [0,.05,.17,.36,.55,.73,.90,1.0]; foil(M, 'blade', [(at(t,0), at(t,.42 if t > .06 else 1), .13*(1-t)**.8+.014, up) for t in T]); foil(M, 'blade', [(at(t,-.03), at(t,.06), .030*(1-t)+.012, up) for t in T[2:]])
-            M.lathe('blade', J, [(.075,.0),(.075,.24),(.10,.27),(.10,.36),(.06,.40)], 8, rot=(0,s*90,0))
-            foil(M, 'blade', [(at(t,.95), at(t,1.02), .026*(1-t)+.010, up) for t in [.10]+T[2:]]); R = [.13+.0775*q for q in range(12)]
-            for t in R: M.tube('dark', [at(t,.36,.004), at(min(t+.028,1),.98)], .013*(1-t*.5), 4)
-            film(M, [(at(t,.38), at(t,1.0)) for t in [.10]+T[2:]])
-
-class Facet:
-    """Body of flat faces along Y. secs from back to front: (y, keel, low, chine, shoulder, ridge), each (half width, z). Face 0 lies right over the chine, 2 on top, 7 is the belly."""
-    def __init__(s, secs, cx=0.):
-        s.k = []
-        for y, k, l, c, h, r in secs: R = [c, h, r]; s.k.append([Vector((cx+x, y, z)) for x, z in R + [(-x, z) for x, z in R[::-1]] + [(-l[0], l[1]), (-k[0], k[1]), k, l]])
-        s.n = len(secs)-1; s.m = 10
-    def __call__(s, u, v): u = min(max(u, 0), s.n); i = min(int(u), s.n-1); v = v % 1*s.m; j = int(v); a, b = (s.k[q][j].lerp(s.k[q][(j+1) % s.m], v-j) for q in (i, i+1)); return a.lerp(b, u-i)
-    def cell(s, i, j): a, b = s.k[i], s.k[i+1]; q = (j+1) % s.m; return Quad(a[j], b[j], b[q], a[q])
-    def core(s, M, m, sink=.02):   # the closed body under the plates
-        import bmesh; bm = bmesh.new(); R = []
-        for ring in s.k: c = sum(ring, Vector())/s.m; R.append([bm.verts.new(p-(p-c).normalized()*sink) for p in ring])
-        for a, b in zip(R, R[1:]):
-            for j in range(s.m): q = (j+1) % s.m; bm.faces.new((a[j], b[j], b[q], a[q]))
-        bm.faces.new(R[0]); bm.faces.new(R[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); M._add(bm, m, (0,0,0), (0,0,0), 0)
 
 def limb(M, m, secs, bevel=.0):
     """Eight sided strut hanging down from the origin. secs: [(z, half width x, half width y, shift x)]"""
@@ -1644,16 +1493,19 @@ def cab_airlifter(M):
 
 @model
 def cab_hand(M):
-    # the driver's own gloves and sleeves. A glove holds a bar along x that runs through the origin, the wrist comes in from behind
+    # the driver's own hands, bound in linen. A hand holds a bar along x that runs through the origin, the wrist comes in from behind
     M.fine = .06; M.floor = .25; V = Vector
+    def band(x, y, z, r, w, tip, flat=1., m='cloth'):   # one turn of the strip, each lying over the one before
+        n = 22; bm = bmesh.new(); R = [[bm.verts.new((x+cos(a)*(r+q), y+u*w+sin(a)*tip, z+sin(a)*(r+q)*flat)) for u, q in ((-.5,-.003),(-.46,.0042),(.44,.0058),(.5,.0046),(.5,-.004))] for a in [k*tau/n for k in range(n)]]
+        [bm.faces.new((R[k][c], R[(k+1)%n][c], R[(k+1)%n][c+1], R[k][c+1])) for k in range(n) for c in range(4)]; bmesh.ops.recalc_face_normals(bm, faces=bm.faces); M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=False)
     for s, k in ((-1,'l'),(1,'r')):
-        M.part('glove_'+k, (0,0,0)); r = .030
+        M.part('glove_'+k, (0,0,0))
         for f in range(4):   # over the bar and round it
-            x = s*(-.036+f*.0245); l = (.92,1.0,.96,.82)[f]; q = [V((x*.95,-.062,.030)), V((x,-.026,.040)), V((x,.008,.036*l+.002)), V((x,.031,.012)), V((x,.026,-.016)), V((x*.98,.004,-.030*l))]; M.tube('leather', q, .0125*(.95 if f == 3 else 1), 9, .0105); M.ball('leather', q[1], .0145, seg=9); M.ball('leather', q[-1], .0108, seg=8)
-        M.box('leather', (0,-.080,.008), (.094,.075,.040), taper=(.94,.92), bevel=.016); M.tube('leather', [V((-s*.040,-.085,.010)), V((-s*.056,-.045,.000)), V((-s*.050,-.012,-.022)), V((-s*.028,.012,-.034))], .0150, 9, .0115); M.ball('leather', (-s*.028,.012,-.034), .0118, seg=8)
-        M.box('armour2', (0,-.074,.046), (.066,.040,.008), taper=(.9,.85), rot=(4,0,0), bevel=.003); [M.lathe('gold', (s*(-.024+.048*q),-.074,.054), [(.004,0),(.003,.003),(.0001,.004)], 8) for q in (0,1)]
-        M.lathe('leather', (0,-.105,.020), [(.040,-.010),(.034,.012),(.043,.050),(.050,.085),(.047,.090),(.040,.08)], 16, rot=(90,0,0)); M.lathe('gold', (0,-.128,.020), [(.0365,0),(.0385,.002),(.0385,.010),(.0365,.012)], 16, rot=(90,0,0))
-        M.part('sleeve_'+k, (0,0,0)); M.lathe('cloth2', (0,0,0), [(.036,.0),(.041,.03),(.043,.10),(.052,.24),(.058,.40),(.0001,.44)], 16, rot=(90,0,0), wild=.007, grain=9); [M.lathe('leather', (0,-y,0), [(a,0),(a+.003,.004),(a+.003,.018),(a,.022)], 16, rot=(90,0,0)) for y, a in ((.05,.044),(.19,.050))]
+            x = s*(-.034+f*.0232); l = (.92,1.0,.96,.82)[f]; q = [V((x*.95,-.066,.022)), V((x,-.028,.037)), V((x,.008,.035*l+.001)), V((x,.030,.012)), V((x,.025,-.015)), V((x*.98,.004,-.029*l))]; M.tube('skin', q, .0112*(.90 if f == 3 else 1), 10, .0088); M.ball('skin', q[-1], .0091, seg=10)
+        M.ball('skin', (0,-.082,.008), .05, (.92,1.0,.46), 20); M.tube('skin', [V((-s*.032,-.098,.004)), V((-s*.052,-.052,-.004)), V((-s*.047,-.014,-.023)), V((-s*.026,.010,-.033))], .0140, 10, .0098); M.ball('skin', (-s*.026,.010,-.033), .0100, seg=10)
+        [band(0, -.066-.017*i, .008, .0455-.0014*i, .022, s*(.010 if i % 2 else -.006), .54+.03*i) for i in range(4)]   # across the palm
+        M.part('sleeve_'+k, (0,0,0)); M.lathe('skin', (0,0,0), [(.0001,-.012),(.026,-.010),(.027,.03),(.036,.14),(.043,.24),(.045,.42),(.0001,.44)], 18, rot=(90,0,0)); n = 19
+        for i in range(n): y = .004+i*.0225; r = .0255+.016*min(1, y/.24)+(0,.0030,.0012)[i % 3]; band(0, -y, 0, r, .029, s*(.012,-.009,.015,.005)[i % 4], 1., ('cloth','quilt','cloth','cloth','quilt')[i % 5])
 
 # ---------------------------------------------------------------- stations: where people work with their hands. One family: battered stone, a brass instrument, an amber lamp
 import bmesh

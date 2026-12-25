@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.4.1"
+const VERSION := "0.4.2"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -38,29 +38,29 @@ const CREWS := [
 ## The guild ship only really wants spice: machine parts have shallow markets on purpose.
 ## value = base market price. depth = units sold before the price has dropped by ~63 %.
 const ITEMS := {
-	raw_spice = {name = "Raw manna", value = 2.0, depth = 1500.0, color = Color("c8662a"), stack = 200},
-	ore_fe = {name = "Ferrite ore", value = 0.5, depth = 300.0, color = Color("7d5a4c"), stack = 200},
-	ore_cu = {name = "Copper ore", value = 0.5, depth = 300.0, color = Color("4f8a72"), stack = 200},
-	sand = {name = "Silica sand", value = 0.2, depth = 300.0, color = Color("d9b98a"), stack = 200},
-	water = {name = "Water", value = 0.8, depth = 300.0, color = Color("4aa3d8"), stack = 200},
-	plate = {name = "Ferrite plate", value = 2.5, depth = 160.0, color = Color("9aa0a8"), stack = 200},
-	wire = {name = "Copper wire", value = 1.8, depth = 160.0, color = Color("d98848"), stack = 200},
-	glass = {name = "Fused glass", value = 2.0, depth = 160.0, color = Color("bfe6e0"), stack = 200},
-	refined = {name = "Refined manna", value = 11.0, depth = 1400.0, color = Color("ff8a2b"), stack = 200},
-	residue = {name = "Manna residue", value = 0.3, depth = 300.0, color = Color("5a4336"), stack = 200},
-	fuel = {name = "Manna fuel", value = 3.0, depth = 200.0, color = Color("e0c040"), stack = 200},
-	gear = {name = "Gearset", value = 8.0, depth = 140.0, color = Color("8c8f94"), stack = 100},
-	circuit = {name = "Circuit", value = 14.0, depth = 140.0, color = Color("3f9a5a"), stack = 100},
-	steel = {name = "Fireforged steel", value = 11.0, depth = 140.0, color = Color("5f6b7a"), stack = 100},
-	canned = {name = "Canned manna", value = 30.0, depth = 1100.0, color = Color("e8a23c"), stack = 100},
-	feed = {name = "Serpent feed", value = 4.0, depth = 200.0, color = Color("8a6d3b"), stack = 200},
-	motor = {name = "Motor", value = 46.0, depth = 80.0, color = Color("4d6e8f"), stack = 50},
-	frame = {name = "Heavy frame", value = 88.0, depth = 70.0, color = Color("6d7480"), stack = 50},
-	bile = {name = "Serpent gall", value = 40.0, depth = 160.0, color = Color("2f6fe0"), stack = 100},
-	tooth = {name = "Serpent scale", value = 150.0, depth = 60.0, color = Color("efe6cf"), stack = 50},
-	core = {name = "Logic core", value = 190.0, depth = 90.0, color = Color("9b59d0"), stack = 50},
-	essence = {name = "Manna essence", value = 135.0, depth = 700.0, color = Color("ff5a1f"), stack = 50},
-	elixir = {name = "Living water", value = 950.0, depth = 260.0, color = Color("38c6ff"), stack = 20},
+	raw_spice = {name = "Raw manna", value = 2.0, depth = 1500.0, color = Color("f2a25c"), stack = 200},
+	ore_fe = {name = "Ferrite ore", value = 0.5, depth = 300.0, color = Color("c98a7c"), stack = 200},
+	ore_cu = {name = "Copper ore", value = 0.5, depth = 300.0, color = Color("6cc2a4"), stack = 200},
+	sand = {name = "Silica sand", value = 0.2, depth = 300.0, color = Color("f4e0b0"), stack = 200},
+	water = {name = "Water", value = 0.8, depth = 300.0, color = Color("6cc0f0"), stack = 200},
+	plate = {name = "Ferrite plate", value = 2.5, depth = 160.0, color = Color("b8bfd6"), stack = 200},
+	wire = {name = "Copper wire", value = 1.8, depth = 160.0, color = Color("e88e6e"), stack = 200},
+	glass = {name = "Fused glass", value = 2.0, depth = 160.0, color = Color("c8f0ea"), stack = 200},
+	refined = {name = "Refined manna", value = 11.0, depth = 1400.0, color = Color("ffd45a"), stack = 200},
+	residue = {name = "Manna residue", value = 0.3, depth = 300.0, color = Color("8e6ca6"), stack = 200},
+	fuel = {name = "Manna fuel", value = 3.0, depth = 200.0, color = Color("c8d848"), stack = 200},
+	gear = {name = "Gearset", value = 8.0, depth = 140.0, color = Color("a6a9c8"), stack = 100},
+	circuit = {name = "Circuit", value = 14.0, depth = 140.0, color = Color("5fc083"), stack = 100},
+	steel = {name = "Fireforged steel", value = 11.0, depth = 140.0, color = Color("7c8db4"), stack = 100},
+	canned = {name = "Canned manna", value = 30.0, depth = 1100.0, color = Color("f7b26a"), stack = 100},
+	feed = {name = "Serpent feed", value = 4.0, depth = 200.0, color = Color("a8c268"), stack = 200},
+	motor = {name = "Motor", value = 46.0, depth = 80.0, color = Color("6f9ad2"), stack = 50},
+	frame = {name = "Heavy frame", value = 88.0, depth = 70.0, color = Color("8b94bc"), stack = 50},
+	bile = {name = "Serpent gall", value = 40.0, depth = 160.0, color = Color("5a86f0"), stack = 100},
+	tooth = {name = "Serpent scale", value = 150.0, depth = 60.0, color = Color("fff2d8"), stack = 50},
+	core = {name = "Logic core", value = 190.0, depth = 90.0, color = Color("b07ae6"), stack = 50},
+	essence = {name = "Manna essence", value = 135.0, depth = 700.0, color = Color("ff7f6e"), stack = 50},
+	elixir = {name = "Living water", value = 950.0, depth = 260.0, color = Color("5ad6ff"), stack = 20},
 }
 
 ## time in seconds for one craft at speed 1.
@@ -186,7 +186,7 @@ const TECHS := {
 	canning = {name = "Canning", level = 4, cost = 12000, items = {refined = 150, plate = 200}, desc = "Canned manna: the export standard."},
 	steelwork = {name = "Fireforged steel", level = 4, cost = 14000, items = {plate = 300, residue = 200}, desc = "Residue has a use after all."},
 	electronics = {name = "Electronics", level = 4, cost = 18000, items = {wire = 300, glass = 150}, desc = ""},
-	autopilot = {name = "Harvester autopilot", level = 3, cost = 12000, items = {wire = 160, gear = 120}, desc = "Harvesters drive themselves, and run for the rock when a serpent comes."},
+	autopilot = {name = "Harvester autopilot", level = 3, cost = 5000, items = {wire = 60, gear = 40}, desc = "Harvesters drive themselves, and run for the rock when a serpent comes."},
 	motors = {name = "Motors", level = 5, cost = 30000, items = {steel = 150, wire = 400}, desc = ""},
 	fuel = {name = "Manna fuel", level = 5, cost = 34000, items = {residue = 600, water = 300}, desc = "Fuel generators."},
 	shield = {name = "Halo", level = 5, cost = 26000, items = {circuit = 80, glass = 80}, desc = "Stops fast attacks. Drives serpents mad in the open."},
@@ -201,7 +201,7 @@ const TECHS := {
 	essence = {name = "Manna essence", level = 7, cost = 100000, items = {refined = 1500, bile = 150}, desc = "What angels eat."},
 	thopter = {name = "Wheel of eyes", level = 7, cost = 72000, items = {motor = 60, frame = 15}, desc = "Build an airfield to buy one."},
 	repair = {name = "Repair towers", level = 7, cost = 64000, items = {circuit = 200, motor = 40}, desc = ""},
-	carryall = {name = "Seraph", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Harvesters stop getting eaten."},
+	carryall = {name = "Seraph", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Lifts harvesters away before a serpent rises."},
 	harpoons = {name = "Harpoon batteries", level = 8, cost = 110000, items = {frame = 40, motor = 80}, desc = "Fight back against rogue serpents."},
 	shrines = {name = "Pilgrim shrines", level = 9, cost = 180000, items = {glass = 1000, canned = 800}, desc = "Faith makes machines run faster. Do not ask how."},
 	express_belts = {name = "Express conveyors", level = 9, cost = 230000, items = {motor = 300, steel = 800}, desc = "600 items a minute."},
@@ -404,9 +404,9 @@ const OBJECTIVES := [
 	{id = "stake", text = "Research ram's horns and plant one with {plant} in deep grass", why = "The serpent goes for the horn. Do not stand beside it.", goal = 1, mark = "deep", pick = "thumpers"},
 	{id = "raid", rank = 3, text = "Survive a raid. {swap} draws your sword", why = "Shields only stop fast swings. Hold {hit} for a slow one.", goal = 1, mark = ""},
 	{id = "charter", rank = 3, text = "Buy the charter for a second field with {market}", why = "A field gives less and less as it runs dry.", goal = 1, mark = "hub"},
+	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Harvesters then work without you, and run from serpents. A rogue one still gets them.", goal = 1, mark = "harvester", pick = "autopilot"},
 	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks a refinery once your stores are full of it.", goal = 50, mark = "", pick = "steelwork"},
 	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand. Give each product its own line and join them at the assembler.", goal = 40, mark = "", pick = "electronics"},
-	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Harvesters then work without you, and run from serpents. A rogue one still gets them.", goal = 1, mark = "harvester", pick = "autopilot"},
 	{id = "ride", text = "Make a shepherd's crook at a workshop, call a serpent and ride it", why = "Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
 	{id = "messiah", text = "Take as much manna as this garden held when you landed", why = "", goal = 1, mark = ""},
 ]

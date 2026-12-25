@@ -31,4 +31,18 @@ python tools/trailer/score.py /tmp/score.wav
 python tools/trailer/cut.py /tmp/film /tmp/score.wav /tmp/voice trailer.mp4
 ```
 
-`logo.py` draws the logo and the icon. `art.py` makes every picture Steam asks for from the stills `art_hero`, `art_wide` and `art_tall`. The finished set is in `media/steam`.
+### Artwork
+
+The pictures for Steam are the living title from other spots. `--view` places the camera, see `TitleScene.view`: metres towards the sun, left and up, the same for where it looks, its angle, then where the serpent rises. At second 23.1 the serpent has its wings open.
+
+```bash
+godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-dynres false --menushot home --at 23.1 --view VIEW --out wide.png
+```
+
+| Picture | Size | View |
+|---|---|---|
+| `wide_23.1.png` | 3840x2160 | `-4.6,2.15,1.5,0,1.85,1.42,48,70,3.4` |
+| `tall_23.1.png` | 2250x2700 | `-5.6,1.1,1.75,0,0.25,1.45,58,70,4.5` |
+| `eye_23.1.png` | 1024x1024 | `-4.6,4.4,3,70,3.6,17.4,11.5,70,3.4` |
+
+Take the `_23.1` out of the names. `logo.py` draws the name, `art.py` cuts every size Steam asks for. The finished set is in `media/steam`, and `assets/icon.png` is its icon.

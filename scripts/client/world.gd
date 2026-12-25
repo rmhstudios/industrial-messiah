@@ -190,7 +190,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"wormsign": Sfx.play("wormsign", p, 1.0)
 		"emerge": garden.shake(p, 60.0, 1.0); Sfx.play("worm_roar", p, 1.2); tv.scuff(p, 26.0, 1.0)   # dust and shaking come with the breach, the bite and the fall, see EntView._up_worm
 		"worm_death": fx.burst("worm", p); Sfx.play("worm_roar", p, 1.0)
-		"eaten": fx.burst("smoke", p); fx.burst("blast", p); Sfx.play("explode", p); shake(0.5)
+		"eaten": fx.burst("clod", p); fx.burst("blast", p); Sfx.play("land", p, 1.3); shake(0.5)
 		"carryall": Sfx.play("thopter", p, 1.0)
 		"landed": garden.shake(p, 40.0, 0.7); fx.burst("blast", p); for i in 6: fx.burst("land", p + Vector3(cos(i * 1.05) * 9.0, 0.2, sin(i * 1.05) * 9.0)); shake(0.6 * (1.0 - clampf(cam_pos().distance_to(p) / 150.0, 0.0, 1.0))); Sfx.play("land", p); tv.scuff(p, 24.0, 0.6)
 		"horn": Sfx.play("horn")

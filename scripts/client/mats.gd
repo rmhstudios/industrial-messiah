@@ -5,7 +5,7 @@ extends RefCounted
 ## slot: [texture, tint, uv scale, detail, bump, metallic, roughness, dust, seams]
 const SLOTS := {
 	iris = ["leather", Color("8a4e30"), 1.5, 0.0, 0.0, 0.0, 0.4, 0.0, 0.0], pupil = ["leather", Color("2a1a20"), 1.5, 0.0, 0.0, 0.0, 0.4, 0.0, 0.0], sclera = ["leather", Color("f4e2d4"), 1.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0],
-	lip = ["leather", Color("cc806a"), 1.5, 0.2, 0.2, 0.0, 0.5, 0.0, 0.0], hairlight = ["cloth", Color("bd7a54"), 2.2, 0.9, 1.0, 0.0, 0.75, 0.0, 0.0], wool = ["cloth", Color("f7c496"), 1.0, 0.9, 1.1, 0.0, 0.92, 0.0, 0.0], stubble = ["leather", Color("c08463"), 1.5, 0.25, 0.3, 0.0, 0.7, 0.0, 0.0], hair = ["cloth", Color("ab6a46"), 2.2, 0.9, 1.0, 0.0, 0.75, 0.0, 0.0], halo = ["metal", Color("ffe6a0"), 0.5, 0.0, 0.0, 0.0, 0.6, 0.0, 0.0], sash = ["cloth", Color("ea7a70"), 1.2, 0.6, 0.7, 0.0, 0.9, 0.0, 0.0],
+	lip = ["leather", Color("cc806a"), 1.5, 0.2, 0.2, 0.0, 0.5, 0.0, 0.0], hairlight = ["cloth", Color("bd7a54"), 2.2, 0.9, 1.0, 0.0, 0.75, 0.0, 0.0], wool = ["cloth", Color("f7c496"), 1.0, 0.9, 1.1, 0.0, 0.92, 0.0, 0.0], stubble = ["leather", Color("c08463"), 1.5, 0.25, 0.3, 0.0, 0.7, 0.0, 0.0], hair = ["cloth", Color("ab6a46"), 2.2, 0.9, 1.0, 0.0, 0.75, 0.0, 0.0], halo = ["metal", Color("ffe6a0"), 0.5, 0.0, 0.0, 0.0, 0.6, 0.0, 0.0],
 	hull = ["metal", Color("ffd27d"), 0.30, 1.1, 1.3, 0.3, 0.58, 0.6, 1.35], hull2 = ["metal", Color("9d86d6"), 0.30, 0.9, 1.2, 0.3, 0.58, 0.8, 0.9], dark = ["metal", Color("5d4a86"), 0.4, 0.9, 1.0, 0.5, 0.5, 0.55, 0.0],
 	steel = ["rust", Color("cfd6ea"), 0.4, 0.6, 0.8, 0.85, 0.38, 0.35, 0.0], concrete = ["concrete", Color("f6d3b0"), 0.16, 1.55, 1.7, 0.0, 0.9, 0.55, 2.4], concrete2 = ["concrete", Color("ec9f8c"), 0.16, 1.55, 1.7, 0.0, 0.9, 0.7, 0.0],
 	copper = ["rust", Color("f39d86"), 0.5, 0.5, 0.7, 0.8, 0.42, 0.35, 0.0], gold = ["metal", Color("ffcb5c"), 0.6, 0.4, 0.4, 1.0, 0.28, 0.12, 0.0], rubber = ["leather", Color("655a80"), 0.5, 0.8, 1.5, 0.0, 0.85, 0.95, 0.0],
@@ -13,7 +13,7 @@ const SLOTS := {
 	leather = ["leather", Color("c07f62"), 1.6, 0.9, 1.0, 0.0, 0.62, 0.3, 0.0], skin = ["leather", Color("ea9f74"), 1.5, 0.25, 0.3, 0.0, 0.58, 0.05, 0.0], worm = ["hide", Color("8fdcc6"), 0.13, 1.5, 3.2, 0.0, 0.74, 0.34, 0.0], wormin = ["hide", Color("ff9db4"), 0.3, 1.0, 1.6, 0.0, 0.42, 0.0, 0.0],
 	tooth = ["leather", Color("fffaea"), 0.8, 0.5, 0.5, 0.0, 0.42, 0.05, 0.0], rock = ["rock", Color("f2dacb"), 0.18, 1.3, 2.0, 0.0, 0.95, 0.75, 0.0], spice = ["sand", Color("fff0b8"), 0.8, 1.0, 1.5, 0.0, 0.7, 0.0, 0.0],
 	belt = ["leather", Color("8474aa"), 0.7, 0.5, 0.6, 0.0, 0.78, 0.0, 0.0], horn = ["hide", Color("4fb9b4"), 0.16, 1.25, 2.2, 0.0, 0.60, 0.26, 0.0], sail = ["cloth", Color("ffb3a2"), 0.9, 0.7, 0.7, 0.0, 0.9, 0.12, 0.0],
-	armour = ["metal", Color("f08a86"), 0.34, 0.8, 0.8, 0.55, 0.44, 0.30, 0.0], armour2 = ["metal", Color("8a76b4"), 0.34, 0.8, 0.8, 0.55, 0.42, 0.34, 0.0], film = ["metal", Color("ffe9f2"), 0.5, 0.0, 0.0, 0.0, 0.22, 0.0, 0.0], quilt = ["cloth", Color("f9e3bd"), 2.4, 0.9, 1.1, 0.0, 0.9, 0.5, 0.0],
+	armour = ["metal", Color("f08a86"), 0.34, 0.8, 0.8, 0.55, 0.44, 0.30, 0.0], armour2 = ["metal", Color("8a76b4"), 0.34, 0.8, 0.8, 0.55, 0.42, 0.34, 0.0], quilt = ["cloth", Color("f9e3bd"), 2.4, 0.9, 1.1, 0.0, 0.9, 0.5, 0.0],
 	house = ["cloth", Color("f58a74"), 0.8, 0.7, 0.6, 0.0, 0.85, 0.35, 0.0], wing = ["metal", Color("fffdf8"), 0.6, 0.4, 0.4, 0.35, 0.45, 0.25, 0.0], duck = ["leather", Color("ffd94a"), 0.5, 0.2, 0.2, 0.0, 0.4, 0.15, 0.0], brick = ["concrete", Color("ffd8ac"), 0.4, 1.0, 1.4, 0.0, 0.95, 0.5, 0.2],
 	white = ["metal", Color("fffbf2"), 0.5, 0.5, 0.6, 0.1, 0.6, 0.2, 0.0], water = ["metal", Color("86d6ea"), 0.5, 0.2, 0.2, 0.0, 0.1, 0.0, 0.0],
 	husk = ["rust", Color("cdbccb"), 0.32, 1.1, 1.3, 0.12, 0.88, 0.95, 1.35], rust = ["rust", Color("e59a82"), 0.45, 1.0, 1.3, 0.35, 0.78, 0.5, 0.0],
@@ -81,7 +81,7 @@ static func slot(n: String, anim := 0, figure := false, flies := false) -> Shade
 	if LEAF.has(n):
 		var L: Array = LEAF[n]; var lm := ShaderMaterial.new(); lm.shader = load("res://shaders/leaf.gdshader"); for p in [["tint", L[0]], ["tint2", L[1]], ["through", L[2]], ["sway", L[3]], ["rough", L[4]], ["form", L[5]], ["heart", L[6]], ["metallic", 0.0], ["glow_power", 0.0], ["glow", Color.BLACK], ["noise_t", tex("noise")]]: lm.set_shader_parameter(p[0], p[1])
 		_mat[key] = lm; return lm
-	var s: Array = SLOTS.get(n, SLOTS.hull); var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % ("figure" if figure else (n if n in ["film", "pane", "tube", "paper"] else "surf")))
+	var s: Array = SLOTS.get(n, SLOTS.hull); var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % ("figure" if figure else (n if n in ["pane", "tube", "paper"] else "surf")))
 	for p in [["det", tex(s[0])], ["det_n", tex(s[0] + "_n")], ["tint", s[1]], ["uv_scale", s[2]], ["detail", s[3] * 0.35], ["bump", s[4] * 0.35], ["metallic", s[5] * 0.35], ["rough", lerpf(s[6], 0.7, 0.4)], ["dust", s[7] * 0.2], ["seams", s[8]], ["anim", anim]]: m.set_shader_parameter(p[0], p[1])
 	for p in WEAR[SAME.get(n, n if WEAR.has(n) else "hull")]: m.set_shader_parameter(p[0], p[1])
 	if n == "glow": m.set_shader_parameter("glow", Color(1.0, 0.44, 0.13)); m.set_shader_parameter("glow_power", 2.6)
@@ -121,7 +121,7 @@ static func model(n: String, figure := false) -> Array:
 static func node(n: String) -> Node3D:
 	var r := Node3D.new(); r.name = n
 	for p in model(n): var m := MeshInstance3D.new(); m.name = p.name; m.mesh = p.mesh; m.transform = p.xf; r.add_child(m)
-	if n == "thopter": Flyer.dress(r)
+	if n == "thopter": Flyer.pose(r, 0.0, 0.0, 0.0, 0.0, 0.0)
 	if n == "harvester": EntView.treads(r)
 	if n in Lifter.KIT: Lifter.dress(r)
 	return r

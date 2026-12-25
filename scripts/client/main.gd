@@ -1,6 +1,6 @@
 extends Node
 ## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
-## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD], --join IP [--password WORD], --host x (open expedition for tests), --name S, --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 for the living title], --pad x|letters, --trailer PART
+## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD], --join IP [--password WORD], --host x (open expedition for tests), --name S, --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 for the living title, --view for artwork, see TitleScene.view], --pad x|letters, --trailer PART
 
 var world: World; var menu; var args := {}
 var scene: World   ## what runs behind the title
@@ -40,6 +40,7 @@ func _ready() -> void:
 	if args.has("menushot"): menu.past = args.get("past", ""); menu.go(args.menushot, false); for k in 14: await get_tree().process_frame
 	if args.get("pad", "") == "letters": Pad.type(Pad._targets(menu.panel).filter(func(c): return c is LineEdit)[0]); for k in 6: await get_tree().process_frame
 	if args.has("at"):   # the living title at these seconds, one picture each
+		if args.has("view"): TitleScene.view = String(args.view).split_floats(","); menu.visible = false
 		while scene == null: await get_tree().process_frame
 		for x in String(args.at).split(","):
 			while scene.director.t < float(x): get_viewport().disable_3d = scene.director.t < float(x) - 0.3; await get_tree().process_frame
@@ -49,7 +50,7 @@ func _ready() -> void:
 
 func _menu() -> void:
 	if ResourceLoader.exists("res://scripts/client/menu.gd"): menu = load("res://scripts/client/menu.gd").new(); add_child(menu); _live()
-## The game itself behind the title. It is built while the painted desert is up. Not on Potato, and not without a screen.
+## The game itself behind the title. It is built while the painted picture is up. Not on Potato, and not without a screen.
 func _live() -> void:
 	for i in 3: await get_tree().process_frame
 	if scene and Net.sim == null and not Net.online: scene.free(); scene = null   # its simulation was stopped to try another one

@@ -5,7 +5,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 import kit, bmesh
 from kit import Model
 from detail import Loft, plate, plates, hull as skin
-from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook
+from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook, plinth, flywheel
+from detail import frustum, lamp, ladder
 from mathutils import Vector, Matrix, noise, Quaternion
 kit.COL.update(bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), stained=(.7,.05,.05))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
@@ -258,6 +259,22 @@ def _ophan(M, part):   # whole, or one ring at a time, so that they can turn aga
         for th, z, span, ln, y, sw in ((56,2.1,9.6,6.6,-.75,.12),(10,.4,12.0,7.8,-.35,.20),(-44,-1.6,9.2,6.4,.0,.05)): pinion(M, Vector((s*math.sqrt(max(0, 3.95**2-z*z))*.90, y, z)), s, th, span, ln, sw)
 for _n, _p in (('ophan', ''), ('ophan_a', 'a'), ('ophan_b', 'b'), ('ophan_w', 'w')): REG[_n] = lambda M, p=_p: _ophan(M, p)
 
+@model
+def thopter(M):
+    # the wheel of eyes that somebody flies: a great eye you sit inside, wheels within wheels around it, six wings. y is ahead
+    M.flies = True; M.fine = 4.; C = Vector((0,.9,3.5)); w, l = 1.42, 2.15; M.ball('feather', C, 1., (w,l,w), 40)
+    at = lambda r0, r1, lift: [(max(.004, r0+(r1-r0)*i/8), l*math.sqrt(max(0, 1-((r0+(r1-r0)*i/8)/w)**2))+lift) for i in range(8, -1, -1)]; face = (-90,0,0)
+    M.lathe('gild', C, at(1.02,1.16,.035), 44, rot=face); M.lathe('eye', C, at(0,1.04,.02), 44, rot=face); M.lathe('dark', C, at(0,.47,.035), 32, rot=face); M.ball('feather', C+Vector((.27,l*.955,.34)), .13, (1,.35,1), 12)
+    for i in range(16): a = i*tau/16; M.tube('gild', [C+Vector((cos(a)*r, l*math.sqrt(1-(r/w)**2)+.035, sin(a)*r)) for r in (.52,.70,.88,1.03)], .018, 5)   # the iris is the glass you look through
+    for k in range(3):   # the back of the head wears feathers
+        n = 16; y = -.15-.62*k; r = w*math.sqrt(1-(y/l)**2); bm = bmesh.new()
+        for i in range(n): a = (i+.5*(k % 2))*tau/n; o = Vector((cos(a),0,sin(a))); plume(bm, C+o*r*.98+Vector((0,y,0)), (Vector((0,-1,0))-o*(.10+.24*k)).normalized(), Vector((-sin(a),0,cos(a))), 1.25, r*3.2/n, .04)
+        tidy(bm); put(M, ('peach','feather','lilac')[k], bm)
+    H = Vector((0,0,C.z))   # the hinge of the wheels, where the pilot's head is
+    for k, (m, r, d, eyes) in enumerate((('gild',3.02,.66,12),('peach',2.40,.50,10),('lilac',1.90,.36,8))): M.part('ring%d' % k, H); wheel_(M, m, H, (0,1,0), r, d, eyes, 'peach' if m == 'gild' else 'gild')
+    for s, q in ((-1,'L'),(1,'R')):
+        for k, (th, z, span, ln, y, sw) in enumerate(((58,1.35,6.8,3.9,-.50,.12),(14,.30,8.6,4.5,-.22,.20),(-36,-1.05,6.4,3.5,.05,.05))): r = H+Vector((s*math.sqrt(3.0**2-z*z)*.93, y, z)); M.part('wing%d%s' % (k, q), r); pinion(M, r, s, th, span, ln, sw)
+
 # ---- the cherubim that carry: the parts and joints Lifter.KIT asks for, wearing feathers and wheels
 def wheel_(M, m, c, n, r, w, eyes=0, lid='peach', fat=.62, a0=0.):
     """A ring around the axis n with eyes on its outer side, r to the middle of the band, w wide."""
@@ -378,6 +395,49 @@ def organ(M):
     for i, h in enumerate(H): x = (i-4)*.66; y = -2.6-.30*(4-abs(i-4))*.4; M.lathe('gild' if i % 2 == 0 else 'copper', (x,y,3.0), [(.10,0),(.27,.9),(.29,1.0),(.29,h),(.34,h+.05),(.34,h+.22),(.27,h+.22),(.25,h-.4)], 18); M.box('dark', (x,y+.27,4.15), (.24,.06,.36), bevel=.0)
     for x in (-1.9,1.9): spire(M, 'marble', (x,2.75,7.0), .42, 4.6); M.box('marble', (x,2.75,.6), (.62,.6,6.6), bevel=.04)
     spire(M, 'gild', (0,2.4,11.3), .20, 2.6)
+@model
+def smelter(M):
+    # the same as a machine you build: a chapel with a hearth behind its door, a rose window and organ pipes that smoke
+    M.fine = .8; plinth(M, 4); frustum(M, 'stone', (0,-.10), (1.36,1.36), (1.28,1.28), .25, 2.62, .04); frustum(M, 'concrete2', (0,-.10), (1.46,1.46), (1.42,1.42), .25, .62, .04)
+    for z in (1.15,1.72,2.25): frustum(M, 'concrete2', (0,-.10), (1.375-.026*(z-.3),)*2, (1.373-.026*(z-.3),)*2, z, z+.03)
+    M.poly('copper', [(-1.52,-.06),(1.52,-.06),(0,1.62)], 2.62, (0,1.16,2.62), (90,0,0), .03); [M.tube('gild', [(s*1.53,1.18,2.56),(0,1.18,4.26)], .055, 6) for s in (-1,1)]; M.tube('gild', [(0,1.16,4.25),(0,-1.46,4.25)], .06, 6)
+    for s in (-1,1):
+        for q in range(1, 5): M.tube('concrete2', [(s*1.52*q/5,1.16,4.24-1.68*q/5),(s*1.52*q/5,-1.44,4.24-1.68*q/5)], .022, 4)
+        for y in (1.18,-1.40): frustum(M, 'marble', (s*1.42,y), (.21,.21), (.15,.15), .25, 2.75, .03); spire(M, 'marble', (s*1.42,y,2.74), .19, 1.25, 4)
+    arch(M, 'marble', (0,1.32,.30), 1.02, 1.72, .34, .17); arch(M, 'marble', (0,1.44,.30), 1.40, 2.08, .20, .13); M.box('dark', (0,1.20,.30), (1.05,.10,1.30), bevel=0); M.box('glow', (0,1.27,.36), (.88,.05,.66), bevel=0); M.box('dark', (0,1.52,.26), (1.30,.62,.10), bevel=.02)   # the hearth
+    for i in range(5): M.cyl('hull2', (-.36+i*.18,1.33,.34), .022, .98, seg=6, bevel=0)
+    M.box('hull2', (0,1.33,.80), (.98,.05,.05), bevel=.01); c = Vector((0,1.17,3.02)); M.lathe('marble', c, [(.50,-.05),(.66,-.05),(.66,.10),(.58,.14),(.50,.06),(.50,-.05)], 32, rot=(-90,0,0)); M.lathe('glow', c, [(.01,.02),(.52,.02),(.52,.04),(.01,.04)], 32, rot=(-90,0,0))   # the rose
+    for i in range(8): a = i*tau/8; o = Vector((cos(a),0,sin(a))); M.tube('dark', [c+o*.13+Vector((0,.05,0)), c+o*.53+Vector((0,.05,0))], .024, 5); M.tube('dark', [c+o*.36+Vector((0,.05,0))+Vector((cos(b),0,sin(b)))*.12 for b in [k*tau/10 for k in range(11)]], .016, 4)
+    M.tube('gild', [c+Vector((cos(b),.45,sin(b)))*.13 for b in [k*tau/16 for k in range(17)]], .028, 6); M.ball('gild', (0,1.20,4.40), .10, seg=12)
+    for i, h in enumerate((2.5,3.2,4.1,5.2,4.4,3.5,2.7)):   # every pipe has a mouth, the longest smokes
+        x = (i-3)*.35; r = .15+.018*(3-abs(i-3)); y = -1.60; M.lathe('gild' if i % 2 else 'copper', (x,y,.55), [(.05,0),(r*.94,.55),(r,.60),(r,h-.55),(r*1.18,h-.53),(r*1.18,h-.42),(r*.86,h-.42),(r*.80,h-.75)], 18); M.box('dark', (x,y-r*.93,1.22), (r*1.1,.05,.17), bevel=0)
+    M.box('hull2', (0,-1.60,.30), (2.5,.42,.36), bevel=.04); M.box('marble', (0,-1.60,2.05), (2.36,.10,.12), bevel=.02)
+    # the bellows: a flywheel on the right wall, a rod, and a leather box that breathes behind it
+    M.box('hull2', (1.52,.42,.3), (.18,.50,1.05), taper=(1,.7), bevel=.02); M.rig(1, (1.70,.42,1.22)); flywheel(M, (1.70,.42,1.22), .50); M.rig(4, (1.70,-.62,1.1)); M.box('hull', (1.58,-.62,1.42), (.34,.62,.12), bevel=.02); M.box('leather', (1.58,-.62,1.02), (.26,.50,.42), bevel=.05); M.rig(); M.box('hull2', (1.56,-.62,.3), (.36,.66,.74), bevel=.03)
+    lamp(M, (.98,1.36,2.30), .08)
+@model
+def seller(M):
+    # the same as a machine you build, eight metres wide: arches in rings, a ramp that winds up, a top nobody has finished. What it sells rises through the middle
+    M.fine = 1.1; rng = random.Random(5); plinth(M, 8, .28); z = .24; r = 3.42; T = []
+    for k, h in enumerate((1.62,1.48,1.36,1.24,1.12)):
+        T.append((r, z)); r2 = r*.815; top = z+h; inn = .92; n = (12,11,9,8,6)[k]; M.lathe('stone' if k % 2 == 0 else 'marble', (0,0,z), [(r,0),(r*.985,.12),(r*.965,h-.16),(r*1.01,h-.12),(r*1.01,h),(inn if k == 4 else r2*.95,h)]+([(inn,h-1.6)] if k == 4 else []), 48); M.lathe('concrete2', (0,0,z), [(r*.98,h*.70),(r*1.0,h*.71),(r*1.0,h*.75),(r*.98,h*.76)], 48)
+        for i in range(n):
+            a = (i+.5)*tau/n+k*.4; o = Vector((cos(a), sin(a), 0)); w = r*tau/n; q = math.degrees(a)+90
+            if k == 0 and min(abs((a+pi/4*0) % (pi/2)), pi/2-(a % (pi/2))) < .30: continue   # the gates stand here
+            arch(M, 'concrete2', o*r*.975+Vector((0,0,z+.10)), w*.50, h*.60, .16, w*.11, q, 6); M.box('glow' if rng.random() < .30 else 'dark', o*r*.955+Vector((0,0,z+.10)), (w*.50,.12,h*.52), rot=(0,0,q), bevel=0, plain=True)
+        z = top; r = r2
+    for i in range(4): a = i*pi/2; o = Vector((cos(a), sin(a), 0)); q = math.degrees(a)+90; arch(M, 'marble', o*3.44+Vector((0,0,.24)), 1.24, 1.50, .62, .20, q, 8); M.box('dark', o*3.40+Vector((0,0,.24)), (1.24,.30,1.18), rot=(0,0,q), bevel=0, plain=True); M.ball('gild', o*3.62+Vector((0,0,1.98)), .09, seg=10)
+    def at(t):   # radius and height of the ramp, which follows the steps of the tower
+        zz = .24+t*(z-.24); k = max(i for i, (_, b) in enumerate(T) if zz >= b-1e-6); a, b = T[k]; c = T[k+1] if k < 4 else (r, z); u = (zz-b)/(c[1]-b); return a*.965+(c[0]*.98-a*.965)*max(0, u-.80)/.20, zz
+    P = [(-.55+t*tau*2.6, *at(t)) for t in [i/190 for i in range(181)]]; bm = bmesh.new(); S = [[bm.verts.new((cos(a)*q, sin(a)*q, h)) for q, h in ((R-.35,Z-.10),(R+.44,Z-.10),(R+.44,Z+.22),(R+.36,Z+.22),(R+.36,Z),(R-.35,Z))] for a, R, Z in P]
+    for a, b in zip(S, S[1:]): [bm.faces.new((a[j], b[j], b[(j+1) % 6], a[(j+1) % 6])) for j in range(6)]
+    bm.faces.new(S[0]); bm.faces.new(S[-1][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'concrete2', bm, smooth=False)
+    for i in range(9): a = i*tau/9; o = Vector((cos(a), sin(a), 0)); h = .5+.75*rng.random(); M.tube('marble', [o*1.32+Vector((0,0,z-.1)), o*1.34+Vector((0,0,z+h*.6)), o*1.20+Vector((0,0,z+h+.25))], .10, 6, .06)
+    for a, l in ((.9,1.35),(3.5,1.05)):   # cranes that have waited since the tongues were confused
+        o = Vector((cos(a), sin(a), 0)); b = o*1.22+Vector((0,0,z)); u = Vector((0,0,1)); M.tube('hull2', [b, b+u*1.7], .06, 6); M.tube('hull2', [b+u*1.35-o*.5, b+u*1.6, b+u*1.95+o*l], .05, 6); M.tube('steel', [b+u*1.95+o*l, b+u*.75+o*l], .015, 4); M.box('marble', b+u*.45+o*l, (.26,.26,.28), bevel=.01, plain=True)
+    M.part('pod', (0,0,2.6)); M.lathe('gild', (0,0,2.6), [(.02,0),(.42,.02),(.62,.20),(.68,.46),(.62,.46),(.52,.22),(.02,.10)], 26); M.lathe('glow', (0,0,2.6), [(.02,.34),(.60,.34),(.56,.46),(.02,.62)], 24)   # a golden basket, full of light
+    for i in range(4): a = i*tau/4+.4; M.tube('gild', [(cos(a)*.64,sin(a)*.64,3.04),(cos(a)*.52,sin(a)*.52,3.75),(0,0,4.18)], .035, 6)
+    M.ball('gild', (0,0,4.24), .11, seg=12); M.lathe('gild', (0,0,2.6), [(.69,.40),(.73,.43),(.69,.47)], 26)
 @model
 def babel(M):
     # the tower, 150 m and not finished. One ramp winds up through rings of arches; the top is bare ribs and cranes

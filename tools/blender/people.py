@@ -77,6 +77,7 @@ def skull(a, b, soft=6):
     return _sk[k]
 def smooth(a, b, x): t = min(max((x-a)/(b-a), 0), 1); return t*t*(3-2*t)
 
+SOFT = ('cloth', 'wool')   # shade is baked with the arms down. Loose cloth keeps half its light, hands nearly as much, or they stay black when an arm lifts
 class Person:
     def __init__(s, name): bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.l = []; s.side = {}
     def add(s, m, bm, joint=None, wear=1., smooth_=True, solid=False):
@@ -185,7 +186,7 @@ class Person:
             me = bpy.data.meshes.new('t'); bm.to_mesh(me); k = len(out.faces); off = len(out.verts); out.from_mesh(me); out.faces.ensure_lookup_table(); out.verts.index_update(); bpy.data.meshes.remove(me)
             for f in out.faces[k:]:
                 f.material_index = names.index(m)
-                for l in f.loops: i = info[l.vert.index - off]; l[uv].uv = (i[0][0], 1-i[0][1]); l[col] = i[1]
+                for l in f.loops: i = info[l.vert.index - off]; c = i[1]; l[uv].uv = (i[0][0], 1-i[0][1]); k = .5 if m in SOFT else .4 if m == 'skin' and l.vert.co.z < 1.2 else 0; l[col] = (k+(1-k)*c[0], *c[1:])
         if hasattr(s, 'sheet'):
             m, th = s.sheet; mi = len(names); names.append(m); X, Y = 40, 44
             for side in (0, 1):

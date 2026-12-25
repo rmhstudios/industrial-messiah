@@ -442,7 +442,7 @@ func smooth() -> bool:
 		tape.append([t, g.node.position, q, l.position if l and l.visible else Vector3.INF, l.basis.orthonormalized() if l and l.visible else Basis(), p.cam.global_position, c, g.x, g.node.position.y - w.terrain.height(g.pos.x, g.pos.y)])
 	await wait(1.0); get_tree().process_frame.connect(rec); await tap(KEY_L); ok = step("in the air", await until(func(): return g.x > 0.0 and g.x <= 1.0, 40.0)) and ok; ok = step("and down again", await until(func(): return g.x <= 0.0, 90.0)) and ok; await wait(6.0); get_tree().process_frame.disconnect(rec)
 	var slow := maxf(1.0, (tape[-1][0] - tape[0][0]) / tape.size() * 60.0)   # the limits are meant for 60 frames a second, longer frames hold more of the same movement
-	for q in [["hull", 1, 2, 4.0, 25.0], ["airlifter", 3, 4, 5.0, 45.0], ["camera", 5, 6, 2.5, 5.0]]:
+	for q in [["hull", 1, 2, 4.0, 25.0], ["airlifter", 3, 4, 5.0, 45.0], ["camera", 5, 6, 4.0 if p.cab.on else 2.5, 25.0 if p.cab.on else 5.0]]:   # in the cab it goes with the hull
 		var worst := 0.0; var at := 0.0; var spin := 0.0; var spin_at := 0.0; var sum := 0.0; var n := 0
 		for i in range(2, tape.size()):
 			var a: Array = tape[i - 2]; var b: Array = tape[i - 1]; var c: Array = tape[i]; if not (a[q[1]].is_finite() and b[q[1]].is_finite() and c[q[1]].is_finite()) or q[0] == "camera" and c[7] < 0.005: continue   # it may shake as the thing touches down

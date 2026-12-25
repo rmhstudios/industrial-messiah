@@ -223,9 +223,9 @@ func _one(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 	if e.id != steered() or aloft(e):
 		var tr: Track = e.track; tr.play(dt); e.pos = Vector2(tr.pos.x, tr.pos.z); e.yaw = tr.yaw
 		if e.kind in Data.FLIES: e.x = tr.pos.y
-		elif e.kind == "harvester": e.air = tr.pos.y; if e.air > 0.0: _steer(e, dt)
+		elif e.kind == "harvester": e.air = tr.pos.y; if e.air > 0.0 or aloft(e): _steer(e, dt)
 	elif e.get("air", 0.0) > 0.0: e.air = maxf(0.0, e.air - dt * 3.0)
-	e.was = e.pos
+	e.was = e.pos; e.shown = e.yaw
 	e.t += dt; e.spd = lerpf(e.spd, minf((e.pos - old).length() / maxf(dt, 0.001), 40.0), 1.0 - exp(-dt * 8.0))
 	match e.kind:
 		"harvester":
@@ -305,7 +305,7 @@ static func _count(shown: float, told: float, by: float) -> float:
 	shown -= by; return maxf(0.0005, shown + (told - shown) * minf(1.0, by * 20.0))
 ## Turns like something heavy, however the course jumps: a spring that never swings past.
 func _steer(e: Dictionary, dt: float) -> void:
-	if e.get("steer_t", -1.0) < now - 0.3: e.head_ = e.yaw; e.turn_ = 0.0
+	if e.get("steer_t", -1.0) < now - 0.3: e.head_ = e.get("shown", e.yaw); e.turn_ = 0.0   # what was on screen, not what the server rounded it to: 29 m out in the cab a sixth of a degree is 8 cm
 	e.steer_t = now; var h := dt; while h > 0.0: var d := minf(h, 0.01); h -= d; e.turn_ += (angle_difference(e.head_, e.yaw) * 4.0 - e.turn_ * 4.0) * d; e.head_ = wrapf(e.head_ + e.turn_ * d, -PI, PI)
 	e.yaw = e.head_
 ## A crawler in the air: leans back as it is pulled along, into its turns, and takes on the lie of the land before it touches it.

@@ -708,7 +708,10 @@ func _yard(d: Dictionary, near := Vector2.INF, me: Ent = null) -> Vector2:
 ## Whether the hull fits there, lying across the direction a.
 func _lands(c: Vector2, a: float, d: Dictionary, rock := true, me: Ent = null) -> bool:
 	var y := terrain.height(c.x, c.y); var w := int(d.half.x); var l := int(d.half.y)
-	for o: Ent in giants(): if o != me and (o.to if o.lift > 0.0 else o.pos).distance_to(c) < 36.0: return false
+	for o: Ent in giants():
+		if o == me: continue
+		var to := (o.to if o.lift > 0.0 else o.pos) - c; var f := Vector2(-sin(o.yaw), -cos(o.yaw)); var hull: Vector2 = Data.GIANTS[o.sub].half
+		if to.length() < 36.0 or Vector2(absf(to.cross(f)) - hull.x, absf(to.dot(f)) - hull.y).max(Vector2.ZERO).length() < d.half.x + 6.0: return false   # a Behemoth is 77 m long: from its middle alone the airlifter would stand over its nose
 	var up := crane(); if up and rock and up != me and up.state != "away" and up.driver == 0 and up.pos.distance_to(c) < d.half.x + 22.0: return false
 	if rock: for x in [0, -w + 1, w - 1]: for z in [0, -l, l, -l / 2, l / 2]: var q := c + Vector2(x, z).rotated(a); if not terrain.is_rock(q.x, q.y) or absf(terrain.height(q.x, q.y) - y) > 2.5: return false
 	var i := ceili(w / 1.4); var j := ceili(l / 1.4)   # at 1.4 m a step no tile slips through

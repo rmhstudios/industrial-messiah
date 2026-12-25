@@ -21,7 +21,9 @@ func _build() -> void:
 		var parts := Mats.model(n); known[n] = true
 		for p in parts:
 			var geo := []; for i in p.mesh.get_surface_count():
-				var a: Array = p.mesh.surface_get_arrays(i); var m: ShaderMaterial = p.mesh.surface_get_material(i); var gl = m.get_shader_parameter("glow"); var e: Color = (gl * float(m.get_shader_parameter("glow_power"))) if gl is Color else Color.BLACK
+				var a: Array = p.mesh.surface_get_arrays(i); var m: ShaderMaterial = p.mesh.surface_get_material(i)
+				if Mats.kind(m) == "gleam": continue   # light round an eye, nothing solid
+				var gl = m.get_shader_parameter("glow"); var e: Color = (gl * float(m.get_shader_parameter("glow_power"))) if gl is Color else Color.BLACK
 				geo.append([a[Mesh.ARRAY_VERTEX].to_byte_array(), a[Mesh.ARRAY_NORMAL].to_byte_array(), a[Mesh.ARRAY_INDEX].to_byte_array(), (m.get_shader_parameter("tint") as Color).srgb_to_linear() * 1.25, m.get_shader_parameter("rough"), e, m.get_shader_parameter("metallic"), 0])
 			fx.add_mesh(n + "/" + p.name, geo)
 func _person() -> Array:

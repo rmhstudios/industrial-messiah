@@ -233,7 +233,7 @@ void vertex() {
 #endif
 }
 
-#if !defined(WRAITH) && !defined(FIRE)
+#if !defined(WRAITH) && !defined(FIRE) && !defined(GLEAM)
 void fragment() {
 #ifdef CUT
 	if (all(greaterThan(op, cut_lo)) && all(lessThan(op, cut_hi))) { discard; }

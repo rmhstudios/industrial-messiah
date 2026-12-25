@@ -21,21 +21,32 @@ const SLOTS := {
 	peach = ["cloth", Color("ffd2b0"), 1.2, 0.3, 0.3, 0.0, 0.8, 0.0, 0.0], lilac = ["cloth", Color("d6c6ff"), 1.2, 0.3, 0.3, 0.0, 0.8, 0.0, 0.0],
 	hollow = ["cloth", Color.BLACK, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0], gild = ["metal", Color("ffca58"), 0.5, 0.5, 0.5, 1.0, 0.30, 0.0, 0.0], feather = ["cloth", Color("e6e1d6"), 1.2, 0.4, 0.4, 0.0, 0.8, 0.0, 0.0], featherdark = ["cloth", Color("17161a"), 1.2, 0.5, 0.5, 0.0, 0.7, 0.0, 0.0], scale = ["hide", Color("86dcc0"), 0.3, 1.2, 2.0, 0.35, 0.36, 0.0, 0.0],
 	blood = ["hide", Color("ff8aa2"), 0.3, 0.9, 1.4, 0.0, 0.35, 0.0, 0.0], eye = ["metal", Color("1a1206"), 0.5, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0], stained = ["metal", Color("2a0405"), 0.5, 0.0, 0.0, 0.0, 0.3, 0.0, 0.0],
+	strut = ["metal", Color("7d6aa8"), 0.5, 0.7, 0.6, 0.6, 0.42, 0.14, 0.0], pit = ["metal", Color("3d2c5a"), 0.5, 0.5, 0.5, 0.0, 0.95, 0.10, 0.0], stone = ["concrete", Color("fbe0c0"), 0.13, 1.35, 1.6, 0.0, 0.9, 0.6, 0.0],   # stone: concrete whose joints are modelled
+	paint = ["metal", Color("fff0d2"), 0.22, 1.3, 1.6, 0.05, 0.86, 0.62, 0.0], paint2 = ["metal", Color("b9a6e4"), 0.22, 1.3, 1.6, 0.1, 0.82, 0.62, 0.0], oxide = ["metal", Color("f4887a"), 0.22, 1.1, 1.6, 0.05, 0.82, 0.32, 0.0],
+	armour_a = ["metal", Color("ffeccb"), 0.30, 1.3, 1.6, 0.05, 0.84, 0.62, 1.55], armour_b = ["metal", Color("a996da"), 0.30, 1.3, 1.6, 0.1, 0.80, 0.62, 1.55], armour_c = ["metal", Color("f08274"), 0.30, 1.1, 1.6, 0.05, 0.80, 0.36, 1.55],   # riveted sheets a person can judge the size by
+	enamel = ["metal", Color("fffaf0"), 0.5, 0.0, 0.10, 0.0, 0.45, 0.0, 0.0], pane = ["metal", Color("9be4ee"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], tube = ["metal", Color("9be4ee"), 0.5, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0], paper = ["metal", Color("fff3d8"), 0.5, 0.0, 0.0, 0.0, 0.9, 0.0, 0.0],   # shaders of their own
 	glow = ["metal", Color("1a0d06"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0], glowblue = ["metal", Color("060d1a"), 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0],
 }
 ## How edges look where they are rubbed: bare metal, pale concrete, faded cloth.
 const WEAR := {
 	hull = [["wear", 0.36], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.85], ["wear_rough", 0.34]], concrete = [["wear", 0.23], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.0], ["wear_rough", 0.95]],
 	cloth = [["wear", 0.16], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.0], ["wear_rough", 0.95]], leather = [["wear", 0.27], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.0], ["wear_rough", 0.5]],
+	strut = [["wear", 0.05], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.85], ["wear_rough", 0.36]], rust = [["wear", 0.25], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.15], ["wear_rough", 0.72]],
+	armour_a = [["wear", 0.25], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.4], ["wear_rough", 0.6], ["grime", 0.2], ["flake", 0.3]], armour_c = [["wear", 0.25], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.4], ["wear_rough", 0.6], ["grime", 0.2], ["flake", 0.3]],
+	paint = [["wear", 0.22], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.4], ["wear_rough", 0.6], ["grime", 0.25]], oxide = [["wear", 0.22], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.4], ["wear_rough", 0.6], ["grime", 0.2]],
 	inner = [["wear", 0.00]], blade = [["wear", 0.05], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.85], ["wear_rough", 0.36]], armour = [["wear", 0.25], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.85], ["wear_rough", 0.36]], copper = [["wear", 0.36], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.95], ["wear_rough", 0.28]], white = [["wear", 0.38], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.2], ["wear_rough", 0.6]],
 	horn = [["wear", 0.20], ["wear_tint", Color("ffc4dc")], ["wear_metal", 0.0], ["wear_rough", 0.7]], worm = [["wear", 0.09], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.0], ["wear_rough", 0.8]], rock = [["wear", 0.20], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.0], ["wear_rough", 0.95]],
 	skin = [["wear", 0.00]], glow = [["wear", 0.00]], glowblue = [["wear", 0.00]], glass = [["wear", 0.04], ["wear_tint", Color("fffaf0")], ["wear_metal", 0.0], ["wear_rough", 0.3]],
 }
 ## Things that grow: tint, second tint, light that shines through, sway, roughness
 const LEAF := {sun = [Color("ffc93c"), Color("ffe680"), 0.5, 0.6, 1.0, 0, 0.0], seed = [Color("a8684a"), Color("8a5144"), 0.1, 0.6, 1.0, 0, 0.0], leaf = [Color("2f8f56"), Color("7cc860"), 0.35, 1.0, 1.0, 1, 0.0], leafcrown = [Color("4fb98a"), Color("9fe0a0"), 0.35, 1.0, 0.97, 2, 3.4], blossom = [Color("ff7fa8"), Color("ffc0d2"), 0.4, 1.0, 0.97, 2, 3.0], leafdark = [Color("2f9a8c"), Color("66c4ac"), 0.25, 0.5, 0.97, 2, 5.0], leafgold = [Color("ffc64c"), Color("ffeb9c"), 0.5, 0.35, 0.97, 2, 50.0],
-	petal = [Color("ff5c8a"), Color("ffd0dc"), 0.5, 1.0, 1.0, 3, 0.0], petalwhite = [Color("ffffff"), Color("fff0f6"), 0.5, 1.0, 1.0, 0, 0.0], fruit = [Color("ff7f7a"), Color("ff9a86"), 0.3, 0.3, 0.97, 0, 0.0], feather = [Color("ffffff"), Color("fff1f4"), 0.35, 0.0, 0.8, 0, 0.0], featherdark = [Color("c3b2f6"), Color("e4d8ff"), 0.3, 0.0, 0.8, 0, 0.0]}
-const SAME := {hollow = "skin", iris = "skin", pupil = "skin", sclera = "skin", lip = "skin", hairlight = "leather", wool = "cloth", stubble = "skin", halo = "glow", hair = "leather", sash = "cloth", bark = "worm", barkwhite = "worm", marble = "concrete", gild = "glass", feather = "skin", peach = "skin", lilac = "skin", featherdark = "skin", scale = "glass", blood = "skin", eye = "skin", stained = "skin", armour2 = "armour", husk = "concrete", rust = "copper", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", water = "skin", spice = "skin"}
-const ANIM := {"belt1/body": 6, "belt2/body": 6, "belt3/body": 6, "sorter/body": 6, "tunnel/body": 6, "corner_l/body": 7, "corner_r/body": 8, "derrick/drill": 1, "miner/drill": 1, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "thumper/ram": 3, "hub/dish": 5, "repair/arm": 5, "turret/head": 5, "harpoon/head": 5}
+	petal = [Color("ff5c8a"), Color("ffd0dc"), 0.5, 1.0, 1.0, 3, 0.0], petalwhite = [Color("ffffff"), Color("fff0f6"), 0.5, 1.0, 1.0, 0, 0.0], fruit = [Color("ff7f7a"), Color("ff9a86"), 0.3, 0.3, 0.97, 0, 0.0], feather = [Color("ffffff"), Color("fff1f4"), 0.35, 0.0, 0.8, 0, 0.0], featherdark = [Color("c3b2f6"), Color("e4d8ff"), 0.3, 0.0, 0.8, 0, 0.0],
+	bloom = [Color("ff6f9a"), Color("ffe3ec"), 0.5, 0.6, 1.0, 3, 0.0], bark = [Color("8a5f6e"), Color("c79aa0"), 0.0, 0.0, 0.8, 4, 0.0]}
+const SAME := {paint2 = "paint", armour_b = "armour_a", pit = "skin", stone = "concrete", hollow = "skin", iris = "skin", pupil = "skin", sclera = "skin", lip = "skin", hairlight = "leather", wool = "cloth", stubble = "skin", halo = "glow", hair = "leather", sash = "cloth", barkwhite = "worm", marble = "concrete", gild = "glass", feather = "skin", peach = "skin", lilac = "skin", featherdark = "skin", scale = "glass", blood = "skin", eye = "skin", stained = "skin", armour2 = "armour", husk = "concrete", cloth2 = "cloth", quilt = "cloth", house = "cloth", sail = "cloth", concrete2 = "concrete", brick = "concrete", rubber = "leather", belt = "leather", duck = "skin", tooth = "skin", wormin = "skin", water = "skin", spice = "skin"}
+## what each part does, see clockwork() in surf.gdshaderinc. 9: the body has small moving parts of its own, made with M.rig in models.py
+const ANIM := {"belt1/body": 6, "belt2/body": 6, "belt3/body": 6, "sorter/body": 6, "tunnel/body": 6, "corner_l/body": 7, "corner_r/body": 8, "derrick/drill": 12, "miner/drill": 11, "sandpump/fan": 1, "turbine/rotor": 2, "assembler/arm": 4, "thumper/ram": 3, "hub/dish": 5, "repair/arm": 16, "turret/head": 13, "harpoon/head": 18, "solar/panel": 14, "seller/pod": 15, "catapult/arm": 17, "door/leaf": 19, "harvester/tread": 10,
+	"smelter/body": 9, "refinery/body": 9, "generator/body": 9, "reactor/body": 9, "windtrap/body": 9, "splitter/body": 9,
+	"garage/gate": 20, "study/orrery": 21, "study/sand": 22, "workshop/ram": 23, "workshop/stone": 24, "airfield/sock": 25}
 static var _tex := {}; static var _mat := {}; static var _model := {}
 static var cloaks := 0   ## settlers: 0 bare robes, 1 cloaks for all, 2 for every second one
 static var joints: ImageTexture; static var capes: ImageTexture
@@ -56,13 +67,13 @@ static func _fit(t: Texture2D) -> Texture2D:
 	if Settings.v.tex == 0 and i.has_mipmaps(): i = Image.create_from_data(i.get_width() / 2, i.get_height() / 2, i.get_mipmap_count() > 1, i.get_format(), i.get_data().slice(i.get_mipmap_offset(1)))
 	if soft and i.is_compressed(): i.decompress()
 	return ImageTexture.create_from_image(i)
-static func slot(n: String, anim := 0, figure := false) -> ShaderMaterial:
-	var key := "%s/%d/%s" % [n, anim, figure]
+static func slot(n: String, anim := 0, figure := false, flies := false) -> ShaderMaterial:
+	var key := "%s/%d/%s/%s" % [n, anim, figure, flies]
 	if _mat.has(key): return _mat[key]
 	if LEAF.has(n):
 		var L: Array = LEAF[n]; var lm := ShaderMaterial.new(); lm.shader = load("res://shaders/leaf.gdshader"); for p in [["tint", L[0]], ["tint2", L[1]], ["through", L[2]], ["sway", L[3]], ["rough", L[4]], ["form", L[5]], ["heart", L[6]], ["metallic", 0.0], ["glow_power", 0.0], ["glow", Color.BLACK], ["noise_t", tex("noise")]]: lm.set_shader_parameter(p[0], p[1])
 		_mat[key] = lm; return lm
-	var s: Array = SLOTS.get(n, SLOTS.hull); var m := ShaderMaterial.new(); m.shader = load("res://shaders/figure.gdshader" if figure else ("res://shaders/film.gdshader" if n == "film" else "res://shaders/surf.gdshader"))
+	var s: Array = SLOTS.get(n, SLOTS.hull); var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % ("figure" if figure else (n if n in ["film", "pane", "tube", "paper"] else "surf")))
 	for p in [["det", tex(s[0])], ["det_n", tex(s[0] + "_n")], ["tint", s[1]], ["uv_scale", s[2]], ["detail", s[3] * 0.35], ["bump", s[4] * 0.35], ["metallic", s[5] * 0.35], ["rough", lerpf(s[6], 0.7, 0.4)], ["dust", s[7] * 0.2], ["seams", s[8]], ["anim", anim]]: m.set_shader_parameter(p[0], p[1])
 	for p in WEAR[SAME.get(n, n if WEAR.has(n) else "hull")]: m.set_shader_parameter(p[0], p[1])
 	if n == "glow": m.set_shader_parameter("glow", Color(1.0, 0.44, 0.13)); m.set_shader_parameter("glow_power", 2.6)
@@ -72,9 +83,10 @@ static func slot(n: String, anim := 0, figure := false) -> ShaderMaterial:
 	elif n == "eye": m.set_shader_parameter("tint", Color("ffab14")); m.set_shader_parameter("rough", 0.9); m.set_shader_parameter("glow", Color(1.0, 0.50, 0.03)); m.set_shader_parameter("glow_power", 0.30)
 	elif n == "stained": m.set_shader_parameter("glow", Color(1.0, 0.05, 0.03)); m.set_shader_parameter("glow_power", 2.2)
 	elif n == "glowblue": m.set_shader_parameter("glow", Color(0.22, 0.55, 1.0)); m.set_shader_parameter("glow_power", 2.4)
-	m.set_shader_parameter("noise_t", tex("noise")); m.set_shader_parameter("joint", 1 if n == "concrete" else (2 if n.begins_with("hull") else 0)); m.set_shader_parameter("macro", 0.0 if n.begins_with("glow") or n in ["glass", "belt", "water"] else (1.5 if n.begins_with("concrete") else 1.0))
+	m.set_shader_parameter("noise_t", tex("noise")); m.set_shader_parameter("joint", 1 if n == "concrete" else (2 if n.begins_with("hull") or n.begins_with("armour_") else 0)); m.set_shader_parameter("macro", 0.0 if n.begins_with("glow") or n in ["glass", "belt", "water"] else (1.5 if n.begins_with("concrete") else 1.0))
 	if n == "belt": m.set_shader_parameter("chevrons", true)
-	if n in ["horn", "worm", "wormin", "tooth", "sail", "blade", "inner", "bark", "barkwhite", "gild", "feather", "featherdark", "scale", "blood"]: m.set_shader_parameter("settle", 0.0)
+	if flies or n in ["horn", "worm", "wormin", "tooth", "sail", "blade", "inner", "bark", "barkwhite", "gild", "feather", "featherdark", "scale", "blood"]: m.set_shader_parameter("settle", 0.0)
+	if n in ["paint", "paint2", "oxide", "armour_a", "armour_b", "armour_c"]: m.set_shader_parameter("settle", 0.6)
 	if n == "sail": m.set_shader_parameter("through", 0.55)
 	if figure:
 		m.set_shader_parameter("joints", joints); m.set_shader_parameter("capes", capes); m.set_shader_parameter("house_slot", n == "house"); m.set_shader_parameter("uv_scale", s[2] * 2.0)
@@ -92,7 +104,7 @@ static func model(n: String, figure := false) -> Array:
 		while q is Node3D and q != root: x = q.transform * x; q = q.get_parent()
 		var a: int = ANIM.get(n + "/" + mi.name, 0)
 		for i in mi.mesh.get_surface_count():
-			var om := mi.mesh.surface_get_material(i); mi.mesh.surface_set_material(i, slot(om.resource_name if om else "hull", a, figure))
+			var om := mi.mesh.surface_get_material(i); mi.mesh.surface_set_material(i, slot(om.resource_name if om else "hull", a, figure, n in Lifter.KIT))
 		r.append({name = String(mi.name), mesh = mi.mesh, xf = x})
 	root.free(); _model[n] = r; return r
 
@@ -101,6 +113,8 @@ static func node(n: String) -> Node3D:
 	var r := Node3D.new(); r.name = n
 	for p in model(n): var m := MeshInstance3D.new(); m.name = p.name; m.mesh = p.mesh; m.transform = p.xf; r.add_child(m)
 	if n == "thopter": Flyer.dress(r)
+	if n == "harvester": EntView.treads(r)
+	if n in Lifter.KIT: Lifter.dress(r)
 	return r
 static func multi(mesh: Mesh, cap: int, custom := true, colors := false) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = custom; mm.use_colors = colors; mm.mesh = mesh; mm.instance_count = cap; mm.visible_instance_count = 0

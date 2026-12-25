@@ -8,7 +8,7 @@ struct Cfg { float4x4 cam, prev_view; float4 proj, size, sun, sun_col, zenith, h
 struct Mat { packed_float3 albedo; float rough; packed_float3 glow; float shine; uint vs, is, kind, pad; };
 struct Placed { packed_float3 at[4]; uint options, mask, table, mesh, user; };   // MTLAccelerationStructureUserIDInstanceDescriptor
 struct Hit { float3 n; float t; uint m; };
-constant uint OBJ = 1, TER = 2;
+constant uint OBJ = 1, TER = 2, PPL = 4;
 struct Found { float t; uint thing, part, face; float2 b; };   // thing: which instance
 
 #ifdef SOFT
@@ -67,7 +67,7 @@ struct Tracer {
 	bool blocked(uint mask, float3 o, float3 d, float mn, float mx) { Found r; return find(scene, placed, index, mats, mask, o, d, mn, mx, true, r); }
 	Hit near(float3 o, float3 ot, float3 d, float mx) { Hit b = go(OBJ, o, d, 0.01f, mx); Hit p = go(TER, ot, d, 0.03f, b.t >= 0.0f ? b.t : mx); return p.t < 0.0f ? b : p; }
 	float3 to_sun() { return normalize(C.sun.xyz + sph() * C.sun.w); }
-	float visible(float3 o, float3 n, float bias) { float3 d = to_sun(); return dot(d, n) <= 0.0f || blocked(OBJ, o + n * bias, d, 0.01f, 400.0f) || blocked(TER, o + n * 0.35f, d, 2.0f, 1600.0f) ? 0.0f : 1.0f; }
+	float visible(float3 o, float3 n, float bias) { float3 d = to_sun(); return dot(d, n) <= 0.0f || blocked(OBJ, o + n * bias, d, 0.01f, 400.0f) || blocked(PPL, o + n * bias, d, 0.7f, 60.0f) || blocked(TER, o + n * 0.35f, d, 2.0f, 1600.0f) ? 0.0f : 1.0f; }
 	float lit(float3 h, float3 n) { float3 d = to_sun(); return dot(d, n) <= 0.0f || blocked(OBJ | TER, h + n * 0.05f, d, 0.02f, 500.0f) ? 0.0f : 1.0f; }
 	float3 shade(Hit p, float3 o, float3 d) {
 		device const Mat &k = mats[p.m]; float3 n = dot(p.n, d) > 0.0f ? -p.n : p.n; float nl = max(dot(n, C.sun.xyz), 0.0f);

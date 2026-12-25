@@ -29,9 +29,11 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Right mouse | guard. Late guards parry | E | use, enter, leave |
 | Alt | roll | F | autopilot, in a harvester |
 | 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
-| H | plant a drumstake | | |
+| H | plant a drumstake | L | call the airlifter for a giant harvester |
 
 **You start with nothing but a shack in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and silos for stores, a mast to trade, a bunk to wake in. Rubble can be mended for half the price.
+
+**Work happens at stations.** You can read the research list anywhere, but learning needs a research station. Harvesters come out of a garage, ornithopters and giants land at an airfield, and at a workshop everyone makes their own blade, shield, water bag and worm hooks.
 
 **Shields stop fast blades.** Hold the attack for a slow one.
 
@@ -52,11 +54,11 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | LB (L1) | build menu | build menu | build menu | build menu |
 | RB (R1) | sandwalk. With the left stick pressed: kneel | sandwalk | | |
 | D-pad up, down | camera closer, farther. Closest is first person | same | same | same |
-| D-pad left, right | dismantle, shield | dismantle, shield | shield | shield |
+| D-pad left, right | dismantle, shield | dismantle, shield | airlifter (giants), shield | shield |
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. On a worm, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture.
+While dismantling, RT or A takes a building away and B ends it. On a worm, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the airlifter.
 
 | In windows | |
 |---|---|
@@ -81,7 +83,7 @@ For an always-on world:
 ./IndustrialMessiah.x86_64 --headless -- --server x --port 24545 --crew 1 --name "Our Erg"
 ```
 
-Started again with the same name, it goes on with the same world. `--fresh` starts a new one.
+Started again with the same name, it goes on with the same world. `--fresh` starts a new one. While nobody is on it, the world waits. Setting one up: [docs/SERVER.md](docs/SERVER.md).
 
 Every expedition keeps earlier copies of itself: *Load*, *Earlier*.
 

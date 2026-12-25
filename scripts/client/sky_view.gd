@@ -18,7 +18,7 @@ func _ready() -> void:
 	add_child(sun); Settings.changed.connect(_opts); _opts(); update()
 
 func _opts() -> void:
-	var v: Dictionary = Settings.v; var rt: int = v.rt if RT.supported() else 0; sun.shadow_enabled = v.shadow > 0 and rt == 0; sun.directional_shadow_max_distance = v.shadow_dist; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if v.shadow >= 3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	var v: Dictionary = Settings.v; var rt: int = v.rt if RT.supported() else 0; sun.shadow_enabled = v.shadow > 0 and rt == 0; sun.directional_shadow_max_distance = v.shadow_dist; sun.light_angular_distance = 0.0 if v.shadow == 1 else 0.55; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if v.shadow >= 3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	env.ssao_enabled = v.ao and rt < 2; env.ssil_enabled = v.gi == 1 and rt < 2; env.sdfgi_enabled = v.gi == 2 and rt < 2; env.ssr_enabled = v.ssr and rt < 3; env.glow_enabled = v.glow; env.volumetric_fog_enabled = v.fog; _last = -1.0
 
 func sun_dir() -> Vector3:

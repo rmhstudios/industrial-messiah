@@ -13,8 +13,12 @@ tests/balance.sh               # campaign length for solo and groups of 2, 4 and
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
 tests/tow.sh [seed ...]        # out to the lost harvester and home with it on the cable, on several worlds
 tests/pad.sh                   # the same with a made-up controller, from the main menu through every window
+tests/title.sh                 # the live world behind the title: it stays alive, is never saved and is gone once a game starts
+tests/leviathan.sh             # both giants: a whole round through the real client, then host and client must see it in the same place
 tests/raid.sh                  # one plain fighter against raids at three ranks. They must win
 tests/play.sh [seed]           # a bot follows the guide from an empty base to calling a worm. Run after touching progression
+tests/server.sh                # a server rests while nobody is on it and goes on where it stopped
+tests/password.sh              # who does not know the password stays out, and it never crosses the network
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world
 tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
 tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them

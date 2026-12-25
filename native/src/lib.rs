@@ -7,6 +7,7 @@ mod cloth;
 mod discord;
 mod factory;
 mod figures;
+mod garden;
 mod mac_rays;
 mod noise;
 mod ride;

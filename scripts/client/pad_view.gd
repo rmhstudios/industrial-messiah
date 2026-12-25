@@ -4,15 +4,15 @@ extends CanvasLayer
 ## note a mouse would get by pointing, and letters to type with. Nothing of it shows while keyboard and mouse are in use.
 
 const LOW := ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm.:-"]; const HIGH := ["!?,;()/+&@", "QWERTYUIOP", "ASDFGHJKL\"", "ZXCVBNM.:_"]
-var block := Control.new(); var pen := Control.new(); var bar := UI.Glass.new(12, 10, 0.72); var keys := UI.Keys.make("", 14); var tip := UI.Glass.new(10, 10, 0.86); var tip_l := UI.label("", 13)
-var board := UI.Glass.new(18, 16, 0.86); var line := UI.label("", 17); var edit: LineEdit; var _done: Callable; var _no: Callable; var _was := ""; var _up := false; var _btns: Array = []
-var _r := Rect2(); var _beat := 0.0; var _box := UI.box(Color(UI.BONE, 0.07), 13, UI.BONE)
+var block := Control.new(); var pen := Control.new(); var bar := UI.tag(); var keys := UI.Keys.make("", 14); var tip := UI.tag(); var tip_l := UI.label("", 14)
+var board := UI.Plate.new(Vector4(24, 20, 24, 22), {cut = Vector4(18, 18, 18, 18)}); var line := UI.label("", 18, UI.AMBER, "body", 500); var edit: LineEdit; var _done: Callable; var _no: Callable; var _was := ""; var _up := false; var _btns: Array = []
+var _r := Rect2(); var _beat := 0.0
 
 func _ready() -> void:
-	layer = 20; process_mode = Node.PROCESS_MODE_ALWAYS; _box.set_border_width_all(2)
+	layer = 20; process_mode = Node.PROCESS_MODE_ALWAYS;
 	block.set_anchors_preset(Control.PRESET_FULL_RECT); block.visible = false; add_child(block)   # the hidden mouse pointer must not light up buttons
 	pen.set_anchors_preset(Control.PRESET_FULL_RECT); pen.mouse_filter = Control.MOUSE_FILTER_IGNORE; pen.draw.connect(_ring)
-	var c := UI.v(8); board.add_child(c); var top := UI.h(8); c.add_child(top); line.custom_minimum_size = Vector2(556, 30); line.clip_text = true; line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; top.add_child(line)
+	var c := UI.v(8); board.add_child(c); var top := UI.h(8); c.add_child(top); line.custom_minimum_size = Vector2(528, 30); line.clip_text = true; line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; var lw := UI.lit(Vector2(12, 6)); lw.add_child(line); top.add_child(lw)
 	for i in 4: var r := UI.h(8); c.add_child(r); for k in 10: var b := UI.button(LOW[i][k], _type.bind(i, k), false, 16); b.custom_minimum_size = Vector2(48, 40); r.add_child(b); _btns.append(b)
 	var r := UI.h(8); c.add_child(r); for q in [["Shift", _shift, 104], ["Space", _put.bind(" "), 216], ["Delete", _del, 104], ["Done", shut.bind(true), 104]]: var b := UI.button(q[0], q[1], q[0] == "Done", 14); b.custom_minimum_size = Vector2(q[2], 40); r.add_child(b)
 	board.set_meta("slot", "board"); board.set_meta("first", _btns[10]); board.visible = false; tip.add_child(tip_l); bar.add_child(keys)
@@ -39,7 +39,8 @@ func _process(dt: float) -> void:
 	if tip.visible: tip.position = Vector2(clampf(q.get_center().x - tip.size.x * 0.5, 8.0, S.x - tip.size.x - 8.0), bar.position.y - tip.size.y - 6.0 if bar.position.y < w.position.y else (q.position.y - tip.size.y - 12.0 if q.position.y > tip.size.y + 20.0 else q.end.y + 12.0))
 func _ring() -> void:
 	var r := _r.grow(4.0 - _beat * 4.0); var sc := Pad._box(Pad.at) if is_instance_valid(Pad.at) else null; if sc: r = r.intersection(sc.get_global_rect().grow(5.0)); if r.size.y < 4.0 or r.size.x < 4.0: return
-	pen.draw_style_box(_box, r)
+	var c := 9.0; var p := r.position; var e := r.end   # corner irons in lamp light, with a dark edge for bright cards
+	for q in [[4.6, UI.INK], [2.2, UI.AMBER]]: pen.draw_polyline(PackedVector2Array([p + Vector2(c, 0), Vector2(e.x - c, p.y), Vector2(e.x, p.y + c), Vector2(e.x, e.y - c), e - Vector2(c, 0), Vector2(p.x + c, e.y), Vector2(p.x, e.y - c), p + Vector2(0, c), p + Vector2(c, 0)]), q[1], q[0], true)
 func _says(r: Control) -> String:
 	if board.visible: return "{a} type     {x} delete     {y} space     {lb} shift     {start} done     {b} cancel"
 	var t := "{ls} move     {rs} zoom     " if r.has_meta("pan") else ""; if Pad.at is Slider or Pad.at is OptionButton: t += "{sides} change     "

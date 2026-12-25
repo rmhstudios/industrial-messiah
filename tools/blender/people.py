@@ -47,6 +47,19 @@ def skin(bm):
                 off = FORE + ARM if fore[i] else REST; w = W[i].copy(); w[off] = 0
                 if w.sum() < .2: w = W[kd.find(bm.verts[i].co)[1]].copy()
                 W[i] = w / w.sum()
+    legs = [6, 7, 14, 10, 11, 15]; low = [v.co.z < .80 and W[v.index, legs].sum() > .5 for v in bm.verts]; seen = set()   # knees nearly touch: a piece belongs to the leg most of it is on, or a strap spans both
+    for a in range(len(W)):
+        if not low[a] or a in seen: continue
+        seen.add(a); todo = [a]; piece = []
+        while todo:
+            i = todo.pop(); piece.append(i)
+            for e in bm.verts[i].link_edges:
+                j = e.other_vert(bm.verts[i]).index
+                if low[j] and j not in seen: seen.add(j); todo.append(j)
+        l, r = W[np.ix_(piece, legs[:3])].sum(), W[np.ix_(piece, legs[3:])].sum()
+        if min(l, r) < .35*max(l, r):
+            good, bad = (legs[:3], legs[3:]) if l > r else (legs[3:], legs[:3])
+            for i in piece: W[i, good] += W[i, bad]; W[i, bad] = 0
     return W
 _arm = [i for i in used if BW[i][FORE + ARM].sum() > .6]; ARMS = KDTree(len(_arm)); [ARMS.insert(BV[i], i) for i in _arm]; ARMS.balance()
 HEAD = Vector((0, .02, 1.665)); _sk = {}
@@ -439,6 +452,7 @@ def sifter(P):
     g = lambda *q: GRIP + Vector(q); P.tube('leather', [g(0,-.52+k*.055,.004*sin(k)) for k in range(17)], .014, 10, 'w2'); [P.lathe('steel', [(.017,0),(.019,.003),(.019,.016),(.017,.019)], g(0,y,0), (-90,0,0), 14, 'w2') for y in (-.50,-.12,.12,.33)]
     P.lathe('hull', [(.03,-.040),(.12,-.038),(.176,-.020),(.198,.018),(.206,.020),(.206,.028),(.194,.026),(.170,-.010),(.116,-.028),(.03,-.030)], g(0,.545,0), (0,0,0), 36, 'w2'); P.tube('copper', [g(.206*cos(a/40*tau), .545+.206*sin(a/40*tau), .026) for a in range(41)], .0065, 8, 'w2')
     [P.box('steel', g(.10*cos(a), .545+.10*sin(a), -.0405), (.150,.010,.006), (0,0,math.degrees(a)), 'w2', .002) for a in (0,pi/3,2*pi/3,pi,4*pi/3,5*pi/3)]
+    P.lathe('spice', [(.182,-.002),(.160,.004),(.120,.009),(.080,.018),(.045,.026),(.018,.030),(.002,.031)], g(.012,.538,0), (0,0,0), 40, 'w2')   # what it just scooped: an empty pan is a black disc in your face
 def wand(P):
     """Survey set for building: a hand lamp that draws the plan on the ground, and a slate for the other hand."""
     g = lambda *q: GRIP + Vector(q); P.tube('leather', [g(0,-.070+k*.013,0) for k in range(11)], .0175, 14, 'b3', flat=.85); P.lathe('copper', [(.012,0),(.021,.004),(.021,.014),(.012,.018)], g(0,-.086,0), (-90,0,0), 18, 'b3')

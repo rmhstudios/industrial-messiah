@@ -31,7 +31,7 @@ const DEFS := {
 	terrain = ["Terrain detail", "World", "range", 1.0, [0.3, 2.5, 0.01], [0.4, 0.7, 1.0, 1.3, 2.0], ""],
 	lod = ["Model detail", "World", "range", 1.0, [0.2, 3.0, 0.01], [0.3, 0.6, 1.0, 1.3, 2.0], ""],
 	tex = ["Texture detail", "World", "opt", 1, ["Half", "Full"], [0, 1, 1, 1, 1], "Full uses 55 MB more graphics memory. Changes with the next start."],
-	sand = ["Reactive sand", "World", "opt", 2, ["Off", "Low", "High"], [0, 1, 2, 2, 2], "Footprints, tracks and worm wakes."],
+	sand = ["Living ground", "World", "opt", 2, ["Off", "Low", "High"], [0, 1, 2, 2, 2], "Footprints, tracks and serpent wakes."],
 	scatter = ["Stones and scrub", "World", "range", 1.0, [0.0, 1.0, 0.01], [0.0, 0.5, 0.8, 1.0, 1.0], ""],
 	particles = ["Dust density", "World", "range", 1.0, [0.0, 2.0, 0.01], [0.2, 0.5, 0.8, 1.0, 1.5], ""],
 	soft = ["Soft particles", "World", "bool", true, [], [false, false, true, true, true], "Dust fades where it touches the ground."],
@@ -42,6 +42,7 @@ const DEFS := {
 	fov = ["Field of view", "Game", "range", 70, [55, 110, 1], [], ""],
 	guide = ["Guide", "Game", "bool", true, [], [], "Next step, its marker, and a short word when a new gauge appears."],
 	eyes = ["First person on foot", "Game", "bool", true, [], [], ""],
+	cab = ["First person in vehicles", "Game", "bool", true, [], [], ""],
 	sens = ["Mouse sensitivity", "Controls", "range", 1.0, [0.1, 4.0, 0.01], [], ""],
 	invert = ["Invert look", "Controls", "bool", false, [], [], ""],
 	pad_sens = ["Stick sensitivity", "Controls", "range", 1.0, [0.2, 3.0, 0.01], [], ""],
@@ -115,7 +116,7 @@ func apply() -> void:
 	vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_4X][v.aa - 4] if v.aa > 3 and not (v.rt > 0 and RT.supported()) else Viewport.MSAA_DISABLED
 	vp.mesh_lod_threshold = 1.5 / maxf(0.1, v.lod)
 	RenderingServer.directional_shadow_atlas_set_size([256, 1024, 2048, 4096, 8192][v.shadow], v.shadow < 4)
-	RenderingServer.directional_soft_shadow_filter_set_quality([0, 1, 2, 3, 4][v.shadow])
+	RenderingServer.directional_soft_shadow_filter_set_quality([0, 0, 2, 3, 4][v.shadow])   # low: a hard edge. A soft one from few samples is a pattern of dots
 	RenderingServer.environment_set_ssao_quality([0, 1, 2, 2, 3][clampi(preset if preset >= 0 else 3, 0, 4)], true, 0.5, 2, 50, 300)
 	if not temp:
 		DisplayServer.window_set_vsync_mode(v.vsync)

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bwbhrgb2yanxm"
-path="res://.godot/imported/carryall.glb-18e924cca76b22b8defaac28f65abfed.scn"
+uid="uid://cvi15jnlhbl81"
+path="res://.godot/imported/olivefar.glb-62adf29fcc31cbcfe6940a5e9f47e6ef.scn"
 
 [deps]
 
-source_file="res://assets/models/carryall.glb"
-dest_files=["res://.godot/imported/carryall.glb-18e924cca76b22b8defaac28f65abfed.scn"]
+source_file="res://assets/models/olivefar.glb"
+dest_files=["res://.godot/imported/olivefar.glb-62adf29fcc31cbcfe6940a5e9f47e6ef.scn"]
 
 [params]
 

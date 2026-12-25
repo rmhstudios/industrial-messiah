@@ -7,7 +7,7 @@ from kit import Model
 from detail import Loft, plate, plates, hull as skin
 from models import armour, _norm, HIDE, ROCKY, foil
 from mathutils import Vector, Matrix, noise, Quaternion
-kit.COL.update(leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), stained=(.7,.05,.05))
+kit.COL.update(bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), stained=(.7,.05,.05))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
 def put(M, m, bm, smooth=True): M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=smooth)
@@ -140,6 +140,27 @@ def tuftfar(M):
     for i in range(13):
         a = rng.random()*tau; r = .46*math.sqrt(rng.random()); b = rng.random()*tau; p = Vector((cos(a)*r, sin(a)*r, -.05)); x = Vector((-sin(b), cos(b), 0))*.045; bm.faces.new([bm.verts.new(q) for q in (p-x, p+x, p+Vector((cos(b)*.25, sin(b)*.25, .42+.30*rng.random())))])
     put(M, 'leaf', bm)
+def lump(M, m, L, seed, sub=2, wild=.16):
+    """Crowns seen from far away: a few soft balls melted into one shape. L: [(middle, half sizes)]."""
+    for k, (c, r) in enumerate(L):
+        bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1.0)
+        for v in bm.verts: d = v.co.copy(); f = 1+wild*noise.noise(d*1.9+Vector((seed*3.1+k, 0, 0)))*1.6; v.co = Vector((c[0]+d.x*r[0]*f, c[1]+d.y*r[1]*f, c[2]+d.z*r[2]*f))
+        put(M, m, bm)
+def trunk(M, h, r, lean=(0,0)): limb(M, 'bark', [Vector((0,0,-.5)), Vector((lean[0]*.4,lean[1]*.4,h*.5)), Vector((lean[0],lean[1],h))], r, r*.55, seg=6)
+@model
+def olivefar(M): trunk(M, 2.9, .34, (.3,.1)); lump(M, 'leafcrown', [((-1.5,.3,4.4),(2.7,2.5,1.7)),((1.6,-.6,4.9),(2.8,2.6,1.7)),((.1,.9,5.7),(2.3,2.2,1.4))], 3)
+@model
+def cypressfar(M): trunk(M, 1.6, .22); lump(M, 'leafdark', [((0,0,6.9),(1.05,1.05,6.4))], 5, 2, .12)
+@model
+def pomegranatefar(M): trunk(M, 2.5, .30, (-.2,.2)); lump(M, 'blossom', [((-1.4,-.5,3.7),(2.5,2.4,1.6)),((1.5,.5,4.0),(2.6,2.4,1.6)),((0,0,4.8),(2.0,2.0,1.2))], 8)
+@model
+def bloomfar(M):
+    """A flower from far away: five petals on a stalk nobody sees."""
+    bm = bmesh.new(); c = bm.verts.new((0,0,.60)); q = [bm.verts.new((.15*cos(i*tau/5), .15*sin(i*tau/5), .68+.03*(i % 2))) for i in range(5)]
+    for i in range(5): bm.faces.new((c, q[i], q[(i+1) % 5]))
+    b = [bm.verts.new((.022*cos(i*tau/3), .022*sin(i*tau/3), 0)) for i in range(3)]
+    for i in range(3): bm.faces.new((b[i], b[(i+1) % 3], c))
+    put(M, 'bloom', bm, smooth=False)
 def bloom(M, rng, m, at, h, s):
     d = Vector((rng.gauss(0,.12), rng.gauss(0,.12), 1)); top = at+d*h; M.tube('leaf', [at-Vector((0,0,.08)), at+d*h*.5+Vector((rng.gauss(0,.02),0,0)), top], .010, 4, .006); bm = bmesh.new()
     for k in range(6):

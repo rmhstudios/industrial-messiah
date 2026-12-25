@@ -30,6 +30,7 @@ func _scatter() -> void:
 	var keep := PackedFloat32Array([0, 0, Data.PLATEAU_R + 40.0]); for i in Data.ERGS.size(): var c := Data.erg_center(i); keep.append_array([c.x, c.y, float(Data.ERGS[i].r), t.outposts[i].x, t.outposts[i].y, Terrain.OUTPOST_R + 25.0])
 	spray.shader = load("res://shaders/spray.gdshader"); spray.set_shader_parameter("noise_t", Mats.tex("noise")); var sheet := spray_mesh()
 	for q in t.nat.scatter(t.seed, keep):
+		if q[0] in [1, 3] or q[0] == 2 and q[1].distance_to(Data.erg_center(5)) > 330.0: continue   # nothing dry in a garden, but for the Valley of Dry Bones
 		var k: Array = LYING[q[0]]; var n: int = q[2].size() / 16; var m := Mats.multi(sheet if k[0] == "" else Mats.model(k[0])[0].mesh, n); m.multimesh.buffer = q[2]; m.position = Vector3(q[1].x, 0, q[1].y); m.visibility_range_end = k[1]; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if q[0] in [0, 3] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; add_child(m); lying.append([m.multimesh, n, k[2], q[0], m.position])
 ## A sheet that leaves the crest and sinks, and three fins along the wind, so that there is something to see from the side.
 func spray_mesh() -> ArrayMesh:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Dedicated server plus N headless clients (default 8) behind lag_proxy.py (150 ms ping, uneven, 2 % lost. LAG=0 JITTER=0 LOSS=0 for none). Everyone builds, walks, fights and chats, then all worlds must match.
 cd "$(dirname "$0")/.."; N=${1:-8}; P=${PORT:-24590}; G=${GODOT:-godot}; D=$(mktemp -d); PIDS=()
-$G --headless --path . --max-fps 60 -- --nosave --server x --port $P --crew 1 --rich x > "$D/server.log" 2>&1 & SRV=$!
+$G --headless --path . --max-fps 60 -- --nosave --server x --port $P --crew 1 --rich x --giants x > "$D/server.log" 2>&1 & SRV=$!
 for i in $(seq 60); do grep -q "SERVER listening" "$D/server.log" && break; sleep 0.25; done
 python3 tools/lag_proxy.py $((P + 1)) $P "${LAG:-75}" "${JITTER:-30}" "${LOSS:-2}" > "$D/proxy.txt" & PRX=$!; sleep 0.5
 for i in $(seq "$N"); do timeout 110 $G --headless --path . --max-fps 30 -- --join 127.0.0.1:$((P + 1)) --name "Bot$i" --bot net --out "$D/$i.json" > "$D/$i.log" 2>&1 & PIDS+=($!); sleep 0.2; done

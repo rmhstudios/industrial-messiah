@@ -95,16 +95,77 @@ def faces(at, size, taper=(1,1), rot=(0,0,0), shift=(0,0)):
     b = [p(-x,-y,0), p(x,-y,0), p(x,y,0), p(-x,y,0)]; t = [p(-X+sx,-Y+sy,z), p(X+sx,-Y+sy,z), p(X+sx,Y+sy,z), p(-X+sx,Y+sy,z)]
     return dict(back=Quad(b[0], b[1], t[1], t[0]), right=Quad(b[1], b[2], t[2], t[1]), front=Quad(b[2], b[3], t[3], t[2]), left=Quad(b[3], b[0], t[0], t[3]), top=Quad(*t))
 
+class Drum:
+    """A turned body as a surface: u 0..1 round it, v along the profile [(radius, z)]."""
+    def __init__(s, at, prof): s.at, s.p, s.n = Vector(at), prof, len(prof)-1
+    def __call__(s, u, v): v = min(max(v, 0), s.n); i = min(int(v), s.n-1); (r0, z0), (r1, z1) = s.p[i], s.p[i+1]; t = v-i; r = r0+(r1-r0)*t; return s.at + Vector((r*math.cos(u*tau), r*math.sin(u*tau), z0+(z1-z0)*t))
+def frustum(M, m, c, a, b, z0, z1, bevel=0., shift=(0,0)):
+    """Upright block at c = (x, y), half sizes a below and b above."""
+    bm = bmesh.new(); f = lambda q, z, s: [bm.verts.new((c[0]+x*q[0]+s[0], c[1]+y*q[1]+s[1], z)) for x, y in ((-1,-1),(1,-1),(1,1),(-1,1))]; lo, hi = f(a, z0, (0,0)), f(b, z1, shift); bm.faces.new(lo[::-1]); bm.faces.new(hi)
+    for i in range(4): bm.faces.new((lo[i], lo[(i+1) % 4], hi[(i+1) % 4], hi[i]))
+    M._add(bm, m, (0,0,0), (0,0,0), bevel, 1)
+SIDES = ('back', 'right', 'front', 'left')
+def mass(M, c, a, b, h, cols=3, rows=3, fill=None, thick=.22, m='stone', core='concrete2', seed=1, post=.30, crown=.16, gap=.022, bare=()):
+    """A battered block of masonry at c = (x, y, z): a dark core behind thick slabs, leaning corner posts, a coping.
+    a, b: half sizes at foot and top. fill {(side, column, row): kind} leaves a slab out, so the opening is as deep as the slab:
+    vent (louvres), slit (a lit slot), dark, door. cols, rows: a number, or borders 0..1. -> the four faces, for things that hang on them"""
+    rng = random.Random(seed); fill = fill or {}; M.floor = .34; x, y, z = c; q = lambda t: (t[0]-thick, t[1]-thick); frustum(M, core, (x, y), q(a), q(b), z, z+h); F = {}
+    bd = lambda n, wob: list(n) if not isinstance(n, int) else [0]+[(i+rng.uniform(-wob, wob))/n for i in range(1, n)]+[1]
+    vs = bd(rows, .10); cn = lambda t, z_: [Vector((x+i*t[0], y+j*t[1], z_)) for i, j in ((-1,-1),(1,-1),(1,1),(-1,1))]; lo, hi = cn(q(a), z), cn(q(b), z+h)
+    for k, side in enumerate(SIDES):
+        F[side] = Q = Quad(lo[k], lo[(k+1) % 4], hi[(k+1) % 4], hi[k]); w, hh = Q.size(); us = bd(cols[side] if isinstance(cols, dict) else cols, .12)
+        if side in bare: continue
+        mine = {(i, j): f for (sd, i, j), f in fill.items() if sd == side}
+        for j in range(len(vs)-1):   # courses, joints broken from row to row
+            row = us if j % 2 == 0 or any(jj == j for _, jj in mine) else [0]+[min(max(u+rng.uniform(-.09, .09), .1), .9) for u in us[1:-1]]+[1]
+            plates(M, m, Q, row, [vs[j], vs[j+1]], gap, 0, thick, .022, skip=lambda i, _, j=j: (i, j) in mine, jitter=.05, rng=rng)
+        for (i, j), kind in mine.items():
+            j2 = j; u0, u1, v0, v1 = us[i], us[i+1], vs[j], vs[j2+1]; W, H = (u1-u0)*w, (v1-v0)*hh; e, f = .05/w, .05/hh
+            if kind == 'vent':
+                n = max(3, round(H/.17)); plate(M, 'dark', Q, (u0+e, u1-e, v0+f, v1-f), 0, .02, .005)
+                for t in range(n): vv = v0+f+(v1-v0-2*f)*(t+.5)/n; plate(M, 'hull2', Q, (u0+e, u1-e, vv-.055/hh, vv+.030/hh), .02, .10, .03)
+            elif kind == 'slit': vm = (v0+v1)/2; plate(M, 'dark', Q, (u0+e, u1-e, v0+f, v1-f), 0, .04, .01); plate(M, 'glow', Q, (u0+(u1-u0)*.14, u1-(u1-u0)*.14, vm-.035/hh, vm+.035/hh), .04, .02, .005)
+            elif kind == 'door':
+                um = (u0+u1)/2; hw = min(.52, W*.36)/w; top = min(v1-.12/hh, v0+2.1/hh); plate(M, 'concrete2', Q, (u0, u1, v0, v1), 0, .03, .01); plate(M, 'dark', Q, (um-hw, um+hw, v0, top), .03, .03, .01); plate(M, 'hull', Q, (um-hw*.92, um-.01/w, v0+.02/hh, top-.03/hh), .05, .05, .02); plate(M, 'hull', Q, (um+.01/w, um+hw*.92, v0+.02/hh, top-.03/hh), .05, .05, .02)
+                plate(M, 'steel', Q, (um+.05/w, um+.09/w, v0+.85/hh, v0+1.15/hh), .10, .04, .01); plate(M, 'glow', Q, (um-.16/w, um+.16/w, top+.03/hh, top+.08/hh), .03, .05, .01)
+            else: plate(M, 'dark', Q, (u0+e, u1-e, v0+f, v1-f), 0, .03, .01)
+    if post:
+        for i, j in ((-1,-1),(1,-1),(1,1),(-1,1)): p, r_ = post/2, post/2*.82; frustum(M, m, (x+i*(a[0]-p+.03), y+j*(a[1]-p+.03)), (p, p), (r_, r_), z, z+h, .03, (i*(b[0]-a[0]+p-r_), j*(b[1]-a[1]+p-r_)))
+    if crown: frustum(M, 'concrete2', (x, y), (b[0]-.06, b[1]-.06), (b[0]-.06, b[1]-.06), z+h-.02, z+h+.07); frustum(M, m, (x, y), (b[0]+.07, b[1]+.07), (b[0]+.02, b[1]+.02), z+h+.06, z+h+.06+crown, .03)
+    return F
+def slab(M, m, x, w, pts, bevel=.03):
+    """An upright slab, outline pts [(y, z)], from x-w/2 to x+w/2."""
+    M.poly(m, pts, w, (x-w/2, 0, 0), (90,0,90), bevel)
+def pipe(M, m, pts, r, seg=12, flange='steel', bend=2.4):
+    """Round pipe with real bends and a bolted flange at each end of a straight."""
+    pts = [Vector(p) for p in pts]; out = [pts[0]]; ends = []
+    for a, b, c in zip(pts, pts[1:], pts[2:]):
+        k = min(r*bend, (a-b).length*.45, (c-b).length*.45); p, q = b+(a-b).normalized()*k, b+(c-b).normalized()*k; out += [p.lerp(b, t).lerp(b.lerp(q, t), t) for t in (0, .25, .5, .75, 1)]; ends += [(p, (a-b).normalized()), (q, (c-b).normalized())]
+    out.append(pts[-1]); M.tube(m, out, r, seg); ends += [(pts[0]+(pts[1]-pts[0]).normalized()*.03, (pts[1]-pts[0]).normalized()), (pts[-1]+(pts[-2]-pts[-1]).normalized()*.03, (pts[-2]-pts[-1]).normalized())]
+    if flange:
+        for p, d in ends: M.tube(flange, [p-d*.028, p+d*.028], r*1.32, seg)
+def ring(c, r, n=20, a=0., b=1.): return [(c[0]+r*math.cos((a+(b-a)*i/n)*tau), c[1]+r*math.sin((a+(b-a)*i/n)*tau), c[2]) for i in range(n+1)]
+def walk(M, c, r0, r1, a=0., b=1., rails=True, n=20):
+    """A round gallery with a railing and brackets."""
+    f = lambda u, v: Vector((c[0]+(r0+(r1-r0)*v)*math.cos((a+(b-a)*u)*tau), c[1]+(r0+(r1-r0)*v)*math.sin((a+(b-a)*u)*tau), c[2])); plates(M, 'hull2', f, [i/6 for i in range(7)], [0, 1], .015, -.03, .06, .01, 3, 1, out=Vector((0,0,1)))
+    if rails: rail(M, ring(c, r1-.04, n, a, b), .95, step=2*math.pi*r1*(b-a)/n*2)
+    for i in range(6): t = (a+(b-a)*(i+.5)/6)*tau; M.tube('hull2', [(c[0]+r0*math.cos(t), c[1]+r0*math.sin(t), c[2]-(r1-r0)*.8), (c[0]+(r1-.06)*math.cos(t), c[1]+(r1-.06)*math.sin(t), c[2]-.04)], .03, 6)
+def cage(M, a, b, side=(1,0,0), out=(0,1,0), deep=.62):
+    """A ladder with hoops round the climber's back."""
+    ladder(M, a, b, side=side); a, b, s, o = Vector(a), Vector(b), Vector(side), Vector(out); H = (b-a).length; n = max(1, int((H-2)/.8)); P = lambda t, k: a.lerp(b, t) + s*math.cos(k)*.32 + o*math.sin(k)*deep
+    for i in range(n+1): t = (2+i*(H-2)/max(n, 1))/H; M.tube('steel', [P(t, math.pi*j/6) for j in range(7)], .022, 5)
+    for j in (1, 3, 5): M.tube('steel', [P(2/H, math.pi*j/6), P(1, math.pi*j/6)], .018, 5)
+def wheel(M, at, r=.13, rot=(90,0,0), m='copper'): M.lathe(m, at, [(r-.02,-.015),(r+.012,0),(r-.02,.015),(r-.035,0),(r-.02,-.015)], 14, rot=rot); M.cyl('steel', at, .022, .05, seg=8, rot=rot, bevel=0)
 def ladder(M, a, b, w=.42, m='steel', side=(1,0,0)):
     a, b, s = Vector(a), Vector(b), Vector(side)*w/2; n = int((b-a).length/.30)
-    for k in (-1, 1): M.tube(m, [a+s*k, b+s*k], .022, 6)
-    for i in range(1, n): p = a.lerp(b, i/n); M.tube(m, [p-s, p+s], .014, 5)
+    for k in (-1, 1): M.tube(m, [a+s*k, b+s*k], .030, 6)
+    for i in range(1, n): p = a.lerp(b, i/n); M.tube(m, [p-s, p+s], .021, 5)
 def rail(M, pts, h=.95, m='steel', step=1.1):
     pts = [Vector(p) for p in pts]; up = Vector((0,0,h))
-    for k in (1, .5): M.tube(m, [p+up*k for p in pts], .022, 6)
+    for k in (1, .5): M.tube(m, [p+up*k for p in pts], .032, 6)
     for a, b in zip(pts, pts[1:]):
         n = max(1, round((b-a).length/step))
-        for i in range(n+1): p = a.lerp(b, i/n); M.tube(m, [p, p+up], .02, 5)
+        for i in range(n+1): p = a.lerp(b, i/n); M.tube(m, [p, p+up], .028, 5)
 def ram(M, a, b, r=.10, m='dark'):
     """Hydraulic cylinder: thick sleeve, bright rod, eyes at both ends."""
     a, b = Vector(a), Vector(b); M.tube(m, [a, a.lerp(b, .58)], r, 14); M.tube('steel', [a.lerp(b, .55), b], r*.55, 12)

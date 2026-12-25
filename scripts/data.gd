@@ -186,7 +186,7 @@ const TECHS := {
 	canning = {name = "Canning", level = 4, cost = 12000, items = {refined = 150, plate = 200}, desc = "Canned manna: the export standard."},
 	steelwork = {name = "Fireforged steel", level = 4, cost = 14000, items = {plate = 300, residue = 200}, desc = "Residue has a use after all."},
 	electronics = {name = "Electronics", level = 4, cost = 18000, items = {wire = 300, glass = 150}, desc = ""},
-	autopilot = {name = "Harvester autopilot", level = 3, cost = 12000, items = {wire = 160, gear = 120}, desc = "Harvesters drive themselves, and run for the rock when a serpent comes."},
+	autopilot = {name = "Harvester autopilot", level = 3, cost = 5000, items = {wire = 60, gear = 40}, desc = "Harvesters drive themselves, and run for the rock when a serpent comes."},
 	motors = {name = "Motors", level = 5, cost = 30000, items = {steel = 150, wire = 400}, desc = ""},
 	fuel = {name = "Manna fuel", level = 5, cost = 34000, items = {residue = 600, water = 300}, desc = "Fuel generators."},
 	shield = {name = "Halo", level = 5, cost = 26000, items = {circuit = 80, glass = 80}, desc = "Stops fast attacks. Drives serpents mad in the open."},

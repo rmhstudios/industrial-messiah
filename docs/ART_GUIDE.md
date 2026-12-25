@@ -13,7 +13,9 @@ Cream paper `#fffaf0`, plum ink `#3a2349`, coral `#ff8371`, gold, lilac, leaf gr
 ## Form
 
 - Read the shape as a black cut-out first. Detail comes last
-- Buildings are pale masonry with a coral foot and lilac iron. Machines are yellow and plum, heavy and low
+- Everything a crew builds grows or was written of: a wind mill is a flower, a granary a pomegranate, a generator the bush that is not consumed. Pick the image first, then make it work: something on it has to turn, rise, drip or burn while it runs
+- White marble, gold and stem green on a coral kerb. Lilac and coral cloth for what moves in the wind
+- What must turn or flicker is made of materials that `surf.gdshader` paints. Leaves and bark (`LEAF` in mats.gd) cannot: use `stem` and `leather` there
 - Creatures follow scripture, not zoology: wheels within wheels full of eyes, six wings, a serpent with one plain eye
 - **No mouths, on anything hostile.** Soldiers have no eyes either: shadows in the shape of knights
 - The messiah is gentle, thin and calm, in a scholar's wrap. Never comic
@@ -28,7 +30,7 @@ Cream paper `#fffaf0`, plum ink `#3a2349`, coral `#ff8371`, gold, lilac, leaf gr
 
 ## Models
 
-`tools/blender/models.py` builds buildings and machines, `eden.py` plants and creatures, all from code with the helpers in `kit.py` (box, lathe, tube, cloth, ball). Units are metres, Z up, front is +Y. Material names (`concrete`, `hull`, `glow`, ...) map to game materials in `Mats.SLOTS`. Parts that move are separate objects made with `M.part(name, pivot)`.
+`tools/blender/eden.py` builds plants, creatures and most machines, `models.py` the rest, all from code with the helpers in `kit.py` (box, lathe, tube, cloth, ball). Units are metres, Z up, front is +Y. Material names (`concrete`, `hull`, `glow`, ...) map to game materials in `Mats.SLOTS`. Parts that move are separate objects made with `M.part(name, pivot)`.
 
 ```bash
 python tools/blender/eden.py serpent_head serpent_seg
@@ -116,10 +118,10 @@ Most things need no explanation. Add words only when a player would otherwise ge
 
 | Element | Redundant | Better |
 |---|---|---|
-| Storage silos (research) | More room in your stores. | *(empty)* |
+| Granaries (research) | More room in your stores. | *(empty)* |
 | Bulwark | Raiders have to cut through it. | *(empty)* |
 | View distance | Metres. | *(empty, the value reads "1600 m")* |
-| Dart turret | Shoots raiders. Halos stop half the damage. | Halos stop half the damage. |
+| Watching eye | Shoots raiders. Halos stop half the damage. | Halos stop half the damage. |
 | Manna derrick | | Drains the manna under it, 36 a minute. Hums, and serpents can hear it. *(keep)* |
 
 ## Stonework on player-built rooms

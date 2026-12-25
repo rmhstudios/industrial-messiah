@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.4.2"
+const VERSION := "0.4.3"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -109,12 +109,12 @@ const BUILDINGS := {
 	tunnel = {name = "Tunnel belt", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "tunnel", speed = 0.5, cost = {plate = 6, gear = 1}, tech = "sorting", desc = "Place two in a line, up to 6 tiles apart. Items pass underneath."},
 	crate = {name = "Buffer crate", cat = "Logistics", size = 2, hp = 200, power = 0, kind = "crate", cap = 400, cost = {plate = 20}, desc = "Holds 400 items."},
 	port = {name = "Storage port", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "port", cost = {plate = 10, gear = 2}, desc = "Puts one chosen item from your stores onto conveyors."},
-	silo = {name = "Storage silo", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
+	silo = {name = "Granary", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
 	pad = {name = "Harvester pad", cat = "Manna", size = 4, hp = 600, power = -5, kind = "pad", cap = 2000, cost = {plate = 25, gear = 5}, tech = "harvester", desc = "Harvesters unload here. Belts carry the manna away."},
 	derrick = {name = "Manna derrick", cat = "Manna", size = 2, hp = 300, power = -12, kind = "derrick", rate = 36.0, cost = {steel = 20, gear = 12, motor = 2}, tech = "derricks", place = "spice", desc = "Drains the manna under it, 36 a minute. Hums, and serpents can hear it."},
 	dock = {name = "Seraph perch", cat = "Manna", size = 4, hp = 600, power = -20, kind = "dock", cost = {frame = 10, motor = 12, circuit = 20}, tech = "carryall", desc = "A seraph snatches up to 3 harvesters away from serpents."},
 	miner = {name = "Ore miner", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 12}, place = "ore", desc = "60 ore a minute. Place it on an ore vein."},
-	sandpump = {name = "Silica pump", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 14, gear = 4}, tech = "glasswork", desc = "60 sand a minute, anywhere."},
+	sandpump = {name = "Whelk pump", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 14, gear = 4}, tech = "glasswork", desc = "60 sand a minute, anywhere."},
 	windtrap = {name = "Dew lily", cat = "Production", size = 2, hp = 200, power = -3, kind = "miner", rate = 40.0, cost = {plate = 20, wire = 10}, tech = "windtraps", desc = "40 water a minute. Fills your water when you stand close."},
 	smelter = {name = "Smelter", cat = "Production", size = 2, hp = 250, power = -6, kind = "crafter", cost = {plate = 16}, desc = "Plates, wire, glass, steel.", panel = ""},
 	assembler = {name = "Assembler", cat = "Production", size = 3, hp = 300, power = -10, kind = "crafter", cost = {plate = 30, wire = 10}, desc = "Gears, circuits, motors, canned manna and more.", panel = ""},
@@ -127,11 +127,11 @@ const BUILDINGS := {
 	worm_pen = {name = "Serpent pit", cat = "Serpents", size = 6, hp = 900, power = -20, kind = "crafter", cost = {steel = 60, glass = 60, motor = 8}, tech = "worm_pens", place = "sand", desc = "Raises small serpents for gall and scales. A hungry one breaks out.", panel = "A hungry serpent breaks out."},
 	thumper = {name = "Ram's horn", cat = "Serpents", size = 1, hp = 60, power = 0, kind = "thumper", cost = {plate = 10, gear = 4}, tech = "thumpers", place = "sand", desc = "Sounds for 3 minutes and draws serpents away from your harvesters. In deep grass one always comes."},
 	wall = {name = "Bulwark", cat = "Defence", size = 1, hp = 500, power = 0, kind = "wall", cost = {plate = 8}, desc = ""},
-	turret = {name = "Dart turret", cat = "Defence", size = 1, hp = 250, power = -5, kind = "turret", range = 26.0, dps = 14.0, cost = {plate = 20, gear = 8, wire = 10}, tech = "turrets", desc = "Shields stop half the damage."},
-	harpoon = {name = "Harpoon battery", cat = "Defence", size = 2, hp = 500, power = -15, kind = "harpoon", range = 70.0, dps = 45.0, cost = {steel = 30, motor = 6, frame = 4}, tech = "harpoons", desc = "The only turret that hurts a full grown serpent."},
-	repair = {name = "Repair tower", cat = "Defence", size = 1, hp = 200, power = -8, kind = "repair", range = 24.0, cost = {steel = 10, circuit = 6, motor = 2}, tech = "repair", desc = "Reaches 24 m. Mends harvesters too."},
+	turret = {name = "Watching eye", cat = "Defence", size = 1, hp = 250, power = -5, kind = "turret", range = 26.0, dps = 14.0, cost = {plate = 20, gear = 8, wire = 10}, tech = "turrets", desc = "Shields stop half the damage."},
+	harpoon = {name = "Great bow", cat = "Defence", size = 2, hp = 500, power = -15, kind = "harpoon", range = 70.0, dps = 45.0, cost = {steel = 30, motor = 6, frame = 4}, tech = "harpoons", desc = "The only defence that hurts a full grown serpent."},
+	repair = {name = "Balm of Gilead", cat = "Defence", size = 1, hp = 200, power = -8, kind = "repair", range = 24.0, cost = {steel = 10, circuit = 6, motor = 2}, tech = "repair", desc = "Reaches 24 m. Mends harvesters too."},
 	barracks = {name = "Watchmen's barracks", cat = "Defence", size = 3, hp = 600, power = -5, kind = "barracks", guards = 3, cost = {plate = 80, steel = 20, canned = 20}, tech = "barracks", desc = "Three guards."},
-	catapult = {name = "Pilgrim catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Throws you the way it faces."},
+	catapult = {name = "Palm catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Throws you the way it faces."},
 	shrine = {name = "Pilgrim shrine", cat = "Faith", size = 3, hp = 500, power = 0, kind = "shrine", cost = {glass = 40, canned = 30, steel = 20}, tech = "shrines", desc = "Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %)."},
 	statue = {name = "Colossus of the Messiah", cat = "Faith", size = 6, hp = 3000, power = 0, kind = "statue", cost = {frame = 200, core = 60, elixir = 20, glass = 1000}, tech = "colossus", desc = "Subtle. Tasteful. Ninety feet tall."},
 }
@@ -178,11 +178,11 @@ const TECHS := {
 	orbital = {name = "Tower of Babel", level = 2, cost = 3500, items = {plate = 120, gear = 40}, desc = "Automatic sales."},
 	fast_belts = {name = "Fast conveyors", level = 3, cost = 6500, items = {gear = 80}, desc = "300 items a minute."},
 	sorting = {name = "Sorters and tunnels", level = 3, cost = 4500, items = {gear = 60, plate = 100}, desc = "Untangle the spaghetti."},
-	turrets = {name = "Dart turrets", level = 3, cost = 5000, items = {gear = 50, wire = 60}, desc = "The four houses are coming."},
+	turrets = {name = "Watching eyes", level = 3, cost = 5000, items = {gear = 50, wire = 60}, desc = "The four houses are coming."},
 	blade2 = {name = "Tempered blade", level = 2, cost = 3500, items = {plate = 80}, desc = "+50 % sword damage. Each of you makes one at a workshop."},
-	glasswork = {name = "Glasswork", level = 3, cost = 4000, items = {plate = 100}, desc = "Silica pumps and glass."},
+	glasswork = {name = "Glasswork", level = 3, cost = 4000, items = {plate = 100}, desc = "Whelk pumps and glass."},
 	windtraps = {name = "Dew lilies", level = 3, cost = 4500, items = {plate = 80, wire = 60}, desc = "They drink the morning air."},
-	silos = {name = "Storage silos", level = 2, cost = 3000, items = {plate = 120}, desc = ""},
+	silos = {name = "Granaries", level = 2, cost = 3000, items = {plate = 120}, desc = ""},
 	canning = {name = "Canning", level = 4, cost = 12000, items = {refined = 150, plate = 200}, desc = "Canned manna: the export standard."},
 	steelwork = {name = "Fireforged steel", level = 4, cost = 14000, items = {plate = 300, residue = 200}, desc = "Residue has a use after all."},
 	electronics = {name = "Electronics", level = 4, cost = 18000, items = {wire = 300, glass = 150}, desc = ""},
@@ -191,7 +191,7 @@ const TECHS := {
 	fuel = {name = "Manna fuel", level = 5, cost = 34000, items = {residue = 600, water = 300}, desc = "Lights the burning bush."},
 	shield = {name = "Halo", level = 5, cost = 26000, items = {circuit = 80, glass = 80}, desc = "Stops fast attacks. Drives serpents mad in the open."},
 	solar = {name = "Great sunflowers", level = 5, cost = 28000, items = {glass = 200, circuit = 50}, desc = "Let there be light."},
-	catapult = {name = "Pilgrim catapult", level = 5, cost = 12000, items = {gear = 100}, desc = "Public transport."},
+	catapult = {name = "Palm catapult", level = 5, cost = 12000, items = {gear = 100}, desc = "Public transport."},
 	hooks = {name = "Shepherd's crook", level = 6, cost = 36000, items = {steel = 100, gear = 100}, desc = "A serpent that trusts you carries you."},
 	worm_pens = {name = "Serpent pits", level = 6, cost = 38000, items = {steel = 250, glass = 250, motor = 30}, desc = "Farm serpents for gall."},
 	derricks = {name = "Manna derricks", level = 6, cost = 45000, items = {steel = 300, motor = 50}, desc = "Fixed drills that never stop."},
@@ -200,9 +200,9 @@ const TECHS := {
 	frames = {name = "Heavy frames", level = 7, cost = 76000, items = {steel = 600, gear = 400}, desc = "The bones of big machines."},
 	essence = {name = "Manna essence", level = 7, cost = 100000, items = {refined = 1500, bile = 150}, desc = "What angels eat."},
 	thopter = {name = "Wheel of eyes", level = 7, cost = 72000, items = {motor = 60, frame = 15}, desc = "Build an airfield to buy one."},
-	repair = {name = "Repair towers", level = 7, cost = 64000, items = {circuit = 200, motor = 40}, desc = ""},
+	repair = {name = "Balm of Gilead", level = 7, cost = 64000, items = {circuit = 200, motor = 40}, desc = ""},
 	carryall = {name = "Seraph", level = 8, cost = 130000, items = {frame = 60, motor = 150, circuit = 250}, desc = "Lifts harvesters away before a serpent rises."},
-	harpoons = {name = "Harpoon batteries", level = 8, cost = 110000, items = {frame = 40, motor = 80}, desc = "Fight back against rogue serpents."},
+	harpoons = {name = "Great bows", level = 8, cost = 110000, items = {frame = 40, motor = 80}, desc = "Fight back against rogue serpents."},
 	shrines = {name = "Pilgrim shrines", level = 9, cost = 180000, items = {glass = 1000, canned = 800}, desc = "Faith makes machines run faster. Do not ask how."},
 	express_belts = {name = "Express conveyors", level = 9, cost = 230000, items = {motor = 300, steel = 800}, desc = "600 items a minute."},
 	blade3 = {name = "Flaming sword", level = 9, cost = 150000, items = {steel = 400, bile = 300}, desc = "It turns every way. Double damage. Made at a workshop."},
@@ -222,7 +222,7 @@ const TECHS := {
 const PSALMS := {
 	labour = {name = "Psalm of Labour", level = 6, cost = 26000, items = {steel = 80, motor = 20}, gain = 0.04, desc = "Machines work %d %% faster."},
 	harvest = {name = "Psalm of Harvest", level = 7, cost = 34000, items = {refined = 400, steel = 120}, gain = 0.05, desc = "Harvesters and derricks dig %d %% faster."},
-	shelter = {name = "Psalm of Shelter", level = 7, cost = 30000, items = {steel = 200, circuit = 60}, gain = 0.10, desc = "Turrets, harpoons and watchmen strike %d %% harder."},
+	shelter = {name = "Psalm of Shelter", level = 7, cost = 30000, items = {steel = 200, circuit = 60}, gain = 0.10, desc = "Eyes, great bows and watchmen strike %d %% harder."},
 	plenty = {name = "Psalm of Plenty", level = 8, cost = 48000, items = {canned = 500, glass = 200}, gain = 0.05, desc = "The market takes %d %% more before prices fall."},
 }
 const PSALM_GROWTH := 1.38

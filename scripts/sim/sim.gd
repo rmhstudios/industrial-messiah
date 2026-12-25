@@ -1037,7 +1037,7 @@ func _raid_second() -> void:
 func _end_raid(won: bool) -> void:
 	if raid.is_empty(): return
 	if won:
-		raids_won += 1; var g: float = raid.budget * (27.0 + level * level * 21.0) * lerpf(1.0, cost_mul(), 0.5); credits += g; toast("Raid broken. Salvage worth %s talents%s" % [Data.fmt(g), ". Turrets hold the base while you are away" if raids_won == 1 and fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); _obj("raid", 1)
+		raids_won += 1; var g: float = raid.budget * (27.0 + level * level * 21.0) * lerpf(1.0, cost_mul(), 0.5); credits += g; toast("Raid broken. Salvage worth %s talents%s" % [Data.fmt(g), ". Watching eyes hold the base while you are away" if raids_won == 1 and fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); _obj("raid", 1)
 		if raid.lost == 0: ach("raid_clean")
 		if raids_won >= 25: ach("raids_25")
 	for e: Ent in ents.values(): if e.kind == "enemy": ents.erase(e.id)

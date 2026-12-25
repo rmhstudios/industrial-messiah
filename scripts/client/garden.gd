@@ -135,11 +135,12 @@ static func _leaf() -> ArrayMesh:
 	st.generate_normals(); return st.commit()
 
 # ---------------------------------------------------------------- scenes staged by hand: the trailer, the title, screenshots
-## o: near (where the camera is), water, waste: [[x, z, reach, border]] used up, clear: [[x, z, r]] nothing grows, stand: [[model, x, z, turn, size, up]]
+## o: near (where the camera is), water, waste: [[x, z, reach, border]] used up, clear: [[x, z, r]] nothing grows, meadow: the same, flowers but no trees, stand: [[model, x, z, turn, size, up]]
 func plant(world: World, mid: Vector2, o: Dictionary) -> void:
 	if w == null: w = world; world.garden.queue_free(); world.garden = self; Settings.changed.connect(_opts)
 	_staged = true; var c := PackedFloat32Array(); for q in o.get("clear", []): c.append_array([q[0], q[1], q[2]])
-	nat.setup(w.terrain.nat, int(o.get("seed", w.terrain.seed)), c, PackedFloat32Array(), 0.0); nat.pool(mid, 420.0, float(o.get("water", 0.16))); var a := PackedFloat32Array(); for q in o.get("waste", []): a.append_array([q[0], q[1], q[2], q[3]])
+	var open := PackedFloat32Array(); for q in o.get("meadow", []): open.append_array([q[0], q[1], q[2]])
+	nat.setup(w.terrain.nat, int(o.get("seed", w.terrain.seed)), c, open, 0.0); nat.pool(mid, 420.0, float(o.get("water", 0.16))); var a := PackedFloat32Array(); for q in o.get("waste", []): a.append_array([q[0], q[1], q[2], q[3]])
 	nat.waste(a); life_tex = null; _built(); _pool(); _opts()
 	for q in o.get("stand", []): stand(q[0], Vector2(q[1], q[2]), q[3] if q.size() > 3 else 0.0, q[4] if q.size() > 4 else 1.0, q[5] if q.size() > 5 else 0.0)
 func stand(n: String, p: Vector2, yaw: float, s: float, up: float, rays := true) -> Node3D:

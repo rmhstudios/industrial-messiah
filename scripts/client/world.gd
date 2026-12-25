@@ -61,7 +61,7 @@ func trouble(b: Factory.B) -> String:
 	var why: int = stuck.get(b.id, 0); if why > 0: return "needs %s" % Data.ITEMS[Data.KEYS[why]].name.to_lower()
 	match why:
 		-1: return "output is full"
-		-2: return "no conveyor leads away"
+		-2: return "no stream leads away"
 		-3: return "nothing chosen yet"
 		-4: return "your stores keep their last %s" % b.recipe
 	return ""

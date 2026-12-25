@@ -117,7 +117,8 @@ func _at_station(q: Vector3) -> Vector3: var b: Factory.B = w.fac.station(STATIO
 func o_hud() -> bool: return a.has("hud")
 var _crane_at := Transform3D.IDENTITY
 func place() -> void:
-	var s: Array = SHOTS.get(a.shot, SHOTS.hub); var e: Vector3 = s[1]; var l: Vector3 = s[2]; var g := func(v: Vector3) -> Vector3: return Vector3(v.x, w.terrain.height(v.x, v.z) + maxf(v.y, 0.0), v.z)
+	var s: Array = SHOTS.get(a.shot, SHOTS.hub); var e: Vector3 = s[1]; var l: Vector3 = s[2]; if String(a.get("eye", "")).count(",") == 5: var u := String(a.eye).split_floats(","); e = Vector3(u[0], u[1], u[2]); l = Vector3(u[3], u[4], u[5])   # --eye camera, look at
+	var g := func(v: Vector3) -> Vector3: return Vector3(v.x, w.terrain.height(v.x, v.z) + maxf(v.y, 0.0), v.z)
 	if a.shot in STATION: var q: Array = STATION[a.shot]; cam.fov = q[5]; cam.look_at_from_position(_at_station(q[2]), _at_station(q[3])); return
 	if a.shot in CRANE:
 		var q: Array = CRANE[a.shot].duplicate(); if a.has("eye"): var v: PackedFloat64Array = String(a.eye).split_floats(","); q[2] = Vector3(v[0], v[1], v[2]); q[3] = Vector3(v[3], v[4], v[5])   # --eye camera, look at
@@ -245,7 +246,7 @@ const PEOPLE := [[0, 0, 0, 4.0, 9.0, 9.0], [1, 0, 1, 6.5, 9.0, 9.0], [0, 8, 2, 0
 func _people() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var ids := []; var at := Vector2(0, 178); p.pos = w.terrain.at(at + Vector2(0, 40)); cam.fov = 34.0; var mid := w.terrain.at(at)
 	for q in PEOPLE: ids.append(w.figs.nat.spawn(q[0], 1.18 if q[0] == 2 else 1.0))
-	cam.look_at_from_position(mid + Vector3(0, 2.0, 15.5), mid + Vector3(0, 0.9, 0)); var begun := t; var n := 0; var when := 2.0
+	var eye := w.terrain.at(at + Vector2(0, 15.5)); eye.y = maxf(eye.y, mid.y) + 2.0; cam.look_at_from_position(eye, mid + Vector3(0, 0.9, 0)); var begun := t; var n := 0; var when := 2.0
 	while n < int(a.get("frames", 10)):
 		await get_tree().process_frame; var s := t - begun; if s < 0.5: continue
 		for i in PEOPLE.size():

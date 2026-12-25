@@ -5,7 +5,7 @@ from mathutils import Vector, Matrix
 import re; lin = lambda h: tuple(((int(h[i:i+2], 16)/255 + .055)/1.055)**2.4 for i in (0, 2, 4))
 H = os.path.dirname(os.path.abspath(__file__)); IN, OUT = H + '/../../assets/models/', H + '/../../assets/icons/'
 COL.update({k: lin(c) for k, c in re.findall(r'(\w+) = \["\w+", Color\("(\w{6})', open(H + '/../../scripts/client/mats.gd').read())})   # the colours the game paints with
-COL['eye'] = lin('ffc62e'); COL['leafcrown'] = lin('6fc48a')   # the game paints the iris with a shader
+COL.update({k: lin(c) for k, c in re.findall(r'(\w+) = \[Color\("\w{6}"\), Color\("(\w{6})', open(H + '/../../scripts/client/mats.gd').read())}); COL['eye'] = lin('ffc62e'); COL['belt'] = lin('62c0ee'); COL['holy'] = lin('ffdf7a'); COL['sea'] = lin('9acbf4'); COL['paneblue'] = lin('a9bcff'); COL['panepink'] = lin('ffb3c4'); COL['panegold'] = lin('ffe09a'); COL['leafcrown'] = lin('6fc48a')   # the game paints the iris with a shader
 def room():
     # a whole room, half its roof left off
     q = [('floor', x*2, y*2, 0) for x in range(3) for y in range(3)] + [('roof', x*2, 0, 0) for x in range(3)] + [('panel', x*2, -1, 0) for x in range(3)] + [('panel', -1, y*2, 90) for y in range(3)] + [(('panel','door','window')[x], x*2, 5, 0) for x in range(3)] + [(('window','panel','panel')[y], 5, y*2, 90) for y in range(3)]

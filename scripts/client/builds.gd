@@ -13,11 +13,14 @@ const SHAPES := {raw_spice = 1, ore_fe = 1, ore_cu = 1, sand = 1, residue = 1, f
 
 func setup(f: Factory, terrain: Terrain) -> void:
 	fac = f; t = terrain; var sh := PackedInt32Array([0]); var co := PackedColorArray([Color.WHITE])
-	for k in Data.ITEMS: sh.append(SHAPES.get(k, 0)); co.append((Data.ITEMS[k].color as Color).srgb_to_linear())
+	for k in Data.ITEMS: sh.append(SHAPES.get(k, 0)); co.append((Data.ITEMS[k].color as Color).lightened(0.22).srgb_to_linear())
 	belt_view.setup(sh, co, 4)
-	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.68; m.metallic = 0.15; m.albedo_texture = null; m.normal_enabled = false
+	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.7; m.metallic = 0.0; m.albedo_texture = null; m.normal_enabled = false; var trim: StandardMaterial3D = m.duplicate(); trim.albedo_color = Color(0.62, 0.52, 0.60)
 	for n in ["item", "pile", "ingot", "can"]:
-		var mesh: Mesh = Mats.model(n)[0].mesh.duplicate(); for i in mesh.get_surface_count(): mesh.surface_set_material(i, m)
+		var from: Mesh = Mats.model(n)[0].mesh; var mesh := ArrayMesh.new()
+		for i in from.get_surface_count():   # a model keeps shade, wear and dirt in its colours, here only the shade counts
+			var q := from.surface_get_arrays(i); var shade: PackedColorArray = q[Mesh.ARRAY_COLOR] if q[Mesh.ARRAY_COLOR] else PackedColorArray(); for k in shade.size(): var l := lerpf(0.72, 1.0, shade[k].r); shade[k] = Color(l, l, l)
+			q[Mesh.ARRAY_COLOR] = shade if shade.size() else null; mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q); mesh.surface_set_material(i, m if Mats.kind(from.surface_get_material(i)) == "white" else trim)
 		var mi := Mats.multi(mesh, 256, false, true); mi.custom_aabb = AABB(Vector3(-1100, -50, -1100), Vector3(2200, 300, 2200)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); item_nodes.append(mi); item_rids.append(mi.multimesh.get_rid())
 	for b in fac.all.values(): touch(b); _near(b); _arm(b)
 	Settings.changed.connect(_opts); _trims(0.0, true); flush()

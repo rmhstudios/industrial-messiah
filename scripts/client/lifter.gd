@@ -8,9 +8,9 @@ const KIT := {
 	airlifter = {pods = [Vector3(17.1, 0.35, -12.0), Vector3(17.1, 0.35, 12.0)], fans = [-3.45, 3.45], hips = [Vector3(4.2, -1.1, -15.0), Vector3(4.2, -1.1, 14.5)], arm = Vector2(7.5, 15.5), claw = 1.0, winch = [Vector3(3.1, -4.4, 1.4), Vector3(3.1, -4.4, 13.6)], spin = 11.0, hover = 6.4, gap = 17.0, far = 460.0, dust = 1.0},
 	liftwing = {pods = [Vector3(4.85, 0.1, -0.1)], fans = [-1.25, 1.25], hips = [Vector3(1.0, -0.3, -2.5), Vector3(1.0, -0.3, 3.0)], arm = Vector2(2.6, 4.9), claw = 0.306, winch = [], spin = 17.0, hover = 1.2, gap = 6.0, far = 120.0, dust = 0.4}}
 static var HOLD := {
-	leviathan = hold(22.8, 6.16, 4.96, -9.76, 18.1, [Vector3(3.2, 11.92, 1.12), Vector3(3.2, 11.92, 10.88)]).merged({back = Vector2(5.36, 4.48), bite = [0.0, 0.62], size = 1.25}, true),
+	leviathan = hold(22.8, 6.16, 4.96, -9.76, 11.4, [Vector3(3.2, 11.8, 1.12), Vector3(3.2, 10.9, 10.88)]).merged({back = Vector2(4.5, 5.2), bite = [0.0, 0.62], size = 1.25}, true),
 	perch = hold(14.4, 13.0, 0.2, -15.0, 14.5).merged({size = 1.25}, true),
-	behemoth = hold(22.8, 12.6, 5.2, -12.0, 15.0, [Vector3(3.6, 10.95, 2.1), Vector3(3.6, 10.95, 11.1)]).merged({back = Vector2(13.9, 5.6), size = 1.25}, true),
+	behemoth = hold(22.8, 11.4, 5.2, -12.0, 15.0, [Vector3(3.6, 14.6, 2.1), Vector3(3.6, 14.6, 11.1)]).merged({back = Vector2(11.8, 5.4), size = 1.25}, true),
 	harvester = hold(9.3, 2.72, 2.95, -1.75, 3.75)}
 ## What an arm needs to know about a hull, in metres from the crawler's origin. high: how far above it the crane hangs. half: half the
 ## width where the claws bite. grip: height of the bite. front, back: along the hull, front is negative. lugs: eyes for the cables, right side. size: how much bigger the crane is for this hull, the rest is before that.

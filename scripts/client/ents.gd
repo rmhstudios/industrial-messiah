@@ -261,10 +261,10 @@ func _column() -> ParticleProcessMaterial:
 	var p: ParticleProcessMaterial = w.fx.proc(16.0, 1.7, Vector2(4.2, 5.2), Vector3(0.05, 1, 0.02), 2.5, Vector3(0.5, 0.1, 0.5), Vector3(0.16, -0.05, 0.07), 3.8); p.damping_min = 0.0; p.damping_max = 0.0; p.lifetime_randomness = 0.15
 	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0.0)); g.set_color(1, Color(1, 1, 1, 0.0)); g.add_point(0.02, Color(1, 1, 1, 1.0)); g.add_point(0.35, Color(1, 1, 1, 0.8)); g.add_point(0.7, Color(1, 1, 1, 0.35)); p.color_ramp.gradient = g
 	var c := Curve.new(); c.add_point(Vector2(0, 0.34)); c.add_point(Vector2(0.4, 0.62)); c.add_point(Vector2(1, 1.0)); p.scale_curve.curve = c; return p
-const LOST := {hull = "husk", house = "husk", copper = "rust", glow = "dark", glass = "dark"}   ## what years in the sand did to a harvester: no light, bare plates
+const LOST := {hull = "husk", hull2 = "rust", house = "husk", copper = "rust", glow = "dark", glass = "dark", sail = "husk", white = "husk", gild = "rust", stem = "rust", lilac = "husk", sun = "dark"}   ## what years in the sand did to a harvester: no light, bare plates
 ## A lost harvester lies tilted in the sand and smokes. On the cable it stands up and is dragged.
 func _wreck(e: Dictionary) -> void:
-	e.node = Mats.node("harvester"); add_child(e.node); e.up = 0.0; e.odo = 0.0; _units(e); e.units.mesh = e.units.mesh.duplicate(); for i in e.units.mesh.get_surface_count(): if Mats.kind(e.units.mesh.surface_get_material(i)).begins_with("hull"): e.units.mesh.surface_set_material(i, Mats.slot("husk", 10))
+	e.node = Mats.node("harvester"); add_child(e.node); e.up = 0.0; e.odo = 0.0; _units(e); e.units.mesh = e.units.mesh.duplicate(); for i in e.units.mesh.get_surface_count(): if Mats.kind(e.units.mesh.surface_get_material(i)) in ["sail", "gild"]: e.units.mesh.surface_set_material(i, Mats.slot("husk", 10))
 	for m in e.node.get_children(): if m is MeshInstance3D: for i in m.mesh.get_surface_count(): var n: String = LOST.get(Mats.kind(m.mesh.surface_get_material(i)), ""); if n: m.set_surface_override_material(i, Mats.slot(n))
 	e.dust = w.fx.emitter("smoke", 170, _column(), 16.0); e.dust.preprocess = 16.0; e.dust.visibility_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 120, 120)); add_child(e.dust)
 	e.rope = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.07; c.bottom_radius = 0.07; c.height = 1.0; c.radial_segments = 5; c.rings = 1; e.rope.mesh = c; e.rope.material_override = Mats.slot("rubber"); e.rope.visible = false; add_child(e.rope)

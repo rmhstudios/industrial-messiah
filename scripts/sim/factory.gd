@@ -162,10 +162,10 @@ func can_shell(type: String, pos: Vector2i, rot: int) -> String:
 			if (Vector2(pos) + Vector2(0.5, 0.5)).length() * Data.TILE > Data.PLATEAU_R - 5.0: return "Too far from your landing"
 			return _flat(pos, 1)
 		1:
-			if piece(pos, 0) == null: return "Needs a foundation"
+			if piece(pos, 0) == null: return "Needs a mosaic floor"
 			if edges(pos).all(func(e): return e == null) and DIRS.all(func(d): return piece(pos + d, 1) == null): return "Needs a wall to rest on"
 		2:
-			var o := pos - (Vector2i(1, 0) if rot & 1 == 0 else Vector2i(0, 1)); if piece(pos, 0) == null and piece(o, 0) == null: return "Needs a foundation"
+			var o := pos - (Vector2i(1, 0) if rot & 1 == 0 else Vector2i(0, 1)); if piece(pos, 0) == null and piece(o, 0) == null: return "Needs a mosaic floor"
 			var a := at(pos); if a and a == at(o): return "Something is already here"
 	return ""
 func _flat(pos: Vector2i, n: int) -> String:
@@ -272,7 +272,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		var f := piece(t, 0); if f: decks += 1; under = f.level; if def.get("indoor", false) and not indoors(t): return "Needs a finished room"
 		if tx > 0 and piece(t, 2) or ty > 0 and piece(t, 3): return "A wall is in the way"
 	if def.get("indoor", false) and decks == 0: return "Needs a finished room"
-	if decks > 0 and decks < n * n: return "Half on a foundation"
+	if decks > 0 and decks < n * n: return "Half on a mosaic floor"
 	if hi - lo > 0.9 * n: return "Too steep"
 	var c := (Vector2(pos) + Vector2(n, n) * 0.5) * Data.TILE
 	match def.get("place", ""):

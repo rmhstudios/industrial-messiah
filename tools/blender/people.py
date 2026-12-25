@@ -282,10 +282,10 @@ def hair(P, m='hair'):
         for s in (-1, 1):
             n = 12 - layer
             for i in range(n):
-                k = (i+.45*layer+.35*g.random())/n; a = 58 + 124*k; c = rad(a); off = .001 + .005*layer; q = at(s*a, 10 - 6*layer*(1-k), off); end = 1.505 - .050*k + .050*layer*(1-.4*k) + .022*g.random(); ph = g.random()*tau; L = q.z-end; o = Vector((s*sin(c), cos(c), 0)); tw = Vector((s*cos(c), -sin(c), 0))*(1 if i % 2 else -1)
+                k = (i+.45*layer+.35*g.random())/n; a = 58 + 124*k; c = rad(a); off = .001 + .005*layer; q = at(s*a, 10 - 6*layer*(1-k), off); end = 1.418 - .050*k + .042*layer + .018*g.random(); ph = k*9 + layer*2.1; L = q.z-end; o = Vector((s*sin(c), cos(c), 0)); tw = Vector((s*cos(c), -sin(c), 0))
                 p = [top(s*a*.7, .012), at(s*(20+a*.5), 66, .012 + .003*layer), at(s*(8+a*.85), 40, off+.003), q]
-                for u, w, h in ((.30,.000,.4), (.58,-.010,.9), (.82,.002,.7), (1.,.017+.009*g.random(),.0)): p.append(q + Vector((0,0,-L*u + (.005 if u == 1. else 0))) + o*(w + .004*sin(ph+u*6)) + tw*(.012*h*sin(ph*.3+1) + (.008 if u == 1. else 0)))
-                clump(P, [Vector((v.x*.95, v.y, v.z)) for v in p], .0150 + .005*g.random(), 6, g=g)
+                for u in (.16,.32,.48,.64,.80,.92,1.): out = -.010*math.exp(-((u-.42)/.22)**2) + .040*smooth(.45,.95,u); p.append(q + Vector((0,0,-L*u)) + o*(out + .0065*smooth(0,.3,u)*sin(ph+u*12.5)) + tw*(.0085*smooth(0,.3,u)*cos(ph+u*12.5)))   # waves that neighbours share
+                clump(P, [Vector((v.x*.95, v.y, v.z)) for v in p], .0165 + .005*g.random(), 6, spread=1.05, g=g)
 def jaw(p):
     """1 where a beard grows, 0 where it does not."""
     d = p - HEAD; a = abs(math.degrees(math.atan2(d.x, d.y))); b = math.degrees(math.asin(max(-1, min(1, d.z/max(d.length, 1e-4)))))
@@ -315,7 +315,7 @@ def face(P):
     for name, f in parts.items(): q = bm.copy(); P.keep(q, f); P.add(name, q, wear=0)
     for s in (-1, 1):
         c = Vector((s*.0335, .0835, 1.6470)); b = bmesh.new(); bmesh.ops.create_uvsphere(b, u_segments=16, v_segments=12, radius=.0148); b.transform(Matrix.Translation(c)); P.add('sclera', b, 'head', 0, solid=True)
-        P.lathe('iris', [(.001,-.003),(.0088,-.003),(.0088,.0010),(.001,.0022)], c + Vector((0,.0135,0)), (-90,0,0), 18, 'head'); P.lathe('pupil', [(.001,-.001),(.0048,0),(.0042,.0010),(.001,.0014)], c + Vector((0,.0152,0)), (-90,0,0), 14, 'head'); P.lathe('white', [(.0005,-.001),(.0019,0),(.0005,.0008)], c + Vector((.0026,.0168,.0026)), (-90,0,0), 8, 'head')
+        P.lathe('holy', [(.001,-.003),(.0088,-.003),(.0088,.0010),(.001,.0022)], c + Vector((0,.0135,0)), (-90,0,0), 18, 'head'); P.lathe('pupil', [(.001,-.001),(.0048,0),(.0042,.0010),(.001,.0014)], c + Vector((0,.0152,0)), (-90,0,0), 14, 'head'); P.lathe('white', [(.0005,-.001),(.0019,0),(.0005,.0008)], c + Vector((.0026,.0168,.0026)), (-90,0,0), 8, 'head')
         
         for i in range(46):   # the brow, hair by hair: upright by the nose, lying flat toward the temple
             u = (i % 23 + .5)/23; row = i//23; a0 = 8+27*u; b0 = -1.2 + 6.4*sin(min(1,u*1.25)*pi*.62) - 5.*smooth(.65,1,u) + (row-.5)*2.6*(1-.75*u); q = at_skin(s*a0, b0)

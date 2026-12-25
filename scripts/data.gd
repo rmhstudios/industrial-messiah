@@ -182,7 +182,7 @@ const TECHS := {
 	canning = {name = "Canning", level = 4, cost = 12000, items = {refined = 150, plate = 200}, desc = "Canned spice: the export standard."},
 	steelwork = {name = "Duneforged steel", level = 4, cost = 14000, items = {plate = 300, residue = 200}, desc = "Residue has a use after all."},
 	electronics = {name = "Electronics", level = 4, cost = 18000, items = {wire = 300, glass = 150}, desc = ""},
-	autopilot = {name = "Harvester autopilot", level = 4, cost = 24000, items = {circuit = 40, gear = 120}, desc = "Harvesters drive themselves between field and pad."},
+	autopilot = {name = "Harvester autopilot", level = 3, cost = 12000, items = {wire = 160, gear = 120}, desc = "Harvesters drive themselves, and run for the rock when a worm comes."},
 	motors = {name = "Motors", level = 5, cost = 30000, items = {steel = 150, wire = 400}, desc = ""},
 	fuel = {name = "Spice fuel", level = 5, cost = 34000, items = {residue = 600, water = 300}, desc = "Fuel generators."},
 	shield = {name = "Body shield", level = 5, cost = 26000, items = {circuit = 80, glass = 80}, desc = "Stops fast attacks. Drives worms mad on open sand."},
@@ -236,6 +236,9 @@ const GIANTS := {
 ## The one airlifter of a crew. wait: seconds until it hooks on, near: the same with a liftwing dock that has power. fly: metres a second.
 const AIRLIFTER := {wait = 20.0, near = 10.0, fly = 34.0, hook = 2.6, perch = 18.0, high = 28.5, reach = 16.0, half = Vector2(17, 20), yard = 150.0}   ## seconds to hook on, how high it stands on its arms and over a hull, how far off it may be to hook
 const FLIES := ["thopter", "airlifter"]   ## vehicles whose height the pilot decides
+const FLEET_NOISE := 5.0   ## all vehicles together call worms no faster than one digging harvester, or a fleet would only feed them
+## Seconds without feed until a pen warns and until its worm is out. empty: nobody has moved in yet.
+const PEN := {warn = 180.0, out = 420.0, empty = 1e5}
 const OLD_WORM := {size = 2.0, hp = 4.0, from = 480.0, bite = 28.0}
 const BIG := ["leviathan", "old", "behemoth"]   ## kinds of harvester and worm that are not the usual one
 const HAND_RATE := 1.5            ## raw spice a second with the hand sifter
@@ -273,6 +276,8 @@ static func climb(rank: int, taken: float, reserve: float) -> Array:
 	if rank + 1 < PROPHECIES.size(): return [PROPHECIES[rank].pct * reserve, PROPHECIES[rank + 1].pct * reserve]
 	var n := legend(taken, reserve); return [(1.0 + n * LEGEND) * reserve, (1.0 + (n + 1) * LEGEND) * reserve]
 static func title(rank: int, taken: float, reserve: float) -> String: var n := legend(taken, reserve) if rank + 1 >= PROPHECIES.size() else 0; return PROPHECIES[rank].title + (" %d" % (n + 1) if n > 0 else "")
+## Seconds from raid to raid when no house is a friend, see Sim.hostility.
+const RAID_EVERY := Vector2(2000, 2900)
 ## Raiders' worth of trouble for one person at a rank. The first raid is three people, a finished planet draws two dozen.
 static func raid_size(rank: int) -> float: return 3.0 + maxf(0.0, rank - 3) * 1.6
 const LIGHT_DMG := 18.0
@@ -362,7 +367,7 @@ const OBJECTIVES := [
 	{id = "charter", rank = 3, text = "Buy the charter for a second erg with {market}", why = "A field gives less and less as it runs dry.", goal = 1, mark = "hub"},
 	{id = "steel", text = "Smelt 50 steel", why = "It uses up residue, which blocks a refinery once your stores are full of it.", goal = 50, mark = "", pick = "steelwork"},
 	{id = "circuit", text = "Make 40 circuits", why = "Glass comes from sand. Give each product its own line and join them at the assembler.", goal = 40, mark = "", pick = "electronics"},
-	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Harvesters then work without you, but they do not run from worms.", goal = 1, mark = "harvester", pick = "autopilot"},
+	{id = "auto", text = "Research the autopilot and switch it on with {auto}", why = "Harvesters then work without you, and run from worms. A rogue one still gets them.", goal = 1, mark = "harvester", pick = "autopilot"},
 	{id = "ride", text = "Research worm hooks, call a worm and ride it", why = "Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
 	{id = "messiah", text = "Take as much spice as this planet held when you landed", why = "", goal = 1, mark = ""},
 ]

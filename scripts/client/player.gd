@@ -378,7 +378,7 @@ func _aim() -> void:
 	if vehicle or worm: return
 	var best := 9.0
 	for e in w.ents.view.values():
-		if e.kind in ["harvester", "thopter", "airlifter"] and e.driver == 0 and e.state not in ["away", "home"] or e.kind == "harvester" and e.driver == 0:
+		if e.kind in ["harvester", "thopter", "airlifter"] and e.driver == 0 and (e.kind == "harvester" or e.state not in ["away", "home"]) or e.kind == "harvester" and e.driver == 0:
 			var q: float = w.ents.gap(e, p2())
 			if q < 5.0 and q < best: best = q; target = {use = "enter", id = e.id, text = "Fly ornithopter" if e.kind == "thopter" else "Fly the airlifter" if e.kind == "airlifter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")}
 		elif e.kind == "wreck" and e.pos.distance_to(p2()) < 9.0 and e.pos.distance_to(p2()) - 4.0 < best:

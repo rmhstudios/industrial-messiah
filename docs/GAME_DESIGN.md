@@ -49,6 +49,8 @@ The drag is slow (6.5 m/s) and as loud as digging, and the worm comes for the ha
 
 ## Raids
 
+One every 33 to 48 minutes while no house is a friend. A house at a standing of 40 counts half, one at 80 hardly at all, down to a fourth of the raids (`Sim.hostility`). They do not get bigger for being rarer.
+
 The first raid is about four people and none has a shield, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends a fighter who only runs up and swings against ranks 3, 5 and 8. They must win, falling at most once in the first raid.
 
 ## Tone

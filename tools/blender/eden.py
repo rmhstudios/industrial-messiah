@@ -81,10 +81,12 @@ def pinion(M, root, s, th, span, L, sweep=0., rows=ROWS, eyes=1, front=1.):
         tidy(bm); put(M, m, bm)
     M.tube(rows[-1][0], [A(i/12)+Y*front*span*.03-f*span*.004 for i in range(13)], span*.050, 10, span*.016)
     for k in range(eyes): q = .30+.26*k; eye_(M, A(q)+f*span*.10+Y*front*span*.075, Y*front, span*(.050-.010*k), e)
+def gleam(M, c, r, seg=18): M.ball('gleam', c, r, seg=max(10, min(seg, 20)))   # light that goes out from an eye
 def eye_(M, c, n, r, along, lid='gild', iris='holy', seg=18):
-    """A plain eye: white almond, gold iris, a slit, a rim."""
+    """An eye. A holy one is white all over and light goes out from it. With another iris: white almond, iris, a slit."""
     n = n.normalized(); X = (along-n*along.dot(n)).normalized(); Y = n.cross(X); Q = Matrix((X, Y, n)).transposed(); rot = [math.degrees(a) for a in Q.to_euler()]
-    M.ball('feather', c, r, (1.35,.86,.42), seg, rot); M.tube(lid, [c+X*cos(a)*r*1.38+Y*sin(a)*r*.90+n*r*.10 for a in [i*tau/(seg+seg//2) for i in range(seg+seg//2+1)]], r*.11, 6 if seg > 12 else 4)
+    M.ball('holy' if iris == 'holy' else 'feather', c, r, (1.35,.86,.42), seg, rot); M.tube(lid, [c+X*cos(a)*r*1.38+Y*sin(a)*r*.90+n*r*.10 for a in [i*tau/(seg+seg//2) for i in range(seg+seg//2+1)]], r*.11, 6 if seg > 12 else 4)
+    if iris == 'holy': gleam(M, c+n*r*.15, r*2.3, seg); return
     M.ball(iris, c+n*r*.20, r*.62, (1,1,.42), seg, rot); M.ball('dark', c+n*r*.34, r*.42, (.36,1,.36), max(6, seg*2//3), rot)
 @model
 def cypress(M):
@@ -254,7 +256,7 @@ def _ophan(M, part):   # whole, or one ring at a time, so that they can turn aga
     if part in ('', 'b'): wheel('lilac', 2.42, .74, (30,0,40), 8)
     if part in ('a', 'b'): return
     wheel('gild', 4.05, 1.08, (90,0,0), 12); C = Vector((0,0,0)); M.ball('feather', C, 1.55, seg=40)   # the great eye looks where it goes, and back
-    for d in (1,-1): face = (-90*d,0,0); at = lambda r0, r1, lift: [(max(.004, r0+(r1-r0)*i/8), math.sqrt(1.55**2-(r0+(r1-r0)*i/8)**2)+lift) for i in range(8, -1, -1)]; M.lathe('dark', C, at(.78,.92,.012), 48, rot=face); M.lathe('eye', C, at(0,.80,.02), 48, rot=face); M.ball('dark', (0,d*1.50,0), .54, (.36,.25,1), 18); M.ball('feather', (.27*d,d*1.53,.30), .13, (1,.4,1), 10)
+    for d in (1,-1): face = (-90*d,0,0); at = lambda r0, r1, lift: [(max(.004, r0+(r1-r0)*i/8), math.sqrt(1.55**2-(r0+(r1-r0)*i/8)**2)+lift) for i in range(8, -1, -1)]; M.lathe('gild', C, at(.90,1.04,.03), 48, rot=face); M.lathe('holy', C, at(0,.92,.02), 48, rot=face); gleam(M, (0,d*.75,0), 2.1, 20)
     for s in (-1,1):
         for th, z, span, ln, y, sw in ((56,2.1,9.6,6.6,-.75,.12),(10,.4,12.0,7.8,-.35,.20),(-44,-1.6,9.2,6.4,.0,.05)): pinion(M, Vector((s*math.sqrt(max(0, 3.95**2-z*z))*.90, y, z)), s, th, span, ln, sw)
 for _n, _p in (('ophan', ''), ('ophan_a', 'a'), ('ophan_b', 'b'), ('ophan_w', 'w')): REG[_n] = lambda M, p=_p: _ophan(M, p)
@@ -264,7 +266,7 @@ def thopter(M):
     # the wheel of eyes that somebody flies: a great eye you sit inside, wheels within wheels around it, six wings. y is ahead
     M.flies = True; M.fine = 4.; C = Vector((0,.9,3.5)); w, l = 1.42, 2.15; M.ball('feather', C, 1., (w,l,w), 40)
     at = lambda r0, r1, lift: [(max(.004, r0+(r1-r0)*i/8), l*math.sqrt(max(0, 1-((r0+(r1-r0)*i/8)/w)**2))+lift) for i in range(8, -1, -1)]; face = (-90,0,0)
-    M.lathe('gild', C, at(1.02,1.16,.035), 44, rot=face); M.lathe('holy', C, at(0,1.04,.02), 44, rot=face); M.lathe('dark', C, at(0,.47,.035), 32, rot=face); M.ball('feather', C+Vector((.27,l*.955,.34)), .13, (1,.35,1), 12)
+    M.lathe('gild', C, at(1.02,1.16,.035), 44, rot=face); M.lathe('holy', C, at(0,1.04,.02), 44, rot=face); gleam(M, C+Vector((0,l*.55,0)), 2.3, 20)
     for i in range(16): a = i*tau/16; M.tube('gild', [C+Vector((cos(a)*r, l*math.sqrt(1-(r/w)**2)+.035, sin(a)*r)) for r in (.52,.70,.88,1.03)], .018, 5)   # the iris is the glass you look through
     for k in range(3):   # the back of the head wears feathers
         n = 16; y = -.15-.62*k; r = w*math.sqrt(1-(y/l)**2); bm = bmesh.new()
@@ -348,9 +350,9 @@ def airlifter(M):
     M.flies = True; M.fine = 7.; B = tube_body([(-17,.9,.9,1.2),(-13,2.6,2.3,.6),(-4,3.9,3.3,.4),(6,4.1,3.5,.4),(14,3.3,2.8,.2),(17.4,2.7,2.3,-.2)]); torso(M, B, -17, 17.4); coat(M, B, -14.5, 16.8, 9, 13, 5.6, 2.9, ('feather','feather','peach'), lambda y, a: .62 < a < .88)
     H = Facet([(17.4,(1.5,-2.9),(2.9,-2.0),(3.6,-.2),(2.8,1.6),(.9,2.3)),(21.0,(1.4,-3.1),(2.7,-2.2),(3.4,-.6),(2.5,1.0),(.7,1.6)),(24.2,(.9,-2.8),(1.8,-2.2),(2.3,-1.2),(1.6,-.1),(.45,.3)),(25.8,(.4,-2.4),(.8,-2.1),(1.0,-1.6),(.7,-1.1),(.2,-.9))])
     for i in range(3):
-        for j in range(10): pane(M, 'glass' if i < 2 else 'eye', H.cell(i, j), (0,1,0,1), .06, 0, .05, .02)
+        for j in range(10): pane(M, 'glass' if i < 2 else 'holy', H.cell(i, j), (0,1,0,1), .06, 0, .05, .02)
         r = H.k[i]; [M.tube('gild', [r[j], r[(j+1)%10]], .22 if i == 0 else .10, 6) for j in range(10)]; [M.tube('gild', [r[j], H.k[i+1][j]], .08, 5) for j in range(10)]
-    M.ball('dark', (0,25.75,-1.72), 1.02, (1,.40,.80), 16); wheel_(M, 'gild', (0,17.0,-.3), (0,1,0), 3.75, .95, 10, 'lilac'); wheel_(M, 'gild', (0,1.0,.4), (0,1,.0), 7.0, 1.15, 14, 'peach'); wheel_(M, 'lilac', (0,1.0,.4), (.0,.86,.5), 5.75, .80, 0)
+    gleam(M, (0,24.9,-1.6), 3.6, 20); wheel_(M, 'gild', (0,17.0,-.3), (0,1,0), 3.75, .95, 10, 'lilac'); wheel_(M, 'gild', (0,1.0,.4), (0,1,.0), 7.0, 1.15, 14, 'peach'); wheel_(M, 'lilac', (0,1.0,.4), (.0,.86,.5), 5.75, .80, 0)
     train(M, -14.8, 1.0, 1.0, 14.5, 9, 2.5)
     for s in (-1, 1):
         for y in (-12., 12.): vane(M, (s*2.4,y+.6,1.0), (s*16.4,y+.4,.5), s, 9.6, .10, 9)
@@ -361,7 +363,7 @@ def airlifter(M):
 def liftwing(M):
     # the small sister, for harvesters: one pair of double wheels, a plain eye for a head
     M.flies = True; M.fine = 2.5; B = tube_body([(-4.8,.25,.25,.2),(-3.4,.75,.66,.1),(0,1.08,.95,.08),(3,.95,.85,.05),(4.6,.6,.55,-.02)]); torso(M, B, -4.8, 4.6, 12, 16); coat(M, B, -4.0, 4.4, 6, 10, 2.1, 1.05, ('feather','peach'), lambda y, a: .62 < a < .88)
-    M.ball('feather', (0,5.1,-.05), 1.0, seg=30); C = Vector((0,5.1,-.05)); at = lambda r0, r1, lift: [(max(.004, r0+(r1-r0)*i/6), math.sqrt(1-(r0+(r1-r0)*i/6)**2)+lift) for i in range(6, -1, -1)]; M.lathe('dark', C, at(.56,.66,.010), 32, rot=(-90,0,0)); M.lathe('holy', C, at(0,.57,.014), 32, rot=(-90,0,0)); M.lathe('dark', C, at(0,.27,.022), 24, rot=(-90,0,0)); wheel_(M, 'gild', (0,4.35,0), (0,1,0), 1.22, .30, 8, 'lilac'); wheel_(M, 'gild', (0,-.2,.1), (0,1,0), 2.05, .36, 10, 'peach')
+    M.ball('feather', (0,5.1,-.05), 1.0, seg=30); C = Vector((0,5.1,-.05)); at = lambda r0, r1, lift: [(max(.004, r0+(r1-r0)*i/6), math.sqrt(1-(r0+(r1-r0)*i/6)**2)+lift) for i in range(6, -1, -1)]; M.lathe('gild', C, at(.60,.72,.02), 32, rot=(-90,0,0)); M.lathe('holy', C, at(0,.62,.014), 32, rot=(-90,0,0)); gleam(M, C+Vector((0,.5,0)), 1.5, 20); wheel_(M, 'gild', (0,4.35,0), (0,1,0), 1.22, .30, 8, 'lilac'); wheel_(M, 'gild', (0,-.2,.1), (0,1,0), 2.05, .36, 10, 'peach')
     train(M, -4.2, .2, .3, 4.4, 7, .85)
     for s in (-1, 1): vane(M, (s*.7,.7,.3), (s*4.5,.5,.14), s, 3.3, .10, 7); [M.ball('gild', (s*.84,y,-.3), .42, seg=14) for y in (-3.0, 2.5)]
     raise_(M, (.62,.5,.8), 52, 4.7, 3.0, .30, 1); rim(M, .34, 1.05, (-1.25,1.25), 6); reach(M, .306, 2.6, 4.9)
@@ -488,7 +490,7 @@ def reactor(M):
 
 def watcher(M, c, r, wings=1.0, tilt=0., n=3):
     """An eye that keeps watch, looking along +Y, with a collar of gold and wings of its own."""
-    c = Vector(c); M.lathe('white', c, [(.01,-r)]+[(r*sin(k*pi/16), -r*cos(k*pi/16)) for k in range(1, 14)]+[(r*.50,r*.866),(.02,r*.84)], 26, rot=(-90,0,0)); M.lathe('holy', c, [(r*.56,r*.80),(r*.53,r*.89),(r*.30,r*1.02),(.02,r*1.05)], 24, rot=(-90,0,0)); M.lathe('dark', c, [(r*.24,r*.98),(r*.23,r*1.045),(r*.15,r*1.075),(.01,r*1.09)], 18, rot=(-90,0,0)); M.ball('white', c+Vector((-r*.20, r*1.02, r*.24)), r*.09, seg=8)
+    c = Vector(c); M.lathe('white', c, [(.01,-r)]+[(r*sin(k*pi/16), -r*cos(k*pi/16)) for k in range(1, 14)]+[(r*.50,r*.866),(.02,r*.84)], 26, rot=(-90,0,0)); M.lathe('holy', c, [(r*.70,r*.66),(r*.66,r*.82),(r*.40,r*1.00),(.02,r*1.07)], 24, rot=(-90,0,0)); ring_(M, 'gild', c+Vector((0,r*.69,0)), Vector((0,1,0)), r*.73, r*.065, 28, 6); gleam(M, c+Vector((0,r*.55,0)), r*1.75)
     ring_(M, 'gild', c+Vector((0,r*.12,0)), Vector((0,1,0)), r*1.06, r*.13)
     for s in (-1,1):
         for k in range(n): a = .15+k*.55+tilt; o = Vector((s*cos(a), -.12, sin(a))); petal(M, ('white','lilac','peach')[k % 3], c+o*r*.95-Vector((0,r*.25+k*.02,0)), o, Vector((0,1,0)), r*2.2*wings*(1-.12*k), r*.95*wings, .10, -.25, .45, 6, 4, .02)
@@ -1227,7 +1229,7 @@ def behemoth(M):
     B = lambda a, b: N(3.18+.62*b, .165+.17*a)+_out(N,3.18+.62*b,.165+.17*a)*.07; sheet(M, 'glass', lambda u, v: B(u,v), 14, 6, .05); [M.tube('gild', [B(k/5,j/6) for j in range(7)], .075, 6) for k in range(6)]; [M.tube('gild', [B(k/14,b) for k in range(15)], .10, 6) for b in (0,1)]
     for k in range(9): v = .16+.18*k/8; petal(M, 'sail' if k % 2 else 'white', N(3.12,v), _out(N,3.12,v)*.5+Vector((0,1,.1)), (0,0,1), 1.0, .85, .2, .3, .3, 4, 2, .05)
     for s in (-1,1):
-        eye_(M, Vector((s*4.55,28.9,7.7)), Vector((s,.42,.22)), 1.0, Vector((0,1,0)), seg=22); [dab(M, 'sail', N(u, .5-s*(.5-v) if s < 0 else v)+Vector((s*.02,0,0)), (s,0,.25), r, .08, 14) for u, v, r in ((1.1,.06,.7),(1.8,.10,.5),(1.5,.0,.45))]
+        eye_(M, Vector((s*4.55,28.9,7.7)), Vector((s,.42,.22)), 1.0, Vector((0,1,0)), iris='panegold', seg=22); [dab(M, 'sail', N(u, .5-s*(.5-v) if s < 0 else v)+Vector((s*.02,0,0)), (s,0,.25), r, .08, 14) for u, v, r in ((1.1,.06,.7),(1.8,.10,.5),(1.5,.0,.45))]
         lantern(M, (s*10.5,31.3,6.7), .72); M.tube('gild', [(s*10.3,30.2,5.4),(s*10.45,30.4,6.4),(s*10.5,31.0,6.7)], .15, 7)
         M.poly('gild', [(24.5,5.6),(28,5.9),(33,4.9),(35.4,3.4),(35.2,2.2),(32.6,.9),(29.6,.9),(28.4,2.8),(24.5,3.6)], .5, (s*10.2-.25,0,0), (90,0,90), .06); dab(M, 'white', (s*10.5,30.75,2.375), (s,0,0), 1.15, .15, 22); ring_(M, 'gild', (s*10.6,30.75,2.375), (1,0,0), 1.15, .14, 24, 6)
     K = Loft([(26.5,10.0,.6,.5,5.3,5),(30.2,10.2,.7,.4,5.2,5),(33.6,10.1,.5,.4,4.3,5),(35.6,9.7,.3,.3,3.3,5)]); skin(M, 'white', K, 10, 30); M.tube('gild', [(-10,34.7,4.15),(10,34.7,4.15)], .20, 6); [petal(M, ('sail','white')[k % 2], (-9.4+1.045*k,34.6,3.95), (0,1,-.75), (0,.6,1), 1.9, 1.15, .15, .2, .2, 5, 3, .08) for k in range(19)]
@@ -1254,7 +1256,7 @@ def leviathan(M):
     for i in range(0,30,3): a, b = Q[i], Q[i+1]; (abs(a[0]-b[0]) < 2.2) and M.tube('gild', [at(a[0]+(b[0]-a[0])*t/8, a[1]+(b[1]-a[1])*t/8, .24) for t in range(9)], .035, 4)
     for s in (-1,1):
         for k in range(13): u = 1.6+.42*k; p = L(u, .5 if s < 0 else 0.)+Vector((s*.18,0,0)); M.ball('glow', p, .30, (.5,1,1), 10); ring_(M, 'gild', p, (1,0,0), .38, .09, 16, 5)
-        e = L(6.75, .455 if s < 0 else .045); eye_(M, e+Vector((s*.15,0,0)), Vector((s,.30,.28)), .85, Vector((0,1,0)), seg=22)
+        e = L(6.75, .455 if s < 0 else .045); eye_(M, e+Vector((s*.15,0,0)), Vector((s,.30,.28)), .85, Vector((0,1,0)), iris='panegold', seg=22)
         for k, m in enumerate(('sea','lilac','white')): petal(M, m, (s*(7.6-.2*k),5.5-.5*k,5.7-.22*k), (s*.80,-.62,.10-.08*k), (0,0,1), 6.6-1.1*k, 3.0-.4*k, .15, .18, .2, 9, 4, .22)
         for k, m in enumerate(('sea','lilac')): petal(M, m, (s*.3,-24.8,10.7+.1*k), (s*.82,-.32,.52+.06*k), (0,-.5,1), 8.2-1.6*k, 4.0-.7*k, .2, -.18, .3, 10, 4, .25)
         lantern(M, (s*6.6,21.7,5.9), .55); [ring_(M, 'gild', (s*4,y,z), (1,0,0), .5, .13, 18, 6) for y, z in ((-1.4,14.25),(-13.6,13.1))]
@@ -1456,7 +1458,7 @@ def shrine(M):   # four young trees grown together over a light: "the trees of t
 @model
 def rack(M):   # a cupboard with two arches: oil and wine in jars, bread, fruit, scrolls, folded linen
     M.fine = .5; rng = random.Random(11)
-    for x in (-.88,0,.88): M.box('leather', (x,0,0), (.075,.86,1.72), bevel=.012); M.box('gild', (x,-.435,.06), (.03,.012,1.60), bevel=0)
+    for x in (-.88,0,.88): M.box('leather', (x,0,0), (.075,.86,2.13 if x else 1.72), bevel=.012); M.box('gild', (x,-.435,.06), (.03,.012,1.60), bevel=0)
     for z in (.10,.66,1.20): M.box('leather', (0,0,z), (1.80,.88,.045), bevel=.01); M.box('gild', (0,-.443,z+.008), (1.76,.012,.028), bevel=0)
     for s in (-1,1): M.poly('leather', [(-.44,-.02),(-.40,-.02)]+[(-.40*cos(k/12*pi), .40*sin(k/12*pi)*.95) for k in range(1,12)]+[(.40,-.02),(.44,-.02),(.44,.52),(-.44,.52)], .06, (s*.44,-.37,1.62), (90,0,0), 0); [M.poly('gild', [(r*cos(k/12*pi), r*.95*sin(k/12*pi)) for k in range(13)]+[((r-.022)*cos(k/12*pi), (r-.022)*.95*sin(k/12*pi)) for k in range(12,-1,-1)], .012, (s*.44,-.43,1.62), (90,0,0), 0) for r in (.422,)]
     M.box('leather', (0,0,2.13), (1.90,.92,.05), bevel=.015); M.box('gild', (0,-.462,2.14), (1.88,.012,.03), bevel=0); _swag(M, (-.88,-.45,2.12), (.88,-.45,2.12), 2, .11, (0,-1,0), 1.2)

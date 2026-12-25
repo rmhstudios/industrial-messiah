@@ -52,7 +52,7 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | `leviathan` | whale with stars on its back, riding on two waves (Job 41:1) | Leviathan |
 | `garage` `airfield` `study` `workshop` | the ark, a flower to land on, an open scroll, the carpenter's shop | Ark, Landing flower, Scriptorium, Carpenter's shop |
 
-- Holy figures have open eyes that glow (`holy` in `Mats.SLOTS`). The statue sleeps, soldiers have no eyes, the serpent's eye does not glow.
+- The open eyes of whoever is holy (the main character, angels, watchers) are white all over, without iris or pupil, and light goes out from them: material `holy`, and around it a shell of `gleam` that only adds light. On a face keep it soft enough to see the lids. Large eyes get a thin `gild` rim. The statue sleeps, soldiers have no eyes, the serpent keeps its gold eye with a slit, beasts have gold ones.
 - Layers of cloth are pressed under each other with `tuck` in `people.py`. Without it linen shows through wool.
 - `tools/shot.sh OUT 1280x720 works` with `EXTRA="--near shrine:1.0,veins:1.6 --count 1"` pictures buildings and what lies in the land: `veins`, `rock1` to `rock3`, `ribs`, `stones`, `rubble`.
 - A pattern on the ground must not be turned by a direction that changes from place to place: far from the middle of the map it shears. `river.gdshader` blends sixteen fixed directions.

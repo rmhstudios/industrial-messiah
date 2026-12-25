@@ -3,7 +3,7 @@ Godot sees front as -Z. Every material name is a slot that scripts/client/mats.g
 import bpy, bmesh, math, os
 from mathutils import Vector, Matrix, Euler
 
-COL = dict(holy=(1,.85,.45), flame=(1,.4,.15), stem=(.12,.45,.2), hollow=(0,0,0), peach=(.95,.62,.42), lilac=(.58,.48,.85), eye=(.95,.55,.06), iris=(.20,.08,.03), pupil=(.02,.01,.015), sclera=(.88,.82,.76), lip=(.46,.23,.17), hairlight=(.34,.18,.09), wool=(.40,.27,.17), stubble=(.37,.23,.16), hair=(.24,.12,.06), sash=(.42,.07,.07), halo=(1,.80,.38), gild=(.80,.55,.18), rust=(.36,.18,.10), hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), copper=(.62,.32,.17),
+COL = dict(holy=(1,1,1), gleam=(1,1,1), flame=(1,.4,.15), stem=(.12,.45,.2), hollow=(0,0,0), peach=(.95,.62,.42), lilac=(.58,.48,.85), eye=(.95,.55,.06), iris=(.20,.08,.03), pupil=(.02,.01,.015), sclera=(.88,.82,.76), lip=(.46,.23,.17), hairlight=(.34,.18,.09), wool=(.40,.27,.17), stubble=(.37,.23,.16), hair=(.24,.12,.06), sash=(.42,.07,.07), halo=(1,.80,.38), gild=(.80,.55,.18), rust=(.36,.18,.10), hull=(.56,.44,.31), hull2=(.33,.27,.22), dark=(.09,.085,.08), steel=(.42,.41,.40), concrete=(.63,.53,.41), concrete2=(.45,.37,.29), copper=(.62,.32,.17),
     armour_a=(.68,.58,.44), armour_b=(.46,.42,.36), armour_c=(.46,.17,.10), paint=(.68,.58,.44), paint2=(.46,.42,.36), oxide=(.46,.17,.10), stone=(.60,.51,.40), enamel=(.92,.86,.74), pane=(.10,.16,.18), tube=(.10,.16,.18), paper=(.70,.60,.42),
     gold=(.85,.58,.22), rubber=(.045,.042,.04), glass=(.10,.16,.18), glow=(1,.42,.10), glowblue=(.18,.55,1), cloth=(.42,.34,.25), cloth2=(.13,.14,.17), quilt=(.20,.20,.23), leather=(.20,.13,.09), skin=(.52,.34,.24),
     worm=(.50,.40,.31), wormin=(.42,.17,.12), tooth=(.90,.84,.70), rock=(.55,.36,.24), spice=(.85,.36,.10), house=(.5,.1,.1), wing=(.5,.45,.38), duck=(.95,.75,.10), brick=(.70,.52,.33), water=(.1,.4,.7), white=(.85,.83,.78), belt=(.06,.06,.06), sail=(.66,.52,.36), film=(.10,.09,.08), blade=(.12,.115,.11), inner=(.02,.02,.02), strut=(.12,.115,.11), pit=(.02,.02,.02), armour=(.16,.155,.145), armour2=(.09,.088,.085), horn=(.34,.31,.29))
@@ -30,15 +30,16 @@ def _shade(job):
         es = [e.calc_face_angle_signed(0) for e in v.link_edges if len(e.link_faces) == 2]; c, c0 = max(es, default=0), min(es, default=0)
         out.append((extra and extra(k, v), ((1-hit/len(rays),)*3 if GREY else (1-hit/len(rays), _soft(.25, .8, c)*wk, _soft(.2, .8, -c0))) + (1.,)))
     return out
-def shade(layers, far, lift, extra=None, ghosts=()):
+def shade(layers, far, lift, extra=None, ghosts=(), light={}):
     """Per vertex: how much sky it sees, how rubbed its edge is, how deep in a corner it lies. -> [[(extra(k, v), colour)]].
-    layers: [(bmesh in one common space, wear)]. All of them cast shade on each other. Spread over the processor's cores."""
+    layers: [(bmesh in one common space, wear)]. All of them cast shade on each other, but for faces with the material light[layer]. Spread over the processor's cores."""
     global _JOB; import multiprocessing as mp; from mathutils.bvhtree import BVHTree
     all_ = bmesh.new()
     for k, (bm, w) in enumerate(layers):
         bm.normal_update(); bm.verts.ensure_lookup_table()
         if k in ghosts: continue   # not always there, so it casts no baked shade
         me = bpy.data.meshes.new('t'); bm.to_mesh(me); all_.from_mesh(me); bpy.data.meshes.remove(me)
+        if k in light: all_.faces.ensure_lookup_table(); bmesh.ops.delete(all_, geom=[f for f in all_.faces[-len(bm.faces):] if f.material_index == light[k]], context='FACES')
     rays = [Vector((math.sin(a)*r, math.cos(a)*r, math.sqrt(1-r*r))) for a, r in ((i*2.39996, math.sqrt((i+.5)/32)) for i in range(32))]; _JOB = (layers, BVHTree.FromBMesh(all_), rays, far, lift, extra)
     jobs = [(k, i, min(i+400, len(q[0].verts))) for k, q in enumerate(layers) for i in range(0, len(q[0].verts), 400)]
     with mp.get_context('fork').Pool(4) as pool: parts = pool.map(_shade, jobs, 1)
@@ -137,7 +138,7 @@ class Model:
                 bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True)
             bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
         ground = bmesh.new(); r = size*2; q = [ground.verts.new((x*r, y*r, -.02 if lo.z < -.3 else lo.z-.001)) for x, y in ((-1,-1),(1,-1),(1,1),(-1,1))]; ground.faces.new(q); sits = lo.z < -.3
-        baked = shade([(bm, 1.) for bm in L] + ([(ground, 0.)] if sits else []), far, size*.0006 + .001); ground.free(); objs = {}
+        baked = shade([(bm, 1.) for bm in L] + ([(ground, 0.)] if sits else []), far, size*.0006 + .001, light={k: p['mats'].index('gleam') for k, p in enumerate(s.parts.values()) if 'gleam' in p['mats']}); ground.free(); objs = {}
         for (n, p), bm, info in zip(s.parts.items(), L, baked):
             col = bm.loops.layers.float_color.new('Color'); bm.verts.index_update()
             for f in bm.faces:

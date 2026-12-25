@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -35,16 +35,27 @@ def metal(d, f, n=9, dec=5., seed=0):
 def thump(d, f0=110, f1=38, k=6): return sweep(d, f0, f1, k)*env(d, .002, None, 2.4)
 
 def drum(): d = 1.5; save('drum', taiko(d, 44) + .5*filt(noise(d), 200, 1400)*env(d, .001, .05) + .30*filt(noise(d), 700, 3200)*env(d, .01, .35), .9)
+def fight():
+    """Swords. The knights are ink and smoke, so a hit is a heavy blow into something that tears and breathes out, never flesh. A parry rings like a
+    bell in the key of the music, D and A, the one bright sound in a fight. A knight that falls lets go of a breath and the bell answers from afar."""
+    global R; R = np.random.default_rng(41)
+    def whoosh(d, at, lo, hi, w):   # air parts before the blade: thin, then full, then gone
+        t = T(d); g = np.exp(-((t - at)/w)**2)*(t < at) + np.exp(-((t - at)/(w*1.7))**2)*(t >= at); return filt(noise(d), lo, lo*3.2)*g + filt(noise(d), hi, hi*2.4)*g**3*.55
+    def blow(d, f0, f1, g=2.6): x = sat(sweep(d, f0, f1, 9)*env(d, .001, None, 3.2)*g); return filt(x, 55) + .5*filt(sat(x*2), 150, 700)   # the second part is what small speakers can play
+    def breath(d, lo, hi, a=.06): return filt(noise(d), lo, hi)*env(d, a, None, 2.6)*wobble(d, 26, .55)
+    def tear(d): t = T(d); return filt(noise(d)*(R.random(len(t)) < .16*np.exp(-t*9)), 700, 5200)*2.4   # ink that rips
+    def bell(f, d, dec): t = T(d); return sum(np.sin(TAU*f*k*t + i)*a*np.exp(-t*dec*q)*(1 + .25*np.sin(TAU*(1.1 + i*.7)*t)) for i, (k, a, q) in enumerate(((.5, .5, .55), (1, 1, 1), (1.19, .45, 1.3), (1.5, .4, 1.5), (2.01, .7, 1.8), (2.66, .3, 3), (3.98, .28, 4.5), (5.3, .16, 7))))
+    for i in range(3): d = .42; save(f'swing{i+1}', whoosh(d, .13 + i*.015, 420 + i*110, 2300 + i*420, .055), .55)
+    d = .75; save('swing_heavy', whoosh(d, .30, 210, 1500, .11) + .16*sweep(d, 190, 75)*np.exp(-((T(d) - .33)/.13)**2), .75)
+    for i in range(3): d = .9; k = 1 + (i - 1)*.09; save(f'hit{i+1}', mix(d, (0, blow(.45, 270*k, 62*k)), (0, filt(noise(.09), 700, 5200)*env(.09, .0005, .06, 3)*1.5), (.004, tear(.4)*1.3), (.03, breath(.8, 260*k, 1500*k)*1.5)), .8)
+    d = 2.2; save('parry', verb(mix(1.9, (0, blow(.5, 280, 66)*.55), (0, filt(noise(.12), 3200, 14000)*env(.12, .0004, .07, 3)*1.1), (0, metal(.5, 1960, 8, 14, 2)*.4), (.004, bell(587.3, 1.8, 2.6)*.52), (.012, bell(880, 1.6, 3.2)*.34)), 1.9, .3, 6500)[:int(d*SR)], .72)
+    for i in range(3): d = .8; k = (1, 1.12, .91)[i]; save(f'clang{i+1}', mix(d, (0, blow(.35, 230*k, 70)*.6), (0, filt(noise(.08), 2200, 9000)*env(.08, .0005, .05, 3)*1.1), (0, metal(.7, 505*k, 8, 8, 4 + i)*.7), (.018, metal(.4, 1370*k, 5, 17, 9 + i)*.34)), .7)
+    d = 2.6; save('fall', verb(mix(2.2, (0, breath(1.3, 170, 1100, .12)*2.2), (.05, breath(1.6, 900, 3600, .5)*.8), (.10, blow(.6, 150, 58, 1.8)*.7), (.42, bell(293.7, 1.7, 2.2)*.16), (.60, bell(440, 1.6, 2.4)*.11)), 2.2, .4, 5000)[:int(d*SR)], .7)
 def sfx():
-    drum()
+    drum(); fight()
     for i in range(4):
         d = .26; save(f'step_sand{i+1}', filt(noise(d), 380 + i*70, 3400)*env(d, .03, None, 2.2)*wobble(d, 60, .7) + .35*filt(noise(d), None, 180)*env(d, .01, .12), .5)
         d = .16; save(f'step_rock{i+1}', filt(noise(d), 900, 6000)*env(d, .001, .05, 3)*.5 + thump(d, 190 + i*18, 90)*.6 + filt(noise(d), 300, 1400)*env(d, .002, .12)*.4, .5)
-    for i in range(3): d = .32; save(f'swing{i+1}', filt(noise(d), 700 + i*220, 4200)*np.sin(np.pi*np.clip(T(d)/.26, 0, 1))**3, .5)
-    d = .55; save('swing_heavy', filt(noise(d), 260, 1900)*np.sin(np.pi*np.clip(T(d)/.5, 0, 1))**4 + .3*sweep(d, 190, 80)*env(d, .15), .6)
-    d = .4; save('hit', mix(d, (0, thump(.3, 170, 55)), (0, filt(noise(.2), 500, 3000)*env(.2, .001, .1)), (.02, filt(noise(.3), 200, 900)*env(.3, .01)*.7)), .8)
-    d = 1.3; save('parry', metal(d, 1240, 9, 5, 2) + .8*metal(d, 1873, 7, 7, 3) + filt(noise(d), 4000)*env(d, .001, .06)*1.2, .6)
-    d = .5; save('clang', metal(d, 620, 7, 11, 4) + thump(d, 160, 70)*.8 + filt(noise(d), 2000)*env(d, .001, .04), .6)
     d = .6; t = T(d); save('shield', np.sin(TAU*92*t + 5*np.sin(TAU*184*t)*np.exp(-t*7))*env(d, .004, None, 2) + filt(noise(d), 2500, 7000)*env(d, .001, .1)*.4, .5)
     d = .22; save('dart', filt(noise(d), 1400, 7000)*env(d, .001, .12, 3) + sweep(d, 900, 170, 6)*env(d, .001, .1)*.8, .5)
     d = 1.2; save('harpoon', mix(d, (0, thump(.6, 140, 34)*1.2), (0, filt(noise(.5), 300, 5000)*env(.5, .001, .35)), (.06, metal(1.1, 340, 6, 5, 6)*.4), (.1, filt(noise(.9), 1200, 3000)*env(.9, .1)*.25)), .8)
@@ -52,7 +63,6 @@ def sfx():
     d = .1; save('chip', metal(d, 2100, 4, 40, 7) + filt(noise(d), 2000)*env(d, .001, .03), .35)
     d = .5; save('sift', filt(noise(d), 900, 5200)*np.sin(np.pi*np.clip(T(d)/.5, 0, 1))**1.5*wobble(d, 34, .8), .45)
     d = .5; save('land', thump(d, 90, 40)*.9 + filt(noise(d), 200, 2600)*env(d, .004)*.8, .7)
-    d = .7; save('fall', mix(d, (0, filt(noise(.3), 200, 1500)*env(.3, .05)), (.16, thump(.45, 100, 42)*1.2), (.16, filt(noise(.5), 250, 2600)*env(.5, .004)*.7)), .6)
     d = .35; save('hurt', thump(d, 210, 60)*1.2 + filt(noise(d), 150, 1100)*env(d, .002), .7)
     d = .3; save('cloth', filt(noise(d), 500, 2800)*np.sin(np.pi*T(d)/d)**2*wobble(d, 40, .7), .35)
     d = .7; save('draw', filt(noise(d), 2600, 9000)*np.clip(T(d)/.35, 0, 1)**2*env(d, .3) + metal(d, 2300, 5, 7, 8)*np.clip(T(d)/.3, 0, 1)**3*.4, .4)
@@ -99,4 +109,4 @@ def duduk(f0, f1, d):  # reed with breath and slow vibrato, sliding in
     t = T(d); f = f1 + (f0 - f1)*np.exp(-t*14); f = f*(1 + .011*np.sin(TAU*5.1*t)*np.clip((t - .35)/.5, 0, 1)); p = np.cumsum(f)/SR; x = sum(np.sin(TAU*p*k + .3*k)*a for k, a in enumerate((1, .15, .62, .1, .34, .06, .16, .03, .07), 1)); g = np.clip(t/.12, 0, 1)*np.clip((d - t)/.28, 0, 1)*(.85 + .15*np.sin(TAU*5.1*t)); return (filt(x, 200, 2600) + filt(R.standard_normal(len(t)), 900, 3600)*.05)*g
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight)[a]()

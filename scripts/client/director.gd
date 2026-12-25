@@ -348,7 +348,21 @@ func _flight(dt: float) -> void:
 var done := false
 func set_script_done() -> void:
 	if done: return
-	done = true; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out); print("SHOT ", a.out, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " cpu ms ", snappedf(w.frame_ms, 0.01), " sim ms ", snappedf(Net.sim_ms, 0.01)); get_tree().quit()
+	done = true; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out); print("SHOT ", a.out, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " cpu ms ", snappedf(w.frame_ms, 0.01), " sim ms ", snappedf(Net.sim_ms, 0.01)); if a.has("census"): await _census()
+	get_tree().quit()
+## `--census`: where the triangles of this picture come from, in thousands.
+func _census() -> void:
+	var v := get_viewport().get_viewport_rid(); for q in [["seen", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadows", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]]: print("SHOT %s: %d draws, %d thousand triangles" % [q[0], RenderingServer.viewport_get_render_info(v, q[1], RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(v, q[1], RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000])
+	var r := w.garden.census(w.cam_pos()); for k in r: print("SHOT plants %s: %d, %d thousand all around" % [k, r[k][0], r[k][1]])
+	var count := func() -> int:
+		for i in 3: await RenderingServer.frame_post_draw
+		return RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+	var groups := {}; for n in w.get_children(): if n is Node3D and n.visible: var g := n as MultiMeshInstance3D; var k := "%s" % (n.get_script().get_global_name() if n.get_script() else &"") if n.get_script() else (g.multimesh.mesh.resource_path.get_file().get_slice(".", 0) if g else n.get_class() + " " + n.name); groups[k] = groups.get(k, []) + [n]
+	for k in groups:
+		if k in ["Player", "SkyView"]: continue
+		var all: int = await count.call(); for n in groups[k]: n.visible = false
+		var less: int = await count.call(); for n in groups[k]: n.visible = true
+		if all - less > 20000: print("SHOT shadows of %s: %d thousand" % [k, (all - less) / 1000])
 ## Hitch hunt: crosses the planet at the speed of an ornithopter while things are built, wrecked, fought over and saved.
 func flight() -> void:
 	Probe.next(t); if frames == 60: Probe.parts.clear(); Probe.worst.clear()   # the first second is loading

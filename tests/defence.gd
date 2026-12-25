@@ -10,7 +10,7 @@ func _init() -> void:
 	if not "all" in a:
 		for q in PROMISES: var r := several(q[0], q[1], verses); var good: bool = r[0] >= q[2] and r[0] <= q[3]; bad = bad or not good; print("  %s rank %d, %d turrets, %d barracks: %.1f buildings lost, %d %% of raids broken" % ["ok  " if good else "FAIL", q[0], q[1][0], q[1][1], r[0], r[1]])
 		quit(1 if bad else 0); return
-	print("rank  size   turrets+barracks: buildings lost of 40, share of raids broken")
+	print("rank  size   turrets+barracks: buildings lost of 52 and the defences, share of raids broken")
 	for rank in [3, 5, 7, 9, 11, 13, 15]:
 		var line := "%4d %5.1f  " % [rank, Data.raid_size(rank)]
 		for q in WAYS:

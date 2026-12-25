@@ -55,6 +55,15 @@ Render scale with FSR 2.2, then shadows, volumetric haze, global illumination, s
 tools/shot.sh /tmp/out 960x540 hub factory
 ```
 
+`EXTRA="--census"` adds where the triangles come from: what is seen, what goes into shadow maps, the plants by kind, and the shadows of each group, found by hiding it. **Most triangles are shadows**, because every shadow map draws its casters again:
+
+| Scene | Before | Now |
+|---|---|---|
+| A pilgrim in the lilies | 4.5 M | 1.5 M |
+| Harvester at work | 5.1 M | 2.2 M |
+
+What made the difference: people are sorted into four batches by distance (`Figures.PLAIN`, `NativeFigures.watch`), the last of which is plain and only casts shadows, and trees cast the shadow of their far shape (`Garden.LAYERS`, `SHADE`). `Mats.plainer` makes the simpler meshes from what the import already worked out. A batch always draws its most detailed mesh, so anything with many triangles that stands in a crowd needs this.
+
 For numbers to compare, the benchmark flies one lap over a full base with a battle in it:
 
 ```bash

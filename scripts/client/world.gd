@@ -67,6 +67,7 @@ func trouble(b: Factory.B) -> String:
 func rumble(v: float) -> void: player.trauma = maxf(player.trauma, v)
 func shake(v: float) -> void: player.trauma = minf(1.0, player.trauma + v)
 
+const ROCKS := 80.0   ## side of a field of rocks. Small, so that few of them reach into each shadow map and far ones are drawn plainer
 func _scenery() -> void:
 	# ore veins, landmarks and boulders. Boulders share three MultiMeshes per region.
 	for o in terrain.ores:
@@ -79,7 +80,7 @@ func _scenery() -> void:
 		var p := Vector2(rng.randf_range(-930, 930), rng.randf_range(-930, 930)); var near := false
 		if not terrain.is_rock(p.x, p.y): for a in [[9, 0], [-9, 0], [0, 9], [0, -9]]: if terrain.is_rock(p.x + a[0], p.y + a[1]): near = true
 		if not near or p.length() < 60.0 and rng.randf() < 0.7: continue
-		var kind := 1 + rng.randi() % 2 if rng.randf() < 0.93 else 3; var s := rng.randf_range(0.25, 1.3) * (1.0 if kind < 3 else 0.9); var key := "%d,%d,%d" % [kind, floori(p.x / 256.0), floori(p.y / 256.0)]
+		var kind := 1 + rng.randi() % 2 if rng.randf() < 0.93 else 3; var s := rng.randf_range(0.25, 1.3) * (1.0 if kind < 3 else 0.9); var key := "%d,%d,%d" % [kind, floori(p.x / ROCKS), floori(p.y / ROCKS)]
 		if not lists.has(key): lists[key] = []
 		lists[key].append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))).scaled(Vector3.ONE * s), terrain.at(p) - Vector3.UP * 0.25 * s))
 	for k in lists:

@@ -125,6 +125,14 @@ static func node(n: String) -> Node3D:
 	if n == "harvester": EntView.treads(r)
 	if n in Lifter.KIT: Lifter.dress(r)
 	return r
+## The same mesh with fewer triangles: the simpler shapes made at import, none further than `off` metres from the true one.
+static func plainer(mesh: ArrayMesh, off: float) -> ArrayMesh:
+	var all: Array = mesh.get("_surfaces"); var r := ArrayMesh.new(); var out := []
+	for d: Dictionary in all:
+		var q := d.duplicate(); var lods: Array = d.get("lods", []); q.erase("lods"); var wide := 2 if d.vertex_count <= 65536 else 4   # [distance, indices, distance, indices ..]
+		if lods and lods[0] > 0.0001: for i in range(0, lods.size(), 2): if lods[i] <= off: q.index_data = lods[i + 1]; q.index_count = lods[i + 1].size() / wide
+		out.append(q)
+	r.set("_surfaces", out); return r
 static func multi(mesh: Mesh, cap: int, custom := true, colors := false) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = custom; mm.use_colors = colors; mm.mesh = mesh; mm.instance_count = cap; mm.visible_instance_count = 0
 	var i := MultiMeshInstance3D.new(); i.multimesh = mm; return i

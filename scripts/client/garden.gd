@@ -4,8 +4,10 @@ extends Node3D
 ## Here: which fields are near enough to be drawn, a few new ones per frame.
 
 const KIND := ["tuft", "tuftfar", "lily", "lilywhite", "sunflower", "bloomfar", "olive", "cypress", "pomegranate", "deadtree", "olivefar", "cypressfar", "pomegranatefar"]
-## layer: [side of a field, drawn how far, setting that thins it out]
-const LAYERS := [[8.0, 15.0], [16.0, 46.0], [32.0, 125.0], [16.0, 170.0], [64.0, 110.0], [256.0, 1500.0]]
+## layer: [side of a field, drawn how far]. The last one is only there for the sun: every tree near enough casts the shadow of its
+## plain far shape, in fields small enough to stay out of the shadow maps they do not touch. Leaves in all of them cost millions of triangles.
+const LAYERS := [[8.0, 15.0], [16.0, 46.0], [32.0, 125.0], [16.0, 170.0], [64.0, 110.0], [256.0, 1500.0], [64.0, 0.0]]
+const SHADE := 0.88      ## how big that shape is beside the crown, so that the outer leaves stay in the light
 const PER_FRAME := 5
 const TREE := 52.0       ## metres to which trees show every leaf, at model detail 1
 const BLOOM := 44.0      ## the same for flowers
@@ -59,8 +61,8 @@ func _drop(k: Vector3i) -> void:
 func _look(c: Vector3) -> void:
 	_at = c; _want.clear(); var keep := {}; var thick: float = Settings.v.scatter
 	for l in LAYERS.size():
-		var s: float = LAYERS[l][0]; var r: float = minf(LAYERS[l][1], Settings.v.view); if thick <= 0.0 and l < 4: continue
-		if l == 0 and thick < 0.6: continue
+		var s: float = LAYERS[l][0]; var r: float = minf(LAYERS[l][1], Settings.v.view) if l < 6 else float(Settings.v.shadow_dist) * float(Settings.v.shadow > 0); if thick <= 0.0 and l < 4: continue
+		if l == 0 and thick < 0.6 or l == 6 and r <= 0.0: continue
 		var n := ceili(r / s) + 1; var o := Vector2i(floori(c.x / s), floori(c.z / s))
 		for j in range(-n, n + 1): for i in range(-n, n + 1):
 			var k := Vector3i(l, o.x + i, o.y + j); var d := Vector2((k.y + 0.5) * s - c.x, (k.z + 0.5) * s - c.z).length() - s * 0.75; if d > r + 6.0: continue
@@ -68,15 +70,17 @@ func _look(c: Vector3) -> void:
 	for k in _f.keys(): if not keep.has(k): _drop(k)
 	_want.sort_custom(func(a, b): return a[0] > b[0])
 func _grow(k: Vector3i) -> void:
-	var s: float = LAYERS[k.x][0]; var L := nat.field(k.x, k.y, k.z, s, clampf(Settings.v.scatter, 0.0, 1.0), w.tv.traffic); var old: Array = _f[k].nodes if _f.has(k) else []; var nodes := []; var mid := Vector3((k.y + 0.5) * s, 0.0, (k.z + 0.5) * s); var q: float = Settings.v.lod; var show: Array = []
+	var s: float = LAYERS[k.x][0]; var L := nat.field(mini(k.x, 5), k.y, k.z, s, clampf(Settings.v.scatter, 0.0, 1.0), w.tv.traffic); var old: Array = _f[k].nodes if _f.has(k) else []; var nodes := []; var mid := Vector3((k.y + 0.5) * s, 0.0, (k.z + 0.5) * s); var q: float = Settings.v.lod; var show: Array = []
 	for i in range(0, L.size(), 2):
-		var n: String = KIND[L[i]]; var v: PackedFloat32Array = L[i + 1]; var m := Mats.multi(Mats.model(n)[0].mesh, v.size() / 12, false); m.multimesh.buffer = v; m.multimesh.visible_instance_count = -1; m.position = mid; var span := _span(k.x, n, q); m.set_instance_shader_parameter("span", span); m.visibility_range_end = span.w + s; if span.x > s: m.visibility_range_begin = span.x - s
-		if k.x < 4: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var n: String = KIND[L[i]]; var v: PackedFloat32Array = L[i + 1]; if k.x == 6: for a in range(0, v.size(), 12): for b in [0, 1, 2, 4, 5, 6, 8, 9, 10]: v[a + b] *= SHADE
+		var m := Mats.multi(Mats.model(n)[0].mesh, v.size() / 12, false); m.multimesh.buffer = v; m.multimesh.visible_instance_count = -1; m.position = mid; var span := _span(k.x, n, q); m.set_instance_shader_parameter("span", span); m.visibility_range_end = span.w + s; if span.x > s: m.visibility_range_begin = span.x - s
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if k.x == 6 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.layers = 1; add_child(m); nodes.append(m)
 		if k.x == 4: for a in range(0, v.size(), 12): show.append([n, Transform3D(Basis(Vector3(v[a], v[a + 4], v[a + 8]), Vector3(v[a + 1], v[a + 5], v[a + 9]), Vector3(v[a + 2], v[a + 6], v[a + 10])), Vector3(v[a + 3], v[a + 7], v[a + 11]) + mid)])
 	for m in old: m.queue_free()
 	_f[k] = {nodes = nodes, old = false}; if k.x == 4: changes += 1; _seen = false; trees["t%d,%d" % [k.y, k.z]] = {ver = changes, xf = show}
 func _span(l: int, n: String, q: float) -> Vector4:
+	if l == 6: return Vector4(0, 0, 9000, 9001)
 	var t := TREE * q; var b := BLOOM * minf(q, 1.5)
 	match l:
 		0: return Vector4(0, 0, 10, 15)
@@ -139,3 +143,11 @@ func plant(world: World, mid: Vector2, o: Dictionary) -> void:
 func stand(n: String, p: Vector2, yaw: float, s: float, up: float, rays := true) -> Node3D:
 	var x := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(p.x, w.terrain.height(p.x, p.y) + up, p.y)); var d := Mats.node(n); d.transform = x; add_child(d); if rays: w.statics.append([n, x])
 	return d
+## For tests: what stands on screen by kind, [instances, triangles in thousands] of everything within its range.
+func census(c: Vector3) -> Dictionary:
+	var r := {}
+	for k: Vector3i in _f: for m: MultiMeshInstance3D in _f[k].nodes:
+		var d := m.position.distance_to(Vector3(c.x, 0, c.z)); if d > m.visibility_range_end or d < m.visibility_range_begin: continue
+		var mesh := m.multimesh.mesh; var t := 0; for i in mesh.get_surface_count(): t += mesh.surface_get_array_index_len(i) / 3
+		var n := "%d %s" % [k.x, KIND.filter(func(q): return Mats.model(q)[0].mesh == mesh)[0]]; var o: Array = r.get(n, [0, 0.0]); r[n] = [o[0] + m.multimesh.instance_count, o[1] + m.multimesh.instance_count * t / 1000.0]
+	return r

@@ -148,11 +148,11 @@ def lump(M, m, L, seed, sub=2, wild=.16):
         put(M, m, bm)
 def trunk(M, h, r, lean=(0,0)): limb(M, 'bark', [Vector((0,0,-.5)), Vector((lean[0]*.4,lean[1]*.4,h*.5)), Vector((lean[0],lean[1],h))], r, r*.55, seg=6)
 @model
-def olivefar(M): trunk(M, 2.9, .34, (.3,.1)); lump(M, 'leafcrown', [((-1.5,.3,4.4),(2.7,2.5,1.7)),((1.6,-.6,4.9),(2.8,2.6,1.7)),((.1,.9,5.7),(2.3,2.2,1.4))], 3)
+def olivefar(M): M.fine = 99; trunk(M, 2.9, .34, (.3,.1)); lump(M, 'leafcrown', [((-1.5,.3,4.4),(2.7,2.5,1.7)),((1.6,-.6,4.9),(2.8,2.6,1.7)),((.1,.9,5.7),(2.3,2.2,1.4))], 3)
 @model
-def cypressfar(M): trunk(M, 1.6, .22); lump(M, 'leafdark', [((0,0,6.9),(1.05,1.05,6.4))], 5, 2, .12)
+def cypressfar(M): M.fine = 99; trunk(M, 1.6, .22); lump(M, 'leafdark', [((0,0,6.9),(1.05,1.05,6.4))], 5, 2, .12)
 @model
-def pomegranatefar(M): trunk(M, 2.5, .30, (-.2,.2)); lump(M, 'blossom', [((-1.4,-.5,3.7),(2.5,2.4,1.6)),((1.5,.5,4.0),(2.6,2.4,1.6)),((0,0,4.8),(2.0,2.0,1.2))], 8)
+def pomegranatefar(M): M.fine = 99; trunk(M, 2.5, .30, (-.2,.2)); lump(M, 'blossom', [((-1.4,-.5,3.7),(2.5,2.4,1.6)),((1.5,.5,4.0),(2.6,2.4,1.6)),((0,0,4.8),(2.0,2.0,1.2))], 8)
 @model
 def bloomfar(M):
     """A flower from far away: five petals on a stalk nobody sees."""
@@ -316,7 +316,7 @@ def tube_body(secs):
         a, b = secs[i], secs[i+1]; t = min(max((y-a[0])/(b[0]-a[0]), 0), 1); t = t*t*(3-2*t); return [a[q]+(b[q]-a[q])*t for q in (1,2,3)]
     def B(y, a): w, h, z = at(y); return Vector((cos(a*tau)*w, y, z+sin(a*tau)*h))
     return B
-def trunk(M, B, y0, y1, n=22, m=20):
+def torso(M, B, y0, y1, n=22, m=20):
     bm = bmesh.new(); V = [[bm.verts.new(B(y0+(y1-y0)*i/n, j/m)) for j in range(m)] for i in range(n+1)]; [bm.faces.new((V[i][j], V[i+1][j], V[i+1][(j+1)%m], V[i][(j+1)%m])) for i in range(n) for j in range(m)]; bm.faces.new(V[0]); bm.faces.new(V[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'lilac', bm)
 def train(M, y, z, r, L, n, w):
     """The tail: a fan of long feathers, an eye near the end of each second one."""
@@ -328,7 +328,7 @@ def raise_(M, root, th, span, L, sw, eyes):   # the wings it lifts above itself,
 @model
 def airlifter(M):
     # the cherub: carries the giants, 55 m long. The head is a glass eye that somebody flies from, so its facets are those of cab_airlifter
-    M.flies = True; M.fine = 7.; B = tube_body([(-17,.9,.9,1.2),(-13,2.6,2.3,.6),(-4,3.9,3.3,.4),(6,4.1,3.5,.4),(14,3.3,2.8,.2),(17.4,2.7,2.3,-.2)]); trunk(M, B, -17, 17.4); coat(M, B, -14.5, 16.8, 9, 13, 5.6, 2.9, ('feather','feather','peach'), lambda y, a: .62 < a < .88)
+    M.flies = True; M.fine = 7.; B = tube_body([(-17,.9,.9,1.2),(-13,2.6,2.3,.6),(-4,3.9,3.3,.4),(6,4.1,3.5,.4),(14,3.3,2.8,.2),(17.4,2.7,2.3,-.2)]); torso(M, B, -17, 17.4); coat(M, B, -14.5, 16.8, 9, 13, 5.6, 2.9, ('feather','feather','peach'), lambda y, a: .62 < a < .88)
     H = Facet([(17.4,(1.5,-2.9),(2.9,-2.0),(3.6,-.2),(2.8,1.6),(.9,2.3)),(21.0,(1.4,-3.1),(2.7,-2.2),(3.4,-.6),(2.5,1.0),(.7,1.6)),(24.2,(.9,-2.8),(1.8,-2.2),(2.3,-1.2),(1.6,-.1),(.45,.3)),(25.8,(.4,-2.4),(.8,-2.1),(1.0,-1.6),(.7,-1.1),(.2,-.9))])
     for i in range(3):
         for j in range(10): pane(M, 'glass' if i < 2 else 'eye', H.cell(i, j), (0,1,0,1), .06, 0, .05, .02)
@@ -343,7 +343,7 @@ def airlifter(M):
 @model
 def liftwing(M):
     # the small sister, for harvesters: one pair of double wheels, a plain eye for a head
-    M.flies = True; M.fine = 2.5; B = tube_body([(-4.8,.25,.25,.2),(-3.4,.75,.66,.1),(0,1.08,.95,.08),(3,.95,.85,.05),(4.6,.6,.55,-.02)]); trunk(M, B, -4.8, 4.6, 12, 16); coat(M, B, -4.0, 4.4, 6, 10, 2.1, 1.05, ('feather','peach'), lambda y, a: .62 < a < .88)
+    M.flies = True; M.fine = 2.5; B = tube_body([(-4.8,.25,.25,.2),(-3.4,.75,.66,.1),(0,1.08,.95,.08),(3,.95,.85,.05),(4.6,.6,.55,-.02)]); torso(M, B, -4.8, 4.6, 12, 16); coat(M, B, -4.0, 4.4, 6, 10, 2.1, 1.05, ('feather','peach'), lambda y, a: .62 < a < .88)
     M.ball('feather', (0,5.1,-.05), 1.0, seg=30); C = Vector((0,5.1,-.05)); at = lambda r0, r1, lift: [(max(.004, r0+(r1-r0)*i/6), math.sqrt(1-(r0+(r1-r0)*i/6)**2)+lift) for i in range(6, -1, -1)]; M.lathe('dark', C, at(.56,.66,.010), 32, rot=(-90,0,0)); M.lathe('eye', C, at(0,.57,.014), 32, rot=(-90,0,0)); M.lathe('dark', C, at(0,.27,.022), 24, rot=(-90,0,0)); wheel_(M, 'gild', (0,4.35,0), (0,1,0), 1.22, .30, 8, 'lilac'); wheel_(M, 'gild', (0,-.2,.1), (0,1,0), 2.05, .36, 10, 'peach')
     train(M, -4.2, .2, .3, 4.4, 7, .85)
     for s in (-1, 1): vane(M, (s*.7,.7,.3), (s*4.5,.5,.14), s, 3.3, .10, 7); [M.ball('gild', (s*.84,y,-.3), .42, seg=14) for y in (-3.0, 2.5)]

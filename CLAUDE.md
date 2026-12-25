@@ -62,6 +62,10 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | `orbital`, `seller` | Tower of Babel |
 | `shield` | halo |
 | `blade3` | flaming sword |
+| `windtrap`, `turbine`, `solar` | dew lily, wind flower, great sunflower |
+| `generator`, `reactor` | burning bush, pillar of fire |
+| `turret`, `harpoon`, `repair` | watching eye, great bow, balm of Gilead |
+| `silo`, `sandpump`, `catapult` | granary, whelk pump, palm catapult |
 | `bag`, `bile`, `tooth` | water skin, serpent gall, serpent scale |
 | `erg`, `deep` | field, deep grass |
 | `solaris`, money | talents |

@@ -165,7 +165,7 @@ func test_thirst() -> void:
 	s.clock = 0.0; run(s, 2); var was := p.water; run(s, 10); ok(p.water == was, "nights are free"); s.clock = 0.5; run(s, 2); p.vehicle = 99; was = p.water; run(s, 5); ok(p.water == was, "so are vehicles"); p.vehicle = 0
 	p.water = 24.0; run(s, 1); ok(said.any(func(t): return t.contains("Too thirsty")), "says why you cannot run")
 	p.water = 0.0; run(s, 90); ok(p.dead == 0.0 and absf(p.hp - Data.WATER.weak_hp) < 0.01, "thirst weakens but never kills: %.1f" % p.hp); p.hp = 20.0; run(s, 5); ok(p.hp == 20.0, "no healing without water")
-	var t := s.fac.add("windtrap", Vector2i(floori(out.x * 0.5) + 2, floori(out.y * 0.5)), 0); ok(t != null, "wind trap stands"); s.fac.add("generator", Vector2i(20, -20), 0).inv = {fuel = 20}; run(s, 12); ok(p.water > 90.0, "a wind trap fills the suit: %.0f" % p.water)
+	var t := s.fac.add("windtrap", Vector2i(floori(out.x * 0.5) + 2, floori(out.y * 0.5)), 0); ok(t != null, "dew lily stands"); s.fac.add("generator", Vector2i(20, -20), 0).inv = {fuel = 20}; run(s, 12); ok(p.water > 90.0, "a wind trap fills the suit: %.0f" % p.water)
 	p.pos = Vector3(4, 5, 0); p.water = 10.0; run(s, 8); ok(p.water == 100.0, "so does the hub"); p.water = 0.0; s.kill_player(p); run(s, 9); ok(p.water == 100.0, "and the clinic")
 	s.clock = 0.27; var low := 0; for i in 200: var a := i * 2.4; if s.shaded(s.terrain.at(Vector2.from_angle(a) * (150.0 + i * 3.0))): low += 1
 	ok(low > 10 and low < 190, "early sun leaves shade in some places: %d of 200" % low)

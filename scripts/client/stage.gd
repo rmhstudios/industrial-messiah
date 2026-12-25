@@ -74,6 +74,8 @@ static func base(s: Sim) -> void:
 static func works(s: Sim) -> void:
 	var x := -26; for k in ["smelter", "assembler", "refinery", "generator", "reactor", "seller", "silo"]: s.fac.add(k, Vector2i(x, 24), 1); x += int(Data.BUILDINGS[k].size) + 3
 	x = -24; for k in ["miner", "derrick", "sandpump", "windtrap", "turbine", "solar", "catapult", "harpoon", "repair", "turret", "thumper", "splitter"]: s.fac.add(k, Vector2i(x, 32), 1); x += int(Data.BUILDINGS[k].size) + 2
+	x = -38; for k in ["garage", "airfield", "worm_pen", "pad", "dock", "barracks", "shrine", "shack", "study", "workshop", "crate", "statue"]: s.fac.add(k, Vector2i(x, 13), 2 if Data.BUILDINGS[k].kind == "station" else 0); x += int(Data.BUILDINGS[k].size) + 3
+	x = -40; for k in ["sorter", "tunnel", "wall", "bed", "rack"]: s.fac.add(k, Vector2i(x, 32), 0); x += 3
 	for i in 3: var p := s.fac.add("port", Vector2i(-24, 37 + i * 2), 0); p.filter = ["plate", "raw_spice", "circuit"][i]; belt(s, "belt%d" % (i + 1), Vector2i(-23, 37 + i * 2), Vector2i(20 - i * 2, 37 + i * 2)); belt(s, "belt%d" % (i + 1), Vector2i(21 - i * 2, 37 + i * 2), Vector2i(21 - i * 2, 45))
 	for q in Factory.kit(Vector2i(30, 36), 0): s.fac.add(q[0], q[1], q[2])
 	s._count_buildings()

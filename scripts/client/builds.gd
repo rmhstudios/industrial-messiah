@@ -209,7 +209,7 @@ func _trims(dt: float, now := false) -> void:
 ## At night the machines nearest to you light the ground in front of them. A fixed set of lamps moves from one to the next.
 var lamps: Array = []; var dark := 0.0; var _look := 0.0
 func _lamps(dt: float, cam: Vector3) -> void:
-	if lamps.is_empty(): for i in 14: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.62, 0.30); l.omni_attenuation = 1.3; l.light_specular = 0.6; add_child(l); lamps.append({l = l, id = -1, k = 0.0})
+	if lamps.is_empty(): for i in 14: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.80, 0.56); l.omni_attenuation = 1.3; l.light_specular = 0.6; add_child(l); lamps.append({l = l, id = -1, k = 0.0})
 	_look -= dt; if _look <= 0.0: _look = 0.5; _share_lamps(cam)
 	for i in lamps.size():
 		var q: Dictionary = lamps[i]; var b: Factory.B = fac.all.get(q.id); q.k = move_toward(q.k, 1.0 if b and q.get("stay", false) else 0.0, dt * 1.6); var on: float = q.k * dark; q.l.visible = on > 0.01; if b == null or not q.l.visible: continue
@@ -227,7 +227,7 @@ func _share_lamps(cam: Vector3) -> void:
 		if q.stay or q.k > 0.0 or want.is_empty(): continue
 		q.id = want.keys()[0]; want.erase(q.id); q.stay = true
 ## Smoke of what works and of what is badly hit, near the player. A few plumes, made while loading and lent out: [emitter, building, seconds until free].
-const FLUES := {smelter = [Vector3(0, 5.75, 1.60), 0.7, "smoke"], refinery = [Vector3(1.72, 7.4, 1.05), 0.7, "soft"], generator = [Vector3(0.85, 4.7, 1.18), 0.8, "smoke"], reactor = [Vector3(0, 7.6, 0), 1.0, "thin"]}
+const FLUES := {smelter = [Vector3(0, 5.75, 1.60), 0.7, "smoke"], refinery = [Vector3(0, 5.5, 0), 0.4, "soft"], generator = [Vector3(0, 4.3, 0), 0.5, "thin"], reactor = [Vector3(0, 8.2, 0), 1.0, "thin"]}
 const PLUME := 5.0; var plumes: Array = []; var _puff := 0.0
 func _plumes(dt: float, cam: Vector3) -> void:
 	var w := get_parent() as World; if w == null or Settings.v.particles < 0.05: return

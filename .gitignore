@@ -8,3 +8,5 @@ native/bin/
 import.txt
 export.txt
 rays/
+/mac_shaders/
+bake.txt

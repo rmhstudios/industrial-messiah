@@ -397,7 +397,7 @@ def worker(P):
         for v in q[1].verts: k = .12*smooth(1.495, 1.585, v.co.z); v.co = Vector((v.co.x*(1+k), .02+(v.co.y-.02)*(1+k), 1.50+(v.co.z-1.50)*(1+k)))
     halo(P); robe(P, 'cloth'); himation(P, 'wool')
     bm = P.keep(P.body(), lambda c: abs(c.x) > .17 and c.z < 1.10); P.side[len(P.l)] = 'arm'; P.add('skin', bm, wear=0)
-    sandals(P); leaf(P); sifter(P); wand(P); pick(P); stake(P); P.cloth('cloth')
+    sandals(P); leaf(P); flame(P); sifter(P); wand(P); pick(P); stake(P); P.cloth('cloth')
 
 def harness(P, m):
     """A strap over the left shoulder down to a satchel on the right hip."""
@@ -444,6 +444,13 @@ def leaf(P):
     """The settlers' blade: broad and leaf shaped, ground out of hull plate."""
     grip(P, 'w1', -.085, .062); P.box('copper', GRIP+Vector((0,.074,0)), (.098,.018,.026), joint='w1', bevel=.005); [P.lathe('copper', [(.004,0),(.013,.004),(.013,.014),(.004,.018)], GRIP+Vector((s*.052,.083,0)), (90,0,0), 12, 'w1') for s in (-1,1)]
     blade_of(P, 'steel', [(-.018,.018,.08), (-.016,.016,.13), (-.026,.026,.26), (-.034,.032,.40), (-.032,.028,.50), (-.020,.016,.59), (-.002,.001,.655)], .0085, 'w1')
+def flame(P):
+    """What burns round the blade of a flaming sword: two sheets that cross. The shader makes them lick, and hides them on any other sword."""
+    for flat in (1, 0):
+        b = bmesh.new(); w = .115 if flat else .085; g = [[b.verts.new(GRIP + Vector((x if flat else 0, .07+.80*j/15, 0 if flat else x))) for x in (-w,-w*.5,0,w*.5,w)] for j in range(16)]
+        for j in range(15):
+            for i in range(4): b.faces.new((g[j][i], g[j][i+1], g[j+1][i+1], g[j+1][i]))
+        P.add('flame', b, 'w1', 0)
 def hook(P):
     """The houses' sword: long and straight with a hooked tip."""
     grip(P, 'w1', -.11, .070, .017, 'cloth2', 'steel'); P.box('steel', GRIP+Vector((0,.083,0)), (.135,.020,.030), joint='w1', bevel=.005); P.box('house', GRIP+Vector((0,.083,0)), (.040,.024,.036), joint='w1', bevel=.004)
@@ -473,12 +480,12 @@ def pick(P):
     blade = lambda pts: [P.box('steel', g(0,y,z), (w,h,d), (r,0,0), 'p4', min(.004,w*.3)) for z,y,w,h,d,r in pts]
     blade([(-.045,.424,.034,.046,.050,0), (-.085,.420,.030,.038,.050,5), (-.125,.413,.025,.029,.050,10), (-.162,.404,.019,.020,.044,14), (-.192,.395,.011,.012,.034,18), (.045,.424,.036,.044,.050,0), (.080,.422,.044,.034,.044,-3), (.110,.419,.054,.020,.036,-6), (.132,.416,.060,.009,.024,-8)])
 def stake(P):
-    """The drumstake, folded for the way."""
-    g = lambda *q: GRIP + Vector(q); P.tube('steel', [g(0,-.30+k*.06,0) for k in range(16)], .017, 14, 's5'); P.tube('leather', [g(0,-.075+k*.015,0) for k in range(11)], .021, 14, 's5')
-    for k in range(12): a = k*.8; P.box('copper', g(.024*cos(a), .42+k*.014, .024*sin(a)), (.028,.006,.012), (0,-math.degrees(a),10), 's5', .002)
-    P.lathe('horn', [(.030,0),(.085,.010),(.118,.034),(.122,.056),(.112,.056),(.060,.030),(.025,.026)], g(0,.215,0), (-90,0,0), 36, 's5'); P.lathe('copper', [(.120,0),(.127,.004),(.120,.008)], g(0,.262,0), (-90,0,0), 36, 's5'); P.lathe('quilt', [(.121,0),(.119,.007),(.050,.004),(.02,.002)], g(0,.272,0), (-90,0,0), 36, 's5')
-    P.lathe('concrete', [(.020,0),(.066,.008),(.074,.030),(.070,.066),(.048,.080),(.020,.082)], g(0,-.215,0), (-90,0,0), 30, 's5'); P.lathe('hull', [(.018,0),(.040,.006),(.044,.026),(.030,.044),(.016,.046)], g(0,-.33,0), (-90,0,0), 24, 's5'); P.lathe('glow', [(.001,.003),(.010,.002),(.013,0)], g(0,-.336,0), (90,0,0), 16, 's5')
-    for k in range(3): a = k*tau/3; P.tube('hull2', [g(.028*cos(a),.33,.028*sin(a)), g(.036*cos(a),.45,.036*sin(a)), g(.026*cos(a),.57,.026*sin(a))], .0085, 10, 's5', .005)
+    """A small ram's horn: the great one's call in the hand."""
+    from eden import horn
+    C = [GRIP + Vector((0, y, z)) for y, z in ((-.30+.80*k/47, .16*(1-k/47)**2.2 + .13*(k/47)**2.4 - .03) for k in range(48))]; out, dark = horn(C, .013, .098, 18, 1.4); P.add('wool', out, 's5', 0); P.add('dark', dark, 's5', 0)
+    def band(u, r, w): i = int(u*47); d = (C[min(i+1,47)]-C[max(i-1,0)]).normalized(); x = Vector((1,0,0)); y = d.cross(x); P.tube('gild', [C[i]+(x*cos(k/24*tau)*.84+y*sin(k/24*tau))*r for k in range(25)], w, 7, 's5')
+    band(1., .096, .0065); band(.86, .068, .005); band(.56, .034, .004); band(.18, .022, .004); P.tube('gild', [C[0]+(C[0]-C[1]).normalized()*.02, C[0], C[1]], .018, 14, 's5', .015)
+    P.tube('cloth2', [C[8]+Vector((0,0,-.02)), C[14]+Vector((.02,0,-.12)), C[24]+Vector((.03,0,-.17)), C[34]+Vector((.02,0,-.12)), C[39]+Vector((0,0,-.05))], .005, 7, 's5')
 def carbine(P):
     g = lambda *q: GRIP + Vector(q); b = lambda *a, **k: P.box(*a, joint='w2', **k)
     b('leather', g(0,-.005,-.005), (.034,.050,.115), rot=(-14,0,0), bevel=.010, taper=(1,1.1)); b('hull2', g(0,.135,.070), (.052,.340,.072), bevel=.010); b('dark', g(0,-.105,.062), (.044,.170,.058), bevel=.012); b('dark', g(0,-.200,.050), (.040,.030,.110), bevel=.010); b('steel', g(0,.120,.112), (.030,.240,.016), bevel=.004)

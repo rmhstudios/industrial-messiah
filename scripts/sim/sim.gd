@@ -578,7 +578,7 @@ func _thirst(p: P, dt: float, sand: bool) -> void:
 	elif p.vehicle == 0 and sand and not p.shade and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * (Data.WATER.run if p.run and p.moving else Data.WATER.walk) / _bag(p))
 	if p.water <= 0.0 and p.hp > Data.WATER.weak_hp: p.hp = maxf(Data.WATER.weak_hp, p.hp - dt * Data.WATER.weak)
 	var now := 3 if p.water <= 0.0 else (2 if p.water < Data.WATER.low else (1 if p.water < 70.0 else 0)); if now <= p.parched: return
-	p.parched = now; toast(["", "The sun is drying you out. Shade and night spare your water", "Too thirsty to run. Drink at home or at a wind trap", "Your water is gone. You grow weak and stop healing"][now], "info" if now == 1 else "bad", p.peer)
+	p.parched = now; toast(["", "The sun is drying you out. Shade and night spare your water", "Too thirsty to run. Drink at home or at a dew lily", "Your water is gone. You grow weak and stop healing"][now], "info" if now == 1 else "bad", p.peer)
 ## Does something stand between them and the sun? Ground up to 90 m away, buildings up to 14 m.
 func shaded(at: Vector3) -> bool:
 	var d := Data.sun_dir(clock); if d.y <= 0.02: return true
@@ -1037,7 +1037,7 @@ func _raid_second() -> void:
 func _end_raid(won: bool) -> void:
 	if raid.is_empty(): return
 	if won:
-		raids_won += 1; var g: float = raid.budget * (27.0 + level * level * 21.0) * lerpf(1.0, cost_mul(), 0.5); credits += g; toast("Raid broken. Salvage worth %s talents%s" % [Data.fmt(g), ". Turrets hold the base while you are away" if raids_won == 1 and fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); _obj("raid", 1)
+		raids_won += 1; var g: float = raid.budget * (27.0 + level * level * 21.0) * lerpf(1.0, cost_mul(), 0.5); credits += g; toast("Raid broken. Salvage worth %s talents%s" % [Data.fmt(g), ". Watching eyes hold the base while you are away" if raids_won == 1 and fac.machines.all(func(b): return b.kind != "turret") else ""], "good"); _obj("raid", 1)
 		if raid.lost == 0: ach("raid_clean")
 		if raids_won >= 25: ach("raids_25")
 	for e: Ent in ents.values(): if e.kind == "enemy": ents.erase(e.id)
@@ -1115,7 +1115,7 @@ func _second() -> void:
 	for k in glut.keys(): glut[k] *= exp(-1.0 / Data.MARKET_RECOVERY); if glut[k] < 0.5: glut.erase(k)
 	if not storming:
 		storm_t -= 1.0; storm = maxf(0.0, storm - 0.05)
-		if storm_t <= 0.0: storming = true; storm_t = rng.randf_range(90.0, 170.0); toast("A whirlwind. Wind turbines love it, you will not", "worm")
+		if storm_t <= 0.0: storming = true; storm_t = rng.randf_range(90.0, 170.0); toast("A whirlwind. Wind flowers love it, you will not", "worm")
 	else:
 		storm_t -= 1.0; storm = minf(1.0, storm + 0.05); if storm_t <= 0.0: storming = false; storm_t = rng.randf_range(900.0, 1700.0)
 	# worms

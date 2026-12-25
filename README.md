@@ -31,7 +31,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
 
-**You start with nothing but a shack in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and silos for stores, a mast to trade, a bunk to wake in. Rubble can be mended for half the price.
+**You start with nothing but a shack in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and granaries for stores, a mast to trade, a bunk to wake in. Rubble can be mended for half the price.
 
 **Work happens at stations.** You can read the research list anywhere, but learning needs a research station. Harvesters come out of a garage, wheels of eyes and giants land at an airfield, and at a workshop everyone makes their own blade, halo, water skin and shepherd's crook.
 

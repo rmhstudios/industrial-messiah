@@ -23,7 +23,7 @@ func pad_root() -> Control: return panel
 func pad_back() -> void: if page != "home": go("load" if page == "past" else "home")
 func go(p: String, anim := true) -> void:
 	page = p; _news = false; if panel: panel.queue_free()
-	note.text = ""; var c := UI.v(12)
+	note.text = ""; var c := UI.v(12 if p != "new" else 9)
 	if p == "home":
 		panel = Control.new(); panel.set_anchors_preset(Control.PRESET_FULL_RECT); panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(panel); c.anchor_left = 0.5; c.anchor_right = 0.5; c.anchor_top = 0.09; c.pivot_offset = Vector2(600, 0); c.offset_left = -600; c.offset_right = 600; panel.add_child(c)
 		var a := UI.label("INDUSTRIAL", 36, UI.STAMP, "title", 400, 36); var b := UI.label("MESSIAH", 128, UI.STAMP, "title", 300, 58); for l in [a, b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(l)
@@ -36,7 +36,7 @@ func go(p: String, anim := true) -> void:
 		match p:
 			"new":
 				_top(c, "New expedition"); c.add_child(_row("Name", UI.edit(o.name, "", func(t): o.name = t.validate_filename(), 300))); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300))); c.add_child(_row("Crew", UI.tabs(["Solo", "Group"], o.crew, _crew))); c.add_child(UI.wrap(UI.label("A group gets a richer planet, dearer research and harder raids. Up to 8 can play either way.", 14, UI.DIM), 540))
-				c.add_child(_row("Let others join", UI.toggle(o.open, func(x): o.open = x))); c.add_child(_row("Open router port automatically (UPnP)", UI.toggle(o.upnp, func(x): o.upnp = x))); c.add_child(UI.gap()); var land := UI.button("Land", func(): _host({crew = o.crew, name = o.name if o.name != "" else "Expedition"}), true, 17); c.add_child(land); panel.set_meta("first", land)
+				c.add_child(_row("Let others join", UI.toggle(o.open, func(x): o.open = x))); c.add_child(_row("Password", _secret(o.get("lock", ""), func(t): o.lock = t))); c.add_child(_row("Open router port automatically (UPnP)", UI.toggle(o.upnp, func(x): o.upnp = x))); c.add_child(UI.gap()); var land := UI.button("Land", func(): _host({crew = o.crew, name = o.name if o.name != "" else "Expedition"}), true, 17); c.add_child(land); panel.set_meta("first", land)
 			"load":
 				var l := UI.v(6); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _top(c, "Load"); c.add_child(UI.scroll(l, Vector2(552, 320)))
 				for s in Saves.list():
@@ -46,7 +46,7 @@ func go(p: String, anim := true) -> void:
 				var l := UI.v(6); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _top(c, past, "load"); c.add_child(UI.scroll(l, Vector2(552, 320)))
 				for s in Saves.copies(past): l.add_child(_saved("", s, UI.button("Land", func(): _host({save = past, copy = s.file}))))
 			"join":
-				_top(c, "Join a crew"); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300))); c.add_child(_row("Address", UI.edit(ip, "192.168.1.20 or host.example:24545", func(t): ip = t, 300))); c.add_child(UI.button("Connect", func(): _join(ip), true, 17)); c.add_child(UI.caps("On your network", 14)); if found.is_empty(): c.add_child(UI.label("Listening for hosts", 14, UI.DIM))
+				_top(c, "Join a crew"); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300))); c.add_child(_row("Address", UI.edit(ip, "192.168.1.20 or host.example:24545", func(t): ip = t, 300))); c.add_child(_row("Password", _secret(Net.key, func(t): Net.key = t))); c.add_child(UI.button("Connect", func(): _join(ip), true, 17)); c.add_child(UI.caps("On your network", 14)); if found.is_empty(): c.add_child(UI.label("Listening for hosts", 14, UI.DIM))
 				for k in found: c.add_child(_row("%s   %d aboard" % [found[k][1], found[k][2]], UI.button("Join", func(): _join(k), true)))
 			"settings": sz = Vector2(996, 684); hud_tools.settings_page(c, self, go.bind("home"))
 		g.custom_minimum_size = sz; g.anchor_left = 0.5; g.anchor_right = 0.5; g.anchor_top = 0.5; g.anchor_bottom = 0.5; g.offset_left = -sz.x / 2; g.offset_right = sz.x / 2; g.offset_top = -sz.y / 2; g.offset_bottom = sz.y / 2; g.pivot_offset = sz * 0.5; root.add_child(g)
@@ -60,6 +60,7 @@ func _fit() -> void:
 func _crew(i: int) -> void: o.crew = i; o.open = i > 0; o.upnp = i > 0; go("new", false)
 func _big(t: String, f: Callable, pri := false) -> Button:
 	var b := UI.button(t, f, pri, 18); b.custom_minimum_size = Vector2(176, 52); return b
+func _secret(t: String, f: Callable) -> LineEdit: var e := UI.edit(t, "None", f, 300); e.secret = true; e.max_length = 60; return e
 func _past(n: String) -> void: past = n; go("past")
 func _top(c: Control, t: String, back := "home") -> void: hud_tools.head(c, t).add_child(UI.button("Back", go.bind(back)))
 func _row(t: String, x: Control) -> Control: var r := UI.h(16); r.custom_minimum_size.y = 40; r.add_child(UI.label(t, 15)); r.add_child(UI.gap()); r.add_child(x); return r
@@ -68,5 +69,5 @@ func _saved(t: String, s: Dictionary, x: Control) -> Control:
 	var r := UI.h(14); r.custom_minimum_size.y = 40; if t != "": var n := UI.label(t, 15); n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; n.custom_minimum_size.x = 190; r.add_child(n)
 	r.add_child(UI.label(Saves.when(s.at).capitalize() if s.at > 0 else "", 14, UI.DIM)); r.add_child(UI.gap()); if s.time >= 0.0: r.add_child(UI.label(UI.clock(s.time) + " played", 14, UI.DIM))
 	r.add_child(x); return r
-func _host(q: Dictionary) -> void: Net.my_name = Settings.profile.name; Settings.save(); note.text = "Descending"; await get_tree().process_frame; await get_tree().process_frame; var e := Net.host(q, o.open, Net.PORT, o.upnp); if e != "": notice(e); get_parent()._live()
+func _host(q: Dictionary) -> void: Net.my_name = Settings.profile.name; Settings.save(); note.text = "Descending"; await get_tree().process_frame; await get_tree().process_frame; q.lock = o.get("lock", ""); var e := Net.host(q, o.open, Net.PORT, o.upnp); if e != "": notice(e); get_parent()._live()
 func _join(a: String) -> void: Net.my_name = Settings.profile.name; Settings.profile.last_ip = a; Settings.save(); note.text = "Connecting"; var e := Net.join(a.strip_edges()); if e != "": notice(e); get_parent()._live()

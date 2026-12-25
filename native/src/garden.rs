@@ -19,8 +19,8 @@ const KINDS: usize = 13;
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeGarden {
-    land: Option<Gd<NativeTerrain>>, seed: i64, life: Vec<f32>, shown: Vec<f32>, built: Vec<bool>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
-    #[var] level: f32,
+    land: Option<Gd<NativeTerrain>>, seed: i64, life: Vec<f32>, shown: Vec<f32>, built: Vec<bool>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
+    #[var] pub level: f32,
     base: Base<RefCounted>,
 }
 struct Dice(u32);
@@ -34,10 +34,25 @@ fn sample(m: &[f32], x: f32, z: f32) -> f32 {
     let fx = ((x + HALF) / CELL - 0.5).clamp(0.0, W as f32 - 1.001); let fz = ((z + HALF) / CELL - 0.5).clamp(0.0, W as f32 - 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * W + i;
     (m[k] * (1.0 - a) + m[k + 1] * a) * (1.0 - b) + (m[k + W] * (1.0 - a) + m[k + W + 1] * a) * b
 }
+const RIVER: usize = 512; // texels of 4 m
 impl NativeGarden {
-    fn free(&self, t: &NativeTerrain, x: f32, z: f32, flat: f32, room: f32) -> Option<f32> {
-        if x.abs() > 960.0 || z.abs() > 960.0 || t.rock_at(x, z) > 60 { return None; }
-        let y = t.height(x, z); if y < self.level + 0.18 || t.normal(x, z).y < flat { return None; }
+    /// Which way the water runs and how deep it is. It follows its banks: across the slope of the bed, and always more or less downstream.
+    fn stream(&mut self) {
+        let Some(l) = &self.land else { return }; let t = l.bind(); let ground = &t.h; let height = |x: f32, z: f32| { let fx = ((x + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let fz = ((z + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * N + i; (ground[k] * (1.0 - a) + ground[k + 1] * a) * (1.0 - b) + (ground[k + N] * (1.0 - a) + ground[k + N + 1] * a) * b }; let level = self.level; let size = 2.0 * HALF / RIVER as f32; let at = |i: usize| (i as f32 + 0.5) * size - HALF;
+        if level < -900.0 { self.flow = vec![]; return; }
+        let raw: Vec<[f32; 3]> = (0..RIVER * RIVER).into_par_iter().map(|k| {
+            let (x, z) = (at(k % RIVER), at(k / RIVER)); let deep = level - height(x, z); if deep < -3.0 { return [0.0, 0.0, 0.0]; }
+            // the way along which the bed changes least, seen from far enough to know both banks
+            let (mut a, mut b, mut c) = (0.0, 0.0, 0.0); for r in [6.0, 14.0] { for i in 0..8 { let q = i as f32 * std::f32::consts::FRAC_PI_4; let (s, o) = q.sin_cos(); let (px, pz) = (x + o * r, z + s * r); let g = Vector2::new(height(px + 2.0, pz) - height(px - 2.0, pz), height(px, pz + 2.0) - height(px, pz - 2.0)); a += g.x * g.x; b += g.x * g.y; c += g.y * g.y; } }
+            let turn = 0.5 * (2.0 * b).atan2(a - c) + std::f32::consts::FRAC_PI_2; let sure = (((a - c).powi(2) + 4.0 * b * b).sqrt() / (a + c + 0.02)).min(1.0); let d = Vector2::new(turn.cos(), turn.sin()); let down = Vector2::new(0.83, 0.56); let along = d.dot(down); let d = (d * along.signum() * sure * smooth(0.0, 0.25, along.abs()) + down * (0.25 * (1.0 - sure))).limit_length(Some(1.0)); [d.x, d.y, deep]
+        }).collect();
+        self.flow = (0..RIVER * RIVER).into_par_iter().map(|k| { let (i, j) = ((k % RIVER) as i32, (k / RIVER) as i32); let (mut s, mut n) = (Vector2::ZERO, 0.001); for b in -2..=2 { for a in -2..=2 { let q = raw[((j + b).clamp(0, RIVER as i32 - 1) as usize) * RIVER + (i + a).clamp(0, RIVER as i32 - 1) as usize]; if q[2] > 0.0 { s += Vector2::new(q[0], q[1]); n += 1.0; } } } [s.x / n, s.y / n, raw[k][2]] }).collect();
+    }
+    /// Metres per second the water carries what floats on it.
+    pub fn current(&self, x: f32, z: f32) -> Vector2 { let i = ((x + HALF) / 4.0) as i32; let j = ((z + HALF) / 4.0) as i32; if self.flow.is_empty() || i < 0 || j < 0 || i >= RIVER as i32 || j >= RIVER as i32 { return Vector2::new(0.3, 0.2); } let f = self.flow[j as usize * RIVER + i as usize]; Vector2::new(f[0], f[1]) * 1.1 }
+    fn free(&self, t: &NativeTerrain, x: f32, z: f32, flat: f32, room: f32, stone: bool) -> Option<f32> {
+        if x.abs() > 960.0 || z.abs() > 960.0 || !stone && t.rock_at(x, z) > 60 { return None; }
+        let y = t.height(x, z); if y < self.level + 0.18 { return None; } let up = t.normal(x, z).y; if up < flat || stone && up < 0.95 && t.rock_at(x, z) > 60 { return None; }
         let r = (room / 2.0).ceil() as i32; let (i, j) = (((x + HALF) * 0.5) as i32, ((z + HALF) * 0.5) as i32);
         for b in j - r..=j + r { for a in i - r..=i + r { if a >= 0 && b >= 0 && a < TILES as i32 && b < TILES as i32 && self.built[(b * TILES as i32 + a) as usize] { return None; } } }
         if self.clear.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < (c.2 + room).powi(2)) { return None; }
@@ -89,30 +104,33 @@ impl NativeGarden {
         let mut hit = vec![false; 64 * 64]; for k in 0..W * W { if (self.life[k] - self.shown[k]).abs() > 0.055 { self.shown[k] = self.life[k]; hit[(k / W / 4) * 64 + (k % W) / 4] = true; } }
         PackedInt32Array::from(hit.iter().enumerate().filter(|q| *q.1).map(|q| q.0 as i32).collect::<Vec<_>>())
     }
+    /// 512 x 512 RGB8: where the water runs (0.5 is still) and how deep it is, 4 m at most.
+    #[func] fn flow_bytes(&mut self) -> PackedByteArray { self.stream(); PackedByteArray::from(self.flow.iter().flat_map(|f| [(f[0] * 0.5 + 0.5) * 255.0, (f[1] * 0.5 + 0.5) * 255.0, (f[2] / 4.0).clamp(0.0, 1.0) * 255.0]).map(|v| v as u8).collect::<Vec<_>>()) }
     /// 256 x 256 R8, for the ground and the water.
     #[func] fn map_bytes(&self) -> PackedByteArray { PackedByteArray::from(self.life.iter().map(|v| (v * 255.0) as u8).collect::<Vec<_>>()) }
+    #[func] fn stream_at(&self, p: Vector2) -> Vector2 { self.current(p.x, p.y) }
     #[func] fn life_at(&self, p: Vector2) -> f32 { sample(&self.life, p.x, p.y) }
-    /// Everything that stands in one field. layer 0: thick grass right here. 1: grass. 2: grass far away. 3: flowers. 4: trees. Returns [kind, 3x4 matrices for a MultiMesh, ...], measured from the middle of the field.
+    /// Everything that stands in one field. layer 0: thick grass right here. 1: grass. 2: grass far away. 3: flowers. 4: trees with every leaf. 5: the same trees from far away, in larger fields. Returns [kind, 3x4 matrices for a MultiMesh, ...], measured from the middle of the field.
     #[func]
     fn field(&self, layer: i64, i: i64, j: i64, side: f32, thin: f32, paths: Option<Gd<NativeTraffic>>) -> VarArray {
         let mut out: [Vec<f32>; KINDS] = Default::default(); let mut r = VarArray::new(); let Some(l) = &self.land else { return r }; let t = l.bind(); let t = &*t; let p = paths.as_ref().map(|p| p.bind());
         let mid = ((i as f32 + 0.5) * side, (j as f32 + 0.5) * side); if mid.0.abs() > 1000.0 || mid.1.abs() > 1000.0 { return r; }
-        let gap = [0.62, 0.80, 1.70, 1.05, 9.0][layer as usize]; let n = (side / gap).round() as i64; let gap = side / n as f32; let walked = |x: f32, z: f32| p.as_ref().map_or(0.0, |p| p.worn(x, z));
+        let gap = [0.62, 0.80, 1.70, 1.05, 9.0, 9.0][layer as usize]; let n = (side / gap).round() as i64; let gap = side / n as f32; let walked = |x: f32, z: f32| p.as_ref().map_or(0.0, |p| p.worn(x, z));
         for b in 0..n { for a in 0..n {
-            let mut d = Dice::at(self.seed + 31 * layer, i * n + a, j * n + b); let (u, v) = (d.roll(), d.roll()); let (x, z) = (mid.0 - side * 0.5 + (a as f32 + u) * gap, mid.1 - side * 0.5 + (b as f32 + v) * gap); let (turn, size, pick, when, tall) = (d.roll() * 6.2832, d.roll(), d.roll(), d.roll(), 0.8 + 0.4 * d.roll());
-            if layer != 4 && d.roll() > thin { continue; }
-            let g = smooth(0.0, 0.22, sample(&self.life, x, z) - 0.30 - 0.45 * when); if layer != 4 && g < 0.06 { continue; }
+            let mut d = Dice::at(self.seed + 31 * layer.min(4), i * n + a, j * n + b); let (u, v) = (d.roll(), d.roll()); let (x, z) = (mid.0 - side * 0.5 + (a as f32 + u) * gap, mid.1 - side * 0.5 + (b as f32 + v) * gap); let (turn, size, pick, when, tall) = (d.roll() * 6.2832, d.roll(), d.roll(), d.roll(), 0.8 + 0.4 * d.roll());
+            if layer < 4 && d.roll() > thin { continue; }
+            let g = smooth(0.0, 0.22, sample(&self.life, x, z) - 0.30 - 0.45 * when); if layer < 4 && g < 0.06 { continue; }
             match layer {
-                0..=2 => { let g = g * (1.0 - 0.9 * smooth(0.25, 0.8, walked(x, z))); if g < 0.12 { continue; } let Some(y) = self.free(t, x, z, 0.78, 0.0) else { continue };
+                0..=2 => { let g = g * (1.0 - 0.9 * smooth(0.25, 0.8, walked(x, z))); if g < 0.12 { continue; } let Some(y) = self.free(t, x, z, 0.78, 0.0, true) else { continue };
                     let bed = 0.75 + 0.35 * drift(x * 1.7 + 40.0, z * 1.7); let s = (0.62 + 0.42 * size) * g * bed.clamp(0.55, 1.15) * [0.62, 0.66, 1.12][layer as usize]; put(&mut out[if layer == 0 { K::Tuft } else { K::Blade } as usize], mid, Vector3::new(x, y - 0.03, z), turn, s, tall); }
                 3 => { let f = drift(x, z); let lush = self.fields.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < (c.2 * 1.05).powi(2)); let more = if lush { 1.8 } else { 1.0 };
                     let k = if f > 0.70 && pick < 0.30 * more { K::Lily } else if f < -0.72 && pick < 0.28 * more { K::White } else if f.abs() < 0.13 && pick < 0.13 * more { K::Sun } else if pick < 0.010 * more { K::Lily } else { continue };
-                    if walked(x, z) > 0.5 { continue; } let Some(y) = self.free(t, x, z, 0.80, 0.0) else { continue }; let s = (0.75 + 0.5 * size) * g; let q = Vector3::new(x, y - 0.03, z); put(&mut out[k as usize], mid, q, turn, s, tall); put(&mut out[K::Dot as usize], mid, q, turn, s * if k == K::Sun { 1.7 } else { 1.0 }, tall); }
+                    if walked(x, z) > 0.5 { continue; } let Some(y) = self.free(t, x, z, 0.80, 0.0, true) else { continue }; let s = (0.75 + 0.5 * size) * g; let q = Vector3::new(x, y - 0.03, z); put(&mut out[k as usize], mid, q, turn, s, tall); put(&mut out[K::Dot as usize], mid, q, turn, s * if k == K::Sun { 1.7 } else { 1.0 }, tall); }
                 _ => { let wood = (x * 0.0093 + 1.3).sin() * (z * 0.0081 - 0.4).sin() + 0.55 * (x * 0.024 - z * 0.019).sin(); if pick > smooth(-0.25, 1.15, wood) * 0.62 + 0.022 { continue; }
-                    if self.fields.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < (c.2 * 0.98).powi(2)) || walked(x, z) > 0.75 { continue; } let Some(y) = self.free(t, x, z, 0.84, 4.0) else { continue }; let y = y - 0.05;
+                    if self.fields.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < (c.2 * 0.98).powi(2)) || walked(x, z) > 0.75 { continue; } let Some(y) = self.free(t, x, z, 0.84, 4.0, false) else { continue }; let y = y - 0.05;
                     let alive = sample(&self.life, x, z) > 0.30 + 0.35 * when; if !alive && size < 0.62 { continue; } let s = 0.70 + 0.62 * size; let q = Vector3::new(x, y, z); let sort = (wood * 3.1 + (x * 0.05).sin() + u * 1.4).rem_euclid(3.0) as i32;
                     let (near, far, s) = if !alive { (K::Dead, K::Dead, s * 1.05) } else if sort == 0 { (K::Cypress, K::CypressFar, s * 1.25) } else if sort == 1 { (K::Olive, K::OliveFar, s * 1.15) } else { (K::Pome, K::PomeFar, s * 1.15) };
-                    put(&mut out[near as usize], mid, q, turn, s, tall); if near != far { put(&mut out[far as usize], mid, q, turn, s, tall); } }
+                    put(&mut out[if layer == 4 { near } else { far } as usize], mid, q, turn, s, tall); }
             }
         } }
         for (k, v) in out.into_iter().enumerate() { if !v.is_empty() { r.push(&(k as i64).to_variant()); r.push(&PackedFloat32Array::from(v).to_variant()); } } r

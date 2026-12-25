@@ -8,13 +8,23 @@ uniform int form = 0;          // 0 as it is, 1 grass, 2 crown, 3 flower: every 
 uniform float heart = 3.0;     // height of the middle of a crown
 instance uniform vec4 span = vec4(0.0, 0.0, 9000.0, 9999.0);   // metres: grows in between the first two, shrinks away between the last two. So nothing ever pops up
 uniform vec4 push[8]; uniform int push_n = 0;   // who wades through: x, y, z, reach
+uniform vec4 shook[8]; uniform int shook_n = 0;   // trees that tremble: x, z, how far, seconds since
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable; global uniform float storm; global uniform float rays;
 varying vec3 wp; varying float pick; varying float own; varying float high; varying vec3 soft;
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz; float far = distance(root, MAIN_CAM_INV_VIEW_MATRIX[3].xyz), size = smoothstep(span.x, span.y, far) * (1.0 - smoothstep(span.z, span.w, far)); if (span.y <= 0.0) { size = 1.0 - smoothstep(span.z, span.w, far); }
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; pick = fract(sin(dot(floor(VERTEX * 3.0) + MODEL_MATRIX[3].xyz, vec3(12.99, 78.23, 37.7))) * 43758.5); own = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.99, 78.23))) * 43758.5); float h = max(VERTEX.y, 0.0), g = texture(noise_t, wp.xz * 0.006 - TIME * vec2(0.030, 0.012)).r; high = h;
 	soft = mat3(VIEW_MATRIX) * normalize(form == 1 ? vec3(0.0, 1.0, 0.0) : mat3(MODEL_MATRIX) * (vec3(VERTEX.x, (VERTEX.y - heart) * 0.8 + 0.6, VERTEX.z)));
-	VERTEX.xz += (vec2(sin(TIME * 1.3 + wp.x * 0.3 + h), cos(TIME * 1.1 + wp.z * 0.3)) * 0.5 + (g - 0.3) * 1.6) * sway * (0.4 + storm * 2.0) * (form == 4 ? 0.0 : min(h * h * 0.10, 0.30));
+	if (form == 2 || form == 4) {   // a tree: gusts roll over the land and bend it, every bough swings in its own time, leaves flicker, drawn on twos
+		float gust = texture(noise_t, root.xz * 0.0031 - TIME * vec2(0.021, 0.008)).r, wind = (0.35 + 1.5 * gust * gust) * (1.0 + storm * 2.2), up = min(h * 0.16, 1.6); vec3 o = vec3(0.86, 0.0, 0.34) * wind * up * up * (0.55 + 0.35 * sin(TIME * 0.9 + own * 6.28)) * 0.30;
+		if (form == 2) {
+			// smooth in space, or a leaf that lies across a border would be torn
+			vec3 q = VERTEX * 1.15 + own * 40.0; float out_ = min(length(VERTEX.xz) * 0.35, 1.0) + 0.25, s = TIME * (1.1 + 0.25 * own); o += vec3(sin(s + q.x + 1.7 * sin(q.z)), 0.75 * sin(s * 1.27 + q.z + 1.7 * sin(q.x)), cos(s * 0.91 + q.y + q.x)) * 0.120 * out_ * wind;
+			float tw = floor(TIME * 12.0) / 12.0; o += vec3(sin(tw * 6.1 + q.y * 5.0), sin(tw * 7.3 + q.x * 5.0), cos(tw * 5.7 + q.z * 5.0)) * 0.018 * (0.4 + wind);
+		}
+		for (int i = 0; i < shook_n; i++) { vec2 d = root.xz - shook[i].xy; if (dot(d, d) < 0.25) { float k = shook[i].z * exp(-shook[i].w * 1.6), a = shook[i].w * 21.0; o += vec3(sin(a), form == 2 ? 0.6 * sin(a * 1.3 + VERTEX.x * 2.0) : 0.0, cos(a * 0.83)) * k * 0.20 * up; } }
+		VERTEX += transpose(mat3(MODEL_MATRIX)) * o / max(dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz), 0.01);
+	} else { VERTEX.xz += (vec2(sin(TIME * 1.3 + wp.x * 0.3 + h), cos(TIME * 1.1 + wp.z * 0.3)) * 0.5 + (g - 0.3) * 1.6) * sway * (0.4 + storm * 2.0) * min(h * h * 0.10, 0.30); }
 	if (form == 1 || form == 3) { for (int i = 0; i < push_n; i++) { vec3 d = root - push[i].xyz; float k = smoothstep(push[i].w, push[i].w * 0.35, length(d.xz)) * smoothstep(2.5, 0.8, abs(d.y)); if (k > 0.0) { vec3 o = transpose(mat3(MODEL_MATRIX)) * vec3(normalize(d.xz + 0.001), 0.0).xzy; VERTEX.xz += normalize(o.xz + 1e-4) * k * h * 0.9; VERTEX.y *= 1.0 - 0.6 * k; } } }   // it bends away from whoever walks here
 	VERTEX *= size;
 }

@@ -154,7 +154,7 @@ float garden(vec2 p, float n) { float l = textureLod(life_t, p / 2048.0 + 0.5, 0
 void meadow(float gd, vec2 p, float dist, float cav, vec4 m1, vec4 m2, vec4 m3, float walked, inout vec3 g, inout vec3 c, inout float ro) {
 	if (gd <= 0.0) { return; }
 	vec3 a = texture(grass_c, p / 2.6).rgb, b = texture(moss_c, p / 7.3 + 0.2).rgb, far_c = texture(grass_c, p / 23.0).rgb; float l = dot(mix(mix(a, b, smoothstep(0.45, 0.6, m2.b)), far_c, 0.35), vec3(0.3, 0.6, 0.1)); float up = smoothstep(0.35, -0.25, cav);
-	vec3 dark = vec3(0.036, 0.150, 0.060), mid = vec3(0.062, 0.215, 0.060), lit_c = vec3(0.120, 0.285, 0.062); float t = clamp(l * 2.6 * (0.6 + m2.r * 0.8) + (m1.g - 0.5) * 0.7 + up * 0.15, 0.0, 1.0); vec3 k = mix(mix(dark, mid, smoothstep(0.0, 0.5, t)), lit_c, smoothstep(0.5, 1.0, t));
+	vec3 dark = vec3(0.034, 0.140, 0.074), mid = vec3(0.058, 0.205, 0.082), lit_c = vec3(0.165, 0.285, 0.092); float t = clamp(l * 2.6 * (0.6 + m2.r * 0.8) + (m1.g - 0.5) * 0.7 + up * 0.15, 0.0, 1.0); vec3 k = mix(mix(dark, mid, smoothstep(0.0, 0.5, t)), lit_c, smoothstep(0.5, 1.0, t));
 	k *= 0.78 - walked * 0.20;
 	float edge = smoothstep(0.02, 0.22, gd - (m3.g - 0.3) * 0.5), burnt = smoothstep(0.75, 0.30, gd); k = mix(k, vec3(0.78, 0.66, 0.34), burnt * 0.85); c = mix(c, k, edge); vec2 gn = (texture(grass_n, p / 2.6).rg - 0.5) * 2.0 * smoothstep(60.0, 10.0, dist); g = mix(g, vec3(gn.x, 0.0, gn.y) * 0.22, edge); ro = mix(ro, 0.88, edge);
 	
@@ -189,7 +189,8 @@ void fragment() {
 	vec3 turf = c; float tr = ro; float sp = spice(rich * smoothstep(0.15, 0.85, gd), q, m3, trough, grain, c, ro); glint = glitter(p, dist, sp); glint.w *= 1.0 - pan;
 	if (gd > 0.0) { float dew = smoothstep(0.57, 0.62, texture(noise_t, p * 0.055).r * 0.62 + texture(noise_t, p * 0.42).g * 0.42); c = mix(c, turf, gd * (1.0 - dew)); ro = mix(ro, tr, gd * (1.0 - dew)); }   // manna lies in the grass like dew
 	if (rk > 0.01) { glint.w *= 1.0 - stone(p, dist, rk, max(gr.w, 0.0) * 16.0, m1, m2, m3, base, n, g, c, ro); }
-	if (rk > 0.01 && gd > 0.0) { float ivy = smoothstep(0.55, 0.85, n.y + (m2.g - 0.5) * 0.7) * 0.75 + smoothstep(0.60, 0.72, m2.r * 0.6 + m3.b * 0.4) * 0.5; vec3 mo = texture(moss_c, p / 5.0).rgb; c = mix(c, mix(vec3(0.20, 0.52, 0.32), vec3(0.50, 0.80, 0.38), dot(mo, vec3(1.6))), clamp(ivy, 0.0, 0.9) * gd * smoothstep(0.1, 0.5, rk)); }
+	if (rk > 0.01 && gd > 0.0) { float ivy = smoothstep(0.55, 0.85, n.y + (m2.g - 0.5) * 0.7) * 0.75 + smoothstep(0.60, 0.72, m2.r * 0.6 + m3.b * 0.4) * 0.5; vec3 mo = texture(moss_c, p / 5.0).rgb; c = mix(c, mix(vec3(0.10, 0.34, 0.20), vec3(0.34, 0.56, 0.24), dot(mo, vec3(1.6))), clamp(ivy, 0.0, 0.9) * gd * smoothstep(0.1, 0.5, rk));
+		c = mix(c, turf, smoothstep(0.86, 0.96, n.y) * gd * 0.94); }   // on top of a flat stone it is the same meadow
 	// ---- light and air
 	vec2 su = sun_on(p, dist); lit = su.x; c = mix(c, sand_color.rgb, storm * 0.25); float dust = low_dust(CAMERA_POSITION_WORLD.y, dist); glint.w *= 1.0 - dust;
 	vec3 wn = normalize(n + g); ALBEDO = c * (1.0 - dust); EMISSION = haze.rgb * vec3(1.0, 0.94, 0.86) * dust; ROUGHNESS = gd > 0.5 && rk < 0.35 ? 1.0 : min(ro, 0.93); SPECULAR = 0.25 * (1.0 - dust); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); AO = (1.0 - smoothstep(-0.2, 1.6, cav) * 0.35) * mix(0.55, 1.0, su.y);

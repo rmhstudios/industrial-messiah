@@ -10,10 +10,10 @@ func _ready() -> void:
 	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_white = 6.0; env.tonemap_exposure = 1.0
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_aerial_perspective = 0.0; env.fog_sky_affect = 0.0; env.fog_height = 8.0; env.fog_sun_scatter = 0.12
-	env.glow_intensity = 0.55; env.glow_bloom = 0.02; env.glow_hdr_threshold = 1.15; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.glow_intensity = 0.85; env.glow_bloom = 0.10; env.glow_hdr_threshold = 0.95; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.ssao_radius = 2.2; env.ssao_intensity = 2.4; env.ssao_power = 1.5; env.ssil_radius = 6.0; env.ssil_intensity = 0.9; env.ssr_max_steps = 48; env.sdfgi_cascades = 4; env.sdfgi_min_cell_size = 0.4; env.sdfgi_use_occlusion = true; env.sdfgi_read_sky_light = true
 	env.volumetric_fog_density = 0.0; env.volumetric_fog_albedo = Color(0.93, 0.78, 0.60); env.volumetric_fog_length = 220.0; env.volumetric_fog_anisotropy = 0.55; env.volumetric_fog_ambient_inject = 0.35; env.volumetric_fog_sky_affect = 0.0
-	env.adjustment_enabled = true; env.adjustment_contrast = 1.17; env.adjustment_saturation = 1.10
+	env.adjustment_enabled = true; env.adjustment_contrast = 1.12; env.adjustment_saturation = 1.0
 	we.environment = env; we.camera_attributes = attr; add_child(we); sun.shadow_blur = 1.2; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_blend_splits = true; sun.light_angular_distance = 0.55; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.6; sun.directional_shadow_split_1 = 0.05; sun.directional_shadow_split_2 = 0.14; sun.directional_shadow_split_3 = 0.4
 	add_child(sun); Settings.changed.connect(_opts); _opts(); update()
 

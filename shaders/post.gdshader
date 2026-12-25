@@ -56,7 +56,8 @@ void dabs(inout vec3 col, inout float lit, inout float body, vec2 at, vec2 asp, 
 float steps(float l, float n, float rough) { float s = clamp(l + rough * smoothstep(0.02, 0.2, l) * smoothstep(1.0, 0.7, l), 0.0, 1.0) * n; return (floor(s) + smoothstep(0.30, 0.70, fract(s))) / n; }
 vec3 pastel(vec3 c, float l, float rough) {
 	float t = mix(l, steps(l, 6.0, rough * 0.5), plate * 0.30), hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), sat = (hi - lo) / max(hi, 0.004); vec3 hue = c / max(hi, 0.004);
-	float v = mix(0.30, 1.0, pow(smoothstep(0.02, mix(0.86, 0.60, dark), t), 0.88)); hue = mix(vec3(1.0), hue, mix(1.30, 0.94, smoothstep(0.25, 0.9, sat)));
+	float v = mix(0.30, 1.0, pow(smoothstep(0.02, mix(0.86, 0.60, dark), t), 0.88)); hue = mix(vec3(1.0), hue, mix(1.28, 0.76, smoothstep(0.25, 0.9, sat)));
+	float leaf = smoothstep(0.10, 0.45, hue.g - max(hue.r, hue.b)); hue = mix(hue, hue * vec3(0.84, 0.86, 1.02), leaf);   // grass is the ground of every picture, so it holds back
 	vec3 o = clamp(hue, 0.0, 1.0) * v; o = mix(o, o * vec3(0.90, 0.84, 1.22), smoothstep(0.50, 0.08, t) * 0.85);   // lilac shade
 	o = mix(o, vec3(1.0, 0.985, 0.955), smoothstep(0.86, 1.0, l) * 0.20); return mix(mix(vec3(0.060, 0.022, 0.045), PLUM, smoothstep(0.0005, 0.005, l + dark * 0.05)), o, smoothstep(0.004, 0.050, l + dark * 0.05));   // only what gives back no light at all is black
 }

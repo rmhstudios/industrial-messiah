@@ -53,6 +53,7 @@ const DEFS := {
 	discord = ["Discord status", "Game", "bool", true, [], [], ""],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	tempo = ["Slow blows", "Game", "bool", true, [], [], "Time catches its breath when a sword lands."],
+	arms = ["Your hands", "Game", "opt", 1, ["Bare", "Bound in linen", "Gloves", "Light", "Hidden"], [], ""],
 	twos = ["Drawn movement", "Game", "bool", true, [], [], "Poses change 12 times a second, like in a painted film. Off: as often as the picture."],
 	ui = ["Interface size", "Game", "range", 1.0, [0.7, 1.6, 0.01], [], ""],
 	stats = ["Show performance", "Game", "bool", false, [], [], ""],

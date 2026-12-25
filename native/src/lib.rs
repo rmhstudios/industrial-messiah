@@ -8,6 +8,7 @@ mod discord;
 mod factory;
 mod figures;
 mod garden;
+mod leaves;
 mod mac_rays;
 mod noise;
 mod ride;

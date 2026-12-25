@@ -69,12 +69,14 @@ static func prepare(o: Dictionary) -> void:
 func start() -> void:
 	if a.shot == "eyes": _eyes(); return
 	if a.shot == "desert": _desert(); return
+	if a.shot in ["grove", "river"]: _grove(); return
 	if a.shot == "people": _people(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "ui": _ui(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
 	if a.shot == "beast": _beast(); return
+	if a.shot == "arms": _arms(); return
 	if a.shot == "duel": _duel(); return
 	if a.shot in ["ride", "drum", "drive"]: _play(); return
 	if a.shot == "cab": _cabs(); return
@@ -264,6 +266,36 @@ func _desert() -> void:
 		for i in int(a.get("frames", 12)): Net.sim.storm = q[8]; w.st.storm = q[8]; w.sky.storm = q[8]; await RenderingServer.frame_post_draw; if i > 3: best = minf(best, RenderingServer.viewport_get_measured_render_time_gpu(vp))
 		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0]); print("SHOT %s gpu %.1f ms" % [q[0], best])
 	get_tree().quit()
+## Your own arms, drawn in different ways: --arms 0..4. Standing, guarding and in the middle of a cut.
+func _arms() -> void:
+	var p := w.player; p.control = false; w.hud.visible = o_hud(); p.first_person = true; p._in = 1.0; p.weapon = 1; p.pos = w.terrain.at(Vector2(68, 48)); p.yaw = -1.6; p.body_yaw = -1.6; p.pitch = -0.08; var s := Net.sim; s.clock = 0.42; w.sky.clock = 0.42
+	for k in 30: await get_tree().process_frame
+	var out := String(a.out).trim_suffix(".png"); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_stand.png"); p.pose = 6 | (1 << 5)
+	var f := Vector2(-sin(p.yaw), -cos(p.yaw)); var e := s.spawn("enemy", p.p2() + f * 2.6, "raider"); e.house = 1; e.hp = 9999.0; e.maxhp = 9999.0; e.yaw = p.yaw + PI
+	for k in 8: await get_tree().process_frame
+	p.attack(false); for k in int(a.get("frames", 4)): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_cut%d.png" % k)
+	print("SHOT arms"); get_tree().quit()
+## A tree through the seconds, struck once, and someone running below it. Or the river, picture by picture. --frames N --every N --seconds before the first one.
+func _grove() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var s := Net.sim; s.clock = 0.40; w.sky.clock = 0.40; w.sky._last = -1.0; var far := 9999.0; var at := Vector2(68, 48); var g := w.garden; var i := 0
+	if a.shot == "river":
+		for j in range(-60, 60): for k in range(-60, 60):
+			var q := Vector2(j, k) * 12.0; if w.terrain.height(q.x, q.y) > g.level - 1.2 or q.length() > far: continue
+			var wet := 0; for m in 8: var e := q + Vector2.from_angle(m * PI / 4.0) * 26.0; wet += int(w.terrain.height(e.x, e.y) < g.level)
+			if wet in [2, 3, 4]: far = q.length(); at = q
+	p.pos = w.terrain.at(at); w.tv.update(p.pos, 0.0, true); g.update(p.pos, 0.0, true); var tree := Vector3.INF
+	for f in g.trees.values(): for x in f.xf: if x[0] == a.get("tree", "olive") and x[1].origin.distance_to(p.pos) < tree.distance_to(p.pos): tree = x[1].origin
+	var v := nat_flow(g, at); var eye := (w.terrain.at(at - v * 20.0) + Vector3.UP * 3.0) if a.shot == "river" else tree + Vector3(6.5, 1.7, 7.5) * float(a.get("near", 1.0)); var to := (Vector3(at.x, g.level, at.y) + Vector3(v.x, 0, v.y) * 16.0) if a.shot == "river" else tree + Vector3.UP * 2.6
+	eye.y = maxf(eye.y, maxf(w.terrain.height(eye.x, eye.z), g.level) + 1.7); w.tv.update(eye, 0.0, true); g.update(eye, 0.0, true); cam.fov = 62.0; cam.look_at_from_position(eye, to); p.pos = tree + Vector3(-4, 0, 1)
+	for k in int(float(a.get("seconds", 20)) * 5.0): g.loose.step(0.2, eye.snappedf(8.0), 0.0, PackedVector4Array(), g.nat, 0.6)
+	print("LEAVES %d tree %s, %d tremble" % [g.loose.lying(), tree, g.loose.shake(tree, 9.0, 0.1)]); var every := int(a.get("every", 3))
+	for k in int(a.get("frames", 36)):
+		cam.look_at_from_position(eye, to); if k == 12 and a.shot == "grove": g.shake(tree, 10.0, 1.0)
+		await RenderingServer.frame_post_draw
+		if k % every == 0: get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%02d.png" % i); i += 1
+	print("SHOT grove"); get_tree().quit()
+func nat_flow(g: Garden, at: Vector2) -> Vector2:
+	var q: Vector2 = g.nat.stream_at(at); return q.normalized() if q.length() > 0.05 else Vector2(0.83, 0.56)
 ## One blow against knights, picture by picture: --act light|heavy, --third for the view over the shoulder, --every N.
 func _duel() -> void:
 	var p := w.player; p.control = false; w.hud.visible = o_hud(); p.first_person = not a.has("third"); p._in = float(p.first_person); p.weapon = 1; p.pos = w.terrain.at(Vector2(68, 48)); p.yaw = -1.6; p.body_yaw = -1.6; p.pitch = -0.06; p.dist = 3.4; var s := Net.sim; s.clock = 0.42; w.sky.clock = 0.42
@@ -295,7 +327,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "duel", "cab", "ui"]: t += dt; return
+	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "duel", "grove", "river", "arms", "cab", "ui"]: t += dt; return
 	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot == "step": return
 	t += dt; frames += 1

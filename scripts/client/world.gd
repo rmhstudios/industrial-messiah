@@ -29,7 +29,9 @@ var _turn := Vector2.ZERO; var _look := Vector2.ZERO
 func _drift() -> void:
 	var c := get_viewport().get_camera_3d(); if c == null: return
 	var r := c.global_basis.get_euler(); var now := Vector2(r.y, r.x); _turn -= Vector2(wrapf(now.x - _look.x, -PI, PI), now.y - _look.y) / deg_to_rad(c.fov); _look = now; _pm.set_shader_parameter("drift", _turn)
-func _opts() -> void: ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; _pm.set_shader_parameter("strength", Settings.v.post)
+func _opts() -> void:
+	for k: String in Mats._mat: if k.contains("/true/"): Mats._mat[k].set_shader_parameter("arms", Settings.v.arms)
+	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; _pm.set_shader_parameter("strength", Settings.v.post)
 
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
@@ -163,8 +165,8 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"swing": pass
 		"swing_hit": pass
 		"hook": fx.sparks(p + Vector3.UP * 1.5, 12); Sfx.play("clang", p)
-		"scrap": fx.burst("blast", p); fx.burst("fire", p + Vector3.UP * 2.0); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
-		"hit": fx.sparks(p, 12); fx.burst("ink", p); Sfx.play("hit", p); if ents.view.has(x): ents.view[x].flash = 1.0
+		"scrap": garden.shake(p, 26.0, 0.8); fx.burst("blast", p); fx.burst("fire", p + Vector3.UP * 2.0); fx.sparks(p + Vector3.UP * 2.0, 30); Sfx.play("explode", p); shake(0.3)
+		"hit": garden.shake(p, 7.0, 0.35); fx.sparks(p, 12); fx.burst("ink", p); Sfx.play("hit", p); if ents.view.has(x): ents.view[x].flash = 1.0
 		"death": if not ents.fallen.has(x[0]): ents.died(x[0], x[1], p, x[2]); fx.burst("land", p); Sfx.play("fall", p)
 		"parry": fx.sparks(p + Vector3.UP * 1.3, 30); fx.flash(p + Vector3.UP, Color(1, 0.9, 0.6), 5.0, 9.0, 0.2); Sfx.play("parry", p); shake(0.3)
 		"block": fx.sparks(p + Vector3.UP * 1.2, 10); Sfx.play("clang", p)
@@ -173,14 +175,14 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"tracer": p = builds.fired(p, x); fx.beam(p, x, Color(1.0, 0.5, 0.2), 0.04, 0.12); fx.flash(p, Color(1, 0.6, 0.3), 4.0, 9.0, 0.10); fx.sparks(x, 8); Sfx.play("dart", p, 0.7)
 		"harpoon": p = builds.fired(p, x); fx.beam(p, x, Color(1.6, 1.3, 0.9), 0.07, 0.5); Sfx.play("harpoon", p); shake(0.1)
 		"bash": fx.burst("land", p); fx.sparks(p, 8); Sfx.play("clang", p)
-		"explode": fx.burst("blast", p); fx.burst("fire", p + Vector3.UP); fx.flash(p + Vector3.UP * 2.0, Color(1, 0.55, 0.2), 20.0, 36.0, 0.5); Sfx.play("explode", p); shake(0.5)
+		"explode": garden.shake(p, 34.0, 1.0); fx.burst("blast", p); fx.burst("fire", p + Vector3.UP); fx.flash(p + Vector3.UP * 2.0, Color(1, 0.55, 0.2), 20.0, 36.0, 0.5); Sfx.play("explode", p); shake(0.5)
 		"chip": fx.sparks(p + Vector3.UP * 0.4, 6); Sfx.play("chip", p)
 		"wormsign": Sfx.play("wormsign", p, 1.0)
-		"emerge": Sfx.play("worm_roar", p, 1.2); tv.scuff(p, 26.0, 1.0)   # dust and shaking come with the breach, the bite and the fall, see EntView._up_worm
+		"emerge": garden.shake(p, 60.0, 1.0); Sfx.play("worm_roar", p, 1.2); tv.scuff(p, 26.0, 1.0)   # dust and shaking come with the breach, the bite and the fall, see EntView._up_worm
 		"worm_death": fx.burst("worm", p); Sfx.play("worm_roar", p, 1.0)
 		"eaten": fx.burst("smoke", p); fx.burst("blast", p); Sfx.play("explode", p); shake(0.5)
 		"carryall": Sfx.play("thopter", p, 1.0)
-		"landed": fx.burst("blast", p); for i in 6: fx.burst("land", p + Vector3(cos(i * 1.05) * 9.0, 0.2, sin(i * 1.05) * 9.0)); shake(0.6 * (1.0 - clampf(cam_pos().distance_to(p) / 150.0, 0.0, 1.0))); Sfx.play("land", p); tv.scuff(p, 24.0, 0.6)
+		"landed": garden.shake(p, 40.0, 0.7); fx.burst("blast", p); for i in 6: fx.burst("land", p + Vector3(cos(i * 1.05) * 9.0, 0.2, sin(i * 1.05) * 9.0)); shake(0.6 * (1.0 - clampf(cam_pos().distance_to(p) / 150.0, 0.0, 1.0))); Sfx.play("land", p); tv.scuff(p, 24.0, 0.6)
 		"horn": Sfx.play("horn")
 		"research": Sfx.play("research")
 		"gear": Sfx.play("build", p); fx.burst("land", p)

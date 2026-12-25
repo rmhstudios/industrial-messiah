@@ -97,6 +97,7 @@ static func slot(n: String, anim := 0, figure := false, flies := false) -> Shade
 	if n in ["paint", "paint2", "oxide", "armour_a", "armour_b", "armour_c"]: m.set_shader_parameter("settle", 0.6)
 	if n == "sail": m.set_shader_parameter("through", 0.55)
 	if figure:
+		m.set_shader_parameter("arms", Settings.v.arms); m.set_shader_parameter("flesh", n == "skin")
 		m.set_shader_parameter("joints", joints); m.set_shader_parameter("capes", capes); m.set_shader_parameter("house_slot", n == "house"); m.set_shader_parameter("uv_scale", s[2] * 2.0)
 		if n.begins_with("cloth") or n == "house": m.set_shader_parameter("soft", true)
 		m.set_shader_parameter("dust", s[7] * 0.1)

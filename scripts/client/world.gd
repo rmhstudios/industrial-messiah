@@ -7,7 +7,7 @@ var aura: Aura; var garden := Garden.new(); var tv := TerrainView.new(); var sky
 var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.stuck
 var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
-const FEATURES := {carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+const FEATURES := {jawbone = "res://scripts/client/features/jawbone.gd", bells = "res://scripts/client/features/bells.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world behind the title screen. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -227,6 +227,7 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"dart": fx.beam(p, x, Color(1.0, 0.75, 0.4), 0.015, 0.10); Sfx.play("dart", p)
 		"tracer": p = builds.fired(p, x); fx.beam(p, x, Color(1.0, 0.5, 0.2), 0.04, 0.12); fx.flash(p, Color(1, 0.6, 0.3), 4.0, 9.0, 0.10); fx.sparks(x, 8); Sfx.play("dart", p, 0.7)
 		"harpoon": p = builds.fired(p, x); fx.beam(p, x, Color(1.6, 1.3, 0.9), 0.07, 0.5); Sfx.play("harpoon", p); shake(0.1)
+		"smite": if x != my_id: fx.burst("puff", p + Vector3.UP); Sfx.play("smite", p + Vector3.UP)   # who flies has heard it already
 		"bash": fx.burst("land", p); fx.sparks(p, 8); Sfx.play("clang", p)
 		"explode": garden.shake(p, 34.0, 1.0); fx.burst("blast", p); fx.burst("fire", p + Vector3.UP); fx.flash(p + Vector3.UP * 2.0, Color(1, 0.55, 0.2), 20.0, 36.0, 0.5); Sfx.play("explode", p); shake(0.5)
 		"chip": fx.sparks(p + Vector3.UP * 0.4, 6); Sfx.play("chip", p)

@@ -72,6 +72,8 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens. `dropped(a)` comes instead when the controller is gone or the hand goes to the mouse. It calls `released` unless you say otherwise. `command("jump")` also comes while the body is not your own: on a friend's shoulder or `Player.bound` |
 | `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
 | `pad_mode()`, `hint()` | While busy: the row of `Pad.MAP` the controller goes by, and the line at the bottom of the screen. `""` for the usual ones |
+| `foot(fig, at)` | A foot of a figure came down there, within 70 m of the camera |
+| `bench(type, card list)` | The window of the carpenter's shop (`"workshop"`) is built: cards of the feature under the usual ones |
 | `tip()` | On foot with free hands: one more key for the end of that usual row, where it makes sense, or `""` |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |

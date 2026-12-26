@@ -36,6 +36,11 @@ func guard(_down: bool) -> bool: return false
 func pad_mode() -> String: return ""
 func hint() -> String: return ""
 
+## A foot of that figure came down there, yours or anybody's, within 70 m of the camera.
+func foot(_fig: int, _at: Vector3) -> void: pass
+## The window of a station of that type is being built: a card of its own under the usual ones. What changes goes into `HUD.live`.
+func bench(_type: String, _v: Control) -> void: pass
+
 ## Every frame, after the figures have moved: a head or a hand is where it will be drawn.
 func step(_dt: float) -> void: pass
 ## Behind the loading cover: show what appears during play once. Not without a screen nor for staged pictures, so make nothing here.

@@ -996,7 +996,7 @@ func test_figures_spin() -> void:
 ## People move: planted feet stay put, nothing jumps when actions change, heads follow the eyes, prints land under feet.
 func test_figures() -> void:
 	var dt := 1.0 / 60.0; var go := func(sp: float, a: float) -> Vector3: return Vector3(-sin(a), 0, -cos(a)) * sp
-	var plans := {walk = func(_t): return [go.call(4.6, 0.0), 0], run = func(_t): return [go.call(8.2, 0.0), 0], sideways = func(_t): return [go.call(2.5, PI / 2), 6], backwards = func(_t): return [go.call(2.5, PI), 6], stop = func(t): return [go.call(4.6 if t < 1.0 else 0.0, 0.0), 0], fight = func(t): return [go.call(2.0, 0.0), [6, 4, 0, 5, 5, 9, 9, 7, 0][int(t * 3.0) % 9]]}
+	var plans := {walk = func(_t): return [go.call(4.6, 0.0), 0], run = func(_t): return [go.call(8.2, 0.0), 0], sideways = func(_t): return [go.call(2.5, PI / 2), 6], backwards = func(_t): return [go.call(2.5, PI), 6], stop = func(t): return [go.call(4.6 if t < 1.0 else 0.0, 0.0), 0], fight = func(t): return [go.call(2.0, 0.0), [6, 4, 0, 5, 5, 9, 9, 7, 0][int(t * 3.0) % 9]], smite = func(t): return [go.call(2.0, 0.0), 23 if fmod(t, 0.8) < 0.5 else 0]}
 	for k: String in plans:
 		var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var p := Vector3(5, 0, 5); var v := Vector3.ZERO; var last := []; var slip := 0.0; var n_ := 0; var jump := 0.0; var under := 0.0; var at := 0.0; var falls := 0
 		for q in 180:
@@ -1010,7 +1010,7 @@ func test_figures() -> void:
 				for j in [1, 2, 4, 5, 6, 8, 9, 10]:
 					var r: Quaternion = (now[j].basis.orthonormalized() * (last[j] as Transform3D).basis.orthonormalized().transposed()).get_rotation_quaternion(); jump = maxf(jump, r.get_angle())
 			last = now
-		ok(slip / maxi(n_, 1) < 0.9, "%s: feet slide %.2f m/s" % [k, slip / maxi(n_, 1)]); ok(jump < (1.5 if k == "fight" else 0.4), "%s: a joint jumps %.2f rad in one frame" % [k, jump]); ok(under > -0.09, "%s: a foot sinks %.2f m at %.2f s" % [k, -under, at]); ok(falls >= 4, "%s: %d steps" % [k, falls])
+		ok(slip / maxi(n_, 1) < 0.9, "%s: feet slide %.2f m/s" % [k, slip / maxi(n_, 1)]); ok(jump < (1.5 if k in ["fight", "smite"] else 0.4), "%s: a joint jumps %.2f rad in one frame" % [k, jump]); ok(under > -0.09, "%s: a foot sinks %.2f m at %.2f s" % [k, -under, at]); ok(falls >= 4, "%s: %d steps" % [k, falls])
 	var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var turned := func(look: float) -> float:
 		for q in 60: f.put(id, Vector3.ZERO, 0.0, look, 0, 0.0, 0.0, 0, 0.0, 0.0); f.update(dt, Vector3.ZERO, 100.0, [], 2)
 		return (f.joint(id, 2).basis * Vector3.FORWARD).signed_angle_to(Vector3.FORWARD, Vector3.DOWN)
@@ -1480,7 +1480,7 @@ func note_(t: String) -> void: print("    ", t)
 func test_workshop() -> void:
 	var s := base_sim(); var a: Sim.P = s.players[1]; var b := s.join(2, "Bo"); var said := []; s.emit = func(m, d, _t = 0): if m == "toast": said.append(d[0])
 	for k in Data.GEAR: ok(Data.TECHS.has(Data.GEAR[k].tech) and ResourceLoader.exists("res://assets/icons/gear_%s.png" % k), k + " has a technology and a picture"); for i in Data.GEAR[k].cost: ok(Data.ITEMS.has(i), "%s needs %s" % [k, i])
-	for k in Data.GEAR: var m := RegEx.create_from_string("\\{(\\w+)\\}").search(Data.GEAR[k].say); ok(m == null or FileAccess.get_file_as_string("res://scripts/client/pad.gd").contains(m.get_string(1) + " = \""), "a key with a name: " + k)
+	for k in Data.GEAR: var m := RegEx.create_from_string("\\{(\\w+)\\}").search(Data.GEAR[k].say); ok(m == null or FileAccess.get_file_as_string("res://scripts/client/pad.gd").contains("\t" + m.get_string(1) + " = [") or FileAccess.get_file_as_string("res://scripts/client/pad.gd").contains(m.get_string(1) + " = \""), "a key with a name: " + k)
 	ok(not s.has_tech(Data.BUILDINGS.workshop), "nothing to make yet"); s.request(1, "research", ["blade2"]); ok(not s.techs.has("blade2"), "needs the station"); s.techs.windtraps = true; ok(s.has_tech(Data.BUILDINGS.workshop), "any plan for gear opens it"); s.techs.blade2 = true; s.techs.shield = true; s.techs.hooks = true
 	s.request(1, "craft", ["blade2"]); ok(s.gear.is_empty() and "carpenter's shop" in said[-1], "nowhere to make it: %s" % said[-1]); s.request(1, "shield", [true]); ok(not a.shield and "Make a halo" in said[-1], "a plan is not a shield")
 	s.request(1, "build", ["workshop", Vector2i(4, -2), 1]); a.pos = s.terrain.at(Vector2(10, 6)); var had: int = s.storage.plate; s.request(1, "craft", ["blade2"]); ok(s.has_gear(a, "blade2") and not s.has_gear(b, "blade2") and s.storage.plate == had - 20, "one blade for one person"); s.request(1, "craft", ["blade2"]); ok(s.storage.plate == had - 20, "never twice")

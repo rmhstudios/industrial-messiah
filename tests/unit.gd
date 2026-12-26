@@ -410,6 +410,64 @@ func test_sold() -> void:
 	# whoever falls or leaves meanwhile, and whoever they had on their shoulder
 	run(s, 130.0); var c: Sim.P = s.players[3]; b.pos = near; c.pos = near; s.request(2, "lift", [3]); ok(c.on == -2, "up"); s.request(2, "sell", [tower.id]); ok(c.on == 0, "nobody is sold along with them"); got.clear(); s.kill_player(b); run(s, 4.0); ok(of.call("thrown").is_empty() and part.gone.is_empty(), "the fallen stay where they are")
 	c.pos = near; s.request(3, "sell", [tower.id]); s.leave(3); run(s, 4.0); ok(of.call("thrown").is_empty() and part.gone.is_empty(), "who left does not come down")
+## The way of somebody lying in a stream: as goods go, round bends, by partings, under burrows, and always out again.
+func test_drift() -> void:
+	var s := sim(); var f := s.fac; var none := Vector2.ZERO; var mid := func(x: int, y: int) -> Vector2: return Vector2(x, y) * 2.0 + Vector2.ONE
+	var go := func(d: Drift, sec: float, look := Vector2.ZERO) -> int:
+		for i in roundi(sec / 0.05): var r := d.step(0.05, look); if r != Drift.RUN: return r
+		return Drift.RUN
+	# round and round: 6 x 4 with four bends
+	var ring := []; for x in range(20, 25): ring.append([x, 20, 0])
+	for y in range(20, 23): ring.append([25, y, 1])
+	for x in range(25, 20, -1): ring.append([x, 23, 2])
+	for y in range(23, 20, -1): ring.append([20, y, 3])
+	for q in ring: f.add("belt1", Vector2i(q[0], q[1]), q[2])
+	ok(ring.size() == 16, "a ring"); var d := Drift.start(f, mid.call(22, 20)); var from: Vector2 = d.at; var last := from; var far := 0.0; var jump := 0.0; var turn := 0.0; var all := true; var laps := []; var way := d.dir
+	for i in 1200:
+		all = all and d.step(0.05, Vector2(0.6, 0.8)) == Drift.RUN; var t := Vector2(floorf(d.at.x * 0.5), floorf(d.at.y * 0.5)) * 2.0 + Vector2.ONE; far = maxf(far, d.at.distance_to(t)); jump = maxf(jump, d.at.distance_to(last)); turn = maxf(turn, absf(way.angle_to(d.dir))); way = d.dir
+		if d.at.x >= from.x and last.x < from.x and absf(d.at.y - from.y) < 0.2: laps.append((i + 1) * 0.05)
+		last = d.at; all = all and absf(d.dir.length() - 1.0) < 0.001 and not d.under and d.speed == 4.0
+	ok(all, "a minute in a ring"); ok(far < 1.01, "never out of the water: %.3f m" % far); ok(jump < 4.0 * 0.05 * 1.05, "no jump: %.3f m" % jump); ok(turn < 0.2, "nor any sudden turn: %.2f" % turn); ok(laps.size() == 7 and absf(laps[0] - 8.0) < 0.1 and absf(laps[6] - 56.0) < 0.1, "a round takes 8 s: %s" % [laps])
+	# where one may lie down
+	f.add("splitter", Vector2i(30, 10), 0); f.add("sorter", Vector2i(32, 10), 0); f.add("tunnel", Vector2i(34, 10), 0); f.add("crate", Vector2i(36, 10), 0)
+	ok(Drift.start(f, mid.call(30, 10)) != null and Drift.start(f, mid.call(32, 10)) != null, "a parting and an eye too"); ok(Drift.start(f, mid.call(34, 10)) == null and Drift.start(f, mid.call(36, 10)) == null and Drift.start(f, mid.call(50, 50)) == null, "no burrow, no crate, no grass"); ok(Drift.start(f, mid.call(22, 20) + Vector2(0.5, 0.7)).at.is_equal_approx(mid.call(22, 20) + Vector2(0.5, 0.0)), "where they fell, in the middle of the water")
+	# a parting: the look chooses, else the first exit from its own direction on
+	for kind in ["splitter", "sorter"]:
+		var y := 30 if kind == "splitter" else 40; for x in 3: f.add("belt1", Vector2i(20 + x, y), 0)
+		f.add(kind, Vector2i(23, y), 0); f.add("belt1", Vector2i(24, y), 0); f.add("belt1", Vector2i(23, y - 1), 3); f.add("belt1", Vector2i(23, y + 1), 1)
+		for q in [["left", Vector2(0, -1)], ["right", Vector2(0, 1)], ["ahead", Vector2(1, 0)], ["back", Vector2(-1, 0), Vector2(1, 0)], ["nowhere", none, Vector2(1, 0)], ["left and up, still left", Vector2(0.3, -0.7), Vector2(0, -1)]]:
+			d = Drift.start(f, mid.call(20, y)); var r: int = go.call(d, 9.0, q[1]); ok(r == Drift.OUT and d.at.is_equal_approx(mid.call(23, y) + q[-1] * 3.0) and d.dir.is_equal_approx(q[-1]), "%s, looking %s: %s" % [kind, q[0], d.at - mid.call(23, y)])
+	f.set_rot(f.at(Vector2i(23, 30)), 1); d = Drift.start(f, mid.call(20, 30)); go.call(d, 9.0); ok(d.dir == Vector2(0, 1), "its own direction comes first"); f.set_rot(f.at(Vector2i(23, 30)), 0)
+	f.remove(f.at(Vector2i(24, 30))); f.add("belt1", Vector2i(24, 30), 2); d = Drift.start(f, mid.call(20, 30)); go.call(d, 9.0, Vector2(1, 0)); ok(d.dir == Vector2(0, 1), "not against a stream that flows in"); f.remove(f.at(Vector2i(24, 30))); f.add("crate", Vector2i(24, 30), 0); d = Drift.start(f, mid.call(20, 30)); go.call(d, 9.0, Vector2(1, 0)); ok(d.dir == Vector2(0, 1), "nor into a machine while there is a stream")
+	for y in [29, 31]: f.remove(f.at(Vector2i(23, y)))
+	d = Drift.start(f, mid.call(20, 30)); ok(go.call(d, 9.0) == Drift.SPIT and d.into == f.at(Vector2i(24, 30)), "else into the machine"); f.remove(f.at(Vector2i(24, 30))); d = Drift.start(f, mid.call(20, 30)); ok(go.call(d, 9.0) == Drift.OUT and d.at.is_equal_approx(mid.call(23, 30)), "no way on")
+	d = Drift.start(f, mid.call(23, 40) + Vector2(0.8, 0.0)); ok(go.call(d, 9.0, Vector2(0, 1)) == Drift.OUT and d.dir == Vector2(0, 1), "lying down past the middle of it"); d = Drift.start(f, mid.call(23, 40) + Vector2(0.8, 0.0)); d.step(0.01, Vector2(1, 0)); ok(d.at.x > mid.call(23, 40).x + 0.8, "or straight on from there")
+	# burrows
+	for q in [[60, 6], [64, 7], [68, 1]]:
+		var y: int = q[0]; var n: int = q[1]; f.add("belt2", Vector2i(20, y), 0); f.add("tunnel", Vector2i(21, y), 0); f.add("tunnel", Vector2i(21 + n, y), 0); f.add("belt2", Vector2i(22 + n, y), 0); d = Drift.start(f, mid.call(20, y)); var below := 0.0; var r := Drift.RUN; var side := 0.0; var prev := d.at; jump = 0.0
+		while r == Drift.RUN and below < 9.0: r = d.step(0.02, none); below += 0.02 if d.under else 0.0; side = maxf(side, absf(d.at.y - y * 2.0 - 1.0)); jump = maxf(jump, d.at.distance_to(prev)); prev = d.at
+		if n == 7: ok(r == Drift.OUT and below == 0.0 and d.at.distance_to(mid.call(21, y)) < 1.01, "too far: out at the mouth"); continue
+		ok(absf(below - n * 0.2) < 0.06, "%d tiles, below for %.2f s" % [n, below]); ok(r == Drift.OUT and not d.under and d.at.is_equal_approx(mid.call(22 + n, y) + Vector2(1, 0)) and side < 0.001 and jump < 0.21, "up again and on")
+	f.remove(f.at(Vector2i(28, 60))); f.add("tunnel", Vector2i(28, 60), 0); f.add("tunnel", Vector2i(31, 60), 0); f.add("belt2", Vector2i(32, 60), 0); d = Drift.start(f, mid.call(20, 60)); ok(go.call(d, 9.0) == Drift.OUT and d.at.is_equal_approx(mid.call(32, 60) + Vector2(1, 0)), "one burrow after another")
+	f.add("belt2", Vector2i(27, 59), 1); d = Drift.start(f, mid.call(27, 59)); ok(go.call(d, 9.0) == Drift.OUT and d.at.is_equal_approx(mid.call(27, 59) + Vector2(0, 1)), "an exit is no way in"); f.add("belt2", Vector2i(21, 59), 1); d = Drift.start(f, mid.call(21, 59)); ok(go.call(d, 9.0) == Drift.OUT and d.at.is_equal_approx(mid.call(32, 60) + Vector2(1, 0)), "a mouth is, from the side too")
+	f.add("belt2", Vector2i(22, 70), 2); f.add("tunnel", Vector2i(21, 70), 0); f.add("tunnel", Vector2i(19, 70), 0); d = Drift.start(f, mid.call(22, 70)); ok(go.call(d, 9.0) == Drift.OUT and d.at.is_equal_approx(mid.call(22, 70) - Vector2(1, 0)), "not in by the wrong end")
+	for gone in [21, 27]:
+		d = Drift.start(f, mid.call(20, 60)); go.call(d, 0.7); ok(d.under, "below"); f.remove(f.at(Vector2i(gone, 60))); var r: int = go.call(d, 9.0); ok(r == Drift.OUT and not d.under and d.at.distance_to(mid.call(27, 60)) < 14.0 and (gone == 21 or d.at.is_equal_approx(mid.call(27, 60))), "the burrow breaks: never left below"); f.add("tunnel", Vector2i(gone, 60), 0)
+	# ends
+	f.add("belt1", Vector2i(20, 80), 0); d = Drift.start(f, mid.call(20, 80)); ok(go.call(d, 9.0) == Drift.OUT and d.at.is_equal_approx(mid.call(20, 80) + Vector2(1, 0)) and d.into == null, "in the open")
+	f.add("crate", Vector2i(21, 80), 0); d = Drift.start(f, mid.call(20, 80)); ok(go.call(d, 9.0) == Drift.SPIT and d.into == f.at(Vector2i(21, 80)) and d.at.is_equal_approx(mid.call(20, 80) + Vector2(1, 0)), "machines take nobody")
+	var tower := f.add("seller", Vector2i(21, 84), 0); f.add("belt1", Vector2i(20, 85), 0); d = Drift.start(f, mid.call(20, 85)); ok(go.call(d, 9.0) == Drift.SOLD and d.into == tower, "the Tower does")
+	f.add("belt1", Vector2i(20, 90), 0); f.add("belt1", Vector2i(21, 90), 2); d = Drift.start(f, mid.call(20, 90)); ok(go.call(d, 9.0) == Drift.OUT and d.at.is_equal_approx(mid.call(20, 90) + Vector2(1, 0)), "two streams head on")
+	# changed underneath
+	for x in 6: f.add("belt1", Vector2i(20 + x, 94), 0)
+	d = Drift.start(f, mid.call(20, 94)); ok(go.call(d, 1.0) == Drift.RUN, "on its way"); var here := d.at; f.remove(f.at(Vector2i(22, 94))); ok(d.step(0.05, none) == Drift.OUT and d.at == here, "taken away: out where they are"); f.add("belt1", Vector2i(22, 94), 0)
+	d = Drift.start(f, mid.call(20, 94)); go.call(d, 1.0); f.set_rot(f.at(Vector2i(22, 94)), 1); ok(d.step(0.05, none) == Drift.RUN and d.dir == Vector2(0, 1), "turned: the new way"); ok(go.call(d, 9.0) == Drift.OUT and d.at.is_equal_approx(mid.call(22, 94) + Vector2(0, 1)), "to its end")
+	d = Drift.start(f, mid.call(20, 60)); go.call(d, 0.15); f.set_rot(f.at(Vector2i(21, 60)), 1); ok(d.step(0.05, none) == Drift.OUT, "a mouth that turns lets go"); f.set_rot(f.at(Vector2i(21, 60)), 0)
+	# the size of a step does not matter
+	for x in 14: f.add("belt3", Vector2i(20 + x, 98), 0)
+	var a := Drift.start(f, mid.call(20, 98)); var b := Drift.start(f, mid.call(20, 98)); a.step(1.0, none); for i in 20: b.step(0.05, none)
+	ok(a.at.distance_to(b.at) < 0.05 and absf(a.at.x - mid.call(20, 98).x - 20.0) < 0.05 and a.speed == 20.0, "one long step or twenty short ones: %s, %s" % [a.at, b.at])
+	a = Drift.start(f, mid.call(20, 20)); ok(a.step(1e6, none) == Drift.RUN, "a step without end ends")
 ## Looks, beds, votes and messages all go by name, so no two people in a crew have the same.
 func test_names() -> void:
 	var s := sim(); var n := func(peer: int, name: String) -> String: return s.join(peer, name).name

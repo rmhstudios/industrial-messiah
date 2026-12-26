@@ -13,11 +13,12 @@ func _ready() -> void: add_child(eye)
 func warm(_stand: Node3D) -> void: if DyeEye.sees(): eye.open(SubViewport.UPDATE_ONCE); eye.ask(func(_px): pass)
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and held: _end()   # another program takes the key away, that is no letting go
 
-## On foot, at a wheel, on a serpent or a seat. Not fallen, carried or with a window open.
-func _may() -> bool: var p := w.player; return p.control and not p.dead and (p.on == 0 or p.aboard())
+## On foot, at a wheel, on a serpent or a seat. Not fallen, carried, thrown, afloat or with a window open.
+func _may() -> bool: var p := w.player; return p.control and not p.dead and not p.tumbling and not p.guide.is_valid() and (p.on == 0 or p.aboard())
 func command(a: String) -> bool:
 	if a != "dye" or not _may(): return false
 	if w.player.build != "" or w.player.removing: w.player.set_build("")   # the plan would lie on what you look at
+	var t := w.feature("tablets"); if t and t.mode: t.unhang()   # so would a tablet
 	held = true; known = false; _t = 0.0; _next = 0.0; _frames = 0; _since = _asked; eye.open(); return true
 func released(_a: String) -> void:
 	var take := held and known and _t >= LEAST and _may(); _end(); if not take: return
@@ -41,8 +42,8 @@ func _found(c: Color) -> void: colour = Look.robe_of(Look.dyed(World.mine(), c))
 func person(o: Vector3, d: Vector3) -> int:
 	var ground: Vector3 = w.terrain.nat.raycast(o, d, REACH); var far := o.distance_to(ground) if ground.is_finite() else REACH; var best := 0
 	for id: int in w.ents.people:
-		if id == w.my_id: continue
-		var p: Dictionary = w.ents.people[id]; var at: Vector3 = p.get("at", p.pos); var q := Geometry3D.get_closest_points_between_segments(o, o + d * far, at, at + Vector3.UP * TALL)
+		var p: Dictionary = w.ents.people[id]; if id == w.my_id or p.get("on", 0) == -w.my_id: continue   # on your own shoulder: at your ear, not before you
+		var at: Vector3 = p.get("at", p.pos); var q := Geometry3D.get_closest_points_between_segments(o, o + d * far, at, at + Vector3.UP * (TALL if not EntView.lies(p) else 0.2))
 		if q[0].distance_to(q[1]) <= NEAR and _building(o, d, o.distance_to(q[0])) == null: far = o.distance_to(q[0]); best = id
 	return best
 ## The first building within `far` metres.

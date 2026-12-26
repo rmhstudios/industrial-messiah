@@ -280,6 +280,27 @@ func test_carry_tablets() -> void:
 	ok(w.hud.hint.text.contains("lay it") == false, "but there is nothing to do with it: %s" % w.hud.hint.text); s.request(2, "set_down", [s.players[1].pos]); r.go.call(0.6); ok(p.on == 0 and t.up == 1 and s.parts.tablets.list[0].whole, "and set down as well"); r.go.call(6.0)
 	s.request(2, "lift", [1]); r.go.call(0.4); s.request(2, "throw", [s.players[1].pos, Vector3(0, 6, -11), 1]); r.go.call(0.2); ok(p.tumbling and t.up == 0 and p.tool() == 0 and not s.parts.tablets.list[0].whole, "thrown it is gone at once: %d, %d" % [t.up, p.tool()]); r.go.call(2.0)
 	_leave(r); w.queue_free(); await get_tree().process_frame
+## The dye and friends: a body that is not your own takes no colour, whoever hangs on you is not in your eye, and what hangs before you is put away.
+func test_carry_dye() -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = r.f; var dye: Feature = w.feature("dye"); var t: Feature = w.feature("tablets"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true
+	var had = Settings.profile.look; Settings.profile.look = Look.to_text(Look.saint(1)); var plain := World.mine(); var home := p.pos; var hold := func(down: bool) -> void: r.key.call(KEY_U, down)
+	p.first_person = true; p._in = 1.0; p.pitch = -0.1; bo.pos = home + Vector3(1.2, 0, 0); r.go.call(1.0)
+	# caught with the key held: over, also when it is let go up there or only once you are free again
+	hold.call(true); r.go.call(0.4); ok(dye.held and dye.known, "held"); s.request(2, "lift", [1]); r.go.call(0.06); ok(p.on == -2 and not dye.held, "caught: over"); hold.call(false); r.go.call(0.1); ok(World.mine() == plain, "without a dye")
+	hold.call(true); r.go.call(0.3); ok(not dye.held and p.on == -2, "nor does it begin on a shoulder"); s.request(2, "throw", [s.players[1].pos, Vector3(0, 9, -9), 1]); r.go.call(0.2); ok(p.tumbling and not dye.held, "still down when thrown"); hold.call(false); r.go.call(0.02); hold.call(true); r.go.call(0.3); ok(p.tumbling and not dye.held, "nor in the air"); hold.call(false); r.go.call(3.0); ok(p.hands() and World.mine() == plain, "nothing happened")
+	hold.call(true); r.go.call(0.3); p.fling(Vector3(0, 6, 0), p.pos); r.go.call(0.1); ok(not dye.held, "flung with it held: over"); hold.call(false); r.go.call(2.0)
+	# afloat
+	for x in 14: r.put.call("belt1", Vector2i(30 + x, 60))
+	p.pos = s.terrain.at(Vector2(61, 121)) + Vector3.UP * 0.4; r.go.call(0.4); hold.call(true); r.go.call(0.2); ok(dye.held, "in the water on your feet"); f._into(true); r.go.call(0.06); ok(f.drift != null and not dye.held, "lying down ends it"); hold.call(false); r.go.call(0.02); hold.call(true); r.go.call(0.3); ok(f.drift != null and not dye.held, "nor does it begin afloat"); hold.call(false); f._stand(Vector3.ZERO); r.go.call(0.5); ok(World.mine() == plain, "and the robe is as it was")
+	# somebody on your own shoulder is not what you look at, and stays there
+	p.pos = home; p.vel = Vector3.ZERO; r.go.call(7.0); bo.pos = p.pos + p.fwd() * 1.4; r.go.call(0.8); w.looks[2] = Look.dyed(Look.saint(3), Color("b06a90")); f.take_up(2, "lift", Data.CARRY.pace); r.go.call(0.4); ok(bo.on == -1, "Bo is up"); hold.call(true); var seen := 0
+	for yaw in 12: p.yaw = yaw * TAU / 12.0; r.go.call(0.3); seen += int(dye.person(p.cam.global_position, -p.cam.global_basis.z) == 2)
+	ok(seen == 0, "the one on your shoulder is in the way %d times of 12" % seen); ok(dye.held and dye.known, "the garden is seen past them"); var c: Color = dye.colour; hold.call(false); r.go.call(0.1); ok(Look.robe_of(World.mine()) == c and bo.on == -1 and p.manner == Figures.CARRY, "taken, and Bo is still up"); f._put(p.pos + p.fwd()); r.go.call(0.3)
+	# who lies in a stream is there where they lie, not where they would stand
+	bo.anim = Figures.FLOAT; bo.pos = p.pos + Vector3(0, 0.3, -3); r.go.call(1.0); var at: Vector3 = w.ents.people[2].at; var o := p.pos + Vector3.UP * 1.7; ok(dye.person(o, (at + Vector3.UP * 0.1 - o).normalized()) == 2 and dye.person(o, (at + Vector3.UP * 1.5 - o).normalized()) == 0, "a floating friend: %d, above them %d" % [dye.person(o, (at + Vector3.UP * 0.1 - o).normalized()), dye.person(o, (at + Vector3.UP * 1.5 - o).normalized())]); bo.pos = home + Vector3(60, 0, 0); bo.anim = 0
+	# a tablet that hangs, or the frame to carve one, is put away as a plan is. The stone in your hands stays
+	Stage.belt(s, "belt1", Vector2i(60, 40), Vector2i(62, 40)); s.parts.tablets._add(Pattern.take(s.fac, Rect2i(60, 40, 3, 1)), "Bo"); r.go.call(0.3); t._take_up(1); r.go.call(0.4); t.press(); r.go.call(0.6); ok(t.mode == t.HANG, "it hangs"); hold.call(true); r.go.call(0.3); ok(t.mode == t.NONE and dye.held and dye.known and t.up == 1, "put away, the stone is not: %d, %s, %d" % [t.mode, dye.held, t.up]); hold.call(false); r.go.call(0.2)
+	Settings.profile.look = had; _leave(r); w.queue_free(); await get_tree().process_frame
 ## Through a burrow the picture goes over the ground, over the mounds at both ends and whatever stands between them, and never cuts.
 func test_burrow() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var f: Feature = r.f; p.weapon = 0

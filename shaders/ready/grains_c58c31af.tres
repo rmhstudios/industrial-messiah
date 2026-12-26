@@ -1,0 +1,16 @@
+[gd_resource type="ParticleProcessMaterial" format=3]
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_pe5k4"]
+
+[sub_resource type="Curve" id="Curve_ceogi"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_hv83n"]
+curve = SubResource("Curve_ceogi")
+
+[resource]
+emission_shape = 3
+emission_box_extents = Vector3(1, 1, 1)
+scale_curve = SubResource("CurveTexture_hv83n")
+color_ramp = SubResource("GradientTexture1D_pe5k4")

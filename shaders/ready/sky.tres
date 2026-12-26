@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/sky.gdshader" id="1_aqur0"]
+
+[resource]
+shader = ExtResource("1_aqur0")
+shader_parameter/zenith = Color(0.36, 0.42, 0.48, 1)
+shader_parameter/horizon = Color(0.8, 0.66, 0.5, 1)
+shader_parameter/sun_tint = Color(1, 0.86, 0.66, 1)
+shader_parameter/sun_dir = Vector3(0, 1, 0)
+shader_parameter/night = 0.0
+shader_parameter/dusk = 0.0
+shader_parameter/wrath = 0.0
+shader_parameter/glare = 0.0

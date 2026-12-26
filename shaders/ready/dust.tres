@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/dust.gdshader" id="1_c55u1"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_c55u1")
+shader_parameter/soft = true
+shader_parameter/density = 0.6
+shader_parameter/near = 0.4
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/glow = 0.0

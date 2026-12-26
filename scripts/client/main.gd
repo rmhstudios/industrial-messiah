@@ -12,6 +12,7 @@ func _ready() -> void:
 		i += 1
 	Net.message.connect(_on); Net.failed.connect(_failed)
 	if Discord.app_id() != "" and not args.has("server") and not args.has("shot") and not args.has("trailer"): var dc := Discord.new(); dc.main = self; add_child(dc)
+	if args.has("watch"): var wa = load("res://scripts/client/watch.gd").new(); wa.every = float(args.watch); wa.blind = args.has("blind"); add_child(wa)
 	if args.has("nosave"): Settings.temp = true
 	if args.has("server"):
 		Net.dedicated = true; Net.awake = args.has("awake"); var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated"), lock = args.get("password", OS.get_environment("MESSIAH_PASSWORD"))}; if args.has("load"): o.save = args.load
@@ -51,6 +52,7 @@ func _ready() -> void:
 	if args.has("menushot"): get_tree().quit()
 
 func _menu() -> void:
+	Settings.calm = true
 	if ResourceLoader.exists("res://scripts/client/menu.gd"): menu = load("res://scripts/client/menu.gd").new(); add_child(menu); _live()
 ## The game itself behind the title. It is built while the painted picture is up. Not on Potato, and not without a screen.
 func _live() -> void:
@@ -65,12 +67,14 @@ func _on(m: String, d: Variant) -> void:
 	if scene: scene.free(); scene = null
 	if Net.title: _title(d); return
 	if menu: menu.queue_free(); menu = null
+	Settings.calm = false
 	if world: world.queue_free()
 	var film = load("res://tools/trailer/shots.gd").new() if args.has("trailer") else null; if film: film.a = args; film.prepare(Net.sim)
 	if film: var q: Vector3 = d.pos; d = Net.sim.welcome(); d.you = 1; d.pos = q
 	if args.has("shot") and not args.has("state"): Director.prepare(args)
 	if args.has("shot"): var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(); d.you = you; d.pos = p
 	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
+	if args.has("ready"): add_child(load("res://tools/ready.gd").new()); return
 	if args.get("bot", "") == "pad": return
 	if args.get("bot", "") == "title": return
 	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new() if load("res://tests/client_bot.gd").can_instantiate() else null; if bot == null: get_tree().quit(1); return

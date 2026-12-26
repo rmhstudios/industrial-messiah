@@ -27,7 +27,11 @@
 
 ## No hitches
 
-**Rule: nothing is made, loaded or compiled for the first time during play.** `Warm` shows every model, effect, window and letter once behind the loading cover. A new model or effect in the usual folders is covered by itself, a new big window goes into `Warm.TABS`. Windows and Linux builds carry compiled shaders (`shader_baker` in `export_presets.cfg`; needs a graphics driver while exporting, so not `--headless`). Mac builds from CI do not: only Godot on Apple silicon can compile for Metal, and such machines are rarely free. Their first start takes longer instead.
+**Rule: nothing is made, loaded or compiled for the first time during play.** `Warm` shows every model, effect, window and letter once behind the loading cover. A new model or effect in the usual folders is covered by itself, a new big window goes into `Warm.TABS`. Builds carry compiled shaders (`shader_baker` in `export_presets.cfg`). **Export with `tools/export.sh` only.** A second export in the same folder leaves our shaders out, because Godot takes the materials from `.godot/exported` and does not look at them again.
+
+**Every shader needs a saved material in `shaders/ready/`.** Export compiles the shaders of saved materials only, and this game makes its materials in code. Up to 0.4.12 nobody noticed: each download left 38 to 70 shaders to the player's computer, which compiled them on all cores a moment after the menu came up, and again after every update. The title froze, worst on a Mac. `tools/ready.sh` writes the materials, for plain and particle materials too. Run it after adding a shader or a new kind of `StandardMaterial3D` or `ParticleProcessMaterial`. `tools/check.sh` names a shader that has none, and `tools/ci/fresh.sh BUILD` starts a build with nothing stored and fails if anything was left out. CI does that on Linux and on a real Mac.
+
+**What the game takes over time:** `--watch 4` prints frames, the worst one, memory, nodes and what became more. `--blind` leaves out the 3D picture, so a slow machine gets through thousands of frames. At the title everything stands still after about ten seconds.
 
 `tests/frames.sh` finds what is left: it flies over a base of 2300 buildings, builds, demolishes, opens windows and saves, then prints each part's average, 99 %, 99.9 % and worst time and the slowest frames with their causes. Add `Probe.lap("name")` after new work.
 
@@ -43,7 +47,7 @@ Since then people got capes, more joints in view and first person hands. In a ba
 
 Still there: 6 ms when the deeds open.
 
-Dynamic resolution looks at graphics time, not frame time, has few steps and takes them rarely, because every change of size costs a frame itself. `rendering/driver/threads/thread_model` stays at Safe: Godot marks the separate thread as experimental, and it has open crash reports with particles and window resizing.
+The title is held at 60 pictures a second, a window in the background at 15 (`Settings._cap`). Dynamic resolution looks at graphics time, not frame time (Apple's driver does not tell it: `Settings.felt` then takes a frame that arrives in time for a good one), has few steps and takes them rarely, because every change of size costs a frame itself. `rendering/driver/threads/thread_model` stays at Safe: Godot marks the separate thread as experimental, and it has open crash reports with particles and window resizing.
 
 ## Settings that matter most
 

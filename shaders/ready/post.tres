@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=4]
+
+[ext_resource type="Shader" path="res://shaders/post.gdshader" id="1_dyquc"]
+
+[resource]
+shader = ExtResource("1_dyquc")
+shader_parameter/strength = 1.0
+shader_parameter/grain = 0.01
+shader_parameter/hurt = 0.0
+shader_parameter/veil = 0.0
+shader_parameter/letterbox = 0.0
+shader_parameter/fade = 0.0
+shader_parameter/paint = 1.0
+shader_parameter/small = true
+shader_parameter/relief = 1.0
+shader_parameter/chalk = 1.0
+shader_parameter/faces = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/drift = Vector2(0, 0)
+shader_parameter/plate = 1.0
+shader_parameter/rush = 0.0
+shader_parameter/wrath = 0.0

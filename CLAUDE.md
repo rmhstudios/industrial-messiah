@@ -7,6 +7,7 @@ The industrialization of paradise: an automation sandbox in a painted Garden of 
 ```bash
 tools/build_native.sh          # build the Rust core. Needed once after cloning and after any change in native/src
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
+tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 30 s
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
 tests/run.sh [test_name]       # unit tests, parallel
 tests/balance.sh               # campaign length for solo and groups of 2, 4 and 8, must stay 30 to 75 h

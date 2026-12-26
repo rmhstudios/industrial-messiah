@@ -529,7 +529,7 @@ static func _flat(s: Sim) -> Vector2:
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
 const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, deeds = 0, crafter = 0, port = 0, pause = 0, rules = 0, chronicles = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
-const UI_VIEWS := ["spawn", "early", "main", "armed", "place", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "reading", "voices", "finale"]
+const UI_VIEWS := ["spawn", "early", "main", "armed", "place", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "reading", "voices", "silent", "dead_silent", "finale"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -561,7 +561,7 @@ func _ui() -> void:
 			"raid": s.raid = {house = 2, state = "on", t = 0.0, ang = 0.0, budget = 3, lost = 0, n = 7}
 			"worm": s.threat = 100.0; h.toast("SERPENT. It heads for your harvester", "worm"); secs = 1.4
 			"rank": h.prophecy(9); secs = 1.4
-			"dead": p.dead = true; m[2] = 0.0; m[4] = 7.0
+			"dead", "dead_silent": p.dead = true; m[2] = 0.0; m[4] = 7.0; if q == "dead_silent": Net.quiet = 99.0
 			"chat": h.toast("Ilyra   The harvester is full, I bring it home", "chat"); h.toast("Tahn   Serpent at the second field", "chat"); h._chat(true); h.chat.text = "On my way"
 			"vote", "voted", "votes":
 				w._on("vote", ["ui", "Who shall bear the blame?", ["Ilyra", "Tahn", "Bartholomew the Meek", "Nobody"] if q != "votes" else ["Ilyra", "Tahn", "Bartholomew the Meek", "Ruth", "Obadiah", "Noah", "Esther", "Dorcas", "Nobody"], 30.0, true]); w.feature("votes").step(9.0)
@@ -570,6 +570,7 @@ func _ui() -> void:
 			"crew": for x in h.toasts.get_children(): x.queue_free()
 			"reading": h.toast("Tahn joined the crew"); await get_tree().process_frame; tale("reading"); w.feature("chronicles").step(0.01); w.feature("chronicles").step(1.0)
 			"voices": Voice.staged = [[1, 0.12, true], [2, 0.08, false], [3, 0.15, true], [4, 0.03, true]]
+			"silent": Net.quiet = 99.0; h.toast("Tahn   Serpent at the second field", "chat"); p.target = {use = "stores", text = "Open the stores"}
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 		if UI_WINDOWS.has(q):
 			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i
@@ -585,7 +586,7 @@ func _ui() -> void:
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if h.win: h.close()
 		if q in ["reading", "chronicles"]: var f := w.feature("chronicles"); f._lines.clear(); f.days.clear(); f.pages.clear(); f.step(0.0)
-		Voice.staged = []; for i in 3: s.players.erase(2 + i)
+		Net.quiet = -1.0; Voice.staged = []; for i in 3: s.players.erase(2 + i)
 		if q == "chat": h._chat(false)
 		w._on("vote_end", ["ui", -2, []]); w.feature("votes").step(9.0)
 		for x in h.toasts.get_children(): x.queue_free()
@@ -597,7 +598,7 @@ func _misfits(h) -> Array:
 	var out := []; var all := Rect2(Vector2.ZERO, h.root.size).grow(13.0); var plates: Array = h.root.find_children("*", "PanelContainer", true, false).filter(func(c): return c is UI.Plate and c.is_visible_in_tree() and _clearly(c) and not c.is_queued_for_deletion())
 	for c: UI.Plate in plates:
 		var r := c.get_global_rect(); if not all.encloses(r): out.append("plate off the picture %s in %s" % [r, h.root.size])
-		for o: UI.Plate in plates: if o.get_instance_id() > c.get_instance_id() and r.grow(-2.0).intersects(o.get_global_rect()) and not c in [h.banner, h.dead_box] and not o in [h.banner, h.dead_box] and not c.is_ancestor_of(o) and not o.is_ancestor_of(c): out.append("plates meet: %s and %s" % [_says(c), _says(o)])
+		for o: UI.Plate in plates: if o.get_instance_id() > c.get_instance_id() and r.grow(-2.0).intersects(o.get_global_rect()) and ((not c in [h.banner, h.dead_box] and not o in [h.banner, h.dead_box]) or h.silent in [c, o] and h.dead_box in [c, o]) and not c.is_ancestor_of(o) and not o.is_ancestor_of(c): out.append("plates meet: %s and %s" % [_says(c), _says(o)])
 	var seen := []
 	for l: Control in h.root.find_children("*", "Label", true, false) + h.root.find_children("*", "Button", true, false) + h.root.find_children("*", "Control", true, false).filter(func(c): return c is UI.Keys):
 		if not l.is_visible_in_tree() or not _clearly(l) or l.get("text") == "" and l.get_child_count() == 0: continue

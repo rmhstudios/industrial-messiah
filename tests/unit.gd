@@ -453,14 +453,19 @@ func test_room_part() -> void:
 ## Every button does something somebody answers, every key has a name to show, and the host can only be offered rules there are.
 func test_features() -> void:
 	var read := func(f: String) -> String: return FileAccess.get_file_as_string("res://scripts/client/%s.gd" % f)
-	var pad: String = read.call("pad"); var P := GDScript.new(); P.source_code = pad.substr(pad.find("const FOOT"), pad.find("const WORDS") - pad.find("const FOOT")) + pad.substr(pad.find("static func _with")).get_slice("\n", 0) + "\n" + Array(read.call("feature").split("\n")).filter(func(l): return l.begins_with("const ACTIONS"))[0]; ok(P.reload() == OK, "tables read")   # the scripts themselves need the settings, which are not up yet
+	var pad: String = read.call("pad"); var P := GDScript.new(); P.source_code = pad.substr(pad.find("const FOOT"), pad.find("const WORDS") - pad.find("const FOOT")) + pad.substr(pad.find("static func _with")).get_slice("\n", 0); ok(P.reload() == OK, "tables read")   # the scripts themselves need the settings, which are not up yet
 	var more: Dictionary = P.MAP.more; var src: String = read.call("player") + read.call("hud")
-	ok(more.get("x") == "dye" and more.get("r3") == "speak" and more.get("l3") == "tablets", "the new buttons"); ok(more.get("rt") == "talk" and more.get("b") == "tongue" and P.KEYS.get("talk") == "N" and P.KEYS.get("tongue") == "K", "beside those of the voices"); ok(P.KEYS.get("dye") == "U" and P.KEYS.get("speak") == "Y" and P.KEYS.get("tablets") == "O" and P.KEYS.get("jawbone") == "4", "and keys")
+	ok(more.get("rt") == "talk" and more.get("b") == "tongue" and P.KEYS.get("talk") == "N" and P.KEYS.get("tongue") == "K", "the voices")
 	for a in more.values(): ok(more.values().count(a) == 1, "one button for %s" % a)
-	for m in P.MAP: for a in P.MAP[m].values(): ok(a in ["", "walk", "throttle", "climb", "descend"] or a in P.ACTIONS or src.contains('\t"%s"' % a) or src.contains(', "%s"' % a), "somebody answers %s" % a)   # the four are read straight from sticks and triggers
+	for m in P.MAP: for a in P.MAP[m].values(): ok(a in ["", "walk", "throttle", "climb", "descend"] or src.contains('\t"%s"' % a) or src.contains(', "%s"' % a), "somebody answers %s" % a)   # the four are read straight from sticks and triggers
 	var single: Array = P.KEYS.values().filter(func(k): return k.length() == 1); for k in single: ok(single.count(k) == 1, "one thing on %s" % k)
 	var arms := RegEx.create_from_string("\\t(KEY_\\w+):").search_all(src).map(func(m): return m.get_string(1)); for k in arms: ok(arms.count(k) == 1 and k != "KEY_N", "player and hud do not both answer %s" % k)
-	for a in P.ACTIONS: ok(P.KEYS.has(a) and src.contains('command("%s")' % a), "a key for %s" % a)
+	# a key for a feature is one row, and there is one only while something answers it
+	var feats := ""; if DirAccess.dir_exists_absolute("res://scripts/client/features"): for f in DirAccess.get_files_at("res://scripts/client/features"): if f.ends_with(".gd"): feats += FileAccess.get_file_as_string("res://scripts/client/features/" + f)
+	for a in P.EXTRA:
+		var q: Array = P.EXTRA[a]; var k := OS.get_keycode_string(q[0]); ok(q.size() == 3 and q[2] is bool and feats.contains('"%s"' % a), "a feature answers %s" % a); ok(not "KEY_" + k.to_upper() in arms and not k.to_upper() in P.KEYS.values() and not P.KEYS.has(a) and P.EXTRA.values().filter(func(o): return o[0] == q[0]).size() == 1, "%s for %s is free" % [k, a])
+		if P.KEYS.has(q[1]): continue   # done with the button of that one
+		ok(q[1] in ["ls", "l3", "r3", "a", "b", "x", "y", "lb", "rb", "lt", "rt", "up", "down", "left", "right"] and not more.has(q[1]) and P.EXTRA.values().filter(func(o): return o[1] == q[1]).size() == 1, "View + %s for %s is free" % [q[1], a])
 	var r := Sim.new(1).rules; for k in Data.RULES: ok(r.has(k) and Data.RULE_SAID.has(k), "a rule of the world: " + k)
 	var used := {}; if DirAccess.dir_exists_absolute("res://scripts/sim/parts"): for f in DirAccess.get_files_at("res://scripts/sim/parts"): if f.ends_with(".gd"): var t := FileAccess.get_file_as_string("res://scripts/sim/parts/" + f); for m in RegEx.create_from_string("\\brules\\.(\\w+)|\\b(may_prank)\\(").search_all(t): used["pranks" if m.get_string(2) else m.get_string(1)] = f
 	for k in used: ok(Data.RULES.has(k), "%s uses %s: it needs a row in Data.RULES" % [used[k], k])
@@ -515,26 +520,31 @@ func test_names() -> void:
 	ok(s.players[2].name == "Asher 2" and s.welcome(1).looks == {1: Look.any(1), 2: Look.any(2)} and Look.any(1) != Look.any(2), "each Asher has their own look"); s = sim(); s.join(1, "Asher"); ok(n.call(1, "Asher") == "Asher", "nobody stands in their own way")
 ## Who comes back is known by the id of their machine, and has the name again that their gear and bed go by. Also when their old self still stands there.
 func test_folk() -> void:
-	var s := sim(); s.gear = {}; var A := "00000000000000aa"; var B := "00000000000000bb"; var t := Probe_.new(); s.add_part("probe", t); var told := []; s.emit = func(m, d, to = 0): told.append([m, d, to])
+	var s := sim(); s.gear = {}; var A := "00000000000000aa"; var B := "00000000000000bb"; var ka := s.folk_key(A); var kb := s.folk_key(B); var t := Probe_.new(); s.add_part("probe", t); var told := []; s.emit = func(m, d, to = 0): told.append([m, d, to])
 	var n := func(peer: int, name: String, id: Variant = "") -> String: return s.join(peer, name, id).name
 	ok(n.call(2, "Asher", A) == "Asher" and n.call(3, "Asher", B) == "Asher 2", "two of them"); s.gear["Asher"] = ["shield"]; s.gear["Asher 2"] = ["bag"]; s.leave(2); s.leave(3)
 	ok(n.call(4, "Asher", B) == "Asher 2" and s.has_gear(s.players[4], "bag") and not s.has_gear(s.players[4], "shield"), "the second one stays the second, also alone"); ok(n.call(5, "asher", A) == "Asher" and s.has_gear(s.players[5], "shield"), "and the first the first")
 	# a crash: the old connection has not been given up yet
 	s.players[5].pack = {plate = 7}; var had: int = s.storage.get("plate", 0); var b := s.fac.add("bed", Vector2i(20, 20), 0); s.beds["Asher"] = b.id; t.gone.clear()
-	ok(n.call(6, "Asher", A) == "Asher" and not s.players.has(5) and s.players.size() == 2, "they take their own place"); ok(t.gone == ["Asher"] and s.storage.get("plate", 0) == had + 7, "the old one left as anybody does"); var bed := s._arrival(6); ok(Vector2(bed.x, bed.z).distance_to(b.center()) < 0.1 and s.has_gear(s.players[6], "shield"), "their own bed and gear")
+	ok(n.call(6, "Asher", A) == "Asher" and not s.players.has(5) and s.players.size() == 2, "they take their own place"); ok(t.gone == ["Asher"] and s.storage.get("plate", 0) == had + 7, "the old one left as anybody does"); ok(s.players[6].p2().distance_to(b.center()) < 0.1 and s.has_gear(s.players[6], "shield"), "in their own bed, with their gear")
+	var high: float = s.terrain.height(b.center().x, b.center().y) + 0.7; ok(absf(s.players[6].pos.y - high) < 0.01, "a bed whose floor is broken stands on the ground: %s" % s.players[6].pos); s.players[6].pos = Vector3.ZERO; s.players[6].dead = 0.01; s.tick(); ok(s.players[6].dead == 0.0 and absf(s.players[6].pos.y - high) < 0.01, "and so for who wakes up there: %s" % s.players[6].pos)
 	# nothing is kept for who is away, and who lost their name for a day has it again later
 	s.leave(6); ok(n.call(7, "Asher") == "Asher" and s.has_gear(s.players[7], "shield"), "from a new machine by name, as always"); ok(n.call(8, "Asher", A) == "Asher 3", "taken: a number"); s.leave(7); s.leave(8); ok(n.call(9, "Asher", A) == "Asher", "free again"); s.leave(9)
 	ok(n.call(9, "Boaz", A) == "Boaz", "who asks for another name gets it"); s.leave(9); ok(n.call(9, "Boaz", A) == "Boaz", "and keeps it"); s.leave(9)
 	# the id comes from outside
 	var size := s.folk.size(); for x in [null, 5, 1.5, [], {}, "", "abc", A + "0", A.left(15), "g".repeat(16), "+" + A.left(15), "a".repeat(100000), A.to_utf8_buffer(), &"00000000000000aa"]: s.join(20, "Odd", x); s.join(21, "Odd", x); ok(s.players.has(20) and s.players[20].id == "" and s.players[21].name == "Odd 2" and s.folk.size() == size, "no id: %s" % str(x).left(20)); s.leave(20); s.leave(21)
 	# nobody else hears of it
-	n.call(10, "Cain", A); for x in [told, s.slow_state(), s.welcome(10), s.player_snapshot(), s.me(10), s.ent_snapshot()]: ok(not str(x).contains(A) and not str(x).contains(B), "it is not told")
+	n.call(10, "Cain", A); for x in [told, s.slow_state(), s.welcome(10), s.player_snapshot(), s.me(10), s.ent_snapshot()]: ok(not [A, B, ka, kb, s.salt].any(func(k): return str(x).contains(k)), "it is not told")
+	ok(s.folk.has(ka) and ka.length() == 16 and not str(s.to_save()).contains(A), "nor is it in the save, only what is made from it")
+	# two saves do not show that the same person played in both, not even two worlds from one seed
+	var other := sim(); other.join(1, "Abel", A); ok(other.terrain.nat != null and other.folk.size() == 1 and not other.folk.has(ka) and other.folk_key(A) != ka and s.folk_key(A) == ka, "every world calls them something else")
+	var again := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(again.salt == s.salt and again.folk_key(A) == ka, "the same in its save"); for x in ["", "zz", 5, null]: var odd: Dictionary = s.to_save().duplicate(true); odd.salt = x; var o := Sim.from_save(odd); ok(Sim.hex_id(o.salt) != "" and o.salt != s.salt and o.folk == {}, "a world without its word gets one, and knows nobody: %s" % x)
 	# saved, and bounded
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var u := Sim.from_save(d.duplicate(true)); ok(u.folk == s.folk and u.join(1, "Asher", B).name == "Asher 2", "saved"); d.erase("folk"); ok(Sim.sound(d) and Sim.from_save(d.duplicate(true)).folk == {}, "an older save")
-	for x in [5, [1], {A: 5, B: ["x"], 7: ["a", "b"], "zz": ["a", "b"]}, {A: ["a", 5], B: [1, "b"]}]: d.folk = x; ok(Sim.sound(d) and Sim.from_save(d.duplicate(true)).folk == {}, "strange: %s" % [x])
-	d.folk = {A: ["Asher", "Asher 2"], B: 5}; ok(Sim.from_save(d.duplicate(true)).folk == {A: ["Asher", "Asher 2"]}, "what is right of it stays")
+	for x in [5, [1], {ka: 5, kb: ["x"], 7: ["a", "b"], "zz": ["a", "b"]}, {ka: ["a", 5], kb: [1, "b"]}]: d.folk = x; ok(Sim.sound(d) and Sim.from_save(d.duplicate(true)).folk == {}, "strange: %s" % [x])
+	d.folk = {ka: ["Asher", "Asher 2"], kb: 5}; ok(Sim.from_save(d.duplicate(true)).folk == {ka: ["Asher", "Asher 2"]}, "what is right of it stays")
 	s.leave(4); for i in 100: s.join(100, "P%d" % i, "%016x" % (4096 + i)); s.leave(100)
-	ok(s.folk.size() == 64 and s.folk.has(A) and not s.folk.has(B) and s.folk.has("%016x" % 4195) and not s.folk.has("%016x" % 4096), "at most 64, the oldest who is away goes first: %d" % s.folk.size())
+	ok(s.folk.size() == 64 and s.folk.has(ka) and not s.folk.has(kb) and s.folk.has(s.folk_key("%016x" % 4195)) and not s.folk.has(s.folk_key("%016x" % 4096)), "at most 64, the oldest who is away goes first: %d" % s.folk.size())
 ## Every happening is told once, with who did it.
 func test_happenings() -> void:
 	var s := sim(); var t := Probe_.new(); s.add_part("probe", t); s.raid_t = 1e9; s.credits = 1e9; var p := s.join(1, "A"); p.pos = s.terrain.at(Vector2(24, 24)); var told := func(what: String) -> Array: return t.told.filter(func(h): return h[0] == what).map(func(h): return h.slice(1))
@@ -968,6 +978,21 @@ func test_saves() -> void:
 	DirAccess.remove_absolute(Saves.file(n)); r = Saves.open(n); ok(r.has("sim") and r.note.contains("missing") and Saves.list().size() == 1, "a lost file is listed and opened from its copy")
 	var d := s.to_save(); var raw := var_to_bytes(d); var f := FileAccess.open(Saves.file("B"), FileAccess.WRITE); f.store_32(0x494D5331); f.store_32(raw.size()); f.store_buffer(raw.compress(FileAccess.COMPRESSION_ZSTD)); f.close()
 	r = Saves.open("B"); ok(r.has("sim") and Saves.copies("B").size() == 1, "a save from 0.2.0 opens, and stays as it was beside the new one")
+	# the released game has our own number and an older layout: its last file stays, once, however often this one saves
+	d = s.to_save(); d.format = Sim.FORMAT - 1; d.credits = 7.0; raw = var_to_bytes(d); NativeSaves.new().start(ProjectSettings.globalize_path(Saves.file("E")), ProjectSettings.globalize_path(Saves.shelf("E")), raw.size(), var_to_bytes({v = Data.VERSION, time = 5.0}), raw.compress(FileAccess.COMPRESSION_ZSTD), 0)
+	var pins := func(m := "E") -> Array: return Saves.copies(m).filter(func(q): return q.file.contains("-keep")).map(func(q): return bytes_to_var(NativeSaves.read(ProjectSettings.globalize_path(q.file))[2].decompress(1 << 24, FileAccess.COMPRESSION_ZSTD)).format)
+	Saves.open("E"); ok(pins.call() == [Sim.FORMAT - 1], "a save in an older layout is kept, whatever number it has: %s" % [pins.call()]); Saves.open("E"); ok(pins.call().size() == 1, "looking twice keeps it once")
+	for i in 8: age.call(Saves.file("E"), 7200); w.start(s, "E"); w.finish(); ok(Saves.open("E").sim.credits == s.credits, "goes on")
+	ok(pins.call() == [Sim.FORMAT - 1], "and nothing else is: %s" % [pins.call()])
+	# also when that one is opened as a copy because the main file is damaged or gone. Everything in one hour, so that the copy is not kept as the last of its own
+	var dated := func(f_: String, at: int) -> void: OS.execute("python3", ["-c", "import os,sys;os.utime(sys.argv[1],(int(sys.argv[2]),)*2)", ProjectSettings.globalize_path(f_), str(at)])
+	var hour := (int(Time.get_unix_time_from_system()) / 3600 - 1) * 3600
+	for m in ["damaged", "missing"]:
+		var old_one: String = Saves.shelf(m) + "%d.sav" % (hour + 60); DirAccess.make_dir_recursive_absolute(Saves.shelf(m)); DirAccess.copy_absolute(Saves.copies("E").filter(func(q): return q.file.contains("-keep"))[0].file, old_one); dated.call(old_one, hour + 60)
+		if m == "damaged": DirAccess.copy_absolute(old_one, Saves.file(m)); dated.call(Saves.file(m), hour + 240); hurt.call(Saves.file(m))
+		var o := Saves.open(m); ok(o.has("sim") and o.note.contains(m) and o.format == Sim.FORMAT - 1, "%s: the copy is opened" % m)
+		for i in 12: w.start(s, m); w.finish(); dated.call(Saves.file(m), hour + 420 + i * 180)
+		ok(not FileAccess.file_exists(old_one) and pins.call(m) == [Sim.FORMAT - 1], "%s: the copy an older game can read outlives the others: %s" % [m, pins.call(m)])
 	d.format = 99; raw = var_to_bytes(d); NativeSaves.new().start(ProjectSettings.globalize_path(Saves.file("C")), ProjectSettings.globalize_path(Saves.shelf("C")), raw.size(), PackedByteArray(), raw.compress(FileAccess.COMPRESSION_ZSTD), 0); ok(Saves.open("C").get("error", "").contains("newer"), "one from the future is left alone")
 	d.format = 2; d.erase("claims"); ok(not Sim.sound(d) and not Sim.sound(null) and not Sim.sound([]), "half a world is refused")
 	ok(Saves.open("nothing").get("error", "").contains("missing"), "none at all"); var v := Saves.new(); ok(w.fresh("B") == "B 2" and v.fresh("B") == "B 3" and not v.claim("B 2"), "new names never meet an old save or another game")

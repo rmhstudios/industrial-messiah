@@ -67,7 +67,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `on(m, d)` | For a message `World._on` does not know. The first that answers true keeps it |
 | `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key |
 | `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other |
-| `command(a)`, `released(a)` | For a key or button neither `Player` nor `HUD` know, see `Feature.ACTIONS`. `released` follows for those that are held, `dye` and `speak`, also when a window opens |
+| `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens |
 | `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
@@ -154,13 +154,13 @@ What differs from place to place or from recipe to recipe is not a mod. The feat
 | Crash, kill, power cut while writing | The last save is still whole |
 | File damaged (CRC-32 over everything) or gone | The newest copy that can be read is opened, and the player is told. The damaged file is set aside, not deleted |
 | Player regrets something | *Load*, *Earlier*: any copy. The save it replaces is kept too |
-| New version of the game | The last save of the old version is kept for good |
+| New version of the game | The last save of the old version is kept on purpose, see `-keep` below. Also when only `Sim.FORMAT` has gone up and both builds have the same number, and when it was a copy because the main file is damaged or gone |
 | Save from a newer version | Refused and left untouched |
 | New expedition with a name in use | Becomes "NAME 2" |
 | Two games, one save | The second is refused |
 | Server started again | Goes on with the world of its `--name`. `--fresh` starts a new one |
 
-Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
+Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). Autosaves never push out one of those. A sixth does, the oldest goes: every load through *Earlier* keeps the save it replaces that way, and so does every new version. `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
 
 What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
 
@@ -174,6 +174,18 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 
 **A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either. On the client, whoever climbs on or off by themselves goes through `Player.climb(request, args, entity, seat, at)`: it shows the result at once and then asks the host how things stand, so a part that refuses need not say so. Never call `be_held` for that, a refusal would leave them sitting there for good. Who drives carries nobody, getting in sets them down. Riders and those who sit may. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
 
-**A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". Something it changes for the whole world: `Sim.mod`, see "Changing how the world runs". A key: `Feature.ACTIONS`, `Pad.MAP`, `Pad.KEYS`, and `_unhandled_input` in `player.gd`, or `hud.gd` if it opens a window. A rule for the host: a row in `Data.RULES`, see "World rules". Its keys go into the README with it. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
+**A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". Something it changes for the whole world: `Sim.mod`, see "Changing how the world runs". A key: see below. A rule for the host: a row in `Data.RULES`, see "World rules". Its keys go into the README with it. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
+
+**A key for a feature**: one row in `Pad.EXTRA`, in the same commit as the feature, and its name in the feature's `command`. Nothing else: `Player`, `HUD`, the controller and hints with `{dye}` read the row.
+
+```gdscript
+static var EXTRA := {
+	dye = [KEY_U, "x", false],      # U, or View + X
+	tablets = [KEY_O, "l3", true],  # opens a window, so it also counts while another is open
+	jawbone = [KEY_4, "swap", false],  # no button of its own: Y does it too, hints say Y
+}
+```
+
+`Player.held("dye")` is true while it is held, and `released` says when that ends. `test_features` fails for a key or button that is taken, and for a row that no script in `scripts/client/features/` answers. A key without a feature does nothing, and its button under View still opens the map. Tests put rows of their own into `Pad.EXTRA`.
 
 **An achievement**: a row in `Data.ACHIEVEMENTS` and a call to `Sim.ach(id, peer)` or, for local ones, `Settings.unlock(id)`.

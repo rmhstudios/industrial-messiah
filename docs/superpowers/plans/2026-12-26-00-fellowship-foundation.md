@@ -1,5 +1,7 @@
 # Fellowship Foundation Implementation Plan
 
+> **Changed since:** keys of features go through `Pad.EXTRA` now, not `Feature.ACTIONS`, `Pad.MAP` and `Pad.KEYS`, and `speak` is gone: voice chat from `main` replaced it. See "A key for a feature" in `docs/ARCHITECTURE.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** The hooks sixteen features hang into: server parts, client features, being held or seated, world rules, one save format, and a test in which two real clients play a scene together.
@@ -24,13 +26,12 @@
 - Eden, never Dune: King James wording or plain words. God is never shown and never speaks. Nobody says who the messiah is, and no joke is made of the messiah. Never put an old word (spice, sand as ground, worm, thumper, thopter, shield, solaris ...) on screen, see "Names in code and names on screen" in `CLAUDE.md`.
 - Art: no black, plum lines, red with black only for wrath, no mouths on hostile things. All models are code in `tools/blender/`, all sounds code in `tools/audio/synth.py`. Look at a screenshot after every visual change (`tools/shot.sh`, `tools/strip.sh`, `tools/look.sh`).
 - Record every outside asset and crate in `docs/ASSETS.md`. CC0, OFL, MIT, BSD, Apache or as free.
-- `Sim.FORMAT` stays 3 and `Data.VERSION` stays `0.5.0` after the foundation. What a part saves goes through `keep` and `take`, and `take` bears missing and strange keys.
+- `Sim.FORMAT` stays 3 and `Data.VERSION` is not touched, it goes up once when all features are in. What a part saves goes through `keep` and `take`, and `take` bears missing and strange keys.
 - The three rules of a prank: it costs the victim seconds and never progress; the game says by name who did it, to everybody; it is refused through `Sim.may_prank(by, on)`, on the server and in the client's prompt.
 - Solo players are never locked out of a gift.
 - Traps: `if a: x; if b: y` followed by `else:` binds to the inner `if`. `:=` cannot infer from a Variant. A lambda inside a call must fit on one line. A Rust `#[func]` must not be called `set`, `get` or `free`. `.txt` shaders ship only through `include_filter`. After changing `native/src` run `tools/build_native.sh`. After adding a `class_name` file run `godot --headless --path . --import` once.
 - Code style: dense lines joined with `;`, tabs, `##` comments that say why, like the files around it. No comment that only repeats the code.
 - `tools/check.sh` after every edit, `tests/run.sh` before every commit. Never weaken or skip an existing test.
-- Commit messages end with the two lines `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_017cuJ2TxLzUpu15pJfTL8vW`. No model name anywhere else. Never push.
 
 ## Review Focus
 
@@ -57,7 +58,7 @@
   - `Sim.rules := {pranks = true, plagues = true, fruit_free = true}` in `SAVE_KEYS`; on load, missing keys get their default
   - `P.fair := true` (takes part in pranks), `Sim.may_prank(by: P, on: P) -> bool`: `rules.pranks and by != on and by.fair and on.fair and by.dead <= 0.0 and on.dead <= 0.0`
   - actions `"fair" [bool]` and `"rule" [key, bool]` (only peer 1 or, on a dedicated server, the player there longest: `Sim.chief() -> P`), told to all with a toast that names the rule in plain words
-  - `Sim.FORMAT := 3`, save key `parts`, `Data.VERSION := "0.5.0"`
+  - `Sim.FORMAT := 3`, save key `parts`, `Data.VERSION` is not touched
   - `slow_state()` gains `parts` (id -> `state()`, only those not empty) and `rules`; `welcome()` gains `parts` (id -> `hello()`), so `welcome` takes `peer := 0`. Every caller is adapted
 
 - [ ] **Step 1: Write the failing tests** in `tests/unit.gd`: `test_parts`, `test_rules`, `test_format3`. A test part class (inner class extending `Part`) counts what it gets.

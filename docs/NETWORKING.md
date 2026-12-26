@@ -50,7 +50,17 @@ Movement never shares a channel with reliable messages: a lost request would hol
 
 **Names** are what gear, beds, votes and messages go by, so `Sim.join` makes them distinct, whatever the case of the letters: the second Asher is "Asher 2". `Net.my_name` is only what somebody asked for. What you are called is in the state: `w.my_stat()[1]`.
 
-**Coming back.** Every machine has a random id (`Settings.me`), sent with `_hello`. Only the host ever sees it: with it one could take somebody's place. `Sim.folk` remembers for the last 64 which name was asked for and which was given, and it is saved, so "Asher 2" is "Asher 2" again and finds their gear. Nobody's name is kept free while they are away. If the id is still in the world and its connection has said nothing for 2 s, that game has crashed: it leaves, and the new one takes its place (`Net._again`). If it still speaks, somebody has started the game twice on one machine, and the second one is a stranger with a number. Games started with `--name` or `--nosave` have no id unless `--id` gives one.
+**Different builds.** `_hello(name, version)` keeps its two arguments for good. Godot drops a call with another number of them, and the guest would hang on "Connecting". Anything new to say goes behind the version, separated by a space. Either side is told when the other is older or newer, `test_hello` in `tests/cockpit_test.gd` tries all four pairs.
+
+**Coming back.** Every machine has a random id (`Settings.me`), sent with `_hello`, behind the version. Only the host hears it: with it one could take somebody's place. The world and its save keep a hash instead (`Sim.folk_key`), which is of no use for that. A random word of each world goes into it (`Sim.salt`), so two saves do not show that the same person played in both. `Sim.folk` remembers for the last 64 which name was asked for and which was given, and it is saved, so "Asher 2" is "Asher 2" again and finds their gear. Nobody's name is kept free while they are away. If the id is still in the world and its connection has said nothing for 2 s, that game has crashed: it leaves, and the new one takes its place (`Net._again`). Its line stays with ENet for up to 40 s, so the host takes two more lines than there are places (`Net.SPARE`). A ninth person gets in on one of them just far enough to read that the crew is full. If it still speaks, somebody has started the game twice on one machine, and the second one is a stranger with a number. Games started with `--name` or `--nosave` have no id unless `--id` gives one.
+
+**Building the world takes seconds in one go** (3 s alone, 7 to 12 s with eight games on one machine). `Net._meanwhile` answers the host from a thread during that time. Without it the host measures those seconds as the round trip. On a good line it gives up a guest who loads for more than 20 s. On a bad one it keeps the guest but sends a lost packet again only after 10 to 20 s, and nothing reliable arrives until then. Ask the host only through `Net.send` in there, or lock `_wire` as `Net.listen` does.
+
+**Standing still** for up to 20 s costs nobody the game, on either side (`Net.PATIENCE`). ENet by itself gives up after 5 s on a good line and does not tell the one it gave up. A line that is really dead is noticed after 21 to 40 s, as measured: ENet looks at the clock only when it sends something again.
+
+**Leaving.** A guest says goodbye and waits until the host has heard it, at most half a second (`Net._goodbye`), so a lost packet does not leave them standing there. That goes for *Leave planet*, *Quit*, a closed window and a game that is told to end (`NativeEnd`: Ctrl+C, a closed terminal, SIGTERM on Linux and Mac, Ctrl+C and a closed console on Windows, which gives us 4 s). While the world is built it waits for that. The same signal again within a second counts as one, because `timeout` and a closing terminal send it twice. A later one ends the game at once, without a goodbye or a save. A game started with `nohup` goes on when its terminal closes. Only a crash, a killed game or a dead line are left to be found out by silence.
+
+**The host is silent.** Something comes from it many times a second. After 3 s without a word the guest reads that the host does not answer (`Net.unanswered`), until the next word. It counts from the first `state` on, so not while the world is built. A host cannot pause while others are there: `Net.halt` is for who plays alone.
 
 **Belts** are simulated only on the host. Clients get each belt's items and move them forward between updates.
 
@@ -104,12 +114,14 @@ Light and flowing: l, m, n, y, v and one soft tap for r. No g, q, z or anything 
 
 ## Testing
 
-These tests run through `tools/lag_proxy.py`, which delays, shuffles and drops packets. Default: 150 ms ping, uneven, 2 % lost. Change it with `LAG`, `JITTER` and `LOSS`.
+`tests/feel.sh`, `tests/net.sh` and `tests/voice.sh` run through `tools/lag_proxy.py`, which delays, shuffles and drops packets. Default: 150 ms ping, uneven, 2 % lost. Change it with `LAG`, `JITTER` and `LOSS`.
 
 - `tests/feel.sh`: how long actions take and how evenly others move. Before clients were trusted: 13 % stuttering frames and 200 to 225 ms per action. Now: 1 to 2 % and none.
 - `tests/voice.sh`: one speaks, two listen, one has voices off, one floods the host.
 - `tests/net.sh`: 8 clients build, fight and chat. All worlds must be identical and no guess may be left over.
 - `tests/crew.sh [scene ...]`: a host and a guest play a scene from `tests/crew/` together. On a straight line unless `LAG` is set. Anything that two people do to each other gets a scene. What a scene can do: `tests/crew_bot.gd`.
+- `tests/goodbye.gd`: real games get SIGTERM while they play, load, knock or stand at the title, and a goodbye is lost once. A guest, a server and a game that hangs get it twice. Part of `tests/run.sh`.
+- `tests/line.gd`: one side stands still for 12 s, a guest who loads for long, a host who leaves meanwhile, and when a host counts as silent. Part of `tests/run.sh`.
 
 ## Discord
 

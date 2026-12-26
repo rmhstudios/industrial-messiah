@@ -73,10 +73,11 @@ func crowd(ps: Array) -> void:
 	for a in ps:
 		var id: int = a[0]; seen[id] = true; var p: Dictionary = people.get(id, {})
 		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], look = a[12], shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = Track.Beat.new(), track = Track.new(), on = 0, seat = 0}; people[id] = p; p.track.seat(p.beat, a[1], a[2])
-		if id != w.my_id or w.player.puppet:
+		var late: bool = a[13] == -w.my_id and w.player.vehicle != 0 and not w.player.puppet   # you got in, the host has yet to hear
+		if (id != w.my_id or w.player.puppet) and not late:
 			if p.on and a[13] == 0: p.track.seat(p.beat, p.get("at", p.pos), p.yaw)   # they walk on from where you saw them sit
 			p.on = a[13]; p.seat = a[14]
-		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; p.look = a[12]; p.burns = w.has_gear("blade3", id); if id == w.my_id or a[9] <= 0.0: continue
+		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; p.look = a[12]; p.burns = w.has_gear("blade3", id); if id == w.my_id or a[9] <= 0.0 or late: continue
 		p.beat.heard(a[9]); p.track.push(a[9], a[1], a[2]); var e: Dictionary = view.get(p.vehicle if p.vehicle else p.worm, {})
 		if e and e.id != own and e.driver == id and _by_player(e): e.track.follow(p.beat, _at3(e), e.yaw); e.track.push(a[9], Vector3(a[10].x, a[10].y if e.kind in Data.FLIES else 0.0, a[10].z), a[11])
 	for id in people.keys(): if not seen.has(id): w.figs.nat.release(people[id].fig); if people[id].shield: people[id].shield.queue_free()
@@ -509,6 +510,9 @@ func _chain(id: int) -> Array:
 	var r := []; var on: int = people[id].on
 	while on and r.size() < Data.MAX_PLAYERS: r.append(on); on = people.get(-on, {}).get("on", 0) if on < 0 else 0
 	return r
+## You get into a vehicle: whoever hangs on you stands behind you, as in Sim._footing.
+func set_down() -> void:
+	var at: Vector3 = w.player.pos + Vector3(sin(w.player.yaw), 0, cos(w.player.yaw)); for p in people.values(): if p.on == -w.my_id: p.on = 0; p.track.seat(p.beat, at, p.yaw)
 ## Places to sit, by `sub` for the giants, else by kind: feet there, facing -Z, in the frame of what one sits on.
 const SEATS := {harvester = [Transform3D(Basis.IDENTITY, Vector3(0, 5.2, -0.3))]}
 const SHOULDER := Vector3(-0.20, 0.45, 0.04)   ## the left one, from the joint of the chest
@@ -516,7 +520,7 @@ const SHOULDER := Vector3(-0.20, 0.45, 0.04)   ## the left one, from the joint o
 ## as in Sim.seat_pos. If what holds `who` is not here, they stay where they were last seen.
 func seat_at(on: int, seat: int, who := 0) -> Transform3D:
 	var by: Dictionary = people.get(-on, {}) if on < 0 else {}; var e: Dictionary = view.get(on, {}) if on > 0 else {}
-	if by and by.fig >= 0: return Transform3D(Basis(Vector3.UP, by.yaw + PI), w.figs.nat.joint(by.fig, 1) * SHOULDER)
+	if by and by.fig >= 0 and not by.get("vehicle", 0): return Transform3D(Basis(Vector3.UP, by.yaw + PI), w.figs.nat.joint(by.fig, 1) * SHOULDER)
 	if e:
 		var L: Array = SEATS.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, []); if e.node and seat < L.size(): return e.node.transform * (L[seat] as Transform3D)
 		var g := ground(e.pos); return Transform3D(Basis(Vector3.UP, e.yaw), Vector3(e.pos.x, (maxf(e.x, g) if e.kind in Data.FLIES else g + float(e.get("air", 0.0))) + 1.5, e.pos.y))

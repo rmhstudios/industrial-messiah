@@ -56,7 +56,7 @@ func test_held() -> void:
 	s.hold(b, h.id, 0); var held := b.pos; b.yaw = 0.0; b.pitch = 0.0; b.anim = 0; b.look = 0.0; say.call(at + Vector3(300, 0, 0)); ok(b.pos == held and b.on == h.id, "held, it does not"); ok(b.yaw == 1.5 and b.pitch == 0.25 and b.anim == 37 and b.look == 1.25, "but where you look and what you do")
 	say.call(at, [h.id, 7, -1, 0]); ok(b.on == h.id and b.seat == 0 and h.driver == 0 and h.pos == Vector2(70, 70), "nor takes the wheel by saying so"); s.let_go(b); say.call(at, [-1, 7]); ok(b.on == 0 and b.pos == at, "nor holds on by saying so"); net.free()
 	# the client
-	var w := Hall.new(); w.terrain = s.terrain; w.fac = s.fac; w.ents.w = w; w.player.w = w; w.nat.setup(8); var v := w.ents; var p := w.player; Net.sim = s; s.trust = true; s.emit = func(m, d, to = 0): if m == "held" and to == 1: p.be_held(d[0], d[1], d[2])
+	var w := Hall.new(); w.terrain = s.terrain; w.fac = s.fac; w.ents.w = w; w.player.w = w; w.nat.setup(8); var v := w.ents; var p := w.player; Net.sim = s; s.trust = true; s.emit = func(m, d, to = 0): if m == "held" and to == 1: p.told(d)
 	var folk := func() -> void: v.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot())))
 	var draw := func() -> void:
 		for i in 3: v._carried(0.016, false); p._held(0.016) if p.on else null; v.own(0.016); w.nat.update(0.016, p.pos, 200.0, [], 8)
@@ -72,4 +72,45 @@ func test_held() -> void:
 	s.hold(a, -2, 0); ok(p.on == -2 and not p.hands(), "carried: no hands"); p._use(); ok(p.on == -2 and a.on == -2, "and no getting off"); s.let_go(a, at); ok(p.on == 0 and p.pos == at, "until they set you down")
 	s.hold(a, h.id, 100); ok(p.on == h.id and not p.hands(), "nor in a belly"); p._use(); ok(p.on == h.id, "nor out of it"); s.hold(a, h.id, 0); p.fall(); ok(p.dead and p.on == 0, "who falls, falls off")
 	Net.sim = null; s.emit = func(_m, _d, _p = 0): pass
+	n3.free(); v.free(); p.free()
+
+class Bench_ extends Part:   # stands for any feature with seats
+	func request(p: Sim.P, act: String, a: Array) -> bool:
+		if act != "sit": return false
+		if a[1] != 9: s.hold(p, a[0], a[1])   # 9: too far away, it does not even get to hold
+		return true
+## Climbing on and off shows at once, and whatever the host makes of it, both sides agree in the end.
+func test_seats() -> void:
+	var s := Sim.new(5); s.add_part("bench", Bench_.new()); var a := s.join(1, "A"); var b := s.join(2, "B"); var c := s.join(3, "C"); var at := s.terrain.at(Vector2(70, 70)); for q: Sim.P in [a, b, c]: q.pos = at
+	var h := s.spawn("harvester", Vector2(75, 70)); h.maxhp = 600.0; h.hp = 600.0; var w := Hall.new(); w.terrain = s.terrain; w.fac = s.fac; w.ents.w = w; w.player.w = w; w.nat.setup(8); var v := w.ents; var p := w.player; Net.sim = s; Net.sent = 0; s.trust = true; p.control = true
+	var post := []; s.emit = func(m, d, to = 0): if to == 1 and m == "held": post.append(d)
+	var mail := func() -> void: while post: p.told(post.pop_front())
+	var same := func() -> bool: return p.on == a.on and p.seat == a.seat
+	var n3 := Node3D.new(); n3.position = s.terrain.at(h.pos); v.view[h.id] = {id = h.id, kind = "harvester", sub = "", pos = h.pos, yaw = 0.0, x = 0.0, node = n3, driver = 0, track = Track.new()}
+	# two want one seat
+	s.request(3, "sit", [h.id, 0]); p.climb("sit", [h.id, 0], h.id, 0, p.pos); ok(p.on == h.id, "shown at once"); mail.call(); ok(c.on == h.id and p.on == 0 and a.on == 0 and p.pos == a.pos, "the slower one stands again"); s.request(3, "leave_seat", [])
+	p.climb("sit", [h.id, 9], h.id, 9, p.pos); mail.call(); ok(p.on == 0, "also when the feature itself refuses"); p.climb("sit", [h.id, 0], h.id, 0, p.pos); mail.call(); ok(p.on == h.id and same.call(), "free: it stays")
+	# the host's own player hears the answer before the call is over
+	s.emit = func(m, d, to = 0): if to == 1 and m == "held": p.told(d)
+	s.let_go(a); s.hold(c, h.id, 0); p.climb("sit", [h.id, 0], h.id, 0, p.pos); ok(p.on == 0 and same.call(), "the same on the host"); s.let_go(c); p.climb("sit", [h.id, 0], h.id, 0, p.pos); ok(p.on == h.id and same.call(), "and when it is free")
+	# off and on again within one round trip
+	s.emit = func(m, d, to = 0): if to == 1 and m == "held": post.append(d)
+	p._use(); ok(p.on == 0 and a.on == 0, "off"); p.climb("sit", [h.id, 0], h.id, 0, p.pos); var kept := true
+	while post: p.told(post.pop_front()); kept = kept and p.on == h.id
+	ok(kept and same.call(), "the late answer to the first does not throw you off"); p._use(); s.hold(a, -2, 0); mail.call(); ok(p.on == -2 and same.call(), "what the host does on its own counts"); s.let_go(a); mail.call()
+	s.hold(a, h.id, 0); mail.call(); s.hold(a, -2, 0); p._use(); mail.call(); ok(p.on == -2 and same.call(), "lifted off the seat just as you got up")
+	# whoever carries you gets into a vehicle: nobody follows them out of sight
+	var folk := func() -> void: v.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot())))
+	var draw := func() -> void:
+		for i in 3: for k in [2, 3]: if not v.people[k].on: v._up_person(k, v.people[k], 0.016)
+		for i in 3: v._carried(0.016, false); p._held(0.016) if p.on else null; v.own(0.016); w.nat.update(0.016, p.pos, 200.0, [], 8)
+	b.stamp = 1.0; c.stamp = 1.0; b.pos = at; folk.call(); draw.call(); s.request(2, "enter", [h.id]); ok(b.vehicle == h.id, "they drive"); folk.call(); draw.call(); ok(p.pos.y > at.y - 2.0, "drawn above ground before you hear of it: %.1f" % p.pos.y); mail.call(); ok(p.on == 0 and p.pos.distance_to(at) < 3.0, "then you stand"); s.request(2, "exit", [])
+	# you carry and get in: it shows before the host knows
+	s.hold(c, -1, 0); p.pos = at; p.yaw = 0.0; folk.call(); draw.call(); ok(v.people[3].at.y > at.y + 1.0, "on your shoulder"); p.enter(h.id, h.pos, h.yaw); draw.call(); ok(v.people[3].on == 0, "you let go"); folk.call(); draw.call(); var q: Vector3 = v.people[3].at; ok(v.people[3].on == 0 and q.distance_to(at) < 3.0 and absf(q.y - s.terrain.height(q.x, q.z)) < 0.6, "beside where you stood, though the host still says otherwise: %s" % (q - at))
+	s.request(1, "enter", [h.id]); ok(c.on == 0, "now it knows"); folk.call(); draw.call(); ok(v.people[3].at.distance_to(q) < 1.5, "and nobody jumps"); p.enter(0, p.vpos, p.vyaw); s.request(1, "exit", [])
+	# a rider or somebody on a seat is drawn where they are, so they can carry
+	var e := s.spawn("worm", Vector2(300, 0)); e.state = "ride"; e.driver = 2; b.worm = e.id; v.view[e.id] = {id = e.id, kind = "worm", sub = "", pos = e.pos, yaw = 0.0, x = 0.0, node = null, grip = Vector3.ZERO, perch = 1.0, state = "ride", driver = 2, track = Track.new()}; v.people[2].sat = e.id; s.hold(c, -2, 0); folk.call(); draw.call()
+	var up: Vector3 = v.people[3].at - v.people[2].at; ok(up.y > 0.8 and up.y < 1.8 and v.people[2].at.y > s.terrain.height(300, 0), "on a serpent: %s" % up)
+	b.worm = 0; s.let_go(c); s.hold(b, h.id, 0); s.hold(c, -2, 0); folk.call(); draw.call(); up = v.people[3].at - v.people[2].at; ok(up.y > 1.2 and up.y < 1.8 and v.people[2].at.y > at.y + 4.0, "on a seat: %s" % up)
+	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
 	n3.free(); v.free(); p.free()

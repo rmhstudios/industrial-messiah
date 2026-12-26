@@ -285,7 +285,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			var e: Ent = ents.get(a[0])
 			var busy: Ent = lifted() if e and e.kind == "airlifter" else null; if busy: toast("The cherub is busy with the %s" % busy.sub, "bad", peer)
 			if e and e.kind in ["harvester", "thopter", "airlifter"] and busy == null and e.state not in ["out", "land"] and (e.state != "away" or e.kind == "harvester") and e.driver == 0 and p.vehicle == 0 and p.on == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0) + (20.0 if Data.GIANTS.has(e.sub) or e.kind == "airlifter" else 0.0):
-				e.driver = peer; e.auto = false; p.vehicle = e.id; p.steer = Vector3(e.pos.x, e.y, e.pos.y); p.steer_yaw = e.yaw; emit.call("drive", [e.id, e.pos, e.yaw, e.id], peer)
+				holder_gone(-peer); e.driver = peer; e.auto = false; p.vehicle = e.id; p.steer = Vector3(e.pos.x, e.y, e.pos.y); p.steer_yaw = e.yaw; emit.call("drive", [e.id, e.pos, e.yaw, e.id], peer)
 				if e.kind == "harvester": ach("first_harvester", peer); stats.drove = 1
 				elif e.kind == "thopter": ach("thopter", peer)
 			else: emit.call("drive", [0, Vector2.ZERO, 0.0, a[0]], peer)
@@ -315,6 +315,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			if p.worm == 0 and a.size() > 0: emit.call("ride", [0, a[0]], peer)
 		"dismount": _dismount(p)
 		"leave_seat": if p.on > 0 and not in_belly(p): let_go(p)
+		"seated": _held(p)
 		"thump":
 			var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "thumper": b.timer = Data.DRUM_TIME; b.data.call = 0; b.hp = b.maxhp
 		"launch": fx_others("launch", p.pos, 0, peer); ach("catapult", peer)
@@ -510,7 +511,7 @@ func _dismount(p: P) -> void:
 ## frame of what holds them, as many as like.
 const HELPED := 1; const BELLY := 100; const WALKS := 255
 ## Whoever is held already changes places. False: that place is taken, there is nobody and nothing there, they drive, ride or have
-## fallen, or they would end up carrying themselves. Whether one player may do this to another is for whoever asks, see `may_prank`.
+## fallen, the friend drives, or they would end up carrying themselves. Whether one player may do this to another is for whoever asks, see `may_prank`.
 func hold(p: P, on: int, seat: int) -> bool:
 	if not _holds(on) or seat < 0 or seat > WALKS or p.vehicle or p.worm or p.dead > 0.0 and not (on < 0 and seat == HELPED): return false
 	if seat != WALKS and held_by(on).any(func(o: P): return o != p and o.seat == seat): return false
@@ -518,24 +519,29 @@ func hold(p: P, on: int, seat: int) -> bool:
 	while by < 0:
 		if by == -p.peer: return false
 		by = (players[-by] as P).on
-	p.on = on; p.seat = seat; p.pos = seat_pos(p); emit.call("held", [on, seat, p.pos], p.peer); return true
+	p.on = on; p.seat = seat; p.pos = seat_pos(p); _held(p); return true
 ## Sets them down at `pos`, or without one on the nearest free ground.
 func let_go(p: P, pos := Vector3.INF) -> void:
 	if p.on == 0: return
-	p.pos = pos if pos.is_finite() else _footing(p); p.on = 0; p.seat = 0; emit.call("held", [0, 0, p.pos], p.peer)
+	p.pos = pos if pos.is_finite() else _footing(p); p.on = 0; p.seat = 0; _held(p)
+## With the number of the last request this takes in, so that their machine can tell an old answer from a new one. Their own request
+## `seated` asks for it after every climbing on or off, see Player.climb: that way a refusal is heard, whoever refused and why.
+func _held(p: P) -> void: emit.call("held", [p.on, p.seat, p.pos, p.seq], p.peer)
 func held_by(on: int) -> Array: return players.values().filter(func(p: P): return p.on == on)
 ## It vanished, fell or left. What simply disappears from `ents` is noticed within a tick.
 func holder_gone(on: int) -> void: for p: P in held_by(on): let_go(p)
 func in_belly(p: P) -> bool: var e: Ent = ents.get(p.on); return p.seat >= BELLY and e != null and e.kind == "worm"
-func _holds(on: int) -> bool: return ents.has(on) if on >= 0 else players.has(-on) and (players[-on] as P).dead <= 0.0
+## Whoever drives is out of sight, so is their shoulder. Riders and those who sit are not.
+func _holds(on: int) -> bool: return ents.has(on) if on >= 0 else players.has(-on) and (players[-on] as P).dead <= 0.0 and (players[-on] as P).vehicle == 0
 ## Where they are, roughly. The exact place is drawn by every client for itself, see EntView.seat_at.
 func seat_pos(p: P) -> Vector3:
 	if p.on == 0 or not _holds(p.on): return p.pos
 	if p.on < 0: return players[-p.on].pos + Vector3.UP * 1.5
 	var e: Ent = ents[p.on]; return Vector3(e.pos.x, (e.y if e.kind in Data.FLIES else terrain.height(e.pos.x, e.pos.y)) + 1.5, e.pos.y)
-## Beside a vehicle that is still there, else right below. Not inside a building.
+## Beside a vehicle that is still there, behind a friend, else right below. Not inside a building.
 func _footing(p: P) -> Vector3:
 	var at := seat_pos(p); var e: Ent = ents.get(p.on); if e: at += Vector3(cos(e.yaw), 0, -sin(e.yaw)) * ((Data.GIANTS[e.sub].half.x if Data.GIANTS.has(e.sub) else 4.0) + 2.0)
+	var by: P = players.get(-p.on); if by: at += Vector3(sin(by.yaw), 0, cos(by.yaw))
 	var o := Vector2(at.x, at.z); for i in 90:
 		var q := o + Vector2.from_angle(i * 2.4) * sqrt(i); var b := _tile(q); if b == null or Factory.beltlike(b): o = q; break
 	var y := terrain.height(o.x, o.y); var floor_ := fac.deck(Vector3(o.x, at.y, o.y)); return Vector3(o.x, y if is_nan(floor_) else maxf(y, floor_), o.y)

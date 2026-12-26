@@ -126,7 +126,7 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 
 **A recipe or item**: a row in `Data.RECIPES` or `Data.ITEMS`. The interface, network and saves follow.
 
-**A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either, and `Player.be_held` shows it at once on the machine of whoever asked. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
+**A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either. On the client, whoever climbs on or off by themselves goes through `Player.climb(request, args, entity, seat, at)`: it shows the result at once and then asks the host how things stand, so a part that refuses need not say so. Never call `be_held` for that, a refusal would leave them sitting there for good. Who drives carries nobody, getting in sets them down. Riders and those who sit may. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
 
 **A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". A key: `Feature.ACTIONS`, `Pad.MAP`, `Pad.KEYS`, and `_unhandled_input` in `player.gd`, or `hud.gd` if it opens a window. A rule for the host: `Data.RULES`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
 

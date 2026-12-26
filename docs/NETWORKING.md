@@ -37,8 +37,9 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | belt items, packed by Rust | 5 Hz | 2, unreliable, zstd |
 | host to client | `me`: your health, pack, water | when it changes, up to 10 Hz | 0, reliable |
 | host to client | `state`: stores, prices, power, players | 2 Hz, and within 0.1 s of a request | 0, reliable |
-| host to client | `held [on, seat, pos]`: something gives you your place, or with `on` 0 you walk again from `pos`. Only to whom it concerns | when it happens | 0, reliable |
+| host to client | `held [on, seat, pos, seq]`: something gives you your place, or with `on` 0 you walk again from `pos`. Only to whom it concerns. `seq` is the number of your last request it takes in, older ones are dropped (`Player.told`) | when it happens | 0, reliable |
 | client to host | `leave_seat []`: getting off a seat. Not off a friend, nor out of a serpent | on use | 0, reliable |
+| client to host | `seated []`: asks for a `held`, whatever it says. `Player.climb` sends it after every request to get on or off | on use | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
 
 Movement never shares a channel with reliable messages: a lost request would hold it back. Movement packets stay below 1200 bytes, so none is split on the way.

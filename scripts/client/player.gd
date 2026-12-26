@@ -191,7 +191,7 @@ func _use() -> void:
 	if vehicle: Net.send("exit", [vpos, vy, vyaw]); enter(0, vpos, vyaw); return
 	if worm: Net.send("dismount"); ride(0); return
 	if on:
-		if aboard(): Net.send("leave_seat"); be_held(0, 0, _off())
+		if aboard(): climb("leave_seat", [], 0, 0, _off())
 		return
 	if target.get("use", "") in ["deposit", "hub", "panel", "station", "thump", "tow"]: gesture(Figures.USE)
 	match target.get("use", ""):
@@ -296,7 +296,7 @@ func _pose(dt: float, sneak: bool, walking: bool, sand: bool, drop: float) -> vo
 	_eggs(dt, sneak and walking and sand, a == Figures.KNEEL)
 
 ## Something gives you your place from now on, or with `what` 0 no longer: then you walk again from `at`. The host says so in `held`.
-## Whoever climbs on or off calls it at once, and hears from the host only if it disagrees. What the numbers mean: Sim.hold.
+## What the numbers mean: Sim.hold.
 func be_held(what: int, place: int, at: Vector3) -> void:
 	if what == on and (what == 0 or place == seat): return
 	if what == 0: on = 0; seat = 0; pos = at; vel = Vector3.ZERO; grounded = false; return
@@ -304,6 +304,12 @@ func be_held(what: int, place: int, at: Vector3) -> void:
 	if worm: ride(0)
 	set_build(""); pad_let_go(); on = what; seat = place; target = {}
 	act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0); launched = false
+## Climbing on or off by yourself: shows it at once, sends the request, then asks the host how things stand. So a feature that refuses
+## need not say so. `at` is where you stand afterwards when getting off.
+func climb(act: String, args: Array, what: int, place: int, at: Vector3) -> void:
+	be_held(what, place, at); _asked = Net.sent + 2; Net.send(act, args); Net.send("seated")
+var _asked := 0   ## number of the request whose answer counts. An older one does not know yet what you did since
+func told(d: Array) -> void: if d[3] >= _asked: be_held(d[0], d[1], d[2])
 ## After everything else has moved, before the camera looks. Turning round is free.
 func _held(dt: float) -> void:
 	var s: Transform3D = w.ents.seat_at(on, seat, w.my_id); pos = s.origin; vel = Vector3.ZERO; ground_speed = 0.0; grounded = false
@@ -368,7 +374,7 @@ func _beside(near := 6.0) -> Vector3:
 func _half(id: int) -> float: var sub: String = w.ents.view.get(id, {}).get("sub", ""); return Data.GIANTS[sub].half.x if Data.GIANTS.has(sub) else 4.0
 func enter(id: int, at: Vector2, yw: float) -> void:
 	var old := vehicle; Sfx.play("hatch", pos)
-	if id: vehicle = id; vpos = at; vyaw = yw; yaw = yw; vspd = 0.0; dig = false; vy = w.terrain.height(at.x, at.y); w.ents.ride.take(at, yw, vy); set_build("")
+	if id: w.ents.set_down(); vehicle = id; vpos = at; vyaw = yw; yaw = yw; vspd = 0.0; dig = false; vy = w.terrain.height(at.x, at.y); w.ents.ride.take(at, yw, vy); set_build("")
 	else:
 		pos = _beside(_half(old) + 2.0); pos.y = w.terrain.height(pos.x, pos.z) + (vy - w.terrain.height(vpos.x, vpos.y) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
 	if id == 0: w.ents.release(old)

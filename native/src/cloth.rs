@@ -62,9 +62,9 @@ fn wave(x: f32) -> f32 { let k = x * (0.5 / std::f32::consts::PI); let k = k - (
 
 /// Ground as a plane: a point on it (x, z, height) and how much it rises along x and z.
 pub type Floor = [f32; 5];
-pub struct Cape { p: Pts, q: Pts, pins: [Vector3; COLS], limb: [(Vector3, Vector3); LIMBS.len()], fresh: bool, t: f32, rest: f32 }
+pub struct Cape { p: Pts, q: Pts, pins: [Vector3; COLS], limb: [(Vector3, Vector3); LIMBS.len()], fresh: bool, leapt: bool, t: f32, rest: f32 }
 impl Cape {
-    pub fn new() -> Self { let z = Vector3::ZERO; Self { p: Pts::new(), q: Pts::new(), pins: [z; COLS], limb: [(z, z); LIMBS.len()], fresh: true, t: 0.0, rest: 0.0 } }
+    pub fn new() -> Self { let z = Vector3::ZERO; Self { p: Pts::new(), q: Pts::new(), pins: [z; COLS], limb: [(z, z); LIMBS.len()], fresh: true, leapt: false, t: 0.0, rest: 0.0 } }
     /// joints: rest pose to model space. root: model space to world. Moves the cape on by dt, in steps of `h`.
     pub fn step(&mut self, joints: &[Transform3D], root: Transform3D, scale: f32, wind: Vector3, floor: Floor, dt: f32, h: f32) {
         let mut pins = [Vector3::ZERO; COLS]; for (c, x) in pins.iter_mut().enumerate() { *x = root * (joints[1] * HEM.with(|h| h[c])); }
@@ -77,8 +77,9 @@ impl Cape {
         if self.fresh || jump {
             let back = (root.basis * Vector3::BACK).normalized();
             for r in 0..ROWS { for c in 0..COLS { let k = r as f32 / (ROWS - 1) as f32; let out = pins[c] - root * (joints[1] * Vector3::new(0.0, 1.5, 0.0)); let out = Vector3::new(out.x, 0.0, out.z); self.p.set(r * COLS + c, pins[c] + (Vector3::DOWN * (LENGTH * k) + out * (k * 0.5) + back * (0.12 * k)) * scale); } }
-            self.q = self.p.clone(); self.pins = pins; self.limb = limb; self.fresh = false; for _ in 0..40 { self.sub(&pins, &limb, scale, Vector3::ZERO, floor, STEP); }
+            self.q = self.p.clone(); self.pins = pins; self.limb = limb; self.fresh = false; for _ in 0..if self.leapt { 4 } else { 40 } { self.sub(&pins, &limb, scale, Vector3::ZERO, floor, STEP); }
         }
+        self.leapt = jump;   // carried off faster than cloth can follow, it is hung anew every picture: no use letting it come to rest each time
         let (from, old) = (self.pins, self.limb); self.rest += dt; let n = ((self.rest / h) as i32).clamp(0, 8); self.rest = (self.rest - n as f32 * h).clamp(0.0, h);
         for i in 0..n {
             let k = (i + 1) as f32 / n as f32; let mut now = pins; for c in 0..COLS { now[c] = from[c].lerp(pins[c], k); } let mut l = limb; for (l, (a, b)) in l.iter_mut().zip(old.iter().zip(&limb)) { *l = (a.0.lerp(b.0, k), a.1.lerp(b.1, k)); }

@@ -1,5 +1,7 @@
 # Fellowship Foundation Implementation Plan
 
+> **Changed since:** keys of features go through `Pad.EXTRA` now, not `Feature.ACTIONS`, `Pad.MAP` and `Pad.KEYS`, and `speak` is gone: voice chat from `main` replaced it. See "A key for a feature" in `docs/ARCHITECTURE.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** The hooks sixteen features hang into: server parts, client features, being held or seated, world rules, one save format, and a test in which two real clients play a scene together.

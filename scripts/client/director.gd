@@ -41,6 +41,7 @@ static func prepare(o: Dictionary) -> void:
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
 	if n in ["hub", "factory", "tablet", "carve", "dusk", "night", "vista", "bench", "frames", "ui"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
+	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
 	if n in ["crane_land", "crane_off"]: Stage.home(s, 5)
@@ -466,6 +467,7 @@ func _census() -> void:
 func flight() -> void:
 	Probe.next(t); if frames == 60: Probe.parts.clear(); Probe.worst.clear()   # the first second is loading
 	var x := -800.0 + fmod(t * 45.0, 1600.0); var e := Vector3(x, 0, sin(t * 0.4) * 260.0); e.y = w.terrain.height(e.x, e.z) + 12.0; w.player.pos = e; cam.look_at_from_position(e, e + Vector3(20, -3, cos(t * 0.4) * 8.0)); var s := Net.sim; var k := frames % 120
+	if a.has("lay"): _hanging()
 	if k == 20: s.request(1, "line", ["belt2", range(20).map(func(i): return [Vector2i(-60 + i, 60 + (frames / 120) % 30), 0])])
 	if k == 20: Probe.lap("build line")
 	if k == 40: s.request(1, "build", ["turret", Vector2i(-60 + (frames / 120) * 3 % 60, 95), 0])
@@ -476,6 +478,25 @@ func flight() -> void:
 	if k == 110: w.hud.close(); w.player.control = false
 	if frames % 700 == 0: Probe.go(); s.to_save(false).duplicate(true); s.fac.capture(); Probe.lap("save")
 	if t > float(a.get("seconds", "40")) and not done: done = true; Probe.report(); get_tree().quit()
+
+## `--shot frames --lay`: from the third second a tablet of 1024 pieces hangs at the crosshair for five seconds and moves on by a tile every
+## five frames. Then it is laid where all of it can stand, and taken back three seconds later.
+const LAYS := 3.0; var _full := 0; var _room := Vector2.INF
+func _hanging() -> void:
+	var f := w.feature("tablets"); var p := w.player; var part = Net.sim.parts.tablets; var since := t - LAYS
+	if _full == 0 and since > -2.5:
+		var rows := Stage.hall(17); for i in 9: rows.append(["smelter", 19 + i % 3 * 4, i / 3 * 4, i % 4, "plate", ""])
+		for i in 80: rows.append(["belt1", i % 20, 20 + i / 20, 0, "", ""])
+		var full := {name = "Full", size = Vector2i(32, 32), rows = rows}; _full = 1; part._add(full, "Ilyra"); f.bodies[part.list[-1].id] = full; var states := PackedByteArray(); var laid := Pattern.order(rows)
+		for i in 400:   # before the clock runs, see `flight`
+			var at := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 14.0) + Vector2i(0, -100); Pattern.check(Net.sim.fac, Data.TECHS, laid, at, states, 0, rows.size()); if states.count(Pattern.FREE) == rows.size(): _room = Vector2(at + Vector2i(16, 16)) * 2.0; break
+		print("a tablet of %d pieces, room for it at %s" % [rows.size(), _room])
+	if since < 0.0 or since > 11.0 or not _room.is_finite(): return
+	if _full == 1: _full = 2; Probe.go(); f.hang(part.list[-1].id); Probe.lap("hang")
+	var e := w.terrain.at(_room + Vector2(int(minf(since, 5.0) * 12.0) * 2 - 120, 20)); p.pos = e; p.vel = Vector3.ZERO; p.cam.look_at_from_position(e + Vector3(0, 20, 0), w.terrain.at(_room + Vector2(e.x - _room.x, 0)))
+	if since > 5.5 and _full == 2: _full = 3; Probe.go(); f.press(); Probe.lap("lay")
+	if since > 8.5 and _full == 3: _full = 4; print("%d laid" % part.last.get(w.my_stat()[1], {ids = []}).ids.size()); f.unhang(); f._take_back()
+	if since > 10.8 and _full == 4: _full = 5; print("%d of them still there" % Net.sim.fac.shell.values().filter(func(q): return q.type == "roof").size())
 
 ## Benchmark: flies a fixed circle over a full base with harvesters and a battle, then prints frame statistics.
 var _us: PackedInt64Array = []; var _cpu := 0.0; var _gpu := 0.0; var _last := 0

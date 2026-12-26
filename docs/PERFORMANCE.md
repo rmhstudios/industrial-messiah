@@ -35,6 +35,8 @@
 
 `tests/frames.sh` finds what is left: it flies over a base of 2300 buildings, builds, demolishes, opens windows and saves, then prints each part's average, 99 %, 99.9 % and worst time and the slowest frames with their causes. Add `Probe.lap("name")` after new work.
 
+`tests/frames.sh --lay` does the same with a tablet of 1024 pieces, a closed hall full of shelves among them: it hangs for five seconds and moves on by a tile every five frames, is laid and taken back. 99.9 % of the frames take 12.1 ms at most, 8.8 ms without it. Hanging it asks about 96 pieces a frame or for 1.5 ms (`SLICE`, `SLICE_US`). The host asks about 256 a tick and builds 64 (`Data.TABLET.ask`, `tick`). Asked in one go, a full one stopped the host's picture for 18 ms.
+
 | Script time, 4-core cloud machine | 0.1.0 | 0.2.0 |
 |---|---|---|
 | Average frame | 1.73 ms | 0.51 ms |

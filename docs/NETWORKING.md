@@ -44,6 +44,22 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | client to host | `seated []`: asks for a `held`, whatever it says. `Player.climb` sends it after every request to get on or off | on use | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
 
+**Tablets** (`scripts/sim/parts/tablets.gd`), all on channel 0, reliable, when they happen:
+
+| Direction | What |
+|---|---|
+| client to host | `carve [name, rect]`, `tablet_paste [text]` (one a second), `tablet_erase [id]` |
+| client to host | `tablet_read [id]`: asks for the pieces of one. The client asks for one a second until it has them all |
+| client to host | `tablet_lay [id, corner, turns]`: paid as one before the first piece is built. `tablet_back []`: takes back what they laid last |
+| client to host | the stone: `tablet_up [id]`, `tablet_down []`, `tablet_give [peer]`, `tablet_slip []` (a hard landing broke it), `tablet_kneel [id]` (begins to carve it again, `tablet_up` ends that) |
+| host to all | `tablets [[id, name, by, width, depth, pieces, whole, holder], ...]`: the list, without the pieces. Also in the welcome |
+| host to one | `tablet [id, body, size]`: the pieces, deflated. `size` is that of the unpacked body |
+| host to one | `tablet_short [id, missing, [corner, turns]]`: this one will not be laid. `missing`: what the stores lack, `{}` for any other reason. Every refused `tablet_lay` gets it, because the client already shows it as laid |
+| host to one | `tablet_laid [laid, left out, seconds to take it back]` |
+| host to one | `tablet_held [id]`: what is in your hands, 0 for nothing. Comes with every change, and answers every `tablet_up` and `tablet_give` |
+| host to all | `tablet_broke [peer, pos]` |
+| host to all | `blay [rows, size]`, `bunlay [ids]`: up to 64 buildings that came or went in one tick, `rows` deflated: `[id, type, pos, turn, recipe, filter]` |
+
 Movement never shares a channel with reliable messages: a lost request would hold it back. Movement packets stay below 1200 bytes, so none is split on the way.
 
 **Joining** sends the seed, the building list and compressed spice amounts. Terrain is rebuilt from the seed on every machine, so it must stay deterministic: no platform dependent maths in `native/src/terrain.rs` or `noise.rs`.

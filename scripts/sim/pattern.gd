@@ -52,26 +52,28 @@ static func order(rows: Array) -> Array:
 	return floors + walls + q.map(func(t): return over[t]) + rest
 
 ## Whether each of up to n ordered rows from `from` on can stand with the pattern's corner at `at`. Gives where it stopped, so that a big one
-## can be asked a slice at a time.
-static func check(fac: Factory, techs: Dictionary, rows: Array, at: Vector2i, states: PackedByteArray, from: int, n: int) -> int:
+## can be asked a slice at a time. dream: the same dictionary for all slices spares them supposing its rooms anew, `us`: a slice ends after so many microseconds.
+static func check(fac: Factory, techs: Variant, rows: Array, at: Vector2i, states: PackedByteArray, from: int, n: int, dream := {}, us := 0) -> int:
 	if states.size() < rows.size(): states.resize(rows.size())
-	var end := mini(from + n, rows.size())
-	for i in end:
-		var r: Array = rows[i]; var pos := at + Vector2i(r[1], r[2]); var shell := layer(r[0]) >= 0
-		if i < from and not shell: continue
-		if i >= from: states[i] = _state(fac, techs, r[0], pos, r[3])
-		if shell and states[i] == FREE: fac.suppose(r[0], pos, r[3])
-	fac.wake(); return end
-static func _state(fac: Factory, techs: Dictionary, type: String, pos: Vector2i, rot: int) -> int:
+	var end := mini(from + n, rows.size()); var t := Time.get_ticks_usec()
+	if dream and from > 0: fac.recall(dream)
+	else: for i in from: var r: Array = rows[i]; if layer(r[0]) >= 0 and states[i] == FREE: fac.suppose(r[0], at + Vector2i(r[1], r[2]), r[3])
+	for i in range(from, end):
+		var r: Array = rows[i]; var pos := at + Vector2i(r[1], r[2]); states[i] = _state(fac, techs, r[0], pos, r[3])
+		if layer(r[0]) >= 0 and states[i] == FREE: fac.suppose(r[0], pos, r[3])
+		if us and i & 3 == 3 and Time.get_ticks_usec() - t > us: end = i + 1; break
+	var had := fac.wake(); dream.clear(); dream.merge(had); return end
+static func _state(fac: Factory, techs: Variant, type: String, pos: Vector2i, rot: int) -> int:
 	var l := layer(type); var o: Factory.B = fac.at(pos) if l < 0 else fac.shell.get(Factory.key(type, pos, rot))
 	if o and o.type == type and o.pos == pos and (l >= 0 or o.rot == rot): return SAME
 	if not Data.knows(Data.BUILDINGS[type], techs): return UNKNOWN
 	return FREE if fits(fac, type, pos, rot) else TAKEN
 ## A tablet never replaces a stream that lies there, as building by hand does: taking it back could not bring that one back.
 static func fits(fac: Factory, type: String, pos: Vector2i, rot: int) -> bool: return fac.can_place(type, pos, rot) == "" and (layer(type) >= 0 or fac.at(pos) == null)
+## Each type is asked for its price once.
 static func cost(rows: Array, states: PackedByteArray, prices: Callable = price) -> Dictionary:
-	var sum := {}
-	for i in rows.size(): if states[i] == FREE: var c: Dictionary = prices.call(rows[i][0]); for k in c: sum[k] = sum.get(k, 0) + c[k]
+	var many := {}; var sum := {}; for i in rows.size(): if states[i] == FREE: many[rows[i][0]] = many.get(rows[i][0], 0) + 1
+	for type in many: var c: Dictionary = prices.call(type); for k in c: sum[k] = sum.get(k, 0) + c[k] * many[type]
 	return sum
 
 # ---------------------------------------------------------------- shared with strangers: nothing below may trust what it is given

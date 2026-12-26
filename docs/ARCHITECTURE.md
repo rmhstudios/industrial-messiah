@@ -68,6 +68,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other |
 | `command(a)`, `released(a)` | For a key or button neither `Player` nor `HUD` know, see `Feature.ACTIONS`. `released` follows for those that are held, `dye` and `speak`, also when a window opens |
 | `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
+| `pad_mode()`, `hint()` | While busy: the row of `Pad.MAP` the controller goes by, and the line at the bottom of the screen. `""` for the usual ones |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
 | `page()`, `draw_page(c)`, `page_size()` | `[id, title]` puts a button into the pause menu. `hud.open(id)` opens the window whatever `page` says. `draw_page` starts with `w.hud._head(c, title)` and is also called once while loading |

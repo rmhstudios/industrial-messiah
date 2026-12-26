@@ -939,6 +939,18 @@ func test_tablet_check() -> void:
 	no.sort(); ok(no == ["sorter", "tunnel", "tunnel"], "what they have not learned: %s" % [no]); ok(ask.call(o, at).count(Pattern.SAME) == n, "what stands there needs no learning")
 	var sum := {}; for r in o: if r[0] not in no: for k in Data.BUILDINGS[r[0]].cost: sum[k] = sum.get(k, 0) + Data.BUILDINGS[r[0]].cost[k]
 	there = ask.call(o, Vector2i(-40, 40)); ok(Pattern.cost(o, there) == sum, "the price of what is free"); s.gifts.turbine = 1; ok(Pattern.cost(o, there) == sum, "gifts are not used up")
+## As the client asks while the pattern hangs: a slice a frame, with the rooms of the slices before it remembered.
+func test_tablet_slices() -> void:
+	var s := sim(); var at := Vector2i(10, 10); eden(s, at); var real := s.fac.shell.duplicate(); var o := Pattern.order(Pattern.take(s.fac, Rect2i(at, Vector2i(20, 14))).rows)
+	for to in [Vector2i(-40, 10), at, at + Vector2i(1, 0), at + Vector2i(3, 2)]:
+		var b := PackedByteArray(); var i := 0; var dream := {}; while i < o.size(): i = Pattern.check(s.fac, s.techs, o, to, b, i, 7, dream); ok(s.fac.shell == real, "nothing supposed stays")
+		ok(b == ask_(s, o, to, 9999, real), "in slices with one dream the same at %s" % to)
+	ok(not s.fac.indoors(Vector2i(-39, 11)) and s.fac.indoors(at + Vector2i(1, 1)), "no dream of a room is remembered")
+	var hall := []; for y in 17: for x in 17: hall.append(["floor", x, y, 0, "", ""]); hall.append(["roof", x, y, 0, "", ""]); hall.append(["rack", x, y, 0, "", ""])
+	for i in 17: for q in [["panel", 0, i, 0], ["panel", 17, i, 0], ["door" if i == 9 else "panel", i, 0, 1], ["panel", i, 17, 1]]: hall.append(q + ["", ""])
+	hall = Pattern.order(hall); s.fac = Factory.new(s); var h := PackedByteArray(); var i := 0; var dream := {}; var most := 0; var n := 0
+	while i < hall.size(): var t := Time.get_ticks_usec(); i = Pattern.check(s.fac, s.techs, hall, Vector2i(-9, -9), h, i, 96, dream, 1500); most = maxi(most, Time.get_ticks_usec() - t); n += 1
+	ok(h.count(Pattern.FREE) == hall.size(), "the hall can stand: %d of %d" % [h.count(Pattern.FREE), hall.size()]); note_("a hall of %d in %d slices, the longest %.1f ms" % [hall.size(), n, most / 1000.0])
 func test_tablet_text() -> void:
 	var s := sim(); eden(s, Vector2i(10, 10)); var t := Pattern.take(s.fac, Rect2i(10, 10, 20, 14)); t.name = "Höhle 7"; var x := Pattern.to_text(t); var none := [{}, 0]
 	ok(Pattern.from_text(x) == [t, 0], "there and back"); ok(Pattern.from_text(" " + x.left(40) + "\r\n\t" + x.substr(40) + " \n") == [t, 0], "broken into lines by a chat"); ok(Pattern.crc("123456789".to_ascii_buffer()) == 0xCBF43926, "the usual CRC-32")

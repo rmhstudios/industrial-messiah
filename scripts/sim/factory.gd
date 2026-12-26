@@ -185,10 +185,13 @@ func suppose(type: String, pos: Vector2i, rot: int) -> void:
 	var k := key(type, pos, rot); if shell.has(k): return
 	var b := B.new(); b.id = -1; b.type = type; b.def = Data.BUILDINGS[type]; b.kind = b.def.kind; b.pos = pos; b.rot = rot & 1 if b.def.layer == 2 else rot; b.level = level_for(type, pos, rot)
 	shell[k] = b; _dreamt.append(k); _rooms.clear()
-func wake() -> void:
-	if _dreamt.is_empty(): return
-	for k in _dreamt: shell.erase(k)
-	_dreamt.clear(); _rooms.clear()
+## Gives back what was dreamt, for `recall`.
+func wake() -> Dictionary:
+	if _dreamt.is_empty(): return {}
+	var dream := {shell = {}, rooms = _rooms}; for k in _dreamt: dream.shell[k] = shell[k]; shell.erase(k)
+	_dreamt.clear(); _rooms = {}; return dream
+## Dreams the same again, for a question that is asked in slices. Only as long as nothing was built or taken down since.
+func recall(dream: Dictionary) -> void: shell.merge(dream.shell); _dreamt.assign(dream.shell.keys()); _rooms = dream.rooms
 var _dreamt: Array[Vector3i] = []      ## keys in `shell` that are only supposed
 ## Why this cannot be taken down yet, or "".
 func held(b: B) -> String: return "Take down what stands on it first" if b.kind == "shell" and b.def.layer == 0 and (at(b.pos) or piece(b.pos, 1) or edges(b.pos).any(func(e): return e != null)) else ""

@@ -272,6 +272,14 @@ func test_carry_words() -> void:
 	p.set_build("belt1"); ok(not says in row.call(), "not while you build"); p.set_build(""); p.command("remove"); ok(not says in row.call(), "nor dismantle"); p.command("remove"); r.f._into(true); ok(not says in row.call(), "nor once you lie there"); r.f._stand(Vector3.ZERO); r.w.fac.remove(r.w.fac.at(Vector2i(30, 60)))
 	ok(Pad.say("{kneel}") == "C", "on the keyboard"); Pad.on = true; ok(Pad.say("{kneel}") == ("R1 + L3" if Pad.sony else "RB + LS"), "on a controller: " + Pad.say("{kneel}")); Pad._down = {rb = "sneak", l3 = "run"}; ok(p.held("kneel"), "and these two do it"); Pad._down = {}; Pad.on = false
 	_leave(r); r.w.queue_free(); await get_tree().process_frame
+## The stone of a pattern and friends: hands that hold it lift nobody, and who is lifted holds on to it.
+func test_carry_tablets() -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var t: Feature = w.feature("tablets"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true; p.first_person = true; p._in = 1.0; p.yaw = 0.0; p.pitch = -0.1
+	Stage.belt(s, "belt1", Vector2i(60, 40), Vector2i(62, 40)); s.parts.tablets._add(Pattern.take(s.fac, Rect2i(60, 40, 3, 1)), "Bo"); bo.pos = w.terrain.at(p.p2() + Vector2(0, -1.4)); r.go.call(1.0); ok(p.target.get("use", "") == "lift", "with empty hands: %s" % p.target)
+	t._take_up(1); r.go.call(0.5); ok(t.up == 1 and p.target.get("use", "") == "give", "with the stone: %s" % p.target); s.request(2, "lift", [1]); r.go.call(0.6); ok(p.on == -2 and t.up == 1 and p.tool() == Figures.TABLETS and s.parts.tablets.up == {1: 1}, "on a shoulder it stays in hand: %d, %d, %d" % [p.on, t.up, p.tool()])
+	ok(w.hud.hint.text.contains("lay it") == false, "but there is nothing to do with it: %s" % w.hud.hint.text); s.request(2, "set_down", [s.players[1].pos]); r.go.call(0.6); ok(p.on == 0 and t.up == 1 and s.parts.tablets.list[0].whole, "and set down as well"); r.go.call(6.0)
+	s.request(2, "lift", [1]); r.go.call(0.4); s.request(2, "throw", [s.players[1].pos, Vector3(0, 6, -11), 1]); r.go.call(0.2); ok(p.tumbling and t.up == 0 and p.tool() == 0 and not s.parts.tablets.list[0].whole, "thrown it is gone at once: %d, %d" % [t.up, p.tool()]); r.go.call(2.0)
+	_leave(r); w.queue_free(); await get_tree().process_frame
 ## Through a burrow the picture goes over the ground, over the mounds at both ends and whatever stands between them, and never cuts.
 func test_burrow() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var f: Feature = r.f; p.weapon = 0

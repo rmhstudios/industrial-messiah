@@ -65,7 +65,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | client to host | `carve [name, rect]`, `tablet_paste [text]` (one a second), `tablet_erase [id]` |
 | client to host | `tablet_read [id]`: asks for the pieces of one. The client asks for one a second until it has them all |
 | client to host | `tablet_lay [id, corner, turns]`: paid as one before the first piece is built. `tablet_back []`: takes back what they laid last |
-| client to host | the stone: `tablet_up [id]`, `tablet_down []`, `tablet_give [peer]`, `tablet_slip []` (a hard landing broke it), `tablet_kneel [id]` (begins to carve it again, `tablet_up` ends that) |
+| client to host | the stone: `tablet_up [id]`, `tablet_down []`, `tablet_give [peer]`, `tablet_slip []` (a hard landing broke it), `tablet_kneel [id]` (begins to carve it again, `tablet_up` ends that). Who is lifted holds on to it, and it breaks when they are thrown |
 | host to all | `tablets [[id, name, by, width, depth, pieces, whole, holder], ...]`: the list, without the pieces. Also in the welcome |
 | host to one | `tablet [id, body, size]`: the pieces, deflated. `size` is that of the unpacked body |
 | host to one | `tablet_short [id, missing, [corner, turns]]`: this one will not be laid. `missing`: what the stores lack, `{}` for any other reason, also when four of theirs wait already (`Data.TABLET.wait`). Every refused `tablet_lay` gets it, because the client already shows it as laid |

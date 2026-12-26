@@ -30,7 +30,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if q:
 		var at := _stream(o, dir) if p.seat == 0 else Vector3.INF
 		return {use = "lay", text = "Lay in the stream", pos = at} if at.is_finite() else {use = "set_down", text = "Set down"}
-	if p.bound or not p.hands(): return {}
+	if p.bound or p.extra or not p.hands(): return {}   # what another feature puts in them fills them
 	# from where you stand on, not from the camera behind you. That one looks past your shoulder, so whoever is straight ahead of you counts too
 	var best := {}; var near := C.reach as float; o += dir * maxf(0.0, (p.pos - o).dot(dir)); var eyes := p.pos + Vector3.UP * 1.7; var far := near + 1.0
 	for id: int in w.ents.people:

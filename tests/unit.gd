@@ -444,6 +444,14 @@ func test_carry_chain() -> void:
 	ok(up.call(1), "up"); got.clear(); s.take_hit(b, 1.0, Vector2.ZERO, true, ""); s.request(1, "throw", [a.pos, v, 2]); ok(of.call("missed") == [[2]] and got.filter(func(g): return g[0] == "missed")[0][2] == 1 and of.call("thrown").is_empty(), "told that it never was: %s" % [got])
 	got.clear(); ok(up.call(1), "up again"); s.request(1, "throw", [a.pos, v, 3]); ok(b.on == -1 and of.call("missed") == [[3]], "another one than they think"); s.request(1, "throw", [a.pos, v, 2]); ok(b.on == 0 and of.call("thrown").size() == 1, "the right one")
 ## A lift and a throw between two ticks counts as well, or whoever is quick enough starts anew every time.
+## Whoever is lifted with the stone in hand keeps it, whatever happens to them, until somebody throws them.
+func test_carry_stone() -> void:
+	var got := []; var s := carriers(got); var b: Sim.P = s.players[2]; var part = s.parts.carry; var t = s.parts.tablets; Stage.belt(s, "belt1", Vector2i(200, 0), Vector2i(202, 0)); t._add(Pattern.take(s.fac, Rect2i(200, 0, 3, 1)), "A")
+	var broke := func() -> int: return got.filter(func(g): return g[0] == "tablet_broke").size()
+	s.request(2, "tablet_up", [1]); ok(t.up == {2: 1}, "in their hands"); s.request(1, "lift", [2]); run(s, 1.0); ok(b.on == -1 and t.up == {2: 1}, "on a shoulder they still hold it"); s.request(1, "set_down", [b.pos]); run(s, 0.5); ok(b.on == 0 and t.up == {2: 1} and t.list[0].whole and broke.call() == 0, "set down gently they keep it")
+	run(s, 6.0); s.request(1, "lift", [2]); run(s, 0.5); s.request(1, "throw", [b.pos, Vector3(0, 6, -11), 2]); ok(t.up.is_empty() and not t.list[0].whole and broke.call() == 1, "thrown it breaks: %s, %d" % [t.up, broke.call()]); run(s, 1.0); ok(broke.call() == 1, "once")
+	run(s, 6.0); t.list[0].whole = true; s.request(2, "tablet_up", [1]); s.request(1, "lift", [2]); run(s, 0.5); for i in Data.CARRY.kicks: s.request(2, "kick", [])
+	run(s, 0.5); ok(b.on == 0 and t.up == {2: 1} and t.list[0].whole, "who breaks free keeps it"); run(s, 6.0); s.request(1, "lift", [2]); run(s, 0.3); b.dead = 5.0; run(s, 0.3); ok(t.up.is_empty() and t.list[0].whole, "who falls lays it down")
 func test_carry_quick() -> void:
 	var C := Data.CARRY; var s := carriers([]); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var part = s.parts.carry; var from := s.time; var last := from; var by := 1; var n := 0; var most := 0.0; var free := s.time
 	while s.time < from + 60.0:

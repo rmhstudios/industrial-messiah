@@ -11,6 +11,7 @@ ENet over UDP 24545, up to 8 players. **Rule: nothing a player does may wait for
 | Whether a blow hits you, or was dodged, blocked or parried | Your machine (`World._struck`). The host only announces a `strike` |
 | Building, removing, turning, recipes, trade, unloading | Shown at once by `Guess`, confirmed or taken back by the host |
 | Getting in and out, mounting, letting go | Happens at once. The host answers only if it disagrees |
+| Where you are while a friend carries you or you sit on something | What holds you. The host ignores the place you send, but still takes view and pose |
 | Everything else | The host |
 
 `Sim.trust` turns this on. It is off in unit tests and scripted scenes, where the sim judges alone.
@@ -31,11 +32,13 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 |---|---|---|---|
 | client to host | `send_state`: position, view, pose, flags, what is steered, time | 30 Hz | 3, unreliable ordered |
 | client to host | `request(action, args)` | on use | 0, reliable |
-| host to client | people and what they steer (`Wire.pack_people`) | 30 Hz | 4, unreliable |
+| host to client | people, what they steer and what holds them (`Wire.pack_people`), 61 bytes each | 30 Hz | 4, unreliable |
 | host to client | everything else that moves (`Wire.pack_ents`) | once per tick, 10 Hz | 1, unreliable |
 | host to client | belt items, packed by Rust | 5 Hz | 2, unreliable, zstd |
 | host to client | `me`: your health, pack, water | when it changes, up to 10 Hz | 0, reliable |
 | host to client | `state`: stores, prices, power, players | 2 Hz, and within 0.1 s of a request | 0, reliable |
+| host to client | `held [on, seat, pos]`: something gives you your place, or with `on` 0 you walk again from `pos`. Only to whom it concerns | when it happens | 0, reliable |
+| client to host | `leave_seat []`: getting off a seat. Not off a friend, nor out of a serpent | on use | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
 
 Movement never shares a channel with reliable messages: a lost request would hold it back. Movement packets stay below 1200 bytes, so none is split on the way.

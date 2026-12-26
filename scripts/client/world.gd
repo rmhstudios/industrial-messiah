@@ -162,6 +162,7 @@ func _on(m: String, d: Variant) -> void:
 		"ride":
 			if d[0] == 0 and player.worm == d[1]: player.ride(0)
 			elif d[0] and player.worm != d[0]: player.ride(d[0])
+		"held": player.be_held(d[0], d[1], d[2])
 		"strike": blows.append([ents.beat.lag, d])   # you see enemies a moment late, so the blow lands when its swing does
 		"hurt": tempo.strike(4); hurt = minf(1.0, hurt + d[0] * 0.02); shake(0.35); Sfx.play("hurt", player.pos); Pad.buzz(0.5, clampf(0.25 + d[0] * 0.02, 0.3, 1.0), 0.22)
 		"died": player.fall()

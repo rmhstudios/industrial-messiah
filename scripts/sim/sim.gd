@@ -11,6 +11,7 @@ class P:
 	var vehicle := 0; var worm := 0; var greet := 0; var dead := 0.0; var deaths := 0; var parries := 0; var press := ""; var press_t := 0.0; var cd := 0.0; var moving := false; var water := 100.0; var shade := false; var well := false; var inside := false; var parched := 0
 	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var look := 0.0; var hum := false   ## requests handled, time of the last position, what they steer
 	var fair := true   ## takes part in pranks, giving and taking
+	var on := 0; var seat := 0   ## what gives them their place: an entity, or minus the peer of a friend, and which place there. Only `hold` and `let_go` change it
 	func p2() -> Vector2: return Vector2(pos.x, pos.z)
 	func load() -> int:
 		var n := 0
@@ -206,7 +207,7 @@ func _arrival(peer: int) -> Vector3:
 func leave(peer: int) -> void:
 	var p: P = players.get(peer); if not p: return
 	for q: Part in parts.values(): q.left(p)
-	_exit(p); refund(p.pack); if p.press != "": refund(Data.PRESS[p.press])
+	_exit(p); let_go(p); holder_gone(-peer); refund(p.pack); if p.press != "": refund(Data.PRESS[p.press])
 	toast(p.name + " left the crew"); players.erase(peer)
 
 ## `peer`: who it is for. Without one the parts have nobody to greet.
@@ -283,7 +284,7 @@ func request(peer: int, act: String, a: Array) -> void:
 		"enter":
 			var e: Ent = ents.get(a[0])
 			var busy: Ent = lifted() if e and e.kind == "airlifter" else null; if busy: toast("The cherub is busy with the %s" % busy.sub, "bad", peer)
-			if e and e.kind in ["harvester", "thopter", "airlifter"] and busy == null and e.state not in ["out", "land"] and (e.state != "away" or e.kind == "harvester") and e.driver == 0 and p.vehicle == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0) + (20.0 if Data.GIANTS.has(e.sub) or e.kind == "airlifter" else 0.0):
+			if e and e.kind in ["harvester", "thopter", "airlifter"] and busy == null and e.state not in ["out", "land"] and (e.state != "away" or e.kind == "harvester") and e.driver == 0 and p.vehicle == 0 and p.on == 0 and e.pos.distance_to(p.p2()) < (40.0 if trust else 11.0) + (20.0 if Data.GIANTS.has(e.sub) or e.kind == "airlifter" else 0.0):
 				e.driver = peer; e.auto = false; p.vehicle = e.id; p.steer = Vector3(e.pos.x, e.y, e.pos.y); p.steer_yaw = e.yaw; emit.call("drive", [e.id, e.pos, e.yaw, e.id], peer)
 				if e.kind == "harvester": ach("first_harvester", peer); stats.drove = 1
 				elif e.kind == "thopter": ach("thopter", peer)
@@ -309,10 +310,11 @@ func request(peer: int, act: String, a: Array) -> void:
 		"took": take_hit(p, clampf(a[0], 0.0, 400.0), a[1], a[2], a[3])
 		"mount":
 			for e: Ent in ents.values():
-				if e.kind == "worm" and e.state in ["circle", "ride"] and has_gear(p, "hooks") and e.driver == 0 and e.pos.distance_to(p.p2()) < (60.0 if trust else 24.0) and (a.is_empty() or a[0] == e.id):
+				if e.kind == "worm" and e.state in ["circle", "ride"] and has_gear(p, "hooks") and e.driver == 0 and p.on == 0 and e.pos.distance_to(p.p2()) < (60.0 if trust else 24.0) and (a.is_empty() or a[0] == e.id):
 					e.driver = peer; e.state = "ride"; e.t = 0.0; p.worm = e.id; p.vehicle = 0; p.steer = Vector3(e.pos.x, 0.0, e.pos.y); p.steer_yaw = e.yaw; emit.call("ride", [e.id, e.id], peer); ach("worm_ride", peer); stats.rides = stats.get("rides", 0) + 1; happen("worm_ridden", p.name); break
 			if p.worm == 0 and a.size() > 0: emit.call("ride", [0, a[0]], peer)
 		"dismount": _dismount(p)
+		"leave_seat": if p.on > 0 and not in_belly(p): let_go(p)
 		"thump":
 			var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "thumper": b.timer = Data.DRUM_TIME; b.data.call = 0; b.hp = b.maxhp
 		"launch": fx_others("launch", p.pos, 0, peer); ach("catapult", peer)
@@ -336,11 +338,11 @@ func request(peer: int, act: String, a: Array) -> void:
 		"bed": var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "bed": beds[p.name] = b.id; toast("You will wake here", "good", peer)
 		"egg": if String(a[0]).begins_with("egg_") and Data.ACHIEVEMENTS.has(a[0]): ach(a[0], peer)
 		"chat": emit.call("chat", [p.name, String(a[0]).left(160)], 0)
-		"fair": if a and a[0] is bool: p.fair = a[0]
+		"fair": if a and a[0] is bool: p.fair = a[0]; _end_pranks()
 		"rule":
 			if a.size() < 2 or not rules.has(a[0]) or not a[1] is bool or rules[a[0]] == a[1]: return
 			if p != chief(): toast("Only %s can change the rules of this world" % chief().name, "bad", peer); return
-			rules[a[0]] = a[1]; toast(Data.RULE_SAID[a[0]][int(a[1])])
+			rules[a[0]] = a[1]; toast(Data.RULE_SAID[a[0]][int(a[1])]); _end_pranks()
 		"finale": pass
 		_: for q: Part in parts.values(): if q.request(p, act, a): break
 
@@ -502,6 +504,49 @@ func _dismount(p: P) -> void:
 	var w: Ent = ents.get(p.worm); if w: w.driver = 0; w.state = "leave"; w.t = 0.0
 	if p.worm: var id := p.worm; p.worm = 0; emit.call("ride", [0, id], p.peer)
 
+# ---------------------------------------------------------------- held and seated
+## A friend who carries, a seat, a belly: something else gives a person their place. On a friend, HELPED is being carried home,
+## every other seat is a prank. On a serpent, seats from BELLY on are inside it. WALKS is no seat: whoever has it walks about in the
+## frame of what holds them, as many as like.
+const HELPED := 1; const BELLY := 100; const WALKS := 255
+## Whoever is held already changes places. False: that place is taken, there is nobody and nothing there, they drive, ride or have
+## fallen, or they would end up carrying themselves. Whether one player may do this to another is for whoever asks, see `may_prank`.
+func hold(p: P, on: int, seat: int) -> bool:
+	if not _holds(on) or seat < 0 or seat > WALKS or p.vehicle or p.worm or p.dead > 0.0 and not (on < 0 and seat == HELPED): return false
+	if seat != WALKS and held_by(on).any(func(o: P): return o != p and o.seat == seat): return false
+	var by := on
+	while by < 0:
+		if by == -p.peer: return false
+		by = (players[-by] as P).on
+	p.on = on; p.seat = seat; p.pos = seat_pos(p); emit.call("held", [on, seat, p.pos], p.peer); return true
+## Sets them down at `pos`, or without one on the nearest free ground.
+func let_go(p: P, pos := Vector3.INF) -> void:
+	if p.on == 0: return
+	p.pos = pos if pos.is_finite() else _footing(p); p.on = 0; p.seat = 0; emit.call("held", [0, 0, p.pos], p.peer)
+func held_by(on: int) -> Array: return players.values().filter(func(p: P): return p.on == on)
+## It vanished, fell or left. What simply disappears from `ents` is noticed within a tick.
+func holder_gone(on: int) -> void: for p: P in held_by(on): let_go(p)
+func in_belly(p: P) -> bool: var e: Ent = ents.get(p.on); return p.seat >= BELLY and e != null and e.kind == "worm"
+func _holds(on: int) -> bool: return ents.has(on) if on >= 0 else players.has(-on) and (players[-on] as P).dead <= 0.0
+## Where they are, roughly. The exact place is drawn by every client for itself, see EntView.seat_at.
+func seat_pos(p: P) -> Vector3:
+	if p.on == 0 or not _holds(p.on): return p.pos
+	if p.on < 0: return players[-p.on].pos + Vector3.UP * 1.5
+	var e: Ent = ents[p.on]; return Vector3(e.pos.x, (e.y if e.kind in Data.FLIES else terrain.height(e.pos.x, e.pos.y)) + 1.5, e.pos.y)
+## Beside a vehicle that is still there, else right below. Not inside a building.
+func _footing(p: P) -> Vector3:
+	var at := seat_pos(p); var e: Ent = ents.get(p.on); if e: at += Vector3(cos(e.yaw), 0, -sin(e.yaw)) * ((Data.GIANTS[e.sub].half.x if Data.GIANTS.has(e.sub) else 4.0) + 2.0)
+	var o := Vector2(at.x, at.z); for i in 90:
+		var q := o + Vector2.from_angle(i * 2.4) * sqrt(i); var b := _tile(q); if b == null or Factory.beltlike(b): o = q; break
+	var y := terrain.height(o.x, o.y); var floor_ := fac.deck(Vector3(o.x, at.y, o.y)); return Vector3(o.x, y if is_nan(floor_) else maxf(y, floor_), o.y)
+func _seats() -> void:
+	for p: P in players.values():
+		if p.on == 0: continue
+		if _holds(p.on): p.pos = seat_pos(p)
+		else: let_go(p)
+## Somebody opted out, or the host forbade pranks: whoever is carried for fun stands again.
+func _end_pranks() -> void: for p: P in players.values(): if p.on < 0 and p.seat != HELPED and not may_prank(players[-p.on], p): let_go(p)
+
 ## Something swings at a player. Their own machine judges whether they dodged or blocked in time, by what they saw.
 func hurt_player(p: P, n: float, from: Vector2, melee := true, by := 0, reach := 0.0) -> void:
 	if p.dead > 0.0: return
@@ -523,7 +568,7 @@ func take_hit(p: P, n: float, from: Vector2, melee: bool, how: String) -> void:
 	p.hp -= n; p.hurt_t = 6.0; p.parries = 0; if not trust: emit.call("hurt", [n, from], p.peer)
 	if p.hp <= 0.0: kill_player(p)
 func kill_player(p: P) -> void:
-	_exit(p); p.hp = 0.0; p.dead = 8.0; p.deaths += 1; p.pack = {}; toast(p.name + " fell", "bad"); emit.call("died", p.deaths, p.peer)
+	_exit(p); let_go(p); holder_gone(-p.peer); p.hp = 0.0; p.dead = 8.0; p.deaths += 1; p.pack = {}; toast(p.name + " fell", "bad"); emit.call("died", p.deaths, p.peer)
 	if p.deaths >= 10: ach("egg_ghola", p.peer)
 	happen("fell", p.name)
 
@@ -574,6 +619,7 @@ func tick(dt := Data.TICK) -> void:
 			"worm": _worm(e, dt)
 			"enemy": _enemy(e, dt)
 			"guard": _guard(e, dt)
+	_seats()
 	for q: Part in parts.values(): q.tick(dt)
 	_slow += dt
 	if _slow >= 1.0: _slow -= 1.0; _second()
@@ -584,13 +630,13 @@ func _players(dt: float) -> void:
 		if p.press != "" and p.press_t <= 0.0: refund({p.press: Data.PRESS_MAKES}); p.press = ""   # it goes on while you do something else
 		if p.dead > 0.0:
 			p.dead -= dt
-			if p.dead <= 0.0: p.hp = Data.PLAYER_HP; p.dead = 0.0; p.water = 100.0; p.parched = 0; p.pos = _arrival(p.peer); emit.call("spawn", p.pos, p.peer); happen("rose", p.name)
+			if p.dead <= 0.0: p.hp = Data.PLAYER_HP; p.dead = 0.0; p.water = 100.0; p.parched = 0; let_go(p); p.pos = _arrival(p.peer); emit.call("spawn", p.pos, p.peer); happen("rose", p.name)
 			continue
 		p.cd = maxf(0.0, p.cd - dt); p.dodge = maxf(0.0, p.dodge - dt); p.block_t = p.block_t + dt if p.block else 0.0; p.hurt_t = maxf(0.0, p.hurt_t - dt)
 		if p.hurt_t <= 0.0: p.hp = minf(Data.PLAYER_HP, p.hp + dt * 6.0) if p.water > 0.0 else p.hp; p.shield_hp = minf(60.0, p.shield_hp + dt * 12.0) if p.shield else 0.0
 		var o := p.p2(); var sand := not terrain.is_rock(o.x, o.y)
 		_thirst(p, dt, sand)
-		if p.mine and p.vehicle == 0 and p.load() < Data.PACK:
+		if p.mine and p.vehicle == 0 and p.on == 0 and p.load() < Data.PACK:
 			var f := o + Vector2(-sin(p.yaw), -cos(p.yaw)) * 2.0; var ore := terrain.ore_at(f)
 			if ore != "":
 				p.macc += Data.HAND_ORE * dt
@@ -1258,7 +1304,7 @@ func ent_snapshot() -> Array:
 	return r
 func player_snapshot() -> Array:
 	var r := []
-	for p: P in players.values(): r.append([p.peer, p.pos, snappedf(p.yaw, 0.01), snappedf(p.pitch, 0.01), p.anim, p.vehicle, p.worm, p.dead > 0.0, p.shield and p.shield_hp > 0.0, p.stamp, p.steer, p.steer_yaw, p.look])
+	for p: P in players.values(): r.append([p.peer, p.pos, snappedf(p.yaw, 0.01), snappedf(p.pitch, 0.01), p.anim, p.vehicle, p.worm, p.dead > 0.0, p.shield and p.shield_hp > 0.0, p.stamp, p.steer, p.steer_yaw, p.look, p.on, p.seat])
 	return r
 ## What a player sees of themselves. seq tells their machine which of its own guesses are now included.
 func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), roundf(p.water), p.seq] if p else []

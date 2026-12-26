@@ -240,6 +240,9 @@ func test_wire() -> void:
 	var rows := s.ent_snapshot(); var parts := Wire.pack_ents(12.5, rows); var back := []; for q in parts: ok(q.size() < 1200, "packet of %d bytes" % q.size()); var u := Wire.unpack_ents(q); ok(u[0] == 12.5 and u[3] == parts.size(), "header"); back.append_array(u[1])
 	ok(back.size() == rows.size(), "all rows arrive"); for i in rows.size(): for k in rows[i].size(): var a = rows[i][k]; var b = back[i][k]; ok(absf(float(a) - float(b)) < 0.05 if (a is float or a is int) else a == b, "row %d field %d: %s became %s" % [i, k, a, b])
 	var p: Sim.P = s.players[1]; p.pos = Vector3(1, 2, 3); p.stamp = 4.5; p.steer = Vector3(5, 6, 7); p.anim = 37; p.vehicle = 9; var v: Array = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[1] == p.pos and v[4] == 37 and v[5] == 9 and v[9] == 4.5 and v[10] == p.steer, "people")
+	for q in [[-3, 7], [70000, 255], [0, 0]]: p.on = q[0]; p.seat = q[1]; v = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v.size() == 15 and v[13] == q[0] and v[14] == q[1] and v[1] == p.pos, "held by %d on %d: %s" % [q[0], q[1], v.slice(13)])
+	for i in 7: s.join(1000000000 + i, "P")
+	var full := Wire.pack_people(s.player_snapshot()); ok(Wire.unpack_people(full).size() == 8 and full.size() < 1200, "eight people are %d bytes" % full.size())
 	ok(Wire.unpack_ents(Wire.pack_ents(1.0, [])[0])[1].is_empty(), "an empty world is still a message")
 	var rules := FileAccess.get_file_as_string("res://scripts/sim/sim.gd"); var find := RegEx.create_from_string("(?<!func )spawn\\(\"(\\w+)\"|\\b\\w+\\.state = \"(\\w*)\"")
 	for m in find.search_all(rules): ok(Wire.KINDS.has(m.get_string(1)) if m.get_string(1) else Wire.STATES.has(m.get_string(2)), "Wire can send %s" % m.get_string())
@@ -305,6 +308,35 @@ func test_features() -> void:
 	for a in P.ACTIONS: ok(P.KEYS.has(a) and src.contains('command("%s")' % a), "a key for %s" % a)
 	var r := Sim.new(1).rules; for k in Data.RULES: ok(r.has(k) and Data.RULE_SAID.has(k), "a rule of the world: " + k)
 	var s := sim(); s.join(1, "A"); ok(s.slow_state().players[0][-1] == true, "takes part"); s.request(1, "fair", [false]); ok(s.slow_state().players[0][-1] == false, "or not, and everyone knows")
+## Carried by a friend or sitting on something: one to a place, no circles, and nobody hangs on to what is gone.
+func test_held() -> void:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; var got := []; s.emit = func(m, d, to = 0): if m == "held": got.append([d, to])
+	var a := s.join(1, "A"); var b := s.join(2, "B"); var c := s.join(3, "C"); var out := Vector2(70, 70); for p: Sim.P in [a, b, c]: p.pos = s.terrain.at(out)
+	var stands := func(p: Sim.P) -> bool: var t := Factory.tile(p.pos); return p.on == 0 and p.seat == 0 and p.pos.is_finite() and (s.fac.at(t) == null or Factory.beltlike(s.fac.at(t))) and absf(p.pos.y - s.terrain.height(p.pos.x, p.pos.z)) < 0.01
+	# a friend
+	ok(s.hold(b, -1, 0) and b.on == -1 and b.seat == 0 and got == [[[-1, 0, b.pos], 2]], "carried, and only they are told"); ok(not s.hold(c, -1, 0) and c.on == 0, "one to a place"); ok(s.held_by(-1) == [b], "who is held")
+	ok(not s.hold(a, -2, 0) and a.on == 0, "no circle of two"); ok(s.hold(c, -2, 0) and not s.hold(a, -3, 0), "nor of three"); ok(not s.hold(a, -1, 0) and not s.hold(a, -9, 0) and not s.hold(a, 0, 0) and not s.hold(a, 999, 0) and not s.hold(a, -2, -1) and not s.hold(a, -2, 256), "not oneself, nobody, nothing, nowhere")
+	a.pos = s.terrain.at(Vector2(90, 70)); run(s, 0.2); ok(b.p2().distance_to(a.p2()) < 0.1 and c.p2().distance_to(a.p2()) < 0.1, "they come along"); s.let_go(c); s.request(2, "leave_seat", []); ok(b.on == -1, "a friend's shoulder is not a seat to leave")
+	got.clear(); s.let_go(b, Vector3(80, 40, 80)); ok(b.on == 0 and b.pos == Vector3(80, 40, 80) and got == [[[0, 0, b.pos], 2]], "let go just there"); s.let_go(b); ok(got.size() == 1, "once")
+	# whoever goes, by whatever way
+	s.hold(b, -1, 0); s.kill_player(a); ok(stands.call(b), "the carrier fell"); ok(not s.hold(b, -1, 0), "the fallen carry nobody"); ok(not s.hold(a, -2, 0) and s.hold(a, -2, 1), "and are only carried home"); run(s, 7.0); ok(a.on == -2 and a.pos.distance_to(b.pos) < 3.0, "all the way"); run(s, 1.5); ok(a.dead == 0.0 and a.on == 0 and a.pos == s._arrival(1), "waking at home ends it")
+	s.hold(b, -1, 0); s.kill_player(b); ok(b.on == 0 and s.held_by(-1).is_empty(), "the carried fell"); run(s, 9.0)
+	a.pos = s.terrain.at(out); s.hold(b, -1, 0); s.hold(c, -2, 0); s.leave(1); ok(stands.call(b) and b.p2().distance_to(out) < 3.0 and c.on == -2, "the carrier left"); s.leave(2); ok(stands.call(c), "both in one tick")
+	a = s.join(1, "A"); ok(a.on == 0 and s.held_by(-1).is_empty(), "a number used again begins free"); b = s.join(2, "B"); a.pos = s.terrain.at(out); s.hold(b, -1, 0); s.leave(2); s.leave(1); run(s, 0.1); ok(s.held_by(-1).is_empty() and s.held_by(-2).is_empty(), "the other way round")
+	# a prank ends when somebody does not want it, help does not
+	a = s.join(1, "A"); b = s.join(2, "B"); for q in [2, 1]: s.hold(b, -1, 0); s.request(q, "fair", [false]); ok(b.on == 0, "%d opts out" % q); s.request(q, "fair", [true])
+	s.hold(b, -1, 0); s.request(3, "rule", ["pranks", false]); s.request(s.chief().peer, "rule", ["pranks", false]); ok(b.on == 0, "the host forbids it"); s.hold(b, -1, 1); s.request(2, "fair", [false]); ok(b.on == -1, "being helped is no prank"); s.let_go(b)
+	# a seat
+	var h := s.spawn("harvester", out); h.maxhp = 600.0; h.hp = 600.0; ok(s.hold(b, h.id, 0) and not s.hold(c, h.id, 0) and s.hold(c, h.id, 1), "two seats"); ok(s.held_by(h.id) == [c, b], "who sits there")
+	s.request(2, "enter", [h.id]); ok(b.vehicle == 0 and h.driver == 0, "not in two places"); s.request(1, "enter", [h.id]); a.pos = s.terrain.at(out); s.request(1, "enter", [h.id]); ok(a.vehicle == h.id and not s.hold(a, h.id, 2), "who drives has no seat")
+	h.pos += Vector2(30, 0); run(s, 0.1); ok(b.p2() == h.pos and b.pos == s.seat_pos(b), "along with it"); s.hurt_player(b, 1e9, Vector2.ZERO); ok(b.on == 0 and c.on == h.id, "one falls, the other rides on"); ok(not s.hold(b, h.id, 0), "the fallen do not ride"); run(s, 9.0)
+	ok(s.hold(b, h.id, 0) and s.hold(b, h.id, 5) and s.held_by(h.id).size() == 2, "from seat to seat"); s.request(2, "leave_seat", []); ok(stands.call(b) and b.p2().distance_to(h.pos) > 4.0 and b.p2().distance_to(h.pos) < 12.0, "off, beside it: %.1f m" % b.p2().distance_to(h.pos)); s.request(2, "leave_seat", []); ok(b.on == 0, "nothing to leave")
+	s.hold(b, h.id, 0); s.fac.add("smelter", Vector2i(floori(h.pos.x * 0.5) - 1, floori(h.pos.y * 0.5) - 1), 0); var last := h.pos; s.request(1, "exit", []); s.ents.erase(h.id); s.tick(); ok(stands.call(b) and stands.call(c) and b.p2().distance_to(last) < 6.0, "it is gone: beside the smelter that stands there"); ok(not s.hold(b, h.id, 0), "and holds nobody")
+	var fly := s.spawn("thopter", out); fly.y = 90.0; s.hold(b, fly.id, 0); ok(b.pos.y > 90.0, "up there"); s.ents.erase(fly.id); s.holder_gone(fly.id); ok(stands.call(b), "and down again")
+	# a serpent has seats and a belly. 255 is for walking about, for as many as like
+	var w := s.spawn("worm", Data.erg_center(0)); w.state = "circle"; s.hold(b, w.id, 100); s.hold(c, w.id, 2); s.request(2, "leave_seat", []); s.request(3, "leave_seat", []); ok(b.on == w.id and c.on == 0, "nobody walks out of a belly"); s.request(2, "mount", [w.id]); ok(b.worm == 0 and w.driver == 0, "nor rides from in there"); s.let_go(b)
+	var g := s.spawn("harvester", out, "behemoth"); ok(s.hold(a, g.id, 255) and s.hold(b, g.id, 255) and s.held_by(g.id).size() == 2, "room for all")
+	a.mine = true; a.pos = s.terrain.at(Data.erg_center(0)); g.pos = Data.erg_center(0); run(s, 3.0); ok(a.pack.is_empty(), "nobody digs from a seat")
 ## Every happening is told once, with who did it.
 func test_happenings() -> void:
 	var s := sim(); var t := Probe_.new(); s.add_part("probe", t); s.raid_t = 1e9; s.credits = 1e9; var p := s.join(1, "A"); p.pos = s.terrain.at(Vector2(24, 24)); var told := func(what: String) -> Array: return t.told.filter(func(h): return h[0] == what).map(func(h): return h.slice(1))

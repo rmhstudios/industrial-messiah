@@ -126,6 +126,8 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 
 **A recipe or item**: a row in `Data.RECIPES` or `Data.ITEMS`. The interface, network and saves follow.
 
+**A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either, and `Player.be_held` shows it at once on the machine of whoever asked. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
+
 **A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". A key: `Feature.ACTIONS`, `Pad.MAP`, `Pad.KEYS`, and `_unhandled_input` in `player.gd`, or `hud.gd` if it opens a window. A rule for the host: `Data.RULES`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
 
 **An achievement**: a row in `Data.ACHIEVEMENTS` and a call to `Sim.ach(id, peer)` or, for local ones, `Settings.unlock(id)`.

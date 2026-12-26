@@ -138,7 +138,7 @@ func _apply_state(id: int, s: Array) -> void:
 	p.yaw = s[1]; p.pitch = s[2]; p.anim = s[3]; p.look = s[11]
 	p.run = f & 1; p.sneak = f & 2; p.block = f & 4; p.moving = f & 16; p.mine = f & 32
 	if f & 64 and p.dodge <= 0.0 and p.cd <= 0.0: p.dodge = 0.35
-	if p.dead > 0.0: return
+	if p.dead > 0.0 or p.on: return   # what holds them says where they are
 	if p.worm:   # the rider steers on their own machine
 		var m: Sim.Ent = sim.ents.get(p.worm); if sim.trust and m and m.driver == id and s[10] == m.id: var to := (s[5] as Vector2).limit_length(1300.0); m.dist += m.pos.distance_to(to); m.pos = to; m.yaw = s[7]
 		return

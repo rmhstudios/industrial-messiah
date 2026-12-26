@@ -33,7 +33,7 @@ func _ready() -> void:
 	for i in 4: var q := UI.h(9); tb.add_child(q); var g := UI.Gauge.new(UI.Gauge.FLAME, Vector2(20, 24), Color("f6b73c")); var n := UI.label("", 14, UI.BONE, "body", 500); var z := UI.label("in tongues", 13, UI.DIM); for c: Control in [g, n, z]: q.add_child(c)
 	for q in tb.get_children(): talk_rows.append(q); q.visible = false
 	# the sill: what your body holds
-	vit = UI.Plate.new(Vector4(40, 14, 40, 16), {cut = Vector4(16, 16, 0, 0), lip = 7.0}); _pin(vit, 0.5, 1, Vector2(0, 8), Vector2.ZERO); vit.grow_horizontal = Control.GROW_DIRECTION_BOTH; vit.grow_vertical = Control.GROW_DIRECTION_BEGIN; var vh := UI.h(18); vit.add_child(vh); vh.add_child(r_wa)
+	vit = UI.Plate.new(Vector4(40, 14, 40, 16), {cut = Vector4(16, 16, 0, 0), lip = 7.0}); _pin(vit, 0.5, 1, Vector2(0, 8), Vector2.ZERO); vit.grow_horizontal = Control.GROW_DIRECTION_BOTH; vit.grow_vertical = Control.GROW_DIRECTION_BEGIN; var vh := vitals; vit.add_child(vh); vh.add_child(r_wa)
 	hp_box = UI.h(12); vh.add_child(hp_box); hp_l = UI.label("", 26, UI.BONE, "num", 700); hp_l.custom_minimum_size.x = 56; hp_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hp_box.add_child(hp_l); var hv := UI.v(5); hv.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hp_box.add_child(hv); hv.add_child(r_hp); hv.add_child(r_sh); vh.add_child(r_pack)
 	_pin(toasts, 0, 1, Vector2(-8, -350), Vector2(450, 240), root); toasts.alignment = BoxContainer.ALIGNMENT_END; toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint = UI.Keys.make("", 14, 1.0); hint_box = UI.Plate.new(Vector4(20, 9, 26, 9), {cut = Vector4(12, 0, 0, 12)}); hint_box.add_child(hint); hint_box.grow_vertical = Control.GROW_DIRECTION_BEGIN; _pin(hint_box, 1, 1, Vector2(8, -22), Vector2.ZERO)
@@ -62,7 +62,7 @@ func _pin(c: Control, ax: float, ay: float, o: Vector2, s: Vector2, to: Control 
 ## Who is speaking, you first. The rows are there from the start.
 var talk_box: UI.Plate; var talk_rows: Array = []
 func _talkers(l: Array) -> void:
-	talk_box.visible = l.size() > 0; hint_box.modulate.a = 0.0 if talk_box.visible and hint_box.get_global_rect().intersects(talk_box.get_global_rect()) else 1.0   # a large interface on a small screen has no room for both
+	talk_box.visible = l.size() > 0; hint_box.modulate.a = 0.0 if [talk_box, vit].any(func(c): return c.visible and hint_box.get_global_rect().intersects(c.get_global_rect())) else 1.0   # a large interface on a small screen has no room for all
 	for i in 4:
 		var q: Control = talk_rows[i]; q.visible = i < l.size(); if q.visible: (q.get_child(0) as UI.Gauge).value = clampf(l[i][1] * 5.0, 0.0, 1.0); (q.get_child(1) as Label).text = _who(l[i][0]); q.get_child(2).visible = l[i][2]
 func _who(id: int) -> String:
@@ -109,7 +109,7 @@ func _show_known(first: bool) -> void:
 			c.modulate.a = 0.0; create_tween().tween_property(c, "modulate:a", 1.0, 0.8); if GAUGES[g][1] != "" and not Settings.profile.get("tips", []).has(g): _tips.append([g, GAUGES[g][1], c])
 		c.visible = on
 	var all: bool = not Settings.v.guide; var armed: bool = w.player.weapon == 1; var me := w.my_stat()   # the rest only while it has something to say
-	_reveal(hp_box, all or me[2] < 100.0 or armed, first); _reveal(r_sh, w.has_gear("shield") and (all or armed or me[5] > 0.0), first); _reveal(rank, all or w.st.level > 0 or not w.st.raid.is_empty(), first); under.visible = not rank.visible; top.put("foot", 30.0 if rank.visible else 0.0); _reveal(vit, r_wa.visible or hp_box.visible or r_pack.visible, first)
+	_reveal(hp_box, all or me[2] < 100.0 or armed, first); _reveal(r_sh, w.has_gear("shield") and (all or armed or me[5] > 0.0), first); _reveal(rank, all or w.st.level > 0 or not w.st.raid.is_empty(), first); under.visible = not rank.visible; top.put("foot", 30.0 if rank.visible else 0.0); _reveal(vit, keep_vitals or r_wa.visible or hp_box.visible or r_pack.visible, first)
 	if _tips and _tip == null: _say()
 func _reveal(c: Control, on: bool, now := false) -> void:
 	if c.visible == on: return
@@ -140,6 +140,7 @@ func _card_now() -> void:
 var _done_t := 0.0
 ## Keeps the last two words together.
 func _tight(t: String) -> String: var i := t.rfind(" "); return t if i < 0 else t.left(i) + "\u00a0" + t.substr(i + 1)
+var vitals := UI.h(18); var keep_vitals := false   ## the row of gauges on the sill, and true: there is something on it although no gauge asks for it
 ## What the marker points at: [place, what it is called], or nothing.
 func goal() -> Array:
 	if way != "": if off(way) > 0.0: return _where(way)

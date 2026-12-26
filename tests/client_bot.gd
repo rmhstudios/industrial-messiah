@@ -101,10 +101,10 @@ func walk(to: Vector2, near := 1.2, limit := 90.0) -> bool:
 	key(KEY_W, false); key(KEY_SHIFT, false); await wait(0.2); return p.p2().distance_to(to) <= near + 0.6
 func look(to: Vector3) -> void:
 	for i in 8: var d := to - w.player.cam.global_position; w.player.yaw = atan2(-d.x, -d.z); w.player.pitch = asin(clampf(d.normalized().y, -1, 1)); await get_tree().process_frame
-## The tile nearest to one where the server lets it stand: the tree of the forbidden fruit is somewhere else in every world.
+## The tile nearest to one where it may stand: the tree of the forbidden fruit is somewhere else in every world.
 func nearest(type: String, to: Vector2i) -> Vector2i:
 	var best := to; var far := INF
-	for y in range(-8, 9): for x in range(-8, 9): var o := Vector2i(x, y); if o.length() < far and Net.sim.fac.can_place(type, to + o) == "": best = to + o; far = o.length()
+	for y in range(-8, 9): for x in range(-8, 9): var o := Vector2i(x, y); if o.length() < far and w.fac.can_place(type, to + o) == "": best = to + o; far = o.length()
 	return best
 func place(type: String, tile: Vector2i, rot := 0, to := Vector2i(9999, 0)) -> bool:
 	var n: int = Data.BUILDINGS[type].size; var c := (Vector2(tile) + Vector2(n, n) * 0.5) * 2.0; var goal := (Vector2(to) + Vector2(0.5, 0.5)) * 2.0 if to.x != 9999 else c
@@ -219,7 +219,7 @@ func learn(id: String) -> void:
 func spot(type: String, near: Vector2i, rot: int, lane := 0) -> Vector2i:
 	var n: int = Data.BUILDINGS[type].size; var keep := [Rect2i(-22, 10, 22, 8), Rect2i(-16, -3, 18, 6), Rect2i(-13, -13, 6, 6), Rect2i(-19, 5, 5, 5), Rect2i(2, -13, 10, 7), Rect2i(-7, -7, 3, 3)]
 	for i in 1500:
-		var q := near + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); if Net.sim.fac.can_place(type, q, rot) != "" or keep.any(func(r): return r.intersects(Rect2i(q - Vector2i.ONE, Vector2i(n + 2, n + 2)))): continue
+		var q := near + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); if w.fac.can_place(type, q, rot) != "" or keep.any(func(r): return r.intersects(Rect2i(q - Vector2i.ONE, Vector2i(n + 2, n + 2)))): continue
 		if lane == 0 or Net.sim._lane((Vector2(q) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[rot]), lane): return q
 	note("no spot for " + type); return near
 func _do_study(_g: Array) -> void: await put("study", spot("study", Vector2i(-6, -10), 1), 1)

@@ -66,7 +66,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `hello(d)`, `state(d)` | What its part said in `welcome`, once, and in each slow state. `{}` when the part says nothing |
 | `on(m, d)` | For a message `World._on` does not know. The first that answers true keeps it |
 | `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key |
-| `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other |
+| `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other. True: `released("use")` follows, so something can take holding it. Count the seconds in `step` and stop when the target is gone, see `features/fruit.gd` |
 | `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens |
 | `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
@@ -142,6 +142,10 @@ A part that makes something faster, dearer or impossible for everybody does not 
 What differs from place to place or from recipe to recipe is not a mod. The feature changes that in its own part.
 
 **Ground nobody may build on**: append `[middle, metres]` to `Factory.keep_out`, on the host in the part and on clients in the feature. It is a square, tested against the middle of each tile, and the factory does not save it. Deliveries and giants keep off it, too.
+
+**A tree of a feature**: `w.garden.root(where, thickness, side)` makes its trunk solid and keeps grass and trees off a square of `side` tiles, `unroot` takes that back. The feature draws it, and adds `[model, transform]` to `w.statics` for the rays.
+
+**Beside the gauges**: add to `hud.vitals`, the row on the sill, and set `hud.keep_vitals` while it is to be seen, for new players have no gauges yet.
 
 ## What a client is told about machines
 

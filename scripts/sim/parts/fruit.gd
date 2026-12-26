@@ -72,10 +72,10 @@ func _root(q: Vector2) -> void: at = q; _bare = [q, Data.FRUIT.room]; s.fac.keep
 func _free(q: Vector2) -> bool:
 	var lo := INF; var hi := -INF
 	for o: Vector2 in [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)]: var h := s.terrain.height(q.x + o.x, q.y + o.y); lo = minf(lo, h); hi = maxf(hi, h); if not s.terrain.is_rock(q.x + o.x, q.y + o.y): return false
-	if hi - lo >= 1.2: return false
+	if hi - lo >= 1.2 or s.players.values().any(func(p): return p.p2().distance_to(q) < 3.0): return false   # nobody is grown over
 	for e: Sim.Ent in s.ents.values():   # nor through what is parked there or about to come down
 		var hull: Vector2 = Data.GIANTS[e.sub].half if Data.GIANTS.has(e.sub) else Data.FRUIT.hulls.get(e.kind, Vector2.ZERO); if hull == Vector2.ZERO: continue
-		var to := (e.to if e.state in ["out", "land"] or e.sub != "" and e.lift > 0.0 else e.pos) - q; var f := Vector2(-sin(e.yaw), -cos(e.yaw)); if Vector2(absf(to.cross(f)) - hull.x, absf(to.dot(f)) - hull.y).max(Vector2.ZERO).length() < Data.FRUIT.room: return false
+		var to := (e.to if e.state in ["out", "land"] or e.kind == "airlifter" and e.state == "home" or e.sub != "" and e.lift > 0.0 else e.pos) - q; var f := Vector2(-sin(e.yaw), -cos(e.yaw)); if Vector2(absf(to.cross(f)) - hull.x, absf(to.dot(f)) - hull.y).max(Vector2.ZERO).length() < Data.FRUIT.room: return false
 	for o in s.terrain.ores: if o.pos.distance_to(q) < 8.0: return false
 	for o: Vector2 in s.terrain.landmarks.values(): if o.distance_to(q) < 8.0: return false
 	var t := Vector2i((q / Data.TILE).floor()); var bare := Rect2i(t - Vector2i(3, 3), Vector2i(7, 7))

@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -116,6 +116,13 @@ def vesper():
     """One low bell at dusk, D2 and its fifth, struck softly and far off."""
     d = 4.; t = T(d); one = lambda f, a, dec: sum(np.sin(TAU*f*k*t*(1 + s) + i)*b*np.exp(-t*dec*q) for i, (k, b, q) in enumerate(((1, 1, 1), (2.0, .55, 1.5), (2.4, .22, 2.2), (3.0, .22, 2.6), (4.1, .12, 4), (5.4, .06, 7))) for s in (0, .0016))*a
     x = one(73.4, 1., .75) + one(110., .6, .9); save('vesper', verb(x*np.clip(t/.012, 0, 1)*np.clip((d - t)/1.2, 0, 1), 2.4, .3, 2200)[:len(t)], .4)
+def fruit():
+    """The forbidden fruit. Ripe: four low bells up to a major third that ends too sweetly, with leaves moving. Bite: skin and flesh give in two cracks, then a low D that sinks half a tone."""
+    global R; keep, R = R, np.random.default_rng(71); N_ = lambda d, f, g: brass(d, f, 1.9)*g; d = 2.4
+    x = mix(d, *[(i*.24, N_(d - i*.24, f, g)) for i, (f, g) in enumerate(((146.8, .8), (220., .7), (293.7, .62), (370., .72)))], (0, breathe(1.5, 1800, 7000, .55)*.10), (.7, breathe(1.5, 2400, 9000, .4)*.07)); save('ripe', verb(x*np.clip((d - T(d))/.5, 0, 1), 1.8, .34)[:int(d*SR)], .6); d = 1.8
+    crack = lambda n, seed: (lambda y: filt(y, 1500, 7000)*np.exp(-T(n)*48) + filt(y, 300, 1100)*np.exp(-T(n)*30)*.5)(np.random.default_rng(seed).standard_normal(int(n*SR))*(np.random.default_rng(seed + 9).random(int(n*SR)) < .22 + .78*np.exp(-T(n)*90)))
+    t = T(1.45); f = 73.4*2**(-np.clip((t - .25)/.8, 0, 1)/12); p = TAU*np.cumsum(f)/SR; low = (np.sin(p) + .80*np.sin(p*2.003 + 1)*np.exp(-t*1.6) + .45*np.sin(p*3.01)*np.exp(-t*2.6))*np.exp(-t*2.0)*np.minimum(t/.02, 1)
+    x = mix(d, (0, crack(.12, 1)*1.0), (.075, crack(.16, 2)*.8), (.13, filt(noise(.20), 500, 2200)*env(.20, .03)*.12), (.30, low*.30)); save('bite', verb(x*np.clip((d - T(d))/.4, 0, 1), 1.6, .22, 3000)[:int(d*SR)], .7); R = keep
 def taiko(d=1.8, f=62): t = T(d); return sat(np.sin(TAU*np.cumsum(f + 70*np.exp(-t*26))/SR)*np.exp(-t*3.4)*1.8) + filt(R.standard_normal(len(t)), 120, 1300)*np.exp(-t*24)*.6
 
 def wings():
@@ -175,4 +182,4 @@ def duduk(f0, f1, d):  # reed with breath and slow vibrato, sliding in
     t = T(d); f = f1 + (f0 - f1)*np.exp(-t*14); f = f*(1 + .011*np.sin(TAU*5.1*t)*np.clip((t - .35)/.5, 0, 1)); p = np.cumsum(f)/SR; x = sum(np.sin(TAU*p*k + .3*k)*a for k, a in enumerate((1, .15, .62, .1, .34, .06, .16, .03, .07), 1)); g = np.clip(t/.12, 0, 1)*np.clip((d - t)/.28, 0, 1)*(.85 + .15*np.sin(TAU*5.1*t)); return (filt(x, 200, 2600) + filt(R.standard_normal(len(t)), 900, 3600)*.05)*g
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit)[a]()

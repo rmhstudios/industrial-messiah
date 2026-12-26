@@ -386,10 +386,10 @@ func test_fruit_bite() -> void:
 	s.request(1, "rule", ["fruit_free", false]); got.clear(); s.request(2, "bite", [3]); ok(got == [["toast", ["Only the host may eat", "bad"], 2]] and f.hang.size() == 3 and f.state().only == 1, "the host keeps it to himself"); s.trust = true; p.pos = s.terrain.at(f.at + Vector2(12, 0)); s.request(1, "bite", [3]); ok(f.hang.is_empty(), "and may, also from where a bad line saw him"); s.request(1, "rule", ["fruit_free", true]); ok(f.state().only == 0, "anyone again")
 	# gift and curse: what they do, and for how long
 	s = eater(); f = s.parts.fruit; var rest := Mods_.new(); s.add_part("rest", rest); got.clear(); s.emit = func(m, d, _to = 0): if m == "toast": got.append(d[0])
-	f.hang = ["fruitfulness", "toil", 3]; s.request(2, "bite", [3]); ok(s.mod("machines") == 1.06 and s.mod("build_cost") == 1.5 and f.state().curses == {toil = 1200}, "both at once"); var b: Sim.P = s.players[2]; s.kill_player(b); s.leave(2); for i in 600: s._second()
+	f.hang = ["fruitfulness", "toil", 3]; s.request(2, "bite", [3]); ok(s.mod("machines") == 1.0 + Data.FRUIT.gifts.fruitfulness.gain and s.mod("build_cost") == 1.5 and f.state().curses == {toil = 1200}, "both at once"); var b: Sim.P = s.players[2]; s.kill_player(b); s.leave(2); for i in 600: s._second()
 	ok(f.curses.toil == 600.0 and s.mod("build_cost") == 1.5, "falling and leaving do not help"); rest.m = {wane = 0.0}; s.mods_changed(); for i in 300: s._second()
-	ok(f.curses.toil == 600.0 and s.mod("build_cost") == 1.0 and s.mod("machines") == 1.06, "a resting curse neither passes nor acts"); rest.m = {}; s.mods_changed(); for i in 599: s._second()
-	ok(s.mod("build_cost") == 1.5 and not "The curse is lifted" in got, "until the last second"); s._second(); ok(s.mod("build_cost") == 1.0 and s.mod("machines") == 1.06 and got.count("The curse is lifted") == 1 and f.curses.is_empty(), "then it is lifted and the gift stays")
+	ok(f.curses.toil == 600.0 and s.mod("build_cost") == 1.0 and s.mod("machines") == 1.0 + Data.FRUIT.gifts.fruitfulness.gain, "a resting curse neither passes nor acts"); rest.m = {}; s.mods_changed(); for i in 599: s._second()
+	ok(s.mod("build_cost") == 1.5 and not "The curse is lifted" in got, "until the last second"); s._second(); ok(s.mod("build_cost") == 1.0 and s.mod("machines") == 1.0 + Data.FRUIT.gifts.fruitfulness.gain and got.count("The curse is lifted") == 1 and f.curses.is_empty(), "then it is lifted and the gift stays")
 	f.hang = ["increase", "toil", 4]; s.request(1, "bite", [4]); for i in 100: s._second()
 	f.hang = ["increase", "toil", 5]; s.request(1, "bite", [5]); ok(f.curses == {toil = 1200.0} and is_equal_approx(s.mod("stores"), 1.4), "the same curse begins anew"); f.hang = ["dominion", "shame", 6]; s.request(1, "bite", [6]); ok(f.curses.size() == 2, "two may run")
 func test_fruit_save() -> void:
@@ -432,6 +432,12 @@ func test_fruit_ground() -> void:
 	for v in [["harvester", "", Vector2(5, 0)], ["thopter", "", Vector2(0, 5)], ["wreck", "", Vector2(-4, 0)], ["airlifter", "", Vector2(0, 22)], ["harvester", "behemoth", Vector2(0, 40)], ["harvester", "leviathan", Vector2(14, 0)]]:
 		var w := Sim.new(5); w.fac.add("shack", Vector2i(-2, -2), 0); var e := w.spawn(v[0], spot + v[2], v[1]); w.join(1, "A"); clear.call(w, "%s %s" % [v[0], v[1]]); var to: Vector2 = (w.parts.fruit.at - e.pos).abs(); var half: Vector2 = Data.GIANTS[v[1]].half if v[1] else (Data.AIRLIFTER.half if v[0] == "airlifter" else Vector2(3.5, 6.5)); ok((to - half).max(Vector2.ZERO).length() > 5.0, "not through a parked %s %s: %s" % [v[0], v[1], to])
 		var l := Sim.new(5); l.fac.add("shack", Vector2i(-2, -2), 0); var g := l.spawn(v[0], Vector2(400, 0), v[1]); g.to = spot; g.state = "land"; l.join(1, "A"); ok(v[0] in ["harvester", "wreck"] and v[1] == "" or l.parts.fruit.at.distance_to(spot) > 5.0, "nor where a %s %s comes down" % [v[0], v[1]])
+	# the airlifter on its way home is in state "home", and `to` is the place it comes down at
+	var l := Sim.new(5); l.fac.add("shack", Vector2i(-2, -2), 0); var g := l.spawn("airlifter", Vector2(400, 0)); g.to = spot; g.y = 60.0; g.state = "home"; l.join(1, "A"); ok(l.parts.fruit.at.distance_to(spot) > 5.0, "nor where the cherub flies home to")
+	var o := Sim.new(5); o.join(2, "B"); var away := o.spawn("airlifter", spot); away.to = Vector2(400, 0); away.y = 60.0; away.state = "home"; o.parts.fruit.plant(); ok(o.parts.fruit.at == spot, "but it may grow under it once it is away")
+	# nobody is grown over
+	var m := Sim.new(5); m.join(1, "A"); var f2: Fruit = m.parts.fruit; m.players[1].pos = m.terrain.at(spot + Vector2(0.6, 0.3)); f2.plant(); ok(f2.at.is_finite() and f2.at.distance_to(m.players[1].p2()) > 3.0, "not where somebody stands: %.1f m" % f2.at.distance_to(m.players[1].p2()))
+	m.players[1].pos = m.terrain.at(Vector2(200, 0)); f2.plant(); ok(f2.at == spot, "and there again once they are gone")
 ## A cottage may stand close to the tree, and people come into the world beside the cottage.
 func test_fruit_arrival() -> void:
 	var near := 0

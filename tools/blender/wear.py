@@ -238,6 +238,57 @@ def robe_shepherd(P):
     n = Vector((.62,0,.78)); P.plate('leather', lambda c: 1.0 < c.z < 1.50 and abs(c.x) < .20, [((-.016,0,1.262), n), ((-.048,0,1.262), -n), ((.15,0,0),(1,0,0)), ((-.150,0,0),(-1,0,0))], .036, .006, .002, 16, 1, only='chest')
     P.box('leather', (.222,-.030,.945), (.066,.165,.150), (0,0,-8), 'body', .016, (.86,.92)); P.box('leather', (.229,-.030,.985), (.070,.172,.080), (0,0,-8), 'body', .012, (.88,.95)); P.box('gild', (.266,-.030,.950), (.006,.020,.018), (0,0,-8), 'body', .002); scarf(P, 'wool')
 
+def follow(P, layers):
+    """Joints for what lies on other pieces: the same as the nearest point under it, so that nothing comes through when they bend."""
+    K = []
+    for k in layers:
+        bm = P.l[k][1]; W = skin(bm)
+        for v in bm.verts: w = W[v.index]; w[FORE + ARM] = 0; K.append((v.co.copy(), w/w.sum() if w.sum() > .1 else np.eye(16)[1 if v.co.z > 1.1 else 0]))
+    kd = KDTree(len(K)); [kd.insert(c, i) for i, (c, _) in enumerate(K)]; kd.balance()
+    def f(c): w = sum(K[i][1]/(d+.004) for _, i, d in kd.find_n(c, 3)); a, b = np.argsort(-w)[:2]; return J[int(a)], J[int(b)], float(w[b]/(w[a]+w[b]))
+    return f
+FIG = [(0,-.02),(.09,-.05),(.22,-.07),(.34,.02),(.44,.15),(.47,.29),(.38,.36),(.25,.33),(.27,.44),(.40,.57),(.46,.72),(.39,.82),(.27,.77),(.16,.62),(.15,.74),(.16,.90),(.09,1.01),(0,1.05)]   # half a fig leaf: five fingers, how far out and how far along
+def fig(P, m, T, p, o, down, l, w, off, joint, curl_=.05, turn=0.):
+    """A leaf laid on what is under it, with its veins. T: that, o: the way it looks, off: how far its stem stands off, its tips more."""
+    bm = bmesh.new(); down = (down - o*down.dot(o)).normalized(); x = down.cross(o).normalized(); down, x = down*cos(turn) + x*sin(turn), x*cos(turn) - down*sin(turn); E = [(a, b) for a, b in FIG] + [(-a, b) for a, b in FIG[-2:0:-1]]
+    def pt(a, b, lift):
+        q = p + x*a*w + down*b*l; h = T.ray_cast(q + o*.25, -o, .5); return (h[0] if h[0] else q) + o*(off + lift + curl_*l*smooth(.35, 1.1, math.hypot(a*1.5, b)))
+    mid = bm.verts.new(pt(0, .36, 0)); R = []
+    for k in (.5, 1.): R.append([bm.verts.new(pt(a*k, .36 + (b-.36)*k, 0)) for a, b in E])
+    n = len(E); [bm.faces.new((mid, R[0][i], R[0][(i+1) % n])) for i in range(n)]
+    for a, b in zip(R, R[1:]): [bm.faces.new((a[i], b[i], b[(i+1) % n], a[(i+1) % n])) for i in range(n)]
+    bm.normal_update(); sum(f.normal.dot(o) for f in bm.faces) < 0 and bmesh.ops.reverse_faces(bm, faces=bm.faces[:]); bm.normal_update(); P.thicken(bm, .0024); P.add(m, bm, joint, .1); v = bmesh.new()
+    for a, b in ((0,.96),(.36,.72),(-.36,.72),(.38,.26),(-.38,.26)):   # a vein into every finger
+        d = Vector((a, b-.04)).normalized(); c = Vector((-d.y, d.x)); L = []
+        for u in (0, .5, 1.): q = Vector((a*u, .04 + (b-.04)*u)); h = .017*(1-u*.75); L.append([v.verts.new(pt(q.x + c.x*h*s, q.y + c.y*h*s, .0014)) for s in (-1, 1)])
+        [v.faces.new((e[0], e[1], f[1], f[0])) for e, f in zip(L, L[1:])]
+    v.normal_update(); [f.normal_flip() for f in v.faces if f.normal.dot(o) < 0]; v.normal_update(); P.add('laurel2', v, joint, .1)
+def robe_leaves(P):
+    """Fig leaves sewn together, from the chest to the knee, all the way round: Genesis 3:7. Not among Look.ROBES, a curse puts it on, see Figures.dress."""
+    g = random.Random(37); P.soft += ('laurel', 'laurel2', 'stem')
+    bm = P.keep(P.body('tights'), lambda c: 1.0 < c.z < 1.46 and abs(c.x) < .19); P.relax(bm, 26); P.fine(bm, 1); P.cut(bm, [((0,0,1.372),(0,0,1)), ((0,0,1.085),(0,0,-1))]); P.puff(bm, .016); P.clear(bm, .012); P.thicken(bm, .006); P.side[len(P.l)] = 'chest'; P.add('stem', bm, wear=.1)
+    tier(P, 'stem', 1.115, .560, .002, n=72, Z=22); J_ = follow(P, (0, 1)); P.l[0][2] = P.l[1][2] = J_; T = over(P); O = lambda a: Vector((sin(a), cos(a), 0)); D = Vector((0,0,-1))
+    def vine(z, n=96):   # drawn round all of it, and sewn with
+        T = over(P); q = []
+        for i in range(n): a = i/n*tau; o = O(a); c = Vector((0, .004, z + .007*sin(a*3+z*40) + .003*sin(a*11))); h = T.ray_cast(c + o*.6, -o, .6); q.append((h[0] or c + o*.17) + o*.004)
+        for _ in range(2): q = [(q[i-1] + q[i]*2 + q[(i+1) % n])/4 for i in range(n)]
+        for w in (0, pi): P.tube('twig', [q[i % n] + O(i/n*tau)*.0036*cos(i*.55+w) + Vector((0,0,.0050*sin(i*.55+w))) for i in range(n+2)], .0042, 6, J_)
+    # from the hem up, each row over the stems of the one below
+    for r, (z, n, l, off) in enumerate(((.755,12,.205,.010), (.880,12,.205,.013), (1.000,11,.200,.016), (1.110,11,.185,.019), (1.250,9,.185,.006), (1.374,10,.185,.010))):
+        for i in range(n):
+            a = (i + .5*(r % 2) + .14*(g.random()-.5))/n*tau; o = O(a); c = Vector((0, .004, z + .014*(g.random()-.5))); h = T.ray_cast(c + o*.6, -o, .6); p = h[0] or c + o*.16
+            fig(P, 'stem' if (i + r*2) % 3 == 0 else 'laurel', T, p, (o + Vector((0,0,.12))).normalized(), D, l*(.94+.12*g.random()), l*(1.10+.12*g.random()), off + .0040*(i % 2), J_, .10, .30*(g.random()-.5))
+    vine(1.098); vine(1.352)
+    # one trail of them over the left shoulder, before and behind
+    S = P.body('tights'); B = BVHTree.FromBMesh(S); path = []
+    for i in range(25): a = rad(16 + 148*i/24); o = Vector((0, cos(a), sin(a))); c = Vector((-.112 + .010*sin(i*.9), -.012, 1.385)); h = B.ray_cast(c + o*.4, -o, .5); path.append(((h[0] or c + o*.1), o))
+    P.tube('twig', [p + o*.008 for p, o in path], .0045, 7, 'torso', .0040)
+    for i in range(1, 24, 2):
+        p, o = path[i]; d = (path[min(i+1, 24)][0] - path[i-1][0]).normalized(); d = -d if i < 12 else d; s = 1 if i % 4 == 1 else -1; fig(P, 'stem' if i % 3 == 0 else 'laurel', B, p, o, (d*.8 + Vector((s*.75, 0, 0))), .082, .092, .007 + .003*(i % 4 == 1), 'torso', .12)
+    # what they leave bare. The neck of the head is shaded for a collar, so this lies over it
+    bm = P.keep(P.body(), lambda c: (c.z > 1.27 if abs(c.x) < .165 else c.z >= 1.10) and c.z < 1.60 and (c.z < 1.512 or abs(c.x) > .13)); P.puff(bm, lambda p: .0052*smooth(.170, .130, abs(p.x))*smooth(1.35, 1.40, p.z)); P.add('skin', bm, wear=0)
+    bm = P.keep(P.body(), lambda c: c.z < .70); P.cut(bm, [((0,0,.499),(0,0,-1))]); P.add('skin', bm, wear=0)
+
 # ---------------------------------------------------------------- crowns
 BULK = .026   # hair under a crown is about this thick. The shader draws it closer on a bald head
 def ring_at(f, n=72): return [(a, f(a)) for a in (i/n*360-180 for i in range(n+1))]

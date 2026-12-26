@@ -79,7 +79,7 @@ def smooth(a, b, x): t = min(max((x-a)/(b-a), 0), 1); return t*t*(3-2*t)
 
 SOFT = ('cloth', 'wool')   # shade is baked with the arms down. Loose cloth keeps half its light, hands nearly as much, or they stay black when an arm lifts
 class Person:
-    def __init__(s, name): bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.l = []; s.side = {}; s.trim = {}; s.seen = {}
+    def __init__(s, name): bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.l = []; s.side = {}; s.trim = {}; s.seen = {}; s.soft = SOFT
     def add(s, m, bm, joint=None, wear=1., smooth_=True, solid=False):
         """joint: name for a rigid part, None follows the skin under it."""
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces) if solid else None
@@ -196,7 +196,7 @@ class Person:
                 if n_ in s.trim:   # along the hem, in repeats of its pattern, and 1 + metres above it
                     q = [s.trim[n_](l.vert.co) for l in f.loops]; top = max(t[0] for t in q); [setattr(l[uv2], 'uv', ((t[0] + (top - t[0] > .5))*t[2], 1-(1+t[1]))) for l, t in zip(f.loops, q)]
                 elif uv2: [setattr(l[uv2], 'uv', (0, 1)) for l in f.loops]
-                for l in f.loops: i = info[l.vert.index - off]; c = i[1]; l[uv].uv = (i[0][0], 1-i[0][1]); k = .5 if m in SOFT else .4 if m == 'skin' and l.vert.co.z < 1.2 else 0; l[col] = (k+(1-k)*c[0], *c[1:])
+                for l in f.loops: i = info[l.vert.index - off]; c = i[1]; l[uv].uv = (i[0][0], 1-i[0][1]); k = .5 if m in s.soft else .4 if m == 'skin' and l.vert.co.z < 1.2 else 0; l[col] = (k+(1-k)*c[0], *c[1:])
         if hasattr(s, 'sheet'):
             m, th = s.sheet; mi = len(names); names.append(m); X, Y = 40, 44
             for side in (0, 1):

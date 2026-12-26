@@ -178,7 +178,7 @@ func fall() -> void:
 
 ## Everything below happens here first. The host is told, and only speaks up if it disagrees.
 func _use() -> void:
-	var f: Feature = w.feature(target.get("by", "")); if f and f.use(target): return
+	var f: Feature = w.feature(target.get("by", "")); if f and f.use(target): _kept["use"] = f; return
 	if vehicle and w.ents.view.get(vehicle, {}).get("sub", "") in Data.GIANTS and w.ents.high(w.ents.view[vehicle]) > 1.0: return
 	if vehicle and w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter":
 		var e: Dictionary = w.ents.view[vehicle]; var g: Dictionary = w.ents.beneath(e)
@@ -497,10 +497,16 @@ func _blocked() -> String:
 	var first: Factory.B = w.fac.at(path[0][0]); var again := first != null and first.kind == "belt" and first.type == build
 	if again and first.rot != path[0][1] and w.fac.at(path[0][0] + Factory.DIRS[first.rot]): return "Branch off with a splitter"
 	for i in range(1, path.size()):
-		var b: Factory.B = w.fac.at(path[i][0]); if b == null: continue
+		var b: Factory.B = w.fac.at(path[i][0])
+		if b == null: var no: String = w.fac.can_place(build, path[i][0]); if no != "": return no
+		if b == null: continue
 		if not Factory.beltlike(b): return "Something is in the way"
 		if b.kind == "belt" and b.rot != path[i][1]: return "Another stream is in the way"
 	return "" if again and (path.size() > 1 or first.rot != path[0][1]) else w.fac.can_place(build, path[0][0])
+## Why one of these pieces cannot stand. The middle of a roof has nothing to rest on until the pieces before it lie.
+func _unfit() -> String:
+	for i in path.size(): var no: String = w.fac.can_place(build, path[i][0], path[i][1]); if no != "" and (i == 0 or Data.BUILDINGS[build].layer != 1 or w.fac.piece(path[i][0], 0) == null): return no
+	return ""
 ## The same for foundations and roofs, which fill a field, for walls, which make a line, and for a whole room.
 func _ghost_room() -> void:
 	var d: Dictionary = Data.BUILDINGS[build]; var cost: Dictionary = w.build_cost(build); var n := 1
@@ -521,7 +527,7 @@ func _ghost_room() -> void:
 		else:
 			for y in mini(absi(t.y - drag.y), 8) + 1: for x in mini(absi(t.x - drag.x), 8) + 1: path.append([drag + Vector2i(x * signi(t.x - drag.x), y * signi(t.y - drag.y)), 0])
 		var free := path.filter(func(q): return not w.fac.shell.has(Factory.key(build, q[0], q[1]))); if free: path = free
-		why = w.fac.can_place(build, path[0][0], path[0][1]); n = path.size()
+		why = _unfit(); n = path.size()
 		while _ghosts.size() < path.size():
 			var g := Mats.node(build); w.add_child(g); _ghosts.append(g); for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in _ghosts.size(): _ghosts[i].visible = i < path.size(); if i < path.size(): _ghosts[i].transform = w.builds.piece_at(build, path[i][0], path[i][1]).translated(Vector3.UP * 0.02)

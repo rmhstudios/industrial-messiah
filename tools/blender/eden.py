@@ -126,6 +126,60 @@ def lifetree(M):
     M.lathe('barkwhite', (0,0,-3), [(6.5,0),(4.6,6),(3.0,16),(2.4,30),(1.2,36)], 24, lobes=7, depth=.12, wild=.5)
     leaves(M, 'leafgold', crown(rng, T, 30000, 1.5, .55, 2.0, .9))
     for _ in range(170): p, d, l = T[int(rng.random()*len(T))]; M.ball('fruit', p+Vector((rng.gauss(0,1.2), rng.gauss(0,1.2), -1.4-rng.random())), .62, seg=10)
+def spline(P, n=5):
+    """A smooth way through some points."""
+    P = [Vector(p) for p in P]; K = []
+    for a, b, c, d in zip([P[0]]+P[:-2], P[:-1], P[1:], P[2:]+[P[-1]]):
+        for i in range(n): t = i/n; K.append(.5*((2*b)+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t))
+    return K+[P[-1]]
+def furrowed(M, m, K, R, seed, seg=30, deep=.16):
+    """An old stem: folds that run along it, close up and open again. R(t) is how thick it is there."""
+    bm = bmesh.new(); L = []; x = side((K[1]-K[0]).normalized()); n = len(K)
+    for i, p in enumerate(K):
+        d = (K[min(i+1,n-1)]-K[max(i-1,0)]).normalized(); x = (x-d*x.dot(d)).normalized(); y = d.cross(x); r = R(i/(n-1)); ring = []
+        for k in range(seg):
+            a = k/seg*tau; w = a+.35*noise.noise(Vector((cos(a), sin(a)*1.0, i*.13+seed))); f = abs(sin(w*4.5+i*.06+seed))**.55   # sharp furrows between round ridges
+            ring.append(bm.verts.new(p+(x*cos(a)+y*sin(a))*r*(1-deep+deep*f+.16*noise.noise(Vector((cos(a)*1.6+seed, sin(a)*1.6, i*.22))))))
+        L.append(ring)
+    for a, b in zip(L, L[1:]):
+        for k in range(seg): bm.faces.new((a[k], a[(k+1)%seg], b[(k+1)%seg], b[k]))
+    bm.faces.new(L[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, m, bm)
+@model
+def knowledge(M):
+    # the tree of the knowledge of good and evil, 9 m: three stems grown into one, leaning away from whoever comes. Its low bough ends bare at
+    # (2.4, 2.1, 2.6) of the game, see Fruit.BOUGH: that is where the fruit hangs
+    M.fine = 99; rng = random.Random(44); T = []; E = Vector((2.4,-2.6,2.1)); o = Vector((-.68,.73,0)); C = spline([(0,0,-.7),(0,0,.4),o*.10+Vector((0,0,1.3)),o*.42+Vector((0,0,2.3)),o*.72+Vector((0,0,3.1)),o*.80+Vector((0,0,3.9))])
+    for k in range(3):
+        a0 = k*tau/3+.5; n = len(C); P = [c+Vector((cos(a0+i/n*2.1), sin(a0+i/n*2.1), 0))*(.21+.30*max(0, 1-i/n*3.2)**2+.26*max(0, i/n-.62)) for i, c in enumerate(C)]
+        furrowed(M, 'bark', P, lambda t: .33-.09*t+.16*max(0, 1-t*3.4)**2, k*3.7+1); d = (P[-1]-P[-4]).normalized(); out = Vector((cos(a0+2.3), sin(a0+2.3), 0))
+        for j, (b, l, r) in enumerate(((-.55,2.05,.17),(.65,1.9,.15))): grow(M, 'bark', rng, P[-1]-d*.10, d*.55+Quaternion((0,0,1), b) @ out*.95, l, r, 3, T, .42, .07, (2,3), .64, 9, 6, .28)
+    furrowed(M, 'bark', C[:-2], lambda t: .30, 9, 12, .1)   # what fills the middle
+    for k in range(10):   # roots that come up again
+        a = k*tau/10+rng.random()*.35; l = 1.7+1.0*rng.random(); w = rng.random()*tau; limb(M, 'bark', spline([(cos(a+.22*sin(r*2.3+w))*r, sin(a+.22*sin(r*2.3+w))*r, z+.07*sin(r*4+w)*(r > .7)) for r, z in ((.28,.75),(.50,.34),(.80,.10),(.35+l*.42,.05),(.35+l*.60,.03),(.35+l*.80,-.05),(.35+l,-.45))], 3), .22, .05, 8, .30, k*2.)
+    B = spline([o*.20+Vector((0,0,1.75)), (.45,-.48,2.12), (1.05,-1.10,2.62), (1.62,-1.84,2.86), (2.12,-2.36,2.62), E]); limb(M, 'bark', B, .17, .026, 10, .32, 5.); W = []
+    for i, d in ((9,(.6,.5,.5)),(13,(-.4,-.8,.6)),(16,(.8,-.1,.5))): grow(M, 'bark', rng, B[i], Vector(d), .75, .045, 1, W, .45, .10, (2,2), .6, 6, 5, .2)
+    T = [q for q in T if q[0].z > 3.4]
+    flat = lambda L: [(Vector((p.x, p.y, 5.0+(p.z-5.0)*.80)), d, s, w, a) for p, d, s, w, a in L]   # broad rather than high
+    leaves(M, 'leafcrown', flat(crown(rng, T, 6400, .50, .60, .50))+crown(rng, W, 170, .34, .6, .20)); leaves(M, 'blossom', flat(crown(rng, T, 620, .26, .80, .62)))
+@model
+def forbidden(M):
+    # something between a fig and a pomegranate, split on one side. The top of its stem is the origin, 0.42 m to the lowest tooth of its crown
+    M.fine = 99; O = Vector((0,0,-.235)); Z = Vector((0,0,1)); S = [(-.155,.005),(-.150,.050),(-.128,.098),(-.090,.137),(-.045,.158),(0,.164),(.045,.154),(.085,.128),(.118,.092),(.142,.058),(.160,.036),(.178,.026),(.190,.020)]; bm = bmesh.new(); rot = bmesh.new(); R = []; n = 40
+    gap = lambda z, a: max(0, 1-(a/(.36*max(.05, 1-((z+.012)/.112)**2)))**2) if abs(z+.012) < .110 else 0   # -y, how far it stands open there
+    def at(z, r, a, sink=1.): g = gap(z, a); return O+Vector((sin(a)*r*(1+.030*cos(6*a)*(1-abs(z)/.2)), -cos(a)*r*(1+.030*cos(6*a)*(1-abs(z)/.2)), z))*1.0-Vector((sin(a), -cos(a), 0))*.055*min(1, g*1.8)*sink
+    F = []; 
+    for (z0, r0), (z1, r1) in zip(S, S[1:]): F += [(z0+(z1-z0)*t/3, r0+(r1-r0)*t/3) for t in range(3)]
+    F.append(S[-1]); A = [(-pi+k*tau/n) for k in range(n)]; A = sorted(a*(.45+.55*abs(a)/pi) for a in A)   # closer together at the split
+    for z, r in F: R.append([bm.verts.new(at(z, r, a)) for a in A])
+    for i, (a, b) in enumerate(zip(R, R[1:])): [bm.faces.new((a[k], a[(k+1)%n], b[(k+1)%n], b[k])) for k in range(n)]
+    bm.faces.new(R[0][::-1]); bm.faces.new(R[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'fruit', bm); rng = random.Random(8)
+    for i in range(9):   # seeds, in rows as in a pomegranate
+        z = -.098+i*.0215; w = .30*max(.0, 1-((z+.012)/.112)**2)
+        for k in range(1+int(w/.085)): a = (k-(int(w/.085))/2)*.095+rng.gauss(0,.008); r = next(r0+(r1-r0)*(z-z0)/(z1-z0) for (z0, r0), (z1, r1) in zip(S, S[1:]) if z0 <= z <= z1); M.ball('glow', O+Vector((sin(a)*(r-.034), -cos(a)*(r-.034), z)), .0165, (.9,1,1.25), 9)
+    for k in range(6): a = k*tau/6+.2; e = Vector((cos(a), sin(a), 0)); x = Vector((-sin(a), cos(a), 0)); foil_ = [O+Z*-.150+e*.030+x*s*.020 for s in (-1,1)]; petal(M, 'fruit', foil_[0].lerp(foil_[1], .5), (e*.42-Z).normalized(), e, .040, .034, .1, -.5, .2, 4, 2, .006)
+    limb(M, 'bark', spline([(0,0,-.052),(.006,0,-.030),(-.004,.004,-.012),(0,0,.02)], 3), .017, .013, 8, .3, 2.)
+    for s, y in ((1,.25),(-1,-.15)): d = Vector((s*.80, y, .10)).normalized(); petal(M, 'laurel', Vector((0,0,-.022)), d, Vector((-s*.25,0,1)).normalized(), .155, .085, .22, .55, .12, 7, 4, .004)
+    M.part('gleam', O); gleam(M, O, .30, 20)   # of its own: from afar it grows
 @model
 def tuft(M):
     M.fine = 99; rng = random.Random(5); bm = bmesh.new()

@@ -24,7 +24,7 @@ func _ready() -> void:
 
 func my_id() -> int: return multiplayer.get_unique_id() if multiplayer.multiplayer_peer else 1
 
-## o: {crew, planet, seed} or {save = name}; open = accept other players.
+## o: {crew, planet, seed, rules} or {save = name}; open = accept other players.
 func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 	stop(); var note := ""
 	title = o.has("title")
@@ -33,7 +33,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 		var r := Saves.open(o.save, o.get("copy", "")); if r.has("error"): saver.release(); return r.error
 		sim = r.sim; save_name = o.save; note = r.note
 	elif o.has("state"): sim = Sim.from_save(o.state)
-	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); save_name = o.get("name", "Expedition") if Settings.temp or title else saver.fresh(o.get("name", "Expedition"))
+	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); sim.rules.merge(o.get("rules", {}), true); save_name = o.get("name", "Expedition") if Settings.temp or title else saver.fresh(o.get("name", "Expedition"))
 	sim.emit = _emit; sim.trust = true; lock = String(o.get("lock", ""))
 	if open:
 		var e := open_up(port, upnp)

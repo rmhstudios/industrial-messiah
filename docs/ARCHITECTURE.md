@@ -57,6 +57,23 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
 | `keep()`, `take(d)` | What is saved, and back. `take` comes last when a world is opened, so the rest of it already stands |
 
+What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `Node3D`. `World.FEATURES` maps the same name to `scripts/client/features/NAME.gd`. Earlier rows are asked first. A test adds its own with `World.add_feature`, `World.feature(id)` finds one.
+
+| Method | Called |
+|---|---|
+| `_ready()` | When the world is set up. `w` and `id` are there, other features may not be. Make every node here |
+| `hello(d)`, `state(d)` | What its part said in `welcome`, once, and in each slow state. `{}` when the part says nothing |
+| `on(m, d)` | For a message `World._on` does not know. The first that answers true keeps it |
+| `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key |
+| `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other |
+| `command(a)`, `released(a)` | For a key or button neither `Player` nor `HUD` know, see `Feature.ACTIONS`. `released` follows for those that are held, `dye` and `speak`, also when a window opens |
+| `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
+| `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
+| `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
+| `page()`, `draw_page(c)`, `page_size()` | `[id, title]` puts a button into the pause menu. `hud.open(id)` opens the window whatever `page` says. `draw_page` starts with `w.hud._head(c, title)` and is also called once while loading |
+
+Behind the title screen (`World.title`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
+
 **Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it.
 
 | What | `data` | When |
@@ -74,7 +91,7 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `giant_lost` | sub | Behemoth or Leviathan |
 | `parry` | | |
 
-**World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`.
+**World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* on joining and on every change, everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask. `Data.RULES` names the rules that have a switch, in *World rules* in the pause menu and for a new expedition.
 
 ## What a client is told about machines
 
@@ -109,6 +126,6 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 
 **A recipe or item**: a row in `Data.RECIPES` or `Data.ITEMS`. The interface, network and saves follow.
 
-**A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, see "Parts and features". Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
+**A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". A key: `Feature.ACTIONS`, `Pad.MAP`, `Pad.KEYS`, and `_unhandled_input` in `player.gd`, or `hud.gd` if it opens a window. A rule for the host: `Data.RULES`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
 
 **An achievement**: a row in `Data.ACHIEVEMENTS` and a call to `Sim.ach(id, peer)` or, for local ones, `Settings.unlock(id)`.

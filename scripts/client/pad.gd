@@ -12,9 +12,9 @@ const SEAT := {x = "use", lb = "build", up = "closer", down = "farther", right =
 static var MAP := {
 	foot = FOOT, place = _with(FOOT, {a = "hit", b = "done", x = "turn", y = "turn_back", lt = "done"}), remove = _with(FOOT, {a = "hit", b = "remove", y = "", lt = "done"}),
 	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), ride = SEAT,
-	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "picture", lb = "plant", lt = "lifter"}}
+	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "picture", lb = "plant", lt = "lifter", x = "dye", rt = "speak", l3 = "tablets"}}
 ## The same actions on the keyboard, as short as a hint needs them.
-const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", climb = "SPACE", descend = "CTRL", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE", shield = "G"}
+const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", climb = "SPACE", descend = "CTRL", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE", shield = "G", dye = "K", speak = "Y", tablets = "O", jawbone = "4"}
 const WORDS := {xbox = {a = "A", b = "B", x = "X", y = "Y", lb = "LB", rb = "RB", lt = "LT", rt = "RT", back = "View", start = "Menu", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}, sony = {a = "Cross", b = "Circle", x = "Square", y = "Triangle", lb = "L1", rb = "R1", lt = "L2", rt = "R2", back = "Create", start = "Options", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}}
 const SIDES := {up = Vector2.UP, down = Vector2.DOWN, left = Vector2.LEFT, right = Vector2.RIGHT}
 
@@ -69,7 +69,8 @@ static func zone(v: Vector2, dz: float) -> Vector2: var l := v.length(); return 
 func move() -> Vector2: return zone(Vector2(_ax[0], _ax[1]), Settings.v.pad_zone) if on else Vector2.ZERO
 ## For vehicles: pushing almost straight ahead means straight ahead.
 func steer() -> Vector2: var m := move(); return Vector2(signf(m.x) * maxf(0.0, absf(m.x) - 0.15) / 0.85, signf(m.y) * maxf(0.0, absf(m.y) - 0.15) / 0.85)
-func trigger(b: String) -> float: return clampf((_ax[JOY_AXIS_TRIGGER_LEFT if b == "lt" else JOY_AXIS_TRIGGER_RIGHT] - 0.08) / 0.9, 0.0, 1.0) if on else 0.0
+## A trigger pulled for something else, with View held, moves nothing.
+func trigger(b: String) -> float: return 0.0 if _down.get(b, "") == MAP.more[b] else clampf((_ax[JOY_AXIS_TRIGGER_LEFT if b == "lt" else JOY_AXIS_TRIGGER_RIGHT] - 0.08) / 0.9, 0.0, 1.0) if on else 0.0
 ## How far to turn in this frame, in radians. Fine near the centre, and a stick held at the rim speeds up.
 func look(dt: float) -> Vector2:
 	if not on: return Vector2.ZERO
@@ -100,6 +101,7 @@ func mode() -> String: return host.pad_mode() if is_instance_valid(host) and hos
 ## The buttons for an action right now: one, or two that are pressed together. Names of buttons stand for themselves.
 func find(a: String) -> Array:
 	if a == "map": return ["back"]
+	if a == "jawbone": a = "swap"   # no button of its own
 	var m: Dictionary = MAP[mode()]; for b in m: if m[b] == a: return [b]
 	for b in MAP.more: if MAP.more[b] == a: return ["back", b]
 	for b in FOOT: if FOOT[b] == a: return [b]

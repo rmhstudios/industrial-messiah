@@ -15,14 +15,15 @@ func _ready() -> void:
 	w.player.cab.rehearse(stand); var sp := MeshInstance3D.new(); sp.mesh = w.tv.spray_mesh(); sp.scale = Vector3.ONE * 0.05; stand.add_child(sp)
 	var b := w.ents._bubble(Color.WHITE); if b.get_parent(): b.reparent(stand)
 	else: stand.add_child(b)
+	for f: Feature in w.features.values(): f.warm(stand)
 func _process(_dt: float) -> void:
 	n += 1; var c := get_viewport().get_camera_3d(); if c == null: return
 	var at := c.global_position - c.global_basis.z * 12.0; stand.position = at
 	if n == 2: for k in Fx.BURSTS: w.fx.burst(k, at)
 	if n == 2: w.fx.sparks(at); w.fx.beam(at, at + Vector3.UP, Color.BLACK); w.fx.flash(at, Color.BLACK, 0.1, 5.0, 0.2)
-	if n >= 4 and n - 4 < TABS.size() and not _skip(): w.hud.rehearse(TABS[n - 4])
+	var tabs: Array = TABS + w.features.keys(); if n >= 4 and n - 4 < tabs.size() and not _skip(): w.hud.rehearse(tabs[n - 4])
 	if n == 3: _letters()
-	if n == FRAMES or _skip():
+	if n == FRAMES + w.features.size() or _skip():
 		Loading.done(); if _skip() and is_instance_valid(Loading.now): Loading.now.queue_free()
 		stand.queue_free(); set_process(false); for l in cover.get_children(): l.queue_free()   # letters would stay behind while the cover fades
 		var t := create_tween(); t.tween_property(cover, "color:a", 0.0, 0.0); t.tween_callback(queue_free)

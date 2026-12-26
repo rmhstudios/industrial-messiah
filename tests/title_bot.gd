@@ -4,8 +4,16 @@ var bad := 0
 func check(t: String, ok: bool) -> void:
 	if not ok: bad += 1; print("FAIL ", t)
 func seconds(x: float) -> void: for i in int(x * 30.0): await get_tree().process_frame
+class Eager extends Feature:
+	var asked := 0; var steps := 0
+	func aim(_o: Vector3, _d: Vector3) -> Dictionary: asked += 1; return {use = "x", text = "Do it"}
+	func command(_a: String) -> bool: asked += 1; return true
+	func busy() -> bool: asked += 1; return true
+	func step(_dt: float) -> void: steps += 1
+	func _input(_e: InputEvent) -> void: asked += 1
 func _ready() -> void:
 	var m = get_parent(); await seconds(1.0); var before := Saves.list().size(); check("a world runs behind the menu", m.scene != null and m.menu != null and Net.title)
+	var f := Eager.new(); m.scene.add_feature("eager", f); await seconds(0.5); var e := InputEventKey.new(); e.pressed = true; e.physical_keycode = KEY_K; Input.parse_input_event(e); await seconds(0.2); m.scene.player.command("dye"); m.scene.player._press(); m.scene.hud.open("eager"); check("features are seen there but offer nothing: %d" % f.asked, f.steps > 0 and f.asked == 0 and m.scene.player.target.is_empty() and m.scene.hud.win == null); m.scene.player.lmb = false
 	var ti: TitleScene = m.scene.director; var worms := 0; var flights := 0; var most := 0; var who := []; var cranes := 0
 	for i in 100:
 		await seconds(1.0); var k: Array = Net.sim.ents.values().map(func(e): return e.kind); worms += k.count("worm"); flights += k.count("thopter"); cranes += k.count("airlifter"); 

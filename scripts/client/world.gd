@@ -7,6 +7,9 @@ var aura: Aura; var garden := Garden.new(); var tv := TerrainView.new(); var sky
 var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.stuck
 var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
+const FEATURES := {}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+var features := {}     ## id -> Feature
+var title := Net.title   ## the world behind the title screen. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
 
 func setup(d: Dictionary) -> void:
@@ -19,8 +22,14 @@ func setup(d: Dictionary) -> void:
 	var iq := QuadMesh.new(); ink.shader = load("res://shaders/ink.gdshader"); ink.set_shader_parameter("noise_t", Mats.tex("noise")); ink.render_priority = -128; iq.material = ink; ink_quad.mesh = iq; ink_quad.extra_cull_margin = 16384.0; ink_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; player.cam.add_child(ink_quad); ink_quad.position.z = -1.0
 	hud = load("res://scripts/client/hud.gd").new(); hud.w = self; add_child(hud)
 	rt = RayTracing.new(); rt.w = self; add_child(rt)
+	for k in FEATURES: add_feature(k, load(FEATURES[k]).new())
+	for f: Feature in features.values(): f.hello(d.get("parts", {}).get(f.id, {}))
+	_tell_features(); if not title: Settings.fair.connect(_fair); _fair()
 	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0, true); garden.update(player.pos, 0.0, true)
 	sky.clock = st.clock; sky.update(); if DisplayServer.get_name() != "headless" or Probe.on: var q := Warm.new(); q.w = self; add_child(q)
+func add_feature(id: String, f: Feature) -> void:
+	f.w = self; f.id = id; features[id] = f; add_child(f)
+	if title: f.set_process_input(false); f.set_process_unhandled_input(false); f.set_process_unhandled_key_input(false)
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 	for c in [[Net.message, _on], [Net.ents, ents.snapshot], [Net.people, ents.crowd], [Net.belts, builds.snapshot]]: if c[0].is_connected(c[1]): c[0].disconnect(c[1])
@@ -33,6 +42,28 @@ func _drift() -> void:
 func _opts() -> void:
 	for k: String in Mats._mat: if k.contains("/true/"): Mats._mat[k].set_shader_parameter("arms", Settings.v.arms)
 	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; _pm.set_shader_parameter("strength", Settings.v.post); _pm.set_shader_parameter("paint", 1.0 if Settings.v.brush > 0 else 0.0); _pm.set_shader_parameter("small", Settings.v.brush > 1)
+
+# ---------------------------------------------------------------- features
+func feature(id: String) -> Feature: return features.get(id)
+func _tell_features() -> void: for f: Feature in features.values(): f.state(st.get("parts", {}).get(f.id, {}))
+## What a feature offers there. `by` leads the use key back to it.
+func aim(o: Vector3, dir: Vector3) -> Dictionary:
+	if not title: for f: Feature in features.values(): var t := f.aim(o, dir); if t: t.by = f.id; return t
+	return {}
+## The feature that knows this key, or null.
+func command(a: String) -> Feature:
+	if not title: for f: Feature in features.values(): if f.command(a): return f
+	return null
+## The feature your hands belong to, or null.
+func busy() -> Feature:
+	if not title: for f: Feature in features.values(): if f.busy(): return f
+	return null
+func _fair() -> void: Net.send("fair", [Settings.v.pranked])
+## The mirror of Sim.may_prank for you and somebody else. Your own option counts from the moment you change it.
+func may_prank(on: int) -> bool:
+	var a := my_stat(); var b := stat(on); return st.rules.pranks and on != my_id and Settings.v.pranked and a.size() > 10 and b.size() > 10 and a[10] and b[10] and a[4] <= 0.0 and b[4] <= 0.0
+## Do you decide about the rules of this world? See Sim.chief.
+func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empty() and l[0][0] == my_id
 
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
@@ -106,8 +137,8 @@ func foot(p: Vector3, yaw: float, spd: float, soft := false) -> void:
 func _on(m: String, d: Variant) -> void:
 	match m:
 		"state":
-			var i := my_stat(); st = d; claims = d.claims; for k in st.players.size(): if st.players[k][0] == my_id: guess.caught_up(st.players[k][7]); if i[1] != "": i[7] = st.players[k][7]; st.players[k] = i   # "me" is newer
-			_show_rubble()
+			var i := my_stat(); st = d; claims = d.claims; for k in st.players.size(): if st.players[k][0] == my_id: guess.caught_up(st.players[k][7]); if i[1] != "": for c in range(2, 7): st.players[k][c] = i[c]   # "me" is newer
+			_show_rubble(); _tell_features()
 		"me":
 			if d.is_empty() or d[5] < guess.mine: return   # older than what you did since
 			var i := my_stat(); for k in 5: i[2 + k] = d[k]
@@ -138,6 +169,7 @@ func _on(m: String, d: Variant) -> void:
 		"obj": obj = d
 		"ach": if not Net.title and Settings.unlock(d): hud.achievement(d)
 		"fx": _fx(d[0], d[1], d[2])
+		_: for f: Feature in features.values(): if f.on(m, d): break
 	hud.on_message(m, d)
 
 ## Puts a building into the client's world, with noise and dust unless you have seen that already.
@@ -224,7 +256,8 @@ func _process(dt: float) -> void:
 	Probe.lap("sky"); if director: director.tick(dt)
 	Probe.lap("director")
 	for i in range(blows.size() - 1, -1, -1): blows[i][0] -= dt; if blows[i][0] <= 0.0: var d: Array = blows[i][1]; blows.remove_at(i); _struck(d)
-	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); pool.update(dt * slow, c); Probe.lap("figures"); tv.update(c, dt); Probe.lap("terrain"); garden.update(c, dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
+	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); pool.update(dt * slow, c); Probe.lap("figures"); for f: Feature in features.values(): f.step(dt)
+	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(c, dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
 	ambient.emitting = sky.storm > 0.02; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); _drift()
 	if not director is TitleScene: Sfx.scene(self, dt)
 	Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

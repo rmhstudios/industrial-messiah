@@ -294,6 +294,17 @@ func test_parts() -> void:
 	ok(s.slow_state().parts.probe == {n = 1}, "its state"); ok(s.welcome(1).parts.probe == {all = 2}, "its hello"); ok(s.welcome().parts.is_empty(), "nobody to greet")
 	var u := Probe_.new(); s.add_part("second", u); s.request(1, "poke", []); s.request(1, "prod", []); ok(t.asked.size() == 3 and u.asked == [["prod", []]], "the first that knows it answers"); s.request(9, "poke", []); ok(t.asked.size() == 3, "strangers are not heard")
 	s.leave(1); ok(t.gone == ["A"], "left"); ok(t.seen, "it never sees anybody who is not there")
+## Every button does something somebody answers, every key has a name to show, and the host can only be offered rules there are.
+func test_features() -> void:
+	var read := func(f: String) -> String: return FileAccess.get_file_as_string("res://scripts/client/%s.gd" % f)
+	var pad: String = read.call("pad"); var P := GDScript.new(); P.source_code = pad.substr(pad.find("const FOOT"), pad.find("const WORDS") - pad.find("const FOOT")) + pad.substr(pad.find("static func _with")).get_slice("\n", 0) + "\n" + Array(read.call("feature").split("\n")).filter(func(l): return l.begins_with("const ACTIONS"))[0]; ok(P.reload() == OK, "tables read")   # the scripts themselves need the settings, which are not up yet
+	var more: Dictionary = P.MAP.more; var src: String = read.call("player") + read.call("hud")
+	ok(more.get("x") == "dye" and more.get("rt") == "speak" and more.get("l3") == "tablets", "the new buttons"); ok(P.KEYS.get("dye") == "K" and P.KEYS.get("speak") == "Y" and P.KEYS.get("tablets") == "O" and P.KEYS.get("jawbone") == "4", "and keys")
+	for a in more.values(): ok(more.values().count(a) == 1, "one button for %s" % a)
+	for m in P.MAP: for a in P.MAP[m].values(): ok(a in ["", "walk", "throttle", "climb", "descend"] or a in P.ACTIONS or src.contains('\t"%s"' % a) or src.contains(', "%s"' % a), "somebody answers %s" % a)   # the four are read straight from sticks and triggers
+	for a in P.ACTIONS: ok(P.KEYS.has(a) and src.contains('command("%s")' % a), "a key for %s" % a)
+	var r := Sim.new(1).rules; for k in Data.RULES: ok(r.has(k) and Data.RULE_SAID.has(k), "a rule of the world: " + k)
+	var s := sim(); s.join(1, "A"); ok(s.slow_state().players[0][-1] == true, "takes part"); s.request(1, "fair", [false]); ok(s.slow_state().players[0][-1] == false, "or not, and everyone knows")
 ## Every happening is told once, with who did it.
 func test_happenings() -> void:
 	var s := sim(); var t := Probe_.new(); s.add_part("probe", t); s.raid_t = 1e9; s.credits = 1e9; var p := s.join(1, "A"); p.pos = s.terrain.at(Vector2(24, 24)); var told := func(what: String) -> Array: return t.told.filter(func(h): return h[0] == what).map(func(h): return h.slice(1))

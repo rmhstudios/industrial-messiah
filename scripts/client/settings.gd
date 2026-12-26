@@ -5,6 +5,7 @@ extends Node
 signal changed
 signal sound   ## only volumes changed
 signal labels   ## other names for controller buttons
+signal fair   ## in or out of pranks
 const PATH := "user://settings.cfg"
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
 ## key: [label, group, kind, default, options or range, preset values, help]
@@ -51,6 +52,7 @@ const DEFS := {
 	pad_zone = ["Stick dead zone", "Controls", "range", 0.15, [0.05, 0.5, 0.01], [], "Raise it if the view drifts by itself."],
 	pad_buzz = ["Vibration", "Controls", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	pad_face = ["Button labels", "Controls", "opt", 0, ["Automatic", "Xbox", "PlayStation"], [], ""],
+	pranked = ["Pranks", "Game", "bool", true, [], [], "Friends may carry you, throw you and worse. Off: nobody can, and you cannot either."],
 	discord = ["Discord status", "Game", "bool", true, [], [], ""],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	tempo = ["Slow blows", "Game", "bool", true, [], [], "Time catches its breath when a sword lands."],
@@ -101,6 +103,7 @@ func put(k: String, val) -> void:
 	if DEFS[k][1] == "Sound": sound.emit()
 	elif k == "ui": _apply_in = 0.45
 	elif k == "pad_face": labels.emit()
+	elif k == "pranked": fair.emit()
 	elif not DEFS[k][1] in ["Game", "Controls"]: _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
 func use_preset(i: int, doit := true) -> void:
 	preset = i

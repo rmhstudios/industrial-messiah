@@ -306,6 +306,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_M: command("map")
 		KEY_I: command("stores")
 		KEY_J: command("deeds")
+		KEY_O: command("tablets")
 		KEY_ENTER: command("chat")
 		KEY_ESCAPE:
 			if win: close()
@@ -320,7 +321,7 @@ func command(a: String) -> bool:
 		"chat": _chat(true)
 		"bare": root.visible = not root.visible
 		"picture": DirAccess.make_dir_recursive_absolute("user://shots"); get_viewport().get_texture().get_image().save_png("user://shots/%d.png" % Time.get_unix_time_from_system()); toast("Picture saved")
-		_: return false
+		_: return w.command(a) != null
 	return true
 
 # ---------------------------------------------------------------- controller, see pad.gd
@@ -336,7 +337,7 @@ func pad_do(a: String, press: bool, b := "") -> void:
 func pad_root() -> Control: return last if is_instance_valid(last) else win
 func pad_back() -> void:
 	if is_instance_valid(last): _stay()
-	elif tab == "settings": open("pause")
+	elif tab in ["settings", "rules"]: open("pause")
 	else: close()
 func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.find(tab) + d, ORDER.size())])
 ## Alone, the world waits until the controller is back or someone takes the mouse.
@@ -363,12 +364,13 @@ func toggle(t: String) -> void:
 	if win and tab == t: close()
 	else: open(t)
 func open(t: String) -> void:
+	if w.title: return
 	if t == "market" and not w.fac.trading(): toast("Raise a trade mast first", "bad"); return
 	var k := pick(); if t == "build" and Data.BUILDINGS.has(k): cat = Data.CATS.find(Data.BUILDINGS[k].cat)
 	elif t == "market" and not at_step("ore"): market_tab = 0
 	elif t == "market" and w.obj[0] == Data.step("harvester"): market_tab = 1
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
-	map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and t not in ["settings", "invite"]: _freeze(false)
+	map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and t not in ["settings", "rules", "invite"]: _freeze(false)
 	Pad.mouse(true); _rebuild(true); Sfx.play("open")
 func open_machine(b: Factory.B) -> void: machine = b; open("machine")
 func close() -> void:
@@ -412,9 +414,11 @@ func _rebuild(anim := false) -> void:
 		"airfield": sz = Vector2(940, 630); _airfield(c)
 		"workshop": sz = Vector2(940, 610); _workshop(c)
 		"machine": sz = Vector2(652, 504); _machine(c)
-		"pause": sz = Vector2(432, 524); _pause(c)
+		"pause": sz = Vector2(432, _pause(c))
 		"invite": sz = Vector2(632, 344); _invite(c)
 		"settings": e.win.set_meta("back", "done"); sz = Vector2(996, 684); settings_page(c, self, func(): open("pause"))
+		"rules": e.win.set_meta("back", "back"); sz = Vector2(432, 116 + 49 * Data.RULES.size()); _rules(c)
+		_: var f := w.feature(tab); if f: sz = f.page_size(); f.draw_page(c)
 	e.scroller = scroller; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz, root); var k := minf(1.0, minf((root.size.x - 16.0) / sz.x, (root.size.y - 16.0) / sz.y)); e.win.scale = Vector2.ONE * k; e.win.pivot_offset = sz * Vector2(0.5, 1.0 if tab == "build" else 0.5); e.off = [e.win.offset_left, e.win.offset_top, e.win.offset_right, e.win.offset_bottom]
 	var same: bool = not anim and not cur.is_empty() and cur.slot == slot; if same and is_instance_valid(cur.scroller): e.y = cur.scroller.scroll_vertical
 	_fill(e, FILL_US); if same and e.jobs: e.win.visible = false; nxt = e   # the old one stays up until this one is complete
@@ -560,8 +564,17 @@ func _go(quit: bool) -> void:
 	var e := Net.save_now(); if e != "" and not _sure: _sure = true; toast("Could not save: %s. Choose it again to leave without saving." % e, "bad"); return
 	Net.stop(false); if quit: get_tree().quit()
 	else: Net.failed.emit("")
-func _pause(c: Control) -> void:
-	_head(c, "Paused" if not Net.online else "Menu"); for q in [["Return", close, true], ["Invite friends", func(): open("invite"), false], ["Settings", func(): open("settings"), false], ["Deeds", func(): open("deeds"), false], ["Save now", func(): Net.save(true), false], ["Leave planet", _go.bind(false), false], ["Quit to desktop", _go.bind(true), false]]: var b := UI.button(q[0], q[1], q[2], 16); b.custom_minimum_size = Vector2(350, 44); b.visible = q[0] != "Save now" or Net.sim != null; c.add_child(b)
+## Returns how tall it is: what the host alone may do and the windows of features make it longer.
+func _pause(c: Control) -> float:
+	_head(c, "Paused" if not Net.online else "Menu"); var l := [["Return", close], ["Invite friends", open.bind("invite")], ["Settings", open.bind("settings")]]; if w.chief(): l.append(["World rules", open.bind("rules")])
+	l.append(["Deeds", open.bind("deeds")]); for f: Feature in w.features.values(): var g := f.page(); if g: l.append([g[1], open.bind(g[0])])
+	if Net.sim: l.append(["Save now", Net.save.bind(true)])
+	for q in l + [["Leave planet", _go.bind(false)], ["Quit to desktop", _go.bind(true)]]: var b := UI.button(q[0], q[1], q[0] == "Return", 16); b.custom_minimum_size = Vector2(350, 44); c.add_child(b)
+	return 132.0 + 56.0 * (l.size() + 2)
+func _rules(c: Control) -> void:
+	_head(c, "World rules")
+	for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 37; r.add_child(UI.label(Data.RULES[k], 16)); r.add_child(UI.gap()); r.add_child(UI.toggle(w.st.rules[k], _rule.bind(k))); c.add_child(r)
+func _rule(on: bool, k: String) -> void: Net.send("rule", [k, on]); w.st.rules[k] = on   # in this order: on the host both are the same dictionary
 
 func _invite(c: Control) -> void:
 	_head(c, "Invite friends")
@@ -623,7 +636,7 @@ func finale(d: Dictionary) -> void:
 	var v := UI.v(18); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.set_anchors_preset(Control.PRESET_FULL_RECT); bg.add_child(v)
 	var made := 0; for k in d.made: made += d.made[k]
 	for l in [UI.label("It is finished", int(minf(92.0, root.size.x * 0.06)), UI.BONE, "title", 300, 30), UI.label("To dress it, and to keep it. The garden keeps giving.", 20, UI.DIM, "body", 300), UI.label("%s in the garden     ◎ %s earned     %s goods made     %d raiders buried" % [UI.clock(d.time), UI.short(d.earned), UI.short(made), d.kills], 16)]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
-	var r := UI.h(14); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r); r.add_child(UI.button("Keep going", _stay, true, 17)); if Net.sim: r.add_child(UI.button("Start a second garden", func(): var n: int = w.planet + 1; var cr := w.crew; var nm := Net.save_name + " II"; Settings.profile.planets += 1; Settings.unlock("ng_plus"); Net.host({crew = cr, planet = n, name = nm}, Net.online), false, 17))
+	var r := UI.h(14); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r); r.add_child(UI.button("Keep going", _stay, true, 17)); if Net.sim: r.add_child(UI.button("Start a second garden", func(): var n: int = w.planet + 1; var cr := w.crew; var nm := Net.save_name + " II"; var ru: Dictionary = w.st.rules; Settings.profile.planets += 1; Settings.unlock("ng_plus"); Net.host({crew = cr, planet = n, name = nm, rules = ru}, Net.online), false, 17))
 
 # ---------------------------------------------------------------- stations: reading is free everywhere, doing needs the place. See Sim._at
 var way := ""   ## the station you asked the way to. The mark in the world leads there until you arrive

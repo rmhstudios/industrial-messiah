@@ -27,7 +27,7 @@
 
 ## No hitches
 
-**Rule: nothing is made, loaded or compiled for the first time during play.** `Warm` shows every model, effect, window and letter once behind the loading cover. A new model or effect in the usual folders is covered by itself, a new big window goes into `Warm.TABS`. Windows and Linux builds carry compiled shaders (`shader_baker` in `export_presets.cfg`; needs a graphics driver while exporting, so not `--headless`). Mac builds from CI do not: only Godot on Apple silicon can compile for Metal, and such machines are rarely free. Their first start takes longer instead.
+**Rule: nothing is made, loaded or compiled for the first time during play.** `Warm` shows every model, effect, window and letter once behind the loading cover. A new model or effect in the usual folders is covered by itself, a new big window goes into `Warm.TABS`. The window of a `Feature` is shown by itself, everything else it needs in `Feature.warm`. Windows and Linux builds carry compiled shaders (`shader_baker` in `export_presets.cfg`; needs a graphics driver while exporting, so not `--headless`). Mac builds from CI do not: only Godot on Apple silicon can compile for Metal, and such machines are rarely free. Their first start takes longer instead.
 
 `tests/frames.sh` finds what is left: it flies over a base of 2300 buildings, builds, demolishes, opens windows and saves, then prints each part's average, 99 %, 99.9 % and worst time and the slowest frames with their causes. Add `Probe.lap("name")` after new work.
 

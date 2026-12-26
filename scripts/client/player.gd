@@ -25,6 +25,8 @@ func held(a: String) -> bool:
 		"sneak": return key(KEY_CTRL) or control and Pad.held("sneak")
 		"kneel": return key(KEY_C) or control and Pad.held("sneak") and Pad.held("run")
 		"use": return key(KEY_E) or control and Pad.held("use")
+		"dye": return key(KEY_K) or control and Pad.held("dye")
+		"speak": return key(KEY_Y) or control and Pad.held("speak")
 	return false
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
 func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
@@ -46,7 +48,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if e.pressed: _press()
 			else: _release()
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
-			rmb = e.pressed; if e.pressed and (build != "" or removing): set_build("")
+			_guard(e.pressed); if rmb and (build != "" or removing): set_build("")
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: dist = maxf(2.2, dist * 0.9)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: dist = minf(60.0, dist * 1.1)
 	elif e is InputEventKey and e.pressed and not e.echo:
@@ -58,12 +60,15 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_1: weapon = 1
 			KEY_2: weapon = 2
 			KEY_3: weapon = 0
+			KEY_4: command("jawbone")
 			KEY_X: command("remove")
 			KEY_E: command("use")
 			KEY_F: command("auto")
 			KEY_G: command("shield")
 			KEY_H: command("plant")
 			KEY_L: command("lifter")
+			KEY_K: command("dye")
+			KEY_Y: command("speak")
 			KEY_TAB: command("overview")
 			KEY_SPACE: command("jump")
 			KEY_ALT: command("roll")
@@ -83,6 +88,22 @@ func command(a: String) -> void:
 		"overview": overview = not overview
 		"jump": if hands() and grounded: vel.y = 6.8; grounded = false; Sfx.play("cloth", pos)
 		"roll": if hands() and grounded and dodge_t <= 0.0: dodge_dir = wish().normalized() if wish().length() > 0.1 else -fwd(); dodge_t = 0.42; act = 0; w.fx.burst("land", pos); Sfx.play("cloth", pos)
+		_: var f: Feature = w.command(a); if f: _kept[a] = f
+
+# ---------------------------------------------------------------- what belongs to a feature
+var _kept := {}; var _lmb: Feature; var _rmb: Feature   ## who took a key or a mouse button also hears that it was let go. _kept: action -> feature
+## Letting go is looked up every frame: a window that opens, or another program, swallows the event.
+func _features() -> void:
+	if not control: _drop()
+	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.released(a)
+func _drop() -> void:
+	var l := _lmb; var r := _rmb; _lmb = null; _rmb = null
+	if l: l.release()
+	if r: r.guard(false)
+func _guard(down: bool) -> void:
+	if _rmb: var r := _rmb; _rmb = null; r.guard(false)
+	var f: Feature = w.busy() if down else null; if f and f.guard(true): _rmb = f; return
+	rmb = down
 
 # ---------------------------------------------------------------- controller
 const CODE := {up = KEY_UP, down = KEY_DOWN, left = KEY_LEFT, right = KEY_RIGHT, a = KEY_A, b = KEY_B}
@@ -96,14 +117,15 @@ func pad_do(a: String, press: bool, b := "") -> void:
 		"hit", "dig":
 			if press: _press()
 			else: _release()
-		"guard": rmb = press
-		"done": if press: set_build("")
+		"guard": _guard(press)
+		"done":   # the same button with a plan in hand, where it guards nobody
+			_guard(press); if rmb: rmb = false; set_build("")
 		"run": if press and not held("sneak"): _run = true
 		"closer": if press and dist < 2.3: see(true)
 		"farther": if press and seeing(): see(false)
 		_: if press: command(a)
 ## The controller was put down, taken away or a window opened: nothing stays pressed.
-func pad_let_go() -> void: lmb = false; rmb = false; _run = false; drag = Vector2i(9999, 0); path = []
+func pad_let_go() -> void: _drop(); lmb = false; rmb = false; _run = false; drag = Vector2i(9999, 0); path = []
 func _pad(dt: float) -> void:
 	if not Pad.on or not control: return
 	var v := Pad.look(dt); yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
@@ -120,6 +142,7 @@ func set_build(t: String) -> void:
 	build = t; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
 	_ghosts = []; _kit_rot = -1; w.hud.on_build(t)
 func _press() -> void:
+	var f: Feature = w.busy(); if f and f.press(): _lmb = f; return
 	if vehicle: dig = not dig; return
 	if build != "": _edge = rot; drag = tile_at(cursor) if cursor.is_finite() else Vector2i(9999, 0); return
 	if removing:
@@ -127,6 +150,7 @@ func _press() -> void:
 		return
 	lmb = true; lmb_t = 0.0
 func _release() -> void:
+	if _lmb: var f := _lmb; _lmb = null; f.release(); return
 	if build != "":
 		if drag.x != 9999 and cursor.is_finite():
 			if path.size() > 1: w.guess.act("line", [build, path])
@@ -153,6 +177,7 @@ func fall() -> void:
 
 ## Everything below happens here first. The host is told, and only speaks up if it disagrees.
 func _use() -> void:
+	var f: Feature = w.feature(target.get("by", "")); if f and f.use(target): return
 	if vehicle and w.ents.view.get(vehicle, {}).get("sub", "") in Data.GIANTS and w.ents.high(w.ents.view[vehicle]) > 1.0: return
 	if vehicle and w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter":
 		var e: Dictionary = w.ents.view[vehicle]; var g: Dictionary = w.ents.beneath(e)
@@ -316,7 +341,7 @@ func enter(id: int, at: Vector2, yw: float) -> void:
 	if id == 0: w.ents.release(old)
 
 func tick(dt: float) -> void:
-	_clock += dt; dt = minf(dt, 0.05); block_t = block_t + dt if anim & 31 == Figures.BLOCK else 0.0
+	_features(); _clock += dt; dt = minf(dt, 0.05); block_t = block_t + dt if anim & 31 == Figures.BLOCK else 0.0
 	if not dead and not puppet:
 		_pad(dt)
 		if vehicle: _drive(dt)
@@ -384,6 +409,7 @@ func _aim() -> void:
 	if build != "": _ghost(); return
 	for g in _ghosts: g.visible = false
 	if vehicle or worm: return
+	if not removing: target = w.aim(o, d); if target: return
 	var best := 9.0
 	for e in w.ents.view.values():
 		if e.kind in ["harvester", "thopter", "airlifter"] and e.driver == 0 and (e.kind == "harvester" or e.state not in ["away", "home"]) and e.state not in ["out", "land"]:

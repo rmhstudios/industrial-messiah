@@ -5,9 +5,9 @@ use godot::prelude::*;
 use std::fs::{self, File, TryLockError};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::{atomic::{AtomicU64, Ordering::SeqCst}, OnceLock};
 use std::thread::{sleep, JoinHandle};
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 const OLD: u32 = 0x494D_5331; // until 0.2.0: magic, size unpacked, body
 const NEW: u32 = 0x494D_5332;
@@ -158,21 +158,29 @@ impl NativeSaves {
 impl Drop for NativeSaves { fn drop(&mut self) { if let Some(j) = self.job.take() { let _ = j.join(); } } }
 
 // ---------------------------------------------------------------- being told to end
-static ASKED: AtomicBool = AtomicBool::new(false);
+static SINCE: OnceLock<Instant> = OnceLock::new(); // set before anything can be heard
+static ASKED: AtomicU64 = AtomicU64::new(0); // when for the first time, in ms after SINCE and never 0. 0: not yet
+/// Many say it twice within a millisecond: `timeout` to its game and then to the group, a closing terminal through the shell and by itself.
+/// So what comes within a second of the first is the same wish. True for a later one: the game hangs and somebody has had enough.
+/// Runs wherever a signal hits, maybe inside a lock or an allocation: only atomics and the clock in here.
+fn told() -> bool {
+    let now = 1 + SINCE.get().map_or(0, |t| t.elapsed().as_millis() as u64);
+    ASKED.compare_exchange(0, now, SeqCst, SeqCst).is_err_and(|first| now > first + 1000)
+}
 #[cfg(unix)]
 mod end {
     use super::*;
-    extern "C" { fn signal(sig: i32, f: usize) -> usize; }
-    extern "C" fn heard(sig: i32) { ASKED.store(true, SeqCst); unsafe { signal(sig, 0); } } // a second one ends it at once
-    pub fn listen() { for s in [1, 2, 15] { unsafe { signal(s, heard as extern "C" fn(i32) as usize); } } }
+    extern "C" { fn signal(sig: i32, f: usize) -> usize; fn raise(sig: i32) -> i32; }
+    extern "C" fn heard(sig: i32) { if told() { unsafe { signal(sig, 0); raise(sig); } } } // the system ends us when this returns, and nothing is saved
+    pub fn listen() { for s in [1, 2, 15] { unsafe { if signal(s, heard as extern "C" fn(i32) as usize) == 1 && s == 1 { signal(s, 1); } } } } // 1: ignored, by `nohup`, and it stays so
 }
 #[cfg(windows)]
 mod end {
     use super::*;
     #[link(name = "kernel32")]
     extern "system" { fn SetConsoleCtrlHandler(f: Option<unsafe extern "system" fn(u32) -> i32>, add: i32) -> i32; }
-    unsafe extern "system" fn heard(why: u32) -> i32 {
-        if ASKED.swap(true, SeqCst) { return 0; }
+    unsafe extern "system" fn heard(why: u32) -> i32 { // every time on a thread of its own
+        if told() { return 0; } // Windows ends us, and nothing is saved
         if why >= 2 { sleep(Duration::from_secs(4)); } // the window closes or the computer goes down: Windows ends us when this returns
         1
     }
@@ -185,8 +193,8 @@ mod end {
 struct NativeEnd {}
 #[godot_api]
 impl NativeEnd {
-    #[func] fn listen() { static ONCE: std::sync::Once = std::sync::Once::new(); ONCE.call_once(end::listen); }
-    #[func] fn asked() -> bool { ASKED.load(SeqCst) }
+    #[func] fn listen() { if SINCE.set(Instant::now()).is_ok() { end::listen(); } }
+    #[func] fn asked() -> bool { ASKED.load(SeqCst) > 0 }
 }
 
 #[cfg(test)]

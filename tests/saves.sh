@@ -7,7 +7,7 @@ seed() { grep -o 'seed [0-9]*' "$D/log"; }; look() { "$G" --headless --path . -s
 
 up --rich x || { cat "$D/log"; echo "SAVES FAILED: no start"; exit 1; }; A=$(seed); kill -TERM $S; wait $S; say $? "ends by itself when told to"
 up; [ "$A" = "$(seed)" ] && [ -n "$A" ]; say $? "goes on with the same world when started again"; T=$(look)
-timeout 20 "$G" --headless --path . -- --server x --port $((P + 1)) --name Rough > "$D/log2" 2>&1; grep -q "already running" "$D/log2"; say $? "a second server keeps its hands off"
+timeout -k 5 20 "$G" --headless --path . -- --server x --port $((P + 1)) --name Rough > "$D/log2" 2>&1; grep -q "already running" "$D/log2"; say $? "a second server keeps its hands off"
 kill -9 $S; wait $S 2>/dev/null
 
 bad() { BAD=1; echo "       try $i: $1"; }

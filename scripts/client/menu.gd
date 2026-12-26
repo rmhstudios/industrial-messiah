@@ -49,7 +49,7 @@ func go(p: String, anim := true) -> void:
 		row = UI.v(12); row.anchor_top = 1.0; row.anchor_bottom = 1.0; row.offset_left = 92; row.offset_bottom = -64; row.grow_vertical = Control.GROW_DIRECTION_BEGIN; panel.add_child(row); var bs := row; var saves := Saves.list()
 		if saves.size() > 0: bs.add_child(_big("Continue", func(): _host({save = saves[0].name}), true))
 		for q in [["New expedition", "new"], ["Load", "load"], ["Join a crew", "join"], ["Your likeness", "likeness"], ["Settings", "settings"], ["Credits", "credits"]]: if q[1] != "load" or saves.size() > 0: bs.add_child(_big(q[0], go.bind(q[1]), saves.is_empty() and q[1] == "new"))
-		bs.add_child(_big("Quit", func(): get_tree().quit()))
+		bs.add_child(_big("Quit", func(): Net.stop(); get_tree().quit()))
 	else:
 		var g := UI.frame(); panel = g; g.add_child(c); var sz := Vector2(632, 444)
 		match p:

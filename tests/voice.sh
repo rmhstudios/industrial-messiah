@@ -2,7 +2,7 @@
 # Voices between five games on a bad line (LAG, JITTER, LOSS as in net.sh): one speaks, plainly and in the tongue of angels, near and far. Two listen, one has voices off, one floods the host with packets.
 cd "$(dirname "$0")/.."; P=${PORT:-24690}; G=${GODOT:-godot}; D=$(mktemp -d); PIDS=()
 python3 tools/lag_proxy.py $((P + 1)) $P "${LAG:-75}" "${JITTER:-30}" "${LOSS:-2}" > "$D/proxy.txt" & PRX=$!
-run() { timeout 110 $G --headless --path . --max-fps 60 -- --name "$1" --bot voice "${@:2}" > "$D/$1.log" 2>&1 & PIDS+=($!); }
+run() { timeout -k 5 110 $G --headless --path . --max-fps 60 -- --name "$1" --bot voice "${@:2}" > "$D/$1.log" 2>&1 & PIDS+=($!); }
 run Ear --set-voice 1 --host x --port $P; sleep 4
 for n in Far Flood Mouth; do run $n --set-voice 1 --join 127.0.0.1:$((P + 1)); done; run Deaf --set-voice 0 --join 127.0.0.1:$((P + 1))
 R=0; for p in "${PIDS[@]}"; do wait "$p" || R=1; done; kill $PRX; wait $PRX 2>/dev/null

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."; N=${1:-8}; P=${PORT:-24590}; G=${GODOT:-godot}; D=$(mkt
 $G --headless --path . --max-fps 60 -- --nosave --server x --port $P --crew 1 --rich x --giants x > "$D/server.log" 2>&1 & SRV=$!
 for i in $(seq 60); do grep -q "SERVER listening" "$D/server.log" && break; sleep 0.25; done
 python3 tools/lag_proxy.py $((P + 1)) $P "${LAG:-75}" "${JITTER:-30}" "${LOSS:-2}" > "$D/proxy.txt" & PRX=$!; sleep 0.5
-for i in $(seq "$N"); do timeout 110 $G --headless --path . --max-fps 30 -- --join 127.0.0.1:$((P + 1)) --name "Bot$i" --bot net --out "$D/$i.json" > "$D/$i.log" 2>&1 & PIDS+=($!); sleep 0.2; done
+for i in $(seq "$N"); do timeout -k 5 110 $G --headless --path . --max-fps 30 -- --join 127.0.0.1:$((P + 1)) --name "Bot$i" --bot net --out "$D/$i.json" > "$D/$i.log" 2>&1 & PIDS+=($!); sleep 0.2; done
 for p in "${PIDS[@]}"; do wait "$p"; done; kill $SRV $PRX; wait $SRV $PRX 2>/dev/null
 python3 - "$D" "$N" <<'PY'
 import json,sys,glob,re

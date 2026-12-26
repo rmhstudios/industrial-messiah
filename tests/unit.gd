@@ -564,10 +564,19 @@ func test_saves() -> void:
 	r = Saves.open("B"); ok(r.has("sim") and Saves.copies("B").size() == 1, "a save from 0.2.0 opens, and stays as it was beside the new one")
 	# the released game has our own number and an older layout: its last file stays, once, however often this one saves
 	d = s.to_save(); d.format = Sim.FORMAT - 1; d.credits = 7.0; raw = var_to_bytes(d); NativeSaves.new().start(ProjectSettings.globalize_path(Saves.file("E")), ProjectSettings.globalize_path(Saves.shelf("E")), raw.size(), var_to_bytes({v = Data.VERSION, time = 5.0}), raw.compress(FileAccess.COMPRESSION_ZSTD), 0)
-	var pins := func() -> Array: return Saves.copies("E").filter(func(q): return q.file.contains("-keep")).map(func(q): return bytes_to_var(NativeSaves.read(ProjectSettings.globalize_path(q.file))[2].decompress(1 << 24, FileAccess.COMPRESSION_ZSTD)).format)
+	var pins := func(m := "E") -> Array: return Saves.copies(m).filter(func(q): return q.file.contains("-keep")).map(func(q): return bytes_to_var(NativeSaves.read(ProjectSettings.globalize_path(q.file))[2].decompress(1 << 24, FileAccess.COMPRESSION_ZSTD)).format)
 	Saves.open("E"); ok(pins.call() == [Sim.FORMAT - 1], "a save in an older layout is kept, whatever number it has: %s" % [pins.call()]); Saves.open("E"); ok(pins.call().size() == 1, "looking twice keeps it once")
 	for i in 8: age.call(Saves.file("E"), 7200); w.start(s, "E"); w.finish(); ok(Saves.open("E").sim.credits == s.credits, "goes on")
 	ok(pins.call() == [Sim.FORMAT - 1], "and nothing else is: %s" % [pins.call()])
+	# also when that one is opened as a copy because the main file is damaged or gone. Everything in one hour, so that the copy is not kept as the last of its own
+	var dated := func(f_: String, at: int) -> void: OS.execute("python3", ["-c", "import os,sys;os.utime(sys.argv[1],(int(sys.argv[2]),)*2)", ProjectSettings.globalize_path(f_), str(at)])
+	var hour := (int(Time.get_unix_time_from_system()) / 3600 - 1) * 3600
+	for m in ["damaged", "missing"]:
+		var old_one: String = Saves.shelf(m) + "%d.sav" % (hour + 60); DirAccess.make_dir_recursive_absolute(Saves.shelf(m)); DirAccess.copy_absolute(Saves.copies("E").filter(func(q): return q.file.contains("-keep"))[0].file, old_one); dated.call(old_one, hour + 60)
+		if m == "damaged": DirAccess.copy_absolute(old_one, Saves.file(m)); dated.call(Saves.file(m), hour + 240); hurt.call(Saves.file(m))
+		var o := Saves.open(m); ok(o.has("sim") and o.note.contains(m) and o.format == Sim.FORMAT - 1, "%s: the copy is opened" % m)
+		for i in 12: w.start(s, m); w.finish(); dated.call(Saves.file(m), hour + 420 + i * 180)
+		ok(not FileAccess.file_exists(old_one) and pins.call(m) == [Sim.FORMAT - 1], "%s: the copy an older game can read outlives the others: %s" % [m, pins.call(m)])
 	d.format = 99; raw = var_to_bytes(d); NativeSaves.new().start(ProjectSettings.globalize_path(Saves.file("C")), ProjectSettings.globalize_path(Saves.shelf("C")), raw.size(), PackedByteArray(), raw.compress(FileAccess.COMPRESSION_ZSTD), 0); ok(Saves.open("C").get("error", "").contains("newer"), "one from the future is left alone")
 	d.format = 2; d.erase("claims"); ok(not Sim.sound(d) and not Sim.sound(null) and not Sim.sound([]), "half a world is refused")
 	ok(Saves.open("nothing").get("error", "").contains("missing"), "none at all"); var v := Saves.new(); ok(w.fresh("B") == "B 2" and v.fresh("B") == "B 3" and not v.claim("B 2"), "new names never meet an old save or another game")

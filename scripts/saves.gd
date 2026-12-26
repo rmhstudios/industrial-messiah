@@ -63,6 +63,7 @@ static func open(n: String, copy := "") -> Dictionary:
 		var r := _open(f)
 		if r.has("sim"):
 			if (f == copy or (f == main and (r.v != Data.VERSION or r.format < Sim.FORMAT))) and not NativeSaves.read(_os(main)).is_empty(): NativeSaves.pin(_os(main), _os(shelf(n)))   # what this one replaces stays, whatever comes. So does the last one that an older game can read
+			elif r.format < Sim.FORMAT: NativeSaves.pin(_os(f), _os(shelf(n)))   # also when that is a copy, because the main file is damaged or gone
 			if f != main and copy == "": r.note = "The last save was %s. This one is from %s." % ["damaged" if FileAccess.file_exists(main) else "missing", when(int(f.get_file()))]
 			return r
 		if r.newer: return {error = "That save needs a newer version of the game"}   # an older copy would quietly throw progress away

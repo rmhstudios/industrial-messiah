@@ -71,6 +71,7 @@ func start() -> void:
 	if a.shot == "eyes": _eyes(); return
 	if a.shot == "desert": _desert(); return
 	if a.shot in ["grove", "river"]: _grove(); return
+	if a.shot == "bow": _bow(); return
 	if a.shot == "people": _people(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "stream": _stream(); return
@@ -326,6 +327,22 @@ func _grove() -> void:
 		await RenderingServer.frame_post_draw
 		if k % every == 0: get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%02d.png" % i); i += 1
 	print("SHOT grove"); get_tree().quit()
+## `--shot bow`: a giant comes through the wood, a picture at every step. --what harvester|leviathan|behemoth, --frames N, --step metres.
+func _bow() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var s := Net.sim; s.clock = 0.40; w.sky.clock = 0.40; w.sky._last = -1.0; var g := w.garden; var what := String(a.get("what", "harvester")); var best := Vector3.INF; var most := 0
+	for j in range(-6, 7): for i in range(-6, 7):   # where the wood is thickest
+		var q := Vector2(i, j) * 45.0; if q.length() < 90.0 or w.terrain.height(q.x, q.y) < g.level + 1.0: continue
+		var n := 0; for v in g.nat.field(4, floori(q.x / 64.0), floori(q.y / 64.0), 64.0, 1.0, null): if v is PackedFloat32Array: n += v.size() / 12
+		if n > most: most = n; best = w.terrain.at((Vector2(floori(q.x / 64.0), floori(q.y / 64.0)) + Vector2(0.5, 0.5)) * 64.0)
+	var big: float = Garden.GIANT[what].x; var from := Vector2(best.x, best.z) + Vector2(0, big * 2.0 + 20.0); var e := s.spawn("harvester", from, "" if what == "harvester" else what); e.yaw = 0.0
+	var eye := best + Vector3(big * 1.5 + 13.0, 0, -big * 0.6 - 9.0) * float(a.get("near", 1.0)); eye.y = w.terrain.height(eye.x, eye.z) + 8.0 + big * 0.7; p.pos = w.terrain.at(Vector2(eye.x, eye.z)); w.tv.update(eye, 0.0, true); g.update(eye, 0.0, true); cam.fov = 64.0; cam.look_at_from_position(eye, best + Vector3.UP * (1.0 + big * 0.2)); print("BOW %d trees" % most)
+	for k in int(a.get("frames", 6)):
+		e.pos = from - Vector2(0, float(a.get("step", 12)) * k);
+		for m in 3: await RenderingServer.frame_post_draw
+		for v in w.ents.view.values(): if v.id == e.id: v.pos = e.pos; v.srv = e.pos
+		for m in 2: cam.look_at_from_position(eye, best + Vector3.UP * (1.0 + big * 0.2)); await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%02d.png" % k)
+	print("SHOT bow"); get_tree().quit()
 func nat_flow(g: Garden, at: Vector2) -> Vector2:
 	var q: Vector2 = g.nat.stream_at(at); return q.normalized() if q.length() > 0.05 else Vector2(0.83, 0.56)
 ## One blow against knights, picture by picture: --act light|heavy, --third for the view over the shoulder, --every N.
@@ -359,7 +376,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "arms", "cab", "ui"]: t += dt; return
+	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "arms", "cab", "ui"]: t += dt; return
 	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot == "step": return
 	t += dt; frames += 1

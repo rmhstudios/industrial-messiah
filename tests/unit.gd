@@ -639,6 +639,13 @@ func test_water() -> void:
 	go.call(4.0, at, many); var ms := (Time.get_ticks_usec() - t0) / 240000.0
 	for i in 2000: var c := n.look(at + Vector3(randf_range(-12, 12), 0, randf_range(-12, 12))); worst = maxf(worst, maxf(absf(c.x), maxf(absf(c.y), absf(c.z)) * 0.05)); if not c.is_finite(): worst = 99.0
 	ok(worst < 0.5, "wild water: %.2f" % worst); go.call(14.0, at, none); ok(n.busy() < 6, "the river does not come to rest: %d blocks" % n.busy()); print("  water with 60 limbs in it %.2f ms a frame" % ms)
+func test_trunks() -> void:
+	var land := Terrain.of(7); var g := NativeGarden.new(); g.setup(land.nat, 7, PackedFloat32Array(), PackedFloat32Array(), 0.075); g.flow_bytes()
+	g.stand(PackedVector3Array([Vector3(10, 0, 0.4), Vector3(30, 5, 0.3)])); var p := Vector2(8, 0.05)
+	for i in 140: p = g.round(p + Vector2(0.06, 0), 0.3); ok(p.distance_to(Vector2(10, 0)) > 0.699, "somebody stands in a trunk"); if p.x > 11.5: break
+	ok(p.x > 11.5, "nobody gets past a tree by walking on"); ok(g.round(Vector2(10, 0), 0.3).distance_to(Vector2(10, 0)) > 0.69, "stuck inside a trunk")
+	var wet := 0; for i in 60: var at := Vector2(i * 30 - 900, (i * 37) % 400 - 200); var s := g.shore(at, 44.0); if s.z < 9000.0: wet += 1; ok(land.height(s.x, s.y) < g.level and s.z < 70.0, "the brook is heard where no water is")
+	ok(wet > 0, "no water within hearing anywhere")
 func test_belt_view() -> void:
 	for q in [["belt1", 60], ["belt2", 20], ["belt3", 60]]:
 		var s := sim(); s.raid_t = 1e9; for k in s.storage: s.storage[k] = 500000

@@ -20,7 +20,7 @@ const KINDS: usize = 13;
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeGarden {
-    land: Option<Gd<NativeTerrain>>, seed: i64, life: Vec<f32>, shown: Vec<f32>, order: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
+    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, order: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
     #[var] pub level: f32,
     base: Base<RefCounted>,
 }
@@ -167,11 +167,17 @@ impl NativeGarden {
         } }
         for (k, v) in out.into_iter().enumerate() { if !v.is_empty() { r.push(&(k as i64).to_variant()); r.push(&PackedFloat32Array::from(v).to_variant()); } } r
     }
-    /// Trunks near a spot, as (x, z, thickness): nobody walks through a tree.
+    /// Trunks that stand around here: (x, z, thickness).
+    #[func] fn stand(&mut self, at: PackedVector3Array) { self.boles = at.to_vec(); }
+    /// Nobody walks through a tree. Where a body of this size ends up that steps to `p`: it slides round the trunk.
     #[func]
-    fn trunks(&self, p: Vector2, reach: f32) -> PackedVector3Array {
-        let mut r = vec![]; let side = 64.0; for j in ((p.y - reach) / side).floor() as i64..=((p.y + reach) / side).floor() as i64 { for i in ((p.x - reach) / side).floor() as i64..=((p.x + reach) / side).floor() as i64 {
-            let f = self.field(4, i, j, side, 1.0, None); let mid = ((i as f32 + 0.5) * side, (j as f32 + 0.5) * side); let mut k = 0; while k + 1 < f.len() { let kind: i64 = f.at(k).to(); if kind < K::OliveFar as i64 { let v: PackedFloat32Array = f.at(k + 1).to(); for m in v.as_slice().chunks(12) { let (x, z) = (m[3] + mid.0, m[11] + mid.1); if (x - p.x).abs() < reach && (z - p.y).abs() < reach { r.push(Vector3::new(x, z, 0.34 * m[5])); } } } k += 2; }
-        } } PackedVector3Array::from(r)
+    fn round(&self, p: Vector2, size: f32) -> Vector2 {
+        let mut p = p; for b in &self.boles { let d = p - Vector2::new(b.x, b.y); let r = b.z + size; let l = d.length(); if l < r { p += if l > 1e-3 { d * ((r - l) / l) } else { Vector2::new(r, 0.0) }; } } p
+    }
+    /// How far it is to water that shows, looking at most `reach` metres around, and where: (x, z, metres). Far away when there is none.
+    #[func]
+    fn shore(&self, p: Vector2, reach: f32) -> Vector3 {
+        let mut best = Vector3::new(p.x, p.y, 9999.0); if self.flow.is_empty() { return best; } let n = (reach / 4.0) as i32; let (i, j) = (((p.x + HALF) / 4.0) as i32, ((p.y + HALF) / 4.0) as i32);
+        for b in j - n..=j + n { for a in i - n..=i + n { if a < 0 || b < 0 || a >= RIVER as i32 || b >= RIVER as i32 || self.flow[b as usize * RIVER + a as usize][2] < 0.05 { continue; } let q = Vector2::new((a as f32 + 0.5) * 4.0 - HALF, (b as f32 + 0.5) * 4.0 - HALF); let d = q.distance_to(p); if d < best.z { best = Vector3::new(q.x, q.y, d); } } } best
     }
 }

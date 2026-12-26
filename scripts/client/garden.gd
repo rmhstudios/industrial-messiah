@@ -12,6 +12,8 @@ const PER_FRAME := 5
 const TREE := 52.0       ## metres to which trees show every leaf, at model detail 1
 const BLOOM := 44.0      ## the same for flowers
 const LOOSE := 1100.0    ## leaves that lie about or fall at the same time
+const BOLE := {olive = 0.42, cypress = 0.26, pomegranate = 0.30, deadtree = 0.34}   ## how thick a trunk is, metres from the middle
+const GIANT := {harvester = Vector2(4.2, 8.0), leviathan = Vector2(13.0, 24.0), behemoth = Vector2(16.6, 34.0), worm = Vector2(5.0, 9.0)}   ## half its width and length
 const CROWN := ["leafcrown", "leafdark", "blossom", "bark", "fruit"]
 const TICK := 0.7        ## seconds between two looks at what is left of the garden
 var w: World; var nat := NativeGarden.new(); var water := MeshInstance3D.new(); var life_tex: ImageTexture; var level := -99.0
@@ -68,7 +70,7 @@ func _look(c: Vector3) -> void:
 		var r: float = minf(LAYERS[l][1], Settings.v.view) if l < 6 else float(Settings.v.shadow_dist) * float(Settings.v.shadow > 0)
 		if thick <= 0.0 and l < 4 or l == 0 and thick < 0.6 or l == 6 and r <= 0.0: r = -1.0
 		q.append_array([LAYERS[l][0], r])
-	var a := nat.look(c, q, 4); for k: Vector3i in a[0]: _drop(k)
+	_boles(c); var a := nat.look(c, q, 4); for k: Vector3i in a[0]: _drop(k)
 	_want = a[1]
 func _grow(k: Vector3i) -> void:
 	var s: float = LAYERS[k.x][0]; var L := nat.field(mini(k.x, 5), k.y, k.z, s, clampf(Settings.v.scatter, 0.0, 1.0), w.tv.traffic); var old: Array = _f[k].nodes if _f.has(k) else []; var nodes := []; var mid := Vector3((k.y + 0.5) * s, 0.0, (k.z + 0.5) * s); var q: float = Settings.v.lod; var show: Array = []
@@ -79,7 +81,7 @@ func _grow(k: Vector3i) -> void:
 		m.layers = 1; add_child(m); nodes.append(m)
 		if k.x == 4: for a in range(0, v.size(), 12): show.append([n, Transform3D(Basis(Vector3(v[a], v[a + 4], v[a + 8]), Vector3(v[a + 1], v[a + 5], v[a + 9]), Vector3(v[a + 2], v[a + 6], v[a + 10])), Vector3(v[a + 3], v[a + 7], v[a + 11]) + mid)])
 	for m in old: m.queue_free()
-	_f[k] = {nodes = nodes}; _old.erase(k); nat.planted(k); if k.x == 4: changes += 1; _seen = false; trees["t%d,%d" % [k.y, k.z]] = {ver = changes, xf = show}
+	_f[k] = {nodes = nodes}; _old.erase(k); nat.planted(k); if k.x == 4: changes += 1; _seen = false; _at = Vector3.INF; trees["t%d,%d" % [k.y, k.z]] = {ver = changes, xf = show}
 func _span(l: int, n: String, q: float) -> Vector4:
 	if l == 6: return Vector4(0, 0, 9000, 9001)
 	var t := TREE * q; var b := BLOOM * minf(q, 1.5)
@@ -98,7 +100,7 @@ func update(c: Vector3, dt: float, all := false) -> void:
 	var n := 0
 	while not _want.is_empty() and (all or n < PER_FRAME): _grow(_want.pop_back()); n += 1
 	if n < PER_FRAME: for k in _old.keys(): _grow(k); n += 1; if n >= PER_FRAME: break
-	_drift(c, dt, _wade(c))
+	_drift(c, dt, _wade(c)); _bow(c, dt)
 ## Grass and flowers bend away from whoever comes through.
 func _wade(c: Vector3) -> PackedVector4Array:
 	var a := PackedVector4Array(); var me := w.player.pos; a.append(Vector4(me.x, me.y, me.z, 0.75))
@@ -109,6 +111,19 @@ func _wade(c: Vector3) -> PackedVector4Array:
 		a.append(Vector4(q.x, w.terrain.height(q.x, q.z), q.z, {harvester = 5.0, worm = 6.0}.get(e.kind, 0.75)))
 	var n := a.size(); a.resize(8); for k in ["leaf", "petal", "petalwhite", "sun", "bloom"]: var m := Mats.slot(k); m.set_shader_parameter("push", a); m.set_shader_parameter("push_n", n)
 	return a.slice(0, n)
+## Trees lie down before the giants and rise behind them.
+var _bowed := 0; var _rustle := 0.0
+func _bow(c: Vector3, dt: float) -> void:
+	var a := PackedVector4Array(); var d := PackedVector4Array(); _rustle -= dt; var now := _rustle <= 0.0
+	for e in w.ents.view.values():
+		if a.size() >= 6: break
+		var s: Vector2 = GIANT.get(e.sub, GIANT.harvester) if e.kind == "harvester" and e.get("air", 0.0) < 2.0 else (GIANT.worm if e.kind == "worm" and e.state in ["approach", "emerge", "ride"] else Vector2.ZERO)
+		if s == Vector2.ZERO or absf(e.pos.x - c.x) > 420.0 or absf(e.pos.y - c.z) > 420.0: continue
+		var f := Vector2(-sin(e.yaw), -cos(e.yaw)); a.append(Vector4(e.pos.x, e.pos.y, s.x, s.y)); d.append(Vector4(f.x, f.y, 0, 0))
+		if now and e.get("spd", 0.0) > 0.6: var q: Vector2 = e.pos + f * s.y; shake(w.terrain.at(q), s.x + 5.0, 0.22)
+	if now: _rustle = 0.7
+	var n := a.size(); if n == 0 and _bowed == 0: return
+	_bowed = n; a.resize(6); d.resize(6); for k in CROWN: var m := Mats.slot(k); m.set_shader_parameter("bow", a); m.set_shader_parameter("bow_d", d); m.set_shader_parameter("bow_n", n)
 ## Leaves on their way down. How many there are follows the setting that thins out the grass.
 func _drift(c: Vector3, dt: float, feet: PackedVector4Array) -> void:
 	var want := int(LOOSE * clampf(Settings.v.scatter, 0.0, 1.0))
@@ -127,6 +142,10 @@ func _near(c: Vector3) -> void:
 	var a := PackedFloat32Array(); for f in trees.values(): for q in f.xf:
 		var x: Transform3D = q[1]; var i := ["olive", "cypress", "pomegranate"].find(q[0]); if i >= 0 and x.origin.distance_squared_to(c) < 3600.0: a.append_array([x.origin.x, x.origin.y, x.origin.z, x.basis.x.length(), i])
 	loose.stand(a)
+## The trunks you could walk into.
+func _boles(c: Vector3) -> void:
+	var a := PackedVector3Array(); for f in trees.values(): for q in f.xf: var o: Vector3 = q[1].origin; if Vector2(o.x - c.x, o.z - c.z).length() < 14.0: a.append(Vector3(o.x, o.z, BOLE.get(q[0], 0.3) * q[1].basis.x.length()))
+	nat.stand(a)
 ## The ground trembles, or someone strikes a trunk.
 func shake(p: Vector3, reach: float, power: float) -> void: loose.shake(p, reach, power)
 static func _leaf() -> ArrayMesh:

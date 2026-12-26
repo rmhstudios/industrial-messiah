@@ -8,6 +8,7 @@ uniform int form = 0;          // 0 as it is, 1 grass, 2 crown, 3 flower: every 
 uniform float heart = 3.0;     // height of the middle of a crown
 instance uniform vec4 span = vec4(0.0, 0.0, 9000.0, 9999.0);   // metres: grows in between the first two, shrinks away between the last two. So nothing ever pops up
 uniform vec4 push[8]; uniform int push_n = 0;   // who wades through: x, y, z, reach
+uniform vec4 bow[6]; uniform vec4 bow_d[6]; uniform int bow_n = 0;   // who trees make way for: x, z, half its width, half its length. bow_d: the way it faces
 uniform vec4 shook[8]; uniform int shook_n = 0;   // trees that tremble: x, z, how far, seconds since
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable; global uniform float storm; global uniform float rays;
 varying vec3 wp; varying float pick; varying float own; varying float high; varying vec3 soft;
@@ -24,6 +25,12 @@ void vertex() {
 		}
 		for (int i = 0; i < shook_n; i++) { vec2 d = root.xz - shook[i].xy; if (dot(d, d) < 0.25) { float k = shook[i].z * exp(-shook[i].w * 1.6), a = shook[i].w * 21.0; o += vec3(sin(a), form == 2 ? 0.6 * sin(a * 1.3 + VERTEX.x * 2.0) : 0.0, cos(a * 0.83)) * k * 0.20 * up; } }
 		VERTEX += transpose(mat3(MODEL_MATRIX)) * o / max(dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz), 0.01);
+		for (int i = 0; i < bow_n; i++) {   // it bows to the side it stands on and folds up small before the giant arrives, and opens again behind it
+			vec2 d = root.xz - bow[i].xy, f = bow_d[i].xy, side = vec2(-f.y, f.x); float along = dot(d, f), across = dot(d, side);
+			float k = smoothstep(bow[i].z + 7.5, bow[i].z + 2.5, abs(across)) * smoothstep(bow[i].w + 13.0, bow[i].w + 3.0, along) * smoothstep(-bow[i].w - 16.0, -bow[i].w - 1.0, along); if (k <= 0.0) { continue; }
+			vec3 r = mat3(MODEL_MATRIX) * VERTEX * (1.0 - 0.95 * smoothstep(0.30, 1.0, k)), to = vec3(side.x, 0.0, side.y) * (across < 0.0 ? -1.0 : 1.0); float a = 1.15 * smoothstep(0.0, 0.6, k) * smoothstep(-0.2, 1.8, r.y), out_ = dot(r, to), s = sin(a), c = cos(a);
+			r += to * (out_ * c + r.y * s - out_) + vec3(0.0, r.y * c - out_ * s - r.y, 0.0); VERTEX = inverse(mat3(MODEL_MATRIX)) * r;
+		}
 	} else { VERTEX.xz += (vec2(sin(TIME * 1.3 + wp.x * 0.3 + h), cos(TIME * 1.1 + wp.z * 0.3)) * 0.5 + (g - 0.3) * 1.6) * sway * (0.4 + storm * 2.0) * min(h * h * 0.10, 0.30); }
 	if (form == 1 || form == 3) { for (int i = 0; i < push_n; i++) { vec3 d = root - push[i].xyz; float k = smoothstep(push[i].w, push[i].w * 0.35, length(d.xz)) * smoothstep(2.5, 0.8, abs(d.y)); if (k > 0.0) { vec3 o = transpose(mat3(MODEL_MATRIX)) * vec3(normalize(d.xz + 0.001), 0.0).xzy; VERTEX.xz += normalize(o.xz + 1e-4) * k * h * 0.9; VERTEX.y *= 1.0 - 0.6 * k; } } }   // it bends away from whoever walks here
 	VERTEX *= size;

@@ -380,6 +380,8 @@ func test_figures() -> void:
 	ok(absf(turned.call(0.8) - 0.8) < 0.25, "looks to the side"); ok(absf(turned.call(-0.8) + 0.8) < 0.25, "and to the other"); ok(absf(turned.call(3.1)) < 0.35, "but not behind itself")
 func test_resolution() -> void:
 	var S = load("res://scripts/client/settings.gd"); ok(S.next_step(0, 10.0, 16.6) == 0, "fast enough stays"); var i: int = S.next_step(0, 30.0, 16.6); ok(i > 2 and 30.0 * S.cost(i) < 16.6, "one jump is enough: %d" % i)
+	var late := 0; for k in 40: late = S.next_step(late, S.felt(0.0, 16.9, 16.67), 16.67)
+	ok(late == 0, "a driver that tells no time: a frame that waits for the screen is not late"); ok(S.next_step(0, S.felt(0.0, 33.4, 16.67), 16.67) > 0 and S.next_step(2, S.felt(0.0, 16.7, 16.67), 16.67) == 1, "one that misses it is")
 	ok(S.next_step(i, 30.0 * S.cost(i), 16.6) == i, "and it stays there"); ok(S.next_step(0, 400.0, 16.6) == S.STEPS.size() - 1, "lowest step at worst"); ok(S.next_step(3, 5.0, 16.6) == 2, "comes back one step at a time")
 
 ## Prints must survive tile seams and the wrap of the field, and flat desert must cost no uploads.

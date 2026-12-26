@@ -16,6 +16,6 @@ if __name__ == '__main__':
             p = os.path.join(sys.argv[3], n); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(b)
         print(len(m), 'shaders for Metal')
     else:
-        fam = lambda d: {n.rsplit('/', 1)[0] for n in d}; gone = fam(index(open(sys.argv[3], 'rb').read()))-fam(m)
+        fam = lambda d: {n.split('.')[0] for n in d}; gone = fam(index(open(sys.argv[3], 'rb').read()))-fam(m)
         print('%d shaders for Metal, %d missing' % (len(m), len(gone))); [print('  '+g) for g in sorted(gone)]
         if gone: print('::warning::%d shaders of the Mac build are compiled at the first start, until the job "Mac" has run on main' % len(gone))

@@ -101,7 +101,7 @@ func _gui_input(e: InputEvent) -> void:
 ## The right stick: about, and closer or farther.
 func turn(v: Vector2, dt: float) -> void: spin += v.x * dt * 3.0; zoom = clampf(zoom * exp(v.y * dt * 1.5), 0.5, 1.8)
 func _process(dt: float) -> void:
-	_light(dt); _still += dt;
+	_light(dt); _still += dt
 	var k := 1.0 - exp(-dt * 7.0); _spin = lerpf(_spin, spin, 1.0 - exp(-dt * 12.0)); _zoom = lerpf(_zoom, zoom, k); _at = _at.lerp(Vector2(VIEWS[tab][0], VIEWS[tab][1]), k)
 func _exit_tree() -> void:
 	if is_instance_valid(_lamp): _lamp.queue_free()

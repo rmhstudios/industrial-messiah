@@ -297,7 +297,7 @@ func _dye() -> void:
 	if a.get("only", "") == "lilies": await _lilies(snap, wait); print("SHOT dye"); get_tree().quit(); return
 	await own.call("before")
 	var stem := w.terrain.at((Vector2(LILY) + Vector2(0.55, 1.0)) * 2.0) + Vector3.UP * 2.4; for i in 12: var d := stem - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length()); await get_tree().process_frame
-	f.command("dye"); await wait.call(14); await snap.call("held"); print("DYE ", f.colour.to_html(false)); f.released("dye"); p.first_person = false; p.dist = 3.2; await wait.call(12); await snap.call("worn")
+	f.command("dye"); await wait.call(14); await snap.call("held"); _reads(f); f.released("dye"); p.first_person = false; p.dist = 3.2; await wait.call(12); await snap.call("worn")
 	var mine := World.mine(); await own.call("after"); w.hud.visible = false; p.control = false; p.camera_owned = false; p.puppet = true; p.pitch = 0.0; p.pose = 0
 	for r in Look.ROBES.size():
 		var l := mine.duplicate(); l[Look.ROBE] = r; l[Look.CLOAK] = 1; l[Look.CROWN] = 5 + r % 2; w.wear(l); p.cam.fov = 36.0; p.cam.look_at_from_position(p.pos + Vector3(1.7, 1.4, -3.4).rotated(Vector3.UP, p.body_yaw), p.pos + Vector3.UP * 0.95)
@@ -305,6 +305,10 @@ func _dye() -> void:
 		await wait.call(8); await snap.call(Look.ROBES[r][1].to_lower())
 	w.hud.visible = true; p.puppet = false; p.camera_owned = true; w.hud.open("likeness"); w.hud.cur.glass.go(4); p._glass = 1.0; await wait.call(24); await snap.call("page"); w.hud.close(); await _lilies(snap, wait)
 	print("SHOT dye"); get_tree().quit()
+## The eye of the dye must have read what stands on the screen. Here the picture may be fetched, in the game never.
+func _reads(f: Feature) -> void:
+	var im := get_viewport().get_texture().get_image(); im.convert(Image.FORMAT_RGBA8); var n := Vector2i(DyeEye.N, DyeEye.N); var c := Look.robe_of(Look.dyed(World.mine(), Look.mean(im.get_region(Rect2i((im.get_size() - n) / 2, n)).get_data()))); print("DYE %s, on the screen %s" % [f.colour.to_html(false), c.to_html(false)])
+	if maxf(maxf(absf(c.r - f.colour.r), absf(c.g - f.colour.g)), absf(c.b - f.colour.b)) > 0.05: push_error("the dye reads another colour than the screen has")
 ## The thickest bed of lilies near the spawn. The colour comes from one of them, with the key, like any other.
 func _lilies(snap: Callable, wait: Callable) -> void:
 	var p := w.player; var f := w.feature("dye"); var all := PackedVector3Array(); var side: float = Garden.LAYERS[3][0]
@@ -319,7 +323,7 @@ func _lilies(snap: Callable, wait: Callable) -> void:
 		if n > most: most = n; best = q
 	print("LILIES %d round %s" % [most, best]); w.hud.visible = false; p.puppet = false; p.camera_owned = true; p.control = true; p.first_person = true; p._in = 1.0; p.pos = w.terrain.at(Vector2(best.x, best.z + 1.3)); await wait.call(30)
 	for i in 12: var d := best + Vector3.UP * 0.62 - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length()); await get_tree().process_frame
-	w.hud.visible = true; f.command("dye"); await wait.call(14); await snap.call("lily_held"); print("DYE ", f.colour.to_html(false)); f.released("dye"); w.hud.visible = false; var l := World.mine(); l[Look.CLOAK] = 0; l[Look.ROBE] = 3; w.wear(l)
+	w.hud.visible = true; f.command("dye"); await wait.call(14); await snap.call("lily_held"); _reads(f); f.released("dye"); w.hud.visible = false; var l := World.mine(); l[Look.CLOAK] = 0; l[Look.ROBE] = 3; w.wear(l)
 	p.yaw = PI; p.body_yaw = PI; p.control = false; p.camera_owned = false; p.puppet = true; p.first_person = false; p._in = 0.0; p.pitch = 0.0; p.pos = w.terrain.at(Vector2(best.x, best.z)); p.cam.fov = 45.0
 	for q in [["lilies", 4.5], ["lilies_far", 16.0]]: var e := w.terrain.at(Vector2(best.x + q[1] * 0.3, best.z + q[1])); e.y = maxf(e.y, p.pos.y) + 1.6; p.cam.look_at_from_position(e, p.pos + Vector3.UP * 0.9); await wait.call(24); await snap.call(q[0])
 ## `--shot people`: eight at a time, each at something else, one picture every tenth of a second. Model, action, tool, speed, seconds between the starts, how long it lasts.

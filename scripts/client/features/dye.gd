@@ -22,6 +22,7 @@ func command(a: String) -> bool:
 func released(_a: String) -> void:
 	var take := held and known and _t >= LEAST and _may(); _end(); if not take: return
 	w.wear(Look.dyed(World.mine(), colour)); var at: Vector3 = w.me().get("at", w.player.pos) + Vector3.UP * 1.25; w.fx.burst("dye", at); Sfx.play("dye", at)
+func dropped(_a: String) -> void: _end()
 func _end() -> void: held = false; known = false; eye.shut()
 func step(dt: float) -> void:
 	if not held: return

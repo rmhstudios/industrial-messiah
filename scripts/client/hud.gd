@@ -241,7 +241,7 @@ func _draw_overlay() -> void:
 	_draw_goal(c); _draw_stuck()
 ## Holding the dye: a ring round the pixels it reads, see dye_eye.gd, and over it a drop of what your robe will be.
 func _draw_dye(c: Vector2, dye: Feature) -> void:
-	var r := maxf(11.0, (DyeEye.N * 0.71 + 3.0) / overlay.get_screen_transform().get_scale().x); overlay.draw_arc(c, r, 0, TAU, 40, Color(UI.INK, 0.6), 4.0, true); overlay.draw_arc(c, r, 0, TAU, 40, UI.BONE, 1.6, true)
+	var r := maxf(11.0, (DyeEye.N * 0.71 + 3.0) / overlay.get_viewport().get_final_transform().get_scale().x); overlay.draw_arc(c, r, 0, TAU, 40, Color(UI.INK, 0.6), 4.0, true); overlay.draw_arc(c, r, 0, TAU, 40, UI.BONE, 1.6, true)
 	if not dye.known: return
 	var o := c - Vector2(0, r + 13.0); var v := PackedVector2Array([o + Vector2(0, -17)]); for i in 21: v.append(o + Vector2.from_angle(lerpf(-0.55, PI + 0.55, i / 20.0)) * 9.0)
 	v.append(v[0]); overlay.draw_polyline(v, Color(UI.INK, 0.6), 5.0, true); overlay.draw_colored_polygon(v.slice(0, -1), dye.colour); overlay.draw_polyline(v, UI.BONE, 1.8, true)

@@ -20,6 +20,8 @@ func use(_target: Dictionary) -> bool: return false
 ## A key or button of a feature, by its name in `Pad.EXTRA`. Whoever says true hears `released` when it is let go or a window opens.
 func command(_a: String) -> bool: return false
 func released(_a: String) -> void: pass
+## The button was taken away: the controller is gone, or the hand went to the mouse. Nobody decided to let go.
+func dropped(a: String) -> void: released(a)
 
 ## True: the hands belong to this feature. It is asked before sword, tools and building, and what it answers true to is its own.
 func busy() -> bool: return false

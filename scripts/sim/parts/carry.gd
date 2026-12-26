@@ -16,7 +16,10 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"throw":
 			var q := _load(p); if q == null or q.seat != 0 or a.size() < 2 or not _place(a[0]) or not _place(a[1]): return true
 			var flat := Vector2(a[1].x, a[1].z).limit_length(20.0); fling(q, p, _near(p, a[0]), Vector3(flat.x, clampf(a[1].y, 0.0, 10.0), flat.y))
-		"set_down": var q := _load(p); if q and a and _place(a[0]): up.erase(q.peer); blame[q.peer] = [p.name, s.time]; s.let_go(q, _near(p, a[0]))
+		"set_down":
+			var q := _load(p); if q == null or not a or not _place(a[0]): return true
+			if q.seat == 0: up.erase(q.peer); rest[q.peer] = s.time + C.rest   # else they would be lifted again at once, and never get free
+			blame[q.peer] = [p.name, s.time]; s.let_go(q, _near(p, a[0]))
 		"lay": if p.on == 0: blame.erase(p.peer)   # whoever lies down by themselves sells themselves
 		"sell": var b: Factory.B = s.fac.all.get(a[0]) if a and a[0] is int else null; if b and b.kind == "seller": _sell(p, b)
 		_: return false
@@ -41,6 +44,12 @@ func tick(_dt: float) -> void:
 		if p.on >= 0 or p.seat != 0: up.erase(k)   # hit, fallen or opted out: the sim let go of them
 		elif s.time - up[k][0] > C.most - 0.001: _loose(p)
 	for k in gone.keys(): if s.time > gone[k] - 0.001: _fall(s.players[k])
+## For whoever missed the message: nobody offers to lift who is resting, and who was sold is not standing before the Tower.
+func state() -> Dictionary:
+	var d := {}; var l := rest.keys().filter(func(k): return rest[k] > s.time).map(func(k): return [k, rest[k] - s.time]); if l: d.rest = l
+	if gone: d.gone = gone.keys()
+	return d
+func safe(p: Sim.P) -> bool: return gone.has(p.peer)
 func left(p: Sim.P) -> void:
 	for d: Dictionary in [up, rest, blame, gone]: d.erase(p.peer)
 	for q: Sim.P in s.held_by(-p.peer): up.erase(q.peer)

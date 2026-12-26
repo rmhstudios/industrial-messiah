@@ -588,12 +588,13 @@ func _end_pranks() -> void: for p: P in players.values(): if p.on < 0 and p.seat
 
 ## Something swings at a player. Their own machine judges whether they dodged or blocked in time, by what they saw.
 func hurt_player(p: P, n: float, from: Vector2, melee := true, by := 0, reach := 0.0) -> void:
-	if p.dead > 0.0: return
+	if p.dead > 0.0 or _safe(p): return
 	if trust: emit.call("strike", [n, from, melee, by, reach], p.peer); return
 	if p.dodge > 0.0: return
 	var up := p.block and absf(angle_difference(p.yaw, atan2(-(from.x - p.pos.x), -(from.y - p.pos.z)))) < 1.3
 	take_hit(p, n, from, melee, "" if not up else ("parry" if p.block_t < 0.28 else "block"))
 func take_hit(p: P, n: float, from: Vector2, melee: bool, how: String) -> void:
+	if _safe(p): return   # their own machine may not know it yet
 	if how != "":
 		if how == "parry":
 			p.parries += 1; ach("parry", p.peer); if p.parries >= 10: ach("parry_10", p.peer)
@@ -607,6 +608,9 @@ func take_hit(p: P, n: float, from: Vector2, melee: bool, how: String) -> void:
 	p.hp -= n; p.hurt_t = 6.0; p.parries = 0; if not trust: emit.call("hurt", [n, from], p.peer)
 	holder_gone(-p.peer); if p.on < 0: let_go(p)   # a blow parts whoever carries and is carried
 	if p.hp <= 0.0: kill_player(p)
+func _safe(p: P) -> bool:
+	for q: Part in parts.values(): if q.safe(p): return true
+	return false
 func kill_player(p: P) -> void:
 	_exit(p); let_go(p); holder_gone(-p.peer); p.hp = 0.0; p.dead = 8.0; p.deaths += 1; p.pack = {}; toast(p.name + " fell", "bad"); emit.call("died", p.deaths, p.peer)
 	if p.deaths >= 10: ach("egg_ghola", p.peer)

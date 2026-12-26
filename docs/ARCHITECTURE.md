@@ -52,6 +52,7 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `tick(dt)` | 10 times a second, after everything else moved |
 | `second()` | At the end of `Sim._second` |
 | `joined(p)`, `left(p)` | After somebody came, before anything of theirs is given back |
+| `safe(p)` | Before every blow. True: they are out of everybody's reach and nothing hurts them |
 | `heard(what, who, data)` | When something worth telling happened |
 | `state()` | For `slow_state().parts`, twice a second. Empty is left out |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
@@ -64,13 +65,15 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `_ready()` | When the world is set up. `w` and `id` are there, other features may not be. Make every node here |
 | `hello(d)`, `state(d)` | What its part said in `welcome`, once, and in each slow state. `{}` when the part says nothing |
 | `on(m, d)` | For a message `World._on` does not know. The first that answers true keeps it |
-| `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key |
+| `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key. With `late` in it, a vehicle or a serpent within reach goes first |
 | `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other |
-| `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens |
-| `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
+| `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens. `command("jump")` also comes while the body is not your own: on a friend's shoulder or `Player.bound` |
+| `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not. `hint()` is the row of keys at the lower edge meanwhile, `""` keeps the usual one |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
 | `page()`, `draw_page(c)`, `page_size()` | `[id, title]` puts a button into the pause menu. `hud.open(id)` opens the window whatever `page` says. `draw_page` starts with `w.hud._head(c, title)` and is also called once while loading |
+
+**A body that is not its owner's.** A feature may take the body for a while: `Player.pace` slows the walk, `bound` forbids running, fighting, building and rolling, `manner` is the pose instead of the chosen one, `guide(dt)` moves it instead of walking, `focus` is what the camera follows meanwhile. `unbind()` ends all of it, and falling, a wheel, a seat or a new hold do that by themselves. `fling(v, from)` sends you head over heels and `came_down` says when the ground has you. What others look like is `EntView.over`, `[]` hides, and `claim` shows a lift before the host has heard of it.
 
 Behind the title screen (`World.title`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
 

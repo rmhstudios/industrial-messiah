@@ -181,3 +181,90 @@ func test_seats() -> void:
 	b.worm = 0; s.let_go(c); s.hold(b, h.id, 0); s.hold(c, -2, 0); folk.call(); draw.call(); up = v.people[3].at - v.people[2].at; ok(up.y > 1.2 and up.y < 1.8 and v.people[2].at.y > at.y + 4.0, "on a seat: %s" % up)
 	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
 	n3.free(); v.free(); p.free()
+
+## Hands, shoulder, stream and Tower through the real client. The other one is a person of the host's own making.
+func test_carry() -> void:
+	var s := Sim.new(5); Stage.rich(s, 9, false); s.trust = true; var a := s.join(1, "Asher"); var b := s.join(2, "Benjamin"); var C := Data.CARRY; Settings.temp = true
+	# a stream of 8 tiles into a crate, one into a Tower, a mast
+	var T := Vector2i(35, 35); for x in 8: s.fac.add("belt1", T + Vector2i(x, 0), 0); s.fac.add("belt1", T + Vector2i(x, 8), 0)
+	s.fac.add("crate", T + Vector2i(8, 0), 0); var tower := s.fac.add("seller", T + Vector2i(8, 7), 0); var mast := s.fac.add("mast", T + Vector2i(-12, 0), 0)
+	ok(tower != null and mast != null, "a place to try it"); var home := s.terrain.at(Vector2(T) * 2.0 + Vector2(6, 7)); a.pos = home; b.pos = home + Vector3(0, 0, -1.6); b.pos.y = s.terrain.height(b.pos.x, b.pos.z)
+	Net.sim = s; Net.ready_peers = {}; var mute := [false]; var w := World.new(); add_child(w); w.set_process(false)
+	s.emit = func(m, d, to = 0): if (to in [0, 1] or to < -1) and not mute[0]: w._on(m, d)
+	var hi := s.welcome(1); hi.you = 1; hi.pos = home; w.setup(hi); var p := w.player; var v := w.ents; var f: Feature = w.feature("carry"); var clock := [1.0, 0.0]
+	var saw := {jump = 0.0, last = Vector3.INF, own = 0.0, was = Vector3.INF, cam = 0.0, eye = Vector3.INF}
+	var go := func(sec: float) -> void:
+		for i in roundi(sec / 0.02):
+			clock[0] += 0.02; clock[1] += 0.02; b.stamp = clock[0]; if clock[1] >= 0.0999: clock[1] = 0.0; s.tick(); w._on("state", s.slow_state())
+			if p.on == 0: a.pos = p.pos; a.yaw = p.body_yaw; a.anim = p.anim
+			v.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot()))); w._process(0.02); w.hud._frame(0.02)
+			if v.people.has(2) and v.people[2].has("at"): var at: Vector3 = v.people[2].at; if saw.last.is_finite(): saw.jump = maxf(saw.jump, at.distance_to(saw.last)); saw.last = at
+			if saw.was.is_finite(): saw.own = maxf(saw.own, p.pos.distance_to(saw.was)); saw.was = p.pos
+			if saw.eye.is_finite(): saw.cam = maxf(saw.cam, p.cam.global_position.distance_to(saw.eye))
+			saw.eye = p.cam.global_position
+	var press := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
+	var look := func(at: Vector3) -> void: var d: Vector3 = at - (p.pos + Vector3.UP * 1.7); p.yaw = atan2(-d.x, -d.z); p.body_yaw = p.yaw; p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	p.control = true; p.pos = home; await get_tree().process_frame; look.call(b.pos + Vector3.UP); go.call(0.5)
+	ok(p.target.get("use", "") == "lift" and p.target.text == "Carry Benjamin" and p.target.by == "carry", "somebody to carry: %s" % [p.target]); p.yaw += 1.2; go.call(0.1); ok(p.target.get("use", "") != "lift", "only who you look at")
+	var near_: bool = p.first_person; p.first_person = false; p.dist = 6.0; p.yaw -= 1.2; p.pitch = -0.1; go.call(1.0); ok(p.target.get("use", "") == "lift", "from behind as well"); p.yaw += 1.2; go.call(0.3); ok(p.target.get("use", "") != "lift", "but not to the side"); p.first_person = near_; go.call(1.0)
+	look.call(b.pos + Vector3.UP); b.fair = false; go.call(0.2); ok(p.target.get("use", "") != "lift", "nor who has opted out"); b.fair = true; go.call(0.2)
+	# up, seen in the same frame, though the host takes its time
+	mute[0] = true; Net.sim = Sim.new(6); p.command("use"); ok(v.people[2].on == -1 and p.manner == Figures.CARRY and p.bound and p.pace == C.pace and f.busy(), "on your shoulder at once"); v.own(0.02); ok(v.people[2].at.y > p.pos.y + 1.2, "and drawn there")
+	go.call(0.3); ok(v.people[2].on == -1, "while the host thinks"); go.call(0.5); ok(v.people[2].on == 0 and not p.bound and p.pace == 1.0 and p.manner == 0 and not f.busy(), "it says nothing: all back"); mute[0] = false; Net.sim = s; a.seq = Net.sent
+	go.call(0.3); look.call(b.pos + Vector3.UP); go.call(0.1); p.command("use"); ok(b.on == -1, "asked and done"); go.call(0.2); ok(p.anim == Figures.CARRY and p.target.use == "set_down", "hands full"); ok(w.hud.prompt.visible and not w.hud.prompt_g.visible, "a prompt without a bar")
+	p.set_build("belt1"); p.command("remove"); p.command("roll"); p.command("swap"); p._guard(true); ok(p.build == "" and not p.removing and p.dodge_t == 0.0 and not p.rmb, "no building, rolling or guarding"); p._guard(false)
+	press.call(KEY_W, true); p.yaw = PI; var from := p.pos; go.call(0.2); from = p.pos; var worst := 0.0
+	for i in 50: go.call(0.02); worst = maxf(worst, v.people[2].at.distance_to(v.seat_at(-1, 0, 2).origin))
+	var ran := p.pos.distance_to(from); ok(ran > 1.5 and ran <= Player.WALK * C.pace + 0.05, "slowly: %.2f m in a second" % ran); ok(worst < 0.15, "never off the shoulder: %.3f" % worst); press.call(KEY_W, false); go.call(0.2)
+	# down again
+	p.command("use"); ok(b.on == 0 and b.pos.distance_to(p.pos) < 1.3 and v.people[2].on == 0 and not p.bound, "set down a step ahead"); b.anim = 0; go.call(0.3); look.call(b.pos + Vector3.UP); go.call(0.2); ok(p.target.get("use", "") != "lift", "and they rest"); go.call(6.0); look.call(b.pos + Vector3.UP); go.call(0.1); ok(p.target.get("use", "") == "lift", "for six seconds")
+	# thrown: their own machine is a quarter of a second behind
+	p.command("use"); go.call(0.3); saw.last = Vector3.INF; saw.jump = 0.0; p.yaw = PI; p.body_yaw = PI; go.call(0.1); p._press(); p._release(); ok(b.on == 0 and v.over.has(2) and v.over[2][3] == Figures.TUMBLE and p.act == 0 and not p.lmb, "off they go"); var at: Vector3 = b.pos; var fly: Vector3 = p.fwd() * C.throw.x + Vector3.UP * C.throw.y
+	for i in 100:
+		if i > 12: b.anim = Figures.TUMBLE; at += fly * 0.02; fly.y -= Player.G * 0.02; at.y = maxf(at.y, s.terrain.height(at.x, at.z)); if at.y <= s.terrain.height(at.x, at.z): fly = Vector3.ZERO; b.anim = 0
+		b.pos = at; go.call(0.02)
+	ok(saw.jump < 1.5, "nobody jumps: %.2f m in a frame" % saw.jump); ok(not v.over.has(2) and v.people[2].at.distance_to(b.pos) < 0.3 and v.people[2].at.distance_to(p.pos) > 4.0, "and lie where they fell")
+	# carried yourself, by the host's word
+	p.pos = home; b.pos = home + Vector3(1, 0, 0); b.anim = Figures.CARRY; go.call(1.0); p.weapon = 1; saw.cam = 0.0; s.request(2, "lift", [1]); ok(p.on == -2, "lifted"); go.call(0.3); ok(saw.cam < 0.6, "the view glides up there: %.2f m in a frame" % saw.cam); ok(p.anim == Figures.CARRIED and p.pos.y > b.pos.y + 1.2 and p.pos.distance_to(b.pos) < 1.8, "over their shoulder: %s" % (p.pos - b.pos)); ok(p.target.get("text", "") == "{jump} break free" and w.hud.prompt_g.visible, "told how to get off"); ok(not p._afoot() and not p.hands(), "no hands")
+	p.command("use"); p._press(); p._release(); ok(p.on == -2 and p.act == 0, "nothing else helps"); for i in 5: p.command("jump")
+	ok(p.on == -2 and p.target.bar < 0.1, "five kicks"); go.call(0.02); ok(p.target.bar > 0.8, "the bar says how far"); p.command("jump"); ok(p.on == 0 and a.on == 0 and p.vel.y <= 0.0, "the sixth: free on both sides at once"); go.call(0.6); ok(p.grounded and p.anim & 31 != Figures.CARRIED and not f.busy(), "on your feet")
+	go.call(6.2); p.pos = home; b.pos = home + Vector3(1, 0, 0); go.call(0.3); s.request(2, "lift", [1]); go.call(7.5); ok(p.on == -2, "held on"); go.call(0.9); ok(p.on == 0, "after eight seconds in any case"); go.call(6.2)
+	# help: whoever has fallen lies there quietly
+	p.pos = home; go.call(0.1); s.parts.carry.lift(b, a, true); go.call(0.3); ok(p.on == -2 and p.seat == Sim.HELPED and p.target.is_empty() and v.people[1].on == -2, "carried home, nothing to say"); for i in 8: p.command("jump")
+	ok(p.on == -2, "nor to kick"); s.let_go(a, home); go.call(0.3); ok(p.on == 0, "set down"); b.pos = home + Vector3(0, 0, -1.2); b.anim = 0; b.dead = 5.0; ok(s.parts.carry.lift(a, b, true), "and the other way round"); go.call(0.3); ok(v.people[2].on == -1 and p.pace == C.help and p.manner == Figures.CARRY and p.target.get("use", "") == "set_down" and not v.people[2].at.is_equal_approx(b.pos), "a fallen friend on your own shoulder"); p._press(); p._release(); ok(b.on == -1, "never thrown"); p.command("use"); ok(b.on == 0, "but set down"); b.dead = 0.0; go.call(0.3)
+	# thrown yourself, into the stream
+	b.pos = home + Vector3(1, 0, 0); go.call(0.3); s.request(2, "lift", [1]); go.call(0.3); ok(p.on == -2, "up again"); var stream := Vector2(T) * 2.0 + Vector2(3, 1); var to := s.terrain.at(stream); var start: Vector3 = p.pos; saw.was = Vector3.INF; saw.own = 0.0
+	var t_ := 0.9; s.request(2, "throw", [start, Vector3((to.x - start.x) / t_, 7.0, (to.z - start.z) / t_)]); ok(p.tumbling and p.anim == 0 or p.manner == Figures.TUMBLE, "head over heels"); go.call(0.4); ok(p.tumbling and p.pos.y > start.y and f.busy(), "through the air"); go.call(1.0)
+	ok(f.drift != null and p.manner == Figures.FLOAT and absf(p.pos.z - to.z) < 0.1, "down in the stream: %s" % [p.pos - to]); ok(saw.own < 0.6, "without a jump: %.2f" % saw.own); ok(v.middle(v.people[1]).y < p.pos.y + 0.2 and v.face(v.people[1]).distance_to(p.pos) < 1.0, "the light lies down too"); ok(p.target.get("text", "") == "{walk} stand up", "and how to get out"); var x0 := p.pos.x; go.call(1.0); ok(absf(p.pos.x - x0 - 4.0) < 0.3, "as fast as the water: %.2f" % (p.pos.x - x0))
+	p.command("jump"); ok(f.drift == null and p.manner == 0 and not p.bound, "up"); go.call(0.5)
+	# down by yourself, to the crate
+	p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; p.vel = Vector3.ZERO; go.call(0.1); press.call(KEY_C, true); go.call(0.4); ok(f.drift == null, "kneeling is not lying yet"); go.call(0.3); ok(f.drift != null, "now it is"); press.call(KEY_C, false)
+	saw.was = Vector3.INF; saw.own = 0.0; go.call(4.3); ok(f.drift == null and not s.parts.carry.gone.has(1) and p.pos.distance_to(to) > 8.0 and absf(p.pos.z - to.z) > 0.9, "a crate takes nobody: aside: %s" % [p.pos - to]); ok(saw.own < 0.6, "smoothly: %.2f" % saw.own)
+	# turned underneath, through a burrow, and struck
+	p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; go.call(0.1); f._into(true); go.call(0.4); while fposmod(p.pos.x, 2.0) > 0.12: go.call(0.02)
+	var under: Factory.B = w.fac.at(Factory.tile(p.pos)); saw.was = p.pos; saw.own = 0.0; var steep := 0.0; w.fac.set_rot(under, 1)
+	for i in 20: go.call(0.02); steep = maxf(steep, saw.own)
+	ok(steep < 0.25, "a stream turned underneath takes you round, not across: %.2f m in a frame" % steep); w.fac.set_rot(under, 0); if f.drift: f._stand(Vector3.ZERO)
+	for x in [2, 6]: var o: Factory.B = w.fac.at(T + Vector2i(x, 0)); w.gone(o.id, false, true); w.placed([900 + x, "tunnel", T + Vector2i(x, 0), 0, 50.0, "", ""], false)
+	go.call(0.3); p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; go.call(0.1); f._into(true); var deep := 0; var eye := 9.0
+	for i in 150: go.call(0.02); if f.drift and f.drift.under: deep += 1; ok(p.pos.y < s.terrain.height(p.pos.x, p.pos.z) - 2.0, "below") if deep == 5 else null; eye = minf(eye, p.cam.global_position.y - s.terrain.height(p.cam.global_position.x, p.cam.global_position.z)) if deep > 5 else eye
+	ok(deep > 34 and deep < 46 and eye > 0.2, "under the ground for %d frames, the camera never: %.2f" % [deep, eye]); ok(p.pos.y > s.terrain.height(p.pos.x, p.pos.z) - 0.1, "and up again")
+	if f.drift: f._stand(Vector3.ZERO)
+	go.call(1.0); p.pos = s.terrain.at(Vector2(T) * 2.0 + Vector2(5, 17)) + Vector3.UP * 0.4; go.call(0.1); f._into(true); go.call(0.2); ok(f.drift != null, "in the other one"); w._on("hurt", [5.0, Vector2.ZERO]); go.call(0.04); ok(f.drift == null and not p.bound, "a blow ends it"); go.call(0.5)
+	# sold
+	p.pos = s.terrain.at(Vector2(T) * 2.0 + Vector2(11, 17)) + Vector3.UP * 0.4; go.call(0.1); f._into(true); var had := s.credits; go.call(3.0); ok(s.credits == had + C.silver and s.parts.carry.gone.has(1) and v.over.get(1, [0]) == [] and p.focus.is_finite() and p.focus.y > s.terrain.height(p.focus.x, p.focus.z) + 8.0, "sold, and gone from sight"); w.aura._process(0.0); ok(w.aura.multimesh.visible_instance_count == 2, "their light with them"); ok(f.busy() and p.target.is_empty(), "hands off")
+	go.call(1.6); ok(not v.over.has(1) and not s.parts.carry.gone.has(1) and p.tumbling and p.pos.y > s.terrain.height(p.pos.x, p.pos.z) + 5.0, "out of the sky"); go.call(4.0); ok(p.grounded and not p.bound and p.hands() and p.p2().distance_to(mast.center()) < 9.0 and s.fac.at(Factory.tile(p.pos)) == null and s.players[1].hp == Data.PLAYER_HP, "beside the mast, unhurt: %s" % (p.p2() - mast.center()))
+	p.pos = s.terrain.at(Vector2(T) * 2.0 + Vector2(11, 17)) + Vector3.UP * 0.4; go.call(0.1); had = s.credits; f._into(true); go.call(3.4); ok(s.credits == had and f.drift == null and not v.over.has(1), "not twice in two minutes: spat out"); go.call(1.0); ok(p.hands(), "free")
+	# nobody stays hidden
+	for how in ["thrown", "dead", "vehicle", "left", "nothing"]:
+		w._on("sold", [2, "Asher", tower.id]); ok(v.over.get(2, [0]) == [], "gone"); go.call(0.1)
+		match how:
+			"thrown": w._on("thrown", [2, 0, home, Vector3.ZERO])
+			"dead": b.dead = 5.0
+			"vehicle": b.vehicle = 99
+			"left": s.players.erase(2)
+			"nothing": go.call(4.2)
+		go.call(0.1); ok(not v.over.has(2) and f.gone.is_empty(), "seen again: " + how); b.dead = 0.0; b.vehicle = 0; if how == "left": s.players[2] = b; go.call(0.1)
+	ok(v.people.has(2) and not v.over.has(2), "and back"); f._into(false) if f._wet(p.pos) else null; p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; go.call(0.1); f._into(true); ok(f.drift != null, "once more"); p.fall(); go.call(0.1); ok(f.drift == null and p.manner == 0 and not p.guide.is_valid(), "whoever falls floats no further"); p.dead = false
+	Net.sim = null; s.emit = func(_m, _d, _p = 0): pass
+	w.queue_free(); await get_tree().process_frame

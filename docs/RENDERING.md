@@ -47,7 +47,7 @@ Albedo cancels out, so no G-buffer is needed. The fog share of the colour is lef
 
 Passes: `raygen` traces and packs depth and normal into one guide texture that all later passes read, `temporal` reprojects and clamps history, `blur` is a 3 to 4 step wavelet filter with 12 taps in a diamond, `composite` applies. Shadow rays stop at the first hit and run no hit shader. It runs at internal resolution, before FSR, so upscaling makes it cheaper.
 
-`RayTracing` mirrors the scene. Terrain, buildings and rocks are kept in cells of 64 m. Only cells that changed are listed again. Vehicles, serpents and people are listed every frame. People are simple boxes in a layer of their own that only shadow rays look at, from 70 cm on: the drawn body is inside its boxes. Meshes share one vertex and one index buffer.
+`RayTracing` mirrors the scene. Terrain, buildings and rocks are kept in cells of 64 m. Only cells that changed are listed again. Vehicles, serpents and people are listed every frame. People are simple boxes in a layer of their own that only shadow rays look at, from 70 cm on: the drawn body is inside its boxes. Mills, small wheels, trees and flowers have such a layer too. Meshes share one vertex and one index buffer.
 
 Debug views: `--set-rt 7` normals, `8` ray distance against depth (green is right), `9` sun visibility. Set the environment variable `RT_DEBUG=1` to print the projection.
 
@@ -70,6 +70,19 @@ Free Macs at GitHub are rare, so nothing waits for one. The job *Rust core (mac)
 After a release the job *Mac* starts the build on a real one. If shaders are missing, as after a new Godot version, it compiles them and replaces the download. By hand: *Actions, Build, Run workflow*.
 
 - **"undefined symbol" in *Rust core (mac)*:** the core calls a system function it did not call before, or the Rust version in `mac_core.sh` was raised. Add it to `tools/ci/mac_symbols.txt`
+
+## When something blinks or turns black
+
+`tests/blink.sh OUT hub faces works` plays a scene frame by frame, counts broken pixels (`tests/sick.gd`) and marks every spot that goes dark and comes back in `OUT/<scene>_blinks.png`. Scenes are in `BLINK` in `director.gd`. `EXTRA="--set-post 0.0 --ink"` shows the outlines without the paint, `--set-rt 1` to `3` traces, `--set-rt 7` and `9` show directions and sunlight, `--day 1` runs through a day.
+
+What it has found so far, and the rules that follow:
+
+- **Outlines read whole pixels.** `ink.gdshader` compares depths. `snap` puts every sample in the middle of a pixel, `lean` is how the surface itself falls away. Without them a floor or wall seen at a low angle is one long edge and turns black, in patches that change 8 times a second
+- **`pow` needs a base of at least 0, `normalize` a length above 0.** `1 - abs(dot(NORMAL, VIEW))` may round to just below 0. Use `max(..., 0.0)`, and `unit` in `surf.gdshaderinc`. On Apple chips the result is not a number, and one such pixel becomes a black dab
+- **The paint and the tracer's memory refuse broken pixels** with `bad`, which reads the bits. `isnan` may be optimized away
+- **Do not turn `NORMAL` round on back faces.** With `cull_disabled` the engine has done so already. Only a direction worked out in the fragment part itself needs it
+- **The light glides.** `SkyView._light` runs every frame, the colours of the sky in steps. The clock is drawn towards the server's, and only jumps when it is off by more than half a minute
+- **What turns or sways is not traced against itself.** In the tracer it stands still, in the layer `MOV`, which rays only see from 70 cm on
 
 ## Upscaling
 

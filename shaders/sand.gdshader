@@ -114,7 +114,7 @@ void drifting(vec2 p, vec3 base, float dist, float cav, float wob, inout vec3 g,
 float spice(float rich, vec2 q, vec4 m3, float trough, float grain, inout vec3 c, inout float ro) {
 	if (rich < 0.002) { return 0.0; }
 	float streak = texture(noise_t, vec2(q.x * 0.009, q.y * 0.085)).r, fine = texture(noise_t, vec2(q.x * 0.045, q.y * 0.36) + 0.5).g; float pat = streak * 0.46 + fine * 0.24 + trough * 0.22 + m3.g * 0.08;
-	float k = smoothstep(-0.03, 0.09, pow(rich, 0.75) * 0.68 - pat), deep = smoothstep(0.00, 0.30, rich * 0.72 - pat); vec3 s = mix(vec3(0.86, 0.56, 0.16), vec3(0.95, 0.70, 0.24), deep);
+	float k = smoothstep(-0.03, 0.09, pow(max(rich, 0.0), 0.75) * 0.68 - pat), deep = smoothstep(0.00, 0.30, rich * 0.72 - pat); vec3 s = mix(vec3(0.86, 0.56, 0.16), vec3(0.95, 0.70, 0.24), deep);
 	c = mix(c, c * vec3(1.15, 1.05, 0.80), smoothstep(0.0, 0.5, rich) * 0.6); c = mix(c, s * (0.82 + 0.36 * m3.r) * grain, k * 0.92); ro = mix(ro, 0.60, k * 0.7); return k;
 }
 // Single flat grains that catch the sun, see light(). Larger cells further off, so that they never fall between pixels.

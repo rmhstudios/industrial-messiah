@@ -23,6 +23,7 @@ tests/password.sh              # who does not know the password stays out, and i
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world
 tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
 tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them
+tests/blink.sh OUT hub faces    # finds spots that blink dark or break, see docs/RENDERING.md
 tests/saves.sh                 # kills a server while it writes, fills its disk, takes files away. No world may be lost
 tests/discord.sh               # the Discord status in every situation, with real games and a stand-in for the app
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags

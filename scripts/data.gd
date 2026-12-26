@@ -36,8 +36,9 @@ const FOLD := 20.0                 ## seconds to come down once nobody can fly
 
 ## The forbidden fruit. Metres: nearest and farthest from home, half the side of the ground nobody may build on, how near you must be to eat.
 ## Seconds: how long to hold, how long a curse lasts. `most`: how often a gift can be had. Gifts add up, a curse multiplies what it names in `MODS`.
-## `never`: pairs that would only undo each other.
+## `never`: pairs that would only undo each other. `hulls`: half the width and length of what may be parked where it would grow.
 const FRUIT := {away = 16.0, far = 90.0, room = 7.0, reach = 9.0, hold = 1.5, curse = 1200.0, most = 2,
+	hulls = {harvester = Vector2(3.5, 6.5), wreck = Vector2(3.5, 6.5), thopter = Vector2(6, 6), airlifter = AIRLIFTER.half},
 	gifts = {
 		fruitfulness = {name = "Fruitfulness", say = "Machines %d %% faster", key = "machines", gain = 0.06},
 		abundance = {name = "Abundance", say = "Harvesters and spires dig %d %% faster", key = "digging", gain = 0.08},

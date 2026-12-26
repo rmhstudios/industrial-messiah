@@ -399,17 +399,54 @@ func test_fruit_save() -> void:
 	w.join(1, "A"); ok(o.at.is_finite(), "and it finds its place")
 func test_fruit_ground() -> void:
 	var clear := func(s: Sim, what: String) -> void:
-		var f: Fruit = s.parts.fruit; ok(f.at.is_finite(), what + ": a tree"); if not f.at.is_finite(): return
+		var f: Fruit = s.parts.fruit; for i in 120: f.tick(0.05)
+		ok(f.at.is_finite(), what + ": a tree"); if not f.at.is_finite(): return
 		var t := Vector2i((f.at / 2.0).floor()); var near := 0; for y in range(-3, 4): for x in range(-3, 4): var u := t + Vector2i(x, y); if s.fac.at(u) or range(4).any(func(l): return s.fac.piece(u, l) != null): near += 1
 		ok(near == 0 and s.terrain.is_rock(f.at.x, f.at.y) and s.home().distance_to(f.at) > 15.9 and s.home().distance_to(f.at) < 91.0, "%s: on free rock, %.0f m from home" % [what, s.home().distance_to(f.at)]); ok(s.terrain.ores.all(func(o): return o.pos.distance_to(f.at) >= 8.0), what + ": not on a vein"); ok(s.fac.can_place("crate", t) != "" and s.fac.can_place("crate", t + Vector2i(2, -2)) != "", what + ": nothing beside it")
 		var to := (s.home() - f.at).normalized(); var bough := Vector3(Fruit.BOUGH.x, 0, Fruit.BOUGH.y).rotated(Vector3.UP, f.turn); ok(Vector2(bough.x, bough.z).normalized().distance_to(to) < 0.001, what + ": the bough points home")
 	for i in range(1, 13): var s := Sim.new(i); s.join(1, "A"); clear.call(s, "seed %d" % i)
 	var old := old_world(); old.join(1, "Ada"); clear.call(old, "an old world"); var b := Sim.new(5); Stage.rich(b); Stage.base(b); b.join(1, "A"); clear.call(b, "a large base")
 	var full := Sim.new(5); full.old_hub(); for y in range(-47, 48): for x in range(-47, 48): var t := Vector2i(x, y); var c := (Vector2(t) + Vector2(0.5, 0.5)) * 2.0; if full.fac.at(t) == null and full.terrain.is_rock(c.x, c.y): full.fac.add("wall", t, 0)
-	full.raid_t = 1e9; full.join(1, "A"); var f: Fruit = full.parts.fruit; var us := Time.get_ticks_usec(); f.plant(); us = Time.get_ticks_usec() - us; ok(not f.at.is_finite() and full.fac.keep_out.is_empty(), "no free ground, no tree"); ok(us < 50000, "and looking for it takes %.1f ms" % (us / 1000.0)); full.happen("rank", "", [1]); full.request(1, "bite", [1]); ok(f.eaten.is_empty() and full.slow_state().parts.fruit.at == NOPLACE and Sim.from_save(bytes_to_var(var_to_bytes(full.to_save()))).parts.fruit.hang == f.hang, "and nothing breaks")
+	full.raid_t = 1e9; full.join(1, "A"); var f: Fruit = full.parts.fruit; f.plant(); ok(not f.at.is_finite() and full.fac.keep_out.is_empty(), "no free ground, no tree"); full.happen("rank", "", [1]); full.request(1, "bite", [1]); ok(f.eaten.is_empty() and full.slow_state().parts.fruit.at == NOPLACE and Sim.from_save(bytes_to_var(var_to_bytes(full.to_save()))).parts.fruit.hang == f.hang, "and nothing breaks")
+	# what a raid broke can be mended, however long that takes
+	for y in range(12, 21): for x in range(12, 21): var q := full.fac.at(Vector2i(x, y)); if q: full._kill_building(q)
+	var broken := full.ruins.size(); var wait := func() -> void: for i in 62: f.second(); for k in 20: f.tick(0.05)
+	wait.call(); ok(broken > 60 and not f.at.is_finite(), "no tree where %d broken things wait to be mended" % broken); var cost: Array = []
+	for go in 5:   # the slowest tick of a whole search, the best of five: other programs run, too
+		full.join(9, "late"); full.leave(9); f._wait = 0
+		for i in 62 * 5:
+			var us := Time.get_ticks_usec(); if i % 5 == 0: f.second()
+			f.tick(0.05); us = Time.get_ticks_usec() - us; if go == 0: cost.append(us)
+			cost[i] = mini(cost[i], us)
+	ok(cost.max() < 1000, "no tick of the search takes a millisecond: %.2f ms" % (cost.max() / 1000.0)); var man: Sim.P = full.players[1]; man.pos = full.terrain.at(Vector2(33, 33)); for k in Data.ITEMS: full.storage[k] = 99999
+	full.request(1, "mend", []); ok(full.ruins.is_empty() and full.fac.at(Vector2i(16, 16)) != null, "all of it stands again: %d left" % full.ruins.size())
 	for y in range(8, 24): for x in range(8, 24): var q := full.fac.at(Vector2i(x, y)); if q: full.fac.remove(q)
-	for i in 61: f.second()
-	ok(f.at.is_finite(), "once there is room it grows within a minute")
+	wait.call(); ok(f.at.is_finite(), "once there is room it grows within a minute"); for i in 8: full.join(i + 1, "P%d" % i); var q := full._arrival(i + 1); ok(not full.fac.kept(Vector2(q.x, q.z)), "nobody arrives in the trunk on a full plateau")
+	# an old save with ruins where the tree would stand
+	var plain := Sim.new(5); plain.join(1, "A"); var spot: Vector2 = plain.parts.fruit.at; var hurt := Sim.new(5); hurt.fac.add("shack", Vector2i(-2, -2), 0); var mid := Vector2i((spot / 2.0).floor()); for o in [Vector2i(3, 3), Vector2i(-4, -4), Vector2i(0, 3)]: hurt._kill_building(hurt.fac.add("smelter", mid + o, 0))
+	var d: Dictionary = bytes_to_var(var_to_bytes(hurt.to_save())); d.format = 2; d.erase("parts"); d.erase("rules"); var again := Sim.from_save(d); again.join(1, "A"); clear.call(again, "an old save with ruins"); ok(again.ruins.size() == 3 and again.ruins.all(func(r): return again.fac.can_place(r[0], r[1], r[2]) == ""), "which can all be mended")
+	# whatever is parked where it would stand
+	for v in [["harvester", "", Vector2(5, 0)], ["thopter", "", Vector2(0, 5)], ["wreck", "", Vector2(-4, 0)], ["airlifter", "", Vector2(0, 22)], ["harvester", "behemoth", Vector2(0, 40)], ["harvester", "leviathan", Vector2(14, 0)]]:
+		var w := Sim.new(5); w.fac.add("shack", Vector2i(-2, -2), 0); var e := w.spawn(v[0], spot + v[2], v[1]); w.join(1, "A"); clear.call(w, "%s %s" % [v[0], v[1]]); var to: Vector2 = (w.parts.fruit.at - e.pos).abs(); var half: Vector2 = Data.GIANTS[v[1]].half if v[1] else (Data.AIRLIFTER.half if v[0] == "airlifter" else Vector2(3.5, 6.5)); ok((to - half).max(Vector2.ZERO).length() > 5.0, "not through a parked %s %s: %s" % [v[0], v[1], to])
+		var l := Sim.new(5); l.fac.add("shack", Vector2i(-2, -2), 0); var g := l.spawn(v[0], Vector2(400, 0), v[1]); g.to = spot; g.state = "land"; l.join(1, "A"); ok(v[0] in ["harvester", "wreck"] and v[1] == "" or l.parts.fruit.at.distance_to(spot) > 5.0, "nor where a %s %s comes down" % [v[0], v[1]])
+## A cottage may stand close to the tree, and people come into the world beside the cottage.
+func test_fruit_arrival() -> void:
+	var near := 0
+	for i in range(1, 17):
+		var s := Sim.new(i); s.join(1, "A"); var f: Fruit = s.parts.fruit; var best := Vector2i.ZERO; var far := INF
+		for y in range(-14, 15): for x in range(-14, 15): var q := Vector2i(x, y); var d := absf(((Vector2(q) + Vector2(2, 2)) * 2.0).distance_to(f.at) - 10.0); if d < far and s.fac.can_place("shack", q) == "": far = d; best = q
+		s.fac.add("shack", best, 0); if far < 1.5: near += 1
+		for peer in range(1, 9): var q := s._arrival(peer); if s.fac.kept(Vector2(q.x, q.z)): ok(false, "seed %d, person %d arrives in the tree, %.1f m from its middle" % [i, peer, f.at.distance_to(Vector2(q.x, q.z))])
+	ok(near > 8, "the cottage was close enough for it in %d worlds" % near)
+## A room that is only built in part costs what stands, at the price of the day.
+func test_room_part() -> void:
+	for k: float in [1.0, 1.1, 1.5]:
+		var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; var t := Mods_.new(); s.add_part("ma", t); t.m = {build_cost = k}; s.mods_changed(); var p := s.join(1, "A"); for i in Data.ITEMS: s.storage[i] = 5000
+		var had: Dictionary = s.storage.duplicate(); p.pos = s.terrain.at((Vector2(10, 10) + Vector2(1.5, 1.5)) * 2.0 + Vector2(59.5, 0)); s.request(1, "build", ["room", Vector2i(10, 10), 1]); var n := s.fac.shell.size(); ok(n > 0 and n < 30, "%d of 30 pieces, the rest is too far away" % n)
+		var stands := {}; for b: Factory.B in s.fac.shell.values(): for i in b.def.cost: stands[i] = stands.get(i, 0) + b.def.cost[i]
+		var due := Data.scaled(stands, k); for i in Data.ITEMS: ok(had[i] - s.storage[i] == due.get(i, 0), "at %.1f %s costs %d, paid %d" % [k, i, due.get(i, 0), had[i] - s.storage[i]])
+		for go in 40: for b: Factory.B in s.fac.shell.values().filter(func(o): return s.fac.held(o) == ""): p.pos = s.terrain.at(b.center()); s.request(1, "remove", [b.id])
+		ok(s.fac.shell.is_empty() and Data.ITEMS.keys().all(func(i): return s.storage[i] <= had[i]), "and nothing is gained by taking it down")
 ## Every button does something somebody answers, every key has a name to show, and the host can only be offered rules there are.
 func test_features() -> void:
 	var read := func(f: String) -> String: return FileAccess.get_file_as_string("res://scripts/client/%s.gd" % f)

@@ -2,6 +2,7 @@ class_name Fruit extends Part
 ## The forbidden fruit: one tree near the landing, one fruit at every rank. Whoever bites first gives everybody a gift for good and a
 ## curse for a while. What they do is in `Data.FRUIT`, how it acts on the world in `Sim.mod`.
 
+const RING := 24                   ## how many places it looks at on every ring around home
 const BOUGH := Vector2(2.4, 2.6)   ## where the low bough that bears the fruit ends, seen from the trunk in the model
 
 var at := Vector2.INF              ## not finite: no free ground yet
@@ -9,7 +10,8 @@ var turn := 0.0
 var hang := []                     ## [gift, curse, rank that ripened it]
 var eaten := {}                    ## gift -> how often
 var curses := {}                   ## curse -> seconds left
-var _bare := []; var _wait := 0    ## its square in Factory.keep_out, and seconds since it last looked for ground
+var _bare := []                    ## its square in Factory.keep_out
+var _next := -1; var _wait := 0    ## the place it looks at next while it searches for ground, else -1, and seconds since it last did
 
 ## [gift, curse], or [] when every gift was eaten as often as it can be.
 static func draw(rng: RandomNumberGenerator, had: Dictionary) -> Array:
@@ -45,28 +47,39 @@ func heard(what: String, _who: String, data: Array) -> void:
 	if hang: hang.append(int(data[0])); s.happen("ripe", "", [hang[0]])
 
 func second() -> void:
-	if not at.is_finite(): _wait += 1; if _wait >= 60: plant()
+	if not at.is_finite() and _next < 0: _wait += 1; if _wait >= 60: _wait = 0; _next = 0
 	var over := false; var by := s.mod("wane")
 	for k in curses.keys(): curses[k] -= by; if curses[k] <= 0.0: curses.erase(k); over = true
 	if over: s.mods_changed(); s.toast("The curse is lifted", "good")
-func joined(_p: Sim.P) -> void: if not at.is_finite(): plant()
+func tick(_dt: float) -> void: if _next >= 0: _look()
+## The nearest ring at once: a new world has its tree there from the first moment.
+func joined(_p: Sim.P) -> void:
+	if not at.is_finite() and _next < 0: _wait = 0; _next = 0; while _next >= 0 and _next < RING: _look()
 
 # ---------------------------------------------------------------- where it stands
 ## The free ground nearest to home. In a new world that hangs on the seed alone.
 func plant() -> void:
-	uproot(); _wait = 0; var c := s.home(); var a0 := fposmod(s.seed * 2.399963, TAU); var r: float = Data.FRUIT.away
-	while r <= Data.FRUIT.far:
-		for i in 24: var q := c + Vector2.from_angle(a0 + i * TAU / 24.0) * r; if _free(q): var d := c - q; turn = wrapf(atan2(d.x, d.y) - atan2(BOUGH.x, BOUGH.y), -PI, PI); _root(q); return
-		r += 2.0
-func uproot() -> void: s.fac.keep_out.erase(_bare); at = Vector2.INF
+	uproot(); _next = 0; while _next >= 0: _look()
+func uproot() -> void: s.fac.keep_out.erase(_bare); at = Vector2.INF; _next = -1
+## Eight places at a time, one lot a tick: a full plateau takes up to 70 ms to search.
+func _look() -> void:
+	var c := s.home(); var a0 := fposmod(s.seed * 2.399963, TAU); var r: float = Data.FRUIT.away + _next / RING * 2.0
+	for i in 8:
+		var q := c + Vector2.from_angle(a0 + _next % RING * TAU / RING) * r; _next += 1
+		if _free(q): var d := c - q; turn = wrapf(atan2(d.x, d.y) - atan2(BOUGH.x, BOUGH.y), -PI, PI); _next = -1; _root(q); return
+	if r + 2.0 > Data.FRUIT.far and _next % RING == 0: _next = -1
 func _root(q: Vector2) -> void: at = q; _bare = [q, Data.FRUIT.room]; s.fac.keep_out.append(_bare)
 func _free(q: Vector2) -> bool:
 	var lo := INF; var hi := -INF
 	for o: Vector2 in [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)]: var h := s.terrain.height(q.x + o.x, q.y + o.y); lo = minf(lo, h); hi = maxf(hi, h); if not s.terrain.is_rock(q.x + o.x, q.y + o.y): return false
 	if hi - lo >= 1.2: return false
+	for e: Sim.Ent in s.ents.values():   # nor through what is parked there or about to come down
+		var hull: Vector2 = Data.GIANTS[e.sub].half if Data.GIANTS.has(e.sub) else Data.FRUIT.hulls.get(e.kind, Vector2.ZERO); if hull == Vector2.ZERO: continue
+		var to := (e.to if e.state in ["out", "land"] or e.sub != "" and e.lift > 0.0 else e.pos) - q; var f := Vector2(-sin(e.yaw), -cos(e.yaw)); if Vector2(absf(to.cross(f)) - hull.x, absf(to.dot(f)) - hull.y).max(Vector2.ZERO).length() < Data.FRUIT.room: return false
 	for o in s.terrain.ores: if o.pos.distance_to(q) < 8.0: return false
 	for o: Vector2 in s.terrain.landmarks.values(): if o.distance_to(q) < 8.0: return false
-	var t := Vector2i((q / Data.TILE).floor())
+	var t := Vector2i((q / Data.TILE).floor()); var bare := Rect2i(t - Vector2i(3, 3), Vector2i(7, 7))
+	for r in s.ruins: if bare.intersects(Rect2i(r[1], Vector2i.ONE * int(Data.BUILDINGS[r[0]].get("size", 1)))): return false   # it is to be mended yet
 	for y in range(-3, 4): for x in range(-3, 4): var u := t + Vector2i(x, y); if s.fac.at(u) or s.fac.piece(u, 0) or s.fac.piece(u, 1) or s.fac.piece(u, 2) or s.fac.piece(u, 3): return false
 	return true
 

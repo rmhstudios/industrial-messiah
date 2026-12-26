@@ -213,7 +213,8 @@ func _arrival(peer: int) -> Vector3:
 	if bed and bed.kind == "bed": var c := bed.center(); return Vector3(c.x, fac.deck(Vector3(c.x, 0, c.y), -99.0) + 0.7, c.y)
 	var out := Data.erg_center(0).angle(); var q := Vector2.ZERO
 	for i in 32:
-		q = home() + Vector2.from_angle(out + (peer % 8 - 3.5) * 0.11 + i * 0.196) * (16.0 if fac.count.get("hub", 0) else 10.0); var t := Vector2i(floori(q.x * 0.5), floori(q.y * 0.5)); if fac.at(t) == null and fac.piece(t, 0) == null: break
+		var o := home() + Vector2.from_angle(out + (peer % 8 - 3.5) * 0.11 + i * 0.196) * (16.0 if fac.count.get("hub", 0) else 10.0); if fac.kept(o): continue   # not into the trunk of a tree
+		q = o; var t := Vector2i(floori(q.x * 0.5), floori(q.y * 0.5)); if fac.at(t) == null and fac.piece(t, 0) == null: break
 	return terrain.at(q) + Vector3.UP
 func leave(peer: int) -> void:
 	var p: P = players.get(peer); if not p: return
@@ -389,7 +390,11 @@ func _build_room(p: P, pos: Vector2i, rot: int) -> bool:
 	var why := fac.can_place("room", pos, rot); if ((Vector2(pos) + Vector2(1.5, 1.5)) * Data.TILE).distance_to(p.p2()) > 60.0: return false
 	var cost := Data.scaled(fac.kit_cost(pos, rot), mod("build_cost")); if why == "" and not can_afford(cost): why = "Not enough materials in company storage"
 	if why != "": toast(why, "bad", p.peer); return false
-	pay(cost); for q in Factory.kit(pos, rot): if not fac.shell.has(Factory.key(q[0], q[1], q[2])) and not _build(p, q[0], q[1], q[2], false, true): refund(Data.BUILDINGS[q[0]].cost)
+	pay(cost); var stands := fac.kit_cost(pos, rot)   # the whole price now. What failed is still missing afterwards
+	for q in Factory.kit(pos, rot): if not fac.shell.has(Factory.key(q[0], q[1], q[2])): _build(p, q[0], q[1], q[2], false, true)
+	var gone := fac.kit_cost(pos, rot); for k in gone: stands[k] -= gone[k]
+	var due := Data.scaled(stands, mod("build_cost")); for k in due: cost[k] -= due[k]
+	refund(cost)   # what was charged for the pieces that failed
 	happen("built", p.name, ["room"]); return true
 
 func _built(b: Factory.B) -> void:

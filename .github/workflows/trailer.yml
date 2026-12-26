@@ -1,0 +1,58 @@
+name: Trailer
+# Films the trailer, a machine for every shot, when its plan or its shots change. The pictures lie in the run as `film-SHOT` for three days;
+# tools/trailer/verse_cut.py makes the film of them. Without graphics cards a picture takes some seconds, side by side the whole takes minutes.
+on:
+  pull_request:
+    paths: ['tools/trailer/verse_plan.py', 'tools/trailer/shots.gd']
+  workflow_dispatch:
+concurrency:
+  group: trailer-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  GODOT_VERSION: '4.8'
+
+jobs:
+  native:
+    name: Core and plan
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    outputs: { shots: '${{ steps.plan.outputs.shots }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: echo "shots=$(python3 -c "import sys, json; sys.path.insert(0, 'tools/trailer'); from verse_plan import CUT; print(json.dumps(sorted({c[1] for c in CUT if c[0] == 'shot'})))")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            native/target
+          key: cargo-linux-${{ hashFiles('native/Cargo.lock', 'native/src/**') }}
+          restore-keys: cargo-linux-
+      - run: cd native && cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with: { name: core, path: native/target/release/libmessiah_native.so, if-no-files-found: error, retention-days: 3 }
+
+  film:
+    name: Film (${{ matrix.shot }})
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { shot: '${{ fromJSON(needs.native.outputs.shots) }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: core, path: native/bin }
+      - uses: actions/cache@v4
+        with: { path: ~/godot, key: 'godot-${{ env.GODOT_VERSION }}' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null
+      - run: tools/ci/godot.sh $GODOT_VERSION
+      - run: tools/ci/import.sh
+      - run: |
+          FPS=24 NORT=1 JOBS=1 LIMIT=3300 tools/trailer/film.sh "$PWD/film" 1920x1080 ${{ matrix.shot }}
+          tail -n 3 film/${{ matrix.shot }}-.log; ls film/${{ matrix.shot }} | wc -l; test "$(ls film/${{ matrix.shot }}/*.jpg | wc -l)" -gt 40
+      - uses: actions/upload-artifact@v4
+        with: { name: 'film-${{ matrix.shot }}', path: 'film/${{ matrix.shot }}', compression-level: 0, retention-days: 3 }

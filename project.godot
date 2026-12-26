@@ -65,6 +65,14 @@ limits/time/time_rollover_secs=3600
 
 [shader_globals]
 
+pool_t={
+"type": "sampler2D",
+"value": ""
+}
+pool_w={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 rays={
 "type": "float",
 "value": 0.0

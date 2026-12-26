@@ -971,7 +971,7 @@ def sorter(M):
 @model
 def tunnel(M):
     # a burrow under a mound of grass and flowers
-    rng = random.Random(5); M.box('belt', (0,.5,.205), (1.46,1.0,.075), bevel=0); D = [(.71-1.42*(1-cos(k/8*pi/3)), -.286+1.505*sin(k/8*pi/3)) for k in range(9)]; D = [(x, max(z, 0)) for x, z in D]; M.poly('dark', [(-.71,-.3)]+[(-x, z) for x, z in D]+[(x, z) for x, z in D[::-1][1:]]+[(.71,-.3)], .10, (0,.39,.02), (90,0,0), 0); [M.box('marble', (s*.86,.5,-.4), (.14,1.0,.80), bevel=.02) for s in (-1,1)]; M.ball('stem', (0,-.32,-.30), 1.0, (.97,.66,1.52), 20, cut=-.4)
+    rng = random.Random(5); _water(M, lambda u, v: (-.73+1.46*u, v), 3); D = [(.71-1.42*(1-cos(k/8*pi/3)), -.286+1.505*sin(k/8*pi/3)) for k in range(9)]; D = [(x, max(z, 0)) for x, z in D]; M.poly('dark', [(-.71,-.3)]+[(-x, z) for x, z in D]+[(x, z) for x, z in D[::-1][1:]]+[(.71,-.3)], .10, (0,.39,.02), (90,0,0), 0); [M.box('marble', (s*.86,.5,-.4), (.14,1.0,.80), bevel=.02) for s in (-1,1)]; M.ball('stem', (0,-.32,-.30), 1.0, (.97,.66,1.52), 20, cut=-.4)
     arch(M, 'marble', (0,.28,.02), 1.42, 1.02, .26, .15)
     M.poly('marble', [(-.17,-.10),(.17,-.10),(.10,.16),(0,.24),(-.10,.16)], .30, (0,.43,1.00), (90,0,0), .02)
     for i in range(15):
@@ -1328,12 +1328,15 @@ BANK = [(.72,.06),(.72,.31),(.765,.385),(.90,.385),(.95,.33),(.95,.25),(.90,.21)
 def _leafmark(M, p, d, m='stem'):
     p, d = Vector(p), Vector(d); x = Vector((d.y,-d.x,0)); [petal(M, m, p, d*.75+x*q, (0,0,1), .19, .095, .15, .1, .4, 2, 2, .008) for q in (-.62,.62)]; M.ball('gild', p+Vector((0,0,.012)), .028, seg=6)
 def channel(M, line, light):
-    M.fine = .7; M.box('belt', (0,0,.205), (1.46,2.0,.075), bevel=0); M.box('marble', (0,0,-.02), (1.80,2.0,.10), bevel=0)
+    M.fine = .7; _water(M, lambda u, v: (-.73+1.46*u, -1+2*v)); M.box('marble', (0,0,-.02), (1.80,2.0,.10), bevel=0)
     for s in (-1,1):
         P = [((0,y), (s,0)) for y in (-1.,1.)]; _swept(M, 'marble', P, BANK); _swept(M, line, P, LINE); _swept(M, line, P, [(.90,-.02),(.90,.07),(.94,.07),(.94,-.02)])
         M.poly('marble', [(-1,.0),(-1,-.5),(-.80,-.5)]+[(-.80*cos(k/10*pi), -.5+.40*sin(k/10*pi)) for k in range(1,10)]+[(.80,-.5),(1,-.5),(1,.0)], .12, (s*.84-.06,0,0), (90,0,90), 0)
         for y in (-.5,.5): _leafmark(M, (s*.83,y-.06,.415), (0,1,0))
         if light: [M.ball(light, (s*.945,y,.14), .050, (.5,1,1), 8) for y in (-.75,-.25,.25,.75)]
+def _water(M, at, n=6):
+    """The top of a stream, fine enough for its little waves. at(u, v): u from left to right, v downstream."""
+    bm = bmesh.new(); g = [[bm.verts.new((*at(i/6, j/n), .2425)) for i in range(7)] for j in range(n+1)]; [bm.faces.new((g[j][i], g[j][i+1], g[j+1][i+1], g[j+1][i])) for j in range(n) for i in range(6)]; bmesh.ops.recalc_face_normals(bm, faces=bm.faces); [f.normal_flip() for f in bm.faces if f.normal.z < 0]; put(M, 'belt', bm)
 @model
 def belt1(M): channel(M, 'peach', None)
 @model
@@ -1345,7 +1348,7 @@ def _bend(M, s):
     M.fine = .6; c = (s*1.,1.); q = pi/2; at = lambda a, r: (c[0]-s*r*sin(a), c[1]-r*cos(a)); n = 12
     ring = lambda r0, r1: [at(k/n*q, r1) for k in range(n+1)]+[at(k/n*q, r0) for k in range(n,-1,-1)]
     turn = lambda pts: pts if s < 0 else pts[::-1]
-    M.poly('belt', turn(ring(.27,1.73)), .075, (0,0,.205), bevel=0); M.poly('marble', turn(ring(.10,1.90)), .10, (0,0,-.02), bevel=0)
+    _water(M, lambda u, v: at(v*q, .27+1.46*(u if s < 0 else 1-u)), 7); M.poly('marble', turn(ring(.10,1.90)), .10, (0,0,-.02), bevel=0)
     for w in (-1,1): P = [(at(k/n*q, 1.), (-s*sin(k/n*q)*w, -cos(k/n*q)*w)) for k in range(n+1)]; _swept(M, 'marble', P, BANK); _swept(M, 'peach', P, LINE); _swept(M, 'peach', P, [(.90,-.02),(.90,.07),(.94,.07),(.94,-.02)])
     for a in (.40,1.17): _leafmark(M, (*at(a,1.83),.415), (s*-cos(a),sin(a),0))
     M.box('marble', (-s*.62,-.62,-.5), (.34,.34,.52), rot=(0,0,45), taper=(.7,.7), bevel=0); M.box('marble', (s*.80,.80,-.5), (.26,.26,.52), taper=(.8,.8), bevel=0)
@@ -1354,19 +1357,32 @@ def corner_l(M): _bend(M, -1)
 @model
 def corner_r(M): _bend(M, 1)
 # goods. The game colours them, a darker slot stays a darker shade of it
+def _boat(M, r=.50):
+    """Goods travel on a leaf of a water lily, with a small bow wave before it."""
+    bm = bmesh.new(); n = 22; C = bm.verts.new((0,0,-.047)); W = [(.62,-.050),(1.,-.040),(1.06,.004)]; R = []
+    for i in range(n+1): a = -pi/2+.16+(tau-.32)*i/n; k = 1+.035*sin(a*7); R.append([bm.verts.new((cos(a)*r*q*k, sin(a)*r*q*k, z)) for q, z in W])
+    for a, b in zip(R, R[1:]): bm.faces.new((C, a[0], b[0])); [bm.faces.new((a[j], a[j+1], b[j+1], b[j])) for j in range(2)]
+    put(M, 'stem', bm); bm = bmesh.new(); Q = []
+    for i in range(15): a = (i/14-.5)*2.5; w = .062*cos(a*1.22)+.004; o = Vector((sin(a), cos(a)*1.06, 0)); Q.append((bm.verts.new(o*(r+.10-w*.4)+Vector((0,0,-.040))), bm.verts.new(o*(r+.10+w)+Vector((0,0,-.046)))))
+    for a, b in zip(Q, Q[1:]): bm.faces.new((a[0], b[0], b[1], a[1]))
+    [f.normal_flip() for f in bm.faces if f.normal.z < 0]; put(M, 'marble', bm)
 @model
 def item(M):   # a gift, tied up
+    _boat(M)
     M.box('white', (0,0,0), (.60,.60,.38), taper=(.92,.92), bevel=.07); M.box('dark', (0,0,.0), (.13,.625,.392), taper=(.95,.93), bevel=0); M.box('dark', (0,0,.0), (.625,.13,.392), taper=(.93,.95), bevel=0)
     for a in (.5,2.1,3.65,5.2): petal(M, 'dark', (0,0,.38), (cos(a),sin(a),.75), (0,0,1), .24, .17, .3, .5, .3, 3, 2, .02)
 @model
 def pile(M):   # small and round, "like coriander seed"
+    _boat(M)
     M.lathe('dark', (0,0,0), [(.36,0),(.28,.10),(.12,.20),(.01,.22)], 9); [M.ball('white', (r*cos(k*2.4),r*sin(k*2.4),z), .082, seg=6) for k, (r, z) in enumerate([(.33,.05)]*9+[(.235,.135)]*7+[(.12,.215)]*4+[(0,.285)])]
 @model
 def ingot(M):
+    _boat(M)
     for x, y, z in ((0,-.17,0),(0,.17,0),(0,0,.17)): M.box('white', (x,y,z), (.70,.29,.17), taper=(.86,.72), bevel=.04)
     [petal(M, 'dark', (.0,0,.343), (cos(a),sin(a),0), (0,0,1), .13, .07, .1, 0, .3, 2, 2, .008) for a in [k/5*tau for k in range(5)]]
 @model
 def can(M):   # jars with a stopper
+    _boat(M)
     for x, y in ((-.17,-.13),(.17,-.05),(-.03,.20)): M.lathe('white', (x,y,0), [(.07,0),(.085,.02),(.155,.16),(.165,.25),(.125,.36),(.065,.41),(.065,.45),(.09,.48)], 12); M.lathe('dark', (x,y,.47), [(.09,0),(.085,.03),(.04,.055),(.01,.06)], 10); M.lathe('dark', (x,y,.22), [(.160,0),(.172,.02),(.160,.05)], 12)
 @model
 def scrub(M):   # lavender

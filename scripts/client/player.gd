@@ -11,6 +11,7 @@ var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var d
 # building
 var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []
 var kneel_t := 0.0; var do_t := 0.0; var doing := 0; var _stake := Vector2i(9999, 0); var _work := 2; var mine_t := 0.0;   ## do_t: a short gesture runs, `doing` says which. _work: pan or pick, whatever the ground asks for
+var sink := 0.0   ## metres the feet are let down, for scenes staged by hand
 var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var _run := false; var _slow := 0.0; var camera_owned := true; var cab := Cockpit.new(); var helm := Vector3.ZERO; var pose := -1; var puppet := false   ## puppet: a director poses the figure, no input or physics
 
 func _ready() -> void:
@@ -200,6 +201,7 @@ func surface(p: Vector3, step := 0.55) -> Array:   ## [floor height, blocked by 
 	var g: float = w.terrain.height(p.x, p.z); var b: Factory.B = w.fac.at(Vector2i(floori(p.x * 0.5), floori(p.z * 0.5)))
 	var k: float = w.fac.deck(p, step); if not is_nan(k) and (p.y + step >= k or b == null): g = maxf(g, k)
 	if b == null or not b.data.has("xf"): return [g, null]
+	if Factory.beltlike(b) and b.kind != "splitter" and b.kind != "sorter" and b.kind != "tunnel": var o: Vector3 = b.data.xf.origin; return [maxf(g, o.y + (0.07 if w.pool.nat.deep(p).x > 0.0 else 0.40)), b]   # you wade in a stream and step up on its banks
 	var top: float = b.data.xf.origin.y + Data.TOP.get(b.type, 2.0); if p.y + step >= top: return [maxf(g, top), b]
 	return [g, b, true]
 
@@ -208,18 +210,20 @@ func _physics(dt: float) -> void:
 	if act == Figures.HEAVY or anim & 31 == Figures.MINE or kneel_t > 0.0: sp *= 0.25
 	elif anim & 31 == Figures.BLOCK or act: sp *= 0.55
 	var s := surface(pos); var sand: bool = not w.terrain.is_rock(pos.x, pos.z) and s[1] == null; if sand and not sneak: sp *= 0.88
+	var wade: float = clampf(w.pool.deep(pos), 0.0, 1.4) if grounded else 0.0; if wade > 0.0: sp *= 1.0 - 0.42 * minf(wade, 1.0)
 	if grounded: var up := maxf(0.0, w.terrain.height(pos.x + wd.x, pos.z + wd.z) - pos.y); sp /= 1.0 + up * 1.1
 	dodge_t = maxf(0.0, dodge_t - dt); var hv := Vector3(vel.x, 0, vel.z)
 	if dodge_t > 0.0: hv = dodge_dir * 9.5
 	elif launched: hv += wd * dt * 6.0
 	else: hv = hv.lerp(wd * sp, 1.0 - exp(-dt * (11.0 if grounded else 2.0)))
 	vel = Vector3(hv.x, vel.y - G * dt, hv.z); var push := Vector3.ZERO
-	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0
+	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0 * (1.0 if w.pool.nat.deep(pos).x > 0.0 else 0.0)
+	elif wade > 0.25: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * minf(wade, 1.0) * 0.6   # a river takes you along
 	var mv := (Vector3(vel.x, 0, vel.z) + push) * dt
 	var caught: bool = surface(pos).size() > 2   # inside something solid: nothing may hold you there
 	for ax in [Vector3(mv.x, 0, 0), Vector3(0, 0, mv.z)]:
 		var n: Vector3 = pos + ax; var probe: Vector3 = n + ax.normalized() * 0.32; if caught or surface(probe).size() < 3 and w.fac.wall(pos, probe) == null: pos = n
-	pos.x = clampf(pos.x, -1000, 1000); pos.z = clampf(pos.z, -1000, 1000); pos.y += vel.y * dt; var f: float = surface(pos)[0]
+	pos.x = clampf(pos.x, -1000, 1000); pos.z = clampf(pos.z, -1000, 1000); pos.y += vel.y * dt; var f: float = surface(pos)[0] - sink
 	if pos.y <= f or (grounded and pos.y - f < 0.45 and vel.y <= 0.0):
 		if not grounded and vel.y < -7.0: w.fx.burst("land", Vector3(pos.x, f, pos.z)); w.tv.stamp(Vector3(pos.x, f, pos.z), yaw, 0.5, 0.5, 0.14, 0.06); Sfx.play("land", pos); trauma = maxf(trauma, minf(0.6, -vel.y * 0.02))
 		if launched: launched = false; Net.send("landed", [Vector2(pos.x - air_from.x, pos.z - air_from.z).length()])

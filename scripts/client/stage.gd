@@ -83,6 +83,15 @@ static func harvesters(s: Sim, n: int, erg := 0) -> void:
 	var c := Data.erg_center(erg)
 	for i in n: var e := s.spawn("harvester", c + Vector2.from_angle(i * 1.9) * (14.0 + i * 11.0)); e.maxhp = 600; e.hp = 600; e.auto = true; e.state = "seek"; e.yaw = i * 1.3
 	for i in 3: put(s, "derrick", Vector2i(int(c.x / 2) - 14 + i * 9, int(c.y / 2) + 20))
+## A garden at work: one long stream that winds between every kind of machine, and two more beside it. For the trailer and the pictures in the README.
+const WINDS := [Vector2i(-23, 46), Vector2i(-12, 46), Vector2i(-12, 38), Vector2i(-2, 38), Vector2i(-2, 47), Vector2i(8, 47), Vector2i(8, 36), Vector2i(20, 36)]
+static func vale(s: Sim) -> void:
+	var line := func(type: String, L: Array, item: String) -> void:
+		var q: Factory.B = put(s, "port", L[0] - Vector2i(signi(L[1].x - L[0].x), signi(L[1].y - L[0].y)), 0); if q: q.filter = item
+		for i in L.size() - 1: var d := Vector2i(signi(L[i + 1].x - L[i].x), signi(L[i + 1].y - L[i].y)); belt(s, type, L[i], L[i + 1] - (d if i < L.size() - 2 else Vector2i.ZERO))
+	line.call("belt1", WINDS, "raw_spice"); line.call("belt1", [Vector2i(-23, 52), Vector2i(13, 52), Vector2i(13, 41), Vector2i(20, 41)], "circuit"); line.call("belt1", [Vector2i(-21, 34), Vector2i(4, 34), Vector2i(4, 29), Vector2i(20, 29)], "plate")
+	for q in [["seller", 21, 34], ["silo", 21, 40], ["silo", 21, 27], ["smelter", -21, 42], ["smelter", -17, 42], ["generator", -20, 48], ["windtrap", -16, 48], ["assembler", -10, 41], ["windtrap", -6, 40], ["solar", -6, 44], ["solar", -10, 48], ["turbine", -5, 49], ["refinery", 1, 41], ["solar", 5, 38], ["windtrap", 1, 37], ["miner", 5, 43], ["turbine", 3, 49], ["solar", 9, 48], ["assembler", 9, 42], ["derrick", 10, 38], ["miner", 16, 38], ["windtrap", 15, 43], ["reactor", 15, 46], ["solar", 10, 32], ["assembler", 14, 31], ["turbine", 7, 31], ["smelter", 0, 30], ["windtrap", -4, 30], ["solar", -8, 30], ["generator", -12, 30], ["assembler", -17, 30], ["turbine", -21, 29], ["sandpump", -19, 37], ["solar", -15, 37], ["refinery", -9, 35], ["thumper", 17, 33]]: put(s, q[0], Vector2i(q[1], q[2]), 1)
+	s._count_buildings()
 ## 24 rows of smelters with their belts: about what a finished planet looks like.
 static func city(s: Sim) -> void:
 	for r in 12: for x in 14:

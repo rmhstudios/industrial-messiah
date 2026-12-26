@@ -448,6 +448,16 @@ impl NativeFigures {
     #[func] fn restart(&mut self, i: i64) { if let Some(f) = self.f.get_mut(i as usize) { f.t = 0.0; f.combo += 1; f.was = -1; } }
     /// Seconds from the start of a quick and of a heavy cut until the edge meets what stands before you.
     #[func] fn meets() -> Vector2 { Vector2::new(strokes::LIGHT_HIT, strokes::HEAVY_HIT) }
+    /// Whatever of them could reach into water: [key, x, y, z, radius] for feet, shins, hands and the blade of everyone within `reach`. The key tells limbs apart from picture to picture.
+    #[func]
+    fn limbs(&self, p: Vector3, reach: f32) -> PackedFloat32Array {
+        let mut r = vec![]; for (i, f) in self.f.iter().enumerate() {
+            if !f.alive || f.anim == RIDE || f.anim == SIT || (f.pos - p).length_squared() > reach * reach { continue; } let w = Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(f.scale, f.scale, f.scale)), f.pos + Vector3::UP * f.step_y.x); let mut add = |j: usize, p: Vector3, wide: f32| r.extend_from_slice(&[(i * 16 + j) as f32 + if j >= 6 { 4096.0 } else { 0.0 }, p.x, p.y, p.z, wide]);
+            for (n, (shin, foot)) in [(SHINL, 14), (SHINR, 15)].into_iter().enumerate() { let (a, b) = (w * (f.out[shin] * v3(PIVOT[shin])), w * (f.out[foot] * v3(PIVOT[foot]))); add(n, b, 0.10); add(n + 2, a.lerp(b, 0.5), 0.09); } add(4, w * (f.out[TORSO] * Vector3::new(0.0, 1.0, 0.0)), 0.20);
+            for (n, (j, x)) in [(FOREL, -0.24), (FORER, 0.24)].into_iter().enumerate() { add(6 + n, w * (f.out[j] * Vector3::new(x, 0.84, -0.03)), 0.08); }
+            if f.weapon == 1 && f.hand.is_finite() { for (n, l) in [0.28f32, 0.47, 0.66].into_iter().enumerate() { add(8 + n, f.hand * Vector3::new(0.0, 0.0, -l), 0.05); } }
+        } PackedFloat32Array::from(r)
+    }
     #[func] fn hand(&self, i: i64) -> Transform3D { self.f.get(i as usize).map_or(Transform3D::IDENTITY, |f| f.hand) }
     /// Joint `j` in the world, for tests.
     #[func] fn joint(&self, i: i64, j: i64) -> Transform3D { let f = &self.f[i as usize]; let c = f.scale; let w = Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(c, c, c)), f.pos + Vector3::UP * f.step_y.x); let m = f.out[j as usize]; w * Transform3D::new(m.basis, m * v3(PIVOT[j as usize])) }

@@ -55,8 +55,16 @@ def fight():
     d = 2.2; save('parry', verb(mix(1.9, (0, blow(.5, 280, 66)*.55), (0, filt(noise(.12), 3200, 14000)*env(.12, .0004, .07, 3)*1.1), (0, metal(.5, 1960, 8, 14, 2)*.4), (.004, bell(587.3, 1.8, 2.6)*.52), (.012, bell(880, 1.6, 3.2)*.34)), 1.9, .3, 6500)[:int(d*SR)], .72)
     for i in range(3): d = .8; k = (1, 1.12, .91)[i]; save(f'clang{i+1}', mix(d, (0, blow(.35, 230*k, 70)*.6), (0, filt(noise(.08), 2200, 9000)*env(.08, .0005, .05, 3)*1.1), (0, metal(.7, 505*k, 8, 8, 4 + i)*.7), (.018, metal(.4, 1370*k, 5, 17, 9 + i)*.34)), .7)
     d = 2.6; save('fall', verb(mix(2.2, (0, breath(1.3, 170, 1100, .12)*2.2), (.05, breath(1.6, 900, 3600, .5)*.8), (.10, blow(.6, 150, 58, 1.8)*.7), (.42, bell(293.7, 1.7, 2.2)*.16), (.60, bell(440, 1.6, 2.4)*.11)), 2.2, .4, 5000)[:int(d*SR)], .7)
+def splash():
+    """A foot or a blade goes into water: a soft slap, bubbles that close with small rising notes, and drops that fall back."""
+    global R; keep = R; R = np.random.default_rng(53)
+    for i in range(4):
+        d = .85; x = [(0, filt(noise(.30), 350, 2600)*env(.30, .006, None, 2.6)*.8), (.03, filt(noise(.6), 1500, 7000)*env(.6, .08, None, 3)*wobble(.6, 40, .8)*.22)]
+        for n in range(11 + i*2): l = R.uniform(.03, .08); f = R.uniform(380, 1500); t = T(l); x.append((R.uniform(.02, .55), np.sin(TAU*(f*t + f*5*t*t))*np.exp(-t/l*4)*np.clip(t/.003, 0, 1)*R.uniform(.05, .22)))
+        save(f'splash{i+1}', mix(d, *x), .5)
+    R = keep
 def sfx():
-    drum(); fight()
+    drum(); fight(); splash()
     for i in range(4):
         d = .26; save(f'step_sand{i+1}', filt(noise(d), 380 + i*70, 3400)*env(d, .03, None, 2.2)*wobble(d, 60, .7) + .35*filt(noise(d), None, 180)*env(d, .01, .12), .5)
         d = .16; save(f'step_rock{i+1}', filt(noise(d), 900, 6000)*env(d, .001, .05, 3)*.5 + thump(d, 190 + i*18, 90)*.6 + filt(noise(d), 300, 1400)*env(d, .002, .12)*.4, .5)

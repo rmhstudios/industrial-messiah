@@ -51,8 +51,11 @@ def frame(i):
         if c[1] == 'time no longer': return stopped(c[1], c[2], q, d)
         if k not in keep: keep.clear(); keep[k] = card(c[1], c[2], d, k)
         a = keep[k]; return (a+(255-a.astype(np.float32))*ease((q-d+.17)/.17)).astype(np.uint8) if c[1] == 'light' and q > d-.17 else a
-    L = FILES[c[1]]; n = int(q*FPS+.01); a = np.asarray((Image.open(L[min(n, len(L)-1)]) if L else Image.new('RGB', (W, H), (40, 60, 50))).convert('RGB').resize((W, H), Image.LANCZOS), np.float32)
-    if c[1] == 'tr_dawn': a = a+(255-a)*(1-ease(q/.9))
+    def still(name, q): L = FILES[name]; n = int(q*FPS+.01); return np.asarray((Image.open(L[min(n, len(L)-1)]) if L else Image.new('RGB', (W, H), (40, 60, 50))).convert('RGB').resize((W, H), Image.LANCZOS), np.float32)
+    a = still(c[1], q); was = CUT[k-1]
+    if was[0] == 'shot' and q < MELT: b = still(was[1], was[2]+q); u = ease(q/MELT); a = np.sqrt((b*b)*(1-u)+(a*a)*u)   # light adds up, so nothing dims half way
+    elif was[0] == 'card' and was[1] != 'light': a = a*ease((q+.06)/.45)   # out of the black, gently
+    if c[1] == 'va_dawn': a = a+(255-a)*(1-ease(q/.9))
     if c[1] == 'tr_throne': a = a*ease(q/.8)*ease((d-q)/.5)
     return a.astype(np.uint8)
 if __name__ == '__main__':

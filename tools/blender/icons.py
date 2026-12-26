@@ -38,6 +38,8 @@ def gear(n):
         for q in range(7): z = .36-q*.082; M.box('white', (.115-.008*q+(.045 if q == 0 else .015 if q == 1 else 0),0,z), (.13-.006*q,.085,.066), (1,1), (0,4*q-10,0), .016)
         for q in range(3): M.box('white', (.150-.010*q,0,-.495-.046*q), (.10,.05,.036), (1,1), (0,28+10*q,0), .012)
         M.tube('leather', [(-.012-.022*q/8,0,-.40+q*.034) for q in range(9)], .112, 16); [M.tube('cloth2', [(-.013-.020*q/4+.118*cos_(k*15),.118*sin_(k*15),-.38+q*.058+.012*sin_(k*15)) for k in range(25)], .012, 7) for q in range(5)]
+    elif n == 'gear_bells':   # three on their ring, see eden.py
+        from eden import jingle; jingle(M, 6)
     else:   # a shepherd's crook
         P = [(0,0,-.50),(.01,0,-.10),(-.01,0,.30),(0,0,.62)] + [(.20-(.20-.018*k)*cos_(k*30), 0, .70+(.21-.015*k)*sin_(k*30)) for k in range(1,10)]; M.tube('bark', P, .040, 12, .024); M.tube('leather', [(.004,0,-.02),(-.005,0,.10),(-.008,0,.22)], .052, 12)
         for z in (-.04,.24): M.lathe('gild', (0,0,z), [(.045,-.02),(.060,-.01),(.060,.01),(.045,.02)], 16)

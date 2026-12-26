@@ -397,6 +397,23 @@ func test_carry_fruit() -> void:
 	var sewn: Node = load("res://assets/models/wear/robe_leaves.glb").instantiate(); var of := []; for m: MeshInstance3D in sewn.find_children("*", "MeshInstance3D", true, false): for i in m.mesh.get_surface_count(): of.append(m.mesh.surface_get_material(i).resource_name)
 	sewn.free(); ok(of.size() > 2 and not of.any(func(q): return Mats.DYE.has(q) and q != "skin"), "nothing on the leaves takes a dye: %s" % [of])
 	_leave(r); w.queue_free(); await get_tree().process_frame
+## Called back while it is still leaving, the crane swings round from the speed it has: that frame is no sharper than the ones after it.
+func test_crane() -> void:
+	var turn := func(a: Basis, b: Basis) -> Vector3: var q := (b * a.inverse()).get_rotation_quaternion(); return q.get_axis() * wrapf(q.get_angle(), -PI, PI) if q.get_angle() > 1e-5 else Vector3.ZERO
+	var dt := 1.0 / 30.0; var g: Dictionary = Lifter.HOLD.behemoth; var hull := Transform3D(Basis(Vector3.UP, 0.7), Vector3(40, 5, 30)); var way := Vector3(-40, 0, -30)
+	for away: float in [0.5, 3.0, 5.0, 7.0, 9.0, 11.0, 13.0]:
+		var l := Lifter.new(); l.kind = "airlifter"; l.body = Mats.node("airlifter"); l._dust = GPUParticles3D.new(); for n in [l.body, l._dust, l._lamp]: l.add_child(n)
+		add_child(l); var tape := []; var fly := func(left: float, held: bool) -> void: l.fly(dt, left, held, hull, 0.0, false, 0.0); tape.append([l.position, l.basis])
+		l.fetch(g, 20.0, hull, way, dt); for i in 600: fly.call(20.0 - i * dt, false)
+		for i in 30: fly.call(0.0, true)
+		for i in roundi(away / dt): fly.call(0.0, false)
+		var at := tape.size(); l.fetch(g, 20.0, hull, way, dt); for i in 600: fly.call(20.0 - i * dt, false)
+		var then := 0.0; var spin := 0.0; var later := 0.0
+		for i in range(at - 1, tape.size()):
+			var j: float = ((tape[i][0] - tape[i - 1][0]) - (tape[i - 1][0] - tape[i - 2][0])).length() / dt
+			if i < at + 3: then = maxf(then, j); spin = maxf(spin, rad_to_deg((turn.call(tape[i - 1][1], tape[i][1]) - turn.call(tape[i - 2][1], tape[i - 1][1])).length() / dt))
+			else: later = maxf(later, j)
+		ok(then < later * 1.2 + 0.1 and spin < 45.0, "called back %.1f s after it let go: %.2f m/s and %.1f degrees/s of jerk, %.2f m/s after that" % [away, then, spin, later]); l.queue_free()
 ## Through a burrow the picture goes over the ground, over the mounds at both ends and whatever stands between them, and never cuts.
 func test_burrow() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var f: Feature = r.f; p.weapon = 0

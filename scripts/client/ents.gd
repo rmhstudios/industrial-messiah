@@ -348,7 +348,7 @@ func _crane(e: Dictionary, dt: float, left: float, night: float) -> void:
 	if (e.x <= 0.0 or e.x > 2.5 or carrier(e)) and not e.get("lift"): return
 	var big: bool = e.sub != ""; var kind := "airlifter" if big else "liftwing"; var hull: Transform3D = e.node.transform
 	if not e.get("lift"): e.lift = _cranes[kind].pop_back() if _cranes[kind] else _build(kind)
-	if e.x > 0.0 and e.x <= 2.5 and (not e.lift.visible or e.lift.off > 0.0): e.lift.fetch(Lifter.HOLD[e.sub if big else "harvester"], left, hull, Vector3(-e.pos.x, 0, -e.pos.y))
+	if e.x > 0.0 and e.x <= 2.5 and (not e.lift.visible or e.lift.off > 0.0): e.lift.fetch(Lifter.HOLD[e.sub if big else "harvester"], left, hull, Vector3(-e.pos.x, 0, -e.pos.y), dt)
 	var p: Vector3 = e.lift.position
 	if not e.lift.fly(dt, left, e.x > 0.0 and left <= 0.0, hull, ground(Vector2(p.x, p.z)), not w.terrain.is_rock(p.x, p.z), night): _park(e)
 ## The airlifter that somebody flies: who holds what, and how.

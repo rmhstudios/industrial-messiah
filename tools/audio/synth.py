@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|tablets|dye]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -195,6 +195,13 @@ def pad(L, notes, d, amp=.22, dark=1100):
     return np.stack([filt(sum(voice(N(n), d, c + 3) for n in notes), None, dark)*g*amp for c in (0, 1)], 1)
 def duduk(f0, f1, d):  # reed with breath and slow vibrato, sliding in
     t = T(d); f = f1 + (f0 - f1)*np.exp(-t*14); f = f*(1 + .011*np.sin(TAU*5.1*t)*np.clip((t - .35)/.5, 0, 1)); p = np.cumsum(f)/SR; x = sum(np.sin(TAU*p*k + .3*k)*a for k, a in enumerate((1, .15, .62, .1, .34, .06, .16, .03, .07), 1)); g = np.clip(t/.12, 0, 1)*np.clip((d - t)/.28, 0, 1)*(.85 + .15*np.sin(TAU*5.1*t)); return (filt(x, 200, 2600) + filt(R.standard_normal(len(t)), 900, 3600)*.05)*g
+def silver():
+    """What the Tower pays for a friend: a leather pouch set down, and twenty pieces counted out of it, faster and faster."""
+    global R; keep, R = R, np.random.default_rng(20); o = np.zeros(int(1.6*SR)); k = int(.06*SR); o[:k] += filt(noise(.06), 150, 900)*env(.06, .004, None, 1.6)*1.5
+    for i in range(20):
+        a = int((.10 + 1.1*(i/19)**.62)*SR); d = .22; t = T(d); q = R.uniform(.92, 1.08); x = (np.sin(TAU*3100*q*t) + .6*np.sin(TAU*5200*q*R.uniform(.98, 1.02)*t))*np.exp(-t*28)*np.minimum(t/.0006, 1)*R.uniform(.35, .75); o[a:a + len(x)] += x*.5
+    save('silver', verb(o, .8, .3)[:int(1.6*SR)], .5); R = keep
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, tablets=tablets, dye=dye)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye)[a]()

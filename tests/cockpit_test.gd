@@ -153,6 +153,25 @@ func test_hello() -> void:
 		var got: String = await _knock(q[1], q[2], q[3]); ok(got == q[4], "%s: \"%s\"" % [q[0], got])
 	for q in [[V + " " + A + " " + B, ""], [V + " - " + B, ""], [V + " - " + B + " and more tomorrow", ""], [V + " " + A, other], [V + " -", other], [V + " - 00000000", other], [V + " - ", other], ["0.1 " + A + " " + B, "Version mismatch: host runs %s" % V], [V, "The host runs a newer build of %s" % V], ["0.1 " + A, "Version mismatch: host runs %s" % V], ["0.1", "Version mismatch: host runs %s" % V], ["", "Version mismatch: host runs %s" % V], [" " + V, "Version mismatch: host runs %s" % V]]: ok(New.misfit(q[0]) == q[1], "\"%s\": %s" % [q[0], New.misfit(q[0])])
 	Settings.temp = was
+## Until somebody's own word is there, nobody plays pranks on them: their world takes seconds to load, and they may have opted out. True for whoever hosts, joins or comes back.
+func test_word() -> void:
+	var was: bool = Settings.temp; Settings.temp = true; var id := "%016x" % 77
+	for alone in [true, false]:
+		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = alone; host.awake = true; var port := randi_range(25000, 60000); host.host({seed = 5, name = "inn"}, true, port)
+		var s: Sim = host.sim; var c: Sim.P = s.players.get(1); var name := "a server" if alone else "a host who plays"
+		if c == null: c = s.join(9, "Cain")
+		else: ok(not c.fair, "the host before their world stands"); host.send("fair", [true])
+		ok(c.fair, "%s: one who takes part" % name); var g: Array = await _guest(port, "Abel", id); var of := func() -> Sim.P: return s.players.values().filter(func(q): return q != c)[0]
+		var p: Sim.P = of.call(); var lift := func(q: Sim.P) -> bool: c.pos = q.pos; s.time += 20.0; return s.parts.carry.lift(c, q)
+		ok(g[1] == "in" and not p.fair and not lift.call(p) and p.on == 0, "%s: nobody lifts them while they load" % name); ok(s.slow_state().players.filter(func(q): return q[0] == p.peer)[0][10] == false, "and nobody is offered to")
+		for word in [false, true]:
+			g[0].send("fair", [word]); var end := Time.get_ticks_msec() + 3000; while (not p.seq or p.fair != word) and Time.get_ticks_msec() < end: await get_tree().process_frame
+			await get_tree().create_timer(0.1).timeout; ok(p.fair == word and lift.call(p) == word, "%s: their word is %s" % [name, word]); s.let_go(p)
+		p.heard = Time.get_ticks_msec() - 3000; var back := await _guest(port, "Abel", id); p = of.call(); ok(s.players.size() == 2 and back[1] == "in" and p.name == "Abel" and not p.fair and not lift.call(p), "%s: nor when they come back" % name)
+		host.stop(); for q in [g, back]: q[0].stop()
+		for q in [g, back]: q[0].get_parent().free()
+		hall.free()
+	Settings.temp = was
 ## Climbing on and off shows at once, and whatever the host makes of it, both sides agree in the end.
 func test_seats() -> void:
 	var s := Sim.new(5); s.add_part("bench", Bench_.new()); var a := s.join(1, "A"); var b := s.join(2, "B"); var c := s.join(3, "C"); var at := s.terrain.at(Vector2(70, 70)); for q: Sim.P in [a, b, c]: q.pos = at
@@ -263,6 +282,270 @@ func test_leaves() -> void:
 	ok(now[R] == fig and now[K] == 0 and range(now.size()).all(func(i): return i in [R, K] or now[i] == had[i]), "leaves instead, all else stays: %s, %s" % [had, now]); g.wear(b, other, 2); g.wear(a, other, 1); while not g.dressed(): OS.delay_msec(5); g._arrive()
 	ok(g._on[a].parts[R] == fig and g._on[b].parts[R] == fig, "who comes or changes is clothed the same"); g.dress(false); g.wear(c, other, 3); while not g.dressed(): OS.delay_msec(5); g._arrive()
 	ok(g._on[a].parts == g._on[c].parts and g._on[b].parts == g._on[c].parts and g._on[c].parts[R] not in [0, fig], "then everybody has what they chose"); ok(Look.PARTS[Look.ROBE].size() == 6 and Look.PARTS[Look.CLOAK].size() == 2 and not Look.PARTS[Look.ROBE].has(Figures.LEAVES), "nobody can choose them"); g.free()
+## You alone in a world with streams, for what needs no friend: {s, w, p, f, go: runs both sides so many seconds, key: a key down or up, put: something built there}
+func _shore(at: Vector2) -> Dictionary:
+	var s := Sim.new(5); Stage.rich(s, 9, false); s.trust = true; var a := s.join(1, "Asher"); Settings.temp = true; a.pos = s.terrain.at(at); Net.sim = s; Net.ready_peers = {}; var w := World.new(); add_child(w); w.set_process(false)
+	s.emit = func(m, d, to = 0): if to in [0, 1] or to < -1: w._on(m, d)
+	var hi := s.welcome(1); hi.you = 1; hi.pos = a.pos; w.setup(hi); var p := w.player; p.control = true; p.weapon = 0; var clock := [0.0]
+	var go := func(sec: float, each := Callable(), dt := 0.02) -> void:
+		for i in roundi(sec / dt):
+			clock[0] += dt; if clock[0] >= 0.0999: clock[0] = 0.0; s.tick(); w._on("state", s.slow_state())
+			for q: Sim.P in s.players.values(): q.stamp = s.time
+			if p.on == 0: a.pos = p.pos; a.yaw = p.body_yaw; a.anim = p.anim
+			w.ents.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot()))); w._process(dt); w.hud._frame(dt); if each: each.call()
+	var key := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
+	var put := func(type: String, t: Vector2i, rot := 0) -> Factory.B: var b := s.fac.add(type, t, rot); ok(b != null, "room for %s at %s" % [type, t]); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); return b
+	await get_tree().process_frame; go.call(0.3); return {s = s, w = w, p = p, f = w.feature("carry"), go = go, key = key, put = put}
+func _leave(r: Dictionary) -> void: Net.sim = null; r.s.emit = func(_m, _d, _p = 0): pass
+## Two streams that run past each other into machines. Whoever is spat out of one falls into the other, but it does not take them.
+func test_streams() -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var f: Feature = r.f; var n := 0
+	# belt, tiles, does the second one run the other way
+	for q in [["belt1", 1, true], ["belt1", 3, true], ["belt2", 2, true], ["belt3", 4, true], ["belt1", 6, false]]:
+		var O := Vector2i(5 + 14 * (n % 3), 57 + 9 * (n / 3)); var l: int = q[1]; n += 1; var name := "%d tiles of %s, %s" % [l, q[0], "one against the other" if q[2] else "side by side"]
+		for i in l: r.put.call(q[0], O + Vector2i(i, 0), 0); r.put.call(q[0], O + Vector2i(i, 1), 2 if q[2] else 0)
+		r.put.call("crate", O + Vector2i(l, 0)); if q[2]: r.put.call("crate", O + Vector2i(-2, 1))
+		else: r.put.call("crate", O + Vector2i(l - 2, 2)); r.put.call("crate", O + Vector2i(l + 2, 0))
+		r.go.call(0.3); var c := (Vector2(O) + Vector2(l - 0.5, 0.5)) * 2.0; var far := 0.0
+		for k in [KEY_NONE, KEY_W, KEY_S, KEY_A, KEY_D]:
+			p.unbind(); p.pos = r.s.terrain.at(c) + Vector3(-6, 0.3, 0); p.vel = Vector3.ZERO; p.yaw = PI * 0.5; r.go.call(0.1); p.fling(Vector3(8, 7, 0), p.pos); if k: r.key.call(k, true)   # as a throw comes in on their own machine
+			var saw := {spat = 0, was = true, free = 0.0, least = INF, all = 0.0, afloat = false}
+			r.go.call(5.0 if k else 14.0, func():
+				if p.tumbling and not saw.was: saw.spat += 1
+				saw.was = p.tumbling; saw.afloat = saw.afloat or f.drift != null
+				if f.drift == null and p.hands(): saw.free += 0.02; saw.all += 0.02
+				else: saw.least = minf(saw.least, saw.free) if saw.free > 0.0 else saw.least; saw.free = 0.0)
+			if k: r.key.call(k, false); ok(not saw.afloat and saw.free > 3.5, "%s, %s held: on their feet, free for %.1f s" % [name, OS.get_keycode_string(k), saw.free])
+			else: ok(saw.spat > 0 and saw.all > 4.0 and minf(saw.least, saw.free) >= 2.0, "%s: spat out %d times in 14 s, free for %.1f s of it, %.1f s at least" % [name, saw.spat, saw.all, minf(saw.least, saw.free)])
+			if k in [KEY_A, KEY_D]: far = maxf(far, absf(p.pos.z - c.y - 1.0))
+		ok(far > 5.0, "%s: walking gets them away, %.1f m" % [name, far])
+	# but a stream still takes whoever falls into it later, and whoever lies down in it
+	var there: Vector3 = r.s.terrain.at((Vector2(5 + 14, 57 + 9) + Vector2(0.5, 0.5)) * 2.0); r.go.call(2.1); p.unbind(); p.fling(Vector3(0, 5, 0), there); r.go.call(1.0); ok(f.drift != null, "2 s later it takes them again"); f._spit(); r.go.call(1.0); p.unbind(); p.pos = there + Vector3.UP * 0.4; p.vel = Vector3.ZERO; r.key.call(KEY_C, true); r.go.call(0.7); r.key.call(KEY_C, false); ok(f.drift != null, "and by your own wish at any time")
+	_leave(r); r.w.queue_free(); await get_tree().process_frame
+## What E does beside a friend, and what the row of keys says about lying down.
+func test_carry_words() -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var b := s.join(2, "Benjamin"); var ruin: Factory.B = r.put.call("turret", Vector2i(60, 60)); var tree: Factory.B = r.put.call("smelter", Vector2i(60, 70))
+	var home: Factory.B = r.put.call("shack", Vector2i(60, 40)); p.dist = 4.4; p.yaw = 0.0; p.body_yaw = 0.0; p.pitch = -0.2
+	# where, from there in metres, what is there without a friend, and with one straight ahead of you but not under the crosshair. Under it, it is always the friend
+	for q in [["home with a full pack", home, 5.4, 5, false, "Unload pack", "Unload pack"], ["a broken machine", ruin, 3.2, 0, true, "Mend everything near", "Mend everything near"], ["home, away from it", home, 5.4, 0, false, "Open the", "Carry Benjamin"], ["on the grass", null, 0.0, 0, false, "", "Carry Benjamin"], ["a machine", tree, 4.2, 0, false, "Refiner", "Refiner"]]:
+		r.w.my_stat()[3] = {plate = q[3]} if q[3] else {}; ruin.hp = ruin.maxhp * (0.4 if q[4] else 1.0); r.w.fac.at(ruin.pos).hp = ruin.hp; var c: Vector2 = q[1].center() + Vector2(0, q[2]) if q[1] else Vector2(76, 77); if q[0] == "home, away from it": p.yaw = PI
+		else: p.yaw = 0.0
+		p.body_yaw = p.yaw; p.pos = s.terrain.at(c); p.vel = Vector3.ZERO
+		for eyes in [true, false]:
+			p.first_person = eyes; b.pos = p.pos + Vector3(30, 0, 0); r.go.call(0.9); var said: String = p.target.get("text", ""); ok(said.begins_with(q[5]) and (q[5] != "" or said == ""), "%s, eyes %s, nobody there: \"%s\"" % [q[0], eyes, said])
+			b.pos = s.terrain.at(p.p2() + Vector2(p.fwd().x, p.fwd().z) * 1.5); r.go.call(0.8); said = p.target.get("text", ""); ok(said.begins_with("Carry Benjamin" if eyes else q[6]), "%s, eyes %s, a friend ahead: \"%s\"" % [q[0], eyes, said])
+	s.leave(2)
+	# in running water on your own feet, and nowhere else
+	for x in 8: r.put.call("belt1", Vector2i(30 + x, 60))
+	p.first_person = true; var row := func() -> String: r.w.hud._hint(); return r.w.hud.hint.text
+	var says := "hold {kneel} lie down"; var wet: Vector3 = s.terrain.at(Vector2(61, 121)) + Vector3.UP * 0.4; p.pos = wet + Vector3(0, 0, 8); r.go.call(0.4); ok(not says in row.call(), "not on the grass: " + row.call())
+	for sword in [1, 0]: p.pos = wet; p.weapon = sword; r.go.call(0.3); ok(row.call().ends_with(says), "in the water: " + row.call())
+	p.set_build("belt1"); ok(not says in row.call(), "not while you build"); p.set_build(""); p.command("remove"); ok(not says in row.call(), "nor dismantle"); p.command("remove"); r.f._into(true); ok(not says in row.call(), "nor once you lie there"); r.f._stand(Vector3.ZERO); r.w.fac.remove(r.w.fac.at(Vector2i(30, 60)))
+	ok(Pad.say("{kneel}") == "C", "on the keyboard"); Pad.on = true; ok(Pad.say("{kneel}") == ("R1 + L3" if Pad.sony else "RB + LS"), "on a controller: " + Pad.say("{kneel}")); Pad._down = {rb = "sneak", l3 = "run"}; ok(p.held("kneel"), "and these two do it"); Pad._down = {}; Pad.on = false
+	_leave(r); r.w.queue_free(); await get_tree().process_frame
+## The stone of a pattern and friends: hands that hold it lift nobody, and who is lifted holds on to it.
+func test_carry_tablets() -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var t: Feature = w.feature("tablets"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true; p.first_person = true; p._in = 1.0; p.yaw = 0.0; p.pitch = -0.1
+	Stage.belt(s, "belt1", Vector2i(60, 40), Vector2i(62, 40)); s.parts.tablets._add(Pattern.take(s.fac, Rect2i(60, 40, 3, 1)), "Bo"); bo.pos = w.terrain.at(p.p2() + Vector2(0, -1.4)); r.go.call(1.0); ok(p.target.get("use", "") == "lift", "with empty hands: %s" % p.target)
+	t._take_up(1); r.go.call(0.5); ok(t.up == 1 and p.target.get("use", "") == "give", "with the stone: %s" % p.target); s.request(2, "lift", [1]); r.go.call(0.6); ok(p.on == -2 and t.up == 1 and p.tool() == Figures.TABLETS and s.parts.tablets.up == {1: 1}, "on a shoulder it stays in hand: %d, %d, %d" % [p.on, t.up, p.tool()]); ok(s.players[1].anim == Figures.CARRIED | Figures.TABLETS << 5, "and everybody sees it there: %d" % s.players[1].anim)
+	ok(w.hud.hint.text.contains("lay it") == false, "but there is nothing to do with it: %s" % w.hud.hint.text); s.request(2, "set_down", [s.players[1].pos]); r.go.call(0.6); ok(p.on == 0 and t.up == 1 and s.parts.tablets.list[0].whole, "and set down as well"); r.go.call(6.0)
+	s.request(2, "lift", [1]); r.go.call(0.4); s.request(2, "throw", [s.players[1].pos, Vector3(0, 6, -11), 1]); r.go.call(0.2); ok(p.tumbling and t.up == 0 and p.tool() == 0 and not s.parts.tablets.list[0].whole, "thrown it is gone at once: %d, %d" % [t.up, p.tool()]); r.go.call(2.0)
+	_leave(r); w.queue_free(); await get_tree().process_frame
+## The dye and friends: a body that is not your own takes no colour, whoever hangs on you is not in your eye, and what hangs before you is put away.
+func test_carry_dye() -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = r.f; var dye: Feature = w.feature("dye"); var t: Feature = w.feature("tablets"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true
+	var had = Settings.profile.look; Settings.profile.look = Look.to_text(Look.saint(1)); var plain := World.mine(); var home := p.pos; var hold := func(down: bool) -> void: r.key.call(KEY_U, down)
+	p.first_person = true; p._in = 1.0; p.pitch = -0.1; bo.pos = home + Vector3(1.2, 0, 0); r.go.call(1.0)
+	# caught with the key held: over, also when it is let go up there or only once you are free again
+	hold.call(true); r.go.call(0.4); ok(dye.held and dye.known, "held"); s.request(2, "lift", [1]); r.go.call(0.06); ok(p.on == -2 and not dye.held, "caught: over"); hold.call(false); r.go.call(0.1); ok(World.mine() == plain, "without a dye")
+	hold.call(true); r.go.call(0.3); ok(not dye.held and p.on == -2, "nor does it begin on a shoulder"); s.request(2, "throw", [s.players[1].pos, Vector3(0, 9, -9), 1]); r.go.call(0.2); ok(p.tumbling and not dye.held, "still down when thrown"); hold.call(false); r.go.call(0.02); hold.call(true); r.go.call(0.3); ok(p.tumbling and not dye.held, "nor in the air"); hold.call(false); r.go.call(3.0); ok(p.hands() and World.mine() == plain, "nothing happened")
+	hold.call(true); r.go.call(0.3); p.fling(Vector3(0, 6, 0), p.pos); r.go.call(0.1); ok(not dye.held, "flung with it held: over"); hold.call(false); r.go.call(2.0)
+	# afloat
+	for x in 14: r.put.call("belt1", Vector2i(30 + x, 60))
+	p.pos = s.terrain.at(Vector2(61, 121)) + Vector3.UP * 0.4; r.go.call(0.4); hold.call(true); r.go.call(0.2); ok(dye.held, "in the water on your feet"); f._into(true); r.go.call(0.06); ok(f.drift != null and not dye.held, "lying down ends it"); hold.call(false); r.go.call(0.02); hold.call(true); r.go.call(0.3); ok(f.drift != null and not dye.held, "nor does it begin afloat"); hold.call(false); f._stand(Vector3.ZERO); r.go.call(0.5); ok(World.mine() == plain, "and the robe is as it was")
+	# somebody on your own shoulder is not what you look at, and stays there
+	p.pos = home; p.vel = Vector3.ZERO; r.go.call(7.0); bo.pos = p.pos + p.fwd() * 1.4; r.go.call(0.8); w.looks[2] = Look.dyed(Look.saint(3), Color("b06a90")); f.take_up(2, "lift", Data.CARRY.pace); r.go.call(0.4); ok(bo.on == -1, "Bo is up"); hold.call(true); var seen := 0
+	for yaw in 12: p.yaw = yaw * TAU / 12.0; r.go.call(0.3); seen += int(dye.person(p.cam.global_position, -p.cam.global_basis.z) == 2)
+	ok(seen == 0, "the one on your shoulder is in the way %d times of 12" % seen); ok(dye.held and dye.known, "the garden is seen past them"); var c: Color = dye.colour; hold.call(false); r.go.call(0.1); ok(Look.robe_of(World.mine()) == c and bo.on == -1 and p.manner == Figures.CARRY, "taken, and Bo is still up"); f._put(p.pos + p.fwd()); r.go.call(0.3)
+	# who lies in a stream is there where they lie, not where they would stand
+	bo.anim = Figures.FLOAT; bo.pos = p.pos + Vector3(0, 0.3, -3); r.go.call(1.0); var at: Vector3 = w.ents.people[2].at; var o := p.pos + Vector3.UP * 1.7; ok(dye.person(o, (at + Vector3.UP * 0.1 - o).normalized()) == 2 and dye.person(o, (at + Vector3.UP * 1.5 - o).normalized()) == 0, "a floating friend: %d, above them %d" % [dye.person(o, (at + Vector3.UP * 0.1 - o).normalized()), dye.person(o, (at + Vector3.UP * 1.5 - o).normalized())]); bo.pos = home + Vector3(60, 0, 0); bo.anim = 0
+	# a tablet that hangs, or the frame to carve one, is put away as a plan is. The stone in your hands stays
+	Stage.belt(s, "belt1", Vector2i(60, 40), Vector2i(62, 40)); s.parts.tablets._add(Pattern.take(s.fac, Rect2i(60, 40, 3, 1)), "Bo"); r.go.call(0.3); t._take_up(1); r.go.call(0.4); t.press(); r.go.call(0.6); ok(t.mode == t.HANG, "it hangs"); hold.call(true); r.go.call(0.3); ok(t.mode == t.NONE and dye.held and dye.known and t.up == 1, "put away, the stone is not: %d, %s, %d" % [t.mode, dye.held, t.up]); hold.call(false); r.go.call(0.2)
+	Settings.profile.look = had; _leave(r); w.queue_free(); await get_tree().process_frame
+## Through a burrow the picture goes over the ground, over the mounds at both ends and whatever stands between them, and never cuts.
+func test_burrow() -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var f: Feature = r.f; p.weapon = 0
+	var O := Vector2i(30, 42)
+	for q in [["belt1", ""], ["belt2", ""], ["belt1", "smelter"], ["belt3", "smelter"]]:
+		O.y += 8; for x in 16: if x <= 4 or x >= 9: r.put.call("tunnel" if x in [4, 9] else q[0], O + Vector2i(x, 0))
+		if q[1]: r.put.call(q[1], O + Vector2i(5, -1))
+		r.go.call(0.3)
+		for eyes in [true, false]: for pitch in [-0.1, -0.5]:
+			if f.drift: f._stand(Vector3.ZERO)
+			p.first_person = eyes; p._in = float(eyes); p.dist = 4.4; p.pitch = pitch; p.yaw = -PI * 0.5; p.body_yaw = p.yaw; p.pos = s.terrain.at((Vector2(O) + Vector2(0.6, 0.5)) * 2.0) + Vector3.UP * 0.4; p.vel = Vector3.ZERO; r.go.call(0.6); f._into(true); r.go.call(0.3, Callable(), 1.0 / 60.0)
+			var saw := {last = p.cam.global_position, most = 0.0, where = 0.0, low = INF, within = 0, deep = 0}; var mouth := (O.x + 4.5) * 2.0
+			while f.drift and p.pos.x < mouth + 14.0:
+				r.go.call(1.0 / 60.0, Callable(), 1.0 / 60.0); var c: Vector3 = p.cam.global_position; var d: float = c.distance_to(saw.last); saw.last = c; if d > saw.most: saw.most = d; saw.where = p.pos.x - mouth
+				saw.low = minf(saw.low, c.y - s.terrain.height(c.x, c.z)); saw.within += int(p.surface(c, 0.0).size() > 2); saw.deep += int(f.drift != null and f.drift.under)
+			var fast: float = Data.BUILDINGS[q[0]].speed * 20.0 / 60.0; var name := "%s%s, eyes %s, looking %.1f" % [q[0], " under a machine" if q[1] else "", eyes, pitch]
+			ok(saw.deep > 5 and saw.most < fast + 0.4, "%s: %.2f m in a frame at %.1f m from the mouth" % [name, saw.most, saw.where]); ok(saw.low > 0.2 and saw.within == 0, "%s: %.2f m above the ground, %d frames inside something" % [name, saw.low, saw.within])
+	_leave(r); r.w.queue_free(); await get_tree().process_frame
+## Hands, shoulder, stream and Tower through the real client. The other one is a person of the host's own making.
+func test_carry() -> void:
+	var s := Sim.new(5); Stage.rich(s, 9, false); s.trust = true; var a := s.join(1, "Asher"); var b := s.join(2, "Benjamin"); var C := Data.CARRY; Settings.temp = true
+	# a stream of 8 tiles into a crate, one into a Tower, a mast
+	var T := Vector2i(35, 35); for x in 8: s.fac.add("belt1", T + Vector2i(x, 0), 0); s.fac.add("belt1", T + Vector2i(x, 8), 0)
+	s.fac.add("crate", T + Vector2i(8, 0), 0); var tower := s.fac.add("seller", T + Vector2i(8, 7), 0); var mast := s.fac.add("mast", T + Vector2i(-12, 0), 0)
+	ok(tower != null and mast != null, "a place to try it"); var home := s.terrain.at(Vector2(T) * 2.0 + Vector2(6, 7)); a.pos = home; b.pos = home + Vector3(0, 0, -1.6); b.pos.y = s.terrain.height(b.pos.x, b.pos.z)
+	Net.sim = s; Net.ready_peers = {}; var mute := [false]; var w := World.new(); add_child(w); w.set_process(false)
+	var lost := []; s.emit = func(m, d, to = 0):
+		if not (to in [0, 1] or to < -1): return
+		if mute[0]: lost.append([m, d])
+		else: w._on(m, d)
+	var hi := s.welcome(1); hi.you = 1; hi.pos = home; w.setup(hi); var p := w.player; var v := w.ents; var f: Feature = w.feature("carry"); var clock := [1.0, 0.0]
+	var saw := {jump = 0.0, last = Vector3.INF, own = 0.0, was = Vector3.INF, cam = 0.0, eye = Vector3.INF}
+	var go := func(sec: float) -> void:
+		for i in roundi(sec / 0.02):
+			clock[0] += 0.02; clock[1] += 0.02; b.stamp = clock[0]; if clock[1] >= 0.0999: clock[1] = 0.0; s.tick(); w._on("state", s.slow_state())
+			if p.on == 0: a.pos = p.pos; a.yaw = p.body_yaw; a.anim = p.anim
+			v.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot()))); w._process(0.02); w.hud._frame(0.02)
+			if v.people.has(2) and v.people[2].has("at"): var at: Vector3 = v.people[2].at; if saw.last.is_finite(): saw.jump = maxf(saw.jump, at.distance_to(saw.last)); saw.last = at
+			if saw.was.is_finite(): saw.own = maxf(saw.own, p.pos.distance_to(saw.was)); saw.was = p.pos
+			if saw.eye.is_finite(): saw.cam = maxf(saw.cam, p.cam.global_position.distance_to(saw.eye))
+			saw.eye = p.cam.global_position
+	var press := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
+	var look := func(at: Vector3) -> void: var d: Vector3 = at - (p.pos + Vector3.UP * 1.7); p.yaw = atan2(-d.x, -d.z); p.body_yaw = p.yaw; p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	p.control = true; p.pos = home; await get_tree().process_frame; look.call(b.pos + Vector3.UP); go.call(0.5)
+	ok(p.target.get("use", "") == "lift" and p.target.text == "Carry Benjamin" and p.target.by == "carry", "somebody to carry: %s" % [p.target]); p.yaw += 1.2; go.call(0.1); ok(p.target.get("use", "") != "lift", "only who you look at")
+	var near_: bool = p.first_person; p.first_person = false; p.dist = 6.0; p.yaw -= 1.2; p.pitch = -0.1; go.call(1.0); ok(p.target.get("use", "") == "lift", "from behind as well"); p.yaw += 1.2; go.call(0.3); ok(p.target.get("use", "") != "lift", "but not to the side"); p.first_person = near_; go.call(1.0)
+	look.call(b.pos + Vector3.UP); b.fair = false; go.call(0.2); ok(p.target.get("use", "") != "lift", "nor who has opted out"); b.fair = true; go.call(0.2)
+	# up, seen in the same frame, though the host takes its time
+	mute[0] = true; Net.sim = Sim.new(6); p.command("use"); ok(v.people[2].on == -1 and p.manner == Figures.CARRY and p.bound and p.pace == C.pace and f.busy(), "on your shoulder at once"); v.own(0.02); ok(v.people[2].at.y > p.pos.y + 1.2, "and drawn there")
+	go.call(0.3); ok(v.people[2].on == -1, "while the host thinks"); go.call(0.5); ok(v.people[2].on == 0 and not p.bound and p.pace == 1.0 and p.manner == 0 and not f.busy(), "it says nothing: all back"); mute[0] = false; Net.sim = s; a.seq = Net.sent
+	go.call(0.3); look.call(b.pos + Vector3.UP); go.call(0.1); p.command("use"); ok(b.on == -1, "asked and done"); go.call(0.2); ok(p.anim == Figures.CARRY and p.target.use == "set_down", "hands full"); ok(w.hud.prompt.visible and not w.hud.prompt_g.visible, "a prompt without a bar")
+	p.set_build("belt1"); p.command("remove"); p.command("roll"); p.command("swap"); p._guard(true); ok(p.build == "" and not p.removing and p.dodge_t == 0.0 and not p.rmb, "no building, rolling or guarding"); p._guard(false)
+	press.call(KEY_W, true); p.yaw = PI; var from := p.pos; go.call(0.2); from = p.pos; var worst := 0.0
+	for i in 50: go.call(0.02); worst = maxf(worst, v.people[2].at.distance_to(v.seat_at(-1, 0, 2).origin))
+	var ran := p.pos.distance_to(from); ok(ran > 1.5 and ran <= Player.WALK * C.pace + 0.05, "slowly: %.2f m in a second" % ran); ok(worst < 0.15, "never off the shoulder: %.3f" % worst); press.call(KEY_W, false); go.call(0.2)
+	# down again
+	p.command("use"); ok(b.on == 0 and b.pos.distance_to(p.pos) < 1.3 and v.people[2].on == 0 and not p.bound, "set down a step ahead"); b.anim = 0; go.call(0.3); look.call(b.pos + Vector3.UP); go.call(0.2); ok(p.target.get("use", "") != "lift", "and they rest"); go.call(6.0); look.call(b.pos + Vector3.UP); go.call(0.1); ok(p.target.get("use", "") == "lift", "for six seconds")
+	# thrown: their own machine is a quarter of a second behind
+	p.command("use"); go.call(0.3); saw.last = Vector3.INF; saw.jump = 0.0; p.yaw = PI; p.body_yaw = PI; go.call(0.1); p._press(); p._release(); ok(b.on == 0 and v.over.has(2) and v.over[2][3] == Figures.TUMBLE and p.act == 0 and not p.lmb, "off they go"); var at: Vector3 = b.pos; var fly: Vector3 = p.fwd() * C.throw.x + Vector3.UP * C.throw.y
+	for i in 100:
+		if i > 12: b.anim = Figures.TUMBLE; at += fly * 0.02; fly.y -= Player.G * 0.02; at.y = maxf(at.y, s.terrain.height(at.x, at.z)); if at.y <= s.terrain.height(at.x, at.z): fly = Vector3.ZERO; b.anim = 0
+		b.pos = at; go.call(0.02)
+	ok(saw.jump < 0.35, "nobody jumps: %.2f m in a frame" % saw.jump); ok(not v.over.has(2) and v.people[2].at.distance_to(b.pos) < 0.3 and v.people[2].at.distance_to(p.pos) > 4.0, "and lie where they fell")
+	# carried yourself, by the host's word
+	p.pos = home; b.pos = home + Vector3(1, 0, 0); b.anim = Figures.CARRY; go.call(1.0); p.weapon = 1; saw.cam = 0.0; s.request(2, "lift", [1]); ok(p.on == -2, "lifted"); go.call(0.3); ok(saw.cam < 0.6, "the view glides up there: %.2f m in a frame" % saw.cam); ok(p.anim == Figures.CARRIED and p.pos.y > b.pos.y + 1.2 and p.pos.distance_to(b.pos) < 1.8, "over their shoulder: %s" % (p.pos - b.pos)); ok(p.target.get("text", "") == "{jump} break free from Benjamin" and w.hud.prompt_g.visible, "told how to get off, and from whom: %s" % p.target.get("text", "")); b.name = "Ben{use}"; go.call(0.2); ok(p.target.get("text", "") == "{jump} break free from Benuse", "a name is no key: %s" % p.target.get("text", "")); b.name = "Benjamin"; go.call(0.1); ok(not p._afoot() and not p.hands(), "no hands")
+	p.command("use"); p._press(); p._release(); ok(p.on == -2 and p.act == 0, "nothing else helps"); for i in 5: p.command("jump")
+	ok(p.on == -2 and p.target.bar < 0.1, "five kicks"); go.call(0.02); ok(p.target.bar > 0.8, "the bar says how far"); p.command("jump"); ok(p.on == 0 and a.on == 0 and p.vel.y <= 0.0, "the sixth: free on both sides at once"); go.call(0.6); ok(p.grounded and p.anim & 31 != Figures.CARRIED and not f.busy(), "on your feet")
+	go.call(6.2); p.pos = home; b.pos = home + Vector3(1, 0, 0); go.call(0.3); s.request(2, "lift", [1]); go.call(7.5); ok(p.on == -2, "held on"); go.call(0.9); ok(p.on == 0, "after eight seconds in any case"); go.call(6.2)
+	# help: whoever has fallen lies there quietly
+	p.pos = home; go.call(0.1); s.parts.carry.lift(b, a, true); go.call(0.3); ok(p.on == -2 and p.seat == Sim.HELPED and p.target.is_empty() and v.people[1].on == -2, "carried home, nothing to say"); for i in 8: p.command("jump")
+	ok(p.on == -2, "nor to kick"); s.let_go(a, home); go.call(0.3); ok(p.on == 0, "set down"); b.pos = home + Vector3(0, 0, -1.2); b.anim = 0; b.dead = 5.0; ok(s.parts.carry.lift(a, b, true), "and the other way round"); go.call(0.3); ok(v.people[2].on == -1 and p.pace == C.help and p.manner == Figures.CARRY and p.target.get("use", "") == "set_down" and not v.people[2].at.is_equal_approx(b.pos), "a fallen friend on your own shoulder"); p._press(); p._release(); ok(b.on == -1, "never thrown"); p.command("use"); ok(b.on == 0, "but set down"); b.dead = 0.0; go.call(0.3)
+	# thrown yourself, into the stream
+	b.pos = home + Vector3(1, 0, 0); go.call(0.3); s.request(2, "lift", [1]); go.call(0.3); ok(p.on == -2, "up again"); var stream := Vector2(T) * 2.0 + Vector2(3, 1); var to := s.terrain.at(stream); var start: Vector3 = p.pos; saw.was = Vector3.INF; saw.own = 0.0
+	var t_ := 0.9; s.request(2, "throw", [start, Vector3((to.x - start.x) / t_, 7.0, (to.z - start.z) / t_)]); ok(p.tumbling and p.anim == 0 or p.manner == Figures.TUMBLE, "head over heels"); go.call(0.4); ok(p.tumbling and p.pos.y > start.y and f.busy(), "through the air"); go.call(1.0)
+	ok(f.drift != null and p.manner == Figures.FLOAT and absf(p.pos.z - to.z) < 0.1, "down in the stream: %s" % [p.pos - to]); ok(saw.own < 0.6, "without a jump: %.2f" % saw.own); ok(v.middle(v.people[1]).y < p.pos.y + 0.2 and v.face(v.people[1]).distance_to(p.pos) < 1.0, "the light lies down too"); ok(p.target.get("text", "") == "{walk} stand up", "and how to get out"); var x0 := p.pos.x; go.call(1.0); ok(absf(p.pos.x - x0 - 4.0) < 0.3, "as fast as the water: %.2f" % (p.pos.x - x0))
+	p.command("jump"); ok(f.drift == null and p.manner == 0 and not p.bound, "up"); go.call(0.5)
+	# down by yourself, to the crate
+	p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; p.vel = Vector3.ZERO; go.call(0.1); press.call(KEY_C, true); go.call(0.4); ok(f.drift == null, "kneeling is not lying yet"); go.call(0.3); ok(f.drift != null, "now it is"); press.call(KEY_C, false)
+	saw.was = Vector3.INF; saw.own = 0.0; go.call(4.3); ok(f.drift == null and not s.parts.carry.gone.has(1) and p.pos.distance_to(to) > 8.0 and absf(p.pos.z - to.z) > 0.9, "a crate takes nobody: aside: %s" % [p.pos - to]); ok(saw.own < 0.6, "smoothly: %.2f" % saw.own)
+	# turned underneath, through a burrow, and struck
+	p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; go.call(0.1); f._into(true); go.call(0.4); while fposmod(p.pos.x, 2.0) > 0.12: go.call(0.02)
+	var under: Factory.B = w.fac.at(Factory.tile(p.pos)); saw.was = p.pos; saw.own = 0.0; var steep := 0.0; w.fac.set_rot(under, 1)
+	for i in 20: go.call(0.02); steep = maxf(steep, saw.own)
+	ok(steep < 0.25, "a stream turned underneath takes you round, not across: %.2f m in a frame" % steep); w.fac.set_rot(under, 0); if f.drift: f._stand(Vector3.ZERO)
+	for x in [2, 6]: var o: Factory.B = w.fac.at(T + Vector2i(x, 0)); w.gone(o.id, false, true); w.placed([900 + x, "tunnel", T + Vector2i(x, 0), 0, 50.0, "", ""], false)
+	go.call(0.3); p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; go.call(0.1); f._into(true); var deep := 0; var eye := 9.0; saw.was = p.pos; saw.own = 0.0
+	for i in 150: go.call(0.02); if f.drift and f.drift.under: deep += 1; ok(p.pos.y < s.terrain.height(p.pos.x, p.pos.z) - 2.0, "below") if deep == 5 else null; eye = minf(eye, p.cam.global_position.y - s.terrain.height(p.cam.global_position.x, p.cam.global_position.z)) if deep > 5 else eye
+	ok(deep > 34 and deep < 46 and eye > 0.2, "under the ground for %d frames, the camera never: %.2f" % [deep, eye]); ok(p.pos.y > s.terrain.height(p.pos.x, p.pos.z) - 0.1, "and up again"); ok(saw.own < 1.2, "down and up again without a jump: %.2f m in a frame" % saw.own)
+	if f.drift: f._stand(Vector3.ZERO)
+	go.call(1.0); p.pos = s.terrain.at(Vector2(T) * 2.0 + Vector2(5, 17)) + Vector3.UP * 0.4; go.call(0.1); f._into(true); go.call(0.2); ok(f.drift != null, "in the other one"); w._on("hurt", [5.0, Vector2.ZERO]); go.call(0.04); ok(f.drift == null and not p.bound, "a blow ends it"); go.call(0.5)
+	# sold
+	p.pos = s.terrain.at(Vector2(T) * 2.0 + Vector2(11, 17)) + Vector3.UP * 0.4; go.call(0.1); f._into(true); var had := s.credits; go.call(3.0); ok(s.credits == had + C.silver and s.parts.carry.gone.has(1) and v.over.get(1, [0]) == [] and p.focus.is_finite() and p.focus.y > s.terrain.height(p.focus.x, p.focus.z) + 8.0, "sold, and gone from sight"); w.aura._process(0.0); ok(w.aura.multimesh.visible_instance_count == 2, "their light with them"); ok(f.busy() and p.target.is_empty(), "hands off")
+	go.call(1.6); ok(not v.over.has(1) and not s.parts.carry.gone.has(1) and p.tumbling and p.pos.y > s.terrain.height(p.pos.x, p.pos.z) + 5.0, "out of the sky"); go.call(4.0); ok(p.grounded and not p.bound and p.hands() and p.p2().distance_to(mast.center()) < 9.0 and s.fac.at(Factory.tile(p.pos)) == null and s.players[1].hp == Data.PLAYER_HP, "beside the mast, unhurt: %s" % (p.p2() - mast.center()))
+	p.pos = s.terrain.at(Vector2(T) * 2.0 + Vector2(11, 17)) + Vector3.UP * 0.4; go.call(0.1); had = s.credits; f._into(true); go.call(3.4); ok(s.credits == had and f.drift == null and not v.over.has(1), "not twice in two minutes: spat out"); go.call(1.0); ok(p.hands(), "free")
+	# whom you look at from behind: not who stands beside you while you look at a machine, and a vehicle goes first
+	if f.drift: f._stand(Vector3.ZERO)
+	var flat := func(at_: Vector3) -> Vector3: at_.y = s.terrain.height(at_.x, at_.z); return at_
+	var lone := func() -> void: s.let_go(b); p.unbind(); s.parts.carry.rest.clear(); f.rest.clear(); s.parts.carry.chain.clear(); f.chain.clear(); p.vel = Vector3.ZERO; b.anim = 0; b.stamp = clock[0]
+	var works := s.fac.add("smelter", T + Vector2i(2, -4), 0); w.placed([works.id, works.type, works.pos, works.rot, works.hp, "", ""], false); lone.call(); p.pos = flat.call(Vector3(works.center().x, 0, works.center().y + 4.2)); p.yaw = 0.0; p.body_yaw = 0.0; p.pitch = -0.2; p.dist = 4.4; p.weapon = 0
+	for third in [true, false]:
+		p.first_person = not third
+		for o: Vector2 in [Vector2(30, 0), Vector2(1.0, 0), Vector2(-1.0, 0), Vector2(1.3, 0), Vector2(0, 1.5), Vector2(0.5, 1.8), Vector2(0, 2.0), Vector2(-0.9, -0.5)]:
+			b.pos = flat.call(p.pos + Vector3(o.x, 0, o.y)); go.call(0.8); ok(p.target.get("use", "") == "panel", "%s, a friend at %s: the machine you look at, not %s" % ["from behind" if third else "through your eyes", o, p.target.get("text", "")])
+	p.first_person = false; var side: Vector3 = (p.cam.global_position - p.pos).slide(Vector3.UP); go.call(0.8); side = Vector3((p.cam.global_position - p.pos).x, 0, 0); b.pos = flat.call(p.pos + side + Vector3(0, 0, -1.4)); go.call(0.5); ok(p.target.get("use", "") == "lift", "the crosshair on the friend: the friend, %s" % [p.target.get("text", "")])
+	v.view[77] = {id = 77, kind = "harvester", sub = "", driver = 0, state = "", x = 0.0, pos = p.p2() + Vector2(6, 0)}; p._aim(); ok(p.target.get("use", "") == "enter" and p.target.id == 77, "a harvester within reach goes first"); v.view[77].pos = p.p2() + Vector2(20, 0); p._aim(); ok(p.target.get("use", "") == "lift", "not one far away"); v.view.erase(77)
+	p.yaw = PI; p.body_yaw = PI; p.pitch = -0.1; b.pos = flat.call(p.pos + Vector3(0, 0, 1.4)); go.call(0.8); ok(p.target.get("use", "") == "lift", "straight ahead of the body, with nothing else there"); p.first_person = true
+	# both hands full: the pick is out of them, and one text is enough
+	lone.call(); p.pos = home; p.yaw = 0.0; p.body_yaw = 0.0; b.pos = flat.call(home + Vector3(0, 0, -1.4)); go.call(0.5); p.weapon = 2; p._press(); go.call(0.4); ok(p.lmb, "digging"); f.take_up(2, "lift", C.pace); ok(b.on == -1 and not p.lmb, "nothing stays pressed"); var dug: float = p.mine_t; go.call(0.4); ok(p.mine_t <= dug and p.anim & 31 == Figures.CARRY, "no digging with full hands"); p._release(); p.weapon = 0
+	w.hud._hint(); ok(w.hud.hint.text == "{hit} throw" and p.target.text == "Set down", "said once: %s" % w.hud.hint.text); s.let_go(b); go.call(0.8); s.parts.carry.rest.clear(); b.dead = 5.0; s.parts.carry.lift(a, b, true); go.call(0.3); w.hud._hint(); ok(w.hud.hint.text == "", "nothing twice for the fallen: %s" % w.hud.hint.text); s.let_go(b); b.dead = 0.0; go.call(0.3)
+	# below nobody gets at you and nothing brings you up before the far end
+	b.pos = home + Vector3(30, 0, 0)
+	for how in ["jump", "blow", "enemy"]:
+		lone.call(); p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; go.call(0.1); f._into(true); for i in 100: go.call(0.02); if f.drift == null or f.drift.under: break
+		go.call(0.2); ok(f.drift != null and f.drift.under, "below"); var life: float = w.my_stat()[2]
+		match how:
+			"jump": p.command("jump")
+			"blow": w._on("hurt", [5.0, Vector2.ZERO])
+			"enemy": w._struck([5.0, p.p2() + Vector2(1, 0), true, 0, 0.0])
+		go.call(0.04); ok(f.drift != null and f.drift.under and p.pos.y < s.terrain.height(p.pos.x, p.pos.z) - 2.0, "still below: " + how); ok(how != "enemy" or w.my_stat()[2] == life, "and unhurt"); for i in 100: go.call(0.02); if f.drift == null or not f.drift.under: break
+		ok(p.p2().distance_to(w.fac.at(T + Vector2i(6, 0)).center()) < 1.2, "up at the far end: %s" % how); go.call(0.2); if f.drift: f._stand(Vector3.ZERO)
+	# thrown on a bad line. Their own machine flies `late` seconds behind yours: nobody goes backwards, nobody jumps
+	var hurl := func(late: float, walk: bool, how := "") -> Dictionary:
+		lone.call(); p.first_person = true; p.pos = flat.call(home + Vector3(0, 0, 14)); p.yaw = PI; p.body_yaw = PI; b.pos = flat.call(p.pos + Vector3(0, 0, 1.4)); go.call(0.8); f.take_up(2, "lift", C.pace); go.call(0.5); if walk: press.call(KEY_W, true); go.call(0.6)
+		var going := Vector3(p.vel.x, 0, p.vel.z); if how == "loose": mute[0] = true; s.parts.carry._loose(b); mute[0] = false   # free a moment before the throw arrives
+		if how == "struck": mute[0] = true; lost.clear(); s.take_hit(b, 1.0, Vector2.ZERO, true, "")
+		p._press(); p._release(); mute[0] = false; var from_ := b.pos; var r := {on = b.on, back = 0.0, step = 0.0, up = 0.0, slow = 0.0}; var q: Vector3 = b.pos; var z0 := q.z; var go_: Vector3 = p.fwd() * C.throw.x + Vector3.UP * C.throw.y + going; var far := 0.0; var was: Vector3 = v.people[2].at; r.most = Vector2(go_.x, go_.z).length() * 0.02
+		for i in 170:
+			if i * 0.02 < late: b.anim = Figures.CARRIED; b.pos = q - going * (late - i * 0.02)   # there you still carry them, and have not come as far
+			else:
+				b.anim = Figures.TUMBLE; go_.y -= Player.G * 0.02; if how == "hit" and q.z - z0 > 4.0: go_ = Vector3(0, go_.y, 0)
+				q += go_ * 0.02; var g: float = s.terrain.height(q.x, q.z); if q.y <= g: q.y = g; go_ = Vector3.ZERO; b.anim = 0
+				b.pos = q
+			if how == "caught" and i == 40: s.hold(b, -1, 0)
+			if how == "dead" and i == 25: b.dead = 5.0
+			if b.dead: go_ = Vector3(0, go_.y, 0); b.anim = 0
+			if how in ["loose", "struck"]: q = from_; b.pos = q; b.anim = 0; if i == roundi(late * 50.0): for l in [["loose", [2]]] if how == "loose" else lost.filter(func(l): return l[0] == "missed"): w._on(l[0], l[1])
+			go.call(0.02); var now_: Vector3 = v.people[2].at; far = maxf(far, now_.z); r.far = far - z0; if v.over.has(2): r.until = i * 0.02
+			r.back = maxf(r.back, far - now_.z); r.step = maxf(r.step, Vector2(now_.x - was.x, now_.z - was.z).length()); r.up = maxf(r.up, absf(now_.y - was.y)); was = now_
+		if walk: press.call(KEY_W, false)
+		r.off = was.distance_to(q); r.over = v.over.has(2); r.way = was.z - z0; return r
+	for late in [0.1, 0.2, 0.3, 0.4, 0.5]:
+		for walk in [false, true]:
+			var r: Dictionary = hurl.call(late, walk); ok(r.on == 0 and r.way > 6.0, "a throw, %.1f m" % r.way); ok(r.back < 0.05, "%.1f s late, walking %s: %.2f m backwards" % [late, walk, r.back]); ok(r.step < r.most + 0.03 and r.up < 0.35, "no jump: %.2f m of %.2f in a frame, %.2f up or down" % [r.step, r.most, r.up]); ok(not r.over and r.off < 0.1, "and their own again: %.2f m off" % r.off)
+	var hit: Dictionary = hurl.call(0.2, false, "hit"); ok(hit.step < 0.32 and not hit.over and hit.off < 0.1, "they ran into something you do not see: over to them, %.2f m in a frame, %.2f off" % [hit.step, hit.off]); hurl.call(0.2, false, "caught"); ok(b.on == -1 and not v.over.has(2) and v.people[2].at.distance_to(v.seat_at(-1, 0, 2).origin) < 0.2, "caught again: on the shoulder"); s.let_go(b); go.call(0.5)
+	for how in ["loose", "struck"]: hit = hurl.call(0.2, false, how); ok(hit.on == 0 and hit.far < 5.0 and hit.until < 0.8 and hit.off < 0.1 and hit.step < 0.45, "the host says they were free already (%s): back at once, not at the end: %.1f m away, %.1f s, %.2f m in a frame" % [how, hit.far, hit.until, hit.step])
+	ok(f.rest.get(2, 0.0) <= f._now, "a blow is no rest")
+	# one prank, however often they are caught: nobody is offered whom the host would refuse
+	lone.call(); p.first_person = true; p.pos = flat.call(home + Vector3(0, 0, 14)); p.yaw = PI; p.body_yaw = PI; var toss := func() -> void: f.take_up(2, "lift", C.pace); go.call(0.3); p._press(); p._release(); b.pos = flat.call(p.pos + Vector3(0, 0, 1.4)); b.anim = 0
+	var offered := func() -> bool: go.call(0.1); return p.target.get("use", "") == "lift"
+	b.pos = flat.call(p.pos + Vector3(0, 0, 1.4)); go.call(0.5); toss.call(); go.call(3.4); ok(offered.call(), "caught"); toss.call(); go.call(3.5); ok(offered.call(), "7.7 s after the first lift"); go.call(0.5); ok(not offered.call(), "8 s: nobody any more"); f.chain.clear(); go.call(0.6); ok(not offered.call(), "nor for whoever joins now"); go.call(0.7); ok(not offered.call(), "5.7 s after the throw"); go.call(0.6); ok(offered.call(), "and again")
+	# and in their hands yourself: the bar goes on where it was
+	lone.call(); s.parts.carry.chain.clear(); p.pos = home; b.pos = flat.call(home + Vector3(1, 0, 0)); go.call(0.5); s.request(2, "lift", [1]); go.call(2.0); for i in 2: p.command("jump")
+	go.call(0.1); s.request(2, "throw", [p.pos, Vector3(0, 5, 0), 1]); go.call(2.0); p.pos = flat.call(home + Vector3(0, 0, 0.5)); go.call(0.2); s.request(2, "lift", [1]); go.call(0.1); ok(p.on == -2 and absf(p.target.bar - 4.4 / 8.0) < 0.04, "4.4 s are over: %.2f" % p.target.get("bar", 0.0))
+	for i in 3: p.command("jump")
+	ok(p.on == -2, "five kicks in two holds"); go.call(0.02); ok(p.target.bar > 0.8, "seen: %.2f" % p.target.get("bar", 0.0)); p.command("jump"); ok(p.on == 0 and a.on == 0, "the sixth"); go.call(6.4)
+	p.pos = home; b.pos = flat.call(home + Vector3(1, 0, 0)); go.call(0.3); s.request(2, "lift", [1]); go.call(0.1); ok(p.on == -2 and p.target.bar < 0.05, "and anew after the rest: %.2f" % p.target.get("bar", 1.0)); s.let_go(a, home); go.call(0.3)
+	for late in [0.1, 0.3]: hit = hurl.call(late, false, "dead"); ok(hit.step < 0.45 and hit.up < 0.45 and hit.off < 0.1 and v.people[2].act == Figures.DEAD, "whoever falls in the air: %.1f s late, %.2f m in a frame, %.2f up or down" % [late, hit.step, hit.up]); b.dead = 0.0
+	# against the wall of a house, on both machines
+	lone.call(); var post := Factory.tile(home + Vector3(0, 0, 17)); for x in range(-2, 3): var o := s.fac.add("panel", post + Vector2i(x, 0), 1); ok(o != null, "a wall") if x == 0 else null; if o: w.placed([o.id, o.type, o.pos, o.rot, o.hp, "", ""], false)
+	p.pos = flat.call(home + Vector3(0, 0, 14)); p.yaw = PI; p.body_yaw = PI; b.pos = flat.call(p.pos + Vector3(0, 0, 1.4)); go.call(0.5); f.take_up(2, "lift", C.pace); go.call(0.3); p._press(); p._release(); var deepest := 0.0; for i in 40: go.call(0.02); deepest = maxf(deepest, v.people[2].at.z)
+	ok(b.on == 0 and deepest < post.y * 2.0 and deepest > p.pos.z, "a house wall stops them: %.2f m before it" % (post.y * 2.0 - deepest)); go.call(2.5)
+	# nobody stays hidden
+	for how in ["thrown", "dead", "vehicle", "left", "nothing"]:
+		w._on("sold", [2, "Asher", tower.id]); ok(v.over.get(2, [0]) == [], "gone"); go.call(0.1)
+		match how:
+			"thrown": w._on("thrown", [2, 0, home, Vector3.ZERO])
+			"dead": b.dead = 5.0
+			"vehicle": b.vehicle = 99
+			"left": s.parts.carry.left(b); s.players.erase(2)
+			"nothing": go.call(4.2)
+		go.call(0.1); ok(not v.over.has(2) and f.gone.is_empty(), "seen again: " + how); b.dead = 0.0; b.vehicle = 0; if how == "left": s.players[2] = b; go.call(0.1)
+	ok(v.people.has(2) and not v.over.has(2), "and back"); f._into(false) if f._wet(p.pos) else null; p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; go.call(0.1); f._into(true); ok(f.drift != null, "once more"); p.fall(); go.call(0.1); ok(f.drift == null and p.manner == 0 and not p.guide.is_valid(), "whoever falls floats no further"); p.dead = false
+	Net.sim = null; s.emit = func(_m, _d, _p = 0): pass
+	w.queue_free(); await get_tree().process_frame
 ## Hold over a colour, let go, and the robe takes it. Anything that comes between ends it and nothing happens.
 class Page_:
 	func on_build(_t: String) -> void: pass

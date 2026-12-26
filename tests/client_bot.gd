@@ -408,6 +408,7 @@ func wing_driver() -> bool:
 	ok = step("carried for %.0f s, up to %.0f m high" % [t - t0, top], top > 15.0 and t - t0 > 5.0) and ok; ok = step("hangs %.2f m off the hooks at most, rider %.2f m from the hull, largest step %.1f m" % [most, gap, jump], most < 0.5 and gap < 1.5 and jump < 6.0) and ok
 	await wait(1.0); ok = step("still at the wheel, on the sand", p.vehicle == g.id and not p.dead and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 1.0) and ok; var from := p.vpos; mouse(true); await wait(0.1); mouse(false); key(KEY_W, true); ok = step("drives and digs", await until(func(): return p.vpos.distance_to(from) > 8.0 and g.hopper > 20.0, 40.0)) and ok; key(KEY_W, false); await wait(4.0); return ok
 func net() -> bool:
+	Net.message.connect(func(m: String, d: Variant): if m == "chat" and d[1] == "looked": _looked[d[0]] = true)
 	var me := w.my_id; seed(me); await wait(1.5); var p := w.player; var ang := (String(Net.my_name).to_int() - 1) * TAU / 8.0; await walk(Vector2.from_angle(ang) * 46.0, 3.0, 14.0); await until(func(): return t > 17.0, 20.0); var base := Vector2i(floori(p.pos.x * 0.5) - 3, floori(p.pos.z * 0.5) + 2)
 	Net.send("chat", ["hello from %d" % me]); for i in 6: w.guess.act("build", ["belt1", base + Vector2i(i, 0), 0])
 	w.guess.act("remove", [w.fac.at(base + Vector2i(5, 0)).id if w.fac.at(base + Vector2i(5, 0)) else 0]); await wait(1.5)   # taken back before the host has even heard of it
@@ -422,8 +423,29 @@ func net() -> bool:
 	# the bots are seconds apart. Everybody's look is the last thing they do and comes after all their other news, so then the worlds can be compared
 	var late := func() -> Array: return w.ents.people.keys().filter(func(i): return worn.call(i) != Look.any(i))
 	await until(func(): return late.call().is_empty(), 20.0); var looks: Array = w.ents.people.keys().map(func(i): return [i, worn.call(i)])
-	looks.sort(); var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify({id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, looks = hash(looks), late = late.call().size(), rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext})); f.close(); var all := w.ents.people.size() >= 8
+	looks.sort(); var r := {id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, looks = hash(looks), late = late.call().size(), rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext}; var all := w.ents.people.size() >= 8
+	await _carried(r); var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close(); if r.get("left", false): return all
 	await until(func(): return Array(DirAccess.get_files_at(out.get_base_dir())).filter(func(q): return q.ends_with(".json")).size() >= 8, 25.0); return all   # nobody leaves before the slowest has looked around
+
+## Every second bot lifts the one before it and throws them after 2 s. The last one leaves the game with its friend on the shoulder. Then
+## nobody may hang on somebody who is gone, and all can walk. Only once everybody has compared the worlds: from then on somebody is missing.
+var _looked := {}
+func _carried(r: Dictionary) -> void:
+	var p := w.player; var n: int = w.st.players.size(); var num := String(Net.my_name).to_int(); var ids := {}; for q in w.st.players: ids[String(q[1]).to_int()] = q[0]
+	Net.send("chat", ["looked"]); await until(func(): return _looked.size() >= n, 40.0); p.weapon = 0; r.lifts = num % 2 == 0
+	if r.lifts:
+		var id: int = ids.get(num - 1, 0); var there := func() -> Vector3: return w.ents.people[id].pos if w.ents.people.has(id) else p.pos
+		await walk(Vector2(there.call().x, there.call().z), 2.0, 20.0); var e := t + 15.0
+		while t < e and w.ents.load_() != id:
+			var d: Vector3 = there.call() - p.pos; p.yaw = atan2(-d.x, -d.z); p.pitch = -0.15; key(KEY_W, d.length() > 1.6); await get_tree().process_frame
+			if p.target.get("use", "") == "lift" and p.target.id == id: key(KEY_W, false); await tap(KEY_E); await wait(0.6)   # longer than a guess lasts: the host agrees
+		key(KEY_W, false); r.lifted = w.ents.load_() == id
+		if num == n: r.left = r.lifted; return
+		await wait(1.4); mouse(true); mouse(false)
+	if n % 2 == 0: await until(func(): return not w.ents.people.has(ids.get(n, 0)), 45.0)
+	await wait(3.0)
+	r.attached = w.ents.people.values().filter(func(q): return q.on < 0 and not w.ents.people.has(-q.on)).size(); r.moved = 0.0
+	for i in 4: var from := p.p2(); p.yaw += PI * 0.5; key(KEY_W, true); await wait(1.0); key(KEY_W, false); r.moved = maxf(r.moved, p.p2().distance_to(from))
 
 ## Two clients. Bot1 walks a circle and drives, Bot2 watches it and times its own actions. See tests/feel.sh.
 func feel() -> bool:

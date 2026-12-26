@@ -31,13 +31,14 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 |---|---|---|---|
 | WASD, Shift, Space | walk, run, jump | B | build |
 | Ctrl | broken steps, call no serpents | R / X | rotate / dismantle |
-| Left mouse | dig, cut. Hold for a slow blade | T, P, M, I, J | research, market, map, stores, deeds |
-| Right mouse | guard. Late guards parry | E | use, enter, leave |
+| Left mouse | dig, cut. Hold for a slow blade. With a friend on your shoulder: throw them | T, P, M, I, J | research, market, map, stores, deeds |
+| Right mouse | guard. Late guards parry | E | use, enter, leave, carry a friend |
 | Alt | roll | F | autopilot, in a harvester |
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
-| 1 to 9 | answer a question to the crew | U | hold over a colour, let go: your robe takes it |
+| 1 to 9 | answer a question to the crew | C | kneel. Held on a running stream: lie down in it |
+| U | hold over a colour, let go: your robe takes it | | |
 | O | tablets: carve what you built, lay it again | | |
 
 **Choose your likeness** in the title or the menu: hair, beard, face, raiment, crown and light, in any colour. Your crew sees it at once.

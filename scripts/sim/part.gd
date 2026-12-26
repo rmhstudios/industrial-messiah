@@ -13,6 +13,8 @@ func second() -> void: pass
 func joined(_p: Sim.P) -> void: pass
 ## Before anything of theirs is given back or let go.
 func left(_p: Sim.P) -> void: pass
+## Out of everybody's reach: nothing hurts them.
+func safe(_p: Sim.P) -> bool: return false
 ## Something worth telling happened, see `Sim.happen`. For recording and counting, no rule may hang on it.
 func heard(_what: String, _who: String, _data: Array) -> void: pass
 ## For everyone, twice a second, so keep it small. Empty is not sent.

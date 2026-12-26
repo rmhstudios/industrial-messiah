@@ -9,7 +9,7 @@ var right: VBoxContainer; const W_ := 272.0   ## width of the plate at the right
 var r_wa := UI.Gauge.new(UI.Gauge.TUBE, Vector2(46, 66), UI.WATER); var r_hp := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(180, 30), UI.BONE); var r_sh := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(180, 15), UI.EYES, 0, UI.BONE, {parts = 6.0}); var r_pack := UI.Gauge.new(UI.Gauge.HEAP, Vector2(84, 62), UI.SPICE, 22)
 var r_threat := UI.Gauge.new(UI.Gauge.PAPER, Vector2(232, 34), UI.BAD, 0, UI.BONE, {from = 0.56}); var r_power := UI.Gauge.new(UI.Gauge.BAR, Vector2(112, 12), UI.GOOD); var bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(436, 14), UI.SPICE, 0, UI.BONE, {parts = 20.0}); var obj_bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(276, 12), UI.SPICE)
 var top: UI.Plate; var tr: UI.Plate; var vit: UI.Plate; var hp_box: HBoxContainer; var hp_l: Label; var pw_box: VBoxContainer; var pw_l: Label; var sign_l: Label; var radar: Control; var disc: ColorRect; var obj_why: Label; var _step := -1; var _tips := []; var _tip: Control; var under: Control
-var toasts := UI.v(6); var prompt: UI.Plate; var prompt_l: Label; var prompt_k: Label; var prompt_b := UI.Keys.make("{use}", 16); var hint: UI.Keys; var hint_box: UI.Plate; var overlay := Control.new(); var chat: LineEdit; var banner: UI.Plate; var ban_t: Label; var ban_s: Label; var perf: Label; var cat := 0; var shown_credits := 0.0; var shown_ext := -1.0; var market_tab := 0; var ach_q: Array = []; var ach_busy := false; var land: ImageTexture; var dead_l: Label; var dead_box: UI.Plate; var silent: UI.Plate; var set_tab := 0
+var toasts := UI.v(6); var prompt: UI.Plate; var prompt_l: Label; var prompt_k: Label; var prompt_b := UI.Keys.make("{use}", 16); var prompt_s := UI.Keys.make("", 16); var prompt_g: UI.Gauge; var hint: UI.Keys; var hint_box: UI.Plate; var overlay := Control.new(); var chat: LineEdit; var banner: UI.Plate; var ban_t: Label; var ban_s: Label; var perf: Label; var cat := 0; var shown_credits := 0.0; var shown_ext := -1.0; var market_tab := 0; var ach_q: Array = []; var ach_busy := false; var land: ImageTexture; var dead_l: Label; var dead_box: UI.Plate; var silent: UI.Plate; var set_tab := 0
 
 func _ready() -> void:
 	layer = 5; root.theme = UI.theme(); for c: Control in [root, overlay, main]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -37,7 +37,8 @@ func _ready() -> void:
 	hp_box = UI.h(12); vh.add_child(hp_box); hp_l = UI.label("", 26, UI.BONE, "num", 700); hp_l.custom_minimum_size.x = 56; hp_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hp_box.add_child(hp_l); var hv := UI.v(5); hv.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hp_box.add_child(hv); hv.add_child(r_hp); hv.add_child(r_sh); vh.add_child(r_pack)
 	_pin(toasts, 0, 1, Vector2(-8, -350), Vector2(450, 240), root); toasts.alignment = BoxContainer.ALIGNMENT_END; toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint = UI.Keys.make("", 14, 1.0); hint_box = UI.Plate.new(Vector4(20, 9, 26, 9), {cut = Vector4(12, 0, 0, 12)}); hint_box.add_child(hint); hint_box.grow_vertical = Control.GROW_DIRECTION_BEGIN; _pin(hint_box, 1, 1, Vector2(8, -22), Vector2.ZERO)
-	prompt = UI.tag(Vector4(12, 8, 16, 9)); _pin(prompt, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH; var pr := UI.h(10); prompt.add_child(pr); prompt_k = UI.label("E", 15, UI.STAMP, "body", 700); prompt_k.add_theme_stylebox_override("normal", UI.box(UI.STONE, 4, Vector2(8, 1))); pr.add_child(prompt_k); pr.add_child(prompt_b); prompt_l = UI.label("", 16, UI.BONE, "body", 500); pr.add_child(prompt_l); prompt.visible = false
+	prompt = UI.tag(Vector4(12, 8, 16, 9)); _pin(prompt, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH; var pr := UI.h(10); prompt.add_child(pr); prompt_k = UI.label("E", 15, UI.STAMP, "body", 700); prompt_k.add_theme_stylebox_override("normal", UI.box(UI.STONE, 4, Vector2(8, 1))); pr.add_child(prompt_k); pr.add_child(prompt_b); prompt_l = UI.label("", 16, UI.BONE, "body", 500); pr.add_child(prompt_l); pr.add_child(prompt_s); prompt.visible = false
+	prompt_g = UI.Gauge.new(UI.Gauge.BAR, Vector2(180, 8), UI.SPICE); _pin(prompt_g, 0.5, 0.5, Vector2(-90, 130), Vector2(180, 8)); prompt_g.visible = false
 	dead_box = UI.Plate.new(Vector4(44, 16, 44, 18), {cut = Vector4(18, 18, 18, 18)}); dead_l = UI.title("", 36, UI.BAD); dead_box.add_child(dead_l); _pin(dead_box, 0.5, 0.42, Vector2.ZERO, Vector2.ZERO, root); dead_box.grow_horizontal = Control.GROW_DIRECTION_BOTH; dead_box.visible = false
 	silent = UI.tag(Vector4(18, 8, 18, 9), UI.BAD); silent.add_child(UI.label("The host does not answer", 16, UI.BONE, "body", 500)); _pin(silent, 0.5, 0.42, Vector2(0, -14), Vector2.ZERO, root); silent.grow_horizontal = Control.GROW_DIRECTION_BOTH; silent.grow_vertical = Control.GROW_DIRECTION_BEGIN; silent.z_index = 1; silent.visible = false   # over a window too. It hangs from where dead_box begins, upwards
 	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 40), root); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", 14, UI.BONE, "body", 500); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 170), Vector2(400, 60), root)
@@ -200,9 +201,10 @@ func _lift_hint(e: Dictionary) -> String:
 	return t + ("{use} get out" if y < 2.0 else "land to get out") + ("\n%s %d m away" % [String(near.sub).capitalize(), near.pos.distance_to(e.pos)] if near and near.pos.distance_to(e.pos) < 400.0 else "")
 func _hint() -> void:
 	var p := w.player; var t := ""
-	if p.build != "": t = "{hit} place, drag for a line     {turn} rotate     {done} done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
+	var f := w.busy(); if f and p.build == "" and not p.removing: t = f.hint()
+	if t != "" or p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
+	elif p.build != "": t = "{hit} place, drag for a line     {turn} rotate     {done} done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
-	elif w.busy() and w.busy().hint(): t = w.busy().hint()
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     {auto} autopilot     %s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
 	elif p.worm: t = "Look to steer     {use} let go"
@@ -214,6 +216,7 @@ func _hint() -> void:
 			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores", "tablets"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "sword"}.get(q[1], q[1])])
 		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} ram's horn")
 		t = "     ".join(k)
+	if f == null and p.hands() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: t += ("     " if t else "") + tip
 	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds     {dye} dye     {tablets} tablets" + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
@@ -223,7 +226,8 @@ func _frame(dt: float) -> void:
 	if cur and cur.jobs: _fill(cur, FILL_US)
 	if nxt: _fill(nxt, FILL_US); if nxt.jobs.is_empty(): var e := nxt; nxt = {}; _show(e, false)
 	var s := w.st; shown_ext = lerpf(shown_ext, s.ext, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(roundf(shown_ext)); credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
-	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); if prompt.visible: prompt_l.text = t.text; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on
+	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); prompt_g.visible = prompt.visible and t.has("bar"); if prompt_g.visible: prompt_g.value = t.bar
+	if prompt.visible: var keys: bool = t.text.contains("{"); prompt_l.visible = not keys; prompt_s.visible = keys; prompt_l.text = "" if keys else t.text; prompt_s.text = t.text if keys else ""; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on
 	overlay.visible = win == null or tab != "likeness"; if win and tab == "likeness" and not _foot(): close()
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
@@ -287,7 +291,7 @@ func _marks() -> Array:
 	var old := w.ents.view.values().any(func(e): return e.sub == "old" and e.state == "approach"); var pick := w.ents.pick()
 	for e in w.ents.view.values(): if Data.GIANTS.has(e.sub) and not w.ents.aloft(e) and (e.x > 1.0 or old and not w.terrain.is_rock(e.pos.x, e.pos.y)): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 24, e.pos.y), "Waits for the cherub" if e.x > 2.5 else ("Cherub %d s" % ceilf((e.x - 1.0) * Data.AIRLIFTER.wait) if e.x > 1.0 else (Pad.say("{lifter} calls the cherub") if e == pick else e.sub.capitalize())), UI.BAD if old else UI.SPICE])
 	for id in w.ents.people: if id != w.my_id: var q: Dictionary = w.ents.people[id]; var n := ""; for s in w.st.players: if s[0] == id: n = s[1]
-	for s in w.st.players: if s[0] != w.my_id and w.ents.people.has(s[0]): r.append([w.ents.people[s[0]].get("at", Vector3.ZERO) + Vector3.UP * 2.3, s[1], UI.EYES])
+	for s in w.st.players: if s[0] != w.my_id and w.ents.people.has(s[0]) and w.ents.over.get(s[0], [0]): r.append([w.ents.people[s[0]].get("at", Vector3.ZERO) + Vector3.UP * (1.4 if EntView.lies(w.ents.people[s[0]]) else 2.3), s[1], UI.EYES])
 	return r
 
 # ---------------------------------------------------------------- messages
@@ -462,7 +466,7 @@ func _rebuild(anim := false) -> void:
 		"crew": sz = Vector2(560, 160 + 50 * maxi(2, w.st.players.size() - 1)); _crew(c)
 		"invite": sz = Vector2(632, 344); _invite(c)
 		"settings": e.win.set_meta("back", "done"); sz = Vector2(996, 684); settings_page(c, self, func(): open("pause"))
-		"rules": e.win.set_meta("back", "back"); sz = Vector2(432, 116 + 49 * Data.RULES.size()); _rules(c)
+		"rules": e.win.set_meta("back", "back"); sz = Vector2(532, 122 + 55 * Data.RULES.size()); _rules(c)
 		_: var f := w.feature(tab); if f: sz = f.page_size(); f.draw_page(c)
 	e.scroller = scroller; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz, root); var k := minf(1.0, minf((root.size.x - 16.0) / sz.x, (root.size.y - 16.0) / sz.y)); e.win.scale = Vector2.ONE * k; e.win.pivot_offset = sz * Vector2(0.5, 1.0 if tab == "build" else 0.5);
 	if tab == "likeness": e.win.pivot_offset.x = sz.x; e.win.anchor_left = 1.0; e.win.anchor_right = 1.0; e.win.offset_left = -sz.x - 24.0; e.win.offset_right = -24.0
@@ -626,7 +630,7 @@ func _pause(c: Control) -> float:
 	return 132.0 + 56.0 * (l.size() + 2)
 func _rules(c: Control) -> void:
 	_head(c, "World rules")
-	for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 37; r.add_child(UI.label(Data.RULES[k], 16)); r.add_child(UI.gap()); r.add_child(UI.toggle(w.st.rules[k], _rule.bind(k))); c.add_child(r)
+	for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 43; r.add_child(UI.rule(k, 16)); r.add_child(UI.gap()); r.add_child(UI.toggle(w.st.rules[k], _rule.bind(k))); c.add_child(r)
 func _rule(on: bool, k: String) -> void: Net.send("rule", [k, on]); w.st.rules[k] = on   # in this order: on the host both are the same dictionary
 
 ## The others, and whose voice you do not want to hear. It lasts until you leave.

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Dedicated server plus N headless clients (default 8) behind lag_proxy.py (150 ms ping, uneven, 2 % lost. LAG=0 JITTER=0 LOSS=0 for none). Everyone builds, walks, fights and chats, then all worlds must match.
+# Dedicated server plus N headless clients (default 8) behind lag_proxy.py (150 ms ping, uneven, 2 % lost. LAG=0 JITTER=0 LOSS=0 for none). Everyone builds, walks, fights and chats, then all worlds must match. At the end they carry each other, and one leaves with a friend on the shoulder.
 cd "$(dirname "$0")/.."; N=${1:-8}; P=${PORT:-24590}; G=${GODOT:-godot}; D=$(mktemp -d); PIDS=()
 $G --headless --path . --max-fps 60 -- --nosave --server x --port $P --crew 1 --rich x --giants x > "$D/server.log" 2>&1 & SRV=$!
 for i in $(seq 60); do grep -q "SERVER listening" "$D/server.log" && break; sleep 0.25; done
 python3 tools/lag_proxy.py $((P + 1)) $P "${LAG:-75}" "${JITTER:-30}" "${LOSS:-2}" > "$D/proxy.txt" & PRX=$!; sleep 0.5
-for i in $(seq "$N"); do timeout -k 5 110 $G --headless --path . --max-fps 30 -- --join 127.0.0.1:$((P + 1)) --name "Bot$i" --bot net --out "$D/$i.json" > "$D/$i.log" 2>&1 & PIDS+=($!); sleep 0.2; done
+for i in $(seq "$N"); do timeout -k 5 150 $G --headless --path . --max-fps 30 -- --join 127.0.0.1:$((P + 1)) --name "Bot$i" --set-pranked true --bot net --out "$D/$i.json" > "$D/$i.log" 2>&1 & PIDS+=($!); sleep 0.2; done
 for p in "${PIDS[@]}"; do wait "$p"; done; kill $SRV $PRX; wait $SRV $PRX 2>/dev/null
 python3 - "$D" "$N" <<'PY'
 import json,sys,glob,re
@@ -16,6 +16,9 @@ if len({x['rots'] for x in r})>1: bad.append('belts turned differently')
 if len({x['looks'] for x in r})>1: bad.append('people look different to each other')
 if any(x['late'] for x in r): bad.append(f"looks that never arrived: {[x['late'] for x in r]}")
 if any(x['guesses'] for x in r): bad.append(f"guesses never settled: {[x['guesses'] for x in r]}")
+if any(x.get('attached') for x in r): bad.append(f"somebody hangs on who is gone: {[x.get('attached') for x in r]}")
+if any(x.get('moved',9)<1 for x in r): bad.append(f"somebody cannot walk: {[x.get('moved') for x in r]}")
+if n>1 and (any(x['lifts'] and not x['lifted'] for x in r) or n%2==0 and not any(x.get('left') for x in r)): bad.append(f"nobody lifted: {[x.get('lifted') for x in r]}")
 errs=[l for f in glob.glob(d+'/*.log') for l in open(f) if re.search('SCRIPT ERROR|handle_crash|^ERROR',l) and 'leaked' not in l and 'still in use' not in l]
 if r and r[0]["buildings"]<n*4: bad.append("only %d buildings"%r[0]["buildings"])
 if errs: bad.append('errors: '+' '.join(sorted(set(errs))[:4]))

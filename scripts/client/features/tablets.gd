@@ -72,7 +72,7 @@ func _afoot() -> bool: var p := w.player; return p.vehicle == 0 and p.worm == 0 
 func step(dt: float) -> void:
 	var p := w.player
 	if mode != NONE and (_building() or not _afoot()): unhang()
-	if up and (not _afoot() or p.weapon != _weapon): _put_down()
+	if up and (not (_afoot() or p.on < 0 and not p.dead) or p.weapon != _weapon): _put_down()   # on a shoulder you hold on to it
 	var hold: int = STONE if up else (Figures.LAMP if mode != NONE else 0); if hold != _hold: if p.extra == _hold or hold: p.extra = hold
 	_hold = hold
 	if mode == HANG: _follow(dt)
@@ -389,7 +389,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if mode != NONE: return {use = ""}   # the pattern is in the way, and E does nothing by mistake
 	if up == 0: return {}
 	for k: int in w.ents.people:
-		var q: Dictionary = w.ents.people[k]; if k == w.my_id or q.vehicle or q.worm or q.dead or q.anim >> 5 == STONE or w.player.pos.distance_to(q.pos) > REACH: continue
+		var q: Dictionary = w.ents.people[k]; if k == w.my_id or q.vehicle or q.worm or q.dead or q.on or q.anim >> 5 == STONE or w.player.pos.distance_to(q.pos) > REACH: continue
 		var a: Vector3 = q.pos + Vector3.UP * 0.2; var g := Geometry3D.get_closest_points_between_segments(o, o + dir * 30.0, a, a + Vector3.UP * 1.7); if g[0].distance_to(g[1]) < WIDE: return {use = "give", id = k, text = "Give %s the tablets" % w.stat(k)[1]}
 	return {}
 func use(t: Dictionary) -> bool:

@@ -3,7 +3,7 @@ extends Feature
 ## stone in somebody's hands. Whether a piece can stand is asked here with the same functions the host uses, see Pattern.
 
 enum {NONE, CARVE, HANG}
-const FREE := Color(0.35, 0.75, 1.0); const RED := Color(1.0, 0.25, 0.12, 2.0)   ## as in Player._ghost. 2: covers what stands there, see the shader
+const FREE := Color(0.35, 0.75, 1.0); const RED := Color(1.0, 0.25, 0.12, 2.0)   ## the blue of Player._ghost. Its red would be lost over what stands there, so this one covers it (2, see the shader)
 const STONE := Figures.TABLETS
 const SLICE := 96; const SLICE_US := 1500                                 ## a frame asks about so many pieces at most, and no longer than this
 var mode := NONE; var up := 0                                             ## up: the tablet in your hands
@@ -23,7 +23,7 @@ func on(m: String, d: Variant) -> bool:
 		"tablet_held": _told = d[0]; if Net.sim or w.my_stat()[7] >= _said: _have(d[0])   # else it answers something older than what you did since
 		"tablet_broke": if d[0] != w.my_id or _slipped <= 0.0: _break(d[1], w.ents.people.get(d[0], {}).get("yaw", 0.0))
 		"tablet_laid": _laid(d)
-		"tablet_short": _drop_asked(d[0]); if mode == HANG: _shake = 0.3; Sfx.play("bad")
+		"tablet_short": _drop_asked(d[0], d[2]); if mode == HANG: _shake = 0.3; Sfx.play("bad")
 		"blay": _pieces(d)
 		"bunlay":
 			var first: Factory.B = null; for id_ in d[0]: first = w.fac.all.get(id_); if first: break
@@ -199,8 +199,8 @@ func _lay() -> void:
 	g.send(); add_child(g); if _asked.size() >= ASKED: _let_go(_asked[0])
 	_asked.append({id = _what, g = g, where = [at, turns], at = spots, t = 6.0, begun = false}); var q := Net.send("tablet_lay", [_what, at, turns]); if not Net.sim: w.guess._spend(q, _cost); w.hud.refresh()
 func _let_go(a: Dictionary) -> void: _asked.erase(a); a.g.queue_free()
-## The stores cannot pay for one that was asked for after all. Those the host has begun with are paid.
-func _drop_asked(tablet: int) -> void: for a in _asked: if a.id == tablet and not a.begun: _let_go(a); return
+## The host will not lay this one after all: too dear, too far, nothing free, the tablet gone. Those it has begun with are paid.
+func _drop_asked(tablet: int, where: Array) -> void: for a in _asked: if a.id == tablet and a.where == where and not a.begun: _let_go(a); return
 ## d: laid, left out, seconds to take it back. Nothing laid and nothing left out: it was taken back before it was done, and that is the last one.
 func _laid(d: Array) -> void:
 	if _asked: _let_go(_asked[0] if d[0] or d[1] else _asked[-1])
@@ -260,6 +260,7 @@ func _enclose() -> void:
 var _soon: Array = []; var _name := ""; var _pasted := 0.0   ## _soon: what you carved or pasted and the host has not told of yet: {t, tablet}
 var _then := []; var _reading := 0; var _read_t := 0.0; var _loose := {}   ## _then: [id, what waits for this one]. _loose: known from your own copy only
 func _hear(now: Array) -> void:
+	if now == heads and _soon.is_empty(): return   # what you did yourself is on the page already
 	var had := {}; for h in heads: had[h[0]] = true
 	for h in now: if not had.has(h[0]) and _soon and h[2] == w.my_stat()[1]: var s: Dictionary = _soon.pop_front(); bodies[h[0]] = s.tablet; _loose[h[0]] = true   # its plan stays in sight until the real one is here
 	heads = now; for k in bodies.keys(): if _head_of(k).is_empty(): bodies.erase(k); _loose.erase(k); if _hangs(k): unhang()
@@ -280,7 +281,7 @@ func _body(d: Array) -> void:
 	var t: Dictionary = Pattern.unpack((d[1] as PackedByteArray).decompress(Data.TABLET.raw, FileAccess.COMPRESSION_DEFLATE))[0]; if _reading == d[0]: _reading = 0
 	if t.is_empty() or _head_of(d[0]).is_empty(): return
 	if _hangs(d[0]): return   # never changed under your hands. It is read once more after that
-	bodies[d[0]] = t; _loose.erase(d[0]); var p: Variant = _plans.get(d[0]); if is_instance_valid(p): p.show_plan(t)
+	bodies[d[0]] = t; Plan.picture(t); _loose.erase(d[0]); var p: Variant = _plans.get(d[0]); if is_instance_valid(p): p.show_plan(t)
 	if _then and _then[0] == d[0]: var f: Callable = _then[1]; _then = []; f.call()
 
 func page() -> Array: return ["tablets", "Tablets"]
@@ -335,16 +336,27 @@ func _paste() -> void:
 ## A pattern drawn from above.
 class Plan extends Control:
 	const CATS := {Base = UI.COPPER, Logistics = UI.WATER, Production = UI.SPICE, Manna = UI.AMBER, Power = UI.GOOD, Trade = UI.STONE, Serpents = UI.RUST, Defence = UI.BAD, Faith = UI.EYES}
+	const WIDE := Vector2(150, 110)
 	var t := {}
-	static func of(tablet: Dictionary) -> Plan: var p := Plan.new(); p.custom_minimum_size = Vector2(150, 110); p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.t = tablet; return p
+	static func of(tablet: Dictionary) -> Plan: var p := Plan.new(); p.custom_minimum_size = WIDE; p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.t = tablet; return p
 	func show_plan(tablet: Dictionary) -> void: t = tablet; queue_redraw()
 	func _draw() -> void:
-		draw_style_box(UI.box(UI.SUNK, 6, Vector2.ZERO, "down"), Rect2(Vector2.ZERO, size)); if t.is_empty(): return
-		var s := Vector2(t.size); var k := minf(minf((size.x - 14.0) / s.x, (size.y - 14.0) / s.y), 13.0); var o := (size - s * k) * 0.5
-		for pass_ in 3: for r in t.rows:
-			var l := Pattern.layer(r[0]); var at := o + Vector2(r[1], r[2]) * k; if pass_ != (0 if l in [0, 1] else (1 if l < 0 else 2)): continue
-			if l == 2: draw_line(at, at + (Vector2(0, k) if r[3] == 0 else Vector2(k, 0)), UI.BONE if r[0] != "door" else UI.SPICE, maxf(1.0, k * 0.2)); continue
-			var n: int = Data.BUILDINGS[r[0]].size; var air := minf(k * 0.08, 0.6) if l < 0 else 0.0; draw_rect(Rect2(at + Vector2(air, air), Vector2(n, n) * k - Vector2(air, air) * 2.0), UI.PIT.darkened(0.12) if l >= 0 else CATS.get(Data.BUILDINGS[r[0]].cat, UI.DIM))
+		draw_style_box(UI.box(UI.SUNK, 6, Vector2.ZERO, "down"), Rect2(Vector2.ZERO, size)); if not t.is_empty(): draw_mesh(picture(t), null, Transform2D(0.0, (size - WIDE) * 0.5))
+	## All of it in one mesh that stays with the tablet. The page shows forty at once, and drawing piece by piece took 3 ms for each.
+	static func picture(tablet: Dictionary) -> Mesh:
+		if tablet.has("picture"): return tablet.picture
+		var s := Vector2(tablet.size); var k := minf(minf((WIDE.x - 14.0) / s.x, (WIDE.y - 14.0) / s.y), 13.0); var o := (WIDE - s * k) * 0.5; var many := [[], [], []]; var air := minf(k * 0.08, 0.6); var thin := maxf(1.0, k * 0.2)   # floors, then machines, then walls
+		for r in tablet.rows:
+			var l := Pattern.layer(r[0]); var at := o + Vector2(r[1], r[2]) * k; var d: Dictionary = Data.BUILDINGS[r[0]]
+			if l == 2: many[2].append([Rect2(at - Vector2(thin * 0.5, 0), Vector2(thin, k)) if r[3] == 0 else Rect2(at - Vector2(0, thin * 0.5), Vector2(k, thin)), UI.BONE if r[0] != "door" else UI.SPICE])
+			elif l < 0: many[1].append([Rect2(at, Vector2.ONE * d.size * k).grow(-air), CATS.get(d.cat, UI.DIM)])
+			else: many[0].append([Rect2(at, Vector2.ONE * d.size * k), UI.PIT.darkened(0.12)])
+		var points := PackedVector2Array(); var colours := PackedColorArray(); var ends := PackedInt32Array(); var n := 0
+		for part in many: for q in part:
+			var b: Rect2 = q[0]; points.append_array([b.position, Vector2(b.end.x, b.position.y), b.end, Vector2(b.position.x, b.end.y)]); for i in 4: colours.append(q[1])
+			ends.append_array([n, n + 1, n + 2, n, n + 2, n + 3]); n += 4
+		var m := ArrayMesh.new(); var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = points; a[Mesh.ARRAY_COLOR] = colours; a[Mesh.ARRAY_INDEX] = ends; if n: m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		tablet.picture = m; return m
 
 # ---------------------------------------------------------------- the stone
 var _said := 0; var _told := -1; var _slipped := 0.0; var _fell := 0.0; var _stood := true; var _knees := {}   ## _said: the last request about your hands, _told: the host's last word on them

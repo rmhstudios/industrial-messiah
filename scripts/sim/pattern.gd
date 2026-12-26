@@ -140,7 +140,8 @@ static func _utf8(b: PackedByteArray) -> bool:
 		if u < [0, 0x80, 0x800, 0x10000][n] or u >= 0xD800 and u < 0xE000 or u > 0x10FFFF: return false
 		i += n + 1
 	return true
-static func unpack(b: PackedByteArray) -> Array:
+## known: it was sound when it was packed and nobody had it since. Looking again would take longer than all the rest.
+static func unpack(b: PackedByteArray, known := false) -> Array:
 	var none := [{}, 0]; if b.size() > Data.TABLET.raw: return none
 	var f := Reader.new(); f.b = b; var name := f.word(false); var size := Vector2i(f.byte(), f.byte()); var types := f.table(); var words := [""] + f.table(); var n := f.byte() | f.byte() << 8
 	if f.lost or n < 1 or n > Data.TABLET.pieces or f.i + n * _ROW != b.size(): return none
@@ -148,7 +149,7 @@ static func unpack(b: PackedByteArray) -> Array:
 	for i in n:
 		var r := f.take(_ROW); if r[0] >= types.size() or r[4] >= words.size() or r[5] >= words.size(): return none
 		rows.append([types[r[0]], r[1], r[2], r[3], words[r[4]], words[r[5]]])
-	return sound({name = name, size = size, rows = rows})
+	return [{name = name, size = size, rows = rows}, 0] if known else sound({name = name, size = size, rows = rows})
 
 static func to_text(t: Dictionary) -> String:
 	var b := pack(t).compress(FileAccess.COMPRESSION_DEFLATE); var c := crc(b); b.resize(b.size() + 4); b.encode_u32(b.size() - 4, c); return HEAD + _base(b)

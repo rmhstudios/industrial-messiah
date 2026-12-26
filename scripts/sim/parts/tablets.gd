@@ -4,7 +4,7 @@ extends Part
 
 var list: Array = []       ## {id, name, by, size, n, body, whole}. body: `Pattern.pack`, deflated
 var up := {}               ## peer -> id of the tablet in their hands
-var jobs: Array = []       ## what is being laid, or taken back (`back`), first come first: {peer, name, rows or ids, at, price}. price: type -> what was paid for one
+var jobs: Array = []       ## what is being laid, or taken back (`back`), first come first: {peer, name, rows or ids, at, price}. price: type -> what was paid for one. With a `plan` it is still being asked about, and not paid
 var last := {}             ## name -> {ids, until, price}: what their last laying built, and how long they may take it back
 var next := 1
 var _pasted := {}          ## peer -> when. Reading a text is work, and a torn one makes the engine write into the host's log
@@ -15,7 +15,9 @@ func _price(type: String) -> Dictionary: return Pattern.price(type)
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "carve" and not act.begins_with("tablet_"): return false
-	if p.dead > 0.0 and act not in ["tablet_read", "tablet_back"]: return true
+	if p.dead > 0.0 and act not in ["tablet_read", "tablet_back"]:
+		if act == "tablet_lay": _refuse(p, a)
+		return true
 	match act:
 		"carve": if _is(a, [TYPE_STRING, TYPE_RECT2I]): _carve(p, a[0], a[1])
 		"tablet_paste": if _is(a, [TYPE_STRING]) and s.time - _pasted.get(p.peer, -INF) >= Data.TABLET.paste: _pasted[p.peer] = s.time; _paste(p, a[0])
@@ -24,7 +26,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 			var t := _find(a); if not t: return true
 			if _holder(t.id): _hand(_holder(t.id), 0)
 			list.erase(t); _tell()
-		"tablet_lay": if _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]) and _find(a) and a[2] >= 0 and a[2] < 4: _order(p, _find(a), a[1], a[2])
+		"tablet_lay":
+			if _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]) and _find(a) and a[2] >= 0 and a[2] < 4: _order(p, _find(a), a[1], a[2])
+			else: _refuse(p, a)
 		"tablet_back": _back(p)
 		"tablet_kneel": var t := _find(a); if t and not t.whole and _afoot(p): _knelt[p.peer] = [t.id, s.time]
 		"tablet_up": _take_up(p, _find(a))
@@ -68,24 +72,34 @@ func _add(t: Dictionary, by: String) -> void:
 	list.append({id = next, name = t.name, by = by, size = t.size, n = t.rows.size(), body = Pattern.pack(t).compress(FileAccess.COMPRESSION_DEFLATE), whole = true}); next += 1; _tell()
 
 # ---------------------------------------------------------------- laying and taking back
+## Who asked shows it already as laid, so they are always told when it will not be. short: what the stores lack for it.
+func _refuse(p: Sim.P, a: Array, short := {}) -> void:
+	if p and _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]): s.emit.call("tablet_short", [a[0], short, [a[1], a[2]]], p.peer)
 func _order(p: Sim.P, head: Dictionary, corner: Vector2i, turns: int) -> void:
-	if (Vector2(corner) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach: return
-	var t: Dictionary = Pattern.unpack(_raw(head))[0]; for i in turns: t = Pattern.turn(t)
-	var rows := Pattern.order(t.rows); var states := PackedByteArray(); Pattern.check(s.fac, s.techs, rows, corner, states, 0, rows.size())
-	if states.count(Pattern.FREE) == 0: s.toast("Nothing of it can stand here", "bad", p.peer); return
-	var cost := Pattern.cost(rows, states, _price)
-	if not s.can_afford(cost):
-		var short := {}; for k in cost: if s.storage.get(k, 0) < cost[k]: short[k] = cost[k] - s.storage.get(k, 0)
-		s.emit.call("tablet_short", [head.id, short], p.peer); return
-	s.pay(cost); var j := {peer = p.peer, name = p.name, rows = [], at = 0, left = rows.size() - states.count(Pattern.FREE) - states.count(Pattern.SAME), ids = [], price = {}}
+	if (Vector2(corner) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach: _refuse(p, [head.id, corner, turns]); return
+	var t: Dictionary = Pattern.unpack(_raw(head), true)[0]; for i in turns: t = Pattern.turn(t)
+	var j := {peer = p.peer, name = p.name, what = [head.id, corner, turns], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}}; jobs.append(j)
+	if j.plan.size() <= Data.TABLET.ask: _ask(j)
+## Whether its pieces can stand, so many a tick, because all of a large one in one go would be a hitch for whoever hosts. Then it is paid as one, or refused.
+func _ask(j: Dictionary) -> void:
+	var rows: Array = j.plan; var corner: Vector2i = j.what[1]; var now := [s.fac.next_id, s.fac.all.size()]; if now != j.seen: j.seen = now; j.dream = {}   # else it would dream what stands there by now
+	j.asked = Pattern.check(s.fac, s.techs, rows, corner, j.states, j.asked, Data.TABLET.ask, j.dream); if j.asked < rows.size(): return
+	var states: PackedByteArray = j.states; var p: Sim.P = s.players.get(j.peer); var free := states.count(Pattern.FREE); var cost := Pattern.cost(rows, states, _price); var short := {}
+	for k in cost: if s.storage.get(k, 0) < cost[k]: short[k] = cost[k] - s.storage.get(k, 0)
+	if free == 0 or short:
+		if free == 0 and p: s.toast("Nothing of it can stand here", "bad", p.peer)
+		jobs.erase(j); _refuse(p, j.what, short); return
+	s.pay(cost); j.left = rows.size() - free - states.count(Pattern.SAME)
 	for i in rows.size():
 		var r: Array = rows[i]; if states[i] != Pattern.FREE: continue
 		j.rows.append([r[0], corner + Vector2i(r[1], r[2]), r[3], r[4], r[5]]); if not j.price.has(r[0]): j.price[r[0]] = _price(r[0])
-	jobs.append(j)
+	for k in ["plan", "states", "dream"]: j.erase(k)
 func tick(_dt: float) -> void:
 	for peer in up.keys(): if not _afoot(s.players.get(peer)): _hand(peer, 0); _tell()
 	var n: int = Data.TABLET.tick
-	while n > 0 and jobs: var j: Dictionary = jobs[0]; n -= _unlay(j, n) if j.has("back") else _lay(j, n)
+	while n > 0 and jobs:
+		var j: Dictionary = jobs[0]; if j.has("plan"): _ask(j); return   # that is enough for one tick
+		n -= _unlay(j, n) if j.has("back") else _lay(j, n)
 ## Up to n pieces of it. Each is asked once more: since it was paid for, somebody else may have built there.
 func _lay(j: Dictionary, n: int) -> int:
 	var made := []; var stream: Factory.B = null; n = mini(n, j.rows.size() - j.at)

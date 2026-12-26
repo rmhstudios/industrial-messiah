@@ -173,7 +173,7 @@ func _again(id_: Variant) -> String:
 	return id_
 func _welcome(id: int, name: String, id_: Variant = "") -> void:
 	var who_ := _again(id_); var k := sim.folk_key(who_); if sim.players.values().filter(func(q): return k == "" or q.id != k).size() >= Data.MAX_PLAYERS: _turn_away(id, "This crew is full"); return   # their own old self takes no place
-	var p := sim.join(id, name, who_); p.heard = Time.get_ticks_msec() + LOADING; var w := sim.welcome(id); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)
+	var p := sim.join(id, name, who_); p.fair = false; p.heard = Time.get_ticks_msec() + LOADING; var w := sim.welcome(id); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)   # fair: until their own word on pranks is here, which their world sends when it stands
 func send(act: String, args := []) -> int:
 	sent += 1
 	if sim: sim.request(1, act, args); _soon = true

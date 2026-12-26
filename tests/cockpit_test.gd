@@ -143,6 +143,25 @@ func test_hello() -> void:
 		var got: String = await _knock(q[1], q[2], q[3]); ok(got == q[4], "%s: \"%s\"" % [q[0], got])
 	for q in [[V + " " + A, ""], [V + " -", ""], [V + " - something of tomorrow", ""], [V, "The host runs a newer build of %s" % V], ["0.1 " + A, "Version mismatch: host runs %s" % V], ["0.1", "Version mismatch: host runs %s" % V], ["", "Version mismatch: host runs %s" % V], [" " + V, "Version mismatch: host runs %s" % V]]: ok(New.misfit(q[0]) == q[1], "\"%s\": %s" % [q[0], New.misfit(q[0])])
 	Settings.temp = was
+## Until somebody's own word is there, nobody plays pranks on them: their world takes seconds to load, and they may have opted out. True for whoever hosts, joins or comes back.
+func test_word() -> void:
+	var was: bool = Settings.temp; Settings.temp = true; var id := "%016x" % 77
+	for alone in [true, false]:
+		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = alone; host.awake = true; var port := randi_range(25000, 60000); host.host({seed = 5, name = "inn"}, true, port)
+		var s: Sim = host.sim; var c: Sim.P = s.players.get(1); var name := "a server" if alone else "a host who plays"
+		if c == null: c = s.join(9, "Cain")
+		else: ok(not c.fair, "the host before their world stands"); host.send("fair", [true])
+		ok(c.fair, "%s: one who takes part" % name); var g: Array = await _guest(port, "Abel", id); var of := func() -> Sim.P: return s.players.values().filter(func(q): return q != c)[0]
+		var p: Sim.P = of.call(); var lift := func(q: Sim.P) -> bool: c.pos = q.pos; s.time += 20.0; return s.parts.carry.lift(c, q)
+		ok(g[1] == "in" and not p.fair and not lift.call(p) and p.on == 0, "%s: nobody lifts them while they load" % name); ok(s.slow_state().players.filter(func(q): return q[0] == p.peer)[0][10] == false, "and nobody is offered to")
+		for word in [false, true]:
+			g[0].send("fair", [word]); var end := Time.get_ticks_msec() + 3000; while (not p.seq or p.fair != word) and Time.get_ticks_msec() < end: await get_tree().process_frame
+			await get_tree().create_timer(0.1).timeout; ok(p.fair == word and lift.call(p) == word, "%s: their word is %s" % [name, word]); s.let_go(p)
+		p.heard = Time.get_ticks_msec() - 3000; var back := await _guest(port, "Abel", id); p = of.call(); ok(s.players.size() == 2 and back[1] == "in" and p.name == "Abel" and not p.fair and not lift.call(p), "%s: nor when they come back" % name)
+		host.stop(); for q in [g, back]: q[0].stop()
+		for q in [g, back]: q[0].get_parent().free()
+		hall.free()
+	Settings.temp = was
 ## Climbing on and off shows at once, and whatever the host makes of it, both sides agree in the end.
 func test_seats() -> void:
 	var s := Sim.new(5); s.add_part("bench", Bench_.new()); var a := s.join(1, "A"); var b := s.join(2, "B"); var c := s.join(3, "C"); var at := s.terrain.at(Vector2(70, 70)); for q: Sim.P in [a, b, c]: q.pos = at

@@ -1,6 +1,6 @@
 extends Node
 ## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
-## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD], --join IP [--password WORD], --host x (open expedition for tests), --name S, --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 for the living title, --view for artwork, see TitleScene.view], --pad x|letters, --trailer PART
+## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD], --join IP [--password WORD], --host x (open expedition for tests), --name S [--id 16 hex letters, else a named player is nobody known], --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 for the living title, --view for artwork, see TitleScene.view], --pad x|letters, --trailer PART
 
 var world: World; var menu; var args := {}
 var scene: World   ## what runs behind the title
@@ -31,6 +31,7 @@ func _ready() -> void:
 	if args.has("state"): Settings.temp = true; Net.host({state = FileAccess.open(args.state, FileAccess.READ).get_var()[0], name = "shot"}, false); return
 	if args.has("shot"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "shot"}, false); return
 	if args.get("bot", "") == "crew": var cb = load("res://tests/crew_bot.gd").new(); cb.scene = args.scene; cb.part = args.part; add_child(cb)   # not in the world: it may leave one and join again
+	Net.who = args.id if args.has("id") else "" if args.has("name") or Settings.temp else Settings.me()   # several games on one machine for a test are several people
 	if args.has("host"):
 		Net.my_name = args.get("name", "Host"); var e := Net.host({seed = 5, crew = 1, name = "test"}, true, int(args.get("port", str(Net.PORT)))); if e != "": printerr("ERROR: ", e); get_tree().quit(1)
 		return

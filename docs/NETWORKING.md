@@ -48,6 +48,8 @@ Movement never shares a channel with reliable messages: a lost request would hol
 
 **Names** are what gear, beds, votes and messages go by, so `Sim.join` makes them distinct, whatever the case of the letters: the second Asher is "Asher 2". `Net.my_name` is only what somebody asked for. What you are called is in the state: `w.my_stat()[1]`.
 
+**Coming back.** Every machine has a random id (`Settings.me`), sent with `_hello`. Only the host ever sees it: with it one could take somebody's place. `Sim.folk` remembers for the last 64 which name was asked for and which was given, and it is saved, so "Asher 2" is "Asher 2" again and finds their gear. Nobody's name is kept free while they are away. If the id is still in the world and its connection has said nothing for 2 s, that game has crashed: it leaves, and the new one takes its place (`Net._again`). If it still speaks, somebody has started the game twice on one machine, and the second one is a stranger with a number. Games started with `--name` or `--nosave` have no id unless `--id` gives one.
+
 **Belts** are simulated only on the host. Clients get each belt's items and move them forward between updates.
 
 **Discovery**: the host broadcasts on UDP 24546 every 2 seconds. **UPnP** is optional and off by default.

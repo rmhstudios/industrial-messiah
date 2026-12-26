@@ -10,6 +10,7 @@ class P:
 	var block := false; var block_t := 0.0; var dodge := 0.0; var shield := false; var shield_hp := 0.0; var hurt_t := 0.0
 	var vehicle := 0; var worm := 0; var greet := 0; var dead := 0.0; var deaths := 0; var parries := 0; var press := ""; var press_t := 0.0; var cd := 0.0; var moving := false; var water := 100.0; var shade := false; var well := false; var inside := false; var parched := 0
 	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var look := 0.0; var hum := false   ## requests handled, time of the last position, what they steer
+	var id := ""; var heard := 0   ## of their machine, see `folk`, never told to anybody. heard: Net's, ms of the last word from them
 	var fair := true   ## takes part in pranks, giving and taking
 	var on := 0; var seat := 0   ## what gives them their place: an entity, or minus the peer of a friend, and which place there. Only `hold` and `let_go` change it
 	func p2() -> Vector2: return Vector2(pos.x, pos.z)
@@ -188,20 +189,37 @@ func _done(id: String) -> float:
 	return 0.0
 
 # ---------------------------------------------------------------- players
-func join(peer: int, name: String) -> P:
-	var p := P.new(); p.peer = peer; var asked := name.strip_edges().left(20).strip_edges(); if asked == "": asked = "Worker"
-	p.name = _own_name(peer, asked)
+func join(peer: int, name: String, id: Variant = "") -> P:
+	var who := hex_id(id); if who != "": for o: P in players.values(): if o.id == who and o.peer != peer: leave(o.peer)   # their game crashed, and nobody had noticed yet
+	var p := P.new(); p.peer = peer; p.id = who; var asked := name.strip_edges().left(20).strip_edges(); if asked == "": asked = "Worker"
+	p.name = _own_name(peer, asked, who)
 	p.pos = _arrival(peer); players[peer] = p; if players.size() > 1: toast(p.name + " joined the crew")
 	var low := asked.to_lower()
 	for n in ["adam", "eve", "noah", "moses", "ruth", "esther", "jonah", "solomon"]: if low == n: ach("egg_name", peer); toast("The garden remembers that name.", "faith", peer)
 	if players.size() >= 8: ach("eight")
 	for q: Part in parts.values(): q.joined(p)
 	happen("joined", p.name); return p
+## An id as a client sends it, or "" for anything that is not one.
+static func hex_id(x: Variant) -> String:
+	if not x is String or x.length() != 16: return ""
+	for c: String in x: if not c in "0123456789abcdefABCDEF": return ""
+	return x.to_lower()
+var folk := {}   ## who was here: id of their machine -> [name asked for, name given]. In the order they last came
+const FOLK := 64
 ## The name as asked for, or with a number if somebody here has it, in whatever letters. Beds, gear, votes and saves go by name.
-func _own_name(peer: int, asked: String) -> String:
+## Who was here before under that name has the one they were given then. Names of people who are away are not kept for them.
+func _own_name(peer: int, asked: String, who: String) -> String:
 	var had := players.values().filter(func(p: P): return p.peer != peer).map(func(p: P): return p.name.to_lower()); var name := asked; var n := 2
 	while name.to_lower() in had: var tail := " %d" % n; name = asked.left(20 - tail.length()).strip_edges() + tail; n += 1
+	if who == "": return name
+	var was: Array = folk.get(who, [asked, name]); if was[0].to_lower() != asked.to_lower(): was = [asked, name]
+	if not was[1].to_lower() in had: name = was[1]   # taken today: theirs again next time
+	folk.erase(who); folk[who] = was
+	if folk.size() > FOLK: for k: String in folk: if k != who and not players.values().any(func(p: P): return p.id == k): folk.erase(k); break
 	return name
+static func _known_folk(x: Variant) -> Dictionary:
+	var r := {}; if x is Dictionary: for k in x: var v = x[k]; if hex_id(k) != "" and v is Array and v.size() == 2 and v[0] is String and v[1] is String: r[hex_id(k)] = [v[0], v[1]]
+	return r
 ## In your own bunk if you have one. Else beside the shack on the side of the first erg, so the spice is what you see.
 func _arrival(peer: int) -> Vector3:
 	var p: P = players.get(peer); var bed: Factory.B = fac.all.get(beds.get(p.name, 0)) if p else null
@@ -1322,7 +1340,7 @@ func player_snapshot() -> Array:
 func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), roundf(p.water), p.seq] if p else []
 func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
-const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin", "rules"]
+const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin", "rules", "folk"]
 const FORMAT := 3
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## `whole` off leaves the buildings out, for whoever adds them later: `Factory.rows(fac.capture())`.
@@ -1349,7 +1367,7 @@ static func from_save(d: Dictionary) -> Sim:
 	if d.format < 2 and d.crew > 0: d.crew += 1   # 0.1.0 had two sizes of group, now kept behind the new one
 	var s := Sim.new(d.seed, d.crew, d.planet)
 	var own := s.rules; for k in SAVE_KEYS: if d.has(k): s.set(k, d[k])
-	s.rules = own; if d.get("rules") is Dictionary: for k in own: if d.rules.get(k) is bool: own[k] = d.rules[k]
+	s.folk = _known_folk(d.get("folk")); s.rules = own; if d.get("rules") is Dictionary: for k in own: if d.rules.get(k) is bool: own[k] = d.rules[k]
 	var st: String = d.step if d.get("step") is String else (Data.OLD_STEPS[d.objective] if d.get("objective") is int and d.objective >= 0 and d.objective < Data.OLD_STEPS.size() else ""); s.objective = Data.step(st); if not d.has("step"): s.obj_n = 0.0
 	s.fac.load_from(d.buildings); s.fac.load_made(d.made); s.spice.nat.load_amounts(d.amt); s.spice.nat.extracted = d.extracted; s.spice.set_claims(s.claims)
 	for h in d.harvesters: var e := Ent.new(); e.id = h[0]; e.kind = h[1]; e.pos = h[2]; e.yaw = h[3]; e.hp = h[4]; e.maxhp = h[5]; e.hopper = h[6]; e.auto = h[7]; e.sub = h[8] if h.size() > 8 and h[8] in Data.BIG else ""; e.quiet = Data.GIANTS.leviathan.old[1]; e.state = "seek"; s.ents[e.id] = e

@@ -59,6 +59,7 @@ var shell := {}                        ## Vector3i(x, y, slot) -> B. Slot 0 foun
 var stores: Array = []                 ## buildings that open the company's stores to whoever stands near
 var keep_out: Array = []              ## [middle, metres]: squares where nothing may be built. Whoever puts something there says so, it is not saved here
 var _rooms := {}                       ## tile -> is it indoors. Emptied when a piece changes
+var walked := 0                      ## tiles gone through to find that out, ever. Tests count these: a time in milliseconds is as long as the machine is busy
 var next_id := 1
 var gen: float: get = _gen
 var draw: float: get = _draw
@@ -129,7 +130,7 @@ func indoors(t: Vector2i) -> bool:
 	if _rooms.has(t): return _rooms[t]
 	var seen := {t: true}; var q := [t]; var open := false; var door := false
 	while q and not open:
-		var c: Vector2i = q.pop_back(); if piece(c, 0) == null or piece(c, 1) == null or seen.size() > 400: open = true; break
+		walked += 1; var c: Vector2i = q.pop_back(); if piece(c, 0) == null or piece(c, 1) == null or seen.size() > 400: open = true; break
 		for d in DIRS:
 			var w := edge(c, c + d); if w: door = door or w.type == "door"
 			elif not seen.has(c + d): seen[c + d] = true; q.append(c + d)

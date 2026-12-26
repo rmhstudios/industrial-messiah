@@ -1853,15 +1853,13 @@ func test_tablet_large() -> void:
 	said.clear(); s.request(2, "tablet_lay", [1, Vector2i(-40, 30), 0]); s.leave(2); run(s, 4.0); ok(t.jobs.is_empty(), "who leaves blocks nobody")
 ## A hall that one stream keeps open, the worst there is to ask about: every shelf wants to know whether its room is closed.
 func test_tablet_open_hall() -> void:
-	var S: GDScript = load("res://scripts/client/stage.gd"); var rows: Array = S.hall(17); var worst := {}; var laid := {}
+	var S: GDScript = load("res://scripts/client/stage.gd"); var rows: Array = S.hall(17); var most := {false: 0, true: 0}; var laid := {}
 	for hole in [false, true]:
-		worst[hole] = 1e9
-		for turn in 3:   # the best of three, others run beside this
-			var q := crew_(["A"]); var s: Sim = q[0]; for k in Data.ITEMS: s.storage[k] = 90000
-			s.parts.tablets._add({name = "Hall", size = Vector2i(18, 18), rows = rows}, "A"); if hole: s.fac.add("belt1", Vector2i(18, 18), 0)
-			var most := 0; s.parts.tablets.patience = 0; s.request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); while s.parts.tablets.jobs: var u := Time.get_ticks_usec(); s.parts.tablets.tick(0.1); most = maxi(most, Time.get_ticks_usec() - u)
-			worst[hole] = minf(worst[hole], most / 1000.0); laid[hole] = told_(q[1], "tablet_laid")[-1][1][0]
-	note_("the longest tick of a closed hall %.1f ms, of an open one %.1f ms" % [worst[false], worst[true]]); ok(laid[false] == rows.size() and laid[true] == rows.size() - 291, "laid %s of %d" % [laid, rows.size()]); ok(worst[true] < 40.0, "an open hall costs no more, it was 114: %s" % worst)
+		var q := crew_(["A"]); var s: Sim = q[0]; for k in Data.ITEMS: s.storage[k] = 90000
+		s.parts.tablets._add({name = "Hall", size = Vector2i(18, 18), rows = rows}, "A"); if hole: s.fac.add("belt1", Vector2i(18, 18), 0)
+		s.parts.tablets.patience = 0; s.request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); while s.parts.tablets.jobs: var u: int = s.fac.walked; s.parts.tablets.tick(0.1); most[hole] = maxi(most[hole], s.fac.walked - u)
+		laid[hole] = told_(q[1], "tablet_laid")[-1][1][0]
+	ok(most[true] < 10 * 289 and most[false] < 10 * 289, "rooms are remembered: the hall of 289 tiles is walked through a few times a tick, not for every tile in it: %s" % most); ok(laid[false] == rows.size() and laid[true] == rows.size() - 291, "laid %s of %d" % [laid, rows.size()])
 	# the limit of time: with next to none the host still comes to the end, only later
 	var z := crew_(["A"]); for k in Data.ITEMS: z[0].storage[k] = 90000
 	z[0].parts.tablets._add({name = "Hall", size = Vector2i(18, 18), rows = rows}, "A"); z[0].parts.tablets.patience = 1; z[0].request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); var ticks := 0; while z[0].parts.tablets.jobs and ticks < 3000: ticks += 1; z[0].parts.tablets.tick(0.1)

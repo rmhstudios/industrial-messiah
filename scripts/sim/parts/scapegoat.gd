@@ -62,7 +62,7 @@ func tick(dt: float) -> void:
 	else: _rest = maxf(0.0, _rest - dt)
 	if _due >= 0.0 and _fair().size() >= 2: _due -= dt; if _due < 0.0: _grave = not s.raid.is_empty(); if not _grave: _ask()
 	if goat == "": return
-	time_left -= dt; var p := _goat(); if time_left <= 0.0 or not s.rules.pranks or p and not p.fair: _fall()
+	time_left -= dt; var p := _goat(); if time_left <= 0.0 or not s.rules.pranks or p and p.out: _fall()
 ## The goat, if raiders there would rather have them than anything else.
 func prey(at: Vector2) -> Sim.P:
 	if goat == "": return null

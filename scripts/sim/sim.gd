@@ -42,7 +42,7 @@ var raid := {}; var raid_t := 1500.0; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {}                  ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -263,7 +263,7 @@ func request(peer: int, act: String, a: Array) -> void:
 			var e: int = a[0]
 			if e > 0 and e < claims.size() and not claims[e] and level >= Data.ERGS[e].level and credits >= charter_cost(e):
 				credits -= charter_cost(e); claims[e] = true; spice.set_claims(claims); toast("Charter signed: " + Data.ERGS[e].name, "good"); fx("charter", terrain.at(Data.erg_center(e)))
-		"sell":
+		"sell" when a.size() > 1:   # with one number it is the Tower's, and about a friend: see the part `carry`
 			var n: int = mini(a[1], storage.get(a[0], 0)); if not _trade(peer): return
 			if n > 0:
 				storage[a[0]] -= n; var g := market_sell(a[0], n); toast("Sold %d %s for %s" % [n, Data.ITEMS[a[0]].name.to_lower(), Data.fmt(g)], "good", peer); ach("first_sale"); _obj("sell", 1); happen("sold", p.name, [g])
@@ -578,6 +578,7 @@ func take_hit(p: P, n: float, from: Vector2, melee: bool, how: String) -> void:
 		var s := minf(p.shield_hp, n); p.shield_hp -= s; n -= s; fx_others("shield", p.pos, 0, p.peer)
 	if n <= 0.0: return
 	p.hp -= n; p.hurt_t = 6.0; p.parries = 0; if not trust: emit.call("hurt", [n, from], p.peer)
+	holder_gone(-p.peer); if p.on < 0: let_go(p)   # a blow parts whoever carries and is carried
 	if p.hp <= 0.0: kill_player(p)
 func kill_player(p: P) -> void:
 	_exit(p); let_go(p); holder_gone(-p.peer); p.hp = 0.0; p.dead = 8.0; p.deaths += 1; p.pack = {}; toast(p.name + " fell", "bad"); emit.call("died", p.deaths, p.peer)
@@ -1329,7 +1330,7 @@ const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings =
 func to_save(whole := true) -> Dictionary:
 	var d := {format = FORMAT, buildings = fac.save() if whole else [], made = fac.made, amt = spice.nat.amounts(), extracted = spice.extracted, harvesters = []}
 	for k in SAVE_KEYS: d[k] = get(k)
-	d.parts = _kept.duplicate(); for q: Part in parts.values(): d.parts[q.id] = q.keep()
+	d.parts = _kept.duplicate(); for q: Part in parts.values(): var k := q.keep(); if k: d.parts[q.id] = k   # nothing to keep: left out
 	d.step = Data.OBJECTIVES[objective].id if objective < Data.OBJECTIVES.size() else ""
 	d.storage = storage.duplicate(); for p: P in players.values(): for k in p.pack: d.storage[k] = d.storage.get(k, 0) + p.pack[k]
 	for p: P in players.values(): if p.press != "": for k in Data.PRESS[p.press]: d.storage[k] = d.storage.get(k, 0) + Data.PRESS[p.press][k]   # nobody is aboard when it is opened again

@@ -90,6 +90,8 @@ Behind the title screen (`World.title`) features are there and may show things, 
 | `worm_ridden` | | Somebody climbed on |
 | `giant_lost` | sub | Behemoth or Leviathan |
 | `parry` | | |
+| `thrown` | name | `who` threw that friend |
+| `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* on joining and on every change, everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask. `Data.RULES` names the rules that have a switch, in *World rules* in the pause menu and for a new expedition.
 

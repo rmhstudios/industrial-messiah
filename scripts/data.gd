@@ -30,6 +30,12 @@ const RULES := {pranks = "Pranks"}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
 const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
 
+## A friend on the shoulder. reach: metres to lift from. pace: times the carrier's walk. kicks, most: what frees them, presses or seconds. rest: seconds until
+## anybody may lift them again. throw: m/s ahead and up. silver, again: talents for a friend, and seconds until the same one is worth any. gone, height: seconds
+## until they fall from the sky and metres they fall. tower: metres from it that still count. blame: seconds a throw is remembered for the sale. spit: m/s up at a
+## machine's mouth. stand: seconds in a stream before one can stand up.
+const CARRY := {reach = 2.2, pace = 0.7, kicks = 6, most = 8.0, rest = 6.0, throw = Vector2(11, 6), silver = 20, again = 120.0, gone = 3.0, height = 60.0, tower = 6.0, blame = 120.0, spit = 5.0, stand = 0.5}
+
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
 const MAX_PLAYERS := 8
@@ -358,6 +364,7 @@ const ACHIEVEMENTS := {
 	catapult = {name = "Assisted Migration", desc = "Get launched by a catapult."},
 	catapult_far = {name = "Lawn Dart", desc = "Fly more than 150 metres."},
 	thopter = {name = "Wheel Within a Wheel", desc = "Fly a wheel of eyes."},
+	self_sold = {name = "For a Mess of Pottage", desc = "Lie down in a stream and be sold."},
 	pilgrims = {name = "Cult Following", desc = "House 50 pilgrims."},
 	half = {name = "Glass Half Empty", desc = "Take half of what the garden held when you landed."},
 	statue = {name = "Humble", desc = "Build the Colossus."},

@@ -1,0 +1,66 @@
+extends Part
+## Who carries whom and for how long, who threw whom, and what the Tower of Babel pays for a friend. A carried person sits on seat 0 of
+## minus the carrier's peer, or on seat HELPED if it is help. Refusals say nothing: the asker's own picture falls back by itself.
+
+const C := Data.CARRY; const NEAR := 4.0   ## NEAR: metres from the carrier within which somebody is thrown from or set down
+var up := {}      ## peer on a shoulder for fun -> [since when, kicks]
+var rest := {}    ## peer -> until when nobody lifts them
+var blame := {}   ## peer -> [name of whoever threw or set them down last, when]
+var gone := {}    ## peer who was sold -> when they come down again
+var paid := {}    ## name -> when the Tower last paid for them. By name: coming back makes nobody new
+
+func request(p: Sim.P, act: String, a: Array) -> bool:
+	match act:
+		"lift": var q: Sim.P = s.players.get(a[0]) if a and a[0] is int else null; if q: lift(p, q)
+		"kick": if p.on < 0 and p.seat == 0: _kick(p)
+		"throw":
+			var q := _load(p); if q == null or q.seat != 0 or a.size() < 2 or not _place(a[0]) or not _place(a[1]): return true
+			var flat := Vector2(a[1].x, a[1].z).limit_length(20.0); fling(q, p, _near(p, a[0]), Vector3(flat.x, clampf(a[1].y, 0.0, 10.0), flat.y))
+		"set_down": var q := _load(p); if q and a and _place(a[0]): up.erase(q.peer); blame[q.peer] = [p.name, s.time]; s.let_go(q, _near(p, a[0]))
+		"lay": if p.on == 0: blame.erase(p.peer)   # whoever lies down by themselves sells themselves
+		"sell": var b: Factory.B = s.fac.all.get(a[0]) if a and a[0] is int else null; if b and b.kind == "seller": _sell(p, b)
+		_: return false
+	return true
+## Somebody onto a friend's shoulder. `help`: whoever has fallen, or needs it. That is no prank, so nobody refuses it, kicks or gets
+## heavy, and it only ends by being set down.
+func lift(by: Sim.P, who: Sim.P, help := false) -> bool:
+	if by == who or by.dead > 0.0 or by.on or by.vehicle or by.worm or who.on or who.vehicle or who.worm or gone.has(by.peer) or gone.has(who.peer): return false
+	if s.held_by(-by.peer) or s.held_by(-who.peer) or by.pos.distance_to(who.pos) > C.reach + 2.0: return false   # their machine judged the reach, this only stops nonsense
+	if not help and (not s.may_prank(by, who) or s.time < rest.get(who.peer, 0.0)): return false
+	if not s.hold(who, -by.peer, Sim.HELPED if help else 0): return false
+	if not help: up[who.peer] = [s.time, 0]
+	return true
+## Off through the air. Their own machine flies them. `by`: whose doing it is, or null.
+func fling(who: Sim.P, by: Sim.P, start: Vector3, v: Vector3) -> void:
+	up.erase(who.peer); s.let_go(who, start); who.pos = start; if by: blame[who.peer] = [by.name, s.time]
+	s.emit.call("thrown", [who.peer, by.peer if by else 0, start, v], 0); if by: s.happen("thrown", by.name, [who.name])
+
+func tick(_dt: float) -> void:
+	for k in up.keys():
+		var p: Sim.P = s.players[k]
+		if p.on >= 0 or p.seat != 0: up.erase(k)   # hit, fallen or opted out: the sim let go of them
+		elif s.time - up[k][0] > C.most - 0.001: _loose(p)
+	for k in gone.keys(): if s.time > gone[k] - 0.001: _fall(s.players[k])
+func left(p: Sim.P) -> void:
+	for d: Dictionary in [up, rest, blame, gone]: d.erase(p.peer)
+	for q: Sim.P in s.held_by(-p.peer): up.erase(q.peer)
+
+func _load(p: Sim.P) -> Sim.P: var l := s.held_by(-p.peer); return l[0] if l else null
+static func _place(v: Variant) -> bool: return v is Vector3 and v.is_finite()
+static func _near(p: Sim.P, at: Vector3) -> Vector3: return at if at.distance_to(p.pos) <= NEAR else p.pos + (at - p.pos).limit_length(NEAR)
+func _kick(p: Sim.P) -> void:
+	var u: Array = up.get_or_add(p.peer, [s.time, 0]); u[1] += 1
+	if u[1] >= C.kicks: _loose(p)
+	else: s.emit.call("kicked", [p.peer, u[1]], 0)
+func _loose(p: Sim.P) -> void: up.erase(p.peer); rest[p.peer] = s.time + C.rest; s.let_go(p); s.emit.call("loose", [p.peer], 0)
+func _sell(p: Sim.P, b: Factory.B) -> void:
+	if p.dead > 0.0 or p.on or p.vehicle or p.worm or gone.has(p.peer) or Factory.gap(b, p.p2()) > C.tower: return
+	if s.time - paid.get(p.name, -1e9) < C.again: s.emit.call("spat", [b.id], p.peer); return
+	var l: Array = blame.get(p.peer, ["", 0.0]); var by: String = l[0] if s.time - l[1] <= C.blame else ""
+	s.holder_gone(-p.peer); s.credits += C.silver; paid[p.name] = s.time; gone[p.peer] = s.time + C.gone; s.emit.call("sold", [p.peer, by, b.id], 0)
+	s.toast("And %s sold %s for twenty pieces of silver." % [by if by else "they", p.name], "faith"); s.happen("friend_sold", by, [p.name]); if by == "": s.ach("self_sold", p.peer)
+## Out of the sky over the first trade mast, or over home.
+func _fall(p: Sim.P) -> void:
+	gone.erase(p.peer); if p.dead > 0.0 or p.vehicle or p.worm: return
+	var at := s.home(); for b: Factory.B in s.fac.machines: if b.kind == "mast": at = b.center(); break
+	fling(p, null, s.terrain.at(at) + Vector3.UP * C.height, Vector3.ZERO)

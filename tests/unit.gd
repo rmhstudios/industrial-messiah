@@ -347,6 +347,69 @@ func test_held_by() -> void:
 	s.hold(a, h.id, 0); ok(b.on == -1 and not s.hold(c, h.id, 0) and s.hold(b, -1, 1), "from a seat one may"); s.let_go(a)
 	var w := s.spawn("worm", Data.erg_center(0)); w.state = "ride"; w.driver = 1; a.worm = w.id; s.let_go(b); ok(s.hold(b, -1, 0), "and from a serpent"); run(s, 0.3); ok(a.worm == w.id and b.p2().distance_to(w.pos) < 3.0, "along with it")
 	got.clear(); s.request(3, "seated", []); ok(got == [[[-2, 0, c.pos, c.seq], 3]], "asked, told: %s" % [got]); s.let_go(c); ok(got.back() == [[0, 0, c.pos, c.seq], 3], "with how many requests that takes in"); s.request(3, "seated", []); ok(got.back() == [[0, 0, c.pos, c.seq], 3], "also that there is nothing")
+## Lifted, kicking, thrown, set down. Nobody stays on a shoulder that is gone, and nobody is lifted who does not want it.
+func carriers(got: Array) -> Sim:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.emit = func(m, d, to = 0): if m not in ["ents", "fx", "held"]: got.append([m, d, to])
+	for i in 3: s.join(i + 1, "ABC"[i]).pos = s.terrain.at(Vector2(70, 70 + 2 * i))
+	got.clear(); return s
+func test_carry() -> void:
+	var got := []; var s := carriers(got); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var c: Sim.P = s.players[3]; var part = s.parts.carry
+	var of := func(m: String) -> Array: return got.filter(func(g): return g[0] == m).map(func(g): return g[1])
+	var clean := func(p: Sim.P) -> bool: return p.on == 0 and p.seat == 0 and s.held_by(-p.peer).is_empty() and not part.up.has(p.peer)
+	s.request(1, "lift", [2]); ok(b.on == -1 and b.seat == 0, "lifted"); ok(got.is_empty(), "nobody is told more than `held`")
+	s.request(3, "lift", [2]); s.request(3, "lift", [1]); s.request(2, "lift", [3]); s.request(1, "lift", [3]); s.request(1, "lift", [1]); ok(b.on == -1 and a.on == 0 and c.on == 0, "no second lift, no chain")
+	for i in 5: s.request(2, "kick", [])
+	ok(b.on == -1 and of.call("kicked") == [[2, 1], [2, 2], [2, 3], [2, 4], [2, 5]], "five kicks hold"); s.request(2, "kick", []); ok(clean.call(b) and of.call("kicked").size() == 5 and of.call("loose") == [[2]], "the sixth frees"); s.request(2, "kick", []); ok(of.call("kicked").size() == 5, "nothing to kick against")
+	run(s, 5.8); s.request(1, "lift", [2]); ok(b.on == 0, "six seconds of rest"); run(s, 0.4); s.request(1, "lift", [2]); ok(b.on == -1, "and then again")
+	run(s, 7.8); ok(b.on == -1, "held for 7.8 s"); run(s, 0.4); ok(clean.call(b) and of.call("loose").size() == 2, "free after 8 s"); s.request(1, "lift", [2]); ok(b.on == 0, "that is a rest too"); run(s, 6.2)
+	# thrown
+	got.clear(); s.request(1, "throw", [a.pos, Vector3.UP]); s.request(1, "set_down", [a.pos]); ok(got.is_empty(), "nobody to throw"); s.request(1, "lift", [2]); s.request(2, "throw", [b.pos, Vector3.UP]); ok(b.on == -1 and got.is_empty(), "not oneself")
+	var at := a.pos + Vector3.UP * 1.5; var v := Vector3(0, 6, -14.2); s.request(1, "throw", [at, v]); ok(got == [["thrown", [2, 1, at, v], 0]] and clean.call(b) and b.pos == at, "thrown as asked: %s" % [got])
+	b.pos = a.pos; got.clear(); s.request(1, "lift", [2]); ok(b.on == -1, "no rest after a throw"); s.request(1, "throw", [a.pos + Vector3(500, 0, 0), Vector3(900, 900, 0)]); var d: Array = of.call("thrown")[0]; ok(d[2].distance_to(a.pos) < 4.01 and d[3].is_equal_approx(Vector3(20, 10, 0)), "no throw across the map: %s" % [d])
+	b.pos = a.pos; s.request(1, "lift", [2]); got.clear(); s.request(1, "throw", [at, Vector3(3, -9, 0)]); ok(of.call("thrown")[0][3] == Vector3(3, 0, 0), "never into the ground")
+	for junk in [[], ["x"], [at], [at, "x"], [Vector3.INF, v], [at, Vector3(NAN, 0, 0)], [at, null]]: b.pos = a.pos; s.request(1, "lift", [2]); got.clear(); s.request(1, "throw", junk); ok(b.on == -1 and got.is_empty(), "nonsense: %s" % [junk])
+	# set down
+	for junk in [[], ["x"], [Vector3.INF]]: s.request(1, "set_down", junk); ok(b.on == -1, "nonsense: %s" % [junk])
+	s.request(1, "set_down", [a.pos + Vector3(0, 0, 1)]); ok(clean.call(b) and b.pos == a.pos + Vector3(0, 0, 1) and got.is_empty(), "set down just there"); s.request(1, "lift", [2]); s.request(1, "set_down", [a.pos + Vector3(0, 0, 300)]); ok(b.on == 0 and b.pos.distance_to(a.pos) < 4.01, "not far away")
+	# who may not be lifted
+	b.pos = a.pos + Vector3(4.4, 0, 0); s.request(1, "lift", [2]); ok(b.on == 0, "out of reach"); b.pos = a.pos + Vector3(2, 0, 0)
+	for junk in [[], ["x"], [9], [0], [-2], [null], [2.5]]: s.request(1, "lift", junk); ok(clean.call(a) and clean.call(b) and clean.call(c), "nonsense: %s" % [junk])
+	for q in [1, 2]:
+		s.request(q, "fair", [false]); s.request(1, "lift", [2]); ok(b.on == 0, "%d has opted out" % q); s.request(q, "fair", [true]); s.request(1, "lift", [2]); ok(b.on == -1, "and in again"); s.request(q, "fair", [false]); s.tick(); ok(clean.call(b), "opting out frees"); s.request(q, "fair", [true])
+	var h := s.spawn("harvester", Vector2(60, 60)); h.maxhp = 600.0; h.hp = 600.0
+	for q: Sim.P in [a, b]: q.vehicle = h.id; s.request(1, "lift", [2]); ok(b.on == 0, "not with a vehicle"); q.vehicle = 0; q.worm = 77; s.request(1, "lift", [2]); ok(b.on == 0, "nor a serpent"); q.worm = 0; s.hold(q, h.id, 0); var from: int = q.on; s.request(1, "lift", [2]); ok(q.on == from and s.held_by(-1).is_empty(), "nor from a seat"); s.let_go(q); q.pos = s.terrain.at(Vector2(70, 70))
+	# hit, fallen, gone
+	for q: Sim.P in [a, b]: s.request(1, "lift", [2]); ok(b.on == -1, "up"); s.take_hit(q, 5.0, Vector2.ZERO, true, "parry"); ok(b.on == -1, "a parry hurts nobody"); s.take_hit(q, 5.0, Vector2.ZERO, true, ""); s.tick(); ok(clean.call(a) and clean.call(b), "%s is hit: both stand" % q.name)
+	s.request(1, "lift", [2]); s.kill_player(a); s.tick(); ok(clean.call(a) and clean.call(b), "the carrier fell"); s.request(1, "lift", [2]); s.request(2, "lift", [1]); ok(a.on == 0 and b.on == 0, "nobody lifts the fallen for fun, nor do they lift"); run(s, 9.0)
+	a.pos = b.pos; s.request(1, "lift", [2]); for i in 6: s.request(2, "kick", [])
+	run(s, 6.2); s.request(1, "lift", [2]); s.leave(1); s.tick(); ok(clean.call(b), "the carrier left"); a = s.join(1, "A"); a.pos = b.pos; s.request(1, "lift", [2]); s.request(1, "throw", [a.pos, v]); s.request(1, "lift", [2]); s.leave(2); s.tick(); ok(s.held_by(-1).is_empty(), "the carried left")
+	for k in ["up", "rest", "blame", "gone"]: ok(part.get(k).is_empty(), "nothing is kept of them in " + k)
+	# help is no prank
+	b = s.join(2, "B"); b.pos = a.pos; s.request(2, "fair", [false]); s.kill_player(b); b.dead = 1e9; ok(part.lift(a, b, true) and b.on == -1 and b.seat == Sim.HELPED, "the fallen are carried home, whatever they think of pranks"); got.clear(); for i in 9: s.request(2, "kick", [])
+	run(s, 60.0); ok(b.on == -1 and of.call("kicked").is_empty() and of.call("loose").is_empty(), "as far as it takes"); s.request(1, "throw", [a.pos, v]); ok(b.on == -1, "and never thrown"); s.request(1, "set_down", [a.pos]); ok(b.on == 0, "but set down"); c.pos = a.pos + Vector3(9, 0, 0); ok(not part.lift(a, c, true) and part.lift(a, b, true), "not from afar"); s.let_go(b)
+	ok(part.keep().is_empty() and not s.to_save().parts.has("carry"), "nothing of it is saved")
+## Twenty pieces of silver for a friend, once in two minutes, and they come back with everything they had.
+func test_sold() -> void:
+	var got := []; var s := carriers(got); var told := Probe_.new(); s.add_part("probe", told); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var part = s.parts.carry
+	var of := func(m: String) -> Array: return got.filter(func(g): return g[0] == m).map(func(g): return g[1])
+	var said := func() -> Array: return of.call("toast").map(func(t): return t[0])
+	var tower := s.fac.add("seller", Vector2i(40, 40), 0); var mast := s.fac.add("mast", Vector2i(30, 45), 0); s.fac.add("mast", Vector2i(60, 60), 0); var crate := s.fac.add("crate", Vector2i(48, 40), 0); var near := s.terrain.at(tower.center() + Vector2(6, 0)); var v := Vector3(0, 6, 5)
+	var silver: int = Data.CARRY.silver; b.pack = {plate = 7}; b.pos = a.pos; s.request(1, "lift", [2]); s.request(1, "throw", [a.pos, v]); ok(told.told.back() == ["thrown", "A", ["B"]], "who threw whom"); b.pos = near; got.clear(); var had := s.credits; var from := s.time
+	for junk in [[], ["x"], [999], [null], [crate.id], [mast.id]]: s.request(2, "sell", junk); ok(got.is_empty() and s.credits == had, "nonsense: %s" % [junk])
+	b.pos = s.terrain.at(tower.center() + Vector2(14.1, 0)); s.request(2, "sell", [tower.id]); ok(got.is_empty(), "from 10 m away"); b.pos = near; b.dead = 5.0; s.request(2, "sell", [tower.id]); b.dead = 0.0; s.hold(b, -1, 0); s.request(2, "sell", [tower.id]); s.let_go(b, near); b.vehicle = 9; s.request(2, "sell", [tower.id]); b.vehicle = 0; ok(got.is_empty() and s.credits == had, "not the fallen, the carried nor who drives")
+	s.request(2, "sell", [tower.id]); ok(s.credits == had + silver and silver == 20, "twenty for the crew"); ok(of.call("sold") == [[2, "A", tower.id]] and said.call() == ["And A sold B for twenty pieces of silver."] and of.call("ach").is_empty(), "everybody hears who did it: %s" % [got]); ok(got.all(func(g): return g[2] == 0), "everybody"); ok(told.told.back() == ["friend_sold", "A", ["B"]], "worth telling")
+	s.request(2, "sell", [tower.id]); a.pos = near; s.request(1, "lift", [2]); s.request(2, "lift", [1]); ok(of.call("sold").size() == 1 and of.call("spat").is_empty() and b.on == 0 and a.on == 0, "whoever is gone is gone"); got.clear()
+	run(s, 2.8); ok(of.call("thrown").is_empty(), "for three seconds"); run(s, 0.4); var m := mast.center(); var top := Vector3(m.x, s.terrain.height(m.x, m.y) + 60.0, m.y); ok(of.call("thrown") == [[2, 0, top, Vector3.ZERO]] and b.pos == top, "out of the sky over the first mast: %s" % [got]); ok(b.pack == {plate = 7} and b.hp == Data.PLAYER_HP, "with all they had"); ok(told.told.back()[0] == "friend_sold", "nobody threw them")
+	# once in two minutes, whoever they are by then
+	b.pos = near; got.clear(); run(s, from + 60.0 - s.time); had = s.credits; s.request(2, "sell", [tower.id]); ok(of.call("spat") == [[tower.id]] and got[-1][2] == 2 and s.credits == had, "spat out: %s" % [got]); s.leave(2); b = s.join(2, "B"); b.pos = near; got.clear(); s.request(2, "sell", [tower.id]); ok(of.call("spat").size() == 1 and of.call("sold").is_empty(), "coming back makes nobody new")
+	a.pos = near; s.request(1, "lift", [2]); s.request(1, "set_down", [near]); run(s, from + 119.0 - s.time); got.clear(); had = s.credits; s.request(2, "sell", [tower.id]); ok(of.call("spat").size() == 1 and s.credits == had, "not after 119 s"); run(s, from + 121.0 - s.time); had = s.credits; s.request(2, "sell", [tower.id]); ok(s.credits == had + silver and of.call("sold") == [[2, "A", tower.id]], "after 121 s, and whoever set them down did it")
+	run(s, 125.0); b.pos = near; got.clear(); s.request(2, "sell", [tower.id]); ok(of.call("sold") == [[2, "", tower.id]] and said.call() == ["And they sold B for twenty pieces of silver."], "the blame is two minutes old: %s" % [got]); ok(told.told.back() == ["friend_sold", "", ["B"]], "nobody's deed")
+	# oneself
+	run(s, 130.0); b.pos = a.pos; s.request(1, "lift", [2]); s.request(1, "throw", [a.pos, v]); s.request(2, "lay", []); b.pos = near; got.clear(); s.fac.remove(mast); for x: Factory.B in s.fac.machines.duplicate(): if x.type == "mast": s.fac.remove(x)
+	s.request(2, "sell", [tower.id]); ok(of.call("sold") == [[2, "", tower.id]] and got.any(func(g): return g == ["ach", "self_sold", 2]), "a deed of one's own"); run(s, 3.2); var o := s.home(); ok(of.call("thrown") == [[2, 0, Vector3(o.x, s.terrain.height(o.x, o.y) + 60.0, o.y), Vector3.ZERO]], "without a mast above home: %s" % [of.call("thrown")])
+	# whoever falls or leaves meanwhile, and whoever they had on their shoulder
+	run(s, 130.0); var c: Sim.P = s.players[3]; b.pos = near; c.pos = near; s.request(2, "lift", [3]); ok(c.on == -2, "up"); s.request(2, "sell", [tower.id]); ok(c.on == 0, "nobody is sold along with them"); got.clear(); s.kill_player(b); run(s, 4.0); ok(of.call("thrown").is_empty() and part.gone.is_empty(), "the fallen stay where they are")
+	c.pos = near; s.request(3, "sell", [tower.id]); s.leave(3); run(s, 4.0); ok(of.call("thrown").is_empty() and part.gone.is_empty(), "who left does not come down")
 ## Looks, beds, votes and messages all go by name, so no two people in a crew have the same.
 func test_names() -> void:
 	var s := sim(); var n := func(peer: int, name: String) -> String: return s.join(peer, name).name

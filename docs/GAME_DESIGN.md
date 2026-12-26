@@ -58,7 +58,7 @@ The first raid is about four people and none has a halo, because nothing has ask
 
 At dusk the garden says who did what that day, at most four lines, in King James words. What was foolish together weighs most: a stream removed and the fires cold, a horn sounded and a harvester eaten.
 
-After a disaster (a raid lost, eight buildings within two minutes, a giant lost) the crew votes who shall bear it. Never during a raid, that takes digits from somebody fighting: a raid that was lost or saw a disaster brings one question when it is over. Elsewhere five minutes lie between two.
+After a disaster (a raid lost, eight buildings within two minutes, a giant lost) the crew votes who shall bear it. Never during a raid, because the question would take the digits from somebody fighting: a raid that was lost or saw a disaster brings one question when it is over. Elsewhere five minutes lie between two.
 
 Whoever is chosen wears horns until the next raid is over, an hour at most. Raiders want them first, they are hurt a quarter less and hit a quarter harder. So blame is a job, and whoever still stands at the end is cleared in the chronicle.
 

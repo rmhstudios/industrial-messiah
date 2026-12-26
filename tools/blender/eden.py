@@ -71,7 +71,7 @@ def plume(bm, p, d, x, l, w, bend):
     bm.faces.new(R[0][::-1])
 def tidy(bm): bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0004)
 ROWS = (('feather', 1.0, 9, .0), ('peach', .66, 8, .10), ('lilac', .38, 7, .20))
-def pinion(M, root, s, th, span, L, sweep=0., rows=ROWS, eyes=1, front=1.):
+def pinion(M, root, s, th, span, L, sweep=0., rows=ROWS, eyes=1, front=1., iris='holy'):
     """A painter's wing: three rows of broad feathers, white, peach and lilac. th: which way it points, in degrees above level. sweep leans it back."""
     th = math.radians(th); Y = Vector((0,1,0)); e = Vector((s*cos(th), 0, sin(th))); f = Vector((s*sin(th), 0, -cos(th))); back = Vector((0,-sweep,0)); A = lambda q: root+(e*q-f*.20*sin(q*pi*.85)+back*q*q)*span
     for i, (m, k, n, lift) in enumerate(rows):
@@ -80,7 +80,7 @@ def pinion(M, root, s, th, span, L, sweep=0., rows=ROWS, eyes=1, front=1.):
             q = (j+.5)/n; d = (f*(1-q**1.5)+e*(.22+1.25*q**1.5)+back*q*.5).normalized(); x = d.cross(Y).normalized(); ln = L*k*(.70+.42*sin(q*pi*.80)); plume(bm, A(q*.97)+Y*front*span*(.022*lift*10+.004*(j % 2))-d*L*.04, d, x, ln, span*.62/n*(1.15+.25*q), .05*front)
         tidy(bm); put(M, m, bm)
     M.tube(rows[-1][0], [A(i/12)+Y*front*span*.03-f*span*.004 for i in range(13)], span*.050, 10, span*.016)
-    for k in range(eyes): q = .30+.26*k; eye_(M, A(q)+f*span*.10+Y*front*span*.075, Y*front, span*(.050-.010*k), e)
+    for k in range(eyes): q = .30+.26*k; eye_(M, A(q)+f*span*.10+Y*front*span*.075, Y*front, span*(.050-.010*k), e, iris=iris)
 def gleam(M, c, r, seg=18): M.ball('gleam', c, r, seg=max(10, min(seg, 20)))   # light that goes out from an eye
 def eye_(M, c, n, r, along, lid='gild', iris='holy', seg=18):
     """An eye. A holy one is white all over and light goes out from it. With another iris: white almond, iris, a slit."""
@@ -230,7 +230,7 @@ def serpent_head(M):
         foil(M, 'dark', [(at(r, s*pi/2, .08)-Vector((w,0,0)), at(r, s*pi/2, .08)+Vector((w,0,0)), .07, Vector((0,1,0))) for r, w in ((0,.30),(.40,.21),(.88,.015))])
     M.ball('feather', at(.72, 2.25, .06), .20, (1,.35,1), 14)
     for i, s in enumerate((-1,1)):   # wing0 to wing2 on one side, wing3 to wing5 on the other: they lie along the neck under the ground and open above it
-        for k, (th, z, span, ln, y, sw) in enumerate(((60,1.0,11.0,8.0,-2.9,.10),(12,.3,14.5,9.6,-2.4,.22),(-46,-.8,10.5,7.6,-2.0,.05))): r = Vector((s*1.2, y, z)); M.part('wing%d' % (i*3+k), r); pinion(M, r, s, th, span, ln, sw, rows=(('peach', 1.0, 9, .0), ('lilac', .66, 8, .10), ('scale', .38, 7, .20)))   # warm against the sky, where an angel is white
+        for k, (th, z, span, ln, y, sw) in enumerate(((60,1.0,11.0,8.0,-2.9,.10),(12,.3,14.5,9.6,-2.4,.22),(-46,-.8,10.5,7.6,-2.0,.05))): r = Vector((s*1.2, y, z)); M.part('wing%d' % (i*3+k), r); pinion(M, r, s, th, span, ln, sw, rows=(('peach', 1.0, 9, .0), ('lilac', .66, 8, .10), ('scale', .38, 7, .20)), iris='eye')   # warm against the sky, where an angel is white
     for j in range(4):   # lids: above and below, left and right. Open they frame the eye like an almond
         up = j < 2; sd = 1 if j % 2 else -1; M.part('jaw%d' % j, C)
         def P(u, v, up=up, sd=sd, r=2.40):

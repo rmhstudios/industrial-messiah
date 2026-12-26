@@ -38,9 +38,12 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
 | C | kneel. Held on a running stream: lie down in it | | |
+| U | hold over a colour, let go: your robe takes it | | |
 | O | tablets: carve what you built, lay it again | | |
 
 **Choose your likeness** in the title or the menu: hair, beard, face, raiment, crown and light, in any colour. Your crew sees it at once.
+
+**Dye your robe** in the garden itself. Hold U over a flower, a wall, the evening sky or a friend, and a drop shows what your robe will be. Let go and it is. Cloak and wrap go with it, and the linen takes a pale wash of it. Aimed at a friend it is exactly the colour of their robe. Choosing a colour for the robe under *Your likeness* takes the dye out.
 
 **You start with nothing but a cottage in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and granaries for stores, a mast to trade, a bed to wake in. Rubble can be mended for half the price.
 
@@ -69,7 +72,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. On a serpent, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the seraph, RT to talk for as long as you hold it, B for the tongue of angels, the left stick pressed for the tablets.
+While dismantling, RT or A takes a building away and B ends it. On a serpent, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the seraph, RT to talk for as long as you hold it, B for the tongue of angels, X to dye your robe, also held, the left stick pressed for the tablets.
 
 | In windows | |
 |---|---|

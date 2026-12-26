@@ -7,13 +7,13 @@ var aura: Aura; var garden := Garden.new(); var tv := TerrainView.new(); var sky
 var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.stuck
 var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
-const FEATURES := {carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+const FEATURES := {carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world behind the title screen. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
 
 func setup(d: Dictionary) -> void:
-	guess.w = self; looks = d.get("looks", {}); Net.send("look", [mine()])
+	guess.w = self; looks = d.get("looks", {}); _untold = true; _tell_look()
 	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); spice = SpiceField.new(terrain, Data.RESERVE * float(Data.CREWS[crew].reserve) * pow(1.7, planet - 1))
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
 	add_child(sky); add_child(tv); tv.setup(terrain, spice); add_child(figs); figs.nat.walk_on(terrain.nat); fx.w = self; add_child(fx); add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); aura = Aura.new(self); add_child(aura); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z)   # out from the hub, over the spice
@@ -71,6 +71,10 @@ func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.si
 ## What everybody looks like, by peer. Your own comes from your settings, see Look.
 var looks := {}
 static func mine() -> PackedByteArray: return Look.from_text(Settings.profile.look)
+## You look different now. You wear it at once, the others hear of it at most twice a second, and of the last one always.
+func wear(look: PackedByteArray) -> void: Settings.profile.look = Look.to_text(look); Settings.save(); ents.dress(my_id); _untold = true; _tell_look()
+var _untold := false; var _told := -500
+func _tell_look() -> void: var now := Time.get_ticks_msec(); if _untold and now - _told >= 500: _untold = false; _told = now; Net.send("look", [mine()])
 func me() -> Dictionary: return ents.people.get(my_id, {})
 func my_stat() -> Array: return stat(my_id)
 func stat(id: int) -> Array:
@@ -252,7 +256,7 @@ func _drums(dt: float, c: Vector3) -> void:
 
 var tempo := NativeTempo.new(); var slow := 1.0   ## how much slower than the world the fighters move, see tempo.rs
 func _process(dt: float) -> void:
-	var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1); var real := dt / maxf(Engine.time_scale, 0.01); var k := tempo.step(real) if Settings.v.tempo else 1.0; Probe.go()
+	_tell_look(); var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1); var real := dt / maxf(Engine.time_scale, 0.01); var k := tempo.step(real) if Settings.v.tempo else 1.0; Probe.go()
 	# Alone, the whole world holds its breath. With others in it only what you see of the fight does.
 	var alone := Net.sim != null and not Net.online; if not director or director.get("a") and director.a.get("shot", "") == "duel": Engine.time_scale = k if alone else 1.0
 	slow = 1.0 if alone else k; _pm.set_shader_parameter("rush", tempo.heat())

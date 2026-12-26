@@ -56,6 +56,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | client to host | `seated []`: asks for a `held`, whatever it says. `Player.climb` sends it after every request to get on or off | on use | 0, reliable |
 | client to host | carrying: `lift [peer]`, `set_down [pos]`, `throw [from, v, peer]`, `kick []`, `lay []`, `sell [tower]`. See `scripts/sim/parts/carry.gd` | on use | 0, reliable |
 | host to client | carrying: `kicked [peer, n]`, `loose [peer]`, `thrown [peer, by or 0, from, v]`, `sold [peer, by, tower]`. Only to whom it concerns: `missed [peer]`, the throw came too late, and `spat [tower]` | when it happens | 0, reliable |
+| both | `look`: what somebody looks like, the bytes of `Look` | when it changes, at most twice a second, the last one always (`World.wear`) | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
 
 **Tablets** (`scripts/sim/parts/tablets.gd`), all on channel 0, reliable, when they happen:

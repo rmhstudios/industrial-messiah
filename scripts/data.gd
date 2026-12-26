@@ -43,7 +43,7 @@ const CHRONICLE := {dusk = 0.75, lines = 4, most = 6, days = 60, again = 3, cut 
 
 ## The scapegoat. lost: buildings destroyed within `within` seconds that are a disaster. Seconds: vote, time: how long horns stay at most.
 ## near: metres from which raiders want whoever wears them. ward: what is left of a wound, might: what a blow is multiplied with.
-const GOAT := {lost = 8, within = 120.0, vote = 30.0, time = 3600.0, near = 45.0, ward = 0.75, might = 1.25}
+const GOAT := {lost = 8, within = 120.0, vote = 30.0, time = 3600.0, near = 45.0, ward = 0.75, might = 1.25, rest = 300.0, gather = 20.0}
 
 ## The forbidden fruit. Metres: nearest and farthest from home, half the side of the ground nobody may build on, how near you must be to eat.
 ## Seconds: how long to hold, how long a curse lasts. `most`: how often a gift can be had. Gifts add up, a curse multiplies what it names in `MODS`.

@@ -35,10 +35,12 @@ func _draw() -> void:
 	var l := lay(line); for r in l.rows: draw_string(f, r[0] + Vector2(0, l.px * 0.86), r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, l.px, UI.BONE)
 	if day: draw_string(f, Vector2(PIC.position.x, LOW + 72.0), "the %s day" % Verses.ordinal(day), HORIZONTAL_ALIGNMENT_CENTER, PIC.size.x, FOOT, UI.DIM)
 
-## Where a page is kept. Only plain letters of the key come into the name.
+## Where a page is kept. Only plain letters of the key come into the name, and nothing is written over.
 static func file(d: int, key: String) -> String:
 	var k := ""; for c in key.to_lower(): if c in "abcdefghijklmnopqrstuvwxyz0123456789_": k += c
-	var t := Time.get_time_dict_from_system(); return "user://pages/day-%03d-%s-%02d%02d%02d.png" % [d, k, t.hour, t.minute, t.second]
+	var t := Time.get_time_dict_from_system(); var at := "user://pages/day-%03d-%s-%02d%02d%02d" % [d, k, t.hour, t.minute, t.second]; var to := at + ".png"; var n := 2
+	while FileAccess.file_exists(to): to = "%s-%d.png" % [at, n]; n += 1
+	return to
 ## Any picture becomes a page's size. Slow, so not on the main thread.
 static func write(img: Image, path: String) -> Error:
 	if img == null or img.is_empty(): return ERR_INVALID_DATA

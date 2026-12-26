@@ -2,13 +2,13 @@ extends Feature
 ## The horns of whoever bears the blame: on their head, at the edge of their own sight, and on the ground when it is over. The question
 ## itself is asked by `votes`, and nothing here says more: horns are the message.
 
-const NEAR := 0.16; const TIPS := 0.6; const PEEP := 0.072   ## at the camera of who wears them: how far before it, how large, and how far the middle is above the edge of the picture
+const NEAR := 0.16; const TIPS := Vector3(0.5, 0.7, 0.5); const PEEP := 0.0995   ## at the camera of who wears them: how far before it, how large, and how far the middle is above the edge of the picture. Slim, and between the plates at the upper edge
 const ARC := 0.8; const LIES := 6.0; const FADE := 0.7         ## seconds they fall, lie and take to vanish
 var crowns: Crowns; var own := Mats.node("horns"); var shed := Mats.node("horns")
 var who := ""; var _new := true; var _fell := 99.0; var _from := Transform3D(); var _to := Transform3D();
 
 func _ready() -> void:
-	crowns = Crowns.new(w, "horns"); add_child(crowns); add_child(shed); shed.visible = false; w.player.cam.add_child(own); own.visible = false; own.basis = Basis(Vector3.RIGHT, PI).scaled(Vector3.ONE * TIPS)   # over the head and down into the picture
+	crowns = Crowns.new(w, "horns"); add_child(crowns); add_child(shed); shed.visible = false; w.player.cam.add_child(own); own.visible = false; own.basis = Basis(Vector3.RIGHT, PI).scaled(TIPS)   # over the head and down into the picture
 	for m: MeshInstance3D in own.get_children(): m.visible = m.name == "tips"; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func _peer(name: String) -> int:
 	for r in w.st.players: if r[1] == name: return r[0]

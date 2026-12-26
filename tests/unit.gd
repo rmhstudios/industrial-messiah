@@ -620,7 +620,7 @@ func test_disaster() -> void:
 		return s
 	var s: Sim = fresh.call(["A", "B"]); var g: Scapegoat = s.parts.scapegoat; s.happen("raid_lost"); ok(asked == [[["goat", "Who shall bear it?", ["A", "B", "Nobody"], 30.0, true], 1], [["goat", "Who shall bear it?", ["A", "B", "Nobody"], 30.0, true], 2]], "a raid lost: %s" % [asked]); ok(s.parts.votes.now().silent == 2, "silence is for nobody")
 	run(s, 1.0); s.happen("giant_lost", "", ["behemoth"]); for i in 9: s.happen("lost", "", ["wall"])
-	run(s, 1.0); ok(asked.size() == 2 and s.parts.votes._line.size() == 1, "one question at a time"); run(s, 29.0); ok(over.size() == 1 and over[0][1] == 2 and g.goat == "" and g.state().is_empty() and g.keep().is_empty(), "silent: nobody bears it"); run(s, 7.0); ok(asked.size() == 2, "nor is it asked again for what fell meanwhile")
+	run(s, 1.0); ok(asked.size() == 2 and s.parts.votes._line.size() == 1, "one question at a time"); run(s, 29.0); ok(over.size() == 1 and over[0][1] == 2 and g.goat == "" and g.state().is_empty() and g.keep().size() == 1 and g.keep().has("rest"), "silent: nobody bears it, only the pause is kept: %s %s" % [over, g.keep()]); run(s, 7.0); ok(asked.size() == 2, "nor is it asked again for what fell meanwhile")
 	s = fresh.call(["A", "B"]); for i in 7: s.happen("lost", "", ["wall"])
 	run(s, 1.0); ok(asked.is_empty(), "seven are no disaster"); s.happen("lost", "", ["wall"]); ok(asked.size() == 2, "the eighth is"); s = fresh.call(["A", "B"])
 	for i in 8: s.happen("lost", "", ["wall"]); s.time += 121.0 / 7.0
@@ -633,6 +633,57 @@ func test_disaster() -> void:
 	s = fresh.call(["A", "B"]); s.happen("raid_lost"); s.request(1, "rule", ["pranks", false]); run(s, 0.2); ok(over == [["goat", -2, []]] and s.parts.votes.now() == null, "forbidden meanwhile: taken back"); s.request(1, "rule", ["pranks", true]); s.happen("raid_lost"); ok(asked.size() == 4, "and asked again another time")
 	s = fresh.call(["A", "B"]); s.parts.votes.ask("other", "?", ["X", "Y"], [1, 2], 5.0, func(_r, _v): pass); s.happen("raid_lost"); s.request(1, "rule", ["pranks", false]); run(s, 0.2); ok(s.parts.votes._line.size() == 1 and over.is_empty(), "also while it stands in line, and nobody hears of it")
 	s = fresh.call(["A", "B"]); s.happen("raid_lost"); s.leave(2); run(s, 0.2); ok(over == [["goat", -2, []]], "one is left: no question"); s = fresh.call(range(9).map(str)); s.happen("raid_lost"); ok(asked.is_empty(), "more than the plate can show"); s.happen("raid_lost"); run(s, 0.2); ok(s.parts.scapegoat.goat == "", "and nothing hangs")
+## No question while a raid is on, one after it at the most, and outside raids a pause between two.
+func test_blame() -> void:
+	var log_ := []; var fresh := func(raid: bool) -> Sim:
+		var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; log_.clear(); s.emit = func(m, d, to = 0): if m == "vote" and to == 1 or m == "vote_end": log_.append([m, s.time, d])
+		s.join(1, "A"); s.join(2, "B"); if raid: s.start_raid(0); s.raid.t = 1e9
+		return s
+	var asked := func() -> int: return log_.filter(func(q): return q[0] == "vote").size()
+	var lose := func(s: Sim, n: int, every := 0.0) -> void: for i in n: s.happen("lost", "", ["wall"]); if every > 0.0: run(s, every)
+	var later := func(s: Sim, voices: Array, sec: float) -> void:   # votes on whatever is asked
+		var n: int = asked.call(); for i in voices.size(): s.request(i + 1, "vote", ["goat", voices[i]])
+		for i in int(sec): run(s, 1.0); if asked.call() > n: n = asked.call(); for k in voices.size(): s.request(k + 1, "vote", ["goat", voices[k]])
+	for q in [["a tie", [1, 0], ""], ["silence", [], ""], ["agreement", [0, 0], "A"]]:
+		for won: bool in [false, true]:
+			var s: Sim = fresh.call(true); lose.call(s, 40, 4.0); ok(asked.call() == 0, "nothing while they fight: %d" % asked.call()); var end := s.time; s._end_raid(won); ok(asked.call() == 1 and log_[0][1] >= end, "%s, won %s: asked when it is over" % [q[0], won])
+			later.call(s, q[1], 200.0); ok(asked.call() == 1 and s.parts.scapegoat.goat == q[2], "and once: %d, %s" % [asked.call(), s.parts.scapegoat.goat])
+	for n in [7, 8]: var s: Sim = fresh.call(true); lose.call(s, n, 1.0); s._end_raid(true); run(s, 1.0); ok(asked.call() == int(n == 8), "won, %d lost: %d" % [n, asked.call()])
+	var s: Sim = fresh.call(true); lose.call(s, 8, 18.0); s._end_raid(true); run(s, 1.0); ok(asked.call() == 0, "won, eight lost one by one"); s = fresh.call(false); lose.call(s, 5); s.start_raid(0); lose.call(s, 5); s._end_raid(true); lose.call(s, 5); run(s, 1.0); ok(asked.call() == 0, "what fell before and after is not the raid's")
+	s = fresh.call(true); s.happen("giant_lost", "", ["leviathan"]); run(s, 1.0); ok(asked.call() == 0, "a giant lost in it waits, too"); s._end_raid(true); ok(asked.call() == 1, "and is asked about")
+	s = fresh.call(true); s._end_raid(false); ok(asked.call() == 1, "lost without a wall broken"); s = fresh.call(false); s.happen("giant_lost", "", ["leviathan"]); later.call(s, [0, 0], 5.0); s.start_raid(0); s.raid.t = 1e9; lose.call(s, 20); s._end_raid(false); run(s, 320.0); ok(asked.call() == 1 and s.parts.scapegoat.goat == "", "a goat bore it: nobody is asked")
+	# one that is open when the raid begins
+	s = fresh.call(false); lose.call(s, 8); s.start_raid(0); s.raid.t = 1e9; run(s, 10.0); ok(asked.call() == 1 and s.parts.votes.now() != null, "goes on"); lose.call(s, 9); s._end_raid(false); run(s, 60.0); ok(asked.call() == 1, "and stands for that raid")
+	s = fresh.call(false); s.parts.votes.ask("other", "?", ["X", "Y"], [1, 2], 5.0, func(_r, _v): pass); lose.call(s, 8); log_.clear(); s.start_raid(0); s.raid.t = 1e9; run(s, 30.0); ok(asked.call() == 0, "one that stands in line when a raid begins waits for its end"); run(s, 300.0); s._end_raid(true); ok(asked.call() == 1, "and is asked then")
+	# outside raids
+	for voices in [[], [1, 0], [2, 2]]:
+		s = fresh.call(false); lose.call(s, 8); later.call(s, voices, 35.0); var closed: float = log_[-1][1]; ok(log_[-1][0] == "vote_end" and asked.call() == 1, "asked and answered"); lose.call(s, 60, 4.0); ok(asked.call() == 1, "peace for a while: %d" % asked.call()); s.happen("giant_lost", "", ["behemoth"]); ok(asked.call() == 1, "from everything")
+		run(s, closed + Data.GOAT.rest + 125.0 - s.time); lose.call(s, 7); ok(asked.call() == 1, "what fell long ago does not count"); lose.call(s, 1); ok(asked.call() == 2, "then again: %d" % asked.call())
+	s = fresh.call(false); lose.call(s, 8); run(s, 40.0); s.start_raid(0); s._end_raid(false); ok(asked.call() == 2, "a raid lost is asked about whatever was before")
+	s = fresh.call(false); lose.call(s, 8); run(s, 40.0); s.start_raid(0); lose.call(s, 8); s._end_raid(true); ok(asked.call() == 1, "a raid won has to wait like the rest")
+	# saved in the middle
+	var again := func(from: Sim) -> Sim:
+		var o := Sim.from_save(bytes_to_var(var_to_bytes(from.to_save()))); o.raid_t = 1e9; log_.clear(); o.emit = func(m, d, to = 0): if m == "vote" and to == 1 or m == "vote_end": log_.append([m, o.time, d])
+		run(o, 60.0); ok(asked.call() == 0, "nobody is there yet"); o.join(1, "A"); run(o, 60.0); ok(asked.call() == 0, "one alone"); o.join(2, "B"); o.join(3, "C"); return o
+	s = fresh.call(true); lose.call(s, 9); s = again.call(s); run(s, Data.GOAT.gather + 1.0); ok(asked.call() == 1 and log_[-1][2][2] == ["A", "B", "C", "Nobody"], "a base burnt before the save is asked about after it"); run(s, 400.0); ok(asked.call() == 1, "once")
+	s = fresh.call(true); lose.call(s, 7); s = again.call(s); run(s, 60.0); ok(asked.call() == 0, "seven are none after it either"); s = fresh.call(false); lose.call(s, 8); run(s, 5.0); s = again.call(s); run(s, 60.0); ok(asked.call() == 1, "an open question is put again")
+	s = fresh.call(false); lose.call(s, 8); run(s, 40.0); s = again.call(s); lose.call(s, 9); run(s, 60.0); ok(asked.call() == 0, "an answered one is not, and the pause goes on"); run(s, 300.0); lose.call(s, 8); ok(asked.call() == 1, "until it is over")
+	for d: Dictionary in [{rest = "x"}, {rest = NAN}, {rest = 1e9}, {rest = -5.0}, {due = 7}, {due = "yes", rest = {}}]: s = fresh.call(false); s.parts.scapegoat.take(d); run(s, 60.0); ok(asked.call() == 0, "bears %s" % d); run(s, 300.0); lose.call(s, 8); ok(asked.call() == 1, "and asks as ever")
+	s = fresh.call(true); s.request(1, "rule", ["pranks", false]); lose.call(s, 9); s._end_raid(false); ok(asked.call() == 0, "forbidden")
+	# a player with the name of the last answer
+	s = sim(); s.raid_t = 1e9; log_.clear(); s.emit = func(m, d, to = 0): if m == "vote" and to == 1: log_.append([m, 0.0, d])
+	s.join(1, "nobody"); s.join(2, "B"); s.happen("raid_lost"); var o: Array = log_[0][2][2]; ok(o.size() == 3 and o[0] == "nobody" and o[2].to_lower() != "nobody" and o[2].length() > 20, "told apart, by what no name can be: %s" % [o]); s.request(1, "vote", ["goat", 0]); s.request(2, "vote", ["goat", 0]); run(s, 0.3); ok(s.parts.scapegoat.goat == "nobody", "and Nobody bears it")
+## Who left or stays out of it is not offered when a question's turn comes, and whoever sees it hears what changes.
+func test_votes_void() -> void:
+	var s := sim(); var said := []; s.raid_t = 1e9; for i in 4: s.join(i + 1, "ABCD"[i])
+	s.emit = func(m, d, to = 0): if m.begins_with("vote"): said.append([m, d, to])
+	s.parts.votes.ask("other", "?", ["X", "Y"], [1, 2, 3, 4], 5.0, func(_r, _v): pass); s.happen("raid_lost"); s.leave(1); s.request(3, "fair", [false]); run(s, 5.2); said.clear(); run(s, Data.VOTE_SHOWN + 0.3)
+	ok(said.filter(func(q): return q[0] == "vote").map(func(q): return [q[1][2], q[1][4], q[2]]) == [[["B", "D", "Nobody"], true, 2], [["B", "D", "Nobody"], false, 3], [["B", "D", "Nobody"], true, 4]], "only who is there: %s" % [said])
+	said.clear(); s.request(2, "vote", ["goat", 1]); s.request(4, "vote", ["goat", 1]); run(s, 0.2); ok(s.parts.scapegoat.goat == "D", "the second of them is D: %s" % s.parts.scapegoat.goat); ok(said == [["vote_end", ["goat", 1, [["B", 1], ["D", 1]]], 0]], "told by what was shown: %s" % [said])
+	s = sim(); s.raid_t = 1e9; for i in 4: s.join(i + 1, "ABCD"[i])
+	s.emit = func(m, d, to = 0): if m.begins_with("vote"): said.append([m, d, to])
+	s.happen("raid_lost"); run(s, 0.3); said.clear(); run(s, 1.0); ok(said.is_empty(), "nothing new, nothing told"); s.request(1, "vote", ["goat", 2]); s.request(3, "fair", [false]); run(s, 0.3)
+	ok(said == [["vote_left", ["goat", [2], true], 1], ["vote_left", ["goat", [2], true], 2], ["vote_left", ["goat", [2], false], 3], ["vote_left", ["goat", [2], true], 4]], "opted out: neither offered nor asked: %s" % [said]); said.clear(); s.leave(4); run(s, 0.3); ok(said.map(func(q): return [q[1][1], q[2]]) == [[[2, 3], 1], [[2, 3], 2], [[2, 3], 3]], "gone: %s" % [said])
 ## Whoever is chosen wears horns: raiders want them most, they are harder to hurt and hit harder, until the next raid is over.
 func test_goat() -> void:
 	var said := []; var fresh := func(n: int) -> Sim:

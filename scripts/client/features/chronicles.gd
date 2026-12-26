@@ -3,30 +3,33 @@ extends Feature
 ## it small, it comes back when it is ready, and a worker turns it into a page. Without a graphics card there are no pages.
 
 const KEEP := 12; const WAIT := 3; const SETTLE := 0.35; const SAME := 10000       ## pages that are kept and may wait, seconds until the moment stands, ms in which the same is the same
-const SMALL := 0.12; const FADE := 0.6; const FLASH := 0.25
+const FAILED_SAID := "This page could not be written"; const SMALL := 0.12; const FADE := 0.6; const FLASH := 0.25
 var days: Array = []       ## [day, lines], newest last, as Chronicles.days
 var pages: Array = []      ## {key, line, day, tex, kept}, newest first. kept: 1 is being written, 2 is written
 static var _shelf := [0, []]   ## [world, its pages]: who leaves and comes back finds them again
 var _lines: Array = []; var _t := -1.0; var _tight := false; var _label := UI.title("", 26)             ## what waits to be read, seconds into the first of them
 var _due: Array = []; var _seen := {}; var _stage := ""; var _now := {}; var _task := -1; var _out := []; var _flash := ColorRect.new(); var _eye := Press.new(Vector2i(Leaf.PIC.size))
-var _keeps: Array = []; var _writing := -1; var _said := []; var _press := Press.new(Leaf.SIZE); var _leaf := Leaf.new(); var _stale := false
+var _keeps: Array = []; var _writing := -1; var _said := []; var _press := Press.new(Leaf.SIZE); var _leaf := Leaf.new(); var _stale := false; var _failed := false   ## the last one that was to be kept could not be written
 
 ## A viewport that is drawn once and read back without waiting for it.
 class Press extends SubViewport:
-	static var mail := {}; static var last := 0   ## Static: the answer may come when the world is gone
+	static var mail := {}; static var last := 0   ## id -> its answer, null until it comes. Static: that may be when the world is gone, and an answer nobody waits for is dropped
 	var _id := 0; var _at := 0; var _since := 0
-	static func _come(b: PackedByteArray, k: int) -> void: mail[k] = b
+	static func _come(b: PackedByteArray, k: int) -> void: if mail.has(k): mail[k] = b
+	func _drop() -> void: mail.erase(_id); _id = 0
+	func _exit_tree() -> void: _drop()
 	func _init(s: Vector2i) -> void: size = s; disable_3d = true; gui_disable_input = true; render_target_update_mode = SubViewport.UPDATE_DISABLED
-	func go() -> void: render_target_update_mode = SubViewport.UPDATE_ONCE; _at = Engine.get_process_frames(); _since = Time.get_ticks_msec(); _id = 0
+	func go() -> void: _drop(); render_target_update_mode = SubViewport.UPDATE_ONCE; _at = Engine.get_process_frames(); _since = Time.get_ticks_msec()
 	## null: not yet. Otherwise the bytes, none if it came to nothing.
 	func poll() -> Variant:
 		if _id == 0:
 			if Engine.get_process_frames() <= _at: return null
-			var rd := RenderingServer.get_rendering_device(); var t := RenderingServer.texture_get_rd_texture(get_texture().get_rid()); last += 1; _id = last
-			if rd == null or not t.is_valid() or rd.texture_get_data_async(t, 0, _come.bind(_id)) != OK: return PackedByteArray()
+			var rd := RenderingServer.get_rendering_device(); var t := RenderingServer.texture_get_rd_texture(get_texture().get_rid()); last += 1; _id = last; mail[_id] = null
+			if rd == null or not t.is_valid() or rd.texture_get_data_async(t, 0, _come.bind(_id)) != OK: _drop(); return PackedByteArray()
 			return null
-		if mail.has(_id): var b: PackedByteArray = mail[_id]; mail.erase(_id); return b
-		return PackedByteArray() if Time.get_ticks_msec() - _since > 5000 and Engine.get_process_frames() - _at > 60 else null   # both: a slow machine needs its few frames, however long they take
+		if mail.get(_id) != null: var b: PackedByteArray = mail[_id]; _drop(); return b
+		if Time.get_ticks_msec() - _since > 5000 and Engine.get_process_frames() - _at > 60: _drop(); return PackedByteArray()   # both: a slow machine needs its few frames, however long they take
+		return null
 	## On a worker. Opaque, in the format the graphics card takes as it is, else the main thread would have to convert it.
 	static func picture(b: PackedByteArray, s: Vector2i) -> Image:
 		var wide := b.size() == s.x * s.y * 8; if not wide and b.size() != s.x * s.y * 4: return null
@@ -108,8 +111,10 @@ func _write() -> void:
 		var b: Variant = _press.poll(); if b == null: return
 		var path := Leaf.file(_keeps[0].day, _keeps[0].key); _said = [FAILED]; var said := _said; _writing = WorkerThreadPool.add_task(func(): said[0] = Leaf.write(Press.picture(b, Leaf.SIZE), path)); return
 	if not WorkerThreadPool.is_task_completed(_writing): return
-	WorkerThreadPool.wait_for_task_completion(_writing); _writing = -1; var p: Dictionary = _keeps.pop_front(); var well: bool = _said[0] == OK; p.kept = 2 if well else 0
-	w.hud.toast("Kept in %s" % ProjectSettings.globalize_path("user://pages") if well else "This page could not be written", "good" if well else "bad"); if _keeps: _lay_out(_keeps[0])
+	WorkerThreadPool.wait_for_task_completion(_writing); _writing = -1; var p: Dictionary = _keeps.pop_front(); var well: bool = _said[0] == OK; _kept(p, well); if _keeps: _lay_out(_keeps[0])
+## Said in the window, which lies over the news. News only for whoever has closed it, and only if something is wrong.
+func _kept(p: Dictionary, well: bool) -> void:
+	p.kept = 2 if well else 0; _failed = not well; if not well and (w.hud.win == null or w.hud.tab != "chronicles"): _failed = false; w.hud.toast(FAILED_SAID, "bad")
 	_fresh()
 
 # ---------------------------------------------------------------- the window
@@ -122,8 +127,13 @@ func draw_page(c: Control) -> void:
 	w.hud._head(c, "Chronicles"); _stale = false; var both := UI.h(20); both.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(both)
 	var l := UI.v(18); var s := UI.scroll(l, Vector2(530, 500)); both.add_child(s); w.hud.scroller = s; if days.is_empty(): l.add_child(UI.wrap(UI.label("The first evening is yet to come.", 16, UI.DIM), 500))
 	var back := days.duplicate(); back.reverse(); w.hud._rows(back, func(q): l.add_child(_day(q)))
-	var g := UI.grid(2, 12); var r := UI.scroll(g, Vector2(410, 500)); both.add_child(r); if pages.is_empty(): g.columns = 1; g.add_child(UI.wrap(UI.label("Great moments are painted here and stay until you close the game.", 16, UI.DIM), 380))
+	var g := UI.grid(2, 12); var side := UI.v(10); both.add_child(side); var r := UI.scroll(g, Vector2(410, 300)); r.size_flags_vertical = Control.SIZE_EXPAND_FILL; side.add_child(r); _place(side); if pages.is_empty(): g.columns = 1; g.add_child(UI.wrap(UI.label("Great moments are painted here and stay until you close the game.", 16, UI.DIM), 380))
 	w.hud._rows(pages, func(p): g.add_child(_thumb(p)))
+## Where the kept ones are, or that it went wrong.
+func _place(side: Control) -> void:
+	if _failed: side.add_child(UI.wrap(UI.label(FAILED_SAID, 15, UI.BAD), 400))
+	if not pages.any(func(p): return p.kept == 2): return
+	var at := ProjectSettings.globalize_path("user://pages"); side.add_child(UI.wrap(UI.label(at, 14, UI.DIM), 400)); side.add_child(UI.button("Open folder", func(): OS.shell_open(at)))
 func _day(q: Array) -> Control:
 	var v := UI.v(5); v.add_child(UI.title("The %s day" % Verses.ordinal(q[0]), 20)); for t in q[1]: v.add_child(UI.wrap(UI.label(t, 16), 500))
 	return v

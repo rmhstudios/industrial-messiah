@@ -133,9 +133,14 @@ func test_seats() -> void:
 func test_leaf() -> void:
 	var dir := "user://test_pages_%d" % (randi() % 100000); var path := dir + "/deep/one.png"; var img := Image.create(320, 200, false, Image.FORMAT_RGBA8); img.fill(Color.CORAL)
 	ok(Leaf.write(img, path) == OK, "written into a folder that was not there"); var back := Image.load_from_file(path); ok(back != null and back.get_size() == Vector2i(1600, 2000) and back.get_format() == Image.FORMAT_RGB8, "and it is a picture of that size"); ok(img.get_size() == Vector2i(320, 200), "the picture it came from stays as it was")
-	ok(Leaf.write(img, path + "/two.png") != OK, "a file in the way is said so"); DirAccess.remove_absolute(path); DirAccess.remove_absolute(dir + "/deep"); DirAccess.remove_absolute(dir)
+	Engine.print_error_messages = false; var e := Leaf.write(img, path + "/two.png"); Engine.print_error_messages = true; ok(e != OK, "a file in the way is said so");   # the engine would complain about it, too
+	DirAccess.remove_absolute(path); DirAccess.remove_absolute(dir + "/deep"); DirAccess.remove_absolute(dir)
 	var f := Leaf.file(9, "worm_slain"); ok(f.begins_with("user://pages/day-009-worm_slain-") and f.ends_with(".png") and f.length() == "user://pages/day-009-worm_slain-153012.png".length(), f)
 	var odd := Leaf.file(9, "../../a/b\\c:..d").trim_prefix("user://pages/"); ok(not "/" in odd and not ".." in odd and not "\\" in odd and not ":" in odd, odd)
+	var had := DirAccess.dir_exists_absolute("user://pages"); DirAccess.make_dir_recursive_absolute("user://pages"); var made := []; for i in 12: var one := Leaf.file(9, "test_twice"); made.append(one); FileAccess.open(one, FileAccess.WRITE).store_8(1)
+	var other := {}; for q in made: other[q] = 1; DirAccess.remove_absolute(q)
+	ok(other.size() == 12 and made.all(func(q): return q.ends_with(".png")), "kept within one second they do not write over each other: %s" % [other.keys()]); if not had: DirAccess.remove_absolute("user://pages")
+	var P = load("res://scripts/client/features/chronicles.gd").Press; P._come(PackedByteArray([1]), 999); ok(P.mail.is_empty(), "an answer nobody waits for is not kept")
 	var long := "W".repeat(40); var small := 0; for k in Verses.GREAT:
 		for q in Verses.ROWS[k][1]:
 			var said := Verses.fill(q, Verses.words(k, long, [long], 12, 77)); var l := Leaf.lay(said); small += int(l.px < 64); ok(l.fits, "no room for: " + said)

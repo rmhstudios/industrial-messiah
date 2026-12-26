@@ -100,13 +100,14 @@ The heights are rules: saves, physics and the network depend on them. Everything
 - **Ground** is `shaders/sand.gdshader`, plants are `scripts/client/garden.gd` over `native/src/garden.rs`: the same for everyone, without collision.
 - **Plants come in fields**, one MultiMesh each. Full trees stand within 110 m, simple ones beyond that in large fields. Every field takes one slot for its own shader values and there are 4096, so keep fields few.
 - **Trees move like hair in water**: gusts run through them, boughs lag behind, leaves flutter on twos (`leaf.gdshader`). `Garden.shake(where, reach, power)` makes them tremble and drop leaves. Call it for anything that hits the ground.
+- **Trees make way for giants.** They bow aside, fold up small and open again behind a harvester, a behemoth or a serpent. `Garden.GIANT` says how wide and long each is. People slide round trunks (`Garden.BOLE`, `NativeGarden.round`).
 - **Loose leaves** (`leaves.rs`) fall, slide downhill, pile up, float down rivers and fly up from feet.
 - **Rivers** follow the slope. `NativeGarden.stream` works out the flow around banks once, `river.gdshader` drags strokes and foam along it.
 - **`NativeTerrain.sunlit`** knows when the sun reaches and leaves every spot. Beyond the shadow map this makes the long shadows, on every preset. Change it together with `Data.sun_dir`.
 - **Haze** is brighter than the land and as bright as the sky above it. The global `haze` is that colour. If a far mountain stands out lighter than the sky, the two have drifted apart.
 - **The factory costs paradise.** Grass and flowers go where you build and dig.
 
-`tools/shot.sh OUT 1600x900 grove river` shows wind and water.
+`tools/shot.sh OUT 1600x900 grove river` shows wind and water, `bow` with `EXTRA="--what behemoth"` a giant in the wood.
 
 ## Moving water
 
@@ -122,6 +123,12 @@ The heights are rules: saves, physics and the network depend on them. Everything
 - **The paradise works like it grows.** Machines swell, sway and turn. No shaking, no steps, no sudden stops: work ebbs and rises over a few seconds (`clockwork()` in `shaders/surf.gdshaderinc`).
 - **Full streams slow down and bank up.** They never freeze.
 - **The way it runs must be clear at a glance**, from any distance: arrowhead waves, petals and goods all go with it.
+
+## Sounds
+
+- **What you see is what sounds**: wood knocks, clay and stone thud, brass rings, bellows and creatures breathe, water runs. No engines, no electricity, no sheet metal.
+- **Anything with a pitch is in the key of the music**, D or A.
+- `tools/audio/synth.py` has a voice for each: `wood`, `brass`, `breathe`, `drop`. Loops run in a circle (`ring`), so no seam is heard.
 
 ## Interface
 

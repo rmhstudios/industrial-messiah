@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -34,6 +34,13 @@ def metal(d, f, n=9, dec=5., seed=0):
     r = np.random.default_rng(seed); t = T(d); return sum(np.sin(TAU*f*k*(1 + r.uniform(-.01, .01))*t + r.random()*6)*np.exp(-t*dec*(1 + i*.35))/(1 + i*.5) for i, k in enumerate((1, 1.51, 2.32, 2.76, 3.9, 5.4, 6.7, 8.2, 10.1)[:n]))
 def thump(d, f0=110, f1=38, k=6): return sweep(d, f0, f1, k)*env(d, .002, None, 2.4)
 
+# What the works are made of: wood that knocks, clay and stone that thud, brass that rings in D and A like the music, bellows that breathe
+def wood(d, f, dec=34, seed=0): r = np.random.default_rng(seed); t = T(d); return sum(np.sin(TAU*f*k*t*(1 + r.uniform(-.01, .01)))*np.exp(-t*dec*(1 + i*.8))*a for i, (k, a) in enumerate(((1, 1), (2.41, .45), (3.9, .2), (5.8, .1))))  + filt(R.standard_normal(len(t)), f*2, f*9)*np.exp(-t*dec*5)*.25*np.minimum(t/.001, 1)
+def brass(d, f, dec=2.6): t = T(d); return (np.sin(TAU*f*t) + .42*np.sin(TAU*f*2.003*t + 1)*np.exp(-t*dec) + .20*np.sin(TAU*f*2.76*t)*np.exp(-t*dec*2) + .10*np.sin(TAU*f*5.4*t)*np.exp(-t*dec*4))*np.exp(-t*dec)*np.minimum(t/.003, 1)
+def breathe(d, lo, hi, at=.4): t = T(d)/d; return filt(noise(d), lo, hi)*np.where(t < at, np.sin(np.pi*.5*t/at)**2, np.cos(np.pi*.5*(t - at)/(1 - at))**2)
+def drop(f, d=.09): t = T(d); return np.sin(TAU*(f*t + f*2.2*t*t/d*.12))*np.exp(-t/d*4.5)*np.clip(t/.003, 0, 1)
+def ring(d, e, make):   # makes d + e seconds and folds the end over the beginning: it runs in a circle
+    x = make(d + e); c = len(x) - len(T(d)); w = np.linspace(0, 1, c); w = w[:, None] if x.ndim == 2 else w; x[:c] = x[:c]*np.sqrt(w) + x[-c:]*np.sqrt(1 - w); return x[:len(T(d))]
 def drum():
     """The ram's horn, one short blast: the lips catch, it breaks upwards from D to A and holds, a little rough, with breath round it and the valley answering."""
     global R; keep, R = R, np.random.default_rng(44); d = 1.25; t = T(d); up = 1/(1 + np.exp(-(t - .16)*48)); f = 146.8*(1 + .5*up)*(1 - .10*np.exp(-t*30))*(1 + .012*np.sin(TAU*6.2*t)*np.clip((t - .4)/.3, 0, 1))*(1 - .16*np.clip((t - .82)/.3, 0, 1)**2)
@@ -66,23 +73,23 @@ def splash():
 def sfx():
     drum(); fight(); splash()
     for i in range(4):
-        d = .26; save(f'step_sand{i+1}', filt(noise(d), 380 + i*70, 3400)*env(d, .03, None, 2.2)*wobble(d, 60, .7) + .35*filt(noise(d), None, 180)*env(d, .01, .12), .5)
+        d = .34; save(f'step_sand{i+1}', mix(d, (0, filt(noise(.2), None, 170)*env(.2, .008, .12)*.45), (0, filt(noise(.3), 900 + i*120, 5200)*np.sin(np.pi*np.clip(T(.3)/.3, 0, 1)**.7)**2*wobble(.3, 70, .75)), (.05, filt(noise(.2), 380 + i*60, 1700)*env(.2, .03, None, 2.4)*.5)), .42)   # grass that gives way and brushes past
         d = .16; save(f'step_rock{i+1}', filt(noise(d), 900, 6000)*env(d, .001, .05, 3)*.5 + thump(d, 190 + i*18, 90)*.6 + filt(noise(d), 300, 1400)*env(d, .002, .12)*.4, .5)
-    d = .6; t = T(d); save('shield', np.sin(TAU*92*t + 5*np.sin(TAU*184*t)*np.exp(-t*7))*env(d, .004, None, 2) + filt(noise(d), 2500, 7000)*env(d, .001, .1)*.4, .5)
-    d = .22; save('dart', filt(noise(d), 1400, 7000)*env(d, .001, .12, 3) + sweep(d, 900, 170, 6)*env(d, .001, .1)*.8, .5)
-    d = 1.2; save('harpoon', mix(d, (0, thump(.6, 140, 34)*1.2), (0, filt(noise(.5), 300, 5000)*env(.5, .001, .35)), (.06, metal(1.1, 340, 6, 5, 6)*.4), (.1, filt(noise(.9), 1200, 3000)*env(.9, .1)*.25)), .8)
+    d = 1.1; save('shield', verb(mix(.9, (0, brass(.9, 440, 4)*.5), (.006, brass(.9, 660, 5)*.35), (0, thump(.3, 130, 70)*.5), (0, filt(noise(.12), 2200, 7000)*env(.12, .001, .08)*.25)), 1.2, .3, 6000)[:int(d*SR)], .5)   # a halo is struck like a small bowl
+    d = .34; save('dart', mix(d, (0, wood(.16, 520, 40, 3)*.55), (.004, breathe(.24, 1300, 6200, .18)*1.1), (.01, sweep(.16, 760, 300, 5)*env(.16, .002, .12)*.25)), .5)   # a reed pipe spits a thorn
+    d = 1.4; t = T(.9); save('harpoon', mix(d, (0, thump(.6, 140, 40)*1.1), (0, wood(.4, 150, 16, 5)*.8), (.005, np.minimum(t/.004, 1)*sum(np.sin(TAU*73.4*k*t*(1 + .010*np.exp(-t*9)) + k)/k for k in range(1, 9))*np.exp(-t*5)*.35), (.02, breathe(.9, 500, 3400, .12)*.8)), .8)   # the string of a great bow
     d = 3.2; save('explode', verb(mix(2.2, (0, sat(thump(1.6, 95, 24, 5)*3)), (0, sat(filt(noise(1.8), None, 900)*env(1.8, .002, None, 3)*2.5)), (.02, filt(noise(1.2), 1200, 6000)*env(1.2, .001, .5, 4)*.5), (.25, filt(noise(1.9), 60, 420)*env(1.9, .1)*1.2)), 2.4, .35, 1800)[:int(d*SR)], .9)
-    d = .1; save('chip', metal(d, 2100, 4, 40, 7) + filt(noise(d), 2000)*env(d, .001, .03), .35)
+    d = .22; save('chip', mix(d, (0, wood(.12, 1250, 60, 7)*.6), (0, brass(.2, 2349, 26)*.3), (0, filt(noise(.05), 2000)*env(.05, .001, .03)*.6)), .35)
     d = .5; save('sift', filt(noise(d), 900, 5200)*np.sin(np.pi*np.clip(T(d)/.5, 0, 1))**1.5*wobble(d, 34, .8), .45)
     d = .5; save('land', thump(d, 90, 40)*.9 + filt(noise(d), 200, 2600)*env(d, .004)*.8, .7)
     d = .35; save('hurt', thump(d, 210, 60)*1.2 + filt(noise(d), 150, 1100)*env(d, .002), .7)
     d = .3; save('cloth', filt(noise(d), 500, 2800)*np.sin(np.pi*T(d)/d)**2*wobble(d, 40, .7), .35)
     d = .7; save('draw', filt(noise(d), 2600, 9000)*np.clip(T(d)/.35, 0, 1)**2*env(d, .3) + metal(d, 2300, 5, 7, 8)*np.clip(T(d)/.3, 0, 1)**3*.4, .4)
-    d = .9; save('build', mix(d, (0, thump(.4, 120, 48)*1.3), (.01, metal(.6, 210, 6, 9, 9)*.35), (.13, thump(.3, 170, 80)*.6), (.13, filt(noise(.5), 300, 3000)*env(.5, .003)*.6), (.3, filt(noise(.55), 700, 4000)*env(.55, .1)*.35)), .75)
-    d = .6; save('unbuild', mix(d, (0, metal(.4, 260, 5, 12, 10)*.4), (.05, filt(noise(.5), 200, 2600)*env(.5, .02)), (.2, thump(.35, 90, 45))), .6)
+    d = 1.5; save('build', verb(mix(1.2, (0, thump(.4, 125, 55)*1.1), (0, wood(.3, 210, 18, 9)*.7), (.13, wood(.25, 315, 24, 10)*.6), (.13, thump(.25, 170, 90)*.4), (.10, breathe(.6, 500, 3600, .2)*.35), (.24, brass(.9, 587.3, 4)*.13), (.31, brass(.8, 880, 5)*.09)), 1.2, .22, 5000)[:int(d*SR)], .7)   # set down, pegged in, and it answers
+    d = .75; save('unbuild', mix(d, (0, wood(.3, 280, 20, 11)*.7), (.09, wood(.25, 190, 20, 12)*.6), (.04, breathe(.6, 350, 2800, .2)*.7), (.2, thump(.4, 95, 50)*.9)), .6)
     d = .5; save('drop', mix(d, *[(i*.05, filt(noise(.12), 800, 4000)*env(.12, .004)*(1 - i*.1)) for i in range(6)]), .45)
-    d = .8; save('hatch', mix(d, (0, filt(noise(.35), 1800, 8000)*env(.35, .05)*.6), (.28, thump(.4, 130, 52)*1.2), (.28, metal(.5, 180, 6, 9, 11)*.4)), .65)
-    d = 1.1; save('catapult', mix(d, (0, metal(.3, 300, 5, 14, 12)*.5), (.02, thump(.7, 150, 30)*1.4), (.03, filt(noise(1.), 300, 4500)*env(1., .01)*.8)), .9)
+    d = .9; save('hatch', mix(d, (0, breathe(.45, 900, 4800, .55)*.6), (.05, wood(.2, 420, 30, 13)*.3), (.34, wood(.4, 165, 14, 14)*1.), (.34, thump(.4, 125, 58)*.9), (.40, brass(.5, 440, 8)*.10)), .62)
+    d = 1.3; t = T(.5); save('catapult', mix(d, (0, wood(.4, 130, 10, 15)*.9), (.01, thump(.7, 150, 40)*1.2), (.02, np.sin(TAU*(95*t + 9*np.sin(TAU*7*t)*np.exp(-t*6)))*np.exp(-t*7)*.6), (.03, breathe(1.2, 350, 3800, .18)*1.3)), .88)   # a palm bent to the ground is let go
     # interface: short, soft, wooden. Never a beep.
     def tick(f, d=.09): t = T(d); return np.sin(TAU*f*t)*np.exp(-t*60) + .4*np.sin(TAU*f*2.76*t)*np.exp(-t*110) + filt(noise(d), 1500, 5000)*np.exp(-t*260)*.12
     save('click', tick(620), .3); save('open', verb(mix(.3, (0, tick(392)), (.05, tick(587))), .7, .25)[:int(.8*SR)], .3); save('close', verb(mix(.3, (0, tick(587)), (.05, tick(392))), .7, .25)[:int(.8*SR)], .28)
@@ -113,14 +120,41 @@ def wings():
     hum = sum(np.sin(TAU*f(q)*t + p)*a*(.75 + .25*np.sin(TAU*m/d*t + p)) for q, a, p, m in ((73.4, 1., 0, 1), (110., .7, 1.1, 2), (146.8, .5, 2.3, 1), (220., .22, .4, 3), (293.7, .10, 1.9, 2)))
     save('thopter', x + hum*.085, .7, 3, None); R = keep
 
+def crawler():
+    """A harvester is a creature the size of a house: it purrs in D and A, breathes in and out twice, and its petals brush through the grass with a soft wooden patter."""
+    global R; keep, R = R, np.random.default_rng(61); d = 8.
+    def make(n):
+        t = T(n); f = lambda q: round(q*d)/d; purr = sum(np.sin(TAU*f(36.7)*k*t + k*1.3)/k**1.15 for k in range(1, 11))*(.72 + .28*np.sin(TAU*f(11)*t)); chest = np.sin(TAU*f(110)*t + .5*np.sin(TAU*f(5.5)*t))*.16
+        slow = .5 - .5*np.cos(TAU*2/d*t); x = filt(purr, None, 420)*.30*(.8 + .2*slow) + filt(purr, 240, 900)*.55*(.5 + .5*slow) + chest*(.6 + .4*slow) + filt(noise(n), 220, 1300)*.42*slow**2 + filt(noise(n), 1500, 5200)*.13*(.4 + .6*np.sin(TAU*2.*t)**2)
+        for i in range(int(n*4)): x = x + mix(n, (i*.25 + R.uniform(0, .03), wood(.12, (294, 330, 247, 370)[i % 4], 42, i % 7)*R.uniform(.08, .17)))
+        return x
+    save('harvester', ring(d, 1., make), .66, 3, None); R = keep
+def works():
+    """The works of a garden, twelve seconds: a wheel that turns in water, bellows, a slow wooden knock that never quite keeps time, and now and then a brass bowl, D, A, E, far off."""
+    global R; keep, R = R, np.random.default_rng(62); d = 12.
+    def make(n):
+        t = T(n); x = filt(noise(n), 220, 900)*.20*(.7 + .3*np.sin(TAU*t/2)) + filt(noise(n), None, 160)*.45 + sum(np.sin(TAU*q*t)*a for q, a in ((73.5, .10), (110, .07), (146.75, .04)))
+        for i in range(int(n/3)): x = x + mix(n, (i*3 + .2, breathe(1.5, 260, 1500, .55)*.30), (i*3 + 1.75, breathe(1.1, 180, 900, .25)*.24))
+        for i in range(int(n)): x = x + mix(n, (i + R.uniform(0, .05), wood(.3, (196, 220, 165)[i % 3], 20, i % 5)*.30), (i + .5 + R.uniform(0, .04), wood(.18, (330, 294)[i % 2], 32, 5 + i % 3)*.12), (i + .53, thump(.2, 105, 62)*.18))
+        for i, (at, f) in enumerate(((1.1, 587.3), (4.6, 440), (7.2, 659.3), (10.1, 587.3))): x = x + mix(n, (at, brass(2.4, f, 2.4)*.07))
+        for i in range(int(n*5)): x = x + mix(n, (R.uniform(0, n - .2), drop(R.uniform(500, 1500), R.uniform(.05, .11))*R.uniform(.02, .09)))
+        return x
+    save('factory', ring(d, 1.2, make), .55, 3, None); R = keep
+def brook():
+    """Water that runs over stones: a soft hush, and many small notes that close and rise, thick here and thin there."""
+    global R; keep, R = R, np.random.default_rng(63); d = 14.
+    def side(n):
+        x = filt(noise(n), 260, 1300)*.20*wobble(n, 1.3, .5) + filt(noise(n), 1500, 6000)*.065*wobble(n, 2.4, .7); many = wobble(n, .8, .8)
+        for i in range(int(n*46)):
+            at = R.uniform(0, n - .25); f = np.exp(R.normal(6.6, .42)); l = np.clip(70/f, .03, .16)*R.uniform(.7, 1.4); g = R.uniform(.03, .20)*many[int(at*SR)]; k = int(at*SR); y = drop(f, l)*g; x[k:k + len(y)] += y
+        return x
+    save('stream', ring(d, 2., lambda n: np.stack([side(n), side(n)], 1).mean(1)), .5, 3, None); R = keep
+
 def loops():
     d = 22.; save('wind', np.stack([filt(noise(d), 90, 620)*wobble(d, .5, .8) + .35*filt(noise(d), 700, 1500)*wobble(d, .8, .95)**2 for _ in (0, 1)], 1), .5, 3, True)
     d = 16.; save('storm', np.stack([sat(filt(noise(d), 70, 1300)*wobble(d, 1.1, .6)*1.4) + .6*filt(noise(d), 1600, 6000)*wobble(d, 2.5, .7) for _ in (0, 1)], 1), .75, 3, True)
-    d = 8.; t = T(d); e = sum(np.sin(TAU*36*k*t + k*1.3)/k**.8 for k in range(1, 16))*(.7 + .3*np.sin(TAU*9*t)); save('harvester', sat(filt(e, None, 520)*.5) + filt(noise(d), 60, 480)*(.6 + .4*np.sin(TAU*4.5*t)) + filt(noise(d), 1400, 4800)*.12*(.5 + .5*np.sin(TAU*2.25*t))**4 + .10*np.sin(TAU*288*t)*(.5 + .5*np.sin(TAU*2.25*t)), .7, 3, True)
+    crawler(); works(); brook()
     wings()
-    d = 12.; t = T(d); m = filt(noise(d), 50, 300)*.8 + sum(np.sin(TAU*50*k*t)/k for k in (1, 2, 4))*.14
-    for i in range(24): m = m + mix(d, (i*.5, thump(.2, 120 if i % 2 else 90, 50)*.55), (i*.5 + .22, filt(noise(.12), 900, 3500)*env(.12, .01)*.35), (i*.5 + .33, metal(.15, 480, 4, 26, i % 4)*.05))
-    save('factory', m, .55, 3, True)
     d = 10.; save('rumble', np.sin(TAU*np.cumsum(25 + 9*wobble(d, 1.))/SR)*.9 + filt(noise(d), 35, 190)*1.6*wobble(d, 3, .5), .85, 3, True)
 
 # ------------------------------------------------------------------ music. D phrygian dominant: D Eb F# G A Bb C
@@ -132,4 +166,4 @@ def duduk(f0, f1, d):  # reed with breath and slow vibrato, sliding in
     t = T(d); f = f1 + (f0 - f1)*np.exp(-t*14); f = f*(1 + .011*np.sin(TAU*5.1*t)*np.clip((t - .35)/.5, 0, 1)); p = np.cumsum(f)/SR; x = sum(np.sin(TAU*p*k + .3*k)*a for k, a in enumerate((1, .15, .62, .1, .34, .06, .16, .03, .07), 1)); g = np.clip(t/.12, 0, 1)*np.clip((d - t)/.28, 0, 1)*(.85 + .15*np.sin(TAU*5.1*t)); return (filt(x, 200, 2600) + filt(R.standard_normal(len(t)), 900, 3600)*.05)*g
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook)[a]()

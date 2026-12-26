@@ -223,6 +223,7 @@ func _physics(dt: float) -> void:
 	var caught: bool = surface(pos).size() > 2   # inside something solid: nothing may hold you there
 	for ax in [Vector3(mv.x, 0, 0), Vector3(0, 0, mv.z)]:
 		var n: Vector3 = pos + ax; var probe: Vector3 = n + ax.normalized() * 0.32; if caught or surface(probe).size() < 3 and w.fac.wall(pos, probe) == null: pos = n
+	var past: Vector2 = w.garden.nat.round(Vector2(pos.x, pos.z), 0.30); pos.x = past.x; pos.z = past.y
 	pos.x = clampf(pos.x, -1000, 1000); pos.z = clampf(pos.z, -1000, 1000); pos.y += vel.y * dt; var f: float = surface(pos)[0] - sink
 	if pos.y <= f or (grounded and pos.y - f < 0.45 and vel.y <= 0.0):
 		if not grounded and vel.y < -7.0: w.fx.burst("land", Vector3(pos.x, f, pos.z)); w.tv.stamp(Vector3(pos.x, f, pos.z), yaw, 0.5, 0.5, 0.14, 0.06); Sfx.play("land", pos); trauma = maxf(trauma, minf(0.6, -vel.y * 0.02))

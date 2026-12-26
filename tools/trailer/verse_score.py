@@ -1,45 +1,42 @@
-"""The score of the painted trailer: PIANO=folder python verse_score.py OUT.wav. A soft piano, a clock that ticks once a second from the
-first frame, and nothing else until there is a reason. Timing comes from verse_plan.py, instruments and tune from tools/audio/keys.py."""
+"""The score of the painted trailer: PIANO=folder python verse_score.py OUT.wav. A soft piano that flows like the water it goes with, and a
+clock that ticks once a second underneath. Timing comes from verse_plan.py, instruments and tune from tools/audio/keys.py."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))+'/../audio')
 from keys import *
 from verse_plan import AT, CUT, TOTAL, shot
-s = Score(TOTAL, 7); stop = next(a for a, c in zip(AT, CUT) if c[1] == 'time no longer'); W = shot('tr_wrath')
-card = {c[1]: a for a, c in zip(AT, CUT) if c[0] == 'card'}
-# ---- the clock: once a second, twice when we build in a hurry, four times in the wrath, and then not at all
-s.clock(0, 20, .34); s.clock(20, 32, .30); s.clock(32, W, .32); s.clock(W, stop, .30, .5); [s.tick(W+i*.25, True, .12+.006*i, (-.5,.5)[i % 2]) for i in range(int((stop-W)*4)) if i % 2]
-s.tick(TOTAL-4, False, .30); s.tick(TOTAL-3, True, .24); s.tick(TOTAL-2, False, .22); s.tick(TOTAL-.95, True, .34)
-# ---- in the beginning: single notes answering it
-for t, n, v in ((1,'A5',.24),(2,'D3',.20),(2.5,'F#5',.26),(3.0,'E5',.26),(3.5,'A5',.34)): s.key(t, n, v, 4)
-s.chord(3.5, ('A2','E3','C#4'), .24, 1, .03); s.shimmer(2.6, 1.4, .10); s.wind(4, 16, .02)
-# ---- the garden: the whole tune, once, simply
-for i in range(8): s.broken(4+i*2, UNDER[i], .5, 4, .21+.01*(i > 3)); s.line(4+i*2, TUNE[i], .44+.01*i)
-s.choir(4, 9, ['D4','A4'], .020, 3, 4); s.choir(12, 8.4, ['D4','G4','B4'], .022, 3, 2)
-# ---- we build: the left hand becomes a machine, the tune goes on over it and does not notice
-P = [('D3','A3','D4','F#4'), ('Bb2','F3','D4','F4'), ('C3','G3','E4','G4')]; UP = [[('F#5',2),('A5',1),('B5',1),('A5',2),('D6',2)], [('D6',2),('C6',1),('Bb5',1),('A5',2),('F5',2)], [('G5',2),('A5',1),('Bb5',1),('C6',2),('E6',2)]]
-for k in range(3):
-    for i in range(16): s.key(20+k*4+i*.25, P[k][(0,2,1,3)[i % 4]], .22+.03*k+.07*(i % 4 == 0), .7, 1, .28, .005)
-    s.key(20+k*4, midi(P[k][0])-12, .34, 4); s.line(20+k*4, UP[k], .48+.05*k); s.strings(19.8+k*4, 4.6, [midi(P[k][0])-12, P[k][0], P[k][1]], .035+.010*k, .8, .8, 900); s.choir(19.8+k*4, 4.6, P[k][2:], .022+.010*k, .8, .9, 'ah')
-for n in ('let us','make','brick'): s.chord(card[n], ('D3','D4','A4'), .55, .3, .0)
-s.boom(shot('tr_fall'), .14)
-# ---- the serpent asks: three notes, twice, and a wrong one
-S = shot('tr_serpent')-1; s.chord(S, ('G1','D2','Bb2'), .40, 5, .02); s.strings(S, 5.0, ['G1','D2'], .05, .6, .9, 600); s.choir(S+.8, 4, ['D4','Eb4'], .020, 1, 1, 'oh')
-for t, n, v in ((0,'D5',.42),(.25,'Eb5',.42),(.5,'G5',.50),(1.5,'D5',.36),(2,'Eb5',.36),(2.5,'G5',.42),(3.25,'F#5',.36),(3.5,'Eb5',.30),(4,'C#5',.34)): s.key(S+t, n, v, 2.5)
-# ---- wheels: a scale that turns inside itself
-C = shot('tr_craft')-.5; s.key(C, 'A1', .44, 4); s.strings(C, 3.7, ['A2','E3','C#4'], .045, .6, .5, 1300); s.choir(C, 3.6, ['A4','C#5','E5'], .035, .7, .6, 'ah')
-for i in range(28): s.key(C+i*.125, midi('A3')+(0,4,7,12,16,19,24)[i % 7]+(0,2,0,2)[i//7], .26+.007*i, .9, 1, .4, .004)
-# ---- wrath: the same tune in the wrong key
-for k, n in enumerate(('Where','art','thou')): s.chord(card[n], (('D2','D3'),('C#2','C#3'),('D2','A2','D3'))[k], .62+.06*k, .9, 0)
-for i in range(int((stop-W)*8)): s.key(W+i*.125, ('D2','D3','A2','D3','F2','D3','Eb2','D3')[i % 8], .40+.007*i+.10*(i % 4 == 0), .35, 1, .22, .003)
-s.line(W, [('A4',3),('F4',1),('E4',1),('D4',1),('Eb4',2),('A4',2)], .74); s.line(W, [('A5',3),('F5',1),('E5',1),('D5',1),('Eb5',2),('A5',2)], .62); [s.heart(W+i*.5, .30+.02*i, 62) for i in range(int((stop-W)*2))]
-s.strings(W-.2, stop-W+.2, ['D2','D3','Ab3'], .075, .4, .02, 1200); s.choir(W-.2, stop-W+.2, ['D4','Ab4','D5'], .050, 1.6, .02, 'ah'); s.boom(W, .34); s.boom(shot('tr_eyes'), .24); s.boom(shot('tr_parry'), .30); s.shimmer(stop-1.8, 1.8, .16)
-# ---- no more time. Then one hand, alone, without the clock
-H = shot('tr_throne')
-for t, c in ((0,('D2','A2','F#3')), (2,('G2','D3','B3')), (3.5,('E2','B2','G3')), (4.5,('A2','E3','C#4'))): s.chord(H+t, c, .24, 4, .10)
-s.line(H+.25, [('A5',3),('F#5',1),('G5',2),('B5',1.5),('A5',1),('G5',1),('E5',1.4)], .40, .5); s.choir(H+1.2, 5.6, ['D4','F#4','B4'], .026, 2.4, 1.4, 'oo', 12)
-s.key(card['Behold'], 'C#5', .36, 2); s.key(card['I make all things new'], 'E5', .42, 2); s.key(card['I make all things new']+.75, 'A5', .48, 2); s.strings(H+4.5, 2.6, ['A1','A2','E3'], .05, 1.4, .4, 900); s.shimmer(TOTAL-5.6, 1.6, .16)
-Z = TOTAL-4
-for i, n in enumerate(('D2','A2','D3','F#3','A3','D4','F#4','A4','D5')): s.key(Z+i*.028, n, .46 if i in (0, 8) else .34, 6)
-s.choir(Z-.1, 4.0, ['D3','A3','D4','F#4','A4'], .055, .4, 2.2, 'ah', 12); s.strings(Z-.05, 4.0, ['D2','D3','A3'], .040, .4, 2.0, 1200); s.line(Z+1, [('A5',1),('F#5',1),('D6',3)], .34)
-quiet = lambda q: np.convolve(np.where((q > stop) & (q < H-.1), np.exp(-(q-stop)*2.0), 1.0), np.ones(960)/960, 'same')
-m = s.done(.62, 5.5, hold=quiet); m[-int(.35*SR):] *= np.linspace(1, 0, int(.35*SR))[:, None]; m = np.tanh(m/np.percentile(np.abs(m), 99.9)*.80)*1.05; m *= .89/np.abs(m).max(); sf.write(sys.argv[1], m.astype(np.float32), SR)
+s = Score(TOTAL, 7); card = {c[1]: a for a, c in zip(AT, CUT) if c[0] == 'card'}; stop = card['time no longer']; H = shot('tr_throne'); Z = TOTAL-CUT[-1][-1]
+A, B, C, D, S, W = shot('va_dawn'), shot('va_dawn')+16, card['a time to build up']-.5, shot('va_day'), card['Where art thou'], shot('tr_craft')
+def flow(t, c, vel, up=0):   # eight soft notes a bar that rise and fall, held into one another
+    n = [midi(x)+up for x in c]; n = [n[0], n[1], n[2], n[1]+12, n[2]+12, n[1]+12, n[2], n[1]]
+    for i, x in enumerate(n): s.key(t+i*.25, x, vel*(1.2 if i == 0 else .86+.05*(i in (3, 4))), 2.2-i*.18, 1, .42, .008)
+# ---- the clock: quiet, once a second, until there is no more time
+s.clock(0, 6, .24); s.clock(6, C, .15); s.clock(C, S, .17); s.clock(S, stop, .22); s.tick(Z+.5, False, .16); s.tick(Z+1.5, True, .15); s.tick(Z+2.5, False, .14); s.tick(Z+3.5, True, .20)
+# ---- in the beginning: single notes that answer it
+for t, n, v in ((1, 'A5', .20), (2, 'D3', .18), (2.5, 'F#5', .24), (3.25, 'E5', .24), (4, 'D5', .24), (4.75, 'A5', .32)): s.key(t, n, v, 4.5)
+s.chord(4.75, ('A2', 'E3', 'C#4'), .22, 1.2, .03); s.shimmer(A-1.6, 1.6, .08); s.wind(A, D-A, .012)
+# ---- the garden: the whole tune, once, simply, over running water
+for i in range(8): (s.broken(A+i*2, UNDER[i], .5, 4, .20) if i < 3 else flow(A+i*2, UNDER[i], .19)); s.line(A+i*2, TUNE[i], .40+.008*i)
+s.choir(A, 8.6, ['D4', 'A4'], .016, 3, 4); s.choir(A+7, 9.6, ['D4', 'G4', 'B4'], .018, 3, 2.5)
+# ---- the work goes with the stream: the answer, and a music box in it
+for i in range(8): flow(B+i*2, BELOW[i], .21); s.line(B+i*2, ANSWER[i], .42+.01*i, box=.014*(i > 2))
+s.strings(B, 9, ['D3', 'A3'], .022, 3, 3, 900); s.strings(B+7.5, 9.2, ['A2', 'E3', 'A3'], .028, 3, 1.6, 1000); s.choir(B+4, 12.4, ['D4', 'F#4', 'A4'], .016, 4, 2)
+# ---- building: the same tune, fuller, every wheel turning in time with it
+for i in range(8): t = C+.0+i*2; flow(t, UNDER[i], .25+.006*i); s.key(t, midi(UNDER[i][0])-12, .30, 3); s.line(t, TUNE[i], .46+.012*i, box=.020); s.strings(t-.3, 2.9, [UNDER[i][0], UNDER[i][1]], .030+.002*i, .7, .8, 1100)
+s.choir(C+8, 8.6, ['D4', 'G4', 'B4'], .026, 3, 1.4, 'oh')
+# ---- a whole day in twelve seconds: the answer again, wide open, and it grows quiet as night comes
+for i in range(6): t = D+i*2; k = 1-.09*max(0, i-2); flow(t, BELOW[i], .29*k); s.key(t, midi(BELOW[i][0])-12, .36*k, 3.4); s.line(t, ANSWER[i], .54*k); s.line(t, ANSWER[i], .34*k, shift=12, box=.012); s.strings(t-.3, 3.0, [BELOW[i][0], BELOW[i][1], BELOW[i][2]], .042*k, .8, .9, 1500)
+s.choir(D-.2, 8.6, ['D4', 'F#4', 'A4', 'D5'], .034, 1.4, 3, 'ah'); s.shimmer(D-1.6, 1.6, .10)
+# ---- a question
+s.chord(S, ('B1', 'F#2', 'D3'), .34, 5, .04); s.strings(S, 5.0, ['B1', 'F#2'], .036, 1.0, 1.2, 600)
+for t, n, v in ((0, 'F#5', .32), (.5, 'D5', .30), (1.25, 'C#5', .36), (2.25, 'F#5', .28), (2.75, 'D5', .28), (3.5, 'A#4', .32)): s.key(S+t, n, v, 3)
+# ---- wheels within wheels: a scale that turns inside itself, and light
+K = card['a wheel in the middle of a wheel']; s.key(K, 'G1', .36, 4.6); s.strings(K, stop-K, ['G2', 'D3', 'B3'], .042, .9, .5, 1300); s.choir(K+.3, stop-K-.2, ['G4', 'B4', 'D5'], .036, 1.2, .6, 'ah')
+for i in range(int((stop-K)*6)): s.key(K+i/6, midi('G3')+(0, 4, 7, 11, 14, 16, 19, 16, 14, 11)[i % 10]+(0, 2)[i//10 % 2], .22+.006*i, 1.4, 1, .45, .005)
+s.shimmer(stop-1.6, 1.6, .10); s.key(stop, 'A4', .30, 3); s.key(stop, 'D3', .24, 3)
+# ---- no more time: one hand, alone, without the clock
+for t, c in ((0, ('D2', 'A2', 'F#3')), (2, ('G2', 'D3', 'B3')), (3.5, ('E2', 'B2', 'G3')), (4.5, ('A2', 'E3', 'C#4'))): s.chord(H+t, c, .22, 4, .10)
+s.line(H+.25, [('A5', 3), ('F#5', 1), ('G5', 2), ('B5', 1.5), ('A5', 1), ('G5', 1), ('E5', 1.4)], .38, .5); s.choir(H+.8, 5.8, ['D4', 'F#4', 'B4'], .026, 2.0, 1.4, 'oo', 12)
+s.key(card['Behold'], 'C#5', .34, 2); N = card['I make all things new']; s.key(N, 'E5', .40, 2); s.key(N+.875, 'A5', .44, 2); s.strings(H+4.0, Z-H-3.8, ['A1', 'A2', 'E3'], .044, 1.6, .5, 900); s.shimmer(Z-1.6, 1.6, .14)
+for i, n in enumerate(('D2', 'A2', 'D3', 'F#3', 'A3', 'D4', 'F#4', 'A4', 'D5')): s.key(Z+i*.035, n, .42 if i in (0, 8) else .32, 6)
+s.choir(Z-.1, 4.5, ['D3', 'A3', 'D4', 'F#4', 'A4'], .050, .5, 2.6, 'ah', 12); s.strings(Z-.05, 4.5, ['D2', 'D3', 'A3'], .038, .5, 2.4, 1200); s.line(Z+1, [('A5', 1), ('F#5', 1), ('D6', 4)], .32)
+m = s.done(.66, 6.0); m[-int(.6*SR):] *= np.linspace(1, 0, int(.6*SR))[:, None]; m = np.tanh(m/np.percentile(np.abs(m), 99.9)*.75)*1.05; m *= .89/np.abs(m).max(); sf.write(sys.argv[1], m.astype(np.float32), SR)
 print('%.2f s' % (len(m)/SR), 'dB by 2 s:', *['%.0f' % (20*np.log10(np.sqrt((m[i*SR:(i+2)*SR]**2).mean())+1e-9)) for i in range(0, int(TOTAL), 2)])

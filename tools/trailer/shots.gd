@@ -1,8 +1,8 @@
 extends Node
 ## The trailer, as code. `-- --trailer NAME --out DIR` renders one shot to DIR/0000.jpg and on. `--probe x` writes only three
 ## frames, `--probe 10,50` those two. Each shot: duration, time of day, seconds to run before filming, set-up, camera. `slow` is slow motion, `hand` how
-## much the camera shakes, `storm` how much sand is in the air, `rt` the level of ray tracing (3 unless given). Cut by
-## tools/trailer/cut.py. The still pictures for Steam come from the living title instead, see docs/CONTRIBUTING.md.
+## much the camera shakes, `rt` the level of ray tracing (3 unless given). Cut by
+## tools/trailer/verse_cut.py. The still pictures for Steam come from the living title instead, see docs/CONTRIBUTING.md.
 
 var w: World; var a := {}; var n := ""; var t := 0.0; var f := 0; var fps := 30.0; var S: Dictionary; var s: Sim; var cam: Camera3D; var hero := {}; var crew: Array = []; var tag := {}; var busy := false; var done := {}
 const E0 := Vector2(0, 240)
@@ -19,47 +19,11 @@ func o2(on: float, side: float) -> Vector2: return E0 + SUN * on + SIDE * side
 func ease_(x: float) -> float: return smoothstep(0.0, 1.0, x)
 func yaw_to(d: Vector2) -> float: return atan2(-d.x, -d.y)
 func still(p: Vector2, yaw: float, pose := 0) -> void: hero = {p = p, y = yaw, a = pose}
-func rise(on: float, side: float, yaw: float, k := "worm") -> void: worm("emerge", o2(on, side), yaw, k)
 
 func shots() -> Dictionary:
-	var face := yaw_to(SUN); var back := yaw_to(-SUN)
+	var face := yaw_to(SUN)
 	return {
-	# one: a dead world
-	"dead": {d = 6.0, clock = 0.722, pre = 1.0, hand = 0.2, walk = [o2(16, -16), o2(16, 6), 1.5], cam = func(q): return [o(-14 + q * 4.0, 2.0 - q * 2.0, 1.4 + q * 0.8), o(40, -4.0, 5.5), 34]},
-	"ripple": {d = 5.0, clock = 0.716, pre = 3.4, hand = 0.7, setup = func(): worm("approach", o2(74, -27), yaw_to(-SUN + SIDE * 0.22)), go = 8.6, swell = 1.15, cam = func(q): return [o(-6, 4, 1.0 + q * 0.3), o(40 - q * 16, -10 + q * 6, 1.0), 38]},
-	"steps": {d = 5.5, gust = 0.35, clock = 0.708, pre = 2.2, hand = 0.6, dof = 9.0, walk = [o2(-14, 1), o2(14, -1), 2.2], cam = func(q): var p := hero_at(); return [p + side3(2.0 - q * 0.8, 2.6 + q * 0.5, 1.15), p + side3(0, 0, 1.25), 38]},
-	# two: what we built
-	"dug": {d = 3.6, clock = 0.700, pre = 3.0, hand = 1.0, setup = func(): dig(o2(4, 0), yaw_to(-SUN + SIDE * 0.35)), cam = func(q): var h := at("h0"); return [h * Vector3(1, 0, 1) + Vector3(0, g(h.x, h.z).y + 1.0, 0) + side3(-17.0 + q * 3.0, 6.0 - q * 2.0, 0.2), h + Vector3(0, 4.0, 0), 44]},
-	"burned": {d = 3.0, clock = 0.712, pre = 9.0, base = true, hand = 0.5, cam = func(q): return [g(-46 + q * 4, 0 - q * 6, 2.0), g(-39, -40, 4.6), 40]},
-	"belts": {d = 2.2, clock = 0.690, pre = 9.0, base = true, hand = 0.4, cam = func(q): return [g(-20.6, -38 + q * 4.0, 1.15), g(-23.4, -31.5 + q * 4.0, 0.55), 36]},
-	"built": {d = 4.2, clock = 0.716, pre = 6.0, base = true, people = 6, hand = 0.3, cam = func(q): return [g(56 - q * 10, 40 - q * 6, 2.4 + ease_(q) * 17), g(-10, 4, 8), 46]},
-	"drum": {d = 3.0, clock = 0.728, pre = 2.0, hand = 0.8, dof = 7.0, setup = func(): var b := Stage.put(s, "thumper", Vector2i((o2(0, 0) / Data.TILE).floor())); tag.drum = b, cam = func(q): return [o(-3.4 + q * 0.6, 1.3, 0.7), o(1.0, 0, 1.0), 36]},
-	# three: it comes
-	"sky": {d = 4.6, clock = 0.704, pre = 3.0, base = true, hand = 1.1, people = 6, away = 27.0, storm = func(q): return 0.10 + 0.55 * q * q, setup = func(): for i in 5: fly(Vector2(-150 - [0, 34, 22, 66, 90][i], -30 + [6, 34, -26, 52, -4][i]), -1.45 + [0.0, 0.05, -0.05, 0.08, 0.02][i], "f%d" % i, 19.0 + [0, 7, 3, 10, 5][i]), cam = func(q): return [g(46 - q * 2.0, 26 - q * 1.5, 1.7), g(-20, 2, 15 + 5.0 * q), 54]},
-	"hunt": {d = 3.6, clock = 0.690, pre = 3.0, fleet = 6, hand = 0.5, setup = func(): for i in 3: worm("approach", E0 + Vector2(96 + i * 14, 26 - i * 34), yaw_to(Vector2(-1, -0.1 + i * 0.22)), "w%d" % i), go = 14.0, swell = 1.4, cam = func(q): return [Vector3(62 - q * 10, 44 - q * 4, 326 - q * 10), g(18, 236, 0), 50]},
-	"taken": {d = 5.6, thin = 0.5, clock = 0.712, pre = 0.4, slow = 0.62, hand = 1.6, eaten = true, setup = func(): dig(o2(0, 0), yaw_to(SIDE), false); rise(0, 0, yaw_to(SIDE * 0.53 - SUN * 0.85)), cam = func(q): return [o(-24 + q * 2.0, 15 - q * 2, 2.2), o(0, 0, 5.0 + 12.5 * ease_(minf(1.0, q * 2.6)) + 5.0 * q), 66]},
-	"night": {d = 3.2, clock = 0.925, pre = 1.2, base = true, raid = true, hand = 1.8, cam = func(q): return [g(80 - q * 1.5, 15 - q * 2.5, 5.4 - q * 0.6), g(104, -7, 1.6), 46]},
-	"run": {d = 4.6, thin = 0.55, clock = 0.708, pre = 0.9, slow = 0.72, run = 7, hand = 1.7, dof = 26.0, setup = func(): rise(34, -4, back), cam = func(q): var p: Vector3 = crew[3].pos; return [g2(Vector2(p.x, p.z) - SUN * (7.4 - q * 1.2) + SIDE * 2.2, 0.8), p + side3(16.0, -1.0, 5.0 + 2.0 * q), 58]},
-	"swords": {d = 2.6, gust = 0.30, clock = 0.722, pre = 1.3, fight = 6, hand = 1.5, cam = func(q): return [a3(-2.9 + q * 0.5, -1.5 + q * 0.5, 0.75), a3(2.0, 0.2, 1.3), 54]},
-	"parry": {d = 2.1, clock = 0.724, pre = 2.35, slow = 0.7, fight = 2, close = true, hand = 1.0, dof = 7.0, cam = func(q): return [a3(-0.5 + q * 0.4, 3.0 - q * 0.4, 1.0), a3(1.0, 0.0, 1.3), 40]},
-	"wings": {d = 2.8, clock = 0.700, pre = 1.0, hand = 1.6, storm = func(_q): return 0.22, setup = func(): fly(Vector2(170, 330), 1.05), cam = func(q): var p := at("fly"); var b := Basis(Vector3.UP, hy("fly")); return [p + b * Vector3(-10 + q * 16, 0.6 + q * 1.4, -13 - q * 1.5), p + b * Vector3(0, 0, -2), 46]},
-	"eyes": {d = 2.2, clock = 0.706, pre = 1.3, eyes = true},
-	"falls": {d = 4.0, clock = 0.742, pre = 4.0, base = true, hand = 1.7, blasts = true, slow = 0.8, storm = func(_q): return 0.12, cam = func(q): return [g(-51 + q * 3, -9 - q * 4, 1.9), g(-36, -39, 7.0), 54]},
-	# four: the one who stays
-	"stand": {d = 7.0, thin = 0.55, clock = 0.722, pre = 3.2, wait = 0.5, maw = [0.72, 2.2], gust = 0.45, slow = 0.60, hand = 0.8, setup = func(): rise(29, -2, back); still(o2(0, 0), face), cam = func(q): return [o(-7.4 + q * 1.4, 1.9 - q * 0.6, 0.6), o(20, -1.6, 6.5 + 2.6 * ease_(minf(1.0, q * 2.2))), 66]},
-	"ride": {d = 8.0, clock = 0.722, pre = 5.0, hand = 1.2, ride = true, maw = [0.62, 0.0], storm = func(_q): return 0.10, setup = func(): worm("circle", Vector2(-330, 250), -1.45), cam = func(q0): var q := ease_(q0); var p := at("worm"); var b := Basis(Vector3.UP, hy("worm")); var e := p + b * Vector3(7.0 + q * 8.0, 0, -36.0 + q * 50.0); return [Vector3(e.x, maxf(s.terrain.height(e.x, e.z) + 1.6, p.y - 2.0 + q * 11.0), e.z), p + b * Vector3(0, 2.0 + q * 7.4, q * 17.0), 54]},
-	"behind": {d = 4.0, clock = 0.733, pre = 3.2, gust = 0.35, slow = 0.62, wait = 1.0, hand = 0.6, setup = func(): rise(27, 2.5, back); still(o2(0, 0), back), cam = func(q): return [o(-3.6 - q * 0.5, 0.7, 1.25), o(1.0, 0.5, 1.75 + 0.75 * ease_(q)), 58]},
-	# Eden
-	"eden_dawn": {d = 4.0, clock = 0.66, pre = 2.0, gust = 0.30, setup = func(): still(o2(0, 0), face), eden = func(): return {water = 0.20, near = o2(6, 0), open = 11.0, stand = [["lifetree", o2(92, -20).x, o2(92, -20).y, 0.4, 1.0]], clear = [[o2(92, -20).x, o2(92, -20).y, 46.0], [o2(26, -5).x, o2(26, -5).y, 15.0], [o2(60, -12).x, o2(60, -12).y, 24.0]]}, cam = func(_q): return [o(-6.2, 2.6, 1.0), o(60, -11, 23.0), 64]},
-	"eden_pilgrim": {d = 3.0, clock = 0.655, pre = 2.0, gust = 0.2, people = 1, cloaks = 2, setup = func(): still(o2(0, -0.2), yaw_to(-SUN + SIDE * 0.10)), posed = [[o2(0.9, 1.05), yaw_to(-SUN - SIDE * 0.35), 0]], eden = func(): return {water = 0.20, near = o2(9, 0), open = 13.0, stand = [["lifetree", o2(62, 26).x, o2(62, 26).y, 0.4, 0.8]], clear = [[o2(62, 26).x, o2(62, 26).y, 30.0], [o2(0, 0).x, o2(0, 0).y, 2.4]]}, cam = func(_q): return [o(-3.3, -0.55, 1.50), o(0, 0.42, 1.22), 46]},
-	"eden_holy": {d = 3.0, clock = 0.655, pre = 2.0, gust = 0.2, setup = func(): still(o2(0, 0), yaw_to(-SUN - SIDE * 0.06)), eden = func(): return {water = 0.20, near = o2(9, 0), open = 13.0, stand = [["lifetree", o2(62, 26).x, o2(62, 26).y, 0.4, 0.8]], clear = [[o2(62, 26).x, o2(62, 26).y, 30.0], [o2(-1, 0).x, o2(-1, 0).y, 1.9]]}, cam = func(_q): return [o(-1.75, -0.42, 1.56), o(0, 0.24, 1.56), 42]},
-	"eden_fall": {d = 4.0, clock = 0.655, pre = 3.0, setup = func(): dig(o2(38, 9), yaw_to(-SUN + SIDE * 0.5)), eden = _fall, cam = func(_q): return [o(-8, 5, 2.6), o(60, -6, 13.0), 56]},
-	"eden_throne": {d = 3.0, clock = 0.66, pre = 2.0, gust = 0.25, setup = func(): still(o2(0, 0), yaw_to(-SUN - SIDE * 0.55), Figures.SIT), eden = _throne, cam = func(_q): return [o(-4.3, -1.55, 1.15), o(0, -1.05, 1.42), 54]},
-	"eden_base": {d = 4.0, clock = 0.64, pre = 5.0, base = true, people = 6, eden = _base, cam = func(_q): return [g(58, 44, 13.0), g(-12, 2, 6), 50]},
-	"eden_serpent": {d = 3.0, clock = 0.66, pre = 2.0, gust = 0.25, setup = func(): still(o2(0, 0), face), serpent = [[[34, -13, -6], [33, -11, 3], [29, -8.5, 10], [24, -6, 13.5], [18.5, -4, 12.5], [15, -3, 9.6]], [[40, 4, -6], [42, 9, 5], [45, 16, 6.5], [48, 22, -6]]], eden = func(): return {water = 0.20, near = o2(6, 0), open = 24.0, trees = 420, clear = [[o2(34, -12).x, o2(34, -12).y, 6.0], [o2(16, -3).x, o2(16, -3).y, 13.0]]}, cam = func(_q): return [o(-9.0, 2.4, 1.6), o(14, -2.8, 7.4), 62]},
-	"eden_wrath": {d = 2.6, gust = 0.30, clock = 0.722, pre = 1.3, fight = 6, wrath = 1.0, eden = func(): return {water = 0.0, near = RING, open = 9.0, trees = 260, grass = 9000, waste = [[RING.x, RING.y, 60.0, 30.0]]}, cam = func(q): return [a3(-3.4 + q * 0.5, -1.7 + q * 0.5, 0.6), a3(2.0, 0.2, 1.35), 56]},
-	"eden_craft": {d = 3.0, clock = 0.60, pre = 2.0, eden = func(): return {water = 0.34, near = o2(6, 0), open = 8.0, trees = 460, stand = [["ophan", o2(27, 4).x, o2(27, 4).y, yaw_to(-SUN) + 0.7, 1.0, 15.0], ["lifetree", o2(230, -70).x, o2(230, -70).y, 0.4, 1.0]], clear = [[o2(230, -70).x, o2(230, -70).y, 46.0]]}, cam = func(_q): return [o(-4, 0, 2.0), o(27, 3, 13.0), 60]},
-	# the painted trailer
+	# the garden, and what comes after it
 	"tr_dawn": {d = 4.2, clock = 0.655, pre = 2.0, gust = 0.30, lapse = func(q): return lerpf(0.752, 0.655, ease_(q)), setup = func(): still(o2(0, 0), face), eden = func(): return {water = 0.20, near = o2(6, 0), open = 11.0, stand = [["lifetree", o2(92, -20).x, o2(92, -20).y, 0.4, 1.0]], clear = [[o2(92, -20).x, o2(92, -20).y, 46.0], [o2(26, -5).x, o2(26, -5).y, 15.0], [o2(60, -12).x, o2(60, -12).y, 24.0]]}, cam = func(q): return [o(-6.2 + q * 1.3, 2.6 - q * 0.5, 1.0 + q * 0.35), o(60, -11, 23.0), 64]},
 	"tr_holy": {d = 3.2, clock = 0.655, pre = 2.0, gust = 0.40, setup = func(): still(o2(0, 0), yaw_to(-SUN - SIDE * 0.06)), eden = func(): return {water = 0.20, near = o2(9, 0), open = 13.0, stand = [["lifetree", o2(62, 26).x, o2(62, 26).y, 0.4, 0.8]], clear = [[o2(62, 26).x, o2(62, 26).y, 30.0], [o2(-1, 0).x, o2(-1, 0).y, 2.2]]}, cam = func(q): return [o(-2.35 + q * 0.75, -0.62 + q * 0.25, 1.48 + q * 0.08), o(0, 0.24, 1.55), 42]},
 	"tr_walk": {d = 3.0, clock = 0.660, pre = 2.0, gust = 0.35, walk = [o2(-6, 1), o2(9, -1), 1.5], eden = func(): return {water = 0.20, near = o2(4, -3), open = 12.0, stand = [["lifetree", o2(70, -34).x, o2(70, -34).y, 0.4, 0.9]], clear = [[o2(70, -34).x, o2(70, -34).y, 34.0], [o2(-3, 1).x, o2(-3, 1).y, 1.6], [o2(0, 0.5).x, o2(0, 0.5).y, 1.6], [o2(2, 0).x, o2(2, 0).y, 1.6]]}, cam = func(q): var p := hero_at(); return [p + side3(-3.6 + q * 0.7, 1.5 - q * 0.3, 1.0), p + side3(3.0, -0.6, 1.6), 50]},
@@ -71,7 +35,7 @@ func shots() -> Dictionary:
 	"va_bloom": {d = 4.0, clock = 0.655, pre = 5.0, vale = true, gust = 0.4, eden = _vale, cam = func(q): return [g(1.5 - q * 2.2, 108.0 - q * 1.0, 1.1 + q * 0.5), g(-9.0, 97.0, 4.9), 56]},
 	"va_day": {d = 8.5, clock = 0.30, pre = 5.0, vale = true, folk = true, lapse = func(q): return lerpf(0.275, 0.80, smoothstep(0.0, 1.0, q)), eden = _vale, cam = func(q): var e := ease_(q); return [g(-40.0 + e * 22.0, 116.0 - e * 3.0, 6.5 + e * 7.5), g(-6.0 + e * 4.0, 78.0, 2.5), 54]},
 	"va_night": {d = 4.5, clock = 0.86, pre = 5.0, vale = true, eden = _vale, cam = func(q): var m: float = 58.0 + 2.4 * S.d * q; return [_wind(m - 3.0, 1.9) + Vector3.UP * (1.7 + q), _wind(m + 6.0, 1.9) + Vector3.UP * (0.9 + q * 0.6), 60]},
-	"va_ford": {d = 6.5, clock = 0.655, pre = 2.5, ford = true, gust = 0.30, eden = _ford_, cam = func(q): var p := hero_at(); return [Vector3(p.x, w.garden.level, p.z) + side3(5.6 - q * 1.3, 2.7 - q * 0.9, 0.75 + q * 0.25), Vector3(p.x, w.garden.level, p.z) + side3(-1.0, -0.4, 1.05), 46]},
+	"va_feet": {d = 6.5, clock = 0.655, pre = 2.5, ford = true, gust = 0.30, eden = _ford_, cam = func(q): var p := hero_at(); var c := Vector3(p.x, w.garden.level, p.z); return [c + side3(2.7 - q * 0.5, 1.9 - q * 0.3, 0.42 + q * 0.42), c + side3(0.1, 0.1, 0.20 + ease_(q) * 0.72), 48]},
 	"va_hands": {d = 5.0, clock = 0.655, pre = 2.5, ford = true, wade = true, gust = 0.30, eden = _ford_},
 	"va_dawn": {d = 6.0, clock = 0.655, pre = 2.0, gust = 0.30, lapse = func(q): return lerpf(0.752, 0.655, ease_(q)), setup = func(): still(o2(0, 0), yaw_to(SUN)), eden = func(): return {water = 0.20, near = o2(6, 0), open = 11.0, stand = [["lifetree", o2(92, -20).x, o2(92, -20).y, 0.4, 1.0]], clear = [[o2(92, -20).x, o2(92, -20).y, 46.0], [o2(26, -5).x, o2(26, -5).y, 15.0], [o2(60, -12).x, o2(60, -12).y, 24.0]]}, cam = func(q): return [o(-6.6 + q * 1.6, 2.7 - q * 0.6, 0.95 + q * 0.45), o(60, -11, 23.0), 64]},
 	"tr_first": {d = 3.2, clock = 0.660, pre = 2.0, gust = 0.30, stroll = 2.6, eden = func(): return {water = 0.22, near = o2(6, 0), open = 9.0, stand = [["lifetree", o2(80, 10).x, o2(80, 10).y, 0.4, 1.0]], clear = [[o2(80, 10).x, o2(80, 10).y, 40.0], [o2(-6, 0).x, o2(-6, 0).y, 2.0], [o2(-2, 0).x, o2(-2, 0).y, 2.0], [o2(2, 0).x, o2(2, 0).y, 2.0], [o2(6, 0).x, o2(6, 0).y, 2.0]]}},
@@ -186,7 +150,7 @@ func start() -> void:
 		for k in ["strength", "paint"]: w._pm.set_shader_parameter(k, 0.0)   # the picture before the brush, to tune post.gdshader on
 	if S.has("wrath"): w.sky.mat.set_shader_parameter("wrath", S.wrath); w._pm.set_shader_parameter("wrath", S.wrath); w.aura.multimesh.mesh.material.set_shader_parameter("strength", 1.0 - 0.72 * S.wrath)
 	if S.get("ride"): var e: Sim.Ent = tag.worm; e.state = "ride"; e.driver = 1; s.players[1].worm = e.id; w.player.worm = e.id
-	if S.has("eyes") or S.has("stroll") or S.has("wade"): w.player.puppet = false; w.player.camera_owned = true; w.player.first_person = true; w.player._in = 1.0; w.player.weapon = 1 if S.has("eyes") else 0; cam.attributes = null; return
+	if S.has("eyes") or S.has("stroll") or S.has("wade"): w.player.puppet = false; w.player.camera_owned = true; w.player.first_person = true; w.player._in = 1.0; w.player.weapon = 0 if S.has("stroll") else 1; cam.attributes = null; return
 	cam.attributes = _dof(S.dof) if S.has("dof") else null; _aim()
 func _dof(far: float) -> CameraAttributesPractical: var c := CameraAttributesPractical.new(); c.dof_blur_far_enabled = true; c.dof_blur_far_distance = far; c.dof_blur_far_transition = far * 2.5; c.dof_blur_amount = 0.05; return c
 func _aim() -> void:
@@ -269,9 +233,9 @@ func _eaten() -> void:
 	for k: float in [0.55, 1.15, 1.75, 2.35]: if x > k and once("boom%.2f" % k): w._fx("explode", pos + Vector3(sin(k * 9.0) * 3.0, 2.0, cos(k * 7.0) * 3.0), 0); w.fx.sparks(pos + Vector3(0, 3, 0), 40)
 func _stroll() -> void:
 	var p := w.player; var q: Vector2 = o2(-7.5, 0) + SUN * float(S.stroll) * (t + S.pre); p.pos = g2(q); p.yaw = yaw_to(SUN) + sin(t * 0.8 + 0.6) * 0.16; p.body_yaw = p.yaw; p.pitch = 0.07 + 0.03 * sin(t * 0.7); p.dead = false; p.ground_speed = S.stroll; s.players[1].pos = p.pos; p.anim = 1 << 5
-## He kneels in the river, lifts water in both hands, stands up and looks at what is before him.
+## Through his own eyes: he walks up the river, looks down at what his steps do to it, then up.
 func _wade() -> void:
-	var p := w.player; var up := smoothstep(2.7, 4.4, t); p.weapon = 0; p.pose = Figures.KNEEL if t < 2.9 else 0; p.sink = lerpf(0.80, 0.22, smoothstep(0.3, 1.9, t)) * (1.0 - up); p.pos = g2(F, -p.sink); p.yaw = yaw_to(-SUN) - 0.38 + 0.30 * up + sin(t * 0.8) * 0.05; p.body_yaw = p.yaw; p.pitch = lerpf(-1.10, 0.06, up); p.dead = false; p.ground_speed = 0.0; s.players[1].pos = p.pos
+	var p := w.player; var up := smoothstep(1.4, 4.2, t); p.pos = g2(F - SUN * (0.9 * t - 1.0)); p.yaw = yaw_to(-SUN) - 0.30 + 0.22 * up + sin(t * 0.8) * 0.04; p.body_yaw = p.yaw; p.pitch = lerpf(-0.62, -0.02, up); p.anim = 1 << 5; p.ground_speed = 0.9; p.dead = false; s.players[1].pos = p.pos
 func _own_eyes() -> void:
 	var p := w.player; p.pos = g2(RING); p.yaw = yaw_to(SUN) + sin(t * 1.3) * 0.05; p.body_yaw = p.yaw; p.pitch = -0.04; p.weapon = 1; p.dead = false; s.players[1].pos = p.pos; s.players[1].hp = 100.0
 	var k := t; p.pose = (Figures.BLOCK if k < 0.55 else (Figures.LIGHT if k < 0.95 else (0 if k < 1.15 else (Figures.LIGHT if k < 1.55 else 0)))) | (1 << 5)

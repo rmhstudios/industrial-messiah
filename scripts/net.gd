@@ -98,9 +98,17 @@ func _map_port(port: int) -> void:
 func join(ip: String, port := PORT) -> String:
 	stop(); _joined = ip if ip.contains(":") else "%s:%d" % [ip, port]; if ip.contains(":") and ip.count(":") == 1: port = int(ip.get_slice(":", 1)); ip = ip.get_slice(":", 0)
 	var p := ENetMultiplayerPeer.new(); if p.create_client(ip, port) != OK: return "That address does not look right"
-	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; return ""
+	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; NativeEnd.listen(); return ""   # told to end, a guest too says goodbye first, see _process
+## A guest says that it leaves and waits until the host has heard it, for half a second at most. `close` alone says it once, and when that
+## is lost the host takes the guest for silent and keeps their place for up to 40 s.
+const GOODBYE := 500   ## ms
+func _goodbye(p: ENetMultiplayerPeer) -> void:
+	if p == null or p.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED: return
+	var q := p.get_peer(1); var end := Time.get_ticks_msec() + GOODBYE; q.peer_disconnect()
+	while q.is_active() and q.get_state() != ENetPacketPeer.STATE_DISCONNECTED and Time.get_ticks_msec() < end: p.poll(); OS.delay_msec(2)
 ## keep: false when it has just been saved.
 func stop(keep := true) -> void:
+	if sim == null: _goodbye(multiplayer.multiplayer_peer as ENetMultiplayerPeer)
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release()
 	if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null

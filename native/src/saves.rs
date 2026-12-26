@@ -179,7 +179,7 @@ mod end {
     pub fn listen() { unsafe { SetConsoleCtrlHandler(Some(heard), 1); } }
 }
 
-/// Ctrl+C, a service manager or a logout, so that the world can still be saved.
+/// Ctrl+C, a service manager or a logout, so that the world can still be saved and a guest can say goodbye.
 #[derive(GodotClass)]
 #[class(init, base=RefCounted)]
 struct NativeEnd {}

@@ -30,6 +30,10 @@ const RULES := {pranks = "Pranks"}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
 const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
 
+## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
+const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost"]
+const FOLD := 20.0                 ## seconds to come down once nobody can fly
+
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
 const MAX_PLAYERS := 8
@@ -453,6 +457,11 @@ static func tech_cost(id: String, crew: int) -> float: return float(TECHS[id].co
 ## Whether the crew may build or make this. "also" names other research that will do.
 static func knows(d: Dictionary, techs: Variant) -> bool: return not d.has("tech") or techs.has(d.tech) or d.get("also", []).any(func(t): return techs.has(t))
 static func build_cost(type: String, gifts: Dictionary) -> Dictionary: return {} if gifts.has(type) else BUILDINGS[type].cost
+## The same, dearer. Never cheaper, because taking a building down gives back its full price.
+static func scaled(cost: Dictionary, k: float) -> Dictionary:
+	if k <= 1.0: return cost
+	var r := {}; for i in cost: r[i] = ceili(cost[i] * k)
+	return r
 ## Where research, vehicles and gear come from. An old hub does the work of the first two.
 const HUB_DOES := ["study", "garage", "airfield", "workshop"]
 static func charter_cost(e: int, crew: int) -> float: return float(ERGS[e].charter) * float(CREWS[crew].cost)

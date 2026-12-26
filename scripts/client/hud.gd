@@ -388,7 +388,7 @@ func _key() -> String:
 	var s := w.st; var t: int = s.techs.size()
 	match tab:
 		"build": return "%d%s%s" % [t, pick(), s.gifts.keys()]
-		"research": return "%d,%d%s%s" % [t, s.level, pick(), s.psalms]
+		"research": return "%d,%d%s%s%s" % [t, s.level, pick(), s.psalms, w.mod("research")]
 		"map": return "%s%d" % [s.claims, s.level]
 		"stores": return "%d" % s.cap
 		"garage", "airfield": return _fleet_key()
@@ -465,15 +465,16 @@ func _build(c: Control) -> void:
 		var ok: bool = Data.knows(d, w.st.techs); var b := Button.new(); b.custom_minimum_size = Vector2(150, 176); b.focus_mode = Control.FOCUS_NONE; b.disabled = not ok; UI.faces(b, k == pick())
 		b.tooltip_text = d.desc; var v := UI.v(4); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; v.offset_top = 8; v.offset_bottom = -8; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); var ic := UI.icon(k, 88); if not ok: ic.modulate = Color(1, 1, 1, 0.35)
 		v.add_child(ic); var n := UI.label(d.name, 14, UI.BONE if ok else Color(UI.DIM, 0.75), "body", 500); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(n)
-		if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_fill_cost.bind(co, Data.build_cost(k, w.st.gifts)))
+		if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_price.bind(co, k))
 		else: var l := UI.label(Data.TECHS[d.tech].name, 13, Color(UI.DIM, 0.75)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 		if ok: live.back().call(); b.pressed.connect(func(): close(); w.player.set_build(k))
 		r.add_child(b))
 
 ## Runs twice a second for every card, so it does nothing until what you can afford changes.
 func _changed(c: Control, now: Array) -> bool: var h := hash(now); var y: bool = c.get_meta("had", 0) != h; c.set_meta("had", h); return y
+func _price(co: Control, type: String) -> void: _fill_cost(co, w.build_cost(type))
 func _fill_cost(co: Control, cost: Dictionary) -> void:
-	if not _changed(co, cost.keys().map(func(i): return w.st.storage.get(i, 0) >= cost[i])): return
+	if not _changed(co, [cost] + cost.keys().map(func(i): return w.st.storage.get(i, 0) >= cost[i])): return
 	for q in co.get_children(): q.queue_free()
 	if cost.is_empty(): co.add_child(UI.label("Free", 13, UI.GOOD))
 	for i in cost: co.add_child(UI.Chip.make(i, 14)); co.add_child(UI.label(str(cost[i]), 13, UI.BONE if w.st.storage.get(i, 0) >= cost[i] else UI.BAD))
@@ -493,7 +494,7 @@ func _research(c: Control) -> void:
 			if d.desc != "": q.add_child(UI.wrap(UI.label(d.desc, 13, UI.DIM), 276))
 			q.add_child(UI.gap())
 			if not done:
-				var it := Data.tech_items(k, w.crew); var co := Data.tech_cost(k, w.crew); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", _learn.bind(k, it, co), true, 13); if open_: row.add_child(b)
+				var it := Data.tech_items(k, w.crew); var co := w.tech_cost(k); var row := UI.h(8); q.add_child(row); var holder := UI.h(0); row.add_child(holder); row.add_child(UI.gap()); var b := UI.button("Learn", _learn.bind(k, it, co), true, 13); if open_: row.add_child(b)
 				for f in [_fill_tech.bind(holder, b, it, co), _learner.bind(b, it, co, k)]: f.call(); live.append(f)
 			g.add_child(p)
 		if n == 0: return
@@ -720,8 +721,8 @@ var pin_card: UI.Plate; var _pin_v: Control; var _pin_key := []
 func _pin_now() -> void:
 	var q: Array = w.st.get("pin", []); var on: bool = q.size() > 1 and not w.st.techs.has(q[0]); pin_card.visible = on; if not on: _pin_key = []; return
 	pin_card.modulate.a = obj_card.modulate.a; pin_card.position.y = obj_card.position.y + obj_card.size.y + 12.0 if obj_card.visible else 22.0
-	var k: String = q[0]; var it := Data.tech_items(k, w.crew); var co := Data.tech_cost(k, w.crew); var open_: bool = w.st.level >= Data.TECHS[k].level; var ready_: bool = open_ and w.cant_afford(it) == "" and w.st.credits >= co
-	var key := [k, open_, ready_, w.st.credits >= co] + it.keys().map(func(i): return mini(w.st.storage.get(i, 0), it[i])); if key == _pin_key: return
+	var k: String = q[0]; var it := Data.tech_items(k, w.crew); var co := w.tech_cost(k); var open_: bool = w.st.level >= Data.TECHS[k].level; var ready_: bool = open_ and w.cant_afford(it) == "" and w.st.credits >= co
+	var key := [k, open_, ready_, co, w.st.credits >= co] + it.keys().map(func(i): return mini(w.st.storage.get(i, 0), it[i])); if key == _pin_key: return
 	_pin_key = key; var v := _pin_v; for z in v.get_children(): v.remove_child(z); z.queue_free()
 	var h := UI.h(8); v.add_child(h); h.add_child(UI.label(Data.TECHS[k].name, 15, UI.BONE, "body", 600)); h.add_child(UI.gap()); if w.st.players.size() > 1: h.add_child(UI.label(q[1], 13, UI.DIM))
 	if ready_: v.add_child(UI.wrap(UI.label("Ready. Go to the scriptorium" if w.fac.station("study", w.player.p2()) else "Ready. Build a scriptorium", 14, UI.GOOD), 276))

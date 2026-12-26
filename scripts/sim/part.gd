@@ -19,6 +19,8 @@ func heard(_what: String, _who: String, _data: Array) -> void: pass
 func state() -> Dictionary: return {}
 ## What somebody who joins must know in full.
 func hello(_p: Sim.P) -> Dictionary: return {}
+## How much of something there is while this feature has a say in it, see `Data.MODS` and `Sim.mod`. Call `s.mods_changed()` when an answer changes.
+func mod(_key: String) -> float: return 1.0
 ## What is saved, and back. `take` bears missing and strange keys: those keep their default.
 func keep() -> Dictionary: return {}
 func take(_d: Dictionary) -> void: pass

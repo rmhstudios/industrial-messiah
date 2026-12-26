@@ -57,6 +57,7 @@ var count := {}                        ## type -> how many
 var belts := 0
 var shell := {}                        ## Vector3i(x, y, slot) -> B. Slot 0 foundation, 1 roof, 2 wall on the tile's west edge, 3 on its north edge
 var stores: Array = []                 ## buildings that open the company's stores to whoever stands near
+var keep_out: Array = []              ## [middle, metres]: squares where nothing may be built. Whoever puts something there says so, it is not saved here
 var _rooms := {}                       ## tile -> is it indoors. Emptied when a piece changes
 var next_id := 1
 var gen: float: get = _gen
@@ -85,6 +86,9 @@ func _init(s) -> void:
 		rs.append([float(r.time), i, o])
 	nat.setup(Data.ITEMS.size(), rs, s.spice.nat, Data.IDX.raw_spice)
 
+func kept(p: Vector2) -> bool:
+	for k in keep_out: if absf(p.x - k[0].x) < k[1] and absf(p.y - k[0].y) < k[1]: return true
+	return false
 func at(t: Vector2i) -> B: return all.get(nat.id_at(t.x, t.y))
 
 # ---------------------------------------------------------------- rooms: foundations and roofs lie on tiles, walls on the edges between them
@@ -160,6 +164,7 @@ func can_shell(type: String, pos: Vector2i, rot: int) -> String:
 		0:
 			if at(pos): return "Something is already here"
 			if (Vector2(pos) + Vector2(0.5, 0.5)).length() * Data.TILE > Data.PLATEAU_R - 5.0: return "Too far from your landing"
+			if kept((Vector2(pos) + Vector2(0.5, 0.5)) * Data.TILE): return "Nothing may stand by the tree"
 			return _flat(pos, 1)
 		1:
 			if piece(pos, 0) == null: return "Needs a mosaic floor"
@@ -266,6 +271,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		if o and not (def.kind == "belt" and o.kind == "belt" and o.type != type): return "Something is already here"
 		var p := (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE
 		if absf(p.x) > 930.0 or absf(p.y) > 930.0: return "Outside the survey area"
+		if kept(p): return "Nothing may stand by the tree"
 		var y: float = sim.terrain.height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
 		if not sim.terrain.is_rock(p.x, p.y): sand += 1
 		if shell.is_empty(): continue
@@ -329,8 +335,9 @@ func set_recipe(b: B, r: String) -> void:
 func set_filter(b: B, item: String) -> void: b.filter = item
 
 func tick(dt: float) -> void:
+	if sim.mod("streams") <= 0.0: return
 	var before := pack(sim.storage); var plates: int = before[Data.IDX.plate]
-	var after := nat.tick(dt, before, sim._cap, sim.faith_boost(), sim.storm, sim.sunlight(), (3.0 if sim.techs.has("deep_drill") else 1.0) * Data.psalm(sim.psalms, "harvest") / Data.psalm(sim.psalms, "labour"))
+	var after := nat.tick(dt, before, sim._cap, sim.faith_boost(), sim.storm, sim.sunlight(), (3.0 if sim.techs.has("deep_drill") else 1.0) * Data.psalm(sim.psalms, "harvest") * sim.mod("digging") / (Data.psalm(sim.psalms, "labour") * maxf(0.01, sim.mod("machines"))))   # a spire digs, it does not craft
 	if after != before:
 		for i in range(1, after.size()): if after[i] != before[i]: sim.storage[Data.KEYS[i]] = after[i]
 		if after[Data.IDX.plate] > plates: sim._obj("feed_hub", after[Data.IDX.plate] - plates)

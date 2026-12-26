@@ -82,6 +82,7 @@ func command(a: String) -> void:
 		"remove": var was := removing and build == ""; set_build(""); removing = not was
 		"use": _use()
 		"auto": if vehicle: Net.send("auto", [vehicle])
+		"shield" when w.mod("halo") <= 0.0: w.hud.toast("No halo works now", "bad")
 		"shield": Net.send("shield", [not w.me().get("shield_on", false)]); w.me()["shield_on"] = not w.me().get("shield_on", false)
 		"plant": plant()
 		"lifter": var e: Dictionary = w.ents.pick(); if e: Net.send("lifter", [e.id])
@@ -203,7 +204,7 @@ func _use() -> void:
 ## A drumstake goes into the sand right in front of you.
 func plant() -> void:
 	if not hands() or not grounded or not w.st.techs.has("thumpers"): return
-	var at := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.7; var t := Vector2i(floori(at.x * 0.5), floori(at.y * 0.5)); var no: String = w.fac.can_place("thumper", t); if no == "": no = w.cant_afford(Data.BUILDINGS.thumper.cost)
+	var at := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.7; var t := Vector2i(floori(at.x * 0.5), floori(at.y * 0.5)); var no: String = w.fac.can_place("thumper", t); if no == "": no = w.cant_afford(w.build_cost("thumper"))
 	if no: w.hud.toast(no, "bad"); return
 	if kneel_t > 0.0: return
 	set_build(""); removing = false; kneel_t = 1.05; _stake = t; Sfx.play("cloth", pos)   # it stands when the hands have pushed it in
@@ -231,7 +232,8 @@ func surface(p: Vector3, step := 0.55) -> Array:   ## [floor height, blocked by 
 	return [g, b, true]
 
 func _physics(dt: float) -> void:
-	var wd := wish(); var sneak := held("sneak"); var run: bool = held("run") and not sneak and act == 0 and w.my_stat()[6] >= Data.WATER.low; var sp := SNEAK if sneak else (RUN if run else WALK)
+	var wd := wish(); var sneak := held("sneak"); var run: bool = held("run") and not sneak and act == 0 and w.my_stat()[6] >= Data.WATER.low and w.mod("run") > 0.0; var sp := SNEAK if sneak else (RUN if run else WALK)
+	sp *= w.mod("pace")
 	if act == Figures.HEAVY or anim & 31 == Figures.MINE or kneel_t > 0.0: sp *= 0.25
 	elif anim & 31 == Figures.BLOCK or act: sp *= 0.55
 	var s := surface(pos); var sand: bool = not w.terrain.is_rock(pos.x, pos.z) and s[1] == null; if sand and not sneak: sp *= 0.88
@@ -353,7 +355,7 @@ func tick(dt: float) -> void:
 	w.ents.own(dt)
 	_aim(); _send += dt
 	if _send >= 0.0333:
-		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
+		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and w.mod("run") > 0.0 and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
 		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
 
 ## From your own eyes or from behind: on foot and in the saddle or seat are remembered apart.
@@ -414,7 +416,7 @@ func _aim() -> void:
 	for e in w.ents.view.values():
 		if e.kind in ["harvester", "thopter", "airlifter"] and e.driver == 0 and (e.kind == "harvester" or e.state not in ["away", "home"]) and e.state not in ["out", "land"]:
 			var q: float = w.ents.gap(e, p2())
-			if q < 5.0 and q < best: best = q; target = {use = "enter", id = e.id, text = "Fly wheel of eyes" if e.kind == "thopter" else "Fly the cherub" if e.kind == "airlifter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")}
+			if q < 5.0 and q < best: best = q; target = {use = "", text = "Nobody can fly now"} if e.kind in Data.FLIES and w.mod("flight") <= 0.0 else {use = "enter", id = e.id, text = "Fly wheel of eyes" if e.kind == "thopter" else "Fly the cherub" if e.kind == "airlifter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")}
 		elif e.kind == "wreck" and e.pos.distance_to(p2()) < 9.0 and e.pos.distance_to(p2()) - 4.0 < best:
 			best = e.pos.distance_to(p2()) - 4.0; var near: bool = w.ents.view.values().any(func(h): return h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < Data.TOW.hook)
 			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy to carry. Bring a harvester"}
@@ -460,9 +462,9 @@ func _blocked() -> String:
 	return "" if again and (path.size() > 1 or first.rot != path[0][1]) else w.fac.can_place(build, path[0][0])
 ## The same for foundations and roofs, which fill a field, for walls, which make a line, and for a whole room.
 func _ghost_room() -> void:
-	var d: Dictionary = Data.BUILDINGS[build]; var cost: Dictionary = d.cost; var n := 1
+	var d: Dictionary = Data.BUILDINGS[build]; var cost: Dictionary = w.build_cost(build); var n := 1
 	if d.kind == "kit":
-		path = [[tile_at(cursor), rot]]; why = w.fac.can_place(build, path[0][0], rot); cost = w.fac.kit_cost(path[0][0], rot)
+		path = [[tile_at(cursor), rot]]; why = w.fac.can_place(build, path[0][0], rot); cost = Data.scaled(w.fac.kit_cost(path[0][0], rot), w.mod("build_cost"))
 		if _kit_rot != rot or _ghosts.size() != 1:
 			for g in _ghosts: g.queue_free()
 			var all := Node3D.new(); w.add_child(all); _ghosts = [all]; _kit_rot = rot
@@ -501,7 +503,7 @@ func _ghost() -> void:
 		if Data.BUILDINGS[build].kind in Factory.LOGISTICS and build != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
 		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
-	if why == "": why = w.cant_afford(Data.build_cost(build, w.st.gifts), path.size())
+	if why == "": why = w.cant_afford(w.build_cost(build), path.size())
 	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
 	for i in _ghosts.size():
 		var g: Node3D = _ghosts[i]; var seen := g.visible; g.visible = i < path.size(); if not g.visible: continue

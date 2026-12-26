@@ -68,6 +68,10 @@ func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empt
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
+## The mirrors of Sim.mod, Sim.cost_of and Sim.tech_cost.
+func mod(key: String) -> float: return st.get("mods", {}).get(key, 1.0)
+func build_cost(type: String) -> Dictionary: return Data.scaled(Data.build_cost(type, st.gifts), mod("build_cost"))
+func tech_cost(id: String) -> float: return Data.tech_cost(id, crew) * mod("research")
 func me() -> Dictionary: return ents.people.get(my_id, {})
 func my_stat() -> Array: return stat(my_id)
 func stat(id: int) -> Array:
@@ -138,6 +142,7 @@ func _on(m: String, d: Variant) -> void:
 	match m:
 		"state":
 			var i := my_stat(); st = d; claims = d.claims; for k in st.players.size(): if st.players[k][0] == my_id: guess.caught_up(st.players[k][7]); if i[1] != "": for c in range(2, 7): st.players[k][c] = i[c]   # "me" is newer
+			if mod("halo") <= 0.0: me()["shield_on"] = false
 			_show_rubble(); _tell_features()
 		"me":
 			if d.is_empty() or d[5] < guess.mine: return   # older than what you did since

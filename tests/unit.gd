@@ -294,6 +294,68 @@ func test_parts() -> void:
 	ok(s.slow_state().parts.probe == {n = 1}, "its state"); ok(s.welcome(1).parts.probe == {all = 2}, "its hello"); ok(s.welcome().parts.is_empty(), "nobody to greet")
 	var u := Probe_.new(); s.add_part("second", u); s.request(1, "poke", []); s.request(1, "prod", []); ok(t.asked.size() == 3 and u.asked == [["prod", []]], "the first that knows it answers"); s.request(9, "poke", []); ok(t.asked.size() == 3, "strangers are not heard")
 	s.leave(1); ok(t.gone == ["A"], "left"); ok(t.seen, "it never sees anybody who is not there")
+## A part that only changes how the world runs, see Sim.mod.
+class Mods_ extends Part:
+	var m := {}
+	func mod(key: String) -> float: return m.get(key, 1.0)
+func test_mods() -> void:
+	var s := sim(); var t := Mods_.new(); var u := Mods_.new(); s.add_part("ma", t); s.add_part("mb", u); s.raid_t = 1e9; s.join(1, "A")
+	var f := s.faith_boost(); var c := s.hub_cap(); var d := s.depth("plate"); var r := s.tech_cost("refining"); ok(s.slow_state().mods == {}, "nothing changed, nothing sent")
+	t.m = {machines = 0.5, stores = 1.2, market = 1.08, research = 0.95, build_cost = 1.5}; u.m = {machines = 0.5}; s.mods_changed()
+	ok(is_equal_approx(s.faith_boost(), f * 0.25), "parts multiply"); ok(is_equal_approx(s._cap, c * 1.2), "stores follow at once")
+	ok(is_equal_approx(s.depth("plate"), d * 1.08) and is_equal_approx(s.tech_cost("refining"), r * 0.95), "market and research")
+	ok(s.slow_state().mods == {machines = 0.25, stores = 1.2, market = 1.08, research = 0.95, build_cost = 1.5}, "only what is not one is sent")
+	ok(Data.scaled({plate = 5}, 1.5) == {plate = 8} and Data.scaled({plate = 5}, 0.5) == {plate = 5}, "dearer rounds up, never cheaper")
+	t.m = {}; s.tick(); ok(is_equal_approx(s.faith_boost(), f * 0.5), "asked anew every tick"); s.mods_changed(); ok(is_equal_approx(s._cap, c), "and the stores shrink again")
+	var had: float = s.storage.gear; s.mods_changed(); s._cap = 5.0; s.mods_changed(); ok(s._cap == 5.0 and s.storage.gear == had, "stores are only counted anew when they change")
+## What each key does, against the same world without it.
+func test_mods_work() -> void:
+	var make := func(m: Dictionary) -> Sim:
+		var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.join(1, "A"); var t := Mods_.new(); t.m = m; s.add_part("ma", t); return s
+	var plates := func(m: Dictionary) -> int:
+		var s: Sim = make.call(m); var b := s.fac.add("smelter", Vector2i(10, 10), 0); s.fac.set_recipe(b, "plate"); b.inv = {ore_fe = 500}; s.fac.add("belt3", Vector2i(12, 10), 0); s.fac.add("crate", Vector2i(13, 10), 0); s.fac.load_made({}); run(s, 60.0); return s.fac.made.get("plate", 0)
+	var full: int = plates.call({}); ok(full > 25 and absi(plates.call({machines = 0.5}) * 2 - full) <= 2, "a fire at half speed makes half of %d" % full); ok(plates.call({streams = 0.0}) == 0, "streams stand still")
+	var spire := func(m: Dictionary) -> float:
+		var s: Sim = make.call(m); s.techs.erase("deep_drill"); var c := SpiceField.center(s.spice.seek(Data.erg_center(0), [])); s.fac.add("derrick", Vector2i(floori(c.x * 0.5), floori(c.y * 0.5)), 0); s.fac.add("belt3", Vector2i(floori(c.x * 0.5) + 2, floori(c.y * 0.5)), 0); s.fac.add("crate", Vector2i(floori(c.x * 0.5) + 3, floori(c.y * 0.5)), 0); s.fac.add("generator", Vector2i(20, -20), 0).inv = {fuel = 20}; run(s, 60.0); return s.spice.extracted
+	var dug: float = spire.call({}); ok(dug > 20.0 and absf(spire.call({machines = 0.5}) / dug - 1.0) < 0.02 and absf(spire.call({digging = 2.0}) / dug - 2.0) < 0.04, "a spire digs, it does not craft: %.1f" % dug); ok(absf(spire.call({harvesters = 0.5}) / dug - 1.0) < 0.02, "nor is it a harvester")
+	var hop := func(m: Dictionary, sub := "") -> float:
+		var s: Sim = make.call(m); s.threat = -1e6; var c := SpiceField.center(s.spice.seek(Data.erg_center(0), [])); var h := s.spawn("harvester", c, sub); h.maxhp = 1e4; h.hp = 1e4; h.quiet = 1e9; h.dig = true; h.driver = 1; run(s, 5.0); return h.hopper
+	for sub in ["", "leviathan"]: var n: float = hop.call({}, sub); ok(n > 1.0 and absf(hop.call({harvesters = 0.667}, sub) / n - 0.667) < 0.01 and absf(hop.call({digging = 1.5}, sub) / n - 1.5) < 0.015 and hop.call({harvesters = 0.0}, sub) == 0.0, "harvester %s fills by %.1f" % [sub, n])
+	var quiet := func(m: Dictionary) -> float: var s: Sim = make.call(m); var c := SpiceField.center(s.spice.seek(Data.erg_center(0), [])); var h := s.spawn("harvester", c, "behemoth"); h.maxhp = 1e4; h.hp = 1e4; h.quiet = 1000.0; h.dig = true; h.driver = 1; run(s, 5.0); return 1000.0 - h.quiet
+	ok(quiet.call({}) > 4.0 and absf(quiet.call({serpent_ears = 2.0}) / quiet.call({}) - 2.0) < 0.01, "an old serpent hears twice as well, too")
+	var threat := func(m: Dictionary) -> float: var s: Sim = make.call(m); s.players[1].pos = s.terrain.at(Vector2.ZERO); s.fac.add("thumper", Vector2i(Data.erg_center(0) * 0.5), 0).timer = 100.0; run(s, 10.05); return s.threat
+	var th: float = threat.call({}); ok(th > 1.0 and absf(threat.call({serpent_ears = 2.0}) / th - 2.0) < 0.01 and threat.call({serpents = 0.0}) == 0.0, "serpents hear: %.2f" % th)
+	var s: Sim = make.call({raids = 0.0, serpents = 0.0, contracts = 0.0, thirst = 0.0}); s.level = 8; s.raid_t = 500.0; s.rogue_t = 500.0; s.contract_t = 500.0; s.contracts = [{house = 0, item = "plate", n = 5, pay = 5.0, left = 500.0, on = true}]; s.threat = 100.0; s.worm_cd = 0.0; s.clock = 0.5
+	var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Data.erg_center(0)); p.moving = true; p.run = true; s.storm = 1.0; s.storming = true; s.storm_t = 4.0; run(s, 10.05); ok(s.raid_t == 500.0 and s.rogue_t == 500.0 and s.contract_t == 500.0 and s.contracts[0].left == 500.0 and p.water == 100.0, "clocks and water stand still"); ok(s.count_ents("worm") == 0, "and no serpent begins, however loud it was")
+	s.parts.ma.m = {}; run(s, 10.05); ok(s.raid_t < 500.0 and s.rogue_t < 500.0 and s.contract_t < 500.0 and s.contracts[0].left < 500.0 and p.water < 100.0, "and go on")
+	var shot := func(m: Dictionary, far: float) -> float: var q: Sim = make.call(m); var b := q.fac.add("turret", Vector2i(20, 20), 0); var e := q.spawn("enemy", b.center() + Vector2(b.def.range * far, 0), "raider"); e.maxhp = 1e4; e.hp = 1e4; q._towers(); return 1e4 - e.hp
+	ok(shot.call({}, 0.6) > 0.0 and is_equal_approx(shot.call({strike = 1.15}, 0.6), shot.call({}, 0.6) * 1.15), "eyes strike harder"); ok(shot.call({sight = 0.5}, 0.6) == 0.0 and shot.call({sight = 0.5}, 0.4) > 0.0, "or see less far")
+	var guard := func(m: Dictionary) -> float: var q: Sim = make.call(m); var b := q.fac.add("barracks", Vector2i(20, 20), 0); var g := q.spawn("guard", b.center()); g.home = b.id; var e := q.spawn("enemy", b.center() + Vector2(1, 0), "raider"); e.maxhp = 1e4; e.hp = 1e4; q._guard(g, 0.1); return 1e4 - e.hp
+	ok(guard.call({}) > 0.0 and is_equal_approx(guard.call({strike = 1.15}), guard.call({}) * 1.15), "and so do watchmen")
+	var bow := func(m: Dictionary) -> float: var q: Sim = make.call(m); var b := q.fac.add("harpoon", Vector2i(20, 20), 0); var e := q.spawn("worm", b.center() + Vector2(9, 0)); e.state = "circle"; e.maxhp = 1e4; e.hp = 1e4; q._towers(); return 1e4 - e.hp
+	ok(bow.call({}) > 0.0 and is_equal_approx(bow.call({strike = 1.15}), bow.call({}) * 1.15), "and great bows")
+	var grown := func(m: Dictionary) -> float: var q: Sim = make.call(m); var c := SpiceField.center(q.spice.seek(Data.erg_center(0), [])); q.spice.take(c, 1e9, 0.0); run(q, 40.05); return q.spice.amount_at(c)
+	ok(absf(grown.call({regrow = 1.15}) / grown.call({}) - 1.15) < 0.01, "manna falls faster"); var sun: Sim = make.call({sun = 0.25}); sun.clock = 0.5; ok(is_equal_approx(sun.sunlight(), 0.25), "less light")
+func test_mods_people() -> void:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; var t := Mods_.new(); s.add_part("ma", t); var p := s.join(1, "A"); var said := []; var got := []; s.emit = func(m, d, to = 0): (said if m == "toast" else got).append([d[0], to] if m == "toast" else [m, d, to])
+	s.request(1, "shield", [true]); run(s, 1.0); ok(p.shield and p.shield_hp > 0.0, "a halo"); t.m = {halo = 0.0}; s.mods_changed(); s.tick(); ok(not p.shield and p.shield_hp == 0.0, "gone within a tick"); said.clear(); s.request(1, "shield", [true]); ok(not p.shield and said == [["No halo works now", 1]], "and none again: %s" % [said])
+	said.clear(); s.request(1, "shield", [false]); ok(said.is_empty(), "putting it out is no question"); t.m = {}; s.mods_changed(); s.request(1, "shield", [true]); s.tick(); ok(p.shield, "until it works again"); s.request(1, "shield", [false])
+	var e := s.spawn("thopter", Vector2(30, 30)); e.hp = 200; e.maxhp = 200; e.y = s.terrain.height(30, 30); e.state = "idle"; p.pos = s.terrain.at(Vector2(33, 30)); t.m = {flight = 0.0}; s.mods_changed(); got.clear(); said.clear(); s.request(1, "enter", [e.id])
+	ok(p.vehicle == 0 and e.driver == 0 and got == [["drive", [0, Vector2.ZERO, 0.0, e.id], 1]] and said == [["Nobody can fly now", 1]], "nobody climbs in: %s %s" % [got, said]); var h := s.spawn("harvester", Vector2(36, 30)); h.hp = 9; h.maxhp = 9; s.request(1, "enter", [h.id]); ok(p.vehicle == h.id, "wheels on the ground still turn"); s.request(1, "exit", []); s.ents.erase(h.id)
+	t.m = {}; s.mods_changed(); s.request(1, "enter", [e.id]); ok(p.vehicle == e.id, "in the air"); e.y = s.terrain.height(30, 30) + 30.0; run(s, 2.0); t.m = {flight = 0.0}; s.mods_changed(); said.clear(); got.clear(); var hp := p.hp
+	run(s, 15.0); ok(p.vehicle == e.id and said.size() == 1 and said[0] == ["The wings fold in 20 seconds. Come down", 1], "told once, with time to land: %s" % [said]); run(s, 6.05); ok(p.vehicle == 0 and e.driver == 0 and e.state == "land" and ["drive", [0, Vector2.ZERO, 0.0, e.id], 1] in got, "then out")
+	run(s, 39.0); ok(e.state == "idle" and absf(e.y - s.terrain.height(e.pos.x, e.pos.y)) < 0.1 and p.hp == hp and p.dead == 0.0, "it stands on the ground and nobody is hurt: %s, %.1f" % [e.state, e.y])
+	var roof := s.fac.add("smelter", Vector2i(20, 25), 0); t.m = {}; s.mods_changed(); p.pos = s.terrain.at(e.pos); s.request(1, "enter", [e.id]); e.pos = roof.center(); e.y += 30.0; t.m = {flight = 0.0}; s.mods_changed(); run(s, 10.0); t.m = {}; s.mods_changed(); run(s, 1.0); t.m = {flight = 0.0}; s.mods_changed(); run(s, 15.0); ok(p.vehicle == e.id, "a new ban is a new 20 seconds"); run(s, 50.0); ok(p.vehicle == 0 and e.state == "idle" and s._tile(e.pos) == null, "never down into a building")
+	t.m = {}; s.mods_changed(); s.request(1, "enter", [e.id]); p.pos = s.terrain.at(e.pos); s.request(1, "enter", [e.id]); t.m = {flight = 0.0}; s.mods_changed(); run(s, 5.0); s.request(1, "exit", []); run(s, 1.0); ok(s._fold.is_empty(), "whoever got out in time is not waited for")
+	t.m = {build_cost = 1.5}; s.mods_changed(); p.pos = s.terrain.at(Vector2(24, 24)); var cost: Dictionary = Data.BUILDINGS.smelter.cost; var had: Dictionary = s.storage.duplicate(); s.request(1, "build", ["smelter", Vector2i(12, 12), 0]); var b := s.fac.at(Vector2i(12, 12)); ok(b != null, "built")
+	for k in cost: ok(had[k] - s.storage[k] == ceili(1.5 * cost[k]), "dearer by half: %s" % k)
+	had = s.storage.duplicate(); s.request(1, "remove", [b.id]); for k in cost: ok(s.storage[k] - had[k] == cost[k], "and pays back its price")
+	var kit := s.fac.kit_cost(Vector2i(16, 8), 0); had = s.storage.duplicate(); s.request(1, "build", ["room", Vector2i(16, 8), 0]); ok(s.fac.shell.size() == 30, "a whole room: %d" % s.fac.shell.size()); for k in kit: ok(had[k] - s.storage[k] == ceili(1.5 * kit[k]) and s.fac.kit_cost(Vector2i(16, 8), 0).is_empty(), "paid for as one: %d %s" % [had[k] - s.storage[k], k])
+	s.storage.plate = cost.plate; s.request(1, "build", ["smelter", Vector2i(12, 12), 0]); ok(s.fac.at(Vector2i(12, 12)) == null, "the old price is not enough")
+func test_keep_out() -> void:
+	var s := sim(); s.fac.keep_out = [[Vector2(41, 41), 7.0]]; ok(s.fac.kept(Vector2(47.9, 41)) and not s.fac.kept(Vector2(48.1, 41)) and not s.fac.kept(Vector2(41, 33.9)), "a square of 14 m")
+	for q in [[Vector2i(20, 20), true], [Vector2i(23, 20), true], [Vector2i(24, 20), false]]: for k in ["crate", "floor"]: var no := s.fac.can_place(k, q[0]); ok((no == "Nothing may stand by the tree") == q[1] and (q[1] or no == ""), "%s on %s: %s" % [k, q[0], no])
+	ok(s.fac.can_place("room", Vector2i(21, 20)) != "", "no room either"); ok(not s.fac.kept(s._apron(Vector2(41, 41))), "nothing is delivered there"); ok(s._lands(Vector2(60, 60), 0.0, Data.THOPTER.merged({half = Vector2(3, 3)})) and not s._lands(Vector2(44, 44), 0.0, Data.THOPTER.merged({half = Vector2(3, 3)})), "nor does a giant come down on it")
 ## Every button does something somebody answers, every key has a name to show, and the host can only be offered rules there are.
 func test_features() -> void:
 	var read := func(f: String) -> String: return FileAccess.get_file_as_string("res://scripts/client/%s.gd" % f)

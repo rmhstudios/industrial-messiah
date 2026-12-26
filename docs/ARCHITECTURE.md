@@ -55,6 +55,7 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `heard(what, who, data)` | When something worth telling happened |
 | `state()` | For `slow_state().parts`, twice a second. Empty is left out |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
+| `mod(key)` | When a rule needs to know how much of something there is, see "Changing how the world runs" |
 | `keep()`, `take(d)` | What is saved, and back. `take` comes last when a world is opened, so the rest of it already stands |
 
 What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `Node3D`. `World.FEATURES` maps the same name to `scripts/client/features/NAME.gd`. Earlier rows are asked first. A test adds its own with `World.add_feature`, `World.feature(id)` finds one.
@@ -93,6 +94,41 @@ Behind the title screen (`World.title`) features are there and may show things, 
 
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* on joining and on every change, everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask. `Data.RULES` names the rules that have a switch, in *World rules* in the pause menu and for a new expedition.
 
+## Changing how the world runs
+
+A part that makes something faster, dearer or impossible for everybody does not touch the rule. It answers `mod(key)` with a factor, 1.0 being as always, and calls `Sim.mods_changed()` whenever an answer changes. `Sim.mod(key)` multiplies what all parts say and remembers it for the tick, so it may be asked for every machine. Clients get those that are not 1 in the slow state `mods` and ask `World.mod(key)`.
+
+`Data.MODS` is the whole list. A feature that needs another key adds it there, with its place in the rules and a row here, in one commit.
+
+| Key | Multiplies | Where |
+|---|---|---|
+| `machines` | Speed of everything that crafts, mines and pumps | `Sim.faith_boost` |
+| `streams` | 0: belts, machines and power stand still. Only 0 or 1 | `Factory.tick` |
+| `digging` | Harvesters, giants and spires | `_harvester`, `_giant`, `Factory.tick`. `machines` does not touch a spire: it digs |
+| `harvesters` | Harvesters and giants without spires. 0: they fill no more | `_harvester`, `_giant` |
+| `strike` | How hard eyes, bows and watchmen strike | `_towers`, `_guard` |
+| `sight` | How far eyes see | `_towers` |
+| `market` | Goods sold before the price falls | `Sim.depth`, `Guess` |
+| `pace` | Walking and running | Client: `Player._physics` |
+| `run` | 0: nobody runs | Client: `Player._physics`, `Player.tick` |
+| `stores` | What stores hold | `Sim.hub_cap` |
+| `regrow` | Manna that falls again | `_progress` |
+| `research` | Talents a technology costs. Items, psalms and charters stay | `Sim.tech_cost`, `World.tech_cost` |
+| `serpent_ears` | How fast noise calls serpents, old ones too | `_second`, `_giant` |
+| `serpents` | 0: noise calls none and no rogue comes. The ram's horn and a digging giant still do | `_second` |
+| `raids` | Clock to the next raid | `_raid_second` |
+| `contracts` | Clocks of contracts | `_contracts_second` |
+| `thirst` | Water lost | `_thirst` |
+| `wane` | How fast curses pass. 0: they neither pass nor act | The part `fruit` |
+| `sun` | Light for sunflowers | `Sim.sunlight` |
+| `halo` | 0: no player's halo works. Raiders keep theirs | `_players`, request `shield`, `Player.command` |
+| `flight` | 0: nobody flies. Whoever is aloft has `Data.FOLD` seconds to come down | Request `enter`, `Sim._wings`, `Player._aim` |
+| `build_cost` | Materials to build, rounded up, never below the usual price because taking down gives that back. Mending stays | `Sim.cost_of`, `_build_room`, `World.build_cost` |
+
+What differs from place to place or from recipe to recipe is not a mod. The feature changes that in its own part.
+
+**Ground nobody may build on**: append `[middle, metres]` to `Factory.keep_out`, on the host in the part and on clients in the feature. It is a square, tested against the middle of each tile, and the factory does not save it. Deliveries and giants keep off it, too.
+
 ## What a client is told about machines
 
 `active` lists the machines that work right now, `stuck` those that do not and the reason. Both are sent only when they change. The guide, the marker above a stopped machine and the machine window read them, so no view works out reasons of its own.
@@ -126,6 +162,6 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 
 **A recipe or item**: a row in `Data.RECIPES` or `Data.ITEMS`. The interface, network and saves follow.
 
-**A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". A key: `Feature.ACTIONS`, `Pad.MAP`, `Pad.KEYS`, and `_unhandled_input` in `player.gd`, or `hud.gd` if it opens a window. A rule for the host: `Data.RULES`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
+**A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". Something it changes for the whole world: `Sim.mod`, see "Changing how the world runs". A key: `Feature.ACTIONS`, `Pad.MAP`, `Pad.KEYS`, and `_unhandled_input` in `player.gd`, or `hud.gd` if it opens a window. A rule for the host: `Data.RULES`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
 
 **An achievement**: a row in `Data.ACHIEVEMENTS` and a call to `Sim.ach(id, peer)` or, for local ones, `Settings.unlock(id)`.

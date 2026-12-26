@@ -372,6 +372,31 @@ func test_carry_dye() -> void:
 	# a tablet that hangs, or the frame to carve one, is put away as a plan is. The stone in your hands stays
 	Stage.belt(s, "belt1", Vector2i(60, 40), Vector2i(62, 40)); s.parts.tablets._add(Pattern.take(s.fac, Rect2i(60, 40, 3, 1)), "Bo"); r.go.call(0.3); t._take_up(1); r.go.call(0.4); t.press(); r.go.call(0.6); ok(t.mode == t.HANG, "it hangs"); hold.call(true); r.go.call(0.3); ok(t.mode == t.NONE and dye.held and dye.known and t.up == 1, "put away, the stone is not: %d, %s, %d" % [t.mode, dye.held, t.up]); hold.call(false); r.go.call(0.2)
 	Settings.profile.look = had; _leave(r); w.queue_free(); await get_tree().process_frame
+## A friend beside the tree, on a shoulder, in the air: who eats has both hands free, and nobody flies through the trunk.
+func test_carry_fruit() -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var t: Fruit = s.parts.fruit; var f: Feature = w.feature("fruit"); var c: Feature = w.feature("carry"); var a: Sim.P = s.players[1]; var bo := s.join(2, "Bo"); bo.fair = true; a.fair = true; s.rules.pranks = true
+	t.hang = ["discernment", "shame", 1]; r.go.call(0.3); var hang: Vector3 = f._fruit.transform * f.HEART; var out := (Vector2(hang.x, hang.z) - t.at).normalized(); var along := out.orthogonal()
+	var stand := func(friend: Vector2) -> void: p.pos = s.terrain.at(Vector2(hang.x, hang.z) + out * 1.8); p.vel = Vector3.ZERO; bo.pos = s.terrain.at(p.p2() - out * 1.0 + friend); r.go.call(0.8); var d: Vector3 = hang - (p.pos + Vector3.UP * 1.7); p.yaw = atan2(-d.x, -d.z); p.body_yaw = p.yaw; p.pitch = atan2(d.y, Vector2(d.x, d.z).length()); r.go.call(0.1)
+	p.first_person = true; p._in = 1.0
+	# beside each other
+	stand.call(along * 0.9); ok(p.target.get("use", "") == "bite", "a friend beside the tree is not in the way of the fruit: %s" % [p.target]); p.yaw += 0.7; r.go.call(0.1); var other: String = p.target.get("use", ""); p.yaw -= 1.4; r.go.call(0.1); ok("lift" in [other, p.target.get("use", "")], "look at them and it is them: %s, %s" % [other, p.target])
+	# hands that are full
+	stand.call(along * 0.9); c.take_up(2, "lift", Data.CARRY.pace); r.go.call(0.3); ok(bo.on == -1 and p.target.get("use", "") == "set_down" and not f._plate.visible, "with a friend on the shoulder E sets them down: %s" % [p.target]); c._put(p.pos + p.fwd().cross(Vector3.UP) * 1.2); r.go.call(0.4); ok(p.target.get("use", "") == "bite", "and then it is the fruit: %s" % [p.target])
+	p.extra = 5; ok(f.aim(p.cam.global_position, -p.cam.global_basis.z).is_empty(), "nor with a stone in them"); p.extra = 0
+	# caught while eating
+	r.go.call(7.0); stand.call(along * 0.9); r.key.call(KEY_E, true); p.command("use"); r.go.call(1.0); ok(f._on and f.hold > 0.8, "eating: %.2f" % f.hold); s.request(2, "lift", [1]); r.go.call(0.1); ok(p.on == -2 and f.hold == 0.0 and not f._ring.visible and not f._plate.visible, "caught: over"); r.go.call(2.0); ok(t.eaten.is_empty() and f._fruit.visible, "and nothing is eaten up there")
+	s.request(2, "throw", [a.pos, Vector3(0, 8, 0), 1]); r.go.call(0.4); ok(p.tumbling and f.hold == 0.0, "nor in the air with the key still down"); r.key.call(KEY_E, false); r.go.call(3.0); ok(p.hands() and t.eaten.is_empty(), "down again")
+	# the trunk stops a flight
+	var near := [INF]; for i in 8:
+		var d := Vector2.from_angle(i * TAU / 8.0); p.fling(Vector3(-d.x * 11.0, 4.0, -d.y * 11.0), s.terrain.at(t.at + d * 6.0) + Vector3.UP * 1.4); r.go.call(1.6, func(): near[0] = minf(near[0], p.p2().distance_to(t.at)))
+	ok(near[0] > 0.9 and near[0] < 2.0, "flung at the trunk from eight sides, no nearer than %.2f m" % near[0]); ok(p.grounded and not p.tumbling, "and each time down again")
+	# in fig leaves on a shoulder, with a dye that outlives them
+	var blue := Color("5f8fd0"); w.looks[2] = Look.dyed(Look.saint(3), blue); w.ents.dress(2); while not w.figs.dressed(): OS.delay_msec(5); w.figs._arrive()
+	var fig: int = w.ents.people[2].fig; var R := Look.PARTS.keys().find(Look.ROBE); var had: int = w.figs._on[fig].parts[R]; t.curses.shame = 600.0; stand.call(along * 0.9); c.take_up(2, "lift", Data.CARRY.pace); r.go.call(0.4); ok(bo.on == -1 and w.figs._on[fig].parts[R] == w.figs._made.robe_leaves, "leaves up there as well"); w.looks[2] = Look.dyed(w.looks[2], Color("b06a90")); w.ents.dress(2); t.curses.clear(); r.go.call(0.4)
+	ok(bo.on == -1 and w.figs._on[fig].parts[R] == had and Look.robe_of(w.figs.look_of(fig)) == Color("b06a90"), "the robe is back in the colour it took meanwhile")
+	var sewn: Node = load("res://assets/models/wear/robe_leaves.glb").instantiate(); var of := []; for m: MeshInstance3D in sewn.find_children("*", "MeshInstance3D", true, false): for i in m.mesh.get_surface_count(): of.append(m.mesh.surface_get_material(i).resource_name)
+	sewn.free(); ok(of.size() > 2 and not of.any(func(q): return Mats.DYE.has(q) and q != "skin"), "nothing on the leaves takes a dye: %s" % [of])
+	_leave(r); w.queue_free(); await get_tree().process_frame
 ## Through a burrow the picture goes over the ground, over the mounds at both ends and whatever stands between them, and never cuts.
 func test_burrow() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var f: Feature = r.f; p.weapon = 0

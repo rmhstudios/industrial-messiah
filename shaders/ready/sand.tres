@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=4]
+
+[ext_resource type="Shader" path="res://shaders/sand.gdshader" id="1_khy8d"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_khy8d")
+shader_parameter/deform_win = Vector4(0, 0, 0, 0)
+shader_parameter/deform_side = 8.0
+shader_parameter/deform_range = 0.6
+shader_parameter/ripple_k = 1.0
+shader_parameter/detail_on = true
+shader_parameter/shadow_far = 90.0
+shader_parameter/day = 0.5
+shader_parameter/wave_n = 0
+shader_parameter/wave = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)

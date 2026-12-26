@@ -125,12 +125,19 @@ func apply() -> void:
 	if not temp:
 		DisplayServer.window_set_vsync_mode(v.vsync)
 		if v.window != _mode: _mode = v.window; DisplayServer.window_set_mode([DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][v.window])   # only on a real change: on a Mac each call can start the full-screen animation again
-	Engine.max_fps = [0, 30, 60, 90, 120, 144, 240][v.fps]; get_window().content_scale_factor = v.ui
+	_cap(); get_window().content_scale_factor = v.ui
 	changed.emit()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and v.get("bg", false) and not temp: Engine.max_fps = 15
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and v.has("fps"): Engine.max_fps = [0, 30, 60, 90, 120, 144, 240][v.fps]
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: away = true; _cap()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: away = false; _cap()
+## Pictures a second. Nobody needs more than 60 of the title, and few in a window they are not looking at.
+var away := false; var calm := false: set = _calmer
+func _calmer(x: bool) -> void: calm = x; _cap()
+func _cap() -> void:
+	if not v.has("fps") or DisplayServer.get_name() == "headless": return   # a server keeps the pace it was started with
+	var n: int = [0, 30, 60, 90, 120, 144, 240][v.fps]; if calm and (n == 0 or n > 60): n = 60
+	Engine.max_fps = 15 if away and v.bg and not temp else n
 
 ## Dynamic resolution. Every change makes the engine rebuild its screen buffers, which is a hitch of its own, so there are
 ## few steps and they are taken rarely. Judged by graphics time, because a slower processor is not helped by fewer pixels.
@@ -139,11 +146,16 @@ var _step := 0; var _calm := 0.0; var _wait := 4.0
 func _process(dt: float) -> void:
 	if _apply_in >= 0.0: _apply_in -= dt; if _apply_in < 0.0: apply()
 	if _save_in >= 0.0: _save_in -= dt; if _save_in < 0.0: _write()
-	if not v.dynres or DisplayServer.get_name() == "headless": return
-	var vp := get_viewport(); var g := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()); _avg = lerpf(_avg, g if g > 0.0 else dt * 1000.0, 0.06); _t += dt; if _t < 0.7: return
-	_t = 0.0; var i := next_step(_step, _avg, 1000.0 / float(v.target)); _calm = _calm + 0.7 if i < _step else 0.0
+	if not v.dynres or away or DisplayServer.get_name() == "headless": return
+	var vp := get_viewport(); var g := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()); var hz := DisplayServer.screen_get_refresh_rate(); var want := 1000.0 / float(v.target)
+	if g <= 0.0: want = maxf(want, 1000.0 / minf(hz if hz > 0.0 else 60.0, Engine.max_fps if Engine.max_fps > 0 else 1e9))   # no more than the screen shows
+	_avg = lerpf(_avg, felt(g, minf(dt * 1000.0, want * 4.0), want), 0.06); _t += dt; if _t < 0.7: return
+	_t = 0.0; var i := next_step(_step, _avg, want); _calm = _calm + 0.7 if i < _step else 0.0
 	if i == _step or (i < _step and _calm < _wait): return
-	_wait = minf(_wait * 2.0, 60.0) if i > _step else _wait; _calm = 0.0; _avg *= cost(i) / cost(_step); _step = i; _t = -0.5; vp.scaling_3d_scale = clampf(v.scale * STEPS[i], 0.33, 1.5)
+	_wait = minf(_wait * 2.0, 600.0) if i > _step else _wait; _calm = 0.0; _avg *= cost(i) / cost(_step); _step = i; _t = -0.5; vp.scaling_3d_scale = clampf(v.scale * STEPS[i], 0.33, 1.5)
+## Apple's driver does not say how long the chip took. Then only the frame tells, and most of it is waiting for the screen: one that
+## arrives in time says nothing but that it is in time.
+static func felt(gpu: float, frame: float, want: float) -> float: return gpu if gpu > 0.0 else (frame if frame > want * 1.2 else want * 0.45)
 ## Share of graphics time at a step: about a fifth does not depend on resolution.
 static func cost(i: int) -> float: return 0.2 + 0.8 * STEPS[i] * STEPS[i]
 ## ms: graphics time now, want: time available. Goes down as far as needed at once, comes back one step at a time.

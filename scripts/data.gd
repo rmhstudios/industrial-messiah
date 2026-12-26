@@ -44,9 +44,9 @@ const CARRY := {reach = 2.2, pace = 0.7, help = 0.85, kicks = 6, most = 8.0, res
 ## damage if something stands in their way. air: seconds they fly. answer: seconds a friend's machine has to say whether they parried.
 const JAWBONE := {reach = 3.0, arc = 0.2, time = 0.5, hit = 0.28, out = 14.0, up = 8.0, rest = 5.0, harm = 6.0, throw = 9.0, heavy = 2.0, wall = 45.0, air = 0.5, answer = 3.0}
 ## Golden bells. cost: what gives `most` of them. pin: metres from behind a friend, back: the least cosine between the way they look and the way to them. hear: metres at
-## which people hear them. noise: how loud they are to serpents. time: seconds until they fall off, kneel: seconds on the knees that take them off.
+## which people hear them. noise: how loud they are to serpents. time: seconds until they fall off, call: seconds of steps on open ground that bring a serpent, kneel: seconds on the knees that take them off.
 ## spare: health a serpent leaves whoever wears them.
-const BELLS := {cost = {plate = 2}, most = 3, pin = 1.6, back = 0.3, hear = 40.0, noise = 8.0, time = 180.0, kneel = 2.0, spare = 25.0}
+const BELLS := {cost = {plate = 2}, most = 3, pin = 1.6, back = 0.3, hear = 40.0, noise = 8.0, time = 180.0, call = 90.0, kneel = 2.0, spare = 25.0}
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.

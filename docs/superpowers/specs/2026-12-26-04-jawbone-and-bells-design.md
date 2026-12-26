@@ -13,7 +13,7 @@ Made at the carpenter's shop for everyone once, like other gear: 4 serpent scale
 Pressed at the carpenter's shop: 2 plates give 3 bells, at most 3 carried, not saved in the pack. Sneaking behind a friend within 1.6 m, E: "Pin the bells". No sound, no word.
 
 - Every step the friend takes rings, heard by all within 40 m, and by themselves as if from someone else, quieter.
-- On open ground the ringing counts as 8, but on a measure of its own: after about two and a half minutes of walking it calls one serpent, one at a time. The serpents of the works do not hear bells, and the one the bells called hears nothing else for its whole life. So bells neither draw a serpent off the harvesters nor bring one upon them, and the threat on screen does not rise.
+- On open ground the ringing counts as 8, but on a measure of its own: after 90 s of walking, however often the wearer stands still between, it calls one serpent, one at a time. The serpents of the works do not hear bells, and the one the bells called hears nothing else for its whole life. So bells neither draw a serpent off the harvesters nor bring one upon them, and the threat on screen does not rise.
 - That serpent rushes past, roars, circles and leaves: it takes nobody's life for a joke. It leaves everybody with at least 25 health and takes no pack, whether the bells are still worn or not, and it spares harvesters, vehicles and buildings. Any other serpent bites a wearer like everybody else, or bells would be a cheap life insurance.
 - How many bells you have left only you are told. Who wears some everybody's machine knows, or they would not ring.
 - They fall off after 180 s, or when the wearer kneels for 2 s. Then everybody reads who did it: "NAME had hanged bells upon NAME."

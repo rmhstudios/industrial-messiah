@@ -7,7 +7,7 @@ const B := Data.BELLS; const FAR := 4.0; const KNEEL := 15; const LINE := 30.0  
 var have := {}    ## peer -> bells in hand
 var worn := {}    ## peer -> {by, t, knelt, stood}: whose doing, or "" if they pinned them on themselves, seconds worn, seconds on their knees, and have they stood since
 var _owed := {}   ## peer -> [[when, how much]]: blows of serpents their machine may not have answered yet
-var call_ := 0.0  ## up to 100, then one comes. Like `Sim.threat`, but of the bells alone
+var call_ := 0.0  ## seconds of steps that rang since the last one came, or since somebody has worn any
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
@@ -60,8 +60,8 @@ func noises() -> Array:
 func second() -> void:
 	var l := noises(); if worn.is_empty(): call_ = 0.0
 	if s.ents.values().any(func(e): return e.kind == "worm" and e.home != 0): return   # one at a time
-	call_ = clampf(call_ + (B.noise * 0.083 if l else -0.4), 0.0, 100.0)
-	if call_ >= 100.0 and l: call_ = 0.0; var n: Array = l[s.rng.randi() % l.size()]; s.spawn_worm(n[0], false, false, "", "", n[3])
+	if l: call_ += 1.0   # it does not fall while they stand, or somebody who rests now and then would never see one
+	if call_ >= B.call and l: call_ = 0.0; var n: Array = l[s.rng.randi() % l.size()]; s.spawn_worm(n[0], false, true, "", "", n[3])
 ## A serpent that bells have called takes nobody's life for a joke, theirs who wear them or anybody else's, worn still or not. Any other
 ## bites a wearer like everybody, or bells would be a cheap life insurance. Online their machine answers a blow a moment later, so the one before may still be on its way.
 func spare(p: Sim.P, n: float, e: Sim.Ent) -> float:

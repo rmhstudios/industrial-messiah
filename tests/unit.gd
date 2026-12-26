@@ -572,6 +572,16 @@ func test_jawbone_many() -> void:
 	# without trust all of it is known at once
 	s.trust = false; a.pos = s.terrain.at(Vector2(60, 60)); for i in [2, 3, 4]: s.players[i].pos = s.terrain.at(Vector2(60, 58))
 	smite.call(); ok(got == ["Ada smote Bo, Cid and Dan with the jawbone of an ass."], "at once: %s" % [got])
+## Who plays on the machine that keeps the world answers inside the message, before the others are struck: still one line.
+func test_jawbone_host() -> void:
+	for host in [1, 2, 3]:
+		var got := []; var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.gear = {"*": ["jawbone"]}; s.trust = true; var who := ["Ada", "Bo", "Cid", "Dan"]; for i in 4: s.join(i + 1, who[i]).pos = s.terrain.at(Vector2(60 + i * 0.4, 60))
+		s.emit = func(m, d, p = 0):
+			if m == "toast" and "jawbone" in d[0]: got.append(d[0])
+			if m == "smitten" and p == host and not d[3]: s.request(p, "smitten_as", [d[0], ""])
+		s.request(4, "smite", [0.0, [1, 2, 3], []]); ok(got.is_empty(), "%s was struck first and answers at once: nothing yet: %s" % [who[host - 1], got])
+		for i in [1, 2, 3]: if i != host: s.request(i, "smitten_as", [4, ""])
+		run(s, 2.0); ok(got.size() == 1 and got[0].begins_with("Dan smote ") and got[0].count("Ada") + got[0].count("Bo") + got[0].count("Cid") == 3, "one line of all three: %s" % [got]); ok(s.parts.jawbone._swings.is_empty(), "nothing left over")
 ## Blows, lifts and throws are one prank: three against one get no more out of it than two carriers do.
 func test_jawbone_chain() -> void:
 	var C := Data.CARRY; var got := []; var s := smiters(got); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var part = s.parts.carry; var spot := a.pos; for i in [3, 4]: s.join(i, "Cy" if i == 3 else "Dan")
@@ -675,7 +685,7 @@ func test_bells_serpent() -> void:
 	var got := []; var s := ringers(got); s.players[1].pos = s.terrain.at(Vector2(60, 60)); s.gear = {}; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var part: Bells = s.parts.bells; var pin := func() -> void: part.worn[2] = {by = "Ada", t = 0.0, knelt = 0.0, stood = true}
 	pin.call(); b.moving = true; b.pack = {plate = 5}; var worms := func() -> Array: return s.ents.values().filter(func(e): return e.kind == "worm")
 	var from := s.time; var most := 0.0; while worms.call().is_empty() and s.time < from + 200.0: s.tick(); most = maxf(most, s.threat)
-	ok(worms.call().size() == 1 and s.time - from < 160.0, "a serpent comes after %.0f s" % (s.time - from)); if worms.call().is_empty(): return
+	ok(worms.call().size() == 1 and absf(s.time - from - 90.0) < 1.6, "a serpent comes after %.0f s" % (s.time - from)); if worms.call().is_empty(): return
 	var w: Sim.Ent = worms.call()[0]; ok(w.home == 2 and most < 10.0, "called by the bells, and what the works read is their own noise: %.1f" % most); var news := got.filter(func(g): return g[0] == "toast" and g[1][1] == "worm"); ok(news == [["toast", ["SERPENT", "worm"], 2]], "the wearer is warned as ever, and nobody else has to stop work: %s" % [news])
 	pin.call(); var states := []; got.clear(); from = s.time
 	while w.state != "circle" and s.time < from + 70.0: s.tick(); if not w.state in states: states.append(w.state)
@@ -683,8 +693,8 @@ func test_bells_serpent() -> void:
 	var least := b.hp; while s.ents.has(w.id) and s.time < from + 140.0: s.tick(); least = minf(least, b.hp); if not w.state in states: states.append(w.state)
 	ok(states == ["approach", "circle", "leave"] and least >= 25.0 and b.dead == 0.0 and b.pack == {plate = 5}, "circles and goes, nobody is hurt below 25: %s, %.0f" % [states, least])
 	# one at a time, and the meter forgets as the other one does
-	part.worn.clear(); s.ents.clear(); s.tick(); run(s, 2.0); ok(part.call_ == 0.0, "no bells, nothing begun"); pin.call(); run(s, 60.0); var had: float = part.call_; b.moving = false; run(s, 20.0); ok(had > 35.0 and absf(had - 8.0 - part.call_) < 1.0, "it falls while they stand: %.0f, %.0f" % [had, part.call_])
-	b.moving = true; pin.call(); part.call_ = 99.9; run(s, 1.1); part.call_ = 99.9; run(s, 5.0); ok(worms.call().size() == 1, "one at a time: %d" % worms.call().size())
+	part.worn.clear(); s.ents.clear(); s.tick(); run(s, 2.0); ok(part.call_ == 0.0, "no bells, nothing begun"); pin.call(); run(s, 60.0); var had: float = part.call_; b.moving = false; run(s, 20.0); ok(absf(had - 60.0) < 1.6 and part.call_ == had, "it stays while they stand: %.0f, %.0f" % [had, part.call_])
+	b.moving = true; pin.call(); part.call_ = 89.9; run(s, 1.1); part.call_ = 89.9; run(s, 5.0); ok(worms.call().size() == 1, "one at a time: %d" % worms.call().size())
 	# what is called by steps is as it was, bells or not
 	s.ents.clear(); w = s.spawn_worm(b.p2()); pin.call(); w.pos = b.p2() + Vector2(40, 0); w.yaw = PI * 0.5; from = s.time; while w.state == "approach" and s.time < from + 70.0: s.tick()
 	ok(w.home == 0 and w.state == "emerge", "for steps it comes up: %s" % w.state); s.ents.clear()

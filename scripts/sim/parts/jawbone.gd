@@ -6,7 +6,7 @@ const J := Data.JAWBONE; const FAR := 14.0; const GATHER := 1.0   ## FAR: metres
 var _swung := {}    ## peer -> when they last swung
 var _rest := {}     ## peer -> until when no jawbone strikes them, on top of what all pranks share, see `weary` in the part `carry`
 var _open := {}     ## peer who was struck -> {by, dir, t, swing}: their machine has t seconds left to say how it went
-var _swings := []   ## {by, smote, turned, t, back}: swings at friends of which something is still to be said: names, seconds since the first, has the striker flown
+var _swings := []   ## {by, smote, turned, t, back}: swings at friends of which something is still to be said: names, seconds since the first, has the striker flown. hold: the swing is still under way
 var _flying := {}   ## id of a raider in the air -> [does something stand in their way, peer who struck them]
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
@@ -18,10 +18,10 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 func _smite(p: Sim.P, yaw: float, peers: Array, ids: Array) -> void:
 	if not s.has_gear(p, "jawbone") or p.dead > 0.0 or not _afoot(p) or s.time - _swung.get(p.peer, -1e9) < J.time - 0.101: return   # a tenth of a second for the line
 	_swung[p.peer] = s.time; s.happen("swung", p.name, [yaw]); var f := Vector2(-sin(yaw), -cos(yaw)); var o := p.p2()
-	var w := {by = p.name, smote = [], turned = [], t = 0.0, back = false}; _swings.append(w)
+	var w := {by = p.name, smote = [], turned = [], t = 0.0, back = false, hold = true}; _swings.append(w)   # who plays where the world is kept answers at once, before the others are struck
 	for q: Sim.P in s.players.values():
 		if s.may_prank(p, q) and _afoot(q) and s.time >= _rest.get(q.peer, 0.0) and not s.parts.carry.weary(q) and _meets(o, f, q.p2(), q.peer in peers) and (s.trust or s.fac.wall(p.pos, q.pos, false) == null): _strike(p, q, _way(o, f, q.p2()), w)
-	_said(w)
+	w.hold = false; _said(w)
 	for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and _meets(o, f, e.pos, e.id in ids): _throw(p, e, _way(o, f, e.pos))
 func _afoot(p: Sim.P) -> bool: return p.vehicle == 0 and p.worm == 0 and p.on == 0 and not s._safe(p)
 func _meets(o: Vector2, f: Vector2, at: Vector2, named: bool) -> bool: return named and o.distance_to(at) < FAR if s.trust else o.distance_to(at) <= J.reach and f.dot(_way(o, f, at)) >= J.arc
@@ -55,7 +55,7 @@ func _flew(who: Sim.P, by: Sim.P, names: Array) -> void:
 	s.holder_gone(-who.peer); s.parts.carry.blame[who.peer] = [by.name, s.time]; names.append(who.name); s.fx_others("smite", who.pos, who.peer, by.peer); s.happen("smote", by.name, [who.name])
 ## One swing is one line, whoever it met. Online their machines answer one after the other, so it waits for them, but not for long.
 func _said(w: Dictionary) -> void:
-	if w.t < GATHER - 0.001 and _open.values().any(func(o): return is_same(o.swing, w)): return
+	if w.hold or w.t < GATHER - 0.001 and _open.values().any(func(o): return is_same(o.swing, w)): return
 	if w.smote: s.toast("%s smote %s with the jawbone of an ass." % [w.by, _names(w.smote)])
 	if w.turned: s.toast("%s turned the jawbone upon %s." % [_names(w.turned), w.by])
 	w.smote = []; w.turned = []; _swings = _swings.filter(func(l): return not is_same(l, w))

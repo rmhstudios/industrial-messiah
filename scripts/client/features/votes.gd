@@ -2,7 +2,7 @@ extends Feature
 ## The question the crew is asked, on the left edge. A digit answers it once, after that digits are weapons again. A pointer that is
 ## free or the controller may still change the answer.
 
-const WIDE := 256.0; const AFTER := 6.0   ## seconds the outcome stays
+const WIDE := 256.0
 var panel := UI.Plate.new(Vector4(34, 12, 18, 14), {cut = Vector4(0, 16, 16, 0), bar = UI.COPPER, bar_w = 15.0})
 var key := ""; var may := false; var picked := -1; var options: Array = []; var open_: bool: get = _is_open
 var _title: Label; var _rows := []; var _line := Control.new(); var _run := UI.line(); var _pad := UI.Keys.make("{vote}", 15); var _left := 0.0; var _all := 1.0; var _back := [false, false]   ## _back: pointer or controller are at it
@@ -25,8 +25,8 @@ func on(m: String, d: Variant) -> bool:
 	if m == "vote": key = d[0]; options = d[2]; may = d[4]; picked = -1; _left = d[3]; _all = maxf(_left, 0.1); _told = []; _won = -1; _title.text = d[1]; _lay(); panel.modulate.a = 0.0; panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.28); return true
 	if m != "vote_end": return false
 	if d[0] != key: return true   # asked before you came
-	key = ""; _let_go(); if d[1] == -2: panel.visible = false; return true
-	_won = d[1]; _after = AFTER; _told = options.map(func(_o): return []); for q in d[2]: if q[1] >= 0: _told[q[1]].append(q[0])
+	key = ""; _let_go(); if d[1] == -2: _lay(); return true
+	_won = d[1]; _after = Data.VOTE_SHOWN; _told = options.map(func(_o): return []); for q in d[2]: if q[1] >= 0: _told[q[1]].append(q[0])
 	Sfx.play("note"); _look(); _lay(); return true
 func _choose(i: int) -> void:
 	if not open_ or not may: return
@@ -35,10 +35,10 @@ func _let_go() -> void: if w.hud.aside == panel: w.hud.lead(null)
 
 ## Before Player, whose digits draw weapons.
 func _input(e: InputEvent) -> void:
-	if not open_ or not may or picked >= 0 or not (e is InputEventKey and e.pressed and not e.echo) or w.hud.chat.visible or get_viewport().gui_get_focus_owner() is LineEdit: return
+	if not open_ or not may or picked >= 0 or not panel.is_visible_in_tree() or not (e is InputEventKey and e.pressed and not e.echo) or w.hud.chat.visible or get_viewport().gui_get_focus_owner() is LineEdit: return
 	var i: int = e.physical_keycode - KEY_1; if i >= 0 and i < options.size(): get_viewport().set_input_as_handled(); _choose(i)
 func command(a: String) -> bool:
-	if a != "vote" or not open_ or not may: return false
+	if a != "vote" or not open_ or not may or not panel.is_visible_in_tree(): return false
 	w.hud.lead(panel); _look(); return true
 
 ## Once you have chosen only that remains, until pointer or controller come back to it.

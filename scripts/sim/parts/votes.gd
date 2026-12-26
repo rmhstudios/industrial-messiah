@@ -4,6 +4,7 @@ class_name Votes extends Part
 
 var _line := []                    ## [key, Vote, done], the open one first
 var _open := false                 ## the first of them has been asked
+var _still := 0.0                  ## seconds in which the last result is read, before the next is asked
 
 ## False: this very question is open or waiting. `done.call(result, vote)` comes once, unless it is dropped. `silent`: see Vote.
 func ask(key: String, question: String, options: Array, voters: Array, seconds: float, done: Callable, silent := -1) -> bool:
@@ -18,7 +19,7 @@ func drop(key: String) -> void:
 		return
 func now() -> Vote: return _line[0][1] if _open else null
 func _next() -> void:
-	if _open or _line.is_empty(): return
+	if _open or _still > 0.0 or _line.is_empty(): return
 	_open = true; var v: Vote = _line[0][1]; for p: Sim.P in s.players.values(): s.emit.call("vote", [_line[0][0], v.question, v.options, v.left, p.peer in v.voters], p.peer)
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
@@ -28,5 +29,6 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 func left(p: Sim.P) -> void: for q in _line: q[1].leave(p.peer)
 ## What `done` asks for stands behind those who wait already.
 func tick(dt: float) -> void:
+	if _still > 0.0: _still -= dt; _next()
 	if not _open or not now().tick(dt): return
-	var q: Array = _line.pop_front(); var v: Vote = q[1]; _open = false; s.emit.call("vote_end", [q[0], v.result(), v.who()], 0); q[2].call(v.result(), v); _next()
+	var q: Array = _line.pop_front(); var v: Vote = q[1]; _open = false; _still = Data.VOTE_SHOWN; s.emit.call("vote_end", [q[0], v.result(), v.who()], 0); q[2].call(v.result(), v)

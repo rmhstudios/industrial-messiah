@@ -34,6 +34,7 @@ const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues =
 const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost"]
 const FOLD := 20.0                 ## seconds to come down once nobody can fly
 
+const VOTE_SHOWN := 6.0             ## seconds everybody may read who voted for what, before the next question
 ## The chronicle. dusk: the hour it is read. lines: chosen then, most: kept of a day, days: kept in all, again: days before a kind is told
 ## anew. cut: seconds in which a stream taken away is the cause of cold fires, horn: in which the horn is to blame for the serpent. each:
 ## seconds a line is read.

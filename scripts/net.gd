@@ -19,9 +19,26 @@ var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status :
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
 	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); ready_peers.erase(id); _me.erase(id); _door.erase(id); _flow.erase(id); _ear(id, false))
+	multiplayer.peer_connected.connect(_be_patient)
 	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, Data.VERSION, who))
 	multiplayer.connection_failed.connect(func(): stop(); failed.emit("Could not reach that server"))
 	multiplayer.server_disconnected.connect(func(): stop(); failed.emit("The host closed the session"))
+
+## Whoever stands still for a while (a window that is dragged, a slow disk) is not gone. By itself ENet gives up after 5 s on a good
+## line, and does not say so to the one it gives up. PATIENCE, LONGEST: ms without a sign of life. Both sides wait equally long.
+const PATIENCE := 20000; const LONGEST := 30000
+func _be_patient(id: int) -> void: (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id).set_timeout(32, PATIENCE, LONGEST)
+
+## Does work that takes seconds in one go and answers the host meanwhile, from a thread. Else the host measures those seconds as the
+## round trip, and sends whatever is lost afterwards again only after 10 to 20 s: no order and no message arrives until then.
+## What comes in is kept and handed out afterwards. `_wire` keeps `send` and the thread apart.
+var _wire := Mutex.new()
+func _meanwhile(work: Callable) -> void:
+	var p := multiplayer.multiplayer_peer; var busy := [true]; var th := Thread.new(); th.start(_answer_for_us.bind(p, busy)); work.call(); busy[0] = false; th.wait_to_finish()
+func _answer_for_us(p: MultiplayerPeer, busy: Array) -> void:
+	while busy[0]:
+		_wire.lock(); if p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: p.poll()
+		_wire.unlock(); OS.delay_msec(10)
 
 func my_id() -> int: return multiplayer.get_unique_id() if multiplayer.multiplayer_peer else 1
 
@@ -133,7 +150,7 @@ func _welcome(id: int, name: String, id_: Variant = "") -> void:
 func send(act: String, args := []) -> int:
 	sent += 1
 	if sim: sim.request(1, act, args); _soon = true
-	elif multiplayer.multiplayer_peer: _req.rpc_id(1, act, args)
+	elif multiplayer.multiplayer_peer: _wire.lock(); _req.rpc_id(1, act, args); _wire.unlock()
 	return sent
 @rpc("any_peer", "reliable") func _req(act: String, args: Array) -> void:
 	if sim: sim.request(multiplayer.get_remote_sender_id(), act, args); _soon = true
@@ -163,7 +180,7 @@ func _apply_state(id: int, s: Array) -> void:
 var ears := {}; var _flow := {}; var _ears_told := []   ## ears: who listens. _flow: speaker -> [budget, when last, when last passed on]
 func listen(on: bool) -> void:
 	if sim: _ear(1, on)
-	elif _linked(): _listen.rpc_id(1, on)
+	elif _linked(): _wire.lock(); _listen.rpc_id(1, on); _wire.unlock()   # called while the world is built, see _meanwhile
 @rpc("any_peer", "reliable") func _listen(on: bool) -> void:
 	var id := multiplayer.get_remote_sender_id(); if sim and ready_peers.has(id): _ear(id, on)
 func _ear(id: int, on: bool) -> void:
@@ -195,6 +212,7 @@ func _emit(msg: String, data: Variant, peer := 0) -> void:
 	if msg == "lock": _answer.rpc_id(1, proof(data, key) if key != "" else PackedByteArray([0])); return
 	if msg == "party":   # a dedicated server does not know its own address, but we found it
 		party = data; if party.at.is_empty() and not _joined.begins_with("127."): party.at = [_joined]
+	if msg == "welcome": _meanwhile(message.emit.bind(msg, data)); return   # the whole world is built in there
 	message.emit(msg, data)
 @rpc("authority", "unreliable_ordered", "call_remote", 1) func _snap(b: PackedByteArray) -> void: var a := Wire.unpack_ents(b); ents.emit(a[0], a[1], a[2], a[3])
 @rpc("authority", "unreliable_ordered", "call_remote", 4) func _folk(b: PackedByteArray) -> void: people.emit(Wire.unpack_people(b))

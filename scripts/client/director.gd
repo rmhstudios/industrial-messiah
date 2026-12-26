@@ -540,7 +540,7 @@ func _ui() -> void:
 			"lift": for x in w.ents.view.values(): if x.kind == "airlifter": p.vehicle = x.id
 			"voices", "crew": for i in 3: s.join(2 + i, ["Ilyra", "Tahn", "Sabri of the long river"][i])
 			"prompt": p.target = {use = "stores", text = "Open the stores"}
-			"carried": p.target = {text = "{jump} break free", bar = 0.5}
+			"carried": p.target = {text = "{jump} break free from " + "W".repeat(24), bar = 0.5}   # no name is longer
 		w.obj = [s.objective, 0.0]
 		await get_tree().create_timer(0.6).timeout
 		match q:

@@ -22,7 +22,7 @@ func _asleep() -> bool: return w.title or w.player.puppet
 # ---------------------------------------------------------------- what you see and press
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var p := _me(); var q := w.ents.load_()
-	if p.on < 0: return {text = "{jump} break free", bar = maxf(float(_kicks) / C.kicks, _held_t / C.most)} if p.seat == 0 else {}
+	if p.on < 0: return {text = "{jump} break free from " + String(w.stat(-p.on)[1]).replace("{", "").replace("}", ""), bar = maxf(float(_kicks) / C.kicks, _held_t / C.most)} if p.seat == 0 else {}
 	if _shop: return {}
 	if drift: return {text = "{walk} stand up"} if _t < 4.0 and not drift.under else {}
 	if p.tumbling or p.guide.is_valid(): return {}
@@ -83,7 +83,7 @@ func _empty() -> void: _bore = 0; if _me().manner == Figures.CARRY: _me().unbind
 ## same path. So yours runs to its end, and theirs takes over once it has come down as well, or has left the path: then they hit something you do not see.
 func _fly(q: int, dt: float) -> void:
 	var a: Dictionary = _air[q]; var b: Dictionary = w.ents.people.get(q, {}); var p := _me()
-	if b.is_empty() or b.on or b.dead or b.vehicle or b.worm or gone.has(q): _air.erase(q); w.ents.over.erase(q); return
+	if b.is_empty() or b.on or b.vehicle or b.worm or gone.has(q): _air.erase(q); w.ents.over.erase(q); return
 	if a.down == 0.0:
 		a.v.y -= Player.G * dt; var s := p.slid(a.at, Vector3(a.v.x, 0, a.v.z) * dt); a.v *= s[1]; a.at = s[0]; a.at.y += a.v.y * dt; a.path.append(a.at)
 		var f: float = p.surface(a.at)[0]; if a.at.y <= f: a.at.y = f; a.down = dt
@@ -92,9 +92,11 @@ func _fly(q: int, dt: float) -> void:
 		var shown: float = b.beat.lag + 0.1   # what they say is drawn that much later
 		if b.anim & 31 == Figures.TUMBLE: a.flew += dt; a.fell = 0.0
 		elif a.flew > 0.0: a.flew += dt; a.fell += dt
-		if a.fell > shown or a.down > 1.5 or a.flew > shown and _astray(a, b.track.pos): a.pace = 1.0 / clampf(a.at.distance_to(b.track.pos) / 8.0, 0.25, 1.0)
+		if b.dead or a.fell > shown or a.down > 1.5 or a.flew > shown and _astray(a, b.track.pos): _over(a, b)
 	a.ease += a.pace * dt; if a.ease >= 1.0: _air.erase(q); w.ents.over.erase(q); return
-	w.ents.over[q] = [a.at.lerp(b.track.pos, smoothstep(0.0, 1.0, a.ease)), b.yaw, b.yaw, Figures.TUMBLE if a.down == 0.0 else (b.anim & 31 if a.pace > 0.0 else (Figures.FLOAT if _wet(a.at) else 0))]
+	w.ents.over[q] = [a.at.lerp(b.track.pos, smoothstep(0.0, 1.0, a.ease)), b.yaw, b.yaw, Figures.DEAD if b.dead else Figures.TUMBLE if a.down == 0.0 else (b.anim & 31 if a.pace > 0.0 else (Figures.FLOAT if _wet(a.at) else 0))]
+## From here on the picture goes over to where they really are.
+static func _over(a: Dictionary, b: Dictionary) -> void: if a.pace == 0.0: a.pace = 1.0 / clampf(a.at.distance_to(b.track.pos) / 8.0, 0.25, 1.0)
 ## Off the path you see them on. Before their own flight begins they are still where they hung on you.
 static func _astray(a: Dictionary, at: Vector3) -> bool:
 	for q: Vector3 in a.path: if q.distance_to(at) < 0.8: return false
@@ -163,7 +165,7 @@ func _show(q: int) -> void:
 func on(m: String, d: Variant) -> bool:
 	match m:
 		"kicked": if d[0] != w.my_id and w.ents.people.has(d[0]): w.figs.nat.restart(w.ents.people[d[0]].fig); Sfx.play("cloth", w.ents.people[d[0]].get("at", Vector3.ZERO))
-		"loose": rest[d[0]] = _now + C.rest
+		"loose": rest[d[0]] = _now + C.rest; if _air.has(d[0]) and w.ents.people.has(d[0]): _over(_air[d[0]], w.ents.people[d[0]])   # free before your throw arrived: it never was
 		"thrown":
 			_show(d[0]); if d[0] == w.my_id: _thrown(d[1], d[2], d[3])
 			elif d[1] and d[1] != w.my_id: Sfx.play("swing", d[2])

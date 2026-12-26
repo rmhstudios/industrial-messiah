@@ -7,6 +7,7 @@ var up := {}      ## peer on a shoulder for fun -> [since when, kicks]
 var rest := {}    ## peer -> until when nobody lifts them
 var blame := {}   ## peer -> [name of whoever threw or set them down last, when]
 var gone := {}    ## peer who was sold -> when they come down again
+var told := {}    ## [carrier, carried] -> when everybody last read it
 var paid := {}    ## name -> when the Tower last paid for them. By name: coming back makes nobody new
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
@@ -31,8 +32,12 @@ func lift(by: Sim.P, who: Sim.P, help := false) -> bool:
 	if s.held_by(-by.peer) or s.held_by(-who.peer) or by.pos.distance_to(who.pos) > C.reach + 2.0: return false   # their machine judged the reach, this only stops nonsense
 	if not help and (not s.may_prank(by, who) or s.time < rest.get(who.peer, 0.0)): return false
 	if not s.hold(who, -by.peer, Sim.HELPED if help else 0): return false
-	if not help: up[who.peer] = [s.time, 0]
+	if not help: up[who.peer] = [s.time, 0]; _tell(by, who)
 	return true
+## A prank says who did it. This one line stands for the throw and the stream after it as well, and for the same two not again and again.
+func _tell(by: Sim.P, who: Sim.P) -> void:
+	var k := [by.peer, who.peer]; if s.time - told.get(k, -1e9) < C.rest: return
+	told[k] = s.time; s.toast("%s picked up %s" % [by.name, who.name])
 ## Off through the air. Their own machine flies them. `by`: whose doing it is, or null.
 func fling(who: Sim.P, by: Sim.P, start: Vector3, v: Vector3) -> void:
 	up.erase(who.peer); s.let_go(who, start); who.pos = start; if by: blame[who.peer] = [by.name, s.time]
@@ -52,6 +57,7 @@ func state() -> Dictionary:
 func safe(p: Sim.P) -> bool: return gone.has(p.peer)
 func left(p: Sim.P) -> void:
 	for d: Dictionary in [up, rest, blame, gone]: d.erase(p.peer)
+	for k: Array in told.keys(): if p.peer in k: told.erase(k)
 	for q: Sim.P in s.held_by(-p.peer): up.erase(q.peer)
 
 func _load(p: Sim.P) -> Sim.P: var l := s.held_by(-p.peer); return l[0] if l else null

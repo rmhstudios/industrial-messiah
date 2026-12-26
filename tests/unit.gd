@@ -357,8 +357,9 @@ func test_held_by() -> void:
 	var w := s.spawn("worm", Data.erg_center(0)); w.state = "ride"; w.driver = 1; a.worm = w.id; s.let_go(b); ok(s.hold(b, -1, 0), "and from a serpent"); run(s, 0.3); ok(a.worm == w.id and b.p2().distance_to(w.pos) < 3.0, "along with it")
 	got.clear(); s.request(3, "seated", []); ok(got == [[[-2, 0, c.pos, c.seq], 3]], "asked, told: %s" % [got]); s.let_go(c); ok(got.back() == [[0, 0, c.pos, c.seq], 3], "with how many requests that takes in"); s.request(3, "seated", []); ok(got.back() == [[0, 0, c.pos, c.seq], 3], "also that there is nothing")
 ## Lifted, kicking, thrown, set down. Nobody stays on a shoulder that is gone, and nobody is lifted who does not want it.
-func carriers(got: Array) -> Sim:
-	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.emit = func(m, d, to = 0): if m not in ["ents", "fx", "held"]: got.append([m, d, to])
+## news: the lines that say who picked up whom.
+func carriers(got: Array, news := []) -> Sim:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.emit = func(m, d, to = 0): if m not in ["ents", "fx", "held"]: (news if m == "toast" and " picked up " in d[0] else got).append([m, d, to])
 	for i in 3: s.join(i + 1, "ABC"[i]).pos = s.terrain.at(Vector2(70, 70 + 2 * i))
 	got.clear(); return s
 func test_carry() -> void:
@@ -398,6 +399,16 @@ func test_carry() -> void:
 	run(s, 60.0); ok(b.on == -1 and of.call("kicked").is_empty() and of.call("loose").is_empty(), "as far as it takes"); s.request(1, "throw", [a.pos, v]); ok(b.on == -1, "and never thrown"); s.request(1, "set_down", [a.pos]); ok(b.on == 0 and not part.rest.has(2), "but set down, and help needs no rest"); c.pos = a.pos + Vector3(9, 0, 0); ok(not part.lift(a, c, true) and part.lift(a, b, true), "not from afar"); s.let_go(b)
 	ok(part.keep().is_empty() and not s.to_save().parts.has("carry"), "nothing of it is saved")
 ## Twenty pieces of silver for a friend, once in two minutes, and they come back with everything they had.
+## A prank says who did it, by name, to everybody, once. Help and what is refused say nothing.
+func test_carry_news() -> void:
+	var got := []; var news := []; var s := carriers(got, news); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var part = s.parts.carry; var v := Vector3(0, 6, 0)
+	s.request(1, "lift", [2]); ok(news == [["toast", ["A picked up B", "info"], 0]], "both names, to everybody, in the quiet list: %s" % [news])
+	s.request(1, "lift", [2]); s.request(3, "lift", [2]); s.request(2, "lift", [1]); s.request(1, "throw", [a.pos, v]); s.request(2, "lay", []); ok(news.size() == 1 and b.on == 0, "nothing more for the throw, the stream or who came too late")
+	for i in 5: b.pos = a.pos; s.request(1, "lift", [2]); s.request(1, "throw", [a.pos, v])
+	ok(news.size() == 1, "caught and thrown again and again: said once"); b.pos = a.pos; s.request(3, "lift", [2]); ok(news.size() == 2 and news[1][1][0] == "C picked up B", "somebody else is news"); s.request(3, "throw", [a.pos, v])
+	run(s, 6.2); b.pos = a.pos; s.request(1, "lift", [2]); ok(news.size() == 3, "and so is the same one after the rest"); s.request(1, "set_down", [a.pos]); s.request(1, "lift", [2]); ok(b.on == 0 and news.size() == 3, "not while they rest"); run(s, 6.2)
+	s.request(2, "fair", [false]); s.request(1, "lift", [2]); s.request(2, "fair", [true]); s.rules.pranks = false; s.request(1, "lift", [2]); s.rules.pranks = true; b.pos = a.pos + Vector3(9, 0, 0); s.request(1, "lift", [2]); s.request(1, "lift", [9]); ok(b.on == 0 and news.size() == 3, "nor for who opted out, a world without pranks, or who is far away")
+	b.pos = a.pos; ok(part.lift(a, b, true) and news.size() == 3, "help is no prank"); s.let_go(b); s.request(1, "lift", [2]); ok(news.size() == 4, "a prank again"); s.leave(1); ok(part.told.keys() == [[3, 2]], "nothing is kept of who left: %s" % [part.told])
 func test_sold() -> void:
 	var got := []; var s := carriers(got); var told := Probe_.new(); s.add_part("probe", told); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var part = s.parts.carry
 	var of := func(m: String) -> Array: return got.filter(func(g): return g[0] == m).map(func(g): return g[1])

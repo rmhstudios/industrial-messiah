@@ -499,6 +499,99 @@ func test_votes_part() -> void:
 	over.clear(); var again := func(_r: int, _v: Vote) -> void: over.append(t.ask("e", "Once more?", ["X", "Y"], [1], 9.0, done))
 	t.ask("e", "Fifth?", ["X", "Y"], [1], 9.0, again); t.ask("f", "Sixth?", ["X", "Y"], [1], 9.0, done); s.request(1, "vote", ["e", 0]); s.tick(); ok(over == [true] and t.now().question == "Sixth?", "who asks again at the end stands in line behind the others")
 	ok(not s.to_save().parts.has("votes") and not s.slow_state().parts.has("votes"), "nothing of it is kept")
+## Days are counted from the first, and a world from before they were gets its count from its age.
+func test_days() -> void:
+	var s := Sim.new(3); s.raid_t = 1e9; ok(s.days == 0 and s.day() == 1, "a new world is in its first day"); s.clock = 0.9999; run(s, 1.0); ok(s.day() == 2 and s.clock < 0.01, "midnight brings the second"); run(s, 1.0); ok(s.day() == 2, "once")
+	s.days = 41; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(Sim.from_save(d).day() == 42, "kept"); d.erase("days"); d.time = 8208.0; d.clock = 0.0; var o := Sim.from_save(d); ok(o.days == 6 and o.day() == 7, "an old world: %d" % o.days)
+	d.time = 0.0; d.clock = 0.9; ok(Sim.from_save(d).days == 0, "never before the first")
+	s = sim(); s.raid_t = 1e9; var t := Probe_.new(); s.add_part("probe", t); s.join(1, "A"); s.join(2, "B"); var told := func(what: String) -> Array: return t.told.filter(func(h): return h[0] == what).map(func(h): return h.slice(1))
+	var at := Data.erg_center(0); for by in [1, 0]: var h := s.spawn("harvester", at); h.maxhp = 1.0; h.hp = 1.0; h.driver = by; s._bite(s.spawn("worm", at)); ok(not s.ents.has(h.id), "eaten")
+	ok(told.call("eaten") == [["A", [""]], ["", [""]]] and told.call("giant_lost").is_empty(), "with who drove it: %s" % [told.call("eaten")])
+	var b := s.fac.add("thumper", Vector2i(12, 12), 0); s.request(2, "thump", [b.id]); s.request(2, "thump", [99999]); ok(told.call("horn") == [["B", []]], "who sounded the horn: %s" % [told.call("horn")])
+func test_verses() -> void:
+	ok(Verses.ordinal(1) == "first" and Verses.ordinal(9) == "ninth" and Verses.ordinal(12) == "twelfth" and Verses.ordinal(20) == "twentieth" and Verses.ordinal(21) == "twenty-first" and Verses.ordinal(40) == "fortieth" and Verses.ordinal(99) == "ninety-ninth", "ordinals"); ok([100, 101, 102, 103, 111, 112, 113, 122].map(Verses.ordinal) == ["100th", "101st", "102nd", "103rd", "111th", "112th", "113th", "122nd"], "and large ones: %s" % [[100, 101, 102, 103, 111, 112, 113, 122].map(Verses.ordinal)])
+	ok(Verses.count(1) == "one" and Verses.count(12) == "twelve" and Verses.count(13) == "13", "counts"); ok(Verses.clean("") == "a certain labourer" and Verses.clean(" \n\t") == "a certain labourer" and Verses.clean("Da\nna\u0007") == "Dana" and Verses.clean("A".repeat(24)) == "A".repeat(24) and Verses.clean("A".repeat(40)) == "A".repeat(24) + "…", "names")
+	ok(Verses.fill("{who} and {what}, {none}{", {who = "{what}", what = "{who}"}) == "{what} and {who}, {", "nothing in a name is filled in again"); ok(Verses.ROWS.size() >= 30, "%d rows" % Verses.ROWS.size())
+	var about := {built = ["smelter"], removed = ["belt1"], lost = ["turret"], rank = [3], research = ["harvester"], raid = [2], raid_won = [2], raid_lost = [2], sold = [1234.5], giant_lost = ["leviathan"], ate = ["dominion", "dust"], plague = ["frogs"]}
+	var thing := {built = "the smelter", removed = "the stream", rank = "Tiller", research = Data.TECHS.harvester.name, raid = "the men of the House of Pison", raid_won = "the men of the House of Pison", raid_lost = "the men of the House of Pison", sold = "1,235", giant_lost = "the leviathan", ate = "Dust", plague = "frogs"}
+	thing.built = "the " + Data.BUILDINGS.smelter.name.to_lower(); for k in thing: ok(Verses.what(k, about[k]) == thing[k], "%s: %s" % [k, Verses.what(k, about[k])])
+	for k in Verses.ROWS: ok(Verses.what(k, []) != "" and Verses.what(k, [77]) != "" and Verses.what(k, [{}]) != "", "%s about nonsense" % k)
+	for k: String in Verses.ROWS:
+		var l: Array = Verses.ROWS[k][1]; ok(l.size() >= 3, k + " has three wordings")
+		for t: String in l:
+			for name: String in ["", "A".repeat(40), "{who}", "[b]x{n}", "Dana"]:
+				var other: bool = t.contains("{other}"); var line := Verses.fill(t, Verses.words(k, name, about.get(k, [name]), 3, 9)); var as_ := Verses.clean(name); var uses := t.count("{who}") + t.count("{other}")
+				if line == "" or line[0] != line[0].to_upper() or line[0] == line[0].to_lower() or line.count("{") > as_.count("{") * uses or line.count(as_) != uses or other and k in about: ok(false, "%s with %s: %s" % [k, name, line])
+			var plain := t; for q in ["who", "what", "other", "n", "day"]: plain = plain.replace("{%s}" % q, "")
+			ok(not plain.contains("{") and not plain.contains("}") and not plain.contains("*"), "nothing unknown to fill in: " + t); ok(RegEx.create_from_string("(?i)\\b(spice|sand|worms?|thumper|thopter|shield|solaris|desert|dunes?)\\b").search(plain) == null, "no old word: " + t)
+	var r := RandomNumberGenerator.new(); for i in 40: r.seed = i; ok(not Verses.say("built", "A", ["belt1"], 1, 1, r).contains("one works"), "one is not counted"); if fails: break
+	ok(Verses.say("nothing", "", [], 0, 1, r) == Verses.NOTHING, "nothing"); for k in Verses.GREAT: ok(Verses.ROWS.has(k) and Verses.ROWS[k][1].all(func(t): return not t.contains("{n}")), k + " reads the same at once and at dusk")
+	# whatever the rules tell is in the book, or kept out of it on purpose
+	var seen := {}; var re := RegEx.create_from_string("happen\\(\"(\\w+)\"(?: if [^,)]+ else \"(\\w+)\")?"); var dirs := ["res://scripts/sim"]
+	while dirs:
+		var dir: String = dirs.pop_back(); for q in DirAccess.get_directories_at(dir): dirs.append(dir + "/" + q)
+		for f in DirAccess.get_files_at(dir): if f.ends_with(".gd"): for m in re.search_all(FileAccess.get_file_as_string(dir + "/" + f)): for g in [1, 2]: if m.get_string(g) != "": seen[m.get_string(g)] = f
+	ok(seen.size() >= 20 and seen.has("raid_lost") and seen.has("ate"), "%d happenings found" % seen.size()); for k in seen: ok(Verses.ROWS.has(k) or k in Verses.QUIET, "%s (%s) needs a row in Verses.ROWS or a place in QUIET" % [k, seen[k]])
+## The row a line was made from.
+func kind_of(line: String) -> String:
+	for k in Verses.ROWS: for t: String in Verses.ROWS[k][1]:
+		var at := 0; for bit in t.split("{"): at = line.find(bit.get_slice("}", 1) if bit.contains("}") else bit, at) if at >= 0 else -1
+		if at >= 0: return k
+	return ""
+## Until just after the next dusk.
+func dusk(s: Sim) -> void:
+	if s.clock >= 0.75: s.days += 1
+	s.clock = 0.7499; run(s, 0.4)
+func test_chronicle() -> void:
+	var make := func() -> Sim: var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.join(1, "Dana"); s.join(2, "Bo"); return s
+	var busy := func(s: Sim) -> void:
+		for i in 40: s.happen("built", "Bo", ["belt1"])
+		for i in 3: s.happen("parry", "Dana")
+		s.happen("rose", "Dana"); s.happen("who_knows", "Dana"); s.happen("fell", "Bo"); s.time += 1.0; s.happen("rank", "", [3]); s.happen("raid", "", [2]); s.happen("raid_won"); s.happen("worm_slain", "Dana")
+	var kinds := func(l: Array) -> Array: return l.map(kind_of)
+	var a: Sim = make.call(); var b: Sim = make.call(); var said := []; a.emit = func(m, d, to = 0): if m in ["chronicle", "page"]: said.append([m, d, to])
+	var die := a.rng.state; busy.call(a); busy.call(b); ok(a.rng.state == die, "it never touches the dice of the world"); var pages: Array = said.map(func(q): return q[1]); ok(said.all(func(q): return q[0] == "page" and q[2] == 0) and pages.map(func(q): return q[0]) == ["rank", "raid_won", "worm_slain"] and pages.all(func(q): return q[2] == 1), "a page for every great moment: %s" % [pages]); said.clear()
+	dusk(a); dusk(b); var c: Chronicles = a.parts.chronicles; ok(c.days == b.parts.chronicles.days and c.days.size() == 1 and c.days[0][0] == 1, "the same world tells the same"); var l: Array = c.days[0][1]
+	ok(kinds.call(l) == ["fell", "rank", "raid_won", "worm_slain"], "the four that weigh most, in order: %s" % [l]); ok(said == [["chronicle", [1, l, 0], 0]], "read to everybody"); ok(pages.all(func(q): return q[1] in l), "what a page says is what is read")
+	for day in [2, 3]: busy.call(a); dusk(a); ok(c.days[-1][0] == day and kinds.call(c.days[-1][1]).all(func(k): return k in ["built", "parry", "joined", "raid", ""]), "day %d repeats none of it: %s" % [day, c.days[-1][1]])
+	ok(kinds.call(c.days[1][1]).has("built") and c.days[2][1] == [Verses.NOTHING], "nor what the second day told"); busy.call(a); dusk(a); ok(kinds.call(c.days[3][1]).has("worm_slain"), "on the third day after, it may"); said.clear()
+	dusk(a); ok(c.days[-1] == [5, [Verses.NOTHING]], "a day in which nothing happened"); run(a, 5.0); ok(said.size() == 1, "dusk comes once a day")
+	# by day, by night, and what is said at once
+	said.clear(); c.tell("goat", "Bo", []); ok(c.days[-1][0] == 6 and said.size() == 1 and said[0][1][2] == 0 and said[0][1][1].size() == 1, "told at once, after dusk already for the next day: %s" % [said]); a.happen("smote", "Bo", ["Dana"]); dusk(a); ok(c.days[-1][0] == 6 and c.days[-1][1].size() == 2 and said[-1][1][2] == 1, "dusk adds to it, and only that is new: %s" % [said[-1]])
+	for i in 9: c.tell("vindicated", "Bo", []); ok(c.days[-1][1].size() <= 6 and said[-1][1][2] == c.days[-1][1].size() - 1, "never more than six lines"); if fails: break
+	for i in 5: a.happen("goat", "Bo")
+	dusk(a); ok(c.days[-1][1].size() == 6, "a full day stays as it is"); dusk(a); ok(c.days[-1][1] == [Verses.NOTHING], "and what is only said is not told at dusk")
+	for i in 70: dusk(a)
+	ok(c.days.size() == 60 and c.days[-1][0] == a.day() and c.days[0][0] == a.day() - 59, "sixty days are kept"); said.clear(); a.clock = 0.2; a.days += 1; a.tick(); a.clock = 0.9; a.tick(); a.clock = 0.1; a.days += 1; a.tick(); ok(said.size() == 1 and said[0][1][0] == a.day() - 1, "whoever sleeps over dusk still hears it, once: %s" % [said])
+	said.clear(); a.clock = 0.4; a.tick(); ok(said.is_empty(), "morning"); a.clock = 0.8; a.tick(); a.clock = 0.7499; a.tick(); ok(said.size() == 1, "a clock set back"); a.happen("smote", "Bo", ["Dana"]); run(a, 0.4); ok(said.size() == 2 and said[1][1][2] == 1 and c.days.count(c.days[-1]) == 1, "passes dusk again, and the day goes on: %s" % [said])
+	# kept
+	var o: Sim = make.call(); busy.call(o); var p := Sim.from_save(bytes_to_var(var_to_bytes(o.to_save()))); dusk(o); dusk(p); ok(p.parts.chronicles.days == o.parts.chronicles.days and kinds.call(p.parts.chronicles.days[0][1]).size() == 4, "saved in the middle of a day"); ok(p.parts.chronicles.told == o.parts.chronicles.told and p.parts.chronicles.met == ["Dana", "Bo"], "and what was told, and who came")
+	p = Sim.from_save(bytes_to_var(var_to_bytes(p.to_save()))); ok(p.welcome().parts.is_empty(), "nobody to greet"); p.join(1, "Dana"); var hi: Dictionary = p.welcome(1).parts.chronicles; ok(hi.days == p.parts.chronicles.days, "who joins gets the book"); hi.days.clear(); ok(p.parts.chronicles.days.size() == 1, "a copy of it"); ok(not p.slow_state().parts.has("chronicles"), "and nobody all the time"); dusk(p); dusk(p); dusk(p); dusk(p); ok(p.parts.chronicles.days.slice(1).all(func(q): return q[1] == [Verses.NOTHING]), "a name it knows is no newcomer")
+	var n: Sim = make.call(); var k: Chronicles = n.parts.chronicles; k.take({days = "x", told = 3}); ok(k.days == [] and k.told == {} and k.met == [] and k.now == 1, "nonsense is left out"); k.take({days = [5, [1, 2], [2, ["a"]]], told = {fell = 1, x = 2, rank = "y"}, met = [1, "A"], log = [4, {key = "zz"}, {key = "built", who = "A", data = [{}], n = 2, sum = 0.0, t = 1.0}], now = "z"}); ok(k.days == [[2, ["a"]]] and k.told == {fell = 1} and k.met == ["A"] and k._log.size() == 1, "and what is sound is taken"); dusk(n); ok(k.days.size() == 2, "nothing breaks")
+	var old := Sim.new(3).to_save(); ok(old.parts.is_empty(), "nothing to keep, nothing kept"); old.erase("days"); old.time = 14400.0; var w := Sim.from_save(old); w.raid_t = 1e9; run(w, 1.0); ok(w.day() == 11 and w.parts.chronicles.days.is_empty(), "an old world is not told ten days at once")
+	# alone
+	var solo := sim(); solo.raid_t = 1e9; solo.join(1, "Ruth"); solo.happen("fell", "Ruth"); solo.happen("worm_ridden", "Ruth"); solo.happen("research", "Ruth", ["harvester"]); solo.happen("sold", "Ruth", [100.0]); solo.happen("sold", "Ruth", [150.0]); ok(solo.parts.chronicles._log[["sold", "Ruth"]].sum == 250.0, "sums"); dusk(solo); ok("Ruth" in " ".join(solo.parts.chronicles.days[0][1]), "one alone is told by name: %s" % [solo.parts.chronicles.days[0][1]])
+	var bare := sim(); bare.raid_t = 1e9; for i in 12: bare.join(i + 1, "P%d" % i); for go in 80: bare.happen("removed", "P%d" % i, ["crate"])
+	dusk(bare); ok(bare.parts.chronicles.days[0][1].size() == 2, "one line of a kind, however many did it")
+## A cause that is known makes one line of two.
+func test_causes() -> void:
+	var make := func() -> Array:   # six machines at work
+		var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.join(1, "Ada"); s.join(2, "Bo"); s.fac.sat = 1.0; var l := []; for i in 6: var b := s.fac.add("thumper", Vector2i(12 + i * 3, 12), 0); b.timer = 500.0; l.append(b)
+		s.parts.chronicles._log.clear(); return [s, l]
+	var gone := func(s: Sim, who: int, type: String) -> void: s.request(who, "remove", [s.fac.add(type, Vector2i(12, 20), 0).id])
+	var keys := func(s: Sim) -> Array: return s.parts.chronicles._log.values().map(func(e): return [e.key, e.who])
+	var q: Array = make.call(); var s: Sim = q[0]; ok(s.active_ids().size() == 6, "six at work: %d" % s.active_ids().size()); gone.call(s, 1, "belt1"); ok(keys.call(s) == [["removed", "Ada"]], "a stream is taken away"); run(s, 10.0); ok(keys.call(s) == [["removed", "Ada"]], "and nothing stands still")
+	for i in 4: q[1][i].timer = 0.0
+	run(s, 1.1); ok(keys.call(s) == [["starved", "Ada"]], "four of six stand still: %s" % [keys.call(s)]); for b in q[1]: b.timer = 0.0
+	run(s, 3.0); ok(s.parts.chronicles._log.values()[0].n == 1, "said once"); dusk(s); ok(s.parts.chronicles.told.keys() == ["starved"], "dusk tells of it"); ok("Ada" in s.parts.chronicles.days[0][1][0], "by name: %s" % [s.parts.chronicles.days[0][1]])
+	q = make.call(); s = q[0]; gone.call(s, 1, "belt1"); s.time += 60.5; for i in 4: q[1][i].timer = 0.0
+	run(s, 2.0); ok(keys.call(s) == [["removed", "Ada"]], "a minute later it is no cause: %s" % [keys.call(s)])
+	q = make.call(); s = q[0]; gone.call(s, 1, "crate"); for i in 4: q[1][i].timer = 0.0
+	run(s, 2.0); ok(keys.call(s) == [["removed", "Ada"]], "a crate feeds nothing"); gone.call(s, 1, "sorter"); q[1][4].timer = 0.0; q[1][5].timer = 0.0; run(s, 2.0); ok(not ["starved", "Ada"] in keys.call(s), "two machines are no factory")
+	q = make.call(); s = q[0]; gone.call(s, 1, "belt1"); run(s, 5.0); gone.call(s, 2, "splitter"); for i in 3: q[1][i].timer = 0.0
+	run(s, 1.1); ok(keys.call(s) == [["removed", "Ada"], ["starved", "Bo"]], "the last hand did it: %s" % [keys.call(s)])
+	s = make.call()[0]; s.happen("horn", "Bo"); s.time += 100.0; s.happen("eaten", "Ada", [""]); ok(keys.call(s) == [["horn_eaten", "Bo"]], "the horn called it: %s" % [keys.call(s)]); s.happen("eaten", "", [""]); ok(keys.call(s) == [["horn_eaten", "Bo"]] and s.parts.chronicles._log.values()[0].n == 2, "and both it ate")
+	s = make.call()[0]; s.happen("horn", "Bo"); s.time += 181.0; s.happen("eaten", "Ada", [""]); ok(keys.call(s) == [["horn", "Bo"], ["eaten", "Ada"]], "three minutes later they are two things: %s" % [keys.call(s)])
 func test_rules() -> void:
 	var s := Sim.new(5); var said := []; s.emit = func(m, d, to = 0): if m == "toast": said.append([d[0], to])
 	var a := s.join(2, "A"); var b := s.join(3, "B"); ok(s.rules == {pranks = true, plagues = true, fruit_free = true}, "all on"); ok(s.may_prank(a, b) and s.may_prank(b, a), "two who take part"); ok(not s.may_prank(a, a), "not oneself")

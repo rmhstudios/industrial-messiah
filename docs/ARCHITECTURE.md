@@ -91,6 +91,8 @@ Behind the title screen (`World.title`) features are there and may show things, 
 | `worm_ridden` | | Somebody climbed on |
 | `giant_lost` | sub | Behemoth or Leviathan |
 | `parry` | | |
+| `eaten` | `""` | A serpent cast down a harvester that is no giant. `who`: its driver or `""` |
+| `horn` | | Somebody sounded a ram's horn |
 | `ripe` | gift | A forbidden fruit hangs. Only the gift is told |
 | `ate` | gift, curse | Somebody ate it |
 

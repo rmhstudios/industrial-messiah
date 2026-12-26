@@ -67,7 +67,7 @@ func guard(down: bool) -> bool:
 	return true
 func _building() -> bool: return w.player.build != "" or w.player.removing
 ## On your own feet and free to use your hands. Whoever is held by somebody or sits somewhere is not.
-func _afoot() -> bool: var p := w.player; return p.vehicle == 0 and p.worm == 0 and not p.dead
+func _afoot() -> bool: var p := w.player; return p.vehicle == 0 and p.worm == 0 and p.on == 0 and not p.dead
 
 func step(dt: float) -> void:
 	var p := w.player

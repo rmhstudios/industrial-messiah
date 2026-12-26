@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/shield.gdshader" id="1_w7ka2"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_w7ka2")
+shader_parameter/col = Color(0.25, 0.55, 1, 1)
+shader_parameter/power = 1.0

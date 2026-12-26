@@ -66,7 +66,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `on(m, d)` | For a message `World._on` does not know. The first that answers true keeps it |
 | `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key |
 | `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other |
-| `command(a)`, `released(a)` | For a key or button neither `Player` nor `HUD` know, see `Feature.ACTIONS`. `released` follows for those that are held, `dye` and `speak`, also when a window opens |
+| `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens |
 | `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
 | `pad_mode()`, `hint()` | While busy: the row of `Pad.MAP` the controller goes by, and the line at the bottom of the screen. `""` for the usual ones |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
@@ -92,7 +92,9 @@ Behind the title screen (`World.title`) features are there and may show things, 
 | `giant_lost` | sub | Behemoth or Leviathan |
 | `parry` | | |
 
-**World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* on joining and on every change, everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask. `Data.RULES` names the rules that have a switch, in *World rules* in the pause menu and for a new expedition.
+**World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* on joining and on every change, everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask.
+
+**A rule shows once a feature uses it.** `Data.RULES` is a row for each rule with a switch, name in `Sim.rules` to the word on the switch, and starts empty. The first feature that asks `may_prank` adds `pranks = "Pranks"`, one that reads `rules.plagues` adds `plagues = "Plagues"`, in the same commit. With the row come its switch under *New expedition* and in *World rules* in the pause menu of whoever is chief, and with `pranks` also the option *Pranks* in the settings. Without any row there is no *World rules*. What is told when it is switched is in `Data.RULE_SAID`. `test_features` fails when a script in `scripts/sim/parts/` uses a rule that has no row.
 
 ## What a client is told about machines
 
@@ -109,7 +111,7 @@ Behind the title screen (`World.title`) features are there and may show things, 
 | Crash, kill, power cut while writing | The last save is still whole |
 | File damaged (CRC-32 over everything) or gone | The newest copy that can be read is opened, and the player is told. The damaged file is set aside, not deleted |
 | Player regrets something | *Load*, *Earlier*: any copy. The save it replaces is kept too |
-| New version of the game | The last save of the old version is kept for good |
+| New version of the game | The last save of the old version is kept for good. Also when only `Sim.FORMAT` has gone up and both builds have the same number |
 | Save from a newer version | Refused and left untouched |
 | New expedition with a name in use | Becomes "NAME 2" |
 | Two games, one save | The second is refused |
@@ -127,6 +129,20 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 
 **A recipe or item**: a row in `Data.RECIPES` or `Data.ITEMS`. The interface, network and saves follow.
 
-**A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". A key: `Feature.ACTIONS`, `Pad.MAP`, `Pad.KEYS`, and `_unhandled_input` in `player.gd`, or `hud.gd` if it opens a window. A rule for the host: `Data.RULES`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
+**A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either. On the client, whoever climbs on or off by themselves goes through `Player.climb(request, args, entity, seat, at)`: it shows the result at once and then asks the host how things stand, so a part that refuses need not say so. Never call `be_held` for that, a refusal would leave them sitting there for good. Who drives carries nobody, getting in sets them down. Riders and those who sit may. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
+
+**A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". A key: see below. A rule for the host: a row in `Data.RULES`, see "World rules". Its keys go into the README with it. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
+
+**A key for a feature**: one row in `Pad.EXTRA`, in the same commit as the feature, and its name in the feature's `command`. Nothing else: `Player`, `HUD`, the controller and hints with `{dye}` read the row.
+
+```gdscript
+static var EXTRA := {
+	dye = [KEY_U, "x", false],      # U, or View + X
+	tablets = [KEY_O, "l3", true],  # opens a window, so it also counts while another is open
+	jawbone = [KEY_4, "swap", false],  # no button of its own: Y does it too, hints say Y
+}
+```
+
+`Player.held("dye")` is true while it is held, and `released` says when that ends. `test_features` fails for a key or button that is taken, and for a row that no script in `scripts/client/features/` answers. A key without a feature does nothing, and its button under View still opens the map. Tests put rows of their own into `Pad.EXTRA`.
 
 **An achievement**: a row in `Data.ACHIEVEMENTS` and a call to `Sim.ach(id, peer)` or, for local ones, `Settings.unlock(id)`.

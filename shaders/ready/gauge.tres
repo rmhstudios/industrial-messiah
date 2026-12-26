@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/gauge.gdshader" id="1_677mg"]
+
+[resource]
+shader = ExtResource("1_677mg")
+shader_parameter/kind = 0
+shader_parameter/size = Vector2(60, 60)
+shader_parameter/value = 1.0
+shader_parameter/color = Color(1, 1, 1, 1)
+shader_parameter/parts = 10.0
+shader_parameter/from = 0.0

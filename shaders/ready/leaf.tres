@@ -1,0 +1,24 @@
+[gd_resource type="ShaderMaterial" format=4]
+
+[ext_resource type="Shader" path="res://shaders/leaf.gdshader" id="1_ajcps"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ajcps")
+shader_parameter/tint = Color(0.1, 0.2, 0.08, 1)
+shader_parameter/tint2 = Color(0.2, 0.3, 0.1, 1)
+shader_parameter/through = 0.6
+shader_parameter/sway = 1.0
+shader_parameter/rough = 0.7
+shader_parameter/glow_power = 0.0
+shader_parameter/glow = Color(0, 0, 0, 0)
+shader_parameter/metallic = 0.0
+shader_parameter/form = 0
+shader_parameter/heart = 3.0
+shader_parameter/push = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/push_n = 0
+shader_parameter/bow = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/bow_d = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/bow_n = 0
+shader_parameter/shook = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/shook_n = 0

@@ -180,7 +180,7 @@ class Ring extends Control:
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), ix, v, co); var fo := UI.font("num", 600); var fs := int(size.x * 0.27); var sz := fo.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs); draw_string(fo, c + Vector2(-sz.x * 0.5, fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.BONE)
 ## An instrument of the main view, see shaders/gauge.gdshader. It is only touched when its value moves.
 class Gauge extends Control:
-	enum {TUBE, BLOCKS, HEAP, PAPER, BAR}
+	enum {TUBE, BLOCKS, HEAP, PAPER, BAR, FLAME}
 	var value := 1.0; var shown := 1.0; var color := UI.BONE: set = _tint; var text := "": set = _say; var face := ColorRect.new(); var m := ShaderMaterial.new(); var l: Label
 	func _init(kind: int, s: Vector2, c: Color, fs := 0, ink := UI.BONE, o := {}) -> void:
 		custom_minimum_size = s; mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_vertical = Control.SIZE_SHRINK_CENTER; m.shader = load("res://shaders/gauge.gdshader"); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("kind", kind); m.set_shader_parameter("size", s); m.set_shader_parameter("value", 1.0); face.material = m; face.mouse_filter = Control.MOUSE_FILTER_IGNORE; face.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(face); color = c; for k in o: m.set_shader_parameter(k, o[k])
@@ -236,7 +236,7 @@ class Keys extends Control:
 			for part in (l.split(GAP) if room > 0.0 else PackedStringArray([l])):
 				var bit := []; var y := 0.0
 				for m in _re.search_all(part):
-					var a := m.get_string(1); var parts: Array = [m.get_string()] if a == "" else (Pad.find(a) if Pad.on else [Pad.KEYS.get(a, a)])
+					var a := m.get_string(1); var parts: Array = [m.get_string()] if a == "" else (Pad.find(a) if Pad.on else [Pad.key_of(a)])
 					for q: String in parts: var g := 0 if a == "" else (1 if Pad.on else 2); var ww := UI.glyph_w(q, _gh()) + 3.0 if g == 1 else (_cap_w(q) + 3.0 if g else fo.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x); bit.append([g, q, y]); y += ww
 				if row and x + 22.0 + y > room: _rows.append([row, x]); W = maxf(W, x); row = []; x = 0.0
 				if row: x += 22.0

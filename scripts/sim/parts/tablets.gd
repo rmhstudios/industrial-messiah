@@ -141,7 +141,7 @@ func _owed(j: Dictionary) -> Dictionary:
 	return sum
 
 # ---------------------------------------------------------------- the stone
-func _afoot(p: Sim.P) -> bool: return p != null and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0
+func _afoot(p: Sim.P) -> bool: return p != null and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0
 func _holder(id: int) -> int: var peer: Variant = up.find_key(id); return peer if peer != null else 0
 ## Puts it into somebody's hands, or with 0 nothing.
 func _hand(peer: int, id: int) -> void:

@@ -1,7 +1,7 @@
 extends Node
 ## Voices of the crew. Opens the microphone while it is needed, sends what is said, and plays the others: from where they
-## stand while they are near, by radio beyond. Sound is worked on in Rust (native/src/voice.rs) and never kept. With Zhurakh
-## on, the words are gone before anything leaves this machine. See "Voices" in docs/NETWORKING.md.
+## stand while they are near, on the wind beyond. Sound is worked on in Rust (native/src/voice.rs) and never kept. With the tongue
+## of angels on, the words are gone before anything leaves this machine. See "Voices" in docs/NETWORKING.md.
 
 const RATE := 32000.0; const SLOTS := 7; const IDLE := 20.0   ## the microphone closes this long after the last word
 var w: World; var ears := []; var muted := {}; var mirror: Control; var trouble := ""   ## ears: who listens. mirror: a switch in the settings, while it is on and in view you hear yourself
@@ -17,7 +17,7 @@ func _opts() -> void:
 	var i := AudioServer.get_bus_index("Voice"); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(Settings.v.voice_vol, 0.0001)))
 	if _dev != Settings.v.mic: _dev = Settings.v.mic; shut(); trouble = ""; _fail = 0.0
 	if _mode != Settings.v.voice: _mode = Settings.v.voice; if w: Net.listen(_mode > 0)
-func enter(world: World) -> void: w = world; ears = []; muted = {}; _mode = Settings.v.voice; Net.listen(_mode > 0)
+func enter(world: World) -> void: w = world; _glow = {}; ears = []; muted = {}; _mode = Settings.v.voice; Net.listen(_mode > 0)
 func leave(world: World) -> void:
 	if w != world: return
 	w = null; ears = []; shut(); for s in slots: s.stop()
@@ -41,6 +41,7 @@ func _process(dt: float) -> void:
 	live = false; if _open: _listen_in(key, me, dt)
 	level = lerpf(level, 0.0, 1.0 - exp(-dt * 6.0)); _said = maxf(0.0, _said - dt)
 	for s in slots: s.run(_dt)
+	if w and w.figs: _shine(dt)
 	if trouble != _told: _told = trouble; if trouble != "" and w and w.hud: w.hud.toast(trouble, "bad")
 func _begin() -> void:
 	if fake.is_valid(): _open = true; mouth = NativeMouth.at(48000.0, _seed); return
@@ -67,8 +68,12 @@ func _listen_in(key: bool, me: bool, dt: float) -> void:
 		else: Net.talk(b)
 	live = key and mouth.live(); if live: _said = 0.35
 	level = maxf(level, mouth.level())
+## Opens the microphone of a Mac for a moment and says how that went. For tools/ci/mac_start.sh.
+func trial() -> void:
+	var m := NativeMic.open("Default"); var n := 0; for i in 30: await get_tree().create_timer(0.1).timeout; if m: n += m.take().size()
+	print("MIC ", "state %d, %d samples" % [m.state(), n] if m else "left to the engine"); m = null; await get_tree().create_timer(0.5).timeout; print("MIC closed")
 func swap_tongue() -> void:
-	Settings.put("tongue", not Settings.v.tongue); if w: w.hud.toast("You speak Zhurakh" if Settings.v.tongue else "You speak plainly")
+	Settings.put("tongue", not Settings.v.tongue); if w: w.hud.toast("You speak with the tongue of angels" if Settings.v.tongue else "You speak plainly")
 
 # ---------------------------------------------------------------- hearing
 func hear(id: int, b: PackedByteArray) -> void:
@@ -81,35 +86,42 @@ func hear(id: int, b: PackedByteArray) -> void:
 func mute(id: int, on: bool) -> void:
 	muted.erase(id); if not on: return
 	muted[id] = true; for s in slots: if s.who == id: s.stop()
-## Who is speaking: [id, loudness, in Zhurakh]. You come first.
+## Who is speaking: [id, loudness, with the tongue of angels]. You come first.
 var staged := []   ## for pictures of the interface
 func speaking() -> Array:
 	if staged: return staged
 	var out := []; if _said > 0.0 and w and not mirrored(): out.append([w.my_id, level, Settings.v.tongue])
 	for i in SLOTS: if slots[i].who != -1 and slots[i].ear.speaking(): out.append([slots[i].who, slots[i].ear.level(), slots[i].ear.foreign()])
 	return out
+## The halo and the eyes of whoever speaks brighten with the voice.
+var _glow := {}
+func _shine(dt: float) -> void:
+	for s in speaking(): _glow[s[0]] = maxf(_glow.get(s[0], 0.0), clampf(s[1] * 5.0, 0.15, 1.0))
+	for id: int in _glow.keys():
+		w.figs.shine(id, _glow[id]); _glow[id] -= dt * 1.6
+		if _glow[id] <= 0.0: w.figs.shine(id, 0.0); _glow.erase(id)
 ## The body of a speaker and how loud each way.
 func _place(id: int) -> Array:
-	var p: Dictionary = w.ents.people.get(id, {}) if w else {}; if p.is_empty(): return [Vector3.ZERO, Vector2(0.0, Talk.RADIO)]
+	var p: Dictionary = w.ents.people.get(id, {}) if w else {}; if p.is_empty(): return [Vector3.ZERO, Vector2(0.0, Talk.AFAR)]
 	var mine: int = w.player.vehicle; var g := Talk.gains(p.pos.distance_to(w.player.pos), mine != 0 and mine == p.get("vehicle", 0), mine != 0 or p.get("vehicle", 0) != 0); return [p.pos + Vector3.UP * 1.6, g]
 
 ## One voice: the ear that decodes it and two ways out, made before play starts.
 class Slot:
-	var v; var who := -1; var ear: NativeEar; var body := AudioStreamPlayer3D.new(); var radio := AudioStreamPlayer.new(); var g := Vector2.ZERO; var quiet := 0.0; var _seed: int; var _cap := 0; var _dry := -1
+	var v; var who := -1; var ear: NativeEar; var body := AudioStreamPlayer3D.new(); var wind := AudioStreamPlayer.new(); var g := Vector2.ZERO; var quiet := 0.0; var _seed: int; var _cap := 0; var _dry := -1
 	func _init(voice, i: int) -> void:
 		v = voice; _seed = i + 1; ear = NativeEar.at(_seed); body.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED; body.max_db = 6.0; body.panning_strength = 0.7
-		for p in [body, radio]: var s := AudioStreamGenerator.new(); s.mix_rate = RATE; s.buffer_length = 0.2; p.stream = s; p.bus = "Voice"; v.add_child(p)
+		for p in [body, wind]: var s := AudioStreamGenerator.new(); s.mix_rate = RATE; s.buffer_length = 0.2; p.stream = s; p.bus = "Voice"; v.add_child(p)
 	func take(id: int, b: PackedByteArray) -> void:
-		if who == -1: who = id; quiet = 0.0; _dry = -1; g = v._place(id)[1] if id else Vector2(0, 1); ear = NativeEar.at(_seed + id); _loud(); _where(); body.play(); radio.play()
+		if who == -1: who = id; quiet = 0.0; _dry = -1; g = v._place(id)[1] if id else Vector2(0, 1); ear = NativeEar.at(_seed + id); _loud(); _where(); body.play(); wind.play()
 		ear.push(b)
-	func stop() -> void: who = -1; body.stop(); radio.stop()
-	func _loud() -> void: body.volume_db = linear_to_db(maxf(g.x, 0.0001)); radio.volume_db = linear_to_db(maxf(g.y, 0.0001))
+	func stop() -> void: who = -1; body.stop(); wind.stop()
+	func _loud() -> void: body.volume_db = linear_to_db(maxf(g.x, 0.0001)); wind.volume_db = linear_to_db(maxf(g.y, 0.0001))
 	func _where() -> void: if who > 0: body.position = v._place(who)[0]
 	func run(dt: float) -> void:
 		if who == -1: return
 		quiet = 0.0 if ear.busy() else quiet + dt; if quiet > 0.6: stop(); return
 		if who: var q: Array = v._place(who); body.position = q[0]; g = g.lerp(q[1], 0.12); _loud()
-		var a := body.get_stream_playback() as AudioStreamGeneratorPlayback; var b := radio.get_stream_playback() as AudioStreamGeneratorPlayback; if a == null or b == null: return
+		var a := body.get_stream_playback() as AudioStreamGeneratorPlayback; var b := wind.get_stream_playback() as AudioStreamGeneratorPlayback; if a == null or b == null: return
 		var room := mini(a.get_frames_available(), b.get_frames_available()); _cap = maxi(_cap, room)   # an empty buffer has the most room
 		if _dry >= 0 and a.get_skips() > _dry: v.ahead = minf(v.ahead + 0.015, 0.14)
 		_dry = a.get_skips(); var n := mini(int((clampf(dt * 1.6, 0.0, 0.07) + v.ahead) * RATE) - (_cap - room), room); if n <= 0: return

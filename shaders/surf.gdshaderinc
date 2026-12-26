@@ -212,7 +212,7 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 void vertex() {
 	baked = COLOR; shift = vec3(0.0); lamp = 1.0; harm = 0.0; run = vec3(0.0);
 #ifdef FIGURE
-	who = INSTANCE_CUSTOM; int code = int(who.y + 0.5); int row = int(who.x + 0.5), slot = (code >> 3) & 31, me = code >> 8; tone = dye >= 0 ? look(dye, me).rgb : tint; hemmed = part == 6 ? look(11, me) : vec4(0.0); seam_at = UV2; who.y = float(code & 7);
+	who = INSTANCE_CUSTOM; int code = int(who.y + 0.5); int row = int(who.x + 0.5), slot = (code >> 3) & 31, me = code >> 8; tone = dye >= 0 ? look(dye, me).rgb : tint; hemmed = part == 6 ? look(11, me) : vec4(0.0); seam_at = UV2; who.y = float(code & 7); if (light) { lamp += look(10, me).a * 3.0; }   // they speak: it shines
 	int k = int(UV.x * 256.0); int j = min(k >> 4, 15) * 3, o = min(k & 15, 15) * 3; float m = UV.y;   // two joints and the share of the second
 	if (UV.x < 0.999 && UV.y > 1.5) { m = float(o / 3 != int(texelFetch(joints, ivec2(48, row), 0).x + 0.5)) * 9.0; o = j; }   // a part of a tool: which one
 	bool away = m > 1.5; m = away ? 0.0 : m;

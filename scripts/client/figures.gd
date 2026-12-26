@@ -37,7 +37,7 @@ func wear(fig: int, look: PackedByteArray, key: Variant) -> void:
 	var row: int = _rows.get(key, 0); if not row: row = range(1, LOOKS).filter(func(i): return not _rows.values().has(i)).front() if _rows.size() < LOOKS - 1 else 1 + absi(hash(key)) % (LOOKS - 1); _rows[key] = row
 	_row(row, look); Mats.guise.update(_paint); var o: Dictionary = _on.get(fig, {}); var p := _parts(look, o.get("parts", PackedInt32Array())); _on[fig] = {look = look, parts = p, row = row, key = key}; nat.dress(fig, p, row, Look.tall(look), Look.broad(look))
 func undress(fig: int) -> void:
-	if _on.has(fig): var k: Variant = _on[fig].key; _on.erase(fig); if not _on.values().any(func(o): return o.key == k): _rows.erase(k)
+	if _on.has(fig): var k: Variant = _on[fig].key; _on.erase(fig); if not _on.values().any(func(o): return str(o.key) == str(k)): _rows.erase(k)
 func _parts(look: PackedByteArray, before: PackedInt32Array, now := false) -> PackedInt32Array:
 	var r := PackedInt32Array(); var i := 0
 	for slot: int in Look.PARTS: var n: Array = Look.PARTS[slot][look[slot]]; var p := _part(slot, n, now) if n[0] else 0; r.append(p if p >= 0 else (before[i] if i < before.size() else 0)); i += 1
@@ -69,6 +69,11 @@ func _row(row: int, b: PackedByteArray) -> void:
 		[Color(sl.call(Look.WIDE), sl.call(Look.JAW), sl.call(Look.CHIN)), sl.call(Look.CHEEK)], [Color(sl.call(Look.NOSE), sl.call(Look.EYES), sl.call(Look.LIPS)), sl.call(Look.BROW)]]
 	for i in L.size(): var q: Color = L[i][0]; q.a = L[i][1]; _paint.set_pixel(i, row, q)
 
+## How brightly the halo and the eyes of somebody shine beyond their own light, 0 to 1.
+func shine(key: Variant, v: float) -> void:
+	var row: int = _rows.get(key, 0); if not row: return
+	var c := _paint.get_pixel(10, row); v = snappedf(clampf(v, 0.0, 1.0), 0.0625); if is_equal_approx(c.a, v): return
+	c.a = v; _paint.set_pixel(10, row, c); Mats.guise.update(_paint)
 var gust := 0.0   ## wind on cloth without sand in the air, for the trailer
 ## dt: how far the movements go on. real: seconds that passed for whoever watches, which sets when a pose is drawn anew.
 func update(dt: float, cam: Vector3, storm := 0.0, real := -1.0) -> void:

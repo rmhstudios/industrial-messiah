@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Voices between five games on a bad line (LAG, JITTER, LOSS as in net.sh): one speaks, plainly and in Zhurakh, near and far. Two listen, one has voices off, one floods the host with packets.
+# Voices between five games on a bad line (LAG, JITTER, LOSS as in net.sh): one speaks, plainly and in the tongue of angels, near and far. Two listen, one has voices off, one floods the host with packets.
 cd "$(dirname "$0")/.."; P=${PORT:-24690}; G=${GODOT:-godot}; D=$(mktemp -d); PIDS=()
 python3 tools/lag_proxy.py $((P + 1)) $P "${LAG:-75}" "${JITTER:-30}" "${LOSS:-2}" > "$D/proxy.txt" & PRX=$!
 run() { timeout 110 $G --headless --path . --max-fps 60 -- --name "$1" --bot voice "${@:2}" > "$D/$1.log" 2>&1 & PIDS+=($!); }

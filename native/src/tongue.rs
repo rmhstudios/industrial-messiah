@@ -1,4 +1,4 @@
-//! Zhurakh, the crew's own desert tongue. Hears where the syllables of a voice begin, how high, how loud and how long
+//! The tongue of angels, a sung language of our own. Hears where the syllables of a voice begin, how high, how loud and how long
 //! they are, and speaks syllables of the invented language in that rhythm and melody. No recognition of any kind: which
 //! word comes next is drawn by lot, so nothing of what was said is left in the sound.
 //!
@@ -18,26 +18,26 @@ pub const LAG: usize = 6;
 const PARTICLES: usize = 7;
 #[rustfmt::skip]
 const WORDS: [&str; 52] = [
-    "ka", "ur", "zha", "eh", "im", "na", "ghu",
-    "rakh", "zhu", "khar", "zho-qu", "mu-rokh", "teq", "ghar", "a-khem", "zu-rakh", "dhu-ma", "qa-shin", "he-rukh", "sha-ghur",
-    "to-kha", "ne-qash", "ba-rukh", "i-zhem", "ghu-rosh", "qe-tekh", "ha-zhar", "mi-ruq", "u-khar", "za-ghen", "tor", "qosh", "dhakh",
-    "gha-ra-qu", "khu-re-sham", "a-zhu-rekh", "to-gha-rim", "ne-khu-ra", "sho-ra-keq", "du-gha-mesh", "hu-ra", "ke-zhu", "ma-gho",
-    "qu-ram", "sha-ze", "bo-rekh", "ghe-ruz", "ta-qom", "zhe-khan", "o-ghar", "re-khu", "khim",
+    "e", "la", "o", "vi", "an", "mu", "sha",
+    "a-mi-ye", "lo-rin", "ve-la", "su-ri", "fe-nu", "ho-lu", "ni-ma", "shu-lo", "me-ri-vo", "o-ne-sil", "yu-ne", "li-fa", "dho-ra",
+    "ta-mi", "ne-so", "o-ra-vi", "li-nu", "va-rosh", "se-li-ne", "ma-ye", "i-lo", "ha-ni", "lu-dhe", "nor", "mil", "re-no",
+    "bo-lu-me", "fa-ri-yo", "a-lu-ve", "sho-re-na", "du-mi-ra", "yo-la-me", "ke-lu", "hu-ri", "me-lo", "no-va",
+    "la-ru", "ti-ni", "be-ro", "o-ri", "u-ne", "a-ma-li", "so-fe", "ri-ve", "yal",
 ];
 #[derive(Clone, Copy, PartialEq, Debug)]
 #[rustfmt::skip]
-pub enum Con { None, B, D, G, K, Q, T, Dh, Z, S, Sh, Zh, Kh, Gh, H, M, N, R }
+pub enum Con { None, B, D, K, T, Dh, F, V, S, Sh, H, L, M, N, R, Y }
 #[derive(Clone, Copy, Debug)]
 pub struct Syl {
     pub on: Con,
     pub v: usize,
     pub coda: Con,
 }
-/// First three formants of the vowels a, e, i, o, u in a man's throat. Dark and far back, except for i and e.
-const VOWELS: [[f32; 3]; 5] = [[690.0, 1160.0, 2480.0], [500.0, 1680.0, 2450.0], [330.0, 2080.0, 2750.0], [480.0, 860.0, 2400.0], [350.0, 760.0, 2300.0]];
+/// First three formants of the vowels a, e, i, o, u in a man's throat. Open and far forward, as in singing.
+const VOWELS: [[f32; 3]; 5] = [[770.0, 1240.0, 2600.0], [470.0, 1920.0, 2620.0], [305.0, 2220.0, 2950.0], [460.0, 850.0, 2520.0], [330.0, 800.0, 2400.0]];
 pub fn syllable(s: &str) -> Syl {
     #[rustfmt::skip]
-    const NAMES: [(&str, Con); 17] = [("dh", Con::Dh), ("sh", Con::Sh), ("zh", Con::Zh), ("kh", Con::Kh), ("gh", Con::Gh), ("b", Con::B), ("d", Con::D), ("g", Con::G), ("k", Con::K), ("q", Con::Q), ("t", Con::T), ("z", Con::Z), ("s", Con::S), ("h", Con::H), ("m", Con::M), ("n", Con::N), ("r", Con::R)];
+    const NAMES: [(&str, Con); 15] = [("dh", Con::Dh), ("sh", Con::Sh), ("b", Con::B), ("d", Con::D), ("k", Con::K), ("t", Con::T), ("f", Con::F), ("v", Con::V), ("s", Con::S), ("h", Con::H), ("l", Con::L), ("m", Con::M), ("n", Con::N), ("r", Con::R), ("y", Con::Y)];
     let con = |t: &str| NAMES.iter().find(|q| t.starts_with(q.0)).map_or(Con::None, |q| q.1);
     let at = s.find(['a', 'e', 'i', 'o', 'u']).unwrap_or(0);
     Syl { on: if at > 0 { con(s) } else { Con::None }, v: "aeiou".find(&s[at..at + 1]).unwrap_or(0), coda: con(s[at + 1..].trim_start_matches(['a', 'e', 'i', 'o', 'u'])) }
@@ -55,9 +55,6 @@ impl Dice {
     }
     fn roll(&mut self) -> f32 {
         (self.next() >> 8) as f32 / 16777216.0
-    }
-    pub fn chance(&mut self, p: f32) -> bool {
-        self.roll() < p
     }
     pub fn noise(&mut self) -> f32 {
         (self.roll() + self.roll() + self.roll() - 1.5) * 2.0
@@ -124,6 +121,10 @@ impl Biquad {
         let n = 1.0 / (1.0 + al);
         Biquad { b: [al * n, 0.0, -al * n], a: [-2.0 * c * n, (1.0 - al) * n], z: [0.0; 2] }
     }
+    /// Takes over how another one sounds, without a click.
+    pub fn tune(&mut self, f: Biquad) {
+        (self.b, self.a) = (f.b, f.a);
+    }
     /// Raises or lowers a band, or everything above it.
     fn shape(&mut self, f: f32, q: f32, db: f32, shelf: bool) {
         let a = 10f32.powf(db / 40.0);
@@ -179,6 +180,8 @@ struct Beat {
 }
 
 // ---------------------------------------------------------------- speaking
+/// Seconds a vowel is held at most, before the next syllable comes to one that goes on and on.
+const HOLD: f32 = 0.6;
 const WIDTH: [f32; 5] = [104.0, 117.0, 182.0, 200.0, 280.0];
 /// How the mouth stands. Loudness: tone, breath through the throat, hiss at the narrow place.
 #[derive(Clone, Copy)]
@@ -242,6 +245,7 @@ pub struct Tongue {
     even_to: f32,
     level: f32,
     hz: f32,
+    sway: f32, // where the vibrato is, in turns
     due: f32,
     beat_i: usize,
     step: i32,
@@ -274,7 +278,7 @@ impl Tongue {
         let mut t = Tongue {
             past: [0.0; PAST], slow: [0.0; 256], lp: [Biquad::low(900.0, 0.54), Biquad::low(900.0, 1.31)], song: [Biquad::high(250.0, 0.7), Biquad::low(3200.0, 0.7)], song_e: 0.0, loud: -50.0, stay: 0, pitches: [0.0; 5],
             usual: 0.0, voiced: 1.0, throat: 1.0, seen: 0.0, top: -90.0, dip: -90.0, dip_at: 0, since: 0, was_on: false, line: [Heard::default(); LAG + 1], beats: vec![], beat_n: 0, common: [0.0; 2 * MID], sign: 0.0,
-            speech: Speech { left: vec![], last: 0 }, syl, part: Part::Still, plan: vec![], left: 0.0, held: 0.0, peak: 0.0, long: 0.0, now: rest, goal: rest, even: 0.0, even_to: 0.0, level: 0.0, hz: 0.0, due: 0.0,
+            speech: Speech { left: vec![], last: 0 }, syl, part: Part::Still, plan: vec![], left: 0.0, held: 0.0, peak: 0.0, long: 0.0, now: rest, goal: rest, even: 0.0, even_to: 0.0, level: 0.0, hz: 0.0, sway: 0.0, due: 0.0,
             beat_i: 0, step: 1, out: vec![0.0; 2048], at: 0, res: [Biquad::default(); 5], hiss: [Biquad::default(); 2], turn: 0.0, trill: 0.0, grit: 0.0, tilt: 0.0, floor: Biquad::high(75.0, 0.7), before: 0.0, drift: [0.0; 3],
             ears: [COLOUR.map(|f| Biquad::band(f, f * 0.6)); 2], mean: [[0.0; BANDS]; 2], eq: [Biquad { b: [1.0, 0.0, 0.0], ..Default::default() }; BANDS], eq_db: [0.0; BANDS], dice: Dice::new(1),
         };
@@ -504,7 +508,7 @@ impl Tongue {
             // the vowel dies away: close it. One that goes on and on gets company
             if self.syl.coda != Con::None && self.long > 0.09 && (h.song < self.peak - 4.0 || !h.on) {
                 self.close();
-            } else if h.on && self.long > 0.36 {
+            } else if h.on && self.long > HOLD {
                 self.begin();
             } else if !h.on {
                 self.hush();
@@ -639,7 +643,10 @@ impl Tongue {
         self.due -= 1.0;
         self.turn += 1.0;
         if self.due <= 0.0 {
-            let t = SR / self.hz.clamp(55.0, 500.0);
+            let mut t = SR / self.hz.clamp(55.0, 500.0);
+            // a held vowel is sung: it begins to sway, a third of a semitone to either side
+            self.sway = (self.sway + 5.1 * t / SR) % 1.0;
+            t *= 1.0 + 0.019 * ((self.long - 0.12) / 0.2).clamp(0.0, 1.0) * (TAU * self.sway).sin();
             self.due += t;
             self.turn = 0.0;
             if self.now.tone > 0.01 {
@@ -704,35 +711,33 @@ fn throat_gain(m: &Mouth, throat: f32) -> f32 {
     e.sqrt()
 }
 fn vowel(v: usize, throat: f32) -> Mouth {
-    Mouth { f: VOWELS[v].map(|f| f * throat), tone: 1.0, breath: 0.04, hiss: 0.0, band: [1200.0, 500.0, 2.2], beat: 0.0, rate: 25.0, wide: 1.0, secs: 9.0, tau: 0.022 }
+    Mouth { f: VOWELS[v].map(|f| f * throat), tone: 1.0, breath: 0.07, hiss: 0.0, band: [1200.0, 500.0, 2.2], beat: 0.0, rate: 25.0, wide: 1.0, secs: 9.0, tau: 0.03 }
 }
 /// The movements that make a consonant next to a vowel.
 fn sound(c: Con, v: usize, throat: f32) -> Vec<Mouth> {
     let near = |f: [f32; 3], k: f32| { let q = VOWELS[v]; [0, 1, 2].map(|i| (f[i] + (q[i] - f[i]) * k) * throat) }; // the vowel shines through
-    let m = |f: [f32; 3], tone: f32, breath: f32, hiss: f32, band: [f32; 3], secs: f32| Mouth { f, tone, breath, hiss, band: [band[0] * throat, band[1], band[2]], beat: 0.0, rate: 25.0, wide: 1.6, secs, tau: 0.014 };
+    let m = |f: [f32; 3], tone: f32, breath: f32, hiss: f32, band: [f32; 3], secs: f32| Mouth { f, tone, breath, hiss, band: [band[0] * throat, band[1], band[2]], beat: 0.0, rate: 25.0, wide: 1.5, secs, tau: 0.018 };
     const NO: [f32; 3] = [1200.0, 500.0, 2.0];
-    // lips, teeth, palate, soft palate, uvula
-    let (lip, tooth, palate, back, deep) = (near([260.0, 800.0, 2200.0], 0.45), near([280.0, 1700.0, 2600.0], 0.25), near([280.0, 1850.0, 2500.0], 0.3), near([300.0, 1500.0, 2150.0], 0.55), near([480.0, 980.0, 2350.0], 0.45));
+    // lips, teeth, palate, soft palate
+    let (lip, tooth, palate, back) = (near([260.0, 800.0, 2200.0], 0.45), near([280.0, 1700.0, 2600.0], 0.25), near([280.0, 1850.0, 2500.0], 0.3), near([300.0, 1500.0, 2150.0], 0.55));
     let shut = |f: [f32; 3], hum: f32, secs: f32| Mouth { tau: 0.012, wide: 2.0, ..m(f, hum, 0.0, 0.0, NO, secs) };
     match c {
-        Con::None => vec![shut(near([420.0, 1200.0, 2450.0], 0.8), 0.12, 0.02)], // a catch in the throat
-        Con::B => vec![shut(lip, 0.16, 0.045), m(lip, 0.5, 0.1, 0.25, [700.0, 900.0, 2.5], 0.008)],
-        Con::D => vec![shut(tooth, 0.16, 0.04), m(tooth, 0.5, 0.1, 0.4, [3900.0, 1800.0, 1.4], 0.009)],
-        Con::G => vec![shut(back, 0.16, 0.042), m(back, 0.5, 0.1, 0.4, [1900.0, 700.0, 2.0], 0.012)],
-        Con::T => vec![shut(tooth, 0.0, 0.045), m(tooth, 0.0, 0.1, 0.85, [4200.0, 2200.0, 1.4], 0.010), shut(tooth, 0.0, 0.016)], // held breath after the burst
-        Con::K => vec![shut(back, 0.0, 0.042), m(back, 0.0, 0.2, 0.75, [1900.0, 700.0, 2.1], 0.014), m(back, 0.1, 0.35, 0.1, [1900.0, 900.0, 2.1], 0.018)],
-        Con::Q => vec![shut(deep, 0.0, 0.046), m(deep, 0.0, 0.2, 1.0, [1050.0, 420.0, 2.6], 0.012), shut(deep, 0.0, 0.018)],
-        Con::Dh => vec![m(tooth, 0.5, 0.06, 0.12, [3600.0, 2600.0, 1.6], 0.055)],
-        Con::S => vec![m(tooth, 0.0, 0.03, 0.55, [5400.0, 2200.0, 1.25], 0.085)],
-        Con::Z => vec![m(tooth, 0.4, 0.04, 0.3, [5200.0, 2200.0, 1.25], 0.07)],
-        Con::Sh => vec![m(palate, 0.0, 0.05, 0.5, [2700.0, 1100.0, 1.75], 0.085)],
-        Con::Zh => vec![m(palate, 0.45, 0.05, 0.34, [2600.0, 1100.0, 1.75], 0.07)],
-        Con::Kh => vec![Mouth { beat: 0.35, rate: 31.0, ..m(deep, 0.0, 0.3, 1.15, [1150.0, 480.0, 2.7], 0.085) }],
-        Con::Gh => vec![Mouth { beat: 0.32, rate: 27.0, ..m(deep, 0.6, 0.12, 0.4, [1100.0, 480.0, 2.5], 0.07) }],
-        Con::H => vec![Mouth { wide: 2.2, ..m(near([700.0, 1250.0, 2450.0], 0.75), 0.06, 0.8, 0.1, [1500.0, 1200.0, 2.0], 0.06) }],
-        Con::M => vec![Mouth { wide: 2.4, ..m([255.0 * throat, 1050.0 * throat, 2250.0 * throat], 0.5, 0.0, 0.0, NO, 0.06) }],
-        Con::N => vec![Mouth { wide: 2.4, ..m([265.0 * throat, 1500.0 * throat, 2500.0 * throat], 0.5, 0.0, 0.0, NO, 0.055) }],
-        Con::R => vec![Mouth { beat: 0.55, rate: 27.0, wide: 1.3, ..m(near([430.0, 1350.0, 2050.0], 0.4), 0.8, 0.08, 0.05, [1700.0, 900.0, 1.8], 0.075) }],
+        Con::None => vec![Mouth { tau: 0.03, ..m(near([420.0, 1200.0, 2450.0], 0.9), 0.55, 0.12, 0.0, NO, 0.02) }], // no catch in the throat, one flows into the next
+        Con::B => vec![shut(lip, 0.2, 0.034), m(lip, 0.6, 0.06, 0.08, [700.0, 900.0, 2.5], 0.008)],
+        Con::D => vec![shut(tooth, 0.2, 0.03), m(tooth, 0.6, 0.06, 0.12, [3700.0, 1800.0, 1.4], 0.008)],
+        Con::T => vec![shut(tooth, 0.0, 0.034), m(tooth, 0.1, 0.12, 0.34, [4000.0, 2200.0, 1.4], 0.010)],
+        Con::K => vec![shut(back, 0.0, 0.034), m(back, 0.05, 0.22, 0.32, [1900.0, 700.0, 2.1], 0.012), m(back, 0.3, 0.25, 0.05, [1900.0, 900.0, 2.1], 0.014)],
+        Con::Dh => vec![m(tooth, 0.6, 0.06, 0.07, [3600.0, 2600.0, 1.6], 0.05)],
+        Con::F => vec![m(lip, 0.0, 0.12, 0.2, [3400.0, 3400.0, 1.7], 0.07)],
+        Con::V => vec![m(lip, 0.6, 0.05, 0.05, [3000.0, 3000.0, 1.7], 0.05)],
+        Con::S => vec![m(tooth, 0.0, 0.04, 0.3, [5300.0, 2400.0, 1.25], 0.08)],
+        Con::Sh => vec![m(palate, 0.0, 0.08, 0.3, [2800.0, 1300.0, 1.75], 0.085)],
+        Con::H => vec![Mouth { wide: 2.0, ..m(near([700.0, 1250.0, 2450.0], 0.85), 0.12, 0.7, 0.03, [1500.0, 1200.0, 2.0], 0.055) }],
+        Con::L => vec![Mouth { tau: 0.022, ..m(near([350.0, 1300.0, 2750.0], 0.3), 0.72, 0.03, 0.0, NO, 0.062) }],
+        Con::Y => vec![Mouth { tau: 0.03, ..m(near([285.0, 2180.0, 2950.0], 0.12), 0.75, 0.04, 0.0, NO, 0.055) }],
+        Con::M => vec![Mouth { wide: 2.2, ..m([255.0 * throat, 1050.0 * throat, 2250.0 * throat], 0.6, 0.0, 0.0, NO, 0.065) }],
+        Con::N => vec![Mouth { wide: 2.2, ..m([265.0 * throat, 1500.0 * throat, 2500.0 * throat], 0.6, 0.0, 0.0, NO, 0.06) }],
+        Con::R => vec![m(near([430.0, 1450.0, 2150.0], 0.5), 0.85, 0.05, 0.0, NO, 0.024), Mouth { tau: 0.007, ..m(near([380.0, 1550.0, 2300.0], 0.4), 0.22, 0.03, 0.0, NO, 0.017) }], // one tap of the tongue
     }
 }
 #[cfg(test)]

@@ -1,6 +1,9 @@
 //! The microphone of a Mac. Godot opens it while the game starts, and when there is none, as on a Mac mini, it gives up
 //! on sound altogether. Nor does it say when the player refused. So `audio/driver/enable_input` is off on a Mac and an
 //! audio queue brings the sound, on a thread of its own because opening one can take a while. Elsewhere Godot does it.
+//!
+//! Wireless headphones that lend their microphone fall back to the sound of a phone call, for everything they play. So
+//! when the usual microphone is one of those and nobody chose it by name, the one built into the Mac is taken.
 use godot::prelude::*;
 
 #[derive(GodotClass)]
@@ -162,6 +165,23 @@ mod mac {
         let e = unsafe { AudioObjectGetPropertyData(o, &p, 0, null(), &mut n, (&mut v as *mut T).cast()) };
         (e == 0).then_some(v)
     }
+    /// The microphone in the Mac itself, when the usual one is that of wireless headphones.
+    fn own() -> Option<u32> {
+        let wireless = |o: u32| read::<u32>(o, b"tran").is_some_and(|t| t == code(b"blue") || t == code(b"blea"));
+        let usual = read::<u32>(1, b"dIn ").filter(|o| *o != 0)?;
+        if !wireless(usual) {
+            return None;
+        }
+        let list = |o: u32, what: &[u8; 4], scope: &[u8; 4]| {
+            let p = Property { what: code(what), scope: code(scope), element: 0 };
+            let mut v = [0u32; 64];
+            let mut n = size_of_val(&v) as u32;
+            // SAFETY: at most n bytes are written to v.
+            let e = unsafe { AudioObjectGetPropertyData(o, &p, 0, null(), &mut n, v.as_mut_ptr().cast()) };
+            v[..if e == 0 { n as usize / 4 } else { 0 }].to_vec()
+        };
+        list(1, b"dev#", b"glob").into_iter().find(|&o| read::<u32>(o, b"tran") == Some(code(b"bltn")) && !list(o, b"stm#", b"inpt").is_empty())
+    }
     extern "C" fn heard(user: *mut c_void, q: *mut c_void, b: *mut Buffer, _: *const c_void, _: u32, _: *const c_void) {
         // SAFETY: `run` keeps Shared alive until the queue is gone. The buffer belongs to us until it is given back.
         unsafe {
@@ -181,6 +201,7 @@ mod mac {
         if read::<u32>(1, b"dIn ").unwrap_or(0) == 0 && id.is_none() {
             return s.state.store(3, Relaxed);
         }
+        let id = id.or_else(own);
         while !s.stop.load(Relaxed) {
             let before = allowed();
             if before == 1 || before == 2 {

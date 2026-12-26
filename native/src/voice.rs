@@ -224,7 +224,7 @@ impl Mouth {
             wait: [[0.0; HOP]; WAIT], open: 0.0, tail: 0, frame: vec![], enc: Encoder::new(), burst: seed as u8, seq: 0, live: false, level: 0.0,
         }
     }
-    /// talk: the key is down, or the microphone is open for good. secret: speak Zhurakh.
+    /// talk: the key is down, or the microphone is open for good. secret: speak the tongue of angels.
     pub fn feed(&mut self, x: impl Iterator<Item = f32>, talk: bool, secret: bool, out: &mut Vec<Vec<u8>>) {
         if secret != self.secret {
             // at once, in the middle of a word if need be: what was not sent yet is dropped
@@ -308,6 +308,57 @@ impl Mouth {
 }
 
 // ---------------------------------------------------------------- the listener's side
+/// The hall that the tongue of angels brings along: the voice doubled a little beside itself, its octave above, and a
+/// long soft echo of both. Made where it is heard, so it costs nothing on the line.
+struct Hall {
+    past: [f32; 2048],
+    at: usize,
+    turn: f32,
+    lift: f32,
+    rooms: [Vec<f32>; 4],
+    ends: [usize; 4],
+    dull: [f32; 4],
+    clear: Biquad,
+    left: f32,
+}
+impl Hall {
+    fn new() -> Self {
+        Hall { past: [0.0; 2048], at: 0, turn: 0.0, lift: 0.0, rooms: [571, 743, 967, 1181].map(|n| vec![0.0; n]), ends: [0; 4], dull: [0.0; 4], clear: Biquad::high(260.0, 0.7), left: 0.0 }
+    }
+    fn rings(&self) -> bool {
+        self.left > 4e-4
+    }
+    fn back(&self, d: f32) -> f32 {
+        let (i, f) = (d as usize, d.fract());
+        let q = |k: usize| self.past[(self.at + 2048 - k) & 2047];
+        q(i) * (1.0 - f) + q(i + 1) * f
+    }
+    /// x goes into the hall, dry is what is heard beside it.
+    fn run(&mut self, x: f32, dry: f32) -> f32 {
+        self.at = (self.at + 1) & 2047;
+        self.past[self.at] = x;
+        self.turn = (self.turn + 0.43 / SR) % 1.0;
+        let (s, c) = (std::f32::consts::TAU * self.turn).sin_cos();
+        let many = self.back(210.0 + 26.0 * s) + self.back(355.0 + 31.0 * c);
+        // an octave up: two readers run towards now at double speed and take turns
+        self.lift = (self.lift + 1.0 / 900.0) % 1.0;
+        let up: f32 = [self.lift, (self.lift + 0.5) % 1.0].iter().map(|&p| self.back(2.0 + (1.0 - p) * 900.0) * (1.0 - (2.0 * p - 1.0).abs())).sum();
+        let into = self.clear.run(x * 0.5 + many * 0.28 + up * 0.55);
+        let mut y = [0f32; 4];
+        for i in 0..4 {
+            self.dull[i] += (self.rooms[i][self.ends[i]] - self.dull[i]) * 0.55;
+            y[i] = self.dull[i];
+        }
+        let all = y.iter().sum::<f32>() * 0.5;
+        for i in 0..4 {
+            self.rooms[i][self.ends[i]] = into * 0.5 + (y[i] - all) * 0.8;
+            self.ends[i] = (self.ends[i] + 1) % self.rooms[i].len();
+        }
+        let wet = y[0] - y[1] + y[2] - y[3];
+        self.left = (self.left * 0.9995).max(wet.abs());
+        soft(dry * 0.86 + many * 0.17 + wet * 0.34)
+    }
+}
 /// Could this be one of ours? The host asks too, before it passes one on. It never opens them.
 pub fn sane(b: &[u8]) -> bool {
     b.len() > HEAD + 3 && b.len() <= MOST && KINDS.contains(&b[HEAD])
@@ -337,11 +388,14 @@ pub struct Ear {
     pub count: Count,
     pub level: f32,
     half: [f32; 32],
-    // the radio
-    bands: [Biquad; 4],
+    hall: Hall,
+    // carried on the wind
+    air: [Biquad; 3],
     dice: Dice,
-    crackle: f32,
-    dust: Biquad,
+    breeze: Biquad,
+    gust: [f32; 3], // how high the wind stands, how strong, and how loud it is let in
+    echo: Vec<f32>,
+    echo_at: usize,
     tail: usize,
 }
 const LEAST: usize = 960; // 60 ms
@@ -350,7 +404,7 @@ impl Ear {
     pub fn new(seed: u32) -> Self {
         Ear {
             dec: Decoder::new(), bridge: Bridge { last: [0.0; 800], round: vec![], at: 0, gain: 0.0 }, box_: BTreeMap::new(), later: vec![], burst: -1, next: 0, end: -1, going: false, wait: 0, want: LEAST, gaps: 0, ripe: Default::default(), fade: 0.0, foreign: false, count: Count::default(), level: 0.0, half: [0.0; 32],
-            bands: [Biquad::high(420.0, 0.7), Biquad::high(380.0, 0.9), Biquad::low(2700.0, 0.8), Biquad::low(3000.0, 0.7)], dice: Dice::new(seed), crackle: 0.0, dust: Biquad::band(1700.0, 1600.0), tail: 0,
+hall: Hall::new(), air: [Biquad::high(330.0, 0.7), Biquad::high(260.0, 0.7), Biquad::low(2300.0, 0.6)], dice: Dice::new(seed), breeze: Biquad::band(600.0, 500.0), gust: [600.0, 0.5, 0.0], echo: vec![0.0; 2720], echo_at: 0, tail: 0,
         }
     }
     pub fn push(&mut self, b: &[u8]) -> bool {
@@ -386,10 +440,10 @@ impl Ear {
         true
     }
     pub fn speaking(&self) -> bool {
-        self.going || !self.ripe.is_empty() || self.tail > 0
+        self.going || !self.ripe.is_empty()
     }
     pub fn busy(&self) -> bool {
-        self.speaking() || !self.box_.is_empty()
+        self.speaking() || !self.box_.is_empty() || self.tail > 0 || self.hall.rings()
     }
     /// The next stretch at 16 kHz.
     pub fn pull(&mut self, out: &mut [f32]) {
@@ -422,6 +476,10 @@ impl Ear {
         }
         let l = (e / out.len().max(1) as f32).sqrt();
         self.level = l.max(self.level * 0.8);
+        if self.foreign || self.hall.rings() {
+            let k = self.foreign as i32 as f32;
+            out.iter_mut().for_each(|v| *v = self.hall.run(*v * k, *v));
+        }
     }
     /// Makes 40 ms: what is due, else its copy, else a guess.
     fn step(&mut self) {
@@ -480,19 +538,32 @@ impl Ear {
             out.push(s);
         }
     }
-    /// The same speech over a field radio: narrow, pressed, with dust in it.
-    pub fn radio(&mut self, x: &[f32], out: &mut Vec<f32>) {
-        for &v in x {
-            let mut y = self.bands.iter_mut().fold(v * 2.6, |y, f| f.run(y));
-            y = y / (1.0 + y.abs());
-            if self.going { self.tail = 1500 } else { self.tail = self.tail.saturating_sub(1) }
-            let on = if self.going { 1.0 } else if self.tail > 0 { 3.0 } else { 0.0 }; // the short hiss when the key is let go
-            if self.dice.chance(0.0006) {
-                self.crackle = 1.0;
+    /// The same speech from far away, carried on the wind: airy, with a breath of it around the words and a soft echo behind.
+    pub fn afar(&mut self, x: &[f32], out: &mut Vec<f32>) {
+        for (i, &v) in x.iter().enumerate() {
+            if self.going { self.tail = 13000 } else { self.tail = self.tail.saturating_sub(1) }
+            if self.tail == 0 {
+                self.echo[self.echo_at] = 0.0;
+                self.echo_at = (self.echo_at + 1) % self.echo.len();
+                self.gust[2] = 0.0;
+                out.push(0.0);
+                continue;
             }
-            self.crackle *= 0.93;
+            if i % 160 == 0 {
+                let (a, b) = (self.dice.noise(), self.dice.noise());
+                self.gust[0] = (self.gust[0] + a * 26.0 + (620.0 - self.gust[0]) * 0.01).clamp(380.0, 950.0);
+                self.gust[1] = (self.gust[1] + b * 0.05 + (0.5 - self.gust[1]) * 0.015).clamp(0.1, 1.0);
+                let f = Biquad::band(self.gust[0], self.gust[0] * 0.7);
+                self.breeze.tune(f);
+            }
+            self.gust[2] += (self.going as i32 as f32 - self.gust[2]) * 0.00016; // comes and goes within half a second
+            let y = self.air.iter_mut().fold(v * 1.9, |y, f| f.run(y));
+            let y = y / (1.0 + 0.6 * y.abs()) * (0.82 + 0.36 * self.gust[1]);
+            let back = self.echo[self.echo_at];
+            self.echo[self.echo_at] = y * 0.42 + back * 0.4;
+            self.echo_at = (self.echo_at + 1) % self.echo.len();
             let n = self.dice.noise();
-            out.push(soft(y * 0.75 + self.dust.run(n * (0.006 + 0.10 * self.crackle)) * on));
+            out.push(soft(y + back * 0.55 + self.breeze.run(n) * 0.085 * self.gust[1] * self.gust[2]));
         }
     }
 }
@@ -546,15 +617,15 @@ impl NativeEar {
     fn push(&mut self, b: PackedByteArray) -> bool {
         self.e.push(b.as_slice())
     }
-    /// The next `n` frames at 32 kHz as heard beside the speaker. `far` has the same over the radio.
+    /// The next `n` frames at 32 kHz as heard beside the speaker. `far` has the same from far away.
     #[func]
     fn pull(&mut self, n: i64) -> PackedVector2Array {
         let mut x = vec![0f32; (n.clamp(0, 32000) / 2) as usize];
         self.e.pull(&mut x);
         let (mut r, mut a, mut b) = (vec![], vec![], vec![]);
-        self.e.radio(&x, &mut r);
+        self.e.afar(&x, &mut r);
         self.e.double(&x, &mut a);
-        // the radio has nothing above 3 kHz, so a straight line between samples is enough
+        // far away nothing is left above 3 kHz, so a straight line between samples is enough
         for (i, v) in r.iter().enumerate() {
             b.push(if i > 0 { (r[i - 1] + v) * 0.5 } else { *v });
             b.push(*v);
@@ -614,7 +685,7 @@ mod tests {
     /// Gives the ear one packet every 40 ms and takes the sound as it comes.
     fn hear(e: &mut Ear, p: &[Vec<u8>], lost: impl Fn(usize) -> bool) -> Vec<f32> {
         let mut out = vec![];
-        for i in 0..p.len() + 12 {
+        for i in 0..p.len() + 60 {
             if i < p.len() && !lost(i) {
                 assert!(e.push(&p[i]));
             }
@@ -628,7 +699,7 @@ mod tests {
         (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt()
     }
     #[test]
-    fn a_voice_arrives_plain_and_in_zhurakh() {
+    fn a_voice_arrives_plain_and_in_the_tongue_of_angels() {
         for secret in [false, true] {
             let mut m = Mouth::new(48000.0, 3);
             let mut p = say(&mut m, &talk(4.0), true, secret);
@@ -654,7 +725,7 @@ mod tests {
         assert!(say(&mut m, &hiss, true, false).is_empty());
     }
     #[test]
-    fn the_switch_to_zhurakh_is_immediate() {
+    fn the_switch_of_tongues_is_immediate() {
         let mut m = Mouth::new(48000.0, 3);
         let x = talk(3.0);
         let a = say(&mut m, &x[..60000], true, false);

@@ -64,7 +64,7 @@ const DEFS := {
 	voice = ["Voice chat", "Sound", "opt", 1, ["Off", "Push to talk", "Open microphone"], [], "Hold {talk} to talk. An open microphone needs headphones, or the others hear themselves."],
 	voice_vol = ["Voices", "Sound", "range", 1.0, [0.0, 2.0, 0.01], [], ""],
 	mic = ["Microphone", "Sound", "mic", "Default", [], [], ""],
-	tongue = ["Speak Zhurakh", "Sound", "bool", false, [], [], "The crew hears an old desert tongue in your voice. Your words never leave this machine."],
+	tongue = ["Tongue of angels", "Sound", "bool", false, [], [], "The crew hears a heavenly tongue in your voice. Your words never leave this machine."],
 }
 var v := {}
 var preset := 3

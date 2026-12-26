@@ -34,7 +34,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Left mouse | dig, cut. Hold for a slow blade | T, P, M, I, J | research, market, map, stores, deeds |
 | Right mouse | guard. Late guards parry | E | use, enter, leave |
 | Alt | roll | F | autopilot, in a harvester |
-| N, or the thumb button of the mouse | hold to talk | K | speak Zhurakh |
+| N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
 
@@ -84,7 +84,7 @@ A on a text field opens letters to type with. If the controller comes loose whil
 
 *New expedition*, switch on *Let others join*. People on your network see you under *Join a crew*. Over the internet, forward UDP 24545 or switch on UPnP and share your address.
 
-**Talk to each other** with N. Close by you hear a voice from where it is, further off by radio. With *Zhurakh* on, the others hear an old desert tongue in your voice instead of your words. Turning the microphone off, leaving it open and hearing yourself are under *Settings*, *Sound*. Mute someone under *Crew* in the pause menu.
+**Talk to each other** with N. Close by you hear a voice from where it is, further off carried on the wind. Whoever speaks begins to shine. With the *tongue of angels* on, the others hear a sung, heavenly tongue in your voice instead of your words. Turning the microphone off, leaving it open and hearing yourself are under *Settings*, *Sound*. Mute someone under *Crew* in the pause menu.
 
 In a running expedition, *Invite friends* in the pause menu shows the address.
 

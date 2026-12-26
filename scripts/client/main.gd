@@ -1,6 +1,6 @@
 extends Node
 ## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
-## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD], --join IP [--password WORD], --host x (open expedition for tests), --name S, --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 for the living title, --view for artwork, see TitleScene.view], --pad x|letters, --trailer PART
+## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD --mic x to try the microphone], --join IP [--password WORD], --host x (open expedition for tests), --name S, --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 for the living title, --view for artwork, see TitleScene.view], --pad x|letters, --trailer PART
 
 var world: World; var menu; var args := {}
 var scene: World   ## what runs behind the title
@@ -19,6 +19,7 @@ func _ready() -> void:
 		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); print("SERVER ", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed] if e == "" else e); if e != "": get_tree().quit(1)
 		if e == "" and args.has("rich"): Stage.rich(Net.sim)
 		if e == "" and args.has("giants"): Stage.parade(self, Net.sim)
+		if args.has("mic"): Voice.trial()
 		if e == "" and args.has("savestorm"): Saves.gap = 0; get_tree().process_frame.connect(func(): if not Net.saver.writing(): Net.save())   # tests/saves.sh
 		return
 	if args.has("preset"): Settings.temp = true; Settings.use_preset(int(args.preset))

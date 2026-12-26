@@ -841,7 +841,7 @@ func test_voice_gate() -> void:
 	ok(n == 100 * Talk.TALKERS, "seven at once: %d of 700 pass, %d voices" % [n, Talk.TALKERS]); ok(Talk.may(f, 8, 60.0), "the others may once it is quiet")
 	f = {}; for i in 12: Talk.may(f, 2, 80.0)
 	ok(Talk.may(f, 2, 80.0), "a lump after a stall passes")
-## From sound to packets and back, plain and in Zhurakh, with loss and rubbish in between.
+## From sound to packets and back, plain and in the tongue of angels, with loss and rubbish in between.
 func test_voice_packets() -> void:
 	for secret in [false, true]:
 		var m := NativeMouth.at(48000.0, 5); var out := []; var ph := 0.0; ok(m.feed(PackedVector2Array(), true, secret).is_empty(), "no sound, no packets")
@@ -857,8 +857,8 @@ func test_voice_packets() -> void:
 			for v in e.far(): top = maxf(top, absf(v.x))
 		var c := e.count(); ok(c[0] > 48 and c[1] + c[2] >= 5 and c[3] <= 1, "played, mended, guessed, late: %s" % c); ok(top > 0.1 and top <= 1.0 and loud > 20000 and e.foreign() == secret, "it can be heard and does not clip: %.2f, %d" % [top, loud])
 		for k in out.size(): var b: PackedByteArray = out[k]; var fat := b.duplicate(); fat.resize(161); ok(not NativeEar.sane(b.slice(0, 5)) and not NativeEar.sane(fat), "cut and overlong"); b = b.duplicate(); b[3] = 0x7c; ok(not NativeEar.sane(b) and not e.push(b), "of another kind")
-## Near it comes from the body, far away by radio, and never not at all.
+## Near it comes from the body, far away on the wind, and never not at all.
 func test_voice_places() -> void:
 	var last := 9.0
 	for d in range(0, 400, 2): var v: Vector2 = Talk.gains(d, false, false); ok(v.x <= last and v.x + v.y > 0.3 and v.x <= 1.0 and v.y <= 1.0, "%d m: %s" % [d, v]); last = v.x
-	ok(Talk.gains(3.0, false, false) == Vector2(1, 0) and Talk.gains(200.0, false, false) == Vector2(0, Talk.RADIO), "both ends"); ok(Talk.gains(5.0, true, true) == Vector2(1, 0), "in the same cabin"); ok(Talk.gains(25.0, false, true).x == 0.0, "through a cabin wall only by radio")
+	ok(Talk.gains(3.0, false, false) == Vector2(1, 0) and Talk.gains(200.0, false, false) == Vector2(0, Talk.AFAR), "both ends"); ok(Talk.gains(5.0, true, true) == Vector2(1, 0), "in the same cabin"); ok(Talk.gains(25.0, false, true).x == 0.0, "through a cabin wall only on the wind")

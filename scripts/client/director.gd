@@ -303,6 +303,7 @@ func _blink() -> void:
 	Net.sim.clock = q[0]; w.st.clock = q[0]; w.sky.clock = q[0]; w.sky._last = -1.0; var ids := []; var who: int = 1 if what == "foes" else 0
 	if what in ["folk", "faces", "foes"]: for i in 4: ids.append(w.figs.nat.spawn(who, 1.0))
 	if a.has("crew"): for i in ids.size(): w.figs.wear(ids[i], Look.any(int(a.crew) + i), i)   # four strangers instead of the same pilgrim
+	if a.has("speak"): for i in ids.size(): w.figs.shine(i, i / 3.0)   # with --crew: from silent on one side to loud on the other
 	var n := int(a.get("frames", 40)); var side := (q[2] - q[1] as Vector3).cross(Vector3.UP).normalized(); var from: Vector3 = g.call(q[1]); var to: Vector3 = g.call(q[2]); var warm := 8
 	if a.has("clocks"):   # the same view at these hours, each after the sky has had time to settle
 		cam.look_at_from_position(from, to); var i := 0
@@ -505,7 +506,7 @@ func _ui() -> void:
 			"place": p.build = "refinery"
 			"drive": for x in w.ents.view.values(): if x.kind == "harvester": p.vehicle = x.id
 			"lift": for x in w.ents.view.values(): if x.kind == "airlifter": p.vehicle = x.id
-			"voices", "crew": for i in 3: s.join(2 + i, ["Ilyra", "Tahn", "Sabri of the long dunes"][i])
+			"voices", "crew": for i in 3: s.join(2 + i, ["Ilyra", "Tahn", "Sabri of the long river"][i])
 			"prompt": p.target = {use = "stores", text = "Open the stores"}
 		w.obj = [s.objective, 0.0]
 		await get_tree().create_timer(0.6).timeout

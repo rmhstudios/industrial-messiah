@@ -30,7 +30,7 @@ func _ready() -> void:
 	radar = Control.new(); radar.custom_minimum_size = Vector2(W_, 210); radar.mouse_filter = Control.MOUSE_FILTER_IGNORE; radar.draw.connect(_draw_radar); col.add_child(radar); disc = _land(Vector2(224, 224), false); disc.position = RC - Vector2(112, 112); disc.show_behind_parent = true; radar.add_child(disc)
 	# who is speaking, under the needle
 	talk_box = UI.tag(Vector4(14, 7, 16, 8)); talk_box.size_flags_horizontal = Control.SIZE_SHRINK_END; talk_box.visible = false; col.add_child(talk_box); var tb := UI.v(3); talk_box.add_child(tb)
-	for i in 4: var q := UI.h(9); tb.add_child(q); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(38, 9), UI.EYES); var n := UI.label("", 14, UI.BONE, "body", 500); var z := UI.label("Zhurakh", 13, UI.DIM); for c: Control in [g, n, z]: q.add_child(c)
+	for i in 4: var q := UI.h(9); tb.add_child(q); var g := UI.Gauge.new(UI.Gauge.FLAME, Vector2(20, 24), Color("f6b73c")); var n := UI.label("", 14, UI.BONE, "body", 500); var z := UI.label("in tongues", 13, UI.DIM); for c: Control in [g, n, z]: q.add_child(c)
 	for q in tb.get_children(): talk_rows.append(q); q.visible = false
 	# the sill: what your body holds
 	vit = UI.Plate.new(Vector4(40, 14, 40, 16), {cut = Vector4(16, 16, 0, 0), lip = 7.0}); _pin(vit, 0.5, 1, Vector2(0, 8), Vector2.ZERO); vit.grow_horizontal = Control.GROW_DIRECTION_BOTH; vit.grow_vertical = Control.GROW_DIRECTION_BEGIN; var vh := UI.h(18); vit.add_child(vh); vh.add_child(r_wa)
@@ -208,7 +208,7 @@ func _hint() -> void:
 			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "sword"}.get(q[1], q[1])])
 		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} ram's horn")
 		t = "     ".join(k)
-	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("     {talk} talk     {tongue} Zhurakh     {a} say something" if Net.online else "")
+	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("     {talk} talk     {tongue} tongue of angels     {a} say something" if Net.online else "")
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 

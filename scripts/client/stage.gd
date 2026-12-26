@@ -13,6 +13,7 @@ static func parade(at: Node, s: Sim) -> void:
 			var w: Array = ["approach", "emerge", "circle", "leave"] if e.kind == "worm" else ["idle", "seek", "go", "dig", "home", "unload"]; e.state = w[n[0] % w.size()]; if e.kind == "worm": e.t = 0.0; continue
 			var k: int = n[0] % 4; e.lift = 0.6 if k == 1 else 0.0; e.from = e.pos; e.to = e.pos; e.span = 20.0; e.call = 9.0 if k == 2 else 0.0; e.queue = 5.0 if k == 3 else 0.0; e.dig = k == 0; e.auto = n[0] % 3 == 0; e.hopper = n[0] * 10.0; e.quiet = 1e9)
 static func rich(s: Sim, level := 9, hub := true) -> void:
+	s.parts.fruit.uproot()   # out of the way of what is staged. Whoever joins or prepares a picture plants it beside that
 	if hub and s.fac.home() == null: s.old_hub()
 	for t in Data.TECHS: s.techs[t] = true
 	s.gear["*"] = Data.GEAR.keys()

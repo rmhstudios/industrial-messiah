@@ -56,7 +56,7 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `state()` | For `slow_state().parts`, twice a second. Empty is left out |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
 | `mod(key)` | When a rule needs to know how much of something there is, see "Changing how the world runs" |
-| `keep()`, `take(d)` | What is saved, and back. `take` comes last when a world is opened, so the rest of it already stands |
+| `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
 
 What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `Node3D`. `World.FEATURES` maps the same name to `scripts/client/features/NAME.gd`. Earlier rows are asked first. A test adds its own with `World.add_feature`, `World.feature(id)` finds one.
 
@@ -91,6 +91,8 @@ Behind the title screen (`World.title`) features are there and may show things, 
 | `worm_ridden` | | Somebody climbed on |
 | `giant_lost` | sub | Behemoth or Leviathan |
 | `parry` | | |
+| `ripe` | gift | A forbidden fruit hangs. Only the gift is told |
+| `ate` | gift, curse | Somebody ate it |
 
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* on joining and on every change, everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask. `Data.RULES` names the rules that have a switch, in *World rules* in the pause menu and for a new expedition.
 

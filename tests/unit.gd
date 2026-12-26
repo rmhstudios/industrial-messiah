@@ -128,7 +128,7 @@ func test_base() -> void:
 	ok(s.fac.at(Factory.tile(j.pos)) == null, "free arrival"); p.pos = s.terrain.at(Vector2(4, 0))
 	s.request(1, "build", ["bed", Vector2i(6, 6), 0]); ok(s.fac.count.get("bed", 0) == 0, "a bunk needs a room"); s.storage = {plate = 900, gear = 100}
 	s.request(1, "build", ["shack", Vector2i(-1, -1), 0]); ok(s.fac.home() != null and s.hub_cap() == 400.0, "shack holds 400, has %d" % s.hub_cap()); s.request(1, "build", ["shack", Vector2i(8, 8), 0]); ok(s.fac.count.shack == 1, "one shack only"); s.storage = {plate = 900, gear = 100}
-	s.credits = 0.0; s.storage.raw_spice = 50; s.request(1, "sell", ["raw_spice", 10]); ok(s.credits == 0.0, "no mast, no trade"); s.request(1, "build", ["mast", Vector2i(4, -4), 0]); s.request(1, "sell", ["raw_spice", 10]); ok(s.credits > 0.0, "a mast brings buyers")
+	s.credits = 0.0; s.storage.raw_spice = 50; s.request(1, "sell", ["raw_spice", 10]); ok(s.credits == 0.0, "no mast, no trade"); s.request(1, "build", ["mast", Vector2i(2, -4), 0]); s.request(1, "sell", ["raw_spice", 10]); ok(s.credits > 0.0, "a mast brings buyers")
 	var had: int = s.storage.plate; s.request(1, "build", ["room", Vector2i(4, 1), 1]); var f := s.fac; ok(f.shell.size() == 30, "30 pieces, %d" % f.shell.size()); ok(had - s.storage.plate == 43, "room cost %d" % (had - s.storage.plate))
 	ok(f.indoors(Vector2i(5, 2)) and not f.indoors(Vector2i(8, 2)) and f.has_room(), "inside is inside")
 	had = s.storage.plate; s.request(1, "build", ["room", Vector2i(7, 1), 1]); ok(f.shell.size() == 57 and had - s.storage.plate < 43, "the neighbour shares a wall: %d pieces, %d plates" % [f.shell.size(), had - s.storage.plate])
@@ -356,6 +356,60 @@ func test_keep_out() -> void:
 	var s := sim(); s.fac.keep_out = [[Vector2(41, 41), 7.0]]; ok(s.fac.kept(Vector2(47.9, 41)) and not s.fac.kept(Vector2(48.1, 41)) and not s.fac.kept(Vector2(41, 33.9)), "a square of 14 m")
 	for q in [[Vector2i(20, 20), true], [Vector2i(23, 20), true], [Vector2i(24, 20), false]]: for k in ["crate", "floor"]: var no := s.fac.can_place(k, q[0]); ok((no == "Nothing may stand by the tree") == q[1] and (q[1] or no == ""), "%s on %s: %s" % [k, q[0], no])
 	ok(s.fac.can_place("room", Vector2i(21, 20)) != "", "no room either"); ok(not s.fac.kept(s._apron(Vector2(41, 41))), "nothing is delivered there"); ok(s._lands(Vector2(60, 60), 0.0, Data.THOPTER.merged({half = Vector2(3, 3)})) and not s._lands(Vector2(44, 44), 0.0, Data.THOPTER.merged({half = Vector2(3, 3)})), "nor does a giant come down on it")
+## The tree whose fruit gives and curses.
+const NOPLACE := Vector2.INF
+func eater(seed_ := 5) -> Sim:
+	var s := Sim.new(seed_); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.join(1, "A"); s.join(2, "B"); var f: Fruit = s.parts.fruit; for p: Sim.P in s.players.values(): p.pos = s.terrain.at(f.at + Vector2(4, 0))
+	return s
+func test_fruit() -> void:
+	var s := eater(); var t := eater(); var f: Fruit = s.parts.fruit; ok(f.at.is_finite() and f.hang.is_empty() and s.slow_state().parts.fruit.hang == [], "a tree without fruit"); var told := Probe_.new(); s.add_part("probe", told)
+	s.happen("rank", "", [1]); t.happen("rank", "", [1]); ok(f.hang.size() == 3 and f.hang[2] == 1 and ["ripe", "", [f.hang[0]]] in told.told, "a rank ripens one: %s" % [f.hang]); ok(t.parts.fruit.hang == f.hang and t.parts.fruit.at == f.at, "the same in every world of this seed")
+	var had := f.hang; s.happen("rank", "", [2]); ok(f.hang[2] == 2 and f.hang != had, "the next replaces it"); ok(s.slow_state().parts.fruit.hang == [f.hang[0], 2] and s.welcome(1).parts.fruit.hang == [f.hang[0], 2] and not str(s.slow_state().parts.fruit).contains(f.hang[1]), "nobody is told the curse")
+	var rng := RandomNumberGenerator.new(); rng.seed = 1; var seen := {}; for i in 2000: var q := Fruit.draw(rng, {}); seen[q[0]] = true; seen[q[1]] = true; if Data.FRUIT.never.any(func(n): return n[0] == q[0] and n[1] == q[1]): ok(false, "%s cancels itself" % [q])
+	for k in Data.FRUIT.gifts.keys() + Data.FRUIT.curses.keys(): ok(seen.has(k), "%s is drawn" % k)
+	var all := {}; for k in Data.FRUIT.gifts: all[k] = 2
+	ok(Fruit.draw(rng, all) == [], "nothing is left to give"); for i in range(1, 17): t.happen("rank", "", [i]); t.request(1, "bite", [i])
+	ok(t.parts.fruit.eaten == all, "sixteen ranks give every gift twice: %s" % t.parts.fruit.eaten); t.happen("rank", "", [17]); ok(t.parts.fruit.hang == [], "and the seventeenth none"); ok(not t.parts.fruit.give("dominion"), "no gift a third time")
+	for k in Data.FRUIT.gifts: var g: Dictionary = Data.FRUIT.gifts[k]; ok(g.key in Data.MODS and not (g.say % roundi(absf(g.gain) * 100.0)).contains("%d"), k + " changes something and says how much")
+	for k in Data.FRUIT.curses: for m in Data.FRUIT.curses[k].mods: ok(m in Data.MODS, k + " changes something")
+	var was: Dictionary = s.slow_state().parts.fruit.eaten; s.parts.fruit.give("husbandry"); ok(was.is_empty(), "what was told does not change afterwards")
+	var u := eater(); var g: Fruit = u.parts.fruit; g.hang = ["dominion", "toil", 1]; ok(g.give("dominion") and not g.give("dominion") and g.eaten.dominion == 1, "the one that hangs is spoken for"); ok(g.give("increase") and is_equal_approx(u._cap, Data.BARE_CAP * 1.2) and g.curses.is_empty() and not g.give("manna"), "given without a curse, and the stores hold more at once")
+func test_fruit_bite() -> void:
+	var s := eater(); var f: Fruit = s.parts.fruit; var got := []; s.emit = func(m, d, to = 0): if m in ["toast", "ate"]: got.append([m, d, to])
+	var told := Probe_.new(); s.add_part("probe", told); s.happen("rank", "", [1]); var h := f.hang; s.request(1, "bite", [1]); s.request(2, "bite", [1]); ok(got == [["ate", ["A", h[0], h[1], 1200.0], 0], ["toast", ["Nothing was left", "info"], 2]], "two bite, one eats: %s" % [got]); ok(f.eaten == {h[0]: 1} and f.hang.is_empty() and f.curses.size() == 1, "once"); ok(["ate", "A", [h[0], h[1]]] in told.told, "worth telling")
+	s.happen("rank", "", [2]); s.happen("rank", "", [3]); got.clear(); for a in [[2], [], ["3"], [3.0]]: s.request(1, "bite", a)
+	ok(f.hang.size() == 3 and f.eaten.values() == [1] and got[0] == ["toast", ["Nothing was left", "info"], 1], "nobody eats a fruit they did not see"); var p: Sim.P = s.players[1]; var here := p.pos; got.clear()
+	p.pos = s.terrain.at(f.at + Vector2(40, 0)); s.request(1, "bite", [3]); p.pos = s.terrain.at(f.at + Vector2(12, 0)); s.request(1, "bite", [3]); p.pos = here; p.dead = 3.0; s.request(1, "bite", [3]); p.dead = 0.0; p.vehicle = 9; s.request(1, "bite", [3]); p.vehicle = 0; p.worm = 9; s.request(1, "bite", [3]); p.worm = 0; ok(f.hang.size() == 3 and got.is_empty(), "not from afar, not fallen, not from a seat")
+	s.request(1, "rule", ["fruit_free", false]); got.clear(); s.request(2, "bite", [3]); ok(got == [["toast", ["Only the host may eat", "bad"], 2]] and f.hang.size() == 3 and f.state().only == 1, "the host keeps it to himself"); s.trust = true; p.pos = s.terrain.at(f.at + Vector2(12, 0)); s.request(1, "bite", [3]); ok(f.hang.is_empty(), "and may, also from where a bad line saw him"); s.request(1, "rule", ["fruit_free", true]); ok(f.state().only == 0, "anyone again")
+	# gift and curse: what they do, and for how long
+	s = eater(); f = s.parts.fruit; var rest := Mods_.new(); s.add_part("rest", rest); got.clear(); s.emit = func(m, d, _to = 0): if m == "toast": got.append(d[0])
+	f.hang = ["fruitfulness", "toil", 3]; s.request(2, "bite", [3]); ok(s.mod("machines") == 1.06 and s.mod("build_cost") == 1.5 and f.state().curses == {toil = 1200}, "both at once"); var b: Sim.P = s.players[2]; s.kill_player(b); s.leave(2); for i in 600: s._second()
+	ok(f.curses.toil == 600.0 and s.mod("build_cost") == 1.5, "falling and leaving do not help"); rest.m = {wane = 0.0}; s.mods_changed(); for i in 300: s._second()
+	ok(f.curses.toil == 600.0 and s.mod("build_cost") == 1.0 and s.mod("machines") == 1.06, "a resting curse neither passes nor acts"); rest.m = {}; s.mods_changed(); for i in 599: s._second()
+	ok(s.mod("build_cost") == 1.5 and not "The curse is lifted" in got, "until the last second"); s._second(); ok(s.mod("build_cost") == 1.0 and s.mod("machines") == 1.06 and got.count("The curse is lifted") == 1 and f.curses.is_empty(), "then it is lifted and the gift stays")
+	f.hang = ["increase", "toil", 4]; s.request(1, "bite", [4]); for i in 100: s._second()
+	f.hang = ["increase", "toil", 5]; s.request(1, "bite", [5]); ok(f.curses == {toil = 1200.0} and is_equal_approx(s.mod("stores"), 1.4), "the same curse begins anew"); f.hang = ["dominion", "shame", 6]; s.request(1, "bite", [6]); ok(f.curses.size() == 2, "two may run")
+func test_fruit_save() -> void:
+	var s := eater(); var f: Fruit = s.parts.fruit; f.hang = ["increase", "toil", 1]; s.request(1, "bite", [1]); s.happen("rank", "", [2]); f.curses.toil = 700.0
+	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); s._second(); f.eaten.clear(); var t := Sim.from_save(d); var g: Fruit = t.parts.fruit; ok(g.at == f.at and g.turn == f.turn and g.hang == f.hang and g.eaten == {increase = 1} and g.curses == {toil = 700.0}, "all there: %s" % g.keep())
+	ok(t.mod("build_cost") == 1.5 and is_equal_approx(t.mod("stores"), 1.2) and is_equal_approx(t._cap, Data.BARE_CAP * 1.2), "it acts before the first tick"); ok(t.fac.can_place("crate", Factory.tile(t.terrain.at(g.at))) == "Nothing may stand by the tree" and t.fac.keep_out.size() == 1, "nothing is built there"); t.join(1, "A"); ok(g.at == f.at and t.fac.keep_out.size() == 1, "it stays where it is")
+	var u := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); ok(u.parts.fruit.keep() == g.keep(), "and again"); ok(Sim.new(3).to_save().parts.is_empty(), "nothing to keep, nothing kept")
+	var w := Sim.new(3); var o: Fruit = w.parts.fruit; o.take({at = 5, eaten = {x = 9, dominion = 7}, curses = "no"}); ok(o.eaten == {dominion = 2} and o.curses.is_empty() and not o.at.is_finite() and o.hang.is_empty() and w.fac.keep_out.is_empty(), "nonsense is left out: %s" % o.eaten)
+	o.take({at = Vector2(NAN, 1), turn = "x", hang = ["dominion", "toil", 3], eaten = {dominion = 2}, curses = {toil = 9e9, dust = -4, x = 5, shame = NAN, exile = "long"}}); ok(o.curses == {toil = 1200.0} and not o.at.is_finite() and o.turn == 0.0 and o.hang == [], "a fruit whose gift is used up is gone, too: %s %s" % [o.curses, o.hang]); for h in [5, [], ["x", "toil", 1], ["increase", "y", 1], ["increase", "toil", "1"], ["increase", "toil"]]: o.take({hang = h}); ok(o.hang.is_empty(), "no such fruit: %s" % [h])
+	w.join(1, "A"); ok(o.at.is_finite(), "and it finds its place")
+func test_fruit_ground() -> void:
+	var clear := func(s: Sim, what: String) -> void:
+		var f: Fruit = s.parts.fruit; ok(f.at.is_finite(), what + ": a tree"); if not f.at.is_finite(): return
+		var t := Vector2i((f.at / 2.0).floor()); var near := 0; for y in range(-3, 4): for x in range(-3, 4): var u := t + Vector2i(x, y); if s.fac.at(u) or range(4).any(func(l): return s.fac.piece(u, l) != null): near += 1
+		ok(near == 0 and s.terrain.is_rock(f.at.x, f.at.y) and s.home().distance_to(f.at) > 15.9 and s.home().distance_to(f.at) < 91.0, "%s: on free rock, %.0f m from home" % [what, s.home().distance_to(f.at)]); ok(s.terrain.ores.all(func(o): return o.pos.distance_to(f.at) >= 8.0), what + ": not on a vein"); ok(s.fac.can_place("crate", t) != "" and s.fac.can_place("crate", t + Vector2i(2, -2)) != "", what + ": nothing beside it")
+		var to := (s.home() - f.at).normalized(); var bough := Vector3(Fruit.BOUGH.x, 0, Fruit.BOUGH.y).rotated(Vector3.UP, f.turn); ok(Vector2(bough.x, bough.z).normalized().distance_to(to) < 0.001, what + ": the bough points home")
+	for i in range(1, 13): var s := Sim.new(i); s.join(1, "A"); clear.call(s, "seed %d" % i)
+	var old := old_world(); old.join(1, "Ada"); clear.call(old, "an old world"); var b := Sim.new(5); Stage.rich(b); Stage.base(b); b.join(1, "A"); clear.call(b, "a large base")
+	var full := Sim.new(5); full.old_hub(); for y in range(-47, 48): for x in range(-47, 48): var t := Vector2i(x, y); var c := (Vector2(t) + Vector2(0.5, 0.5)) * 2.0; if full.fac.at(t) == null and full.terrain.is_rock(c.x, c.y): full.fac.add("wall", t, 0)
+	full.raid_t = 1e9; full.join(1, "A"); var f: Fruit = full.parts.fruit; var us := Time.get_ticks_usec(); f.plant(); us = Time.get_ticks_usec() - us; ok(not f.at.is_finite() and full.fac.keep_out.is_empty(), "no free ground, no tree"); ok(us < 50000, "and looking for it takes %.1f ms" % (us / 1000.0)); full.happen("rank", "", [1]); full.request(1, "bite", [1]); ok(f.eaten.is_empty() and full.slow_state().parts.fruit.at == NOPLACE and Sim.from_save(bytes_to_var(var_to_bytes(full.to_save()))).parts.fruit.hang == f.hang, "and nothing breaks")
+	for y in range(8, 24): for x in range(8, 24): var q := full.fac.at(Vector2i(x, y)); if q: full.fac.remove(q)
+	for i in 61: f.second()
+	ok(f.at.is_finite(), "once there is room it grows within a minute")
 ## Every button does something somebody answers, every key has a name to show, and the host can only be offered rules there are.
 func test_features() -> void:
 	var read := func(f: String) -> String: return FileAccess.get_file_as_string("res://scripts/client/%s.gd" % f)
@@ -840,13 +894,13 @@ func base_sim(trusting := false) -> Sim:
 func test_stations() -> void:
 	var s := base_sim(); var p: Sim.P = s.players[1]; var said := []; s.emit = func(m, d, _t = 0): if m == "toast": said.append(d[0])
 	s.request(1, "research", ["harvester"]); ok(s.techs.is_empty() and "Build a scriptorium" in said[-1], "nothing is learned without a station: %s" % [said])
-	s.request(1, "build", ["study", Vector2i(4, -2), 1]); var st: Factory.B = s.fac.at(Vector2i(4, -2)); ok(st != null and st.type == "study", "it stands"); if st == null: return
+	s.request(1, "build", ["study", Vector2i(4, -1), 1]); var st: Factory.B = s.fac.at(Vector2i(4, -1)); ok(st != null and st.type == "study", "it stands"); if st == null: return
 	p.pos = s.terrain.at(st.center() + Vector2(0, 2.0 + 6.5)); s.request(1, "research", ["harvester"]); ok(s.techs.is_empty() and "7 m away" in said[-1] or "6 m away" in said[-1], "half a metre too far: %s" % said[-1])
 	p.pos = s.terrain.at(st.center() + Vector2(0, 2.0 + 5.5)); var had: float = s.credits; s.request(1, "research", ["harvester"]); ok(s.techs.has("harvester") and s.credits < had, "learned at the station"); ok(st.id in s.active_ids(), "and it is seen working"); run(s, 8); ok(not st.id in s.active_ids(), "for a while")
 	s.trust = true; p.pos = s.terrain.at(st.center() + Vector2(0, 2.0 + 25.0)); s.request(1, "research", ["refining"]); ok(s.techs.has("refining"), "with a slow line there is a margin"); p.pos = s.terrain.at(st.center() + Vector2(0, 2.0 + 27.0)); s.request(1, "research", ["orbital"]); ok(not s.techs.has("orbital"), "but it ends"); s.trust = false
 	# raiders leave it alone, taking it down gives everything back, it works without power and more than one may stand
 	s.hurt_building(st, 1e9); ok(s.fac.all.has(st.id), "raiders and serpents cannot break it"); had = s.storage.plate; s.request(1, "remove", [st.id]); ok(s.storage.plate == had + Data.BUILDINGS.study.cost.plate, "full refund"); ok(s.fac.station("study", p.p2()) == null, "gone")
-	p.pos = s.terrain.at(Vector2(0, 8)); for q in [Vector2i(4, -2), Vector2i(8, -2)]: s.request(1, "build", ["study", q, 0])
+	p.pos = s.terrain.at(Vector2(0, 8)); for q in [Vector2i(4, -1), Vector2i(8, -1)]: s.request(1, "build", ["study", q, 0])
 	ok(s.fac.count.study == 2 and s.fac.station("study", Vector2(18, -2)).pos.x == 8, "two of them, the closer one counts")
 	s.join(2, "Bo"); s.players[2].pos = s.terrain.at(Vector2(10, 4)); s.players[1].pos = s.terrain.at(Vector2(10, 4)); s.request(2, "research", ["orbital"]); ok(said[-1] == "Bo learned Tower of Babel", "a crew hears who it was: %s" % said[-1])
 	# an outpost far beyond the plateau
@@ -916,7 +970,7 @@ func test_workshop() -> void:
 	for k in Data.GEAR: var m := RegEx.create_from_string("\\{(\\w+)\\}").search(Data.GEAR[k].say); ok(m == null or FileAccess.get_file_as_string("res://scripts/client/pad.gd").contains(m.get_string(1) + " = \""), "a key with a name: " + k)
 	ok(not s.has_tech(Data.BUILDINGS.workshop), "nothing to make yet"); s.request(1, "research", ["blade2"]); ok(not s.techs.has("blade2"), "needs the station"); s.techs.windtraps = true; ok(s.has_tech(Data.BUILDINGS.workshop), "any plan for gear opens it"); s.techs.blade2 = true; s.techs.shield = true; s.techs.hooks = true
 	s.request(1, "craft", ["blade2"]); ok(s.gear.is_empty() and "carpenter's shop" in said[-1], "nowhere to make it: %s" % said[-1]); s.request(1, "shield", [true]); ok(not a.shield and "Make a halo" in said[-1], "a plan is not a shield")
-	s.request(1, "build", ["workshop", Vector2i(4, -2), 1]); a.pos = s.terrain.at(Vector2(10, 6)); var had: int = s.storage.plate; s.request(1, "craft", ["blade2"]); ok(s.has_gear(a, "blade2") and not s.has_gear(b, "blade2") and s.storage.plate == had - 20, "one blade for one person"); s.request(1, "craft", ["blade2"]); ok(s.storage.plate == had - 20, "never twice")
+	s.request(1, "build", ["workshop", Vector2i(4, -1), 1]); a.pos = s.terrain.at(Vector2(10, 6)); var had: int = s.storage.plate; s.request(1, "craft", ["blade2"]); ok(s.has_gear(a, "blade2") and not s.has_gear(b, "blade2") and s.storage.plate == had - 20, "one blade for one person"); s.request(1, "craft", ["blade2"]); ok(s.storage.plate == had - 20, "never twice")
 	s.request(1, "craft", ["blade3"]); ok(not s.has_gear(a, "blade3"), "not what nobody knows"); s.request(1, "craft", ["nonsense"]); s.request(1, "craft", ["shield"]); s.request(1, "shield", [true]); ok(a.shield, "now the shield works"); s.storage.steel = 0; s.request(1, "craft", ["hooks"]); ok(not s.has_gear(a, "hooks"), "no material, no hooks"); s.storage.steel = 100
 	ok(Data.sword(func(k): return s.has_gear(a, k)) == 1.5 and Data.sword(func(k): return s.has_gear(b, k)) == 1.0, "the blade counts for its owner"); var w := s.spawn_worm(Vector2(300, 0)); w.state = "circle"; w.t = 0.0; w.pos = a.p2(); s.request(1, "mount", []); ok(a.worm == 0, "no ride without hooks"); s.request(1, "craft", ["hooks"]); s.request(1, "mount", []); ok(a.worm == w.id, "and one with them")
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); t.join(7, "Ada"); t.join(8, "Bo"); ok(t.has_gear(t.players[7], "shield") and not t.has_gear(t.players[8], "shield"), "saved by name"); t.hurt_player(t.players[7], 1e9, Vector2.ZERO); ok(t.has_gear(t.players[7], "shield"), "not lost in death")
@@ -938,7 +992,7 @@ func test_press() -> void:
 func test_goal() -> void:
 	var s := base_sim(); s.join(2, "Bo"); s.request(1, "pin", ["refining"]); ok(s.slow_state().pin == ["refining", "Ada"], "everybody sees it and who set it"); s.request(2, "pin", ["orbital"]); ok(s.pin == ["orbital", "Bo"], "another one takes its place"); s.request(2, "pin", ["nonsense"]); ok(s.pin[0] == "orbital", "only what exists")
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.pin == ["orbital", "Bo"], "saved"); s.request(1, "pin", ["orbital"]); ok(s.pin.is_empty(), "the same again takes it down")
-	s.request(1, "pin", ["refining"]); s.request(1, "build", ["study", Vector2i(4, -2), 1]); s.players[1].pos = s.terrain.at(Vector2(10, 6)); s.request(1, "research", ["refining"]); ok(s.techs.has("refining") and s.pin.is_empty(), "reached"); s.request(1, "pin", ["refining"]); ok(s.pin.is_empty(), "nothing known is a goal"); ok(old_world().pin.is_empty(), "old worlds have none")
+	s.request(1, "pin", ["refining"]); s.request(1, "build", ["study", Vector2i(4, -1), 1]); s.players[1].pos = s.terrain.at(Vector2(10, 6)); s.request(1, "research", ["refining"]); ok(s.techs.has("refining") and s.pin.is_empty(), "reached"); s.request(1, "pin", ["refining"]); ok(s.pin.is_empty(), "nothing known is a goal"); ok(old_world().pin.is_empty(), "old worlds have none")
 ## A shack may stand anywhere: harvesters unload there, not at the landing point.
 func test_far_shack() -> void:
 	var s := Sim.new(5); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; var at := Vector2i(9999, 0); for i in 900: var q := Vector2i(Vector2(30, 0).rotated(i * 0.7) * (1.0 + i * 0.0006)); if at.x == 9999 and s.fac.can_place("shack", q) == "": at = q

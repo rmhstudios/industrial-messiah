@@ -26,13 +26,37 @@ const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## r
 const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1}
 
 ## Rules of the world the host can switch, by the name on the switch. Each feature adds its own once it is there.
-const RULES := {pranks = "Pranks"}
+const RULES := {pranks = "Pranks", fruit_free = "Anyone may eat"}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
 const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
 
 ## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
 const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost"]
 const FOLD := 20.0                 ## seconds to come down once nobody can fly
+
+## The forbidden fruit. Metres: nearest and farthest from home, half the side of the ground nobody may build on, how near you must be to eat.
+## Seconds: how long to hold, how long a curse lasts. `most`: how often a gift can be had. Gifts add up, a curse multiplies what it names in `MODS`.
+## `never`: pairs that would only undo each other.
+const FRUIT := {away = 16.0, far = 90.0, room = 7.0, reach = 9.0, hold = 1.5, curse = 1200.0, most = 2,
+	gifts = {
+		fruitfulness = {name = "Fruitfulness", say = "Machines %d %% faster", key = "machines", gain = 0.06},
+		abundance = {name = "Abundance", say = "Harvesters and spires dig %d %% faster", key = "digging", gain = 0.08},
+		dominion = {name = "Dominion", say = "Eyes, bows and watchmen strike %d %% harder", key = "strike", gain = 0.15},
+		discernment = {name = "Discernment", say = "The market takes %d %% more before prices fall", key = "market", gain = 0.08},
+		lightness = {name = "Lightness", say = "Everybody walks and runs %d %% faster", key = "pace", gain = 0.06},
+		increase = {name = "Increase", say = "Stores hold %d %% more", key = "stores", gain = 0.20},
+		husbandry = {name = "Husbandry", say = "Fields grow back %d %% faster", key = "regrow", gain = 0.15},
+		understanding = {name = "Understanding", say = "Research costs %d %% fewer talents", key = "research", gain = -0.05}},
+	curses = {
+		thorns = {name = "Thorns and thistles", say = "Machines a quarter slower", mods = {machines = 0.75}},
+		sweat = {name = "Sweat of thy face", say = "Nobody can run", mods = {run = 0.0}},
+		enmity = {name = "Enmity", say = "Serpents hear twice as well", mods = {serpent_ears = 2.0}},
+		nakedness = {name = "Nakedness", say = "No halo works", mods = {halo = 0.0}},
+		dust = {name = "Dust", say = "Harvesters a third slower", mods = {harvesters = 0.667}},
+		exile = {name = "Exile", say = "Nobody can fly", mods = {flight = 0.0}},
+		toil = {name = "Toil", say = "Building costs half as much again", mods = {build_cost = 1.5}},
+		shame = {name = "Shame", say = "Robes turn to fig leaves", mods = {}}},
+	never = [["fruitfulness", "thorns"], ["abundance", "dust"], ["lightness", "sweat"]]}
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.

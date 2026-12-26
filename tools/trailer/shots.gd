@@ -126,6 +126,7 @@ func prepare(sim: Sim) -> void:
 		for i in S.fight: _foe(RING + SUN * (3.0 + (i / 2) * 2.2) + SIDE * ([-1.0, 1.3, -2.8, 2.9, -0.4, 4.4][i]), ["raider", "duelist", "champion"][i % 3] if not S.get("close") else "duelist", i % 4 if not S.get("close") else 1)
 	if S.has("eyes"): for i in 2: _foe(RING + SUN * (3.2 + i * 0.9) + SIDE * (-0.9 + i * 2.0), "duelist" if i else "raider", i + 1)
 	if S.get("raid"): for i in 16: _foe(Vector2(118 + (i % 4) * 4.0, -20 + i * 2.2), ["raider", "gunner", "saboteur"][i % 3], i % 4)
+	s.parts.fruit.plant()
 	for i in S.get("people", 0) + S.get("run", 0): var p := s.join(i + 2, "crew%d" % i); crew.append(p); p.shield = false
 func _foe(at_: Vector2, kind: String, house: int) -> void: var e := s.spawn("enemy", at_, kind); e.house = house; e.maxhp = 9e5; e.hp = 9e5
 func dig(p: Vector2, yaw: float, digging := true) -> void: var e := s.spawn("harvester", p); e.yaw = yaw; e.driver = 77; e.dig = digging; e.maxhp = 9e5; e.hp = 9e5; tag.h0 = e

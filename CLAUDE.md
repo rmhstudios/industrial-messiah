@@ -7,6 +7,7 @@ The industrialization of paradise: an automation sandbox in a painted Garden of 
 ```bash
 tools/build_native.sh          # build the Rust core. Needed once after cloning and after any change in native/src
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
+tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 30 s
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
 tests/run.sh [test_name]       # unit tests, parallel
 tests/balance.sh               # campaign length for solo and groups of 2, 4 and 8, must stay 30 to 75 h
@@ -22,14 +23,16 @@ tests/server.sh                # a server rests while nobody is on it and goes o
 tests/password.sh              # who does not know the password stays out, and it never crosses the network
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world
 tests/crew.sh [scene ...]      # two real clients play the scenes in tests/crew/ together, one scene after the other. LAG=75 for a bad line. New scene: see tests/crew_bot.gd
+tests/voice.sh                 # five games talking on a bad line, one of them floods the host
 tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
 tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them
+tests/blink.sh OUT hub faces    # finds spots that blink dark or break, see docs/RENDERING.md
 tests/saves.sh                 # kills a server while it writes, fills its disk, takes files away. No world may be lost
 tests/discord.sh               # the Discord status in every situation, with real games and a stand-in for the app
 tools/shot.sh OUT 960x540 hub sand worm2 fight   # staged screenshots, works on software Vulkan. EXTRA="--set-rt 3" adds flags
 ```
 
-Look at a screenshot after any visual change. `--shot eyes` shows every first person tool and blow, `ride` and `drum` the serpent camera and the ram's horn, `duel` a whole fight in pictures, `grove` and `river` the wind and the water, `stream` somebody wading, `arms` the hands. `tools/strip.sh OUT.png ACT WHO` lays one movement out as a strip. `tools/look.sh OUT.png NAME` shows one model. Do not judge a shader or model from code.
+Look at a screenshot after any visual change. `--shot eyes` shows every first person tool and blow, `ride` and `drum` the serpent camera and the ram's horn, `duel` a whole fight in pictures, `grove` and `river` the wind and the water, `stream` somebody wading, `arms` the hands, `mirror` the screen where you choose your looks. `tools/strip.sh OUT.png ACT WHO` lays one movement out as a strip. `tools/look.sh OUT.png NAME` shows one model, `tools/looks.sh` everything a pilgrim can wear. Do not judge a shader or model from code.
 
 ## Where things are
 
@@ -41,10 +44,12 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |
+| `scripts/client/voice.gd`, `scripts/talk.gd` | Voice chat and the tongue of angels. The sound itself is `native/src/voice.rs` and `tongue.rs`. See "Voices" in `docs/NETWORKING.md` |
 | `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files. On a Mac `mac_rays.metal` traces, a copy to keep in step |
 | `native/src/` | Rust: terrain, spice, factory, belts, ground, figures, `strokes` (sword paths), `tempo` (time in a fight), cloth, `garden` (plants, flow of water), `leaves` (loose ones), `water` (what bodies do to it), worms, vehicles, rays on a Mac |
 | `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces, `post.gdshader` paints the finished picture |
-| `tools/blender/models.py`, `eden.py`, `people.py` | All models as code: buildings, creatures and plants, people. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
+| `scripts/look.gd`, `scripts/client/likeness.gd` | What a pilgrim looks like, and the screen to choose it. Read "Your likeness" in `docs/ART_GUIDE.md` before adding hair or raiment |
+| `tools/blender/models.py`, `eden.py`, `people.py`, `wear.py` | All models as code: buildings, creatures and plants, people, what people wear. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
 | `docs/` | Read the one for the area you touch. `docs/ARCHITECTURE.md` first |
 
 ## Names in code and names on screen

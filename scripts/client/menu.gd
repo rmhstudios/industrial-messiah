@@ -18,7 +18,8 @@ func _process(_d: float) -> void:
 	while lan.get_available_packet_count() > 0:
 		var a = bytes_to_var(lan.get_packet()); var from := lan.get_packet_ip(); if a is Array and a.size() == 5 and a[0] == "IMSS" and not found.has(from): found[from] = a; _news = true
 	if _news and page == "join" and not Pad.typing(): go("join", false)   # not while someone types an address on the screen
-var _news := false
+	if glass and get_parent().scene: glass.in_ = get_parent().scene; glass.in_.director.glass = glass
+var _news := false; var glass: Likeness   ## the page where you choose what you look like. You stand in the garden behind it
 ## Controller, see pad.gd
 func pad_root() -> Control: return panel
 var legal := 0   ## which half of the credits
@@ -39,6 +40,7 @@ static func _licences() -> PackedStringArray:
 func pad_back() -> void: if page != "home": go("load" if page == "past" else "home")
 func go(p: String, anim := true) -> void:
 	page = p; _news = false; if panel: panel.queue_free()
+	if glass: glass.queue_free(); glass = null; get_parent()._live.call_deferred()
 	note.text = ""; var c := UI.v(12 if p != "new" else 9)
 	if p == "home":
 		panel = Control.new(); panel.set_anchors_preset(Control.PRESET_FULL_RECT); panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(panel); c.offset_left = 84; c.offset_top = 36; c.offset_right = 760; panel.add_child(c)
@@ -46,7 +48,7 @@ func go(p: String, anim := true) -> void:
 			var l := UI.label(q[0], q[1], UI.INK, "title", 800); l.add_theme_color_override("font_outline_color", UI.BONE); l.add_theme_constant_override("outline_size", int(q[1] * 0.12)); c.add_child(l)
 		row = UI.v(12); row.anchor_top = 1.0; row.anchor_bottom = 1.0; row.offset_left = 92; row.offset_bottom = -64; row.grow_vertical = Control.GROW_DIRECTION_BEGIN; panel.add_child(row); var bs := row; var saves := Saves.list()
 		if saves.size() > 0: bs.add_child(_big("Continue", func(): _host({save = saves[0].name}), true))
-		for q in [["New expedition", "new"], ["Load", "load"], ["Join a crew", "join"], ["Settings", "settings"], ["Credits", "credits"]]: if q[1] != "load" or saves.size() > 0: bs.add_child(_big(q[0], go.bind(q[1]), saves.is_empty() and q[1] == "new"))
+		for q in [["New expedition", "new"], ["Load", "load"], ["Join a crew", "join"], ["Your likeness", "likeness"], ["Settings", "settings"], ["Credits", "credits"]]: if q[1] != "load" or saves.size() > 0: bs.add_child(_big(q[0], go.bind(q[1]), saves.is_empty() and q[1] == "new"))
 		bs.add_child(_big("Quit", func(): get_tree().quit()))
 	else:
 		var g := UI.frame(); panel = g; g.add_child(c); var sz := Vector2(632, 444)
@@ -74,8 +76,10 @@ func go(p: String, anim := true) -> void:
 				else:
 					c.add_child(UI.scroll(l, Vector2(680, 460)))
 					_fill(l)
+			"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); glass = Likeness.new(); root.add_child(glass); glass.fill(c, g, go.bind("home")); get_parent()._live()
 			"settings": sz = Vector2(996, 684); hud_tools.settings_page(c, self, go.bind("home"))
 		g.custom_minimum_size = sz; g.anchor_left = 0.5; g.anchor_right = 0.5; g.anchor_top = 0.5; g.anchor_bottom = 0.5; g.offset_left = -sz.x / 2; g.offset_right = sz.x / 2; g.offset_top = -sz.y / 2; g.offset_bottom = sz.y / 2; g.pivot_offset = sz * 0.5; root.add_child(g)
+		if p == "likeness": g.anchor_left = 1.0; g.anchor_right = 1.0; g.offset_left = -sz.x - 24.0; g.offset_right = -24.0; g.pivot_offset.x = sz.x
 	_fit(); panel.set_meta("slot", p); panel.set_meta("keep", p == "home"); panel.set_meta("back", "" if p == "home" else "back"); if anim: UI.appear(panel)
 ## A large interface scale leaves little room: what is up shrinks until all of it can be seen.
 func _fit() -> void:

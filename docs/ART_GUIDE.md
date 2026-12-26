@@ -89,6 +89,18 @@ On foot you see your own hands bound in linen (*Your hands* in the settings offe
 - **One set of poses.** Others see the same action from outside, so a new tool needs a carrying pose in `ready` and a look from both sides.
 - A tool is part of the worker model in `tools/blender/people.py` (`TOOLS`). The shader hides all but the one in use.
 
+### Your likeness
+
+Everybody chooses what they look like, in the title or in the menu while on foot (`likeness.gd`), and sees it on the pilgrim itself, in the garden. The brothers who guard you are a dozen strangers from `Look.any`.
+
+- **A look is a short row of bytes** (`scripts/look.gd`): what is worn, the colours, how the face is shaped. It is kept in the profile, not in the save, and goes over the wire as `look`. `Look.clean` makes anything that arrives valid. Add to the END of a list or of the row, never in between.
+- **Parts are models of their own** in `tools/blender/wear.py`: hair, beard, raiment, crown, light, cloak. `people.py` keeps face, hands, sandals and tools. A part is loaded when somebody first wears it, and one batch draws all who do, so a crew of eight costs no more than eight of the same.
+- **Colours are not materials.** The shader reads them from a small texture, one row for each person (`Figures.wear`). A model uses the dyed names in `Mats.DYE`: `skin`, `hair`, `hairlight`, `cloth` (linen), `wool`, `leather` (cord), `band`, `cape`, `halo`.
+- **Faces are bent in the shader** (`likeness` in `surf.gdshaderinc`), the same way for face, beard and crown, so nothing comes apart. Hair under a wrap or a hood is pressed flat there, too.
+- **Hems** carry a second UV: along the cloth, and the height above the edge. A new pattern is a case in `hem`.
+- **Something new**: model in `wear.py`, entry in `Look`, `tools/looks.sh OUT.png hair close` to judge it beside the others, `tools/looks.sh assets/ui/likeness.png icons` for its small picture. Then look at it in the game: `--shot mirror --tab 2 --saint 3 --clock 0.95`.
+- Eyes stay white and shining whatever is chosen. Enemies are never dressed with these parts.
+
 ### Cloth
 
 Capes hang from the shoulders and collide with torso, arms, legs and ground. They are solved after the pose, in parallel, at half rate more than 10 m away. `tests/run.sh test_cape` checks that none goes through the body.

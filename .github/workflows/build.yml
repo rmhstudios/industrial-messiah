@@ -76,7 +76,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { suite: [check, unit, balance, defence, opening, tow, pad, play, net, crew, feel, frames, discord, saves] }
+      matrix: { suite: [check, unit, balance, defence, opening, tow, pad, play, net, crew, voice, feel, frames, discord, saves] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -120,11 +120,9 @@ jobs:
       - run: |
           [ ${{ matrix.preset }} != macOS ] || tools/ci/mac_shaders.sh
           tools/ci/import.sh
-          mkdir -p build/${{ matrix.dir }}
           # Shaders are compiled into the build, so players do not wait for them. That needs a graphics driver, a software one will do.
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers > /dev/null
-          xvfb-run -a godot --path . --rendering-method forward_plus --audio-driver Dummy --export-release ${{ matrix.preset }} build/${{ matrix.dir }}/${{ matrix.file }} 2>&1 | tee export.txt | grep -vE '^\[ *[0-9]+% \]' || true
-          grep -qE 'baking_shaders|MAC SHADERS' export.txt || { echo "Shaders were not compiled into this build"; exit 1; }
+          xvfb-run -a tools/export.sh ${{ matrix.preset }} build/${{ matrix.dir }}/${{ matrix.file }}
           ls -la build/${{ matrix.dir }}; test -s build/${{ matrix.dir }}/${{ matrix.file }}
       - uses: actions/upload-artifact@v4
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: 'build/${{ matrix.dir }}', if-no-files-found: error }
@@ -157,12 +155,31 @@ jobs:
           grep -q 'SERVER listening' log.txt
           ! grep -q 'SCRIPT ERROR' log.txt
 
+  # The way a new player starts it, with pictures. On 24.04, because the drawing in software of 22.04 needs minutes for a picture.
+  fresh:
+    name: First start
+    needs: export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: IndustrialMessiah-linux, path: game }
+      - name: First start with nothing stored
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null
+          chmod +x game/IndustrialMessiah.x86_64
+          xvfb-run -a -s "-screen 0 640x360x24" tools/ci/fresh.sh game/IndustrialMessiah.x86_64 fresh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: linux-fresh, path: 'fresh/*.*', if-no-files-found: ignore }
+
   # Every playable build goes to the Releases page. A push to main publishes the version in scripts/data.gd if it is
   # new, and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    needs: [test, native-test, smoke]
+    needs: [test, native-test, smoke, fresh]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: { contents: write }
@@ -197,6 +214,13 @@ jobs:
       - name: Shaders
         env: { GH_TOKEN: '${{ github.token }}' }
         run: tools/ci/mac_bake.sh
+      - name: First start with nothing stored
+        run: |
+          Z=$(ls build/macos/*.zip 2>/dev/null || ls dist/*.zip); mkdir app; unzip -q "$Z" -d app
+          PRESET=1 SIZE=640x360 LIMIT=300 tools/ci/fresh.sh "$(find app -path '*Contents/MacOS/*' -type f | head -1)" fresh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-fresh, path: 'fresh/*.*', if-no-files-found: ignore }
       - name: Ray tracing
         continue-on-error: true   # these Macs are virtual, and theirs is a slow graphics chip that gives up now and then
         run: tools/ci/mac_rays.sh

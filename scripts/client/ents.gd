@@ -72,7 +72,7 @@ func crowd(ps: Array) -> void:
 	var seen := {}; var own := steered()
 	for a in ps:
 		var id: int = a[0]; seen[id] = true; var p: Dictionary = people.get(id, {})
-		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], look = a[12], shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = Track.Beat.new(), track = Track.new(), on = 0, seat = 0}; people[id] = p; p.track.seat(p.beat, a[1], a[2])
+		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], look = a[12], shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = Track.Beat.new(), track = Track.new(), on = 0, seat = 0}; people[id] = p; dress(id); p.track.seat(p.beat, a[1], a[2])
 		var late: bool = a[13] == -w.my_id and w.player.vehicle != 0 and not w.player.puppet   # you got in, the host has yet to hear
 		if (id != w.my_id or w.player.puppet) and not late:
 			if p.on and a[13] == 0: p.track.seat(p.beat, p.get("at", p.pos), p.yaw)   # they walk on from where you saw them sit
@@ -80,8 +80,12 @@ func crowd(ps: Array) -> void:
 		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; p.look = a[12]; p.burns = w.has_gear("blade3", id); if id == w.my_id or a[9] <= 0.0 or late: continue
 		p.beat.heard(a[9]); p.track.push(a[9], a[1], a[2]); var e: Dictionary = view.get(p.vehicle if p.vehicle else p.worm, {})
 		if e and e.id != own and e.driver == id and _by_player(e): e.track.follow(p.beat, _at3(e), e.yaw); e.track.push(a[9], Vector3(a[10].x, a[10].y if e.kind in Data.FLIES else 0.0, a[10].z), a[11])
-	for id in people.keys(): if not seen.has(id): w.figs.nat.release(people[id].fig); if people[id].shield: people[id].shield.queue_free()
+	for id in people.keys(): if not seen.has(id): _let(people[id].fig); if people[id].shield: people[id].shield.queue_free()
 	for id in people.keys(): if not seen.has(id): people.erase(id)
+
+## Puts on what someone has chosen.
+func dress(id: int) -> void: if people.has(id): w.figs.wear(people[id].fig, World.mine() if id == w.my_id else Look.clean(w.looks.get(id)), id)
+func _let(f: int) -> void: w.figs.undress(f); w.figs.nat.release(f)
 
 ## Your sword, judged by what you see. Shows the result and returns the ids for the host.
 func cut(heavy: bool, yaw: float) -> Array:
@@ -112,7 +116,10 @@ func _make(a: Array) -> Dictionary:
 			e.node = Mats.node("serpent_head"); add_child(e.node); e.dust = w.fx.emitter("soil", 70, w.fx.proc(2.2, 1.9, Vector2(1.5, 5), Vector3.UP, 72.0, Vector3(5, 0.4, 5), Vector3(0.5, -3.0, 0.3), 2.0, 0.8), 2.2); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
 			var k: float = Data.OLD_WORM.size if e.sub == "old" else 1.0; e.pour = w.fx.emitter("petal", 220, w.fx.proc(2.6, 0.95 * k, Vector2(0.3, 3.0), Vector3.DOWN, 80.0, Vector3(3.8, 1.8, 3.8) * k, Vector3(0.6, -7.0, 0.4), 1.0), 2.6); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
 		"wreck": _wreck(e)
-		"enemy", "guard": e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if e.sub == "champion" else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0))); if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
+		"enemy", "guard":
+			e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if e.sub == "champion" else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0)))
+			if e.kind == "guard": _brother(e.fig, e.id)
+			if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
 func _bubble(c: Color) -> MeshInstance3D:
 	var m: MeshInstance3D = MeshInstance3D.new(); m.mesh = Mats.model("shield")[0].mesh.duplicate(); var s := ShaderMaterial.new(); s.shader = load("res://shaders/shield.gdshader"); s.set_shader_parameter("noise_t", Mats.tex("noise")); s.set_shader_parameter("col", c); s.set_shader_parameter("power", 0.45); m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.scale = Vector3(0.62, 1.05, 0.62); add_child(m); return m
@@ -191,11 +198,14 @@ func _drop(e: Dictionary) -> void:
 	ride.forget(e.id); worms.forget(e.id)
 	if e.get("lift"): _park(e)
 	for k in ["node", "dust", "shield", "rope", "pour"]: if e.get(k): e[k].queue_free()
-	if e.fig >= 0: w.figs.nat.release(e.fig)
+	if e.fig >= 0: _let(e.fig)
+## The brothers are a dozen different men and women, and each stays who he or she is.
+func _brother(f: int, id: int) -> void: w.figs.wear(f, Look.any(100 + id % 12), "brother %d" % (id % 12))
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
 	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if sub == "champion" else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
+	if f >= 0 and sub == "guard": _brother(f, id)
 	if f >= 0: corpses.append([f, pos, yaw, 6.0, view.get(id, {}).get("house", 0)])
-	if corpses.size() > 14: w.figs.nat.release(corpses[0][0]); corpses.pop_front()
+	if corpses.size() > 14: _let(corpses[0][0]); corpses.pop_front()
 
 func ground(p: Vector2) -> float: return w.terrain.height(p.x, p.y)
 func update(dt: float) -> void:
@@ -213,7 +223,7 @@ func update(dt: float) -> void:
 	if wn > 0: _waves.resize(4); w.tv.mat.set_shader_parameter("wave", _waves)
 	for id in people: if id != w.my_id and not people[id].on: _up_person(id, people[id], dt)
 	for i in range(corpses.size() - 1, -1, -1):
-		var c: Array = corpses[i]; c[3] -= dt; w.figs.nat.put(c[0], c[1] - Vector3.UP * maxf(0.0, 1.5 - c[3]) * 0.4, c[2], c[2], Figures.DEAD, 0.0, 0.0, 0, c[4] + 1.0, 0.0); if c[3] <= 0.0: w.figs.nat.release(c[0]); corpses.remove_at(i)
+		var c: Array = corpses[i]; c[3] -= dt; w.figs.nat.put(c[0], c[1] - Vector3.UP * maxf(0.0, 1.5 - c[3]) * 0.4, c[2], c[2], Figures.DEAD, 0.0, 0.0, 0, c[4] + 1.0, 0.0); if c[3] <= 0.0: _let(c[0]); corpses.remove_at(i)
 
 ## What you drive is drawn after you have moved it and before the camera looks. A frame late, it would tremble in front of it at an uneven frame rate.
 const DRIVEN := ["harvester", "thopter", "airlifter"]
@@ -539,6 +549,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if p.on and (not me or pl.puppet): var s := seat_at(p.on, p.seat, id); at = s.origin; p.pos = at; p.spd = 0.0; if an not in FIGHTS: p.yaw = s.basis.get_euler().y
 	if p.dead: an = Figures.DEAD
 	elif me and an == Figures.WIND and pl.inside(): an = Figures.IDLE   # through your own eyes the blade stays in the picture until it is swung
+	if me and pl.glass: an = Figures.IDLE; wp = 0; p.look = p.yaw + clampf(wrapf(pl.glass.turned(), -PI, PI), -0.55, 0.55) * float(absf(wrapf(pl.glass.turned(), -PI, PI)) < 2.0)
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.25 if p.get("burns", false) else 0.0, 0.0)
 	if me: w.figs.nat.eyes(p.fig, pl.inside() and pl._in > 0.5, pl.yaw, pl.pitch)
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))

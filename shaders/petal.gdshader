@@ -11,5 +11,5 @@ void vertex() {
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0; float w = sqrt(max(0.0, 1.0 - q.y * q.y)) * (0.75 - 0.25 * q.y); if (abs(q.x) > w || age > 0.97) { discard; }
 	float k = fract(seed * 13.7); vec3 c = seed < torn ? mix(vec3(0.16, 0.42, 0.16), vec3(0.42, 0.62, 0.14), k) : (k < 0.34 ? vec3(0.92, 0.22, 0.36) : (k < 0.58 ? vec3(0.95, 0.90, 0.84) : (k < 0.80 ? vec3(0.95, 0.62, 0.10) : vec3(0.50, 0.38, 0.88))));
-	ALBEDO = c * (0.86 + 0.14 * q.y); BACKLIGHT = c * 0.5; ROUGHNESS = 1.0; if (!FRONT_FACING) { NORMAL = -NORMAL; }
+	ALBEDO = c * (0.86 + 0.14 * q.y); BACKLIGHT = c * 0.5; ROUGHNESS = 1.0;
 }

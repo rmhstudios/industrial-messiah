@@ -18,6 +18,8 @@ uniform float rush = 0.0;      // a blow has just landed: every stroke flies out
 uniform float wrath = 0.0;     // 1: only ink, bone and blood are left
 global uniform vec4 sand_color; global uniform float dark;
 const vec3 W = vec3(0.2126, 0.7152, 0.0722), PLUM = vec3(0.165, 0.095, 0.215);
+// One broken pixel must not become a black dab. Read from the bits, because a compiler in a hurry takes isnan() to be false.
+bool bad(vec3 v) { uvec3 b = floatBitsToUint(v) & uvec3(0x7f800000u); return any(equal(b, uvec3(0x7f800000u))); }
 // The ground coat: the calmest of four neighbourhoods wins, which keeps edges and flattens the rest. Every tap lies between
 // four pixels, so four of them see what sixteen would.
 vec3 coat(vec2 u, vec2 px) {
@@ -25,7 +27,7 @@ vec3 coat(vec2 u, vec2 px) {
 	for (int k = 0; k < 4; k++) {
 		vec2 s = vec2(k % 2 == 0 ? 1.0 : -1.0, k < 2 ? 1.0 : -1.0) * px;
 		vec3 a = textureLod(screen, u + s * vec2(0.4, 0.5), 0.0).rgb, b = textureLod(screen, u + s * vec2(2.4, 0.4), 0.0).rgb, c = textureLod(screen, u + s * vec2(0.5, 2.5), 0.0).rgb, d = textureLod(screen, u + s * vec2(2.3, 2.3), 0.0).rgb;
-		vec3 m = (a + b + c + d) * 0.25, v = abs((a * a + b * b + c * c + d * d) * 0.25 - m * m); float e = v.r + v.g + v.b; if (e < low) { low = e; best = m; }
+		vec3 m = (a + b + c + d) * 0.25, v = abs((a * a + b * b + c * c + d * d) * 0.25 - m * m); float e = v.r + v.g + v.b; if (e < low && !bad(m)) { low = e; best = m; }
 	}
 	return best;
 }
@@ -40,7 +42,7 @@ void dabs(inout vec3 col, inout float lit, inout float body, vec2 at, vec2 asp, 
 	for (int i = -1; i <= 1; i++) { for (int j = -1; j <= 1; j++) {
 		vec2 id = g + vec2(float(i), float(j)); vec3 r = hash(id, s * 91.0), r2 = hash(id + 17.0, s * 53.0); if (r.z <= top) { continue; }
 		vec2 c = (id + 0.5 + (r.xy - 0.5) * 0.7) * s, d = at - c; if (dot(d, d) > s * s * 1.10) { continue; }
-		vec2 u = (c - drift) / asp, e = vec2(s * 0.55) / asp; vec3 own = textureLod(screen, u, lod).rgb; if (apart(own, here) > near) { continue; }
+		vec2 u = (c - drift) / asp, e = vec2(s * 0.55) / asp; vec3 own = textureLod(screen, u, lod).rgb; if (bad(own) || apart(own, here) > near) { continue; }
 		float lum = dot(own, W), a = (dot(textureLod(screen, u + vec2(e.x, 0.0), lod).rgb, W) - lum) * 1.5, b = (dot(textureLod(screen, u + vec2(0.0, e.y), lod).rgb, W) - lum) * 1.5;
 		float turn = (textureLod(noise_t, c * 0.30, 3.0).g - 0.5) * 5.0 + (r2.x - 0.5) * 0.7 + 0.15; vec2 f = vec2(cos(turn), sin(turn)), t = vec2(-b, a); float n = length(t);
 		if (dot(t, f) < 0.0) { t = -t; } f = normalize(mix(f, t / max(n, 1e-4), smoothstep(0.012, 0.07, n)) + 1e-4); if (rush > 0.01) { vec2 o = c - drift - 0.5 * asp; float far = length(o); o /= max(far, 1e-3); if (dot(o, f) < 0.0) { f = -f; } f = normalize(mix(f, o, rush * smoothstep(0.10, 0.45, far))); }
@@ -70,7 +72,7 @@ void fragment() {
 	float res = 1.0 / SCREEN_PIXEL_SIZE.y / 1080.0; vec2 asp = vec2(SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, 1.0), px = SCREEN_PIXEL_SIZE * max(res, 0.6), u = SCREEN_UV, q = u - 0.5; float v = dot(q, q);
 	vec2 at = u * asp + drift; vec3 n1 = texture(noise_t, at * 2.3).rgb, n2 = texture(noise_t, at * vec2(9.0, 7.0) + 0.3).rgb;
 	float fine = 0.0, near_by = 0.0; for (int i = 0; i < 6; i++) { if (faces[i].z > 0.0) { fine = max(fine, smoothstep(1.0, 0.55, length((u - faces[i].xy) * asp) / faces[i].z)); near_by = max(near_by, smoothstep(1.0, 0.7, length((u - faces[i].xy) * asp - vec2(0.0, faces[i].z * 2.0)) / (faces[i].z * 3.0))); } }
-	vec3 raw = textureLod(screen, u, 0.0).rgb; float lit = 0.0, body = 0.5, load = mix(1.0, 0.55, fine);
+	vec3 raw = textureLod(screen, u, 0.0).rgb; if (bad(raw)) { raw = coat(u, px * 2.0); } float lit = 0.0, body = 0.5, load = mix(1.0, 0.55, fine);
 	if (paint > 0.0) {
 		vec2 br = px * mix(1.0, 0.40, fine); raw = mix(raw, coat(u + ((n2.rg - 0.5) * 1.6) * br * (1.0 - fine), br), paint * mix(1.0, 0.45, fine)); float pl = log2(1.0 / SCREEN_PIXEL_SIZE.y);
 		dabs(raw, lit, body, at, asp, 0.030, pl - 6.8, 0.085, paint * (1.0 - near_by) * 0.80); if (small) { dabs(raw, lit, body, at, asp, 0.0135, pl - 8.0, 0.105, paint * (1.0 - fine) * mix(0.72, 0.45, near_by)); }

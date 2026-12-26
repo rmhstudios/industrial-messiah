@@ -42,7 +42,9 @@ func test_cockpit() -> void:
 
 ## As much of a client as being held needs, on the land of a real sim.
 class Hall:
-	var terrain: Terrain; var fac: Factory; var figs = self; var nat := NativeFigures.new(); var ents := EntView.new(); var player := Player.new(); var hud = self; var tempo = self; var sky = self; var clock := 0.5; var slow := 1.0; var my_id := 1; var st := {techs = {}}
+	var terrain: Terrain; var fac: Factory; var figs = self; var nat := NativeFigures.new(); var ents := EntView.new(); var player := Player.new(); var hud = self; var tempo = self; var sky = self; var clock := 0.5; var slow := 1.0; var my_id := 1; var st := {techs = {}}; var looks := {}
+	func wear(_fig: int, _look: PackedByteArray, _key: Variant) -> void: pass
+	func undress(_fig: int) -> void: pass
 	func on_build(_t: String) -> void: pass
 	func has_gear(_k: String, _id := 0) -> bool: return false
 	func feature(_id: String) -> Feature: return null

@@ -1,0 +1,31 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/surf_cut.gdshader" id="1_p7xvk"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_p7xvk")
+shader_parameter/tint = Color(0.5, 0.5, 0.5, 1)
+shader_parameter/uv_scale = 0.35
+shader_parameter/detail = 1.0
+shader_parameter/bump = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/rough = 0.8
+shader_parameter/dust = 0.8
+shader_parameter/wear = 0.7
+shader_parameter/wear_tint = Color(0.55, 0.55, 0.55, 1)
+shader_parameter/wear_metal = 0.6
+shader_parameter/wear_rough = 0.35
+shader_parameter/through = 0.0
+shader_parameter/settle = 1.0
+shader_parameter/grime = 0.0
+shader_parameter/flake = 0.0
+shader_parameter/seams = 0.0
+shader_parameter/joint = 0
+shader_parameter/macro = 1.0
+shader_parameter/glow = Color(0, 0, 0, 1)
+shader_parameter/glow_power = 0.0
+shader_parameter/anim = 0
+shader_parameter/chevrons = false
+shader_parameter/cut_lo = Vector3(0, 0, 0)
+shader_parameter/cut_hi = Vector3(0, 0, 0)

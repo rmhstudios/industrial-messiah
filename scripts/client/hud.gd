@@ -28,6 +28,10 @@ func _ready() -> void:
 	var ph := UI.h(10); rv.add_child(ph); pw_box = UI.v(3); ph.add_child(pw_box); pw_l = UI.label("", 14, UI.BONE, "body", 500); pw_box.add_child(pw_l); pw_box.add_child(r_power); clock = UI.label("", 15, UI.BONE, "num", 500); clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL; clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER; clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; ph.add_child(clock)
 	rv.add_child(r_threat); sign_l = UI.label("", 14, UI.STAMP, "body", 600); sign_l.position = Vector2(10, 7); r_threat.add_child(sign_l)
 	radar = Control.new(); radar.custom_minimum_size = Vector2(W_, 210); radar.mouse_filter = Control.MOUSE_FILTER_IGNORE; radar.draw.connect(_draw_radar); col.add_child(radar); disc = _land(Vector2(224, 224), false); disc.position = RC - Vector2(112, 112); disc.show_behind_parent = true; radar.add_child(disc)
+	# who is speaking, under the needle
+	talk_box = UI.tag(Vector4(14, 7, 16, 8)); talk_box.size_flags_horizontal = Control.SIZE_SHRINK_END; talk_box.visible = false; col.add_child(talk_box); var tb := UI.v(3); talk_box.add_child(tb)
+	for i in 4: var q := UI.h(9); tb.add_child(q); var g := UI.Gauge.new(UI.Gauge.FLAME, Vector2(20, 24), Color("f6b73c")); var n := UI.label("", 14, UI.BONE, "body", 500); var z := UI.label("in tongues", 13, UI.DIM); for c: Control in [g, n, z]: q.add_child(c)
+	for q in tb.get_children(): talk_rows.append(q); q.visible = false
 	# the sill: what your body holds
 	vit = UI.Plate.new(Vector4(40, 14, 40, 16), {cut = Vector4(16, 16, 0, 0), lip = 7.0}); _pin(vit, 0.5, 1, Vector2(0, 8), Vector2.ZERO); vit.grow_horizontal = Control.GROW_DIRECTION_BOTH; vit.grow_vertical = Control.GROW_DIRECTION_BEGIN; var vh := UI.h(18); vit.add_child(vh); vh.add_child(r_wa)
 	hp_box = UI.h(12); vh.add_child(hp_box); hp_l = UI.label("", 26, UI.BONE, "num", 700); hp_l.custom_minimum_size.x = 56; hp_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hp_box.add_child(hp_l); var hv := UI.v(5); hv.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hp_box.add_child(hv); hv.add_child(r_hp); hv.add_child(r_sh); vh.add_child(r_pack)
@@ -52,6 +56,15 @@ func _pin(c: Control, ax: float, ay: float, o: Vector2, s: Vector2, to: Control 
 	c.anchor_left = ax; c.anchor_right = ax; c.anchor_top = ay; c.anchor_bottom = ay; c.offset_left = o.x; c.offset_top = o.y; c.offset_right = o.x + s.x; c.offset_bottom = o.y + s.y; if ax == 1.0: c.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	to.add_child(c)
 
+## Who is speaking, you first. The rows are there from the start.
+var talk_box: UI.Plate; var talk_rows: Array = []
+func _talkers(l: Array) -> void:
+	talk_box.visible = l.size() > 0; hint_box.modulate.a = 0.0 if talk_box.visible and hint_box.get_global_rect().intersects(talk_box.get_global_rect()) else 1.0   # a large interface on a small screen has no room for both
+	for i in 4:
+		var q: Control = talk_rows[i]; q.visible = i < l.size(); if q.visible: (q.get_child(0) as UI.Gauge).value = clampf(l[i][1] * 5.0, 0.0, 1.0); (q.get_child(1) as Label).text = _who(l[i][0]); q.get_child(2).visible = l[i][2]
+func _who(id: int) -> String:
+	for p in w.st.get("players", []): if p[0] == id: return p[1]
+	return ""
 ## The plate with water and spice stands in the middle, and in a cab at the left, clear of the dials.
 func _sill(cab: bool) -> void:
 	var ax := 0.0 if cab else 0.5; if vit.anchor_left == ax: return
@@ -196,7 +209,7 @@ func _hint() -> void:
 			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "sword"}.get(q[1], q[1])])
 		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} ram's horn")
 		t = "     ".join(k)
-	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("     {a} say something" if Net.online else "")
+	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("     {talk} talk     {tongue} tongue of angels     {a} say something" if Net.online else "")
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
@@ -206,9 +219,10 @@ func _frame(dt: float) -> void:
 	if nxt: _fill(nxt, FILL_US); if nxt.jobs.is_empty(): var e := nxt; nxt = {}; _show(e, false)
 	var s := w.st; shown_ext = lerpf(shown_ext, s.ext, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(roundf(shown_ext)); credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
 	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); if prompt.visible: prompt_l.text = t.text; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on
+	overlay.visible = win == null or tab != "likeness"; if win and tab == "likeness" and not _foot(): close()
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
-	overlay.queue_redraw(); main.visible = win == null; radar.visible = win == null; right.visible = win == null or win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
+	_talkers(Voice.speaking()); overlay.queue_redraw(); main.visible = win == null; radar.visible = win == null; right.visible = win == null or tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
 	if Engine.get_process_frames() % 10 == 0: _hint()
 	perf.visible = Settings.v.stats; if perf.visible: perf.text = "%d fps   frame %.1f ms   script %.2f ms   sim %.2f ms\n%d draws   %.2f M tris   %d streams   scale %d %%" % [Engine.get_frames_per_second(), 1000.0 / maxf(1, Engine.get_frames_per_second()), w.frame_ms, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, w.fac.belts, get_viewport().scaling_3d_scale * 100]
 
@@ -307,6 +321,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_M: command("map")
 		KEY_I: command("stores")
 		KEY_J: command("deeds")
+		KEY_K: command("tongue")
 		KEY_O: command("tablets")
 		KEY_ENTER: command("chat")
 		KEY_ESCAPE:
@@ -320,6 +335,8 @@ func command(a: String) -> bool:
 	match a:
 		"build", "research", "market", "map", "stores", "deeds": toggle(a)
 		"chat": _chat(true)
+		"tongue": Voice.swap_tongue()
+		"talk": pass   # Voice looks at the button itself
 		"bare": root.visible = not root.visible
 		"picture": DirAccess.make_dir_recursive_absolute("user://shots"); get_viewport().get_texture().get_image().save_png("user://shots/%d.png" % Time.get_unix_time_from_system()); toast("Picture saved")
 		_: return w.command(a) != null
@@ -330,7 +347,7 @@ const ORDER := ["build", "research", "market", "map", "stores", "deeds"]
 func pad_mode() -> String: return w.player.pad_mode()
 func pad_let_go() -> void: w.player.pad_let_go()
 func pad_do(a: String, press: bool, b := "") -> void:
-	var mine := a in ORDER or a in ["chat", "bare", "picture", "pause"]; if not mine: w.player.pad_do(a, press, b); return
+	var mine := a in ORDER or a in ["chat", "bare", "picture", "pause", "talk", "tongue"]; if not mine: w.player.pad_do(a, press, b); return
 	if not press: return
 	if a != "pause": command(a)
 	elif win: close()
@@ -338,7 +355,7 @@ func pad_do(a: String, press: bool, b := "") -> void:
 func pad_root() -> Control: return last if is_instance_valid(last) else win
 func pad_back() -> void:
 	if is_instance_valid(last): _stay()
-	elif tab in ["settings", "rules"]: open("pause")
+	elif tab in ["settings", "rules", "crew"]: open("pause")
 	else: close()
 func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.find(tab) + d, ORDER.size())])
 ## Alone, the world waits until the controller is back or someone takes the mouse.
@@ -371,7 +388,7 @@ func open(t: String) -> void:
 	elif t == "market" and not at_step("ore"): market_tab = 0
 	elif t == "market" and w.obj[0] == Data.step("harvester"): market_tab = 1
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
-	map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and t not in ["settings", "rules", "invite"]: _freeze(false)
+	map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and t not in ["settings", "rules", "invite", "crew"]: _freeze(false)
 	Pad.mouse(true); _rebuild(true); Sfx.play("open")
 func open_machine(b: Factory.B) -> void: machine = b; open("machine")
 func close() -> void:
@@ -401,6 +418,7 @@ func _key() -> String:
 			return "%s%d" % [s.claims, s.level] if market_tab == 3 else ""
 	return ""
 func _rebuild(anim := false) -> void:
+	if tab == "likeness" and cur and cur.tab == tab: return   # it looks after itself
 	var slot := _slot(); var key := _key(); if nxt: nxt.win.queue_free(); nxt = {}
 	if tab in KEEP and kept.has(slot) and kept[slot].key == key: _show(kept[slot], anim); return
 	var e := {tab = tab, slot = slot, key = key, live = [], jobs = [], scroller = null, y = 0}; _making = e; live = e.live; scroller = null; e.win = UI.frame(); e.win.set_meta("slot", slot); e.win.set_meta("keep", tab in KEEP); e.win.set_meta("turns", tab in ORDER); var c := UI.v(12); e.win.add_child(c); var sz := Vector2(1040, 640)
@@ -416,11 +434,15 @@ func _rebuild(anim := false) -> void:
 		"workshop": sz = Vector2(940, 610); _workshop(c)
 		"machine": sz = Vector2(652, 504); _machine(c)
 		"pause": sz = Vector2(432, _pause(c))
+		"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.glass = e.glass
+		"crew": sz = Vector2(560, 160 + 50 * maxi(2, w.st.players.size() - 1)); _crew(c)
 		"invite": sz = Vector2(632, 344); _invite(c)
 		"settings": e.win.set_meta("back", "done"); sz = Vector2(996, 684); settings_page(c, self, func(): open("pause"))
 		"rules": e.win.set_meta("back", "back"); sz = Vector2(432, 116 + 49 * Data.RULES.size()); _rules(c)
 		_: var f := w.feature(tab); if f: sz = f.page_size(); f.draw_page(c)
-	e.scroller = scroller; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz, root); var k := minf(1.0, minf((root.size.x - 16.0) / sz.x, (root.size.y - 16.0) / sz.y)); e.win.scale = Vector2.ONE * k; e.win.pivot_offset = sz * Vector2(0.5, 1.0 if tab == "build" else 0.5); e.off = [e.win.offset_left, e.win.offset_top, e.win.offset_right, e.win.offset_bottom]
+	e.scroller = scroller; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz, root); var k := minf(1.0, minf((root.size.x - 16.0) / sz.x, (root.size.y - 16.0) / sz.y)); e.win.scale = Vector2.ONE * k; e.win.pivot_offset = sz * Vector2(0.5, 1.0 if tab == "build" else 0.5);
+	if tab == "likeness": e.win.pivot_offset.x = sz.x; e.win.anchor_left = 1.0; e.win.anchor_right = 1.0; e.win.offset_left = -sz.x - 24.0; e.win.offset_right = -24.0
+	e.off = [e.win.offset_left, e.win.offset_top, e.win.offset_right, e.win.offset_bottom]
 	var same: bool = not anim and not cur.is_empty() and cur.slot == slot; if same and is_instance_valid(cur.scroller): e.y = cur.scroller.scroll_vertical
 	_fill(e, FILL_US); if same and e.jobs: e.win.visible = false; nxt = e   # the old one stays up until this one is complete
 	else: _show(e, anim)
@@ -442,6 +464,7 @@ func _show(e: Dictionary, anim: bool) -> void:
 	if anim: UI.appear(win)
 	if e.y > 0 and scroller: scroller.set_deferred("scroll_vertical", e.y); e.y = 0
 func _put_away(e: Dictionary) -> void:
+	if e.has("glass"): w.player.glass = null; e.glass.queue_free()
 	if kept.has(e.slot) and kept[e.slot].win == e.win: e.win.visible = false; e.win.process_mode = Node.PROCESS_MODE_DISABLED
 	else: e.win.queue_free()
 ## While loading: makes a window completely, so that its letters and pictures are ready.
@@ -565,9 +588,13 @@ func _go(quit: bool) -> void:
 	var e := Net.save_now(); if e != "" and not _sure: _sure = true; toast("Could not save: %s. Choose it again to leave without saving." % e, "bad"); return
 	Net.stop(false); if quit: get_tree().quit()
 	else: Net.failed.emit("")
+## Only on your own feet can you look at yourself.
+func _foot() -> bool: return not w.player.dead and w.player.vehicle == 0 and w.player.worm == 0 and w.player.on == 0
 ## Returns how tall it is: what the host alone may do and the windows of features make it longer.
 func _pause(c: Control) -> float:
-	_head(c, "Paused" if not Net.online else "Menu"); var l := [["Return", close], ["Invite friends", open.bind("invite")], ["Settings", open.bind("settings")]]; if w.chief(): l.append(["World rules", open.bind("rules")])
+	_head(c, "Paused" if not Net.online else "Menu"); var l := [["Return", close], ["Invite friends", open.bind("invite")]]; if _foot(): l.append(["Your likeness", open.bind("likeness")])
+	if w.st.players.size() > 1: l.append(["Crew", open.bind("crew")])
+	l.append(["Settings", open.bind("settings")]); if w.chief() and Data.RULES: l.append(["World rules", open.bind("rules")])
 	l.append(["Deeds", open.bind("deeds")]); for f: Feature in w.features.values(): var g := f.page(); if g: l.append([g[1], open.bind(g[0])])
 	if Net.sim: l.append(["Save now", Net.save.bind(true)])
 	for q in l + [["Leave planet", _go.bind(false)], ["Quit to desktop", _go.bind(true)]]: var b := UI.button(q[0], q[1], q[0] == "Return", 16); b.custom_minimum_size = Vector2(350, 44); c.add_child(b)
@@ -576,6 +603,15 @@ func _rules(c: Control) -> void:
 	_head(c, "World rules")
 	for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 37; r.add_child(UI.label(Data.RULES[k], 16)); r.add_child(UI.gap()); r.add_child(UI.toggle(w.st.rules[k], _rule.bind(k))); c.add_child(r)
 func _rule(on: bool, k: String) -> void: Net.send("rule", [k, on]); w.st.rules[k] = on   # in this order: on the host both are the same dictionary
+
+## The others, and whose voice you do not want to hear. It lasts until you leave.
+func _crew(c: Control) -> void:
+	_head(c, "Crew"); var l: Array = w.st.players.filter(func(p): return p[0] != w.my_id); var ids := l.map(func(p): return p[0])
+	for p in l:
+		var id: int = p[0]; var r := UI.h(14); r.custom_minimum_size.y = 40; r.add_child(UI.label(p[1], 16)); var z := UI.label("Voice off", 14, UI.DIM); r.add_child(z); r.add_child(UI.gap()); var b := UI.button("", func(): Voice.mute(id, not Voice.muted.has(id)); _live()); b.custom_minimum_size.x = 110; r.add_child(b); c.add_child(r)
+		live.append(func(): z.visible = not id in Voice.ears; b.text = "Unmute" if Voice.muted.has(id) else "Mute")
+	live.append(func(): if w.st.players.filter(func(p): return p[0] != w.my_id).map(func(p): return p[0]) != ids: _rebuild.call_deferred())
+func _live() -> void: for f in cur.live: f.call()
 
 func _invite(c: Control) -> void:
 	_head(c, "Invite friends")
@@ -612,18 +648,20 @@ func settings_page(c: Control, host, back: Callable) -> void:
 	if set_tab < 3: var p := UI.h(14); c.add_child(p); p.add_child(UI.label("Preset", 14, UI.DIM)); p.add_child(UI.tabs(Settings.PRESETS + ["Custom"], Settings.preset if Settings.preset >= 0 else 5, _preset.bind(host)))
 	var v := UI.v(4)
 	for k in Settings.DEFS:
-		var d: Array = Settings.DEFS[k]; if d[1] != groups[set_tab] or k == "discord" and Discord.app_id() == "": continue
+		var d: Array = Settings.DEFS[k]; if d[1] != groups[set_tab] or k == "discord" and Discord.app_id() == "" or k == "pranked" and not Data.RULES.has("pranks"): continue
 		var row := UI.h(16); row.custom_minimum_size.y = 46; var t := UI.v(0); t.custom_minimum_size.x = 520; t.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_child(t); t.add_child(UI.label(d[0], 15)); var help: String = d[6]; if k == "rt" and not RT.supported(): help = "Not available: " + RT.why()
-		if help != "": t.add_child(UI.label(help, 13, UI.DIM))
+		if help != "": t.add_child(UI.label(Pad.say(help), 13, UI.DIM))
 		row.add_child(UI.gap())
 		match d[2]:
 			"bool": row.add_child(UI.toggle(Settings.v[k], func(x): Settings.put(k, x)))
 			"opt": var o := UI.choice(d[4], Settings.v[k], func(x): Settings.put(k, x)); o.disabled = k == "rt" and not RT.supported(); row.add_child(o)
 			"range": row.add_child(UI.number(Settings.v[k], d[4], _val.bind(k), 0.01 if k in PERCENT else 1.0, func(x): Settings.put(k, x)))
+			"mic": var l := AudioServer.get_input_device_list(); var o := UI.choice(l if l else ["Default"], maxi(0, l.find(Settings.v[k])), func(x): Settings.put(k, l[x] if l else "Default"), 320.0); o.clip_text = true; row.add_child(o)
 		v.add_child(row); v.add_child(UI.line())
+	if groups[set_tab] == "Sound": var row := UI.h(16); row.custom_minimum_size.y = 46; var t := UI.v(0); t.add_child(UI.label("Hear yourself", 15)); t.add_child(UI.label("With headphones. Nobody else hears it.", 13, UI.DIM)); row.add_child(t); row.add_child(UI.gap()); Voice.mirror = UI.toggle(false, func(_x): pass); row.add_child(Voice.mirror); v.add_child(row)
 	scroller = UI.scroll(v, Vector2(916, 480)); c.add_child(scroller)
 ## The unit goes on the value, so no setting needs a line that only says "Metres".
-const PERCENT := ["scale", "master", "music", "sfx", "ui", "shake", "post", "pad_zone", "pad_buzz"]
+const PERCENT := ["scale", "master", "music", "sfx", "voice_vol", "ui", "shake", "post", "pad_zone", "pad_buzz"]
 static func _val(x: float, k: String) -> String:
 	if k in PERCENT: return "%d %%" % roundi(x * 100)
 	return str(int(x)) + (" fps" if k == "target" else ("°" if k == "fov" else " m")) if x >= 20 else "%.2f" % x

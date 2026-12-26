@@ -302,11 +302,15 @@ func test_features() -> void:
 	var read := func(f: String) -> String: return FileAccess.get_file_as_string("res://scripts/client/%s.gd" % f)
 	var pad: String = read.call("pad"); var P := GDScript.new(); P.source_code = pad.substr(pad.find("const FOOT"), pad.find("const WORDS") - pad.find("const FOOT")) + pad.substr(pad.find("static func _with")).get_slice("\n", 0) + "\n" + Array(read.call("feature").split("\n")).filter(func(l): return l.begins_with("const ACTIONS"))[0]; ok(P.reload() == OK, "tables read")   # the scripts themselves need the settings, which are not up yet
 	var more: Dictionary = P.MAP.more; var src: String = read.call("player") + read.call("hud")
-	ok(more.get("x") == "dye" and more.get("rt") == "speak" and more.get("l3") == "tablets", "the new buttons"); ok(P.KEYS.get("dye") == "K" and P.KEYS.get("speak") == "Y" and P.KEYS.get("tablets") == "O" and P.KEYS.get("jawbone") == "4", "and keys")
+	ok(more.get("x") == "dye" and more.get("r3") == "speak" and more.get("l3") == "tablets", "the new buttons"); ok(more.get("rt") == "talk" and more.get("b") == "tongue" and P.KEYS.get("talk") == "N" and P.KEYS.get("tongue") == "K", "beside those of the voices"); ok(P.KEYS.get("dye") == "U" and P.KEYS.get("speak") == "Y" and P.KEYS.get("tablets") == "O" and P.KEYS.get("jawbone") == "4", "and keys")
 	for a in more.values(): ok(more.values().count(a) == 1, "one button for %s" % a)
 	for m in P.MAP: for a in P.MAP[m].values(): ok(a in ["", "walk", "throttle", "climb", "descend"] or a in P.ACTIONS or src.contains('\t"%s"' % a) or src.contains(', "%s"' % a), "somebody answers %s" % a)   # the four are read straight from sticks and triggers
+	var single: Array = P.KEYS.values().filter(func(k): return k.length() == 1); for k in single: ok(single.count(k) == 1, "one thing on %s" % k)
+	var arms := RegEx.create_from_string("\\t(KEY_\\w+):").search_all(src).map(func(m): return m.get_string(1)); for k in arms: ok(arms.count(k) == 1 and k != "KEY_N", "player and hud do not both answer %s" % k)
 	for a in P.ACTIONS: ok(P.KEYS.has(a) and src.contains('command("%s")' % a), "a key for %s" % a)
 	var r := Sim.new(1).rules; for k in Data.RULES: ok(r.has(k) and Data.RULE_SAID.has(k), "a rule of the world: " + k)
+	var used := {}; if DirAccess.dir_exists_absolute("res://scripts/sim/parts"): for f in DirAccess.get_files_at("res://scripts/sim/parts"): if f.ends_with(".gd"): var t := FileAccess.get_file_as_string("res://scripts/sim/parts/" + f); for m in RegEx.create_from_string("\\brules\\.(\\w+)|\\b(may_prank)\\(").search_all(t): used["pranks" if m.get_string(2) else m.get_string(1)] = f
+	for k in used: ok(Data.RULES.has(k), "%s uses %s: it needs a row in Data.RULES" % [used[k], k])
 	var s := sim(); s.join(1, "A"); ok(s.slow_state().players[0][-1] == true, "takes part"); s.request(1, "fair", [false]); ok(s.slow_state().players[0][-1] == false, "or not, and everyone knows")
 ## Carried by a friend or sitting on something: one to a place, no circles, and nobody hangs on to what is gone.
 func test_held() -> void:
@@ -354,7 +358,8 @@ func test_names() -> void:
 	s.leave(2); ok(n.call(4, "ASHER") == "ASHER 2", "whoever left frees their name"); ok(n.call(5, "asher 2") == "asher 2 2", "a number of one's own is part of the name"); ok(n.call(6, "") == "Worker" and n.call(7, " ") == "Worker 2", "nor the nameless")
 	s = sim(); var long := "Nebuchadnezzar of Babylon"; var a: String = n.call(1, long); var b: String = n.call(2, long); ok(a == "Nebuchadnezzar of Ba" and b == "Nebuchadnezzar of 2" and n.call(3, b) == "Nebuchadnezzar of 3", "never longer than 20: %s, %s" % [a, b]); for i in 9: s.join(10 + i, long)
 	var seen := {}; for p: Sim.P in s.players.values(): seen[p.name.to_lower()] = true; ok(p.name.length() <= 20, p.name)
-	ok(seen.size() == s.players.size(), "ten and more too: %s" % [seen.keys()]); s = sim(); s.join(1, "Asher"); ok(n.call(1, "Asher") == "Asher", "nobody stands in their own way")
+	ok(seen.size() == s.players.size(), "ten and more too: %s" % [seen.keys()]); s = sim(); for i in [1, 2]: s.join(i, "Asher"); s.request(i, "look", [Look.any(i)])
+	ok(s.players[2].name == "Asher 2" and s.welcome(1).looks == {1: Look.any(1), 2: Look.any(2)} and Look.any(1) != Look.any(2), "each Asher has their own look"); s = sim(); s.join(1, "Asher"); ok(n.call(1, "Asher") == "Asher", "nobody stands in their own way")
 ## Every happening is told once, with who did it.
 func test_happenings() -> void:
 	var s := sim(); var t := Probe_.new(); s.add_part("probe", t); s.raid_t = 1e9; s.credits = 1e9; var p := s.join(1, "A"); p.pos = s.terrain.at(Vector2(24, 24)); var told := func(what: String) -> Array: return t.told.filter(func(h): return h[0] == what).map(func(h): return h.slice(1))
@@ -440,10 +445,24 @@ func test_ride() -> void:
 	ok(b[4] < t.height(b[0], b[1]) + 0.3 and absf(b[3]) < 0.5, "lands and stands")
 	var j := NativeRide.new(); j.setup(t.nat)   # thrown about and stalled, it must never blow up
 	for i in 400: var s: Transform3D = j.sit(2, Vector2(sin(i * 0.9) * 3.0, i * 0.15), i * 0.7, Vector2(3.0, 4.2), [0.0, 0.001, 0.1, 0.016][i % 4]); ok(s.is_finite(), "springs stay finite") if not s.is_finite() else null
+## What a pilgrim looks like survives the settings file and the wire, and nonsense becomes somebody.
+func test_look() -> void:
+	ok(Look.plain().size() == Look.SIZE and Look.clean(Look.plain()) == Look.plain(), "the first pilgrim is valid")
+	for i in 300: var b := Look.any(i); ok(Look.clean(b) == b and Look.from_text(Look.to_text(b)) == b, "pilgrim %d survives being written down" % i) if Look.clean(b) != b or Look.from_text(Look.to_text(b)) != b else null
+	var bad := PackedByteArray(); bad.resize(400); bad.fill(255); bad[0] = 1; var c := Look.clean(bad)
+	ok(c.size() == Look.SIZE, "too long a row is cut"); ok(range(1, Look.SIZE).all(func(i): return c[i] < Look.span(i)), "every number is one that exists")
+	for v in [null, "", "zz", "0", 5, [], PackedByteArray(), PackedByteArray([99, 1, 1]), {}]: ok(Look.clean(v) == Look.plain() and Look.from_text(v) == Look.plain(), "%s is the first pilgrim" % [v])
+	ok(Look.clean(PackedByteArray([1, 4]))[Look.HAIR] == 4 and Look.clean(PackedByteArray([1, 4]))[Look.TALL] == Look.MID, "a row from before a list was added keeps what it says")
+	for i in Look.SAINTS.size(): ok(Look.clean(Look.saint(i)) == Look.saint(i), "%s is valid" % Look.SAINTS[i][0])
+	for i: int in Look.PARTS: for q: Array in Look.PARTS[i]: ok(q[0] == "" or ResourceLoader.exists("res://assets/models/wear/%s.glb" % q[0]), "there is a model for %s" % q[1])
+	var t := load("res://assets/ui/likeness.png") as Texture2D; for r in Look.ROWS.size(): var n: int = Look.SAINTS.size() if Look.ROWS[r] == Look.SIZE else Look.span(Look.ROWS[r]); ok(n * Look.CELL <= t.get_width() and (r + 1) * Look.CELL <= t.get_height(), "there is a picture for every choice, run tools/looks.sh assets/ui/likeness.png icons") if n * Look.CELL > t.get_width() or (r + 1) * Look.CELL > t.get_height() else null
+	var s := Sim.new(5); var told := []; s.emit = func(m, d, peer): if m == "look": told.append([d, peer])
+	s.join(1, "a"); s.join(2, "b"); s.request(2, "look", [Look.any(3)]); s.request(2, "look", [Look.any(3)]); s.request(1, "look", ["nonsense"])
+	ok(told.size() == 2 and told[0] == [[2, Look.any(3)], -2], "a look is told once, to the others"); ok(s.welcome().looks == {1: Look.plain(), 2: Look.any(3)}, "who joins later learns what everybody looks like")
 ## Capes stay outside the body and whole, in a run, a fight and a storm.
 func test_cape() -> void:
 	for mode in ["run", "fight", "storm"]:
-		var f := NativeFigures.new(); f.setup(4); var id := f.spawn(0, 1.0); var p := Vector3(5, 0, 5); var deep := 0.0; var long := 0.0; f.blow(Vector3(13, 0, 7) if mode == "storm" else Vector3(1.9, 0, 1.1))
+		var f := NativeFigures.new(); f.setup(4); var id := f.spawn(0, 1.0); f.dress(id, [0, 0, 0, 0, 0, f.part(2)], 0, 1.0, 1.0); var p := Vector3(5, 0, 5); var deep := 0.0; var long := 0.0; f.blow(Vector3(13, 0, 7) if mode == "storm" else Vector3(1.9, 0, 1.1))
 		for q in 240:
 			var act: int = [4, 0, 5, 6][q / 24 % 4] if mode == "fight" else 0; var v := Vector3(0, 0, -8.2 * minf(1.0, q / 20.0)) if mode == "run" else Vector3.ZERO
 			p += v / 60.0; f.put(id, p, 0.0, 0.0, act, v.length(), 0.0, 1, 0.0, 0.0); f.update(1.0 / 60, p, 100.0, [], 4); var s: Vector4 = f.cape_state(id); ok(s.is_finite(), "cape finite") if not s.is_finite() else null
@@ -451,7 +470,7 @@ func test_cape() -> void:
 		ok(deep < (0.04 if mode == "fight" else 0.03) and long < (3.6 if mode == "fight" else 2.7), "cape in a %s: %.3f m inside, stretched %.2f" % [mode, deep, long])
 func test_figures_spin() -> void:
 	for hz: int in [20, 60, 144, 240, 1000]:
-		var dt := 1.0 / hz; var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var yaw := 0.0; var broken := 0; var far := 0.0; var p := Vector3(5, 0, 5)
+		var dt := 1.0 / hz; var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); f.dress(id, [0, 0, 0, 0, 0, f.part(2)], 0, 1.0, 1.0); var yaw := 0.0; var broken := 0; var far := 0.0; var p := Vector3(5, 0, 5)
 		for q in mini(hz * 6, 3000):
 			var t := q * dt; yaw = wrapf(yaw + dt * 9.0, -PI, PI); p += Vector3(-sin(yaw), 0, -cos(yaw)) * 3.0 * dt; f.put(id, p, yaw, wrapf(yaw + 2.0, -PI, PI), [4, 0, 5, 4, 6][int(t * 3.0) % 5], 3.0, sin(t * 7.0) * 1.4, 1, 0.0, 0.0); f.update(dt, p, 100.0, [], 2)
 			for j in 16:
@@ -483,6 +502,8 @@ func test_figures() -> void:
 	ok(absf(turned.call(0.8) - 0.8) < 0.25, "looks to the side"); ok(absf(turned.call(-0.8) + 0.8) < 0.25, "and to the other"); ok(absf(turned.call(3.1)) < 0.35, "but not behind itself")
 func test_resolution() -> void:
 	var S = load("res://scripts/client/settings.gd"); ok(S.next_step(0, 10.0, 16.6) == 0, "fast enough stays"); var i: int = S.next_step(0, 30.0, 16.6); ok(i > 2 and 30.0 * S.cost(i) < 16.6, "one jump is enough: %d" % i)
+	var late := 0; for k in 40: late = S.next_step(late, S.felt(0.0, 16.9, 16.67), 16.67)
+	ok(late == 0, "a driver that tells no time: a frame that waits for the screen is not late"); ok(S.next_step(0, S.felt(0.0, 33.4, 16.67), 16.67) > 0 and S.next_step(2, S.felt(0.0, 16.7, 16.67), 16.67) == 1, "one that misses it is")
 	ok(S.next_step(i, 30.0 * S.cost(i), 16.6) == i, "and it stays there"); ok(S.next_step(0, 400.0, 16.6) == S.STEPS.size() - 1, "lowest step at worst"); ok(S.next_step(3, 5.0, 16.6) == 2, "comes back one step at a time")
 
 ## Prints must survive tile seams and the wrap of the field, and flat desert must cost no uploads.
@@ -932,3 +953,36 @@ func test_far_shack() -> void:
 	var s := Sim.new(5); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; var at := Vector2i(9999, 0); for i in 900: var q := Vector2i(Vector2(30, 0).rotated(i * 0.7) * (1.0 + i * 0.0006)); if at.x == 9999 and s.fac.can_place("shack", q) == "": at = q
 	ok(at.x != 9999, "a place for it"); s.storage = {plate = 500, wire = 500, gear = 500}; s.players[1].pos = s.terrain.at(Vector2(at) * 2.0); s.request(1, "build", ["shack", at, 0]); ok(s.fac.home() != null, "pitched")
 	var h := s.spawn("harvester", Vector2(0, 3)); h.maxhp = 600; h.hp = 600; h.hopper = 100; h.state = "idle"; run(s, 5); ok(h.hopper == 100.0, "nothing vanishes at the empty landing point"); h.pos = s.home() + Vector2(9, 0); run(s, 5); ok(h.hopper == 0.0 and s.storage.get("raw_spice", 0) >= 99, "unloads at the shack: %d" % s.storage.get("raw_spice", 0))
+
+## The host's gate for voices: a voice passes, a flood does not, and only so many speak at once.
+func test_voice_gate() -> void:
+	var f := {}; var n := 0
+	for i in 250: n += int(Talk.may(f, 2, i * 0.04))
+	ok(n == 250, "ten seconds of speech pass whole: %d" % n); n = 0
+	for i in 10000: n += int(Talk.may(f, 3, 20.0 + i * 0.001))
+	ok(n > 250 and n < 350, "a thousand a second are cut to %d in ten seconds" % n)
+	f = {}; n = 0; for i in 100: for id in range(2, 9): n += int(Talk.may(f, id, 40.0 + i * 0.04 + id * 0.001))
+	ok(n == 100 * Talk.TALKERS, "seven at once: %d of 700 pass, %d voices" % [n, Talk.TALKERS]); ok(Talk.may(f, 8, 60.0), "the others may once it is quiet")
+	f = {}; for i in 12: Talk.may(f, 2, 80.0)
+	ok(Talk.may(f, 2, 80.0), "a lump after a stall passes")
+## From sound to packets and back, plain and in the tongue of angels, with loss and rubbish in between.
+func test_voice_packets() -> void:
+	for secret in [false, true]:
+		var m := NativeMouth.at(48000.0, 5); var out := []; var ph := 0.0; ok(m.feed(PackedVector2Array(), true, secret).is_empty(), "no sound, no packets")
+		for i in 180:
+			var x := PackedVector2Array(); x.resize(800)
+			for k in 800: var s := (i * 800 + k) / 48000.0; ph += (140.0 + 25.0 * sin(s * 3.0)) / 48000.0; var y := (sin(TAU * ph) + 0.5 * sin(TAU * 2 * ph) + 0.4 * sin(TAU * 5 * ph)) * 0.2 * (0.55 - 0.45 * cos(TAU * 4.0 * s)); x[k] = Vector2(y, y)
+			out.append_array(m.feed(x if i < 150 else PackedVector2Array(range(800).map(func(_q): return Vector2.ZERO)), i < 150, secret))
+		ok(out.size() > 58 and out.size() < 75 and out.all(NativeEar.sane) and out.all(func(b): return b.size() <= 160 and (b[0] & 1 == 1) == secret), "%d packets for 2.5 s, marked %s" % [out.size(), secret]); ok(m.feed(PackedVector2Array(), false, secret).is_empty(), "silent afterwards")
+		var e := NativeEar.at(1); var top := 0.0; var loud := 0; var i := 0
+		while i < out.size() or e.busy():
+			if i < out.size() and i % 9 != 4: ok(e.push(out[i]), "taken")
+			i += 1; for v in e.pull(1280): top = maxf(top, absf(v.x)); loud += int(absf(v.x) > 0.02)
+			for v in e.far(): top = maxf(top, absf(v.x))
+		var c := e.count(); ok(c[0] > 48 and c[1] + c[2] >= 5 and c[3] <= 1, "played, mended, guessed, late: %s" % c); ok(top > 0.1 and top <= 1.0 and loud > 20000 and e.foreign() == secret, "it can be heard and does not clip: %.2f, %d" % [top, loud])
+		for k in out.size(): var b: PackedByteArray = out[k]; var fat := b.duplicate(); fat.resize(161); ok(not NativeEar.sane(b.slice(0, 5)) and not NativeEar.sane(fat), "cut and overlong"); b = b.duplicate(); b[3] = 0x7c; ok(not NativeEar.sane(b) and not e.push(b), "of another kind")
+## Near it comes from the body, far away on the wind, and never not at all.
+func test_voice_places() -> void:
+	var last := 9.0
+	for d in range(0, 400, 2): var v: Vector2 = Talk.gains(d, false, false); ok(v.x <= last and v.x + v.y > 0.3 and v.x <= 1.0 and v.y <= 1.0, "%d m: %s" % [d, v]); last = v.x
+	ok(Talk.gains(3.0, false, false) == Vector2(1, 0) and Talk.gains(200.0, false, false) == Vector2(0, Talk.AFAR), "both ends"); ok(Talk.gains(5.0, true, true) == Vector2(1, 0), "in the same cabin"); ok(Talk.gains(25.0, false, true).x == 0.0, "through a cabin wall only on the wind")

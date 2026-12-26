@@ -39,8 +39,8 @@ static func prepare(o: Dictionary) -> void:
 	var s := Net.sim; var n: String = o.shot; Stage.rich(s, 9, not n in ["shack", "home", "inside"] + STATION.keys())
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
-	if n in ["works", "stream"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
-	if n in ["hub", "factory", "dusk", "night", "vista", "bench", "frames", "ui"]: Stage.base(s)
+	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
+	if n in ["hub", "factory", "dusk", "night", "vista", "bench", "frames", "ui"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
 	if n in ["crane_land", "crane_off"]: Stage.home(s, 5)
@@ -72,12 +72,16 @@ func start() -> void:
 	if a.shot == "desert": _desert(); return
 	if a.shot in ["grove", "river"]: _grove(); return
 	if a.shot == "bow": _bow(); return
+	if a.shot == "blink": _blink(); return
 	if a.shot == "people": _people(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "stream": _stream(); return
 	if a.shot == "ui": _ui(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
+	if a.shot == "mirror" and a.has("saint"): Settings.profile.look = Look.to_text(Look.saint(int(a.saint))); w.ents.dress(w.my_id)
+	if a.shot == "mirror" and a.has("clock"): Net.sim.clock = float(a.clock); w.st.clock = Net.sim.clock; w.sky.clock = Net.sim.clock
+	if a.shot == "mirror": var pl := w.player; pl.pos = w.terrain.at(Vector2(12, 178)); pl.body_yaw = float(a.get("yaw", "2.4")); pl.control = false; w.hud.open("likeness"); w.hud.cur.glass.go(int(a.get("tab", "0"))); pl._glass = 1.0; return
 	if a.shot == "beast": _beast(); return
 	if a.shot == "arms": _arms(); return
 	if a.shot == "duel": _duel(); return
@@ -288,6 +292,36 @@ func _people() -> void:
 		if s < when: continue
 		when += 0.1; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
 	get_tree().quit()
+## Looks for what must not happen: `--what` a scene, one picture a frame with a slow sideways step, see tests/blink.sh.
+## clock, camera, look at, field of view, metres a second. Counts broken pixels, tests/blink.py finds spots that go dark and come back.
+const BLINK := {hub = [0.36, Vector3(34, 5, 40), Vector3(-6, 3, -4), 60, 2.5], low = [0.27, Vector3(34, 4, 40), Vector3(-6, 3, -4), 60, 0.0], dusk = [0.735, Vector3(60, 4, 40), Vector3(-10, 4, 0), 55, 2.5], night = [0.93, Vector3(-40, 5, 30), Vector3(0, 3, 0), 60, 2.5], garden = [0.36, Vector3(68, 2, 48), Vector3(90, 3, 90), 65, 4.0],
+	graze = [0.40, Vector3(26.5, 2.2, 40), Vector3(15, 1.5, -10), 75, 3.0], works = [0.40, Vector3(4, 7, 80), Vector3(0, 1.5, 60), 60, 0.0], stroll = [0.40, Vector3(4, 2, 74), Vector3(0, 1.5, 54), 65, 4.0], folk = [0.40, Vector3(0, 1.8, 184.5), Vector3(0, 1.0, 178), 50, 0.6], faces = [0.70, Vector3(0, 1.7, 180.6), Vector3(0, 1.45, 178), 50, 0.3], foes = [0.40, Vector3(0, 1.8, 184.5), Vector3(0, 1.0, 178), 50, 0.6]}
+func _blink() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = false; cam = p.cam; var what := String(a.get("what", "hub")); var q: Array = BLINK[what]; var g := func(v: Vector3) -> Vector3: return w.terrain.at(Vector2(v.x, v.z)) + Vector3.UP * v.y
+	var S := load("res://tests/sick.gd"); var sick = S.new(); var c: Compositor = w.rt.comp if w.rt.on else Compositor.new(); c.compositor_effects = c.compositor_effects + [sick]; cam.compositor = c; cam.fov = q[3]; p.pos = w.terrain.at(Vector2(0, 215)) if q[1].z > 100 else w.terrain.at(Vector2(q[1].x, q[1].z)) + Vector3.UP * 0.0; p.puppet = true
+	if a.has("ink"): w.ink_quad.visible = true; w.ink.set_shader_parameter("amount", 1.0)   # with --set-post 0: the drawing without the paint
+	Net.sim.clock = q[0]; w.st.clock = q[0]; w.sky.clock = q[0]; w.sky._last = -1.0; var ids := []; var who: int = 1 if what == "foes" else 0
+	if what in ["folk", "faces", "foes"]: for i in 4: ids.append(w.figs.nat.spawn(who, 1.0))
+	if a.has("crew"): for i in ids.size(): w.figs.wear(ids[i], Look.any(int(a.crew) + i), i)   # four strangers instead of the same pilgrim
+	if a.has("speak"): for i in ids.size(): w.figs.shine(i, i / 3.0)   # with --crew: from silent on one side to loud on the other
+	var n := int(a.get("frames", 40)); var side := (q[2] - q[1] as Vector3).cross(Vector3.UP).normalized(); var from: Vector3 = g.call(q[1]); var to: Vector3 = g.call(q[2]); var warm := 8
+	if a.has("clocks"):   # the same view at these hours, each after the sky has had time to settle
+		cam.look_at_from_position(from, to); var i := 0
+		for c0 in String(a.clocks).split_floats(","):
+			Net.sim.clock = c0; w.st.clock = c0; w.sky.clock = c0; w.sky._last = -1.0
+			for j in ids.size(): w.figs.nat.put(ids[j], w.terrain.at(Vector2(j * 1.1 - 1.65, 178.0)), PI + (j - 1.5) * 0.35, PI, 0, 0.0, 0.0, 0, 0.0, 0.0)
+			for j in 24: Net.sim.clock = c0; w.st.clock = c0; w.sky.clock = c0; await get_tree().process_frame
+			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%03d.png" % i); i += 1
+		print("SHOT blink ", what); get_tree().quit(); return
+	for k in n + warm:
+		var s := maxf(0.0, k - warm) / 60.0 * float(a.get("speed", "1")); if a.has("day"): s = 0.0
+		cam.look_at_from_position(from + side * q[4] * s, to + side * q[4] * s)
+		if a.has("day"): var c0 := lerpf(0.22, 0.80, float(maxi(0, k - warm)) / n); Net.sim.clock = c0; w.st.clock = c0; w.sky.clock = c0; w.sky._last = -1.0; s = 0.0
+		for i in ids.size(): var o := w.terrain.at(Vector2(i * 1.1 - 1.65, 178.0)); w.figs.nat.put(ids[i], o, PI + (i - 1.5) * 0.35 + s * (0.9 if i % 2 else 0.0), PI, [0, 0, 6, 0][i], 0.0, 0.0, [0, 1, 1, 0][i], float(i % 4 + 1) if who else 0.0, 0.0)
+		await RenderingServer.frame_post_draw; var bad: int = sick.take(); if k < warm: continue
+		if bad: print("SICK %s frame %d: %d pixels, one at %s" % [what, k - warm, bad, sick.spot])
+		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%03d.png" % (k - warm))
+	print("SHOT blink ", what); get_tree().quit()
 func _desert() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
 	for q in DESERT:
@@ -376,9 +410,9 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "arms", "cab", "ui"]: t += dt; return
-	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
-	if a.shot == "step": return
+	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui"]: t += dt; return
+	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
+	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
 	if a.shot in ["sand"]: w.player.pos = w.terrain.at(Vector2(20 - t * 9.0, 262 + t * 3.0)); w.player.ground_speed = 6.0; w.player.body_yaw = 1.2
 	if a.shot == "prints" and frames == 4: for i in 60: w.tv.stamp(w.terrain.at(Vector2(30 - i * 0.5, 244 + i * 0.52)), 0.8, 0.13, 0.23, 0.115, 0.05); w.tv.stamp(w.terrain.at(Vector2(4 + i * 0.5, 247 + i * 0.3)), -1.1, 0.5, 0.36, 0.16, 0.07)
@@ -451,8 +485,8 @@ static func _flat(s: Sim) -> Vector2:
 
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
-const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, deeds = 0, crafter = 0, port = 0, pause = 0, rules = 0, invite = 0, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
-const UI_VIEWS := ["spawn", "early", "main", "armed", "place", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "finale"]
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, deeds = 0, crafter = 0, port = 0, pause = 0, rules = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
+const UI_VIEWS := ["spawn", "early", "main", "armed", "place", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "voices", "finale"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -464,7 +498,7 @@ func _ui() -> void:
 	if not a.has("bg") and DisplayServer.get_name() != "headless": pic.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
 	get_viewport().disable_3d = true; h.visible = true; w.set_process(false); s.contracts = [{house = 0, item = "refined", n = 120, pay = 2600.0, left = 1500.0, on = false}, {house = 2, item = "canned", n = 40, pay = 3900.0, left = 700.0, on = true}]; s.rep = [12.0, -4.0, 45.0, 0.0]
 	for q in UI_VIEWS + UI_WINDOWS.keys():
-		if a.has("only") and not q in String(a.only).split(","): continue
+		if a.has("only") and not q in String(a.only).split(",") or q == "rules" and Data.RULES.is_empty(): continue
 		Stage.rich(s); s.objective = Data.OBJECTIVES.size() - 2; Settings.profile.tips = h.GAUGES.keys(); s.spice.nat.extracted = s.spice.reserve * 0.062; s.fac.gen = 640.0; s.fac.draw = 512.0; s.fac.sat = 1.0; s.threat = 38.0; s.raid = {}; var m := w.my_stat(); m[2] = 100.0; m[3] = {raw_spice = 26}; m[5] = 60.0; m[6] = 74.0; m[4] = 0.0; p.weapon = 0; p.build = ""; p.target = {}; p.vehicle = 0; p.dead = false; h.machine = null; var secs := 0.7
 		match q:
 			"spawn", "early": s.techs.clear(); s.storage.clear(); s.credits = 0.0 if q == "spawn" else 412.0; s.level = 0; s.objective = 0 if q == "spawn" else Data.step("miner"); s.spice.nat.extracted = 0.0 if q == "spawn" else 640.0; s.threat = 0.0; s.fac.gen = 0.0; s.fac.draw = 0.0; m[3] = {}; m[6] = 100.0 if q == "spawn" else 62.0; m[5] = 0.0; secs = 1.4   # the finished step says so for 1.1 s, then the next slides in
@@ -472,6 +506,7 @@ func _ui() -> void:
 			"place": p.build = "refinery"
 			"drive": for x in w.ents.view.values(): if x.kind == "harvester": p.vehicle = x.id
 			"lift": for x in w.ents.view.values(): if x.kind == "airlifter": p.vehicle = x.id
+			"voices", "crew": for i in 3: s.join(2 + i, ["Ilyra", "Tahn", "Sabri of the long river"][i])
 			"prompt": p.target = {use = "stores", text = "Open the stores"}
 		w.obj = [s.objective, 0.0]
 		await get_tree().create_timer(0.6).timeout
@@ -485,17 +520,22 @@ func _ui() -> void:
 			"rank": h.prophecy(9); secs = 1.4
 			"dead": p.dead = true; m[2] = 0.0; m[4] = 7.0
 			"chat": h.toast("Ilyra   The harvester is full, I bring it home", "chat"); h.toast("Tahn   Serpent at the second field", "chat"); h._chat(true); h.chat.text = "On my way"
+			"crew": for x in h.toasts.get_children(): x.queue_free()
+			"voices": Voice.staged = [[1, 0.12, true], [2, 0.08, false], [3, 0.15, true], [4, 0.03, true]]
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 		if UI_WINDOWS.has(q):
 			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i
 			if q in ["crafter", "port"]:
 				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}[q]: h.machine = b
 				h.open("machine")
-			else: h.open({build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
+			else: h.open({build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
+			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
 			h.market_tab = i; if h.tab == "market": h._rebuild()
-		await get_tree().create_timer(secs).timeout; for l in _misfits(h): print("UI %s: %s" % [q, l])
+		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
+		for l in _misfits(h): print("UI %s: %s" % [q, l])
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if h.win: h.close()
+		Voice.staged = []; for i in 3: s.players.erase(2 + i)
 		if q == "chat": h._chat(false)
 		for x in h.toasts.get_children(): x.queue_free()
 		if "ban_t" in h: h.banner.visible = false

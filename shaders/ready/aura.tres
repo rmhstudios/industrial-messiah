@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/aura.gdshader" id="1_ookxw"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ookxw")
+shader_parameter/strength = 1.0

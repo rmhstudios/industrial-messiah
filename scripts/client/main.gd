@@ -1,6 +1,6 @@
 extends Node
 ## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
-## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD], --join IP [--password WORD], --host x (open expedition for tests), --name S, --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 for the living title, --view for artwork, see TitleScene.view], --pad x|letters, --trailer PART
+## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD --mic x to try the microphone], --join IP [--password WORD], --host x (open expedition for tests), --name S, --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 for the living title, --view for artwork, see TitleScene.view], --pad x|letters, --trailer PART
 
 var world: World; var menu; var args := {}
 var scene: World   ## what runs behind the title
@@ -12,6 +12,7 @@ func _ready() -> void:
 		i += 1
 	Net.message.connect(_on); Net.failed.connect(_failed)
 	if Discord.app_id() != "" and not args.has("server") and not args.has("shot") and not args.has("trailer"): var dc := Discord.new(); dc.main = self; add_child(dc)
+	if args.has("watch"): var wa = load("res://scripts/client/watch.gd").new(); wa.every = float(args.watch); wa.blind = args.has("blind"); add_child(wa)
 	if args.has("nosave"): Settings.temp = true
 	if args.has("server"):
 		Net.dedicated = true; Net.awake = args.has("awake"); var o := {crew = clampi(int(args.get("crew", "1")), 0, 1), name = args.get("name", "Dedicated"), lock = args.get("password", OS.get_environment("MESSIAH_PASSWORD"))}; if args.has("load"): o.save = args.load
@@ -19,6 +20,7 @@ func _ready() -> void:
 		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); print("SERVER ", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed] if e == "" else e); if e != "": get_tree().quit(1)
 		if e == "" and args.has("rich"): Stage.rich(Net.sim)
 		if e == "" and args.has("giants"): Stage.parade(self, Net.sim)
+		if args.has("mic"): Voice.trial()
 		if e == "" and args.has("savestorm"): Saves.gap = 0; get_tree().process_frame.connect(func(): if not Net.saver.writing(): Net.save())   # tests/saves.sh
 		return
 	if args.has("preset"): Settings.temp = true; Settings.use_preset(int(args.preset))
@@ -40,7 +42,8 @@ func _ready() -> void:
 	if args.get("bot", "") == "title": add_child(load("res://tests/title_bot.gd").new()); return
 	if args.has("past"): menu.past = args.past
 	if args.has("quote"): var ld := Loading.new(); Loading._i = int(args.quote) - 1; add_child(ld); ld.t = 2.0; for k in 4: await get_tree().process_frame
-	if args.has("menushot"): menu.past = args.get("past", ""); menu.go(args.menushot, false); for k in 14: await get_tree().process_frame
+	if args.has("menushot"): menu.past = args.get("past", ""); menu.go(args.menushot, false); if args.has("tab"): menu.glass.go(int(args.tab))
+	if args.has("menushot"): for k in 14: await get_tree().process_frame
 	if args.get("pad", "") == "letters": Pad.type(Pad._targets(menu.panel).filter(func(c): return c is LineEdit)[0]); for k in 6: await get_tree().process_frame
 	if args.has("at"):   # the living title at these seconds, one picture each
 		if args.has("view"): TitleScene.view = String(args.view).split_floats(","); menu.visible = false
@@ -52,12 +55,14 @@ func _ready() -> void:
 	if args.has("menushot"): get_tree().quit()
 
 func _menu() -> void:
+	Settings.calm = true
 	if ResourceLoader.exists("res://scripts/client/menu.gd"): menu = load("res://scripts/client/menu.gd").new(); add_child(menu); _live()
 ## The game itself behind the title. It is built while the painted picture is up. Not on Potato, and not without a screen.
 func _live() -> void:
 	for i in 3: await get_tree().process_frame
 	if scene and Net.sim == null and not Net.online: scene.free(); scene = null   # its simulation was stopped to try another one
-	if menu and scene == null and Net.sim == null and not Net.online and (args.has("at") or args.get("bot", "") == "title" or not args.has("menushot") and Settings.preset != 0 and DisplayServer.get_name() != "headless"): Net.host({seed = 5, crew = 0, name = "title", title = true}, false)
+	if menu and menu.glass == null and scene and Settings.preset == 0 and not args.has("menushot") and args.get("bot", "") != "title": menu.bg.material.set_shader_parameter("gone", 0.0); menu.bg.show(); Net.stop(false); scene.free(); scene = null; return   # it was only there to be looked at
+	if menu and scene == null and Net.sim == null and not Net.online and (args.has("at") or menu.glass and DisplayServer.get_name() != "headless" or args.get("bot", "") == "title" or not args.has("menushot") and Settings.preset != 0 and DisplayServer.get_name() != "headless"): Net.host({seed = 5, crew = 0, name = "title", title = true}, false)
 func _title(d: Dictionary) -> void:
 	TitleScene.prepare(Net.sim); d.stats = Net.sim.slow_state(); scene = World.new(); add_child(scene); scene.setup(d); var ti := TitleScene.new(); ti.w = scene; scene.director = ti; scene.add_child(ti); ti.start(); Pad.host = menu; Pad.mouse(true); menu.reveal()
 func _on(m: String, d: Variant) -> void:
@@ -65,12 +70,14 @@ func _on(m: String, d: Variant) -> void:
 	if scene: scene.free(); scene = null
 	if Net.title: _title(d); return
 	if menu: menu.queue_free(); menu = null
+	Settings.calm = false
 	if world: world.queue_free()
 	var film = load("res://tools/trailer/shots.gd").new() if args.has("trailer") else null; if film: film.a = args; film.prepare(Net.sim)
 	if film: var q: Vector3 = d.pos; d = Net.sim.welcome(1); d.you = 1; d.pos = q
 	if args.has("shot") and not args.has("state"): Director.prepare(args)
 	if args.has("shot"): var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(you); d.you = you; d.pos = p
 	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
+	if args.has("ready"): add_child(load("res://tools/ready.gd").new()); return
 	if args.get("bot", "") in ["pad", "title", "crew"]: return
 	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new() if load("res://tests/client_bot.gd").can_instantiate() else null; if bot == null: get_tree().quit(1); return
 	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)

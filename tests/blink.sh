@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# tests/blink.sh OUT_DIR SCENE ...   Plays scenes frame by frame and looks for broken pixels and for spots that blink dark. EXTRA="--set-post 0.0" adds flags, FRAMES=40, JOBS=2
+cd "$(dirname "$0")/.."; O=$1; shift; mkdir -p "$O"; export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-$(ls /usr/share/vulkan/icd.d/lvp*.json 2>/dev/null | head -1)}; R=${SIZE:-640x360}
+printf '%s\n' "$@" | xargs -P "${JOBS:-2}" -I{} sh -c 'rm -f '"$O"'/{}_*.png; timeout ${LIMIT:-280} xvfb-run -a -s "-screen 0 '"$R"'x24" '"${GODOT:-godot}"' --path . --rendering-method forward_plus --audio-driver Dummy --resolution '"$R"' --fixed-fps 60 -- --shot blink --what {} --frames '"${FRAMES:-40}"' --out '"$O"'/{}.png --preset ${PRE:-3} --set-scale 1.0 --set-upscaler 0 '"$EXTRA"' > '"$O"'/{}.log 2>&1; grep -hE "SHOT|SICK|SCRIPT ERROR|SHADER ERROR|^ERROR|at: .*res://" '"$O"'/{}.log | sort | uniq -c | head -12; '"${PYTHON:-python3}"' tests/blink.py '"$O"'/{}'

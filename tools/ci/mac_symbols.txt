@@ -12,6 +12,7 @@ __Unwind_Resume
 __Unwind_SetGR
 __Unwind_SetIP
 ___error
+___exp10f
 ___sincosf_stret
 __dyld_get_image_header
 __dyld_get_image_name
@@ -31,6 +32,7 @@ _clock_gettime
 _close
 _closedir
 _connect
+_cos
 _cosf
 _dirfd
 _dispatch_release
@@ -39,6 +41,8 @@ _dispatch_semaphore_signal
 _dispatch_semaphore_wait
 _dispatch_time
 _exit
+_exp
+_exp2
 _expf
 _fcntl
 _flock
@@ -50,6 +54,10 @@ _getenv
 _hypotf
 _ioctl
 _linkat
+_log
+_log10
+_log10f
+_log2f
 _malloc
 _memcmp
 _memcpy
@@ -106,12 +114,14 @@ _sel_registerName
 _send
 _setsockopt
 _signal
+_sin
 _sinf
 _socket
 _stat
 _strerror_r
 _strlen
 _sysconf
+_tanhf
 _unlink
 _write
 _writev

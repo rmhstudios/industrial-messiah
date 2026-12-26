@@ -7,7 +7,7 @@ const GAP := 4.0      ## Discord takes five updates in twenty seconds
 const LINGER := 12.0  ## work counts this long after the last move, so the text does not jump between two scoops of sand
 const READ := 2.5     ## a window counts once it has been open this long
 const REST := 180.0   ## without a step or a look around, you are taking a break
-const WINDOWS := {market = ["At the market", "mast"], research = ["Choosing research", "reactor"], map = ["Reading the map", "mast"], stores = ["Going through the stores", "rack"], build = ["Choosing what to build", "assembler"], deeds = ["Looking back at the deeds", "statue"], pause = ["In the menu", ""], settings = ["In the menu", ""], invite = ["In the menu", ""]}
+const WINDOWS := {market = ["At the market", "mast"], research = ["Choosing research", "reactor"], map = ["Reading the map", "mast"], stores = ["Going through the stores", "rack"], build = ["Choosing what to build", "assembler"], deeds = ["Looking back at the deeds", "statue"], pause = ["In the menu", ""], settings = ["In the menu", ""], invite = ["In the menu", ""], crew = ["In the menu", ""], rules = ["In the menu", ""]}
 static var it: Discord   ## null when there is nothing to talk to
 var main; var pipe; var _t := 0.0; var _said := ""; var _n := 0; var _began := int(Time.get_unix_time_from_system()); var _was_in := false
 ## What the last moments were about. work: ["spice", ore or "mend", seconds left]. open and still: seconds a window is open, seconds without moving.

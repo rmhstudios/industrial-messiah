@@ -13,5 +13,5 @@ void vertex() {
 }
 void fragment() {
 	float a = texture(noise_t, vec2(w.x * 0.030 - TIME * 0.24, w.y * 0.10)).r, b = texture(noise_t, vec2(w.x * 0.08 - TIME * 0.52, w.y * 0.34 + 0.4)).g;
-	float edge = smoothstep(0.0, 0.05, UV.x) * pow(1.0 - UV.x, 1.4) * smoothstep(0.0, 0.25, UV.y) * smoothstep(1.0, 0.55, UV.y); ALPHA = clamp(smoothstep(0.34, 0.68, a * 0.55 + b * 0.45) * edge * power * (0.75 + storm * 0.6), 0.0, 1.0); ALBEDO = sand_color.rgb * 1.30;
+	float edge = smoothstep(0.0, 0.05, UV.x) * pow(max(1.0 - UV.x, 0.0), 1.4) * smoothstep(0.0, 0.25, UV.y) * smoothstep(1.0, 0.55, UV.y); ALPHA = clamp(smoothstep(0.34, 0.68, a * 0.55 + b * 0.45) * edge * power * (0.75 + storm * 0.6), 0.0, 1.0); ALBEDO = sand_color.rgb * 1.30;
 }

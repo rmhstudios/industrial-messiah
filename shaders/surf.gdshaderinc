@@ -34,6 +34,7 @@ uniform vec3 cut_lo; uniform vec3 cut_hi;   // the part of a hull that makes roo
 global uniform vec4 sand_color;
 global uniform float storm;
 global uniform float beat;       // of every drumstake, 1 is the blow
+vec3 unit(vec3 v) { return v / sqrt(max(dot(v, v), 1e-12)); }   // a chip that divides nothing by nothing paints it black
 varying vec4 baked;   // sky seen, worn edge, hollow
 global uniform vec4 gears;       // seconds of the clockwork, how far the wind has turned, where the sun stands, how far panels lean to it. BuildView sets it
 varying vec3 op; varying vec3 on;
@@ -52,7 +53,11 @@ varying flat vec3 bx; varying flat vec3 by; varying flat vec3 bz;
 #ifdef FIGURE
 uniform sampler2D joints : filter_nearest, repeat_disable;
 uniform bool light = false;   // made of light: the pen leaves it alone
-uniform int cloak = 1;   // who wears one: 0 nobody, 1 everybody, 2 every second figure
+uniform sampler2D guise : filter_nearest, repeat_disable;   // a row of colours and proportions for everybody who chose their looks, see Figures.wear. Row 0: the pilgrim as modelled
+uniform int dye = -1;   // which of those colours this is. -1 its own
+uniform int part = 0;   // 0 a soldier, 1 a pilgrim's body, 2 hair, 3 beard, 4 crown, 5 light, 6 raiment, 7 cloak
+uniform float hang = 0.0;   // hair and beard: the height from which their length is measured
+varying flat vec3 tone; varying flat vec4 hemmed; varying vec2 seam_at;   // hemmed: the hem's colour and pattern
 uniform sampler2D capes : filter_nearest, repeat_disable;   // points of the simulated cloth, native/src/cloth.rs
 uniform bool house_slot = false;
 uniform bool soft = false;          // cloth: light shines through
@@ -68,6 +73,48 @@ void cape_surface(vec2 uv, int row, out vec3 p, out vec3 du, out vec3 dv) {
 	vec4 da = vec4(-s.x * s.x, 3.0 * t.x * t.x - 4.0 * t.x, 1.0 + 2.0 * t.x - 3.0 * t.x * t.x, t.x * t.x) * 0.5, db = vec4(-s.y * s.y, 3.0 * t.y * t.y - 4.0 * t.y, 1.0 + 2.0 * t.y - 3.0 * t.y * t.y, t.y * t.y) * 0.5;
 	p = vec3(0.0); du = p; dv = p;
 	for (int y = 0; y < 4; y++) { vec3 r = vec3(0.0), d = r; for (int x = 0; x < 4; x++) { vec3 c = cape_at(i + ivec2(x - 1, y - 1), row); r += c * a[x]; d += c * da[x]; } p += r * b[y]; du += d * b[y]; dv += r * db[y]; }
+}
+vec4 look(int i, int row) { return texelFetch(guise, ivec2(i, row), 0); }
+float bump3(vec3 d, vec3 r) { d /= r; return exp(-dot(d, d)); }
+// Everybody has the same head. Its proportions, and all that grows or sits on it, are drawn out here before it moves with the neck.
+vec3 likeness(vec3 v, vec3 n, int row) {
+	vec4 a = look(12, row), b = look(13, row); float side = v.x < 0.0 ? -1.0 : 1.0; vec3 m = vec3(abs(v.x), v.yz);
+	if (part == 2 || part == 3) {
+		vec3 c = vec3(0.0, clamp(v.y, 1.60, 1.71), -0.01), d = v - c; float l = length(d), full = look(3, row).a; if (part == 2) v += d / max(l, 0.01) * max(l - 0.095, 0.0) * full * (full > 0.0 ? 0.55 : 0.42);
+		float len = part == 2 ? look(4, row).a : look(5, row).a * 1.5; if (hang > 0.0) v.y -= max(hang - v.y, 0.0) * len * 0.42;
+		float hat = part == 2 ? look(2, row).a : 0.0;
+		if (hat > 1.5) {   // under a hood: what would poke through lies against it
+			vec3 q = (v - vec3(0.0, 1.688, -0.010)) / vec3(0.124, 0.155, 0.146); float t = length(q); if (v.y > 1.60 && t > 1.0) v = vec3(0.0, 1.688, -0.010) + q / t * vec3(0.124, 0.155, 0.146);
+			else if (v.y <= 1.60) { vec2 r = mix(vec2(0.112, 0.122), vec2(0.150, 0.150), smoothstep(1.54, 1.44, v.y)), p = (v.xz - vec2(0.0, -0.005)) / r; float u = length(p); if (u > 1.0) v.xz = vec2(0.0, -0.005) + p / u * r; }
+		} else if (hat > 0.5) { vec3 r = vec3(0.104, 0.112, 0.124), q = (v - vec3(0.0, 1.690, -0.018)) / r; float t = length(q); if (t > 1.0) v = mix(v, vec3(0.0, 1.690, -0.018) + q / t * r, smoothstep(1.665, 1.715, v.y)); }   // under a wrap only the crown of the head
+		m = vec3(abs(v.x), v.yz); side = v.x < 0.0 ? -1.0 : 1.0;
+	}
+	if (part == 4) { vec3 d = v - vec3(0.0, 1.690, -0.018); v += normalize(d) * look(1, row).a * smoothstep(1.60, 1.66, v.y); m = vec3(abs(v.x), v.yz); }
+	float head = smoothstep(1.500, 1.545, v.y), fore = smoothstep(0.04, -0.05, v.z);
+	v.x *= 1.0 + 0.075 * a.x * head * smoothstep(1.86, 1.70, v.y) + 0.17 * a.y * smoothstep(1.645, 1.585, v.y) * smoothstep(1.505, 1.555, v.y) * mix(0.35, 1.0, fore);
+	float ch = smoothstep(1.592, 1.556, v.y) * head * fore * (1.0 - smoothstep(0.02, 0.07, m.x)); v.y -= 0.013 * a.z * ch; v.z -= 0.007 * a.z * ch;
+	float k = bump3(m - vec3(0.054, 1.622, -0.088), vec3(0.020, 0.020, 0.030)); v += vec3(side * 0.0065, 0.0, -0.0045) * a.w * k;
+	if (part < 2) {
+		k = bump3(v - vec3(0.0, 1.626, -0.130), vec3(0.017, 0.020, 0.024)); v.z -= 0.0095 * b.x * k; v.x *= 1.0 + 0.34 * b.x * k;
+		k = bump3(m - vec3(0.0375, 1.665, -0.088), vec3(0.020, 0.013, 0.030)); v.xy += vec2(side * (m.x - 0.0375), v.y - 1.665) * vec2(0.13, 0.42) * b.y * k;
+		k = bump3(v - vec3(0.0, 1.5855, -0.120), vec3(0.026, 0.010, 0.026)); v.z -= 0.0042 * b.z * k; v.y += (v.y - 1.5855) * 0.55 * b.z * k;
+		if (dye == 3) v += n * 0.0011 * b.w;
+	}
+	return v;
+}
+// The pattern along a hem. uv.x counts its repeats, uv.y - 1 is the height above the edge.
+vec3 hem(vec3 c, vec2 uv, vec4 e) {
+	float h = uv.y - 1.0, px = max(fwidth(uv.y), 0.0004), a = fract(uv.x), y = (h - 0.012) / 0.046, s = px / 0.046, m = 0.0; int id = int(e.a + 0.5); if (id == 0 || h < 0.0 || h > 0.07) return c;
+	float rails = max(smoothstep(0.11 + s, 0.11, abs(y - 0.03)), smoothstep(0.11 + s, 0.11, abs(y - 0.97)));
+	switch (id) {
+		case 1: m = smoothstep(0.5 + s, 0.5, abs(y - 0.5)); break;
+		case 2: m = max(smoothstep(0.10 + s, 0.10, abs(y - 0.12)), smoothstep(0.24 + s, 0.24, abs(y - 0.68))); break;
+		case 3: { ivec2 q = ivec2(int(a * 7.0), int(floor((y - 0.14) / 0.72 * 5.0))); if (q.y >= 0 && q.y < 5) { const int KEY[5] = int[](95, 81, 85, 69, 125); m = float((KEY[q.y] >> q.x) & 1); } m = max(m, rails); break; }
+		case 4: m = max(smoothstep(0.13 + s, 0.13, abs(y - 0.5 - 0.30 * sin(uv.x * TAU))), max(smoothstep(0.09 + s, 0.09, abs(y + 0.02)), smoothstep(0.09 + s, 0.09, abs(y - 1.02)))); break;
+		case 5: { vec2 q = abs(vec2(a - 0.5, (y - 0.5) * 0.8)); float d = q.x + q.y + 1.9 * sqrt(q.x * q.y); m = max(smoothstep(0.40 + s, 0.40, d), smoothstep(0.09 + s, 0.09, length(vec2(abs(a - 0.5) - 0.5, (y - 0.5) * 0.8)))); break; }
+		case 6: { vec2 q = vec2(fract(uv.x * 2.0) - 0.5, (y - 0.5) * 1.1); q.y = abs(q.y) - 0.23; q = mat2(vec2(0.76, 0.64), vec2(-0.64, 0.76)) * q; m = max(smoothstep(0.23 + s, 0.23, length(q * vec2(1.0, 2.1))), smoothstep(0.045 + s, 0.045, abs(y - 0.5))); break; }
+	}
+	return mix(c, e.rgb, mix(m, 0.5 * smoothstep(0.5 + s, 0.5, abs(y - 0.5)), smoothstep(0.15, 0.5, s)) * 0.92);
 }
 const vec3 HOUSE[6] = vec3[](vec3(.60,.24,.05), vec3(.20,.012,.012), vec3(.02,.07,.24), vec3(.42,.27,.03), vec3(.03,.12,.03), vec3(.40,.36,.30));
 #endif
@@ -134,7 +181,7 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 		case 3: return about_x(0.07 * smoothstep(0.0, 0.07, beat) * exp(-beat * 4.5) * act);   // a horn: rocks back as it sounds
 		case 26: { float f = smoothstep(0.0, 1.0, min(beat * 1.25, 1.0)); from = v; to = (v * (0.55 + 2.1 * f) + vec3(0.12, 0.62, -0.62) * 1.9 * f) * act * step(beat, 0.8); break; }   // its rings of light
 		case 4: {   // an arm at the bench: one long sweep from side to side that dips at either end, like someone stirring. Nothing stops, nothing snaps
-			float a = work * T60 * 6.0, dip = pow(0.5 - 0.5 * cos(2.0 * a - 0.5), 2.4); return about_y(0.52 * sin(a + 0.22 * sin(2.0 * a))) * about_x(0.09 * cos(2.0 * a) - 0.46 * dip) * about_z(0.09 * cos(a)); }
+			float a = work * T60 * 6.0, dip = pow(max(0.5 - 0.5 * cos(2.0 * a - 0.5), 0.0), 2.4); return about_y(0.52 * sin(a + 0.22 * sin(2.0 * a))) * about_x(0.09 * cos(2.0 * a) - 0.46 * dip) * about_z(0.09 * cos(a)); }
 		case 5: return about_y(look(gears.x, seed, 16.0) * 1.4);
 		case 16: return about_y(look(gears.x, seed, 6.4) * 2.2);
 		case 11: case 12: {   // a drill: winds its way down and up again like a deep breath
@@ -165,7 +212,7 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 void vertex() {
 	baked = COLOR; shift = vec3(0.0); lamp = 1.0; harm = 0.0; run = vec3(0.0);
 #ifdef FIGURE
-	who = INSTANCE_CUSTOM; int code = int(who.y + 0.5); int row = int(who.x + 0.5), slot = code >> 3; who.y = float(code & 7);
+	who = INSTANCE_CUSTOM; int code = int(who.y + 0.5); int row = int(who.x + 0.5), slot = (code >> 3) & 31, me = code >> 8; tone = dye >= 0 ? look(dye, me).rgb : tint; hemmed = part == 6 ? look(11, me) : vec4(0.0); seam_at = UV2; who.y = float(code & 7); if (light) { lamp += look(10, me).a * 3.0; }   // they speak: it shines
 	int k = int(UV.x * 256.0); int j = min(k >> 4, 15) * 3, o = min(k & 15, 15) * 3; float m = UV.y;   // two joints and the share of the second
 	if (UV.x < 0.999 && UV.y > 1.5) { m = float(o / 3 != int(texelFetch(joints, ivec2(48, row), 0).x + 0.5)) * 9.0; o = j; }   // a part of a tool: which one
 	bool away = m > 1.5; m = away ? 0.0 : m;
@@ -180,21 +227,21 @@ void vertex() {
 	if (limb == 1.0 && (arms == 4 || (arms == 3 && !flesh))) { away = true; }
 	if (arms == 2 && flesh && limb == 1.0) { VERTEX += NORMAL * 0.004 * smoothstep(0.935, 0.925, VERTEX.y); }
 	bool skull = (j == 6 ? 1.0 - m : 0.0) + (o == 6 ? m : 0.0) > 0.45; vec4 nape = vec4(0.0, 1.50, 0.02, 1.0);
+	if (part > 0 && part < 5 && ((j == 6 && m < 0.999) || o == 6)) VERTEX = mix(VERTEX, likeness(VERTEX, NORMAL, me), 1.0);
 	if (skull || cloth) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
 	if (cloth) {
-		vec3 p, du, dv; cape_surface(vec2(UV.x - 1.0, UV.y), slot, p, du, dv); vec3 n = normalize(cross(dv, du)); float side = COLOR.a; op = vec3(UV.x - 1.0, 1.0 - UV.y, 0.0); on = vec3(0.0, 0.0, side > 0.5 ? 1.0 : -1.0);
-		p += n * (side - 0.5) * 0.012; n = side > 0.5 ? n : -n; vec3 x = normalize(du), y = normalize(-dv);
+		vec3 p, du, dv; cape_surface(vec2(UV.x - 1.0, UV.y), slot, p, du, dv); vec3 n = unit(cross(dv, du)); float side = COLOR.a; op = vec3(UV.x - 1.0, 1.0 - UV.y, 0.0); on = vec3(0.0, 0.0, side > 0.5 ? 1.0 : -1.0);
+		p += n * (side - 0.5) * 0.012; n = side > 0.5 ? n : -n; vec3 x = unit(du), y = unit(-dv);
 		if (slot > 0) { a = vec4(1, 0, 0, 0); b = vec4(0, 1, 0, 0); c = vec4(0, 0, 1, 0); }
-		vec4 v = vec4(p, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = normalize(vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)));
-		vec3 zz = normalize(cross(x, y)); mat3 mm = mat3(MODEL_MATRIX) * mat3(vec3(a.x, b.x, c.x), vec3(a.y, b.y, c.y), vec3(a.z, b.z, c.z)); bx = normalize(mm * x); by = normalize(mm * y); bz = normalize(mm * zz);
-		if (cloak == 0 || (cloak == 2 && (row & 1) == 0)) VERTEX = vec3(0.0, -50.0, 0.0);
+		vec4 v = vec4(p, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = unit(vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)));
+		vec3 zz = unit(cross(x, y)); mat3 mm = mat3(MODEL_MATRIX) * mat3(vec3(a.x, b.x, c.x), vec3(a.y, b.y, c.y), vec3(a.z, b.z, c.z)); bx = unit(mm * x); by = unit(mm * y); bz = unit(mm * zz);
 	} else {
-	vec4 v = vec4(VERTEX, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = normalize(vec3(dot(a.xyz, NORMAL), dot(b.xyz, NORMAL), dot(c.xyz, NORMAL)));
+	vec4 v = vec4(VERTEX, 1.0); VERTEX = vec3(dot(a, v), dot(b, v), dot(c, v)); NORMAL = unit(vec3(dot(a.xyz, NORMAL), dot(b.xyz, NORMAL), dot(c.xyz, NORMAL)));
 	bx = vec3(a.x, b.x, c.x); by = vec3(a.y, b.y, c.y); bz = vec3(a.z, b.z, c.z);
-	mat3 mm = mat3(MODEL_MATRIX); bx = normalize(mm * bx + 1e-6); by = normalize(mm * by + 1e-6); bz = normalize(mm * bz + 1e-6);
+	mat3 mm = mat3(MODEL_MATRIX); bx = unit(mm * bx + 1e-6); by = unit(mm * by + 1e-6); bz = unit(mm * bz + 1e-6);
 	if (away) VERTEX = vec3(0.0, -50.0, 0.0);
 	if (light) {   // a halo has no edge: whoever looks at it sees the whole ring, behind the head
-		vec4 h = vec4(0.0, 1.710, 0.0, 1.0); vec3 hw = (MODEL_MATRIX * vec4(dot(a, h), dot(b, h), dot(c, h), 1.0)).xyz, to = normalize(CAMERA_POSITION_WORLD - hw), sx = normalize(cross(INV_VIEW_MATRIX[1].xyz, to));
+		vec4 h = vec4(0.0, 1.710, 0.0, 1.0); vec3 hw = (MODEL_MATRIX * vec4(dot(a, h), dot(b, h), dot(c, h), 1.0)).xyz, to = unit(CAMERA_POSITION_WORLD - hw), sx = unit(cross(INV_VIEW_MATRIX[1].xyz, to));
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(hw - to * 0.15 + sx * op.x + cross(to, sx) * (op.y - 1.710), 1.0)).xyz;
 	}
 	if (skull && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * nape).xyz) < 0.50) { VERTEX = nape.xyz; }   // you do not see your own head. Your shadow keeps it
@@ -225,7 +272,7 @@ void vertex() {
 			work += 0.18 * act * sin(work * T60 * 9.0 + seed * 6.28);   // gears ebb and swell like a mill in a stream
 			float what = mod(c.z, 8.0); harm = floor(c.z / 8.0) / 15.0;
 			if (what > 1.5) {   // at work: lit. Waiting for something: its lamps breathe. No power: dark, one flickers now and then
-				float rest = what > 2.5 ? 0.02 + 0.5 * step(0.97, fract(sin(floor(gears.x * 9.0 + seed * 90.0) * 12.9898) * 437.5453)) : 0.05 + 0.60 * pow(0.5 + 0.5 * sin(gears.x * 1.9 + seed * 6.28), 3.0); lamp = mix(rest, 1.0 + 0.10 * sin(work * 9.0) * sin(work * 5.3), act);
+				float rest = what > 2.5 ? 0.02 + 0.5 * step(0.97, fract(sin(floor(gears.x * 9.0 + seed * 90.0) * 12.9898) * 437.5453)) : 0.05 + 0.60 * pow(max(0.5 + 0.5 * sin(gears.x * 1.9 + seed * 6.28), 0.0), 3.0); lamp = mix(rest, 1.0 + 0.10 * sin(work * 9.0) * sin(work * 5.3), act);
 				if (anim == 0 || anim == 9) VERTEX.xz *= 1.0 + 0.0065 * act * sin(work * T60 * 22.0 - op.y * 1.3) * smoothstep(0.0, 1.0, op.y);   // it breathes while it works, from the foot upwards
 			}
 		}
@@ -236,7 +283,7 @@ void vertex() {
 	if (COLOR.a < 0.99 && !IN_SHADOW_PASS) {   // a rail or cable, alpha is ten times its radius: never thinner than a pixel, or it breaks into dashes
 		float wide = COLOR.a * 0.1, dist = length((VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz), need = 1.25 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); VERTEX += NORMAL * max(0.0, min(need, wide * 6.0) - wide);
 	}
-	VERTEX = to + r * (VERTEX - from); NORMAL = r * NORMAL; mat3 mm = mat3(MODEL_MATRIX) * r; bx = normalize(mm[0]); by = normalize(mm[1]); bz = normalize(mm[2]);
+	VERTEX = to + r * (VERTEX - from); NORMAL = r * NORMAL; mat3 mm = mat3(MODEL_MATRIX) * r; bx = unit(mm[0]); by = unit(mm[1]); bz = unit(mm[2]);
 #endif
 }
 
@@ -259,7 +306,7 @@ void fragment() {
 #ifdef CUT
 	if (all(greaterThan(op, cut_lo)) && all(lessThan(op, cut_hi))) { discard; }
 #endif
-	vec3 n = normalize(on); vec3 w = pow(abs(n), vec3(5.0)); w /= w.x + w.y + w.z; vec3 p = op * uv_scale + shift;
+	vec3 n = unit(on); vec3 w = pow(abs(n), vec3(5.0)) + 1e-6; w /= w.x + w.y + w.z; vec3 p = op * uv_scale + shift;
 	vec3 dx = dFdx(p), dy = dFdy(p); vec4 d = vec4(0.0); vec3 g = vec3(0.0);
 	if (w.x > 0.04) { vec4 q = tap(p.zy, dx.zy, dy.zy); d += q * w.x; g += vec3(0.0, q.b - 0.5, q.g - 0.5) * w.x; }
 	if (w.y > 0.04) { vec4 q = tap(p.xz, dx.xz, dy.xz); d += q * w.y; g += vec3(q.g - 0.5, 0.0, q.b - 0.5) * w.y; }
@@ -270,12 +317,17 @@ void fragment() {
 		bool ax = w.x == wm, ay = !ax && w.y == wm; vec2 u = ax ? p.zy : (ay ? p.xz : p.xy), ux = ax ? dx.zy : (ay ? dx.xz : dx.xy), uy = ax ? dy.zy : (ay ? dy.xz : dy.xy); vec4 q = tap(u * 5.7 + 0.37, ux * 5.7, uy * 5.7); vec2 s = (q.gb - 0.5) * fine * 0.9;
 		d.r += (q.r - 0.5) * fine * 0.95; g += ax ? vec3(0.0, s.y, s.x) : (ay ? vec3(s.x, 0.0, s.y) : vec3(s.x, s.y, 0.0));
 	}
-	vec3 c = tint; float ro = rough;
+#ifdef FIGURE
+	vec3 c = tone; if (hemmed.a > 0.5) { c = hem(c, seam_at, hemmed); }
+#else
+	vec3 c = tint;
+#endif
+	float ro = rough;
 #ifdef FIGURE
 	float spun = 0.0;
 	if (flesh && limb > 0.5 && limb < 1.5) {
 		vec2 q = vec2(abs(op.x) - 0.232, op.z + 0.030); float a = atan(q.y, q.x) / TAU, e;
-		if (arms == 1 && op.y > 0.800) {   // strips of linen, wound upwards, each lying over the one below
+		if (arms == 1 && op.y > 0.800 && op.y < 1.085 + 0.012 * sin(a * TAU + 1.0)) {   // strips of linen, wound upwards, each lying over the one below
 			float b = op.y / 0.030 + a + sin(a * TAU * 2.0 + floor(op.y / 0.030 + a) * 2.4) * 0.10; e = fract(b); c = mix(vec3(0.93, 0.86, 0.74), vec3(0.80, 0.70, 0.62), fract(floor(b) * 0.618)); c *= mix(0.42, 1.0, smoothstep(0.0, 0.30, e)) * mix(1.12, 1.0, smoothstep(1.0, 0.85, e)); ro = 0.9;
 		} else if (arms == 2 && op.y < 0.935) { float cuff = smoothstep(0.900, 0.904, op.y); c = mix(vec3(0.95, 0.90, 0.84), vec3(1.0, 0.66, 0.20), cuff); ro = mix(0.8, 0.4, cuff); c *= mix(1.0, 0.5, smoothstep(0.004, 0.0, abs(op.y - 0.899))); }
 	}
@@ -345,7 +397,7 @@ void fragment() {
 	if (harm > 0.0) {   // soot and bare rust spread over what is badly hit
 		vec2 hu = (op.xz + op.y * vec2(0.7, 0.9)) * 0.16 + shift.xz; float hk = textureGrad(noise_t, hu, dFdx(hu), dFdy(hu)).r * 0.75 + d.r * 0.25, hm = smoothstep(0.66, 0.50, hk + (1.0 - harm) * 0.45); c = mix(c, vec3(0.022, 0.018, 0.015) + c * 0.10, hm * 0.88); ro = mix(ro, 0.92, hm); me *= 1.0 - hm;
 	}
-	vec3 nn = normalize(n + g * bump); vec3 wn = normalize(bx * nn.x + by * nn.y + bz * nn.z - slope);
+	vec3 nn = unit(n + g * bump); vec3 wn = unit(bx * nn.x + by * nn.y + bz * nn.z - slope);
 	float up = wn.y + (d.r - 0.5) * 0.9; float ds = smoothstep(0.42, 0.98, up) * dust; ds = max(ds, dust * settle * 0.50 * exp(-max(op.y, 0.0) * 1.9) * smoothstep(0.35, 0.65, d.r + 0.12));
 	ds = max(ds, dust * pit * 0.55 * smoothstep(0.30, 0.70, d.r + 0.2)); ds *= mix(0.55, 1.0, seen); ds = clamp(ds, 0.0, 0.92); c = mix(c, sand_color.rgb * (0.75 + d.r * 0.5), ds);
 	ALBEDO = c; ROUGHNESS = clamp(mix(ro * mix(1.0, d.a * 1.35, detail * 0.8), 0.95, ds), 0.05, 1.0); METALLIC = me * (1.0 - ds); SPECULAR = tint == vec3(0.0) ? 0.0 : 0.4; AO = seen; AO_LIGHT_AFFECT = 0.25;
@@ -353,12 +405,17 @@ void fragment() {
 	if (light) ROUGHNESS = 1.0;
 #endif
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); if (!FRONT_FACING) { NORMAL = -NORMAL; }
-	EMISSION = glow * glow_power * lamp * (1.0 + dark * 1.8); if (through > 0.0) { BACKLIGHT = c * through; }
+#ifdef FIGURE
+	EMISSION = glow * min(tone / max(tint, vec3(0.02)), vec3(2.0)) * glow_power * lamp * (1.0 + dark * 1.8);
+#else
+	EMISSION = glow * glow_power * lamp * (1.0 + dark * 1.8);
+#endif
+	 if (through > 0.0) { BACKLIGHT = c * through; }
 #ifdef FIGURE
 	EMISSION += vec3(1.0, 0.35, 0.15) * who.z * (0.08 + 1.5 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0));   // hit: its edge flares. Lit all over it is a paper cut-out
 	if (soft) { BACKLIGHT = c * 0.30; }
 	if (arms == 3 && flesh && limb > 0.5 && limb < 1.5) {   // light in the shape of a hand, which thins out towards the elbow
-		float tw = floor(TIME * 12.0) / 12.0, n1 = texture(noise_t, vec2(op.x + op.z, op.y * 0.6) * 2.2 + vec2(0.0, -tw * 0.30)).r, rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.6); if (n1 < smoothstep(0.90, 1.12, op.y) * 0.95) { discard; }
+		float tw = floor(TIME * 12.0) / 12.0, n1 = texture(noise_t, vec2(op.x + op.z, op.y * 0.6) * 2.2 + vec2(0.0, -tw * 0.30)).r, rim = pow(max(1.0 - abs(dot(NORMAL, VIEW)), 0.0), 1.6); if (n1 < smoothstep(0.90, 1.12, op.y) * 0.95) { discard; }
 		ALBEDO = vec3(0.35, 0.30, 0.22); BACKLIGHT = vec3(0.0); EMISSION = mix(vec3(1.05, 0.90, 0.66), vec3(1.6, 0.80, 0.20), clamp(rim * 1.1 + smoothstep(0.95, 1.10, op.y) * 0.6, 0.0, 1.0)) * (0.62 + 0.3 * n1); ROUGHNESS = 0.97; METALLIC = 0.0;
 	}
 #endif

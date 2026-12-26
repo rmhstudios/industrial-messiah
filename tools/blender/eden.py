@@ -1490,5 +1490,23 @@ def rack(M):   # a cupboard with two arches: oil and wine in jars, bread, fruit,
     jar(.24, .02, 1.245, .15, .56, 'white'); jar(.62, .06, 1.245, .16, .48, 'sail'); basket(.45,-.26,1.245,.12,'fruit')
     M.cur['bm'].transform(Matrix.Rotation(pi, 4, 'Z'))   # it opens to the front
 
+@model
+def horns(M):   # what the scapegoat wears: a ram's, one turn outwards, a little too large, tied on with a cord. The middle is the joint of the head, see Crowns
+    P = [Vector((sin(a)*(.0965+.004*abs(sin(2*a))), .1262*cos(a), .1215+.0105*cos(a))) for a in (k/48*tau for k in range(49))]; limb(M, 'sail', P, .0055, .0055, 8)
+    def way(s, u): a = 1.45 + u*tau*1.04; r = .088 - .036*u - .060*max(0, 1-u/.10)**2; return Vector((s*(.040 + .188*u - .035*u*u), .004 + r*cos(a), .143 + r*sin(a)))   # up from the brow, back, down behind the ear, forward and out
+    def fat(u): return (.0360*(1-u)**.62 + .0035)*(1 - .20*min(1, max(0, (.86-u)/.10))*max(0, 1 - abs(u*11 % 1 - .5)*4.4))   # nine rings, the tip is smooth
+    def horn(s, m, a, b, n):
+        bm = bmesh.new(); R = []
+        for i in range(n+1):
+            u = a + (b-a)*i/n; d = (way(s, min(u+.01, 1.)) - way(s, max(u-.01, 0.))).normalized(); x = (Vector((1,0,0)) - d*d.x).normalized(); y = d.cross(x); w = fat(u); R.append([bm.verts.new(way(s, u) + (x*cos(k/14*tau)*.86 + y*sin(k/14*tau))*w) for k in range(14)])
+        for p, q in zip(R, R[1:]): [bm.faces.new((p[k], p[(k+1)%14], q[(k+1)%14], q[k])) for k in range(14)]
+        if b == 1.: bm.faces.new(R[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, m, bm)
+    for s in (-1, 1):
+        horn(s, 'twig', 0, .66, 80); c = way(s, .10); d = (way(s, .12)-way(s, .08)).normalized(); x = side(d); y = d.cross(x)
+        limb(M, 'sail', [c+(x*cos(k/20*tau)*.98+y*sin(k/20*tau))*(fat(.10)+.001) for k in range(21)], .0050, .0050, 6)
+    M.part('tips')   # of their own: that is all the wearer sees
+    for s in (-1, 1): horn(s, 'wool', .66, .84, 22); horn(s, 'tooth', .84, 1., 12)
+
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

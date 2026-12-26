@@ -36,6 +36,7 @@ func wear(fig: int, look: PackedByteArray, key: Variant) -> void:
 	look = Look.clean(look); if cloaks == 1 or (cloaks == 2 and fig % 2): look[Look.CLOAK] = 1
 	var row: int = _rows.get(key, 0); if not row: row = range(1, LOOKS).filter(func(i): return not _rows.values().has(i)).front() if _rows.size() < LOOKS - 1 else 1 + absi(hash(key)) % (LOOKS - 1); _rows[key] = row
 	_row(row, look); Mats.guise.update(_paint); var o: Dictionary = _on.get(fig, {}); var p := _parts(look, o.get("parts", PackedInt32Array())); _on[fig] = {look = look, parts = p, row = row, key = key}; nat.dress(fig, p, row, Look.tall(look), Look.broad(look))
+func look_of(fig: int) -> PackedByteArray: return _on[fig].look if _on.has(fig) else Look.plain()
 func undress(fig: int) -> void:
 	if _on.has(fig): var k: Variant = _on[fig].key; _on.erase(fig); if not _on.values().any(func(o): return str(o.key) == str(k)): _rows.erase(k)
 func _parts(look: PackedByteArray, before: PackedInt32Array, now := false) -> PackedInt32Array:
@@ -64,8 +65,8 @@ func _row(row: int, b: PackedByteArray) -> void:
 	var own := func(n: String) -> Color: return (Mats.SLOTS[n][1] as Color).srgb_to_linear()
 	var skin: Color = c.call(Look.SKIN); var hair: Color = c.call(Look.HAIRC); var s0: Color = own.call("skin"); var h0: Color = own.call("hair"); var as_ := func(k: Color, from: Color, to: Color) -> Color: return Color(k.r * to.r / from.r, k.g * to.g / from.g, k.b * to.b / from.b)
 	var lip: Color = as_.call(skin, s0, own.call("lip")); var stub: Color = as_.call(skin, s0, own.call("stubble")) if b[Look.HAIRC] == 0 else skin.lerp(hair, 0.34); if b[Look.BEARD] == 6 or b[Look.BEARD] == 3: stub = skin
-	var light: Color = as_.call(hair, h0, own.call("hairlight")); light = Color(minf(light.r, 1.0), minf(light.g, 1.0), minf(light.b, 1.0)); var hair_: Array = Look.HAIRS[b[Look.HAIR]]; var sl := func(i: int) -> float: return Look.slide(b, i)
-	var L := [[skin, 0.0], [lip, hair_[2] + (0.010 * sl.call(Look.VOLUME) if b[Look.HAIR] != 10 else 0.0)], [stub, {5: 1.0, 6: 2.0}.get(b[Look.CROWN], 0.0)], [hair, sl.call(Look.VOLUME)], [light, sl.call(Look.LENGTH)], [c.call(Look.LINEN), sl.call(Look.BEARDL)], [c.call(Look.WOOL), 0.0], [c.call(Look.CORD), 0.0], [c.call(Look.CLOAKC), 0.0], [c.call(Look.BANDC), 0.0], [c.call(Look.LIGHTC), 0.0], [c.call(Look.TRIMC), float(b[Look.TRIM])],
+	var light: Color = as_.call(hair, h0, own.call("hairlight")); light = Color(minf(light.r, 1.0), minf(light.g, 1.0), minf(light.b, 1.0)); var sl := func(i: int) -> float: return Look.slide(b, i)
+	var L := [[skin, 0.0], [lip, Look.bulk(b)], [stub, {5: 1.0, 6: 2.0}.get(b[Look.CROWN], 0.0)], [hair, sl.call(Look.VOLUME)], [light, sl.call(Look.LENGTH)], [c.call(Look.LINEN), sl.call(Look.BEARDL)], [c.call(Look.WOOL), 0.0], [c.call(Look.CORD), 0.0], [c.call(Look.CLOAKC), 0.0], [c.call(Look.BANDC), 0.0], [c.call(Look.LIGHTC), 0.0], [c.call(Look.TRIMC), float(b[Look.TRIM])],
 		[Color(sl.call(Look.WIDE), sl.call(Look.JAW), sl.call(Look.CHIN)), sl.call(Look.CHEEK)], [Color(sl.call(Look.NOSE), sl.call(Look.EYES), sl.call(Look.LIPS)), sl.call(Look.BROW)]]
 	for i in L.size(): var q: Color = L[i][0]; q.a = L[i][1]; _paint.set_pixel(i, row, q)
 

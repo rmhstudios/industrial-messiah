@@ -75,6 +75,7 @@ func start() -> void:
 	if a.shot == "bow": _bow(); return
 	if a.shot == "blink": _blink(); return
 	if a.shot == "people": _people(); return
+	if a.shot == "horns": _horns(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "stream": _stream(); return
 	if a.shot == "ui": _ui(); return
@@ -293,6 +294,20 @@ func _people() -> void:
 		if s < when: continue
 		when += 0.1; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
 	get_tree().quit()
+## `--shot horns`: three friends, one of them the scapegoat, and the question that did it. From before and behind, as they fall, on the ground, and
+## what whoever wears them sees.
+func _horns() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; cam = p.cam; w.hud.visible = true; var s := Net.sim; var at := Vector2(0, 178); p.pos = w.terrain.at(at + Vector2(0, 30)); cam.fov = 40.0; var mid := w.terrain.at(at)
+	for i in 3: var q := s.join(2 + i, ["Ilyra", "Tahn", "Ruth"][i]); q.pos = w.terrain.at(at + Vector2(i * 0.95 - 0.95, 0.25 * absf(i - 1.0))); q.yaw = PI + 0.25 * (1.0 - i); q.look = q.yaw; w.looks[q.peer] = Look.any(41 + i * 3)
+	var goat: Scapegoat = s.parts.scapegoat; w._on("vote", ["goat", "Who shall bear it?", ["Ilyra", "Tahn", "Ruth", "Nobody"], 30.0, true]); goat.goat = "Tahn"; goat.time_left = 3600.0; var begun := t
+	for q in [["front", 1.0, 2.0], ["back", -1.0, 0.5], ["fall", -1.0, 0.0], ["down", -1.0, 1.5], ["sight", 1.0, 1.5]]:
+		if a.has("only") and not q[0] in String(a.only).split(","): continue
+		if q[0] == "fall": goat.goat = ""; while w.feature("scapegoat").who != "": await get_tree().process_frame
+		if q[0] == "sight": goat.goat = w.my_stat()[1]; goat.time_left = 3600.0; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.yaw = 0.0; p.body_yaw = 0.0
+		else: var eye := w.terrain.at(at + Vector2(0.35, 3.4 * q[1])); eye.y = mid.y + 1.75; cam.look_at_from_position(eye, mid + Vector3(0, 1.25 if q[0] != "down" else 0.75, 0))
+		begun = t; while t - begun < q[2] + 0.4: await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0]); print("SHOT horns ", q[0])
+	get_tree().quit()
 ## Looks for what must not happen: `--what` a scene, one picture a frame with a slow sideways step, see tests/blink.sh.
 ## clock, camera, look at, field of view, metres a second. Counts broken pixels, tests/blink.py finds spots that go dark and come back.
 const BLINK := {hub = [0.36, Vector3(34, 5, 40), Vector3(-6, 3, -4), 60, 2.5], low = [0.27, Vector3(34, 4, 40), Vector3(-6, 3, -4), 60, 0.0], dusk = [0.735, Vector3(60, 4, 40), Vector3(-10, 4, 0), 55, 2.5], night = [0.93, Vector3(-40, 5, 30), Vector3(0, 3, 0), 60, 2.5], garden = [0.36, Vector3(68, 2, 48), Vector3(90, 3, 90), 65, 4.0],
@@ -411,7 +426,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui"]: t += dt; return
+	if a.shot in ["eyes", "people", "horns", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui"]: t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

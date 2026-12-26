@@ -27,7 +27,7 @@ const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 
 
 ## Rules of the world with a switch, by the name on it. Whoever brings the first feature that asks `Sim.may_prank` adds
 ## pranks = "Pranks", the others likewise. No row: no switch, no window, no option. tests/unit.gd reminds you.
-static var RULES := {fruit_free = "Anyone may eat"}
+static var RULES := {pranks = "Pranks", fruit_free = "Anyone may eat"}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
 const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
 
@@ -40,6 +40,10 @@ const VOTE_SHOWN := 6.0             ## seconds everybody may read who voted for 
 ## anew. cut: seconds in which a stream taken away is the cause of cold fires, horn: in which the horn is to blame for the serpent. each:
 ## seconds a line is read.
 const CHRONICLE := {dusk = 0.75, lines = 4, most = 6, days = 60, again = 3, cut = 60.0, horn = 180.0, each = 5.0}
+
+## The scapegoat. lost: buildings destroyed within `within` seconds that are a disaster. Seconds: vote, time: how long horns stay at most.
+## near: metres from which raiders want whoever wears them. ward: what is left of a wound, might: what a blow is multiplied with.
+const GOAT := {lost = 8, within = 120.0, vote = 30.0, time = 3600.0, near = 45.0, ward = 0.75, might = 1.25}
 
 ## The forbidden fruit. Metres: nearest and farthest from home, half the side of the ground nobody may build on, how near you must be to eat.
 ## Seconds: how long to hold, how long a curse lasts. `most`: how often a gift can be had. Gifts add up, a curse multiplies what it names in `MODS`.

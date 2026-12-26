@@ -612,7 +612,73 @@ func test_verses() -> void:
 		var dir: String = dirs.pop_back(); for q in DirAccess.get_directories_at(dir): dirs.append(dir + "/" + q)
 		for f in DirAccess.get_files_at(dir): if f.ends_with(".gd"): for m in re.search_all(FileAccess.get_file_as_string(dir + "/" + f)): for g in [1, 2]: if m.get_string(g) != "": seen[m.get_string(g)] = f
 	ok(seen.size() >= 20 and seen.has("raid_lost") and seen.has("ate"), "%d happenings found" % seen.size()); for k in seen: ok(Verses.ROWS.has(k) or k in Verses.QUIET, "%s (%s) needs a row in Verses.ROWS or a place in QUIET" % [k, seen[k]])
+## Evil has come over the crew, and somebody is to bear it: one question, to whoever takes part in pranks, and never two at once.
+func test_disaster() -> void:
+	var asked := []; var over := []; var fresh := func(names: Array) -> Sim:
+		var s := sim(); s.raid_t = 1e9; asked.clear(); over.clear(); s.emit = func(m, d, to = 0): (asked if m == "vote" else over if m == "vote_end" else []).append([d, to] if m == "vote" else d)
+		for i in names.size(): s.join(i + 1, names[i])
+		return s
+	var s: Sim = fresh.call(["A", "B"]); var g: Scapegoat = s.parts.scapegoat; s.happen("raid_lost"); ok(asked == [[["goat", "Who shall bear it?", ["A", "B", "Nobody"], 30.0, true], 1], [["goat", "Who shall bear it?", ["A", "B", "Nobody"], 30.0, true], 2]], "a raid lost: %s" % [asked]); ok(s.parts.votes.now().silent == 2, "silence is for nobody")
+	run(s, 1.0); s.happen("giant_lost", "", ["behemoth"]); for i in 9: s.happen("lost", "", ["wall"])
+	run(s, 1.0); ok(asked.size() == 2 and s.parts.votes._line.size() == 1, "one question at a time"); run(s, 29.0); ok(over.size() == 1 and over[0][1] == 2 and g.goat == "" and g.state().is_empty() and g.keep().is_empty(), "silent: nobody bears it"); run(s, 7.0); ok(asked.size() == 2, "nor is it asked again for what fell meanwhile")
+	s = fresh.call(["A", "B"]); for i in 7: s.happen("lost", "", ["wall"])
+	run(s, 1.0); ok(asked.is_empty(), "seven are no disaster"); s.happen("lost", "", ["wall"]); ok(asked.size() == 2, "the eighth is"); s = fresh.call(["A", "B"])
+	for i in 8: s.happen("lost", "", ["wall"]); s.time += 121.0 / 7.0
+	ok(asked.is_empty(), "spread over two minutes and a second they are none"); s = fresh.call(["A", "B"]); for i in 8: s.happen("lost", "", ["wall"]); s.time += 119.0 / 7.0
+	ok(asked.size() == 2, "a little faster they are"); s = fresh.call(["A", "B"]); s.happen("giant_lost", "", ["leviathan"]); ok(asked.size() == 2, "a giant lost is")
+	s = fresh.call(["A", "B"]); for i in 20: s.happen("lost", "", ["wall"])
+	s.happen("giant_lost", "", ["leviathan"]); s.happen("raid_lost"); ok(asked.size() == 2 and s.parts.votes._line.size() == 1, "all of it at once is one"); s.start_raid(0); s._end_raid(false); ok(asked.size() == 2, "and so with a real one")
+	s = fresh.call(["A"]); s.happen("raid_lost"); ok(asked.is_empty(), "alone there is nobody to blame"); s = fresh.call(["A", "B"]); s.request(1, "rule", ["pranks", false]); s.happen("raid_lost"); ok(asked.is_empty(), "the host does not want it")
+	s = fresh.call(["A", "B"]); s.request(2, "fair", [false]); s.happen("raid_lost"); ok(asked.is_empty(), "one alone takes part"); s.join(3, "C"); s.happen("raid_lost"); ok(asked.map(func(q): return [q[0][2], q[0][4], q[1]]) == [[["A", "C", "Nobody"], true, 1], [["A", "C", "Nobody"], false, 2], [["A", "C", "Nobody"], true, 3]], "who opted out is neither asked nor named: %s" % [asked])
+	s = fresh.call(["A", "B"]); s.happen("raid_lost"); s.request(1, "rule", ["pranks", false]); run(s, 0.2); ok(over == [["goat", -2, []]] and s.parts.votes.now() == null, "forbidden meanwhile: taken back"); s.request(1, "rule", ["pranks", true]); s.happen("raid_lost"); ok(asked.size() == 4, "and asked again another time")
+	s = fresh.call(["A", "B"]); s.parts.votes.ask("other", "?", ["X", "Y"], [1, 2], 5.0, func(_r, _v): pass); s.happen("raid_lost"); s.request(1, "rule", ["pranks", false]); run(s, 0.2); ok(s.parts.votes._line.size() == 1 and over.is_empty(), "also while it stands in line, and nobody hears of it")
+	s = fresh.call(["A", "B"]); s.happen("raid_lost"); s.leave(2); run(s, 0.2); ok(over == [["goat", -2, []]], "one is left: no question"); s = fresh.call(range(9).map(str)); s.happen("raid_lost"); ok(asked.is_empty(), "more than the plate can show"); s.happen("raid_lost"); run(s, 0.2); ok(s.parts.scapegoat.goat == "", "and nothing hangs")
+## Whoever is chosen wears horns: raiders want them most, they are harder to hurt and hit harder, until the next raid is over.
+func test_goat() -> void:
+	var said := []; var fresh := func(n: int) -> Sim:
+		var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; said.clear(); s.emit = func(m, d, _to = 0): if m == "chronicle": said.append_array(d[1].slice(d[2]))
+		for i in n: var p := s.join(i + 1, "ABCD"[i]); p.pos = s.terrain.at(Vector2(200, 200 + i * 3))
+		return s
+	var pick := func(s: Sim, voices: Array) -> void: s.happen("raid_lost"); run(s, 0.1); for i in voices.size(): if voices[i] >= 0: s.request(i + 1, "vote", ["goat", voices[i]])
+	var crown := func(n: int) -> Sim: var s: Sim = fresh.call(n); pick.call(s, range(n).map(func(_i): return 0)); run(s, 0.3); said.clear(); return s
+	var s: Sim = fresh.call(3); var g: Scapegoat = s.parts.scapegoat; pick.call(s, [1, 0, 0]); run(s, 0.3); ok(g.goat == "A" and is_equal_approx(g.time_left, 3600.0) == false and g.time_left > 3599.0, "two of three: %s" % g.goat); ok(said.size() == 1 and said[0] in Verses.fit("goat", "A", [], 1).map(func(t): return Verses.fill(t, Verses.words("goat", "A", [], 1, s.day()))), "the chronicle says so: %s" % [said]); ok(s.slow_state().parts.scapegoat == {goat = "A", left = g.time_left}, "all see it")
+	s.happen("giant_lost", "", ["behemoth"]); for i in 15: s.happen("lost", "", ["wall"])
+	run(s, 7.0); ok(s.parts.votes.now() == null and g.goat == "A", "no second question while somebody bears it"); s.happen("raid_lost"); s.happen("lost", "", ["wall"]); run(s, 7.0); ok(s.parts.votes.now() == null and g.goat == "", "a raid that ends takes the horns, and brings no new question")
+	s = fresh.call(2); pick.call(s, [0, 1]); run(s, 0.3); ok(s.parts.scapegoat.goat == "", "a tie is nobody"); s = fresh.call(3); pick.call(s, [2, 3, 3]); run(s, 0.3); ok(s.parts.scapegoat.goat == "" and said.is_empty(), "nobody is nobody")
+	s = fresh.call(3); pick.call(s, [2, 2, -1]); s.leave(3); run(s, 0.2); ok(s.parts.votes.now() != null, "who voted for a leaver may choose again"); run(s, 31.0); ok(s.parts.scapegoat.goat == "", "and a leaver is not chosen")
+	s = fresh.call(3); pick.call(s, [2, 2, -1]); s.request(3, "fair", [false]); run(s, 31.0); ok(s.parts.scapegoat.goat == "", "nor who opts out"); s = fresh.call(3); pick.call(s, [2, 2, -1]); s.request(3, "fair", [false]); s.request(3, "fair", [true]); run(s, 31.0); ok(s.parts.scapegoat.goat in ["", "C"], "nothing odd when they change their mind")
+	s = fresh.call(3); pick.call(s, [-1, 0, 0]); run(s, 0.2); s.request(1, "vote", ["goat", 1]); s.request(1, "fair", [false]); s.tick(); ok(s.parts.scapegoat.goat == "", "nor in the very tick it closes")
+	# what it does
+	s = crown.call(2); g = s.parts.scapegoat; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; ok(g.goat == "A", "A it is"); var o := Vector2(300, 300); var e := s.spawn("enemy", o, "raider"); e.hp = 1e6; e.maxhp = 1e6; e.house = 0; a.pos = s.terrain.at(o + Vector2(40, 0)); b.pos = s.terrain.at(o + Vector2(0, 5))
+	var goes := func() -> String: e.pos = o; e.state = "walk"; e.cd = 9.0; s._enemy(e, 0.1); var d := e.pos - o; return "" if d.length() < 0.01 else ("A" if d.normalized().dot((a.p2() - o).normalized()) > 0.9 else ("B" if d.normalized().dot((b.p2() - o).normalized()) > 0.9 else "?"))
+	ok(goes.call() == "A", "they go for the goat: %s" % goes.call()); a.pos = s.terrain.at(o + Vector2(46, 0)); ok(goes.call() == "B", "not from too far"); a.pos = s.terrain.at(o + Vector2(40, 0)); a.vehicle = 7; ok(goes.call() == "B", "nor in a vehicle"); a.vehicle = 0; a.dead = 3.0; ok(goes.call() == "B", "nor fallen"); a.dead = 0.0; ok(goes.call() == "A", "up again"); s.ents.erase(e.id)
+	for p: Sim.P in [a, b]: p.shield = false; p.block = false; p.dodge = 0.0; p.hp = 100.0; s.hurt_player(p, 40.0, o, false)
+	ok(is_equal_approx(a.hp, 70.0) and is_equal_approx(b.hp, 60.0), "a quarter less: %.1f and %.1f" % [a.hp, b.hp]); s.trust = true; var struck := []; s.emit = func(m, d, _to = 0): if m == "strike": struck.append(d[0])
+	s.hurt_player(a, 40.0, o, false); s.hurt_player(b, 40.0, o, false); ok(struck == [30.0, 40.0], "their own machine hears the same: %s" % [struck]); s.trust = false; s.emit = func(_m, _d, _to = 0): pass
+	var dealt := func(p: Sim.P) -> float: var x := s.spawn("enemy", p.p2() + Vector2(0, -1.5), "raider"); x.hp = 1e6; p.cd = 0.0; s._player_attack(p, false, 0.0, []); s.ents.erase(x.id); return 1e6 - x.hp
+	a.pos = s.terrain.at(Vector2(100, 300)); b.pos = s.terrain.at(Vector2(300, 100)); ok(dealt.call(b) > 0.0 and is_equal_approx(dealt.call(a), dealt.call(b) * 1.25), "a quarter harder: %.2f and %.2f" % [dealt.call(a), dealt.call(b)])
+	# how it ends
+	for won: bool in [true, false]:
+		s = crown.call(2); s.start_raid(0); s._end_raid(won); ok(s.parts.scapegoat.goat == "" and s.slow_state().parts.get("scapegoat", {}).is_empty() and said.size() == 1 and said[0] in Verses.fit("vindicated", "A", [], 1).map(func(t): return Verses.fill(t, Verses.words("vindicated", "A", [], 1, s.day()))), "standing at the end: %s" % [said]); run(s, 7.0); ok(s.parts.votes.now() == null, "and no new blame for this raid")
+		s = crown.call(2); s.start_raid(0); s.kill_player(s.players[1]); s._end_raid(won); ok(s.parts.scapegoat.goat == "" and said.is_empty(), "fallen: nothing is told"); s = crown.call(2); s.start_raid(0); s.leave(1); s._end_raid(won); ok(s.parts.scapegoat.goat == "" and said.is_empty(), "away: nothing is told")
+	s = crown.call(2); s.parts.scapegoat.time_left = 1.0; run(s, 0.8); ok(s.parts.scapegoat.goat == "A", "nearly an hour"); run(s, 0.4); ok(s.parts.scapegoat.goat == "" and said.is_empty(), "an hour"); s = crown.call(2); s.request(1, "fair", [false]); run(s, 0.1); ok(s.parts.scapegoat.goat == "", "whoever opts out is free at once"); s = crown.call(2); s.request(2, "rule", ["pranks", false]); s.request(1, "rule", ["pranks", false]); run(s, 0.1); ok(s.parts.scapegoat.goat == "", "so is everybody when the host forbids it")
+	# by name, and by nobody else's
+	s = crown.call(2); g = s.parts.scapegoat; var q := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var h: Scapegoat = q.parts.scapegoat; ok(h.goat == "A" and h.time_left == g.time_left, "saved"); ok(h.state().is_empty() and h.prey(Vector2(200, 200)) == null, "but nobody is there to wear them"); q.join(7, "A"); ok(h.state() == {goat = "A", left = g.time_left} and h.ward(q.players[7]) == Data.GOAT.ward, "back under another number, still A"); q.join(8, "B"); ok(h.ward(q.players[8]) == 1.0 and h.might(q.players[8]) == 1.0, "nobody else")
+	s.leave(1); run(s, 1.0); ok(g.goat == "A" and g.state().is_empty(), "gone for a while"); s.join(5, "Zed"); ok(g.ward(s.players[5]) == 1.0, "another name bears nothing"); s.join(6, "A"); ok(g.might(s.players[6]) == 1.25, "back")
+	s = fresh.call(0); var one := "00000000000000aa"; s.join(1, "A", one); s.join(2, "B"); pick.call(s, [0, 0]); run(s, 0.3); g = s.parts.scapegoat; ok(g.goat == "A", "with an id"); s.leave(1); s.join(3, "A", "00000000000000bb"); ok(g.state().is_empty() and g.ward(s.players[3]) == 1.0 and g.prey(s.players[3].p2()) == null, "a stranger of the same name does not inherit them"); s.leave(3); q = Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); q.join(4, "A", "00000000000000bb"); ok(q.parts.scapegoat.state().is_empty(), "nor after loading"); q.leave(4); q.join(1, "A", one); ok(q.parts.scapegoat.ward(q.players[1]) == 0.75, "the one who had them does")
+	for d: Dictionary in [{}, {goat = 5}, {goat = "A"}, {goat = "A", left = "x"}, {goat = "A", left = NAN}, {goat = "A", left = -3.0}, {goat = "A", left = INF}, {goat = "A", left = 1e9, id = 7}, {left = 9.0}]: s = fresh.call(1); g = s.parts.scapegoat; g.take(d); run(s, 0.3); ok(g.time_left >= 0.0 and g.time_left <= 3600.0 and (g.goat == "") == (g.time_left == 0.0), "bears %s: %s %s" % [d, g.goat, g.time_left])
 ## Every wording with everything it can be filled with. Whatever a rule can find wrong, it finds here. The rest wants reading aloud.
+## What sits on a head sits on the one that is drawn, not on the bare joint.
+func test_crowns() -> void:
+	var f := NativeFigures.new(); f.setup(2); var top := func(tall: float, broad: float, eyes: bool) -> Transform3D:
+		var id := f.spawn(0, 1.0); f.dress(id, [0, 0, 0, 0, 0, 0], 0, tall, broad); f.eyes(id, eyes, 0.0, 0.0); for i in 30: f.put(id, Vector3(4, 2, 4), 0.0, 0.0, 0, 0.0, 0.0, 0, 0.0, 0.0); f.update(1.0 / 60, Vector3.ZERO, 100.0, [], 2)
+		var x: Transform3D = f.shown(id, 2); f.release(id); return x
+	var a: Transform3D = top.call(1.0, 1.0, false); var b: Transform3D = top.call(1.1, 1.0, false); var c: Transform3D = top.call(1.0, 1.1, false); var d: Transform3D = top.call(1.1, 1.0, true)
+	ok(a.origin.y > 3.5 and a.origin.y < 3.75, "the base of the skull is at %.2f" % (a.origin.y - 2.0)); var near := func(x: float, y: float) -> bool: return absf(x - y) < 0.01   # they breathe
+	ok(near.call(b.origin.y - 2.0, (a.origin.y - 2.0) * 1.1), "taller, and it is higher: %.3f to %.3f" % [a.origin.y, b.origin.y])
+	ok(near.call(c.basis.x.length(), a.basis.x.length() * 1.1) and near.call(c.origin.y, a.origin.y), "broader, and it is wider: %.3f to %.3f" % [a.basis.x.length(), c.basis.x.length()]); ok(near.call(d.origin.y, a.origin.y), "through their own eyes everybody is the same"); ok(f.shown(99, 2) == Transform3D(), "nobody has no head")
+	var plain := Look.plain(); plain[Look.HAIR] = 10; var full := Look.plain(); full[Look.HAIR] = 8; ok(Look.bulk(full) > Look.bulk(plain) + 0.01, "curls lift a crown: %.3f, %.3f" % [Look.bulk(plain), Look.bulk(full)])
+
 func test_wordings() -> void:
 	var about := {rank = range(Data.PROPHECIES.size()).map(func(i): return [i]), research = Data.TECHS.keys().map(func(k): return [k]), sold = [[0.2], [1.0], [1.4], [2.0], [999.6], [1234567.0]], giant_lost = Data.GIANTS.keys().map(func(k): return [k]), ate = Data.FRUIT.curses.keys().map(func(k): return ["dominion", k]), plague = [["frogs"], ["locusts"], ["thick darkness"], ["darkness"], ["blood"]]}
 	for k in ["built", "removed", "lost"]: about[k] = Data.BUILDINGS.keys().map(func(b): return [b])

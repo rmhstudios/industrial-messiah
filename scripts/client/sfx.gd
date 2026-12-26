@@ -26,12 +26,12 @@ func _process(dt: float) -> void:
 func _vol() -> void: _bus("Master", Settings.v.master); _bus("Music", Settings.v.music); _bus("Effects", Settings.v.sfx)
 func _bus(b: String, x: float) -> void: var i := AudioServer.get_bus_index(b); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(x, 0.0001))); AudioServer.set_bus_mute(i, x <= 0.001)
 
-func play(n: String, at = null, vol := 1.0) -> void:
+func play(n: String, at = null, vol := 1.0, pitch := 1.0) -> void:
 	if muted or not bank.has(n): return
 	var now := Time.get_ticks_msec(); if now - _last.get(n, -999) < 35: return
 	_last[n] = now; var s: AudioStream = bank[n].pick_random(); var list := flat if at == null else pool; var p = list[0]
 	for q in list: if not q.playing: p = q; break
-	p.stream = s; p.volume_db = linear_to_db(maxf(vol, 0.01)) - (4.0 if at == null else 0.0); p.pitch_scale = 1.0 if at == null else randf_range(0.93, 1.07); if at != null: p.position = at; p.unit_size = 34.0 if n in ["worm_roar", "wormsign", "explode", "thopter", "drum"] else 9.0
+	p.stream = s; p.volume_db = linear_to_db(maxf(vol, 0.01)) - (4.0 if at == null else 0.0); p.pitch_scale = pitch * (1.0 if at == null else randf_range(0.93, 1.07)); if at != null: p.position = at; p.unit_size = 34.0 if n in ["worm_roar", "wormsign", "explode", "thopter", "drum"] else 9.0
 	p.play(); list.erase(p); list.append(p)
 
 func _loop(n: String, pos: Vector3, vol: float, pitch := 1.0) -> void:

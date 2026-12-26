@@ -52,7 +52,7 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `tick(dt)` | 10 times a second, after everything else moved |
 | `second()` | At the end of `Sim._second` |
 | `joined(p)`, `left(p)` | After somebody came, before anything of theirs is given back |
-| `heard(what, who, data)` | When something worth telling happened |
+| `heard(what, who, data)` | When something worth telling happened. The chronicle and the scapegoat listen here |
 | `state()` | For `slow_state().parts`, twice a second. Empty is left out |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
 | `mod(key)` | When a rule needs to know how much of something there is, see "Changing how the world runs" |

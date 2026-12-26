@@ -17,6 +17,10 @@ func drop(key: String) -> void:
 		if _line[i][0] != key: continue
 		_line.remove_at(i); if i == 0 and _open: _open = false; s.emit.call("vote_end", [key, -2, []], 0); _next()
 		return
+## The question with this key, open or waiting, or null.
+func of(key: String) -> Vote:
+	for q in _line: if q[0] == key: return q[1]
+	return null
 func now() -> Vote: return _line[0][1] if _open else null
 func _next() -> void:
 	if _open or _still > 0.0 or _line.is_empty(): return

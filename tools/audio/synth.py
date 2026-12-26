@@ -107,6 +107,15 @@ def voice(f, d, seed=0, vow=(520, 1000, 2500)):  # choir-like: detuned saws thro
     t = T(d); r = np.random.default_rng(int(f*10) + seed*77); x = np.zeros(len(t))
     for _ in range(5): fv = f*(1 + r.uniform(-.006, .006))*(1 + .004*np.sin(TAU*r.uniform(4, 5.6)*t + r.random()*6)); p = np.cumsum(fv)/SR + r.random(); x += 2*(p % 1) - 1
     return filt(x, None, 700)*.5 + sum(filt(x, v*.86, v*1.14)*a for v, a in zip(vow, (1, .55, .16)))
+def bleat():
+    """A goat that is not amused: D4 through a throat, shaken seven times a second, with breath."""
+    global R; keep, R = R, np.random.default_rng(71); d = .7; t = T(d); shake = .5 + .5*np.sin(TAU*7*t - 1.2); f = 293.7*(1 + .035*shake - .10*np.clip((t - .45)/.25, 0, 1)); p = np.cumsum(f)/SR; src = 2*(p % 1) - 1
+    x = filt(src, None, 800)*.35 + filt(src, 620, 980) + filt(src, 1500, 2100)*.8 + filt(src, 2500, 3300)*.35 + breathe(d, 900, 4200, .15)*.35; g = np.clip(t/.03, 0, 1)*np.clip((d - t)/.16, 0, 1)*(.30 + .70*shake)
+    save('bleat', verb(x*g, .8, .18)[:SR], .5); R = keep
+def vesper():
+    """One low bell at dusk, D2 and its fifth, struck softly and far off."""
+    d = 4.; t = T(d); one = lambda f, a, dec: sum(np.sin(TAU*f*k*t*(1 + s) + i)*b*np.exp(-t*dec*q) for i, (k, b, q) in enumerate(((1, 1, 1), (2.0, .55, 1.5), (2.4, .22, 2.2), (3.0, .22, 2.6), (4.1, .12, 4), (5.4, .06, 7))) for s in (0, .0016))*a
+    x = one(73.4, 1., .75) + one(110., .6, .9); save('vesper', verb(x*np.clip(t/.012, 0, 1)*np.clip((d - t)/1.2, 0, 1), 2.4, .3, 2200)[:len(t)], .4)
 def taiko(d=1.8, f=62): t = T(d); return sat(np.sin(TAU*np.cumsum(f + 70*np.exp(-t*26))/SR)*np.exp(-t*3.4)*1.8) + filt(R.standard_normal(len(t)), 120, 1300)*np.exp(-t*24)*.6
 
 def wings():
@@ -166,4 +175,4 @@ def duduk(f0, f1, d):  # reed with breath and slow vibrato, sliding in
     t = T(d); f = f1 + (f0 - f1)*np.exp(-t*14); f = f*(1 + .011*np.sin(TAU*5.1*t)*np.clip((t - .35)/.5, 0, 1)); p = np.cumsum(f)/SR; x = sum(np.sin(TAU*p*k + .3*k)*a for k, a in enumerate((1, .15, .62, .1, .34, .06, .16, .03, .07), 1)); g = np.clip(t/.12, 0, 1)*np.clip((d - t)/.28, 0, 1)*(.85 + .15*np.sin(TAU*5.1*t)); return (filt(x, 200, 2600) + filt(R.standard_normal(len(t)), 900, 3600)*.05)*g
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper)[a]()

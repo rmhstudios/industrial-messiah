@@ -44,7 +44,7 @@ var raid := {}; var raid_t := 1500.0; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {fruit = "res://scripts/sim/parts/fruit.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -609,6 +609,7 @@ func _end_pranks() -> void: for p: P in players.values(): if p.on < 0 and p.seat
 ## Something swings at a player. Their own machine judges whether they dodged or blocked in time, by what they saw.
 func hurt_player(p: P, n: float, from: Vector2, melee := true, by := 0, reach := 0.0) -> void:
 	if p.dead > 0.0: return
+	n *= parts.scapegoat.ward(p)
 	if trust: emit.call("strike", [n, from, melee, by, reach], p.peer); return
 	if p.dodge > 0.0: return
 	var up := p.block and absf(angle_difference(p.yaw, atan2(-(from.x - p.pos.x), -(from.y - p.pos.z)))) < 1.3
@@ -642,7 +643,7 @@ func _craft(p: P, id: String) -> void:
 func _player_attack(p: P, heavy: bool, yaw: float, hits: Array) -> void:
 	if p.vehicle or (p.cd > 0.0 and not trust): return
 	p.cd = 0.62 if heavy else 0.26
-	var o := p.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(func(k): return has_gear(p, k)); var any := false
+	var o := p.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(func(k): return has_gear(p, k)) * float(parts.scapegoat.might(p)); var any := false
 	for e: Ent in ents.values():
 		if e.kind == "enemy":
 			var d := e.pos - o
@@ -1198,10 +1199,10 @@ func _enemy(e: Ent, dt: float) -> void:
 	if e.state == "wind":
 		if e.t >= d.wind: _enemy_strike(e, d); e.state = "walk"; e.cd = d.cd; e.t = 0.0
 		return
-	# choose a target: a person close by, else the nearest building worth burning
-	var tp := Vector2.ZERO; var bd := 1e9; var foe: P = null; var gd: Ent = null; var see := 26.0 if e.sub != "saboteur" else 6.0
-	for p: P in players.values(): if p.dead <= 0.0 and p.vehicle == 0: var q := p.p2().distance_to(e.pos); if q < see and q < bd: bd = q; foe = p; tp = p.p2()
-	for g: Ent in ents.values(): if g.kind == "guard": var q := g.pos.distance_to(e.pos); if q < 12.0 and q < bd: bd = q; gd = g; foe = null; tp = g.pos
+	# choose a target: the scapegoat, else a person close by, else the nearest building worth burning
+	var tp := Vector2.ZERO; var bd := 1e9; var foe: P = parts.scapegoat.prey(e.pos); var gd: Ent = null; var see := 26.0 if e.sub != "saboteur" else 6.0; var goat := foe != null; if goat: tp = foe.p2(); bd = tp.distance_to(e.pos)
+	if not goat: for p: P in players.values(): if p.dead <= 0.0 and p.vehicle == 0: var q := p.p2().distance_to(e.pos); if q < see and q < bd: bd = q; foe = p; tp = p.p2()
+	if not goat: for g: Ent in ents.values(): if g.kind == "guard": var q := g.pos.distance_to(e.pos); if q < 12.0 and q < bd: bd = q; gd = g; foe = null; tp = g.pos
 	var b: Factory.B = null
 	if foe == null and gd == null:
 		b = fac.all.get(e.tid)

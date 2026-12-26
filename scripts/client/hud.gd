@@ -212,7 +212,7 @@ func _hint() -> void:
 			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "sword"}.get(q[1], q[1])])
 		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} ram's horn")
 		t = "     ".join(k)
-	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("     {talk} talk     {tongue} tongue of angels     {a} say something" if Net.online else "")
+	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 

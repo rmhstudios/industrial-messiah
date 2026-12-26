@@ -45,7 +45,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **Work happens at stations.** You can read the research list anywhere, but learning needs the scriptorium. Harvesters come out of an ark, wheels of eyes and giants land on a great flower, and at a carpenter's shop everyone makes their own blade, halo, water skin and shepherd's crook.
 
-**After a disaster the crew votes who shall bear it.** Whoever is chosen wears horns until the next raid is over, an hour at most. Raiders go for them first, they are harder to wound and hit harder. The chief can turn pranks off in *World rules*, and everyone can stay out of them in the settings.
+**After a disaster the crew votes who shall bear it.** Keys 1 to 9 answer once, then they are tools again. With a free pointer or the controller (hold View, B) you can change your mind. During a raid nobody is asked, only when it is over. Whoever is chosen wears horns until the next raid is over, an hour at most. Raiders go for them first, they are harder to wound and hit harder. The chief can turn pranks off in *World rules*, and everyone can stay out of them in the settings.
 
 **The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the menu has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.
 

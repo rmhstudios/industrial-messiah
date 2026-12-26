@@ -44,10 +44,12 @@ func _let_go() -> void: if w.hud.aside == panel: w.hud.lead(null)
 
 ## Before Player, whose digits draw weapons.
 func _input(e: InputEvent) -> void:
-	if not open_ or not may or picked >= 0 or not panel.is_visible_in_tree() or _covered() or not (e is InputEventKey and e.pressed and not e.echo) or w.hud.chat.visible or get_viewport().gui_get_focus_owner() is LineEdit: return
+	if picked >= 0 or not asks() or not (e is InputEventKey and e.pressed and not e.echo) or w.hud.chat.visible or get_viewport().gui_get_focus_owner() is LineEdit: return
 	var i: int = e.physical_keycode - KEY_1; if i >= 0 and i < options.size() and not i in gone: get_viewport().set_input_as_handled(); _choose(i)
+## Something to answer, and it can be seen.
+func asks() -> bool: return open_ and may and panel.is_visible_in_tree() and not _covered()
 func command(a: String) -> bool:
-	if a != "vote" or not open_ or not may or not panel.is_visible_in_tree() or _covered(): return false
+	if a != "vote" or not asks(): return false
 	w.hud.lead(panel); _look(); return true
 
 ## Once you have chosen only that remains, until pointer or controller come back to it.

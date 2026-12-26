@@ -22,7 +22,7 @@ struct Link { next: u32, feed: Vec<u32>, line: u32, entry: bool, end: bool }
 struct It { item: u8, seed: u32, trail: [u32; HOPS], n: u8, s: f32, goal: f32, v: f32, gone: bool, age: f32, boat: Boat }
 /// How a thing really floats: it follows its place on the line like something with weight. at, to: where it is and where its place was, way: metres a second, yaw and how fast it turns.
 #[derive(Clone, Copy, Default)]
-struct Boat { live: bool, at: [f32; 2], y: f32, to: [f32; 2], way: [f32; 2], yaw: f32, turn: f32 }
+struct Boat { live: bool, at: [f32; 2], y: f32, to: [f32; 2], way: [f32; 2], yaw: f32, turn: f32, side: f32 }
 /// The little waves on every stream, in metres, and how they slope. The same sum stands in surf.gdshaderinc: `ripple`.
 fn ripple(x: f32, z: f32, t: f32, speed: f32) -> (f32, f32, f32) {
     let a = 0.011 + 0.0007 * speed; let (p, q, r) = (1.7 * x + 1.1 * z - 2.3 * t, -1.3 * x + 2.1 * z - 3.1 * t + 1.7, 3.3 * x - 0.7 * z - 4.3 * t);
@@ -32,7 +32,7 @@ impl Boat {
     /// One picture further. p, d: its place on the line and where that heads. A spring that knows how fast its place moves: no lag on the way, soft where the line stops or bends.
     fn drift(&mut self, p: [f32; 3], d: [f32; 3], speed: f32, dt: f32) {
         let want = (-d[0]).atan2(-d[2]); let to = [p[0], p[2]]; let gap = (to[0] - self.at[0]).hypot(to[1] - self.at[1]);
-        if !self.live || gap > 3.0 || dt <= 0.0 { if !self.live || gap > 3.0 { *self = Boat { live: true, at: to, y: p[1], to, way: [0.0; 2], yaw: want, turn: 0.0 }; let l = d[0].hypot(d[2]).max(1e-4); self.way = [d[0] / l * speed, d[2] / l * speed]; } return; }
+        if !self.live || gap > 3.0 || dt <= 0.0 { if !self.live || gap > 3.0 { *self = Boat { live: true, at: to, y: p[1], to, way: [0.0; 2], yaw: want, turn: 0.0, side: 0.0 }; let l = d[0].hypot(d[2]).max(1e-4); self.way = [d[0] / l * speed, d[2] / l * speed]; } return; }
         let w = 9.0 + speed * 0.8; let n = (dt * 60.0).ceil().clamp(1.0, 6.0); let h = dt / n; let go = [(to[0] - self.to[0]) / dt, (to[1] - self.to[1]) / dt]; let mut lead = self.to;
         for _ in 0..n as i32 { for k in 0..2 { lead[k] += go[k] * h; self.way[k] += (w * w * (lead[k] - self.at[k]) + 2.0 * w * (go[k] - self.way[k])) * h; self.at[k] += self.way[k] * h; }
             let off = (want - self.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI; let u = 5.0 + speed * 0.5; self.turn += (u * u * off - 1.2 * u * self.turn) * h; self.yaw += self.turn * h; }
@@ -178,9 +178,9 @@ impl NativeBeltView {
             let c = &self.v[t.trail[0] as usize].c; let (x, z) = (c[0] - cam.x, c[2] - cam.z); let far = x * x + z * z; if far > r2 { t.boat.live = false; continue; }
             let i = t.item as usize; let k = self.shape[i] as usize; if self.bufs[k].len() >= cap * 16 { continue; } let Some((p, d, mut size)) = self.place_of(t) else { continue }; size *= ((1.0 - far / r2) * 12.0).min(1.0); if size < 0.01 { continue; }
             // Afloat: it rides the waves, wanders a little from bank to bank and never lies quite straight.
-            let speed = self.v[t.trail[0] as usize].speed * 2.0; t.boat.drift(p, d, speed, dt); let o = &t.boat; let own = (t.seed.wrapping_mul(2654435769) >> 16) as f32 / 65535.0 * 6.283; let c = self.color[i];
+            let speed = self.v[t.trail[0] as usize].speed * 2.0; t.boat.drift(p, d, speed, dt); if let Some(w) = &water { let b = &mut t.boat; let to = w.around(b.at[0], b.at[1], [b.yaw.cos(), -b.yaw.sin()], b.side, 1.2 + speed * 0.25); b.side += (to - b.side) * (1.0 - (-dt * (4.0 + speed)).exp()); } let o = &t.boat; let own = (t.seed.wrapping_mul(2654435769) >> 16) as f32 / 65535.0 * 6.283; let c = self.color[i];
             let (wander, sway) = ((time * 0.9 + own).sin() * 0.07 + (time * 0.53 + own * 2.3).sin() * 0.05, (time * 0.7 + own * 1.7).sin() * 0.13 + (time * 1.3 + own * 3.1).sin() * 0.05);
-            let (s, q) = (o.yaw + sway + (own - 3.14) * 0.05).sin_cos(); let (sx, sz) = (o.yaw.cos() * wander, -o.yaw.sin() * wander); let (x, z) = (o.at[0] + sx, o.at[1] + sz);
+            let (s, q) = (o.yaw + sway + (own - 3.14) * 0.05).sin_cos(); let wander = wander * (1.0 - o.side.abs() * 2.2).max(0.0); let (sx, sz) = (o.yaw.cos() * (wander + o.side), -o.yaw.sin() * (wander + o.side)); let (x, z) = (o.at[0] + sx, o.at[1] + sz);
             let (mut h, mut gx, mut gz) = ripple(x, z, time, speed); if let Some(w) = &water { let q = w.lift(x, z); h += q.0; gx += q.1.clamp(-0.5, 0.5) * 0.6; gz += q.2.clamp(-0.5, 0.5) * 0.6; } let (rise, l) = (d[1], d[0].hypot(d[2]).max(1e-4)); let (gx, gz) = (gx * 1.6 + rise / l * d[0] / l, gz * 1.6 + rise / l * d[2] / l);   // it leans with the wave under it, and with the slope
             let (lean, dip) = (o.turn * 0.045, h - (1.0 - size) * 0.10); let n = [-gx, 1.0, -gz]; let nl = (n[0] * n[0] + 1.0 + n[2] * n[2]).sqrt(); let n = [n[0] / nl + q * lean, 1.0 / nl, n[2] / nl - s * lean];
             let fwd = [-s, s * n[0] / n[1] + q * n[2] / n[1], -q]; let fl = (fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2]).sqrt(); let f = [fwd[0] / fl, fwd[1] / fl, fwd[2] / fl]; let r = [f[1] * n[2] - f[2] * n[1], f[2] * n[0] - f[0] * n[2], f[0] * n[1] - f[1] * n[0]];

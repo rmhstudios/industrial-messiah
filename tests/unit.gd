@@ -659,6 +659,16 @@ func test_belt_view() -> void:
 			if f > 8 * int(q[1]): for k in now: if was.has(k): seen += 1; var g: float = now[k].distance_to(was[k]) / dt / (speed * 20.0); fast = maxf(fast, g); slow += int(g < 0.2)
 			was = now
 		ok(seen > 500 and fast < 1.7, "%s at %d fps: never faster than %.2f times its belt (%d seen)" % [q[0], q[1], fast, seen]); ok(slow < seen * 0.01, "%s at %d fps: stood still in %d of %d" % [q[0], q[1], slow, seen])
+		if q[0] == "belt1":   # somebody stands in the stream: goods go round them, not through them
+			var land := Terrain.of(7); var g := NativeGarden.new(); g.setup(land.nat, 7, PackedFloat32Array(), PackedFloat32Array(), 0.075); g.flow_bytes(); var n := NativeWater.new(); v.float_on(n)
+			var c := Vector2(o + Vector2i(5, 8)) * 2.0 + Vector2.ONE; var leg := Vector3(c.x, 0.9, c.y); var near := 9.0; var past := 0
+			for f in 1200:
+				acc += dt; told += dt; while acc >= Data.TICK - 1e-6: acc -= Data.TICK; s.tick()
+				if told >= 0.2 - 1e-6: told -= 0.2; v.snapshot(s.belt_snapshot())
+				n.step(dt, leg, PackedFloat32Array([1, leg.x, leg.y, leg.z, 0.12]) if f > 200 else PackedFloat32Array(), land.nat, g, v, f == 0); v.draw(dt, Vector3(610, 1, 610), 500.0, rids, 256)
+				if f < 400: continue
+				var buf := RenderingServer.multimesh_get_buffer(rids[0]); for e in range(0, buf.size(), 16): var m := Vector2(buf[e + 3] - leg.x, buf[e + 11] - leg.z).length(); if m > 0.0 and absf(buf[e + 3]) > 1.0: near = minf(near, m); past += int(m < 0.8)
+			ok(past > 20 and near > 0.3, "goods float through a leg: %.2f m, %d near" % [near, past])
 
 ## Friends among the houses make raids rarer, as the market window says, and a friend comes less often than a stranger.
 func test_raid_pace() -> void:

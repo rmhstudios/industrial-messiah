@@ -23,7 +23,7 @@ struct Body { at: Vector3, under: f32, wet: f32, seen: bool }
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeWater {
-    bed: Vec<Bed>, q: Vec<Cell>, next: Vec<Cell>, live: Vec<bool>, ox: i32, oz: i32, set: bool, any: bool, rest: f32, bodies: FxHashMap<i64, Body>, out: Vec<f32>, tex: Vec<u8>, blank: bool, dice: u32,
+    bed: Vec<Bed>, q: Vec<Cell>, next: Vec<Cell>, live: Vec<bool>, ox: i32, oz: i32, set: bool, any: bool, rest: f32, bodies: FxHashMap<i64, Body>, stand: Vec<[f32; 3]>, out: Vec<f32>, tex: Vec<u8>, blank: bool, dice: u32,
     base: Base<RefCounted>,
 }
 fn half(v: f32) -> u16 { let b = v.to_bits(); let s = ((b >> 16) & 0x8000) as u16; let e = ((b >> 23) & 0xff) as i32 - 112; if e <= 0 { s } else if e > 30 { s | 0x7bff } else { s | ((e as u16) << 10) | ((b >> 13) & 0x3ff) as u16 } }
@@ -37,6 +37,11 @@ impl NativeWater {
         let (fx, fz) = (x / D - 0.5 - self.ox as f32, z / D - 0.5 - self.oz as f32); if !self.any || fx < 1.0 || fz < 1.0 || fx > N as f32 - 3.0 || fz > N as f32 - 3.0 { return (0.0, 0.0, 0.0); }
         let (i, j) = (fx as i32, fz as i32); let (a, b) = (fx.fract(), fz.fract()); let q = |i, j| self.q[Self::k(i, j)][0]; let (p, r, s, t) = (q(i, j), q(i + 1, j), q(i, j + 1), q(i + 1, j + 1));
         ((p * (1.0 - a) + r * a) * (1.0 - b) + (s * (1.0 - a) + t * a) * b, ((r - p) * (1.0 - b) + (t - s) * b) / D, ((s - p) * (1.0 - a) + (t - r) * a) / D)
+    }
+    /// How far to the side, along `right`, a leaf must float to get past whoever stands in its way. `now` is how far it already is, `ahead` how many metres it sees.
+    pub fn around(&self, x: f32, z: f32, right: [f32; 2], now: f32, ahead: f32) -> f32 {
+        let (mut a, mut b, mut near) = (f32::MAX, f32::MIN, 0f32); for s in &self.stand { let (dx, dz) = (s[0] - x, s[1] - z); let along = (dx * right[1] - dz * right[0]).abs(); let side = dx * right[0] + dz * right[1]; let r = s[2] + 0.34; if along < ahead && side.abs() < 0.9 { a = a.min(side - r); b = b.max(side + r); near = near.max(((ahead - along) / 0.4).min(1.0)); } }
+        if near == 0.0 { return 0.0; } let to = if (a + b) * 0.5 - now * 0.5 >= 0.0 { a } else { b }; (if to < 0.0 && a >= 0.0 || to > 0.0 && b <= 0.0 { 0.0 } else { to }).clamp(-0.42, 0.42) * near
     }
     fn fill(&mut self, land: &NativeTerrain, garden: &NativeGarden, belts: &NativeBeltView, i0: i32, i1: i32, j0: i32, j1: i32) {
         let (ox, oz) = (self.ox, self.oz); let lines = belts.channels(ox as f32 * D - 2.0, oz as f32 * D - 2.0, (N as f32) * D + 4.0); let level = garden.level;
@@ -109,11 +114,12 @@ impl NativeWater {
         }
         if dt <= 0.0 { return PackedFloat32Array::new(); }
         self.rest = (self.rest + dt).min(H * 6.0); let steps = (self.rest / H) as i32; self.rest -= steps as f32 * H; let mut act = vec![];
-        for b in self.bodies.values_mut() { b.seen = false; }
+        for b in self.bodies.values_mut() { b.seen = false; } self.stand.clear();
         for c in bodies.as_slice().chunks_exact(5) {
             let (key, p, r) = (c[0] as i64, Vector3::new(c[1], c[2], c[3]), c[4]); let bed = self.cell(p.x, p.z).map(|k| self.bed[k]).unwrap_or_default(); let under = if bed.deep > 0.0 { ((bed.level + self.lift(p.x, p.z).0 - p.y + r) / (2.0 * r)).clamp(0.0, 1.0) } else { 0.0 };
             let was = self.bodies.get(&key).copied().unwrap_or(Body { at: p, under, wet: 0.0, seen: true }); let v = (p - was.at) / dt; let far = v.length() > 45.0; let v = if far { Vector3::ZERO } else { v }; let rush = if far { 0.0 } else { under - was.under };
             let wet = if under > 0.05 { 1.0 } else { (was.wet - dt * 0.45).max(0.0) }; self.bodies.insert(key, Body { at: p, under, wet, seen: true });
+            if under > 0.3 && r >= 0.1 && bed.stream { self.stand.push([p.x, p.z, r]); }
             if under > 0.0 && steps > 0 { let d = [v.x - bed.flow[0], v.z - bed.flow[1]]; let speed = d[0].hypot(d[1]); act.push((p, r, [v.x, v.z], under, rush, was.at)); if self.roll() < dt * (speed.min(6.0) - 1.2).max(0.0) * 1.6 { self.out.extend_from_slice(&[p.x, bed.level + 0.02, p.z, (speed * 0.05).min(0.35)]); } }
             if rush > 0.0 && was.under < 0.25 && under >= 0.25 && -v.y + v.x.hypot(v.z) * 0.3 > 0.5 { self.out.extend_from_slice(&[p.x, bed.level + 0.03, p.z, ((-v.y).max(0.0) * 0.25 + v.x.hypot(v.z) * 0.08 + r).clamp(0.3, 1.0)]); }
             if key & 4096 != 0 && under == 0.0 && wet > 0.0 && self.roll() < dt * 16.0 * wet { self.out.extend_from_slice(&[p.x, p.y - r * 0.5, p.z, -wet]); }

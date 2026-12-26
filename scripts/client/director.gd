@@ -79,6 +79,9 @@ func start() -> void:
 	if a.shot == "ui": _ui(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
+	if a.shot == "mirror" and a.has("saint"): Settings.profile.look = Look.to_text(Look.saint(int(a.saint))); w.ents.dress(w.my_id)
+	if a.shot == "mirror" and a.has("clock"): Net.sim.clock = float(a.clock); w.st.clock = Net.sim.clock; w.sky.clock = Net.sim.clock
+	if a.shot == "mirror": var pl := w.player; pl.pos = w.terrain.at(Vector2(12, 178)); pl.body_yaw = float(a.get("yaw", "2.4")); pl.control = false; w.hud.open("likeness"); w.hud.cur.glass.go(int(a.get("tab", "0"))); pl._glass = 1.0; return
 	if a.shot == "beast": _beast(); return
 	if a.shot == "arms": _arms(); return
 	if a.shot == "duel": _duel(); return
@@ -299,6 +302,7 @@ func _blink() -> void:
 	if a.has("ink"): w.ink_quad.visible = true; w.ink.set_shader_parameter("amount", 1.0)   # with --set-post 0: the drawing without the paint
 	Net.sim.clock = q[0]; w.st.clock = q[0]; w.sky.clock = q[0]; w.sky._last = -1.0; var ids := []; var who: int = 1 if what == "foes" else 0
 	if what in ["folk", "faces", "foes"]: for i in 4: ids.append(w.figs.nat.spawn(who, 1.0))
+	if a.has("crew"): for i in ids.size(): w.figs.wear(ids[i], Look.any(int(a.crew) + i), i)   # four strangers instead of the same pilgrim
 	var n := int(a.get("frames", 40)); var side := (q[2] - q[1] as Vector3).cross(Vector3.UP).normalized(); var from: Vector3 = g.call(q[1]); var to: Vector3 = g.call(q[2]); var warm := 8
 	if a.has("clocks"):   # the same view at these hours, each after the sky has had time to settle
 		cam.look_at_from_position(from, to); var i := 0
@@ -406,8 +410,8 @@ func _mesa() -> Vector3:
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
 	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui"]: t += dt; return
-	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
-	if a.shot == "step": return
+	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
+	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
 	if a.shot in ["sand"]: w.player.pos = w.terrain.at(Vector2(20 - t * 9.0, 262 + t * 3.0)); w.player.ground_speed = 6.0; w.player.body_yaw = 1.2
 	if a.shot == "prints" and frames == 4: for i in 60: w.tv.stamp(w.terrain.at(Vector2(30 - i * 0.5, 244 + i * 0.52)), 0.8, 0.13, 0.23, 0.115, 0.05); w.tv.stamp(w.terrain.at(Vector2(4 + i * 0.5, 247 + i * 0.3)), -1.1, 0.5, 0.36, 0.16, 0.07)
@@ -480,7 +484,7 @@ static func _flat(s: Sim) -> Vector2:
 
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
-const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, deeds = 0, crafter = 0, port = 0, pause = 0, invite = 0, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, deeds = 0, crafter = 0, port = 0, pause = 0, invite = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
 const UI_VIEWS := ["spawn", "early", "main", "armed", "place", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "finale"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
@@ -520,9 +524,11 @@ func _ui() -> void:
 			if q in ["crafter", "port"]:
 				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}[q]: h.machine = b
 				h.open("machine")
-			else: h.open({build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
+			else: h.open({build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
+			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
 			h.market_tab = i; if h.tab == "market": h._rebuild()
-		await get_tree().create_timer(secs).timeout; for l in _misfits(h): print("UI %s: %s" % [q, l])
+		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
+		for l in _misfits(h): print("UI %s: %s" % [q, l])
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if h.win: h.close()
 		if q == "chat": h._chat(false)

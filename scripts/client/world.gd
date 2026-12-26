@@ -10,7 +10,7 @@ var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petal
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
 
 func setup(d: Dictionary) -> void:
-	guess.w = self
+	guess.w = self; looks = d.get("looks", {}); Net.send("look", [mine()])
 	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); spice = SpiceField.new(terrain, Data.RESERVE * float(Data.CREWS[crew].reserve) * pow(1.7, planet - 1))
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
 	add_child(sky); add_child(tv); tv.setup(terrain, spice); add_child(figs); figs.nat.walk_on(terrain.nat); fx.w = self; add_child(fx); add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); aura = Aura.new(self); add_child(aura); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z)   # out from the hub, over the spice
@@ -37,6 +37,9 @@ func _opts() -> void:
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
+## What everybody looks like, by peer. Your own comes from your settings, see Look.
+var looks := {}
+static func mine() -> PackedByteArray: return Look.from_text(Settings.profile.look)
 func me() -> Dictionary: return ents.people.get(my_id, {})
 func my_stat() -> Array: return stat(my_id)
 func stat(id: int) -> Array:
@@ -114,6 +117,7 @@ func _on(m: String, d: Variant) -> void:
 			if d[2] <= 0.0: player.dead = false
 		"active": builds.set_active(d)
 		"stuck": stuck = {}; for i in range(0, d.size(), 2): stuck[d[i]] = d[i + 1]
+		"look": looks[d[0]] = d[1]; ents.dress(d[0])
 		"spice": spice.nat.apply_tints(d); tv.set_spice(spice)
 		"badd":
 			var seen := guess.confirm(d); placed(d, not seen); guess.confirmed(d)

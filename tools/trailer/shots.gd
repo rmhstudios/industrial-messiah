@@ -116,7 +116,7 @@ func _fall() -> Dictionary:
 	return {water = 0.22, near = o2(4, 0), open = 13.0, trees = 420, waste = [[c.x, c.y, 62.0, 14.0], [b.x, b.y, 150.0, 40.0]], stand = L, clear = [[c.x, c.y, 48.0]]}
 
 func prepare(sim: Sim) -> void:
-	s = sim; s.trust = false; n = str(a.trailer); S = shots()[n]; Mats.cloaks = int(a.get("cloaks", S.get("cloaks", 0))); fps = float(a.get("fps", 30)); Stage.rich(s); s.clock = S.clock
+	s = sim; s.trust = false; n = str(a.trailer); S = shots()[n]; Figures.cloaks = int(a.get("cloaks", S.get("cloaks", 0))); fps = float(a.get("fps", 30)); Stage.rich(s); s.clock = S.clock
 	if S.get("base"): Stage.base(s); Stage.belt(s, "belt2", Vector2i(-24, -40), Vector2i(-24, -38))
 	if S.get("vale"): Stage.vale(s); for k in s.storage: s.storage[k] = 9e5
 	if S.get("vale"): for i in 420: s.tick()   # until the goods have come all the way down

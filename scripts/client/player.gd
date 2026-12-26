@@ -337,7 +337,8 @@ func see(own: bool) -> void:
 	if vehicle or worm: Settings.put("cab", own)
 	else: first_person = own; Settings.put("eyes", own)
 ## Is the picture taken through your own eyes? In a vehicle the cockpit takes it.
-func inside() -> bool: return seeing() and vehicle == 0 and not overview and not dead and not puppet
+var glass: Likeness; var _glass := 0.0; var _pane := []   ## while you look at yourself, see Likeness
+func inside() -> bool: return seeing() and glass == null and vehicle == 0 and not overview and not dead and not puppet
 func _camera(dt: float) -> void:
 	trauma = maxf(0.0, trauma - dt * 0.9); if cab.look(dt): return
 	var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); _in = move_toward(_in, float(want), dt * 3.2); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var k := smoothstep(0.0, 1.0, _in)
@@ -359,6 +360,9 @@ func _camera(dt: float) -> void:
 		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side; _ease(step * _room(at, look.z, step), dt); at += look.z * _back
 		_out = _out.lerp(w.ents.worms.clear(at, lerpf(4.0, 1.6, _sit)) - at if worm else Vector3.ZERO, 1.0 - exp(-dt * 9.0)) if worm or _sit > 0.01 else Vector3.ZERO; at += _out; if worm: at = w.ents.worms.clear(at, 0.7)   # out of the hide without a jolt, and never inside it
 		at.y = maxf(at.y, w.terrain.height(at.x, at.z) + 0.4)
+	if glass or _glass > 0.0:
+		_glass = move_toward(_glass, float(glass != null), dt * 1.8); if glass: var ey: Array = glass.eye(pos, body_yaw + PI + glass.turned(), 1.2 + 0.28 * _room(pos + Vector3.UP * 1.5, Basis(Vector3.UP, body_yaw + PI + glass.turned()).z, 0.28)); _pane = ey
+		var g := smoothstep(0.0, 1.0, _glass); at = at.lerp(_pane[0].origin, g); look = look.slerp(_pane[0].basis, g); at.y = maxf(at.y, w.terrain.height(at.x, at.z) + 0.3)
 	if k > 0.0:   # the head of your own body, with most of the bobbing taken out
 		var fig: int = w.me().get("fig", -1); var neck: Vector3 = w.figs.nat.neck(fig) if fig >= 0 else Vector3.UP * 1.58
 		if absf(neck.x) + absf(neck.z) > 1.2 or neck.y < 0.3 or neck.y > 2.2: neck = Vector3.UP * 1.55
@@ -369,6 +373,7 @@ func _camera(dt: float) -> void:
 	else: _eye = Vector3.UP * 1.55
 	_roll = lerpf(_roll, roll, 1.0 - exp(-dt * (4.0 + w.tempo.heat() * 14.0))); var sh: float = trauma * trauma * Settings.v.shake; roll += w.tempo.heat() * 0.045 * _lean * Settings.v.shake; var q := Vector3(sin(t * 41.0) * 0.03, sin(t * 37.0 + 2.0) * 0.03, sin(t * 29.0) * 0.04) * sh * (0.6 if want else 1.0)
 	cam.near = 0.035 if k > 0.5 else 0.08; cam.global_transform = Transform3D(look * Basis.from_euler(q + Vector3(0, 0, _roll)), at)
+	if _glass > 0.0: cam.fov = lerpf(_fov, _pane[1], smoothstep(0.0, 1.0, _glass)); cam.near = _pane[2] if _glass >= 1.0 else 0.05; return
 	cam.fov = lerpf(cam.fov, _fov + kick - w.tempo.heat() * 9.0 * Settings.v.shake + clampf(ground_speed - 5.0, 0.0, 6.0) * 1.2 + (minf(absf(vspd), 46.0) * 0.35 if vehicle else 0.0), 1.0 - exp(-dt * 5.0)); cam.far = Settings.v.view * 1.6 + 400.0
 
 ## How many steps back the camera can go from there before it meets ground or a building.

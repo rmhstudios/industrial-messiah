@@ -65,7 +65,7 @@ const DEFS := {
 var v := {}
 var preset := 3
 var achievements := {}
-var profile := {name = "", rides = 0, planets = 0, last_ip = "", tips = []}
+var profile := {name = "", rides = 0, planets = 0, last_ip = "", tips = [], look = ""}
 var _t := 0.0; var _avg := 16.0
 var temp := false       ## when true nothing is written to disk (screenshots, trailer, tests)
 

@@ -9,7 +9,7 @@ class P:
 	var hp := 100.0; var pack := {}; var mine := false; var macc := 0.0; var run := false; var sneak := false
 	var block := false; var block_t := 0.0; var dodge := 0.0; var shield := false; var shield_hp := 0.0; var hurt_t := 0.0
 	var vehicle := 0; var worm := 0; var greet := 0; var dead := 0.0; var deaths := 0; var parries := 0; var press := ""; var press_t := 0.0; var cd := 0.0; var moving := false; var water := 100.0; var shade := false; var well := false; var inside := false; var parched := 0
-	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var look := 0.0; var hum := false   ## requests handled, time of the last position, what they steer
+	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var guise := PackedByteArray(); var look := 0.0; var hum := false   ## requests handled, time of the last position, what they steer
 	func p2() -> Vector2: return Vector2(pos.x, pos.z)
 	func load() -> int:
 		var n := 0
@@ -193,7 +193,11 @@ func leave(peer: int) -> void:
 
 func welcome() -> Dictionary:
 	return {seed = seed, crew = crew, planet = planet, buildings = fac.save(), amt = spice.nat.amounts().to_byte_array().compress(FileAccess.COMPRESSION_ZSTD), extracted = spice.extracted,
-		stats = slow_state(), obj = [objective, obj_n]}
+		stats = slow_state(), obj = [objective, obj_n], looks = looks()}
+## What everybody looks like, see Look. Who has not said so yet is not in it.
+func looks() -> Dictionary:
+	var r := {}; for p: P in players.values(): if p.guise: r[p.peer] = p.guise
+	return r
 func slow_state() -> Dictionary:
 	var pr := {}
 	for k in glut: pr[k] = snappedf(price(k), 0.001)
@@ -207,6 +211,7 @@ func request(peer: int, act: String, a: Array) -> void:
 	var p: P = players.get(peer); if not p: return
 	p.seq += 1; if p.dead > 0.0 and act in ["attack", "took", "enter", "mount", "deposit", "withdraw", "launch"]: return
 	match act:
+		"look": var g := Look.clean(a[0]); if g != p.guise: p.guise = g; emit.call("look", [peer, g], -peer)
 		"build": _build(p, a[0], a[1], a[2])
 		"line": for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true): break
 		"remove":

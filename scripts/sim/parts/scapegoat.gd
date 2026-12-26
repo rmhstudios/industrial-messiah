@@ -9,7 +9,7 @@ var _id := ""                      ## of their machine, so that a stranger of th
 var _asked: Array = []             ## Sim.P behind each option of the open question
 var _lost: Array = []              ## when buildings were destroyed lately
 var _grave := false                ## the raid that is on has broken enough to ask about, even if it is won
-var _rest := 0.0                   ## seconds until the next question that no lost raid brings
+var _rest := 0.0                   ## seconds until the next question that no raid brings
 var _due := -1.0                   ## seconds until a question from before the save is put, counted while two are there. Below 0: there is none
 const KEY_NONE := ["Nobody", "Not one of us bears it"]   ## the last answer. The second is too long to be a name, for a crew with a Nobody in it
 
@@ -29,7 +29,7 @@ func heard(what: String, _who: String, _data: Array) -> void:
 		"raid":
 			_lost.clear(); _grave = false; var v: Votes = s.parts.votes; if _asked and v.now() != v.of(KEY): _asked = []; v.drop(KEY); _grave = true   # it still stood in line
 		"raid_lost", "raid_won":
-			var ask := what == "raid_lost" or _grave and _rest <= 0.0; var borne := goat != ""; _over(); _lost.clear(); _grave = false; if ask and not borne: _ask()   # one goat for one raid
+			var ask := what == "raid_lost" or _grave; var borne := goat != ""; _over(); _lost.clear(); _grave = false; if ask and not borne: _ask()   # one goat for one raid
 func _disaster() -> void:
 	if not s.raid.is_empty(): _grave = true
 	elif _rest <= 0.0: _ask()

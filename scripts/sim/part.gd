@@ -21,6 +21,6 @@ func state() -> Dictionary: return {}
 func hello(_p: Sim.P) -> Dictionary: return {}
 ## How much of something there is while this feature has a say in it, see `Data.MODS` and `Sim.mod`. Call `s.mods_changed()` when an answer changes.
 func mod(_key: String) -> float: return 1.0
-## What is saved, and back. Empty is left out, then nothing comes back. `take` bears missing and strange keys: those keep their default.
+## What is saved, and back. Empty is not saved. `take` bears missing and strange keys: those keep their default.
 func keep() -> Dictionary: return {}
 func take(_d: Dictionary) -> void: pass

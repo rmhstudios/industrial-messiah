@@ -37,7 +37,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
-| 1 to 9 | answer a question to the crew | | |
+| 1 to 9 | answer a question to the crew | O | tablets: carve what you built, lay it again |
 
 **Choose your likeness** in the title or the menu: hair, beard, face, raiment, crown and light, in any colour. Your crew sees it at once.
 
@@ -72,7 +72,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. On a serpent, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the seraph, RT to talk for as long as you hold it, B for the tongue of angels, or to answer a question to the crew.
+While dismantling, RT or A takes a building away and B ends it. On a serpent, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the seraph, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, the left stick pressed for the tablets.
 
 | In windows | |
 |---|---|
@@ -90,6 +90,8 @@ A on a text field opens letters to type with. If the controller comes loose whil
 *New expedition*, switch on *Let others join*. People on your network see you under *Join a crew*. Over the internet, forward UDP 24545 or switch on UPnP and share your address.
 
 **Talk to each other** with N. Close by you hear a voice from where it is, further off carried on the wind. Whoever speaks begins to shine. With the *tongue of angels* on, the others hear a sung, heavenly tongue in your voice instead of your words. Turning the microphone off, leaving it open and hearing yourself are under *Settings*, *Sound*. Mute someone under *Crew* in the pause menu.
+
+**Share what you built**: *Copy text* on a tablet, send it to anyone, and *Paste* carves it in their garden.
 
 In a running expedition, *Invite friends* in the pause menu shows the address.
 

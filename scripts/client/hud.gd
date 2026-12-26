@@ -202,6 +202,7 @@ func _hint() -> void:
 	var p := w.player; var t := ""
 	if p.build != "": t = "{hit} place, drag for a line     {turn} rotate     {done} done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
+	elif w.busy() and w.busy().hint(): t = w.busy().hint()
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     {auto} autopilot     %s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
 	elif p.worm: t = "Look to steer     {use} let go"
@@ -209,11 +210,11 @@ func _hint() -> void:
 	elif p.weapon == 1: t = "{hit} cut     hold {hit} slow blade     {guard} guard     {roll} roll     {swap} put away"
 	elif not at_step("sift"): t = "{walk} walk     {run} run     {jump} jump"
 	else:
-		var k := []; for q in [["miner", "build"], ["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"], ["miner", "overview"], ["harvester", "swap"]]:
-			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "sword"}.get(q[1], q[1])])
+		var k := []; for q in [["miner", "build"], ["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"], ["miner", "overview"], ["feed_hub", "tablets"], ["harvester", "swap"]]:
+			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores", "tablets"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "sword"}.get(q[1], q[1])])
 		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} ram's horn")
 		t = "     ".join(k)
-	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
+	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds     {tablets} tablets" + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 

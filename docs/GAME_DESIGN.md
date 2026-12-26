@@ -43,6 +43,9 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 | People want what you have | Four houses with their own raid mix. Contracts and gifts raise standing and make raids rarer |
 | Home is what you build | Cottage, then floors, walls, windows, doors and roofs, or a whole room at once. Rooms keep the storm and the sun out. A bed is where you wake. Shelves and granaries are your stores, a mast brings the buyers |
 | Work has a place | Reading is free everywhere, doing needs its station: learning at the scriptorium, harvesters at an ark, wheels of eyes and giants at a landing flower, personal gear at a carpenter's shop. Materials always come out of the stores, stations need no power and nothing can break them, so nobody is ever locked out. `Sim._at` is the one check |
+| Good work is done once | A tablet keeps a part of what you built, up to 1024 pieces, and lays it again anywhere in four turns, for the price of its pieces. Within 20 s all of it can be taken back. As text it goes to friends in other gardens |
+| A stone can break, a pattern cannot | The list belongs to the crew, and anyone can lay from it without the stone. Whoever carries the stone holds the pattern in their hands and can give it to a friend |
+| Clumsy is funny, not costly | A blow or a hard landing breaks the stone in your hands, and all read by whom. Five seconds on your knees carve it again |
 | Damage is a chore, not a loss | Raiders and serpents break walls and machines, never a bunk or what is in your stores. Rubble marks what stood there, and mending raises it again for half its price |
 | Fighting is timing | Halos stop fast cuts. A held, slow blade gets through. Late guards parry. Rolling dodges |
 | Nobody gets stuck | Dismantling refunds everything. The hand press in the cottage makes plates, wire and gears out of ore. A trade mast sells basics at four times value. Dying costs time, not progress |

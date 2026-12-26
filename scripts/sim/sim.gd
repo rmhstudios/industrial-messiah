@@ -44,7 +44,7 @@ var raid := {}; var raid_t := 1500.0; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -436,13 +436,14 @@ func _build_room(p: P, pos: Vector2i, rot: int) -> bool:
 	refund(cost)   # what was charged for the pieces that failed
 	happen("built", p.name, ["room"]); return true
 
-func _built(b: Factory.B) -> void:
+## `count` off: whoever builds many at a time counts once, after the last of them.
+func _built(b: Factory.B, count := true) -> void:
 	match b.kind:
 		"belt": ach("first_belt")
 		"statue": ach("statue"); toast("The Colossus stands. Very humble.", "faith")
 	if b.type == "worm_pen": ach("worm_pen"); fac.nat.set_mstate(b.id, PackedFloat32Array([0, 0, 0, -Data.PEN.empty, 0]))   # its worm moves in with the first feed, until then nothing can starve
 	if b.kind == "belt" and fac.belts >= 500: ach("belts_500")
-	_count_buildings()
+	if count: _count_buildings()
 func _count_buildings() -> void:
 	var s: int = fac.count.get("shrine", 0)
 	_pil = s * 10; _cap = hub_cap(); if _pil >= 50: ach("pilgrims")
@@ -1398,7 +1399,7 @@ const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings =
 func to_save(whole := true) -> Dictionary:
 	var d := {format = FORMAT, buildings = fac.save() if whole else [], made = fac.made, amt = spice.nat.amounts(), extracted = spice.extracted, harvesters = []}
 	for k in SAVE_KEYS: d[k] = get(k)
-	d.parts = _kept.duplicate(); for q: Part in parts.values(): var k := q.keep(); if k: d.parts[q.id] = k
+	d.parts = _kept.duplicate(); for q: Part in parts.values(): var own := q.keep(); if own: d.parts[q.id] = own
 	d.step = Data.OBJECTIVES[objective].id if objective < Data.OBJECTIVES.size() else ""
 	d.storage = storage.duplicate(); for p: P in players.values(): for k in p.pack: d.storage[k] = d.storage.get(k, 0) + p.pack[k]
 	for p: P in players.values(): if p.press != "": for k in Data.PRESS[p.press]: d.storage[k] = d.storage.get(k, 0) + Data.PRESS[p.press][k]   # nobody is aboard when it is opened again

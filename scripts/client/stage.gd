@@ -94,6 +94,11 @@ static func vale(s: Sim) -> void:
 	for q in [["seller", 21, 34], ["silo", 21, 40], ["silo", 21, 27], ["smelter", -21, 42], ["smelter", -17, 42], ["generator", -20, 48], ["windtrap", -16, 48], ["assembler", -10, 41], ["windtrap", -6, 40], ["solar", -6, 44], ["solar", -10, 48], ["turbine", -5, 49], ["refinery", 1, 41], ["solar", 5, 38], ["windtrap", 1, 37], ["miner", 5, 43], ["turbine", 3, 49], ["solar", 9, 48], ["assembler", 9, 42], ["derrick", 10, 38], ["miner", 16, 38], ["windtrap", 15, 43], ["reactor", 15, 46], ["solar", 10, 32], ["assembler", 14, 31], ["turbine", 7, 31], ["smelter", 0, 30], ["windtrap", -4, 30], ["solar", -8, 30], ["generator", -12, 30], ["assembler", -17, 30], ["turbine", -21, 29], ["sandpump", -19, 37], ["solar", -15, 37], ["refinery", -9, 35], ["thumper", 17, 33]]: put(s, q[0], Vector2i(q[1], q[2]), 1)
 	s._count_buildings()
 ## 24 rows of smelters with their belts: about what a finished planet looks like.
+## A closed hall of n by n tiles with something in every one, its pieces in the order in which they would be carved.
+static func hall(n: int) -> Array:
+	var h := []; for y in n: for x in n: h.append(["floor", x, y, 0, "", ""]); h.append(["roof", x, y, 0, "", ""]); h.append(["rack", x, y, 0, "", ""])
+	for i in n: for q in [["panel", 0, i, 0], ["panel", n, i, 0], ["door" if i == n / 2 else "panel", i, 0, 1], ["panel", i, n, 1]]: h.append(q + ["", ""])
+	return h
 static func city(s: Sim) -> void:
 	for r in 12: for x in 14:
 		var p := Vector2i(-110 + x * 4 + (r % 2) * 60, 40 + r * 7); var b := put(s, "smelter", p, 1); if b: belt(s, "belt2", p + Vector2i(1, -3), p + Vector2i(1, -1)); belt(s, "belt2", p + Vector2i(1, 2), p + Vector2i(1, 3))

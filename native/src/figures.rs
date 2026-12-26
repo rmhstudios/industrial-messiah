@@ -61,6 +61,7 @@ const USE: i32 = 18;
 const LAMP: i32 = 3;
 const PICK: i32 = 4;
 const STAKE: i32 = 5;
+const TABLETS: i32 = 7;
 /// What somebody can have on at once: hair, beard, raiment, crown, light, cloak. Each is a model of its own, see `part`. 0 is nothing.
 const WORN: usize = 6;
 /// Where a part sits: on the head, which nobody sees of themselves, or hanging from the shoulders as simulated cloth.
@@ -149,6 +150,7 @@ fn calm(f: &Fig, r: &mut [[f32; 3]; J]) {
     if matches!(f.tool, 2 | PICK) { r[W2][0] = -0.30; r[ARMR][0] = r[ARMR][0] * 0.6 + 0.08; }
     if f.tool == LAMP { let b = breath * 0.012; r[ARMR] = [0.40 + q * -0.15 + b, 0.05, 0.10]; r[FORER][0] = 1.05; r[W2][0] = -1.25; r[ARML] = [0.52 + l * -0.10 - b, -0.30, -0.06]; r[FOREL][0] = 1.35; r[HEAD][0] -= 0.10 * still; }
     if f.tool == STAKE { r[ARMR] = [0.55, 0.0, 0.10]; r[FORER][0] = 1.0; r[W2][0] = -0.9; r[ARML] = [0.75, -0.60, 0.0]; r[FOREL][0] = 1.0; }
+    if f.tool == TABLETS { let b = breath * 0.012; r[ARMR] = [0.38 + b, 0.0, 0.12]; r[FORER][0] = 1.02; r[W2] = [0.06, 0.0, 0.0]; r[ARML] = [0.38 + b, 0.0, -0.12]; r[FOREL][0] = 1.02; }   // before the chest, the face stays free
 }
 /// Pose of the action. Angles are [bend, turn, tilt] in the joint's own space. Forward is a negative bend for the torso and a
 /// positive one for limbs. Returns how far the hips move with it.
@@ -322,7 +324,7 @@ impl Fig {
             let low = [(HEAD, [0.0, 1.84, 0.0]), (HEAD, [0.0, 1.70, 0.13]), (TORSO, [0.0, 1.45, 0.24]), (TORSO, [0.0, 1.18, 0.26]), (BODY, [0.0, 0.92, 0.15]), (BODY, [0.0, 0.86, 0.0]), (SHINL, [-0.1, 0.52, -0.07]), (SHINR, [0.1, 0.52, -0.07]), (14, [-0.1, 0.0, -0.15]), (15, [0.1, 0.0, -0.15]), (14, [-0.1, 0.0, 0.09]), (15, [0.1, 0.0, 0.09])].iter().map(|(j, p)| (m[*j] * v3(*p)).y).fold(f32::MAX, f32::min) + if self.anim == DEAD { 0.06 * s(0.5, 0.9, self.t) } else { 0.0 };   // the dead sink into the sand a little
             let lift = (-low * rest).max(-low.min(0.0) * (1.0 - ik)); let lift = if rest > 0.0 && low > 0.0 { -low * rest } else if self.anim == FALL || rest == 0.0 && ik > 0.999 { 0.0 } else { lift }; let lift = if rest >= 1.0 { self.lift = Spring { x: lift, v: 0.0 }; lift } else { self.lift.to(lift, 0.010, dt) }; for x in &mut m { x.origin.y += lift; }
         }
-        if let Some((yaw, pitch)) = self.eyes { self.arms_in_view(&mut m, &r, &q, yaw, pitch, dt); }
+        if let Some((yaw, pitch)) = self.eyes { self.arms_in_view(&mut m, &r, &q, yaw, pitch, dt); if self.tool == TABLETS { self.second_hand(&mut m, dt); } }
         for i in 0..2 {
             let [a, b, e] = LEG[i]; let (h, kn, an) = (m[a] * v3(PIVOT[a]), m[b] * v3(PIVOT[b]), m[e] * v3(PIVOT[e])); self.foot[i].fk = rot * (an * c) + root;
             if ik < 0.001 { continue; }
@@ -352,8 +354,8 @@ impl Fig {
     fn size(&self) -> (f32, f32) { if self.model != 0 { return (self.scale, self.scale); } let (tall, broad) = if self.eyes.is_some() { (1.0, 1.0) } else { (self.tall, self.broad) }; (self.scale * 0.86 * broad, self.scale * 1.05 * tall) }
     /// The left hand holds on to whatever the right one swings: the arm is solved to reach a place on the handle.
     fn second_hand(&mut self, m: &mut [Transform3D; J], dt: f32) {
-        let (at, on) = match (self.anim, self.tool) { (MINE, PICK) => (0.09, 1.0), (MINE, 2) => (-0.24, 1.0), (HEAVY, 1) => (0.055, 1.0), (AIM, 2) => (-0.20, 1.0), (KNEEL, STAKE) => (0.12, 1.0), _ => (0.0, 0.0) }; let g = self.grip.to(on, 0.045, dt).clamp(0.0, 1.0); if g < 0.002 || on == 0.0 && self.grip.x < 0.01 { return; }
-        if on > 0.0 { self.grab = at; } let tool = if self.tool == 1 { W1 } else { W2 }; let hand = Vector3::new(0.240 + 2.0 * PALM.x, 0.815, -0.045 + self.grab); let (p0, p1, p2) = (v3(PIVOT[ARML]), v3(PIVOT[FOREL]), Vector3::new(-0.240, 0.815, -0.045));
+        let (at, on) = match (self.anim, self.tool) { (MINE, PICK) => (0.09, 1.0), (MINE, 2) => (-0.24, 1.0), (HEAVY, 1) => (0.055, 1.0), (AIM, 2) => (-0.20, 1.0), (KNEEL, STAKE) => (0.12, 1.0), (_, TABLETS) => (0.0, 1.0), _ => (0.0, 0.0) }; let g = self.grip.to(on, 0.045, dt).clamp(0.0, 1.0); if g < 0.002 || on == 0.0 && self.grip.x < 0.01 { return; }
+        if on > 0.0 { self.grab = at; } let tool = if self.tool == 1 { W1 } else { W2 }; let hand = Vector3::new(0.240 + 2.0 * PALM.x - if self.tool == TABLETS { 0.24 } else { 0.0 }, 0.815, -0.045 + self.grab); let (p0, p1, p2) = (v3(PIVOT[ARML]), v3(PIVOT[FOREL]), Vector3::new(-0.240, 0.815, -0.045));
         let (sh, el, wr) = (m[ARML] * p0, m[FOREL] * p1, m[FOREL] * p2); let goal = wr.lerp(m[tool] * hand, g); let (l1, l2) = ((p1 - p0).length(), (p2 - p1).length()); let v = goal - sh; let d = v.length().clamp(0.12, l1 + l2 - 0.012); let dir = if v.length() > 1e-3 { v.normalized() } else { Vector3::DOWN };
         let out = m[TORSO].basis * Vector3::new(-0.60, -0.75, 0.30); let side = out - dir * out.dot(dir); let side = if side.length() > 1e-3 { side.normalized() } else { return }; let cs = ((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d)).clamp(-1.0, 1.0); let knee = sh + (dir * cs + side * (1.0 - cs * cs).sqrt()) * l1;
         let swing = |j: usize, from: Vector3, to: Vector3, m: &mut [Transform3D; J], pin: usize, at: Vector3| { let (a, b) = (from.normalized(), to.normalized()); let ax = a.cross(b); let l = ax.length(); if l > 1e-5 { m[j].basis = Basis::from_axis_angle(ax / l, l.atan2(a.dot(b))) * m[j].basis; } m[j].origin = at - m[j].basis * v3(PIVOT[pin]); };
@@ -368,6 +370,7 @@ impl Fig {
             LAMP => { r[ARMR] = [mix(0.68, 0.56, u) + br, 0.02, 0.10]; r[FORER][0] = mix(1.22, 1.42, u); r[W2] = [mix(-1.62, -1.30, u), 0.06, 0.0]; r[ARML] = [mix(0.86, 0.72, u) - br, -0.10, -0.02]; r[FOREL][0] = mix(1.28, 1.40, u); }
             PICK => { r[ARMR] = [mix(0.62, 0.42, u) + br, 0.06, 0.08]; r[FORER][0] = 1.30; r[W2] = [-0.75, 0.0, mix(0.0, 0.35, u)]; r[ARML] = [0.72 - br, -0.50, 0.0]; r[FOREL][0] = 1.15; }
             STAKE => { r[ARMR] = [0.70 + br, 0.0, 0.08]; r[FORER][0] = 1.15; r[W2] = [-1.0, 0.0, 0.25]; r[ARML] = [0.85 - br, -0.60, 0.0]; r[FOREL][0] = 1.05; }
+            TABLETS => { let a = mix(0.75, 0.65, u) + br; r[ARMR] = [a, 0.0, 0.12]; r[FORER][0] = 1.0; r[W2] = [-0.80, 0.0, 0.0]; r[ARML] = [a, 0.0, -0.12]; r[FOREL][0] = 1.0; }   // like an open book, and the middle of the picture stays free
             _ => {}
         }
     }

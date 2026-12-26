@@ -52,13 +52,31 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | `ate [name, gift, curse, seconds]`: whose bite was first. The slower one only hears that nothing was left | when it happens | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
 
+**Tablets** (`scripts/sim/parts/tablets.gd`), all on channel 0, reliable, when they happen:
+
+| Direction | What |
+|---|---|
+| client to host | `carve [name, rect]`, `tablet_paste [text]` (one a second), `tablet_erase [id]` |
+| client to host | `tablet_read [id]`: asks for the pieces of one. The client asks for one a second until it has them all |
+| client to host | `tablet_lay [id, corner, turns]`: paid as one before the first piece is built. `tablet_back []`: takes back what they laid last |
+| client to host | the stone: `tablet_up [id]`, `tablet_down []`, `tablet_give [peer]`, `tablet_slip []` (a hard landing broke it), `tablet_kneel [id]` (begins to carve it again, `tablet_up` ends that) |
+| host to all | `tablets [[id, name, by, width, depth, pieces, whole, holder], ...]`: the list, without the pieces. Also in the welcome |
+| host to one | `tablet [id, body, size]`: the pieces, deflated. `size` is that of the unpacked body |
+| host to one | `tablet_short [id, missing, [corner, turns]]`: this one will not be laid. `missing`: what the stores lack, `{}` for any other reason, also when four of theirs wait already (`Data.TABLET.wait`). Every refused `tablet_lay` gets it, because the client already shows it as laid |
+| host to one | `tablet_laid [laid, left out, seconds to take it back, id, [corner, turns]]`. The last two say which one: several can wait, and they need not end in order |
+| host to one | `tablet_held [id]`: what is in your hands, 0 for nothing. Comes with every change, and answers every `tablet_up` and `tablet_give` |
+| host to all | `tablet_broke [peer, pos]` |
+| host to all | `blay [rows, size]`: up to 64 buildings that came in one tick, `rows` deflated: `[id, type, pos, turn, recipe, filter]`. `bunlay [ids]`: those that went in one tick, as many as there are |
+
 Movement never shares a channel with reliable messages: a lost request would hold it back. Movement packets stay below 1200 bytes, so none is split on the way.
 
 **Joining** sends the seed, the building list and compressed spice amounts. Terrain is rebuilt from the seed on every machine, so it must stay deterministic: no platform dependent maths in `native/src/terrain.rs` or `noise.rs`.
 
 **Names** are what gear, beds, votes and messages go by, so `Sim.join` makes them distinct, whatever the case of the letters: the second Asher is "Asher 2". `Net.my_name` is only what somebody asked for. What you are called is in the state: `w.my_stat()[1]`.
 
-**Different builds.** `_hello(name, version)` keeps its two arguments for good. Godot drops a call with another number of them, and the guest would hang on "Connecting". Anything new to say goes behind the version, separated by a space. Either side is told when the other is older or newer, `test_hello` in `tests/cockpit_test.gd` tries all four pairs.
+**Different builds.** `_hello(name, version)` keeps its two arguments for good. Godot drops a call with another number of them, and the guest would hang on "Connecting". Anything new to say goes behind the version, separated by a space. Either side is told when the other is older or newer, `test_hello` in `tests/cockpit_test.gd` tries all pairs.
+
+**Same number, other build.** Several builds can carry one version number, and two that speak differently would play on in a broken world without a word. So the third word of the hello, behind the id, is `Net.build()`: a short hash over `Net.WIRE` and the names in `Sim.PARTS`. A host turns away whoever says another one or none, after the version and before the password. A host from before it lets everybody in, so the guest looks as well: when the parts in `welcome` are not its own it leaves. Both ways the guest reads that it is not the same build and that both should get the newest one. **Raise `Net.WIRE` by one when a message or an action is new, gone or different and no part came with it.** A new part changes the word by itself.
 
 **Coming back.** Every machine has a random id (`Settings.me`), sent with `_hello`, behind the version. Only the host hears it: with it one could take somebody's place. The world and its save keep a hash instead (`Sim.folk_key`), which is of no use for that. A random word of each world goes into it (`Sim.salt`), so two saves do not show that the same person played in both. `Sim.folk` remembers for the last 64 which name was asked for and which was given, and it is saved, so "Asher 2" is "Asher 2" again and finds their gear. Nobody's name is kept free while they are away. If the id is still in the world and its connection has said nothing for 2 s, that game has crashed: it leaves, and the new one takes its place (`Net._again`). Its line stays with ENet for up to 40 s, so the host takes two more lines than there are places (`Net.SPARE`). A ninth person gets in on one of them just far enough to read that the crew is full. If it still speaks, somebody has started the game twice on one machine, and the second one is a stranger with a number. Games started with `--name` or `--nosave` have no id unless `--id` gives one.
 

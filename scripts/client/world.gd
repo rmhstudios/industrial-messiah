@@ -219,7 +219,7 @@ func _process(dt: float) -> void:
 	# Alone, the whole world holds its breath. With others in it only what you see of the fight does.
 	var alone := Net.sim != null and not Net.online; if not director or director.get("a") and director.a.get("shot", "") == "duel": Engine.time_scale = k if alone else 1.0
 	slow = 1.0 if alone else k; _pm.set_shader_parameter("rush", tempo.heat())
-	sky.clock = fmod(sky.clock + dt / 1440.0, 1.0); var target: float = st.clock; if absf(angle_difference(sky.clock * TAU, target * TAU)) > 0.02: sky.clock = target
+	sky.clock = fmod(sky.clock + dt / 1440.0, 1.0); var target: float = st.clock; var off := angle_difference(sky.clock * TAU, target * TAU) / TAU; sky.clock = target if absf(off) > 0.02 else fposmod(sky.clock + off * (1.0 - exp(-dt * 0.6)), 1.0)
 	sky.storm = lerpf(sky.storm, st.storm, dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
 	Probe.lap("sky"); if director: director.tick(dt)
 	Probe.lap("director")

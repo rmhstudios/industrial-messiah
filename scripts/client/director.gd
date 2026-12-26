@@ -39,8 +39,8 @@ static func prepare(o: Dictionary) -> void:
 	var s := Net.sim; var n: String = o.shot; Stage.rich(s, 9, not n in ["shack", "home", "inside"] + STATION.keys())
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
-	if n in ["works", "stream"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
-	if n in ["hub", "factory", "dusk", "night", "vista", "bench", "frames", "ui"]: Stage.base(s)
+	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
+	if n in ["hub", "factory", "dusk", "night", "vista", "bench", "frames", "ui"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
 	if n in ["crane_land", "crane_off"]: Stage.home(s, 5)
@@ -72,6 +72,7 @@ func start() -> void:
 	if a.shot == "desert": _desert(); return
 	if a.shot in ["grove", "river"]: _grove(); return
 	if a.shot == "bow": _bow(); return
+	if a.shot == "blink": _blink(); return
 	if a.shot == "people": _people(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "stream": _stream(); return
@@ -288,6 +289,34 @@ func _people() -> void:
 		if s < when: continue
 		when += 0.1; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
 	get_tree().quit()
+## Looks for what must not happen: `--what` a scene, one picture a frame with a slow sideways step, see tests/blink.sh.
+## clock, camera, look at, field of view, metres a second. Counts broken pixels, tests/blink.py finds spots that go dark and come back.
+const BLINK := {hub = [0.36, Vector3(34, 5, 40), Vector3(-6, 3, -4), 60, 2.5], low = [0.27, Vector3(34, 4, 40), Vector3(-6, 3, -4), 60, 0.0], dusk = [0.735, Vector3(60, 4, 40), Vector3(-10, 4, 0), 55, 2.5], night = [0.93, Vector3(-40, 5, 30), Vector3(0, 3, 0), 60, 2.5], garden = [0.36, Vector3(68, 2, 48), Vector3(90, 3, 90), 65, 4.0],
+	graze = [0.40, Vector3(26.5, 2.2, 40), Vector3(15, 1.5, -10), 75, 3.0], works = [0.40, Vector3(4, 7, 80), Vector3(0, 1.5, 60), 60, 0.0], stroll = [0.40, Vector3(4, 2, 74), Vector3(0, 1.5, 54), 65, 4.0], folk = [0.40, Vector3(0, 1.8, 184.5), Vector3(0, 1.0, 178), 50, 0.6], faces = [0.70, Vector3(0, 1.7, 180.6), Vector3(0, 1.45, 178), 50, 0.3], foes = [0.40, Vector3(0, 1.8, 184.5), Vector3(0, 1.0, 178), 50, 0.6]}
+func _blink() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = false; cam = p.cam; var what := String(a.get("what", "hub")); var q: Array = BLINK[what]; var g := func(v: Vector3) -> Vector3: return w.terrain.at(Vector2(v.x, v.z)) + Vector3.UP * v.y
+	var S := load("res://tests/sick.gd"); var sick = S.new(); var c: Compositor = w.rt.comp if w.rt.on else Compositor.new(); c.compositor_effects = c.compositor_effects + [sick]; cam.compositor = c; cam.fov = q[3]; p.pos = w.terrain.at(Vector2(0, 215)) if q[1].z > 100 else w.terrain.at(Vector2(q[1].x, q[1].z)) + Vector3.UP * 0.0; p.puppet = true
+	if a.has("ink"): w.ink_quad.visible = true; w.ink.set_shader_parameter("amount", 1.0)   # with --set-post 0: the drawing without the paint
+	Net.sim.clock = q[0]; w.st.clock = q[0]; w.sky.clock = q[0]; w.sky._last = -1.0; var ids := []; var who: int = 1 if what == "foes" else 0
+	if what in ["folk", "faces", "foes"]: for i in 4: ids.append(w.figs.nat.spawn(who, 1.0))
+	var n := int(a.get("frames", 40)); var side := (q[2] - q[1] as Vector3).cross(Vector3.UP).normalized(); var from: Vector3 = g.call(q[1]); var to: Vector3 = g.call(q[2]); var warm := 8
+	if a.has("clocks"):   # the same view at these hours, each after the sky has had time to settle
+		cam.look_at_from_position(from, to); var i := 0
+		for c0 in String(a.clocks).split_floats(","):
+			Net.sim.clock = c0; w.st.clock = c0; w.sky.clock = c0; w.sky._last = -1.0
+			for j in ids.size(): w.figs.nat.put(ids[j], w.terrain.at(Vector2(j * 1.1 - 1.65, 178.0)), PI + (j - 1.5) * 0.35, PI, 0, 0.0, 0.0, 0, 0.0, 0.0)
+			for j in 24: Net.sim.clock = c0; w.st.clock = c0; w.sky.clock = c0; await get_tree().process_frame
+			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%03d.png" % i); i += 1
+		print("SHOT blink ", what); get_tree().quit(); return
+	for k in n + warm:
+		var s := maxf(0.0, k - warm) / 60.0 * float(a.get("speed", "1")); if a.has("day"): s = 0.0
+		cam.look_at_from_position(from + side * q[4] * s, to + side * q[4] * s)
+		if a.has("day"): var c0 := lerpf(0.22, 0.80, float(maxi(0, k - warm)) / n); Net.sim.clock = c0; w.st.clock = c0; w.sky.clock = c0; w.sky._last = -1.0; s = 0.0
+		for i in ids.size(): var o := w.terrain.at(Vector2(i * 1.1 - 1.65, 178.0)); w.figs.nat.put(ids[i], o, PI + (i - 1.5) * 0.35 + s * (0.9 if i % 2 else 0.0), PI, [0, 0, 6, 0][i], 0.0, 0.0, [0, 1, 1, 0][i], float(i % 4 + 1) if who else 0.0, 0.0)
+		await RenderingServer.frame_post_draw; var bad: int = sick.take(); if k < warm: continue
+		if bad: print("SICK %s frame %d: %d pixels, one at %s" % [what, k - warm, bad, sick.spot])
+		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%03d.png" % (k - warm))
+	print("SHOT blink ", what); get_tree().quit()
 func _desert() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
 	for q in DESERT:
@@ -376,7 +405,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "arms", "cab", "ui"]: t += dt; return
+	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui"]: t += dt; return
 	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot == "step": return
 	t += dt; frames += 1

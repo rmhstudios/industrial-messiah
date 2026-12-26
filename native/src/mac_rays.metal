@@ -8,7 +8,7 @@ struct Cfg { float4x4 cam, prev_view; float4 proj, size, sun, sun_col, zenith, h
 struct Mat { packed_float3 albedo; float rough; packed_float3 glow; float shine; uint vs, is, kind, pad; };
 struct Placed { packed_float3 at[4]; uint options, mask, table, mesh, user; };   // MTLAccelerationStructureUserIDInstanceDescriptor
 struct Hit { float3 n; float t; uint m; };
-constant uint OBJ = 1, TER = 2, PPL = 4;
+constant uint OBJ = 1, TER = 2, PPL = 4, MOV = 8;
 struct Found { float t; uint thing, part, face; float2 b; };   // thing: which instance
 
 #ifdef SOFT
@@ -65,10 +65,10 @@ struct Tracer {
 		p.n = normalize(float3(it.at[0]) * a.x + float3(it.at[1]) * a.y + float3(it.at[2]) * a.z); p.t = r.t; return p;
 	}
 	bool blocked(uint mask, float3 o, float3 d, float mn, float mx) { Found r; return find(scene, placed, index, mats, mask, o, d, mn, mx, true, r); }
-	Hit near(float3 o, float3 ot, float3 d, float mx) { Hit b = go(OBJ, o, d, 0.01f, mx); Hit p = go(TER, ot, d, 0.03f, b.t >= 0.0f ? b.t : mx); return p.t < 0.0f ? b : p; }
+	Hit near(float3 o, float3 ot, float3 d, float mx) { Hit b = go(OBJ, o, d, 0.01f, mx); Hit p = go(TER, ot, d, 0.03f, b.t >= 0.0f ? b.t : mx); if (p.t >= 0.0f) b = p; p = go(MOV, o, d, 0.7f, b.t >= 0.0f ? b.t : mx); return p.t < 0.0f ? b : p; }
 	float3 to_sun() { return normalize(C.sun.xyz + sph() * C.sun.w); }
-	float visible(float3 o, float3 n, float bias) { float3 d = to_sun(); return dot(d, n) <= 0.0f || blocked(OBJ, o + n * bias, d, 0.01f, 400.0f) || blocked(PPL, o + n * bias, d, 0.7f, 60.0f) || blocked(TER, o + n * 0.35f, d, 2.0f, 1600.0f) ? 0.0f : 1.0f; }
-	float lit(float3 h, float3 n) { float3 d = to_sun(); return dot(d, n) <= 0.0f || blocked(OBJ | TER, h + n * 0.05f, d, 0.02f, 500.0f) ? 0.0f : 1.0f; }
+	float visible(float3 o, float3 n, float bias) { float3 d = to_sun(); return dot(d, n) <= 0.0f || blocked(OBJ, o + n * bias, d, 0.01f, 400.0f) || blocked(PPL | MOV, o + n * bias, d, 0.7f, 400.0f) || blocked(TER, o + n * 0.35f, d, 2.0f, 1600.0f) ? 0.0f : 1.0f; }
+	float lit(float3 h, float3 n) { float3 d = to_sun(); return dot(d, n) <= 0.0f || blocked(OBJ | TER | MOV, h + n * 0.05f, d, 0.02f, 500.0f) ? 0.0f : 1.0f; }
 	float3 shade(Hit p, float3 o, float3 d) {
 		device const Mat &k = mats[p.m]; float3 n = dot(p.n, d) > 0.0f ? -p.n : p.n; float nl = max(dot(n, C.sun.xyz), 0.0f);
 		float3 L = amb(n) * 0.75f; if (nl > 0.0f) L += C.sun_col.rgb * nl * lit(o + d * p.t, n); return mix(float3(k.albedo) * L + float3(k.glow), C.fog.rgb, fogf(p.t));
@@ -94,15 +94,15 @@ kernel void trace(constant Cfg &C [[buffer(0)]],
 	float nl = max(dot(n, C.sun.xyz), 0.0f); float3 A = T.amb(n), S = C.sun_col.rgb * nl; float3 E = A; if (nl > 0.0f && z < 1500.0f) E += S * T.visible(w, n, bias); else E += S;
 	if (level >= 2 && z < 700.0f) {
 		float3 d = normalize(n + T.sph() * 0.999f), o = w + n * bias; Hit p = T.near(o, w + n * (0.12f + bias + z * 0.006f), d, 90.0f); float3 g = p.t < 0.0f ? T.sky(d) : T.shade(p, o, d);
-		E += min(g, float3(4.0f)) - A; E = max(E, 0.02f * A);
+		E += min(g, float3(4.0f)) - A; E = max(E, 0.10f * A);
 	}
 	if (level == 7) { o_irr.write(float4(n * 0.5f + 0.5f, 1.0f), q); o_ref.write(float4(0.0f), q); return; }   // debug views, see docs/RENDERING.md
-	if (level == 8) { Hit p = T.go(OBJ | TER, eye, v, 0.05f, 2000.0f); float e = p.t < 0.0f ? 9.0f : abs(p.t - length(w - eye)) / length(w - eye); o_irr.write(float4(p.t < 0.0f ? 1.0f : 0.0f, exp(-e * 40.0f), 0.0f, 1.0f), q); o_ref.write(float4(0.0f), q); return; }
+	if (level == 8) { Hit p = T.go(OBJ | TER | MOV, eye, v, 0.05f, 2000.0f); float e = p.t < 0.0f ? 9.0f : abs(p.t - length(w - eye)) / length(w - eye); o_irr.write(float4(p.t < 0.0f ? 1.0f : 0.0f, exp(-e * 40.0f), 0.0f, 1.0f), q); o_ref.write(float4(0.0f), q); return; }
 	if (level == 9) { o_irr.write(float4(float3(T.visible(w, n, bias)), 1.0f), q); o_ref.write(float4(0.0f), q); return; }
 	o_irr.write(float4(E / max(A + S, float3(1e-4f)), 1.0f), q); float4 ref = float4(0.0f);
 	if (level >= 3 && ro < 0.52f && z < 350.0f) {
 		float3 rn = normalize(n + T.sph() * ro * ro * 0.7f), d = reflect(v, rn); if (dot(d, n) < 0.02f) d = reflect(v, n); float3 o = w + n * bias; Hit p = T.near(o, w + n * (0.12f + bias + z * 0.006f), d, 600.0f); float3 c = p.t < 0.0f ? T.sky(d) : T.shade(p, o, d);
-		float f0 = mix(0.42f, 0.05f, smoothstep(0.12f, 0.5f, ro)); float fr = f0 + (1.0f - f0) * pow(1.0f - max(dot(-v, n), 0.0f), 5.0f) * (1.0f - ro) * (1.0f - ro) * 0.6f;
+		float f0 = mix(0.42f, 0.05f, smoothstep(0.12f, 0.5f, ro)); float fr = f0 + (1.0f - f0) * pow(1.0f - clamp(dot(-v, n), 0.0f, 1.0f), 5.0f) * (1.0f - ro) * (1.0f - ro) * 0.6f;
 		ref = float4((min(c, float3(5.0f)) - T.sky(reflect(v, n))) * fr, 1.0f);
 	}
 	o_ref.write(ref, q);

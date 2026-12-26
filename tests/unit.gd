@@ -608,6 +608,66 @@ func test_jawbone_raider() -> void:
 	ok(Jawbone.path(s.terrain, s.fac, Vector2(1299.5, 0), Vector2.RIGHT, 9.0)[0].x <= 1300.0, "the world ends at 1300 m"); var in_: Factory.B = s.fac.add("smelter", Vector2i(60, 60), 0); ok(Jawbone.path(s.terrain, s.fac, in_.center(), Vector2.RIGHT, 9.0) == [in_.center(), true], "stuck stays stuck")
 	# online the striker's machine says whom it met
 	s.trust = true; e = foe.call("raider"); s.request(1, "smite", [0.0, [], []]); ok(e.hp == 60.0, "a miss is a miss"); run(s, 0.5); s.request(1, "smite", [PI, [], [e.id]]); ok(e.hp == 54.0 and e.state == "thrown", "a hit is a hit"); e = foe.call("raider"); e.pos = out + Vector2(0, -20); s.request(1, "smite", [0.0, [], [e.id, 999, "x"]]); ok(e.hp == 60.0, "not from afar")
+## Bells. Ada stands behind Bo, both on open ground, in broken steps and with three bells in hand.
+func ringers(got: Array) -> Sim:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; var at := Data.erg_center(0); s.emit = func(m, d, p = 0): got.append([m, d, p])
+	s.join(1, "Ada").pos = s.terrain.at(at + Vector2(0, 1.2)); s.join(2, "Bo").pos = s.terrain.at(at); s.players[1].sneak = true; s.parts.bells.have[1] = 3; got.clear(); return s
+func test_bells() -> void:
+	var got := []; var s := ringers(got); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var part: Bells = s.parts.bells; var told := Probe_.new(); s.add_part("probe", told); var line := ["toast", ["Ada had hanged bells upon Bo.", "info"], 0]
+	var lines := func() -> int: return got.count(line)
+	# pressed at the shop
+	var shop := s.fac.add("workshop", Vector2i(40, 40), 0); var here := a.pos; part.have.clear(); s.storage.plate = 3; s.request(1, "cast_bells", []); ok(part.have.is_empty() and s.storage.plate == 3 and got.size() == 1 and got[0][2] == 1, "not away from the shop: %s" % [got])
+	a.pos = s.terrain.at(shop.center() + Vector2(0, 6)); s.request(1, "cast_bells", []); ok(part.have == {1: 3} and s.storage.plate == 1, "2 plates, 3 bells"); got.clear(); s.request(1, "cast_bells", []); ok(part.have == {1: 3} and s.storage.plate == 1 and got == [["toast", ["You carry bells already", "bad"], 1]], "not while they carry some: %s" % [got]); part.have = {1: 1}; s.request(1, "cast_bells", []); ok(part.have == {1: 1} and s.storage.plate == 1, "nor while one is left")
+	part.have = {}; got.clear(); s.request(1, "cast_bells", []); ok(part.have.is_empty() and s.storage.plate == 1 and got == [["toast", ["Not enough materials in company storage", "bad"], 1]], "one plate is too few"); s.storage.plate = 9; s.request(1, "cast_bells", []); a.pos = here
+	# from behind, on broken steps
+	var refused := func(why: String) -> void: got.clear(); s.request(1, "pin_bells", [2]); ok(part.worn.is_empty() and part.have == {1: 3} and got.is_empty(), "refused in silence: " + why)
+	b.yaw = PI; refused.call("from the front"); b.yaw = PI * 0.5; refused.call("from the side"); b.yaw = 0.0; a.sneak = false; refused.call("upright"); a.sneak = true; a.pos = s.terrain.at(b.p2() + Vector2(0, 2.0)); refused.call("2 m away"); a.pos = here
+	b.fair = false; refused.call("opted out, or still loading"); b.fair = true; a.fair = false; refused.call("by who opted out"); a.fair = true; s.rules.pranks = false; refused.call("a world without pranks"); s.rules.pranks = true
+	for q: Sim.P in [a, b]: q.vehicle = 7; refused.call("%s drives" % q.name); q.vehicle = 0; q.worm = 7; refused.call("%s rides" % q.name); q.worm = 0; q.on = 7; refused.call("%s sits" % q.name); q.on = 0; q.dead = 5.0; refused.call("%s has fallen" % q.name); q.dead = 0.0
+	for junk in [[], ["x"], [9], [null], [2.0], [1]]: s.request(1, "pin_bells", junk); ok(part.worn.is_empty() and got.is_empty(), "nonsense: %s" % [junk])
+	s.request(1, "pin_bells", [2]); ok(part.worn.keys() == [2] and part.have == {1: 2} and got.is_empty(), "pinned, two left, and nobody is told: %s" % [got]); ok(s.slow_state().parts.bells == {have = {1: 2}, worn = [2]} and not "Ada" in str(s.slow_state().parts.bells), "nor who it was"); ok(told.told.is_empty(), "no chronicle either")
+	s.request(1, "pin_bells", [2]); ok(part.have == {1: 2}, "one set to a person"); ok(s.to_save().parts.is_empty() and s.to_save().storage.plate == s.storage.plate, "nothing of it is saved")
+	# heard on open ground, with every step
+	var rings := func() -> Array: return s.noises().filter(func(n): return n.size() > 3)
+	ok(rings.call().is_empty(), "standing still they are silent"); b.moving = true; ok(rings.call() == [[b.p2(), 8.0, 0, 2]], "ringing: %s" % [rings.call()]); b.sneak = true; ok(rings.call().size() == 1, "broken steps ring too"); b.sneak = false
+	b.vehicle = 7; ok(rings.call().is_empty(), "not at a wheel"); b.vehicle = 0; b.pos.y += 4.0; ok(rings.call().is_empty(), "nor high above it"); var sand := s.terrain.at(b.p2()); b.pos = s.terrain.at(Vector2(60, 60)); ok(rings.call().is_empty(), "nor on rock"); b.pos = sand; b.moving = false
+	# the end of them, and the line, once
+	var pin := func() -> void: s.tick(); part.have[1] = 3; got.clear(); told.told.clear(); s.request(1, "pin_bells", [2]); ok(part.worn.has(2) and lines.call() == 0, "pinned"); s.tick()
+	var over := func(why: String) -> void: ok(part.worn.is_empty() and lines.call() == 1 and told.told.filter(func(t): return t[0] == "belled") == [["belled", "Ada", ["Bo"]]], "%s: off, and said once: %s" % [why, got.filter(func(g): return g[0] == "toast")]); run(s, 1.0); ok(lines.call() == 1, "once")
+	part.worn.clear(); pin.call(); run(s, 178.9); ok(part.worn.has(2) and lines.call() == 0, "there after 179 s"); run(s, 1.2); over.call("180 s")
+	pin.call(); b.anim = 15; run(s, 1.55); ok(part.worn.has(2), "there after 1.5 s on the knees"); b.anim = 0; run(s, 0.25); b.anim = 15 | 1 << 5; run(s, 1.55); ok(part.worn.has(2), "from the beginning after getting up"); run(s, 0.65); over.call("two seconds on the knees")
+	part.have[1] = 3; s.request(1, "pin_bells", [2]); run(s, 4.0); ok(part.worn.has(2), "pinned on who is kneeling: they stand up first"); b.anim = 0; got.clear(); told.told.clear(); s.tick(); b.anim = 15; run(s, 2.15); over.call("and kneel again"); b.anim = 0
+	pin.call(); b.fair = false; s.tick(); over.call("opted out"); b.fair = true; pin.call(); s.rules.pranks = false; s.tick(); over.call("the rule is gone"); s.rules.pranks = true
+	pin.call(); a.fair = false; s.tick(); ok(part.worn.has(2), "that the pinner wants no more of it does not matter"); a.fair = true; part.worn.clear(); pin.call(); s.kill_player(b); s.tick(); over.call("fallen"); run(s, 9.0); b.pos = sand
+	pin.call(); s.leave(2); over.call("left"); b = s.join(2, "Bo"); b.pos = sand; pin.call(); s.leave(1); ok(not part.have.has(1) and part.worn.has(2), "the pinner may be long gone"); s.request(2, "fair", [false]); s.tick(); over.call("and is still named")
+	# on oneself, whatever the rules for pranks
+	part.have = {2: 1}; b.anim = 0; s.request(2, "pin_bells", [2]); ok(part.worn.is_empty(), "not on one's feet"); s.rules.pranks = false; b.anim = 15; s.request(2, "pin_bells", [2]); got.clear(); told.told.clear(); ok(part.worn.has(2) and part.have.is_empty() and s.slow_state().parts.bells == {have = {}, worn = [2]}, "kneeling")
+	run(s, 5.0); ok(part.worn.has(2), "still there after 5 s: they knelt to pin them"); b.anim = 0; run(s, 0.25); b.anim = 15; run(s, 1.55); ok(part.worn.has(2), "stood up, knelt again"); run(s, 0.65); ok(part.worn.is_empty() and lines.call() == 0 and got.filter(func(g): return g[0] == "toast").is_empty() and told.told.is_empty(), "gone, and nobody hears of it: %s" % [got])
+	s.trust = true; s.rules.pranks = true; b.fair = true; b.anim = 0; a = s.join(1, "Ada"); a.sneak = true; part.have = {1: 3}; a.pos = s.terrain.at(b.p2() + Vector2(0, -3.5)); s.request(1, "pin_bells", [2]); ok(part.worn.has(2), "online the pinner's machine saw their back"); part.worn.clear(); a.pos = s.terrain.at(b.p2() + Vector2(0, 4.5)); s.request(1, "pin_bells", [2]); a.pos = b.pos; a.sneak = false; s.request(1, "pin_bells", [2]); ok(part.worn.is_empty(), "within 4 m, and on broken steps")
+## A serpent that comes for the bells rushes past, roars and circles. It takes nobody's life for a joke.
+func test_bells_serpent() -> void:
+	var got := []; var s := ringers(got); s.players[1].pos = s.terrain.at(Vector2(60, 60)); s.gear = {}; var b: Sim.P = s.players[2]; var part: Bells = s.parts.bells; part.worn[2] = {by = "Ada", t = 0.0, knelt = 0.0, stood = true}; b.moving = true; b.pack = {plate = 5}
+	var from := s.time; while s.count_ents("worm") == 0 and s.time < from + 200.0: s.tick()
+	ok(s.count_ents("worm") == 1 and s.time - from < 160.0, "a serpent comes after %.0f s" % (s.time - from)); if s.count_ents("worm") == 0: return
+	part.worn[2].t = 0.0; var w: Sim.Ent = s.ents.values().filter(func(e): return e.kind == "worm")[0]; var states := []; got.clear(); from = s.time
+	while w.state != "circle" and s.time < from + 70.0: s.tick(); if not w.state in states: states.append(w.state)
+	ok(states == ["approach", "circle"] and w.pos.distance_to(b.p2()) < 6.0, "it rushes past: %s, %.1f m away" % [states, w.pos.distance_to(b.p2())]); ok(got.filter(func(g): return g[0] == "fx" and g[1][0] == "roar").size() == 1 and w.home == 0, "and roars once")
+	var least := b.hp; while w.state == "circle" and s.time < from + 140.0: s.tick(); least = minf(least, b.hp); if not w.state in states: states.append(w.state)
+	ok(states == ["approach", "circle", "leave"] and least >= 25.0 and b.dead == 0.0 and b.pack == {plate = 5}, "circles and goes, nobody is hurt below 25: %s, %.0f" % [states, least])
+	# what is not for the bells is as it was
+	part.worn.clear(); s.ents.clear(); w = s.spawn_worm(b.p2()); w.home = 5; w.pos = b.p2() + Vector2(40, 0); w.yaw = PI * 0.5; from = s.time; while w.state == "approach" and s.time < from + 70.0: s.tick()
+	ok(w.state == "emerge", "for steps it comes up: %s" % w.state); s.ents.clear()
+	# the bite
+	w = s.spawn("worm", b.p2()); w.state = "emerge"; part.worn[2] = {by = "Ada", t = 0.0, knelt = 0.0, stood = true}
+	for q in [[100.0, 25.0], [30.0, 25.0], [20.0, 20.0]]: b.hp = q[0]; s._bite(w); ok(b.hp == q[1] and b.dead == 0.0 and b.pack == {plate = 5}, "bitten at %.0f: %.0f" % [q[0], b.hp])
+	b.hp = 20.0; got.clear(); s._bite(w); ok(not got.any(func(g): return g[0] == "hurt"), "a blow of nothing is none"); var a: Sim.P = s.players[1]; a.pos = b.pos; a.hp = 100.0; s._bite(w); ok(a.hp == 15.0 and b.hp == 20.0, "whoever wears none is hurt as before"); a.pos = s.terrain.at(Vector2(60, 60))
+	b.hp = 10.0; s.hurt_player(b, 5.0, Vector2.ZERO); ok(b.hp == 5.0, "raiders are not softened")
+	# on the wheel of a harvester that is bitten to pieces
+	b.hp = 50.0; var h := s.spawn("harvester", b.p2()); h.maxhp = 300.0; h.hp = 300.0; h.driver = 2; b.vehicle = h.id; s._bite(w); ok(not s.ents.has(h.id) and b.vehicle == 0 and b.hp == 25.0, "out of a broken harvester alive: %.0f" % b.hp)
+	# online the answer to the first blow is still on its way when the second comes
+	s.trust = true; b.hp = 30.0; got.clear(); s._bite(w); s._bite(w); var blows := got.filter(func(g): return g[0] == "strike"); ok(blows.size() == 1 and blows[0][1][0] == 5.0, "5, and then nothing: %s" % [blows]); s.request(2, "took", [5.0, w.pos, true, ""]); ok(b.hp == 25.0, "25 stay"); run(s, 2.2); b.hp = 40.0; got.clear(); s._bite(w); blows = got.filter(func(g): return g[0] == "strike"); ok(blows.size() == 1 and blows[0][1][0] == 15.0, "two seconds later it counts anew: %s" % [blows]); s.trust = false
+	# and useful
+	w.state = "circle"; w.t = 0.0; s.gear = {Bo = ["hooks"]}; s.request(2, "mount", []); ok(b.worm == w.id, "whoever has the crook climbs on")
 ## The way of somebody lying in a stream: as goods go, round bends, by partings, under burrows, and always out again.
 func test_drift() -> void:
 	var s := sim(); var f := s.fac; var none := Vector2.ZERO; var mid := func(x: int, y: int) -> Vector2: return Vector2(x, y) * 2.0 + Vector2.ONE

@@ -43,7 +43,7 @@ var raid := {}; var raid_t := 1500.0; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -994,6 +994,7 @@ func noises() -> Array:
 	for p: P in players.values():
 		if p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and not terrain.is_rock(p.pos.x, p.pos.z) and p.pos.y < terrain.height(p.pos.x, p.pos.z) + 3.0:
 			var l := (0.0 if p.sneak or not p.moving else (1.1 if p.run else 0.4)) + (8.0 if p.shield else 0.0); if l > 0.0: r.append([p.p2(), l, 0])
+	for q: Part in parts.values(): r.append_array(q.noises())
 	return r
 
 func _pick_noise(ns: Array) -> Array:
@@ -1047,7 +1048,7 @@ func _worm(e: Ent, dt: float) -> void:
 			if not e.rogue or e.tid == 0:
 				var best := []; var bs := 0.0
 				for n in noises(): var s: float = n[1] / (40.0 + n[0].distance_to(e.pos)); if s > bs: bs = s; best = n
-				if best.size() > 0: e.target = best[0]; e.tid = 0 if e.rogue else best[2]
+				if best.size() > 0: e.target = best[0]; e.tid = 0 if e.rogue else best[2]; e.home = best[3] if best.size() > 3 and not e.rogue else 0   # not 0: it comes for a lure
 				elif not e.rogue and e.t > 6.0 and e.pos.distance_to(e.target) < 90.0: e.state = "circle"; e.t = 0.0; return
 			if e.rogue: var b := _rogue_target(e); if b: e.target = b.center(); e.tid = b.id
 			var h: Ent = ents.get(e.tid) if not e.rogue else null
@@ -1056,7 +1057,8 @@ func _worm(e: Ent, dt: float) -> void:
 			var d := e.target - e.pos; e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 1.6); var np := e.pos + f * sp * dt
 			if terrain.is_rock(np.x, np.y) and not (e.rogue and np.length() > 70.0): e.yaw += dt * 2.5; e.dist += dt
 			else: e.pos = np
-			if d.length() < 5.0: e.state = "emerge"; e.t = 0.0; e.hit = false; fx("emerge", terrain.at(e.pos), e.id)
+			if d.length() < 5.0 and e.home != 0: e.state = "circle"; e.t = 0.0; e.home = 0; fx("roar", terrain.at(e.pos), e.id)   # rushed past, and strikes nobody
+			elif d.length() < 5.0: e.state = "emerge"; e.t = 0.0; e.hit = false; fx("emerge", terrain.at(e.pos), e.id)
 			elif e.t > 70.0 or e.dist > 12.0: 
 				if h and h.driver: ach("close_call", h.driver)
 				if not e.rogue and _thumping(e.target): threat = 100.0; worm_cd = 6.0   # it could not get here. The thumper still beats, so another tries
@@ -1071,7 +1073,7 @@ func _worm(e: Ent, dt: float) -> void:
 			e.yaw += dt * 0.32; var np := e.pos + f * 9.0 * dt
 			if terrain.is_rock(np.x, np.y): e.yaw += dt * 2.0
 			else: e.pos = np
-			for p: P in players.values(): if p.vehicle == 0 and p.p2().distance_to(e.pos) < 5.0 and not has_gear(p, "hooks") and int(e.t * 2.0) != int((e.t - dt) * 2.0): hurt_player(p, 15.0, e.pos)
+			for p: P in players.values(): if p.vehicle == 0 and p.p2().distance_to(e.pos) < 5.0 and not has_gear(p, "hooks") and int(e.t * 2.0) != int((e.t - dt) * 2.0): _maul(p, 15.0, e)
 			if e.t > 32.0: e.state = "leave"; e.t = 0.0
 		"ride":
 			var r: P = players.get(e.driver)
@@ -1107,6 +1109,10 @@ func _carryall(h: Ent) -> bool:
 	var up := 0
 	for o: Ent in ents.values(): if o.lift > 0.0 and o.sub == "": up += 1
 	return up < _docks() * 3 and fac.sat > 0.3
+## A serpent's blow, as much of it as the parts let through.
+func _maul(p: P, n: float, e: Ent, by := 0, reach := 0.0) -> void:
+	for q: Part in parts.values(): n = q.spare(p, n, e)
+	if n > 0.0: hurt_player(p, n, e.pos, true, by, reach)
 func _bite(e: Ent) -> void:
 	var reach: float = Data.OLD_WORM.bite if e.sub == "old" else 12.0
 	for o: Ent in ents.values():
@@ -1114,11 +1120,11 @@ func _bite(e: Ent) -> void:
 		if o.kind == "harvester":
 			o.hp -= 380.0 if e.sub == "" else (o.maxhp * Data.GIANTS[o.sub].bite if Data.GIANTS.has(o.sub) else 9999.0); o.hopper *= 0.25 if o.sub == "" else 0.7
 			if o.hp <= 0.0:
-				var d: P = players.get(o.driver); if d: _exit(d); hurt_player(d, 60.0, e.pos)
+				var d: P = players.get(o.driver); if d: _exit(d); _maul(d, 60.0, e)
 				ents.erase(o.id); toast("A serpent cast down a harvester" if o.sub == "" else "The old serpent cast down the %s" % o.sub, "bad"); ach("eaten" if o.sub == "" else "leviathan_eaten"); fx("eaten", terrain.at(o.pos)); if Data.GIANTS.has(o.sub): happen("giant_lost", "", [o.sub])
 			elif Data.GIANTS.has(o.sub) and e.sub == "old": toast("The %s was struck and limps. Bring it home to mend" % o.sub, "bad")
 		elif o.kind in ["enemy", "guard"]: hurt_enemy(o, 500.0) if o.kind == "enemy" else ents.erase(o.id)
-	for p: P in players.values(): if p.vehicle == 0 and p.worm == 0 and p.p2().distance_to(e.pos) < reach - 2.0: hurt_player(p, 85.0, e.pos, true, e.id, reach)
+	for p: P in players.values(): if p.vehicle == 0 and p.worm == 0 and p.p2().distance_to(e.pos) < reach - 2.0: _maul(p, 85.0, e, e.id, reach)
 	for b: Factory.B in fac.all.values(): if b.kind != "hub" and b.center().distance_to(e.pos) < (7.0 if e.sub == "" else reach * 0.5) + b.size: hurt_building(b, 420.0 if b.kind != "thumper" else 999.0); if e.rogue: e.kills += 1
 
 # ---------------------------------------------------------------- raids

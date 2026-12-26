@@ -1,0 +1,57 @@
+class_name Bells extends Part
+## Golden bells, pinned on a friend from behind. They ring with every step, and serpents hear them. Nobody is told who did it until they
+## come off: neither a message nor what the clients are sent may give it away before.
+
+const B := Data.BELLS; const FAR := 4.0; const KNEEL := 15   ## FAR: metres at which the host still believes the pinner's machine. KNEEL: the pose, as in Figures
+var have := {}    ## peer -> bells in hand
+var worn := {}    ## peer -> {by, t, knelt, stood}: whose doing, or "" if they pinned them on themselves, seconds worn, seconds on their knees, and have they stood since
+var _owed := {}   ## peer -> [[when, how much]]: blows of serpents their machine may not have answered yet
+
+func request(p: Sim.P, act: String, a: Array) -> bool:
+	match act:
+		"cast_bells": if p.dead <= 0.0: _cast(p)
+		"pin_bells": var q: Sim.P = s.players.get(a[0]) if a and a[0] is int else null; if q: _pin(p, q)
+		_: return false
+	return true
+func _cast(p: Sim.P) -> void:
+	if have.has(p.peer): s.toast("You carry bells already", "bad", p.peer); return
+	if s._at(p, "workshop") == null: return
+	if not s.can_afford(B.cost): s.toast("Not enough materials in company storage", "bad", p.peer); return
+	s.pay(B.cost); have[p.peer] = B.most
+func _pin(p: Sim.P, q: Sim.P) -> void:
+	if not have.has(p.peer) or worn.has(q.peer) or p.dead > 0.0 or not _afoot(p) or not _afoot(q) or s._safe(q): return
+	if not (_kneels(p) if p == q else s.may_prank(p, q) and p.sneak and _behind(p, q)): return
+	have[p.peer] -= 1; if have[p.peer] <= 0: have.erase(p.peer)
+	worn[q.peer] = {by = "" if p == q else p.name, t = 0.0, knelt = 0.0, stood = false}
+static func _afoot(p: Sim.P) -> bool: return p.vehicle == 0 and p.worm == 0 and p.on == 0
+static func _kneels(p: Sim.P) -> bool: return p.anim & 31 == KNEEL
+func _behind(p: Sim.P, q: Sim.P) -> bool:
+	if s.trust: return p.pos.distance_to(q.pos) <= FAR   # the pinner's machine saw whether it was from behind
+	return p.pos.distance_to(q.pos) <= B.pin and Vector2(-sin(q.yaw), -cos(q.yaw)).dot(p.p2().direction_to(q.p2())) > B.back
+
+func tick(dt: float) -> void:
+	for k: int in worn.keys():
+		var p: Sim.P = s.players[k]; var w: Dictionary = worn[k]; w.t += dt
+		if not _kneels(p): w.stood = true; w.knelt = 0.0
+		elif w.stood: w.knelt += dt   # whoever pinned them on their own robe is still kneeling from that
+		# `fair` is also false while somebody loads, but nobody pins bells on them then: here it can only have become so by their own wish
+		if w.t > B.time - 0.001 or w.knelt > B.kneel - 0.001 or p.dead > 0.0 or w.by != "" and not (s.rules.pranks and p.fair): _off(p)
+## They come off, and now everybody reads whose doing it was.
+func _off(p: Sim.P) -> void:
+	var by: String = worn[p.peer].by; worn.erase(p.peer); if by == "": return
+	s.toast("%s had hanged bells upon %s." % [by, p.name]); s.happen("belled", by, [p.name])
+func left(p: Sim.P) -> void:
+	if worn.has(p.peer): _off(p)
+	have.erase(p.peer); _owed.erase(p.peer)
+func state() -> Dictionary: return {have = have.duplicate(), worn = worn.keys()} if have or worn else {}
+
+func noises() -> Array:
+	var r := []
+	for k: int in worn: var p: Sim.P = s.players[k]; if p.moving and p.dead <= 0.0 and _afoot(p) and not s.terrain.is_rock(p.pos.x, p.pos.z) and p.pos.y < s.terrain.height(p.pos.x, p.pos.z) + 3.0: r.append([p.p2(), B.noise, 0, k])
+	return r
+## A serpent takes nobody's life for a joke. Online their machine answers a blow a moment later, so the one before may still be on its way.
+func spare(p: Sim.P, n: float, _e: Sim.Ent) -> float:
+	if not worn.has(p.peer): return n
+	var l: Array = _owed.get(p.peer, []).filter(func(o): return s.time - o[0] < 2.0); var through := clampf(p.hp - l.reduce(func(sum, o): return sum + o[1], 0.0) - B.spare, 0.0, n)
+	if s.trust and through > 0.0: l.append([s.time, through])
+	_owed[p.peer] = l; return through

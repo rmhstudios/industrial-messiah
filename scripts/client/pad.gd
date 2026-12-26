@@ -17,8 +17,9 @@ static var MAP := {
 const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", climb = "SPACE", descend = "CTRL", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE", shield = "G", talk = "N", tongue = "K"}
 ## Keys of features, one row each, and nothing else to do for one: its `Feature.command` hears the name. A row comes with the feature that answers it.
 ## name = [key, button, window]. button: one that is free under View, or the action whose button does this too. window: it opens
-## one, so it also counts while another is open. Free on the keyboard: O U Y Z and the digits from 4 on. Free under View: x l3 r3. tests/unit.gd notices what is given twice.
+## one, so it also counts while another is open. Free on the keyboard: O Y Z and the digits from 4 on. Free under View: l3 r3. tests/unit.gd notices what is given twice.
 static var EXTRA := {
+	dye = [KEY_U, "x", false],
 }
 static func extra(k: Key, window: bool) -> String:
 	for a in EXTRA: if EXTRA[a][0] == k and EXTRA[a][2] == window: return a

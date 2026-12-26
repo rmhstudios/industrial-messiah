@@ -61,6 +61,7 @@ static func prepare(o: Dictionary) -> void:
 		var c := _flat(s); s.techs.hooks = true; for k in ["", "behemoth", "leviathan"]: var e := s.spawn("harvester", c + Vector2(0, {behemoth = 110, leviathan = -110}.get(k, 0)), k); e.maxhp = 9e9; e.hp = 6.5e9; e.quiet = 1e9; e.yaw = 0.5; e.hopper = 0.58 * (Data.GIANTS[k].cap if k else 600.0)
 		s.spawn("thopter", c + Vector2(40, 0)).yaw = 0.5; var l := s.spawn("airlifter", c + Vector2(90, 60)); l.yaw = 0.5; l.state = "idle"
 	if n == "drum": s.techs.thumpers = true
+	if n == "dye": s.fac.add("windtrap", LILY, 0)
 	if o.has("fire"): s.gear["*"] = ["blade2", "blade3"]
 	if n == "ui": s.spawn("harvester", Vector2(30, 300)); s.spawn("airlifter", Vector2(-20, 330))
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
@@ -84,6 +85,7 @@ func start() -> void:
 	if a.shot == "mirror": var pl := w.player; pl.pos = w.terrain.at(Vector2(12, 178)); pl.body_yaw = float(a.get("yaw", "2.4")); pl.control = false; w.hud.open("likeness"); w.hud.cur.glass.go(int(a.get("tab", "0"))); pl._glass = 1.0; return
 	if a.shot == "beast": _beast(); return
 	if a.shot == "arms": _arms(); return
+	if a.shot == "dye": _dye(); return
 	if a.shot == "duel": _duel(); return
 	if a.shot in ["ride", "drum", "drive"]: _play(); return
 	if a.shot == "cab": _cabs(); return
@@ -276,6 +278,20 @@ func _eyes() -> void:
 		while t < e: await get_tree().process_frame; _go(p, q[5])
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0])
 	get_tree().quit()
+## `--shot dye`: a lily through your own eyes with the key held, you from behind once it is let go, then every raiment in that colour with cloak and wrap.
+const LILY := Vector2i(3, 88)
+func _dye() -> void:
+	var p := w.player; var f := w.feature("dye"); var out := String(a.out).trim_suffix(".png"); w.hud.visible = true; p.pos = w.terrain.at(Vector2(9.0, 187.5)); p.yaw = 0.0; p.body_yaw = 0.0; p.first_person = true; p._in = 1.0
+	var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, n])
+	var wait := func(n: int) -> void: for i in n: await get_tree().process_frame
+	var stem := w.terrain.at((Vector2(LILY) + Vector2(0.55, 1.0)) * 2.0) + Vector3.UP * 2.4; for i in 12: var d := stem - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length()); await get_tree().process_frame
+	f.command("dye"); await wait.call(14); await snap.call("held"); print("DYE ", f.colour.to_html(false)); f.released("dye"); p.first_person = false; p.dist = 3.2; await wait.call(12); await snap.call("worn")
+	p.first_person = true; p.pitch = -0.3; p.weapon = 1; p.pose = Figures.BLOCK | 32; await wait.call(16); await snap.call("own"); var mine := World.mine(); w.hud.visible = false; p.control = false; p.camera_owned = false; p.puppet = true; p.pitch = 0.0; p.pose = 0
+	for r in Look.ROBES.size():
+		var l := mine.duplicate(); l[Look.ROBE] = r; l[Look.CLOAK] = 1; l[Look.CROWN] = 5 + r % 2; w.wear(l); p.cam.fov = 36.0; p.cam.look_at_from_position(p.pos + Vector3(1.7, 1.4, -3.4).rotated(Vector3.UP, p.body_yaw), p.pos + Vector3.UP * 0.95)
+		await wait.call(4); while not w.figs.dressed(): await get_tree().process_frame
+		await wait.call(8); await snap.call(Look.ROBES[r][1].to_lower())
+	print("SHOT dye"); get_tree().quit()
 ## `--shot people`: eight at a time, each at something else, one picture every tenth of a second. Model, action, tool, speed, seconds between the starts, how long it lasts.
 const PEOPLE := [[0, 0, 0, 4.0, 9.0, 9.0], [1, 0, 1, 6.5, 9.0, 9.0], [0, 8, 2, 0.0, 9.0, 9.0], [0, 5, 1, 0.0, 1.2, 0.62], [1, 4, 1, 0.0, 0.8, 0.27], [0, 13, 0, 5.0, 1.2, 0.72], [1, 11, 1, 0.0, 9.0, 9.0], [2, 6, 1, 0.0, 9.0, 9.0]]
 func _people() -> void:
@@ -410,7 +426,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui"]: t += dt; return
+	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui", "dye"]: t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

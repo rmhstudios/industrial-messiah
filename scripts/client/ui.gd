@@ -208,7 +208,7 @@ static func glyph(c: CanvasItem, b: String, at: Vector2, h_: float) -> void:
 			elif b == "x": c.draw_rect(Rect2(m - Vector2(q, q), Vector2(q, q) * 2.0), Color("c96aa8"), false, t, true)
 			else: c.draw_polyline(PackedVector2Array([m + Vector2(0, -q * 1.25), m + Vector2(q * 1.2, q * 0.8), m + Vector2(-q * 1.2, q * 0.8), m + Vector2(0, -q * 1.25)]), GOOD, t, true)
 			if Pad.sony: c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color("c96aa8") if b == "x" else (EYES if b == "a" else (GOOD if b == "y" else BAD)), t * 0.7, true)
-		"lb", "rb", "lt", "rt": c.draw_style_box(box(STONE.lightened(0.12), h_ * (0.18 if b.ends_with("b") else 0.34), Vector2.ZERO), Rect2(at - Vector2(0, r * 0.86), Vector2(W, h_ * 0.86))); word = CAPS["sony" if Pad.sony else "xbox"][b]; col = INK
+		"lb", "rb", "lt", "rt": c.draw_style_box(box(STONE.lightened(0.12), h_ * (0.18 if b.ends_with("b") else 0.34), Vector2.ZERO), Rect2(at - Vector2(0, r * 0.86), Vector2(W, h_ * 0.86))); word = CAPS["sony" if Pad.sony else "xbox"][b]
 		"ls", "rs", "l3", "r3": c.draw_circle(m, r, ink, true, -1, true); c.draw_arc(m, r - t * 0.5, 0, TAU, 32, BONE, t, true); word = b[0].to_upper(); if b[1] == "3": c.draw_circle(m + Vector2(0, r * 0.98), t * 1.4, SPICE, true, -1, true)
 		"up", "down", "left", "right", "sides":
 			var a := r * 0.36; var dull := BONE.lerp(INK, 0.6); c.draw_rect(Rect2(m - Vector2(a, a), Vector2(a, a) * 2.0), dull)

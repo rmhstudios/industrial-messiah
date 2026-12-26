@@ -451,7 +451,7 @@ func test_carry_stone() -> void:
 	s.request(2, "tablet_up", [1]); ok(t.up == {2: 1}, "in their hands"); s.request(1, "lift", [2]); run(s, 1.0); ok(b.on == -1 and t.up == {2: 1}, "on a shoulder they still hold it"); s.request(1, "set_down", [b.pos]); run(s, 0.5); ok(b.on == 0 and t.up == {2: 1} and t.list[0].whole and broke.call() == 0, "set down gently they keep it")
 	run(s, 6.0); s.request(1, "lift", [2]); run(s, 0.5); s.request(1, "throw", [b.pos, Vector3(0, 6, -11), 2]); ok(t.up.is_empty() and not t.list[0].whole and broke.call() == 1, "thrown it breaks: %s, %d" % [t.up, broke.call()]); run(s, 1.0); ok(broke.call() == 1, "once")
 	run(s, 6.0); t.list[0].whole = true; s.request(2, "tablet_up", [1]); s.request(1, "lift", [2]); run(s, 0.5); for i in Data.CARRY.kicks: s.request(2, "kick", [])
-	run(s, 0.5); ok(b.on == 0 and t.up == {2: 1} and t.list[0].whole, "who breaks free keeps it"); run(s, 6.0); s.request(1, "lift", [2]); run(s, 0.3); b.dead = 5.0; run(s, 0.3); ok(t.up.is_empty() and t.list[0].whole, "who falls lays it down")
+	run(s, 0.5); ok(b.on == 0 and t.up == {2: 1} and t.list[0].whole, "who breaks free keeps it"); run(s, 6.0); s.request(1, "lift", [2]); run(s, 0.3); var n: int = broke.call(); s.kill_player(b); run(s, 0.3); ok(b.on == 0 and t.up.is_empty() and not t.list[0].whole and broke.call() == n + 1, "who falls up there breaks it, once: %d" % (broke.call() - n))
 func test_carry_quick() -> void:
 	var C := Data.CARRY; var s := carriers([]); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var part = s.parts.carry; var from := s.time; var last := from; var by := 1; var n := 0; var most := 0.0; var free := s.time
 	while s.time < from + 60.0:

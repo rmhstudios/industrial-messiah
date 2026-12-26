@@ -1,18 +1,26 @@
 class_name Bells extends Part
 ## Golden bells, pinned on a friend from behind. They ring with every step, and serpents hear them. Nobody is told who did it until they
-## come off: neither a message nor what the clients are sent may give it away before.
+## come off: neither a message nor what the clients are sent may give it away before. So only you are told how many you have left.
+## Their serpents are not those of the works: bells neither draw one off the harvesters nor bring one upon them, and they kill nobody.
 
-const B := Data.BELLS; const FAR := 4.0; const KNEEL := 15   ## FAR: metres at which the host still believes the pinner's machine. KNEEL: the pose, as in Figures
+const B := Data.BELLS; const FAR := 4.0; const KNEEL := 15; const LINE := 30.0   ## FAR: metres at which the host still believes the pinner's machine. KNEEL: the pose, as in Figures. LINE: seconds a line may stand still, see Net.LONGEST
 var have := {}    ## peer -> bells in hand
 var worn := {}    ## peer -> {by, t, knelt, stood}: whose doing, or "" if they pinned them on themselves, seconds worn, seconds on their knees, and have they stood since
 var _owed := {}   ## peer -> [[when, how much]]: blows of serpents their machine may not have answered yet
+var call_ := 0.0  ## up to 100, then one comes. Like `Sim.threat`, but of the bells alone
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
-		"cast_bells": if p.dead <= 0.0: _cast(p)
-		"pin_bells": var q: Sim.P = s.players.get(a[0]) if a and a[0] is int else null; if q: _pin(p, q)
+		"cast_bells":
+			if p.dead <= 0.0: _cast(p)
+			_tell(p)
+		"pin_bells":
+			var q: Sim.P = s.players.get(a[0]) if a and a[0] is int else null; if q: _pin(p, q)
+			_tell(p)   # their machine has taken one off already, and may be wrong
 		_: return false
 	return true
+func _tell(p: Sim.P) -> void: s.emit.call("bells", [have.get(p.peer, 0)], p.peer)
+func hello(p: Sim.P) -> Dictionary: return {n = have.get(p.peer, 0)}
 func _cast(p: Sim.P) -> void:
 	if have.has(p.peer): s.toast("You carry bells already", "bad", p.peer); return
 	if s._at(p, "workshop") == null: return
@@ -43,15 +51,21 @@ func _off(p: Sim.P) -> void:
 func left(p: Sim.P) -> void:
 	if worn.has(p.peer): _off(p)
 	have.erase(p.peer); _owed.erase(p.peer)
-func state() -> Dictionary: return {have = have.duplicate(), worn = worn.keys()} if have or worn else {}
+func state() -> Dictionary: return {worn = worn.keys()} if worn else {}
 
 func noises() -> Array:
 	var r := []
 	for k: int in worn: var p: Sim.P = s.players[k]; if p.moving and p.dead <= 0.0 and _afoot(p) and not s.terrain.is_rock(p.pos.x, p.pos.z) and p.pos.y < s.terrain.height(p.pos.x, p.pos.z) + 3.0: r.append([p.p2(), B.noise, 0, k])
 	return r
-## A serpent takes nobody's life for a joke. Online their machine answers a blow a moment later, so the one before may still be on its way.
-func spare(p: Sim.P, n: float, _e: Sim.Ent) -> float:
-	if not worn.has(p.peer): return n
-	var l: Array = _owed.get(p.peer, []).filter(func(o): return s.time - o[0] < 2.0); var through := clampf(p.hp - l.reduce(func(sum, o): return sum + o[1], 0.0) - B.spare, 0.0, n)
+func second() -> void:
+	var l := noises(); if worn.is_empty(): call_ = 0.0
+	if s.ents.values().any(func(e): return e.kind == "worm" and e.home != 0): return   # one at a time
+	call_ = clampf(call_ + (B.noise * 0.083 if l else -0.4), 0.0, 100.0)
+	if call_ >= 100.0 and l: call_ = 0.0; var n: Array = l[s.rng.randi() % l.size()]; s.spawn_worm(n[0], false, false, "", "", n[3])
+## A serpent takes nobody's life for a joke: whoever wears bells, and everybody when it was bells that called it, worn
+## still or not. Online their machine answers a blow a moment later, so the one before may still be on its way.
+func spare(p: Sim.P, n: float, e: Sim.Ent) -> float:
+	if not worn.has(p.peer) and e.home == 0: return n
+	var l: Array = _owed.get(p.peer, []).filter(func(o): return s.time - o[0] < LINE); var through := clampf(p.hp - l.reduce(func(sum, o): return sum + o[1], 0.0) - B.spare, 0.0, n)
 	if s.trust and through > 0.0: l.append([s.time, through])
 	_owed[p.peer] = l; return through

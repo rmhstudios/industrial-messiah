@@ -53,8 +53,8 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `second()` | At the end of `Sim._second` |
 | `joined(p)`, `left(p)` | After somebody came, before anything of theirs is given back |
 | `safe(p)` | Before every blow. True: they are out of everybody's reach and nothing hurts them |
-| `noises()` | With everything else serpents hear. Rows `[place, loudness, id of an entity or 0, 1 for a lure]`. What comes for a lure rushes past and circles, it does not strike |
-| `spare(p, n, e)` | Before a serpent's blow of `n` reaches somebody, all parts in turn. What it returns is what is left of it |
+| `noises()` | With everything else serpents hear. Rows `[place, loudness, id of an entity or 0]`. A fourth value, the peer who is a lure, keeps the row from the serpents of the works: they neither hear it nor does it raise the threat. A part that lures calls its own with `spawn_worm(..., home)`. Those hear nothing but lures (`Sim.noises(true)`) for their whole life, rush past and circle, and never come up under anybody |
+| `spare(p, n, e)` | Before a serpent's blow of `n` reaches somebody, all parts in turn. What it returns is what is left of it. `e.home` is not 0 when a lure called that serpent |
 | `heard(what, who, data)` | When something worth telling happened |
 | `state()` | For `slow_state().parts`, twice a second. Empty is left out |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
@@ -98,7 +98,7 @@ Behind the title screen (`World.title`) features are there and may show things, 
 | `giant_lost` | sub | Behemoth or Leviathan |
 | `parry` | | |
 | `thrown` | name | `who` threw that friend |
-| `smote` | name | `who` sent that friend flying with the jawbone, or turned it upon who struck |
+| `smote` | name | `who` sent that friend flying with the jawbone, or turned it upon who struck. One for each friend, though one swing is one line on screen |
 | `swung` | yaw | A jawbone was swung, whether it met anybody or not |
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |

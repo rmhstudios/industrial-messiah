@@ -2,9 +2,9 @@
 
 The industrialization of paradise, for 1 to 8 players. Gather manna by hand, then drive a harvester, then build the factory that does it for you. Earn the serpents' trust or fight them. Hold off four great houses. The garden grows back behind you, so the factory can grow for as long as you like. Become the one they were waiting for.
 
-[![Goods float down a stream between the workshops](media/streams.jpg)](../../releases/download/v0.4.8/trailer.mp4)
+[![Goods float down a stream between the workshops](media/streams.jpg)](../../releases/download/v0.4.12/trailer.mp4)
 
-**[Watch the trailer](../../releases/download/v0.4.8/trailer.mp4)**, 90 seconds.
+**[Watch the trailer](../../releases/download/v0.4.12/trailer.mp4)**, 90 seconds.
 
 | | |
 |---|---|

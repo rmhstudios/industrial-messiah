@@ -1,6 +1,7 @@
 """Cuts the painted trailer: python tools/trailer/verse_cut.py FOOTAGE SCORE.wav OUT.mp4 [--still 2.5,17 DIR]. FOOTAGE holds one folder of
 pictures a shot, from film.sh at 24 frames a second. The words, the verses and all timing come from verse_plan.py. Needs numpy, pillow, ffmpeg."""
 import glob, math, os, subprocess, sys
+from multiprocessing import Pool
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from verse_plan import *
@@ -61,11 +62,13 @@ def frame(i):
     if c[1] == 'tr_throne': a = a*ease(q/.8)
     if CUT[k+1][0] != 'shot': a = a*ease((d-q+.05)/.4)
     return a.astype(np.uint8)
+def raw(i): return frame(i).tobytes()
 if __name__ == '__main__':
     if '--still' in sys.argv:
         i = sys.argv.index('--still'); os.makedirs(sys.argv[i+2], exist_ok=True)
         for s in sys.argv[i+1].split(','): Image.fromarray(frame(int(float(s)*FPS))).save(f'{sys.argv[i+2]}/{float(s):06.2f}.png')
         sys.exit()
-    p = subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i',SCORE,'-c:v','libx264','-preset','slow','-crf','17','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-vf','scale=out_color_matrix=bt709','-af','loudnorm=I=-16:TP=-1.5:LRA=14,aresample=48000','-c:a','aac','-b:a','256k','-movflags','+faststart','-t',str(TOTAL),OUT], stdin=subprocess.PIPE)
-    for i in range(int(TOTAL*FPS)): p.stdin.write(frame(i).tobytes())
+    p = subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i',SCORE,'-c:v','libx264','-preset','veryfast','-b:v','8500k','-maxrate','14M','-bufsize','20M','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-vf','scale=out_color_matrix=bt709','-af','loudnorm=I=-16:TP=-1.5:LRA=14,aresample=48000','-c:a','aac','-b:a','256k','-movflags','+faststart','-t',str(TOTAL),OUT], stdin=subprocess.PIPE)
+    with Pool() as many:
+        for b in many.imap(raw, range(int(TOTAL*FPS)), 6): p.stdin.write(b)
     p.stdin.close(); print('CUT', OUT, p.wait())

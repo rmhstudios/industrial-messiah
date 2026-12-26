@@ -303,6 +303,7 @@ func _blink() -> void:
 	Net.sim.clock = q[0]; w.st.clock = q[0]; w.sky.clock = q[0]; w.sky._last = -1.0; var ids := []; var who: int = 1 if what == "foes" else 0
 	if what in ["folk", "faces", "foes"]: for i in 4: ids.append(w.figs.nat.spawn(who, 1.0))
 	if a.has("crew"): for i in ids.size(): w.figs.wear(ids[i], Look.any(int(a.crew) + i), i)   # four strangers instead of the same pilgrim
+	if a.has("speak"): for i in ids.size(): w.figs.shine(i, i / 3.0)   # with --crew: from silent on one side to loud on the other
 	var n := int(a.get("frames", 40)); var side := (q[2] - q[1] as Vector3).cross(Vector3.UP).normalized(); var from: Vector3 = g.call(q[1]); var to: Vector3 = g.call(q[2]); var warm := 8
 	if a.has("clocks"):   # the same view at these hours, each after the sky has had time to settle
 		cam.look_at_from_position(from, to); var i := 0
@@ -484,8 +485,8 @@ static func _flat(s: Sim) -> Vector2:
 
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
-const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, deeds = 0, crafter = 0, port = 0, pause = 0, invite = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
-const UI_VIEWS := ["spawn", "early", "main", "armed", "place", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "finale"]
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, deeds = 0, crafter = 0, port = 0, pause = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
+const UI_VIEWS := ["spawn", "early", "main", "armed", "place", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "voices", "finale"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -505,6 +506,7 @@ func _ui() -> void:
 			"place": p.build = "refinery"
 			"drive": for x in w.ents.view.values(): if x.kind == "harvester": p.vehicle = x.id
 			"lift": for x in w.ents.view.values(): if x.kind == "airlifter": p.vehicle = x.id
+			"voices", "crew": for i in 3: s.join(2 + i, ["Ilyra", "Tahn", "Sabri of the long river"][i])
 			"prompt": p.target = {use = "stores", text = "Open the stores"}
 		w.obj = [s.objective, 0.0]
 		await get_tree().create_timer(0.6).timeout
@@ -518,6 +520,8 @@ func _ui() -> void:
 			"rank": h.prophecy(9); secs = 1.4
 			"dead": p.dead = true; m[2] = 0.0; m[4] = 7.0
 			"chat": h.toast("Ilyra   The harvester is full, I bring it home", "chat"); h.toast("Tahn   Serpent at the second field", "chat"); h._chat(true); h.chat.text = "On my way"
+			"crew": for x in h.toasts.get_children(): x.queue_free()
+			"voices": Voice.staged = [[1, 0.12, true], [2, 0.08, false], [3, 0.15, true], [4, 0.03, true]]
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 		if UI_WINDOWS.has(q):
 			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i
@@ -531,6 +535,7 @@ func _ui() -> void:
 		for l in _misfits(h): print("UI %s: %s" % [q, l])
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if h.win: h.close()
+		Voice.staged = []; for i in 3: s.players.erase(2 + i)
 		if q == "chat": h._chat(false)
 		for x in h.toasts.get_children(): x.queue_free()
 		if "ban_t" in h: h.banner.visible = false

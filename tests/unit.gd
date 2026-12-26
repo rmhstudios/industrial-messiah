@@ -831,3 +831,36 @@ func test_far_shack() -> void:
 	var s := Sim.new(5); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; var at := Vector2i(9999, 0); for i in 900: var q := Vector2i(Vector2(30, 0).rotated(i * 0.7) * (1.0 + i * 0.0006)); if at.x == 9999 and s.fac.can_place("shack", q) == "": at = q
 	ok(at.x != 9999, "a place for it"); s.storage = {plate = 500, wire = 500, gear = 500}; s.players[1].pos = s.terrain.at(Vector2(at) * 2.0); s.request(1, "build", ["shack", at, 0]); ok(s.fac.home() != null, "pitched")
 	var h := s.spawn("harvester", Vector2(0, 3)); h.maxhp = 600; h.hp = 600; h.hopper = 100; h.state = "idle"; run(s, 5); ok(h.hopper == 100.0, "nothing vanishes at the empty landing point"); h.pos = s.home() + Vector2(9, 0); run(s, 5); ok(h.hopper == 0.0 and s.storage.get("raw_spice", 0) >= 99, "unloads at the shack: %d" % s.storage.get("raw_spice", 0))
+
+## The host's gate for voices: a voice passes, a flood does not, and only so many speak at once.
+func test_voice_gate() -> void:
+	var f := {}; var n := 0
+	for i in 250: n += int(Talk.may(f, 2, i * 0.04))
+	ok(n == 250, "ten seconds of speech pass whole: %d" % n); n = 0
+	for i in 10000: n += int(Talk.may(f, 3, 20.0 + i * 0.001))
+	ok(n > 250 and n < 350, "a thousand a second are cut to %d in ten seconds" % n)
+	f = {}; n = 0; for i in 100: for id in range(2, 9): n += int(Talk.may(f, id, 40.0 + i * 0.04 + id * 0.001))
+	ok(n == 100 * Talk.TALKERS, "seven at once: %d of 700 pass, %d voices" % [n, Talk.TALKERS]); ok(Talk.may(f, 8, 60.0), "the others may once it is quiet")
+	f = {}; for i in 12: Talk.may(f, 2, 80.0)
+	ok(Talk.may(f, 2, 80.0), "a lump after a stall passes")
+## From sound to packets and back, plain and in the tongue of angels, with loss and rubbish in between.
+func test_voice_packets() -> void:
+	for secret in [false, true]:
+		var m := NativeMouth.at(48000.0, 5); var out := []; var ph := 0.0; ok(m.feed(PackedVector2Array(), true, secret).is_empty(), "no sound, no packets")
+		for i in 180:
+			var x := PackedVector2Array(); x.resize(800)
+			for k in 800: var s := (i * 800 + k) / 48000.0; ph += (140.0 + 25.0 * sin(s * 3.0)) / 48000.0; var y := (sin(TAU * ph) + 0.5 * sin(TAU * 2 * ph) + 0.4 * sin(TAU * 5 * ph)) * 0.2 * (0.55 - 0.45 * cos(TAU * 4.0 * s)); x[k] = Vector2(y, y)
+			out.append_array(m.feed(x if i < 150 else PackedVector2Array(range(800).map(func(_q): return Vector2.ZERO)), i < 150, secret))
+		ok(out.size() > 58 and out.size() < 75 and out.all(NativeEar.sane) and out.all(func(b): return b.size() <= 160 and (b[0] & 1 == 1) == secret), "%d packets for 2.5 s, marked %s" % [out.size(), secret]); ok(m.feed(PackedVector2Array(), false, secret).is_empty(), "silent afterwards")
+		var e := NativeEar.at(1); var top := 0.0; var loud := 0; var i := 0
+		while i < out.size() or e.busy():
+			if i < out.size() and i % 9 != 4: ok(e.push(out[i]), "taken")
+			i += 1; for v in e.pull(1280): top = maxf(top, absf(v.x)); loud += int(absf(v.x) > 0.02)
+			for v in e.far(): top = maxf(top, absf(v.x))
+		var c := e.count(); ok(c[0] > 48 and c[1] + c[2] >= 5 and c[3] <= 1, "played, mended, guessed, late: %s" % c); ok(top > 0.1 and top <= 1.0 and loud > 20000 and e.foreign() == secret, "it can be heard and does not clip: %.2f, %d" % [top, loud])
+		for k in out.size(): var b: PackedByteArray = out[k]; var fat := b.duplicate(); fat.resize(161); ok(not NativeEar.sane(b.slice(0, 5)) and not NativeEar.sane(fat), "cut and overlong"); b = b.duplicate(); b[3] = 0x7c; ok(not NativeEar.sane(b) and not e.push(b), "of another kind")
+## Near it comes from the body, far away on the wind, and never not at all.
+func test_voice_places() -> void:
+	var last := 9.0
+	for d in range(0, 400, 2): var v: Vector2 = Talk.gains(d, false, false); ok(v.x <= last and v.x + v.y > 0.3 and v.x <= 1.0 and v.y <= 1.0, "%d m: %s" % [d, v]); last = v.x
+	ok(Talk.gains(3.0, false, false) == Vector2(1, 0) and Talk.gains(200.0, false, false) == Vector2(0, Talk.AFAR), "both ends"); ok(Talk.gains(5.0, true, true) == Vector2(1, 0), "in the same cabin"); ok(Talk.gains(25.0, false, true).x == 0.0, "through a cabin wall only on the wind")

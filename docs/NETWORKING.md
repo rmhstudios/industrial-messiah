@@ -32,6 +32,8 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 
 **One prank is a chain.** Lifted again within `Data.CARRY.rest` after a throw or a blow, by whomever, somebody is still in the same prank: its `most` seconds run on from the first lift and the kicks add up. Once they are over nobody lifts them until `rest` after the last throw. Being set down or breaking free ends it and gives the rest at once. So a relay to the Tower works, and two friends cannot keep a third in the air. Help (`Sim.HELPED`) is no prank and counts nowhere. `state.parts.carry` carries `rest`, `chain` and `gone`, so whoever joins late, or missed a message, is not offered what the host would refuse.
 
+**No stream holds anybody for ever.** At a machine's mouth you are flung aside, and there the next stream may run. For `dry` seconds after you have come down none takes you, and a movement key held as you come down, from whatever throw, keeps you on your feet. Lying down by yourself always works. Your own machine decides all of it.
+
 **The news** says "A picked up B" once for a lift, and the throw and the stream after it say nothing more. The same two are named again only after `rest`, another carrier at once.
 
 **A thrown person is flown by their own machine**, from the start and speed the thrower sends. The thrower sees them fly at once, by the same rule (`Player.slid`), and that picture runs to its end: their own flight arrives a round trip later on the same path. It is handed over 1.5 s after the landing, or as soon as theirs has landed too or left the path, when they fell, and at `loose` or `missed`, when they were free before the throw arrived. Never show both one after the other, that looks like flying backwards.

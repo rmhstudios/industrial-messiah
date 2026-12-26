@@ -8,7 +8,7 @@ var drift: Drift               ## the way down the stream you lie in, or null
 var _t := 0.0; var _lie := false; var _bend := 0.0; var _slide := Vector3.ZERO   ## seconds in it, was it your own wish, until the next splash, what a turned stream has yet to make good
 var _was := 0                  ## what you hung on a frame ago
 var _bore := 0                 ## whom you carried a frame ago
-var _kneel := 0.0; var _hurt := 0.0
+var _kneel := 0.0; var _hurt := 0.0; var _dry := 0.0   ## _dry: until when no stream takes you, on `_now`. INF: a machine spat you out and you are still in the air
 var rest := {}                 ## peer -> until when the host lets nobody lift them, on `_now`
 var chain := {}                ## peer -> [first lift, kicks, when it is forgotten], on `_now`: one prank, however often they are caught. See the rules
 var gone := {}                 ## peer who was sold -> until when they are hidden at most
@@ -130,6 +130,7 @@ func _level(b: Factory.B, at: Vector2, along: Vector2) -> float:
 	var deck := w.fac.level_at(b.pos); if not is_nan(deck): return deck + 0.30
 	var c := b.center(); var d := along if along else Vector2(Factory.DIRS[b.rot]); return lerpf(w.terrain.height(c.x - d.x, c.y - d.y), w.terrain.height(c.x + d.x, c.y + d.y), clampf((at - c).dot(d) * 0.5 + 0.5, 0.0, 1.0)) + 0.30
 func _into(wish: bool) -> void:
+	if _now < _dry and not wish: return
 	var p := _me(); drift = Drift.start(w.fac, p.p2()); if drift == null: return
 	p.unbind(); p.set_build(""); p.pad_let_go(); p.act = 0; p.dodge_t = 0.0; p.manner = Figures.FLOAT; p.bound = true; p.guide = _float; p.ground_speed = 0.0; _t = 0.0; _bend = 1.2; _slide = Vector3.ZERO; _lie = wish; _hurt = w.hurt
 	p.hop(_afloat()); _splash(); if wish: Net.send("lay")
@@ -155,7 +156,7 @@ func _rise() -> void: var p := _me(); p.pos.y = maxf(p.pos.y, w.terrain.height(p
 func _spit() -> void:
 	_rise(); var p := _me(); var d := Vector3(drift.dir.x, 0, drift.dir.y); drift = null; var r := d.cross(Vector3.UP); var from := p.pos - d * 0.4 + Vector3.UP * 0.2
 	for side: Vector3 in [r, -r, -d]: if p.surface(from + side * 1.6).size() < 3: r = side; break
-	p.fling(r * 4.0 + Vector3.UP * C.spit, from); _splash()
+	p.fling(r * 4.0 + Vector3.UP * C.spit, from); _dry = INF; _splash()   # or two streams side by side would throw them to and fro for ever
 
 # ---------------------------------------------------------------- the Tower
 func _enter() -> void:
@@ -200,8 +201,8 @@ func state(d: Dictionary) -> void:
 		var c: Array = chain.get_or_add(w.my_id, own); if absf(c[0] - own[0]) < C.rest * 0.5: own[1] = maxi(own[1], c[1]); own[2] = c[2]; chain[w.my_id] = own
 	for q: int in d.get("gone", []): if not gone.has(q) and q != w.my_id: _hide(q)
 
-## The end of a fling, whoever flung you: running water takes you along.
-func _down() -> void: if not _asleep() and _wet(_me().pos): _into(false)
+## The end of a fling, whoever flung you: running water takes you along, unless you are walking already.
+func _down() -> void: if not _asleep() and _me().wish().length() <= 0.3 and _wet(_me().pos): _into(false)
 
 func step(dt: float) -> void:
 	_now += dt; for q in _air.keys(): _fly(q, dt)
@@ -209,7 +210,7 @@ func step(dt: float) -> void:
 		var b: Dictionary = w.ents.people.get(q, {}); if _now > gone[q] or b.is_empty() or b.dead or b.vehicle or b.worm or b.on: _show(q)
 	for q in w.ents.over.keys(): if not w.ents.people.has(q): w.ents.over.erase(q); _air.erase(q)
 	if _asleep(): return
-	var p := _me(); var mine := w.ents.load_()
+	var p := _me(); var mine := w.ents.load_(); if _dry == INF and not p.tumbling: _dry = _now + C.dry
 	# whom you carry
 	if mine and (p.dead or p.vehicle or p.worm or p.on or p.tumbling): w.ents.claim(mine, 0); mine = 0
 	if mine and _bore == 0: p.unbind(); p.set_build(""); p.pad_let_go(); p.bound = true; p.manner = Figures.CARRY; p.pace = C.pace if w.ents.people[mine].seat == 0 else C.help   # the host's doing

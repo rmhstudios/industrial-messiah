@@ -182,6 +182,46 @@ func test_seats() -> void:
 	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
 	n3.free(); v.free(); p.free()
 
+## You alone in a world with streams, for what needs no friend: {s, w, p, f, go: runs both sides so many seconds, key: a key down or up, put: something built there}
+func _shore(at: Vector2) -> Dictionary:
+	var s := Sim.new(5); Stage.rich(s, 9, false); s.trust = true; var a := s.join(1, "Asher"); Settings.temp = true; a.pos = s.terrain.at(at); Net.sim = s; Net.ready_peers = {}; var w := World.new(); add_child(w); w.set_process(false)
+	s.emit = func(m, d, to = 0): if to in [0, 1] or to < -1: w._on(m, d)
+	var hi := s.welcome(1); hi.you = 1; hi.pos = a.pos; w.setup(hi); var p := w.player; p.control = true; p.weapon = 0; var clock := [0.0]
+	var go := func(sec: float, each := Callable(), dt := 0.02) -> void:
+		for i in roundi(sec / dt):
+			clock[0] += dt; if clock[0] >= 0.0999: clock[0] = 0.0; s.tick(); w._on("state", s.slow_state())
+			for q: Sim.P in s.players.values(): q.stamp = s.time
+			if p.on == 0: a.pos = p.pos; a.yaw = p.body_yaw; a.anim = p.anim
+			w.ents.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot()))); w._process(dt); w.hud._frame(dt); if each: each.call()
+	var key := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
+	var put := func(type: String, t: Vector2i, rot := 0) -> Factory.B: var b := s.fac.add(type, t, rot); ok(b != null, "room for %s at %s" % [type, t]); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); return b
+	await get_tree().process_frame; go.call(0.3); return {s = s, w = w, p = p, f = w.feature("carry"), go = go, key = key, put = put}
+func _leave(r: Dictionary) -> void: Net.sim = null; r.s.emit = func(_m, _d, _p = 0): pass
+## Two streams that run past each other into machines. Whoever is spat out of one falls into the other, but it does not take them.
+func test_streams() -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var f: Feature = r.f; var n := 0
+	# belt, tiles, does the second one run the other way
+	for q in [["belt1", 1, true], ["belt1", 3, true], ["belt2", 2, true], ["belt3", 4, true], ["belt1", 6, false]]:
+		var O := Vector2i(5 + 14 * (n % 3), 57 + 9 * (n / 3)); var l: int = q[1]; n += 1; var name := "%d tiles of %s, %s" % [l, q[0], "one against the other" if q[2] else "side by side"]
+		for i in l: r.put.call(q[0], O + Vector2i(i, 0), 0); r.put.call(q[0], O + Vector2i(i, 1), 2 if q[2] else 0)
+		r.put.call("crate", O + Vector2i(l, 0)); if q[2]: r.put.call("crate", O + Vector2i(-2, 1))
+		else: r.put.call("crate", O + Vector2i(l - 2, 2)); r.put.call("crate", O + Vector2i(l + 2, 0))
+		r.go.call(0.3); var c := (Vector2(O) + Vector2(l - 0.5, 0.5)) * 2.0; var far := 0.0
+		for k in [KEY_NONE, KEY_W, KEY_S, KEY_A, KEY_D]:
+			p.unbind(); p.pos = r.s.terrain.at(c) + Vector3(-6, 0.3, 0); p.vel = Vector3.ZERO; p.yaw = PI * 0.5; r.go.call(0.1); p.fling(Vector3(8, 7, 0), p.pos); if k: r.key.call(k, true)   # as a throw comes in on their own machine
+			var saw := {spat = 0, was = true, free = 0.0, least = INF, all = 0.0, afloat = false}
+			r.go.call(5.0 if k else 14.0, func():
+				if p.tumbling and not saw.was: saw.spat += 1
+				saw.was = p.tumbling; saw.afloat = saw.afloat or f.drift != null
+				if f.drift == null and p.hands(): saw.free += 0.02; saw.all += 0.02
+				else: saw.least = minf(saw.least, saw.free) if saw.free > 0.0 else saw.least; saw.free = 0.0)
+			if k: r.key.call(k, false); ok(not saw.afloat and saw.free > 3.5, "%s, %s held: on their feet, free for %.1f s" % [name, OS.get_keycode_string(k), saw.free])
+			else: ok(saw.spat > 0 and saw.all > 4.0 and minf(saw.least, saw.free) >= 2.0, "%s: spat out %d times in 14 s, free for %.1f s of it, %.1f s at least" % [name, saw.spat, saw.all, minf(saw.least, saw.free)])
+			if k in [KEY_A, KEY_D]: far = maxf(far, absf(p.pos.z - c.y - 1.0))
+		ok(far > 5.0, "%s: walking gets them away, %.1f m" % [name, far])
+	# but a stream still takes whoever falls into it later, and whoever lies down in it
+	var there: Vector3 = r.s.terrain.at((Vector2(5 + 14, 57 + 9) + Vector2(0.5, 0.5)) * 2.0); r.go.call(2.1); p.unbind(); p.fling(Vector3(0, 5, 0), there); r.go.call(1.0); ok(f.drift != null, "2 s later it takes them again"); f._spit(); r.go.call(1.0); p.unbind(); p.pos = there + Vector3.UP * 0.4; p.vel = Vector3.ZERO; r.key.call(KEY_C, true); r.go.call(0.7); r.key.call(KEY_C, false); ok(f.drift != null, "and by your own wish at any time")
+	_leave(r); r.w.queue_free(); await get_tree().process_frame
 ## Hands, shoulder, stream and Tower through the real client. The other one is a person of the host's own making.
 func test_carry() -> void:
 	var s := Sim.new(5); Stage.rich(s, 9, false); s.trust = true; var a := s.join(1, "Asher"); var b := s.join(2, "Benjamin"); var C := Data.CARRY; Settings.temp = true

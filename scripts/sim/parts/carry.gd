@@ -4,13 +4,14 @@ extends Part
 
 const C := Data.CARRY; const NEAR := 4.0   ## NEAR: metres from the carrier within which somebody is thrown from or set down
 ## peer -> [first lift, kicks, when they were last on a shoulder]. Lifted again within C.rest after a throw or a blow is still the same
-## prank, whoever does it, or two friends could keep a third in the air for ever. Its C.most run on from the first lift.
+## prank, whoever does it, or two friends could keep a third in the air for ever. Its C.most run on from the first lift, except while help
+## carries them.
 var chain := {}
 var rest := {}    ## peer -> until when nobody lifts them
 var blame := {}   ## peer -> [name of whoever threw or set them down last, when]
 var gone := {}    ## peer who was sold -> when they come down again
 var told := {}    ## [carrier, carried] -> when everybody last read it
-var paid := {}    ## name -> when the Tower last paid for them. By name: coming back makes nobody new
+var paid := {}    ## id of their machine, or name without one -> when the Tower last paid for them. Neither coming back nor another name makes anybody new
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
@@ -39,7 +40,7 @@ func lift(by: Sim.P, who: Sim.P, help := false) -> bool:
 	var c: Array = chain.get(who.peer, [s.time, 0, s.time])
 	if not help and (not s.may_prank(by, who) or s.time < rest.get(who.peer, 0.0) or s.time - c[0] > C.most - 0.001): return false
 	if not s.hold(who, -by.peer, Sim.HELPED if help else 0): return false
-	if not help: chain[who.peer] = c; _tell(by, who)
+	if not help: c[2] = s.time; chain[who.peer] = c; _tell(by, who)   # at once: they may be thrown before the next tick
 	return true
 ## A prank says who did it. This one line stands for the throw and the stream after it as well, and for the same two not again and again.
 func _tell(by: Sim.P, who: Sim.P) -> void:
@@ -50,10 +51,11 @@ func fling(who: Sim.P, by: Sim.P, start: Vector3, v: Vector3) -> void:
 	s.let_go(who, start); who.pos = start; if by: blame[who.peer] = [by.name, s.time]
 	s.emit.call("thrown", [who.peer, by.peer if by else 0, start, v], 0); if by: s.happen("thrown", by.name, [who.name])
 
-func tick(_dt: float) -> void:
+func tick(dt: float) -> void:
 	for k in chain.keys():
 		var p: Sim.P = s.players[k]; var c: Array = chain[k]
-		if p.on < 0 and p.seat == 0:
+		if p.on < 0 and p.seat == Sim.HELPED: c[0] += dt; c[2] += dt
+		elif p.on < 0 and p.seat == 0:
 			c[2] = s.time; if s.time - c[0] > C.most - 0.001: _loose(p)
 		elif s.time - c[2] > C.rest - 0.001: chain.erase(k)
 	for k in gone.keys(): if s.time > gone[k] - 0.001: _fall(s.players[k])
@@ -79,12 +81,12 @@ func _kick(p: Sim.P) -> void:
 func _loose(p: Sim.P) -> void: chain.erase(p.peer); rest[p.peer] = s.time + C.rest; s.let_go(p); s.emit.call("loose", [p.peer], 0)
 func _sell(p: Sim.P, b: Factory.B) -> void:
 	if p.dead > 0.0 or p.on or p.vehicle or p.worm or gone.has(p.peer) or Factory.gap(b, p.p2()) > C.tower: return
-	if s.time - paid.get(p.name, -1e9) < C.again: s.emit.call("spat", [b.id], p.peer); return
+	var who := p.id if p.id != "" else p.name; if s.time - paid.get(who, -1e9) < C.again: s.emit.call("spat", [b.id], p.peer); return
 	var l: Array = blame.get(p.peer, ["", 0.0]); var by: String = l[0] if s.time - l[1] <= C.blame else ""
-	s.holder_gone(-p.peer); s.credits += C.silver; paid[p.name] = s.time; gone[p.peer] = s.time + C.gone; s.emit.call("sold", [p.peer, by, b.id], 0)
+	s.holder_gone(-p.peer); s.credits += C.silver; paid[who] = s.time; gone[p.peer] = s.time + C.gone; s.emit.call("sold", [p.peer, by, b.id], 0)
 	s.toast("And %s sold %s for twenty pieces of silver." % [by if by else "they", p.name], "faith"); s.happen("friend_sold", by, [p.name]); if by == "": s.ach("self_sold", p.peer)
-## Out of the sky over the first trade mast, or over home.
+## Out of the sky over the first trade mast, or over home. They rest from when they are down, or the next one would have them at once.
 func _fall(p: Sim.P) -> void:
 	gone.erase(p.peer); if p.dead > 0.0 or p.vehicle or p.worm: return
 	var at := s.home(); for b: Factory.B in s.fac.machines: if b.kind == "mast": at = b.center(); break
-	fling(p, null, s.terrain.at(at) + Vector3.UP * C.height, Vector3.ZERO)
+	rest[p.peer] = s.time + C.fall + C.rest; fling(p, null, s.terrain.at(at) + Vector3.UP * C.height, Vector3.ZERO)

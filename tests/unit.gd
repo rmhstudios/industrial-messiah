@@ -443,6 +443,20 @@ func test_carry_chain() -> void:
 	# a throw the host refuses is answered, or the thrower would watch it to its end
 	ok(up.call(1), "up"); got.clear(); s.take_hit(b, 1.0, Vector2.ZERO, true, ""); s.request(1, "throw", [a.pos, v, 2]); ok(of.call("missed") == [[2]] and got.filter(func(g): return g[0] == "missed")[0][2] == 1 and of.call("thrown").is_empty(), "told that it never was: %s" % [got])
 	got.clear(); ok(up.call(1), "up again"); s.request(1, "throw", [a.pos, v, 3]); ok(b.on == -1 and of.call("missed") == [[3]], "another one than they think"); s.request(1, "throw", [a.pos, v, 2]); ok(b.on == 0 and of.call("thrown").size() == 1, "the right one")
+## A lift and a throw between two ticks counts as well, or whoever is quick enough starts anew every time.
+func test_carry_quick() -> void:
+	var C := Data.CARRY; var s := carriers([]); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var part = s.parts.carry; var from := s.time; var last := from; var by := 1; var n := 0; var most := 0.0; var free := s.time
+	while s.time < from + 60.0:
+		b.pos = a.pos; s.request(by, "lift", [2])
+		if b.on:
+			if s.time - last > 3.0: free = s.time
+			last = s.time; most = maxf(most, last - free); s.request(by, "throw", [a.pos, Vector3(0, 6, 0), 2]); by = 4 - by; n += 1
+		run(s, 0.9)
+	ok(n > 20 and most <= C.most, "thrown %d times in a minute, before any tick: %.1f s in one go" % [n, most])
+	# help is no part of the prank: neither does its time count, nor does it end
+	run(s, 14.0); var up := func(q: int) -> bool: b.pos = a.pos; s.request(q, "lift", [2]); return b.on == -q
+	ok(up.call(1), "up"); run(s, 2.0); s.request(2, "kick", []); s.request(1, "throw", [a.pos, Vector3(0, 6, 0)]); run(s, 1.0); b.pos = a.pos; ok(part.lift(a, b, true), "help"); run(s, 20.0)
+	var told: Array = part.state().chain[0]; ok(absf(told[1] - 3.0) < 0.2 and told[2] == 1 and absf(told[3] - 5.0) < 0.2, "after 20 s of help it stands where it stood: %s" % [told]); s.request(1, "set_down", [a.pos]); ok(up.call(3), "lifted again"); run(s, 4.8); ok(b.on == -3, "7.8 s without the help"); run(s, 0.4); ok(b.on == 0 and not up.call(1), "8 s: free")
 ## Help in the middle of it is still help.
 func c_help(s: Sim, part: Part, a: Sim.P, b: Sim.P) -> void: b.pos = a.pos; ok(part.lift(a, b, true), "help comes at any time"); s.request(1, "set_down", [a.pos]); ok(b.on == 0, "and is over when they are set down")
 func test_sold() -> void:
@@ -470,6 +484,15 @@ func test_sold() -> void:
 	# whoever falls or leaves meanwhile, and whoever they had on their shoulder
 	run(s, 130.0); var c: Sim.P = s.players[3]; b.pos = near; c.pos = near; s.request(2, "lift", [3]); ok(c.on == -2, "up"); s.request(2, "sell", [tower.id]); ok(c.on == 0, "nobody is sold along with them"); got.clear(); s.kill_player(b); run(s, 4.0); ok(of.call("thrown").is_empty() and part.gone.is_empty(), "the fallen stay where they are")
 	c.pos = near; s.request(3, "sell", [tower.id]); s.leave(3); run(s, 4.0); ok(of.call("thrown").is_empty() and part.gone.is_empty(), "who left does not come down")
+	# the way home is no part of the rest, and another name earns nothing new
+	b = s.join(2, "Zadok"); b.pos = near; a.pos = near; s.request(2, "sell", [tower.id]); ok(part.gone.has(2), "sold"); run(s, Data.CARRY.gone + 0.1); from = s.time + Data.CARRY.fall; ok(part.gone.is_empty(), "on the way down")
+	for q in [["in the air", -0.2], ["when they land", 0.1], ["5.7 s after it", 5.7]]: run(s, from + q[1] - s.time); b.pos = near; s.request(1, "lift", [2]); ok(b.on == 0, "nobody lifts them " + q[0])
+	run(s, 0.6); s.request(1, "lift", [2]); ok(b.on == -1, "after 6 s on the ground they do"); s.let_go(b); s.leave(2); got.clear(); had = s.credits
+	for name in ["D", "E", "F"]:
+		s.trust = true; var id := "%016x" % 5; var d := s.join(7, name, id); d.pos = near; s.request(7, "sell", [tower.id]); s.leave(7)
+	ok(of.call("sold").size() == 1 and of.call("spat").size() == 2, "three names on one machine are sold once: %d" % of.call("sold").size())
+	for name in ["G", "H"]: var d := s.join(7, name, "%016x" % (9 + name.unicode_at(0))); d.pos = near; s.request(7, "sell", [tower.id]); s.leave(7)
+	ok(of.call("sold").size() == 3, "two people are two")
 ## The way of somebody lying in a stream: as goods go, round bends, by partings, under burrows, and always out again.
 func test_drift() -> void:
 	var s := sim(); var f := s.fac; var none := Vector2.ZERO; var mid := func(x: int, y: int) -> Vector2: return Vector2(x, y) * 2.0 + Vector2.ONE

@@ -191,7 +191,7 @@ func _thrown(by: int, from: Vector3, v: Vector3) -> void:
 	p.fling(v, from)
 ## Out of the sky they come down over a trade mast: a little to the side, on free ground.
 func _clear(from: Vector3) -> Vector3:
-	for i in 8: var d := Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)); if _me().surface(w.terrain.at(Vector2(from.x + d.x * 5.0, from.z + d.z * 5.0)))[1] == null: return d * 5.0 / sqrt(2.0 * C.height / Player.G)
+	for i in 8: var d := Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)); if _me().surface(w.terrain.at(Vector2(from.x + d.x * 5.0, from.z + d.z * 5.0)))[1] == null: return d * 5.0 / C.fall
 	return Vector3.ZERO
 ## Who is resting and who is gone, for those who missed the message or whose message went astray.
 func state(d: Dictionary) -> void:

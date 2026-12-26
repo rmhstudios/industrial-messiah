@@ -442,11 +442,11 @@ func _clear_ruin(type: String, pos: Vector2i, rot: int) -> void:
 ## Puts right everything within reach that the stores can pay for: rebuilds what was broken, then mends what is damaged.
 func _mend(p: P) -> void:
 	var up := 0; var fixed := 0; var spent := {}; var short := false
-	var order := func(r: Array) -> int: return {0: 0, 2: 1, 1: 2}.get(Data.BUILDINGS[r[0]].get("layer", -1), 3)
+	var order := func(r: Array) -> int: return {0: 0, 2: 1, 1: 2}.get(Data.BUILDINGS[r[0]].get("layer", -1), 4 if r[0] == "beacon" else 3)   # a lamp stands on track
 	var near := ruins.filter(func(r): return (r[5] as Vector2).distance_to(p.p2()) < Data.MEND_REACH); near.sort_custom(func(x, y): return order.call(x) < order.call(y))
 	for r in near:
 		if fac.can_place(r[0], r[1], r[2]) != "":
-			if order.call(r) != 2: _clear_ruin(r[0], r[1], r[2])   # something else stands here by now. A roof may only be waiting for its wall
+			if order.call(r) != 2 and (r[0] != "beacon" or fac.at(r[1])): _clear_ruin(r[0], r[1], r[2])   # something else stands here by now. A roof may only be waiting for its wall, a lamp for its track
 			continue
 		var c := _part(Data.tile_cost(r[0], r[1], Data.BUILDINGS[r[0]].cost), Data.MEND); if not can_afford(c): short = true; continue
 		pay(c); for k in c: spent[k] = spent.get(k, 0) + c[k]
@@ -1120,7 +1120,7 @@ func _bite(e: Ent) -> void:
 		elif o.kind == "chariot": parts.chariots.bitten(o)
 		elif o.kind in ["enemy", "guard"]: hurt_enemy(o, 500.0) if o.kind == "enemy" else ents.erase(o.id)
 	for p: P in players.values(): if p.vehicle == 0 and p.worm == 0 and p.p2().distance_to(e.pos) < reach - 2.0: hurt_player(p, 85.0, e.pos, true, e.id, reach)
-	for b: Factory.B in fac.all.values(): if b.kind != "hub" and b.center().distance_to(e.pos) < (7.0 if e.sub == "" else reach * 0.5) + b.size: hurt_building(b, 420.0 if b.kind != "thumper" else 999.0); if e.rogue: e.kills += 1
+	for b: Factory.B in fac.all.values(): if b.kind != "hub" and not b.kind in Factory.RAILS and b.center().distance_to(e.pos) < (7.0 if e.sub == "" else reach * 0.5) + b.size: hurt_building(b, 420.0 if b.kind != "thumper" else 999.0); if e.rogue: e.kills += 1
 
 # ---------------------------------------------------------------- raids
 func start_raid(house := -1, scale := 1.0) -> void:

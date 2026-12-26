@@ -4,6 +4,7 @@ extends Part
 ## chariot's middle, y the metres along its way, hopper its speed, t the number of its way, house its carts. `driver` stays 0.
 
 const REINS := 8
+const NAME := 20                        ## letters
 enum {FULL, EMPTY, WAIT}               ## how long it stays: until its carts are full, until there is nothing more to do, so many seconds
 enum {LOAD, UNLOAD}                    ## what a stop does with a chariot
 
@@ -19,7 +20,9 @@ func _cap(c: Dictionary) -> int: return c.carts * Data.CHARIOT.cart
 static func _sum(load: Dictionary) -> int: return load.values().reduce(func(a, b): return a + b, 0)
 ## The first name nobody has, then the same again with a number.
 static func free_name(names: Array, used: Array) -> String:
-	for tail in ["", " II", " III", " IV"]: for n in names: if not n + tail in used: return n + tail
+	for i in used.size() + 1:
+		var tail: String = ["", " II", " III", " IV"][i] if i < 4 else " %d" % (i + 1)
+		for n: String in names: var name := n.left(NAME - tail.length()).strip_edges() + tail; if not name in used: return name
 	return names[0]
 ## Where a chariot halts at this stop: the track before the middle of its front, rather to the left. MAX: there is none.
 func stop_tile(b: Factory.B) -> Vector2i:
@@ -40,7 +43,7 @@ func _sync() -> void:
 				if c.orders[i][0] != id: continue
 				if to == 0: _drop(c, i); continue
 				c.orders[i][0] = to; if i == c.at: _leave(c)
-	for pos in fresh: var b: Factory.B = fresh[pos]; stops[b.id] = {name = free_name(Data.STOP_NAMES, stops.values().map(func(q): return q.name)), mode = LOAD, item = b.filter, pos = b.pos, lost = false}
+	for pos in fresh: var b: Factory.B = fresh[pos]; stops[b.id] = {name = free_name(Data.STOP_NAMES, _names(stops.values())), mode = LOAD, item = b.filter, pos = b.pos, lost = false}
 	for id in stops: stops[id].lost = not s.fac.all.has(id)
 func _drop(c: Dictionary, i: int) -> void:
 	c.orders.remove_at(i); if i == c.at: _leave(c)
@@ -56,13 +59,13 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act == "stop_set":
 		if not stops.has(a[0]): _sync()
 		var q: Dictionary = stops.get(a[0], {}); if q.is_empty() or a.size() < 4: return true
-		q.name = _named(a[1], q.name); if a[2] is int and a[2] in [LOAD, UNLOAD]: q.mode = a[2]
+		q.name = free_name([_named(a[1], q.name)], _names(stops.values(), q)); if a[2] is int and a[2] in [LOAD, UNLOAD]: q.mode = a[2]
 		if a[3] is String and (a[3] == "" or Data.ITEMS.has(a[3])): q.item = a[3]; if s.fac.all.has(a[0]): _filter(s.fac.all[a[0]], a[3])
 		return true
 	var c := of(a[0]); if c.is_empty(): return true
 	var e: Sim.Ent = s.ents[c.id]; var x: Variant = a[1] if a.size() > 1 else null
 	match act:
-		"chariot_name": c.name = _named(x, c.name)
+		"chariot_name": c.name = free_name([_named(x, c.name)], _names(list, c))
 		"chariot_orders": if x is Array: _order(c, x)
 		"chariot_cart": if x is int: _cart(p, c, signi(x))
 		"chariot_away":
@@ -73,9 +76,11 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"chariot_hit": if x is bool and x: _run_over(p, c, e)
 		_: return false
 	return true
+## What the others are called.
+static func _names(all: Array, but := {}) -> Array: return all.filter(func(q): return not is_same(q, but)).map(func(q): return q.name)
 static func _named(v: Variant, old: String) -> String:
 	if not v is String: return old
-	var n := Pattern.clean(v + ".").trim_suffix(".").strip_edges().left(20).strip_edges(); return n if n else old   # the dot: `clean` has a word of its own for nothing
+	var n := Pattern.clean(v + ".").trim_suffix(".").strip_edges().left(NAME).strip_edges(); return n if n else old   # the dot: `clean` has a word of its own for nothing
 func _buy(p: Sim.P, b: Factory.B) -> void:
 	if b == null or b.kind != "stop" or not s.has_tech(b.def): return
 	_sync(); var d: Dictionary = Data.CHARIOT; var gap := Factory.gap(b, p.p2()); if gap > 30.0: s.toast("Go to the chariot stop, %d m away" % gap, "bad", p.peer); return
@@ -84,7 +89,7 @@ func _buy(p: Sim.P, b: Factory.B) -> void:
 	var cost: Dictionary = d.cost.duplicate(); for k in d.cart_cost: cost[k] = cost.get(k, 0) + d.cart_cost[k]
 	var c: float = d.price * s.cost_mul(); if not s.can_afford(cost, c): s.toast("Not enough talents or materials", "bad", p.peer); return
 	if not s.fac.rails.put(s.next_ent, t.x, t.y, 1): s.toast("The track before it is taken" if s.fac.rails.holder(t.x, t.y) else "The track before it is too short", "bad", p.peer); return
-	s.pay(cost, c); var q := _add(free_name(Data.CHARIOT_NAMES, list.map(func(o): return o.name)), 1); s.toast("%s is ready" % q.name, "good"); s.happen("chariot_bought", p.name, [q.name])
+	s.pay(cost, c); var q := _add(free_name(Data.CHARIOT_NAMES, _names(list)), 1); s.toast("%s is ready" % q.name, "good"); s.happen("chariot_bought", p.name, [q.name])
 ## One that lies on the rails already, by the next number.
 func _add(name: String, carts: int) -> Dictionary:
 	var e := s.spawn("chariot", Vector2.ZERO); e.maxhp = 1.0; e.hp = 1.0; e.state = "idle"
@@ -155,6 +160,8 @@ func noises() -> Array:
 
 # ---------------------------------------------------------------- on the way
 func second() -> void: _sync()
+## A stop can be broken and mended within the same second.
+func heard(what: String, _who: String, data: Array) -> void: if what == "lost" and data == ["stop"]: _sync()
 func tick(dt: float) -> void:
 	if list.is_empty(): return
 	var rest: bool = s.has_method("mod") and s.call("mod", "streams") <= 0.0; var rails := s.fac.rails
@@ -196,12 +203,13 @@ func _move(c: Dictionary, b: Factory.B, q: Dictionary, n: int) -> void:
 		var i: int = Data.IDX[k]; var got: int = nat.fetch(b.id, i, mini(n, _cap(c) - _sum(c.load))) if q.mode == LOAD else nat.give(b.id, i, mini(n, c.load.get(k, 0)))
 		if got <= 0: continue
 		n -= got; c.load[k] = c.load.get(k, 0) + (got if q.mode == LOAD else -got); if c.load[k] <= 0: c.load.erase(k)
-## Whether it may go on. Full: the carts are, or at a stop that unloads the stop is. Empty: there is nothing more that this stop gives or takes.
+## Whether it may go on. Full: the carts are, or at a stop that unloads the stop is. Empty: there is nothing more that this stop gives or takes, or
+## no room for more of it.
 func _done(c: Dictionary, b: Factory.B, q: Dictionary, o: Array) -> bool:
 	if o[1] == WAIT: return c.stay >= o[2] - 0.001
 	var here: Dictionary = b.inv; var from: Dictionary = here if q.mode == LOAD else c.load; var none: bool = not from.has(q.item) if q.item else from.is_empty()
-	if o[1] == EMPTY: return none
-	return _sum(c.load) >= _cap(c) if q.mode == LOAD else none or _sum(here) >= b.def.cap
+	if q.mode == LOAD: return _sum(c.load) >= _cap(c) or o[1] == EMPTY and none
+	return none or o[1] == FULL and _sum(here) >= b.def.cap
 func _show(c: Dictionary) -> void:
 	var e: Sim.Ent = s.ents[c.id]; var r := s.fac.rails.row(c.id); if r.is_empty(): return
 	e.y = r[0]; e.hopper = r[1]; e.pos = Vector2(r[2], r[3]); e.yaw = r[4]; e.t = r[5]; e.house = c.carts
@@ -224,12 +232,12 @@ func take(d: Dictionary) -> void:
 		for id in d.s:
 			var q: Variant = d.s[id]; if not id is int or not q is Array or q.size() < 3 or not (q[0] is String and q[1] is int and q[2] is String): continue
 			var b: Factory.B = s.fac.all.get(id); if b and b.kind != "stop" or b == null and not (q.size() > 3 and q[3] is Vector2i): continue
-			stops[id] = {name = _named(q[0], Data.STOP_NAMES[0]), mode = clampi(q[1], LOAD, UNLOAD), item = q[2] if Data.ITEMS.has(q[2]) else "", pos = b.pos if b else q[3], lost = b == null}
+			stops[id] = {name = free_name([_named(q[0], Data.STOP_NAMES[0])], _names(stops.values())), mode = clampi(q[1], LOAD, UNLOAD), item = q[2] if Data.ITEMS.has(q[2]) else "", pos = b.pos if b else q[3], lost = b == null}
 	_sync(); if not d.get("c") is Array: return
 	for r in d.c: if r is Array and r.size() > 8 and list.size() < Data.CHARIOT.max: _again(r)
 ## One out of a save, where it was. If its track is gone it stands on the nearest that has room, else it goes back into the stores.
 func _again(r: Array) -> void:
-	var name := _named(r[0], ""); if name == "": name = free_name(Data.CHARIOT_NAMES, list.map(func(o): return o.name))
+	var name := _named(r[0], ""); name = free_name([name] if name else Data.CHARIOT_NAMES, _names(list))
 	var carts := clampi(r[1], 1, Data.CHARIOT.carts) if r[1] is int else 1; var load := {}; if r[2] is Dictionary: for k in r[2]: if Data.ITEMS.has(k) and r[2][k] is int and r[2][k] > 0: load[String(k)] = mini(r[2][k], carts * Data.CHARIOT.cart - _sum(load))
 	for k in load.keys(): if load[k] <= 0: load.erase(k)
 	var rails := s.fac.rails; var id := s.next_ent; var start: Vector2i = r[6] if r[6] is Vector2i else Vector2i.ZERO; var way: PackedByteArray = r[7] if r[7] is PackedByteArray else PackedByteArray(); var dist: float = r[8] if r[8] is float and is_finite(r[8]) else 0.0

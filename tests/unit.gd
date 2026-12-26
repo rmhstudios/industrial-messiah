@@ -301,8 +301,8 @@ func test_stop() -> void:
 			var v := Vector2(at) + Vector2(n, n) * 0.5 - Vector2(2, 2); v = v.rotated((turn - 1) * PI / 2.0); return f.add(kind, o + Vector2i((v + Vector2(2, 2) - Vector2(n, n) * 0.5).round()), posmod(rot + turn - 1, 4))
 		var from: Factory.B = lay.call("crate", Vector2i(5, 1), 2, 0); lay.call("belt3", Vector2i(4, 1), 1, 2); from.inv = {plate = 390}; var wrong: Factory.B = lay.call("crate", Vector2i(-3, 2), 2, 0); lay.call("belt3", Vector2i(-1, 3), 1, 0); wrong.inv = {gear = 50}
 		run(s, 60); var n: int = b.inv.get("plate", 0); ok(absi(n - 300) <= 10 and not b.inv.has("gear"), "looking to %d: %d in a minute, nothing from the right" % [turn, n]); from.inv = {}
-		var out: Factory.B = lay.call("crate", Vector2i(-3, 0), 2, 0); lay.call("belt3", Vector2i(-1, 1), 1, 2); s.fac.remove(wrong); var was: int = b.inv.get("plate", 0) + from.inv.get("plate", 0); run(s, 40); n = out.inv.get("plate", 0); ok(absi(n - 200) <= 10, "%d out in 40 s" % n)
-		b.inv = {}; b.filter = "gear"; f.set_filter(b, "gear"); from.inv = {plate = 50}; run(s, 10); ok(not b.inv.has("plate"), "only what it wants"); f.set_filter(b, ""); run(s, 10); ok(b.inv.get("plate", 0) + out.inv.get("plate", 0) > n, "anything"); was = was
+		var out: Factory.B = lay.call("crate", Vector2i(-3, 0), 2, 0); lay.call("belt3", Vector2i(-1, 1), 1, 2); s.fac.remove(wrong); run(s, 40); n = out.inv.get("plate", 0); ok(absi(n - 200) <= 10, "%d out in 40 s" % n)
+		b.inv = {}; b.filter = "gear"; f.set_filter(b, "gear"); from.inv = {plate = 50}; run(s, 10); ok(not b.inv.has("plate"), "only what it wants"); f.set_filter(b, ""); run(s, 10); ok(b.inv.get("plate", 0) + out.inv.get("plate", 0) > n, "anything")
 	var s := sim(); var b := s.fac.add("stop", Vector2i(20, 40), 1); var nat := s.fac.nat; var k: int = Data.IDX.plate; ok(nat.give(b.id, k, 500) == 400 and nat.give(b.id, k, 5) == 0 and nat.fetch(b.id, Data.IDX.gear, 5) == 0 and nat.fetch(b.id, k, 150) == 150 and nat.fetch(b.id, -1, 1000) == 250 and b.inv.is_empty(), "no more than it has room for or has"); ok(nat.give(b.id, -4, 5) == 0 and nat.give(b.id, 9999, 5) == 0 and nat.give(77777, k, 5) == 0 and nat.give(b.id, k, -5) == 0 and nat.fetch(b.id, k, -5) == 0, "nonsense moves nothing")
 	s.fac.add("belt1", Vector2i(30, 30), 0); s.fac.add("track", Vector2i(31, 30), 0); s.fac.at(Vector2i(30, 30)).item = "plate"; run(s, 3); ok(s.fac.at(Vector2i(30, 30)).item == "plate" and s.fac.nat.belt_count() == 1, "a stream that ends at a track holds its goods")
 
@@ -423,6 +423,52 @@ func test_chariot_broken() -> void:
 	s.hurt_building(under, 1000.0); ok(not s.fac.all.has(under.id), "a raider does"); run(s, 4); ok(e.hopper == 0.0 and e.state == "wait" and c.of(id).load == {plate = 12} and c.of(id).say == "No way to Shiloh", "it stands: %s %s" % [e.state, c.of(id)]); run(s, 5); s.players[1].pos = s.terrain.at(e.pos + Vector2(0, 8)); s._mend(s.players[1]); ok(s.fac.at(under.pos) != null, "mended"); run(s, 5); under = s.fac.at(Vector2i(38, 40)); s.hurt_building(under, 1000.0); run(s, 5); ok(e.hopper == 0.0 and e.pos.x < 76.0 and c.of(id).say == "No way to Shiloh", "nor does it run over a gap: %s" % e.pos); s.players[1].pos = s.terrain.at(Vector2(77, 90)); s._mend(s.players[1]); run(s, 25); ok(absf(e.pos.x - 84.4) < 0.3 and e.hopper == 0.0 and c.of(id).say == "", "and it arrives: %s %s" % [e.pos, c.of(id).say])
 	# a stop that raiders broke keeps its name and its place in the orders until it is mended
 	s.request(1, "chariot_orders", [id, [[q[4].id, 2, 5], [q[5].id, 2, 5]]]); s.request(1, "stop_set", [q[4].id, "Nain", 1, "plate"]); s.hurt_building(q[4], 1e6); run(s, 3); ok(c.of(id).orders.size() == 2 and c.of(id).say == "No way to Nain", "it waits for the stop: %s" % c.of(id).say); s.players[1].pos = s.terrain.at(Vector2(30, 86)); s._mend(s.players[1]); run(s, 1.5); var b := s.fac.at(Vector2i(12, 36)); ok(b and c.stops.has(b.id) and c.stops[b.id].name == "Nain" and c.stops[b.id].mode == 1 and b.filter == "plate" and c.of(id).orders[0][0] == b.id, "mended, it is the same"); run(s, 40); ok(b.inv.get("plate", 0) == 12, "and served")
+
+## A serpent bites through the fire of a chariot, not through the track beneath it: nobody would come out there to mend that.
+func test_chariot_bite() -> void:
+	var q := line(); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
+	for p: Sim.P in s.players.values(): p.pos = s.terrain.at(Vector2(300, -300))
+	var e: Sim.Ent = s.ents[id]; s.request(1, "chariot_orders", [id, [[q[5].id, 2, 120]]]); while e.pos.x < 50.0: s.tick()
+	var crate := s.fac.add("crate", Vector2i(floori(e.pos.x * 0.5), 42), 0); var n: int = s.fac.count.track; var worm := s.spawn_worm(e.pos); worm.pos = e.pos; s._bite(worm); s._bite(worm); s.ents.erase(worm.id)
+	ok(s.fac.count.track == n and crate.hp < crate.maxhp, "%d of %d tiles left" % [s.fac.count.track, n]); run(s, 90); ok(absf(e.pos.x - 84.4) < 0.3 and c.of(id).say == "", "it arrives after that: %s %s" % [e.pos, c.of(id).say])
+
+## Whatever is asked of one that stands on broken track, it goes on saying that there is no way.
+func test_chariot_says() -> void:
+	var q := line(); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
+	var e: Sim.Ent = s.ents[id]; var go := [[q[5].id, 2, 120]]; s.request(1, "chariot_orders", [id, go]); while e.hopper < 2.0: s.tick()
+	s.hurt_building(s.fac.at(Vector2i(floori(e.pos.x * 0.5), 40)), 1000.0); run(s, 4); ok(c.of(id).say == "No way to Shiloh", "broken: %s" % c.of(id).say)
+	s.request(1, "chariot_orders", [id, [[q[4].id, 2, 5]]]); run(s, 1); ok(c.of(id).say == "No way to Bethel" and e.state == "wait", "with new orders: %s" % c.of(id).say)
+	s.players[1].pos = s.terrain.at(e.pos); s.request(1, "chariot_ride", [id, 8]); run(s, 1); ok(s.players[1].on == id, "reins"); s.request(1, "leave_seat", []); run(s, 1); ok(c.of(id).say == "No way to Bethel" and e.state == "wait", "after the reins: %s" % c.of(id).say)
+	s.request(1, "chariot_orders", [id, go]); s.players[1].pos = s.terrain.at(e.pos + Vector2(0, 8)); s._mend(s.players[1]); run(s, 60); ok(absf(e.pos.x - 84.4) < 0.3 and c.of(id).say == "", "mended it goes: %s %s" % [e.pos, c.of(id).say])
+
+## A stop that is broken and mended again is the same stop, however quick they are.
+func test_stop_mended() -> void:
+	for i in 10:
+		var q := line(); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
+		s.request(1, "stop_set", [q[4].id, "Nain", 1, "plate"]); s.request(1, "chariot_orders", [id, [[q[5].id, 2, 5], [q[4].id, 2, 5]]]); s.players[1].pos = s.terrain.at(Vector2(30, 86)); for k in i + 1: s.tick()
+		s.hurt_building(q[4], 1e6); s.tick(); s._mend(s.players[1]); run(s, 1.2); var b := s.fac.at(Vector2i(12, 36)); var stop: Dictionary = c.stops.get(b.id, {}) if b else {}
+		ok(stop.get("name") == "Nain" and stop.mode == 1 and stop.item == "plate" and b.filter == "plate" and c.stops.size() == 2 and c.of(id).orders == [[q[5].id, 2, 5], [b.id, 2, 5]], "%d ticks in: %s %s" % [i + 1, stop, c.of(id).orders])
+
+## Until empty: until this stop has nothing more to give, or there is no room for it.
+func test_chariot_empty() -> void:
+	var q := line(); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
+	s.fac.nat.give(q[4].id, Data.IDX.plate, 400); s.request(1, "stop_set", [q[5].id, "Shiloh", 1, ""]); s.request(1, "chariot_orders", [id, [[q[4].id, 1, 5], [q[5].id, 1, 5]]]); run(s, 25)
+	ok(c.of(id).at == 1 and s.ents[id].pos.x > 40.0, "full carts leave: %s %s" % [c.of(id).at, c.of(id).load]); run(s, 90); ok(q[4].inv.get("plate", 0) == 0, "and come for the rest: %s" % [q[4].inv])
+
+## Where a lamp stood there is track first, and the lamp after it. Without the one there is nothing to stand on, so it waits.
+func test_lamp_mended() -> void:
+	var at := Vector2i(30, 40)
+	for first in ["beacon", "track"]:
+		var q := crew_(["A"]); var s: Sim = q[0]; s.players[1].pos = s.terrain.at(Vector2(60, 86)); rail(s, Vector2i(26, 40), Vector2i(34, 40)); s.request(1, "build", ["beacon", at, 0]); ok(s.fac.at(at).type == "beacon", "a lamp"); s.hurt_building(s.fac.at(at), 1e4); s.hurt_building(s.fac.at(at), 1e4); ok(s.fac.at(at) == null and s.ruins.size() == 2, "both gone"); if s.ruins[0][0] != first: s.ruins.reverse()
+		var steel: int = s.storage.steel; s.storage.steel = 0; s._mend(s.players[1]); ok(s.ruins.size() == 2, "%s first, no steel: %s" % [first, s.ruins]); s.storage.steel = steel; s._mend(s.players[1]); ok(s.fac.at(at) != null and s.fac.at(at).type == "beacon" and s.ruins.is_empty(), "%s first: %s" % [first, s.ruins])
+
+func test_chariot_names() -> void:
+	var q := line(); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
+	s.request(1, "stop_set", [q[5].id, "Bethel", 0, ""]); ok(c.stops[q[5].id].name == "Bethel II", "a second one: %s" % c.stops[q[5].id].name); s.request(1, "stop_set", [q[5].id, "Bethel II", 0, ""]); ok(c.stops[q[5].id].name == "Bethel II", "its own name stays"); s.request(1, "stop_set", [q[4].id, "Beersheba of the well", 0, ""]); s.request(1, "stop_set", [q[5].id, "Beersheba of the well", 0, ""]); ok(c.stops[q[4].id].name != c.stops[q[5].id].name and c.stops[q[5].id].name.length() <= 20, "a long one: %s" % c.stops[q[5].id].name)
+	for x in [21, 30, 39]: s.request(1, "build", ["beacon", Vector2i(x, 40), 0])
+	c.take({c = [28, 37, 46].map(func(x): return ["Jehu", 1, {}, [], 0, 0.0, Vector2i(x, 40), PackedByteArray(), 0.0]), s = {}}); var names: Array = c.list.map(func(o): return o.name);
+	ok(names == ["Jehu", "Jehu II", "Jehu III", "Jehu IV"], "out of a save: %s" % [names]); if names.size() < 4: return
+	s.request(1, "chariot_name", [c.list[2].id, "Jehu"]); ok(c.list[2].name == "Jehu III", "nor by asking: %s" % c.list[2].name)
 
 class Rest_ extends Sim:
 	var m := 1.0

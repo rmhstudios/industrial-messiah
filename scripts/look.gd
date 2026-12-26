@@ -65,7 +65,7 @@ static func any(seed: int) -> PackedByteArray:
 	return b
 
 # ---------------------------------------------------------------- dye
-## The same pilgrim with the robe dyed as near to that colour as a cloth can come. Cloak and wrap take it too, see Figures._row.
+## The same pilgrim with the robe dyed as near to that colour as a cloth can come. Cloak and wrap take it too, the linen a paler wash of it.
 static func dyed(b: PackedByteArray, c: Color) -> PackedByteArray:
 	var r := b.duplicate(); c = _cloth(c); r[DYE] = 1; r[RED] = c.r8; r[GREEN] = c.g8; r[BLUE] = c.b8; return r
 static func undyed(b: PackedByteArray) -> PackedByteArray:
@@ -74,6 +74,9 @@ static func undyed(b: PackedByteArray) -> PackedByteArray:
 ## Which colour is the robe's: the linen raiment has no wool on it.
 static func robe(b: PackedByteArray) -> int: return LINEN if b[ROBE] == 1 else WOOL
 static func robe_of(b: PackedByteArray) -> Color: return Color8(b[RED], b[GREEN], b[BLUE]) if b[DYE] else Color(CLOTHS[b[robe(b)]] as String)
+## The linen takes a pale wash of the dye, over the colour it has. Whatever draws a pilgrim asks here, see Figures._row.
+const WASH := 0.65   ## by eye: in full sun half of it still passes for white
+static func linen_of(b: PackedByteArray) -> Color: var c := Color(CLOTHS[b[LINEN]] as String); return robe_of(b) if b[ROBE] == 1 else c.lerp(robe_of(b), WASH) if b[DYE] else c
 ## The average of RGBA8 pixels.
 static func mean(px: PackedByteArray) -> Color:
 	var n := px.size() / 4; if n == 0: return Color.WHITE

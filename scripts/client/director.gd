@@ -279,20 +279,49 @@ func _eyes() -> void:
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0])
 	get_tree().quit()
 ## `--shot dye`: a lily through your own eyes with the key held, you from behind once it is let go, then every raiment in that colour with cloak and wrap, and the page.
+## Your own arms with sword and with empty hands before and after. Last, somebody in a bed of lilies who has taken their colour. `--only lilies`: just that.
 const LILY := Vector2i(3, 88)
 func _dye() -> void:
 	var p := w.player; var f := w.feature("dye"); var out := String(a.out).trim_suffix(".png"); w.hud.visible = true; p.pos = w.terrain.at(Vector2(9.0, 187.5)); p.yaw = 0.0; p.body_yaw = 0.0; p.first_person = true; p._in = 1.0
 	var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, n])
 	var wait := func(n: int) -> void: for i in n: await get_tree().process_frame
+	var own := func(n: String) -> void:
+		var had := p.pitch; var yaw := p.yaw; p.control = false; p.first_person = true; p._in = 1.0
+		for q in EYES.filter(func(e): return e[0] in ["heavy1", "use"]):
+			p.weapon = q[1]; p.pose = q[1] << 5; p.pitch = q[4]; var e := t + 0.35
+			while t < e: await get_tree().process_frame
+			p.pose = q[2] | (q[1] << 5); e = t + q[3]
+			while t < e: await get_tree().process_frame
+			await snap.call("%s_%s" % [n, "sword" if q[1] else "hands"])
+		p.weapon = 0; p.pose = 0; p.pitch = had; p.yaw = yaw; p.control = true; await wait.call(20)
+	if a.get("only", "") == "lilies": await _lilies(snap, wait); print("SHOT dye"); get_tree().quit(); return
+	await own.call("before")
 	var stem := w.terrain.at((Vector2(LILY) + Vector2(0.55, 1.0)) * 2.0) + Vector3.UP * 2.4; for i in 12: var d := stem - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length()); await get_tree().process_frame
 	f.command("dye"); await wait.call(14); await snap.call("held"); print("DYE ", f.colour.to_html(false)); f.released("dye"); p.first_person = false; p.dist = 3.2; await wait.call(12); await snap.call("worn")
-	var mine := World.mine(); var linen := mine.duplicate(); linen[Look.ROBE] = 1; w.wear(linen); p.first_person = true; p.pitch = -0.3; p.weapon = 1; p.pose = Figures.BLOCK | 32; await wait.call(16); await snap.call("own"); w.hud.visible = false; p.control = false; p.camera_owned = false; p.puppet = true; p.pitch = 0.0; p.pose = 0
+	var mine := World.mine(); await own.call("after"); w.hud.visible = false; p.control = false; p.camera_owned = false; p.puppet = true; p.pitch = 0.0; p.pose = 0
 	for r in Look.ROBES.size():
 		var l := mine.duplicate(); l[Look.ROBE] = r; l[Look.CLOAK] = 1; l[Look.CROWN] = 5 + r % 2; w.wear(l); p.cam.fov = 36.0; p.cam.look_at_from_position(p.pos + Vector3(1.7, 1.4, -3.4).rotated(Vector3.UP, p.body_yaw), p.pos + Vector3.UP * 0.95)
 		await wait.call(4); while not w.figs.dressed(): await get_tree().process_frame
 		await wait.call(8); await snap.call(Look.ROBES[r][1].to_lower())
-	w.hud.visible = true; p.puppet = false; p.camera_owned = true; w.hud.open("likeness"); w.hud.cur.glass.go(4); p._glass = 1.0; await wait.call(24); await snap.call("page")
+	w.hud.visible = true; p.puppet = false; p.camera_owned = true; w.hud.open("likeness"); w.hud.cur.glass.go(4); p._glass = 1.0; await wait.call(24); await snap.call("page"); w.hud.close(); await _lilies(snap, wait)
 	print("SHOT dye"); get_tree().quit()
+## The thickest bed of lilies near the spawn. The colour comes from one of them, with the key, like any other.
+func _lilies(snap: Callable, wait: Callable) -> void:
+	var p := w.player; var f := w.feature("dye"); var all := PackedVector3Array(); var side: float = Garden.LAYERS[3][0]
+	for i in range(-14, 15):
+		for j in range(-14, 15):
+			var L: Array = w.garden.nat.field(3, i, j, side, 1.0, null)
+			for k in range(0, L.size(), 2):
+				if Garden.KIND[L[k]] == "lily": var v: PackedFloat32Array = L[k + 1]; for q in range(0, v.size(), 12): all.append(Vector3(v[q + 3] + (i + 0.5) * side, v[q + 7], v[q + 11] + (j + 0.5) * side))
+	var best := Vector3.ZERO; var most := -1
+	for q in all:
+		var n := 0; for o in all: if q.distance_squared_to(o) < 16.0: n += 1
+		if n > most: most = n; best = q
+	print("LILIES %d round %s" % [most, best]); w.hud.visible = false; p.puppet = false; p.camera_owned = true; p.control = true; p.first_person = true; p._in = 1.0; p.pos = w.terrain.at(Vector2(best.x, best.z + 1.3)); await wait.call(30)
+	for i in 12: var d := best + Vector3.UP * 0.62 - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length()); await get_tree().process_frame
+	w.hud.visible = true; f.command("dye"); await wait.call(14); await snap.call("lily_held"); print("DYE ", f.colour.to_html(false)); f.released("dye"); w.hud.visible = false; var l := World.mine(); l[Look.CLOAK] = 0; l[Look.ROBE] = 3; w.wear(l)
+	p.yaw = PI; p.body_yaw = PI; p.control = false; p.camera_owned = false; p.puppet = true; p.first_person = false; p._in = 0.0; p.pitch = 0.0; p.pos = w.terrain.at(Vector2(best.x, best.z)); p.cam.fov = 45.0
+	for q in [["lilies", 4.5], ["lilies_far", 16.0]]: var e := w.terrain.at(Vector2(best.x + q[1] * 0.3, best.z + q[1])); e.y = maxf(e.y, p.pos.y) + 1.6; p.cam.look_at_from_position(e, p.pos + Vector3.UP * 0.9); await wait.call(24); await snap.call(q[0])
 ## `--shot people`: eight at a time, each at something else, one picture every tenth of a second. Model, action, tool, speed, seconds between the starts, how long it lasts.
 const PEOPLE := [[0, 0, 0, 4.0, 9.0, 9.0], [1, 0, 1, 6.5, 9.0, 9.0], [0, 8, 2, 0.0, 9.0, 9.0], [0, 5, 1, 0.0, 1.2, 0.62], [1, 4, 1, 0.0, 0.8, 0.27], [0, 13, 0, 5.0, 1.2, 0.72], [1, 11, 1, 0.0, 9.0, 9.0], [2, 6, 1, 0.0, 9.0, 9.0]]
 func _people() -> void:

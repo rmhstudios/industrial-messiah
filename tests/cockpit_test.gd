@@ -219,7 +219,15 @@ func test_dye() -> void:
 	ok(told.size() == 1 and World.mine() == Look.dyed(plain, Color.from_hsv(11 / 12.0, 0.3, 0.9)), "you wear the last, one was told"); w._tell_look(); ok(told.size() == 1, "not before half a second"); w._told -= 500; w._tell_look(); w._told -= 500; w._tell_look(); ok(told.size() == 2 and told[1] == World.mine(), "then the last, once")
 	# the same colour on whatever is the robe, the cloak and the wrap, and on nothing else
 	var figs := Figures.new(); figs._paint = Image.create_empty(16, 4, false, Image.FORMAT_RGBAH); var d := Color("8fc48a"); var near := func(i: int, x: Color) -> bool: var y := figs._paint.get_pixel(i, 1); x = x.srgb_to_linear(); return absf(y.r - x.r) + absf(y.g - x.g) + absf(y.b - x.b) < 0.003
-	for r in Look.ROBES.size(): var l := Look.saint(5); l[Look.ROBE] = r; figs._row(1, l); var bare := range(12).map(func(i): return figs._paint.get_pixel(i, 1)); figs._row(1, Look.dyed(l, d)); var mine := [5 if r == 1 else 6, 8, 9]; ok(mine.all(func(i): return near.call(i, d)) and range(12).all(func(i): return i in mine or figs._paint.get_pixel(i, 1) == bare[i]), "%s, cloak and wrap" % Look.ROBES[r][1])
+	for r in Look.ROBES.size(): var l := Look.saint(5); l[Look.ROBE] = r; figs._row(1, l); var bare := range(12).map(func(i): return figs._paint.get_pixel(i, 1)); figs._row(1, Look.dyed(l, d)); var mine := [5 if r == 1 else 6, 8, 9]; ok(mine.all(func(i): return near.call(i, d)) and range(12).all(func(i): return i in mine or i == 5 or figs._paint.get_pixel(i, 1) == bare[i]), "%s, cloak and wrap" % Look.ROBES[r][1]); ok(near.call(5, Look.linen_of(Look.dyed(l, d))) and figs._paint.get_pixel(5, 1) != bare[5], "%s, its linen" % Look.ROBES[r][1])
+	# sleeves and body are one linen: what you see of yourself is what the others see
+	for r in Look.ROBES:
+		var arm := false; var trunk := false
+		for part in Mats.model("wear/" + r[0], true, 6):
+			for i in part.mesh.get_surface_count():
+				var m: ShaderMaterial = part.mesh.surface_get_material(i); if m.get_shader_parameter("dye") != 5: continue
+				for v: Vector3 in part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]: arm = arm or absf(v.x) > 0.22 and v.y > 0.95; trunk = trunk or absf(v.x) < 0.10 and v.y > 0.95
+		ok(arm and trunk, "%s: sleeves and body of one linen" % r[1])
 	figs.free()
 	# the page: a colour for the robe, a ready-made pilgrim and any other end it
 	var g := Likeness.new(); add_child(g); var frame := Control.new(); var body := VBoxContainer.new(); g.add_child(frame); frame.add_child(body); var dyed := Look.dyed(Look.saint(1), d); g.look = dyed.duplicate(); g.fill(body, frame, func(): pass); g.go(4)

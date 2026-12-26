@@ -41,7 +41,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **Choose your likeness** in the title or the menu: hair, beard, face, raiment, crown and light, in any colour. Your crew sees it at once.
 
-**Dye your robe** in the garden itself. Hold U over a flower, a wall, the evening sky or a friend, and a drop shows what your robe will be. Let go and it is. Cloak and wrap go with it. Aimed at a friend it is exactly the colour of their robe. Choosing a colour for the robe under *Your likeness* takes the dye out.
+**Dye your robe** in the garden itself. Hold U over a flower, a wall, the evening sky or a friend, and a drop shows what your robe will be. Let go and it is. Cloak and wrap go with it, and the linen takes a pale wash of it. Aimed at a friend it is exactly the colour of their robe. Choosing a colour for the robe under *Your likeness* takes the dye out.
 
 **You start with nothing but a cottage in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and granaries for stores, a mast to trade, a bed to wake in. Rubble can be mended for half the price.
 

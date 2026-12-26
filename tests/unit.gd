@@ -495,6 +495,13 @@ func test_dye() -> void:
 	for c in [Color.WHITE, Color.BLACK, Color("ff0000")]: var r := Look.robe_of(Look.dyed(b, c)); ok(r != c and r.s < 0.6 and r.v > 0.35, "%s becomes %s" % [c.to_html(false), r.to_html(false)])
 	for n in range(1, d.size() + 1): var c := Look.clean(d.slice(0, n)); ok(c.size() == Look.SIZE and range(1, Look.SIZE).all(func(i): return c[i] < Look.span(i)) and (c[Look.DYE] == 1) == (n == Look.SIZE) and Look.clean(c) == c, "cut off after %d" % n)
 	var old := Look.any(4).slice(0, Look.DYE); ok(Look.clean(old).slice(0, Look.DYE) == old and Look.clean(old)[Look.DYE] == 0 and Look.clean(old) == Look.any(4), "a look from before is undyed and as it was")
+	# the linen takes a pale wash: between what it was and the dye, whatever it was. Robe and linen stay two tones, and none of it is white
+	var dye := Color("8fc48a"); var gap := func(x: Color, y: Color) -> float: return absf(x.r - y.r) + absf(x.g - y.g) + absf(x.b - y.b)
+	for q in [["white", 0], ["dark", 15], ["coloured", 2]]:
+		var l := Look.saint(5); l[Look.ROBE] = 0; l[Look.LINEN] = q[1]; var was := Color(Look.CLOTHS[q[1]]); ok(Look.linen_of(l) == was, "undyed %s linen is itself" % q[0]); l = Look.dyed(l, dye); var now := Look.linen_of(l)
+		ok(range(3).all(func(k): return now[k] >= minf(was[k], dye[k]) - 0.001 and now[k] <= maxf(was[k], dye[k]) + 0.001) and gap.call(now, was) > 0.15 and gap.call(now, dye) > 0.15, "%s linen: %s" % [q[0], now.to_html(false)])
+		if q[1] == 0: ok(absf(angle_difference(Look.lch(now).z, Look.lch(dye).z)) < 0.35 and Look.lch(now).y > 0.03, "white linen reads as that colour")
+		l[Look.ROBE] = 1; ok(Look.linen_of(l) == dye, "without wool the %s linen takes all of it" % q[0])
 	var odd := d.duplicate(); odd[Look.DYE] = 7; ok(Look.clean(odd) == d, "dyed is dyed"); odd[Look.DYE] = 0; ok(Look.clean(odd) == Look.saint(5), "undyed leaves nothing behind"); odd = d.duplicate(); for i in 3: odd[Look.DYE + 1 + i] = 0
 	ok(Look.clean(odd) == Look.dyed(d, Color.BLACK), "black from the wire is no black robe"); ok(range(30).all(func(i): return Look.any(i)[Look.DYE] == 0), "strangers are undyed")
 ## What a pilgrim looks like survives the settings file and the wire, and nonsense becomes somebody.

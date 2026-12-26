@@ -47,7 +47,7 @@ func _lay() -> void:
 	for i in _rows.size():
 		var r: Dictionary = _rows[i]; r.box.visible = i < options.size() and (whole or i == picked); if not r.box.visible: continue
 		var can := open_ and may; r.l.text = options[i]; r.l.add_theme_color_override("font_color", UI.AMBER if over and i == _won else UI.BONE); r.k.visible = can and picked < 0 and not Pad.on; r.h.offset_left = 6.0 if r.k.visible else (0.0 if not can else 16.0)
-		UI.faces(r.b, i == picked and not over); if not can: r.b.add_theme_stylebox_override("normal", UI.clear_box())
+		r.b.custom_minimum_size.y = 26.0 if over else 32.0; UI.faces(r.b, i == picked and not over); if not can: r.b.add_theme_stylebox_override("normal", UI.clear_box())
 		r.b.mouse_filter = Control.MOUSE_FILTER_STOP if can else Control.MOUSE_FILTER_IGNORE; r.n.text = ", ".join(_told[i]) if over else ""; r.names.visible = r.n.text != ""
 	_line.visible = not over; _pad.visible = open_ and may and Pad.on and not _back[1]; if not panel.visible: w.hud.crowded = false
 	panel.reset_size.call_deferred()
@@ -60,13 +60,14 @@ func step(dt: float) -> void:
 	_place()
 func _look() -> void:
 	var c := get_viewport().gui_get_hovered_control(); var now := [w.hud.win != null and c != null and (c == panel or panel.is_ancestor_of(c)), w.hud.aside == panel]; if now != _back: _back = now; _lay()
-## At half height, but neither over the goal nor over the news below. On a small picture both make way for a long list.
+## At half height, but neither over the goal nor over the news below. On a small picture the goal makes way for a long list.
 func _place() -> void:
 	var hud = w.hud; var room: float = hud.root.size.y; var top := 16.0; var low := room - 16.0
 	if hud.win == null: for c: Control in [hud.obj_card, hud.pin_card]: if c.visible: top = maxf(top, c.position.y + c.size.y + 10.0)
 	if hud.toasts.get_child_count(): low = hud.toasts.position.y + hud.toasts.get_child(0).position.y - 10.0
-	var tight := top + panel.size.y > room - 16.0; hud.crowded = tight and hud.win == null; if tight: top = maxf(16.0, (room - panel.size.y) * 0.5)
-	panel.position.y = maxf(top, minf((room - panel.size.y) * 0.5, low - panel.size.y))
+	var tight := top + panel.size.y > room - 16.0; hud.crowded = tight and hud.win == null; var k := 1.0
+	if tight: top = hud.obj_card.position.y if hud.win == null else 16.0; k = clampf((room - 16.0 - top) / panel.size.y, 0.7, 1.0)   # where the goal hangs, clear of the lintel
+	panel.scale = Vector2.ONE * k; panel.position.y = maxf(top, minf((room - panel.size.y * k) * 0.5, low - panel.size.y * k))
 ## Nine rows with every letter, for a moment behind the cover.
 func warm(_stand: Node3D) -> void:
 	var all := ""; for i in range(32, 127): all += char(i)

@@ -1126,7 +1126,7 @@ func test_tablets() -> void:
 	var q := crew_(["A", "B"]); var s: Sim = q[0]; var said: Array = q[1]; var t = s.parts.tablets; eden(s, Vector2i(10, 10)); var heard := Probe_.new(); s.add_part("probe", heard)
 	s.request(1, "carve", ["Mill", Rect2i(10, 18, 10, 2)]); ok(t.list.size() == 1 and t.list[0].n == 9 and t.list[0].name == "Mill" and t.list[0].by == "A", "carved: %s" % [t.heads()]); ok(told_(said, "tablets")[-1] == ["tablets", [[1, "Mill", "A", 10, 2, 9, true, 0]], 0] and s.welcome(2).parts.tablets == {heads = t.heads()}, "and all know"); said.clear()
 	s.request(1, "tablet_lay", [1, Vector2i(-30, 10), 1]); run(s, 0.2); var chest: Factory.B = s.fac.at(Vector2i(-30, 18)); ok(chest and chest.type == "crate", "laid on its side"); ok(s.fac.at(Vector2i(-29, 10)).filter == "ore_fe" and s.fac.at(Vector2i(-29, 10)).recipe == "0" and s.fac.at(Vector2i(-30, 14)).recipe == "plate", "with what was set")
-	ok(told_(said, "tablet_laid") == [["tablet_laid", [9, 0, 20.0], 1]], "told to who asked: %s" % [told_(said, "tablet_laid")]); ok(heard.told.filter(func(h): return h[0] == "built") == [["built", "A", ["crate"]]], "one happening, by the dearest piece"); run(s, 40); ok(chest.inv.get("plate", 0) > 5, "the turned line smelts: %s" % chest.inv)
+	ok(told_(said, "tablet_laid") == [["tablet_laid", [9, 0, 20.0, 1, [Vector2i(-30, 10), 1]], 1]], "told to who asked: %s" % [told_(said, "tablet_laid")]); ok(heard.told.filter(func(h): return h[0] == "built") == [["built", "A", ["crate"]]], "one happening, by the dearest piece"); run(s, 40); ok(chest.inv.get("plate", 0) > 5, "the turned line smelts: %s" % chest.inv)
 	var msg: Array = told_(said, "blay"); ok(msg.size() == 1 and msg[0][2] == 0, "one message"); var rows: Array = bytes_to_var(msg[0][1][0].decompress(msg[0][1][1], FileAccess.COMPRESSION_DEFLATE)); ok(rows.size() == 9 and rows.all(func(r): var b: Factory.B = s.fac.all[r[0]]; return r == [b.id, b.type, b.pos, b.rot, b.recipe, b.filter]), "with every piece")
 	s.request(2, "tablet_read", [1]); var got: Array = told_(said, "tablet")[-1]; ok(got[2] == 2 and Pattern.unpack(got[1][1].decompress(got[1][2], FileAccess.COMPRESSION_DEFLATE))[0].rows.size() == 9, "the body for who asks")
 	# the price, what is in the way and what they cannot build
@@ -1134,7 +1134,7 @@ func test_tablets() -> void:
 	ok(s.fac.all.size() == n0 * 2 - 1 and spent_(had, s) == price_(s.fac.all.values().slice(n0)), "paid to the plate: %s" % spent_(had, s)); ok(not s.beds.has("A"), "it is nobody's bed"); ok(s._cap == s.hub_cap() and s.fac.count.rack == 2, "the shelves count")
 	had = s.storage.duplicate(); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(13, 10), 0]); run(s, 1.0); var new := s.fac.all.values().slice(n0); ok(new.size() > 5 and new.size() < 35 and spent_(had, s) == price_(new), "over itself, three on: %d of 38, paid for as many" % new.size())
 	had = s.storage.duplicate(); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); s.request(1, "tablet_lay", [1, Vector2i(200, 10), 0]); s.request(1, "tablet_lay", [1, Vector2i(-40, 40), 4]); s.request(1, "tablet_lay", [2, Vector2i(-40, 40), 0]); s.request(1, "tablet_lay", []); s.request(1, "tablet_lay", ["1", 0, 0]); run(s, 1.0); ok(s.fac.all.size() == n0 and s.storage == had, "nothing to lay, too far, no such turn, no such tablet, nonsense")
-	q = crew_(["A"]); s = q[0]; said = q[1]; eden(s, Vector2i(10, 10)); s.request(1, "carve", ["All", Rect2i(10, 10, 20, 14)]); s.techs.erase("sorting"); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(-40, 10), 0]); run(s, 1.0); ok(s.fac.count.sorter == 1 and s.fac.count.tunnel == 2 and s.fac.all.size() == 2 * n0 - 1 - 3 and s.fac.indoors(Vector2i(-39, 11)), "what nobody learned is missing, the rest stands"); ok(told_(said, "tablet_laid")[0][1] == [n0 - 4, 3, 20.0], "and is counted: %s" % [told_(said, "tablet_laid")])
+	q = crew_(["A"]); s = q[0]; said = q[1]; eden(s, Vector2i(10, 10)); s.request(1, "carve", ["All", Rect2i(10, 10, 20, 14)]); s.techs.erase("sorting"); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(-40, 10), 0]); run(s, 1.0); ok(s.fac.count.sorter == 1 and s.fac.count.tunnel == 2 and s.fac.all.size() == 2 * n0 - 1 - 3 and s.fac.indoors(Vector2i(-39, 11)), "what nobody learned is missing, the rest stands"); ok(told_(said, "tablet_laid")[0][1].slice(0, 3) == [n0 - 4, 3, 20.0], "and is counted: %s" % [told_(said, "tablet_laid")])
 	s.storage.wire = 0; s.storage.gear = 1; had = s.storage.duplicate(); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(-40, 40), 0]); run(s, 0.1); ok(told_(said, "tablet_short") == [["tablet_short", [1, {wire = 8, gear = 1}, [Vector2i(-40, 40), 0]], 1]], "what is missing: %s" % [told_(said, "tablet_short")]); ok(s.fac.all.size() == n0 and s.storage.wire == 0 and s.storage.gear == 1 and s.storage.plate >= had.plate, "nothing paid, nothing built")
 	# whoever is refused hears of it, whatever the reason, or their light would hang on
 	s.storage.wire = 9000; s.storage.gear = 9000; said.clear(); var why := {far = [1, Vector2i(400, 10), 0], full = [1, Vector2i(10, 10), 0], turn = [1, Vector2i(-40, 40), 4], gone = [9, Vector2i(-40, 40), 1]}
@@ -1144,9 +1144,9 @@ func test_tablets() -> void:
 	q = crew_(["A"]); s = q[0]; said = q[1]; t = s.parts.tablets; for i in 1024: s.fac.add("belt1", Vector2i(10 + i % 32, 10 + i / 32), 0)
 	s.request(1, "carve", ["Empty", Rect2i(-20, 10, 4, 4)]); s.request(1, "carve", ["Wide", Rect2i(10, 10, 33, 3)]); s.request(1, "carve", ["Far", Rect2i(200, 10, 3, 3)]); ok(t.list.is_empty() and told_(said, "toast")[-1][1][0] == "Nothing is wholly inside", "not nothing, not too wide, not too far")
 	s.request(1, "carve", ["Sea", Rect2i(10, 10, 32, 32)]); ok(t.list.size() == 1 and t.list[0].n == 1024, "1024 go in"); for b in s.fac.all.values(): s.fac.remove(b)
-	s.old_hub(); s.storage.plate = 1024; var t0 := Time.get_ticks_usec(); s.request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); note_("1024 ordered in %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0)); ok(s.storage.plate == 1024, "a large one is not paid before all of it is asked"); for i in 4: s.tick()
+	s.old_hub(); s.storage.plate = 1024; t.patience = 0; var t0 := Time.get_ticks_usec(); s.request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); note_("1024 ordered in %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0)); ok(s.storage.plate == 1024, "a large one is not paid before all of it is asked"); for i in 4: s.tick()
 	ok(s.fac.belts == 0 and s.storage.plate == 0, "asked in 4 ticks, then paid: %d" % s.storage.plate); s.tick(); ok(s.fac.belts == 64, "64 after one more, %d" % s.fac.belts); for i in 14: s.tick()
-	ok(s.fac.belts == 960 and told_(said, "tablet_laid").is_empty(), "960 after 15"); s.tick(); ok(s.fac.belts == 1024 and told_(said, "tablet_laid")[0][1] == [1024, 0, 20.0], "all after 16"); ok(told_(said, "ach").size() < 60, "without telling of every stream")
+	ok(s.fac.belts == 960 and told_(said, "tablet_laid").is_empty(), "960 after 15"); s.tick(); ok(s.fac.belts == 1024 and told_(said, "tablet_laid")[0][1].slice(0, 3) == [1024, 0, 20.0], "all after 16"); ok(told_(said, "ach").size() < 60, "without telling of every stream")
 	s.request(1, "carve", ["Sea", Rect2i(10, 10, 32, 32)]); for i in 5: s.fac.add("floor", Vector2i(-20 + i, 10), 0); s.fac.add("roof", Vector2i(-20 + i, 10), 0)
 	for i in 1100: s.fac.add("floor" if i % 2 else "roof", Vector2i(-60 + i / 2 % 32, 10 + i / 64), 0)
 	said.clear(); s.request(1, "carve", ["Too much", Rect2i(-60, 10, 32, 32)]); ok(t.list.size() == 2 and told_(said, "toast")[0][1][0].begins_with("Too much for one tablet: 1100 of 1024"), "1100 do not: %s" % [told_(said, "toast")])
@@ -1160,12 +1160,45 @@ func test_tablet_large() -> void:
 	var q := crew_(["A", "B"]); var s: Sim = q[0]; var said: Array = q[1]; var t = s.parts.tablets; var rows: Array = load("res://scripts/client/stage.gd").hall(16)
 	t._add(Pattern.sound({name = "Hall", size = Vector2i(16, 16), rows = rows})[0], "A"); var n: int = rows.size(); for k in Data.ITEMS: s.storage[k] = 90000
 	var at := Vector2i(10, 10); var had := s.storage.duplicate(); var n0 := s.fac.all.size(); var full := Pattern.cost(rows, PackedByteArray(range(n).map(func(_i): return Pattern.FREE)))
-	s.request(1, "tablet_lay", [1, at, 0]); s.tick(); ok(s.fac.shell.is_empty() and s.storage == had, "asked in part, nothing dreamt is left"); s.request(1, "tablet_back", []); run(s, 1.0); ok(s.fac.all.size() == n0 and s.storage == had and t.jobs.is_empty() and told_(said, "tablet_laid") == [["tablet_laid", [0, 0, 0.0], 1]], "taken back before it was paid: %s" % [told_(said, "tablet_laid")]); said.clear()
+	s.request(1, "tablet_lay", [1, at, 0]); s.tick(); ok(s.fac.shell.is_empty() and s.storage == had, "asked in part, nothing dreamt is left"); s.request(1, "tablet_back", []); run(s, 1.0); ok(s.fac.all.size() == n0 and s.storage == had and t.jobs.is_empty() and told_(said, "tablet_laid") == [["tablet_laid", [0, 0, 0.0, 1, [at, 0]], 1]], "taken back before it was paid: %s" % [told_(said, "tablet_laid")]); said.clear()
 	s.request(1, "tablet_lay", [1, at, 0]); s.tick(); s.request(2, "build", ["belt1", at + Vector2i(9, 9), 0]); run(s, 4.0); var stands: int = s.fac.all.size() - n0 - 1; var gone: Array = told_(said, "tablet_laid")[-1][1];
 	ok(stands == gone[0] and stands + gone[1] == n and gone[1] == 258, "without the floor under the stream no finished room, so no shelves: %s" % [gone]); var spent := spent_(had, s); ok(spent == price_(s.fac.all.values().slice(n0)), "and paid to the plate: %s" % spent)
 	said.clear(); var at2 := Vector2i(10, 30); s.request(1, "tablet_lay", [1, at2, 1]); s.tick(); s.storage.plate = 5; had = s.storage.duplicate(); n0 = s.fac.all.size(); run(s, 1.0); ok(told_(said, "tablet_short") == [["tablet_short", [1, {plate = full.plate - 5}, [at2, 1]], 1]] and s.fac.all.size() == n0 and s.storage == had, "the stores ran dry while it was asked: %s" % [told_(said, "tablet_short")])
 	s.storage.plate = 90000; said.clear(); s.request(1, "tablet_lay", [1, at2, 0]); s.request(2, "tablet_lay", [1, at2, 0]); had = s.storage.duplicate(); run(s, 6.0); ok(s.fac.all.size() == n0 + n and told_(said, "tablet_short") == [["tablet_short", [1, {}, [at2, 0]], 2]] and spent_(had, s) == full, "two in one place: the first lays, the second hears no and pays nothing: %s" % [told_(said, "tablet_short")])
 	said.clear(); s.request(2, "tablet_lay", [1, Vector2i(-40, 30), 0]); s.leave(2); run(s, 4.0); ok(t.jobs.is_empty(), "who leaves blocks nobody")
+## A hall that one stream keeps open, the worst there is to ask about: every shelf wants to know whether its room is closed.
+func test_tablet_open_hall() -> void:
+	var S: GDScript = load("res://scripts/client/stage.gd"); var rows: Array = S.hall(17); var worst := {}; var laid := {}
+	for hole in [false, true]:
+		worst[hole] = 1e9
+		for turn in 3:   # the best of three, others run beside this
+			var q := crew_(["A"]); var s: Sim = q[0]; for k in Data.ITEMS: s.storage[k] = 90000
+			s.parts.tablets._add({name = "Hall", size = Vector2i(18, 18), rows = rows}, "A"); if hole: s.fac.add("belt1", Vector2i(18, 18), 0)
+			var most := 0; s.parts.tablets.patience = 0; s.request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); while s.parts.tablets.jobs: var u := Time.get_ticks_usec(); s.parts.tablets.tick(0.1); most = maxi(most, Time.get_ticks_usec() - u)
+			worst[hole] = minf(worst[hole], most / 1000.0); laid[hole] = told_(q[1], "tablet_laid")[-1][1][0]
+	note_("the longest tick of a closed hall %.1f ms, of an open one %.1f ms" % [worst[false], worst[true]]); ok(laid[false] == rows.size() and laid[true] == rows.size() - 291, "laid %s of %d" % [laid, rows.size()]); ok(worst[true] < 40.0, "an open hall costs no more, it was 114: %s" % worst)
+	# the limit of time: with next to none the host still comes to the end, only later
+	var z := crew_(["A"]); for k in Data.ITEMS: z[0].storage[k] = 90000
+	z[0].parts.tablets._add({name = "Hall", size = Vector2i(18, 18), rows = rows}, "A"); z[0].parts.tablets.patience = 1; z[0].request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); var ticks := 0; while z[0].parts.tablets.jobs and ticks < 3000: ticks += 1; z[0].parts.tablets.tick(0.1)
+	ok(ticks > 20 and told_(z[1], "tablet_laid")[-1][1][0] == rows.size(), "all laid, after %d ticks" % ticks)
+	# what is remembered of rooms is what one would find by looking anew
+	var s := sim(); var r := RandomNumberGenerator.new(); r.seed = 4; var no := 0
+	for round_ in 6:
+		var f := s.fac; for b in f.all.values(): f.remove(b)
+		for y in 14: for x in 14: for type in ["floor", "roof"]: if r.randf() < 0.93: f.add(type, Vector2i(x, y), 0)
+		for i in 160: f.add(["panel", "panel", "panel", "door"][r.randi() % 4], Vector2i(r.randi() % 14, r.randi() % 14), r.randi() % 2)
+		var seen := {}; for y in range(-1, 15): for x in range(-1, 15): seen[Vector2i(x, y)] = f.indoors(Vector2i(x, y))
+		for t in seen: f._rooms.clear(); if f.indoors(t) != seen[t]: no += 1
+	ok(no == 0, "%d tiles remembered wrongly" % no)
+## Somebody asks without end. Four of theirs wait at most, so nobody else has to.
+func test_tablet_many() -> void:
+	var q := crew_(["A", "B"]); var s: Sim = q[0]; var said: Array = q[1]; var t = s.parts.tablets; for k in Data.ITEMS: s.storage[k] = 9000000
+	t._add({name = "Hall", size = Vector2i(18, 18), rows = load("res://scripts/client/stage.gd").hall(17)}, "A"); t._add({name = "One", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}, "A")
+	for i in 200: s.request(2, "tablet_lay", [1, Vector2i(-10 + i % 7, -40), i % 4])
+	ok(t.jobs.size() == 4 and told_(said, "tablet_short").size() == 196, "four wait: %d" % t.jobs.size()); ok(told_(said, "toast").filter(func(m): return m[2] == 2).size() <= 1, "and they are told once"); s.request(1, "tablet_lay", [2, Vector2i(10, 10), 0]); ok(t.jobs.size() == 5, "others are not kept from it"); for i in 4: s.request(2, "tablet_back", [])
+	s.request(2, "tablet_lay", [2, Vector2i(12, 10), 0]); ok(t.jobs.filter(func(j): return not j.has("back")).size() == 2, "taken back, there is room again")
+	run(s, 3.0); said.clear(); s.storage.plate = 0; var u: int = t._eager.size(); for i in 50: s.request(2, "tablet_lay", [2, Vector2i(20 + i, 10), 0])
+	ok(u == 0 and told_(said, "tablet_short").size() == 46 and t.jobs.size() == 4, "what is refused at once is asked at once only once a tick: %d, %d wait" % [told_(said, "tablet_short").size(), t.jobs.size()])
 ## Words that are nearly numbers, names that are hardly writing, bodies with any byte changed: not one line in the log.
 func test_tablet_quiet() -> void:
 	var e := Ear_.new(); OS.add_logger(e); push_warning("this line belongs to the test"); OS.remove_logger(e); ok(e.heard.size() == 1, "the ear hears")
@@ -1206,7 +1239,7 @@ func test_tablets_twice() -> void:
 func test_tablets_between() -> void:
 	var q := crew_(["A", "B"]); var s: Sim = q[0]; var many := []; for i in 200: many.append(["belt1", i % 20, i / 20, 0, "", ""])
 	s.request(1, "tablet_paste", [Pattern.to_text({name = "x", size = Vector2i(20, 20), rows = many})]); var had := s.storage.duplicate(); s.request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); s.tick(); ok(s.fac.belts == 64 and spent_(had, s) == {plate = 200}, "all of it is paid at once")
-	s.players[2].pos = s.terrain.at(Vector2(30, 30)); s.request(2, "build", ["belt2", Vector2i(12, 18), 1]); s.request(2, "build", ["wall", Vector2i(13, 18), 0]); var by: Factory.B = s.fac.at(Vector2i(12, 18)); run(s, 1.0); ok(s.fac.at(Vector2i(12, 18)) == by and s.fac.belts == 199, "B's stream stays"); ok(told_(q[1], "tablet_laid")[0][1] == [198, 2, 20.0], "two left out: %s" % [told_(q[1], "tablet_laid")])
+	s.players[2].pos = s.terrain.at(Vector2(30, 30)); s.request(2, "build", ["belt2", Vector2i(12, 18), 1]); s.request(2, "build", ["wall", Vector2i(13, 18), 0]); var by: Factory.B = s.fac.at(Vector2i(12, 18)); run(s, 1.0); ok(s.fac.at(Vector2i(12, 18)) == by and s.fac.belts == 199, "B's stream stays"); ok(told_(q[1], "tablet_laid")[0][1].slice(0, 3) == [198, 2, 20.0], "two left out: %s" % [told_(q[1], "tablet_laid")])
 	ok(spent_(had, s) == {plate = 198 + 1 + 8, gear = 1}, "and given back: %s" % spent_(had, s)); s.request(1, "tablet_back", []); run(s, 1.0); ok(s.fac.belts == 1 and spent_(had, s) == {plate = 9, gear = 1}, "only what was laid is taken back")
 	s.request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); run(s, 0.2); ok(s.fac.belts == 129, "half way: %d" % s.fac.belts); s.request(1, "tablet_back", []); ok(spent_(had, s) == {plate = 9 + 128, gear = 1}, "what is not laid yet comes back at once"); run(s, 1.0); ok(s.fac.belts == 1 and spent_(had, s) == {plate = 9, gear = 1} and s.parts.tablets.jobs.is_empty(), "the rest as it is taken up"); s.request(1, "tablet_back", []); run(s, 1.0); ok(s.fac.belts == 1, "once")
 	s.request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); s.request(1, "tablet_lay", [1, Vector2i(-40, 10), 0]); s.leave(1); run(s, 1.0); ok(s.fac.belts == 1 + 198 + 200, "who leaves has paid"); s.join(4, "A"); s.request(4, "tablet_back", []); run(s, 1.0); ok(s.fac.belts == 1 + 198, "and may still take the last back")
@@ -1243,6 +1276,8 @@ func test_tablet_save() -> void:
 	var o := Sim.new(5); var good: Dictionary = s.parts.tablets.list[0]; var all := []; for i in 50: all.append({body = good.body, id = 3, by = 7})
 	o.parts.tablets.take({list = all, next = -4}); var ids := {}; for x in o.parts.tablets.list: ids[x.id] = true
 	ok(o.parts.tablets.list.size() == 40 and ids.size() == 40 and o.parts.tablets.next > ids.keys().max() and o.parts.tablets.list[0].whole, "forty at most, each its own number")
+	o = Sim.new(5); o.parts.tablets.take({list = [{body = good.body, id = 1 << 62, by = "[b]x\n".repeat(9000)}, {body = good.body, id = 0x7FFFFFFFFFFFFFFF, by = "A"}, {body = good.body, id = 7, by = ""}], next = 0x7FFFFFFFFFFFFFFF}); var got: Array = o.parts.tablets.heads()
+	ok(got.size() == 3 and got.all(func(h): return h[0] > 0 and h[0] < 100) and o.parts.tablets.next < 100, "numbers near the end of all numbers begin anew: %s, %d" % [got.map(func(h): return h[0]), o.parts.tablets.next]); ok(got[0][2].length() <= 32 and not got[0][2].contains("[") and got[1][2] == "A" and got[2][2] == "", "a name is a name: \"%s\"" % got[0][2])
 ## The host's gate for voices: a voice passes, a flood does not, and only so many speak at once.
 func test_voice_gate() -> void:
 	var f := {}; var n := 0

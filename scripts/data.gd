@@ -297,7 +297,7 @@ const MEND_REACH := 14.0
 ## Tablets, see Pattern. Side: tiles. Back: seconds in which a lay can be taken back. Tick: pieces laid at a time. Text and raw: the most a shared text
 ## may have, packed and unpacked. Reach: metres. Hard: a landing faster than this breaks the stone in your hands, m/s. Paste: seconds
 ## before the same person may paste another
-const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
+const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
 const TABLET_NOT := ["hub", "shack", "statue", "room"]
 const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by ~63 %
 

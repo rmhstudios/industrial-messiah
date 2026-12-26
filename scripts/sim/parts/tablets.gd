@@ -8,6 +8,8 @@ var jobs: Array = []       ## what is being laid, or taken back (`back`), first 
 var last := {}             ## name -> {ids, until, price}: what their last laying built, and how long they may take it back
 var next := 1
 var _pasted := {}          ## peer -> when. Reading a text is work, and a torn one makes the engine write into the host's log
+var _eager := {}           ## peers whose small tablet was asked at once in this tick already. Whoever asks for more waits for the next ones
+var patience := 4000       ## microseconds a tick may ask about a large tablet, 0 for as long as it takes
 var _knelt := {}           ## peer -> [id, since when]: who carves a broken stone again
 
 ## What one piece costs these people. The only line to change when prices do, everything else goes by what was paid.
@@ -76,14 +78,14 @@ func _add(t: Dictionary, by: String) -> void:
 func _refuse(p: Sim.P, a: Array, short := {}) -> void:
 	if p and _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]): s.emit.call("tablet_short", [a[0], short, [a[1], a[2]]], p.peer)
 func _order(p: Sim.P, head: Dictionary, corner: Vector2i, turns: int) -> void:
-	if (Vector2(corner) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach: _refuse(p, [head.id, corner, turns]); return
+	if (Vector2(corner) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach or jobs.reduce(func(n, j): return n + int(j.peer == p.peer and not j.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, turns]); return
 	var t: Dictionary = Pattern.unpack(_raw(head), true)[0]; for i in turns: t = Pattern.turn(t)
 	var j := {peer = p.peer, name = p.name, what = [head.id, corner, turns], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}}; jobs.append(j)
-	if j.plan.size() <= Data.TABLET.ask: _ask(j)
+	if j.plan.size() <= Data.TABLET.ask and not _eager.has(p.peer): _eager[p.peer] = true; _ask(j, 0)
 ## Whether its pieces can stand, so many a tick, because all of a large one in one go would be a hitch for whoever hosts. Then it is paid as one, or refused.
-func _ask(j: Dictionary) -> void:
-	var rows: Array = j.plan; var corner: Vector2i = j.what[1]; var now := [s.fac.next_id, s.fac.all.size()]; if now != j.seen: j.seen = now; j.dream = {}   # else it would dream what stands there by now
-	j.asked = Pattern.check(s.fac, s.techs, rows, corner, j.states, j.asked, Data.TABLET.ask, j.dream); if j.asked < rows.size(): return
+func _ask(j: Dictionary, us: int) -> void:
+	var rows: Array = j.plan; var corner: Vector2i = j.what[1]; var now := [s.fac.next_id, s.fac.all.size()]; if now != j.seen: j.seen = now; s.fac.stir(j.dream)
+	j.asked = Pattern.check(s.fac, s.techs, rows, corner, j.states, j.asked, Data.TABLET.ask, j.dream, us); if j.asked < rows.size(): return
 	var states: PackedByteArray = j.states; var p: Sim.P = s.players.get(j.peer); var free := states.count(Pattern.FREE); var cost := Pattern.cost(rows, states, _price); var short := {}
 	for k in cost: if s.storage.get(k, 0) < cost[k]: short[k] = cost[k] - s.storage.get(k, 0)
 	if free == 0 or short:
@@ -96,9 +98,9 @@ func _ask(j: Dictionary) -> void:
 	for k in ["plan", "states", "dream"]: j.erase(k)
 func tick(_dt: float) -> void:
 	for peer in up.keys(): if not _afoot(s.players.get(peer)): _hand(peer, 0); _tell()
-	var n: int = Data.TABLET.tick
+	var n: int = Data.TABLET.tick; _eager.clear()
 	while n > 0 and jobs:
-		var j: Dictionary = jobs[0]; if j.has("plan"): _ask(j); return   # that is enough for one tick
+		var j: Dictionary = jobs[0]; if j.has("plan"): _ask(j, patience); return   # that is enough for one tick
 		n -= _unlay(j, n) if j.has("back") else _lay(j, n)
 ## Up to n pieces of it. Each is asked once more: since it was paid for, somebody else may have built there.
 func _lay(j: Dictionary, n: int) -> int:
@@ -120,7 +122,7 @@ func _lay(j: Dictionary, n: int) -> int:
 	_laid(j, j.ids.size(), j.left); if j.ids: s.happen("built", j.name, [_dearest(j.ids)])
 	return n
 func _laid(j: Dictionary, n: int, left: int) -> void:
-	if s.players.has(j.peer): s.emit.call("tablet_laid", [n, left, maxf(0.0, last[j.name].until - s.time) if last.has(j.name) else 0.0], j.peer)
+	if s.players.has(j.peer): s.emit.call("tablet_laid", [n, left, maxf(0.0, last[j.name].until - s.time) if last.has(j.name) else 0.0, j.what[0], j.what.slice(1)], j.peer)
 func _dearest(ids: Array) -> String:
 	var best := ""; var most := -1.0
 	for id in ids:
@@ -134,7 +136,7 @@ func _back(p: Sim.P) -> void:
 		var j: Dictionary = jobs[i]; if j.has("back") or j.name != p.name: continue
 		jobs.remove_at(i); s.refund(_owed(j)); _undo(j); _laid(j, 0, 0); return
 	var l: Dictionary = last.get(p.name, {}); if l and s.time < l.until + 1.0: last.erase(p.name); _undo(l)   # a second for the line
-func _undo(what: Dictionary) -> void: var ids: Array = what.ids.duplicate(); ids.reverse(); jobs.append({back = true, ids = ids, at = 0, price = what.price})
+func _undo(what: Dictionary) -> void: var ids: Array = what.ids.duplicate(); ids.reverse(); jobs.append({back = true, ids = ids, at = 0, price = what.price, peer = 0})
 func _unlay(j: Dictionary, n: int) -> int:
 	var gone := PackedInt32Array(); var loose := false; n = mini(n, j.ids.size() - j.at)
 	for i in n:
@@ -181,13 +183,14 @@ func brake(p: Sim.P, by: String) -> void:
 func keep() -> Dictionary:
 	var debt := {}; for j in jobs: var o := _owed(j); for k in o: debt[k] = debt.get(k, 0) + o[k]
 	return {next = next, list = list.map(func(t): return t.duplicate()), debt = debt} if list or debt else {}
+const FAR := 1 << 30   ## no crew ever carves so many. Whatever claims to be beyond it gets a number of its own
 func take(d: Dictionary) -> void:
-	list = []; next = maxi(1, d.next) if d.get("next") is int else 1; var used := {}
+	list = []; next = d.next if d.get("next") is int and d.next > 0 and d.next < FAR else 1; var used := {}
 	for q in d.list if d.get("list") is Array else []:
 		if list.size() >= Data.TABLET.list or not q is Dictionary or not q.get("body") is PackedByteArray: continue
 		var t: Dictionary = Pattern.unpack(_raw(q))[0]; if not t: continue
-		var id: int = q.id if q.get("id") is int and q.id > 0 and not used.has(q.id) else 0; used[id] = true
-		list.append({id = id, name = t.name, by = q.by if q.get("by") is String else "", size = t.size, n = t.rows.size(), body = Pattern.pack(t).compress(FileAccess.COMPRESSION_DEFLATE), whole = q.whole if q.get("whole") is bool else true})
+		var id: int = q.id if q.get("id") is int and q.id > 0 and q.id < FAR and not used.has(q.id) else 0; used[id] = true
+		list.append({id = id, name = t.name, by = Pattern.clean(q.by) if q.get("by") is String and q.by != "" else "", size = t.size, n = t.rows.size(), body = Pattern.pack(t).compress(FileAccess.COMPRESSION_DEFLATE), whole = q.whole if q.get("whole") is bool else true})
 		next = maxi(next, id + 1)
 	for t in list: if t.id == 0: t.id = next; next += 1
 	if d.get("debt") is Dictionary: for k in d.debt: if Data.ITEMS.has(k) and d.debt[k] is int: s.refund({k: d.debt[k]})

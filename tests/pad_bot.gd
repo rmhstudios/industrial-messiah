@@ -208,7 +208,7 @@ func tablets() -> void:
 	while f._asked.is_empty() and n_ < 60: p.yaw += 0.01; lay = maxf(lay, us.call(f._follow.bind(0.016))); n_ += 1; await get_tree().process_frame
 	check("laid where it hung when I pressed", f._asked.size() == 1 and f._asked[0].g.transform == f._stand(there, 0) and not f._wants)
 	note("a hall of %d hangs: %.1f ms to begin, then at most %.1f ms a frame. Laid after %d more, at most %.1f ms, %d of them free" % [hall.size(), first, most, n_, lay, f._states.count(Pattern.FREE)]); for a in f._asked.duplicate(): f._let_go(a)
-	await tablets_at_rest(); s.parts.tablets = part; await tablets_page(); await tablets_again()
+	await tablets_at_rest(); s.parts.tablets = part; await tablets_page(); await tablets_again(); await tablets_told()
 	f.unhang(); f.heads = []; f.bodies = {}; s.techs = knew; await wait(0.7)
 ## How many of the pieces with one of these answers do not show in this light.
 func dark_(f: Feature, g: Node3D, states: Array) -> int:
@@ -229,14 +229,26 @@ func tablets_at_rest() -> void:
 		f.press(); check("one light is left", f._asked.size() == 1); if f._asked: var no := dark_(f, f._asked[0].g, [Pattern.FREE]); check("and shows all of it, too: %d hidden" % no, no == 0)
 		for a in f._asked.duplicate(): f._let_go(a)
 	var knew: Dictionary = s.techs.duplicate(); s.techs.clear(); await wait(0.7); f.hang(95); await wait(0.6); check("a hundred nobody knows, all red: %d" % f._red, f._red == 100)
-	f.unhang(); s.techs.merge(knew); await wait(0.7); f.hang(96); await wait(0.3); check("six free streams, none is red: %d" % f._red, f._red == 0 and f._states.count(Pattern.FREE) == 6 and f._states.size() == 6); f.unhang()
+	f.unhang(); s.techs.merge(knew); await wait(0.7); f.hang(96); await wait(0.3); check("six free streams, none is red: %d" % f._red, f._red == 0 and f._states.count(Pattern.FREE) == 6 and f._states.size() == 6)
+	# friends build all the time: what you press on is asked to its end all the same, and what hangs keeps up
+	f.unhang(); await aim(Vector2(0, 40)); f.hang(98); await frames(2); f.press(); var i_ := 0; while f._asked.is_empty() and i_ < 120: w.builds.changes += 1; i_ += 1; await get_tree().process_frame
+	check("in a restless base it is laid after %d frames" % i_, f._asked.size() == 1 and i_ < 40); for a in f._asked.duplicate(): f._let_go(a)
+	w.builds.changes += 1; await frames(2); check("a change is noticed", f._i < f._g.rows.size() or not f._late); await wait(0.6); check("and asked about", f._i == f._g.rows.size() and not f._late); f.unhang()
+## Where a player reads of the key.
+func tablets_told() -> void:
+	var p := w.player; var hud = w.hud; var f = w.feature("tablets"); f.unhang(); p.weapon = 0; var had: Array = w.obj; var guide: bool = Settings.v.guide; Settings.v.guide = true; await press("b")
+	ev("back", true); await wait(0.4); check("with View held: %s" % hud.hint.text, hud.hint.text.contains("{tablets} tablets")); ev("back", false); await frames(3); if hud.win: await press("b")
+	key(KEY_CTRL, true); key(KEY_CTRL, false); await frames(3)
+	for q in [["belt", false], ["feed_hub", true]]: w.obj = [Data.step(q[0]), 0]; await wait(0.4); check("at %s: %s" % [q[0], hud.hint.text], hud.hint.text.contains("{tablets} tablets") == q[1])
+	w.obj = had; Settings.v.guide = guide; f._back = 5.0; f.mode = f.HANG; f._what = 0; f.bodies[0] = {name = "x"}; check("to be taken back: %s" % f.hint(), f.hint().contains("{tablets} take back")); f._back = 0.0; check("and no longer: %s" % f.hint(), not f.hint().contains("take back")); f.mode = f.NONE; f.bodies.erase(0)
 ## The page with as many tablets as there may be, each as full as it may be.
 func tablets_page() -> void:
 	var f = w.feature("tablets"); var hud = w.hud; f.unhang(); f.heads = []; f.bodies = {}; f._loose = {}; var kinds := ["belt1", "belt2", "crate", "pole", "floor", "rack", "sorter", "splitter"].filter(func(k): return Data.BUILDINGS.has(k) and Data.BUILDINGS[k].size == 1)
 	for i in 40:
 		var rows := []; for k in 1024: rows.append([kinds[(k + i) % kinds.size()], k % 32, k / 32, k % 4, "", ""])
 		f.heads.append([i + 1, "Full %d" % i, "", 32, 32, 1024, true, 0]); f._body([i + 1, Pattern.pack({name = "Full", size = Vector2i(32, 32), rows = rows}).compress(FileAccess.COMPRESSION_DEFLATE)])
-	check("forty in the list", f.bodies.size() == 40); await wait(0.5); var usual := await _slowest(30); var u := Time.get_ticks_usec(); hud.open("tablets"); var opens := (Time.get_ticks_usec() - u) / 1000.0; var opening := await _slowest(60); var win = hud.win
+	check("forty in the list", f.bodies.size() == 40); var drawn := func() -> int: return f.bodies.values().filter(func(b): return b.has("picture")).size()
+	f.step(0.0); check("unpacked and drawn in different frames", drawn.call() == 0); f.step(0.0); f.step(0.0); check("then one a frame: %d" % drawn.call(), drawn.call() == 2); await wait(1.0); check("all of them in the end", drawn.call() == 40); var usual := await _slowest(30); var u := Time.get_ticks_usec(); hud.open("tablets"); var opens := (Time.get_ticks_usec() - u) / 1000.0; var opening := await _slowest(60); var win = hud.win
 	f.on("tablets", f.heads.duplicate(true)); await frames(2); check("the same list again leaves the page as it is", hud.win == win and hud.nxt.is_empty()); var other: Array = f.heads.duplicate(true); other[3][6] = false; f.on("tablets", other); var again := await _slowest(60); check("another one does not", f.heads[3][6] == false)
 	note("40 tablets of 1024: %.1f ms to open, slowest frame then %.1f ms, after news %.1f ms, without it %.1f ms" % [opens, opening, again, usual]); hud.close(); f.heads = []; f.bodies = {}; await wait(0.3)
 func _slowest(n: int) -> float:
@@ -250,8 +262,12 @@ func tablets_again() -> void:
 	var sent: int = Net.sent; f.press(); f.press(); check("pressed twice, asked once: %d" % (Net.sent - sent), Net.sent - sent == 1); await wait(1.0)
 	var said := " / ".join(w.hud.toasts.find_children("*", "Label", true, false).map(func(l): return l.text)); check("all stand, and nobody says any were left out: %s" % said, s.fac.all.size() == n + 12 and not said.contains("left out")); f.unhang()
 	# two on their way, the host refuses the second: that one goes at once, with a shake
-	f.hang(id); await aim(Vector2(0, 44)); await wait(0.4); f.press(); var one: Array = f._asked.duplicate(); await aim(Vector2(0, 50)); await wait(0.3); if f._asked.is_empty(): one[0].g = f._g.twin(); f.add_child(one[0].g); one[0].begun = false; f._asked.append(one[0])
-	f._shake = 0.0; f.press(); check("two of them hang", f._asked.size() == 2); var last: Array = f._asked[-1].where; f.on("tablet_short", [id, {}, last]); check("refused: that one is gone, the other stays", f._asked.size() == 1 and f._asked[0].where != last and f._shake > 0.0); await wait(1.0)
+	f.hang(id); await aim(Vector2(0, 44)); await wait(0.4); s.parts.erase("tablets"); f.press(); await aim(Vector2(0, 50)); await wait(0.3)
+	f._shake = 0.0; f.press(); check("two of them hang", f._asked.size() == 2); var last: Array = f._asked[-1].where; f.on("tablet_short", [id, {}, last]); check("refused: that one is gone, the other stays", f._asked.size() == 1 and f._asked[0].where != last and f._shake > 0.0)
+	f._shake = 0.0; f.press(); check("pressed again: asked again", f._asked.size() == 2); var made := var_to_bytes([[99999, "belt1", last[0], 0, "", ""]]); f.on("blay", [made.compress(FileAccess.COMPRESSION_DEFLATE), made.size()]); f.on("tablet_short", [id, {}, last]); check("a friend built on it and it is refused: gone all the same", f._asked.size() == 1 and f._asked[0].where != last); w.gone(99999, false)
+	f.press(); f.on("tablet_laid", [12, 0, 20.0, id, last]); check("the later one is done first: that one goes, not the other", f._asked.size() == 1 and f._asked[0].where != last)
+	for i in 5: f.turns = i % 4; f.at += Vector2i(0, 3); f._asked_of = []; f._ask(); f._wants = true; f._lay()
+	check("no more than four at a time, and the first stays: %d" % f._asked.size(), f._asked.size() == 4 and f._asked[0].where != last); s.parts.tablets = part
 	for a in f._asked.duplicate(): f._let_go(a)
 	f.unhang(); f._take_up(id); await wait(0.4); var had: int = f.up; p.on = -2; f.step(0.0); check("carried by somebody you lay it down", had == id and f.up == 0 and not f._afoot()); p.on = 0; await wait(0.4); check("and have it no more: %s" % [part.up], part.up.is_empty())
 	# the host's copy comes while yours hangs

@@ -1,7 +1,8 @@
 extends CrewScene
-## The host carves a line, the guest lays it turned, takes it back, and brings the host the stone. Then the guest strikes it out of the host's hands.
+## The host carves a line, the guest lays it turned, takes it back, lays one so large that the host asks about it in slices, is refused the next, and brings the host the stone. Then the guest strikes it out of the host's hands.
 
 const LINE := Vector2i(-6, 10); const MANY := 12
+const FIELD := Vector2i(20, 15)   ## all streams, 300 of them
 const SAID := "And Guest brake them beneath the mount."
 
 ## A real click on what says so in the open window.
@@ -26,6 +27,8 @@ func host(b) -> void:
 	await b.until(func(): return range(MANY).all(func(i): return b.w.fac.at(LINE + Vector2i(i, 0)) != null), 3, "the line to stand"); await _page(b); await _click(b, "Carve new"); b.ok(b.w.player.overview, "carving from above"); await b.wait(0.8)
 	await b.look_at(b.w.terrain.at(Vector2(LINE) * 2.0 + Vector2(-1, 1))); await b.wait(0.3); b.mouse(true); await b.look_at(b.w.terrain.at(Vector2(LINE + Vector2i(MANY, 0)) * 2.0 + Vector2(1, 1))); await b.wait(0.5); b.ok(f._n == MANY, "%d pieces in the frame" % f._n); b.mouse(false)
 	await b.until(func(): return b.w.hud.win != null, 2, "to be asked for a name"); await b.wait(0.1); await _type(b, "Line"); await _click(b, "Carve"); await b.until(func(): return f.heads.size() == 1, 3, "the tablet"); b.ok(f.heads[0].slice(1, 3) == ["Line", "Host"] and f.heads[0][5] == MANY, "carved: %s" % [f.heads[0]]); await b.press(KEY_O); b.mark("carved")
+	await b.wait_mark("back"); s.parts.tablets._add({name = "Field", size = FIELD, rows = range(FIELD.x * FIELD.y).map(func(i): return ["belt1", i % FIELD.x, i / FIELD.x, 0, "", ""])}, "Host"); b.ok(FIELD.x * FIELD.y > Data.TABLET.ask, "larger than what is asked at once"); b.mark("field")
+	await b.wait_mark("wide"); b.ok(s.fac.belts == MANY - 1 + FIELD.x * FIELD.y, "all of it stands here: %d" % s.fac.belts); var had: int = s.storage.plate; s.storage.plate = 0; b.mark("dry"); await b.wait_mark("refused"); b.ok(s.fac.belts == MANY - 1 + FIELD.x * FIELD.y and s.storage.plate == 0, "nothing came of the second"); s.storage.plate = had; s.request(b.w.my_id, "tablet_erase", [2])
 	await b.wait_mark("given"); await b.until(func(): return f.up != 0, 3, "the stone in the host's hands"); b.ok(s.parts.tablets.up == {b.w.my_id: f.heads[0][0]}, "nobody else holds one"); await b.until(func(): return b.w.ents.people[b.friend()].anim >> 5 != Figures.TABLETS, 3, "the guest's hands to be empty")
 	b.w.hud.close(); s.happen("smote", s.players[b.friend()].name, [s.players[b.w.my_id].name]); await b.until(func(): return _broken(b), 3, "the stone to break"); b.ok(f.up == 0 and _reads(b, SAID), "the host reads who did it"); b.ok(s.parts.tablets.list.size() == 1 and s.parts.tablets.list[0].n == MANY, "the pattern is still there"); await b.wait_mark("read")
 
@@ -38,6 +41,13 @@ func guest(b) -> void:
 	b.ok(f._asked.size() == 1, "its light stays while the host builds")
 	await b.until(func(): return range(MANY).all(func(i): return b.w.fac.at(first + Vector2i(0, i)) != null), 3, "laid"); b.ok(b.w.fac.all.size() == n + MANY and b.w.fac.at(first).type == "port", "twelve more, the port first"); await b.until(func(): return b.w.st.storage.plate < plate and f._back > 0.0, 3, "it to be paid"); b.ok(f._asked.is_empty(), "no light is left")
 	f.unhang(); await _page(b); await _click(b, "Take back"); await b.until(func(): return range(MANY).all(func(i): return b.w.fac.at(first + Vector2i(0, i)) == null), 3, "gone"); await b.until(func(): return b.w.st.storage.plate == plate and b.w.fac.all.size() == n, 3, "every plate to be back")
+	b.w.hud.close(); b.mark("back"); await b.wait_mark("field"); await b.until(func(): return f.heads.size() == 2, 3, "the large one"); await _page(b); await _click(b, "Lay"); await b.until(func(): return f.mode == f.HANG and f._what == 2, 3, "it to hang"); var most: int = FIELD.x * FIELD.y
+	var fits := func() -> bool: return f._i == most and f._states.count(Pattern.FREE) == most
+	var spots := range(4, 60).map(func(i): return Vector2(0, 40) + Vector2.from_angle(i * 2.4) * sqrt(i) * 4.0); var there := Vector2.INF
+	for at in spots: await b.look_at(b.w.terrain.at(at)); await b.wait(0.2); if fits.call(): there = at; break
+	b.ok(there.is_finite(), "room for %d" % most); n = b.w.fac.all.size(); b.mouse(true); b.mouse(false); b.ok(f._asked.size() == 1, "its light hangs"); await b.until(func(): return b.w.fac.all.size() == n + most and f._asked.is_empty(), 5, "%d streams" % most); b.mark("wide")
+	await b.wait_mark("dry"); spots.reverse(); f.turns = 1; for at in spots: await b.look_at(b.w.terrain.at(at)); await b.wait(0.2); if f._i == most and f._states.count(Pattern.FREE) > 0: break
+	b.w.st.storage.plate = 9999; b.mouse(true); b.mouse(false); b.ok(f._asked.size() == 1, "this side believes that it can be paid"); await b.until(func(): return f._asked.is_empty(), 3, "the host to say no"); b.ok(f._shake > 0.0 and b.w.fac.all.size() == n + most, "refused: the light goes and the card shakes"); f.unhang(); b.mark("refused"); await b.until(func(): return f.heads.size() == 1, 3, "the large one to be erased"); await _page(b)
 	await _click(b, "Take it up"); b.ok(f.up == f.heads[0][0] and b.w.hud.win == null, "the stone in hand at once"); var h: int = b.friend(); var him := func() -> Vector3: return b.w.ents.people[h].pos
 	await b.walk_to(him.call(), 1.8); await b.look_at(him.call() + Vector3.UP * 1.2); await b.until(func(): return p.target.get("use", "") == "give", 2, "to be asked whether to give it"); await b.press(KEY_E); b.ok(f.up == 0, "out of the hands at once"); b.mark("given")
 	await b.until(func(): return b.w.ents.people[h].anim >> 5 == Figures.TABLETS or _broken(b), 3, "the host to be seen with it"); await b.until(func(): return _broken(b) and _reads(b, SAID), 5, "the guest to read who broke it"); b.ok(f.heads[0][5] == MANY, "the list still has it"); b.mark("read")

@@ -10,7 +10,7 @@ var mode := NONE; var up := 0                                             ## up:
 var heads: Array = []; var bodies := {}                                   ## the list as the host tells it, see its part. bodies: id -> tablet, see Pattern
 
 func _ready() -> void:
-	mat.shader = load("res://shaders/ghost.gdshader"); _make_card(); _make_frame()
+	Plan.due.clear(); mat.shader = load("res://shaders/ghost.gdshader"); _make_card(); _make_frame()
 	for i in POOL: var q := Shards.new(); q.w = w; _shards.append(q); add_child(q)
 func hello(d: Dictionary) -> void: heads = d.get("heads", [])
 func state(_d: Dictionary) -> void:
@@ -36,7 +36,7 @@ func busy() -> bool: return mode != NONE or up != 0
 func pad_mode() -> String: return "place" if mode != NONE else ""   # with only the stone in hand you jump, run and use things as ever
 func hint() -> String:
 	match mode:
-		HANG: return "{hit} lay     {turn} turn     {done} done\n" + String(bodies[_what].name).replace("{", "(").replace("}", ")")   # braces would be read as keys
+		HANG: return "{hit} lay     {turn} turn     {done} done%s\n" % ("     {tablets} take back" if _back > 0.0 else "") + String(bodies[_what].name).replace("{", "(").replace("}", ")")   # braces would be read as keys
 		CARVE: return "{hit} drag over what to carve     {done} done"
 	return "{hit} lay it     {guard} put it down" if up else ""
 func command(a: String) -> bool:
@@ -81,12 +81,15 @@ func step(dt: float) -> void:
 	_slip(); _kneel_on(dt); _read_on(dt); _shake_on(dt); _slipped -= dt; _pasted -= dt; _back -= dt
 	for q in _shards: q.step(dt)
 	for a in _asked.duplicate(): a.t -= dt; if a.t <= 0.0: _let_go(a)
+	if _came: _came = false
+	else: Plan.paint()
 	for s in _soon.duplicate(): s.t -= dt; if s.t <= 0.0: _soon.erase(s); _redraw()
 var _hold := 0; var _weapon := 0
 
 func warm(stand: Node3D) -> void:
 	var g := Ghosts.new(); g.setup({name = "", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}, mat, w.builds); g.put(0, 0.0, FREE); g.send(); stand.add_child(g)
 	for p in Mats.model("tablets"): var q := MeshInstance3D.new(); q.mesh = p.mesh; stand.add_child(q)
+	var tiny := {size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}; Plan.picture(tiny); var plan := Plan.of(tiny); plan.size = Plan.WIDE; stand.add_child(plan)
 	var f := _frame.duplicate(); f.visible = true; f.scale = Vector3.ONE * 0.05; stand.add_child(f)
 
 # ---------------------------------------------------------------- the pattern as light
@@ -132,7 +135,7 @@ class Ghosts extends Node3D:
 
 var mat := ShaderMaterial.new(); var turns := 0; var at := Vector2i.ZERO   ## at: the pattern's corner in the world
 var _what := 0; var _g: Ghosts; var _ways: Array = []; var _turned: Array = []     ## _ways: the pattern in each of its four turns, see _way
-var _states := PackedByteArray(); var _dream := {}; var _i := 0; var _asked_of := []   ## the slices: what Pattern.check said, the next row, and about which place
+var _states := PackedByteArray(); var _dream := {}; var _i := 0; var _asked_of := []; var _seen := 0; var _late := false   ## the slices: what Pattern.check said, the next row, about which place, and whether something was built or taken down meanwhile
 var _level := 0.0; var _red := 0; var _cost := {}
 ## Lets the pattern of this tablet hang at the crosshair.
 func hang(tablet: int) -> void:
@@ -168,10 +171,12 @@ func _follow(dt: float) -> void:
 	BuildView.glide(_g, _stand(at, turns), dt); _g.visible = true
 	_ask(); _lay()
 	if _i == _g.rows.size(): _get_ready()
-## The next slice. What was asked before stays as it is until its turn comes. A change of the place, the turn or what is built begins anew.
+## The next slice. What was asked before stays as it is until its turn comes. A change of the place or the turn begins anew. A change of what is
+## built does so only at the end, and not at all once you have pressed: where friends build all the time it would never end, and the host asks again anyway.
 func _ask() -> void:
-	var way := _way(turns); var rows: Array = way.rows; var now := [at, turns, w.builds.changes, w.st.techs.size()]
-	if now != _asked_of: _asked_of = now; _i = 0; _dream = {}; if way.floors: _level = w.fac.level_for("floor", at + (way.floors.keys()[0] as Vector2i), 0)
+	var way := _way(turns); var rows: Array = way.rows; var now := [at, turns, w.st.techs.size()]
+	if w.builds.changes != _seen: _seen = w.builds.changes; _late = true; w.fac.stir(_dream)
+	if now != _asked_of or _late and _i == rows.size() and not _wants: _asked_of = now; _late = false; _i = 0; _dream = {}; if way.floors: _level = w.fac.level_for("floor", at + (way.floors.keys()[0] as Vector2i), 0)
 	if _i == rows.size(): return
 	var i := _i; _i = Pattern.check(w.fac, w.st.techs, rows, at, _states, _i, SLICE, _dream, SLICE_US)
 	for k in range(i, _i): _show(rows[k], _states[k], way.floors)
@@ -185,31 +190,30 @@ func _add_up(rows: Array) -> void: _red = _states.count(Pattern.TAKEN) + _states
 func _price(type: String) -> Dictionary: return Pattern.price(type)
 
 # ---------------------------------------------------------------- laying it
-var _asked: Array = []   ## what you laid and the host has not built yet: {id, g, where: corner and turn, at: place -> row, t, begun}
-const ASKED := 4
+var _asked: Array = []   ## what you laid and the host has not built yet: {id, g, where: corner and turn, at: place -> row, t}
 static func _spot(type: String, pos: Vector2i, rot: int) -> Vector3i: return Factory.key(type, pos, rot) if Pattern.layer(type) >= 0 else Vector3i(pos.x, pos.y, 9)
 var _wants := false   ## you pressed, and some of it is not asked yet. That takes a few frames for the largest, in one it would be a hitch
 func _lay() -> void:
 	if not _wants or _i < _g.rows.size(): return
 	var p := w.player; _wants = false; for a in _asked: if a.id == _what and a.where == [at, turns]: return   # pressed twice: it is on its way
-	if _states.count(Pattern.FREE) == 0 or w.cant_afford(_cost) != "": Sfx.play("click"); _shake = 0.3; return
+	if _asked.size() >= Data.TABLET.wait or _states.count(Pattern.FREE) == 0 or w.cant_afford(_cost) != "": Sfx.play("click"); _shake = 0.3; return
 	Sfx.play("tablet_lay", p.pos); var g := _g.twin(); g.transform = _stand(at, turns); var spots := {}; var rows: Array = _way(turns).rows
 	for i in rows.size(): var r: Array = rows[i]; if _states[i] == Pattern.FREE: spots[_spot(r[0], at + Vector2i(r[1], r[2]), r[3])] = r[6]
 	for i in rows.size(): if _states[i] != Pattern.FREE: g.hide_piece(rows[i][6])
-	g.send(); add_child(g); if _asked.size() >= ASKED: _let_go(_asked[0])
-	_asked.append({id = _what, g = g, where = [at, turns], at = spots, t = 6.0, begun = false}); var q := Net.send("tablet_lay", [_what, at, turns]); if not Net.sim: w.guess._spend(q, _cost); w.hud.refresh()
+	g.send(); add_child(g)
+	_asked.append({id = _what, g = g, where = [at, turns], at = spots, t = 15.0}); var q := Net.send("tablet_lay", [_what, at, turns]); if not Net.sim: w.guess._spend(q, _cost); w.hud.refresh()
 func _let_go(a: Dictionary) -> void: _asked.erase(a); a.g.queue_free()
-## The host will not lay this one after all: too dear, too far, nothing free, the tablet gone. Those it has begun with are paid.
-func _drop_asked(tablet: int, where: Array) -> void: for a in _asked: if a.id == tablet and a.where == where and not a.begun: _let_go(a); return
-## d: laid, left out, seconds to take it back. Nothing laid and nothing left out: it was taken back before it was done, and that is the last one.
+## The host is through with this one, or will not lay it after all: too dear, too far, nothing free, the tablet gone.
+func _drop_asked(tablet: int, where: Array) -> void: for a in _asked: if a.id == tablet and a.where == where: _let_go(a); return
+## d: laid, left out, seconds to take it back, which one, and where. Nothing laid and nothing left out: it was taken back before it was done.
 func _laid(d: Array) -> void:
-	if _asked: _let_go(_asked[0] if d[0] or d[1] else _asked[-1])
+	_drop_asked(d[3], d[4])
 	_back = d[2]; _redraw(); if d[1] > 0: w.hud.toast("%d laid, %d left out" % [d[0], d[1]])
 func _pieces(d: Array) -> void:
 	var rows: Variant = bytes_to_var((d[0] as PackedByteArray).decompress(mini(d[1], 1 << 20), FileAccess.COMPRESSION_DEFLATE)); if not rows is Array or rows.is_empty(): return
 	for r in rows:
 		var b := [r[0], r[1], r[2], r[3], float(Data.BUILDINGS[r[1]].hp), r[4], r[5]]; w.guess.confirm(b); w.placed(b, false); var s := _spot(r[1], r[2], r[3])
-		for a in _asked: if a.at.has(s): a.g.hide_piece(a.at[s]); a.begun = true
+		for a in _asked: if a.at.has(s): a.g.hide_piece(a.at[s])
 	for a in _asked: a.g.send()
 	var f: Factory.B = w.fac.all[rows[0][0]]; Sfx.play("build", w.terrain.at(f.center()))
 var _back := 0.0   ## seconds in which what you laid last can be taken back
@@ -258,6 +262,7 @@ func _enclose() -> void:
 
 # ---------------------------------------------------------------- the list
 var _soon: Array = []; var _name := ""; var _pasted := 0.0   ## _soon: what you carved or pasted and the host has not told of yet: {t, tablet}
+var _came := false   ## one was unpacked just now, up to 5 ms. Its picture takes 2 more and waits for the next frame
 var _then := []; var _reading := 0; var _read_t := 0.0; var _loose := {}   ## _then: [id, what waits for this one]. _loose: known from your own copy only
 func _hear(now: Array) -> void:
 	if now == heads and _soon.is_empty(): return   # what you did yourself is on the page already
@@ -278,10 +283,11 @@ func _need(tablet: int, f: Callable) -> void:
 	if bodies.has(tablet): f.call()
 	else: _then = [tablet, f]; _read(tablet)
 func _body(d: Array) -> void:
+	_came = true
 	var t: Dictionary = Pattern.unpack((d[1] as PackedByteArray).decompress(Data.TABLET.raw, FileAccess.COMPRESSION_DEFLATE))[0]; if _reading == d[0]: _reading = 0
 	if t.is_empty() or _head_of(d[0]).is_empty(): return
 	if _hangs(d[0]): return   # never changed under your hands. It is read once more after that
-	bodies[d[0]] = t; Plan.picture(t); _loose.erase(d[0]); var p: Variant = _plans.get(d[0]); if is_instance_valid(p): p.show_plan(t)
+	bodies[d[0]] = t; Plan.due.append([t, null]); _loose.erase(d[0]); var p: Variant = _plans.get(d[0]); if is_instance_valid(p): p.show_plan(t)
 	if _then and _then[0] == d[0]: var f: Callable = _then[1]; _then = []; f.call()
 
 func page() -> Array: return ["tablets", "Tablets"]
@@ -341,7 +347,15 @@ class Plan extends Control:
 	static func of(tablet: Dictionary) -> Plan: var p := Plan.new(); p.custom_minimum_size = WIDE; p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.t = tablet; return p
 	func show_plan(tablet: Dictionary) -> void: t = tablet; queue_redraw()
 	func _draw() -> void:
-		draw_style_box(UI.box(UI.SUNK, 6, Vector2.ZERO, "down"), Rect2(Vector2.ZERO, size)); if not t.is_empty(): draw_mesh(picture(t), null, Transform2D(0.0, (size - WIDE) * 0.5))
+		draw_style_box(UI.box(UI.SUNK, 6, Vector2.ZERO, "down"), Rect2(Vector2.ZERO, size)); if t.is_empty(): return
+		if t.has("picture"): draw_mesh(t.picture, null, Transform2D(0.0, (size - WIDE) * 0.5))
+		else: due.append([t, self])
+	static var due := []   ## [tablet, who waits for its picture or null]
+	## One picture a frame, a large one takes 2 ms. Those not yet asked for are made beforehand.
+	static func paint() -> void:
+		while due:
+			var q: Array = due.pop_front(); var new: bool = not q[0].has("picture"); picture(q[0]); if is_instance_valid(q[1]): q[1].queue_redraw()
+			if new: return
 	## All of it in one mesh that stays with the tablet. The page shows forty at once, and drawing piece by piece took 3 ms for each.
 	static func picture(tablet: Dictionary) -> Mesh:
 		if tablet.has("picture"): return tablet.picture

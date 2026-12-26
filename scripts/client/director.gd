@@ -480,7 +480,8 @@ func flight() -> void:
 	if t > float(a.get("seconds", "40")) and not done: done = true; Probe.report(); get_tree().quit()
 
 ## `--shot frames --lay`: from the third second a tablet of 1024 pieces hangs at the crosshair for five seconds and moves on by a tile every
-## five frames. Then it is laid where all of it can stand, and taken back three seconds later.
+## five frames. Then it is laid where all of it can stand, and taken back three seconds later. --hole: a stream lies in its hall by then,
+## so no room is closed and no shelf can stand.
 const LAYS := 3.0; var _full := 0; var _room := Vector2.INF
 func _hanging() -> void:
 	var f := w.feature("tablets"); var p := w.player; var part = Net.sim.parts.tablets; var since := t - LAYS
@@ -492,11 +493,12 @@ func _hanging() -> void:
 			var at := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 14.0) + Vector2i(0, -100); Pattern.check(Net.sim.fac, Data.TECHS, laid, at, states, 0, rows.size()); if states.count(Pattern.FREE) == rows.size(): _room = Vector2(at + Vector2i(16, 16)) * 2.0; break
 		print("a tablet of %d pieces, room for it at %s" % [rows.size(), _room])
 	if since < 0.0 or since > 11.0 or not _room.is_finite(): return
+	if _full == 1 and a.has("hole"): var h := Net.sim.fac.add("belt1", Vector2i(_room / 2.0) - Vector2i(8, 8), 0); w.placed([h.id, h.type, h.pos, h.rot, h.hp, "", ""], false)
 	if _full == 1: _full = 2; Probe.go(); f.hang(part.list[-1].id); Probe.lap("hang")
 	var e := w.terrain.at(_room + Vector2(int(minf(since, 5.0) * 12.0) * 2 - 120, 20)); p.pos = e; p.vel = Vector3.ZERO; p.cam.look_at_from_position(e + Vector3(0, 20, 0), w.terrain.at(_room + Vector2(e.x - _room.x, 0)))
 	if since > 5.5 and _full == 2: _full = 3; Probe.go(); f.press(); Probe.lap("lay")
-	if since > 8.5 and _full == 3: _full = 4; print("%d laid" % part.last.get(w.my_stat()[1], {ids = []}).ids.size()); f.unhang(); f._take_back()
-	if since > 10.8 and _full == 4: _full = 5; print("%d of them still there" % Net.sim.fac.shell.values().filter(func(q): return q.type == "roof").size())
+	if since > 8.5 and _full == 3: _full = 4; var n: int = part.last.get(w.my_stat()[1], {ids = []}).ids.size(); var all: int = part.list[-1].n - (291 if a.has("hole") else 0); print("LAID %s: %d of %d" % ["all" if n == all else "NOT all", n, all]); f.unhang(); f._take_back()
+	if since > 10.8 and _full == 4: _full = 5; var n: int = Net.sim.fac.shell.values().filter(func(q): return q.type == "roof").size(); print("LAID and all taken back" if n == 0 else "LAID NOT taken back: %d" % n)
 
 ## Benchmark: flies a fixed circle over a full base with harvesters and a battle, then prints frame statistics.
 var _us: PackedInt64Array = []; var _cpu := 0.0; var _gpu := 0.0; var _last := 0

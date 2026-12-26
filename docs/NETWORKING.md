@@ -54,11 +54,11 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | client to host | the stone: `tablet_up [id]`, `tablet_down []`, `tablet_give [peer]`, `tablet_slip []` (a hard landing broke it), `tablet_kneel [id]` (begins to carve it again, `tablet_up` ends that) |
 | host to all | `tablets [[id, name, by, width, depth, pieces, whole, holder], ...]`: the list, without the pieces. Also in the welcome |
 | host to one | `tablet [id, body, size]`: the pieces, deflated. `size` is that of the unpacked body |
-| host to one | `tablet_short [id, missing, [corner, turns]]`: this one will not be laid. `missing`: what the stores lack, `{}` for any other reason. Every refused `tablet_lay` gets it, because the client already shows it as laid |
-| host to one | `tablet_laid [laid, left out, seconds to take it back]` |
+| host to one | `tablet_short [id, missing, [corner, turns]]`: this one will not be laid. `missing`: what the stores lack, `{}` for any other reason, also when four of theirs wait already (`Data.TABLET.wait`). Every refused `tablet_lay` gets it, because the client already shows it as laid |
+| host to one | `tablet_laid [laid, left out, seconds to take it back, id, [corner, turns]]`. The last two say which one: several can wait, and they need not end in order |
 | host to one | `tablet_held [id]`: what is in your hands, 0 for nothing. Comes with every change, and answers every `tablet_up` and `tablet_give` |
 | host to all | `tablet_broke [peer, pos]` |
-| host to all | `blay [rows, size]`, `bunlay [ids]`: up to 64 buildings that came or went in one tick, `rows` deflated: `[id, type, pos, turn, recipe, filter]` |
+| host to all | `blay [rows, size]`: up to 64 buildings that came in one tick, `rows` deflated: `[id, type, pos, turn, recipe, filter]`. `bunlay [ids]`: those that went in one tick, as many as there are |
 
 Movement never shares a channel with reliable messages: a lost request would hold it back. Movement packets stay below 1200 bytes, so none is split on the way.
 

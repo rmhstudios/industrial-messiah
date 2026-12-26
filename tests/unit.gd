@@ -236,7 +236,7 @@ func test_trust() -> void:
 
 func test_wire() -> void:
 	var s := sim(); s.join(1, "A"); for k in Data.ENEMIES: s.spawn("enemy", Vector2(3.25, -7.5), k).state = "wind"
-	s.spawn("guard", Vector2.ONE).state = "fight"; s.spawn("thopter", Vector2.ONE).y = 40.0; var h := s.spawn("harvester", Vector2(-900.5, 12.0)); h.auto = true; h.state = "unload"; h.hopper = 1234.0; s.spawn_worm(Vector2(0, 200)).state = "emerge"; for i in 60: s.spawn("enemy", Vector2(i, i), "raider").state = "walk"
+	s.spawn("enemy", Vector2(4, 4), "champion").state = "thrown"; s.spawn("guard", Vector2.ONE).state = "fight"; s.spawn("thopter", Vector2.ONE).y = 40.0; var h := s.spawn("harvester", Vector2(-900.5, 12.0)); h.auto = true; h.state = "unload"; h.hopper = 1234.0; s.spawn_worm(Vector2(0, 200)).state = "emerge"; for i in 60: s.spawn("enemy", Vector2(i, i), "raider").state = "walk"
 	var rows := s.ent_snapshot(); var parts := Wire.pack_ents(12.5, rows); var back := []; for q in parts: ok(q.size() < 1200, "packet of %d bytes" % q.size()); var u := Wire.unpack_ents(q); ok(u[0] == 12.5 and u[3] == parts.size(), "header"); back.append_array(u[1])
 	ok(back.size() == rows.size(), "all rows arrive"); for i in rows.size(): for k in rows[i].size(): var a = rows[i][k]; var b = back[i][k]; ok(absf(float(a) - float(b)) < 0.05 if (a is float or a is int) else a == b, "row %d field %d: %s became %s" % [i, k, a, b])
 	var p: Sim.P = s.players[1]; p.pos = Vector3(1, 2, 3); p.stamp = 4.5; p.steer = Vector3(5, 6, 7); p.anim = 37; p.vehicle = 9; var v: Array = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[1] == p.pos and v[4] == 37 and v[5] == 9 and v[9] == 4.5 and v[10] == p.steer, "people")
@@ -501,6 +501,113 @@ func test_sold() -> void:
 	ok(of.call("sold").size() == 1 and of.call("spat").size() == 2, "three names on one machine are sold once: %d" % of.call("sold").size())
 	for name in ["G", "H"]: var d := s.join(7, name, "%016x" % (9 + name.unicode_at(0))); d.pos = near; s.request(7, "sell", [tower.id]); s.leave(7)
 	ok(of.call("sold").size() == 3, "two people are two")
+## The jawbone. Ada stands 2 m south of Bo and looks at him, on open rock.
+func smiters(got: Array) -> Sim:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.emit = func(m, d, p = 0): if m == "smitten" or m == "toast" and "jawbone" in d[0]: got.append([m, d, p])
+	s.join(1, "Ada").pos = s.terrain.at(Vector2(60, 60)); s.join(2, "Bo").pos = s.terrain.at(Vector2(60, 58)); got.clear(); return s
+func test_jawbone() -> void:
+	var got := []; var s := smiters(got); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var told := Probe_.new(); s.add_part("probe", told); var bone: Jawbone = s.parts.jawbone; b.pack = {plate = 3}
+	s.request(1, "smite", [0.0, [], []]); var v: Vector3 = got[0][1][2]
+	ok(got[0][0] == "smitten" and got[0][2] == 2 and is_equal_approx(Vector2(v.x, v.z).length(), 14.0) and v.y == 8.0 and v.z < 0.0, "14 away and 8 up"); ok(got[0][1][0] == 1 and got[0][1][1] == a.p2() and not got[0][1][3], "and who it was: %s" % [got[0]])
+	ok(got[1][1][0] == "Ada smote Bo with the jawbone of an ass." and got[1][2] == 0 and b.hp == 100.0 and b.water == 100.0 and b.pack == {plate = 3}, "said by name to everybody, unhurt"); ok(told.told.slice(-2) == [["swung", "Ada", [0.0]], ["smote", "Ada", ["Bo"]]], "worth telling: %s" % [told.told])
+	got.clear(); run(s, 4.0); s.request(1, "smite", [0.0, [], []]); ok(got.is_empty() and told.told.back()[0] == "swung", "five seconds of rest"); run(s, 1.2); s.request(1, "smite", [0.0, [], []]); ok(got.size() == 2, "and again")
+	got.clear(); told.told.clear(); run(s, 6.0); b.block = true; b.block_t = 0.1; b.yaw = PI; s.request(1, "smite", [0.0, [], []])
+	ok(got[0][2] == 1 and got[0][1][2].z > 0.0 and got[0][1][3] and got[0][1][0] == 2, "a parry throws the striker"); ok(got.size() == 2 and got[1][1][0] == "Bo turned the jawbone upon Ada." and told.told.back() == ["smote", "Bo", ["Ada"]], "and is said the other way round: %s" % [got])
+	for q in [["too late", 1.0, PI], ["from behind", 0.1, 0.0]]: run(s, 13.0); got.clear(); b.block_t = q[1]; b.yaw = q[2]; s.request(1, "smite", [0.0, [], []]); ok(got.size() == 2 and got[0][2] == 2, "a guard %s stops nothing" % q[0])
+	b.block = false
+	# whom it does not meet
+	var refused := func(why: String, yaw := 0.0) -> void: got.clear(); s.request(1, "smite", [yaw, [2], []]); ok(got.is_empty(), why); run(s, 0.5)
+	run(s, 13.0); refused.call("behind the striker", PI); refused.call("just outside the arc", 1.38); b.pos = s.terrain.at(Vector2(60, 56.6)); refused.call("3.4 m away"); b.pos = s.terrain.at(Vector2(60, 58))
+	var wall := s.fac.add("panel", Vector2i(30, 30), 1); refused.call("through a wall"); s.fac.remove(wall)
+	b.fair = false; refused.call("opted out"); b.fair = true; a.fair = false; refused.call("nor by who opted out"); a.fair = true; s.rules.pranks = false; refused.call("a world without pranks"); s.rules.pranks = true
+	var h := s.spawn("harvester", Vector2(80, 60)); h.maxhp = 600.0; h.hp = 600.0
+	for q: Sim.P in [a, b]:
+		var at := q.pos; q.vehicle = h.id; refused.call("%s drives" % q.name); q.vehicle = 0; q.worm = 77; refused.call("%s rides" % q.name); q.worm = 0; s.hold(q, h.id, 0); a.pos = s.terrain.at(Vector2(60, 60)); b.pos = s.terrain.at(Vector2(60, 58)); s.request(1, "smite", [0.0, [2], []]); ok(got.is_empty(), "%s sits on something" % q.name); s.let_go(q); q.pos = at; run(s, 0.5)
+		s.kill_player(q); refused.call("%s has fallen" % q.name); q.dead = 0.0; q.hp = 100.0
+	s.gear = {}; told.told.clear(); refused.call("without the gear"); ok(told.told.is_empty(), "not even a swing"); s.gear["Ada"] = ["jawbone"]
+	for junk in [[], [0.0], [0.0, []], ["x", [], []], [NAN, [], []], [0.0, 2, 3], [null, null, null]]: s.request(1, "smite", junk); ok(got.is_empty(), "nonsense: %s" % [junk])
+	s.request(1, "smite", [1.36, [], []]); ok(got.size() == 2, "inside the arc"); run(s, 13.0); got.clear(); told.told.clear(); a.pos = b.pos; s.request(1, "smite", [PI, [], []]); s.request(1, "smite", [PI, [], []]); ok(got[0][1][2].z > 13.9 and told.told.size() == 2, "standing in one place: where the striker looks, and one swing at a time")
+	s.leave(1); ok(bone._swung.is_empty(), "nothing is kept of who left"); s.leave(2); ok(bone._rest.is_empty() and s.to_save().parts.is_empty(), "nor saved")
+## Online the one who is struck says whether they parried. One line at most, whatever becomes of their word.
+func test_jawbone_trust() -> void:
+	var got := []; var s := smiters(got); s.trust = true; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var bone: Jawbone = s.parts.jawbone; var told := Probe_.new(); s.add_part("probe", told)
+	var smite := func(peers: Array) -> void: run(s, 13.0); got.clear(); told.told.clear(); s.request(1, "smite", [0.0, peers, []])
+	var smotes := func() -> int: return told.told.filter(func(t): return t[0] == "smote").size()
+	smite.call([2]); ok(got.size() == 1 and got[0][0] == "smitten" and smotes.call() == 0, "no word before they have answered"); s.request(2, "smitten_as", [7, ""]); s.request(1, "smitten_as", [2, ""]); s.request(2, "smitten_as", [1, "x"]); ok(got.size() == 1, "not by another, of another or in other words")
+	s.request(2, "smitten_as", [1, ""]); ok(got.size() == 2 and got[1][1][0] == "Ada smote Bo with the jawbone of an ass." and smotes.call() == 1, "now"); s.request(2, "smitten_as", [1, ""]); s.request(2, "smitten_as", [1, "parry"]); ok(got.size() == 2 and smotes.call() == 1, "once")
+	smite.call([2]); s.request(2, "smitten_as", [1, "parry"]); ok(got.size() == 3 and got[1][0] == "smitten" and got[1][2] == 1 and got[1][1][0] == 2 and got[1][1][1] == b.p2() and got[1][1][2].is_equal_approx(Vector3(0, 8, 14)) and got[1][1][3] and got[2][1][0] == "Bo turned the jawbone upon Ada.", "parried: %s" % [got]); s.request(1, "smitten_as", [2, ""]); s.request(1, "smitten_as", [2, "parry"]); ok(got.size() == 3, "a parry is not parried")
+	smite.call([2]); run(s, 4.0); ok(bone._open.is_empty(), "no answer for 4 s"); s.request(2, "smitten_as", [1, ""]); ok(got.size() == 1, "then it says nothing")
+	# somebody opts out, falls or leaves, or the rule goes, before the answer
+	var ends := {"the struck opts out": func(): b.fair = false, "the striker opts out": func(): a.fair = false, "the rule goes": func(): s.rules.pranks = false, "the struck falls": func(): b.dead = 5.0, "the striker falls": func(): a.dead = 5.0}
+	for why in ends:
+		for answered in [true, false]:
+			smite.call([2]); ok(bone._open.size() == 1, "open"); ends[why].call()
+			if answered: s.request(2, "smitten_as", [1, "parry"])
+			else: s.tick()
+			ok(got.size() == 1 and smotes.call() == 0 and bone._open.is_empty(), "%s: no line and no way back" % why); a.fair = true; b.fair = true; s.rules.pranks = true; a.dead = 0.0; b.dead = 0.0
+	smite.call([2]); s.leave(1); ok(bone._open.is_empty(), "the striker left"); s.request(2, "smitten_as", [1, "parry"]); ok(got.size() == 1, "nobody to throw"); a = s.join(1, "Ada"); a.pos = s.terrain.at(Vector2(60, 60)); smite.call([2]); s.leave(2); ok(bone._open.is_empty() and got.size() == 1, "the struck left"); b = s.join(2, "Bo"); b.pos = s.terrain.at(Vector2(60, 58))
+	# the striker's machine says whom it met, within reason
+	smite.call([]); ok(got.is_empty(), "a miss is a miss"); b.pos = s.terrain.at(Vector2(60, 71)); smite.call([2]); ok(got.size() == 1, "11 m on a slow line"); b.pos = s.terrain.at(Vector2(60, 80)); smite.call([2, 9, -1, "x", null]); ok(got.is_empty(), "nobody 20 m away, and no strangers")
+	b.pos = s.terrain.at(Vector2(60, 58)); b.fair = false; smite.call([2]); ok(got.is_empty(), "nobody who is still loading")
+## Blows, lifts and throws are one prank: three against one get no more out of it than two carriers do.
+func test_jawbone_chain() -> void:
+	var C := Data.CARRY; var got := []; var s := smiters(got); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var part = s.parts.carry; var spot := a.pos; for i in [3, 4]: s.join(i, "Cy" if i == 3 else "Dan")
+	var stand := func(by: int) -> void: for i in [1, 3, 4]: s.players[i].pos = spot + (Vector3.ZERO if i == by else Vector3(0.3 * (i - 2), 0, 0.5))   # the others behind them, or one swing would send them flying as well
+	var strike := func(by: int) -> bool: stand.call(by); got.clear(); b.pos = spot + Vector3(0, 0, -1); s.request(by, "smite", [0.0, [], []]); return got.any(func(g): return g[0] == "smitten" and g[2] == 2)
+	var up := func(by: int) -> bool: stand.call(by); b.pos = spot + Vector3(0, 0, -1); s.request(by, "lift", [2]); return b.on == -by
+	for hold in [0.0, 0.5, 2.0]:
+		var first := s.time; var last := -1e9; var worst := 0.0; var rest := 1e9; var blows := 0; var lifts := 0; var bouts := 0; var since := 0.0; var from := s.time
+		while s.time < from + 90.0:
+			var now := b.on < 0
+			if now and s.time - since >= hold: s.request(-b.on, "throw", [a.pos, Vector3(0, 6, 0)])
+			for by in [1, 3, 4]:
+				if b.on == 0 and strike.call(by): blows += 1; now = true
+				if b.on == 0 and up.call(by): lifts += 1; since = s.time; now = true
+			if now:
+				if s.time - last > C.rest - 0.15: bouts += 1; if last > 0.0: rest = minf(rest, s.time - last)
+				if s.time - last > C.rest - 0.15: first = s.time
+				last = s.time; worst = maxf(worst, last - first)
+			run(s, 0.1)
+		ok(blows > 5 and lifts > 5 and bouts > 4 and worst <= C.most + 0.1 and rest >= C.rest - 0.11, "held for %.1f s: %d blows, %d lifts, at most %.1f s in one go, then at least %.1f s of rest" % [hold, blows, lifts, worst, rest]); if b.on: s.let_go(b)
+		run(s, 14.0)
+	# a blow begins it, a lift goes on with it
+	ok(strike.call(1), "struck"); run(s, 2.0); ok(not strike.call(3), "one jawbone in five seconds, whoever's"); ok(up.call(3), "lifted"); run(s, 5.8); ok(b.on == -3, "7.8 s after the blow"); run(s, 0.4); ok(b.on == 0, "8 s"); ok(not strike.call(4), "nobody strikes who rests"); run(s, 5.5); ok(not strike.call(4) and not up.call(4), "just as long as nobody lifts"); run(s, 0.6); ok(strike.call(4), "and then again"); run(s, 14.0)
+	ok(strike.call(1), "struck"); run(s, 5.2); ok(strike.call(3), "and once more"); run(s, 1.6); ok(up.call(4), "and lifted"); run(s, 0.8); ok(b.on == -4, "still the prank that the first blow began"); run(s, 0.8); ok(b.on == 0, "its 8 s"); run(s, 14.0)
+	ok(up.call(1), "up"); s.request(1, "set_down", [b.pos]); ok(not strike.call(3), "set down is a rest as well"); run(s, 6.2); ok(strike.call(3), "over"); run(s, 14.0)
+	# struck last of all: no lift until six seconds after it
+	ok(up.call(1), "up"); run(s, 7.5); s.request(1, "throw", [a.pos, Vector3(0, 6, 0)]); ok(strike.call(3), "a last blow"); run(s, 1.0); ok(not up.call(4), "8 s are over"); run(s, 4.8); ok(not up.call(4), "not before 6 s"); run(s, 0.4); ok(up.call(4), "and then"); s.let_go(b); run(s, 14.0)
+	# on a shoulder nobody is struck, and whom they carry stands again when they fly
+	ok(up.call(1) and not strike.call(3) and b.on == -1, "not off a shoulder"); s.let_go(b); run(s, 14.0); var cy: Sim.P = s.players[3]; cy.pos = b.pos; s.request(2, "lift", [3]); ok(cy.on == -2, "Bo carries Cy"); ok(strike.call(4) and cy.on == 0, "until Bo flies"); run(s, 14.0)
+	# the Tower knows whose doing it was
+	var tower := s.fac.add("seller", Vector2i(40, 40), 0); ok(strike.call(3), "struck"); b.pos = s.terrain.at(tower.center() + Vector2(6, 0)); var said := []; s.emit = func(m, d, _p = 0): if m == "sold": said.append(d)
+	s.request(2, "sell", [tower.id]); ok(said == [[2, "Cy", tower.id]], "sold by who smote them there: %s" % [said])
+## The stone in their hands breaks by a blow as it does by a throw.
+func test_jawbone_stone() -> void:
+	var got := []; var s := smiters(got); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var t = s.parts.tablets; Stage.belt(s, "belt1", Vector2i(200, 0), Vector2i(202, 0)); t._add(Pattern.take(s.fac, Rect2i(200, 0, 3, 1)), "Ada"); var said := []; s.emit = func(m, d, p = 0): if m in ["toast", "tablet_broke"]: said.append([m, d, p])
+	s.request(2, "tablet_up", [1]); b.fair = false; s.request(1, "smite", [0.0, [], []]); ok(t.up == {2: 1} and t.list[0].whole, "who opted out keeps it"); b.fair = true; run(s, 0.5); s.request(1, "smite", [0.0, [], []])
+	ok(t.up.is_empty() and not t.list[0].whole and said.filter(func(m): return m[0] == "tablet_broke").size() == 1 and "And Ada brake them beneath the mount." in said.map(func(m): return m[1][0]), "struck it breaks: %s" % [said])
+	run(s, 13.0); t.list[0].whole = true; s.request(1, "tablet_up", [1]); b.block = true; b.block_t = 0.1; b.yaw = PI; said.clear(); s.request(1, "smite", [0.0, [], []]); ok(not t.list[0].whole and "And Bo brake them beneath the mount." in said.map(func(m): return m[1][0]), "and the striker's by a parry"); b.block = false
+	run(s, 13.0); s.trust = true; t.list[0].whole = true; s.request(2, "tablet_up", [1]); s.request(1, "smite", [0.0, [2], []]); ok(t.list[0].whole, "online not before they have answered"); s.request(2, "smitten_as", [1, ""]); ok(not t.list[0].whole and t.up.is_empty(), "then it does")
+## A raider flies into whatever stands there, and never through it.
+func test_jawbone_raider() -> void:
+	var s := smiters([]); var a: Sim.P = s.players[1]; s.players[2].pos = s.terrain.at(Vector2(-60, -60)); var bone: Jawbone = s.parts.jawbone; var out := Vector2(60, 57.5)
+	var foe := func(sub: String) -> Sim.Ent:
+		run(s, 1.0); s.ents.clear()
+		var e := s.spawn("enemy", out, sub); e.maxhp = Data.ENEMIES[sub].hp; e.hp = e.maxhp; e.state = "walk"; e.cd = 99.0; return e
+	var smite := func() -> void: a.pos = s.terrain.at(Vector2(60, 60)); a.hp = 100.0; s.request(1, "smite", [0.0, [], []])
+	var e: Sim.Ent = foe.call("raider"); smite.call(); ok(e.hp == 54.0 and e.state == "thrown", "6 damage: %.0f" % e.hp); run(s, 0.35); ok(e.state == "thrown" and e.pos.distance_to(out) > 4.0 and e.pos.distance_to(out) < 7.0, "in the air")
+	run(s, 0.25); ok(e.state == "walk" and absf(e.pos.distance_to(out) - 9.0) < 0.3 and e.cd >= 0.8 and bone._flying.is_empty(), "9 m away and walking again: %.1f m, %s" % [e.pos.distance_to(out), e.state])
+	for kind in ["wall", "crate", "panel", "study"]:
+		e = foe.call("raider"); var b := s.fac.add(kind, Vector2i(30, 26 - Data.BUILDINGS[kind].size + 1), 1); var hp := b.hp; smite.call(); run(s, 0.5); ok(e.hp == 9.0 and e.state == "stagger", "%s: 45 more and a stagger: %.0f %s" % [kind, e.hp, e.state]); ok(s._tile(e.pos) == null and e.pos.distance_to(out) > 2.0 and e.pos.distance_to(out) < 6.0 and b.hp == hp, "%s: before it, and it is whole: %.1f m" % [kind, e.pos.distance_to(out)]); run(s, 1.0); ok(e.state != "stagger" and e.state != "thrown", "and up again"); s.fac.remove(b)
+	var stream := s.fac.add("belt1", Vector2i(30, 26), 0); e = foe.call("raider"); smite.call(); run(s, 0.5); ok(absf(e.pos.distance_to(out) - 9.0) < 0.3 and e.hp == 54.0, "over a stream"); s.fac.remove(stream)
+	e = foe.call("champion"); smite.call(); run(s, 0.5); ok(absf(e.pos.distance_to(out) - 2.0) < 0.1 and e.hp == e.maxhp - 6.0, "a champion 2 m, halo or not"); e = foe.call("duelist"); smite.call(); ok(e.hp == e.maxhp - 6.0 and e.state == "thrown", "a halo does not stop it")
+	e = foe.call("raider"); e.hp = 5.0; smite.call(); ok(not s.ents.has(e.id) and bone._flying.is_empty(), "killed by the blow"); e = foe.call("raider"); smite.call(); run(s, 0.2); s.hurt_enemy(e, 1e9); run(s, 0.1); ok(bone._flying.is_empty() and not s.ents.has(e.id), "killed in the air")
+	var hard := s.fac.add("crate", Vector2i(30, 25), 0); e = foe.call("raider"); e.hp = 40.0; smite.call(); run(s, 0.6); ok(not s.ents.has(e.id) and bone._flying.is_empty(), "killed by what stands there"); e = foe.call("raider"); smite.call(); s.leave(1); run(s, 0.6); ok(e.hp == 9.0 and e.state != "thrown", "though who threw it has left"); s.fac.remove(hard)
+	a = s.join(1, "Ada"); a.pos = s.terrain.at(Vector2(60, 60)); e = foe.call("raider"); smite.call(); run(s, 0.25); s.request(1, "attack", [true, 0.0]); e.state = "stagger"; e.t = 0.0; run(s, 0.1); ok(bone._flying.is_empty(), "struck down in the air it stays there"); run(s, 1.0); ok(e.state != "stagger" and e.state != "thrown", "and gets up")
+	# never beyond the edge of the world, nor out of a building it already stood in
+	ok(Jawbone.path(s.terrain, s.fac, Vector2(1299.5, 0), Vector2.RIGHT, 9.0)[0].x <= 1300.0, "the world ends at 1300 m"); var in_: Factory.B = s.fac.add("smelter", Vector2i(60, 60), 0); ok(Jawbone.path(s.terrain, s.fac, in_.center(), Vector2.RIGHT, 9.0) == [in_.center(), true], "stuck stays stuck")
+	# online the striker's machine says whom it met
+	s.trust = true; e = foe.call("raider"); s.request(1, "smite", [0.0, [], []]); ok(e.hp == 60.0, "a miss is a miss"); run(s, 0.5); s.request(1, "smite", [PI, [], [e.id]]); ok(e.hp == 54.0 and e.state == "thrown", "a hit is a hit"); e = foe.call("raider"); e.pos = out + Vector2(0, -20); s.request(1, "smite", [0.0, [], [e.id, 999, "x"]]); ok(e.hp == 60.0, "not from afar")
 ## The way of somebody lying in a stream: as goods go, round bends, by partings, under burrows, and always out again.
 func test_drift() -> void:
 	var s := sim(); var f := s.fac; var none := Vector2.ZERO; var mid := func(x: int, y: int) -> Vector2: return Vector2(x, y) * 2.0 + Vector2.ONE
@@ -1235,6 +1342,8 @@ func test_workshop() -> void:
 	s.request(1, "build", ["workshop", Vector2i(4, -2), 1]); a.pos = s.terrain.at(Vector2(10, 6)); var had: int = s.storage.plate; s.request(1, "craft", ["blade2"]); ok(s.has_gear(a, "blade2") and not s.has_gear(b, "blade2") and s.storage.plate == had - 20, "one blade for one person"); s.request(1, "craft", ["blade2"]); ok(s.storage.plate == had - 20, "never twice")
 	s.request(1, "craft", ["blade3"]); ok(not s.has_gear(a, "blade3"), "not what nobody knows"); s.request(1, "craft", ["nonsense"]); s.request(1, "craft", ["shield"]); s.request(1, "shield", [true]); ok(a.shield, "now the shield works"); s.storage.steel = 0; s.request(1, "craft", ["hooks"]); ok(not s.has_gear(a, "hooks"), "no material, no hooks"); s.storage.steel = 100
 	ok(Data.sword(func(k): return s.has_gear(a, k)) == 1.5 and Data.sword(func(k): return s.has_gear(b, k)) == 1.0, "the blade counts for its owner"); var w := s.spawn_worm(Vector2(300, 0)); w.state = "circle"; w.t = 0.0; w.pos = a.p2(); s.request(1, "mount", []); ok(a.worm == 0, "no ride without hooks"); s.request(1, "craft", ["hooks"]); s.request(1, "mount", []); ok(a.worm == w.id, "and one with them")
+	s.techs.erase("blade2"); s.request(1, "craft", ["jawbone"]); ok(not s.has_gear(a, "jawbone"), "no jawbone without the plan for a blade"); s.techs.blade2 = true; var stock := [s.storage.gear, s.storage.steel]; for i in 2: s.request(1, "craft", ["jawbone"])
+	ok(s.has_gear(a, "jawbone") and not s.has_gear(b, "jawbone") and [s.storage.gear, s.storage.steel] == [stock[0] - 20, stock[1] - 10], "a jawbone for 20 gearsets and 10 steel, once"); ok(not old_world().gear["*"].has("jawbone"), "no old world has one")
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); t.join(7, "Ada"); t.join(8, "Bo"); ok(t.has_gear(t.players[7], "shield") and not t.has_gear(t.players[8], "shield"), "saved by name"); t.hurt_player(t.players[7], 1e9, Vector2.ZERO); ok(t.has_gear(t.players[7], "shield"), "not lost in death")
 	# water bag
 	var out := Data.erg_center(0); s = base_sim(); s.join(2, "Bo"); s.clock = 0.5; s.gear = {Bo = ["bag"]}; for q: Sim.P in s.players.values(): q.pos = s.terrain.at(out); q.shade = false

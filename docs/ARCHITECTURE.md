@@ -96,6 +96,8 @@ Behind the title screen (`World.title`) features are there and may show things, 
 | `giant_lost` | sub | Behemoth or Leviathan |
 | `parry` | | |
 | `thrown` | name | `who` threw that friend |
+| `smote` | name | `who` sent that friend flying with the jawbone, or turned it upon who struck |
+| `swung` | yaw | A jawbone was swung, whether it met anybody or not |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* when its world stands and on every change. Until that first word `fair` is false (`Net._welcome`), so nobody is lifted while they load. So false is not always a wish: what would last, like giving up a role, must not follow from it in those seconds. Everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask.

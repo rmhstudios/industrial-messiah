@@ -43,7 +43,7 @@ var raid := {}; var raid_t := 1500.0; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", tablets = "res://scripts/sim/parts/tablets.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -1168,6 +1168,7 @@ func _end_raid(won: bool) -> void:
 
 func _tile(p: Vector2) -> Factory.B: return fac.at(Vector2i(floori(p.x / Data.TILE), floori(p.y / Data.TILE)))
 func _enemy(e: Ent, dt: float) -> void:
+	if e.state == "thrown": return   # the part `jawbone` flies them
 	var d: Dictionary = Data.ENEMIES[e.sub]; e.t += dt; e.cd = maxf(0.0, e.cd - dt)
 	# keep arm's length from each other, also while striking, so a mob surrounds you instead of stacking up
 	var push := Vector2.ZERO

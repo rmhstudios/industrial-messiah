@@ -13,13 +13,13 @@
 EXTRA="--probe 40" NORT=1 tools/trailer/film.sh /tmp/film 960x540 va_float va_feet
 ```
 
-Then film. The *Trailer* workflow on GitHub gives every shot in the plan a machine of its own. Without a graphics card a picture takes a few seconds, and the whole film is ready in about as long as its longest shot. Start it by hand on any branch, then unpack `film-SHOT` into `/tmp/film/SHOT`. Here, shot by shot:
+Then film. The *Trailer* workflow on GitHub gives every shot in the plan a machine of its own, cuts the film and puts it on the current release, where the README links to it. It runs when the plan, a shot or the music changes on `main`, or by hand on any branch. Raise the version in that link together with `VERSION` only once the newer release has a trailer. Here, shot by shot:
 
 ```bash
 FPS=24 NORT=1 JOBS=1 tools/trailer/film.sh /tmp/film 1920x1080 va_float
 ```
 
-The music needs the piano named in `docs/ASSETS.md`:
+The music needs the piano named in `docs/ASSETS.md`. The finished piece is `tools/trailer/score.ogg`:
 
 ```bash
 PIANO=/tmp/piano/Samples python tools/trailer/verse_score.py /tmp/score.wav

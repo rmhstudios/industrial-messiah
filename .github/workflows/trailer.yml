@@ -1,7 +1,10 @@
 name: Trailer
-# Films the trailer, a machine for every shot. Started by hand, on any branch. The pictures lie in the run as `film-SHOT` for three days;
-# tools/trailer/verse_cut.py makes the film of them. Without graphics cards a picture takes some seconds, side by side the whole takes minutes.
+# Films the trailer, a machine for every shot, cuts it and puts it on the current release as trailer.mp4. Runs when its plan, shots or music
+# change on main, or by hand. Without graphics cards a picture takes some seconds, side by side the whole takes a quarter of an hour.
 on:
+  push:
+    branches: [main]
+    paths: ['tools/trailer/verse_*.py', tools/trailer/shots.gd, tools/trailer/score.ogg]
   workflow_dispatch:
 concurrency:
   group: trailer-${{ github.ref }}
@@ -54,3 +57,26 @@ jobs:
           tail -n 3 film/${{ matrix.shot }}-.log; ls film/${{ matrix.shot }} | wc -l; test "$(ls film/${{ matrix.shot }}/*.jpg | wc -l)" -gt 40
       - uses: actions/upload-artifact@v4
         with: { name: 'film-${{ matrix.shot }}', path: 'film/${{ matrix.shot }}', compression-level: 0, retention-days: 3 }
+
+  cut:
+    name: Cut and publish
+    needs: film
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: film-*, path: film }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-numpy python3-pil > /dev/null
+      - run: |
+          for d in film/film-*; do mv "$d" "film/${d#film/film-}"; done
+          python3 tools/trailer/verse_cut.py film tools/trailer/score.ogg trailer.mp4; ffprobe -v error -show_entries format=duration,size -of csv trailer.mp4
+      - uses: actions/upload-artifact@v4
+        with: { name: trailer, path: trailer.mp4, compression-level: 0, retention-days: 30 }
+      - if: github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V=v$(sed -n 's/^const VERSION := "\(.*\)".*/\1/p' scripts/data.gd)
+          for i in $(seq 60); do gh release view "$V" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break; sleep 30; done   # a new version may still be building
+          gh release upload "$V" trailer.mp4 --clobber --repo "$GITHUB_REPOSITORY"

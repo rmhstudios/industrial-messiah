@@ -1,0 +1,40 @@
+class_name Feature extends Node3D
+## What one feature shows and asks, hung into the client. `World.FEATURES` lists them, docs/ARCHITECTURE.md, "Parts and features",
+## says when each of these is called. Its rules are in a Part of the same name. Make nodes in `_ready`: `w` and `id` are there by then,
+## the other features may not be.
+
+var w: World
+var id := ""
+
+## A server message World itself does not know. True when it was this feature's, then no other is asked.
+func on(_m: String, _d: Variant) -> bool: return false
+## What its part says in `hello`, once, before the first `state`.
+func hello(_d: Dictionary) -> void: pass
+## What its part says in `state`, twice a second. {} when it has nothing to say, so that what has ended goes away.
+func state(_d: Dictionary) -> void: pass
+
+## What you could use there, on foot: {use, text, ...} or {}. Comes before vehicles and buildings, so be precise about where one has to look.
+func aim(_o: Vector3, _dir: Vector3) -> Dictionary: return {}
+## The use key on a target of this feature. False: it is handled like any other.
+func use(_target: Dictionary) -> bool: return false
+## A key or button of a feature, by its name in `Pad.EXTRA`. Whoever says true hears `released` when it is let go or a window opens.
+func command(_a: String) -> bool: return false
+func released(_a: String) -> void: pass
+
+## True: the hands belong to this feature. It is asked before sword, tools and building, and what it answers true to is its own.
+func busy() -> bool: return false
+func press() -> bool: return false
+func release() -> void: pass
+## Right mouse or the guard button, down and up again. Up only comes to whoever took down.
+func guard(_down: bool) -> bool: return false
+
+## Every frame, after the figures have moved: a head or a hand is where it will be drawn.
+func step(_dt: float) -> void: pass
+## Behind the loading cover: show what appears during play once. Not without a screen nor for staged pictures, so make nothing here.
+func warm(_stand: Node3D) -> void: pass
+
+## [id, title] puts a button for its window into the pause menu, [] does not. `hud.open(id)` works either way.
+func page() -> Array: return []
+## Fills the window, title row included, see `HUD._head`. Also called once while loading, whatever `page` says then.
+func draw_page(_c: Control) -> void: pass
+func page_size() -> Vector2: return Vector2(1040, 640)

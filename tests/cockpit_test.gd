@@ -39,3 +39,145 @@ func test_cockpit() -> void:
 			ok(hull.get_surface_override_material(0) != null and c._cab.visible, "%s: the hull makes room" % k); conf.v.cab = false; ok(not c.look(0.016) and hull.get_surface_override_material(0) == null and not c._cab.visible and not c._lamp.visible, "%s: and is whole from outside" % k); conf.v.cab = true; n.free()
 		for q in [1, 2]: ok(ends[0][0].origin.distance_to(ends[q][0].origin) < 0.03 and ends[0][0].basis.z.angle_to(ends[q][0].basis.z) < 0.02 and absf(ends[0][1] - ends[q][1]) < 0.03 and absf(ends[0][2] - ends[q][2]) < 0.06, "%s: the same end at any frame rate %s" % [k, [ends[0], ends[q]]])
 	conf.v.shake = 0.0; b.vehicle = 0; c.look(0.1); ok(not c.on, "nobody drives: no cockpit"); c.free(); b.cam.free(); conf.v.cab = kept[0]; conf.v.eyes = kept[1]; conf.v.shake = kept[2]
+
+## As much of a client as being held needs, on the land of a real sim.
+class Hall:
+	var terrain: Terrain; var fac: Factory; var figs = self; var nat := NativeFigures.new(); var ents := EntView.new(); var player := Player.new(); var hud = self; var tempo = self; var sky = self; var clock := 0.5; var slow := 1.0; var my_id := 1; var st := {techs = {}}; var looks := {}
+	func wear(_fig: int, _look: PackedByteArray, _key: Variant) -> void: pass
+	func undress(_fig: int) -> void: pass
+	func on_build(_t: String) -> void: pass
+	func has_gear(_k: String, _id := 0) -> bool: return false
+	func feature(_id: String) -> Feature: return null
+	func busy() -> Feature: return null
+	func strike(_k: int) -> void: pass
+## The host believes nobody's own word about where they are while something holds them, and the client sits where it is drawn.
+func test_held() -> void:
+	var s := Sim.new(5); var a := s.join(1, "A"); var b := s.join(2, "B"); var c := s.join(3, "C"); var net = Net.get_script().new(); net.sim = s; var at := s.terrain.at(Vector2(70, 70)); for p: Sim.P in [a, b, c]: p.pos = at
+	var h := s.spawn("harvester", Vector2(70, 70)); var say := func(to: Vector3, more := []) -> void: net._apply_state(2, [to, 1.5, 0.25, 37, 48, Vector2(500, 500), 9.0, 2.0, true, 7.0, more[0] if more else 0, 1.25] + more)
+	say.call(at + Vector3(5, 0, 0)); ok(b.pos == at + Vector3(5, 0, 0), "on foot your own machine says where you are")
+	s.hold(b, h.id, 0); var held := b.pos; b.yaw = 0.0; b.pitch = 0.0; b.anim = 0; b.look = 0.0; say.call(at + Vector3(300, 0, 0)); ok(b.pos == held and b.on == h.id, "held, it does not"); ok(b.yaw == 1.5 and b.pitch == 0.25 and b.anim == 37 and b.look == 1.25, "but where you look and what you do")
+	say.call(at, [h.id, 7, -1, 0]); ok(b.on == h.id and b.seat == 0 and h.driver == 0 and h.pos == Vector2(70, 70), "nor takes the wheel by saying so"); s.let_go(b); say.call(at, [-1, 7]); ok(b.on == 0 and b.pos == at, "nor holds on by saying so"); net.free()
+	# the client
+	var w := Hall.new(); w.terrain = s.terrain; w.fac = s.fac; w.ents.w = w; w.player.w = w; w.nat.setup(8); var v := w.ents; var p := w.player; Net.sim = s; s.trust = true; s.emit = func(m, d, to = 0): if m == "held" and to == 1: p.told(d)
+	var folk := func() -> void: v.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot())))
+	var draw := func() -> void:
+		for i in 3: v._carried(0.016, false); p._held(0.016) if p.on else null; v.own(0.016); w.nat.update(0.016, p.pos, 200.0, [], 8)
+	var n3 := Node3D.new(); n3.transform = Transform3D(Basis.from_euler(Vector3(0.1, 2.0, 0.05)), at + Vector3(0, 0.3, 0)); v.view[h.id] = {id = h.id, kind = "harvester", sub = "", pos = h.pos, yaw = 2.0, x = 0.0, node = n3}
+	b.anim = 0; b.stamp = 1.0; c.stamp = 1.0; p.pos = at; s.hold(b, h.id, 0); s.hold(c, -2, 0); folk.call(); v._up_person(2, v.people[2], 0.016); draw.call(); var top: Vector3 = n3.transform * (EntView.SEATS.harvester[0] as Transform3D).origin
+	ok(v.people[2].at.distance_to(top) < 0.01 and absf(angle_difference(v.people[2].yaw, 2.0)) < 0.02, "drawn on the seat, whatever the host rounds it to"); var up: Vector3 = v.people[3].at - top; ok(up.y > 1.2 and up.y < 1.8 and Vector2(up.x, up.z).length() < 0.5, "and whoever they carry on their shoulder: %s" % up); ok(absf(angle_difference(v.people[3].yaw, 2.0 + PI)) < 0.02, "looking back")
+	n3.position += Vector3(4, 0, 0); v._carried(0.016, false); ok(v.people[2].at.distance_to(top + Vector3(4, 0, 0)) < 0.01 and v.people[3].at.distance_to(top + up + Vector3(4, 0, 0)) < 0.1, "both come along in the same frame")
+	ok(v.seat_at(h.id, 7, 2).origin.is_equal_approx(s.terrain.at(h.pos) + Vector3.UP * 1.5), "a place nobody has made is above the middle"); ok(v.seat_at(999, 0, 2).origin == v.people[2].at and v.seat_at(-9, 0, 2).origin == v.people[2].at, "what is not here moves nobody")
+	s.let_go(c); s.let_go(b); folk.call(); ok(v.people[2].on == 0 and v.people[2].track.pos.distance_to(v.people[2].at) < 0.01, "they walk on from there"); ok(p.on == 0 and p.hands(), "all that was about others")
+	p.weapon = 1; p.lmb = true; p.act = 5; p.dodge_t = 0.2; p.set_build("belt1"); s.hold(a, h.id, 0); ok(p.on == h.id and p.build == "" and p.act == 0 and not p.lmb and p.dodge_t == 0.0, "whatever you were doing ends"); draw.call(); ok(p.pos.distance_to(n3.transform * (EntView.SEATS.harvester[0] as Transform3D).origin) < 0.01 and v.people[1].at == p.pos, "you sit"); p.control = true
+	ok(p.hands(), "with your hands free"); p.set_build("belt1"); p.command("remove"); p.command("jump"); p.command("roll"); ok(p.build == "" and not p.removing and p.vel == Vector3.ZERO and p.dodge_t == 0.0, "but not to build, jump or roll")
+	p._use(); ok(p.on == 0 and a.on == 0 and p.p2().distance_to(h.pos) > 4.0 and absf(p.pos.y - s.terrain.height(p.pos.x, p.pos.z)) < 0.01, "off with the use key, on both sides at once"); p._use(); ok(p.on == 0, "once")
+	s.hold(a, -2, 0); ok(p.on == -2 and not p.hands(), "carried: no hands"); p._use(); ok(p.on == -2 and a.on == -2, "and no getting off"); s.let_go(a, at); ok(p.on == 0 and p.pos == at, "until they set you down")
+	s.hold(a, h.id, 100); ok(p.on == h.id and not p.hands(), "nor in a belly"); p._use(); ok(p.on == h.id, "nor out of it"); s.hold(a, h.id, 0); p.fall(); ok(p.dead and p.on == 0, "who falls, falls off")
+	Net.sim = null; s.emit = func(_m, _d, _p = 0): pass
+	n3.free(); v.free(); p.free()
+
+class Bench_ extends Part:   # stands for any feature with seats
+	func request(p: Sim.P, act: String, a: Array) -> bool:
+		if act != "sit": return false
+		if a[1] != 9: s.hold(p, a[0], a[1])   # 9: too far away, it does not even get to hold
+		return true
+## The same id twice: a game that crashed is silent, and its place is taken over. One that still speaks was started twice on one machine.
+func test_again() -> void:
+	var s := Sim.new(5); Net.sim = s; var A := "00000000000000aa"; var h := s.join(1, "Host", A); var p := s.join(2, "Asher", "00000000000000bb"); var now := Time.get_ticks_msec(); Net.ready_peers = {1: true, 2: true}; Net.ears = {1: true, 2: true}
+	h.heard = now - 60000; ok(Net._again(A) == "", "the host's own game cannot be gone"); ok(s.players.size() == 2, "and stays")
+	Net._apply_state(2, [Vector3.ZERO, 0.0, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, 1.0, 0, 0.0]); ok(p.heard >= now, "every word counts"); ok(Net._again("00000000000000BB") == "" and Net.ready_peers.has(2), "it still speaks: the new one is a stranger")
+	p.heard = Time.get_ticks_msec() - 2100; ok(Net._again("00000000000000BB") == "00000000000000BB" and not Net.ready_peers.has(2), "silent for 2 s: its place is free, and it hears nothing more"); ok(Net.ears == {1: true}, "no voices either"); ok(Net._again("cccccccccccccccc") == "cccccccccccccccc", "somebody else"); ok(Net._again([5]) == "", "nonsense")
+	Net._welcome(3, "Asher", "00000000000000bb"); ok(not s.players.has(2) and s.players[3].name == "Asher" and s.players[3].heard > Time.get_ticks_msec() + 5000, "taken over. While they load nobody counts them as silent")
+	Net.sim = null; Net.ready_peers = {}; Net.ears = {}
+	var had = Settings.profile.id; Settings.profile.id = "x"; var a: String = Settings.me(); ok(Sim.hex_id(a) == a and a != "" and Settings.me() == a and Settings.profile.id == a, "a machine has one id: made once"); Settings.profile.id = had; Settings._save_in = -1.0
+## The host is gone before the world is all shown: the loading picture lies over the menu and must go, or nobody can click anything any more.
+class Main_ extends "res://scripts/client/main.gd":
+	func _ready() -> void: pass
+	func _live() -> void: pass
+class Menu_ extends Node:
+	var said := ""
+	func notice(t: String) -> void: said = t
+func test_gone() -> void:
+	var m := Main_.new(); m.menu = Menu_.new(); m.add_child(m.menu); add_child(m); var l := Loading.open(get_tree()); await get_tree().process_frame; ok(l.is_inside_tree() and not l.leaving, "loading"); m._failed("The host closed the session"); ok(l.leaving and m.menu.said == "The host closed the session", "told, and the cover goes"); l.queue_free(); m.free()
+## A game as it was before people were known by their machine: it says and hears nothing but the version.
+class OldNet extends "res://scripts/net.gd":
+	func _ready() -> void:
+		super(); for c in multiplayer.connected_to_server.get_connections(): multiplayer.connected_to_server.disconnect(c.callable)
+		multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, Data.VERSION))
+	@rpc("any_peer", "reliable") func _hello(name_: String, version: String) -> void:
+		var id := multiplayer.get_remote_sender_id(); if ready_peers.has(id): return
+		if version != Data.VERSION: _turn_away(id, "Version mismatch: host runs %s" % Data.VERSION); return
+		_welcome(id, name_)
+## Two games in one: what the guest is told, "in" or why not, and "" if nobody answers it. Between real connections, since a call with an argument too many is lost there.
+func _knock(host: Node, guest: Node, id: String) -> String:
+	var said := [""]; for q in [["HallA", host], ["HallB", guest]]: var hall := Node.new(); hall.name = q[0]; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); q[1].name = "Net"; hall.add_child(q[1])
+	var port := randi_range(25000, 60000); host.dedicated = true; host.awake = true; host.host({seed = 5, name = "door"}, true, port); guest.who = id; guest.my_name = "Asher"
+	guest.message.connect(func(m, _d): if m == "welcome": said[0] = "in"); guest.failed.connect(func(t): said[0] = t); guest.join("127.0.0.1", port)
+	var end := Time.get_ticks_msec() + 5000; while said[0] == "" and Time.get_ticks_msec() < end: await get_tree().process_frame
+	if said[0] == "in": var p: Sim.P = host.sim.players.values()[0]; said[0] = "in as %s, %s" % [p.name, "known" if p.id == host.sim.folk_key(id) and p.id != "" else "not known"]
+	host.stop(); guest.stop(); for q in [host, guest]: q.get_parent().free()
+	return said[0]
+## Eight are a crew. A game that crashed holds its line to the host for up to 40 s, and whoever plays it still comes back at once. A ninth is told why not.
+func _guest(port: int, name_: String, id: String, word := "") -> Array:
+	var g: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Guest_%d" % get_child_count(); add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); g.name = "Net"; hall.add_child(g); g.my_name = name_; g.who = id; g.key = word
+	var said := [""]; g.message.connect(func(m, _d): if m == "welcome": said[0] = "in"); g.failed.connect(func(t): said[0] = t); g.join("127.0.0.1", port); var end := Time.get_ticks_msec() + 6000; while said[0] == "" and Time.get_ticks_msec() < end: await get_tree().process_frame
+	return [g, said[0]]
+func test_full() -> void:
+	var was: bool = Settings.temp; Settings.temp = true
+	for word in ["", "manna"]:
+		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port := randi_range(25000, 60000); host.host({seed = 5, name = "inn", lock = word}, true, port)
+		var crew := []; for i in Data.MAX_PLAYERS: crew.append(await _guest(port, "P%d" % i, "%016x" % (16 + i), word))
+		ok(crew.all(func(g): return g[1] == "in") and host.sim.players.size() == 8, "a full crew: %s" % [crew.map(func(g): return g[1])])
+		var lost: Node = crew[3][0]; var line = lost.multiplayer.multiplayer_peer; lost.multiplayer.multiplayer_peer = null; for p: Sim.P in host.sim.players.values(): if p.name == "P3": p.heard = Time.get_ticks_msec() - 3000   # no goodbye: the host still believes in the line
+		var back := await _guest(port, "P3", "%016x" % 19, word); ok(back[1] == "in" and host.sim.players.size() == 8 and host.sim.players.values().filter(func(p): return p.name == "P3").size() == 1, "who crashed comes back to a full crew: \"%s\"" % back[1])
+		var ninth := await _guest(port, "Late", "%016x" % 99, word); ok(ninth[1] == "This crew is full", "a ninth is told: \"%s\"" % ninth[1]); var twice := await _guest(port, "P5", "%016x" % 21, word); ok(twice[1] == "This crew is full" and host.sim.players.size() == 8, "nor does a second game on one machine get in: \"%s\"" % twice[1])
+		host.stop(); for g in crew + [back, ninth, twice]: g[0].stop()   # the host first: here it cannot hear a goodbye while a guest waits for that
+		line.close(); for q in crew + [back, ninth, twice]: q[0].get_parent().free()
+		hall.free()
+	Settings.temp = was
+## Old and new hosts and guests, all with the same number: whoever does not fit is told so, and nobody waits for ever.
+func test_hello() -> void:
+	var was: bool = Settings.temp; Settings.temp = true; var New: GDScript = load("res://scripts/net.gd"); var A := "00000000000000aa"; var V := Data.VERSION
+	for q in [["new to new", New.new(), New.new(), A, "in as Asher, known"], ["without an id", New.new(), New.new(), "", "in as Asher, not known"], ["old to old", OldNet.new(), OldNet.new(), A, "in as Asher, not known"],
+		["old to new", New.new(), OldNet.new(), A, "The host runs a newer build of %s" % V], ["new to old", OldNet.new(), New.new(), A, "The host runs an older build of %s" % V]]:
+		var got: String = await _knock(q[1], q[2], q[3]); ok(got == q[4], "%s: \"%s\"" % [q[0], got])
+	for q in [[V + " " + A, ""], [V + " -", ""], [V + " - something of tomorrow", ""], [V, "The host runs a newer build of %s" % V], ["0.1 " + A, "Version mismatch: host runs %s" % V], ["0.1", "Version mismatch: host runs %s" % V], ["", "Version mismatch: host runs %s" % V], [" " + V, "Version mismatch: host runs %s" % V]]: ok(New.misfit(q[0]) == q[1], "\"%s\": %s" % [q[0], New.misfit(q[0])])
+	Settings.temp = was
+## Climbing on and off shows at once, and whatever the host makes of it, both sides agree in the end.
+func test_seats() -> void:
+	var s := Sim.new(5); s.add_part("bench", Bench_.new()); var a := s.join(1, "A"); var b := s.join(2, "B"); var c := s.join(3, "C"); var at := s.terrain.at(Vector2(70, 70)); for q: Sim.P in [a, b, c]: q.pos = at
+	var h := s.spawn("harvester", Vector2(75, 70)); h.maxhp = 600.0; h.hp = 600.0; var w := Hall.new(); w.terrain = s.terrain; w.fac = s.fac; w.ents.w = w; w.player.w = w; w.nat.setup(8); var v := w.ents; var p := w.player; Net.sim = s; Net.sent = 0; s.trust = true; p.control = true
+	var post := []; s.emit = func(m, d, to = 0): if to == 1 and m == "held": post.append(d)
+	var mail := func() -> void: while post: p.told(post.pop_front())
+	var same := func() -> bool: return p.on == a.on and p.seat == a.seat
+	var n3 := Node3D.new(); n3.position = s.terrain.at(h.pos); v.view[h.id] = {id = h.id, kind = "harvester", sub = "", pos = h.pos, yaw = 0.0, x = 0.0, node = n3, driver = 0, track = Track.new()}
+	# two want one seat
+	s.request(3, "sit", [h.id, 0]); p.climb("sit", [h.id, 0], h.id, 0, p.pos); ok(p.on == h.id, "shown at once"); mail.call(); ok(c.on == h.id and p.on == 0 and a.on == 0 and p.pos == a.pos, "the slower one stands again"); s.request(3, "leave_seat", [])
+	p.climb("sit", [h.id, 9], h.id, 9, p.pos); mail.call(); ok(p.on == 0, "also when the feature itself refuses"); p.climb("sit", [h.id, 0], h.id, 0, p.pos); mail.call(); ok(p.on == h.id and same.call(), "free: it stays")
+	# the host's own player hears the answer before the call is over
+	s.emit = func(m, d, to = 0): if to == 1 and m == "held": p.told(d)
+	s.let_go(a); s.hold(c, h.id, 0); p.climb("sit", [h.id, 0], h.id, 0, p.pos); ok(p.on == 0 and same.call(), "the same on the host"); s.let_go(c); p.climb("sit", [h.id, 0], h.id, 0, p.pos); ok(p.on == h.id and same.call(), "and when it is free")
+	# off and on again within one round trip
+	s.emit = func(m, d, to = 0): if to == 1 and m == "held": post.append(d)
+	p._use(); ok(p.on == 0 and a.on == 0, "off"); p.climb("sit", [h.id, 0], h.id, 0, p.pos); var kept := true
+	while post: p.told(post.pop_front()); kept = kept and p.on == h.id
+	ok(kept and same.call(), "the late answer to the first does not throw you off"); p._use(); s.hold(a, -2, 0); mail.call(); ok(p.on == -2 and same.call(), "what the host does on its own counts"); s.let_go(a); mail.call()
+	s.hold(a, h.id, 0); mail.call(); s.hold(a, -2, 0); p._use(); mail.call(); ok(p.on == -2 and same.call(), "lifted off the seat just as you got up")
+	# whoever carries you gets into a vehicle: nobody follows them out of sight
+	var folk := func() -> void: v.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot())))
+	var draw := func() -> void:
+		for i in 3: for k in [2, 3]: if not v.people[k].on: v._up_person(k, v.people[k], 0.016)
+		for i in 3: v._carried(0.016, false); p._held(0.016) if p.on else null; v.own(0.016); w.nat.update(0.016, p.pos, 200.0, [], 8)
+	b.stamp = 1.0; c.stamp = 1.0; b.pos = at; folk.call(); draw.call(); s.request(2, "enter", [h.id]); ok(b.vehicle == h.id, "they drive"); folk.call(); draw.call(); ok(p.pos.y > at.y - 2.0, "drawn above ground before you hear of it: %.1f" % p.pos.y); mail.call(); ok(p.on == 0 and p.pos.distance_to(at) < 3.0, "then you stand"); s.request(2, "exit", [])
+	# you carry and get in: it shows before the host knows
+	s.hold(c, -1, 0); p.pos = at; p.yaw = 0.0; folk.call(); draw.call(); ok(v.people[3].at.y > at.y + 1.0, "on your shoulder"); p.enter(h.id, h.pos, h.yaw); draw.call(); ok(v.people[3].on == 0, "you let go"); folk.call(); draw.call(); var q: Vector3 = v.people[3].at; ok(v.people[3].on == 0 and q.distance_to(at) < 3.0 and absf(q.y - s.terrain.height(q.x, q.z)) < 0.6, "beside where you stood, though the host still says otherwise: %s" % (q - at))
+	s.request(1, "enter", [h.id]); ok(c.on == 0, "now it knows"); folk.call(); draw.call(); ok(v.people[3].at.distance_to(q) < 1.5, "and nobody jumps")
+	# at the wheel, on a serpent or fallen you climb nowhere: else you would have got off here while the host keeps you there
+	var asks := Net.sent; p.climb("sit", [h.id, 1], h.id, 1, p.pos); ok(p.vehicle == h.id and p.on == 0 and a.vehicle == h.id and Net.sent == asks, "not from the wheel"); p.enter(0, p.vpos, p.vyaw); s.request(1, "exit", [])
+	p.worm = 77; p.climb("sit", [h.id, 1], h.id, 1, p.pos); ok(p.worm == 77 and p.on == 0 and Net.sent == asks, "nor from a serpent"); p.worm = 0; p.dead = true; p.climb("sit", [h.id, 1], h.id, 1, p.pos); ok(p.on == 0 and Net.sent == asks, "nor when fallen"); p.dead = false
+	# a rider or somebody on a seat is drawn where they are, so they can carry
+	var e := s.spawn("worm", Vector2(300, 0)); e.state = "ride"; e.driver = 2; b.worm = e.id; v.view[e.id] = {id = e.id, kind = "worm", sub = "", pos = e.pos, yaw = 0.0, x = 0.0, node = null, grip = Vector3.ZERO, perch = 1.0, state = "ride", driver = 2, track = Track.new()}; v.people[2].sat = e.id; s.hold(c, -2, 0); folk.call(); draw.call()
+	var up: Vector3 = v.people[3].at - v.people[2].at; ok(up.y > 0.8 and up.y < 1.8 and v.people[2].at.y > s.terrain.height(300, 0), "on a serpent: %s" % up)
+	b.worm = 0; s.let_go(c); s.hold(b, h.id, 0); s.hold(c, -2, 0); folk.call(); draw.call(); up = v.people[3].at - v.people[2].at; ok(up.y > 1.2 and up.y < 1.8 and v.people[2].at.y > at.y + 4.0, "on a seat: %s" % up)
+	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
+	n3.free(); v.free(); p.free()

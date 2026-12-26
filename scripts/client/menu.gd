@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Title screen: the seat under the old tree, the name of the game and what you can do. The painted picture is up until the living
 ## garden behind it (title.gd) is ready, and stays on Potato.
 
-var root := Control.new(); var panel: Control; var note: Label; var o := {crew = 0, open = false, upnp = false, name = "First Expedition"}; var lan := PacketPeerUDP.new(); var found := {}; var page := "home"; var hud_tools; var bg: ColorRect; var ip := ""; var past := ""
+var root := Control.new(); var panel: Control; var note: Label; var o := {crew = 0, open = false, upnp = false, name = "First Expedition", rules = {}}; var lan := PacketPeerUDP.new(); var found := {}; var page := "home"; var hud_tools; var bg: ColorRect; var ip := ""; var past := ""
 func _ready() -> void:
 	layer = 10; root.theme = UI.theme(); root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root); root.resized.connect(_fit); bg = ColorRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); var m := ShaderMaterial.new(); m.shader = load("res://shaders/title.gdshader"); m.set_shader_parameter("noise_t", Mats.tex("noise")); m.set_shader_parameter("art", load("res://assets/ui/title.jpg")); bg.material = m; root.add_child(bg)
 	if Settings.profile.name == "": Settings.profile.name = ["Asher", "Ilyra", "Tahn", "Sefa", "Odrin", "Keziah"].pick_random()
@@ -49,13 +49,14 @@ func go(p: String, anim := true) -> void:
 		row = UI.v(12); row.anchor_top = 1.0; row.anchor_bottom = 1.0; row.offset_left = 92; row.offset_bottom = -64; row.grow_vertical = Control.GROW_DIRECTION_BEGIN; panel.add_child(row); var bs := row; var saves := Saves.list()
 		if saves.size() > 0: bs.add_child(_big("Continue", func(): _host({save = saves[0].name}), true))
 		for q in [["New expedition", "new"], ["Load", "load"], ["Join a crew", "join"], ["Your likeness", "likeness"], ["Settings", "settings"], ["Credits", "credits"]]: if q[1] != "load" or saves.size() > 0: bs.add_child(_big(q[0], go.bind(q[1]), saves.is_empty() and q[1] == "new"))
-		bs.add_child(_big("Quit", func(): get_tree().quit()))
+		bs.add_child(_big("Quit", func(): Net.stop(); get_tree().quit()))
 	else:
 		var g := UI.frame(); panel = g; g.add_child(c); var sz := Vector2(632, 444)
 		match p:
 			"new":
 				_top(c, "New expedition"); c.add_child(_row("Name", UI.edit(o.name, "", func(t): o.name = t.validate_filename(), 300))); c.add_child(_row("Your name", UI.edit(Settings.profile.name, "", func(t): Settings.profile.name = t, 300))); c.add_child(_row("Crew", UI.tabs(["Solo", "Group"], o.crew, _crew))); c.add_child(UI.wrap(UI.label("A group gets a richer planet, dearer research and harder raids. Up to 8 can play either way.", 14, UI.DIM), 540))
-				c.add_child(_row("Let others join", UI.toggle(o.open, func(x): o.open = x))); c.add_child(_row("Password", _secret(o.get("lock", ""), func(t): o.lock = t))); c.add_child(_row("Open router port automatically (UPnP)", UI.toggle(o.upnp, func(x): o.upnp = x))); c.add_child(UI.gap()); var land := UI.button("Land", func(): _host({crew = o.crew, name = o.name if o.name != "" else "Expedition"}), true, 17); c.add_child(land); panel.set_meta("first", land)
+				for k in Data.RULES: c.add_child(_row(Data.RULES[k], UI.toggle(o.rules.get(k, true), func(x): o.rules[k] = x))); sz.y += 49.0
+				c.add_child(_row("Let others join", UI.toggle(o.open, func(x): o.open = x))); c.add_child(_row("Password", _secret(o.get("lock", ""), func(t): o.lock = t))); c.add_child(_row("Open router port automatically (UPnP)", UI.toggle(o.upnp, func(x): o.upnp = x))); c.add_child(UI.gap()); var land := UI.button("Land", func(): _host({crew = o.crew, name = o.name if o.name != "" else "Expedition", rules = o.rules}), true, 17); c.add_child(land); panel.set_meta("first", land)
 			"load":
 				var l := UI.v(6); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _top(c, "Load"); c.add_child(UI.scroll(l, Vector2(552, 320)))
 				for s in Saves.list():
@@ -97,5 +98,5 @@ func _saved(t: String, s: Dictionary, x: Control) -> Control:
 	var r := UI.h(14); r.custom_minimum_size.y = 40; if t != "": var n := UI.label(t, 15); n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; n.custom_minimum_size.x = 190; r.add_child(n)
 	r.add_child(UI.label(Saves.when(s.at).capitalize() if s.at > 0 else "", 14, UI.DIM)); r.add_child(UI.gap()); if s.time >= 0.0: r.add_child(UI.label(UI.clock(s.time) + " played", 14, UI.DIM))
 	r.add_child(x); return r
-func _host(q: Dictionary) -> void: Net.my_name = Settings.profile.name; Settings.save(); Loading.open(get_tree()); await get_tree().create_timer(0.9).timeout; q.lock = o.get("lock", ""); var e := Net.host(q, o.open, Net.PORT, o.upnp); if e != "": Loading.done(); notice(e); get_parent()._live()
-func _join(a: String) -> void: Net.my_name = Settings.profile.name; Settings.profile.last_ip = a; Settings.save(); note.text = "Connecting"; var e := Net.join(a.strip_edges()); if e != "": notice(e); get_parent()._live()
+func _host(q: Dictionary) -> void: Net.my_name = Settings.profile.name; Net.who = Settings.me(); Settings.save(); Loading.open(get_tree()); await get_tree().create_timer(0.9).timeout; q.lock = o.get("lock", ""); var e := Net.host(q, o.open, Net.PORT, o.upnp); if e != "": Loading.done(); notice(e); get_parent()._live()
+func _join(a: String) -> void: Net.my_name = Settings.profile.name; Net.who = Settings.me(); Settings.profile.last_ip = a; Settings.save(); note.text = "Connecting"; var e := Net.join(a.strip_edges()); if e != "": notice(e); get_parent()._live()

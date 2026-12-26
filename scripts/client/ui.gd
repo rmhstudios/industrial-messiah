@@ -236,7 +236,7 @@ class Keys extends Control:
 			for part in (l.split(GAP) if room > 0.0 else PackedStringArray([l])):
 				var bit := []; var y := 0.0
 				for m in _re.search_all(part):
-					var a := m.get_string(1); var parts: Array = [m.get_string()] if a == "" else (Pad.find(a) if Pad.on else [Pad.KEYS.get(a, a)])
+					var a := m.get_string(1); var parts: Array = [m.get_string()] if a == "" else (Pad.find(a) if Pad.on else [Pad.key_of(a)])
 					for q: String in parts: var g := 0 if a == "" else (1 if Pad.on else 2); var ww := UI.glyph_w(q, _gh()) + 3.0 if g == 1 else (_cap_w(q) + 3.0 if g else fo.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x); bit.append([g, q, y]); y += ww
 				if row and x + 22.0 + y > room: _rows.append([row, x]); W = maxf(W, x); row = []; x = 0.0
 				if row: x += 22.0

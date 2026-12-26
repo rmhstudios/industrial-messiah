@@ -5,6 +5,7 @@ extends Node
 signal changed
 signal sound   ## only volumes changed
 signal labels   ## other names for controller buttons
+signal fair   ## in or out of pranks
 const PATH := "user://settings.cfg"
 const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
 ## key: [label, group, kind, default, options or range, preset values, help]
@@ -51,6 +52,7 @@ const DEFS := {
 	pad_zone = ["Stick dead zone", "Controls", "range", 0.15, [0.05, 0.5, 0.01], [], "Raise it if the view drifts by itself."],
 	pad_buzz = ["Vibration", "Controls", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	pad_face = ["Button labels", "Controls", "opt", 0, ["Automatic", "Xbox", "PlayStation"], [], ""],
+	pranked = ["Pranks", "Game", "bool", true, [], [], "Friends may carry you, throw you and worse. Off: nobody can, and you cannot either."],
 	discord = ["Discord status", "Game", "bool", true, [], [], ""],
 	shake = ["Camera shake", "Game", "range", 1.0, [0.0, 1.0, 0.01], [], ""],
 	tempo = ["Slow blows", "Game", "bool", true, [], [], "Time catches its breath when a sword lands."],
@@ -69,7 +71,7 @@ const DEFS := {
 var v := {}
 var preset := 3
 var achievements := {}
-var profile := {name = "", rides = 0, planets = 0, last_ip = "", tips = [], look = ""}
+var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", tips = [], look = ""}
 var _t := 0.0; var _avg := 16.0
 var temp := false       ## when true nothing is written to disk (screenshots, trailer, tests)
 
@@ -84,6 +86,11 @@ func _ready() -> void:
 	else:
 		var n := RenderingServer.get_video_adapter_type(); use_preset(3 if n == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU else (0 if n == RenderingDevice.DEVICE_TYPE_CPU else 1), false)
 	apply()
+
+## By this a host knows you again, whatever you are called. Made once for this machine. Other players are not told: with it one could take your place.
+func me() -> String:
+	if Sim.hex_id(profile.id) == "": profile.id = Crypto.new().generate_random_bytes(8).hex_encode(); save()
+	return profile.id
 
 ## Written half a second later, off the busy moment that asked for it.
 func save() -> void: _save_in = 0.5
@@ -105,6 +112,7 @@ func put(k: String, val) -> void:
 	if DEFS[k][1] == "Sound": sound.emit()
 	elif k == "ui": _apply_in = 0.45
 	elif k == "pad_face": labels.emit()
+	elif k == "pranked": fair.emit()
 	elif not DEFS[k][1] in ["Game", "Controls"]: _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
 func use_preset(i: int, doit := true) -> void:
 	preset = i

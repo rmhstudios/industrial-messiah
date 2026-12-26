@@ -1,0 +1,30 @@
+# 16. Chariots of Fire
+
+**Goal.** Freight over distance, and something large on rails that does not stop for your friends. (2 Kings 2:11)
+
+**Approaches.** Longer streams (exist, dull), flying freight (seraph exists), **golden tracks with stations** (chosen).
+
+## Track
+`track`: cat "Logistics", 1 steel and 1 plate for 2 tiles, tech "chariots" at rank 6 (60000 talents, 200 steel, 60 motors, 100 gearsets). Laid by dragging like streams, on rock and on open ground, not in water, slope up to 0.35 a tile. Tiles join by themselves: straight, curve, and a switch where three meet. Crossing four ways is a plain crossing. Streams and tracks cross only by burrow. Track on open ground carries serpents' noise only while a chariot is on it.
+
+## Stations
+`stop`, 3 by 5 tiles beside a track, one side streams in, other side streams out, holds 400. A name. Mode for each: *Load* or *Unload*, and one wanted item or anything. `beacon`: a signal lamp on a track tile that divides it into blocks. One chariot in a block.
+
+## Chariots
+Bought at a stop: 20 steel, 8 motors, 10 gearsets, 4000 talents. Wheels and horses of flame, and 1 to 4 carts behind of 200 items each (5 steel, 5 plates each). At most 16.
+
+- **Orders**: a list of stops, each with *until full*, *until empty* or *for 5 to 120 s*. Set in the stop's or the chariot's window. It finds its way over the shortest free track, tries again every 2 s, says "No way to NAME" or "Waiting for NAME".
+- 14 m/s at best, 2 m/s² to speed up, 4 to stop. A block taken ahead: it stops before it. Without beacons all joined track is one block, so one chariot is always safe.
+- No power, no fuel: it burns by itself, brightly at night.
+- Two places to ride on each cart, by the foundation's seats. Anybody can take the reins of a standing one and drive it along the track by W and S. When they leave, it goes on with its orders.
+
+**It runs you over.** A person on the track in front of a moving one is thrown aside, 12 m/s and 7 up, unhurt. "NAME was taken by NAME's chariot" if somebody drove it, else "The chariot stayed not for NAME." Someone who opted out of pranks is stepped round: they are pushed gently aside. Raiders in front take 200 damage. Serpents bite chariots on open ground: it stands and burns low for 60 s, load kept.
+
+## Engine
+`native/src/rails.rs`, `NativeRails`: graph, ways, blocks, movement, for 16 chariots with 4 carts and 6000 tiles within 0.2 ms a tick on the server. Clients get track distance and speed 5 times a second and run them on themselves, like streams.
+
+## Balance
+The bot does not use them. They must not beat streams near home: a stop's own streams limit them to 300 items a minute each side.
+
+## Tests
+Joining, curves, switches, crossings. Way finding, broken way, station removed while under way, track removed beneath it. Two chariots, one loop, two blocks, 10 minutes: never in the same block, both keep moving. Opposed on one track: they wait and say so, no overlap. Loads and unloads exactly, nothing appears or vanishes over 30 minutes. Save in the middle of a trip. Thrown and refused. Screenshots of all shapes, by day and at night.

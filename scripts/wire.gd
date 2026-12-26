@@ -27,11 +27,11 @@ static func pack_people(rows: Array) -> PackedByteArray:
 	for a in rows:
 		s.put_32(a[0]); for i in 3: s.put_float(a[1][i])
 		s.put_half(wrapf(a[2], -PI, PI)); s.put_half(a[3]); s.put_u8(a[4]); s.put_u32(a[5]); s.put_u32(a[6]); s.put_u8(int(a[7]) | (int(a[8]) << 1)); s.put_double(a[9]); for i in 3: s.put_float(a[10][i])
-		s.put_float(a[11]); s.put_half(wrapf(a[12], -PI, PI))
+		s.put_float(a[11]); s.put_half(wrapf(a[12], -PI, PI)); s.put_32(a[13]); s.put_u8(a[14])
 	return s.data_array
 static func unpack_people(b: PackedByteArray) -> Array:
 	var s := StreamPeerBuffer.new(); s.data_array = b; var rows := []
 	for i in s.get_u8():
 		var a := [s.get_32(), Vector3(s.get_float(), s.get_float(), s.get_float()), s.get_half(), s.get_half(), s.get_u8(), s.get_u32(), s.get_u32()]; var bits := s.get_u8()
-		a.append_array([bits & 1 > 0, bits & 2 > 0, s.get_double(), Vector3(s.get_float(), s.get_float(), s.get_float()), s.get_float(), s.get_half()]); rows.append(a)
+		a.append_array([bits & 1 > 0, bits & 2 > 0, s.get_double(), Vector3(s.get_float(), s.get_float(), s.get_float()), s.get_float(), s.get_half(), s.get_32(), s.get_u8()]); rows.append(a)
 	return rows

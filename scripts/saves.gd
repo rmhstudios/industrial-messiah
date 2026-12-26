@@ -62,7 +62,8 @@ static func open(n: String, copy := "") -> Dictionary:
 	for f in tries:
 		var r := _open(f)
 		if r.has("sim"):
-			if (f == copy or (f == main and r.v != Data.VERSION)) and not NativeSaves.read(_os(main)).is_empty(): NativeSaves.pin(_os(main), _os(shelf(n)))   # what this one replaces stays, whatever comes
+			if (f == copy or (f == main and (r.v != Data.VERSION or r.format < Sim.FORMAT))) and not NativeSaves.read(_os(main)).is_empty(): NativeSaves.pin(_os(main), _os(shelf(n)))   # what this one replaces stays, whatever comes. So does the last one that an older game can read
+			elif r.format < Sim.FORMAT: NativeSaves.pin(_os(f), _os(shelf(n)))   # also when that is a copy, because the main file is damaged or gone
 			if f != main and copy == "": r.note = "The last save was %s. This one is from %s." % ["damaged" if FileAccess.file_exists(main) else "missing", when(int(f.get_file()))]
 			return r
 		if r.newer: return {error = "That save needs a newer version of the game"}   # an older copy would quietly throw progress away
@@ -74,7 +75,7 @@ static func _open(f: String) -> Dictionary:
 	var d = bytes_to_var(b); if d is Dictionary and d.get("format") is int and d.format > Sim.FORMAT: return {newer = true}
 	if not Sim.sound(d): return bad
 	var s = Sim.from_save(d); var m = bytes_to_var(r[1]) if r[1].size() >= 4 else {}
-	return {sim = s, note = "", newer = false, v = m.get("v", "") if m is Dictionary else ""} if s is Sim else bad
+	return {sim = s, note = "", newer = false, format = d.get("format", 0), v = m.get("v", "") if m is Dictionary else ""} if s is Sim else bad
 
 ## A time of day for today, with the date for older ones.
 static func when(at: int) -> String:

@@ -6,7 +6,7 @@ const AXES := {lx = JOY_AXIS_LEFT_X, ly = JOY_AXIS_LEFT_Y, rx = JOY_AXIS_RIGHT_X
 var good := true; var device := 0
 func run() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # goes on while the world stands still
-	looks(); await title(); await land(); await body(); await fight(); await building(); await windows(); await stations(); await vehicles(); await trouble()
+	looks(); await title(); await land(); await body(); await fight(); await building(); await windows(); await features(); await stations(); await vehicles(); await trouble()
 	print("BOT pad %s" % ("OK" if good else "FAILED"))
 	await wait(0.2); get_tree().quit(0 if good else 1)
 func note(s: String) -> void: print("  %6.1f s  %s" % [t, s])
@@ -44,8 +44,8 @@ func title() -> void:
 	m.ip = ""; Pad.at.text = ""; await press("a"); check("A on a text field opens the letters", Pad.typing())
 	await press("up"); await press("a"); await press("x"); await press("a"); await press("a"); check("letters arrive: %s" % m.ip, m.ip == "11"); m.found["10.0.0.9"] = ["IMSS", "Late", 2, 24545, Data.VERSION]; m._news = true; await frames(4); check("a crew showing up does not close the letters", Pad.typing())
 	await press("start"); check("Start finishes", not Pad.typing() and m.ip == "11"); check("the new crew is listed and reachable", await go("Join")); await press("b")
-	check("reach New expedition", await go("New expedition", "up")); await press("a"); check("starts on Land", words(Pad.at) == "Land"); await times("up", 3); await press("a"); check("solo or group", m.o.open or Pad.at is UI.Switch or m.o.crew == 1)
-	check("reach Land", await go("Land")); m.o.open = false; m.o.crew = 0; ev("a", true); await frames(6); ev("a", false); check("land", await until(func(): return main.world != null, 10.0))
+	check("reach New expedition", await go("New expedition", "up")); var rules := Data.RULES; Data.RULES = {}; await press("a"); check("no switch for what is not there", not shows("Pranks")); Data.RULES = {pranks = "Pranks"}; m.go("new"); await frames(4); check("one for what is", shows("Pranks")); Data.RULES = rules; m.go("new"); await frames(4); check("starts on Land", words(Pad.at) == "Land"); await times("up", 3); await press("a"); check("solo or group", m.o.open or Pad.at is UI.Switch or m.o.crew == 1)
+	check("reach Land", await go("Land")); m.o.open = false; m.o.crew = 0; m.o.rules.pranks = false; ev("a", true); await frames(6); ev("a", false); check("land", await until(func(): return main.world != null, 10.0)); check("with the rules chosen there", not Net.sim.rules.pranks and Net.sim.rules.plagues)
 func _tab(name: String, h) -> bool:
 	for i in 7:
 		if ["Display", "Lighting", "World", "Game", "Controls", "Sound"][h.set_tab] == name: return true
@@ -122,6 +122,57 @@ func mirror(hud) -> void:
 	var was := g.look.duplicate(); await go("Done"); for i in 3: await press("down")
 	await press("right"); await press("a"); await wait(0.4); check("A picks another: %s" % [g.look != was], g.look != was); check("it is on, and the host knows", Net.sim.players[w.my_id].guise == g.look and World.mine() == g.look)
 	g.undo(); check("and back", g.look == was); await wait(0.4); await press("b"); check("B closes", hud.win == null and w.player.glass == null and w.player.control)
+
+func shows(t: String) -> bool: return Pad.root().find_children("*", "", true, false).any(func(c): return (c is Label or c is Button) and c.text == t and c.is_visible_in_tree())
+## What a feature is to the client: it writes down what it is asked.
+class Probe_ extends Feature:
+	var told := []; var offer := {}; var mine := false; var takes := true; var said := {}; var steps := 0
+	func on(m: String, d: Variant) -> bool:
+		if m == "poked": told.append(["on", d])
+		return m == "poked"
+	func hello(d: Dictionary) -> void: told.append(["hello", d])
+	func state(d: Dictionary) -> void: said = d
+	func aim(_o: Vector3, _dir: Vector3) -> Dictionary: return offer.duplicate()
+	func use(t: Dictionary) -> bool: told.append(["use", t.by]); return true
+	func command(a: String) -> bool: told.append(["command", a]); return true
+	func released(a: String) -> void: told.append(["released", a])
+	func busy() -> bool: return mine
+	func press() -> bool: told.append(["press"]); return takes
+	func release() -> void: told.append(["release"])
+	func guard(down: bool) -> bool: told.append(["guard", down]); return takes
+	func step(_dt: float) -> void: steps += 1
+	func page() -> Array: return ["probe", "Probe"]
+	func draw_page(c: Control) -> void: w.hud._head(c, "Probe"); c.add_child(UI.button("Poke", func(): told.append(["poke"])))
+	func page_size() -> Vector2: return Vector2(500, 300)
+	func heard() -> Array: var l := told; told = []; return l
+class Rules_ extends Part:
+	var n := 0
+	func state() -> Dictionary: return {n = n} if n else {}
+func features() -> void:
+	var p := w.player; var s := Net.sim; var hud = w.hud; p.weapon = 0; p.pos = w.terrain.at(Vector2(40, 90)); p.yaw = PI; var r := Rules_.new(); s.add_part("probe", r); var f := Probe_.new(); w.add_feature("probe", f); await wait(0.6); check("a feature is there and steps", w.feature("probe") == f and f.steps > 10 and f.said == {} and w.feature("none") == null)
+	r.n = 3; await wait(0.7); check("hears its part", f.said == {n = 3}); r.n = 0; await wait(0.7); check("and when that falls silent", f.said == {}); s.emit.call("poked", 5); s.emit.call("obj", w.obj); check("gets a message World does not know: %s" % [f.told], f.heard() == [["on", 5]])
+	f.offer = {use = "poke", text = "Poke"}; await frames(3); check("its prompt", hud.prompt.visible and hud.prompt_l.text == "Poke"); await press("x"); check("X uses it: %s" % [f.told], f.heard() == [["use", "probe"]]); p.removing = true; await frames(2); check("not while dismantling", not p.target.has("by")); p.removing = false; f.offer = {}; await frames(2); check("and it goes", not p.target.has("by"))
+	await chord("x"); check("a free button under View is not taken", f.heard() == [] and hud.win != null); await press("b"); for k in [KEY_4, KEY_O, KEY_U, KEY_Y]: key(k, true); key(k, false)
+	await frames(3); check("nor are keys without a feature", f.heard() == [] and hud.win == null)
+	Pad.EXTRA = {hum = [KEY_U, "x", false], roll_up = [KEY_O, "l3", true], bone = [KEY_4, "swap", false]}; check("a row names its key", Pad.say("{hum}, {roll_up}, {bone}") == "U, O, 4")
+	await chord("x"); check("View and X hums: %s" % [f.told], f.heard() == [["command", "hum"], ["released", "hum"]]); check("no map after it", hud.win == null); check("and its button: %s" % Pad.say("{hum}, {roll_up}, {bone}"), Pad.say("{hum}, {roll_up}, {bone}") == "View + X, View + LS, Y"); await chord("l3"); check("View and L3", f.heard()[0] == ["command", "roll_up"])
+	ev("back", true); await frames(2); ev("x", true); await frames(4); check("held", f.heard() == [["command", "hum"]] and p.held("hum")); ev("x", false); ev("back", false); await frames(3); check("then falls silent", f.heard() == [["released", "hum"]])
+	ev("back", true); axis("rt", 1.0); await frames(8); check("View and RT talks, digs nothing", Pad.held("talk") and Pad.trigger("rt") == 0.0 and not p.lmb); axis("rt", 0.0); await frames(3); ev("back", false); await frames(3); var z: bool = Settings.v.tongue; await chord("b"); check("B under View and K are the tongue of angels", Settings.v.tongue != z); key(KEY_K, true); key(KEY_K, false); await frames(3); check("both the same: %s" % [f.told], Settings.v.tongue == z and f.heard() == [])
+	f.mine = true; ev("rt", true); await frames(4); check("busy hands: no digging", not p.lmb); ev("rt", false); ev("lt", true); await frames(4); check("nor guarding", not p.rmb); ev("lt", false); await frames(2); check("all of it reaches the feature: %s" % [f.told], f.heard() == [["press"], ["release"], ["guard", true], ["guard", false]])
+	ev("rt", true); f.mine = false; await frames(2); ev("rt", false); check("who took the press hears the end", f.heard() == [["press"], ["release"]]); f.mine = true; ev("rt", true); hud.open("map"); await frames(3); check("a window lets go: %s" % [f.told], f.heard() == [["press"], ["release"]]); ev("rt", false); await press("b")
+	f.takes = false; ev("rt", true); ev("lt", true); await frames(3); check("what it leaves is yours", p.lmb and p.rmb); ev("rt", false); ev("lt", false); await frames(3); check("and nothing more is said: %s" % [f.told], f.heard() == [["press"], ["guard", true]] and not p.lmb and not p.rmb); f.takes = true; f.mine = false
+	key(KEY_U, true); await frames(4); check("U is held: %s" % [f.told], f.heard() == [["command", "hum"]]); key(KEY_M, true); key(KEY_M, false); await frames(4); check("a window ends it", hud.win != null and f.heard() == [["released", "hum"]]); key(KEY_U, false); key(KEY_ESCAPE, true); key(KEY_ESCAPE, false); await frames(3)
+	for q in [[KEY_4, "bone"], [KEY_O, "roll_up"]]: key(q[0], true); key(q[0], false); await frames(3); check("key for %s" % q[1], f.heard()[0] == ["command", q[1]])
+	hud.open("map"); await frames(3); for k in [KEY_U, KEY_O]: key(k, true); key(k, false)
+	await frames(3); check("over a window only what opens one: %s" % [f.told], f.heard() == [["command", "roll_up"]]); hud.close(); await frames(3); Pad.EXTRA = {}
+	f.mine = true; mouse(true, MOUSE_BUTTON_RIGHT); mouse(false, MOUSE_BUTTON_RIGHT); check("right mouse", f.heard() == [["guard", true], ["guard", false]]); f.mine = false
+	await press("start"); await press("start"); await press("start"); await wait(0.2); check("its window is in the menu", await go("Probe")); await press("a"); await wait(0.2); check("and opens", hud.tab == "probe" and hud.win.custom_minimum_size == Vector2(500, 300)); check("reach its button", await go("Poke")); await press("a"); check("which works", f.heard() == [["poke"]]); await press("b"); check("B closes it", hud.win == null)
+	# pranks: the host's rule, my own word and the other's. Nothing to be seen of them until a feature needs them
+	var rules := Data.RULES; Data.RULES = {}; await press("start"); await wait(0.2); check("no rules, no window", shows("Your likeness") and not shows("World rules")); await press("start"); hud.set_tab = 3; hud.open("settings"); await frames(3); check("nor an option", shows("Camera shake") and not shows("Pranks")); Data.RULES = {pranks = "Pranks"}; hud.redo_settings(); await frames(3); check("with a rule there is one", shows("Pranks")); hud.set_tab = 0; hud.close(); await wait(0.2)
+	s.join(2, "Bo"); await wait(0.7); check("Bo may be pranked, a stranger and I may not", w.may_prank(2) and not w.may_prank(9) and not w.may_prank(1)); check("I decide here", w.chief())
+	await press("start"); await wait(0.2); check("World rules", await go("World rules")); await press("a"); await wait(0.2); await press("a"); await wait(0.2); check("A forbids pranks", hud.tab == "rules" and not s.rules.pranks and not w.may_prank(2)); await press("b"); check("B goes back to the menu", hud.tab == "pause"); await go("World rules"); await press("a"); await wait(0.2); check("the switch remembers", Pad.at is UI.Switch and not Pad.at.on); await press("a"); await press("start"); await wait(0.6); check("allowed again", w.may_prank(2))
+	Settings.put("pranked", false); check("I am out at once", not w.may_prank(2) and not s.players[1].fair); await wait(0.7); check("and stay out", not w.my_stat()[10]); Settings.put("pranked", true); await wait(0.7); check("in again", w.may_prank(2)); s.request(2, "fair", [false]); await wait(0.7); check("Bo is out", not w.may_prank(2)); s.leave(2); s.parts.erase("probe"); w.features.erase("probe"); f.queue_free(); Data.RULES = rules; await wait(0.3)
+
 ## A station by the controller alone: walk up, X, the highlight is on something useful, A buys, B closes.
 func stations() -> void:
 	var s := Net.sim; var hud = w.hud; s.techs.harvester = true; s.credits = 1e7; for k in Data.HARVESTER_COST: s.storage[k] = 900

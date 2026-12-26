@@ -34,6 +34,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Left mouse | dig, cut. Hold for a slow blade | T, P, M, I, J | research, market, map, stores, deeds |
 | Right mouse | guard. Late guards parry | E | use, enter, leave |
 | Alt | roll | F | autopilot, in a harvester |
+| N, or the thumb button of the mouse | hold to talk | K | speak Zhurakh |
 | 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
 
@@ -66,7 +67,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. On a serpent, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the seraph.
+While dismantling, RT or A takes a building away and B ends it. On a serpent, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the seraph, RT to talk for as long as you hold it, B for the tongue of angels.
 
 | In windows | |
 |---|---|
@@ -82,6 +83,8 @@ A on a text field opens letters to type with. If the controller comes loose whil
 ### With friends
 
 *New expedition*, switch on *Let others join*. People on your network see you under *Join a crew*. Over the internet, forward UDP 24545 or switch on UPnP and share your address.
+
+**Talk to each other** with N. Close by you hear a voice from where it is, further off by radio. With *Zhurakh* on, the others hear an old desert tongue in your voice instead of your words. Turning the microphone off, leaving it open and hearing yourself are under *Settings*, *Sound*. Mute someone under *Crew* in the pause menu.
 
 In a running expedition, *Invite friends* in the pause menu shows the address.
 

@@ -11,6 +11,7 @@ crate-type = ["cdylib"]
 godot = { version = "0.5", features = ["api-4-5"] }
 rayon = "1"
 rustc-hash = "2"
+unsafe-libopus = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

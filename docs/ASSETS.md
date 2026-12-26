@@ -14,6 +14,8 @@
 | `assets/fonts/Jost.ttf` | [Google Fonts](https://fonts.google.com/specimen/Jost) | SIL OFL 1.1, text beside the file. The logo |
 | `assets/fonts/Symbols.ttf` | four signs (◎ ✦ ✕ →) cut from [DejaVu Sans](https://dejavu-fonts.github.io) and renamed | Bitstream Vera licence, text beside the file |
 | Body and face proportions of people | base mesh of [MakeHuman](http://www.makehumancommunity.org), brought in by `tools/blender/human_import.py`, shaped and dressed in `people.py` | CC0 |
+| Voice codec | [unsafe-libopus](https://crates.io/crates/unsafe-libopus) 0.2, Opus 1.3.1 turned into Rust. With it: arrayref, num-complex, num-traits, autocfg | BSD 3-clause (Xiph.Org, Skype and others). arrayref BSD 2-clause, the rest MIT or Apache 2.0 |
+| Zhurakh, the desert tongue | `native/src/tongue.rs`, spoken from nothing. Words and sounds are our own | same as the project |
 | Shrine monkey | Blender's built-in Suzanne mesh | free to use |
 
 The game names all of them under *Credits* in the main menu (`Menu.THANKS`) and shows the licence texts there. `tools/licences.py` collects those of the Rust crates; run it after changing `native/Cargo.toml`.

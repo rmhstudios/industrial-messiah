@@ -66,7 +66,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `on(m, d)` | For a message `World._on` does not know. The first that answers true keeps it |
 | `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key |
 | `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other |
-| `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens |
+| `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens. `dropped(a)` comes instead when the controller is gone or the hand goes to the mouse. It calls `released` unless you say otherwise |
 | `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
 | `pad_mode()`, `hint()` | While busy: the row of `Pad.MAP` the controller goes by, and the line at the bottom of the screen. `""` for the usual ones |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |

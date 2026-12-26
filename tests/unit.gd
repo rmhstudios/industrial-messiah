@@ -477,6 +477,33 @@ func test_ride() -> void:
 	ok(b[4] < t.height(b[0], b[1]) + 0.3 and absf(b[3]) < 0.5, "lands and stands")
 	var j := NativeRide.new(); j.setup(t.nat)   # thrown about and stalled, it must never blow up
 	for i in 400: var s: Transform3D = j.sit(2, Vector2(sin(i * 0.9) * 3.0, i * 0.15), i * 0.7, Vector2(3.0, 4.2), [0.0, 0.001, 0.1, 0.016][i % 4]); ok(s.is_finite(), "springs stay finite") if not s.is_finite() else null
+## A dyed robe is four more numbers at the end of a look. Whatever colour comes in, it comes out as one a cloth may have.
+func test_dye() -> void:
+	var px := PackedByteArray(); for i in 81: px.append_array([255, 255, 255, 255] if i < 40 else [0x3a, 0x23, 0x49, 255])
+	var m := Look.mean(px); var plum := Color("3a2349"); for k in 3: ok(absf(m[k] - (40.0 + 41.0 * plum[k]) / 81.0) <= 1.0 / 255.0, "the average of 81 pixels: %s" % m)
+	ok(Look.mean(PackedByteArray()) == Color.WHITE, "nothing seen is white")
+	var b := Look.saint(5); var d := Look.dyed(b, Color("8fc48a")); ok(d.slice(0, Look.DYE) == b.slice(0, Look.DYE) and d != b and b == Look.saint(5), "only the new numbers change"); ok(Look.undyed(d) == b, "and go again")
+	ok(Look.robe_of(b) == Color(Look.CLOTHS[8]) and Look.robe_of(d) == Color("8fc48a"), "the robe: %s" % Look.robe_of(d)); b[Look.ROBE] = 1; b[Look.LINEN] = 3; ok(Look.robe_of(b) == Color(Look.CLOTHS[3]), "the linen raiment is all linen")
+	for c: String in Look.CLOTHS: ok(Look.robe_of(Look.dyed(b, Color(c))) == Color(c), "%s stays what it is" % c)
+	var lch := Look.CLOTHS.map(func(c): return Look.lch(Color(c))); var lo := Vector2(lch.map(func(q): return q.x).min(), lch.map(func(q): return q.y).min()); var hi := Vector2(lch.map(func(q): return q.x).max(), lch.map(func(q): return q.y).max())
+	var tries := [Color.WHITE, Color.BLACK, Color("ff0000"), Color("00ff00"), Color("0000ff"), Color("ffff00"), Color("00ffff"), Color("ff00ff"), Color(0.5, 0.5, 0.5), Color(4, -1, 0.5)]; var g := RandomNumberGenerator.new(); g.seed = 3; for i in 20000: tries.append(Color(g.randf(), g.randf(), g.randf()))
+	var worst := 0.0; var turned := 0.0; var again := 0
+	for c: Color in tries:
+		var l := Look.dyed(b, c); var q := Look.lch(Look.robe_of(l)); worst = maxf(worst, maxf(maxf(lo.x - q.x, q.x - hi.x), maxf(lo.y - q.y, q.y - hi.y))); if Look.clean(l) != l or Look.dyed(b, Look.robe_of(l)) != l: again += 1
+		if Look.lch(c.clamp()).y > 0.03: turned = maxf(turned, absf(angle_difference(q.z, Look.lch(c.clamp()).z)))
+	ok(worst < Look.SLACK, "every colour comes out within the cloths: %.4f off at most" % worst); ok(turned < 0.12, "of the same hue: %.3f off at most" % turned); ok(again == 0, "and stays so when it is read again (%d do not)" % again)
+	for c in [Color.WHITE, Color.BLACK, Color("ff0000")]: var r := Look.robe_of(Look.dyed(b, c)); ok(r != c and r.s < 0.6 and r.v > 0.35, "%s becomes %s" % [c.to_html(false), r.to_html(false)])
+	for n in range(1, d.size() + 1): var c := Look.clean(d.slice(0, n)); ok(c.size() == Look.SIZE and range(1, Look.SIZE).all(func(i): return c[i] < Look.span(i)) and (c[Look.DYE] == 1) == (n == Look.SIZE) and Look.clean(c) == c, "cut off after %d" % n)
+	var old := Look.any(4).slice(0, Look.DYE); ok(Look.clean(old).slice(0, Look.DYE) == old and Look.clean(old)[Look.DYE] == 0 and Look.clean(old) == Look.any(4), "a look from before is undyed and as it was")
+	# the linen takes a pale wash: between what it was and the dye, whatever it was. Robe and linen stay two tones, and none of it is white
+	var dye := Color("8fc48a"); var gap := func(x: Color, y: Color) -> float: return absf(x.r - y.r) + absf(x.g - y.g) + absf(x.b - y.b)
+	for q in [["white", 0], ["dark", 15], ["coloured", 2]]:
+		var l := Look.saint(5); l[Look.ROBE] = 0; l[Look.LINEN] = q[1]; var was := Color(Look.CLOTHS[q[1]]); ok(Look.linen_of(l) == was, "undyed %s linen is itself" % q[0]); l = Look.dyed(l, dye); var now := Look.linen_of(l)
+		ok(range(3).all(func(k): return now[k] >= minf(was[k], dye[k]) - 0.001 and now[k] <= maxf(was[k], dye[k]) + 0.001) and gap.call(now, was) > 0.15 and gap.call(now, dye) > 0.15, "%s linen: %s" % [q[0], now.to_html(false)])
+		if q[1] == 0: ok(absf(angle_difference(Look.lch(now).z, Look.lch(dye).z)) < 0.35 and Look.lch(now).y > 0.03, "white linen reads as that colour")
+		l[Look.ROBE] = 1; ok(Look.linen_of(l) == dye, "without wool the %s linen takes all of it" % q[0])
+	var odd := d.duplicate(); odd[Look.DYE] = 7; ok(Look.clean(odd) == d, "dyed is dyed"); odd[Look.DYE] = 0; ok(Look.clean(odd) == Look.saint(5), "undyed leaves nothing behind"); odd = d.duplicate(); for i in 3: odd[Look.DYE + 1 + i] = 0
+	ok(Look.clean(odd) == Look.dyed(d, Color.BLACK), "black from the wire is no black robe"); ok(range(30).all(func(i): return Look.any(i)[Look.DYE] == 0), "strangers are undyed")
 ## What a pilgrim looks like survives the settings file and the wire, and nonsense becomes somebody.
 func test_look() -> void:
 	ok(Look.plain().size() == Look.SIZE and Look.clean(Look.plain()) == Look.plain(), "the first pilgrim is valid")

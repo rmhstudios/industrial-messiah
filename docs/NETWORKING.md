@@ -42,6 +42,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | `held [on, seat, pos, seq]`: something gives you your place, or with `on` 0 you walk again from `pos`. Only to whom it concerns. `seq` is the number of your last request it takes in, older ones are dropped (`Player.told`) | when it happens | 0, reliable |
 | client to host | `leave_seat []`: getting off a seat. Not off a friend, nor out of a serpent | on use | 0, reliable |
 | client to host | `seated []`: asks for a `held`, whatever it says. `Player.climb` sends it after every request to get on or off | on use | 0, reliable |
+| both | `look`: what somebody looks like, the bytes of `Look` | when it changes, at most twice a second, the last one always (`World.wear`) | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
 
 **Tablets** (`scripts/sim/parts/tablets.gd`), all on channel 0, reliable, when they happen:

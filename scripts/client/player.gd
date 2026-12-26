@@ -127,7 +127,9 @@ func pad_do(a: String, press: bool, b := "") -> void:
 		"farther": if press and seeing(): see(false)
 		_: if press: command(a)
 ## The controller was put down, taken away or a window opened: nothing stays pressed.
-func pad_let_go() -> void: _drop(); lmb = false; rmb = false; _run = false; drag = Vector2i(9999, 0); path = []
+func pad_let_go() -> void:
+	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.dropped(a)
+	_drop(); lmb = false; rmb = false; _run = false; drag = Vector2i(9999, 0); path = []
 func _pad(dt: float) -> void:
 	if not Pad.on or not control: return
 	var v := Pad.look(dt); yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)

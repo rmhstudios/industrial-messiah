@@ -5,7 +5,7 @@ extends Feature
 const BOUGH := Vector3(2.4, 2.1, 2.6)   ## where the stem hangs, seen from the trunk. Over the ground the same as `Fruit.BOUGH`
 const HEART := Vector3(0, -0.23, 0)     ## the middle of the fruit, seen from there
 const NEAR := 5.0; const CONE := 14.0   ## metres over the ground and degrees within which you can take it
-const FAR := 40.0; const SEEN := 5.0    ## beyond so many metres it is a light: a core that stays so many pixels wide, and the gleam three times that
+const FAR := 40.0; const SEEN := 5.0    ## beyond so many metres it is a light: a core that stays so many pixels wide, and the gleam six times that
 const SWAY := 4.0; const WAIT := 1.5    ## degrees, and seconds after a bite until the host must have heard of it
 var at := Vector2.INF; var hang := []   ## where the tree stands, and [gift, rank that ripened it]
 var curses := {}                        ## curse -> seconds left, counted down here between two states
@@ -72,7 +72,7 @@ func _breathe() -> void:
 	_fruit.rotation.z = deg_to_rad(SWAY) * sin(_t * 1.31); _fruit.rotation.x = deg_to_rad(SWAY * 0.6) * sin(_t * 0.83 + 1.0); var c := get_viewport().get_camera_3d(); if c == null: return
 	_lamp.light_energy = 0.3 + 1.7 * w.sky.dark   # by day it would only wash out what it lights
 	var d := c.global_position.distance_to(_fruit.global_position); var wide := SEEN * 2.0 * tan(deg_to_rad(c.fov) * 0.5) * d / get_window().size.y; _star.visible = d > FAR; _star.scale = Vector3.ONE * wide   # wide: metres that make so many pixels there
-	var heart := _fruit.transform * HEART; _gleam.scale = Vector3.ONE * (maxf(1.0, wide * 3.0 / 0.6) if _star.visible else 1.0); _gleam.position = _fruit.transform.affine_inverse() * (heart + (heart - c.global_position).normalized() * (0.0 if _star.visible else 0.3))   # around the fruit, not over it
+	var heart := _fruit.transform * HEART; _gleam.scale = Vector3.ONE * (maxf(1.0, wide * 6.0 / 0.6) if _star.visible else 1.0); _gleam.position = _fruit.transform.affine_inverse() * (heart + (heart - c.global_position).normalized() * (0.0 if _star.visible else 0.3))   # around the fruit, not over it
 ## One after the other, all in the same place.
 func _tell(dt: float) -> void:
 	if _news.is_empty(): return

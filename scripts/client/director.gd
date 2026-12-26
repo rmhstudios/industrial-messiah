@@ -357,7 +357,7 @@ func _fruit() -> void:
 	p.pos = g.call(c + d * 6.0 + side * 0.8, 0.0); p.body_yaw = atan2(d.x, d.y); cam.fov = 60.0; var s := Net.sim; var hang: Vector3 = f._fruit.global_position; var under := Vector2(hang.x, hang.z)
 	match a.shot:
 		"fruit": cam.look_at_from_position(g.call(c - d * 1.0 + side * 10.5, 1.8), g.call(c + d * 3.0, 3.4)); cam.fov = 74.0
-		"fruit_night": cam.look_at_from_position(g.call(c + (side - d * 0.35).normalized() * 60.0, 3.0), g.call(c, 3.5)); cam.fov = 50.0
+		"fruit_night": p.pos = g.call(c - d * 90.0, 0.0); cam.look_at_from_position(g.call(c + d.rotated(TAU * 0.375) * 60.0, 3.0), g.call(c, 3.5)); cam.fov = 50.0
 		"fruit_eat": p.pos = g.call(under + d * 2.1 + side * 0.2, 0.0); p.camera_owned = true; p.first_person = true; p._in = 1.0; var v := under - p.p2(); p.yaw = atan2(-v.x, -v.y); p.body_yaw = p.yaw; p.pitch = 0.05
 		"fruit_shame":
 			var at := Vector2(0, 178); cam.fov = 40.0

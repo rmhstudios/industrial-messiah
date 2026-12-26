@@ -453,7 +453,7 @@ static func _flat(s: Sim) -> Vector2:
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
 const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, deeds = 0, crafter = 0, port = 0, pause = 0, rules = 0, invite = 0, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
-const UI_VIEWS := ["spawn", "early", "main", "armed", "place", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "finale"]
+const UI_VIEWS := ["spawn", "early", "main", "armed", "place", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "finale"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -486,6 +486,10 @@ func _ui() -> void:
 			"rank": h.prophecy(9); secs = 1.4
 			"dead": p.dead = true; m[2] = 0.0; m[4] = 7.0
 			"chat": h.toast("Ilyra   The harvester is full, I bring it home", "chat"); h.toast("Tahn   Serpent at the second field", "chat"); h._chat(true); h.chat.text = "On my way"
+			"vote", "voted", "votes":
+				w._on("vote", ["ui", "Who shall bear the blame?", ["Ilyra", "Tahn", "Bartholomew the Meek", "Nobody"] if q != "votes" else ["Ilyra", "Tahn", "Bartholomew the Meek", "Ruth", "Obadiah", "Noah", "Esther", "Dorcas", "Nobody"], 30.0, true]); w.feature("votes").step(9.0)
+				if q == "voted": w.feature("votes")._choose(2)
+				elif q == "votes": w._on("vote_end", ["ui", 2, [["Ilyra", 2], ["Tahn", 2], ["Bartholomew the Meek", 0], ["Ruth", 2], ["Obadiah", 2], ["Noah", 8], ["Esther", 8], ["Dorcas", 0]]])
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 		if UI_WINDOWS.has(q):
 			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i
@@ -494,10 +498,11 @@ func _ui() -> void:
 				h.open("machine")
 			else: h.open({build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
 			h.market_tab = i; if h.tab == "market": h._rebuild()
-		await get_tree().create_timer(secs).timeout; for l in _misfits(h): print("UI %s: %s" % [q, l])
+		await get_tree().create_timer(secs).timeout; w.feature("votes").step(0.0); for l in _misfits(h): print("UI %s: %s" % [q, l])
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if h.win: h.close()
 		if q == "chat": h._chat(false)
+		w._on("vote_end", ["ui", -2, []]); w.feature("votes").step(9.0)
 		for x in h.toasts.get_children(): x.queue_free()
 		if "ban_t" in h: h.banner.visible = false
 		if is_instance_valid(h.last): h._stay(); p.control = false

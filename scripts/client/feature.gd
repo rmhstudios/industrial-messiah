@@ -3,7 +3,7 @@ class_name Feature extends Node3D
 ## says when each of these is called. Its rules are in a Part of the same name. Make nodes in `_ready`: `w` and `id` are there by then,
 ## the other features may not be.
 
-const ACTIONS := ["dye", "speak", "tablets", "jawbone"]   ## keys that wait for a feature, see `command`
+const ACTIONS := ["dye", "speak", "tablets", "jawbone", "vote"]   ## keys that wait for a feature, see `command`
 
 var w: World
 var id := ""

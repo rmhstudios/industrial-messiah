@@ -6,7 +6,7 @@ const AXES := {lx = JOY_AXIS_LEFT_X, ly = JOY_AXIS_LEFT_Y, rx = JOY_AXIS_RIGHT_X
 var good := true; var device := 0
 func run() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # goes on while the world stands still
-	looks(); await title(); await land(); await body(); await fight(); await building(); await windows(); await features(); await stations(); await vehicles(); await trouble()
+	looks(); await title(); await land(); await body(); await fight(); await building(); await windows(); await features(); await voting(); await stations(); await vehicles(); await trouble()
 	print("BOT pad %s" % ("OK" if good else "FAILED"))
 	await wait(0.2); get_tree().quit(0 if good else 1)
 func note(s: String) -> void: print("  %6.1f s  %s" % [t, s])
@@ -154,6 +154,29 @@ func features() -> void:
 	s.join(2, "Bo"); await wait(0.7); check("Bo may be pranked, a stranger and I may not", w.may_prank(2) and not w.may_prank(9) and not w.may_prank(1)); check("I decide here", w.chief())
 	await press("start"); await wait(0.2); check("World rules", await go("World rules")); await press("a"); await wait(0.2); await press("a"); await wait(0.2); check("A forbids pranks", hud.tab == "rules" and not s.rules.pranks and not w.may_prank(2)); await press("b"); check("B goes back to the menu", hud.tab == "pause"); await go("World rules"); await press("a"); await wait(0.2); check("the switch remembers", Pad.at is UI.Switch and not Pad.at.on); await press("a"); await press("start"); await wait(0.6); check("allowed again", w.may_prank(2))
 	Settings.put("pranked", false); check("I am out at once", not w.may_prank(2) and not s.players[1].fair); await wait(0.7); check("and stay out", not w.my_stat()[10]); Settings.put("pranked", true); await wait(0.7); check("in again", w.may_prank(2)); s.request(2, "fair", [false]); await wait(0.7); check("Bo is out", not w.may_prank(2)); s.leave(2); s.parts.erase("probe"); w.features.erase("probe"); f.queue_free(); await wait(0.3)
+
+## The crew is asked something: digits, pointer and buttons answer, and never in the way of a fight.
+func voting() -> void:
+	var p := w.player; var s := Net.sim; var hud = w.hud; var f = w.feature("votes"); var over := []; var done := func(r: int, _v: Vote) -> void: over.append(r)
+	var ask := func(k: String, who: Array) -> void: s.parts.votes.ask(k, "Who shall it be?", ["Bo", "Cy", "Nobody"], who, 30.0, done, 2)
+	var said := func(): return s.parts.votes.now().said.get(1, -1)
+	var rows := func() -> Array: return range(9).filter(func(i): return f._rows[i].b.is_visible_in_tree())
+	var at := func(c: Control, click: bool) -> void:
+		var q := c.get_global_rect().get_center(); var m := InputEventMouseMotion.new(); m.position = q; m.global_position = q; get_viewport().push_input(m, true); await frames(4); if not click: return
+		q = c.get_global_rect().get_center(); for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = q; e.global_position = q; get_viewport().push_input(e, true)
+		await frames(4)
+	if is_instance_valid(Loading.now): Loading.now.visible = false   # without a screen nobody takes the cover away, and it is in the way of the pointer
+	s.join(2, "Bo"); await chord("b"); check("nothing to vote on: View and B do nothing", Pad.root() == null and not f.panel.visible); p.weapon = 0
+	ask.call("one", [1, 2]); await frames(4); check("a question", f.open_ and f.panel.visible and rows.call() == [0, 1, 2] and f._title.text == "Who shall it be?")
+	key(KEY_1, true); key(KEY_1, false); await frames(3); check("a digit answers it, and no sword is drawn", said.call() == 0 and p.weapon == 0 and f.picked == 0); check("only the answer remains", rows.call() == [0] and not f._rows[0].k.visible)
+	key(KEY_1, true); key(KEY_1, false); await frames(2); check("then it is a sword again", p.weapon == 1); key(KEY_2, true); key(KEY_2, false); await frames(2); check("and a tool, and the answer stays", p.weapon == 2 and said.call() == 0); p.weapon = 0
+	hud.open("map"); await frames(3); await at.call(f.panel, false); check("the free pointer opens it again: %s" % [rows.call()], rows.call() == [0, 1, 2]); await at.call(f._rows[1].b, true); check("and a click changes it", said.call() == 1); await at.call(hud.win, false); check("folded again", rows.call() == [1]); hud.close(); await frames(3)
+	await chord("b"); check("View and B: the controller is in the plate", Pad.root() == f.panel and Pad.at == f._rows[0].b and not p.control and rows.call() == [0, 1, 2]); await press("down"); await press("down"); await press("a"); check("A chooses and lets go", said.call() == 2 and Pad.root() == null and p.control)
+	await chord("b"); await press("b"); check("B only goes back", said.call() == 2 and Pad.root() == null and p.control and rows.call() == [2]); await chord("b"); key(KEY_F9, true); key(KEY_F9, false); await frames(3); check("and so does the keyboard", Pad.root() == null and p.control)
+	await chord("b"); await press("start"); check("Menu opens the menu from there", hud.tab == "pause" and Pad.root() == hud.win); await press("b"); check("and leaves both", Pad.root() == null and p.control and hud.win == null)
+	await chord("b"); s.request(2, "vote", ["one", 2]); await wait(0.4); check("all have spoken: %s %s" % [over, f._rows[2].n.text], over == [2] and not f.open_ and f.panel.visible and f._rows[2].n.text == "%s, Bo" % s.players[1].name); check("hands are free again", Pad.root() == null and p.control); await wait(6.2); check("the outcome goes", not f.panel.visible)
+	hud._chat(true); ask.call("two", [1, 2]); await frames(3); key(KEY_2, true); key(KEY_2, false); await frames(2); check("not while you write", said.call() == -1); hud._chat(false); key(KEY_4, true); key(KEY_4, false); await frames(2); check("nor a digit there is no answer for", said.call() == -1)
+	s.parts.votes.drop("two"); await frames(3); check("taken back: gone at once", not f.panel.visible and not f.open_); ask.call("three", [2]); await frames(3); p.weapon = 0; key(KEY_1, true); key(KEY_1, false); await chord("b"); check("who is not asked only looks on", f.panel.visible and not f.may and not f._rows[0].k.visible and p.weapon == 1 and Pad.root() == null); s.parts.votes.drop("three"); s.leave(2); p.weapon = 0; await wait(0.3)
 
 ## A station by the controller alone: walk up, X, the highlight is on something useful, A buys, B closes.
 func stations() -> void:

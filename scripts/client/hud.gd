@@ -42,7 +42,9 @@ func _ready() -> void:
 func _fit() -> void: bar.custom_minimum_size.x = clampf(root.size.x - 750.0, 200.0, 436.0)
 func _clear() -> void:
 	var y := top.size.y + 6.0 if top.visible and top.position.x < obj_card.size.x + 6.0 else 22.0; if obj_card.position.y != y: obj_card.position.y = y   # no room beside the lintel: the goal hangs under it
-	obj_card.modulate.a = 0.0 if y > 22.0 and (banner.visible or dead_box.visible) else 1.0   # and makes way for news
+	obj_card.modulate.a = 0.0 if crowded or y > 22.0 and (banner.visible or dead_box.visible) else 1.0   # and makes way for news
+var crowded := false: set = _crowd   ## something tall on the left needs its place, too
+func _crowd(on: bool) -> void: if on != crowded: crowded = on; _clear(); pin_card.modulate.a = obj_card.modulate.a
 ## The land as a carving, see shaders/disc.gdshader.
 func _land(s: Vector2, whole: bool) -> ColorRect:
 	var c := ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/disc.gdshader"); m.set_shader_parameter("high", land); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("size", s); m.set_shader_parameter("whole", whole); m.set_shader_parameter("r", RR); m.set_shader_parameter("span", RADAR * 2.0 / 2048.0); c.material = m; c.size = s; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
@@ -329,14 +331,18 @@ const ORDER := ["build", "research", "market", "map", "stores", "deeds"]
 func pad_mode() -> String: return w.player.pad_mode()
 func pad_let_go() -> void: w.player.pad_let_go()
 func pad_do(a: String, press: bool, b := "") -> void:
+	if a == "vote" and press: command("vote"); return   # leads to a plate, as the others lead to a window
 	var mine := a in ORDER or a in ["chat", "bare", "picture", "pause"]; if not mine: w.player.pad_do(a, press, b); return
 	if not press: return
 	if a != "pause": command(a)
 	elif win: close()
 	elif not is_instance_valid(last): open("pause")
-func pad_root() -> Control: return last if is_instance_valid(last) else win
+func pad_root() -> Control: return last if is_instance_valid(last) else (win if win else aside)
+var aside: Control   ## a plate of the picture itself that the controller moves through while no window is open
+func lead(c: Control) -> void: aside = c; w.player.control = c == null and win == null and not chat.visible and not is_instance_valid(last)
 func pad_back() -> void:
 	if is_instance_valid(last): _stay()
+	elif win == null: lead(null)
 	elif tab in ["settings", "rules"]: open("pause")
 	else: close()
 func pad_turn(d: int) -> void: if win and tab in ORDER: open(ORDER[posmod(ORDER.find(tab) + d, ORDER.size())])
@@ -349,7 +355,7 @@ func _freeze(x: bool) -> void:
 	if frozen != x: frozen = x; Net.halt = x; get_tree().paused = x; process_mode = Node.PROCESS_MODE_ALWAYS if x else Node.PROCESS_MODE_INHERIT
 func _exit_tree() -> void: _freeze(false)
 func _device() -> void:
-	_state()
+	_state(); if aside and not Pad.on: lead(null)
 	if Pad.on and chat.visible: _letters()
 func _letters() -> void: Pad.type(chat, func(t): chat.text_submitted.emit(t), _chat.bind(false))
 ## Stick: move about. Other stick: closer and farther.
@@ -370,13 +376,13 @@ func open(t: String) -> void:
 	elif t == "market" and not at_step("ore"): market_tab = 0
 	elif t == "market" and w.obj[0] == Data.step("harvester"): market_tab = 1
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
-	map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and t not in ["settings", "rules", "invite"]: _freeze(false)
+	aside = null; map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and t not in ["settings", "rules", "invite"]: _freeze(false)
 	Pad.mouse(true); _rebuild(true); Sfx.play("open")
 func open_machine(b: Factory.B) -> void: machine = b; open("machine")
 func close() -> void:
 	if nxt: nxt.win.queue_free(); nxt = {}
 	if cur: _put_away(cur); cur = {}; win = null
-	_freeze(false); w.player.control = true; Pad.mouse(false); Sfx.play("close"); Settings.save()
+	_freeze(false); aside = null; w.player.control = true; Pad.mouse(false); Sfx.play("close"); Settings.save()
 func on_build(_t: String) -> void: pass
 
 ## Windows with hundreds of parts take longer than a frame to make. So they are filled a few rows per frame, and the

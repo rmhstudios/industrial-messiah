@@ -1,0 +1,27 @@
+# 12. The Plagues
+
+**Goal.** Disasters that each ask for something different than more turrets. (Exodus 7 to 10)
+
+**Approaches.** More raid kinds (same answer), random breakdowns (annoyance), **four plagues, each with its own sight, its own effect and its own answer** (chosen). Four and no more: each must be learnt.
+
+## When
+From rank 4, only while somebody has been on for 10 minutes. Every 80 to 110 minutes of play one comes, never the same twice running, never during a raid, a Sabbath, a game or another plague. 60 s before, an omen says which: a sky, a sound, one line of scripture. It ends when it is answered, or by itself. `rules.plagues` switches them off. None destroys a building, none takes goods.
+
+| | What happens | Answer | By itself |
+|---|---|---|---|
+| **Frogs** | 6 + 2 per rank, at most 40, sit down on running streams. A stream with a frog on it stands still | Take them by hand (E, up to 4 at once) and let them go in open water or beyond the plateau's edge. Or fling them with the jawbone. Repelled ones do not return | 10 min |
+| **Locusts** | A cloud of 40 m settles on wind flowers, sunflowers and lilies, moves on every 40 s. Under it they give a tenth | Smoke and noise drive it: a burning bush within 25 m, a ram's horn set beneath it (may stand on rock for this), or four swings of any blade inside it. Driven off three times, it leaves for good | 8 min |
+| **Darkness** | Night "which may be felt": sight ends at 9 m, sunflowers give nothing, eyes see half as far. No raid is sent | Light. Seven lampstands burning within 60 m of the home end it. Each also gives 14 m of sight | 6 min |
+| **Blood** | Rivers and pools turn red, dew lilies stop, recipes that need water stand still. Nobody drinks | Cast wood into three springs, marked in the open water nearest home (Exodus 15:25): 10 "bitter wood", cut by hand from any fallen tree or bought from a passing trader | 10 min |
+
+**Lampstand**: a new building, cat "Defence", size 1, 6 kW, cost 12 plates and 6 wire, no technology, seven flames, a warm light of 14 m at night always. Useful at any time.
+
+**Frogs in the pack.** They are not items. Hands full of frogs can do nothing else. A frog may be put on a friend's head: it stays 60 s and croaks. That is a prank, by the rules.
+
+**Reward**: an answered plague gives the crew 6 minutes of wages at the present rate of earning, and a line in the chronicle by who did most.
+
+## Balance
+The bot answers each after 3 minutes. The campaign may become at most 4 % longer.
+
+## Tests
+Timing and exclusions. Frog blocks exactly its stream, its removal frees it, removing the stream moves the frog. Locust output. Lampstands counted only with power. Water kinds. Save in the middle. Each ends by its answer and by time. No building lost. Old rank 0-3 worlds see nothing. Screenshots of all four, by day.

@@ -355,7 +355,7 @@ func _held(dt: float) -> void:
 	vel = Vector3.ZERO; ground_speed = 0.0; grounded = false
 	body_yaw = lerp_angle(body_yaw, yaw if act or lmb or rmb else s.basis.get_euler().y, 1.0 - exp(-dt * 20.0)); if dead: return
 	if aboard(): _pose(dt, false, false, false, 0.0)
-	else: act = 0; anim = manner if manner else Figures.CARRIED if on < 0 else 0
+	else: act = 0; anim = manner if manner else Figures.CARRIED | (extra << 5 if extra == Figures.TABLETS else 0) if on < 0 else 0
 var _rel := Vector3.INF   ## the seat, from the feet of whoever carries you. INF: just got there
 ## Where you stand after getting off: beside a vehicle, in the air at the height of the seat. From anything else you drop as you are.
 func _off() -> Vector3:

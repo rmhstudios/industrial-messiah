@@ -564,7 +564,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	p.sat = p.worm
 	if p.worm and view.has(p.worm): var e: Dictionary = view[p.worm]; at = seat(e); p.yaw = e.yaw; an = Figures.RIDE; wp = 0; p.spd = 0.0
 	if p.on and (not me or pl.puppet): var s := seat_at(p.on, p.seat, id); at = s.origin; p.pos = at; p.spd = 0.0; if an not in FIGHTS: p.yaw = s.basis.get_euler().y
-	if p.on < 0: an = Figures.CARRIED; wp = 0   # fallen or not, and whether or not they know it yet
+	if p.on < 0: an = Figures.CARRIED; wp = wp if wp == Figures.TABLETS else 0   # fallen or not, and whether or not they know it yet. What they hold hangs down with the hands
 	elif p.dead: an = Figures.DEAD
 	elif me and an == Figures.WIND and pl.inside(): an = Figures.IDLE   # through your own eyes the blade stays in the picture until it is swung
 	if me and pl.glass: an = Figures.IDLE; wp = 0; p.look = p.yaw + clampf(wrapf(pl.glass.turned(), -PI, PI), -0.55, 0.55) * float(absf(wrapf(pl.glass.turned(), -PI, PI)) < 2.0)

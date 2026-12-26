@@ -347,7 +347,7 @@ func _sold() -> void:
 		await meet.call(c + Vector2(0, 3), 0.0)
 		for q in ["own", "back", "other"]:
 			for end in ["in", "out"]:
-				var at: Vector3 = mid.call(-2.4); var stop: Vector3 = mid.call(-0.5 if end == "in" else 4.5); f.drift = null; p.unbind(); s.let_go(b); var way: Drift = null; var n := 0
+				var at: Vector3 = mid.call(-5.6 if end == "in" else -2.4); var stop: Vector3 = mid.call(-0.5 if end == "in" else 4.5); f.drift = null; p.unbind(); s.let_go(b); var way: Drift = null; var n := 0
 				if q == "other": p.pos = mid.call(-0.5 if end == "in" else 4.5) + Vector3(0, 0, 4.5); eyes.call(true, -0.3); p.yaw = 0.0; b.pos = at; b.anim = Figures.FLOAT; b.yaw = -PI * 0.5; await wait.call(1.0); way = Drift.start(w.fac, Vector2(at.x, at.z))
 				else: b.pos = w.terrain.at(c + Vector2(-12, 9)); p.pos = at + Vector3.UP * 0.4; p.yaw = -PI * 0.5; eyes.call(q == "own", -0.15); p.camera_owned = true; await wait.call(0.6); f._into(true)
 				while n < 9:
@@ -599,7 +599,9 @@ func _ui() -> void:
 			"voices", "crew": for i in 3: s.join(2 + i, ["Ilyra", "Tahn", "Sabri of the long river"][i])
 			"prompt": p.target = {use = "stores", text = "Open the stores"}
 			"carried": p.target = {text = "{jump} break free from " + "W".repeat(24), bar = 0.5}   # no name is longer
-			"wade": for x: Factory.B in w.fac.all.values(): if x.kind == "belt" and w.feature("carry")._wet(w.terrain.at(x.center())): p.pos = w.terrain.at(x.center()); p.grounded = true; p.control = true; break
+			"wade":   # the usual row at its longest, and one key more
+				p.control = true; p.grounded = true
+				for x: Factory.B in w.fac.all.values(): if x.kind == "belt" and not w.feature("carry")._wet(p.pos): p.pos = w.terrain.at(x.center()); w.pool.anew(); for i in 4: w.pool.update(0.05, p.pos)
 		w.obj = [s.objective, 0.0]
 		await get_tree().create_timer(0.6).timeout
 		match q:

@@ -10,7 +10,7 @@ class P:
 	var block := false; var block_t := 0.0; var dodge := 0.0; var shield := false; var shield_hp := 0.0; var hurt_t := 0.0
 	var vehicle := 0; var worm := 0; var greet := 0; var dead := 0.0; var deaths := 0; var parries := 0; var press := ""; var press_t := 0.0; var cd := 0.0; var moving := false; var water := 100.0; var shade := false; var well := false; var inside := false; var parched := 0
 	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var look := 0.0; var hum := false   ## requests handled, time of the last position, what they steer
-	var id := ""; var heard := 0   ## of their machine, see `folk`, never told to anybody. heard: Net's, ms of the last word from them
+	var id := ""; var heard := 0   ## id: `folk_key` of their machine, never told to anybody. heard: Net's, ms of the last word from them
 	var fair := true   ## takes part in pranks, giving and taking
 	var on := 0; var seat := 0   ## what gives them their place: an entity, or minus the peer of a friend, and which place there. Only `hold` and `let_go` change it
 	func p2() -> Vector2: return Vector2(pos.x, pos.z)
@@ -190,10 +190,10 @@ func _done(id: String) -> float:
 
 # ---------------------------------------------------------------- players
 func join(peer: int, name: String, id: Variant = "") -> P:
-	var who := hex_id(id); if who != "": for o: P in players.values(): if o.id == who and o.peer != peer: leave(o.peer)   # their game crashed, and nobody had noticed yet
+	var who := folk_key(id); if who != "": for o: P in players.values(): if o.id == who and o.peer != peer: leave(o.peer)   # their game crashed, and nobody had noticed yet
 	var p := P.new(); p.peer = peer; p.id = who; var asked := name.strip_edges().left(20).strip_edges(); if asked == "": asked = "Worker"
 	p.name = _own_name(peer, asked, who)
-	p.pos = _arrival(peer); players[peer] = p; if players.size() > 1: toast(p.name + " joined the crew")
+	players[peer] = p; p.pos = _arrival(peer); if players.size() > 1: toast(p.name + " joined the crew")
 	var low := asked.to_lower()
 	for n in ["adam", "eve", "noah", "moses", "ruth", "esther", "jonah", "solomon"]: if low == n: ach("egg_name", peer); toast("The garden remembers that name.", "faith", peer)
 	if players.size() >= 8: ach("eight")
@@ -204,7 +204,9 @@ static func hex_id(x: Variant) -> String:
 	if not x is String or x.length() != 16: return ""
 	for c: String in x: if not c in "0123456789abcdefABCDEF": return ""
 	return x.to_lower()
-var folk := {}   ## who was here: id of their machine -> [name asked for, name given]. In the order they last came
+## What the world keeps instead: a save gets passed on, and nobody can take a place with this.
+static func folk_key(id: Variant) -> String: var x := hex_id(id); return x.sha256_text().left(16) if x != "" else ""
+var folk := {}   ## who was here: `folk_key` of their machine -> [name asked for, name given]. In the order they last came
 const FOLK := 64
 ## The name as asked for, or with a number if somebody here has it, in whatever letters. Beds, gear, votes and saves go by name.
 ## Who was here before under that name has the one they were given then. Names of people who are away are not kept for them.

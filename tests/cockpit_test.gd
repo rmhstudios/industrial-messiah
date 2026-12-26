@@ -79,16 +79,42 @@ class Bench_ extends Part:   # stands for any feature with seats
 		if act != "sit": return false
 		if a[1] != 9: s.hold(p, a[0], a[1])   # 9: too far away, it does not even get to hold
 		return true
-## Climbing on and off shows at once, and whatever the host makes of it, both sides agree in the end.
 ## The same id twice: a game that crashed is silent, and its place is taken over. One that still speaks was started twice on one machine.
 func test_again() -> void:
 	var s := Sim.new(5); Net.sim = s; var A := "00000000000000aa"; var h := s.join(1, "Host", A); var p := s.join(2, "Asher", "00000000000000bb"); var now := Time.get_ticks_msec(); Net.ready_peers = {1: true, 2: true}
 	h.heard = now - 60000; ok(Net._again(A) == "", "the host's own game cannot be gone"); ok(s.players.size() == 2, "and stays")
 	Net._apply_state(2, [Vector3.ZERO, 0.0, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, 1.0, 0, 0.0]); ok(p.heard >= now, "every word counts"); ok(Net._again("00000000000000BB") == "" and Net.ready_peers.has(2), "it still speaks: the new one is a stranger")
-	p.heard = Time.get_ticks_msec() - 2100; ok(Net._again("00000000000000BB") == "00000000000000bb" and not Net.ready_peers.has(2), "silent for 2 s: its place is free, and it hears nothing more"); ok(Net._again("cccccccccccccccc") == "cccccccccccccccc", "somebody else"); ok(Net._again([5]) == "", "nonsense")
+	p.heard = Time.get_ticks_msec() - 2100; ok(Net._again("00000000000000BB") == "00000000000000BB" and not Net.ready_peers.has(2), "silent for 2 s: its place is free, and it hears nothing more"); ok(Net._again("cccccccccccccccc") == "cccccccccccccccc", "somebody else"); ok(Net._again([5]) == "", "nonsense")
 	Net._welcome(3, "Asher", "00000000000000bb"); ok(not s.players.has(2) and s.players[3].name == "Asher" and s.players[3].heard > Time.get_ticks_msec() + 5000, "taken over. While they load nobody counts them as silent")
 	Net.sim = null; Net.ready_peers = {}
 	var had = Settings.profile.id; Settings.profile.id = "x"; var a: String = Settings.me(); ok(Sim.hex_id(a) == a and a != "" and Settings.me() == a and Settings.profile.id == a, "a machine has one id: made once"); Settings.profile.id = had; Settings._save_in = -1.0
+## A game as it was before people were known by their machine: it says and hears nothing but the version.
+class OldNet extends "res://scripts/net.gd":
+	func _ready() -> void:
+		super(); for c in multiplayer.connected_to_server.get_connections(): multiplayer.connected_to_server.disconnect(c.callable)
+		multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, Data.VERSION))
+	@rpc("any_peer", "reliable") func _hello(name_: String, version: String) -> void:
+		var id := multiplayer.get_remote_sender_id(); if ready_peers.has(id): return
+		if version != Data.VERSION: _turn_away(id, "Version mismatch: host runs %s" % Data.VERSION); return
+		_welcome(id, name_)
+## Two games in one: what the guest is told, "in" or why not, and "" if nobody answers it. Between real connections, since a call with an argument too many is lost there.
+func _knock(host: Node, guest: Node, id: String) -> String:
+	var said := [""]; for q in [["HallA", host], ["HallB", guest]]: var hall := Node.new(); hall.name = q[0]; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); q[1].name = "Net"; hall.add_child(q[1])
+	var port := randi_range(25000, 60000); host.dedicated = true; host.awake = true; host.host({seed = 5, name = "door"}, true, port); guest.who = id; guest.my_name = "Asher"
+	guest.message.connect(func(m, _d): if m == "welcome": said[0] = "in"); guest.failed.connect(func(t): said[0] = t); guest.join("127.0.0.1", port)
+	var end := Time.get_ticks_msec() + 5000; while said[0] == "" and Time.get_ticks_msec() < end: await get_tree().process_frame
+	if said[0] == "in": var p: Sim.P = host.sim.players.values()[0]; said[0] = "in as %s, %s" % [p.name, "known" if p.id == Sim.folk_key(id) and p.id != "" else "not known"]
+	guest.stop(); host.stop(); for q in [host, guest]: q.get_parent().free()
+	return said[0]
+## Old and new hosts and guests, all with the same number: whoever does not fit is told so, and nobody waits for ever.
+func test_hello() -> void:
+	var was: bool = Settings.temp; Settings.temp = true; var New: GDScript = load("res://scripts/net.gd"); var A := "00000000000000aa"; var V := Data.VERSION
+	for q in [["new to new", New.new(), New.new(), A, "in as Asher, known"], ["without an id", New.new(), New.new(), "", "in as Asher, not known"], ["old to old", OldNet.new(), OldNet.new(), A, "in as Asher, not known"],
+		["old to new", New.new(), OldNet.new(), A, "The host runs a newer build of %s" % V], ["new to old", OldNet.new(), New.new(), A, "The host runs an older build of %s" % V]]:
+		var got: String = await _knock(q[1], q[2], q[3]); ok(got == q[4], "%s: \"%s\"" % [q[0], got])
+	for q in [[V + " " + A, ""], [V + " -", ""], [V + " - something of tomorrow", ""], [V, "The host runs a newer build of %s" % V], ["0.1 " + A, "Version mismatch: host runs %s" % V], ["0.1", "Version mismatch: host runs %s" % V], ["", "Version mismatch: host runs %s" % V], [" " + V, "Version mismatch: host runs %s" % V]]: ok(New.misfit(q[0]) == q[1], "\"%s\": %s" % [q[0], New.misfit(q[0])])
+	Settings.temp = was
+## Climbing on and off shows at once, and whatever the host makes of it, both sides agree in the end.
 func test_seats() -> void:
 	var s := Sim.new(5); s.add_part("bench", Bench_.new()); var a := s.join(1, "A"); var b := s.join(2, "B"); var c := s.join(3, "C"); var at := s.terrain.at(Vector2(70, 70)); for q: Sim.P in [a, b, c]: q.pos = at
 	var h := s.spawn("harvester", Vector2(75, 70)); h.maxhp = 600.0; h.hp = 600.0; var w := Hall.new(); w.terrain = s.terrain; w.fac = s.fac; w.ents.w = w; w.player.w = w; w.nat.setup(8); var v := w.ents; var p := w.player; Net.sim = s; Net.sent = 0; s.trust = true; p.control = true

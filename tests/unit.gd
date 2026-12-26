@@ -357,26 +357,27 @@ func test_names() -> void:
 	ok(seen.size() == s.players.size(), "ten and more too: %s" % [seen.keys()]); s = sim(); s.join(1, "Asher"); ok(n.call(1, "Asher") == "Asher", "nobody stands in their own way")
 ## Who comes back is known by the id of their machine, and has the name again that their gear and bed go by. Also when their old self still stands there.
 func test_folk() -> void:
-	var s := sim(); s.gear = {}; var A := "00000000000000aa"; var B := "00000000000000bb"; var t := Probe_.new(); s.add_part("probe", t); var told := []; s.emit = func(m, d, to = 0): told.append([m, d, to])
+	var s := sim(); s.gear = {}; var A := "00000000000000aa"; var B := "00000000000000bb"; var ka := Sim.folk_key(A); var kb := Sim.folk_key(B); var t := Probe_.new(); s.add_part("probe", t); var told := []; s.emit = func(m, d, to = 0): told.append([m, d, to])
 	var n := func(peer: int, name: String, id: Variant = "") -> String: return s.join(peer, name, id).name
 	ok(n.call(2, "Asher", A) == "Asher" and n.call(3, "Asher", B) == "Asher 2", "two of them"); s.gear["Asher"] = ["shield"]; s.gear["Asher 2"] = ["bag"]; s.leave(2); s.leave(3)
 	ok(n.call(4, "Asher", B) == "Asher 2" and s.has_gear(s.players[4], "bag") and not s.has_gear(s.players[4], "shield"), "the second one stays the second, also alone"); ok(n.call(5, "asher", A) == "Asher" and s.has_gear(s.players[5], "shield"), "and the first the first")
 	# a crash: the old connection has not been given up yet
 	s.players[5].pack = {plate = 7}; var had: int = s.storage.get("plate", 0); var b := s.fac.add("bed", Vector2i(20, 20), 0); s.beds["Asher"] = b.id; t.gone.clear()
-	ok(n.call(6, "Asher", A) == "Asher" and not s.players.has(5) and s.players.size() == 2, "they take their own place"); ok(t.gone == ["Asher"] and s.storage.get("plate", 0) == had + 7, "the old one left as anybody does"); var bed := s._arrival(6); ok(Vector2(bed.x, bed.z).distance_to(b.center()) < 0.1 and s.has_gear(s.players[6], "shield"), "their own bed and gear")
+	ok(n.call(6, "Asher", A) == "Asher" and not s.players.has(5) and s.players.size() == 2, "they take their own place"); ok(t.gone == ["Asher"] and s.storage.get("plate", 0) == had + 7, "the old one left as anybody does"); ok(s.players[6].p2().distance_to(b.center()) < 0.1 and s.has_gear(s.players[6], "shield"), "in their own bed, with their gear")
 	# nothing is kept for who is away, and who lost their name for a day has it again later
 	s.leave(6); ok(n.call(7, "Asher") == "Asher" and s.has_gear(s.players[7], "shield"), "from a new machine by name, as always"); ok(n.call(8, "Asher", A) == "Asher 3", "taken: a number"); s.leave(7); s.leave(8); ok(n.call(9, "Asher", A) == "Asher", "free again"); s.leave(9)
 	ok(n.call(9, "Boaz", A) == "Boaz", "who asks for another name gets it"); s.leave(9); ok(n.call(9, "Boaz", A) == "Boaz", "and keeps it"); s.leave(9)
 	# the id comes from outside
 	var size := s.folk.size(); for x in [null, 5, 1.5, [], {}, "", "abc", A + "0", A.left(15), "g".repeat(16), "+" + A.left(15), "a".repeat(100000), A.to_utf8_buffer(), &"00000000000000aa"]: s.join(20, "Odd", x); s.join(21, "Odd", x); ok(s.players.has(20) and s.players[20].id == "" and s.players[21].name == "Odd 2" and s.folk.size() == size, "no id: %s" % str(x).left(20)); s.leave(20); s.leave(21)
 	# nobody else hears of it
-	n.call(10, "Cain", A); for x in [told, s.slow_state(), s.welcome(10), s.player_snapshot(), s.me(10), s.ent_snapshot()]: ok(not str(x).contains(A) and not str(x).contains(B), "it is not told")
+	n.call(10, "Cain", A); for x in [told, s.slow_state(), s.welcome(10), s.player_snapshot(), s.me(10), s.ent_snapshot()]: ok(not [A, B, ka, kb].any(func(k): return str(x).contains(k)), "it is not told")
+	ok(s.folk.has(ka) and ka.length() == 16 and not str(s.to_save()).contains(A), "nor is it in the save, only what is made from it")
 	# saved, and bounded
 	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var u := Sim.from_save(d.duplicate(true)); ok(u.folk == s.folk and u.join(1, "Asher", B).name == "Asher 2", "saved"); d.erase("folk"); ok(Sim.sound(d) and Sim.from_save(d.duplicate(true)).folk == {}, "an older save")
-	for x in [5, [1], {A: 5, B: ["x"], 7: ["a", "b"], "zz": ["a", "b"]}, {A: ["a", 5], B: [1, "b"]}]: d.folk = x; ok(Sim.sound(d) and Sim.from_save(d.duplicate(true)).folk == {}, "strange: %s" % [x])
-	d.folk = {A: ["Asher", "Asher 2"], B: 5}; ok(Sim.from_save(d.duplicate(true)).folk == {A: ["Asher", "Asher 2"]}, "what is right of it stays")
+	for x in [5, [1], {ka: 5, kb: ["x"], 7: ["a", "b"], "zz": ["a", "b"]}, {ka: ["a", 5], kb: [1, "b"]}]: d.folk = x; ok(Sim.sound(d) and Sim.from_save(d.duplicate(true)).folk == {}, "strange: %s" % [x])
+	d.folk = {ka: ["Asher", "Asher 2"], kb: 5}; ok(Sim.from_save(d.duplicate(true)).folk == {ka: ["Asher", "Asher 2"]}, "what is right of it stays")
 	s.leave(4); for i in 100: s.join(100, "P%d" % i, "%016x" % (4096 + i)); s.leave(100)
-	ok(s.folk.size() == 64 and s.folk.has(A) and not s.folk.has(B) and s.folk.has("%016x" % 4195) and not s.folk.has("%016x" % 4096), "at most 64, the oldest who is away goes first: %d" % s.folk.size())
+	ok(s.folk.size() == 64 and s.folk.has(ka) and not s.folk.has(kb) and s.folk.has(Sim.folk_key("%016x" % 4195)) and not s.folk.has(Sim.folk_key("%016x" % 4096)), "at most 64, the oldest who is away goes first: %d" % s.folk.size())
 ## Every happening is told once, with who did it.
 func test_happenings() -> void:
 	var s := sim(); var t := Probe_.new(); s.add_part("probe", t); s.raid_t = 1e9; s.credits = 1e9; var p := s.join(1, "A"); p.pos = s.terrain.at(Vector2(24, 24)); var told := func(what: String) -> Array: return t.told.filter(func(h): return h[0] == what).map(func(h): return h.slice(1))

@@ -18,7 +18,7 @@ var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status :
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
 	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); ready_peers.erase(id); _me.erase(id); _door.erase(id))
-	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, Data.VERSION, who))
+	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, "%s %s" % [Data.VERSION, who if who != "" else "-"]))
 	multiplayer.connection_failed.connect(func(): stop(); failed.emit("Could not reach that server"))
 	multiplayer.server_disconnected.connect(func(): stop(); failed.emit("The host closed the session"))
 
@@ -96,13 +96,21 @@ func _said(r: int) -> void:
 	_tell = false
 
 # ---------------------------------------------------------------- client -> server
-@rpc("any_peer", "reliable") func _hello(name: String, version: String, id_: Variant = "") -> void:
+## Two arguments for good: a host that takes another number of them never runs this, and the guest waits for ever. Whatever else there is to
+## say stands behind the version, "0.5.0 0123456789abcdef", or "-" for no id. To an older host that is another version, and it says so.
+@rpc("any_peer", "reliable") func _hello(name: String, version: String) -> void:
 	var id := multiplayer.get_remote_sender_id(); if sim == null: return
 	if ready_peers.has(id) or _door.has(id): return
-	if version != Data.VERSION: _turn_away(id, "Version mismatch: host runs %s" % Data.VERSION); return
-	if lock == "": _welcome(id, name, id_); return
+	var why := misfit(version); if why != "": _turn_away(id, why); return
+	var id_ := version.get_slice(" ", 1); if lock == "": _welcome(id, name, id_); return
 	_door[id] = [Crypto.new().generate_random_bytes(16), name.left(40), Sim.hex_id(id_)]; _msg.rpc_id(id, "lock", _door[id][0])
 	get_tree().create_timer(10.0).timeout.connect(func(): if _door.has(id): _turn_away(id, "No answer from you"))
+
+## Why somebody who says this cannot join, or "". A version alone is a build from before there were ids, even with our own number.
+const MISFIT := "Version mismatch: host runs %s" % Data.VERSION
+static func misfit(version: String) -> String:
+	var q := version.split(" "); if q[0] != Data.VERSION: return MISFIT
+	return "" if q.size() > 1 else "The host runs a newer build of %s" % Data.VERSION
 
 ## A crew can have a password. It never travels: the host sends 16 random bytes, the guest sends back what those and the
 ## password make together. One try for each connection, and the refusal takes a second, so guessing is slow.
@@ -121,12 +129,12 @@ func _turn_away(id: int, why: String) -> void:
 ## has started the game twice, and the second one plays as a stranger. So does whoever joins their own game: the host cannot be gone.
 const SILENT := 2000; const LOADING := 20000   ## ms. Nobody speaks while their world is built
 func _again(id_: Variant) -> String:
-	var k := Sim.hex_id(id_); if k == "": return ""
+	var k := Sim.folk_key(id_); if k == "": return ""
 	for p: Sim.P in sim.players.values():
 		if p.id != k: continue
 		if p.peer == 1 or Time.get_ticks_msec() - p.heard < SILENT: return ""
 		ready_peers.erase(p.peer); if _alive(p.peer): multiplayer.multiplayer_peer.disconnect_peer(p.peer)
-	return k
+	return id_
 func _welcome(id: int, name: String, id_: Variant = "") -> void:
 	var p := sim.join(id, name, _again(id_)); p.heard = Time.get_ticks_msec() + LOADING; var w := sim.welcome(id); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)
 func send(act: String, args := []) -> int:
@@ -164,7 +172,7 @@ func _emit(msg: String, data: Variant, peer := 0) -> void:
 		if id == 1 and not dedicated: message.emit(msg, data)
 		elif ready_peers.has(id) and _alive(id): _msg.rpc_id(id, msg, data)
 @rpc("authority", "reliable") func _msg(msg: String, data: Variant) -> void:
-	if msg == "kick": stop(); failed.emit(data); return
+	if msg == "kick": stop(); failed.emit(data if data != MISFIT else "The host runs an older build of %s" % Data.VERSION); return   # our own number: from before there were ids
 	if msg == "lock": _answer.rpc_id(1, proof(data, key) if key != "" else PackedByteArray([0])); return
 	if msg == "party":   # a dedicated server does not know its own address, but we found it
 		party = data; if party.at.is_empty() and not _joined.begins_with("127."): party.at = [_joined]

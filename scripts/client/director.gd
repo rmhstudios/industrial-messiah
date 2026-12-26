@@ -307,7 +307,7 @@ func _sold() -> void:
 	var view := func(from: Vector3, to: Vector3, lens := 40.0) -> void: p.camera_owned = false; p.first_person = false; p._in = 0.0; cam.fov = lens; cam.look_at_from_position(from, to)
 	var eyes := func(on: bool, pitch: float) -> void: p.camera_owned = on; p.first_person = on; p.pitch = pitch
 	var meet := func(at: Vector2, yaw: float) -> void:
-		s.let_go(b); s.let_go(s.players[w.my_id]); p.unbind(); s.parts.carry.rest.clear(); f.rest.clear(); p.pos = w.terrain.at(at); p.vel = Vector3.ZERO; p.yaw = yaw; p.body_yaw = yaw; b.pos = w.terrain.at(at + Vector2(-sin(yaw), -cos(yaw)) * 1.4); b.yaw = yaw; b.anim = 0; w.tv.update(p.pos, 0.0, true); await wait.call(0.8)
+		s.let_go(b); s.let_go(s.players[w.my_id]); p.unbind(); s.parts.carry.rest.clear(); f.rest.clear(); s.parts.carry.chain.clear(); f.chain.clear(); p.pos = w.terrain.at(at); p.vel = Vector3.ZERO; p.yaw = yaw; p.body_yaw = yaw; b.pos = w.terrain.at(at + Vector2(-sin(yaw), -cos(yaw)) * 1.4); b.yaw = yaw; b.anim = 0; w.tv.update(p.pos, 0.0, true); await wait.call(0.8)
 	p.control = true; await wait.call(2.0)
 	if want.call("carry") or want.call("throw"):
 		await meet.call(c + Vector2(-6, -8), -PI * 0.5); w.ents.dress(2); f.take_up(2, "lift", Data.CARRY.pace); _key(KEY_W, true); await wait.call(0.9)

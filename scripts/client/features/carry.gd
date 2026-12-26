@@ -6,10 +6,11 @@ extends Feature
 const C := Data.CARRY
 var drift: Drift               ## the way down the stream you lie in, or null
 var _t := 0.0; var _lie := false; var _bend := 0.0; var _slide := Vector3.ZERO   ## seconds in it, was it your own wish, until the next splash, what a turned stream has yet to make good
-var _was := 0; var _held_t := 0.0; var _kicks := 0   ## what you hung on a frame ago, how long, and how often you kicked
+var _was := 0                  ## what you hung on a frame ago
 var _bore := 0                 ## whom you carried a frame ago
 var _kneel := 0.0; var _hurt := 0.0
 var rest := {}                 ## peer -> until when the host lets nobody lift them, on `_now`
+var chain := {}                ## peer -> [first lift, kicks, when it is forgotten], on `_now`: one prank, however often they are caught. See the rules
 var gone := {}                 ## peer who was sold -> until when they are hidden at most
 var _shop := 0; var _shop_t := 0.0   ## the Tower you floated into, and how long you have waited for its answer
 var _air := {}                 ## peer you threw -> their flight as you see it, see _fly
@@ -22,7 +23,7 @@ func _asleep() -> bool: return w.title or w.player.puppet
 # ---------------------------------------------------------------- what you see and press
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var p := _me(); var q := w.ents.load_()
-	if p.on < 0: return {text = "{jump} break free from " + String(w.stat(-p.on)[1]).replace("{", "").replace("}", ""), bar = maxf(float(_kicks) / C.kicks, _held_t / C.most)} if p.seat == 0 else {}
+	if p.on < 0: return {text = "{jump} break free from " + String(w.stat(-p.on)[1]).replace("{", "").replace("}", ""), bar = _spent()} if p.seat == 0 else {}
 	if _shop: return {}
 	if drift: return {text = "{walk} stand up"} if _t < 4.0 and not drift.under else {}
 	if p.tumbling or p.guide.is_valid(): return {}
@@ -34,10 +35,14 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var best := {}; var near := C.reach as float; o += dir * maxf(0.0, (p.pos - o).dot(dir)); var eyes := p.pos + Vector3.UP * 1.7; var far := near + 1.0
 	for id: int in w.ents.people:
 		var a: Dictionary = w.ents.people[id]; if id == w.my_id or a.on or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(id): continue
-		var d: float = p.pos.distance_to(a.at); if d > near or rest.get(id, 0.0) > _now or not w.may_prank(id) or (a.at - p.pos).dot(p.fwd()) <= d * 0.3: continue
+		var d: float = p.pos.distance_to(a.at); if d > near or _rests(id) or not w.may_prank(id) or (a.at - p.pos).dot(p.fwd()) <= d * 0.3: continue
 		var there := _off(o, dir * far, a.at) < 0.45; if not there and (p.inside() or _off(eyes, dir * far, a.at) > 0.45): continue
 		near = d; best = {use = "lift", id = id, text = "Carry %s" % w.stat(id)[1], late = true, aside = not there}   # who wants to drive off does not lift whoever stands in the way
 	return best
+## The host would refuse: free from the last prank, or this one has lasted long enough.
+func _rests(q: int) -> bool: var c: Array = chain.get(q, [_now, 0, 0.0]); return rest.get(q, 0.0) > _now or _now < c[2] and _now - c[0] >= C.most
+## How much of the prank with you is over, 0 to 1.
+func _spent() -> float: var c: Array = chain.get(w.my_id, [_now, 0, 0.0]); return maxf(float(c[1]) / C.kicks, (_now - c[0]) / C.most)
 static func _off(o: Vector3, way: Vector3, at: Vector3) -> float: var l := Geometry3D.get_closest_points_between_segments(o, o + way, at, at + Vector3.UP * 1.8); return l[0].distance_to(l[1])
 func use(t: Dictionary) -> bool:
 	match t.get("use", ""):
@@ -66,7 +71,7 @@ func take_up(q: int, act: String, how: float, place := 0) -> void:
 	var p := _me(); p.unbind(); p.set_build(""); p.pad_let_go(); p.act = 0; w.ents.claim(q, -w.my_id, place); p.pace = how; p.bound = true; p.manner = Figures.CARRY; _bore = q; Sfx.play("cloth", p.pos); Net.send(act, [q])
 func _put(at: Vector3) -> void:
 	var q := w.ents.load_(); if q == 0: return
-	if w.ents.people[q].seat == 0: rest[q] = _now + C.rest
+	if w.ents.people[q].seat == 0: rest[q] = _now + C.rest; chain.erase(q)
 	w.ents.claim(q, 0, 0, at); _empty(); Sfx.play("cloth", at); Net.send("set_down", [at])
 ## Where somebody stands who is set down: a step ahead, or beside you if there is a wall.
 func _step_ahead() -> Vector3:
@@ -77,7 +82,7 @@ func _step_ahead() -> Vector3:
 	return p.pos
 func _throw(q: int) -> void:
 	var p := _me(); var from: Vector3 = w.ents.people[q].at; var v := p.fwd() * C.throw.x + Vector3.UP * C.throw.y + Vector3(p.vel.x, 0, p.vel.z) + p.push
-	w.ents.claim(q, 0, 0, from); _empty(); _air[q] = {at = from, v = v, from = from, path = PackedVector3Array(), down = 0.0, flew = 0.0, fell = 0.0, ease = 0.0, pace = 0.0}; _fly(q, 0.0); Sfx.play("swing", from); Net.send("throw", [from, v])
+	w.ents.claim(q, 0, 0, from); _empty(); _air[q] = {at = from, v = v, from = from, path = PackedVector3Array(), down = 0.0, flew = 0.0, fell = 0.0, ease = 0.0, pace = 0.0}; _fly(q, 0.0); Sfx.play("swing", from); Net.send("throw", [from, v, q])
 func _empty() -> void: _bore = 0; if _me().manner == Figures.CARRY: _me().unbind()
 ## You see your throw at once, by the same rule as Player.fling. What their own machine makes of it arrives a round trip or two later, on the
 ## same path. So yours runs to its end, and theirs takes over once it has come down as well, or has left the path: then they hit something you do not see.
@@ -105,10 +110,10 @@ static func _astray(a: Dictionary, at: Vector3) -> bool:
 # ---------------------------------------------------------------- being carried
 func _kick() -> void:
 	var p := _me(); if p.seat != 0 or p.dead: return
-	_kicks += 1; Sfx.play("cloth", p.pos); if w.me(): w.figs.nat.restart(w.me().fig)
-	if _kicks < C.kicks: Net.send("kick"); return
+	var c: Array = chain.get_or_add(w.my_id, [_now, 0, _now + C.rest]); c[1] += 1; Sfx.play("cloth", p.pos); if w.me(): w.figs.nat.restart(w.me().fig)
+	if c[1] < C.kicks: Net.send("kick"); return
 	var by: Dictionary = w.ents.people.get(-p.on, {}); var at := p.pos; if by: var side := Basis(Vector3.UP, by.yaw) * Vector3(-0.5, 0, 0); if p.surface(at + side).size() < 3: at += side
-	_was = 0; p.climb("kick", [], 0, 0, at)   # free at once, and the host is asked how it sees that
+	_was = 0; chain.erase(w.my_id); p.climb("kick", [], 0, 0, at)   # free at once, and the host is asked how it sees that
 
 # ---------------------------------------------------------------- the stream
 ## Running water in a stream there. Its burrows have none.
@@ -165,7 +170,8 @@ func _show(q: int) -> void:
 func on(m: String, d: Variant) -> bool:
 	match m:
 		"kicked": if d[0] != w.my_id and w.ents.people.has(d[0]): w.figs.nat.restart(w.ents.people[d[0]].fig); Sfx.play("cloth", w.ents.people[d[0]].get("at", Vector3.ZERO))
-		"loose": rest[d[0]] = _now + C.rest; if _air.has(d[0]) and w.ents.people.has(d[0]): _over(_air[d[0]], w.ents.people[d[0]])   # free before your throw arrived: it never was
+		"loose": rest[d[0]] = _now + C.rest; chain.erase(d[0]); _never(d[0])
+		"missed": _never(d[0])
 		"thrown":
 			_show(d[0]); if d[0] == w.my_id: _thrown(d[1], d[2], d[3])
 			elif d[1] and d[1] != w.my_id: Sfx.play("swing", d[2])
@@ -174,6 +180,8 @@ func on(m: String, d: Variant) -> bool:
 		"spat": if _shop == d[0]: _refused()
 		_: return false
 	return true
+## They were free before your throw arrived: it never was.
+func _never(q: int) -> void: if _air.has(q) and w.ents.people.has(q): _over(_air[q], w.ents.people[q])
 func _thrown(by: int, from: Vector3, v: Vector3) -> void:
 	var p := _me(); drift = null; _shop = 0; _was = 0
 	if by == 0: v += _clear(from)
@@ -185,6 +193,9 @@ func _clear(from: Vector3) -> Vector3:
 ## Who is resting and who is gone, for those who missed the message or whose message went astray.
 func state(d: Dictionary) -> void:
 	for q: Array in d.get("rest", []): rest[q[0]] = maxf(rest.get(q[0], 0.0), _now + q[1])
+	var own: Array = chain.get(w.my_id, []); chain.clear(); for q: Array in d.get("chain", []): chain[q[0]] = [_now - q[1], q[2], _now + q[3]]
+	if own and _me().on < 0:   # your own kicks are ahead of what the host has counted, unless it counts another prank
+		var c: Array = chain.get_or_add(w.my_id, own); if absf(c[0] - own[0]) < C.rest * 0.5: own[1] = maxi(own[1], c[1]); own[2] = c[2]; chain[w.my_id] = own
 	for q: int in d.get("gone", []): if not gone.has(q) and q != w.my_id: _hide(q)
 
 ## The end of a fling, whoever flung you: running water takes you along.
@@ -203,8 +214,10 @@ func step(dt: float) -> void:
 	elif mine == 0 and _bore: _empty()
 	_bore = mine
 	# who carries you
-	if p.on < 0 and _was != p.on: _held_t = 0.0; _kicks = 0
-	elif p.on < 0: _held_t += dt
+	if p.on < 0 and p.seat == 0:
+		if not chain.has(w.my_id) or _was != p.on and _now >= chain[w.my_id][2]: chain[w.my_id] = [_now, 0, 0.0]
+		chain[w.my_id][2] = _now + C.rest
+	elif p.on < 0: pass
 	elif _was < 0 and not p.tumbling and not p.dead and p.on == 0 and _wet(p.pos): _into(false)   # laid down there
 	_was = p.on
 	# what ends a float or a sale from outside: held, fallen, at a wheel, flung by somebody else

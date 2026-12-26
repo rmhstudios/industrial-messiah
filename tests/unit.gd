@@ -365,7 +365,7 @@ func carriers(got: Array, news := []) -> Sim:
 func test_carry() -> void:
 	var got := []; var s := carriers(got); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var c: Sim.P = s.players[3]; var part = s.parts.carry
 	var of := func(m: String) -> Array: return got.filter(func(g): return g[0] == m).map(func(g): return g[1])
-	var clean := func(p: Sim.P) -> bool: return p.on == 0 and p.seat == 0 and s.held_by(-p.peer).is_empty() and not part.up.has(p.peer)
+	var clean := func(p: Sim.P) -> bool: return p.on == 0 and p.seat == 0 and s.held_by(-p.peer).is_empty()
 	s.request(1, "lift", [2]); ok(b.on == -1 and b.seat == 0, "lifted"); ok(got.is_empty(), "nobody is told more than `held`")
 	s.request(3, "lift", [2]); s.request(3, "lift", [1]); s.request(2, "lift", [3]); s.request(1, "lift", [3]); s.request(1, "lift", [1]); ok(b.on == -1 and a.on == 0 and c.on == 0, "no second lift, no chain")
 	for i in 5: s.request(2, "kick", [])
@@ -393,7 +393,7 @@ func test_carry() -> void:
 	s.request(1, "lift", [2]); s.kill_player(a); s.tick(); ok(clean.call(a) and clean.call(b), "the carrier fell"); s.request(1, "lift", [2]); s.request(2, "lift", [1]); ok(a.on == 0 and b.on == 0, "nobody lifts the fallen for fun, nor do they lift"); run(s, 9.0)
 	a.pos = b.pos; s.request(1, "lift", [2]); for i in 6: s.request(2, "kick", [])
 	run(s, 6.2); s.request(1, "lift", [2]); s.leave(1); s.tick(); ok(clean.call(b), "the carrier left"); a = s.join(1, "A"); a.pos = b.pos; s.request(1, "lift", [2]); s.request(1, "throw", [a.pos, v]); s.request(1, "lift", [2]); s.leave(2); s.tick(); ok(s.held_by(-1).is_empty(), "the carried left")
-	for k in ["up", "rest", "blame", "gone"]: ok(part.get(k).is_empty(), "nothing is kept of them in " + k)
+	for k in ["chain", "rest", "blame", "gone"]: ok(part.get(k).is_empty(), "nothing is kept of them in " + k)
 	# help is no prank
 	b = s.join(2, "B"); b.pos = a.pos; s.request(2, "fair", [false]); s.kill_player(b); b.dead = 1e9; ok(part.lift(a, b, true) and b.on == -1 and b.seat == Sim.HELPED, "the fallen are carried home, whatever they think of pranks"); got.clear(); for i in 9: s.request(2, "kick", [])
 	run(s, 60.0); ok(b.on == -1 and of.call("kicked").is_empty() and of.call("loose").is_empty(), "as far as it takes"); s.request(1, "throw", [a.pos, v]); ok(b.on == -1, "and never thrown"); s.request(1, "set_down", [a.pos]); ok(b.on == 0 and not part.rest.has(2), "but set down, and help needs no rest"); c.pos = a.pos + Vector3(9, 0, 0); ok(not part.lift(a, c, true) and part.lift(a, b, true), "not from afar"); s.let_go(b)
@@ -409,6 +409,42 @@ func test_carry_news() -> void:
 	run(s, 6.2); b.pos = a.pos; s.request(1, "lift", [2]); ok(news.size() == 3, "and so is the same one after the rest"); s.request(1, "set_down", [a.pos]); s.request(1, "lift", [2]); ok(b.on == 0 and news.size() == 3, "not while they rest"); run(s, 6.2)
 	s.request(2, "fair", [false]); s.request(1, "lift", [2]); s.request(2, "fair", [true]); s.rules.pranks = false; s.request(1, "lift", [2]); s.rules.pranks = true; b.pos = a.pos + Vector3(9, 0, 0); s.request(1, "lift", [2]); s.request(1, "lift", [9]); ok(b.on == 0 and news.size() == 3, "nor for who opted out, a world without pranks, or who is far away")
 	b.pos = a.pos; ok(part.lift(a, b, true) and news.size() == 3, "help is no prank"); s.let_go(b); s.request(1, "lift", [2]); ok(news.size() == 4, "a prank again"); s.leave(1); ok(part.told.keys() == [[3, 2]], "nothing is kept of who left: %s" % [part.told])
+## Lifted again within C.rest after a throw, by whomever: that is one prank, or two friends could keep a third in the air for ever.
+func test_carry_chain() -> void:
+	var C := Data.CARRY; var got := []; var news := []; var s := carriers(got, news); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var part = s.parts.carry; var v := Vector3(0, 6, 0); var fall := 1.1   # so long a throw from the shoulder is in the air
+	var of := func(m: String) -> Array: return got.filter(func(g): return g[0] == m).map(func(g): return g[1])
+	var up := func(by: int) -> bool: b.pos = a.pos; s.request(by, "lift", [2]); return b.on == -by
+	# as fast as they can for a minute: [longest stretch in somebody's hands or in the air, shortest freedom between two such, lifts]
+	var minute := func(who: Array, hold: float) -> Array:
+		var from := s.time; var stuck := -1.0; var free := s.time; var down := 0.0; var r := [0.0, 1e9, 0]; var next := 0; var since := 0.0
+		while s.time < from + 60.0:
+			if b.on < 0 and s.time - since >= hold: s.request(-b.on, "throw", [a.pos + Vector3.UP * 1.5, v]); down = s.time + fall
+			elif b.on == 0 and s.time >= down and up.call(who[next % who.size()]):
+				next += 1; r[2] += 1; since = s.time
+				if stuck < 0.0: stuck = s.time; if r[2] > 1: r[1] = minf(r[1], s.time - free)
+			run(s, 0.1)
+			# free is who stands for a second and nobody has them again
+			if stuck >= 0.0 and b.on == 0 and s.time >= down + 1.0: free = maxf(down, since); r[0] = maxf(r[0], free - stuck); stuck = -1.0
+		if stuck >= 0.0: r[0] = maxf(r[0], s.time - stuck)
+		return r
+	for who in [[1, 3], [1]]:
+		for hold in [0.0, 0.5, 2.0]:
+			var r: Array = minute.call(who, hold); ok(r[2] > 3 and r[0] <= C.most + fall + 0.3 and r[1] >= C.rest - fall - 0.3, "%s, a throw every %.1f s for a minute: at most %.1f s without freedom, then at least %.1f s of it, %d lifts" % [who, hold, r[0], r[1], r[2]]); run(s, 14.0)
+	# the time runs on from the first lift, in the air as well, and the kicks add up
+	got.clear(); ok(up.call(1), "up"); for i in 3: s.request(2, "kick", [])
+	run(s, 1.0); s.request(1, "throw", [a.pos, v]); run(s, 3.0); news.clear(); ok(up.call(3) and news.size() == 1 and news[0][1][0] == "C picked up B", "somebody else in the same prank is news"); s.request(2, "kick", []); s.request(2, "kick", []); ok(b.on == -3 and of.call("kicked").back() == [2, 5], "the kicks go on: %s" % [of.call("kicked")]); s.request(2, "kick", []); ok(b.on == 0 and of.call("loose") == [[2]], "the sixth of them all frees"); run(s, 5.8); ok(not up.call(1), "a rest after it"); run(s, 0.4)
+	got.clear(); ok(up.call(1), "a new one"); s.request(2, "kick", []); ok(of.call("kicked") == [[2, 1]], "from the first kick: %s" % [of.call("kicked")]); run(s, 1.0); s.request(1, "throw", [a.pos, v]); run(s, 3.0); ok(up.call(3), "caught"); run(s, 3.8); ok(b.on == -3, "7.8 s after the first lift"); run(s, 0.4); ok(b.on == 0 and of.call("loose") == [[2]], "8 s, whoever holds them"); run(s, 6.2)
+	# thrown just before the end: nobody until the rest after that throw is over. Who joins late is told as well
+	ok(s.parts.carry.state().is_empty() and up.call(1), "forgotten, and up"); run(s, 7.5); s.request(1, "throw", [a.pos, v]); ok(up.call(3), "a last time"); s.request(3, "throw", [a.pos, v]); run(s, 0.8); ok(not up.call(1) and not up.call(3), "8 s are over")
+	var told: Array = s.welcome(4).stats.parts.carry.get("chain", [[0, 0.0, 0, 0.0]])[0]; ok(told[0] == 2 and absf(told[1] - 8.3) < 0.2 and told[2] == 0 and absf(told[3] - 5.2) < 0.2, "whom, how long already, kicks, how long yet: %s" % [told])
+	c_help(s, part, a, b); run(s, 4.9); ok(not up.call(1), "not before 6 s"); run(s, 0.5); ok(up.call(1), "and then again"); s.request(1, "throw", [a.pos, v]); run(s, 6.2); ok(part.chain.is_empty(), "nothing is kept")
+	# a blow or opting out in between ends no prank, or it would start anew
+	ok(up.call(1), "up"); run(s, 7.0); s.take_hit(b, 1.0, Vector2.ZERO, true, ""); ok(b.on == 0 and up.call(3), "hit and lifted again"); run(s, 1.2); ok(b.on == 0 and of.call("loose").size() > 0 and not up.call(1), "the same 8 s"); run(s, 6.2)
+	# a throw the host refuses is answered, or the thrower would watch it to its end
+	ok(up.call(1), "up"); got.clear(); s.take_hit(b, 1.0, Vector2.ZERO, true, ""); s.request(1, "throw", [a.pos, v, 2]); ok(of.call("missed") == [[2]] and got.filter(func(g): return g[0] == "missed")[0][2] == 1 and of.call("thrown").is_empty(), "told that it never was: %s" % [got])
+	got.clear(); ok(up.call(1), "up again"); s.request(1, "throw", [a.pos, v, 3]); ok(b.on == -1 and of.call("missed") == [[3]], "another one than they think"); s.request(1, "throw", [a.pos, v, 2]); ok(b.on == 0 and of.call("thrown").size() == 1, "the right one")
+## Help in the middle of it is still help.
+func c_help(s: Sim, part: Part, a: Sim.P, b: Sim.P) -> void: b.pos = a.pos; ok(part.lift(a, b, true), "help comes at any time"); s.request(1, "set_down", [a.pos]); ok(b.on == 0, "and is over when they are set down")
 func test_sold() -> void:
 	var got := []; var s := carriers(got); var told := Probe_.new(); s.add_part("probe", told); var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var part = s.parts.carry
 	var of := func(m: String) -> Array: return got.filter(func(g): return g[0] == m).map(func(g): return g[1])

@@ -120,11 +120,9 @@ jobs:
       - run: |
           [ ${{ matrix.preset }} != macOS ] || tools/ci/mac_shaders.sh
           tools/ci/import.sh
-          mkdir -p build/${{ matrix.dir }}
           # Shaders are compiled into the build, so players do not wait for them. That needs a graphics driver, a software one will do.
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers > /dev/null
-          xvfb-run -a godot --path . --rendering-method forward_plus --audio-driver Dummy --export-release ${{ matrix.preset }} build/${{ matrix.dir }}/${{ matrix.file }} 2>&1 | tee export.txt | grep -vE '^\[ *[0-9]+% \]' || true
-          grep -qE 'baking_shaders|MAC SHADERS' export.txt || { echo "Shaders were not compiled into this build"; exit 1; }
+          xvfb-run -a tools/export.sh ${{ matrix.preset }} build/${{ matrix.dir }}/${{ matrix.file }}
           ls -la build/${{ matrix.dir }}; test -s build/${{ matrix.dir }}/${{ matrix.file }}
       - uses: actions/upload-artifact@v4
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: 'build/${{ matrix.dir }}', if-no-files-found: error }

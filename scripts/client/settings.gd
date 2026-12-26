@@ -135,7 +135,7 @@ func _notification(what: int) -> void:
 var away := false; var calm := false: set = _calmer
 func _calmer(x: bool) -> void: calm = x; _cap()
 func _cap() -> void:
-	if not v.has("fps"): return
+	if not v.has("fps") or DisplayServer.get_name() == "headless": return   # a server keeps the pace it was started with
 	var n: int = [0, 30, 60, 90, 120, 144, 240][v.fps]; if calm and (n == 0 or n > 60): n = 60
 	Engine.max_fps = 15 if away and v.bg and not temp else n
 

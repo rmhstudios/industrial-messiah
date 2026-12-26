@@ -1,4 +1,5 @@
-"""Looks into exported builds. pck.py take MAC.zip DIR: the compiled Metal shaders. pck.py same MAC.zip LINUX.pck: does the Mac build have every shader the Linux build has?"""
+"""Looks into exported builds. pck.py take MAC.zip DIR: the compiled Metal shaders. pck.py same MAC.zip LINUX.pck: does the Mac build have every shader the Linux build has?
+pck.py has BUILD: fails unless there are at least as many compiled as shaders/ready/ has materials (Windows and Linux)."""
 import os, struct, sys, zipfile
 def index(b):
     base = struct.unpack_from('<Q', b, 24)[0]; at = struct.unpack_from('<Q', b, 32)[0]; n = struct.unpack_from('<I', b, at)[0]; at += 4; r = {}
@@ -9,6 +10,9 @@ def index(b):
 def mac(p):
     with zipfile.ZipFile(p) as z: return index(z.read(next(n for n in z.namelist() if n.endswith('.pck'))))
 if __name__ == '__main__':
+    if sys.argv[1] == 'has':
+        p = sys.argv[2]; n = 0 if p.endswith('.zip') else len({x.split('.')[0] for x in index(open(os.path.splitext(p)[0]+'.pck', 'rb').read())}); want = 78 + len(os.listdir(os.path.join(os.path.dirname(__file__), '../../shaders/ready')))
+        print('shaders in this build:', n or 'see pck.py same'); sys.exit(0 if n >= want or p.endswith('.zip') else 'Too few: the engine alone brings 78, and shaders/ready is missing')
     m = mac(sys.argv[2])
     if sys.argv[1] == 'take':
         for n, b in m.items():

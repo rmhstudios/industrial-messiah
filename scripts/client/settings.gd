@@ -71,7 +71,7 @@ const DEFS := {
 var v := {}
 var preset := 3
 var achievements := {}
-var profile := {name = "", rides = 0, planets = 0, last_ip = "", tips = [], look = ""}
+var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", tips = [], look = ""}
 var _t := 0.0; var _avg := 16.0
 var temp := false       ## when true nothing is written to disk (screenshots, trailer, tests)
 
@@ -86,6 +86,11 @@ func _ready() -> void:
 	else:
 		var n := RenderingServer.get_video_adapter_type(); use_preset(3 if n == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU else (0 if n == RenderingDevice.DEVICE_TYPE_CPU else 1), false)
 	apply()
+
+## By this a host knows you again, whatever you are called. Made once for this machine. Other players are not told: with it one could take your place.
+func me() -> String:
+	if Sim.hex_id(profile.id) == "": profile.id = Crypto.new().generate_random_bytes(8).hex_encode(); save()
+	return profile.id
 
 ## Written half a second later, off the busy moment that asked for it.
 func save() -> void: _save_in = 0.5

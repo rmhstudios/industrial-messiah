@@ -20,7 +20,7 @@ def nested(s):  # an inline `if`/`for`/`while` statement after the first colon o
         i += 1
     return False
 bad = 0
-for f in glob.glob('scripts/**/*.gd', recursive=True) + glob.glob('tests/*.gd') + glob.glob('tools/*.gd'):
+for f in glob.glob('scripts/**/*.gd', recursive=True) + glob.glob('tests/**/*.gd', recursive=True) + glob.glob('tools/*.gd'):
     L = open(f).read().split('\n')
     for i, l in enumerate(L[1:], 1):
         m = re.match(r'(\t*)(else|elif)\b', l)

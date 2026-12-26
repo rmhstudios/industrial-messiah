@@ -9,7 +9,7 @@ signal belts(bytes: PackedByteArray)
 signal failed(text: String)
 signal voice(from: int, bytes: PackedByteArray)
 const PORT := 24545; const LAN_PORT := 24546
-var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"
+var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"; var who := ""   ## who: id of this machine, see Settings.me. "" is nobody known
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var sim_ms := 0.0
 var sent := 0; var _soon := false; var _stuck := 0; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
 var title := false   ## the world behind the title screen: never saved, never open to others
@@ -19,7 +19,7 @@ var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status :
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
 	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); ready_peers.erase(id); _me.erase(id); _door.erase(id); _flow.erase(id); _ear(id, false))
-	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, Data.VERSION))
+	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, Data.VERSION, who))
 	multiplayer.connection_failed.connect(func(): stop(); failed.emit("Could not reach that server"))
 	multiplayer.server_disconnected.connect(func(): stop(); failed.emit("The host closed the session"))
 
@@ -41,7 +41,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 		if e != "": sim = null; saver.release(); return e
 	else: multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	if not Settings.temp and not title: NativeEnd.listen()
-	if not dedicated: _welcome(1, my_name)
+	if not dedicated: _welcome(1, my_name, who)
 	if note != "": print("SAVE ", note); sim.toast(note, "bad", 1)
 	return ""
 ## Lets others into a running expedition.
@@ -97,12 +97,12 @@ func _said(r: int) -> void:
 	_tell = false
 
 # ---------------------------------------------------------------- client -> server
-@rpc("any_peer", "reliable") func _hello(name: String, version: String) -> void:
+@rpc("any_peer", "reliable") func _hello(name: String, version: String, id_: Variant = "") -> void:
 	var id := multiplayer.get_remote_sender_id(); if sim == null: return
 	if ready_peers.has(id) or _door.has(id): return
 	if version != Data.VERSION: _turn_away(id, "Version mismatch: host runs %s" % Data.VERSION); return
-	if lock == "": _welcome(id, name); return
-	_door[id] = [Crypto.new().generate_random_bytes(16), name.left(40)]; _msg.rpc_id(id, "lock", _door[id][0])
+	if lock == "": _welcome(id, name, id_); return
+	_door[id] = [Crypto.new().generate_random_bytes(16), name.left(40), Sim.hex_id(id_)]; _msg.rpc_id(id, "lock", _door[id][0])
 	get_tree().create_timer(10.0).timeout.connect(func(): if _door.has(id): _turn_away(id, "No answer from you"))
 
 ## A crew can have a password. It never travels: the host sends 16 random bytes, the guest sends back what those and the
@@ -112,14 +112,24 @@ static func proof(salt: PackedByteArray, word: String) -> PackedByteArray: retur
 @rpc("any_peer", "reliable") func _answer(b: PackedByteArray) -> void:
 	var id := multiplayer.get_remote_sender_id(); if sim == null or not _door.has(id) or _door[id].size() < 2: return
 	var d: Array = _door[id]; _door[id] = []
-	if b.size() == 32 and Crypto.new().constant_time_compare(proof(d[0], lock), b): _door.erase(id); _welcome(id, d[1]); return
+	if b.size() == 32 and Crypto.new().constant_time_compare(proof(d[0], lock), b): _door.erase(id); _welcome(id, d[1], d[2]); return
 	await get_tree().create_timer(1.0).timeout; _turn_away(id, "This crew has a password" if b.size() < 2 else "Wrong password")
 func _turn_away(id: int, why: String) -> void:
 	_door.erase(id); if sim == null or not _alive(id): return
 	if dedicated: print("SERVER turned someone away: ", why)
 	_msg.rpc_id(id, "kick", why); await get_tree().create_timer(3.0).timeout; if sim and _alive(id) and not ready_peers.has(id): multiplayer.multiplayer_peer.disconnect_peer(id)
-func _welcome(id: int, name: String) -> void:
-	var p := sim.join(id, name); var w := sim.welcome(id); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)
+## Is somebody with this id here already? Silent, it is what a crash left behind, and its place is free. While it still speaks, one person
+## has started the game twice, and the second one plays as a stranger. So does whoever joins their own game: the host cannot be gone.
+const SILENT := 2000; const LOADING := 20000   ## ms. Nobody speaks while their world is built
+func _again(id_: Variant) -> String:
+	var k := Sim.hex_id(id_); if k == "": return ""
+	for p: Sim.P in sim.players.values():
+		if p.id != k: continue
+		if p.peer == 1 or Time.get_ticks_msec() - p.heard < SILENT: return ""
+		ready_peers.erase(p.peer); _flow.erase(p.peer); _ear(p.peer, false); if _alive(p.peer): multiplayer.multiplayer_peer.disconnect_peer(p.peer)
+	return k
+func _welcome(id: int, name: String, id_: Variant = "") -> void:
+	var p := sim.join(id, name, _again(id_)); p.heard = Time.get_ticks_msec() + LOADING; var w := sim.welcome(id); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)
 func send(act: String, args := []) -> int:
 	sent += 1
 	if sim: sim.request(1, act, args); _soon = true
@@ -135,6 +145,7 @@ func send_state(s: Array) -> void:
 @rpc("any_peer", "unreliable_ordered", "call_remote", 3) func _state(s: Array) -> void: if sim: _apply_state(multiplayer.get_remote_sender_id(), s)
 func _apply_state(id: int, s: Array) -> void:
 	var p: Sim.P = sim.players.get(id); if p == null or s.size() < 12 or not s[5] is Vector2 or not (s[5] as Vector2).is_finite() or not s[0] is Vector3 or not (s[0] as Vector3).is_finite(): return
+	p.heard = Time.get_ticks_msec()
 	var f: int = s[4]; p.stamp = s[9]; if s[10] == (p.vehicle if p.vehicle else p.worm): p.steer = Vector3(s[5].x, s[6], s[5].y); p.steer_yaw = s[7]   # sent before they climbed in, it is about something else
 	p.yaw = s[1]; p.pitch = s[2]; p.anim = s[3]; p.look = s[11]
 	p.run = f & 1; p.sneak = f & 2; p.block = f & 4; p.moving = f & 16; p.mine = f & 32

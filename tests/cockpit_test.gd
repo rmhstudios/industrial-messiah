@@ -90,6 +90,15 @@ func test_again() -> void:
 	Net._welcome(3, "Asher", "00000000000000bb"); ok(not s.players.has(2) and s.players[3].name == "Asher" and s.players[3].heard > Time.get_ticks_msec() + 5000, "taken over. While they load nobody counts them as silent")
 	Net.sim = null; Net.ready_peers = {}; Net.ears = {}
 	var had = Settings.profile.id; Settings.profile.id = "x"; var a: String = Settings.me(); ok(Sim.hex_id(a) == a and a != "" and Settings.me() == a and Settings.profile.id == a, "a machine has one id: made once"); Settings.profile.id = had; Settings._save_in = -1.0
+## The host is gone before the world is all shown: the loading picture lies over the menu and must go, or nobody can click anything any more.
+class Main_ extends "res://scripts/client/main.gd":
+	func _ready() -> void: pass
+	func _live() -> void: pass
+class Menu_ extends Node:
+	var said := ""
+	func notice(t: String) -> void: said = t
+func test_gone() -> void:
+	var m := Main_.new(); m.menu = Menu_.new(); m.add_child(m.menu); add_child(m); var l := Loading.open(get_tree()); await get_tree().process_frame; ok(l.is_inside_tree() and not l.leaving, "loading"); m._failed("The host closed the session"); ok(l.leaving and m.menu.said == "The host closed the session", "told, and the cover goes"); l.queue_free(); m.free()
 ## A game as it was before people were known by their machine: it says and hears nothing but the version.
 class OldNet extends "res://scripts/net.gd":
 	func _ready() -> void:

@@ -25,13 +25,16 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(func(): stop(); failed.emit("The host closed the session"))
 
 ## Whoever stands still for a while (a window that is dragged, a slow disk) is not gone. By itself ENet gives up after 5 s on a good
-## line, and does not say so to the one it gives up. PATIENCE, LONGEST: ms without a sign of life. Both sides wait equally long.
+## line, and does not say so to the one it gives up. PATIENCE, LONGEST: ms without a sign of life.
+## ENet looks at them only when it sends something again, so a dead line is noticed after 21 to 40 s as measured. Both sides wait equally long.
 const PATIENCE := 20000; const LONGEST := 30000
 func _be_patient(id: int) -> void: (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id).set_timeout(32, PATIENCE, LONGEST)
 
 ## Does work that takes seconds in one go and answers the host meanwhile, from a thread. Else the host measures those seconds as the
 ## round trip, and sends whatever is lost afterwards again only after 10 to 20 s: no order and no message arrives until then.
 ## What comes in is kept and handed out afterwards. `_wire` keeps `send` and the thread apart.
+## A host that leaves meanwhile: `peer_disconnected` comes on the thread, so what is connected to it must not touch nodes. `server_disconnected`
+## comes afterwards and on the main thread, so the guest is told when their world is done.
 var _wire := Mutex.new()
 func _meanwhile(work: Callable) -> void:
 	var p := multiplayer.multiplayer_peer; var busy := [true]; var th := Thread.new(); th.start(_answer_for_us.bind(p, busy)); work.call(); busy[0] = false; th.wait_to_finish()
@@ -39,6 +42,12 @@ func _answer_for_us(p: MultiplayerPeer, busy: Array) -> void:
 	while busy[0]:
 		_wire.lock(); if p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: p.poll()
 		_wire.unlock(); OS.delay_msec(10)
+
+## Seconds since the last word from the host, for a guest. Counted from the first `state` on, so not while the world is built, else -1.
+## In small steps: after a hitch of our own, what came in meanwhile is not read yet. A host has no way to pause while others are there.
+var quiet := -1.0; const QUIET := 3.0
+func unanswered() -> bool: return quiet >= QUIET
+func _word() -> void: quiet = minf(quiet, 0.0)
 
 func my_id() -> int: return multiplayer.get_unique_id() if multiplayer.multiplayer_peer else 1
 
@@ -94,7 +103,7 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release()
 	if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
-	sim = null; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); lock = ""; online = false; _lan = null; party = {id = "", at = []}
+	sim = null; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -158,7 +167,7 @@ func _welcome(id: int, name: String, id_: Variant = "") -> void:
 func send(act: String, args := []) -> int:
 	sent += 1
 	if sim: sim.request(1, act, args); _soon = true
-	elif multiplayer.multiplayer_peer: _wire.lock(); _req.rpc_id(1, act, args); _wire.unlock()
+	elif _linked(): _wire.lock(); _req.rpc_id(1, act, args); _wire.unlock()
 	return sent
 @rpc("any_peer", "reliable") func _req(act: String, args: Array) -> void:
 	if sim: sim.request(multiplayer.get_remote_sender_id(), act, args); _soon = true
@@ -220,10 +229,11 @@ func _emit(msg: String, data: Variant, peer := 0) -> void:
 	if msg == "lock": _answer.rpc_id(1, proof(data, key) if key != "" else PackedByteArray([0])); return
 	if msg == "party":   # a dedicated server does not know its own address, but we found it
 		party = data; if party.at.is_empty() and not _joined.begins_with("127."): party.at = [_joined]
-	if msg == "welcome": _meanwhile(message.emit.bind(msg, data)); return   # the whole world is built in there
+	if msg == "state": quiet = 0.0
+	_word(); if msg == "welcome": _meanwhile(message.emit.bind(msg, data)); return   # the whole world is built in there
 	message.emit(msg, data)
-@rpc("authority", "unreliable_ordered", "call_remote", 1) func _snap(b: PackedByteArray) -> void: var a := Wire.unpack_ents(b); ents.emit(a[0], a[1], a[2], a[3])
-@rpc("authority", "unreliable_ordered", "call_remote", 4) func _folk(b: PackedByteArray) -> void: people.emit(Wire.unpack_people(b))
+@rpc("authority", "unreliable_ordered", "call_remote", 1) func _snap(b: PackedByteArray) -> void: _word(); var a := Wire.unpack_ents(b); ents.emit(a[0], a[1], a[2], a[3])
+@rpc("authority", "unreliable_ordered", "call_remote", 4) func _folk(b: PackedByteArray) -> void: _word(); people.emit(Wire.unpack_people(b))
 @rpc("authority", "unreliable_ordered", "call_remote", 2) func _belts(b: PackedByteArray, n: int) -> void: belts.emit(b.decompress(n, FileAccess.COMPRESSION_ZSTD))
 func _alive(id: int) -> bool:   # several can leave in the same instant, then some are gone before we hear of it
 	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer; if p == null or not multiplayer.get_peers().has(id): return false
@@ -233,7 +243,7 @@ func _cast(f: Callable, b: PackedByteArray) -> void:
 
 func _process(dt: float) -> void:
 	if NativeEnd.asked(): stop(); get_tree().quit(); return
-	if sim == null: return
+	if sim == null: quiet += minf(dt, 0.1) if quiet >= 0.0 else 0.0; return
 	if _upnp and not _upnp.is_alive(): _upnp.wait_to_finish(); _upnp = null; _announce()
 	if halt and not online: _said(saver.poll()); return
 	if _rest(): _said(saver.poll()); _beacon(dt); return

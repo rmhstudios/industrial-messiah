@@ -85,7 +85,7 @@ func _on(m: String, d: Variant) -> void:
 	if film: film.w = world; world.director = film; world.add_child(film); film.start()
 	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
 func _failed(t: String) -> void:
-	_live()
+	Loading.done(); _live()   # the world it waited for may be gone before it was all shown
 	if world: world.queue_free(); world = null
 	Pad.mouse(true)
 	if menu == null: _menu()

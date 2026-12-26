@@ -1,12 +1,12 @@
 extends SceneTree
-## godot --headless --path . -s tests/line.gd   What must not cost anybody the game: a machine that stands still for a while, on either side, and a world that takes long to build. ~18 s, tests/run.sh runs it.
+## godot --headless --path . -s tests/line.gd   What must not cost anybody the game: a machine that stands still for a while, on either side, and a world that takes long to build. ~22 s, tests/run.sh runs it.
 ## Beside each real `Net` stands a bare ENet peer on a thread of its own, so it goes on while this side is busy. It only answers and pings.
 const FREEZE := 12.0   ## seconds. ENet by itself gives up after 5 to 10 on a good line
 var n := 0; var fails := 0
 func ok(c: bool, what: String) -> void: n += 1; if not c: fails += 1; print("  FAIL ", what)
 func _initialize() -> void:
 	await process_frame; var set_: Node = root.get_node("Settings"); set_.temp = true
-	await _slow_loading(); await _standstill(); print("%d checks, %d failed" % [n, fails]); quit(1 if fails or n < 5 else 0)
+	await _slow_loading(); await _left_alone(); await _standstill(); print("%d checks, %d failed" % [n, fails]); quit(1 if fails or n < 17 else 0)
 
 ## The far side. still: it stands still until then. here: somebody is at the other end.
 ## worst: the longest round trip it believed in, which is about what it waits before it sends a lost packet again.
@@ -33,11 +33,29 @@ func _slow_loading() -> void:
 	net.message.connect(build); net._msg("welcome", {}); net.message.disconnect(build); await _wait(func(): return false, 0.5)
 	ok(heard == ["welcome"], "the world is built once"); ok(far.here and far.worst < 100.0, "the host hears from a guest who is loading. It took the line for one of %.0f ms" % far.worst); net.stop(); far.stop()
 
+## What the engine complains about, from any thread.
+class Ear extends Logger:
+	var heard := []
+	func _log_error(_f: String, _file: String, _line: int, code: String, why: String, _edit: bool, _type: int, _trace: Array[ScriptBacktrace]) -> void: heard.append(why if why != "" else code)
+## The host closes the game while a guest builds the world. The guest builds it to the end, says what it has to say to nobody, and is told then.
+func _left_alone() -> void:
+	var net: Node = root.get_node("Net"); var far := Far.new(); var port := _port(); far.p.create_server(port, 1); far.start(); net.join("127.0.0.1", port); ok(await _wait(func(): return far.here, 5.0), "in again")
+	var ear := Ear.new(); OS.add_logger(ear); var on := []; var gone := []; var told := func(t): on.append(t)
+	var left := func(id): gone.append([id, OS.get_thread_caller_id() == OS.get_main_thread_id()])
+	var build := func(_m, _d): net.send("look", []); far.stop(); OS.delay_msec(600); net.send("fair", [true]); net.listen(true); net.send_state([]); on.append("built")
+	net.failed.connect(told); net.multiplayer.peer_disconnected.connect(left); net.message.connect(build); net._msg("welcome", {}); net.message.disconnect(build); await _wait(func(): return on.size() > 1, 5.0); OS.remove_logger(ear)
+	ok(on == ["built", "The host closed the session"], "first the world is done, then the news: %s" % [on]); ok(gone == [[1, false]], "peer_disconnected came once, on the thread: %s" % [gone]); ok(ear.heard.is_empty(), "nothing is sent to nobody: %s" % [ear.heard]); ok(not net.online, "and it is over")
+	net.failed.disconnect(told); net.multiplayer.peer_disconnected.disconnect(left)
+
 ## Somebody drags a window, a disk wakes up, a driver thinks: both sides wait for each other.
 func _standstill() -> void:
 	var net: Node = root.get_node("Net"); var a := Far.new(); var port := _port(); a.p.create_server(port, 1); a.start(); var lost := []; net.failed.connect(func(t): lost.append(t)); net.join("127.0.0.1", port)
 	var hall := Node.new(); hall.name = "Hall"; root.add_child(hall); set_multiplayer(SceneMultiplayer.new(), hall.get_path()); var host: Node = load("res://scripts/net.gd").new(); host.name = "Net"; host.dedicated = true; host.awake = true; hall.add_child(host)
 	port = _port(); ok(host.host({seed = 5, name = "line"}, true, port) == "", "a host of our own"); var b := Far.new(); b.p.create_client("127.0.0.1", port); b.start()
 	ok(await _wait(func(): return a.here and host.multiplayer.get_peers().size() == 1, 5.0), "both in"); net.multiplayer.multiplayer_peer.get_peer(1).ping_interval(50); await create_timer(1.5).timeout
-	a.still = Time.get_ticks_msec() + int(FREEZE * 1000.0); b.still = a.still; await create_timer(FREEZE + 1.5).timeout
-	ok(lost.is_empty() and net.online, "a guest waits for a host who stands still: %s" % [lost]); ok(host.multiplayer.get_peers().size() == 1 and b.here, "a host waits for a guest who stands still"); a.stop(); b.stop(); host.stop(); net.stop()
+	a.still = Time.get_ticks_msec() + int(FREEZE * 1000.0); b.still = a.still; var end := a.still + 1500
+	# how long the host has said nothing. The far side never sends a word itself, so that is up to here
+	await create_timer(3.6).timeout; ok(not net.unanswered(), "before the first state nobody is late: the world is still being built"); net._msg("state", {}); await create_timer(2.0).timeout; ok(not net.unanswered(), "2 s is a bad line")
+	await create_timer(1.6).timeout; ok(net.unanswered(), "after 3 s the host does not answer"); net._msg("ears", []); ok(not net.unanswered(), "any word will do"); await create_timer(1.0).timeout; OS.delay_msec(1800); await _wait(func(): return false, 0.2); ok(not net.unanswered(), "a hitch of our own is not theirs")
+	await create_timer((end - Time.get_ticks_msec()) / 1000.0).timeout
+	ok(lost.is_empty() and net.online, "a guest waits for a host who stands still: %s" % [lost]); ok(host.multiplayer.get_peers().size() == 1 and b.here, "a host waits for a guest who stands still"); a.stop(); b.stop(); host.stop(); net._msg("state", {}); net.stop(); ok(net.quiet < 0.0 and not net.unanswered(), "nor is anybody late when it is over")

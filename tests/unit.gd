@@ -369,6 +369,7 @@ func test_folk() -> void:
 	# a crash: the old connection has not been given up yet
 	s.players[5].pack = {plate = 7}; var had: int = s.storage.get("plate", 0); var b := s.fac.add("bed", Vector2i(20, 20), 0); s.beds["Asher"] = b.id; t.gone.clear()
 	ok(n.call(6, "Asher", A) == "Asher" and not s.players.has(5) and s.players.size() == 2, "they take their own place"); ok(t.gone == ["Asher"] and s.storage.get("plate", 0) == had + 7, "the old one left as anybody does"); ok(s.players[6].p2().distance_to(b.center()) < 0.1 and s.has_gear(s.players[6], "shield"), "in their own bed, with their gear")
+	var high: float = s.terrain.height(b.center().x, b.center().y) + 0.7; ok(absf(s.players[6].pos.y - high) < 0.01, "a bed whose floor is broken stands on the ground: %s" % s.players[6].pos); s.players[6].pos = Vector3.ZERO; s.players[6].dead = 0.01; s.tick(); ok(s.players[6].dead == 0.0 and absf(s.players[6].pos.y - high) < 0.01, "and so for who wakes up there: %s" % s.players[6].pos)
 	# nothing is kept for who is away, and who lost their name for a day has it again later
 	s.leave(6); ok(n.call(7, "Asher") == "Asher" and s.has_gear(s.players[7], "shield"), "from a new machine by name, as always"); ok(n.call(8, "Asher", A) == "Asher 3", "taken: a number"); s.leave(7); s.leave(8); ok(n.call(9, "Asher", A) == "Asher", "free again"); s.leave(9)
 	ok(n.call(9, "Boaz", A) == "Boaz", "who asks for another name gets it"); s.leave(9); ok(n.call(9, "Boaz", A) == "Boaz", "and keeps it"); s.leave(9)

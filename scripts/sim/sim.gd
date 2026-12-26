@@ -225,7 +225,7 @@ static func _known_folk(x: Variant) -> Dictionary:
 ## In your own bunk if you have one. Else beside the shack on the side of the first erg, so the spice is what you see.
 func _arrival(peer: int) -> Vector3:
 	var p: P = players.get(peer); var bed: Factory.B = fac.all.get(beds.get(p.name, 0)) if p else null
-	if bed and bed.kind == "bed": var c := bed.center(); return Vector3(c.x, fac.deck(Vector3(c.x, 0, c.y), -99.0) + 0.7, c.y)
+	if bed and bed.kind == "bed": var c := bed.center(); var y := fac.deck(Vector3(c.x, 0, c.y), -99.0); return Vector3(c.x, (terrain.height(c.x, c.y) if is_nan(y) else y) + 0.7, c.y)   # the floor may be broken under it
 	var out := Data.erg_center(0).angle(); var q := Vector2.ZERO
 	for i in 32:
 		q = home() + Vector2.from_angle(out + (peer % 8 - 3.5) * 0.11 + i * 0.196) * (16.0 if fac.count.get("hub", 0) else 10.0); var t := Vector2i(floori(q.x * 0.5), floori(q.y * 0.5)); if fac.at(t) == null and fac.piece(t, 0) == null: break

@@ -45,4 +45,6 @@ godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --
 | `tall_23.1.png` | 2250x2700 | `-5.6,1.1,1.75,0,0.25,1.45,58,70,4.5` |
 | `eye_23.1.png` | 1024x1024 | `-4.6,4.4,3,70,3.6,17.4,11.5,70,3.4` |
 
+The menu's still, `assets/ui/title.jpg`, is the first moment of the living title, so one fades into the other without a jump: `--at 1.4`, 3840x2160, view `-4.6,1.7,1.25,0,1.15,1.42,44,70,3.4`, quality 93. Take it again when the main character, the throne or the great harvesters change. Without a graphics card render the large ones one at a time, each needs about 5 GB.
+
 Take the `_23.1` out of the names. `logo.py` draws the name, `art.py` cuts every size Steam asks for. The finished set is in `media/steam`, and `assets/icon.png` is its icon.

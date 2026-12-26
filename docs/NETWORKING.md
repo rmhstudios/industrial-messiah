@@ -44,6 +44,10 @@ Movement never shares a channel with reliable messages: a lost request would hol
 
 **Joining** sends the seed, the building list and compressed spice amounts. Terrain is rebuilt from the seed on every machine, so it must stay deterministic: no platform dependent maths in `native/src/terrain.rs` or `noise.rs`.
 
+**Building the world takes seconds in one go** (3 s alone, 7 to 12 s with eight games on one machine). `Net._meanwhile` answers the host from a thread during that time. Without it the host measures those seconds as the round trip. On a good line it gives the guest up while it loads. On a bad one it keeps the guest but sends a lost packet again only after 10 to 20 s, and nothing reliable arrives until then. Ask the host only through `Net.send` in there, or lock `_wire` as `Net.listen` does.
+
+**Standing still** for up to 20 s costs nobody the game, on either side (`Net.PATIENCE`). ENet by itself gives up after 5 s on a good line and does not tell the one it gave up.
+
 **Belts** are simulated only on the host. Clients get each belt's items and move them forward between updates.
 
 **Discovery**: the host broadcasts on UDP 24546 every 2 seconds. **UPnP** is optional and off by default.
@@ -96,11 +100,12 @@ Light and flowing: l, m, n, y, v and one soft tap for r. No g, q, z or anything 
 
 ## Testing
 
-These tests run through `tools/lag_proxy.py`, which delays, shuffles and drops packets. Default: 150 ms ping, uneven, 2 % lost. Change it with `LAG`, `JITTER` and `LOSS`.
+`tests/feel.sh`, `tests/net.sh` and `tests/voice.sh` run through `tools/lag_proxy.py`, which delays, shuffles and drops packets. Default: 150 ms ping, uneven, 2 % lost. Change it with `LAG`, `JITTER` and `LOSS`.
 
 - `tests/feel.sh`: how long actions take and how evenly others move. Before clients were trusted: 13 % stuttering frames and 200 to 225 ms per action. Now: 1 to 2 % and none.
 - `tests/voice.sh`: one speaks, two listen, one has voices off, one floods the host.
 - `tests/net.sh`: 8 clients build, fight and chat. All worlds must be identical and no guess may be left over.
+- `tests/line.gd`: one side stands still for 12 s, and a guest who loads for long. Part of `tests/run.sh`.
 
 ## Discord
 

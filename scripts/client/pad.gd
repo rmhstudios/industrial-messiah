@@ -12,10 +12,24 @@ const SEAT := {x = "use", lb = "build", up = "closer", down = "farther", right =
 static var MAP := {
 	foot = FOOT, place = _with(FOOT, {a = "hit", b = "done", x = "turn", y = "turn_back", lt = "done"}), remove = _with(FOOT, {a = "hit", b = "remove", y = "", lt = "done"}),
 	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), ride = SEAT,
-	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "picture", lb = "plant", lt = "lifter", x = "dye", rt = "speak", l3 = "tablets"}}
+	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "picture", lb = "plant", lt = "lifter", rt = "talk", b = "tongue"}}
 ## The same actions on the keyboard, as short as a hint needs them.
-const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", climb = "SPACE", descend = "CTRL", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE", shield = "G", dye = "K", speak = "Y", tablets = "O", jawbone = "4"}
-const WORDS := {xbox = {a = "A", b = "B", x = "X", y = "Y", lb = "LB", rb = "RB", lt = "LT", rt = "RT", back = "View", start = "Menu", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}, sony = {a = "Cross", b = "Circle", x = "Square", y = "Triangle", lb = "L1", rb = "R1", lt = "L2", rt = "R2", back = "Create", start = "Options", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}}
+const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", climb = "SPACE", descend = "CTRL", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE", shield = "G", talk = "N", tongue = "K"}
+## Keys of features, one row each, and nothing else to do for one: its `Feature.command` hears the name. A row comes with the feature that answers it.
+## name = [key, button, window]. button: one that is free under View, or the action whose button does this too. window: it opens
+## one, so it also counts while another is open. Free on the keyboard: O U Y Z and the digits from 4 on. Free under View: x l3 r3. tests/unit.gd notices what is given twice.
+static var EXTRA := {
+}
+static func extra(k: Key, window: bool) -> String:
+	for a in EXTRA: if EXTRA[a][0] == k and EXTRA[a][2] == window: return a
+	return ""
+## What a button does while View is held.
+static func under(b: String) -> String:
+	if MAP.more.has(b): return MAP.more[b]
+	for a in EXTRA: if EXTRA[a][1] == b: return a
+	return ""
+static func key_of(a: String) -> String: return KEYS[a] if KEYS.has(a) else OS.get_keycode_string(EXTRA[a][0]).to_upper() if EXTRA.has(a) else a
+const WORDS := {xbox = {a = "A", b = "B", x = "X", y = "Y", lb = "LB", rb = "RB", lt = "LT", rt = "RT", l3 = "LS", r3 = "RS", back = "View", start = "Menu", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}, sony = {a = "Cross", b = "Circle", x = "Square", y = "Triangle", lb = "L1", rb = "R1", lt = "L2", rt = "R2", l3 = "L3", r3 = "R3", back = "Create", start = "Options", up = "D-pad up", down = "D-pad down", left = "D-pad left", right = "D-pad right"}}
 const SIDES := {up = Vector2.UP, down = Vector2.DOWN, left = Vector2.LEFT, right = Vector2.RIGHT}
 
 var on := false; var sony := false; var host: Node; var dev := 0; var view: PadView; var at: Control   ## at: the highlighted control
@@ -87,7 +101,7 @@ func _button(b: String, press: bool) -> void:
 	if root(): _down[b] = ""; _menu(b); return
 	if not host.has_method("pad_do"): return
 	if b == "back": _down[b] = "more"; _more = true; return
-	var a: String = MAP["more" if _more else host.pad_mode()].get(b, ""); if _more and a != "": _down.back = ""
+	var a: String = under(b) if _more else MAP[host.pad_mode()].get(b, ""); if _more and a != "": _down.back = ""
 	_down[b] = a; if a != "": host.pad_do(a, true, b)
 
 # ---------------------------------------------------------------- shaking
@@ -101,7 +115,7 @@ func mode() -> String: return host.pad_mode() if is_instance_valid(host) and hos
 ## The buttons for an action right now: one, or two that are pressed together. Names of buttons stand for themselves.
 func find(a: String) -> Array:
 	if a == "map": return ["back"]
-	if a == "jawbone": a = "swap"   # no button of its own
+	if EXTRA.has(a): var b: String = EXTRA[a][1]; return find(b) if KEYS.has(b) else ["back", b]
 	var m: Dictionary = MAP[mode()]; for b in m: if m[b] == a: return [b]
 	for b in MAP.more: if MAP.more[b] == a: return ["back", b]
 	for b in FOOT: if FOOT[b] == a: return [b]
@@ -109,7 +123,7 @@ func find(a: String) -> Array:
 	return [a]
 ## Fills in {action} in a sentence.
 func say(t: String) -> String:
-	for a in KEYS: if t.contains("{" + a + "}"): t = t.replace("{%s}" % a, " + ".join(find(a).map(func(b): return WORDS.sony[b] if sony else WORDS.xbox[b])) if on else ("LEFT MOUSE" if a == "hit" else KEYS[a]))
+	for a in KEYS.keys() + EXTRA.keys(): if t.contains("{" + a + "}"): t = t.replace("{%s}" % a, " + ".join(find(a).map(func(b): return WORDS.sony[b] if sony else WORDS.xbox[b])) if on else ("LEFT MOUSE" if a == "hit" else key_of(a)))
 	return t
 
 # ---------------------------------------------------------------- menus
@@ -126,6 +140,7 @@ func _process(dt: float) -> void:
 	_track(); var r := root(); if r == null: return
 	var ls := zone(Vector2(_ax[0], _ax[1]), 0.3); var rs := zone(Vector2(_ax[2], _ax[3]), 0.2); var pan = r.get_meta("pan") if r.has_meta("pan") else null
 	if pan: pan.call(ls, rs.y, dt)
+	elif rs != Vector2.ZERO and r.has_meta("turn"): r.get_meta("turn").call(rs, dt)
 	elif rs != Vector2.ZERO: _roll(rs * 1100.0 * dt)
 	var s := ""; for k in SIDES: if _down.has(k): s = k
 	if s == "" and pan == null and ls.length() > 0.4: s = ("right" if ls.x > 0 else "left") if absf(ls.x) > absf(ls.y) else ("down" if ls.y > 0 else "up")
@@ -240,7 +255,7 @@ func _press() -> void:
 	elif at is OptionButton: _pick((at.selected + 1) % at.item_count)
 	else: at.pressed.emit()
 func tabs() -> Control:
-	var r := root(); if r: for t in get_tree().get_nodes_in_group("tabs"): if r.is_ancestor_of(t) and t.is_visible_in_tree() and t.get_parent().get_index() == 0: return t
+	var r := root(); if r: for t in get_tree().get_nodes_in_group("tabs"): if r.is_ancestor_of(t) and t.is_visible_in_tree() and (t.get_parent().get_index() == 0 or t.has_meta("main")): return t
 	return null
 func _tab(d: int) -> void:
 	var t := tabs(); if t == null: return

@@ -6,7 +6,8 @@ extends "res://tests/client_bot.gd"
 ##   b.ok(cond, what)        notes it and goes on
 ##   b.key(code, down)       b.press(code)   b.click(button)   b.look_at(pos)   b.walk_to(pos, near, sec)
 ##   b.friend()              peer id of the other, 0 while they are away
-##   b.mark(name)            b.wait_mark(name, sec)   b.heard(name): has the other one marked that? One mark answers one wait_mark
+##   b.mark(name)            b.wait_mark(name, sec)   b.heard(name): has the other one marked that? One mark answers one wait_mark.
+##                           Names that begin with _ are the bot's own
 
 const STAND := {host = Vector2(-2, 13), guest = Vector2(2, 13)}
 const LIMIT := 100.0   ## seconds for a game, from its start. tests/crew.sh ends it by force at 120
@@ -24,7 +25,7 @@ func run() -> void:
 	await until(func(): return w != null, 60, "a world"); print("CREW %s ready" % part)
 	if sim: sim.raid_t = 1e9; sim.storm_t = 1e9; sim.rogue_t = 1e9; sim.worm_cd = 1e9
 	w.player.pos = w.terrain.at(STAND[part]); w.player.vel = Vector3.ZERO; var other: String = "guest" if part == "host" else "host"
-	await until(func(): return w.ents.people.has(friend()) and Vector2(w.ents.people[friend()].pos.x, w.ents.people[friend()].pos.z).distance_to(STAND[other]) < 1.0, 60, "the %s to stand beside" % other); mark("here"); await wait_mark("here", 60)
+	await until(func(): return w.ents.people.has(friend()) and Vector2(w.ents.people[friend()].pos.x, w.ents.people[friend()].pos.z).distance_to(STAND[other]) < 1.0, 60, "the %s to stand beside" % other); mark("_here"); await wait_mark("_here", 60)
 	var play: CrewScene = s.new(); await play.call(part, self); finish()
 
 ## The last of these in a log says where a game stood when it was ended from outside.
@@ -41,9 +42,9 @@ func until(f: Callable, limit: float, what := "something") -> bool:
 func finish() -> void:
 	if over: return
 	over = true; for k in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIFT, KEY_E, KEY_SPACE]: key(k, false)
-	print("CREW %s %s" % [part, "OK" if good else "FAILED"]); mark("done" if good else "gave up")
-	if good: await super.until(func(): return heard("done") or friend() == 0, LIMIT)
-	await wait(0.5); get_tree().quit(0 if good else 1)
+	print("CREW %s %s" % [part, "OK" if good else "FAILED"]); mark("_done" if good else "_gave_up")
+	if good: await super.until(func(): return heard("_done") or friend() == 0, LIMIT)
+	await wait(1.0); get_tree().quit(0 if good else 1)
 
 func press(k: Key) -> void: await tap(k)
 func click(b := MOUSE_BUTTON_LEFT) -> void:
@@ -65,4 +66,4 @@ func wait_mark(name: String, limit := 30.0) -> void: await until(heard.bind(name
 func _hear(m: String, d: Variant) -> void:
 	if m != "chat" or not String(d[1]).begins_with("crew:") or String(d[1]).get_slice(":", 1) == part: return
 	var name := String(d[1]).get_slice(":", 2); _marks[name] = _marks.get(name, 0) + 1
-	if name == "gave up" and not over: over = true; print("CREW %s stops: the other side gave up while this one waited for %s" % [part, _doing]); await wait(0.2); get_tree().quit(1)
+	if name == "_gave_up" and not over: over = true; print("CREW %s stops: the other side gave up while this one waited for %s" % [part, _doing]); await wait(0.2); get_tree().quit(1)

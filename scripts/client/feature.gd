@@ -3,8 +3,6 @@ class_name Feature extends Node3D
 ## says when each of these is called. Its rules are in a Part of the same name. Make nodes in `_ready`: `w` and `id` are there by then,
 ## the other features may not be.
 
-const ACTIONS := ["dye", "speak", "tablets", "jawbone"]   ## keys that wait for a feature, see `command`
-
 var w: World
 var id := ""
 
@@ -19,8 +17,7 @@ func state(_d: Dictionary) -> void: pass
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary: return {}
 ## The use key on a target of this feature. False: it is handled like any other.
 func use(_target: Dictionary) -> bool: return false
-## A key or button neither Player nor HUD know. Whoever says true to one that is held, dye or speak, hears `released` when it is let go or
-## a window opens.
+## A key or button of a feature, by its name in `Pad.EXTRA`. Whoever says true hears `released` when it is let go or a window opens.
 func command(_a: String) -> bool: return false
 func released(_a: String) -> void: pass
 

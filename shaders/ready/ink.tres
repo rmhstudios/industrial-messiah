@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/ink.gdshader" id="1_ruqi5"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ruqi5")
+shader_parameter/soft = 1.0
+shader_parameter/amount = 1.0
+shader_parameter/width = 1.0

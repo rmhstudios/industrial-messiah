@@ -13,14 +13,14 @@ var title := Net.title   ## the world behind the title screen. Nobody plays in i
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
 
 func setup(d: Dictionary) -> void:
-	guess.w = self
+	guess.w = self; looks = d.get("looks", {}); Net.send("look", [mine()])
 	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); spice = SpiceField.new(terrain, Data.RESERVE * float(Data.CREWS[crew].reserve) * pow(1.7, planet - 1))
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
 	add_child(sky); add_child(tv); tv.setup(terrain, spice); add_child(figs); figs.nat.walk_on(terrain.nat); fx.w = self; add_child(fx); add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); aura = Aura.new(self); add_child(aura); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z)   # out from the hub, over the spice
 	player.body_yaw = player.yaw; add_child(player); _scenery(); add_child(garden); garden.setup(self); pool = Pool.new(self)
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); _pm = ShaderMaterial.new(); _pm.shader = load("res://shaders/post.gdshader"); post.material = _pm; post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(post); _pm.set_shader_parameter("noise_t", Mats.tex("noise"))
 	var iq := QuadMesh.new(); ink.shader = load("res://shaders/ink.gdshader"); ink.set_shader_parameter("noise_t", Mats.tex("noise")); ink.render_priority = -128; iq.material = ink; ink_quad.mesh = iq; ink_quad.extra_cull_margin = 16384.0; ink_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; player.cam.add_child(ink_quad); ink_quad.position.z = -1.0
-	hud = load("res://scripts/client/hud.gd").new(); hud.w = self; add_child(hud)
+	Voice.enter(self); hud = load("res://scripts/client/hud.gd").new(); hud.w = self; add_child(hud)
 	rt = RayTracing.new(); rt.w = self; add_child(rt)
 	for k in FEATURES: add_feature(k, load(FEATURES[k]).new())
 	for f: Feature in features.values(): f.hello(d.get("parts", {}).get(f.id, {}))
@@ -31,7 +31,7 @@ func add_feature(id: String, f: Feature) -> void:
 	f.w = self; f.id = id; features[id] = f; add_child(f)
 	if title: f.set_process_input(false); f.set_process_unhandled_input(false); f.set_process_unhandled_key_input(false)
 func _exit_tree() -> void:
-	Engine.time_scale = 1.0
+	Engine.time_scale = 1.0; Voice.leave(self)
 	for c in [[Net.message, _on], [Net.ents, ents.snapshot], [Net.people, ents.crowd], [Net.belts, builds.snapshot]]: if c[0].is_connected(c[1]): c[0].disconnect(c[1])
 var ink := ShaderMaterial.new(); var ink_quad := MeshInstance3D.new()
 var _turn := Vector2.ZERO; var _look := Vector2.ZERO
@@ -68,6 +68,9 @@ func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empt
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
+## What everybody looks like, by peer. Your own comes from your settings, see Look.
+var looks := {}
+static func mine() -> PackedByteArray: return Look.from_text(Settings.profile.look)
 func me() -> Dictionary: return ents.people.get(my_id, {})
 func my_stat() -> Array: return stat(my_id)
 func stat(id: int) -> Array:
@@ -145,6 +148,7 @@ func _on(m: String, d: Variant) -> void:
 			if d[2] <= 0.0: player.dead = false
 		"active": builds.set_active(d)
 		"stuck": stuck = {}; for i in range(0, d.size(), 2): stuck[d[i]] = d[i + 1]
+		"look": looks[d[0]] = d[1]; ents.dress(d[0])
 		"spice": spice.nat.apply_tints(d); tv.set_spice(spice)
 		"badd":
 			var seen := guess.confirm(d); placed(d, not seen); guess.confirmed(d)
@@ -252,7 +256,7 @@ func _process(dt: float) -> void:
 	# Alone, the whole world holds its breath. With others in it only what you see of the fight does.
 	var alone := Net.sim != null and not Net.online; if not director or director.get("a") and director.a.get("shot", "") == "duel": Engine.time_scale = k if alone else 1.0
 	slow = 1.0 if alone else k; _pm.set_shader_parameter("rush", tempo.heat())
-	sky.clock = fmod(sky.clock + dt / 1440.0, 1.0); var target: float = st.clock; if absf(angle_difference(sky.clock * TAU, target * TAU)) > 0.02: sky.clock = target
+	sky.clock = fmod(sky.clock + dt / 1440.0, 1.0); var target: float = st.clock; var off := angle_difference(sky.clock * TAU, target * TAU) / TAU; sky.clock = target if absf(off) > 0.02 else fposmod(sky.clock + off * (1.0 - exp(-dt * 0.6)), 1.0)
 	sky.storm = lerpf(sky.storm, st.storm, dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
 	Probe.lap("sky"); if director: director.tick(dt)
 	Probe.lap("director")

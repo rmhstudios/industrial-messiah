@@ -10,6 +10,7 @@ mod figures;
 mod garden;
 mod leaves;
 mod mac_rays;
+mod mic;
 mod noise;
 mod ride;
 mod sand;
@@ -18,7 +19,9 @@ mod spice;
 mod strokes;
 mod tempo;
 mod terrain;
+mod tongue;
 mod tree;
+mod voice;
 mod water;
 mod worm;
 

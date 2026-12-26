@@ -3,6 +3,8 @@ struct M { float r, g, b, rough, er, eg, eb, metal; uint vs, is, kind, pad; };
 layout(set = 0, binding = 15, std430) readonly buffer Cfg {
 	mat4 cam; mat4 prev_view; vec4 proj; vec4 size; vec4 sun; vec4 sun_col; vec4 zenith; vec4 horizon; vec4 fog; vec4 opt;   // proj: x.x y.y near far; size: w h 1/w 1/h; sun_col.w: 1 = trace every other pixel; opt: level frame reset history
 } C;
+// Not a number, or endless. Read from the bits, because a compiler in a hurry takes isnan() to be false.
+bool bad(vec3 v) { uvec3 b = floatBitsToUint(v) & 0x7f800000u; return any(equal(b, uvec3(0x7f800000u))); }
 float lin(float d) { return C.proj.z * C.proj.w / (C.proj.z + d * (C.proj.w - C.proj.z)); }
 vec3 world(vec2 uv, float z) { vec2 q = vec2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0); return (C.cam * vec4(q.x / C.proj.x * z, q.y / C.proj.y * z, -z, 1.0)).xyz; }
 vec3 sky(vec3 d) { return mix(C.horizon.rgb, C.zenith.rgb, smoothstep(0.0, 0.75, d.y)); }

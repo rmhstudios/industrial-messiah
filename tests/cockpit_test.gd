@@ -249,9 +249,9 @@ func test_carry() -> void:
 	for i in 20: go.call(0.02); steep = maxf(steep, saw.own)
 	ok(steep < 0.25, "a stream turned underneath takes you round, not across: %.2f m in a frame" % steep); w.fac.set_rot(under, 0); if f.drift: f._stand(Vector3.ZERO)
 	for x in [2, 6]: var o: Factory.B = w.fac.at(T + Vector2i(x, 0)); w.gone(o.id, false, true); w.placed([900 + x, "tunnel", T + Vector2i(x, 0), 0, 50.0, "", ""], false)
-	go.call(0.3); p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; go.call(0.1); f._into(true); var deep := 0; var eye := 9.0
+	go.call(0.3); p.pos = s.terrain.at(stream) + Vector3.UP * 0.4; go.call(0.1); f._into(true); var deep := 0; var eye := 9.0; saw.was = p.pos; saw.own = 0.0
 	for i in 150: go.call(0.02); if f.drift and f.drift.under: deep += 1; ok(p.pos.y < s.terrain.height(p.pos.x, p.pos.z) - 2.0, "below") if deep == 5 else null; eye = minf(eye, p.cam.global_position.y - s.terrain.height(p.cam.global_position.x, p.cam.global_position.z)) if deep > 5 else eye
-	ok(deep > 34 and deep < 46 and eye > 0.2, "under the ground for %d frames, the camera never: %.2f" % [deep, eye]); ok(p.pos.y > s.terrain.height(p.pos.x, p.pos.z) - 0.1, "and up again")
+	ok(deep > 34 and deep < 46 and eye > 0.2, "under the ground for %d frames, the camera never: %.2f" % [deep, eye]); ok(p.pos.y > s.terrain.height(p.pos.x, p.pos.z) - 0.1, "and up again"); ok(saw.own < 1.2, "down and up again without a jump: %.2f m in a frame" % saw.own)
 	if f.drift: f._stand(Vector3.ZERO)
 	go.call(1.0); p.pos = s.terrain.at(Vector2(T) * 2.0 + Vector2(5, 17)) + Vector3.UP * 0.4; go.call(0.1); f._into(true); go.call(0.2); ok(f.drift != null, "in the other one"); w._on("hurt", [5.0, Vector2.ZERO]); go.call(0.04); ok(f.drift == null and not p.bound, "a blow ends it"); go.call(0.5)
 	# sold

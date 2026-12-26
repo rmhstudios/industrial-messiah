@@ -141,17 +141,19 @@ func _float(dt: float) -> void:
 	var jump := drift.at - from; if jump.length() > drift.speed * dt + 0.1 and not below: _slide -= Vector3(jump.x, 0, jump.y)   # a stream was turned underneath: they are there, the picture follows
 	_slide *= exp(-dt * 8.0); _bend -= dt; if _bend <= 0.0 and absf(turned.angle_to(drift.dir)) > 0.02 and not drift.under: _bend = 1.2; _splash()
 	var ground := w.terrain.height(drift.at.x, drift.at.y); var at := Vector3(drift.at.x, ground - 2.5, drift.at.y) if drift.under else _afloat()
-	if not drift.under and not below: at.y = lerpf(p.pos.y, at.y, 1.0 - exp(-dt * 20.0))
+	at.y = lerpf(p.pos.y, at.y, 1.0 - exp(-dt * 20.0))   # into a burrow and out of it as well
 	p.pos = at + _slide; p.vel = Vector3.ZERO; p.grounded = false; p.focus = Vector3(p.pos.x, ground, p.pos.z) if drift.under else Vector3.INF
 	p.body_yaw = lerp_angle(p.body_yaw, atan2(-drift.dir.x, -drift.dir.y), 1.0 - exp(-dt * 8.0))
 	match how:
 		Drift.OUT: _stand(Vector3(drift.dir.x, 0, drift.dir.y) * drift.speed)
 		Drift.SPIT: _spit()
 		Drift.SOLD: _enter()
-func _stand(v: Vector3) -> void: var p := _me(); drift = null; p.unbind(); p.vel = v; p.grounded = false; p.anim = 0
+## Up, wherever they are: just out of a burrow the body is still coming up.
+func _stand(v: Vector3) -> void: var p := _me(); drift = null; p.unbind(); _rise(); p.vel = v; p.grounded = false; p.anim = 0
+func _rise() -> void: var p := _me(); p.pos.y = maxf(p.pos.y, w.terrain.height(p.pos.x, p.pos.z))
 ## No machine takes people: aside, where nothing is built, and up.
 func _spit() -> void:
-	var p := _me(); var d := Vector3(drift.dir.x, 0, drift.dir.y); drift = null; var r := d.cross(Vector3.UP); var from := p.pos - d * 0.4 + Vector3.UP * 0.2
+	_rise(); var p := _me(); var d := Vector3(drift.dir.x, 0, drift.dir.y); drift = null; var r := d.cross(Vector3.UP); var from := p.pos - d * 0.4 + Vector3.UP * 0.2
 	for side: Vector3 in [r, -r, -d]: if p.surface(from + side * 1.6).size() < 3: r = side; break
 	p.fling(r * 4.0 + Vector3.UP * C.spit, from); _splash()
 

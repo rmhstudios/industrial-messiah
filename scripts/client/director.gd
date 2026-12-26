@@ -310,7 +310,7 @@ func _sold() -> void:
 		s.let_go(b); s.let_go(s.players[w.my_id]); p.unbind(); s.parts.carry.rest.clear(); f.rest.clear(); s.parts.carry.chain.clear(); f.chain.clear(); p.pos = w.terrain.at(at); p.vel = Vector3.ZERO; p.yaw = yaw; p.body_yaw = yaw; b.pos = w.terrain.at(at + Vector2(-sin(yaw), -cos(yaw)) * 1.4); b.yaw = yaw; b.anim = 0; w.tv.update(p.pos, 0.0, true); await wait.call(0.8)
 	p.control = true; await wait.call(2.0)
 	if want.call("carry") or want.call("throw"):
-		await meet.call(c + Vector2(-6, -8), -PI * 0.5); w.ents.dress(2); f.take_up(2, "lift", Data.CARRY.pace); _key(KEY_W, true); await wait.call(0.9)
+		await meet.call(c + Vector2(-6, -8), -PI * 0.5); w.ents.dress(2); w.hud.visible = true; eyes.call(true, -0.1); await wait.call(0.6); await snap.call("offer"); w.hud.visible = false; p.camera_owned = false; p.first_person = false; f.take_up(2, "lift", Data.CARRY.pace); _key(KEY_W, true); await wait.call(0.9)
 		for q in [["side", 0.0], ["front", 2.3], ["back", -2.0]]:
 			var d := Vector3(sin(q[1]), 0.12, cos(q[1])) * 4.2; view.call(p.pos + d + Vector3.UP, p.pos + Vector3.UP * 1.05); await get_tree().process_frame; view.call(p.pos + d + Vector3.UP, p.pos + Vector3.UP * 1.05); await snap.call("carry_" + q[0])
 		eyes.call(true, -0.08); await wait.call(0.4); await snap.call("carry_eyes"); p.pitch = -0.7; await wait.call(0.3); await snap.call("carry_down"); eyes.call(false, -0.1); w.hud.visible = true; p.camera_owned = true; await wait.call(0.4); await snap.call("carry_play"); w.hud.visible = false; _key(KEY_W, false); await wait.call(0.3)

@@ -4,13 +4,14 @@ extends Feature
 
 enum {NONE, CARVE, HANG}
 const FREE := Color(0.35, 0.75, 1.0); const RED := Color(1.0, 0.25, 0.12)   ## as in Player._ghost
-const STONE := 7
+const STONE := Figures.TABLETS
 const SLICE := 96; const SLICE_US := 1500                                 ## a frame asks about so many pieces at most, and no longer than this
 var mode := NONE; var up := 0                                             ## up: the tablet in your hands
 var heads: Array = []; var bodies := {}                                   ## the list as the host tells it, see its part. bodies: id -> tablet, see Pattern
 
 func _ready() -> void:
 	mat.shader = load("res://shaders/ghost.gdshader"); _make_card(); _make_frame()
+	for i in POOL: var q := Shards.new(); q.w = w; _shards.append(q); add_child(q)
 func hello(d: Dictionary) -> void: heads = d.get("heads", [])
 func state(_d: Dictionary) -> void:
 	if mode == HANG: _show_card()
@@ -78,12 +79,14 @@ func step(dt: float) -> void:
 	elif mode == CARVE: _outline()
 	elif _new.size.x and w.hud.win == null: _new = Rect2i()   # the page was closed without a name
 	_slip(); _kneel_on(dt); _read_on(dt); _shake_on(dt); _slipped -= dt; _pasted -= dt; _back -= dt
+	for q in _shards: q.step(dt)
 	for a in _asked.duplicate(): a.t -= dt; if a.t <= 0.0: _let_go(a)
 	for s in _soon.duplicate(): s.t -= dt; if s.t <= 0.0: _soon.erase(s); _redraw()
 var _hold := 0; var _weapon := 0
 
 func warm(stand: Node3D) -> void:
 	var g := Ghosts.new(); g.setup({name = "", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}, mat, w.builds); g.fill(0, 1); g.put(0, 0.0, FREE); g.send(); stand.add_child(g)
+	for p in Mats.model("tablets"): var q := MeshInstance3D.new(); q.mesh = p.mesh; stand.add_child(q)
 	var f := _frame.duplicate(); f.visible = true; f.scale = Vector3.ONE * 0.05; stand.add_child(f)
 
 # ---------------------------------------------------------------- the pattern as light
@@ -381,4 +384,32 @@ func _kneel_on(dt: float) -> void:
 	p.kneel_t = 0.2; if _knees.tick <= 0.0: _knees.tick = 1.1; Sfx.play("tablet_carve", p.pos); w.fx.burst("puff", p.pos + p.fwd() * 0.5 + Vector3.UP * 0.4)
 	if _knees.t >= Data.TABLET.kneel: var k: int = _knees.id; _knees = {}; p.kneel_t = 0.0; _head_of(k)[6] = true; _take_up(k)
 func _break(at_: Vector3, yaw: float) -> void:
-	var from := at_ + Vector3(-sin(yaw) * 0.35, 1.15, -cos(yaw) * 0.35); Sfx.play("tablet_break", from); w.fx.burst("land", from)
+	var from := at_ + Vector3(-sin(yaw) * 0.35, 1.15, -cos(yaw) * 0.35); Sfx.play("tablet_break", from); w.fx.burst("land", from); _shards[_next].fall(from, yaw); _next = (_next + 1) % POOL
+const POOL := 3; var _shards: Array[Shards] = []; var _next := 0
+## The pieces of one that broke. They fly apart, turn over, lie on their face and are gone into the grass after a while.
+class Shards extends Node3D:
+	class Piece:
+		var node: MeshInstance3D; var home: Vector3; var v: Vector3; var axis: Vector3; var spin: float; var rest: Quaternion; var lies := 0.0; var hit := false
+	const THICK := 0.016; const LIES := 20.0; const SINKS := 3.0
+	var all: Array[Piece] = []; var age := 0.0; var w: World
+	func _init() -> void:
+		visible = false; for p in Mats.model("tablets"): var q := Piece.new(); q.node = MeshInstance3D.new(); q.node.mesh = p.mesh; q.home = p.xf.origin; add_child(q.node); all.append(q)
+	func fall(from: Vector3, yaw: float) -> void:
+		var b := Basis(Vector3.UP, yaw); visible = true; age = 0.0
+		for p in all:
+			var out := Vector3(p.home.x * 5.0 + randf_range(-0.3, 0.3), randf_range(0.1, 0.9), randf_range(-0.9, 0.2)); p.v = b * out.normalized() * randf_range(1.5, 3.0); p.node.transform = Transform3D(b, from + b * p.home); p.lies = 0.0; p.hit = false
+			p.axis = Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized(); p.spin = randf_range(4.0, 9.0); p.rest = (Basis(Vector3.UP, randf() * TAU) * Basis(Vector3.RIGHT, PI * (0.5 if randf() < 0.5 else -0.5))).get_rotation_quaternion()   # on one face or the other
+	func step(dt: float) -> void:
+		if not visible: return
+		age += dt; if age > LIES + SINKS: visible = false; return
+		for p in all:
+			var o := p.node.position; var g: float = w.terrain.height(o.x, o.z); var k := w.fac.deck(o); if not is_nan(k): g = maxf(g, k)
+			g += THICK
+			if p.lies > 0.0:
+				p.lies += dt; var q := p.node.quaternion.slerp(p.rest, minf(1.0, dt * 14.0)); p.node.quaternion = q; o.y = lerpf(o.y, g, minf(1.0, dt * 14.0)) if age < LIES else o.y - dt * 0.05
+				p.node.position = o; continue
+			p.v.y -= Player.G * dt; o += p.v * dt; p.node.basis = Basis(p.axis, p.spin * dt) * p.node.basis
+			if o.y < g + 0.05 and p.v.y < 0.0:
+				if p.hit: p.lies = 0.001
+				p.hit = true; p.v = Vector3(p.v.x * 0.45, p.v.y * -0.22, p.v.z * 0.45); p.spin *= 0.5; o.y = maxf(o.y, g)
+			p.node.position = o

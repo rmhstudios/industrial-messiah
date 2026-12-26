@@ -143,12 +143,21 @@ func _float(dt: float) -> void:
 	_slide *= exp(-dt * 8.0); _bend -= dt; if _bend <= 0.0 and absf(turned.angle_to(drift.dir)) > 0.02 and not drift.under: _bend = 1.2; _splash()
 	var ground := w.terrain.height(drift.at.x, drift.at.y); var at := Vector3(drift.at.x, ground - 2.5, drift.at.y) if drift.under else _afloat()
 	at.y = lerpf(p.pos.y, at.y, 1.0 - exp(-dt * 20.0))   # into a burrow and out of it as well
-	p.pos = at + _slide; p.vel = Vector3.ZERO; p.grounded = false; p.focus = Vector3(p.pos.x, ground, p.pos.z) if drift.under else Vector3.INF
+	p.pos = at + _slide; p.vel = Vector3.ZERO; p.grounded = false; p.focus = _above(ground, dt)
 	p.body_yaw = lerp_angle(p.body_yaw, atan2(-drift.dir.x, -drift.dir.y), 1.0 - exp(-dt * 8.0))
 	match how:
 		Drift.OUT: _stand(Vector3(drift.dir.x, 0, drift.dir.y) * drift.speed)
 		Drift.SPIT: _spit()
 		Drift.SOLD: _enter()
+## What the picture follows through a burrow, a moment before it and a moment after: over the ground, over the mounds at both ends and what
+## stands between them, or the camera would be in them, or in the earth with the body. INF anywhere else: then it follows the body.
+func _above(ground: float, dt: float) -> Vector3:
+	var p := _me(); var top := ground; var hole := drift.under; var way := Vector3(drift.dir.x, 0, drift.dir.y)
+	for i in range(-6, 5):   # half a second ahead, and back to where the camera is
+		var b: Factory.B = w.fac.at(Factory.tile(p.pos + way * (drift.speed * 0.1 * i if i > -3 else p.dist * (i + 2) * 0.25))); if b == null or Factory.beltlike(b) and b.kind != "tunnel": continue
+		if b.kind == "tunnel" and i > -3: hole = true
+		top = maxf(top, b.data.xf.origin.y + Data.TOP.get(b.type, 2.0))
+	return Vector3(p.pos.x, lerpf(p.focus.y if p.focus.is_finite() else p.pos.y, top, 1.0 - exp(-dt * 8.0)), p.pos.z) if hole else Vector3.INF
 ## Up, wherever they are: just out of a burrow the body is still coming up.
 func _stand(v: Vector3) -> void: var p := _me(); drift = null; p.unbind(); _rise(); p.vel = v; p.grounded = false; p.anim = 0
 func _rise() -> void: var p := _me(); p.pos.y = maxf(p.pos.y, w.terrain.height(p.pos.x, p.pos.z))

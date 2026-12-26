@@ -61,7 +61,9 @@ static func prepare(o: Dictionary) -> void:
 		var c := _flat(s); s.techs.hooks = true; for k in ["", "behemoth", "leviathan"]: var e := s.spawn("harvester", c + Vector2(0, {behemoth = 110, leviathan = -110}.get(k, 0)), k); e.maxhp = 9e9; e.hp = 6.5e9; e.quiet = 1e9; e.yaw = 0.5; e.hopper = 0.58 * (Data.GIANTS[k].cap if k else 600.0)
 		s.spawn("thopter", c + Vector2(40, 0)).yaw = 0.5; var l := s.spawn("airlifter", c + Vector2(90, 60)); l.yaw = 0.5; l.state = "idle"
 	if n == "drum": s.techs.thumpers = true
-	if n == "sold": var c := Vector2i((_flat(s) / Data.TILE).floor()); Stage.belt(s, "belt1", c, c + Vector2i(6, 0)); Stage.belt(s, "belt1", c + Vector2i(7, 0), c + Vector2i(7, 8))
+	if n == "sold":
+		var c := Vector2i((_flat(s) / Data.TILE).floor()); Stage.belt(s, "belt1", c, c + Vector2i(6, 0)); Stage.belt(s, "belt1", c + Vector2i(7, 0), c + Vector2i(7, 8))
+		for x in [-6, 5]: Stage.belt(s, "belt1", c + Vector2i(x, -4), c + Vector2i(x + 4, -4)); Stage.put(s, "tunnel", c + Vector2i(-1 if x < 0 else 4, -4))   # a burrow
 	if o.has("fire"): s.gear["*"] = ["blade2", "blade3"]
 	if n == "ui": s.spawn("harvester", Vector2(30, 300)); s.spawn("airlifter", Vector2(-20, 330))
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
@@ -295,7 +297,7 @@ func _people() -> void:
 		when += 0.1; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
 	get_tree().quit()
 ## `--shot sold`: somebody on your shoulder, in the air, in a stream, and you on theirs, all through the real rules. `--who 3,8` dresses the two,
-## `--only carry,bar` takes just those.
+## `--only carry,throw,bar,float,burrow` takes just those.
 func _sold() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; var c := _flat(s); var who := String(a.get("who", "3,8")).split_floats(","); var only := String(a.get("only", "")).split(",", false)
 	var b := s.join(2, "Benjamin"); b.guise = Look.any(int(who[1])); Settings.profile.look = Look.to_text(Look.any(int(who[0]))); w.looks[2] = b.guise; w.ents.dress(w.my_id); var f: Feature = w.feature("carry")
@@ -323,6 +325,19 @@ func _sold() -> void:
 		p.pos = w.terrain.at(Vector2(o.x, o.z)) + Vector3.UP * 0.4; p.yaw = -PI * 0.5; f._into(true); view.call(bend + Vector3(-1.5, 5.0, 4.5), bend, 45.0)
 		for i in 6: await wait.call(0.5 if i else 1.2); await snap.call("float_%d" % i)
 		p.pos = w.terrain.at(Vector2(o.x, o.z)) + Vector3.UP * 0.4; f.drift = null; p.unbind(); f._into(true); view.call(o + Vector3(3.5, 0.9, 3.0), o + Vector3(3.5, 0.3, 0)); await wait.call(0.9); await snap.call("float_low"); eyes.call(true, -0.1); w.hud.visible = true; await wait.call(0.7); await snap.call("float_eyes"); eyes.call(false, -0.3); p.camera_owned = true; await wait.call(0.6); await snap.call("float_play")
+	if want.call("burrow"):   # in and out, by the two views of whoever floats and by the eyes of somebody beside it
+		var line := (c / Data.TILE).floor() + Vector2(0, -4); var mid := func(x: float) -> Vector3: return w.terrain.at((line + Vector2(x, 0.5)) * Data.TILE)
+		await meet.call(c + Vector2(0, 3), 0.0)
+		for q in ["own", "back", "other"]:
+			for end in ["in", "out"]:
+				var at: Vector3 = mid.call(-2.4); var stop: Vector3 = mid.call(-0.5 if end == "in" else 4.5); f.drift = null; p.unbind(); s.let_go(b); var way: Drift = null; var n := 0
+				if q == "other": p.pos = mid.call(-0.5 if end == "in" else 4.5) + Vector3(0, 0, 4.5); eyes.call(true, -0.3); p.yaw = 0.0; b.pos = at; b.anim = Figures.FLOAT; b.yaw = -PI * 0.5; await wait.call(1.0); way = Drift.start(w.fac, Vector2(at.x, at.z))
+				else: b.pos = w.terrain.at(c + Vector2(-12, 9)); p.pos = at + Vector3.UP * 0.4; p.yaw = -PI * 0.5; eyes.call(q == "own", -0.15); p.camera_owned = true; await wait.call(0.6); f._into(true)
+				while n < 9:
+					var x: float = way.at.x if way else p.pos.x; var near := x > stop.x - 2.2; RenderingServer.render_loop_enabled = near; b.stamp = s.time; await get_tree().process_frame
+					if way: way.step(1.0 / 30.0, Vector2.RIGHT); var g := w.terrain.height(way.at.x, way.at.y); b.pos = Vector3(way.at.x, lerpf(b.pos.y, g - 2.5 if way.under else g + 0.3, 1.0 - exp(-20.0 / 30.0)), way.at.y); b.anim = Figures.FLOAT
+					if near and Engine.get_process_frames() % 3 == 0: await snap.call("%s_%s_%d" % [q, end, n]); n += 1
+				RenderingServer.render_loop_enabled = true
 	get_tree().quit()
 ## Looks for what must not happen: `--what` a scene, one picture a frame with a slow sideways step, see tests/blink.sh.
 ## clock, camera, look at, field of view, metres a second. Counts broken pixels, tests/blink.py finds spots that go dark and come back.

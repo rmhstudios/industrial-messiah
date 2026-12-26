@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|dye]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|tablets|dye]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -75,7 +75,7 @@ def dye():
     global R; keep, R = R, np.random.default_rng(81); d = .7; t = T(.36); wring = filt(noise(.36), 420, 1900)*np.sin(np.pi*t/.36)**2*(.45 + .55*np.sin(TAU*np.cumsum(23 + 26*t/.36)/SR)**2)
     save('dye', mix(d, (0, filt(noise(.20), 380, 2600)*env(.20, .005, None, 2.8)*.55), (.02, filt(noise(.3), 1600, 6500)*env(.3, .05, None, 3)*.12), *[(.10 + i*.09, drop(f, .13)*.5) for i, f in enumerate((587.3, 880, 1174.7))], (.32, wring*.6)), .45); R = keep
 def sfx():
-    drum(); fight(); splash(); dye()
+    drum(); fight(); splash(); tablets(); dye()
     for i in range(4):
         d = .34; save(f'step_sand{i+1}', mix(d, (0, filt(noise(.2), None, 170)*env(.2, .008, .12)*.45), (0, filt(noise(.3), 900 + i*120, 5200)*np.sin(np.pi*np.clip(T(.3)/.3, 0, 1)**.7)**2*wobble(.3, 70, .75)), (.05, filt(noise(.2), 380 + i*60, 1700)*env(.2, .03, None, 2.4)*.5)), .42)   # grass that gives way and brushes past
         d = .16; save(f'step_rock{i+1}', filt(noise(d), 900, 6000)*env(d, .001, .05, 3)*.5 + thump(d, 190 + i*18, 90)*.6 + filt(noise(d), 300, 1400)*env(d, .002, .12)*.4, .5)
@@ -154,6 +154,17 @@ def brook():
         return x
     save('stream', ring(d, 2., lambda n: np.stack([side(n), side(n)], 1).mean(1)), .5, 3, None); R = keep
 
+def tablets():
+    """A pattern is laid: three slabs set down one after the other, under a short brass fifth on D. A chisel in stone. And a tablet that breaks."""
+    global R; keep, R = R, np.random.default_rng(64); out = lambda x, d: x[:int(d*SR)]*np.clip((d - T(d))/.3, 0, 1)[:, None]
+    grit = lambda d, lo=1400, hi=6500: filt(noise(d)*(R.random(int(d*SR)) < .10), lo, hi)*env(d, .002, None, 3)*3
+    slab = lambda k: mix(.4, (0, thump(.36, 95*k, 48)), (0, filt(noise(.1), 300, 1900)*env(.1, .001, .08, 3)*.55), (0, wood(.12, 210*k, 48, 3)*.25))
+    d = .9; save('tablet_lay', out(verb(mix(d, (0, slab(1)), (.13, slab(1.12)*.8), (.27, slab(.92)*1.1), (.27, brass(.6, 293.7, 5)*.16), (.275, brass(.6, 440, 6)*.11)), .9, .22, 3200), d), .7)
+    def chisel(f): return mix(.4, (0, metal(.16, f, 5, 42, 5)*.45), (0, wood(.07, 900, 70, 8)*.35), (0, thump(.12, 230, 120)*.45), (.006, grit(.30)*.8))
+    d = 1.; save('tablet_carve', out(verb(mix(d, (.02, chisel(2100)), (.50, chisel(1900)*.85), (.62, grit(.3, 900, 4000)*.4)), .7, .16, 5000), d), .4)
+    d = 1.4; x = [(0, filt(noise(.22), 800, 6000)*env(.22, .0006, .16, 4)*1.3), (0, thump(.4, 150, 48)*1.0), (.012, grit(.5)*.8)]
+    for i, (at, f) in enumerate(((.16, 900), (.29, 1500), (.38, 1150), (.55, 700), (.74, 1300))): x += [(at, wood(.22, f, 30, i)*(.55 - .07*i)), (at, thump(.12, 170, 90)*.35), (at + .01, grit(.12)*.3)]
+    save('tablet_break', out(verb(mix(d, *x), 1.3, .3, 4200), d), .75); R = keep
 def loops():
     d = 22.; save('wind', np.stack([filt(noise(d), 90, 620)*wobble(d, .5, .8) + .35*filt(noise(d), 700, 1500)*wobble(d, .8, .95)**2 for _ in (0, 1)], 1), .5, 3, True)
     d = 16.; save('storm', np.stack([sat(filt(noise(d), 70, 1300)*wobble(d, 1.1, .6)*1.4) + .6*filt(noise(d), 1600, 6000)*wobble(d, 2.5, .7) for _ in (0, 1)], 1), .75, 3, True)
@@ -170,4 +181,4 @@ def duduk(f0, f1, d):  # reed with breath and slow vibrato, sliding in
     t = T(d); f = f1 + (f0 - f1)*np.exp(-t*14); f = f*(1 + .011*np.sin(TAU*5.1*t)*np.clip((t - .35)/.5, 0, 1)); p = np.cumsum(f)/SR; x = sum(np.sin(TAU*p*k + .3*k)*a for k, a in enumerate((1, .15, .62, .1, .34, .06, .16, .03, .07), 1)); g = np.clip(t/.12, 0, 1)*np.clip((d - t)/.28, 0, 1)*(.85 + .15*np.sin(TAU*5.1*t)); return (filt(x, 200, 2600) + filt(R.standard_normal(len(t)), 900, 3600)*.05)*g
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, dye=dye)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, tablets=tablets, dye=dye)[a]()

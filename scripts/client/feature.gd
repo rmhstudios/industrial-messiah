@@ -29,6 +29,9 @@ func press() -> bool: return false
 func release() -> void: pass
 ## Right mouse or the guard button, down and up again. Up only comes to whoever took down.
 func guard(_down: bool) -> bool: return false
+## While busy: which row of `Pad.MAP` the controller goes by, "" for the one on foot, and the line at the bottom of the screen, "" for the usual one.
+func pad_mode() -> String: return ""
+func hint() -> String: return ""
 
 ## Every frame, after the figures have moved: a head or a hand is where it will be drawn.
 func step(_dt: float) -> void: pass

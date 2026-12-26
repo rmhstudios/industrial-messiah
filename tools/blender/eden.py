@@ -1490,5 +1490,68 @@ def rack(M):   # a cupboard with two arches: oil and wine in jars, bread, fruit,
     jar(.24, .02, 1.245, .15, .56, 'white'); jar(.62, .06, 1.245, .16, .48, 'sail'); basket(.45,-.26,1.245,.12,'fruit')
     M.cur['bm'].transform(Matrix.Rotation(pi, 4, 'Z'))   # it opens to the front
 
+# ---------------------------------------------------------------- the tables of stone
+SLAB = (.21, .32, .028)
+def slab(left, seed):
+    """One of two tables: round at the head, a gilt edge, eight lines of writing on either side and on the left one a sapphire. x across, y up from
+    its foot, z towards whoever holds it. Gives [(material, mesh)], the stone itself first: closed, with the gilt faces as material 1."""
+    W, H, T = SLAB; w = W/2; rng = random.Random(seed); bm = bmesh.new()
+    def ring(i, z): return [bm.verts.new((x, y, z)) for x, y in [(-w+i, i), (0, i), (w-i, i)] + [(cos(a)*(w-i), H-w+sin(a)*(w-i)) for a in [k*pi/14 for k in range(15)]]]
+    R = [ring(.010, -T/2+.0035), ring(.0085, -T/2), ring(.002, -T/2), ring(0, -T/2+.002), ring(0, T/2-.002), ring(.002, T/2), ring(.0085, T/2), ring(.010, T/2-.0035)]
+    for q, (a, b) in enumerate(zip(R, R[1:])):
+        for i in range(len(a)): bm.faces.new((a[i], a[(i+1) % len(a)], b[(i+1) % len(a)], b[i])).material_index = int(q != 3)
+    bm.faces.new(R[0][::-1]); bm.faces.new(R[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); ink = bmesh.new(); gem = bmesh.new()
+    for s in (-1, 1):
+        for j in range(8):
+            y = .030+.0255*j; x = -w+.024; end = w-.024-(.05*rng.random() if j in (0, 4) else 0)
+            while x < end-.012:   # words
+                l = min(end-x, .014+.030*rng.random()); q = bmesh.ops.create_cube(ink, size=1)['verts']; bmesh.ops.scale(ink, verts=q, vec=(l, .0085, .0016)); bmesh.ops.translate(ink, verts=q, vec=(x+l/2, y, s*(T/2-.0032))); x += l+.0075
+        if left: q = bmesh.ops.create_uvsphere(gem, u_segments=14, v_segments=8, radius=.0165)['verts']; bmesh.ops.scale(gem, verts=q, vec=(1, 1.15, .5)); bmesh.ops.translate(gem, verts=q, vec=(0, H-.066, s*(T/2-.002)))
+    return [('stone', bm), ('hull2', ink), ('glowblue', gem)]
+def tables():
+    """Both, side by side like an open book, in one hand's place: their middle at 0."""
+    out = []
+    for s in (-1, 1):
+        X = Matrix.Translation((s*.109, -SLAB[1]/2, 0)) @ Matrix.Rotation(-s*math.radians(11), 4, 'Y')
+        for m, bm in slab(s < 0, 3+s): bm.transform(X); out.append((s, m, bm))
+    return out
+def by_kind(bm, mats=('marble', 'gild', 'white')):
+    """A mesh of several materials as one for each."""
+    for i, m in enumerate(mats):
+        b = bm.copy(); bmesh.ops.delete(b, geom=[f for f in b.faces if f.material_index != i], context='FACES'); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS')
+        if b.faces: yield m, b
+@model
+def tablets(M):
+    """The same two after a fall: five pieces s0 to s4, each about its own middle, white where they broke."""
+    M.fine = .06; M.floor = .7; rng = random.Random(8); n = 0; up = Matrix.Rotation(pi/2, 4, 'X'); T = tables(); CUT = {-1: ((.03, .75, 1), (-.055, -.25, 1)), 1: ((.0, -.55, 1),)}   # height, lean and side of each crack
+    for s in (-1, 1):
+        rest = [(m, bm) for q, m, bm in T if q == s]; lines = [(Vector((0, h, 0)), Vector((-lean, 1, .12)).normalized()) for h, lean, _ in CUT[s]]; mid = Vector((s*.109, 0, 0))
+        for k in range(len(lines)+1):
+            sides = [(mid+c, d) for c, d in lines[:k]][-1:], [(mid+c, d) for c, d in lines[k:]][:1]; M.part('s%d' % n); n += 1; got = []   # under the cracks before it, over the next
+            for m, bm in rest:
+                b = bm.copy()
+                if m == 'stone':
+                    for planes, keep in zip(sides, (-1, 1)):
+                        for c, d in planes:
+                            r = bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=c, plane_no=d*-keep, clear_outer=True); es = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
+                            f = bmesh.ops.edgeloop_fill(b, edges=es)['faces']
+                            for x in f: x.material_index = 2
+                            for v in bmesh.ops.poke(b, faces=f)['verts']: v.co += d*rng.uniform(-.008, .008)
+                    bmesh.ops.recalc_face_normals(b, faces=b.faces); got += by_kind(b)
+                else:   # a word or a stone stays with the piece its middle is on
+                    for isle in islands(b):
+                        c = sum((v.co for v in isle), Vector())/len(isle)
+                        if any((c-p).dot(d) > 0 for p, d in sides[0]) or any((c-p).dot(d) < 0 for p, d in sides[1]): bmesh.ops.delete(b, geom=isle, context='VERTS')
+                    if b.faces: got.append((m, b))
+            [b.transform(up) for _, b in got]; V = [v.co for _, b in got for v in b.verts]; M.cur['at'] = sum(V, Vector())/len(V); [put(M, m, b, smooth=False) for m, b in got]
+def islands(bm):
+    seen = set(); out = []
+    for v in bm.verts:
+        if v in seen: continue
+        q = [v]; seen.add(v)
+        for x in q: q += [o for e in x.link_edges for o in [e.other_vert(x)] if o not in seen and not seen.add(o)]
+        out.append(q)
+    return out
+
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

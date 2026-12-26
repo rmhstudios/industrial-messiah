@@ -5,7 +5,7 @@ extends Node3D
 
 const ROWS := 128; const WIDTH := 55   ## texels of a figure: 16 joints, what it holds, two hands
 enum { IDLE = 0, SNEAK = 3, LIGHT, HEAVY, BLOCK, DODGE, MINE, STAGGER, WIND, DEAD, RIDE, FALL, SIT, KNEEL, AIM, PLACE, USE }
-enum { LAMP = 3, PICK, STAKE }   ## what hands can hold besides nothing, a blade (1) and a pan (2)
+enum { LAMP = 3, PICK, STAKE, TABLETS = 7 }   ## what hands can hold besides nothing, a blade (1) and a pan (2)
 const KIND := {worker = 0, raider = 1, duelist = 1, gunner = 1, saboteur = 1, guard = 0, champion = 2}
 ## Metres a body may differ from its full shape: close by, further off, far away, and the one that only casts shadows. See NativeFigures.watch.
 const PLAIN := [0.0, 0.016, 0.06, 0.09]

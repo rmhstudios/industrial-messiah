@@ -8,6 +8,7 @@ const HEAD := "EDEN1."
 const _ROW := 6                        ## bytes a row takes in the packed form
 static var _fit := RegEx.create_from_string("\\A[A-Za-z0-9_-]++\\z")
 static var _crcs := _crc_table()
+static var _keeps: Array = Data.PORT_KEEP.map(func(n): return str(n))   ## as words: the engine complains in the log of every word it cannot make a number of
 
 static func layer(type: String) -> int: return Data.BUILDINGS[type].get("layer", -1)
 ## What laying one piece costs. The only place that looks it up.
@@ -89,7 +90,7 @@ static func sound(t: Dictionary) -> Array:
 		if keys.any(func(k): return used.has(k)): continue
 		for k in keys: used[k] = true
 		var recipe: String = r[4]; var filter: String = r[5]
-		if not (Data.RECIPES.has(recipe) and Data.RECIPES[recipe].machine == type or d.kind == "port" and int(recipe) in Data.PORT_KEEP and str(int(recipe)) == recipe): recipe = ""
+		if not (Data.RECIPES.has(recipe) and Data.RECIPES[recipe].machine == type or d.kind == "port" and recipe in _keeps): recipe = ""
 		if d.kind not in ["sorter", "port"] or not Data.ITEMS.has(filter): filter = ""
 		rows.append([type, x, y, rot, recipe, filter])
 	return [{name = clean(t.get("name")), size = size, rows = rows}, all.size() - rows.size()] if rows else none

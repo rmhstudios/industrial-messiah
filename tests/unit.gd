@@ -895,6 +895,12 @@ func eden(s: Sim, at: Vector2i) -> void:
 func still(s: Sim, at: Vector2i) -> void:
 	for q in Factory.kit(at, 0): s.fac.add(q[0], q[1], q[2])
 	s.fac.add("bed", at, 0); s.fac.add("rack", at + Vector2i(2, 2), 0); s.fac.add("crate", at + Vector2i(5, 5), 0); for i in 4: s.fac.add("wall", at + Vector2i(4 + i, 0), 0)
+## Hears what the engine complains of. What strangers send must not fill anybody's log.
+class Ear_ extends Logger:
+	var heard: Array[String] = []; var _m := Mutex.new()
+	func _log_error(f: String, _file: String, _line: int, code: String, why: String, _edit: bool, _kind: int, _trace: Array[ScriptBacktrace]) -> void: _m.lock(); heard.append(f + ": " + (why if why else code)); _m.unlock()
+func quiet_(what: String, f: Callable) -> void:
+	var e := Ear_.new(); OS.add_logger(e); f.call(); OS.remove_logger(e); ok(e.heard.is_empty(), "%s: %d complaints, %s" % [what, e.heard.size(), e.heard.slice(0, 2)])
 func rows_(t: Dictionary) -> Array: var r: Array = t.rows.map(func(x): return var_to_str(x)); r.sort(); return r
 func test_tablet_turn() -> void:
 	var s := sim(); eden(s, Vector2i(10, 10)); var t := Pattern.take(s.fac, Rect2i(10, 10, 20, 14)); var u := t; ok(t.rows.size() == s.fac.all.size() - 1 and t.rows.size() > 40, "%d pieces" % t.rows.size())
@@ -1004,10 +1010,39 @@ func test_tablets() -> void:
 	for i in 1100: s.fac.add("floor" if i % 2 else "roof", Vector2i(-60 + i / 2 % 32, 10 + i / 64), 0)
 	said.clear(); s.request(1, "carve", ["Too much", Rect2i(-60, 10, 32, 32)]); ok(t.list.size() == 2 and told_(said, "toast")[0][1][0].begins_with("Too much for one tablet: 1100 of 1024"), "1100 do not: %s" % [told_(said, "toast")])
 	# the list
-	s.request(1, "tablet_paste", ["EDEN1.nothing"]); ok(told_(said, "toast")[-1][1][0] == "This is no tablet", "no tablet"); s.request(1, "tablet_paste", [7]); s.request(1, "tablet_paste", []); var one := {name = "Gift [b]", size = Vector2i(3, 3), rows = [["wall", 0, 0, 0, "", ""], ["what", 1, 0, 0, "", ""], ["hub", 1, 0, 0, "", ""]]}
-	s.request(1, "tablet_paste", [Pattern.to_text(one)]); ok(t.list[-1].n == 1 and t.list[-1].name == "Gift b" and told_(said, "toast")[-1][1][0] == "2 pieces were unknown and left out", "from a stranger: %s" % [t.heads()[-1]]); while t.list.size() < 40: s.request(1, "tablet_paste", [Pattern.to_text(one)])
-	s.request(1, "tablet_paste", [Pattern.to_text(one)]); s.request(1, "carve", ["Sea", Rect2i(10, 10, 32, 32)]); ok(t.list.size() == 40 and told_(said, "toast")[-1][1][0] == "40 tablets are carved. Erase one first", "forty"); s.request(1, "tablet_erase", [5]); s.request(1, "tablet_erase", [5]); ok(t.list.size() == 39 and t._find([5]).is_empty(), "one erased")
-	s.request(1, "tablet_paste", [Pattern.to_text(one)]); ok(t.list[-1].id == 41, "no number is used twice"); s.kill_player(s.players[1]); s.request(1, "tablet_erase", [6]); ok(t.list.size() == 40, "not by the fallen")
+	run(s, 1.1); s.request(1, "tablet_paste", ["EDEN1.nothing"]); ok(told_(said, "toast")[-1][1][0] == "This is no tablet", "no tablet"); s.request(1, "tablet_paste", [7]); s.request(1, "tablet_paste", []); var one := {name = "Gift [b]", size = Vector2i(3, 3), rows = [["wall", 0, 0, 0, "", ""], ["what", 1, 0, 0, "", ""], ["hub", 1, 0, 0, "", ""]]}
+	run(s, 1.1); s.request(1, "tablet_paste", [Pattern.to_text(one)]); ok(t.list[-1].n == 1 and t.list[-1].name == "Gift b" and told_(said, "toast")[-1][1][0] == "2 pieces were unknown and left out", "from a stranger: %s" % [t.heads()[-1]]); while t.list.size() < 40: t._add(one, "A")
+	run(s, 1.1); s.request(1, "tablet_paste", [Pattern.to_text(one)]); s.request(1, "carve", ["Sea", Rect2i(10, 10, 32, 32)]); ok(t.list.size() == 40 and told_(said, "toast")[-1][1][0] == "40 tablets are carved. Erase one first", "forty"); s.request(1, "tablet_erase", [5]); s.request(1, "tablet_erase", [5]); ok(t.list.size() == 39 and t._find([5]).is_empty(), "one erased")
+	run(s, 1.1); s.request(1, "tablet_paste", [Pattern.to_text(one)]); ok(t.list[-1].id == 41, "no number is used twice"); s.kill_player(s.players[1]); s.request(1, "tablet_erase", [6]); ok(t.list.size() == 40, "not by the fallen")
+## Words that are nearly numbers, names that are hardly writing, bodies with any byte changed: not one line in the log.
+func test_tablet_quiet() -> void:
+	var e := Ear_.new(); OS.add_logger(e); push_warning("this line belongs to the test"); OS.remove_logger(e); ok(e.heard.size() == 1, "the ear hears")
+	var ports := []; for i in 1024: ports.append(["port", i % 32, i / 32, 0, "9".repeat(200), ""])
+	var x := Pattern.to_text({name = "x", size = Vector2i(32, 32), rows = ports}); note_("%d letters" % x.length()); var got := [[]]; quiet_("two hundred nines", func(): got[0] = Pattern.from_text(x)); ok(got[0][1] == 0 and got[0][0].rows.size() == 1024 and got[0][0].rows.all(func(r): return r[4] == ""), "cleaned")
+	for w in ["9".repeat(19), "-" + "9".repeat(30), "0060", "+60", "60.0", "6e1", "0x3C", "60 ", "\u0661", "res://scripts/sim/sim.gd"]:
+		for type in ["port", "smelter", "sorter", "belt1"]: quiet_("%s as recipe and filter of %s" % [w, type], func(): got[0] = Pattern.sound({name = w, size = Vector2i(4, 4), rows = [[type, 0, 0, 0, w, w]]})); ok(got[0][0].rows[0].slice(4) == ["", ""], "and not kept")
+	for k in Data.PORT_KEEP: ok(Pattern.sound({name = "x", size = Vector2i(4, 4), rows = [["port", 0, 0, 0, str(k), "plate"]]})[0].rows[0][4] == str(k), "%d is one" % k)
+	var s := sim(); eden(s, Vector2i(10, 10)); var raw := Pattern.pack(Pattern.take(s.fac, Rect2i(10, 10, 20, 14))); var r := RandomNumberGenerator.new(); r.seed = 9; var fuzz := func() -> void:
+		for i in 3000:
+			var b := raw.duplicate(); for k in r.randi_range(1, 4): b[r.randi() % b.size()] = r.randi() % 256
+			Pattern.unpack(b)
+		for i in 300:
+			var w := "EDEN1."; for k in r.randi_range(0, 60): w += char(r.randi_range(1, 0xD7FF)) if i % 2 else "Zz-_09"[r.randi() % 6]
+			Pattern.from_text(w)
+	quiet_("changed bodies and letters", fuzz)
+	# whatever a client asks for
+	s.raid_t = 1e9; s.join(1, "A"); s.join(2, "B"); s.request(1, "carve", ["x", Rect2i(10, 10, 20, 14)]); s.request(1, "tablet_up", [1]); var far := 0x7FFFFFFF; var odd := [null, 0, -1, 1, 1 << 62, NAN, INF, "", "1", "9".repeat(300), &"x", Vector2i(far, -far - 1), Vector2(NAN, INF), Rect2i(far, far, far, far), Rect2i(10, 10, -5, 5), Rect2i(-far, 0, 3, 3), [], {}, PackedByteArray([1]), true]
+	quiet_("odd requests", func(): for act in ["carve", "tablet_read", "tablet_lay", "tablet_kneel", "tablet_up", "tablet_give", "tablet_paste", "tablet_what", "tablet_"]: for a in odd: for b in odd: s.request(1, act, [a, b, 1]))
+	for n in [PackedInt32Array([0xD800, 65]), PackedInt32Array([0xDFFF]), PackedInt32Array([0x10FFFF, 0xFFFE]), PackedInt32Array([1, 27, 91, 0x202E])]:
+		var name: String = n.to_byte_array().get_string_from_utf32(); quiet_("a name of %s" % [n], func(): s.request(1, "carve", [name, Rect2i(10, 10, 20, 14)]))
+	run(s, 1.0)
+## Reading a text is work, and a torn one costs a line in the host's log: once a second for each.
+func test_tablet_paste() -> void:
+	var q := crew_(["A", "B"]); var s: Sim = q[0]; var t = s.parts.tablets; var x := Pattern.to_text({name = "x", size = Vector2i(3, 3), rows = [["wall", 0, 0, 0, "", ""]]})
+	s.request(1, "tablet_paste", [x]); s.request(1, "tablet_paste", [x]); s.request(1, "tablet_paste", ["no"]); ok(t.list.size() == 1 and told_(q[1], "toast").all(func(m): return m[1][0] != "This is no tablet"), "one, and no word about the others"); s.request(2, "tablet_paste", [x]); ok(t.list.size() == 2, "B has a turn of their own")
+	run(s, 0.8); s.request(1, "tablet_paste", [x]); ok(t.list.size() == 2, "not yet"); run(s, 0.4); s.request(1, "tablet_paste", [x]); ok(t.list.size() == 3, "a second later"); s.leave(1); ok(not t._pasted.has(1), "nothing of who left")
+	var torn := PackedByteArray([0x78, 0x9c, 255, 255, 255, 255]); var c := Pattern.crc(torn); torn.resize(10); torn.encode_u32(6, c); var w := "EDEN1." + Pattern._base(torn); run(s, 1.1); var e := Ear_.new(); OS.add_logger(e); for i in 50: s.request(2, "tablet_paste", [w])
+	OS.remove_logger(e); ok(e.heard.size() == 1, "fifty torn ones, %d lines" % e.heard.size())
 func test_tablets_twice() -> void:
 	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); s.join(2, "B"); still(s, Vector2i(10, 10)); s.request(1, "carve", ["House", Rect2i(10, 10, 8, 8)]); var had := s.storage.duplicate(); var n0 := s.fac.all.size()
 	for i in 2: s.request(i + 1, "tablet_lay", [1, Vector2i(-40, 10), 0])

@@ -7,6 +7,7 @@ var up := {}               ## peer -> id of the tablet in their hands
 var jobs: Array = []       ## what is being laid, or taken back (`back`), first come first: {peer, name, rows or ids, at, price}. price: type -> what was paid for one
 var last := {}             ## name -> {ids, until, price}: what their last laying built, and how long they may take it back
 var next := 1
+var _pasted := {}          ## peer -> when. Reading a text is work, and a torn one makes the engine write into the host's log
 var _knelt := {}           ## peer -> [id, since when]: who carves a broken stone again
 
 ## What one piece costs these people. The only line to change when prices do, everything else goes by what was paid.
@@ -17,7 +18,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if p.dead > 0.0 and act not in ["tablet_read", "tablet_back"]: return true
 	match act:
 		"carve": if _is(a, [TYPE_STRING, TYPE_RECT2I]): _carve(p, a[0], a[1])
-		"tablet_paste": if _is(a, [TYPE_STRING]): _paste(p, a[0])
+		"tablet_paste": if _is(a, [TYPE_STRING]) and s.time - _pasted.get(p.peer, -INF) >= Data.TABLET.paste: _pasted[p.peer] = s.time; _paste(p, a[0])
 		"tablet_read": var t := _find(a); if t: s.emit.call("tablet", [t.id, t.body, _raw(t).size()], p.peer)
 		"tablet_erase":
 			var t := _find(a); if not t: return true
@@ -84,7 +85,7 @@ func _order(p: Sim.P, head: Dictionary, corner: Vector2i, turns: int) -> void:
 func tick(_dt: float) -> void:
 	for peer in up.keys(): if not _afoot(s.players.get(peer)): _hand(peer, 0); _tell()
 	var n: int = Data.TABLET.tick
-	while n > 0 and jobs: var j: Dictionary = jobs[0]; var was: int = j.at; n -= _unlay(j, n) if j.has("back") else _lay(j, n)
+	while n > 0 and jobs: var j: Dictionary = jobs[0]; n -= _unlay(j, n) if j.has("back") else _lay(j, n)
 ## Up to n pieces of it. Each is asked once more: since it was paid for, somebody else may have built there.
 func _lay(j: Dictionary, n: int) -> int:
 	var made := []; var stream: Factory.B = null; n = mini(n, j.rows.size() - j.at)
@@ -152,7 +153,7 @@ func _take_up(p: Sim.P, t: Dictionary) -> void:
 		var k: Array = _knelt.get(p.peer, [0, 0.0]); if k[0] == t.id and s.time - k[1] >= Data.TABLET.kneel - 0.5: t.whole = true   # half a second for the line
 		if t.whole: _knelt.erase(p.peer); _hand(p.peer, t.id); _tell(); return
 	_hand(p.peer, up.get(p.peer, 0))   # their machine has it in hand already
-func left(p: Sim.P) -> void: _knelt.erase(p.peer); if up.has(p.peer): _hand(p.peer, 0); _tell()
+func left(p: Sim.P) -> void: _knelt.erase(p.peer); _pasted.erase(p.peer); if up.has(p.peer): _hand(p.peer, 0); _tell()
 func heard(what: String, who: String, data: Array) -> void:
 	if what in ["smote", "thrown"] and data and data[-1] is String: _strike(data[-1], who)
 	elif what == "fell": _strike(who, who)

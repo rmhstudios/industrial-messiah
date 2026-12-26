@@ -13,7 +13,7 @@ class Eager extends Feature:
 	func _input(_e: InputEvent) -> void: asked += 1
 func _ready() -> void:
 	var m = get_parent(); await seconds(1.0); var before := Saves.list().size(); check("a world runs behind the menu", m.scene != null and m.menu != null and Net.title)
-	var f := Eager.new(); m.scene.add_feature("eager", f); await seconds(0.5); var e := InputEventKey.new(); e.pressed = true; e.physical_keycode = KEY_U; Input.parse_input_event(e); await seconds(0.2); m.scene.player.command("dye"); m.scene.player._press(); m.scene.hud.open("eager"); check("features are seen there but offer nothing: %d" % f.asked, f.steps > 0 and f.asked == 0 and m.scene.player.target.is_empty() and m.scene.hud.win == null); m.scene.player.lmb = false
+	var f := Eager.new(); m.scene.add_feature("eager", f); await seconds(0.5); Pad.EXTRA.hum = [KEY_U, "x", false]; var e := InputEventKey.new(); e.pressed = true; e.physical_keycode = KEY_U; Input.parse_input_event(e); await seconds(0.2); m.scene.player.command("hum"); m.scene.player._press(); m.scene.hud.open("eager"); check("features are seen there but offer nothing: %d" % f.asked, f.steps > 0 and f.asked == 0 and m.scene.player.target.is_empty() and m.scene.hud.win == null); m.scene.player.lmb = false; Pad.EXTRA.erase("hum")
 	var ti: TitleScene = m.scene.director; var worms := 0; var flights := 0; var most := 0; var who := []; var cranes := 0
 	for i in 100:
 		await seconds(1.0); var k: Array = Net.sim.ents.values().map(func(e): return e.kind); worms += k.count("worm"); flights += k.count("thopter"); cranes += k.count("airlifter"); 

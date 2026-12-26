@@ -39,7 +39,7 @@ func _ready() -> void:
 	hint = UI.Keys.make("", 14, 1.0); hint_box = UI.Plate.new(Vector4(20, 9, 26, 9), {cut = Vector4(12, 0, 0, 12)}); hint_box.add_child(hint); hint_box.grow_vertical = Control.GROW_DIRECTION_BEGIN; _pin(hint_box, 1, 1, Vector2(8, -22), Vector2.ZERO)
 	prompt = UI.tag(Vector4(12, 8, 16, 9)); _pin(prompt, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH; var pr := UI.h(10); prompt.add_child(pr); prompt_k = UI.label("E", 15, UI.STAMP, "body", 700); prompt_k.add_theme_stylebox_override("normal", UI.box(UI.STONE, 4, Vector2(8, 1))); pr.add_child(prompt_k); pr.add_child(prompt_b); prompt_l = UI.label("", 16, UI.BONE, "body", 500); pr.add_child(prompt_l); prompt.visible = false
 	dead_box = UI.Plate.new(Vector4(44, 16, 44, 18), {cut = Vector4(18, 18, 18, 18)}); dead_l = UI.title("", 36, UI.BAD); dead_box.add_child(dead_l); _pin(dead_box, 0.5, 0.42, Vector2.ZERO, Vector2.ZERO, root); dead_box.grow_horizontal = Control.GROW_DIRECTION_BOTH; dead_box.visible = false
-	silent = UI.tag(Vector4(18, 8, 18, 9), UI.BAD); silent.add_child(UI.label("The host does not answer", 16, UI.BONE, "body", 500)); _pin(silent, 0.5, 0.5, Vector2(0, -92), Vector2.ZERO, root); silent.grow_horizontal = Control.GROW_DIRECTION_BOTH; silent.z_index = 1; silent.visible = false   # over a window too
+	silent = UI.tag(Vector4(18, 8, 18, 9), UI.BAD); silent.add_child(UI.label("The host does not answer", 16, UI.BONE, "body", 500)); _pin(silent, 0.5, 0.42, Vector2(0, -14), Vector2.ZERO, root); silent.grow_horizontal = Control.GROW_DIRECTION_BOTH; silent.grow_vertical = Control.GROW_DIRECTION_BEGIN; silent.z_index = 1; silent.visible = false   # over a window too. It hangs from where dead_box begins, upwards
 	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 40), root); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", 14, UI.BONE, "body", 500); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 170), Vector2(400, 60), root)
 	root.resized.connect(_fit); _fit(); for c: Control in [top, obj_card, banner, dead_box]: c.item_rect_changed.connect(_clear); c.visibility_changed.connect(_clear)
 	Pad.host = self; Pad.changed.connect(_device); Pad.mouse(Settings.temp); _state(true)
@@ -323,7 +323,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_I: command("stores")
 		KEY_J: command("deeds")
 		KEY_K: command("tongue")
-		KEY_O: command("tablets")
 		KEY_ENTER: command("chat")
 		KEY_ESCAPE:
 			if win: close()
@@ -332,6 +331,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_F1: command("bare")
 		KEY_F11: Settings.put("window", 0 if Settings.v.window else 1)
 		KEY_F12: command("picture")
+		_: var a := Pad.extra(e.physical_keycode, true); if a != "": command(a)
 func command(a: String) -> bool:
 	match a:
 		"build", "research", "market", "map", "stores", "deeds": toggle(a)

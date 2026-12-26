@@ -79,12 +79,11 @@ Being carried, sitting on a harvester, riding behind a serpent's driver, lying i
 | Key | Controller | |
 |---|---|---|
 | U | View + X | Hold to pick a colour, let go to dye |
-| Y | View + R3 | Hold to speak |
 | O | View + L3 | Tablets |
 | 4 | Y goes round to it | Jawbone, once you have one |
 | E, LMB, SPACE | as now | Everything else goes through a prompt |
 
-Taken by the voice chat that came from `main` in 0.4.13: N and View + RT (talk), K and View + B (tongue of angels). Whoever needs a key that is taken moves.
+Taken by the voice chat that came from `main` in 0.4.13: N and View + RT (talk), K and View + B (tongue of angels). Whoever needs a key that is taken moves. Speaking is that voice chat, so it has no key here. Each key comes with its feature, as a row in `Pad.EXTRA`.
 
 ## Look and words
 

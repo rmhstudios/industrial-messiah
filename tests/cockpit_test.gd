@@ -114,9 +114,27 @@ func _knock(host: Node, guest: Node, id: String) -> String:
 	var port := randi_range(25000, 60000); host.dedicated = true; host.awake = true; host.host({seed = 5, name = "door"}, true, port); guest.who = id; guest.my_name = "Asher"
 	guest.message.connect(func(m, _d): if m == "welcome": said[0] = "in"); guest.failed.connect(func(t): said[0] = t); guest.join("127.0.0.1", port)
 	var end := Time.get_ticks_msec() + 5000; while said[0] == "" and Time.get_ticks_msec() < end: await get_tree().process_frame
-	if said[0] == "in": var p: Sim.P = host.sim.players.values()[0]; said[0] = "in as %s, %s" % [p.name, "known" if p.id == Sim.folk_key(id) and p.id != "" else "not known"]
+	if said[0] == "in": var p: Sim.P = host.sim.players.values()[0]; said[0] = "in as %s, %s" % [p.name, "known" if p.id == host.sim.folk_key(id) and p.id != "" else "not known"]
 	guest.stop(); host.stop(); for q in [host, guest]: q.get_parent().free()
 	return said[0]
+## Eight are a crew. A game that crashed holds its line to the host for up to 40 s, and whoever plays it still comes back at once. A ninth is told why not.
+func _guest(port: int, name_: String, id: String, word := "") -> Array:
+	var g: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Guest_%d" % get_child_count(); add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); g.name = "Net"; hall.add_child(g); g.my_name = name_; g.who = id; g.key = word
+	var said := [""]; g.message.connect(func(m, _d): if m == "welcome": said[0] = "in"); g.failed.connect(func(t): said[0] = t); g.join("127.0.0.1", port); var end := Time.get_ticks_msec() + 6000; while said[0] == "" and Time.get_ticks_msec() < end: await get_tree().process_frame
+	return [g, said[0]]
+func test_full() -> void:
+	var was: bool = Settings.temp; Settings.temp = true
+	for word in ["", "manna"]:
+		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port := randi_range(25000, 60000); host.host({seed = 5, name = "inn", lock = word}, true, port)
+		var crew := []; for i in Data.MAX_PLAYERS: crew.append(await _guest(port, "P%d" % i, "%016x" % (16 + i), word))
+		ok(crew.all(func(g): return g[1] == "in") and host.sim.players.size() == 8, "a full crew: %s" % [crew.map(func(g): return g[1])])
+		var lost: Node = crew[3][0]; var line = lost.multiplayer.multiplayer_peer; lost.multiplayer.multiplayer_peer = null; for p: Sim.P in host.sim.players.values(): if p.name == "P3": p.heard = Time.get_ticks_msec() - 3000   # no goodbye: the host still believes in the line
+		var back := await _guest(port, "P3", "%016x" % 19, word); ok(back[1] == "in" and host.sim.players.size() == 8 and host.sim.players.values().filter(func(p): return p.name == "P3").size() == 1, "who crashed comes back to a full crew: \"%s\"" % back[1])
+		var ninth := await _guest(port, "Late", "%016x" % 99, word); ok(ninth[1] == "This crew is full", "a ninth is told: \"%s\"" % ninth[1]); var twice := await _guest(port, "P5", "%016x" % 21, word); ok(twice[1] == "This crew is full" and host.sim.players.size() == 8, "nor does a second game on one machine get in: \"%s\"" % twice[1])
+		for g in crew + [back, ninth, twice]: g[0].stop()
+		line.close(); host.stop(); for q in crew + [back, ninth, twice]: q[0].get_parent().free()
+		hall.free()
+	Settings.temp = was
 ## Old and new hosts and guests, all with the same number: whoever does not fit is told so, and nobody waits for ever.
 func test_hello() -> void:
 	var was: bool = Settings.temp; Settings.temp = true; var New: GDScript = load("res://scripts/net.gd"); var A := "00000000000000aa"; var V := Data.VERSION

@@ -204,8 +204,10 @@ static func hex_id(x: Variant) -> String:
 	if not x is String or x.length() != 16: return ""
 	for c: String in x: if not c in "0123456789abcdefABCDEF": return ""
 	return x.to_lower()
-## What the world keeps instead: a save gets passed on, and nobody can take a place with this.
-static func folk_key(id: Variant) -> String: var x := hex_id(id); return x.sha256_text().left(16) if x != "" else ""
+## What the world keeps instead: a save gets passed on, and nobody can take a place with this. `salt` is a word of this world alone,
+## so nobody sees from two saves that the same person played in both. Not the seed: people share those.
+var salt := Crypto.new().generate_random_bytes(8).hex_encode()
+func folk_key(id: Variant) -> String: var x := hex_id(id); return (salt + x).sha256_text().left(16) if x != "" else ""
 var folk := {}   ## who was here: `folk_key` of their machine -> [name asked for, name given]. In the order they last came
 const FOLK := 64
 ## The name as asked for, or with a number if somebody here has it, in whatever letters. Beds, gear, votes and saves go by name.
@@ -1347,7 +1349,7 @@ func player_snapshot() -> Array:
 func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), roundf(p.water), p.seq] if p else []
 func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
-const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin", "rules", "folk"]
+const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin", "rules", "folk", "salt"]
 const FORMAT := 3
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## `whole` off leaves the buildings out, for whoever adds them later: `Factory.rows(fac.capture())`.
@@ -1373,8 +1375,9 @@ static func sound(d: Variant) -> bool:
 static func from_save(d: Dictionary) -> Sim:
 	if d.format < 2 and d.crew > 0: d.crew += 1   # 0.1.0 had two sizes of group, now kept behind the new one
 	var s := Sim.new(d.seed, d.crew, d.planet)
-	var own := s.rules; for k in SAVE_KEYS: if d.has(k): s.set(k, d[k])
-	s.folk = _known_folk(d.get("folk")); s.rules = own; if d.get("rules") is Dictionary: for k in own: if d.rules.get(k) is bool: own[k] = d.rules[k]
+	var own := s.rules; var word := s.salt; for k in SAVE_KEYS: if d.has(k): s.set(k, d[k])
+	s.salt = hex_id(d.get("salt")); s.folk = _known_folk(d.get("folk")) if s.salt != "" else {}; if s.salt == "": s.salt = word
+	s.rules = own; if d.get("rules") is Dictionary: for k in own: if d.rules.get(k) is bool: own[k] = d.rules[k]
 	var st: String = d.step if d.get("step") is String else (Data.OLD_STEPS[d.objective] if d.get("objective") is int and d.objective >= 0 and d.objective < Data.OLD_STEPS.size() else ""); s.objective = Data.step(st); if not d.has("step"): s.obj_n = 0.0
 	s.fac.load_from(d.buildings); s.fac.load_made(d.made); s.spice.nat.load_amounts(d.amt); s.spice.nat.extracted = d.extracted; s.spice.set_claims(s.claims)
 	for h in d.harvesters: var e := Ent.new(); e.id = h[0]; e.kind = h[1]; e.pos = h[2]; e.yaw = h[3]; e.hp = h[4]; e.maxhp = h[5]; e.hopper = h[6]; e.auto = h[7]; e.sub = h[8] if h.size() > 8 and h[8] in Data.BIG else ""; e.quiet = Data.GIANTS.leviathan.old[1]; e.state = "seek"; s.ents[e.id] = e

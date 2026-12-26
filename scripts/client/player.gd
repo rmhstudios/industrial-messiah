@@ -25,9 +25,7 @@ func held(a: String) -> bool:
 		"sneak": return key(KEY_CTRL) or control and Pad.held("sneak")
 		"kneel": return key(KEY_C) or control and Pad.held("sneak") and Pad.held("run")
 		"use": return key(KEY_E) or control and Pad.held("use")
-		"dye": return key(KEY_U) or control and Pad.held("dye")
-		"speak": return key(KEY_Y) or control and Pad.held("speak")
-	return false
+	return Pad.EXTRA.has(a) and (key(Pad.EXTRA[a][0]) or control and Pad.held(a))
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
 func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
 ## What the hands hold now. The job decides, and the tool you chose comes back after it.
@@ -63,18 +61,16 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_1: weapon = 1
 			KEY_2: weapon = 2
 			KEY_3: weapon = 0
-			KEY_4: command("jawbone")
 			KEY_X: command("remove")
 			KEY_E: command("use")
 			KEY_F: command("auto")
 			KEY_G: command("shield")
 			KEY_H: command("plant")
 			KEY_L: command("lifter")
-			KEY_U: command("dye")
-			KEY_Y: command("speak")
 			KEY_TAB: command("overview")
 			KEY_SPACE: command("jump")
 			KEY_ALT: command("roll")
+			_: var a := Pad.extra(e.physical_keycode, false); if a != "": command(a)
 
 ## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
 func command(a: String) -> void:

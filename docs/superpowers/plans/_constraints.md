@@ -9,10 +9,11 @@
 - UI only from `UI` helpers in `scripts/client/ui.gd`. No raw colours or fonts elsewhere.
 - No redundant text: no small label above a title, no line that repeats what a name, icon, number or control shows. `""` is the normal description. `tools/lint_text.py` checks it, the full rule is in `docs/ART_GUIDE.md`, "Words on screen".
 - A new option is one row in `Settings.DEFS`.
+- A key for a feature is one row in `Pad.EXTRA`, see "A key for a feature" in `docs/ARCHITECTURE.md`. It comes with the feature, and so does its row in the README. Taken by voice chat: N and View + RT, K and View + B. There is no key to speak any more.
 - Eden, never Dune: King James wording or plain words. God is never shown and never speaks. Nobody says who the messiah is, and no joke is made of the messiah. Never put an old word (spice, sand as ground, worm, thumper, thopter, shield, solaris ...) on screen, see "Names in code and names on screen" in `CLAUDE.md`.
 - Art: no black, plum lines, red with black only for wrath, no mouths on hostile things. All models are code in `tools/blender/`, all sounds code in `tools/audio/synth.py`. Look at a screenshot after every visual change (`tools/shot.sh`, `tools/strip.sh`, `tools/look.sh`).
 - Record every outside asset and crate in `docs/ASSETS.md`. CC0, OFL, MIT, BSD, Apache or as free.
-- `Sim.FORMAT` stays 3 and `Data.VERSION` stays what `main` has until all features are done. What a part saves goes through `keep` and `take`, and `take` bears missing and strange keys.
+- `Sim.FORMAT` stays 3 and `Data.VERSION` is not touched, it goes up once when all features are in. What a part saves goes through `keep` and `take`, and `take` bears missing and strange keys.
 - The three rules of a prank: it costs the victim seconds and never progress; the game says by name who did it, to everybody; it is refused through `Sim.may_prank(by, on)`, on the server and in the client's prompt.
 - Solo players are never locked out of a gift.
 - Traps: `if a: x; if b: y` followed by `else:` binds to the inner `if`. `:=` cannot infer from a Variant. A lambda inside a call must fit on one line. A Rust `#[func]` must not be called `set`, `get` or `free`. `.txt` shaders ship only through `include_filter`. After changing `native/src` run `tools/build_native.sh`. After adding a `class_name` file run `godot --headless --path . --import` once.

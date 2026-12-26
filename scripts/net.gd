@@ -8,6 +8,7 @@ signal people(rows: Array)
 signal belts(bytes: PackedByteArray)
 signal failed(text: String)
 signal voice(from: int, bytes: PackedByteArray)
+const SPARE := 2   ## lines beyond the crew: for who comes back while the host still believes in their old one, and to tell others that there is no room
 const PORT := 24545; const LAN_PORT := 24546
 var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"; var who := ""   ## who: id of this machine, see Settings.me. "" is nobody known
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var sim_ms := 0.0
@@ -72,7 +73,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 	return ""
 ## Lets others into a running expedition.
 func open_up(port := PORT, upnp := true) -> String:
-	var p := ENetMultiplayerPeer.new(); if p.create_server(port, Data.MAX_PLAYERS - (0 if dedicated else 1)) != OK: return "Port %d is already in use" % port
+	var p := ENetMultiplayerPeer.new(); if p.create_server(port, Data.MAX_PLAYERS + SPARE - (0 if dedicated else 1)) != OK: return "Port %d is already in use" % port
 	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; _lan = PacketPeerUDP.new(); _lan.set_broadcast_enabled(true); _lan.set_dest_address("255.255.255.255", LAN_PORT); host_label = "%s's expedition" % my_name
 	my_port = port; public_ip = ""; upnp_status = ""; party = {id = "%x" % (randi() << 20 | randi() & 0xfffff), at = []}; _announce()
 	if upnp: _upnp = Thread.new(); _upnp.start(_open_port.bind(port))
@@ -156,14 +157,15 @@ func _turn_away(id: int, why: String) -> void:
 ## has started the game twice, and the second one plays as a stranger. So does whoever joins their own game: the host cannot be gone.
 const SILENT := 2000; const LOADING := 20000   ## ms. Nobody speaks while their world is built
 func _again(id_: Variant) -> String:
-	var k := Sim.folk_key(id_); if k == "": return ""
+	var k := sim.folk_key(id_); if k == "": return ""
 	for p: Sim.P in sim.players.values():
 		if p.id != k: continue
 		if p.peer == 1 or Time.get_ticks_msec() - p.heard < SILENT: return ""
 		ready_peers.erase(p.peer); _flow.erase(p.peer); _ear(p.peer, false); if _alive(p.peer): multiplayer.multiplayer_peer.disconnect_peer(p.peer)
 	return id_
 func _welcome(id: int, name: String, id_: Variant = "") -> void:
-	var p := sim.join(id, name, _again(id_)); p.heard = Time.get_ticks_msec() + LOADING; var w := sim.welcome(id); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)
+	var who_ := _again(id_); var k := sim.folk_key(who_); if sim.players.values().filter(func(q): return k == "" or q.id != k).size() >= Data.MAX_PLAYERS: _turn_away(id, "This crew is full"); return   # their own old self takes no place
+	var p := sim.join(id, name, who_); p.heard = Time.get_ticks_msec() + LOADING; var w := sim.welcome(id); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)
 func send(act: String, args := []) -> int:
 	sent += 1
 	if sim: sim.request(1, act, args); _soon = true

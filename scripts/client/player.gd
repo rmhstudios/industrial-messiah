@@ -357,7 +357,7 @@ func _drive(dt: float) -> void:
 		if w.ents.aloft(e): vpos = e.pos; vyaw = e.yaw; dig = false; pos = e.node.position; vspd = 0.0; w.ents.ride.take(vpos, vyaw, 0.0); return
 		var big: bool = Data.GIANTS.has(e.sub); var way := Vector2(-sin(vyaw), -cos(vyaw)) * (signf(th) if th else signf(vspd)); var free := true
 		var h: Vector2 = Data.GIANTS[e.sub].half if big else Vector2.ZERO; var nose := h.y - 1.0 if big else 5.0
-		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): var ahead: Vector2 = vpos + way * nose + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind == "pad" and not big)
+		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): var ahead: Vector2 = vpos + way * nose + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind in Factory.RAILS or b.kind == "pad" and not big)
 		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
 	elif e.kind == "airlifter" and w.ents.docking(e, dt): return
 	else: r = w.ents.ride.fly(th, -st, clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0), yaw, pitch, 0.0 if e.kind == "thopter" else (2.0 if e.hopper else 1.0), dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
@@ -483,7 +483,7 @@ func _aim() -> void:
 	if not removing and (b and b.hp < b.maxhp * 0.98 or not target.has("use") and w.near_ruin(p2())): target = {b = b, use = "mend", text = "Mend everything near" + ("   %s %d %%" % [b.def.name, b.hp / b.maxhp * 100.0] if b else "")}
 	if p2().distance_to(w.terrain.landmarks.box) < 3.0: target = {use = "", text = "Put your hand in the box (hold)"}
 
-func _taken(t: Vector2i) -> bool: var b: Factory.B = w.fac.at(t); return b != null and not Factory.beltlike(b)
+func _taken(t: Vector2i) -> bool: var b: Factory.B = w.fac.at(t); return b != null and not Factory.beltlike(b) and not (b.kind in Factory.RAILS and Data.BUILDINGS[build].kind in Factory.RAILS)
 ## A line may be drawn from machine to machine: the parts on top of them fall away. If it ends beside a machine, it turns into it.
 func _ends() -> void:
 	var from: Factory.B = w.fac.at(path[0][0]); var to: Factory.B = w.fac.at(path[-1][0])
@@ -496,6 +496,9 @@ func _ends() -> void:
 	for i in 4:
 		var b: Factory.B = w.fac.at(e[0] + Factory.DIRS[i]); if b and b != from and not Factory.beltlike(b) and i != (int(e[1]) + 2) % 4 and b.kind in ["hub", "crafter", "crate", "seller", "burner"]: e[1] = i; rot = i; return
 func _blocked() -> String:
+	if Data.BUILDINGS[build].kind in Factory.RAILS and path.size() > 1:   # tracks go on over tracks
+		for t in path: var o: Factory.B = w.fac.at(t[0]); var no: String = "" if build == "track" and o and o.kind in Factory.RAILS else w.fac.can_place(build, t[0]); if no != "": return no
+		return ""
 	var first: Factory.B = w.fac.at(path[0][0]); var again := first != null and first.kind == "belt" and first.type == build
 	if again and first.rot != path[0][1] and w.fac.at(path[0][0] + Factory.DIRS[first.rot]): return "Branch off with a splitter"
 	for i in range(1, path.size()):
@@ -546,7 +549,8 @@ func _ghost() -> void:
 		if Data.BUILDINGS[build].kind in Factory.LOGISTICS and build != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
 		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
-	if why == "": why = w.cant_afford(Data.build_cost(build, w.st.gifts), path.size())
+	var per: int = Data.BUILDINGS[build].get("per", 1); var cost := Data.build_cost(build, w.st.gifts); if path.size() < per: cost = Data.tile_cost(build, path[0][0], cost)
+	if why == "": why = w.cant_afford(cost, ceili(path.size() / float(per)))
 	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
 	for i in _ghosts.size():
 		var g: Node3D = _ghosts[i]; var seen := g.visible; g.visible = i < path.size(); if not g.visible: continue

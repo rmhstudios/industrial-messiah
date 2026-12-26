@@ -55,6 +55,7 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `heard(what, who, data)` | When something worth telling happened |
 | `state()` | For `slow_state().parts`, twice a second. Empty is left out |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
+| `noises()` | What serpents hear of it: `[where, how loud, id of an entity or 0, 0]` each. Added to `Sim.noises()` |
 | `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
 
 What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `Node3D`. `World.FEATURES` maps the same name to `scripts/client/features/NAME.gd`. Earlier rows are asked first. A test adds its own with `World.add_feature`, `World.feature(id)` finds one.
@@ -91,10 +92,13 @@ Behind the title screen (`World.title`) features are there and may show things, 
 | `worm_ridden` | | Somebody climbed on |
 | `giant_lost` | sub | Behemoth or Leviathan |
 | `parry` | | |
+| `run_over` | [name of who was thrown] | `who`: the driver of the chariot, or the chariot's name when nobody had the reins |
+| `chariot_bought` | [its name] | |
+| `chariot_bitten` | [its name] | `who` is `""`. A serpent let its fire burn low |
 
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* on joining and on every change, everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask.
 
-**A rule shows once a feature uses it.** `Data.RULES` is a row for each rule with a switch, name in `Sim.rules` to the word on the switch, and starts empty. The first feature that asks `may_prank` adds `pranks = "Pranks"`, one that reads `rules.plagues` adds `plagues = "Plagues"`, in the same commit. With the row come its switch under *New expedition* and in *World rules* in the pause menu of whoever is chief, and with `pranks` also the option *Pranks* in the settings. Without any row there is no *World rules*. What is told when it is switched is in `Data.RULE_SAID`. `test_features` fails when a script in `scripts/sim/parts/` uses a rule that has no row.
+**A rule shows once a feature uses it.** `Data.RULES` is a row for each rule with a switch, name in `Sim.rules` to the word on the switch. The first feature that asks `may_prank` adds `pranks = "Pranks"`, one that reads `rules.plagues` adds `plagues = "Plagues"`, in the same commit. With the row come its switch under *New expedition* and in *World rules* in the pause menu of whoever is chief, and with `pranks` also the option *Pranks* in the settings. Without any row there is no *World rules*. What is told when it is switched is in `Data.RULE_SAID`. `test_features` fails when a script in `scripts/sim/parts/` uses a rule that has no row.
 
 ## What a client is told about machines
 

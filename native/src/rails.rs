@@ -166,6 +166,10 @@ impl Rails {
     }
     /// Whether another one holds a block of these tiles or stands on them.
     fn taken(&self, id: i64, way: &[Step]) -> bool { way.iter().any(|s| { let c = &self.cells[s.slot as usize]; ![0, id].contains(&self.held[c.block as usize]) || ![0, id].contains(&self.cover[s.slot as usize]) }) }
+    fn sits(&mut self, id: i64) -> bool {
+        self.mend(); self.claim(0.0); let Some(k) = self.find(id) else { return false }; let t = &self.trains[k]; let p = &t.path[t.tail..=t.nose];
+        t.pos >= t.long() - 0.6 && !t.torn() && p.windows(2).all(|s| s[1].i != back(s[0].i) || s[0].i == s[0].o) && p.iter().all(|s| s.o == s.i || may(&self.cells[s.slot as usize], s.i, s.o)) && !p.iter().any(|s| ![0, id].contains(&self.cover[s.slot as usize]))
+    }
     fn put(&mut self, id: i64, x: i32, y: i32, carts: usize) -> bool {
         self.mend(); self.claim(0.0); let k = self.slot(x, y); if k == NONE || self.find(id).is_some() { return false; } let mut way = vec![];
         for ahead in [true, false] { for i in 0..4u8 {
@@ -294,7 +298,7 @@ impl Rails {
         if root == TAIL { t.turn = TURN; if t.said == Said::NoWay { t.said = Said::Fine; } return; }
         let b = q.base; let s = t.path[b]; if !t.stand() && t.pos + need(t.v) > s.at && b + 1 < t.path.len() { t.seek = true; return; } // it has run too far meanwhile
         t.path.truncate(b + 1); t.grant = t.grant.min(b + 1); for &(slot, h) in q.found.iter().rev() { let e = t.path.len() - 1; t.bend(e, h); t.path.push(step(cells, slot, h, h)); } let e = t.path.len() - 1; let s = t.path[e]; t.bend(e, through(cells, s.slot, s.i));
-        t.balk = false; if t.said == Said::NoWay { t.said = Said::Fine; } let old = t.pos - t.path[t.nose].at; let nose = t.nose; t.measure(); t.pos = t.path[nose].at + old; t.trim(cells);
+        t.balk = false; t.said = Said::Fine; let old = t.pos - t.path[t.nose].at; let nose = t.nose; t.measure(); t.pos = t.path[nose].at + old; t.trim(cells);
     }
 
     // ------------------------------------------------------------ the client's side
@@ -443,6 +447,10 @@ impl NativeRails {
     #[func] fn car(&self, id: i64, n: i64) -> Vector3 { let Some(k) = self.r.find(id) else { return Vector3::ZERO }; let (x, y, dx, dy) = self.r.trains[k].car(n.clamp(0, 4) as usize); Vector3::new(x, y, yaw(dx, dy)) }
     /// Empty, or [id, car, metres to its right, metres ahead of its middle, speed] of the first car that touches a circle.
     #[func] fn touch(&self, p: Vector2, r: f32) -> PackedFloat32Array { self.r.touch(p.x, p.y, r).map_or(PackedFloat32Array::new(), |(id, n, side, along, v)| PackedFloat32Array::from(&[id as f32, n as f32, side, along, v][..])) }
+    /// Whether it stands on track from its noses to its tail, and nobody else is there. For one that was read from a save.
+    #[func] fn sits(&mut self, id: i64) -> bool { self.r.sits(id) }
+    /// Whose cars stand on this tile. 0: nobody's.
+    #[func] fn over(&self, x: i64, y: i64) -> i64 { self.r.trains.iter().find(|t| t.path[t.tail..=t.nose].iter().any(|s| (s.x as i64, s.y as i64) == (x, y))).map_or(0, |t| t.id) }
     /// Only for the picture: how full the carts are, 0 to 1, and whether the fire burns low.
     #[func] fn dress(&mut self, id: i64, load: f32, low: bool) { if let Some(k) = self.r.find(id) { let t = &mut self.r.trains[k]; t.load = load.clamp(0.0, 1.0); t.low = low; } }
     /// Seven buffers for MultiMeshes: chariot, wheel, horse, leg, cart, cartwheel, load. See `draw` for what a model has to be like.
@@ -562,6 +570,13 @@ mod tests {
     #[test] fn carts_need_track() {
         let mut r = Rails::default(); line(&mut r, 0, 0, 9, 0); assert!(!r.put(1, 5, 5, 0)); assert!(!r.put(1, 5, 0, 4)); assert!(!r.put(1, 5, 0, 2)); assert!(r.put(1, 9, 0, 1)); assert!(!r.put(2, 1, 0, 0)); assert!(r.carts(1, 2)); assert!(!r.carts(1, 4)); assert!(r.carts(1, 1)); let (x, ..) = t(&r, 1).car(0); assert!((x - 14.4).abs() < 0.01, "{x}"); assert!(stands_at(&r, 1, 9, 0));
         { let k = r.find(1).unwrap(); r.trains[k].still = true; } r.send(1, 9, 0); for _ in 0..20 { assert!(tick(&mut r).iter().all(|e| e.1 == 2)); }
+    }
+    #[test] fn out_of_a_save() {
+        let mut r = Rails::default(); line(&mut r, 0, 0, 40, 0); assert!(r.put(1, 20, 0, 2)); r.send(1, 38, 0); for _ in 0..40 { tick(&mut r); } let (a, s, w) = (t(&r, 1).pos, t(&r, 1).path[0], way(&r, 1));
+        let make = |lift: i32| { let mut q = Rails::default(); line(&mut q, 0, 0, 40, 0); q.lift(lift, 0); q }; let mut q = make(99); assert!(q.follow(1, 2, 1, (s.x, s.y), &w)); q.hear(1, 1, a, 0.0); assert!(q.sits(1)); assert!((t(&q, 1).pos - a).abs() < 0.001 && t(&q, 1).v == 0.0); assert_eq!(noses(&q, 1), noses(&r, 1)); q.send(1, 38, 0); assert!(until(&mut q, 1, 1, 30.0).is_some());
+        let mut q = make(38); assert!(!q.follow(1, 2, 1, (s.x, s.y), &w)); q.hear(1, 1, a, 0.0); assert!(q.sits(1)); let mut q = make((noses(&r, 1).0 * 0.5) as i32 - 1); q.follow(1, 2, 1, (s.x, s.y), &w); q.hear(1, 1, a, 0.0); assert!(!q.sits(1));
+        let mut q = make(99); q.follow(1, 2, 1, (3, 0), &[0, 2, 0, 9, 1, 0, 2]); q.hear(1, 1, 1e9, 0.0); assert!(!q.sits(1)); q.follow(2, 4, 1, (3, 0), &[]); q.hear(2, 1, 5.0, 0.0); assert!(!q.sits(2)); assert!(!q.sits(7)); q.tick(0.1);
+        let mut q = make(99); for id in [1, 2] { q.follow(id, 2, 1, (s.x, s.y), &w); q.hear(id, 1, a, 0.0); } assert!(q.sits(1) != q.sits(2) || !q.sits(2));
     }
     #[test] fn touches() {
         let mut r = Rails::default(); line(&mut r, 0, 0, 40, 0); assert!(r.put(1, 20, 0, 1)); let (x, ..) = t(&r, 1).car(0); let a = r.touch(x + 4.0, 2.0, 0.35).unwrap(); assert_eq!((a.0, a.1), (1, 0)); assert!((a.2 - 1.0).abs() < 0.01 && (a.3 - 4.0).abs() < 0.01, "{a:?}"); assert!(r.touch(x + 5.0, 1.0, 0.35).is_none()); assert!(r.touch(x, 2.6, 0.35).is_none()); assert_eq!(r.touch(x - 5.0, 0.2, 0.35).unwrap().1, 1); assert!(r.touch(x - 5.0, 0.2, 0.35).unwrap().2 < 0.0);

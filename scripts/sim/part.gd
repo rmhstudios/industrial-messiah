@@ -19,6 +19,8 @@ func heard(_what: String, _who: String, _data: Array) -> void: pass
 func state() -> Dictionary: return {}
 ## What somebody who joins must know in full.
 func hello(_p: Sim.P) -> Dictionary: return {}
+## What serpents hear of it, as [where, how loud, id of an entity or 0], added to `Sim.noises`.
+func noises() -> Array: return []
 ## What is saved, and back. Empty is not saved. `take` bears missing and strange keys: those keep their default.
 func keep() -> Dictionary: return {}
 func take(_d: Dictionary) -> void: pass

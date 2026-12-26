@@ -5,6 +5,7 @@ extends RefCounted
 
 const DIRS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 const LOGISTICS := ["belt", "splitter", "sorter", "tunnel"]
+const RAILS := ["track"]               ## kinds that carry chariots. Thousands of tiles, so they are no machines: nothing walks over them in a loop
 
 ## One building. Fast-changing numbers are read through to the native core on demand.
 class B:
@@ -50,6 +51,7 @@ static func unpack(a: PackedInt32Array) -> Dictionary:
 
 static var RECIPE_IDS: Array = Data.RECIPES.keys()
 var nat := NativeFactory.new()
+var rails := NativeRails.new()         ## what lies as track, and on the host what runs on it
 var sim                                ## Sim or client world: needs .terrain .spice .claims
 var all := {}                          ## id -> B
 var machines: Array = []               ## everything that is not a conveyor
@@ -202,10 +204,12 @@ func held(b: B) -> String: return "Take down what stands on it first" if b.kind 
 static func part(cost: Dictionary, f: float) -> Dictionary:
 	var r := {}; for k in cost: r[k] = ceili(cost[k] * f)
 	return r
+## What it cost where it stands.
+static func price(b: B) -> Dictionary: return Data.tile_cost(b.type, b.pos, b.def.cost)
 ## What taking it down gives back: its price, less what mending it would cost.
 static func worth(b: B) -> Dictionary:
 	if b.recipe == GIFT: return {}   # it goes back to being a gift, see Sim.gifts
-	var r: Dictionary = b.def.cost.duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
+	var r := price(b).duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
 	var less := part(r, Data.MEND * hurt); for k in r: r[k] -= less[k]
 	return r
 static func _stand(at: Vector3, out: Vector3, k := Vector3.ONE) -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)).scaled_local(k), at)
@@ -256,6 +260,7 @@ func cap() -> float:
 	return maxf(c, Data.BARE_CAP)
 
 const GIFT := "gift"
+const RISE := 0.7                      ## metres a track may climb from one tile to the next, and within one
 ## The station of this kind closest to p, or null. An old hub stands in for some of them.
 func station(type: String, p: Vector2) -> B:
 	if count.get(type, 0) + count.get("hub", 0) == 0: return null
@@ -266,6 +271,8 @@ func station(type: String, p: Vector2) -> B:
 static func gap(b: B, p: Vector2) -> float: var h := b.size * Data.TILE * 0.5; return ((p - b.center()).abs() - Vector2(h, h)).max(Vector2.ZERO).length()
 static func use(b: B) -> float: return b.def.get("use", 16.0)
 static func beltlike(b: B) -> bool: return b.kind in LOGISTICS
+## So low that whoever comes on foot or on wheels goes over it.
+static func low(b: B) -> bool: return beltlike(b) or b.kind in RAILS
 
 ## "" if the building may stand here, otherwise the reason shown to the player.
 func can_place(type: String, pos: Vector2i, rot := 0) -> String:
@@ -280,7 +287,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 	var lo := 1e9; var hi := -1e9; var sand := 0; var n: int = def.size
 	for ty in n: for tx in n:
 		var t := pos + Vector2i(tx, ty); var o := at(t)
-		if o and not (def.kind == "belt" and o.kind == "belt" and o.type != type): return "Something is already here"
+		if o and not (def.kind == "belt" and o.kind == "belt" and o.type != type or type == "beacon" and o.type == "track"): return "Something is already here"
 		var p := (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE
 		if absf(p.x) > 930.0 or absf(p.y) > 930.0: return "Outside the survey area"
 		var y: float = sim.terrain.height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
@@ -304,6 +311,13 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 			if sand > 0: return "Needs solid rock"
 			if decks == 0 and hi - lo > 0.3 * n: return "Needs flat rock"
 		"sand": if sand < n * n * 0.9: return "Needs open ground"
+		"rail":
+			if sim.terrain.wet(c.x, c.y): return "Not in water"
+			var h: float = sim.terrain.height(c.x, c.y); var low_ := INF; var high := -INF
+			for i in 4: var y: float = sim.terrain.height((pos.x + i % 2) * Data.TILE, (pos.y + i / 2) * Data.TILE); low_ = minf(low_, y); high = maxf(high, y)
+			if high - low_ > RISE: return "Too steep"
+			for d in DIRS: if rails.has_rail(pos.x + d.x, pos.y + d.y) and absf(sim.terrain.height(c.x + d.x * Data.TILE, c.y + d.y * Data.TILE) - h) > RISE: return "Too steep"
+		"track": if at(pos) == null: return "Needs a track"
 	return ""
 
 func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
@@ -314,13 +328,14 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	if b.kind == "shell":
 		if b.def.layer == 2: b.rot = rot & 1
 		b.level = level_for(type, pos, rot); shell[key(type, pos, rot)] = b; all[id] = b; b.touched = _touched; _touched[id] = true; count[type] = count.get(type, 0) + 1; _rooms.clear(); return b
-	if b.kind == "belt": var o := at(pos); if o: keep = nat.belt_state(o.id); remove(o)
+	if b.kind == "belt" or type == "beacon": var o := at(pos); if o: keep = nat.belt_state(o.id); remove(o)
 	var product := 0
 	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water"}[type]]; b.data.item = Data.KEYS[product]
 	nat.add(id, b.kind, pos.x, pos.y, rot, PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0)]))
 	if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
 	all[id] = b; b.touched = _touched; _touched[id] = true; count[type] = count.get(type, 0) + 1
 	if beltlike(b): belts += 1
+	elif b.kind in RAILS: rails.lay(pos.x, pos.y, type == "beacon")
 	else: machines.append(b)
 	if b.def.has("reach"): stores.append(b)
 	if b.kind == "crafter": set_recipe(b, Data.recipes_for(type)[0])
@@ -335,6 +350,7 @@ func remove(b: B) -> void:
 	stores.erase(b)
 	nat.remove(b.id); all.erase(b.id); count[b.type] -= 1
 	if beltlike(b): belts -= 1
+	elif b.kind in RAILS: rails.lift(b.pos.x, b.pos.y)
 	else: machines.erase(b)
 func set_rot(b: B, r: int) -> void:
 	if b.kind == "shell": return
@@ -367,7 +383,7 @@ static func rows(c: Array) -> Array:
 	for i in s[2].size(): mach[s[2][i]] = i
 	for id in c[0]:
 		var q: Array = c[1][id]; var w := q.duplicate(); var m: int = mach.get(id, -1); var k: Array = c[2].get(id, [0.0, 0.0])
-		if m < 0 and Data.BUILDINGS[q[1]].kind == "shell": w.append_array([0, 0.0])   # pieces of a room have no goods
+		if m < 0 and Data.BUILDINGS[q[1]].kind in ["shell", "track"]: w.append_array([0, 0.0])   # pieces of a room and track have no goods
 		elif Data.BUILDINGS[q[1]].kind in LOGISTICS: var at: Vector2 = belt.get(id, Vector2.ZERO); w.append_array([int(at.x), at.y])
 		elif m < 0: w.append_array([{}, {}, PackedFloat32Array(), k[0], k[1]])
 		else: w.append_array([unpack(s[3].slice(m * n, m * n + n)), unpack(s[4].slice(m * n, m * n + n)), s[5].slice(m * 5, m * 5 + 5), k[0], k[1]])
@@ -376,7 +392,7 @@ static func rows(c: Array) -> Array:
 
 func load_from(a: Array) -> void:
 	for d in a:
-		var b := add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if b.kind == "shell": continue
+		var b := add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if b.kind == "shell" or b.kind in RAILS: continue
 		if d[5] != "": set_recipe(b, d[5])
 		if d[6] != "": set_filter(b, d[6])
 		if beltlike(b): nat.put_belt(b.id, d[7], d[8])

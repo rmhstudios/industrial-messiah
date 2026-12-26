@@ -131,6 +131,12 @@ impl NativeTerrain {
         for (a, b) in rows { self.h.extend(a); self.rock.extend(b); }
     }
 
+    /// How high the water stands when this share of the open ground lies under it.
+    #[func]
+    pub fn sea(&self, share: f32) -> f32 {
+        if share <= 0.0 { return -999.0; } let mut hs: Vec<f32> = (0..N * N).step_by(7).filter(|&k| { let (x, z) = ((k % N) as f32 * STEP - HALF, (k / N) as f32 * STEP - HALF); x.abs() < 900.0 && z.abs() < 900.0 && self.rock[k] < 40 }).map(|k| self.h[k]).collect();
+        hs.sort_by(f32::total_cmp); hs[((hs.len() - 1) as f32 * share) as usize]
+    }
     #[func]
     pub fn height(&self, x: f32, z: f32) -> f32 {
         level(&self.h, x, z)

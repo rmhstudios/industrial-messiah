@@ -68,7 +68,7 @@ impl NativeGarden {
     #[func]
     fn setup(&mut self, land: Gd<NativeTerrain>, seed: i64, clear: PackedFloat32Array, fields: PackedFloat32Array, water: f32) {
         let three = |a: PackedFloat32Array| a.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect::<Vec<_>>(); self.seed = seed; self.clear = three(clear); self.fields = three(fields); self.life = vec![1.0; W * W]; self.shown = vec![1.0; W * W]; self.hit = vec![false; 64 * 64]; let n = Noise::new(seed as i32 + 411, 0.0062, 3); self.order = (0..W * W).into_par_iter().map(|k| n.at(((k % W) as f32 + 0.5) * CELL - HALF, ((k / W) as f32 + 0.5) * CELL - HALF)).collect(); self.built = vec![false; TILES * TILES];
-        { let t = land.bind(); let mut hs: Vec<f32> = (0..N * N).step_by(7).filter(|&k| { let (x, z) = ((k % N) as f32 * STEP - HALF, (k / N) as f32 * STEP - HALF); x.abs() < 900.0 && z.abs() < 900.0 && t.rock[k] < 40 }).map(|k| t.h[k]).collect(); hs.sort_by(f32::total_cmp); self.level = if water <= 0.0 { -999.0 } else { hs[((hs.len() - 1) as f32 * water) as usize] }; }
+        self.level = land.bind().sea(water);
         self.land = Some(land);
     }
     /// Only what lies around `mid` decides how high the water stands. For scenes that are staged in one place.

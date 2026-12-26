@@ -273,6 +273,62 @@ func test_old_save() -> void:
 	var a := Sim.new(3, 2); var d := a.to_save(); d.format = 1; d.crew = 1; var b := Sim.from_save(d)
 	ok(b.crew == 2 and is_equal_approx(b.reserve_total(), Data.RESERVE * 1.75), "a small crew from 0.1.0 keeps its planet")
 	ok(Sim.from_save(Sim.new(3, 1).to_save()).crew == 1, "a new group stays a group")
+## What a feature is to the sim: it counts what it gets.
+class Probe_ extends Part:
+	var asked := []; var ticks := 0; var seconds := 0; var came := []; var gone := []; var told := []; var seen := true; var kept := {}
+	func request(p: Sim.P, act: String, a: Array) -> bool: seen = seen and s.players.get(p.peer) == p; asked.append([act, a]); return act == "poke"
+	func tick(_dt: float) -> void: ticks += 1
+	func second() -> void: seconds += 1
+	func joined(p: Sim.P) -> void: seen = seen and s.players.get(p.peer) == p; came.append(p.name)
+	func left(p: Sim.P) -> void: seen = seen and s.players.get(p.peer) == p; gone.append(p.name)
+	func heard(what: String, who: String, data: Array) -> void: told.append([what, who, data])
+	func state() -> Dictionary: return {n = asked.size()} if asked else {}
+	func hello(p: Sim.P) -> Dictionary: seen = seen and s.players.get(p.peer) == p; return {all = 2}
+	func keep() -> Dictionary: return kept
+	func take(d: Dictionary) -> void: kept = d
+func test_parts() -> void:
+	var s := sim(); var t := Probe_.new(); s.add_part("probe", t); s.raid_t = 1e9; s.join(1, "A"); ok(not s.slow_state().parts.has("probe"), "nothing to say: left out"); s.request(1, "poke", [7]); run(s, 2.0)
+	ok(t.s == s and t.id == "probe", "it knows its world and its name"); ok(t.asked == [["poke", [7]]], "an unknown action goes to the parts"); ok(t.ticks == 20, "every tick"); s.tick(); ok(t.seconds == 2, "every second")   # ten times 0.1 is a hair under 1
+	ok(t.came == ["A"], "joined")
+	s.request(1, "build", ["belt1", Vector2i(12, 12), 0]); ok(["built", "A", ["belt1"]] in t.told, "building is a happening"); ok(t.asked.size() == 1, "what the sim knows is not asked twice")
+	ok(s.slow_state().parts.probe == {n = 1}, "its state"); ok(s.welcome(1).parts.probe == {all = 2}, "its hello"); ok(s.welcome().parts.is_empty(), "nobody to greet")
+	var u := Probe_.new(); s.add_part("second", u); s.request(1, "poke", []); s.request(1, "prod", []); ok(t.asked.size() == 3 and u.asked == [["prod", []]], "the first that knows it answers"); s.request(9, "poke", []); ok(t.asked.size() == 3, "strangers are not heard")
+	s.leave(1); ok(t.gone == ["A"], "left"); ok(t.seen, "it never sees anybody who is not there")
+## Every happening is told once, with who did it.
+func test_happenings() -> void:
+	var s := sim(); var t := Probe_.new(); s.add_part("probe", t); s.raid_t = 1e9; s.credits = 1e9; var p := s.join(1, "A"); p.pos = s.terrain.at(Vector2(24, 24)); var told := func(what: String) -> Array: return t.told.filter(func(h): return h[0] == what).map(func(h): return h.slice(1))
+	ok(told.call("joined") == [["A", []]], "joined")
+	s.request(1, "build", ["room", Vector2i(16, 16), 0]); ok(s.fac.has_room() and told.call("built") == [["A", ["room"]]], "a room is one thing, not thirty: %s" % [told.call("built")])
+	s.request(1, "build", ["belt1", Vector2i(12, 12), 0]); s.request(1, "build", ["belt1", Vector2i(12, 12), 1]); ok(told.call("built").size() == 2, "turning a belt builds nothing"); s.request(1, "remove", [s.fac.at(Vector2i(12, 12)).id]); ok(told.call("removed") == [["A", ["belt1"]]] and told.call("lost").is_empty(), "removed")
+	s.hurt_building(s.fac.add("turret", Vector2i(8, 12), 0), 1e9); ok(told.call("lost") == [["", ["turret"]]], "lost")
+	s.techs.erase("harvester"); s.fac.add("study", Vector2i(12, 8), 0); s.level = 20; s.request(1, "research", ["harvester"]); s.request(1, "research", ["harvester"]); ok(told.call("research") == [["A", ["harvester"]]], "research"); s.level = 0
+	s.fac.add("mast", Vector2i(8, 8), 0); var had := s.credits; s.request(1, "sell", ["plate", 5]); s.request(1, "sell", ["plate", 0]); var sold: Array = told.call("sold"); ok(sold.size() == 1 and sold[0][0] == "A" and is_equal_approx(sold[0][1][0], s.credits - had), "sold: %s" % [sold])
+	s.spice.nat.extracted = s.spice.reserve * (Data.PROPHECIES[2].pct + 0.0001); s._progress(); ok(told.call("rank") == [["", [1]], ["", [2]]], "every rank: %s" % [told.call("rank")])
+	s.start_raid(2); s.start_raid(1); s._end_raid(true); s._end_raid(true); s.start_raid(0); s._end_raid(false); ok(told.call("raid") == [["", [2]], ["", [0]]] and told.call("raid_won") == [["", []]] and told.call("raid_lost") == [["", []]], "raids")
+	s.take_hit(p, 10.0, Vector2.ZERO, true, "parry"); ok(told.call("parry") == [["A", []]], "parry")
+	s.kill_player(p); ok(told.call("fell") == [["A", []]] and told.call("rose").is_empty(), "fell"); run(s, 9.0); ok(told.call("rose") == [["A", []]], "rose")
+	var at := Data.erg_center(0); p.pos = s.terrain.at(at); var w := s.spawn("worm", at + Vector2(3, 0)); w.state = "circle"; w.maxhp = 5000.0; w.hp = 5000.0; s.request(1, "mount", []); ok(p.worm == w.id and told.call("worm_ridden") == [["A", []]], "ridden"); s.request(1, "dismount", [])
+	w.state = "circle"; s.request(1, "attack", [true, 0.0]); ok(w.hp < 5000.0, "struck"); s.hurt_worm(w, 1e9); var v := s.spawn("worm", at); v.maxhp = 1.0; s.hurt_worm(v, 9.0); ok(told.call("worm_slain") == [["A", []], ["", []]], "slain, by the last who struck it or by nobody: %s" % [told.call("worm_slain")])
+	var g := s.spawn("harvester", at, "leviathan"); g.maxhp = 1.0; g.hp = 0.1; var h := s.spawn("harvester", at); h.maxhp = 1.0; h.hp = 1.0; s._bite(s.spawn("worm", at, "old")); ok(not s.ents.has(h.id) and told.call("giant_lost") == [["", ["leviathan"]]], "a giant lost, a common harvester is not one")
+func test_rules() -> void:
+	var s := Sim.new(5); var said := []; s.emit = func(m, d, to = 0): if m == "toast": said.append([d[0], to])
+	var a := s.join(2, "A"); var b := s.join(3, "B"); ok(s.rules == {pranks = true, plagues = true, fruit_free = true}, "all on"); ok(s.may_prank(a, b) and s.may_prank(b, a), "two who take part"); ok(not s.may_prank(a, a), "not oneself")
+	s.request(3, "fair", [false]); ok(not b.fair and not s.may_prank(a, b) and not s.may_prank(b, a), "who opts out neither gives nor takes"); s.request(3, "fair", ["x"]); s.request(3, "fair", []); ok(not b.fair, "nonsense changes nothing"); s.request(3, "fair", [true]); ok(s.may_prank(a, b), "back in")
+	b.dead = 3.0; ok(not s.may_prank(a, b) and not s.may_prank(b, a), "nobody who fell"); b.dead = 0.0
+	ok(s.chief() == a, "without a host, the one there longest"); said.clear(); s.request(3, "rule", ["pranks", false]); ok(s.rules.pranks and said.size() == 1 and said[0][1] == 3, "refused, and only they hear it"); said.clear(); s.request(2, "rule", ["pranks", false]); ok(not s.rules.pranks and not s.may_prank(a, b), "granted, and nobody pranks")
+	ok(said == [[Data.RULE_SAID.pranks[0], 0]], "all are told"); s.request(2, "rule", ["pranks", false]); ok(said.size() == 1, "once"); s.request(2, "rule", ["manna", true]); s.request(2, "rule", ["plagues", 0]); s.request(2, "rule", []); ok(s.rules == {pranks = false, plagues = true, fruit_free = true}, "no new rules, no nonsense")
+	var h := s.join(1, "Host"); ok(s.chief() == h, "the host, however late"); s.request(2, "rule", ["pranks", true]); ok(not s.rules.pranks, "not while the host is here"); s.request(1, "rule", ["pranks", true]); ok(s.rules.pranks, "the host may")
+	s.leave(1); s.leave(2); ok(s.chief() == b, "then the next"); s.leave(3); ok(s.chief() == null, "nobody"); for k in s.rules: ok(Data.RULE_SAID[k].size() == 2, k + " has its words")
+	ok(s.slow_state().rules == s.rules, "everybody knows them")
+func test_format3() -> void:
+	var s := Sim.new(3, 1); s.rules.plagues = false; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(d.format == 3 and d.parts == {} and Sim.sound(d), "format 3"); ok(Sim.from_save(d.duplicate(true)).rules == {pranks = true, plagues = false, fruit_free = true}, "rules are kept")
+	for f in [1, 2]:
+		var o := d.duplicate(true); o.format = f; o.erase("parts"); o.erase("rules"); ok(Sim.sound(o), "format %d is sound" % f); var w := Sim.from_save(o); ok(w.rules == {pranks = true, plagues = true, fruit_free = true}, "with the rules as they come")
+		w = Sim.from_save(bytes_to_var(var_to_bytes(w.to_save()))); ok(w.to_save().format == 3 and w.storage == s.storage and w.crew == s.crew + int(f == 1), "saved anew and opened again")
+	var o := d.duplicate(true); o.rules = {pranks = false, plagues = 7, odd = true}; ok(Sim.from_save(o).rules == {pranks = false, plagues = true, fruit_free = true}, "a missing or strange rule is as it comes"); o.rules = 5; ok(Sim.from_save(o).rules.size() == 3, "no rules at all")
+	o = d.duplicate(true); o.parts = {ghost = {a = 1}, probe = 5}; ok(Sim.sound(o), "odd parts are sound"); var g := Sim.from_save(o); ok(g.to_save().parts.ghost == {a = 1}, "what this version does not know is kept"); var t := Probe_.new(); g.add_part("probe", t); ok(t.kept == {}, "junk is not handed out"); t.kept = {b = 2}; ok(g.to_save().parts == {ghost = {a = 1}, probe = {b = 2}}, "each keeps its own")
+	g = Sim.from_save(bytes_to_var(var_to_bytes(g.to_save()))); t = Probe_.new(); g.add_part("probe", t); ok(t.kept == {b = 2}, "and has it back")
+	o.parts = [1]; ok(not Sim.sound(o), "parts must be a dictionary"); o.erase("parts"); ok(not Sim.sound(o), "and there")
 func test_invite() -> void:
 	ok(Invite.private("192.168.0.1") and Invite.private("172.20.1.1") and Invite.private("100.90.0.1") and not Invite.private("172.40.1.1") and not Invite.private("8.8.8.8"), "home addresses")
 ## Swinging while spinning round, at every frame rate and past the half turn: nobody falls apart or disappears.

@@ -118,7 +118,7 @@ func _turn_away(id: int, why: String) -> void:
 	if dedicated: print("SERVER turned someone away: ", why)
 	_msg.rpc_id(id, "kick", why); await get_tree().create_timer(3.0).timeout; if sim and _alive(id) and not ready_peers.has(id): multiplayer.multiplayer_peer.disconnect_peer(id)
 func _welcome(id: int, name: String) -> void:
-	var p := sim.join(id, name); var w := sim.welcome(); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)
+	var p := sim.join(id, name); var w := sim.welcome(id); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)
 func send(act: String, args := []) -> int:
 	sent += 1
 	if sim: sim.request(1, act, args); _soon = true

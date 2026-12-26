@@ -42,6 +42,40 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 | `Player` | Camera, movement and collision against the height map and tile grid. There is no physics engine. Vehicles are solved in `native/src/ride.rs`. To move one from outside, also call `ents.ride.take(pos, yaw, speed)`, or it drives back |
 | `Cockpit` | The seat of every vehicle: interiors (`cab_*` models), needles, levers, gloves and the camera inside. All stand ready from the loading cover on. The hull leaves out a box (`surf_cut.gdshader`) for the cab |
 
+## Parts and features
+
+A feature that is more than a number or a building brings its own rules, in a `Part` (`scripts/sim/part.gd`) and not in `sim.gd`. `Sim.PARTS` maps its name to its script, `scripts/sim/parts/NAME.gd`, and `Sim._init` makes one of each. A test adds its own with `Sim.add_part`.
+
+| Method | Called |
+|---|---|
+| `request(p, act, a)` | For an action `Sim.request` does not know. The first part that answers true keeps it. Check the arguments and whether `p` has fallen yourself |
+| `tick(dt)` | 10 times a second, after everything else moved |
+| `second()` | At the end of `Sim._second` |
+| `joined(p)`, `left(p)` | After somebody came, before anything of theirs is given back |
+| `heard(what, who, data)` | When something worth telling happened |
+| `state()` | For `slow_state().parts`, twice a second. Empty is left out |
+| `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
+| `keep()`, `take(d)` | What is saved, and back. `take` comes last when a world is opened, so the rest of it already stands |
+
+**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it.
+
+| What | `data` | When |
+|---|---|---|
+| `joined` | | Somebody came |
+| `built`, `removed` | type | By a player. A whole room is one `built`, of type `room` |
+| `lost` | type | A building was destroyed, nobody is named |
+| `rank` | level | A new rank |
+| `research` | technology | |
+| `sold` | talents | A player sold at the market. What the Tower of Babel sells by itself is not told |
+| `raid`, `raid_won`, `raid_lost` | house, nothing, nothing | |
+| `fell`, `rose` | | A player died, and stands again |
+| `worm_slain` | | `who`: the last player who struck it, `""` if none did |
+| `worm_ridden` | | Somebody climbed on |
+| `giant_lost` | sub | Behemoth or Leviathan |
+| `parry` | | |
+
+**World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`.
+
 ## What a client is told about machines
 
 `active` lists the machines that work right now, `stuck` those that do not and the reason. Both are sent only when they change. The guide, the marker above a stopped machine and the machine window read them, so no view works out reasons of its own.
@@ -65,12 +99,16 @@ Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per
 
 Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
 
-Changing what is saved: raise `Sim.FORMAT`, translate older saves in `Sim.from_save`, teach `Sim.sound` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.
+What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
+
+Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves in `Sim.from_save`, teach `Sim.sound` what must be there, add a test beside `test_old_save`. `tests/saves.sh` kills a real server in the middle of writing, fills its disk and takes its files away.
 
 ## Adding things
 
 **A building**: a row in `Data.BUILDINGS`, a function with the same name in `tools/blender/eden.py`, an icon (`tools/blender/icons.py NAME`), its height in `Player.TOP`. If it does something new, a `kind` branch in `Sim` or in `native/src/factory.rs`.
 
 **A recipe or item**: a row in `Data.RECIPES` or `Data.ITEMS`. The interface, network and saves follow.
+
+**A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, see "Parts and features". Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
 
 **An achievement**: a row in `Data.ACHIEVEMENTS` and a call to `Sim.ach(id, peer)` or, for local ones, `Settings.unlock(id)`.

@@ -56,7 +56,7 @@ func _live() -> void:
 	if scene and Net.sim == null and not Net.online: scene.free(); scene = null   # its simulation was stopped to try another one
 	if menu and scene == null and Net.sim == null and not Net.online and (args.has("at") or args.get("bot", "") == "title" or not args.has("menushot") and Settings.preset != 0 and DisplayServer.get_name() != "headless"): Net.host({seed = 5, crew = 0, name = "title", title = true}, false)
 func _title(d: Dictionary) -> void:
-	TitleScene.prepare(Net.sim); d.stats = Net.sim.welcome().stats; scene = World.new(); add_child(scene); scene.setup(d); var ti := TitleScene.new(); ti.w = scene; scene.director = ti; scene.add_child(ti); ti.start(); Pad.host = menu; Pad.mouse(true); menu.reveal()
+	TitleScene.prepare(Net.sim); d.stats = Net.sim.slow_state(); scene = World.new(); add_child(scene); scene.setup(d); var ti := TitleScene.new(); ti.w = scene; scene.director = ti; scene.add_child(ti); ti.start(); Pad.host = menu; Pad.mouse(true); menu.reveal()
 func _on(m: String, d: Variant) -> void:
 	if m != "welcome": return
 	if scene: scene.free(); scene = null
@@ -64,9 +64,9 @@ func _on(m: String, d: Variant) -> void:
 	if menu: menu.queue_free(); menu = null
 	if world: world.queue_free()
 	var film = load("res://tools/trailer/shots.gd").new() if args.has("trailer") else null; if film: film.a = args; film.prepare(Net.sim)
-	if film: var q: Vector3 = d.pos; d = Net.sim.welcome(); d.you = 1; d.pos = q
+	if film: var q: Vector3 = d.pos; d = Net.sim.welcome(1); d.you = 1; d.pos = q
 	if args.has("shot") and not args.has("state"): Director.prepare(args)
-	if args.has("shot"): var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(); d.you = you; d.pos = p
+	if args.has("shot"): var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(you); d.you = you; d.pos = p
 	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
 	if args.get("bot", "") == "pad": return
 	if args.get("bot", "") == "title": return

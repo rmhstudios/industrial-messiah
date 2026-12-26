@@ -7,8 +7,9 @@ signal ents(stamp: float, rows: Array, part: int, parts: int)
 signal people(rows: Array)
 signal belts(bytes: PackedByteArray)
 signal failed(text: String)
+signal voice(from: int, bytes: PackedByteArray)
 const PORT := 24545; const LAN_PORT := 24546
-var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"
+var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"; var who := ""   ## who: id of this machine, see Settings.me. "" is nobody known
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var sim_ms := 0.0
 var sent := 0; var _soon := false; var _stuck := 0; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
 var title := false   ## the world behind the title screen: never saved, never open to others
@@ -17,8 +18,8 @@ var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status :
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
-	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); ready_peers.erase(id); _me.erase(id); _door.erase(id))
-	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, Data.VERSION))
+	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); ready_peers.erase(id); _me.erase(id); _door.erase(id); _flow.erase(id); _ear(id, false))
+	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, Data.VERSION, who))
 	multiplayer.connection_failed.connect(func(): stop(); failed.emit("Could not reach that server"))
 	multiplayer.server_disconnected.connect(func(): stop(); failed.emit("The host closed the session"))
 
@@ -40,7 +41,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 		if e != "": sim = null; saver.release(); return e
 	else: multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	if not Settings.temp and not title: NativeEnd.listen()
-	if not dedicated: _welcome(1, my_name)
+	if not dedicated: _welcome(1, my_name, who)
 	if note != "": print("SAVE ", note); sim.toast(note, "bad", 1)
 	return ""
 ## Lets others into a running expedition.
@@ -76,7 +77,7 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release()
 	if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
-	sim = null; title = false; halt = false; sent = 0; _me.clear(); ready_peers.clear(); _door.clear(); lock = ""; online = false; _lan = null; party = {id = "", at = []}
+	sim = null; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); lock = ""; online = false; _lan = null; party = {id = "", at = []}
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -96,12 +97,12 @@ func _said(r: int) -> void:
 	_tell = false
 
 # ---------------------------------------------------------------- client -> server
-@rpc("any_peer", "reliable") func _hello(name: String, version: String) -> void:
+@rpc("any_peer", "reliable") func _hello(name: String, version: String, id_: Variant = "") -> void:
 	var id := multiplayer.get_remote_sender_id(); if sim == null: return
 	if ready_peers.has(id) or _door.has(id): return
 	if version != Data.VERSION: _turn_away(id, "Version mismatch: host runs %s" % Data.VERSION); return
-	if lock == "": _welcome(id, name); return
-	_door[id] = [Crypto.new().generate_random_bytes(16), name.left(40)]; _msg.rpc_id(id, "lock", _door[id][0])
+	if lock == "": _welcome(id, name, id_); return
+	_door[id] = [Crypto.new().generate_random_bytes(16), name.left(40), Sim.hex_id(id_)]; _msg.rpc_id(id, "lock", _door[id][0])
 	get_tree().create_timer(10.0).timeout.connect(func(): if _door.has(id): _turn_away(id, "No answer from you"))
 
 ## A crew can have a password. It never travels: the host sends 16 random bytes, the guest sends back what those and the
@@ -111,14 +112,24 @@ static func proof(salt: PackedByteArray, word: String) -> PackedByteArray: retur
 @rpc("any_peer", "reliable") func _answer(b: PackedByteArray) -> void:
 	var id := multiplayer.get_remote_sender_id(); if sim == null or not _door.has(id) or _door[id].size() < 2: return
 	var d: Array = _door[id]; _door[id] = []
-	if b.size() == 32 and Crypto.new().constant_time_compare(proof(d[0], lock), b): _door.erase(id); _welcome(id, d[1]); return
+	if b.size() == 32 and Crypto.new().constant_time_compare(proof(d[0], lock), b): _door.erase(id); _welcome(id, d[1], d[2]); return
 	await get_tree().create_timer(1.0).timeout; _turn_away(id, "This crew has a password" if b.size() < 2 else "Wrong password")
 func _turn_away(id: int, why: String) -> void:
 	_door.erase(id); if sim == null or not _alive(id): return
 	if dedicated: print("SERVER turned someone away: ", why)
 	_msg.rpc_id(id, "kick", why); await get_tree().create_timer(3.0).timeout; if sim and _alive(id) and not ready_peers.has(id): multiplayer.multiplayer_peer.disconnect_peer(id)
-func _welcome(id: int, name: String) -> void:
-	var p := sim.join(id, name); var w := sim.welcome(id); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)
+## Is somebody with this id here already? Silent, it is what a crash left behind, and its place is free. While it still speaks, one person
+## has started the game twice, and the second one plays as a stranger. So does whoever joins their own game: the host cannot be gone.
+const SILENT := 2000; const LOADING := 20000   ## ms. Nobody speaks while their world is built
+func _again(id_: Variant) -> String:
+	var k := Sim.hex_id(id_); if k == "": return ""
+	for p: Sim.P in sim.players.values():
+		if p.id != k: continue
+		if p.peer == 1 or Time.get_ticks_msec() - p.heard < SILENT: return ""
+		ready_peers.erase(p.peer); _flow.erase(p.peer); _ear(p.peer, false); if _alive(p.peer): multiplayer.multiplayer_peer.disconnect_peer(p.peer)
+	return k
+func _welcome(id: int, name: String, id_: Variant = "") -> void:
+	var p := sim.join(id, name, _again(id_)); p.heard = Time.get_ticks_msec() + LOADING; var w := sim.welcome(id); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)
 func send(act: String, args := []) -> int:
 	sent += 1
 	if sim: sim.request(1, act, args); _soon = true
@@ -130,20 +141,47 @@ func send(act: String, args := []) -> int:
 ## Own channel: on a shared one, a lost request would hold back all movement behind it.
 func send_state(s: Array) -> void:
 	if sim: _apply_state(1, s)
-	elif multiplayer.multiplayer_peer and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: _state.rpc_id(1, s)
+	elif _linked(): _state.rpc_id(1, s)
 @rpc("any_peer", "unreliable_ordered", "call_remote", 3) func _state(s: Array) -> void: if sim: _apply_state(multiplayer.get_remote_sender_id(), s)
 func _apply_state(id: int, s: Array) -> void:
 	var p: Sim.P = sim.players.get(id); if p == null or s.size() < 12 or not s[5] is Vector2 or not (s[5] as Vector2).is_finite() or not s[0] is Vector3 or not (s[0] as Vector3).is_finite(): return
+	p.heard = Time.get_ticks_msec()
 	var f: int = s[4]; p.stamp = s[9]; if s[10] == (p.vehicle if p.vehicle else p.worm): p.steer = Vector3(s[5].x, s[6], s[5].y); p.steer_yaw = s[7]   # sent before they climbed in, it is about something else
 	p.yaw = s[1]; p.pitch = s[2]; p.anim = s[3]; p.look = s[11]
 	p.run = f & 1; p.sneak = f & 2; p.block = f & 4; p.moving = f & 16; p.mine = f & 32
 	if f & 64 and p.dodge <= 0.0 and p.cd <= 0.0: p.dodge = 0.35
-	if p.dead > 0.0: return
+	if p.dead > 0.0 or p.on: return   # what holds them says where they are
 	if p.worm:   # the rider steers on their own machine
 		var m: Sim.Ent = sim.ents.get(p.worm); if sim.trust and m and m.driver == id and s[10] == m.id: var to := (s[5] as Vector2).limit_length(1300.0); m.dist += m.pos.distance_to(to); m.pos = to; m.yaw = s[7]
 		return
 	p.pos = s[0]; var e: Sim.Ent = sim.ents.get(p.vehicle)
 	if e and e.driver == id and e.lift <= 0.0 and s[10] == e.id: e.pos = (s[5] as Vector2).limit_length(1300.0); e.y = s[6]; e.yaw = s[7]; e.dig = s[8] and e.kind == "harvester"; p.pos = Vector3(e.pos.x, e.y if e.kind in Data.FLIES else sim.terrain.height(e.pos.x, e.pos.y), e.pos.y)
+
+# ---------------------------------------------------------------- voices
+## The host passes packets on, see "Voices" in docs/NETWORKING.md. It never opens one and trusts none: size and kind are
+## checked, everyone has a budget, only so many speak at once, and who does not listen gets nothing.
+var ears := {}; var _flow := {}; var _ears_told := []   ## ears: who listens. _flow: speaker -> [budget, when last, when last passed on]
+func listen(on: bool) -> void:
+	if sim: _ear(1, on)
+	elif _linked(): _listen.rpc_id(1, on)
+@rpc("any_peer", "reliable") func _listen(on: bool) -> void:
+	var id := multiplayer.get_remote_sender_id(); if sim and ready_peers.has(id): _ear(id, on)
+func _ear(id: int, on: bool) -> void:
+	if on: ears[id] = true
+	else: ears.erase(id)
+func talk(b: PackedByteArray) -> void:
+	if sim: _pass_on(1, b)
+	elif _linked(): _talk.rpc_id(1, b)
+@rpc("any_peer", "unreliable", "call_remote", 5) func _talk(b: PackedByteArray) -> void: if sim: _pass_on(multiplayer.get_remote_sender_id(), b)
+@rpc("authority", "unreliable", "call_remote", 5) func _voice(b: PackedByteArray) -> void: if b.size() > 4: voice.emit(b.decode_u32(0), b.slice(4))
+func _pass_on(id: int, b: PackedByteArray) -> void:
+	if not online or not ears.has(id) or not Talk.may(_flow, id, Time.get_ticks_msec() * 0.001) or not NativeEar.sane(b): return
+	var c := PackedByteArray(); c.resize(4); c.encode_u32(0, id); c.append_array(b)
+	for to in ears:
+		if to == id: continue
+		if to == 1 and not dedicated: voice.emit(id, b)
+		elif _alive(to): _voice.rpc_id(to, c)
+func _linked() -> bool: return multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
 # ---------------------------------------------------------------- server -> client
 ## peer: 0 is everyone, a negative number everyone but that peer (who has already shown it).
@@ -192,7 +230,8 @@ func _process(dt: float) -> void:
 	Probe.lap("movement")
 	if _ts >= 0.5 or (_soon and _ts >= 0.08): _ts = 0.0; _soon = false; _emit("state", sim.slow_state()); Probe.lap("state")
 	if _ta >= 0.5:
-		_ta = 0.0; _emit("active", sim.active_ids()); var no := sim.fac.nat.stuck(); var h := hash([no, ready_peers.size()]); if h != _stuck: _stuck = h; _emit("stuck", no)
+		_ta = 0.0; var l := ears.keys(); if online and l != _ears_told: _ears_told = l; _emit("ears", l)
+		_emit("active", sim.active_ids()); var no := sim.fac.nat.stuck(); var h := hash([no, ready_peers.size()]); if h != _stuck: _stuck = h; _emit("stuck", no)
 		Probe.lap("active")
 	if _tsp >= 1.0:
 		_tsp = 0.0; var s := sim.spice.nat.drain_dirty(); if s.size() > 0: _emit("spice", s)

@@ -29,10 +29,19 @@ func _roll(k: String, mid: Vector2, wide: Vector2, v: float, from: float) -> voi
 func _once(k: String, from: float) -> bool:
 	var n := floori((t - from) / LAP); if t < from or sent.get(k, -1) >= n: return false
 	sent[k] = n; return true
+## Someone chooses what they look like: the pilgrim gets up from the seat, takes two steps and stands there to be looked at.
+var glass: Likeness; var _up := 0.0; var _eye := []
+static func FEET() -> Vector2: return at(-1.25, -0.35)
+func _stand(dt: float) -> void:
+	var on := is_instance_valid(glass); if not on and _up == 0.0: return
+	var p := w.player; var was := p.pos; _up = move_toward(_up, float(on), dt * 0.9); var g := smoothstep(0.0, 1.0, _up); var a := w.terrain.at(HERE) + Vector3.DOWN * 0.09; var b := w.terrain.at(FEET()); p.pos = a.lerp(b, g)
+	var sat := to(-SUN + SIDE * 0.55); p.body_yaw = lerp_angle(sat, to(-SUN) - (glass.turned() if on else 0.0), g); p.ground_speed = was.distance_to(p.pos) / maxf(dt, 0.001) if _up < 1.0 else 0.0; p.anim = Figures.IDLE if on or _up > 0.15 else Figures.SIT
 ## Called by World every frame. Without a sim, while a friend's world is on its way, only the camera goes on.
 func tick(dt: float) -> void:
+	_stand(dt)
 	t += dt; var q := 0.5 - 0.5 * cos(t / LAP * PI); var e := at(-4.6 + q * 0.7, 1.7 - q * 0.35); var l := at(0, 1.15); var h := w.terrain.height(HERE.x, HERE.y); w.figs.gust = 0.25
 	w.player.cam.fov = 44.0; w.player.cam.look_at_from_position(Vector3(e.x, w.terrain.height(e.x, e.y) + 1.25, e.y), Vector3(l.x, h + 1.42, l.y))
+	if _up > 0.0: var p := w.player; var g := smoothstep(0.0, 1.0, _up); var c := p.cam.global_transform; var y := glass.eye(w.terrain.at(FEET()), to(SUN) + 0.12, 4.2) if is_instance_valid(glass) else _eye; _eye = y; p.cam.near = y[2] if _up >= 1.0 else 0.05; p.cam.fov = lerpf(44.0, y[1], g); p.cam.global_transform = Transform3D(c.basis.slerp(y[0].basis, g), c.origin.lerp(y[0].origin, g))
 	if view: var a := at(view[0], view[1]); var b := at(view[3], view[4]); w.player.cam.fov = view[6]; w.player.cam.look_at_from_position(w.terrain.at(a) + Vector3.UP * view[2], Vector3(b.x, h + view[5], b.y))
 	if s == null or Net.sim != s: return
 	s.clock = CLOCK; _roll("big", at(131, 11), Vector2(12, 22), 2.4, 1.1); _roll("small", at(66, 17), Vector2(7, 12), 2.6, 4.0)

@@ -17,11 +17,12 @@ func _ready() -> void:
 	for i in 2: var p := AudioStreamPlayer.new(); p.bus = "Music"; p.volume_db = -60.0; add_child(p); mus.append(p)
 	Settings.sound.connect(_vol); _vol()
 ## A headset can change its sampling rate while we play: a call starts, or macOS enters full screen. The sound system then
-## sometimes stops asking for sound. Choosing the output again wakes it.
-var _quiet := 0.0
+## sometimes stops asking for sound. Choosing the output again wakes it. That can take a moment, so it is tried less and less often.
+var _quiet := 0.0; var _again := 1.5
 func _process(dt: float) -> void:
-	_quiet += dt; if muted or _quiet < 1.5 or AudioServer.get_time_since_last_mix() < 1.0: return
-	_quiet = 0.0; var d := AudioServer.output_device; AudioServer.output_device = "Default"; AudioServer.output_device = d
+	_quiet += dt; if muted or _quiet < _again: return
+	if AudioServer.get_time_since_last_mix() < 1.0: _again = 1.5; return
+	_quiet = 0.0; _again = minf(_again * 2.0, 60.0); var d := AudioServer.output_device; AudioServer.output_device = "Default"; if d != "Default": AudioServer.output_device = d
 func _vol() -> void: _bus("Master", Settings.v.master); _bus("Music", Settings.v.music); _bus("Effects", Settings.v.sfx)
 func _bus(b: String, x: float) -> void: var i := AudioServer.get_bus_index(b); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(x, 0.0001))); AudioServer.set_bus_mute(i, x <= 0.001)
 

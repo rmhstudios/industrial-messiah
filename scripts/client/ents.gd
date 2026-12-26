@@ -72,12 +72,20 @@ func crowd(ps: Array) -> void:
 	var seen := {}; var own := steered()
 	for a in ps:
 		var id: int = a[0]; seen[id] = true; var p: Dictionary = people.get(id, {})
-		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], look = a[12], shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = Track.Beat.new(), track = Track.new()}; people[id] = p; p.track.seat(p.beat, a[1], a[2])
-		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; p.look = a[12]; p.burns = w.has_gear("blade3", id); if id == w.my_id or a[9] <= 0.0: continue
+		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], look = a[12], shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = Track.Beat.new(), track = Track.new(), on = 0, seat = 0}; people[id] = p; dress(id); p.track.seat(p.beat, a[1], a[2])
+		var late: bool = a[13] == -w.my_id and w.player.vehicle != 0 and not w.player.puppet   # you got in, the host has yet to hear
+		if (id != w.my_id or w.player.puppet) and not late:
+			if p.on and a[13] == 0: p.track.seat(p.beat, p.get("at", p.pos), p.yaw)   # they walk on from where you saw them sit
+			p.on = a[13]; p.seat = a[14]
+		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; p.look = a[12]; p.burns = w.has_gear("blade3", id); if id == w.my_id or a[9] <= 0.0 or late: continue
 		p.beat.heard(a[9]); p.track.push(a[9], a[1], a[2]); var e: Dictionary = view.get(p.vehicle if p.vehicle else p.worm, {})
 		if e and e.id != own and e.driver == id and _by_player(e): e.track.follow(p.beat, _at3(e), e.yaw); e.track.push(a[9], Vector3(a[10].x, a[10].y if e.kind in Data.FLIES else 0.0, a[10].z), a[11])
-	for id in people.keys(): if not seen.has(id): w.figs.nat.release(people[id].fig); if people[id].shield: people[id].shield.queue_free()
+	for id in people.keys(): if not seen.has(id): _let(people[id].fig); if people[id].shield: people[id].shield.queue_free()
 	for id in people.keys(): if not seen.has(id): people.erase(id)
+
+## Puts on what someone has chosen.
+func dress(id: int) -> void: if people.has(id): w.figs.wear(people[id].fig, World.mine() if id == w.my_id else Look.clean(w.looks.get(id)), id)
+func _let(f: int) -> void: w.figs.undress(f); w.figs.nat.release(f)
 
 ## Your sword, judged by what you see. Shows the result and returns the ids for the host.
 func cut(heavy: bool, yaw: float) -> Array:
@@ -108,7 +116,10 @@ func _make(a: Array) -> Dictionary:
 			e.node = Mats.node("serpent_head"); add_child(e.node); e.dust = w.fx.emitter("soil", 70, w.fx.proc(2.2, 1.9, Vector2(1.5, 5), Vector3.UP, 72.0, Vector3(5, 0.4, 5), Vector3(0.5, -3.0, 0.3), 2.0, 0.8), 2.2); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
 			var k: float = Data.OLD_WORM.size if e.sub == "old" else 1.0; e.pour = w.fx.emitter("petal", 220, w.fx.proc(2.6, 0.95 * k, Vector2(0.3, 3.0), Vector3.DOWN, 80.0, Vector3(3.8, 1.8, 3.8) * k, Vector3(0.6, -7.0, 0.4), 1.0), 2.6); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
 		"wreck": _wreck(e)
-		"enemy", "guard": e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if e.sub == "champion" else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0))); if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
+		"enemy", "guard":
+			e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if e.sub == "champion" else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0)))
+			if e.kind == "guard": _brother(e.fig, e.id)
+			if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
 func _bubble(c: Color) -> MeshInstance3D:
 	var m: MeshInstance3D = MeshInstance3D.new(); m.mesh = Mats.model("shield")[0].mesh.duplicate(); var s := ShaderMaterial.new(); s.shader = load("res://shaders/shield.gdshader"); s.set_shader_parameter("noise_t", Mats.tex("noise")); s.set_shader_parameter("col", c); s.set_shader_parameter("power", 0.45); m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.scale = Vector3(0.62, 1.05, 0.62); add_child(m); return m
@@ -187,11 +198,14 @@ func _drop(e: Dictionary) -> void:
 	ride.forget(e.id); worms.forget(e.id)
 	if e.get("lift"): _park(e)
 	for k in ["node", "dust", "shield", "rope", "pour"]: if e.get(k): e[k].queue_free()
-	if e.fig >= 0: w.figs.nat.release(e.fig)
+	if e.fig >= 0: _let(e.fig)
+## The brothers are a dozen different men and women, and each stays who he or she is.
+func _brother(f: int, id: int) -> void: w.figs.wear(f, Look.any(100 + id % 12), "brother %d" % (id % 12))
 func died(id: int, sub: String, pos: Vector3, yaw: float) -> void:
 	var f: int = w.figs.nat.spawn(Figures.KIND.get(sub, 0), 1.18 if sub == "champion" else 1.0); if f >= 0 and view.has(id): w.figs.nat.adopt(f, view[id].fig)
+	if f >= 0 and sub == "guard": _brother(f, id)
 	if f >= 0: corpses.append([f, pos, yaw, 6.0, view.get(id, {}).get("house", 0)])
-	if corpses.size() > 14: w.figs.nat.release(corpses[0][0]); corpses.pop_front()
+	if corpses.size() > 14: _let(corpses[0][0]); corpses.pop_front()
 
 func ground(p: Vector2) -> float: return w.terrain.height(p.x, p.y)
 func update(dt: float) -> void:
@@ -207,16 +221,16 @@ func update(dt: float) -> void:
 	var rings := worms.count(); worm_mm.multimesh.visible_instance_count = rings; if rings > 0: worm_mm.multimesh.buffer = worms.buffer()
 	var wn := _waves.size(); w.tv.mat.set_shader_parameter("wave_n", wn)
 	if wn > 0: _waves.resize(4); w.tv.mat.set_shader_parameter("wave", _waves)
-	for id in people: if id != w.my_id: _up_person(id, people[id], dt)
+	for id in people: if id != w.my_id and not people[id].on: _up_person(id, people[id], dt)
 	for i in range(corpses.size() - 1, -1, -1):
-		var c: Array = corpses[i]; c[3] -= dt; w.figs.nat.put(c[0], c[1] - Vector3.UP * maxf(0.0, 1.5 - c[3]) * 0.4, c[2], c[2], Figures.DEAD, 0.0, 0.0, 0, c[4] + 1.0, 0.0); if c[3] <= 0.0: w.figs.nat.release(c[0]); corpses.remove_at(i)
+		var c: Array = corpses[i]; c[3] -= dt; w.figs.nat.put(c[0], c[1] - Vector3.UP * maxf(0.0, 1.5 - c[3]) * 0.4, c[2], c[2], Figures.DEAD, 0.0, 0.0, 0, c[4] + 1.0, 0.0); if c[3] <= 0.0: _let(c[0]); corpses.remove_at(i)
 
 ## What you drive is drawn after you have moved it and before the camera looks. A frame late, it would tremble in front of it at an uneven frame rate.
 const DRIVEN := ["harvester", "thopter", "airlifter"]
 var _late := {}; var _night := 0.0; var _stamps := false; var _rum := Vector4.ZERO
 func wheel(dt: float) -> void:
 	if _late and view.has(_late.id): _one(_late, dt, _night, _stamps)
-	_shove(dt)
+	_shove(dt); _carried(dt, false)
 	RenderingServer.global_shader_parameter_set("rumble", _rum)
 func _one(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 	var cam: Vector3 = w.cam_pos()
@@ -494,10 +508,37 @@ func footfalls() -> void:
 	for i in range(0, a.size(), 7): var p := Vector3(a[i + 1], a[i + 2], a[i + 3]); if p.distance_squared_to(cam) < 4900.0: w.foot(p, a[i + 4], a[i + 5], a[i + 6] > 0.5)
 
 ## Yourself, after you have moved this frame: a step late, the body would tremble against the camera at an uneven frame rate.
-func own(dt: float) -> void: if people.has(w.my_id): _up_person(w.my_id, people[w.my_id], dt)
+func own(dt: float) -> void:
+	if people.has(w.my_id): _up_person(w.my_id, people[w.my_id], dt)
+	_carried(dt, true)
+## Whoever is carried is drawn after what carries them, in the same frame, so nobody lags behind their own seat. mine: those who
+## hang on you, straight or by way of others.
+func _carried(dt: float, mine: bool) -> void:
+	var L := []; for id in people: if id != w.my_id and people[id].on: var c := _chain(id); if c.has(-w.my_id) == mine: L.append([c.size(), id])
+	L.sort_custom(func(x, y): return x[0] < y[0]); for q in L: _up_person(q[1], people[q[1]], dt)
+func _chain(id: int) -> Array:
+	var r := []; var on: int = people[id].on
+	while on and r.size() < Data.MAX_PLAYERS: r.append(on); on = people.get(-on, {}).get("on", 0) if on < 0 else 0
+	return r
+## You get into a vehicle: whoever hangs on you stands behind you, as in Sim._footing.
+func set_down() -> void:
+	var at: Vector3 = w.player.pos + Vector3(sin(w.player.yaw), 0, cos(w.player.yaw)); for p in people.values(): if p.on == -w.my_id: p.on = 0; p.track.seat(p.beat, at, p.yaw)
+## Places to sit, by `sub` for the giants, else by kind: feet there, facing -Z, in the frame of what one sits on.
+const SEATS := {harvester = [Transform3D(Basis.IDENTITY, Vector3(0, 5.2, -0.3))]}
+const SHOULDER := Vector3(-0.20, 0.45, 0.04)   ## the left one, from the joint of the chest
+## Where somebody is who is held: on a friend's shoulder, looking back, or on a seat. A place nobody has made yet is above the middle,
+## as in Sim.seat_pos. If what holds `who` is not here, they stay where they were last seen.
+func seat_at(on: int, seat: int, who := 0) -> Transform3D:
+	var by: Dictionary = people.get(-on, {}) if on < 0 else {}; var e: Dictionary = view.get(on, {}) if on > 0 else {}
+	if by and by.fig >= 0 and not by.get("vehicle", 0): return Transform3D(Basis(Vector3.UP, by.yaw + PI), w.figs.nat.joint(by.fig, 1) * SHOULDER)
+	if e:
+		var L: Array = SEATS.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, []); if e.node and seat < L.size(): return e.node.transform * (L[seat] as Transform3D)
+		var g := ground(e.pos); return Transform3D(Basis(Vector3.UP, e.yaw), Vector3(e.pos.x, (maxf(e.x, g) if e.kind in Data.FLIES else g + float(e.get("air", 0.0))) + 1.5, e.pos.y))
+	var p: Dictionary = people.get(who, {}); return Transform3D(Basis(Vector3.UP, p.get("yaw", 0.0)), p.get("at", p.get("pos", Vector3.ZERO)))
+const FIGHTS := [Figures.LIGHT, Figures.HEAVY, Figures.WIND, Figures.BLOCK]   ## what turns a body to where its eyes go, whatever it sits on
 func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	var me: bool = id == w.my_id; var pl = w.player
-	if me and not pl.puppet: p.vehicle = pl.vehicle; p.worm = pl.worm; p.dead = pl.dead
+	if me and not pl.puppet: p.vehicle = pl.vehicle; p.worm = pl.worm; p.dead = pl.dead; p.on = pl.on; p.seat = pl.seat
 	if me: p.pos = pl.pos; p.yaw = pl.body_yaw; p.pitch = pl.pitch; p.look = pl.yaw if not pl.puppet else pl.body_yaw; p.anim = pl.anim; p.spd = pl.ground_speed; p.vel = pl.vel
 	else:
 		var o: Vector3 = p.pos; p.track.play(dt); p.pos = p.track.pos; p.yaw = p.track.yaw; p.spd = lerpf(p.spd, minf(Vector2(p.pos.x - o.x, p.pos.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
@@ -505,8 +546,10 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if p.worm and p.get("sat", 0) != p.worm and not me and view.has(p.worm): mount(view[p.worm], p.get("at", p.pos))
 	p.sat = p.worm
 	if p.worm and view.has(p.worm): var e: Dictionary = view[p.worm]; at = seat(e); p.yaw = e.yaw; an = Figures.RIDE; wp = 0; p.spd = 0.0
+	if p.on and (not me or pl.puppet): var s := seat_at(p.on, p.seat, id); at = s.origin; p.pos = at; p.spd = 0.0; if an not in FIGHTS: p.yaw = s.basis.get_euler().y
 	if p.dead: an = Figures.DEAD
 	elif me and an == Figures.WIND and pl.inside(): an = Figures.IDLE   # through your own eyes the blade stays in the picture until it is swung
+	if me and pl.glass: an = Figures.IDLE; wp = 0; p.look = p.yaw + clampf(wrapf(pl.glass.turned(), -PI, PI), -0.55, 0.55) * float(absf(wrapf(pl.glass.turned(), -PI, PI)) < 2.0)
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.25 if p.get("burns", false) else 0.0, 0.0)
 	if me: w.figs.nat.eyes(p.fig, pl.inside() and pl._in > 0.5, pl.yaw, pl.pitch)
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))

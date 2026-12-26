@@ -43,5 +43,5 @@ void fragment() {
 	if (form == 4) { float a = texture(noise_t, vec2(wp.x + wp.z, wp.y * 0.22) * 0.55).g; c = mix(tint.rgb, tint2.rgb, smoothstep(0.35, 0.62, a + own * 0.1)); }
 	ALBEDO = c * mix(1.0, COLOR.r, form == 1 ? 0.2 : 0.55); SPECULAR = 0.2; METALLIC = metallic; BACKLIGHT = c * through; EMISSION = glow.rgb * glow_power;
 	ROUGHNESS = rough;   // 0.97 and 1.0 tell the ink what this is
-	if (form == 1 || form == 2) { NORMAL = normalize(soft); } else if (!FRONT_FACING) { NORMAL = -NORMAL; }
+	if (form == 1 || form == 2) { NORMAL = soft / max(length(soft), 1e-4); }   // the engine itself turns it round on the back of a leaf
 }

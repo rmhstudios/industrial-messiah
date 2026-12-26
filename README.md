@@ -2,9 +2,9 @@
 
 The industrialization of paradise, for 1 to 8 players. Gather manna by hand, then drive a harvester, then build the factory that does it for you. Earn the serpents' trust or fight them. Hold off four great houses. The garden grows back behind you, so the factory can grow for as long as you like. Become the one they were waiting for.
 
-[![Goods float down a stream between the workshops](media/streams.jpg)](../../releases/download/v0.4.8/trailer.mp4)
+[![Goods float down a stream between the workshops](media/streams.jpg)](../../releases/download/v0.4.12/trailer.mp4)
 
-**[Watch the trailer](../../releases/download/v0.4.8/trailer.mp4)**, 90 seconds.
+**[Watch the trailer](../../releases/download/v0.4.12/trailer.mp4)**, 90 seconds.
 
 | | |
 |---|---|
@@ -12,6 +12,7 @@ The industrialization of paradise, for 1 to 8 players. Gather manna by hand, the
 | ![Workshops, streams and sunflowers at noon](media/refinery.jpg) | ![The same garden at night](media/night.jpg) |
 | ![A harvester gathers manna](media/harvester.jpg) | ![The serpent opens its eye](media/worm.jpg) |
 | ![Riding a serpent](media/ride.jpg) | ![Four houses send their knights](media/raid.jpg) |
+| ![Choose what you look like](media/likeness.jpg) | ![Raiment, hems and colours](media/raiment.jpg) |
 | ![The river through your own eyes](media/hands.jpg) | ![A wheel in the middle of a wheel](media/wheels.jpg) |
 
 Straight from the game. Piano: Salamander Grand by Alexander Holm, CC BY 3.0.
@@ -33,10 +34,11 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Left mouse | dig, cut. Hold for a slow blade | T, P, M, I, J | research, market, map, stores, deeds |
 | Right mouse | guard. Late guards parry | E | use, enter, leave |
 | Alt | roll | F | autopilot, in a harvester |
+| N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
-| K | hold to pick a colour, let go to dye | Y | hold to speak |
-| O | tablets | 4 | jawbone, once you have one |
+
+**Choose your likeness** in the title or the menu: hair, beard, face, raiment, crown and light, in any colour. Your crew sees it at once.
 
 **You start with nothing but a cottage in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and granaries for stores, a mast to trade, a bed to wake in. Rubble can be mended for half the price.
 
@@ -65,7 +67,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. On a serpent, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the seraph, X held to pick a colour, RT held to speak, the left stick pressed for tablets.
+While dismantling, RT or A takes a building away and B ends it. On a serpent, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the seraph, RT to talk for as long as you hold it, B for the tongue of angels.
 
 | In windows | |
 |---|---|
@@ -81,6 +83,8 @@ A on a text field opens letters to type with. If the controller comes loose whil
 ### With friends
 
 *New expedition*, switch on *Let others join*. People on your network see you under *Join a crew*. Over the internet, forward UDP 24545 or switch on UPnP and share your address.
+
+**Talk to each other** with N. Close by you hear a voice from where it is, further off carried on the wind. Whoever speaks begins to shine. With the *tongue of angels* on, the others hear a sung, heavenly tongue in your voice instead of your words. Turning the microphone off, leaving it open and hearing yourself are under *Settings*, *Sound*. Mute someone under *Crew* in the pause menu.
 
 In a running expedition, *Invite friends* in the pause menu shows the address.
 

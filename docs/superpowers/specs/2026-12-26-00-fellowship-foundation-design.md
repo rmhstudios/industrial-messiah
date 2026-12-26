@@ -72,17 +72,19 @@ Being carried, sitting on a harvester, riding behind a serpent's driver, lying i
 
 ## Save, version
 
-`Sim.FORMAT` becomes 3 once, for everything: a new key `parts`, name to `keep()`. Worlds of format 1 and 2 open with every part at its default. `Data.VERSION` becomes `0.5.0` once. After the foundation no feature may raise `FORMAT`: a missing key means the default.
+`Sim.FORMAT` becomes 3 once, for everything: a new key `parts`, name to `keep()`. Worlds of format 1 and 2 open with every part at its default. `Data.VERSION` is raised once, when all features are done. After the foundation no feature may raise `FORMAT`: a missing key means the default.
 
 ## Keys
 
 | Key | Controller | |
 |---|---|---|
-| K | View + X | Hold to pick a colour, let go to dye |
-| Y | View + RT | Hold to speak |
+| U | View + X | Hold to pick a colour, let go to dye |
+| Y | View + R3 | Hold to speak |
 | O | View + L3 | Tablets |
 | 4 | Y goes round to it | Jawbone, once you have one |
 | E, LMB, SPACE | as now | Everything else goes through a prompt |
+
+Taken by the voice chat that came from `main` in 0.4.13: N and View + RT (talk), K and View + B (tongue of angels). Whoever needs a key that is taken moves.
 
 ## Look and words
 

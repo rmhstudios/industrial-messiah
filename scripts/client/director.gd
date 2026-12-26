@@ -39,7 +39,7 @@ static func prepare(o: Dictionary) -> void:
 	var s := Net.sim; var n: String = o.shot; Stage.rich(s, 9, not n in ["shack", "home", "inside"] + STATION.keys())
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
-	if n == "works": Stage.works(s)
+	if n in ["works", "stream"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
 	if n in ["hub", "factory", "dusk", "night", "vista", "bench", "frames", "ui"]: Stage.base(s)
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
@@ -73,6 +73,7 @@ func start() -> void:
 	if a.shot in ["grove", "river"]: _grove(); return
 	if a.shot == "people": _people(); return
 	if a.shot == "works": _works(); return
+	if a.shot == "stream": _stream(); return
 	if a.shot == "ui": _ui(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
@@ -210,6 +211,30 @@ func _works() -> void:
 				w.builds.set_active(PackedInt32Array() if a.has("idle") else ids); await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s_%s_%d.png" % [out, name.get_slice(":", 0), k])
 	print("SHOT works draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); get_tree().quit()
+## `--shot stream`: goods afloat on all three streams and round their bends. `--count` pictures `--step` seconds apart, `--eye x,y,z,lx,ly,lz` from the first bend. `--walk x,z,x2,z2,seconds` sends somebody there and back, `--river x` goes to a river instead. `--self x` sees it through their eyes, `--cut x` lets them strike.
+var _root := Vector2(36, 78)
+## Where a river near the middle is about knee deep over a few metres.
+func _ford() -> Vector2:
+	var best := Vector2.ZERO; var low := 1e9; var g: float = w.garden.level
+	for i in range(-60, 61): for j in range(-60, 61):
+		var q := Vector2(i, j) * 8.0; var off := 0.0; if absf(g - w.terrain.height(q.x, q.y) - 0.5) > 0.3: continue
+		for m in 8: var e := q + Vector2.from_angle(m * PI / 4.0) * 6.0; off += absf(g - w.terrain.height(e.x, e.y) - 0.5)
+		off += q.length() * 0.002; if off < low: low = off; best = q
+	print("FORD ", best, " ", low); return best
+func _stream() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = false; cam = p.cam; if a.has("river"): _root = _ford()
+	p.pos = w.terrain.at(_root + Vector2(-6, 18)); if a.has("river"): w.garden.update(p.pos, 0.0, true); w.tv.update(p.pos, 0.0, true)
+	var q := String(a.get("eye", "4,3.2,13,-1,0,2")).split_floats(","); var h: float = w.garden.level if a.has("river") else w.terrain.height(36, 78); cam.fov = 45
+	cam.look_at_from_position(Vector3(_root.x + q[0], h + q[1], _root.y + q[2]), Vector3(_root.x + q[3], h + q[4], _root.y + q[5])); get_viewport().disable_3d = true; var t0 := t; var last := float(a.get("after", 9))
+	for k in int(a.get("count", 1)):
+		while t - t0 < last + k * float(a.get("step", 0.2)): get_viewport().disable_3d = t - t0 < last - 0.4; _wade(p, t - t0); await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%02d.png" % k)
+	print("SHOT stream"); get_tree().quit()
+func _wade(p: Player, s: float) -> void:
+	if not a.has("walk"): return
+	var q := String(a.walk).split_floats(","); var u := fposmod(s / q[4], 2.0); var from := _root + Vector2(q[0], q[1]); var to := _root + Vector2(q[2], q[3]); if u > 1.0: u -= 1.0; var o := from; from = to; to = o
+	var d := (to - from).normalized(); var at := from.lerp(to, u); p.puppet = not a.has("self"); p.first_person = not p.puppet; p.camera_owned = p.first_person; p.pos = Vector3(at.x, 0, at.y); p.pos.y = w.terrain.height(at.x, at.y); p.pos.y = p.surface(p.pos)[0]; p.yaw = atan2(-d.x, -d.y); p.body_yaw = p.yaw; p.pitch = float(a.get("pitch", -0.75)); p.ground_speed = from.distance_to(to) / q[4]
+	p.vel = Vector3(d.x, 0, d.y) * p.ground_speed; p.weapon = int(a.has("cut")); if a.has("cut") and p.act == 0: p.attack(true)
 func _cabs() -> void:
 	var p := w.player; w.hud.visible = o_hud(); Settings.v.cab = not a.has("outside"); var only := String(a.get("only", "")).split(",", false); var draw := func(on: bool) -> void: RenderingServer.render_loop_enabled = on
 	draw.call(false); while w.ents.view.size() < 5: p.pos = w.terrain.at(Data.erg_center(0)); await get_tree().process_frame
@@ -334,7 +359,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "duel", "grove", "river", "arms", "cab", "ui"]: t += dt; return
+	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "arms", "cab", "ui"]: t += dt; return
 	if a.shot == "step": frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot == "step": return
 	t += dt; frames += 1

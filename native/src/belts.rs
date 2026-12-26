@@ -13,13 +13,32 @@ const TUNNEL: u8 = 1; const FORKS: u8 = 2; // 2 and up: splitter, sorter
 
 /// One conveyor. a, b: from its centre to where things enter and leave. speed: tiles a second.
 #[derive(Default, Clone, Copy)]
-struct V { id: i32, c: [f32; 3], a: [f32; 3], b: [f32; 3], speed: f32, kind: u8 }
+pub struct V { id: i32, pub c: [f32; 3], pub a: [f32; 3], pub b: [f32; 3], pub speed: f32, kind: u8 }
 /// Who follows whom.
 #[derive(Default, Clone)]
 struct Link { next: u32, feed: Vec<u32>, line: u32, entry: bool, end: bool }
 /// A thing on its way. trail: the conveyors it lies across, the front one first. s: how far along the front one, below zero it is still behind it.
 #[derive(Clone, Copy)]
-struct It { item: u8, seed: u32, trail: [u32; HOPS], n: u8, s: f32, goal: f32, v: f32, gone: bool, age: f32 }
+struct It { item: u8, seed: u32, trail: [u32; HOPS], n: u8, s: f32, goal: f32, v: f32, gone: bool, age: f32, boat: Boat }
+/// How a thing really floats: it follows its place on the line like something with weight. at, to: where it is and where its place was, way: metres a second, yaw and how fast it turns.
+#[derive(Clone, Copy, Default)]
+struct Boat { live: bool, at: [f32; 2], y: f32, to: [f32; 2], way: [f32; 2], yaw: f32, turn: f32, side: f32 }
+/// The little waves on every stream, in metres, and how they slope. The same sum stands in surf.gdshaderinc: `ripple`.
+fn ripple(x: f32, z: f32, t: f32, speed: f32) -> (f32, f32, f32) {
+    let a = 0.011 + 0.0007 * speed; let (p, q, r) = (1.7 * x + 1.1 * z - 2.3 * t, -1.3 * x + 2.1 * z - 3.1 * t + 1.7, 3.3 * x - 0.7 * z - 4.3 * t);
+    (a * (p.sin() + 0.7 * q.sin() + 0.5 * r.sin()), a * (1.7 * p.cos() - 0.91 * q.cos() + 1.65 * r.cos()), a * (1.1 * p.cos() + 1.47 * q.cos() - 0.35 * r.cos()))
+}
+impl Boat {
+    /// One picture further. p, d: its place on the line and where that heads. A spring that knows how fast its place moves: no lag on the way, soft where the line stops or bends.
+    fn drift(&mut self, p: [f32; 3], d: [f32; 3], speed: f32, dt: f32) {
+        let want = (-d[0]).atan2(-d[2]); let to = [p[0], p[2]]; let gap = (to[0] - self.at[0]).hypot(to[1] - self.at[1]);
+        if !self.live || gap > 3.0 || dt <= 0.0 { if !self.live || gap > 3.0 { *self = Boat { live: true, at: to, y: p[1], to, way: [0.0; 2], yaw: want, turn: 0.0, side: 0.0 }; let l = d[0].hypot(d[2]).max(1e-4); self.way = [d[0] / l * speed, d[2] / l * speed]; } return; }
+        let w = 9.0 + speed * 0.8; let n = (dt * 60.0).ceil().clamp(1.0, 6.0); let h = dt / n; let go = [(to[0] - self.to[0]) / dt, (to[1] - self.to[1]) / dt]; let mut lead = self.to;
+        for _ in 0..n as i32 { for k in 0..2 { lead[k] += go[k] * h; self.way[k] += (w * w * (lead[k] - self.at[k]) + 2.0 * w * (go[k] - self.way[k])) * h; self.at[k] += self.way[k] * h; }
+            let off = (want - self.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI; let u = 5.0 + speed * 0.5; self.turn += (u * u * off - 1.2 * u * self.turn) * h; self.yaw += self.turn * h; }
+        self.to = to; self.y = p[1];
+    }
+}
 impl It {
     fn hop(&mut self, to: u32) { self.trail.copy_within(0..HOPS - 1, 1); self.trail[0] = to; self.n = (self.n + 1).min(HOPS as u8); self.s -= 1.0; }
 }
@@ -29,11 +48,15 @@ impl It {
 pub struct NativeBeltView {
     v: Vec<V>, l: Vec<Link>, lines: usize, shape_of: FxHashMap<i32, V>, moved: bool, caps: Vec<usize>, shape: Vec<u8>, color: Vec<[f32; 4]>, bufs: Vec<Vec<f32>>, counts: Vec<i32>,
     now: Vec<(u8, f32)>, who: Vec<u32>, it: Vec<It>, wait: VecDeque<(Vec<u8>, i32)>, left: f32, since: f32, slack: f32, pace: f32, seeds: u32, started: bool,
-    stuck: Vec<f32>, halted: Vec<bool>, told: Vec<i32>,
+    time: f32, water: Option<Gd<crate::water::NativeWater>>,
     base: Base<RefCounted>,
 }
 
 impl NativeBeltView {
+    /// The streams that touch a square of land, by tile. Not where a splitter or a sorter covers them.
+    pub fn channels(&self, x: f32, z: f32, wide: f32) -> FxHashMap<(i32, i32), V> { self.shape_of.values().filter(|v| v.speed > 0.0 && v.kind <= TUNNEL && v.c[0] > x && v.c[2] > z && v.c[0] < x + wide && v.c[2] < z + wide).map(|v| (((v.c[0] * 0.5).floor() as i32, (v.c[2] * 0.5).floor() as i32), *v)).collect() }
+    /// Goods near a place: where each one is and how fast it goes.
+    pub fn afloat(&self, p: Vector3, reach: f32) -> Vec<[f32; 4]> { self.it.iter().filter(|t| t.boat.live && (t.boat.at[0] - p.x).hypot(t.boat.at[1] - p.z) < reach).map(|t| [t.boat.at[0], t.boat.at[1], t.boat.way[0], t.boat.way[1]]).collect() }
     /// Finds neighbours by where they stand: the server's order alone does not tell who may hand over to whom.
     fn relink(&mut self) {
         let n = self.v.len(); let key = |x: f32, z: f32| ((x * 0.5).floor() as i32, (z * 0.5).floor() as i32);
@@ -64,7 +87,7 @@ impl NativeBeltView {
     fn misfit(&self, g: &[(u8, f32)], b: &[(u8, f32)], out: &mut [f32]) {
         out.fill(0.0); for i in 0..g.len() { let (p, q) = (g[i], b[i]); out[self.l[i].line as usize] += if p.0 == 0 && q.0 == 0 { 0.0 } else if p.0 == q.0 { ((p.1 - q.1).abs() * 2.0).min(1.0) } else if p.0 == 0 { 0.1 } else if q.0 == 0 { 1.0 } else { 1.5 }; }   // what a machine puts on a line comes unannounced
     }
-    fn fresh(&mut self, item: u8, at: u32, s: f32, goal: f32) -> u32 { self.seeds = self.seeds.wrapping_add(1); let mut trail = [NONE; HOPS]; trail[0] = at; self.it.push(It { item, seed: self.seeds, trail, n: 1, s, goal, v: 0.0, gone: false, age: 0.0 }); self.it.len() as u32 - 1 }
+    fn fresh(&mut self, item: u8, at: u32, s: f32, goal: f32) -> u32 { self.seeds = self.seeds.wrapping_add(1); let mut trail = [NONE; HOPS]; trail[0] = at; self.it.push(It { item, seed: self.seeds, trail, n: 1, s, goal, v: 0.0, gone: false, age: 0.0, boat: Boat::default() }); self.it.len() as u32 - 1 }
     /// From the last known state to the next: every thing gets its way and its pace.
     fn step(&mut self, bytes: &[u8], hint: i32) -> f32 {
         let b: Vec<(u8, f32)> = bytes.chunks(2).map(|c| (c[0], if c[1] >= 253 { 1.0 } else { (c[1] as f32 + 0.5) / 255.0 })).collect(); let len = b.len(); self.it.retain(|t| !t.gone || t.s < 1.7);
@@ -131,7 +154,7 @@ impl NativeBeltView {
         self.v = ids.as_slice().iter().map(|id| self.shape_of.get(id).copied().unwrap_or(V { id: *id, ..Default::default() })).collect(); let len = self.v.len();
         let mut to = vec![NONE; old]; let from: Vec<u32> = self.v.iter().enumerate().map(|(i, v)| { let o = was.get(&v.id).copied().unwrap_or(NONE); if o != NONE { to[o as usize] = i as u32; } o }).collect();
         for (q, _) in &mut self.wait { let mut r = vec![0u8; len * 2]; for (i, &o) in from.iter().enumerate() { let o = o as usize * 2; if o + 1 < q.len() { r[i * 2] = q[o]; r[i * 2 + 1] = q[o + 1]; } } *q = r; }   // reports on their way were written in the old order
-        self.now = from.iter().map(|&o| self.now.get(o as usize).copied().unwrap_or((0, 0.0))).collect(); self.stuck = from.iter().map(|&o| self.stuck.get(o as usize).copied().unwrap_or(0.0)).collect(); self.halted = from.iter().map(|&o| self.halted.get(o as usize).copied().unwrap_or(false)).collect();
+        self.now = from.iter().map(|&o| self.now.get(o as usize).copied().unwrap_or((0, 0.0))).collect();
         self.it.retain_mut(|t| { for q in &mut t.trail { if *q != NONE { *q = to[*q as usize]; } } if let Some(k) = t.trail.iter().position(|q| *q == NONE) { t.n = t.n.min(k as u8); } t.trail[0] != NONE });
         self.who = vec![NONE; len]; self.relink();
     }
@@ -150,26 +173,30 @@ impl NativeBeltView {
             let h = if waiting { rest } else { rest.min(self.left) }; if h > 0.0 { let v = &self.v; for t in &mut self.it { if t.gone { t.s += t.v * h; } else if waiting { let sp = v[t.trail[0] as usize].speed; t.s = t.s.max((t.s + sp * h).min(1.0)); } else { t.s = t.s.max((t.s + t.v * h).min(t.goal)); } } }
             rest -= h; if !waiting { self.left -= h; } if rest <= 1e-6 { break; }
         }
-        self.stuck.resize(self.v.len(), 0.0); self.halted.resize(self.v.len(), false); for s in &mut self.stuck { *s -= dt; }
-        let r2 = radius * radius; let cap = capacity as usize; for b in &mut self.bufs { b.clear(); } let mut n = 0; let it = std::mem::take(&mut self.it);
-        for t in &it {
-            if !t.gone && t.goal >= 1.0 && t.s >= 0.999 { let s = &mut self.stuck[t.trail[0] as usize]; *s = s.max(0.0) + dt * 2.0; }
-            let c = &self.v[t.trail[0] as usize].c; let (x, z) = (c[0] - cam.x, c[2] - cam.z); let far = x * x + z * z; if far > r2 { continue; }
+        let r2 = radius * radius; let cap = capacity as usize; for b in &mut self.bufs { b.clear(); } let mut n_ = 0; let mut it = std::mem::take(&mut self.it); let time = self.time; let water = self.water.clone(); let water = water.as_ref().map(|w| w.bind());
+        for t in &mut it {
+            let c = &self.v[t.trail[0] as usize].c; let (x, z) = (c[0] - cam.x, c[2] - cam.z); let far = x * x + z * z; if far > r2 { t.boat.live = false; continue; }
             let i = t.item as usize; let k = self.shape[i] as usize; if self.bufs[k].len() >= cap * 16 { continue; } let Some((p, d, mut size)) = self.place_of(t) else { continue }; size *= ((1.0 - far / r2) * 12.0).min(1.0); if size < 0.01 { continue; }
-            let len = (d[0] * d[0] + d[2] * d[2]).sqrt().max(1e-4); let (h1, h2) = ((t.seed.wrapping_mul(2654435769) >> 16) as f32 / 65535.0 - 0.5, (t.seed.wrapping_mul(1640531527) >> 16) as f32 / 65535.0 - 0.5);   // nobody lays things down ruler straight
-            let (x, z) = (d[0] / len, d[2] / len); let (s, q) = (h1 * 0.22).sin_cos(); let (fx, fz) = ((x * q - z * s) * size, (x * s + z * q) * size); let up = d[1] / len; let side = h2 * 0.10; let c = self.color[i];
-            self.bufs[k].extend_from_slice(&[fx, -up * x * size, -fz, p[0] - z * side, up * size, size, 0.0, p[1], fz, -up * z * size, fx, p[2] + x * side, c[0], c[1], c[2], c[3]]); n += 1;
+            // Afloat: it rides the waves, wanders a little from bank to bank and never lies quite straight.
+            let speed = self.v[t.trail[0] as usize].speed * 2.0; t.boat.drift(p, d, speed, dt); if let Some(w) = &water { let b = &mut t.boat; let to = w.around(b.at[0], b.at[1], [b.yaw.cos(), -b.yaw.sin()], b.side, 1.2 + speed * 0.25); b.side += (to - b.side) * (1.0 - (-dt * (4.0 + speed)).exp()); } let o = &t.boat; let own = (t.seed.wrapping_mul(2654435769) >> 16) as f32 / 65535.0 * 6.283; let c = self.color[i];
+            let (wander, sway) = ((time * 0.9 + own).sin() * 0.07 + (time * 0.53 + own * 2.3).sin() * 0.05, (time * 0.7 + own * 1.7).sin() * 0.13 + (time * 1.3 + own * 3.1).sin() * 0.05);
+            let (s, q) = (o.yaw + sway + (own - 3.14) * 0.05).sin_cos(); let wander = wander * (1.0 - o.side.abs() * 2.2).max(0.0); let (sx, sz) = (o.yaw.cos() * (wander + o.side), -o.yaw.sin() * (wander + o.side)); let (x, z) = (o.at[0] + sx, o.at[1] + sz);
+            let (mut h, mut gx, mut gz) = ripple(x, z, time, speed); if let Some(w) = &water { let q = w.lift(x, z); h += q.0; gx += q.1.clamp(-0.5, 0.5) * 0.6; gz += q.2.clamp(-0.5, 0.5) * 0.6; } let (rise, l) = (d[1], d[0].hypot(d[2]).max(1e-4)); let (gx, gz) = (gx * 1.6 + rise / l * d[0] / l, gz * 1.6 + rise / l * d[2] / l);   // it leans with the wave under it, and with the slope
+            let (lean, dip) = (o.turn * 0.045, h - (1.0 - size) * 0.10); let n = [-gx, 1.0, -gz]; let nl = (n[0] * n[0] + 1.0 + n[2] * n[2]).sqrt(); let n = [n[0] / nl + q * lean, 1.0 / nl, n[2] / nl - s * lean];
+            let fwd = [-s, s * n[0] / n[1] + q * n[2] / n[1], -q]; let fl = (fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2]).sqrt(); let f = [fwd[0] / fl, fwd[1] / fl, fwd[2] / fl]; let r = [f[1] * n[2] - f[2] * n[1], f[2] * n[0] - f[0] * n[2], f[0] * n[1] - f[1] * n[0]];
+            self.bufs[k].extend_from_slice(&[r[0] * size, n[0] * size, -f[0] * size, x, r[1] * size, n[1] * size, -f[1] * size, o.y + dip, r[2] * size, n[2] * size, -f[2] * size, z, c[0], c[1], c[2], c[3]]); n_ += 1;
         }
         self.it = it; for t in &mut self.it { t.age += dt; } self.it.retain(|t| !t.gone || t.s < 1.7);
-        for i in 0..self.v.len() { let s = self.stuck[i]; let h = if s > 0.35 { true } else if s < 0.0 { false } else { self.halted[i] }; self.stuck[i] = s.min(0.45); if h != self.halted[i] { self.halted[i] = h; self.told.push(self.v[i].id); self.told.push(h as i32); } }
         let mut rs = RenderingServer::singleton();
         for (k, b) in self.bufs.iter_mut().enumerate() { let c = (b.len() / 16) as i32; if c == 0 && self.counts[k] == 0 { continue; } self.counts[k] = c; let id = meshes.at(k);
             if c as usize > self.caps[k] { self.caps[k] = (c as usize).next_power_of_two().clamp(256, cap); rs.multimesh_allocate_data_ex(id, self.caps[k] as i32, MultimeshTransformFormat::TRANSFORM_3D).color_format(true).done(); }   // the whole buffer is sent each frame, so keep it no bigger than needed
             b.resize(self.caps[k] * 16, 0.0); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); rs.multimesh_set_visible_instances(id, c); }
-        n
+        n_
     }
-    /// Conveyors that came to a halt or run again since the last call, as [id, 1 halted]. At most `most` of them.
-    #[func] fn halts(&mut self, most: i64) -> PackedInt32Array { let n = (most as usize * 2).min(self.told.len()); PackedInt32Array::from(self.told.drain(..n).collect::<Vec<_>>()) }
+    /// The goods rock on whatever disturbs this water.
+    #[func] fn float_on(&mut self, water: Gd<crate::water::NativeWater>) { self.water = Some(water); }
+    /// The clock of the buildings, so that the goods ride the very waves the shader draws.
+    #[func] fn at(&mut self, time: f32) { self.time = time; }
     /// What was sent to the card last, for tests: 16 numbers per item.
     #[func] fn buffer(&self, k: i64) -> PackedFloat32Array { let n = self.counts[k as usize] as usize * 16; PackedFloat32Array::from(&self.bufs[k as usize][..n]) }
     /// Every thing on its way, for tests: [seed, x, y, z] each.

@@ -1,6 +1,7 @@
 """Cuts the painted trailer: python tools/trailer/verse_cut.py FOOTAGE SCORE.wav OUT.mp4 [--still 2.5,17 DIR]. FOOTAGE holds one folder of
 pictures a shot, from film.sh at 24 frames a second. The words, the verses and all timing come from verse_plan.py. Needs numpy, pillow, ffmpeg."""
 import glob, math, os, subprocess, sys
+from multiprocessing import Pool
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from verse_plan import *
@@ -25,7 +26,8 @@ def wrap(words, size, room, lines=2):   # the largest size at which the words fi
     while True:
         f = font('GrenzeGotisch.ttf', size, 500); L = ['']
         for x in words.split(): L = L[:-1]+[(L[-1]+' '+x).strip()] if f.getlength((L[-1]+' '+x).strip()) < room*SS else L+[x]
-        if len(L) <= lines and max(f.getlength(l) for l in L) < room*SS: return f, L
+        if len(L) <= lines and max(f.getlength(l) for l in L) < room*SS:
+            w = words.split(); return f, min(([' '.join(w[:i]), ' '.join(w[i:])] for i in range(1, len(w))), key=lambda q: max(map(f.getlength, q))) if len(L) == 2 else L   # two lines of like length
         size *= .94
 def card(words, verse, d, n):
     im, p = plate(); quick = d <= .5; f, L = wrap(words, 380 if quick else (210 if len(words) < 20 else 150), 1500, 1 if quick else 2); a, b = f.getmetrics(); lh = (a+b)*.86; y = H*SS*.47-lh*len(L)/2
@@ -50,16 +52,23 @@ def frame(i):
     if c[0] == 'card':
         if c[1] == 'time no longer': return stopped(c[1], c[2], q, d)
         if k not in keep: keep.clear(); keep[k] = card(c[1], c[2], d, k)
-        a = keep[k]; return (a+(255-a.astype(np.float32))*ease((q-d+.17)/.17)).astype(np.uint8) if c[1] == 'light' and q > d-.17 else a
-    L = FILES[c[1]]; n = int(q*FPS+.01); a = np.asarray((Image.open(L[min(n, len(L)-1)]) if L else Image.new('RGB', (W, H), (40, 60, 50))).convert('RGB').resize((W, H), Image.LANCZOS), np.float32)
-    if c[1] == 'tr_dawn': a = a+(255-a)*(1-ease(q/.9))
-    if c[1] == 'tr_throne': a = a*ease(q/.8)*ease((d-q)/.5)
+        a = keep[k].astype(np.float32); a = a*ease(q/.16) if CUT[k-1][0] != 'card' else a   # quick, but never a jolt
+        return (a+(255-a)*ease((q-d+.25)/.25)).astype(np.uint8) if c[1] == 'light' and q > d-.25 else a.astype(np.uint8)
+    def still(name, q): L = FILES[name]; n = int(q*FPS+.01); return np.asarray((Image.open(L[min(n, len(L)-1)]) if L else Image.new('RGB', (W, H), (40, 60, 50))).convert('RGB').resize((W, H), Image.LANCZOS), np.float32)
+    a = still(c[1], q); was = CUT[k-1]
+    if was[0] == 'shot' and q < MELT: b = still(was[1], was[2]+q); u = ease(q/MELT); a = np.sqrt((b*b)*(1-u)+(a*a)*u)   # light adds up, so nothing dims half way
+    elif was[0] == 'card' and was[1] != 'light': a = a*ease((q+.06)/.45)   # out of the black, gently
+    if c[1] == 'va_dawn': a = a+(255-a)*(1-ease(q/1.4))
+    if c[1] == 'tr_throne': a = a*ease(q/.8)
+    if CUT[k+1][0] != 'shot': a = a*ease((d-q+.05)/.4)
     return a.astype(np.uint8)
+def raw(i): return frame(i).tobytes()
 if __name__ == '__main__':
     if '--still' in sys.argv:
         i = sys.argv.index('--still'); os.makedirs(sys.argv[i+2], exist_ok=True)
         for s in sys.argv[i+1].split(','): Image.fromarray(frame(int(float(s)*FPS))).save(f'{sys.argv[i+2]}/{float(s):06.2f}.png')
         sys.exit()
-    p = subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i',SCORE,'-c:v','libx264','-preset','slow','-crf','17','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-vf','scale=out_color_matrix=bt709','-af','loudnorm=I=-16:TP=-1.5:LRA=14,aresample=48000','-c:a','aac','-b:a','256k','-movflags','+faststart','-t',str(TOTAL),OUT], stdin=subprocess.PIPE)
-    for i in range(int(TOTAL*FPS)): p.stdin.write(frame(i).tobytes())
+    p = subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i',SCORE,'-c:v','libx264','-preset','veryfast','-b:v','8500k','-maxrate','14M','-bufsize','20M','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-vf','scale=out_color_matrix=bt709','-af','loudnorm=I=-16:TP=-1.5:LRA=14,aresample=48000','-c:a','aac','-b:a','256k','-movflags','+faststart','-t',str(TOTAL),OUT], stdin=subprocess.PIPE)
+    with Pool() as many:
+        for b in many.imap(raw, range(int(TOTAL*FPS)), 6): p.stdin.write(b)
     p.stdin.close(); print('CUT', OUT, p.wait())

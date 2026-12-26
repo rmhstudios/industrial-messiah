@@ -7,28 +7,28 @@
 
 ## Trailer and store artwork
 
-`tools/trailer/shots.gd` holds every shot as code, by name. `plan.py` holds the order and the seconds, for picture, music and voice alike. `film.sh` renders shots with ray tracing at full strength, `voice.py` speaks the narration, `score.py` plays the music, `cut.py` adds motion blur, colour, title and sound effects. Check the framing first with three frames per shot:
+`tools/trailer/shots.gd` holds every shot as code, by name. `verse_plan.py` holds the cards, the order and the seconds, for picture and music alike. Two shots in a row melt into each other, so film each `MELT` seconds longer than the plan says. Look at the framing first, one picture per shot:
 
 ```bash
-EXTRA="--probe x" tools/trailer/film.sh /tmp/film 640x268 stand taken
+EXTRA="--probe 40" NORT=1 tools/trailer/film.sh /tmp/film 960x540 va_float va_feet
 ```
 
-Then film everything `plan.py` lists. Without a graphics card that takes hours:
+Then film. The *Trailer* workflow on GitHub gives every shot in the plan a machine of its own. Without a graphics card a picture takes a few seconds, and the whole film is ready in about as long as its longest shot. Start it by hand on any branch, then unpack `film-SHOT` into `/tmp/film/SHOT`. Here, shot by shot:
 
 ```bash
-tools/trailer/film.sh /tmp/film 1920x804 $(cd tools/trailer && python -c "from plan import AT; print(*[n for n in AT if n != 'title'])")
+FPS=24 NORT=1 JOBS=1 tools/trailer/film.sh /tmp/film 1920x1080 va_float
 ```
 
-```bash
-python tools/trailer/voice.py kokoro-v1.0.onnx voices-v1.0.bin /tmp/voice
-```
+The music needs the piano named in `docs/ASSETS.md`:
 
 ```bash
-python tools/trailer/score.py /tmp/score.wav
+PIANO=/tmp/piano/Samples python tools/trailer/verse_score.py /tmp/score.wav
 ```
 
+`--still 12,53 DIR` writes single pictures instead of the film:
+
 ```bash
-python tools/trailer/cut.py /tmp/film /tmp/score.wav /tmp/voice trailer.mp4
+python tools/trailer/verse_cut.py /tmp/film /tmp/score.wav trailer.mp4
 ```
 
 ### Artwork

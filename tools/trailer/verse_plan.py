@@ -1,15 +1,15 @@
-"""The 60 second painted trailer: when everything happens. Shared by verse_score.py and verse_cut.py. One beat is one second is one tick
-of the clock. A shot is ('shot', name in shots.gd, seconds). A card is ('card', words, verse, seconds): white on black, the verse set
-like a time of day. Words are the King James text, which nobody owns."""
-FPS = 24
+"""The 90 second painted trailer: when everything happens. Shared by verse_score.py and verse_cut.py. One beat is one second is one tick
+of the clock. A shot is ('shot', name in shots.gd, seconds); two in a row melt into each other. A card is ('card', words, verse, seconds): white
+on black, the verse set like a time of day. Words are the King James text, which nobody owns."""
+FPS = 24; MELT = .5   # seconds two shots share: the first is filmed that much longer
 CUT = [
- ('clock','', 2.0), ('card','In the beginning','1:1',1.0), ('card','Let there be','1:3',.5), ('card','light','1:3',.5),                       # 0
- ('shot','tr_dawn',4.0), ('card','it was very good','1:31',1.0), ('shot','tr_holy',3.0),                                                      # 4
- ('card','A time to be born','3:2',1.0), ('shot','tr_walk',3.0), ('card','a time to plant','3:2',.75), ('card','subdue it','1:28',.25), ('shot','tr_first',3.0),   # 12
- ('card','a time to build up','3:3',1.0), ('shot','tr_base',3.0), ('shot','tr_belts',1.5), ('card','let us','11:3',.25), ('card','make','11:3',.125), ('card','brick','11:3',.125), ('shot','tr_shade',2.0), ('card','a tower whose top may reach unto heaven','11:4',1.0), ('shot','tr_fall',3.0),   # 20
- ('card','Ye shall','3:5',.25), ('card','be as','3:5',.25), ('card','gods','3:5',.5), ('shot','tr_serpent',3.5), ('card','a wheel','1:16',.25), ('card','in the middle of','1:16',.125), ('card','a wheel','1:16',.125), ('shot','tr_craft',3.0),   # 32
- ('card','Where','3:9',.25), ('card','art','3:9',.25), ('card','thou','3:9',.5), ('shot','tr_wrath',2.0), ('card','thorns','3:18',.125), ('card','thistles','3:18',.125), ('card','sweat','3:19',.125), ('card','dust','3:19',.125), ('shot','tr_eyes',1.5), ('card','a flaming sword','3:24',.5), ('shot','tr_parry',1.5),   # 40
- ('card','time no longer','10:6',2.0), ('shot','tr_throne',5.0), ('card','Behold','21:5',.5), ('card','I make all things new','21:5',1.5), ('title','',4.0)]
+ ('clock','', 2.5), ('card','In the beginning','1:1',1.5), ('card','Let there be','1:3',.75), ('card','light','1:3',.75), ('shot','va_dawn',6.0),        # 0
+ ('card','a river went out of Eden','2:10',1.75), ('shot','va_feet',6.0), ('shot','va_hands',5.0),                                                     # 11.5
+ ('card','to dress it and to keep it','2:15',1.75), ('shot','va_float',7.5), ('shot','va_lily',5.0),                                                   # 24.25
+ ('card','a time to build up','3:3',1.5), ('shot','va_hall',4.5), ('shot','va_drill',3.5), ('shot','va_bloom',4.0),                                    # 38.5
+ ('card','establish thou the work of our hands','90:17',2.0), ('shot','va_day',8.0), ('shot','va_night',4.5),                                          # 52
+ ('card','Where art thou','3:9',1.25), ('shot','tr_serpent',3.25), ('card','a wheel in the middle of a wheel','1:16',1.5), ('shot','tr_craft',3.25),   # 66.5
+ ('card','time no longer','10:6',1.75), ('shot','tr_throne',5.5), ('card','Behold','21:5',.75), ('card','I make all things new','21:5',1.75), ('title','',4.5)]   # 75.75
 AT, t = [], 0.0
 for c in CUT: AT.append(t); t += c[-1]
 TOTAL = t

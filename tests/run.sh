@@ -4,4 +4,4 @@ cd "$(dirname "$0")/.."; G=${GODOT:-godot}; T=("$@"); [ $# -eq 0 ] && mapfile -t
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
 printf '%s\n' "${T[@]}" | xargs -P "$(nproc)" -I{} sh -c "timeout 120 $G --headless --path . -s tests/unit.gd -- {} >$D/{} 2>&1 || echo 'NONZERO {}' >>$D/{}"
 [ $# -eq 0 ] && { timeout 60 $G --headless --path . -s tests/cockpit.gd >$D/cockpit 2>&1 || echo 'NONZERO cockpit' >>$D/cockpit; }
-grep -hE 'ms$|FAIL|NONZERO|SCRIPT ERROR|Parse Error|at: .*res://|  tick' "$D"/* | grep -v 'checks, 0 failed' ; if grep -qE 'FAIL|NONZERO|SCRIPT ERROR' "$D"/*; then echo "TESTS FAILED"; exit 1; fi; echo "ALL TESTS PASSED"
+grep -hE 'ms$|FAIL|NONZERO|SCRIPT ERROR|Parse Error|at: .*res://|  tick|  water' "$D"/* | grep -v 'checks, 0 failed' ; if grep -qE 'FAIL|NONZERO|SCRIPT ERROR' "$D"/*; then echo "TESTS FAILED"; exit 1; fi; echo "ALL TESTS PASSED"

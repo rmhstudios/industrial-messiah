@@ -141,7 +141,8 @@ func plant(world: World, mid: Vector2, o: Dictionary) -> void:
 	_staged = true; var c := PackedFloat32Array(); for q in o.get("clear", []): c.append_array([q[0], q[1], q[2]])
 	var open := PackedFloat32Array(); for q in o.get("meadow", []): open.append_array([q[0], q[1], q[2]])
 	nat.setup(w.terrain.nat, int(o.get("seed", w.terrain.seed)), c, open, 0.0); nat.pool(mid, 420.0, float(o.get("water", 0.16))); var a := PackedFloat32Array(); for q in o.get("waste", []): a.append_array([q[0], q[1], q[2], q[3]])
-	nat.waste(a); life_tex = null; _built(); _pool(); _opts()
+	nat.waste(a); if w.pool: w.pool.anew()
+	life_tex = null; _built(); _pool(); _opts()
 	for q in o.get("stand", []): stand(q[0], Vector2(q[1], q[2]), q[3] if q.size() > 3 else 0.0, q[4] if q.size() > 4 else 1.0, q[5] if q.size() > 5 else 0.0)
 func stand(n: String, p: Vector2, yaw: float, s: float, up: float, rays := true) -> Node3D:
 	var x := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(p.x, w.terrain.height(p.x, p.y) + up, p.y)); var d := Mats.node(n); d.transform = x; add_child(d); if rays: w.statics.append([n, x])

@@ -47,6 +47,7 @@ _free
 _fstat
 _getcwd
 _getenv
+_hypotf
 _ioctl
 _linkat
 _malloc

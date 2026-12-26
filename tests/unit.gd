@@ -615,6 +615,30 @@ func test_worm_crawl() -> void:
 	ok(far < 0.8 and last.distance_to(n.seat(1)) < 0.05, "climbs on without a jump, %.2f m at most, and ends on the seat" % far)
 
 ## Goods on conveyors glide: none jumps, stops on a free line or goes much faster than its belt, round corners, at any frame rate, though the server tells only five times a second.
+## Water answers whoever stands or strikes in it, carries that downstream, comes to rest, and never blows up.
+func test_water() -> void:
+	var land := Terrain.of(7); var g := NativeGarden.new(); g.setup(land.nat, 7, PackedFloat32Array(), PackedFloat32Array(), 0.075); g.flow_bytes(); var v := NativeBeltView.new(); v.setup(PackedInt32Array([0]), PackedColorArray([Color.WHITE]), 1)
+	var o := Vector3(401, 60, 401); for i in range(-9, 10): v.place(i + 20, PackedFloat32Array([o.x + i * 2.0, o.y, o.z, -1, 0, 0, 1, 0, 0, 2.0, 0.0]))
+	var n := NativeWater.new(); var go := func(sec: float, at: Vector3, bodies: Callable, hz := 60.0) -> void: for k in int(sec * hz): n.step(1.0 / hz, at, bodies.call(k / hz), land.nat, g, v, false); n.picture()
+	var none := func(_t): return PackedFloat32Array()
+	var top := o.y - 0.0575
+	go.call(0.1, o, none); ok(n.busy() == 0, "calm water is worked on"); ok(n.deep(o).x > 0.1 and n.deep(o + Vector3(0, 0, 0.9)).x == 0.0, "the banks are not where they should be")
+	go.call(3.0, o, func(_t): return PackedFloat32Array([1, o.x, top - 0.05, o.z, 0.12])); var up := n.look(o - Vector3(0.06, 0, 0)); if n.look(o - Vector3(0.18, 0, 0)).x > up.x: up = n.look(o - Vector3(0.18, 0, 0))
+	var down := n.look(o + Vector3(0.5, 0, 0))
+	ok(up.x > 0.01, "water does not heap up before a leg: %.3f m" % up.x); ok(down.y < -0.4, "no lee behind a leg: %.2f m/s" % down.y); ok(n.look(o + Vector3(3, 0, 0)).length() > 0.02 and n.look(o - Vector3(6, 0, 0)).length() < 0.02, "a wake runs downstream, not up")
+	go.call(9.0, o, none); ok(n.busy() == 0, "the stream does not come to rest: %d blocks" % n.busy())
+	# in a river: rings run out all round, and any frame rate or madness is survived
+	var at := Vector3.INF; for i in 40000:
+		var q := Vector2.from_angle(i * 2.4) * sqrt(i) * 4.0; var room := true; for m in 6: var e := q + Vector2.from_angle(m) * 4.0; if absf(g.level - 0.7 - land.height(e.x, e.y)) > 0.35: room = false; break
+		if room: at = Vector3(q.x, g.level, q.y); break
+	ok(at != Vector3.INF, "no river to wade in"); if at == Vector3.INF: return
+	var far := [0.0]; var hold := func(t): return PackedFloat32Array([2, at.x, at.y + 0.5 - minf(t * 2.0, 0.7), at.z, 0.3])
+	n.step(0.0, at, PackedFloat32Array(), land.nat, g, v, true)
+	for hz in [24.0, 60.0, 144.0]: go.call(1.4, at, hold, hz); var c := n.look(at + Vector3(1.4, 0, 0.6)); far.append(absf(c.x)); ok(absf(c.x) + absf(c.y) > 0.002, "no ring 1.5 m from a body at %d pictures a second" % hz); go.call(6.0, at, none)
+	seed(5); var worst := 0.0; var t0 := Time.get_ticks_usec(); var many := func(t): var a := PackedFloat32Array(); for i in 60: a.append_array([i, at.x + sin(t * (3 + i % 7) + i) * 9.0, at.y + sin(t * 9.0 + i) * 0.4, at.z + cos(t * (2 + i % 5) + i * 2) * 9.0, 0.1]); return a
+	go.call(4.0, at, many); var ms := (Time.get_ticks_usec() - t0) / 240000.0
+	for i in 2000: var c := n.look(at + Vector3(randf_range(-12, 12), 0, randf_range(-12, 12))); worst = maxf(worst, maxf(absf(c.x), maxf(absf(c.y), absf(c.z)) * 0.05)); if not c.is_finite(): worst = 99.0
+	ok(worst < 0.5, "wild water: %.2f" % worst); go.call(14.0, at, none); ok(n.busy() < 6, "the river does not come to rest: %d blocks" % n.busy()); print("  water with 60 limbs in it %.2f ms a frame" % ms)
 func test_belt_view() -> void:
 	for q in [["belt1", 60], ["belt2", 20], ["belt3", 60]]:
 		var s := sim(); s.raid_t = 1e9; for k in s.storage: s.storage[k] = 500000
@@ -635,6 +659,16 @@ func test_belt_view() -> void:
 			if f > 8 * int(q[1]): for k in now: if was.has(k): seen += 1; var g: float = now[k].distance_to(was[k]) / dt / (speed * 20.0); fast = maxf(fast, g); slow += int(g < 0.2)
 			was = now
 		ok(seen > 500 and fast < 1.7, "%s at %d fps: never faster than %.2f times its belt (%d seen)" % [q[0], q[1], fast, seen]); ok(slow < seen * 0.01, "%s at %d fps: stood still in %d of %d" % [q[0], q[1], slow, seen])
+		if q[0] == "belt1":   # somebody stands in the stream: goods go round them, not through them
+			var land := Terrain.of(7); var g := NativeGarden.new(); g.setup(land.nat, 7, PackedFloat32Array(), PackedFloat32Array(), 0.075); g.flow_bytes(); var n := NativeWater.new(); v.float_on(n)
+			var c := Vector2(o + Vector2i(5, 8)) * 2.0 + Vector2.ONE; var leg := Vector3(c.x, 0.9, c.y); var near := 9.0; var past := 0
+			for f in 1200:
+				acc += dt; told += dt; while acc >= Data.TICK - 1e-6: acc -= Data.TICK; s.tick()
+				if told >= 0.2 - 1e-6: told -= 0.2; v.snapshot(s.belt_snapshot())
+				n.step(dt, leg, PackedFloat32Array([1, leg.x, leg.y, leg.z, 0.12]) if f > 200 else PackedFloat32Array(), land.nat, g, v, f == 0); v.draw(dt, Vector3(610, 1, 610), 500.0, rids, 256)
+				if f < 400: continue
+				var buf := RenderingServer.multimesh_get_buffer(rids[0]); for e in range(0, buf.size(), 16): var m := Vector2(buf[e + 3] - leg.x, buf[e + 11] - leg.z).length(); if m > 0.0 and absf(buf[e + 3]) > 1.0: near = minf(near, m); past += int(m < 0.8)
+			ok(past > 20 and near > 0.3, "goods float through a leg: %.2f m, %d near" % [near, past])
 
 ## Friends among the houses make raids rarer, as the market window says, and a friend comes less often than a stranger.
 func test_raid_pace() -> void:

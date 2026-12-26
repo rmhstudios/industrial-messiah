@@ -16,11 +16,12 @@ func setup(f: Factory, terrain: Terrain) -> void:
 	for k in Data.ITEMS: sh.append(SHAPES.get(k, 0)); co.append((Data.ITEMS[k].color as Color).lightened(0.22).srgb_to_linear())
 	belt_view.setup(sh, co, 4)
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.7; m.metallic = 0.0; m.albedo_texture = null; m.normal_enabled = false; var trim: StandardMaterial3D = m.duplicate(); trim.albedo_color = Color(0.62, 0.52, 0.60)
+	var lily := StandardMaterial3D.new(); lily.albedo_color = Color("6fcf8e"); lily.roughness = 0.6; lily.cull_mode = BaseMaterial3D.CULL_DISABLED; var foam: StandardMaterial3D = lily.duplicate(); foam.albedo_color = Color("f4fdff")   # the leaf it floats on, and the small wave before it
 	for n in ["item", "pile", "ingot", "can"]:
 		var from: Mesh = Mats.model(n)[0].mesh; var mesh := ArrayMesh.new()
 		for i in from.get_surface_count():   # a model keeps shade, wear and dirt in its colours, here only the shade counts
 			var q := from.surface_get_arrays(i); var shade: PackedColorArray = q[Mesh.ARRAY_COLOR] if q[Mesh.ARRAY_COLOR] else PackedColorArray(); for k in shade.size(): var l := lerpf(0.72, 1.0, shade[k].r); shade[k] = Color(l, l, l)
-			q[Mesh.ARRAY_COLOR] = shade if shade.size() else null; mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q); mesh.surface_set_material(i, m if Mats.kind(from.surface_get_material(i)) == "white" else trim)
+			q[Mesh.ARRAY_COLOR] = shade if shade.size() else null; mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q); mesh.surface_set_material(i, {white = m, stem = lily, marble = foam}.get(Mats.kind(from.surface_get_material(i)), trim))
 		var mi := Mats.multi(mesh, 256, false, true); mi.custom_aabb = AABB(Vector3(-1100, -50, -1100), Vector3(2200, 300, 2200)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); item_nodes.append(mi); item_rids.append(mi.multimesh.get_rid())
 	for b in fac.all.values(): touch(b); _near(b); _arm(b)
 	Settings.changed.connect(_opts); _trims(0.0, true); flush()
@@ -76,7 +77,7 @@ func _leave(b: Factory.B) -> void:
 	for n in c.nodes: n.multimesh.visible_instance_count = mini(end, c.cap)
 ## The clockwork. A building's four numbers (see clockwork() in surf.gdshaderinc) change only when it starts, stops or is hit. The
 ## shader works out from them where every wheel stands, so nothing here runs per frame or per machine.
-const LAG := 0.9; const BELT_LAG := 0.10; const WIND_BACK := 1020.0; const WORKS := ["derrick", "miner", "crafter", "seller", "burner", "thumper"]
+const LAG := 1.7; const WIND_BACK := 1020.0; const WORKS := ["derrick", "miner", "crafter", "seller", "burner", "thumper"]
 var turn := {}   ## machines to start or stop, a few a frame
 var gear := {}; var clock := 0.0; var wind := 0.0; var sat := 1.0; var _tilt := 0.42; var _az := 0.0   ## id -> Color(turned, speeds, what, since), wound back every 17 minutes to stay exact
 static func pack(now: float, then: float) -> float: return roundf(clampf(now, 0.0, 1.0) * 250.0) * 256.0 + roundf(clampf(then, 0.0, 1.0) * 250.0)
@@ -87,7 +88,7 @@ func _who(id: int) -> Factory.B: var b: Factory.B = fac.all.get(id); return b if
 func _state(id: int) -> Color:
 	var b := _who(id); if b == null: return Color(0, 0, 1, -99)
 	if b.kind == "station": return Color(b.data.get("life", 0.0), 0, 1.0 + 8.0 * roundf(clampf(1.0 - b.hp / maxf(b.maxhp, 1.0) / 0.75, 0.0, 1.0) * 15.0), -99)
-	if Factory.beltlike(b): return gear.get(id, Color(0, pack(1, 1), 4096.0 + float(b.def.speed) * 20.0, 0))
+	if Factory.beltlike(b): return Color(0, 0, 4096.0 + float(b.def.speed) * 20.0, 0)   # the water never stops, not even where goods wait
 	var harm := 8.0 * roundf(clampf(1.0 - b.hp / maxf(b.maxhp, 1.0) / 0.75, 0.0, 1.0) * 15.0); if not b.kind in WORKS: return Color(0, 0, 1.0 + harm, -99)
 	var g: Color = gear.get(id, Color(fposmod(id * 23.7, 60.0), 0, 0, 0)); g.b = (3.0 if sat < 0.35 and b.def.power < 0.0 else 2.0) + harm; return g
 func _spin(id: int, on: bool) -> void:
@@ -95,11 +96,6 @@ func _spin(id: int, on: bool) -> void:
 	if b == null or not b.kind in WORKS: return
 	var p := _pace(_state(id), LAG); var v := 0.0; if on: v = (1.0 if b.def.power >= 0.0 else lerpf(0.12, 1.0, sat)) * (0.92 + 0.08 * fposmod(id * 0.618, 1.0))
 	gear[id] = Color(fposmod(p.y, 60.0), pack(p.x, v), 0, clock); _act(id)
-## A belt whose goods cannot move on stops under them. It starts so that its marks fall in with its neighbours' again.
-func _halt(id: int, on: bool) -> void:
-	var b: Factory.B = fac.all.get(id); if b == null: return
-	var g := _state(id); var p := _pace(g, BELT_LAG); var r: float = float(b.def.speed) * 20.0; var gap := (2.0 if r > 15.0 else 1.0) / r
-	gear[id] = Color(fposmod(p.y, 2.0 / r), pack(p.x, 0.0), g.b, clock) if on else Color(p.y, pack(0.0, 1.0), g.b, clock + fposmod(p.y - BELT_LAG - clock, gap)); _act(id)
 func _tick(dt: float) -> void:
 	var w := get_parent() as World; var storm := 0.0
 	if w:
@@ -113,11 +109,9 @@ func _wind_back() -> void:
 	var all := {}
 	for id: int in gear.keys():
 		var b: Factory.B = fac.all.get(id); if b == null: gear.erase(id); continue
-		var line := Factory.beltlike(b); var g: Color = gear[id]; var p := _pace(g, BELT_LAG if line else LAG); var to := fmod(g.g, 256.0) / 250.0; if line and to > 0.5: all[id] = null; continue
-		all[id] = Color(fposmod(p.y, 2.0 / (float(b.def.speed) * 20.0) if line else 60.0), pack(p.x, to), g.b, 0.0)
+		var g: Color = gear[id]; var p := _pace(g, LAG); all[id] = Color(fposmod(p.y, 60.0), pack(p.x, fmod(g.g, 256.0) / 250.0), g.b, 0.0)
 	clock -= WIND_BACK
-	for id in all: if all[id] == null: gear.erase(id)
-	for id in all: if all[id] != null: gear[id] = all[id]
+	for id in all: gear[id] = all[id]
 	for id in all: _act(id)
 	for id in guns: var q: Dictionary = guns[id]; q.shot -= WIND_BACK; q.since -= WIND_BACK; _aim(id)
 	for id in thrown: thrown[id] -= WIND_BACK; _aim(id)
@@ -317,4 +311,4 @@ func update(dt: float, cam: Vector3) -> void:
 	if not _waking.is_empty(): _wake(dt)
 	_guns(dt, cam); _doors(dt, cam); _lamps(dt, cam); _plumes(dt, cam)
 	if belt_view.len() > 0:
-		belt_view.draw(dt, cam, Settings.v.belts, item_rids, ITEM_CAP); var h := belt_view.halts(12); for i in range(0, h.size(), 2): _halt(h[i], h[i + 1] > 0)
+		belt_view.at(clock); belt_view.draw(dt, cam, Settings.v.belts, item_rids, ITEM_CAP)

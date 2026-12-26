@@ -2,14 +2,19 @@
 
 The industrialization of paradise, for 1 to 8 players. Gather manna by hand, then drive a harvester, then build the factory that does it for you. Earn the serpents' trust or fight them. Hold off four great houses. The garden grows back behind you, so the factory can grow for as long as you like. Become the one they were waiting for.
 
-![A harvester at work](media/harvester.jpg)
+[![Goods float down a stream between the workshops](media/streams.jpg)](../../releases/download/v0.4.8/trailer.mp4)
+
+**[Watch the trailer](../../releases/download/v0.4.8/trailer.mp4)**, 90 seconds.
 
 | | |
 |---|---|
-| ![A serpent rises](media/worm.jpg) | ![Refinery row](media/refinery.jpg) |
-| ![Riding a serpent](media/ride.jpg) | ![A raid](media/raid.jpg) |
+| ![Wading through the river](media/wading.jpg) | ![The first morning under the great tree](media/dawn.jpg) |
+| ![Workshops, streams and sunflowers at noon](media/refinery.jpg) | ![The same garden at night](media/night.jpg) |
+| ![A harvester gathers manna](media/harvester.jpg) | ![The serpent opens its eye](media/worm.jpg) |
+| ![Riding a serpent](media/ride.jpg) | ![Four houses send their knights](media/raid.jpg) |
+| ![The river through your own eyes](media/hands.jpg) | ![A wheel in the middle of a wheel](media/wheels.jpg) |
 
-Straight from the game.
+Straight from the game. Piano: Salamander Grand by Alexander Holm, CC BY 3.0.
 
 ## Play
 

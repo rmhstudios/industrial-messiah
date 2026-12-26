@@ -12,7 +12,7 @@ Forward+ on Vulkan (Metal on Mac). `SkyView` sets light and haze, all other code
 
 ## Plants, leaves, water
 
-See "Garden" in `docs/ART_GUIDE.md`. All movement is in the vertex shaders. The processor only moves loose leaves.
+See "Garden" in `docs/ART_GUIDE.md`. All movement is in the vertex shaders. The processor only moves loose leaves and the water near the viewer. For that see "Moving water" there: a shallow water simulation in Rust, 320 x 320 cells of 12.5 cm, read by the shaders as one small texture.
 
 ## Surfaces
 

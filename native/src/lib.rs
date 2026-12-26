@@ -19,6 +19,7 @@ mod strokes;
 mod tempo;
 mod terrain;
 mod tree;
+mod water;
 mod worm;
 
 struct Messiah;

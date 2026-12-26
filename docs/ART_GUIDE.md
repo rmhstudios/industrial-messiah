@@ -46,7 +46,7 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 
 | Key | Shape | Name |
 |---|---|---|
-| `belt1` `belt2` `belt3` | marble channel on arches, goods drift on the water, bow waves show the way (Genesis 2:10) | Stream |
+| `belt1` `belt2` `belt3` | marble channel on arches, goods float on lily leaves, waves like arrowheads show the way (Genesis 2:10) | Stream |
 | `harvester` | ladybird, a reel of petals in front, lilies for chimneys | Manna harvester |
 | `behemoth` | tortoise with a garden on its shell (Job 40:15) | Behemoth |
 | `leviathan` | whale with stars on its back, riding on two waves (Job 41:1) | Leviathan |
@@ -107,6 +107,21 @@ The heights are rules: saves, physics and the network depend on them. Everything
 - **The factory costs paradise.** Grass and flowers go where you build and dig.
 
 `tools/shot.sh OUT 1600x900 grove river` shows wind and water.
+
+## Moving water
+
+- **One water for all.** `native/src/water.rs` works out the 40 m round the viewer: height, current, foam. River and streams are the same water, in the same strokes.
+- **Everything that enters it pushes it**: feet, shins, robe, hands, blade, goods, harvesters, serpents. `scripts/client/pool.gd` hands them over, the first person body like any other. New things that wade belong there.
+- **Shaders read it** through `shaders/pool.gdshaderinc`. It moves the surface, bends the light, carries strokes along and adds foam.
+- **Splashes** come from how fast something goes in, drops from what comes out wet.
+
+`tools/shot.sh OUT 1600x900 stream` with `EXTRA="--walk x,z,x2,z2,seconds"` sends somebody through a stream, `--self x` shows it through his eyes, `--river x` in a river.
+
+## Work that flows
+
+- **The paradise works like it grows.** Machines swell, sway and turn. No shaking, no steps, no sudden stops: work ebbs and rises over a few seconds (`clockwork()` in `shaders/surf.gdshaderinc`).
+- **Full streams slow down and bank up.** They never freeze.
+- **The way it runs must be clear at a glance**, from any distance: arrowhead waves, petals and goods all go with it.
 
 ## Interface
 

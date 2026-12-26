@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Two real clients play a scene together: tests/crew/NAME.gd, one part for the host and one for the guest. See tests/crew_bot.gd for what a scene can do.
+# Usage: tests/crew.sh [scene ...]   Without a name all of them, one after the other, so two games run at a time.
+# LAG=one way ms puts tools/lag_proxy.py between the two, with JITTER=ms and LOSS=% (30 and 2). Default 0: straight.
+cd "$(dirname "$0")/.."; G=${GODOT:-godot}; P=${PORT:-24850}; LAG=${LAG:-0}; D=$(mktemp -d); R=0
+BAD='SCRIPT ERROR|Parse Error|handle_crash|^(USER )?ERROR'; LEAK='leaked at exit|still in use'
+# Only what this script started and what still runs: the shell keeps the list. `timeout` passes the signal on to its game.
+stop() { local p; p=$(jobs -pr); [ -n "$p" ] && kill $p 2>/dev/null; wait 2>/dev/null; }
+trap stop EXIT; trap 'exit 130' INT; trap 'exit 143' TERM HUP
+runs() { jobs -pr | grep -qx "$1"; }
+errors() { grep -vE "$LEAK" "$1" | grep -E -A4 "$BAD" | grep -vE "backtrace \(most|^--"; }
+broken() { [ -n "$(errors "$D/$1.host"; errors "$D/$1.guest")" ]; }
+game() { local s=$1 part=$2; shift 2; exec timeout -k 5 120 "$G" --headless --path . --max-fps 60 -- --nosave --set-pranked true --bot crew --scene "$s" --part "$part" "$@" > "$D/$s.$part" 2>&1; }
+play() {
+	local s=$1 port=$P to=$P n=0 bad=0 t0=$SECONDS; P=$((P + 2)); touch "$D/$s.host" "$D/$s.guest"
+	game "$s" host --host x --name Host --port "$port" & local A=$!
+	while runs $A && ! grep -q '^CREW host ready' "$D/$s.host" && ! broken "$s"; do sleep 0.1; done
+	if [ "$LAG" != 0 ]; then
+		to=$((port + 1)); python3 tools/lag_proxy.py $to "$port" "$LAG" "${JITTER:-30}" "${LOSS:-2}" > "$D/$s.proxy" 2>&1 & local X=$!
+		while runs $X && ! grep -q 'PROXY ready' "$D/$s.proxy"; do sleep 0.1; done
+	fi
+	if runs $A && ! broken "$s"; then
+		game "$s" guest --join "127.0.0.1:$to" --name Guest & local B=$!
+		# a script error can leave a scene waiting for good, and so can the other game being gone: 5 s, then it is over
+		while runs $A || runs $B; do broken "$s" && { sleep 0.5; break; }; runs $A && runs $B || [ $((n += 1)) -lt 25 ] || break; sleep 0.2; done
+	fi
+	stop
+	for q in host guest; do grep -q "^CREW $q OK" "$D/$s.$q" && [ -z "$(errors "$D/$s.$q")" ] || bad=1; done
+	echo "$s $([ $bad = 0 ] && echo OK || echo FAILED), $((SECONDS - t0)) s"; [ $bad = 0 ] && return
+	for q in host guest; do [ -s "$D/$s.$q" ] || continue   # never started
+		{ grep -E '^ +[0-9.]+ s +FAIL|^CREW .* stops' "$D/$s.$q"; errors "$D/$s.$q"; grep -qE '^CREW .* (OK|FAILED|stops)' "$D/$s.$q" || echo "was ended. Last: $(grep -E "^ +[0-9.]+ s |^CREW" "$D/$s.$q" | tail -n 1)"; } | sed -E "s/^ */  $q: /"
+	done; R=1
+}
+if [ $# -eq 0 ]; then set -- tests/crew/*.gd; fi
+for s in "$@"; do s=$(basename "$s" .gd); [ -f "tests/crew/$s.gd" ] || { echo "no scene $s"; R=1; continue; }; play "$s"; done
+[ $R = 0 ] && rm -rf "$D" || echo "logs: $D"; exit $R

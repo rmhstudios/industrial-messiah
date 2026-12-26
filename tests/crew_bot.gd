@@ -1,0 +1,68 @@
+extends "res://tests/client_bot.gd"
+## One of the two players of a scene in tests/crew/, started by tests/crew.sh with `--bot crew --scene NAME --part host|guest`.
+## Everything that waits is a coroutine: `await` it. What takes too long ends the scene on both sides, so nobody waits for the rest of it.
+##   b.w, b.sim              the World, and on the host the Sim. Both start side by side at STAND. No raid, storm or serpent comes by itself
+##   b.wait(sec)             b.until(callable, sec, what)   what: the words after "waited 5 s for"
+##   b.ok(cond, what)        notes it and goes on
+##   b.key(code, down)       b.press(code)   b.click(button)   b.look_at(pos)   b.walk_to(pos, near, sec)
+##   b.friend()              peer id of the other, 0 while they are away
+##   b.mark(name)            b.wait_mark(name, sec)   b.heard(name): has the other one marked that? One mark answers one wait_mark
+
+const STAND := {host = Vector2(-2, 13), guest = Vector2(2, 13)}
+const LIMIT := 100.0   ## seconds for a game, from its start. tests/crew.sh ends it by force at 120
+signal never   ## what a scene waits for that is over
+var part := "host"; var scene := ""; var good := true; var over := false; var _doing := "the game to start"; var _marks := {}
+var sim: Sim:
+	get: return Net.sim
+
+func _process(dt: float) -> void:
+	super(dt); var now = get_parent().world; w = now if is_instance_valid(now) else null   # another one after leaving and coming back
+	if t > LIMIT and not over: fail("not over after %d s, waiting for %s" % [LIMIT, _doing]); finish()
+func run() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS; Net.message.connect(_hear); Net.failed.connect(func(why: String): if not over: fail("lost the other game: %s" % why); finish())
+	var s: GDScript = load("res://tests/crew/%s.gd" % scene); if s == null or not s.can_instantiate(): fail("tests/crew/%s.gd does not load" % scene); finish(); return
+	await until(func(): return w != null, 60, "a world"); print("CREW %s ready" % part)
+	if sim: sim.raid_t = 1e9; sim.storm_t = 1e9; sim.rogue_t = 1e9; sim.worm_cd = 1e9
+	w.player.pos = w.terrain.at(STAND[part]); w.player.vel = Vector3.ZERO; var other: String = "guest" if part == "host" else "host"
+	await until(func(): return w.ents.people.has(friend()) and Vector2(w.ents.people[friend()].pos.x, w.ents.people[friend()].pos.z).distance_to(STAND[other]) < 1.0, 60, "the %s to stand beside" % other); mark("here"); await wait_mark("here", 60)
+	var play: CrewScene = s.new(); await play.call(part, self); finish()
+
+## The last of these in a log says where a game stood when it was ended from outside.
+func _wait_for(what: String) -> void: if what != _doing: _doing = what; note("...   " + what)
+func note(s: String) -> void: print("  %6.1f s  %s" % [t, s])
+func fail(what: String) -> void: good = false; step(what, false)
+func ok(cond: Variant, what: String) -> bool:
+	if not cond: good = false
+	return step(what, true if cond else false)
+func until(f: Callable, limit: float, what := "something") -> bool:
+	_wait_for(what); if await super(f, limit): return true
+	fail("waited %s s for %s" % [limit, what]); finish(); await never; return false
+## The scene is over for this side. When it went well the game stays until the other one is through with it too.
+func finish() -> void:
+	if over: return
+	over = true; for k in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIFT, KEY_E, KEY_SPACE]: key(k, false)
+	print("CREW %s %s" % [part, "OK" if good else "FAILED"]); mark("done" if good else "gave up")
+	if good: await super.until(func(): return heard("done") or friend() == 0, LIMIT)
+	await wait(0.5); get_tree().quit(0 if good else 1)
+
+func press(k: Key) -> void: await tap(k)
+func click(b := MOUSE_BUTTON_LEFT) -> void:
+	mouse(true, b); for i in 2: await get_tree().process_frame
+	mouse(false, b); await get_tree().process_frame
+func look_at(pos: Vector3) -> void: await look(pos)
+## pos: Vector3 or Vector2 on the ground.
+func walk_to(pos: Variant, near := 1.2, limit := 30.0) -> bool:
+	var to: Vector2 = pos if pos is Vector2 else Vector2(pos.x, pos.z); _wait_for("the way to %s" % to); if await walk(to, near, limit): return true
+	fail("did not get to %s within %s s, stands at %s" % [to, limit, w.player.p2()]); finish(); await never; return false
+func friend() -> int:
+	if w: for q in w.st.get("players", []): if q[0] != w.my_id: return q[0]
+	return 0
+
+## Marks go as chat messages, so they arrive after everything that was sent before them.
+func mark(name: String) -> void: Net.send("chat", ["crew:%s:%s" % [part, name]])
+func heard(name: String) -> bool: return _marks.get(name, 0) > 0
+func wait_mark(name: String, limit := 30.0) -> void: await until(heard.bind(name), limit, "the mark \"%s\" from the %s" % [name, "guest" if part == "host" else "host"]); _marks[name] -= 1
+func _hear(m: String, d: Variant) -> void:
+	if m != "chat" or not String(d[1]).begins_with("crew:") or String(d[1]).get_slice(":", 1) == part: return
+	var name := String(d[1]).get_slice(":", 2); _marks[name] = _marks.get(name, 0) + 1
+	if name == "gave up" and not over: over = true; print("CREW %s stops: the other side gave up while this one waited for %s" % [part, _doing]); await wait(0.2); get_tree().quit(1)

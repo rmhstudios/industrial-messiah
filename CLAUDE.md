@@ -21,6 +21,7 @@ tests/play.sh [seed]           # a bot follows the guide from an empty base to c
 tests/server.sh                # a server rests while nobody is on it and goes on where it stopped
 tests/password.sh              # who does not know the password stays out, and it never crosses the network
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world
+tests/crew.sh [scene ...]      # two real clients play the scenes in tests/crew/ together, one scene after the other. LAG=75 for a bad line. New scene: see tests/crew_bot.gd
 tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
 tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them
 tests/saves.sh                 # kills a server while it writes, fills its disk, takes files away. No world may be lost

@@ -30,7 +30,10 @@ func _ready() -> void:
 	if args.get("bot", "") in ["opening", "play", "tow"]: Net.host({seed = int(args.get("seed", "5")), crew = 0, name = "bot"}, false); return
 	if args.has("state"): Settings.temp = true; Net.host({state = FileAccess.open(args.state, FileAccess.READ).get_var()[0], name = "shot"}, false); return
 	if args.has("shot"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "shot"}, false); return
-	if args.has("host"): Net.my_name = args.get("name", "Host"); Net.host({seed = 5, crew = 1, name = "test"}, true, int(args.get("port", str(Net.PORT)))); return
+	if args.get("bot", "") == "crew": var cb = load("res://tests/crew_bot.gd").new(); cb.scene = args.scene; cb.part = args.part; add_child(cb)   # not in the world: it may leave one and join again
+	if args.has("host"):
+		Net.my_name = args.get("name", "Host"); var e := Net.host({seed = 5, crew = 1, name = "test"}, true, int(args.get("port", str(Net.PORT)))); if e != "": printerr("ERROR: ", e); get_tree().quit(1)
+		return
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.key = args.get("password", ""); Net.join(args.join); return
 	_menu()
 	if args.get("bot", "") == "pad": add_child(load("res://tests/pad_bot.gd").new()); return   # starts in the menu and lands by itself
@@ -68,8 +71,7 @@ func _on(m: String, d: Variant) -> void:
 	if args.has("shot") and not args.has("state"): Director.prepare(args)
 	if args.has("shot"): var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(you); d.you = you; d.pos = p
 	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
-	if args.get("bot", "") == "pad": return
-	if args.get("bot", "") == "title": return
+	if args.get("bot", "") in ["pad", "title", "crew"]: return
 	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new() if load("res://tests/client_bot.gd").can_instantiate() else null; if bot == null: get_tree().quit(1); return
 	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)
 	if film: film.w = world; world.director = film; world.add_child(film); film.start()

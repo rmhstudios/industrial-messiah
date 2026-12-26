@@ -128,3 +128,19 @@ func test_seats() -> void:
 	b.worm = 0; s.let_go(c); s.hold(b, h.id, 0); s.hold(c, -2, 0); folk.call(); draw.call(); up = v.people[3].at - v.people[2].at; ok(up.y > 1.2 and up.y < 1.8 and v.people[2].at.y > at.y + 4.0, "on a seat: %s" % up)
 	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
 	n3.free(); v.free(); p.free()
+
+## An illuminated page: its file, its name, and that everything the chronicle may say has room on it.
+func test_leaf() -> void:
+	var dir := "user://test_pages_%d" % (randi() % 100000); var path := dir + "/deep/one.png"; var img := Image.create(320, 200, false, Image.FORMAT_RGBA8); img.fill(Color.CORAL)
+	ok(Leaf.write(img, path) == OK, "written into a folder that was not there"); var back := Image.load_from_file(path); ok(back != null and back.get_size() == Vector2i(1600, 2000) and back.get_format() == Image.FORMAT_RGB8, "and it is a picture of that size"); ok(img.get_size() == Vector2i(320, 200), "the picture it came from stays as it was")
+	ok(Leaf.write(img, path + "/two.png") != OK, "a file in the way is said so"); DirAccess.remove_absolute(path); DirAccess.remove_absolute(dir + "/deep"); DirAccess.remove_absolute(dir)
+	var f := Leaf.file(9, "worm_slain"); ok(f.begins_with("user://pages/day-009-worm_slain-") and f.ends_with(".png") and f.length() == "user://pages/day-009-worm_slain-153012.png".length(), f)
+	var odd := Leaf.file(9, "../../a/b\\c:..d").trim_prefix("user://pages/"); ok(not "/" in odd and not ".." in odd and not "\\" in odd and not ":" in odd, odd)
+	var long := "W".repeat(40); var small := 0; for k in Verses.GREAT:
+		for q in Verses.ROWS[k][1]:
+			var said := Verses.fill(q, Verses.words(k, long, [long], 12, 77)); var l := Leaf.lay(said); small += int(l.px < 64); ok(l.fits, "no room for: " + said)
+			var again: String = said.left(1) + " ".join(l.rows.map(func(r): return r[1])); ok(again.replace(" ", "") == said.replace(" ", ""), "nothing is lost of: " + said)
+			for r in l.rows: var wide: float = UI.font("title", 600).get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, l.px).x; ok(r[0].x + wide <= 1460.5 and r[0].x >= (470.0 if r[0].y < 1530.0 else 140.0) and r[0].y + l.px <= Leaf.LOW, "inside the border: %s" % [r])
+	ok(Leaf.lay("And it was so.").px == 64 and Leaf.lay("And they laughed. ".repeat(30)).px < 64, "small letters only when it must be"); ok(Leaf.lay("").rows.is_empty() and Leaf.lay("A").rows.is_empty(), "nothing to say is no trouble")
+	var book = load("res://scripts/client/features/chronicles.gd").new(); for i in 14: book.put({key = "worm_slain", day = i, line = str(i), tex = null})
+	ok(book.pages.size() == 12 and book.pages[0].day == 13 and book.pages[-1].day == 2, "the last twelve are kept, newest first"); book.free()

@@ -1,0 +1,146 @@
+extends Feature
+## Reads the chronicle aloud at dusk, paints great moments and shows both in a window. A picture must not be felt: the graphics card makes
+## it small, it comes back when it is ready, and a worker turns it into a page. Without a graphics card there are no pages.
+
+const KEEP := 12; const WAIT := 3; const SETTLE := 0.35; const SAME := 10000       ## pages that are kept and may wait, seconds until the moment stands, ms in which the same is the same
+const SMALL := 0.12; const FADE := 0.6; const FLASH := 0.25
+var days: Array = []       ## [day, lines], newest last, as Chronicles.days
+var pages: Array = []      ## {key, line, day, tex, kept}, newest first. kept: 1 is being written, 2 is written
+static var _shelf := [0, []]   ## [world, its pages]: who leaves and comes back finds them again
+var _lines: Array = []; var _t := -1.0; var _tight := false; var _label := UI.title("", 26)             ## what waits to be read, seconds into the first of them
+var _due: Array = []; var _seen := {}; var _stage := ""; var _now := {}; var _task := -1; var _out := []; var _flash := ColorRect.new(); var _eye := Press.new(Vector2i(Leaf.PIC.size))
+var _keeps: Array = []; var _writing := -1; var _said := []; var _press := Press.new(Leaf.SIZE); var _leaf := Leaf.new(); var _stale := false
+
+## A viewport that is drawn once and read back without waiting for it.
+class Press extends SubViewport:
+	static var mail := {}; static var last := 0   ## Static: the answer may come when the world is gone
+	var _id := 0; var _at := 0; var _since := 0
+	static func _come(b: PackedByteArray, k: int) -> void: mail[k] = b
+	func _init(s: Vector2i) -> void: size = s; disable_3d = true; gui_disable_input = true; render_target_update_mode = SubViewport.UPDATE_DISABLED
+	func go() -> void: render_target_update_mode = SubViewport.UPDATE_ONCE; _at = Engine.get_process_frames(); _since = Time.get_ticks_msec(); _id = 0
+	## null: not yet. Otherwise the bytes, none if it came to nothing.
+	func poll() -> Variant:
+		if _id == 0:
+			if Engine.get_process_frames() <= _at: return null
+			var rd := RenderingServer.get_rendering_device(); var t := RenderingServer.texture_get_rd_texture(get_texture().get_rid()); last += 1; _id = last
+			if rd == null or not t.is_valid() or rd.texture_get_data_async(t, 0, _come.bind(_id)) != OK: return PackedByteArray()
+			return null
+		if mail.has(_id): var b: PackedByteArray = mail[_id]; mail.erase(_id); return b
+		return PackedByteArray() if Time.get_ticks_msec() - _since > 5000 and Engine.get_process_frames() - _at > 60 else null   # both: a slow machine needs its few frames, however long they take
+	## On a worker. Opaque, in the format the graphics card takes as it is, else the main thread would have to convert it.
+	static func picture(b: PackedByteArray, s: Vector2i) -> Image:
+		var wide := b.size() == s.x * s.y * 8; if not wide and b.size() != s.x * s.y * 4: return null
+		var i := Image.create_from_data(s.x, s.y, false, Image.FORMAT_RGBAH if wide else Image.FORMAT_RGBA8, b); if wide: i.linear_to_srgb()
+		i.convert(Image.FORMAT_RGB8); return i
+
+func _ready() -> void:
+	if _shelf[0] != w.terrain.seed: _shelf = [w.terrain.seed, []]
+	pages = _shelf[1]
+	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _label.grow_vertical = Control.GROW_DIRECTION_BEGIN; _label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _label.add_theme_constant_override("line_spacing", -12); _label.visible = false; w.hud._shadow(_label); w.hud._pin(_label, 0.5, 1.0, Vector2(-450, -170), Vector2(900, 0), w.hud.root)
+	_flash.color = Color(UI.INK, 0.0); _flash.mouse_filter = Control.MOUSE_FILTER_IGNORE; _flash.set_anchors_preset(Control.PRESET_FULL_RECT); _flash.visible = false; w.hud.root.add_child(_flash)
+	var r := TextureRect.new(); r.texture = get_tree().root.get_texture(); r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; r.size = Leaf.PIC.size; _eye.add_child(r); add_child(_eye); _press.add_child(_leaf); add_child(_press)
+func _exit_tree() -> void:
+	for k in [_task, _writing]: if k >= 0: WorkerThreadPool.wait_for_task_completion(k)
+	_task = -1; _writing = -1; if _stage == "bare": Pad.view.visible = true
+	for p in _keeps: p.kept = 0
+
+func hello(d: Dictionary) -> void: days = d.get("days", []).duplicate(true)
+func on(m: String, d: Variant) -> bool:
+	if m == "chronicle": _tell(d[0], d[1], d[2]); return true
+	if m == "page": moment(d[0], d[1], d[2]); return true
+	return false
+func step(dt: float) -> void: _aloud(dt); _shoot(dt); _write()
+
+# ---------------------------------------------------------------- reading
+func _tell(day: int, lines: Array, from: int) -> void:
+	var i := days.size(); while i > 0 and days[i - 1][0] >= day: i -= 1
+	if i < days.size() and days[i][0] == day: days[i] = [day, lines]
+	else: days.insert(i, [day, lines])
+	if days.size() > Data.CHRONICLE.days: days = days.slice(-Data.CHRONICLE.days)
+	if not w.title: _lines.append_array(lines.slice(from)); if _lines.size() > Data.CHRONICLE.most: _lines = _lines.slice(-Data.CHRONICLE.most); _t = -1.0
+	_fresh()
+## Never over other news nor over a window. Whatever was cut short is read again.
+func _aloud(dt: float) -> void:
+	var hud = w.hud; if _lines.is_empty() or hud.win != null or hud.banner.visible or is_instance_valid(hud.last): _hush(); return
+	var each: float = Data.CHRONICLE.each; if _t < 0.0: _begin()
+	_t += dt; _label.modulate.a = smoothstep(0.0, FADE, _t) * (1.0 - smoothstep(each - FADE, each, _t)); if _t >= each: _lines.pop_front(); _hush()
+	elif _tight: hud.crowded = true   # after the vote, which also decides about it
+func _hush() -> void:
+	_t = -1.0; _label.visible = false; if _tight: _tight = false; w.hud.crowded = false
+func _begin() -> void:
+	var hud = w.hud; var room: float = hud.root.size.x - 32.0; for c: Control in hud.toasts.get_children(): room = minf(room, hud.root.size.x - 2.0 * (c.size.x + 16.0))   # between the news on the left and as much on the right
+	var wide := clampf(room, 320.0, 900.0); _label.offset_left = -wide * 0.5; _label.offset_right = wide * 0.5; _label.offset_top = -170.0; _label.offset_bottom = -170.0; _label.text = _lines[0]; _label.visible = true; _t = 0.0; Sfx.play("vesper")
+	var f := _label.get_theme_font("font"); var high := f.get_multiline_string_size(_lines[0], HORIZONTAL_ALIGNMENT_CENTER, wide, _label.get_theme_font_size("font_size")).y; var r := Rect2((hud.root.size.x - wide) * 0.5, hud.root.size.y - 170.0 - high, wide, high)
+	_tight = [hud.obj_card, hud.pin_card].any(func(c): return c.visible and Rect2(c.position, c.size).intersects(r))   # on a small picture the goal makes way
+
+# ---------------------------------------------------------------- the picture
+func moment(key: String, line: String, day: int) -> void:
+	var now := Time.get_ticks_msec(); var k := [key, day]; if w.title or RenderingServer.get_rendering_device() == null or now - _seen.get(k, -SAME) < SAME or _due.size() >= WAIT + int(_stage == ""): return
+	_seen[k] = now; _due.append({key = key, line = line, day = day, t = SETTLE, kept = 0})
+## Only the drawing of the gauges stops: hidden, whoever types would lose the field they type in.
+func _bare(on: bool) -> void:
+	RenderingServer.canvas_item_set_visible(w.hud.root.get_canvas_item(), not on and w.hud.root.visible); if not Pad.view.board.visible: Pad.view.visible = not on
+## One step a frame. What the small viewport sees of the great one is always the frame before.
+func _shoot(dt: float) -> void:
+	for q in _due: q.t -= dt
+	if _flash.visible: _flash.color.a = maxf(0.0, _flash.color.a - 0.35 * dt / FLASH); _flash.visible = _flash.color.a > 0.0
+	match _stage:
+		"": if _due and _due[0].t <= 0.0: _now = _due.pop_front(); _stage = "bare"; _bare(true)
+		"bare": _bare(false); _flash.color.a = 0.35; _flash.visible = true; _eye.go(); _stage = "read"
+		"read":
+			var b: Variant = _eye.poll(); if b == null: return
+			_out = [null]; var out := _out; _task = WorkerThreadPool.add_task(func(): out[0] = _develop(b)); _stage = "develop"
+		"develop":
+			if not WorkerThreadPool.is_task_completed(_task): return
+			WorkerThreadPool.wait_for_task_completion(_task); _task = -1; _stage = ""; if _out[0] and _now.key != "": _now.tex = ImageTexture.create_from_image(_out[0]); put(_now); _fresh()
+			_out = []; _now = {}
+static func _develop(b: PackedByteArray) -> Image:
+	var i := Press.picture(b, Vector2i(Leaf.PIC.size)); if i: i.convert(Image.FORMAT_RGBA8); i.generate_mipmaps()
+	return i
+func put(p: Dictionary) -> void: pages.push_front(p); if pages.size() > KEEP: pages.resize(KEEP)
+
+# ---------------------------------------------------------------- keeping one
+func keep(p: Dictionary) -> void: if p.kept == 0: p.kept = 1; _keeps.append(p); if _keeps.size() == 1: _lay_out(p)
+func _lay_out(p: Dictionary) -> void: _leaf.show_(p.tex, p.line, p.day); _press.go()
+func _write() -> void:
+	if _keeps.is_empty(): return
+	if _writing < 0:
+		var b: Variant = _press.poll(); if b == null: return
+		var path := Leaf.file(_keeps[0].day, _keeps[0].key); _said = [FAILED]; var said := _said; _writing = WorkerThreadPool.add_task(func(): said[0] = Leaf.write(Press.picture(b, Leaf.SIZE), path)); return
+	if not WorkerThreadPool.is_task_completed(_writing): return
+	WorkerThreadPool.wait_for_task_completion(_writing); _writing = -1; var p: Dictionary = _keeps.pop_front(); var well: bool = _said[0] == OK; p.kept = 2 if well else 0
+	w.hud.toast("Kept in %s" % ProjectSettings.globalize_path("user://pages") if well else "This page could not be written", "good" if well else "bad"); if _keeps: _lay_out(_keeps[0])
+	_fresh()
+
+# ---------------------------------------------------------------- the window
+func page() -> Array: return ["chronicles", "Chronicles"]
+## Something new while it is open. Not under a page somebody looks at.
+func _fresh() -> void:
+	if w.hud.win == null or w.hud.tab != "chronicles": return
+	_stale = is_instance_valid(w.hud.over); if not _stale: w.hud._rebuild()
+func draw_page(c: Control) -> void:
+	w.hud._head(c, "Chronicles"); _stale = false; var both := UI.h(20); both.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(both)
+	var l := UI.v(18); var s := UI.scroll(l, Vector2(530, 500)); both.add_child(s); w.hud.scroller = s; if days.is_empty(): l.add_child(UI.wrap(UI.label("The first evening is yet to come.", 16, UI.DIM), 500))
+	var back := days.duplicate(); back.reverse(); w.hud._rows(back, func(q): l.add_child(_day(q)))
+	var g := UI.grid(2, 12); var r := UI.scroll(g, Vector2(410, 500)); both.add_child(r); if pages.is_empty(): g.columns = 1; g.add_child(UI.wrap(UI.label("Great moments are painted here and stay until you close the game.", 16, UI.DIM), 380))
+	w.hud._rows(pages, func(p): g.add_child(_thumb(p)))
+func _day(q: Array) -> Control:
+	var v := UI.v(5); v.add_child(UI.title("The %s day" % Verses.ordinal(q[0]), 20)); for t in q[1]: v.add_child(UI.wrap(UI.label(t, 16), 500))
+	return v
+func _thumb(p: Dictionary) -> Control:
+	var v := UI.v(6); var b := _sheet(p, SMALL); b.pressed.connect(_large.bind(p)); v.add_child(b); var k := UI.button("Kept" if p.kept == 2 else "Keep", keep.bind(p)); k.disabled = p.kept != 0; k.pressed.connect(func(): k.disabled = p.kept != 0); v.add_child(k); return v
+## A page to press on.
+static func _sheet(p: Dictionary, k: float) -> Button:
+	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; b.custom_minimum_size = Vector2(Leaf.SIZE) * k; for q in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(q, UI.clear_box(Vector2.ZERO))
+	var l := Leaf.new(p.tex, p.line, p.day); l.scale = Vector2.ONE * k; b.add_child(l); return b
+func _large(p: Dictionary) -> void:
+	var hud = w.hud; var o := ColorRect.new(); o.color = Color(UI.INK, 0.72); o.set_anchors_preset(Control.PRESET_FULL_RECT); hud.root.add_child(o); hud.over = o; Sfx.play("open", null, 0.5)
+	var high: float = hud.win.size.y * hud.win.scale.y; var b := _sheet(p, high / Leaf.SIZE.y); b.pressed.connect(hud.lift); o.add_child(b); b.set_anchors_and_offsets_preset(Control.PRESET_CENTER); o.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: hud.lift())
+	o.tree_exited.connect(func(): if _stale and w.is_inside_tree(): _fresh.call_deferred())
+
+## Every letter in the sizes that appear by themselves, and one picture that nobody gets.
+func warm(_stand: Node3D) -> void:
+	var all := ""; for i in range(32, 127): all += char(i)
+	var v := UI.v(0); for px in Leaf.SIZES + [Leaf.FOOT]: v.add_child(UI.label(all, px, UI.BONE, "title", 600))
+	var aloud := UI.title(all, 26); w.hud._shadow(aloud); v.add_child(aloud); v.add_child(UI.title(all, 20)); v.add_child(UI.label(all.substr(33, 26), Leaf.CAPITAL, UI.BONE, "title", 600)); _press.add_child(v); _press.go(); _due.append({key = "", t = 0.0}); for i in 4: await get_tree().process_frame
+	v.queue_free()

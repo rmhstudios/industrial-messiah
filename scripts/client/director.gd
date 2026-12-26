@@ -76,6 +76,7 @@ func start() -> void:
 	if a.shot == "blink": _blink(); return
 	if a.shot == "people": _people(); return
 	if a.shot == "horns": _horns(); return
+	if a.shot in ["chronicle", "leaf"]: _chronicle(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "stream": _stream(); return
 	if a.shot == "ui": _ui(); return
@@ -294,6 +295,28 @@ func _people() -> void:
 		if s < when: continue
 		when += 0.1; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
 	get_tree().quit()
+## Five evenings of a chronicle, and for the window three pages, one of them written.
+func tale(q: String) -> void:
+	var f := w.feature("chronicles"); var r := RandomNumberGenerator.new(); r.seed = 4; var long := "Bartholomew the Meekest o"; var say := func(k: String, who: String, x: Array, day: int) -> String: return Verses.say(k, who, x, 12, day, r)
+	if q == "reading": f._tell(9, [say.call("called", long, [long], 9)], 0); return
+	for i in 5: f._tell(77 + i, [["joined", []], ["starved", []], ["research", ["hooks"]], ["friend_sold", [long]], ["horn_eaten", []], ["giant_lost", ["leviathan"]]].slice(0, 2 + i % 5).map(func(k): return say.call(k[0], ["Ilyra", long][i % 2], k[1], 77 + i)), 0)
+	f._lines.clear(); if f.pages.is_empty(): for i in 3: f.put({key = "ate", line = say.call("ate", long, ["frogs"], 77 + i), day = 77 + i, tex = Mats.tex("noise"), kept = 2 * int(i == 1)})
+## `--shot chronicle`: a line read over the garden, then the window with days and pages that were really taken. `--shot leaf`: one page large, and the same page kept.
+func _chronicle() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; cam = p.cam; w.hud.visible = true; var f := w.feature("chronicles"); var out := String(a.out).trim_suffix(".png"); var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + n + ".png"); print("SHOT ", a.shot, n)
+	place(); for i in 6: await get_tree().process_frame
+	if a.shot == "chronicle": f._tell(9, ["And it came to pass in the ninth day, that Dana removed the stream, and the fires went cold."], 0); while f._t < 1.0: await get_tree().process_frame
+	if a.shot == "chronicle": await snap.call("_read"); f._lines.clear()
+	var many := [["worm_slain", "And Dana slew the serpent, and spake of it at supper, and the day after also.", 9], ["raid_won", "And the men of the House of Hiddekel came one way, and fled seven ways.", 10], ["friend_sold", Verses.fill("And {who} knew not {other}, for there was silver in the matter.", {who = "Bartholomew the Meekest o…", other = "Bartholomew the Meekest o…"}), 77]]
+	for q in many if a.shot == "chronicle" else many.slice(0, 1): w._on("page", q); w._on("page", q); place(); var n: int = f.pages.size(); for i in 90: if f.pages.size() == n: await get_tree().process_frame
+	print("PAGES ", f.pages.size(), " waiting ", f._due.size()); if a.shot == "chronicle": tale("chronicles")
+	w.hud.open("chronicles"); for i in 12: await get_tree().process_frame
+	if a.shot == "leaf":
+		if f.pages.is_empty(): print("ERROR no page"); get_tree().quit(1); return
+		f.keep(f.pages[0]); for i in 90: if f.pages[0].kept == 1: await get_tree().process_frame
+		f._large(f.pages[0])
+	for i in 12: await get_tree().process_frame
+	await snap.call(""); get_tree().quit()
 ## `--shot horns`: three friends, one of them the scapegoat, and the question that did it. From before and behind, as they fall, on the ground, and
 ## what whoever wears them sees.
 func _horns() -> void:
@@ -426,7 +449,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui"]: t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui"]: t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -464,7 +487,11 @@ func _census() -> void:
 		if all - less > 20000: print("SHOT shadows of %s: %d thousand" % [k, (all - less) / 1000])
 ## Hitch hunt: crosses the planet at the speed of an ornithopter while things are built, wrecked, fought over and saved.
 func flight() -> void:
-	Probe.next(t); if frames == 60: Probe.parts.clear(); Probe.worst.clear()   # the first second is loading
+	Probe.next(t); var clock := Time.get_ticks_usec(); if frames == 60: Probe.parts.clear(); Probe.worst.clear()   # the first second is loading
+	if a.has("pages"):   # with a screen: from one frame to the next, a great moment every ten seconds. The garden is not drawn, or software Vulkan would hide everything else
+		get_viewport().disable_3d = true; if frames > 60: Probe.parts.get_or_add("whole", PackedInt32Array()).append(clock - _last)
+		if a.pages == "x" and frames % 600 == 200: w._on("page", ["worm_slain", "And the serpent was slain, and they measured it twice; and the second time it was longer.", frames])
+	_last = clock
 	var x := -800.0 + fmod(t * 45.0, 1600.0); var e := Vector3(x, 0, sin(t * 0.4) * 260.0); e.y = w.terrain.height(e.x, e.z) + 12.0; w.player.pos = e; cam.look_at_from_position(e, e + Vector3(20, -3, cos(t * 0.4) * 8.0)); var s := Net.sim; var k := frames % 120
 	if k == 20: s.request(1, "line", ["belt2", range(20).map(func(i): return [Vector2i(-60 + i, 60 + (frames / 120) % 30), 0])])
 	if k == 20: Probe.lap("build line")
@@ -475,7 +502,7 @@ func flight() -> void:
 	if k == 100: var L := ["build", "research", "market", "map", "stores", "deeds"]; Probe.go(); w.hud.tab = L[frames / 120 % 6]; w.hud._rebuild(true); Probe.lap("window " + w.hud.tab)
 	if k == 110: w.hud.close(); w.player.control = false
 	if frames % 700 == 0: Probe.go(); s.to_save(false).duplicate(true); s.fac.capture(); Probe.lap("save")
-	if t > float(a.get("seconds", "40")) and not done: done = true; Probe.report(); get_tree().quit()
+	if t > float(a.get("seconds", "40")) and not done: done = true; print("PAGES ", w.feature("chronicles").pages.size()); Probe.report(); get_tree().quit()
 
 ## Benchmark: flies a fixed circle over a full base with harvesters and a battle, then prints frame statistics.
 var _us: PackedInt64Array = []; var _cpu := 0.0; var _gpu := 0.0; var _last := 0
@@ -501,8 +528,8 @@ static func _flat(s: Sim) -> Vector2:
 
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
-const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, deeds = 0, crafter = 0, port = 0, pause = 0, rules = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
-const UI_VIEWS := ["spawn", "early", "main", "armed", "place", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "voices", "finale"]
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, deeds = 0, crafter = 0, port = 0, pause = 0, rules = 0, chronicles = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
+const UI_VIEWS := ["spawn", "early", "main", "armed", "place", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "reading", "voices", "finale"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -541,6 +568,7 @@ func _ui() -> void:
 				if q == "voted": w.feature("votes")._choose(2)
 				elif q == "votes": w._on("vote_end", ["ui", 2, [["Ilyra", 2], ["Tahn", 2], ["Bartholomew the Meek", 0], ["Ruth", 2], ["Obadiah", 2], ["Noah", 8], ["Esther", 8], ["Dorcas", 0]]])
 			"crew": for x in h.toasts.get_children(): x.queue_free()
+			"reading": h.toast("Tahn joined the crew"); await get_tree().process_frame; tale("reading"); w.feature("chronicles").step(0.01); w.feature("chronicles").step(1.0)
 			"voices": Voice.staged = [[1, 0.12, true], [2, 0.08, false], [3, 0.15, true], [4, 0.03, true]]
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 		if UI_WINDOWS.has(q):
@@ -548,6 +576,7 @@ func _ui() -> void:
 			if q in ["crafter", "port"]:
 				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}[q]: h.machine = b
 				h.open("machine")
+			elif q == "chronicles": tale(q); h.open(q)
 			else: h.open({build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
 			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
 			h.market_tab = i; if h.tab == "market": h._rebuild()
@@ -555,6 +584,7 @@ func _ui() -> void:
 		w.feature("votes").step(0.0); for l in _misfits(h): print("UI %s: %s" % [q, l])
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if h.win: h.close()
+		if q in ["reading", "chronicles"]: var f := w.feature("chronicles"); f._lines.clear(); f.days.clear(); f.pages.clear(); f.step(0.0)
 		Voice.staged = []; for i in 3: s.players.erase(2 + i)
 		if q == "chat": h._chat(false)
 		w._on("vote_end", ["ui", -2, []]); w.feature("votes").step(9.0)

@@ -75,7 +75,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 
 Behind the title screen (`World.title`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
 
-**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it.
+**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but one: a disaster makes the scapegoat ask the crew.
 
 | What | `data` | When |
 |---|---|---|
@@ -95,6 +95,10 @@ Behind the title screen (`World.title`) features are there and may show things, 
 | `horn` | | Somebody sounded a ram's horn |
 | `ripe` | gift | A forbidden fruit hangs. Only the gift is told |
 | `ate` | gift, curse | Somebody ate it |
+
+**Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.
+
+**Something over a window.** What lies on top of an open window goes into `hud.over`. Escape and B take it away first, and the controller moves through it meanwhile.
 
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* on joining and on every change, everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask.
 

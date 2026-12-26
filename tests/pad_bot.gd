@@ -112,8 +112,15 @@ func windows() -> void:
 	await chord("right"); await wait(0.6); var c := s.credits; s.storage.raw_spice = 500; await wait(0.7); await press("a"); await wait(0.3); check("sells with A: %s" % words(Pad.at), s.credits > c)
 	for i in 5: await press("rb"); await wait(0.5); if Pad.at == null: check("highlight in market page %d" % hud.market_tab, false)
 	check("market pages go round", hud.market_tab == 0); await press("b")
-	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await go("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await mirror(hud); await press("start"); await wait(0.2); await press("start"); check("Start closes it", hud.win == null)
+	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await go("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await leaves(hud); await press("start"); await wait(0.2); await mirror(hud); await press("start"); await wait(0.2); await press("start"); check("Start closes it", hud.win == null)
 	await chord("a"); await frames(3); check("chat opens with letters", hud.chat.visible and Pad.typing()); await press("a"); await press("start"); await wait(0.2); check("sent", not hud.chat.visible and w.player.control and not Pad.typing()); await chord("y"); check("interface away", not hud.root.visible); await chord("y")
+
+## The chronicle and one page of it: B takes away the page first, then the window.
+func leaves(hud) -> void:
+	var f := w.feature("chronicles"); f._tell(3, ["And there was one more in the garden, and the same was hungry."], 1); f.put({key = "worm_slain", line = "And the serpent was slain.", day = 3, tex = Mats.tex("noise"), kept = 0}); check("Chronicles", await go("Chronicles")); await press("a"); await wait(0.3)
+	check("opens, with the page to press on", hud.tab == "chronicles" and Pad.at is Button and Pad.at.get_child(0) is Leaf); await press("a"); await frames(3); check("A shows it large", is_instance_valid(hud.over) and Pad.root() == hud.over and hud.over.is_ancestor_of(Pad.at))
+	f._fresh(); await frames(2); check("news wait below it", f._stale); await press("b"); await frames(4); check("B takes it away, the window stays", not is_instance_valid(hud.over) and hud.tab == "chronicles" and hud.win != null and Pad.root() == hud.win and not f._stale); await press("down"); check("Keep is below: %s" % words(Pad.at), words(Pad.at) == "Keep"); await press("b"); check("B closes the chronicle", hud.win == null)
+	f.pages.clear(); f.days.clear()
 
 ## What you look like, by the controller alone.
 func mirror(hud) -> void:

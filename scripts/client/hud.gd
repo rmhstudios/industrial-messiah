@@ -327,6 +327,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_O: command("tablets")
 		KEY_ENTER: command("chat")
 		KEY_ESCAPE:
+			if lift(): return
 			if win: close()
 			elif w.player.build != "" or w.player.removing: w.player.set_build("")
 			else: open("pause")
@@ -355,11 +356,16 @@ func pad_do(a: String, press: bool, b := "") -> void:
 	if a != "pause": command(a)
 	elif win: close()
 	elif not is_instance_valid(last): open("pause")
-func pad_root() -> Control: return last if is_instance_valid(last) else (win if win else aside)
+func pad_root() -> Control: return last if is_instance_valid(last) else over if is_instance_valid(over) else (win if win else aside)
 var aside: Control   ## a plate of the picture itself that the controller moves through while no window is open
 func lead(c: Control) -> void: aside = c; w.player.control = c == null and win == null and not chat.visible and not is_instance_valid(last)
+var over: Control   ## lies on the window until the next "back", whatever it is that closes windows
+func lift() -> bool:
+	if not is_instance_valid(over): return false
+	over.queue_free(); over = null; Sfx.play("close"); return true
 func pad_back() -> void:
 	if is_instance_valid(last): _stay()
+	elif lift(): return
 	elif win == null: lead(null)
 	elif tab in ["settings", "rules", "crew"]: open("pause")
 	else: close()
@@ -394,10 +400,11 @@ func open(t: String) -> void:
 	elif t == "market" and not at_step("ore"): market_tab = 0
 	elif t == "market" and w.obj[0] == Data.step("harvester"): market_tab = 1
 	elif t == "market" and w.obj[0] == Data.step("charter"): market_tab = 3
-	aside = null; map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and t not in ["settings", "rules", "invite", "crew"]: _freeze(false)
+	lift(); aside = null; map_at = Vector2(300, 300); map_zoom = 1.0; tab = t; w.player.control = false; w.player.lmb = false; if t != "pause" and t not in ["settings", "rules", "invite", "crew"]: _freeze(false)
 	Pad.mouse(true); _rebuild(true); Sfx.play("open")
 func open_machine(b: Factory.B) -> void: machine = b; open("machine")
 func close() -> void:
+	lift()
 	if nxt: nxt.win.queue_free(); nxt = {}
 	if cur: _put_away(cur); cur = {}; win = null
 	_freeze(false); aside = null; w.player.control = true; Pad.mouse(false); Sfx.play("close"); Settings.save()

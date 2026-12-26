@@ -47,6 +47,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **After a disaster the crew votes who shall bear it.** Whoever is chosen wears horns until the next raid is over, an hour at most. Raiders go for them first, they are harder to wound and hit harder. The chief can turn pranks off in *World rules*, and everyone can stay out of them in the settings.
 
+**The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the menu has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000.
+
 **Halos stop fast blades.** Hold the attack for a slow one.
 
 **With a controller** everything works too, menus included. Press any button and the hints change over. PlayStation names are in brackets where they differ.

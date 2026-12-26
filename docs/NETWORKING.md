@@ -46,6 +46,8 @@ Movement never shares a channel with reliable messages: a lost request would hol
 
 **Joining** sends the seed, the building list and compressed spice amounts. Terrain is rebuilt from the seed on every machine, so it must stay deterministic: no platform dependent maths in `native/src/terrain.rs` or `noise.rs`.
 
+**Names** are what gear, beds, votes and messages go by, so `Sim.join` makes them distinct, whatever the case of the letters: the second Asher is "Asher 2". `Net.my_name` is only what somebody asked for. What you are called is in the state: `w.my_stat()[1]`.
+
 **Belts** are simulated only on the host. Clients get each belt's items and move them forward between updates.
 
 **Discovery**: the host broadcasts on UDP 24546 every 2 seconds. **UPnP** is optional and off by default.

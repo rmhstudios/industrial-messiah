@@ -189,13 +189,19 @@ func _done(id: String) -> float:
 
 # ---------------------------------------------------------------- players
 func join(peer: int, name: String) -> P:
-	var p := P.new(); p.peer = peer; p.name = name.strip_edges().left(20); if p.name == "": p.name = "Worker"
+	var p := P.new(); p.peer = peer; var asked := name.strip_edges().left(20).strip_edges(); if asked == "": asked = "Worker"
+	p.name = _own_name(peer, asked)
 	p.pos = _arrival(peer); players[peer] = p; if players.size() > 1: toast(p.name + " joined the crew")
-	var low := p.name.to_lower()
+	var low := asked.to_lower()
 	for n in ["adam", "eve", "noah", "moses", "ruth", "esther", "jonah", "solomon"]: if low == n: ach("egg_name", peer); toast("The garden remembers that name.", "faith", peer)
 	if players.size() >= 8: ach("eight")
 	for q: Part in parts.values(): q.joined(p)
 	happen("joined", p.name); return p
+## The name as asked for, or with a number if somebody here has it, in whatever letters. Beds, gear, votes and saves go by name.
+func _own_name(peer: int, asked: String) -> String:
+	var had := players.values().filter(func(p: P): return p.peer != peer).map(func(p: P): return p.name.to_lower()); var name := asked; var n := 2
+	while name.to_lower() in had: var tail := " %d" % n; name = asked.left(20 - tail.length()).strip_edges() + tail; n += 1
+	return name
 ## In your own bunk if you have one. Else beside the shack on the side of the first erg, so the spice is what you see.
 func _arrival(peer: int) -> Vector3:
 	var p: P = players.get(peer); var bed: Factory.B = fac.all.get(beds.get(p.name, 0)) if p else null

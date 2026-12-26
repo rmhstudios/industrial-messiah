@@ -307,6 +307,7 @@ func be_held(what: int, place: int, at: Vector3) -> void:
 ## Climbing on or off by yourself: shows it at once, sends the request, then asks the host how things stand. So a feature that refuses
 ## need not say so. `at` is where you stand afterwards when getting off.
 func climb(act: String, args: Array, what: int, place: int, at: Vector3) -> void:
+	if vehicle or worm or dead: return   # get off first: the host would keep you at the wheel
 	be_held(what, place, at); _asked = Net.sent + 2; Net.send(act, args); Net.send("seated")
 var _asked := 0   ## number of the request whose answer counts. An older one does not know yet what you did since
 func told(d: Array) -> void: if d[3] >= _asked: be_held(d[0], d[1], d[2])

@@ -347,6 +347,14 @@ func test_held_by() -> void:
 	s.hold(a, h.id, 0); ok(b.on == -1 and not s.hold(c, h.id, 0) and s.hold(b, -1, 1), "from a seat one may"); s.let_go(a)
 	var w := s.spawn("worm", Data.erg_center(0)); w.state = "ride"; w.driver = 1; a.worm = w.id; s.let_go(b); ok(s.hold(b, -1, 0), "and from a serpent"); run(s, 0.3); ok(a.worm == w.id and b.p2().distance_to(w.pos) < 3.0, "along with it")
 	got.clear(); s.request(3, "seated", []); ok(got == [[[-2, 0, c.pos, c.seq], 3]], "asked, told: %s" % [got]); s.let_go(c); ok(got.back() == [[0, 0, c.pos, c.seq], 3], "with how many requests that takes in"); s.request(3, "seated", []); ok(got.back() == [[0, 0, c.pos, c.seq], 3], "also that there is nothing")
+## Looks, beds, votes and messages all go by name, so no two people in a crew have the same.
+func test_names() -> void:
+	var s := sim(); var n := func(peer: int, name: String) -> String: return s.join(peer, name).name
+	ok(n.call(1, "Asher") == "Asher" and n.call(2, "Asher") == "Asher 2" and n.call(3, " aSHER ") == "aSHER 3", "the second and the third, however they write it"); ok(s.slow_state().players.map(func(q): return q[1]) == ["Asher", "Asher 2", "aSHER 3"], "everybody hears it that way")
+	s.leave(2); ok(n.call(4, "ASHER") == "ASHER 2", "whoever left frees their name"); ok(n.call(5, "asher 2") == "asher 2 2", "a number of one's own is part of the name"); ok(n.call(6, "") == "Worker" and n.call(7, " ") == "Worker 2", "nor the nameless")
+	s = sim(); var long := "Nebuchadnezzar of Babylon"; var a: String = n.call(1, long); var b: String = n.call(2, long); ok(a == "Nebuchadnezzar of Ba" and b == "Nebuchadnezzar of 2" and n.call(3, b) == "Nebuchadnezzar of 3", "never longer than 20: %s, %s" % [a, b]); for i in 9: s.join(10 + i, long)
+	var seen := {}; for p: Sim.P in s.players.values(): seen[p.name.to_lower()] = true; ok(p.name.length() <= 20, p.name)
+	ok(seen.size() == s.players.size(), "ten and more too: %s" % [seen.keys()]); s = sim(); s.join(1, "Asher"); ok(n.call(1, "Asher") == "Asher", "nobody stands in their own way")
 ## Every happening is told once, with who did it.
 func test_happenings() -> void:
 	var s := sim(); var t := Probe_.new(); s.add_part("probe", t); s.raid_t = 1e9; s.credits = 1e9; var p := s.join(1, "A"); p.pos = s.terrain.at(Vector2(24, 24)); var told := func(what: String) -> Array: return t.told.filter(func(h): return h[0] == what).map(func(h): return h.slice(1))

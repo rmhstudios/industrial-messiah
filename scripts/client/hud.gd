@@ -213,6 +213,7 @@ func _hint() -> void:
 			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "sword"}.get(q[1], q[1])])
 		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} ram's horn")
 		t = "     ".join(k)
+	if f == null and p.hands() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: t += ("     " if t else "") + tip
 	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("     {talk} talk     {tongue} tongue of angels     {a} say something" if Net.online else "")
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
@@ -443,7 +444,7 @@ func _rebuild(anim := false) -> void:
 		"crew": sz = Vector2(560, 160 + 50 * maxi(2, w.st.players.size() - 1)); _crew(c)
 		"invite": sz = Vector2(632, 344); _invite(c)
 		"settings": e.win.set_meta("back", "done"); sz = Vector2(996, 684); settings_page(c, self, func(): open("pause"))
-		"rules": e.win.set_meta("back", "back"); sz = Vector2(432, 116 + 49 * Data.RULES.size()); _rules(c)
+		"rules": e.win.set_meta("back", "back"); sz = Vector2(532, 122 + 55 * Data.RULES.size()); _rules(c)
 		_: var f := w.feature(tab); if f: sz = f.page_size(); f.draw_page(c)
 	e.scroller = scroller; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz, root); var k := minf(1.0, minf((root.size.x - 16.0) / sz.x, (root.size.y - 16.0) / sz.y)); e.win.scale = Vector2.ONE * k; e.win.pivot_offset = sz * Vector2(0.5, 1.0 if tab == "build" else 0.5);
 	if tab == "likeness": e.win.pivot_offset.x = sz.x; e.win.anchor_left = 1.0; e.win.anchor_right = 1.0; e.win.offset_left = -sz.x - 24.0; e.win.offset_right = -24.0
@@ -606,7 +607,7 @@ func _pause(c: Control) -> float:
 	return 132.0 + 56.0 * (l.size() + 2)
 func _rules(c: Control) -> void:
 	_head(c, "World rules")
-	for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 37; r.add_child(UI.label(Data.RULES[k], 16)); r.add_child(UI.gap()); r.add_child(UI.toggle(w.st.rules[k], _rule.bind(k))); c.add_child(r)
+	for k in Data.RULES: var r := UI.h(16); r.custom_minimum_size.y = 43; r.add_child(UI.rule(k, 16)); r.add_child(UI.gap()); r.add_child(UI.toggle(w.st.rules[k], _rule.bind(k))); c.add_child(r)
 func _rule(on: bool, k: String) -> void: Net.send("rule", [k, on]); w.st.rules[k] = on   # in this order: on the host both are the same dictionary
 
 ## The others, and whose voice you do not want to hear. It lasts until you leave.

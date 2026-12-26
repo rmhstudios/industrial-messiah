@@ -43,7 +43,7 @@ func host(b) -> void:
 	b.ok(p.target.get("use", "") == "set_down" and b.w.hud.hint.text == "{hit} throw", "the keys for both are on the screen: %s" % b.w.hud.hint.text); _put(b, start - Vector2(5, 0)); await b.look_at(b.w.terrain.at(start)); p.yaw = -PI * 0.5; await b.wait(0.3); var had := s.credits; toasts.clear(); b.mark("off"); await b.click(); b.ok(q.on == 0 and people[g].on == 0, "off they go")
 	await b.until(func(): _jump(b, people[g].at); return people[g].act == Figures.FLOAT and not b.w.ents.over.has(g), 6, "the guest to float")
 	# 4. sold
-	await b.until(func(): _jump(b, people[g].at); return s.parts.carry.gone.has(g), 20, "the sale"); b.ok(most <= 1.0, "nobody jumps: %.2f of what is allowed" % most); b.ok(s.credits == had + Data.CARRY.silver, "twenty pieces of silver"); b.ok(_said("And Host sold Guest"), "both names: %s" % [toasts])
+	await b.until(func(): _jump(b, people[g].at); return s.parts.carry.gone.has(g), 20, "the sale"); b.ok(most <= 1.0, "nobody jumps: %.2f of what is allowed" % most); b.ok(s.credits == had + Data.CARRY.silver, "twenty pieces of silver"); b.ok(_said("And Host sold Guest"), "both names: %s" % [toasts]); await b.wait(0.1); b.ok(s.parts.carry.gone.has(g) and b.w.ents.over.get(g, [0]).is_empty(), "nobody sees whom the Tower has")
 	await b.wait_mark("down"); b.ok(q.pack == LOAD and q.hp == Data.PLAYER_HP and q.pos.distance_to(b.w.terrain.at(_mid(MAST))) < 12.0, "beside the mast with all they had: %s, %.0f, %.1f m" % [q.pack, q.hp, q.pos.distance_to(b.w.terrain.at(_mid(MAST)))])
 	# 5. by themselves: once to the chest, once to the Tower, which paid a moment ago
 	b.mark("seen"); had = s.credits; await b.wait_mark("spat", 40); b.ok(s.credits == had and not s.parts.carry.gone.has(g), "no silver twice")
@@ -84,7 +84,7 @@ func _relay(b, g: int, bo: Sim.P) -> Array:
 func guest(b) -> void:
 	var p: Player = b.w.player; var me: int = b.w.my_id; Net.message.connect(_hear); var f: Feature = b.w.feature("carry"); p.weapon = 0; b.mark("ready"); var h: int = b.friend(); var people: Dictionary = b.w.ents.people
 	await b.until(func(): return b.w.fac.at(MAST) != null, 5, "the stream to be built")
-	await b.until(func(): return p.on == -h, 20, "a shoulder"); await b.wait(0.4); await b.until(func(): _off(b, h, me); return b.heard("walked"), 10, "the way"); await b.wait_mark("walked"); b.ok(far < 1.0, "on the shoulder: %.2f m off at most" % far); b.ok(p.anim == Figures.CARRIED and "Host" in p.target.get("text", ""), "who has you: %s" % p.target.get("text", ""))
+	await b.until(func(): return p.on == -h, 20, "a shoulder"); await b.wait(0.4); await b.until(func(): _off(b, h, me); return b.heard("walked"), 10, "the way"); await b.wait_mark("walked"); b.ok(far < 1.0, "on the shoulder: %.2f m off at most" % far); b.ok(people[me].act == Figures.CARRIED, "and you see yourself hang there, not stand: %d" % people[me].act); b.ok(p.anim == Figures.CARRIED and "Host" in p.target.get("text", ""), "who has you: %s" % p.target.get("text", ""))
 	for i in 5: await b.press(KEY_SPACE)
 	b.ok(p.on == -h, "five kicks hold"); b.key(KEY_SPACE, true); b.ok(p.on == 0, "the sixth frees in the same frame"); b.key(KEY_SPACE, false); await b.wait(0.5); b.ok(p.on == 0 and p.hands(), "and stays so")
 	await b.wait_mark("come"); await b.walk_to(_mid(FROM) - Vector2(3.4, 0), 1.0); b.mark("here"); await b.wait_mark("off"); toasts.clear(); _last = p.pos; _at = b.t

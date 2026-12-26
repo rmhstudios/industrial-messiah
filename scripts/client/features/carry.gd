@@ -135,6 +135,9 @@ func _into(wish: bool) -> void:
 	p.unbind(); p.set_build(""); p.pad_let_go(); p.act = 0; p.dodge_t = 0.0; p.manner = Figures.FLOAT; p.bound = true; p.guide = _float; p.ground_speed = 0.0; _t = 0.0; _bend = 1.2; _slide = Vector3.ZERO; _lie = wish; _hurt = w.hurt
 	p.hop(_afloat()); _splash(); if wish: Net.send("lay")
 func _afloat() -> Vector3: var b: Factory.B = w.fac.at(Factory.tile(Vector3(drift.at.x, 0, drift.at.y))); return Vector3(drift.at.x, _level(b, drift.at, drift.dir) if b and Factory.beltlike(b) else _me().pos.y, drift.at.y)
+func tip() -> String: return "hold {kneel} lie down" if _can_lie() else ""
+## On your own feet in running water.
+func _can_lie() -> bool: var p := _me(); return p.on == 0 and p.grounded and p.hands() and p.build == "" and not busy() and _wet(p.pos)
 func _splash() -> void: var p := _me().pos; w.fx.burst("splash", p); Sfx.play("splash", p, 0.5)
 func _float(dt: float) -> void:
 	var p := _me(); _t += dt; if _t > C.stand and p.wish().length() > 0.3 and not drift.under: _stand(Vector3.UP * 2.0); return
@@ -238,7 +241,7 @@ func step(dt: float) -> void:
 	if drift and not drift.under and not _shop and w.hurt > _hurt + 0.001: _stand(Vector3.UP * 2.0)
 	_hurt = w.hurt
 	# lying down by yourself
-	_kneel = _kneel + dt if p.held("kneel") and p.on == 0 and p.grounded and p.hands() and p.build == "" and not busy() and _wet(p.pos) else 0.0
+	_kneel = _kneel + dt if p.held("kneel") and _can_lie() else 0.0
 	if _kneel > 0.5: _kneel = 0.0; _into(true)
 
 ## The four poses need nothing of their own but the bodies, which are there. What they do to cloaks and hair is seen here once.

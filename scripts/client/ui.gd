@@ -103,6 +103,10 @@ static func icon(n: String, s := 56.0) -> Control:
 	return t
 static func edit(t: String, hint: String, f: Callable, w := 260.0) -> LineEdit:
 	var e := LineEdit.new(); e.text = t; e.placeholder_text = hint; e.custom_minimum_size = Vector2(w, 38); e.add_theme_font_override("font", font()); e.add_theme_font_size_override("font_size", 15); e.add_theme_color_override("font_color", BONE); e.add_theme_color_override("font_placeholder_color", Color(DIM, 0.6)); e.add_theme_stylebox_override("normal", box(SUNK, 6, Vector2(12, 6), "down")); e.add_theme_stylebox_override("focus", box(Color("fffdf8"), 6, Vector2(12, 6), "down")); e.add_theme_color_override("caret_color", AMBER); e.add_theme_color_override("selection_color", Color(SPICE, 0.45)); e.text_changed.connect(f); return e
+## The name of a rule of the world, and below it what the word alone does not say.
+static func rule(k: String, size := 15) -> Control:
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(label(Data.RULES[k], size)); if Data.RULE_HELP.has(k): v.add_child(label(Data.RULE_HELP[k], 13, DIM))
+	return v
 static func toggle(on: bool, f: Callable) -> Control: var t := Switch.new(); t.on = on; t.k = float(on); t.f = f; return t
 static var _knob: ImageTexture
 static func slider(val: float, r: Array, f: Callable, w := 200.0) -> HSlider:

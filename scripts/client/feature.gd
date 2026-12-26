@@ -26,6 +26,8 @@ func released(_a: String) -> void: pass
 func busy() -> bool: return false
 ## The row of keys at the lower edge meanwhile. "": the usual one.
 func hint() -> String: return ""
+## A key of this feature that makes sense where you stand, for the end of the usual row. "": none.
+func tip() -> String: return ""
 func press() -> bool: return false
 func release() -> void: pass
 ## Right mouse or the guard button, down and up again. Up only comes to whoever took down.

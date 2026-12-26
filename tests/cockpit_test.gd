@@ -241,6 +241,45 @@ func test_streams() -> void:
 	# but a stream still takes whoever falls into it later, and whoever lies down in it
 	var there: Vector3 = r.s.terrain.at((Vector2(5 + 14, 57 + 9) + Vector2(0.5, 0.5)) * 2.0); r.go.call(2.1); p.unbind(); p.fling(Vector3(0, 5, 0), there); r.go.call(1.0); ok(f.drift != null, "2 s later it takes them again"); f._spit(); r.go.call(1.0); p.unbind(); p.pos = there + Vector3.UP * 0.4; p.vel = Vector3.ZERO; r.key.call(KEY_C, true); r.go.call(0.7); r.key.call(KEY_C, false); ok(f.drift != null, "and by your own wish at any time")
 	_leave(r); r.w.queue_free(); await get_tree().process_frame
+## What E does beside a friend, and what the row of keys says about lying down.
+func test_carry_words() -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var b := s.join(2, "Benjamin"); var ruin: Factory.B = r.put.call("turret", Vector2i(60, 60)); var tree: Factory.B = r.put.call("smelter", Vector2i(60, 70))
+	var home: Factory.B = r.put.call("shack", Vector2i(60, 40)); p.dist = 4.4; p.yaw = 0.0; p.body_yaw = 0.0; p.pitch = -0.2
+	# where, from there in metres, what is there without a friend, and with one straight ahead of you but not under the crosshair. Under it, it is always the friend
+	for q in [["home with a full pack", home, 5.4, 5, false, "Unload pack", "Unload pack"], ["a broken machine", ruin, 3.2, 0, true, "Mend everything near", "Mend everything near"], ["home, away from it", home, 5.4, 0, false, "Open the", "Carry Benjamin"], ["on the grass", null, 0.0, 0, false, "", "Carry Benjamin"], ["a machine", tree, 4.2, 0, false, "Refiner", "Refiner"]]:
+		r.w.my_stat()[3] = {plate = q[3]} if q[3] else {}; ruin.hp = ruin.maxhp * (0.4 if q[4] else 1.0); r.w.fac.at(ruin.pos).hp = ruin.hp; var c: Vector2 = q[1].center() + Vector2(0, q[2]) if q[1] else Vector2(76, 77); if q[0] == "home, away from it": p.yaw = PI
+		else: p.yaw = 0.0
+		p.body_yaw = p.yaw; p.pos = s.terrain.at(c); p.vel = Vector3.ZERO
+		for eyes in [true, false]:
+			p.first_person = eyes; b.pos = p.pos + Vector3(30, 0, 0); r.go.call(0.9); var said: String = p.target.get("text", ""); ok(said.begins_with(q[5]) and (q[5] != "" or said == ""), "%s, eyes %s, nobody there: \"%s\"" % [q[0], eyes, said])
+			b.pos = s.terrain.at(p.p2() + Vector2(p.fwd().x, p.fwd().z) * 1.5); r.go.call(0.8); said = p.target.get("text", ""); ok(said.begins_with("Carry Benjamin" if eyes else q[6]), "%s, eyes %s, a friend ahead: \"%s\"" % [q[0], eyes, said])
+	s.leave(2)
+	# in running water on your own feet, and nowhere else
+	for x in 8: r.put.call("belt1", Vector2i(30 + x, 60))
+	p.first_person = true; var row := func() -> String: r.w.hud._hint(); return r.w.hud.hint.text
+	var says := "hold {kneel} lie down"; var wet: Vector3 = s.terrain.at(Vector2(61, 121)) + Vector3.UP * 0.4; p.pos = wet + Vector3(0, 0, 8); r.go.call(0.4); ok(not says in row.call(), "not on the grass: " + row.call())
+	for sword in [1, 0]: p.pos = wet; p.weapon = sword; r.go.call(0.3); ok(row.call().ends_with(says), "in the water: " + row.call())
+	p.set_build("belt1"); ok(not says in row.call(), "not while you build"); p.set_build(""); p.command("remove"); ok(not says in row.call(), "nor dismantle"); p.command("remove"); r.f._into(true); ok(not says in row.call(), "nor once you lie there"); r.f._stand(Vector3.ZERO); r.w.fac.remove(r.w.fac.at(Vector2i(30, 60)))
+	ok(Pad.say("{kneel}") == "C", "on the keyboard"); Pad.on = true; ok(Pad.say("{kneel}") == ("R1 + L3" if Pad.sony else "RB + LS"), "on a controller: " + Pad.say("{kneel}")); Pad._down = {rb = "sneak", l3 = "run"}; ok(p.held("kneel"), "and these two do it"); Pad._down = {}; Pad.on = false
+	_leave(r); r.w.queue_free(); await get_tree().process_frame
+## Through a burrow the picture goes over the ground, over the mounds at both ends and whatever stands between them, and never cuts.
+func test_burrow() -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var f: Feature = r.f; p.weapon = 0
+	var O := Vector2i(30, 42)
+	for q in [["belt1", ""], ["belt2", ""], ["belt1", "smelter"], ["belt3", "smelter"]]:
+		O.y += 8; for x in 16: if x <= 4 or x >= 9: r.put.call("tunnel" if x in [4, 9] else q[0], O + Vector2i(x, 0))
+		if q[1]: r.put.call(q[1], O + Vector2i(5, -1))
+		r.go.call(0.3)
+		for eyes in [true, false]: for pitch in [-0.1, -0.5]:
+			if f.drift: f._stand(Vector3.ZERO)
+			p.first_person = eyes; p._in = float(eyes); p.dist = 4.4; p.pitch = pitch; p.yaw = -PI * 0.5; p.body_yaw = p.yaw; p.pos = s.terrain.at((Vector2(O) + Vector2(0.6, 0.5)) * 2.0) + Vector3.UP * 0.4; p.vel = Vector3.ZERO; r.go.call(0.6); f._into(true); r.go.call(0.3, Callable(), 1.0 / 60.0)
+			var saw := {last = p.cam.global_position, most = 0.0, where = 0.0, low = INF, within = 0, deep = 0}; var mouth := (O.x + 4.5) * 2.0
+			while f.drift and p.pos.x < mouth + 14.0:
+				r.go.call(1.0 / 60.0, Callable(), 1.0 / 60.0); var c: Vector3 = p.cam.global_position; var d: float = c.distance_to(saw.last); saw.last = c; if d > saw.most: saw.most = d; saw.where = p.pos.x - mouth
+				saw.low = minf(saw.low, c.y - s.terrain.height(c.x, c.z)); saw.within += int(p.surface(c, 0.0).size() > 2); saw.deep += int(f.drift != null and f.drift.under)
+			var fast: float = Data.BUILDINGS[q[0]].speed * 20.0 / 60.0; var name := "%s%s, eyes %s, looking %.1f" % [q[0], " under a machine" if q[1] else "", eyes, pitch]
+			ok(saw.deep > 5 and saw.most < fast + 0.4, "%s: %.2f m in a frame at %.1f m from the mouth" % [name, saw.most, saw.where]); ok(saw.low > 0.2 and saw.within == 0, "%s: %.2f m above the ground, %d frames inside something" % [name, saw.low, saw.within])
+	_leave(r); r.w.queue_free(); await get_tree().process_frame
 ## Hands, shoulder, stream and Tower through the real client. The other one is a person of the host's own making.
 func test_carry() -> void:
 	var s := Sim.new(5); Stage.rich(s, 9, false); s.trust = true; var a := s.join(1, "Asher"); var b := s.join(2, "Benjamin"); var C := Data.CARRY; Settings.temp = true

@@ -277,7 +277,7 @@ func tablets_again() -> void:
 	for i in 5: f.turns = i % 4; f.at += Vector2i(0, 3); f._asked_of = []; f._ask(); f._wants = true; f._lay()
 	check("no more than four at a time, and the first stays: %d" % f._asked.size(), f._asked.size() == 4 and f._asked[0].where != last); s.parts.tablets = part
 	for a in f._asked.duplicate(): f._let_go(a)
-	f.unhang(); f._take_up(id); await wait(0.4); var had: int = f.up; p.on = -2; f.step(0.0); check("carried by somebody you lay it down", had == id and f.up == 0 and not f._afoot()); p.on = 0; await wait(0.4); check("and have it no more: %s" % [part.up], part.up.is_empty())
+	f.unhang(); f._take_up(id); await wait(0.4); var had: int = f.up; p.on = -2; f.step(0.0); check("carried by somebody you hold on to it", had == id and f.up == id and not f._afoot()); p.on = 0; await wait(0.4); check("and still have it after: %s" % [part.up], part.up == {w.my_id: id}); f._put_down(); await wait(0.4); check("and have it no more: %s" % [part.up], part.up.is_empty())
 	# the host's copy comes while yours hangs
 	var host: Dictionary = f.bodies[id]; var mine := host.duplicate(true); mine.rows.resize(5); f.bodies[id] = mine; f._loose[id] = true; f.hang(id); await wait(0.3); f._read(id); await wait(0.5); check("what hangs stays as it is", f._g.rows.size() == 5 and f.bodies[id].rows.size() == 5)
 	f.unhang(); await wait(2.5); check("then the host's copy is taken: %d pieces" % f.bodies[id].rows.size(), f.bodies[id].rows.size() == 12 and not f._loose.has(id))

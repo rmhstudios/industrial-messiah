@@ -14,6 +14,7 @@ if any(x['players']<n or x['names']<n for x in r): bad.append('someone did not s
 if len({(x['buildings'],x['hash']) for x in r})!=1: bad.append(f"worlds differ: {[(x['buildings'],x['hash']) for x in r]}")
 if len({x['rots'] for x in r})>1: bad.append('belts turned differently')
 if len({x['looks'] for x in r})>1: bad.append('people look different to each other')
+if any(x['late'] for x in r): bad.append(f"looks that never arrived: {[x['late'] for x in r]}")
 if any(x['guesses'] for x in r): bad.append(f"guesses never settled: {[x['guesses'] for x in r]}")
 errs=[l for f in glob.glob(d+'/*.log') for l in open(f) if re.search('SCRIPT ERROR|handle_crash|^ERROR',l) and 'leaked' not in l and 'still in use' not in l]
 if r and r[0]["buildings"]<n*4: bad.append("only %d buildings"%r[0]["buildings"])

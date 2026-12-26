@@ -263,3 +263,61 @@ func test_leaves() -> void:
 	ok(now[R] == fig and now[K] == 0 and range(now.size()).all(func(i): return i in [R, K] or now[i] == had[i]), "leaves instead, all else stays: %s, %s" % [had, now]); g.wear(b, other, 2); g.wear(a, other, 1); while not g.dressed(): OS.delay_msec(5); g._arrive()
 	ok(g._on[a].parts[R] == fig and g._on[b].parts[R] == fig, "who comes or changes is clothed the same"); g.dress(false); g.wear(c, other, 3); while not g.dressed(): OS.delay_msec(5); g._arrive()
 	ok(g._on[a].parts == g._on[c].parts and g._on[b].parts == g._on[c].parts and g._on[c].parts[R] not in [0, fig], "then everybody has what they chose"); ok(Look.PARTS[Look.ROBE].size() == 6 and Look.PARTS[Look.CLOAK].size() == 2 and not Look.PARTS[Look.ROBE].has(Figures.LEAVES), "nobody can choose them"); g.free()
+## Hold over a colour, let go, and the robe takes it. Anything that comes between ends it and nothing happens.
+class Page_:
+	func on_build(_t: String) -> void: pass
+func test_dye() -> void:
+	var was: bool = Settings.temp; Settings.temp = true; var had = Settings.profile.look; var s := Sim.new(5); Net.sim = s; var a := s.join(1, "A"); s.join(2, "B"); var told := []; s.emit = func(m, d, _to = 0): if m == "look": told.append(d[1])
+	var w := World.new(); w.terrain = s.terrain; w.fac = s.fac; w.hud = Page_.new(); w.ents.w = w; w.player.w = w; add_child(w.player); add_child(w.fx); var p := w.player; w.my_id = 1
+	var at := s.terrain.at(Vector2(4, 60)); p.pos = at; var cam := p.cam; w.ents.people = {1: {fig = -1, pos = at, at = at}, 2: {fig = -1, pos = Vector3(0, 900, 0)}}
+	var f: Feature = load(World.FEATURES.dye).new(); f.id = "dye"; f.w = w; w.features.dye = f; add_child(f); Settings.profile.look = Look.to_text(Look.saint(1)); var plain := World.mine(); ok(not f.eye.sees() and f.eye.render_target_update_mode == SubViewport.UPDATE_DISABLED, "no picture without a screen")
+	for q: Vector2i in [Vector2i(960, 540), Vector2i(1600, 900), Vector2i(2561, 1439)]: f.eye.fit(q); ok(f.eye._pic.size == Vector2(q) and f.eye._pic.position == -Vector2((q - Vector2i(9, 9)) / 2), "one to one in a window of %s" % q)
+	var look := func(to: Vector3) -> void: cam.global_transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 1.6).looking_at(to)
+	var key := func(down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = KEY_U; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
+	var frames := func(n: int) -> void: for i in n: p._features(); f.step(0.05)
+	var hold := func(n := 5) -> void: key.call(true); p.command("dye"); frames.call(n)
+	var go := func() -> void: key.call(false); frames.call(1)
+	# what is there gives its colour
+	var spot := Factory.tile(at + Vector3(0, 0, -14)); var b := s.fac.add("windtrap", spot, 0); b.data.xf = Transform3D(Basis.IDENTITY, s.terrain.at(b.center())); var top: Vector3 = b.data.xf.origin + Vector3.UP; look.call(top); hold.call(); var c: Color = f.colour
+	ok(f.held and f.known and c != f.GROUND and c != f.SKY, "held over a lily: %s" % c.to_html(false)); ok(World.mine() == plain and told.is_empty(), "nothing yet"); go.call(); ok(World.mine() == Look.dyed(plain, c) and Look.robe_of(World.mine()) == c and not f.held, "let go: the robe has it"); ok(told == [World.mine()] and a.guise == World.mine(), "and the host knows")
+	look.call(at + Vector3(0, 40, -20)); hold.call(); go.call(); ok(Look.robe_of(World.mine()) == f.SKY, "the sky"); look.call(at + Vector3(20, 0, 20)); hold.call(); go.call(); ok(Look.robe_of(World.mine()) == f.GROUND, "the ground")
+	# a friend gives exactly their robe, unless something stands before them
+	var theirs := Look.dyed(Look.saint(3), Color("b06a90")); w.looks[2] = theirs; var by := at + Vector3(5, 0, -5); by.y = s.terrain.height(by.x, by.z); w.ents.people[2].at = by; look.call(by + Vector3.UP * 1.2); hold.call(); ok(f.colour == Look.robe_of(theirs), "a friend's robe"); go.call(); ok(Look.robe_of(World.mine()) == Look.robe_of(theirs), "exactly")
+	var o := cam.global_position; var aim := func(x: float, y: float) -> int: look.call(by + Vector3(x, y, x)); return f.person(cam.global_position, -cam.global_basis.z)
+	ok(aim.call(0.0, 1.2) == 2 and aim.call(0.2, 1.2) == 2 and aim.call(0.6, 1.2) == 0 and aim.call(0.0, 2.6) == 0, "within 0.45 m of them"); w.ents.people[2].at = b.data.xf.origin + Vector3(0, 0, -4); look.call(w.ents.people[2].at + Vector3.UP); ok(f.person(o, -cam.global_basis.z) == 0, "not through a building"); w.ents.people[2].at = at + Vector3(0, 0, 45); ok(f.person(at + Vector3.UP, Vector3.BACK) == 0, "nor 45 m away"); w.ents.people[2].at = Vector3(0, 900, 0)
+	# slips and interruptions
+	look.call(top); var before := World.mine(); hold.call(2); ok(f.known, "a colour is there"); go.call(); ok(World.mine() == before, "0.1 s is a slip")
+	for q in [["a window opens", func(): p.control = false, func(): p.control = true], ["you are lifted", func(): p.on = -2, func(): p.on = 0], ["you are swallowed", func(): p.on = 9; p.seat = Sim.BELLY, func(): p.on = 0; p.seat = 0], ["you fall", func(): p.dead = true, func(): p.dead = false], ["another program comes to the front", func(): f.notification(NOTIFICATION_APPLICATION_FOCUS_OUT), Callable()]]:
+		hold.call(); ok(f.known, "held"); q[1].call(); frames.call(1); ok(not f.held, q[0]); if q[2].is_valid(): p._kept.clear(); ok(not f.command("dye"), "the key is free while %s" % q[0]); q[2].call()
+		frames.call(3); go.call(); ok(World.mine() == before and not f.held, "nothing happens when %s" % q[0])
+	hold.call(); p.dead = true; go.call(); ok(World.mine() == before, "nor when both come in one frame"); p.dead = false
+	for q in [["on a seat", func(): p.on = 9], ["at a wheel", func(): p.on = 0; p.vehicle = 9], ["on a serpent", func(): p.vehicle = 0; p.worm = 9]]: Settings.profile.look = Look.to_text(plain); hold.call(); q[1].call(); frames.call(2); go.call(); ok(Look.robe_of(World.mine()) == c, "got %s meanwhile" % q[0]); Settings.profile.look = Look.to_text(plain); hold.call(); go.call(); ok(Look.robe_of(World.mine()) == c, "begun %s" % q[0])
+	p.worm = 0; p.removing = true; hold.call(); ok(not p.removing, "what you were about to build is put away"); go.call(); ok(not f.command("else"), "other keys are not its own")
+	# answers of the picture come late and may belong to something else by then
+	var px := PackedByteArray(); for i in 81: px.append_array([0xf4, 0xa5, 0x92, 255])
+	key.call(true); p.command("dye"); var n: int = f._asked + 1; f._seen(px, n - 1); ok(not f.known, "an answer from the time before"); f._seen(px, n + 1); ok(f.colour == Color("f4a592"), "its own"); f._seen(PackedByteArray(), n); ok(f.colour == Color("f4a592"), "an older one overtaken"); f._end(); f._seen(px, n + 9); ok(not f.known, "nobody asks any more"); key.call(false); p._kept.clear()
+	# twelve in a moment: the first goes at once, then the last
+	w._told -= 500; told.clear(); for i in 12: w.wear(Look.dyed(plain, Color.from_hsv(i / 12.0, 0.3, 0.9)))
+	ok(told.size() == 1 and World.mine() == Look.dyed(plain, Color.from_hsv(11 / 12.0, 0.3, 0.9)), "you wear the last, one was told"); w._tell_look(); ok(told.size() == 1, "not before half a second"); w._told -= 500; w._tell_look(); w._told -= 500; w._tell_look(); ok(told.size() == 2 and told[1] == World.mine(), "then the last, once")
+	# the same colour on whatever is the robe, the cloak and the wrap, and on nothing else
+	var figs := Figures.new(); figs._paint = Image.create_empty(16, 4, false, Image.FORMAT_RGBAH); var d := Color("8fc48a"); var near := func(i: int, x: Color) -> bool: var y := figs._paint.get_pixel(i, 1); x = x.srgb_to_linear(); return absf(y.r - x.r) + absf(y.g - x.g) + absf(y.b - x.b) < 0.003
+	for r in Look.ROBES.size(): var l := Look.saint(5); l[Look.ROBE] = r; figs._row(1, l); var bare := range(12).map(func(i): return figs._paint.get_pixel(i, 1)); figs._row(1, Look.dyed(l, d)); var mine := [5 if r == 1 else 6, 8, 9]; ok(mine.all(func(i): return near.call(i, d)) and range(12).all(func(i): return i in mine or i == 5 or figs._paint.get_pixel(i, 1) == bare[i]), "%s, cloak and wrap" % Look.ROBES[r][1]); ok(near.call(5, Look.linen_of(Look.dyed(l, d))) and figs._paint.get_pixel(5, 1) != bare[5], "%s, its linen" % Look.ROBES[r][1])
+	# sleeves and body are one linen: what you see of yourself is what the others see
+	for r in Look.ROBES:
+		var arm := false; var trunk := false
+		for part in Mats.model("wear/" + r[0], true, 6):
+			for i in part.mesh.get_surface_count():
+				var m: ShaderMaterial = part.mesh.surface_get_material(i); if m.get_shader_parameter("dye") != 5: continue
+				for v: Vector3 in part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]: arm = arm or absf(v.x) > 0.22 and v.y > 0.95; trunk = trunk or absf(v.x) < 0.10 and v.y > 0.95
+		ok(arm and trunk, "%s: sleeves and body of one linen" % r[1])
+	figs.free()
+	# the page: a colour for the robe, a ready-made pilgrim and any other end it
+	var g := Likeness.new(); add_child(g); var frame := Control.new(); var body := VBoxContainer.new(); g.add_child(frame); frame.add_child(body); var dyed := Look.dyed(Look.saint(1), d); g.look = dyed.duplicate(); g.fill(body, frame, func(): pass); g.go(4)
+	var on := func(i: int) -> bool: return body.find_children("*", "", true, false).any(func(q): return q is Likeness.Swatch and q.on and q.color == Color(Look.CLOTHS[g.look[i]]))
+	for q in [[Look.CORD, 3], [Look.LINEN, 2], [Look.HAIRC, 1], [Look.TRIM, 0], [Look.ROBE, 4], [Look.CLOAK, 1], [Look.CLOAKC, 7], [Look.BANDC, 7]]: g._choose(q[0], q[1]); ok(Look.robe_of(g.look) == d and g.look[Look.DYE] == 1 and g.look[q[0]] == q[1], "%d leaves the dye" % q[0])
+	ok(not on.call(Look.WOOL), "no colour of the row is marked"); g._choose(Look.WOOL, g.look[Look.WOOL]); ok(g.look[Look.DYE] == 0 and World.mine() == g.look and on.call(Look.WOOL), "the colour it had below ends it"); g.undo(); ok(Look.robe_of(g.look) == d, "undone"); g._choose(Look.ROBE, 1); g._choose(Look.WOOL, 4); ok(g.look[Look.DYE] == 1, "linen has no wool"); g._choose(Look.LINEN, 4); ok(g.look[Look.DYE] == 0 and Look.robe_of(g.look) == Color(Look.CLOTHS[4]), "its linen is the robe")
+	g.look = dyed.duplicate(); g._become(1); ok(g.look == Look.saint(1), "a ready-made pilgrim is undyed"); g.look = dyed.duplicate(); g._any(); ok(g.look[Look.DYE] == 0, "so is any other"); g.free()
+	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
+	Settings.profile.look = had; Settings.temp = was; Settings._save_in = -1.0; for q: Node in [f, p, w.fx]: q.free()
+	for q: Node in [w.garden, w.tv, w.sky, w.builds, w.figs, w.ents, w.post, w.ink_quad]: q.free()
+	w.free()

@@ -62,6 +62,7 @@ static func prepare(o: Dictionary) -> void:
 		var c := _flat(s); s.techs.hooks = true; for k in ["", "behemoth", "leviathan"]: var e := s.spawn("harvester", c + Vector2(0, {behemoth = 110, leviathan = -110}.get(k, 0)), k); e.maxhp = 9e9; e.hp = 6.5e9; e.quiet = 1e9; e.yaw = 0.5; e.hopper = 0.58 * (Data.GIANTS[k].cap if k else 600.0)
 		s.spawn("thopter", c + Vector2(40, 0)).yaw = 0.5; var l := s.spawn("airlifter", c + Vector2(90, 60)); l.yaw = 0.5; l.state = "idle"
 	if n == "drum": s.techs.thumpers = true
+	if n == "dye": s.fac.add("windtrap", LILY, 0)
 	if o.has("fire"): s.gear["*"] = ["blade2", "blade3"]
 	if n == "ui": s.spawn("harvester", Vector2(30, 300)); s.spawn("airlifter", Vector2(-20, 330))
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
@@ -91,6 +92,7 @@ func start() -> void:
 	if a.shot == "mirror": var pl := w.player; pl.pos = w.terrain.at(Vector2(12, 178)); pl.body_yaw = float(a.get("yaw", "2.4")); pl.control = false; w.hud.open("likeness"); w.hud.cur.glass.go(int(a.get("tab", "0"))); pl._glass = 1.0; return
 	if a.shot == "beast": _beast(); return
 	if a.shot == "arms": _arms(); return
+	if a.shot == "dye": _dye(); return
 	if a.shot == "duel": _duel(); return
 	if a.shot in ["ride", "drum", "drive"]: _play(); return
 	if a.shot == "cab": _cabs(); return
@@ -298,6 +300,54 @@ func _eyes() -> void:
 		while t < e: await get_tree().process_frame; _go(p, q[5])
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0])
 	get_tree().quit()
+## `--shot dye`: a lily through your own eyes with the key held, you from behind once it is let go, then every raiment in that colour with cloak and wrap, and the page.
+## Your own arms with sword and with empty hands before and after. Last, somebody in a bed of lilies who has taken their colour. `--only lilies`: just that.
+const LILY := Vector2i(3, 88)
+func _dye() -> void:
+	var p := w.player; var f := w.feature("dye"); var out := String(a.out).trim_suffix(".png"); w.hud.visible = true; p.pos = w.terrain.at(Vector2(9.0, 187.5)); p.yaw = 0.0; p.body_yaw = 0.0; p.first_person = true; p._in = 1.0
+	var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, n])
+	var wait := func(n: int) -> void: for i in n: await get_tree().process_frame
+	var own := func(n: String) -> void:
+		var had := p.pitch; var yaw := p.yaw; p.control = false; p.first_person = true; p._in = 1.0
+		for q in EYES.filter(func(e): return e[0] in ["heavy1", "use"]):
+			p.weapon = q[1]; p.pose = q[1] << 5; p.pitch = q[4]; var e := t + 0.35
+			while t < e: await get_tree().process_frame
+			p.pose = q[2] | (q[1] << 5); e = t + q[3]
+			while t < e: await get_tree().process_frame
+			await snap.call("%s_%s" % [n, "sword" if q[1] else "hands"])
+		p.weapon = 0; p.pose = 0; p.pitch = had; p.yaw = yaw; p.control = true; await wait.call(20)
+	if a.get("only", "") == "lilies": await _lilies(snap, wait); print("SHOT dye"); get_tree().quit(); return
+	await own.call("before")
+	var stem := w.terrain.at((Vector2(LILY) + Vector2(0.55, 1.0)) * 2.0) + Vector3.UP * 2.4; for i in 12: var d := stem - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length()); await get_tree().process_frame
+	f.command("dye"); await wait.call(14); await snap.call("held"); _reads(f); f.released("dye"); p.first_person = false; p.dist = 3.2; await wait.call(12); await snap.call("worn")
+	var mine := World.mine(); await own.call("after"); w.hud.visible = false; p.control = false; p.camera_owned = false; p.puppet = true; p.pitch = 0.0; p.pose = 0
+	for r in Look.ROBES.size():
+		var l := mine.duplicate(); l[Look.ROBE] = r; l[Look.CLOAK] = 1; l[Look.CROWN] = 5 + r % 2; w.wear(l); p.cam.fov = 36.0; p.cam.look_at_from_position(p.pos + Vector3(1.7, 1.4, -3.4).rotated(Vector3.UP, p.body_yaw), p.pos + Vector3.UP * 0.95)
+		await wait.call(4); while not w.figs.dressed(): await get_tree().process_frame
+		await wait.call(8); await snap.call(Look.ROBES[r][1].to_lower())
+	w.hud.visible = true; p.puppet = false; p.camera_owned = true; w.hud.open("likeness"); w.hud.cur.glass.go(4); p._glass = 1.0; await wait.call(24); await snap.call("page"); w.hud.close(); await _lilies(snap, wait)
+	print("SHOT dye"); get_tree().quit()
+## The eye of the dye must have read what stands on the screen. Here the picture may be fetched, in the game never.
+func _reads(f: Feature) -> void:
+	var im := get_viewport().get_texture().get_image(); im.convert(Image.FORMAT_RGBA8); var n := Vector2i(DyeEye.N, DyeEye.N); var c := Look.robe_of(Look.dyed(World.mine(), Look.mean(im.get_region(Rect2i((im.get_size() - n) / 2, n)).get_data()))); print("DYE %s, on the screen %s" % [f.colour.to_html(false), c.to_html(false)])
+	if maxf(maxf(absf(c.r - f.colour.r), absf(c.g - f.colour.g)), absf(c.b - f.colour.b)) > 0.05: push_error("the dye reads another colour than the screen has")
+## The thickest bed of lilies near the spawn. The colour comes from one of them, with the key, like any other.
+func _lilies(snap: Callable, wait: Callable) -> void:
+	var p := w.player; var f := w.feature("dye"); var all := PackedVector3Array(); var side: float = Garden.LAYERS[3][0]
+	for i in range(-14, 15):
+		for j in range(-14, 15):
+			var L: Array = w.garden.nat.field(3, i, j, side, 1.0, null)
+			for k in range(0, L.size(), 2):
+				if Garden.KIND[L[k]] == "lily": var v: PackedFloat32Array = L[k + 1]; for q in range(0, v.size(), 12): all.append(Vector3(v[q + 3] + (i + 0.5) * side, v[q + 7], v[q + 11] + (j + 0.5) * side))
+	var best := Vector3.ZERO; var most := -1
+	for q in all:
+		var n := 0; for o in all: if q.distance_squared_to(o) < 16.0: n += 1
+		if n > most: most = n; best = q
+	print("LILIES %d round %s" % [most, best]); w.hud.visible = false; p.puppet = false; p.camera_owned = true; p.control = true; p.first_person = true; p._in = 1.0; p.pos = w.terrain.at(Vector2(best.x, best.z + 1.3)); await wait.call(30)
+	for i in 12: var d := best + Vector3.UP * 0.62 - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length()); await get_tree().process_frame
+	w.hud.visible = true; f.command("dye"); await wait.call(14); await snap.call("lily_held"); _reads(f); f.released("dye"); w.hud.visible = false; var l := World.mine(); l[Look.CLOAK] = 0; l[Look.ROBE] = 3; w.wear(l)
+	p.yaw = PI; p.body_yaw = PI; p.control = false; p.camera_owned = false; p.puppet = true; p.first_person = false; p._in = 0.0; p.pitch = 0.0; p.pos = w.terrain.at(Vector2(best.x, best.z)); p.cam.fov = 45.0
+	for q in [["lilies", 4.5], ["lilies_far", 16.0]]: var e := w.terrain.at(Vector2(best.x + q[1] * 0.3, best.z + q[1])); e.y = maxf(e.y, p.pos.y) + 1.6; p.cam.look_at_from_position(e, p.pos + Vector3.UP * 0.9); await wait.call(24); await snap.call(q[0])
 ## `--shot people`: eight at a time, each at something else, one picture every tenth of a second. Model, action, tool, speed, seconds between the starts, how long it lasts.
 const PEOPLE := [[0, 0, 0, 4.0, 9.0, 9.0], [1, 0, 1, 6.5, 9.0, 9.0], [0, 8, 2, 0.0, 9.0, 9.0], [0, 5, 1, 0.0, 1.2, 0.62], [1, 4, 1, 0.0, 0.8, 0.27], [0, 13, 0, 5.0, 1.2, 0.72], [1, 11, 1, 0.0, 9.0, 9.0], [2, 6, 1, 0.0, 9.0, 9.0]]
 func _people() -> void:
@@ -485,7 +535,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui", "carve"] + FRUIT.keys(): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui", "carve", "dye"] + FRUIT.keys(): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -587,7 +637,7 @@ static func _flat(s: Sim) -> Vector2:
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
 const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, crafter = 0, port = 0, pause = 0, rules = 0, chronicles = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
-const UI_VIEWS := ["spawn", "early", "main", "armed", "place", "hang", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "reading", "fruit", "curses", "voices", "silent", "dead_silent", "finale"]
+const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "place", "hang", "drive", "lift", "prompt", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "reading", "fruit", "curses", "voices", "silent", "dead_silent", "finale"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -604,6 +654,7 @@ func _ui() -> void:
 		match q:
 			"spawn", "early": s.techs.clear(); s.storage.clear(); s.credits = 0.0 if q == "spawn" else 412.0; s.level = 0; s.objective = 0 if q == "spawn" else Data.step("miner"); s.spice.nat.extracted = 0.0 if q == "spawn" else 640.0; s.threat = 0.0; s.fac.gen = 0.0; s.fac.draw = 0.0; m[3] = {}; m[6] = 100.0 if q == "spawn" else 62.0; m[5] = 0.0; secs = 1.4   # the finished step says so for 1.1 s, then the next slides in
 			"armed": p.weapon = 1; m[2] = 44.0; m[5] = 25.0; m[6] = 13.0; m[3] = {raw_spice = 100}; s.threat = 91.0; s.fac.sat = 0.5; s.fac.gen = 300.0
+			"more": Net.online = true; Pad.on = true; Pad._down = {back = "more"}; Pad.changed.emit()   # View held, with friends: the longest line of keys
 			"place": p.build = "refinery"
 			"hang": var f := _tablet(); f.hang(1); f._cost = {plate = 183, wire = 99999}; f._red = 13; f._show_card(); f._card.visible = true
 			"tablets": _tablet()._back = 14.0
@@ -657,6 +708,7 @@ func _ui() -> void:
 		Net.quiet = -1.0; Voice.staged = []; for i in 3: s.players.erase(2 + i)
 		if q == "chat": h._chat(false)
 		w._on("vote_end", ["ui", -2, []]); w.feature("votes").step(9.0)
+		if q == "more": Net.online = false; Pad.on = false; Pad._down = {}; Pad.changed.emit()
 		for x in h.toasts.get_children(): x.queue_free()
 		if "ban_t" in h: h.banner.visible = false
 		if is_instance_valid(h.last): h._stay(); p.control = false

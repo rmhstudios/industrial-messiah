@@ -50,6 +50,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | `page [key, line, day]`: a great moment. Each client paints its own picture of it | when it happens | 0, reliable |
 | client to host | `bite [rank]`: you ate the forbidden fruit that this rank ripened. The client hides it at once, and shows it again if the host still has it after 1.5 s | after holding the key | 0, reliable |
 | host to client | `ate [name, gift, curse, seconds]`: whose bite was first. The slower one only hears that nothing was left | when it happens | 0, reliable |
+| both | `look`: what somebody looks like, the bytes of `Look` | when it changes, at most twice a second, the last one always (`World.wear`) | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
 
 **Tablets** (`scripts/sim/parts/tablets.gd`), all on channel 0, reliable, when they happen:

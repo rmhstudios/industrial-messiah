@@ -70,7 +70,7 @@ func _arrive() -> void:   ## one a frame, so nobody sees it
 ## Is everything on that was asked for?
 func dressed() -> bool: return _coming.is_empty()
 func _row(row: int, b: PackedByteArray) -> void:
-	var c := func(i: int) -> Color: return Color(Look.COLOURS[i][b[i]] as String).srgb_to_linear()
+	var c := func(i: int) -> Color: return (Look.linen_of(b) if i == Look.LINEN else Look.robe_of(b) if b[Look.DYE] and i in [Look.robe(b), Look.CLOAKC, Look.BANDC] else Color(Look.COLOURS[i][b[i]] as String)).srgb_to_linear()
 	var own := func(n: String) -> Color: return (Mats.SLOTS[n][1] as Color).srgb_to_linear()
 	var skin: Color = c.call(Look.SKIN); var hair: Color = c.call(Look.HAIRC); var s0: Color = own.call("skin"); var h0: Color = own.call("hair"); var as_ := func(k: Color, from: Color, to: Color) -> Color: return Color(k.r * to.r / from.r, k.g * to.g / from.g, k.b * to.b / from.b)
 	var lip: Color = as_.call(skin, s0, own.call("lip")); var stub: Color = as_.call(skin, s0, own.call("stubble")) if b[Look.HAIRC] == 0 else skin.lerp(hair, 0.34); if b[Look.BEARD] == 6 or b[Look.BEARD] == 3: stub = skin

@@ -64,6 +64,15 @@ Whoever is chosen wears horns until the next raid is over, an hour at most. Raid
 
 It is a prank, so everybody reads who voted for whom, nobody loses progress, and the host or anyone for themselves can stay out of it.
 
+## The tree
+
+- One tree stands near the landing, and every rank ripens one fruit on it.
+- The fruit gives everybody one gift for good. What it is can be read beside it.
+- It also brings one curse for 20 minutes, which slows the crew, forbids it to run, fly or wear a halo, or only turns all robes to fig leaves. Nothing is ever taken away.
+- Any one person decides that for all, and everybody reads who did eat.
+- The host may keep the tree for himself.
+- Nothing in the guide speaks of curses. Whoever bites finds out.
+
 ## Tone
 
 Deadpan scripture. The prophecy is about throughput, and nobody in the game finds that odd. The garden is beautiful in earnest, the factory is earnest about ruining it. Text is short and never explains the joke. Quotes are King James wording. God is never shown, and nobody says who the messiah is.

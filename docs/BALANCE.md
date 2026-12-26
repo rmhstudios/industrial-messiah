@@ -9,6 +9,17 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 | Group of 4 | 31.9 h | 64 min | 27 min | +107 % |
 | Group of 8 | 33.2 h | 57 min | 32 min | +93 % |
 
+`fruit=1` lets somebody eat at every rank at once what the tree bears, gift and curse:
+
+| Crew, with fruit | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
+|---|---|---|---|---|
+| Solo | 30.6 h | 43 min | 29 min | +132 % |
+| Group of 2 | 32.0 h | 49 min | 26 min | +113 % |
+| Group of 4 | 30.4 h | 49 min | 30 min | +114 % |
+| Group of 8 | 30.5 h | 49 min | 28 min | +98 % |
+
+The order in which the gifts come moves this by up to an hour either way (`fruit=2`, `3` and so on draw another). The gains are as large as these 30 hours allow. The first values, 8 % for Abundance and Discernment, 6 % for Fruitfulness and 5 % for Understanding, brought eight people to the end in 28.0 h.
+
 The game does not end there. Fields grow back (`REGROW`, storms not counted here), so the model also plays ten hours past the last rank and fails if less than 10 % of the first load comes in.
 
 **Psalms** (`PSALMS`) are research without an end: labour, harvest, shelter and plenty. Each verse costs `PSALM_GROWTH` times the one before and gives a little more of the same. They are there for the hours between two big purchases, so that manna and money always have somewhere to go. Before them the longest wait was 101 minutes.
@@ -53,6 +64,7 @@ At 52 the whole base is gone. Two turrets are enough for the first raids, more t
 | What a giant is worth | `bulk`, `rate` in `GIANTS` |
 | Steps after the last rank | `LEGEND`, `LEGEND_DEPTH` |
 | Something to buy between two goals | `PSALMS`, `PSALM_GROWTH` |
+| What a forbidden fruit is worth | `gain` in `FRUIT.gifts`. Dominion, Lightness, Increase and Husbandry hardly move the hours |
 | Pace of one phase | that rank's `pct`, the `cost` of its tech |
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |
 | Punishing monoculture | `MARKET_RECOVERY`: selling one thing floods its price |

@@ -62,10 +62,10 @@ func second() -> void:
 	if s.ents.values().any(func(e): return e.kind == "worm" and e.home != 0): return   # one at a time
 	call_ = clampf(call_ + (B.noise * 0.083 if l else -0.4), 0.0, 100.0)
 	if call_ >= 100.0 and l: call_ = 0.0; var n: Array = l[s.rng.randi() % l.size()]; s.spawn_worm(n[0], false, false, "", "", n[3])
-## A serpent takes nobody's life for a joke: whoever wears bells, and everybody when it was bells that called it, worn
-## still or not. Online their machine answers a blow a moment later, so the one before may still be on its way.
+## A serpent that bells have called takes nobody's life for a joke, theirs who wear them or anybody else's, worn still or not. Any other
+## bites a wearer like everybody, or bells would be a cheap life insurance. Online their machine answers a blow a moment later, so the one before may still be on its way.
 func spare(p: Sim.P, n: float, e: Sim.Ent) -> float:
-	if not worn.has(p.peer) and e.home == 0: return n
+	if e.home == 0: return n
 	var l: Array = _owed.get(p.peer, []).filter(func(o): return s.time - o[0] < LINE); var through := clampf(p.hp - l.reduce(func(sum, o): return sum + o[1], 0.0) - B.spare, 0.0, n)
 	if s.trust and through > 0.0: l.append([s.time, through])
 	_owed[p.peer] = l; return through

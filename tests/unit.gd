@@ -688,11 +688,11 @@ func test_bells_serpent() -> void:
 	# what is called by steps is as it was, bells or not
 	s.ents.clear(); w = s.spawn_worm(b.p2()); pin.call(); w.pos = b.p2() + Vector2(40, 0); w.yaw = PI * 0.5; from = s.time; while w.state == "approach" and s.time < from + 70.0: s.tick()
 	ok(w.home == 0 and w.state == "emerge", "for steps it comes up: %s" % w.state); s.ents.clear()
-	# the bite of an ordinary one
-	w = s.spawn("worm", b.p2()); w.state = "emerge"; pin.call()
+	# what reaches people of one the bells called, and of an ordinary one
+	w = s.spawn("worm", b.p2()); w.state = "emerge"; w.home = 2; pin.call()
 	for q in [[100.0, 25.0], [30.0, 25.0], [20.0, 20.0]]: b.hp = q[0]; s._bite(w); ok(b.hp == q[1] and b.dead == 0.0 and b.pack == {plate = 5}, "bitten at %.0f: %.0f" % [q[0], b.hp])
-	b.hp = 20.0; got.clear(); s._bite(w); ok(not got.any(func(g): return g[0] == "hurt"), "a blow of nothing is none"); a.pos = b.pos; a.hp = 100.0; s._bite(w); ok(a.hp == 15.0 and b.hp == 20.0, "whoever wears none is hurt as before")
-	w.home = 2; a.hp = 100.0; s._bite(w); ok(a.hp == 25.0, "but not by the one the bells called"); part.worn.clear(); b.hp = 60.0; s._bite(w); ok(b.hp == 25.0, "nor whoever wore them"); w.home = 0; pin.call(); a.pos = s.terrain.at(Vector2(60, 60))
+	b.hp = 20.0; got.clear(); s._bite(w); ok(not got.any(func(g): return g[0] == "hurt"), "a blow of nothing is none"); a.pos = b.pos; a.hp = 100.0; s._bite(w); ok(a.hp == 25.0, "nor does whoever stands beside die of it"); part.worn.clear(); b.hp = 60.0; s._bite(w); ok(b.hp == 25.0, "nor whoever wore them"); pin.call()
+	w.home = 0; a.hp = 100.0; b.hp = 100.0; s._bite(w); ok(a.hp == 15.0 and b.hp == 15.0, "an ordinary one bites whoever wears bells as anybody else: %.0f %.0f" % [a.hp, b.hp]); w.home = 2; a.pos = s.terrain.at(Vector2(60, 60))
 	b.hp = 10.0; s.hurt_player(b, 5.0, Vector2.ZERO); ok(b.hp == 5.0, "raiders are not softened")
 	# on the wheel of a harvester that is bitten to pieces
 	b.hp = 50.0; var h := s.spawn("harvester", b.p2()); h.maxhp = 300.0; h.hp = 300.0; h.driver = 2; b.vehicle = h.id; s._bite(w); ok(not s.ents.has(h.id) and b.vehicle == 0 and b.hp == 25.0, "out of a broken harvester alive: %.0f" % b.hp)

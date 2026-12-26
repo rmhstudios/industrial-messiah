@@ -205,9 +205,10 @@ func _frame(dt: float) -> void:
 	if nxt: _fill(nxt, FILL_US); if nxt.jobs.is_empty(): var e := nxt; nxt = {}; _show(e, false)
 	var s := w.st; shown_ext = lerpf(shown_ext, s.ext, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(roundf(shown_ext)); credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
 	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); if prompt.visible: prompt_l.text = t.text; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on
+	overlay.visible = win == null or tab != "likeness"; if win and tab == "likeness" and not _foot(): close()
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
-	overlay.queue_redraw(); main.visible = win == null; radar.visible = win == null; right.visible = win == null or win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
+	overlay.queue_redraw(); main.visible = win == null; radar.visible = win == null; right.visible = win == null or tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
 	if Engine.get_process_frames() % 10 == 0: _hint()
 	perf.visible = Settings.v.stats; if perf.visible: perf.text = "%d fps   frame %.1f ms   script %.2f ms   sim %.2f ms\n%d draws   %.2f M tris   %d streams   scale %d %%" % [Engine.get_frames_per_second(), 1000.0 / maxf(1, Engine.get_frames_per_second()), w.frame_ms, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, w.fac.belts, get_viewport().scaling_3d_scale * 100]
 
@@ -398,6 +399,7 @@ func _key() -> String:
 			return "%s%d" % [s.claims, s.level] if market_tab == 3 else ""
 	return ""
 func _rebuild(anim := false) -> void:
+	if tab == "likeness" and cur and cur.tab == tab: return   # it looks after itself
 	var slot := _slot(); var key := _key(); if nxt: nxt.win.queue_free(); nxt = {}
 	if tab in KEEP and kept.has(slot) and kept[slot].key == key: _show(kept[slot], anim); return
 	var e := {tab = tab, slot = slot, key = key, live = [], jobs = [], scroller = null, y = 0}; _making = e; live = e.live; scroller = null; e.win = UI.frame(); e.win.set_meta("slot", slot); e.win.set_meta("keep", tab in KEEP); e.win.set_meta("turns", tab in ORDER); var c := UI.v(12); e.win.add_child(c); var sz := Vector2(1040, 640)
@@ -412,10 +414,13 @@ func _rebuild(anim := false) -> void:
 		"airfield": sz = Vector2(940, 630); _airfield(c)
 		"workshop": sz = Vector2(940, 610); _workshop(c)
 		"machine": sz = Vector2(652, 504); _machine(c)
-		"pause": sz = Vector2(432, 524); _pause(c)
+		"pause": sz = Vector2(432, 580); _pause(c)
+		"likeness": sz = Vector2(616, 780); c.add_theme_constant_override("separation", 10); e.glass = Likeness.new(); e.glass.in_ = w; root.add_child(e.glass); e.glass.fill(c, e.win, close); w.player.glass = e.glass
 		"invite": sz = Vector2(632, 344); _invite(c)
 		"settings": e.win.set_meta("back", "done"); sz = Vector2(996, 684); settings_page(c, self, func(): open("pause"))
-	e.scroller = scroller; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz, root); var k := minf(1.0, minf((root.size.x - 16.0) / sz.x, (root.size.y - 16.0) / sz.y)); e.win.scale = Vector2.ONE * k; e.win.pivot_offset = sz * Vector2(0.5, 1.0 if tab == "build" else 0.5); e.off = [e.win.offset_left, e.win.offset_top, e.win.offset_right, e.win.offset_bottom]
+	e.scroller = scroller; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz, root); var k := minf(1.0, minf((root.size.x - 16.0) / sz.x, (root.size.y - 16.0) / sz.y)); e.win.scale = Vector2.ONE * k; e.win.pivot_offset = sz * Vector2(0.5, 1.0 if tab == "build" else 0.5);
+	if tab == "likeness": e.win.pivot_offset.x = sz.x; e.win.anchor_left = 1.0; e.win.anchor_right = 1.0; e.win.offset_left = -sz.x - 24.0; e.win.offset_right = -24.0
+	e.off = [e.win.offset_left, e.win.offset_top, e.win.offset_right, e.win.offset_bottom]
 	var same: bool = not anim and not cur.is_empty() and cur.slot == slot; if same and is_instance_valid(cur.scroller): e.y = cur.scroller.scroll_vertical
 	_fill(e, FILL_US); if same and e.jobs: e.win.visible = false; nxt = e   # the old one stays up until this one is complete
 	else: _show(e, anim)
@@ -437,6 +442,7 @@ func _show(e: Dictionary, anim: bool) -> void:
 	if anim: UI.appear(win)
 	if e.y > 0 and scroller: scroller.set_deferred("scroll_vertical", e.y); e.y = 0
 func _put_away(e: Dictionary) -> void:
+	if e.has("glass"): w.player.glass = null; e.glass.queue_free()
 	if kept.has(e.slot) and kept[e.slot].win == e.win: e.win.visible = false; e.win.process_mode = Node.PROCESS_MODE_DISABLED
 	else: e.win.queue_free()
 ## While loading: makes a window completely, so that its letters and pictures are ready.
@@ -560,8 +566,10 @@ func _go(quit: bool) -> void:
 	var e := Net.save_now(); if e != "" and not _sure: _sure = true; toast("Could not save: %s. Choose it again to leave without saving." % e, "bad"); return
 	Net.stop(false); if quit: get_tree().quit()
 	else: Net.failed.emit("")
+## Only on your own feet can you look at yourself.
+func _foot() -> bool: return not w.player.dead and w.player.vehicle == 0 and w.player.worm == 0
 func _pause(c: Control) -> void:
-	_head(c, "Paused" if not Net.online else "Menu"); for q in [["Return", close, true], ["Invite friends", func(): open("invite"), false], ["Settings", func(): open("settings"), false], ["Deeds", func(): open("deeds"), false], ["Save now", func(): Net.save(true), false], ["Leave planet", _go.bind(false), false], ["Quit to desktop", _go.bind(true), false]]: var b := UI.button(q[0], q[1], q[2], 16); b.custom_minimum_size = Vector2(350, 44); b.visible = q[0] != "Save now" or Net.sim != null; c.add_child(b)
+	_head(c, "Paused" if not Net.online else "Menu"); for q in [["Return", close, true], ["Invite friends", func(): open("invite"), false], ["Your likeness", func(): open("likeness"), false], ["Settings", func(): open("settings"), false], ["Deeds", func(): open("deeds"), false], ["Save now", func(): Net.save(true), false], ["Leave planet", _go.bind(false), false], ["Quit to desktop", _go.bind(true), false]]: var b := UI.button(q[0], q[1], q[2], 16); b.custom_minimum_size = Vector2(350, 44); b.visible = Net.sim != null if q[0] == "Save now" else _foot() if q[0] == "Your likeness" else true; c.add_child(b)
 
 func _invite(c: Control) -> void:
 	_head(c, "Invite friends")

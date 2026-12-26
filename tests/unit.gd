@@ -323,10 +323,24 @@ func test_ride() -> void:
 	ok(b[4] < t.height(b[0], b[1]) + 0.3 and absf(b[3]) < 0.5, "lands and stands")
 	var j := NativeRide.new(); j.setup(t.nat)   # thrown about and stalled, it must never blow up
 	for i in 400: var s: Transform3D = j.sit(2, Vector2(sin(i * 0.9) * 3.0, i * 0.15), i * 0.7, Vector2(3.0, 4.2), [0.0, 0.001, 0.1, 0.016][i % 4]); ok(s.is_finite(), "springs stay finite") if not s.is_finite() else null
+## What a pilgrim looks like survives the settings file and the wire, and nonsense becomes somebody.
+func test_look() -> void:
+	ok(Look.plain().size() == Look.SIZE and Look.clean(Look.plain()) == Look.plain(), "the first pilgrim is valid")
+	for i in 300: var b := Look.any(i); ok(Look.clean(b) == b and Look.from_text(Look.to_text(b)) == b, "pilgrim %d survives being written down" % i) if Look.clean(b) != b or Look.from_text(Look.to_text(b)) != b else null
+	var bad := PackedByteArray(); bad.resize(400); bad.fill(255); bad[0] = 1; var c := Look.clean(bad)
+	ok(c.size() == Look.SIZE, "too long a row is cut"); ok(range(1, Look.SIZE).all(func(i): return c[i] < Look.span(i)), "every number is one that exists")
+	for v in [null, "", "zz", "0", 5, [], PackedByteArray(), PackedByteArray([99, 1, 1]), {}]: ok(Look.clean(v) == Look.plain() and Look.from_text(v) == Look.plain(), "%s is the first pilgrim" % [v])
+	ok(Look.clean(PackedByteArray([1, 4]))[Look.HAIR] == 4 and Look.clean(PackedByteArray([1, 4]))[Look.TALL] == Look.MID, "a row from before a list was added keeps what it says")
+	for i in Look.SAINTS.size(): ok(Look.clean(Look.saint(i)) == Look.saint(i), "%s is valid" % Look.SAINTS[i][0])
+	for i: int in Look.PARTS: for q: Array in Look.PARTS[i]: ok(q[0] == "" or ResourceLoader.exists("res://assets/models/wear/%s.glb" % q[0]), "there is a model for %s" % q[1])
+	var t := load("res://assets/ui/likeness.png") as Texture2D; for r in Look.ROWS.size(): var n: int = Look.SAINTS.size() if Look.ROWS[r] == Look.SIZE else Look.span(Look.ROWS[r]); ok(n * Look.CELL <= t.get_width() and (r + 1) * Look.CELL <= t.get_height(), "there is a picture for every choice, run tools/looks.sh assets/ui/likeness.png icons") if n * Look.CELL > t.get_width() or (r + 1) * Look.CELL > t.get_height() else null
+	var s := Sim.new(5); var told := []; s.emit = func(m, d, peer): if m == "look": told.append([d, peer])
+	s.join(1, "a"); s.join(2, "b"); s.request(2, "look", [Look.any(3)]); s.request(2, "look", [Look.any(3)]); s.request(1, "look", ["nonsense"])
+	ok(told.size() == 2 and told[0] == [[2, Look.any(3)], -2], "a look is told once, to the others"); ok(s.welcome().looks == {1: Look.plain(), 2: Look.any(3)}, "who joins later learns what everybody looks like")
 ## Capes stay outside the body and whole, in a run, a fight and a storm.
 func test_cape() -> void:
 	for mode in ["run", "fight", "storm"]:
-		var f := NativeFigures.new(); f.setup(4); var id := f.spawn(0, 1.0); var p := Vector3(5, 0, 5); var deep := 0.0; var long := 0.0; f.blow(Vector3(13, 0, 7) if mode == "storm" else Vector3(1.9, 0, 1.1))
+		var f := NativeFigures.new(); f.setup(4); var id := f.spawn(0, 1.0); f.dress(id, [0, 0, 0, 0, 0, f.part(2)], 0, 1.0, 1.0); var p := Vector3(5, 0, 5); var deep := 0.0; var long := 0.0; f.blow(Vector3(13, 0, 7) if mode == "storm" else Vector3(1.9, 0, 1.1))
 		for q in 240:
 			var act: int = [4, 0, 5, 6][q / 24 % 4] if mode == "fight" else 0; var v := Vector3(0, 0, -8.2 * minf(1.0, q / 20.0)) if mode == "run" else Vector3.ZERO
 			p += v / 60.0; f.put(id, p, 0.0, 0.0, act, v.length(), 0.0, 1, 0.0, 0.0); f.update(1.0 / 60, p, 100.0, [], 4); var s: Vector4 = f.cape_state(id); ok(s.is_finite(), "cape finite") if not s.is_finite() else null
@@ -334,7 +348,7 @@ func test_cape() -> void:
 		ok(deep < (0.04 if mode == "fight" else 0.03) and long < (3.6 if mode == "fight" else 2.7), "cape in a %s: %.3f m inside, stretched %.2f" % [mode, deep, long])
 func test_figures_spin() -> void:
 	for hz: int in [20, 60, 144, 240, 1000]:
-		var dt := 1.0 / hz; var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); var yaw := 0.0; var broken := 0; var far := 0.0; var p := Vector3(5, 0, 5)
+		var dt := 1.0 / hz; var f := NativeFigures.new(); f.setup(2); var id := f.spawn(0, 1.0); f.dress(id, [0, 0, 0, 0, 0, f.part(2)], 0, 1.0, 1.0); var yaw := 0.0; var broken := 0; var far := 0.0; var p := Vector3(5, 0, 5)
 		for q in mini(hz * 6, 3000):
 			var t := q * dt; yaw = wrapf(yaw + dt * 9.0, -PI, PI); p += Vector3(-sin(yaw), 0, -cos(yaw)) * 3.0 * dt; f.put(id, p, yaw, wrapf(yaw + 2.0, -PI, PI), [4, 0, 5, 4, 6][int(t * 3.0) % 5], 3.0, sin(t * 7.0) * 1.4, 1, 0.0, 0.0); f.update(dt, p, 100.0, [], 2)
 			for j in 16:

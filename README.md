@@ -12,6 +12,7 @@ The industrialization of paradise, for 1 to 8 players. Gather manna by hand, the
 | ![Workshops, streams and sunflowers at noon](media/refinery.jpg) | ![The same garden at night](media/night.jpg) |
 | ![A harvester gathers manna](media/harvester.jpg) | ![The serpent opens its eye](media/worm.jpg) |
 | ![Riding a serpent](media/ride.jpg) | ![Four houses send their knights](media/raid.jpg) |
+| ![Choose what you look like](media/likeness.jpg) | ![Raiment, hems and colours](media/raiment.jpg) |
 | ![The river through your own eyes](media/hands.jpg) | ![A wheel in the middle of a wheel](media/wheels.jpg) |
 
 Straight from the game. Piano: Salamander Grand by Alexander Holm, CC BY 3.0.
@@ -35,6 +36,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Alt | roll | F | autopilot, in a harvester |
 | 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
+
+**Choose your likeness** in the title or the menu: hair, beard, face, raiment, crown and light, in any colour. Your crew sees it at once.
 
 **You start with nothing but a cottage in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and granaries for stores, a mast to trade, a bed to wake in. Rubble can be mended for half the price.
 

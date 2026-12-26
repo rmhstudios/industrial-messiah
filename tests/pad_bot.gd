@@ -110,9 +110,16 @@ func windows() -> void:
 	await chord("right"); await wait(0.6); var c := s.credits; s.storage.raw_spice = 500; await wait(0.7); await press("a"); await wait(0.3); check("sells with A: %s" % words(Pad.at), s.credits > c)
 	for i in 5: await press("rb"); await wait(0.5); if Pad.at == null: check("highlight in market page %d" % hud.market_tab, false)
 	check("market pages go round", hud.market_tab == 0); await press("b")
-	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await go("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await press("start"); check("Start closes it", hud.win == null)
+	await press("start"); await wait(0.2); check("Start opens the menu on %s" % words(Pad.at), hud.tab == "pause" and words(Pad.at) == "Return"); check("Settings", await go("Settings")); await press("a"); await wait(0.2); check("opens", hud.tab == "settings"); await press("b"); check("B returns to the menu", hud.tab == "pause"); await mirror(hud); await press("start"); await wait(0.2); await press("start"); check("Start closes it", hud.win == null)
 	await chord("a"); await frames(3); check("chat opens with letters", hud.chat.visible and Pad.typing()); await press("a"); await press("start"); await wait(0.2); check("sent", not hud.chat.visible and w.player.control and not Pad.typing()); await chord("y"); check("interface away", not hud.root.visible); await chord("y")
 
+## What you look like, by the controller alone.
+func mirror(hud) -> void:
+	check("Your likeness", await go("Your likeness")); await press("a"); await wait(1.0); check("opens", hud.tab == "likeness" and w.player.glass != null and not w.player.inside()); var g: Likeness = w.player.glass
+	axis("rx", 1.0); await wait(0.3); axis("rx", 0.0); check("the right stick turns: %.2f" % g.spin, absf(g.spin - 0.35) > 0.2); await press("rb"); await press("rb"); check("RB turns the page", g.tab == 2)
+	var was := g.look.duplicate(); await go("Done"); for i in 3: await press("down")
+	await press("right"); await press("a"); await wait(0.4); check("A picks another: %s" % [g.look != was], g.look != was); check("it is on, and the host knows", Net.sim.players[w.my_id].guise == g.look and World.mine() == g.look)
+	g.undo(); check("and back", g.look == was); await wait(0.4); await press("b"); check("B closes", hud.win == null and w.player.glass == null and w.player.control)
 ## A station by the controller alone: walk up, X, the highlight is on something useful, A buys, B closes.
 func stations() -> void:
 	var s := Net.sim; var hud = w.hud; s.techs.harvester = true; s.credits = 1e7; for k in Data.HARVESTER_COST: s.storage[k] = 900

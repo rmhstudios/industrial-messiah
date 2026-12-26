@@ -61,6 +61,14 @@ const USE: i32 = 18;
 const LAMP: i32 = 3;
 const PICK: i32 = 4;
 const STAKE: i32 = 5;
+/// What somebody can have on at once: hair, beard, raiment, crown, light, cloak. Each is a model of its own, see `part`. 0 is nothing.
+const WORN: usize = 6;
+/// Where a part sits: on the head, which nobody sees of themselves, or hanging from the shoulders as simulated cloth.
+const ON_HEAD: u8 = 1;
+const ON_BACK: u8 = 2;
+const SHADELESS: u8 = 4;
+/// How simply a body is drawn: close by, further off, far away, and as a shadow only.
+const LEVELS: usize = 4;
 const ROW: usize = (J + 2) * 12 + 4; // joints, then the tool, then the right and the left hand, which turn with what they hold
 
 fn s(a: f32, b: f32, x: f32) -> f32 { crate::noise::smooth(a, b, x) }
@@ -115,7 +123,7 @@ struct Fig {
     t: f32, life: f32, combo: u32, seed: u32, last: Vector3, vel: Vector3, acc: Vector3, face: Spring, phase: f32, going: bool, foot: [Foot; 2], steps: u32,
     ik: f32, hip: Spring, side: f32, head: Spring, nod: Spring, run: Spring, lag: Spring, over: Spring, drop: Spring, lean: [Spring; 2], arm: [Spring; 2], off: [Spring; 3], step_y: Spring, cape: [Spring; 2], blend: [Blend; J], flash: f32, fell: f32, out: [Transform3D; J],
     eyes: Option<(f32, f32)>, hold: Spring, sway: [Spring; 2], tool: i32, stow: f32, swing: [Spring; 3], jolt: [Spring; 2],
-    held: [Basis; J], fists: [Transform3D; 2], arc: Vec<Edge>, squat: Spring, lift: Spring, grip: Spring, grab: f32, fade: f32, way: f32, // knees that give, clearance above the ground, second hand on the handle, half life of the old motion, which way a fall or a leap goes
+    held: [Basis; J], fists: [Transform3D; 2], wears: [u8; WORN], guise: u16, tall: f32, broad: f32, arc: Vec<Edge>, squat: Spring, lift: Spring, grip: Spring, grab: f32, fade: f32, way: f32, // knees that give, clearance above the ground, second hand on the handle, half life of the old motion, which way a fall or a leap goes
 }
 
 /// Actions that move the whole body. All others leave the legs to `walk`.
@@ -387,12 +395,20 @@ fn leg(h: Vector3, a: Vector3, pole: Vector3, i: usize) -> (Basis, Basis, Vector
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-pub struct NativeFigures { f: Vec<Fig>, bufs: [Vec<f32>; 12], view: (Vector3, f32, f32, f32), tex: Vec<f32>, rows: usize, born: u32, land: Option<Gd<NativeTerrain>>, steps: Vec<f32>, capes: Vec<Option<Box<Cape>>>, sheet: Vec<f32>, wind: Vector3, clock: f32, drawn: bool, base: Base<RefCounted> }
+pub struct NativeFigures { f: Vec<Fig>, bufs: Vec<Vec<f32>>, live: Vec<bool>, parts: Vec<u8>, usual: [u8; WORN], view: (Vector3, f32, f32, f32), tex: Vec<f32>, rows: usize, born: u32, land: Option<Gd<NativeTerrain>>, steps: Vec<f32>, capes: Vec<Option<Box<Cape>>>, sheet: Vec<f32>, wind: Vector3, clock: f32, drawn: bool, base: Base<RefCounted> }
 
 #[godot_api]
 impl NativeFigures {
-    #[func] fn setup(&mut self, rows: i64) { self.drawn = true; self.rows = rows as usize; self.tex = vec![0.0; self.rows * ROW]; self.sheet = vec![0.0; (CAPES + 1) * POINTS * 4];
+    #[func] fn setup(&mut self, rows: i64) { self.drawn = true; self.parts = vec![0, 0, ON_BACK]; self.bufs = vec![Vec::new(); 3 * LEVELS]; self.live = vec![false; 3 * LEVELS]; self.rows = rows as usize; self.tex = vec![0.0; self.rows * ROW]; self.sheet = vec![0.0; (CAPES + 1) * POINTS * 4];
         let still = [Transform3D::IDENTITY; J]; let mut c = Cape::new(); for _ in 0..90 { c.step(&still, Transform3D::IDENTITY, 1.0, Vector3::ZERO, [0.0; 5], 1.0 / 60.0, crate::cloth::STEP); } c.write(Transform3D::IDENTITY, &mut self.sheet[..POINTS * 4]);
+    }
+    /// One more thing to wear -> its number. The meshes for `update` are LEVELS a number, in this order. flags: ON_HEAD, ON_BACK, SHADELESS.
+    #[func] fn part(&mut self, flags: i64) -> i64 { if self.parts.len() > 250 { return 0; } self.parts.push(flags as u8); self.bufs.extend((0..LEVELS).map(|_| Vec::new())); self.live.extend([false; LEVELS]); self.parts.len() as i64 - 1 }
+    /// What every pilgrim has on who was not told otherwise.
+    #[func] fn usual(&mut self, wears: PackedInt32Array) { self.usual = self.worn(&wears); }
+    /// wears: up to six numbers from `part`. guise: row of the colours and proportions in Mats.guise. tall and broad: 1 is the common measure.
+    #[func] fn dress(&mut self, i: i64, wears: PackedInt32Array, guise: i64, tall: f32, broad: f32) {
+        let w = self.worn(&wears); let Some(f) = self.f.get_mut(i as usize) else { return }; let ok = |v: f32| if v.is_finite() { v.clamp(0.8, 1.25) } else { 1.0 }; f.wears = w; f.guise = guise.clamp(0, 255) as u16; f.tall = ok(tall); f.broad = ok(broad);
     }
     /// Is this frame a new drawing? `rate`: drawings a second, 0 for as many as there are frames. Takes real time, so poses change as
     /// often when the world is slowed down.
@@ -421,10 +437,11 @@ impl NativeFigures {
     fn spawn(&mut self, model: i64, scale: f32) -> i64 {
         self.born = self.born.wrapping_add(1); let z = Spring::default();
         let n = Fig { model: model as u8, alive: true, fresh: true, pos: Vector3::ZERO, yaw: 0.0, look: 0.0, anim: 0, was: 0, weapon: 1, speed: 0.0, eye: 0.0, cols: [0.0; 3], scale, hand: Transform3D::IDENTITY, t: 0.0, life: hash(self.born) * 40.0, combo: 0, seed: self.born, last: Vector3::ZERO, vel: Vector3::ZERO, acc: Vector3::ZERO, face: z, phase: 0.0, going: false, foot: [Foot::default(); 2], steps: 0,
-            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J], eyes: None, hold: z, sway: [z; 2], tool: 1, stow: 0.0, swing: [z; 3], jolt: [z; 2], held: [Basis::IDENTITY; J], fists: [Transform3D::IDENTITY; 2], arc: Vec::new(), squat: z, lift: z, grip: z, grab: 0.0, fade: 0.05, way: 1.0 };
+            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J], eyes: None, hold: z, sway: [z; 2], tool: 1, stow: 0.0, swing: [z; 3], jolt: [z; 2], held: [Basis::IDENTITY; J], fists: [Transform3D::IDENTITY; 2], wears: if model == 0 { self.usual } else { [0; WORN] }, guise: 0, tall: 1.0, broad: 1.0, arc: Vec::new(), squat: z, lift: z, grip: z, grab: 0.0, fade: 0.05, way: 1.0 };
         if let Some(i) = self.f.iter().position(|f| !f.alive) { self.f[i] = n; if let Some(c) = self.capes.get_mut(i) { *c = None; } return i as i64; }
         if self.f.len() >= self.rows { return -1; } self.f.push(n); self.f.len() as i64 - 1
     }
+    fn worn(&self, wears: &PackedInt32Array) -> [u8; WORN] { let mut w = [0; WORN]; for (o, &p) in w.iter_mut().zip(wears.as_slice()) { *o = if p > 2 && (p as usize) < self.parts.len() { p as u8 } else { 0 }; } w }
     #[func] fn release(&mut self, i: i64) { if let Some(f) = self.f.get_mut(i as usize) { f.alive = false; } }
     /// Take over someone's body and motion, for the moment they fall.
     #[func]
@@ -470,7 +487,7 @@ impl NativeFigures {
     #[func]
     fn update(&mut self, dt: f32, cam: Vector3, radius: f32, meshes: Array<Rid>, capacity: i64) -> PackedByteArray {
         let cap = capacity as usize; for b in &mut self.bufs { b.clear(); } let r2 = radius * radius; let mut row = 0usize; self.steps.clear(); let mut made = Vec::new(); if self.capes.len() < self.f.len() { self.capes.resize_with(self.f.len(), || None); } let mut hang: Vec<(usize, usize, Transform3D)> = Vec::new();
-        let drawn = self.drawn; let land = self.land.as_ref().map(|l| l.bind()); let ground = |x: f32, z: f32| land.as_ref().map_or(0.0, |l| l.height(x, z));
+        let drawn = self.drawn; let parts = std::mem::take(&mut self.parts); let land = self.land.as_ref().map(|l| l.bind()); let ground = |x: f32, z: f32| land.as_ref().map_or(0.0, |l| l.height(x, z));
         for (i, f) in self.f.iter_mut().enumerate() {
             if !f.alive { continue; } let away = (f.pos - cam).length_squared(); if away > r2 { f.fresh = true; self.capes[i] = None; continue; }
             made.clear(); f.animate(dt.clamp(1e-4, 0.1), drawn, &ground, &mut made);
@@ -485,13 +502,18 @@ impl NativeFigures {
             }
             for (n, o) in f.fists.iter().enumerate() { let at = J * 12 + 4 + n * 12; let q = &mut base[at..at + 12]; for a in 0..3 { let w = o.basis.rows[a]; q[a * 4] = w.x; q[a * 4 + 1] = w.y; q[a * 4 + 2] = w.z; q[a * 4 + 3] = [o.origin.x, o.origin.y, o.origin.z][a]; } }
             let (ahead, wide, near, mid) = self.view; let d = f.pos + Vector3::UP * f.scale - cam; let along = d.dot(ahead); let seen = wide <= 0.0 || along > -3.0 && (d.length_squared() - along * along).max(0.0).sqrt() < along.max(0.0) * wide + 3.0 * (1.0 + wide);
-            let (sy, cy) = f.face.x.sin_cos(); let (c, up) = if f.model == 0 { (f.scale * 0.86, f.scale * 1.05) } else { (f.scale, f.scale) }; let y = f.pos.y + f.step_y.x; let mut slot = 0;
-            if f.model != 1 && away < CAPE_NEAR * CAPE_NEAR && (seen || away < 144.0) && hang.len() < CAPES { slot = hang.len() + 1; hang.push((i, slot, Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(c, up, c)), Vector3::new(f.pos.x, y, f.pos.z)))); } else { self.capes[i] = None; }
-            let me = [cy * c, 0.0, sy * c, f.pos.x, 0.0, up, 0.0, y, -sy * c, 0.0, cy * c, f.pos.z, row as f32, f.cols[0] + slot as f32 * 8.0, f.cols[1], if f.anim == DEAD && f.model != 0 { -1.0 - (f.t - 0.25).max(0.0) } else { f.cols[2] }];
+            let (sy, cy) = f.face.x.sin_cos(); let (c, up) = if f.model == 0 { { let (tall, broad) = if f.eyes.is_some() { (1.0, 1.0) } else { (f.tall, f.broad) }; (f.scale * 0.86 * broad, f.scale * 1.05 * tall) } } else { (f.scale, f.scale) }; let y = f.pos.y + f.step_y.x; let mut slot = 0;
+            let cloaked = parts[f.model as usize] & ON_BACK != 0 || f.wears.iter().any(|&w| parts[w as usize] & ON_BACK != 0);
+            if cloaked && away < CAPE_NEAR * CAPE_NEAR && (seen || away < 144.0) && hang.len() < CAPES { slot = hang.len() + 1; hang.push((i, slot, Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(c, up, c)), Vector3::new(f.pos.x, y, f.pos.z)))); } else { self.capes[i] = None; }
+            let me = [cy * c, 0.0, sy * c, f.pos.x, 0.0, up, 0.0, y, -sy * c, 0.0, cy * c, f.pos.z, row as f32, f.cols[0] + (slot * 8 + f.guise as usize * 256) as f32, f.cols[1], if f.anim == DEAD && f.model != 0 { -1.0 - (f.t - 0.25).max(0.0) } else { f.cols[2] }];
             let level = if wide <= 0.0 || away < near { 0 } else if away < mid { 1 } else { 2 };
-            for k in [if seen { level } else { 9 }, 3] { if k < 4 { let b = &mut self.bufs[f.model as usize + 3 * k]; if b.len() < cap * 16 { b.extend_from_slice(&me); } } }
+            for m in std::iter::once(f.model).chain(f.wears.iter().copied().filter(|&w| w > 0)) {
+                let flags = parts[m as usize]; let mut put = |k: usize| { let b = &mut self.bufs[m as usize * LEVELS + k]; if b.len() < cap * 16 { b.extend_from_slice(&me); } };
+                if seen && !(f.eyes.is_some() && flags & ON_HEAD != 0) { put(level); } if flags & SHADELESS == 0 { put(LEVELS - 1); }
+            }
             row += 1; if row >= self.rows { break; }
         }
+        self.parts = parts;
         // Capes hang from the finished pose. The ground under each one is taken as a plane, so they can run side by side.
         let mut work: Vec<_> = hang.iter().map(|&(i, slot, root)| { let p = root.origin; let (a, b, c) = (ground(p.x, p.z), ground(p.x + 0.6, p.z), ground(p.x, p.z + 0.6)); (i, slot, root, [p.x, p.z, a, (b - a) / 0.6, (c - a) / 0.6], self.capes[i].take().unwrap_or_else(|| Box::new(Cape::new()))) }).collect();
         let figs: Vec<([Transform3D; J], f32)> = work.iter().map(|w| (self.f[w.0].out, self.f[w.0].scale)).collect(); let wind = self.wind; let dt = dt.clamp(0.0, 0.1);
@@ -499,7 +521,10 @@ impl NativeFigures {
         work.par_iter_mut().zip(figs.par_iter()).zip(rows.par_iter_mut()).for_each(|((w, f), row)| { let h = if (w.2.origin - cam).length_squared() < 100.0 { crate::cloth::STEP } else { crate::cloth::STEP * 2.0 }; w.4.step(&f.0, w.2, f.1, wind, w.3, dt, h); w.4.write(w.2, row); });
         for w in work { self.capes[w.0] = Some(w.4); }
         let mut rs = RenderingServer::singleton();
-        for (k, b) in self.bufs.iter_mut().enumerate() { let c = (b.len() / 16) as i32; b.resize(cap * 16, 0.0); if k >= meshes.len() { continue; } let id = meshes.at(k); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); rs.multimesh_set_visible_instances(id, c); }
+        for (k, b) in self.bufs.iter_mut().enumerate() {
+            let c = (b.len() / 16) as i32; if k >= meshes.len() || (c == 0 && !self.live[k]) { continue; } self.live[k] = c > 0; let id = meshes.at(k); rs.multimesh_set_visible_instances(id, c);
+            if c > 0 { b.resize(cap * 16, 0.0); rs.multimesh_set_buffer(id, &PackedFloat32Array::from(b.as_slice())); }
+        }
         let bytes: Vec<u8> = self.tex.iter().flat_map(|v| v.to_le_bytes()).collect(); PackedByteArray::from(bytes)
     }
 }

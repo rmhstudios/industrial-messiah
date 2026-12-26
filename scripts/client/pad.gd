@@ -124,6 +124,7 @@ func _process(dt: float) -> void:
 	_track(); var r := root(); if r == null: return
 	var ls := zone(Vector2(_ax[0], _ax[1]), 0.3); var rs := zone(Vector2(_ax[2], _ax[3]), 0.2); var pan = r.get_meta("pan") if r.has_meta("pan") else null
 	if pan: pan.call(ls, rs.y, dt)
+	elif rs != Vector2.ZERO and r.has_meta("turn"): r.get_meta("turn").call(rs, dt)
 	elif rs != Vector2.ZERO: _roll(rs * 1100.0 * dt)
 	var s := ""; for k in SIDES: if _down.has(k): s = k
 	if s == "" and pan == null and ls.length() > 0.4: s = ("right" if ls.x > 0 else "left") if absf(ls.x) > absf(ls.y) else ("down" if ls.y > 0 else "up")
@@ -238,7 +239,7 @@ func _press() -> void:
 	elif at is OptionButton: _pick((at.selected + 1) % at.item_count)
 	else: at.pressed.emit()
 func tabs() -> Control:
-	var r := root(); if r: for t in get_tree().get_nodes_in_group("tabs"): if r.is_ancestor_of(t) and t.is_visible_in_tree() and t.get_parent().get_index() == 0: return t
+	var r := root(); if r: for t in get_tree().get_nodes_in_group("tabs"): if r.is_ancestor_of(t) and t.is_visible_in_tree() and (t.get_parent().get_index() == 0 or t.has_meta("main")): return t
 	return null
 func _tab(d: int) -> void:
 	var t := tabs(); if t == null: return

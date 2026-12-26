@@ -37,7 +37,8 @@ func _ready() -> void:
 	if args.get("bot", "") == "title": add_child(load("res://tests/title_bot.gd").new()); return
 	if args.has("past"): menu.past = args.past
 	if args.has("quote"): var ld := Loading.new(); Loading._i = int(args.quote) - 1; add_child(ld); ld.t = 2.0; for k in 4: await get_tree().process_frame
-	if args.has("menushot"): menu.past = args.get("past", ""); menu.go(args.menushot, false); for k in 14: await get_tree().process_frame
+	if args.has("menushot"): menu.past = args.get("past", ""); menu.go(args.menushot, false); if args.has("tab"): menu.glass.go(int(args.tab))
+	if args.has("menushot"): for k in 14: await get_tree().process_frame
 	if args.get("pad", "") == "letters": Pad.type(Pad._targets(menu.panel).filter(func(c): return c is LineEdit)[0]); for k in 6: await get_tree().process_frame
 	if args.has("at"):   # the living title at these seconds, one picture each
 		if args.has("view"): TitleScene.view = String(args.view).split_floats(","); menu.visible = false
@@ -54,7 +55,8 @@ func _menu() -> void:
 func _live() -> void:
 	for i in 3: await get_tree().process_frame
 	if scene and Net.sim == null and not Net.online: scene.free(); scene = null   # its simulation was stopped to try another one
-	if menu and scene == null and Net.sim == null and not Net.online and (args.has("at") or args.get("bot", "") == "title" or not args.has("menushot") and Settings.preset != 0 and DisplayServer.get_name() != "headless"): Net.host({seed = 5, crew = 0, name = "title", title = true}, false)
+	if menu and menu.glass == null and scene and Settings.preset == 0 and not args.has("menushot") and args.get("bot", "") != "title": menu.bg.material.set_shader_parameter("gone", 0.0); menu.bg.show(); Net.stop(false); scene.free(); scene = null; return   # it was only there to be looked at
+	if menu and scene == null and Net.sim == null and not Net.online and (args.has("at") or menu.glass and DisplayServer.get_name() != "headless" or args.get("bot", "") == "title" or not args.has("menushot") and Settings.preset != 0 and DisplayServer.get_name() != "headless"): Net.host({seed = 5, crew = 0, name = "title", title = true}, false)
 func _title(d: Dictionary) -> void:
 	TitleScene.prepare(Net.sim); d.stats = Net.sim.welcome().stats; scene = World.new(); add_child(scene); scene.setup(d); var ti := TitleScene.new(); ti.w = scene; scene.director = ti; scene.add_child(ti); ti.start(); Pad.host = menu; Pad.mouse(true); menu.reveal()
 func _on(m: String, d: Variant) -> void:

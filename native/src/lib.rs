@@ -12,6 +12,7 @@ mod leaves;
 mod mac_rays;
 mod mic;
 mod noise;
+mod rails;
 mod ride;
 mod sand;
 mod saves;

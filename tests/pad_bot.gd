@@ -7,7 +7,7 @@ var good := true; var device := 0
 func run() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # goes on while the world stands still
 	var only: String = get_parent().args.get("only", ""); looks(); if only: await press("down")   # --only tablets: just that. Some parts need what those before them built
-	for part in (["land"] + Array(only.split(","))) if only else ["title", "land", "body", "fight", "building", "windows", "features", "tablets", "stations", "vehicles", "trouble"]: await call(part)
+	for part in (["land"] + Array(only.split(","))) if only else ["title", "land", "body", "fight", "building", "windows", "features", "carrying", "tablets", "stations", "vehicles", "trouble"]: await call(part)
 	print("BOT pad %s" % ("OK" if good else "FAILED"))
 	await wait(0.2); get_tree().quit(0 if good else 1)
 func note(s: String) -> void: print("  %6.1f s  %s" % [t, s])
@@ -179,12 +179,20 @@ func features() -> void:
 	await press("r3"); await press("r3")
 	f.mine = true; mouse(true, MOUSE_BUTTON_RIGHT); mouse(false, MOUSE_BUTTON_RIGHT); check("right mouse", f.heard() == [["guard", true], ["guard", false]]); f.mine = false
 	await press("start"); await press("start"); await press("start"); await wait(0.2); check("its window is in the menu", await go("Probe")); await press("a"); await wait(0.2); check("and opens", hud.tab == "probe" and hud.win.custom_minimum_size == Vector2(500, 300)); check("reach its button", await go("Poke")); await press("a"); check("which works", f.heard() == [["poke"]]); await press("b"); check("B closes it", hud.win == null)
-	# pranks: the host's rule, my own word and the other's. Nothing to be seen of them until a feature needs them
+	# pranks: the host's rule, my own word and the other's. Without a feature that needs them nothing is to be seen of them
 	var rules := Data.RULES; Data.RULES = {}; await press("start"); await wait(0.2); check("no rules, no window", shows("Your likeness") and not shows("World rules")); await press("start"); hud.set_tab = 3; hud.open("settings"); await frames(3); check("nor an option", shows("Camera shake") and not shows("Pranks")); Data.RULES = {pranks = "Pranks"}; hud.redo_settings(); await frames(3); check("with a rule there is one", shows("Pranks")); hud.set_tab = 0; hud.close(); await wait(0.2)
 	s.join(2, "Bo"); await wait(0.7); check("Bo may be pranked, a stranger and I may not", w.may_prank(2) and not w.may_prank(9) and not w.may_prank(1)); check("I decide here", w.chief())
 	await press("start"); await wait(0.2); check("World rules", await go("World rules")); await press("a"); await wait(0.2); await press("a"); await wait(0.2); check("A forbids pranks", hud.tab == "rules" and not s.rules.pranks and not w.may_prank(2)); await press("b"); check("B goes back to the menu", hud.tab == "pause"); await go("World rules"); await press("a"); await wait(0.2); check("the switch remembers", Pad.at is UI.Switch and not Pad.at.on); await press("a"); await press("start"); await wait(0.6); check("allowed again", w.may_prank(2))
 	Settings.put("pranked", false); check("I am out at once", not w.may_prank(2) and not s.players[1].fair); await wait(0.7); check("and stay out", not w.my_stat()[10]); Settings.put("pranked", true); await wait(0.7); check("in again", w.may_prank(2)); s.request(2, "fair", [false]); await wait(0.7); check("Bo is out", not w.may_prank(2)); s.leave(2); s.parts.erase("probe"); w.features.erase("probe"); f.queue_free(); Data.RULES = rules; await wait(0.3)
 
+## A friend on your shoulder and you on theirs. Bo has no machine, so this one says for him where he is.
+func carrying() -> void:
+	var p := w.player; var s := Net.sim; s.rules.pranks = true; p.weapon = 0; p.pos = w.terrain.at(Vector2(0, 60)); p.yaw = PI; p.pitch = -0.1; p.vel = Vector3.ZERO; var bo := s.join(2, "Bo"); bo.fair = true; var alive := func() -> void: bo.stamp = t + 1.0
+	get_tree().process_frame.connect(alive); bo.pos = w.terrain.at(Vector2(0, 61.4)); await wait(1.0); check("X offers to carry: %s" % p.target.get("text", ""), p.target.get("use", "") == "lift" and w.hud.prompt_b.visible); await press("x"); check("Bo is up", bo.on == -w.my_id and p.manner == Figures.CARRY); await wait(0.4); check("hint: %s" % w.hud.hint.text, w.hud.hint.text == "{hit} throw" and Pad.say(p.target.get("text", "")) == "Set down")
+	axis("ly", -1.0); await wait(1.0); check("a slow walk: %.1f m/s" % p.ground_speed, p.ground_speed > 1.5 and p.ground_speed < 3.4); axis("ly", 0.0); await wait(0.3); await press("x"); check("X sets down", bo.on == 0 and bo.pos.distance_to(p.pos) < 1.6 and not p.bound); await wait(6.4)
+	bo.pos = w.terrain.at(p.p2() + Vector2(0, 1.4)); await wait(0.6); await press("x"); await wait(0.3); check("up again", bo.on == -w.my_id); var from := bo.pos; ev("rt", true); await frames(3); check("RT throws", bo.on == 0 and w.ents.over.has(2) and not p.lmb); ev("rt", false); await wait(4.0); check("and it is over", not w.ents.over.has(2) and p.hands() and from.is_finite())
+	bo.pos = w.terrain.at(p.p2() + Vector2(1.2, 0)); await wait(0.3); s.request(2, "lift", [1]); await wait(0.4); check("on Bo's shoulder", p.on == -2 and w.hud.prompt_s.visible and Pad.say(p.target.text) == "A break free from Bo" and w.hud.prompt_g.visible); await times("a", 5); check("five times is not enough", p.on == -2); await press("a"); check("A six times frees", p.on == 0 and s.players[w.my_id].on == 0); await wait(0.8); check("on the feet again", p.grounded and p.hands())
+	get_tree().process_frame.disconnect(alive); s.leave(2); await wait(0.4)
 ## Tablets by the controller alone: carve a smelter with its stream, lay it, take it back, carry the stone, break it, carve it again.
 func tablets() -> void:
 	var p := w.player; var s := Net.sim; var hud = w.hud; var f = w.feature("tablets"); p.weapon = 0; p.pitch = -0.3; s.techs.steel = true; for k in Data.ITEMS: s.storage[k] = 9000
@@ -279,7 +287,7 @@ func tablets_again() -> void:
 	for i in 5: f.turns = i % 4; f.at += Vector2i(0, 3); f._asked_of = []; f._ask(); f._wants = true; f._lay()
 	check("no more than four at a time, and the first stays: %d" % f._asked.size(), f._asked.size() == 4 and f._asked[0].where != last); s.parts.tablets = part
 	for a in f._asked.duplicate(): f._let_go(a)
-	f.unhang(); f._take_up(id); await wait(0.4); var had: int = f.up; p.on = -2; f.step(0.0); check("carried by somebody you lay it down", had == id and f.up == 0 and not f._afoot()); p.on = 0; await wait(0.4); check("and have it no more: %s" % [part.up], part.up.is_empty())
+	f.unhang(); f._take_up(id); await wait(0.4); var had: int = f.up; p.on = -2; f.step(0.0); check("carried by somebody you hold on to it", had == id and f.up == id and not f._afoot()); p.on = 0; await wait(0.4); check("and still have it after: %s" % [part.up], part.up == {w.my_id: id}); f._put_down(); await wait(0.4); check("and have it no more: %s" % [part.up], part.up.is_empty())
 	# the host's copy comes while yours hangs
 	var host: Dictionary = f.bodies[id]; var mine := host.duplicate(true); mine.rows.resize(5); f.bodies[id] = mine; f._loose[id] = true; f.hang(id); await wait(0.3); f._read(id); await wait(0.5); check("what hangs stays as it is", f._g.rows.size() == 5 and f.bodies[id].rows.size() == 5)
 	f.unhang(); await wait(2.5); check("then the host's copy is taken: %d pieces" % f.bodies[id].rows.size(), f.bodies[id].rows.size() == 12 and not f._loose.has(id))

@@ -97,7 +97,7 @@ func _ask(j: Dictionary, us: int) -> void:
 		j.rows.append([r[0], corner + Vector2i(r[1], r[2]), r[3], r[4], r[5]]); if not j.price.has(r[0]): j.price[r[0]] = _price(r[0])
 	for k in ["plan", "states", "dream"]: j.erase(k)
 func tick(_dt: float) -> void:
-	for peer in up.keys(): if not _afoot(s.players.get(peer)): _hand(peer, 0); _tell()
+	for peer in up.keys(): if not _holds(s.players.get(peer)): _hand(peer, 0); _tell()
 	var n: int = Data.TABLET.tick; _eager.clear()
 	while n > 0 and jobs:
 		var j: Dictionary = jobs[0]; if j.has("plan"): _ask(j, patience); return   # that is enough for one tick
@@ -158,6 +158,8 @@ func _owed(j: Dictionary) -> Dictionary:
 
 # ---------------------------------------------------------------- the stone
 func _afoot(p: Sim.P) -> bool: return p != null and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0
+## Who is lifted holds on to it. It breaks if they are thrown, see `heard`.
+func _holds(p: Sim.P) -> bool: return _afoot(p) or p != null and p.dead <= 0.0 and p.on < 0
 func _holder(id: int) -> int: var peer: Variant = up.find_key(id); return peer if peer != null else 0
 ## Puts it into somebody's hands, or with 0 nothing.
 func _hand(peer: int, id: int) -> void:

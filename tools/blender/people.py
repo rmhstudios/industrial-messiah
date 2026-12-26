@@ -432,7 +432,7 @@ def scholar(P): k = len(P.l); robe(P, 'cloth'); n = len(P.l); himation(P, 'wool'
 def hands(P): bm = P.keep(P.body(), lambda c: abs(c.x) > .17 and c.z < 1.10); P.side[len(P.l)] = 'arm'; P.add('skin', bm, wear=0)
 def worker(P):
     """The pilgrim, bare: face, hands, feet and what they carry. Hair, beard, raiment, crown, light and cloak are made in wear.py."""
-    face(P); grow(P); hands(P); sandals(P); leaf(P); flame(P); sifter(P); wand(P); pick(P); stake(P); k = len(P.l); scholar(P); return k
+    face(P); grow(P); hands(P); sandals(P); leaf(P); flame(P); sifter(P); wand(P); pick(P); stake(P); tablets(P); k = len(P.l); scholar(P); return k
 
 def harness(P, m):
     """A strap over the left shoulder down to a satchel on the right hip."""
@@ -464,7 +464,7 @@ def still(P):
     P.tube('rubber', [(-.058,-.215,1.395),(-.085,-.20,1.44),(-.115,-.14,1.475),(-.125,-.05,1.480),(-.118,.05,1.455),(-.085,.105,1.42),(-.06,.135,1.36)], .009, 8, 'torso'); P.lathe('copper', [(.012,0),(.014,.002),(.014,.018),(.010,.022)], (-.06,.137,1.345), (-90,0,0), 12, 'torso')
 
 GRIP = Vector((.240, .045, .815))
-TOOLS = dict(w1=('w1',1), w2=('w2',2), b3=('w2',3), l3=('foreL',3), p4=('w2',4), s5=('w2',5))   # joint it hangs on, number of the tool
+TOOLS = dict(w1=('w1',1), w2=('w2',2), b3=('w2',3), l3=('foreL',3), p4=('w2',4), s5=('w2',5), t7=('w2',7))   # joint it hangs on, number of the tool
 def blade_of(P, m, pts, thick, joint, ridge=.5):
     """A blade from half outlines (left x, right x, y): thick in the middle, sharp at both edges."""
     bm = bmesh.new(); R = []
@@ -521,6 +521,11 @@ def stake(P):
     def band(u, r, w): i = int(u*47); d = (C[min(i+1,47)]-C[max(i-1,0)]).normalized(); x = Vector((1,0,0)); y = d.cross(x); P.tube('gild', [C[i]+(x*cos(k/24*tau)*.84+y*sin(k/24*tau))*r for k in range(25)], w, 7, 's5')
     band(1., .096, .0065); band(.86, .068, .005); band(.56, .034, .004); band(.18, .022, .004); P.tube('gild', [C[0]+(C[0]-C[1]).normalized()*.02, C[0], C[1]], .018, 14, 's5', .015)
     P.tube('cloth2', [C[8]+Vector((0,0,-.02)), C[14]+Vector((.02,0,-.12)), C[24]+Vector((.03,0,-.17)), C[34]+Vector((.02,0,-.12)), C[39]+Vector((0,0,-.05))], .005, 7, 's5')
+def tablets(P):
+    """The two tables of stone, open like a book. The right hand has them by the lower corner, the left one holds on, see `second_hand` in figures.rs."""
+    from eden import tables, by_kind
+    for _, m, bm in tables():
+        bm.transform(Matrix.Translation(GRIP + Vector((-.12, .17, 0)))); [P.add(k, b, 't7', .4, False) for k, b in (by_kind(bm) if m == 'stone' else [(m, bm)]) if b.faces]
 def carbine(P):
     g = lambda *q: GRIP + Vector(q); b = lambda *a, **k: P.box(*a, joint='w2', **k)
     b('leather', g(0,-.005,-.005), (.034,.050,.115), rot=(-14,0,0), bevel=.010, taper=(1,1.1)); b('hull2', g(0,.135,.070), (.052,.340,.072), bevel=.010); b('dark', g(0,-.105,.062), (.044,.170,.058), bevel=.012); b('dark', g(0,-.200,.050), (.040,.030,.110), bevel=.010); b('steel', g(0,.120,.112), (.030,.240,.016), bevel=.004)

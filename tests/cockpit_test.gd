@@ -108,6 +108,15 @@ class OldNet extends "res://scripts/net.gd":
 		var id := multiplayer.get_remote_sender_id(); if ready_peers.has(id): return
 		if version != Data.VERSION: _turn_away(id, "Version mismatch: host runs %s" % Data.VERSION); return
 		_welcome(id, name_)
+## A game with our number and ids, from before builds told each other what they can do. As a host it has no parts to greet with.
+class IdNet extends OldNet:
+	func _ready() -> void:
+		super(); for c in multiplayer.connected_to_server.get_connections(): multiplayer.connected_to_server.disconnect(c.callable)
+		multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, "%s %s" % [Data.VERSION, who if who != "" else "-"]))
+	@rpc("any_peer", "reliable") func _hello(name_: String, version: String) -> void:
+		var id := multiplayer.get_remote_sender_id(); if ready_peers.has(id): return
+		if version.get_slice(" ", 0) != Data.VERSION: _turn_away(id, "Version mismatch: host runs %s" % Data.VERSION); return
+		sim.parts.clear(); _welcome(id, name_, version.get_slice(" ", 1))
 ## Two games in one: what the guest is told, "in" or why not, and "" if nobody answers it. Between real connections, since a call with an argument too many is lost there.
 func _knock(host: Node, guest: Node, id: String) -> String:
 	var said := [""]; for q in [["HallA", host], ["HallB", guest]]: var hall := Node.new(); hall.name = q[0]; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); q[1].name = "Net"; hall.add_child(q[1])
@@ -137,11 +146,12 @@ func test_full() -> void:
 	Settings.temp = was
 ## Old and new hosts and guests, all with the same number: whoever does not fit is told so, and nobody waits for ever.
 func test_hello() -> void:
-	var was: bool = Settings.temp; Settings.temp = true; var New: GDScript = load("res://scripts/net.gd"); var A := "00000000000000aa"; var V := Data.VERSION
+	var was: bool = Settings.temp; Settings.temp = true; var New: GDScript = load("res://scripts/net.gd"); var A := "00000000000000aa"; var V := Data.VERSION; var B: String = New.build(); var other: String = New.OTHER; ok(other.contains(V) and not other.contains("mismatch"), "in plain words: %s" % other); ok(B.length() == 8 and B == New.build() and not B.contains(" "), "a short word for this build: %s" % B)
 	for q in [["new to new", New.new(), New.new(), A, "in as Asher, known"], ["without an id", New.new(), New.new(), "", "in as Asher, not known"], ["old to old", OldNet.new(), OldNet.new(), A, "in as Asher, not known"],
-		["old to new", New.new(), OldNet.new(), A, "The host runs a newer build of %s" % V], ["new to old", OldNet.new(), New.new(), A, "The host runs an older build of %s" % V]]:
+		["old to new", New.new(), OldNet.new(), A, "The host runs a newer build of %s" % V], ["new to old", OldNet.new(), New.new(), A, "The host runs an older build of %s" % V],
+		["ids to new", New.new(), IdNet.new(), A, other], ["new to ids", IdNet.new(), New.new(), A, other]]:
 		var got: String = await _knock(q[1], q[2], q[3]); ok(got == q[4], "%s: \"%s\"" % [q[0], got])
-	for q in [[V + " " + A, ""], [V + " -", ""], [V + " - something of tomorrow", ""], [V, "The host runs a newer build of %s" % V], ["0.1 " + A, "Version mismatch: host runs %s" % V], ["0.1", "Version mismatch: host runs %s" % V], ["", "Version mismatch: host runs %s" % V], [" " + V, "Version mismatch: host runs %s" % V]]: ok(New.misfit(q[0]) == q[1], "\"%s\": %s" % [q[0], New.misfit(q[0])])
+	for q in [[V + " " + A + " " + B, ""], [V + " - " + B, ""], [V + " - " + B + " and more tomorrow", ""], [V + " " + A, other], [V + " -", other], [V + " - 00000000", other], [V + " - ", other], ["0.1 " + A + " " + B, "Version mismatch: host runs %s" % V], [V, "The host runs a newer build of %s" % V], ["0.1 " + A, "Version mismatch: host runs %s" % V], ["0.1", "Version mismatch: host runs %s" % V], ["", "Version mismatch: host runs %s" % V], [" " + V, "Version mismatch: host runs %s" % V]]: ok(New.misfit(q[0]) == q[1], "\"%s\": %s" % [q[0], New.misfit(q[0])])
 	Settings.temp = was
 ## Until somebody's own word is there, nobody plays pranks on them: their world takes seconds to load, and they may have opted out. True for whoever hosts, joins or comes back.
 func test_word() -> void:

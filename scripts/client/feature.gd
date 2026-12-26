@@ -24,14 +24,15 @@ func released(_a: String) -> void: pass
 
 ## True: the hands belong to this feature. It is asked before sword, tools and building, and what it answers true to is its own.
 func busy() -> bool: return false
-## The row of keys at the lower edge meanwhile. "": the usual one.
-func hint() -> String: return ""
 ## A key of this feature that makes sense where you stand, for the end of the usual row. "": none.
 func tip() -> String: return ""
 func press() -> bool: return false
 func release() -> void: pass
 ## Right mouse or the guard button, down and up again. Up only comes to whoever took down.
 func guard(_down: bool) -> bool: return false
+## While busy: which row of `Pad.MAP` the controller goes by, "" for the one on foot, and the line at the bottom of the screen, "" for the usual one.
+func pad_mode() -> String: return ""
+func hint() -> String: return ""
 
 ## Every frame, after the figures have moved: a head or a hand is where it will be drawn.
 func step(_dt: float) -> void: pass

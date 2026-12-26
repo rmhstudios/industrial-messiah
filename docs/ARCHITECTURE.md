@@ -56,7 +56,7 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `heard(what, who, data)` | When something worth telling happened |
 | `state()` | For `slow_state().parts`, twice a second. Empty is left out |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
-| `keep()`, `take(d)` | What is saved, and back. `take` comes last when a world is opened, so the rest of it already stands |
+| `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
 
 What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `Node3D`. `World.FEATURES` maps the same name to `scripts/client/features/NAME.gd`. Earlier rows are asked first. A test adds its own with `World.add_feature`, `World.feature(id)` finds one.
 
@@ -68,7 +68,8 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key. With `late` in it, a vehicle or a serpent within reach goes first, with `aside` as well also a machine under the crosshair |
 | `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other |
 | `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens. `command("jump")` also comes while the body is not your own: on a friend's shoulder or `Player.bound` |
-| `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not. `hint()` is the row of keys at the lower edge meanwhile, `""` keeps the usual one |
+| `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not. |
+| `pad_mode()`, `hint()` | While busy: the row of `Pad.MAP` the controller goes by, and the line at the bottom of the screen. `""` for the usual ones |
 | `tip()` | On foot with free hands: one more key for the end of that usual row, where it makes sense, or `""` |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
@@ -136,7 +137,7 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 
 **A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either. On the client, whoever climbs on or off by themselves goes through `Player.climb(request, args, entity, seat, at)`: it shows the result at once and then asks the host how things stand, so a part that refuses need not say so. Never call `be_held` for that, a refusal would leave them sitting there for good. Who drives carries nobody, getting in sets them down. Riders and those who sit may. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
 
-**A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". A key: see below. A rule for the host: a row in `Data.RULES`, see "World rules". Its keys go into the README with it. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
+**A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". A key: see below. A rule for the host: a row in `Data.RULES`, see "World rules". Its keys go into the README with it. The new row in `Sim.PARTS` also keeps builds without the feature out of worlds that have it. A message or action that changes without a new part needs `Net.WIRE` raised by one, see "Same number, other build" in `docs/NETWORKING.md`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
 
 **A key for a feature**: one row in `Pad.EXTRA`, in the same commit as the feature, and its name in the feature's `command`. Nothing else: `Player`, `HUD`, the controller and hints with `{dye}` read the row.
 

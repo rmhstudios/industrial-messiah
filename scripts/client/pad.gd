@@ -19,6 +19,7 @@ const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "AL
 ## name = [key, button, window]. button: one that is free under View, or the action whose button does this too. window: it opens
 ## one, so it also counts while another is open. Free on the keyboard: O U Y Z and the digits from 4 on. Free under View: x l3 r3. tests/unit.gd notices what is given twice.
 static var EXTRA := {
+	tablets = [KEY_O, "l3", true],
 }
 static func extra(k: Key, window: bool) -> String:
 	for a in EXTRA: if EXTRA[a][0] == k and EXTRA[a][2] == window: return a

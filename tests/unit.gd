@@ -882,3 +882,90 @@ func test_far_shack() -> void:
 	var s := Sim.new(5); s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; var at := Vector2i(9999, 0); for i in 900: var q := Vector2i(Vector2(30, 0).rotated(i * 0.7) * (1.0 + i * 0.0006)); if at.x == 9999 and s.fac.can_place("shack", q) == "": at = q
 	ok(at.x != 9999, "a place for it"); s.storage = {plate = 500, wire = 500, gear = 500}; s.players[1].pos = s.terrain.at(Vector2(at) * 2.0); s.request(1, "build", ["shack", at, 0]); ok(s.fac.home() != null, "pitched")
 	var h := s.spawn("harvester", Vector2(0, 3)); h.maxhp = 600; h.hp = 600; h.hopper = 100; h.state = "idle"; run(s, 5); ok(h.hopper == 100.0, "nothing vanishes at the empty landing point"); h.pos = s.home() + Vector2(9, 0); run(s, 5); ok(h.hopper == 0.0 and s.storage.get("raw_spice", 0) >= 99, "unloads at the shack: %d" % s.storage.get("raw_spice", 0))
+
+# ---------------------------------------------------------------- tablets
+## A bit of everything inside 20 by 14: a room with bed and shelves, a line that smelts, streams that bend, part, sort and burrow.
+func eden(s: Sim, at: Vector2i) -> void:
+	var put := func(type: String, x: int, y: int, rot := 0, filter := "", recipe := "") -> void: var b := s.fac.add(type, at + Vector2i(x, y), rot); if filter: s.fac.set_filter(b, filter); if recipe: s.fac.set_recipe(b, recipe)
+	for q in Factory.kit(at + Vector2i(1, 1), 0): s.fac.add(q[0], q[1], q[2])
+	put.call("bed", 1, 1); put.call("rack", 3, 3, 2)
+	put.call("port", 0, 8, 0, "ore_fe", str(Data.PORT_KEEP[0])); put.call("belt1", 1, 8); put.call("belt1", 2, 8, 1); put.call("belt1", 2, 9); put.call("belt1", 3, 9); put.call("smelter", 4, 8, 0, "", "plate"); put.call("belt1", 6, 9); put.call("belt1", 7, 9); put.call("crate", 8, 8)
+	put.call("splitter", 12, 2, 1); put.call("sorter", 12, 5, 3, "plate"); put.call("tunnel", 12, 12); put.call("tunnel", 16, 12); put.call("turbine", 8, 1); put.call("wall", 19, 13)
+## Nothing here moves anything in or out of the stores. 8 by 8.
+func still(s: Sim, at: Vector2i) -> void:
+	for q in Factory.kit(at, 0): s.fac.add(q[0], q[1], q[2])
+	s.fac.add("bed", at, 0); s.fac.add("rack", at + Vector2i(2, 2), 0); s.fac.add("crate", at + Vector2i(5, 5), 0); for i in 4: s.fac.add("wall", at + Vector2i(4 + i, 0), 0)
+func rows_(t: Dictionary) -> Array: var r: Array = t.rows.map(func(x): return var_to_str(x)); r.sort(); return r
+func test_tablet_turn() -> void:
+	var s := sim(); eden(s, Vector2i(10, 10)); var t := Pattern.take(s.fac, Rect2i(10, 10, 20, 14)); var u := t; ok(t.rows.size() == s.fac.all.size() - 1 and t.rows.size() > 40, "%d pieces" % t.rows.size())
+	for i in 4: u = Pattern.turn(u); ok(Pattern.sound(u)[1] == 0 and Pattern.sound(u)[0].rows.size() == t.rows.size(), "turn %d is whole" % (i + 1))
+	ok(rows_(u) == rows_(t) and u.size == t.size, "four turns are none")
+	# turned, it is what somebody would have built who had turned every piece with R: the same edges closed, the same neighbours fed
+	u = Pattern.turn(t); ok(u.size == Vector2i(14, 20), "on its side"); var by := func(q: Dictionary, k: String) -> Array: return q.rows.filter(func(r): return r[0] == k)
+	ok(by.call(u, "port")[0] == ["port", 5, 0, 1, "0", "ore_fe"] and by.call(u, "smelter")[0].slice(1, 4) == [4, 4, 1], "wellhouse and fire")
+	var p := Sim.new(5); for r in Pattern.order(u.rows): p.fac.add(r[0], Vector2i(20, 20) + Vector2i(r[1], r[2]), r[3])
+	ok(p.fac.has_room() and p.fac.indoors(Vector2i(20, 20) + Vector2i(12, 1)), "the walls close the turned room"); ok(rows_(Pattern.take(p.fac, Rect2i(20, 20, 14, 20))) .size() == t.rows.size(), "and all of it is there")
+	still(s, Vector2i(-40, 10)); ok(Pattern.take(s.fac, Rect2i(-41, 9, 3, 3)).rows.map(func(r): return r[0]).count("floor") == 4, "only what is wholly inside"); ok(not Pattern.take(s.fac, Rect2i(-35, 15, 1, 2)).rows, "half a chest is none"); ok(Pattern.take(s.fac, Rect2i(-40, 10, 3, 3)).rows.size() == 32, "walls on all four borders")
+	s.fac.add("shack", Vector2i(-20, 20), 0); s.fac.add("statue", Vector2i(-20, 28), 0); s.fac.add("wall", Vector2i(-24, 20), 0); ok(Pattern.take(s.fac, Rect2i(-25, 18, 20, 20)).rows.map(func(r): return r[0]) == ["wall"], "no cottage, no statue")
+	s.fac.set_recipe(s.fac.add("study", Vector2i(-24, 24), 0), Factory.GIFT); ok(Pattern.take(s.fac, Rect2i(-24, 24, 2, 2)).rows == [["study", 0, 0, 0, "", ""]], "a gift is not carved as one")
+func test_tablet_order() -> void:
+	var s := sim(); eden(s, Vector2i(10, 10)); s.fac.add("floor", Vector2i(30, 10), 0); s.fac.add("crate", Vector2i(12, 20), 0); var t := Pattern.take(s.fac, Rect2i(10, 10, 21, 14)); t.rows.shuffle()
+	for i in 4:
+		var o := Pattern.order(t.rows); var been := {}; var bad := 0; ok(o.size() == t.rows.size(), "nothing is lost")
+		for r in o:
+			var p := Vector2i(r[1], r[2]); var edges := [Vector3i(p.x, p.y, 2), Vector3i(p.x, p.y, 3), Vector3i(p.x + 1, p.y, 2), Vector3i(p.x, p.y + 1, 3)]
+			if r[0] == "roof" and not edges.any(func(e): return been.has(e)) and not Factory.DIRS.any(func(d): return been.has(Vector3i(p.x + d.x, p.y + d.y, 1))): bad += 1
+			if r[0] in ["roof", "bed", "rack"] and not been.has(Vector3i(p.x, p.y, 0)): bad += 1
+			if Pattern.layer(r[0]) >= 0: been[Factory.key(r[0], p, r[3])] = true
+		ok(bad == 0, "%d pieces come too early" % bad); t = Pattern.turn(t)
+func ask_(s: Sim, rows: Array, to: Vector2i, step: int, real: Dictionary) -> PackedByteArray:
+	var b := PackedByteArray(); var i := 0
+	while i < rows.size(): i = Pattern.check(s.fac, s.techs, rows, to, b, i, step); ok(s.fac.shell == real, "nothing supposed stays")
+	return b
+func test_tablet_check() -> void:
+	var s := sim(); var at := Vector2i(10, 10); eden(s, at); var t := Pattern.take(s.fac, Rect2i(at, Vector2i(20, 14))); var o := Pattern.order(t.rows); var n := o.size(); var real := s.fac.shell.duplicate()
+	var ask := func(rows: Array, to: Vector2i, step := 9999) -> PackedByteArray: return ask_(s, rows, to, step, real)
+	var there: PackedByteArray = ask.call(o, Vector2i(-40, 10)); ok(there.count(Pattern.FREE) == n, "all free: %s" % [there]); ok(ask.call(o, at).count(Pattern.SAME) == n, "over itself the same")
+	var off: PackedByteArray = ask.call(o, at + Vector2i(1, 0)); ok(off.count(Pattern.TAKEN) > 5 and off.count(Pattern.FREE) > 5, "one tile on, some"); for to in [Vector2i(-40, 10), at, at + Vector2i(1, 0), at + Vector2i(3, 2)]: ok(ask.call(o, to, 7) == ask.call(o, to), "in slices the same at %s" % to)
+	ok(not s.fac.indoors(Vector2i(-39, 11)) and s.fac.indoors(at + Vector2i(1, 1)), "no dream of a room is remembered")
+	s.fac.add("belt1", Vector2i(-39, 18), 1); s.fac.add("belt2", Vector2i(-38, 18), 1); there = ask.call(o, Vector2i(-40, 10)); ok(there.count(Pattern.TAKEN) == 2 and there.count(Pattern.FREE) == n - 2, "a stream that lies there stays, turned or of another kind")
+	s.techs.erase("sorting"); there = ask.call(o, Vector2i(-40, 40)); var no := []; for i in n: if there[i] == Pattern.UNKNOWN: no.append(o[i][0])
+	no.sort(); ok(no == ["sorter", "tunnel", "tunnel"], "what they have not learned: %s" % [no]); ok(ask.call(o, at).count(Pattern.SAME) == n, "what stands there needs no learning")
+	var sum := {}; for r in o: if r[0] not in no: for k in Data.BUILDINGS[r[0]].cost: sum[k] = sum.get(k, 0) + Data.BUILDINGS[r[0]].cost[k]
+	there = ask.call(o, Vector2i(-40, 40)); ok(Pattern.cost(o, there) == sum, "the price of what is free"); s.gifts.turbine = 1; ok(Pattern.cost(o, there) == sum, "gifts are not used up")
+func test_tablet_text() -> void:
+	var s := sim(); eden(s, Vector2i(10, 10)); var t := Pattern.take(s.fac, Rect2i(10, 10, 20, 14)); t.name = "Höhle 7"; var x := Pattern.to_text(t); var none := [{}, 0]
+	ok(Pattern.from_text(x) == [t, 0], "there and back"); ok(Pattern.from_text(" " + x.left(40) + "\r\n\t" + x.substr(40) + " \n") == [t, 0], "broken into lines by a chat"); ok(Pattern.crc("123456789".to_ascii_buffer()) == 0xCBF43926, "the usual CRC-32")
+	var abc := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"; var bad := 0
+	for i in 200: var k := x.length() - 1 - i * (x.length() - 7) / 200; var c := abc[(abc.find(x[k]) + 1) % 64]; if Pattern.from_text(x.left(k) + c + x.substr(k + 1)) != none: bad += 1
+	ok(bad == 0, "%d changed letters got through" % bad); bad = 0; var r := RandomNumberGenerator.new(); r.seed = 5
+	for i in 200:
+		var w := "EDEN1." if i % 2 else ""; for k in r.randi_range(0, 2000): w += abc[r.randi() % 64] if i % 4 else char(r.randi_range(1, 700))
+		if Pattern.from_text(w) != none: bad += 1
+	for i in 200: if Pattern.from_text(x.left(i * x.length() / 200)) != none: bad += 1
+	ok(bad == 0, "%d of 400 torn or random ones got through" % bad); for w in ["", "EDEN1.", "EDEN1.A", "EDEN1.AAAA", "EDEN2." + x.substr(6), x + "=", x + "A", x + "é", x.replace("EDEN1.", "eden1.")]: ok(Pattern.from_text(w) == none, "refused: " + w.right(12))
+	# right in form, wrong in meaning
+	var seal := func(raw: PackedByteArray) -> String: var b := raw.compress(FileAccess.COMPRESSION_DEFLATE); var c := Pattern.crc(b); b.resize(b.size() + 4); b.encode_u32(b.size() - 4, c); return "EDEN1." + Marshalls.raw_to_base64(b).replace("+", "-").replace("/", "_").replace("=", "")
+	ok(seal.call(Pattern.pack(t)) == x, "the seal of this test is the real one")
+	for mb in [18, 100]:   # deflate makes a thousandth of nothing at best, so no more than 19 MB can hide in a text
+		var big := PackedByteArray(); big.resize(mb << 20); var w: String = seal.call(big); ok((w.length() <= Data.TABLET.text) == (mb == 18), "%d MB in %d letters" % [mb, w.length()]); var t0 := Time.get_ticks_usec(); ok(Pattern.from_text(w) == none, "a bomb"); t0 = Time.get_ticks_usec() - t0; ok(t0 < 50000, "%d MB refused after %.1f ms" % [mb, t0 / 1000.0])
+	var long := x + " ".repeat(5000000); var t1 := Time.get_ticks_usec(); ok(Pattern.from_text(long) == none and Time.get_ticks_usec() - t1 < 50000, "five million spaces")
+	var raw := Pattern.pack(t); bad = 0; for i in raw.size(): if Pattern.unpack(raw.slice(0, i)) != none: bad += 1
+	ok(bad == 0, "%d cut short got through" % bad); ok(Pattern.unpack(raw + PackedByteArray([0])) == none, "nor with something behind")
+	for i in 3000:   # any byte may be anything: what comes out is sound or nothing
+		var b := raw.duplicate(); for k in r.randi_range(1, 4): b[r.randi() % b.size()] = r.randi() % 256
+		var u: Dictionary = Pattern.unpack(b)[0]; if u and (Pattern.sound(u) != [u, 0] or u.name.length() > 32): bad += 1
+	ok(bad == 0, "%d changed bodies came out unsound" % bad)
+	var one := func(rows: Array, name := "x", size := Vector2i(8, 8)) -> Array: return Pattern.from_text(seal.call(Pattern.pack({name = name, size = size, rows = rows})))
+	var b1 := ["belt1", 1, 1, 0, "", ""]
+	var got: Array = one.call([["hub", 0, 0, 0, "", ""], ["nonsense", 0, 0, 0, "", ""], b1]); ok(got[1] == 2 and got[0].rows == [b1], "unknown things are left out: %s" % [got]); ok(one.call([["hub", 0, 0, 0, "", ""]]) == none, "nothing left")
+	for r2 in [["belt1", 2, 2, 9, "", ""], ["belt1", 40, 2, 0, "", ""], ["belt1", 8, 2, 0, "", ""], ["crate", 7, 2, 0, "", ""], ["crate", 0, 0, 0, "", ""], ["panel", 2, 2, 2, "", ""], ["panel", 2, 8, 0, "", ""], ["panel", 8, 2, 1, "", ""]]: got = one.call([b1, r2]); ok(got[1] == 1 and got[0].rows == [b1], "left out: %s" % [r2])
+	for r2 in [["panel", 8, 2, 0, "", ""], ["panel", 2, 8, 1, "", ""], ["floor", 1, 1, 0, "", ""], ["roof", 1, 1, 3, "", ""]]: ok(one.call([b1, r2])[1] == 0, "fits: %s" % [r2])
+	ok(one.call([["panel", 1, 1, 0, "", ""], ["window", 1, 1, 0, "", ""]])[1] == 1, "two walls on one edge"); ok(one.call([["smelter", 0, 0, 0, "gear", "plate"], ["port", 4, 4, 0, "61", "plate"], ["sorter", 5, 5, 0, "plate", "res"]])[0].rows == [["smelter", 0, 0, 0, "", ""], ["port", 4, 4, 0, "", "plate"], ["sorter", 5, 5, 0, "", ""]], "recipes and filters that are none")
+	var many := []; for i in 1025: many.append(["belt1", i % 32, i / 32, 0, "", ""])
+	ok(one.call(many, "x", Vector2i(32, 32)) == none, "1025"); ok(one.call(many.slice(0, 1024), "x", Vector2i(32, 32))[0].rows.size() == 1024, "1024"); ok(one.call([]) == none and one.call([b1], "x", Vector2i(33, 8)) == none and one.call([b1], "x", Vector2i(8, 0)) == none, "no rows, no size")
+	ok(one.call([b1], "A\n[b]" + "o".repeat(60))[0].name == "Ab" + "o".repeat(30), "a clean name"); ok(one.call([b1], " \t[]\u202e ")[0].name == "Tablet", "or a plain one")
+	for q in [{}, {size = 3, rows = []}, {size = Vector2i(3, 3), rows = 5}, {size = Vector2i(3, 3), rows = [5, [], ["belt1", "a", 0, 0, "", ""], ["belt1", 0, 0, 0, 5, ""]]}]: ok(Pattern.sound(q) == none, "%s" % q)
+	# the largest there is
+	many = []; var kinds := ["belt1", "belt2", "splitter", "sorter", "tunnel", "port", "wall", "turret"]; for i in 1024: var k: String = kinds[r.randi() % 8]; many.append([k, i % 32, i / 32, r.randi() % 4, str(Data.PORT_KEEP[r.randi() % 4]) if k == "port" else "", String(Data.ITEMS.keys()[r.randi() % Data.ITEMS.size()]) if k in ["port", "sorter"] else ""])
+	x = Pattern.to_text({name = "x", size = Vector2i(32, 32), rows = many}); note_("1024 pieces in %d letters" % x.length()); ok(x.length() < Data.TABLET.text and Pattern.from_text(x) == [{name = "x", size = Vector2i(32, 32), rows = many}, 0], "and it fits")

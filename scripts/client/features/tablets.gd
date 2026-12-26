@@ -3,7 +3,7 @@ extends Feature
 ## stone in somebody's hands. Whether a piece can stand is asked here with the same functions the host uses, see Pattern.
 
 enum {NONE, CARVE, HANG}
-const FREE := Color(0.35, 0.75, 1.0); const RED := Color(1.0, 0.25, 0.12)   ## as in Player._ghost
+const FREE := Color(0.35, 0.75, 1.0); const RED := Color(1.0, 0.25, 0.12, 2.0)   ## as in Player._ghost. 2: covers what stands there, see the shader
 const STONE := Figures.TABLETS
 const SLICE := 96; const SLICE_US := 1500                                 ## a frame asks about so many pieces at most, and no longer than this
 var mode := NONE; var up := 0                                             ## up: the tablet in your hands
@@ -85,7 +85,7 @@ func step(dt: float) -> void:
 var _hold := 0; var _weapon := 0
 
 func warm(stand: Node3D) -> void:
-	var g := Ghosts.new(); g.setup({name = "", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}, mat, w.builds); g.fill(0, 1); g.put(0, 0.0, FREE); g.send(); stand.add_child(g)
+	var g := Ghosts.new(); g.setup({name = "", size = Vector2i.ONE, rows = [["belt1", 0, 0, 0, "", ""]]}, mat, w.builds); g.put(0, 0.0, FREE); g.send(); stand.add_child(g)
 	for p in Mats.model("tablets"): var q := MeshInstance3D.new(); q.mesh = p.mesh; stand.add_child(q)
 	var f := _frame.duplicate(); f.visible = true; f.scale = Vector3.ONE * 0.05; stand.add_child(f)
 
@@ -97,10 +97,10 @@ class Ghosts extends Node3D:
 		var node: MultiMeshInstance3D; var xf: Transform3D; var buf := PackedFloat32Array(); var stale := false
 	const FLOATS := 16                       ## twelve of the place, four of the colour
 	var rows: Array; var leaves := {}        ## model -> [Leaf]
-	var slot := PackedInt32Array(); var bow := PackedInt32Array()   ## row -> its place among its type, and among the arrows or -1
+	var placed := PackedByteArray(); var slot := PackedInt32Array(); var bow := PackedInt32Array()   ## row -> its place among its type, and among the arrows or -1
 	var view: BuildView
 	func setup(t: Dictionary, m: Material, v: BuildView) -> void:
-		rows = t.rows; view = v; var many := {}; slot.resize(rows.size()); bow.resize(rows.size())
+		rows = t.rows; view = v; var many := {}; placed.resize(rows.size()); slot.resize(rows.size()); bow.resize(rows.size())
 		for i in rows.size():
 			var type: String = rows[i][0]; slot[i] = many.get(type, 0); many[type] = slot[i] + 1; bow[i] = -1
 			if type != "splitter" and Data.BUILDINGS[type].kind in Factory.LOGISTICS: bow[i] = many.get("arrow", 0); many.arrow = bow[i] + 1   # a parting leads every way
@@ -110,35 +110,35 @@ class Ghosts extends Node3D:
 		l.node = Mats.multi(mesh, n); l.node.multimesh.visible_instance_count = n; l.node.material_override = m; l.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; l.node.custom_aabb = AABB(Vector3(-8, -200, -8), Vector3(84, 600, 84)); l.stale = true; add_child(l.node)
 	## A second one of the same pieces that can stand still while this one goes on.
 	func twin() -> Ghosts:
-		var g := Ghosts.new(); g.rows = rows; g.slot = slot; g.bow = bow; g.view = view; g.transform = transform
+		var g := Ghosts.new(); g.rows = rows; g.placed = placed.duplicate(); g.slot = slot; g.bow = bow; g.view = view; g.transform = transform
 		for type in leaves: g.leaves[type] = []; for l: Leaf in leaves[type]: var q := Leaf.new(); q.xf = l.xf; q.buf = l.buf.duplicate(); g._hang(q, l.node.multimesh.mesh, l.node.multimesh.instance_count, l.node.material_override); g.leaves[type].append(q)
 		return g
-	## Where the pieces from a to b stand within the pattern. They show once `put` has given them a height.
-	func fill(a: int, b: int) -> void:
-		for i in range(a, b):
-			var r: Array = rows[i]; var n: int = Data.BUILDINGS[r[0]].size; var at := view.piece_at(r[0], Vector2i(r[1], r[2]), r[3], 0.0) if Pattern.layer(r[0]) >= 0 else Transform3D(Basis(Vector3.UP, BuildView.yaw(r[3])), Vector3(r[1] * 2.0 + n, 0.0, r[2] * 2.0 + n))
-			_fill(leaves[r[0]], slot[i], at); if bow[i] >= 0: _fill(leaves.arrow, bow[i], at)
+	## Where a piece stands within the pattern. That is worked out when it is first shown, so a large one takes its first frames for it.
+	func _place(i: int) -> void:
+		placed[i] = 1; var r: Array = rows[i]; var n: int = Data.BUILDINGS[r[0]].size; var at := view.piece_at(r[0], Vector2i(r[1], r[2]), r[3], 0.0) if Pattern.layer(r[0]) >= 0 else Transform3D(Basis(Vector3.UP, BuildView.yaw(r[3])), Vector3(r[1] * 2.0 + n, 0.0, r[2] * 2.0 + n))
+		_fill(leaves[r[0]], slot[i], at); if bow[i] >= 0: _fill(leaves.arrow, bow[i], at)
 	func _fill(L: Array, k: int, at: Transform3D) -> void:
 		k *= FLOATS
 		for l: Leaf in L: var x := at * l.xf; for j in 3: var c := k + j * 4; l.buf[c] = x.basis.x[j]; l.buf[c + 1] = x.basis.y[j]; l.buf[c + 2] = x.basis.z[j]; l.buf[c + 3] = x.origin[j] if j != 1 else AWAY
 	const AWAY := -1e5
 	func put(i: int, y: float, c: Color) -> void:
+		if not placed[i]: _place(i)
 		var l: int = Pattern.layer(rows[i][0]); if l == 1 and y != AWAY: y += Data.ROOM_H
 		_put(leaves[rows[i][0]], slot[i], y, c); if bow[i] >= 0: _put(leaves.arrow, bow[i], y, c)
 	func _put(L: Array, k: int, y: float, c: Color) -> void:
-		k *= FLOATS; for l: Leaf in L: l.buf[k + 7] = y + l.xf.origin.y; l.buf[k + 12] = c.r; l.buf[k + 13] = c.g; l.buf[k + 14] = c.b; l.buf[k + 15] = 1.0; l.stale = true
+		k *= FLOATS; for l: Leaf in L: l.buf[k + 7] = y + l.xf.origin.y; l.buf[k + 12] = c.r; l.buf[k + 13] = c.g; l.buf[k + 14] = c.b; l.buf[k + 15] = c.a; l.stale = true
 	func hide_piece(i: int) -> void: put(i, AWAY, RED)
 	func send() -> void: for type in leaves: for l: Leaf in leaves[type]: if l.stale: l.stale = false; l.node.multimesh.buffer = l.buf
 
 var mat := ShaderMaterial.new(); var turns := 0; var at := Vector2i.ZERO   ## at: the pattern's corner in the world
-var _what := 0; var _g: Ghosts; var _ways: Array = []; var _turned: Array = []; var _filled := 0     ## _ways: the pattern in each of its four turns, see _way
+var _what := 0; var _g: Ghosts; var _ways: Array = []; var _turned: Array = []     ## _ways: the pattern in each of its four turns, see _way
 var _states := PackedByteArray(); var _dream := {}; var _i := 0; var _asked_of := []   ## the slices: what Pattern.check said, the next row, and about which place
 var _level := 0.0; var _red := 0; var _cost := {}
 ## Lets the pattern of this tablet hang at the crosshair.
 func hang(tablet: int) -> void:
 	unhang(); if w.hud.win and w.hud.tab == "tablets": w.hud.close()
 	if not bodies.has(tablet): _need(tablet, hang.bind(tablet)); return
-	w.player.set_build(""); mode = HANG; _what = tablet; turns = 0; _ways = [null, null, null, null]; _turned = [bodies[tablet], null, null, null]; _filled = 0; _asked_of = []; _red = 0; _cost = {}; _show_card()
+	w.player.set_build(""); mode = HANG; _what = tablet; turns = 0; _ways = [null, null, null, null]; _turned = [bodies[tablet], null, null, null]; _asked_of = []; _red = 0; _cost = {}; _show_card()
 	_g = Ghosts.new(); _g.setup(bodies[tablet], mat, w.builds); _g.visible = false; add_child(_g)
 ## Ends hanging and carving.
 func unhang() -> void:
@@ -167,15 +167,14 @@ func _follow(dt: float) -> void:
 		at = w.player.tile_at(c) - _way(turns).size / 2
 	BuildView.glide(_g, _stand(at, turns), dt); _g.visible = true
 	_ask(); _lay()
-	if _filled == _g.rows.size(): _get_ready()
+	if _i == _g.rows.size(): _get_ready()
 ## The next slice. What was asked before stays as it is until its turn comes. A change of the place, the turn or what is built begins anew.
 func _ask() -> void:
 	var way := _way(turns); var rows: Array = way.rows; var now := [at, turns, w.builds.changes, w.st.techs.size()]
 	if now != _asked_of: _asked_of = now; _i = 0; _dream = {}; if way.floors: _level = w.fac.level_for("floor", at + (way.floors.keys()[0] as Vector2i), 0)
-	if _filled < rows.size(): var to := mini(_filled + SLICE, rows.size()); _g.fill(_filled, to); _filled = to; _g.send()
 	if _i == rows.size(): return
 	var i := _i; _i = Pattern.check(w.fac, w.st.techs, rows, at, _states, _i, SLICE, _dream, SLICE_US)
-	for k in range(i, _i): var r: Array = rows[k]; if r[6] < _filled: _show(r, _states[k], way.floors)
+	for k in range(i, _i): _show(rows[k], _states[k], way.floors)
 	_g.send(); if _i == rows.size(): _add_up(rows)
 func _show(r: Array, s: int, floors: Dictionary) -> void:
 	if s == Pattern.SAME: _g.hide_piece(r[6]); return
@@ -186,19 +185,19 @@ func _add_up(rows: Array) -> void: _red = _states.count(Pattern.TAKEN) + _states
 func _price(type: String) -> Dictionary: return Pattern.price(type)
 
 # ---------------------------------------------------------------- laying it
-var _asked: Array = []   ## what you laid and the host has not built yet: {id, g, at: place -> row, t, begun}
+var _asked: Array = []   ## what you laid and the host has not built yet: {id, g, where: corner and turn, at: place -> row, t, begun}
 const ASKED := 4
 static func _spot(type: String, pos: Vector2i, rot: int) -> Vector3i: return Factory.key(type, pos, rot) if Pattern.layer(type) >= 0 else Vector3i(pos.x, pos.y, 9)
 var _wants := false   ## you pressed, and some of it is not asked yet. That takes a few frames for the largest, in one it would be a hitch
 func _lay() -> void:
-	if not _wants or _filled < _g.rows.size() or _i < _g.rows.size(): return
-	var p := w.player; _wants = false
+	if not _wants or _i < _g.rows.size(): return
+	var p := w.player; _wants = false; for a in _asked: if a.id == _what and a.where == [at, turns]: return   # pressed twice: it is on its way
 	if _states.count(Pattern.FREE) == 0 or w.cant_afford(_cost) != "": Sfx.play("click"); _shake = 0.3; return
 	Sfx.play("tablet_lay", p.pos); var g := _g.twin(); g.transform = _stand(at, turns); var spots := {}; var rows: Array = _way(turns).rows
 	for i in rows.size(): var r: Array = rows[i]; if _states[i] == Pattern.FREE: spots[_spot(r[0], at + Vector2i(r[1], r[2]), r[3])] = r[6]
 	for i in rows.size(): if _states[i] != Pattern.FREE: g.hide_piece(rows[i][6])
 	g.send(); add_child(g); if _asked.size() >= ASKED: _let_go(_asked[0])
-	_asked.append({id = _what, g = g, at = spots, t = 6.0, begun = false}); var q := Net.send("tablet_lay", [_what, at, turns]); if not Net.sim: w.guess._spend(q, _cost); w.hud.refresh()
+	_asked.append({id = _what, g = g, where = [at, turns], at = spots, t = 6.0, begun = false}); var q := Net.send("tablet_lay", [_what, at, turns]); if not Net.sim: w.guess._spend(q, _cost); w.hud.refresh()
 func _let_go(a: Dictionary) -> void: _asked.erase(a); a.g.queue_free()
 ## The stores cannot pay for one that was asked for after all. Those the host has begun with are paid.
 func _drop_asked(tablet: int) -> void: for a in _asked: if a.id == tablet and not a.begun: _let_go(a); return
@@ -254,7 +253,7 @@ func _outline() -> void:
 var _high := 0.0
 func _enclose() -> void:
 	var a := Vector2(_rect.position) * 2.0; var s := Vector2(_rect.size) * 2.0; _high = -1e9; for y in _rect.size.y + 1: for x in _rect.size.x + 1: _high = maxf(_high, w.terrain.height(a.x + x * 2.0, a.y + y * 2.0))
-	_high += 0.15; _frame_m.albedo_color = FREE if _n <= Data.TABLET.pieces else RED; _size_l.text = "%d x %d   %d / %d" % [_rect.size.x, _rect.size.y, _n, Data.TABLET.pieces]; _size_l.add_theme_color_override("font_color", UI.BONE if _n <= Data.TABLET.pieces else UI.BAD)
+	_high += 0.15; _frame_m.albedo_color = FREE if _n <= Data.TABLET.pieces else Color(RED, 1.0); _size_l.text = "%d x %d   %d / %d" % [_rect.size.x, _rect.size.y, _n, Data.TABLET.pieces]; _size_l.add_theme_color_override("font_color", UI.BONE if _n <= Data.TABLET.pieces else UI.BAD)
 	for i in 4: var along := i < 2; var m: Node3D = _frame.get_child(i); m.scale = Vector3(s.x + 0.3 if along else 0.3, 0.08, 0.3 if along else s.y - 0.3); m.position = Vector3(a.x + (s.x * 0.5 if along else s.x * (i - 2)), _high, a.y + (s.y * i if along else s.y * 0.5))
 
 # ---------------------------------------------------------------- the list
@@ -263,7 +262,7 @@ var _then := []; var _reading := 0; var _read_t := 0.0; var _loose := {}   ## _t
 func _hear(now: Array) -> void:
 	var had := {}; for h in heads: had[h[0]] = true
 	for h in now: if not had.has(h[0]) and _soon and h[2] == w.my_stat()[1]: var s: Dictionary = _soon.pop_front(); bodies[h[0]] = s.tablet; _loose[h[0]] = true   # its plan stays in sight until the real one is here
-	heads = now; for k in bodies.keys(): if _head_of(k).is_empty(): bodies.erase(k); _loose.erase(k); if mode == HANG and _what == k: unhang()
+	heads = now; for k in bodies.keys(): if _head_of(k).is_empty(): bodies.erase(k); _loose.erase(k); if _hangs(k): unhang()
 	_redraw()
 func _head_of(tablet: int) -> Array:
 	for h in heads: if h[0] == tablet: return h
@@ -271,7 +270,8 @@ func _head_of(tablet: int) -> Array:
 ## Bodies come one a second, the newest first, so that nobody waits for one when they want it. What you press on comes at once.
 func _read_on(dt: float) -> void:
 	_read_t -= dt; if _read_t > (-4.0 if _reading else 0.0): return
-	_reading = 0; for i in range(heads.size() - 1, -1, -1): var k: int = heads[i][0]; if not bodies.has(k) or _loose.has(k): _read(k); return
+	_reading = 0; for i in range(heads.size() - 1, -1, -1): var k: int = heads[i][0]; if (not bodies.has(k) or _loose.has(k)) and not _hangs(k): _read(k); return
+func _hangs(tablet: int) -> bool: return mode == HANG and _what == tablet
 func _read(tablet: int) -> void: _reading = tablet; _read_t = 1.0; Net.send("tablet_read", [tablet])
 func _need(tablet: int, f: Callable) -> void:
 	if bodies.has(tablet): f.call()
@@ -279,8 +279,8 @@ func _need(tablet: int, f: Callable) -> void:
 func _body(d: Array) -> void:
 	var t: Dictionary = Pattern.unpack((d[1] as PackedByteArray).decompress(Data.TABLET.raw, FileAccess.COMPRESSION_DEFLATE))[0]; if _reading == d[0]: _reading = 0
 	if t.is_empty() or _head_of(d[0]).is_empty(): return
-	if mode != HANG or _what != d[0]: bodies[d[0]] = t
-	_loose.erase(d[0]); var p: Variant = _plans.get(d[0]); if is_instance_valid(p): p.show_plan(t)
+	if _hangs(d[0]): return   # never changed under your hands. It is read once more after that
+	bodies[d[0]] = t; _loose.erase(d[0]); var p: Variant = _plans.get(d[0]); if is_instance_valid(p): p.show_plan(t)
 	if _then and _then[0] == d[0]: var f: Callable = _then[1]; _then = []; f.call()
 
 func page() -> Array: return ["tablets", "Tablets"]
@@ -374,15 +374,15 @@ func _slip() -> void:
 	var p := w.player; var hard := p.grounded and not _stood and _fell < -float(Data.TABLET.hard); _stood = p.grounded; _fell = p.vel.y; if not hard or up == 0: return
 	_slipped = 3.0; var h := _head_of(up); if h: h[6] = false
 	_break(p.pos, p.body_yaw); _hands(0, "tablet_slip")
-## A broken one is carved anew on your knees. Whoever moves or jumps has to begin again.
+## A broken one is carved anew on your knees. Whoever moves or jumps has to begin again, and it ends when a friend was quicker.
 func _kneel(tablet: int) -> void:
 	w.hud.close(); if up: _put_down()
 	w.player.set_build(""); _knees = {id = tablet, at = w.player.pos, t = 0.0, tick = 0.0}; Net.send("tablet_kneel", [tablet])
 func _kneel_on(dt: float) -> void:
 	if _knees.is_empty(): return
-	var p := w.player; _knees.t += dt; _knees.tick -= dt; if not _afoot() or not p.grounded or p.act or p.pos.distance_to(_knees.at) > 1.0 or _head_of(_knees.id).is_empty(): p.kneel_t = 0.0; _knees = {}; return
+	var p := w.player; _knees.t += dt; _knees.tick -= dt; var h := _head_of(_knees.id); if h.is_empty() or h[6] or not _afoot() or not p.grounded or p.act or p.pos.distance_to(_knees.at) > 1.0: p.kneel_t = 0.0; _knees = {}; return
 	p.kneel_t = 0.2; if _knees.tick <= 0.0: _knees.tick = 1.1; Sfx.play("tablet_carve", p.pos); w.fx.burst("puff", p.pos + p.fwd() * 0.5 + Vector3.UP * 0.4)
-	if _knees.t >= Data.TABLET.kneel: var k: int = _knees.id; _knees = {}; p.kneel_t = 0.0; _head_of(k)[6] = true; _take_up(k)
+	if _knees.t >= Data.TABLET.kneel: var k: int = _knees.id; _knees = {}; p.kneel_t = 0.0; h[6] = true; _take_up(k)
 func _break(at_: Vector3, yaw: float) -> void:
 	var from := at_ + Vector3(-sin(yaw) * 0.35, 1.15, -cos(yaw) * 0.35); Sfx.play("tablet_break", from); w.fx.burst("land", from); _shards[_next].fall(from, yaw); _next = (_next + 1) % POOL
 const POOL := 3; var _shards: Array[Shards] = []; var _next := 0

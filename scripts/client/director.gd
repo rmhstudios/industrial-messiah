@@ -108,12 +108,11 @@ func _carving() -> void:
 		if not f._drawn: f.press()
 	for i in 20: await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(a.out); print("SHOT carve ", f._size_l.text); get_tree().quit()
-## Three tablets in the list, the first of them the row of smelters `Stage.base` builds.
+## Three tablets in the list, one of them in the hands of a friend who is there for the host, too, or the next word from it takes the name away. The first of them the row of smelters `Stage.base` builds.
 func _tablet() -> Feature:
-	var f := w.feature("tablets"); var i := 0; f.heads = []
+	var f := w.feature("tablets"); var i := 0; f.heads = []; var friend := Sim.P.new(); friend.peer = 2; friend.name = "Tahn"; friend.pos = w.terrain.at(Vector2(0, 60)); Net.sim.players[2] = friend
 	for q in [["Smelters in a row", "Ilyra", Rect2i(8, 12, 25, 8), true, 0], ["Three crafters", "Tahn", Rect2i(12, 4, 15, 4), false, 0], ["Refinery with its ports and a canning line", "Ilyra", Rect2i(-27, -27, 16, 23), true, 2]]:
-		i += 1; if q[4] and w.stat(q[4])[1] == "": var friend: Array = w.my_stat().duplicate(); friend[0] = q[4]; friend[1] = "Tahn"; w.st.players.append(friend)
-		var t := Pattern.take(Net.sim.fac, q[2]); t.name = q[0]; f.bodies[i] = t; f.heads.append([i, q[0], q[1], t.size.x, t.size.y, t.rows.size(), q[3], q[4]])
+		i += 1; var t := Pattern.take(Net.sim.fac, q[2]); t.name = q[0]; f.bodies[i] = t; f.heads.append([i, q[0], q[1], t.size.x, t.size.y, t.rows.size(), q[3], q[4]])
 	return f
 ## Stations, seen from the front of one: [clock, which, eye, what it looks at, where somebody stands, field of view]. In metres from its middle, the front is -z.
 const STATION := {
@@ -517,7 +516,7 @@ func _ui() -> void:
 		await get_tree().create_timer(secs).timeout; for l in _misfits(h): print("UI %s: %s" % [q, l])
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if h.win: h.close()
-		w.feature("tablets").unhang(); w.feature("tablets")._new = Rect2i()
+		w.feature("tablets").unhang(); w.feature("tablets")._new = Rect2i(); s.players.erase(2)
 		if q == "chat": h._chat(false)
 		for x in h.toasts.get_children(): x.queue_free()
 		if "ban_t" in h: h.banner.visible = false

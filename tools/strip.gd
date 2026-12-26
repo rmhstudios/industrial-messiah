@@ -18,7 +18,8 @@ func _go() -> void:
 		var now := (k + 1) * dt
 		for i in n * 2:
 			var row := i / n; var c := i % n; var begin := last - (t0 + step * c); var on := now >= begin; var p := Vector3(c * gap, cam.size * 0.5 * (1 - row), 0); var yaw := -PI * 0.5 if row == 0 else PI - 0.6; var sp := 0.0
-			if act == 1 or act == 2: sp = [1.6, 7.5][act - 1]
+			if act == 1 or act == 2:   # the ground under the feet moves the legs, so it runs up to its place, each one a step longer than the last
+				var way := maxf(0.0, now - step * (n - 1 - c)) - (last - step * (n - 1 - c)); sp = [1.6, 7.5][act - 1]; p += Vector3(-sin(yaw), 0, -cos(yaw)) * sp * way; if now < step * (n - 1 - c): sp = 0.0
 			figs.nat.put(ids[i], p, yaw, yaw, act if on and act > 2 else 0, sp, 0.0, tool, 0.0 if m == 0 else 1.0, 0.0)
 		figs.update(dt, Vector3(gap * 4, 3, 5))
 	for i in 3: await process_frame

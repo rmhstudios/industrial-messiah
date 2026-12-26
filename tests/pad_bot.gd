@@ -181,8 +181,7 @@ func tablets() -> void:
 	f._kneel(f.heads[0][0]); await wait(1.0); check("on the knees", p.anim & 31 == Figures.KNEEL); await press("a"); await wait(0.5); check("jumping ends it", f._knees.is_empty()); await until(func(): return p.grounded, 3.0); f._kneel(f.heads[0][0]); await wait(5.6); check("whole again and in hand", f.up != 0 and f.heads[0][6] and s.parts.tablets.list[0].whole)
 	p.vehicle = 0; await press("lt"); await wait(0.4); var text := Pattern.to_text(f.bodies[f.heads[0][0]]); check("its text reads the same", Pattern.from_text(text)[0].rows.size() == 4); await chord("l3"); await wait(0.2); f._erase(f.heads[0][0], UI.button("Erase", func(): pass)); check("Erase asks first", f.heads.size() == 1); var b := UI.button("Erase?", func(): pass); f._erase(f.heads[0][0], b); await wait(0.5); check("then it is gone", f.heads.is_empty() and s.parts.tablets.list.is_empty()); await press("b"); await wait(0.2)
 	# a closed hall with something in every tile: how long the frames take that ask about it
-	var hall := []; for y in 17: for x in 17: hall.append(["floor", x, y, 0, "", ""]); hall.append(["roof", x, y, 0, "", ""]); hall.append(["rack", x, y, 0, "", ""])
-	for i in 17: for q in [["panel", 0, i, 0], ["panel", 17, i, 0], ["door" if i == 9 else "panel", i, 0, 1], ["panel", i, 17, 1]]: hall.append(q + ["", ""])
+	var hall := hall_(17)
 	f.heads = [[99, "Hall", "", 18, 18, hall.size(), true, 0]]; f.bodies = {99: {name = "Hall", size = Vector2i(18, 18), rows = hall}}; p.pos = w.terrain.at(Vector2(0, 60)); var knew := s.techs.duplicate(); for k in Data.TECHS: s.techs[k] = true
 	for k in Data.ITEMS: s.storage[k] = 90000
 	await wait(0.7); var us := func(g: Callable) -> float: var u := Time.get_ticks_usec(); g.call(); return (Time.get_ticks_usec() - u) / 1000.0
@@ -191,7 +190,52 @@ func tablets() -> void:
 	while f._asked.is_empty() and n_ < 60: p.yaw += 0.01; lay = maxf(lay, us.call(f._follow.bind(0.016))); n_ += 1; await get_tree().process_frame
 	check("laid where it hung when I pressed", f._asked.size() == 1 and f._asked[0].g.transform == f._stand(there, 0) and not f._wants)
 	note("a hall of %d hangs: %.1f ms to begin, then at most %.1f ms a frame. Laid after %d more, at most %.1f ms, %d of them free" % [hall.size(), first, most, n_, lay, f._states.count(Pattern.FREE)]); for a in f._asked.duplicate(): f._let_go(a)
+	await tablets_at_rest(); await tablets_again()
 	f.unhang(); f.heads = []; f.bodies = {}; s.techs = knew; await wait(0.7)
+## A closed hall of n by n tiles with something in every one, its pieces in the order they are carved in.
+func hall_(n: int) -> Array:
+	var h := []; for y in n: for x in n: h.append(["floor", x, y, 0, "", ""]); h.append(["roof", x, y, 0, "", ""]); h.append(["rack", x, y, 0, "", ""])
+	for i in n: for q in [["panel", 0, i, 0], ["panel", n, i, 0], ["door" if i == n / 2 else "panel", i, 0, 1], ["panel", i, n, 1]]: h.append(q + ["", ""])
+	return h
+## How many of the pieces with one of these answers do not show in this light.
+func dark_(f: Feature, g: Node3D, states: Array) -> int:
+	var n := 0; var rows: Array = f._way(f.turns).rows
+	for i in rows.size():
+		if not f._states[i] in states: continue
+		var l = g.leaves[rows[i][0]][0]; var k: int = g.slot[rows[i][6]] * 16; if l.buf[k + 7] < -9e4 or absf(l.buf[k]) + absf(l.buf[k + 1]) + absf(l.buf[k + 2]) < 1e-6: n += 1
+	return n
+## What hangs still shows all of itself, and nothing is left of what hung before it.
+func tablets_at_rest() -> void:
+	var p := w.player; var s := Net.sim; var f = w.feature("tablets"); var small := []; for x in 6: small.append(["belt1", x, 0, 0, "", ""])
+	var strange: String = Data.BUILDINGS.keys().filter(func(k): return not Data.knows(Data.BUILDINGS[k], {}) and Data.BUILDINGS[k].size <= 3)[0]; var many := []; for i in 100: many.append([strange, i % 10 * 3, i / 10 * 3, 0, "", ""])
+	f.unhang(); f.heads = []; f.bodies = {}
+	for q in [[95, 30, many], [97, 8, hall_(8)], [98, 17, hall_(17)], [96, 6, small]]: f.heads.append([q[0], "Hall", "", q[1] + 1, q[1] + 1, q[2].size(), true, 0]); f.bodies[q[0]] = {name = "Hall", size = Vector2i(q[1] + 1, q[1] + 1), rows = q[2]}
+	for id in [97, 98]:
+		for at in [Vector2(0, 40), Vector2(9, 41), Vector2(-7, 38)]:
+			f.unhang(); await aim(at); f.hang(id); await wait(0.6); var n: int = f._way(0).rows.size(); check("all %d are asked at %s" % [n, at], f._i == n); var no := dark_(f, f._g, [Pattern.FREE, Pattern.TAKEN, Pattern.UNKNOWN]); check("a hall of %d at rest shows all of itself: %d hidden" % [n, no], no == 0)
+		f.press(); check("one light is left", f._asked.size() == 1); if f._asked: var no := dark_(f, f._asked[0].g, [Pattern.FREE]); check("and shows all of it, too: %d hidden" % no, no == 0)
+		for a in f._asked.duplicate(): f._let_go(a)
+	var knew: Dictionary = s.techs.duplicate(); s.techs.clear(); await wait(0.7); f.hang(95); await wait(0.6); check("a hundred nobody knows, all red: %d" % f._red, f._red == 100)
+	f.unhang(); s.techs.merge(knew); await wait(0.7); f.hang(96); await wait(0.3); check("six free streams, none is red: %d" % f._red, f._red == 0 and f._states.count(Pattern.FREE) == 6 and f._states.size() == 6); f.unhang()
+## Pressed twice, a copy that differs from the host's, a friend who is quicker on their knees.
+func tablets_again() -> void:
+	var p := w.player; var s := Net.sim; var f = w.feature("tablets"); var part = s.parts.tablets; var rows := []; for x in 12: rows.append(["belt1", x, 0, 0, "", ""])
+	f.heads = []; f.bodies = {}; f._loose = {}; s.request(w.my_id, "tablet_paste", [Pattern.to_text({name = "Twelve", size = Vector2i(12, 1), rows = rows})]); await wait(2.5); check("twelve streams pasted", f.heads.size() == 1 and f.bodies.size() == 1); var id: int = f.heads[0][0]
+	f.hang(id); await aim(Vector2(0, 40)); await wait(0.4); var n: int = s.fac.all.size(); for c in w.hud.toasts.get_children(): c.free()
+	var sent: int = Net.sent; f.press(); f.press(); check("pressed twice, asked once: %d" % (Net.sent - sent), Net.sent - sent == 1); await wait(1.0)
+	var said := " / ".join(w.hud.toasts.find_children("*", "Label", true, false).map(func(l): return l.text)); check("all stand, and nobody says any were left out: %s" % said, s.fac.all.size() == n + 12 and not said.contains("left out")); f.unhang()
+	# the host's copy comes while yours hangs
+	var host: Dictionary = f.bodies[id]; var mine := host.duplicate(true); mine.rows.resize(5); f.bodies[id] = mine; f._loose[id] = true; f.hang(id); await wait(0.3); f._read(id); await wait(0.5); check("what hangs stays as it is", f._g.rows.size() == 5 and f.bodies[id].rows.size() == 5)
+	f.unhang(); await wait(2.5); check("then the host's copy is taken: %d pieces" % f.bodies[id].rows.size(), f.bodies[id].rows.size() == 12 and not f._loose.has(id))
+	# a friend makes it whole while you kneel, then one takes it up as well
+	var joined: bool = not s.players.has(2); if joined: s.join(2, "Bo")
+	for takes in [false, true]:
+		part.list[0].whole = false; part._tell(); await wait(0.3); f._kneel(id); await wait(1.0); check("on the knees again", not f._knees.is_empty()); part.list[0].whole = true
+		if takes: s.request(2, "tablet_up", [id])
+		else: part._tell()
+		await wait(0.4); check("a friend %s: you get up" % ("made it whole and has it" if takes else "made it whole"), f._knees.is_empty() and f.up == 0 and p.anim & 31 != Figures.KNEEL); f._knees = {}; await wait(0.3)
+	check("it stays with the friend", f.heads[0][7] == 2 and part.up.get(2, 0) == id); if joined: s.leave(2)
+	s.request(w.my_id, "tablet_erase", [id]); await wait(0.5)
 ## Goes all over the window until the highlight stands on what begins like that.
 func _find_(name: String) -> bool:
 	for way in ["", "up", "left", "down", "right", "down", "left", "up", "right"]:

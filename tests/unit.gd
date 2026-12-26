@@ -939,6 +939,12 @@ func test_tablet_check() -> void:
 	no.sort(); ok(no == ["sorter", "tunnel", "tunnel"], "what they have not learned: %s" % [no]); ok(ask.call(o, at).count(Pattern.SAME) == n, "what stands there needs no learning")
 	var sum := {}; for r in o: if r[0] not in no: for k in Data.BUILDINGS[r[0]].cost: sum[k] = sum.get(k, 0) + Data.BUILDINGS[r[0]].cost[k]
 	there = ask.call(o, Vector2i(-40, 40)); ok(Pattern.cost(o, there) == sum, "the price of what is free"); s.gifts.turbine = 1; ok(Pattern.cost(o, there) == sum, "gifts are not used up")
+## The same list of answers for one pattern after the other, as the client keeps it.
+func test_tablet_states() -> void:
+	var s := sim(); var many := []; var strange: String = Data.BUILDINGS.keys().filter(func(k): return not Data.knows(Data.BUILDINGS[k], {}))[0]; for i in 40: many.append([strange, i, 0, 0, "", ""])
+	var few := []
+	for x in 6: few.append(["belt1", x, 0, 0, "", ""])
+	var b := PackedByteArray(); Pattern.check(s.fac, {}, many, Vector2i(-20, -20), b, 0, 99); ok(b.count(Pattern.FREE) == 0, "none of the many"); Pattern.check(s.fac, {}, few, Vector2i(-20, -20), b, 0, 99); ok(b.size() == 6 and b.count(Pattern.FREE) == 6, "only the six are counted: %s" % [b])
 ## As the client asks while the pattern hangs: a slice a frame, with the rooms of the slices before it remembered.
 func test_tablet_slices() -> void:
 	var s := sim(); var at := Vector2i(10, 10); eden(s, at); var real := s.fac.shell.duplicate(); var o := Pattern.order(Pattern.take(s.fac, Rect2i(at, Vector2i(20, 14))).rows)

@@ -54,7 +54,7 @@ static func order(rows: Array) -> Array:
 ## Whether each of up to n ordered rows from `from` on can stand with the pattern's corner at `at`. Gives where it stopped, so that a big one
 ## can be asked a slice at a time. dream: the same dictionary for all slices spares them supposing its rooms anew, `us`: a slice ends after so many microseconds.
 static func check(fac: Factory, techs: Variant, rows: Array, at: Vector2i, states: PackedByteArray, from: int, n: int, dream := {}, us := 0) -> int:
-	if states.size() < rows.size(): states.resize(rows.size())
+	if states.size() != rows.size(): states.resize(rows.size())
 	var end := mini(from + n, rows.size()); var t := Time.get_ticks_usec()
 	if dream and from > 0: fac.recall(dream)
 	else: for i in from: var r: Array = rows[i]; if layer(r[0]) >= 0 and states[i] == FREE: fac.suppose(r[0], at + Vector2i(r[1], r[2]), r[3])

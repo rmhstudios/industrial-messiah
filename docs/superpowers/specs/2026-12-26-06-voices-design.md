@@ -14,7 +14,7 @@
 
 **Place.** One 3D player per speaker at the head. Full to 6 m, gone at 60. Indoors (`fac.indoors`) with an echo, in vehicles and a serpent's belly muffled, both by where the *listener and speaker* are: different rooms are muffled too. Carried friends are loud.
 
-**The confusion.** The Tower of Babel is overworked when the crew's towers sell more than the market takes: over 30 s the price paid is under 35 % of the full price for goods worth at least 2000 talents at full price. Then, at most once in 20 minutes: "*Let us confound their language.*" For 60 s every voice is cut into syllables of 80 to 160 ms, shuffled within a second and shifted by up to three half tones, differently for each listener. Written chat has its words turned into others from a list of old sounding nonsense, the same length. Names and warnings by the game stay readable. It ends with a clear bell. No prank: it hits all.
+**The confusion.** The Tower of Babel is overworked when the crew's towers sell more than the market takes: over 30 s the price paid is under 35 % of the full price for goods worth at least 2000 talents at full price. Then, at most once in 20 minutes: "*And their speech was confounded, that they understood not one another.*" For 60 s every voice is cut into syllables of 80 to 160 ms, shuffled within a second and shifted by up to three half tones, differently for each listener. Written chat has its words turned into others from a list of old sounding nonsense, the same length. Names and warnings by the game stay readable. It ends with a clear bell. No prank: it hits all.
 
 ## macOS and rights
 Export presets need the microphone text. If access is refused, say so once in the option, and leave the game alone.

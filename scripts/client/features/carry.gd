@@ -12,7 +12,7 @@ var _kneel := 0.0; var _hurt := 0.0
 var rest := {}                 ## peer -> until when the host lets nobody lift them, on `_now`
 var gone := {}                 ## peer who was sold -> until when they are hidden at most
 var _shop := 0; var _shop_t := 0.0   ## the Tower you floated into, and how long you have waited for its answer
-var _air := {}                 ## peer you threw -> [place, speed, seconds, how far their own flight has taken over]
+var _air := {}                 ## peer you threw -> their flight as you see it, see _fly
 var _now := 0.0; var _anew := -1.0
 
 func _ready() -> void: w.player.came_down.connect(_down)
@@ -30,13 +30,15 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 		var at := _stream(o, dir) if p.seat == 0 else Vector3.INF
 		return {use = "lay", text = "Lay in the stream", pos = at} if at.is_finite() else {use = "set_down", text = "Set down"}
 	if p.bound or not p.hands(): return {}
-	var best := {}; var near := C.reach as float; var far := o.distance_to(p.pos) + near + 1.0; var wide := 0.45 if p.inside() else 0.8   # from behind the camera looks past your shoulder
+	# from where you stand on, not from the camera behind you. That one looks past your shoulder, so whoever is straight ahead of you counts too
+	var best := {}; var near := C.reach as float; o += dir * maxf(0.0, (p.pos - o).dot(dir)); var eyes := p.pos + Vector3.UP * 1.7; var far := near + 1.0
 	for id: int in w.ents.people:
 		var a: Dictionary = w.ents.people[id]; if id == w.my_id or a.on or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(id): continue
-		var d: float = p.pos.distance_to(a.at); if d > near or rest.get(id, 0.0) > _now or not w.may_prank(id): continue
-		var l := Geometry3D.get_closest_points_between_segments(o, o + dir * far, a.at, a.at + Vector3.UP * 1.8); if l[0].distance_to(l[1]) > wide: continue
-		near = d; best = {use = "lift", id = id, text = "Carry %s" % w.stat(id)[1], late = true}   # who wants to drive off does not lift whoever stands in the way
+		var d: float = p.pos.distance_to(a.at); if d > near or rest.get(id, 0.0) > _now or not w.may_prank(id) or (a.at - p.pos).dot(p.fwd()) <= d * 0.3: continue
+		var there := _off(o, dir * far, a.at) < 0.45; if not there and (p.inside() or _off(eyes, dir * far, a.at) > 0.45): continue
+		near = d; best = {use = "lift", id = id, text = "Carry %s" % w.stat(id)[1], late = true, aside = not there}   # who wants to drive off does not lift whoever stands in the way
 	return best
+static func _off(o: Vector3, way: Vector3, at: Vector3) -> float: var l := Geometry3D.get_closest_points_between_segments(o, o + way, at, at + Vector3.UP * 1.8); return l[0].distance_to(l[1])
 func use(t: Dictionary) -> bool:
 	match t.get("use", ""):
 		"lift": take_up(t.id, "lift", C.pace)
@@ -50,18 +52,18 @@ func press() -> bool:
 func guard(down: bool) -> bool: return down
 func hint() -> String:
 	var q := w.ents.load_(); if q == 0: return ""
-	return "{hit} throw     {use} set down" if w.ents.people[q].seat == 0 else "{use} set down"
+	return "{hit} throw" if w.ents.people[q].seat == 0 else ""   # how to set them down stands below the crosshair
 ## Only `jump`, while the body is not your own, see Player.command.
 func command(a: String) -> bool:
 	if a != "jump": return false
 	if _me().on < 0: _kick(); return true
-	if drift: if _t > C.stand: _stand(Vector3.UP * 2.0)
+	if drift: if _t > C.stand and not drift.under: _stand(Vector3.UP * 2.0)
 	return drift != null or _shop != 0 or _me().guide.is_valid()
 
 # ---------------------------------------------------------------- carrying
 ## Somebody onto your shoulder, seen at once. `act`: the request that asks for it, `how`: your pace meanwhile, `place`: Sim.HELPED for help.
 func take_up(q: int, act: String, how: float, place := 0) -> void:
-	var p := _me(); p.unbind(); p.set_build(""); p.act = 0; w.ents.claim(q, -w.my_id, place); p.pace = how; p.bound = true; p.manner = Figures.CARRY; _bore = q; Sfx.play("cloth", p.pos); Net.send(act, [q])
+	var p := _me(); p.unbind(); p.set_build(""); p.pad_let_go(); p.act = 0; w.ents.claim(q, -w.my_id, place); p.pace = how; p.bound = true; p.manner = Figures.CARRY; _bore = q; Sfx.play("cloth", p.pos); Net.send(act, [q])
 func _put(at: Vector3) -> void:
 	var q := w.ents.load_(); if q == 0: return
 	if w.ents.people[q].seat == 0: rest[q] = _now + C.rest
@@ -75,19 +77,28 @@ func _step_ahead() -> Vector3:
 	return p.pos
 func _throw(q: int) -> void:
 	var p := _me(); var from: Vector3 = w.ents.people[q].at; var v := p.fwd() * C.throw.x + Vector3.UP * C.throw.y + Vector3(p.vel.x, 0, p.vel.z) + p.push
-	w.ents.claim(q, 0, 0, from); _empty(); _air[q] = [from, v, 0.0, 0.0, from]; _fly(q, 0.0); Sfx.play("swing", from); Net.send("throw", [from, v])
+	w.ents.claim(q, 0, 0, from); _empty(); _air[q] = {at = from, v = v, from = from, path = PackedVector3Array(), down = 0.0, flew = 0.0, fell = 0.0, ease = 0.0, pace = 0.0}; _fly(q, 0.0); Sfx.play("swing", from); Net.send("throw", [from, v])
 func _empty() -> void: _bore = 0; if _me().manner == Figures.CARRY: _me().unbind()
-## You see your throw at once, by the same rule as Player.fling. What their own machine makes of it arrives a little later and takes over.
+## You see your throw at once, by the same rule as Player.fling. What their own machine makes of it arrives a round trip or two later, on the
+## same path. So yours runs to its end, and theirs takes over once it has come down as well, or has left the path: then they hit something you do not see.
 func _fly(q: int, dt: float) -> void:
-	var a: Array = _air[q]; var b: Dictionary = w.ents.people.get(q, {}); var p := _me()
+	var a: Dictionary = _air[q]; var b: Dictionary = w.ents.people.get(q, {}); var p := _me()
 	if b.is_empty() or b.on or b.dead or b.vehicle or b.worm or gone.has(q): _air.erase(q); w.ents.over.erase(q); return
-	var v: Vector3 = a[1]; v.y -= Player.G * dt; var at: Vector3 = a[0]
-	for ax in [Vector3(v.x, 0, 0), Vector3(0, 0, v.z)]:
-		if p.surface(at + ax * dt).size() < 3: at += ax * dt
-	at.y += v.y * dt; var f: float = p.surface(at)[0]; if at.y < f: at.y = f; v = Vector3.ZERO
-	a[0] = at; a[1] = v; a[2] += dt; if a[3] > 0.0 or a[2] > 0.8 or b.track.pos.distance_to(a[4]) > 0.5: a[3] += dt / 0.25
-	if a[3] >= 1.0: _air.erase(q); w.ents.over.erase(q); return
-	w.ents.over[q] = [at.lerp(b.track.pos, smoothstep(0.0, 1.0, a[3])), b.yaw, b.yaw, Figures.TUMBLE if a[3] < 0.5 else b.anim & 31]
+	if a.down == 0.0:
+		a.v.y -= Player.G * dt; var s := p.slid(a.at, Vector3(a.v.x, 0, a.v.z) * dt); a.v *= s[1]; a.at = s[0]; a.at.y += a.v.y * dt; a.path.append(a.at)
+		var f: float = p.surface(a.at)[0]; if a.at.y <= f: a.at.y = f; a.down = dt
+	else: a.down += dt
+	if a.ease == 0.0:
+		var shown: float = b.beat.lag + 0.1   # what they say is drawn that much later
+		if b.anim & 31 == Figures.TUMBLE: a.flew += dt; a.fell = 0.0
+		elif a.flew > 0.0: a.flew += dt; a.fell += dt
+		if a.fell > shown or a.down > 1.5 or a.flew > shown and _astray(a, b.track.pos): a.pace = 1.0 / clampf(a.at.distance_to(b.track.pos) / 8.0, 0.25, 1.0)
+	a.ease += a.pace * dt; if a.ease >= 1.0: _air.erase(q); w.ents.over.erase(q); return
+	w.ents.over[q] = [a.at.lerp(b.track.pos, smoothstep(0.0, 1.0, a.ease)), b.yaw, b.yaw, Figures.TUMBLE if a.down == 0.0 else (b.anim & 31 if a.pace > 0.0 else (Figures.FLOAT if _wet(a.at) else 0))]
+## Off the path you see them on. Before their own flight begins they are still where they hung on you.
+static func _astray(a: Dictionary, at: Vector3) -> bool:
+	for q: Vector3 in a.path: if q.distance_to(at) < 0.8: return false
+	return a.from.distance_to(at) > 0.8
 
 # ---------------------------------------------------------------- being carried
 func _kick() -> void:
@@ -113,7 +124,7 @@ func _level(b: Factory.B, at: Vector2, along: Vector2) -> float:
 	var c := b.center(); var d := along if along else Vector2(Factory.DIRS[b.rot]); return lerpf(w.terrain.height(c.x - d.x, c.y - d.y), w.terrain.height(c.x + d.x, c.y + d.y), clampf((at - c).dot(d) * 0.5 + 0.5, 0.0, 1.0)) + 0.30
 func _into(wish: bool) -> void:
 	var p := _me(); drift = Drift.start(w.fac, p.p2()); if drift == null: return
-	p.unbind(); p.set_build(""); p.act = 0; p.dodge_t = 0.0; p.manner = Figures.FLOAT; p.bound = true; p.guide = _float; p.ground_speed = 0.0; _t = 0.0; _bend = 1.2; _slide = Vector3.ZERO; _lie = wish; _hurt = w.hurt
+	p.unbind(); p.set_build(""); p.pad_let_go(); p.act = 0; p.dodge_t = 0.0; p.manner = Figures.FLOAT; p.bound = true; p.guide = _float; p.ground_speed = 0.0; _t = 0.0; _bend = 1.2; _slide = Vector3.ZERO; _lie = wish; _hurt = w.hurt
 	p.hop(_afloat()); _splash(); if wish: Net.send("lay")
 func _afloat() -> Vector3: var b: Factory.B = w.fac.at(Factory.tile(Vector3(drift.at.x, 0, drift.at.y))); return Vector3(drift.at.x, _level(b, drift.at, drift.dir) if b and Factory.beltlike(b) else _me().pos.y, drift.at.y)
 func _splash() -> void: var p := _me().pos; w.fx.burst("splash", p); Sfx.play("splash", p, 0.5)
@@ -186,7 +197,7 @@ func step(dt: float) -> void:
 	var p := _me(); var mine := w.ents.load_()
 	# whom you carry
 	if mine and (p.dead or p.vehicle or p.worm or p.on or p.tumbling): w.ents.claim(mine, 0); mine = 0
-	if mine and _bore == 0: p.unbind(); p.set_build(""); p.bound = true; p.manner = Figures.CARRY; p.pace = C.pace if w.ents.people[mine].seat == 0 else C.help   # the host's doing
+	if mine and _bore == 0: p.unbind(); p.set_build(""); p.pad_let_go(); p.bound = true; p.manner = Figures.CARRY; p.pace = C.pace if w.ents.people[mine].seat == 0 else C.help   # the host's doing
 	elif mine == 0 and _bore: _empty()
 	_bore = mine
 	# who carries you
@@ -197,7 +208,7 @@ func step(dt: float) -> void:
 	# what ends a float or a sale from outside: held, fallen, at a wheel, flung by somebody else
 	if (drift or _shop) and not p.guide.is_valid(): drift = null; _shop = 0; _show(w.my_id)
 	if _shop and gone.is_empty() and _shop_t > 1.5: _refused()
-	if drift and not _shop and w.hurt > _hurt + 0.001: _stand(Vector3.UP * 2.0)
+	if drift and not drift.under and not _shop and w.hurt > _hurt + 0.001: _stand(Vector3.UP * 2.0)
 	_hurt = w.hurt
 	# lying down by yourself
 	_kneel = _kneel + dt if p.held("kneel") and p.on == 0 and p.grounded and p.hands() and p.build == "" and not busy() and _wet(p.pos) else 0.0

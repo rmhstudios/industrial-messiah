@@ -317,7 +317,7 @@ func _sold() -> void:
 		var from := p.pos; view.call(from + Vector3(2.5, 1.8, 7.5), from + Vector3(2.5, 1.4, 0), 50.0); f._throw(2); for i in 4: await wait.call(0.2); await snap.call("throw_%d" % i)
 	if want.call("bar"):
 		await meet.call(c + Vector2(-6, 8), -PI * 0.5); s.request(2, "lift", [w.my_id]); b.anim = Figures.CARRY; w.hud.visible = true; await wait.call(0.6); for i in 3: p.command("jump"); await wait.call(0.1)
-		p.camera_owned = true; await wait.call(0.3); await snap.call("bar"); eyes.call(true, 0.0); await wait.call(0.4); await snap.call("bar_eyes"); w.hud.visible = false; view.call(p.pos + Vector3(2.0, 0.6, 3.4), p.pos + Vector3.DOWN * 0.4); await get_tree().process_frame; await snap.call("bar_side"); s.let_go(s.players[w.my_id])
+		eyes.call(true, -0.15); p.first_person = false; p.dist = 4.4; await wait.call(0.6); await snap.call("bar"); eyes.call(true, 0.0); await wait.call(0.4); await snap.call("bar_eyes"); w.hud.visible = false; view.call(p.pos + Vector3(2.0, 0.6, 3.4), p.pos + Vector3.DOWN * 0.4); await get_tree().process_frame; await snap.call("bar_side"); s.let_go(s.players[w.my_id])
 	if want.call("float"):
 		await meet.call(c + Vector2(1, 4), 0.0); p.camera_owned = false; p.first_person = false; var bend := w.terrain.at((c / Data.TILE).floor() * Data.TILE + Vector2(15, 1)); var o := bend - Vector3(9, 0, 0)
 		p.pos = w.terrain.at(Vector2(o.x, o.z)) + Vector3.UP * 0.4; p.yaw = -PI * 0.5; f._into(true); view.call(bend + Vector3(-1.5, 5.0, 4.5), bend, 45.0)

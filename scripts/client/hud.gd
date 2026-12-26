@@ -199,7 +199,7 @@ func _lift_hint(e: Dictionary) -> String:
 func _hint() -> void:
 	var p := w.player; var t := ""
 	var f := w.busy(); if f: t = f.hint()
-	if t != "" or p.on < 0 or p.guide.is_valid() or p.tumbling: pass
+	if t != "" or p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
 	elif p.build != "": t = "{hit} place, drag for a line     {turn} rotate     {done} done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])

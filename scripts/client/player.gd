@@ -277,15 +277,16 @@ func _physics(dt: float) -> void:
 
 var push := Vector3.ZERO   ## what the water underfoot adds, m/s
 ## Along the ground, one way at a time, so that a wall is slid along. Says which ways were free, as 1 or 0.
-func _slide(mv: Vector3) -> Vector3:
-	var caught: bool = surface(pos).size() > 2; var free := Vector3.ONE   # inside something solid: nothing may hold you there
+func _slide(mv: Vector3) -> Vector3: var r := slid(pos, mv); pos = r[0]; return r[1]
+## The same for a body at `from`, whoever it belongs to: [where it comes to, which ways were free].
+func slid(from: Vector3, mv: Vector3) -> Array:
+	var at := from; var caught: bool = surface(at).size() > 2; var free := Vector3.ONE   # inside something solid: nothing may hold you there
 	for ax in [Vector3(mv.x, 0, 0), Vector3(0, 0, mv.z)]:
-		var n: Vector3 = pos + ax; var probe: Vector3 = n + ax.normalized() * 0.32
-		if caught or surface(probe).size() < 3 and w.fac.wall(pos, probe) == null: pos = n
+		var n: Vector3 = at + ax; var probe: Vector3 = n + ax.normalized() * 0.32
+		if caught or surface(probe).size() < 3 and w.fac.wall(at, probe) == null: at = n
 		elif ax.x: free.x = 0.0
 		else: free.z = 0.0
-	var past: Vector2 = w.garden.nat.round(Vector2(pos.x, pos.z), 0.30); pos.x = past.x; pos.z = past.y
-	pos.x = clampf(pos.x, -1000, 1000); pos.z = clampf(pos.z, -1000, 1000); return free
+	var past: Vector2 = w.garden.nat.round(Vector2(at.x, at.z), 0.30); return [Vector3(clampf(past.x, -1000, 1000), at.y, clampf(past.y, -1000, 1000)), free]
 ## Off through the air, head over heels and unhurt, until the ground stops it. from INF: from where you stand.
 func fling(v: Vector3, from := Vector3.INF) -> void:
 	if dead or vehicle or worm: return
@@ -298,6 +299,8 @@ func _tumble(dt: float) -> void:
 	anim = manner; if pos.y > f: return
 	var fast := -vel.y; pos.y = f; vel.y = 0.0; grounded = true; unbind(); anim = 0; came_down.emit(); if guide.is_valid(): return
 	w.fx.burst("land", pos); w.tv.stamp(pos, yaw, 0.5, 0.5, 0.14, 0.06); Sfx.play("land", pos); trauma = maxf(trauma, minf(0.3, fast * 0.02))
+## Led along under the ground: nothing up there reaches you.
+func below() -> bool: return guide.is_valid() and pos.y < w.terrain.height(pos.x, pos.z) - 1.5
 ## Somewhere else at once, a step away: the picture glides after.
 func hop(to: Vector3) -> void: var d := pos - to; pos = to; if d.length() < 4.0: _eye += d; _slip += Vector3(d.x, 0, d.z)
 var _slip := Vector3.ZERO
@@ -507,7 +510,7 @@ func _aim() -> void:
 			best = e.pos.distance_to(p2()) - 4.0; var near: bool = w.ents.view.values().any(func(h): return h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < Data.TOW.hook)
 			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy to carry. Bring a harvester"}
 		elif e.kind == "worm" and e.state == "circle" and e.driver == 0 and e.pos.distance_to(p2()) < 24.0 and w.has_gear("hooks"): target = {use = "mount", id = e.id, text = "Climb on"}; return
-	if late and target.get("use", "") == "": target = late
+	if late and target.get("use", "") == "" and (target or not late.get("aside", false)): target = late
 	if target: return
 	var b: Factory.B = null; for i in 14: var q := pos + Vector3.UP * 1.2 + d * i * 0.6; b = w.fac.at(Vector2i(floori(q.x * 0.5), floori(q.z * 0.5))); if b: break
 	if removing and cursor.is_finite(): b = w.fac.at(Vector2i(floori(cursor.x * 0.5), floori(cursor.z * 0.5))) if b == null else b
@@ -522,6 +525,7 @@ func _aim() -> void:
 			elif b.kind == "bed": target.use = "bed"; target.text = "Make this bed yours"
 			elif b.kind == "station" and Factory.gap(b, p2()) < Factory.use(b): target.use = "station"; target.text = b.def.prompt
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
+	if late and not target.has("use"): target = late; return   # beside the crosshair: only if there is nothing to use on it
 	var home: Factory.B = w.fac.store_near(p2()) if not removing and (b == null or b.def.has("reach")) else null
 	if home: target = {use = "deposit", text = "Unload pack"} if w.pack_load() > 0 else ({use = "hub" if home.type == "hub" else "stores", text = "Open the market" if home.type == "hub" else "Open the stores"} if b or home.center().distance_to(p2()) < 6.0 else {})
 	if not removing and (b and b.hp < b.maxhp * 0.98 or not target.has("use") and w.near_ruin(p2())): target = {b = b, use = "mend", text = "Mend everything near" + ("   %s %d %%" % [b.def.name, b.hp / b.maxhp * 100.0] if b else "")}

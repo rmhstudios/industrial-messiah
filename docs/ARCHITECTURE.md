@@ -65,7 +65,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `_ready()` | When the world is set up. `w` and `id` are there, other features may not be. Make every node here |
 | `hello(d)`, `state(d)` | What its part said in `welcome`, once, and in each slow state. `{}` when the part says nothing |
 | `on(m, d)` | For a message `World._on` does not know. The first that answers true keeps it |
-| `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key. With `late` in it, a vehicle or a serpent within reach goes first |
+| `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key. With `late` in it, a vehicle or a serpent within reach goes first, with `aside` as well also a machine under the crosshair |
 | `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other |
 | `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens. `command("jump")` also comes while the body is not your own: on a friend's shoulder or `Player.bound` |
 | `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not. `hint()` is the row of keys at the lower edge meanwhile, `""` keeps the usual one |

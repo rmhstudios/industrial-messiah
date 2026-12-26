@@ -30,7 +30,7 @@ func _port() -> int: return randi_range(25000, 60000)
 func _slow_loading() -> void:
 	var net: Node = root.get_node("Net"); var far := Far.new(); var port := _port(); ok(far.p.create_server(port, 1) == OK, "a host"); far.start(); net.join("127.0.0.1", port)
 	ok(await _wait(func(): return far.here, 5.0), "in"); await create_timer(1.5).timeout; far.worst = 0.0; var heard := []; var build := func(m, _d): heard.append(m); OS.delay_msec(2500)
-	net.message.connect(build); net._msg("welcome", {}); net.message.disconnect(build); await _wait(func(): return false, 0.5)
+	net.message.connect(build); net._msg("welcome", {parts = load("res://scripts/sim/sim.gd").PARTS}); net.message.disconnect(build); await _wait(func(): return false, 0.5)
 	ok(heard == ["welcome"], "the world is built once"); ok(far.here and far.worst < 100.0, "the host hears from a guest who is loading. It took the line for one of %.0f ms" % far.worst); net.stop(); far.stop()
 
 ## What the engine complains about, from any thread.
@@ -43,7 +43,7 @@ func _left_alone() -> void:
 	var ear := Ear.new(); OS.add_logger(ear); var on := []; var gone := []; var told := func(t): on.append(t)
 	var left := func(id): gone.append([id, OS.get_thread_caller_id() == OS.get_main_thread_id()])
 	var build := func(_m, _d): net.send("look", []); far.stop(); OS.delay_msec(600); net.send("fair", [true]); net.listen(true); net.send_state([]); on.append("built")
-	net.failed.connect(told); net.multiplayer.peer_disconnected.connect(left); net.message.connect(build); net._msg("welcome", {}); net.message.disconnect(build); await _wait(func(): return on.size() > 1, 5.0); OS.remove_logger(ear)
+	net.failed.connect(told); net.multiplayer.peer_disconnected.connect(left); net.message.connect(build); net._msg("welcome", {parts = load("res://scripts/sim/sim.gd").PARTS}); net.message.disconnect(build); await _wait(func(): return on.size() > 1, 5.0); OS.remove_logger(ear)
 	ok(on == ["built", "The host closed the session"], "first the world is done, then the news: %s" % [on]); ok(gone == [[1, false]], "peer_disconnected came once, on the thread: %s" % [gone]); ok(ear.heard.is_empty(), "nothing is sent to nobody: %s" % [ear.heard]); ok(not net.online, "and it is over")
 	net.failed.disconnect(told); net.multiplayer.peer_disconnected.disconnect(left)
 

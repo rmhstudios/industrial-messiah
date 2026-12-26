@@ -21,7 +21,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; (multiplayer as SceneMultiplayer).server_relay = false   # nobody talks to anyone but the host
 	multiplayer.peer_disconnected.connect(func(id): if sim: sim.leave(id); ready_peers.erase(id); _me.erase(id); _door.erase(id); _flow.erase(id); _ear(id, false))
 	multiplayer.peer_connected.connect(_be_patient)
-	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, "%s %s" % [Data.VERSION, who if who != "" else "-"]))
+	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, "%s %s %s" % [Data.VERSION, who if who != "" else "-", build()]))
 	multiplayer.connection_failed.connect(func(): stop(); failed.emit("Could not reach that server"))
 	multiplayer.server_disconnected.connect(func(): stop(); failed.emit("The host closed the session"))
 
@@ -133,7 +133,7 @@ func _said(r: int) -> void:
 
 # ---------------------------------------------------------------- client -> server
 ## Two arguments for good: a host that takes another number of them never runs this, and the guest waits for ever. Whatever else there is to
-## say stands behind the version, "0.4.14 0123456789abcdef", or "-" for no id. To an older host that is another version, and it says so.
+## say stands behind the version: the id of the machine, or "-", then `build`. "0.4.14 0123456789abcdef 1a2b3c4d". To the oldest hosts that is another version, and they say so.
 @rpc("any_peer", "reliable") func _hello(name: String, version: String) -> void:
 	var id := multiplayer.get_remote_sender_id(); if sim == null: return
 	if ready_peers.has(id) or _door.has(id): return
@@ -142,11 +142,19 @@ func _said(r: int) -> void:
 	_door[id] = [Crypto.new().generate_random_bytes(16), name.left(40), Sim.hex_id(id_)]; _msg.rpc_id(id, "lock", _door[id][0])
 	get_tree().create_timer(10.0).timeout.connect(func(): if _door.has(id): _turn_away(id, "No answer from you"))
 
+## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
+## speak differently must not play together: the older one would miss buildings without a word.
+const WIRE := 1
+## What this build can do, as a short word.
+static func build() -> String: var k := Sim.PARTS.keys(); k.sort(); return ("%d %s" % [WIRE, " ".join(k)]).md5_text().left(8)
+const OTHER := "You and the host both have %s, but not the same build of it. Both should get the newest one" % Data.VERSION
+
 ## Why somebody who says this cannot join, or "". A version alone is a build from before there were ids, even with our own number.
 const MISFIT := "Version mismatch: host runs %s" % Data.VERSION
 static func misfit(version: String) -> String:
 	var q := version.split(" "); if q[0] != Data.VERSION: return MISFIT
-	return "" if q.size() > 1 else "The host runs a newer build of %s" % Data.VERSION
+	if q.size() < 2: return "The host runs a newer build of %s" % Data.VERSION
+	return "" if q.size() > 2 and q[2] == build() else OTHER
 
 ## A crew can have a password. It never travels: the host sends 16 random bytes, the guest sends back what those and the
 ## password make together. One try for each connection, and the refusal takes a second, so guessing is slow.
@@ -234,12 +242,15 @@ func _emit(msg: String, data: Variant, peer := 0) -> void:
 		if id == -peer: continue
 		if id == 1 and not dedicated: message.emit(msg, data)
 		elif ready_peers.has(id) and _alive(id): _msg.rpc_id(id, msg, data)
+## A host from before `build` lets everybody in who has its number. It greets with other parts than ours.
+static func _fits(welcome: Dictionary) -> bool: var k: Array = welcome.get("parts", {}).keys(); return k.size() == Sim.PARTS.size() and Sim.PARTS.has_all(k)
 @rpc("authority", "reliable") func _msg(msg: String, data: Variant) -> void:
 	if msg == "kick": stop(); failed.emit(data if data != MISFIT else "The host runs an older build of %s" % Data.VERSION); return   # our own number: from before there were ids
 	if msg == "lock": _answer.rpc_id(1, proof(data, key) if key != "" else PackedByteArray([0])); return
 	if msg == "party":   # a dedicated server does not know its own address, but we found it
 		party = data; if party.at.is_empty() and not _joined.begins_with("127."): party.at = [_joined]
 	if msg == "state": quiet = 0.0
+	if msg == "welcome" and not _fits(data): stop(); failed.emit(OTHER); return
 	_word(); if msg == "welcome": _meanwhile(message.emit.bind(msg, data)); return   # the whole world is built in there
 	message.emit(msg, data)
 @rpc("authority", "unreliable_ordered", "call_remote", 1) func _snap(b: PackedByteArray) -> void: _word(); var a := Wire.unpack_ents(b); ents.emit(a[0], a[1], a[2], a[3])

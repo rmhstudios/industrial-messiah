@@ -9,7 +9,7 @@ var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _e
 var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := false; var dodge_t := 0.0; var dodge_dir := Vector3.ZERO; var trauma := 0.0; var air_from := Vector3.INF; var launched := false
 var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _tilt := 0.0; var _fov := 0.0; var lens := 1.0
 # building
-var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []
+var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var aloft := 0.0; var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []
 var kneel_t := 0.0; var do_t := 0.0; var doing := 0; var _stake := Vector2i(9999, 0); var _work := 2; var mine_t := 0.0;   ## do_t: a short gesture runs, `doing` says which. _work: pan or pick, whatever the ground asks for
 var sink := 0.0   ## metres the feet are let down, for scenes staged by hand
 var target := {}; var crouch_t := 0.0; var rhythm := 0.0; var konami := []; var box_t := 0.0; var _run := false; var _slow := 0.0; var camera_owned := true; var cab := Cockpit.new(); var helm := Vector3.ZERO; var pose := -1; var puppet := false   ## puppet: a director poses the figure, no input or physics
@@ -28,10 +28,12 @@ func held(a: String) -> bool:
 	return Pad.EXTRA.has(a) and (key(Pad.EXTRA[a][0]) or control and Pad.held(a))
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
 func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
+var extra := 0   ## what a feature puts in the hands
 ## What the hands hold now. The job decides, and the tool you chose comes back after it.
 func tool() -> int:
 	if kneel_t > 0.0: return Figures.STAKE if _stake.x != 9999 else 0
 	if build != "" or removing: return Figures.LAMP
+	if extra: return extra
 	return _work if weapon == 2 else weapon
 ## A short movement of the hands for something that happens at once.
 func gesture(a: int) -> void: doing = a; do_t = 0.36 if a == Figures.PLACE else 0.48; if anim & 31 == a and w.ents.people.has(w.my_id): w.figs.nat.restart(w.ents.people[w.my_id].fig)
@@ -75,8 +77,7 @@ func _unhandled_input(e: InputEvent) -> void:
 ## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
 func command(a: String) -> void:
 	match a:
-		"turn": if build != "": rot = (rot + 1) % 4
-		"turn_back": if build != "": rot = (rot + 3) % 4
+		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
 		"swap": if hands(): weapon = (weapon + 1) % 3; Sfx.play("draw" if weapon == 1 else "cloth", pos)
 		"remove": var was := removing and build == ""; set_build(""); removing = not was and on == 0
 		"use": _use()
@@ -108,7 +109,9 @@ func _guard(down: bool) -> void:
 const CODE := {up = KEY_UP, down = KEY_DOWN, left = KEY_LEFT, right = KEY_RIGHT, a = KEY_A, b = KEY_B}
 func pad_mode() -> String:
 	if vehicle: return "drive" if w.ents.view.get(vehicle, {}).get("kind", "") == "harvester" else "fly"
-	return "ride" if worm else ("place" if build != "" else ("remove" if removing else "foot"))
+	if worm: return "ride"
+	var f: Feature = w.busy() if build == "" and not removing else null; if f and f.pad_mode(): return f.pad_mode()
+	return "place" if build != "" else ("remove" if removing else "foot")
 func pad_do(a: String, press: bool, b := "") -> void:
 	if press and CODE.has(b): _secret(CODE[b])
 	if not control: return
@@ -412,6 +415,7 @@ func _camera(dt: float) -> void:
 			var s := smoothstep(0.0, 1.0, _sit); if worm == 0: _wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 6.0))
 			_wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 5.0)); yw = lerp_angle(yaw, _wyaw + sin(t * 0.23) * 0.05, s); py = lerpf(pitch, clampf(pitch * 0.8 - 0.04 + sin(t * 0.31) * 0.015, -0.9, 0.45), s); foc = pos + Vector3.UP * lerpf(1.58, 2.3, s); d = lerpf(dist, clampf(dist * 1.9, 6.0, 44.0), s); side = lerpf(0.55, 1.9 + sin(t * 0.17) * 0.4, s)
 			roll = clampf(angle_difference(vyaw, yaw) * -0.13, -0.15, 0.15) * s; kick = 9.0 * s
+		elif overview and aloft > 0.0: foc = pos + Vector3.UP * aloft; d = 0.0; side = 0.0   # the eye stands so high and looks where it likes: from behind the crosshair never leaves your feet
 		elif overview: foc = pos + Vector3.UP * 2.0; d = maxf(26.0, dist); side = 0.0; py = minf(pitch, -0.75)
 		look = Basis.from_euler(Vector3(py, yw, 0)); _cam_y = foc.y if absf(_cam_y - foc.y) > 6.0 else lerpf(_cam_y, foc.y, 1.0 - exp(-dt * (16.0 if not worm else 5.0))); foc.y = _cam_y; var step := d / 12.0; var tilt := 0.0
 		if not vehicle and not worm and not overview and build == "" and not removing:   # a wall behind you: rise and look down over your head, never from inside it

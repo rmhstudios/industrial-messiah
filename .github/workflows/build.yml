@@ -154,21 +154,32 @@ jobs:
           cat log.txt; kill $P 2>/dev/null || true
           grep -q 'SERVER listening' log.txt
           ! grep -q 'SCRIPT ERROR' log.txt
+
+  # The way a new player starts it, with pictures. On 24.04, because the drawing in software of 22.04 needs minutes for a picture.
+  fresh:
+    name: First start
+    needs: export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
       - uses: actions/checkout@v4
-        if: matrix.dir == 'linux'
-        with: { path: src }
+      - uses: actions/download-artifact@v4
+        with: { name: IndustrialMessiah-linux, path: game }
       - name: First start with nothing stored
-        if: matrix.dir == 'linux'
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers > /dev/null
-          xvfb-run -a -s "-screen 0 640x360x24" src/tools/ci/fresh.sh game/IndustrialMessiah.x86_64 fresh
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null
+          chmod +x game/IndustrialMessiah.x86_64
+          xvfb-run -a -s "-screen 0 640x360x24" tools/ci/fresh.sh game/IndustrialMessiah.x86_64 fresh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: linux-fresh, path: 'fresh/*.*', if-no-files-found: ignore }
 
   # Every playable build goes to the Releases page. A push to main publishes the version in scripts/data.gd if it is
   # new, and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    needs: [test, native-test, smoke]
+    needs: [test, native-test, smoke, fresh]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: { contents: write }

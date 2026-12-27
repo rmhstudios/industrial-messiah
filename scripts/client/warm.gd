@@ -10,8 +10,7 @@ func _ready() -> void:
 	layer = 90; cover.color = Color.BLACK; if not Net.title: Loading.open(get_tree())
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT); cover.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(cover); w.add_child(stand)
 	if _skip(): return   # staged pictures wait for nothing they do not show
-	if Net.title: for m in ["thopter", "serpent_head", "serpent_seg"]: var k := Mats.node(m); k.scale = Vector3.ONE * 0.01; stand.add_child(k)   # who comes by later. The rest waits for the loading picture
-	if Net.title: return
+	if Net.title: return   # a picture, see tools/trailer/still.gd
 	for f in ResourceLoader.list_directory("res://assets/models"):
 		var m := f.get_basename(); if f.ends_with(".glb") and not m in ["worker", "trooper", "champion"]: var k := Mats.node(m); k.scale = Vector3.ONE * 0.01; stand.add_child(k)
 	w.player.cab.rehearse(stand); var sp := MeshInstance3D.new(); sp.mesh = w.tv.spray_mesh(); sp.scale = Vector3.ONE * 0.05; stand.add_child(sp)
@@ -26,7 +25,7 @@ func _process(_dt: float) -> void:
 	var tabs: Array = TABS + w.features.keys(); if n >= 4 and n - 4 < tabs.size() and not _skip(): w.hud.rehearse(tabs[n - 4])
 	if n == 3: _letters()
 	if n == FRAMES + w.features.size() or _skip():
-		Loading.done(); if _skip() and is_instance_valid(Loading.now): Loading.now.queue_free()
+		Ahead.forget(); Loading.done(); if _skip() and is_instance_valid(Loading.now): Loading.now.queue_free()
 		stand.queue_free(); set_process(false); for l in cover.get_children(): l.queue_free()   # letters would stay behind while the cover fades
 		var t := create_tween(); t.tween_property(cover, "color:a", 0.0, 0.0); t.tween_callback(queue_free)
 ## Drawing a letter for the first time in a size is slow. These are the sizes that pop up during play, outside of windows.

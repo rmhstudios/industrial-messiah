@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# On a Mac, after a release: if the Mac build in dist/ lacks shaders the Linux build in linux/ has, builds it again here, where Godot can
-# compile them, and puts it in place of the published one. The next builds take their shaders from there.
-set -euo pipefail; cd "$(dirname "$0")/../.."; P=$(ls linux/*.pck); python3 -I tools/ci/pck.py same dist/IndustrialMessiah.zip "$P" | tee bake.txt
-if grep -q ', 0 missing' bake.txt; then exit 0; fi
-mkdir -p build/macos; O=build/macos/IndustrialMessiah-macos.zip
-tools/export.sh macOS "$O"
-grep -q baking_shaders export.txt; python3 -I tools/ci/pck.py same "$O" "$P"; tools/ci/mac_start.sh "$O"
-[ "${GITHUB_REF:-}" = refs/heads/main ] || exit 0
-R="--repo $GITHUB_REPOSITORY"; V=v$(sed -n 's/^const VERSION := "\(.*\)".*/\1/p' scripts/data.gd)
-for t in latest "$V"; do if [ "$(gh release view "$t" $R --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA" ]; then gh release upload "$t" "$O" --clobber $R; fi; done
+# On a Mac, when the Mac build from Linux lacks shaders: builds it again here, where Godot can compile them, into build/macos/, and puts them
+# into mac_shaders/ for the next builds. linux/ holds the Linux build, to see that none is missing now.
+set -euo pipefail; cd "$(dirname "$0")/../.."; mkdir -p build/macos; O=build/macos/IndustrialMessiah.zip; T=$(mktemp -d)
+tools/export.sh macOS "$O"; grep -q baking_shaders export.txt
+python3 -I tools/ci/pck.py same "$O" linux/*.pck | tee bake.txt; grep -q ', 0 missing' bake.txt
+unzip -q "$O" -d "$T"; codesign --verify --deep --strict "$T"/*.app
+rm -rf mac_shaders; mkdir mac_shaders; touch mac_shaders/.gdignore; python3 -I tools/ci/pck.py take "$O" mac_shaders

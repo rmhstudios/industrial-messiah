@@ -3,7 +3,7 @@
 1. Read `CLAUDE.md`, then the document for your area.
 2. Make the change. Keep functions short and lines dense, as in the code around you. Comments say why.
 3. Run `tools/check.sh` and `tests/run.sh`. Then, by area: numbers, `tests/balance.sh`. Client, `tests/opening.sh`. Messages, `tests/net.sh`. Visuals, `tools/shot.sh` and look at the picture.
-4. Open a pull request. CI repeats all of this, builds for three systems and starts each build once.
+4. Open a pull request. CI runs all tests side by side and builds for three systems. It does not start the builds: what can be checked without a screen belongs into a unit test. If `main` has not moved since, merging builds nothing again: the release takes the builds of the pull request (`tools/ci/built.sh`).
 
 ## Trailer and store artwork
 
@@ -33,7 +33,7 @@ python tools/trailer/verse_cut.py /tmp/film /tmp/score.wav trailer.mp4
 
 ### Artwork
 
-The pictures for Steam are the living title from other spots. `--view` places the camera, see `TitleScene.view`: metres towards the sun, left and up, the same for where it looks, its angle, then where the serpent rises. At second 23.1 the serpent has its wings open.
+`tools/trailer/still.gd` is the seat under the old tree as a small world of its own, for artwork only. `--at` takes pictures at these seconds. `--view` places the camera: metres towards the sun, left and up, the same for where it looks, its angle, then where the serpent rises. At second 23.1 the serpent has its wings open.
 
 ```bash
 godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-dynres false --menushot home --at 23.1 --view VIEW --out wide.png
@@ -44,6 +44,24 @@ godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --
 | `wide_23.1.png` | 3840x2160 | `-4.6,2.15,1.5,0,1.85,1.42,48,70,3.4` |
 | `tall_23.1.png` | 2250x2700 | `-5.6,1.1,1.75,0,0.25,1.45,58,70,4.5` |
 
-The menu's still, `assets/ui/title.jpg`, is the first moment of the living title, so one fades into the other without a jump: `--at 1.4`, 3840x2160, view `-4.6,1.7,1.25,0,1.15,1.42,44,70,3.4`, quality 93. Take it again when the main character, the throne or the great harvesters change. Without a graphics card render the large ones one at a time, each needs about 5 GB.
+Take the menu's painting again when the throne or the tree change, whole and with only the sky, then cut it into its layers:
 
-Take the `_23.1` out of the names. `logo.py` draws the name and the icon, `art.py` cuts every size Steam asks for, `python tools/trailer/art.py media/steam` only the icons. The finished set is in `media/steam`, and `assets/icon.png` is its `shortcut_icon_512.png`.
+```bash
+VIEW=-7.2,11.0,5.0,0,4.85,2.55,40,70,3.4
+```
+
+```bash
+godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-dynres false --menushot home --at 1.4 --bare x --view $VIEW --out whole.png
+```
+
+```bash
+godot --path . --resolution 3840x2160 --fixed-fps 30 -- --nosave x --preset 3 --set-post 1 --set-dynres false --menushot home --at 1.4 --bare x --sky x --view $VIEW --out sky.png
+```
+
+```bash
+python tools/trailer/title.py whole_1.4.png sky_1.4.png
+```
+
+Without a graphics card each of these takes minutes and about 5 GB. The name is `assets/ui/logo_words.webp`, the star behind it `logo_star.webp`, both drawn by `tools/trailer/emblem.py`.
+
+The two in the table are `media/steam/art/`. `python tools/trailer/art.py media/steam` cuts every size Steam asks for from the painting of the menu, with the name by `emblem.py` and the icon by `logo.py`. The finished set is in `media/steam`, and `assets/icon.png` is its `shortcut_icon_512.png`.

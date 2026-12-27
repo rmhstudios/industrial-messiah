@@ -51,7 +51,7 @@ class Hall:
 	func busy() -> Feature: return null
 	func strike(_k: int) -> void: pass
 ## The host believes nobody's own word about where they are while something holds them, and the client sits where it is drawn.
-func test_held() -> void:
+func test_held_ride() -> void:
 	var s := Sim.new(5); var a := s.join(1, "A"); var b := s.join(2, "B"); var c := s.join(3, "C"); var net = Net.get_script().new(); net.sim = s; var at := s.terrain.at(Vector2(70, 70)); for p: Sim.P in [a, b, c]: p.pos = at
 	var h := s.spawn("harvester", Vector2(70, 70)); var say := func(to: Vector3, more := []) -> void: net._apply_state(2, [to, 1.5, 0.25, 37, 48, Vector2(500, 500), 9.0, 2.0, true, 7.0, more[0] if more else 0, 1.25] + more)
 	say.call(at + Vector3(5, 0, 0)); ok(b.pos == at + Vector3(5, 0, 0), "on foot your own machine says where you are")
@@ -243,7 +243,7 @@ func test_line() -> void:
 	s.fac.add("panel", Vector2i(8, 8), 0); p.build = "roof"; p.path = []; for y in range(8, 11): for x in range(8, 11): p.path.append([Vector2i(x, y), 0])
 	ok(p._unfit() == "", "a roof rests on what is laid before it: \"%s\"" % p._unfit()); p.path.append([Vector2i(11, 8), 0]); ok(p._unfit() == "Needs a mosaic floor", "not over nothing: \"%s\"" % p._unfit()); p.free()
 ## The whole world as a client has it: the tree, eating, what is told of it, and fig leaves.
-func test_fruit() -> void:
+func test_fruit_seen() -> void:
 	var was: Array = [Settings.temp, Settings.v.guide]; Settings.temp = true; var s := Sim.new(5); s.join(1, "Ada"); s.join(2, "Ben"); var t: Fruit = s.parts.fruit; var A: Sim.P = s.players[1]; Net.sim = s; var w := World.new(); add_child(w); w.set_process(false); var d0 := s.welcome(1); d0.you = 1; d0.pos = A.pos; w.setup(d0)
 	s.emit = func(m, d, to = 0): if to in [0, 1]: w._on(m, d)
 	var f := w.feature("fruit"); var p := w.player; var h = w.hud; var tell := func() -> void: w._on("state", s.slow_state())
@@ -284,6 +284,20 @@ func test_fruit() -> void:
 	t.curses.clear(); tell.call(); f.step(0.05); h._show_known(true); ok(not q[0].visible and not h.keep_vitals and not w.figs.bare, "lifted"); Net.sim = null; w.free(); Settings.temp = was[0]
 class Rest_ extends Part:
 	func mod(key: String) -> float: return 0.0 if key == "wane" else 1.0
+## A world for artwork: its features show themselves, but offer nothing and say nothing.
+func test_still() -> void:
+	var kept := Pad.EXTRA.duplicate(); Net.title = true; var s := Sim.new(5); s.join(1, "Ada"); Net.sim = s; var w := World.new(); add_child(w); w.set_process(false); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w.setup(d); w.hud.visible = false; var f := Eager_.new(); w.add_feature("eager", f); Pad.EXTRA.hum = [KEY_U, "x", false]
+	for i in 3: w.feature("fruit").step(0.05); f.step(0.05)
+	w.player.control = true; w.player._aim(); w.player.command("hum"); w.player._press(); w.hud.open("eager"); ok(f.steps == 3 and f.asked == 0 and w.player.target.is_empty() and w.hud.win == null, "features are seen there but offer nothing: %d" % f.asked)
+	w._on("chronicle", [1, ["And it was evening."], 0]); var book: Feature = w.feature("chronicles"); book.step(0.1); ok(book.days.size() == 1 and book._lines.is_empty() and not book._label.visible, "it reads nothing aloud: %s" % [book._lines]); w._on("vote", ["test", "Who?", ["A", "B"], 5.0, true]); ok(w.feature("votes").open_ and not w.feature("votes").asks(), "nor asks anybody")
+	w._on("ate", ["Ada", "discernment", "toil", 1200.0]); ok(not w.hud.banner.visible, "nor tells who did eat"); Pad.EXTRA.assign(kept); Net.sim = null; Net.title = false; w.free()
+class Eager_ extends Feature:
+	var asked := 0; var steps := 0
+	func aim(_o: Vector3, _d: Vector3) -> Dictionary: asked += 1; return {use = "x", text = "Do it"}
+	func command(_a: String) -> bool: asked += 1; return true
+	func busy() -> bool: asked += 1; return true
+	func step(_dt: float) -> void: steps += 1
+	func _input(_e: InputEvent) -> void: asked += 1
 ## In fig leaves and back into what everybody wore, also who came or changed meanwhile.
 func test_leaves() -> void:
 	var g := Figures.new(); add_child(g); var a := g.nat.spawn(0, 1.0); var b := g.nat.spawn(0, 1.0); var c := g.nat.spawn(0, 1.0); var look := Look.any(4); look[Look.ROBE] = 2; look[Look.CLOAK] = 1; var other := Look.any(9); other[Look.ROBE] = 3
@@ -308,11 +322,16 @@ func _shore(at: Vector2) -> Dictionary:
 	await get_tree().process_frame; go.call(0.3); return {s = s, w = w, p = p, f = w.feature("carry"), go = go, key = key, put = put}
 func _leave(r: Dictionary) -> void: Net.sim = null; r.s.emit = func(_m, _d, _p = 0): pass
 ## Two streams that run past each other into machines. Whoever is spat out of one falls into the other, but it does not take them.
-func test_streams() -> void:
-	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var f: Feature = r.f; var n := 0
+func test_streams_one() -> void: await _streams(0)
+func test_streams_three() -> void: await _streams(1)
+func test_streams_two() -> void: await _streams(2)
+func test_streams_four() -> void: await _streams(3)
+func test_streams_six() -> void: await _streams(4)
+func _streams(n: int) -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var f: Feature = r.f
 	# belt, tiles, does the second one run the other way
-	for q in [["belt1", 1, true], ["belt1", 3, true], ["belt2", 2, true], ["belt3", 4, true], ["belt1", 6, false]]:
-		var O := Vector2i(5 + 14 * (n % 3), 57 + 9 * (n / 3)); var l: int = q[1]; n += 1; var name := "%d tiles of %s, %s" % [l, q[0], "one against the other" if q[2] else "side by side"]
+	for q in [[["belt1", 1, true], ["belt1", 3, true], ["belt2", 2, true], ["belt3", 4, true], ["belt1", 6, false]][n]]:
+		var O := Vector2i(5 + 14 * (n % 3), 57 + 9 * (n / 3)); var l: int = q[1]; var name := "%d tiles of %s, %s" % [l, q[0], "one against the other" if q[2] else "side by side"]
 		for i in l: r.put.call(q[0], O + Vector2i(i, 0), 0); r.put.call(q[0], O + Vector2i(i, 1), 2 if q[2] else 0)
 		r.put.call("crate", O + Vector2i(l, 0)); if q[2]: r.put.call("crate", O + Vector2i(-2, 1))
 		else: r.put.call("crate", O + Vector2i(l - 2, 2)); r.put.call("crate", O + Vector2i(l + 2, 0))
@@ -330,6 +349,7 @@ func test_streams() -> void:
 			if k in [KEY_A, KEY_D]: far = maxf(far, absf(p.pos.z - c.y - 1.0))
 		ok(far > 5.0, "%s: walking gets them away, %.1f m" % [name, far])
 	# but a stream still takes whoever falls into it later, and whoever lies down in it
+	if n < 4: _leave(r); r.w.queue_free(); await get_tree().process_frame; return
 	var there: Vector3 = r.s.terrain.at((Vector2(5 + 14, 57 + 9) + Vector2(0.5, 0.5)) * 2.0); r.go.call(2.1); p.unbind(); p.fling(Vector3(0, 5, 0), there); r.go.call(1.0); ok(f.drift != null, "2 s later it takes them again"); f._spit(); r.go.call(1.0); p.unbind(); p.pos = there + Vector3.UP * 0.4; p.vel = Vector3.ZERO; r.key.call(KEY_C, true); r.go.call(0.7); r.key.call(KEY_C, false); ok(f.drift != null, "and by your own wish at any time")
 	_leave(r); r.w.queue_free(); await get_tree().process_frame
 ## What E does beside a friend, and what the row of keys says about lying down.
@@ -443,7 +463,7 @@ func test_burrow() -> void:
 			ok(saw.deep > 5 and saw.most < fast + 0.4, "%s: %.2f m in a frame at %.1f m from the mouth" % [name, saw.most, saw.where]); ok(saw.low > 0.2 and saw.within == 0, "%s: %.2f m above the ground, %d frames inside something" % [name, saw.low, saw.within])
 	_leave(r); r.w.queue_free(); await get_tree().process_frame
 ## Hands, shoulder, stream and Tower through the real client. The other one is a person of the host's own making.
-func test_carry() -> void:
+func test_carry_ride() -> void:
 	var s := Sim.new(5); Stage.rich(s, 9, false); s.trust = true; var a := s.join(1, "Asher"); var b := s.join(2, "Benjamin"); var C := Data.CARRY; Settings.temp = true
 	# a stream of 8 tiles into a crate, one into a Tower, a mast
 	var T := Vector2i(35, 35); for x in 8: s.fac.add("belt1", T + Vector2i(x, 0), 0); s.fac.add("belt1", T + Vector2i(x, 8), 0)
@@ -601,7 +621,7 @@ func test_carry() -> void:
 ## Hold over a colour, let go, and the robe takes it. Anything that comes between ends it and nothing happens.
 class Page_:
 	func on_build(_t: String) -> void: pass
-func test_dye() -> void:
+func test_dye_ride() -> void:
 	var was: bool = Settings.temp; Settings.temp = true; var had = Settings.profile.look; var s := Sim.new(5); Net.sim = s; var a := s.join(1, "A"); s.join(2, "B"); var told := []; s.emit = func(m, d, _to = 0): if m == "look": told.append(d[1])
 	var w := World.new(); w.terrain = s.terrain; w.fac = s.fac; w.hud = Page_.new(); w.ents.w = w; w.player.w = w; add_child(w.player); add_child(w.fx); var p := w.player; w.my_id = 1
 	var at := s.terrain.at(Vector2(4, 60)); p.pos = at; var cam := p.cam; w.ents.people = {1: {fig = -1, pos = at, at = at}, 2: {fig = -1, pos = Vector3(0, 900, 0)}}

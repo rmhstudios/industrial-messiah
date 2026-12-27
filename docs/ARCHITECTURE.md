@@ -78,7 +78,9 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 
 **A body that is not its owner's.** A feature may take the body for a while: `Player.pace` slows the walk, `bound` forbids running, fighting, building and rolling, `manner` is the pose instead of the chosen one, `guide(dt)` moves it instead of walking, `focus` is what the camera follows meanwhile. `unbind()` ends all of it, and falling, a wheel, a seat or a new hold do that by themselves. `fling(v, from)` sends you head over heels and `came_down` says when the ground has you. What others look like is `EntView.over`, `[]` hides, and `claim` shows a lift before the host has heard of it.
 
-Behind the title screen (`World.title`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
+**No world runs behind the menu.** It is a painting (`shaders/title.gdshader`) with 3D switched off, so it is there at once. Meanwhile `Ahead` reads the files of the game, one at a time. *Your likeness* stands on a `Booth`: figures, sky and light, nothing else. From the menu a world comes up in steps (`World.up`) so that the window never stops answering: `Net.hold` keeps messages in order until it stands, and our own simulation waits. Put `if soft: await _next` between long parts of `setup`. Bots, films and `--host` build it in one go.
+
+In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
 
 **Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but one: a disaster makes the scapegoat ask the crew.
 

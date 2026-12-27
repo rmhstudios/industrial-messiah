@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fresh.sh GAME [OUT] : starts a build the way a new player does, with nothing stored, and takes a picture of the title and one of a fight.
+# fresh.sh GAME [OUT] : starts a build the way a new player does, with nothing stored, and takes a picture of the menu's stage and one of a fight.
 # Fails when the player's computer had to compile a shader of ours: that is a freeze with every core busy. See "Warm" in docs/PERFORMANCE.md.
 set -uo pipefail; X=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); O=${2:-fresh}; mkdir -p "$O"; O=$(cd "$O" && pwd); R=0
 OWN='c0a9bee3317f|60fbb158a5f4|MotionVectorsStoreShaderRD'   # the engine always makes these for itself: two before the game begins, one on Macs
@@ -15,6 +15,6 @@ run() {   # NAME flags
 	ls "$O/$n"*.png > /dev/null || { tail -20 "$O/$n.log"; R=1; }
 	return $R
 }
-run title --menushot home --at 2 & run fight --shot fight --frames 6 & W=($(jobs -p)); for p in "${W[@]}"; do wait "$p" || R=1; done
+run title --menushot likeness & run fight --shot fight --frames 6 & W=($(jobs -p)); for p in "${W[@]}"; do wait "$p" || R=1; done
 [ -z "$(grep -lE 'SCRIPT ERROR|SHADER ERROR' "$O"/*.log)" ] || R=1
 exit $R

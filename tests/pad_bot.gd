@@ -46,7 +46,8 @@ func title() -> void:
 	await press("up"); await press("a"); await press("x"); await press("a"); await press("a"); check("letters arrive: %s" % m.ip, m.ip == "11"); m.found["10.0.0.9"] = ["IMSS", "Late", 2, 24545, Data.VERSION]; m._news = true; await frames(4); check("a crew showing up does not close the letters", Pad.typing())
 	await press("start"); check("Start finishes", not Pad.typing() and m.ip == "11"); check("the new crew is listed and reachable", await go("Join")); await press("b")
 	check("reach New expedition", await go("New expedition", "up")); var rules := Data.RULES; Data.RULES = {}; await press("a"); check("no switch for what is not there", not shows("Pranks")); Data.RULES = {pranks = "Pranks"}; m.go("new"); await frames(4); check("one for what is", shows("Pranks")); Data.RULES = rules; m.go("new"); await frames(4); check("starts on Land", words(Pad.at) == "Land"); await times("up", 3); await press("a"); check("solo or group", m.o.open or Pad.at is UI.Switch or m.o.crew == 1)
-	check("reach Land", await go("Land")); m.o.open = false; m.o.crew = 0; m.o.rules.pranks = false; ev("a", true); await frames(6); ev("a", false); check("land", await until(func(): return main.world != null, 10.0)); check("with the rules chosen there", not Net.sim.rules.pranks and Net.sim.rules.plagues)
+	check("reach Land", await go("Land")); m.o.open = false; m.o.crew = 0; m.o.rules.pranks = false; ev("a", true); await frames(6); ev("a", false); var end := Time.get_ticks_msec() + 60000; while main.world == null and Time.get_ticks_msec() < end: await frames(1)   # files are read at their own speed
+	check("land", main.world != null); check("with the rules chosen there", not Net.sim.rules.pranks and Net.sim.rules.plagues)
 func _tab(name: String, h) -> bool:
 	for i in 7:
 		if ["Display", "Lighting", "World", "Game", "Controls", "Sound"][h.set_tab] == name: return true

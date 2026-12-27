@@ -10,10 +10,13 @@ func sim() -> Sim:
 	return s
 func run(s: Sim, sec: float) -> void: for i in int(sec / Data.TICK): s.tick()
 func _init() -> void:
-	var t0 := Time.get_ticks_msec(); var only := OS.get_cmdline_user_args()
-	for m in get_method_list():
-		if m.name.begins_with("test_") and (only.is_empty() or m.name in only): var t := Time.get_ticks_msec(); call(m.name); print(m.name, " ", Time.get_ticks_msec() - t, "ms")
+	var t0 := Time.get_ticks_msec(); var only := Array(OS.get_cmdline_user_args()); var pool := ""; if only.size() == 2 and only[0] == "pool": pool = only[1]; only = []
+	var all := get_method_list().map(func(m): return m.name).filter(func(m): return m.begins_with("test_") and (only.is_empty() or m in only)); all.sort_custom(func(a, b): return LONG.find(a) > LONG.find(b))
+	for m: String in all:
+		if pool and DirAccess.make_dir_absolute("%s/%s" % [pool, m]) != OK: continue   # another process has it, see tests/run.sh
+		var t := Time.get_ticks_msec(); call(m); print("DONE %s %d ms" % [m, Time.get_ticks_msec() - t])
 	print("%d checks, %d failed, %d ms" % [n, fails, Time.get_ticks_msec() - t0]); quit(1 if fails else 0)
+const LONG := ["test_belt_view", "test_autopilot", "test_wrecks", "test_worm_ride", "test_water"]   ## these first, the longest last here, so that no process is left alone with one
 
 ## Nobody dies of one blow: not at the last rank, not by the one who carries a charge for your walls.
 func test_blows() -> void:

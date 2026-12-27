@@ -169,7 +169,7 @@ def bone():
     """A jaw meets a friend: hollow bone knocks, something dull gives way, and the teeth rattle after it. And four small golden bells,
     A, D, B and E, for whoever has them on their back."""
     global R; keep, R = R, np.random.default_rng(15); d = .5; dull = filt(sat(sweep(.30, 190, 58, 9)*env(.30, .001, None, 3.2)*2.6), 55); dull = dull + .5*filt(sat(dull*2), 150, 700)
-    save('smite', mix(d, (0, wood(.2, 220, 26, 2)*1.0), (0, dull*.85), (0, filt(noise(.05), 900, 4200)*env(.05, .0005, .04, 3)*.5), *[(.075 + i*.0225 + R.uniform(-.004, .004), wood(.10, R.uniform(900, 1400), 62, 20 + i)*(.42 - .06*i)) for i in range(5)]), .75)
+    save('smite', mix(d, (0, wood(.2, 330, 26, 2)*1.0), (0, sweep(.14, 830, 780)*np.exp(-T(.14)*34)*.75), (0, dull*.32), (0, filt(noise(.05), 900, 4200)*env(.05, .0005, .04, 3)*.5), *[(.075 + i*.0225 + R.uniform(-.004, .004), wood(.10, R.uniform(900, 1400), 62, 20 + i)*(.42 - .06*i)) for i in range(5)]), .75)
     for i, f in enumerate((1760, 2349, 1976, 2637)): d = .7; b = brass(.62, f, 7) + .18*brass(.62, f*1.19, 11); save(f'bell{i+1}', mix(d, (0, b), (.04, b*.55), (0, filt(noise(.02), 4000, 12000)*env(.02, .0004, .015, 3)*.12)), .45)
     R = keep
 def loops():

@@ -445,7 +445,7 @@ func _smite() -> void:
 			for i in 3: await snap.call("%s_%d" % ["fly_eyes" if own else "fly", i]); await step.call(0.2)
 			await step.call(1.2)
 	get_tree().quit()
-## `--shot bells`: somebody on broken steps behind a friend, by their own eyes and from outside, and the bells on several backs. `--only bench`: pressing them at the shop. Use --hud x.
+## `--shot bells`: somebody on broken steps behind a friend, by their own eyes and from outside, and the bells on several backs. `--only bench`: pressing them at the shop. `cloak`: on one that flies. Use --hud x.
 func _bells() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; var c := _flat(s); var out := String(a.out).trim_suffix(".png"); var f := w.feature("bells"); s.storage.plate = 90; var crew_ := []
 	for i in 4: var q := s.join(2 + i, ["Benjamin", "Ilyra", "Tahn", "Sabri"][i]); q.guise = Look.any([8, 3, 5, 12][i]); q.guise[Look.CLOAK] = int(i == 1); q.fair = true; q.pos = w.terrain.at(c + Vector2(-1.3 if i == 0 else -4.0 - i * 1.3, 0 if i == 0 else -1.0)); q.yaw = PI * 0.5; w.looks[2 + i] = q.guise; crew_.append(q)
@@ -461,6 +461,11 @@ func _bells() -> void:
 		w.hud.visible = true; w.hud.open("workshop"); await step.call(0.8)
 		for q: ScrollContainer in w.hud.win.find_children("*", "ScrollContainer", true, false): q.scroll_vertical = 9999
 		await step.call(0.4); await snap.call("bench"); f._cast(); await step.call(0.3); await snap.call("cast")
+		get_tree().quit(); return
+	if a.get("only", "") == "cloak":
+		var z: Sim.P = crew_[1]; w.hud.visible = false; p.camera_owned = false; p.first_person = false; p.pos = w.terrain.at(c + Vector2(6, 6)); cam.fov = 40.0; s.parts.bells.worn[z.peer] = {by = "Benjamin", t = 0.0, knelt = 0.0, stood = false}; await step.call(0.6)
+		for q in [["run", 7.0, 0], ["fly", 7.0, Figures.TUMBLE]]:
+			z.anim = q[2]; for i in 3: await step.call(0.45 if i == 0 else 0.16, q[1]); cam.look_at_from_position(z.pos + Vector3(1.8, 2.2, 1.6), z.pos + Vector3.UP * 0.9); await snap.call("%s_%d" % [q[0], i])
 		get_tree().quit(); return
 	p.control = true; p.pos = w.terrain.at(c); p.yaw = PI * 0.5; p.body_yaw = p.yaw; p.pitch = -0.25; p.camera_owned = true; p.first_person = true; p._in = 1.0; w.tv.update(p.pos, 0.0, true); w.hud.visible = o_hud(); s.parts.bells.have[w.my_id] = 3; f.n = 3; _key(KEY_CTRL, true); await step.call(2.5); await snap.call("offer"); p._use(); await step.call(0.12); await snap.call("pin"); await step.call(0.5); await snap.call("pinned")
 	w.hud.visible = false; p.camera_owned = false; p.first_person = false; p._in = 0.0; cam.fov = 40.0; cam.look_at_from_position(p.pos + Vector3(1.6, 1.7, 3.9), p.pos + Vector3(-0.7, 0.95, 0)); await step.call(0.4); await snap.call("sneak"); _key(KEY_CTRL, false)

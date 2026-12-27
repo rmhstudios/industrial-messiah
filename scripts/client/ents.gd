@@ -21,6 +21,7 @@ func snapshot(stamp: float, es: Array, part: int, parts: int) -> void:
 		e.srv = Vector2(a[3], a[4]); e.srv_yaw = a[5]; e.hp = a[8]; e.driver = a[9]; e.hopper = a[10]; e.flag = a[12]; e.auto = a[14]; if id != own or e.kind == "harvester":
 			if id == own and not aloft(e) and a[11] > 0.0 and a[11] <= 1.0: e.track.seat(beat, _at3(e), e.yaw)
 			e.x = a[11]
+		if e.has("way"): _agreed(e, a[6], stamp)
 		if e.state != a[6] and now > e.get("sure", 0.0): e.state = a[6]; e.t = a[7]
 		if id == own and not aloft(e):
 			e.driver = w.my_id; if e.kind == "worm": e.state = "ride"
@@ -119,13 +120,21 @@ func wound(e: Dictionary, dmg: float) -> bool:
 	e.hp -= dmg / (Data.ENEMIES[e.sub].hp * (1.0 + w.st.level * 0.07) * (1.0 + 0.35 * (w.planet - 1))); e.flash = 1.0; if e.hp > 0.001: return false
 	w._fx("death", w.terrain.at(e.pos), [e.id, e.sub, e.yaw]); fallen[e.id] = now + 1.5; _drop(e); view.erase(e.id); return true
 ## A raider you struck with the jawbone: off to there, before the host has heard of it.
-func toss(e: Dictionary, to: Vector2) -> void: e.state = "thrown"; e.t = 0.0; e.sure = now + 0.4; e.way = [e.pos, to]; e.toss = 0.0; e.ls = "thrown"
-## How high they are on the way. Whoever you struck yourself is drawn where they will be, all others where the host saw them, and that a moment late.
+func toss(e: Dictionary, to: Vector2) -> void: e.state = "thrown"; e.t = 0.0; e.sure = now + Data.JAWBONE.air + 0.5; e.way = [e.pos, to]; e.toss = 0.0; e.ls = "thrown"; e.erase("flew"); e.erase("down")
+## The host's word on a flight you have already seen: they fly for him too, and the moment from which they do not.
+func _agreed(e: Dictionary, state: String, stamp: float) -> void:
+	if state == "thrown": e.flew = true; e.sure = now + 1.0
+	elif e.has("flew") and not e.has("down"): e.down = stamp
+## How high they are on the way. Whoever you struck yourself is drawn where they will be, all others where the host saw them, and that a moment
+## late. Down again before the host's own throw is over, which is so on every slow line, they lie there until it is.
 func _tossed(e: Dictionary, dt: float) -> float:
 	e.toss += dt; var u: float = e.toss / Data.JAWBONE.air
 	if e.has("way"): e.pos = e.way[0].lerp(e.way[1], clampf(u, 0.0, 1.0))
 	if u < 1.0: return 4.0 * 1.4 * u * (1.0 - u) if u > 0.0 else 0.0
-	w.fx.burst("land", w.terrain.at(e.pos)); if e.has("way"): e.slip = e.way[1] - Vector2(e.track.pos.x, e.track.pos.z); e.erase("way")
+	if e.toss - dt < Data.JAWBONE.air: w.fx.burst("land", w.terrain.at(e.pos))
+	if e.has("way"):
+		if now < e.sure and beat.t < e.get("down", INF): return 0.0
+		e.slip = e.way[1] - Vector2(e.track.pos.x, e.track.pos.z); e.sure = 0.0; e.erase("way")
 	e.erase("toss"); return 0.0
 func _stagger(e: Dictionary) -> void: e.state = "stagger"; e.t = 0.0; e.sure = now + 0.4
 func parried(from: Vector2) -> void: for e in view.values(): if e.kind == "enemy" and e.pos.distance_to(from) < 2.0: _stagger(e)
@@ -517,7 +526,7 @@ func _taken(e: Dictionary) -> bool:
 	return false
 
 func _up_fighter(e: Dictionary, dt: float, _s: bool) -> void:
-	if e.get("ls", "") != "thrown" and e.state == "thrown": e.toss = -beat.lag
+	if e.get("ls", "") != "thrown" and e.state == "thrown": e.toss = e.t - (_stamp - beat.t) - 2.0 * dt   # both have counted this picture already. They are shown where they were a moment ago, so they are as far into the throw as they were then
 	if e.has("slip"): e.pos += e.slip; e.slip *= exp(-dt * 6.0); if e.slip.length() < 0.02: e.erase("slip")
 	var up := _tossed(e, dt) if e.has("toss") else 0.0
 	var g := ground(e.pos) + up; e.flash = maxf(0.0, e.flash - dt / maxf(Engine.time_scale, 0.05) * 5.0); var an := 0; var gun: bool = e.sub == "gunner"

@@ -456,6 +456,11 @@ impl NativeFigures {
     #[func] fn capes(&self) -> PackedByteArray { let b: Vec<u8> = self.sheet.iter().flat_map(|v| v.to_le_bytes()).collect(); PackedByteArray::from(b) }
     /// How deep the cape of figure i is inside its body, and how far it is stretched. For tests.
     #[func] fn cape_state(&self, i: i64) -> Vector4 { match (self.capes.get(i as usize), self.f.get(i as usize)) { (Some(Some(c)), Some(f)) => { let (a, b) = (c.inside(f.scale), c.stretch(f.scale)); Vector4::new(a.0, b.0, (a.1 * 1000 + a.2) as f32, b.1 as f32) } _ => Vector4::ZERO } }
+    /// A place on the cape of figure i, see `Cape::sewn`, or on its girdle where no cape hangs.
+    #[func] fn behind(&self, i: i64) -> Transform3D {
+        let Some(f) = self.f.get(i as usize) else { return Transform3D::IDENTITY }; if let Some(Some(c)) = self.capes.get(i as usize) { return c.sewn(7, f.scale) * Transform3D::new(Basis::IDENTITY, Vector3::new(0.0, 0.0, 0.03)); }
+        self.joint(i, 1) * Transform3D::new(Basis::IDENTITY, Vector3::new(0.0, 0.06, 0.155))
+    }
     #[func] fn walk_on(&mut self, land: Gd<NativeTerrain>) { self.land = Some(land); }
     /// Reserve a figure. model: 0 worker, 1 trooper, 2 champion. Returns its slot, or -1 when full.
     #[func]

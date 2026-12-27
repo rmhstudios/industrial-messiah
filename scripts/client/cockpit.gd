@@ -31,7 +31,9 @@ func _ready() -> void:
 	for k in CABS:
 		var c := Mats.node("cab_" + k); c.visible = false; add_child(c); _cabs[k] = c; var cut := []; var hull: Mesh = _hull_mesh(k); for i in hull.get_surface_count(): var m: ShaderMaterial = hull.surface_get_material(i).duplicate(); m.shader = load("res://shaders/surf_cut.gdshader"); m.set_shader_parameter("cut_lo", CABS[k].cut[0]); m.set_shader_parameter("cut_hi", CABS[k].cut[1]); cut.append(m)
 		_cuts[k] = cut; for q in ["panes", "tubes"]: if c.has_node(q): c.get_node(q).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.get_node(q).layers = 2   # the lamp inside does not light up the dust on the glass
-	for m in Mats.node("cab_hand").get_children(): if m.name != "body": m.get_parent().remove_child(m); m.visible = false; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); _hands[String(m.name)] = m
+	var both := Mats.node("cab_hand")
+	for m in both.get_children(): if m.name != "body": both.remove_child(m); m.visible = false; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); _hands[String(m.name)] = m
+	both.free()
 	_lamp.light_color = Color(1.0, 0.74, 0.46); _lamp.visible = false; _lamp.shadow_enabled = false; _lamp.light_cull_mask = 1; _lamp.omni_attenuation = 1.1; _lamp.light_specular = 0.4; add_child(_lamp); _line.resize(LINE)
 	var l := CanvasLayer.new(); l.layer = 0; add_child(l); _lid.color = Color(0.012, 0.009, 0.007); _lid.set_anchors_preset(Control.PRESET_FULL_RECT); _lid.mouse_filter = Control.MOUSE_FILTER_IGNORE; _lid.visible = false; l.add_child(_lid)
 static func _hull_mesh(k: String) -> Mesh: return Mats.model(k).filter(func(q): return q.name == "body")[0].mesh

@@ -3,7 +3,6 @@ extends Feature
 ## scripts/sim/parts/bells.gd. Who wears some is known to every machine, but nobody is told, not even that it is themselves.
 
 const B := Data.BELLS; const BESIDE := 6.0; const TURN := 8.0   ## your own ring from that many metres beside you, for so many seconds on one side
-const HANG := Vector3(0, 0.06, 0.155); const OVER := Vector3(0, -0.40, 0.31)   ## from the waist: at the back of the girdle. From the neck of a cloak: outside on it, for who wears one
 var n := 0                ## in your hand
 var worn := []            ## peers
 var _pinned := {}         ## peer you pinned some on -> until when the host may not know of it yet
@@ -57,10 +56,10 @@ func step(dt: float) -> void:
 	for id: int in worn:
 		var a: Dictionary = w.ents.people.get(id, {}); if a.is_empty() or a.fig < 0 or a.dead or a.vehicle or id == w.my_id and not _own or w.ents.over.get(id, [0]).is_empty() or k >= Data.MAX_PLAYERS: continue
 		var s: Array = _sway.get_or_add(id, [0.0, 0.0]); s[1] += (-s[0] * 90.0 - s[1] * 3.0) * dt; s[0] = clampf(s[0] + s[1] * dt, -0.7, 0.7)
-		_mm.multimesh.set_instance_transform(k, hang(a.fig, s[0], _cloaked(id))); _mm.multimesh.set_instance_custom_data(k, Color(0, 0, 0, 0)); k += 1
+		_mm.multimesh.set_instance_transform(k, hang(a.fig, s[0])); _mm.multimesh.set_instance_custom_data(k, Color(0, 0, 0, 0)); k += 1
 	_mm.multimesh.visible_instance_count = k
-func hang(fig: int, angle: float, cloaked := false) -> Transform3D: return w.figs.nat.joint(fig, 3 if cloaked else 1) * Transform3D(Basis(Vector3.BACK, angle), OVER if cloaked else HANG)
-func _cloaked(id: int) -> bool: var b: PackedByteArray = w.looks.get(id, PackedByteArray()); return b.size() > Look.CLOAK and b[Look.CLOAK] > 0
+## On the back of the girdle, or sewn to the cloak over it, wherever that flies.
+func hang(fig: int, angle: float) -> Transform3D: return w.figs.nat.behind(fig) * Transform3D(Basis(Vector3.BACK, angle), Vector3.ZERO)
 
 ## In the window of the carpenter's shop, after the gear.
 func bench(type: String, v: Control) -> void:

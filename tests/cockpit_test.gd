@@ -558,6 +558,20 @@ func test_jawbone() -> void:
 	see.call(0.30); p._release(); ok(v.state == "thrown" and v.has("toss"), "struck, and in the air at once: %s" % v.state); see.call(0.45, func(): var y: float = w.figs.nat.joint(v.fig, 0).origin.y - w.terrain.height(v.pos.x, v.pos.y); high[0] = maxf(high[0], y); modes[v.state] = 1)
 	ok(high[0] > 1.8 and v.pos.distance_to(from) > 6.0, "in a curve, %.1f m up and %.1f m away" % [high[0], v.pos.distance_to(from)]); see.call(0.5); ok(not v.has("toss") and v.pos.distance_to(e.pos) < 1.5, "and lands where the host has them: %.2f m" % v.pos.distance_to(e.pos)); see.call(0.8); ok(not v.has("slip"), "the picture catches up")
 	e.pos = p.p2() + Vector2(0, -2.0); e.hp = 1.0; see.call(0.5); p._press(); see.call(0.3); p._release(); ok(not w.ents.view.has(e.id) and not s.ents.has(e.id), "the last blow is seen at once: %s %s %s %s" % [w.ents.view.has(e.id), s.ents.has(e.id), e.pos - p.p2(), e.hp]); see.call(0.5)
+	# a raider somebody else struck: every machine but his hears of it late, and shows all of it as late: up and away in the same moment. And your own blow over a slow
+	# line: the host throws them when you have long seen them land. They lie there until then, and do not go back to fly a second time
+	s.gear.Bo = ["jawbone"]
+	for own in [false, true]:
+		bo.pos = w.terrain.at(p.p2() + Vector2(6, -4)); e = s.spawn("enemy", bo.p2() + Vector2(0, -2.4), "raider"); e.hp = 900.0; e.maxhp = 900.0; e.cd = 99.0; e.home = 0; see.call(1.0); bo.pos = w.terrain.at(e.pos + Vector2(0, 2.4)); v = w.ents.view[e.id]; var o := {last = v.pos, start = v.pos, slid = 0.0, back = 0.0, flights = 0, air = false}
+		var watch := func() -> void:
+			var way: float = o.last.y - v.pos.y; var air: bool = w.figs.nat.joint(v.fig, 0).origin.y - w.terrain.height(v.pos.x, v.pos.y) > 1.15; o.last = v.pos
+			if o.flights == 0 and not air: o.slid += way
+			elif v.has("toss"): o.back += maxf(0.0, -way)   # once they stand they may well walk home
+			if air and not o.air: o.flights += 1
+			o.air = air
+		if own: w.ents.toss(v, v.pos + Vector2(0, -Data.JAWBONE.throw)); see.call(0.5, watch)
+		s.request(2, "smite", [0.0, [], [e.id]]); ok(e.state == "thrown", "the host throws them"); see.call(1.0, watch)
+		ok(o.flights == 1 and o.slid < 0.9 and o.back < 0.05 and v.pos.distance_to(e.pos) < 0.6, "%s: %d flight, slid %.1f m before it, %.2f m back in the air, %.2f m off at the end" % ["your own blow over a slow line" if own else "somebody else's blow", o.flights, o.slid, o.back, v.pos.distance_to(e.pos)]); s.ents.erase(e.id); s.parts.jawbone._swung.clear(); see.call(0.3)
 	# hands that are full
 	p.extra = Figures.TABLETS; ok(not f.busy() and p.tool() == Figures.TABLETS, "a stone in the hands hides it"); p.extra = 0; bo.pos = w.terrain.at(p.p2() + Vector2(0, -1.4)); r.go.call(0.6); ok(p.target.get("use", "") == "lift", "a jawbone leaves the shoulder free: %s" % p.target); p._use(); r.go.call(0.4); ok(p.anim == Figures.CARRY and w.busy() == w.feature("carry"), "whom you carry comes first"); p._use(); r.go.call(0.5); ok(p.tool() == Figures.JAWBONE and w.busy() == f, "and then it is back in the hand")
 	p.set_build("belt1"); ok(not f.busy() and p.tool() == Figures.LAMP, "a plan puts it away"); p.set_build(""); _leave(r); w.queue_free(); await get_tree().process_frame
@@ -587,7 +601,11 @@ func test_bells_hands() -> void:
 	bo.yaw = PI; r.go.call(0.5); ok(p.target.get("use", "") != "pin", "not to his face"); bo.yaw = 0.0; bo.fair = false; r.go.call(0.5); ok(not p.target.get("text", "").contains("bells"), "whoever wants no pranks is not offered, nor why"); bo.fair = true; r.go.call(0.5)
 	said.clear(); r.key.call(KEY_E, true); r.key.call(KEY_E, false); ok(f.n == 2 and 2 in f.worn, "two left at once"); r.go.call(0.3); ok(s.parts.bells.worn.has(2) and s.parts.bells.have[1] == 2 and f.n == 2, "and the host agrees"); ok(not said.any(func(q): return q[0] in ["toast", "fx"]), "not a word: %s" % [said.filter(func(q): return q[0] in ["toast", "fx"])]); ok(p.target.get("use", "") != "pin", "one set for one friend"); r.key.call(KEY_CTRL, false)
 	r.go.call(0.3); ok(f._mm.multimesh.visible_instance_count == 1, "seen on his back")
-	for cloaked in [false, true]: var at: Vector3 = f.hang(w.ents.people[2].fig, 0.0, cloaked).origin; ok(at.distance_to(bo.pos + Vector3(0, 1.1, 0.22)) < 0.25, "at the back of his girdle, or of his cloak: %s from %s" % [at, bo.pos])
+	# at the back of his girdle, or sewn to his cloak: then they go wherever that flies, so they are never further from it than their own size
+	for cloaked in [0, 1]:
+		var look := Look.plain(); look[Look.CLOAK] = cloaked; w.looks[2] = look; w.ents.dress(2); var gone := 0.0; var out := -INF; var at := Vector3.ZERO; r.go.call(0.6); at = f.hang(w.ents.people[2].fig, 0.0).origin; ok(at.distance_to(bo.pos + Vector3(0, 1.1, 0.22)) < 0.25, "standing, %s from %s" % [at, bo.pos])
+		for k in 60: bo.pos = w.terrain.at(bo.p2() + Vector2(0, -0.14)); r.go.call(0.02); at = f.hang(w.ents.people[2].fig, 0.0).origin; var waist: Vector3 = w.figs.nat.joint(w.ents.people[2].fig, 1).origin; gone = maxf(gone, at.distance_to(waist)); out = maxf(out, at.z - waist.z)
+		ok(gone < 0.25 if cloaked == 0 else out > 0.3, "running, up to %.2f m from the waist, %.2f behind it" % [gone, out]); bo.pos = w.terrain.at(p.p2() + Vector2(0, -1.3)); r.go.call(0.4)
 	f.foot(w.ents.people[2].fig, bo.pos); r.go.call(0.06); ok(absf(f._sway[2][0]) > 0.05, "and they swing"); f.foot(9999, Vector3.ZERO)
 	# on your own back by somebody else's hand: you only hear them, from beside you
 	s.parts.bells.worn[1] = {by = "Bo", t = 0.0, knelt = 0.0, stood = false}; r.go.call(0.4); ok(1 in f.worn and f._mm.multimesh.visible_instance_count == 1, "nothing tells you that they are yours"); f.foot(w.me().fig, p.pos); ok(absf(f._side) == 1.0 and absf((f.place() - p.pos).dot(p.fwd())) < 0.01 and f.place().distance_to(p.pos) > 5.9, "they ring from beside you")

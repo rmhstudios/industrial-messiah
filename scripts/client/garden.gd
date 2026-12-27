@@ -66,7 +66,7 @@ func _tend(part: float, piece := 0, of := 1) -> void:
 func _opts() -> void:
 	_green.set_shader_parameter("thin", clampf(Settings.v.scatter, 0.0, 1.0))
 	_at = Vector3.INF; for k in _f.keys(): _drop(k)
-	nat.forget()
+	nat.forget(); _beds.clear()
 func _drop(k: Vector3i) -> void:
 	for m in _f[k].nodes:
 		if GRASS.has(k.x): m.visible = false; _spare.append(m)
@@ -80,12 +80,14 @@ func _look(c: Vector3) -> void:
 		var r: float = minf(LAYERS[l][1], Settings.v.view) if l != 6 else float(Settings.v.shadow_dist) * float(Settings.v.shadow > 0)
 		if GRASS.has(l): r *= Settings.v.meadow
 		if thick <= 0.0 and (l < 4 or l == 7) or l == 0 and thick < 0.6 or l == 7 and Settings.v.meadow <= 1.0 or l == 6 and r <= 0.0: r = -1.0
-		q.append_array([LAYERS[l][0], r])
+		q.append_array([side(l), r])
 	_boles(c); var a := nat.look(c, q, 4); for k: Vector3i in a[0]: _drop(k)
 	_want = a[1]
+## Further out they are larger, or there would be more of them than the processor likes to hand over.
+static func side(l: int) -> float: return LAYERS[l][0] * (2.0 if GRASS.has(l) and (l > 0 or Settings.v.meadow > 1.3) else 1.0) * (2.0 if l > 0 and GRASS.has(l) and Settings.v.meadow > 1.3 else 1.0)
 ## Nothing to work out here: a square is moved to where it is needed.
 func _sow(k: Vector3i) -> void:
-	var g: Array = GRASS[k.x]; var s: float = LAYERS[k.x][0]; var far: float = Settings.v.meadow; var m: MultiMeshInstance3D = _spare.pop_back() if _spare else MultiMeshInstance3D.new()
+	var g: Array = GRASS[k.x]; var s := side(k.x); var far: float = Settings.v.meadow; var m: MultiMeshInstance3D = _spare.pop_back() if _spare else MultiMeshInstance3D.new()
 	if not _beds.has(k.x):
 		var n := roundi(s / g[0]); var b := PackedFloat32Array(); b.resize(n * n * 12); for i in n * n: var o := i * 12; b[o] = 1.0; b[o + 5] = 1.0; b[o + 10] = 1.0; b[o + 3] = (i % n + 0.5) * g[0] - s * 0.5; b[o + 11] = (i / n + 0.5) * g[0] - s * 0.5
 		var mm := Mats.multi(Mats.model(g[2])[0].mesh, n * n, false); mm.multimesh.buffer = b; mm.multimesh.visible_instance_count = -1; _beds[k.x] = mm.multimesh; mm.free()

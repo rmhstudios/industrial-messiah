@@ -12,7 +12,7 @@ const PRESETS := ["Potato", "Low", "Medium", "High", "Ultra"]
 const DEFS := {
 	upscaler = ["Upscaling", "Display", "opt", 2, ["Bilinear", "FSR 1", "FSR 2.2", "MetalFX Spatial", "MetalFX Temporal"], [1, 1, 2, 2, 2], "FSR 2.2 looks best. MetalFX needs a Mac."],
 	scale = ["Render scale", "Display", "range", 0.77, [0.33, 1.5, 0.01], [0.5, 0.6, 0.67, 0.77, 1.0], "Resolution of the 3D world before upscaling. Lower is faster."],
-	dynres = ["Dynamic resolution", "Display", "bool", false, [], [true, true, false, false, false], "Lowers render scale to hold the target frame rate."],
+	dynres = ["Dynamic resolution", "Display", "bool", false, [], [true, true, false, false, false], "Lowers render scale to hold the target frame rate. Always on with the automatic preset."],
 	target = ["Target frame rate", "Display", "range", 60, [30, 240, 1], [60, 60, 60, 60, 60], "Only for dynamic resolution."],
 	fps = ["Frame rate limit", "Display", "opt", 0, ["Unlimited", "30", "60", "90", "120", "144", "240"], [], ""],
 	vsync = ["V-Sync", "Display", "opt", 1, ["Off", "On", "Adaptive", "Mailbox"], [], ""],
@@ -71,10 +71,13 @@ const DEFS := {
 }
 var v := {}
 var preset := 3
+var auto := true       ## the preset follows what this graphics card can do, see Climb below
+var card := {name = "", best = -1, top = 99, starts = 0}   ## what is known about it: the last preset that held, the lowest that did not
 var achievements := {}
 var profile := {name = "", id = "", rides = 0, planets = 0, last_ip = "", tips = [], look = ""}
 var _t := 0.0; var _avg := 16.0
-var temp := false       ## when true nothing is written to disk (screenshots, trailer, tests)
+var temp := false: set = _staged   ## when true nothing is written to disk (screenshots, trailer, tests) and quality stays as it was set
+func _staged(x: bool) -> void: temp = x; auto = auto and not x
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -84,8 +87,9 @@ func _ready() -> void:
 		for k in DEFS: var x = c.get_value("options", k, v[k]); if typeof(x) == typeof(v[k]) or (x is float and v[k] is int) or (x is int and v[k] is float): v[k] = x
 		preset = c.get_value("options", "preset", 3); achievements = c.get_value("me", "achievements", {})
 		for k in profile: profile[k] = c.get_value("me", k, profile[k])
-	else:
-		var n := RenderingServer.get_video_adapter_type(); use_preset(3 if n == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU else (0 if n == RenderingDevice.DEVICE_TYPE_CPU else 1), false)
+		for k in card: card[k] = c.get_value("card", k, card[k])
+		auto = c.get_value("options", "auto", preset == [3, 0, 1][clampi([RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_CPU].find(RenderingServer.get_video_adapter_type()), -1, 1)])   # before 0.4.16 only this much was looked at. Whoever still has it never chose
+	if auto: _choose()
 	apply()
 
 ## By this a host knows you again, whatever you are called. Made once for this machine. Other players are not told: with it one could take your place.
@@ -99,8 +103,10 @@ func _write() -> void:
 	_save_in = -1.0; if temp: return
 	var c := ConfigFile.new(); for k in v: c.set_value("options", k, v[k])
 	c.set_value("options", "preset", preset); c.set_value("me", "achievements", achievements); for k in profile: c.set_value("me", k, profile[k])
+	c.set_value("options", "auto", auto); for k in card: c.set_value("card", k, card[k])
 	_disk.put(ProjectSettings.globalize_path(PATH), c.encode_to_text().to_utf8_buffer(), _good); _good = true
 func _exit_tree() -> void:
+	_heavy(); if auto and not temp: _write()
 	if _save_in >= 0.0: _write()
 	_disk.finish()
 ## Achievements live here too, so it is written with the same care as a save and has a copy.
@@ -109,24 +115,24 @@ static func _read(c: ConfigFile, p: String) -> bool: c.clear(); return FileAcces
 var _save_in := -1.0; var _apply_in := -1.0; var _mode := 0
 ## Dragging a slider calls this many times a second. Sound follows at once, graphics once the hand rests.
 func put(k: String, val) -> void:
-	v[k] = val; save(); if not DEFS[k][5].is_empty(): preset = -1
+	v[k] = val; save(); if not DEFS[k][5].is_empty(): preset = -1; auto = false
 	if DEFS[k][1] == "Sound": sound.emit()
 	elif k == "ui": _apply_in = 0.45
 	elif k == "pad_face": labels.emit()
 	elif k == "pranked": fair.emit()
 	elif not DEFS[k][1] in ["Game", "Controls"]: _apply_in = 0.12 if DEFS[k][2] == "range" else 0.0
-func use_preset(i: int, doit := true) -> void:
-	preset = i
+func use_preset(i: int, doit := true, by_hand := true) -> void:
+	preset = i; auto = auto and not by_hand
 	for k in DEFS: if not DEFS[k][5].is_empty(): v[k] = DEFS[k][5][i]
 	if v.upscaler == 2 and OS.get_name() == "macOS": v.upscaler = 4   # Apple chips have their own
 	if doit: apply(); save()
 
 func apply() -> void:
 	if DisplayServer.get_name() == "headless": changed.emit(); return
-	var vp := get_viewport(); _step = 0; _wait = 4.0; RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), v.dynres); var up: int = v.upscaler
+	var vp := get_viewport(); _step = first_step(v.scale) if auto else 0; _wait = 4.0; RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), v.dynres or auto); var up: int = v.upscaler
 	if up >= 3 and OS.get_name() != "macOS": up = 2
-	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2, Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up] if v.scale < 1.0 or up == 2 else Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = minf(v.scale, 1.0) if up > 0 else v.scale
+	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2, Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up] if v.scale < 1.0 or up in [2, 4] else Viewport.SCALING_3D_MODE_BILINEAR   # these two also smooth edges at full size
+	vp.scaling_3d_scale = minf(v.scale, 1.0) if up > 0 or auto else v.scale
 	vp.fsr_sharpness = 0.3
 	vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][v.aa] if v.aa < 3 else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.use_taa = v.aa == 3 and up != 2 and up != 4
@@ -138,16 +144,16 @@ func apply() -> void:
 	if not temp:
 		DisplayServer.window_set_vsync_mode(v.vsync)
 		if v.window != _mode: _mode = v.window; DisplayServer.window_set_mode([DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][v.window])   # only on a real change: on a Mac each call can start the full-screen animation again
-	_cap(); get_window().content_scale_factor = v.ui
+	cap(); get_window().content_scale_factor = v.ui
 	changed.emit()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: away = true; _cap()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: away = false; _cap()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: away = true; cap()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: away = false; cap()
 ## Pictures a second. Nobody needs more than 60 of the title, and few in a window they are not looking at.
 var away := false; var calm := false: set = _calmer
-func _calmer(x: bool) -> void: calm = x; _cap()
-func _cap() -> void:
+func _calmer(x: bool) -> void: calm = x; cap()
+func cap() -> void:
 	if not v.has("fps") or DisplayServer.get_name() == "headless": return   # a server keeps the pace it was started with
 	var n: int = [0, 30, 60, 90, 120, 144, 240][v.fps]; if calm and (n == 0 or n > 60): n = 60
 	Engine.max_fps = 15 if away and v.bg and not temp else n
@@ -159,13 +165,47 @@ var _step := 0; var _calm := 0.0; var _wait := 4.0
 func _process(dt: float) -> void:
 	if _apply_in >= 0.0: _apply_in -= dt; if _apply_in < 0.0: apply()
 	if _save_in >= 0.0: _save_in -= dt; if _save_in < 0.0: _write()
-	if not v.dynres or away or DisplayServer.get_name() == "headless": return
-	var vp := get_viewport(); var g := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()); var hz := DisplayServer.screen_get_refresh_rate(); var want := 1000.0 / float(v.target)
+	if not (v.dynres or auto) or away or calm or trying or DisplayServer.get_name() == "headless": return
+	var vp := get_viewport(); var g := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()); var hz := DisplayServer.screen_get_refresh_rate(); var want := goal() if auto else 1000.0 / float(v.target)
 	if g <= 0.0: want = maxf(want, 1000.0 / minf(hz if hz > 0.0 else 60.0, Engine.max_fps if Engine.max_fps > 0 else 1e9))   # no more than the screen shows
 	_avg = lerpf(_avg, felt(g, minf(dt * 1000.0, want * 4.0), want), 0.06); _t += dt; if _t < 0.7: return
-	_t = 0.0; var i := next_step(_step, _avg, want); _calm = _calm + 0.7 if i < _step else 0.0
+	_all += 1; _low += int(auto and _step > first_step(v.scale) + 1); _t = 0.0; var i := next_step(_step, _avg, want); _calm = _calm + 0.7 if i < _step else 0.0
 	if i == _step or (i < _step and _calm < _wait): return
-	_wait = minf(_wait * 2.0, 600.0) if i > _step else _wait; _calm = 0.0; _avg *= cost(i) / cost(_step); _step = i; _t = -0.5; vp.scaling_3d_scale = clampf(v.scale * STEPS[i], 0.33, 1.5)
+	_wait = minf(_wait * 2.0, 600.0) if i > _step else _wait; _calm = 0.0; _avg *= cost(i) / cost(_step); _step = i; _t = -0.5; vp.scaling_3d_scale = STEPS[i] if auto else clampf(v.scale * STEPS[i], 0.33, 1.5)
+## The step that comes closest to a render scale. With the automatic preset steps are shares of the full picture, so a card with time left goes past what the preset asks for.
+static func first_step(s: float) -> int:
+	var b := 0; for i in STEPS.size(): if absf(STEPS[i] - s) < absf(STEPS[b] - s): b = i
+	return b
+
+## Climb: the automatic preset. The first start takes a guess from the name of the graphics card. Then, behind the loading cover, a few real pictures are
+## timed (`Warm`), and as long as there is plenty of time left the next better preset is tried. What held and what did not is remembered. A base that has
+## grown too much for the card shows in `_low`, and the next start is one lower.
+const LOAD := [0.25, 0.45, 0.7, 1.0, 1.9]   ## how much work a preset is beside High
+var trying := false; var _low := 0; var _all := 0
+func goal() -> float: var hz := DisplayServer.screen_get_refresh_rate(); return 1000.0 / clampf(minf(hz if hz > 0.0 else 60.0, Engine.max_fps if Engine.max_fps > 0 else 1e9), 30.0, 120.0)
+func automatic() -> void: auto = true; card.top = 99; _choose(); apply(); save()
+func _choose() -> void:
+	var n := RenderingServer.get_video_adapter_name(); if n != card.name: card = {name = n, best = -1, top = 99, starts = 0}
+	card.starts += 1; if card.starts % 6 == 0: card.top = 99   # it may have been a bad moment, or the driver is a newer one
+	use_preset(card.best if card.best >= 0 else guess(RenderingServer.get_video_adapter_type(), n), false, false)
+static func guess(type: int, n: String) -> int:
+	if type == RenderingDevice.DEVICE_TYPE_CPU: return 0
+	if n.begins_with("Apple"): return 3 if n.contains("Pro") or n.contains("Max") or n.contains("Ultra") else 2
+	return 3 if type == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU else 1
+## ms: what a picture took at preset i. top: known to be too much. Returns the preset to try next, or i.
+static func climb(i: int, ms: float, want: float, top: int) -> int:
+	if ms > want * 0.92 and i > 0: return i - 1
+	return i + 1 if i + 1 < mini(LOAD.size(), top) and ms * LOAD[i + 1] / LOAD[i] < want * 0.75 else i
+## One result from behind the cover. Returns whether another one is wanted. last: nothing can be timed after this one, so nothing better is begun.
+func tried(ms: float, last := false) -> bool:
+	if away: return false
+	var i := climb(preset, ms, goal(), card.top); if last: i = mini(i, preset)
+	print("CARD %s: %s takes %.1f of %.1f ms" % [card.name, PRESETS[preset], ms, goal()])
+	if i < preset: card.top = preset
+	card.best = mini(i, preset); save(); if i == preset: return false
+	use_preset(i, true, false); return true
+func _heavy() -> void:
+	if auto and _all > 170 and _low > _all / 2 and preset > 0: card.top = preset; card.best = preset - 1   # for two minutes at least
 ## Apple's driver does not say how long the chip took. Then only the frame tells, and most of it is waiting for the screen: one that
 ## arrives in time says nothing but that it is in time.
 static func felt(gpu: float, frame: float, want: float) -> float: return gpu if gpu > 0.0 else (frame if frame > want * 1.2 else want * 0.45)

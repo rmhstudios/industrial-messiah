@@ -1073,6 +1073,16 @@ func test_wither() -> void:
 	var off := 0.0; for i in 400: var q := Vector2.from_angle(i * 2.4) * i * 2.2; off = maxf(off, absf(two[0].life_at(q) - two[1].life_at(q)))
 	ok(off == 0.0 and said[0] and said[1], "in eight pieces the same land is left, off by %.4f" % off); ok(two[1].life_at(Vector2(324, 324)) < 0.6, "smoke takes its life, %.2f left" % two[1].life_at(Vector2(324, 324)))
 	two[1].tend(game.spice.nat, 0.4, heat, 0.0); ok(two[1].stale(PackedFloat32Array([8.0])).is_empty(), "nothing is planted again where nothing changes"); two[1].tend(game.spice.nat, 0.4, heat, 0.5); var L: Array = two[1].stale(PackedFloat32Array([8.0])); ok(Vector3i(0, 40, 40) in L, "the field under the smoke is, %s" % [L])
+## The map by which the graphics card plants grass.
+func test_grass_map() -> void:
+	var game := Sim.new(5); var g := NativeGarden.new(); g.setup(game.terrain.nat, 5, PackedFloat32Array([100.0, 100.0, 12.0]), PackedFloat32Array(), 0.075); g.build(PackedInt32Array([-3, -3, 2])); var paths := NativeTraffic.new(); g.room(paths, 0, 1); var a := g.room_bytes()
+	var at := func(b: PackedByteArray, x: float, z: float) -> int: return b[floori(z / 2.0 + 512.0) * 1024 + floori(x / 2.0 + 512.0)]
+	ok(a.size() == 1024 * 1024 and at.call(a, 20.0, 20.0) == 255 and at.call(a, -5.0, -5.0) == 0 and at.call(a, -1.0, -5.0) > 0 and at.call(a, 100.0, 95.0) == 0, "grass on open land, none under a building or in a place kept clear")
+	var bare := 0; for x in range(-899, 900, 60): for z in range(-899, 900, 60): if game.terrain.is_rock(x, z) and at.call(a, x, z) > 0 and game.terrain.nat.normal(x, z).y < 0.9: bare += 1
+	ok(bare == 0, "none on steep rock, %d" % bare); g.rebuild(PackedInt32Array([-3, -3, 2, 0, 5, 5, 1, 1])); a = g.room_bytes(); ok(at.call(a, -5.0, -5.0) == 255 and at.call(a, 11.0, 11.0) == 0, "it follows what is built and taken away at once")
+	for i in 60: paths.scuff(21.0, 21.0, 3.0, 0.2)
+	for i in 64: g.room(paths, i, 64)
+	ok(at.call(g.room_bytes(), 21.0, 21.0) < 60, "and thins out where many walk, %d" % at.call(g.room_bytes(), 21.0, 21.0))
 func test_ground_detail() -> void:
 	var n := NativeChunks.new(); var tall := PackedFloat32Array(); tall.resize(256); tall[0] = 60.0; n.setup(tall, 16); var at := Vector3(-960, 0, -960); var shape := {}
 	var take := func(cam: Vector3) -> int:

@@ -655,11 +655,12 @@ func _name(m: Control, at: Vector2, s: String, px: int, c: Color) -> void:
 
 func redo_settings() -> void: _rebuild()
 func _preset(i: int, host) -> void:
-	if i < 5: Settings.use_preset(i); host.redo_settings()
+	if i == 0: Settings.automatic(); host.redo_settings()
+	elif i < 6: Settings.use_preset(i - 1); host.redo_settings()
 ## Shared by the main menu. Every graphics feature is separately adjustable.
 func settings_page(c: Control, host, back: Callable) -> void:
 	var groups := ["Display", "Lighting", "World", "Game", "Controls", "Sound"]; var r := head(c, "Settings"); r.add_child(UI.tabs(groups, set_tab, func(i): set_tab = i; host.redo_settings())); r.add_child(UI.button("Done", back, true))
-	if set_tab < 3: var p := UI.h(14); c.add_child(p); p.add_child(UI.label("Preset", 14, UI.DIM)); p.add_child(UI.tabs(Settings.PRESETS + ["Custom"], Settings.preset if Settings.preset >= 0 else 5, _preset.bind(host)))
+	if set_tab < 3: var p := UI.h(14); c.add_child(p); p.add_child(UI.label("Preset", 14, UI.DIM)); p.add_child(UI.tabs(["Automatic"] + Settings.PRESETS + ["Custom"], 0 if Settings.auto else Settings.preset + 1 if Settings.preset >= 0 else 6, _preset.bind(host)))
 	var v := UI.v(4)
 	for k in Settings.DEFS:
 		var d: Array = Settings.DEFS[k]; if d[1] != groups[set_tab] or k == "discord" and Discord.app_id() == "" or k == "pranked" and not Data.RULES.has("pranks"): continue

@@ -1,4 +1,5 @@
 #!/bin/sh
-# The world behind the title: two laps without errors, no save, no crane, and nothing left of it once a game starts.
-cd "$(dirname "$0")/.."; L=$(mktemp); timeout "${LIMIT:-110}" godot --headless --path . --fixed-fps 30 -- --bot title > "$L" 2>&1
-grep -E "FAIL|BOT|SCRIPT ERROR|at: .*res:" "$L"; grep -q "BOT title OK" "$L" && ! grep -q "SCRIPT ERROR" "$L"; r=$?; rm -f "$L"; exit $r
+# The menu: a painting without a world, your likeness on its own stage, and into a game and back without losing anything.
+cd "$(dirname "$0")/.."; L=$(mktemp); P=${PORT:-24760}; timeout 120 godot --headless --path . -- --nosave --host x --port "$P" > /dev/null 2>&1 & H=$!
+timeout "${LIMIT:-110}" godot --headless --path . --fixed-fps 30 -- --bot title --crew "$P" > "$L" 2>&1
+grep -E "FAIL|BOT|SCRIPT ERROR|at: .*res:" "$L"; grep -q "BOT title OK" "$L" && ! grep -q "SCRIPT ERROR" "$L"; r=$?; kill $H; rm -f "$L"; exit $r

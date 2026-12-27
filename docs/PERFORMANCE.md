@@ -11,27 +11,31 @@
 | Capes | Rust, one list per axis so the processor does several points at once, limbs far from a row skipped, half rate beyond 10 m. 24 capes: 0.88 ms, was 2.32 |
 | Vehicles, serpents | Rust, `ride.rs` and `worm.rs` |
 | Lamps at night | 14 lights that move to the machines nearest to you |
-| Terrain | Chunks with skirts. All 4 detail levels are built while loading, on all cores. Later only one is chosen |
-| Garden | Normals, hollows, bare ground (11 MB half floats with mips) and the hours of sun for every spot (0.5 MB) are worked out once while loading, about 1.5 s on 4 busy cores. Plants: one MultiMesh per kind and field, simple models from 110 m on, thinned by a setting. Flow of rivers: 15 ms, once |
-| What is left of the garden | Rust, every 0.7 s. The pattern in which land withers is worked out once, every smoking machine marks only the cells around it, and only buildings that came or went are entered. 7 ms and 3 ms before, now 1.4 and 0.01. Which fields belong on screen is Rust too: 3.6 ms at worst before |
+| Terrain | Chunks with skirts. All 4 detail levels are built while loading, on all cores. Later only one is chosen, in Rust, and only what changes is told to the engine |
+| Garden | Normals, hollows, bare ground (11 MB half floats with mips) and the hours of sun for every spot (0.5 MB) are worked out once while loading, about 1.5 s on 4 busy cores. Flowers and trees: one MultiMesh per kind and field, simple models from 110 m on, thinned by a setting. Flow of rivers: 15 ms, once |
+| Grass | The graphics card plants it (`shaders/grass.gdshader`). The processor only moves squares with one tuft per cell, all alike, to where they are needed. The shader reads height, what is left of the garden and `NativeGarden.room` (rock, buildings, trodden paths) and decides where each tuft stands, how tall it is and whether it is there. *Grass distance* takes it 2.2 times as far on Ultra at the same processor time |
+| What is left of the garden | Rust, every 0.7 s, an eighth of the land per frame. The pattern in which land withers is worked out once, every smoking machine marks only the cells around it, and only buildings that came or went are entered. 7 ms and 3 ms before, now 1.4 and 0.01. Which fields belong on screen is Rust too: 3.6 ms at worst before |
 | Loose leaves | Rust, up to 1100 of them, 0.012 ms a frame |
-| Moving water | Rust, 320 x 320 cells round the viewer, but only blocks of 16 x 16 with something going on in them. Calm water costs nothing, 60 limbs in a river 1.2 ms |
+| Moving water | Rust, 320 x 320 cells round the viewer, but only blocks of 16 x 16 with something going on in them. It runs beside the game on the other cores and is shown one picture later. After building, only the tiles that changed are worked out again |
+| What others move | Rust, `track.rs`: plays back everybody's positions at the pace of their own clock. 1.6 us each before, now 0.2 |
+| Raiders | Rust, all at once (`foes.rs`): whom they see, what they burn, how they get round things and keep apart. Script only lands their blows. 60 of them: 4.5 ms a tick before, now 0.18 |
+| Finding buildings | `Factory.of("pad")` hands out a kept list by kind or type, `fac.worn` and `fac.struck` what is damaged. Never go through `machines` to look for a few of them |
 | Reactive ground | A window that wraps around the camera, in tiles. Only touched tiles are uploaded, at most 6 per frame |
 | Buildings | Placing or removing one edits one entry of one MultiMesh. Neighbours change only when their shape does |
 | Lights, beams, dust | Made once, then reused |
 | Collision | Height map and tile grid. The physics server is switched off |
 | Materials | Two packed textures, read once per axis that faces the camera. Plus one read for broad patches and two for close detail, only where it shows |
 | Textures | 77 MB: concrete, rock, cliff, sand and hide at 2048, the rest at 1024 or mixed. *Texture detail: Half* leaves out the biggest level, 18 MB |
-| Interface | Readouts update at 2 Hz. Windows are filled 3 ms per frame, the big ones are kept and shown again |
+| Interface | Readouts update at 2 Hz. Windows are filled 2 ms per frame, the big ones are kept and shown again |
 | Saving | Only a copy is made between two ticks, 1.8 ms for 2300 buildings, was 6. Rust hands over all belts and machines in one call, the rest of a building's row is kept and replaced only after a change (`Factory.capture`). Unpacking, packing and writing happen on another thread |
 
 ## No hitches
 
 **Rule: nothing is made, loaded or compiled for the first time during play.** `Warm` shows every model, effect, window and letter once behind the loading cover. A new model or effect in the usual folders is covered by itself, a new big window goes into `Warm.TABS`. The window of a `Feature` is shown by itself, everything else it needs in `Feature.warm`. Builds carry compiled shaders (`shader_baker` in `export_presets.cfg`). **Export with `tools/export.sh` only.** A second export in the same folder leaves our shaders out, because Godot takes the materials from `.godot/exported` and does not look at them again.
 
-**Every shader needs a saved material in `shaders/ready/`.** Export compiles the shaders of saved materials only, and this game makes its materials in code. Up to 0.4.12 nobody noticed: each download left 38 to 70 shaders to the player's computer, which compiled them on all cores a moment after the menu came up, and again after every update. The title froze, worst on a Mac. `tools/ready.sh` writes the materials, for plain and particle materials too. Run it after adding a shader or a new kind of `StandardMaterial3D` or `ParticleProcessMaterial`. `tools/check.sh` names a shader that has none, and `tools/ci/fresh.sh BUILD` starts a build with nothing stored and fails if anything was left out. CI does that on Linux and on a real Mac.
+**Every shader needs a saved material in `shaders/ready/`.** Export compiles the shaders of saved materials only, and this game makes its materials in code. Up to 0.4.12 nobody noticed: each download left 38 to 70 shaders to the player's computer, which compiled them on all cores a moment after the menu came up, and again after every update. The title froze, worst on a Mac. `tools/ready.sh` writes the materials, for plain and particle materials too. Run it after adding a shader or a new kind of `StandardMaterial3D` or `ParticleProcessMaterial`. `tools/check.sh` names a shader that has none, CI counts the shaders in every build (`tools/ci/pck.py`), and `tools/ci/fresh.sh BUILD` starts one with nothing stored and fails if anything was left out. Run that by hand after `tools/ready.sh`.
 
-**What the game takes over time:** `--watch 4` prints frames, the worst one, memory, nodes and what became more. `--blind` leaves out the 3D picture, so a slow machine gets through thousands of frames. At the title everything stands still after about ten seconds.
+**What the game takes over time:** `--watch 4` prints frames, the worst one, memory, nodes and what became more. `--blind` leaves out the 3D picture, so a slow machine gets through thousands of frames.
 
 `tests/frames.sh` finds what is left: it flies over a base of 2300 buildings, builds, demolishes, opens windows and saves, then prints each part's average, 99 %, 99.9 % and worst time and the slowest frames with their causes. Add `Probe.lap("name")` after new work.
 
@@ -47,13 +51,43 @@
 
 Since then people got capes, more joints in view and first person hands. In a battle over the same base the typical frame is 2.6 ms, the average 4 to 6 ms, most of it people. The slowest is 13 ms: a save, a newly opened window and a new goal in one frame.
 
-Still there: 6 ms when the deeds open.
+Still there: 3 to 4 ms when the deeds open for the first time.
 
-The title is held at 60 pictures a second, a window in the background at 15 (`Settings._cap`). Dynamic resolution looks at graphics time, not frame time (Apple's driver does not tell it: `Settings.felt` then takes a frame that arrives in time for a good one), has few steps and takes them rarely, because every change of size costs a frame itself. `rendering/driver/threads/thread_model` stays at Safe: Godot marks the separate thread as experimental, and it has open crash reports with particles and window resizing.
+**The menu is one painting and costs one full-screen shader.** 3D is off (`Viewport.disable_3d`), no world exists. Started with an empty disk cache it is up after 2.5 s on four slow cores, and no picture takes longer than 0.09 s while `Ahead` reads the game behind it. A world made from there comes up in steps, 3D stays off until it stands.
+
+The menu is held at 60 pictures a second, a window in the background at 15 (`Settings._cap`). Dynamic resolution looks at graphics time, not frame time (Apple's driver does not tell it: `Settings.felt` then takes a frame that arrives in time for a good one), has few steps and takes them rarely, because every change of size costs a frame itself. `rendering/driver/threads/thread_model` stays at Safe: Godot marks the separate thread as experimental, and it has open crash reports with particles and window resizing.
+
+## The automatic preset
+
+A new player starts with it, and so does everybody who never touched the preset. Up to 0.4.15 only the kind of card was looked at, so the strongest Apple chip started on *Low*.
+
+1. The first start guesses from the name of the card (`Settings.guess`).
+2. Behind the loading cover `Warm._try` times 14 pictures of the real world and takes the one in the middle. With a quarter of the time to spare for the next better preset it is switched on and timed as well, up to five times. What did not hold is remembered with the name of the card and tried again every sixth start.
+3. In play the render scale moves in steps between 50 and 100 %, whatever the preset says, so that time left over becomes sharpness.
+4. Whoever played below that for more than half of the time starts one preset lower next time.
+
+It aims at the rate of the screen, 60 to 120. Apple's driver does not say how long the chip took, so there the pictures are timed without waiting for the screen. Ray tracing is never switched on by itself. A line `CARD` in the log says what was measured. Anything changed by hand ends it, *Automatic* on the settings page brings it back.
+
+## The engine
+
+Measured with a layer under Vulkan that lets the driver drop all drawing, so that only the processor's part is left: the benchmark at High, about 2000 draw calls, one slow cloud core.
+
+| Part of a frame | ms |
+|---|---|
+| Engine: draw lists, shadows included | 1.4 |
+| Engine: handing the picture over | 0.65 |
+| Engine: sorting, culling, particles, the rest | 1.2 |
+| Game: scripts | 2.1 |
+| Game: Rust | 0.7 |
+
+- **Our own build of Godot is not faster** than the official one, function for function. So the engine is not forked. What helps is giving it less to do: fewer nodes, fewer draw calls, nothing told twice.
+- **A thread of its own for drawing** (`--render-thread separate`) brings 20 to 30 % more pictures where the processor is the limit. Godot calls it experimental and it has open crash reports, so it is off. Who wants to try it starts the game with that flag.
+- The benchmark takes `--plain`: without it the game asks for the times of every picture and waits for the answer. `--census` counts draw calls and triangles by kind of thing.
+- GitHub's Macs are virtual and swing by a third from run to run. They only show that shadows cost most.
 
 ## Settings that matter most
 
-Render scale with FSR 2.2, then shadows, volumetric haze, global illumination, sand detail. *Dynamic resolution* holds a target frame rate by lowering render scale. *Potato* turns off everything optional and halves draw distance.
+Render scale with FSR 2.2, then shadows, volumetric haze, global illumination, sand detail. *Dynamic resolution* (always on with the automatic preset) holds a target frame rate by lowering render scale. *Potato* turns off everything optional and halves draw distance.
 
 ## Measuring
 
@@ -71,6 +105,14 @@ tools/shot.sh /tmp/out 960x540 hub factory
 | Harvester at work | 5.1 M | 2.2 M |
 
 What made the difference: people are sorted into four batches by distance (`Figures.PLAIN`, `NativeFigures.watch`), the last of which is plain and only casts shadows, and trees cast the shadow of their far shape (`Garden.LAYERS`, `SHADE`). `Mats.plainer` makes the simpler meshes from what the import already worked out. A batch always draws its most detailed mesh, so anything with many triangles that stands in a crowd needs this.
+
+The rules alone, in a late game with 2200 buildings and a raid of 60, part by part:
+
+```bash
+godot --headless --path . -s tests/late.gd
+```
+
+A tick took 6.8 ms on average and 85 at worst before raiders moved to Rust and buildings got lists, now 0.5 and 3.5.
 
 For numbers to compare, the benchmark flies one lap over a full base with a battle in it:
 

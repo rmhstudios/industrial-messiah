@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number that shapes the game lives here. tests/balance_sim.gd plays through these
 ## numbers and fails the build if the campaign drops under 30 hours.
 
-const VERSION := "0.4.14"
+const VERSION := "0.4.16"
 const RESERVE := 9000000.0        ## raw spice in the planet for a solo expedition when it lands. Ranks are shares of it
 const REGROW := 28800.0           ## seconds until an emptied field is full again
 const STORM_GROW := 5.0           ## how much faster in a sandstorm
@@ -23,13 +23,22 @@ const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 const WATER := {walk = 0.2, run = 0.3, refill = 14.0, low = 25.0, weak = 1.5, weak_hp = 40.0, trap = 9.0}
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.5}
+const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34}
 
-## Rules of the world with a switch, by the name on it. Whoever brings the first feature that asks for one adds its row.
-## No row: no switch, no window, no option. tests/unit.gd reminds you.
+## Rules of the world with a switch, by the name on it. A row comes with the first feature that reads the rule. No row: no switch, no
+## window, no option. tests/unit.gd reminds you.
 static var RULES := {pranks = "Pranks"}
+## What the word alone does not tell whoever decides about it. Not every rule needs one.
+const RULE_HELP := {pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
 const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
+
+## A friend on the shoulder. reach: metres to lift from. pace: times the carrier's walk. kicks, most: what frees them, presses or seconds. rest: seconds until
+## anybody may lift them again. throw: m/s ahead and up. silver, again: talents for a friend, and seconds until the same one is worth any. gone, height, fall:
+## seconds until they fall from the sky, metres they fall, and seconds that takes. tower: metres from it that still count.
+## blame: seconds a throw is remembered for the sale. spit: m/s up at a
+## machine's mouth. stand: seconds in a stream before one can stand up. dry: seconds after such a mouth in which no stream takes them.
+const CARRY := {reach = 2.2, pace = 0.7, help = 0.85, kicks = 6, most = 8.0, rest = 6.0, throw = Vector2(11, 6), silver = 20, again = 120.0, gone = 3.0, height = 60.0, fall = 2.5, tower = 6.0, blame = 120.0, spit = 5.0, stand = 0.5, dry = 2.0}
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
@@ -306,8 +315,8 @@ const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop"
 const WATER_SHARE := 0.075         ## of the open ground lies under water
 ## Chariots of fire. cart: items in one. load: items a second at a stop. low: seconds it burns low after a bite. out, up: how somebody in its
 ## way is thrown, m/s. hit: what it does to a raider. wait: seconds of an order "for". again: seconds between two throws of the same person.
-## Whoever was thrown for `chain` seconds in a row then has `rest` seconds in which no chariot throws them, whoever drives.
-const CHARIOT := {max = 16, carts = 4, cart = 200, price = 4000, cost = {steel = 20, motor = 8, gear = 10}, cart_cost = {steel = 5, plate = 5}, load = 20.0, low = 60.0, noise = 3.0, out = 12.0, up = 7.0, hit = 200.0, wait = [5, 120], again = 3.0, chain = 8.0, rest = 6.0, orders = 12}
+## A chariot throws nobody again within `again` seconds. How long all pranks together may go on is in CARRY.
+const CHARIOT := {max = 16, carts = 4, cart = 200, price = 4000, cost = {steel = 20, motor = 8, gear = 10}, cart_cost = {steel = 5, plate = 5}, load = 20.0, low = 60.0, noise = 3.0, out = 12.0, up = 7.0, hit = 200.0, wait = [5, 120], again = 3.0, orders = 12}
 const STOP_NAMES := ["Bethel", "Shiloh", "Hebron", "Gilgal", "Shechem", "Ramah", "Beersheba", "Gibeon", "Zoar", "Carmel", "Mizpah", "Jericho", "Bethany", "Emmaus", "Joppa", "Tirzah"]
 const CHARIOT_NAMES := ["Jehu", "Bidkar", "Rechab", "Naaman", "Zimri", "Asahel", "Ahimaaz", "Cushi", "Hadoram", "Josiah", "Joram", "Elika", "Ittai", "Benaiah", "Uriah", "Shammah"]
 const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by ~63 %
@@ -375,6 +384,7 @@ const ACHIEVEMENTS := {
 	catapult = {name = "Assisted Migration", desc = "Get launched by a catapult."},
 	catapult_far = {name = "Lawn Dart", desc = "Fly more than 150 metres."},
 	thopter = {name = "Wheel Within a Wheel", desc = "Fly a wheel of eyes."},
+	self_sold = {name = "For One Morsel of Meat", desc = "Lie down in a stream and be sold."},
 	pilgrims = {name = "Cult Following", desc = "House 50 pilgrims."},
 	half = {name = "Glass Half Empty", desc = "Take half of what the garden held when you landed."},
 	statue = {name = "Humble", desc = "Build the Colossus."},
@@ -475,6 +485,10 @@ static func build_cost(type: String, gifts: Dictionary) -> Dictionary: return {}
 static func tile_cost(type: String, pos: Vector2i, cost: Dictionary) -> Dictionary:
 	var n: int = BUILDINGS[type].get("per", 1); if n < 2 or cost.is_empty(): return cost
 	var k: Variant = cost.keys()[posmod(pos.x + pos.y, n) % cost.size()]; return {k: cost[k]}
+## A whole line of them, `path` holds [tile, rot].
+static func line_cost(type: String, path: Array, cost: Dictionary) -> Dictionary:
+	var r := {}; for q in path: var c := tile_cost(type, q[0], cost); for k in c: r[k] = r.get(k, 0) + c[k]
+	return r
 ## Where research, vehicles and gear come from. An old hub does the work of the first two.
 const HUB_DOES := ["study", "garage", "airfield", "workshop"]
 static func charter_cost(e: int, crew: int) -> float: return float(ERGS[e].charter) * float(CREWS[crew].cost)

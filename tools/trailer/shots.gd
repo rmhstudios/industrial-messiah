@@ -2,7 +2,7 @@ extends Node
 ## The trailer, as code. `-- --trailer NAME --out DIR` renders one shot to DIR/0000.jpg and on. `--probe x` writes only three
 ## frames, `--probe 10,50` those two. Each shot: duration, time of day, seconds to run before filming, set-up, camera. `slow` is slow motion, `hand` how
 ## much the camera shakes, `rt` the level of ray tracing (3 unless given). Cut by
-## tools/trailer/verse_cut.py. The still pictures for Steam come from the living title instead, see docs/CONTRIBUTING.md.
+## tools/trailer/verse_cut.py. The still pictures for Steam come from still.gd instead, see docs/CONTRIBUTING.md.
 
 var w: World; var a := {}; var n := ""; var t := 0.0; var f := 0; var fps := 30.0; var S: Dictionary; var s: Sim; var cam: Camera3D; var hero := {}; var crew: Array = []; var tag := {}; var busy := false; var done := {}
 const E0 := Vector2(0, 240)

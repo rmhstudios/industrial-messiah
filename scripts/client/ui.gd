@@ -8,11 +8,11 @@ const AMBER := Color("b4431f"); const WATER := Color("5cc2e6"); const IRON := Co
 const STAMP := Color("3a2349"); const RUST := Color("c22b4e")   ## letters on the band of a window, and a warning there
 const WARM := Color("ffe9bd"); const SUNK := Color("f6eef8"); const OFF := Color("efe7ee")   ## chosen or pointed at, a field to fill in, not to be used now
 static var _f := {}
-## body: Nunito, to read. title: Grenze Gotisch, the letters of an old book, never set wide and never all capitals. num: Nunito with figures of one width.
+## body: Nunito, to read. title: Forum, the letters of the name of the game, cut like Roman stone. It has one weight, so a heavier one is made. num: Nunito with figures of one width.
 static func font(kind := "body", weight := 400, track := 0) -> Font:
 	var k := "%s%d/%d" % [kind, weight, track]
 	if not _f.has(k):
-		var v := FontVariation.new(); v.base_font = load("res://assets/fonts/%s.ttf" % ("GrenzeGotisch" if kind == "title" else "Nunito")); v.fallbacks = [load("res://assets/fonts/Symbols.ttf"), load("res://assets/fonts/Nunito.ttf")]; v.spacing_glyph = 0 if kind == "title" else track
+		var v := FontVariation.new(); v.base_font = load("res://assets/fonts/%s.ttf" % ("Forum" if kind == "title" else "Nunito")); v.fallbacks = [load("res://assets/fonts/Symbols.ttf"), load("res://assets/fonts/Nunito.ttf")]; v.spacing_glyph = 0 if kind == "title" else track; v.variation_embolden = clampf((weight - 400) / 400.0, 0.0, 1.0) * 0.55 if kind == "title" else 0.0
 		var ts := TextServerManager.get_primary_interface(); v.variation_opentype = {ts.name_to_tag("wght"): maxi(weight, 600)}   # by number: written as words they are ignored
 		if kind == "num": v.opentype_features = {ts.name_to_tag("tnum"): 1}
 		_f[k] = v
@@ -103,6 +103,10 @@ static func icon(n: String, s := 56.0) -> Control:
 	return t
 static func edit(t: String, hint: String, f: Callable, w := 260.0) -> LineEdit:
 	var e := LineEdit.new(); e.text = t; e.placeholder_text = hint; e.custom_minimum_size = Vector2(w, 38); e.add_theme_font_override("font", font()); e.add_theme_font_size_override("font_size", 15); e.add_theme_color_override("font_color", BONE); e.add_theme_color_override("font_placeholder_color", Color(DIM, 0.6)); e.add_theme_stylebox_override("normal", box(SUNK, 6, Vector2(12, 6), "down")); e.add_theme_stylebox_override("focus", box(Color("fffdf8"), 6, Vector2(12, 6), "down")); e.add_theme_color_override("caret_color", AMBER); e.add_theme_color_override("selection_color", Color(SPICE, 0.45)); e.text_changed.connect(f); return e
+## The name of a rule of the world, and below it what the word alone does not say.
+static func rule(k: String, size := 15) -> Control:
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(label(Data.RULES[k], size)); if Data.RULE_HELP.has(k): v.add_child(label(Data.RULE_HELP[k], 13, DIM))
+	return v
 static func toggle(on: bool, f: Callable) -> Control: var t := Switch.new(); t.on = on; t.k = float(on); t.f = f; return t
 static var _knob: ImageTexture
 static func slider(val: float, r: Array, f: Callable, w := 200.0) -> HSlider:
@@ -204,7 +208,7 @@ static func glyph(c: CanvasItem, b: String, at: Vector2, h_: float) -> void:
 			elif b == "x": c.draw_rect(Rect2(m - Vector2(q, q), Vector2(q, q) * 2.0), Color("c96aa8"), false, t, true)
 			else: c.draw_polyline(PackedVector2Array([m + Vector2(0, -q * 1.25), m + Vector2(q * 1.2, q * 0.8), m + Vector2(-q * 1.2, q * 0.8), m + Vector2(0, -q * 1.25)]), GOOD, t, true)
 			if Pad.sony: c.draw_arc(m, r - t * 0.5, 0, TAU, 32, Color("c96aa8") if b == "x" else (EYES if b == "a" else (GOOD if b == "y" else BAD)), t * 0.7, true)
-		"lb", "rb", "lt", "rt": c.draw_style_box(box(STONE.lightened(0.12), h_ * (0.18 if b.ends_with("b") else 0.34), Vector2.ZERO), Rect2(at - Vector2(0, r * 0.86), Vector2(W, h_ * 0.86))); word = CAPS["sony" if Pad.sony else "xbox"][b]; col = INK
+		"lb", "rb", "lt", "rt": c.draw_style_box(box(STONE.lightened(0.12), h_ * (0.18 if b.ends_with("b") else 0.34), Vector2.ZERO), Rect2(at - Vector2(0, r * 0.86), Vector2(W, h_ * 0.86))); word = CAPS["sony" if Pad.sony else "xbox"][b]
 		"ls", "rs", "l3", "r3": c.draw_circle(m, r, ink, true, -1, true); c.draw_arc(m, r - t * 0.5, 0, TAU, 32, BONE, t, true); word = b[0].to_upper(); if b[1] == "3": c.draw_circle(m + Vector2(0, r * 0.98), t * 1.4, SPICE, true, -1, true)
 		"up", "down", "left", "right", "sides":
 			var a := r * 0.36; var dull := BONE.lerp(INK, 0.6); c.draw_rect(Rect2(m - Vector2(a, a), Vector2(a, a) * 2.0), dull)

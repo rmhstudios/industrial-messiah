@@ -47,6 +47,8 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | Key | Shape | Name |
 |---|---|---|
 | `belt1` `belt2` `belt3` | marble channel on arches, goods float on lily leaves, waves like arrowheads show the way (Genesis 2:10) | Stream |
+| `track` `beacon` `stop` | two rails of gold on sleepers of marble in the grass, a lamp of fire on a slender post, a marble hall with a striped awning | Golden track, Signal lamp, Chariot stop |
+| `chariot` | an open car of gold with wings for sides, drawn by two horses of fire (2 Kings 2:11). Its carts are white boats | Chariot of fire |
 | `harvester` | ladybird, a reel of petals in front, lilies for chimneys | Manna harvester |
 | `behemoth` | tortoise with a garden on its shell (Job 40:15) | Behemoth |
 | `leviathan` | whale with stars on its back, riding on two waves (Job 41:1) | Leviathan |
@@ -77,8 +79,9 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 - **Swords are drawn, not swung.** `strokes.rs` holds the path of every blow as keys: where the hilt is and where the blade points. The hilt sits in the hollow of the fist (`PALM`), and the arm follows the sword. A heavy blow has a path of its own in first person, so that arms never cover the view.
 - **Time is part of a blow.** `tempo.rs`: the world stops for a blink on a hit, crawls, then rushes on. Only near you, never for others.
 - **Prints, dust and sound** come from `landed`, the moment a foot comes down.
+- **Carrying takes four actions.** `CARRY` (19) holds somebody over the shoulder, `CARRIED` (20) hangs there and kicks when `restart` is called, `TUMBLE` (21) is head over heels, `FLOAT` (22) lies on the water. `CARRIED` folds in the hips as much as in the waist, else the robe tears open at the back.
 
-A new action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures` checks sliding, jumps and sinking.
+Numbers up to 23 are given away, 24 is the next free one and 31 the last: `anim & 31`. A new action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures` checks sliding, jumps and sinking.
 
 ### Hands
 
@@ -150,7 +153,7 @@ Pages of an illuminated book, not a computer.
 - **Orange letters are a figure that matters**: the counter, money, a title. Use `UI.AMBER`. `UI.SPICE` is too light to write with.
 - **Water is water.** It stands in a glass. Manna is grain in a hopper. The serpent is a line on a strip of paper. Health is a tally of blocks. See `UI.Gauge`.
 - **Plates hang from the edges**, never float. News comes down from the top. The middle of the view stays free. While a window is open the plates step aside.
-- **Letters.** Grenze Gotisch for titles, Nunito for everything else. Nothing under 13. Letters straight on the garden have a pale edge.
+- **Letters.** Forum for titles and the words of the menu, the letters of the name of the game. Nunito for everything else. Nothing under 13. Letters straight on the garden have a pale edge.
 - **Everything holds still** unless its value moves. Shaders move water, needle and grain (`shaders/gauge.gdshader`), scripts only pass new values. Plates (`plate.gdshader`) are one quad each. Buttons and cards are `UI.box`, one mesh each and sharp at every size.
 - **Loading screens** are black with a white verse, a quiet clock underneath.
 - Sounds are small wooden ticks, never beeps.

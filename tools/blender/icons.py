@@ -12,6 +12,14 @@ def room():
     for m, x, y, a in q:
         bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + m + '.glb')
         for o in [o for o in bpy.context.selected_objects if o.parent is None]: o.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(a), 4, 'Z') @ o.matrix_world
+def chariot():
+    """The car on its two wheels, without the horses and the train of fire: they would leave no room for it."""
+    import bmesh
+    for m, x, z in (('chariot',0,0),('chariot_wheel',-.95,.55),('chariot_wheel',.95,.55)):
+        bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + m + '.glb')
+        for o in [o for o in bpy.context.selected_objects if o.parent is None]: o.matrix_world = Matrix.Translation((x, 0, z)) @ o.matrix_world
+    for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
+        b = bmesh.new(); b.from_mesh(o.data); far = [v for v in b.verts if not -1.05 < (o.matrix_world @ v.co).y < .95]; bmesh.ops.delete(b, geom=far, context='VERTS'); b.to_mesh(o.data); b.free()
 def gear(n):
     """What people make at the workshop. Only its picture is needed, so the model is not kept."""
     import tempfile; from kit import Model; from detail import Quad
@@ -41,6 +49,7 @@ sin_ = lambda a: math.sin(math.radians(a)); cos_ = lambda a: math.cos(math.radia
 for n in sys.argv[1:]:
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
     if n == 'room': room()
+    elif n == 'chariot': chariot()
     elif n.startswith('gear_'): gear(n); s = bpy.context.scene
     else: bpy.ops.import_scene.gltf(filepath=IN + n + '.glb')
     import bmesh

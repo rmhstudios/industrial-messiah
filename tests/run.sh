@@ -1,7 +1,22 @@
 #!/usr/bin/env bash
-# Runs every unit test in parallel processes. Usage: tests/run.sh [test_name ...]
-cd "$(dirname "$0")/.."; G=${GODOT:-godot}; T=("$@"); [ $# -eq 0 ] && mapfile -t T < <(grep -oE '^func test_[a-z_0-9]+' tests/unit.gd | cut -c6-)
-D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
-printf '%s\n' "${T[@]}" | xargs -P "$(nproc)" -I{} sh -c "timeout -k 5 120 $G --headless --path . -s tests/unit.gd -- {} >$D/{} 2>&1 || echo 'NONZERO {}' >>$D/{}"
-[ $# -eq 0 ] && { for i in cockpit line goodbye; do { timeout -k 5 60 $G --headless --path . -s tests/$i.gd >$D/$i 2>&1 || echo "NONZERO $i" >>$D/$i; } & done; wait; }
-grep -hE 'ms$|FAIL|NONZERO|SCRIPT ERROR|Parse Error|at: .*res://|  tick|  water' "$D"/* | grep -v 'checks, 0 failed' ; if grep -qE 'FAIL|NONZERO|SCRIPT ERROR' "$D"/*; then echo "TESTS FAILED"; exit 1; fi; echo "ALL TESTS PASSED"
+# Runs every unit test, on all cores. Usage: tests/run.sh [test_name ...]   PART=unit takes only the rules, PART=client only what the player sees.
+# As many games as there are cores share the tests: each takes the next one nobody has. So the engine starts a few times, not once per test.
+cd "$(dirname "$0")/.."; G=${GODOT:-godot}; N=${JOBS:-$(nproc)}; D=$(mktemp -d); mkdir "$D/taken" "$D/log"; T0=$SECONDS
+go() { local n=$1; shift; timeout -k 5 "${LIMIT:-150}" "$G" --headless --path . "$@" > "$D/log/$n" 2>&1 || echo "NONZERO $n" >> "$D/log/$n"; }
+unit=tests/unit.gd; client="tests/cockpit_test.gd tests/client_test.gd"; PART=${PART:-unit client}
+want() { local f=; for p in $PART; do f+=" ${!p}"; done; grep -hoE '^func test_[a-z_0-9]+' $f | cut -c6- | sort; }
+if [ $# -gt 0 ]; then
+	U=(); C=(); for t in "$@"; do if grep -q "^func $t(" tests/unit.gd; then U+=("$t"); else C+=("$t"); fi; done
+	[ ${#U[@]} = 0 ] || go unit -s tests/unit.gd -- "${U[@]}" & [ ${#C[@]} = 0 ] || go client -s tests/client.gd -- "${C[@]}" & wait; W=$(printf '%s\n' "$@" | sort)
+else
+	if [[ $PART == *client* ]]; then for i in line goodbye; do go $i -s tests/$i.gd & done; fi   # these mostly wait
+	P=($PART); for i in $(seq "$N"); do
+		{ for j in "${!P[@]}"; do p=${P[$(((i + j) % ${#P[@]}))]}; go $p$i -s tests/$p.gd -- pool "$D/taken"; done; } &
+	done; wait; W=$(want)
+fi
+for t in $(want | uniq -d); do echo "NONZERO two tests are called $t" >> "$D/log/names"; done
+for t in $(comm -23 <(echo "$W") <(grep -hoE '^DONE [a-z_0-9]+' "$D"/log/* | cut -c6- | sort)); do echo "NONZERO $t did not finish" >> "$D/log/names"; done
+grep -hE '^DONE|FAIL|NONZERO|SCRIPT ERROR|Parse Error|at: .*res://|  tick|  water' "$D"/log/* | sed 's/^DONE //'
+if grep -qE 'FAIL|NONZERO|SCRIPT ERROR|Parse Error' "$D"/log/*; then
+	for f in $(grep -lE 'FAIL|NONZERO|SCRIPT ERROR|Parse Error' "$D"/log/*); do echo "== ${f##*/}"; grep -E -B2 -A8 'FAIL|NONZERO|SCRIPT ERROR|Parse Error' "$f" | head -60; done; echo "all logs: $D"; echo "TESTS FAILED"; exit 1
+fi; rm -rf "$D"; echo "ALL $(echo "$W" | wc -l) TESTS PASSED in $((SECONDS - T0)) s"

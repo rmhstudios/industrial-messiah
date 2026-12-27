@@ -60,9 +60,10 @@ func _carve(p: Sim.P, name: String, rect: Rect2i) -> void:
 	var most: int = Data.TABLET.side; if rect.size.x < 1 or rect.size.y < 1 or rect.size.x > most or rect.size.y > most: return
 	if ((Vector2(rect.position) + Vector2(rect.size) * 0.5) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach or _full(p): return
 	var t := Pattern.take(s.fac, rect); t.name = name; var n: int = t.rows.size()
-	if n == 0: s.toast("Nothing is wholly inside", "bad", p.peer); return
+	var way := range(rect.size.y).any(func(y): return range(rect.size.x).any(func(x): var b := s.fac.at(rect.position + Vector2i(x, y)); return b != null and (b.kind in Factory.RAILS or b.kind == "stop")))
+	if n == 0: s.toast("Golden tracks cannot be carved" if way else "Nothing is wholly inside", "bad", p.peer); return
 	if n > Data.TABLET.pieces: s.toast("Too much for one tablet: %d of %d pieces" % [n, Data.TABLET.pieces], "bad", p.peer); return
-	_add(Pattern.sound(t)[0], p.name)
+	_add(Pattern.sound(t)[0], p.name); if way: s.toast("Golden tracks cannot be carved and were left out", "info", p.peer)
 func _paste(p: Sim.P, text: String) -> void:
 	if _full(p): return
 	var q := Pattern.from_text(text); if not q[0]: s.toast("This is no tablet", "bad", p.peer); return
@@ -97,7 +98,7 @@ func _ask(j: Dictionary, us: int) -> void:
 		j.rows.append([r[0], corner + Vector2i(r[1], r[2]), r[3], r[4], r[5]]); if not j.price.has(r[0]): j.price[r[0]] = _price(r[0])
 	for k in ["plan", "states", "dream"]: j.erase(k)
 func tick(_dt: float) -> void:
-	for peer in up.keys(): if not _afoot(s.players.get(peer)): _hand(peer, 0); _tell()
+	for peer in up.keys(): if not _holds(s.players.get(peer)): _hand(peer, 0); _tell()
 	var n: int = Data.TABLET.tick; _eager.clear()
 	while n > 0 and jobs:
 		var j: Dictionary = jobs[0]; if j.has("plan"): _ask(j, patience); return   # that is enough for one tick
@@ -158,6 +159,8 @@ func _owed(j: Dictionary) -> Dictionary:
 
 # ---------------------------------------------------------------- the stone
 func _afoot(p: Sim.P) -> bool: return p != null and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0
+## Who is lifted holds on to it. It breaks if they are thrown, see `heard`.
+func _holds(p: Sim.P) -> bool: return _afoot(p) or p != null and p.dead <= 0.0 and p.on < 0
 func _holder(id: int) -> int: var peer: Variant = up.find_key(id); return peer if peer != null else 0
 ## Puts it into somebody's hands, or with 0 nothing.
 func _hand(peer: int, id: int) -> void:

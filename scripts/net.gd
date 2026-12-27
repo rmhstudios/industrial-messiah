@@ -13,7 +13,7 @@ const PORT := 24545; const LAN_PORT := 24546
 var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"; var who := ""   ## who: id of this machine, see Settings.me. "" is nobody known
 var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var sim_ms := 0.0
 var sent := 0; var _soon := false; var _stuck := 0; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
-var title := false   ## the world behind the title screen: never saved, never open to others
+var title := false   ## a world for artwork, tools/trailer/still.gd: never saved, never open to others
 var halt := false   ## Time stands still. Only alone, and only when a controller has come loose
 var _lan: PacketPeerUDP; var _lan_t := 0.0; var _upnp: Thread; var upnp_status := ""; var host_label := ""
 
@@ -43,6 +43,17 @@ func _answer_for_us(p: MultiplayerPeer, busy: Array) -> void:
 	while busy[0]:
 		_wire.lock(); if p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: p.poll()
 		_wire.unlock(); OS.delay_msec(10)
+
+## A world that comes up in steps, see World.up, hears nothing until it stands. Messages wait here in their order. Snapshots are dropped: a newer
+## one is never far. Our own simulation waits with them.
+var hold := false: set = _held
+var _late := []
+func _held(x: bool) -> void:
+	hold = x; if x: return
+	var l := _late; _late = []; for q in l: message.emit(q[0], q[1])
+func _hand(msg: String, data: Variant) -> void:
+	if hold: _late.append([msg, data])
+	else: message.emit(msg, data)
 
 ## Seconds since the last word from the host, for a guest. Counted from the first `state` on, so not while the world is built, else -1.
 ## In small steps: after a hitch of our own, what came in meanwhile is not read yet. A host has no way to pause while others are there.
@@ -112,7 +123,7 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release()
 	if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
-	sim = null; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
+	_late = []; hold = false; sim = null; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -181,7 +192,7 @@ func _again(id_: Variant) -> String:
 	return id_
 func _welcome(id: int, name: String, id_: Variant = "") -> void:
 	var who_ := _again(id_); var k := sim.folk_key(who_); if sim.players.values().filter(func(q): return k == "" or q.id != k).size() >= Data.MAX_PLAYERS: _turn_away(id, "This crew is full"); return   # their own old self takes no place
-	var p := sim.join(id, name, who_); p.heard = Time.get_ticks_msec() + LOADING; var w := sim.welcome(id); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)
+	var p := sim.join(id, name, who_); p.fair = false; p.heard = Time.get_ticks_msec() + LOADING; var w := sim.welcome(id); w.you = id; w.pos = p.pos; ready_peers[id] = true; _emit("welcome", w, id); if online: _emit("party", party, id)   # fair: until their own word on pranks is here, which their world sends when it stands
 func send(act: String, args := []) -> int:
 	sent += 1
 	if sim: sim.request(1, act, args); _soon = true
@@ -240,7 +251,7 @@ func _linked() -> bool: return multiplayer.multiplayer_peer != null and multipla
 func _emit(msg: String, data: Variant, peer := 0) -> void:
 	for id in (ready_peers if peer <= 0 else {peer: true}):
 		if id == -peer: continue
-		if id == 1 and not dedicated: message.emit(msg, data)
+		if id == 1 and not dedicated: _hand(msg, data)
 		elif ready_peers.has(id) and _alive(id): _msg.rpc_id(id, msg, data)
 ## A host from before `build` lets everybody in who has its number. It greets with other parts than ours.
 static func _fits(welcome: Dictionary) -> bool: var k: Array = welcome.get("parts", {}).keys(); return k.size() == Sim.PARTS.size() and Sim.PARTS.has_all(k)
@@ -252,10 +263,12 @@ static func _fits(welcome: Dictionary) -> bool: var k: Array = welcome.get("part
 	if msg == "state": quiet = 0.0
 	if msg == "welcome" and not _fits(data): stop(); failed.emit(OTHER); return
 	_word(); if msg == "welcome": _meanwhile(message.emit.bind(msg, data)); return   # the whole world is built in there
-	message.emit(msg, data)
-@rpc("authority", "unreliable_ordered", "call_remote", 1) func _snap(b: PackedByteArray) -> void: _word(); var a := Wire.unpack_ents(b); ents.emit(a[0], a[1], a[2], a[3])
-@rpc("authority", "unreliable_ordered", "call_remote", 4) func _folk(b: PackedByteArray) -> void: _word(); people.emit(Wire.unpack_people(b))
-@rpc("authority", "unreliable_ordered", "call_remote", 2) func _belts(b: PackedByteArray, n: int) -> void: belts.emit(b.decompress(n, FileAccess.COMPRESSION_ZSTD))
+	_hand(msg, data)
+@rpc("authority", "unreliable_ordered", "call_remote", 1) func _snap(b: PackedByteArray) -> void:
+	_word(); if hold: return
+	var a := Wire.unpack_ents(b); ents.emit(a[0], a[1], a[2], a[3])
+@rpc("authority", "unreliable_ordered", "call_remote", 4) func _folk(b: PackedByteArray) -> void: _word(); if not hold: people.emit(Wire.unpack_people(b))
+@rpc("authority", "unreliable_ordered", "call_remote", 2) func _belts(b: PackedByteArray, n: int) -> void: if not hold: belts.emit(b.decompress(n, FileAccess.COMPRESSION_ZSTD))
 func _alive(id: int) -> bool:   # several can leave in the same instant, then some are gone before we hear of it
 	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer; if p == null or not multiplayer.get_peers().has(id): return false
 	var q := p.get_peer(id); return q != null and q.get_state() == ENetPacketPeer.STATE_CONNECTED
@@ -266,6 +279,7 @@ func _process(dt: float) -> void:
 	if NativeEnd.asked(): stop(); get_tree().quit(); return
 	if sim == null: quiet += minf(dt, 0.1) if quiet >= 0.0 else 0.0; return
 	if _upnp and not _upnp.is_alive(): _upnp.wait_to_finish(); _upnp = null; _announce()
+	if hold: return
 	if halt and not online: _said(saver.poll()); return
 	if _rest(): _said(saver.poll()); _beacon(dt); return
 	Probe.go(); _acc = minf(_acc + dt, 0.5); var t := Time.get_ticks_usec(); var n := 0

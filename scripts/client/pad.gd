@@ -11,15 +11,16 @@ const FOOT := {ls = "walk", a = "jump", b = "roll", x = "use", y = "swap", lb = 
 const SEAT := {x = "use", lb = "build", up = "closer", down = "farther", right = "shield", start = "pause"}
 static var MAP := {
 	foot = FOOT, place = _with(FOOT, {a = "hit", b = "done", x = "turn", y = "turn_back", lt = "done"}), remove = _with(FOOT, {a = "hit", b = "remove", y = "", lt = "done"}),
-	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), ride = SEAT,
+	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), ride = SEAT, reins = _with(SEAT, {y = "auto", ls = "throttle"}),
 	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "picture", lb = "plant", lt = "lifter", rt = "talk", b = "tongue"}}
 ## The same actions on the keyboard, as short as a hint needs them.
-const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", climb = "SPACE", descend = "CTRL", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE", shield = "G", talk = "N", tongue = "K"}
+const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", climb = "SPACE", descend = "CTRL", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE", shield = "G", talk = "N", tongue = "K", kneel = "C"}
 ## Keys of features, one row each, and nothing else to do for one: its `Feature.command` hears the name. A row comes with the feature that answers it.
 ## name = [key, button, window]. button: one that is free under View, or the action whose button does this too. window: it opens
-## one, so it also counts while another is open. Free on the keyboard: O U Y Z and the digits from 4 on. Free under View: x l3 r3. tests/unit.gd notices what is given twice.
+## one, so it also counts while another is open. Free on the keyboard: Y Z and the digits from 4 on. Free under View: r3. tests/unit.gd notices what is given twice.
 static var EXTRA := {
 	tablets = [KEY_O, "l3", true],
+	dye = [KEY_U, "x", false],
 }
 static func extra(k: Key, window: bool) -> String:
 	for a in EXTRA: if EXTRA[a][0] == k and EXTRA[a][2] == window: return a
@@ -116,6 +117,7 @@ func mode() -> String: return host.pad_mode() if is_instance_valid(host) and hos
 ## The buttons for an action right now: one, or two that are pressed together. Names of buttons stand for themselves.
 func find(a: String) -> Array:
 	if a == "map": return ["back"]
+	if a == "kneel": return find("sneak") + find("run")   # both held, see Player.held
 	if EXTRA.has(a): var b: String = EXTRA[a][1]; return find(b) if KEYS.has(b) else ["back", b]
 	var m: Dictionary = MAP[mode()]; for b in m: if m[b] == a: return [b]
 	for b in MAP.more: if MAP.more[b] == a: return ["back", b]

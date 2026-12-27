@@ -3,7 +3,7 @@ class_name Look
 ## valid with `clean`. New choices go to the END of a list, or everybody's hair changes. The models are made in tools/blender/wear.py.
 
 const VERSION := 1
-enum { VER, HAIR, BEARD, ROBE, CROWN, LIGHT, CLOAK, SKIN, HAIRC, LINEN, WOOL, CORD, CLOAKC, BANDC, LIGHTC, TRIM, TRIMC, TALL, BROAD, WIDE, JAW, CHIN, CHEEK, NOSE, EYES, LIPS, BROW, VOLUME, LENGTH, BEARDL, SIZE }
+enum { VER, HAIR, BEARD, ROBE, CROWN, LIGHT, CLOAK, SKIN, HAIRC, LINEN, WOOL, CORD, CLOAKC, BANDC, LIGHTC, TRIM, TRIMC, TALL, BROAD, WIDE, JAW, CHIN, CHEEK, NOSE, EYES, LIPS, BROW, VOLUME, LENGTH, BEARDL, DYE, RED, GREEN, BLUE, SIZE }   ## DYE: 1 when the robe is dyed, in the colour of the three after it
 const MID := 10   ## sliders run from 0 to 20, the middle is the shape as modelled
 
 ## model ("" for none), what it is called, and for hair: how much thicker than usual it lies under a crown, and the height its length hangs from (0: it does not)
@@ -25,14 +25,14 @@ const CHOICES := {HAIR: HAIRS, BEARD: BEARDS, ROBE: ROBES, CROWN: CROWNS, LIGHT:
 
 ## The pilgrim everybody begins as.
 static func plain() -> PackedByteArray:
-	var b := PackedByteArray(); b.resize(SIZE); for i in range(TALL, SIZE): b[i] = MID
+	var b := PackedByteArray(); b.resize(SIZE); for i in range(TALL, DYE): b[i] = MID
 	b[VER] = VERSION; b[WOOL] = 1; b[CORD] = 12; b[CLOAKC] = 4; b[BANDC] = 1; b[TRIMC] = 9; return b
 ## Whatever came in, as a look that exists. Never fails.
 static func clean(v: Variant) -> PackedByteArray:
 	var r := plain(); if not v is PackedByteArray or v.is_empty() or v[VER] > VERSION: return r
 	for i in range(1, mini(v.size(), SIZE)): r[i] = mini(v[i], span(i) - 1)
-	return r
-static func span(i: int) -> int: return CHOICES[i].size() if CHOICES.has(i) else COLOURS[i].size() if COLOURS.has(i) else 21
+	return dyed(r, robe_of(r)) if r[DYE] and v.size() >= SIZE else undyed(r)
+static func span(i: int) -> int: return CHOICES[i].size() if CHOICES.has(i) else COLOURS[i].size() if COLOURS.has(i) else 21 if i < DYE else 2 if i == DYE else 256
 static func to_text(b: PackedByteArray) -> String: return clean(b).hex_encode()
 static func from_text(s: Variant) -> PackedByteArray: return clean((s as String).hex_decode() if s is String and s.length() % 2 == 0 and s.is_valid_hex_number() else null)
 ## Pilgrims to begin from.
@@ -61,5 +61,37 @@ static func any(seed: int) -> PackedByteArray:
 	b[CROWN] = 0 if g.randf() < 0.45 else 1 + g.randi() % (CROWNS.size() - 1); b[LIGHT] = g.randi() % (LIGHTS.size() - 1); b[LIGHTC] = 0 if g.randf() < 0.5 else g.randi() % LIGHTCS.size(); b[CLOAK] = int(g.randf() < 0.25)
 	var set_: Array = [[0, 3, 12, 9], [0, 4, 14, 10], [0, 5, 11, 12], [13, 2, 14, 10], [0, 8, 12, 12], [6, 1, 12, 14], [3, 0, 9, 9], [2, 0, 10, 10], [5, 0, 11, 11], [7, 13, 14, 9], [4, 0, 9, 9], [0, 1, 12, 9]][g.randi() % 12]
 	b[LINEN] = set_[0]; b[WOOL] = set_[1]; b[CORD] = set_[2]; b[TRIMC] = set_[3]; b[BANDC] = set_[1]; b[CLOAKC] = set_[1]; b[TRIM] = 0 if g.randf() < 0.35 else 1 + g.randi() % (TRIMS.size() - 1)
-	for i in range(TALL, SIZE): b[i] = clampi(MID + int(g.randfn(0.0, 3.2)), 0, 20)
+	for i in range(TALL, DYE): b[i] = clampi(MID + int(g.randfn(0.0, 3.2)), 0, 20)
 	return b
+
+# ---------------------------------------------------------------- dye
+## The same pilgrim with the robe dyed as near to that colour as a cloth can come. Cloak and wrap take it too, the linen a paler wash of it.
+static func dyed(b: PackedByteArray, c: Color) -> PackedByteArray:
+	var r := b.duplicate(); c = _cloth(c); r[DYE] = 1; r[RED] = c.r8; r[GREEN] = c.g8; r[BLUE] = c.b8; return r
+static func undyed(b: PackedByteArray) -> PackedByteArray:
+	var r := b.duplicate(); for i in range(DYE, SIZE): r[i] = 0
+	return r
+## Which colour is the robe's: the linen raiment has no wool on it.
+static func robe(b: PackedByteArray) -> int: return LINEN if b[ROBE] == 1 else WOOL
+static func robe_of(b: PackedByteArray) -> Color: return Color8(b[RED], b[GREEN], b[BLUE]) if b[DYE] else Color(CLOTHS[b[robe(b)]] as String)
+## The linen takes a pale wash of the dye, over the colour it has. Whatever draws a pilgrim asks here, see Figures._row.
+const WASH := 0.65   ## by eye: in full sun half of it still passes for white
+static func linen_of(b: PackedByteArray) -> Color: var c := Color(CLOTHS[b[LINEN]] as String); return robe_of(b) if b[ROBE] == 1 else c.lerp(robe_of(b), WASH) if b[DYE] else c
+## The average of RGBA8 pixels.
+static func mean(px: PackedByteArray) -> Color:
+	var n := px.size() / 4; if n == 0: return Color.WHITE
+	var s := Vector3.ZERO; for i in n: s += Vector3(px[i * 4], px[i * 4 + 1], px[i * 4 + 2])
+	s /= n * 255.0; return Color(s.x, s.y, s.z)
+## Lightness, saturation and hue as the eye judges them (OKLab). By plain HSV a pure green would pass for a pastel.
+static func lch(c: Color) -> Vector3:
+	c = c.srgb_to_linear(); var l := pow(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b, 1.0 / 3.0); var m := pow(0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b, 1.0 / 3.0); var s := pow(0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b, 1.0 / 3.0)
+	var a := 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s; var b := 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s; return Vector3(0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, sqrt(a * a + b * b), atan2(b, a))
+static func _unlch(q: Vector3) -> Color:
+	var a := q.y * cos(q.z); var b := q.y * sin(q.z); var l := pow(q.x + 0.3963377774 * a + 0.2158037573 * b, 3.0); var m := pow(q.x - 0.1055613458 * a - 0.0638541728 * b, 3.0); var s := pow(q.x - 0.0894841775 * a - 1.2914855480 * b, 3.0)
+	return Color(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s).clamp().linear_to_srgb()
+const SLACK := 0.005   ## what rounding to bytes may do, so that a colour that was brought in once stays as it is
+static var _reach: Array = []   ## the least and the most of CLOTHS
+static func _cloth(c: Color) -> Color:
+	if _reach.is_empty(): var l := CLOTHS.map(func(h: String): return lch(Color(h))); _reach = [l.reduce(func(a, b): return a.min(b)), l.reduce(func(a, b): return a.max(b))]
+	c = Color8(c.r8, c.g8, c.b8); var lo: Vector3 = _reach[0]; var hi: Vector3 = _reach[1]; var q := lch(c); if q.x > lo.x - SLACK and q.x < hi.x + SLACK and q.y > lo.y - SLACK and q.y < hi.y + SLACK: return c
+	return _unlch(Vector3(clampf(q.x, lo.x, hi.x), clampf(q.y, lo.y, hi.y), q.z if q.y > SLACK else lch(Color(CLOTHS[0])).z))   # white, grey and black have no hue: undyed linen's

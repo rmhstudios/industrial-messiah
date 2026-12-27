@@ -1,0 +1,279 @@
+extends Feature
+## Chariots of fire: how they run, look and sound here, how one climbs on and drives, whom they throw, and the window with their orders.
+## The rules are in scripts/sim/parts/chariots.gd. Every client runs the same `Factory.rails` as the host and only hears where each
+## chariot is on its way. Yours, while you hold its reins, goes by your hand at once. Whether one takes you is decided here, on your machine.
+
+const D := Data.CHARIOT
+const REINS := 8
+const REACH := 4.0                  ## metres from which one climbs on
+const FAST := 2.0                   ## m/s from which it throws people instead of pushing them aside
+const ASIDE := 4.0                  ## m/s with which it pushes
+const SAID := 40.0                  ## metres from which one reads what is wrong with it
+const MODELS := ["chariot", "chariot_wheel", "steed", "steed", "cart", "chariot_wheel", "cart_load"]; const ROOM := [16, 32, 32, 128, 64, 128, 64]   ## in the order of `NativeRails.draw`. The fourth is the leg of a steed
+enum {FULL, EMPTY, WAIT}
+enum {LOAD, UNLOAD}
+
+var list := {}                      ## id -> {name, load, orders, at, say}
+var _rise := []                     ## stops whose heap has not yet come to where its stock is
+var stops := {}                     ## id of the building -> [name, mode, item]
+var stock := {}                     ## id of the building -> item -> n
+var at := 0                         ## what the window shows, a stop or a chariot
+var _asked := 0                     ## number of your last request here. Until the host has handled it, its word is older than yours
+var _now := 0.0; var _clock := 0.0; var _frame := -1
+var _thrown := -INF; var _free := 0.0; var _said := ""   ## when one last threw you, until when none does because you just got off, and whose it was
+var _pull := [0.0, 0]; var _pulled := 0.0; var _mine := 0; var _turn := 0.0; var _yaw := 0.0
+var _ways := {}                     ## ids of all whose way we know
+var _was := {}                      ## id -> [state, on the move] a moment ago, for what is heard once
+var _adding := false; var _key := []
+var _mm: Array[MultiMeshInstance3D] = []; var _lamp: MultiMeshInstance3D; var _lamp_t := 0.0; var _drawn: Array = []
+var _lights: Array[OmniLight3D] = []; var _trails := []   ## four lights and three trails of dust and sparks go to the nearest
+
+func _ready() -> void:
+	for i in 7: var m := Mats.multi(Mats.model(MODELS[i])[1 if i == 3 else 0].mesh, ROOM[i]); m.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 400, 2400)); add_child(m); _mm.append(m)
+	_lamp = Mats.multi(Mats.model("beacon")[0].mesh, 64); _lamp.custom_aabb = _mm[0].custom_aabb; add_child(_lamp)
+	for i in 4: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.80, 0.56); l.omni_range = 16.0; l.omni_attenuation = 1.3; l.light_specular = 0.6; add_child(l); _lights.append(l)
+	var dust: ParticleProcessMaterial = w.fx.proc(1.6, 0.7, Vector2(0.4, 1.6), Vector3(0, 0.6, 0), 80.0, Vector3(1.0, 0.05, 1.2), Vector3(0.4, 0.1, 0.2), 2.6, 0.7); var spark: ParticleProcessMaterial = w.fx.proc(0.7, 0.045, Vector2(0.8, 2.6), Vector3.UP, 60.0, Vector3(0.95, 0.1, 0.3), Vector3(0, -3.0, 0), 1.0)
+	for i in 3: var q := [w.fx.emitter("thin", 34, dust, 1.6), w.fx.emitter("spark", 26, spark, 0.7)]; _trails.append(q); for e: GPUParticles3D in q: e.emitting = false; add_child(e)
+func _rails() -> NativeRails: return w.fac.rails
+func _asleep() -> bool: return w.title or w.player.puppet
+func _is(id: int) -> bool: return w.ents.view.get(id, {}).get("kind", "") == "chariot"
+## Whose reins are in your hands, 0 for nobody's.
+func mine() -> int: var p := w.player; return p.on if p.on > 0 and p.seat == REINS and _is(p.on) else 0
+func driver(id: int) -> int:
+	for q: int in w.ents.people: if w.ents.people[q].get("on", 0) == id and w.ents.people[q].seat == REINS: return q
+	return 0
+
+# ---------------------------------------------------------------- where they are
+func on(m: String, d: Variant) -> bool:
+	match m:
+		"chariot_way": _follow(d)
+		"chariot_gone": _rails().take_off(d[0]); list.erase(d[0]); _was.erase(d[0]); _ways.erase(d[0]); _changed()
+		_: return false
+	return true
+func hello(d: Dictionary) -> void: for q in d.get("ways", []): _follow(q)
+func _follow(q: Array) -> void: _ways[q[0]] = true; _rails().follow(q[0], q[1], q[2], q[3], q[4])
+func state(d: Dictionary) -> void:
+	stock = d.get("n", {}); if list and w.my_stat()[7] < _asked: return
+	list.clear(); for c: Array in d.get("c", []): list[c[0]] = {name = c[1], load = c[2], orders = c[3].duplicate(true), at = c[4], say = c[5]}
+	stops.clear(); for id: int in d.get("s", {}): stops[id] = d.s[id].duplicate()
+	_rise = stops.keys()
+	for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e: _rails().dress(id, float(_sum(list[id].load)) / maxf(1.0, e.house * D.cart), e.state == "low")
+	_changed()
+static func _sum(load: Dictionary) -> int: return load.values().reduce(func(a, b): return a + b, 0)
+## Once a frame, before anybody is drawn who sits on one.
+func _run() -> void:
+	if _frame == Engine.get_process_frames(): return
+	_frame = Engine.get_process_frames(); var r := _rails(); var dt := minf(get_process_delta_time(), 0.1); _clock += dt
+	for id: int in _ways: var e: Dictionary = w.ents.view.get(id, {}); if e.get("fresh", false): e.fresh = false; r.hear(id, int(e.way), e.x, e.hopper)
+	r.run(dt, mine())
+## Where somebody stands or sits, looking ahead.
+func seat(id: int, n: int) -> Transform3D:
+	_run(); var f := _car(id, 0 if n == REINS else n / 2 + 1); var way := Basis(Vector3.UP, f.basis.get_euler().y)
+	return Transform3D(way, f * (Vector3(0, 0.62, 0.32) if n == REINS else Vector3(-0.55 if n % 2 == 0 else 0.55, 0.38, 0.0)))
+## The middle of a car on the rails, tilted as the ground is.
+func _car(id: int, n: int) -> Transform3D:
+	var c := _rails().car(id, n); var f := Vector3(-sin(c.z), 0, -cos(c.z)); var g := f * 0.8
+	var a := w.terrain.height(c.x + g.x, c.y + g.z); var b := w.terrain.height(c.x - g.x, c.y - g.z); var z := -(f + Vector3.UP * (a - b) / 1.6).normalized(); var x := Vector3.UP.cross(z).normalized(); return Transform3D(Basis(x, z.cross(x), z), Vector3(c.x, (a + b) * 0.5 + 0.12, c.y))
+## Beside it, on the side with room.
+func beside(id: int, n: int) -> Vector3:
+	var s := seat(id, n); var p := w.player
+	for k: float in [2.1, -2.1] if n % 2 else [-2.1, 2.1]: var q := s.origin + s.basis.x * k; if p.surface(q).size() < 3: return Vector3(q.x, maxf(s.origin.y - 0.4, p.surface(q)[0]), q.z)
+	return s.origin
+
+# ---------------------------------------------------------------- what you see and press
+func aim(o: Vector3, dir: Vector3) -> Dictionary:
+	var p := w.player; if p.tumbling: return {text = _said} if _said else {}
+	if p.bound or p.extra or p.on or not p.hands() or list.is_empty(): return {}
+	var best := {}; var near := INF; o += dir * maxf(0.0, (p.pos - o).dot(dir)); var far := dir * (REACH + 1.5)
+	for id: int in list:
+		var e: Dictionary = w.ents.view.get(id, {}); if e.is_empty() or e.pos.distance_to(p.p2()) > 40.0: continue
+		for n: int in e.house + 1:
+			var c := _car(id, n); var to := p.pos - c.origin; var along := clampf(-to.dot(c.basis.z), -1.1, 3.6 if n == 0 else 1.1); var q := c.origin - c.basis.z * along; if q.distance_to(p.pos) > REACH: continue
+			var off := _off(o, far, q, 1.6); if off > 1.1 or off >= near: continue
+			var free := _seat(id, n, e); if free < 0: continue
+			near = off; best = {use = "chariot", id = id, seat = free, text = "Take the reins" if n == 0 else "Climb on"}
+	if best: for a: Dictionary in w.ents.people.values(): if a.has("at") and a.get("on", 0) == 0 and a.at.distance_to(p.pos) < Data.CARRY.reach and _off(o, far, a.at, 1.8) < minf(0.45, near): return {}   # a friend stands before it
+	return best
+static func _off(o: Vector3, way: Vector3, to: Vector3, tall: float) -> float: var l := Geometry3D.get_closest_points_between_segments(o, o + way, to, to + Vector3.UP * tall); return l[0].distance_to(l[1])
+## The place you would take on that car: the reins, or the bench on your side, else the other. -1: none is free.
+func _seat(id: int, n: int, e: Dictionary) -> int:
+	var taken := w.ents.people.values().filter(func(a): return a.get("on", 0) == id).map(func(a): return a.seat)
+	if n == 0: return REINS if absf(e.hopper) < 0.5 and not REINS in taken else -1
+	var c := _car(id, n); var side := int((w.player.pos - c.origin).dot(c.basis.x) > 0.0); for k: int in [side, 1 - side]: if not n * 2 - 2 + k in taken: return n * 2 - 2 + k
+	return -1
+func use(t: Dictionary) -> bool:
+	if t.get("use", "") != "chariot": return false
+	Sfx.play("cloth", w.player.pos); w.player.climb("chariot_ride", [t.id, t.seat], t.id, t.seat, w.player.pos); return true
+func busy() -> bool: return mine() != 0 or _said != "" and w.player.tumbling
+func press() -> bool: return true
+func guard(down: bool) -> bool: return down
+func pad_mode() -> String: return "reins" if mine() else ""
+func hint() -> String: return "{throttle} go     {auto} orders     {use} get out" if mine() else ""
+func command(a: String) -> bool:
+	if a != "auto" or not mine(): return false
+	open(mine()); return true
+func _reins(dt: float) -> void:
+	var id := mine(); var p := w.player; if id != _mine: _mine = id; _pull = [0.0, 0]; _pulled = 0.0
+	if id == 0: return
+	var v := Vector2(float(p.key(KEY_D)) - float(p.key(KEY_A)), float(p.key(KEY_W)) - float(p.key(KEY_S))); if p.control: v += Pad.move() * Vector2(1, -1)
+	var now := [snappedf(clampf(v.y, -1.0, 1.0), 0.1), int(signf(v.x)) if absf(v.x) > 0.4 else 0]; _rails().pull(id, now[0], now[1]); _pulled -= dt
+	if now != _pull and _pulled <= 0.0: _pull = now; _pulled = 0.1; Net.send("chariot_pull", [id, now[0], now[1]])
+## Whoever rides looks where it goes: a turn of the track turns the view along, gently.
+func _look(dt: float) -> void:
+	var p := w.player; if p.on <= 0 or not _is(p.on) or p.seat > REINS: _yaw = INF; _turn = 0.0; return
+	var y := seat(p.on, p.seat).basis.get_euler().y; if is_finite(_yaw): _turn += angle_difference(_yaw, y)
+	_yaw = y; var k := _turn * (1.0 - exp(-dt * 4.0)); _turn -= k; p.yaw = wrapf(p.yaw + k, -PI, PI); _free = _now + 1.5
+	p.manner = (Figures.SIT if p.seat < REINS else Figures.RIDE) if p.act == 0 and not p.lmb and not p.rmb else 0
+
+# ---------------------------------------------------------------- whom they throw
+func _meet(dt: float) -> void:
+	var p := w.player; if p.on or p.vehicle or p.worm or p.dead or p.tumbling or p.guide.is_valid() or p.pos.y > w.terrain.height(p.pos.x, p.pos.z) + 2.2: return
+	var t := _rails().touch(p.p2(), 0.35); if t.is_empty(): return
+	var id := int(t[0]); var yaw := _rails().car(id, int(t[1])).z; var out := Vector3(cos(yaw), 0, -sin(yaw)) * (1.0 if t[2] > -0.02 else -1.0); var by := driver(id)
+	if t[1] < 0.5 and t[4] > FAST and _now > _free and _now - _thrown >= D.again and not w.feature("carry").weary(w.my_id) and _may(by): _throw(id, by, out)
+	else: p.pos = p.slid(p.pos, out * ASIDE * dt)[0]
+func _may(by: int) -> bool: return w.may_prank(by) if by else w.st.rules.pranks and Settings.v.pranked and w.my_stat().size() > 10 and w.my_stat()[10]
+func _throw(id: int, by: int, out: Vector3) -> void:
+	var p := w.player; var c := w.feature("carry"); _thrown = _now; c.chain.get_or_add(w.my_id, [c._now, 0, 0.0])[2] = c._now + Data.CARRY.rest
+	var whose := String(w.stat(by)[1]) if by else ""; _said = "%s's chariot took you" % whose.replace("{", "").replace("}", "") if by else "The chariot stayed not for you"
+	p.fling(out * D.out + Vector3.UP * D.up); Net.send("chariot_hit", [id, true]); Sfx.play("chariot_hit", p.pos); w.fx.burst("land", p.pos); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.5)
+
+# ---------------------------------------------------------------- every frame
+func step(dt: float) -> void:
+	_now += dt; _run(); if not w.player.tumbling: _said = ""
+	_draw(); _posts(dt); _noise(); _glow(); _heap(dt); if _asleep(): return
+	_reins(dt); _look(dt); _meet(dt)
+func _draw() -> void:
+	if list.is_empty() and _mm[0].multimesh.visible_instance_count == 0: return
+	var b := _rails().draw(_clock, w.terrain.nat); var l: PackedFloat32Array = b[6]
+	for k in range(0, l.size(), 16): var up := 0.26 / maxf(0.01, Vector3(l[k + 1], l[k + 5], l[k + 9]).length()); for q in [k, k + 4, k + 8]: l[q + 3] += l[q + 1] * up   # onto the floor of the cart, however low the heap is
+	b[6] = l; _drawn = b.duplicate()
+	for i in 7: var v: PackedFloat32Array = b[i]; var n := mini(v.size() / 16, ROOM[i]); v.resize(ROOM[i] * 16); _mm[i].multimesh.buffer = v; _mm[i].multimesh.visible_instance_count = n
+## [model, where] of all that throws a shadow, for the ray tracer.
+func bodies() -> Array:
+	var r := []; for i in [0, 1, 4, 5, 6]: if i < _drawn.size(): for k in range(0, _drawn[i].size(), 16): var v: PackedFloat32Array = _drawn[i]; r.append([MODELS[i], Transform3D(Vector3(v[k], v[k + 4], v[k + 8]), Vector3(v[k + 1], v[k + 5], v[k + 9]), Vector3(v[k + 2], v[k + 6], v[k + 10]), Vector3(v[k + 3], v[k + 7], v[k + 11]))])
+	return r
+## The posts of the lamps: coral while a chariot holds the track behind them, gold while it is free.
+func _posts(dt: float) -> void:
+	_lamp_t -= dt; if _lamp_t > 0.0: return
+	_lamp_t = 0.15; var l: Array = w.builds.posts.values(); var m := _lamp.multimesh; if l.size() > m.instance_count: m.instance_count = l.size() + 32
+	m.visible_instance_count = l.size(); for i in l.size(): var b: Factory.B = l[i]; m.set_instance_transform(i, w.builds.post_at(b.pos)); m.set_instance_custom_data(i, Color(0, 1, fposmod(b.id * 0.618, 1.0), float(_rails().holder(b.pos.x, b.pos.y) != 0)))
+## At night their fire lights the ground, and whoever goes fast leaves dust and sparks behind its wheels.
+func _glow() -> void:
+	var cam := w.cam_pos(); var near := []; for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e: near.append([Vector2(cam.x, cam.z).distance_squared_to(e.pos), id, e.state])
+	near.sort_custom(func(a, b): return a[0] < b[0]); var dark: float = w.builds.dark
+	for i in 4:
+		var l := _lights[i]; l.visible = i < near.size() and dark > 0.01 and near[i][0] < 40000.0; if l.visible: l.position = _car(near[i][1], 0) * Vector3(0, 1.9, -1.4); l.light_energy = dark * 5.0 * (0.25 if near[i][2] == "low" else 1.0)
+	near = near.filter(func(q): return speed(q[1]) > 4.0 and q[0] < 14400.0)
+	for i in 3: for e: GPUParticles3D in _trails[i]: e.emitting = i < near.size() and Settings.v.particles >= 0.05; if e.emitting: e.position = _car(near[i][1], 0) * Vector3(0, 0.15, 0.4)
+## What lies in a stop rises and falls with its stock.
+func _heap(dt: float) -> void:
+	for id: int in _rise.duplicate():
+		var b: Factory.B = w.fac.all.get(id); if b == null: continue
+		var full: float = b.data.get("full", 0.0); var to := clampf(float(_sum(stock.get(id, {}))) / b.def.cap, 0.0, 1.0); if full != to: b.data.full = move_toward(full, to, dt * 0.4); w.builds._act(id)
+		else: _rise.erase(id)
+func _noise() -> void:
+	for id: int in list:
+		var e: Dictionary = w.ents.view.get(id, {}); if e.is_empty(): continue
+		var old: Array = _was.get(id, [e.state, false]); var goes := speed(id) > (0.2 if old[1] else 0.7); if goes == old[1] and e.state == old[0] and _was.has(id): continue
+		var there := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 1.5, e.pos.y)
+		if e.state == "low" and old[0] != "low": Sfx.play("chariot_low", there)
+		elif goes and not old[1]: Sfx.play("chariot_go", there)
+		_was[id] = [e.state, goes]
+func speed(id: int) -> float: var r := _rails().row(id); return r[1] if r else 0.0
+## What is wrong with those near you, and where to write it.
+func says() -> Array:
+	var r := []; for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e and list[id].say and e.pos.distance_to(w.player.p2()) < SAID: r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 3.6, e.pos.y), list[id].say])
+	return r
+
+# ---------------------------------------------------------------- the window
+func open(id := 0) -> void: at = id if id else at; _adding = false; w.hud.open("chariots")
+## What a stop is called, for whoever stands before it.
+func called(b: Factory.B) -> String: return stops[b.id][0] if stops.has(b.id) else b.def.name
+func page() -> Array: return ["chariots", "Chariots"] if list or stops else []
+func page_size() -> Vector2: return Vector2(996, 610)
+func _here() -> bool: return w.hud.win != null and w.hud.tab == "chariots"
+## Draws the window again when something in it came, went or changed its place. What only counts up and down does so by itself.
+func _changed() -> void:
+	if not _here(): return
+	var f := get_viewport().gui_get_focus_owner(); if f is LineEdit and f.is_visible_in_tree(): return   # somebody is writing a name
+	if _sign() != _key: w.hud._rebuild.call_deferred()
+func _sign() -> Array: return [at, _adding, stops.duplicate(true), list.keys().map(func(id): return [id, list[id].name, list[id].orders.duplicate(true), list[id].at, w.ents.view.get(id, {}).get("house", 0)])]
+func _ask(act: String, d: Array) -> void: w.guess.act(act, d); _asked = Net.sent; _again()
+func _again() -> void: if _here(): w.hud._rebuild.call_deferred()
+func _show(id: int) -> void: at = id; _adding = false; _again()
+func draw_page(c: Control) -> void:
+	_key = _sign(); if not list.has(at) and not stops.has(at): at = (list.keys() + stops.keys() + [0])[0]
+	w.hud._head(c, "Chariots"); if at == 0: c.add_child(UI.label("Lay a golden track and build a chariot stop beside it.", 16, UI.DIM)); return
+	var r := UI.h(22); r.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(r); var names := UI.v(6); var side := UI.scroll(names, Vector2(214, 470)); r.add_child(side); var v := UI.v(12); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v)
+	for id: int in _sorted(list): names.add_child(_name(id, list[id].name, "chariot"))
+	if list and stops: names.add_child(UI.line())
+	for id: int in _sorted(stops): names.add_child(_name(id, stops[id][0], "stop"))
+	if list.has(at): _chariot(v, at)
+	else: _stop(v, at)
+func _sorted(d: Dictionary) -> Array: var k := d.keys(); k.sort_custom(func(a, b): return (d[a].name if d[a] is Dictionary else d[a][0]).naturalnocasecmp_to(d[b].name if d[b] is Dictionary else d[b][0]) < 0); return k
+func _name(id: int, name: String, icon: String) -> Button:
+	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(200, 42); UI.faces(b, id == at); b.pressed.connect(func(): Sfx.play("click"); _show(id)); if id == at: w.hud._making.win.set_meta("first", b)
+	var r := UI.h(9); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 12; r.offset_right = -8; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r); r.add_child(UI.icon(icon, 26)); var l := UI.label(name, 15, UI.BONE, "body", 600 if id == at else 400); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
+	if list.has(id): w.hud.live.append(func(): l.add_theme_color_override("font_color", UI.BAD if list.has(id) and list[id].say else UI.BONE)); w.hud.live.back().call()
+	return b
+func _title(name: String, set_: Callable) -> LineEdit:
+	var e := UI.edit(name, "", func(_t): pass, 250); e.max_length = 20; var done := func() -> void: if e.text.strip_edges() and e.text != name: set_.call(e.text)
+	e.text_submitted.connect(func(_t): e.release_focus()); e.focus_exited.connect(done); return e
+## What lies somewhere, of how much. `what` gives item -> n.
+func _goods(what: Callable, room: Callable) -> Control:
+	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 14); f.add_theme_constant_override("v_separation", 6); var was := [null]
+	w.hud.live.append(func():
+		var d: Dictionary = what.call(); var key := [d.duplicate(), room.call()]; if key == was[0]: return
+		was[0] = key; for q in f.get_children(): f.remove_child(q); q.queue_free()
+		f.add_child(UI.label("%s / %s" % [Data.fmt(_sum(d)), Data.fmt(key[1])], 15, UI.BONE, "body", 600))
+		for k in d: var h := UI.h(4); h.add_child(UI.Chip.make(k, 20)); h.add_child(UI.label(Data.fmt(d[k]), 14)); h.tooltip_text = Data.ITEMS[k].name; f.add_child(h)); w.hud.live.back().call()
+	return f
+
+func _stop(v: Control, id: int) -> void:
+	var q: Array = stops[id]; var b: Factory.B = w.fac.all.get(id); var top := UI.h(12); v.add_child(top); top.add_child(_title(q[0], func(t): q[0] = t; _ask("stop_set", [id, t, q[1], q[2]])))
+	top.add_child(UI.gap()); top.add_child(UI.tabs(["Load", "Unload"], q[1], func(i: int): q[1] = i; _ask("stop_set", [id, q[0], i, q[2]]))); if b == null: v.add_child(UI.label("Broken. It waits to be mended.", 15, UI.BAD)); return
+	if w.fac.stop_tile(b) == Vector2i.MAX: v.add_child(UI.label("No track before it.", 15, UI.BAD))
+	var pick := func(k: String) -> void: q[2] = k; _ask("stop_set", [id, q[0], q[1], k])
+	var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6); g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var any := UI.button("Anything", pick.bind(""), q[2] == ""); any.custom_minimum_size = Vector2(108, 50); g.add_child(any)
+	for k in Data.ITEMS: var bt := UI.button("", pick.bind(k), q[2] == k); bt.custom_minimum_size = Vector2(50, 50); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 28); ch.position = Vector2(11, 11); ch.size = Vector2(28, 28); bt.add_child(ch); g.add_child(bt)
+	v.add_child(g); var row := UI.h(12); v.add_child(row); if q[2]: row.add_child(UI.label(Data.ITEMS[q[2]].name, 15))
+	var goods := _goods(func(): return stock.get(id, {}), func(): return b.def.cap); goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(goods); v.add_child(UI.gap())
+	var f := UI.h(12); v.add_child(f); var cost: Dictionary = D.cost.duplicate(); for k in D.cart_cost: cost[k] = cost.get(k, 0) + D.cart_cost[k]
+	var price: float = D.price * float(Data.CREWS[w.crew].cost); var buy := UI.button("Buy a chariot", func(): Net.send("chariot_buy", [id]), true); f.add_child(buy); f.add_child(UI.cost(cost, w.st.storage, price, w.st.credits)); f.add_child(UI.gap())
+	w.hud.live.append(func(): buy.disabled = w.fac.stop_tile(b) == Vector2i.MAX or w.st.credits < price or w.cant_afford(cost) != "" or list.size() >= D.max); w.hud.live.back().call()
+	f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [id]); _again())); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [id]); w.hud.close()))
+
+func _chariot(v: Control, id: int) -> void:
+	var c: Dictionary = list[id]; var e: Dictionary = w.ents.view.get(id, {}); var carts: int = e.get("house", 1); var top := UI.h(12); v.add_child(top); top.add_child(_title(c.name, func(t): c.name = t; _ask("chariot_name", [id, t])))
+	var say := UI.label("", 15, UI.BAD); say.size_flags_horizontal = Control.SIZE_EXPAND_FILL; say.clip_text = true; say.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; top.add_child(say); w.hud.live.append(func(): say.text = list[id].say if list.has(id) else ""); w.hud.live.back().call()
+	var load := UI.h(12); v.add_child(load); var goods := _goods(func(): return list[id].load if list.has(id) else {}, func(): return carts * D.cart); goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL; load.add_child(goods)
+	if carts < D.carts: load.add_child(UI.cost(D.cart_cost, w.st.storage)); var b := UI.button("Add a cart", func(): Net.send("chariot_cart", [id, 1])); load.add_child(b); w.hud.live.append(func(): b.disabled = w.cant_afford(D.cart_cost) != "" or speed(id) > 0.0); w.hud.live.back().call()
+	if carts > 1: var b := UI.button("Take a cart off", func(): Net.send("chariot_cart", [id, -1])); load.add_child(b); w.hud.live.append(func(): b.disabled = speed(id) > 0.0); w.hud.live.back().call()
+	v.add_child(UI.line()); var rows := UI.v(6)
+	if c.orders.is_empty() and not _adding: rows.add_child(UI.label("It stands until you give it a stop.", 15, UI.DIM))
+	for i: int in c.orders.size(): rows.add_child(_row(id, c, i))
+	if _adding: rows.add_child(_choose(id, c))
+	w.hud._scroll(v, rows, Vector2(656, 270)); var f := UI.h(12); v.add_child(f); if not _adding: var add := UI.button("Add a stop", func(): _adding = true; _again(), c.orders.is_empty()); add.disabled = stops.is_empty() or c.orders.size() >= D.orders; f.add_child(add)
+	f.add_child(UI.gap()); f.add_child(UI.button("Send away", func(): Net.send("chariot_away", [id]); at = 0))
+func _order(id: int, c: Dictionary) -> void: _ask("chariot_orders", [id, c.orders.duplicate(true)])
+func _row(id: int, c: Dictionary, i: int) -> Control:
+	var o: Array = c.orders[i]; var p := UI.card(5, i == c.at); var r := UI.h(6); p.add_child(r); r.add_child(Control.new()); var l := UI.label(stops[o[0]][0] if stops.has(o[0]) else "", 15, UI.BONE, "body", 600 if i == c.at else 400); l.custom_minimum_size.x = 130; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
+	if o[1] == WAIT:
+		for k in [["−", -5], ["", 0], ["+", 5]]:
+			if k[1] == 0: var s := UI.label("%d s" % o[2], 14); s.custom_minimum_size.x = 40; s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(s); continue
+			var b := UI.button(k[0], func(): o[2] = clampi(o[2] + k[1], D.wait[0], D.wait[1]); _order(id, c), false, 13); b.disabled = o[2] == D.wait[int(k[1] > 0)]; r.add_child(b)
+	r.add_child(UI.tabs(["Until full", "Until empty", "For"], o[1], func(k: int): o[1] = k; _order(id, c), 12))
+	for k in [["▲", -1], ["▼", 1]]: var b := UI.button(k[0], func(): _swap(c, i, i + k[1]); _order(id, c), false, 12); b.disabled = i + k[1] < 0 or i + k[1] >= c.orders.size(); r.add_child(b)
+	r.add_child(UI.button("✕", func(): _strike(c, i); _order(id, c), false, 12)); return p
+static func _swap(c: Dictionary, i: int, k: int) -> void: var o: Array = c.orders[i]; c.orders[i] = c.orders[k]; c.orders[k] = o; c.at = k if c.at == i else i if c.at == k else c.at
+static func _strike(c: Dictionary, i: int) -> void: c.orders.remove_at(i); if i < c.at or c.at >= c.orders.size(): c.at = maxi(0, c.at - 1)
+## Which stop to add. What a stop is for says how long one stays there, until somebody changes it.
+func _choose(id: int, c: Dictionary) -> Control:
+	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 6); f.add_theme_constant_override("v_separation", 6); f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for s: int in _sorted(stops): f.add_child(UI.button(stops[s][0], func(): c.orders.append([s, FULL if stops[s][1] == LOAD else EMPTY, 30]); _adding = false; _order(id, c), true))
+	f.add_child(UI.button("✕", func(): _adding = false; _again())); return f
+
+## Seen once behind the loading cover: all seven kinds, and the posts lit and unlit.
+func warm(stand: Node3D) -> void:
+	for i in 7: var m := Mats.multi(_mm[i].multimesh.mesh, 1); m.multimesh.visible_instance_count = 1; m.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.01), Vector3.ZERO)); m.multimesh.set_instance_custom_data(0, Color(0, 1, 0, 1)); stand.add_child(m)

@@ -10,8 +10,7 @@ func _ready() -> void:
 	layer = 90; cover.color = Color.BLACK; if not Net.title: Loading.open(get_tree())
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT); cover.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(cover); w.add_child(stand)
 	if _skip(): return   # staged pictures wait for nothing they do not show
-	if Net.title: for m in ["thopter", "serpent_head", "serpent_seg"]: var k := Mats.node(m); k.scale = Vector3.ONE * 0.01; stand.add_child(k)   # who comes by later. The rest waits for the loading picture
-	if Net.title: return
+	if Net.title: return   # a picture, see tools/trailer/still.gd
 	for f in ResourceLoader.list_directory("res://assets/models"):
 		var m := f.get_basename(); if f.ends_with(".glb") and not m in ["worker", "trooper", "champion"]: var k := Mats.node(m); k.scale = Vector3.ONE * 0.01; stand.add_child(k)
 	w.player.cab.rehearse(stand); var sp := MeshInstance3D.new(); sp.mesh = w.tv.spray_mesh(); sp.scale = Vector3.ONE * 0.05; stand.add_child(sp)
@@ -25,10 +24,25 @@ func _process(_dt: float) -> void:
 	if n == 2: w.fx.sparks(at); w.fx.beam(at, at + Vector3.UP, Color.BLACK); w.fx.flash(at, Color.BLACK, 0.1, 5.0, 0.2)
 	var tabs: Array = TABS + w.features.keys(); if n >= 4 and n - 4 < tabs.size() and not _skip(): w.hud.rehearse(tabs[n - 4])
 	if n == 3: _letters()
-	if n == FRAMES + w.features.size() or _skip():
-		Loading.done(); if _skip() and is_instance_valid(Loading.now): Loading.now.queue_free()
+	if n == FRAMES + w.features.size() and Settings.auto and not _skip() and not Probe.on and not Net.title and DisplayServer.get_name() != "headless": Settings.trying = true
+	if Settings.trying and not _skip(): if _try(): return
+	if n >= FRAMES + w.features.size() or _skip():
+		Ahead.forget(); Loading.done(); if _skip() and is_instance_valid(Loading.now): Loading.now.queue_free()
 		stand.queue_free(); set_process(false); for l in cover.get_children(): l.queue_free()   # letters would stay behind while the cover fades
 		var t := create_tween(); t.tween_property(cover, "color:a", 0.0, 0.0); t.tween_callback(queue_free)
+## Times some pictures, and again after every change of the preset. The models stay up for the first ones, so that new shaders are ready too.
+var _k := 0; var _took: Array[float] = []; var _was := 0; var _blind := false
+func _try() -> bool:
+	var vp := get_viewport(); var now := Time.get_ticks_usec(); var g := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()); _k += 1; stand.visible = _k < 6
+	if _k == 6: _blind = g <= 0.0; _free(_blind)   # a driver that tells no time: the pictures must not wait for the screen
+	if _k > 12: _took.append((now - _was) / 1000.0 if _blind else g)
+	_was = now; if _k < 26: return true
+	_took.sort(); var ms: float = _took[_took.size() / 2]; _took.clear(); _k = 0; _tries += 1; if _blind: _free(false)
+	if Settings.tried(ms, _tries >= TRIES) and _tries < TRIES: return true
+	Settings.trying = false; return false
+var _tries := 0; const TRIES := 5
+func _free(x: bool) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED if x else Settings.v.vsync); Engine.max_fps = 0; if not x: Settings.cap()
 ## Drawing a letter for the first time in a size is slow. These are the sizes that pop up during play, outside of windows.
 func _letters() -> void:
 	var all := ""; for i in range(32, 127): all += char(i)

@@ -18,11 +18,16 @@ func aim(_o: Vector3, _dir: Vector3) -> Dictionary: return {}
 ## The use key on a target of this feature. False: it is handled like any other.
 func use(_target: Dictionary) -> bool: return false
 ## A key or button of a feature, by its name in `Pad.EXTRA`. Whoever says true hears `released` when it is let go or a window opens.
+## Also asked for `jump` while the body is not your own: carried by a friend, or `Player.bound`. That one is not released.
 func command(_a: String) -> bool: return false
 func released(_a: String) -> void: pass
+## The button was taken away: the controller is gone, or the hand went to the mouse. Nobody decided to let go.
+func dropped(a: String) -> void: released(a)
 
 ## True: the hands belong to this feature. It is asked before sword, tools and building, and what it answers true to is its own.
 func busy() -> bool: return false
+## A key of this feature that makes sense where you stand, for the end of the usual row. "": none.
+func tip() -> String: return ""
 func press() -> bool: return false
 func release() -> void: pass
 ## Right mouse or the guard button, down and up again. Up only comes to whoever took down.

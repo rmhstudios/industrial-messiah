@@ -20,7 +20,7 @@ pub struct NativeTerrain {
 
 fn dist(ax: f32, ay: f32, b: (f32, f32)) -> f32 { ((ax - b.0).powi(2) + (ay - b.1).powi(2)).sqrt() }
 
-fn level(h: &[f32], x: f32, z: f32) -> f32 {
+pub fn level(h: &[f32], x: f32, z: f32) -> f32 {
     let fx = ((x + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let fz = ((z + HALF) / STEP).clamp(0.0, N as f32 - 1.001);
     let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * N + i;
     lerp(lerp(h[k], h[k + 1], a), lerp(h[k + N], h[k + N + 1], a), b)
@@ -295,5 +295,26 @@ impl NativeTerrain {
             last = t; t += (g * 0.5).clamp(0.25, 12.0);
         }
         Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY)
+    }
+}
+
+/// Which of its four shapes every chunk of 128 m wears: plainer with distance, cliffs later than dunes.
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+pub struct NativeChunks { at: Vec<(Vector2, f32, i32, bool)>, base: Base<RefCounted> }
+#[godot_api]
+impl NativeChunks {
+    /// tall: see `relief`, `side` chunks to a row.
+    #[func]
+    fn setup(&mut self, tall: PackedFloat32Array, side: i64) { let n = side.max(1) as usize; self.at = tall.as_slice().iter().enumerate().map(|(k, &h)| (Vector2::new((k % n) as f32 * 128.0 - 960.0, (k / n) as f32 * 128.0 - 960.0), 1.0 + crate::noise::smooth(18.0, 45.0, h), -1, true)).collect(); }
+    /// Those that change, flat [chunk, shape, 1 if it is near enough to be seen].
+    #[func]
+    fn look(&mut self, cam: Vector3, detail: f32, view: f32) -> PackedInt32Array {
+        let mut r = vec![];
+        for (i, c) in self.at.iter_mut().enumerate() {
+            let d = (cam.x - c.0.x).abs().max((cam.z - c.0.y).abs()) - 64.0; let k = detail * c.1; let want = if d < 90.0 * k { 0 } else if d < 260.0 * k { 1 } else if d < 620.0 * k { 2 } else { 3 }; let seen = d < view;
+            if want != c.2 || seen != c.3 { c.2 = want; c.3 = seen; r.extend([i as i32, want, seen as i32]); }
+        }
+        PackedInt32Array::from(r.as_slice())
     }
 }

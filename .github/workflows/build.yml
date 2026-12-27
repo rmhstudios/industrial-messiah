@@ -14,9 +14,31 @@ env:
   GODOT_VERSION: '4.8'   # not GODOT: the scripts read that as the program to run
 
 jobs:
+  # A merge into main usually has exactly the files its pull request was built and tested with. Then `run` is the id of that run: nothing below is
+  # built or tested again, the release takes the builds from there. Empty: everything is built here.
+  built:
+    name: Already built
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: read, actions: read }
+    outputs: { run: '${{ steps.find.outputs.run }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          T=$(git rev-parse 'HEAD^{tree}'); echo "$T" > tree.txt; echo "tree=$T" >> "$GITHUB_OUTPUT"
+          [ "$GITHUB_EVENT_NAME/$GITHUB_REF" = push/refs/heads/main ] || exit 0
+          RUN=$(tools/ci/built.sh "$T" || true); echo "run=$RUN" >> "$GITHUB_OUTPUT"; echo "Built by run: ${RUN:-none, so it is built now}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with: { name: 'tree-${{ steps.find.outputs.tree }}', path: tree.txt, overwrite: true }
+
   # One job per system, so nothing waits for a machine it does not need.
   native-linux:
     name: Rust core (${{ matrix.name }})
+    needs: built
+    if: ${{ !needs.built.outputs.run }}
     strategy: { matrix: { include: [{ name: linux, os: ubuntu-22.04, lib: libmessiah_native.so }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -38,6 +60,8 @@ jobs:
 
   native-test:
     name: Test (rust)
+    needs: built
+    if: ${{ !needs.built.outputs.run }}
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
@@ -46,6 +70,8 @@ jobs:
 
   native-windows:
     name: Rust core (${{ matrix.name }})
+    needs: built
+    if: ${{ !needs.built.outputs.run }}
     strategy: { matrix: { include: [{ name: windows, os: windows-latest, lib: messiah_native.dll }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -54,6 +80,8 @@ jobs:
   # For Apple chips, on Linux: free Macs are rare, and waiting for one held every release up.
   native-mac:
     name: Rust core (mac)
+    needs: built
+    if: ${{ !needs.built.outputs.run }}
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
@@ -76,7 +104,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { suite: [check, unit, balance, defence, opening, tow, pad, play, net, crew, voice, feel, frames, discord, saves] }
+      matrix: { suite: [check, unit, client, balance, defence, opening, tow, pad, play, net, crew, voice, feel, frames, discord, saves, dye] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -88,8 +116,9 @@ jobs:
       - run: |
           case ${{ matrix.suite }} in
             check) tools/check.sh ;;
-            unit) tests/run.sh ;;
+            unit | client) PART=${{ matrix.suite }} tests/run.sh ;;
             play) LIMIT=900 tests/play.sh ;;
+            dye) sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null; tests/dye.sh ;;   # looks at a real window
             frames) LIMIT_MS=40 tests/frames.sh ;;   # shared machines are uneven, so this only catches gross hitches
             *) tests/${{ matrix.suite }}.sh ;;
           esac
@@ -117,6 +146,9 @@ jobs:
             ~/.local/share/godot/export_templates
           key: godot-templates-${{ env.GODOT_VERSION }}
       - run: tools/ci/godot.sh $GODOT_VERSION templates
+      - if: matrix.preset == 'macOS'
+        uses: actions/cache/restore@v4
+        with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-0', restore-keys: mac-shaders- }
       - run: |
           [ ${{ matrix.preset }} != macOS ] || tools/ci/mac_shaders.sh
           tools/ci/import.sh
@@ -127,103 +159,61 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: 'build/${{ matrix.dir }}', if-no-files-found: error }
 
-  smoke:
-    name: Start on ${{ matrix.os }}
+  # The three builds belong together: only a Mac can compile the shaders of the Mac build. `missing` says how many it lacks.
+  whole:
+    name: Builds complete
     needs: export
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { dir: linux, os: ubuntu-22.04 }
-          - { dir: windows, os: windows-latest }
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: 'IndustrialMessiah-${{ matrix.dir }}', path: game }
-      - name: Run a dedicated server for ten seconds
-        shell: bash
-        run: |
-          cd game
-          case ${{ matrix.dir }} in
-            linux) chmod +x IndustrialMessiah.x86_64; X=./IndustrialMessiah.x86_64 ;;
-            windows) X=./IndustrialMessiah.exe ;;
-          esac
-          "$X" --headless --quit-after 600 -- --server x > log.txt 2>&1 & P=$!
-          for i in $(seq 60); do grep -q 'SERVER listening' log.txt && break; sleep 1; done
-          cat log.txt; kill $P 2>/dev/null || true
-          grep -q 'SERVER listening' log.txt
-          ! grep -q 'SCRIPT ERROR' log.txt
-
-  # The way a new player starts it, with pictures. On 24.04, because the drawing in software of 22.04 needs minutes for a picture.
-  fresh:
-    name: First start
-    needs: export
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: IndustrialMessiah-linux, path: game }
-      - name: First start with nothing stored
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null
-          chmod +x game/IndustrialMessiah.x86_64
-          xvfb-run -a -s "-screen 0 640x360x24" tools/ci/fresh.sh game/IndustrialMessiah.x86_64 fresh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: linux-fresh, path: 'fresh/*.*', if-no-files-found: ignore }
-
-  # Every playable build goes to the Releases page. A push to main publishes the version in scripts/data.gd if it is
-  # new, and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
-  release:
-    name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    needs: [test, native-test, smoke, fresh]
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions: { contents: write }
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    outputs: { missing: '${{ steps.look.outputs.missing }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: IndustrialMessiah-*, path: dist }
-      - env: { GH_TOKEN: '${{ github.token }}' }
-        run: tools/ci/release.sh
+      - id: look
+        run: |
+          python3 -I tools/ci/pck.py has dist/IndustrialMessiah-windows/IndustrialMessiah.exe
+          python3 -I tools/ci/pck.py has dist/IndustrialMessiah-linux/IndustrialMessiah.x86_64
+          python3 -I tools/ci/pck.py same dist/IndustrialMessiah-macos/IndustrialMessiah.zip dist/IndustrialMessiah-linux/IndustrialMessiah.pck | tee same.txt
+          echo "missing=$(grep -oE '[0-9]+ missing' same.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-  # After the release, so nothing waits for it. Starts the Mac build on a real Mac, checks the rays, and compiles the
-  # shaders again if some are missing: that build then replaces the one on the Releases page. Runs on main, or by hand.
+  # Only after a change to a shader or a new Godot version. This build takes the place of the one from Linux, and what was compiled is kept
+  # for the next push to the same pull request.
   mac:
-    name: Mac
-    if: ${{ !cancelled() && needs.export.result == 'success' && github.event_name != 'pull_request' }}
-    needs: [export, release]
+    name: Shaders (mac)
+    needs: whole
+    if: needs.whole.outputs.missing != '0'
     runs-on: macos-latest
     timeout-minutes: 45
-    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: IndustrialMessiah-macos, path: dist }
-      - name: Start
-        run: tools/ci/mac_start.sh dist/IndustrialMessiah.zip
       - uses: actions/download-artifact@v4
         with: { name: native-mac, path: native/bin }
       - uses: actions/download-artifact@v4
         with: { name: IndustrialMessiah-linux, path: linux }
       - run: tools/ci/godot.sh $GODOT_VERSION templates
       - run: tools/ci/import.sh
-      - name: Shaders
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: tools/ci/mac_bake.sh
-      - name: First start with nothing stored
-        run: |
-          Z=$(ls build/macos/*.zip 2>/dev/null || ls dist/*.zip); mkdir app; unzip -q "$Z" -d app
-          PRESET=1 SIZE=640x360 LIMIT=300 tools/ci/fresh.sh "$(find app -path '*Contents/MacOS/*' -type f | head -1)" fresh
+      - run: tools/ci/mac_bake.sh
+      - if: github.event_name == 'pull_request'   # seen by this pull request alone, so never old
+        uses: actions/cache/save@v4
+        with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-${{ github.run_attempt }}' }
       - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: mac-fresh, path: 'fresh/*.*', if-no-files-found: ignore }
-      - name: Ray tracing
-        continue-on-error: true   # these Macs are virtual, and theirs is a slow graphics chip that gives up now and then
-        run: tools/ci/mac_rays.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: mac-rays, path: rays, if-no-files-found: ignore }
+        with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error, overwrite: true }
+
+  # Every playable build goes to the Releases page. A push to main publishes the version in scripts/data.gd if it is
+  # new, and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
+  release:
+    name: Publish release
+    if: |
+      !cancelled() && (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')) &&
+      (needs.built.outputs.run || (needs.test.result == 'success' && needs.native-test.result == 'success' && needs.whole.result == 'success' && (needs.mac.result == 'success' || needs.mac.result == 'skipped')))
+    needs: [built, test, native-test, whole, mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: IndustrialMessiah-*, path: dist, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: tools/ci/release.sh

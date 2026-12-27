@@ -14,13 +14,13 @@ const TILES: usize = 1024; // 2 m, the ones buildings stand on
 
 /// What can stand somewhere. The order is that of `Garden.KIND`.
 #[derive(Clone, Copy, PartialEq)]
-enum K { Tuft, Blade, Lily, White, Sun, Dot, Olive, Cypress, Pome, Dead, OliveFar, CypressFar, PomeFar }
-const KINDS: usize = 13;
+enum K { Lily, White, Sun, Dot, Olive, Cypress, Pome, Dead, OliveFar, CypressFar, PomeFar }
+const KINDS: usize = 11;
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeGarden {
-    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, order: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
+    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, order: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, cool: Vec<f32>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
     #[var] pub level: f32,
     base: Base<RefCounted>,
 }
@@ -60,6 +60,8 @@ impl NativeGarden {
         Some(y)
     }
 }
+/// How flat the land is, 1 for level ground.
+fn up(h: &[f32], x: f32, z: f32) -> f32 { let at = |x: f32, z: f32| crate::terrain::level(h, x, z); 3.0 / ((at(x - 1.5, z) - at(x + 1.5, z)).powi(2) + 9.0 + (at(x, z - 1.5) - at(x, z + 1.5)).powi(2)).sqrt() }
 fn put(v: &mut Vec<f32>, m: (f32, f32), p: Vector3, turn: f32, s: f32, tall: f32) { let (a, b) = turn.sin_cos(); v.extend([b * s, 0.0, a * s, p.x - m.0, 0.0, s * tall, 0.0, p.y, -a * s, 0.0, b * s, p.z - m.1]); }
 
 #[godot_api]
@@ -69,7 +71,7 @@ impl NativeGarden {
     fn setup(&mut self, land: Gd<NativeTerrain>, seed: i64, clear: PackedFloat32Array, fields: PackedFloat32Array, water: f32) {
         let three = |a: PackedFloat32Array| a.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect::<Vec<_>>(); self.seed = seed; self.clear = three(clear); self.fields = three(fields); self.life = vec![1.0; W * W]; self.shown = vec![1.0; W * W]; self.hit = vec![false; 64 * 64]; let n = Noise::new(seed as i32 + 411, 0.0062, 3); self.order = (0..W * W).into_par_iter().map(|k| n.at(((k % W) as f32 + 0.5) * CELL - HALF, ((k / W) as f32 + 0.5) * CELL - HALF)).collect(); self.built = vec![false; TILES * TILES];
         self.level = land.bind().sea(water);
-        self.land = Some(land);
+        self.land = Some(land); self.open.clear();
     }
     /// Only what lies around `mid` decides how high the water stands. For scenes that are staged in one place.
     #[func]
@@ -85,25 +87,49 @@ impl NativeGarden {
     /// The same for what came and went since: flat [x, z, side, 1 or 0], in the order in which it happened.
     #[func]
     fn rebuild(&mut self, at: PackedInt32Array) {
-        let h = TILES as i32 / 2; for c in at.as_slice().chunks(4) { for j in c[1]..c[1] + c[2] { for i in c[0]..c[0] + c[2] { let (a, b) = (i + h, j + h); if a >= 0 && b >= 0 && a < TILES as i32 && b < TILES as i32 { self.built[(b * TILES as i32 + a) as usize] = c[3] != 0; } } } }
+        let h = TILES as i32 / 2; for c in at.as_slice().chunks(4) { for j in c[1]..c[1] + c[2] { for i in c[0]..c[0] + c[2] { let (a, b) = (i + h, j + h); if a >= 0 && b >= 0 && a < TILES as i32 && b < TILES as i32 { let k = (b * TILES as i32 + a) as usize; self.built[k] = c[3] != 0; if !self.open.is_empty() { self.room[k] = if self.open[k] && !self.built[k] { self.trod[k] } else { 0 }; } } } } }
     }
+    /// 1024 x 1024 R8, 2 m each: where the graphics card may plant grass. 0: rock, a slope, a building, a place kept clear. Less than 255: trodden down.
+    /// Paths are looked at again in piece `piece` of `of` only, buildings everywhere.
+    #[func]
+    fn room(&mut self, paths: Option<Gd<NativeTraffic>>, piece: i64, of: i64) {
+        let Some(l) = &self.land else { return }; let t = l.bind(); let mid = |k: usize| ((k % TILES) as f32 * 2.0 + 1.0 - HALF, (k / TILES) as f32 * 2.0 + 1.0 - HALF);
+        if self.open.is_empty() {   // the land itself never changes
+            let (clear, h, rock) = (&self.clear, &t.h, &t.rock); self.open = (0..TILES * TILES).into_par_iter().map(|k| { let (x, z) = mid(k); x.abs() < 960.0 && z.abs() < 960.0 && up(h, x, z) >= 0.78 && (up(h, x, z) >= 0.95 || rock[((z + HALF) / STEP + 0.5) as usize * N + ((x + HALF) / STEP + 0.5) as usize] <= 60) && !clear.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < c.2 * c.2) }).collect();
+            self.trod = vec![255; TILES * TILES]; self.room = vec![0; TILES * TILES];
+        }
+        let of = of.max(1) as usize; let piece = (piece.max(0) as usize).min(of - 1); let (a, b) = (TILES * piece / of * TILES, TILES * (piece + 1) / of * TILES);
+        if let Some(p) = paths { let p = p.bind(); for k in a..b { if self.open[k] { let (x, z) = mid(k); self.trod[k] = (255.0 * (1.0 - 0.9 * smooth(0.25, 0.8, p.worn(x, z)))) as u8; } } }
+        for k in a..b { self.room[k] = if self.open[k] && !self.built[k] { self.trod[k] } else { 0 }; }
+    }
+    #[func] fn room_bytes(&self) -> PackedByteArray { PackedByteArray::from(&self.room[..]) }
     /// Life moves towards what is left of it. spent: share of the garden's manna that was ever taken. heat: flat [x, z, reach, strength] of everything that smokes.
     /// Returns whether anything looks different now. `touched` knows where.
     #[func]
-    fn tend(&mut self, manna: Gd<NativeSpice>, spent: f32, heat: PackedFloat32Array, part: f32) -> bool {
-        let left: Vec<Option<f32>> = { let m = manna.bind(); (0..W * W).map(|k| m.ratio(k)).collect() }; let mut cool = vec![1.0f32; W * W];
+    fn tend(&mut self, manna: Gd<NativeSpice>, spent: f32, heat: PackedFloat32Array, part: f32) -> bool { self.warm(heat); self.wither(manna, spent, part, 0, 1) }
+    /// The same bit by bit: `warm` first, then `wither` for piece 0, 1 .. of - 1. The last one answers.
+    #[func]
+    fn warm(&mut self, heat: PackedFloat32Array) {
+        let mut cool = std::mem::take(&mut self.cool); cool.clear(); cool.resize(W * W, 1.0f32);
         for h in heat.as_slice().chunks(4) {
             let at = |v: f32| ((v + HALF) / CELL - 0.5).clamp(0.0, W as f32 - 1.0); let (x0, x1, z0, z1) = (at(h[0] - h[2]).ceil() as usize, at(h[0] + h[2]) as usize, at(h[1] - h[2]).ceil() as usize, at(h[1] + h[2]) as usize);
             for j in z0..=z1 { for i in x0..=x1 { let (x, z) = ((i as f32 + 0.5) * CELL - HALF, (j as f32 + 0.5) * CELL - HALF); let d = ((x - h[0]).powi(2) + (z - h[1]).powi(2)).sqrt(); if d < h[2] { cool[j * W + i] *= 1.0 - h[3] * smooth(h[2], h[2] * 0.35, d); } } }
         }
-        let order = &self.order; let s = spent.clamp(0.0, 1.0).powf(0.7);
-        self.life.par_iter_mut().enumerate().for_each(|(k, v)| {
-            let mut to = smooth(-0.55, 0.05, order[k] + 0.62 - s * 1.05);
-            if let Some(r) = left[k] { to = to.min(0.10 + 0.90 * smooth(0.0, 0.65, r)); }
-            to *= cool[k]; *v += (to - *v).clamp(-part, part);
-        });
-        self.changed()
+        self.cool = cool;
     }
+    #[func]
+    fn wither(&mut self, manna: Gd<NativeSpice>, spent: f32, part: f32, piece: i64, of: i64) -> bool {
+        let of = of.max(1) as usize; let piece = (piece.max(0) as usize).min(of - 1); let (a, b) = (W * W * piece / of, W * W * (piece + 1) / of); let m = manna.bind(); let s = spent.clamp(0.0, 1.0).powf(0.7); if self.cool.len() != W * W || self.life.len() != W * W { return false; }
+        for k in a..b {
+            let mut to = smooth(-0.55, 0.05, self.order[k] + 0.62 - s * 1.05);
+            if let Some(r) = m.ratio(k) { to = to.min(0.10 + 0.90 * smooth(0.0, 0.65, r)); }
+            to *= self.cool[k]; let v = &mut self.life[k]; *v += (to - *v).clamp(-part, part);
+        }
+        piece + 1 == of && self.changed()
+    }
+    /// The planted fields on land that has changed. sides: how large the fields of each layer are.
+    #[func]
+    fn stale(&self, sides: PackedFloat32Array) -> Array<Vector3i> { let s = sides.as_slice(); self.up.iter().filter(|k| s.get(k[0] as usize).is_some_and(|&side| self.touched(k[1], k[2], side))).map(|k| Vector3i::new(k[0], k[1], k[2])).collect() }
     /// The same from a list instead of a game: flat [x, z, reach, border] of land that is used up.
     #[func]
     fn waste(&mut self, at: PackedFloat32Array) {
@@ -142,19 +168,17 @@ impl NativeGarden {
     #[func] fn map_bytes(&self) -> PackedByteArray { PackedByteArray::from(self.life.iter().map(|v| (v * 255.0) as u8).collect::<Vec<_>>()) }
     #[func] fn stream_at(&self, p: Vector2) -> Vector2 { self.current(p.x, p.y) }
     #[func] pub fn life_at(&self, p: Vector2) -> f32 { sample(&self.life, p.x, p.y) }
-    /// Everything that stands in one field. layer 0: thick grass right here. 1: grass. 2: grass far away. 3: flowers. 4: trees with every leaf. 5: the same trees from far away, in larger fields. Returns [kind, 3x4 matrices for a MultiMesh, ...], measured from the middle of the field.
+    /// Everything that stands in one field. layer 3: flowers. 4: trees with every leaf. 5: the same trees from far away, in larger fields. Grass is planted by shaders/grass.gdshader. Returns [kind, 3x4 matrices for a MultiMesh, ...], measured from the middle of the field.
     #[func]
     fn field(&self, layer: i64, i: i64, j: i64, side: f32, thin: f32, paths: Option<Gd<NativeTraffic>>) -> VarArray {
         let mut out: [Vec<f32>; KINDS] = Default::default(); let mut r = VarArray::new(); let Some(l) = &self.land else { return r }; let t = l.bind(); let t = &*t; let p = paths.as_ref().map(|p| p.bind());
         let mid = ((i as f32 + 0.5) * side, (j as f32 + 0.5) * side); if mid.0.abs() > 1000.0 || mid.1.abs() > 1000.0 { return r; }
-        let gap = [0.62, 0.80, 1.70, 1.05, 9.0, 9.0][layer as usize]; let n = (side / gap).round() as i64; let gap = side / n as f32; let walked = |x: f32, z: f32| p.as_ref().map_or(0.0, |p| p.worn(x, z));
+        let gap = if layer == 3 { 1.05 } else { 9.0 }; let n = (side / gap).round() as i64; let gap = side / n as f32; let walked = |x: f32, z: f32| p.as_ref().map_or(0.0, |p| p.worn(x, z));
         for b in 0..n { for a in 0..n {
             let mut d = Dice::at(self.seed + 31 * layer.min(4), i * n + a, j * n + b); let (u, v) = (d.roll(), d.roll()); let (x, z) = (mid.0 - side * 0.5 + (a as f32 + u) * gap, mid.1 - side * 0.5 + (b as f32 + v) * gap); let (turn, size, pick, when, tall) = (d.roll() * 6.2832, d.roll(), d.roll(), d.roll(), 0.8 + 0.4 * d.roll());
             if layer < 4 && d.roll() > thin { continue; }
             let g = smooth(0.0, 0.22, sample(&self.life, x, z) - 0.30 - 0.45 * when); if layer < 4 && g < 0.06 { continue; }
             match layer {
-                0..=2 => { let g = g * (1.0 - 0.9 * smooth(0.25, 0.8, walked(x, z))); if g < 0.12 { continue; } let Some(y) = self.free(t, x, z, 0.78, 0.0, true) else { continue };
-                    let bed = 0.75 + 0.35 * drift(x * 1.7 + 40.0, z * 1.7); let s = (0.62 + 0.42 * size) * g * bed.clamp(0.55, 1.15) * [0.62, 0.66, 1.12][layer as usize]; put(&mut out[if layer == 0 { K::Tuft } else { K::Blade } as usize], mid, Vector3::new(x, y - 0.03, z), turn, s, tall); }
                 3 => { let f = drift(x, z); let lush = self.fields.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < (c.2 * 1.05).powi(2)); let more = if lush { 1.8 } else { 1.0 };
                     let k = if f > 0.70 && pick < 0.30 * more { K::Lily } else if f < -0.72 && pick < 0.28 * more { K::White } else if f.abs() < 0.13 && pick < 0.13 * more { K::Sun } else if pick < 0.010 * more { K::Lily } else { continue };
                     if walked(x, z) > 0.5 { continue; } let Some(y) = self.free(t, x, z, 0.80, 0.0, true) else { continue }; let s = (0.75 + 0.5 * size) * g; let q = Vector3::new(x, y - 0.03, z); put(&mut out[k as usize], mid, q, turn, s, tall); put(&mut out[K::Dot as usize], mid, q, turn, s * if k == K::Sun { 1.7 } else { 1.0 }, tall); }

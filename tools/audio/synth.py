@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|tablets]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|silver|tablets|dye|chariot]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -70,8 +70,12 @@ def splash():
         for n in range(11 + i*2): l = R.uniform(.03, .08); f = R.uniform(380, 1500); t = T(l); x.append((R.uniform(.02, .55), np.sin(TAU*(f*t + f*5*t*t))*np.exp(-t/l*4)*np.clip(t/.003, 0, 1)*R.uniform(.05, .22)))
         save(f'splash{i+1}', mix(d, *x), .5)
     R = keep
+def dye():
+    """A robe goes into the vat: a small splash, three drops that rise D, A, D, and the linen is wrung once."""
+    global R; keep, R = R, np.random.default_rng(81); d = .7; t = T(.36); wring = filt(noise(.36), 420, 1900)*np.sin(np.pi*t/.36)**2*(.45 + .55*np.sin(TAU*np.cumsum(23 + 26*t/.36)/SR)**2)
+    save('dye', mix(d, (0, filt(noise(.20), 380, 2600)*env(.20, .005, None, 2.8)*.55), (.02, filt(noise(.3), 1600, 6500)*env(.3, .05, None, 3)*.12), *[(.10 + i*.09, drop(f, .13)*.5) for i, f in enumerate((587.3, 880, 1174.7))], (.32, wring*.6)), .45); R = keep
 def sfx():
-    drum(); fight(); splash(); tablets()
+    drum(); fight(); splash(); tablets(); dye()
     for i in range(4):
         d = .34; save(f'step_sand{i+1}', mix(d, (0, filt(noise(.2), None, 170)*env(.2, .008, .12)*.45), (0, filt(noise(.3), 900 + i*120, 5200)*np.sin(np.pi*np.clip(T(.3)/.3, 0, 1)**.7)**2*wobble(.3, 70, .75)), (.05, filt(noise(.2), 380 + i*60, 1700)*env(.2, .03, None, 2.4)*.5)), .42)   # grass that gives way and brushes past
         d = .16; save(f'step_rock{i+1}', filt(noise(d), 900, 6000)*env(d, .001, .05, 3)*.5 + thump(d, 190 + i*18, 90)*.6 + filt(noise(d), 300, 1400)*env(d, .002, .12)*.4, .5)
@@ -175,6 +179,36 @@ def pad(L, notes, d, amp=.22, dark=1100):
     return np.stack([filt(sum(voice(N(n), d, c + 3) for n in notes), None, dark)*g*amp for c in (0, 1)], 1)
 def duduk(f0, f1, d):  # reed with breath and slow vibrato, sliding in
     t = T(d); f = f1 + (f0 - f1)*np.exp(-t*14); f = f*(1 + .011*np.sin(TAU*5.1*t)*np.clip((t - .35)/.5, 0, 1)); p = np.cumsum(f)/SR; x = sum(np.sin(TAU*p*k + .3*k)*a for k, a in enumerate((1, .15, .62, .1, .34, .06, .16, .03, .07), 1)); g = np.clip(t/.12, 0, 1)*np.clip((d - t)/.28, 0, 1)*(.85 + .15*np.sin(TAU*5.1*t)); return (filt(x, 200, 2600) + filt(R.standard_normal(len(t)), 900, 3600)*.05)*g
+def silver():
+    """What the Tower pays for a friend: a leather pouch set down, and twenty pieces counted out of it, faster and faster."""
+    global R; keep, R = R, np.random.default_rng(20); o = np.zeros(int(1.6*SR)); k = int(.06*SR); o[:k] += filt(noise(.06), 150, 900)*env(.06, .004, None, 1.6)*1.5
+    for i in range(20):
+        a = int((.10 + 1.1*(i/19)**.62)*SR); d = .22; t = T(d); q = R.uniform(.92, 1.08); x = (np.sin(TAU*3100*q*t) + .6*np.sin(TAU*5200*q*R.uniform(.98, 1.02)*t))*np.exp(-t*28)*np.minimum(t/.0006, 1)*R.uniform(.35, .75); o[a:a + len(x)] += x*.5
+    save('silver', verb(o, .8, .3)[:int(1.6*SR)], .5); R = keep
+
+def chariot():
+    """Horses of fire at a canter, eight seconds: three beats and a breath on golden rails, two horses never quite in step, wheels that hum in D and A, and
+    over it fire, soft as a sail. `go` is the breath in which it catches, `low` the sigh in which it sinks, `hit` somebody who was in its way."""
+    global R; keep, R = R, np.random.default_rng(116); d = 8.; n = 14
+    def make(l):
+        t = T(l); f = lambda q: round(q*d)/d; spin = .82 + .18*np.sin(TAU*f(9)*t)
+        hum = sum(np.sin(TAU*f(q)*t + p + .5*np.sin(TAU*f(q*2)*t))*a*(.8 + .2*np.sin(TAU*m/d*t + p)) for q, a, p, m in ((73.4, .8, 0, 1), (110., .8, 1.1, 2), (146.8, .55, 2.3, 3), (220., .30, .4, 2), (440., .06, 1.9, 5)))*spin
+        fire = filt(noise(l), 2200, 7000)*wobble(l, 7, .7)*.16 + filt(noise(l), 180, 900)*wobble(l, 3, .5)*.34; x = hum*.17 + fire
+        for i in range(int(l*n/d) + 1):
+            for h, late, loud in ((0, 0., 1.), (1, .09, .5)):   # the second horse
+                for at, k, g in ((0., 1., .8), (.27, .86, .75), (.30, 1.12, .6), (.55, .94, 1.)):   # hind foot, two together, the leading one
+                    b = (i + at + late)*d/n + R.uniform(-.006, .006); g *= loud*R.uniform(.85, 1.1)
+                    if 0 <= b < l - .3: x = x + mix(l, (b, wood(.16, 520*k*(1 + .06*h), 40, 3 + h)*.34*g), (b, thump(.17, 150*k, 52, 7)*.75*g))
+        return x
+    save('chariot', ring(d, 1., make), .7, 3, None)
+    def breath(l, f0, f1, catch, dark):   # a tone that glides inside a gust, as a flame does when one blows on it
+        t = T(l)/l; u = np.clip((t - .10)/.62, 0, 1); u = u*u*(3 - 2*u); p = np.cumsum(f0*(f1/f0)**u)/SR; g = np.clip(t/catch, 0, 1)**1.6*np.clip((1 - t)/(1 - catch), 0, 1)**1.7
+        tone = sum(np.sin(TAU*p*k + k)*a for k, a in ((1, 1.), (2, .5), (3, .22), (4, .1)))*wobble(l, 13, .4); spark = filt(noise(l)*(R.random(len(t)) < .004), 1800, 7500)*np.clip(t*4, 0, 1)
+        return (filt(noise(l), 130, dark)*1.0 + filt(noise(l), dark, dark*3.2)*.42*wobble(l, 16, .7) + tone*.34 + spark*2.2)*g
+    save('chariot_go', verb(breath(1.2, 146.8, 220., .34, 900), 1.2, .22, 5200)[:int(1.2*SR)], .68)
+    save('chariot_low', verb(breath(1.5, 220., 146.8, .14, 620)*np.exp(-T(1.5)*.9), 1.4, .25, 3600)[:int(1.5*SR)], .42)
+    save('chariot_hit', verb(mix(1.0, (0, thump(.4, 190, 55, 7)*.9), (.01, breath(.8, 220., 440., .10, 1100)*.9), (.02, wood(.2, 430, 30, 9)*.4)), 1.1, .25, 5200)[:int(1.1*SR)], .72); R = keep
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, tablets=tablets)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, silver=silver, tablets=tablets, dye=dye, chariot=chariot)[a]()

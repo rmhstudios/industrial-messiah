@@ -228,6 +228,24 @@ func test_chariot_overhead() -> void:
 	ok(high.call(0) > 5.0 and f._whirls[0].emitting, "up once more"); ok(f._twist.multimesh.visible_instance_count == 2, "a whirl of fire under each car"); var r: PackedFloat32Array = f._stood[up].duplicate(); r[4] += PI; f._stood[up] = r; await frames(3)
 	ok(f._turned.has(up) and f._turned[up].walls.all(func(x): return x.y > 5.0), "what turns up there burns up there: %s" % [f._turned.get(up, {}).get("walls", [])]); s.request(1, "chariot_away", [up]); await pump.call(3, true); await frames(3)
 	ok(not s.ents.has(up) and not f._whirls[0].emitting and f._wall.multimesh.visible_instance_count + f._twist.multimesh.visible_instance_count == 0 and f._rein.multimesh.visible_instance_count == 2, "gone, and its fire with it. One with reins is left: %d" % f._rein.multimesh.visible_instance_count); leave(w)
+## Fire in the air ends however the flight ends: two at once, who joins while they are up, seen from far off, and the track torn out beneath them.
+func test_chariot_whirl_ends() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var c = s.parts.chariots; s.credits = 1e7; for x in range(10, 83): s.fac.add("beacon" if x in [28, 46, 64] else "track", Vector2i(x, 40), 0)
+	var a := s.fac.add("stop", Vector2i(12, 36), 1); var b := s.fac.add("stop", Vector2i(78, 36), 1); c._sync(); var l := []; for x in [37, 55]: if s.fac.rails.put(s.next_ent, x, 40, 1): l.append(c._add("Jehu" if x == 37 else "Joram", 1))
+	ok(l.size() == 2, "two of them"); if l.size() < 2: leave(w); return
+	l[0].orders = [[b.id, 2, 60]]; l[1].orders = [[a.id, 2, 60]]; var n := 0; while n < 1200 and not l.any(func(r): return s.ents[r.id].state == "fly"): Net._process(0.05); n += 1
+	for i in 30: Net._process(0.05)
+	var up: int = l.filter(func(r): return s.ents[r.id].state == "fly").map(func(r): return r.id).pop_back() if n < 1200 else 0; ok(up > 0, "one is up"); if not up: leave(w); return
+	w.free(); var at: Vector2 = s.ents[up].pos + Vector2(0, 14); s.players[1].pos = Vector3(at.x, 0, at.y); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); var f = w.feature("chariots")
+	var fires := func() -> Array: return [f._twist.multimesh.visible_instance_count, int(f._whirls[0].emitting) + int(f._whirls[1].emitting)]
+	var hold := func(ids: Array) -> void: var end := Time.get_ticks_msec() + 1500; while Time.get_ticks_msec() < end: for id: int in ids: var x: PackedFloat32Array = f._rails().row(id); f._rails().hear(id, int(x[5]), x[0], 0.0, true); await get_tree().process_frame
+	await hold.call([up]); ok(f._rails().height(up, 0) > 5.0 and fires.call() == [2, 1], "who joins sees it up there: %s" % [fires.call()])
+	await hold.call([l[0].id, l[1].id]); ok(fires.call() == [4, 2], "two at once, a whirl under each car: %s" % [fires.call()])
+	var p: Player = w.player; var back := p.pos; p.pos = w.terrain.at(Vector2(back.x, back.z + 340.0)); await frames(4); ok(w.cam_pos().distance_to(back) > 310.0 and fires.call() == [0, 0], "from far off none: %s" % [fires.call()]); p.pos = back; await frames(4)
+	n = 0; while n < 600 and s.ents[up].state != "fly": Net._process(0.05); n += 1
+	for x in range(10, 83): var t: Factory.B = s.fac.at(Vector2i(x, 40)); if t: s._kill_building(t, true)
+	n = 0; while n < 1200 and l.any(func(r): return s.ents[r.id].state == "fly"): Net._process(0.05); n += 1; if n % 10 == 0: await get_tree().process_frame
+	ok(n < 1200, "no track, so it came down"); await get_tree().create_timer(2.5).timeout; ok(fires.call() == [0, 0] and f._rails().height(up, 0) == 0.0, "and its fire is out: %s" % [fires.call()]); leave(w)
 ## Golden tracks and chariots on the player's side: each piece lies where its neighbours ask it to, what is bought is drawn, one climbs on
 ## at once and is driven off the track by nobody's word but one's own, and each page of the window stands.
 func test_chariots_seen() -> void:

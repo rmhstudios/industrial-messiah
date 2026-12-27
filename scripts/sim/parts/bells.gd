@@ -46,7 +46,7 @@ func tick(dt: float) -> void:
 		if not _kneels(p): w.stood = true; w.knelt = 0.0
 		elif w.stood: w.knelt += dt   # whoever pinned them on their own robe is still kneeling from that
 		# `fair` is also false while somebody loads, but nobody pins bells on them then: here it can only have become so by their own wish
-		if w.t > B.time - 0.001 or w.knelt > B.kneel - 0.001 or p.dead > 0.0 or w.by != "" and not (s.rules.pranks and p.fair): _off(p)
+		if w.t > B.time - 0.001 or w.knelt > B.kneel - 0.001 or p.dead > 0.0 or w.by != "" and not (s.rules.pranks and (p.fair or s.parts.games.plays(p))): _off(p)
 ## They come off, and now everybody reads whose doing it was.
 func _off(p: Sim.P) -> void:
 	var by: String = worn[p.peer].by; worn.erase(p.peer); if by == "": return

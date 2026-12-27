@@ -358,7 +358,14 @@ func climb(act: String, args: Array, what: int, place: int, at: Vector3) -> void
 	if vehicle or worm or dead: return   # get off first: the host would keep you at the wheel
 	be_held(what, place, at); _asked = Net.sent + 2; Net.send(act, args); Net.send("seated")
 var _asked := 0   ## number of the request whose answer counts. An older one does not know yet what you did since
-func told(d: Array) -> void: if d[3] >= _asked: be_held(d[0], d[1], d[2])
+func told(d: Array) -> void:
+	if d.size() > 4: _put(d[2])
+	elif d[3] >= _asked: be_held(d[0], d[1], d[2])
+## The host puts you there whatever you are in the middle of: a game begins or is over.
+func _put(at: Vector3) -> void:
+	_asked = 0; if vehicle: enter(0, vpos, vyaw)
+	if worm: ride(0)
+	be_held(0, 0, at); unbind(); hop(at); vel = Vector3.ZERO; grounded = false; launched = false; body_yaw = yaw
 ## After everything else has moved, before the camera looks. Turning round is free.
 func _held(dt: float) -> void:
 	var s: Transform3D = w.ents.seat_at(on, seat, w.my_id); var root: Vector3 = w.ents.people.get(-on, {}).get("at", Vector3.ZERO) if on < 0 else s.origin; var rel := s.origin - root

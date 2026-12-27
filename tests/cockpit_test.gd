@@ -171,6 +171,20 @@ func test_word() -> void:
 		for q in [g, back]: q[0].get_parent().free()
 		hall.free()
 	Settings.temp = was
+## A game of the day of rest takes you from wherever you are, and puts you back to the metre, whatever you were in the middle of.
+func test_put_back() -> void:
+	var s := Sim.new(5); s.trust = true; s.days = 6; s.clock = 0.4; var a := s.join(1, "A"); s.join(2, "B"); var w := Hall.new(); w.terrain = s.terrain; w.fac = s.fac; w.ents.w = w; w.player.w = w; w.nat.setup(8); var p := w.player; Net.sim = s; s.parts.sabbath.begin()
+	s.emit = func(m, d, to = 0):
+		if to == 1 and m == "held": p.told(d)
+		elif to == 1 and m == "ride" and d[0] and p.worm != d[0]: p.ride(d[0])
+		elif to == 1 and m == "ride" and d[0] == 0 and p.worm == d[1]: p.ride(0)
+		elif to == 1 and m == "drive" and d[0] and p.vehicle != d[0]: p.enter(d[0], d[1], d[2])
+		elif to == 1 and m == "drive" and d[0] == 0 and p.vehicle == d[3]: p.enter(0, d[1], d[2])
+	for id in ["race", "derby", "hide"]:
+		var at := s.terrain.at(Vector2(70, 70)); a.pos = at; p.pos = at; p.bound = true; p.manner = Figures.TUMBLE; p.tumbling = true; p._asked = 99; s.request(1, "game_call", [id]); s.request(2, "game_join", []); for i in 201: s.tick()
+		var g: Games = s.parts.games; ok(g.phase == "set" and p.worm == a.worm and p.vehicle == a.vehicle and p.worm + p.vehicle == g.who[1].ent and not p.bound, "%s: on what is lent" % id); if id == "hide": ok(p.pos == a.pos and p.pos != at and not p.tumbling and p.manner == 0, "on your own feet, elsewhere")
+		p.pos = Vector3(300, 50, 300); s.request(2, "game_leave", []); ok(g.phase == "" and p.worm == 0 and p.vehicle == 0 and p.pos == at and p.vel == Vector3.ZERO, "%s: back where you stood: %s" % [id, p.pos])
+	Net.sim = null; s.emit = func(_m, _d, _p = 0): pass
 ## Climbing on and off shows at once, and whatever the host makes of it, both sides agree in the end.
 func test_seats() -> void:
 	var s := Sim.new(5); s.add_part("bench", Bench_.new()); var a := s.join(1, "A"); var b := s.join(2, "B"); var c := s.join(3, "C"); var at := s.terrain.at(Vector2(70, 70)); for q: Sim.P in [a, b, c]: q.pos = at

@@ -23,7 +23,7 @@ const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 const WATER := {walk = 0.2, run = 0.3, refill = 14.0, low = 25.0, weak = 1.5, weak_hp = 40.0, trap = 9.0}
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.5}
+const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34}
 
 ## Rules of the world with a switch, by the name on it. A row comes with the first feature that reads the rule. No row: no switch, no
 ## window, no option. tests/unit.gd reminds you.
@@ -315,8 +315,8 @@ const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop"
 const WATER_SHARE := 0.075         ## of the open ground lies under water
 ## Chariots of fire. cart: items in one. load: items a second at a stop. low: seconds it burns low after a bite. out, up: how somebody in its
 ## way is thrown, m/s. hit: what it does to a raider. wait: seconds of an order "for". again: seconds between two throws of the same person.
-## Whoever was thrown for `chain` seconds in a row then has `rest` seconds in which no chariot throws them, whoever drives.
-const CHARIOT := {max = 16, carts = 4, cart = 200, price = 4000, cost = {steel = 20, motor = 8, gear = 10}, cart_cost = {steel = 5, plate = 5}, load = 20.0, low = 60.0, noise = 3.0, out = 12.0, up = 7.0, hit = 200.0, wait = [5, 120], again = 3.0, chain = 8.0, rest = 6.0, orders = 12}
+## A chariot throws nobody again within `again` seconds. How long all pranks together may go on is in CARRY.
+const CHARIOT := {max = 16, carts = 4, cart = 200, price = 4000, cost = {steel = 20, motor = 8, gear = 10}, cart_cost = {steel = 5, plate = 5}, load = 20.0, low = 60.0, noise = 3.0, out = 12.0, up = 7.0, hit = 200.0, wait = [5, 120], again = 3.0, orders = 12}
 const STOP_NAMES := ["Bethel", "Shiloh", "Hebron", "Gilgal", "Shechem", "Ramah", "Beersheba", "Gibeon", "Zoar", "Carmel", "Mizpah", "Jericho", "Bethany", "Emmaus", "Joppa", "Tirzah"]
 const CHARIOT_NAMES := ["Jehu", "Bidkar", "Rechab", "Naaman", "Zimri", "Asahel", "Ahimaaz", "Cushi", "Hadoram", "Josiah", "Joram", "Elika", "Ittai", "Benaiah", "Uriah", "Shammah"]
 const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by ~63 %
@@ -485,6 +485,10 @@ static func build_cost(type: String, gifts: Dictionary) -> Dictionary: return {}
 static func tile_cost(type: String, pos: Vector2i, cost: Dictionary) -> Dictionary:
 	var n: int = BUILDINGS[type].get("per", 1); if n < 2 or cost.is_empty(): return cost
 	var k: Variant = cost.keys()[posmod(pos.x + pos.y, n) % cost.size()]; return {k: cost[k]}
+## A whole line of them, `path` holds [tile, rot].
+static func line_cost(type: String, path: Array, cost: Dictionary) -> Dictionary:
+	var r := {}; for q in path: var c := tile_cost(type, q[0], cost); for k in c: r[k] = r.get(k, 0) + c[k]
+	return r
 ## Where research, vehicles and gear come from. An old hub does the work of the first two.
 const HUB_DOES := ["study", "garage", "airfield", "workshop"]
 static func charter_cost(e: int, crew: int) -> float: return float(ERGS[e].charter) * float(CREWS[crew].cost)

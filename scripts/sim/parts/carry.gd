@@ -3,12 +3,12 @@ extends Part
 ## minus the carrier's peer, or on seat HELPED if it is help. Refusals say nothing: the asker's own picture falls back by itself.
 
 const C := Data.CARRY; const NEAR := 4.0   ## NEAR: metres from the carrier within which somebody is thrown from or set down
-## peer -> [first lift, kicks, when they were last on a shoulder]. Lifted again within C.rest after a throw or a blow is still the same
-## prank, whoever does it, or two friends could keep a third in the air for ever. Its C.most run on from the first lift, except while help
-## carries them.
+## peer -> [first lift or blow, kicks, when they were last on a shoulder or struck]. Lifted or struck again within C.rest is still the same
+## prank, whoever does it, or two friends could keep a third in the air for ever. Its C.most run on from the first, except while help
+## carries them. `weary` and `count` are for every part that takes somebody's body from them for fun, so that all of them share one measure.
 var chain := {}
 var rest := {}    ## peer -> until when nobody lifts them
-var blame := {}   ## peer -> [name of whoever threw or set them down last, when]
+var blame := {}   ## peer -> [name of whoever threw, smote or set them down last, when]
 var gone := {}    ## peer who was sold -> when they come down again
 var told := {}    ## [carrier, carried] -> when everybody last read it
 var paid := {}    ## id of their machine, or name without one -> when the Tower last paid for them. Neither coming back nor another name makes anybody new
@@ -32,15 +32,18 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"sell": var b: Factory.B = s.fac.all.get(a[0]) if a and a[0] is int else null; if b and b.kind == "seller": _sell(p, b)
 		_: return false
 	return true
+## Nobody may lift or strike them now: they rest, or this prank has lasted long enough.
+func weary(who: Sim.P) -> bool: return s.time < rest.get(who.peer, 0.0) or s.time - chain.get(who.peer, [s.time])[0] > C.most - 0.001
+## Something was done to them, right now.
+func count(who: Sim.P) -> void: chain.get_or_add(who.peer, [s.time, 0, s.time])[2] = s.time
 ## Somebody onto a friend's shoulder. `help`: whoever has fallen, or needs it. That is no prank, so nobody refuses it, kicks or gets
 ## heavy, and it only ends by being set down.
 func lift(by: Sim.P, who: Sim.P, help := false) -> bool:
 	if by == who or by.dead > 0.0 or by.on or by.vehicle or by.worm or who.on or who.vehicle or who.worm or gone.has(by.peer) or gone.has(who.peer): return false
 	if s.held_by(-by.peer) or s.held_by(-who.peer) or by.pos.distance_to(who.pos) > C.reach + 2.0: return false   # their machine judged the reach, this only stops nonsense
-	var c: Array = chain.get(who.peer, [s.time, 0, s.time])
-	if not help and (not s.may_prank(by, who) or s.time < rest.get(who.peer, 0.0) or s.time - c[0] > C.most - 0.001): return false
+	if not help and (not s.may_prank(by, who) or weary(who)): return false
 	if not s.hold(who, -by.peer, Sim.HELPED if help else 0): return false
-	if not help: c[2] = s.time; chain[who.peer] = c; _tell(by, who)   # at once: they may be thrown before the next tick
+	if not help: count(who); _tell(by, who)   # at once: they may be thrown before the next tick
 	return true
 ## A prank says who did it. This one line stands for the throw and the stream after it as well, and for the same two not again and again.
 func _tell(by: Sim.P, who: Sim.P) -> void:

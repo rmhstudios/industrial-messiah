@@ -10,7 +10,7 @@ enum {LOAD, UNLOAD}                    ## what a stop does with a chariot
 
 var list: Array = []       ## {id, name, carts, load: item -> n, orders: [[stop, how, seconds]], at, say, low, there, stay, tile, flow, reins}. at: the order it is at. there: it stands at that stop, for `stay` seconds
 var stops := {}            ## id of the building -> {name, mode, item, pos}. One that was broken stays until it is mended or something else stands there
-var _thrown := {}          ## peer -> [when the first throw of this row was, when the last]
+var _thrown := {}          ## peer -> when a chariot last threw them
 var _struck := {}          ## id of a raider -> when
 
 func of(id: int) -> Dictionary:
@@ -24,12 +24,6 @@ static func free_name(names: Array, used: Array) -> String:
 		var tail: String = ["", " II", " III", " IV"][i] if i < 4 else " %d" % (i + 1)
 		for n: String in names: var name := n.left(NAME - tail.length()).strip_edges() + tail; if not name in used: return name
 	return names[0]
-## Where a chariot halts at this stop: the track before the middle of its front, rather to the left. MAX: there is none.
-func stop_tile(b: Factory.B) -> Vector2i:
-	var front: Vector2i = Factory.DIRS[b.rot]; var right: Vector2i = Factory.DIRS[(b.rot + 1) % 4]; var n: int = b.size
-	var from := b.pos + Vector2i(maxi(0, front.x) * n - maxi(0, -front.x), maxi(0, front.y) * n - maxi(0, -front.y)) + Vector2i(maxi(0, -right.x), maxi(0, -right.y)) * (n - 1)   # the leftmost tile before it
-	for i in n: var k := (n - 1) / 2 + (i + 1) / 2 * (1 if i % 2 else -1); var t := from + right * k; if s.fac.rails.has_rail(t.x, t.y): return t
-	return Vector2i.MAX
 ## Which stops there are. One that raiders broke keeps its name and its place in the orders, and the one that is mended in its place takes them.
 func _sync() -> void:
 	var fresh := {}; for b: Factory.B in s.fac.machines: if b.kind == "stop" and not stops.has(b.id): fresh[b.pos] = b
@@ -85,7 +79,7 @@ func _buy(p: Sim.P, b: Factory.B) -> void:
 	if b == null or b.kind != "stop" or not s.has_tech(b.def): return
 	_sync(); var d: Dictionary = Data.CHARIOT; var gap := Factory.gap(b, p.p2()); if gap > 30.0: s.toast("Go to the chariot stop, %d m away" % gap, "bad", p.peer); return
 	if list.size() >= d.max: s.toast("%d chariots are enough" % d.max, "bad", p.peer); return
-	var t := stop_tile(b); if t == Vector2i.MAX: s.toast("No track before it", "bad", p.peer); return
+	var t := s.fac.stop_tile(b); if t == Vector2i.MAX: s.toast("No track before it", "bad", p.peer); return
 	var cost: Dictionary = d.cost.duplicate(); for k in d.cart_cost: cost[k] = cost.get(k, 0) + d.cart_cost[k]
 	var c: float = d.price * s.cost_mul(); if not s.can_afford(cost, c): s.toast("Not enough talents or materials", "bad", p.peer); return
 	if not s.fac.rails.put(s.next_ent, t.x, t.y, 1): s.toast("The track before it is taken" if s.fac.rails.holder(t.x, t.y) else "The track before it is too short", "bad", p.peer); return
@@ -129,15 +123,15 @@ func _far(p: Sim.P, c: Dictionary) -> float:
 	return d
 
 # ---------------------------------------------------------------- run over
-## Whether somebody has a rest from chariots: a moment after every throw, and longer once they were thrown for a while without a break.
-## Their own machine asks this too, before it throws them.
-static func spared(first: float, last: float, now: float) -> bool: var d: Dictionary = Data.CHARIOT; return now - last < d.again or now - last < d.rest and now - first >= d.chain
+## Whether chariots leave somebody alone for a moment, `last`: when one threw them. Their own machine asks this too, before it throws them.
+## How long pranks may go on without a break is counted for all of them together, see `weary` in the part `carry`.
+static func spared(last: float, now: float) -> bool: return now - last < Data.CHARIOT.again
 ## They saw it on their own machine, the host only looks whether it can be. Costs them a few seconds and nothing else.
 func _run_over(p: Sim.P, c: Dictionary, e: Sim.Ent) -> void:
 	if p.on or p.vehicle or p.worm or p.dead > 0.0 or e.hopper <= 1.0 or _far(p, c) > 12.0: return
 	var by := driver(c); if not (s.may_prank(by, p) if by else s.rules.pranks and p.fair): return
-	var was: Array = _thrown.get(p.peer, [-INF, -INF]); if spared(was[0], was[1], s.time): return
-	_thrown[p.peer] = [was[0] if s.time - was[1] < Data.CHARIOT.rest else s.time, s.time]
+	var shared: Part = s.parts.carry; if spared(_thrown.get(p.peer, -INF), s.time) or shared.weary(p): return
+	_thrown[p.peer] = s.time; shared.count(p); s.holder_gone(-p.peer); if by: shared.blame[p.peer] = [by.name, s.time]
 	s.toast("%s was taken by %s's chariot" % [p.name, by.name] if by else "The chariot stayed not for %s." % p.name); s.happen("run_over", by.name if by else c.name, [p.name])
 func driver(c: Dictionary) -> Sim.P:
 	for p: Sim.P in s.held_by(c.id): if p.seat == REINS: return p
@@ -187,7 +181,7 @@ func _hold_reins(c: Dictionary) -> void:
 func _leave(c: Dictionary) -> void: c.there = false; c.tile = Vector2i.MAX; c.wait = ""; c.no = false; s.fac.rails.halt(c.id)
 func _serve(c: Dictionary, dt: float) -> void:
 	if c.orders.is_empty(): return
-	var o: Array = c.orders[c.at]; var b: Factory.B = s.fac.all.get(o[0]); var t := stop_tile(b) if b else Vector2i.MAX
+	var o: Array = c.orders[c.at]; var b: Factory.B = s.fac.all.get(o[0]); var t := s.fac.stop_tile(b) if b else Vector2i.MAX
 	if t != c.tile: _leave(c); c.tile = t; if t != Vector2i.MAX: s.fac.rails.send(c.id, t.x, t.y)
 	if t == Vector2i.MAX: c.no = true; return
 	if not c.there: return
@@ -221,7 +215,8 @@ func _way(c: Dictionary) -> Array: var r := s.fac.rails; return [c.id, c.carts, 
 func state() -> Dictionary:
 	if list.is_empty() and stops.is_empty(): return {}
 	var w := {}; for id in stops: var q: Dictionary = stops[id]; w[id] = [q.name, q.mode, q.item]
-	return {c = list.map(func(c): return [c.id, c.name, c.load, c.orders, c.at, c.say]), s = w}
+	var n := {}; for id in stops: var b: Factory.B = s.fac.all.get(id); if b and b.inv: n[id] = b.inv
+	return {c = list.map(func(c): return [c.id, c.name, c.load, c.orders, c.at, c.say]), s = w, n = n}   # n: what lies in the stops, a client does not know that by itself
 func hello(_p: Sim.P) -> Dictionary: return {ways = list.map(_way)} if list else {}
 func keep() -> Dictionary:
 	if list.is_empty() and stops.is_empty(): return {}

@@ -4,7 +4,8 @@ extends Node3D
 ## and off-screen parts of the factory are culled. All machine motion happens in the shader.
 
 const CELL := 32
-const SMALL := ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "wall", "port"]
+const TRACKS := ["", "track_end", "track", "track_curve", "track_switch", "track_cross"]   ## by the kind of `NativeRails.shape`
+const SMALL := ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "wall", "port", "track", "track_end", "track_curve", "track_switch", "track_cross"]
 var fac: Factory; var t: Terrain
 var cells := {}            ## "x,y,type" -> {ids, xf, nodes, parts, cap, ver}: ver counts changes, for the ray tracer
 var changes := 0; var moved := PackedInt32Array(); var dirty := {}; var active := {}; var belt_view := NativeBeltView.new(); var item_nodes: Array = []; var item_rids: Array[RID] = []
@@ -43,6 +44,7 @@ func bend(b: Factory.B) -> int:
 	var r: Vector2i = Factory.DIRS[(b.rot + 1) % 4]; var fr := feeds(b.pos + r, b.pos); var fl := feeds(b.pos - r, b.pos)
 	return 0 if fr == fl else (1 if fr else -1)
 func shape(b: Factory.B) -> String:
+	if b.kind in Factory.RAILS: return TRACKS[maxi(1, fac.rails.shape(b.pos.x, b.pos.y).x)]
 	var k := bend(b); return b.type if k == 0 else ("corner_r" if k > 0 else "corner_l")
 ## Where a piece of a room goes, standing or still wished for.
 func piece_at(type: String, pos: Vector2i, rot: int, level := NAN) -> Transform3D:
@@ -50,11 +52,21 @@ func piece_at(type: String, pos: Vector2i, rot: int, level := NAN) -> Transform3
 	return Transform3D(Basis(Vector3.UP, yaw(rot & 1 if l == 2 else 0)), Vector3(c.x, y + (Data.ROOM_H if l == 1 else 0.0), c.y))
 func transform_of(b: Factory.B) -> Transform3D:
 	if b.kind == "shell": return piece_at(b.type, b.pos, b.rot, b.level)
+	if b.kind in Factory.RAILS: var q := fac.rails.shape(b.pos.x, b.pos.y); var lie := track_at(b.pos, q.x, q.y); b.data.lift = lie[1]; return lie[0]
 	var c := b.center(); var d := dirv(b.rot); var deck := fac.level_at(b.pos); if not is_nan(deck) and b.size == 1: return Transform3D(Basis(Vector3.UP, yaw(b.rot)), Vector3(c.x, deck, c.y))
 	if b.size == 1 and b.kind != "wall" and b.kind != "turret" and b.kind != "repair" and b.kind != "thumper":
 		var hf := t.height(c.x + d.x, c.y + d.z); var hb := t.height(c.x - d.x, c.y - d.z); if bend(b) != 0: var m := (hf + hb) * 0.5; hf = m; hb = m
 		return Transform3D(Basis(Vector3(-d.z, 0, d.x), Vector3.UP, Vector3(-d.x, (hb - hf) * 0.5, -d.z)), Vector3(c.x, (hf + hb) * 0.5, c.y))
 	return Transform3D(Basis(Vector3.UP, yaw(b.rot)), Vector3(c.x, base_y(b.type, b.pos), c.y))
+
+## How a piece of track lies: where, and how much higher each of its edges is than its middle, front, right, back and left, so that the
+## rails of all tiles meet on a slope. A straight one leans as a whole, the others bend, see 27 and 28 of clockwork().
+func track_at(pos: Vector2i, kind: int, rot: int) -> Array:
+	var c := (Vector2(pos) + Vector2(0.5, 0.5)) * 2.0; var d := dirv(rot); var h := func(k: int) -> float: var q: Vector2i = Factory.DIRS[(rot + k) % 4]; return t.height(c.x + q.x, c.y + q.y)
+	var f: float = h.call(0); var b: float = h.call(2)
+	if kind < 3: return [Transform3D(Basis(Vector3(-d.z, 0, d.x), Vector3.UP, Vector3(-d.x, (b - f) * 0.5, -d.z)), Vector3(c.x, (f + b) * 0.5, c.y)), Color(0, 0, 0, 0)]
+	var r: float = h.call(1); var l: float = h.call(3); var y := (f + r) * 0.5 if kind == 3 else (f + r + b + l) * 0.25
+	return [Transform3D(Basis(Vector3.UP, yaw(rot)), Vector3(c.x, y, c.y)), Color(f - y, r - y, b - y, l - y)]
 
 ## moved: what came (1) and went (0) since the garden last looked, flat [x, z, side, 1 or 0] in tiles.
 ## Every change touches one instance. A cell is rewritten only when it runs out of room.
@@ -87,9 +99,10 @@ func _pace(g: Color, lag: float) -> Vector2:
 func _who(id: int) -> Factory.B: var b: Factory.B = fac.all.get(id); return b if b or not sinking.has(id) else sinking[id][0]
 func _state(id: int) -> Color:
 	var b := _who(id); if b == null: return Color(0, 0, 1, -99)
+	if b.kind in Factory.RAILS: return b.data.get("lift", Color(0, 0, 0, 0))
 	if b.kind == "station": return Color(b.data.get("life", 0.0), 0, 1.0 + 8.0 * roundf(clampf(1.0 - b.hp / maxf(b.maxhp, 1.0) / 0.75, 0.0, 1.0) * 15.0), -99)
 	if Factory.beltlike(b): return Color(0, 0, 4096.0 + float(b.def.speed) * 20.0, 0)   # the water never stops, not even where goods wait
-	var harm := 8.0 * roundf(clampf(1.0 - b.hp / maxf(b.maxhp, 1.0) / 0.75, 0.0, 1.0) * 15.0); if not b.kind in WORKS: return Color(0, 0, 1.0 + harm, -99)
+	var harm := 8.0 * roundf(clampf(1.0 - b.hp / maxf(b.maxhp, 1.0) / 0.75, 0.0, 1.0) * 15.0); if not b.kind in WORKS: return Color(b.data.get("full", 0.0), 0, 1.0 + harm, -99)   # full: how much lies in a stop
 	var g: Color = gear.get(id, Color(fposmod(id * 23.7, 60.0), 0, 0, 0)); g.b = (3.0 if sat < 0.35 and b.def.power < 0.0 else 2.0) + harm; return g
 func _spin(id: int, on: bool) -> void:
 	var b: Factory.B = fac.all.get(id); if b == null or not b.kind in WORKS: _act(id); if b and b.kind == "station": _waking[id] = true
@@ -174,10 +187,16 @@ func throw(p: Vector2) -> void:
 func _arm(b: Factory.B) -> void:
 	if b.type == "door": doors[b.id] = Color(0, 0, 0, -99.0); _aim(b.id)
 	if b.kind in ["turret", "harpoon"]: guns[b.id] = {yaw = 0.0, from = 0.0, to = 0.0, since = -99.0, shot = -99.0, wait = randf_range(0.5, 6.0), prey = null, hot = false, big = b.kind == "harpoon", side = 1.0}; _aim(b.id)
-## Belts next to a changed building may bend differently now. Call after the change.
+## Belts and tracks next to a changed building may bend differently now. Call after the change.
 func around(pos: Vector2i, size := 1) -> void:
-	for i in size: for q in [Vector2i(i, -1), Vector2i(i, size), Vector2i(-1, i), Vector2i(size, i)]: var o := fac.at(pos + q); if o and o.kind == "belt": touch(o)
+	for i in size: for q in [Vector2i(i, -1), Vector2i(i, size), Vector2i(-1, i), Vector2i(size, i)]: var o := fac.at(pos + q); if o and (o.kind == "belt" or o.kind in Factory.RAILS): touch(o)
+var posts := {}   ## id -> lamp of the golden track. The feature `chariots` lights them
+const POST := [Vector3.ZERO, Vector3(1.08, 0, 0), Vector3(1.08, 0, 0), Vector3(-0.85, 0, 0.85), Vector3(0, 0, -1.05), Vector3(1.06, 0, 1.06)]
+## Where the post of a lamp stands, on each kind of tile: beside the rails, on the outside of a bend and on the side of a switch without track.
+func post_at(pos: Vector2i) -> Transform3D:
+	var q := fac.rails.shape(pos.x, pos.y); var at: Vector3 = Basis(Vector3.UP, yaw(q.y)) * POST[q.x] + Vector3(pos.x * 2.0 + 1.0, 0, pos.y * 2.0 + 1.0); at.y = t.height(at.x, at.z); return Transform3D(Basis(Vector3.UP, yaw(q.y)), at)
 func added(b: Factory.B, now := false) -> void:
+	if b.type == "beacon": posts[b.id] = b
 	if sinking.has(b.id): _leave(sinking[b.id][0]); sinking.erase(b.id)
 	touch(b); around(b.pos, b.size); _near(b); _arm(b); if not now: young[b.id] = 0.0
 ## Stonework that comes by itself where a roofed room ends: a parapet and a splayed foot on its outer walls, buttresses
@@ -252,22 +271,22 @@ func grow(dt: float) -> void:
 	for id: int in young.keys():
 		var b: Factory.B = fac.all.get(id)
 		if b == null or not b.data.has("vi"): young.erase(id); continue
-		var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var small := Factory.beltlike(b); var k: float = young[id] + dt / (0.20 if small else 0.55 + 0.08 * b.size); young[id] = k; if i >= c.cap: continue
+		var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var small := Factory.low(b); var k: float = young[id] + dt / (0.20 if small else 0.55 + 0.08 * b.size); young[id] = k; if i >= c.cap: continue
 		c.xf[i] = b.data.xf if k >= 1.0 else _rising(b, k, _tall(c)); _write(c, i, false); if k < 1.0: continue
 		young.erase(id); var w := get_parent() as World; if w and b.size > 1 and w.cam_pos().distance_to(b.data.xf.origin) < 90.0: w.fx.burst("land", b.data.xf.origin)
 	for id: int in sinking.keys():
-		var q: Array = sinking[id]; var b: Factory.B = q[0]; q[1] += dt / (0.16 if Factory.beltlike(b) else 0.40 + 0.05 * b.size); if q[1] >= 1.0 or not b.data.has("vk"): _leave(b); sinking.erase(id); gear.erase(id); continue
+		var q: Array = sinking[id]; var b: Factory.B = q[0]; q[1] += dt / (0.16 if Factory.low(b) else 0.40 + 0.05 * b.size); if q[1] >= 1.0 or not b.data.has("vk"): _leave(b); sinking.erase(id); gear.erase(id); continue
 		var c: Dictionary = cells[b.data.vk]; if b.data.vi >= c.cap: continue
 		var k: float = q[1] * q[1]; var lean := Basis(Vector3(sin(id * 2.4), 0, cos(id * 2.4)), 0.10 * k * (0.0 if b.kind == "shell" else 1.0)); var x: Transform3D = b.data.xf; c.xf[b.data.vi] = Transform3D(lean * x.basis, x.origin + Vector3.DOWN * (_tall(c) + 0.3) * k); _write(c, b.data.vi, false)
 static func _rising(b: Factory.B, k: float, tall: float) -> Transform3D:
 	var x: Transform3D = b.data.xf
-	if Factory.beltlike(b): var q := 1.0 - k * k; return x * Transform3D(Basis.from_scale(Vector3.ONE * (1.0 - q * 0.12)), Vector3.UP * 0.40 * q)
+	if Factory.low(b): var q := 1.0 - k * k; return x * Transform3D(Basis.from_scale(Vector3.ONE * (1.0 - q * 0.12)), Vector3.UP * 0.40 * q)
 	if b.kind == "shell" and b.def.layer == 1: var q := 1.0 - k; return x.translated(Vector3.UP * 1.1 * q * q * (1.0 + 2.0 * k))
 	var up := 1.0 - pow(1.0 - minf(k / 0.72, 1.0), 2.6); var after := maxf(k - 0.62, 0.0); var over := 0.05 * sin(after * 16.5) * exp(-after * 7.0) * smoothstep(0.62, 0.72, k); var still := (1.0 - up) * 0.010   # it grinds on its way
 	return Transform3D(Basis.from_euler(Vector3(sin(k * 31.0), 0, sin(k * 23.0 + 1.0)) * still) * x.basis, x.origin + Vector3.UP * (over - (tall + 0.2) * (1.0 - up)))
 ## Before the building leaves the factory. Call around() once it has. It sinks away while the rest goes on.
 func removed(b: Factory.B, at_once := false) -> void:
-	_near(b); belt_view.forget(b.id); guns.erase(b.id); doors.erase(b.id); thrown.erase(b.id); young.erase(b.id); if at_once or not b.data.has("vk"): _leave(b); gear.erase(b.id)
+	posts.erase(b.id); _near(b); belt_view.forget(b.id); guns.erase(b.id); doors.erase(b.id); thrown.erase(b.id); young.erase(b.id); if at_once or not b.data.has("vk"): _leave(b); gear.erase(b.id)
 	else: sinking[b.id] = [b, 0.0]
 
 func flush() -> void:

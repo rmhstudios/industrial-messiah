@@ -378,8 +378,8 @@ func test_chariot_thrown() -> void:
 	run(s, 1); before.call(); s.request(2, "chariot_hit", [id, true]); ok(hits.call().is_empty(), "not twice within 3 s"); run(s, 2.5); before.call(); s.request(2, "chariot_hit", [id, true]); ok(hits.call().size() == 1, "but later")
 	# never again and again without a break, whoever does it
 	run(s, 30); var when := []; for i in 300: s.tick(); if e.hopper > 1.0: before.call(); s.request(2, "chariot_hit", [id, true]); if hits.call(): when.append(s.time)
-	var chain := 0.0; var worst := 0.0; for i in range(1, when.size()): chain = chain + when[i] - when[i - 1] if when[i] - when[i - 1] < Data.CHARIOT.rest else 0.0; worst = maxf(worst, chain)
-	ok(when.size() > 2 and worst <= Data.CHARIOT.chain + 0.01, "at most %.1f s in a row, %d throws" % [worst, when.size()]); run(s, 40); while e.hopper < 3.0: s.tick()
+	var chain := 0.0; var worst := 0.0; for i in range(1, when.size()): chain = chain + when[i] - when[i - 1] if when[i] - when[i - 1] < Data.CARRY.rest else 0.0; worst = maxf(worst, chain)
+	ok(when.size() > 2 and worst <= Data.CARRY.most + 0.01, "at most %.1f s in a row, %d throws" % [worst, when.size()]); run(s, 40); while e.hopper < 3.0: s.tick()
 	for no in ["fair", "rule", "seat", "far", "dead"]:
 		run(s, 8); while e.hopper < 3.0: s.tick()
 		before.call(); match no:
@@ -393,6 +393,20 @@ func test_chariot_thrown() -> void:
 	s.request(1, "chariot_orders", [id, []]); run(s, 8); a.pos = s.terrain.at(e.pos); s.request(1, "chariot_ride", [id, 8]); ok(a.on == id and a.seat == 8, "at the reins"); s.request(1, "chariot_pull", [id, 1.0, 0]); run(s, 1.5); if e.hopper < 1.0: s.request(1, "chariot_pull", [id, -1.0, 0]); run(s, 4); s.request(1, "chariot_pull", [id, 1.0, 0]); run(s, 1.5)
 	ok(e.hopper > 1.0 and e.state == "ride", "drives by the reins: %.1f %s" % [e.hopper, e.state]); before.call(); s.request(2, "chariot_hit", [id, true]); ok(hits.call() == ["B was taken by A's chariot"] and heard.told == [["run_over", "A", ["B"]]], "by name: %s" % [hits.call()])
 	run(s, 14); a.fair = false; before.call(); s.request(2, "chariot_hit", [id, true]); ok(hits.call().is_empty(), "who opted out drives nobody down")
+
+## What the screen offers and asks for has to be what the rules know.
+func test_chariot_ghost() -> void:
+	var row := func(x: int) -> Array: return range(7).map(func(i): return [Vector2i(x + i, 10), 0])
+	ok(Data.line_cost("track", row.call(10), Data.BUILDINGS.track.cost) == {steel = 4, plate = 3}, "seven tiles from an even one"); ok(Data.line_cost("track", row.call(11), Data.BUILDINGS.track.cost) == {steel = 3, plate = 4}, "and from an odd one")
+	ok(Data.line_cost("belt1", row.call(10), {plate = 2}) == {plate = 14}, "anything else costs the same everywhere")
+	var q := line(); var c = q[2]; var find := RegEx.create_from_string("(?:_ask|act|send|climb)\\(\"((?:chariot|stop)_\\w+)\""); var asked := {}
+	for m in find.search_all(FileAccess.get_file_as_string("res://scripts/client/features/chariots.gd")): asked[m.get_string(1)] = true
+	for a in asked: ok(c.request(q[0].players[1], a, [q[3], null, null, null]), "the rules answer %s" % a)
+	var rails := NativeRails.new(); for m in 16:
+		var has := []; rails.lay(0, 0, false); for h in 4: has.append(m >> h & 1 == 1); var d: Vector2i = Factory.DIRS[h]; if has[h]: rails.lay(d.x, d.y, false)
+		ok(Factory.track_shape(has) == rails.shape(0, 0), "joined %s it lies as %s" % [has, rails.shape(0, 0)]); rails = NativeRails.new()
+	ok(asked.size() == 9, "all nine are asked for on screen: %s" % [asked.keys()])
+	ok(Wire.KINDS.slice(0, 7) == ["harvester", "thopter", "worm", "enemy", "guard", "wreck", "airlifter"] and Wire.KINDS.has("chariot"), "old kinds keep their number")
 
 ## Open ground, dry and level enough for so many tiles to the east.
 func meadow(s: Sim, n: int) -> Vector2i:
@@ -504,7 +518,7 @@ func test_chariot_rest() -> void:
 ## A tablet leaves track, lamps and stops out: the price of a tile hangs on where it lies, a lamp stands on track, and a stop has a name.
 func test_chariot_tablets() -> void:
 	var q := line(); var s: Sim = q[0]; var said: Array = q[1]; var id: int = q[3]; var t = s.parts.tablets; var a: Sim.P = s.players[1]; s.fac.add("crate", Vector2i(17, 42), 0); s.request(1, "build", ["beacon", Vector2i(30, 40), 0]); said.clear()
-	s.request(1, "carve", ["Yard", Rect2i(12, 36, 20, 8)]); ok(t.list.size() == 1 and t.list[0].n == 1, "only the chest: %s" % [t.heads()]); var n: int = s.fac.count.track; a.pos = s.terrain.at(Vector2(60, 76)); s.request(1, "tablet_lay", [1, Vector2i(20, 34), 0]); run(s, 0.3)
+	s.request(1, "carve", ["Yard", Rect2i(12, 36, 20, 8)]); ok(t.list.size() == 1 and t.list[0].n == 1, "only the chest: %s" % [t.heads()]); ok(said.any(func(x): return "were left out" in str(x)), "and a word about the track: %s" % [said]); said.clear(); s.request(1, "carve", ["Way", Rect2i(20, 40, 5, 1)]); ok(t.list.size() == 1 and "Golden tracks cannot be carved" in str(said), "track alone is refused: %s" % [said]); said.clear(); var n: int = s.fac.count.track; a.pos = s.terrain.at(Vector2(60, 76)); s.request(1, "tablet_lay", [1, Vector2i(20, 34), 0]); run(s, 0.3)
 	ok(s.fac.count.track == n and s.fac.count.beacon == 1 and s.fac.count.crate == 1 and s.fac.at(Vector2i(25, 40)).type == "track", "laid over the track it leaves the track alone"); s.request(1, "chariot_orders", [id, [[q[5].id, 2, 5]]]); run(s, 25); ok(s.ents[id].pos.x > 80.0, "and the chariot runs")
 
 ## The quick copy for saves holds the same as asking every building.

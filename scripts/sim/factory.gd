@@ -271,6 +271,20 @@ func station(type: String, p: Vector2) -> B:
 static func gap(b: B, p: Vector2) -> float: var h := b.size * Data.TILE * 0.5; return ((p - b.center()).abs() - Vector2(h, h)).max(Vector2.ZERO).length()
 static func use(b: B) -> float: return b.def.get("use", 16.0)
 static func beltlike(b: B) -> bool: return b.kind in LOGISTICS
+## (kind, quarter turns) of a tile of track by what it joins, one bool for each of DIRS. The same as `NativeRails.shape`, for tiles nobody has laid yet.
+static func track_shape(has: Array) -> Vector2i:
+	var n := has.count(true); if n == 0: return Vector2i(1, 0)
+	if n == 4: return Vector2i(5, 0)
+	if n == 3: return Vector2i(4, has.find(false))
+	if n == 1: return Vector2i(1, has.find(true))
+	if has[0] == has[2]: return Vector2i(2, has.find(true))
+	return Vector2i(3, range(4).filter(func(h): return has[h] and has[(h + 1) % 4])[0])
+## Where a chariot halts at this stop: the track before the middle of its front, rather to the left. MAX: there is none.
+func stop_tile(b: B) -> Vector2i:
+	var front: Vector2i = DIRS[b.rot]; var right: Vector2i = DIRS[(b.rot + 1) % 4]; var n: int = b.size
+	var from := b.pos + Vector2i(maxi(0, front.x) * n - maxi(0, -front.x), maxi(0, front.y) * n - maxi(0, -front.y)) + Vector2i(maxi(0, -right.x), maxi(0, -right.y)) * (n - 1)   # the leftmost tile before it
+	for i in n: var k := (n - 1) / 2 + (i + 1) / 2 * (1 if i % 2 else -1); var t := from + right * k; if rails.has_rail(t.x, t.y): return t
+	return Vector2i.MAX
 ## So low that whoever comes on foot or on wheels goes over it.
 static func low(b: B) -> bool: return beltlike(b) or b.kind in RAILS
 

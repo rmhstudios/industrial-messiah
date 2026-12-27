@@ -91,7 +91,9 @@ func command(a: String) -> void:
 		"swap": if hands(): weapon = (weapon + 1) % 3; Sfx.play("draw" if weapon == 1 else "cloth", pos)
 		"remove": var was := removing and build == ""; set_build(""); removing = not was and on == 0 and not bound
 		"use": _use()
-		"auto": if vehicle: Net.send("auto", [vehicle])
+		"auto":
+			if vehicle: Net.send("auto", [vehicle])
+			else: w.command("auto")
 		"shield": Net.send("shield", [not w.me().get("shield_on", false)]); w.me()["shield_on"] = not w.me().get("shield_on", false)
 		"plant": plant()
 		"lifter": var e: Dictionary = w.ents.pick(); if e: Net.send("lifter", [e.id])
@@ -246,6 +248,7 @@ func surface(p: Vector3, step := 0.55) -> Array:   ## [floor height, blocked by 
 	var g: float = w.terrain.height(p.x, p.z); var b: Factory.B = w.fac.at(Vector2i(floori(p.x * 0.5), floori(p.z * 0.5)))
 	var k: float = w.fac.deck(p, step); if not is_nan(k) and (p.y + step >= k or b == null): g = maxf(g, k)
 	if b == null or not b.data.has("xf"): return [g, null]
+	if b.kind in Factory.RAILS: return [g, b]   # nobody stumbles over rails
 	if Factory.beltlike(b) and b.kind != "splitter" and b.kind != "sorter" and b.kind != "tunnel": var o: Vector3 = b.data.xf.origin; return [maxf(g, o.y + (0.07 if w.pool.nat.deep(p).x > 0.0 else 0.40)), b]   # you wade in a stream and step up on its banks
 	var top: float = b.data.xf.origin.y + Data.TOP.get(b.type, 2.0); if p.y + step >= top: return [maxf(g, top), b]
 	return [g, b, true]
@@ -361,7 +364,8 @@ func _held(dt: float) -> void:
 var _rel := Vector3.INF   ## the seat, from the feet of whoever carries you. INF: just got there
 ## Where you stand after getting off: beside a vehicle, in the air at the height of the seat. From anything else you drop as you are.
 func _off() -> Vector3:
-	var e: Dictionary = w.ents.view.get(on, {}); if e.is_empty() or e.kind not in EntView.DRIVEN: return pos
+	var e: Dictionary = w.ents.view.get(on, {}); if e.get("kind", "") == "chariot": return w.feature("chariots").beside(on, seat)
+	if e.is_empty() or e.kind not in EntView.DRIVEN: return pos
 	vpos = e.pos; vyaw = e.yaw; var at := _beside(_half(on) + 2.0); at.y = w.terrain.height(at.x, at.z); if e.kind in Data.FLIES or w.ents.high(e) > 1.0: at.y = maxf(at.y, pos.y)
 	return at
 
@@ -526,6 +530,7 @@ func _aim() -> void:
 		var bad: String = w.trouble(b); target = {b = b, text = b.def.name + ("   " + bad if bad else "")}
 		if not removing:
 			if b.kind in ["crafter", "sorter", "port"]: target.use = "panel"
+			elif b.kind == "stop": target.use = "panel"; target.text = w.feature("chariots").called(b)
 			elif b.kind == "thumper": target.use = "thump"; target.text = "Sound the ram's horn"
 			elif b.kind == "catapult": target.use = "launch"; target.text = "Climb in"
 			elif b.kind == "bed": target.use = "bed"; target.text = "Make this bed yours"
@@ -587,6 +592,20 @@ func _ghost_room() -> void:
 		for i in _ghosts.size(): _ghosts[i].visible = i < path.size(); if i < path.size(): _ghosts[i].transform = w.builds.piece_at(build, path[i][0], path[i][1]).translated(Vector3.UP * 0.02)
 	if why == "": why = w.cant_afford(cost, n)
 	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
+## Track as it will lie: each tile bends towards the next one of the line and towards what is there already.
+func _ghost_track() -> void:
+	var plan := {}; for q in path: plan[q[0]] = true
+	while _ghosts.size() > path.size() and _ghosts.size() > 80: _ghosts.pop_back().queue_free()
+	for i in mini(path.size(), 80):
+		var t: Vector2i = path[i][0]; var has: Array = Factory.DIRS.map(func(d): return plan.has(t + d) or w.fac.rails.has_rail(t.x + d.x, t.y + d.y)); var q := Factory.track_shape(has); var name: String = BuildView.TRACKS[q.x]
+		if i >= _ghosts.size(): _ghosts.append(null)
+		var g: Node3D = _ghosts[i]
+		if g == null or g.get_meta("shape", "") != name:
+			if g: g.queue_free()
+			g = Mats.node(name); g.set_meta("shape", name); w.add_child(g); _ghosts[i] = g; if build == "beacon": var post := Mats.node("beacon"); post.name = "post"; g.add_child(post)
+			for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.visible = true; g.transform = (w.builds.track_at(t, q.x, q.y)[0] as Transform3D).translated(Vector3.UP * 0.03); if build == "beacon": g.get_node("post").position = BuildView.POST[q.x]
+	for i in range(path.size(), _ghosts.size()): _ghosts[i].visible = false
 func _ghost() -> void:
 	path = []; why = ""; if not cursor.is_finite(): for g in _ghosts: g.visible = false
 	if not cursor.is_finite(): why = "Too far away"; return
@@ -599,14 +618,15 @@ func _ghost() -> void:
 		path.append([t, path.back()[1]]); rot = path.back()[1]
 		_ends()
 	else: path = [[t, rot]]
-	while _ghosts.size() < mini(path.size(), 80):
+	var rails: bool = Data.BUILDINGS[build].kind in Factory.RAILS; if rails: _ghost_track()
+	while not rails and _ghosts.size() < mini(path.size(), 80):
 		var g := Mats.node(build); w.add_child(g); _ghosts.append(g)
 		if Data.BUILDINGS[build].kind in Factory.LOGISTICS and build != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
 		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
-	var per: int = Data.BUILDINGS[build].get("per", 1); var cost := Data.build_cost(build, w.st.gifts); if path.size() < per: cost = Data.tile_cost(build, path[0][0], cost)
-	if why == "": why = w.cant_afford(cost, ceili(path.size() / float(per)))
+	if why == "": why = w.cant_afford(Data.line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y)), Data.build_cost(build, w.st.gifts)))   # over track that is there it goes on for nothing
 	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
+	if rails: return
 	for i in _ghosts.size():
 		var g: Node3D = _ghosts[i]; var seen := g.visible; g.visible = i < path.size(); if not g.visible: continue
 		var n: int = Data.BUILDINGS[build].size; var t2: Vector2i = path[i][0]; var c := (Vector2(t2) + Vector2(n, n) * 0.5) * 2.0; var to := Transform3D(Basis(Vector3.UP, BuildView.yaw(path[i][1])), Vector3(c.x, w.builds.base_y(build, t2) + 0.03, c.y))

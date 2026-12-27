@@ -65,10 +65,12 @@ func tick(dt: float) -> void:
 		if e == null or l.is_empty(): _full.erase(id); _leave(e); continue
 		b.left -= dt; if b.left < 0.001 or l.any(func(p): return not s.has_friend(p)): out(id, "land"); continue
 		var was: Dictionary = b.horns; b.horns = _horns(); if b.horns.keys().any(func(k): return b.horns[k] > was.get(k, 0.0) and s.fac.all[k].center().distance_to(e.pos) <= J.horn): out(id, "horn"); continue
-		if e.state in ["approach", "leave"]: e.state = "circle"; e.t = 0.0
-		if e.state != "circle": continue
+		if e.state not in ["approach", "leave", "circle"]: continue
 		var d: Vector2 = b.at - e.pos; var next := e.pos + Vector2(-sin(e.yaw), -cos(e.yaw)); var away := d.length() > J.near
-		if s.terrain.is_rock(e.pos.x, e.pos.y) or away and s.terrain.is_rock(next.x, next.y): e.state = "leave"; e.t = 0.0; e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 3.0); continue   # let go of at the plateau: under it and back, there it cannot circle
+		if s.terrain.is_rock(e.pos.x, e.pos.y) or away and s.terrain.is_rock(next.x, next.y):   # let go of at the plateau: it dives under it and back, there it cannot circle
+			if e.state != "leave": e.state = "leave"; e.t = 0.0
+			e.t = minf(e.t, 6.0); e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 3.0); continue
+		if e.state != "circle": e.state = "circle"; e.t = 0.0
 		if e.t > 10.0: e.t -= 1.0   # a whole second, so that whoever stands in its way is hurt as often as ever
 		if away: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 1.2)
 func _horns() -> Dictionary:

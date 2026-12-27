@@ -371,7 +371,7 @@ impl Rails {
         if self.stale && self.trains.iter().filter(|t| t.runs).count() > 1 {
             let Rails { trips, trains, .. } = self; trips.retain(|t| trains.iter().any(|o| o.id == t.1)); let trips: Vec<Trip> = trips.iter().map(|t| t.0).collect(); self.stale = false; self.round = Round::new(&self.cells, &trips);
         }
-        let id = self.trains[k].id; let lost = self.trains[k].lost; let rings = self.rings(); let aside = !lost && if rings[k].is_some() { self.gives_way(&rings, k) == Some(k) } else { self.keeps(k) };
+        let lost = self.trains[k].lost; let rings = self.rings(); let aside = !lost && if rings[k].is_some() { self.gives_way(&rings, k) == Some(k) } else { self.keeps(k) };
         if aside || lost { self.seek.bar = self.wanted(k); } else if !lost && rings[k].is_some() && self.trains[k].leads() { self.trains[k].seek = false; self.seek.next = (k + 1) % n; return self.begin(); }
         let net = |t: &Train| self.round.net[t.path[t.nose].slot as usize]; let crowd = !self.stale && self.trains.iter().enumerate().any(|(j, t)| j != k && t.runs && !t.torn() && net(t) == net(&self.trains[k]));
         if crowd { self.look(k); }

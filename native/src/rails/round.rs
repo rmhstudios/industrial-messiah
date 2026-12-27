@@ -5,7 +5,7 @@
 //! There are many such directions and none is best for every net: a siding has to run along with the main track beside it, for against it the two are a
 //! small ring of their own, which is soon full. And a loop that is gone against the order of its stops needs two rounds where one would do. So a few are
 //! tried, and the best for the trips that are made is taken.
-use super::{back, may, through, Cell, NONE};
+use super::{back, through, Cell, NONE};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;

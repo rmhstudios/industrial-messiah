@@ -17,7 +17,7 @@ void vertex() {
 		float n = textureLod(noise_t, vec2(s * 0.13, t * 0.9), 0.0).r, tall = mix(0.42, 1.0, heat) * (0.74 + 0.62 * n); d *= mix(1.0, tall, smoothstep(0.0, 0.5, l));
 		d += (vec3(sin(t * 9.1 + s), cos(t * 7.3 + s * 1.7), sin(t * 8.2 + s * 2.3)) * vec3(0.16, 0.13, 0.08)) * l * l * (UV.x - 10.0) * (0.5 + 0.5 * heat); VERTEX = root + d;
 	} else if (UV.x < 2.5 && UV.x > 1.5) {
-		float n = textureLod(noise_t, vec2(VERTEX.z * 0.9 - t * 1.3 + seed, VERTEX.y * 0.9 + VERTEX.x - t * 0.5), 0.0).r; VERTEX += NORMAL * (n - 0.42) * 0.11 * heat;
+		float n = textureLod(noise_t, vec2(VERTEX.z * 0.9 - t * 1.3 + seed, VERTEX.y * 0.9 + VERTEX.x - t * 0.5), 0.0).r; VERTEX += NORMAL * max(n - 0.32, 0.0) * 0.11 * heat;   // never inwards, or the gold below comes through in splinters
 	}
 	fire = vec3(l, UV.x, heat); over = normalize(mat3(MODEL_MATRIX) * NORMAL).y;
 	if (leg) {   // it swings from the shoulder, and what is below the knee trails behind
@@ -32,9 +32,9 @@ void fragment() {
 	else if (fire.y > 2.5) f = 0.62 + (n - 0.45) * 0.5;
 	else {   // the body: long streaks that run from the breast to the tail, bright where it is full, coral where it turns away, gold shows through
 		vec2 q = vec2(at.z * 0.34 - t * 0.85 + mood.x, at.y * 1.25 + at.x * 0.9 - at.z * 0.30 + sin(at.z * 5.0 + t * 4.0) * 0.05); float s = texture(noise_t, q).r, s2 = texture(noise_t, q * vec2(2.1, 1.7) - vec2(t * 0.7, 0.0)).b;
-		f = -0.02 + 0.50 * face + 0.13 * over + (s - 0.45) * 0.85 + (s2 - 0.5) * 0.40 - 0.14 * dark;
+		f = -0.02 + 0.50 * face + 0.13 * over + (s - 0.45) * 0.85 + (s2 - 0.5) * 0.40 - 0.14 * dark * heat;
 	}
-	f = mix(f - 0.30, f, heat); if (!tongue) f = max(f, 0.14 * smoothstep(0.5, 0.9, heat)); if (f < (tongue ? 0.04 : 0.10)) discard;
+	f = mix(f - 0.30, f, heat); if (!tongue) f = max(f, 0.14 * max(smoothstep(0.5, 0.9, heat), step(0.5, dark)));   // burning low it tears and gold shows. At night gold would be a black hole, there it is an ember if (f < (tongue ? 0.04 : 0.10)) discard;
 	vec3 c = mix(mix(vec3(0.98, 0.32, 0.22), vec3(1.0, 0.68, 0.22), smoothstep(0.05, 0.28, f)), vec3(1.0, 0.96, 0.76), smoothstep(0.36, 0.72, f * (0.75 + 0.35 * face)));
 	c = mix(mix(c, vec3(1.0, 0.44, 0.30), 0.5), c, smoothstep(0.2, 0.8, heat)); if (lamp) c = mix(c, mix(vec3(1.0, 0.24, 0.20), vec3(1.0, 0.62, 0.46), smoothstep(0.35, 0.9, f)), mood.y);
 	ALBEDO = c * mix(0.74, 1.12, heat) * mix(1.0, 0.46, dark);   // the eye opens at night: what glows would burn out to white

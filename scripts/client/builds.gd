@@ -185,6 +185,7 @@ func throw(p: Vector2) -> void:
 	for b: Factory.B in fac.machines: if b.kind == "catapult" and b.center().distance_to(p) < 3.5: thrown[b.id] = clock; _aim(b.id)
 
 func _arm(b: Factory.B) -> void:
+	if b.type == "beacon": posts[b.id] = b
 	if b.type == "door": doors[b.id] = Color(0, 0, 0, -99.0); _aim(b.id)
 	if b.kind in ["turret", "harpoon"]: guns[b.id] = {yaw = 0.0, from = 0.0, to = 0.0, since = -99.0, shot = -99.0, wait = randf_range(0.5, 6.0), prey = null, hot = false, big = b.kind == "harpoon", side = 1.0}; _aim(b.id)
 ## Belts and tracks next to a changed building may bend differently now. Call after the change.
@@ -196,7 +197,6 @@ const POST := [Vector3.ZERO, Vector3(1.08, 0, 0), Vector3(1.08, 0, 0), Vector3(-
 func post_at(pos: Vector2i) -> Transform3D:
 	var q := fac.rails.shape(pos.x, pos.y); var at: Vector3 = Basis(Vector3.UP, yaw(q.y)) * POST[q.x] + Vector3(pos.x * 2.0 + 1.0, 0, pos.y * 2.0 + 1.0); at.y = t.height(at.x, at.z); return Transform3D(Basis(Vector3.UP, yaw(q.y)), at)
 func added(b: Factory.B, now := false) -> void:
-	if b.type == "beacon": posts[b.id] = b
 	if sinking.has(b.id): _leave(sinking[b.id][0]); sinking.erase(b.id)
 	touch(b); around(b.pos, b.size); _near(b); _arm(b); if not now: young[b.id] = 0.0
 ## Stonework that comes by itself where a roofed room ends: a parapet and a splayed foot on its outer walls, buttresses

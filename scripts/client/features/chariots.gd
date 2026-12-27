@@ -24,10 +24,14 @@ var _pull := [0.0, 0]; var _pulled := 0.0; var _mine := 0; var _turn := 0.0; var
 var _was := {}                      ## id -> [state, on the move] a moment ago, for what is heard once
 var _adding := false; var _key := []
 var _mm: Array[MultiMeshInstance3D] = []; var _lamp: MultiMeshInstance3D; var _lamp_t := 0.0; var _drawn: Array = []
+var _lights: Array[OmniLight3D] = []; var _trails := []   ## four lights and three trails of dust and sparks go to the nearest
 
 func _ready() -> void:
 	for i in 7: var m := Mats.multi(Mats.model(MODELS[i])[1 if i == 3 else 0].mesh, ROOM[i]); m.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 400, 2400)); add_child(m); _mm.append(m)
 	_lamp = Mats.multi(Mats.model("beacon")[0].mesh, 64); _lamp.custom_aabb = _mm[0].custom_aabb; add_child(_lamp)
+	for i in 4: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.80, 0.56); l.omni_range = 16.0; l.omni_attenuation = 1.3; l.light_specular = 0.6; add_child(l); _lights.append(l)
+	var dust: ParticleProcessMaterial = w.fx.proc(1.6, 0.7, Vector2(0.4, 1.6), Vector3(0, 0.6, 0), 80.0, Vector3(1.0, 0.05, 1.2), Vector3(0.4, 0.1, 0.2), 2.6, 0.7); var spark: ParticleProcessMaterial = w.fx.proc(0.7, 0.045, Vector2(0.8, 2.6), Vector3.UP, 60.0, Vector3(0.95, 0.1, 0.3), Vector3(0, -3.0, 0), 1.0)
+	for i in 3: var q := [w.fx.emitter("thin", 34, dust, 1.6), w.fx.emitter("spark", 26, spark, 0.7)]; _trails.append(q); for e: GPUParticles3D in q: e.emitting = false; add_child(e)
 func _rails() -> NativeRails: return w.fac.rails
 func _asleep() -> bool: return w.title or w.player.puppet
 func _is(id: int) -> bool: return w.ents.view.get(id, {}).get("kind", "") == "chariot"
@@ -134,7 +138,7 @@ func _throw(id: int, by: int, out: Vector3) -> void:
 # ---------------------------------------------------------------- every frame
 func step(dt: float) -> void:
 	_now += dt; _run(); if not w.player.tumbling: _said = ""
-	_draw(); _posts(dt); _noise(); if _asleep(): return
+	_draw(); _posts(dt); _noise(); _glow(); _heap(dt); if _asleep(): return
 	_reins(dt); _look(dt); _meet(dt)
 func _draw() -> void:
 	if list.is_empty() and _mm[0].multimesh.visible_instance_count == 0: return
@@ -151,6 +155,19 @@ func _posts(dt: float) -> void:
 	_lamp_t -= dt; if _lamp_t > 0.0: return
 	_lamp_t = 0.15; var l: Array = w.builds.posts.values(); var m := _lamp.multimesh; if l.size() > m.instance_count: m.instance_count = l.size() + 32
 	m.visible_instance_count = l.size(); for i in l.size(): var b: Factory.B = l[i]; m.set_instance_transform(i, w.builds.post_at(b.pos)); m.set_instance_custom_data(i, Color(0, 1, fposmod(b.id * 0.618, 1.0), float(_rails().holder(b.pos.x, b.pos.y) != 0)))
+## At night their fire lights the ground, and whoever goes fast leaves dust and sparks behind its wheels.
+func _glow() -> void:
+	var cam := w.cam_pos(); var near := []; for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e: near.append([cam.distance_squared_to(_car(id, 0).origin), id, e.state])
+	near.sort_custom(func(a, b): return a[0] < b[0]); var dark: float = w.builds.dark
+	for i in 4:
+		var l := _lights[i]; l.visible = i < near.size() and dark > 0.01 and near[i][0] < 40000.0; if l.visible: l.position = _car(near[i][1], 0) * Vector3(0, 1.9, -1.4); l.light_energy = dark * 5.0 * (0.25 if near[i][2] == "low" else 1.0)
+	near = near.filter(func(q): return speed(q[1]) > 4.0 and q[0] < 14400.0)
+	for i in 3: for e: GPUParticles3D in _trails[i]: e.emitting = i < near.size() and Settings.v.particles >= 0.05; if e.emitting: e.position = _car(near[i][1], 0) * Vector3(0, 0.15, 0.4)
+## What lies in a stop rises and falls with its stock.
+func _heap(dt: float) -> void:
+	for id: int in stops:
+		var b: Factory.B = w.fac.all.get(id); if b == null: continue
+		var full: float = b.data.get("full", 0.0); var to := clampf(float(_sum(stock.get(id, {}))) / b.def.cap, 0.0, 1.0); if full != to: b.data.full = move_toward(full, to, dt * 0.4); w.builds._act(id)
 func _noise() -> void:
 	for id: int in list:
 		var e: Dictionary = w.ents.view.get(id, {}); if e.is_empty(): continue
@@ -169,7 +186,7 @@ func open(id := 0) -> void: at = id if id else at; _adding = false; w.hud.open("
 ## What a stop is called, for whoever stands before it.
 func called(b: Factory.B) -> String: return stops[b.id][0] if stops.has(b.id) else b.def.name
 func page() -> Array: return ["chariots", "Chariots"] if list or stops else []
-func page_size() -> Vector2: return Vector2(940, 610)
+func page_size() -> Vector2: return Vector2(996, 610)
 func _here() -> bool: return w.hud.win != null and w.hud.tab == "chariots"
 ## Draws the window again when something in it came, went or changed its place. What only counts up and down does so by itself.
 func _changed() -> void:
@@ -232,11 +249,11 @@ func _chariot(v: Control, id: int) -> void:
 	if c.orders.is_empty() and not _adding: rows.add_child(UI.label("It stands until you give it a stop.", 15, UI.DIM))
 	for i: int in c.orders.size(): rows.add_child(_row(id, c, i))
 	if _adding: rows.add_child(_choose(id, c))
-	w.hud._scroll(v, rows, Vector2(600, 270)); var f := UI.h(12); v.add_child(f); if not _adding: var add := UI.button("Add a stop", func(): _adding = true; _again(), c.orders.is_empty()); add.disabled = stops.is_empty() or c.orders.size() >= D.orders; f.add_child(add)
+	w.hud._scroll(v, rows, Vector2(656, 270)); var f := UI.h(12); v.add_child(f); if not _adding: var add := UI.button("Add a stop", func(): _adding = true; _again(), c.orders.is_empty()); add.disabled = stops.is_empty() or c.orders.size() >= D.orders; f.add_child(add)
 	f.add_child(UI.gap()); f.add_child(UI.button("Send away", func(): Net.send("chariot_away", [id]); at = 0))
 func _order(id: int, c: Dictionary) -> void: _ask("chariot_orders", [id, c.orders.duplicate(true)])
 func _row(id: int, c: Dictionary, i: int) -> Control:
-	var o: Array = c.orders[i]; var p := UI.card(5, i == c.at); var r := UI.h(6); p.add_child(r); var l := UI.label(stops[o[0]][0] if stops.has(o[0]) else "", 15, UI.BONE, "body", 600 if i == c.at else 400); l.custom_minimum_size.x = 130; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
+	var o: Array = c.orders[i]; var p := UI.card(5, i == c.at); var r := UI.h(6); p.add_child(r); r.add_child(Control.new()); var l := UI.label(stops[o[0]][0] if stops.has(o[0]) else "", 15, UI.BONE, "body", 600 if i == c.at else 400); l.custom_minimum_size.x = 130; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
 	if o[1] == WAIT:
 		for k in [["−", -5], ["", 0], ["+", 5]]:
 			if k[1] == 0: var s := UI.label("%d s" % o[2], 14); s.custom_minimum_size.x = 40; s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(s); continue

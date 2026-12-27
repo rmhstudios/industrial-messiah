@@ -900,6 +900,7 @@ func _ui() -> void:
 			"voices": Voice.staged = [[1, 0.12, true], [2, 0.08, false], [3, 0.15, true], [4, 0.03, true]]
 			"fruit": w.feature("fruit").use(p.target); w.feature("fruit").hold = 0.8; w.feature("fruit").step(0.001); await get_tree().process_frame; w.feature("fruit").step(0.0)
 			"curses": w.feature("fruit").step(0.01)
+			"blessed": await get_tree().process_frame; w.feature("sabbath").step(0.0)
 			"silent": Net.quiet = 99.0; h.toast("Tahn   Serpent at the second field", "chat"); p.target = {use = "stores", text = "Open the stores"}
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 		if UI_WINDOWS.has(q):

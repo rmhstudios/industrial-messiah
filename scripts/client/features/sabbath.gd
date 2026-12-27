@@ -18,7 +18,9 @@ func state(d: Dictionary) -> void:
 	elif now and not was: w.hud.big("The seventh day", "", UI.SPICE, 4.0, false, "rest")
 	elif was and not now: w.hud.toast("And they were refreshed. Machines run %d %% faster until the next seventh day." % _faster() if days > 0 else "They went back to work", "good" if days > 0 else "info")
 	_new = false
-func step(dt: float) -> void: w.sky.gold = move_toward(w.sky.gold, float(rest > 0.0), dt / DAWN)
+func step(dt: float) -> void:
+	w.sky.gold = move_toward(w.sky.gold, float(rest > 0.0), dt / DAWN)
+	if plate.visible: plate.modulate.a = 0.0 if w.hud.hint_box.visible and plate.get_global_rect().intersects(w.hud.hint_box.get_global_rect()) else 1.0   # a large interface on a small screen has no room for all
 ## The plate as it will hang there, for a moment behind the cover.
 func warm(_stand: Node3D) -> void:
 	plate.visible = true; for i in 4: await get_tree().process_frame

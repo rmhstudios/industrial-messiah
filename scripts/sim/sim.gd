@@ -43,7 +43,7 @@ var raid := {}; var raid_t := 1500.0; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", jonah = "res://scripts/sim/parts/jonah.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -578,11 +578,18 @@ func seat_pos(p: P) -> Vector3:
 	var e: Ent = ents[p.on]; return Vector3(e.pos.x, (e.y if e.kind in Data.FLIES else terrain.height(e.pos.x, e.pos.y)) + 1.5, e.pos.y)
 ## Beside a vehicle that is still there, behind a friend, else right below. Not inside a building.
 func _footing(p: P) -> Vector3:
-	var at := seat_pos(p); var e: Ent = ents.get(p.on); if e: at += Vector3(cos(e.yaw), 0, -sin(e.yaw)) * ((Data.GIANTS[e.sub].half.x if Data.GIANTS.has(e.sub) else 4.0) + 2.0)
+	var at := seat_pos(p); var e: Ent = ents.get(p.on); if e: at += _aside(e, 2.0)
 	var by: P = players.get(-p.on); if by: at += Vector3(sin(by.yaw), 0, cos(by.yaw))
-	var o := Vector2(at.x, at.z); for i in 90:
-		var q := o + Vector2.from_angle(i * 2.4) * sqrt(i); var b := _tile(q); if b == null or Factory.beltlike(b): o = q; break
-	var y := terrain.height(o.x, o.y); var floor_ := fac.deck(Vector3(o.x, at.y, o.y)); return Vector3(o.x, y if is_nan(floor_) else maxf(y, floor_), o.y)
+	return _unbuilt(at)
+## To its right, so many metres from its side.
+func _aside(e: Ent, gap: float) -> Vector3: return Vector3(cos(e.yaw), 0, -sin(e.yaw)) * ((Data.GIANTS[e.sub].half.x if Data.GIANTS.has(e.sub) else 4.0) + gap)
+## The ground there or as near as nothing is built on it.
+func _unbuilt(at: Vector3) -> Vector3:
+	for i in 90:
+		var q := Vector2(at.x, at.z) + Vector2.from_angle(i * 2.4) * sqrt(i); var b := _tile(q); if b == null or Factory.beltlike(b): return ground(Vector3(q.x, at.y, q.y))
+	return ground(at)
+## What somebody at that height stands on: indoors the floor.
+func ground(at: Vector3) -> Vector3: var y := terrain.height(at.x, at.z); var floor_ := fac.deck(at); return Vector3(at.x, y if is_nan(floor_) else maxf(y, floor_), at.z)
 func _seats() -> void:
 	for p: P in players.values():
 		if p.on == 0: continue
@@ -617,9 +624,17 @@ func _safe(p: P) -> bool:
 	for q: Part in parts.values(): if q.safe(p): return true
 	return false
 func kill_player(p: P) -> void:
-	_exit(p); let_go(p); holder_gone(-p.peer); p.hp = 0.0; p.dead = 8.0; p.deaths += 1; p.pack = {}; toast(p.name + " fell", "bad"); emit.call("died", p.deaths, p.peer)
+	var under: Ent = ents.get(p.vehicle if p.vehicle else p.worm); _exit(p); let_go(p); holder_gone(-p.peer); p.pos = _lies(p, under); p.hp = 0.0; p.deaths += 1
+	if parts.lazarus.lay(p): p.dead = Data.LAZARUS.wait
+	else: p.dead = Data.LAZARUS.soon; p.pack = {}
+	toast(p.name + " fell", "bad"); emit.call("died", p.deaths, p.peer)
 	if p.deaths >= 10: ach("egg_ghola", p.peer)
 	happen("fell", p.name)
+
+## Where a friend can get at them: on the ground, beside what they drove or rode. That may break just now, and they are no longer in it.
+func _lies(p: P, under: Ent) -> Vector3:
+	if under == null: for e: Ent in ents.values(): if e.kind in ["harvester", "thopter", "airlifter"] and e.pos.distance_to(p.p2()) < 1.0: under = e; break
+	return _unbuilt(terrain.at(under.pos) + _aside(under, 1.5)) if under else ground(p.pos)
 
 func has_gear(p: P, id: String) -> bool: return id in gear.get(p.name, []) or id in gear.get("*", [])
 func _bag(p: P) -> float: return Data.GEAR.bag.water if has_gear(p, "bag") else 1.0
@@ -679,7 +694,7 @@ func _players(dt: float) -> void:
 		if p.press != "" and p.press_t <= 0.0: refund({p.press: Data.PRESS_MAKES}); p.press = ""   # it goes on while you do something else
 		if p.dead > 0.0:
 			p.dead -= dt
-			if p.dead <= 0.0: p.hp = Data.PLAYER_HP; p.dead = 0.0; p.water = 100.0; p.parched = 0; let_go(p); p.pos = _arrival(p.peer); emit.call("spawn", p.pos, p.peer); happen("rose", p.name)
+			if p.dead <= 0.0: p.hp = Data.PLAYER_HP; p.dead = 0.0; p.water = 100.0; p.parched = 0; let_go(p); p.pack = {}; p.pos = _arrival(p.peer); emit.call("spawn", p.pos, p.peer); parts.lazarus.risen(p)
 			continue
 		p.cd = maxf(0.0, p.cd - dt); p.dodge = maxf(0.0, p.dodge - dt); p.block_t = p.block_t + dt if p.block else 0.0; p.hurt_t = maxf(0.0, p.hurt_t - dt)
 		if p.hurt_t <= 0.0: p.hp = minf(Data.PLAYER_HP, p.hp + dt * 6.0) if p.water > 0.0 else p.hp; p.shield_hp = minf(60.0, p.shield_hp + dt * 12.0) if p.shield else 0.0

@@ -1561,16 +1561,16 @@ def grove(M):   # three young olives in a ring of loose stones, a jar to water t
 @model
 def thorn(M):   # "Thorns also and thistles": briars from bank to bank of a stream, which runs along y. The water shows between them
     M.fine = 99; rng = random.Random(31)
-    for x, y0, y1, h, r in ((-1,-.90,-.22,.68,.050),(1,-.40,.50,.88,.058),(-1,.30,.92,.72,.048)):
-        P = spline([(x*1.09,y0,-.12),(x*.96,y0+(y1-y0)*.10,.44),(x*.42,y0+(y1-y0)*.36,h),(-x*.30,y0+(y1-y0)*.68,h*.94),(-x*.90,y0+(y1-y0)*.93,.52),(-x*1.09,y1,-.12)], 4); M.tube('bark', P, r, 7, r*.45)
+    for x, y0, y1, h, r in ((-1,-.90,-.22,.70,.064),(1,-.40,.50,.90,.074),(-1,.30,.92,.74,.060)):
+        P = spline([(x*1.09,y0,-.12),(x*.96,y0+(y1-y0)*.10,.44),(x*.42,y0+(y1-y0)*.36,h),(-x*.30,y0+(y1-y0)*.68,h*.94),(-x*.90,y0+(y1-y0)*.93,.52),(-x*1.09,y1,-.12)], 4); M.tube('pit', P, r, 7, r*.5)
         for i in range(1, len(P)-1, 1):
-            d = (P[i+1]-P[i-1]).normalized(); a = i*2.4+y0; e = (side(d)*cos(a)+d.cross(side(d))*sin(a)+d*.25).normalized(); bm = bmesh.new(); u = side(e); v = e.cross(u); q = [bm.verts.new(P[i]+(u*cos(k*tau/3)+v*sin(k*tau/3))*.034) for k in range(3)]; t = bm.verts.new(P[i]+e*(.155+.035*(i % 3)))
+            d = (P[i+1]-P[i-1]).normalized(); a = i*2.4+y0; e = (side(d)*cos(a)+d.cross(side(d))*sin(a)+d*.25).normalized(); bm = bmesh.new(); u = side(e); v = e.cross(u); q = [bm.verts.new(P[i]+(u*cos(k*tau/3)+v*sin(k*tau/3))*.040) for k in range(3)]; t = bm.verts.new(P[i]+e*(.185+.035*(i % 3)))
             for k in range(3): bm.faces.new((q[k], q[(k+1) % 3], t))
             put(M, 'sail', bm, smooth=False)
         leaves(M, 'stem', [(P[i], Vector((rng.gauss(0,1), rng.gauss(0,1), .6)), .25, .12, rng.random()*tau) for i in (3,4,6,7,8,10,11,13,15,16)])
     for x, y, z, s in ((-.88,.02,.80,1.),(.90,-.66,.68,.85)):   # thistles on the banks
-        q = Vector((x,y,z)); M.tube('stem', [(x*1.04,y,.0),(x*1.02,y+.03,z*.5),q], .026, 5, .020); M.lathe('stem', q, [(.02,-.03),(.095*s,.02),(.11*s,.09),(.07*s,.14)], 9)
-        leaves(M, 'petal', [(q+Vector((0,0,.11)), Vector((cos(a)*w, sin(a)*w, 1)), .23*s, .065, a) for w, n in ((.85,9),(.35,6)) for a in [k/n*tau+w for k in range(n)]]); leaves(M, 'stem', [(Vector((x*1.03,y,.12+.16*k)), Vector((cos(k*2.2), sin(k*2.2), .5)), .26-.03*k, .08, 0) for k in range(4)])
+        q = Vector((x,y,z)); M.tube('stem', [(x*1.04,y,.0),(x*1.02,y+.03,z*.5),q], .026, 5, .020); M.lathe('stem', q, [(.02,-.03),(.11*s,.02),(.13*s,.10),(.085*s,.16)], 9)
+        leaves(M, 'petal', [(q+Vector((0,0,.12)), Vector((cos(a)*w, sin(a)*w, 1)), .29*s, .085, a) for w, n in ((.85,9),(.35,6)) for a in [k/n*tau+w for k in range(n)]]); leaves(M, 'stem', [(Vector((x*1.03,y,.12+.16*k)), Vector((cos(k*2.2), sin(k*2.2), .5)), .26-.03*k, .08, 0) for k in range(4)])
 @model
 def rack(M):   # a cupboard with two arches: oil and wine in jars, bread, fruit, scrolls, folded linen
     M.fine = .5; rng = random.Random(11)

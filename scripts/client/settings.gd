@@ -14,6 +14,7 @@ const DEFS := {
 	scale = ["Render scale", "Display", "range", 0.77, [0.33, 1.5, 0.01], [0.5, 0.6, 0.67, 0.77, 1.0], "Resolution of the 3D world before upscaling. Lower is faster."],
 	dynres = ["Dynamic resolution", "Display", "bool", false, [], [true, true, false, false, false], "Lowers render scale to hold the target frame rate. Always on with the automatic preset."],
 	target = ["Target frame rate", "Display", "range", 60, [30, 240, 1], [60, 60, 60, 60, 60], "Only for dynamic resolution."],
+	gen = ["Frame generation", "Display", "opt", 0, ["Off", "2x", "3x", "4x"], [], "Up to four times as many pictures from the same graphics card. Best from 40 fps up without it."],
 	fps = ["Frame rate limit", "Display", "opt", 0, ["Unlimited", "30", "60", "90", "120", "144", "240"], [], ""],
 	vsync = ["V-Sync", "Display", "opt", 1, ["Off", "On", "Adaptive", "Mailbox"], [], ""],
 	window = ["Window", "Display", "opt", 0, ["Windowed", "Borderless", "Exclusive fullscreen"], [], ""],
@@ -129,23 +130,40 @@ func use_preset(i: int, doit := true, by_hand := true) -> void:
 
 func apply() -> void:
 	if DisplayServer.get_name() == "headless": changed.emit(); return
-	var vp := get_viewport(); _step = first_step(v.scale) if auto else 0; _wait = 4.0; RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), v.dynres or auto); var up: int = v.upscaler
+	_step = first_step(v.scale) if auto else 0; _wait = 4.0; view(get_viewport()); if scene: view(scene)
+	RenderingServer.directional_shadow_atlas_set_size([256, 1024, 2048, 4096, 8192][v.shadow], v.shadow < 4)
+	RenderingServer.directional_soft_shadow_filter_set_quality([0, 0, 2, 3, 4][v.shadow])   # low: a hard edge. A soft one from few samples is a pattern of dots
+	RenderingServer.environment_set_ssao_quality([0, 1, 2, 2, 3][clampi(preset if preset >= 0 else 3, 0, 4)], true, 0.5, 2, 50, 300)
+	if not temp:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v.gen > 0 and v.fps == 0 and v.vsync in [0, 3] else v.vsync)   # the screen has to set the beat, or the made pictures all come at once
+		if v.window != _mode: _mode = v.window; DisplayServer.window_set_mode([DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][v.window])   # only on a real change: on a Mac each call can start the full-screen animation again
+	cap(); get_window().content_scale_factor = v.ui
+	changed.emit()
+
+## The picture of the world: the window itself, or with frame generation one of its own. `shown` pictures come from each one that is drawn, see Between.
+var scene: Viewport; var shown := 1; var world_ms := 0.0
+func view(vp: Viewport) -> void:
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), v.dynres or auto); var up: int = v.upscaler
 	if up >= 3 and OS.get_name() != "macOS": up = 2
 	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2, Viewport.SCALING_3D_MODE_METALFX_SPATIAL, Viewport.SCALING_3D_MODE_METALFX_TEMPORAL][up] if v.scale < 1.0 or up in [2, 4] else Viewport.SCALING_3D_MODE_BILINEAR   # these two also smooth edges at full size
-	vp.scaling_3d_scale = minf(v.scale, 1.0) if up > 0 or auto else v.scale
+	vp.scaling_3d_scale = part(minf(v.scale, 1.0) if up > 0 or auto else v.scale)
 	vp.fsr_sharpness = 0.3
 	vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][v.aa] if v.aa < 3 else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.use_taa = v.aa == 3 and up != 2 and up != 4
 	vp.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_4X][v.aa - 4] if v.aa > 3 and not (v.rt > 0 and RT.supported()) else Viewport.MSAA_DISABLED
 	vp.mesh_lod_threshold = 1.5 / maxf(0.1, v.lod)
-	RenderingServer.directional_shadow_atlas_set_size([256, 1024, 2048, 4096, 8192][v.shadow], v.shadow < 4)
-	RenderingServer.directional_soft_shadow_filter_set_quality([0, 0, 2, 3, 4][v.shadow])   # low: a hard edge. A soft one from few samples is a pattern of dots
-	RenderingServer.environment_set_ssao_quality([0, 1, 2, 2, 3][clampi(preset if preset >= 0 else 3, 0, 4)], true, 0.5, 2, 50, 300)
-	if not temp:
-		DisplayServer.window_set_vsync_mode(v.vsync)
-		if v.window != _mode: _mode = v.window; DisplayServer.window_set_mode([DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][v.window])   # only on a real change: on a Mac each call can start the full-screen animation again
-	cap(); get_window().content_scale_factor = v.ui
-	changed.emit()
+func part(s: float) -> float: return fit(s, (scene if scene else get_viewport()).size.x, shown) if v.upscaler in [2, 3, 4] else s
+## The engine shifts the picture by a part of a pixel from frame to frame, in a round as long as the render scale asks for. Drawing every second frame
+## would only ever meet half of the round, and edges would shimmer. So the next smaller scale is taken whose round does not divide like that.
+static func fit(s: float, wide: int, every: int) -> float:
+	if every < 2 or wide < 16: return s
+	for i in 60:
+		var t := s - i * 0.004; if t < 0.33: break
+		var r := int(8.0 * pow(float(wide) / int(wide * t), 2.0)); if (r % 2 != 0 or every % 2 != 0) and (r % 3 != 0 or every != 3): return t
+	return s
+## Graphics time for each picture that is shown, in ms. 0 where the driver does not tell.
+func spent() -> float:
+	var g := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()); return g if scene == null else g + world_ms / shown
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: away = true; cap()
@@ -166,12 +184,12 @@ func _process(dt: float) -> void:
 	if _apply_in >= 0.0: _apply_in -= dt; if _apply_in < 0.0: apply()
 	if _save_in >= 0.0: _save_in -= dt; if _save_in < 0.0: _write()
 	if not (v.dynres or auto) or away or calm or trying or DisplayServer.get_name() == "headless": return
-	var vp := get_viewport(); var g := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()); var hz := DisplayServer.screen_get_refresh_rate(); var want := goal() if auto else 1000.0 / float(v.target)
+	var vp := scene if scene else get_viewport(); var g := spent(); var hz := DisplayServer.screen_get_refresh_rate(); var want := goal() if auto else 1000.0 / float(v.target)
 	if g <= 0.0: want = maxf(want, 1000.0 / minf(hz if hz > 0.0 else 60.0, Engine.max_fps if Engine.max_fps > 0 else 1e9))   # no more than the screen shows
 	_avg = lerpf(_avg, felt(g, minf(dt * 1000.0, want * 4.0), want), 0.06); _t += dt; if _t < 0.7: return
 	_all += 1; _low += int(auto and _step > first_step(v.scale) + 1); _t = 0.0; var i := next_step(_step, _avg, want); _calm = _calm + 0.7 if i < _step else 0.0
 	if i == _step or (i < _step and _calm < _wait): return
-	_wait = minf(_wait * 2.0, 600.0) if i > _step else _wait; _calm = 0.0; _avg *= cost(i) / cost(_step); _step = i; _t = -0.5; vp.scaling_3d_scale = STEPS[i] if auto else clampf(v.scale * STEPS[i], 0.33, 1.5)
+	_wait = minf(_wait * 2.0, 600.0) if i > _step else _wait; _calm = 0.0; _avg *= cost(i) / cost(_step); _step = i; _t = -0.5; vp.scaling_3d_scale = part(STEPS[i] if auto else clampf(v.scale * STEPS[i], 0.33, 1.5))
 ## The step that comes closest to a render scale. With the automatic preset steps are shares of the full picture, so a card with time left goes past what the preset asks for.
 static func first_step(s: float) -> int:
 	var b := 0; for i in STEPS.size(): if absf(STEPS[i] - s) < absf(STEPS[b] - s): b = i

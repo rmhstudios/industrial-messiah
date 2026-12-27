@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/between.gdshader" id="1_hhryu"]
+
+[resource]
+shader = ExtResource("1_hhryu")
+shader_parameter/ahead = 0.0
+shader_parameter/turn = Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+shader_parameter/lens = Vector4(0, 0, 0, 0)

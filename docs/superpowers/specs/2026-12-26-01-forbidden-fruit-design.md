@@ -19,7 +19,7 @@
 | Fruitfulness | Machines 3 % faster |
 | Abundance | Harvesters and spires dig 2 % faster |
 | Dominion | Eyes, bows and watchmen strike 15 % harder |
-| Discernment | The market takes 2 % more before prices fall |
+| Discernment | The market takes 1 % more before prices fall |
 | Lightness | Everybody walks and runs 6 % faster |
 | Increase | Stores hold 20 % more |
 | Husbandry | Fields grow back 15 % faster |
@@ -45,7 +45,7 @@ The pair is drawn when the fruit ripens, from the world's own dice, and kept in 
 **Rules.** This is not a prank in the sense of the three rules: no one is singled out. But a host may choose, under *World rules*, that the fruit asks: `rules.fruit_free = true` by default; off, only the host may bite.
 
 ## Balance
-Seventeen ranks give up to sixteen fruits. All of them eaten must keep the campaign within 30 to 75 h: the balance bot gets `fruit=1` (eats at once) beside the usual run without. If eating all falls under 30 h, lower the gifts, not the curses. That holds for every crew in each of eight orders of gifts, which is why the four gifts that shorten the way are small.
+Seventeen ranks give up to sixteen fruits. All of them eaten must keep the campaign within 30 to 75 h: the balance bot gets `fruit=1` (eats at once) beside the usual run without. If eating all falls under 30 h, lower the gifts, not the curses. That holds for every crew in each order of gifts that was played (eight for one and two people, 24 for four, 64 for eight; the shortest is 30.1 h), which is why the four gifts that shorten the way are small.
 
 ## Tests
 Ripens on rank, holds one, replaced at the next. Bite by two players in the same tick: one wins, the other is told nothing was left. Gift and curse act and end. Kept across saving in the middle of a curse. No gift a third time. Old save gets a tree that overlaps no building, and one fruit on it if its first rank is behind it. Screenshots: tree by day and at night, the message, the fig leaves.

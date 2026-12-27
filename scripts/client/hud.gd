@@ -310,17 +310,18 @@ func toast(t: String, kind := "info") -> void:
 	g.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; g.add_child(l); toasts.add_child(g); if toasts.get_child_count() > (2 if kind != "chat" else 5): var old := toasts.get_child(0); toasts.remove_child(old); old.queue_free()
 	g.modulate.a = 0.0; var a := g.create_tween(); a.tween_property(g, "modulate:a", 1.0, 0.2); a.tween_interval(6.0 if kind != "chat" else 10.0); a.tween_property(g, "modulate:a", 0.0, 0.6); a.tween_callback(g.queue_free); if kind != "info": Sfx.play({good = "good", bad = "bad"}.get(kind, "note"))
 ## One after the other, each for as long as it needs. now: a warning does not wait, and what it cut off is said again after it.
-func big(t: String, sub: String, c := UI.BONE, hold := 4.5, now := false) -> void:
+func big(t: String, sub: String, c := UI.BONE, hold := 4.5, now := false, sound := "") -> void:
 	if banner.visible and _news and _news.is_running():
-		if not now: _later.append([t, sub, c, hold]); return
+		if not now: _later.append([t, sub, c, hold, false, sound]); return
 		if _said: _later.push_front(_said)
 	_said = [] if now else [t, sub, c, hold]; if _news: _news.kill()
+	if sound: Sfx.play(sound)   # with the words, however long they waited
 	if is_instance_valid(_deed): _deed.visible = false   # one thing at a time under the lintel
 	ban_t.text = t; ban_t.add_theme_color_override("font_color", c); ban_s.text = sub; banner.visible = true; banner.reset_size(); var y := top.size.y - 14.0 if top.visible else 26.0; banner.position.y = -banner.size.y; Sfx.play("open", null, 0.5); _news = banner.create_tween(); _news.tween_property(banner, "position:y", y, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); _news.tween_interval(hold); _news.tween_property(banner, "position:y", -banner.size.y - 20.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); _news.tween_callback(_news_over)
 var _news: Tween; var _said := []; var _later := []; var _deed: UI.Plate
 func _news_over() -> void:
 	banner.visible = false; _said = []; if _later: big.callv(_later.pop_front())
-func prophecy(l: int) -> void: big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0); Sfx.play("prophecy"); if win: _rebuild.call_deferred()
+func prophecy(l: int) -> void: big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0, false, "prophecy"); if win: _rebuild.call_deferred()
 func achievement(id: String) -> void: ach_q.append(id); if not ach_busy: _next_ach()
 ## Deeds wait: not in the first ten minutes, not in a fight, not over other news.
 func _calm() -> bool:

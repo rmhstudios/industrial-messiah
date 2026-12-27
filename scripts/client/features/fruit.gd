@@ -94,6 +94,7 @@ func _draw(mine: bool) -> void:
 	_ring.value = clampf(hold / Data.FRUIT.hold, 0.0, 1.0); _ring.shown = _ring.value; _ring.queue_redraw()
 	_ring.size = _ring.custom_minimum_size; _ring.position = key.global_position - w.hud.main.global_position + Vector2(key.size.x + 4.0 - _ring.size.x, (key.size.y - _ring.size.y) * 0.5)   # clear of the words
 ## Everything at once behind the cover: letters, rings, signs and leaves.
-func warm(_stand: Node3D) -> void:
+func warm(stand: Node3D) -> void:
+	var s := _star.duplicate(); s.transform = Transform3D(Basis().scaled(Vector3.ONE * 0.05), Vector3.ZERO); stand.add_child(s)
 	_behind = 1; _show(); for i in 4: await get_tree().process_frame
 	_behind = 0; _show()

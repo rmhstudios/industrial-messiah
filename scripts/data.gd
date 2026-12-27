@@ -56,7 +56,7 @@ const FRUIT := {away = 16.0, far = 90.0, room = 7.0, reach = 9.0, hold = 1.5, cu
 		fruitfulness = {name = "Fruitfulness", say = "Machines %d %% faster", key = "machines", gain = 0.03},
 		abundance = {name = "Abundance", say = "Harvesters and spires dig %d %% faster", key = "digging", gain = 0.02},
 		dominion = {name = "Dominion", say = "Eyes, bows and watchmen strike %d %% harder", key = "strike", gain = 0.15},
-		discernment = {name = "Discernment", say = "The market takes %d %% more before prices fall", key = "market", gain = 0.02},
+		discernment = {name = "Discernment", say = "The market takes %d %% more before prices fall", key = "market", gain = 0.01},
 		lightness = {name = "Lightness", say = "Everybody walks and runs %d %% faster", key = "pace", gain = 0.06},
 		increase = {name = "Increase", say = "Stores hold %d %% more", key = "stores", gain = 0.20},
 		husbandry = {name = "Husbandry", say = "Fields grow back %d %% faster", key = "regrow", gain = 0.15},

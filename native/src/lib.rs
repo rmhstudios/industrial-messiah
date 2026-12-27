@@ -15,6 +15,7 @@ mod mac_rays;
 mod mic;
 mod noise;
 mod ride;
+mod rooms;
 mod sand;
 mod saves;
 mod spice;

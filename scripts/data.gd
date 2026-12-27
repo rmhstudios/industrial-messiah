@@ -37,14 +37,14 @@ const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues =
 const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift"]
 const FOLD := 20.0                 ## seconds to come down once nobody can fly
 
-## Living and withered land, 0 to 1. At `alive` all gifts of the one are there, at `dry` all of the other, in the middle there is neither (native/src/land.rs knows
+## Living and withered land, 0 to 1. At `alive` all gifts of the one are there, at `dry` all of the other, at `neither` none (native/src/land.rs knows
 ## the limits, too). more: part of crafts that give one more. fast: how much quicker machines are on withered land. lily: what dew lilies and wind flowers gain and lose.
 ## field: how much sooner manna is back. heal, wither: seconds from one end to the other. grove: metres it reaches, metres of full healing, how much.
-## smoke: what a machine takes from the land. clean: those that take nothing. dig: the same for harvesters, with metres. water: how much less the sun takes. mend: health a second.
-## thorn: seconds until one more grows on every `per` streams, share of them at once, speed that is left, metres a blow reaches.
-const LAND := {alive = 0.65, dry = 0.25, more = 0.06, fast = 0.12, lily = 0.20, field = 0.25, heal = 600.0, wither = 240.0,
-	grove = {reach = 26.0, full = 10.0, by = 0.6}, smoke = 0.8, clean = ["windtrap"], dig = {by = 0.9, reach = 15.0, giant = 34.0}, water = 0.5, mend = 1.0,
-	thorn = {every = 240.0, per = 100.0, most = 0.06, pace = 0.5, reach = 2.6}}
+## smoke: what a machine takes from the land. clean: those that take nothing. dig: the same for harvesters, with metres. water: how much less the sun takes. mend: health a second. pilgrims: share of them that stays on withered land.
+## thorn: seconds until one more grows on every `per` streams, share of them at once, speed that is left, metres a blow reaches. far, blow: the host believes a blow from that far, and so many at once.
+const LAND := {alive = 0.65, neither = 0.45, dry = 0.25, more = 0.06, fast = 0.12, lily = 0.20, field = 0.25, heal = 600.0, wither = 240.0,
+	grove = {reach = 26.0, full = 10.0, by = 0.6}, smoke = 0.8, clean = ["windtrap"], dig = {by = 0.9, reach = 15.0, giant = 34.0}, water = 0.5, mend = 1.0, pilgrims = 0.5,
+	thorn = {every = 240.0, per = 100.0, most = 0.06, pace = 0.5, reach = 2.6, far = 8.0, blow = 3}}
 
 const VOTE_SHOWN := 6.0             ## seconds everybody may read who voted for what, before the next question
 ## The chronicle. dusk: the hour it is read. lines: chosen then, most: kept of a day, days: kept in all, again: days before a kind is told

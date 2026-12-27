@@ -332,6 +332,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 		if b.def.layer == 2: b.rot = rot & 1
 		b.level = level_for(type, pos, rot); shell[key(type, pos, rot)] = b; all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1; _rooms.clear()
 		if b.def.layer == 2: nat.add_wall(id, pos.x, pos.y, b.rot == 1, b.level)
+		nat.piece(pos.x, pos.y, key(type, pos, rot).z, type == "door", true)
 		return b
 	if b.kind == "belt": var o := at(pos); if o: keep = nat.belt_state(o.id); remove(o)
 	var product := 0
@@ -368,7 +369,7 @@ func remove(b: B) -> void:
 	if not all.has(b.id): return
 	hindered.erase(b.id)
 	_rows.erase(b.id); worn.erase(b.id); b.worn = null
-	if b.kind == "shell": nat.drop_wall(b.id); shell.erase(key(b.type, b.pos, b.rot)); all.erase(b.id); count[b.type] -= 1; _rooms.clear(); return
+	if b.kind == "shell": nat.drop_wall(b.id); var k := key(b.type, b.pos, b.rot); nat.piece(k.x, k.y, k.z, false, false); shell.erase(k); all.erase(b.id); count[b.type] -= 1; _rooms.clear(); return
 	stores.erase(b)
 	nat.remove(b.id); all.erase(b.id); count[b.type] -= 1
 	if beltlike(b): belts -= 1

@@ -73,6 +73,16 @@ func test_climb() -> void:
 	ok(S.guess(RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, "Apple M4 Max") == 3 and S.guess(RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, "Apple M1") == 2 and S.guess(RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, "Intel UHD 620") == 1 and S.guess(RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, "RTX") == 3, "a first guess")
 	for i in 5: var s: float = Settings.DEFS.scale[5][i]; ok(absf(S.STEPS[S.first_step(s)] - s) < 0.02, "%.2f has a step" % s)
 	var kept: Dictionary = Settings.card.duplicate(); var on: bool = Settings.auto; Settings.auto = true; Settings.put("shadow", 2); ok(not Settings.auto, "a setting changed by hand ends it"); Settings.use_preset(3); Settings.auto = on; Settings.card = kept
+func test_between() -> void:
+	var S = Settings.get_script()
+	for wide in [1280, 1920, 2560, 3024, 3840]: for every in [2, 3, 4]: for s in [1.0, 0.88, 0.77, 0.67, 0.59, 0.5]:
+		var t: float = S.fit(s, wide, every); var r := int(8.0 * pow(float(wide) / int(wide * t), 2.0)); var met := {}; for i in r: met[i * every % r] = true
+		ok(met.size() == r and t <= s and t > s - 0.09, "%d wide, 1 of %d drawn: %.2f becomes %.3f, %d of %d places in a pixel" % [wide, every, s, t, met.size(), r])
+	ok(S.fit(0.77, 1920, 1) == 0.77, "every picture drawn: left alone")
+	var a := Transform3D(Basis.from_euler(Vector3(-0.1, 3.1, 0)), Vector3(4, 2, 1)); var b := Transform3D(Basis.from_euler(Vector3(-0.1, -3.1, 0)), Vector3(5, 2, 1)); var c := Between.ahead(a, b, 1.0)
+	ok(c.origin.is_equal_approx(Vector3(6, 2, 1)) and absf(angle_difference(c.basis.get_euler().y, -3.1 + TAU - 6.2)) < 0.01, "goes on the short way round"); ok(Between.ahead(a, b, 0.0).is_equal_approx(b), "and starts where it is")
+	var w := Between.wide(Vector2i(1920, 1080)); ok(w.y == 1080 and w.x > 1920 and (w.x - 1920) % 2 == 0, "wider by whole pixels on both sides")
+	var q := Between.new(); q.w = World.new(); ok(q.step(0.01) == 0.01, "off: every step is one of the world"); q.w.free(); q.free()
 func test_words() -> void:
 	ok(UI.clock(0.0) == "0:00" and UI.clock(61.4) == "1:01" and UI.clock(-5.0) == "0:00", "clock"); ok(UI.clock(3700.0).length() < 8, "hours: " + UI.clock(3700.0))
 	for x in [0.0, 1.0, 999.0, 1000.0, 15300.0, 2.5e6, 7e8]: ok(UI.short(x).length() in range(1, 8), "short %s: %s" % [x, UI.short(x)])

@@ -10,7 +10,7 @@ var mode := NONE; var up := 0                                             ## up:
 var heads: Array = []; var bodies := {}                                   ## the list as the host tells it, see its part. bodies: id -> tablet, see Pattern
 
 func _ready() -> void:
-	Plan.due.clear(); mat.shader = load("res://shaders/ghost.gdshader"); _make_card(); _make_frame()
+	Plan.due.clear(); mat.shader = load("res://shaders/ghost.gdshader"); _make_card(); _make_frame(); process_priority = 95   # after Between
 	for i in POOL: var q := Shards.new(); q.w = w; _shards.append(q); add_child(q)
 func hello(d: Dictionary) -> void: heads = d.get("heads", [])
 func state(_d: Dictionary) -> void:
@@ -251,6 +251,10 @@ func _outline() -> void:
 		var to := Factory.tile(c); var a := _from if _drawn else to; var far := Vector2i.ONE * (int(Data.TABLET.side) - 1); to = a + (to - a).clamp(-far, far); var r := Rect2i(a.min(to), (to - a).abs() + Vector2i.ONE)
 		if r != _rect: _rect = r; _n = Pattern.take(w.fac, r).rows.size() if _drawn else 0; _enclose()
 	_frame.visible = true; _size.visible = _drawn; if not _drawn: return
+	_pin_size()
+## With frame generation the view turns in every frame, the world does not: what hangs on a place in it follows the view.
+func _process(_dt: float) -> void: if _size.is_visible_in_tree() and w.between and not w.between.fresh: _pin_size()
+func _pin_size() -> void:
 	var cam := w.player.cam; var top := Vector3.ZERO; var d := -1.0   # on the side away from you, where it hides nothing
 	for q in [Vector2(0.5, 0), Vector2(0.5, 1), Vector2(0, 0.5), Vector2(1, 0.5)]: var e: Vector2 = (Vector2(_rect.position) + Vector2(_rect.size) * q) * 2.0; var o := Vector3(e.x, _high + 1.0, e.y); var far := o.distance_squared_to(cam.global_position); if far > d: d = far; top = o
 	_size.reset_size(); _size.position = (cam.unproject_position(top) - _size.size * Vector2(0.5, 1.0)).clamp(Vector2.ZERO, w.hud.root.size - _size.size)

@@ -78,6 +78,7 @@ func start() -> void:
 	if a.shot == "eyes": _eyes(); return
 	if a.shot == "desert": _desert(); return
 	if a.shot in ["grove", "river"]: _grove(); return
+	if a.shot == "glide": _glide(); return
 	if a.shot == "bow": _bow(); return
 	if a.shot == "blink": _blink(); return
 	if a.shot == "people": _people(); return
@@ -290,6 +291,8 @@ func _cabs() -> void:
 			if DisplayServer.get_name() == "headless": print("SHOT %s %s at %.1f m/s, eye %s" % [kind, q[0], p.vspd, p.cab.eye.origin - e.node.position]); for k in keys: _key(k, false)
 			if DisplayServer.get_name() == "headless": continue
 			w.tv.update(w.cam_pos(), 0.0); draw.call(true); for i in 4: await get_tree().process_frame
+			for i in int(a.get("row", "0")):   # some in a row, to look at frame generation. "m": made, not drawn
+				await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s_%s_%02d%s.png" % [kind, q[0], i, "" if w.between.fresh or w.between.n < 2 else "m"]); await get_tree().process_frame
 			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s_%s.png" % [kind, q[0]]); print("SHOT %s %s at %.1f m/s, %d draws, %d triangles" % [kind, q[0], p.vspd, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 			for k in keys: _key(k, false)
 	get_tree().quit()
@@ -533,6 +536,26 @@ func _grove() -> void:
 		await RenderingServer.frame_post_draw
 		if k % every == 0: get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%02d.png" % i); i += 1
 	print("SHOT grove"); get_tree().quit()
+## `--shot glide`: you walk and look around, always the same way. Once as it is and once with --set-gen 1, 2 or 3, at --fixed-fps 60, and tests/between.py
+## tells how near the made pictures come to the drawn ones. --fast: how quickly you look around. --own: from behind. --toggle: switched to and fro first.
+func _glide() -> void:
+	var p := w.player; w.hud.visible = o_hud(); Settings.v.eyes = not a.has("own"); p.first_person = Settings.v.eyes; p.pos = w.terrain.at(Vector2(-6, 196)); p.yaw = 0.35; p.pitch = -0.08; p.body_yaw = p.yaw; var warm := int(a.get("warm", 36)); var fast := float(a.get("fast", 1.0)); var k := 0
+	for q in [[Vector2(2, 176), 2.4], [Vector2(-3, 172), 0.6]]: w.figs.nat.put(w.figs.nat.spawn(1, 1.0), w.terrain.at(q[0]), q[1], q[1], 0, 0.0, 0.0, 0, 0.0, 0.0)
+	w.tv.update(p.pos, 0.0); w.garden.update(p.pos, 0.0, true)
+	p.guide = func(dt: float) -> void: var v := p.fwd() * 5.0 * dt; p.pos = w.terrain.at(Vector2(p.pos.x + v.x, p.pos.z + v.z)); p.ground_speed = 5.0; p.vel = v / maxf(dt, 0.001)
+	var took := [[], []]; var gpu := func(v: Viewport) -> float: return RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())
+	for v: Viewport in [get_viewport(), Settings.scene]: if v: RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
+	while k < warm + int(a.get("frames", 12)):
+		if a.has("toggle") and k > 3 and k % 3 == 0 and k < warm - 3: Settings.v.gen = (Settings.v.gen + 1) % 4; Settings.apply()
+		await get_tree().process_frame; if k >= warm - 24: p.yaw += sin((k - warm + 24) * 0.05) * 0.022 * fast; p.pitch += cos(k * 0.04) * 0.004 * fast
+		var made: bool = w.between.n > 1 and not w.between.fresh; await RenderingServer.frame_post_draw; if k >= warm - 8: took[int(made)].append([gpu.call(get_viewport()), Settings.world_ms])
+		if k >= warm: get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%02d%s.png" % [k - warm, "" if w.between.fresh or w.between.n < 2 else "m"])
+		k += 1
+	for i in 2:
+		if took[i].is_empty(): continue
+		var m := func(j: int) -> float: var l: Array = took[i].map(func(x): return x[j]); l.sort(); return l[l.size() / 2]
+		print("GLIDE %s: window %.1f ms, world %.1f ms" % [["drawn", "made"][i], m.call(0), m.call(1)])
+	print("SHOT glide"); get_tree().quit()
 ## `--shot bow`: a giant comes through the wood, a picture at every step. --what harvester|leviathan|behemoth, --frames N, --step metres.
 func _bow() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var s := Net.sim; s.clock = 0.40; w.sky.clock = 0.40; w.sky._last = -1.0; var g := w.garden; var what := String(a.get("what", "harvester")); var best := Vector3.INF; var most := 0
@@ -582,7 +605,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui", "sold", "carve", "dye"] + FRUIT.keys(): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui", "sold", "carve", "dye", "glide"] + FRUIT.keys(): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

@@ -33,7 +33,7 @@ func _process(_dt: float) -> void:
 ## Times some pictures, and again after every change of the preset. The models stay up for the first ones, so that new shaders are ready too.
 var _k := 0; var _took: Array[float] = []; var _was := 0; var _blind := false
 func _try() -> bool:
-	var vp := get_viewport(); var now := Time.get_ticks_usec(); var g := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()); _k += 1; stand.visible = _k < 6
+	var vp := get_viewport(); var now := Time.get_ticks_usec(); var g := Settings.spent(); _k += 1; stand.visible = _k < 6
 	if _k == 6: _blind = g <= 0.0; _free(_blind)   # a driver that tells no time: the pictures must not wait for the screen
 	if _k > 12: _took.append((now - _was) / 1000.0 if _blind else g)
 	_was = now; if _k < 26: return true

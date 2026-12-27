@@ -225,6 +225,17 @@ func _shore(at: Vector2) -> Dictionary:
 	var put := func(type: String, t: Vector2i, rot := 0) -> Factory.B: var b := s.fac.add(type, t, rot); ok(b != null, "room for %s at %s" % [type, t]); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); return b
 	await get_tree().process_frame; go.call(0.3); return {s = s, w = w, p = p, f = w.feature("carry"), go = go, key = key, put = put}
 func _leave(r: Dictionary) -> void: Net.sim = null; r.s.emit = func(_m, _d, _p = 0): pass
+## The serpent's jaws reach your machine, it says whether you got away, and flies you when you are coughed up.
+func test_swallowed() -> void:
+	var c := Data.erg_center(0); var r := await _shore(c); var s: Sim = r.s; var p: Player = r.p; var a: Sim.P = s.players[1]; s.raid_t = 1e9; s.join(2, "Benjamin").pos = s.terrain.at(c + Vector2(80, 0)); var part: Part = s.parts.jonah
+	var see := func(sec: float, each := Callable()) -> void: r.go.call(sec, func(): r.w.ents.snapshot(s.time, s.ent_snapshot(), 0, 1); if each: each.call())
+	var jaws := func(at: Vector2) -> Sim.Ent: var w := s.spawn("worm", at); w.state = "circle"; w.maxhp = 900.0; w.hp = 900.0; see.call(0.3); w.pos = at; s._bite(w); return w
+	var w: Sim.Ent = jaws.call(p.p2() + Vector2(8, 0)); see.call(0.6, func(): p.dodge_t = 0.3); ok(p.on == 0 and a.on == 0 and a.hp == 100.0 and part.bites == 0, "rolled away"); p.dodge_t = 0.0; s.ents.erase(w.id)
+	run_away_(s, p, c); w = jaws.call(p.p2() + Vector2(8, 0)); run_away_(s, p, c + Vector2(40, 0)); see.call(0.6); ok(a.on == 0 and part.bites == 0, "far away by then"); s.ents.erase(w.id); see.call(4.0)
+	run_away_(s, p, c); w = jaws.call(p.p2() + Vector2(8, 0)); see.call(0.6); ok(p.on == w.id and p.seat == Sim.BELLY and s.in_belly(a) and part.bites == 1, "swallowed")
+	part.out(w.id, "wound"); ok(p.on == 0 and p.tumbling and absf(p.vel.length() - 12.0) < 0.01, "coughed up: %s" % p.vel); var from := p.p2(); see.call(3.0); ok(not p.tumbling and p.grounded and p.p2().distance_to(from) > 5.0 and p.p2().distance_to(from) < 14.0 and p.p2().distance_to(a.p2()) < 0.5 and a.hp == 100.0, "on their feet again, %.1f m away" % p.p2().distance_to(from))
+	_leave(r)
+func run_away_(s: Sim, p: Player, to: Vector2) -> void: p.pos = s.terrain.at(to); s.players[1].pos = p.pos
 ## Two streams that run past each other into machines. Whoever is spat out of one falls into the other, but it does not take them.
 func test_streams_one() -> void: await _streams(0)
 func test_streams_three() -> void: await _streams(1)

@@ -43,7 +43,7 @@ var raid := {}; var raid_t := 1500.0; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", jonah = "res://scripts/sim/parts/jonah.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -63,6 +63,10 @@ func happen(what: String, who := "", data := []) -> void:
 	for q: Part in parts.values(): q.heard(what, who, data)
 ## The only place that decides whether one player may do to another what they did not ask for.
 func may_prank(by: P, on: P) -> bool: return rules.pranks and by != on and by.fair and on.fair and by.dead <= 0.0 and on.dead <= 0.0
+## Can somebody else who is here help them, now or soon? Whoever has fallen cannot.
+func has_friend(p: P) -> bool: return players.values().any(func(q: P): return q != p and q.dead <= 0.0)
+## On their own feet or over a friend's shoulder: what goes for people on the ground can reach them.
+func afoot(p: P) -> bool: return p.vehicle == 0 and p.worm == 0 and p.on <= 0
 ## Who decides about the world: the host, on a dedicated server whoever is there longest.
 func chief() -> P: return players.get(1, players.values()[0] if players else null)
 
@@ -606,7 +610,7 @@ func take_hit(p: P, n: float, from: Vector2, melee: bool, how: String) -> void:
 	if p.shield and p.shield_hp > 0.0 and (not melee or n < 25.0):
 		var s := minf(p.shield_hp, n); p.shield_hp -= s; n -= s; fx_others("shield", p.pos, 0, p.peer)
 	if n <= 0.0: return
-	p.hp -= n; p.hurt_t = 6.0; p.parries = 0; if not trust: emit.call("hurt", [n, from], p.peer)
+	parts.jonah.struck(p, from); p.hp -= n; p.hurt_t = 6.0; p.parries = 0; if not trust: emit.call("hurt", [n, from], p.peer)
 	holder_gone(-p.peer); if p.on < 0: let_go(p)   # a blow parts whoever carries and is carried
 	if p.hp <= 0.0: kill_player(p)
 func _safe(p: P) -> bool:
@@ -626,7 +630,7 @@ func _craft(p: P, id: String) -> void:
 	pay(d.cost); if not gear.has(p.name): gear[p.name] = []
 	gear[p.name].append(id); toast("%s is yours" % d.name, "good", p.peer); fx("gear", p.pos, id)
 func _player_attack(p: P, heavy: bool, yaw: float, hits: Array) -> void:
-	if p.vehicle or (p.cd > 0.0 and not trust): return
+	if p.vehicle or in_belly(p) or (p.cd > 0.0 and not trust): return
 	p.cd = 0.62 if heavy else 0.26
 	var o := p.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(func(k): return has_gear(p, k)); var any := false
 	for e: Ent in ents.values():
@@ -645,7 +649,7 @@ func hurt_enemy(e: Ent, n: float, peer := 0) -> void:
 		ents.erase(e.id); fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); stats.kills = stats.get("kills", 0) + 1; credits += (4.0 + level * level * 3.0) * Data.ENEMIES[e.sub].cost
 		if peer: ach("first_kill", peer); if e.sub == "champion": ach("champion")
 func hurt_worm(e: Ent, n: float, by := "") -> void:
-	e.hp -= n; e.hit = true; if by != "": e.by = by
+	parts.jonah.hurt(e, n); e.hp -= n; e.hit = true; if by != "": e.by = by
 	if e.hp <= 0.0:
 		var q := int(6 * maxf(1.0, level / 4.0)); deposit("tooth", q); deposit("bile", q * 6); toast("The serpent is down. %d scales and %d gall recovered" % [q, q * 6], "good"); fx("worm_death", terrain.at(e.pos)); ach("worm_kill")
 		var r: P = players.get(e.driver); if r: _dismount(r)
@@ -697,8 +701,8 @@ func _thirst(p: P, dt: float, sand: bool) -> void:
 	if p.well:
 		p.water = minf(100.0, p.water + dt * Data.WATER.refill)
 		if p.water > 70.0: p.parched = mini(p.parched, 1)
-	elif p.vehicle == 0 and p.worm == 0 and storm > 0.5 and not p.inside: p.water = maxf(0.0, p.water - dt * Data.WATER.run / _bag(p))   # the wind dries you, sun or not
-	elif p.vehicle == 0 and sand and not p.shade and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * (Data.WATER.run if p.run and p.moving else Data.WATER.walk) / _bag(p))
+	elif afoot(p) and storm > 0.5 and not p.inside: p.water = maxf(0.0, p.water - dt * Data.WATER.run / _bag(p))   # the wind dries you, sun or not
+	elif afoot(p) and sand and not p.shade and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * (Data.WATER.run if p.run and p.moving else Data.WATER.walk) / _bag(p))
 	if p.water <= 0.0 and p.hp > Data.WATER.weak_hp: p.hp = maxf(Data.WATER.weak_hp, p.hp - dt * Data.WATER.weak)
 	var now := 3 if p.water <= 0.0 else (2 if p.water < Data.WATER.low else (1 if p.water < 70.0 else 0)); if now <= p.parched: return
 	p.parched = now; toast(["", "The sun is drying you out. Shade and night spare your water", "Too thirsty to run. Drink at home or at a dew lily", "Your water is gone. You grow weak and stop healing"][now], "info" if now == 1 else "bad", p.peer)
@@ -979,7 +983,7 @@ func _scrap(e: Ent) -> void:
 
 ## A shield on open sand is louder than a harvester. It says so when that begins, not every second.
 func _hum(p: P) -> void:
-	var on := p.shield and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and not terrain.is_rock(p.pos.x, p.pos.z)
+	var on := p.shield and p.dead <= 0.0 and afoot(p) and not terrain.is_rock(p.pos.x, p.pos.z)
 	if on and not p.hum: toast("Your halo calls serpents off the rock", "bad", p.peer)
 	p.hum = on
 ## What serpents hear: the works and whoever is out there, or `lure`: what only those hear that a lure has called. Never both, see _worm.
@@ -992,7 +996,7 @@ func noises(lure := false) -> Array:
 	for b: Factory.B in fac.of("derrick"): if b.active: r.append([b.center(), 1.2, 0])
 	for b: Factory.B in fac.of("worm_pen"): r.append([b.center(), 0.4, 0])
 	for p: P in players.values():
-		if p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and not terrain.is_rock(p.pos.x, p.pos.z) and p.pos.y < terrain.height(p.pos.x, p.pos.z) + 3.0:
+		if p.dead <= 0.0 and afoot(p) and not terrain.is_rock(p.pos.x, p.pos.z) and p.pos.y < terrain.height(p.pos.x, p.pos.z) + 3.0:
 			var l := (0.0 if p.sneak or not p.moving else (1.1 if p.run else 0.4)) + (8.0 if p.shield else 0.0); if l > 0.0: r.append([p.p2(), l, 0])
 	r.append_array(more); return r
 
@@ -1072,10 +1076,10 @@ func _worm(e: Ent, dt: float) -> void:
 				e.state = "approach" if e.rogue and e.kills < 5 else "circle"
 				for p: P in players.values(): if p.p2().distance_to(e.pos) < 120.0: ach("worm_seen", p.peer)
 		"circle":
-			e.yaw += dt * 0.32; var np := e.pos + f * 9.0 * dt
+			e.yaw += dt * 0.32; var np := e.pos + f * 9.0 * (Data.JONAH.slow if parts.jonah.full(e.id) else 1.0) * dt
 			if terrain.is_rock(np.x, np.y): e.yaw += dt * 2.0
 			else: e.pos = np
-			for p: P in players.values(): if p.vehicle == 0 and p.p2().distance_to(e.pos) < 5.0 and not has_gear(p, "hooks") and int(e.t * 2.0) != int((e.t - dt) * 2.0): _maul(p, 15.0, e)
+			for p: P in players.values(): if afoot(p) and p.p2().distance_to(e.pos) < 5.0 and not has_gear(p, "hooks") and int(e.t * 2.0) != int((e.t - dt) * 2.0): _maul(p, 15.0, e)
 			if e.t > 32.0: e.state = "leave"; e.t = 0.0
 		"ride":
 			var r: P = players.get(e.driver)
@@ -1110,18 +1114,20 @@ func _carryall(h: Ent) -> bool:
 func _maul(p: P, n: float, e: Ent, by := 0, reach := 0.0) -> void:
 	for q: Part in parts.values(): n = q.spare(p, n, e)
 	if n > 0.0: hurt_player(p, n, e.pos, true, by, reach)
+## How far from it people are still between them.
+func jaws(e: Ent) -> float: return Data.OLD_WORM.bite if e.sub == "old" else 12.0
 func _bite(e: Ent) -> void:
-	var reach: float = Data.OLD_WORM.bite if e.sub == "old" else 12.0
+	var reach := jaws(e)
 	for o: Ent in ents.values():
 		if o == e or o.lift > 0.0 or o.pos.distance_to(e.pos) > maxf(reach, 26.0 if Data.GIANTS.has(o.sub) else 0.0): continue
 		if o.kind == "harvester":
 			o.hp -= 380.0 if e.sub == "" else (o.maxhp * Data.GIANTS[o.sub].bite if Data.GIANTS.has(o.sub) else 9999.0); o.hopper *= 0.25 if o.sub == "" else 0.7
 			if o.hp <= 0.0:
-				var d: P = players.get(o.driver); if d: _exit(d); _maul(d, 60.0, e)
+				var d: P = players.get(o.driver); if d: _exit(d); if not parts.jonah.sweep(d, e): _maul(d, 60.0, e)
 				ents.erase(o.id); toast("A serpent cast down a harvester" if o.sub == "" else "The old serpent cast down the %s" % o.sub, "bad"); ach("eaten" if o.sub == "" else "leviathan_eaten"); fx("eaten", terrain.at(o.pos)); if Data.GIANTS.has(o.sub): happen("giant_lost", "", [o.sub])
 			elif Data.GIANTS.has(o.sub) and e.sub == "old": toast("The %s was struck and limps. Bring it home to mend" % o.sub, "bad")
 		elif o.kind in ["enemy", "guard"]: hurt_enemy(o, 500.0) if o.kind == "enemy" else ents.erase(o.id)
-	for p: P in players.values(): if p.vehicle == 0 and p.worm == 0 and p.p2().distance_to(e.pos) < reach - 2.0: _maul(p, 85.0, e, e.id, reach)
+	for p: P in players.values(): if afoot(p) and p.p2().distance_to(e.pos) < reach - 2.0: _maul(p, 85.0, e, e.id, reach)
 	for b: Factory.B in fac.all.values(): if b.kind != "hub" and b.center().distance_to(e.pos) < (7.0 if e.sub == "" else reach * 0.5) + b.size: hurt_building(b, 420.0 if b.kind != "thumper" else 999.0); if e.rogue: e.kills += 1
 
 # ---------------------------------------------------------------- raids
@@ -1184,7 +1190,7 @@ func _foes(dt: float) -> void:
 	if _wits == null:
 		_wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 6.0 if k == "saboteur" else 26.0])
 		_wits.setup(v)
-	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and p.vehicle == 0: folk.append(p.p2())
+	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and afoot(p): folk.append(p.p2())
 	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub) if e.state != "thrown" else SORTS.size(), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer])
 	a = _wits.step(dt, a, folk, hold, fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
@@ -1202,7 +1208,7 @@ func _enemy_strike(e: Ent, d: Dictionary) -> void:
 		var f := Vector2(-sin(e.yaw), -cos(e.yaw))
 		for p: P in players.values():
 			var q := p.p2() - e.pos
-			if p.dead <= 0.0 and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
+			if p.dead <= 0.0 and afoot(p) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
 		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6: g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
 	else:
 		var b: Factory.B = fac.all.get(e.tid)

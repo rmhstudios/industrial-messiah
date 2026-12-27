@@ -47,6 +47,10 @@ const JAWBONE := {reach = 3.0, arc = 0.2, time = 0.5, hit = 0.28, out = 14.0, up
 ## which people hear them. noise: how loud they are to serpents. time: seconds until they fall off, call: seconds of steps on open ground that bring a serpent, kneel: seconds on the knees that take them off.
 ## spare: health a serpent leaves whoever wears them.
 const BELLS := {cost = {plate = 2}, most = 3, pin = 1.6, back = 0.3, hear = 40.0, noise = 8.0, time = 180.0, call = 90.0, kneel = 2.0, spare = 25.0}
+## In the belly of a serpent. time: seconds until it lets go by itself. slow: its pace meanwhile, near: metres it strays from where it swallowed. harm: damage
+## that frees them, horn: metres at which a ram's horn does, kneel: seconds its rider kneels for it. cough: m/s at which they fly out. seat, places: the first seat
+## in there and how many. blow: seconds between blows on the wall. grace: seconds afterwards in which no serpent hurts them. slime: seconds it clings to them. deep: metres under the ground at which a player's machine builds the belly.
+const JONAH := {time = 50.0, slow = 0.5, near = 90.0, harm = 80.0, horn = 60.0, kneel = 2.0, cough = 12.0, seat = 100, places = 8, blow = 0.5, grace = 4.0, slime = 20.0, deep = 14.0}
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.

@@ -356,7 +356,7 @@ func test_chariot_orders() -> void:
 	var a: int = q[4].id; var b: int = q[5].id; var e: Sim.Ent = s.ents[id]; ok(c.stops[a].name == "Bethel" and c.stops[b].name == "Shiloh" and c.of(id).name == "Jehu", "they have names"); ok(e.state == "idle", "it stands until it has a goal"); run(s, 5); ok(e.hopper == 0.0, "still")
 	s.request(1, "chariot_orders", [id, [[a, 2, 5], [b, 2, 5]]]); var t := 0.0; while e.state == "idle" and t < 20.0: s.tick(); t += 0.1
 	ok(absf(t - 5.0) <= 0.25, "leaves after %.1f s" % t); ok(told_(said, "chariot_way").size() >= 1 and s.welcome(2).parts.chariots.ways.size() == 1, "all know its way"); t = 0.0; while c.of(id).at == 1 and t < 60.0: s.tick(); t += 0.1
-	ok(t < 30.0 and absf(e.pos.x - 89.0) < 6.0, "there and on again after %.1f s" % t); var way: Array = told_(said, "chariot_way")[-1][1]; ok(way[0] == id and way[1] == 1 and way[3] is Vector2i and way[4] is PackedByteArray and way[2] == int(e.t), "the message: %s" % [way.slice(0, 4)])
+	ok(t < 30.0 and absf(e.pos.x - 89.0) < 6.0, "there and on again after %.1f s" % t); var way: Array = told_(said, "chariot_way")[-1][1]; ok(way[0] == id and way[1] == 1 and way[3] is Vector2i and way[4] is PackedByteArray and way[2] == int(e.t) and way[5] == -1.0, "the message: %s" % [way.slice(0, 4)])
 	var many := range(20).map(func(i): return [a if i % 2 else b, 2, 500]) + [[12345, 0, 0]]; s.request(1, "chariot_orders", [id, many]); ok(c.of(id).orders.size() == 12 and c.of(id).orders[0][2] == 120, "no more than 12, none too long"); s.request(1, "chariot_orders", [id, [[a, 7, 0], "x", [a], [b, 1, 0], [777, 0, 0]]]); ok(c.of(id).orders == [[b, 1, 5]], "nonsense is left out: %s" % [c.of(id).orders])
 	# no way, and a stop that is taken down
 	var gap := s.fac.at(Vector2i(30, 40)); run(s, 20); s.request(1, "chariot_orders", [id, [[a, 2, 5]]]); while absf(e.pos.x - 60.0) < 20.0 or e.hopper > 0.0: s.tick()
@@ -364,8 +364,8 @@ func test_chariot_orders() -> void:
 	s.request(1, "chariot_name", [id, "  Old\nBess "]); ok(c.of(id).name == "OldBess", "a name: %s" % c.of(id).name); s.request(1, "chariot_name", [id, " "]); s.request(1, "chariot_name", [id, 7]); ok(c.of(id).name == "OldBess", "or none"); s.request(1, "stop_set", [a, "", 5, "nothing"]); ok(c.stops[a].name == "Bethel" and c.stops[a].mode == 0 and c.stops[a].item == "", "a stop bears nonsense")
 	# two on one line, each where the other wants to go
 	q = line(); s = q[0]; c = q[2]; s.request(1, "chariot_orders", [q[3], [[q[4].id, 2, 120]]]); s.request(1, "build", ["beacon", Vector2i(30, 40), 0]); run(s, 1); s.players[1].pos = s.terrain.at(Vector2(80, 88)); s.request(1, "chariot_buy", [q[5].id]); ok(c.list.size() == 2 and c.list[1].name == "Bidkar", "a second one")
-	s.request(1, "chariot_orders", [c.list[0].id, [[q[5].id, 2, 5]]]); s.request(1, "chariot_orders", [c.list[1].id, [[q[4].id, 2, 5]]]); run(s, 60); ok(c.list[0].say == "Waiting for Bidkar" and c.list[1].say == "Waiting for Jehu" and s.ents[c.list[0].id].state == "wait", "they say for whom: %s, %s" % [c.list[0].say, c.list[1].say])
-	ok(c.state().c[0] == [c.list[0].id, "Jehu", {}, [[q[5].id, 2, 5]], 0, "Waiting for Bidkar"] and c.state().s[q[4].id] == ["Bethel", 0, ""], "what all are told")
+	s.request(1, "chariot_orders", [c.list[0].id, [[q[5].id, 2, 5]]]); s.request(1, "chariot_orders", [c.list[1].id, [[q[4].id, 2, 5]]]); run(s, 15); ok(c.list[0].say == "Waiting for Bidkar" and c.list[1].say == "Waiting for Jehu" and s.ents[c.list[0].id].state == "wait", "they say for whom: %s, %s" % [c.list[0].say, c.list[1].say])
+	ok(c.state().c[0] == [c.list[0].id, "Jehu", {}, [[q[5].id, 2, 5]], 0, "Waiting for Bidkar"] and c.state().s[q[4].id] == ["Bethel", 0, ""], "what all are told"); var from := [0, 1].map(func(i): return s.ents[c.list[i].id].pos.x); run(s, 120); ok([0, 1].all(func(i): return absf(s.ents[c.list[i].id].pos.x - from[1 - i]) < 12.0), "and one passes over the other")
 
 func test_chariot_buy() -> void:
 	var q := crew_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; var c = s.parts.chariots; var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(50, 86)); rail(s, Vector2i(10, 40), Vector2i(49, 40)); var heard := Probe_.new(); s.add_part("probe", heard)
@@ -467,13 +467,31 @@ func test_chariot_whirlwind() -> void:
 	for w: Sim in [s, t]:
 		for i in 1800: w.tick()
 		ok(w.fac.nat.fetch(b.id, Data.IDX.gear, 99) == 33 and w.fac.nat.fetch(a.id, Data.IDX.plate, 99) == 44, "both arrive"); ok(w.parts.chariots.list.all(func(r): return w.fac.rails.height(r.id, 0) == 0.0 and r.load.is_empty()), "on the ground")
+## Two blocks and two chariots, so there is no place to come down at first: who sits on a cart goes with it and gets off when they like, and a save
+## in that moment loses nothing.
+func test_chariot_without_place() -> void:
+	var q := crew_(["A", "B", "C", "D"]); var s: Sim = q[0]; var f := s.fac; var c = s.parts.chariots; for x in range(10, 83): f.add("beacon" if x == 46 else "track", Vector2i(x, 40), 0)
+	var a := f.add("stop", Vector2i(12, 36), 1); var b := f.add("stop", Vector2i(78, 36), 1); run(s, 1.0); var l := []; for x in [28, 64]: ok(f.rails.put(s.next_ent, x, 40, 2), "it stands at %d" % x); l.append(c._add("Jehu" if x == 28 else "Joram", 2))
+	l[0].load = {gear = 33}; l[1].load = {plate = 44}; l[0].orders = [[b.id, 1, 0]]; l[1].orders = [[a.id, 1, 0]]; c._sync(); for x in [a, b]: c.stops[x.id].mode = 1
+	for i in 4: s.players[i + 1].pos = c.seat_at(s.ents[l[i % 2].id], 2); s.request(i + 1, "chariot_ride", [l[i % 2].id, 2 + i / 2])
+	ok(s.held_by(l[0].id).size() == 2 and s.held_by(l[1].id).size() == 2, "two on each"); var rails := f.rails; var n := 0; while n < 1200 and not l.any(func(r): return rails.hangs(r.id)): s.tick(); n += 1
+	var up: int = 0 if rails.hangs(l[0].id) else 1; var id: int = l[up].id; ok(rails.hangs(id), "it goes up without a place"); if not rails.hangs(id): return
+	var p: Sim.P = s.players[up + 1]; var o: Sim.P = s.players[2 - up]; run(s, 1.2); ok(rails.hangs(id) and s.held_by(id).size() == 2 and s.seat_pos(p).y > s.terrain.height(p.pos.x, p.pos.z) + 5.0, "up there with who sits on it"); s.request(up + 3, "leave_seat", []); ok(s.held_by(id) == [p] and s.players[up + 3].hp == Data.PLAYER_HP, "one gets off up there")
+	var kept: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(kept.parts.chariots.c[up][9] == true and kept.parts.chariots.c[1 - up][9] == false, "the save knows who hangs"); var t := Sim.from_save(kept); var k = t.parts.chariots; ok(k.list.size() == 2 and t.fac.rails.hangs(k.list[up].id) and k.list.map(func(r): return r.load) == l.map(func(r): return r.load), "and has it up again with its load")
+	n = 0; while rails.up(id) and n < 1200: s.tick(); n += 1
+	ok(n < 1200 and p.on == id and o.on == l[1 - up].id, "both riders come down with it after %.1f s" % (n * Data.TICK + 1.2)); s.request(up + 1, "leave_seat", []); ok(p.on == 0, "and get off")
+	for w: Sim in [s, t]:
+		for i in 1800: w.tick()
+		ok(w.fac.nat.fetch(b.id, Data.IDX.gear, 99) == 33 and w.fac.nat.fetch(a.id, Data.IDX.plate, 99) == 44 and w.parts.chariots.list.size() == 2, "both arrive")
+	var gone: Dictionary = kept.duplicate(true); gone.buildings = gone.buildings.filter(func(x): return x[1] != "track" or (x[2].x > 46) == (up == 0)); var y := Sim.from_save(gone); var have: Array = y.parts.chariots.list.map(func(r): return r.load)
+	for r in [{load = kept.parts.chariots.c[0][2]}, {load = kept.parts.chariots.c[1][2]}]: var what: String = r.load.keys()[0]; ok(have.has(r.load) or y.storage.get(what, 0) - kept.storage.get(what, 0) >= r.load[what], "its track gone from the save: %s is on it elsewhere or in the stores" % what)
 func test_chariot_save() -> void:
 	var q := line(); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
 	s.request(1, "chariot_cart", [id, 1]); s.request(1, "stop_set", [q[4].id, "Nain", 0, "gear"]); s.request(1, "chariot_orders", [id, [[q[4].id, 2, 5], [q[5].id, 1, 0]]]); c.of(id).load = {gear = 33}; s.fac.nat.give(q[4].id, Data.IDX.gear, 40); run(s, 13); var e: Sim.Ent = s.ents[id]; ok(e.hopper > 2.0, "on the way")
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var k = t.parts.chariots; ok(k.list.size() == 1, "kept"); if k.list.is_empty(): return
 	var h: Dictionary = k.list[0]; var f: Sim.Ent = t.ents[h.id]; ok(h.name == "Jehu" and h.carts == 2 and h.load == c.of(id).load and h.orders == c.of(id).orders and h.at == c.of(id).at and k.stops[q[4].id].name == "Nain" and k.stops[q[4].id].item == "gear", "as it was: %s" % [h]); ok(absf(t.fac.rails.row(h.id)[0] - s.fac.rails.row(id)[0]) < 0.1 and f.pos.distance_to(e.pos) < 0.1, "where it was"); ok(t.fac.nat.fetch(q[4].id, -1, 999) == s.fac.nat.fetch(q[4].id, -1, 999), "and what lies at the stop")
 	for i in 400: t.tick()
-	ok(f.pos.x > 80.0 or h.at == 0, "it arrives: %s" % f.pos); ok(s.to_save().parts.chariots.c[0].size() == 9, "nine things of each")
+	ok(f.pos.x > 80.0 or h.at == 0, "it arrives: %s" % f.pos); ok(s.to_save().parts.chariots.c[0].size() == 10, "ten things of each")
 	for junk in [{c = [5, [], ["x"]], s = 3}, {c = 7}, {}, {c = [["J", 99, {nothing = 5, gear = -3, plate = 1e9}, [[1, 2, 3], 4], 88, NAN, Vector2i(5, 5), PackedByteArray([0, 9, 200]), INF]], s = {"x": 1, 5: [1, 2]}}, {c = [[1, "a", 2, 3, 4, 5, 6, 7, 8]]}]: var x := sim(); x.parts.chariots.take(junk); for i in 20: x.tick()
 	# its track is gone: it stands on what is nearest, or its goods go into the stores
 	var had: Dictionary; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.buildings = d.buildings.filter(func(b): return b[1] != "track" or b[2].x > 30); var y := Sim.from_save(d); ok(y.parts.chariots.list.size() == 1 and y.parts.chariots.list[0].load == c.of(id).load, "it found other track"); d = bytes_to_var(var_to_bytes(s.to_save())); had = d.storage.duplicate(); d.buildings = d.buildings.filter(func(b): return b[1] != "track"); y = Sim.from_save(d); ok(y.parts.chariots.list.is_empty() and y.storage.gear == had.gear + c.of(id).load.gear + 10 and y.storage.steel == had.steel + 30, "or it is taken apart: %d" % (y.storage.gear - had.gear))

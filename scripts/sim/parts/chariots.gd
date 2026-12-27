@@ -213,7 +213,7 @@ func _show(c: Dictionary) -> void:
 	e.state = "fly" if s.fac.rails.up(c.id) else "low" if c.low > 0.0 else ("ride" if c.reins else ("idle" if c.there or c.orders.is_empty() or c.still else ("wait" if c.wait or c.no else "go")))
 
 # ---------------------------------------------------------------- what others know of it, and what is saved
-func _way(c: Dictionary) -> Array: var r := s.fac.rails; return [c.id, c.carts, int(r.row(c.id)[5]), r.start(c.id), r.way(c.id)]
+func _way(c: Dictionary) -> Array: var r := s.fac.rails; return [c.id, c.carts, int(r.row(c.id)[5]), r.start(c.id), r.way(c.id), r.rest(c.id) if r.up(c.id) and not r.hangs(c.id) else -1.0]   # last: where it will come down
 func state() -> Dictionary:
 	if list.is_empty() and stops.is_empty(): return {}
 	var w := {}; for id in stops: var q: Dictionary = stops[id]; w[id] = [q.name, q.mode, q.item]
@@ -223,7 +223,7 @@ func hello(_p: Sim.P) -> Dictionary: return {ways = list.map(_way)} if list else
 func keep() -> Dictionary:
 	if list.is_empty() and stops.is_empty(): return {}
 	var w := {}; for id in stops: var q: Dictionary = stops[id]; w[id] = [q.name, q.mode, q.item, q.pos]
-	return {c = list.map(func(c): return [c.name, c.carts, c.load.duplicate(), c.orders.duplicate(true), c.at, c.low, s.fac.rails.start(c.id), s.fac.rails.way(c.id), s.fac.rails.rest(c.id)]), s = w}
+	return {c = list.map(func(c): return [c.name, c.carts, c.load.duplicate(), c.orders.duplicate(true), c.at, c.low, s.fac.rails.start(c.id), s.fac.rails.way(c.id), s.fac.rails.rest(c.id), s.fac.rails.hangs(c.id)]), s = w}
 func take(d: Dictionary) -> void:
 	if d.get("s") is Dictionary:
 		for id in d.s:
@@ -232,14 +232,14 @@ func take(d: Dictionary) -> void:
 			stops[id] = {name = free_name([_named(q[0], Data.STOP_NAMES[0])], _names(stops.values())), mode = clampi(q[1], LOAD, UNLOAD), item = q[2] if Data.ITEMS.has(q[2]) else "", pos = b.pos if b else q[3], lost = b == null}
 	_sync(); if not d.get("c") is Array: return
 	for r in d.c: if r is Array and r.size() > 8 and list.size() < Data.CHARIOT.max: _again(r)
-## One out of a save, where it was. If its track is gone it stands on the nearest that has room, else it goes back into the stores.
+## One out of a save, where it was, or where it would come down. One that had no place for that yet is up again. If its track is gone it stands on the nearest that has room, else it goes back into the stores.
 func _again(r: Array) -> void:
 	var name := _named(r[0], ""); name = free_name([name] if name else Data.CHARIOT_NAMES, _names(list))
 	var carts := clampi(r[1], 1, Data.CHARIOT.carts) if r[1] is int else 1; var load := {}; if r[2] is Dictionary: for k in r[2]: if Data.ITEMS.has(k) and r[2][k] is int and r[2][k] > 0: load[String(k)] = mini(r[2][k], carts * Data.CHARIOT.cart - _sum(load))
 	for k in load.keys(): if load[k] <= 0: load.erase(k)
 	var rails := s.fac.rails; var id := s.next_ent; var start: Vector2i = r[6] if r[6] is Vector2i else Vector2i.ZERO; var way: PackedByteArray = r[7] if r[7] is PackedByteArray else PackedByteArray(); var dist: float = r[8] if r[8] is float and is_finite(r[8]) else 0.0
-	if way.size() < 20000: rails.follow(id, carts, 1, start, way); rails.hear(id, 1, dist, 0.0, false)
-	if not rails.sits(id):
+	if way.size() < 20000: rails.follow(id, carts, 1, start, way, -1.0); rails.hear(id, 1, dist, 0.0, false)
+	if not rails.sits(id, r.size() > 9 and r[9] is bool and r[9]):
 		rails.take_off(id)
 		if not _near(id, start, carts):
 			s.refund(load); s.refund(Data.CHARIOT.cost); for i in carts: s.refund(Data.CHARIOT.cart_cost)

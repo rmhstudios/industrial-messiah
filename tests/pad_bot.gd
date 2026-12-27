@@ -7,7 +7,7 @@ var good := true; var device := 0
 func run() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # goes on while the world stands still
 	var only: String = get_parent().args.get("only", ""); looks(); if only: await press("down")   # --only tablets: just that. Some parts need what those before them built
-	for part in (["land"] + Array(only.split(","))) if only else ["title", "land", "body", "fight", "building", "windows", "features", "voting", "carrying", "tablets", "stations", "vehicles", "trouble"]: await call(part)
+	for part in (["land"] + Array(only.split(","))) if only else ["title", "land", "body", "fight", "building", "windows", "features", "voting", "carrying", "eating", "tablets", "stations", "vehicles", "trouble"]: await call(part)
 	print("BOT pad %s" % ("OK" if good else "FAILED"))
 	await wait(0.2); get_tree().quit(0 if good else 1)
 func note(s: String) -> void: print("  %6.1f s  %s" % [t, s])
@@ -236,6 +236,14 @@ func carrying() -> void:
 	bo.pos = w.terrain.at(p.p2() + Vector2(0, 1.4)); await wait(0.6); await press("x"); await wait(0.3); check("up again", bo.on == -w.my_id); var from := bo.pos; ev("rt", true); await frames(3); check("RT throws", bo.on == 0 and w.ents.over.has(2) and not p.lmb); ev("rt", false); await wait(4.0); check("and it is over", not w.ents.over.has(2) and p.hands() and from.is_finite())
 	bo.pos = w.terrain.at(p.p2() + Vector2(1.2, 0)); await wait(0.3); s.request(2, "lift", [1]); await wait(0.4); check("on Bo's shoulder", p.on == -2 and w.hud.prompt_s.visible and Pad.say(p.target.text) == "A break free from Bo" and w.hud.prompt_g.visible); await times("a", 5); check("five times is not enough", p.on == -2); await press("a"); check("A six times frees", p.on == 0 and s.players[w.my_id].on == 0); await wait(0.8); check("on the feet again", p.grounded and p.hands())
 	get_tree().process_frame.disconnect(alive); s.leave(2); await wait(0.4)
+## The forbidden fruit: X held. Let go, or the controller gone, and nobody has eaten.
+func eating() -> void:
+	var p := w.player; var s := Net.sim; var f = w.feature("fruit"); var t: Fruit = s.parts.fruit; if not t.at.is_finite(): t.plant()
+	t.eaten.clear(); t.curses.clear(); t.hang = ["dominion", "enmity", 40]; s.mods_changed(); await until(func(): return f._fruit.visible, 3.0); var hang: Vector3 = f._fruit.transform * f.HEART; var out := (Vector2(hang.x, hang.z) - t.at).normalized()
+	p.weapon = 0; p.first_person = true; p.pos = w.terrain.at(Vector2(hang.x, hang.z) + out * 2.0); p.vel = Vector3.ZERO; await wait(0.6); await look(hang); await wait(0.3); check("X offers to eat: %s" % p.target.get("text", ""), p.target.get("use", "") == "bite" and f._plate.visible and w.hud.prompt_b.visible)
+	ev("x", true); await wait(0.9); check("the ring fills: %.2f" % f.hold, f._ring.visible and f.hold > 0.5); ev("x", false); await wait(1.0); check("let go: nothing is eaten", f.hold == 0.0 and not f._ring.visible and t.eaten.is_empty())
+	var dev: int = device; ev("x", true); await wait(0.7); check("again", f.hold > 0.4); Input.joy_connection_changed.emit(dev, false); await frames(4); check("the controller is gone: the menu, and no bite", w.hud.tab == "pause" and not f._on); await wait(1.5); await press("down"); await press("b"); await wait(1.5); check("nor when it is back", t.eaten.is_empty() and f.hold == 0.0 and w.hud.win == null)
+	await look(hang); await wait(0.3); ev("x", true); await until(func(): return not t.eaten.is_empty(), 3.0); ev("x", false); check("held to the end: %s" % [t.eaten], t.eaten == {dominion = 1} and not f._fruit.visible); await wait(0.3); t.curses.clear(); t.eaten.clear(); s.mods_changed(); await wait(12.0)
 ## Tablets by the controller alone: carve a smelter with its stream, lay it, take it back, carry the stone, break it, carve it again.
 func tablets() -> void:
 	var p := w.player; var s := Net.sim; var hud = w.hud; var f = w.feature("tablets"); p.weapon = 0; p.pitch = -0.3; s.techs.steel = true; for k in Data.ITEMS: s.storage[k] = 9000

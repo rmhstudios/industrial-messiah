@@ -304,16 +304,22 @@ func on_message(m: String, d: Variant) -> void:
 		"finale": finale(d)
 		"obj": _card_now()
 func toast(t: String, kind := "info") -> void:
-	if kind == "worm" and t.begins_with("SERPENT") or kind == "raid": Sfx.play("note"); big(t.get_slice(".", 0).get_slice(":", 0), t.get_slice("\"", 1) if kind == "raid" else (t.get_slice(": ", 1) if ": " in t else "Get to rock. Break your step."), UI.AMBER if kind == "worm" else UI.BAD, 3.0); return   # said once, large
+	if kind == "worm" and t.begins_with("SERPENT") or kind == "raid": Sfx.play("note"); big(t.get_slice(".", 0).get_slice(":", 0), t.get_slice("\"", 1) if kind == "raid" else (t.get_slice(": ", 1) if ": " in t else "Get to rock. Break your step."), UI.AMBER if kind == "worm" else UI.BAD, 3.0, true); return   # said once, large
 	if kind != "chat": t = Pad.say(t)
 	var c: Color = {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.STONE); var g := UI.Plate.new(Vector4(32, 9, 16, 10), {cut = Vector4(0, 10, 10, 0), bar = c, bar_w = 14.0}); var l := UI.label(t, 15, UI.BONE.lerp(c, 0.45), "body", 500); if l.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > 390.0: UI.wrap(l, 390)
 	g.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; g.add_child(l); toasts.add_child(g); if toasts.get_child_count() > (2 if kind != "chat" else 5): var old := toasts.get_child(0); toasts.remove_child(old); old.queue_free()
 	g.modulate.a = 0.0; var a := g.create_tween(); a.tween_property(g, "modulate:a", 1.0, 0.2); a.tween_interval(6.0 if kind != "chat" else 10.0); a.tween_property(g, "modulate:a", 0.0, 0.6); a.tween_callback(g.queue_free); if kind != "info": Sfx.play({good = "good", bad = "bad"}.get(kind, "note"))
-func big(t: String, sub: String, c := UI.BONE, hold := 4.5) -> void:
-	if _news: _news.kill()
+## One after the other, each for as long as it needs. now: a warning does not wait, and what it cut off is said again after it.
+func big(t: String, sub: String, c := UI.BONE, hold := 4.5, now := false) -> void:
+	if banner.visible and _news and _news.is_running():
+		if not now: _later.append([t, sub, c, hold]); return
+		if _said: _later.push_front(_said)
+	_said = [] if now else [t, sub, c, hold]; if _news: _news.kill()
 	if is_instance_valid(_deed): _deed.visible = false   # one thing at a time under the lintel
-	ban_t.text = t; ban_t.add_theme_color_override("font_color", c); ban_s.text = sub; banner.visible = true; banner.reset_size(); var y := top.size.y - 14.0 if top.visible else 26.0; banner.position.y = -banner.size.y; Sfx.play("open", null, 0.5); _news = banner.create_tween(); _news.tween_property(banner, "position:y", y, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); _news.tween_interval(hold); _news.tween_property(banner, "position:y", -banner.size.y - 20.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); _news.tween_callback(func(): banner.visible = false)
-var _news: Tween; var _deed: UI.Plate
+	ban_t.text = t; ban_t.add_theme_color_override("font_color", c); ban_s.text = sub; banner.visible = true; banner.reset_size(); var y := top.size.y - 14.0 if top.visible else 26.0; banner.position.y = -banner.size.y; Sfx.play("open", null, 0.5); _news = banner.create_tween(); _news.tween_property(banner, "position:y", y, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); _news.tween_interval(hold); _news.tween_property(banner, "position:y", -banner.size.y - 20.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); _news.tween_callback(_news_over)
+var _news: Tween; var _said := []; var _later := []; var _deed: UI.Plate
+func _news_over() -> void:
+	banner.visible = false; _said = []; if _later: big.callv(_later.pop_front())
 func prophecy(l: int) -> void: big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0); Sfx.play("prophecy"); if win: _rebuild.call_deferred()
 func achievement(id: String) -> void: ach_q.append(id); if not ach_busy: _next_ach()
 ## Deeds wait: not in the first ten minutes, not in a fight, not over other news.

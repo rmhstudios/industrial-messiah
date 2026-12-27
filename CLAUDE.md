@@ -6,6 +6,7 @@ The industrialization of paradise: an automation sandbox in a painted Garden of 
 
 ```bash
 tools/build_native.sh          # build the Rust core. Needed once after cloning and after any change in native/src
+tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. Before pushing new Rust maths: an "undefined symbol" goes into tools/ci/mac_symbols.txt
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 30 s
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
@@ -79,7 +80,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 ## Rules
 
 1. **Rules live in `Sim`, clients only ask.** Add an action to `Sim.request`, tell clients with `emit`. Shared state changes only there.
-2. **Nothing a player does waits for the line.** Co-op, so the client is trusted: it moves, hits, dodges, drives and rides by itself, and `Guess` shows the result of requests at once. Others' movement goes through `Track`. See `docs/NETWORKING.md`.
+2. **Nothing a player does waits for the line.** Co-op, so the client is trusted: it moves, hits, dodges, drives and rides by itself, and `Guess` shows the result of requests at once. Others' movement goes through `NativeTrack`. See `docs/NETWORKING.md`.
 3. **Numbers go in `data.gd`.** After changing one, run `tests/balance.sh`.
 4. **What runs every frame or over many things is Rust or a shader.** Physics, cloth, animation, worms, belts, sand. GDScript is for rules, menus and glue, where Rust gains nothing. Measure with `tests/frames.sh` before and after a move. See `docs/PERFORMANCE.md`.
 5. **Nothing for the first time during play.** Models, shaders, windows and pools are made behind the loading cover, see `Warm` and `docs/PERFORMANCE.md`.

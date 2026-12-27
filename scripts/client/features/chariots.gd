@@ -22,6 +22,7 @@ var _asked := 0                     ## number of your last request here. Until t
 var _now := 0.0; var _clock := 0.0; var _frame := -1
 var _thrown := -INF; var _free := 0.0; var _said := ""   ## when one last threw you, until when none does because you just got off, and whose it was
 var _pull := [0.0, 0]; var _pulled := 0.0; var _mine := 0; var _turn := 0.0; var _yaw := 0.0
+var _ways := {}                     ## ids of all whose way we know
 var _was := {}                      ## id -> [state, on the move] a moment ago, for what is heard once
 var _adding := false; var _key := []
 var _mm: Array[MultiMeshInstance3D] = []; var _lamp: MultiMeshInstance3D; var _lamp_t := 0.0; var _drawn: Array = []
@@ -46,11 +47,11 @@ func driver(id: int) -> int:
 func on(m: String, d: Variant) -> bool:
 	match m:
 		"chariot_way": _follow(d)
-		"chariot_gone": _rails().take_off(d[0]); list.erase(d[0]); _was.erase(d[0]); _changed()
+		"chariot_gone": _rails().take_off(d[0]); list.erase(d[0]); _was.erase(d[0]); _ways.erase(d[0]); _changed()
 		_: return false
 	return true
 func hello(d: Dictionary) -> void: for q in d.get("ways", []): _follow(q)
-func _follow(q: Array) -> void: _rails().follow(q[0], q[1], q[2], q[3], q[4])
+func _follow(q: Array) -> void: _ways[q[0]] = true; _rails().follow(q[0], q[1], q[2], q[3], q[4])
 func state(d: Dictionary) -> void:
 	stock = d.get("n", {}); if list and w.my_stat()[7] < _asked: return
 	list.clear(); for c: Array in d.get("c", []): list[c[0]] = {name = c[1], load = c[2], orders = c[3].duplicate(true), at = c[4], say = c[5]}
@@ -63,7 +64,7 @@ static func _sum(load: Dictionary) -> int: return load.values().reduce(func(a, b
 func _run() -> void:
 	if _frame == Engine.get_process_frames(): return
 	_frame = Engine.get_process_frames(); var r := _rails(); var dt := minf(get_process_delta_time(), 0.1); _clock += dt
-	for e: Dictionary in w.ents.view.values(): if e.kind == "chariot" and e.get("fresh", false): e.fresh = false; r.hear(e.id, int(e.way), e.x, e.hopper)
+	for id: int in _ways: var e: Dictionary = w.ents.view.get(id, {}); if e.get("fresh", false): e.fresh = false; r.hear(id, int(e.way), e.x, e.hopper)
 	r.run(dt, mine())
 ## Where somebody stands or sits, looking ahead.
 func seat(id: int, n: int) -> Transform3D:
@@ -159,7 +160,7 @@ func _posts(dt: float) -> void:
 	m.visible_instance_count = l.size(); for i in l.size(): var b: Factory.B = l[i]; m.set_instance_transform(i, w.builds.post_at(b.pos)); m.set_instance_custom_data(i, Color(0, 1, fposmod(b.id * 0.618, 1.0), float(_rails().holder(b.pos.x, b.pos.y) != 0)))
 ## At night their fire lights the ground, and whoever goes fast leaves dust and sparks behind its wheels.
 func _glow() -> void:
-	var cam := w.cam_pos(); var near := []; for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e: near.append([cam.distance_squared_to(_car(id, 0).origin), id, e.state])
+	var cam := w.cam_pos(); var near := []; for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e: near.append([Vector2(cam.x, cam.z).distance_squared_to(e.pos), id, e.state])
 	near.sort_custom(func(a, b): return a[0] < b[0]); var dark: float = w.builds.dark
 	for i in 4:
 		var l := _lights[i]; l.visible = i < near.size() and dark > 0.01 and near[i][0] < 40000.0; if l.visible: l.position = _car(near[i][1], 0) * Vector3(0, 1.9, -1.4); l.light_energy = dark * 5.0 * (0.25 if near[i][2] == "low" else 1.0)

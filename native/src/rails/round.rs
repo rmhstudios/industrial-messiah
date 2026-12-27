@@ -12,7 +12,7 @@ use std::collections::BinaryHeap;
 
 /// From one stop to the next
 pub type Trip = ((i32, i32), (i32, i32));
-const ROOM: u32 = 8; // tiles between two lamps in which one can wait
+pub const ROOM: u32 = 8; // tiles between two lamps in which one can wait
 const ENOUGH: u32 = 8; // of those in a ring: more are not better
 const FEW: usize = 12; const MANY: usize = 200; // points up to which many directions are tried, and up to which more than one is
 const TRIES: usize = 32; // rings looked at for the first one
@@ -22,7 +22,7 @@ pub struct Round {
     pub wrong: Vec<u8>, // tile: a bit for each heading by which it is not left
     pub net: Vec<u32>,  // tile: what hangs together has the same number, from 1
     pub stretch: Vec<u32>, // tile: its number, 0 for points and crossings
-    pub rooms: Vec<u32>, // of each net: blocks in which one can wait
+    lit: Vec<bool>, // stretch: there are lamps on it, or at both ends
 }
 /// A stretch of track between two points. Tiles before its first lamp and after its last one, and how many can wait between those.
 struct Edge { a: u32, b: u32, len: u32, from: u32, by: u8, head: u32, tail: u32, room: u32, lamp: bool }
@@ -45,9 +45,9 @@ fn follow(cells: &[Cell], mut k: u32, mut h: u8, each: &mut dyn FnMut(u32, u8)) 
 fn axis(c: &Cell, h: u8) -> u8 { if count(c) == 4 { 1 << (h & 1) } else { 3 } }
 
 impl Round {
-    pub fn blank(cells: usize) -> Round { Round { wrong: vec![0; cells], net: vec![0; cells], stretch: vec![0; cells], rooms: vec![0] } }
-    pub fn new(cells: &[Cell], blocks: usize, trips: &[Trip]) -> Round {
-        let mut r = Round::blank(cells.len()); r.nets(cells, blocks); let mut seen = vec![0u8; cells.len()]; let mut g = Graph::new(cells, &mut seen, trips);
+    pub fn blank(cells: usize) -> Round { Round { wrong: vec![0; cells], net: vec![0; cells], stretch: vec![0; cells], lit: vec![false] } }
+    pub fn new(cells: &[Cell], trips: &[Trip]) -> Round {
+        let mut r = Round::blank(cells.len()); r.nets(cells); let mut seen = vec![0u8; cells.len()]; let mut g = Graph::new(cells, &mut seen, trips);
         for k in 0..cells.len() as u32 { // loops without any points
             let c = &cells[k as usize]; if !c.live || ![2, 4].contains(&count(c)) { continue; }
             for h in 0..2u8 { let h = if count(c) == 4 { h } else { (0..4).find(|&h| c.n[h as usize] != NONE).unwrap() }; if seen[k as usize] & axis(c, h) != 0 { continue; }
@@ -56,18 +56,18 @@ impl Round {
         let mut done = vec![false; g.port.len()]; for p in 0..g.port.len() as u32 { if !done[p as usize] { let part = g.part(p); for &q in &part { done[q as usize] = true; } g.settle(&part); } }
         for (k, (e, &way)) in g.edges.iter().zip(&g.ways).enumerate() {
             let stretch = &mut r.stretch; follow(cells, e.from, e.by, &mut |t, _| if count(&cells[t as usize]) < 3 { stretch[t as usize] = k as u32 + 1; });
-            if way == 0 { continue; } let mut was = e.from; let wrong = &mut r.wrong; follow(cells, e.from, e.by, &mut |t, h| { if way > 0 { wrong[t as usize] |= 1 << back(h); } else { wrong[was as usize] |= 1 << h; } was = t; });
+            r.lit.push(e.lamp || g.lit[e.a as usize] && g.lit[e.b as usize]); if way == 0 { continue; } let mut was = e.from; let wrong = &mut r.wrong; follow(cells, e.from, e.by, &mut |t, h| { if way > 0 { wrong[t as usize] |= 1 << back(h); } else { wrong[was as usize] |= 1 << h; } was = t; });
         }
         r
     }
-    fn nets(&mut self, cells: &[Cell], blocks: usize) {
-        let mut size = vec![0; blocks]; let mut stack = vec![];
-        for k in 0..cells.len() as u32 {
-            if !cells[k as usize].live || self.net[k as usize] != 0 { continue; } let n = self.rooms.len() as u32; self.rooms.push(0); self.net[k as usize] = n; stack.push(k);
-            while let Some(a) = stack.pop() {
-                let c = &cells[a as usize]; let s = &mut size[c.block as usize]; *s += 1; if *s == ROOM { self.rooms[n as usize] += 1; }
-                for o in c.n { if o != NONE && self.net[o as usize] == 0 { self.net[o as usize] = n; stack.push(o); } }
-            }
+    /// Whether one goes against the way round who leaves tile `a` by heading `o`, onto tile `b`. A stretch without a lamp needs none: it is one block, and nobody meets anybody there.
+    pub fn against(&self, cells: &[Cell], a: u32, o: u8, b: u32) -> bool {
+        self.wrong[a as usize] >> o & 1 == 1 && !match self.stretch[a as usize].max(self.stretch[b as usize]) { 0 => [a, b].iter().all(|&k| count(&cells[k as usize]) == 3) && !(cells[a as usize].beacon && cells[b as usize].beacon), s => !self.lit[s as usize] }
+    }
+    fn nets(&mut self, cells: &[Cell]) {
+        let mut n = 0; let mut stack = vec![]; for k in 0..cells.len() as u32 {
+            if !cells[k as usize].live || self.net[k as usize] != 0 { continue; } n += 1; self.net[k as usize] = n; stack.push(k);
+            while let Some(a) = stack.pop() { for o in cells[a as usize].n { if o != NONE && self.net[o as usize] == 0 { self.net[o as usize] = n; stack.push(o); } } }
         }
     }
 }
@@ -87,7 +87,7 @@ impl Graph {
         let mut all = vec![p]; let mut seen = FxHashSet::default(); seen.insert(p); let mut k = 0;
         while k < all.len() { for e in self.port[all[k] as usize] { if e != NONE { for b in [self.edges[e as usize].a, self.edges[e as usize].b] { if seen.insert(b) { all.push(b); } } } } k += 1; } all
     }
-    /// Every stretch as it is met first on a way into the depth: that leads from everywhere to everywhere. `short`: the shortest or the longest first.
+    /// Every stretch as it is met first on a way into the depth: that leads from everywhere to everywhere.
     /// Marks what is the one link between two parts.
     fn deep(&mut self, root: u32, turn: usize) {
         let mut at: FxHashMap<u32, (u32, u32)> = Default::default(); let ports = |g: &Graph, p: u32| { let mut v: Vec<u32> = g.port[p as usize].into_iter().filter(|&e| e != NONE).collect(); let n = v.len(); v.rotate_left(turn % n); v };

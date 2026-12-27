@@ -167,6 +167,17 @@ What differs from place to place or from recipe to recipe is not a mod. The feat
 
 **Beside the gauges**: add to `hud.vitals`, the row on the sill, and set `hud.keep_vitals` while it is to be seen, for new players have no gauges yet.
 
+## Golden tracks
+
+`native/src/rails.rs` owns tracks, blocks and chariots, on the host and on each client. The host decides (`tick`), clients follow (`follow`, `hear`, `run`). What is saved of a chariot is its way and how far along it stands.
+
+- **Blocks.** Lamps part the track. A chariot takes the blocks ahead that it needs to stop in, and waits before one that somebody else has. Who has not arrived for longest asks first. Nobody goes up to a dead end while another one is in there.
+- **Direction.** `rails/round.rs` gives each stretch between two points one direction, the best it finds for the trips that are made. Going against it costs so much that only the first and the last stretch of a trip see it, while nobody else is there.
+- **Stepping aside.** Of those who wait for each other in a ring, the one who arrived last goes to a block that none of the others needs next. So does one who never leaves a block for which another waits. Once a trip each.
+- **The whirlwind.** Where a ring lasts all the same, one of it goes up after `Data.CHARIOT.whirl` seconds: who has not arrived for longest, but first who has a place to come down at once. Without one it hangs over where it rose and holds nothing, so that the others can move, and who stood in the ring goes on first. What comes free on its way is its own before anybody on the ground gets it. After a while it looks for a place beside its way too. Only one hangs in a net: another one goes up only if it leaves the first one its place. The place is looked at again in every tick. If it is torn or taken, the search begins anew, and only where no track is left at all it comes down as it is, broken. Its state is `fly`, `height(id, car)` says how far a car is up, and clients hear of the place with the way. It is saved where it will come down, or as hanging. A driver's chariot never goes up, and nobody gets on or takes the reins up there.
+
+Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do the same: most that looked right cost more than they gave.
+
 ## What a client is told about machines
 
 `active` lists the machines that work right now, `stuck` those that do not and the reason. Both are sent only when they change. The guide, the marker above a stopped machine and the machine window read them, so no view works out reasons of its own.

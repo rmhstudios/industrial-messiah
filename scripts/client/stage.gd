@@ -118,3 +118,8 @@ static func chariots(s: Sim) -> void:
 	if l.size() < 3: return
 	for i in 3: l[i].load = [{plate = 60}, {circuit = 210, gear = 90}, {canned = 640}][i]
 	l[1].orders = [[to.id, 2, 5], [from.id, 2, 5]]; l[2].low = Data.CHARIOT.low
+## Two more face to face on one track, with a free block behind each: one will pass over the other.
+static func overhead(s: Sim, o: Vector2i) -> void:
+	var c: Part = s.parts.chariots; belt(s, "track", o - Vector2i(32, 0), o + Vector2i(32, 0)); for x in [-16, 0, 16]: var b := s.fac.at(o + Vector2i(x, 0)); if b: s.fac.remove(b); s.fac.add("beacon", b.pos, 0)
+	var ends := [put(s, "stop", o + Vector2i(24, -4), 1), put(s, "stop", o + Vector2i(-28, -4), 1)]; if null in ends: return
+	c._sync(); for i in 2: if s.fac.rails.put(s.next_ent, o.x - 7 + 14 * i, o.y, 2): var q: Dictionary = c._add(c.free_name(Data.CHARIOT_NAMES, c._names(c.list)), 2); q.orders = [[ends[i].id, 2, 60]]; q.load = [{plate = 380}, {gear = 210}][i]

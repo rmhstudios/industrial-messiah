@@ -36,7 +36,7 @@ var _sat := {}                      ## id * 16 + seat -> where that was last. Wh
 var _seen := {}                     ## the same -> `_clock` when it was asked for last
 var _adding := false; var _key := []
 var _mm: Array[MultiMeshInstance3D] = []; var _lamp: MultiMeshInstance3D; var _wall: MultiMeshInstance3D; var _drawn: Array = []
-var _lights: Array[OmniLight3D] = []; var _trails := []   ## four lights and three trails of dust and sparks go to the nearest
+var _lights: Array[OmniLight3D] = []; var _trails := []; var _whirls: Array[GPUParticles3D] = []   ## four lights, three trails of dust and sparks and two whirlwinds go to the nearest
 
 func _ready() -> void:
 	for i in 7: var m := Mats.multi(Mats.model(MODELS[i])[1 if i == 3 else 0].mesh, ROOM[i]); m.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 400, 2400)); add_child(m); _mm.append(m)
@@ -45,6 +45,8 @@ func _ready() -> void:
 	for i in 4: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.80, 0.56); l.omni_range = 16.0; l.omni_attenuation = 1.3; l.light_specular = 0.6; add_child(l); _lights.append(l)
 	var dust: ParticleProcessMaterial = w.fx.proc(1.6, 0.7, Vector2(0.4, 1.6), Vector3(0, 0.6, 0), 80.0, Vector3(1.0, 0.05, 1.2), Vector3(0.4, 0.1, 0.2), 2.6, 0.7); var spark: ParticleProcessMaterial = w.fx.proc(0.7, 0.045, Vector2(0.8, 2.6), Vector3.UP, 60.0, Vector3(0.95, 0.1, 0.3), Vector3(0, -3.0, 0), 1.0)
 	for i in 3: var q := [w.fx.emitter("thin", 34, dust, 1.6), w.fx.emitter("spark", 26, spark, 0.7)]; _trails.append(q); for e: GPUParticles3D in q: e.emitting = false; add_child(e)
+	var whirl: ParticleProcessMaterial = w.fx.proc(0.9, 0.9, Vector2(3.0, 5.5), Vector3.UP, 14.0, Vector3(1.5, 0.1, 2.4), Vector3(0, 1.0, 0), 1.6); whirl.tangential_accel_min = 9.0; whirl.tangential_accel_max = 16.0; whirl.radial_accel_min = -7.0; whirl.radial_accel_max = -4.0
+	for i in 2: var e: GPUParticles3D = w.fx.emitter("fire", 60, whirl, 0.9); e.emitting = false; add_child(e); _whirls.append(e)
 func _rails() -> NativeRails: return w.fac.rails
 func _asleep() -> bool: return w.title or w.player.puppet
 func _is(id: int) -> bool: return w.ents.view.get(id, {}).get("kind", "") == "chariot"
@@ -63,7 +65,7 @@ func on(m: String, d: Variant) -> bool:
 	if m == "chariot_gone": _changed()
 	return true
 func hello(d: Dictionary) -> void: for q in d.get("ways", []): _follow(q)
-func _follow(q: Array) -> void: _ways[q[0]] = true; _rails().follow(q[0], q[1], q[2], q[3], q[4])
+func _follow(q: Array) -> void: _ways[q[0]] = true; _rails().follow(q[0], q[1], q[2], q[3], q[4], q[5])
 func state(d: Dictionary) -> void:
 	_named(); stock = d.get("n", {}); if (list or stops) and w.my_stat()[7] < _asked: return
 	list.clear(); for c: Array in d.get("c", []): list[c[0]] = {name = c[1], load = c[2], orders = c[3].duplicate(true), at = c[4], say = c[5]}
@@ -76,7 +78,7 @@ static func _sum(load: Dictionary) -> int: return load.values().reduce(func(a, b
 func _run() -> void:
 	if _frame == w.moves: return
 	_frame = w.moves; var r := _rails(); var dt := w.passed; _clock += dt
-	for id: int in _ways: var e: Dictionary = w.ents.view.get(id, {}); if e.get("fresh", false): e.fresh = false; r.hear(id, int(e.route), e.x, e.hopper)
+	for id: int in _ways: var e: Dictionary = w.ents.view.get(id, {}); if e.get("fresh", false): e.fresh = false; r.hear(id, int(e.route), e.x, e.hopper, e.state == "fly")
 	r.run(dt, mine()); _swap(dt)
 ## Head and tail change places from one picture to the next. Fire stands up along the whole train before one sees that and burns on for a moment, and
 ## whoever rides glides to the other end. The rails say nothing of it, but nothing else looks the other way all of a sudden.
@@ -109,7 +111,7 @@ func _over(s: Transform3D, q: Dictionary, n: int, you: bool) -> Transform3D:
 ## The middle of a car on the rails, tilted as the ground is.
 func _car(id: int, n: int) -> Transform3D:
 	var c := _rails().car(id, n); var f := Vector3(-sin(c.z), 0, -cos(c.z)); var g := f * 0.8
-	var a := w.terrain.height(c.x + g.x, c.y + g.z); var b := w.terrain.height(c.x - g.x, c.y - g.z); var z := -(f + Vector3.UP * (a - b) / 1.6).normalized(); var x := Vector3.UP.cross(z).normalized(); return Transform3D(Basis(x, z.cross(x), z), Vector3(c.x, (a + b) * 0.5 + 0.12, c.y))
+	var a := w.terrain.height(c.x + g.x, c.y + g.z); var b := w.terrain.height(c.x - g.x, c.y - g.z); var z := -(f + Vector3.UP * (a - b) / 1.6).normalized(); var x := Vector3.UP.cross(z).normalized(); return Transform3D(Basis(x, z.cross(x), z), Vector3(c.x, (a + b) * 0.5 + 0.12 + _rails().height(id, n), c.y))
 ## Beside it, on the side with room.
 func beside(id: int, n: int) -> Vector3:
 	var s := seat(id, n); var p := w.player
@@ -131,8 +133,9 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if best: for a: Dictionary in w.ents.people.values(): if a.has("at") and a.get("on", 0) == 0 and a.at.distance_to(p.pos) < Data.CARRY.reach and _off(o, far, a.at, 1.8) < minf(0.45, near): return {}   # a friend stands before it
 	return best
 static func _off(o: Vector3, way: Vector3, to: Vector3, tall: float) -> float: var l := Geometry3D.get_closest_points_between_segments(o, o + way, to, to + Vector3.UP * tall); return l[0].distance_to(l[1])
-## The place you would take on that car: the reins, or the bench on your side, else the other. -1: none is free.
+## The place you would take on that car: the reins, or the bench on your side, else the other. -1: none is free, or it passes overhead.
 func _seat(id: int, n: int, e: Dictionary) -> int:
+	if _rails().height(id, n) > 0.0: return -1
 	var taken := w.ents.people.values().filter(func(a): return a.get("on", 0) == id).map(func(a): return a.seat)
 	if n == 0: return REINS if absf(e.hopper) < 0.5 and not REINS in taken else -1
 	var c := _car(id, n); var side := int((w.player.pos - c.origin).dot(c.basis.x) > 0.0); for k: int in [side, 1 - side]: if not n * 2 - 2 + k in taken: return n * 2 - 2 + k
@@ -227,11 +230,13 @@ func _holds(i: int) -> bool: var p: Vector2i = _posts_[i].pos; return _rails().h
 func _light(i: int) -> void: _lamp.multimesh.set_instance_custom_data(i, Color(0, 1, fposmod(_posts_[i].id * 0.618, 1.0), _held[i]))
 ## At night their fire lights the ground, and whoever goes fast leaves dust and sparks behind its wheels.
 func _glow() -> void:
-	var cam := w.cam_pos(); var near := []; for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e: near.append([Vector2(cam.x, cam.z).distance_squared_to(e.pos), id, e.state])
+	var cam := w.cam_pos(); var near := []; for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e: near.append([Vector2(cam.x, cam.z).distance_squared_to(e.pos), id, "fly" if _rails().height(id, 0) > 0.0 else e.state])
 	near.sort_custom(func(a, b): return a[0] < b[0]); var dark: float = w.builds.dark
 	for i in 4:
 		var l := _lights[i]; l.visible = i < near.size() and dark > 0.01 and near[i][0] < 40000.0; if l.visible: l.position = _car(near[i][1], 0) * Vector3(0, 1.9, -1.4); l.light_energy = dark * 5.0 * (0.25 if near[i][2] == "low" else 1.0)
-	near = near.filter(func(q): return speed(q[1]) > 4.0 and q[0] < 14400.0)
+	var up := near.filter(func(q): return q[2] == "fly" and q[0] < 90000.0)   # beneath whoever passes over the others, from the track to its wheels
+	for i in 2: var e := _whirls[i]; e.emitting = i < up.size() and Settings.v.particles >= 0.05; if e.emitting: var c := _car(up[i][1], 0); e.transform = Transform3D(Basis(Vector3.UP, c.basis.get_euler().y), c.origin + Vector3.DOWN * _rails().height(up[i][1], 0))
+	near = near.filter(func(q): return speed(q[1]) > 4.0 and q[0] < 14400.0 and q[2] != "fly")
 	for i in 3: for e: GPUParticles3D in _trails[i]: e.emitting = i < near.size() and Settings.v.particles >= 0.05; if e.emitting: e.position = _car(near[i][1], 0) * Vector3(0, 0.15, 0.4)
 ## What lies in a stop rises and falls with its stock.
 func _heap(dt: float) -> void:
@@ -242,15 +247,17 @@ func _heap(dt: float) -> void:
 func _noise() -> void:
 	for id: int in list:
 		var e: Dictionary = w.ents.view.get(id, {}); if e.is_empty(): continue
-		var old: Array = _was.get(id, [e.state, false]); var goes := speed(id) > (0.2 if old[1] else 0.7); if goes == old[1] and e.state == old[0] and _was.has(id): continue
+		var now: String = "fly" if _rails().height(id, 0) > 0.0 else e.state; var old: Array = _was.get(id, [now, false]); var goes := speed(id) > (0.2 if old[1] else 0.7); if goes == old[1] and now == old[0] and _was.has(id): continue
 		var there := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 1.5, e.pos.y)
-		if e.state == "low" and old[0] != "low": Sfx.play("chariot_low", there)
-		elif goes and not old[1]: Sfx.play("chariot_go", there)
-		_was[id] = [e.state, goes]
+		if now == "low" and old[0] != "low": Sfx.play("chariot_low", there)
+		elif now == "fly" and old[0] != "fly": Sfx.play("chariot_go", there, 1.2); w.fx.burst("blast", there + Vector3.DOWN * 1.5)
+		elif old[0] == "fly" and now != "fly": Sfx.play("land", there); w.fx.burst("land", there + Vector3.DOWN * 1.5)
+		elif goes and not old[1] and now != "fly": Sfx.play("chariot_go", there)
+		_was[id] = [now, goes]
 func speed(id: int) -> float: var r := _rails().row(id); return r[1] if r else 0.0
 ## What is wrong with those near you, and where to write it.
 func says() -> Array:
-	var r := []; for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e and list[id].say and e.pos.distance_to(w.player.p2()) < SAID: r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 3.6, e.pos.y), list[id].say])
+	var r := []; for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e and list[id].say and e.pos.distance_to(w.player.p2()) < SAID: r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 3.6 + _rails().height(id, 0), e.pos.y), list[id].say])
 	return r
 
 # ---------------------------------------------------------------- the window

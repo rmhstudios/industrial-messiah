@@ -15,7 +15,7 @@ The industrialization of paradise, for 1 to 8 players. Gather manna by hand, the
 | ![A harvester gathers manna](media/harvester.jpg) | ![The serpent opens its eye](media/worm.jpg) |
 | ![Riding a serpent](media/ride.jpg) | ![Four houses send their knights](media/raid.jpg) |
 | ![Choose what you look like](media/likeness.jpg) | ![Raiment, hems and colours](media/raiment.jpg) |
-| ![The river through your own eyes](media/hands.jpg) | ![A wheel in the middle of a wheel](media/wheels.jpg) |
+| ![The river through your own eyes](media/wade.jpg) | ![A wheel in the middle of a wheel](media/wheels.jpg) |
 
 Straight from the game. Piano: Salamander Grand by Alexander Holm, CC BY 3.0.
 

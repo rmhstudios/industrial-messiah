@@ -33,6 +33,5 @@ shader_parameter/part = 0
 shader_parameter/hang = 0.0
 shader_parameter/house_slot = false
 shader_parameter/soft = false
-shader_parameter/arms = 1
 shader_parameter/flesh = false
 shader_parameter/steel = false

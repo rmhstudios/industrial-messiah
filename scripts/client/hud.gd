@@ -273,7 +273,7 @@ func _draw_goal(c: Vector2) -> void:
 		var a: Vector2 = g[0]; var b2: Vector2 = to[0]; var n := int(clampf(a.distance_to(b2) / 2.2, 3, 40)); var k0 := fmod(Time.get_ticks_msec() * 0.0016, 1.0)
 		for i in n: var k := (i + k0) / n; var g3 := w.terrain.at(a.lerp(b2, k)) + Vector3.UP * 1.1; if not cam.is_position_behind(g3): overlay.draw_circle(cam.unproject_position(g3), clampf(90.0 / g3.distance_to(cam.global_position), 1.5, 5.0), Color(UI.SPICE, 0.9 * sin(k * PI)), true, -1, true)
 	if d < 5.0: return
-	var at := w.terrain.at(g[0]) + Vector3.UP * clampf(d * 0.04, 2.6, 9.0); var back := cam.is_position_behind(at); var q := cam.unproject_position(at); var room := Rect2(Vector2(70, 230), overlay.size - Vector2(390, 400)); var t := Time.get_ticks_msec() * 0.001
+	var at := w.terrain.at(g[0]) + Vector3.UP * (float(g[2]) if g.size() > 2 else clampf(d * 0.04, 2.6, 9.0)); var back := cam.is_position_behind(at); var q := cam.unproject_position(at); var room := Rect2(Vector2(70, 230), overlay.size - Vector2(390, 400)); var t := Time.get_ticks_msec() * 0.001
 	if back or not room.has_point(q):
 		var v := (Vector2(g[0].x - p.pos.x, g[0].y - p.pos.z)).rotated(p.yaw); v = Vector2(v.x, v.y * 0.6).normalized(); if absf(v.x) < 0.02: v.x = 0.02
 		var f := minf(room.size.x * 0.5 / absf(v.x), room.size.y * 0.5 / maxf(absf(v.y), 0.001)); q = room.get_center() + v * f; overlay.draw_colored_polygon(PackedVector2Array([q + v * 24.0, q + v * 14.0 + v.orthogonal() * 7.0, q + v * 14.0 - v.orthogonal() * 7.0]), UI.SPICE)

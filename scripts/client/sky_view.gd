@@ -29,7 +29,7 @@ func _light(d: Vector3, h: float, dusk: float) -> void:
 	var sc := _tint(dusk); var L := d if h > -0.03 else Vector3(-0.45, 0.62, -0.64).normalized(); sun.look_at_from_position(Vector3.ZERO, -L, Vector3.UP if absf(L.y) < 0.98 else Vector3.RIGHT)
 	if h > -0.03: sun.light_color = sc; sun.light_energy = 2.35 * smoothstep(-0.03, 0.22, h) * (1.0 - storm * 0.82)
 	else: sun.light_color = Color(0.55, 0.68, 1.0); sun.light_energy = 1.05 * smoothstep(-0.03, -0.18, h) * (1.0 - storm * 0.7)
-func _tint(dusk: float) -> Color: return Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.82, 0.62), dusk).lerp(Color(1.0, 0.84, 0.55), 0.80 * gold)
+func _tint(dusk: float) -> Color: return Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.82, 0.62), dusk).lerp(Color(1.0, 0.84, 0.55), 0.55 * gold)   # more of it and marble turns to yellow plaster
 ## `gold`: how much of the day of rest is in the light, 0 to 1. The night keeps its own colours.
 func update() -> void:
 	var d := sun_dir(); var h := d.y; var day := smoothstep(-0.06, 0.16, h); var dusk := (1.0 - smoothstep(0.05, 0.50, h)) * smoothstep(-0.20, 0.02, h); var night := 1.0 - smoothstep(-0.16, 0.05, h)

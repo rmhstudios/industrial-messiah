@@ -4,8 +4,8 @@ extends Feature
 
 const G := Data.GAMES; const ORDER := ["race", "derby", "hide"]
 const CALLS := {race = "a serpent race", derby = "a harvester derby", hide = "hide and seek"}
-const HOW := {race = "Eight gates round the plateau. The first through the last one wins.", derby = "Stay in the ring while it shrinks. A lowered drum makes you slow and heavy.", hide = "One seeks, all others hide near the cottage. Two or more."}
-const REEDS := 64; const SINKS := 0.3; const SOON := 0.5; const HOLD := 1.0; const TUNE := [0, 2, 4, 5, 7, 9, 11, 12]   ## SOON: seconds until the host is told again. TUNE: steps of a scale, one per gate
+const HOW := {race = "Eight gates round the plateau. The first through the last one wins.", derby = "Stay in the ring while it shrinks. A lowered drum is slow and heavy.", hide = "One seeks, all others hide near the cottage. Two or more."}
+const REEDS := 64; const SINKS := 0.3; const TALL := 2.2; const SOON := 0.5; const HOLD := 1.0; const TUNE := [0, 2, 4, 5, 7, 9, 11, 12]   ## SOON: seconds until the host is told again. TUNE: steps of a scale, one per gate
 var now := {}             ## {id, phase, left, spot, seeker, who} as the host told it last, {}: none
 var best := {}            ## name -> seconds for the race
 var wreaths := []         ## names
@@ -32,16 +32,16 @@ func hidden(id: int) -> bool: return now.get("id", "") == "hide" and now.phase i
 func both(id: int) -> bool: return playing() and now.who.any(func(q): return q[0] == id)
 func seeks() -> bool: return playing() and w.my_id in now.seeker
 ## Where to, instead of the next step of the guide.
-func goal() -> Array: return [_at[_times.size()], "Gate"] if now.id == "race" and _times.size() < _at.size() else []
+func goal() -> Array: return [_at[_times.size()], "Gate", 6.0] if now.id == "race" and _times.size() < _at.size() else []
 ## Did this step go past within the width of a gate? A long one may jump over it.
 static func gate_passed(from: Vector2, to: Vector2, at: Vector2) -> bool: return Geometry2D.get_closest_point_to_segment(at, from, to).distance_to(at) <= G.race.wide
 static func tenths(t: float) -> String: return "%d:%04.1f" % [int(t) / 60, floorf(fmod(t, 60.0) * 10.0) / 10.0]
 
 # ---------------------------------------------------------------- what is there from the start
 func _ready() -> void:
-	crowns = Crowns.new(w, "wreath"); add_child(crowns); _gates = _many("gate", G.race.gates, "body"); _lamp = _many("gate", 1, "light"); _reeds = _many("pennon", REEDS)
+	crowns = Crowns.new(w, "wreath"); add_child(crowns); _gates = _many("gate", G.race.gates, "body"); _lamp = _many("gate", 1, "light", 7.0); _reeds = _many("pennon", REEDS)
 	var h := UI.h(22); _plate.add_child(h); h.add_child(_a); h.add_child(_b); w.hud._pin(_plate, 0.5, 0, Vector2(0, 160), Vector2.ZERO); _plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	w.hud._shadow(_count); w.hud._pin(_count, 0.5, 0.36, Vector2.ZERO, Vector2.ZERO); _count.grow_horizontal = Control.GROW_DIRECTION_BOTH; _count.grow_vertical = Control.GROW_DIRECTION_BOTH
+	w.hud._shadow(_count); w.hud._pin(_count, 0.5, 0.48, Vector2.ZERO, Vector2.ZERO); _count.grow_horizontal = Control.GROW_DIRECTION_BOTH; _count.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_dark.color = UI.INK; _dark.set_anchors_preset(Control.PRESET_FULL_RECT); var v := UI.v(10); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.alignment = BoxContainer.ALIGNMENT_CENTER; _dark.add_child(v); w.hud.root.add_child(_dark)
 	var t := UI.title(G.hide.name, 46); for l: Label in [t, _dark_n]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 	_eye.set_anchors_preset(Control.PRESET_FULL_RECT); _eye.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud.main.add_child(_eye); _eye.draw.connect(func(): _eye.draw_arc(_eye.size * 0.5, lerpf(34.0, 13.0, _look / G.hide.look), 0, TAU, 48, UI.SPICE, 2.0, true))
@@ -49,11 +49,13 @@ func _ready() -> void:
 	w.hud._pin(_leave, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); _leave.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	for c: Control in [_plate, _count, _dark, _eye, _leave]: c.visible = false; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 ## One MultiMesh per surface of a model: [[MultiMesh, where the part sits in the model]].
-func _many(model: String, n: int, part := "") -> Array:
+func _many(model: String, n: int, part := "", glow := 0.0) -> Array:   # `glow`: brighter than the lanterns it shares its material with
 	var r := []
 	for q in Mats.model(model):
 		if part and q.name != part: continue
-		var m := Mats.multi(q.mesh, n); m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); r.append([m.multimesh, q.xf]); for i in n: m.multimesh.set_instance_custom_data(i, Color(1, fmod(i * 0.37, 1.0), 0, 0))
+		var m := Mats.multi(q.mesh, n); m.custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); add_child(m); r.append([m.multimesh, q.xf])
+		if glow: var mat: ShaderMaterial = q.mesh.surface_get_material(0).duplicate(); mat.set_shader_parameter("glow_power", glow); m.material_override = mat
+		for i in n: m.multimesh.set_instance_custom_data(i, Color(1, fmod(i * 0.37, 1.0), 0, 0))
 	return r
 static func _put(l: Array, i: int, x: Transform3D) -> void: for q in l: q[0].set_instance_transform(i, x * (q[1] as Transform3D))
 static func _show(l: Array, n: int) -> void: for q in l: q[0].visible_instance_count = n
@@ -128,10 +130,11 @@ func _wide() -> float: return G.hide.area if now.id == "hide" else (Games.ring(G
 func _gate_at(i: int, k: float) -> Transform3D:
 	var n := _at.size(); var way := (_at[(i + 1) % n] - _at[(i + n - 1) % n]).normalized(); var x := way.orthogonal() * 8.0; var a := w.terrain.at(_at[i] - x); var b := w.terrain.at(_at[i] + x)
 	var r := (b - a).normalized(); var z := r.cross(Vector3.UP).normalized(); return Transform3D(Basis(r, z.cross(r), z) * Basis.from_scale(Vector3(1, k, 1)), (a + b) * 0.5)
-## The reeds of a ring that got smaller go under and come up again further in, one after the other, as if they walked.
+## The reeds of a ring that got smaller sink a little, go a step further in and rise, one after the other, as if they walked.
 func _stand(t: float) -> void:
+	var tall: float = TALL if now.id == "derby" else 1.0   # over the grass and the harvesters, from the other side of the ring
 	for i in REEDS:
-		var k := clampf(t * 1.6 - 0.6 * float(i % 8) / 8.0, 0.0, 1.0); var a := i * TAU / REEDS; var p := w.terrain.at((now.spot as Vector2) + Vector2.from_angle(a) * (_from if k < 0.5 else _r)); p.y -= SINKS * (1.0 - absf(k * 2.0 - 1.0)); _put(_reeds, i, Transform3D(Basis(Vector3.UP, i * 0.05), p))
+		var k := clampf(t * 1.6 - 0.6 * float(i % 8) / 8.0, 0.0, 1.0); var a := i * TAU / REEDS; var p := w.terrain.at((now.spot as Vector2) + Vector2.from_angle(a) * lerpf(_from, _r, smoothstep(0.0, 1.0, k))); p.y -= SINKS * tall * (1.0 - absf(k * 2.0 - 1.0)); _put(_reeds, i, Transform3D(Basis(Vector3.UP, i * 0.05).scaled(Vector3.ONE * tall), p))
 func _garden(dt: float) -> void:
 	if now.id == "race":
 		if _grown < 1.0: _grown = minf(1.0, _grown + dt * 1.2); _show(_gates, _at.size()); for i in _at.size(): _put(_gates, i, _gate_at(i, maxf(0.02, 1.0 - pow(1.0 - _grown, 3.0))))
@@ -247,10 +250,10 @@ func warm(stand: Node3D) -> void:
 	var at := Transform3D(Basis.from_scale(Vector3.ONE * 0.02), stand.position); for l in [_gates, _lamp, _reeds, crowns._all]: _put(l, 0, at); _show(l, 1)
 	_a.text = "0123456789 / : . m left hidden"; _b.text = _a.text; _count.text = "0123456789"; _dark_n.text = _count.text; for c: Control in [_plate, _count, _leave, _eye]: c.visible = true
 	_dark.visible = true; _dark.modulate.a = 0.01
-	var id := -9; var e := w.ents._make([id, "worm", "young", w.player.pos.x, w.player.pos.z - 40.0, 0.0, "ride", 0.0, 1.0, 0, 0, 0, false, 0, false]); e.merge({track = NativeTrack.new(), driver = 0, hopper = 0, hp = 1.0, x = 0.0, flag = false, auto = false}); e.state = "ride"; e.track.seat(w.ents.beat, w.ents._at3(e), 0.0); w.ents.view[id] = e
+	var id := -9; var e := w.ents._make([id, "worm", "young", w.player.pos.x, w.player.pos.z - 40.0, 0.0, "ride", 0.0, 1.0, 0, 0, 0, false, 0, false]); e.merge({track = NativeTrack.new(), driver = 0, hopper = 0, hp = 1.0, x = 0.0, flag = false, auto = false, gone = 1.0}); e.state = "ride"; e.track.seat(w.ents.beat, w.ents._at3(e), 0.0); w.ents.view[id] = e
 	for i in 5:
 		await get_tree().process_frame; if is_instance_valid(stand): for l in [_gates, _lamp, _reeds]: _put(l, 0, Transform3D(at.basis, stand.position))
 	for l in [_gates, _lamp, _reeds]: _show(l, 0)
 	for c: Control in [_plate, _count, _leave, _eye, _dark]: c.visible = false
-	_dark.modulate.a = 1.0; e.gone = 1.0; if w.ents.view.has(id): w.ents._drop(e); w.ents.view.erase(id)
+	_dark.modulate.a = 1.0; if w.ents.view.has(id): w.ents._drop(e); w.ents.view.erase(id)
 	_shown = false; _lay()

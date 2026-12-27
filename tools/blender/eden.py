@@ -1673,8 +1673,8 @@ def gate(M):
         elif k % 6 == 0 or k in (2, 26):
             for y in (-1,1): c = G[k]+Vector((0,.16*y,-.02)); [petal(M, 'petalwhite', c, Vector((cos(q),.75*y,sin(q))), (0,-y,0), .54, .32, .2, .4, .3, 2, 1, .02) for q in [j/5*tau+k for j in range(5)]]; M.ball('gild', c+Vector((0,.14*y,0)), .09, seg=4)
     M.part('light')
-    for s in (-1, 1): L = [q+(Vector((0,0,5.0))-q).normalized()*(.66-.022*i) for i, q in enumerate(T[s][1:13])]; M.tube('halo', L, .06, 4)
-    for k in (0,6,12,16,22,28): M.ball('glow', G[k]+Vector((0,0,-.30 if 0 < k < 28 else 0)), .26, seg=10) if k not in (12,16) else M.ball('glow', G[k]-Vector((0,0,.34)), .20, seg=10)
+    for s in (-1, 1): L = [q+(Vector((0,0,5.0))-q).normalized()*(.80-.022*i) for i, q in enumerate(T[s][1:13])]; M.tube('glow', L, .18, 4)   # broad and red: gold is lost in the light of that day
+    for k in (0,6,12,16,22,28): M.ball('glow', G[k]+Vector((0,0,-.30 if 0 < k < 28 else 0)), .26, seg=6) if k not in (12,16) else M.ball('glow', G[k]-Vector((0,0,.34)), .20, seg=6)
 @model
 def pennon(M):
     # a reed with one long cloth. 64 of them stand round a ring, and the cloth goes with the wind like the sock over the airfield
@@ -1684,17 +1684,19 @@ def pennon(M):
 @model
 def wreath(M):
     # olive with small gilt fruit, open at the brow. It lies on the hair as the horns do, about the joint of the head, see Crowns
-    M.fine = .05; M.floor = .6; rng = random.Random(12); q = lambda a, o=0.: Vector((sin(a)*(.0985+o), (.1270+o)*cos(a), .1190+.0125*cos(a)))   # a from the brow round to the back
+    M.fine = .05; M.floor = .6; rng = random.Random(12); q = lambda a, o=0.: Vector((sin(a)*(.1050+o), (.1330+o)*cos(a), .1400+.0260*cos(a)))   # a from the brow round to the back. Higher in front, clear of the eyes
     for s in (-1, 1):
-        A = lambda i, n: s*(.23+(pi-.23)*(1-i/n)); limb(M, 'twig', [q(A(i,30)) for i in range(31)], .0036, .0018, 6); n = 19
+        A = lambda i, n: s*(.23+(pi-.23)*(1-i/n)); limb(M, 'twig', [q(A(i,30)) for i in range(31)], .0044, .0022, 6); n = 17
         for i in range(n):
             a = A(i+.4, n); p = q(a, .002); t = (q(a-s*.06)-q(a+s*.06)).normalized(); o = Vector((p.x, p.y, 0)).normalized(); up = Vector((0,0,1))
             for k in (-1, 1):   # two rows
-                d = (t*.78+up*k*(.52+.12*rng.random())+o*(.20+.16*rng.random())).normalized(); x = d.cross(o).normalized(); l = .044+.008*rng.random(); w = .0088; bm = bmesh.new(); R = []
-                for j in range(6): u = j/5; c = p+d*l*u+o*(.18*l*sin(u*pi*.6)); h = w*sin(min(1., .10+u*.97)*pi)**.75*(1-.25*u); R.append([bm.verts.new(v) for v in (c-x*h+o*h*.35, c, c+x*h+o*h*.35)])
-                for g, h in zip(R, R[1:]): [bm.faces.new((g[j], h[j], h[j+1], g[j+1])) for j in (0,1)]
-                bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=.0012); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'laurel' if rng.random() < .65 else 'laurel2', bm)
-            if i % 3 == 1: M.ball('gild', p+o*.011+up*(.008 if i % 2 else -.007), .0074, seg=10)
+                d = (t*.74+up*k*(.50+.12*rng.random())+o*(.46+.18*rng.random())).normalized(); x = d.cross(o).normalized(); l = .056+.010*rng.random(); w = .0135; bm = bmesh.new()
+                for e in (1, -1):   # both sides by hand: solidify leaves half of such slivers inside out
+                    R = []
+                    for j in range(5): u = j/4; c = p+d*l*u+o*(.18*l*sin(u*pi*.6)+.0006*e); h = w*sin(min(1., .10+u*.97)*pi)**.75*(1-.25*u); R.append([bm.verts.new(v) for v in (c-x*h+o*h*.35, c, c+x*h+o*h*.35)])
+                    for g, h in zip(R, R[1:]): [bm.faces.new((g[j], g[j+1], h[j+1], h[j])[::e]) for j in (0,1)]
+                bm.normal_update(); put(M, 'laurel' if rng.random() < .65 else 'laurel2', bm)
+            if i % 3 == 1: M.ball('gild', p+o*.016+up*(.010 if i % 2 else -.009), .0105, seg=9)
 
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

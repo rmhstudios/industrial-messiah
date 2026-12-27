@@ -782,29 +782,29 @@ func _feast() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; var out := String(a.out).trim_suffix(".png"); var g: Games = s.parts.games; var f := w.feature("games"); var crew_ := []; s.raid_t = 1e9; s.storm_t = 1e9
 	var step := func(sec: float, each := Callable()) -> void:
 		var e := t + sec; while t < e - 0.001:
-			RenderingServer.render_loop_enabled = t > e - 0.4; for q: Sim.P in crew_: q.stamp = s.time
+			RenderingServer.render_loop_enabled = t > e - 0.4 and sec > 0.1; for q: Sim.P in crew_: q.stamp = s.time
 			if each: each.call(get_process_delta_time())
 			await get_tree().process_frame
-		RenderingServer.render_loop_enabled = true
+		RenderingServer.render_loop_enabled = sec > 0.1
 	var snap := func(n: String) -> void:
 		if a.has("only") and not n in String(a.only).split(","): return
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % n); print("SHOT %s " % a.shot, n)
 	w.hud.visible = true; s.parts.sabbath.begin(); w.sky.gold = 1.0
 	if a.shot == "wreath":
-		s.parts.sabbath.phase = ""; w.sky.gold = 0.0; w.hud.visible = false; p.control = false; p.camera_owned = false; p.pos = w.terrain.at(Vector2(0, 210)); var at := Vector2(0, 178); cam.fov = 30.0; var row := []; for i in Look.HAIRS.size(): row.append([Look.HAIR, i])
+		s.parts.sabbath.phase = ""; w.sky.gold = 0.0; w.hud.visible = false; p.control = false; p.camera_owned = false; p.pos = w.terrain.at(Vector2(24, 60)); var at := Vector2(24, 26); cam.fov = 22.0; var row := []; for i in Look.HAIRS.size(): row.append([Look.HAIR, i])
 		for i in range(1, Look.CROWNS.size()): row.append([Look.CROWN, i])
-		row.append([Look.CROWN, 0]); for i in 5: var q := s.join(2 + i, ["Benjamin", "Ilyra", "Tahn", "Ruth", "Noah"][i]); q.pos = w.terrain.at(at + Vector2(i * 0.72 - 1.44, 0)); q.yaw = PI; q.look = PI; g.wreaths[q.name] = s.day() + 7
+		row.append([Look.CROWN, 0]); for i in 5: var q := s.join(2 + i, ["Benjamin", "Ilyra", "Tahn", "Ruth", "Noah"][i]); q.pos = w.terrain.at(at + Vector2(i * 0.62 - 1.24, 0)); q.yaw = PI; q.look = PI; g.wreaths[q.name] = s.day() + 7
 		for k in ceili(row.size() / 5.0):
 			for i in 5: var o: Array = row[mini(k * 5 + i, row.size() - 1)]; var l := Look.any(30 + k * 5 + i); l[Look.CROWN] = 0; l[o[0]] = o[1]; w.looks[2 + i] = l; w.ents.dress(2 + i)
 			s.parts.scapegoat.goat = "Noah" if (k + 1) * 5 >= row.size() else ""; s.parts.scapegoat.time_left = 3600.0
-			for d in [1.0, -1.0]: var eye := w.terrain.at(at + Vector2(0.5, 5.2 * d)); eye.y = w.terrain.at(at).y + 2.15; cam.look_at_from_position(eye, w.terrain.at(at) + Vector3.UP * 1.55); await step.call(0.8); await snap.call("%d%s" % [k, "" if d > 0.0 else "b"])
+			for d in [1.0, -1.0]: var eye := w.terrain.at(at + Vector2(0.5, 5.2 * d)); eye.y = w.terrain.at(at).y + 2.2; cam.look_at_from_position(eye, w.terrain.at(at) + Vector3.UP * 1.5); await step.call(0.8); await snap.call("%d%s" % [k, "" if d > 0.0 else "b"])
 		get_tree().quit(); return
 	if a.shot == "rest":
 		w.hud.visible = o_hud(); p.control = false; p.camera_owned = false
 		for q in [["plain", 0.36, "hub"], ["hub", 0.36, "hub"], ["noon", 0.47, "sand"], ["evening", 0.735, "dusk"], ["night", 0.93, "night"]]:
 			s.clock = q[1]; w.st.clock = q[1]; w.sky.clock = q[1]; s.parts.sabbath.phase = "" if q[0] == "plain" else "rest"; w.feature("sabbath").rest = float(q[0] != "plain"); w.sky.gold = w.feature("sabbath").rest
 			var c: Array = SHOTS[q[2]]; var from: Vector3 = c[1]; from.y += w.terrain.height(from.x, from.z) + (1.7 if from.y == 0.0 else 0.0); var to: Vector3 = c[2]; if from.y > 0.0 and q[2] != "hub": to.y += w.terrain.height(to.x, to.z)
-			p.pos = w.terrain.at(Vector2(to.x, to.z)); cam.fov = c[3]; cam.look_at_from_position(from, to); await step.call(1.2); await snap.call(q[0])
+			p.pos = w.terrain.at(Vector2(to.x, to.z)); cam.fov = c[3]; cam.look_at_from_position(from, to); var on := float(q[0] != "plain"); await step.call(1.2, func(_d): w.sky.gold = on); await snap.call(q[0])
 		get_tree().quit(); return
 	for i in 3: var q := s.join(2 + i, ["Benjamin", "Ilyra", "Tahn"][i]); q.guise = Look.any([8, 3, 5][i]); w.looks[2 + i] = q.guise; q.pos = w.terrain.at(Vector2(6.0 + i * 2.0, 14.0)); crew_.append(q)
 	p.control = true; p.camera_owned = true; Settings.v.cab = a.has("cab"); g.request(s.players[1], "game_call", [a.shot]); if a.shot != "derby": for q in crew_: g.request(q, "game_join", [])
@@ -816,14 +816,14 @@ func _feast() -> void:
 				var n: int = f._times.size(); if g.phase == "run" and n < l.size(): var d: Vector2 = l[n] - p.vpos; p.yaw = rotate_toward(p.yaw, atan2(-d.x, -d.y), dt * 0.8)
 			await step.call(1.4, way); await snap.call("start"); await step.call(4.0, way); await snap.call("way")
 			for i in 400: if p.vpos.distance_to(l[f._times.size()]) > 34.0: await step.call(0.05, way)
-			await snap.call("gate"); await step.call(1.6, way); await snap.call("through"); await step.call(0.6, way); await snap.call("next")
+			await step.call(0.3, way); await snap.call("gate"); await step.call(1.6, way); await snap.call("through"); await step.call(0.6, way); await snap.call("next")
 		"derby":
 			var ram := func(dt: float) -> void:
 				var foe: Dictionary = {}; for e in w.ents.view.values(): if e.sub == "lent" and e.id != p.vehicle and (foe.is_empty() or e.pos.distance_to(p.vpos) < foe.pos.distance_to(p.vpos)): foe = e
 				if foe: var d: Vector2 = foe.pos - p.vpos; var off := angle_difference(p.vyaw, atan2(-d.x, -d.y)); _key(KEY_W, true); _key(KEY_A, off > 0.1); _key(KEY_D, off < -0.1); p.yaw = lerp_angle(p.yaw, p.vyaw, dt * 3.0)
 			await step.call(1.0); await snap.call("start"); await step.call(3.0, ram); await snap.call("ring")
 			for i in 600: if f._hit.is_empty(): await step.call(0.02, ram)
-			await step.call(0.08, ram); await snap.call("bump"); p.yaw += 1.2; g.time_left = 40.0; g._tell(); await step.call(1.4); await snap.call("late"); for k in [KEY_W, KEY_A, KEY_D]: _key(k, false)
+			await step.call(0.15, ram); await snap.call("bump"); p.yaw += 1.2; g.time_left = 100.0; g._tell(); await step.call(1.4); await snap.call("late"); for k in [KEY_W, KEY_A, KEY_D]: _key(k, false)
 		"hide":
 			g.seeker = [2]; g._tell(); p.pos = w.terrain.at(g.spot + Vector2(0, 26)); p.yaw = 0.0; p.pitch = -0.04; p.first_person = true; p._in = 1.0; w.garden.update(p.pos, 0.0, true); await step.call(0.6); await snap.call("hider")
 			p.pos = w.terrain.at(g.spot + Vector2(0, 44)); p.yaw = PI; await step.call(0.6); await snap.call("ring"); g.seeker = [1]; g._tell(); await step.call(0.5); await snap.call("count"); g.time_left = 0.0
@@ -894,7 +894,6 @@ func _ui() -> void:
 				var f := w.feature("games"); var id: String = {game = "race", count = "derby", seek = "hide", games_call = "race"}[q]; w._on("game", [{id = id, phase = {game = "run", games_call = "call"}.get(q, "set"), left = {game = 90.0, seek = 17.0, games_call = 14.0}.get(q, 2.8), spot = Vector2.ZERO, seeker = [1], who = [[2, 0, false]] + ([[1, 3, false]] if q != "games_call" else [])}])
 				if q == "game": f._times.assign([4.0, 9.0, 15.0]); f._t = 21.4; f.use({}); f._hold = 0.6
 				if q != "games_call": f._draw(true); f._go(true, 0.0); p.target = {}
-			"blessed": h.toast("And they were refreshed. Machines run 8 % faster until the next seventh day.", "good")
 			"reading": h.toast("Tahn joined the crew"); await get_tree().process_frame; tale("reading"); w.feature("chronicles").step(0.01); w.feature("chronicles").step(1.0)
 			"voices": Voice.staged = [[1, 0.12, true], [2, 0.08, false], [3, 0.15, true], [4, 0.03, true]]
 			"fruit": w.feature("fruit").use(p.target); w.feature("fruit").hold = 0.8; w.feature("fruit").step(0.001); await get_tree().process_frame; w.feature("fruit").step(0.0)
@@ -907,7 +906,7 @@ func _ui() -> void:
 				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}[q]: h.machine = b
 				h.open("machine")
 			elif q == "chronicles": tale(q); h.open(q)
-			else: h.open({tablets_name = "tablets", tablets_none = "tablets", build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
+			else: h.open({games_call = "games", tablets_name = "tablets", tablets_none = "tablets", build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
 			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
 			h.market_tab = i; if h.tab == "market": h._rebuild()
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in

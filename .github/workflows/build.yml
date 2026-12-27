@@ -146,6 +146,9 @@ jobs:
             ~/.local/share/godot/export_templates
           key: godot-templates-${{ env.GODOT_VERSION }}
       - run: tools/ci/godot.sh $GODOT_VERSION templates
+      - if: matrix.preset == 'macOS'
+        uses: actions/cache/restore@v4
+        with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-0', restore-keys: mac-shaders- }
       - run: |
           [ ${{ matrix.preset }} != macOS ] || tools/ci/mac_shaders.sh
           tools/ci/import.sh
@@ -203,14 +206,55 @@ jobs:
         if: always()
         with: { name: linux-fresh, path: 'fresh/*.*', if-no-files-found: ignore }
 
+  # Before anything is merged: starts the Mac build on a real Mac, checks the rays, and compiles the shaders again if some are missing. That build
+  # then takes the place of the one from Linux. What it compiled is kept for the next push to the same pull request.
+  mac:
+    name: Mac
+    needs: export
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: IndustrialMessiah-macos, path: dist }
+      - name: Start
+        run: tools/ci/mac_start.sh dist/IndustrialMessiah.zip
+      - uses: actions/download-artifact@v4
+        with: { name: native-mac, path: native/bin }
+      - uses: actions/download-artifact@v4
+        with: { name: IndustrialMessiah-linux, path: linux }
+      - run: tools/ci/godot.sh $GODOT_VERSION templates
+      - run: tools/ci/import.sh
+      - name: Shaders
+        run: tools/ci/mac_bake.sh
+      - if: github.event_name == 'pull_request' && hashFiles('build/macos/IndustrialMessiah.zip') != ''   # seen by this pull request alone, so never old
+        uses: actions/cache/save@v4
+        with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-${{ github.run_attempt }}' }
+      - name: First start with nothing stored
+        run: |
+          Z=$(ls build/macos/*.zip 2>/dev/null || ls dist/*.zip); mkdir app; unzip -q "$Z" -d app
+          PRESET=1 SIZE=640x360 LIMIT=300 tools/ci/fresh.sh "$(find app -path '*Contents/MacOS/*' -type f | head -1)" fresh
+      - if: hashFiles('build/macos/IndustrialMessiah.zip') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error, overwrite: true }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-fresh, path: 'fresh/*.*', if-no-files-found: ignore, overwrite: true }
+      - name: Ray tracing
+        continue-on-error: true   # these Macs are virtual, and theirs is a slow graphics chip that gives up now and then
+        run: tools/ci/mac_rays.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-rays, path: rays, if-no-files-found: ignore, overwrite: true }
+
   # Every playable build goes to the Releases page. A push to main publishes the version in scripts/data.gd if it is
   # new, and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
   release:
     name: Publish release
     if: |
       !cancelled() && (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')) &&
-      (needs.built.outputs.run || (needs.test.result == 'success' && needs.native-test.result == 'success' && needs.smoke.result == 'success' && needs.fresh.result == 'success'))
-    needs: [built, test, native-test, smoke, fresh]
+      (needs.built.outputs.run || (needs.test.result == 'success' && needs.native-test.result == 'success' && needs.smoke.result == 'success' && needs.fresh.result == 'success' && needs.mac.result == 'success'))
+    needs: [built, test, native-test, smoke, fresh, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: { contents: write, actions: read }
@@ -220,41 +264,3 @@ jobs:
         with: { pattern: IndustrialMessiah-*, path: dist, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: tools/ci/release.sh
-
-  # After the release, so nothing waits for it. Starts the Mac build on a real Mac, checks the rays, and compiles the
-  # shaders again if some are missing: that build then replaces the one on the Releases page. Runs on main, or by hand.
-  mac:
-    name: Mac
-    if: ${{ !cancelled() && (needs.built.outputs.run || needs.export.result == 'success') && github.event_name != 'pull_request' }}
-    needs: [built, export, release]
-    runs-on: macos-latest
-    timeout-minutes: 45
-    permissions: { contents: write, actions: read }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: IndustrialMessiah-macos, path: dist, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
-      - name: Start
-        run: tools/ci/mac_start.sh dist/IndustrialMessiah.zip
-      - uses: actions/download-artifact@v4
-        with: { name: native-mac, path: native/bin, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
-      - uses: actions/download-artifact@v4
-        with: { name: IndustrialMessiah-linux, path: linux, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
-      - run: tools/ci/godot.sh $GODOT_VERSION templates
-      - run: tools/ci/import.sh
-      - name: Shaders
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: tools/ci/mac_bake.sh
-      - name: First start with nothing stored
-        run: |
-          Z=$(ls build/macos/*.zip 2>/dev/null || ls dist/*.zip); mkdir app; unzip -q "$Z" -d app
-          PRESET=1 SIZE=640x360 LIMIT=300 tools/ci/fresh.sh "$(find app -path '*Contents/MacOS/*' -type f | head -1)" fresh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: mac-fresh, path: 'fresh/*.*', if-no-files-found: ignore }
-      - name: Ray tracing
-        continue-on-error: true   # these Macs are virtual, and theirs is a slow graphics chip that gives up now and then
-        run: tools/ci/mac_rays.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: mac-rays, path: rays, if-no-files-found: ignore }

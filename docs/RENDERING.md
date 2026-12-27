@@ -65,9 +65,9 @@ Godot 4.8 traces only with Vulkan. Its Metal driver refuses, but hands out its o
 
 ### Mac builds without a Mac
 
-Free Macs at GitHub are rare, so nothing waits for one. The job *Rust core (mac)* cross-compiles on Linux (`tools/ci/mac_core.sh`), and Godot exports and signs there too. Only shaders need a Mac: Godot files each under a fingerprint of its code, so `tools/ci/mac_shaders.sh` takes them from the last release and `addons/mac_shaders` packs them.
+Free Macs at GitHub are rare, so only one job needs one. The job *Rust core (mac)* cross-compiles on Linux (`tools/ci/mac_core.sh`), and Godot exports and signs there too. Only shaders need a Mac: Godot files each under a fingerprint of its code, so `tools/ci/mac_shaders.sh` takes them from the newest build of `main` and `addons/mac_shaders` packs them.
 
-After a release the job *Mac* starts the build on a real one. If shaders are missing, as after a change to a shader or a new Godot version, it compiles them and replaces the download. By hand: *Actions, Build, Run workflow*.
+The job *Mac* starts the build of a pull request on a real one. If shaders are missing, as after a change to a shader or a new Godot version, it compiles them, about 20 minutes, and its build is the one that is released. By hand: *Actions, Build, Run workflow*.
 
 - **"undefined symbol" in *Rust core (mac)*:** the core calls a system function it did not call before, or the Rust version in `mac_core.sh` was raised. Add it to `tools/ci/mac_symbols.txt`
 

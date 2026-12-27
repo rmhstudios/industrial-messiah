@@ -151,7 +151,7 @@ Pages of an illuminated book, not a computer.
 - **Orange letters are a figure that matters**: the counter, money, a title. Use `UI.AMBER`. `UI.SPICE` is too light to write with.
 - **Water is water.** It stands in a glass. Manna is grain in a hopper. The serpent is a line on a strip of paper. Health is a tally of blocks. See `UI.Gauge`.
 - **Plates hang from the edges**, never float. News comes down from the top. The middle of the view stays free. While a window is open the plates step aside.
-- **Letters.** Grenze Gotisch for titles, Nunito for everything else. Nothing under 13. Letters straight on the garden have a pale edge.
+- **Letters.** Forum for titles and the words of the menu, the letters of the name of the game. Nunito for everything else. Nothing under 13. Letters straight on the garden have a pale edge.
 - **Everything holds still** unless its value moves. Shaders move water, needle and grain (`shaders/gauge.gdshader`), scripts only pass new values. Plates (`plate.gdshader`) are one quad each. Buttons and cards are `UI.box`, one mesh each and sharp at every size.
 - **Loading screens** are black with a white verse, a quiet clock underneath.
 - Sounds are small wooden ticks, never beeps.

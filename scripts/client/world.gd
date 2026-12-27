@@ -9,22 +9,44 @@ var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [sec
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
 const FEATURES := {carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
 var features := {}     ## id -> Feature
-var title := Net.title   ## the world behind the title screen. Nobody plays in it: its features show themselves, but offer nothing
+var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
 
+## Builds the world. With `soft` it takes several frames, so that the loading picture lives on and no window stands still: whoever wants that
+## calls `up`. What is there by then does not run yet.
+var soft := false
+signal _next
+func up(d: Dictionary) -> void:
+	soft = true; process_mode = PROCESS_MODE_DISABLED; var go := func(): if Net.sim: _next.emit() else: Net._meanwhile(_next.emit)
+	get_tree().process_frame.connect(go); await setup(d); get_tree().process_frame.disconnect(go); soft = false; process_mode = PROCESS_MODE_INHERIT
 func setup(d: Dictionary) -> void:
 	guess.w = self; looks = d.get("looks", {}); _untold = true; _tell_look()
 	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); spice = SpiceField.new(terrain, Data.RESERVE * float(Data.CREWS[crew].reserve) * pow(1.7, planet - 1))
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
-	add_child(sky); add_child(tv); tv.setup(terrain, spice); add_child(figs); figs.nat.walk_on(terrain.nat); fx.w = self; add_child(fx); add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); aura = Aura.new(self); add_child(aura); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z)   # out from the hub, over the spice
-	player.body_yaw = player.yaw; add_child(player); _scenery(); add_child(garden); garden.setup(self); pool = Pool.new(self)
+	if soft: await _next
+	add_child(sky); add_child(tv); tv.setup(terrain, spice)
+	if soft: await _next
+	add_child(figs); figs.nat.walk_on(terrain.nat)
+	if soft: await _next
+	fx.w = self; add_child(fx)
+	if soft: await _next
+	add_child(builds); builds.setup(fac, terrain); ents.w = self; add_child(ents); aura = Aura.new(self); add_child(aura); player.w = self; player.pos = d.pos; player.yaw = atan2(-d.pos.x, -d.pos.z)   # out from the hub, over the spice
+	player.body_yaw = player.yaw; add_child(player)
+	if soft: await _next
+	_scenery()
+	if soft: await _next
+	add_child(garden); garden.setup(self); pool = Pool.new(self)
+	if soft: await _next
 	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); _pm = ShaderMaterial.new(); _pm.shader = load("res://shaders/post.gdshader"); post.material = _pm; post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(post); _pm.set_shader_parameter("noise_t", Mats.tex("noise"))
 	var iq := QuadMesh.new(); ink.shader = load("res://shaders/ink.gdshader"); ink.set_shader_parameter("noise_t", Mats.tex("noise")); ink.render_priority = -128; iq.material = ink; ink_quad.mesh = iq; ink_quad.extra_cull_margin = 16384.0; ink_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; player.cam.add_child(ink_quad); ink_quad.position.z = -1.0
 	Voice.enter(self); hud = load("res://scripts/client/hud.gd").new(); hud.w = self; add_child(hud)
+	if soft: await _next
 	rt = RayTracing.new(); rt.w = self; add_child(rt)
-	for k in FEATURES: add_feature(k, load(FEATURES[k]).new())
+	for k in FEATURES:
+		add_feature(k, load(FEATURES[k]).new()); if soft: await _next
 	for f: Feature in features.values(): f.hello(d.get("parts", {}).get(f.id, {}))
 	_tell_features(); if not title: Settings.fair.connect(_fair); _fair()
+	if soft: await _next
 	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0, true); garden.update(player.pos, 0.0, true)
 	sky.clock = st.clock; sky.update(); if DisplayServer.get_name() != "headless" or Probe.on: var q := Warm.new(); q.w = self; add_child(q)
 func add_feature(id: String, f: Feature) -> void:
@@ -268,5 +290,5 @@ func _process(dt: float) -> void:
 	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); pool.update(dt * slow, c); Probe.lap("figures"); for f: Feature in features.values(): f.step(dt)
 	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(c, dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
 	ambient.emitting = sky.storm > 0.02; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); _drift()
-	if not director is TitleScene: Sfx.scene(self, dt)
+	if not title: Sfx.scene(self, dt)
 	Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

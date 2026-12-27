@@ -1,5 +1,5 @@
 """Makes every picture the Steam store and library ask for: python tools/trailer/art.py STILLS OUTDIR. STILLS holds wide.png and tall.png,
-taken from the living title with --view (docs/CONTRIBUTING.md). Without STILLS
+taken by still.gd with --view (docs/CONTRIBUTING.md). Without STILLS
 only the icons. Sizes: partner.steamgames.com/doc/store/assets."""
 import os, sys
 import numpy as np

@@ -2,7 +2,7 @@
 import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
-FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/fonts/GrenzeGotisch.ttf')
+FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts/GrenzeGotisch.ttf')
 INK, PLUM, GOLD = (255, 250, 240), (58, 35, 73), (255, 196, 84)   # UI.INK, UI.BONE and the halo
 def font(size, wght=800): f = ImageFont.truetype(FONT, size); f.set_variation_by_axes([wght]); return f
 def strokes(h, w, seed=3):   # soft slanted brush marks, 0 to 1

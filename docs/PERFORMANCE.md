@@ -31,7 +31,7 @@
 
 **Every shader needs a saved material in `shaders/ready/`.** Export compiles the shaders of saved materials only, and this game makes its materials in code. Up to 0.4.12 nobody noticed: each download left 38 to 70 shaders to the player's computer, which compiled them on all cores a moment after the menu came up, and again after every update. The title froze, worst on a Mac. `tools/ready.sh` writes the materials, for plain and particle materials too. Run it after adding a shader or a new kind of `StandardMaterial3D` or `ParticleProcessMaterial`. `tools/check.sh` names a shader that has none, and `tools/ci/fresh.sh BUILD` starts a build with nothing stored and fails if anything was left out. CI does that on Linux and on a real Mac.
 
-**What the game takes over time:** `--watch 4` prints frames, the worst one, memory, nodes and what became more. `--blind` leaves out the 3D picture, so a slow machine gets through thousands of frames. At the title everything stands still after about ten seconds.
+**What the game takes over time:** `--watch 4` prints frames, the worst one, memory, nodes and what became more. `--blind` leaves out the 3D picture, so a slow machine gets through thousands of frames.
 
 `tests/frames.sh` finds what is left: it flies over a base of 2300 buildings, builds, demolishes, opens windows and saves, then prints each part's average, 99 %, 99.9 % and worst time and the slowest frames with their causes. Add `Probe.lap("name")` after new work.
 
@@ -49,7 +49,9 @@ Since then people got capes, more joints in view and first person hands. In a ba
 
 Still there: 6 ms when the deeds open.
 
-The title is held at 60 pictures a second, a window in the background at 15 (`Settings._cap`). Dynamic resolution looks at graphics time, not frame time (Apple's driver does not tell it: `Settings.felt` then takes a frame that arrives in time for a good one), has few steps and takes them rarely, because every change of size costs a frame itself. `rendering/driver/threads/thread_model` stays at Safe: Godot marks the separate thread as experimental, and it has open crash reports with particles and window resizing.
+**The menu is one painting and costs one full-screen shader.** 3D is off (`Viewport.disable_3d`), no world exists. Started with an empty disk cache it is up after 2.5 s on four slow cores, and no picture takes longer than 0.09 s while `Ahead` reads the game behind it. A world made from there comes up in steps, 3D stays off until it stands.
+
+The menu is held at 60 pictures a second, a window in the background at 15 (`Settings._cap`). Dynamic resolution looks at graphics time, not frame time (Apple's driver does not tell it: `Settings.felt` then takes a frame that arrives in time for a good one), has few steps and takes them rarely, because every change of size costs a frame itself. `rendering/driver/threads/thread_model` stays at Safe: Godot marks the separate thread as experimental, and it has open crash reports with particles and window resizing.
 
 ## Settings that matter most
 

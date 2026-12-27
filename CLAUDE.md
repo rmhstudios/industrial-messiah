@@ -15,7 +15,7 @@ tests/defence.sh [all]          # raids on a base nobody is at: automatic defenc
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
 tests/tow.sh [seed ...]        # out to the lost harvester and home with it on the cable, on several worlds
 tests/pad.sh                   # the same with a made-up controller, from the main menu through every window
-tests/title.sh                 # the live world behind the title: it stays alive, is never saved and is gone once a game starts
+tests/title.sh                 # the menu: no world behind it, your likeness on its own stage, into a game and back
 tests/leviathan.sh             # both giants: a whole round through the real client, then host and client must see it in the same place
 tests/raid.sh                  # one plain fighter against raids at three ranks. They must win
 tests/play.sh [seed]           # a bot follows the guide from an empty base to calling a worm. Run after touching progression

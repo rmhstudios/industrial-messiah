@@ -44,6 +44,7 @@ func _person() -> Array:
 	var a := st.commit_to_arrays(); return [a[0].to_byte_array(), a[1].to_byte_array(), a[Mesh.ARRAY_INDEX].to_byte_array(), Color("e9dccb").srgb_to_linear(), 0.9, Color.BLACK, 0.0, 0]
 
 func _process(_d: float) -> void:
+	if w.between and w.between.n > 1 and not w.between.fresh: return
 	if on and fx.failed != "": RT.broken = fx.failed; Settings.changed.emit()   # back to ordinary shadows, for this session
 	if on: Probe.go(); _frame(); Probe.lap("ray tracing")
 func _frame() -> void:

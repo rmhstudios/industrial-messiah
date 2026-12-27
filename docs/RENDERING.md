@@ -67,8 +67,12 @@ Godot 4.8 traces only with Vulkan. Its Metal driver refuses, but hands out its o
 
 Free Macs at GitHub are rare, so only one job needs one. The job *Rust core (mac)* cross-compiles on Linux (`tools/ci/mac_core.sh`), and Godot exports and signs there too. Only shaders need a Mac: Godot files each under a fingerprint of its code, so `tools/ci/mac_shaders.sh` takes them from the newest build of `main` and `addons/mac_shaders` packs them.
 
-*Builds complete* counts what the Mac build lacks. Only if that is something, as after a change to a shader or a new Godot version, *Shaders (mac)* builds it again on a real Mac, about 20 minutes, and that build is the one that is released. By hand: *Actions, Build, Run workflow*.
+*Builds complete* counts what the Mac build lacks. Only if that is something, as after a change to a shader or a new Godot version, *Shaders (mac)* builds it again on a real Mac, and that build is the one that is released. By hand: *Actions, Build, Run workflow*.
 
+- **Only new shaders are compiled there.** Godot starts Apple's compiler twice for each of 2400 pieces, every time. `tools/ci/metal/xcrun` stands in for it: it looks up the source among the pieces of the last build (`pck.py keep`) and calls Apple only for what is new. Apple's own `xcrun` accepts no other compiler, so a small library (`turn.c`), loaded beside Godot for this one export, sends Godot's call to the script. Engine and Xcode stay as they are. The job ends with *Shader pieces: … compiled, … used again*. `tests/metal.sh` tests it without a Mac
+- **Godot does not compile for itself.** `GODOT_MTL_SHADER_LOAD_STRATEGY=lazy` keeps it from building its whole renderer only to show a window during the export, which took every core for as long as the packing
+- **The job turns red if a piece was packed as source only**, because every player's Mac would compile it then
+- **"with flags … does not know":** a new Godot version calls the compiler differently. Put the flags the job prints into `FLAGS` in `tools/ci/metal/xcrun`, or every shader is compiled each time
 - **"undefined symbol" in *Rust core (mac)*:** the core calls a system function it did not call before, or the Rust version in `mac_core.sh` was raised. Add it to `tools/ci/mac_symbols.txt`
 
 ## When something blinks or turns black
@@ -86,4 +90,28 @@ What it has found so far, and the rules that follow:
 
 ## Upscaling
 
-FSR 1, FSR 2.2 and MetalFX come with Godot. FSR 2.2 also replaces anti-aliasing. DLSS and XeSS are not in the engine.
+FSR 1, FSR 2.2 and MetalFX come with Godot. FSR 2.2 also replaces anti-aliasing. DLSS, XeSS and FSR 4 are not in the engine, and an extension cannot add them: the engine calls its own upscaler between the last effect and the tone curve, so they need a changed engine.
+
+## Frame generation
+
+`Between` makes 2, 3 or 4 pictures out of each drawn one, on every card and system. It is ours: no maker's kit covers Windows, Linux and Mac.
+
+- The world and its paint go into a `SubViewport` that is drawn every nth frame. `between.gdshader` moves that painting to the eye of now, from the depth and the motion that `between.glsl` notes. The HUD is drawn on top every frame, so letters are never bent
+- **It looks ahead, not back.** The next drawn picture is not waited for, so nothing arrives later than without it. The view turns with the mouse in every frame. Only what moves by itself is a guess, for at most three frames
+- **Nothing in the world moves in between.** The engine takes motion from one frame to the next, and upscaling needs all of it. `World._process` asks `Between.step` first; anything else with a `_process` that moves things in the world must look at `between.fresh`
+- **What moves by itself goes on across the screen as it did**, and only what the mouse did since is added. It is not moved as part of the world with its own motion taken out again: that is a straight line through a curve, and a dashboard 70 cm away jumped 10 pixels
+- In a vehicle the world's step turns the view as well (`_carry`). The mouse alone would leave that out
+- `Settings.fit` moves the render scale a little: the engine shifts the picture by parts of a pixel in a round, and every second frame would only meet half of a round of even length
+- The engine loses the graphics time of a picture that is not drawn every frame. `Between._clock` reads it from the `RenderingDevice`, and `Settings.spent` is what each shown picture costs
+- The painting is 3 % wider on both sides, for what a turn brings in
+- Look at it: `--shot glide` with and without `--set-gen 1`, then `tests/between.py`. Without paint (`--set-post 0`) a made picture was 6.5 of 255 away from the drawn one, two drawn runs 5.4 from each other, and the last picture held still 13.4. In a cab: `--shot cab --only harvester/turn --row 12`
+
+## Low latency
+
+NVIDIA Reflex (`VK_NV_low_latency2`, Windows and Linux) and AMD Anti-Lag 2 (`VK_AMD_anti_lag`, Windows) let the driver say how long to wait before the next picture is begun, so that nothing queues up in front of the graphics card. Godot offers neither, so `native/src/swift.rs` is a small Vulkan layer between the engine and the driver.
+
+- The setting writes `user://swift`. The next start finds it before the graphics card is opened and tells Vulkan's loader about the layer. Without the file nothing is loaded and nothing changes
+- The wait is at the end of `vkQueuePresentKHR`: the engine reads the mouse right after it
+- A driver that refuses gets the engine's own request again. `user://swift.try` lies there until 30 pictures were shown. A start that finds it knows that the last one crashed, and does without
+- It rests while frame generation is on: there one picture in n is heavy, and the driver would pace all of them after it
+- **Never run on a real card so far.** `tests/latency/run.sh` checks every call against a pretend driver of each maker, which knows the order and the numbers the specifications ask for

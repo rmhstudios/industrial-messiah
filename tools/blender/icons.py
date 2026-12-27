@@ -40,6 +40,14 @@ def gear(n):
     elif n == 'gear_shield':   # a halo: the ring, a finer one in it, and rays that make a cross
         for r, w in ((.44,.030),(.36,.013)): M.tube('gild', [(r*sin_(k*7.5),0,r*cos_(k*7.5)) for k in range(49)], w, 10)
         for k in range(24): a = k*15; l = .24 if k % 6 == 0 else .13 if k % 3 == 0 else .07; w = .040 if k % 6 == 0 else .022; flat('halo', [(q*cos_(a)+r*sin_(a), r*cos_(a)-q*sin_(a)) for q, r in ((-w,.50),(w,.50),(w*1.2,.50+l*.35),(0,.50+l),(-w*1.2,.50+l*.35))][::-1], .02, (0,.01,0), .003)
+    elif n == 'gear_jawbone':   # half the jaw of an ass: the hinge above, the grip where the front teeth sit
+        def bow(P, k=6): return [tuple(.5*(2*b[i]+(c[i]-a[i])*t+(2*a[i]-5*b[i]+4*c[i]-d[i])*t*t+(3*b[i]-a[i]-3*c[i]+d[i])*t**3) for i in (0, 1)) for a, b, c, d in zip(P[-1:]+P[:-1], P, P[1:]+P[:1], P[2:]+P[:2]) for t in (q/k for q in range(k))]
+        flat('stone', bow([(.03,-.56),(-.06,-.44),(-.105,-.18),(-.15,.12),(-.18,.40),(-.16,.64),(-.03,.83),(.15,.93),(.33,.99),(.42,.95),(.40,.87),(.30,.82),(.33,.74),(.45,.70),(.47,.62),(.38,.55),(.22,.50),(.12,.38),(.085,.14),(.065,-.14),(.075,-.38),(.13,-.50),(.11,-.58)]), .15, U, .035)
+        for q in range(7): z = .36-q*.082; M.box('white', (.115-.008*q+(.045 if q == 0 else .015 if q == 1 else 0),0,z), (.13-.006*q,.085,.066), (1,1), (0,4*q-10,0), .016)
+        for q in range(3): M.box('white', (.150-.010*q,0,-.495-.046*q), (.10,.05,.036), (1,1), (0,28+10*q,0), .012)
+        M.tube('leather', [(-.012-.022*q/8,0,-.40+q*.034) for q in range(9)], .112, 16); [M.tube('cloth2', [(-.013-.020*q/4+.118*cos_(k*15),.118*sin_(k*15),-.38+q*.058+.012*sin_(k*15)) for k in range(25)], .012, 7) for q in range(5)]
+    elif n == 'gear_bells':   # three on their ring, see eden.py
+        from eden import jingle; jingle(M, 6)
     else:   # a shepherd's crook
         P = [(0,0,-.50),(.01,0,-.10),(-.01,0,.30),(0,0,.62)] + [(.20-(.20-.018*k)*cos_(k*30), 0, .70+(.21-.015*k)*sin_(k*30)) for k in range(1,10)]; M.tube('bark', P, .040, 12, .024); M.tube('leather', [(.004,0,-.02),(-.005,0,.10),(-.008,0,.22)], .052, 12)
         for z in (-.04,.24): M.lathe('gild', (0,0,z), [(.045,-.02),(.060,-.01),(.060,.01),(.045,.02)], 16)

@@ -150,7 +150,7 @@ func bitten(e: Sim.Ent) -> void:
 	var c := of(e.id); if c.is_empty() or c.low > 0.0 or s.terrain.is_rock(e.pos.x, e.pos.y): return
 	c.low = Data.CHARIOT.low; s.toast("The fire of %s burns low" % c.name, "bad"); s.happen("chariot_bitten", "", [c.name])
 func noises() -> Array:
-	var r := []; for c in list: var e: Sim.Ent = s.ents[c.id]; if e.hopper > 0.5 and not s.terrain.is_rock(e.pos.x, e.pos.y): r.append([e.pos, Data.CHARIOT.noise, e.id, 0])
+	var r := []; for c in list: var e: Sim.Ent = s.ents[c.id]; if e.hopper > 0.5 and not s.terrain.is_rock(e.pos.x, e.pos.y): r.append([e.pos, Data.CHARIOT.noise, e.id])
 	return r
 
 # ---------------------------------------------------------------- on the way

@@ -7,7 +7,7 @@ var aura: Aura; var garden := Garden.new(); var tv := TerrainView.new(); var sky
 var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.stuck
 var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
-const FEATURES := {chariots = "res://scripts/client/features/chariots.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+const FEATURES := {jawbone = "res://scripts/client/features/jawbone.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -37,11 +37,11 @@ func setup(d: Dictionary) -> void:
 	if soft: await _next
 	add_child(garden); garden.setup(self); pool = Pool.new(self)
 	if soft: await _next
-	var cl := CanvasLayer.new(); cl.layer = 0; add_child(cl); _pm = ShaderMaterial.new(); _pm.shader = load("res://shaders/post.gdshader"); post.material = _pm; post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(post); _pm.set_shader_parameter("noise_t", Mats.tex("noise"))
+	var cl := post_layer; cl.layer = 0; add_child(cl); _pm = ShaderMaterial.new(); _pm.shader = load("res://shaders/post.gdshader"); post.material = _pm; post.set_anchors_preset(Control.PRESET_FULL_RECT); post.mouse_filter = Control.MOUSE_FILTER_IGNORE; cl.add_child(post); _pm.set_shader_parameter("noise_t", Mats.tex("noise"))
 	var iq := QuadMesh.new(); ink.shader = load("res://shaders/ink.gdshader"); ink.set_shader_parameter("noise_t", Mats.tex("noise")); ink.render_priority = -128; iq.material = ink; ink_quad.mesh = iq; ink_quad.extra_cull_margin = 16384.0; ink_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; player.cam.add_child(ink_quad); ink_quad.position.z = -1.0
 	Voice.enter(self); hud = load("res://scripts/client/hud.gd").new(); hud.w = self; add_child(hud)
 	if soft: await _next
-	rt = RayTracing.new(); rt.w = self; add_child(rt)
+	rt = RayTracing.new(); rt.w = self; add_child(rt); between = Between.new(); between.w = self; add_child(between)
 	for k in FEATURES:
 		add_feature(k, load(FEATURES[k]).new()); if soft: await _next
 	for f: Feature in features.values(): f.hello(d.get("parts", {}).get(f.id, {}))
@@ -55,14 +55,13 @@ func add_feature(id: String, f: Feature) -> void:
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0; Voice.leave(self)
 	for c in [[Net.message, _on], [Net.ents, ents.snapshot], [Net.people, ents.crowd], [Net.belts, builds.snapshot]]: if c[0].is_connected(c[1]): c[0].disconnect(c[1])
-var ink := ShaderMaterial.new(); var ink_quad := MeshInstance3D.new()
+var between: Between; var post_layer := CanvasLayer.new(); var ink := ShaderMaterial.new(); var ink_quad := MeshInstance3D.new()
 var _turn := Vector2.ZERO; var _look := Vector2.ZERO
 ## The brush marks turn with the view, so they lie on the world and not on the glass.
-func _drift() -> void:
+func drift() -> void:
 	var c := get_viewport().get_camera_3d(); if c == null: return
 	var r := c.global_basis.get_euler(); var now := Vector2(r.y, r.x); _turn -= Vector2(wrapf(now.x - _look.x, -PI, PI), now.y - _look.y) / deg_to_rad(c.fov); _look = now; _pm.set_shader_parameter("drift", _turn)
 func _opts() -> void:
-	for k: String in Mats._mat: if k.contains("/true/"): Mats._mat[k].set_shader_parameter("arms", Settings.v.arms)
 	ink_quad.visible = Settings.v.post > 0.0; ink.set_shader_parameter("amount", Settings.v.post); post.visible = Settings.v.post > 0.0; _pm.set_shader_parameter("strength", Settings.v.post); _pm.set_shader_parameter("paint", 1.0 if Settings.v.brush > 0 else 0.0); _pm.set_shader_parameter("small", Settings.v.brush > 1)
 
 # ---------------------------------------------------------------- features
@@ -249,11 +248,13 @@ func _fx(n: String, p: Vector3, x: Variant) -> void:
 		"dart": fx.beam(p, x, Color(1.0, 0.75, 0.4), 0.015, 0.10); Sfx.play("dart", p)
 		"tracer": p = builds.fired(p, x); fx.beam(p, x, Color(1.0, 0.5, 0.2), 0.04, 0.12); fx.flash(p, Color(1, 0.6, 0.3), 4.0, 9.0, 0.10); fx.sparks(x, 8); Sfx.play("dart", p, 0.7)
 		"harpoon": p = builds.fired(p, x); fx.beam(p, x, Color(1.6, 1.3, 0.9), 0.07, 0.5); Sfx.play("harpoon", p); shake(0.1)
+		"smite": if x != my_id: fx.burst("puff", p + Vector3.UP); Sfx.play("smite", p + Vector3.UP)   # who flies has heard it already
 		"bash": fx.burst("land", p); fx.sparks(p, 8); Sfx.play("clang", p)
 		"explode": garden.shake(p, 34.0, 1.0); fx.burst("blast", p); fx.burst("fire", p + Vector3.UP); fx.flash(p + Vector3.UP * 2.0, Color(1, 0.55, 0.2), 20.0, 36.0, 0.5); Sfx.play("explode", p); shake(0.5)
 		"chip": fx.sparks(p + Vector3.UP * 0.4, 6); Sfx.play("chip", p)
 		"wormsign": Sfx.play("wormsign", p, 1.0)
 		"emerge": garden.shake(p, 60.0, 1.0); Sfx.play("worm_roar", p, 1.2); tv.scuff(p, 26.0, 1.0)   # dust and shaking come with the breach, the bite and the fall, see EntView._up_worm
+		"roar": Sfx.play("worm_roar", p, 1.0)
 		"worm_death": fx.burst("worm", p); Sfx.play("worm_roar", p, 1.0)
 		"eaten": fx.burst("clod", p); fx.burst("blast", p); Sfx.play("land", p, 1.3); shake(0.5)
 		"carryall": Sfx.play("thopter", p, 1.0)
@@ -277,8 +278,10 @@ func _drums(dt: float, c: Vector3) -> void:
 		if d < 120.0: fx.burst("land", p); tv.scuff(p, 3.4, 0.5); tv.ripple(p, 4.2, 0.62, 0.055)
 
 var tempo := NativeTempo.new(); var slow := 1.0   ## how much slower than the world the fighters move, see tempo.rs
+var moves := 0; var passed := 0.0   ## how often the world has moved on, and by how many seconds the last time. Not every frame does that, see Between
 func _process(dt: float) -> void:
-	_tell_look(); var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1); var real := dt / maxf(Engine.time_scale, 0.01); var k := tempo.step(real) if Settings.v.tempo else 1.0; Probe.go()
+	if between: dt = between.step(dt); if dt < 0.0: return
+	_tell_look(); var t0 := Time.get_ticks_usec(); dt = minf(dt, 0.1); moves += 1; passed = dt; var real := dt / maxf(Engine.time_scale, 0.01); var k := tempo.step(real) if Settings.v.tempo else 1.0; Probe.go()
 	# Alone, the whole world holds its breath. With others in it only what you see of the fight does.
 	var alone := Net.sim != null and not Net.online; if not director or director.get("a") and director.a.get("shot", "") == "duel": Engine.time_scale = k if alone else 1.0
 	slow = 1.0 if alone else k; _pm.set_shader_parameter("rush", tempo.heat())
@@ -289,6 +292,6 @@ func _process(dt: float) -> void:
 	for i in range(blows.size() - 1, -1, -1): blows[i][0] -= dt; if blows[i][0] <= 0.0: var d: Array = blows[i][1]; blows.remove_at(i); _struck(d)
 	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, c); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
 	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(c, dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
-	ambient.emitting = sky.storm > 0.02; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); _drift()
+	ambient.emitting = sky.storm > 0.02; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); drift()
 	if not title: Sfx.scene(self, dt)
 	Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

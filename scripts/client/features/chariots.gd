@@ -72,11 +72,11 @@ func state(d: Dictionary) -> void:
 	for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e: _rails().dress(id, float(_sum(list[id].load)) / maxf(1.0, e.house * D.cart), e.state == "low")
 	_changed()
 static func _sum(load: Dictionary) -> int: return load.values().reduce(func(a, b): return a + b, 0)
-## Once a frame, before anybody is drawn who sits on one.
+## Once each time the world moves on, before anybody is drawn who sits on one. In frames that `Between` makes nothing here may move.
 func _run() -> void:
-	if _frame == Engine.get_process_frames(): return
-	_frame = Engine.get_process_frames(); var r := _rails(); var dt := minf(get_process_delta_time(), 0.1); _clock += dt
-	for id: int in _ways: var e: Dictionary = w.ents.view.get(id, {}); if e.get("fresh", false): e.fresh = false; r.hear(id, int(e.way), e.x, e.hopper)
+	if _frame == w.moves: return
+	_frame = w.moves; var r := _rails(); var dt := w.passed; _clock += dt
+	for id: int in _ways: var e: Dictionary = w.ents.view.get(id, {}); if e.get("fresh", false): e.fresh = false; r.hear(id, int(e.route), e.x, e.hopper)
 	r.run(dt, mine()); _swap(dt)
 ## Head and tail change places from one picture to the next. Fire stands up along the whole train before one sees that and burns on for a moment, and
 ## whoever rides glides to the other end. The rails say nothing of it, but nothing else looks the other way all of a sudden.

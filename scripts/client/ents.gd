@@ -18,9 +18,11 @@ func snapshot(stamp: float, es: Array, part: int, parts: int) -> void:
 	for a in es:
 		var id: int = a[0]; _seen[id] = true; if fallen.has(id): continue
 		var e: Dictionary = view.get(id, {}); if e.is_empty(): e = _make(a); view[id] = e; e.track = NativeTrack.new(); e.track.seat(beat, _p3(a), a[5])
-		e.srv = Vector2(a[3], a[4]); e.srv_yaw = a[5]; e.hp = a[8]; e.driver = a[9]; e.hopper = a[10]; e.flag = a[12]; e.auto = a[14]; e.house = a[13]; e.way = a[7]; e.fresh = true; if id != own or e.kind == "harvester":
+		e.srv = Vector2(a[3], a[4]); e.srv_yaw = a[5]; e.hp = a[8]; e.driver = a[9]; e.hopper = a[10]; e.flag = a[12]; e.auto = a[14]; e.house = a[13]; e.route = a[7]; e.fresh = true; if id != own or e.kind == "harvester":
 			if id == own and not aloft(e) and a[11] > 0.0 and a[11] <= 1.0: e.track.seat(beat, _at3(e), e.yaw)
 			e.x = a[11]
+		if a[6] == "thrown": _flown(e, a[7], stamp)
+		elif e.has("flew") and not e.has("down"): e.down = stamp
 		if e.state != a[6] and now > e.get("sure", 0.0): e.state = a[6]; e.t = a[7]
 		if id == own and not aloft(e):
 			e.driver = w.my_id; if e.kind == "worm": e.state = "ride"
@@ -110,10 +112,40 @@ func cut(heavy: bool, yaw: float) -> Array:
 		if e.kind != "enemy" or far > (3.6 if heavy else 3.2) or (far > 1.0 and f.dot(d / far) < 0.35): continue
 		ids.append(e.id); var at: Vector3 = w.terrain.at(e.pos) + Vector3.UP * 1.2; var k: Dictionary = Data.ENEMIES[e.sub]
 		if k.shield and not heavy: w._fx("shield", at, 0); continue
-		w._fx("hit", at, e.id); e.hp -= dmg / (k.hp * (1.0 + w.st.level * 0.07) * (1.0 + 0.35 * (w.planet - 1))); if heavy: _stagger(e)
-		if e.sub not in ["", "drone"]: w.tempo.strike(2 if e.hp <= 0.001 else int(heavy)); e.pos += f * (0.55 if heavy else 0.22)   # driven back
-		if e.hp <= 0.001: w._fx("death", w.terrain.at(e.pos), [e.id, e.sub, e.yaw]); fallen[e.id] = now + 1.5; _drop(e); view.erase(e.id)
+		w._fx("hit", at, e.id); if heavy: _stagger(e)
+		var flesh: bool = e.sub not in ["", "drone"]; if flesh: e.pos += f * (0.55 if heavy else 0.22)   # driven back
+		var down := wound(e, dmg); if flesh: w.tempo.strike(2 if down else int(heavy))
 	return ids
+## What your blow takes from a raider, as the host will count it. True: that was all they had, and you see them fall at once.
+func wound(e: Dictionary, dmg: float) -> bool:
+	e.hp -= dmg / (Data.ENEMIES[e.sub].hp * (1.0 + w.st.level * 0.07) * (1.0 + 0.35 * (w.planet - 1))); e.flash = 1.0; if e.hp > 0.001: return false
+	w._fx("death", w.terrain.at(e.pos), [e.id, e.sub, e.yaw]); fallen[e.id] = now + 1.5; _drop(e); view.erase(e.id); return true
+## A raider you struck with the jawbone: off to there, before the host has heard of it.
+func toss(e: Dictionary, to: Vector2) -> void: e.state = "thrown"; e.t = 0.0; e.sure = now + Data.JAWBONE.air + 0.5; e.way = [e.pos, to]; e.toss = 0.0; e.mine = true; for k in ["next", "flew", "down", "high"]: e.erase(k)
+## The host has them in the air, since `t` seconds. A second throw is the same state as the first, only the moment it began tells them apart.
+## The first new one after your own blow is that blow, already seen: `flew`, and `down` is the moment from which they no longer do. Any other begins a flight: `next`.
+func _flown(e: Dictionary, t: float, stamp: float) -> void:
+	var anew: bool = stamp - t > e.get("born", -INF) + 0.05; if anew: e.born = stamp - t
+	if anew and e.has("mine"): e.erase("mine"); e.flew = true
+	elif anew: e.next = e.born
+	if e.has("flew"): e.sure = now + 1.0
+## The flight that began at `next` is reached: they are shown where they were a moment ago, so it begins here a moment later too. Until then the one
+## before goes on, and what is left of its height sinks away on the new one.
+func _take_off(e: Dictionary, dt: float) -> void:
+	if e.has("way"): e.slip = e.way[0].lerp(e.way[1], clampf(e.toss / Data.JAWBONE.air, 0.0, 1.0)) - Vector2(e.track.pos.x, e.track.pos.z); e.sure = 0.0
+	e.high = _arc(e, e.toss / Data.JAWBONE.air) if e.has("toss") else 0.0; e.toss = beat.t - e.next - dt; for k in ["next", "way", "mine", "flew", "down"]: e.erase(k)
+func _arc(e: Dictionary, u: float) -> float: return 4.0 * 1.4 * u * (1.0 - u) + e.get("high", 0.0) * (1.0 - u) if u > 0.0 and u < 1.0 else 0.0
+## How high they are on the way. Whoever you struck yourself is drawn where they will be, all others where the host saw them, and that a moment
+## late. Down again before the host's own throw is over, which is so on every slow line, they lie there until it is.
+func _tossed(e: Dictionary, dt: float) -> float:
+	e.toss += dt; var u: float = e.toss / Data.JAWBONE.air
+	if e.has("way"): e.pos = e.way[0].lerp(e.way[1], clampf(u, 0.0, 1.0))
+	if u < 1.0: return _arc(e, u)
+	if e.toss - dt < Data.JAWBONE.air: w.fx.burst("land", w.terrain.at(e.pos))
+	if e.has("way"):
+		if now < e.sure and beat.t < e.get("down", INF): return 0.0
+		e.slip = e.way[1] - Vector2(e.track.pos.x, e.track.pos.z); e.sure = 0.0; for k in ["way", "mine", "flew", "down"]: e.erase(k)
+	e.erase("toss"); return 0.0
 func _stagger(e: Dictionary) -> void: e.state = "stagger"; e.t = 0.0; e.sure = now + 0.4
 func parried(from: Vector2) -> void: for e in view.values(): if e.kind == "enemy" and e.pos.distance_to(from) < 2.0: _stagger(e)
 
@@ -506,13 +538,17 @@ func _taken(e: Dictionary) -> bool:
 	return false
 
 func _up_fighter(e: Dictionary, dt: float, _s: bool) -> void:
-	var g := ground(e.pos); e.flash = maxf(0.0, e.flash - dt / maxf(Engine.time_scale, 0.05) * 5.0); var an := 0; var gun: bool = e.sub == "gunner"
+	if beat.t >= e.get("next", INF): _take_off(e, dt)
+	if e.has("slip"): e.pos += e.slip; e.slip *= exp(-dt * 6.0); if e.slip.length() < 0.02: e.erase("slip")
+	var up := _tossed(e, dt) if e.has("toss") else 0.0
+	var g := ground(e.pos) + up; e.flash = maxf(0.0, e.flash - dt / maxf(Engine.time_scale, 0.05) * 5.0); var an := 0; var gun: bool = e.sub == "gunner"
 	match e.state:
-		"stagger": an = Figures.STAGGER
+		"stagger", "thrown": an = Figures.STAGGER
 		"wind": an = Figures.AIM if gun else (Figures.WIND if e.kind == "enemy" else Figures.LIGHT)
 		"walk", "fight", "idle", "": an = Figures.AIM if gun and e.spd < 0.4 else Figures.IDLE
 	if e.kind == "enemy" and e.get("ls", "") == "wind" and e.state == "walk": e.swing = 0.3
 	e.ls = e.state; e.swing = maxf(0.0, e.get("swing", 0.0) - dt); if e.swing > 0.0 and not gun: an = Figures.LIGHT if e.sub != "champion" else Figures.HEAVY
+	if up > 0.0: an = Figures.TUMBLE
 	w.figs.nat.put(e.fig, Vector3(e.pos.x, g, e.pos.y), e.yaw, _watch(e), an, e.spd, 0.0, 2 if gun else 1, float(e.house + 1) if e.kind == "enemy" else 0.0, e.flash)
 	if e.get("shield"): e.shield.position = Vector3(e.pos.x, g + 1.0, e.pos.y); e.shield.visible = e.state != "stagger"; e.shield.material_override.set_shader_parameter("power", 0.35 + e.flash * 2.0)
 ## Heads follow you when you come close.
@@ -520,7 +556,8 @@ func _watch(e: Dictionary) -> float: var d: Vector2 = w.player.p2() - e.pos; ret
 ## Prints, dust and sound exactly where and when a foot comes down.
 func footfalls() -> void:
 	var a: PackedFloat32Array = w.figs.nat.landed(); var cam: Vector3 = w.cam_pos()
-	for i in range(0, a.size(), 7): var p := Vector3(a[i + 1], a[i + 2], a[i + 3]); if p.distance_squared_to(cam) < 4900.0: w.foot(p, a[i + 4], a[i + 5], a[i + 6] > 0.5)
+	for i in range(0, a.size(), 7): var p := Vector3(a[i + 1], a[i + 2], a[i + 3]); if p.distance_squared_to(cam) < 4900.0:
+		w.foot(p, a[i + 4], a[i + 5], a[i + 6] > 0.5); for f: Feature in w.features.values(): f.foot(int(a[i]), p)
 
 ## Yourself, after you have moved this frame: a step late, the body would tremble against the camera at an uneven frame rate.
 func own(dt: float) -> void:
@@ -554,7 +591,7 @@ func seat_at(on: int, seat: int, who := 0) -> Transform3D:
 		var L: Array = SEATS.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, []); if e.node and seat < L.size(): return e.node.transform * (L[seat] as Transform3D)
 		var g := ground(e.pos); return Transform3D(Basis(Vector3.UP, e.yaw), Vector3(e.pos.x, (maxf(e.x, g) if e.kind in Data.FLIES else g + float(e.get("air", 0.0))) + 1.5, e.pos.y))
 	var p: Dictionary = people.get(who, {}); return Transform3D(Basis(Vector3.UP, p.get("yaw", 0.0)), p.get("at", p.get("pos", Vector3.ZERO)))
-const FIGHTS := [Figures.LIGHT, Figures.HEAVY, Figures.WIND, Figures.BLOCK]   ## what turns a body to where its eyes go, whatever it sits on
+const FIGHTS := [Figures.LIGHT, Figures.HEAVY, Figures.WIND, Figures.BLOCK, Figures.SMITE]   ## what turns a body to where its eyes go, whatever it sits on
 var over := {}   ## peer -> [pos, yaw, look, action] to draw instead of what the snapshots say. []: not at all
 func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	var me: bool = id == w.my_id; var pl = w.player

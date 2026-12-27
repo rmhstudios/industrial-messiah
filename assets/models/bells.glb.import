@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://djq2sutehj51t"
-path="res://.godot/imported/cab_hand.glb-d471e95ca646aa4e83b9e22aab35ac50.scn"
+uid="uid://q2exquvyjus8"
+path="res://.godot/imported/bells.glb-7fd13eeae8be9a38fa30816096ee3cce.scn"
 
 [deps]
 
-source_file="res://assets/models/cab_hand.glb"
-dest_files=["res://.godot/imported/cab_hand.glb-d471e95ca646aa4e83b9e22aab35ac50.scn"]
+source_file="res://assets/models/bells.glb"
+dest_files=["res://.godot/imported/bells.glb-7fd13eeae8be9a38fa30816096ee3cce.scn"]
 
 [params]
 
@@ -36,7 +36,7 @@ animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
-import_script/path="res://scripts/plain_import.gd"
+import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""

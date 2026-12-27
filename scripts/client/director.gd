@@ -77,11 +77,14 @@ func start() -> void:
 	if a.shot == "eyes": _eyes(); return
 	if a.shot == "desert": _desert(); return
 	if a.shot in ["grove", "river"]: _grove(); return
+	if a.shot == "glide": _glide(); return
 	if a.shot == "bow": _bow(); return
 	if a.shot == "blink": _blink(); return
 	if a.shot == "people": _people(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "sold": _sold(); return
+	if a.shot == "smite": _smite(); return
+	if a.shot == "bells": _bells(); return
 	if a.shot == "stream": _stream(); return
 	if a.shot == "ui": _ui(); return
 	if a.shot == "chariots": _chariots(); return
@@ -92,7 +95,6 @@ func start() -> void:
 	if a.shot == "mirror" and a.has("clock"): Net.sim.clock = float(a.clock); w.st.clock = Net.sim.clock; w.sky.clock = Net.sim.clock
 	if a.shot == "mirror": var pl := w.player; pl.pos = w.terrain.at(Vector2(12, 178)); pl.body_yaw = float(a.get("yaw", "2.4")); pl.control = false; w.hud.open("likeness"); w.hud.cur.glass.go(int(a.get("tab", "0"))); pl._glass = 1.0; return
 	if a.shot == "beast": _beast(); return
-	if a.shot == "arms": _arms(); return
 	if a.shot == "dye": _dye(); return
 	if a.shot == "duel": _duel(); return
 	if a.shot in ["ride", "drum", "drive"]: _play(); return
@@ -144,17 +146,29 @@ func _turning(s: Sim, f, id: int) -> void:
 		cam.fov = q[4]; cam.look_at_from_position(x * q[2], x * q[3]); await get_tree().process_frame; if not i in [0, 2, 4, 6, 10, 16, 24, 33]: continue
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_turn%d.png" % n); n += 1
 	print("SHOT chariots turn ", n)
+## Through your own eyes, on the way: at the reins, on a bench, and at the reins while head and tail change places.
+func _aboard(s: Sim, f, id: int, n: String) -> void:
+	var p := w.player; var k: int = 1 if n == "seat" else f.REINS; for q: Sim.P in s.held_by(id): if q.seat == k or n == "seat" and q.seat < f.REINS: s.let_go(q)   # any arm on that picture would be your own
+	s.hold(s.players[w.my_id], id, k); p.on = id; p.seat = k; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.pitch = -0.42; p.yaw = f.seat(id, k).basis.get_euler().y + (0.5 if k == 1 else 0.0); var draw := func(yes: bool) -> void: RenderingServer.render_loop_enabled = yes
+	draw.call(false); var saw := 0; s.fac.rails.pull(id, 1.0 if n != "over" else 0.0, 0); for i in 40: await get_tree().process_frame
+	if n == "over": s.fac.rails.turn(id); for i in 200: await get_tree().process_frame; if f._turned: break
+	draw.call(true); for i in 16:
+		await get_tree().process_frame; if n != "over" and i < 8 or n == "over" and i % 2 and w.between.n < 2: continue
+		await RenderingServer.frame_post_draw; print("SHOT chariots %s %d drawn %s eye %s" % [n, i, w.between.fresh, cam.global_position]); if n != "over" and i < 14: continue
+		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s%d.png" % [n, saw]); saw += 1
+	p.camera_owned = false
 func _chariots() -> void:
 	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.hud.visible = o_hud(); var s := Net.sim; var c: Part = s.parts.chariots; var f := w.feature("chariots"); var p := w.player; var o := Vector2(Stage.LOOP) * 2.0; p.pos = w.terrain.at(o + Vector2(20, 5))
 	var g := func(v: Vector3) -> Vector3: var at := o + Vector2(v.x, v.z); return Vector3(at.x, w.terrain.height(at.x, at.y) + v.y, at.y)
 	for i in 2: var q := s.join(2 + i, ["Benjamin", "Ruth"][i]); q.guise = Look.any(5 + i); w.looks[2 + i] = q.guise; s.hold(q, c.list[0].id, [8, 0][i]); q.anim = [Figures.RIDE, Figures.SIT][i]
 	if a.has("open"): f.at = c.list[1].id if not a.has("tab") else c.stops.keys()[0]; w.hud.open("chariots")
 	RenderingServer.render_loop_enabled = false; for i in 90: await get_tree().process_frame   # nobody looks yet
-	RenderingServer.render_loop_enabled = true; var own := String(a.get("eye", "")).split_floats(","); var names: Array = ["eye"] if own.size() == 6 else FIRE.keys() + BESIDE.keys()
+	RenderingServer.render_loop_enabled = true; var own := String(a.get("eye", "")).split_floats(","); var names: Array = ["eye"] if own.size() == 6 else FIRE.keys() + BESIDE.keys() + ["reins", "seat", "over"]
 	for n: String in names:
 		if a.has("only") and not n in String(a.only).split(","): continue
 		if n == "rider" or n == "bench": s.parts.chariots.request(s.players[2], "chariot_pull", [c.list[0].id, 1.0, 0])
 		if n == "turn": await _turning(s, f, c.list[0].id); continue
+		if n in ["reins", "seat", "over"]: await _aboard(s, f, c.list[0].id, n); continue
 		var many := int(a.get("frames", "14")); for i in many:
 			RenderingServer.render_loop_enabled = i >= many - 4   # what is drawn before nobody looks at
 			if own.size() == 6: cam.fov = 50; cam.look_at_from_position(g.call(Vector3(own[0], own[1], own[2])), g.call(Vector3(own[3], own[4], own[5])))
@@ -323,6 +337,8 @@ func _cabs() -> void:
 			if DisplayServer.get_name() == "headless": print("SHOT %s %s at %.1f m/s, eye %s" % [kind, q[0], p.vspd, p.cab.eye.origin - e.node.position]); for k in keys: _key(k, false)
 			if DisplayServer.get_name() == "headless": continue
 			w.tv.update(w.cam_pos(), 0.0); draw.call(true); for i in 4: await get_tree().process_frame
+			for i in int(a.get("row", "0")):   # some in a row, to look at frame generation. "m": made, not drawn
+				await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s_%s_%02d%s.png" % [kind, q[0], i, "" if w.between.fresh or w.between.n < 2 else "m"]); await get_tree().process_frame
 			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s_%s.png" % [kind, q[0]]); print("SHOT %s %s at %.1f m/s, %d draws, %d triangles" % [kind, q[0], p.vspd, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 			for k in keys: _key(k, false)
 	get_tree().quit()
@@ -444,6 +460,73 @@ func _sold() -> void:
 					if near and Engine.get_process_frames() % 3 == 0: await snap.call("%s_%s_%d" % [q, end, n]); n += 1
 				RenderingServer.render_loop_enabled = true
 	get_tree().quit()
+## `--shot smite`: the jawbone through the real rules: a swing that meets a friend and a raider with a wall behind him, the same through your own
+## eyes, one that is turned, and one that meets you. `--only swing,eyes,parry,fly` takes just those.
+func _smite() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; var c := _flat(s); var only := String(a.get("only", "")).split(",", false); var out := String(a.out).trim_suffix(".png")
+	var b := s.join(2, "Benjamin"); b.guise = Look.any(8); Settings.profile.look = Look.to_text(Look.any(3)); w.looks[2] = b.guise; w.ents.dress(w.my_id); p.control = true; var air := [Vector3.ZERO, false]
+	var step := func(sec: float) -> void:   # the friend's own machine is not here, so he is flown as it would
+		var e := t + sec; while t < e - 0.001:
+			RenderingServer.render_loop_enabled = t > e - 0.35; b.stamp = s.time; var dt := get_process_delta_time(); if air[1]: air[0].y -= Player.G * dt; b.pos += air[0] * dt; b.anim = Figures.TUMBLE; var g := w.terrain.height(b.pos.x, b.pos.z); if b.pos.y < g: b.pos.y = g; air[1] = false; b.anim = 0
+			await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+	var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % n); print("SHOT smite ", n)
+	var view := func(from: Vector3, to: Vector3, lens := 45.0) -> void: p.camera_owned = false; p.first_person = false; p._in = 0.0; cam.fov = lens; cam.look_at_from_position(from, to)
+	var meet := func(yaw: float) -> void: p.unbind(); p.weapon = Figures.JAWBONE; p.pos = w.terrain.at(c); p.vel = Vector3.ZERO; p.yaw = yaw; p.body_yaw = yaw; p.pitch = -0.08; b.yaw = yaw + PI; b.anim = 0; air[1] = false; s.parts.jawbone._rest.clear(); s.parts.jawbone._swung.clear(); s.parts.carry.chain.clear(); s.parts.carry.rest.clear(); w.tv.update(p.pos, 0.0)
+	for i in 3: Stage.put(s, "wall", Vector2i((c / Data.TILE).floor()) + Vector2i(4, i - 1))   # bulwarks
+	for q: Factory.B in s.fac.all.values(): if q.type == "wall" and not w.fac.all.has(q.id): w.placed([q.id, q.type, q.pos, q.rot, q.hp, "", ""], false)
+	await step.call(1.5); var f := w.feature("jawbone")
+	if only.is_empty() or "swing" in only:
+		await meet.call(-PI * 0.5); b.pos = w.terrain.at(c + Vector2(1.2, -1.6)); var e := s.spawn("enemy", c + Vector2(2.4, 0.5), "raider"); e.house = 1; e.hp = 400.0; e.maxhp = 400.0; e.yaw = PI * 0.5; e.cd = 9.0; w.ents.dress(2)
+		view.call(p.pos + Vector3(3.2, 2.6, 8.4), p.pos + Vector3(3.6, 1.5, 0)); await step.call(0.6); f.press(); await step.call(0.14); await snap.call("wind"); await step.call(0.14); f.release(); air[0] = Vector3(14 * 0.6, 8, -14 * 0.8) * Vector3(0.45, 1, 0.45); air[1] = true; b.pos = w.terrain.at(Vector2(b.pos.x, b.pos.z)) + Vector3.UP * 0.1   # nearer, so that all stay in the picture
+		for i in 5: await snap.call("swing_%d" % i); await step.call(0.1)
+		s.ents.erase(e.id); await step.call(0.5)
+	if only.is_empty() or "eyes" in only:
+		await meet.call(PI * 0.5); b.pos = w.terrain.at(c + Vector2(-2.1, 0)); w.hud.visible = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; await step.call(1.0); await snap.call("eyes_hold"); f.press(); var was := 0.0
+		for q in [0.12, 0.24, 0.30, 0.36, 0.48]:
+			await step.call(q - was); was = q; if q == 0.30: air[0] = Vector3(-14, 8, 0); air[1] = true
+			await snap.call("eyes_%d" % roundi(q * 100))
+		f.release(); w.hud.visible = false; await step.call(1.2)
+	if only.is_empty() or "parry" in only:
+		await meet.call(PI * 0.5); p.weapon = 1; b.pos = w.terrain.at(c + Vector2(-2.0, 0)); view.call(p.pos + Vector3(-2.4, 3.0, -7.0), p.pos + Vector3(-2.6, 1.4, 0)); b.anim = Figures.JAWBONE << 5; await step.call(0.8); b.anim = Figures.SMITE | Figures.JAWBONE << 5; await step.call(0.16); p.rmb = true; await step.call(0.12); s.request(2, "smite", [b.yaw, [w.my_id], []]); air[0] = Vector3(-7, 8, 0); air[1] = true
+		for i in 3: await snap.call("parry_%d" % i); await step.call(0.13)
+		p.rmb = false; await step.call(1.0)
+	if only.is_empty() or "fly" in only:
+		for own in [true, false]:
+			await meet.call(PI * 0.5); b.pos = w.terrain.at(c + Vector2(-2.0, 0)); b.anim = Figures.JAWBONE << 5; w.hud.visible = true; p.camera_owned = true; p.first_person = own; p._in = float(own); p.dist = 5.0; await step.call(0.8); b.anim = Figures.SMITE | Figures.JAWBONE << 5; await step.call(0.28); s.request(2, "smite", [b.yaw, [w.my_id], []]); await step.call(0.1)
+			for i in 3: await snap.call("%s_%d" % ["fly_eyes" if own else "fly", i]); await step.call(0.2)
+			await step.call(1.2)
+	get_tree().quit()
+## `--shot bells`: somebody on broken steps behind a friend, by their own eyes and from outside, and the bells on several backs. `--only bench`: pressing them at the shop. `cloak`: on one that flies. Use --hud x.
+func _bells() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; var c := _flat(s); var out := String(a.out).trim_suffix(".png"); var f := w.feature("bells"); s.storage.plate = 90; var crew_ := []
+	for i in 4: var q := s.join(2 + i, ["Benjamin", "Ilyra", "Tahn", "Sabri"][i]); q.guise = Look.any([8, 3, 5, 12][i]); q.guise[Look.CLOAK] = int(i == 1); q.fair = true; q.pos = w.terrain.at(c + Vector2(-1.3 if i == 0 else -4.0 - i * 1.3, 0 if i == 0 else -1.0)); q.yaw = PI * 0.5; w.looks[2 + i] = q.guise; crew_.append(q)
+	var step := func(sec: float, walk := 0.0) -> void:
+		var e := t + sec; while t < e - 0.001:
+			RenderingServer.render_loop_enabled = t > e - 0.35; for q in crew_: q.stamp = s.time; q.pos = w.terrain.at(Vector2(q.pos.x - walk * get_process_delta_time(), q.pos.z)); q.moving = walk > 0.0
+			await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+	var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % n); print("SHOT bells ", n)
+	if a.get("only", "") == "bench":
+		p.control = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.pos = w.terrain.at(c); w.tv.update(p.pos, 0.0); (s.players[1] as Sim.P).pos = p.pos; s.parts.bells.have.clear(); f.n = 0; var shop := s.fac.add("workshop", Factory.tile(p.pos) + Vector2i(2, 0), 0)
+		w.placed([shop.id, shop.type, shop.pos, shop.rot, shop.hp, "", ""], false); await step.call(0.5)
+		w.hud.visible = true; w.hud.open("workshop"); await step.call(0.8)
+		for q: ScrollContainer in w.hud.win.find_children("*", "ScrollContainer", true, false): q.scroll_vertical = 9999
+		await step.call(0.4); await snap.call("bench"); f._cast(); await step.call(0.3); await snap.call("cast")
+		get_tree().quit(); return
+	if a.get("only", "") == "cloak":
+		var z: Sim.P = crew_[1]; w.hud.visible = false; p.camera_owned = false; p.first_person = false; p.pos = w.terrain.at(c + Vector2(6, 6)); cam.fov = 40.0; s.parts.bells.worn[z.peer] = {by = "Benjamin", t = 0.0, knelt = 0.0, stood = false}; await step.call(0.6)
+		for q in [["run", 7.0, 0], ["fly", 7.0, Figures.TUMBLE]]:
+			z.anim = q[2]; for i in 3: await step.call(0.45 if i == 0 else 0.16, q[1]); cam.look_at_from_position(z.pos + Vector3(1.8, 2.2, 1.6), z.pos + Vector3.UP * 0.9); await snap.call("%s_%d" % [q[0], i])
+		get_tree().quit(); return
+	p.control = true; p.pos = w.terrain.at(c); p.yaw = PI * 0.5; p.body_yaw = p.yaw; p.pitch = -0.25; p.camera_owned = true; p.first_person = true; p._in = 1.0; w.tv.update(p.pos, 0.0); w.hud.visible = o_hud(); s.parts.bells.have[w.my_id] = 3; f.n = 3; _key(KEY_CTRL, true); await step.call(2.5); await snap.call("offer"); p._use(); await step.call(0.12); await snap.call("pin"); await step.call(0.5); await snap.call("pinned")
+	w.hud.visible = false; p.camera_owned = false; p.first_person = false; p._in = 0.0; cam.fov = 40.0; cam.look_at_from_position(p.pos + Vector3(1.6, 1.7, 3.9), p.pos + Vector3(-0.7, 0.95, 0)); await step.call(0.4); await snap.call("sneak"); _key(KEY_CTRL, false)
+	for q in crew_: s.parts.bells.worn[q.peer] = {by = "Ilyra", t = 0.0, knelt = 0.0, stood = false}
+	for q in [["near", Vector3(1.5, 1.35, 0.7), -1.3, 34.0], ["row", Vector3(3.6, 1.7, 1.6), -3.5, 45.0]]:
+		var at := w.terrain.at(c); if q[0] == "row": p.pos = w.terrain.at(c + Vector2(6, 6))
+		cam.fov = q[3]; await step.call(0.6); cam.look_at_from_position(at + Vector3(q[2], 0, 0) + q[1], at + Vector3(q[2], 0.95, 0)); await step.call(0.2); await snap.call(q[0])
+	for i in 4: await step.call(0.18, 2.0); cam.look_at_from_position((crew_[0] as Sim.P).pos + Vector3(1.8, 1.5, 0.9), (crew_[0] as Sim.P).pos + Vector3.UP * 0.95); await snap.call("walk_%d" % i)
+	get_tree().quit()
 ## Looks for what must not happen: `--what` a scene, one picture a frame with a slow sideways step, see tests/blink.sh.
 ## clock, camera, look at, field of view, metres a second. Counts broken pixels, tests/blink.py finds spots that go dark and come back.
 const BLINK := {hub = [0.36, Vector3(34, 5, 40), Vector3(-6, 3, -4), 60, 2.5], low = [0.27, Vector3(34, 4, 40), Vector3(-6, 3, -4), 60, 0.0], dusk = [0.735, Vector3(60, 4, 40), Vector3(-10, 4, 0), 55, 2.5], night = [0.93, Vector3(-40, 5, 30), Vector3(0, 3, 0), 60, 2.5], garden = [0.36, Vector3(68, 2, 48), Vector3(90, 3, 90), 65, 4.0],
@@ -485,15 +568,6 @@ func _desert() -> void:
 		for i in int(a.get("frames", 12)): Net.sim.storm = q[8]; w.st.storm = q[8]; w.sky.storm = q[8]; await RenderingServer.frame_post_draw; if i > 3: best = minf(best, RenderingServer.viewport_get_measured_render_time_gpu(vp))
 		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0]); print("SHOT %s gpu %.1f ms" % [q[0], best])
 	get_tree().quit()
-## Your own arms, drawn in different ways: --arms 0..4. Standing, guarding and in the middle of a cut.
-func _arms() -> void:
-	var p := w.player; p.control = false; w.hud.visible = o_hud(); p.first_person = true; p._in = 1.0; p.weapon = 1; p.pos = w.terrain.at(Vector2(68, 48)); p.yaw = -1.6; p.body_yaw = -1.6; p.pitch = -0.08; var s := Net.sim; s.clock = 0.42; w.sky.clock = 0.42
-	for k in 30: await get_tree().process_frame
-	var out := String(a.out).trim_suffix(".png"); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_stand.png"); p.pose = 6 | (1 << 5)
-	var f := Vector2(-sin(p.yaw), -cos(p.yaw)); var e := s.spawn("enemy", p.p2() + f * 2.6, "raider"); e.house = 1; e.hp = 9999.0; e.maxhp = 9999.0; e.yaw = p.yaw + PI
-	for k in 8: await get_tree().process_frame
-	p.attack(false); for k in int(a.get("frames", 4)): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_cut%d.png" % k)
-	print("SHOT arms"); get_tree().quit()
 ## A tree through the seconds, struck once, and someone running below it. Or the river, picture by picture. --frames N --every N --seconds before the first one.
 func _grove() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var s := Net.sim; s.clock = 0.40; w.sky.clock = 0.40; w.sky._last = -1.0; var far := 9999.0; var at := Vector2(68, 48); var g := w.garden; var i := 0
@@ -513,6 +587,26 @@ func _grove() -> void:
 		await RenderingServer.frame_post_draw
 		if k % every == 0: get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%02d.png" % i); i += 1
 	print("SHOT grove"); get_tree().quit()
+## `--shot glide`: you walk and look around, always the same way. Once as it is and once with --set-gen 1, 2 or 3, at --fixed-fps 60, and tests/between.py
+## tells how near the made pictures come to the drawn ones. --fast: how quickly you look around. --own: from behind. --toggle: switched to and fro first.
+func _glide() -> void:
+	var p := w.player; w.hud.visible = o_hud(); Settings.v.eyes = not a.has("own"); p.first_person = Settings.v.eyes; p.pos = w.terrain.at(Vector2(-6, 196)); p.yaw = 0.35; p.pitch = -0.08; p.body_yaw = p.yaw; var warm := int(a.get("warm", 36)); var fast := float(a.get("fast", 1.0)); var k := 0
+	for q in [[Vector2(2, 176), 2.4], [Vector2(-3, 172), 0.6]]: w.figs.nat.put(w.figs.nat.spawn(1, 1.0), w.terrain.at(q[0]), q[1], q[1], 0, 0.0, 0.0, 0, 0.0, 0.0)
+	w.tv.update(p.pos, 0.0); w.garden.update(p.pos, 0.0, true)
+	p.guide = func(dt: float) -> void: var v := p.fwd() * 5.0 * dt; p.pos = w.terrain.at(Vector2(p.pos.x + v.x, p.pos.z + v.z)); p.ground_speed = 5.0; p.vel = v / maxf(dt, 0.001)
+	var took := [[], []]; var gpu := func(v: Viewport) -> float: return RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())
+	for v: Viewport in [get_viewport(), Settings.scene]: if v: RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
+	while k < warm + int(a.get("frames", 12)):
+		if a.has("toggle") and k > 3 and k % 3 == 0 and k < warm - 3: Settings.v.gen = (Settings.v.gen + 1) % 4; Settings.apply()
+		await get_tree().process_frame; if k >= warm - 24: p.yaw += sin((k - warm + 24) * 0.05) * 0.022 * fast; p.pitch += cos(k * 0.04) * 0.004 * fast
+		var made: bool = w.between.n > 1 and not w.between.fresh; await RenderingServer.frame_post_draw; if k >= warm - 8: took[int(made)].append([gpu.call(get_viewport()), Settings.world_ms])
+		if k >= warm: get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%02d%s.png" % [k - warm, "" if w.between.fresh or w.between.n < 2 else "m"])
+		k += 1
+	for i in 2:
+		if took[i].is_empty(): continue
+		var m := func(j: int) -> float: var l: Array = took[i].map(func(x): return x[j]); l.sort(); return l[l.size() / 2]
+		print("GLIDE %s: window %.1f ms, world %.1f ms" % [["drawn", "made"][i], m.call(0), m.call(1)])
+	print("SHOT glide"); get_tree().quit()
 ## `--shot bow`: a giant comes through the wood, a picture at every step. --what harvester|leviathan|behemoth, --frames N, --step metres.
 func _bow() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var s := Net.sim; s.clock = 0.40; w.sky.clock = 0.40; w.sky._last = -1.0; var g := w.garden; var what := String(a.get("what", "harvester")); var best := Vector3.INF; var most := 0
@@ -562,7 +656,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui", "sold", "carve", "dye", "chariots"]: t += dt; return
+	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "carve", "dye", "glide", "chariots"]: t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -669,8 +763,8 @@ static func _flat(s: Sim) -> Vector2:
 
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
-const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, crafter = 0, port = 0, pause = 0, rules = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
-const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "voices", "silent", "dead_silent", "finale"]
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, workshop = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, crafter = 0, port = 0, pause = 0, rules = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
+const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "voices", "silent", "dead_silent", "finale"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -688,6 +782,7 @@ func _ui() -> void:
 			"spawn", "early": s.techs.clear(); s.storage.clear(); s.credits = 0.0 if q == "spawn" else 412.0; s.level = 0; s.objective = 0 if q == "spawn" else Data.step("miner"); s.spice.nat.extracted = 0.0 if q == "spawn" else 640.0; s.threat = 0.0; s.fac.gen = 0.0; s.fac.draw = 0.0; m[3] = {}; m[6] = 100.0 if q == "spawn" else 62.0; m[5] = 0.0; secs = 1.4   # the finished step says so for 1.1 s, then the next slides in
 			"armed": p.weapon = 1; m[2] = 44.0; m[5] = 25.0; m[6] = 13.0; m[3] = {raw_spice = 100}; s.threat = 91.0; s.fac.sat = 0.5; s.fac.gen = 300.0
 			"more": Net.online = true; Pad.on = true; Pad._down = {back = "more"}; Pad.changed.emit()   # View held, with friends: the longest line of keys
+			"sword", "jaw": p.control = true; p.grounded = true; p.weapon = 1 if q == "sword" else Figures.JAWBONE   # with every key these rows can have
 			"place": p.build = "refinery"
 			"hang": var f := _tablet(); f.hang(1); f._cost = {plate = 183, wire = 99999}; f._red = 13; f._show_card(); f._card.visible = true
 			"tablets": _tablet()._back = 14.0

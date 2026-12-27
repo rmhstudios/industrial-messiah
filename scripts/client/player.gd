@@ -88,7 +88,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func command(a: String) -> void:
 	match a:
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
-		"swap": if hands(): weapon = (weapon + 1) % 3; Sfx.play("draw" if weapon == 1 else "cloth", pos)
+		"swap": if hands(): var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
 		"remove": var was := removing and build == ""; set_build(""); removing = not was and on == 0 and not bound
 		"use": _use()
 		"auto":
@@ -144,9 +144,18 @@ func pad_do(a: String, press: bool, b := "") -> void:
 func pad_let_go() -> void:
 	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.dropped(a)
 	_drop(); lmb = false; rmb = false; _run = false; drag = Vector2i(9999, 0); path = []
+var _turned := 0.0
+## Frame generation: the stick turns the view in every frame, and the next `_pad` leaves out what was turned already.
+func turn(dt: float) -> void:
+	if not Pad.on or not control: _turned = 0.0; return
+	var v := Pad.look(dt); _turned += dt; yaw = wrapf(yaw - v.x, -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
+## Does the view go exactly where the mouse goes? Not on a serpent, which drags it along.
+func steers() -> bool: return control and camera_owned and glass == null and _glass <= 0.0 and not dead and worm == 0 and _sit <= 0.0 and not overview and not focus.is_finite()
+## What the view turns around: your own head, or yourself from behind.
+func hub(at: Vector3) -> Vector3: return at if cab.on or seeing() and _in >= 1.0 and vehicle == 0 else pos + Vector3.UP * (1.58 if vehicle == 0 else 5.0 if vy == 0.0 else 2.6)
 func _pad(dt: float) -> void:
 	if not Pad.on or not control: return
-	var v := Pad.look(dt); yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
+	var v := Pad.look(maxf(dt - _turned, 0.0)); _turned = 0.0; yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
 	if Pad.held("closer"): dist = maxf(2.2, dist * exp(-dt * 1.7))
 	elif Pad.held("farther"): dist = minf(60.0, dist * exp(dt * 1.7))
 	_slow = _slow + dt if Pad.move().length() < 0.3 else 0.0; if _slow > 0.2 or not hands(): _run = false   # a flick from left to right does not count as stopping
@@ -319,7 +328,7 @@ func _pose(dt: float, sneak: bool, walking: bool, sand: bool, drop: float) -> vo
 	if act == Figures.HEAVY and before < 0.27 and act_t >= 0.27: w.tempo.strike(5); vel += fwd() * 6.0   # the breath before it falls
 	if _due >= 0.0 and act and act_t >= _due: _due = -1.0; _cut(act == Figures.HEAVY)
 	do_t = maxf(0.0, do_t - dt); kneel_t = maxf(0.0, kneel_t - dt); if _stake.x != 9999 and kneel_t < 0.42: w.guess.act("build", ["thumper", _stake, 0]); w.fx.burst("land", w.terrain.at((Vector2(_stake) + Vector2(0.5, 0.5)) * 2.0)); trauma = maxf(trauma, 0.12); _stake = Vector2i(9999, 0)
-	if act == Figures.LIGHT and act_t > 0.27 or act == Figures.HEAVY and act_t > 0.62: act = 0; _due = -1.0
+	if act == Figures.LIGHT and act_t > 0.27 or act == Figures.HEAVY and act_t > 0.62 or act == Figures.SMITE and act_t > Data.JAWBONE.time: act = 0; _due = -1.0
 	var a := 0; var mining := false
 	if act: a = act
 	elif dodge_t > 0.0: a = Figures.DODGE
@@ -443,7 +452,7 @@ func tick(dt: float) -> void:
 	_aim(); _send += dt
 	if _send >= 0.0333:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
-		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
+		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
 
 ## From your own eyes or from behind: on foot and in the saddle or seat are remembered apart.
 func seeing() -> bool: return Settings.v.cab if vehicle or worm else first_person

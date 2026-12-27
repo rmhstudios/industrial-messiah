@@ -119,6 +119,11 @@ impl Cape {
         let mut ball = [(Vector3::ZERO, 0f32); ROWS]; for (r, b) in ball.iter_mut().enumerate() { let m = self.p.at(r * COLS + COLS / 2); b.0 = m; for c in 0..COLS { b.1 = b.1.max((self.p.at(r * COLS + c) - m).length_squared()); } b.1 = b.1.sqrt(); }
         let mut out = [0; LIMBS.len()]; for (k, (a, b)) in limb.iter().enumerate() { let ab = *b - *a; let l2 = ab.length_squared().max(1e-9); let r = (LIMBS[k].3 + GAP + 0.09) * scale; for (i, (m, w)) in ball.iter().enumerate().skip(1) { let c = *a + ab * ((*m - *a).dot(ab) / l2).clamp(0.0, 1.0); if (*m - c).length() < r + w { out[k] |= 1 << i; } } } out
     }
+    /// Where something sewn to the middle of it at that row sits in the world: x across the cloth, y up along it, z out of its back.
+    pub fn sewn(&self, row: usize, scale: f32) -> Transform3D {
+        let i = row.clamp(1, ROWS - 2) * COLS + COLS / 2; let x = (self.p.at(i + 2) - self.p.at(i - 2)).try_normalized().unwrap_or(Vector3::RIGHT); let z = x.cross(self.p.at(i - COLS) - self.p.at(i + COLS)).try_normalized().unwrap_or(Vector3::BACK);
+        Transform3D::new(Basis::from_cols(x, z.cross(x), z) * Basis::from_scale(Vector3::ONE * scale), self.p.at(i))
+    }
     /// Points in model space, as RGBA texels.
     pub fn write(&self, root: Transform3D, out: &mut [f32]) { let inv = root.affine_inverse(); for i in 0..N { let v = inv * self.p.at(i); out[i * 4] = v.x; out[i * 4 + 1] = v.y; out[i * 4 + 2] = v.z; out[i * 4 + 3] = 1.0; } }
     /// Deepest any point is inside the body in metres, and the longest thread compared with its cut. For tests.

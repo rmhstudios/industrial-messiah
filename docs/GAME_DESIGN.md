@@ -49,7 +49,8 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 | Damage is a chore, not a loss | Raiders and serpents break walls and machines, never a bunk or what is in your stores. Rubble marks what stood there, and mending raises it again for half its price |
 | Fighting is timing | Halos stop fast cuts. A held, slow blade gets through. Late guards parry. Rolling dodges |
 | Nobody gets stuck | Dismantling refunds everything. The hand press in the cottage makes plates, wire and gears out of ore. A trade mast sells basics at four times value. Dying costs time, not progress |
-| Bring friends | More people means a bigger garden, dearer research, larger raids. Anyone may join or leave at any time |
+| You wear the garden | Hold a key over any colour, a lily, the evening, a friend, and the robe takes it when you let go. It costs nothing and does nothing else. Only colours the painting bears: no pure white, no black, nothing glaring. The linen takes a paler wash of it, so you see it on your own sleeves. Skin, faces and lights keep theirs |
+| Bring friends | More people means a bigger garden, dearer research, larger raids. Anyone may join or leave at any time. A friend can be carried, thrown, laid in a stream and sold at the Tower of Babel. It costs them seconds, never progress |
 
 ## Raids
 

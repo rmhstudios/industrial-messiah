@@ -77,8 +77,9 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 - **Swords are drawn, not swung.** `strokes.rs` holds the path of every blow as keys: where the hilt is and where the blade points. The hilt sits in the hollow of the fist (`PALM`), and the arm follows the sword. A heavy blow has a path of its own in first person, so that arms never cover the view.
 - **Time is part of a blow.** `tempo.rs`: the world stops for a blink on a hit, crawls, then rushes on. Only near you, never for others.
 - **Prints, dust and sound** come from `landed`, the moment a foot comes down.
+- **Carrying takes four actions.** `CARRY` (19) holds somebody over the shoulder, `CARRIED` (20) hangs there and kicks when `restart` is called, `TUMBLE` (21) is head over heels, `FLOAT` (22) lies on the water. `CARRIED` folds in the hips as much as in the waist, else the robe tears open at the back.
 
-A new action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures` checks sliding, jumps and sinking.
+Numbers up to 23 are given away, 24 is the next free one and 31 the last: `anim & 31`. A new action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures` checks sliding, jumps and sinking.
 
 ### Hands
 

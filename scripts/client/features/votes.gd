@@ -10,7 +10,7 @@ var _won := -1; var _told := []; var _after := 0.0   ## _told: per option the na
 
 func _is_open() -> bool: return key != ""
 func _ready() -> void:
-	var c := UI.v(4); panel.add_child(c); _title = UI.wrap(UI.title("", 24), WIDE); _title.add_theme_constant_override("line_spacing", -14); c.add_child(_title)
+	var c := UI.v(4); panel.add_child(c); _title = UI.wrap(UI.title("", 24), WIDE); _title.add_theme_constant_override("line_spacing", 0); c.add_child(_title)
 	for i in 9: _rows.append(_row(i)); c.add_child(_rows[i].box)
 	_line.custom_minimum_size = Vector2(WIDE, 4); _line.mouse_filter = Control.MOUSE_FILTER_IGNORE; _run.color = UI.SPICE; _run.size.y = 3.0; _line.add_child(_run); c.add_child(_line); c.add_child(_pad)
 	panel.visible = false; panel.grow_vertical = Control.GROW_DIRECTION_BOTH; w.hud._pin(panel, 0, 0.5, Vector2(-8, 0), Vector2(308, 0), w.hud.root); Pad.changed.connect(_lay)

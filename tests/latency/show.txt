@@ -1,0 +1,8 @@
+extends Node3D
+var n := 0; var s := NativeSwift.new()
+func _ready() -> void: var c := Camera3D.new(); add_child(c); print("DIR ", OS.get_user_data_dir())
+func _process(_d: float) -> void:
+	n += 1; if n == 20: s.tune(true, 100)
+	if n == 30: get_window().size = Vector2i(300, 200)
+	if n == 50 and OS.has_environment("OFFTEST"): s.tune(false, 0)
+	if n == 70: print("MAKER '", s.maker(), "' shown ", s.shown(), " env '", OS.get_environment("VK_INSTANCE_LAYERS"), "' try ", FileAccess.file_exists("user://swift.try"), " flag ", FileAccess.file_exists("user://swift")); get_tree().quit()

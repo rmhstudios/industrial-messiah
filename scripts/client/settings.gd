@@ -15,6 +15,7 @@ const DEFS := {
 	dynres = ["Dynamic resolution", "Display", "bool", false, [], [true, true, false, false, false], "Lowers render scale to hold the target frame rate. Always on with the automatic preset."],
 	target = ["Target frame rate", "Display", "range", 60, [30, 240, 1], [60, 60, 60, 60, 60], "Only for dynamic resolution."],
 	gen = ["Frame generation", "Display", "opt", 0, ["Off", "2x", "3x", "4x"], [], "Up to four times as many pictures from the same graphics card. Best from 40 fps up without it."],
+	swift = ["Low latency", "Display", "bool", false, [], [], "Pictures follow your hand sooner. Changes with the next start, and rests while frame generation is on."],
 	fps = ["Frame rate limit", "Display", "opt", 0, ["Unlimited", "30", "60", "90", "120", "144", "240"], [], ""],
 	vsync = ["V-Sync", "Display", "opt", 1, ["Off", "On", "Adaptive", "Mailbox"], [], ""],
 	window = ["Window", "Display", "opt", 0, ["Windowed", "Borderless", "Exclusive fullscreen"], [], ""],
@@ -90,8 +91,17 @@ func _ready() -> void:
 		for k in profile: profile[k] = c.get_value("me", k, profile[k])
 		for k in card: card[k] = c.get_value("card", k, card[k])
 		auto = c.get_value("options", "auto", preset == [3, 0, 1][clampi([RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, RenderingDevice.DEVICE_TYPE_CPU].find(RenderingServer.get_video_adapter_type()), -1, 1)])   # before 0.4.16 only this much was looked at. Whoever still has it never chose
+	if v.swift and DisplayServer.get_name() != "headless" and NativeSwift.maker() == "": v.swift = false; no_swift = true; save()   # it was asked for and did not come: the driver has none, or the last start failed with it
 	if auto: _choose()
 	apply()
+
+## Low latency of the maker of this card (NVIDIA Reflex, AMD Anti-Lag 2), see swift.rs. The file tells the next start to bring it in, long before these settings are read.
+var no_swift := false
+static func swift_card() -> bool: var by := RenderingServer.get_video_adapter_vendor(); return by == "NVIDIA" and OS.get_name() in ["Windows", "Linux"] or by == "AMD" and OS.get_name() == "Windows"
+func _swift() -> void:
+	const F := "user://swift"; if v.swift == FileAccess.file_exists(F): return
+	if v.swift: FileAccess.open(F, FileAccess.WRITE)
+	else: DirAccess.remove_absolute(F)
 
 ## By this a host knows you again, whatever you are called. Made once for this machine. Other players are not told: with it one could take your place.
 func me() -> String:
@@ -135,7 +145,7 @@ func apply() -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality([0, 0, 2, 3, 4][v.shadow])   # low: a hard edge. A soft one from few samples is a pattern of dots
 	RenderingServer.environment_set_ssao_quality([0, 1, 2, 2, 3][clampi(preset if preset >= 0 else 3, 0, 4)], true, 0.5, 2, 50, 300)
 	if not temp:
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v.gen > 0 and v.fps == 0 and v.vsync in [0, 3] else v.vsync)   # the screen has to set the beat, or the made pictures all come at once
+		_swift(); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v.gen > 0 and v.fps == 0 and v.vsync in [0, 3] else v.vsync)   # the screen has to set the beat, or the made pictures all come at once
 		if v.window != _mode: _mode = v.window; DisplayServer.window_set_mode([DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][v.window])   # only on a real change: on a Mac each call can start the full-screen animation again
 	cap(); get_window().content_scale_factor = v.ui
 	changed.emit()
@@ -174,7 +184,7 @@ func _calmer(x: bool) -> void: calm = x; cap()
 func cap() -> void:
 	if not v.has("fps") or DisplayServer.get_name() == "headless": return   # a server keeps the pace it was started with
 	var n: int = [0, 30, 60, 90, 120, 144, 240][v.fps]; if calm and (n == 0 or n > 60): n = 60
-	Engine.max_fps = 15 if away and v.bg and not temp else n
+	Engine.max_fps = 15 if away and v.bg and not temp else n; NativeSwift.tune(v.swift and v.gen == 0, Engine.max_fps)
 
 ## Dynamic resolution. Every change makes the engine rebuild its screen buffers, which is a hitch of its own, so there are
 ## few steps and they are taken rarely. Judged by graphics time, because a slower processor is not helped by fewer pixels.

@@ -99,3 +99,13 @@ FSR 1, FSR 2.2 and MetalFX come with Godot. FSR 2.2 also replaces anti-aliasing.
 - The engine loses the graphics time of a picture that is not drawn every frame. `Between._clock` reads it from the `RenderingDevice`, and `Settings.spent` is what each shown picture costs
 - The painting is 3 % wider on both sides, for what a turn brings in
 - Look at it: `--shot glide` with and without `--set-gen 1`, then `tests/between.py`. Without paint (`--set-post 0`) a made picture was 6.8 of 255 away from the drawn one, two drawn runs 6.2 from each other, and the last picture held still 13.8
+
+## Low latency
+
+NVIDIA Reflex (`VK_NV_low_latency2`, Windows and Linux) and AMD Anti-Lag 2 (`VK_AMD_anti_lag`, Windows) let the driver say how long to wait before the next picture is begun, so that nothing queues up in front of the graphics card. Godot offers neither, so `native/src/swift.rs` is a small Vulkan layer between the engine and the driver.
+
+- The setting writes `user://swift`. The next start finds it before the graphics card is opened and tells Vulkan's loader about the layer. Without the file nothing is loaded and nothing changes
+- The wait is at the end of `vkQueuePresentKHR`: the engine reads the mouse right after it
+- A driver that refuses gets the engine's own request again. `user://swift.try` lies there until 30 pictures were shown. A start that finds it knows that the last one crashed, and does without
+- It rests while frame generation is on: there one picture in n is heavy, and the driver would pace all of them after it
+- **Never run on a real card so far.** `tests/latency/run.sh` checks every call against a pretend driver of each maker, which knows the order and the numbers the specifications ask for

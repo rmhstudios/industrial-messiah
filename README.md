@@ -37,7 +37,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Right mouse | guard. Late guards parry | E | use, enter, leave, carry a friend |
 | Alt | roll | F | autopilot, in a harvester |
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
-| 1, 2, 3 or Q | sword, tool, hands | V, Tab | first or third person, overview |
+| 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
 | C | kneel. Held on a running stream: lie down in it | | |
 | U | hold over a colour, let go: your robe takes it | | |
@@ -49,7 +49,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **You start with nothing but a cottage in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and granaries for stores, a mast to trade, a bed to wake in. Rubble can be mended for half the price.
 
-**Work happens at stations.** You can read the research list anywhere, but learning needs the scriptorium. Harvesters come out of an ark, wheels of eyes and giants land on a great flower, and at a carpenter's shop everyone makes their own blade, halo, water skin and shepherd's crook.
+**Work happens at stations.** You can read the research list anywhere, but learning needs the scriptorium. Harvesters come out of an ark, wheels of eyes and giants land on a great flower, and at a carpenter's shop everyone makes their own blade, halo, water skin, shepherd's crook, jawbone of an ass and golden bells. The jawbone sends friends and raiders flying. The bells go on a friend's back while you walk with broken steps behind them, and serpents hear them.
 
 **Halos stop fast blades.** Hold the attack for a slow one.
 
@@ -64,7 +64,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | A (Cross) | jump | place. Hold and look for a line | dig | |
 | B (Circle) | roll | done | | |
 | X (Square) | use, enter, leave | rotate | leave | leave |
-| Y (Triangle) | sword, tool, hands | rotate back | autopilot | |
+| Y (Triangle) | sword, tool, hands, jawbone | rotate back | autopilot | |
 | RT (R2) | dig, cut. Hold for a slow blade | place | forward | climb |
 | LT (L2) | guard. Late guards parry | done | back | descend |
 | LB (L1) | build menu | build menu | build menu | build menu |

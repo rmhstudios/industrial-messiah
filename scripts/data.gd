@@ -39,6 +39,14 @@ const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues =
 ## blame: seconds a throw is remembered for the sale. spit: m/s up at a
 ## machine's mouth. stand: seconds in a stream before one can stand up. dry: seconds after such a mouth in which no stream takes them.
 const CARRY := {reach = 2.2, pace = 0.7, help = 0.85, kicks = 6, most = 8.0, rest = 6.0, throw = Vector2(11, 6), silver = 20, again = 120.0, gone = 3.0, height = 60.0, fall = 2.5, tower = 6.0, blame = 120.0, spit = 5.0, stand = 0.5, dry = 2.0}
+## The jawbone of an ass. reach: metres. arc: the least cosine to where the striker looks. time, hit: seconds a swing takes, and until it meets anybody. out, up: m/s of a
+## friend. rest: seconds until any jawbone strikes the same friend again. harm, throw: damage to a raider and metres they fly, heavy: a champion. wall:
+## damage if something stands in their way. air: seconds they fly. answer: seconds a friend's machine has to say whether they parried.
+const JAWBONE := {reach = 3.0, arc = 0.2, time = 0.5, hit = 0.28, out = 14.0, up = 8.0, rest = 5.0, harm = 6.0, throw = 9.0, heavy = 2.0, wall = 45.0, air = 0.5, answer = 3.0}
+## Golden bells. cost: what gives `most` of them. pin: metres from behind a friend, back: the least cosine between the way they look and the way to them. hear: metres at
+## which people hear them. noise: how loud they are to serpents. time: seconds until they fall off, call: seconds of steps on open ground that bring a serpent, kneel: seconds on the knees that take them off.
+## spare: health a serpent leaves whoever wears them.
+const BELLS := {cost = {plate = 2}, most = 3, pin = 1.6, back = 0.3, hear = 40.0, noise = 8.0, time = 180.0, call = 90.0, kneel = 2.0, spare = 25.0}
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
@@ -255,6 +263,7 @@ const GEAR := {
 	shield = {name = "Halo", tech = "shield", cost = {circuit = 10, glass = 10}, say = "Stops fast blows and shots. {shield} turns it on. Serpents hear it"},
 	hooks = {name = "Shepherd's crook", tech = "hooks", cost = {steel = 10, gear = 5}, say = "It lets you climb on while it circles"},
 	blade3 = {name = "Flaming sword", tech = "blade3", cost = {steel = 30, bile = 20}, say = "Your sword does double damage", sword = 2.0},
+	jawbone = {name = "Jawbone of an ass", tech = "blade2", cost = {gear = 20, steel = 10}, say = "Sends friends and raiders flying. Press {jawbone} to take it in hand"},
 }
 static func sword(has: Callable) -> float:
 	var r := 1.0

@@ -6,3 +6,4 @@
 render_priority = 0
 shader = ExtResource("1_wh5k2")
 shader_parameter/far = 0.0
+shader_parameter/heart = 0.2

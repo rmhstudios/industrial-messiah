@@ -127,3 +127,5 @@ _tanhf
 _unlink
 _write
 _writev
+_setenv
+_unsetenv

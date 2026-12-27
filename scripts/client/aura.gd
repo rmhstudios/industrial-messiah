@@ -8,6 +8,7 @@ func _init(world: World) -> void:
 	multimesh = MultiMesh.new(); multimesh.transform_format = MultiMesh.TRANSFORM_3D; multimesh.use_custom_data = true; multimesh.mesh = q; multimesh.instance_count = MOST * 2; multimesh.visible_instance_count = 0
 	custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func _process(_d: float) -> void:
+	if w.between and w.between.n > 1 and not w.between.fresh: return
 	var n := 0; var c := w.cam_pos(); var faces := PackedVector3Array(); faces.resize(MOST)
 	for id in w.ents.people:
 		var p: Dictionary = w.ents.people[id]; if n >= MOST or not p.has("at") or not w.ents.over.get(id, [0]) or p.at.distance_to(c) > FAR or p.at.distance_to(c - Vector3(0, 1.6, 0)) < 0.8: continue
@@ -18,5 +19,5 @@ func _process(_d: float) -> void:
 	for k in n:
 		var at := faces[k]; if i >= 6 or cam == null or cam.is_position_behind(at): continue
 		var q := cam.unproject_position(at); var r := cam.unproject_position(at + cam.global_basis.y * 0.62).distance_to(q) / S.y; if r < 0.03: continue
-		f[i] = Vector4(q.x / S.x, q.y / S.y, r, 0.0); i += 1
+		f[i] = Vector4(w.between.across(q.x / S.x) if w.between else q.x / S.x, q.y / S.y, r, 0.0); i += 1
 	w._pm.set_shader_parameter("faces", f)

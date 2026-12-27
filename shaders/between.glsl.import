@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cb6xw25u1mivm"
+path="res://.godot/imported/between.glsl-b9b29a38c3a05ac730ada7994adfe29e.res"
+
+[deps]
+
+source_file="res://shaders/between.glsl"
+dest_files=["res://.godot/imported/between.glsl-b9b29a38c3a05ac730ada7994adfe29e.res"]
+
+[params]
+

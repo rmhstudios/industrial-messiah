@@ -1,6 +1,6 @@
 """Looks into exported builds. pck.py take MAC.zip DIR: the compiled Metal shaders. pck.py same MAC.zip LINUX.pck: does the Mac build have every shader the Linux build has?
 pck.py lacks GAME.pck: of the shaders named line by line on its input, those that are not in there.
-pck.py keep SHADERS DIR: takes them apart, every compiled piece into a file named after its source, for metal/metal.
+pck.py keep SHADERS DIR: takes them apart, every compiled piece into a file named after its source, for metal/xcrun. Fails if one holds only its source.
 pck.py has BUILD: fails unless there are at least as many compiled as shaders/ready/ has materials (Windows and Linux)."""
 import glob, hashlib, os, struct, subprocess, sys, zipfile
 def index(b):
@@ -24,12 +24,12 @@ def pieces(d):
     b = subprocess.run(['zstd', '-dcq'], input=b''.join(packed), stdout=subprocess.PIPE, check=True).stdout; at = 0
     for still, h, src, lib in heads:
         a = at+src; at = a+lib
-        if lib and b[a:a+4] == b'MTLB' and hashlib.sha256(b[a-src:a]).digest() == h: yield h.hex()+'i'*still, b[a:at]
+        yield h.hex()+'i'*still, b[a:at] if b[a:a+4] == b'MTLB' and hashlib.sha256(b[a-src:a]).digest() == h else b''
 if __name__ == '__main__':
     if sys.argv[1] == 'keep':
-        os.makedirs(sys.argv[3], exist_ok=True); n = 0
-        for k, b in dict(pieces(sys.argv[2])).items(): open(os.path.join(sys.argv[3], k), 'wb').write(b); n += 1
-        print(n, 'compiled pieces to use again'); sys.exit()
+        os.makedirs(sys.argv[3], exist_ok=True); n = dict(pieces(sys.argv[2])); bad = sum(not b for b in n.values())
+        for k, b in n.items(): b and open(os.path.join(sys.argv[3], k), 'wb').write(b)
+        print('%d compiled pieces, %d not compiled' % (len(n)-bad, bad)); sys.exit(bad > 0 or not n)
     if sys.argv[1] == 'lacks':
         have = {x.split('.')[0] for x in index(open(sys.argv[2], 'rb').read())}; [print(x) for x in sys.stdin.read().split() if x.split('.')[0] not in have]; sys.exit()
     if sys.argv[1] == 'has':

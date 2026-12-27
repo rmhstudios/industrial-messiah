@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+/* Only for Godot: what it starts must not load this again. On a Mac without system protection, as in CI, the shell would die of it. */
+__attribute__((constructor)) static void alone(void) { unsetenv("DYLD_INSERT_LIBRARIES"); unsetenv("LD_PRELOAD"); }
 static const char FROM[] = "\"/usr/bin/xcrun\"";
 static char *turned(const char *c) {
 	const char *to = getenv("METAL_XCRUN"); size_t n = sizeof FROM - 1, size; char *r;

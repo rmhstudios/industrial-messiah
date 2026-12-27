@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The stand-in for Apple's shader compiler (tools/ci/metal) with a pretend one behind it: what is known is copied, what is new, or has other flags, is
-# compiled, and a mistake stays a mistake. At last Godot itself runs "/usr/bin/xcrun" and must end up here. Two seconds, on Linux.
+# compiled, and a mistake stays a mistake. At last Godot itself runs "/usr/bin/xcrun" and must end up here, and nothing else it starts. Two seconds, on Linux.
 set -euo pipefail; cd "$(dirname "$0")/.."; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; X=$PWD/tools/ci/metal/xcrun; export METAL_KEPT=$T/kept METAL_APPLE=$T/apple; mkdir "$T/kept"
 cat > "$T/apple" <<'E2'
 #!/bin/bash
@@ -21,7 +21,7 @@ is "a mistake is passed on" "$(go w 6 $F 2>&1 || echo failed)" "error: WRONG
 failed"; go w 7 $F > /dev/null 2>&1 && bad=1; is "and not kept" "$(calls)" 1
 is "anything else goes to Apple" "$("$X" -sdk macosx codesign x)" "apple -sdk macosx codesign x"
 mkdir "$T/p"; printf 'config_version=5\n' > "$T/p/project.godot"; gcc -shared -fPIC -O1 -Wall -Werror -o "$T/turn.so" tools/ci/metal/turn.c -ldl; rm -f "$T/g.metallib"
-printf 'extends SceneTree\nfunc _init() -> void:\n\tvar o := []; var r := OS.execute("/usr/bin/xcrun", "%s -fmetal-math-mode=fast %s -o %s".split(" "), o, true); print("CODE ", r)\n\to = []; OS.execute("echo", ["other"], o, true); print(o); quit()\n' "$F" "$T/known.metal" "$T/g.metallib" > "$T/p/a.gd"
-O=$(LD_PRELOAD=$T/turn.so METAL_XCRUN=$X timeout 60 "${GODOT:-godot}" --headless --path "$T/p" -s a.gd 2>&1 || true)
-is "Godot ends up here, and only with that" "$(cat "$T/g.metallib" 2> /dev/null) $(grep -c 'CODE 0' <<<"$O") $(grep -c '\["other' <<<"$O")" "from before 1 1"
+printf 'extends SceneTree\nfunc _init() -> void:\n\tvar o := []; var r := OS.execute("/usr/bin/xcrun", "%s -fmetal-math-mode=fast %s -o %s".split(" "), o, true); print("CODE ", r)\n\to = []; OS.execute("sh", ["-c", "echo other$LD_PRELOAD$DYLD_INSERT_LIBRARIES"], o, true); print(o); quit()\n' "$F" "$T/known.metal" "$T/g.metallib" > "$T/p/a.gd"
+O=$(METAL_XCRUN=$X timeout 60 env LD_PRELOAD="$T/turn.so" "$(command -v "${GODOT:-godot}")" --headless --path "$T/p" -s a.gd 2>&1 || true)
+is "Godot ends up here, only with that, and its shells load nothing" "$(cat "$T/g.metallib" 2> /dev/null) $(grep -c 'CODE 0' <<<"$O") $(grep -c '\["other\\\?n\?"\]\|\["other$' <<<"$O")" "from before 1 1"
 [ $bad = 0 ] && echo "METAL OK" || { echo "$O" | tail -5; echo "METAL FAILED"; exit 1; }

@@ -10,4 +10,4 @@ n() { cat "$METAL_KEPT/$1" 2> /dev/null | wc -l | tr -d ' '; }; echo "Shader pie
 [ "$(n new)$(n again)" != 00 ] || echo "::warning::tools/ci/metal was not asked, every shader was compiled"
 python3 -I tools/ci/pck.py same "$O" linux/*.pck | tee bake.txt; grep -q ', 0 missing' bake.txt
 unzip -q "$O" -d "$T"; codesign --verify --deep --strict "$T"/*.app
-mkdir mac_shaders; touch mac_shaders/.gdignore; python3 -I tools/ci/pck.py take "$O" mac_shaders
+mkdir mac_shaders; touch mac_shaders/.gdignore; python3 -I tools/ci/pck.py take "$O" mac_shaders; python3 -I tools/ci/pck.py keep mac_shaders "$T/made"   # red if one was packed as source only: players would compile it

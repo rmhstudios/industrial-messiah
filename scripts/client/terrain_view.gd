@@ -1,13 +1,13 @@
 class_name TerrainView
 extends Node3D
-## Desert surface: 256 chunks of 128 m in four detail levels, all made while loading so that flying fast costs nothing.
+## The ground: 256 chunks of 128 m in four detail levels, all made while loading so that flying fast costs nothing.
 ## Prints, tracks and worn roads are kept by the Rust core in tiles. Each frame uploads only the few that changed.
 
 const CHUNK := 64; const SIDE := 16; const LEVELS := 4; const RANGE := 0.6
 const UPLOADS := 6                    ## most sand tiles sent to the graphics card per frame
 var t: Terrain; var mat := ShaderMaterial.new(); var storm := 0.0; var clock := 0.5
 var chunks: Array = []; var sand := NativeSand.new(); var traffic := NativeTraffic.new(); var deform_tex: Texture2DArray; var track_tex: Texture2DArray; var spice_tex: ImageTexture
-var _n := 0; var _cursor := 0
+var _n := 0; var near := NativeChunks.new()
 
 func setup(terrain: Terrain, spice: SpiceField) -> void:
 	t = terrain; mat.shader = load("res://shaders/sand.gdshader")
@@ -19,7 +19,8 @@ func setup(terrain: Terrain, spice: SpiceField) -> void:
 	for j in SIDE: for i in SIDE:
 		var m := MeshInstance3D.new(); m.position = Vector3(i * 128.0 - 1024.0, 0, j * 128.0 - 1024.0); m.material_override = mat; var meshes := []
 		for l in LEVELS: var a := ArrayMesh.new(); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[l][j * SIDE + i]); meshes.append(a)
-		add_child(m); chunks.append({node = m, lod = -1, meshes = meshes, far = 1.0 + smoothstep(18.0, 45.0, tall[j * SIDE + i]), c = Vector2(i * 128.0 - 960.0, j * 128.0 - 960.0)})
+		add_child(m); chunks.append([m, meshes])
+	near.setup(tall, SIDE)
 	var far := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(16000, 16000); far.mesh = pm; far.position.y = -14.0; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.10, 0.13, 0.07); fm.roughness = 1.0; far.material_override = fm; far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far)
 	_scatter(); Settings.changed.connect(_opts); _opts()
 
@@ -65,12 +66,10 @@ func ripple(p: Vector3, r: float, long: float, high: float) -> void: if _n > 0 a
 func scuff(p: Vector3, r: float, k := 0.5) -> void:
 	if not t.is_rock(p.x, p.z): traffic.scuff(p.x, p.z, r, k)
 
-func update(cam: Vector3, dt: float, warm := false) -> void:
-	mat.set_shader_parameter("day", (clock - 0.25) * 2.0 if clock > 0.25 and clock < 0.75 else -1.0); var k := 1.0; var view: float = Settings.v.view + 100.0
-	for q in (chunks.size() if warm else 64):
-		var c: Dictionary = chunks[_cursor]; _cursor = (_cursor + 1) % chunks.size()
-		var d := maxf(absf(cam.x - c.c.x), absf(cam.z - c.c.y)) - 64.0; k = Settings.v.terrain * float(c.far); var want := 0 if d < 90.0 * k else (1 if d < 260.0 * k else (2 if d < 620.0 * k else 3)); c.node.visible = d < view
-		if want != c.lod: c.node.mesh = c.meshes[want]; c.lod = want
+func update(cam: Vector3, dt: float) -> void:
+	mat.set_shader_parameter("day", (clock - 0.25) * 2.0 if clock > 0.25 and clock < 0.75 else -1.0)
+	var turn: PackedInt32Array = near.look(cam, Settings.v.terrain, Settings.v.view + 100.0)   # only what changed: which chunk, how plain, and whether it is seen at all
+	for i in range(0, turn.size(), 3): var c: Array = chunks[turn[i]]; c[0].mesh = c[1][turn[i + 1]]; c[0].visible = turn[i + 2] > 0
 	if _n > 0:
 		sand.recenter(cam.x, cam.z); mat.set_shader_parameter("deform_win", sand.window())
 		for i in sand.step(dt, 0.006 + storm * 0.25, UPLOADS): deform_tex.update_layer(Image.create_from_data(NativeSand.TILE, NativeSand.TILE, false, Image.FORMAT_R8, sand.bytes(i, RANGE)), i)

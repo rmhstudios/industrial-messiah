@@ -47,7 +47,7 @@ func setup(d: Dictionary) -> void:
 	for f: Feature in features.values(): f.hello(d.get("parts", {}).get(f.id, {}))
 	_tell_features(); if not title: Settings.fair.connect(_fair); _fair()
 	if soft: await _next
-	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0, true); garden.update(player.pos, 0.0, true)
+	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0); garden.update(player.pos, 0.0, true)
 	sky.clock = st.clock; sky.update(); if DisplayServer.get_name() != "headless" or Probe.on: var q := Warm.new(); q.w = self; add_child(q)
 func add_feature(id: String, f: Feature) -> void:
 	f.w = self; f.id = id; features[id] = f; add_child(f)

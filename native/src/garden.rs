@@ -20,7 +20,7 @@ const KINDS: usize = 13;
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeGarden {
-    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, order: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
+    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, order: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, cool: Vec<f32>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
     #[var] pub level: f32,
     base: Base<RefCounted>,
 }
@@ -90,20 +90,30 @@ impl NativeGarden {
     /// Life moves towards what is left of it. spent: share of the garden's manna that was ever taken. heat: flat [x, z, reach, strength] of everything that smokes.
     /// Returns whether anything looks different now. `touched` knows where.
     #[func]
-    fn tend(&mut self, manna: Gd<NativeSpice>, spent: f32, heat: PackedFloat32Array, part: f32) -> bool {
-        let left: Vec<Option<f32>> = { let m = manna.bind(); (0..W * W).map(|k| m.ratio(k)).collect() }; let mut cool = vec![1.0f32; W * W];
+    fn tend(&mut self, manna: Gd<NativeSpice>, spent: f32, heat: PackedFloat32Array, part: f32) -> bool { self.warm(heat); self.wither(manna, spent, part, 0, 1) }
+    /// The same bit by bit: `warm` first, then `wither` for piece 0, 1 .. of - 1. The last one answers.
+    #[func]
+    fn warm(&mut self, heat: PackedFloat32Array) {
+        let mut cool = std::mem::take(&mut self.cool); cool.clear(); cool.resize(W * W, 1.0f32);
         for h in heat.as_slice().chunks(4) {
             let at = |v: f32| ((v + HALF) / CELL - 0.5).clamp(0.0, W as f32 - 1.0); let (x0, x1, z0, z1) = (at(h[0] - h[2]).ceil() as usize, at(h[0] + h[2]) as usize, at(h[1] - h[2]).ceil() as usize, at(h[1] + h[2]) as usize);
             for j in z0..=z1 { for i in x0..=x1 { let (x, z) = ((i as f32 + 0.5) * CELL - HALF, (j as f32 + 0.5) * CELL - HALF); let d = ((x - h[0]).powi(2) + (z - h[1]).powi(2)).sqrt(); if d < h[2] { cool[j * W + i] *= 1.0 - h[3] * smooth(h[2], h[2] * 0.35, d); } } }
         }
-        let order = &self.order; let s = spent.clamp(0.0, 1.0).powf(0.7);
-        self.life.par_iter_mut().enumerate().for_each(|(k, v)| {
-            let mut to = smooth(-0.55, 0.05, order[k] + 0.62 - s * 1.05);
-            if let Some(r) = left[k] { to = to.min(0.10 + 0.90 * smooth(0.0, 0.65, r)); }
-            to *= cool[k]; *v += (to - *v).clamp(-part, part);
-        });
-        self.changed()
+        self.cool = cool;
     }
+    #[func]
+    fn wither(&mut self, manna: Gd<NativeSpice>, spent: f32, part: f32, piece: i64, of: i64) -> bool {
+        let of = of.max(1) as usize; let piece = (piece.max(0) as usize).min(of - 1); let (a, b) = (W * W * piece / of, W * W * (piece + 1) / of); let m = manna.bind(); let s = spent.clamp(0.0, 1.0).powf(0.7); if self.cool.len() != W * W || self.life.len() != W * W { return false; }
+        for k in a..b {
+            let mut to = smooth(-0.55, 0.05, self.order[k] + 0.62 - s * 1.05);
+            if let Some(r) = m.ratio(k) { to = to.min(0.10 + 0.90 * smooth(0.0, 0.65, r)); }
+            to *= self.cool[k]; let v = &mut self.life[k]; *v += (to - *v).clamp(-part, part);
+        }
+        piece + 1 == of && self.changed()
+    }
+    /// The planted fields on land that has changed. sides: how large the fields of each layer are.
+    #[func]
+    fn stale(&self, sides: PackedFloat32Array) -> Array<Vector3i> { let s = sides.as_slice(); self.up.iter().filter(|k| s.get(k[0] as usize).is_some_and(|&side| self.touched(k[1], k[2], side))).map(|k| Vector3i::new(k[0], k[1], k[2])).collect() }
     /// The same from a list instead of a game: flat [x, z, reach, border] of land that is used up.
     #[func]
     fn waste(&mut self, at: PackedFloat32Array) {

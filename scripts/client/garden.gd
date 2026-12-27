@@ -16,8 +16,9 @@ const BOLE := {olive = 0.42, cypress = 0.26, pomegranate = 0.30, deadtree = 0.34
 const GIANT := {harvester = Vector2(4.2, 8.0), leviathan = Vector2(13.0, 24.0), behemoth = Vector2(16.6, 34.0), worm = Vector2(5.0, 9.0)}   ## half its width and length
 const CROWN := ["leafcrown", "leafdark", "blossom", "bark", "fruit"]
 const TICK := 0.7        ## seconds between two looks at what is left of the garden
+const PIECES := 8        ## each is spread over so many frames
 var w: World; var nat := NativeGarden.new(); var water := MeshInstance3D.new(); var life_tex: ImageTexture; var level := -99.0
-var _f := {}; var _want: Array = []; var _at := Vector3.INF; var _t := 0.0; var _old := {}; var _heat := PackedFloat32Array(); var _hot := -1; var _staged := false; var _wet: ShaderMaterial; var changes := 0
+var _f := {}; var _want: Array = []; var _at := Vector3.INF; var _t := 0.0; var _old := {}; var _heat := PackedFloat32Array(); var _hot := -1; var _piece := PIECES; var _staged := false; var _wet: ShaderMaterial; var changes := 0
 var loose := NativeLeaves.new(); var _lm: MultiMeshInstance3D; var _count := -1; var _shook := 0; var _seen := false; var _spot := Vector3.INF
 var trees := {}          ## fields of trees for the ray tracer: name -> {ver, xf = [[model, transform]]}
 
@@ -49,13 +50,15 @@ func _rebuilt() -> void:
 			var s: float = LAYERS[l][0]
 			for i in range(floori(a.x / s), floori(b.x / s) + 1): for j in range(floori(a.y / s), floori(b.y / s) + 1): var k := Vector3i(l, i, j); if _f.has(k): _old[k] = true
 ## What smokes takes the life out of the land around it, and so does every harvester that digs.
-func _tend(part: float) -> void:
+func _tend(part: float, piece := 0, of := 1) -> void:
 	if _hot != w.builds.changes:
 		_hot = w.builds.changes; _heat = PackedFloat32Array(); var far := Data.PLATEAU_R
 		for b: Factory.B in w.fac.machines: if b.def.power < 0 and b.kind != "shell": var c := b.center(); if c.length() > far * 0.6: _heat.append_array([c.x, c.y, 10.0 + b.size * 5.0, 0.8])
-	var heat := _heat.duplicate(); for e in w.ents.view.values(): if e.kind == "harvester" and e.get("flag", false): heat.append_array([e.pos.x, e.pos.y, 34.0 if Data.GIANTS.has(e.sub) else 15.0, 0.9])
-	if not nat.tend(w.spice.nat, w.spice.nat.extracted / maxf(1.0, w.spice.nat.reserve) if w.st.is_empty() else float(w.st.get("ext", 0.0)) / maxf(1.0, w.spice.nat.reserve), heat, part): return
-	_paint(); for k: Vector3i in _f: if nat.touched(k.y, k.z, LAYERS[k.x][0]): _old[k] = true
+	if piece == 0:
+		var heat := _heat.duplicate(); for e in w.ents.view.values(): if e.kind == "harvester" and e.get("flag", false): heat.append_array([e.pos.x, e.pos.y, 34.0 if Data.GIANTS.has(e.sub) else 15.0, 0.9])
+		nat.warm(heat)
+	if not nat.wither(w.spice.nat, w.spice.nat.extracted / maxf(1.0, w.spice.nat.reserve) if w.st.is_empty() else float(w.st.get("ext", 0.0)) / maxf(1.0, w.spice.nat.reserve), part, piece, of): return
+	_paint(); for k: Vector3i in nat.stale(PackedFloat32Array(LAYERS.map(func(l): return l[0]))): if _f.has(k): _old[k] = true
 func _opts() -> void:
 	_at = Vector3.INF; for k in _f.keys(): _drop(k)
 	nat.forget()
@@ -94,7 +97,8 @@ func _span(l: int, n: String, q: float) -> Vector4:
 	return Vector4(t * 0.86, t, 1420, 1500) if n.ends_with("far") else Vector4(0, 0, t * 0.92, t * 1.06)
 
 func update(c: Vector3, dt: float, all := false) -> void:
-	_t += dt; if _t > TICK and not _staged: _t = 0.0; _tend(0.05)
+	_t += dt; if _t > TICK and not _staged: _t = 0.0; _piece = 0
+	if _piece < PIECES: _tend(0.05, _piece, PIECES); _piece += 1   # a little every frame
 	if c.distance_squared_to(_at) > 9.0: _look(c)
 	elif _t > TICK * 0.5: _rebuilt()   # never both in one frame
 	var n := 0

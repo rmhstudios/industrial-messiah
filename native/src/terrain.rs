@@ -291,3 +291,24 @@ impl NativeTerrain {
         Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY)
     }
 }
+
+/// Which of its four shapes every chunk of 128 m wears: plainer with distance, cliffs later than dunes.
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+pub struct NativeChunks { at: Vec<(Vector2, f32, i32, bool)>, base: Base<RefCounted> }
+#[godot_api]
+impl NativeChunks {
+    /// tall: see `relief`, `side` chunks to a row.
+    #[func]
+    fn setup(&mut self, tall: PackedFloat32Array, side: i64) { let n = side.max(1) as usize; self.at = tall.as_slice().iter().enumerate().map(|(k, &h)| (Vector2::new((k % n) as f32 * 128.0 - 960.0, (k / n) as f32 * 128.0 - 960.0), 1.0 + crate::noise::smooth(18.0, 45.0, h), -1, true)).collect(); }
+    /// Those that change, flat [chunk, shape, 1 if it is near enough to be seen].
+    #[func]
+    fn look(&mut self, cam: Vector3, detail: f32, view: f32) -> PackedInt32Array {
+        let mut r = vec![];
+        for (i, c) in self.at.iter_mut().enumerate() {
+            let d = (cam.x - c.0.x).abs().max((cam.z - c.0.y).abs()) - 64.0; let k = detail * c.1; let want = if d < 90.0 * k { 0 } else if d < 260.0 * k { 1 } else if d < 620.0 * k { 2 } else { 3 }; let seen = d < view;
+            if want != c.2 || seen != c.3 { c.2 = want; c.3 = seen; r.extend([i as i32, want, seen as i32]); }
+        }
+        PackedInt32Array::from(r.as_slice())
+    }
+}

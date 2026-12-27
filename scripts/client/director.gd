@@ -890,8 +890,10 @@ func _ui() -> void:
 				if q == "voted": w.feature("votes")._choose(2)
 				elif q == "votes": w._on("vote_end", ["ui", 2, [["Ilyra", 2], ["Tahn", 2], ["Bartholomew the Meek", 0], ["Ruth", 2], ["Obadiah", 2], ["Noah", 8], ["Esther", 8], ["Dorcas", 0]]])
 			"crew": for x in h.toasts.get_children(): x.queue_free()
+			"games": for x in h.toasts.get_children(): x.queue_free()
 			"game", "count", "seek", "games_call":
 				var f := w.feature("games"); var id: String = {game = "race", count = "derby", seek = "hide", games_call = "race"}[q]; w._on("game", [{id = id, phase = {game = "run", games_call = "call"}.get(q, "set"), left = {game = 90.0, seek = 17.0, games_call = 14.0}.get(q, 2.8), spot = Vector2.ZERO, seeker = [1], who = [[2, 0, false]] + ([[1, 3, false]] if q != "games_call" else [])}])
+				for x in h.toasts.get_children(): x.queue_free()
 				if q == "game": f._times.assign([4.0, 9.0, 15.0]); f._t = 21.4; f.use({}); f._hold = 0.6
 				if q != "games_call": f._draw(true); f._go(true, 0.0); p.target = {}
 			"reading": h.toast("Tahn joined the crew"); await get_tree().process_frame; tale("reading"); w.feature("chronicles").step(0.01); w.feature("chronicles").step(1.0)
@@ -918,7 +920,7 @@ func _ui() -> void:
 		w.feature("tablets").unhang(); w.feature("tablets")._new = Rect2i()
 		Net.quiet = -1.0; Voice.staged = []; for i in 3: s.players.erase(2 + i)
 		if q == "chat": h._chat(false)
-		s.parts.sabbath.phase = ""; s.parts.sabbath.till = 0; w._on("game", [{}]); w.feature("games")._draw(false); w.feature("games")._go(false, 0.0); p.control = false
+		w.feature("sabbath").rest = 0.0; s.parts.sabbath.phase = ""; s.parts.sabbath.till = 0; w._on("game", [{}]); w.feature("games")._draw(false); w.feature("games")._go(false, 0.0); p.control = false
 		w._on("vote_end", ["ui", -2, []]); w.feature("votes").step(9.0)
 		if q == "more": Net.online = false; Pad.on = false; Pad._down = {}; Pad.changed.emit()
 		for x in h.toasts.get_children(): x.queue_free()

@@ -15,7 +15,7 @@ var _t := 0.0; var _times: Array[float] = []; var _was := Vector2.INF; var _near
 var _over := 0.0; var _seen := {}; var _hit := {}                                 ## the derby: seconds you are out of the ring, id -> [place, speed] of the others, id -> when it may jolt you again
 var _got := {}; var _look := 0.0; var _far := false                               ## the seeker: peer -> until when the host may not know of it yet, seconds somebody is in full view
 var _gates := []; var _lamp := []; var _reeds := []; var _at := PackedVector2Array(); var _grown := 0.0; var _next := -1; var _r := 0.0; var _from := 0.0; var _walk := 9.0
-var _plate := UI.tag(Vector4(24, 8, 24, 9)); var _a := UI.label("", 28, UI.BONE, "num", 600); var _b := UI.label("", 28, UI.AMBER, "num", 600); var _count := UI.glow(UI.label("", 150, UI.AMBER, "num", 600)); var _said := 0
+var _plate := UI.tag(Vector4(24, 8, 24, 9)); var _a := UI.label("", 28, UI.BONE, "num", 600); var _b := UI.label("", 28, UI.AMBER, "num", 600); var _count := UI.glow(UI.label("", 100, UI.AMBER, "num", 600)); var _said := 0
 var _dark := ColorRect.new(); var _dark_n := UI.label("", 90, UI.AMBER, "num", 500); var _eye := Control.new()
 var _leave := UI.tag(Vector4(10, 6, 18, 7)); var _ring := UI.Ring.new(50.0); var _held := false; var _hold := 0.0; var _linger := 0.0
 
@@ -41,7 +41,7 @@ static func tenths(t: float) -> String: return "%d:%04.1f" % [int(t) / 60, floor
 func _ready() -> void:
 	crowns = Crowns.new(w, "wreath"); add_child(crowns); _gates = _many("gate", G.race.gates, "body"); _lamp = _many("gate", 1, "light", 7.0); _reeds = _many("pennon", REEDS)
 	var h := UI.h(22); _plate.add_child(h); h.add_child(_a); h.add_child(_b); w.hud._pin(_plate, 0.5, 0, Vector2(0, 160), Vector2.ZERO); _plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	w.hud._shadow(_count); w.hud._pin(_count, 0.5, 0.48, Vector2.ZERO, Vector2.ZERO); _count.grow_horizontal = Control.GROW_DIRECTION_BOTH; _count.grow_vertical = Control.GROW_DIRECTION_BOTH
+	w.hud._shadow(_count); w.hud._pin(_count, 0.5, 0.58, Vector2.ZERO, Vector2.ZERO); _count.grow_horizontal = Control.GROW_DIRECTION_BOTH; _count.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_dark.color = UI.INK; _dark.set_anchors_preset(Control.PRESET_FULL_RECT); var v := UI.v(10); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.alignment = BoxContainer.ALIGNMENT_CENTER; _dark.add_child(v); w.hud.root.add_child(_dark)
 	var t := UI.title(G.hide.name, 46); for l: Label in [t, _dark_n]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 	_eye.set_anchors_preset(Control.PRESET_FULL_RECT); _eye.mouse_filter = Control.MOUSE_FILTER_IGNORE; w.hud.main.add_child(_eye); _eye.draw.connect(func(): _eye.draw_arc(_eye.size * 0.5, lerpf(34.0, 13.0, _look / G.hide.look), 0, TAU, 48, UI.SPICE, 2.0, true))
@@ -219,13 +219,13 @@ func _in_view(at: Vector3) -> bool:
 # ---------------------------------------------------------------- on the screen
 func _draw(in_: bool) -> void:
 	var hud = w.hud; var free: bool = hud.win == null; var called: bool = now.get("phase", "") == "call" and not _mine().is_empty(); var blind: bool = in_ and now.phase == "set" and now.id == "hide" and seeks()
-	if blind != _dark.visible: _dark.visible = blind; if not blind and free and not hud.chat.visible: w.player.control = true
+	if blind != _dark.visible: _dark.visible = blind; hud.covered = blind; if not blind and free and not hud.chat.visible: w.player.control = true
 	if blind: w.player.control = false; _dark_n.text = str(ceili(now.left))
 	var n: int = ceili(now.left) if in_ and now.phase == "set" and now.left <= 3.0 and now.left > 0.0 else 0
 	if n != _said: _said = n; if n: Sfx.play("note", null, 1.0, 1.0)
 	_count.visible = n > 0 and free and not blind; if n and _count.text != str(n): _count.text = str(n); _count.reset_size()
 	_eye.visible = in_ and _look > 0.05 and free; if _eye.visible: _eye.queue_redraw()
-	_plate.visible = free and (in_ or called); if not _plate.visible: return
+	_plate.visible = free and not blind and (in_ or called); if not _plate.visible: return
 	var a := ""; var b := ""
 	match "" if called else String(now.id):
 		"": a = G[now.id].name; b = UI.clock(now.left)
@@ -235,6 +235,7 @@ func _draw(in_: bool) -> void:
 	if a != _a.text or b != _b.text: _a.text = a; _b.text = b; _plate.reset_size()
 	var y: float = (hud.top.size.y if hud.top.visible else 0.0) + 14.0; if hud.banner.visible: y = maxf(y, hud.banner.position.y + hud.banner.size.y + 10.0)   # news comes down over it
 	_plate.position.y = y
+	if _count.visible: _count.position.y = maxf(hud.root.size.y * 0.58 - _count.size.y * 0.5, y + _plate.size.y)   # on a small picture, under the news of the day, there is no room to spare
 ## The use key: a tap does nothing in a game, held it leads out.
 func use(_t_: Dictionary) -> bool: _held = true; _hold = 0.0; return true
 func released(a: String) -> void: if a == "use": _held = false; _linger = 0.9

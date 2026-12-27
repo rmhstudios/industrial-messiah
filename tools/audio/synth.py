@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -75,7 +75,7 @@ def dye():
     global R; keep, R = R, np.random.default_rng(81); d = .7; t = T(.36); wring = filt(noise(.36), 420, 1900)*np.sin(np.pi*t/.36)**2*(.45 + .55*np.sin(TAU*np.cumsum(23 + 26*t/.36)/SR)**2)
     save('dye', mix(d, (0, filt(noise(.20), 380, 2600)*env(.20, .005, None, 2.8)*.55), (.02, filt(noise(.3), 1600, 6500)*env(.3, .05, None, 3)*.12), *[(.10 + i*.09, drop(f, .13)*.5) for i, f in enumerate((587.3, 880, 1174.7))], (.32, wring*.6)), .45); R = keep
 def sfx():
-    drum(); fight(); splash(); tablets(); dye()
+    drum(); fight(); splash(); tablets(); dye(); bone()
     for i in range(4):
         d = .34; save(f'step_sand{i+1}', mix(d, (0, filt(noise(.2), None, 170)*env(.2, .008, .12)*.45), (0, filt(noise(.3), 900 + i*120, 5200)*np.sin(np.pi*np.clip(T(.3)/.3, 0, 1)**.7)**2*wobble(.3, 70, .75)), (.05, filt(noise(.2), 380 + i*60, 1700)*env(.2, .03, None, 2.4)*.5)), .42)   # grass that gives way and brushes past
         d = .16; save(f'step_rock{i+1}', filt(noise(d), 900, 6000)*env(d, .001, .05, 3)*.5 + thump(d, 190 + i*18, 90)*.6 + filt(noise(d), 300, 1400)*env(d, .002, .12)*.4, .5)
@@ -181,6 +181,13 @@ def tablets():
     d = 1.4; x = [(0, filt(noise(.22), 800, 6000)*env(.22, .0006, .16, 4)*1.3), (0, thump(.4, 150, 48)*1.0), (.012, grit(.5)*.8)]
     for i, (at, f) in enumerate(((.16, 900), (.29, 1500), (.38, 1150), (.55, 700), (.74, 1300))): x += [(at, wood(.22, f, 30, i)*(.55 - .07*i)), (at, thump(.12, 170, 90)*.35), (at + .01, grit(.12)*.3)]
     save('tablet_break', out(verb(mix(d, *x), 1.3, .3, 4200), d), .75); R = keep
+def bone():
+    """A jaw meets a friend: hollow bone knocks, something dull gives way, and the teeth rattle after it. And four small golden bells,
+    A, D, B and E, for whoever has them on their back."""
+    global R; keep, R = R, np.random.default_rng(15); d = .5; dull = filt(sat(sweep(.30, 190, 58, 9)*env(.30, .001, None, 3.2)*2.6), 55); dull = dull + .5*filt(sat(dull*2), 150, 700)
+    save('smite', mix(d, (0, wood(.2, 330, 26, 2)*1.0), (0, sweep(.14, 830, 780)*np.exp(-T(.14)*34)*.75), (0, dull*.32), (0, filt(noise(.05), 900, 4200)*env(.05, .0005, .04, 3)*.5), *[(.075 + i*.0225 + R.uniform(-.004, .004), wood(.10, R.uniform(900, 1400), 62, 20 + i)*(.42 - .06*i)) for i in range(5)]), .75)
+    for i, f in enumerate((1760, 2349, 1976, 2637)): d = .7; b = brass(.62, f, 7) + .18*brass(.62, f*1.19, 11); save(f'bell{i+1}', mix(d, (0, b), (.04, b*.55), (0, filt(noise(.02), 4000, 12000)*env(.02, .0004, .015, 3)*.12)), .45)
+    R = keep
 def loops():
     d = 22.; save('wind', np.stack([filt(noise(d), 90, 620)*wobble(d, .5, .8) + .35*filt(noise(d), 700, 1500)*wobble(d, .8, .95)**2 for _ in (0, 1)], 1), .5, 3, True)
     d = 16.; save('storm', np.stack([sat(filt(noise(d), 70, 1300)*wobble(d, 1.1, .6)*1.4) + .6*filt(noise(d), 1600, 6000)*wobble(d, 2.5, .7) for _ in (0, 1)], 1), .75, 3, True)
@@ -204,4 +211,4 @@ def silver():
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone)[a]()

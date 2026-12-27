@@ -44,7 +44,7 @@ var raid := {}; var raid_t := 1500.0; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -1008,8 +1008,10 @@ func _hum(p: P) -> void:
 	var on := p.shield and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and not terrain.is_rock(p.pos.x, p.pos.z)
 	if on and not p.hum: toast("Your halo calls serpents off the rock", "bad", p.peer)
 	p.hum = on
-func noises() -> Array:
-	var r := []
+## What serpents hear: the works and whoever is out there, or `lure`: what only those hear that a lure has called. Never both, see _worm.
+func noises(lure := false) -> Array:
+	var r := []; var more := []; for q: Part in parts.values(): more.append_array(q.noises().filter(func(n): return (n.size() > 3) == lure))
+	if lure: return more
 	for e: Ent in ents.values(): if e.kind == "wreck" and e.hopper and not terrain.is_rock(e.pos.x, e.pos.y): var h: Ent = ents.get(int(e.hopper)); if h and h.driver: r.append([e.pos, Data.TOW.noise, h.id])
 	for e: Ent in ents.values(): if e.kind == "harvester" and e.lift <= 0.0 and not terrain.is_rock(e.pos.x, e.pos.y) and (e.dig or e.driver or e.auto): r.append([e.pos, (5.0 if e.dig else 2.0) if e.sub == "" else (Data.GIANTS[e.sub].noise if e.dig else 4.0), e.id])
 	for b: Factory.B in fac.of("thumper"): if b.timer > 0.0: r.append([b.center(), 28.0, 0])
@@ -1018,7 +1020,7 @@ func noises() -> Array:
 	for p: P in players.values():
 		if p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and not terrain.is_rock(p.pos.x, p.pos.z) and p.pos.y < terrain.height(p.pos.x, p.pos.z) + 3.0:
 			var l := (0.0 if p.sneak or not p.moving else (1.1 if p.run else 0.4)) + (8.0 if p.shield else 0.0); if l > 0.0: r.append([p.p2(), l, 0])
-	return r
+	r.append_array(more); return r
 
 func _pick_noise(ns: Array) -> Array:
 	var sum := 0.0
@@ -1029,14 +1031,17 @@ func _pick_noise(ns: Array) -> Array:
 	return ns.back() if ns.size() > 0 else []
 
 ## A called worm (a thumper) comes in over the side with the least rock in its way.
-func spawn_worm(at: Vector2, rogue := false, called := false, sub := "", prey := "leviathan") -> Ent:
+## `home`: peer whose lure calls it, or 0. It stays so for its whole life: it hears nothing but lures, never comes up under anybody, and
+## only they are warned, as if by their own steps.
+func spawn_worm(at: Vector2, rogue := false, called := false, sub := "", prey := "leviathan", home := 0) -> Ent:
 	var a := rng.randf() * TAU; if called: a = _open_side(at, a)
 	var far: float = Data.OLD_WORM.from if sub == "old" else 330.0; var from := at + Vector2(cos(a), sin(a)) * far
 	for i in 12:
 		if absf(from.x) < 930.0 and absf(from.y) < 930.0 and not terrain.is_rock(from.x, from.y): break
 		a += 0.6; from = at + Vector2(cos(a), sin(a)) * far
-	var e := spawn("worm", from, sub); e.rogue = rogue; e.target = at; e.state = "approach"; e.maxhp = Data.WORM_HP * (1.0 + level * 0.12) * lerpf(1.0, float(crew_def().raid), 0.7) * (Data.OLD_WORM.hp if sub == "old" else 1.0); e.hp = e.maxhp; e.yaw = atan2(-(at.x - from.x), -(at.y - from.y))
-	toast((("SERPENT" if sub == "" else "OLD SERPENT: it is coming for the " + prey) if not called else "SERPENT: The ram's horn called it. " + ("Let it circle, then climb" if techs.has("hooks") else "Stand well clear")) if not rogue else "ROGUE SERPENT: it is coming for the base", "worm"); fx("wormsign", terrain.at(from), e.id); return e
+	var e := spawn("worm", from, sub); e.home = home; e.rogue = rogue; e.target = at; e.state = "approach"; e.maxhp = Data.WORM_HP * (1.0 + level * 0.12) * lerpf(1.0, float(crew_def().raid), 0.7) * (Data.OLD_WORM.hp if sub == "old" else 1.0); e.hp = e.maxhp; e.yaw = atan2(-(at.x - from.x), -(at.y - from.y))
+	fx("wormsign", terrain.at(from), e.id); if home: toast("SERPENT", "worm", home); return e
+	toast((("SERPENT" if sub == "" else "OLD SERPENT: it is coming for the " + prey) if not called else "SERPENT: The ram's horn called it. " + ("Let it circle, then climb" if techs.has("hooks") else "Stand well clear")) if not rogue else "ROGUE SERPENT: it is coming for the base", "worm"); return e
 func _open_side(at: Vector2, a: float) -> float:
 	var best := a; var least := 999
 	for i in 16:
@@ -1070,7 +1075,7 @@ func _worm(e: Ent, dt: float) -> void:
 		"approach":
 			if not e.rogue or e.tid == 0:
 				var best := []; var bs := 0.0
-				for n in noises(): var s: float = n[1] / (40.0 + n[0].distance_to(e.pos)); if s > bs: bs = s; best = n
+				for n in noises(e.home != 0): var s: float = n[1] / (40.0 + n[0].distance_to(e.pos)); if s > bs: bs = s; best = n
 				if best.size() > 0: e.target = best[0]; e.tid = 0 if e.rogue else best[2]
 				elif not e.rogue and e.t > 6.0 and e.pos.distance_to(e.target) < 90.0: e.state = "circle"; e.t = 0.0; return
 			if e.rogue: var b := _rogue_target(e); if b: e.target = b.center(); e.tid = b.id
@@ -1080,10 +1085,11 @@ func _worm(e: Ent, dt: float) -> void:
 			var d := e.target - e.pos; e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 1.6); var np := e.pos + f * sp * dt
 			if terrain.is_rock(np.x, np.y) and not (e.rogue and np.length() > 70.0): e.yaw += dt * 2.5; e.dist += dt
 			else: e.pos = np
-			if d.length() < 5.0: e.state = "emerge"; e.t = 0.0; e.hit = false; fx("emerge", terrain.at(e.pos), e.id)
+			if d.length() < 5.0 and e.home != 0: e.state = "circle"; e.t = 0.0; fx("roar", terrain.at(e.pos), e.id)   # a lure called it: it rushes past
+			elif d.length() < 5.0: e.state = "emerge"; e.t = 0.0; e.hit = false; fx("emerge", terrain.at(e.pos), e.id)
 			elif e.t > 70.0 or e.dist > 12.0: 
 				if h and h.driver: ach("close_call", h.driver)
-				if not e.rogue and _thumping(e.target): threat = 100.0; worm_cd = 6.0   # it could not get here. The thumper still beats, so another tries
+				if not e.rogue and e.home == 0 and _thumping(e.target): threat = 100.0; worm_cd = 6.0   # it could not get here. The thumper still beats, so another tries
 				e.state = "leave"; e.t = 0.0
 		"emerge":
 			if e.t > 1.1 and e.dist >= 0.0: e.dist = -1.0; _bite(e)
@@ -1095,7 +1101,7 @@ func _worm(e: Ent, dt: float) -> void:
 			e.yaw += dt * 0.32; var np := e.pos + f * 9.0 * dt
 			if terrain.is_rock(np.x, np.y): e.yaw += dt * 2.0
 			else: e.pos = np
-			for p: P in players.values(): if p.vehicle == 0 and p.p2().distance_to(e.pos) < 5.0 and not has_gear(p, "hooks") and int(e.t * 2.0) != int((e.t - dt) * 2.0): hurt_player(p, 15.0, e.pos)
+			for p: P in players.values(): if p.vehicle == 0 and p.p2().distance_to(e.pos) < 5.0 and not has_gear(p, "hooks") and int(e.t * 2.0) != int((e.t - dt) * 2.0): _maul(p, 15.0, e)
 			if e.t > 32.0: e.state = "leave"; e.t = 0.0
 		"ride":
 			var r: P = players.get(e.driver)
@@ -1126,6 +1132,10 @@ func _carryall(h: Ent) -> bool:
 	var up := 0
 	for o: Ent in ents.values(): if o.lift > 0.0 and o.sub == "": up += 1
 	return up < _docks() * 3 and fac.sat > 0.3
+## A serpent's blow, as much of it as the parts let through.
+func _maul(p: P, n: float, e: Ent, by := 0, reach := 0.0) -> void:
+	for q: Part in parts.values(): n = q.spare(p, n, e)
+	if n > 0.0: hurt_player(p, n, e.pos, true, by, reach)
 func _bite(e: Ent) -> void:
 	var reach: float = Data.OLD_WORM.bite if e.sub == "old" else 12.0
 	for o: Ent in ents.values():
@@ -1133,13 +1143,13 @@ func _bite(e: Ent) -> void:
 		if o.kind == "harvester":
 			o.hp -= 380.0 if e.sub == "" else (o.maxhp * Data.GIANTS[o.sub].bite if Data.GIANTS.has(o.sub) else 9999.0); o.hopper *= 0.25 if o.sub == "" else 0.7
 			if o.hp <= 0.0:
-				var d: P = players.get(o.driver); if d: _exit(d); hurt_player(d, 60.0, e.pos)
+				var d: P = players.get(o.driver); if d: _exit(d); _maul(d, 60.0, e)
 				ents.erase(o.id); toast("A serpent cast down a harvester" if o.sub == "" else "The old serpent cast down the %s" % o.sub, "bad"); ach("eaten" if o.sub == "" else "leviathan_eaten"); fx("eaten", terrain.at(o.pos))
 				if Data.GIANTS.has(o.sub): happen("giant_lost", "", [o.sub])
 				else: happen("eaten", d.name if d else "", [o.sub])
 			elif Data.GIANTS.has(o.sub) and e.sub == "old": toast("The %s was struck and limps. Bring it home to mend" % o.sub, "bad")
 		elif o.kind in ["enemy", "guard"]: hurt_enemy(o, 500.0) if o.kind == "enemy" else ents.erase(o.id)
-	for p: P in players.values(): if p.vehicle == 0 and p.worm == 0 and p.p2().distance_to(e.pos) < reach - 2.0: hurt_player(p, 85.0, e.pos, true, e.id, reach)
+	for p: P in players.values(): if p.vehicle == 0 and p.worm == 0 and p.p2().distance_to(e.pos) < reach - 2.0: _maul(p, 85.0, e, e.id, reach)
 	for b: Factory.B in fac.all.values(): if b.kind != "hub" and b.center().distance_to(e.pos) < (7.0 if e.sub == "" else reach * 0.5) + b.size: hurt_building(b, 420.0 if b.kind != "thumper" else 999.0); if e.rogue: e.kills += 1
 
 # ---------------------------------------------------------------- raids
@@ -1189,6 +1199,8 @@ func _end_raid(won: bool) -> void:
 
 func _tile(p: Vector2) -> Factory.B: return fac.at(Vector2i(floori(p.x / Data.TILE), floori(p.y / Data.TILE)))
 ## Raiders think in Rust, all of them at once, see native/src/foes.rs. Their blows are judged here.
+## Whoever is thrown thinks nothing: the part `jawbone` flies them. They go along as a sort Rust does not know, so it leaves them as they are and the others
+## still keep out of their way.
 const FOE := ["walk", "wind", "stagger"]; const SORTS := ["raider", "duelist", "gunner", "saboteur", "champion"]
 var _wits: NativeFoes
 func _foes(dt: float) -> void:
@@ -1201,9 +1213,10 @@ func _foes(dt: float) -> void:
 		_wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 6.0 if k == "saboteur" else 26.0])
 		_wits.setup(v)
 	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and p.vehicle == 0: folk.append(p.p2())
-	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer])
+	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub) if e.state != "thrown" else SORTS.size(), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer])
 	a = _wits.step(dt, a, folk, hold, parts.scapegoat.bait(), fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
+		if e.state == "thrown": i += 13; continue
 		var n := int(a[i + 5]); e.pos = Vector2(a[i + 2], a[i + 3]); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; i += 13
 		if n == 3: n = 0; blows.append(e)
 		e.state = FOE[n]
@@ -1249,7 +1262,7 @@ func _second() -> void:
 		else: loud += n[1]
 	loud += minf(wheels, Data.FLEET_NOISE)   # what is louder than a harvester calls something else, see _giant
 	worm_cd -= 1.0
-	if count_ents("worm") < 1 + level / 6: threat += minf(loud, 14.0) * 0.083 * mod("serpent_ears") * mod("serpents")
+	if _serpents() < 1 + level / 6: threat += minf(loud, 14.0) * 0.083 * mod("serpent_ears") * mod("serpents")
 	threat = maxf(0.0, threat - (0.4 if loud < 0.5 else 0.0))
 	if threat >= 100.0 and worm_cd <= 0.0 and ns.size() > 0 and mod("serpents") > 0.0: threat = 0.0; worm_cd = 45.0; var at: Vector2 = _pick_noise(ns)[0]; spawn_worm(at, false, _thumping(at))
 	threat = minf(threat, 100.0)
@@ -1289,10 +1302,12 @@ var _fold := {}                    ## id of what flies -> seconds until its wing
 func _clear(q: Vector2) -> Vector2:
 	var b := _tile(q); return _apron(q) if b and b.type != "airfield" or fac.piece(Vector2i((q / Data.TILE).floor()), 0) or fac.kept(q) else q
 
+## Those that a lure called take no place among these.
+func _serpents() -> int: return ents.values().filter(func(e): return e.kind == "worm" and e.home == 0).size()
 ## In deep sand somebody is always listening. Each stake gets one worm at a time.
 func _drum(b: Factory.B) -> void:
 	if terrain.deep_at(b.center()) < 0: return
-	b.data.call = b.data.get("call", 0) + 1; if b.data.call < Data.DRUM_CALL or count_ents("worm") >= 2 + level / 6: return
+	b.data.call = b.data.get("call", 0) + 1; if b.data.call < Data.DRUM_CALL or _serpents() >= 2 + level / 6: return
 	b.data.call = -50; stats.called = stats.get("called", 0) + 1; spawn_worm(b.center())
 ## Everything that moves for the eye: machines at work and stakes that drum.
 func active_ids() -> PackedInt32Array:

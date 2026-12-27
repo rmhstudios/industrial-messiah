@@ -53,6 +53,8 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `second()` | At the end of `Sim._second` |
 | `joined(p)`, `left(p)` | After somebody came, before anything of theirs is given back |
 | `safe(p)` | Before every blow. True: they are out of everybody's reach and nothing hurts them |
+| `noises()` | With everything else serpents hear. Rows `[place, loudness, id of an entity or 0]`. A fourth value, the peer who is a lure, keeps the row from the serpents of the works: they neither hear it nor does it raise the threat. A part that lures calls its own with `spawn_worm(..., home)`. Those hear nothing but lures (`Sim.noises(true)`) for their whole life, rush past and circle, and never come up under anybody |
+| `spare(p, n, e)` | Before a serpent's blow of `n` reaches somebody, all parts in turn. What it returns is what is left of it. `e.home` is not 0 when a lure called that serpent |
 | `heard(what, who, data)` | When something worth telling happened. The chronicle and the scapegoat listen here |
 | `state()` | For `slow_state().parts`, twice a second. Empty is left out |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
@@ -71,6 +73,8 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens. `dropped(a)` comes instead when the controller is gone or the hand goes to the mouse. It calls `released` unless you say otherwise. `command("jump")` also comes while the body is not your own: on a friend's shoulder or `Player.bound` |
 | `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
 | `pad_mode()`, `hint()` | While busy: the row of `Pad.MAP` the controller goes by, and the line at the bottom of the screen. `""` for the usual ones |
+| `foot(fig, at)` | A foot of a figure came down there, within 70 m of the camera |
+| `bench(type, card list)` | The window of the carpenter's shop (`"workshop"`) is built: cards of the feature under the usual ones |
 | `tip()` | On foot with free hands: one more key for the end of that usual row, where it makes sense, or `""` |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
@@ -103,6 +107,9 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `ripe` | gift | A forbidden fruit hangs. Only the gift is told |
 | `ate` | gift, curse | Somebody ate it |
 | `thrown` | name | `who` threw that friend |
+| `smote` | name | `who` sent that friend flying with the jawbone, or turned it upon who struck. One for each friend, though one swing is one line on screen |
+| `swung` | yaw | A jawbone was swung, whether it met anybody or not |
+| `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.

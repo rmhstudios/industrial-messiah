@@ -1628,5 +1628,18 @@ def islands(bm):
         out.append(q)
     return out
 
+def jingle(M, k=1.):
+    """Exodus 28:34: "A golden bell and a pomegranate, a golden bell and a pomegranate", on one ring. Hangs from 0, k makes it bigger for its picture."""
+    q = lambda *a: tuple(x*k for x in a); M.tube('gild', [q(.022*sin(a/24*tau), 0, -.022+.022*cos(a/24*tau)) for a in range(25)], .0042*k, 9)
+    for x, z, h, lean in ((-.056,-.062,.060,-20), (0,-.066,.078,0), (.056,-.062,.060,20)):
+        M.tube('cloth2', [q(x*.12, 0, -.042), q(x*.7, 0, -.047), q(x, 0, z)], .0035*k, 7); turn = Matrix.Rotation(math.radians(lean), 3, 'Y'); at = lambda *p: tuple(Vector(q(x, 0, z)) + turn @ Vector(p)*h*k)
+        M.lathe('gild', q(x, 0, z), [(r*h*k, y*h*k) for r, y in ((.02,-.20),(.20,-.25),(.31,-.60),(.42,-.96),(.47,-1.),(.51,-.97),(.50,-.92),(.41,-.76),(.36,-.50),(.33,-.22),(.24,-.08),(.10,-.02),(.09,.04),(.02,.05))], 26, (0, lean, 0))
+        M.tube('gild', [at(0,0,-.2), at(0,0,-.95)], .022*h*k, 6); M.ball('gild', at(0,0,-1.0), .105*h*k, seg=12); [M.box('hollow', at(0, s*.40, -.80), (.030*h*k, .10*h*k, .42*h*k), rot=(s*9, lean, 0), bevel=0) for s in (-1, 1)]
+    for s in (-1, 1): M.tube('cloth2', [q(s*.003, 0, -.042), q(s*.026, .004*s, -.075), q(s*.043, 0, -.135)], .0025*k, 6); M.ball('cloth2', q(s*.043, 0, -.148), .0165*k, (1,1,.94), seg=16); M.lathe('cloth2', q(s*.043, 0, -.162), [(.004*k,-.010*k),(.0085*k,-.009*k),(.0055*k,-.002*k),(.007*k,.004*k)], 8)
+@model
+def bells(M):
+    """What somebody finds on the back of their robe, but only once they come off."""
+    M.fine = .05; M.floor = .5; jingle(M)
+
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

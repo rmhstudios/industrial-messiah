@@ -12,7 +12,10 @@ ENet over UDP 24545, up to 8 players. **Rule: nothing a player does may wait for
 | Building, removing, turning, recipes, trade, unloading | Shown at once by `Guess`, confirmed or taken back by the host |
 | Getting in and out, mounting, letting go | Happens at once. The host answers only if it disagrees |
 | Who lifts whom, how long, what a sale pays | The host. The carrier sees the lift at once, and it falls back if the host says nothing |
-| The way of somebody who was thrown, or who lies in a stream | Their own machine |
+| The way of somebody who was thrown or struck with the jawbone, or who lies in a stream | Their own machine |
+| Whom your jawbone meets | Your machine, by what you see. The host takes the lists and refuses who rests or wants no pranks |
+| Whether that blow was parried | The machine of whoever was struck. The host waits `Data.JAWBONE.answer` seconds for its word, then the blow is forgotten |
+| Whether you pin bells from behind, on broken steps | Your machine. The host checks that you are close |
 | Where you are while a friend carries you or you sit on something | What holds you. The host ignores the place you send, but still takes view and pose |
 | Everything else | The host |
 
@@ -30,13 +33,15 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 
 ## Carrying and throwing
 
-**One prank is a chain.** Lifted again within `Data.CARRY.rest` after a throw or a blow, by whomever, somebody is still in the same prank: its `most` seconds run on from the first lift and the kicks add up. Once they are over nobody lifts them until `rest` after the last throw. Being set down or breaking free ends it and gives the rest at once. So a relay to the Tower works, and two friends cannot keep a third in the air. Help (`Sim.HELPED`) is no prank and counts nowhere. `state.parts.carry` carries `rest`, `chain` and `gone`, so whoever joins late, or missed a message, is not offered what the host would refuse.
+**One prank is a chain.** Lifted, or struck with the jawbone, again within `Data.CARRY.rest` after a throw or a blow, by whomever, somebody is still in the same prank: its `most` seconds run on from the first lift or blow and the kicks add up. Once they are over nobody lifts or strikes them until `rest` after the last throw or blow. Being set down or breaking free ends it and gives the rest at once. So a relay to the Tower works, and two friends cannot keep a third in the air. Every part that takes somebody's body from them for fun asks `weary` in the part `carry` before and calls `count` after. Help (`Sim.HELPED`) is no prank and counts nowhere. `state.parts.carry` carries `rest`, `chain` and `gone`, so whoever joins late, or missed a message, is not offered what the host would refuse.
 
 **No stream holds anybody for ever.** At a machine's mouth you are flung aside, and there the next stream may run. For `dry` seconds after you have come down none takes you, and a movement key held as you come down, from whatever throw, keeps you on your feet. Lying down by yourself always works. Your own machine decides all of it.
 
 **The news** says "A picked up B" once for a lift, and the throw and the stream after it say nothing more. The same two are named again only after `rest`, another carrier at once.
 
 **A thrown person is flown by their own machine**, from the start and speed the thrower sends. The thrower sees them fly at once, by the same rule (`Player.slid`), and that picture runs to its end: their own flight arrives a round trip later on the same path. It is handed over 1.5 s after the landing, or as soon as theirs has landed too or left the path, when they fell, and at `loose` or `missed`, when they were free before the throw arrived. Never show both one after the other, that looks like flying backwards.
+
+**A raider who was thrown** is in the state `thrown` for `Data.JAWBONE.air` seconds, and the host moves them. The arc is only drawn. Everybody sees them where they were a moment ago, so the arc begins when that moment reaches the start of the throw (`_take_off`), or they would slide off upright and fly later. A second throw while they are in the air is the same state again: only its start, the time of the message less `t`, tells it from the first. Whoever struck sees them fly at once and lie at the end of the path until the host's own throw is over as well (`EntView.toss`), so nobody flies twice.
 
 ## Messages
 
@@ -64,8 +69,14 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | `ate [name, gift, curse, seconds]`: whose bite was first. The slower one only hears that nothing was left | when it happens | 0, reliable |
 | client to host | carrying: `lift [peer]`, `set_down [pos]`, `throw [from, v, peer]`, `kick []`, `lay []`, `sell [tower]`. See `scripts/sim/parts/carry.gd` | on use | 0, reliable |
 | host to client | carrying: `kicked [peer, n]`, `loose [peer]`, `thrown [peer, by or 0, from, v]`, `sold [peer, by, tower]`. Only to whom it concerns: `missed [peer]`, the throw came too late, and `spat [tower]` | when it happens | 0, reliable |
+| client to host | jawbone: `smite [yaw, peers, ids]`, whom the swing met, friends and raiders. `smitten_as [by, "" or "parry"]`: how it went for you. See `scripts/sim/parts/jawbone.gd` | on use | 0, reliable |
+| host to client | jawbone: `smitten [by, from, v, back]`, only to whoever flies. `back`: it was their own blow, turned upon them, and is neither parried nor answered. One swing is one line of news, so the host gathers the answers for up to a second | when it happens | 0, reliable |
+| client to host | bells: `cast_bells []` at a carpenter's shop, `pin_bells [peer]`, your own number while you kneel. See `scripts/sim/parts/bells.gd` | on use | 0, reliable |
+| host to client | bells: `bells [n]`, how many you have in hand. Only to you, because it would give away who pinned them. Answers both requests | when it happens | 0, reliable |
 | both | `look`: what somebody looks like, the bytes of `Look` | when it changes, at most twice a second, the last one always (`World.wear`) | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
+
+`state.parts.jawbone.rest` is `[[peer, seconds], ...]`, whom no jawbone strikes for how long. `state.parts.bells.worn` lists who wears bells, never by whom.
 
 **Tablets** (`scripts/sim/parts/tablets.gd`), all on channel 0, reliable, when they happen:
 

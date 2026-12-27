@@ -432,7 +432,7 @@ def scholar(P): k = len(P.l); robe(P, 'cloth'); n = len(P.l); himation(P, 'wool'
 def hands(P): bm = P.keep(P.body(), lambda c: abs(c.x) > .17 and c.z < 1.10); P.side[len(P.l)] = 'arm'; P.add('skin', bm, wear=0)
 def worker(P):
     """The pilgrim, bare: face, hands, feet and what they carry. Hair, beard, raiment, crown, light and cloak are made in wear.py."""
-    face(P); grow(P); hands(P); sandals(P); leaf(P); flame(P); sifter(P); wand(P); pick(P); stake(P); tablets(P); k = len(P.l); scholar(P); return k
+    face(P); grow(P); hands(P); sandals(P); leaf(P); flame(P); sifter(P); wand(P); pick(P); stake(P); tablets(P); jawbone(P); k = len(P.l); scholar(P); return k
 
 def harness(P, m):
     """A strap over the left shoulder down to a satchel on the right hip."""
@@ -464,7 +464,7 @@ def still(P):
     P.tube('rubber', [(-.058,-.215,1.395),(-.085,-.20,1.44),(-.115,-.14,1.475),(-.125,-.05,1.480),(-.118,.05,1.455),(-.085,.105,1.42),(-.06,.135,1.36)], .009, 8, 'torso'); P.lathe('copper', [(.012,0),(.014,.002),(.014,.018),(.010,.022)], (-.06,.137,1.345), (-90,0,0), 12, 'torso')
 
 GRIP = Vector((.240, .045, .815))
-TOOLS = dict(w1=('w1',1), w2=('w2',2), b3=('w2',3), l3=('foreL',3), p4=('w2',4), s5=('w2',5), t7=('w2',7))   # joint it hangs on, number of the tool
+TOOLS = dict(w1=('w1',1), w2=('w2',2), b3=('w2',3), l3=('foreL',3), p4=('w2',4), s5=('w2',5), j6=('w2',6), t7=('w2',7))   # joint it hangs on, number of the tool
 def blade_of(P, m, pts, thick, joint, ridge=.5):
     """A blade from half outlines (left x, right x, y): thick in the middle, sharp at both edges."""
     bm = bmesh.new(); R = []
@@ -526,6 +526,22 @@ def tablets(P):
     from eden import tables, by_kind
     for _, m, bm in tables():
         bm.transform(Matrix.Translation(GRIP + Vector((-.12, .17, 0)))); [P.add(k, b, 't7', .4, False) for k, b in (by_kind(bm) if m == 'stone' else [(m, bm)]) if b.faces]
+def loft(P, m, secs, joint, seg=16, fine=5):
+    """A bone: ellipses along a line that lies in the plane of y and z. secs: (y, z, half its height, half its thickness)."""
+    S = [Vector(q) for q in secs]; S = [S[0]*2-S[1]] + S + [S[-1]*2-S[-2]]; L = [.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3) for a, b, c, d in zip(S, S[1:], S[2:], S[3:]) for t in [k/fine for k in range(fine)]] + [S[-2]]; bm = bmesh.new(); R = []
+    for i, q in enumerate(L):
+        d = L[min(i+1, len(L)-1)]-L[max(i-1, 0)]; d = Vector((d[0], d[1])).normalized(); R.append([bm.verts.new(GRIP+Vector((q[3]*sin(k/seg*tau), q[0]-d.y*q[2]*cos(k/seg*tau), q[1]+d.x*q[2]*cos(k/seg*tau)))) for k in range(seg)])
+    for a, b in zip(R, R[1:]): [bm.faces.new((a[k], a[(k+1)%seg], b[(k+1)%seg], b[k])) for k in range(seg)]
+    bm.faces.new(R[0][::-1]); bm.faces.new(R[-1]); return P.add(m, bm, joint, 1., solid=True)
+def jawbone(P):
+    """Half the jaw of an ass, held by the end where the front teeth sit: a bow of bone that rises at the back into the hinge, teeth inwards."""
+    g = lambda *q: GRIP + Vector(q); b = lambda *a, **k: P.box(*a, joint='j6', **k)
+    loft(P, 'marble', [(-.150,-.034,.005,.008), (-.142,-.026,.013,.014), (-.115,-.012,.017,.014), (-.07,-.003,.016,.013), (.0,.0,.016,.012), (.07,.002,.019,.012), (.13,.006,.026,.015), (.21,.008,.034,.017), (.29,.004,.040,.016), (.36,-.010,.050,.013), (.415,-.045,.058,.011), (.445,-.095,.052,.010), (.455,-.135,.038,.010), (.458,-.160,.020,.009)], 'j6')
+    loft(P, 'marble', [(.462,-.125,.020,.010), (.474,-.165,.016,.011), (.482,-.190,.019,.017), (.485,-.203,.015,.015), (.486,-.208,.004,.005)], 'j6'); loft(P, 'marble', [(.420,-.115,.022,.009), (.404,-.155,.015,.007), (.386,-.188,.009,.006), (.374,-.205,.003,.003)], 'j6')   # the hinge, and the horn before it
+    for k in range(7): y = .100+k*.0345; h = .034-.0015*abs(k-3); b('white', g(0, y, -.030-.0045*k-(.004 if k%2 else 0)), (.021+.001*k, .0305, h+.014), rot=(3*k-10,0,0), bevel=.006, taper=(1.14,1.10))
+    for k in range(3): b('white', g((k-1)*.0095, -.153-.002*(k==1), -.050), (.0095,.013,.036), rot=(-28,0,0), bevel=.004, taper=(1.2,1.2))
+    P.tube('leather', [g(0, -.085+k*.012, -.004+.004*min(1,k/6)) for k in range(13)], .0195, 14, 'j6', flat=.82)
+    for k in range(5): P.tube('cloth2', [g(.0205*.82*cos(a/20*tau), -.076+k*.030+.004*sin(a/20*tau), -.002+.0205*sin(a/20*tau)) for a in range(21)], .0026, 6, 'j6')
 def carbine(P):
     g = lambda *q: GRIP + Vector(q); b = lambda *a, **k: P.box(*a, joint='w2', **k)
     b('leather', g(0,-.005,-.005), (.034,.050,.115), rot=(-14,0,0), bevel=.010, taper=(1,1.1)); b('hull2', g(0,.135,.070), (.052,.340,.072), bevel=.010); b('dark', g(0,-.105,.062), (.044,.170,.058), bevel=.012); b('dark', g(0,-.200,.050), (.040,.030,.110), bevel=.010); b('steel', g(0,.120,.112), (.030,.240,.016), bevel=.004)

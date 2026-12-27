@@ -35,12 +35,12 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var best := {}; var near := C.reach as float; o += dir * maxf(0.0, (p.pos - o).dot(dir)); var eyes := p.pos + Vector3.UP * 1.7; var far := near + 1.0
 	for id: int in w.ents.people:
 		var a: Dictionary = w.ents.people[id]; if id == w.my_id or a.on or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(id): continue
-		var d: float = p.pos.distance_to(a.at); if d > near or _rests(id) or not w.may_prank(id) or (a.at - p.pos).dot(p.fwd()) <= d * 0.3: continue
+		var d: float = p.pos.distance_to(a.at); if d > near or weary(id) or not w.may_prank(id) or (a.at - p.pos).dot(p.fwd()) <= d * 0.3: continue
 		var there := _off(o, dir * far, a.at) < 0.45; if not there and (p.inside() or _off(eyes, dir * far, a.at) > 0.45): continue
 		near = d; best = {use = "lift", id = id, text = "Carry %s" % w.stat(id)[1], late = true, aside = not there}   # who wants to drive off does not lift whoever stands in the way
 	return best
 ## The host would refuse: free from the last prank, or this one has lasted long enough.
-func _rests(q: int) -> bool: var c: Array = chain.get(q, [_now, 0, 0.0]); return rest.get(q, 0.0) > _now or _now < c[2] and _now - c[0] >= C.most
+func weary(q: int) -> bool: var c: Array = chain.get(q, [_now, 0, 0.0]); return rest.get(q, 0.0) > _now or _now < c[2] and _now - c[0] >= C.most
 ## How much of the prank with you is over, 0 to 1.
 func _spent() -> float: var c: Array = chain.get(w.my_id, [_now, 0, 0.0]); return maxf(float(c[1]) / C.kicks, (_now - c[0]) / C.most)
 static func _off(o: Vector3, way: Vector3, at: Vector3) -> float: var l := Geometry3D.get_closest_points_between_segments(o, o + way, at, at + Vector3.UP * 1.8); return l[0].distance_to(l[1])

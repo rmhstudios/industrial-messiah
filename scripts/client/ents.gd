@@ -264,6 +264,7 @@ func update(dt: float) -> void:
 		else: _one(e, dt, night, stamping)
 	_see_off(dt, stamping)
 	var rings := worms.count(); worm_mm.multimesh.visible_instance_count = rings; if rings > 0: worm_mm.multimesh.buffer = worms.buffer()
+	var seen: bool = not w.player.within; worm_mm.visible = seen; for e: Dictionary in view.values() + _going: if e.kind == "worm" and e.node.visible != seen: for n: Node3D in [e.node, e.dust, e.pour]: n.visible = seen   # that room hangs where they pass on their way up and down
 	var wn := _waves.size(); w.tv.mat.set_shader_parameter("wave_n", wn)
 	if wn > 0: _waves.resize(4); w.tv.mat.set_shader_parameter("wave", _waves)
 	for id in people: if id != w.my_id and not people[id].on: _up_person(id, people[id], dt)

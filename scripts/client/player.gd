@@ -48,6 +48,8 @@ func tool() -> int:
 	return _work if weapon == 2 else weapon
 ## A short movement of the hands for something that happens at once.
 func gesture(a: int) -> void: doing = a; do_t = 0.36 if a == Figures.PLACE else 0.48; if anim & 31 == a and w.ents.people.has(w.my_id): w.figs.nat.restart(w.ents.people[w.my_id].fig)
+## Fallen, or in a belly: nothing is taken up, begun or chosen. What a feature offers meanwhile is its own.
+func idle() -> bool: return dead or within
 func hands() -> bool: return _afoot() and not bound
 func _afoot() -> bool: return control and vehicle == 0 and worm == 0 and not dead and (on == 0 or aboard())
 ## On a seat of something that takes you along: free to use what you hold and to get off, but not to walk, dig or build. Not on a
@@ -72,9 +74,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_V: see(not seeing())
 			KEY_R: command("turn_back" if e.shift_pressed else "turn")
 			KEY_Q: command("swap")
-			KEY_1: weapon = 1
-			KEY_2: weapon = 2
-			KEY_3: weapon = 0
+			KEY_1: _take(1)
+			KEY_2: _take(2)
+			KEY_3: _take(0)
 			KEY_X: command("remove")
 			KEY_E: command("use")
 			KEY_F: command("auto")
@@ -87,7 +89,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			_: var a := Pad.extra(e.physical_keycode, false); if a != "": command(a)
 
 ## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
+const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll"]
+func _take(q: int) -> void: if not idle(): weapon = q
 func command(a: String) -> void:
+	if a in DEEDS and idle(): return
 	match a:
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
 		"swap": if hands(): var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
@@ -167,7 +172,7 @@ func _secret(k: int) -> void:
 	if konami == [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]: Net.send("egg", ["egg_code"]); w.fx.burst("spice", pos); for i in 6: w.fx.burst("blast", pos + Vector3.UP * i)
 
 func set_build(t: String) -> void:
-	build = t if on == 0 and not bound else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
+	build = t if on == 0 and not bound and not idle() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
 	_ghosts = []; _kit_rot = -1; w.hud.on_build(build)
 func _press() -> void:
 	var f: Feature = w.busy(); if f and f.press(): _lmb = f; return
@@ -176,7 +181,7 @@ func _press() -> void:
 	if removing:
 		if target.has("b"): w.guess.act("remove", [target.b.id]); gesture(Figures.PLACE)
 		return
-	lmb = true; lmb_t = 0.0
+	lmb = not idle(); lmb_t = 0.0
 func _release() -> void:
 	if _lmb: var f := _lmb; _lmb = null; f.release(); return
 	if build != "":
@@ -455,8 +460,9 @@ func tick(dt: float) -> void:
 		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
 
 ## From your own eyes or from behind: on foot and in the saddle or seat are remembered apart.
-func seeing() -> bool: return within or Settings.v.cab if vehicle or worm else first_person
+func seeing() -> bool: return within or (Settings.v.cab if vehicle or worm else first_person)
 func see(own: bool) -> void:
+	if idle(): return
 	if vehicle or worm: Settings.put("cab", own)
 	else: first_person = own; Settings.put("eyes", own)
 ## Is the picture taken through your own eyes? In a vehicle the cockpit takes it.

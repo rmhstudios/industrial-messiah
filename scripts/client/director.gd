@@ -443,11 +443,11 @@ func _jonah() -> void:
 		if only and not n in only: return
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % n); print("SHOT jonah ", n)
 	var worm := func(at: Vector2) -> Sim.Ent: var e := s.spawn("worm", at); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; return e
-	if a.shot == "belly":
-		var e: Sim.Ent = worm.call(c + Vector2(4, 0)); p.control = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.pos = w.terrain.at(c); w.tv.update(p.pos, 0.0); o.pos = w.terrain.at(c + Vector2(70, 0)); b.pos = w.terrain.at(c + Vector2(1.5, 0.5)); await step.call(1.5); e.pos = c + Vector2(4, 0); await step.call(0.2); s.parts.jonah._takes(s.players[w.my_id], e, 0.0)
-		var late := t + 3.0; while p.on == 0 and t < late: await get_tree().process_frame
+	if a.shot == "belly":   # out of a real bite, as players see it: its body still comes up through where the room hangs
+		p.control = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.pos = w.terrain.at(c); w.tv.update(p.pos, 0.0); o.pos = w.terrain.at(c + Vector2(70, 0)); b.pos = w.terrain.at(c + Vector2(1.5, 0.5)); await step.call(1.5); var e: Sim.Ent = worm.call(c); e.state = "emerge"
+		var late := t + 4.0; while p.on == 0 and t < late: b.stamp = s.time; await get_tree().process_frame
 		if p.on == 0: print("SHOT jonah: not swallowed"); get_tree().quit(1); return
-		s.parts.jonah._takes(b, e, 0.0); s.request(2, "gulped", [e.id]); b.anim = Figures.SIT; await step.call(0.2); await snap.call("open"); await step.call(1.3); await snap.call("in"); await step.call(5.0)
+		s.request(2, "gulped", [e.id]); b.anim = Figures.SIT; await step.call(0.2); await snap.call("open"); for i in 15: await step.call(1.0); await snap.call("s%02d" % (i + 1))
 		for q in [["friend", 0.0, -0.05], ["throat", 0.42, 0.02], ["left", 1.3, 0.0], ["right", -1.2, 0.0], ["lamp", 0.1, 0.75], ["floor", 0.0, -0.8]]: var y: float = w.feature("jonah").seat(p.on, p.seat).basis.get_euler().y + q[1]; p.yaw = y; p.body_yaw = y; p.pitch = q[2]; await step.call(0.4); await snap.call(q[0])
 		p.yaw = w.feature("jonah").seat(p.on, p.seat).basis.get_euler().y; p.pitch = -0.05; w.feature("jonah").press(); await step.call(0.2); await snap.call("blow"); await step.call(0.6)
 		w.feature("jonah")._throw(p.on); b.anim = Figures.POUND; await step.call(0.13); await snap.call("friend_blow"); b.anim = Figures.SIT; await step.call(0.8); s.parts.jonah.out(e.id, "wound"); await step.call(0.12); await snap.call("cough"); await step.call(0.5); await snap.call("flight"); get_tree().quit(); return

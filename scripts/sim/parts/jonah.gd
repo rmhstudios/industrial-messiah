@@ -8,14 +8,14 @@ var bites := 0      ## how often one swallowed or hurt somebody who had a friend
 var _turn := {}     ## the last bite: {id, t, swallow, told: is it in `bites`}
 var _asked := {}    ## [peer, serpent id] -> [when, which bite]: their machine has not said yet that it got them
 var _bitten := {}   ## peer -> [where the blow came from, which bite]: counts once it has hurt them
-var _full := {}     ## serpent id -> {left, at, harm, horns}: seconds yet, where it swallowed, damage since, horn id -> its timer a tick ago
+var _full := {}     ## serpent id -> {left, at, moved, harm, horns}: seconds yet, where it stays, is that a new place, damage since, horn id -> its timer a tick ago
 var _grace := {}    ## peer -> until when no serpent hurts them
 var _beat := {}     ## peer -> when they last struck the wall
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
 		"gulped": if a and a[0] is int: _gulped(p, a[0])
-		"writhe": if s.in_belly(p) and s.time - _beat.get(p.peer, -1e9) > J.blow - 0.001: _beat[p.peer] = s.time; s.emit.call("writhe", [p.on], 0)
+		"writhe": if s.in_belly(p) and s.time - _beat.get(p.peer, -1e9) > J.blow - 0.001: _beat[p.peer] = s.time; s.emit.call("writhe", [p.on, p.peer], 0)
 		"cough": if a and a[0] is int and p.worm == a[0]: out(p.worm, "rider")   # their machine counted the kneeling
 		_: return false
 	return true
@@ -45,8 +45,9 @@ func _gulped(p: Sim.P, id: int) -> void:
 func _swallow(p: Sim.P, e: Sim.Ent, bite: Dictionary) -> void:
 	var taken := s.held_by(e.id).map(func(o): return o.seat); var seat: int = J.seat; while seat in taken: seat += 1
 	s.holder_gone(-p.peer); if not s.hold(p, e.id, seat): return
-	if not _full.has(e.id): _full[e.id] = {left = J.time, at = e.pos, harm = 0.0, horns = _horns()}
-	_count(bite); s.emit.call("swallowed", [p.peer, e.id], 0); s.toast("The serpent swallowed %s whole. Wound it or sound a ram's horn" % p.name, "bad"); s.happen("swallowed", p.name)
+	if not _full.has(e.id): _full[e.id] = {left = J.time, at = e.pos, moved = false, harm = 0.0, horns = _horns()}
+	_count(bite); s.emit.call("swallowed", [p.peer, e.id], 0); s.happen("swallowed", p.name)
+	for o: Sim.P in s.players.values(): if not s.in_belly(o): s.toast("The serpent swallowed %s whole. Wound it or sound a ram's horn" % p.name, "bad", o.peer)   # whoever is in there can do neither
 func _count(bite: Dictionary) -> void: if not bite.told: bite.told = true; bites += 1
 ## A blow from there has hurt them. Whoever rolled out of a bite or turned it aside was not bitten.
 func struck(p: Sim.P, from: Vector2) -> void:
@@ -67,12 +68,18 @@ func tick(dt: float) -> void:
 		var was: Dictionary = b.horns; b.horns = _horns(); if b.horns.keys().any(func(k): return b.horns[k] > was.get(k, 0.0) and s.fac.all[k].center().distance_to(e.pos) <= J.horn): out(id, "horn"); continue
 		if e.state not in ["approach", "leave", "circle"]: continue
 		var d: Vector2 = b.at - e.pos; var next := e.pos + Vector2(-sin(e.yaw), -cos(e.yaw)); var away := d.length() > J.near
-		if s.terrain.is_rock(e.pos.x, e.pos.y) or away and s.terrain.is_rock(next.x, next.y):   # let go of at the plateau: it dives under it and back, there it cannot circle
+		var rock := s.terrain.is_rock(e.pos.x, e.pos.y); if not rock: b.moved = false
+		if (rock or away and s.terrain.is_rock(next.x, next.y)) and not b.moved: b.at = _field(e.pos); b.moved = true; d = b.at - e.pos; away = false   # let go of at the plateau: from now on it stays on the nearest grass, where they can get at it
+		if rock:   # it cannot circle there, so it dives
 			if e.state != "leave": e.state = "leave"; e.t = 0.0
 			e.t = minf(e.t, 6.0); e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 3.0); continue
 		if e.state != "circle": e.state = "circle"; e.t = 0.0
 		if e.t > 10.0: e.t -= 1.0   # a whole second, so that whoever stands in its way is hurt as often as ever
 		if away: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 1.2)
+## The nearest grass wide enough to circle on.
+func _field(at: Vector2) -> Vector2:
+	for i in 1200: var q := at + Vector2.from_angle(i * 2.4) * sqrt(i) * 5.0; if range(9).all(func(k): var o := q + Vector2.from_angle(k * TAU / 8.0) * 24.0 * float(k < 8); return Sim._worm_ground(s.terrain, o) and not s.terrain.is_rock(o.x, o.y)): return q
+	return at
 func _horns() -> Dictionary:
 	var r := {}; for b: Factory.B in s.fac.of("thumper"): r[b.id] = b.timer
 	return r

@@ -202,7 +202,9 @@ func _lift_hint(e: Dictionary) -> String:
 func _hint() -> void:
 	var p := w.player; var t := ""
 	var f := w.busy(); if f and p.build == "" and not p.removing: t = f.hint()
-	if t != "" or p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
+	if t != "" or p.within: pass
+	elif p.dead: t = "     ".join([["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"]].filter(func(q): return at_step(q[0]) and not (Pad.on and q[1] != "map")).map(func(q): return "{%s} %s" % [q[1], q[1]]))   # what others go on with
+	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
 	elif p.build != "": t = "{hit} place, drag for a line     {turn} rotate     {done} done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
@@ -217,7 +219,7 @@ func _hint() -> void:
 		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} ram's horn")
 		t = "     ".join(k)
 	if f == null and p.hands() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: t += ("     " if t else "") + tip
-	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds     {dye} dye     {tablets} tablets" + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
+	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("" if p.idle() else "     {dye} dye     {tablets} tablets") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
@@ -358,6 +360,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_: var a := Pad.extra(e.physical_keycode, true); if a != "": command(a)
 func command(a: String) -> bool:
 	match a:
+		"build" when w.player.idle() and tab != "build": pass   # nobody there to put it up
 		"build", "research", "market", "map", "stores", "deeds": toggle(a)
 		"chat": _chat(true)
 		"tongue": Voice.swap_tongue()

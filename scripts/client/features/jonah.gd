@@ -13,13 +13,13 @@ var _slime := {}       ## peer -> [seconds it still sticks to them, until the ne
 var _room := Node3D.new(); var _lamp := OmniLight3D.new(); var _bulb: Node3D; var _rest := Transform3D.IDENTITY
 var _lid := ColorRect.new(); var _shut := 0.0; var _then := Callable()   ## _then: what happens behind the closed lid
 var _in := 0; var _from := Vector3.ZERO; var _sure := false; var _wait := 0.0   ## the serpent whose belly you see, where you stood before, has the host said so, seconds you have been in there
-var _pound := 0.0; var _own := 0; var _t := 0.0; var _kneel := 0.0; var _asked := false
+var _pound := 0.0; var _t := 0.0; var _kneel := 0.0; var _asked := false
 
 func _ready() -> void:
 	var n := Mats.node("belly"); _room.add_child(n); _bulb = n.get_node("lamp"); _rest = _bulb.transform; for m: MeshInstance3D in n.get_children(): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_lamp.light_color = Color(1.0, 0.74, 0.46); _lamp.omni_range = 6.0; _lamp.light_specular = 0.4; _lamp.shadow_enabled = false; _room.add_child(_lamp); _room.visible = false; add_child(_room)
 	var l := CanvasLayer.new(); l.layer = 0; add_child(l); _lid.color = UI.BONE.darkened(0.6); _lid.set_anchors_preset(Control.PRESET_FULL_RECT); _lid.mouse_filter = Control.MOUSE_FILTER_IGNORE; _lid.visible = false; l.add_child(_lid)
-func _exit_tree() -> void: Sfx.inner = 0.0
+func _exit_tree() -> void: Sfx.inner = 0.0; Sfx.still("belly")
 func warm(stand: Node3D) -> void: var r := _room.duplicate(); r.visible = true; r.scale = Vector3.ONE * 0.05; stand.add_child(r)
 func _me() -> bool: var p := w.player; return p.on > 0 and p.seat >= J.seat
 ## Somebody is in that one.
@@ -32,8 +32,7 @@ func on(m: String, d: Variant) -> bool:
 			_open(d[1]); if d[0] == w.my_id: _sure = true
 			else: var b: Transform3D = w.ents.worms.belly(d[1]); Sfx.play("gulp", b.origin)
 		"writhe":
-			if d[0] == w.player.on and _me() and _own > 0: _own -= 1   # your own blow, seen already
-			else: _throw(d[0])
+			if d[1] != w.my_id: _throw(d[0])   # your own you have seen already
 		"coughed": _coughed(d[0], d[1], d[2])
 		_: return false
 	return true
@@ -52,7 +51,7 @@ func _swallow(of: int) -> void:
 	_sure = false; _from = p.pos; p.climb("gulped", [of], of, place, p.pos); _enter(of)
 ## Behind the lid: the room, and you in it.
 func _enter(of: int) -> void:
-	var p := w.player; var h := _open(of); _in = of; _wait = 0.0; _pound = 0.0; _own = 0; p.within = true; p._in = 1.0; p._eye = Vector3.UP * 1.1; p.overview = false; p.manner = Figures.SIT; h.k = maxf(h.k, 0.01)
+	var p := w.player; var h := _open(of); _in = of; _wait = 0.0; _pound = 0.0; p.within = true; p._in = 1.0; p._eye = Vector3.UP * 1.1; p.overview = false; p.manner = Figures.SIT; h.k = maxf(h.k, 0.01)
 	var s := seat(of, p.seat); p.pos = s.origin; p.yaw = s.basis.get_euler().y; p.body_yaw = p.yaw; p.pitch = -0.05; _room.visible = true; w.sky.dim = 0.10; Sfx.inner = 1.0; w.hud.big("SWALLOWED", "The waters compassed me about, even to the soul.", UI.STAMP)
 func _leave() -> void: _in = 0; w.player.within = false; _room.visible = false; w.sky.dim = 1.0; Sfx.inner = 0.0
 func _open(id: int) -> Dictionary:
@@ -71,7 +70,7 @@ func busy() -> bool: return _me() or _then.is_valid() or full(w.player.worm)
 func press() -> bool:
 	if _then.is_valid(): return true
 	if not _me(): return false
-	if _pound <= 0.0: _pound = J.blow; _own += 1; Sfx.play("slap"); _throw(w.player.on); Net.send("writhe")
+	if _pound <= 0.0: _pound = J.blow; Sfx.play("slap"); _throw(w.player.on); Net.send("writhe")
 	return true
 func guard(_down: bool) -> bool: return _me()
 func hint() -> String:

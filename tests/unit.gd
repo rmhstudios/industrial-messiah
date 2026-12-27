@@ -952,12 +952,12 @@ func test_jonah() -> void:
 	var s := sim(); s.raid_t = 1e9; s.gear = {}; var a := s.join(1, "Ada"); a.pos = s.terrain.at(Data.erg_center(0)); var w := serpent(s, a.p2()); s._bite(w); ok(a.hp == 15.0 and a.on == 0 and s.parts.jonah.bites == 0 and not s.to_save().parts.has("jonah"), "alone: bitten as ever, and nothing is counted")
 	var got := []; var q := pair(got); s = q[0]; a = q[1]; var b: Sim.P = q[2]; w = q[3]; var part: Part = s.parts.jonah; var told := Probe_.new(); s.add_part("probe", told); var had := a.load(); var at := w.pos
 	s._bite(w); ok(a.on == w.id and a.seat == 100 and s.in_belly(a) and a.hp == 100.0 and a.load() == had, "the first bite swallows, unhurt"); ok(b.on == 0 and b.hp == 100.0, "not the friend far away"); ok(part.bites == 1 and part.full(w.id) and s.to_save().parts.jonah == {bites = 1}, "counted")
-	ok(said_(got, "swallowed") == [[1, w.id]] and said_(got, "toast") == [["The serpent swallowed Ada whole. Wound it or sound a ram's horn", "bad"]] and got.all(func(g): return g[2] == 0) and ["swallowed", "Ada", []] in told.told, "all are told: %s" % [got])
+	ok(said_(got, "swallowed") == [[1, w.id]] and said_(got, "toast") == [["The serpent swallowed Ada whole. Wound it or sound a ram's horn", "bad"]] and got.all(func(g): return g[2] == (2 if g[0] == "toast" else 0)) and ["swallowed", "Ada", []] in told.told, "all are told, and who can help hears how: %s" % [got])
 	# in there nothing reaches them, and nothing they do reaches the garden
 	a.water = 50.0; a.moving = true; a.shield = true; a.shield_hp = 60.0; s.clock = 0.5; ok(not s.afoot(a) and s.noises().is_empty(), "nobody hears them"); s.hurt_player(a, 50.0, Vector2.ZERO); s.request(1, "took", [50.0, Vector2.ZERO, true, ""]); s._bite(w); s.request(1, "leave_seat", []); s.request(1, "attack", [true, 0.0]); ok(a.hp == 100.0 and a.on == w.id and w.hp == 900.0 and part.bites == 1, "nor hurts them, nor do they wound it from inside")
 	s.parts.bells.worn[1] = {by = "Bo", t = 0.0, knelt = 0.0, stood = true}; ok(s.noises(true).is_empty(), "bells are silent in there"); s.parts.bells.worn.clear(); a.shield = false
 	got.clear(); for t in 6: s.request(1, "writhe", []); s.request(2, "writhe", []); if t < 5: s.tick()
-	ok(said_(got, "writhe") == [[w.id], [w.id]], "every half second a blow on the wall is shown to all: %s" % [said_(got, "writhe")])
+	ok(said_(got, "writhe") == [[w.id, 1], [w.id, 1]], "every half second a blow on the wall is shown to all: %s" % [said_(got, "writhe")])
 	var states := {}; var slow := 0.0; for i in 390: var was := w.pos; s.tick(); states[w.state] = 1; slow = maxf(slow, w.pos.distance_to(was))
 	ok(states.keys() == ["circle"] and w.t <= 10.0 and w.pos.distance_to(at) < 90.0 and a.on == w.id, "it stays near: %s, %.0f m" % [states.keys(), w.pos.distance_to(at)]); ok(absf(slow - 0.45) < 0.01, "at half its pace: %.2f" % slow); ok(a.water == 50.0 and a.p2() == w.pos, "nobody thirsts in there")
 	w.pos = at + Vector2(0, 130); w.yaw = PI; run(s, 6.0); ok(w.pos.distance_to(at) < 125.0, "and turns back from far away: %.0f m" % w.pos.distance_to(at)); got.clear()
@@ -1060,14 +1060,22 @@ func test_jonah_land() -> void:
 		while o.y > s.terrain.height(o.x, o.z): v.y -= 19.0 / 60.0; o += v / 60.0   # as Player falls
 		if not s.terrain.is_rock(o.x, o.z): wet.append([at, c[1], c[2]])
 	ok(n > 100 and wet.is_empty(), "%d of %d came down on the grass: %s" % [wet.size(), n, wet.slice(0, 3)])
-## Ridden home and let go of with somebody inside, it finds its way back to where it swallowed them, and is no danger on the way.
+## Ridden home and let go of with somebody inside, it goes on to the grass, never turns on the spot, and is no danger on the way.
 func test_jonah_edge() -> void:
 	var stuck := []
 	for i in 24:
 		var q := pair(); var s: Sim = q[0]; var w: Sim.Ent = q[3]; s._bite(w); var out := Vector2.from_angle(i * TAU / 24.0); w.pos = out * (138.0 if i % 2 else Data.PLATEAU_R + 3.0); w.yaw = atan2(out.x, out.y); w.state = "leave"; w.t = 0.0; var from := w.pos; var b: Sim.P = q[2]; var rock := s.terrain.is_rock(from.x, from.y); b.pos = s.terrain.at(from + out.orthogonal() * 3.0) if rock else s._arrival(2); var far := 0.0
 		for k in 100: s.tick(); far = maxf(far, w.pos.distance_to(from))
-		if far < (60.0 if rock else 20.0) or not s.in_belly(q[1]) or b.hp < 100.0: stuck.append([i, far, w.state, b.hp])
+		if far < 15.0 or not s.in_belly(q[1]) or b.hp < 100.0: stuck.append([i, far, w.state, b.hp])
 	ok(stuck.is_empty(), "none turns on the spot: %s" % [stuck])
+## Let go of at the plateau it comes up at the nearest open field, soon, and stays up there: a friend can cut it or mount it.
+func test_jonah_up() -> void:
+	var bad := []
+	for i in 48:
+		var q := pair(); var s: Sim = q[0]; var w: Sim.Ent = q[3]; s._bite(w); var out := Vector2.from_angle(i * TAU / 48.0); w.pos = out * 138.0; w.yaw = atan2(out.x, out.y); w.state = "leave"; w.t = 0.0; var from := w.pos; var under := 0.0; var turns := 0; var was := "leave"
+		for k in 300: s.tick(); under += Data.TICK * float(w.state != "circle"); turns += int(w.state != was); was = w.state
+		if under > 7.0 or turns > 1 or not s.in_belly(q[1]) or s.terrain.is_rock(w.pos.x, w.pos.y): bad.append([i, "%.1f s under" % under, turns, w.state, w.pos.distance_to(from)])
+	ok(bad.is_empty(), "up within 7 s, once and for good: %d of 48 not, %s" % [bad.size(), bad.slice(0, 6)])
 ## Whoever rides a serpent is out in the open as ever: thirsty in the sun, seen and struck by raiders.
 func test_rider() -> void:
 	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; b.pos = s.terrain.at(Vector2(0, 14)); s.gear = {Ada = ["hooks"]}; s.clock = 0.5; w.state = "stage"; a.worm = w.id; w.driver = 1; s.tick(); a.shade = false; a.water = 50.0; s._thirst(a, 1.0, true); ok(a.water < 50.0, "the sun dries them")

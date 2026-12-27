@@ -95,10 +95,12 @@ FSR 1, FSR 2.2 and MetalFX come with Godot. FSR 2.2 also replaces anti-aliasing.
 - The world and its paint go into a `SubViewport` that is drawn every nth frame. `between.gdshader` moves that painting to the eye of now, from the depth and the motion that `between.glsl` notes. The HUD is drawn on top every frame, so letters are never bent
 - **It looks ahead, not back.** The next drawn picture is not waited for, so nothing arrives later than without it. The view turns with the mouse in every frame. Only what moves by itself is a guess, for at most three frames
 - **Nothing in the world moves in between.** The engine takes motion from one frame to the next, and upscaling needs all of it. `World._process` asks `Between.step` first; anything else with a `_process` that moves things in the world must look at `between.fresh`
+- **What moves by itself goes on across the screen as it did**, and only what the mouse did since is added. It is not moved as part of the world with its own motion taken out again: that is a straight line through a curve, and a dashboard 70 cm away jumped 10 pixels
+- In a vehicle the world's step turns the view as well (`_carry`). The mouse alone would leave that out
 - `Settings.fit` moves the render scale a little: the engine shifts the picture by parts of a pixel in a round, and every second frame would only meet half of a round of even length
 - The engine loses the graphics time of a picture that is not drawn every frame. `Between._clock` reads it from the `RenderingDevice`, and `Settings.spent` is what each shown picture costs
 - The painting is 3 % wider on both sides, for what a turn brings in
-- Look at it: `--shot glide` with and without `--set-gen 1`, then `tests/between.py`. Without paint (`--set-post 0`) a made picture was 6.8 of 255 away from the drawn one, two drawn runs 6.2 from each other, and the last picture held still 13.8
+- Look at it: `--shot glide` with and without `--set-gen 1`, then `tests/between.py`. Without paint (`--set-post 0`) a made picture was 6.5 of 255 away from the drawn one, two drawn runs 5.4 from each other, and the last picture held still 13.4. In a cab: `--shot cab --only harvester/turn --row 12`
 
 ## Low latency
 

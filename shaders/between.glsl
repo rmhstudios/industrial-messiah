@@ -1,6 +1,6 @@
 #[compute]
 #version 450
-// Notes for between.gdshader, at half size: how far away everything is, and how far it came by itself since the painting before.
+// Notes for between.gdshader, at half size: how far away everything is, and for what moves by itself the way it came on the screen since the painting before.
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0) uniform sampler2D depth_t;
 layout(set = 0, binding = 1) uniform sampler2D motion_t;
@@ -18,11 +18,11 @@ void main() {
 		vec2 q = uv + (vec2(i & 1, i >> 1) - 0.5) * px; float d = textureLod(depth_t, q, 0.0).r; if (d > z) { z = d; u = q; }
 	}
 	float far = min(1.0 / mix(p.at.y, 1.0 / p.at.x, z), 9000.0);   // depth runs from 1 near to 0 far
-	vec2 v = textureLod(motion_t, u, 0.0).xy;
+	vec2 v = textureLod(motion_t, u, 0.0).xy; float own = 0.0;
 	if (all(greaterThan(v, vec2(-0.99)))) {   // -1: stands still
 		vec2 n = vec2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0) * p.lens.xy; vec3 w = (p.back * vec4(n * far, -far, 1.0)).xyz; vec2 s = uv;
 		if (w.z < -0.01) { n = w.xy / (-w.z * p.lens.zw); s = vec2(n.x * 0.5 + 0.5, 0.5 - n.y * 0.5); }
-		v -= s - uv; vec2 off = v * vec2(full); if (dot(off, off) < 0.5) v = vec2(0.0);   // the view alone moved it
-	} else { v = vec2(0.0); }
-	imageStore(flow, c, vec4(far, v, 0.0));
+		vec2 off = (v - (s - uv)) * vec2(full); own = float(dot(off, off) >= 0.5);   // below: the view alone moved it
+	}
+	imageStore(flow, c, vec4(far, v * own, own));
 }

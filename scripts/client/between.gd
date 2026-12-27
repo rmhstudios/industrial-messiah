@@ -8,7 +8,8 @@ extends Node
 var w: World; var n := 1   ## pictures shown for each one drawn. 1: off, and nothing here exists
 var sub: SubViewport; var eye: Camera3D; var sheet: CanvasLayer; var mat: ShaderMaterial; var fx: Flow
 var _k := 0; var _sum := 0.0; var _since := 0.0; var _span := 0.016; var fresh := true
-var _at := Transform3D.IDENTITY; var _was := Transform3D.IDENTITY; var _yaw := 0.0; var _pitch := 0.0
+var _at := Transform3D.IDENTITY; var _was := Transform3D.IDENTITY; var _hub := Vector3.ZERO; var _hub_was := Vector3.ZERO
+var _look := Basis.IDENTITY; var _look_was := Basis.IDENTITY; var _yaw := 0.0; var _carry := 0.0   ## where the mouse points at each painting, and how far the world's last step turned that along: in a vehicle
 
 func _ready() -> void:
 	process_priority = 90; Settings.changed.connect(_opts); _opts()
@@ -41,7 +42,7 @@ func step(dt: float) -> float:
 	if n < 2: return dt
 	_sum += dt; _k += 1; w.player.turn(dt); if sub.size != wide(get_viewport().size): _k = n
 	fresh = _k >= n; if not fresh: return -1.0
-	_k = 0; var all := _sum; _sum = 0.0; return all
+	_k = 0; _yaw = w.player.yaw; var all := _sum; _sum = 0.0; return all
 ## After everything has moved: either the world is drawn once more, or the last painting follows the eye.
 func _process(dt: float) -> void:
 	if n < 2: return
@@ -51,17 +52,19 @@ func _process(dt: float) -> void:
 	else: _follow(c, dt)
 func _draw(c: Camera3D, dt: float) -> void:
 	var size := wide(get_viewport().size); if sub.size != size: sub.size = size
-	_span = maxf(_since + dt, 0.001); _since = 0.0; _was = _at; _at = c.global_transform; _yaw = w.player.yaw; _pitch = w.player.pitch; if _was.origin.distance_to(_at.origin) > 6.0: _was = _at   # a jump, not a movement
+	_span = maxf(_since + dt, 0.001); _since = 0.0; _was = _at; _at = c.global_transform; var p := w.player; _carry = angle_difference(_yaw, p.yaw); _look_was = _look; _look = Basis.from_euler(Vector3(p.pitch, p.yaw, 0)); _hub_was = _hub; _hub = p.hub(_at.origin)
+	if _was.origin.distance_to(_at.origin) > 6.0 or absf(_carry) > 0.5: _was = _at; _look_was = _look; _hub_was = _hub; _carry = 0.0   # a jump, not a movement
 	eye.global_transform = _at; eye.fov = c.fov; eye.near = c.near; eye.far = c.far; eye.keep_aspect = c.keep_aspect; eye.cull_mask = c.cull_mask; eye.environment = c.environment; eye.attributes = c.attributes
 	var list: Array = c.compositor.compositor_effects.duplicate() if c.compositor else []; list.append(fx); if eye.compositor.compositor_effects != list: eye.compositor.compositor_effects = list
-	var p := eye.get_camera_projection(); fx.now(_at, Vector2(1.0 / p.x.x, 1.0 / p.y.y), Vector2(c.near, 1.0 / c.far), (size + Vector2i.ONE) / 2); sub.render_target_update_mode = SubViewport.UPDATE_ONCE; mat.set_shader_parameter("ahead", 0.0); mat.set_shader_parameter("part", float(get_viewport().size.x) / size.x)
+	var proj := eye.get_camera_projection(); fx.now(_at, Vector2(1.0 / proj.x.x, 1.0 / proj.y.y), Vector2(c.near, 1.0 / c.far), (size + Vector2i.ONE) / 2); sub.render_target_update_mode = SubViewport.UPDATE_ONCE; mat.set_shader_parameter("ahead", 0.0); mat.set_shader_parameter("part", float(get_viewport().size.x) / size.x)
 func _follow(c: Camera3D, dt: float) -> void:
 	if not fx.tex.texture_rd_rid.is_valid(): return   # nothing noted yet: the last painting stays
 	if mat.get_shader_parameter("flow") == null: mat.set_shader_parameter("flow", fx.tex)
-	_since += dt; var k := minf(_since / _span, 1.0); var now := ahead(_was, _at, k); var p := w.player
-	if p.steers():   # what the mouse did since is known, there is no need to guess
-		var turn := Basis.from_euler(Vector3(p.pitch, p.yaw, 0)) * Basis.from_euler(Vector3(_pitch, _yaw, 0)).inverse(); var hub := p.hub(_at.origin); now = Transform3D((turn * _at.basis).orthonormalized(), hub + turn * (_at.origin - hub) + (now.origin - _at.origin))
-	c.global_transform = now; w.drift(); mat.set_shader_parameter("ahead", maxf(k, 0.001)); mat.set_shader_parameter("turn", Projection(now.affine_inverse() * _at)); mat.set_shader_parameter("lens", Vector4(fx.lens.x, fx.lens.y, fx.lens.x, fx.lens.y))
+	_since += dt; var k := minf(_since / _span, 1.0); var now := ahead(_was, _at, k); var guess := now; var p := w.player
+	if p.steers():   # what the mouse did since is known. Only what the ground and the vehicle do is a guess
+		var free := Transform3D(_at.basis * _look.inverse(), Vector3.ZERO); var tilt := ahead(Transform3D(_was.basis * _look_was.inverse(), Vector3.ZERO), free, k).basis
+		var to := tilt * Basis.from_euler(Vector3(p.pitch, p.yaw + _carry * k, 0)); now = Transform3D(to.orthonormalized(), _hub + (_hub - _hub_was) * k + to * _at.basis.inverse() * (_at.origin - _hub))
+	c.global_transform = now; w.drift(); mat.set_shader_parameter("ahead", maxf(k, 0.001)); mat.set_shader_parameter("turn", Projection(now.affine_inverse() * _at)); mat.set_shader_parameter("guess", Projection(guess.affine_inverse() * _at)); mat.set_shader_parameter("lens", Vector4(fx.lens.x, fx.lens.y, fx.lens.x, fx.lens.y))
 ## Graphics time of the last drawn world, in ms, 0 where the driver does not tell. The engine loses it: times arrive some frames later, and it only
 ## keeps those of pictures drawn in that very frame.
 func _clock() -> void:

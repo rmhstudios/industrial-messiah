@@ -5,7 +5,7 @@
 //! There are many such directions and none is best for every net: a siding has to run along with the main track beside it, for against it the two are a
 //! small ring of their own, which is soon full. And a loop that is gone against the order of its stops needs two rounds where one would do. So a few are
 //! tried, and the best for the trips that are made is taken.
-use super::{back, through, Cell, NONE};
+use super::{back, may, through, Cell, NONE};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -22,7 +22,9 @@ pub struct Round {
     pub wrong: Vec<u8>, // tile: a bit for each heading by which it is not left
     pub net: Vec<u32>,  // tile: what hangs together has the same number, from 1
     pub stretch: Vec<u32>, // tile: its number, 0 for points and crossings
-    pub rooms: Vec<u32>, // of each net: blocks in which one can wait
+    lit: Vec<bool>, // stretch: there are lamps on it, or at both ends
+    pub rooms: Vec<u32>, // of each net: blocks in which one can wait,
+    pub lanes: Vec<u32>, // and stretches on which one can
 }
 /// A stretch of track between two points. Tiles before its first lamp and after its last one, and how many can wait between those.
 struct Edge { a: u32, b: u32, len: u32, from: u32, by: u8, head: u32, tail: u32, room: u32, lamp: bool }
@@ -45,9 +47,9 @@ fn follow(cells: &[Cell], mut k: u32, mut h: u8, each: &mut dyn FnMut(u32, u8)) 
 fn axis(c: &Cell, h: u8) -> u8 { if count(c) == 4 { 1 << (h & 1) } else { 3 } }
 
 impl Round {
-    pub fn blank(cells: usize) -> Round { Round { wrong: vec![0; cells], net: vec![0; cells], stretch: vec![0; cells], rooms: vec![0] } }
-    pub fn new(cells: &[Cell], blocks: usize, trips: &[Trip]) -> Round {
-        let mut r = Round::blank(cells.len()); r.nets(cells, blocks); let mut seen = vec![0u8; cells.len()]; let mut g = Graph::new(cells, &mut seen, trips);
+    pub fn blank(cells: usize) -> Round { Round { wrong: vec![0; cells], net: vec![0; cells], stretch: vec![0; cells], lit: vec![false], rooms: vec![0], lanes: vec![0] } }
+    pub fn new(cells: &[Cell], room: &[bool], trips: &[Trip]) -> Round {
+        let mut r = Round::blank(cells.len()); r.nets(cells, room); r.lanes = vec![0; r.rooms.len()]; let mut seen = vec![0u8; cells.len()]; let mut g = Graph::new(cells, &mut seen, trips);
         for k in 0..cells.len() as u32 { // loops without any points
             let c = &cells[k as usize]; if !c.live || ![2, 4].contains(&count(c)) { continue; }
             for h in 0..2u8 { let h = if count(c) == 4 { h } else { (0..4).find(|&h| c.n[h as usize] != NONE).unwrap() }; if seen[k as usize] & axis(c, h) != 0 { continue; }
@@ -56,20 +58,35 @@ impl Round {
         let mut done = vec![false; g.port.len()]; for p in 0..g.port.len() as u32 { if !done[p as usize] { let part = g.part(p); for &q in &part { done[q as usize] = true; } g.settle(&part); } }
         for (k, (e, &way)) in g.edges.iter().zip(&g.ways).enumerate() {
             let stretch = &mut r.stretch; follow(cells, e.from, e.by, &mut |t, _| if count(&cells[t as usize]) < 3 { stretch[t as usize] = k as u32 + 1; });
-            if way == 0 { continue; } let mut was = e.from; let wrong = &mut r.wrong; follow(cells, e.from, e.by, &mut |t, h| { if way > 0 { wrong[t as usize] |= 1 << back(h); } else { wrong[was as usize] |= 1 << h; } was = t; });
+            r.lit.push(e.lamp || g.lit[e.a as usize] && g.lit[e.b as usize]); if way == 0 { continue; } if e.len > ROOM { r.lanes[r.net[e.from as usize] as usize] += 1; } let mut was = e.from; let wrong = &mut r.wrong; follow(cells, e.from, e.by, &mut |t, h| { if way > 0 { wrong[t as usize] |= 1 << back(h); } else { wrong[was as usize] |= 1 << h; } was = t; });
         }
         r
     }
-    fn nets(&mut self, cells: &[Cell], blocks: usize) {
-        let mut size = vec![0; blocks]; let mut stack = vec![];
+    /// Whether one goes against the way round who leaves tile `a` by heading `o`, onto tile `b`. `loose`: a stretch without a lamp needs no direction, for it is
+    /// one block and nobody meets anybody there.
+    pub fn against(&self, cells: &[Cell], a: u32, o: u8, b: u32, loose: bool) -> bool {
+        self.wrong[a as usize] >> o & 1 == 1 && !(loose && match self.stretch[a as usize].max(self.stretch[b as usize]) { 0 => !cells[a as usize].beacon || !cells[b as usize].beacon, s => !self.lit[s as usize] })
+    }
+    fn nets(&mut self, cells: &[Cell], room: &[bool]) {
+        let mut done = vec![false; room.len()]; let mut stack = vec![];
         for k in 0..cells.len() as u32 {
             if !cells[k as usize].live || self.net[k as usize] != 0 { continue; } let n = self.rooms.len() as u32; self.rooms.push(0); self.net[k as usize] = n; stack.push(k);
             while let Some(a) = stack.pop() {
-                let c = &cells[a as usize]; let s = &mut size[c.block as usize]; *s += 1; if *s == ROOM { self.rooms[n as usize] += 1; }
+                let c = &cells[a as usize]; let b = c.block as usize; if room[b] && !done[b] { done[b] = true; self.rooms[n as usize] += 1; }
                 for o in c.n { if o != NONE && self.net[o as usize] == 0 { self.net[o as usize] = n; stack.push(o); } }
             }
         }
     }
+}
+/// For each block whether one has room on some way through it. How many tiles lie round its switches says nothing.
+pub fn roomy(cells: &[Cell], blocks: usize) -> Vec<bool> {
+    let mut room = vec![false; blocks]; let mut seen = FxHashSet::default(); let mut next = vec![];
+    for (k, c) in cells.iter().enumerate() { if c.live && !room[c.block as usize] { room[c.block as usize] = fits(cells, k as u32, &mut seen, &mut next); } } room
+}
+/// Whether there is room for one on some way out of tile `a` that stays in its block.
+fn fits(cells: &[Cell], a: u32, seen: &mut FxHashSet<(u32, u8)>, next: &mut Vec<(u32, u8, u32)>) -> bool {
+    seen.clear(); next.clear(); let block = cells[a as usize].block; next.extend((0..4).map(|h| (a, h, 1))); let mut k = 0;
+    while k < next.len() { let (a, i, n) = next[k]; k += 1; if n == ROOM { return true; } for o in 0..4 { let c = &cells[a as usize]; if if n == 1 { o != i } else { !may(c, i, o) } { continue; } let b = c.n[o as usize]; if b != NONE && cells[b as usize].block == block && seen.insert((b, o)) { next.push((b, o, n + 1)); } } } false
 }
 impl Graph {
     fn new(cells: &[Cell], seen: &mut [u8], trips: &[Trip]) -> Graph {

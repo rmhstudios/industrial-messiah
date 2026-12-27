@@ -6,6 +6,7 @@ tools/ci/mac_shaders.sh && python3 -I tools/ci/pck.py keep mac_shaders "$METAL_K
 mkdir -p .godot/shader_cache; cp -R mac_shaders/* .godot/shader_cache/ 2> /dev/null || true   # Godot draws with them itself, or it compiles all of them once more to start
 rm -rf mac_shaders; G=$(command -v "${GODOT:-godot}"); clang -dynamiclib -O1 -Wall -o "$T/turn.dylib" tools/ci/metal/turn.c
 printf '#!/bin/bash\nDYLD_INSERT_LIBRARIES="%s" exec "%s" "$@"\n' "$T/turn.dylib" "$G" > "$T/godot"; chmod +x "$T/godot"   # set here, macOS takes it away from every shell on the way
+export GODOT_MTL_SHADER_LOAD_STRATEGY=lazy   # Godot compiles for its own window only what it draws there, not its whole renderer
 GODOT=$T/godot tools/export.sh macOS "$O"; grep -q baking_shaders export.txt
 n() { cat "$METAL_KEPT/$1" 2> /dev/null | wc -l | tr -d ' '; }; echo "Shader pieces: $(n new) compiled, $(n again) used again, $(n other) with flags tools/ci/metal/xcrun does not know"; sort -u "$METAL_KEPT/other" 2> /dev/null || true
 [ "$(n new)$(n again)" != 00 ] || echo "::warning::tools/ci/metal was not asked, every shader was compiled"

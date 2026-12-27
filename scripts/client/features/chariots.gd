@@ -14,6 +14,7 @@ enum {FULL, EMPTY, WAIT}
 enum {LOAD, UNLOAD}
 
 var list := {}                      ## id -> {name, load, orders, at, say}
+var _rise := []                     ## stops whose heap has not yet come to where its stock is
 var stops := {}                     ## id of the building -> [name, mode, item]
 var stock := {}                     ## id of the building -> item -> n
 var at := 0                         ## what the window shows, a stop or a chariot
@@ -54,6 +55,7 @@ func state(d: Dictionary) -> void:
 	stock = d.get("n", {}); if list and w.my_stat()[7] < _asked: return
 	list.clear(); for c: Array in d.get("c", []): list[c[0]] = {name = c[1], load = c[2], orders = c[3].duplicate(true), at = c[4], say = c[5]}
 	stops.clear(); for id: int in d.get("s", {}): stops[id] = d.s[id].duplicate()
+	_rise = stops.keys()
 	for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e: _rails().dress(id, float(_sum(list[id].load)) / maxf(1.0, e.house * D.cart), e.state == "low")
 	_changed()
 static func _sum(load: Dictionary) -> int: return load.values().reduce(func(a, b): return a + b, 0)
@@ -69,8 +71,8 @@ func seat(id: int, n: int) -> Transform3D:
 	return Transform3D(way, f * (Vector3(0, 0.62, 0.32) if n == REINS else Vector3(-0.55 if n % 2 == 0 else 0.55, 0.38, 0.0)))
 ## The middle of a car on the rails, tilted as the ground is.
 func _car(id: int, n: int) -> Transform3D:
-	var c := _rails().car(id, n); var f := Vector3(-sin(c.z), 0, -cos(c.z)); var h := func(k: float) -> float: return w.terrain.height(c.x + f.x * k, c.y + f.z * k)
-	var a: float = h.call(0.8); var b: float = h.call(-0.8); var z := -(f + Vector3.UP * (a - b) / 1.6).normalized(); var x := Vector3.UP.cross(z).normalized(); return Transform3D(Basis(x, z.cross(x), z), Vector3(c.x, (a + b) * 0.5 + 0.12, c.y))
+	var c := _rails().car(id, n); var f := Vector3(-sin(c.z), 0, -cos(c.z)); var g := f * 0.8
+	var a := w.terrain.height(c.x + g.x, c.y + g.z); var b := w.terrain.height(c.x - g.x, c.y - g.z); var z := -(f + Vector3.UP * (a - b) / 1.6).normalized(); var x := Vector3.UP.cross(z).normalized(); return Transform3D(Basis(x, z.cross(x), z), Vector3(c.x, (a + b) * 0.5 + 0.12, c.y))
 ## Beside it, on the side with room.
 func beside(id: int, n: int) -> Vector3:
 	var s := seat(id, n); var p := w.player
@@ -165,13 +167,15 @@ func _glow() -> void:
 	for i in 3: for e: GPUParticles3D in _trails[i]: e.emitting = i < near.size() and Settings.v.particles >= 0.05; if e.emitting: e.position = _car(near[i][1], 0) * Vector3(0, 0.15, 0.4)
 ## What lies in a stop rises and falls with its stock.
 func _heap(dt: float) -> void:
-	for id: int in stops:
+	for id: int in _rise.duplicate():
 		var b: Factory.B = w.fac.all.get(id); if b == null: continue
 		var full: float = b.data.get("full", 0.0); var to := clampf(float(_sum(stock.get(id, {}))) / b.def.cap, 0.0, 1.0); if full != to: b.data.full = move_toward(full, to, dt * 0.4); w.builds._act(id)
+		else: _rise.erase(id)
 func _noise() -> void:
 	for id: int in list:
 		var e: Dictionary = w.ents.view.get(id, {}); if e.is_empty(): continue
-		var old: Array = _was.get(id, [e.state, false]); var goes: bool = old[1] and speed(id) > 0.2 or speed(id) > 0.7; var there := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 1.5, e.pos.y)
+		var old: Array = _was.get(id, [e.state, false]); var goes := speed(id) > (0.2 if old[1] else 0.7); if goes == old[1] and e.state == old[0] and _was.has(id): continue
+		var there := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 1.5, e.pos.y)
 		if e.state == "low" and old[0] != "low": Sfx.play("chariot_low", there)
 		elif goes and not old[1]: Sfx.play("chariot_go", there)
 		_was[id] = [e.state, goes]

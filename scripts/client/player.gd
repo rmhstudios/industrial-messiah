@@ -20,6 +20,7 @@ var manner := 0             ## this action instead of the chosen one, with empty
 var guide := Callable()     ## func(dt: float) -> void: moves `pos` and `body_yaw` instead of `_physics`
 var focus := Vector3.INF    ## what the camera follows instead of `pos`, from outside
 var tumbling := false       ## through the air without a say in it, see `fling`
+var _low := 0.0            ## 1: you lie there as a body, seen from above, below the words in the middle
 var within := false          ## in a closed room under the ground: seen through your own eyes whatever the options say
 signal came_down            ## the end of a fling, before it is seen or heard. A listener may take over with `guide`
 func unbind() -> void: pace = 1.0; bound = false; manner = 0; guide = Callable(); focus = Vector3.INF; tumbling = false
@@ -206,6 +207,7 @@ func fall() -> void:
 ## Everything below happens here first. The host is told, and only speaks up if it disagrees.
 func _use() -> void:
 	var f: Feature = w.feature(target.get("by", "")); if f and f.use(target): _kept["use"] = f; return
+	if dead: return
 	if vehicle and w.ents.view.get(vehicle, {}).get("sub", "") in Data.GIANTS and w.ents.high(w.ents.view[vehicle]) > 1.0: return
 	if vehicle and w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter":
 		var e: Dictionary = w.ents.view[vehicle]; var g: Dictionary = w.ents.beneath(e)
@@ -462,7 +464,7 @@ var glass: Likeness; var _glass := 0.0; var _pane := []   ## while you look at y
 func inside() -> bool: return within and not dead and not puppet or seeing() and glass == null and vehicle == 0 and not overview and not dead and not puppet and not focus.is_finite()
 func _camera(dt: float) -> void:
 	trauma = maxf(0.0, trauma - dt * 0.9); if cab.look(dt): return
-	var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); _in = move_toward(_in, float(want), dt * 3.2); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var k := smoothstep(0.0, 1.0, _in)
+	var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); var lies: bool = dead and w.feature("lazarus").mine(); _in = move_toward(_in, float(want), dt * (1.7 if _low > 0.0 else 3.2)); _low = move_toward(_low, float(lies), dt * 1.7); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var k := smoothstep(0.0, 1.0, _in)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var at := Vector3.ZERO; var look := b; _slip *= exp(-dt * 11.0)
 	if k < 1.0:
 		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := (focus if focus.is_finite() else pos) + _slip + Vector3.UP * (1.58 if on >= 0 else 0.6); var d := dist; var side := 0.55; var py := pitch; var yw := yaw
@@ -474,12 +476,13 @@ func _camera(dt: float) -> void:
 			roll = clampf(angle_difference(vyaw, yaw) * -0.13, -0.15, 0.15) * s; kick = 9.0 * s
 		elif overview and aloft > 0.0: foc = pos + Vector3.UP * aloft; d = 0.0; side = 0.0   # the eye stands so high and looks where it likes: from behind the crosshair never leaves your feet
 		elif overview: foc = pos + Vector3.UP * 2.0; d = maxf(26.0, dist); side = 0.0; py = minf(pitch, -0.75)
+		if _low > 0.0: var s := smoothstep(0.0, 1.0, _low); d = lerpf(d, 7.0, s); side *= 1.0 - s; py = lerpf(py, minf(py, -0.9), s); foc.y = lerpf(foc.y, minf(foc.y, pos.y + 0.6), s)
 		look = Basis.from_euler(Vector3(py, yw, 0)); _cam_y = foc.y if absf(_cam_y - foc.y) > 6.0 else lerpf(_cam_y, foc.y, 1.0 - exp(-dt * (16.0 if not worm else 5.0))); foc.y = _cam_y; var step := d / 12.0; var tilt := 0.0
 		if not vehicle and not worm and not overview and build == "" and not removing:   # a wall behind you: rise and look down over your head, never from inside it
 			var most := -1; for u in [0.0, 0.25, 0.5, 0.75, 1.0, 1.25]:
 				var q0 := maxf(py - u, -1.45); var free := _room(foc + look.x * side, Basis.from_euler(Vector3(q0, yw, 0)).z, step); if free > most: most = free; tilt = py - q0
 				if free * step >= 1.7: break
-		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side; _ease(step * _room(at, look.z, step), dt); at += look.z * _back
+		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side + look.y * 2.4 * smoothstep(0.0, 1.0, _low); _ease(step * _room(at, look.z, step), dt); at += look.z * _back
 		_out = _out.lerp(w.ents.worms.clear(at, lerpf(4.0, 1.6, _sit)) - at if worm else Vector3.ZERO, 1.0 - exp(-dt * 9.0)) if worm or _sit > 0.01 else Vector3.ZERO; at += _out; if worm: at = w.ents.worms.clear(at, 0.7)   # out of the hide without a jolt, and never inside it
 		at.y = maxf(at.y, w.terrain.height(at.x, at.z) + 0.4)
 	if glass or _glass > 0.0:
@@ -508,7 +511,7 @@ func _room(from: Vector3, back: Vector3, step: float) -> int:
 func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
 
 func _aim() -> void:
-	target = {}; if dead: return
+	target = {}; if dead: target = w.feature("lazarus").offer(); return
 	var o := cam.global_position; var d := -cam.global_basis.z; var hit: Vector3 = w.terrain.nat.raycast(o, d, 140.0); cursor = hit if hit.is_finite() and hit.distance_to(pos) < 60.0 else Vector3.INF
 	if build != "": _ghost(); return
 	for g in _ghosts: g.visible = false

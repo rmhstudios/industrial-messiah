@@ -310,6 +310,18 @@ func test_leaves() -> void:
 	ok(now[R] == fig and now[K] == 0 and range(now.size()).all(func(i): return i in [R, K] or now[i] == had[i]), "leaves instead, all else stays: %s, %s" % [had, now]); g.wear(b, other, 2); g.wear(a, other, 1); while not g.dressed(): OS.delay_msec(5); g._arrive()
 	ok(g._on[a].parts[R] == fig and g._on[b].parts[R] == fig, "who comes or changes is clothed the same"); g.dress(false); g.wear(c, other, 3); while not g.dressed(): OS.delay_msec(5); g._arrive()
 	ok(g._on[a].parts == g._on[c].parts and g._on[b].parts == g._on[c].parts and g._on[c].parts[R] not in [0, fig], "then everybody has what they chose"); ok(Look.PARTS[Look.ROBE].size() == 6 and Look.PARTS[Look.CLOAK].size() == 2 and not Look.PARTS[Look.ROBE].has(Figures.LEAVES), "nobody can choose them"); g.free()
+## Called forth in linen, one person alone: over fig leaves, never dyed, no slime on it, and in no look.
+func test_linen() -> void:
+	var g := Figures.new(); add_child(g); var a := g.nat.spawn(0, 1.0); var b := g.nat.spawn(0, 1.0); var look := Look.dyed(Look.any(4), Color("5f8fd0")); look[Look.ROBE] = 2; look[Look.CLOAK] = 1; look[Look.HAIR] = 1; look[Look.BEARD] = 2; look[Look.CROWN] = 5; look[Look.TRIM] = 3
+	var wait := func() -> void: while not g.dressed(): OS.delay_msec(5); g._arrive()
+	g.wear(a, look, 1); g.wear(b, look, 2); wait.call(); var had: PackedInt32Array = g._on[a].parts.duplicate(); var row: int = g._on[a].row; var S := Look.PARTS.keys()
+	var pal := func() -> Array: return range(16).map(func(i): return g._paint.get_pixel(i, row))
+	var was: Array = pal.call(); var at := func(k: int) -> int: return g._on[a].parts[S.find(k)]
+	g.wrap(1, true); ok(at.call(Look.ROBE) == g._made.robe_linen and at.call(Look.CROWN) == g._made.crown_linen and at.call(Look.HAIR) == 0 and at.call(Look.BEARD) == 0 and at.call(Look.CLOAK) == 0 and at.call(Look.LIGHT) == had[S.find(Look.LIGHT)], "strips from head to foot, and the light stays"); ok(g._on[b].parts == had, "nobody else")
+	var linen: Array = pal.call(); var dye: Color = linen[5].linear_to_srgb() - Color("efe2c8"); ok(absf(dye.r) + absf(dye.g) + absf(dye.b) < 0.01 and linen[11].a == 0.0, "undyed, without a pattern: %s" % linen[5]); ok(linen[0].is_equal_approx(was[0]) and linen[12].is_equal_approx(was[12]) and linen[13].is_equal_approx(was[13]), "the same skin and face")
+	g.soil(1, true); ok(pal.call() == linen, "no slime on it"); g.dress(true); ok(at.call(Look.ROBE) == g._made.robe_linen and g._on[b].parts[S.find(Look.ROBE)] == g._made.robe_leaves, "over fig leaves"); g.dress(false); g.wear(a, look, 1); ok(at.call(Look.ROBE) == g._made.robe_linen, "whoever changes keeps it on")
+	g.wrap(1, false); ok(g._on[a].parts == had, "back in what they wore"); ok(pal.call()[6] != was[6], "now the slime shows"); g.soil(1, false); ok(pal.call() == was, "and comes off"); for l: Array in Look.PARTS.values(): ok(not l.any(func(q): return "linen" in q[0]), "nobody can choose it")
+	g.free()
 ## You alone in a world with streams, for what needs no friend: {s, w, p, f, go: runs both sides so many seconds, key: a key down or up, put: something built there}
 func _shore(at: Vector2) -> Dictionary:
 	var s := Sim.new(5); Stage.rich(s, 9, false); s.trust = true; var a := s.join(1, "Asher"); Settings.temp = true; a.pos = s.terrain.at(at); Net.sim = s; Net.ready_peers = {}; var w := World.new(); add_child(w); w.set_process(false)

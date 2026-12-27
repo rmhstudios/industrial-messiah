@@ -88,6 +88,7 @@ On foot you see your own hands bound in linen (*Your hands* in the settings offe
 - **A tool changes out of sight.** `stow` lowers the hands, swaps at the bottom and raises them. Never swap a tool in view.
 - **The act happens when the hand gets there.** A building appears as the lamp comes down, not on the click.
 - **One set of poses.** Others see the same action from outside, so a new tool needs a carrying pose in `ready` and a look from both sides.
+- **The jawbone (tool 6)** is swung with `SMITE` (23): one flat blow from behind the right shoulder to the left hip, so that it is seen coming. It is pale bone with a row of teeth, so nobody takes it for a blade.
 - A tool is part of the worker model in `tools/blender/people.py` (`TOOLS`). The shader hides all but the one in use.
 
 ### Your likeness
@@ -140,6 +141,7 @@ The heights are rules: saves, physics and the network depend on them. Everything
 ## Sounds
 
 - **What you see is what sounds**: wood knocks, clay and stone thud, brass rings, bellows and creatures breathe, water runs. No engines, no electricity, no sheet metal.
+- **Bone and bells.** The jawbone is a hollow knock, a little of something dull, and the teeth rattling after it. The bells are four small ones that take turns with the steps. Their wearer hears them from beside, as if somebody else wore them.
 - **Anything with a pitch is in the key of the music**, D or A.
 - `tools/audio/synth.py` has a voice for each: `wood`, `brass`, `breathe`, `drop`. Loops run in a circle (`ring`), so no seam is heard.
 

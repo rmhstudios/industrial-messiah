@@ -64,4 +64,4 @@ python tools/trailer/title.py whole_1.4.png sky_1.4.png
 
 Without a graphics card each of these takes minutes and about 5 GB. The name is `assets/ui/logo_words.webp`, the star behind it `logo_star.webp`, both drawn by `tools/trailer/emblem.py`.
 
-Take the `_23.1` out of the names. `logo.py` draws the name and the icon, `art.py` cuts every size Steam asks for, `python tools/trailer/art.py media/steam` only the icons. The finished set is in `media/steam`, and `assets/icon.png` is its `shortcut_icon_512.png`.
+The two in the table are `media/steam/art/`. `python tools/trailer/art.py media/steam` cuts every size Steam asks for from the painting of the menu, with the name by `emblem.py` and the icon by `logo.py`. The finished set is in `media/steam`, and `assets/icon.png` is its `shortcut_icon_512.png`.

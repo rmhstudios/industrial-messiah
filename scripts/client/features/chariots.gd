@@ -31,22 +31,24 @@ var _pull := [0.0, 0]; var _pulled := 0.0; var _mine := 0; var _turn := 0.0; var
 var _ways := {}                     ## ids of all whose way we know
 var _was := {}                      ## id -> [state, on the move] a moment ago, for what is heard once
 var _stood := {}                    ## id -> its row in the last picture, see `_swap`
-var _turned := {}                   ## id -> {t, from: seat -> where it was, own: which of them is yours, walls: [x, z, yaw], rows}: those that have just changed head and tail
+var _turned := {}                   ## id -> {t, from: seat -> where it was, own: which of them is yours, walls: where fire stands, w the yaw and y metres over the ground, rows}: those that have just changed head and tail
 var _sat := {}                      ## id * 16 + seat -> where that was last. Whoever sits on a chariot that is gone stays there until the host lets go
 var _seen := {}                     ## the same -> `_clock` when it was asked for last
 var _adding := false; var _key := []
-var _mm: Array[MultiMeshInstance3D] = []; var _lamp: MultiMeshInstance3D; var _wall: MultiMeshInstance3D; var _drawn: Array = []
-var _lights: Array[OmniLight3D] = []; var _trails := []; var _whirls: Array[GPUParticles3D] = []   ## four lights, three trails of dust and sparks and two whirlwinds go to the nearest
+var _mm: Array[MultiMeshInstance3D] = []; var _lamp: MultiMeshInstance3D; var _wall: MultiMeshInstance3D; var _rein: MultiMeshInstance3D; var _twist: MultiMeshInstance3D; var _drawn: Array = []
+var _lights: Array[OmniLight3D] = []; var _trails := []; var _whirls: Array[GPUParticles3D] = []   ## four lights, three trails of dust and sparks and the sparks of two whirlwinds go to the nearest
 
 func _ready() -> void:
 	for i in 7: var m := Mats.multi(Mats.model(MODELS[i])[1 if i == 3 else 0].mesh, ROOM[i]); m.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 400, 2400)); add_child(m); _mm.append(m)
 	_lamp = Mats.multi(Mats.model("beacon")[0].mesh, 64); _lamp.custom_aabb = _mm[0].custom_aabb; add_child(_lamp)
+	_rein = Mats.multi(Mats.model("rein")[0].mesh, 32); _rein.custom_aabb = _mm[0].custom_aabb; add_child(_rein)
+	_twist = Mats.multi(_funnel(), 32); _twist.custom_aabb = _mm[0].custom_aabb; add_child(_twist)
 	_wall = Mats.multi(_blaze(), 64); _wall.custom_aabb = _mm[0].custom_aabb; add_child(_wall)
 	for i in 4: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.80, 0.56); l.omni_range = 16.0; l.omni_attenuation = 1.3; l.light_specular = 0.6; add_child(l); _lights.append(l)
 	var dust: ParticleProcessMaterial = w.fx.proc(1.6, 0.7, Vector2(0.4, 1.6), Vector3(0, 0.6, 0), 80.0, Vector3(1.0, 0.05, 1.2), Vector3(0.4, 0.1, 0.2), 2.6, 0.7); var spark: ParticleProcessMaterial = w.fx.proc(0.7, 0.045, Vector2(0.8, 2.6), Vector3.UP, 60.0, Vector3(0.95, 0.1, 0.3), Vector3(0, -3.0, 0), 1.0)
 	for i in 3: var q := [w.fx.emitter("thin", 34, dust, 1.6), w.fx.emitter("spark", 26, spark, 0.7)]; _trails.append(q); for e: GPUParticles3D in q: e.emitting = false; add_child(e)
-	var whirl: ParticleProcessMaterial = w.fx.proc(0.9, 0.9, Vector2(3.0, 5.5), Vector3.UP, 14.0, Vector3(1.5, 0.1, 2.4), Vector3(0, 1.0, 0), 1.6); whirl.tangential_accel_min = 9.0; whirl.tangential_accel_max = 16.0; whirl.radial_accel_min = -7.0; whirl.radial_accel_max = -4.0
-	for i in 2: var e: GPUParticles3D = w.fx.emitter("fire", 60, whirl, 0.9); e.emitting = false; add_child(e); _whirls.append(e)
+	var whirl: ParticleProcessMaterial = w.fx.proc(0.9, 0.06, Vector2(3.0, 5.5), Vector3.UP, 14.0, Vector3(1.5, 0.1, 2.4), Vector3(0, 1.0, 0), 1.6); whirl.tangential_accel_min = 9.0; whirl.tangential_accel_max = 16.0; whirl.radial_accel_min = -7.0; whirl.radial_accel_max = -4.0
+	for i in 2: var e: GPUParticles3D = w.fx.emitter("spark", 60, whirl, 0.9); e.emitting = false; add_child(e); _whirls.append(e)
 func _rails() -> NativeRails: return w.fac.rails
 func _asleep() -> bool: return w.title or w.player.puppet
 func _is(id: int) -> bool: return w.ents.view.get(id, {}).get("kind", "") == "chariot"
@@ -88,9 +90,10 @@ func _swap(dt: float) -> void:
 		var row := _rails().row(id); var old: PackedFloat32Array = _stood.get(id, PackedFloat32Array()); _stood[id] = row; if row.is_empty() or old.is_empty() or absf(angle_difference(old[4], row[4])) < 2.0: continue
 		var q := {t = 0.0, from = {}, walls = [], rows = [], own = w.player.seat if w.player.on == id else -1}; _turned[id] = q; for n: int in _riders(id): if _seen.get(id * 16 + n, -1.0) >= _clock - dt - 0.001: q.from[n] = _sat[id * 16 + n]
 		var there := w.terrain.at(Vector2(row[2], row[3])); if there.distance_to(w.cam_pos()) > TURN.far: continue
-		for c: Vector3 in [Vector3(old[2], old[3], old[4])] + range(w.ents.view.get(id, {}).get("house", 1) + 1).map(func(n): return _rails().car(id, n)): q.walls.append(c)
-		for k in 2: var c: Vector3 = q.walls[k]; q.walls.append(c - Vector3(sin(c.z), cos(c.z), 0.0) * 3.0)   # where the horses were and are
-		Sfx.play("chariot_go", there + Vector3.UP * 1.5)
+		var up := func(n: int, c: Vector3) -> Vector4: return Vector4(c.x, _rails().height(id, n), c.y, c.z)   # it may be passing over others
+		q.walls.append(up.call(0, Vector3(old[2], old[3], old[4]))); for n in int(w.ents.view.get(id, {}).get("house", 1)) + 1: q.walls.append(up.call(n, _rails().car(id, n)))
+		for k in 2: var c: Vector4 = q.walls[k]; q.walls.append(c - Vector4(sin(c.w), 0.0, cos(c.w), 0.0) * 3.0)   # where the horses were and are
+		Sfx.play("chariot_go", there + Vector3.UP * (1.5 + _rails().height(id, 0)))
 ## The seats that are taken now. Where the others were last says nothing: that may have been a ride ago. As little does that of who has only just sat down.
 func _riders(id: int) -> Array:
 	var r := [w.player.seat] if w.player.on == id else []; for k: int in w.ents.people: var a: Dictionary = w.ents.people[k]; if k != w.my_id and a.get("on", 0) == id: r.append(a.seat)
@@ -186,12 +189,20 @@ func _draw() -> void:
 	if list.is_empty() and _mm[0].multimesh.visible_instance_count == 0: return
 	var b := _rails().draw(_clock, w.terrain.nat); var l: PackedFloat32Array = b[6]
 	for k in range(0, l.size(), 16): var up := 0.26 / maxf(0.01, Vector3(l[k + 1], l[k + 5], l[k + 9]).length()); for q in [k, k + 4, k + 8]: l[q + 3] += l[q + 1] * up   # onto the floor of the cart, however low the heap is
-	b[6] = l; _burn(b); _drawn = b.duplicate()
+	b[6] = l; _burn(b); _straps(b); _drawn = b.duplicate()
 	for i in 7: var v: PackedFloat32Array = b[i]; var n := mini(v.size() / 16, ROOM[i]); v.resize(ROOM[i] * 16); _mm[i].multimesh.buffer = v; _mm[i].multimesh.visible_instance_count = n
+## Two reins from the breast of each chariot to the bits of its horses, which gallop and in a bend look elsewhere than it does.
+func _straps(b: Array) -> void:
+	var m := _rein.multimesh; var n := 0; var eye := w.cam_pos()
+	for k in range(0, mini(b[0].size(), 256), 16):
+		var car := _at(b[0], k); if car.origin.distance_to(eye) > 90.0: continue
+		for i in 2: var from := car * Vector3(0.285 * (2 * i - 1), 1.52, -0.80); var to := _at(b[2], (k / 16 * 2 + i) * 16) * Vector3(0.09 * (1 - 2 * i), 1.62, -1.47); var z := from - to; var x := Vector3.UP.cross(z).normalized(); m.set_instance_transform(n, Transform3D(Basis(x, z.cross(x).normalized(), z), from)); m.set_instance_custom_data(n, Color(0, 1, i * 0.4, 0)); n += 1
+	m.visible_instance_count = n
+static func _at(v: PackedFloat32Array, k: int) -> Transform3D: return Transform3D(Vector3(v[k], v[k + 4], v[k + 8]), Vector3(v[k + 1], v[k + 5], v[k + 9]), Vector3(v[k + 2], v[k + 6], v[k + 10]), Vector3(v[k + 3], v[k + 7], v[k + 11]))
 ## Those that have just turned burn high. Until their fire stands one sees them as they were.
 func _burn(b: Array) -> void:
 	var walls := []; for id: int in _turned:
-		var q: Dictionary = _turned[id]; var up := _flare(q.t); var c := _rails().car(id, 0); for x: Vector3 in q.walls: walls.append([x, up * (TURN.own if w.player.on == id else 1.0)])
+		var q: Dictionary = _turned[id]; var up := _flare(q.t); var c := _rails().car(id, 0); for x: Vector4 in q.walls: walls.append([x, up * (TURN.own if w.player.on == id else 1.0)])
 		var now := []; for k in range(0, b[0].size(), 16): if absf(b[0][k + 3] - c.x) < 0.02 and absf(b[0][k + 11] - c.y) < 0.02: now = _rows(b, k / 16)
 		if now.is_empty(): continue
 		if q.rows.is_empty() and _drawn: for k in range(0, _drawn[0].size(), 16): if _drawn[0][k + 14] == b[0][now[0][0] + 14]: q.rows = _rows(_drawn, k / 16).map(func(o): return o); for i in 7: q.rows[i] = q.rows[i].map(func(o): return _drawn[i].slice(o, o + 16))
@@ -201,7 +212,7 @@ func _burn(b: Array) -> void:
 				v[o + 13] = lerpf(v[o + 13], 2.0, up)
 			b[i] = v
 	var m := _wall.multimesh; m.visible_instance_count = mini(walls.size(), m.instance_count)
-	for i in m.visible_instance_count: var x: Vector3 = walls[i][0]; m.set_instance_transform(i, Transform3D(Basis(Vector3.UP, x.z) * Basis.from_scale(Vector3(1.0, maxf(0.01, walls[i][1]), 1.0)), w.terrain.at(Vector2(x.x, x.y)))); m.set_instance_custom_data(i, Color(0, 1, fposmod(i * 0.37, 1.0), 0))
+	for i in m.visible_instance_count: var x: Vector4 = walls[i][0]; m.set_instance_transform(i, Transform3D(Basis(Vector3.UP, x.w) * Basis.from_scale(Vector3(1.0, maxf(0.01, walls[i][1]), 1.0)), w.terrain.at(Vector2(x.x, x.z)) + Vector3.UP * x.y)); m.set_instance_custom_data(i, Color(0, 1, fposmod(i * 0.37, 1.0), 0))
 ## Where in each of the seven buffers the numbers of the k-th chariot begin. Carts and loads differ in number and are told by the seed all parts share.
 static func _rows(b: Array, k: int) -> Array:
 	var seed_: float = b[0][k * 16 + 14]; return range(7).map(func(i): return range(0, b[i].size(), 16).filter(func(o): return o / 128 == k if i == 3 else o / 32 == k if i == 2 else b[i][o + 14] == seed_))
@@ -212,11 +223,24 @@ static func _blaze() -> ArrayMesh:
 		var a := TAU * i / N; var p := Vector3(cos(a) * 1.25, 0, sin(a) * 1.75); if i: run += p.distance_to(Vector3(cos(TAU * (i - 1) / N) * 1.25, 0, sin(TAU * (i - 1) / N) * 1.75))
 		for j in 7: var l := j / 6.0; v.append(p * (1.0 - 0.25 * l * l) + Vector3.UP * H * l); u.append(Vector2(5, run)); u2.append(Vector2(l, -H)); no.append(p.normalized())
 		if i: for j in 6: var o := i * 7 + j; ix.append_array([o - 7, o, o + 1, o - 7, o + 1, o - 6])
+	return _sheet(v, no, u, u2, ix)
+const HIGH := 5.5   ## metres, as in rails.rs
+## The whirlwind under one that passes over others: three sheets of fire that wind up from the track to its wheels.
+static func _funnel() -> ArrayMesh:
+	const N := 30; var v := PackedVector3Array(); var u := PackedVector2Array(); var u2 := PackedVector2Array(); var no := PackedVector3Array(); var ix := PackedInt32Array()
+	for arm in 3:
+		var run := arm * 7.0; var last := Vector3.INF
+		for i in N + 1:
+			var t := float(i) / N; var a := (arm / 3.0 + t * 1.3) * TAU; var out := Vector3(cos(a), 0, sin(a)); var p := out * lerpf(0.30, 1.15, t * t * 0.4 + t * 0.6) + Vector3.UP * t * (HIGH - 0.7); var high := 1.5 - 0.7 * t; if i: run += p.distance_to(last)
+			last = p; for j in 5: var l := j / 4.0; v.append(p + (Vector3.UP + out * 0.25) * high * l); u.append(Vector2(5, run)); u2.append(Vector2(l, -high)); no.append(out)
+			if i: for j in 4: var o := (arm * (N + 1) + i) * 5 + j; ix.append_array([o - 5, o, o + 1, o - 5, o + 1, o - 4])
+	return _sheet(v, no, u, u2, ix)
+static func _sheet(v: PackedVector3Array, no: PackedVector3Array, u: PackedVector2Array, u2: PackedVector2Array, ix: PackedInt32Array) -> ArrayMesh:
 	var d := []; d.resize(Mesh.ARRAY_MAX); d[Mesh.ARRAY_VERTEX] = v; d[Mesh.ARRAY_NORMAL] = no; d[Mesh.ARRAY_TEX_UV] = u; d[Mesh.ARRAY_TEX_UV2] = u2; d[Mesh.ARRAY_INDEX] = ix
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d); m.surface_set_material(0, Mats.slot("steed")); return m
 ## [model, where] of all that throws a shadow, for the ray tracer.
 func bodies() -> Array:
-	var r := []; for i in [0, 1, 4, 5, 6]: if i < _drawn.size(): for k in range(0, _drawn[i].size(), 16): var v: PackedFloat32Array = _drawn[i]; r.append([MODELS[i], Transform3D(Vector3(v[k], v[k + 4], v[k + 8]), Vector3(v[k + 1], v[k + 5], v[k + 9]), Vector3(v[k + 2], v[k + 6], v[k + 10]), Vector3(v[k + 3], v[k + 7], v[k + 11]))])
+	var r := []; for i in [0, 1, 4, 5, 6]: if i < _drawn.size(): for k in range(0, _drawn[i].size(), 16): var v: PackedFloat32Array = _drawn[i]; r.append([MODELS[i], _at(v, k)])
 	return r
 ## The posts of the lamps: coral while a chariot holds the track behind them, gold while it is free. Each is asked seven times a second, a few in every picture.
 var _posts_ := []; var _held := PackedByteArray(); var _next := 0
@@ -235,6 +259,10 @@ func _glow() -> void:
 	for i in 4:
 		var l := _lights[i]; l.visible = i < near.size() and dark > 0.01 and near[i][0] < 40000.0; if l.visible: l.position = _car(near[i][1], 0) * Vector3(0, 1.9, -1.4); l.light_energy = dark * 5.0 * (0.25 if near[i][2] == "low" else 1.0)
 	var up := near.filter(func(q): return q[2] == "fly" and q[0] < 90000.0)   # beneath whoever passes over the others, from the track to its wheels
+	var m := _twist.multimesh; var n := 0; for q in up: for k: int in int(w.ents.view[q[1]].get("house", 1)) + 1:
+		var h := _rails().height(q[1], k); if h < 0.05 or n >= m.instance_count: continue
+		var c := _car(q[1], k); var wide := 0.62 if k else 1.0; m.set_instance_transform(n, Transform3D(Basis(Vector3.UP, c.basis.get_euler().y) * Basis.from_scale(Vector3(wide, h / HIGH, wide * 1.4)) * Basis(Vector3.UP, _clock * -5.0 + k), c.origin + Vector3.DOWN * h)); m.set_instance_custom_data(n, Color(0, 1, fposmod(q[1] * 0.618 + k * 0.37, 1.0), 0)); n += 1
+	m.visible_instance_count = n
 	for i in 2: var e := _whirls[i]; e.emitting = i < up.size() and Settings.v.particles >= 0.05; if e.emitting: var c := _car(up[i][1], 0); e.transform = Transform3D(Basis(Vector3.UP, c.basis.get_euler().y), c.origin + Vector3.DOWN * _rails().height(up[i][1], 0))
 	near = near.filter(func(q): return speed(q[1]) > 4.0 and q[0] < 14400.0 and q[2] != "fly")
 	for i in 3: for e: GPUParticles3D in _trails[i]: e.emitting = i < near.size() and Settings.v.particles >= 0.05; if e.emitting: e.position = _car(near[i][1], 0) * Vector3(0, 0.15, 0.4)
@@ -299,9 +327,11 @@ func _changed() -> void:
 	if _sign() != _key: w.hud._rebuild.call_deferred()
 func _sign() -> Array: return [at, _adding, w.mod("build_cost"), stops.duplicate(true), list.keys().map(func(id): return [id, list[id].name, list[id].orders.duplicate(true), list[id].at, w.ents.view.get(id, {}).get("house", 0)])]
 func _ask(act: String, d: Array) -> void:
-	var wait := _guessed(d); if act == "stop_set": stops[d[0]] = [d[1] if d[1] or not stops.has(d[0]) else stops[d[0]][0], d[2], d[3]]
-	if wait.any(func(id): return _new.has(id)): _later = _later.filter(func(a): return act != "stop_set" or a[0] != act or a[1][0] != d[0]); _later.append([act, d])
-	elif not d[0] in wait: w.guess.act(act, d)
+	var wait := _guessed(d); if d[0] in wait and not _new.has(d[0]): return   # it was refused or taken down
+	if act == "stop_set": stops[d[0]] = [d[1] if d[1] or not stops.has(d[0]) else stops[d[0]][0], d[2], d[3]]
+	if act in ["stop_set", "chariot_orders"]: _later = _later.filter(func(a): return a[0] != act or a[1][0] != d[0])   # the last word counts, whichever goes out first
+	if wait.any(func(id): return _new.has(id)): _later.append([act, d])
+	else: w.guess.act(act, d)
 	_asked = Net.sent; _again()
 func _again() -> void: if _here(): w.hud._rebuild.call_deferred()
 func _show(id: int) -> void: at = _real.get(id, id); _adding = false; _again()
@@ -384,7 +414,7 @@ func _choose(id: int, c: Dictionary) -> Control:
 
 ## Seen once behind the loading cover: all seven kinds, the fire of a turn and the lamp, and a page with everything on it.
 func warm(stand: Node3D) -> void:
-	for x in _mm + [_wall, _lamp]: var m := Mats.multi(x.multimesh.mesh, 1); m.multimesh.visible_instance_count = 1; m.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.01), Vector3.ZERO)); m.multimesh.set_instance_custom_data(0, Color(0, 1, 0, 1)); stand.add_child(m)
+	for x in _mm + [_wall, _twist, _rein, _lamp]: var m := Mats.multi(x.multimesh.mesh, 1); m.multimesh.visible_instance_count = 1; m.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.01), Vector3.ZERO)); m.multimesh.set_instance_custom_data(0, Color(0, 1, 0, 1)); stand.add_child(m)
 var _sham: Factory.B; var _kept := []   ## a stop that is only there while the window is rehearsed, and what was known before
 func rehearse(on: bool) -> void:
 	if not on: list = _kept[0]; stops = _kept[1]; at = _kept[2]; _sham = null; return

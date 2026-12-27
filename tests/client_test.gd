@@ -191,7 +191,9 @@ func _asked_early(w: World, s: Sim, f, new: int, pump: Callable) -> void:
 	w.gone(guess, false, true); row[0] = new; w.placed(row, true); await frames(3); ok(f.at == new and not f.stops.has(guess) and f.stops[new][1] == 1, "the page goes on with the real number: %d %s" % [f.at, f.stops]); await pump.call(30)
 	ok(part.stops[new].mode == 1 and f.stops[new][1] == 1 and s.fac.all[new].rot == (row[3] + 1) % 4, "and the host has heard both: %s %d" % [part.stops[new], s.fac.all[new].rot]); w.hud.close()
 	guess += 1; f._new[guess] = Vector2i(1, 1); f.stops[guess] = ["", 0, ""]; sent = Net.sent; f._ask("stop_set", [guess, "", 1, ""]); f._ask("chariot_orders", [f.list.keys()[0], [[new, 2, 30], [guess, 0, 30]]]); await frames(2); ok(not f.stops.has(guess) and f._later.is_empty() and Net.sent == sent + 1, "one that was refused is asked nothing, the rest goes out"); await pump.call(30); ok(part.list[0].orders == [[new, 2, 30]], "without it: %s" % [part.list[0].orders])
-	s.request(1, "chariot_orders", [f.list.keys()[0], []]); await pump.call(12)
+	guess += 1; var c: int = f.list.keys()[0]; f._new[guess] = Vector2i(1, 1); sent = Net.sent; f._ask("chariot_orders", [c, [[new, 2, 30], [guess, 0, 30]]]); f._ask("chariot_orders", [c, [[new, 1, 30]]]); ok(f._later.is_empty() and Net.sent == sent + 1, "newer orders take the place of those that wait"); await pump.call(30); ok(part.list[0].orders == [[new, 1, 30]], "and stay: %s" % [part.list[0].orders])
+	guess += 1; f._new[guess] = Vector2i(1, 1); f._ask("stop_set", [guess, "", 1, ""]); f._named(); ok(not f.stops.has(guess) and f._later.is_empty(), "one that is taken down does not come back for a moment")
+	s.request(1, "chariot_orders", [c, []]); await pump.call(12)
 func _turned_round(s: Sim, w: World, f, id: int) -> void:
 	var p: Player = w.player; for i in 3: s.request(1, "chariot_cart", [id, 1])
 	for i in 30: Net._process(0.05); await get_tree().process_frame
@@ -219,7 +221,13 @@ func test_chariot_overhead() -> void:
 	var high := func(k: int) -> float: var x: Vector3 = f._car(up, k).origin; return x.y - w.terrain.height(x.x, x.z)
 	await get_tree().create_timer(1.6).timeout; var e: Dictionary = w.ents.view[up]; ok(high.call(0) > 5.0 and high.call(1) > 5.0, "chariot and cart are seen up there: %.1f and %.1f m" % [high.call(0), high.call(1)]); ok(f._was[up][0] == "fly" and f._whirls[0].emitting and f._whirls[0].position.y < f._car(up, 0).origin.y - 5.0, "it was heard, and the fire turns beneath it")
 	ok(f._seat(up, 0, e) == -1 and f._seat(up, 1, e) == -1, "no place to climb on"); ok(f.seat(up, 0).origin.y > w.terrain.height(e.pos.x, e.pos.y) + 5.0, "who sits on it goes with it"); n = 0; while n < 600 and s.ents[up].state == "fly": await pump.call(1, n % 10 == 0); n += 1
-	await get_tree().create_timer(2.5).timeout; ok(n < 600 and high.call(0) < 0.5 and high.call(1) < 0.5 and f._was[up][0] != "fly" and not f._whirls[0].emitting, "down again: %.1f m" % high.call(0)); leave(w)
+	await get_tree().create_timer(2.5).timeout; ok(n < 600 and high.call(0) < 0.5 and high.call(1) < 0.5 and f._was[up][0] != "fly" and not f._whirls[0].emitting, "down again: %.1f m" % high.call(0))
+	# taken apart while it is seen up there, in the fire of a turn: nothing of it stays
+	while s.ents[up].state == "fly": Net._process(0.05)
+	await frames(2); var end := Time.get_ticks_msec() + 1500; while Time.get_ticks_msec() < end: var x: PackedFloat32Array = f._rails().row(up); f._rails().hear(up, int(x[5]), x[0], 0.0, true); await get_tree().process_frame
+	ok(high.call(0) > 5.0 and f._whirls[0].emitting, "up once more"); ok(f._twist.multimesh.visible_instance_count == 2, "a whirl of fire under each car"); var r: PackedFloat32Array = f._stood[up].duplicate(); r[4] += PI; f._stood[up] = r; await frames(3)
+	ok(f._turned.has(up) and f._turned[up].walls.all(func(x): return x.y > 5.0), "what turns up there burns up there: %s" % [f._turned.get(up, {}).get("walls", [])]); s.request(1, "chariot_away", [up]); await pump.call(3, true); await frames(3)
+	ok(not s.ents.has(up) and not f._whirls[0].emitting and f._wall.multimesh.visible_instance_count + f._twist.multimesh.visible_instance_count == 0 and f._rein.multimesh.visible_instance_count == 2, "gone, and its fire with it. One with reins is left: %d" % f._rein.multimesh.visible_instance_count); leave(w)
 ## Golden tracks and chariots on the player's side: each piece lies where its neighbours ask it to, what is bought is drawn, one climbs on
 ## at once and is driven off the track by nobody's word but one's own, and each page of the window stands.
 func test_chariots_seen() -> void:

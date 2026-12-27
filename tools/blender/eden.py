@@ -1710,6 +1710,12 @@ def chariot(M):
         lick(M, (s*.60,-.62,.62), (s*.10,-1,.10), 1.25, .13, (0,0,.12), tw=.5)
     M.tube('gild', [(-.93,0,.55),(.93,0,.55)], .055, 8); M.tube('gild', [(0,.60,.60),(0,.95,.60),(0,1.30,.72),(0,1.56,.98),(0,1.60,1.20),(0,1.48,1.30),(0,1.40,1.20)], .050, 8, .026); lick(M, (0,1.42,1.24), (0,.2,1), .34, .07, (0,-.5,0))
     for i in range(5): t = i/4-.5; lick(M, (t*.75,-.60,.56-.05*(i % 2)), (t*.10,-1,-.02), 1.95-.5*abs(t), .15, (0,0,.03+.05*(i % 2)), tw=pi/2)   # as far as the first cart
+    M.tube('leather', [(-.285,.80,1.52),(-.28,.735,1.555),(-.275,.66,1.54),(-.27,.62,1.44),(-.24,.61,1.26),(-.13,.60,1.12),(0,.60,1.08),(.13,.60,1.12),(.24,.61,1.26),(.27,.62,1.44),(.275,.66,1.54),(.28,.735,1.555),(.285,.80,1.52)], .017, 6)   # the reins hang over the breast, where whoever drives takes them. From there `rein` goes to the horses
+    [M.ball('gild', (s*.28,.735,1.56), .030, (.8,1.1,.7), 8) for s in (-1,1)]
+@model
+def rein(M):
+    """From the breast of the chariot to the bit of a horse. A metre long, the game draws it out to where the horse has its head."""
+    M.fine = 9; M.floor = .5; M.tube('leather', [(0, k/10, -.42*(k/10)*(1-k/10)) for k in range(11)], .017, 6)
 @model
 def cart(M):
     """A shallow boat of white wood, a bench on each side, the load lies between them."""

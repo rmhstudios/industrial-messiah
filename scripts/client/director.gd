@@ -68,6 +68,7 @@ static func prepare(o: Dictionary) -> void:
 	if n == "dye": s.fac.add("windtrap", LILY, 0)
 	if n in ["chariots", "ui"] or n == "frames" and o.has("chariots"): Stage.chariots(s)
 	if n == "chariots" and "over" in String(o.get("only", "")): Stage.overhead(s, Vector2i(-16, 16))
+	elif n == "chariots" and ("hang" in String(o.get("only", "")) or "under" in String(o.get("only", ""))): Stage.overhead(s, Vector2i(-16, 16), true)
 	if o.has("fire"): s.gear["*"] = ["blade2", "blade3"]
 	if n == "ui": s.spawn("harvester", Vector2(30, 300)); s.spawn("airlifter", Vector2(-20, 330))
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
@@ -146,7 +147,7 @@ const FIRE := {
 ## The same seen from a car: which chariot, which car, eye and look in its own frame, field of view.
 const BESIDE := {
 	side = [1, 0, Vector3(7.5, 1.9, -1.5), Vector3(0, 1.2, -1.2), 50], front = [1, 0, Vector3(3.2, 1.5, -8.5), Vector3(0, 1.3, -2), 50], steed = [1, 0, Vector3(3.6, 1.7, -4.4), Vector3(0.2, 1.3, -3), 45], back = [2, 4, Vector3(3.5, 3.6, 7.5), Vector3(0, 1, -6), 60], rider = [0, 0, Vector3(3.4, 2.4, 2.8), Vector3(0, 1.4, -0.6), 50], bench = [0, 1, Vector3(-3.0, 2.0, -2.0), Vector3(0, 1.2, 0), 45], embers = [2, 0, Vector3(5.5, 1.8, -5.0), Vector3(0, 1.2, -1.4), 50], cart = [2, 2, Vector3(4.5, 2.4, 2.5), Vector3(0, 0.8, 0), 45], turn = [0, 1, Vector3(13, 4.5, -2), Vector3(0, 1, -2), 50],
-	over = [-1, 0, Vector3(17, -2.5, 8), Vector3(0, -2.2, 1), 55]}   # turn: head and tail change places, in eight moments. over: whoever is in the air, only when it is asked for
+	over = [-1, 0, Vector3(17, -2.5, 8), Vector3(0, -2.2, 1), 55], hang = [-1, 1, Vector3(15, -1.5, -9), Vector3(0, -2.4, -1), 60], under = [-1, 0, Vector3(4.5, -4.4, -7), Vector3(0, -1.0, 1), 70]}   # turn: head and tail change places, in eight moments. over: whoever is in the air, only when it is asked for
 func _turning(s: Sim, f, id: int) -> void:
 	var q: Array = BESIDE.turn; var x: Transform3D = f._car(id, q[1]); s.fac.rails.turn(id); RenderingServer.render_loop_enabled = false; for i in 200: await get_tree().process_frame; if f._turned: break
 	RenderingServer.render_loop_enabled = true; var n := 0; for i in 34:
@@ -168,16 +169,17 @@ func _chariots() -> void:
 	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.hud.visible = o_hud(); var s := Net.sim; var c: Part = s.parts.chariots; var f := w.feature("chariots"); var p := w.player; var o := Vector2(Stage.LOOP) * 2.0; p.pos = w.terrain.at(o + Vector2(20, 5))
 	var g := func(v: Vector3) -> Vector3: var at := o + Vector2(v.x, v.z); return Vector3(at.x, w.terrain.height(at.x, at.y) + v.y, at.y)
 	for i in 2: var q := s.join(2 + i, ["Benjamin", "Ruth"][i]); q.guise = Look.any(5 + i); w.looks[2 + i] = q.guise; s.hold(q, c.list[0].id, [8, 0][i]); q.anim = [Figures.RIDE, Figures.SIT][i]
+	if c.list.size() > 3: for i in 2: s.hold(s.players[2 + i], c.list[i - 2].id, i); s.players[2 + i].anim = Figures.SIT
 	if a.has("curse"): s.parts.fruit.curses[a.curse] = 600.0; s.mods_changed()
 	if a.has("open"): f.at = c.list[1].id if not a.has("tab") else c.stops.keys()[0]; w.hud.open("chariots")
 	RenderingServer.render_loop_enabled = false; for i in 90: await get_tree().process_frame   # nobody looks yet
 	RenderingServer.render_loop_enabled = true; var own := String(a.get("eye", "")).split_floats(","); var names: Array = ["eye"] if own.size() == 6 else FIRE.keys() + BESIDE.keys() + ["reins", "seat", "about"]; var up := 0
 	for n: String in names:
-		if n not in String(a.get("only", n if n != "over" else "")).split(","): continue
+		if n not in String(a.get("only", n if n not in ["over", "hang", "under"] else "")).split(","): continue
 		if n == "rider" or n == "bench": s.parts.chariots.request(s.players[2], "chariot_pull", [c.list[0].id, 1.0, 0])
 		if n == "turn": await _turning(s, f, c.list[0].id); continue
 		if n in ["reins", "seat", "about"]: await _aboard(s, f, c.list[0].id, n); continue
-		var many := int(a.get("frames", "14")); if n == "over": up = await _over(c, f); many = 4
+		var many := int(a.get("frames", "14")); if n in ["over", "hang"] or n == "under" and up == 0: up = await _over(c, f, n != "over"); many = 4
 		for i in many:
 			RenderingServer.render_loop_enabled = i >= many - 4   # what is drawn before nobody looks at
 			if own.size() == 6: cam.fov = 50; cam.look_at_from_position(g.call(Vector3(own[0], own[1], own[2])), g.call(Vector3(own[3], own[4], own[5])))
@@ -186,13 +188,13 @@ func _chariots() -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % n); print("SHOT chariots ", n, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	get_tree().quit()
-## Waits until one of the last two passes over the other. Which one.
-func _over(c: Part, f: Feature) -> int:
-	var two: Array = c.list.slice(-2).map(func(q): return q.id); var r := Net.sim.fac.rails; w.player.pos = w.terrain.at(Vector2(f._car(two[0], 0).origin.x, f._car(two[0], 0).origin.z + 24)); RenderingServer.render_loop_enabled = false
+## Waits until one of the last two passes over the other, or has been hanging for a while (`still`). Which one.
+func _over(c: Part, f: Feature, still: bool) -> int:
+	var two: Array = c.list.slice(-2).map(func(q): return q.id); var r := Net.sim.fac.rails; w.player.pos = w.terrain.at(Vector2(f._car(two[0], 0).origin.x, f._car(two[0], 0).origin.z + 24)); RenderingServer.render_loop_enabled = false; var saw := 0
 	for i in 1800:
 		await get_tree().process_frame; for k in 2: if r.height(two[k], 0) > 5.4:
-			var x: Transform3D = f._car(two[k], 0); var far: float = Vector2(x.origin.x - f._car(two[1 - k], 0).origin.x, x.origin.z - f._car(two[1 - k], 0).origin.z).length(); if far < 2.0: return two[k]
-			RenderingServer.render_loop_enabled = far < 12.0; cam.fov = BESIDE.over[4]; cam.look_at_from_position(x * BESIDE.over[2], x * BESIDE.over[3])   # the whirl only turns while somebody looks
+			var x: Transform3D = f._car(two[k], 0); var far: float = Vector2(x.origin.x - f._car(two[1 - k], 0).origin.x, x.origin.z - f._car(two[1 - k], 0).origin.z).length(); if far < 2.0 and not still or saw > 20: return two[k]
+			RenderingServer.render_loop_enabled = still or far < 12.0; saw += int(still); cam.fov = BESIDE.over[4]; cam.look_at_from_position(x * BESIDE.over[2], x * BESIDE.over[3])   # the whirl only turns while somebody looks
 	return two[0]
 ## Stations, seen from the front of one: [clock, which, eye, what it looks at, where somebody stands, field of view]. In metres from its middle, the front is -z.
 const STATION := {

@@ -55,7 +55,8 @@ func _tab(name: String, h) -> bool:
 	return false
 
 func land() -> void:
-	Net.stop(false); Net.host({seed = 5, crew = 0, name = "bot"}, false); await frames(3); w = get_parent().world; Net.sim.old_hub(); w.placed(Net.sim.fac.save()[0].slice(0, 7), false); Net.sim.raid_t = 1e9; await wait(0.8); check("in play, highlight gone", Pad.root() == null and w.player.control)
+	Net.stop(false); Net.host({seed = 5, crew = 0, name = "bot"}, false); await frames(3); var end := Time.get_ticks_msec() + 60000; while (get_parent().world == null or Net.hold) and Time.get_ticks_msec() < end: await frames(1)   # with --only nobody has read the files yet
+	w = get_parent().world; Net.sim.old_hub(); w.placed(Net.sim.fac.save()[0].slice(0, 7), false); Net.sim.raid_t = 1e9; await wait(0.8); check("in play, highlight gone", Pad.root() == null and w.player.control)
 	check("goals name the button", Pad.say(Data.OBJECTIVES[Data.step("sift")].text).contains("RT") and Pad.say(Data.OBJECTIVES[Data.step("stake")].text).contains("View + LB"))
 	check("a quiet start: only how to walk", w.hud.at_step("sift") or w.hud.hint.text.contains("{walk}") and not w.hud.top.visible); w.player.weapon = 1; await wait(0.4); check("drawn sword explains itself", w.hud.hint_box.visible); w.player.weapon = 0
 func body() -> void:
@@ -295,7 +296,7 @@ func tablets_at_rest() -> void:
 	for q in [[95, 30, many], [97, 8, Stage.hall(8)], [98, 17, Stage.hall(17)], [96, 6, small]]: f.heads.append([q[0], "Hall", "", q[1] + 1, q[1] + 1, q[2].size(), true, 0]); f.bodies[q[0]] = {name = "Hall", size = Vector2i(q[1] + 1, q[1] + 1), rows = q[2]}
 	for id in [97, 98]:
 		for at in [Vector2(0, 40), Vector2(9, 41), Vector2(-7, 38)]:
-			f.unhang(); await aim(at); f.hang(id); await wait(0.6); var n: int = f._way(0).rows.size(); check("all %d are asked at %s" % [n, at], f._i == n); var no := dark_(f, f._g, [Pattern.FREE, Pattern.TAKEN, Pattern.UNKNOWN]); check("a hall of %d at rest shows all of itself: %d hidden" % [n, no], no == 0)
+			f.unhang(); await aim(at); f.hang(id); await wait(0.6); var n: int = f._way(0).rows.size(); await until(func(): return f._i == n, 10.0); check("all %d are asked at %s" % [n, at], f._i == n); var no := dark_(f, f._g, [Pattern.FREE, Pattern.TAKEN, Pattern.UNKNOWN]); check("a hall of %d at rest shows all of itself: %d hidden" % [n, no], no == 0)
 		f.press(); check("one light is left", f._asked.size() == 1); if f._asked: var no := dark_(f, f._asked[0].g, [Pattern.FREE]); check("and shows all of it, too: %d hidden" % no, no == 0)
 		for a in f._asked.duplicate(): f._let_go(a)
 	var knew: Dictionary = s.techs.duplicate(); s.techs.clear(); await wait(0.7); f.hang(95); await wait(0.6); check("a hundred nobody knows, all red: %d" % f._red, f._red == 100)

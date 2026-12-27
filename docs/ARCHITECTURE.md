@@ -108,6 +108,17 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 
 **A rule shows once a feature uses it.** `Data.RULES` is a row for each rule with a switch, name in `Sim.rules` to the word on the switch. `pranks` is there since friends can be carried. The first feature that reads `rules.plagues` adds `plagues = "Plagues"`, in the same commit. With the row come its switch under *New expedition* and in *World rules* in the pause menu of whoever is chief, and with `pranks` also the option *Pranks* in the settings. Without any row there is no *World rules*. What the word alone does not tell a host goes into `Data.RULE_HELP` as one short line, which stands below it in both places. What is told when it is switched is in `Data.RULE_SAID`. `test_features` fails when a script in `scripts/sim/parts/` uses a rule that has no row.
 
+## Golden tracks
+
+`native/src/rails.rs` owns tracks, blocks and chariots, on the host and on each client. The host decides (`tick`), clients follow (`follow`, `hear`, `run`). What is saved of a chariot is its way and how far along it stands.
+
+- **Blocks.** Lamps part the track. A chariot takes the blocks ahead that it needs to stop in, and waits before one that somebody else has. Who has not arrived for longest asks first. Nobody goes up to a dead end while another one is in there.
+- **Direction.** `rails/round.rs` gives each stretch between two points one direction, the best it finds for the trips that are made. Going against it costs so much that only the first and the last stretch of a trip see it, while nobody else is there.
+- **Stepping aside.** Of those who wait for each other in a ring, the one who arrived last goes to a block that none of the others needs next. So does one who never leaves a block for which another waits. Once a trip each.
+- **The whirlwind.** Where a ring lasts all the same, one of it goes up after `Data.CHARIOT.whirl` seconds: who has not arrived for longest, else the next who has a place to come down. It holds only the blocks in which it will stand, first of all one that the others do not need. Its state is `fly`, `height(id, car)` says how far a car is up, and it is saved where it will come down. What happens beneath does not stop it. A driver's chariot never goes up, and nobody gets on or takes the reins up there.
+
+Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do the same: most that looked right cost more than they gave.
+
 ## What a client is told about machines
 
 `active` lists the machines that work right now, `stuck` those that do not and the reason. Both are sent only when they change. The guide, the marker above a stopped machine and the machine window read them, so no view works out reasons of its own.

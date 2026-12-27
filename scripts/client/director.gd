@@ -67,6 +67,7 @@ static func prepare(o: Dictionary) -> void:
 		for x in [-6, 5]: Stage.belt(s, "belt1", c + Vector2i(x, -4), c + Vector2i(x + 4, -4)); Stage.put(s, "tunnel", c + Vector2i(-1 if x < 0 else 4, -4))   # a burrow
 	if n == "dye": s.fac.add("windtrap", LILY, 0)
 	if n in ["chariots", "ui"] or n == "frames" and o.has("chariots"): Stage.chariots(s)
+	if n == "chariots" and "over" in String(o.get("only", "")): Stage.overhead(s, Vector2i((_flat(s) / Data.TILE).floor()))
 	if o.has("fire"): s.gear["*"] = ["blade2", "blade3"]
 	if n == "ui": s.spawn("harvester", Vector2(30, 300)); s.spawn("airlifter", Vector2(-20, 330))
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
@@ -137,25 +138,33 @@ const FIRE := {
 	far = [Vector3(-9, 13, 40), Vector3(22, 0, 10), 55], low = [Vector3(38, 2.2, 10), Vector3(20, 1, 10), 60], bend = [Vector3(3.4, 2.6, 5.4), Vector3(1.4, 0, 1.2), 50], switch = [Vector3(21.5, 3.4, 5.6), Vector3(17, 0, 1), 46], cross = [Vector3(29, 3.6, 27.5), Vector3(33, 0, 23), 48], end = [Vector3(30.2, 1.7, -10), Vector3(33, 0.3, -7), 50], slope = [Vector3(49, 2.4, 3), Vector3(46.5, 0, 15), 55], stop = [Vector3(56, 4.5, 12), Vector3(40, 2, -4), 50], lamp = [Vector3(28.0, 1.9, 27.4), Vector3(25, 1.0, 23.4), 45]}
 ## The same seen from a car: which chariot, which car, eye and look in its own frame, field of view.
 const BESIDE := {
-	side = [1, 0, Vector3(7.5, 1.9, -1.5), Vector3(0, 1.2, -1.2), 50], front = [1, 0, Vector3(3.2, 1.5, -8.5), Vector3(0, 1.3, -2), 50], steed = [1, 0, Vector3(3.6, 1.7, -4.4), Vector3(0.2, 1.3, -3), 45], back = [2, 4, Vector3(3.5, 3.6, 7.5), Vector3(0, 1, -6), 60], rider = [0, 0, Vector3(3.4, 2.4, 2.8), Vector3(0, 1.4, -0.6), 50], bench = [0, 1, Vector3(-3.0, 2.0, -2.0), Vector3(0, 1.2, 0), 45], embers = [2, 0, Vector3(5.5, 1.8, -5.0), Vector3(0, 1.2, -1.4), 50], cart = [2, 2, Vector3(4.5, 2.4, 2.5), Vector3(0, 0.8, 0), 45]}
+	side = [1, 0, Vector3(7.5, 1.9, -1.5), Vector3(0, 1.2, -1.2), 50], front = [1, 0, Vector3(3.2, 1.5, -8.5), Vector3(0, 1.3, -2), 50], steed = [1, 0, Vector3(3.6, 1.7, -4.4), Vector3(0.2, 1.3, -3), 45], back = [2, 4, Vector3(3.5, 3.6, 7.5), Vector3(0, 1, -6), 60], rider = [0, 0, Vector3(3.4, 2.4, 2.8), Vector3(0, 1.4, -0.6), 50], bench = [0, 1, Vector3(-3.0, 2.0, -2.0), Vector3(0, 1.2, 0), 45], embers = [2, 0, Vector3(5.5, 1.8, -5.0), Vector3(0, 1.2, -1.4), 50], cart = [2, 2, Vector3(4.5, 2.4, 2.5), Vector3(0, 0.8, 0), 45],
+	over = [-1, 0, Vector3(17, -2.5, 8), Vector3(0, -2.2, 1), 55]}   # whoever is in the air, only when it is asked for
 func _chariots() -> void:
 	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.hud.visible = o_hud(); var s := Net.sim; var c: Part = s.parts.chariots; var f := w.feature("chariots"); var p := w.player; var o := Vector2(Stage.LOOP) * 2.0; p.pos = w.terrain.at(o + Vector2(20, 5))
 	var g := func(v: Vector3) -> Vector3: var at := o + Vector2(v.x, v.z); return Vector3(at.x, w.terrain.height(at.x, at.y) + v.y, at.y)
 	for i in 2: var q := s.join(2 + i, ["Benjamin", "Ruth"][i]); q.guise = Look.any(5 + i); w.looks[2 + i] = q.guise; s.hold(q, c.list[0].id, [8, 0][i]); q.anim = [Figures.RIDE, Figures.SIT][i]
 	if a.has("open"): f.at = c.list[1].id if not a.has("tab") else c.stops.keys()[0]; w.hud.open("chariots")
 	RenderingServer.render_loop_enabled = false; for i in 90: await get_tree().process_frame   # nobody looks yet
-	RenderingServer.render_loop_enabled = true; var own := String(a.get("eye", "")).split_floats(","); var names: Array = ["eye"] if own.size() == 6 else FIRE.keys() + BESIDE.keys()
+	RenderingServer.render_loop_enabled = true; var own := String(a.get("eye", "")).split_floats(","); var names: Array = ["eye"] if own.size() == 6 else FIRE.keys() + BESIDE.keys(); var up := 0
 	for n: String in names:
-		if a.has("only") and not n in String(a.only).split(","): continue
+		if n not in String(a.get("only", n if n != "over" else "")).split(","): continue
 		if n == "rider" or n == "bench": s.parts.chariots.request(s.players[2], "chariot_pull", [c.list[0].id, 1.0, 0])
-		var many := int(a.get("frames", "14")); for i in many:
+		var many := int(a.get("frames", "14")); if n == "over": up = await _over(c, f); many = 4
+		for i in many:
 			RenderingServer.render_loop_enabled = i >= many - 4   # what is drawn before nobody looks at
 			if own.size() == 6: cam.fov = 50; cam.look_at_from_position(g.call(Vector3(own[0], own[1], own[2])), g.call(Vector3(own[3], own[4], own[5])))
 			elif FIRE.has(n): cam.fov = FIRE[n][2]; cam.look_at_from_position(g.call(FIRE[n][0]), g.call(FIRE[n][1]))
-			else: var q: Array = BESIDE[n]; var x: Transform3D = f._car(c.list[q[0]].id, q[1]); cam.fov = q[4]; cam.look_at_from_position(x * q[2], x * q[3])
+			else: var q: Array = BESIDE[n]; var x: Transform3D = f._car(c.list[q[0]].id if q[0] >= 0 else up, q[1]); cam.fov = q[4]; cam.look_at_from_position(x * q[2], x * q[3])
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % n); print("SHOT chariots ", n, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	get_tree().quit()
+## Waits until one of the last two passes over the other. Which one.
+func _over(c: Part, f: Feature) -> int:
+	var two: Array = c.list.slice(-2).map(func(q): return q.id); var r := Net.sim.fac.rails; w.player.pos = w.terrain.at(Vector2(f._car(two[0], 0).origin.x, f._car(two[0], 0).origin.z + 24)); RenderingServer.render_loop_enabled = false
+	for i in 1800:
+		await get_tree().process_frame; var x: Array = two.map(func(id): return f._car(id, 0).origin); for k in 2: if r.height(two[k], 0) > 5.4 and Vector2(x[0].x - x[1].x, x[0].z - x[1].z).length() < 2.0: return two[k]
+	return two[0]
 ## Stations, seen from the front of one: [clock, which, eye, what it looks at, where somebody stands, field of view]. In metres from its middle, the front is -z.
 const STATION := {
 	st_yard = [0.36, "study", Vector3(16, 9.0, -30), Vector3(-6, 1.0, 4), Vector3(0.4, 0, -3.0), 62], st_yard_night = [0.93, "study", Vector3(16, 9.0, -30), Vector3(-6, 1.0, 4), Vector3(0.4, 0, -3.0), 62],

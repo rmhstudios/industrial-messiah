@@ -94,7 +94,7 @@ func _apart(c: Dictionary) -> void:
 	s.refund(c.load); s.holder_gone(c.id); s.fac.rails.take_off(c.id); s.ents.erase(c.id); list.erase(c); s.emit.call("chariot_gone", [c.id], 0)
 func _cart(p: Sim.P, c: Dictionary, more: int) -> void:
 	var n: int = c.carts + more; if more == 0 or n < 1 or n > Data.CHARIOT.carts: return
-	if s.ents[c.id].hopper > 0.0: s.toast("It has to stand for that", "bad", p.peer); return
+	if s.ents[c.id].hopper > 0.0 or _aloft(c.id): s.toast("It has to stand for that", "bad", p.peer); return
 	var cost: Dictionary = Data.CHARIOT.cart_cost; if more > 0 and not s.can_afford(cost): s.toast("Not enough materials in company storage", "bad", p.peer); return
 	if not s.fac.rails.carts(c.id, n): s.toast("The track behind it is too short or taken", "bad", p.peer); return
 	c.carts = n; s.ents[c.id].house = n; if more > 0: s.pay(cost); return
@@ -113,10 +113,12 @@ func _orders(rows: Array) -> Array:
 	return w
 func _ride(p: Sim.P, c: Dictionary, e: Sim.Ent, seat: int) -> void:
 	if p.on != c.id and _far(p, c) > (20.0 if s.trust else 6.0): return
-	if seat == REINS and absf(e.hopper) > 0.5: return
+	if seat == REINS and absf(e.hopper) > 0.5 or (seat == REINS or p.on != c.id) and _aloft(c.id): return   # in the air nobody gets on, and nobody drives
 	if s.hold(p, c.id, seat): _hold_reins(c)
 func seat_at(e: Sim.Ent, seat: int) -> Vector3:
-	var a: Vector3 = s.fac.rails.car(e.id, 0 if seat == REINS else seat / 2 + 1); return Vector3(a.x, s.terrain.height(a.x, a.y) + 1.0, a.y)
+	var a: Vector3 = s.fac.rails.car(e.id, 0 if seat == REINS else seat / 2 + 1); return Vector3(a.x, s.terrain.height(a.x, a.y) + 1.0 + s.fac.rails.height(e.id, 0 if seat == REINS else seat / 2 + 1), a.y)
+## From when it begins to rise until it stands on the track again.
+func _aloft(id: int) -> bool: return s.fac.rails.up(id) or s.fac.rails.height(id, 0) > 0.0
 ## Metres to the nearest of its cars.
 func _far(p: Sim.P, c: Dictionary) -> float:
 	var d := INF; for i in c.carts + 1: var a: Vector3 = s.fac.rails.car(c.id, i); d = minf(d, p.p2().distance_to(Vector2(a.x, a.y)))
@@ -128,7 +130,7 @@ func _far(p: Sim.P, c: Dictionary) -> float:
 static func spared(last: float, now: float) -> bool: return now - last < Data.CHARIOT.again
 ## They saw it on their own machine, the host only looks whether it can be. Costs them a few seconds and nothing else.
 func _run_over(p: Sim.P, c: Dictionary, e: Sim.Ent) -> void:
-	if p.on or p.vehicle or p.worm or p.dead > 0.0 or e.hopper <= 1.0 or _far(p, c) > 12.0: return
+	if p.on or p.vehicle or p.worm or p.dead > 0.0 or e.hopper <= 1.0 or e.state == "fly" or _far(p, c) > 12.0: return
 	var by := driver(c); if not (s.may_prank(by, p) if by else s.rules.pranks and p.fair): return
 	var shared: Part = s.parts.carry; if spared(_thrown.get(p.peer, -INF), s.time) or shared.weary(p): return
 	_thrown[p.peer] = s.time; shared.count(p); s.holder_gone(-p.peer); if by: shared.blame[p.peer] = [by.name, s.time]
@@ -146,10 +148,10 @@ func _strike() -> void:
 		var by := driver(of(int(t[0]))); _struck[e.id] = s.time; s.hurt_enemy(e, Data.CHARIOT.hit, by.peer if by else 0)
 ## A serpent had it between its teeth, and let go.
 func bitten(e: Sim.Ent) -> void:
-	var c := of(e.id); if c.is_empty() or c.low > 0.0 or s.terrain.is_rock(e.pos.x, e.pos.y): return
+	var c := of(e.id); if c.is_empty() or c.low > 0.0 or e.state == "fly" or s.terrain.is_rock(e.pos.x, e.pos.y): return
 	c.low = Data.CHARIOT.low; s.toast("The fire of %s burns low" % c.name, "bad"); s.happen("chariot_bitten", "", [c.name])
 func noises() -> Array:
-	var r := []; for c in list: var e: Sim.Ent = s.ents[c.id]; if e.hopper > 0.5 and not s.terrain.is_rock(e.pos.x, e.pos.y): r.append([e.pos, Data.CHARIOT.noise, e.id, 0])
+	var r := []; for c in list: var e: Sim.Ent = s.ents[c.id]; if e.hopper > 0.5 and e.state != "fly" and not s.terrain.is_rock(e.pos.x, e.pos.y): r.append([e.pos, Data.CHARIOT.noise, e.id, 0])
 	return r
 
 # ---------------------------------------------------------------- on the way
@@ -163,7 +165,7 @@ func tick(dt: float) -> void:
 		if c.low > 0.0: c.low = maxf(0.0, c.low - dt)
 		var still: bool = rest or c.low > 0.0; if still != c.still: c.still = still; rails.still(c.id, still)
 		_hold_reins(c); if not still and not c.reins: _serve(c, dt)
-	var h := rails.tick(dt)
+	var h := rails.tick(dt, Data.CHARIOT.whirl)
 	for i in range(0, h.size(), 3):
 		var c := of(h[i]); if c.is_empty(): continue
 		match h[i + 1]:
@@ -207,8 +209,8 @@ func _done(c: Dictionary, b: Factory.B, q: Dictionary, o: Array) -> bool:
 func _show(c: Dictionary) -> void:
 	var e: Sim.Ent = s.ents[c.id]; var r := s.fac.rails.row(c.id); if r.is_empty(): return
 	e.y = r[0]; e.hopper = r[1]; e.pos = Vector2(r[2], r[3]); e.yaw = r[4]; e.t = r[5]; e.house = c.carts
-	c.say = "Burns low, %d s" % ceili(c.low) if c.low > 0.0 else "" if c.still else ("Waiting for %s" % c.wait if c.wait else ("No way to %s" % stops[c.orders[c.at][0]].name if c.no and c.orders and stops.has(c.orders[c.at][0]) else ""))
-	e.state = "low" if c.low > 0.0 else ("ride" if c.reins else ("idle" if c.there or c.orders.is_empty() or c.still else ("wait" if c.wait or c.no else "go")))
+	c.say = "Burns low, %d s" % ceili(c.low) if c.low > 0.0 else "" if c.still else ("Waiting for %s" % c.wait if c.wait else (("No way to %s" if s.fac.all.has(c.orders[c.at][0]) else "%s is broken") % stops[c.orders[c.at][0]].name if c.no and c.orders and stops.has(c.orders[c.at][0]) else ""))
+	e.state = "fly" if s.fac.rails.up(c.id) else "low" if c.low > 0.0 else ("ride" if c.reins else ("idle" if c.there or c.orders.is_empty() or c.still else ("wait" if c.wait or c.no else "go")))
 
 # ---------------------------------------------------------------- what others know of it, and what is saved
 func _way(c: Dictionary) -> Array: var r := s.fac.rails; return [c.id, c.carts, int(r.row(c.id)[5]), r.start(c.id), r.way(c.id)]
@@ -221,7 +223,7 @@ func hello(_p: Sim.P) -> Dictionary: return {ways = list.map(_way)} if list else
 func keep() -> Dictionary:
 	if list.is_empty() and stops.is_empty(): return {}
 	var w := {}; for id in stops: var q: Dictionary = stops[id]; w[id] = [q.name, q.mode, q.item, q.pos]
-	return {c = list.map(func(c): return [c.name, c.carts, c.load.duplicate(), c.orders.duplicate(true), c.at, c.low, s.fac.rails.start(c.id), s.fac.rails.way(c.id), s.fac.rails.row(c.id)[0]]), s = w}
+	return {c = list.map(func(c): return [c.name, c.carts, c.load.duplicate(), c.orders.duplicate(true), c.at, c.low, s.fac.rails.start(c.id), s.fac.rails.way(c.id), s.fac.rails.rest(c.id)]), s = w}
 func take(d: Dictionary) -> void:
 	if d.get("s") is Dictionary:
 		for id in d.s:
@@ -236,7 +238,7 @@ func _again(r: Array) -> void:
 	var carts := clampi(r[1], 1, Data.CHARIOT.carts) if r[1] is int else 1; var load := {}; if r[2] is Dictionary: for k in r[2]: if Data.ITEMS.has(k) and r[2][k] is int and r[2][k] > 0: load[String(k)] = mini(r[2][k], carts * Data.CHARIOT.cart - _sum(load))
 	for k in load.keys(): if load[k] <= 0: load.erase(k)
 	var rails := s.fac.rails; var id := s.next_ent; var start: Vector2i = r[6] if r[6] is Vector2i else Vector2i.ZERO; var way: PackedByteArray = r[7] if r[7] is PackedByteArray else PackedByteArray(); var dist: float = r[8] if r[8] is float and is_finite(r[8]) else 0.0
-	if way.size() < 20000: rails.follow(id, carts, 1, start, way); rails.hear(id, 1, dist, 0.0)
+	if way.size() < 20000: rails.follow(id, carts, 1, start, way); rails.hear(id, 1, dist, 0.0, false)
 	if not rails.sits(id):
 		rails.take_off(id)
 		if not _near(id, start, carts):

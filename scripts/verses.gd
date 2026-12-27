@@ -1,0 +1,104 @@
+class_name Verses
+## What the chronicle says, in the words of the King James Bible or as if it were. A new happening gets a row here, or a place in
+## QUIET, see `test_verses`.
+## {who}: who did it. {other}: the second name, the last thing told. {what}: the thing. {n}: how often. {day}: the ordinal.
+## Every row has a wording without a name and without a number, for when there is none. {what} may be one thing or many, with an article or
+## without ("the shelves", "frogs", "Refining"), so no "was" and no "it" leans on it. Read a new line aloud with all it can be filled with.
+
+## key -> [weight, wordings]. Weight 0: never chosen at dusk, only said by `Chronicles.tell`. A row with a reference behind it has a
+## line with words from there, letter for letter and comma for comma, see `test_wordings`. Never "improve" those.
+const ROWS := {
+	starved = [100, ["And it came to pass in the {day} day, that {who} removed the stream, and the fires went cold.", "And {who} took away the water, and knew not what drank thereof; and the hearths were still.", "Then said the fires one to another, Where is our bread? For {who} had taken it away.", "And the fires went out, and every man looked upon his neighbour."]],
+	horn_eaten = [100, ["And {who} sounded the ram's horn, and the serpent hearkened; and it had respect unto the harvester.", "And {who} called, and he that was called came hungry.", "There was a horn, and there was a serpent, and there was a harvester; and the horn remained, and the serpent also."]],
+	ate = [100, ["And {who} did eat, and {what} came upon them all.", "And {who} saw that the fruit was pleasant to the eyes; and they that ate not paid also.", "And they said unto {who}, What is this that thou hast done unto us?", "And the fruit was good for food, and the price thereof was told them afterward."]],   # Judg 15:11
+	flood = [90, ["And the rain was upon the earth forty days and forty nights.", "And {who} said, It will be but a shower.", "And the waters prevailed, and the cottage was a boat, and not a good one."]],   # Gen 7:12
+	giant_lost = [70, ["And {what} went down into the deep grass, and came not up.", "And they mourned for {what} many days, for the price thereof was great.", "How are the mighty fallen in the midst of the battle!"]],   # 2 Sam 1:25
+	friend_sold = [65, ["And {who} sold {other} for twenty pieces of silver, and thought it a fair price.", "And {other} was brought down to the Tower; and {who} counted the silver twice.", "And {who} knew not {other}, for there was silver in the matter.", "And one was sold that had come to supper as a friend."]],
+	named = [60, ["And {who} called it {other}; and that was the name thereof.", "And the beast was brought unto {who}, and answered to {other} ever after, having no choice.", "And {who} looked upon it and said, {other}. And no man could unsay it.", "And the beast received a name, and went on eating."]],
+	rank = [55, ["And their name was called {what} from that day.", "And they wrote over the door in large letters, {what}.", "In the {day} day they were exalted, and asked whether there was a hat."]],
+	worm_slain = [55, ["And {who} smote the serpent, and the grass had peace.", "And the serpent lay a hundred cubits long, and {who} stood upon it to be seen.", "And {who} slew the serpent, and spake of it at supper, and the day after also.", "And the serpent was slain, and they measured it twice; and the second time it was longer."]],
+	called = [50, ["And {who} cried with a loud voice; and {other} came forth, and asked what day it was.", "And {other} was carried home of {who}, who complained of the weight.", "And {other} lived; and {who} will not let it be forgotten.", "And one came back that had been mourned, and his supper was already eaten."]],
+	swallowed = [50, ["And the serpent swallowed up {who}, and liked it not.", "And {who} was in the belly, and spake much, and the serpent was troubled.", "And they sought {who}, and found the serpent smiling.", "And the serpent opened its mouth, and one went in that had not purposed it."]],
+	freed = [40, ["And {who} was cast out upon the dry land, and no man stood near.", "And the serpent repented of {who}.", "And {who} came forth, and washed, and washed again.", "And the serpent opened its mouth, and gave back that which it had taken."]],
+	raid_lost = [50, ["And {what} went through the garden as through standing corn.", "And they fled, and called it a going back.", "Pride goeth before destruction, and an haughty spirit before a fall."]],   # Prov 16:18
+	worm_ridden = [45, ["And {who} sat upon the serpent, and they went whither the serpent would.", "And {who} rode, and the beasts of the field stood still to see it.", "And {who} said, It is quite tame; and was seen no more until evening.", "And the serpent bare a rider, and neither was content."]],
+	game = [45, ["And {who} had the wreath, and wore it to meat.", "And they that lost said that the race is not to the swift, nor the battle to the strong, and {who} let them say it.", "And {who} prevailed, and was humble for the space of an hour.", "And they contended until evening, and they that lost spake of the wind."]],   # Eccl 9:11
+	raid_won = [40, ["And {what} came up against them, and went home fewer.", "And {what} came one way, and fled seven ways.", "And they that came up against the garden were scattered, and supper was yet warm."]],
+	plague = [40, ["And {what} came upon all the garden, and {who} stood in the midst.", "And {what} came unbidden, and departed unthanked.", "And they had their fill of {what}, and no man wondered any more."]],
+	rested = [35, ["And on the seventh day they laid down their tools, and the garden was heard.", "To every thing there is a season, and a time to every purpose under the heaven: and they sat down.", "And they rested; and {who} slept until noon."]],   # Eccl 3:1
+	eaten = [35, ["And the serpent took a harvester, and left not a wheel.", "And {who} went out full, and came home on foot.", "And they counted the harvesters, and counted again; and the serpent was content."]],
+	fell = [16, ["And {who} fell {n} times, and rose, and said it was the ground.", "For a just man falleth seven times, and riseth up again: and {who} was on the way to be just.", "And {who} stood where it was not good to stand, and was moved.", "And one lay down in the grass, and not to sleep."]],   # Prov 24:16
+	research = [14, ["And {who} read by night, and in the morning cried, {what}! And the house awoke.", "For in much wisdom is much grief: and he that increaseth knowledge increaseth sorrow. And {who} increased it.", "And it was written in the book, {what}; and some understood."]],   # Eccl 1:18
+	joined = [14, ["And there came one out of the east whose name was {who}, and asked where the water was.", "And {who} was added unto them.", "And {who} came into the garden, and touched all things.", "And there was one more in the garden, and the same was hungry."]],
+	horn = [10, ["And {who} blew the horn, that the serpent might know the hour.", "And the horn was sounded of {who}, and it was not music.", "And {who} lifted up the horn {n} times.", "And the horn was heard in all the garden, and under it."]],
+	lost = [9, ["And there was smoke where {what} had been.", "And they counted what was left, and it was soon done.", "And, lo, the smoke of the country went up as the smoke of a furnace."]],   # Gen 19:28
+	raid = [7, ["And {what} stood afar off, and sharpened that which they had.", "And a noise was heard, and {what} were behind it.", "And {what} came uninvited, as is their way."]],
+	smote = [18, ["And {who} smote {other} with the jawbone of an ass, and {other} flew.", "And {other} had said a thing, and {who} had a jawbone.", "With the jawbone of an ass, heaps upon heaps, and {other} lay at the bottom.", "And a jawbone was lifted up in jest, and came down in earnest."]],   # Judg 15:16
+	thrown = [15, ["And {who} cast {other} forth, as out of the middle of a sling.", "And {other} was lifted up as with the wings of eagles, and came down without them.", "And {who} took up {other}, and let go again.", "And one flew that had no wings; and the ground remembered it."]],   # 1 Sam 25:29
+	belled = [22, ["And {who} had hanged bells upon {other}, and {other} knew it not.", "And {other} went forth with a sound of bells, and marvelled at the silence of men.", "And all heard {other} coming; and {who} said nothing.", "And there was a sound of bells in the garden, and one man only asked whence it came.", "A golden bell and a pomegranate, a golden bell and a pomegranate, upon the hem of the robe round about; and {other} asked who was coming."]],   # Exod 28:34
+	run_over = [18, ["And the driving is like the driving of Jehu the son of Nimshi; for he driveth furiously.", "And {who} drove by, and {other} was moved out of the way, and out of the sandals.", "And {other} stood upon the golden track to see whether the horses would stay. And they stayed not.", "And there was one upon the track, and then there was none."]],   # 2 Kings 9:20
+	chariot_bought = [16, ["And, behold, there appeared a chariot of fire, and horses of fire, and parted them both asunder; and {who} had but asked for a ride home.", "And, behold, the mountain was full of horses and chariots of fire, and no man could find a place to walk.", "And {who} brought forth a chariot, and named it {other}, and was the last to get out.", "And the horses were fed with fire, and left nothing over."]],   # 2 Kings 2:11, 6:17
+	chariot_bitten = [30, ["And the serpent bit at {other}, and the fire was brought low.", "And the serpent rose up beneath a chariot, and burned its mouth, and both repented.", "And {other} stood still upon the way, and smoked, and no man would sit thereon.", "And the horses of fire were embers for a season, and they that rode went on foot."]],
+	parry = [6, ["And {who} turned aside the blade {n} times, and smiled.", "And they struck at {who}, and struck brass.", "And {who} was not where the sword was.", "And iron met iron, and no man was the worse for it."]],
+	removed = [5, ["Remove not the ancient landmark, which thy fathers have set.", "And {who} took away {what}, and gave no reason.", "And that which was built was unbuilt; ask of {who}."]],   # Prov 22:28
+	sold = [5, ["It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.", "And {who} came down from the market with {what}, and went softly.", "And {who} sold, and the merchants smiled also."]],   # Prov 20:14
+	built = [4, ["And {who} made {what}, and stood back to be praised.", "And they said, Go to, let us build us a city and a tower, whose top may reach unto heaven; and they began with {what}.", "And {who} builded {n} works, and swept up after none."]],   # Gen 11:4
+	goat = [0, ["And the lot fell upon {who}; and the horns were ready.", "And they laid it all upon {who}, who had it coming, or had not.", "And all the hands pointed one way, and {who} stood at the end of them.", "And they sought one to bear it, and a goat was found."]],
+	vindicated = [0, ["And the goat bore their iniquities, and was not found wanting.", "And the horns fell from {who}, and no man lifted up his eyes.", "And they that had pointed at {who} looked upon their sandals."]],
+}
+const NOTHING := "And the evening and the morning were the {day} day."   ## Gen 1:5
+const PROPER := ["Tower of Babel", "Colossus of the Messiah"]   ## buildings that keep their capital in a sentence
+const _SAID := {sweat = "the sweat of the face", room = "a whole room"}   ## what its name on the button would not read well as
+const QUIET := ["rose", "ripe", "swung"]   ## never told, not even counted
+const GREAT := ["rank", "raid_won", "worm_slain", "worm_ridden", "ate", "friend_sold", "named", "flood"]   ## each makes a page the moment it happens
+const _FIRST := ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"]
+const _TENS := ["", "", "twent", "thirt", "fort", "fift", "sixt", "sevent", "eight", "ninet"]
+const _COUNT := ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
+
+## Goes through the wording once: what a name brings along in braces is never filled in again.
+static func fill(line: String, d: Dictionary) -> String:
+	var out := ""; var i := 0
+	while i < line.length():
+		var a := line.find("{", i); var b := line.find("}", a) if a >= 0 else -1
+		if b < 0: out += line.substr(i); break
+		out += line.substr(i, a - i) + str(d.get(line.substr(a + 1, b - a - 1), "")); i = b + 1
+	return out.left(1).to_upper() + out.substr(1)
+static func ordinal(n: int) -> String:
+	if n > 0 and n < 20: return _FIRST[n]
+	if n > 0 and n < 100: return _TENS[n / 10] + ("ieth" if n % 10 == 0 else "y-" + _FIRST[n % 10])
+	return "%d%s" % [n, "th" if n % 100 / 10 == 1 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")]
+static func count(n: int) -> String: return _COUNT[n] if n >= 0 and n < _COUNT.size() else str(n)
+static func clean(name: String) -> String: var t := _tidy(name); return "a certain labourer" if t == "" else t
+static func _tidy(name: String) -> String:
+	var t := Pattern.seen(name).strip_edges(); return t if t.length() <= 24 else t.left(24) + "…"
+static func _low(name: String) -> String: return name.left(1).to_lower() + name.substr(1)   # the names after it, Babel and Gilead, stay large
+## The thing it was about, in words. Whatever it does not know stands for itself.
+static func what(key: String, data: Array) -> String:
+	if data.is_empty(): return "strangers" if key.begins_with("raid") else "a thing without a name"
+	var x: Variant = data[-1]
+	match key:
+		"built", "removed", "lost":
+			if not Data.BUILDINGS.has(x): return str(x)
+			var name: String = Data.BUILDINGS[x].name; return _SAID.get(x, "the " + (name if name in PROPER else _low(name)))
+		"rank": return Data.PROPHECIES[x].title if x is int and x >= 0 and x < Data.PROPHECIES.size() else str(x)
+		"research": return Data.TECHS[x].name if Data.TECHS.has(x) else str(x)
+		"raid", "raid_won", "raid_lost": return "the men of the " + Data.HOUSES[x].name if x is int and x >= 0 and x < Data.HOUSES.size() else "strangers"
+		"sold":
+			if not (x is float or x is int): return str(x)
+			var t := Data.fmt(x); return {"0": "not one whole talent", "1": "one talent"}.get(t, t + " talents")
+		"giant_lost": return "the " + str(x)
+		"ate": return _SAID.get(x, _low(Data.FRUIT.curses[x].name)) if Data.FRUIT.curses.has(x) else str(x)
+		"plague": return _low(str(x))
+	return str(x)
+static func words(key: String, who: String, data: Array, n: int, day: int) -> Dictionary:
+	return {who = clean(who), what = what(key, data), other = clean(str(data[-1]) if data else ""), n = count(n), day = ordinal(day)}
+## The wordings that can be filled. Nobody is made up where no name is known, and once is no number to boast of.
+static func fit(key: String, who: String, data: Array, n: int) -> Array:
+	var no := []; if _tidy(who) == "": no.append("{who}")
+	if data.is_empty() or _tidy(str(data[-1])) == "": no.append("{other}")
+	if n < 2: no.append("{n}")
+	return ROWS[key][1].filter(func(t): return not no.any(func(q): return t.contains(q)))
+static func say(key: String, who: String, data: Array, n: int, day: int, r: RandomNumberGenerator) -> String:
+	if not ROWS.has(key): return nothing(day)
+	var l := fit(key, who, data, n); return fill(l[r.randi() % l.size()], words(key, who, data, n, day))
+static func nothing(day: int) -> String: return fill(NOTHING, {day = ordinal(day)})

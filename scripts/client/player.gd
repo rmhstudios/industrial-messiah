@@ -94,6 +94,7 @@ func command(a: String) -> void:
 		"auto":
 			if vehicle: Net.send("auto", [vehicle])
 			else: w.command("auto")
+		"shield" when w.mod("halo") <= 0.0: w.hud.toast("No halo works now", "bad")
 		"shield": Net.send("shield", [not w.me().get("shield_on", false)]); w.me()["shield_on"] = not w.me().get("shield_on", false)
 		"plant": plant()
 		"lifter": var e: Dictionary = w.ents.pick(); if e: Net.send("lifter", [e.id])
@@ -205,7 +206,7 @@ func fall() -> void:
 
 ## Everything below happens here first. The host is told, and only speaks up if it disagrees.
 func _use() -> void:
-	var f: Feature = w.feature(target.get("by", "")); if f and f.use(target): return
+	var f: Feature = w.feature(target.get("by", "")); if f and f.use(target): _kept["use"] = f; return
 	if vehicle and w.ents.view.get(vehicle, {}).get("sub", "") in Data.GIANTS and w.ents.high(w.ents.view[vehicle]) > 1.0: return
 	if vehicle and w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter":
 		var e: Dictionary = w.ents.view[vehicle]; var g: Dictionary = w.ents.beneath(e)
@@ -234,7 +235,7 @@ func _use() -> void:
 ## A drumstake goes into the sand right in front of you.
 func plant() -> void:
 	if not hands() or not grounded or not w.st.techs.has("thumpers"): return
-	var at := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.7; var t := Vector2i(floori(at.x * 0.5), floori(at.y * 0.5)); var no: String = w.fac.can_place("thumper", t); if no == "": no = w.cant_afford(Data.BUILDINGS.thumper.cost)
+	var at := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.7; var t := Vector2i(floori(at.x * 0.5), floori(at.y * 0.5)); var no: String = w.fac.can_place("thumper", t); if no == "": no = w.cant_afford(w.build_cost("thumper"))
 	if no: w.hud.toast(no, "bad"); return
 	if kneel_t > 0.0: return
 	set_build(""); removing = false; kneel_t = 1.05; _stake = t; Sfx.play("cloth", pos)   # it stands when the hands have pushed it in
@@ -263,7 +264,7 @@ func surface(p: Vector3, step := 0.55) -> Array:   ## [floor height, blocked by 
 	return [g, b, true]
 
 func _physics(dt: float) -> void:
-	var wd := wish(); var sneak := held("sneak"); var run: bool = held("run") and not sneak and not bound and act == 0 and w.my_stat()[6] >= Data.WATER.low; var sp := (SNEAK if sneak else (RUN if run else WALK)) * pace
+	var wd := wish(); var sneak := held("sneak"); var run: bool = held("run") and not sneak and not bound and act == 0 and w.my_stat()[6] >= Data.WATER.low and w.mod("run") > 0.0; var sp: float = (SNEAK if sneak else (RUN if run else WALK)) * pace * w.mod("pace")
 	if act == Figures.HEAVY or anim & 31 == Figures.MINE or kneel_t > 0.0: sp *= 0.25
 	elif anim & 31 == Figures.BLOCK or act: sp *= 0.55
 	var s := surface(pos); var sand: bool = not w.terrain.is_rock(pos.x, pos.z) and s[1] == null; if sand and not sneak: sp *= 0.88
@@ -451,7 +452,7 @@ func tick(dt: float) -> void:
 	w.ents.own(dt)
 	_aim(); _send += dt
 	if _send >= 0.0333:
-		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
+		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and w.mod("run") > 0.0 and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
 		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
 
 ## From your own eyes or from behind: on foot and in the saddle or seat are remembered apart.
@@ -524,7 +525,7 @@ func _aim() -> void:
 	for e in w.ents.view.values():
 		if e.kind in ["harvester", "thopter", "airlifter"] and e.driver == 0 and (e.kind == "harvester" or e.state not in ["away", "home"]) and e.state not in ["out", "land"]:
 			var q: float = w.ents.gap(e, p2())
-			if q < 5.0 and q < best: best = q; target = {use = "enter", id = e.id, text = "Fly wheel of eyes" if e.kind == "thopter" else "Fly the cherub" if e.kind == "airlifter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")}
+			if q < 5.0 and q < best: best = q; target = {use = "", text = "Nobody can fly now"} if e.kind in Data.FLIES and w.mod("flight") <= 0.0 else {use = "enter", id = e.id, text = "Fly wheel of eyes" if e.kind == "thopter" else "Fly the cherub" if e.kind == "airlifter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")}
 		elif e.kind == "wreck" and e.pos.distance_to(p2()) < 9.0 and e.pos.distance_to(p2()) - 4.0 < best:
 			best = e.pos.distance_to(p2()) - 4.0; var near: bool = w.ents.view.values().any(func(h): return h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < Data.TOW.hook)
 			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy to carry. Bring a harvester"}
@@ -571,15 +572,21 @@ func _blocked() -> String:
 	var first: Factory.B = w.fac.at(path[0][0]); var again := first != null and first.kind == "belt" and first.type == build
 	if again and first.rot != path[0][1] and w.fac.at(path[0][0] + Factory.DIRS[first.rot]): return "Branch off with a splitter"
 	for i in range(1, path.size()):
-		var b: Factory.B = w.fac.at(path[i][0]); if b == null: continue
+		var b: Factory.B = w.fac.at(path[i][0])
+		if b == null: var no: String = w.fac.can_place(build, path[i][0]); if no != "": return no
+		if b == null: continue
 		if not Factory.beltlike(b): return "Something is in the way"
 		if b.kind == "belt" and b.rot != path[i][1]: return "Another stream is in the way"
 	return "" if again and (path.size() > 1 or first.rot != path[0][1]) else w.fac.can_place(build, path[0][0])
+## Why one of these pieces cannot stand. The middle of a roof has nothing to rest on until the pieces before it lie.
+func _unfit() -> String:
+	for i in path.size(): var no: String = w.fac.can_place(build, path[i][0], path[i][1]); if no != "" and (i == 0 or Data.BUILDINGS[build].layer != 1 or w.fac.piece(path[i][0], 0) == null): return no
+	return ""
 ## The same for foundations and roofs, which fill a field, for walls, which make a line, and for a whole room.
 func _ghost_room() -> void:
-	var d: Dictionary = Data.BUILDINGS[build]; var cost: Dictionary = d.cost; var n := 1
+	var d: Dictionary = Data.BUILDINGS[build]; var cost: Dictionary = w.build_cost(build); var n := 1
 	if d.kind == "kit":
-		path = [[tile_at(cursor), rot]]; why = w.fac.can_place(build, path[0][0], rot); cost = w.fac.kit_cost(path[0][0], rot)
+		path = [[tile_at(cursor), rot]]; why = w.fac.can_place(build, path[0][0], rot); cost = Data.scaled(w.fac.kit_cost(path[0][0], rot), w.mod("build_cost"))
 		if _kit_rot != rot or _ghosts.size() != 1:
 			for g in _ghosts: g.queue_free()
 			var all := Node3D.new(); w.add_child(all); _ghosts = [all]; _kit_rot = rot
@@ -595,7 +602,7 @@ func _ghost_room() -> void:
 		else:
 			for y in mini(absi(t.y - drag.y), 8) + 1: for x in mini(absi(t.x - drag.x), 8) + 1: path.append([drag + Vector2i(x * signi(t.x - drag.x), y * signi(t.y - drag.y)), 0])
 		var free := path.filter(func(q): return not w.fac.shell.has(Factory.key(build, q[0], q[1]))); if free: path = free
-		why = w.fac.can_place(build, path[0][0], path[0][1]); n = path.size()
+		why = _unfit(); n = path.size()
 		while _ghosts.size() < path.size():
 			var g := Mats.node(build); w.add_child(g); _ghosts.append(g); for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in _ghosts.size(): _ghosts[i].visible = i < path.size(); if i < path.size(): _ghosts[i].transform = w.builds.piece_at(build, path[i][0], path[i][1]).translated(Vector3.UP * 0.02)
@@ -633,7 +640,7 @@ func _ghost() -> void:
 		if Data.BUILDINGS[build].kind in Factory.LOGISTICS and build != "splitter": var a := Mats.node("arrow"); a.position.y = 0.62; g.add_child(a)
 		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
-	if why == "": why = w.cant_afford(Data.line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y)), Data.build_cost(build, w.st.gifts)))   # over track that is there it goes on for nothing
+	if why == "": why = w.cant_afford(Data.line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y)), w.build_cost(build)))   # over track that is there it goes on for nothing
 	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
 	if rails: return
 	for i in _ghosts.size():

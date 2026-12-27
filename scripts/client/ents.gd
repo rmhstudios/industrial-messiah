@@ -105,7 +105,7 @@ func _let(f: int) -> void: w.figs.undress(f); w.figs.nat.release(f)
 ## Your sword, judged by what you see. Shows the result and returns the ids for the host.
 func cut(heavy: bool, yaw: float) -> Array:
 	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []
-	var dmg := (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear)
+	var dmg: float = (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear) * w.feature("scapegoat").might()
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var far := d.length()
 		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
@@ -382,7 +382,7 @@ func _crane(e: Dictionary, dt: float, left: float, night: float) -> void:
 	if (e.x <= 0.0 or e.x > 2.5 or carrier(e)) and not e.get("lift"): return
 	var big: bool = e.sub != ""; var kind := "airlifter" if big else "liftwing"; var hull: Transform3D = e.node.transform
 	if not e.get("lift"): e.lift = _cranes[kind].pop_back() if _cranes[kind] else _build(kind)
-	if e.x > 0.0 and e.x <= 2.5 and (not e.lift.visible or e.lift.off > 0.0): e.lift.fetch(Lifter.HOLD[e.sub if big else "harvester"], left, hull, Vector3(-e.pos.x, 0, -e.pos.y))
+	if e.x > 0.0 and e.x <= 2.5 and (not e.lift.visible or e.lift.off > 0.0): e.lift.fetch(Lifter.HOLD[e.sub if big else "harvester"], left, hull, Vector3(-e.pos.x, 0, -e.pos.y), dt)
 	var p: Vector3 = e.lift.position
 	if not e.lift.fly(dt, left, e.x > 0.0 and left <= 0.0, hull, ground(Vector2(p.x, p.z)), not w.terrain.is_rock(p.x, p.z), night): _park(e)
 ## The airlifter that somebody flies: who holds what, and how.

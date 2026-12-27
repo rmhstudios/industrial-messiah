@@ -15,7 +15,7 @@ func state(_d: Dictionary) -> void: pass
 
 ## What you could use there, on foot: {use, text, ...} or {}. Comes before vehicles and buildings, so be precise about where one has to look.
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary: return {}
-## The use key on a target of this feature. False: it is handled like any other.
+## The use key on a target of this feature. False: it is handled like any other. True: `released` follows as for `command`.
 func use(_target: Dictionary) -> bool: return false
 ## A key or button of a feature, by its name in `Pad.EXTRA`. Whoever says true hears `released` when it is let go or a window opens.
 ## Also asked for `jump` while the body is not your own: carried by a friend, or `Player.bound`. That one is not released.

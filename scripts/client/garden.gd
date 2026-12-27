@@ -43,7 +43,13 @@ func _paint() -> void:
 	life_tex = ImageTexture.create_from_image(im); for m: ShaderMaterial in [w.tv.mat, _wet, _green]: m.set_shader_parameter("life_t", life_tex)
 func _built() -> void:
 	var a := PackedInt32Array(); for b: Factory.B in w.fac.all.values(): a.append_array([b.pos.x, b.pos.y, b.size])
+	for q in _own: a.append_array([q[2].x, q[2].y, q[2].z])
 	nat.build(a); nat.room(w.tv.traffic, 0, 1); _rooms(); w.builds.moved.clear(); for k in _f: if not GRASS.has(k.x): _old[k] = true
+var _own: Array = []     ## trees of a feature: [where, how thick, their square in tiles as (x, z, side)]
+## A tree somebody else draws: you walk around its trunk, and nothing grows on a square of `side` tiles around it.
+func root(at: Vector2, bole: float, side: int) -> void: var t := Vector2i((at / Data.TILE).floor()) - Vector2i.ONE * (side / 2); _own.append([at, bole, Vector3i(t.x, t.y, side)]); _turf(_own[-1][2], 1)
+func unroot(at: Vector2) -> void: for q in _own: if q[0] == at: _own.erase(q); _turf(q[2], 0); return
+func _turf(t: Vector3i, on: int) -> void: w.builds.moved.append_array([t.x, t.y, t.z, on]); _rebuilt(); changes += 1; _at = Vector3.INF
 ## Only what came or went since the last look, and only the fields it stands in.
 func _rebuilt() -> void:
 	var m := w.builds.moved; if m.is_empty(): return
@@ -182,6 +188,7 @@ func _near(c: Vector3) -> void:
 ## The trunks you could walk into.
 func _boles(c: Vector3) -> void:
 	var a := PackedVector3Array(); for f in trees.values(): for q in f.xf: var o: Vector3 = q[1].origin; if Vector2(o.x - c.x, o.z - c.z).length() < 14.0: a.append(Vector3(o.x, o.z, BOLE.get(q[0], 0.3) * q[1].basis.x.length()))
+	for q in _own: if q[0].distance_to(Vector2(c.x, c.z)) < 14.0: a.append(Vector3(q[0].x, q[0].y, q[1]))
 	nat.stand(a)
 ## The ground trembles, or someone strikes a trunk.
 func shake(p: Vector3, reach: float, power: float) -> void: loose.shake(p, reach, power)

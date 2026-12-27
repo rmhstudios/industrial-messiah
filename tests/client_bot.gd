@@ -101,6 +101,11 @@ func walk(to: Vector2, near := 1.2, limit := 90.0) -> bool:
 	key(KEY_W, false); key(KEY_SHIFT, false); await wait(0.2); return p.p2().distance_to(to) <= near + 0.6
 func look(to: Vector3) -> void:
 	for i in 8: var d := to - w.player.cam.global_position; w.player.yaw = atan2(-d.x, -d.z); w.player.pitch = asin(clampf(d.normalized().y, -1, 1)); await get_tree().process_frame
+## The tile nearest to one where it may stand: the tree of the forbidden fruit is somewhere else in every world.
+func nearest(type: String, to: Vector2i) -> Vector2i:
+	var best := to; var far := INF
+	for y in range(-8, 9): for x in range(-8, 9): var o := Vector2i(x, y); if o.length() < far and w.fac.can_place(type, to + o) == "": best = to + o; far = o.length()
+	return best
 func place(type: String, tile: Vector2i, rot := 0, to := Vector2i(9999, 0)) -> bool:
 	var n: int = Data.BUILDINGS[type].size; var c := (Vector2(tile) + Vector2(n, n) * 0.5) * 2.0; var goal := (Vector2(to) + Vector2(0.5, 0.5)) * 2.0 if to.x != 9999 else c
 	if not await walk((c + goal) * 0.5 + (Vector2(0, 7) if to.x == 9999 else Vector2(0, 9)), 2.5): note("could not reach " + type)
@@ -120,7 +125,7 @@ func opening() -> bool:
 	ok = step("walk home", await walk(Vector2(0, 9), 3.0)) and ok; await wait(0.3); await tap(KEY_E); await wait(0.6); ok = step("unload: stores hold %d" % s.storage.get("raw_spice", 0), s.storage.get("raw_spice", 0) >= 40) and ok
 	var o = null; for q in w.terrain.ores: if q.item == "ore_fe" and (o == null or q.pos.length() < o.pos.length()): o = q
 	ok = step("walk to ferrite", await walk(o.pos, 2.0)) and ok; mouse(true); done = await until(func(): return w.my_stat()[3].get("ore_fe", 0) >= 60, 90.0); mouse(false); ok = step("dig ore", done) and ok
-	await tap(KEY_P); await wait(0.3); ok = step("no market without a mast", w.hud.win == null) and ok; ok = step("raise the mast", await place("mast", Vector2i(-6, 2))) and ok
+	await tap(KEY_P); await wait(0.3); ok = step("no market without a mast", w.hud.win == null) and ok; ok = step("raise the mast", await place("mast", nearest("mast", Vector2i(-6, 2)))) and ok
 	await tap(KEY_P); await wait(0.3); ok = step("P opens the market", w.hud.win != null and w.hud.tab == "market") and ok; Net.send("sell", ["raw_spice", 40]); await wait(0.6); ok = step("sell: %.0f talents" % s.credits, s.credits > 0) and ok; await tap(KEY_ESCAPE)
 	var sp := Vector2i(floori(o.pos.x / 2), floori(o.pos.y / 2)); ok = step("place miner", await place("miner", sp - Vector2i(1, 1), 0)) and ok
 	s.storage.plate = 400; s.storage.gear = 60; s.storage.wire = 60; await wait(0.6)
@@ -170,7 +175,7 @@ func _do_reach(g: Array) -> void: await walk(g[0], 3.0)
 func _do_sift(_g: Array) -> void: mouse(true); await until(func(): return w.pack_load() >= 42, 90.0); mouse(false)
 func _do_deposit(g: Array) -> void: await walk(g[0], 10.0); await tap(KEY_E)
 func _do_shack(_g: Array) -> void: await put("shack", Vector2i(-2, -2))
-func _do_mast(_g: Array) -> void: await put("mast", Vector2i(-6, -6))
+func _do_mast(_g: Array) -> void: await put("mast", nearest("mast", Vector2i(-6, -6)))
 func _do_room(_g: Array) -> void:
 	var o := Vector2i(-12, -12); var c := (Vector2(o) + Vector2(1.5, 1.5)) * 2.0; await have(w.fac.kit_cost(o, 1)); await walk(c + Vector2(0, 9), 2.0); w.player.set_build("room"); w.player.rot = 1; await look(w.terrain.at(c)); mouse(true); await wait(0.1); mouse(false); await wait(0.5); w.player.set_build("")
 func _do_sell(_g: Array) -> void: await tap(KEY_P); await wait(1.0); w.guess.act("sell", ["raw_spice", 999999]); await wait(0.6); await tap(KEY_ESCAPE)
@@ -212,7 +217,7 @@ func learn(id: String) -> void:
 	await tap(KEY_ESCAPE); await wait(0.2)
 ## The closest free ground to a tile that leaves the places alone the later steps use, and with an open lane in front of it.
 func spot(type: String, near: Vector2i, rot: int, lane := 0) -> Vector2i:
-	var n: int = Data.BUILDINGS[type].size; var keep := [Rect2i(-22, 10, 22, 8), Rect2i(-16, -3, 18, 6), Rect2i(-13, -13, 6, 6), Rect2i(-19, 5, 5, 5), Rect2i(2, -9, 10, 7), Rect2i(-7, -7, 3, 3)]
+	var n: int = Data.BUILDINGS[type].size; var keep := [Rect2i(-22, 10, 22, 8), Rect2i(-16, -3, 18, 6), Rect2i(-13, -13, 6, 6), Rect2i(-19, 5, 5, 5), Rect2i(2, -13, 10, 7), Rect2i(-7, -7, 3, 3)]
 	for i in 1500:
 		var q := near + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i)); if w.fac.can_place(type, q, rot) != "" or keep.any(func(r): return r.intersects(Rect2i(q - Vector2i.ONE, Vector2i(n + 2, n + 2)))): continue
 		if lane == 0 or Net.sim._lane((Vector2(q) + Vector2(n, n) * 0.5) * 2.0, Vector2(Factory.DIRS[rot]), lane): return q
@@ -268,7 +273,7 @@ func _do_refine(_g: Array) -> void:
 	if not await until(made, 60.0): note("        the pad is empty: one more load"); await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4); await haul(200.0)
 func _do_lift(_g: Array) -> void:
 	var s := Net.sim; await _earn(3500); await tap(KEY_E)
-	await have({plate = 120, gear = 40}); await learn("orbital"); await wait(0.6); await put("seller", Vector2i(6, -8)); await put("port", Vector2i(3, -6)); w.guess.act("filter", [w.fac.at(Vector2i(3, -6)).id, "refined"]); await put("belt1", Vector2i(4, -6), 0, Vector2i(7, -6))
+	await have({plate = 120, gear = 40}); await learn("orbital"); await wait(0.6); await put("seller", Vector2i(6, -12)); await put("port", Vector2i(3, -10)); w.guess.act("filter", [w.fac.at(Vector2i(3, -10)).id, "refined"]); await put("belt1", Vector2i(4, -10), 0, Vector2i(7, -10))
 ## Drives and sells until there is enough money. Gets into a harvester for it and stays there.
 func _earn(n: float) -> void:
 	var s := Net.sim; var k := 0; if not w.player.vehicle: await walk(_nearest().pos, 7.0); await tap(KEY_E); await wait(0.4)
@@ -278,9 +283,11 @@ func _do_stake(g: Array) -> void:
 	await _earn(900); await have({gear = 20}); await tap(KEY_E); await learn("thumpers"); await wait(0.6); await have(Data.BUILDINGS.thumper.cost); await walk(w.hud.goal()[0], 6.0); await tap(KEY_H)
 	await until(func(): return w.fac.count.get("thumper", 0) > 0, 6.0); note("        ram's horns standing: %d" % w.fac.count.get("thumper", 0))
 
+## Every world has the forbidden tree somewhere else near home. Where fixed places are built on, it goes out of the way first.
+static func make_room(s: Sim) -> void: s.parts.fruit.uproot(); s.parts.fruit._root(Vector2(-90, -90))
 ## One person with the first sword and nothing else holds off raids at several ranks. The bot only runs up and swings, a person does better.
 func raid() -> bool:
-	var s := Net.sim; var p := w.player; await wait(0.5); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.storage.plate = 900; Net.send("build", ["shack", Vector2i(-2, -2), 0]); await wait(0.3); Net.send("build", ["room", Vector2i(3, -2), 1]); await wait(0.3); s.fac.add("miner", Vector2i(-8, 0), 0); s._count_buildings(); var good := true
+	var s := Net.sim; var p := w.player; await wait(0.5); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.storage.plate = 900; make_room(s); Net.send("build", ["shack", Vector2i(-2, -2), 0]); await wait(0.3); Net.send("build", ["room", Vector2i(3, -1), 1]); await wait(0.3); s.fac.add("miner", Vector2i(-8, 0), 0); s._count_buildings(); var good := true
 	for lv in [3, 5, 8]:
 		s.level = lv; s.players[1].hp = 100.0; var won := s.raids_won; for b: Factory.B in s.fac.all.values(): b.hp = b.maxhp
 		s.start_raid(1); s.raid.t = 0.5; await wait(1.8); var n := s.count_ents("enemy"); var low := 100.0; var falls := 0; var was := false; var from := t; var lost := s.ruins.size(); p.weapon = 1
@@ -450,7 +457,7 @@ func feel() -> bool:
 		key(KEY_W, false); key(KEY_SHIFT, false); var h := _nearest(); await walk(h.pos, 7.0, 15.0); await wait(0.2); p._use(); await until(func(): return p.vehicle != 0, 3.0); key(KEY_W, true); key(KEY_A, true); await wait(14.0); key(KEY_A, false); key(KEY_W, false)
 	else:
 		await wait(6.0); var id: int = w.ents.people.keys().filter(func(k): return k != w.my_id)[0]; r.walk = await _even(func(): var q: Vector3 = w.ents.people[id].pos; return Vector2(q.x, q.z), 8.0)
-		var b := Vector2i(floori(p.pos.x * 0.5) + 3, floori(p.pos.z * 0.5) + 3); p.set_build("belt1"); await look(w.terrain.at((Vector2(b) + Vector2(0.5, 0.5)) * 2.0)); r.build = await _time(func(): b = p.path[0][0]; mouse(true); mouse(false); return w.fac.at(b) == null, func(): return w.fac.at(p.tile_at(p.cursor)) != null); p.set_build("")
+		var b := Vector2i((p.p2() * 0.5).floor()); b += [Vector2i(3, 3), Vector2i(-3, 3), Vector2i(3, -3), Vector2i(-3, -3), Vector2i(-6, 0)].filter(func(q): return w.fac.can_place("belt1", b + q) == "")[0]; p.set_build("belt1"); await look(w.terrain.at((Vector2(b) + Vector2(0.5, 0.5)) * 2.0)); r.build = await _time(func(): b = p.path[0][0]; mouse(true); mouse(false); return w.fac.at(b) == null, func(): return w.fac.at(p.tile_at(p.cursor)) != null); p.set_build("")   # every world has its tree somewhere else
 		var car := func(): return w.ents.view.values().filter(func(q): return q.driver == id)
 		await until(func(): return car.call().size() > 0, 25.0); await wait(3.0)
 		if car.call().size() > 0: var c: Dictionary = car.call()[0]; r.drive = await _even(func(): return c.pos, 7.0)
@@ -481,7 +488,7 @@ func says(want: String) -> void:
 func put_at(v: Vector2) -> void: w.player.pos = w.terrain.at(v); w.player.vel = Vector3.ZERO; await wait(0.2)
 func add(type: String, at: Vector2i) -> void: Net.sim.storage.plate = 500; Net.sim.storage.gear = 500; Net.send("build", [type, at, 0])
 func status() -> bool:
-	var s := Net.sim; var p := w.player; await wait(1.0); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.worm_cd = 1e9; s.clock = 0.4; var erg := Data.erg_center(0); var deep: Vector2 = w.terrain.deeps[0]
+	var s := Net.sim; var p := w.player; await wait(1.0); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.worm_cd = 1e9; s.clock = 0.4; var erg := Data.erg_center(0); var deep: Vector2 = w.terrain.deeps[0]; make_room(s)
 	await says("Just landed, no roof yet")
 	p.set_build("shack"); await says("Building at the landing"); p.set_build(""); add("shack", Vector2i(-2, -2)); await says("Settling in at home"); add("smelter", Vector2i(8, 8)); await says("Running the works at home")
 	s.clock = 0.95; await says("Running the works at home at night"); s.clock = 0.4
@@ -492,7 +499,7 @@ func status() -> bool:
 	Discord.it.seen.still = 1e3; await says("Taking a break .*"); p.yaw += 0.5; await says("On foot .*|Running .*")
 	# storm, with and without a roof
 	s.storming = true; s.storm_t = 1e9; s.storm = 1.0; await put_at(erg); await says("Out in a whirlwind in the First Meadow"); s.storming = false; s.storm = 0.0; s.storm_t = 1e9; await says("On foot in the First Meadow")
-	await put_at(Vector2(0, 8)); await wait(0.3); s.storage.plate = 900; Net.send("build", ["room", Vector2i(3, -2), 1]); await wait(0.6); await put_at(Vector2(9, -1)); await says("Indoors at home"); s.storming = true; s.storm = 1.0; await says("Sheltering from a whirlwind at home"); s.storming = false; s.storm = 0.0; await wait(0.6)
+	await put_at(Vector2(0, 8)); await wait(0.3); s.storage.plate = 900; Net.send("build", ["room", Vector2i(3, -1), 1]); await wait(0.6); await put_at(Vector2(9, -1)); await says("Indoors at home"); s.storming = true; s.storm = 1.0; await says("Sheltering from a whirlwind at home"); s.storming = false; s.storm = 0.0; await wait(0.6)
 	await put_at(Vector2(0, 8)); p.kneel_t = 0.9; await says("Mending at home"); await wait(1.0); Discord.it.seen.left = 0.0; await put_at(erg)
 	# vehicles
 	var h := s.spawn("harvester", erg + Vector2(6, 0)); h.maxhp = 600.0; h.hp = 600.0; h.state = "idle"; await until(func(): return w.ents.view.has(h.id), 5.0); p.enter(h.id, h.pos, 0.0); Net.send("enter", [h.id]); await says("Driving a harvester in the First Meadow")

@@ -75,12 +75,16 @@ static func _names(all: Array, but := {}) -> Array: return all.filter(func(q): r
 static func named(v: Variant, old: String) -> String:
 	if not v is String: return old
 	var n := Pattern.clean(v.replace("{", "").replace("}", "") + ".").trim_suffix(".").strip_edges().left(NAME).strip_edges(); return n if n else old   # the dot: `clean` has a word of its own for nothing
+## A chariot and its first cart. `k`: what building costs just now, see `Sim.mod`.
+static func price(k: float) -> Dictionary:
+	var cost: Dictionary = Data.CHARIOT.cost.duplicate(); for i in Data.CHARIOT.cart_cost: cost[i] = cost.get(i, 0) + Data.CHARIOT.cart_cost[i]
+	return Data.scaled(cost, k)
 func _buy(p: Sim.P, b: Factory.B) -> void:
 	if b == null or b.kind != "stop" or not s.has_tech(b.def): return
 	_sync(); var d: Dictionary = Data.CHARIOT; var gap := Factory.gap(b, p.p2()); if gap > 30.0: s.toast("Go to the chariot stop, %d m away" % gap, "bad", p.peer); return
 	if list.size() >= d.max: s.toast("%d chariots are enough" % d.max, "bad", p.peer); return
 	var t := s.fac.stop_tile(b); if t == Vector2i.MAX: s.toast("No track before it", "bad", p.peer); return
-	var cost: Dictionary = d.cost.duplicate(); for k in d.cart_cost: cost[k] = cost.get(k, 0) + d.cart_cost[k]
+	var cost := price(s.mod("build_cost"))
 	var c: float = d.price * s.cost_mul(); if not s.can_afford(cost, c): s.toast("Not enough talents or materials", "bad", p.peer); return
 	if not s.fac.rails.put(s.next_ent, t.x, t.y, 1): s.toast("The track before it is taken" if s.fac.rails.holder(t.x, t.y) else "The track before it is too short", "bad", p.peer); return
 	s.pay(cost, c); var q := _add(free_name(Data.CHARIOT_NAMES, _names(list)), 1); s.toast("%s is ready" % q.name, "good"); s.happen("chariot_bought", p.name, [q.name])
@@ -95,10 +99,10 @@ func _apart(c: Dictionary) -> void:
 func _cart(p: Sim.P, c: Dictionary, more: int) -> void:
 	var n: int = c.carts + more; if more == 0 or n < 1 or n > Data.CHARIOT.carts: return
 	if s.ents[c.id].hopper > 0.0: s.toast("It has to stand for that", "bad", p.peer); return
-	var cost: Dictionary = Data.CHARIOT.cart_cost; if more > 0 and not s.can_afford(cost): s.toast("Not enough materials in company storage", "bad", p.peer); return
+	var cost := Data.scaled(Data.CHARIOT.cart_cost, s.mod("build_cost")); if more > 0 and not s.can_afford(cost): s.toast("Not enough materials in company storage", "bad", p.peer); return
 	if not s.fac.rails.carts(c.id, n): s.toast("The track behind it is too short or taken", "bad", p.peer); return
 	c.carts = n; s.ents[c.id].house = n; if more > 0: s.pay(cost); return
-	s.refund(cost); for q: Sim.P in s.held_by(c.id): if q.seat < REINS and q.seat >= n * 2: s.let_go(q)
+	s.refund(Data.CHARIOT.cart_cost); for q: Sim.P in s.held_by(c.id): if q.seat < REINS and q.seat >= n * 2: s.let_go(q)
 	for k in c.load.keys():
 		var over := mini(_sum(c.load) - _cap(c), c.load[k]); if over <= 0: continue
 		s.refund({k: over}); c.load[k] -= over; if c.load[k] == 0: c.load.erase(k)

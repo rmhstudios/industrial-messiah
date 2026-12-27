@@ -372,6 +372,8 @@ impl Fig {
     }
 }
 impl Fig {
+    /// How wide and how high the model is drawn. Pilgrims are slimmer and taller than modelled, but not through their own eyes.
+    fn size(&self) -> (f32, f32) { if self.model != 0 { return (self.scale, self.scale); } let (tall, broad) = if self.eyes.is_some() { (1.0, 1.0) } else { (self.tall, self.broad) }; (self.scale * 0.86 * broad, self.scale * 1.05 * tall) }
     /// The left hand holds on to whatever the right one swings: the arm is solved to reach a place on the handle.
     fn second_hand(&mut self, m: &mut [Transform3D; J], dt: f32) {
         let (at, on) = match (self.anim, self.tool) { (MINE, PICK) => (0.09, 1.0), (MINE, 2) => (-0.24, 1.0), (HEAVY, 1) => (0.055, 1.0), (AIM, 2) => (-0.20, 1.0), (KNEEL, STAKE) => (0.12, 1.0), (_, TABLETS) => (0.0, 1.0), _ => (0.0, 0.0) }; let g = self.grip.to(on, 0.045, dt).clamp(0.0, 1.0); if g < 0.002 || on == 0.0 && self.grip.x < 0.01 { return; }
@@ -508,6 +510,11 @@ impl NativeFigures {
     #[func] fn hand(&self, i: i64) -> Transform3D { self.f.get(i as usize).map_or(Transform3D::IDENTITY, |f| f.hand) }
     /// Joint `j` in the world, for tests.
     #[func] fn joint(&self, i: i64, j: i64) -> Transform3D { let f = &self.f[i as usize]; let c = f.scale; let w = Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(c, c, c)), f.pos + Vector3::UP * f.step_y.x); let m = f.out[j as usize]; w * Transform3D::new(m.basis, m * v3(PIVOT[j as usize])) }
+    /// Joint `j` as it is drawn, in the proportions of whoever it is: for what sits on it.
+    #[func] fn shown(&self, i: i64, j: i64) -> Transform3D {
+        let Some(f) = self.f.get(i as usize) else { return Transform3D::IDENTITY }; let (c, up) = f.size(); let j = (j as usize).min(J - 1); let m = f.out[j];
+        Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(c, up, c)), f.pos + Vector3::UP * f.step_y.x) * Transform3D::new(m.basis, m * v3(PIVOT[j]))
+    }
     /// Every foot set down in the last update: slot, x, y, z, direction, speed, 1 if sneaking.
     #[func] fn landed(&self) -> PackedFloat32Array { PackedFloat32Array::from(self.steps.as_slice()) }
     /// Who is drawn how. ahead: where the camera looks, wide: tangent of half its view, corners included. Up to `near` metres in full
@@ -532,7 +539,7 @@ impl NativeFigures {
             }
             for (n, o) in f.fists.iter().enumerate() { let at = J * 12 + 4 + n * 12; let q = &mut base[at..at + 12]; for a in 0..3 { let w = o.basis.rows[a]; q[a * 4] = w.x; q[a * 4 + 1] = w.y; q[a * 4 + 2] = w.z; q[a * 4 + 3] = [o.origin.x, o.origin.y, o.origin.z][a]; } }
             let (ahead, wide, near, mid) = self.view; let d = f.pos + Vector3::UP * f.scale - cam; let along = d.dot(ahead); let seen = wide <= 0.0 || along > -3.0 && (d.length_squared() - along * along).max(0.0).sqrt() < along.max(0.0) * wide + 3.0 * (1.0 + wide);
-            let (sy, cy) = f.face.x.sin_cos(); let (c, up) = if f.model == 0 { { let (tall, broad) = if f.eyes.is_some() { (1.0, 1.0) } else { (f.tall, f.broad) }; (f.scale * 0.86 * broad, f.scale * 1.05 * tall) } } else { (f.scale, f.scale) }; let y = f.pos.y + f.step_y.x; let mut slot = 0;
+            let (sy, cy) = f.face.x.sin_cos(); let (c, up) = f.size(); let y = f.pos.y + f.step_y.x; let mut slot = 0;
             let cloaked = parts[f.model as usize] & ON_BACK != 0 || f.wears.iter().any(|&w| parts[w as usize] & ON_BACK != 0);
             if cloaked && away < CAPE_NEAR * CAPE_NEAR && (seen || away < 144.0) && hang.len() < CAPES { slot = hang.len() + 1; hang.push((i, slot, Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(c, up, c)), Vector3::new(f.pos.x, y, f.pos.z)))); } else { self.capes[i] = None; }
             let me = [cy * c, 0.0, sy * c, f.pos.x, 0.0, up, 0.0, y, -sy * c, 0.0, cy * c, f.pos.z, row as f32, f.cols[0] + (slot * 8 + f.guise as usize * 256) as f32, f.cols[1], if f.anim == DEAD && f.model != 0 { -1.0 - (f.t - 0.25).max(0.0) } else { f.cols[2] }];

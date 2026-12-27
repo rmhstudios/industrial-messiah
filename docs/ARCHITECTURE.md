@@ -55,9 +55,10 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `safe(p)` | Before every blow. True: they are out of everybody's reach and nothing hurts them |
 | `noises()` | With everything else serpents hear. Rows `[place, loudness, id of an entity or 0]`. A fourth value, the peer who is a lure, keeps the row from the serpents of the works: they neither hear it nor does it raise the threat. A part that lures calls its own with `spawn_worm(..., home)`. Those hear nothing but lures (`Sim.noises(true)`) for their whole life, rush past and circle, and never come up under anybody |
 | `spare(p, n, e)` | Before a serpent's blow of `n` reaches somebody, all parts in turn. What it returns is what is left of it. `e.home` is not 0 when a lure called that serpent |
-| `heard(what, who, data)` | When something worth telling happened |
+| `heard(what, who, data)` | When something worth telling happened. The chronicle and the scapegoat listen here |
 | `state()` | For `slow_state().parts`, twice a second. Empty is left out |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
+| `mod(key)` | When a rule needs to know how much of something there is, see "Changing how the world runs" |
 | `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
 
 What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `Node3D`. `World.FEATURES` maps the same name to `scripts/client/features/NAME.gd`. Earlier rows are asked first. A test adds its own with `World.add_feature`, `World.feature(id)` finds one.
@@ -68,7 +69,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `hello(d)`, `state(d)` | What its part said in `welcome`, once, and in each slow state. `{}` when the part says nothing |
 | `on(m, d)` | For a message `World._on` does not know. The first that answers true keeps it |
 | `aim(o, dir)` | Every frame on foot, before vehicles and buildings, not while building or dismantling. `{use, text, ...}` or `{}`. World adds `by = id`. No `use` or `""` shows the text without a key. With `late` in it, a vehicle or a serpent within reach goes first, with `aside` as well also a machine under the crosshair |
-| `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other |
+| `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other. True: `released("use")` follows, so something can take holding it. Count the seconds in `step` and stop when the target is gone, see `features/fruit.gd` |
 | `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens. `dropped(a)` comes instead when the controller is gone or the hand goes to the mouse. It calls `released` unless you say otherwise. `command("jump")` also comes while the body is not your own: on a friend's shoulder or `Player.bound` |
 | `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
 | `pad_mode()`, `hint()` | While busy: the row of `Pad.MAP` the controller goes by, and the line at the bottom of the screen. `""` for the usual ones |
@@ -86,7 +87,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 
 In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
 
-**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it.
+**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but one: a disaster makes the scapegoat ask the crew.
 
 | What | `data` | When |
 |---|---|---|
@@ -105,15 +106,66 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `run_over` | [name of who was thrown] | `who`: the driver of the chariot, or the chariot's name when nobody had the reins |
 | `chariot_bought` | [its name] | |
 | `chariot_bitten` | [its name] | `who` is `""`. A serpent let its fire burn low |
+| `eaten` | `""` | A serpent cast down a harvester that is no giant. `who`: its driver or `""` |
+| `horn` | | Somebody sounded a ram's horn |
+| `ripe` | gift | A forbidden fruit hangs. Only the gift is told |
+| `ate` | gift, curse | Somebody ate it |
 | `thrown` | name | `who` threw that friend |
 | `smote` | name | `who` sent that friend flying with the jawbone, or turned it upon who struck. One for each friend, though one swing is one line on screen |
 | `swung` | yaw | A jawbone was swung, whether it met anybody or not |
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 
+**Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.
+
+**Something over a window.** What lies on top of an open window goes into `hud.over`. Escape and B take it away first, and the controller moves through it meanwhile.
+
+**Asking the crew.** `s.parts.votes.ask(key, question, options, voters, seconds, done, silent)` from any part. `options` 2 to 9, `voters` are peers, `silent` is the option that counts for whoever says nothing. False: the same key is already open or in line. Questions come one at a time, and each outcome stands for `Data.VOTE_SHOWN` seconds, so `true` does not mean that it is on screen yet: `votes.now()` is what is open, `votes.of(key)` yours wherever it stands. `done.call(result, vote)` comes once, with the place in your `options` or -1. `drop(key)` takes the question back, then `done` never comes. An answer that can no longer be given: `votes.of(key).void_option(i)`, somebody who may no longer answer: `.leave(peer)`. The part tells the plates (`vote_left`), and one that is void before its turn is not offered at all. Nothing of it is saved. Whoever wants it asked again after loading keeps that themselves, as `scapegoat.gd` does with `due`. It also knows how not to be a nuisance: nothing during a raid, one question after it, `Data.GOAT.rest` between two elsewhere.
+
+**A new happening**: a row in `Verses.ROWS` with a weight and at least three wordings, or a place in `Verses.QUIET`. `test_verses` asks for it. If it is worth a page, also in `Verses.GREAT`. Something to be said at once and not at dusk: weight 0 and `s.parts.chronicles.tell(key, who, data)`.
+
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* when its world stands and on every change. Until that first word `fair` is false (`Net._welcome`), so nobody is lifted while they load. So false is not always a wish: what would last, like giving up a role, must not follow from it in those seconds. Everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask.
 
 **A rule shows once a feature uses it.** `Data.RULES` is a row for each rule with a switch, name in `Sim.rules` to the word on the switch. `pranks` is there since friends can be carried. The first feature that reads `rules.plagues` adds `plagues = "Plagues"`, in the same commit. With the row come its switch under *New expedition* and in *World rules* in the pause menu of whoever is chief, and with `pranks` also the option *Pranks* in the settings. Without any row there is no *World rules*. What the word alone does not tell a host goes into `Data.RULE_HELP` as one short line, which stands below it in both places. What is told when it is switched is in `Data.RULE_SAID`. `test_features` fails when a script in `scripts/sim/parts/` uses a rule that has no row.
+
+## Changing how the world runs
+
+A part that makes something faster, dearer or impossible for everybody does not touch the rule. It answers `mod(key)` with a factor, 1.0 being as always, and calls `Sim.mods_changed()` whenever an answer changes. `Sim.mod(key)` multiplies what all parts say and remembers it for the tick, so it may be asked for every machine. Clients get those that are not 1 in the slow state `mods` and ask `World.mod(key)`.
+
+`Data.MODS` is the whole list. A feature that needs another key adds it there, with its place in the rules and a row here, in one commit.
+
+| Key | Multiplies | Where |
+|---|---|---|
+| `machines` | Speed of everything that crafts, mines and pumps | `Sim.faith_boost` |
+| `streams` | 0: belts, machines and power stand still. Only 0 or 1 | `Factory.tick` |
+| `digging` | Harvesters, giants and spires | `_harvester`, `_giant`, `Factory.tick`. `machines` does not touch a spire: it digs |
+| `harvesters` | Harvesters and giants without spires. 0: they fill no more | `_harvester`, `_giant` |
+| `strike` | How hard eyes, bows and watchmen strike | `_towers`, `_guard` |
+| `sight` | How far eyes see | `_towers` |
+| `market` | Goods sold before the price falls | `Sim.depth`, `Guess` |
+| `pace` | Walking and running | Client: `Player._physics` |
+| `run` | 0: nobody runs | Client: `Player._physics`, `Player.tick` |
+| `stores` | What stores hold | `Sim.hub_cap` |
+| `regrow` | Manna that falls again | `_progress` |
+| `research` | Talents a technology costs. Items, psalms and charters stay | `Sim.tech_cost`, `World.tech_cost` |
+| `serpent_ears` | How fast noise calls serpents, old ones too | `_second`, `_giant` |
+| `serpents` | 0: noise calls none and no rogue comes. The ram's horn and a digging giant still do | `_second` |
+| `raids` | Clock to the next raid | `_raid_second` |
+| `contracts` | Clocks of contracts | `_contracts_second` |
+| `thirst` | Water lost | `_thirst` |
+| `wane` | How fast curses pass. 0: they neither pass nor act | The part `fruit` |
+| `sun` | Light for sunflowers | `Sim.sunlight` |
+| `halo` | 0: no player's halo works. Raiders keep theirs | `_players`, request `shield`, `Player.command` |
+| `flight` | 0: nobody flies. Whoever is aloft has `Data.FOLD` seconds to come down | Request `enter`, `Sim._wings`, `Player._aim` |
+| `build_cost` | Materials to build, chariots and carts among them, rounded up, never below the usual price because taking down gives that back. Mending stays | `Sim.cost_of`, `_build_room`, `World.build_cost`, the part `chariots` |
+
+What differs from place to place or from recipe to recipe is not a mod. The feature changes that in its own part.
+
+**Ground nobody may build on**: append `[middle, metres]` to `Factory.keep_out`, on the host in the part and on clients in the feature. It is a square, tested against the middle of each tile, and the factory does not save it. Deliveries and giants keep off it, too.
+
+**A tree of a feature**: `w.garden.root(where, thickness, side)` makes its trunk solid and keeps grass and trees off a square of `side` tiles, `unroot` takes that back. The feature draws it, and adds `[model, transform]` to `w.statics` for the rays.
+
+**Beside the gauges**: add to `hud.vitals`, the row on the sill, and set `hud.keep_vitals` while it is to be seen, for new players have no gauges yet.
 
 ## What a client is told about machines
 
@@ -150,7 +202,7 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 
 **A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either. On the client, whoever climbs on or off by themselves goes through `Player.climb(request, args, entity, seat, at)`: it shows the result at once and then asks the host how things stand, so a part that refuses need not say so. Never call `be_held` for that, a refusal would leave them sitting there for good. Who drives carries nobody, getting in sets them down. Riders and those who sit may. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
 
-**A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". A key: see below. A rule for the host: a row in `Data.RULES`, see "World rules". Its keys go into the README with it. The new row in `Sim.PARTS` also keeps builds without the feature out of worlds that have it. A message or action that changes without a new part needs `Net.WIRE` raised by one, see "Same number, other build" in `docs/NETWORKING.md`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
+**A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". Something it changes for the whole world: `Sim.mod`, see "Changing how the world runs". A key: see below. A rule for the host: a row in `Data.RULES`, see "World rules". Its keys go into the README with it. The new row in `Sim.PARTS` also keeps builds without the feature out of worlds that have it. A message or action that changes without a new part needs `Net.WIRE` raised by one, see "Same number, other build" in `docs/NETWORKING.md`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
 
 **A key for a feature**: one row in `Pad.EXTRA`, in the same commit as the feature, and its name in the feature's `command`. Nothing else: `Player`, `HUD`, the controller and hints with `{dye}` read the row.
 

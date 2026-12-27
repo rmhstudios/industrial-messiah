@@ -7,7 +7,7 @@ var aura: Aura; var garden := Garden.new(); var tv := TerrainView.new(); var sky
 var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.stuck
 var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
-const FEATURES := {jawbone = "res://scripts/client/features/jawbone.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -89,6 +89,10 @@ func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empt
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
+## The mirrors of Sim.mod, Sim.cost_of and Sim.tech_cost.
+func mod(key: String) -> float: return st.get("mods", {}).get(key, 1.0)
+func build_cost(type: String) -> Dictionary: return Data.scaled(Data.build_cost(type, st.gifts), mod("build_cost"))
+func tech_cost(id: String) -> float: return Data.tech_cost(id, crew) * mod("research")
 ## What everybody looks like, by peer. Your own comes from your settings, see Look.
 var looks := {}
 static func mine() -> PackedByteArray: return Look.from_text(Settings.profile.look)
@@ -166,6 +170,7 @@ func _on(m: String, d: Variant) -> void:
 	match m:
 		"state":
 			var i := my_stat(); st = d; claims = d.claims; for k in st.players.size(): if st.players[k][0] == my_id: guess.caught_up(st.players[k][7]); if i[1] != "": for c in range(2, 7): st.players[k][c] = i[c]   # "me" is newer
+			if mod("halo") <= 0.0: me()["shield_on"] = false
 			_show_rubble(); _tell_features()
 		"me":
 			if d.is_empty() or d[5] < guess.mine: return   # older than what you did since

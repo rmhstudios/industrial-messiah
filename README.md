@@ -39,7 +39,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
-| C | kneel. Held on a running stream: lie down in it | | |
+| 1 to 9 | answer a question to the crew | C | kneel. Held on a running stream: lie down in it |
 | U | hold over a colour, let go: your robe takes it | | |
 | O | tablets: carve what you built, lay it again | | |
 
@@ -50,6 +50,10 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 **You start with nothing but a cottage in a box.** Press B, choose *Base*. Everything you own fits in what you build: racks and granaries for stores, a mast to trade, a bed to wake in. Rubble can be mended for half the price.
 
 **Work happens at stations.** You can read the research list anywhere, but learning needs the scriptorium. Harvesters come out of an ark, wheels of eyes and giants land on a great flower, and at a carpenter's shop everyone makes their own blade, halo, water skin, shepherd's crook, jawbone of an ass and golden bells. The jawbone sends friends and raiders flying. The bells go on a friend's back while you walk with broken steps behind them, and serpents hear them.
+
+**After a disaster the crew votes who shall bear it.** Keys 1 to 9 answer once, then they are tools again. With a free pointer or the controller (hold View, B) you can change your mind. During a raid nobody is asked, only when it is over. Whoever is chosen wears horns until the next raid is over, an hour at most. Raiders go for them first, they are harder to wound and hit harder. The chief can turn pranks off in *World rules*, and everyone can stay out of them in the settings.
+
+**The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the menu has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.
 
 **Halos stop fast blades.** Hold the attack for a slow one.
 
@@ -74,7 +78,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. On a serpent, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the seraph, RT to talk for as long as you hold it, B for the tongue of angels, X to dye your robe, also held, the left stick pressed for the tablets.
+While dismantling, RT or A takes a building away and B ends it. On a serpent, either stick steers and X lets go. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the seraph, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, X to dye your robe, also held, the left stick pressed for the tablets.
 
 | In windows | |
 |---|---|

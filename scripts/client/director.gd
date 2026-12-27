@@ -36,7 +36,7 @@ static func _crane(s: Sim, n: String, big := "leviathan") -> void:
 		"crane_small": e.lift = 0.84
 
 static func prepare(o: Dictionary) -> void:
-	var s := Net.sim; var n: String = o.shot; Stage.rich(s, 9, not n in ["shack", "home", "inside"] + STATION.keys())
+	var s := Net.sim; var n: String = o.shot; Stage.rich(s, 9, not n in ["shack", "home", "inside"] + STATION.keys() + FRUIT.keys())
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
@@ -44,7 +44,7 @@ static func prepare(o: Dictionary) -> void:
 	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
-	if n in ["crane_land", "crane_off"]: Stage.home(s, 5)
+	if n in ["crane_land", "crane_off"] or n in FRUIT: Stage.home(s, 5)
 	if n in STATION: _stations(s, n)
 	if n in CRANE: _crane(s, n, o.get("giant", "leviathan"))
 	if n == "drive": var e := s.spawn("harvester", _flat(s), o.get("giant", "leviathan")); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = 0.5; e.auto = true; e.state = "go"; e.target = e.pos + Vector2(-sin(0.5), -cos(0.5)) * 400.0
@@ -71,7 +71,9 @@ static func prepare(o: Dictionary) -> void:
 	if n == "ui": s.spawn("harvester", Vector2(30, 300)); s.spawn("airlifter", Vector2(-20, 330))
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
 	if n in ["fight", "bench", "frames"]: for i in 9: var e := s.spawn("enemy", Vector2(70 + (i % 3) * 3.0, 40 + i * 1.6), ["raider", "duelist", "champion"][i % 3]); e.house = i % 4; e.maxhp = 99999; e.hp = 99999
-	var cam_shot: Array = SHOTS.get(n, SHOTS.hub); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else (STATION[n][0] if n in STATION else cam_shot[0])))
+	s.parts.fruit.plant(); if n in FRUIT: s.parts.fruit.hang = ["discernment", "toil", 2]
+	if n == "fruit_shame": s.parts.fruit.hang = []; s.parts.fruit.eaten = {discernment = 1}; s.parts.fruit.curses = {shame = 1104.0, sweat = 390.0}; s.mods_changed()
+	var cam_shot: Array = SHOTS.get(n, SHOTS.hub); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else (STATION[n][0] if n in STATION else FRUIT.get(n, cam_shot[0]))))
 
 func start() -> void:
 	if a.shot == "eyes": _eyes(); return
@@ -81,6 +83,9 @@ func start() -> void:
 	if a.shot == "bow": _bow(); return
 	if a.shot == "blink": _blink(); return
 	if a.shot == "people": _people(); return
+	if a.shot == "horns": _horns(); return
+	if a.shot in FRUIT: _fruit(); return
+	if a.shot in ["chronicle", "leaf"]: _chronicle(); return
 	if a.shot == "works": _works(); return
 	if a.shot == "sold": _sold(); return
 	if a.shot == "smite": _smite(); return
@@ -134,7 +139,7 @@ func _staged(how: int) -> int:
 	var c: Part = Net.sim.parts.chariots; var f := w.feature("chariots"); var ids: Array = c.stops.keys(); var q: Dictionary = c.list[2]; c.stops[ids[0]].name = "Abel-beth-maachah II"
 	q.name = "Kibroth-hattaavah II"; q.orders = [] if how == 1 else range(6).map(func(i): return [ids[i % 2], i % 3, 45]); q.at = 1 if how != 1 else 0; q.say = "Burns low, 58 s"; f.state(c.state() if how < 3 else {}); f.at = ids[0] if how == 2 else q.id; f._adding = how == 1; return q.id
 ## `--shot chariots`: the golden track and what runs on it, a row of pictures: `--only far,bend`. `--eye x,y,z,lx,ly,lz` takes one, in metres
-## from the first corner of the track.
+## from the first corner of the track. `--curse shame` lies on everybody.
 const FIRE := {
 	far = [Vector3(-9, 13, 40), Vector3(22, 0, 10), 55], low = [Vector3(38, 2.2, 10), Vector3(20, 1, 10), 60], bend = [Vector3(3.4, 2.6, 5.4), Vector3(1.4, 0, 1.2), 50], switch = [Vector3(21.5, 3.4, 5.6), Vector3(17, 0, 1), 46], cross = [Vector3(29, 3.6, 27.5), Vector3(33, 0, 23), 48], end = [Vector3(30.2, 1.7, -10), Vector3(33, 0.3, -7), 50], slope = [Vector3(49, 2.4, 3), Vector3(46.5, 0, 15), 55], stop = [Vector3(56, 4.5, 12), Vector3(40, 2, -4), 50], lamp = [Vector3(28.0, 1.9, 27.4), Vector3(25, 1.0, 23.4), 45]}
 ## The same seen from a car: which chariot, which car, eye and look in its own frame, field of view.
@@ -148,7 +153,7 @@ func _turning(s: Sim, f, id: int) -> void:
 	print("SHOT chariots turn ", n)
 ## Through your own eyes, on the way: at the reins, on a bench, and at the reins while head and tail change places.
 func _aboard(s: Sim, f, id: int, n: String) -> void:
-	var p := w.player; var k: int = 1 if n == "seat" else f.REINS; for q: Sim.P in s.held_by(id): if q.seat == k or n == "seat" and q.seat < f.REINS: s.let_go(q)   # any arm on that picture would be your own
+	var p := w.player; var k: int = 1 if n == "seat" else f.REINS; for q: Sim.P in s.held_by(id): if q.seat == k or n == "seat" and q.seat < f.REINS: s.let_go(q); w.ents.over[q.peer] = []   # any arm on that picture would be your own
 	s.hold(s.players[w.my_id], id, k); p.on = id; p.seat = k; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.pitch = -0.42; p.yaw = f.seat(id, k).basis.get_euler().y + (0.5 if k == 1 else 0.0); var draw := func(yes: bool) -> void: RenderingServer.render_loop_enabled = yes
 	draw.call(false); var saw := 0; s.fac.rails.pull(id, 1.0 if n != "over" else 0.0, 0); for i in 40: await get_tree().process_frame
 	if n == "over": s.fac.rails.turn(id); for i in 200: await get_tree().process_frame; if f._turned: break
@@ -161,6 +166,7 @@ func _chariots() -> void:
 	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.hud.visible = o_hud(); var s := Net.sim; var c: Part = s.parts.chariots; var f := w.feature("chariots"); var p := w.player; var o := Vector2(Stage.LOOP) * 2.0; p.pos = w.terrain.at(o + Vector2(20, 5))
 	var g := func(v: Vector3) -> Vector3: var at := o + Vector2(v.x, v.z); return Vector3(at.x, w.terrain.height(at.x, at.y) + v.y, at.y)
 	for i in 2: var q := s.join(2 + i, ["Benjamin", "Ruth"][i]); q.guise = Look.any(5 + i); w.looks[2 + i] = q.guise; s.hold(q, c.list[0].id, [8, 0][i]); q.anim = [Figures.RIDE, Figures.SIT][i]
+	if a.has("curse"): s.parts.fruit.curses[a.curse] = 600.0; s.mods_changed()
 	if a.has("open"): f.at = c.list[1].id if not a.has("tab") else c.stops.keys()[0]; w.hud.open("chariots")
 	RenderingServer.render_loop_enabled = false; for i in 90: await get_tree().process_frame   # nobody looks yet
 	RenderingServer.render_loop_enabled = true; var own := String(a.get("eye", "")).split_floats(","); var names: Array = ["eye"] if own.size() == 6 else FIRE.keys() + BESIDE.keys() + ["reins", "seat", "over"]
@@ -417,6 +423,59 @@ func _people() -> void:
 		if s < when: continue
 		when += 0.1; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%d.png" % n); n += 1
 	get_tree().quit()
+## Five evenings of a chronicle, and for the window three pages, one of them written.
+func tale(q: String) -> void:
+	var f := w.feature("chronicles"); var r := RandomNumberGenerator.new(); r.seed = 4; var long := "Bartholomew the Meekest o"; var say := func(k: String, who: String, x: Array, day: int) -> String: return Verses.say(k, who, x, 12, day, r)
+	if q == "reading": f._tell(9, [say.call("called", long, [long], 9)], 0); return
+	for i in 5: f._tell(77 + i, [["joined", []], ["starved", []], ["research", ["hooks"]], ["friend_sold", [long]], ["horn_eaten", []], ["giant_lost", ["leviathan"]]].slice(0, 2 + i % 5).map(func(k): return say.call(k[0], ["Ilyra", long][i % 2], k[1], 77 + i)), 0)
+	f._lines.clear(); if f.pages.is_empty(): for i in 3: f.put({key = "ate", line = say.call("ate", long, ["frogs"], 77 + i), day = 77 + i, tex = Mats.tex("noise"), kept = 2 * int(i == 1)})
+## `--shot chronicle`: a line read over the garden, then the window with days and pages that were really taken. `--shot leaf`: one page large, and the same page kept.
+func _chronicle() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; cam = p.cam; w.hud.visible = true; var f := w.feature("chronicles"); var out := String(a.out).trim_suffix(".png"); var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + n + ".png"); print("SHOT ", a.shot, n)
+	place(); for i in 6: await get_tree().process_frame
+	if a.shot == "chronicle": f._tell(9, ["And it came to pass in the ninth day, that Dana removed the stream, and the fires went cold."], 0); while f._t < 1.0: await get_tree().process_frame
+	if a.shot == "chronicle": await snap.call("_read"); f._lines.clear()
+	var many := [["worm_slain", "And Dana slew the serpent, and spake of it at supper, and the day after also.", 9], ["raid_won", "And the men of the House of Hiddekel came one way, and fled seven ways.", 10], ["friend_sold", Verses.fill("And {who} knew not {other}, for there was silver in the matter.", {who = "Bartholomew the Meekest o…", other = "Bartholomew the Meekest o…"}), 77]]
+	for q in many if a.shot == "chronicle" else many.slice(0, 1): w._on("page", q); w._on("page", q); place(); var n: int = f.pages.size(); for i in 90: if f.pages.size() == n: await get_tree().process_frame
+	print("PAGES ", f.pages.size(), " waiting ", f._due.size()); if a.shot == "chronicle": tale("chronicles")
+	w.hud.open("chronicles"); for i in 12: await get_tree().process_frame
+	if a.shot == "leaf":
+		if f.pages.is_empty(): print("ERROR no page"); get_tree().quit(1); return
+		f.keep(f.pages[0]); for i in 90: if f.pages[0].kept == 1: await get_tree().process_frame
+		f._large(f.pages[0])
+	for i in 12: await get_tree().process_frame
+	await snap.call(""); get_tree().quit()
+## `--shot horns`: three friends, one of them the scapegoat, and the question that did it. From before and behind, as they fall, on the ground, and
+## what whoever wears them sees.
+func _horns() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; cam = p.cam; w.hud.visible = true; var s := Net.sim; var at := Vector2(0, 178); p.pos = w.terrain.at(at + Vector2(0, 30)); cam.fov = 40.0; var mid := w.terrain.at(at)
+	for i in 3: var q := s.join(2 + i, ["Ilyra", "Tahn", "Ruth"][i]); q.pos = w.terrain.at(at + Vector2(i * 0.95 - 0.95, 0.25 * absf(i - 1.0))); q.yaw = PI + 0.25 * (1.0 - i); q.look = q.yaw; w.looks[q.peer] = Look.any(41 + i * 3)
+	var goat: Scapegoat = s.parts.scapegoat; w._on("vote", ["goat", Data.GOAT.ask, ["Ilyra", "Tahn", "Ruth", "Nobody"], 30.0, true]); goat.goat = "Tahn"; goat.time_left = 3600.0; var begun := t
+	for q in [["front", 1.0, 2.0], ["back", -1.0, 0.5], ["fall", -1.0, 0.0], ["down", -1.0, 1.5], ["sight", 1.0, 1.5]]:
+		if a.has("only") and not q[0] in String(a.only).split(","): continue
+		if q[0] == "fall": goat.goat = ""; while w.feature("scapegoat").who != "": await get_tree().process_frame
+		if q[0] == "sight": goat.goat = w.my_stat()[1]; goat.time_left = 3600.0; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.yaw = 0.0; p.body_yaw = 0.0
+		else: var eye := w.terrain.at(at + Vector2(0.35, 3.4 * q[1])); eye.y = mid.y + 1.75; cam.look_at_from_position(eye, mid + Vector3(0, 1.25 if q[0] != "down" else 0.75, 0))
+		begun = t; while t - begun < q[2] + 0.4: await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0]); print("SHOT horns ", q[0])
+	get_tree().quit()
+## The tree of the forbidden fruit: beside the first home, by night from afar, eaten through your own eyes (with --hud) and what came of it.
+const FRUIT := {fruit = 0.33, fruit_night = 0.93, fruit_eat = 0.33, fruit_shame = 0.36}   ## name: clock
+func _fruit() -> void:
+	var p := w.player; p.control = false; p.camera_owned = false; cam = p.cam; w.hud.visible = o_hud(); var f := w.feature("fruit"); var c: Vector2 = f.at; var d := -c.normalized(); var side := d.orthogonal(); var g := func(q: Vector2, up: float) -> Vector3: return w.terrain.at(q) + Vector3.UP * up
+	p.pos = g.call(c + d * 6.0 + side * 0.8, 0.0); p.body_yaw = atan2(d.x, d.y); cam.fov = 60.0; var s := Net.sim; var hang: Vector3 = f._fruit.transform * f.HEART; var under := Vector2(hang.x, hang.z)
+	match a.shot:
+		"fruit": cam.look_at_from_position(g.call(c - d * 1.0 + side * 10.5, 1.8), g.call(c + d * 3.0, 3.4)); cam.fov = 74.0
+		"fruit_night": p.pos = g.call(c - d * 90.0, 0.0); cam.look_at_from_position(g.call(c + d.rotated(TAU * 0.375) * 60.0, 3.0), g.call(c, 3.5)); cam.fov = 50.0
+		"fruit_eat": p.pos = g.call(under + d * 2.1 + side * 0.2, 0.0); p.control = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; var v := under - p.p2(); p.yaw = atan2(-v.x, -v.y); p.body_yaw = p.yaw; p.pitch = atan2(hang.y - p.pos.y - 1.65, v.length())
+		"fruit_shame":
+			var at := Vector2(0, 178); cam.fov = 40.0
+			for i in 3: var q := s.join(2 + i, ["Ilyra", "Tahn", "Ruth"][i]); q.pos = g.call(at + Vector2(i * 0.95 - 0.95, 0.25 * absf(i - 1.0)), 0.0); q.yaw = PI + 0.25 * (1.0 - i); q.look = q.yaw; w.looks[q.peer] = Look.any(41 + i * 3)
+			p.pos = g.call(at + Vector2(0, 30), 0.0); cam.look_at_from_position(g.call(at + Vector2(0.3, 3.6), 1.6), g.call(at, 0.95))
+	RenderingServer.render_loop_enabled = false; var begun := t; while t - begun < 1.5: await get_tree().process_frame   # nobody sees how it comes to this
+	if a.shot == "fruit_eat": f.use(p.target); while f.hold < Data.FRUIT.hold * 0.5 - 0.4: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true; for i in 12: await get_tree().process_frame
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out); print("SHOT ", a.shot); get_tree().quit()
 ## `--shot sold`: somebody on your shoulder, in the air, in a stream, and you on theirs, all through the real rules. `--who 3,8` dresses the two,
 ## `--only carry,throw,bar,float,burrow` takes just those.
 func _sold() -> void:
@@ -656,7 +715,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "carve", "dye", "glide", "chariots"]: t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "carve", "dye", "glide", "chariots"] + FRUIT.keys(): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -702,7 +761,11 @@ func _census() -> void:
 	get_tree().quit()
 ## Hitch hunt: crosses the planet at the speed of an ornithopter while things are built, wrecked, fought over and saved.
 func flight() -> void:
-	Probe.next(t); if frames == 60: Probe.parts.clear(); Probe.worst.clear()   # the first second is loading
+	Probe.next(t); var clock := Time.get_ticks_usec(); if frames == 60: Probe.parts.clear(); Probe.worst.clear()   # the first second is loading
+	if a.has("pages"):   # with a screen: from one frame to the next, a great moment every ten seconds. The garden is not drawn, or software Vulkan would hide everything else
+		get_viewport().disable_3d = true; if frames > 60: Probe.parts.get_or_add("whole", PackedInt32Array()).append(clock - _last)
+		if a.pages == "x" and frames % 600 == 200: w._on("page", ["worm_slain", "And the serpent was slain, and they measured it twice; and the second time it was longer.", frames])
+	_last = clock
 	var x := -800.0 + fmod(t * 45.0, 1600.0); var e := Vector3(x, 0, sin(t * 0.4) * 260.0); e.y = w.terrain.height(e.x, e.z) + 12.0; w.player.pos = e; cam.look_at_from_position(e, e + Vector3(20, -3, cos(t * 0.4) * 8.0)); var s := Net.sim; var k := frames % 120
 	if a.has("lay"): _hanging()
 	if k == 20: s.request(1, "line", ["belt2", range(20).map(func(i): return [Vector2i(-60 + i, 60 + (frames / 120) % 30), 0])])
@@ -714,7 +777,7 @@ func flight() -> void:
 	if k == 100: var L := ["build", "research", "market", "map", "stores", "deeds"]; Probe.go(); w.hud.tab = L[frames / 120 % 6]; w.hud._rebuild(true); Probe.lap("window " + w.hud.tab)
 	if k == 110: w.hud.close(); w.player.control = false
 	if frames % 700 == 0: Probe.go(); s.to_save(false).duplicate(true); s.fac.capture(); Probe.lap("save")
-	if t > float(a.get("seconds", "40")) and not done: done = true; Probe.report(); get_tree().quit()
+	if t > float(a.get("seconds", "40")) and not done: done = true; print("PAGES ", w.feature("chronicles").pages.size()); Probe.report(); get_tree().quit()
 
 ## `--shot frames --lay`: from the third second a tablet of 1024 pieces hangs at the crosshair for five seconds and moves on by a tile every
 ## five frames. Then it is laid where all of it can stand, and taken back three seconds later. --hole: a stream lies in its hall by then,
@@ -763,8 +826,8 @@ static func _flat(s: Sim) -> Vector2:
 
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
-const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, workshop = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, crafter = 0, port = 0, pause = 0, rules = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
-const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "voices", "silent", "dead_silent", "finale"]
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, workshop = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, chariots = 0, chariots_stop = 0, chariots_new = 0, chariots_none = 0, crafter = 0, port = 0, pause = 0, rules = 0, chronicles = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
+const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "reins", "carried", "wade", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "reading", "fruit", "curses", "voices", "silent", "dead_silent", "finale"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -794,6 +857,8 @@ func _ui() -> void:
 			"prompt": p.target = {use = "stores", text = "Open the stores"}
 			"reins": p.on = _staged(0); p.seat = 8
 			"chariots", "chariots_new", "chariots_stop", "chariots_none": _staged(["chariots", "chariots_new", "chariots_stop", "chariots_none"].find(q))
+			"fruit": s.parts.fruit.plant(); s.parts.fruit.hang = ["discernment", "toil", 2]; p.target = {by = "fruit", use = "bite", text = "Eat (hold)"}
+			"curses": p.weapon = 1; m[2] = 44.0; m[3] = {raw_spice = 100}; s.parts.fruit.curses = {toil = 1187.0, shame = 640.0, sweat = 59.0}
 			"carried": p.target = {text = "{jump} break free from " + "W".repeat(24), bar = 0.5}   # no name is longer
 			"wade":   # the usual row at its longest, and one key more
 				p.control = true; p.grounded = true
@@ -810,8 +875,15 @@ func _ui() -> void:
 			"rank": h.prophecy(9); secs = 1.4
 			"dead", "dead_silent": p.dead = true; m[2] = 0.0; m[4] = 7.0; if q == "dead_silent": Net.quiet = 99.0
 			"chat": h.toast("Ilyra   The harvester is full, I bring it home", "chat"); h.toast("Tahn   Serpent at the second field", "chat"); h._chat(true); h.chat.text = "On my way"
+			"vote", "voted", "votes":
+				w._on("vote", ["ui", Data.GOAT.ask, ["Ilyra", "Tahn", "Bartholomew the Meek", "Nobody"] if q != "votes" else ["Ilyra", "Tahn", "Bartholomew the Meek", "Ruth", "Obadiah", "Noah", "Esther", "Dorcas", "Nobody"], 30.0, true]); w.feature("votes").step(9.0)
+				if q == "voted": w.feature("votes")._choose(2)
+				elif q == "votes": w._on("vote_end", ["ui", 2, [["Ilyra", 2], ["Tahn", 2], ["Bartholomew the Meek", 0], ["Ruth", 2], ["Obadiah", 2], ["Noah", 8], ["Esther", 8], ["Dorcas", 0]]])
 			"crew": for x in h.toasts.get_children(): x.queue_free()
+			"reading": h.toast("Tahn joined the crew"); await get_tree().process_frame; tale("reading"); w.feature("chronicles").step(0.01); w.feature("chronicles").step(1.0)
 			"voices": Voice.staged = [[1, 0.12, true], [2, 0.08, false], [3, 0.15, true], [4, 0.03, true]]
+			"fruit": w.feature("fruit").use(p.target); w.feature("fruit").hold = 0.8; w.feature("fruit").step(0.001); await get_tree().process_frame; w.feature("fruit").step(0.0)
+			"curses": w.feature("fruit").step(0.01)
 			"silent": Net.quiet = 99.0; h.toast("Tahn   Serpent at the second field", "chat"); p.target = {use = "stores", text = "Open the stores"}
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 		if UI_WINDOWS.has(q):
@@ -819,17 +891,21 @@ func _ui() -> void:
 			if q in ["crafter", "port"]:
 				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}[q]: h.machine = b
 				h.open("machine")
+			elif q == "chronicles": tale(q); h.open(q)
 			else: h.open({tablets_name = "tablets", tablets_none = "tablets", chariots_stop = "chariots", chariots_new = "chariots", chariots_none = "chariots", build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
 			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
 			h.market_tab = i; if h.tab == "market": h._rebuild()
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
-		for l in _misfits(h): print("UI %s: %s" % [q, l])
+		w.feature("votes").step(0.0); for l in _misfits(h): print("UI %s: %s" % [q, l])
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if h.win: h.close()
 		if q == "reins": p.on = 0; p.seat = 0
+		if q in ["reading", "chronicles"]: var f := w.feature("chronicles"); f._lines.clear(); f.days.clear(); f.pages.clear(); f.step(0.0)
+		if q in ["fruit", "curses"]: s.parts.fruit.hang = []; s.parts.fruit.curses = {}; w.feature("fruit").state({}); p.target = {}; w.feature("fruit").step(0.0)
 		w.feature("tablets").unhang(); w.feature("tablets")._new = Rect2i()
 		Net.quiet = -1.0; Voice.staged = []; for i in 3: s.players.erase(2 + i)
 		if q == "chat": h._chat(false)
+		w._on("vote_end", ["ui", -2, []]); w.feature("votes").step(9.0)
 		if q == "more": Net.online = false; Pad.on = false; Pad._down = {}; Pad.changed.emit()
 		for x in h.toasts.get_children(): x.queue_free()
 		if "ban_t" in h: h.banner.visible = false
@@ -841,6 +917,7 @@ func _misfits(h) -> Array:
 	for c: UI.Plate in plates:
 		var r := c.get_global_rect(); if not all.encloses(r): out.append("plate off the picture %s in %s" % [r, h.root.size])
 		for o: UI.Plate in plates: if o.get_instance_id() > c.get_instance_id() and r.grow(-2.0).intersects(o.get_global_rect()) and ((not c in [h.banner, h.dead_box] and not o in [h.banner, h.dead_box]) or h.silent in [c, o] and h.dead_box in [c, o]) and not c.is_ancestor_of(o) and not o.is_ancestor_of(c): out.append("plates meet: %s and %s" % [_says(c), _says(o)])
+		var mid: Vector2 = h.radar.global_position + h.RC; if h.radar.is_visible_in_tree() and not c.is_ancestor_of(h.radar) and mid.distance_to(mid.clamp(r.position, r.end)) < h.RR: out.append("over the compass: %s" % _says(c))
 	var seen := []
 	for l: Control in h.root.find_children("*", "Label", true, false) + h.root.find_children("*", "Button", true, false) + h.root.find_children("*", "Control", true, false).filter(func(c): return c is UI.Keys):
 		if not l.is_visible_in_tree() or not _clearly(l) or l.get("text") == "" and l.get_child_count() == 0: continue
@@ -852,6 +929,7 @@ func _misfits(h) -> Array:
 		if sc is ScrollContainer: var b: Rect2 = sc.get_global_rect(); if r.position.x < b.position.x - 1.0 or (sc as ScrollContainer).horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED and r.end.x > b.end.x + 1.0: out.append("cut off at the side: %s" % _says(l))
 		if sc is ScrollContainer and not (sc.get_global_rect() as Rect2).encloses(r): continue
 		if holder and not holder.get_global_rect().grow(1.0).encloses(r): out.append("outside its plate: %s" % _says(l))
+		if l is Label and (l as Label).get_line_count() > 1 and (l as Label).get_line_height() + l.get_theme_constant("line_spacing") < l.get_theme_font_size("font_size"): out.append("lines run into each other: %s" % _says(l))
 		if l is Label and (l as Label).autowrap_mode == TextServer.AUTOWRAP_OFF and not (l as Label).clip_text: var z := (l as Label).get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, (l as Label).get_theme_font_size("font_size")) * l.get_global_transform().get_scale(); r = Rect2(r.position + Vector2(((r.size.x - z.x) * 0.5) if (l as Label).horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER else ((r.size.x - z.x) if (l as Label).horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT else 0.0), 0.0), Vector2(z.x, r.size.y))
 		for o in seen:
 			if h.banner.is_ancestor_of(l) != h.banner.is_ancestor_of(o[0]) and (h.top.is_ancestor_of(l) or h.top.is_ancestor_of(o[0])): continue   # news slides out from behind the lintel

@@ -290,7 +290,7 @@ func _changed() -> void:
 	if not _here(): return
 	var f := get_viewport().gui_get_focus_owner(); if f is LineEdit and f.is_visible_in_tree(): return   # somebody is writing a name
 	if _sign() != _key: w.hud._rebuild.call_deferred()
-func _sign() -> Array: return [at, _adding, stops.duplicate(true), list.keys().map(func(id): return [id, list[id].name, list[id].orders.duplicate(true), list[id].at, w.ents.view.get(id, {}).get("house", 0)])]
+func _sign() -> Array: return [at, _adding, w.mod("build_cost"), stops.duplicate(true), list.keys().map(func(id): return [id, list[id].name, list[id].orders.duplicate(true), list[id].at, w.ents.view.get(id, {}).get("house", 0)])]
 func _ask(act: String, d: Array) -> void:
 	var wait := _guessed(d); if act == "stop_set": stops[d[0]] = [d[1] if d[1] or not stops.has(d[0]) else stops[d[0]][0], d[2], d[3]]
 	if wait.any(func(id): return _new.has(id)): _later = _later.filter(func(a): return act != "stop_set" or a[0] != act or a[1][0] != d[0]); _later.append([act, d])
@@ -336,7 +336,7 @@ func _stop(v: Control, id: int) -> void:
 	for k in Data.ITEMS: var bt := UI.button("", pick.bind(k), q[2] == k); bt.custom_minimum_size = Vector2(50, 50); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 28); ch.position = Vector2(11, 11); ch.size = Vector2(28, 28); bt.add_child(ch); g.add_child(bt)
 	v.add_child(g); var row := UI.h(12); v.add_child(row); if q[2]: row.add_child(UI.label(Data.ITEMS[q[2]].name, 15))
 	var goods := _goods(func(): return stock.get(id, {}), func(): return b.def.cap); goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(goods); v.add_child(UI.gap())
-	var f := UI.h(12); v.add_child(f); var cost: Dictionary = D.cost.duplicate(); for k in D.cart_cost: cost[k] = cost.get(k, 0) + D.cart_cost[k]
+	var f := UI.h(12); v.add_child(f); var cost := Rules.price(w.mod("build_cost"))
 	var price: float = D.price * float(Data.CREWS[w.crew].cost); var buy := UI.button("Buy a chariot", func(): _ask("chariot_buy", [id]), true); f.add_child(buy); f.add_child(UI.cost(cost, w.st.storage, price, w.st.credits)); f.add_child(UI.gap())
 	w.hud.live.append(func(): buy.disabled = w.fac.stop_tile(b) == Vector2i.MAX or w.st.credits < price or w.cant_afford(cost) != "" or list.size() >= D.max); w.hud.live.back().call()
 	f.add_child(UI.button("Rotate", func(): _ask("rotate", [id]))); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [_real.get(id, id)]); w.hud.close()))
@@ -345,7 +345,7 @@ func _chariot(v: Control, id: int) -> void:
 	var c: Dictionary = list[id]; var e: Dictionary = w.ents.view.get(id, {}); var carts: int = e.get("house", 1); var top := UI.h(12); v.add_child(top); top.add_child(_title(c.name, func(t): c.name = t; _ask("chariot_name", [id, t])))
 	var say := UI.label("", 15, UI.BAD); say.size_flags_horizontal = Control.SIZE_EXPAND_FILL; say.clip_text = true; say.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; top.add_child(say); w.hud.live.append(func(): say.text = list[id].say if list.has(id) else ""); w.hud.live.back().call()
 	var load := UI.h(12); v.add_child(load); var goods := _goods(func(): return list[id].load if list.has(id) else {}, func(): return carts * D.cart); goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL; load.add_child(goods)
-	if carts < D.carts: load.add_child(UI.cost(D.cart_cost, w.st.storage)); var b := UI.button("Add a cart", func(): Net.send("chariot_cart", [id, 1])); load.add_child(b); w.hud.live.append(func(): b.disabled = w.cant_afford(D.cart_cost) != "" or speed(id) > 0.0); w.hud.live.back().call()
+	if carts < D.carts: var due := Data.scaled(D.cart_cost, w.mod("build_cost")); load.add_child(UI.cost(due, w.st.storage)); var b := UI.button("Add a cart", func(): Net.send("chariot_cart", [id, 1])); load.add_child(b); w.hud.live.append(func(): b.disabled = w.cant_afford(due) != "" or speed(id) > 0.0); w.hud.live.back().call()
 	if carts > 1: var b := UI.button("Take a cart off", func(): Net.send("chariot_cart", [id, -1])); load.add_child(b); w.hud.live.append(func(): b.disabled = speed(id) > 0.0); w.hud.live.back().call()
 	v.add_child(UI.line()); var rows := UI.v(6)
 	if c.orders.is_empty() and not _adding: rows.add_child(UI.label("It stands until you give it a stop.", 15, UI.DIM))

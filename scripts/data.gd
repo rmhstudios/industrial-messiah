@@ -27,11 +27,50 @@ const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 
 
 ## Rules of the world with a switch, by the name on it. A row comes with the first feature that reads the rule. No row: no switch, no
 ## window, no option. tests/unit.gd reminds you.
-static var RULES := {pranks = "Pranks"}
+static var RULES := {pranks = "Pranks", fruit_free = "Anyone may eat of the forbidden fruit"}
 ## What the word alone does not tell whoever decides about it. Not every rule needs one.
 const RULE_HELP := {pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
 const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
+
+## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
+const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost"]
+const FOLD := 20.0                 ## seconds to come down once nobody can fly
+
+const VOTE_SHOWN := 6.0             ## seconds everybody may read who voted for what, before the next question
+## The chronicle. dusk: the hour it is read. lines: chosen then, most: kept of a day, days: kept in all, again: days before a kind is told
+## anew. cut: seconds in which a stream taken away is the cause of cold fires, horn: in which the horn is to blame for the serpent. each:
+## seconds a line is read.
+const CHRONICLE := {dusk = 0.75, lines = 4, most = 6, days = 60, again = 3, cut = 60.0, horn = 180.0, each = 5.0, names = 300, rows = 300}
+
+## The scapegoat. lost: buildings destroyed within `within` seconds that are a disaster. Seconds: vote, time: how long horns stay at most.
+## near: metres from which raiders want whoever wears them. ward: what is left of a wound, might: what a blow is multiplied with.
+const GOAT := {ask = "Who shall bear the blame?", lost = 8, within = 120.0, vote = 30.0, time = 3600.0, near = 45.0, ward = 0.75, might = 1.25, rest = 300.0, gather = 20.0}
+
+## The forbidden fruit. Metres: nearest and farthest from home, half the side of the ground nobody may build on, how near you must be to eat.
+## Seconds: how long to hold, how long a curse lasts. `most`: how often a gift can be had. Gifts add up, a curse multiplies what it names in `MODS`.
+## `never`: pairs that would only undo each other. `hulls`: half the width and length of what may be parked where it would grow.
+const FRUIT := {away = 16.0, far = 90.0, room = 7.0, reach = 9.0, hold = 1.5, curse = 1200.0, most = 2,
+	hulls = {harvester = Vector2(3.5, 6.5), wreck = Vector2(3.5, 6.5), thopter = Vector2(6, 6), airlifter = AIRLIFTER.half},
+	gifts = {
+		fruitfulness = {name = "Fruitfulness", say = "Machines %d %% faster", key = "machines", gain = 0.03},
+		abundance = {name = "Abundance", say = "Harvesters and spires dig %d %% faster", key = "digging", gain = 0.02},
+		dominion = {name = "Dominion", say = "Eyes, bows and watchmen strike %d %% harder", key = "strike", gain = 0.15},
+		discernment = {name = "Discernment", say = "The market takes %d %% more before prices fall", key = "market", gain = 0.01},
+		lightness = {name = "Lightness", say = "Everybody walks and runs %d %% faster", key = "pace", gain = 0.06},
+		increase = {name = "Increase", say = "Stores hold %d %% more", key = "stores", gain = 0.20},
+		husbandry = {name = "Husbandry", say = "Fields grow back %d %% faster", key = "regrow", gain = 0.15},
+		understanding = {name = "Understanding", say = "Research costs %d %% fewer talents", key = "research", gain = -0.02}},
+	curses = {
+		thorns = {name = "Thorns and thistles", say = "Machines a quarter slower", mods = {machines = 0.75}},
+		sweat = {name = "Sweat of thy face", say = "Nobody can run", mods = {run = 0.0}},
+		enmity = {name = "Enmity", say = "Serpents hear twice as well", mods = {serpent_ears = 2.0}},
+		nakedness = {name = "Nakedness", say = "No halo works", mods = {halo = 0.0}},
+		dust = {name = "Dust", say = "Harvesters a third slower", mods = {harvesters = 0.667}},
+		exile = {name = "Exile", say = "Nobody can fly", mods = {flight = 0.0}},
+		toil = {name = "Toil", say = "Building costs half as much again", mods = {build_cost = 1.5}},
+		shame = {name = "Shame", say = "Robes turn to fig leaves", mods = {}}},
+	never = [["fruitfulness", "thorns"], ["abundance", "dust"], ["lightness", "sweat"]]}
 
 ## A friend on the shoulder. reach: metres to lift from. pace: times the carrier's walk. kicks, most: what frees them, presses or seconds. rest: seconds until
 ## anybody may lift them again. throw: m/s ahead and up. silver, again: talents for a friend, and seconds until the same one is worth any. gone, height, fall:
@@ -497,6 +536,11 @@ static func tile_cost(type: String, pos: Vector2i, cost: Dictionary) -> Dictiona
 ## A whole line of them, `path` holds [tile, rot].
 static func line_cost(type: String, path: Array, cost: Dictionary) -> Dictionary:
 	var r := {}; for q in path: var c := tile_cost(type, q[0], cost); for k in c: r[k] = r.get(k, 0) + c[k]
+	return r
+## The same, dearer. Never cheaper, because taking a building down gives back its full price.
+static func scaled(cost: Dictionary, k: float) -> Dictionary:
+	if k <= 1.0: return cost
+	var r := {}; for i in cost: r[i] = ceili(cost[i] * k)
 	return r
 ## Where research, vehicles and gear come from. An old hub does the work of the first two.
 const HUB_DOES := ["study", "garage", "airfield", "workshop"]

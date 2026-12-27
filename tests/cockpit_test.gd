@@ -210,6 +210,106 @@ func test_seats() -> void:
 	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
 	n3.free(); v.free(); p.free()
 
+## An illuminated page: its file, its name, and that everything the chronicle may say has room on it.
+func test_leaf() -> void:
+	var dir := "user://test_pages_%d" % (randi() % 100000); var path := dir + "/deep/one.png"; var img := Image.create(320, 200, false, Image.FORMAT_RGBA8); img.fill(Color.CORAL)
+	ok(Leaf.write(img, path) == OK, "written into a folder that was not there"); var back := Image.load_from_file(path); ok(back != null and back.get_size() == Vector2i(1600, 2000) and back.get_format() == Image.FORMAT_RGB8, "and it is a picture of that size"); ok(img.get_size() == Vector2i(320, 200), "the picture it came from stays as it was")
+	Engine.print_error_messages = false; var e := Leaf.write(img, path + "/two.png"); Engine.print_error_messages = true; ok(e != OK, "a file in the way is said so");   # the engine would complain about it, too
+	DirAccess.remove_absolute(path); DirAccess.remove_absolute(dir + "/deep"); DirAccess.remove_absolute(dir)
+	var f := Leaf.file(9, "worm_slain"); ok(f.begins_with("user://pages/day-009-worm_slain-") and f.ends_with(".png") and f.length() == "user://pages/day-009-worm_slain-153012.png".length(), f)
+	var odd := Leaf.file(9, "../../a/b\\c:..d").trim_prefix("user://pages/"); ok(not "/" in odd and not ".." in odd and not "\\" in odd and not ":" in odd, odd)
+	var had := DirAccess.dir_exists_absolute("user://pages"); DirAccess.make_dir_recursive_absolute("user://pages"); var made := []; for i in 12: var one := Leaf.file(9, "test_twice"); made.append(one); FileAccess.open(one, FileAccess.WRITE).store_8(1)
+	var other := {}; for q in made: other[q] = 1; DirAccess.remove_absolute(q)
+	ok(other.size() == 12 and made.all(func(q): return q.ends_with(".png")), "kept within one second they do not write over each other: %s" % [other.keys()]); if not had: DirAccess.remove_absolute("user://pages")
+	var P = load("res://scripts/client/features/chronicles.gd").Press; P._come(PackedByteArray([1]), 999); ok(P.mail.is_empty(), "an answer nobody waits for is not kept")
+	var long := "W".repeat(40); var small := 0; for k in Verses.GREAT:
+		for q in Verses.ROWS[k][1]:
+			var said := Verses.fill(q, Verses.words(k, long, [long], 12, 77)); var l := Leaf.lay(said); small += int(l.px < 64); ok(l.fits, "no room for: " + said)
+			var again: String = said.left(1) + " ".join(l.rows.map(func(r): return r[1])); ok(again.replace(" ", "") == said.replace(" ", ""), "nothing is lost of: " + said)
+			for r in l.rows: var wide: float = UI.font("title", 600).get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, l.px).x; ok(r[0].x + wide <= 1460.5 and r[0].x >= (470.0 if r[0].y < 1530.0 else 140.0) and r[0].y + l.px <= Leaf.LOW, "inside the border: %s" % [r])
+	ok(Leaf.lay("And it was so.").px == 64 and Leaf.lay("And they laughed. ".repeat(30)).px < 64, "small letters only when it must be"); ok(Leaf.lay("").rows.is_empty() and Leaf.lay("A").rows.is_empty(), "nothing to say is no trouble")
+	var book = load("res://scripts/client/features/chronicles.gd").new(); for i in 14: book.put({key = "worm_slain", day = i, line = str(i), tex = null})
+	ok(book.pages.size() == 12 and book.pages[0].day == 13 and book.pages[-1].day == 2, "the last twelve are kept, newest first"); book.free()
+## A line or a field is as good as its worst tile, not as its first.
+func test_line() -> void:
+	var s := Sim.new(5); s.fac.keep_out = [[Vector2(41, 41), 7.0]]; var w := Hall.new(); w.fac = s.fac; w.terrain = s.terrain; var p := w.player; p.w = w; var no := "Nothing may stand by the tree"
+	p.build = "belt1"; p.path = []; for x in range(14, 28): p.path.append([Vector2i(x, 20), 0])
+	ok(s.fac.can_place("belt1", Vector2i(14, 20)) == "" and p._blocked() == no, "a stream drawn past the tree: \"%s\"" % p._blocked()); p.path = p.path.slice(0, 3); ok(p._blocked() == "", "beside it: \"%s\"" % p._blocked())
+	s.fac.add("belt1", Vector2i(15, 20), 0); ok(p._blocked() == "", "over a stream that runs the same way"); s.fac.add("crate", Vector2i(16, 20), 0); ok(p._blocked() == "Something is in the way", "not through a chest"); s.fac.remove(s.fac.at(Vector2i(16, 20)))
+	p.build = "floor"; p.path = []; for y in 2: for x in range(10, 19): p.path.append([Vector2i(x, 14 + y * 4), 0])
+	ok(s.fac.can_place("floor", Vector2i(10, 14)) == "" and p._unfit() == no, "a floor into its square: \"%s\"" % p._unfit()); p.path = p.path.filter(func(q): return q[0].x < 17); ok(p._unfit() == "", "and outside: \"%s\"" % p._unfit())
+	for y in range(8, 11): for x in range(8, 11): s.fac.add("floor", Vector2i(x, y), 0)
+	s.fac.add("panel", Vector2i(8, 8), 0); p.build = "roof"; p.path = []; for y in range(8, 11): for x in range(8, 11): p.path.append([Vector2i(x, y), 0])
+	ok(p._unfit() == "", "a roof rests on what is laid before it: \"%s\"" % p._unfit()); p.path.append([Vector2i(11, 8), 0]); ok(p._unfit() == "Needs a mosaic floor", "not over nothing: \"%s\"" % p._unfit()); p.free()
+## The whole world as a client has it: the tree, eating, what is told of it, and fig leaves.
+func test_fruit_seen() -> void:
+	var was: Array = [Settings.temp, Settings.v.guide]; Settings.temp = true; var s := Sim.new(5); s.join(1, "Ada"); s.join(2, "Ben"); var t: Fruit = s.parts.fruit; var A: Sim.P = s.players[1]; Net.sim = s; var w := World.new(); add_child(w); w.set_process(false); var d0 := s.welcome(1); d0.you = 1; d0.pos = A.pos; w.setup(d0)
+	s.emit = func(m, d, to = 0): if to in [0, 1]: w._on(m, d)
+	var f := w.feature("fruit"); var p := w.player; var h = w.hud; var tell := func() -> void: w._on("state", s.slow_state())
+	var e := func(on: bool) -> void: var k := InputEventKey.new(); k.physical_keycode = KEY_E; k.pressed = on; Input.parse_input_event(k); Input.flush_buffered_events()
+	var go := func(sec: float) -> void: for i in roundi(sec * 20.0): p._features(); p._aim(); f.step(0.05)
+	ok(f.at == t.at and not f._fruit.visible, "the tree stands where the host has it, without fruit"); ok(w.statics.any(func(q): return q[0] == "knowledge" and q[1].origin.distance_to(w.terrain.at(t.at)) < 0.01), "the rays know of it")
+	var tile := Vector2i((t.at / Data.TILE).floor()); ok(w.fac.can_place("belt1", tile + Vector2i(3, 0)) == "Nothing may stand by the tree" and s.fac.can_place("belt1", tile + Vector2i(3, 0)) == "Nothing may stand by the tree", "nor may anything be built there")
+	p.pos = w.terrain.at(t.at + Vector2(0.2, 0)); w.garden._boles(p.pos); var out: Vector2 = w.garden.nat.round(p.p2(), 0.35); ok(out.distance_to(t.at) > 0.9, "you are pushed out of the trunk, to %.2f m" % out.distance_to(t.at))
+	var grass := func() -> Array: var room: PackedByteArray = w.garden.nat.room_bytes(); return [Vector2i(60, 45), Vector2i(63, 45)].map(func(q): return room[(q.y + 512) * 1024 + q.x + 512])
+	ok(grass.call().min() > 0, "grass in the meadow: %s" % [grass.call()]); w.garden.root(Vector2(121, 91), 0.9, 3); ok(grass.call()[0] == 0 and grass.call()[1] > 0, "none through the roots of a tree there: %s" % [grass.call()]); w.garden._built(); ok(grass.call()[0] == 0, "nor when all is counted anew"); w.garden.unroot(Vector2(121, 91)); ok(grass.call()[0] > 0, "and it comes back: %s" % [grass.call()])
+	# aiming
+	t.hang = ["discernment", "toil", 1]; tell.call(); var hang: Vector3 = f._fruit.global_position; var under := Vector2(hang.x, hang.z); ok(f._fruit.visible and absf(under.distance_to(t.at) - Fruit.BOUGH.length()) < 0.01 and under.distance_to(s.home()) < t.at.distance_to(s.home()) - 1.0, "it hangs on the low bough, on the side of home")
+	var stand := func(far: float, off := 0.0) -> void: var d: Vector2 = (under - t.at).normalized(); p.pos = w.terrain.at(under + d * far); A.pos = p.pos; p.cam.look_at_from_position(p.pos + Vector3.UP * 1.6, f._fruit.transform * f.HEART); p.cam.rotate_y(deg_to_rad(off)); p._aim()
+	p.control = true; stand.call(6.0); ok(p.target.get("by") != "fruit", "too far"); stand.call(4.0); ok(p.target.get("use") == "bite" and p.target.by == "fruit", "in reach: %s" % p.target); stand.call(2.0, 20.0); ok(p.target.get("by") != "fruit", "not looked at"); stand.call(2.0); h._frame(0.1); f.step(0.05)
+	ok(f._plate.visible and f._name.text == "Discernment" and f._say.text == "The market takes %d %% more before prices fall" % roundi(Data.FRUIT.gifts.discernment.gain * 100.0) and not f._ring.visible, "what it would give: \"%s\"" % f._say.text)
+	# seen from afar
+	var star := func(far: float) -> Vector3: var o: Vector3 = p.cam.position; p.cam.position = f._fruit.global_position + Vector3(0.6, 0, 0.8) * far; f.step(0.0); var r: Vector3 = f._star.global_position; p.cam.position = o; return r
+	var heart: Vector3 = f._fruit.transform * f.HEART; var crown: float = w.terrain.at(t.at).y + 9.0; var near: Vector3 = star.call(15.0); ok(near.distance_to(heart) < 0.6 and (near - heart).dot(Vector3(0.6, 0, 0.8)) < 0.0, "at 15 m its light is behind the fruit"); ok(star.call(45.0).y > crown + 1.5 and star.call(200.0).y > crown + 1.5, "at 45 m it stands over the crown and every roof")
+	var wide := []; for far in [15.0, 30.0, 45.0, 60.0, 120.0, 300.0]: star.call(far); wide.append(f._star.scale.x / far * 540.0 / (2.0 * tan(deg_to_rad(30.0))))
+	ok(wide.min() > 45.0, "and is nowhere smaller than a star, pixels of 540: %s" % [wide.map(func(x): return roundi(x))])
+	# holding
+	Net.sent = 0; e.call(true); p.command("use"); go.call(1.0); ok(f._ring.visible and absf(f._ring.value - 0.667) < 0.05 and Net.sent == 0, "the ring fills: %.2f" % f._ring.value); e.call(false); go.call(0.1); ok(not f._ring.visible and f.hold == 0.0, "let go, and it is empty")
+	e.call(true); p.command("use"); go.call(1.0); p.cam.rotate_y(0.6); go.call(0.1); p.cam.rotate_y(-0.6); go.call(1.0); ok(Net.sent == 0 and f._fruit.visible, "who looks away begins again"); e.call(false); go.call(0.1)
+	var his := s.slow_state(); his.parts.fruit.only = 2; e.call(true); p.command("use"); go.call(0.5); w._on("state", his); p._aim(); ok(p.target.get("text") == "Only the host may eat" and p.target.use == "", "kept by the host: %s" % p.target); go.call(2.0); ok(Net.sent == 0, "nobody else can"); e.call(false); go.call(0.1)
+	# with a jawbone in hand, and struck by one
+	p.weapon = Figures.JAWBONE; s.gear = {"*": ["jawbone"]}; tell.call(); p._aim(); e.call(true); p.command("use"); go.call(1.0); ok(w.busy() == w.feature("jawbone") and f._ring.visible and f.hold > 0.9, "held with a jawbone in hand as with bare ones: %.2f" % f.hold)
+	p.tumbling = true; go.call(0.1); ok(f.hold == 0.0 and not f._ring.visible, "a blow ends it"); p.tumbling = false; go.call(1.0); ok(f.hold == 0.0 and Net.sent == 0, "and it does not go on by itself"); e.call(false); go.call(0.1); p.weapon = 0; s.gear = {}; tell.call(); p._aim()
+	tell.call(); A.dead = 5.0; p._aim(); e.call(true); p.command("use"); go.call(1.6); ok(Net.sent == 1 and not f._fruit.visible, "a bite: asked once, and gone at once"); go.call(1.0); tell.call(); ok(not f._fruit.visible, "the host may not have heard yet"); go.call(1.0); ok(Net.sent == 1, "asked once for good"); tell.call(); ok(f._fruit.visible, "it was not to be: there it hangs"); A.dead = 0.0; e.call(false); go.call(0.1)
+	# eaten
+	var said := []; var last := [""]; var clock := [0.0]; var hear := func(sec: float) -> void:
+		for i in roundi(sec * 20.0):
+			f.step(0.05); clock[0] += 0.05; if h._news and h._news.is_valid(): h._news.custom_step(0.05)
+			if not h.banner.visible: last[0] = ""
+			elif h.ban_t.text != last[0]: last[0] = h.ban_t.text; said.append([snappedf(clock[0], 0.1), h.ban_t.text, h.ban_s.text])
+	t.hang = ["discernment", "shame", 2]; tell.call(); stand.call(2.0); var old := s.slow_state(); e.call(true); p.command("use"); go.call(1.45); ok(t.eaten.is_empty(), "not yet"); p._features(); p._aim(); var t0 := Time.get_ticks_usec(); f.step(0.05); print("    the bite: %d us" % (Time.get_ticks_usec() - t0)); e.call(false); ok(t.eaten == {discernment = 1} and Net.sent == 2 and not f._fruit.visible, "eaten"); hear.call(1.0)
+	var horn := AudioStreamPlayer.new(); w.add_child(horn); var full := [Sfx.muted, Sfx.bank, Sfx.flat]; Sfx.muted = false; Sfx.bank = {prophecy = [AudioStreamWAV.new()]}; Sfx.flat = [horn]; Sfx._last.erase("prophecy"); h.prophecy(3); hear.call(6.0); var early: bool = Sfx._last.has("prophecy"); hear.call(14.0); ok(not early and Sfx._last.has("prophecy"), "the fanfare of a rank waits with its banner")
+	ok(said.map(func(q): return q[1]) == ["Ada did eat.", "Discernment", "Shame", Data.PROPHECIES[3].title] and said[1][2] == f.words("discernment") and said[2][2] == "Robes turn to fig leaves, for 20 minutes" and said[1][0] - said[0][0] > 3.0 and said[2][0] - said[1][0] > 3.4 and said[3][0] - said[2][0] > 3.4, "told one after the other, and a rank waits for it: %s" % [said]); ok(not h.banner.visible, "and then it is quiet")
+	said.clear(); h.prophecy(4); hear.call(1.0); Sfx._last.erase("prophecy"); h.toast("SERPENT. It heads for your harvester", "worm"); hear.call(1.0); h.toast("RAID. House of Hiddekel \"Thou art weighed.\"", "raid"); hear.call(20.0); ok(said.map(func(q): return q[1]) == [Data.PROPHECIES[4].title, "SERPENT", "RAID", Data.PROPHECIES[4].title], "a warning does not wait, and what it cut off is said again: %s" % [said]); ok(not Sfx._last.has("prophecy"), "but not with the fanfare once more"); Sfx.muted = full[0]; Sfx.bank = full[1]; Sfx.flat = full[2]; horn.free(); h.big("A", "", UI.BONE, 1.0); h.banner.visible = false; h.big("B", "", UI.BONE, 1.0); ok(h.ban_t.text == "B" and h.banner.visible, "nobody waits for what is gone")
+	old.parts.fruit.hang = ["discernment", 2]; w._on("state", old); ok(not f._fruit.visible and f.hang.is_empty(), "a state from before does not hang it up again"); t.curses.shame = 1191.0; tell.call()
+	# the curses
+	var q: Array = f._marks.shame; f.step(0.05); ok(q[0].visible and absf(f.curses.shame - 1190.9) < 2.0 and q[2].text.begins_with("19:5"), "counted down between two states: %s" % q[2].text); h._show_known(true); ok(h.keep_vitals and h.vit.visible, "and to be seen though no gauge asks for it")
+	t.curses.sweat = 1300.0; tell.call(); f.step(0.05); ok(f._marks.sweat[0].get_index() < q[0].get_index() and not f._marks.toil[0].visible, "the longest first"); s.add_part("rest", Rest_.new()); s.mods_changed(); tell.call(); var left: float = f.curses.shame; f.step(1.0); ok(f.curses.shame == left and not w.figs.bare, "a curse that rests stands still and does nothing"); s.parts.erase("rest"); s.mods_changed(); tell.call(); ok(w.figs.bare, "and goes on after that")
+	t.curses.clear(); tell.call(); f.step(0.05); h._show_known(true); ok(not q[0].visible and not h.keep_vitals and not w.figs.bare, "lifted"); Net.sim = null; w.free(); Settings.temp = was[0]
+class Rest_ extends Part:
+	func mod(key: String) -> float: return 0.0 if key == "wane" else 1.0
+## A world for artwork: its features show themselves, but offer nothing and say nothing.
+func test_still() -> void:
+	var kept := Pad.EXTRA.duplicate(); Net.title = true; var s := Sim.new(5); s.join(1, "Ada"); Net.sim = s; var w := World.new(); add_child(w); w.set_process(false); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w.setup(d); w.hud.visible = false; var f := Eager_.new(); w.add_feature("eager", f); Pad.EXTRA.hum = [KEY_U, "x", false]
+	for i in 3: w.feature("fruit").step(0.05); f.step(0.05)
+	w.player.control = true; w.player._aim(); w.player.command("hum"); w.player._press(); w.hud.open("eager"); ok(f.steps == 3 and f.asked == 0 and w.player.target.is_empty() and w.hud.win == null, "features are seen there but offer nothing: %d" % f.asked)
+	w._on("chronicle", [1, ["And it was evening."], 0]); var book: Feature = w.feature("chronicles"); book.step(0.1); ok(book.days.size() == 1 and book._lines.is_empty() and not book._label.visible, "it reads nothing aloud: %s" % [book._lines]); w._on("vote", ["test", "Who?", ["A", "B"], 5.0, true]); ok(w.feature("votes").open_ and not w.feature("votes").asks(), "nor asks anybody")
+	w._on("ate", ["Ada", "discernment", "toil", 1200.0]); ok(not w.hud.banner.visible, "nor tells who did eat"); Pad.EXTRA.assign(kept); Net.sim = null; Net.title = false; w.free()
+class Eager_ extends Feature:
+	var asked := 0; var steps := 0
+	func aim(_o: Vector3, _d: Vector3) -> Dictionary: asked += 1; return {use = "x", text = "Do it"}
+	func command(_a: String) -> bool: asked += 1; return true
+	func busy() -> bool: asked += 1; return true
+	func step(_dt: float) -> void: steps += 1
+	func _input(_e: InputEvent) -> void: asked += 1
+## In fig leaves and back into what everybody wore, also who came or changed meanwhile.
+func test_leaves() -> void:
+	var g := Figures.new(); add_child(g); var a := g.nat.spawn(0, 1.0); var b := g.nat.spawn(0, 1.0); var c := g.nat.spawn(0, 1.0); var look := Look.any(4); look[Look.ROBE] = 2; look[Look.CLOAK] = 1; var other := Look.any(9); other[Look.ROBE] = 3
+	g.wear(a, look, 1); while not g.dressed(): OS.delay_msec(5); g._arrive()
+	var had: PackedInt32Array = g._on[a].parts.duplicate(); var slots := Look.PARTS.keys(); var R := slots.find(Look.ROBE); var K := slots.find(Look.CLOAK); ok(had[R] > 0 and had[K] > 0, "a robe and a cloak"); g.dress(true); var now: PackedInt32Array = g._on[a].parts; var fig: int = g._made.robe_leaves
+	ok(now[R] == fig and now[K] == 0 and range(now.size()).all(func(i): return i in [R, K] or now[i] == had[i]), "leaves instead, all else stays: %s, %s" % [had, now]); g.wear(b, other, 2); g.wear(a, other, 1); while not g.dressed(): OS.delay_msec(5); g._arrive()
+	ok(g._on[a].parts[R] == fig and g._on[b].parts[R] == fig, "who comes or changes is clothed the same"); g.dress(false); g.wear(c, other, 3); while not g.dressed(): OS.delay_msec(5); g._arrive()
+	ok(g._on[a].parts == g._on[c].parts and g._on[b].parts == g._on[c].parts and g._on[c].parts[R] not in [0, fig], "then everybody has what they chose"); ok(Look.PARTS[Look.ROBE].size() == 6 and Look.PARTS[Look.CLOAK].size() == 2 and not Look.PARTS[Look.ROBE].has(Figures.LEAVES), "nobody can choose them"); g.free()
 ## You alone in a world with streams, for what needs no friend: {s, w, p, f, go: runs both sides so many seconds, key: a key down or up, put: something built there}
 func _shore(at: Vector2) -> Dictionary:
 	var s := Sim.new(5); Stage.rich(s, 9, false); s.trust = true; var a := s.join(1, "Asher"); Settings.temp = true; a.pos = s.terrain.at(at); Net.sim = s; Net.ready_peers = {}; var w := World.new(); add_child(w); w.set_process(false)
@@ -306,6 +406,48 @@ func test_carry_dye() -> void:
 	# a tablet that hangs, or the frame to carve one, is put away as a plan is. The stone in your hands stays
 	Stage.belt(s, "belt1", Vector2i(60, 40), Vector2i(62, 40)); s.parts.tablets._add(Pattern.take(s.fac, Rect2i(60, 40, 3, 1)), "Bo"); r.go.call(0.3); t._take_up(1); r.go.call(0.4); t.press(); r.go.call(0.6); ok(t.mode == t.HANG, "it hangs"); hold.call(true); r.go.call(0.3); ok(t.mode == t.NONE and dye.held and dye.known and t.up == 1, "put away, the stone is not: %d, %s, %d" % [t.mode, dye.held, t.up]); hold.call(false); r.go.call(0.2)
 	Settings.profile.look = had; _leave(r); w.queue_free(); await get_tree().process_frame
+## A friend beside the tree, on a shoulder, in the air: who eats has both hands free, and nobody flies through the trunk.
+func test_carry_fruit() -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var t: Fruit = s.parts.fruit; var f: Feature = w.feature("fruit"); var c: Feature = w.feature("carry"); var a: Sim.P = s.players[1]; var bo := s.join(2, "Bo"); bo.fair = true; a.fair = true; s.rules.pranks = true
+	t.hang = ["discernment", "shame", 1]; r.go.call(0.3); var hang: Vector3 = f._fruit.transform * f.HEART; var out := (Vector2(hang.x, hang.z) - t.at).normalized(); var along := out.orthogonal()
+	var stand := func(friend: Vector2) -> void: p.pos = s.terrain.at(Vector2(hang.x, hang.z) + out * 1.8); p.vel = Vector3.ZERO; bo.pos = s.terrain.at(p.p2() - out * 1.0 + friend); r.go.call(0.8); var d: Vector3 = hang - (p.pos + Vector3.UP * 1.7); p.yaw = atan2(-d.x, -d.z); p.body_yaw = p.yaw; p.pitch = atan2(d.y, Vector2(d.x, d.z).length()); r.go.call(0.1)
+	p.first_person = true; p._in = 1.0
+	# beside each other
+	stand.call(along * 0.9); ok(p.target.get("use", "") == "bite", "a friend beside the tree is not in the way of the fruit: %s" % [p.target]); p.yaw += 0.7; r.go.call(0.1); var other: String = p.target.get("use", ""); p.yaw -= 1.4; r.go.call(0.1); ok("lift" in [other, p.target.get("use", "")], "look at them and it is them: %s, %s" % [other, p.target])
+	# hands that are full
+	stand.call(along * 0.9); c.take_up(2, "lift", Data.CARRY.pace); r.go.call(0.3); ok(bo.on == -1 and p.target.get("use", "") == "set_down" and not f._plate.visible, "with a friend on the shoulder E sets them down: %s" % [p.target]); c._put(p.pos + p.fwd().cross(Vector3.UP) * 1.2); r.go.call(0.4); ok(p.target.get("use", "") == "bite", "and then it is the fruit: %s" % [p.target])
+	p.extra = 5; ok(f.aim(p.cam.global_position, -p.cam.global_basis.z).is_empty(), "nor with a stone in them"); p.extra = 0
+	# caught while eating
+	r.go.call(7.0); stand.call(along * 0.9); r.key.call(KEY_E, true); p.command("use"); r.go.call(1.0); ok(f._on and f.hold > 0.8, "eating: %.2f" % f.hold); s.request(2, "lift", [1]); r.go.call(0.1); ok(p.on == -2 and f.hold == 0.0 and not f._ring.visible and not f._plate.visible, "caught: over"); r.go.call(2.0); ok(t.eaten.is_empty() and f._fruit.visible, "and nothing is eaten up there")
+	s.request(2, "throw", [a.pos, Vector3(0, 8, 0), 1]); r.go.call(0.4); ok(p.tumbling and f.hold == 0.0, "nor in the air with the key still down"); r.key.call(KEY_E, false); r.go.call(3.0); ok(p.hands() and t.eaten.is_empty(), "down again")
+	# the trunk stops a flight
+	var near := [INF]; for i in 8:
+		var d := Vector2.from_angle(i * TAU / 8.0); p.fling(Vector3(-d.x * 11.0, 4.0, -d.y * 11.0), s.terrain.at(t.at + d * 6.0) + Vector3.UP * 1.4); r.go.call(1.6, func(): near[0] = minf(near[0], p.p2().distance_to(t.at)))
+	ok(near[0] > 0.9 and near[0] < 2.0, "flung at the trunk from eight sides, no nearer than %.2f m" % near[0]); ok(p.grounded and not p.tumbling, "and each time down again")
+	# in fig leaves on a shoulder, with a dye that outlives them
+	var blue := Color("5f8fd0"); w.looks[2] = Look.dyed(Look.saint(3), blue); w.ents.dress(2); while not w.figs.dressed(): OS.delay_msec(5); w.figs._arrive()
+	var fig: int = w.ents.people[2].fig; var R := Look.PARTS.keys().find(Look.ROBE); var had: int = w.figs._on[fig].parts[R]; t.curses.shame = 600.0; stand.call(along * 0.9); c.take_up(2, "lift", Data.CARRY.pace); r.go.call(0.4); ok(bo.on == -1 and w.figs._on[fig].parts[R] == w.figs._made.robe_leaves, "leaves up there as well"); w.looks[2] = Look.dyed(w.looks[2], Color("b06a90")); w.ents.dress(2); t.curses.clear(); r.go.call(0.4)
+	ok(bo.on == -1 and w.figs._on[fig].parts[R] == had and Look.robe_of(w.figs.look_of(fig)) == Color("b06a90"), "the robe is back in the colour it took meanwhile")
+	var sewn: Node = load("res://assets/models/wear/robe_leaves.glb").instantiate(); var of := []; for m: MeshInstance3D in sewn.find_children("*", "MeshInstance3D", true, false): for i in m.mesh.get_surface_count(): of.append(m.mesh.surface_get_material(i).resource_name)
+	sewn.free(); ok(of.size() > 2 and not of.any(func(q): return Mats.DYE.has(q) and q != "skin"), "nothing on the leaves takes a dye: %s" % [of])
+	_leave(r); w.queue_free(); await get_tree().process_frame
+## Called back while it is still leaving, the crane swings round from the speed it has: that frame is no sharper than the ones after it.
+func test_crane() -> void:
+	var turn := func(a: Basis, b: Basis) -> Vector3: var q := (b * a.inverse()).get_rotation_quaternion(); return q.get_axis() * wrapf(q.get_angle(), -PI, PI) if q.get_angle() > 1e-5 else Vector3.ZERO
+	var dt := 1.0 / 30.0; var g: Dictionary = Lifter.HOLD.behemoth; var hull := Transform3D(Basis(Vector3.UP, 0.7), Vector3(40, 5, 30)); var way := Vector3(-40, 0, -30)
+	for away: float in [0.5, 3.0, 5.0, 7.0, 9.0, 11.0, 13.0]:
+		var l := Lifter.new(); l.kind = "airlifter"; l.body = Mats.node("airlifter"); l._dust = GPUParticles3D.new(); for n in [l.body, l._dust, l._lamp]: l.add_child(n)
+		add_child(l); var tape := []; var fly := func(left: float, held: bool) -> void: l.fly(dt, left, held, hull, 0.0, false, 0.0); tape.append([l.position, l.basis])
+		l.fetch(g, 20.0, hull, way, dt); for i in 600: fly.call(20.0 - i * dt, false)
+		for i in 30: fly.call(0.0, true)
+		for i in roundi(away / dt): fly.call(0.0, false)
+		var at := tape.size(); l.fetch(g, 20.0, hull, way, dt); for i in 600: fly.call(20.0 - i * dt, false)
+		var then := 0.0; var spin := 0.0; var later := 0.0
+		for i in range(at - 1, tape.size()):
+			var j: float = ((tape[i][0] - tape[i - 1][0]) - (tape[i - 1][0] - tape[i - 2][0])).length() / dt
+			if i < at + 3: then = maxf(then, j); spin = maxf(spin, rad_to_deg((turn.call(tape[i - 1][1], tape[i][1]) - turn.call(tape[i - 2][1], tape[i - 1][1])).length() / dt))
+			else: later = maxf(later, j)
+		ok(then < later * 1.2 + 0.1 and spin < 45.0, "called back %.1f s after it let go: %.2f m/s and %.1f degrees/s of jerk, %.2f m/s after that" % [away, then, spin, later]); l.queue_free()
 ## Through a burrow the picture goes over the ground, over the mounds at both ends and whatever stands between them, and never cuts.
 func test_burrow() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var f: Feature = r.f; p.weapon = 0

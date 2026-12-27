@@ -252,7 +252,7 @@ func test_wire() -> void:
 
 ## 8 m/s in a circle, sent 30 times a second over a line that delays each packet differently and loses some.
 func test_track() -> void:
-	seed(3); var b := Track.Beat.new(); var tr := Track.new(); tr.seat(b, Vector3.ZERO, 0.0); var mail := []; var worst := 0.0; var last := Vector3.ZERO; var at := func(t: float) -> Vector3: return Vector3(sin(t * 0.4), 0, cos(t * 0.4)) * 20.0
+	seed(3); var b := NativeBeat.new(); var tr := NativeTrack.new(); tr.seat(b, Vector3.ZERO, 0.0); var mail := []; var worst := 0.0; var last := Vector3.ZERO; var at := func(t: float) -> Vector3: return Vector3(sin(t * 0.4), 0, cos(t * 0.4)) * 20.0
 	for f in 60 * 12:
 		var now := f / 60.0; if f % 2 == 0 and randf() > 0.03: mail.append([now + 0.06 + absf(randfn(0.0, 0.03)), now])
 		for m in mail.duplicate(): if m[0] <= now: mail.erase(m); b.heard(m[1]); tr.push(m[1], at.call(m[1]), 0.0)
@@ -948,8 +948,9 @@ func test_goat() -> void:
 	s = fresh.call(3); pick.call(s, [-1, 0, 0]); run(s, 0.2); s.request(1, "vote", ["goat", 1]); s.request(1, "fair", [false]); s.tick(); ok(s.parts.scapegoat.goat == "", "nor in the very tick it closes")
 	# what it does
 	s = crown.call(2); g = s.parts.scapegoat; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; ok(g.goat == "A", "A it is"); var o := Vector2(300, 300); var e := s.spawn("enemy", o, "raider"); e.hp = 1e6; e.maxhp = 1e6; e.house = 0; a.pos = s.terrain.at(o + Vector2(40, 0)); b.pos = s.terrain.at(o + Vector2(0, 5))
-	var goes := func() -> String: e.pos = o; e.state = "walk"; e.cd = 9.0; s._enemy(e, 0.1); var d := e.pos - o; return "" if d.length() < 0.01 else ("A" if d.normalized().dot((a.p2() - o).normalized()) > 0.9 else ("B" if d.normalized().dot((b.p2() - o).normalized()) > 0.9 else "?"))
-	ok(goes.call() == "A", "they go for the goat: %s" % goes.call()); a.pos = s.terrain.at(o + Vector2(46, 0)); ok(goes.call() == "B", "not from too far"); a.pos = s.terrain.at(o + Vector2(40, 0)); a.vehicle = 7; ok(goes.call() == "B", "nor in a vehicle"); a.vehicle = 0; a.dead = 3.0; ok(goes.call() == "B", "nor fallen"); a.dead = 0.0; ok(goes.call() == "A", "up again"); s.ents.erase(e.id)
+	var goes := func() -> String: e.pos = o; e.state = "walk"; e.cd = 9.0; s._foes(0.1); var d := e.pos - o; return "" if d.length() < 0.01 else ("A" if d.normalized().dot((a.p2() - o).normalized()) > 0.9 else ("B" if d.normalized().dot((b.p2() - o).normalized()) > 0.9 else "?"))
+	ok(goes.call() == "A", "they go for the goat: %s" % goes.call()); a.pos = s.terrain.at(o + Vector2(46, 0)); ok(goes.call() == "B", "not from too far"); a.pos = s.terrain.at(o + Vector2(40, 0)); a.vehicle = 7; ok(goes.call() == "B", "nor in a vehicle"); a.vehicle = 0; a.dead = 3.0; ok(goes.call() == "B", "nor fallen"); a.dead = 0.0; ok(goes.call() == "A", "up again")
+	var br := s.spawn("guard", o + Vector2(0, 5)); ok(goes.call() == "A", "past a watchman"); e.sub = "saboteur"; ok(goes.call() == "A", "also who burns houses"); a.pos = s.terrain.at(o + Vector2(1, 0)); e.pos = o; e.state = "walk"; e.cd = 0.0; s._foes(0.1); ok(e.state == "wind" and e.dist == 1.0 and e.target.distance_to(a.p2()) < 0.01, "and lifts the hand against them"); s.ents.erase(br.id); s.ents.erase(e.id)
 	for p: Sim.P in [a, b]: p.shield = false; p.block = false; p.dodge = 0.0; p.hp = 100.0; s.hurt_player(p, 40.0, o, false)
 	ok(is_equal_approx(a.hp, 70.0) and is_equal_approx(b.hp, 60.0), "a quarter less: %.1f and %.1f" % [a.hp, b.hp]); s.trust = true; var struck := []; s.emit = func(m, d, _to = 0): if m == "strike": struck.append(d[0])
 	s.hurt_player(a, 40.0, o, false); s.hurt_player(b, 40.0, o, false); ok(struck == [30.0, 40.0], "their own machine hears the same: %s" % [struck]); s.trust = false; s.emit = func(_m, _d, _to = 0): pass
@@ -961,12 +962,12 @@ func test_goat() -> void:
 		s = crown.call(2); s.start_raid(0); s.kill_player(s.players[1]); s._end_raid(won); ok(s.parts.scapegoat.goat == "" and said.is_empty(), "fallen: nothing is told"); s = crown.call(2); s.start_raid(0); s.leave(1); s._end_raid(won); ok(s.parts.scapegoat.goat == "" and said.is_empty(), "away: nothing is told")
 	s = crown.call(2); s.parts.scapegoat.time_left = 1.0; run(s, 0.8); ok(s.parts.scapegoat.goat == "A", "nearly an hour"); run(s, 0.4); ok(s.parts.scapegoat.goat == "" and said.is_empty(), "an hour"); s = crown.call(2); s.request(1, "fair", [false]); run(s, 0.1); ok(s.parts.scapegoat.goat == "", "whoever opts out is free at once"); s = crown.call(2); s.request(2, "rule", ["pranks", false]); s.request(1, "rule", ["pranks", false]); run(s, 0.1); ok(s.parts.scapegoat.goat == "", "so is everybody when the host forbids it")
 	# by name, and by nobody else's
-	s = crown.call(2); g = s.parts.scapegoat; var q := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var h: Scapegoat = q.parts.scapegoat; ok(h.goat == "A" and h.time_left == g.time_left, "saved"); ok(h.state().is_empty() and h.prey(Vector2(200, 200)) == null, "but nobody is there to wear them"); q.join(7, "A"); ok(h.state() == {goat = "A", left = g.time_left} and h.ward(q.players[7]) == Data.GOAT.ward, "back under another number, still A"); q.join(8, "B"); ok(h.ward(q.players[8]) == 1.0 and h.might(q.players[8]) == 1.0, "nobody else")
+	s = crown.call(2); g = s.parts.scapegoat; var q := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var h: Scapegoat = q.parts.scapegoat; ok(h.goat == "A" and h.time_left == g.time_left, "saved"); ok(h.state().is_empty() and h.bait().z < 0.0, "but nobody is there to wear them"); q.join(7, "A"); ok(h.state() == {goat = "A", left = g.time_left} and h.ward(q.players[7]) == Data.GOAT.ward, "back under another number, still A"); q.join(8, "B"); ok(h.ward(q.players[8]) == 1.0 and h.might(q.players[8]) == 1.0, "nobody else")
 	s.leave(1); run(s, 1.0); ok(g.goat == "A" and g.state().is_empty(), "gone for a while"); s.join(5, "Zed"); ok(g.ward(s.players[5]) == 1.0, "another name bears nothing"); s.join(6, "A"); ok(g.might(s.players[6]) == 1.25, "back")
 	# whoever comes back takes no part until their own word is in, see Net._welcome. That is not opting out
-	s = crown.call(3); g = s.parts.scapegoat; s.leave(1); var back := s.join(1, "A"); back.fair = false; run(s, 5.0); ok(g.goat == "A" and g.state().goat == "A" and g.might(back) == 1.25, "the horns outlive the loading"); ok(g.prey(back.p2()) == null, "but nobody goes for them there"); s.request(1, "fair", [true]); run(s, 0.3); ok(g.goat == "A" and g.prey(back.p2()) == back, "and they are back"); s.request(1, "fair", [false]); run(s, 0.1); ok(g.goat == "", "opted out: gone")
+	s = crown.call(3); g = s.parts.scapegoat; s.leave(1); var back := s.join(1, "A"); back.fair = false; run(s, 5.0); ok(g.goat == "A" and g.state().goat == "A" and g.might(back) == 1.25, "the horns outlive the loading"); ok(g.bait().z < 0.0, "but nobody goes for them there"); s.request(1, "fair", [true]); run(s, 0.3); ok(g.goat == "A" and g.bait() == Vector3(back.pos.x, back.pos.z, Data.GOAT.near), "and they are back"); s.request(1, "fair", [false]); run(s, 0.1); ok(g.goat == "", "opted out: gone")
 	s = crown.call(3); g = s.parts.scapegoat; s.leave(1); s.join(1, "A").fair = false; run(s, 0.3); s.request(1, "fair", ["x"]); run(s, 0.3); ok(g.goat == "A", "nonsense is no word"); s.request(1, "fair", [false]); run(s, 0.1); ok(g.goat == "", "opted out while away: gone with their first word"); s.request(1, "fair", [true]); run(s, 0.3); ok(g.goat == "", "and stay gone")
-	s = fresh.call(0); var one := "00000000000000aa"; s.join(1, "A", one); s.join(2, "B"); pick.call(s, [0, 0]); run(s, 0.3); g = s.parts.scapegoat; ok(g.goat == "A", "with an id"); s.leave(1); s.join(3, "A", "00000000000000bb"); ok(g.state().is_empty() and g.ward(s.players[3]) == 1.0 and g.prey(s.players[3].p2()) == null, "a stranger of the same name does not inherit them"); s.leave(3); q = Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); q.join(4, "A", "00000000000000bb"); ok(q.parts.scapegoat.state().is_empty(), "nor after loading"); q.leave(4); q.join(1, "A", one); ok(q.parts.scapegoat.ward(q.players[1]) == 0.75, "the one who had them does")
+	s = fresh.call(0); var one := "00000000000000aa"; s.join(1, "A", one); s.join(2, "B"); pick.call(s, [0, 0]); run(s, 0.3); g = s.parts.scapegoat; ok(g.goat == "A", "with an id"); s.leave(1); s.join(3, "A", "00000000000000bb"); ok(g.state().is_empty() and g.ward(s.players[3]) == 1.0 and g.bait().z < 0.0, "a stranger of the same name does not inherit them"); s.leave(3); q = Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); q.join(4, "A", "00000000000000bb"); ok(q.parts.scapegoat.state().is_empty(), "nor after loading"); q.leave(4); q.join(1, "A", one); ok(q.parts.scapegoat.ward(q.players[1]) == 0.75, "the one who had them does")
 	for d: Dictionary in [{}, {goat = 5}, {goat = "A"}, {goat = "A", left = "x"}, {goat = "A", left = NAN}, {goat = "A", left = -3.0}, {goat = "A", left = INF}, {goat = "A", left = 1e9, id = 7}, {left = 9.0}]: s = fresh.call(1); g = s.parts.scapegoat; g.take(d); run(s, 0.3); ok(g.time_left >= 0.0 and g.time_left <= 3600.0 and (g.goat == "") == (g.time_left == 0.0), "bears %s: %s %s" % [d, g.goat, g.time_left])
 ## Every wording with everything it can be filled with. Whatever a rule can find wrong, it finds here. The rest wants reading aloud.
 ## What sits on a head sits on the one that is drawn, not on the bare joint.
@@ -1514,6 +1515,32 @@ func test_worm_crawl() -> void:
 
 ## Goods on conveyors glide: none jumps, stops on a free line or goes much faster than its belt, round corners, at any frame rate, though the server tells only five times a second.
 ## Water answers whoever stands or strikes in it, carries that downstream, comes to rest, and never blows up.
+## Land withers a piece at a time as it would at once, and only the fields on it are planted again.
+func test_wither() -> void:
+	var game := Sim.new(5); var two := []; for i in 2: var g := NativeGarden.new(); g.setup(game.terrain.nat, 5, PackedFloat32Array(), PackedFloat32Array(), 0.075); g.planted(Vector3i(0, 40, 40)); g.planted(Vector3i(0, -40, 40)); two.append(g)
+	var heat := PackedFloat32Array([324.0, 324.0, 40.0, 0.8]); var said := [false, false]
+	for turn in 12:
+		said[0] = two[0].tend(game.spice.nat, 0.4, heat, 0.05) or said[0]; two[1].warm(heat); for i in 8: said[1] = two[1].wither(game.spice.nat, 0.4, 0.05, i, 8) or said[1]
+	var off := 0.0; for i in 400: var q := Vector2.from_angle(i * 2.4) * i * 2.2; off = maxf(off, absf(two[0].life_at(q) - two[1].life_at(q)))
+	ok(off == 0.0 and said[0] and said[1], "in eight pieces the same land is left, off by %.4f" % off); ok(two[1].life_at(Vector2(324, 324)) < 0.6, "smoke takes its life, %.2f left" % two[1].life_at(Vector2(324, 324)))
+	two[1].tend(game.spice.nat, 0.4, heat, 0.0); ok(two[1].stale(PackedFloat32Array([8.0])).is_empty(), "nothing is planted again where nothing changes"); two[1].tend(game.spice.nat, 0.4, heat, 0.5); var L: Array = two[1].stale(PackedFloat32Array([8.0])); ok(Vector3i(0, 40, 40) in L, "the field under the smoke is, %s" % [L])
+## The map by which the graphics card plants grass.
+func test_grass_map() -> void:
+	var game := Sim.new(5); var g := NativeGarden.new(); g.setup(game.terrain.nat, 5, PackedFloat32Array([100.0, 100.0, 12.0]), PackedFloat32Array(), 0.075); g.build(PackedInt32Array([-3, -3, 2])); var paths := NativeTraffic.new(); g.room(paths, 0, 1); var a := g.room_bytes()
+	var at := func(b: PackedByteArray, x: float, z: float) -> int: return b[floori(z / 2.0 + 512.0) * 1024 + floori(x / 2.0 + 512.0)]
+	ok(a.size() == 1024 * 1024 and at.call(a, 20.0, 20.0) == 255 and at.call(a, -5.0, -5.0) == 0 and at.call(a, -1.0, -5.0) > 0 and at.call(a, 100.0, 95.0) == 0, "grass on open land, none under a building or in a place kept clear")
+	var bare := 0; for x in range(-899, 900, 60): for z in range(-899, 900, 60): if game.terrain.is_rock(x, z) and at.call(a, x, z) > 0 and game.terrain.nat.normal(x, z).y < 0.9: bare += 1
+	ok(bare == 0, "none on steep rock, %d" % bare); g.rebuild(PackedInt32Array([-3, -3, 2, 0, 5, 5, 1, 1])); a = g.room_bytes(); ok(at.call(a, -5.0, -5.0) == 255 and at.call(a, 11.0, 11.0) == 0, "it follows what is built and taken away at once")
+	for i in 60: paths.scuff(21.0, 21.0, 3.0, 0.2)
+	for i in 64: g.room(paths, i, 64)
+	ok(at.call(g.room_bytes(), 21.0, 21.0) < 60, "and thins out where many walk, %d" % at.call(g.room_bytes(), 21.0, 21.0))
+func test_ground_detail() -> void:
+	var n := NativeChunks.new(); var tall := PackedFloat32Array(); tall.resize(256); tall[0] = 60.0; n.setup(tall, 16); var at := Vector3(-960, 0, -960); var shape := {}
+	var take := func(cam: Vector3) -> int:
+		var a: PackedInt32Array = n.look(cam, 1.0, 900.0); for i in range(0, a.size(), 3): shape[a[i]] = [a[i + 1], a[i + 2]]
+		return a.size() / 3
+	ok(take.call(at) == 256 and shape[0] == [0, 1] and shape[255] == [3, 0], "all of them are chosen at first: near ones whole, far ones plain and out of sight"); ok(take.call(at) == 0, "standing still changes nothing")
+	take.call(at + Vector3(300, 0, 0)); ok(shape[0][0] == 1 and shape[16 * 2 + 5][0] == 2, "further away they get plainer"); take.call(at + Vector3(220, 0, 0)); ok(shape[0][0] == 0 and shape[4 * 16][0] == 2, "a cliff keeps its outline longer than flat land, %s %s" % [shape[0], shape[64]])
 func test_water() -> void:
 	var land := Terrain.of(7); var g := NativeGarden.new(); g.setup(land.nat, 7, PackedFloat32Array(), PackedFloat32Array(), 0.075); g.flow_bytes(); var v := NativeBeltView.new(); v.setup(PackedInt32Array([0]), PackedColorArray([Color.WHITE]), 1)
 	var o := Vector3(401, 60, 401); for i in range(-9, 10): v.place(i + 20, PackedFloat32Array([o.x + i * 2.0, o.y, o.z, -1, 0, 0, 1, 0, 0, 2.0, 0.0]))

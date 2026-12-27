@@ -12,6 +12,7 @@ class B:
 	var id := 0; var type := ""; var def: Dictionary; var kind := ""
 	var pos := Vector2i.ZERO; var rot := 0: set = _sr
 	var size := 1; var maxhp := 1.0; var touched = null   ## ids whose saved row is out of date, shared by the factory
+	var worn = null      ## the same for Factory.worn
 	var hp := 1.0: set = _sh
 	var recipe := "": set = _sc
 	var filter := "": set = _sf
@@ -26,7 +27,11 @@ class B:
 	func center() -> Vector2: return Vector2(pos) * Data.TILE + (Vector2(0, 1) if rot == 0 else Vector2(1, 0)) if def.get("layer", 0) == 2 else (Vector2(pos) + Vector2(size, size) * 0.5) * Data.TILE
 	func _touch() -> void: if touched != null: touched[id] = true
 	func _sr(v: int) -> void: rot = v; _touch()
-	func _sh(v: float) -> void: hp = v; _touch()
+	func _sh(v: float) -> void:
+		hp = v; _touch()
+		if worn != null:
+			if v < maxhp: worn[id] = true
+			else: worn.erase(id)
 	func _sc(v: String) -> void: recipe = v; _touch()
 	func _sf(v: String) -> void: filter = v; _touch(); if nat: nat.set_filter(id, Data.IDX.get(v, 0))
 	func _gi() -> String: return Data.KEYS[int(nat.belt_state(id).x)]
@@ -54,6 +59,9 @@ var sim                                ## Sim or client world: needs .terrain .s
 var all := {}                          ## id -> B
 var machines: Array = []               ## everything that is not a conveyor
 var count := {}                        ## type -> how many
+var lists := {}                        ## the machines again, by kind and by type, see `of`
+var worn := {}                         ## ids of what could be mended
+var struck := {}                       ## id -> B: hit since the crew was last told
 var belts := 0
 var shell := {}                        ## Vector3i(x, y, slot) -> B. Slot 0 foundation, 1 roof, 2 wall on the tile's west edge, 3 on its north edge
 var stores: Array = []                 ## buildings that open the company's stores to whoever stands near
@@ -90,6 +98,8 @@ func _init(s) -> void:
 func kept(p: Vector2) -> bool:
 	for k in keep_out: if absf(p.x - k[0].x) < k[1] and absf(p.y - k[0].y) < k[1]: return true
 	return false
+## Machines of a kind, or of a type. Ask this instead of going through all of them.
+func of(kind: String) -> Array: return lists.get(kind, [])
 func at(t: Vector2i) -> B: return all.get(nat.id_at(t.x, t.y))
 
 # ---------------------------------------------------------------- rooms: foundations and roofs lie on tiles, walls on the edges between them
@@ -320,15 +330,22 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	b.id = id; next_id = maxi(next_id, id + 1); var keep := Vector2.ZERO
 	if b.kind == "shell":
 		if b.def.layer == 2: b.rot = rot & 1
-		b.level = level_for(type, pos, rot); shell[key(type, pos, rot)] = b; all[id] = b; b.touched = _touched; _touched[id] = true; count[type] = count.get(type, 0) + 1; _rooms.clear(); return b
+		b.level = level_for(type, pos, rot); shell[key(type, pos, rot)] = b; all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1; _rooms.clear()
+		if b.def.layer == 2: nat.add_wall(id, pos.x, pos.y, b.rot == 1, b.level)
+		return b
 	if b.kind == "belt": var o := at(pos); if o: keep = nat.belt_state(o.id); remove(o)
 	var product := 0
 	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water"}[type]]; b.data.item = Data.KEYS[product]
-	nat.add(id, b.kind, pos.x, pos.y, rot, PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0)]))
+	nat.add(id, b.kind, pos.x, pos.y, rot, PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
+		0.0 if b.kind == "wall" or b.def.get("safe", false) else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind == "hub" or b.def.get("safe", false) else (0.4 if type in ["worm_pen", "derrick", "pad"] else 1.0), float(b.def.get("safe", false))]))
 	if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
-	all[id] = b; b.touched = _touched; _touched[id] = true; count[type] = count.get(type, 0) + 1
+	all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1
 	if beltlike(b): belts += 1
-	else: machines.append(b)
+	else:
+		machines.append(b)
+		for k in [b.kind] if b.kind == type else [b.kind, type]:
+			if not lists.has(k): lists[k] = []
+			lists[k].append(b)
 	if b.def.has("reach"): stores.append(b)
 	if b.kind == "crafter": set_recipe(b, Data.recipes_for(type)[0])
 	elif b.kind == "port": set_recipe(b, str(Data.PORT_KEEP[1]))
@@ -337,12 +354,13 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 
 func remove(b: B) -> void:
 	if not all.has(b.id): return
-	_rows.erase(b.id)
-	if b.kind == "shell": shell.erase(key(b.type, b.pos, b.rot)); all.erase(b.id); count[b.type] -= 1; _rooms.clear(); return
+	_rows.erase(b.id); worn.erase(b.id); b.worn = null
+	if b.kind == "shell": nat.drop_wall(b.id); shell.erase(key(b.type, b.pos, b.rot)); all.erase(b.id); count[b.type] -= 1; _rooms.clear(); return
 	stores.erase(b)
 	nat.remove(b.id); all.erase(b.id); count[b.type] -= 1
 	if beltlike(b): belts -= 1
-	else: machines.erase(b)
+	else:
+		machines.erase(b); for k in [b.kind] if b.kind == b.type else [b.kind, b.type]: lists[k].erase(b)
 func set_rot(b: B, r: int) -> void:
 	if b.kind == "shell": return
 	b.rot = r; nat.set_rot(b.id, r)

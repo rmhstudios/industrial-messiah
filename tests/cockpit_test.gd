@@ -179,7 +179,7 @@ func test_seats() -> void:
 	var post := []; s.emit = func(m, d, to = 0): if to == 1 and m == "held": post.append(d)
 	var mail := func() -> void: while post: p.told(post.pop_front())
 	var same := func() -> bool: return p.on == a.on and p.seat == a.seat
-	var n3 := Node3D.new(); n3.position = s.terrain.at(h.pos); v.view[h.id] = {id = h.id, kind = "harvester", sub = "", pos = h.pos, yaw = 0.0, x = 0.0, node = n3, driver = 0, track = Track.new()}
+	var n3 := Node3D.new(); n3.position = s.terrain.at(h.pos); v.view[h.id] = {id = h.id, kind = "harvester", sub = "", pos = h.pos, yaw = 0.0, x = 0.0, node = n3, driver = 0, track = NativeTrack.new()}
 	# two want one seat
 	s.request(3, "sit", [h.id, 0]); p.climb("sit", [h.id, 0], h.id, 0, p.pos); ok(p.on == h.id, "shown at once"); mail.call(); ok(c.on == h.id and p.on == 0 and a.on == 0 and p.pos == a.pos, "the slower one stands again"); s.request(3, "leave_seat", [])
 	p.climb("sit", [h.id, 9], h.id, 9, p.pos); mail.call(); ok(p.on == 0, "also when the feature itself refuses"); p.climb("sit", [h.id, 0], h.id, 0, p.pos); mail.call(); ok(p.on == h.id and same.call(), "free: it stays")
@@ -205,7 +205,7 @@ func test_seats() -> void:
 	var asks := Net.sent; p.climb("sit", [h.id, 1], h.id, 1, p.pos); ok(p.vehicle == h.id and p.on == 0 and a.vehicle == h.id and Net.sent == asks, "not from the wheel"); p.enter(0, p.vpos, p.vyaw); s.request(1, "exit", [])
 	p.worm = 77; p.climb("sit", [h.id, 1], h.id, 1, p.pos); ok(p.worm == 77 and p.on == 0 and Net.sent == asks, "nor from a serpent"); p.worm = 0; p.dead = true; p.climb("sit", [h.id, 1], h.id, 1, p.pos); ok(p.on == 0 and Net.sent == asks, "nor when fallen"); p.dead = false
 	# a rider or somebody on a seat is drawn where they are, so they can carry
-	var e := s.spawn("worm", Vector2(300, 0)); e.state = "ride"; e.driver = 2; b.worm = e.id; v.view[e.id] = {id = e.id, kind = "worm", sub = "", pos = e.pos, yaw = 0.0, x = 0.0, node = null, grip = Vector3.ZERO, perch = 1.0, state = "ride", driver = 2, track = Track.new()}; v.people[2].sat = e.id; s.hold(c, -2, 0); folk.call(); draw.call()
+	var e := s.spawn("worm", Vector2(300, 0)); e.state = "ride"; e.driver = 2; b.worm = e.id; v.view[e.id] = {id = e.id, kind = "worm", sub = "", pos = e.pos, yaw = 0.0, x = 0.0, node = null, grip = Vector3.ZERO, perch = 1.0, state = "ride", driver = 2, track = NativeTrack.new()}; v.people[2].sat = e.id; s.hold(c, -2, 0); folk.call(); draw.call()
 	var up: Vector3 = v.people[3].at - v.people[2].at; ok(up.y > 0.8 and up.y < 1.8 and v.people[2].at.y > s.terrain.height(300, 0), "on a serpent: %s" % up)
 	b.worm = 0; s.let_go(c); s.hold(b, h.id, 0); s.hold(c, -2, 0); folk.call(); draw.call(); up = v.people[3].at - v.people[2].at; ok(up.y > 1.2 and up.y < 1.8 and v.people[2].at.y > at.y + 4.0, "on a seat: %s" % up)
 	Net.sim = null; Net.sent = 0; s.emit = func(_m, _d, _p = 0): pass
@@ -252,6 +252,8 @@ func test_fruit_seen() -> void:
 	ok(f.at == t.at and not f._fruit.visible, "the tree stands where the host has it, without fruit"); ok(w.statics.any(func(q): return q[0] == "knowledge" and q[1].origin.distance_to(w.terrain.at(t.at)) < 0.01), "the rays know of it")
 	var tile := Vector2i((t.at / Data.TILE).floor()); ok(w.fac.can_place("belt1", tile + Vector2i(3, 0)) == "Nothing may stand by the tree" and s.fac.can_place("belt1", tile + Vector2i(3, 0)) == "Nothing may stand by the tree", "nor may anything be built there")
 	p.pos = w.terrain.at(t.at + Vector2(0.2, 0)); w.garden._boles(p.pos); var out: Vector2 = w.garden.nat.round(p.p2(), 0.35); ok(out.distance_to(t.at) > 0.9, "you are pushed out of the trunk, to %.2f m" % out.distance_to(t.at))
+	var grass := func() -> Array: var room: PackedByteArray = w.garden.nat.room_bytes(); return [Vector2i(60, 45), Vector2i(63, 45)].map(func(q): return room[(q.y + 512) * 1024 + q.x + 512])
+	ok(grass.call().min() > 0, "grass in the meadow: %s" % [grass.call()]); w.garden.root(Vector2(121, 91), 0.9, 3); ok(grass.call()[0] == 0 and grass.call()[1] > 0, "none through the roots of a tree there: %s" % [grass.call()]); w.garden._built(); ok(grass.call()[0] == 0, "nor when all is counted anew"); w.garden.unroot(Vector2(121, 91)); ok(grass.call()[0] > 0, "and it comes back: %s" % [grass.call()])
 	# aiming
 	t.hang = ["discernment", "toil", 1]; tell.call(); var hang: Vector3 = f._fruit.global_position; var under := Vector2(hang.x, hang.z); ok(f._fruit.visible and absf(under.distance_to(t.at) - Fruit.BOUGH.length()) < 0.01 and under.distance_to(s.home()) < t.at.distance_to(s.home()) - 1.0, "it hangs on the low bough, on the side of home")
 	var stand := func(far: float, off := 0.0) -> void: var d: Vector2 = (under - t.at).normalized(); p.pos = w.terrain.at(under + d * far); A.pos = p.pos; p.cam.look_at_from_position(p.pos + Vector3.UP * 1.6, f._fruit.transform * f.HEART); p.cam.rotate_y(deg_to_rad(off)); p._aim()

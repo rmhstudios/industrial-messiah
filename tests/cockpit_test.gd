@@ -267,7 +267,9 @@ func test_fruit_seen() -> void:
 	Net.sent = 0; e.call(true); p.command("use"); go.call(1.0); ok(f._ring.visible and absf(f._ring.value - 0.667) < 0.05 and Net.sent == 0, "the ring fills: %.2f" % f._ring.value); e.call(false); go.call(0.1); ok(not f._ring.visible and f.hold == 0.0, "let go, and it is empty")
 	e.call(true); p.command("use"); go.call(1.0); p.cam.rotate_y(0.6); go.call(0.1); p.cam.rotate_y(-0.6); go.call(1.0); ok(Net.sent == 0 and f._fruit.visible, "who looks away begins again"); e.call(false); go.call(0.1)
 	var his := s.slow_state(); his.parts.fruit.only = 2; e.call(true); p.command("use"); go.call(0.5); w._on("state", his); p._aim(); ok(p.target.get("text") == "Only the host may eat" and p.target.use == "", "kept by the host: %s" % p.target); go.call(2.0); ok(Net.sent == 0, "nobody else can"); e.call(false); go.call(0.1)
-	# refused, for the host sees it otherwise
+	# with a jawbone in hand, and struck by one
+	p.weapon = Figures.JAWBONE; s.gear = {"*": ["jawbone"]}; tell.call(); p._aim(); e.call(true); p.command("use"); go.call(1.0); ok(w.busy() == w.feature("jawbone") and f._ring.visible and f.hold > 0.9, "held with a jawbone in hand as with bare ones: %.2f" % f.hold)
+	p.tumbling = true; go.call(0.1); ok(f.hold == 0.0 and not f._ring.visible, "a blow ends it"); p.tumbling = false; go.call(1.0); ok(f.hold == 0.0 and Net.sent == 0, "and it does not go on by itself"); e.call(false); go.call(0.1); p.weapon = 0; s.gear = {}; tell.call(); p._aim()
 	tell.call(); A.dead = 5.0; p._aim(); e.call(true); p.command("use"); go.call(1.6); ok(Net.sent == 1 and not f._fruit.visible, "a bite: asked once, and gone at once"); go.call(1.0); tell.call(); ok(not f._fruit.visible, "the host may not have heard yet"); go.call(1.0); ok(Net.sent == 1, "asked once for good"); tell.call(); ok(f._fruit.visible, "it was not to be: there it hangs"); A.dead = 0.0; e.call(false); go.call(0.1)
 	# eaten
 	var said := []; var last := [""]; var clock := [0.0]; var hear := func(sec: float) -> void:

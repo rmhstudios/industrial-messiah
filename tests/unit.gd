@@ -1257,7 +1257,7 @@ func test_wordings() -> void:
 	ok(all > 5000, "%d lines" % all)
 	for c in Data.FRUIT.curses: var name: String = Data.FRUIT.curses[c].name; ok(not Verses.what("ate", ["", c]).contains(name.left(1) + name.substr(1)), "small letters: " + name)
 	var book := "\n".join(Verses.ROWS.values().map(func(q): return "\n".join(q[1])))
-	for q in ["And they said unto {who}, What is this that thou hast done unto us?", "And the rain was upon the earth forty days and forty nights.", "How are the mighty fallen in the midst of the battle!", "Pride goeth before destruction, and an haughty spirit before a fall.", "that the race is not to the swift, nor the battle to the strong,", "To every thing there is a season, and a time to every purpose under the heaven:", "For a just man falleth seven times, and riseth up again:", "For in much wisdom is much grief: and he that increaseth knowledge increaseth sorrow.", "With the jawbone of an ass, heaps upon heaps,", "lo, the smoke of the country went up as the smoke of a furnace.", "Remove not the ancient landmark, which thy fathers have set.", "It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.", "Go to, let us build us a city and a tower, whose top may reach unto heaven;"]: ok(book.contains(q), "as it is written: " + q)
+	for q in ["And they said unto {who}, What is this that thou hast done unto us?", "And the rain was upon the earth forty days and forty nights.", "How are the mighty fallen in the midst of the battle!", "Pride goeth before destruction, and an haughty spirit before a fall.", "that the race is not to the swift, nor the battle to the strong,", "To every thing there is a season, and a time to every purpose under the heaven:", "For a just man falleth seven times, and riseth up again:", "For in much wisdom is much grief: and he that increaseth knowledge increaseth sorrow.", "With the jawbone of an ass, heaps upon heaps,", "A golden bell and a pomegranate, a golden bell and a pomegranate, upon the hem of the robe round about", "lo, the smoke of the country went up as the smoke of a furnace.", "Remove not the ancient landmark, which thy fathers have set.", "It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.", "Go to, let us build us a city and a tower, whose top may reach unto heaven;"]: ok(book.contains(q), "as it is written: " + q)
 ## The row a line was made from.
 func kind_of(line: String) -> String:
 	for k in Verses.ROWS: for t: String in Verses.ROWS[k][1]:
@@ -1268,6 +1268,17 @@ func kind_of(line: String) -> String:
 func dusk(s: Sim) -> void:
 	if s.clock >= 0.75: s.days += 1
 	s.clock = 0.7499; run(s, 0.4)
+## Bone and bells in the book and before the crew: each blow by name, whoever hung the bells not before they are off, and nobody blamed for either.
+func test_pranks_told() -> void:
+	var s := smiters([]); s.parts.chronicles._log.clear(); s.players[1].fair = true; s.players[2].fair = true; var read := []; s.emit = func(m, d, _to = 0): if m in ["chronicle", "vote", "page"]: read.append([m, d])
+	for i in 12: s.players[1].pos = s.terrain.at(Vector2(60, 60)); s.players[2].pos = s.terrain.at(Vector2(60, 58)); s.request(1, "smite", [0.0, [], []]); run(s, 13.0)
+	var log: Dictionary = s.parts.chronicles._log; ok(log.has(["smote", "Ada"]) and log[["smote", "Ada"]].n >= 10 and log[["smote", "Ada"]].data == ["Bo"] and not log.has(["swung", "Ada"]), "blows are noted, swings are not: %s" % [log.keys()])
+	ok(s.parts.scapegoat._lost.is_empty() and s.parts.scapegoat.goat == "" and not s.parts.scapegoat._grave and s.parts.votes.now() == null and read.is_empty(), "and nobody is asked who bears the blame for it: %s" % [read])
+	dusk(s); ok(read.size() == 1 and read[0][1][1].map(kind_of).has("smote"), "read at dusk: %s" % [read])
+	var b := ringers([]); b.players[1].fair = true; b.players[2].fair = true; b.players[2].pos = b.terrain.at(Vector2(60, 60)); b.players[1].pos = b.terrain.at(Vector2(60, 61.2)); b.players[2].yaw = 0.0; b.players[2].fair = true; b.parts.chronicles._log.clear(); read.clear(); b.emit = func(m, d, _to = 0): if m in ["chronicle", "page"]: read.append([m, d])
+	b.request(1, "pin_bells", [2]); ok(b.parts.bells.worn.has(2), "pinned"); b.clock = 0.7499; b.tick(); b.tick(); run(b, 0.4)
+	ok(b.parts.bells.worn.has(2) and read.size() == 1 and read[0][1][1].map(kind_of) == [""] and not str(read).contains("bell") and b.parts.chronicles._log.is_empty() and not str(b.slow_state().parts).contains("Ada"), "the evening they hang there nothing is read of it, nor noted: %s" % [read]); read.clear()
+	run(b, Data.BELLS.time); ok(not b.parts.bells.worn.has(2) and b.parts.chronicles._log.has(["belled", "Ada"]) and read.is_empty(), "off they are noted"); dusk(b); ok(read.size() == 1 and read[0][1][1].map(kind_of).has("belled"), "and read the next evening: %s" % [read])
 func test_chronicle() -> void:
 	var make := func() -> Sim: var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.join(1, "Dana"); s.join(2, "Bo"); return s
 	var busy := func(s: Sim) -> void:

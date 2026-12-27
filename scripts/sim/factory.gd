@@ -93,7 +93,7 @@ func _init(s) -> void:
 		for q in r.input: i.append_array([Data.IDX[q], r.input[q]])
 		for q in r.output: o.append_array([Data.IDX[q], r.output[q]])
 		rs.append([float(r.time), i, o])
-	nat.setup(Data.ITEMS.size(), rs, s.spice.nat, Data.IDX.raw_spice)
+	nat.setup(Data.ITEMS.size(), rs, s.spice.nat, Data.IDX.raw_spice); nat.wet_item = Data.IDX.water
 
 func kept(p: Vector2) -> bool:
 	for k in keep_out: if absf(p.x - k[0].x) < k[1] and absf(p.y - k[0].y) < k[1]: return true
@@ -337,7 +337,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	var product := 0
 	if b.kind == "miner": product = Data.IDX[{"miner": sim.terrain.ore_at(b.center()), "sandpump": "sand", "windtrap": "water"}[type]]; b.data.item = Data.KEYS[product]
 	nat.add(id, b.kind, pos.x, pos.y, rot, PackedFloat32Array([b.size, b.def.get("speed", 0.0), b.def.power, b.def.get("rate", b.def.get("burn_rate", 0.0)), b.def.get("cap", 0), product, Data.IDX.get(b.def.get("burn", ""), 0),
-		0.0 if b.kind == "wall" or b.def.get("safe", false) else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind == "hub" or b.def.get("safe", false) else (0.4 if type in ["worm_pen", "derrick", "pad"] else 1.0), float(b.def.get("safe", false))]))
+		0.0 if b.kind == "wall" or b.def.get("safe", false) else (0.6 if b.kind in ["turret", "pad", "seller", "barracks"] or type in ["refinery", "worm_pen"] else 1.0), 0.0 if b.kind == "hub" or b.def.get("safe", false) else (0.4 if type in ["worm_pen", "derrick", "pad"] else 1.0), float(b.def.get("safe", false)), _air(b)]))
 	if keep.x > 0.0: nat.put_belt(id, int(keep.x), keep.y)
 	all[id] = b; b.touched = _touched; b.worn = worn; _touched[id] = true; count[type] = count.get(type, 0) + 1
 	if beltlike(b): belts += 1
@@ -352,8 +352,21 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 	elif b.kind == "thumper": b.timer = Data.DRUM_TIME
 	return b
 
+## How much life it takes out of the land around it. Below zero it gives.
+static func _air(b: B) -> float: return -float(Data.LAND.grove.by) if b.kind == "grove" else (float(Data.LAND.smoke) if b.def.power < 0 and not b.type in Data.LAND.clean else 0.0)
+var hindered := {}                     ## id -> {cause: factor}
+## Something slows a stream or a machine, 0: it stands, 1: it does not any more. The worst of all causes counts. Gone with the building, not saved: whoever slows it says so again.
+func hinder(id: int, by: String, factor: float) -> void:
+	if not all.has(id): return
+	var h: Dictionary = hindered.get(id, {}); if factor < 1.0: h[by] = factor
+	else: h.erase(by)
+	if h: hindered[id] = h
+	else: hindered.erase(id)
+	nat.hinder(id, h.values().min() if h else 1.0)
+
 func remove(b: B) -> void:
 	if not all.has(b.id): return
+	hindered.erase(b.id)
 	_rows.erase(b.id); worn.erase(b.id); b.worn = null
 	if b.kind == "shell": nat.drop_wall(b.id); shell.erase(key(b.type, b.pos, b.rot)); all.erase(b.id); count[b.type] -= 1; _rooms.clear(); return
 	stores.erase(b)

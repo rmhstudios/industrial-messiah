@@ -126,9 +126,9 @@ func _fresh() -> void:
 func draw_page(c: Control) -> void:
 	w.hud._head(c, "Chronicles"); _stale = false; var both := UI.h(20); both.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(both)
 	var l := UI.v(18); var s := UI.scroll(l, Vector2(530, 500)); both.add_child(s); w.hud.scroller = s; if days.is_empty(): l.add_child(UI.wrap(UI.label("The first evening is yet to come.", 16, UI.DIM), 500))
-	var back := days.duplicate(); back.reverse(); w.hud._rows(back, func(q): l.add_child(_day(q)))
 	var g := UI.grid(2, 12); var side := UI.v(10); both.add_child(side); var r := UI.scroll(g, Vector2(410, 300)); r.size_flags_vertical = Control.SIZE_EXPAND_FILL; side.add_child(r); _place(side); if pages.is_empty(): g.columns = 1; g.add_child(UI.wrap(UI.label("Great moments are painted here and stay until you close the game.", 16, UI.DIM), 380))
 	w.hud._rows(pages, func(p): g.add_child(_thumb(p)))
+	var back := days.duplicate(); back.reverse(); w.hud._rows(back, func(q): l.add_child(_day(q)))   # after the pages: a controller goes to the first thing to press on, and that must be there at once
 ## Where the kept ones are, or that it went wrong.
 func _place(side: Control) -> void:
 	if _failed: side.add_child(UI.wrap(UI.label(FAILED_SAID, 15, UI.BAD), 400))

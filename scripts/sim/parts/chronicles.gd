@@ -41,7 +41,7 @@ func _drop() -> void:
 	_log.erase(_log.keys()[0])
 ## The machines stood still soon after a stream was gone: the last who took one away has done it.
 func second() -> void:
-	if _cuts.is_empty(): return
+	if _cuts.is_empty() or s.resting(): return   # then all stand still, whoever took what away
 	_cuts = _cuts.filter(func(c): return s.time - c[0] <= Data.CHRONICLE.cut); var n := s.active_ids().size()
 	for i in range(_cuts.size() - 1, -1, -1):
 		var c: Array = _cuts[i]; if c[2] < 4 or n * 2 > c[2]: continue

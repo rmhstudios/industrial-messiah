@@ -62,7 +62,7 @@ func tick(dt: float) -> void:
 	else: _rest = maxf(0.0, _rest - dt)
 	if _due >= 0.0 and _fair().size() >= 2: _due -= dt; if _due < 0.0: _grave = not s.raid.is_empty(); if not _grave: _ask()
 	if goat == "": return
-	time_left -= dt; var p := _goat(); if time_left <= 0.0 or not s.rules.pranks or p and p.out: _fall()
+	time_left -= dt * s.mod("wane"); var p := _goat(); if time_left <= 0.0 or not s.rules.pranks or p and p.out: _fall()
 ## Where the goat is and how far raiders come for them, nearer than anything else. No reach: nobody to be had.
 func bait() -> Vector3:
 	var p := _goat() if goat != "" else null; return Vector3(p.pos.x, p.pos.z, Data.GOAT.near) if p and p.fair and p.dead <= 0.0 and p.vehicle == 0 else Vector3(0, 0, -1)

@@ -62,6 +62,9 @@ func noises() -> Array:
 	return r
 func second() -> void:
 	var l := noises(); if worn.is_empty(): call_ = 0.0
+	if s.resting():   # none begins, and one that a joke called goes home
+		for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.home != 0 and e.driver == 0 and e.state != "leave": e.state = "leave"; e.t = 0.0
+		return
 	if s.ents.values().any(func(e): return e.kind == "worm" and e.home != 0): return   # one at a time
 	if l: call_ += 1.0   # it does not fall while they stand, or somebody who rests now and then would never see one
 	if call_ >= B.call and l: call_ = 0.0; var n: Array = l[s.rng.randi() % l.size()]; s.spawn_worm(n[0], false, true, "", "", n[3])

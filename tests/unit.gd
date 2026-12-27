@@ -358,6 +358,79 @@ func test_mods_people() -> void:
 	had = s.storage.duplicate(); s.request(1, "remove", [b.id]); for k in cost: ok(s.storage[k] - had[k] == cost[k], "and pays back its price")
 	var kit := s.fac.kit_cost(Vector2i(16, 8), 0); had = s.storage.duplicate(); s.request(1, "build", ["room", Vector2i(16, 8), 0]); ok(s.fac.shell.size() == 30, "a whole room: %d" % s.fac.shell.size()); for k in kit: ok(had[k] - s.storage[k] == ceili(1.5 * kit[k]) and s.fac.kit_cost(Vector2i(16, 8), 0).is_empty(), "paid for as one: %d %s" % [had[k] - s.storage[k], k])
 	s.storage.plate = cost.plate; s.request(1, "build", ["smelter", Vector2i(12, 12), 0]); ok(s.fac.at(Vector2i(12, 12)) == null, "the old price is not enough")
+## A crew of n on the morning of a day, a moment before first light, with nothing else going on. `said`: every message.
+func morning(n: int, day := 7, said := []) -> Sim:
+	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.emit = func(m, d, to = 0): said.append([m, d, to])
+	for i in n: var p := s.join(i + 1, char(65 + i)); p.pos = s.terrain.at(Vector2(24 + i * 3, 24))
+	s.days = day - 1; s.clock = 0.2699; return s
+func say_(s: Sim, key: String, words: Array) -> void: for i in words.size(): if words[i] >= 0: s.request(i + 1, "vote", [key, words[i]])
+func open_(s: Sim, key: String) -> bool: return s.parts.votes.of(key) != null
+func again_(s: Sim) -> Sim: return Sim.from_save(bytes_to_var(var_to_bytes(s.to_save())))
+## Every seventh day one question, to whoever is there, and only if the time is quiet.
+func test_sabbath_question() -> void:
+	for d in [6, 7, 8, 14]:
+		var s := sim(); s.raid_t = 1e9; s.join(1, "A"); s.join(2, "B"); s.days = d - 1; s.clock = 0.2699; run(s, 3.0); ok((s.parts.votes.now() != null) == (d % 7 == 0), "day %d" % d)
+	for q in [[[0, 1], false], [[0, -1], true], [[-1, -1], false], [[1, 1], false], [[0, 0], true], [[0], true], [[1], false]]:   # what each says: 0 yes, 1 no, -1 nothing
+		var s := morning(q[0].size()); run(s, 3.0); ok(s.parts.votes.now().question == "The seventh day. Rest?" and s.parts.votes.now().options == ["Yes", "No"] and s.parts.sabbath.phase == "ask", "asked"); say_(s, "sabbath", q[0]); run(s, 0.3)
+		ok(s.resting() == (q[1] and not -1 in q[0]), "at once when all have spoken: %s" % [q]); run(s, 60.0); ok(s.resting() == q[1], "%s: %s" % [q[0], s.resting()]); if q[1]: continue
+		run(s, 20.0); ok(not open_(s, "sabbath") and s.parts.sabbath.phase == "" and s.parts.sabbath.asked == 7, "answered once, not asked again that day"); s.days = 13; s.clock = 0.2699; run(s, 3.0); ok(open_(s, "sabbath"), "but on the next seventh")
+	var s := morning(2); s.clock = 0.76; run(s, 3.0); ok(not open_(s, "sabbath"), "not after dusk"); s.clock = 0.6; run(s, 3.0); ok(open_(s, "sabbath"), "late is not too late")
+	s = morning(2); s.start_raid(0); run(s, 5.0); ok(not open_(s, "sabbath"), "nobody asks during a raid"); s._end_raid(true); run(s, 2.0); ok(open_(s, "sabbath"), "but after it")
+	s.start_raid(0); ok(not open_(s, "sabbath") and s.parts.sabbath.phase == "", "a raid takes the question back"); s._end_raid(true); run(s, 2.0); ok(open_(s, "sabbath"), "it comes again")
+	var t := again_(s); ok(not t.resting() and t.parts.sabbath.phase == "", "it is not saved"); t.join(1, "A"); run(t, 3.0); ok(open_(t, "sabbath"), "a question that was open when the world was saved is asked again")
+	s = morning(2); run(s, 3.0); say_(s, "sabbath", [0]); s.leave(1); ok(open_(s, "sabbath"), "one of them left"); s.leave(2); ok(not open_(s, "sabbath"), "both did"); run(s, 3.0); ok(s.parts.sabbath.asked == 0, "that is no answer"); s.join(3, "C"); run(s, 3.0); ok(open_(s, "sabbath") and s.parts.votes.now().voters == [3], "asked again when somebody comes")
+	s.join(4, "D"); s.leave(3); run(s, 2.0); ok(open_(s, "sabbath") and s.parts.votes.now().voters == [4], "who came during the question is asked when all it was put to have left")
+	s = morning(2); s.parts.votes.ask("other", "?", ["X", "Y"], [1, 2], 20.0, func(_r, _v): pass); run(s, 3.0); ok(s.parts.votes.now().question == "?" and s.parts.sabbath.phase == "ask", "it waits for its turn"); run(s, 26.0); ok(s.parts.votes.now().question.begins_with("The seventh"), "and gets it")
+## A works of fires, a harvester at work and every clock running. Nothing of it moves until the rest is over, then all of it goes on where it stood.
+func test_rest() -> void:
+	var said := []; var s := morning(2, 7, said); s.level = 8; var b := s.fac.add("smelter", Vector2i(10, 10), 0); s.fac.set_recipe(b, "plate"); b.inv = {ore_fe = 5000}; s.fac.add("belt3", Vector2i(12, 10), 0); s.fac.add("seller", Vector2i(13, 10), 0)
+	var c := SpiceField.center(s.spice.seek(Data.erg_center(0), [])); var h := s.spawn("harvester", c); h.maxhp = 1e4; h.hp = 1e4; h.dig = true; h.driver = 9; var o := s.spawn("harvester", c + Vector2(30, 0)); o.maxhp = 1e4; o.hp = 1e4; o.auto = true; o.state = "seek"
+	var big := s.spawn("harvester", c + Vector2(-40, 0), "behemoth"); big.maxhp = 1e4; big.hp = 1e4; big.auto = true; big.state = "seek"; big.quiet = 1e9; s.spawn("airlifter", s.home() + Vector2(0, 60)).state = "idle"
+	var a: Sim.P = s.players[1]; a.pos = s.terrain.at(c + Vector2(0, 40)); a.moving = true; a.run = true; s.parts.fruit.curses = {thorns = 700.0}; s.parts.fruit.eaten = {fruitfulness = 1}; s.parts.scapegoat.goat = "B"; s.parts.scapegoat.time_left = 900.0; s.worm_cd = 1e9
+	s.raid_t = 500.0; s.rogue_t = 500.0; s.storm_t = 200.0; s.contract_t = 100.0; s.contracts = [{house = 0, item = "plate", n = 5, pay = 5.0, left = 100.0, on = true}]; var horn := s.fac.add("thumper", Vector2i(c * 0.5) + Vector2i(8, 8), 0); horn.timer = 100.0; run(s, 3.0); ok(s.active_ids().size() >= 2 and h.t > 0.0, "all at work: %d" % s.active_ids().size())
+	say_(s, "sabbath", [0, 0]); run(s, 0.2); ok(s.resting() and is_equal_approx(s.parts.sabbath.time_left, 299.8), "they rest: %.2f" % s.parts.sabbath.time_left); s.threat = 40.0; a.water = 50.0; a.parched = 1; h.hopper = 50.0
+	var clocks := func() -> Array: return [s.fac.made.get("plate", 0), h.hopper, o.hopper, o.pos, big.pos, big.hopper, s.raid_t, s.rogue_t, s.storm_t, s.contract_t, s.contracts[0].left, s.threat, a.water, horn.timer, s.parts.fruit.curses.thorns, s.parts.scapegoat.time_left, s.spice.extracted]
+	var was: Array = clocks.call(); ok(s.mod("machines") == 1.03, "no curse acts, a gift does: %s" % s.mod("machines")); ok(s.slow_state().parts.sabbath == {rest = s.parts.sabbath.time_left}, "everybody knows")
+	said.clear(); s.request(1, "thump", [horn.id]); ok(horn.timer == was[13] and said == [["toast", ["Not today. The serpent resteth also", "info"], 1]], "no horn is sounded: %s" % [said]); said.clear()
+	var quiet := true; for i in 298: run(s, 1.0); quiet = quiet and s.active_ids().is_empty() and s.raid.is_empty() and s.count_ents("worm") == 0
+	ok(s.resting() and clocks.call() == was, "all as it was: %s, %s" % [was, clocks.call()]); ok(quiet, "nothing hums, nobody comes"); ok(h.t == 0.0, "no drum turns"); ok(told_(said, "toast").is_empty(), "and nothing is said: %s" % [told_(said, "toast")]); var p := Probe_.new(); s.add_part("probe", p); var ended := [0]; s.parts.sabbath.on_end.append(func(): ended[0] += 1)
+	run(s, 2.0); ok(not s.resting() and str(p.told) == str([["rested", "", []]]) and ended == [1], "over: %s" % [p.told]); run(s, 20.0); var now: Array = clocks.call()
+	for i in was.size(): ok(str(now[i]) != str(was[i]), "%d goes on" % i)
+	ok(s.active_ids().size() >= 2 and is_equal_approx(s.mod("machines"), 0.75 * 1.03 * Data.SABBATH.bless), "thorns act again, and the blessing")
+	# working on
+	s = morning(2); s.request(1, "work_on", []); ok(not open_(s, "work_on"), "nobody rests"); s.parts.sabbath.begin(); s.add_part("probe", Probe_.new()); ended = [0]; s.parts.sabbath.on_end.append(func(): ended[0] += 1); run(s, 100.0); s.request(1, "work_on", []); s.request(2, "work_on", []); ok(s.parts.votes.now().question == "Work on?", "asked"); say_(s, "work_on", [0, 1]); run(s, 0.3); ok(s.resting(), "one against one: they rest on")
+	run(s, 7.0); s.request(2, "work_on", []); say_(s, "work_on", [0, 0]); run(s, 0.3); ok(not s.resting() and not s.parts.sabbath.blessed() and s.parts.probe.told.is_empty() and ended == [1], "both want to: no blessing, nothing to tell"); run(s, 5.0); ok(s.parts.sabbath.phase == "" and not open_(s, "sabbath") and not s.slow_state().parts.has("sabbath"), "nor another question")
+	s = morning(1); s.parts.sabbath.begin(); run(s, 280.0); s.request(1, "work_on", []); ok(open_(s, "work_on"), "20 s are enough to ask"); run(s, 21.0); ok(not open_(s, "work_on") and s.parts.sabbath.blessed(), "the end of the rest takes the question back"); s = morning(1); s.parts.sabbath.begin(); run(s, 286.0); s.request(1, "work_on", []); ok(not open_(s, "work_on"), "14 are not")
+	# saved in the middle
+	s = morning(1); s.parts.sabbath.begin(); run(s, 180.05); var t := again_(s); ok(t.resting() and absf(t.parts.sabbath.time_left - 120.0) < 0.11 and t.active_ids().is_empty(), "%.1f s left" % t.parts.sabbath.time_left); t.join(1, "A"); run(t, 119.0); ok(t.resting(), "it goes on"); run(t, 2.0); ok(not t.resting() and t.parts.sabbath.blessed() and t.parts.sabbath.till == 14, "to its end")
+	for bad in [{}, {phase = 7, left = "x", asked = [], till = NAN}, {phase = "rest", left = NAN}, {phase = "rest", left = -5.0}, {phase = "rest", left = 9e9, till = 9999999, asked = -3}, {phase = "ask"}]: t.parts.sabbath.take(bad); ok(t.parts.sabbath.phase == ("rest" if bad.has("till") and bad.has("left") and bad.phase is String else "") and t.parts.sabbath.time_left <= 300.0 and t.parts.sabbath.till == 0 and t.parts.sabbath.asked == 0, "it bears %s" % [bad])
+	ok(sim().parts.sabbath.keep() == {}, "nothing to keep")
+## What is under way when the rest begins comes to its end first, and nothing is lost because of it.
+func test_rest_under_way() -> void:
+	var s := morning(1); var c := Data.erg_center(0); s.threat = -1e6; var h := s.spawn("harvester", c); h.maxhp = 1000.0; h.hp = 1000.0; h.auto = true; h.state = "dig"; h.target = c; s.parts.sabbath.begin(); var w := s.spawn_worm(c); var ran := false
+	for i in 1500: s.tick(); ran = ran or h.state == "away"
+	ok(ran and s.ents.has(h.id) and h.hp == 1000.0 and s.terrain.is_rock(h.pos.x, h.pos.y), "a harvester still runs from the serpent that was on its way: %s" % h.state); ok(not s.ents.has(w.id), "which goes home"); var at := h.pos; run(s, 20.0); ok(h.pos == at and s.resting(), "then it rests, too")
+	s = morning(1); var g := s.spawn("harvester", c, "behemoth"); g.maxhp = 1000.0; g.hp = 1000.0; g.auto = true; g.state = "home"; g.hopper = 500.0; s.spawn("airlifter", s.home() + Vector2(0, 60)).state = "idle"; g.lift = 0.6; g.span = 20.0; g.from = c; g.to = s._yard(Data.GIANTS.behemoth); s.parts.sabbath.begin(); run(s, 20.0); ok(g.lift == 0.0 and g.pos.distance_to(g.to) < 1.0 and g.hopper == 500.0, "what hangs under the cherub is set down, and not unloaded")
+	s = morning(1); var call := s.spawn("harvester", c, "leviathan"); call.maxhp = 1000.0; call.hp = 1000.0; s.spawn("airlifter", s.home() + Vector2(0, 60)).state = "idle"; call.call = 5.0; call.to = s._yard(Data.GIANTS.leviathan); s.parts.sabbath.begin(); run(s, 60.0); ok(call.call == 0.0 and call.lift == 0.0 and call.pos.distance_to(call.to) < 1.0, "a cherub that was called still comes")
+	s = morning(1); var out := s.spawn("harvester", Vector2(30, 30)); out.state = "out"; out.to = Vector2(50, 30); s.parts.sabbath.begin(); run(s, 10.0); ok(out.state == "idle", "nothing stands in the gate of the ark for five minutes")
+	# bells: theirs go home, and none is called
+	s = morning(1); s.players[1].pos = s.terrain.at(c); s.players[1].moving = true; s.parts.bells.worn[1] = {by = "", t = 0.0, knelt = 0.0, stood = false}; s.parts.bells.call_ = 88.0; var bell := s.spawn_worm(c, false, true, "", "", 1); s.parts.sabbath.begin(); run(s, 10.0); ok(not s.ents.has(bell.id), "the serpent that bells called turns away"); run(s, 100.0); ok(s.count_ents("worm") == 0 and s.parts.bells.call_ == 88.0, "and bells call none")
+	# a pit that is hungry says so once, and nobody is blamed for fires that rest
+	var said := []; s = morning(1, 7, said); var pen := s.fac.add("worm_pen", Vector2i(12, 12), 0); s.fac.nat.set_mstate(pen.id, PackedFloat32Array([0, 0, 0, Data.PEN.warn + 0.5, 0])); s.parts.sabbath.begin(); said.clear(); run(s, 30.0); ok(told_(said, "toast").size() <= 1 and s.fac.all.has(pen.id), "%d warnings" % told_(said, "toast").size())
+	s = morning(1); s.parts.chronicles._cuts = [[s.time, "A", 20]]; s.parts.sabbath.begin(); run(s, 30.0); ok(not s.parts.chronicles._log.has(["starved", "A"]), "who took a stream away before is not blamed for the rest")
+	# the last rank brings a raid and a serpent, so it waits
+	s = morning(1); s.level = 14; s.spice.nat.extracted = s.spice.reserve; s.parts.sabbath.begin(); run(s, 5.0); ok(s.level == 14 and s.raid.is_empty(), "the last rank waits"); s.parts.sabbath.time_left = 1.0; run(s, 3.0); ok(s.level >= 15 and not s.raid.is_empty(), "until after it")
+	s = morning(1); s.players[1].water = 0.0; s.players[1].hp = 90.0; s.players[1].pos = s.terrain.at(c); s.parts.sabbath.begin(); run(s, 20.0); ok(s.players[1].hp == 90.0, "nobody weakens"); s.request(1, "build", ["belt1", Factory.tile(s.players[1].pos), 0]); s.clock = 0.99; s.parts.sabbath.time_left = 30.0; run(s, 31.0); ok(s.day() == 8 and s.parts.sabbath.till == 14 and s.parts.sabbath.next_day() == 14, "a rest that ends after midnight is blessed until the same day")
+## For 300 seconds of rest: machines 8 % faster until first light of the next seventh day.
+func test_blessing() -> void:
+	var made := func(blessed: bool) -> int:
+		var s := morning(1, 8); s.techs.erase("mk3"); for i in 5: var b := s.fac.add("smelter", Vector2i(10, 10 + i * 3), 0); s.fac.set_recipe(b, "plate"); b.inv = {ore_fe = 20000}; s.fac.add("belt3", Vector2i(12, 10 + i * 3), 0); s.fac.add("seller", Vector2i(13, 10 + i * 3), 0)
+		if blessed: s.parts.sabbath.till = 14
+		run(s, 1200.0); return s.fac.made.get("plate", 0)
+	var plain: int = made.call(false); var more: int = made.call(true); ok(plain > 1000 and absf(float(more) / plain - Data.SABBATH.bless) < 0.01, "%d plates, blessed %d: %.3f" % [plain, more, float(more) / maxi(plain, 1)])
+	var s := morning(1); s.parts.sabbath.begin(); run(s, 301.0); var sab: Sabbath = s.parts.sabbath; ok(sab.till == 14 and sab.blessed() and s.slow_state().parts.sabbath == {days = 7} and s.slow_state().mods == {machines = Data.SABBATH.bless}, "seven days: %s" % [s.slow_state().parts])
+	var t := again_(s); ok(t.parts.sabbath.blessed() and t.parts.sabbath.asked == 7, "kept"); for d in range(8, 14): s.days = d - 1; s.clock = 0.5; run(s, 1.1); ok(s.mod("machines") == Data.SABBATH.bless and s.slow_state().parts.sabbath.days == 14 - d, "day %d" % d)
+	s.days = 13; s.clock = 0.2; run(s, 1.1); ok(sab.blessed() and s.slow_state().parts.sabbath.days == 1 and sab.next_day() == 14, "until first light"); s.clock = 0.2699; run(s, 1.1); ok(not sab.blessed() and s.mod("machines") == 1.0 and open_(s, "sabbath"), "then it ends, and they are asked again"); say_(s, "sabbath", [1]); run(s, 1.0); ok(not s.slow_state().parts.has("sabbath") and sab.next_day() == 21, "no rest, no blessing")
 func test_keep_out() -> void:
 	var s := sim(); s.fac.keep_out = [[Vector2(41, 41), 7.0]]; ok(s.fac.kept(Vector2(47.9, 41)) and not s.fac.kept(Vector2(48.1, 41)) and not s.fac.kept(Vector2(41, 33.9)), "a square of 14 m")
 	for q in [[Vector2i(20, 20), true], [Vector2i(23, 20), true], [Vector2i(24, 20), false]]: for k in ["crate", "floor"]: var no := s.fac.can_place(k, q[0]); ok((no == "Nothing may stand by the tree") == q[1] and (q[1] or no == ""), "%s on %s: %s" % [k, q[0], no])

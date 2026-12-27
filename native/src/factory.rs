@@ -163,10 +163,11 @@ impl NativeFactory {
         if !m.busy {
             if rc.input.iter().any(|q| m.inv[q.0 as usize] < q.1) { m.active = false; m.idle += dt; return; }
             if rc.output.iter().any(|q| m.out[q.0 as usize] >= (q.1 * 2).max(4)) { m.active = false; return; }
-            for q in &rc.input { m.inv[q.0 as usize] -= q.1; } m.busy = true; m.acc = 0.0;
+            for q in &rc.input { m.inv[q.0 as usize] -= q.1; } m.busy = true;
         }
+        // What a tick is too long by counts for the next piece. Else 8 % faster would be 5 or 9, and 3 % often nothing.
         m.active = true; m.idle = 0.0; m.acc += dt / rc.time;
-        if m.acc >= 1.0 { m.busy = false; m.acc = 0.0; for q in &rc.output { m.out[q.0 as usize] += q.1; self.made[q.0 as usize] += q.1 as i64; } }
+        if m.acc >= 1.0 { m.busy = false; m.acc = (m.acc - 1.0).min(1.0); for q in &rc.output { m.out[q.0 as usize] += q.1; self.made[q.0 as usize] += q.1 as i64; } }
     }
     fn mach(&self, id: i64) -> Option<usize> { self.slot_of.get(&id).map(|&s| self.mach_of[s as usize]).filter(|&m| m != NONE).map(|m| m as usize) }
 }

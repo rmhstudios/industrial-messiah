@@ -29,7 +29,18 @@ Four and eight people are closest to the limit, so more orders were played for t
 | Group of 4 | 30.8 h | 48 min | 27 min | +106 % |
 | Group of 8 | 30.1 h | 52 min | 27 min | +111 % |
 
-The gains are as large as 30 hours in all of them allow. Discernment weighs most: every percent of it costs eight people some 20 minutes. After a change to a gift or to the pace, play all these orders again and put the shortest into `balance.sh`.
+The gains are as large as 30 hours in all of them allow. Discernment weighs most: every percent of it costs eight people some 20 minutes. After a change to a gift, to the pace or to the rest, play all these orders again and put the shortest into `balance.sh`.
+
+`sabbath=1` keeps every seventh day (`SABBATH`): 5 minutes in every 168 without digging, making, selling or contracts, then machines 8 % faster until the next one. With fruit it is again the shortest order of 40 for each crew:
+
+| Crew, resting every seventh day | To the last rank | Longest wait | With fruit | Order |
+|---|---|---|---|---|
+| Solo | 32.8 h | 49 min | 31.1 h | 24 |
+| Group of 2 | 33.8 h | 71 min | 32.6 h | 8 |
+| Group of 4 | 32.3 h | 62 min | 31.2 h | 13 |
+| Group of 8 | 34.6 h | 77 min | 30.3 h | 13 |
+
+On average that is 2 % slower than never resting: a rest costs 3 % of the time, and what is short late in the game are fields and hands, not machines. A single row moves by up to 5 % when the bot buys two things in another order, so compare averages: eight people need 34.3 h with a blessing of nothing and 32.6 h with one of 10 %, but 34.6 h with 8 %.
 
 The game does not end there. Fields grow back (`REGROW`, storms not counted here), so the model also plays ten hours past the last rank and fails if less than 10 % of the first load comes in.
 
@@ -76,6 +87,7 @@ At 52 the whole base is gone. Two turrets are enough for the first raids, more t
 | Steps after the last rank | `LEGEND`, `LEGEND_DEPTH` |
 | Something to buy between two goals | `PSALMS`, `PSALM_GROWTH` |
 | What a forbidden fruit is worth | `gain` in `FRUIT.gifts`. Dominion, Lightness, Increase and Husbandry hardly move the hours |
+| Resting every seventh day | `rest` and `bless` in `SABBATH`. The hours hardly feel either |
 | Pace of one phase | that rank's `pct`, the `cost` of its tech |
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |
 | Punishing monoculture | `MARKET_RECOVERY`: selling one thing floods its price |

@@ -72,6 +72,10 @@ const FRUIT := {away = 16.0, far = 90.0, room = 7.0, reach = 9.0, hold = 1.5, cu
 		shame = {name = "Shame", say = "Robes turn to fig leaves", mods = {}}},
 	never = [["fruitfulness", "thorns"], ["abundance", "dust"], ["lightness", "sweat"]]}
 
+## The seventh day. every: days from one to the next. clock, till: the hours between which the crew is asked. Seconds: ask to answer, rest. bless: how much faster
+## machines run until the next one, for whoever rested to the end. late: with fewer seconds left nobody asks any more whether to work on.
+const SABBATH := {every = 7, clock = 0.27, till = 0.75, ask = 60.0, rest = 300.0, bless = 1.08, late = 15.0}
+
 ## A friend on the shoulder. reach: metres to lift from. pace: times the carrier's walk. kicks, most: what frees them, presses or seconds. rest: seconds until
 ## anybody may lift them again. throw: m/s ahead and up. silver, again: talents for a friend, and seconds until the same one is worth any. gone, height, fall:
 ## seconds until they fall from the sky, metres they fall, and seconds that takes. tower: metres from it that still count.

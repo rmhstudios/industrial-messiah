@@ -44,7 +44,7 @@ var raid := {}; var raid_t := 1500.0; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", sabbath = "res://scripts/sim/parts/sabbath.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -69,6 +69,9 @@ func mod(key: String) -> float:
 func mods_changed() -> void:
 	_mods.clear(); var k := mod("stores"); if k != _roomy: _roomy = k; _cap = hub_cap()
 var _mods := {}; var _roomy := 1.0   ## answers of this tick, and the last one for "stores"
+## The crew keeps the seventh day, see Sabbath: what works by itself stands still, and nothing comes upon them. `mod` answers 0 for most of
+## it, this is for the rest. Whatever would begin something bad by itself, or lets a clock run towards it, asks this first.
+func resting() -> bool: return parts.sabbath.phase == "rest"
 ## Tells every part of something worth telling. who: a player's name or nobody. The names are in docs/ARCHITECTURE.md.
 func happen(what: String, who := "", data := []) -> void:
 	for q: Part in parts.values(): q.heard(what, who, data)
@@ -368,6 +371,7 @@ func request(peer: int, act: String, a: Array) -> void:
 		"dismount": _dismount(p)
 		"leave_seat": if p.on > 0 and not in_belly(p): let_go(p)
 		"seated": _held(p)
+		"thump" when resting(): toast("Not today. The serpent resteth also", "info", peer)
 		"thump":
 			var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "thumper": b.timer = Data.DRUM_TIME; b.data.call = 0; b.hp = b.maxhp; happen("horn", p.name)
 		"launch": fx_others("launch", p.pos, 0, peer); ach("catapult", peer)
@@ -725,7 +729,7 @@ func _thirst(p: P, dt: float, sand: bool) -> void:
 		if p.water > 70.0: p.parched = mini(p.parched, 1)
 	elif p.vehicle == 0 and p.worm == 0 and storm > 0.5 and not p.inside: p.water = maxf(0.0, p.water - dt * Data.WATER.run * mod("thirst") / _bag(p))   # the wind dries you, sun or not
 	elif p.vehicle == 0 and sand and not p.shade and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * (Data.WATER.run if p.run and p.moving else Data.WATER.walk) * mod("thirst") / _bag(p))
-	if p.water <= 0.0 and p.hp > Data.WATER.weak_hp: p.hp = maxf(Data.WATER.weak_hp, p.hp - dt * Data.WATER.weak)
+	if p.water <= 0.0 and p.hp > Data.WATER.weak_hp: p.hp = maxf(Data.WATER.weak_hp, p.hp - dt * Data.WATER.weak * mod("thirst"))
 	var now := 3 if p.water <= 0.0 else (2 if p.water < Data.WATER.low else (1 if p.water < 70.0 else 0)); if now <= p.parched: return
 	p.parched = now; toast(["", "The sun is drying you out. Shade and night spare your water", "Too thirsty to run. Drink at home or at a dew lily", "Your water is gone. You grow weak and stop healing"][now], "info" if now == 1 else "bad", p.peer)
 ## Does something stand between them and the sun? Ground up to 90 m away, buildings up to 14 m.
@@ -764,6 +768,7 @@ func _harvester(e: Ent, dt: float) -> void:
 	if e.state == "out":   # the gate needs a moment, then it rolls
 		if e.cd <= 0.0: e.pos = e.pos.move_toward(e.to, dt * 4.0); if e.pos.distance_to(e.to) < 0.1: e.state = "idle"
 		return
+	if resting() and e.state != "away" and hunter(e) == null: e.t = maxf(0.0, e.t - dt); return   # only from a serpent that was on its way before does it still run
 	var h := harv(); var pad: Factory.B = fac.all.get(e.pad)
 	if e.auto:
 		var hunts := hunter(e) if e.state != "away" and not terrain.is_rock(e.pos.x, e.pos.y) else null
@@ -934,6 +939,7 @@ func _giant(e: Ent, dt: float) -> void:
 		e.yaw = rotate_toward(e.yaw, atan2(-way.x, -way.y), dt * 0.35)
 		if e.lift <= 0.0: e.state = "unload" if terrain.is_rock(e.pos.x, e.pos.y) else "go"; e.target = e.to; e.quiet = rng.randf_range(d.old[0], d.old[1]); fx("landed", terrain.at(e.pos), e.id)
 		return
+	if resting() and e.call <= 0.0 and hunter(e) == null: return   # the cherub that was called still comes
 	var rock := terrain.is_rock(e.pos.x, e.pos.y); var full: bool = e.hopper >= d.cap * 0.97 or d.home and e.hp < e.maxhp * 0.5; var top := pace(e.sub, e.hp / e.maxhp)
 	if e.queue > 0.0 and rock and terrain.is_rock(e.to.x, e.to.y): e.queue = 0.0   # it came home by itself
 	if e.queue > 0.0: _next_lift()
@@ -1251,7 +1257,7 @@ func _guard(e: Ent, dt: float) -> void:
 func _second() -> void:
 	for k in glut.keys(): glut[k] *= exp(-1.0 / Data.MARKET_RECOVERY); if glut[k] < 0.5: glut.erase(k)
 	if not storming:
-		storm_t -= 1.0; storm = maxf(0.0, storm - 0.05)
+		storm = maxf(0.0, storm - 0.05); if not resting(): storm_t -= 1.0
 		if storm_t <= 0.0: storming = true; storm_t = rng.randf_range(90.0, 170.0); toast("A whirlwind. Wind flowers love it, you will not", "worm")
 	else:
 		storm_t -= 1.0; storm = minf(1.0, storm + 0.05); if storm_t <= 0.0: storming = false; storm_t = rng.randf_range(900.0, 1700.0)
@@ -1263,18 +1269,15 @@ func _second() -> void:
 	loud += minf(wheels, Data.FLEET_NOISE)   # what is louder than a harvester calls something else, see _giant
 	worm_cd -= 1.0
 	if _serpents() < 1 + level / 6: threat += minf(loud, 14.0) * 0.083 * mod("serpent_ears") * mod("serpents")
-	threat = maxf(0.0, threat - (0.4 if loud < 0.5 else 0.0))
+	threat = maxf(0.0, threat - (0.4 if loud < 0.5 and not resting() else 0.0))
 	if threat >= 100.0 and worm_cd <= 0.0 and ns.size() > 0 and mod("serpents") > 0.0: threat = 0.0; worm_cd = 45.0; var at: Vector2 = _pick_noise(ns)[0]; spawn_worm(at, false, _thumping(at))
 	threat = minf(threat, 100.0)
 	if level >= 6: rogue_t -= mod("serpents"); if rogue_t <= 0.0: rogue_t = rng.randf_range(2400.0, 3600.0); var b := _rogue_target(Ent.new()); if b: spawn_worm(b.center(), true)
 	if not _laid: _laid = true; _lay_wrecks()
 	for p: P in players.values(): _hum(p)
 	_suits(); _wings(); _raid_second(); _towers(); _contracts_second(); _progress()
-	for b: Factory.B in fac.of("thumper").duplicate(): if b.timer > 0.0: b.timer = maxf(0.0, b.timer - 1.0); _drum(b)
+	if not resting(): _beasts()
 	for b: Factory.B in fac.of("station"): if b.timer > 0.0: b.timer = maxf(0.0, b.timer - 1.0)
-	for b: Factory.B in fac.of("worm_pen").duplicate():
-		if b.idle > Data.PEN.out: toast("A starving serpent broke out of its pit", "worm"); _kill_building(b)
-		elif b.idle > Data.PEN.warn and b.idle <= Data.PEN.warn + 1.0: toast("A serpent basket has no feed. One breaks out in %d minutes" % roundi((Data.PEN.out - Data.PEN.warn) / 60.0), "worm")
 	for p: P in players.values(): p.greet += 1; if p.greet == 6 and gifts.has("study") and fac.station("study", p.p2()) == null: toast("Research and new vehicles now need stations. Your first ones are free: {build}", "good", p.peer)
 	guards_t -= 1.0
 	if guards_t <= 0.0:
@@ -1287,6 +1290,13 @@ func _second() -> void:
 	if time >= 108000.0: ach("clock_30")
 	if stats.get("auto_sold", 0) > 0: ach("first_sale")
 	for q: Part in parts.values(): q.second()
+
+## Horns that sound and pits that starve. On the day of rest both wait where they are.
+func _beasts() -> void:
+	for b: Factory.B in fac.of("thumper").duplicate(): if b.timer > 0.0: b.timer = maxf(0.0, b.timer - 1.0); _drum(b)
+	for b: Factory.B in fac.of("worm_pen").duplicate():
+		if b.idle > Data.PEN.out: toast("A starving serpent broke out of its pit", "worm"); _kill_building(b)
+		elif b.idle > Data.PEN.warn and b.idle <= Data.PEN.warn + 1.0: toast("A serpent basket has no feed. One breaks out in %d minutes" % roundi((Data.PEN.out - Data.PEN.warn) / 60.0), "worm")
 
 ## Nobody can fly any more: whoever is up there gets time to come down. Then the wheel lands by itself, the cherub finds its own way.
 func _wings() -> void:
@@ -1311,6 +1321,7 @@ func _drum(b: Factory.B) -> void:
 	b.data.call = -50; stats.called = stats.get("called", 0) + 1; spawn_worm(b.center())
 ## Everything that moves for the eye: machines at work and stakes that drum.
 func active_ids() -> PackedInt32Array:
+	if resting(): return PackedInt32Array()
 	var r := fac.nat.active_ids()
 	for b: Factory.B in fac.of("thumper") + fac.of("station"): if b.timer > 0.0: r.append(b.id)
 	return r
@@ -1363,7 +1374,7 @@ func _progress() -> void:
 			_thin[e] = true
 			if _legend >= 0: toast("%s is nearly empty. More manna falls with the dew, a storm brings it faster" % Data.ERGS[e].name, "faith")
 	var f := spice.fraction() if spice.extracted < spice.reserve - 1.0 else 1.0
-	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct:
+	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct and not (level == 14 and resting()):   # the last rank brings what may not come now
 		level += 1; emit.call("prophecy", level, 0); happen("rank", "", [level]); if level == 3: raid_t = 240.0
 		if level == 15: start_raid(rng.randi_range(0, 3), 2.2); spawn_worm(Data.erg_center(7), true)
 	if f >= 0.5: ach("half")

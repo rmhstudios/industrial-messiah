@@ -1,9 +1,9 @@
 class_name EntView
 extends Node3D
-## Harvesters, wheels of eyes, worms, raiders, guards and other players. Track plays back what others move.
+## Harvesters, wheels of eyes, worms, raiders, guards and other players. NativeTrack plays back what others move.
 
 const WR := 5.34   ## how thick a worm is
-var w; var _waves: Array[Vector4] = []; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var worms := NativeWorms.new(); var stamp_t := 0.0; var corpses: Array = []; var now := 0.0; var beat := Track.Beat.new(); var fallen := {}; var _stamp := -1.0; var _parts := 0; var _seen := {}   ## beat: the server's clock. fallen: enemies you cut down before the server said so
+var w; var _waves: Array[Vector4] = []; var view := {}; var people := {}; var worm_mm: MultiMeshInstance3D; var worms := NativeWorms.new(); var stamp_t := 0.0; var corpses: Array = []; var now := 0.0; var beat := NativeBeat.new(); var fallen := {}; var _stamp := -1.0; var _parts := 0; var _seen := {}   ## beat: the server's clock. fallen: enemies you cut down before the server said so
 
 var _cranes := {}   ## flying cranes that wait for work
 var ride := NativeRide.new()   ## how vehicles move and hang on their springs
@@ -17,7 +17,7 @@ func snapshot(stamp: float, es: Array, part: int, parts: int) -> void:
 	_parts += 1
 	for a in es:
 		var id: int = a[0]; _seen[id] = true; if fallen.has(id): continue
-		var e: Dictionary = view.get(id, {}); if e.is_empty(): e = _make(a); view[id] = e; e.track = Track.new(); e.track.seat(beat, _p3(a), a[5])
+		var e: Dictionary = view.get(id, {}); if e.is_empty(): e = _make(a); view[id] = e; e.track = NativeTrack.new(); e.track.seat(beat, _p3(a), a[5])
 		e.srv = Vector2(a[3], a[4]); e.srv_yaw = a[5]; e.hp = a[8]; e.driver = a[9]; e.hopper = a[10]; e.flag = a[12]; e.auto = a[14]; if id != own or e.kind == "harvester":
 			if id == own and not aloft(e) and a[11] > 0.0 and a[11] <= 1.0: e.track.seat(beat, _at3(e), e.yaw)
 			e.x = a[11]
@@ -74,7 +74,7 @@ func crowd(ps: Array) -> void:
 	var seen := {}; var own := steered()
 	for a in ps:
 		var id: int = a[0]; seen[id] = true; var p: Dictionary = people.get(id, {})
-		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], look = a[12], shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = Track.Beat.new(), track = Track.new(), on = 0, seat = 0}; people[id] = p; dress(id); p.track.seat(p.beat, a[1], a[2])
+		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], look = a[12], shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = NativeBeat.new(), track = NativeTrack.new(), on = 0, seat = 0}; people[id] = p; dress(id); p.track.seat(p.beat, a[1], a[2])
 		var late: bool = a[13] == -w.my_id and w.player.vehicle != 0 and not w.player.puppet   # you got in, the host has yet to hear
 		if (id != w.my_id or w.player.puppet) and not late:
 			var on: int = a[13]; var place: int = a[14]; var c: Array = claims.get(id, [])
@@ -281,9 +281,9 @@ func _one(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 	var cam: Vector3 = w.cam_pos()
 	var old: Vector2 = e.get("was", e.pos); e.hold = maxf(0.0, e.get("hold", 0.0) - dt)
 	if e.id != steered() or aloft(e):
-		var tr: Track = e.track; tr.play(dt); e.pos = Vector2(tr.pos.x, tr.pos.z); e.yaw = tr.yaw
-		if e.kind in Data.FLIES: e.x = tr.pos.y
-		elif e.kind == "harvester": e.air = tr.pos.y; if e.air > 0.0 or aloft(e): _steer(e, dt)
+		var tr: Vector4 = (e.track as NativeTrack).play(dt); e.pos = Vector2(tr.x, tr.z); e.yaw = tr.w
+		if e.kind in Data.FLIES: e.x = tr.y
+		elif e.kind == "harvester": e.air = tr.y; if e.air > 0.0 or aloft(e): _steer(e, dt)
 	elif e.get("air", 0.0) > 0.0: e.air = maxf(0.0, e.air - dt * 3.0)
 	e.was = e.pos; e.shown = e.yaw
 	e.t += dt; e.spd = lerpf(e.spd, minf((e.pos - old).length() / maxf(dt, 0.001), 40.0), 1.0 - exp(-dt * 8.0))
@@ -595,7 +595,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if me and not pl.puppet: p.vehicle = pl.vehicle; p.worm = pl.worm; p.dead = pl.dead; p.on = pl.on; p.seat = pl.seat
 	if me: p.pos = pl.pos; p.yaw = pl.body_yaw; p.pitch = pl.pitch; p.look = pl.yaw if not pl.puppet else pl.body_yaw; p.anim = pl.anim; p.spd = pl.ground_speed; p.vel = pl.vel
 	else:
-		var o: Vector3 = p.pos; p.track.play(dt); p.pos = p.track.pos; p.yaw = p.track.yaw; p.spd = lerpf(p.spd, minf(Vector2(p.pos.x - o.x, p.pos.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
+		var o: Vector3 = p.pos; var tr: Vector4 = (p.track as NativeTrack).play(dt); p.pos = Vector3(tr.x, tr.y, tr.z); p.yaw = tr.w; p.spd = lerpf(p.spd, minf(Vector2(p.pos.x - o.x, p.pos.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
 	var at: Vector3 = p.pos; var an: int = p.anim & 31; var wp: int = p.anim >> 5; var hide: bool = p.vehicle != 0
 	if p.worm and p.get("sat", 0) != p.worm and not me and view.has(p.worm): mount(view[p.worm], p.get("at", p.pos))
 	p.sat = p.worm

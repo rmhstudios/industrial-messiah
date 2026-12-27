@@ -27,7 +27,7 @@ A new action needs: a case in `Sim.request`, and if the player would notice a 15
 
 ## Showing what others do
 
-`Track` (`scripts/client/track.gd`). Every position carries the time at which it was true **on the sender's clock**. A `Beat` per sender plays those times back a little late, 60 to 150 ms depending on how uneven the line is, and changes pace by at most 8 %. Between positions the path is a curve. If a packet is missing it carries on for up to 0.25 s and then slides to the truth.
+`NativeTrack` (`native/src/track.rs`). Every position carries the time at which it was true **on the sender's clock**. A `NativeBeat` per sender plays those times back a little late, 60 to 150 ms depending on how uneven the line is, and changes pace by at most 8 %. Between positions the path is a curve. If a packet is missing it carries on for up to 0.25 s and then slides to the truth.
 
 What a player drives or rides runs on that player's clock, so it moves as evenly as they do. Never set the position of something from a message directly, push it into its track.
 

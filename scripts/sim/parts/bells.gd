@@ -28,14 +28,17 @@ func _cast(p: Sim.P) -> void:
 	s.pay(B.cost); have[p.peer] = B.most
 func _pin(p: Sim.P, q: Sim.P) -> void:
 	if not have.has(p.peer) or worn.has(q.peer) or p.dead > 0.0 or not _afoot(p) or not _afoot(q) or s._safe(q): return
-	if not (_kneels(p) if p == q else s.may_prank(p, q) and p.sneak and _behind(p, q)): return
+	if p != q and not s.may_prank(p, q) or not (_near(p, q) if s.trust else _sees(p, q)): return
 	have[p.peer] -= 1; if have[p.peer] <= 0: have.erase(p.peer)
 	worn[q.peer] = {by = "" if p == q else p.name, t = 0.0, knelt = 0.0, stood = false}
 static func _afoot(p: Sim.P) -> bool: return p.vehicle == 0 and p.worm == 0 and p.on == 0
 static func _kneels(p: Sim.P) -> bool: return p.anim & 31 == KNEEL
-func _behind(p: Sim.P, q: Sim.P) -> bool:
-	if s.trust: return p.pos.distance_to(q.pos) <= FAR   # the pinner's machine saw whether it was from behind
-	return p.pos.distance_to(q.pos) <= B.pin and Vector2(-sin(q.yaw), -cos(q.yaw)).dot(p.p2().direction_to(q.p2())) > B.back
+## The pinner's machine saw whether it was from behind, on broken steps or on their own knees. The host would judge it by where they stand by now:
+## who lets go of the key right after may be seen standing before the request is here.
+static func _near(p: Sim.P, q: Sim.P) -> bool: return p.pos.distance_to(q.pos) <= FAR
+static func _sees(p: Sim.P, q: Sim.P) -> bool:
+	if p == q: return _kneels(p)
+	return p.sneak and p.pos.distance_to(q.pos) <= B.pin and Vector2(-sin(q.yaw), -cos(q.yaw)).dot(p.p2().direction_to(q.p2())) > B.back
 
 func tick(dt: float) -> void:
 	for k: int in worn.keys():

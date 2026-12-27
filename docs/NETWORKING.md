@@ -15,7 +15,7 @@ ENet over UDP 24545, up to 8 players. **Rule: nothing a player does may wait for
 | The way of somebody who was thrown or struck with the jawbone, or who lies in a stream | Their own machine |
 | Whom your jawbone meets | Your machine, by what you see. The host takes the lists and refuses who rests or wants no pranks |
 | Whether that blow was parried | The machine of whoever was struck. The host waits `Data.JAWBONE.answer` seconds for its word, then the blow is forgotten |
-| Whether you pin bells from behind | Your machine. The host checks broken steps and that you are close |
+| Whether you pin bells from behind, on broken steps | Your machine. The host checks that you are close |
 | Where you are while a friend carries you or you sit on something | What holds you. The host ignores the place you send, but still takes view and pose |
 | Everything else | The host |
 

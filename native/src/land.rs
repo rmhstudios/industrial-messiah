@@ -83,7 +83,7 @@ impl NativeLand {
     #[func] fn dry(v: f32) -> f32 { dry(v) }
 
     // ---- to disk and to the guests
-    #[func] fn bytes(&self) -> PackedByteArray { PackedByteArray::from(self.life.iter().map(|&v| byte(v)).collect::<Vec<_>>()) }
+    #[func] fn bytes(&self) -> PackedByteArray { let mut b = PackedByteArray::new(); b.resize(self.life.len()); for (o, &v) in b.as_mut_slice().iter_mut().zip(&self.life) { *o = byte(v); } b }
     #[func] fn fill(&mut self, b: PackedByteArray) { if b.len() == W * W { self.life = b.as_slice().iter().map(|&v| v as f32 / 255.0).collect(); self.sent = b.to_vec(); } }
     /// The land as the guests know it. Whoever joins gets this and no better, so that the next changes are right for all of them.
     #[func] fn told(&self) -> PackedByteArray { PackedByteArray::from(&self.sent[..]) }
@@ -95,11 +95,11 @@ impl NativeLand {
         PackedByteArray::from(v)
     }
     #[func] fn apply(&mut self, b: PackedByteArray) { if self.known() { for c in b.as_slice().chunks_exact(3) { self.life[u16::from_le_bytes([c[0], c[1]]) as usize] = c[2] as f32 / 255.0; } } }
-    /// 256 x 256 RGBA8 for the map: only what gives or takes something shows.
+    /// 256 x 256 RGBA8 for the map: only what gives or takes something shows. Withered land is hatched.
     #[func]
     fn map_rgba(&self, alive: Color, dry_: Color) -> PackedByteArray {
         let part = |v: f32| (v.clamp(0.0, 1.0) * 255.0) as u8; let mut r = Vec::with_capacity(W * W * 4);
-        for &v in &self.life { let (g, d) = (green(v), dry(v)); let c = if g > 0.0 { alive } else { dry_ }; r.extend([part(c.r), part(c.g), part(c.b), part(0.55 * g.max(d))]); } PackedByteArray::from(r)
+        for (k, &v) in self.life.iter().enumerate() { let (g, d) = (green(v), dry(v)); let line = if (k % W + k / W) % 4 < 2 { 0.9 } else { 0.2 }; let (c, a) = if g > 0.0 { (alive, 0.55 * g) } else { (dry_, line * d) }; r.extend([part(c.r), part(c.g), part(c.b), part(a)]); } PackedByteArray::from(r)
     }
 }
 

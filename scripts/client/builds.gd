@@ -3,6 +3,7 @@ extends Node3D
 ## Draws every building with MultiMeshes grouped into 64 m cells, so thousands of belts cost a few draw calls each
 ## and off-screen parts of the factory are culled. All machine motion happens in the shader.
 
+signal changed(b: Factory.B, there: bool)   ## it came, turned or got another neighbour. there: false when it goes, it is still in the factory then
 const CELL := 32
 const SMALL := ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "wall", "port"]
 var fac: Factory; var t: Terrain
@@ -69,6 +70,7 @@ func touch(b: Factory.B) -> void:
 	if c.ids.size() > c.cap: dirty[k] = true
 	else: _write(c, b.data.vi, true)
 	if Factory.beltlike(b): _place(b)
+	changed.emit(b, true)
 func _leave(b: Factory.B) -> void:
 	if not b.data.has("vk"): return
 	var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var end: int = c.ids.size() - 1; b.data.erase("vk"); b.data.erase("vi"); moved.append_array([b.pos.x, b.pos.y, b.size, 0]); c.ver += 1; changes += 1
@@ -267,7 +269,7 @@ static func _rising(b: Factory.B, k: float, tall: float) -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(sin(k * 31.0), 0, sin(k * 23.0 + 1.0)) * still) * x.basis, x.origin + Vector3.UP * (over - (tall + 0.2) * (1.0 - up)))
 ## Before the building leaves the factory. Call around() once it has. It sinks away while the rest goes on.
 func removed(b: Factory.B, at_once := false) -> void:
-	_near(b); belt_view.forget(b.id); guns.erase(b.id); doors.erase(b.id); thrown.erase(b.id); young.erase(b.id); if at_once or not b.data.has("vk"): _leave(b); gear.erase(b.id)
+	changed.emit(b, false); _near(b); belt_view.forget(b.id); guns.erase(b.id); doors.erase(b.id); thrown.erase(b.id); young.erase(b.id); if at_once or not b.data.has("vk"): _leave(b); gear.erase(b.id)
 	else: sinking[b.id] = [b, 0.0]
 
 func flush() -> void:

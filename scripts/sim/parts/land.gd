@@ -95,16 +95,17 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	clear(hit); return true
 
 # ---------------------------------------------------------------- who joins, and saves
-func hello(_p: Sim.P) -> Dictionary: _open(); return _all(nat.told())
-## A world that nobody has begun has nothing to keep, it opens with the same land.
+func hello(_p: Sim.P) -> Dictionary: _open(); return _all(nat.told().compress(FileAccess.COMPRESSION_ZSTD))
+## A world that nobody has begun has nothing to keep, it opens with the same land. As it is, without packing: this is between two ticks,
+## and whoever writes the save packs all of it.
 func keep() -> Dictionary:
 	if not _begun and _saved.is_empty() and thorns.is_empty(): return {}
 	_open(); var r := _all(nat.bytes()); if told: r.told = true
 	if away: r.away = true
 	return r
-func _all(life: PackedByteArray) -> Dictionary: return {life = life.compress(FileAccess.COMPRESSION_ZSTD), thorns = PackedInt32Array(thorns.keys())}
+func _all(life: PackedByteArray) -> Dictionary: return {life = life, thorns = PackedInt32Array(thorns.keys())}
 func take(d: Dictionary) -> void:
 	clear(thorns.keys()); _begun = false; _saved = PackedByteArray(); told = d.get("told") is bool and d.told; away = d.get("away") is bool and d.away
-	if d.get("life") is PackedByteArray and d.life.size() > 16: _saved = d.life.decompress(CELLS, FileAccess.COMPRESSION_ZSTD)
+	if d.get("life") is PackedByteArray and d.life.size() > 16: _saved = d.life if d.life.size() == CELLS else d.life.decompress(CELLS, FileAccess.COMPRESSION_ZSTD)
 	if _saved.size() != CELLS: _saved = PackedByteArray()
 	if d.get("thorns") is Array or d.get("thorns") is PackedInt32Array: for id in d.thorns: if id is int: thorns[id] = true

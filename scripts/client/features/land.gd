@@ -10,27 +10,28 @@ var thorns := {}          ## stream id -> true, by the host
 var _cut := {}            ## thorns you cleared -> until when the host may not know of it yet
 var _young := {}          ## id -> age
 var _row := {}            ## id -> [its place in the MultiMesh, how it stands]
-var _mm: MultiMeshInstance3D; var _now := 0.0; var _redo := false; var _built := 0
+var _ids := []            ## the other way round: who stands in which place
+var _late := {}           ## those that found no room, first come first served
+var _mm: MultiMeshInstance3D; var _now := 0.0
 static var _lit := false  ## the map shows the land
 var _map: ImageTexture; var _old := true; var _switch: UI.Switch
 
-func _ready() -> void: _mm = Mats.multi(Mats.model("thorn")[0].mesh, MOST); add_child(_mm)
+func _ready() -> void: _mm = Mats.multi(Mats.model("thorn")[0].mesh, MOST); _mm.multimesh.visible_instance_count = 0; add_child(_mm); w.builds.changed.connect(_stream)
 func warm(stand: Node3D) -> void:
 	var m := Mats.multi(_mm.multimesh.mesh, 1); m.multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.05), Vector3.ZERO)); m.multimesh.visible_instance_count = 1; stand.add_child(m); _picture()
 
 func hello(d: Dictionary) -> void:
 	if d.has("life"): nat.fill(d.life.decompress(65536, FileAccess.COMPRESSION_ZSTD))
-	thorns.clear(); _cut.clear(); _young.clear(); for id in d.get("thorns", []): thorns[id] = true
-	_old = true; _redo = true; w.garden.follow(nat, true)
+	thorns.clear(); _cut.clear(); _young.clear(); _row.clear(); _ids.clear(); _late.clear(); _mm.multimesh.visible_instance_count = 0; for id in d.get("thorns", []): thorns[id] = true; _show(id)
+	_old = true; w.garden.follow(nat, true)
 func on(m: String, d: Variant) -> bool:
 	match m:
 		"land": nat.apply(d[0]); _old = true
 		"thorns":
 			for id in d[0]:
 				if not thorns.has(id) and not _cut.has(id) and _young.size() < YOUNG: _young[id] = 0.0
-				thorns[id] = true
-			for id in d[1]: thorns.erase(id); _cut.erase(id); _young.erase(id)
-			_redo = true
+				thorns[id] = true; _show(id)
+			for id in d[1]: thorns.erase(id); _cut.erase(id); _young.erase(id); _hide(id)
 		_: return false
 	return true
 
@@ -39,29 +40,37 @@ func on(m: String, d: Variant) -> bool:
 func stands(id: int) -> bool: return thorns.has(id) and not _cut.has(id) and w.fac.all.has(id)
 func blow(at: Vector3, way: Vector3, most: int) -> void:
 	if thorns.is_empty(): return
-	var ids := Land.reach(thorns.keys().filter(stands).map(func(id): return [id, w.fac.all[id].center()]), Vector2(at.x, at.z), Vector2(way.x, way.z).normalized(), most); if ids.is_empty(): return
-	for id in ids: var o: Vector3 = _place(id).origin + Vector3.UP * 0.4; _cut[id] = _now + TRUST; _young.erase(id); w.fx.burst("step", o); Sfx.play("thorn", o)
-	_redo = true; Pad.buzz(0.35, 0.1, 0.08); Net.send("thorns", [ids])
+	var by := []; var n := ceili(D.thorn.reach * 0.5); var c := Factory.tile(at); for y in range(-n, n + 1): for x in range(-n, n + 1): var b := w.fac.at(c + Vector2i(x, y)); if b and stands(b.id): by.append([b.id, b.center()])
+	var ids := Land.reach(by, Vector2(at.x, at.z), Vector2(way.x, way.z).normalized(), most); if ids.is_empty(): return
+	for id in ids: var o: Vector3 = _place(id).origin + Vector3.UP * 0.4; _cut[id] = _now + TRUST; _young.erase(id); _hide(id); w.fx.burst("step", o); Sfx.play("thorn", o)
+	Pad.buzz(0.35, 0.1, 0.08); Net.send("thorns", [ids])
 ## Over its stream, one way round or the other, no two alike.
 func _place(id: int) -> Transform3D:
 	var b: Factory.B = w.fac.all[id]; var x: Transform3D = b.data.xf if b.data.has("xf") else w.builds.transform_of(b); var h := hash(id)
 	return x * Transform3D(Basis(Vector3.UP, (h & 1) * PI + ((h >> 1 & 255) / 255.0 - 0.5) * 0.24).scaled(Vector3.ONE * lerpf(0.85, 1.15, (h >> 9 & 255) / 255.0)), Vector3.ZERO)
-func _stand() -> void:
-	_redo = false; _row.clear(); var n := 0
-	for id in thorns:
-		if n >= MOST: break
-		if stands(id): var x := _place(id); _row[id] = [n, x]; _mm.multimesh.set_instance_transform(n, x if not _young.has(id) else _small(x, _young[id])); n += 1
-	_mm.multimesh.visible_instance_count = n
+## One row at a time: there may be hundreds, and a stroke of yours is not to wait for them.
+func _show(id: int) -> void:
+	if not stands(id): return
+	var at: int = _row[id][0] if _row.has(id) else _ids.size(); if at >= MOST: _late[id] = true; return
+	if at == _ids.size(): _ids.append(id); _mm.multimesh.visible_instance_count = _ids.size()
+	_row[id] = [at, _place(id)]; _write(id)
+func _hide(id: int) -> void:
+	if _late.erase(id) or not _row.has(id): return
+	var at: int = _row[id][0]; var last: int = _ids.pop_back(); _row.erase(id); _mm.multimesh.visible_instance_count = _ids.size()
+	if last != id: _ids[at] = last; _row[last][0] = at; _write(last)   # the last one takes its place
+	for q: int in _late: _late.erase(q); _show(q); break
+func _write(id: int) -> void: var r: Array = _row[id]; _mm.multimesh.set_instance_transform(r[0], _small(r[1], _young[id]) if _young.has(id) else r[1])
+## A stream turned, came back or is gone, maybe before the host says so of its thorn.
+func _stream(b: Factory.B, there: bool) -> void:
+	if not there: _hide(b.id)
+	elif thorns.has(b.id): _show(b.id)
 ## Canes come out of the banks: low first, then they arch.
 static func _small(x: Transform3D, t: float) -> Transform3D: var k := smoothstep(0.0, 1.0, t / GROW); return x * Transform3D(Basis.IDENTITY.scaled(Vector3(lerpf(0.75, 1.0, k), maxf(0.02, k), lerpf(0.4, 1.0, k))), Vector3.ZERO)
 func step(dt: float) -> void:
-	_now += dt; if thorns.is_empty() and not _redo: return
-	for id in _cut.keys(): if _now > _cut[id]: _cut.erase(id); _redo = true
-	if _built != w.fac.all.size(): _built = w.fac.all.size(); if not w.fac.all.has_all(_row.keys()): _redo = true   # a stream may be gone before the host says so of its thorn
+	_now += dt; for id in _cut.keys(): if _now > _cut[id]: _cut.erase(id); _show(id)
 	for id in _young.keys():
-		_young[id] += dt; if _row.has(id) and not _redo: _mm.multimesh.set_instance_transform(_row[id][0], _small(_row[id][1], _young[id]))
+		_young[id] += dt; if _row.has(id): _write(id)
 		if _young[id] >= GROW: _young.erase(id)
-	if _redo: _stand()
 
 # ---------------------------------------------------------------- what it does to a machine
 ## [what it says, whether that is a gift of living land], or [] where the land neither gives nor takes.
@@ -78,14 +87,16 @@ func word(b: Factory.B) -> String: var s := [] if b.kind == "crafter" else _says
 
 # ---------------------------------------------------------------- the map
 func map_side(v: VBoxContainer) -> void:
-	var r := UI.h(8); r.add_child(UI.label("Land", 13, UI.DIM)); r.add_child(UI.gap()); _switch = UI.toggle(_lit, func(on: bool): _lit = on); r.add_child(_switch); v.add_child(r)
+	var r := UI.h(8); v.add_child(r); r.add_child(UI.label("Land", 13, UI.DIM)); r.add_child(UI.gap())
+	for q in [["Alive", true], ["Withered", false]]: r.add_child(UI.Ground.make(q[1])); r.add_child(UI.label(q[0], 13, UI.DIM)); r.add_child(UI.gap())
+	_switch = UI.toggle(_lit, func(on: bool): _lit = on); r.add_child(_switch)
 ## The same without a hand, for staged pictures.
 func light(on: bool) -> void: _lit = on; _switch.on = on; _switch.k = float(on); _switch.queue_redraw()
 func on_map(m: Control, to_map: Callable, k: float) -> void:
 	if _lit and _old: _picture()
 	if _lit and _map: m.draw_texture_rect(_map, Rect2(to_map.call(Vector2(-1024, -1024)), Vector2.ONE * 2048.0 * k), false)
 func _picture() -> void:
-	_old = false; var px := nat.map_rgba(UI.GOOD.lightened(0.35), UI.RUST); if px.is_empty(): return
+	_old = false; var px := nat.map_rgba(UI.GROWN, UI.STRAW); if px.is_empty(): return
 	var im := Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, px)
 	if _map: _map.update(im)
 	else: _map = ImageTexture.create_from_image(im)

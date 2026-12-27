@@ -5,6 +5,7 @@ extends RefCounted
 
 const INK := Color("fffaf0"); const BONE := Color("3a2349"); const DIM := Color("6d5884"); const FAINT := Color(0.23, 0.14, 0.29, 0.16); const SPICE := Color("ff8371"); const EYES := Color("3f93e6"); const GOOD := Color("1b7a50"); const BAD := Color("c92a50")
 const AMBER := Color("b4431f"); const WATER := Color("5cc2e6"); const IRON := Color("fff6e4"); const PIT := Color("efe4f4"); const COPPER := Color("c5b0ec"); const STONE := Color("ffe3b4")
+const GROWN := Color("6ba98d"); const STRAW := Color("ffe3b4")   ## living and withered land on the map. The second is hatched, so that nobody has to tell red from green
 const STAMP := Color("3a2349"); const RUST := Color("c22b4e")   ## letters on the band of a window, and a warning there
 const WARM := Color("ffe9bd"); const SUNK := Color("f6eef8"); const OFF := Color("efe7ee")   ## chosen or pointed at, a field to fill in, not to be used now
 static var _f := {}
@@ -181,6 +182,13 @@ class Sprig extends Control:
 		else:
 			var l := PackedVector2Array(); for i in 9: var t := i / 8.0; l.append(P.call(0.06 + 0.86 * t, 0.86 - 0.52 * t - 0.16 * sin(t * PI)))
 			draw_polyline(l, c, s * 0.11, true); for q in [[2, 0.02, -0.40], [4, 0.26, 0.26], [6, -0.12, -0.34]]: var a: Vector2 = l[q[0]]; var d: Vector2 = (l[q[0] + 1] - l[q[0] - 1]).normalized() * s * 0.10; draw_colored_polygon(PackedVector2Array([a - d, a + Vector2(q[1], q[2]) * s, a + d]), c)
+## What `GROWN` and `STRAW` mean, beside a map.
+class Ground extends Control:
+	var alive := true
+	static func make(a: bool) -> Ground: var g := Ground.new(); g.alive = a; g.custom_minimum_size = Vector2(14, 14); g.size_flags_vertical = Control.SIZE_SHRINK_CENTER; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; return g
+	func _draw() -> void:
+		draw_rect(Rect2(0, 0, 14, 14), GROWN); if alive: return
+		for q in [[0, 7, 7, 0], [7, 14, 14, 7]]: draw_line(Vector2(q[0], q[1]), Vector2(q[2], q[3]), STRAW, 4.0)
 class Switch extends Control:
 	var on := false; var k := 0.0; var f: Callable
 	func _init() -> void: custom_minimum_size = Vector2(46, 26); size_flags_vertical = Control.SIZE_SHRINK_CENTER; mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

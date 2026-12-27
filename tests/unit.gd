@@ -2352,7 +2352,8 @@ func test_land_map() -> void:
 	var u := sim(); u.fac.add("windtrap", Vector2i(149, -1), 0); ok(rest(a, u) == clean, "a dew lily takes nothing"); rest(a, u, PackedFloat32Array([300, 0, 15, 0.9])); ok(a.at(here) < 0.4 and a.at(here + Vector2(24, 0)) > 0.9, "digging leaves %.2f" % a.at(here))
 	# the limits in the core are those in the table
 	ok(NativeLand.green(Data.LAND.alive) == 1.0 and NativeLand.green(Data.LAND.alive - 0.01) < 1.0 and NativeLand.dry(Data.LAND.dry) == 1.0 and NativeLand.dry(Data.LAND.dry + 0.01) < 1.0 and NativeLand.green(0.45) == 0.0 and NativeLand.dry(0.45) == 0.0, "0.65 lives, 0.25 is withered, 0.45 is neither")
-	a.fix(1.0); var m := a.map_rgba(Color(0, 1, 0), Color(1, 0, 0)); ok(m.size() == 65536 * 4 and m[1] == 255 and m[3] == 140, "the map of living land"); a.fix(0.45); ok(a.map_rgba(Color.GREEN, Color.RED)[3] == 0, "shows nothing in between")
+	a.fix(1.0); var m := a.map_rgba(Color(0, 1, 0), Color(1, 0, 0)); ok(m.size() == 65536 * 4 and m[1] == 255 and m[3] == 140, "the map of living land"); a.fix(0.45); ok(a.map_rgba(Color.GREEN, Color.RED)[3] == 0, "shows nothing in between"); a.fix(0.0); m = a.map_rgba(Color.GREEN, Color.RED); var thick := func(x: int, y: int) -> bool: return m[(y * 256 + x) * 4 + 3] > 200
+	ok(range(8).all(func(i): return thick.call(i, 0) == (i % 4 < 2) and thick.call(0, i) == (i % 4 < 2) and thick.call(i, 8 - i)), "withered land is hatched, so that nobody has to tell its colour")
 	var pic := NativeGarden.new(); pic.setup(s.terrain.nat, s.seed, PackedFloat32Array(), PackedFloat32Array(), 0.075); ok(pic.level == a.level and a.level > -90.0, "water stands at %.2f for both" % a.level)
 ## The picture goes after the land, no faster than it is let, in pieces or at once.
 func test_land_followed() -> void:
@@ -2499,7 +2500,8 @@ func test_land_thorns_saved() -> void:
 	var said := []; s.emit = func(k, d, _p = 0): if k == "thorns": said.append(d)
 	s._kill_building(L[3], false); run(s, 1.1); ok(not l.thorns.has(L[3].id) and said == [[PackedInt32Array(), PackedInt32Array([L[3].id])]] and s.fac.hindered.keys() == [L[9].id], "a stream takes its thorn with it: %s" % [said])
 	said.clear(); s.fac.add("belt2", L[9].pos, 0); run(s, 1.1); ok(l.thorns.is_empty() and s.fac.hindered.is_empty() and said.size() == 1, "and so does one that is laid over it")
-	var good: PackedByteArray = s.to_save().parts.land.life
+	var good: PackedByteArray = s.to_save().parts.land.life; ok(good.size() == 65536 and good == l.nat.bytes(), "handed over as it is, whoever writes it packs it: %d" % good.size())
+	var older: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); older.parts.land.life = good.compress(FileAccess.COMPRESSION_ZSTD); var v := Sim.from_save(older); v.parts.land._open(); ok(v.parts.land.nat.bytes() == good, "one that packed it itself opens, too")
 	for junk in [{}, {life = PackedByteArray([1, 2, 3, 4, 5]), thorns = ["x", -1, 1e9]}, {life = 7, thorns = 7}, {life = "x", thorns = [null, [], L[0].id], told = "x"}, {life = PackedByteArray([1, 2, 3]).compress(FileAccess.COMPRESSION_ZSTD), thorns = {}}, {life = good, thorns = PackedInt32Array([-5])}]:
 		var o := Sim.new(5); var b := o.fac.add("smelter", Vector2i(100, 40), 0, L[0].id); o.parts.land.take(junk); run(o, 1.0); ok(o.parts.land.thorns.is_empty() and o.parts.land.nat.bytes().size() == 65536 and o.fac.all.has(b.id), "nonsense: %s" % [junk.keys()])
 ## A world from before there was a land opens with land at rest: neither dead nor empty.

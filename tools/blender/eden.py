@@ -1533,30 +1533,30 @@ def shrine(M):   # four young trees grown together over a light: "the trees of t
 def grove(M):   # three young olives in a ring of loose stones, a jar to water them and the straw hive of the bees that make its gift
     M.fine = 99; rng = random.Random(12); gap = lambda a: abs((a-pi/2+pi) % tau-pi) < .52
     M.lathe('stem', (0,0,-.5), [(1.86,.2),(1.84,.50),(1.70,.56),(1.0,.61),(.02,.63)], 40, wild=.10, grain=.9)
-    for z, r, n, k, turn in ((.10,1.74,19,1.,.0),(.36,1.71,18,.9,.17),(.58,1.70,15,.72,.05)):   # courses that do not quite meet
+    for z, r, n, k, turn in ((.10,1.74,15,1.,.0),(.36,1.71,14,.9,.17),(.58,1.70,12,.72,.05)):   # courses that do not quite meet
         for i in range(n):
             a = i/n*tau+turn; e = Vector((cos(a), sin(a), 0)); w = tau*r/n*.56*rng.uniform(.92,1.08)
             if gap(a) or z > .5 and rng.random() < .22: continue
             bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1); R = Matrix.Rotation(a+pi/2+rng.uniform(-.12,.12), 3, 'Z'); o = Vector((i*3.1, z*9, 0))
             for v in bm.verts: q = v.co.normalized(); q = Vector([math.copysign(abs(c)**.62, c) for c in q])*(1+.12*noise.noise(q*1.3+o)); v.co = e*r+Vector((0,0,z))+R @ Vector((q.x*w, q.y*.23*k, q.z*.15*k))
-            put(M, rng.choice(('marble','marble','white','rock')), bm)
+            put(M, rng.choice(('marble','marble','white')), bm)
     for x, y, h, sd in ((-.78,-.62,3.60,5),(.84,-.50,3.05,8),(-.02,.38,2.55,3)):
         r_ = random.Random(sd); T = []; c = Vector((x,y,0)); lean = Vector((x*.22, y*.22, 0)); m = h*.40
         for k in range(2):   # an old trunk is two that wound round each other
-            limb(M, 'bark', [c+lean*(i/8)+Vector((cos(k*pi+i*.62+sd)*.095*(1.25-i/11), sin(k*pi+i*.62+sd)*.095*(1.25-i/11), -.15+i/8*(m+.15))) for i in range(9)], .125, .085, 9, .34, sd+k)
-        for k in range(4): a = k*tau/4+sd; limb(M, 'bark', [c+Vector((cos(a)*r, sin(a)*r, z)) for r, z in ((.05,.34),(.20,.14),(.40,.05),(.58,-.06))], .075, .022, 6, .25, k)
-        for k in range(4): a = k*tau/4+sd*.7; grow(M, 'bark', r_, c+lean+Vector((0,0,m-.08)), Vector((cos(a)*.95, sin(a)*.95, .85)), h*.17, .060, 2, T, .34, .16, (2,2), .66, 6, 4, .2)
+            limb(M, 'bark', [c+lean*(i/8)+Vector((cos(k*pi+i*.62+sd)*.095*(1.25-i/11), sin(k*pi+i*.62+sd)*.095*(1.25-i/11), -.15+i/8*(m+.15))) for i in range(9)], .125, .085, 6, .34, sd+k)
+        for k in range(4): a = k*tau/4+sd; limb(M, 'bark', [c+Vector((cos(a)*r, sin(a)*r, z)) for r, z in ((.05,.34),(.20,.14),(.40,.05),(.58,-.06))], .075, .022, 4, .25, k)
+        for k in range(4): a = k*tau/4+sd*.7; grow(M, 'bark', r_, c+lean+Vector((0,0,m-.08)), Vector((cos(a)*.95, sin(a)*.95, .85)), h*.17, .060, 2, T, .34, .16, (2,2), .66, 4, 2, .2)
         L = []
-        for _ in range(int(400*h)):
-            p, d, l = T[int(r_.random()*len(T))]; o = Vector((r_.gauss(0,1), r_.gauss(0,1), r_.gauss(0,.72))).normalized(); q = p+o*r_.uniform(.06,.40); q.z = min(q.z, h-.10); L.append((q, o+d*.4+Vector((0,0,.15)), r_.uniform(.21,.32), .115, r_.random()*tau))
+        for _ in range(int(140*h)):
+            p, d, l = T[int(r_.random()*len(T))]; o = Vector((r_.gauss(0,1), r_.gauss(0,1), r_.gauss(0,.72))).normalized(); q = p+o*r_.uniform(.06,.40); q.z = min(q.z, h-.10); L.append((q, o+d*.4+Vector((0,0,.15)), r_.uniform(.25,.38), .155, r_.random()*tau))
         leaves(M, 'leafcrown', L)
-        for _ in range(9): p, d, l = T[int(r_.random()*len(T))]; M.ball('fruit' if _ % 3 == 0 else 'leafdark', p+Vector((r_.gauss(0,.16), r_.gauss(0,.16), -.16)), .042, (1,1,1.25), 6)
+        for _ in range(5): p, d, l = T[int(r_.random()*len(T))]; M.ball('fruit', p+Vector((r_.gauss(0,.16), r_.gauss(0,.16), -.16)), .045, (1,1,1.25), 5)
     j = Vector((-1.02,1.10,.06)); M.lathe('copper', j, [(.17,0),(.20,.03),(.31,.26),(.33,.42),(.27,.60),(.17,.70),(.21,.78),(.155,.78),(.13,.66),(.02,.64)], 22); M.lathe('sea', j, [(.148,.71),(.02,.715)], 14); M.lathe('gild', j, [(.332,.40),(.345,.42),(.335,.45),(.32,.42)], 22)
     for s in (-1,1): M.tube('copper', [j+Vector((s*q, 0, z)) for q, z in ((.19,.73),(.33,.70),(.36,.58),(.29,.50))], .026, 6)
     h = Vector((1.02,1.02,.06)); M.box('marble', h, (.80,.74,.20), rot=(0,0,-38), bevel=.04)
-    for i in range(9): t = i/8; r = .33*(1-t**2.4)**.5+.02; M.lathe('wool' if i % 2 else 'hull', h+Vector((0,0,.20+i*.068)), [(max(.01, r-.03),0),(r+.012,.012),(r+.026,.036),(r+.012,.060),(max(.01, r-.03),.072)], 24)
+    for i in range(8): t = i/7; r = .33*(1-t**2.4)**.5+.02; M.lathe('wool' if i % 2 else 'gild', h+Vector((0,0,.20+i*.076)), [(max(.01, r-.03),0),(r+.012,.012),(r+.026,.036),(r+.012,.060),(max(.01, r-.03),.080)], 11)
     e = Vector((-.45,1,0)).normalized(); M.ball('gild', h+Vector((0,0,.84)), .045, seg=8); M.cyl('dark', h+e*.27+Vector((0,0,.345)), .068, .085, seg=12, rot=(-90,0,math.degrees(math.atan2(-e.x, e.y))), bevel=0); ring_(M, 'gild', h+e*.352+Vector((0,0,.345)), e, .076, .017, 16, 5)
-    for a, d, z in ((.4,.34,.72),(1.9,.40,.58),(3.4,.30,.95),(5.0,.42,.86)): M.ball('sun', h+Vector((cos(a)*d, sin(a)*d, z)), .024, (1.5,1,1), 6)
+    for a, d, z in ((.4,.34,.72),(1.9,.40,.58),(3.4,.30,.95),(5.0,.42,.86)): M.ball('gild', h+Vector((cos(a)*d, sin(a)*d, z)), .024, (1.5,1,1), 6)
     M.lathe('marble', (0,1.62,-.10), [(.38,0),(.37,.16),(.02,.18)], 9, wild=.10)   # the step in the gap
 @model
 def thorn(M):   # "Thorns also and thistles": briars from bank to bank of a stream, which runs along y. The water shows between them

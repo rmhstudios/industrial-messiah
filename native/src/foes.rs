@@ -31,9 +31,10 @@ impl NativeFoes {
     fn nearest(at: PackedVector2Array, p: Vector2, within: f32) -> i64 {
         let (mut best, mut bd) = (-1, within); for (i, o) in at.as_slice().iter().enumerate() { let q = o.distance_to(p); if q < bd { bd = q; best = i as i64; } } best
     }
-    /// people: those on foot who live. guards: the brothers.
+    /// people: those on foot who live. guards: the brothers. goat: who bears the blame, x and z and from how far off raiders want nobody else.
     #[func]
-    fn step(&self, dt: f32, rows: PackedFloat32Array, people: PackedVector2Array, guards: PackedVector2Array, fac: Gd<NativeFactory>, land: Gd<NativeTerrain>) -> PackedFloat32Array {
+    #[allow(clippy::too_many_arguments)]
+    fn step(&self, dt: f32, rows: PackedFloat32Array, people: PackedVector2Array, guards: PackedVector2Array, goat: Vector3, fac: Gd<NativeFactory>, land: Gd<NativeTerrain>) -> PackedFloat32Array {
         let (fac, land) = (fac.bind(), land.bind()); let mut out = rows.as_slice().to_vec(); let n = out.len() / ROW; let flat = |v: &PackedVector2Array| v.as_slice().iter().map(|p| [p.x, p.y, 0.0]).collect::<Vec<_>>(); let (people, guards) = (flat(&people), flat(&guards));
         for i in 0..n {
             let mut e = [0.0f32; ROW]; e.copy_from_slice(&out[i * ROW..(i + 1) * ROW]); let Some(d) = self.sorts.get(e[1] as usize) else { continue }; e[6] += dt; e[7] = (e[7] - dt).max(0.0); let mut p = [e[2], e[3]];
@@ -41,18 +42,19 @@ impl NativeFoes {
             let mut push = [0.0f32; 2];
             for o in 0..n { if o == i { continue; } let a = [p[0] - out[o * ROW + 2], p[1] - out[o * ROW + 3]]; if a[0].abs() >= 1.9 || a[1].abs() >= 1.9 { continue; } let gap = len(a); if gap < 1.9 { let w = if gap > 0.01 { [a[0] / gap, a[1] / gap] } else { [e[0].cos(), e[0].sin()] }; push[0] += w[0] * (1.9 - gap); push[1] += w[1] * (1.9 - gap); } }
             if push != [0.0; 2] { let k = 4.5 * dt / len(push).max(1.0); let q = [p[0] + push[0] * k, p[1] + push[1] * k]; if !fac.stands(q[0], q[1]) { p = q; } }
-            self.one(&mut e, &mut p, d, dt, &people, &guards, &fac, &land); e[2] = p[0]; e[3] = p[1]; out[i * ROW..(i + 1) * ROW].copy_from_slice(&e);
+            self.one(&mut e, &mut p, d, dt, &people, &guards, [goat.x, goat.y, goat.z], &fac, &land); e[2] = p[0]; e[3] = p[1]; out[i * ROW..(i + 1) * ROW].copy_from_slice(&e);
         }
         PackedFloat32Array::from(out)
     }
 }
 impl NativeFoes {
     #[allow(clippy::too_many_arguments)]
-    fn one(&self, e: &mut [f32; ROW], p: &mut [f32; 2], d: &Sort, dt: f32, people: &[[f32; 3]], guards: &[[f32; 3]], fac: &NativeFactory, land: &NativeTerrain) {
+    fn one(&self, e: &mut [f32; ROW], p: &mut [f32; 2], d: &Sort, dt: f32, people: &[[f32; 3]], guards: &[[f32; 3]], goat: [f32; 3], fac: &NativeFactory, land: &NativeTerrain) {
         if e[5] == STAGGER { if e[6] > 0.9 { e[5] = WALK; } return; }
         if e[5] == WIND { if e[6] >= d.wind { e[5] = STRUCK; e[7] = d.cd; e[6] = 0.0; } return; }
-        // somebody close by, else the nearest building worth burning
-        let foe = nearest(*p, people, d.see); let who = nearest(*p, guards, foe.map_or(12.0, |f| f.0.min(12.0))).or(foe);
+        // the scapegoat, else somebody close by, else the nearest building worth burning
+        let foe = nearest(*p, people, d.see); let far = len([goat[0] - p[0], goat[1] - p[1]]);
+        let who = if far <= goat[2] { Some((far, [goat[0], goat[1]])) } else { nearest(*p, guards, foe.map_or(12.0, |f| f.0.min(12.0))).or(foe) };
         let (bd, to) = match who { Some(w) => w, None => {
             let place = fac.place(e[10] as i64).or_else(|| { let id = fac.prey(p[0], p[1]); e[10] = id as f32; fac.place(id) });
             match place { Some((x, z, size)) => ((len([x - p[0], z - p[1]]) - size).max(0.0), [x, z]), None => (1e9, [0.0; 2]) }

@@ -59,6 +59,14 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | `held [on, seat, pos, seq]`: something gives you your place, or with `on` 0 you walk again from `pos`. Only to whom it concerns. `seq` is the number of your last request it takes in, older ones are dropped (`Player.told`) | when it happens | 0, reliable |
 | client to host | `leave_seat []`: getting off a seat. Not off a friend, nor out of a serpent | on use | 0, reliable |
 | client to host | `seated []`: asks for a `held`, whatever it says. `Player.climb` sends it after every request to get on or off | on use | 0, reliable |
+| host to client | `vote [key, question, options, seconds, may]`: a question to the crew. `may`: whether you are asked, too. All numbers of answers are places in `options` | when its turn comes | 0, reliable |
+| client to host | `vote [key, i]`: your answer. A later one replaces it | on use | 0, reliable |
+| host to client | `vote_left [key, gone, may]`: these answers have fallen away, or you are no longer asked. Whoever stood for one of them may choose again | within a tick, while it is open | 0, reliable |
+| host to client | `vote_end [key, i, who]`: the outcome, `-1` for none, `-2` when it is taken back. `who`: `[name, i]` of everyone who was asked | when it closes | 0, reliable |
+| host to client | `chronicle [day, lines, from]`: a day as it now stands. From line `from` on it is new and read aloud. The host makes every sentence, so all read the same | at dusk, and when something is told at once | 0, reliable |
+| host to client | `page [key, line, day]`: a great moment. Each client paints its own picture of it | when it happens | 0, reliable |
+| client to host | `bite [rank]`: you ate the forbidden fruit that this rank ripened. The client hides it at once, and shows it again if the host still has it after 1.5 s | after holding the key | 0, reliable |
+| host to client | `ate [name, gift, curse, seconds]`: whose bite was first. The slower one only hears that nothing was left | when it happens | 0, reliable |
 | client to host | carrying: `lift [peer]`, `set_down [pos]`, `throw [from, v, peer]`, `kick []`, `lay []`, `sell [tower]`. See `scripts/sim/parts/carry.gd` | on use | 0, reliable |
 | host to client | carrying: `kicked [peer, n]`, `loose [peer]`, `thrown [peer, by or 0, from, v]`, `sold [peer, by, tower]`. Only to whom it concerns: `missed [peer]`, the throw came too late, and `spat [tower]` | when it happens | 0, reliable |
 | client to host | jawbone: `smite [yaw, peers, ids]`, whom the swing met, friends and raiders. `smitten_as [by, "" or "parry"]`: how it went for you. See `scripts/sim/parts/jawbone.gd` | on use | 0, reliable |

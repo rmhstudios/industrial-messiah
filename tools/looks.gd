@@ -1,5 +1,5 @@
 extends SceneTree
-## Pilgrims in a row, to judge what they can wear: tools/looks.sh OUT.png KIND [close]. KIND: icons (assets/ui/likeness.png) hair beard robe crown light trim skin hairc face any
+## Pilgrims in a row, to judge what they can wear: tools/looks.sh OUT.png KIND [close] [MODEL]. MODEL: something on their heads, see Crowns: horns. KIND: icons (assets/ui/likeness.png) hair beard robe crown light trim skin hairc face any
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	await process_frame; var a := OS.get_cmdline_user_args(); var F = load("res://scripts/client/figures.gd"); var L = load("res://scripts/look.gd"); var figs = F.new(); root.add_child(figs); root.scaling_3d_scale = 1.0; root.msaa_3d = Viewport.MSAA_4X; root.use_taa = false
@@ -21,9 +21,11 @@ func _go() -> void:
 	var env := WorldEnvironment.new(); env.environment = Environment.new(); env.environment.background_mode = Environment.BG_COLOR; env.environment.background_color = Color("cfe4f2"); env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.environment.ambient_light_color = Color("dfe0ff"); env.environment.ambient_light_energy = 0.75; root.add_child(env)
 	var sun := DirectionalLight3D.new(); sun.rotation = Vector3(-0.8, 0.6, 0); sun.light_energy = 1.3; sun.shadow_enabled = true; root.add_child(sun)
 	var cam := Camera3D.new(); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = high * rows; root.add_child(cam); var mid := Vector3(gap * (cols - 1) * 0.5, high * rows * 0.5, 0); cam.look_at_from_position(mid + Vector3(0, 0, 20), mid); cam.make_current()
+	var top: Array = []; if a.size() > 3: for i in ids.size(): var h: Node3D = load("res://scripts/client/mats.gd").node(a[3]); root.add_child(h); top.append(h)
 	for k in 400:
 		for i in ids.size(): var row := i / cols; figs.nat.put(ids[i], Vector3((i % cols) * gap, high * (rows - 1 - row) + (-1.38 if close else 0.10), 0), (PI + 0.45) if row % 2 == 0 or kind in ["any", "face"] else 0.5, (PI + 0.45) if row % 2 == 0 or kind in ["any", "face"] else 0.5, 0, 0.0, 0.0, 0, 0.0, 0.0)
-		figs.update(1.0 / 60.0, Vector3(gap * cols * 0.5, 1, 3)); if k > 30 and figs.dressed(): break
+		figs.update(1.0 / 60.0, Vector3(gap * cols * 0.5, 1, 3)); for i in top.size(): top[i].transform = load("res://scripts/client/crowns.gd").seat(figs, ids[i], figs.look_of(ids[i]))
+		if k > 30 and figs.dressed(): break
 		if not figs.dressed(): await process_frame
 	for i in 3: await process_frame
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png(a[0]); print("LOOKS ok ", n); quit()

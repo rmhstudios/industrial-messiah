@@ -53,6 +53,7 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | `garage` `airfield` `study` `workshop` | the ark, a flower to land on, an open scroll, the carpenter's shop | Ark, Landing flower, Scriptorium, Carpenter's shop |
 
 - The open eyes of whoever is holy (the main character, angels, watchers) are white all over, without iris or pupil, and light goes out from them: material `holy`, and around it a shell of `gleam` that only adds light. On a face keep it soft enough to see the lids. Large eyes get a thin `gild` rim. The statue sleeps, soldiers have no eyes, the serpent keeps its gold eye with a slit, beasts have gold ones.
+- Nothing at home is as red as the forbidden fruit (`rind`), so keep that red for it. Its light (`ripe.gdshader`) lies behind it like a gold rim up close, is a red star with a gold heart from 13 m on and stands over the crown from 45 m on, where no roof hides it.
 - Layers of cloth are pressed under each other with `tuck` in `people.py`. Without it linen shows through wool.
 - `tools/shot.sh OUT 1280x720 works` with `EXTRA="--near shrine:1.0,veins:1.6 --count 1"` pictures buildings and what lies in the land: `veins`, `rock1` to `rock3`, `ribs`, `stones`, `rubble`.
 - A pattern on the ground must not be turned by a direction that changes from place to place: far from the middle of the map it shears. `river.gdshader` blends sixteen fixed directions.
@@ -97,6 +98,8 @@ Everybody chooses what they look like, in the title or in the menu while on foot
 
 - **A look is a short row of bytes** (`scripts/look.gd`): what is worn, the colours, how the face is shaped. It is kept in the profile, not in the save, and goes over the wire as `look`. `Look.clean` makes anything that arrives valid. Add to the END of a list or of the row, never in between.
 - **Parts are models of their own** in `tools/blender/wear.py`: hair, beard, raiment, crown, light, cloak. `people.py` keeps face, hands, sandals and tools. A part is loaded when somebody first wears it, and one batch draws all who do, so a crew of eight costs no more than eight of the same.
+- **What the game puts on a head** (horns) is not part of a look: model it round the head joint, wide enough for `RIM` in `scripts/client/crowns.gd`, and `Crowns` sets it over any hair, wrap or hood.
+- **What the game puts on everybody** (fig leaves) is a part in `wear.py` too, but in no list of `Look`: `Figures.dress(true)` draws it in place of robe and cloak. Nothing of it is kept or sent, so each has back what they wore, also who changed meanwhile.
 - **Colours are not materials.** The shader reads them from a small texture, one row for each person (`Figures.wear`). A model uses the dyed names in `Mats.DYE`: `skin`, `hair`, `hairlight`, `cloth` (linen), `wool`, `leather` (cord), `band`, `cape`, `halo`.
 - **Faces are bent in the shader** (`likeness` in `surf.gdshaderinc`), the same way for face, beard and crown, so nothing comes apart. Hair under a wrap or a hood is pressed flat there, too.
 - **Hems** carry a second UV: along the cloth, and the height above the edge. A new pattern is a case in `hem`.

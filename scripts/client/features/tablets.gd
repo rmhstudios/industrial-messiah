@@ -10,7 +10,7 @@ var mode := NONE; var up := 0                                             ## up:
 var heads: Array = []; var bodies := {}                                   ## the list as the host tells it, see its part. bodies: id -> tablet, see Pattern
 
 func _ready() -> void:
-	Plan.due.clear(); mat.shader = load("res://shaders/ghost.gdshader"); _make_card(); _make_frame()
+	Plan.due.clear(); mat.shader = load("res://shaders/ghost.gdshader"); _make_card(); _make_frame(); process_priority = 95   # after Between
 	for i in POOL: var q := Shards.new(); q.w = w; _shards.append(q); add_child(q)
 func hello(d: Dictionary) -> void: heads = d.get("heads", [])
 func state(_d: Dictionary) -> void:
@@ -96,10 +96,10 @@ func warm(stand: Node3D) -> void:
 ## One MultiMesh for each part of each type, however many pieces there are. They lie as they were carved and the whole node is turned, so
 ## turning writes nothing. Heights are those of the world.
 class Ghosts extends Node3D:
-	class Leaf:
+	class Bunch:
 		var node: MultiMeshInstance3D; var xf: Transform3D; var buf := PackedFloat32Array(); var stale := false
 	const FLOATS := 16                       ## twelve of the place, four of the colour
-	var rows: Array; var leaves := {}        ## model -> [Leaf]
+	var rows: Array; var leaves := {}        ## model -> [Bunch]
 	var placed := PackedByteArray(); var slot := PackedInt32Array(); var bow := PackedInt32Array()   ## row -> its place among its type, and among the arrows or -1
 	var view: BuildView
 	func setup(t: Dictionary, m: Material, v: BuildView) -> void:
@@ -108,13 +108,13 @@ class Ghosts extends Node3D:
 			var type: String = rows[i][0]; slot[i] = many.get(type, 0); many[type] = slot[i] + 1; bow[i] = -1
 			if type != "splitter" and Data.BUILDINGS[type].kind in Factory.LOGISTICS: bow[i] = many.get("arrow", 0); many.arrow = bow[i] + 1   # a parting leads every way
 		for type: String in many:
-			leaves[type] = []; for p in Mats.model(type): var l := Leaf.new(); l.xf = p.xf if type != "arrow" else p.xf.translated(Vector3.UP * 0.62); l.buf.resize(many[type] * FLOATS); _hang(l, p.mesh, many[type], m); leaves[type].append(l)
-	func _hang(l: Leaf, mesh: Mesh, n: int, m: Material) -> void:
+			leaves[type] = []; for p in Mats.model(type): var l := Bunch.new(); l.xf = p.xf if type != "arrow" else p.xf.translated(Vector3.UP * 0.62); l.buf.resize(many[type] * FLOATS); _hang(l, p.mesh, many[type], m); leaves[type].append(l)
+	func _hang(l: Bunch, mesh: Mesh, n: int, m: Material) -> void:
 		l.node = Mats.multi(mesh, n); l.node.multimesh.visible_instance_count = n; l.node.material_override = m; l.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; l.node.custom_aabb = AABB(Vector3(-8, -200, -8), Vector3(84, 600, 84)); l.stale = true; add_child(l.node)
 	## A second one of the same pieces that can stand still while this one goes on.
 	func twin() -> Ghosts:
 		var g := Ghosts.new(); g.rows = rows; g.placed = placed.duplicate(); g.slot = slot; g.bow = bow; g.view = view; g.transform = transform
-		for type in leaves: g.leaves[type] = []; for l: Leaf in leaves[type]: var q := Leaf.new(); q.xf = l.xf; q.buf = l.buf.duplicate(); g._hang(q, l.node.multimesh.mesh, l.node.multimesh.instance_count, l.node.material_override); g.leaves[type].append(q)
+		for type in leaves: g.leaves[type] = []; for l: Bunch in leaves[type]: var q := Bunch.new(); q.xf = l.xf; q.buf = l.buf.duplicate(); g._hang(q, l.node.multimesh.mesh, l.node.multimesh.instance_count, l.node.material_override); g.leaves[type].append(q)
 		return g
 	## Where a piece stands within the pattern. That is worked out when it is first shown, so a large one takes its first frames for it.
 	func _place(i: int) -> void:
@@ -122,16 +122,16 @@ class Ghosts extends Node3D:
 		_fill(leaves[r[0]], slot[i], at); if bow[i] >= 0: _fill(leaves.arrow, bow[i], at)
 	func _fill(L: Array, k: int, at: Transform3D) -> void:
 		k *= FLOATS
-		for l: Leaf in L: var x := at * l.xf; for j in 3: var c := k + j * 4; l.buf[c] = x.basis.x[j]; l.buf[c + 1] = x.basis.y[j]; l.buf[c + 2] = x.basis.z[j]; l.buf[c + 3] = x.origin[j] if j != 1 else AWAY
+		for l: Bunch in L: var x := at * l.xf; for j in 3: var c := k + j * 4; l.buf[c] = x.basis.x[j]; l.buf[c + 1] = x.basis.y[j]; l.buf[c + 2] = x.basis.z[j]; l.buf[c + 3] = x.origin[j] if j != 1 else AWAY
 	const AWAY := -1e5
 	func put(i: int, y: float, c: Color) -> void:
 		if not placed[i]: _place(i)
 		var l: int = Pattern.layer(rows[i][0]); if l == 1 and y != AWAY: y += Data.ROOM_H
 		_put(leaves[rows[i][0]], slot[i], y, c); if bow[i] >= 0: _put(leaves.arrow, bow[i], y, c)
 	func _put(L: Array, k: int, y: float, c: Color) -> void:
-		k *= FLOATS; for l: Leaf in L: l.buf[k + 7] = y + l.xf.origin.y; l.buf[k + 12] = c.r; l.buf[k + 13] = c.g; l.buf[k + 14] = c.b; l.buf[k + 15] = c.a; l.stale = true
+		k *= FLOATS; for l: Bunch in L: l.buf[k + 7] = y + l.xf.origin.y; l.buf[k + 12] = c.r; l.buf[k + 13] = c.g; l.buf[k + 14] = c.b; l.buf[k + 15] = c.a; l.stale = true
 	func hide_piece(i: int) -> void: put(i, AWAY, RED)
-	func send() -> void: for type in leaves: for l: Leaf in leaves[type]: if l.stale: l.stale = false; l.node.multimesh.buffer = l.buf
+	func send() -> void: for type in leaves: for l: Bunch in leaves[type]: if l.stale: l.stale = false; l.node.multimesh.buffer = l.buf
 
 var mat := ShaderMaterial.new(); var turns := 0; var at := Vector2i.ZERO   ## at: the pattern's corner in the world
 var _what := 0; var _g: Ghosts; var _ways: Array = []; var _turned: Array = []     ## _ways: the pattern in each of its four turns, see _way
@@ -174,7 +174,7 @@ func _follow(dt: float) -> void:
 ## The next slice. What was asked before stays as it is until its turn comes. A change of the place or the turn begins anew. A change of what is
 ## built does so only at the end, and not at all once you have pressed: where friends build all the time it would never end, and the host asks again anyway.
 func _ask() -> void:
-	var way := _way(turns); var rows: Array = way.rows; var now := [at, turns, w.st.techs.size()]
+	var way := _way(turns); var rows: Array = way.rows; var now := [at, turns, w.st.techs.size(), w.mod("build_cost")]
 	if w.builds.changes != _seen: _seen = w.builds.changes; _late = true; w.fac.stir(_dream)
 	if now != _asked_of or _late and _i == rows.size() and not _wants: _asked_of = now; _late = false; _i = 0; _dream = {}; if way.floors: _level = w.fac.level_for("floor", at + (way.floors.keys()[0] as Vector2i), 0)
 	if _i == rows.size(): return
@@ -187,7 +187,7 @@ func _show(r: Array, s: int, floors: Dictionary) -> void:
 	_g.put(r[6], (_level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, FREE if s == Pattern.FREE else RED)
 func _add_up(rows: Array) -> void: _red = _states.count(Pattern.TAKEN) + _states.count(Pattern.UNKNOWN); _cost = Pattern.cost(rows, _states, _price); _show_card()
 ## What one piece costs here. The mirror of `_price` in the part, and the only line to change when prices do.
-func _price(type: String) -> Dictionary: return Pattern.price(type)
+func _price(type: String) -> Dictionary: return Data.scaled(Pattern.price(type), w.mod("build_cost"))
 
 # ---------------------------------------------------------------- laying it
 var _asked: Array = []   ## what you laid and the host has not built yet: {id, g, where: corner and turn, at: place -> row, t}
@@ -251,6 +251,10 @@ func _outline() -> void:
 		var to := Factory.tile(c); var a := _from if _drawn else to; var far := Vector2i.ONE * (int(Data.TABLET.side) - 1); to = a + (to - a).clamp(-far, far); var r := Rect2i(a.min(to), (to - a).abs() + Vector2i.ONE)
 		if r != _rect: _rect = r; _n = Pattern.take(w.fac, r).rows.size() if _drawn else 0; _enclose()
 	_frame.visible = true; _size.visible = _drawn; if not _drawn: return
+	_pin_size()
+## With frame generation the view turns in every frame, the world does not: what hangs on a place in it follows the view.
+func _process(_dt: float) -> void: if _size.is_visible_in_tree() and w.between and not w.between.fresh: _pin_size()
+func _pin_size() -> void:
 	var cam := w.player.cam; var top := Vector3.ZERO; var d := -1.0   # on the side away from you, where it hides nothing
 	for q in [Vector2(0.5, 0), Vector2(0.5, 1), Vector2(0, 0.5), Vector2(1, 0.5)]: var e: Vector2 = (Vector2(_rect.position) + Vector2(_rect.size) * q) * 2.0; var o := Vector3(e.x, _high + 1.0, e.y); var far := o.distance_squared_to(cam.global_position); if far > d: d = far; top = o
 	_size.reset_size(); _size.position = (cam.unproject_position(top) - _size.size * Vector2(0.5, 1.0)).clamp(Vector2.ZERO, w.hud.root.size - _size.size)

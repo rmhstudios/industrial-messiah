@@ -59,6 +59,25 @@ One every 33 to 48 minutes while no house is a friend. A house at a standing of 
 
 The first raid is about four people and none has a halo, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends a fighter who only runs up and swings against ranks 3, 5 and 8. They must win, falling at most once in the first raid.
 
+## The chronicle and the goat
+
+At dusk the garden says who did what that day, at most four lines, in King James words. What was foolish together weighs most: a stream removed and the fires cold, a horn sounded and a harvester eaten.
+
+After a disaster (a raid lost, eight buildings within two minutes, a giant lost) the crew votes who shall bear it. Never during a raid, because the question would take the digits from somebody fighting: a raid that was lost or saw a disaster brings one question when it is over. Elsewhere five minutes lie between two.
+
+Whoever is chosen wears horns until the next raid is over, an hour at most. Raiders want them first, they are hurt a quarter less and hit a quarter harder. So blame is a job, and whoever still stands at the end is cleared in the chronicle.
+
+It is a prank, so everybody reads who voted for whom, nobody loses progress, and the host or anyone for themselves can stay out of it.
+
+## The tree
+
+- One tree stands near the landing, and every rank ripens one fruit on it.
+- The fruit gives everybody one gift for good. What it is can be read beside it. None comes a second time before all eight have come.
+- It also brings one curse for 20 minutes, which slows the crew, forbids it to run, fly or wear a halo, or only turns all robes to fig leaves. Nothing is ever taken away.
+- Any one person decides that for all, and everybody reads who did eat.
+- The host may keep the tree for himself.
+- Nothing in the guide speaks of curses. Whoever bites finds out.
+
 ## Tone
 
 Deadpan scripture. The prophecy is about throughput, and nobody in the game finds that odd. The garden is beautiful in earnest, the factory is earnest about ruining it. Text is short and never explains the joke. Quotes are King James wording. God is never shown, and nobody says who the messiah is.

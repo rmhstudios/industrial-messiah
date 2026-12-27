@@ -23,7 +23,7 @@ func _broken(b) -> bool: var f = b.w.feature("tablets"); return f.heads.size() =
 func host(b) -> void:
 	var s: Sim = b.sim; var f = b.w.feature("tablets"); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 1000
 	for k in Data.TECHS: s.techs[k] = true
-	for i in MANY: s.request(b.w.my_id, "build", ["belt1" if i else "port", LINE + Vector2i(i, 0), 2 if i else 0])
+	load("res://tests/client_bot.gd").make_room(s); for i in MANY: s.request(b.w.my_id, "build", ["belt1" if i else "port", LINE + Vector2i(i, 0), 2 if i else 0])
 	await b.until(func(): return range(MANY).all(func(i): return b.w.fac.at(LINE + Vector2i(i, 0)) != null), 3, "the line to stand"); await _page(b); await _click(b, "Carve new"); b.ok(b.w.player.overview, "carving from above"); await b.wait(0.8)
 	await b.look_at(b.w.terrain.at(Vector2(LINE) * 2.0 + Vector2(-1, 1))); await b.wait(0.3); b.mouse(true); await b.look_at(b.w.terrain.at(Vector2(LINE + Vector2i(MANY, 0)) * 2.0 + Vector2(1, 1))); await b.wait(0.5); b.ok(f._n == MANY, "%d pieces in the frame" % f._n); b.mouse(false)
 	await b.until(func(): return b.w.hud.win != null, 2, "to be asked for a name"); await b.wait(0.1); await _type(b, "Line"); await _click(b, "Carve"); await b.until(func(): return f.heads.size() == 1, 3, "the tablet"); b.ok(f.heads[0].slice(1, 3) == ["Line", "Host"] and f.heads[0][5] == MANY, "carved: %s" % [f.heads[0]]); await b.press(KEY_O); b.mark("carved")

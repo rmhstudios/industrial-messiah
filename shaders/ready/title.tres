@@ -4,4 +4,4 @@
 
 [resource]
 shader = ExtResource("1_af284")
-shader_parameter/gone = 0.0
+shader_parameter/seat = Vector2(0.7227, 0.694)

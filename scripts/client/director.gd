@@ -395,7 +395,7 @@ func _chronicle() -> void:
 func _horns() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; cam = p.cam; w.hud.visible = true; var s := Net.sim; var at := Vector2(0, 178); p.pos = w.terrain.at(at + Vector2(0, 30)); cam.fov = 40.0; var mid := w.terrain.at(at)
 	for i in 3: var q := s.join(2 + i, ["Ilyra", "Tahn", "Ruth"][i]); q.pos = w.terrain.at(at + Vector2(i * 0.95 - 0.95, 0.25 * absf(i - 1.0))); q.yaw = PI + 0.25 * (1.0 - i); q.look = q.yaw; w.looks[q.peer] = Look.any(41 + i * 3)
-	var goat: Scapegoat = s.parts.scapegoat; w._on("vote", ["goat", "Who shall bear it?", ["Ilyra", "Tahn", "Ruth", "Nobody"], 30.0, true]); goat.goat = "Tahn"; goat.time_left = 3600.0; var begun := t
+	var goat: Scapegoat = s.parts.scapegoat; w._on("vote", ["goat", Data.GOAT.ask, ["Ilyra", "Tahn", "Ruth", "Nobody"], 30.0, true]); goat.goat = "Tahn"; goat.time_left = 3600.0; var begun := t
 	for q in [["front", 1.0, 2.0], ["back", -1.0, 0.5], ["fall", -1.0, 0.0], ["down", -1.0, 1.5], ["sight", 1.0, 1.5]]:
 		if a.has("only") and not q[0] in String(a.only).split(","): continue
 		if q[0] == "fall": goat.goat = ""; while w.feature("scapegoat").who != "": await get_tree().process_frame
@@ -730,7 +730,7 @@ func _ui() -> void:
 			"dead", "dead_silent": p.dead = true; m[2] = 0.0; m[4] = 7.0; if q == "dead_silent": Net.quiet = 99.0
 			"chat": h.toast("Ilyra   The harvester is full, I bring it home", "chat"); h.toast("Tahn   Serpent at the second field", "chat"); h._chat(true); h.chat.text = "On my way"
 			"vote", "voted", "votes":
-				w._on("vote", ["ui", "Who shall bear the blame?", ["Ilyra", "Tahn", "Bartholomew the Meek", "Nobody"] if q != "votes" else ["Ilyra", "Tahn", "Bartholomew the Meek", "Ruth", "Obadiah", "Noah", "Esther", "Dorcas", "Nobody"], 30.0, true]); w.feature("votes").step(9.0)
+				w._on("vote", ["ui", Data.GOAT.ask, ["Ilyra", "Tahn", "Bartholomew the Meek", "Nobody"] if q != "votes" else ["Ilyra", "Tahn", "Bartholomew the Meek", "Ruth", "Obadiah", "Noah", "Esther", "Dorcas", "Nobody"], 30.0, true]); w.feature("votes").step(9.0)
 				if q == "voted": w.feature("votes")._choose(2)
 				elif q == "votes": w._on("vote_end", ["ui", 2, [["Ilyra", 2], ["Tahn", 2], ["Bartholomew the Meek", 0], ["Ruth", 2], ["Obadiah", 2], ["Noah", 8], ["Esther", 8], ["Dorcas", 0]]])
 			"crew": for x in h.toasts.get_children(): x.queue_free()

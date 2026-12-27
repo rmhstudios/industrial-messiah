@@ -98,11 +98,14 @@ static func sound(t: Dictionary) -> Array:
 	return [{name = clean(t.get("name")), size = size, rows = rows}, all.size() - rows.size()] if rows else none
 ## Without line breaks, marks that turn the writing round or hide in it, and the brackets that rich text reads.
 static func clean(name: Variant) -> String:
-	var r := ""; if name is String:
-		for c in (name as String).left(Data.TABLET.letters * 8):
-			var u := c.unicode_at(0); if u < 32 or u >= 127 and u < 160 or c in "[]" or u >= 0x200B and u <= 0x200F or u >= 0x2028 and u <= 0x202E or u >= 0x2060 and u <= 0x206F or u >= 0xD800 and u < 0xE000 or u == 0xFEFF or u > 0x10FFFF: continue
-			r += c
+	var r := seen((name as String).left(Data.TABLET.letters * 8)).replace("[", "").replace("]", "") if name is String else ""
 	r = r.strip_edges().left(Data.TABLET.letters).strip_edges(); return r if r else "Tablet"
+## Without what nobody sees: control characters, and those that turn the line around for everybody who reads it.
+static func seen(text: String) -> String:
+	var r := ""; for c in text:
+		var u := c.unicode_at(0); if u < 32 or u >= 127 and u < 160 or u >= 0x200B and u <= 0x200F or u >= 0x2028 and u <= 0x202E or u >= 0x2060 and u <= 0x206F or u >= 0xD800 and u < 0xE000 or u == 0xFEFF or u > 0x10FFFF: continue
+		r += c
+	return r
 
 ## Little endian: name, size, table of types, table of words (recipes and filters, 0 is none), rows of six bytes.
 static func pack(t: Dictionary) -> PackedByteArray:

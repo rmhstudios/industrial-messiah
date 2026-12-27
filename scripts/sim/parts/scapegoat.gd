@@ -37,7 +37,7 @@ func _ask() -> void:
 	_lost.clear(); if goat != "" or _asked or not s.rules.pranks: return
 	var l := _fair(); if l.size() < 2: return
 	var none: String = KEY_NONE[int(l.any(func(p): return p.name.to_lower() == "nobody"))]; _due = -1.0
-	var v: Votes = s.parts.votes; if v.ask(KEY, "Who shall bear it?", l.map(func(p): return p.name) + [none], l.map(func(p): return p.peer), Data.GOAT.vote, _chosen, l.size()): _asked = l; _rest = Data.GOAT.rest
+	var v: Votes = s.parts.votes; if v.ask(KEY, Data.GOAT.ask, l.map(func(p): return p.name) + [none], l.map(func(p): return p.peer), Data.GOAT.vote, _chosen, l.size()): _asked = l; _rest = Data.GOAT.rest
 func _stands(p: Sim.P) -> bool: return p.fair and s.players.get(p.peer) == p
 ## Whoever left or opted out can no longer be chosen, nor choose. With fewer than two there is nothing left to ask.
 func _watch() -> void:

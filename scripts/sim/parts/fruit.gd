@@ -43,15 +43,16 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 
 ## Drawn from the seed and not from Sim.rng: an older save bears the same fruit, and no raid falls otherwise because of it.
 func heard(what: String, _who: String, data: Array) -> void:
-	if what != "rank": return
-	var rng := RandomNumberGenerator.new(); rng.seed = hash([s.seed, s.planet, int(data[0])]); hang = draw(rng, eaten)
-	if hang: hang.append(int(data[0])); s.happen("ripe", "", [hang[0]])
+	if what == "rank": _ripen(int(data[0]))
+func _ripen(rank: int) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = hash([s.seed, s.planet, rank]); hang = draw(rng, eaten)
+	if hang: hang.append(rank); s.happen("ripe", "", [hang[0]])
 
 func second() -> void:
 	if not at.is_finite() and _next < 0: _wait += 1; if _wait >= 60: _wait = 0; _next = 0
-	var over := false; var by := s.mod("wane")
-	for k in curses.keys(): curses[k] -= by; if curses[k] <= 0.0: curses.erase(k); over = true
-	if over: s.mods_changed(); s.toast("The curse is lifted", "good")
+	var over := []; var by := s.mod("wane")
+	for k in curses.keys(): curses[k] -= by; if curses[k] <= 0.0: curses.erase(k); over.append(Data.FRUIT.curses[k].name)
+	if over: s.mods_changed(); s.toast("The curse is lifted: " + ", ".join(over), "good")
 func tick(_dt: float) -> void: if _next >= 0: _look()
 ## The nearest ring at once: a new world has its tree there from the first moment.
 func joined(_p: Sim.P) -> void:
@@ -67,7 +68,10 @@ func _look() -> void:
 	var c := s.home(); var a0 := fposmod(s.seed * 2.399963, TAU); var r: float = Data.FRUIT.away + _next / RING * 2.0
 	for i in 8:
 		var q := c + Vector2.from_angle(a0 + _next % RING * TAU / RING) * r; _next += 1
-		if _free(q): var d := c - q; turn = wrapf(atan2(d.x, d.y) - atan2(BOUGH.x, BOUGH.y), -PI, PI); _next = -1; _root(q); return
+		if _free(q): var d := c - q; turn = wrapf(atan2(d.x, d.y) - atan2(BOUGH.x, BOUGH.y), -PI, PI); _next = -1; _root(q)
+		else: continue
+		if s.level > 0 and hang.is_empty() and eaten.is_empty(): _ripen(s.level)   # its ranks are behind it: without this a finished world has a tree that never bears
+		return
 	if r + 2.0 > Data.FRUIT.far and _next % RING == 0: _next = -1
 func _root(q: Vector2) -> void: at = q; _bare = [q, Data.FRUIT.room]; s.fac.keep_out.append(_bare)
 func _free(q: Vector2) -> bool:

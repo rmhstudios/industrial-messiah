@@ -23,7 +23,7 @@ func heard(what: String, who: String, data: Array) -> void:
 	match what:
 		"joined":
 			if who in met: return
-			met.append(who)
+			met.append(who); if met.size() > Data.CHRONICLE.names: met.pop_front()   # on a server strangers come and go for months
 		"raid": _house = data.duplicate()
 		"raid_won", "raid_lost": data = _house
 		"horn": _horn = [s.time, who]
@@ -32,8 +32,13 @@ func heard(what: String, who: String, data: Array) -> void:
 	_count(what, who, data)
 	if what in Verses.GREAT: s.emit.call("page", [what, Verses.say(what, who, data, 1, today(), _dice(today(), what)), today()], 0)
 func _count(key: String, who: String, data: Array) -> void:
-	var k := [key, who]; if not _log.has(k): _log[k] = {key = key, who = who, data = [], n = 0, sum = 0.0, t = s.time}
+	var k := [key, who]; if not _log.has(k) and _log.size() >= Data.CHRONICLE.rows: _drop()
+	if not _log.has(k): _log[k] = {key = key, who = who, data = [], n = 0, sum = 0.0, t = s.time}
 	var e: Dictionary = _log[k]; e.n += 1; e.data = data.duplicate(); if key == "sold": e.sum += data[0]
+## Makes room for one more. Who came goes first, for everybody does that.
+func _drop() -> void:
+	for k in _log: if k[0] == "joined": _log.erase(k); return
+	_log.erase(_log.keys()[0])
 ## The machines stood still soon after a stream was gone: the last who took one away has done it.
 func second() -> void:
 	if _cuts.is_empty(): return
@@ -82,7 +87,7 @@ func keep() -> Dictionary:
 func take(d: Dictionary) -> void:
 	var list := func(k: String) -> Array: return d[k] if d.get(k) is Array else []
 	days = []; for q in list.call("days"): if q is Array and q.size() == 2 and q[0] is int and (days.is_empty() or q[0] > days[-1][0]) and q[1] is Array and q[1].all(func(l): return l is String): days.append([q[0], q[1].slice(-Data.CHRONICLE.most)])
-	days = days.slice(-Data.CHRONICLE.days); met = list.call("met").filter(func(n): return n is String)
+	days = days.slice(-Data.CHRONICLE.days); met = list.call("met").filter(func(n): return n is String).slice(-Data.CHRONICLE.names)
 	told = {}; if d.get("told") is Dictionary: for k in d.told: if Verses.ROWS.has(k) and d.told[k] is int: told[k] = d.told[k]
-	_log = {}; for e in list.call("log"): if e is Dictionary and Verses.ROWS.has(e.get("key")) and e.get("who") is String and e.get("data") is Array and e.get("n") is int and e.get("sum") is float and e.get("t") is float: _log[[e.key, e.who]] = {key = e.key, who = e.who, data = e.data.duplicate(), n = e.n, sum = e.sum, t = e.t}
+	_log = {}; for e in list.call("log").slice(-Data.CHRONICLE.rows): if e is Dictionary and Verses.ROWS.has(e.get("key")) and e.get("who") is String and e.get("data") is Array and e.get("n") is int and e.get("sum") is float and e.get("t") is float: _log[[e.key, e.who]] = {key = e.key, who = e.who, data = e.data.duplicate(), n = e.n, sum = e.sum, t = e.t}
 	now = d.now if d.get("now") is int else today()

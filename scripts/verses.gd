@@ -10,7 +10,7 @@ class_name Verses
 const ROWS := {
 	starved = [100, ["And it came to pass in the {day} day, that {who} removed the stream, and the fires went cold.", "And {who} took away the water, and knew not what drank thereof; and the hearths were still.", "Then said the fires one to another, Where is our bread? For {who} had taken it away.", "And the fires went out, and every man looked upon his neighbour."]],
 	horn_eaten = [100, ["And {who} sounded the ram's horn, and the serpent hearkened; and it had respect unto the harvester.", "And {who} called, and he that was called came hungry.", "There was a horn, and there was a serpent, and there was a harvester; and the horn remained, and the serpent also."]],
-	ate = [100, ["And {who} did eat, and {what} came upon them all.", "And {who} saw that the fruit was pleasant to the eyes; and they that ate not paid also.", "And they said unto {who}, What is this that thou hast done?", "And the fruit was good for food, and the price thereof was told them afterward."]],   # Gen 3:13
+	ate = [100, ["And {who} did eat, and {what} came upon them all.", "And {who} saw that the fruit was pleasant to the eyes; and they that ate not paid also.", "And they said unto {who}, What is this that thou hast done unto us?", "And the fruit was good for food, and the price thereof was told them afterward."]],   # Judg 15:11
 	flood = [90, ["And the rain was upon the earth forty days and forty nights.", "And {who} said, It will be but a shower.", "And the waters prevailed, and the cottage was a boat, and not a good one."]],   # Gen 7:12
 	giant_lost = [70, ["And {what} went down into the deep grass, and came not up.", "And they mourned for {what} many days, for the price thereof was great.", "How are the mighty fallen in the midst of the battle!"]],   # 2 Sam 1:25
 	friend_sold = [65, ["And {who} sold {other} for twenty pieces of silver, and thought it a fair price.", "And {other} was brought down to the Tower; and {who} counted the silver twice.", "And {who} knew not {other}, for there was silver in the matter.", "And one was sold that had come to supper as a friend."]],
@@ -67,8 +67,7 @@ static func ordinal(n: int) -> String:
 static func count(n: int) -> String: return _COUNT[n] if n >= 0 and n < _COUNT.size() else str(n)
 static func clean(name: String) -> String: var t := _tidy(name); return "a certain labourer" if t == "" else t
 static func _tidy(name: String) -> String:
-	var t := ""; for c in name: if c.unicode_at(0) >= 32 and (c.unicode_at(0) < 127 or c.unicode_at(0) > 159): t += c
-	t = t.strip_edges(); return t if t.length() <= 24 else t.left(24) + "…"
+	var t := Pattern.seen(name).strip_edges(); return t if t.length() <= 24 else t.left(24) + "…"
 static func _low(name: String) -> String: return name.left(1).to_lower() + name.substr(1)   # the names after it, Babel and Gilead, stay large
 ## The thing it was about, in words. Whatever it does not know stands for itself.
 static func what(key: String, data: Array) -> String:

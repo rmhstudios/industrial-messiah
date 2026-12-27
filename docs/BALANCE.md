@@ -27,7 +27,7 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 | Group of 4 | 30.7 h | 50 min | 27 min | +111 % |
 | Group of 8 | 30.1 h | 51 min | 31 min | +108 % |
 
-The gains are as large as 30 hours in all of them allow. Discernment weighs most: every percent of it costs eight people a quarter of an hour. After a change to a gift or to the pace, play all eight orders again and put the shortest into `balance.sh`.
+The gains are as large as 30 hours in all of them allow. Discernment weighs most: every percent of it costs eight people some 20 minutes. After a change to a gift or to the pace, play all eight orders again and put the shortest into `balance.sh`.
 
 The game does not end there. Fields grow back (`REGROW`, storms not counted here), so the model also plays ten hours past the last rank and fails if less than 10 % of the first load comes in.
 

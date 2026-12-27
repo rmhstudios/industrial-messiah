@@ -1,6 +1,6 @@
 #!/bin/bash
-# Stands in for Apple's shader compiler while Godot packs shaders: it starts `metal` and `metal-dsymutil` once for every variant, 2400 times and 17
-# minutes. What was compiled before from the same source with the same flags lies in $METAL_KEPT and is copied. The rest goes to Apple and is kept too.
+# Stands in for Apple's shader compiler while Godot packs shaders: it starts `metal` and `metal-dsymutil` once for every variant, 2400 times, every
+# time. What was compiled before from the same source with the same flags lies in $METAL_KEPT and is copied. The rest goes to Apple and is kept too.
 # turn.c sends Godot here, ../mac_bake.sh sets it up, ../pck.py keep fills $METAL_KEPT, docs/RENDERING.md tells more.
 apple() { "${METAL_APPLE:-/usr/bin/xcrun}" "$@"; }
 a=("$@"); n=$#; out=${a[n-1]}

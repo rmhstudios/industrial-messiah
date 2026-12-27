@@ -70,6 +70,8 @@ Free Macs at GitHub are rare, so only one job needs one. The job *Rust core (mac
 *Builds complete* counts what the Mac build lacks. Only if that is something, as after a change to a shader or a new Godot version, *Shaders (mac)* builds it again on a real Mac, and that build is the one that is released. By hand: *Actions, Build, Run workflow*.
 
 - **Only new shaders are compiled there.** Godot starts Apple's compiler twice for each of 2400 pieces, every time. `tools/ci/metal/xcrun` stands in for it: it looks up the source among the pieces of the last build (`pck.py keep`) and calls Apple only for what is new. Apple's own `xcrun` accepts no other compiler, so a small library (`turn.c`), loaded beside Godot for this one export, sends Godot's call to the script. Engine and Xcode stay as they are. The job ends with *Shader pieces: … compiled, … used again*. `tests/metal.sh` tests it without a Mac
+- **Godot does not compile for itself.** `GODOT_MTL_SHADER_LOAD_STRATEGY=lazy` keeps it from building its whole renderer only to show a window during the export, which took every core for as long as the packing
+- **The job turns red if a piece was packed as source only**, because every player's Mac would compile it then
 - **"with flags … does not know":** a new Godot version calls the compiler differently. Put the flags the job prints into `FLAGS` in `tools/ci/metal/xcrun`, or every shader is compiled each time
 - **"undefined symbol" in *Rust core (mac)*:** the core calls a system function it did not call before, or the Rust version in `mac_core.sh` was raised. Add it to `tools/ci/mac_symbols.txt`
 

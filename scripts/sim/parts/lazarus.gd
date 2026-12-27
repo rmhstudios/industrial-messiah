@@ -53,5 +53,7 @@ func risen(p: Sim.P, how := 0, by := 0) -> void: bodies.erase(p.peer); s.emit.ca
 func _before(p: Sim.P) -> Vector3:
 	var q := p.pos + Vector3(-sin(p.yaw), 0.0, -cos(p.yaw)); var b := s.fac.at(Factory.tile(q)); return s.ground(p.pos if b and not Factory.beltlike(b) or s.fac.wall(p.pos, q, false) else q)
 
-func tick(dt: float) -> void: for k: int in linen.keys(): linen[k] -= dt; if linen[k] < 0.001: linen.erase(k)
+func tick(dt: float) -> void:
+	for k: int in linen.keys(): linen[k] -= dt; if linen[k] < 0.001: linen.erase(k)
+	for k: int in bodies: var p: Sim.P = s.players[k]; if p.on == 0: p.pos = s.ground(p.pos)   # the floor under them may be taken away
 func state() -> Dictionary: return {bodies = bodies.keys(), linen = linen.duplicate()} if bodies or linen else {}

@@ -105,6 +105,9 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `smote` | name | `who` sent that friend flying with the jawbone, or turned it upon who struck. One for each friend, though one swing is one line on screen |
 | `swung` | yaw | A jawbone was swung, whether it met anybody or not |
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
+| `swallowed` | | A serpent swallowed them whole |
+| `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
+| `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 
 **World rules.** `Sim.rules` is saved, and `rule [key, on]` changes it for whoever `Sim.chief()` is: the host, on a dedicated server the player there longest. `Sim.may_prank(by, on)` is the only place that decides whether one player may do something to another unasked. It honours the rule `pranks` and `P.fair`, which each player sets for themselves with `fair [on]`. The client sends it from the option *Pranks* when its world stands and on every change. Until that first word `fair` is false (`Net._welcome`), so nobody is lifted while they load. So false is not always a wish: what would last, like giving up a role, must not follow from it in those seconds. Everybody hears of it in the last column of `players`, and `World.may_prank(on)` is the mirror a prompt has to ask.

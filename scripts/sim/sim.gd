@@ -558,10 +558,10 @@ func hold(p: P, on: int, seat: int) -> bool:
 		if by == -p.peer: return false
 		by = (players[-by] as P).on
 	p.on = on; p.seat = seat; p.pos = seat_pos(p); _held(p); return true
-## Sets them down at `pos`, or without one on the nearest free ground.
+## Sets them down at `pos`, or without one on the nearest free ground. Whoever has fallen cannot fall any further, so they always lie on it.
 func let_go(p: P, pos := Vector3.INF) -> void:
 	if p.on == 0: return
-	p.pos = pos if pos.is_finite() else _footing(p); p.on = 0; p.seat = 0; _held(p)
+	p.pos = (_unbuilt(pos) if p.dead > 0.0 else pos) if pos.is_finite() else _footing(p); p.on = 0; p.seat = 0; _held(p)
 ## With the number of the last request this takes in, so that their machine can tell an old answer from a new one. Their own request
 ## `seated` asks for it after every climbing on or off, see Player.climb: that way a refusal is heard, whoever refused and why.
 func _held(p: P) -> void: emit.call("held", [p.on, p.seat, p.pos, p.seq], p.peer)
@@ -717,8 +717,8 @@ func _thirst(p: P, dt: float, sand: bool) -> void:
 		p.water = minf(100.0, p.water + dt * Data.WATER.refill)
 		if p.water > 70.0: p.parched = mini(p.parched, 1)
 	elif afoot(p) and storm > 0.5 and not p.inside: p.water = maxf(0.0, p.water - dt * Data.WATER.run / _bag(p))   # the wind dries you, sun or not
-	elif afoot(p) and sand and not p.shade and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * (Data.WATER.run if p.run and p.moving else Data.WATER.walk) / _bag(p))
-	if p.water <= 0.0 and p.hp > Data.WATER.weak_hp: p.hp = maxf(Data.WATER.weak_hp, p.hp - dt * Data.WATER.weak)
+	elif p.vehicle == 0 and p.on <= 0 and sand and not p.shade and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * (Data.WATER.run if p.run and p.moving else Data.WATER.walk) / _bag(p))
+	if p.water <= 0.0 and p.hp > Data.WATER.weak_hp and not in_belly(p): p.hp = maxf(Data.WATER.weak_hp, p.hp - dt * Data.WATER.weak)
 	var now := 3 if p.water <= 0.0 else (2 if p.water < Data.WATER.low else (1 if p.water < 70.0 else 0)); if now <= p.parched: return
 	p.parched = now; toast(["", "The sun is drying you out. Shade and night spare your water", "Too thirsty to run. Drink at home or at a dew lily", "Your water is gone. You grow weak and stop healing"][now], "info" if now == 1 else "bad", p.peer)
 ## Does something stand between them and the sun? Ground up to 90 m away, buildings up to 14 m.
@@ -1094,7 +1094,7 @@ func _worm(e: Ent, dt: float) -> void:
 			e.yaw += dt * 0.32; var np := e.pos + f * 9.0 * (Data.JONAH.slow if parts.jonah.full(e.id) else 1.0) * dt
 			if terrain.is_rock(np.x, np.y): e.yaw += dt * 2.0
 			else: e.pos = np
-			for p: P in players.values(): if afoot(p) and p.p2().distance_to(e.pos) < 5.0 and not has_gear(p, "hooks") and int(e.t * 2.0) != int((e.t - dt) * 2.0): _maul(p, 15.0, e)
+			for p: P in players.values(): if p.vehicle == 0 and p.on <= 0 and p.p2().distance_to(e.pos) < 5.0 and not has_gear(p, "hooks") and int(e.t * 2.0) != int((e.t - dt) * 2.0): _maul(p, 15.0, e)
 			if e.t > 32.0: e.state = "leave"; e.t = 0.0
 		"ride":
 			var r: P = players.get(e.driver)
@@ -1205,7 +1205,7 @@ func _foes(dt: float) -> void:
 	if _wits == null:
 		_wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 6.0 if k == "saboteur" else 26.0])
 		_wits.setup(v)
-	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and afoot(p): folk.append(p.p2())
+	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and p.vehicle == 0 and p.on <= 0: folk.append(p.p2())
 	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub) if e.state != "thrown" else SORTS.size(), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer])
 	a = _wits.step(dt, a, folk, hold, fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
@@ -1223,7 +1223,7 @@ func _enemy_strike(e: Ent, d: Dictionary) -> void:
 		var f := Vector2(-sin(e.yaw), -cos(e.yaw))
 		for p: P in players.values():
 			var q := p.p2() - e.pos
-			if p.dead <= 0.0 and afoot(p) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
+			if p.dead <= 0.0 and p.on <= 0 and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
 		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6: g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
 	else:
 		var b: Factory.B = fac.all.get(e.tid)

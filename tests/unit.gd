@@ -872,6 +872,41 @@ func test_jonah_trust() -> void:
 	a.hp = 100.0; w = serpent(s, a.p2()); var h := s.spawn("harvester", w.pos); h.maxhp = 100.0; h.hp = 100.0; a.vehicle = h.id; h.driver = 1; got.clear(); s._bite(w); ok(said_(got, "gulp") == [[w.id, 0.0]] and said_(got, "strike").is_empty() and a.vehicle == 0, "swept away: %s" % [said_(got, "gulp")]); s.request(1, "gulped", [w.id]); ok(a.on == w.id and a.hp == 100.0, "swallowed")
 	# an old one reaches further
 	s.leave(1); a = s.join(1, "Ada"); a.pos = s.terrain.at(Data.erg_center(0)); part.bites = 0; w = serpent(s, a.p2() + Vector2(20, 0), "old"); got.clear(); s._bite(w); ok(said_(got, "gulp") == [[w.id, 28.0]], "the old serpent: %s" % [said_(got, "gulp")])
+## Without water nobody grows weaker in there either.
+func test_jonah_dry() -> void:
+	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; a.water = 0.0; s._bite(q[3]); run(s, 45.0); ok(s.in_belly(a) and a.hp == 100.0, "unhurt without water: %.0f" % a.hp)
+## Vomited out upon the dry land, wherever on the shore it is: they come down on rock, not only start there.
+func test_jonah_land() -> void:
+	var got := []; var q := pair(got); var s: Sim = q[0]; var a: Sim.P = q[1]; var part: Part = s.parts.jonah; var n := 0; var wet := []; var r := RandomNumberGenerator.new(); r.seed = 3
+	for i in 150:
+		s.ents.clear(); s.time += 10.0; part.bites = 0; got.clear(); var at := Data.erg_center(i % 3) + Vector2(r.randf_range(-90, 90), r.randf_range(-90, 90)); if s.terrain.is_rock(at.x, at.y): continue
+		a.pos = s.terrain.at(at); var w := serpent(s, at); w.yaw = r.randf() * TAU; s._bite(w); part.out(w.id, "land"); var c: Array = said_(got, "coughed")[0]; var o: Vector3 = c[1]; var v: Vector3 = c[2]; n += 1
+		while o.y > s.terrain.height(o.x, o.z): v.y -= 19.0 / 60.0; o += v / 60.0   # as Player falls
+		if not s.terrain.is_rock(o.x, o.z): wet.append([at, c[1], c[2]])
+	ok(n > 100 and wet.is_empty(), "%d of %d came down on the grass: %s" % [wet.size(), n, wet.slice(0, 3)])
+## Ridden home and let go of with somebody inside, it finds its way back to where it swallowed them, and is no danger on the way.
+func test_jonah_edge() -> void:
+	var stuck := []
+	for i in 24:
+		var q := pair(); var s: Sim = q[0]; var w: Sim.Ent = q[3]; s._bite(w); var out := Vector2.from_angle(i * TAU / 24.0); w.pos = out * (138.0 if i % 2 else Data.PLATEAU_R + 3.0); w.yaw = atan2(out.x, out.y); w.state = "leave"; w.t = 0.0; var from := w.pos; var b: Sim.P = q[2]; var rock := s.terrain.is_rock(from.x, from.y); b.pos = s.terrain.at(from + out.orthogonal() * 3.0) if rock else s._arrival(2); var far := 0.0
+		for k in 100: s.tick(); far = maxf(far, w.pos.distance_to(from))
+		if far < (60.0 if rock else 20.0) or not s.in_belly(q[1]) or b.hp < 100.0: stuck.append([i, far, w.state, b.hp])
+	ok(stuck.is_empty(), "none turns on the spot: %s" % [stuck])
+## Whoever rides a serpent is out in the open as ever: thirsty in the sun, seen and struck by raiders.
+func test_rider() -> void:
+	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; b.pos = s.terrain.at(Vector2(0, 14)); s.gear = {Ada = ["hooks"]}; s.clock = 0.5; w.state = "stage"; a.worm = w.id; w.driver = 1; s.tick(); a.shade = false; a.water = 50.0; s._thirst(a, 1.0, true); ok(a.water < 50.0, "the sun dries them")
+	var e := s.spawn("enemy", w.pos + Vector2(20, 0), "raider"); e.maxhp = 60.0; e.hp = 60.0; e.state = "walk"; run(s, 1.0); ok(e.pos.distance_to(w.pos) < 18.5, "raiders come for them: %.1f m" % e.pos.distance_to(w.pos))
+	e.pos = w.pos + Vector2(0, 1); e.yaw = 0.0; e.dist = 1.0; a.hp = 100.0; s._enemy_strike(e, Data.ENEMIES.raider); ok(a.hp < 100.0, "and strike them"); a.worm = 0; w.driver = 0; var h := s.spawn("harvester", w.pos); a.vehicle = h.id; h.driver = 1; a.hp = 100.0; s._enemy_strike(e, Data.ENEMIES.raider); ok(a.hp < 100.0, "whoever drives as well")
+## A body lies on the ground, from wherever it was let go of.
+func test_lazarus_air() -> void:
+	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; s.ents.clear(); b.pos = a.pos; s.kill_player(b); var low := a.pos; var flat := func(what: String) -> void: ok(b.on == 0 and absf(b.pos.y - s.terrain.height(b.pos.x, b.pos.z)) < 0.01 and s.fac.at(Factory.tile(b.pos)) == null, "%s: %.1f m up" % [what, b.pos.y - s.terrain.height(b.pos.x, b.pos.z)]); a.pos = s.terrain.at(b.p2() + Vector2(1, 0)); b.dead = 120.0; s.request(1, "bear", [2]); ok(b.on == -1, "%s: and taken up again" % what)
+	s.request(1, "bear", [2]); a.pos.y += 20.0; s.tick(); s.request(1, "set_down", [a.pos]); flat.call("set down in the air")
+	a.pos.y += 20.0; s.tick(); a.hp = 100.0; s.take_hit(a, 5.0, Vector2.ZERO, true, ""); flat.call("dropped in the air")
+	var w := serpent(s, a.p2()); w.state = "stage"; s.gear = {Ada = ["hooks"]}; a.worm = w.id; w.driver = 1; s.tick(); s.request(1, "set_down", [a.pos]); a.worm = 0; w.driver = 0; flat.call("from a serpent's back"); s.ents.clear()
+	var t := Factory.tile(low) + Vector2i(1, 0); var crate := s.fac.add("crate", t, 0); s.request(1, "set_down", [s.terrain.at(crate.center()) + Vector3.UP * 2.0]); flat.call("onto a chest"); s.fac.remove(crate)
+	var h := s.spawn("harvester", a.p2()); a.vehicle = h.id; h.driver = 1; s.tick(); a.vehicle = 0; h.driver = 0; flat.call("by who climbs into something"); s.ents.clear()
+	# a floor that is taken away
+	s.request(1, "set_down", [low]); s.credits = 1e9; a.pos = s.terrain.at(Vector2(24, 24)); s.request(1, "build", ["room", Vector2i(16, 16), 0]); var floor_: Factory.B = s.fac.piece(Vector2i(17, 17), 0); b.pos = Vector3(35, floor_.level, 35); s.tick(); ok(absf(b.pos.y - floor_.level) < 0.01, "on a floor"); s.fac.remove(floor_); s.tick(); ok(absf(b.pos.y - s.terrain.height(35, 35)) < 0.01, "and on the ground when it is gone: %.2f" % (b.pos.y - s.terrain.height(35, 35)))
 ## Raiders and blows go for people on their feet, not for who is inside something or lies fallen.
 func test_afoot() -> void:
 	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; ok(s.afoot(a), "on foot"); for k in ["vehicle", "worm", "on"]: a.set(k, 7); ok(not s.afoot(a), k); a.set(k, 0)

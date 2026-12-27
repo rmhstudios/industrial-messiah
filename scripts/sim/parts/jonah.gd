@@ -67,8 +67,10 @@ func tick(dt: float) -> void:
 		var was: Dictionary = b.horns; b.horns = _horns(); if b.horns.keys().any(func(k): return b.horns[k] > was.get(k, 0.0) and s.fac.all[k].center().distance_to(e.pos) <= J.horn): out(id, "horn"); continue
 		if e.state in ["approach", "leave"]: e.state = "circle"; e.t = 0.0
 		if e.state != "circle": continue
+		var d: Vector2 = b.at - e.pos; var next := e.pos + Vector2(-sin(e.yaw), -cos(e.yaw)); var away := d.length() > J.near
+		if s.terrain.is_rock(e.pos.x, e.pos.y) or away and s.terrain.is_rock(next.x, next.y): e.state = "leave"; e.t = 0.0; e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 3.0); continue   # let go of at the plateau: under it and back, there it cannot circle
 		if e.t > 10.0: e.t -= 1.0   # a whole second, so that whoever stands in its way is hurt as often as ever
-		var d: Vector2 = b.at - e.pos; if d.length() > J.near: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 1.2)
+		if away: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 1.2)
 func _horns() -> Dictionary:
 	var r := {}; for b: Factory.B in s.fac.of("thumper"): r[b.id] = b.timer
 	return r
@@ -90,9 +92,10 @@ func out(id: int, how: String) -> void:
 		var best := 0.0; var least := 99
 		for i in WAYS.size():
 			var a: float = f.angle() + WAYS[i] + 0.25 * (gone.size() - (l.size() - 1) * 0.5)
-			var n := _bars(at, at + Vector2.from_angle(a) * 9.0) * 2 + int(gone.any(func(o): return absf(angle_difference(o, a)) < 0.249)); if n < least: least = n; best = a
+			var bar := _bars(at, at + Vector2.from_angle(a) * 9.0); if how == "land": var down := at + Vector2.from_angle(a) * 2.5; bar = 2 if bar == 2 else int(not s.terrain.is_rock(down.x, down.y))   # they are to come down on the rock
+			var n := bar * 2 + int(gone.any(func(o): return absf(angle_difference(o, a)) < 0.249)); if n < least: least = n; best = a
 		gone.append(best); var v := Vector2.from_angle(best) * flat; s.let_go(p, start); _grace[p.peer] = s.time + J.grace; s.emit.call("coughed", [p.peer, start, Vector3(v.x, up, v.y), how], 0)
-	var who := Jawbone._names(l.map(func(p): return p.name)); if how == "land": s.toast("And it vomited out %s upon the dry land." % who, "faith")
+	var who := names(l.map(func(p): return p.name)); if how == "land": s.toast("And it vomited out %s upon the dry land." % who, "faith")
 	else: s.toast("The serpent coughed up %s" % who, "good")
 	for p: Sim.P in l: s.happen("freed", p.name, [how])
 	_leave(e)

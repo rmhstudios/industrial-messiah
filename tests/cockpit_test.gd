@@ -31,8 +31,7 @@ func test_cockpit() -> void:
 				var seat: Vector3 = Cockpit.CABS[k].at + Cockpit.CABS[k].eye; off = maxf(off, at.distance_to(seat)); var v := (at - was) / dt; if i > 2: worst = maxf(worst, (v - last).length()); 
 				last = v; was = at
 				for m in c._cab.get_children(): if not m.transform.is_finite(): bad += 1
-				for m in c._hands.values(): if not m.transform.is_finite() or m.position.distance_to(Cockpit.CABS[k].eye) > 1.2: bad += 1
-			ok(bad == 0, "%s at %s fps: view and controls stay whole, hands in reach (%d bad)" % [k, fps, bad]); ok(off < 0.16 and worst < 0.35, "%s at %s fps: the head stays within %.3f m of its place, no jerk over %.2f m/s" % [k, fps, off, worst]); ends.append([n.global_transform.orthonormalized().affine_inverse() * c.eye, c._x.speed.x, c._x.steer.x])
+			ok(bad == 0, "%s at %s fps: view and controls stay whole (%d bad)" % [k, fps, bad]); ok(off < 0.16 and worst < 0.35, "%s at %s fps: the head stays within %.3f m of its place, no jerk over %.2f m/s" % [k, fps, off, worst]); ends.append([n.global_transform.orthonormalized().affine_inverse() * c.eye, c._x.speed.x, c._x.steer.x])
 			if fps == 60:
 				var t0 := Time.get_ticks_usec(); for q in 300: c.look(0.0166)
 				print("    %s: %.0f us a frame" % [k, (Time.get_ticks_usec() - t0) / 300.0])

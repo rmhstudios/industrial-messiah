@@ -18,6 +18,7 @@ mod sand;
 mod saves;
 mod spice;
 mod strokes;
+mod swift;
 mod tempo;
 mod terrain;
 mod tongue;
@@ -30,4 +31,8 @@ mod worm;
 struct Messiah;
 
 #[gdextension]
-unsafe impl ExtensionLibrary for Messiah {}
+unsafe impl ExtensionLibrary for Messiah {
+    // No min_level() for this: the engine calls every stage in a normal start, and a library that asks for an early one cannot be reloaded.
+    fn on_stage_init(stage: InitStage) { if stage == InitStage::Servers { swift::enter(); } }
+    fn on_stage_deinit(stage: InitStage) { if stage == InitStage::Servers { swift::leave(); } }
+}

@@ -142,9 +142,18 @@ func pad_do(a: String, press: bool, b := "") -> void:
 func pad_let_go() -> void:
 	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.dropped(a)
 	_drop(); lmb = false; rmb = false; _run = false; drag = Vector2i(9999, 0); path = []
+var _turned := 0.0
+## Frame generation: the stick turns the view in every frame, and the next `_pad` leaves out what was turned already.
+func turn(dt: float) -> void:
+	if not Pad.on or not control: _turned = 0.0; return
+	var v := Pad.look(dt); _turned += dt; yaw = wrapf(yaw - v.x, -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
+## Does the view go exactly where the mouse goes? Not on a serpent, which drags it along.
+func steers() -> bool: return control and camera_owned and glass == null and _glass <= 0.0 and not dead and worm == 0 and _sit <= 0.0 and not overview and not focus.is_finite()
+## What the view turns around: your own head, or yourself from behind.
+func hub(at: Vector3) -> Vector3: return at if cab.on or seeing() and _in >= 1.0 and vehicle == 0 else pos + Vector3.UP * (1.58 if vehicle == 0 else 5.0 if vy == 0.0 else 2.6)
 func _pad(dt: float) -> void:
 	if not Pad.on or not control: return
-	var v := Pad.look(dt); yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
+	var v := Pad.look(maxf(dt - _turned, 0.0)); _turned = 0.0; yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
 	if Pad.held("closer"): dist = maxf(2.2, dist * exp(-dt * 1.7))
 	elif Pad.held("farther"): dist = minf(60.0, dist * exp(dt * 1.7))
 	_slow = _slow + dt if Pad.move().length() < 0.3 else 0.0; if _slow > 0.2 or not hands(): _run = false   # a flick from left to right does not count as stopping

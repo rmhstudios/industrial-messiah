@@ -37,7 +37,7 @@ func _drive(b, e: Dictionary, g: int, hits: bool) -> void:
 
 func guest(b) -> void:
 	Net.message.connect(_hear); var p: Player = b.w.player; var f = b.w.feature("chariots"); await b.wait_mark("bought", 30); await b.until(func(): return _id(b) != 0 and b.w.ents.view.has(_id(b)) and _speed(b) == 0.0 and f.list[_id(b)].name != "", 5, "the chariot"); await b.wait(0.7); var id := _id(b); var e: Dictionary = b.w.ents.view[id]
-	var cart: Vector3 = f._car(id, 1).origin; await b.walk_to(Vector2(cart.x, cart.z + 2.8), 0.8); await b.look_at(cart + Vector3.UP * 0.8); b.ok(p.target.get("text", "") == "Climb on", "a word at the cart: %s" % [p.target.get("text", "")])
+	await _early(b, f, Vector2i(p.p2() / 2.0), int(e.pos.y / 2.0)); var cart: Vector3 = f._car(id, 1).origin; await b.walk_to(Vector2(cart.x, cart.z + 2.8), 0.8); await b.look_at(cart + Vector3.UP * 0.8); b.ok(p.target.get("text", "") == "Climb on", "a word at the cart: %s" % [p.target.get("text", "")])
 	await b.press(KEY_E); b.ok(p.on == id and p.seat < 2, "on the bench at once"); await b.wait(0.4); b.ok(p.anim & 31 == Figures.SIT, "sitting"); b.mark("seated"); var h: int = b.friend()
 	var sat := [0]   # frames since the host was first seen at the reins: before anybody is drawn anew, they are where they were
 	await b.until(func(): sat[0] += int(b.w.ents.people[h].on == id); if p.on: _far = maxf(_far, maxf(_off(b, b.w.my_id), _off(b, h) if sat[0] > 2 and b.w.ents.people[h].on == id else 0.0)); return b.heard("ridden"), 40, "the host to have driven"); b.ok(_far < 1.0, "on the bench, and the host at the reins, the whole way: %.2f m off at most" % _far)
@@ -47,6 +47,15 @@ func guest(b) -> void:
 	await b.until(func(): return p.grounded and not p.tumbling, 6, "ground"); b.ok(absf(p.pos.z - from.y) > 5.0, "%.1f m aside" % absf(p.pos.z - from.y)); await b.until(func(): return _said("was taken by Host's chariot") == 1, 3, "the word to everybody")
 	await b.wait_mark("stands", 20); Settings.v.pranked = false; Settings.fair.emit(); await b.wait(0.5); await _stand(b, e, "shy"); var up := [false]
 	await b.until(func(): up[0] = up[0] or p.tumbling; return absf(p.pos.z - from.y) > 0.9, 40, "to be pushed aside"); await b.wait(1.0); b.mark("aside"); b.ok(not up[0] and not p.tumbling, "never thrown"); await b.wait_mark("stands", 20); Settings.v.pranked = true; Settings.fair.emit()
+## A stop of their own, and "Unload" on its page before the host can know of either.
+func _early(b, f, from: Vector2i, y: int) -> void:
+	var fac: Factory = b.w.fac; for r in range(4, 14): for q: Vector2i in [Vector2i(r, 0), Vector2i(-r, 0), Vector2i(0, r), Vector2i(0, -r)]:
+		var t := from + q; if absi(t.y - y) < 7 or fac.can_place("stop", t, 0) != "": continue
+		b.w.guess.act("build", ["stop", t, 0]); var g: Factory.B = fac.at(t); f.open(g.id if g else 0); if not b.ok(g != null and g.id >= Guess.TEMP and f.at == g.id and b.w.hud.win != null, "the page of a stop that is still a guess"): return
+		for k: Button in b.w.hud.win.find_children("*", "Button", true, false): if k.text == "Unload": k.pressed.emit(); break
+		await b.until(func(): return f.at > 0 and f.at < Guess.TEMP and f.at == fac.at(t).id, 3, "its real number"); await b.wait(1.5); b.ok(f.stops[f.at][1] == 1 and f.stops[f.at][0] != "", "the host has it unload: %s" % [f.stops[f.at]])
+		b.w.guess.act("remove", [f.at]); b.w.hud.close(); return
+	b.ok(false, "room for a stop near %s" % from)
 ## In the middle of the track, on the longer side of the chariot.
 func _stand(b, e: Dictionary, name := "") -> void:
 	var p: Player = b.w.player; var y: float = e.pos.y; var x: float = -(X - 9) * 2.0 if e.pos.x > 0.0 else (X - 9) * 2.0; await b.walk_to(Vector2(x, y + 4.0), 1.0, 30); await b.walk_to(Vector2(x, y), 0.35, 10); b.mark("standing"); if name: b.mark(name)

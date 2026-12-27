@@ -21,6 +21,9 @@ var stops := {}                     ## id of the building -> [name, mode, item]
 var stock := {}                     ## id of the building -> item -> n
 var at := 0                         ## what the window shows, a stop or a chariot
 var _spot := Vector2i.MAX           ## where the stop stands that was opened, until the host has named it
+var _new := {}                      ## id you gave a stop the host has not named yet -> its tile
+var _real := {}                     ## the same id -> the one the host gave it. A page that is still open asks with the old one
+var _later := []                    ## [what, of what] that was asked about such a stop. The host hears of it once it has a number
 var _asked := 0                     ## number of your last request here. Until the host has handled it, its word is older than yours
 var _now := 0.0; var _clock := 0.0; var _frame := -1
 var _thrown := -INF; var _free := 0.0; var _said := ""   ## when one last threw you, until when none does because you just got off, and whose it was
@@ -28,8 +31,9 @@ var _pull := [0.0, 0]; var _pulled := 0.0; var _mine := 0; var _turn := 0.0; var
 var _ways := {}                     ## ids of all whose way we know
 var _was := {}                      ## id -> [state, on the move] a moment ago, for what is heard once
 var _stood := {}                    ## id -> its row in the last picture, see `_swap`
-var _turned := {}                   ## id -> {t, from: seat -> where it was, walls: [x, z, yaw], rows}: those that have just changed head and tail
+var _turned := {}                   ## id -> {t, from: seat -> where it was, own: which of them is yours, walls: [x, z, yaw], rows}: those that have just changed head and tail
 var _sat := {}                      ## id * 16 + seat -> where that was last. Whoever sits on a chariot that is gone stays there until the host lets go
+var _seen := {}                     ## the same -> `_clock` when it was asked for last
 var _adding := false; var _key := []
 var _mm: Array[MultiMeshInstance3D] = []; var _lamp: MultiMeshInstance3D; var _wall: MultiMeshInstance3D; var _drawn: Array = []
 var _lights: Array[OmniLight3D] = []; var _trails := []   ## four lights and three trails of dust and sparks go to the nearest
@@ -61,7 +65,7 @@ func on(m: String, d: Variant) -> bool:
 func hello(d: Dictionary) -> void: for q in d.get("ways", []): _follow(q)
 func _follow(q: Array) -> void: _ways[q[0]] = true; _rails().follow(q[0], q[1], q[2], q[3], q[4])
 func state(d: Dictionary) -> void:
-	stock = d.get("n", {}); if (list or stops) and w.my_stat()[7] < _asked: return
+	_named(); stock = d.get("n", {}); if (list or stops) and w.my_stat()[7] < _asked: return
 	list.clear(); for c: Array in d.get("c", []): list[c[0]] = {name = c[1], load = c[2], orders = c[3].duplicate(true), at = c[4], say = c[5]}
 	stops.clear(); for id: int in d.get("s", {}): stops[id] = d.s[id].duplicate()
 	_rise = stops.keys()
@@ -80,21 +84,28 @@ func _swap(dt: float) -> void:
 	for id: int in _turned.keys(): _turned[id].t += dt; if _turned[id].t > TURN.fire: _turned.erase(id)
 	for id: int in _ways:
 		var row := _rails().row(id); var old: PackedFloat32Array = _stood.get(id, PackedFloat32Array()); _stood[id] = row; if row.is_empty() or old.is_empty() or absf(angle_difference(old[4], row[4])) < 2.0: continue
-		var q := {t = 0.0, from = {}, walls = [], rows = []}; _turned[id] = q; for n in REINS + 1: if _sat.has(id * 16 + n): q.from[n] = _sat[id * 16 + n]
+		var q := {t = 0.0, from = {}, walls = [], rows = [], own = w.player.seat if w.player.on == id else -1}; _turned[id] = q; for n: int in _riders(id): if _seen.get(id * 16 + n, -1.0) >= _clock - dt - 0.001: q.from[n] = _sat[id * 16 + n]
 		var there := w.terrain.at(Vector2(row[2], row[3])); if there.distance_to(w.cam_pos()) > TURN.far: continue
 		for c: Vector3 in [Vector3(old[2], old[3], old[4])] + range(w.ents.view.get(id, {}).get("house", 1) + 1).map(func(n): return _rails().car(id, n)): q.walls.append(c)
 		for k in 2: var c: Vector3 = q.walls[k]; q.walls.append(c - Vector3(sin(c.z), cos(c.z), 0.0) * 3.0)   # where the horses were and are
 		Sfx.play("chariot_go", there + Vector3.UP * 1.5)
+## The seats that are taken now. Where the others were last says nothing: that may have been a ride ago. As little does that of who has only just sat down.
+func _riders(id: int) -> Array:
+	var r := [w.player.seat] if w.player.on == id else []; for k: int in w.ents.people: var a: Dictionary = w.ents.people[k]; if k != w.my_id and a.get("on", 0) == id: r.append(a.seat)
+	return r
 ## How high the fire of a turn stands, 0 to 1.
 static func _flare(t: float) -> float: return smoothstep(0.0, TURN.hold, t) * (1.0 - smoothstep(TURN.hold * 1.6, TURN.fire, t))
 ## Where somebody stands or sits, looking ahead.
 func seat(id: int, n: int) -> Transform3D:
 	_run(); var key := id * 16 + n; if not _ways.has(id): return _sat.get(key, Transform3D(Basis(), w.player.pos))
 	var f := _car(id, 0 if n == REINS else n / 2 + 1); var s := Transform3D(Basis(Vector3.UP, f.basis.get_euler().y), f * (Vector3(0, 0.62, 0.32) if n == REINS else Vector3(-0.55 if n % 2 == 0 else 0.55, 0.38, 0.0)))
-	_sat[key] = s; if not _turned.has(id) or not _turned[id].from.has(n): return s
-	var t: float = _turned[id].t; var old: Transform3D = _turned[id].from[n]; if w.player.on != id or w.player.seat != n: return old if t < TURN.hold else s
-	if t >= TURN.glide: return s
-	var k := smoothstep(0.0, 1.0, t / TURN.glide); var at_ := old.origin.lerp(s.origin, k); at_.y = maxf(at_.y, w.terrain.height(at_.x, at_.z) + 0.6) + sin(k * PI) * minf(TURN.over, old.origin.distance_to(s.origin) * 0.2); return Transform3D(s.basis, at_)   # over the carts
+	if _turned.has(id) and _turned[id].from.has(n): s = _over(s, _turned[id], n, w.player.on == id and w.player.seat == n)
+	_sat[key] = s; _seen[key] = _clock; return s   # where one sees it, so that a second turn goes on from there
+## The same while it turns: whoever sat there stays until the fire stands, you glide over the carts. Who has just climbed on does neither.
+func _over(s: Transform3D, q: Dictionary, n: int, you: bool) -> Transform3D:
+	var t: float = q.t; var old: Transform3D = q.from[n]; if not you: return old if t < TURN.hold else s
+	if t >= TURN.glide or q.own != n: return s
+	var k := smoothstep(0.0, 1.0, t / TURN.glide); var o := old.origin.lerp(s.origin, k); o.y = maxf(o.y, w.terrain.height(o.x, o.z) + 0.6) + sin(k * PI) * minf(TURN.over, old.origin.distance_to(s.origin) * 0.2); return Transform3D(s.basis, o)
 ## The middle of a car on the rails, tilted as the ground is.
 func _car(id: int, n: int) -> Transform3D:
 	var c := _rails().car(id, n); var f := Vector3(-sin(c.z), 0, -cos(c.z)); var g := f * 0.8
@@ -165,7 +176,7 @@ func _throw(id: int, by: int, out: Vector3) -> void:
 
 # ---------------------------------------------------------------- every frame
 func step(dt: float) -> void:
-	_now += dt; _run(); if not w.player.tumbling: _said = ""
+	_now += dt; _run(); _named(); if not w.player.tumbling: _said = ""
 	_draw(); _posts(dt); _noise(); _glow(); _heap(dt); if _asleep(): return
 	_reins(dt); _look(dt); _meet(dt)
 func _draw() -> void:
@@ -252,8 +263,25 @@ func _find() -> void:
 	if list.has(at) or stops.has(at): return
 	var b := _building(at); if b == null and _spot != Vector2i.MAX: b = w.fac.at(_spot)
 	if b == null or b.kind != "stop": at = (list.keys() + stops.keys() + [0])[0]; return
-	at = b.id; if not stops.has(at): stops[at] = ["", LOAD, b.filter]
-func _building(id: int) -> Factory.B: return w.fac.all.get(id) if _sham == null or id != _sham.id else _sham
+	at = b.id; if at >= Guess.TEMP: _new[at] = b.pos
+	if not stops.has(at): stops[at] = ["", LOAD, b.filter]
+## The host has named or refused what you built: what was asked of it goes out now, in the same order. Of one that is not there nothing is left to ask.
+func _named() -> void:
+	if _new.is_empty(): return
+	for id: int in _new.keys():
+		if w.fac.all.has(id): continue
+		var b: Factory.B = w.fac.at(_new[id]); _new.erase(id); var q: Array = stops.get(id, []); stops.erase(id); if b == null or b.kind != "stop": continue
+		_real[id] = b.id; if q: stops[b.id] = [q[0] if q[0] else stops.get(b.id, q)[0], q[1], q[2]]
+		if at == id: at = b.id
+	var wish := _later; _later = []; for a: Array in wish: _ask(a[0], a[1])
+	_changed()
+## The numbers in a request that the host has not given yet, those of its rows as well. Puts in every one it has given.
+func _guessed(d: Array) -> Array:
+	var r := []; for i in d.size():
+		if d[i] is Array: r.append_array(_guessed(d[i]))
+		elif d[i] is int: d[i] = _real.get(d[i], d[i]); if d[i] >= Guess.TEMP: r.append(d[i])
+	return r
+func _building(id: int) -> Factory.B: return w.fac.all.get(_real.get(id, id)) if _sham == null or id != _sham.id else _sham
 func page() -> Array: return ["chariots", "Chariots"] if list or stops else []
 func page_size() -> Vector2: return Vector2(996, 610)
 func _here() -> bool: return w.hud.win != null and w.hud.tab == "chariots"
@@ -263,9 +291,13 @@ func _changed() -> void:
 	var f := get_viewport().gui_get_focus_owner(); if f is LineEdit and f.is_visible_in_tree(): return   # somebody is writing a name
 	if _sign() != _key: w.hud._rebuild.call_deferred()
 func _sign() -> Array: return [at, _adding, stops.duplicate(true), list.keys().map(func(id): return [id, list[id].name, list[id].orders.duplicate(true), list[id].at, w.ents.view.get(id, {}).get("house", 0)])]
-func _ask(act: String, d: Array) -> void: w.guess.act(act, d); _asked = Net.sent; _again()
+func _ask(act: String, d: Array) -> void:
+	var wait := _guessed(d); if act == "stop_set": stops[d[0]] = [d[1] if d[1] or not stops.has(d[0]) else stops[d[0]][0], d[2], d[3]]
+	if wait.any(func(id): return _new.has(id)): _later = _later.filter(func(a): return act != "stop_set" or a[0] != act or a[1][0] != d[0]); _later.append([act, d])
+	elif not d[0] in wait: w.guess.act(act, d)
+	_asked = Net.sent; _again()
 func _again() -> void: if _here(): w.hud._rebuild.call_deferred()
-func _show(id: int) -> void: at = id; _adding = false; _again()
+func _show(id: int) -> void: at = _real.get(id, id); _adding = false; _again()
 func draw_page(c: Control) -> void:
 	_find(); _key = _sign()
 	w.hud._head(c, "Chariots"); if at == 0: c.add_child(UI.label("Lay a golden track and build a chariot stop beside it.", 16, UI.DIM)); return
@@ -305,9 +337,9 @@ func _stop(v: Control, id: int) -> void:
 	v.add_child(g); var row := UI.h(12); v.add_child(row); if q[2]: row.add_child(UI.label(Data.ITEMS[q[2]].name, 15))
 	var goods := _goods(func(): return stock.get(id, {}), func(): return b.def.cap); goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(goods); v.add_child(UI.gap())
 	var f := UI.h(12); v.add_child(f); var cost: Dictionary = D.cost.duplicate(); for k in D.cart_cost: cost[k] = cost.get(k, 0) + D.cart_cost[k]
-	var price: float = D.price * float(Data.CREWS[w.crew].cost); var buy := UI.button("Buy a chariot", func(): Net.send("chariot_buy", [id]), true); f.add_child(buy); f.add_child(UI.cost(cost, w.st.storage, price, w.st.credits)); f.add_child(UI.gap())
+	var price: float = D.price * float(Data.CREWS[w.crew].cost); var buy := UI.button("Buy a chariot", func(): _ask("chariot_buy", [id]), true); f.add_child(buy); f.add_child(UI.cost(cost, w.st.storage, price, w.st.credits)); f.add_child(UI.gap())
 	w.hud.live.append(func(): buy.disabled = w.fac.stop_tile(b) == Vector2i.MAX or w.st.credits < price or w.cant_afford(cost) != "" or list.size() >= D.max); w.hud.live.back().call()
-	f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [id]); _again())); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [id]); w.hud.close()))
+	f.add_child(UI.button("Rotate", func(): _ask("rotate", [id]))); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [_real.get(id, id)]); w.hud.close()))
 
 func _chariot(v: Control, id: int) -> void:
 	var c: Dictionary = list[id]; var e: Dictionary = w.ents.view.get(id, {}); var carts: int = e.get("house", 1); var top := UI.h(12); v.add_child(top); top.add_child(_title(c.name, func(t): c.name = t; _ask("chariot_name", [id, t])))

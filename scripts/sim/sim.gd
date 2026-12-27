@@ -72,6 +72,7 @@ var _mods := {}; var _roomy := 1.0   ## answers of this tick, and the last one f
 ## The crew keeps the seventh day, see Sabbath: what works by itself stands still, and nothing comes upon them. `mod` answers 0 for most of
 ## it, this is for the rest. Whatever would begin something bad by itself, or lets a clock run towards it, asks this first.
 func resting() -> bool: return parts.sabbath.phase == "rest"
+const HUSH := "Not today. The serpent resteth also"
 ## Tells every part of something worth telling. who: a player's name or nobody. The names are in docs/ARCHITECTURE.md.
 func happen(what: String, who := "", data := []) -> void:
 	for q: Part in parts.values(): q.heard(what, who, data)
@@ -372,7 +373,7 @@ func request(peer: int, act: String, a: Array) -> void:
 		"dismount": _dismount(p)
 		"leave_seat": if p.on > 0 and not in_belly(p): let_go(p)
 		"seated": _held(p)
-		"thump" when resting(): toast("Not today. The serpent resteth also", "info", peer)
+		"thump" when resting(): toast(HUSH, "info", peer)
 		"thump":
 			var b: Factory.B = fac.all.get(a[0]); if b and b.kind == "thumper": b.timer = Data.DRUM_TIME; b.data.call = 0; b.hp = b.maxhp; happen("horn", p.name)
 		"launch": fx_others("launch", p.pos, 0, peer); ach("catapult", peer)
@@ -428,6 +429,7 @@ func _build(p: P, type: String, pos: Vector2i, rot: int, quiet := false, piece :
 	emit.call("badd", [b.id, type, pos, b.rot, b.hp, b.recipe, b.filter], 0)
 	if b.kind == "bed": beds[p.name] = b.id
 	_clear_ruin(type, pos, b.rot); _built(b); if not piece: happen("built", p.name, [type])
+	if b.kind == "thumper" and resting(): toast(HUSH, "info", p.peer)
 	return true
 ## Every piece that is not there yet, paid for as one.
 func _build_room(p: P, pos: Vector2i, rot: int) -> bool:
@@ -446,6 +448,7 @@ func _built(b: Factory.B, count := true) -> void:
 	match b.kind:
 		"belt": ach("first_belt")
 		"statue": ach("statue"); toast("The Colossus stands. Very humble.", "faith")
+	if b.kind == "thumper" and resting(): b.timer = 0.0
 	if b.type == "worm_pen": ach("worm_pen"); fac.nat.set_mstate(b.id, PackedFloat32Array([0, 0, 0, -Data.PEN.empty, 0]))   # its worm moves in with the first feed, until then nothing can starve
 	if b.kind == "belt" and fac.belts >= 500: ach("belts_500")
 	if count: _count_buildings()

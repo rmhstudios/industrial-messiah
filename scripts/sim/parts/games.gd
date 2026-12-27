@@ -108,6 +108,7 @@ func _over(winners: Array) -> void:
 func _clear() -> void: game = ""; phase = ""; time_left = 0.0; who = {}; seeker = []; _marks.clear(); _last = -1.0
 func _send_back(p: Sim.P, w: Dictionary) -> void:
 	s.holder_gone(-p.peer); if p.on: s.let_go(p, w.back)
+	s.parts.carry.gone.erase(p.peer)   # sold a moment ago: they stand here now and do not fall from the sky
 	s._exit(p); s.ents.erase(w.ent); if p.dead <= 0.0: _place(p, w.back)
 func left(p: Sim.P) -> void: _leave(p)
 func _leave(p: Sim.P) -> void:
@@ -171,7 +172,7 @@ func _run_derby(dt: float) -> void:
 	var past := l.filter(func(e): var m: Dictionary = _marks[e.id]; var d: float = e.pos.distance_to(spot) - r; m.over = m.over + dt if d > 1.0 else 0.0; return m.out or d > 5.0 or e.driver == 0 and m.over > 0.499)
 	past.sort_custom(func(a, b): return a.pos.distance_to(spot) > b.pos.distance_to(spot)); var some := false
 	for e: Sim.Ent in past: if _marks.size() > 1: _put_out(e); some = true
-	if _marks.size() == 1: _over(_lead())
+	if _marks.size() <= 1: _over(_lead())
 	elif some: _tell()
 func _put_out(e: Sim.Ent) -> void:
 	_marks.erase(e.id); var p: Sim.P = s.players.get(e.driver); if p == null: s.ents.erase(e.id); return

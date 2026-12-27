@@ -22,11 +22,11 @@ func second() -> void:
 	if till > 0 and not blessed(): till = 0; s.mods_changed()
 	if phase != "" or s.day() % C.every != 0 or asked == s.day() or s.clock < C.clock or s.clock >= C.till or not s.raid.is_empty() or s.players.is_empty(): return
 	if _ask(KEY, "The seventh day. Rest?", _answered): phase = "ask"
-func _ask(key: String, question: String, done: Callable) -> bool: return s.parts.votes.ask(key, question, ["Yes", "No"], s.players.keys(), C.ask, done)
+func _ask(key: String, question: String, done: Callable, silent := -1) -> bool: return s.parts.votes.ask(key, question, ["Yes", "No"], s.players.keys(), C.ask, done, silent)
 func _answered(i: int, _v: Vote) -> void:
 	phase = ""; asked = s.day(); if i == 0: begin()
 func request(_p: Sim.P, act: String, _a: Array) -> bool:
-	if act == "work_on" and phase == "rest" and time_left > C.late: _ask(WORK, "Work on?", _worked)
+	if act == "work_on" and phase == "rest" and time_left > C.late: _ask(WORK, "Work on?", _worked, 1)   # silence is No: one alone does not take the blessing from all
 	return act == "work_on"
 func _worked(i: int, _v: Vote) -> void: if i == 0 and phase == "rest": _end(false)
 ## Nobody is left to answer: that is no answer, and whoever comes next is asked anew.
@@ -55,4 +55,4 @@ func state() -> Dictionary:
 func keep() -> Dictionary: return {phase = "rest" if phase == "rest" else "", left = time_left, asked = asked, till = till} if phase == "rest" or asked or till else {}
 func take(d: Dictionary) -> void:
 	var t: float = d.left if d.get("left") is float or d.get("left") is int else 0.0; time_left = clampf(t, 0.0, C.rest) if is_finite(t) and d.get("phase") is String and d.phase == "rest" else 0.0; phase = "rest" if time_left > 0.0 else ""
-	asked = d.asked if d.get("asked") is int and d.asked > 0 else 0; till = d.till if d.get("till") is int and d.till > 0 and d.till <= s.day() + C.every else 0; s.mods_changed()
+	asked = d.asked if d.get("asked") is int and d.asked > 0 and d.asked <= s.day() else 0; till = d.till if d.get("till") is int and d.till > 0 and d.till <= s.day() + C.every else 0; s.mods_changed()

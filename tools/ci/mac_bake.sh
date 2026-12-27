@@ -3,6 +3,7 @@
 # into mac_shaders/ for the next builds. linux/ holds the Linux build, to see that none is missing now. What the last build compiled is used again.
 set -euo pipefail; cd "$(dirname "$0")/../.."; mkdir -p build/macos; O=build/macos/IndustrialMessiah.zip; T=$(mktemp -d); export METAL_KEPT=$T/kept METAL_XCRUN=$PWD/tools/ci/metal/xcrun; mkdir "$METAL_KEPT"
 tools/ci/mac_shaders.sh && python3 -I tools/ci/pck.py keep mac_shaders "$METAL_KEPT" || echo "::warning::Nothing to use again, every shader is compiled"
+mkdir -p .godot/shader_cache; cp -R mac_shaders/* .godot/shader_cache/ 2> /dev/null || true   # Godot draws with them itself, or it compiles all of them once more to start
 rm -rf mac_shaders; G=$(command -v "${GODOT:-godot}"); clang -dynamiclib -O1 -Wall -o "$T/turn.dylib" tools/ci/metal/turn.c
 printf '#!/bin/bash\nDYLD_INSERT_LIBRARIES="%s" exec "%s" "$@"\n' "$T/turn.dylib" "$G" > "$T/godot"; chmod +x "$T/godot"   # set here, macOS takes it away from every shell on the way
 GODOT=$T/godot tools/export.sh macOS "$O"; grep -q baking_shaders export.txt

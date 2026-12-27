@@ -302,8 +302,9 @@ func tablets_at_rest() -> void:
 	var knew: Dictionary = s.techs.duplicate(); s.techs.clear(); await wait(0.7); f.hang(95); await wait(0.6); check("a hundred nobody knows, all red: %d" % f._red, f._red == 100)
 	f.unhang(); s.techs.merge(knew); await wait(0.7); f.hang(96); await wait(0.3); check("six free streams, none is red: %d" % f._red, f._red == 0 and f._states.count(Pattern.FREE) == 6 and f._states.size() == 6)
 	# friends build all the time: what you press on is asked to its end all the same, and what hangs keeps up
-	f.unhang(); await aim(Vector2(0, 40)); f.hang(98); await frames(2); f.press(); var i_ := 0; while f._asked.is_empty() and i_ < 120: w.builds.changes += 1; i_ += 1; await get_tree().process_frame
-	check("in a restless base it is laid after %d frames" % i_, f._asked.size() == 1 and i_ < 40); for a in f._asked.duplicate(): f._let_go(a)
+	f.unhang(); await aim(Vector2(0, 40)); f.hang(98); await frames(2); f.press(); var i_ := 0; var last: int = f._i; var again := 0   # counted in new beginnings, not in frames: how much is asked in one frame depends on how busy the machine is
+	while f._asked.is_empty() and again == 0 and i_ < 1000: w.builds.changes += 1; i_ += 1; await get_tree().process_frame; again += int(f._i < last); last = f._i
+	check("in a restless base it is laid without beginning anew: %d, after %d frames" % [again, i_], f._asked.size() == 1 and again == 0); for a in f._asked.duplicate(): f._let_go(a)
 	w.builds.changes += 1; await frames(2); check("a change is noticed", f._i < f._g.rows.size() or not f._late); await wait(0.6); check("and asked about", f._i == f._g.rows.size() and not f._late); f.unhang()
 ## Where a player reads of the key.
 func tablets_told() -> void:

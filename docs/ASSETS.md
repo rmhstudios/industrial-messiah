@@ -11,7 +11,6 @@
 | `assets/textures/` | Built from those scans by `tools/art/textures.py`, which adds everything finer than a scan pixel. `noise`, `cloth`, `ripple` and `pan` are generated from nothing | CC0 |
 | `assets/fonts/Nunito.ttf` | [Google Fonts](https://fonts.google.com/specimen/Nunito) | SIL OFL 1.1, text beside the file. Everything to read |
 | `assets/fonts/Forum.ttf` | [Google Fonts](https://fonts.google.com/specimen/Forum) | SIL OFL 1.1, text beside the file. The name of the game, titles and the words of the menu |
-| `tools/trailer/fonts/GrenzeGotisch.ttf` | [Google Fonts](https://fonts.google.com/specimen/Grenze+Gotisch) | SIL OFL 1.1, text beside the file. Only for the film |
 | `assets/fonts/Jost.ttf` | [Google Fonts](https://fonts.google.com/specimen/Jost) | SIL OFL 1.1, text beside the file. The film |
 | `assets/fonts/Symbols.ttf` | four signs (◎ ✦ ✕ →) cut from [DejaVu Sans](https://dejavu-fonts.github.io) and renamed | Bitstream Vera licence, text beside the file |
 | Body and face proportions of people | base mesh of [MakeHuman](http://www.makehumancommunity.org), brought in by `tools/blender/human_import.py`, shaped and dressed in `people.py` | CC0 |

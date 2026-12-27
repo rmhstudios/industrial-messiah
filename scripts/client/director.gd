@@ -67,7 +67,7 @@ static func prepare(o: Dictionary) -> void:
 		for x in [-6, 5]: Stage.belt(s, "belt1", c + Vector2i(x, -4), c + Vector2i(x + 4, -4)); Stage.put(s, "tunnel", c + Vector2i(-1 if x < 0 else 4, -4))   # a burrow
 	if n == "dye": s.fac.add("windtrap", LILY, 0)
 	if n in ["chariots", "ui"] or n == "frames" and o.has("chariots"): Stage.chariots(s)
-	if n == "chariots" and "over" in String(o.get("only", "")): Stage.overhead(s, Vector2i((_flat(s) / Data.TILE).floor()))
+	if n == "chariots" and "over" in String(o.get("only", "")): Stage.overhead(s, Vector2i(-16, 16))
 	if o.has("fire"): s.gear["*"] = ["blade2", "blade3"]
 	if n == "ui": s.spawn("harvester", Vector2(30, 300)); s.spawn("airlifter", Vector2(-20, 330))
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
@@ -163,7 +163,9 @@ func _chariots() -> void:
 func _over(c: Part, f: Feature) -> int:
 	var two: Array = c.list.slice(-2).map(func(q): return q.id); var r := Net.sim.fac.rails; w.player.pos = w.terrain.at(Vector2(f._car(two[0], 0).origin.x, f._car(two[0], 0).origin.z + 24)); RenderingServer.render_loop_enabled = false
 	for i in 1800:
-		await get_tree().process_frame; var x: Array = two.map(func(id): return f._car(id, 0).origin); for k in 2: if r.height(two[k], 0) > 5.4 and Vector2(x[0].x - x[1].x, x[0].z - x[1].z).length() < 2.0: return two[k]
+		await get_tree().process_frame; for k in 2: if r.height(two[k], 0) > 5.4:
+			var x: Transform3D = f._car(two[k], 0); var far: float = Vector2(x.origin.x - f._car(two[1 - k], 0).origin.x, x.origin.z - f._car(two[1 - k], 0).origin.z).length(); if far < 2.0: return two[k]
+			RenderingServer.render_loop_enabled = far < 12.0; cam.fov = BESIDE.over[4]; cam.look_at_from_position(x * BESIDE.over[2], x * BESIDE.over[3])   # the whirl only turns while somebody looks
 	return two[0]
 ## Stations, seen from the front of one: [clock, which, eye, what it looks at, where somebody stands, field of view]. In metres from its middle, the front is -z.
 const STATION := {

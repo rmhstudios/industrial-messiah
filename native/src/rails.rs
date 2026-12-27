@@ -735,13 +735,13 @@ mod tests {
         for lamps in [Lamps::Even, Lamps::Anyhow] { for across in 0..3 { for n in 2..=6 { for spare in 2..=4 { for seed in 1..=seeds {
             let even = lamps == Lamps::Even; let kind = if across == 0 { 0 } else if !even { 3 } else if n > 4 { 2 } else { 1 }; all.push((kind, format!("{across} across, {n} chariots, {spare} spare, {lamps:?} {seed}"), traffic(seed, lamps, across, n, spare)));
         } } } } }
-        flows(all, &[(150, 1), (150, 0), (150, 1), (300, 17)]);
+        flows(all, &[(150, 0), (150, 0), (150, 1), (300, 17)]);
     }
     /// The same with sidings beside the loop, a stop on each: that is how a stop is built. Two blocks more than chariots that have room for one.
     #[test] fn sidings_flow() {
         let seeds = if cfg!(debug_assertions) { 1 } else { 20 }; let mut all = vec![];
         for lamps in [Lamps::Points, Lamps::Off, Lamps::Middle] { for many in 1..=2 { for n in 2..=4 { for seed in 1..=seeds { all.push((n - 2, format!("{many} sidings, {n} chariots, {lamps:?} {seed}"), traffic(seed, lamps, many, n, 2))); } } } }
-        flows(all, &[(150, 1), (150, 1), (150, 1)]);
+        flows(all, &[(150, 0), (150, 1), (150, 0)]);
     }
     /// So many rows that a track joins at each end, a lamp near both ends of each.
     fn yard(rows: i32) -> (Rails, Vec<(i32, i32)>) { let mut r = Rails::default(); for y in 0..rows { line(&mut r, 0, y * 4, 40, y * 4); } for x in [0, 40] { line(&mut r, x, 0, x, rows * 4 - 4); } for y in 0..rows { for x in [2, 38] { r.lay(x, y * 4, true); } } (r, (0..rows).map(|y| (20, y * 4)).collect()) }

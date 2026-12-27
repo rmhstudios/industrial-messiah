@@ -23,7 +23,7 @@ func host(b) -> void:
 
 func guest(b) -> void:
 	_listen(b); var p: Player = b.w.player; await _go(b, -0.9); b.mark("there"); await b.wait_mark("ripe"); await b.until(func(): return _f(b)._fruit.visible, 3, "the fruit"); await _face(b); b.mark("ready"); await b.wait_mark("ready"); await _bite(b); await _same(b); b.mark("so")
-	await b.wait_mark("again"); await b.until(func(): return _f(b)._fruit.visible, 3, "the next"); await _face(b); await _bite(b); await b.until(func(): return b.w.mod("run") == 0.0, 3, "nobody to run"); b.ok(ate[-1].slice(0, 3) == ["Guest", "increase", "sweat"], "mine: %s" % [ate])
+	await b.wait_mark("again"); await b.until(func(): return _f(b)._fruit.visible, 3, "the next"); await _face(b); await _bite(b); await b.until(func(): return ate.size() == 2, 3, "the second to be told"); await b.until(func(): return b.w.mod("run") == 0.0, 3, "nobody to run"); b.ok(ate[-1].slice(0, 3) == ["Guest", "increase", "sweat"], "mine: %s" % [ate])
 	var out: Vector2 = (_under(b) - _f(b).at).normalized(); var far: Vector2 = p.p2() + out.orthogonal() * 200.0; await b.look_at(b.w.terrain.at(far)); b.key(KEY_SHIFT, true); b.key(KEY_W, true); await b.wait(1.5); var v := await _pace(b); b.ok(v > 1.0 and v < 5.5, "in the sweat of my face: %.1f m/s" % v); b.key(KEY_W, false); b.key(KEY_SHIFT, false); b.mark("slow")
 	await b.until(func(): return b.w.mod("run") == 1.0, 5, "the curse to be lifted"); await b.look_at(b.w.terrain.at(p.p2() - out.orthogonal() * 200.0)); b.key(KEY_SHIFT, true); b.key(KEY_W, true); await b.wait(1.5); v = await _pace(b); b.ok(v > 7.0, "and I run again: %.1f m/s" % v); b.key(KEY_W, false); b.key(KEY_SHIFT, false); b.mark("fast")
 ## Metres a second over half a second.

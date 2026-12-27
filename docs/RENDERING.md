@@ -61,13 +61,13 @@ Godot 4.8 traces only with Vulkan. Its Metal driver refuses, but hands out its o
 - **Order.** Godot leaves its textures untracked. An event makes the trace wait for the last frame and this frame wait for the trace
 - **A late pass is skipped.** Its time limit runs while it waits for the last frame. Up to six in a row may run out of time (`PATIENCE`), after that, or with any other error, rays are off for the session
 - **`mac_rays.metal` is `raygen.txt`, `hit.txt` and `common.txt` once more.** Change them together
-- **Testing.** GitHub's Macs are virtual and cannot trace. `tools/ci/mac_rays.sh` compiles the shader and compares traced distances with the screen and the finished picture with one without rays. Those Macs cannot do volumetric fog either and draw everything black with it, so it is off there. There `MAC_RAYS_SOFT=1` puts our own box tree (`native/src/tree.rs`) in place of Apple's, everything else stays the same. Apple's part is only compiled there, so after changing `find`, `load` or `plan`, run `SOFT= tools/ci/mac_rays.sh` on a real Mac
+- **Testing.** By hand on a real Mac: CI only builds, and GitHub's Macs are virtual and cannot trace. `MAC_RAYS_SOFT=1` puts our own box tree (`native/src/tree.rs`) in place of Apple's on such a machine. After changing `find`, `load` or `plan`, take a picture with rays and one without and compare
 
 ### Mac builds without a Mac
 
 Free Macs at GitHub are rare, so only one job needs one. The job *Rust core (mac)* cross-compiles on Linux (`tools/ci/mac_core.sh`), and Godot exports and signs there too. Only shaders need a Mac: Godot files each under a fingerprint of its code, so `tools/ci/mac_shaders.sh` takes them from the newest build of `main` and `addons/mac_shaders` packs them.
 
-The job *Mac* starts the build of a pull request on a real one. If shaders are missing, as after a change to a shader or a new Godot version, it compiles them, about 20 minutes, and its build is the one that is released. By hand: *Actions, Build, Run workflow*.
+*Builds complete* counts what the Mac build lacks. Only if that is something, as after a change to a shader or a new Godot version, *Shaders (mac)* builds it again on a real Mac, about 20 minutes, and that build is the one that is released. By hand: *Actions, Build, Run workflow*.
 
 - **"undefined symbol" in *Rust core (mac)*:** the core calls a system function it did not call before, or the Rust version in `mac_core.sh` was raised. Add it to `tools/ci/mac_symbols.txt`
 

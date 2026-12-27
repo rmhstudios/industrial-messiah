@@ -154,6 +154,8 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `halo` | 0: no player's halo works. Raiders keep theirs | `_players`, request `shield`, `Player.command` |
 | `flight` | 0: nobody flies. Whoever is aloft has `Data.FOLD` seconds to come down | Request `enter`, `Sim._wings`, `Player._aim` |
 | `build_cost` | Materials to build, rounded up, never below the usual price because taking down gives that back. Mending stays | `Sim.cost_of`, `_build_room`, `World.build_cost` |
+| `land_heal` | How fast withered land heals | The part `land` |
+| `dry_gift` | What withered land gives machines. 0: it makes none faster | The part `land` |
 
 What differs from place to place or from recipe to recipe is not a mod. The feature changes that in its own part.
 

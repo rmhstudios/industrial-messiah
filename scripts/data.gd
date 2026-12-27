@@ -34,7 +34,7 @@ const RULE_HELP := {pranks = "Players may carry, throw and sell each other. Anyo
 const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
 
 ## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
-const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost"]
+const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift"]
 const FOLD := 20.0                 ## seconds to come down once nobody can fly
 
 ## Living and withered land, 0 to 1. At `alive` all gifts of the one are there, at `dry` all of the other, in the middle there is neither (native/src/land.rs knows

@@ -7,6 +7,7 @@ func sim() -> Sim:
 	var s := Sim.new(5); s.old_hub(); s.storage = {}; for k in Data.ITEMS: s.storage[k] = 1000
 	for t in Data.TECHS: s.techs[t] = true
 	s.gear["*"] = Data.GEAR.keys()
+	s.parts.land.fix(0.45)   # land that gives nothing and takes nothing. fix(-1.0) lets it live
 	return s
 func run(s: Sim, sec: float) -> void: for i in int(sec / Data.TICK): s.tick()
 func _init() -> void:
@@ -2421,3 +2422,74 @@ func test_land_speed() -> void:
 		for i in 20: var t := Time.get_ticks_usec(); l.tend(i, s.spice.nat, s.fac.nat, 0.1, PackedFloat32Array(), 600.0, 240.0); slow = maxi(slow, Time.get_ticks_usec() - t)
 		var t := Time.get_ticks_usec(); feel(s, l); s.fac.nat.dry_streams(l, Data.LAND.dry); var ms := (slow + Time.get_ticks_usec() - t) / 1000.0; worst = ms if turn == 0 else minf(worst, ms)
 	ok(worst < 0.3, "land of a huge base: %.2f ms" % worst); print("  tick of the land ", worst, " ms")
+## Thorns come as often as they should and no more, slow what runs under them, and go by a blow, a balm or a grove.
+func test_land_thorns() -> void:
+	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var l: Land = s.parts.land; var L := []; for i in 400: L.append(s.fac.add("belt1", Vector2i(100 + i % 40, 40 + i / 40 * 2), 0))
+	l.fix(0.0); var grew := 0; for i in 2400: l.second(); grew += l.clear(l.thorns.keys())
+	ok(grew >= 39 and grew <= 41, "%d in 40 minutes, 40 wanted" % grew); var most := 0; for i in 4800: l.second(); most = maxi(most, l.thorns.size())
+	ok(most == 24, "never more than 24: %d" % most); ok(l.thorns.keys().all(func(id): return s.fac.hindered[id] == {thorn = 0.5}), "each slows its stream"); l.clear(l.thorns.keys()); ok(l.thorns.is_empty() and s.fac.hindered.is_empty(), "all gone, all free")
+	l.fix(0.3); for i in 2400: l.second()
+	ok(l.thorns.is_empty(), "none before the land is withered"); var few := sim(); for i in 16: few.fac.add("belt1", Vector2i(100 + i, 40), 0)
+	few.parts.land.fix(0.0); for i in 3600: few.parts.land.second()
+	ok(few.parts.land.thorns.is_empty(), "and none over sixteen streams"); l.fix(0.0)
+	# indoors nothing grows, nor within reach of a grove
+	var hall := sim(); for q in Factory.kit(Vector2i(100, 40), 0): hall.fac.add(q[0], q[1], q[2])
+	for x in 3: hall.fac.add("belt1", Vector2i(100 + x, 41), 0); hall.fac.add("belt1", Vector2i(100 + x, 48), 0)
+	hall.parts.land.fix(0.0); var free: Array = Array(hall.parts.land._streams()).map(func(id): return hall.fac.all[id].pos.y); ok(free == [48, 48, 48], "streams under a roof are safe: %s" % [free])
+	# a blow
+	for i in 5: l._thorn(L[i].id)
+	var ids := L.slice(0, 5).map(func(b): return b.id); var p: Sim.P = s.players[1]; p.pos = s.terrain.at(L[2].center() + Vector2(0, 20)); s.request(1, "thorns", [ids]); ok(l.thorns.size() == 5, "not from 20 m"); p.pos = s.terrain.at(L[2].center() + Vector2(0, 5)); s.request(1, "thorns", [ids]); ok(l.thorns.size() == 2, "three at once, %d left" % l.thorns.size())
+	for junk in [[], ["x"], [[null, "x", -1, 1e9, {}]], [ids[4]], [{}]]: s.request(1, "thorns", junk)
+	ok(l.thorns.size() == 2, "nonsense clears none"); s.request(1, "thorns", [[ids[4], ids[4]]]); ok(l.thorns.size() == 1, "one by one, too")
+	# goods
+	var c := s.fac.add("crate", Vector2i(100, 80), 0); c.inv = {plate = 100000}; var way := []; for i in 12: way.append(s.fac.add("belt1", Vector2i(102 + i, 80), 0))
+	var d := s.fac.add("crate", Vector2i(114, 80), 0); _through(s, d, 20.0); var full := _through(s, d, 60.0); l._thorn(way[6].id); _through(s, d, 20.0); var half := _through(s, d, 60.0); ok(absi(full - 120) <= 1 and absi(half - 60) <= 1, "%d goods pass, %d under a thorn" % [full, half])
+	# a balm, with and without power
+	l._thorn(L[399].id); s.fac.add("repair", Vector2i(108, 84), 0); run(s, 2.0); ok(not l.thorns.has(way[6].id) and l.thorns.has(L[399].id), "a balm clears those in its reach"); var dark := Sim.new(5); var b := dark.fac.add("belt1", Vector2i(100, 40), 0); dark.fac.add("repair", Vector2i(102, 40), 0); dark.parts.land.fix(0.0); dark.parts.land._thorn(b.id); run(dark, 3.0); ok(dark.parts.land.thorns.has(b.id), "without power it does not")
+	dark.fac.add("grove", Vector2i(106, 40), 0); run(dark, 1.0); ok(dark.parts.land.thorns.is_empty() and dark.parts.land._streams().is_empty(), "a grove does"); s.fac.add("grove", Vector2i(120, 48), 0); l.second(); l.clear(l.thorns.keys()); for i in 4800: l.second(); ok(l.thorns.keys().all(func(id): return s.fac.all[id].center().distance_to(Vector2(242, 98)) > 26.0), "none within its 26 m")
+	ok(l.thorns.size() > 3, "but elsewhere, %d" % l.thorns.size())
+func test_land_thorns_saved() -> void:
+	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var l: Land = s.parts.land; var L := []; for i in 40: L.append(s.fac.add("belt1", Vector2i(100 + i, 40), 0))
+	fires(s); l.settle(); run(s, 4.0); l._thorn(L[3].id); l._thorn(L[9].id); l.told = true; var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var m: Land = t.parts.land; m._open()
+	ok(m.thorns == l.thorns and m.told and t.fac.hindered == s.fac.hindered and t.fac.hindered.size() == 2, "the same thorns, and they still slow"); ok(m.nat.bytes() == l.nat.bytes(), "the same land"); ok(m.nat.drain(65536).is_empty(), "and nothing to tell"); var u := Sim.from_save(bytes_to_var(var_to_bytes(Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))).to_save()))); u.parts.land._open(); ok(u.parts.land.thorns == l.thorns and u.parts.land.nat.bytes() == l.nat.bytes(), "saved again before its first tick, too")
+	var said := []; s.emit = func(k, d, _p = 0): if k == "thorns": said.append(d)
+	s._kill_building(L[3], false); run(s, 1.1); ok(not l.thorns.has(L[3].id) and said == [[PackedInt32Array(), PackedInt32Array([L[3].id])]] and s.fac.hindered.keys() == [L[9].id], "a stream takes its thorn with it: %s" % [said])
+	said.clear(); s.fac.add("belt2", L[9].pos, 0); run(s, 1.1); ok(l.thorns.is_empty() and s.fac.hindered.is_empty() and said.size() == 1, "and so does one that is laid over it")
+	var good: PackedByteArray = s.to_save().parts.land.life
+	for junk in [{}, {life = PackedByteArray([1, 2, 3, 4, 5]), thorns = ["x", -1, 1e9]}, {life = 7, thorns = 7}, {life = "x", thorns = [null, [], L[0].id], told = "x"}, {life = PackedByteArray([1, 2, 3]).compress(FileAccess.COMPRESSION_ZSTD), thorns = {}}, {life = good, thorns = PackedInt32Array([-5])}]:
+		var o := Sim.new(5); var b := o.fac.add("smelter", Vector2i(100, 40), 0, L[0].id); o.parts.land.take(junk); run(o, 1.0); ok(o.parts.land.thorns.is_empty() and o.parts.land.nat.bytes().size() == 65536 and o.fac.all.has(b.id), "nonsense: %s" % [junk.keys()])
+## A world from before there was a land opens with land at rest: neither dead nor empty.
+func test_land_old_world() -> void:
+	var s := sim(); s.join(1, "A"); fires(s); for i in 200: s.fac.add("belt1", Vector2i(130 + i % 40, 8 + i / 40), 0)
+	for i in 5: s.fac.add("shrine", Vector2i(-200 + i * 5, 200), 0)
+	run(s, 3.0); var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.parts.erase("land"); var t := Sim.from_save(d); ok(t.pilgrims() == 50, "its shrines are not empty while it opens"); t.join(1, "A"); var hi: Dictionary = t.welcome(1).parts.land; var want := land_of(t); rest(want, t)
+	var got: PackedByteArray = hi.life.decompress(65536, FileAccess.COMPRESSION_ZSTD); ok(got.size() == 65536 and got == want.bytes() and hi.thorns.is_empty(), "who joins gets land at rest"); ok(t.parts.land.at(Vector2(300, 0)) < 0.25 and t.parts.land.at(Vector2(300, 120)) > 0.65, "withered at the fires and alive elsewhere")
+	run(t, 1.0); ok(t.parts.land.thorns.is_empty() and t.pilgrims() == 50, "no thorn in the first second, pilgrims stay"); ok(is_equal_approx(t.fac.nat.felt(t.fac.of("crafter")[0].id).x, 1.12), "its machines feel it"); ok(t.parts.land.level() == want.level, "water")
+## What the part says is enough for a guest to know the same land, and it says nothing while nothing changes.
+func test_land_told() -> void:
+	var s := Sim.new(5); s.raid_t = 1e9; s.join(1, "A"); var said := []; s.emit = func(k, d, _p = 0): if k == "land": said.append(d[0])
+	run(s, 6.0); ok(said.is_empty(), "land at rest is not talked about"); var g := NativeLand.new(); g.fill((s.welcome(1).parts.land.life as PackedByteArray).decompress(65536, FileAccess.COMPRESSION_ZSTD)); fires(s); var h := s.spawn("harvester", Vector2(-300, 0)); h.dig = true; h.t = 1.0; h.state = "stage"
+	run(s, 60.0); for m in said: g.apply(m)
+	var a: PackedByteArray = s.parts.land.nat.bytes(); var b := g.bytes(); var off := 0; for i in a.size(): off = maxi(off, absi(a[i] - b[i]))
+	ok(said.size() > 3 and said.size() <= 30 and off <= 11, "%d messages, no cell off by more than %d of 255" % [said.size(), off]); ok(g.at(Vector2(300, 0)) < 0.85 and g.at(Vector2(-300, 0)) < 0.85, "smoke and digging: %.2f, %.2f" % [g.at(Vector2(300, 0)), g.at(Vector2(-300, 0))])
+	s.parts.land.fix(0.0); g.apply(said[-1]); ok(g.at(Vector2(500, 500)) == 0.0, "all of it at once when it is set by hand"); s.parts.land.fix(-1.0); g.apply(said[-1]); ok(absf(g.at(Vector2(500, 500)) - s.parts.land.at(Vector2(500, 500))) <= 0.045, "and when it lives again")
+	# others have a say in it
+	var gift := Mods_.new(); gift.m = {land_heal = 2.0, dry_gift = 0.0}; s.add_part("said", gift); s.parts.land.fix(-1.0); var f: Factory.B = s.fac.of("crafter")[0]; ok(s.fac.nat.felt(f.id) == Vector2(1, 0), "no gift of withered land"); var was: PackedByteArray = s.parts.land.nat.bytes()
+	for b2 in s.fac.of("crafter").duplicate(): s.fac.remove(b2)
+	h.dig = false; run(s, 30.0); var k := s.spice.nat.index_of(Vector2(300, 4)); ok(absi(s.parts.land.nat.bytes()[k] - was[k] - 25) <= 3, "it heals twice as fast: %d of 255 in 30 s" % (s.parts.land.nat.bytes()[k] - was[k]))
+## Living land spares your water and mends you. Withered land takes water in the shade and on rock, by day.
+func test_land_people() -> void:
+	var s := sim(); s.gear = {}; var p := s.join(1, "A"); s.raid_t = 1e9; s.storm_t = 1e9; var l: Land = s.parts.land; var open := s.terrain.at(Data.erg_center(0)); var rock := Vector3.INF
+	for i in 400: var q := s.terrain.at(Vector2.from_angle(i * 2.4) * (60.0 + i * 0.1)); if s.terrain.is_rock(q.x, q.z): rock = q; break
+	var drinks := func(at: Vector3, v: float, clock := 0.5) -> float: l.fix(v); s.clock = clock; p.pos = at; p.water = 80.0; s._suits(); run(s, 10.0); return 80.0 - p.water
+	for q in [[open, 1.0, 1.0], [open, 0.45, 2.0], [open, 0.0, 2.0], [rock, 0.0, 2.0], [rock, 0.45, 0.0], [rock, 1.0, 0.0]]: var n: float = drinks.call(q[0], q[1]); ok(absf(n - q[2]) < 0.05, "%s at %.2f takes %.2f, %.1f wanted" % ["rock" if q[0] == rock else "open ground", q[1], n, q[2]])
+	ok(drinks.call(rock, 0.0, 0.0) == 0.0, "nights are free"); ok(drinks.call(s.terrain.at(Vector2(14, 0)), 0.0) <= 0.0, "a well is a well"); p.vehicle = 99; ok(drinks.call(rock, 0.0) == 0.0, "and who drives is out of it"); p.vehicle = 0
+	var hall := Factory.kit(Vector2i(40, 40), 0); for q in hall: s.fac.add(q[0], q[1], q[2])
+	var room := Vector3(83, 0, 83); room.y = s.fac.level_at(Vector2i(41, 41)) + 0.1; ok(drinks.call(room, 0.0) == 0.0 and p.inside, "nothing falls in a room")
+	var hurt := func(at: Vector3, v: float, hp: float, water: float) -> float: l.fix(v); s.clock = 0.0; p.pos = at; p.hp = hp; p.water = water; p.hurt_t = 99.0; s._suits(); run(s, 10.0); return p.hp
+	ok(absf(hurt.call(open, 1.0, 50.0, 90.0) - 60.0) < 0.2, "living land mends right after a blow"); ok(hurt.call(open, 0.45, 50.0, 90.0) == 50.0 and hurt.call(open, 0.0, 50.0, 90.0) == 50.0, "other land does not"); ok(hurt.call(open, 1.0, 99.0, 90.0) == Data.PLAYER_HP, "no more than whole")
+	var dry: float = hurt.call(open, 1.0, 35.0, 0.0); ok(dry == Data.WATER.weak_hp, "without water it stops at %.0f" % dry); run(s, 5.0); ok(p.hp == Data.WATER.weak_hp, "and stays there")
+func test_land_shrines() -> void:
+	var s := sim(); for i in 5: s.fac.add("shrine", Vector2i(100 + i * 4, 40), 0)
+	for q in [[0.45, 50], [1.0, 50], [0.0, 0], [0.45, 50]]: s.parts.land.fix(q[0]); ok(s.pilgrims() == q[1], "%d pilgrims at %.2f" % [s.pilgrims(), q[0]])
+	s.parts.land.fix(0.35); ok(s.pilgrims() == 25, "half of them half way: %d" % s.pilgrims()); s._count_buildings(); ok(s.pilgrims() == 25, "however often they are counted")

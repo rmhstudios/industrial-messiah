@@ -14,9 +14,31 @@ env:
   GODOT_VERSION: '4.8'   # not GODOT: the scripts read that as the program to run
 
 jobs:
+  # A merge into main usually has exactly the files its pull request was built and tested with. Then `run` is the id of that run: nothing below is
+  # built or tested again, the release takes the builds from there. Empty: everything is built here.
+  built:
+    name: Already built
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: read, actions: read }
+    outputs: { run: '${{ steps.find.outputs.run }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          T=$(git rev-parse 'HEAD^{tree}'); echo "$T" > tree.txt; echo "tree=$T" >> "$GITHUB_OUTPUT"
+          [ "$GITHUB_EVENT_NAME/$GITHUB_REF" = push/refs/heads/main ] || exit 0
+          RUN=$(tools/ci/built.sh "$T" || true); echo "run=$RUN" >> "$GITHUB_OUTPUT"; echo "Built by run: ${RUN:-none, so it is built now}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with: { name: 'tree-${{ steps.find.outputs.tree }}', path: tree.txt, overwrite: true }
+
   # One job per system, so nothing waits for a machine it does not need.
   native-linux:
     name: Rust core (${{ matrix.name }})
+    needs: built
+    if: ${{ !needs.built.outputs.run }}
     strategy: { matrix: { include: [{ name: linux, os: ubuntu-22.04, lib: libmessiah_native.so }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -38,6 +60,8 @@ jobs:
 
   native-test:
     name: Test (rust)
+    needs: built
+    if: ${{ !needs.built.outputs.run }}
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
@@ -46,6 +70,8 @@ jobs:
 
   native-windows:
     name: Rust core (${{ matrix.name }})
+    needs: built
+    if: ${{ !needs.built.outputs.run }}
     strategy: { matrix: { include: [{ name: windows, os: windows-latest, lib: messiah_native.dll }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -54,6 +80,8 @@ jobs:
   # For Apple chips, on Linux: free Macs are rare, and waiting for one held every release up.
   native-mac:
     name: Rust core (mac)
+    needs: built
+    if: ${{ !needs.built.outputs.run }}
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
@@ -179,15 +207,17 @@ jobs:
   # new, and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
   release:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
-    needs: [test, native-test, smoke, fresh]
+    if: |
+      !cancelled() && (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')) &&
+      (needs.built.outputs.run || (needs.test.result == 'success' && needs.native-test.result == 'success' && needs.smoke.result == 'success' && needs.fresh.result == 'success'))
+    needs: [built, test, native-test, smoke, fresh]
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    permissions: { contents: write }
+    permissions: { contents: write, actions: read }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { pattern: IndustrialMessiah-*, path: dist }
+        with: { pattern: IndustrialMessiah-*, path: dist, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: tools/ci/release.sh
 
@@ -195,21 +225,21 @@ jobs:
   # shaders again if some are missing: that build then replaces the one on the Releases page. Runs on main, or by hand.
   mac:
     name: Mac
-    if: ${{ !cancelled() && needs.export.result == 'success' && github.event_name != 'pull_request' }}
-    needs: [export, release]
+    if: ${{ !cancelled() && (needs.built.outputs.run || needs.export.result == 'success') && github.event_name != 'pull_request' }}
+    needs: [built, export, release]
     runs-on: macos-latest
     timeout-minutes: 45
-    permissions: { contents: write }
+    permissions: { contents: write, actions: read }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: IndustrialMessiah-macos, path: dist }
+        with: { name: IndustrialMessiah-macos, path: dist, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
       - name: Start
         run: tools/ci/mac_start.sh dist/IndustrialMessiah.zip
       - uses: actions/download-artifact@v4
-        with: { name: native-mac, path: native/bin }
+        with: { name: native-mac, path: native/bin, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
       - uses: actions/download-artifact@v4
-        with: { name: IndustrialMessiah-linux, path: linux }
+        with: { name: IndustrialMessiah-linux, path: linux, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
       - run: tools/ci/godot.sh $GODOT_VERSION templates
       - run: tools/ci/import.sh
       - name: Shaders

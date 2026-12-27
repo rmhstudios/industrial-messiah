@@ -310,6 +310,12 @@ func test_leaves() -> void:
 	ok(now[R] == fig and now[K] == 0 and range(now.size()).all(func(i): return i in [R, K] or now[i] == had[i]), "leaves instead, all else stays: %s, %s" % [had, now]); g.wear(b, other, 2); g.wear(a, other, 1); while not g.dressed(): OS.delay_msec(5); g._arrive()
 	ok(g._on[a].parts[R] == fig and g._on[b].parts[R] == fig, "who comes or changes is clothed the same"); g.dress(false); g.wear(c, other, 3); while not g.dressed(): OS.delay_msec(5); g._arrive()
 	ok(g._on[a].parts == g._on[c].parts and g._on[b].parts == g._on[c].parts and g._on[c].parts[R] not in [0, fig], "then everybody has what they chose"); ok(Look.PARTS[Look.ROBE].size() == 6 and Look.PARTS[Look.CLOAK].size() == 2 and not Look.PARTS[Look.ROBE].has(Figures.LEAVES), "nobody can choose them"); g.free()
+## Somebody puts on the same as another whose clothes are loaded but not on yet: both wear them.
+func test_same_clothes() -> void:
+	var g := Figures.new(); add_child(g); var a := g.nat.spawn(0, 1.0); var b := g.nat.spawn(0, 1.0); var look := Look.any(9); look[Look.ROBE] = 3; look[Look.CLOAK] = 1; g.wear(a, look, 1)
+	while g._coming.keys().any(func(k): return ResourceLoader.load_threaded_get_status("res://assets/models/wear/%s.glb" % k) == ResourceLoader.THREAD_LOAD_IN_PROGRESS): OS.delay_msec(5)
+	g.wear(b, look, 2); while not g.dressed(): g._arrive()
+	ok(g._on[a].parts == g._on[b].parts and g._on[a].parts[Look.PARTS.keys().find(Look.ROBE)] > 0, "both: %s, %s" % [g._on[a].parts, g._on[b].parts]); g.free()
 ## Called forth in linen, one person alone: over fig leaves, never dyed, no slime on it, and in no look.
 func test_linen() -> void:
 	var g := Figures.new(); add_child(g); var a := g.nat.spawn(0, 1.0); var b := g.nat.spawn(0, 1.0); var look := Look.dyed(Look.any(4), Color("5f8fd0")); look[Look.ROBE] = 2; look[Look.CLOAK] = 1; look[Look.HAIR] = 1; look[Look.BEARD] = 2; look[Look.CROWN] = 5; look[Look.TRIM] = 3

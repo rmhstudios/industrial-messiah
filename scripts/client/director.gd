@@ -93,7 +93,6 @@ func start() -> void:
 	if a.shot == "mirror" and a.has("clock"): Net.sim.clock = float(a.clock); w.st.clock = Net.sim.clock; w.sky.clock = Net.sim.clock
 	if a.shot == "mirror": var pl := w.player; pl.pos = w.terrain.at(Vector2(12, 178)); pl.body_yaw = float(a.get("yaw", "2.4")); pl.control = false; w.hud.open("likeness"); w.hud.cur.glass.go(int(a.get("tab", "0"))); pl._glass = 1.0; return
 	if a.shot == "beast": _beast(); return
-	if a.shot == "arms": _arms(); return
 	if a.shot == "dye": _dye(); return
 	if a.shot == "duel": _duel(); return
 	if a.shot in ["ride", "drum", "drive"]: _play(); return
@@ -519,15 +518,6 @@ func _desert() -> void:
 		for i in int(a.get("frames", 12)): Net.sim.storm = q[8]; w.st.storm = q[8]; w.sky.storm = q[8]; await RenderingServer.frame_post_draw; if i > 3: best = minf(best, RenderingServer.viewport_get_measured_render_time_gpu(vp))
 		get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q[0]); print("SHOT %s gpu %.1f ms" % [q[0], best])
 	get_tree().quit()
-## Your own arms, drawn in different ways: --arms 0..4. Standing, guarding and in the middle of a cut.
-func _arms() -> void:
-	var p := w.player; p.control = false; w.hud.visible = o_hud(); p.first_person = true; p._in = 1.0; p.weapon = 1; p.pos = w.terrain.at(Vector2(68, 48)); p.yaw = -1.6; p.body_yaw = -1.6; p.pitch = -0.08; var s := Net.sim; s.clock = 0.42; w.sky.clock = 0.42
-	for k in 30: await get_tree().process_frame
-	var out := String(a.out).trim_suffix(".png"); await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_stand.png"); p.pose = 6 | (1 << 5)
-	var f := Vector2(-sin(p.yaw), -cos(p.yaw)); var e := s.spawn("enemy", p.p2() + f * 2.6, "raider"); e.house = 1; e.hp = 9999.0; e.maxhp = 9999.0; e.yaw = p.yaw + PI
-	for k in 8: await get_tree().process_frame
-	p.attack(false); for k in int(a.get("frames", 4)): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_cut%d.png" % k)
-	print("SHOT arms"); get_tree().quit()
 ## A tree through the seconds, struck once, and someone running below it. Or the river, picture by picture. --frames N --every N --seconds before the first one.
 func _grove() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; w.hud.visible = o_hud(); cam = p.cam; var s := Net.sim; s.clock = 0.40; w.sky.clock = 0.40; w.sky._last = -1.0; var far := 9999.0; var at := Vector2(68, 48); var g := w.garden; var i := 0
@@ -616,7 +606,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "arms", "cab", "ui", "sold", "smite", "bells", "carve", "dye", "glide"]: t += dt; return
+	if a.shot in ["eyes", "people", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "carve", "dye", "glide"]: t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

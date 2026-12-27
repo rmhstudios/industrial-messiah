@@ -81,9 +81,9 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 
 Numbers up to 23 are given away, 24 is the next free one and 31 the last: `anim & 31`. A new action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures` checks sliding, jumps and sinking.
 
-### Hands
+### In your own view
 
-On foot you see your own hands bound in linen (*Your hands* in the settings offers bare, gloves, light and none), with the tool that fits the job: sword, pan, rock pick, lamp and slate, ram's horn. `Player.tool()` picks it, `Player.gesture()` plays the movement.
+Through your own eyes you see what you hold and never your hands, arms or sleeves, on foot and in the cabs. `surf.gdshaderinc` drops them within half a metre of the eye. Everybody else sees them. You hold the tool that fits the job: sword, pan, rock pick, lamp and slate, ram's horn. `Player.tool()` picks it, `Player.gesture()` plays the movement.
 
 - **A tool changes out of sight.** `stow` lowers the hands, swaps at the bottom and raises them. Never swap a tool in view.
 - **The act happens when the hand gets there.** A building appears as the lamp comes down, not on the click.

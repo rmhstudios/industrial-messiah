@@ -614,22 +614,6 @@ def cab_airlifter(M):
     M.tube('leather', [R(math.radians(a), .20) for a in range(-160,-34,14)], .018, 9); M.tube('leather', [R(math.radians(a), .20) for a in range(160,34,-14)], .018, 9); M.tube('gold', [R(math.radians(-160),.20), S+y*-.10, R(math.radians(160),.20)], .012, 8); M.tube('gold', [R(math.radians(-90),.20), S, R(math.radians(90),.20)], .013, 8); M.lathe('gold', S, [(.0001,-.02),(.04,-.02),(.04,.02),(.0001,.028)], 14, rot=(64,0,0)); C.body()
     C.pedals(0, 25.90, F+.12, .17); C.bob((.40,25.62,Z+.55), .28, 1); M.tube('steel', [(.40,25.62,Z+.55),(.40,25.62,Z+1.45)], .006, 5); C.glass('hold', (-.80,24.98,F+.40), .70, .045)
 
-@model
-def cab_hand(M):
-    # the driver's own hands, bound in linen. A hand holds a bar along x that runs through the origin, the wrist comes in from behind
-    M.fine = .06; M.floor = .25; V = Vector
-    def band(x, y, z, r, w, tip, flat=1., m='cloth'):   # one turn of the strip, each lying over the one before
-        n = 22; bm = bmesh.new(); R = [[bm.verts.new((x+cos(a)*(r+q), y+u*w+sin(a)*tip, z+sin(a)*(r+q)*flat)) for u, q in ((-.5,-.003),(-.46,.0042),(.44,.0058),(.5,.0046),(.5,-.004))] for a in [k*tau/n for k in range(n)]]
-        [bm.faces.new((R[k][c], R[(k+1)%n][c], R[(k+1)%n][c+1], R[k][c+1])) for k in range(n) for c in range(4)]; bmesh.ops.recalc_face_normals(bm, faces=bm.faces); M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=False)
-    for s, k in ((-1,'l'),(1,'r')):
-        M.part('glove_'+k, (0,0,0))
-        for f in range(4):   # over the bar and round it
-            x = s*(-.034+f*.0232); l = (.92,1.0,.96,.82)[f]; q = [V((x*.95,-.066,.022)), V((x,-.028,.037)), V((x,.008,.035*l+.001)), V((x,.030,.012)), V((x,.025,-.015)), V((x*.98,.004,-.029*l))]; M.tube('skin', q, .0112*(.90 if f == 3 else 1), 10, .0088); M.ball('skin', q[-1], .0091, seg=10)
-        M.ball('skin', (0,-.082,.008), .05, (.92,1.0,.46), 20); M.tube('skin', [V((-s*.032,-.098,.004)), V((-s*.052,-.052,-.004)), V((-s*.047,-.014,-.023)), V((-s*.026,.010,-.033))], .0140, 10, .0098); M.ball('skin', (-s*.026,.010,-.033), .0100, seg=10)
-        [band(0, -.066-.017*i, .008, .0455-.0014*i, .022, s*(.010 if i % 2 else -.006), .54+.03*i) for i in range(4)]   # across the palm
-        M.part('sleeve_'+k, (0,0,0)); M.lathe('skin', (0,0,0), [(.0001,-.012),(.026,-.010),(.027,.03),(.036,.14),(.043,.24),(.045,.42),(.0001,.44)], 18, rot=(90,0,0)); n = 19
-        for i in range(n): y = .004+i*.0225; r = .0255+.016*min(1, y/.24)+(0,.0030,.0012)[i % 3]; band(0, -y, 0, r, .029, s*(.012,-.009,.015,.005)[i % 4], 1., ('cloth','quilt','cloth','cloth','quilt')[i % 5])
-
 # ---------------------------------------------------------------- stations: where people work with their hands. One family: battered stone, a brass instrument, an amber lamp
 import bmesh
 if __name__ == '__main__':

@@ -12,28 +12,18 @@ const CABS := {
 	leviathan = {at = Vector3(0, 9.3, -11.3), eye = Vector3(0, 1.62, 0), cut = [Vector3(-4.8, 8.95, -13.25), Vector3(4.8, 13.2, -3.0)], wheel = Vector3(0, 0.908, 0.419), follow = Vector2(0.9, 0.9), dust = 2.4, lamp = [Vector3(0.6, 2.1, 0.4), 6.0, 1.5], peer = 0.12, top = 5.0},
 	thopter = {at = Vector3(0, 1.3, 2.14), eye = Vector3(0, 2.20, -2.34), cut = [Vector3(-2.0, 1.6, -3.4), Vector3(2.0, 5.4, 2.4)], wheel = Vector3.BACK, follow = Vector2(0.35, 0.55), dust = 3.0, lamp = [Vector3(0, 2.05, -2.75), 1.6, 0.16], peer = 0.10, top = 46.0},
 	airlifter = {at = Vector3(0, -5, 0), eye = Vector3(0, 4.70, -25.0), cut = [Vector3(-4.2, -3.6, -25.75), Vector3(4.2, 2.7, -17.55)], wheel = Vector3(0, 0.431, 0.902), follow = Vector2(0.35, 0.55), dust = 7.0, lamp = [Vector3(0, 4.9, -24.7), 3.2, 0.4], peer = 0.34, top = 38.0}}
-## What the gloves hold: [part, where on it, direction of the bar, direction of the wrist]. A second place is for the lever that does something.
-const HANDS := {
-	harvester = {l = [["l_left", Vector3(0, 0.725, 0), Vector3.RIGHT, Vector3(-0.1, -0.35, 1)]], r = [["l_right", Vector3(0, 0.725, 0), Vector3.RIGHT, Vector3(0.1, -0.35, 1)], ["l_dig", Vector3(0, 0.33, 0), Vector3.RIGHT, Vector3(0, -0.2, 1)]]},
-	behemoth = {l = [["w_steer", -52.0, 0.30, 0]], r = [["w_steer", 52.0, 0.30, 0], ["l_throttle", Vector3(0.01, 0.215, 0), Vector3.RIGHT, Vector3(0, -0.4, 1)], ["l_dig", Vector3(0, 0.44, 0), Vector3.RIGHT, Vector3(0, -0.3, 1)]]},
-	leviathan = {l = [["w_steer", -78.0, 0.21, 0], ["l_dig", Vector3(0, 0.42, 0), Vector3.RIGHT, Vector3(0, -0.3, 1)]], r = [["l_throttle", Vector3(0, 0.45, 0), Vector3.DOWN, Vector3(0.1, -0.2, 1)]]},
-	thopter = {l = [["l_lift", Vector3(0, 0.122, -0.31), Vector3(0, 0.36, -0.93), Vector3(-0.8, -0.3, 0.5)]], r = [["l_stick", Vector3(0, 0.325, 0.004), Vector3.DOWN, Vector3(0.25, -0.2, 1)]]},
-	airlifter = {l = [["w_steer", -78.0, 0.20, 0], ["l_hook", Vector3(0, 0.215, 0), Vector3.RIGHT, Vector3(0, -0.3, 1)]], r = [["w_steer", 78.0, 0.20, 0], ["l_engine1", Vector3(0.02, 0.145, 0), Vector3.RIGHT, Vector3(0, -0.3, 1)]]}}
 const RED := 0.66   ## how far a needle shakes along with the engine at full load, in degrees
 const LINE := 72; const RATE := 16.0   ## readings on the paper, and how many a second
 
 var w; var p; var on := false; var kind := ""; var eye := Transform3D.IDENTITY   ## p: the player. eye: where the head is, for tests
-var _cab: Node3D; var _part := {}; var _cabs := {}; var _cuts := {}; var _body: MeshInstance3D; var _id := 0; var _x := {}; var _goal := {}; var _t := 0.0; var _lamp := OmniLight3D.new(); var _lid := ColorRect.new(); var _shut := 0.0
+var _cab: Node3D; var _part := {}; var _cabs := {}; var _cuts := {}; var _body: MeshInstance3D; var _id := 0; var _x := {}; var _t := 0.0; var _lamp := OmniLight3D.new(); var _lid := ColorRect.new(); var _shut := 0.0
 var _new := true; var _dt := 0.0; var _hy := 0.0; var _was := Vector3.ZERO; var _v := Vector3.ZERO; var _tip := Vector2.ZERO; var _lean := Vector3.ZERO; var _bob := Vector2.ZERO; var _bobv := Vector2.ZERO; var _spin := 0.0
-var _hands := {}; var _reach := 0.0; var _dug := false; var _line := PackedFloat32Array(); var _turn := 0.0; var _n := 0
+var _line := PackedFloat32Array(); var _turn := 0.0; var _n := 0
 
 func _ready() -> void:
 	for k in CABS:
 		var c := Mats.node("cab_" + k); c.visible = false; add_child(c); _cabs[k] = c; var cut := []; var hull: Mesh = _hull_mesh(k); for i in hull.get_surface_count(): var m: ShaderMaterial = hull.surface_get_material(i).duplicate(); m.shader = load("res://shaders/surf_cut.gdshader"); m.set_shader_parameter("cut_lo", CABS[k].cut[0]); m.set_shader_parameter("cut_hi", CABS[k].cut[1]); cut.append(m)
 		_cuts[k] = cut; for q in ["panes", "tubes"]: if c.has_node(q): c.get_node(q).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.get_node(q).layers = 2   # the lamp inside does not light up the dust on the glass
-	var both := Mats.node("cab_hand")
-	for m in both.get_children(): if m.name != "body": both.remove_child(m); m.visible = false; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); _hands[String(m.name)] = m
-	both.free()
 	_lamp.light_color = Color(1.0, 0.74, 0.46); _lamp.visible = false; _lamp.shadow_enabled = false; _lamp.light_cull_mask = 1; _lamp.omni_attenuation = 1.1; _lamp.light_specular = 0.4; add_child(_lamp); _line.resize(LINE)
 	var l := CanvasLayer.new(); l.layer = 0; add_child(l); _lid.color = Color(0.012, 0.009, 0.007); _lid.set_anchors_preset(Control.PRESET_FULL_RECT); _lid.mouse_filter = Control.MOUSE_FILTER_IGNORE; _lid.visible = false; l.add_child(_lid)
 static func _hull_mesh(k: String) -> Mesh: return Mats.model(k).filter(func(q): return q.name == "body")[0].mesh
@@ -66,15 +56,14 @@ func look(dt: float) -> bool:
 	return true
 
 func _enter(e: Dictionary) -> void:
-	kind = which(e); on = true; _id = e.id; _new = true; _shut = 1.0; _cab = _cabs[kind]; _cab.visible = true; _x = {}; _goal = {}; _part = {}; _reach = 0.0; _dug = p.dig; _bob = Vector2.ZERO; _bobv = Vector2.ZERO
+	kind = which(e); on = true; _id = e.id; _new = true; _shut = 1.0; _cab = _cabs[kind]; _cab.visible = true; _x = {}; _part = {}; _bob = Vector2.ZERO; _bobv = Vector2.ZERO
 	for m in _cab.get_children(): _part[String(m.name)] = m; if not m.has_meta("rest"): m.set_meta("rest", m.transform)
 	_body = (e.node.body if e.node is Lifter else e.node).get_node("body"); for i in _cuts[kind].size(): _body.set_surface_override_material(i, _cuts[kind][i])
-	var l: Array = CABS[kind].lamp; _lamp.position = l[0]; _lamp.omni_range = l[1]; _lamp.visible = true; _clouds(CABS[kind].dust); for h in _hands.values(): h.visible = true
+	var l: Array = CABS[kind].lamp; _lamp.position = l[0]; _lamp.omni_range = l[1]; _lamp.visible = true; _clouds(CABS[kind].dust)
 	if _part.has("paper"): Mats.slot("paper").set_shader_parameter("half_w", _part.paper.get_aabb().size.x * 0.5)
 func _leave() -> void:
 	if not on: return
 	on = false; _shut = 1.0; _cab.visible = false; _lamp.visible = false; _clouds(0.4); if is_instance_valid(_body): for i in _body.get_surface_override_material_count(): _body.set_surface_override_material(i, null)
-	for h in _hands.values(): h.visible = false
 	p._in = float(p.vehicle == 0 and p.first_person); p._eye = Vector3.UP * 1.55
 func _clouds(near: float) -> void: for k in ["soft", "thin", "smoke", "spice"]: w.fx._dust[k].set_shader_parameter("near", near)
 
@@ -95,8 +84,6 @@ func _values(e: Dictionary, dt: float, push: Vector3) -> void:
 	_turn += dt * RATE; while _turn >= 1.0:
 		_turn -= 1.0; _n += 1; var a := near * near * 0.85 + work * 0.05 + minf(push.length() * 0.06, 0.25); var y := sin(_n * 2.41) * 0.62 + sin(_n * 1.13 + 0.7) * 0.38 * sin(_n * 0.19); _line = _line.slice(0, LINE - 1); _line.insert(0, clampf(y * a, -0.92, 0.92))
 		Mats.slot("paper").set_shader_parameter("line", _line)
-	if p.dig != _dug or e.kind == "airlifter" and (e.get("dock", 0.0) > 0.0 and e.dock < 1.0): _reach = 0.9
-	_dug = p.dig; _reach = maxf(0.0, _reach - dt)
 func hull_high(e: Dictionary) -> float: return maxf(0.0, e.get("yy", e.node.position.y) - w.terrain.height(e.pos.x, e.pos.y)) if e.kind in Data.FLIES else 0.0
 ## A needle or lever on a spring, in small steps, so that it swings the same at any frame rate. x: where it is, y: how fast it goes.
 static func spring(s: Vector2, to: float, hz: float, damp: float, dt: float) -> Vector2:
@@ -131,24 +118,3 @@ func _move(tilt: Basis, hy: float, dt: float, push: Vector3) -> void:
 	if _part.has("pen"): var s: ShaderMaterial = Mats.slot("paper"); s.set_shader_parameter("turned", _turn); s.set_shader_parameter("rolled", fmod(_n + _turn, 8.0)); _part.pen.position.x = _part.pen.get_meta("rest").origin.x + lerpf(_line[1], _line[0], _turn) * _part.paper.get_aabb().size.x * 0.5
 	if _part.has("bob"):   # hangs plumb, swings on when the machine turns or brakes
 		var down := tilt.inverse() * Vector3.DOWN; var to := Vector2(clampf(down.x - push.x * 0.05, -0.8, 0.8), clampf(down.z - push.z * 0.05, -0.8, 0.8)); var a := spring(Vector2(_bob.x, _bobv.x), to.x, 7.0, 0.13, dt); var b := spring(Vector2(_bob.y, _bobv.y), to.y, 7.0, 0.13, dt); _bob = Vector2(a.x, b.x); _bobv = Vector2(a.y, b.y); _part.bob.basis = Basis(Quaternion(Vector3.DOWN, Vector3(_bob.x, -1.0, _bob.y).normalized()))
-	for s: String in ["l", "r"]: _grip(s, dt)
-
-## Where a glove lies when it holds that part, with the part as it stands now.
-func _hold(g: Array) -> Transform3D:
-	var m: Node3D = _part[g[0]]; var at: Vector3; var x: Vector3; var back: Vector3
-	if g[1] is float:   # on the rim of a wheel, so many degrees round from the top
-		var n: Vector3 = CABS[kind].wheel; var up := n.cross(Vector3.RIGHT).normalized(); if up.y < 0.0: up = -up
-		var a := deg_to_rad(g[1]); at = (Vector3.RIGHT * sin(a) + up * cos(a)) * float(g[2]); x = Vector3.RIGHT * cos(a) - up * sin(a); back = n * 0.7 - up * 0.45 + Vector3.RIGHT * signf(g[1]) * 0.15
-	else: at = g[1]; x = g[2]; back = g[3]
-	x = (m.basis * x).normalized(); back = (back - x * back.dot(x)).normalized(); return Transform3D(Basis(x, back.cross(x), back), m.transform * at)
-func _grip(s: String, _dt2: float) -> void:
-	var L: Array = HANDS[kind][s]; var g := _hold(L[0]); var other := -1
-	for i in range(1, L.size()):
-		var part: String = L[i][0]; if part == "l_throttle": if absf(p.helm.y - _x.throttle.x) > 0.02 or _goal.get(s + str(i), 0.0) > 0.5 and absf(p.helm.y) > 0.1: other = i
-		elif part.begins_with("l_engine"): if p.helm.z != 0.0: other = i
-		if part in ["l_dig", "l_hook"] and _reach > 0.0: other = i; break
-	for i in range(1, L.size()):
-		var k := s + str(i); _goal[k] = move_toward(_goal.get(k, 0.0), float(i == other), _dt2 * 3.4); var u := smoothstep(0.0, 1.0, _goal[k]); if u <= 0.0: continue
-		var h := _hold(L[i]); g = Transform3D(Basis(Quaternion(g.basis.orthonormalized()).slerp(Quaternion(h.basis.orthonormalized()), u)), g.origin.lerp(h.origin, u) + Vector3(0, 0.05, 0.07) * sin(u * PI))
-	_hands["glove_" + s].transform = g; var wrist := g * Vector3(0, 0.02, 0.115); var side := -1.0 if s == "l" else 1.0; var shoulder: Vector3 = CABS[kind].eye + Vector3(0.21 * side, -0.27, 0.14); var d := shoulder - wrist; var z := d.normalized(); var x := (g.basis.x - z * g.basis.x.dot(z)).normalized()
-	_hands["sleeve_" + s].transform = Transform3D(Basis(x, z.cross(x), z * clampf(d.length() / 0.44, 0.5, 2.2)), wrist)

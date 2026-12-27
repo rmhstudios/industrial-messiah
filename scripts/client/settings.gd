@@ -34,6 +34,7 @@ const DEFS := {
 	tex = ["Texture detail", "World", "opt", 1, ["Half", "Full"], [0, 1, 1, 1, 1], "Full uses 55 MB more graphics memory. Changes with the next start."],
 	sand = ["Living ground", "World", "opt", 2, ["Off", "Low", "High"], [0, 1, 2, 2, 2], "Footprints, tracks and serpent wakes."],
 	scatter = ["Plants and leaves", "World", "range", 1.0, [0.0, 1.0, 0.01], [0.0, 0.5, 0.8, 1.0, 1.0], ""],
+	meadow = ["Grass distance", "World", "range", 1.0, [0.5, 3.0, 0.01], [0.6, 0.8, 1.0, 1.4, 2.2], "The graphics card plants it, so a strong one can show much more."],
 	particles = ["Dust density", "World", "range", 1.0, [0.0, 2.0, 0.01], [0.2, 0.5, 0.8, 1.0, 1.5], ""],
 	soft = ["Soft particles", "World", "bool", true, [], [false, false, true, true, true], "Dust fades where it touches the ground."],
 	belts = ["Goods distance", "World", "range", 220, [40, 600, 1], [70, 120, 180, 260, 450], ""],

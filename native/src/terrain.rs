@@ -20,7 +20,7 @@ pub struct NativeTerrain {
 
 fn dist(ax: f32, ay: f32, b: (f32, f32)) -> f32 { ((ax - b.0).powi(2) + (ay - b.1).powi(2)).sqrt() }
 
-fn level(h: &[f32], x: f32, z: f32) -> f32 {
+pub fn level(h: &[f32], x: f32, z: f32) -> f32 {
     let fx = ((x + HALF) / STEP).clamp(0.0, N as f32 - 1.001); let fz = ((z + HALF) / STEP).clamp(0.0, N as f32 - 1.001);
     let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * N + i;
     lerp(lerp(h[k], h[k + 1], a), lerp(h[k + N], h[k + N + 1], a), b)

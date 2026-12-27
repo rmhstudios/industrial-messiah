@@ -1064,6 +1064,22 @@ func test_worm_crawl() -> void:
 
 ## Goods on conveyors glide: none jumps, stops on a free line or goes much faster than its belt, round corners, at any frame rate, though the server tells only five times a second.
 ## Water answers whoever stands or strikes in it, carries that downstream, comes to rest, and never blows up.
+## Land withers a piece at a time as it would at once, and only the fields on it are planted again.
+func test_wither() -> void:
+	var game := Sim.new(5); var two := []; for i in 2: var g := NativeGarden.new(); g.setup(game.terrain.nat, 5, PackedFloat32Array(), PackedFloat32Array(), 0.075); g.planted(Vector3i(0, 40, 40)); g.planted(Vector3i(0, -40, 40)); two.append(g)
+	var heat := PackedFloat32Array([324.0, 324.0, 40.0, 0.8]); var said := [false, false]
+	for turn in 12:
+		said[0] = two[0].tend(game.spice.nat, 0.4, heat, 0.05) or said[0]; two[1].warm(heat); for i in 8: said[1] = two[1].wither(game.spice.nat, 0.4, 0.05, i, 8) or said[1]
+	var off := 0.0; for i in 400: var q := Vector2.from_angle(i * 2.4) * i * 2.2; off = maxf(off, absf(two[0].life_at(q) - two[1].life_at(q)))
+	ok(off == 0.0 and said[0] and said[1], "in eight pieces the same land is left, off by %.4f" % off); ok(two[1].life_at(Vector2(324, 324)) < 0.6, "smoke takes its life, %.2f left" % two[1].life_at(Vector2(324, 324)))
+	two[1].tend(game.spice.nat, 0.4, heat, 0.0); ok(two[1].stale(PackedFloat32Array([8.0])).is_empty(), "nothing is planted again where nothing changes"); two[1].tend(game.spice.nat, 0.4, heat, 0.5); var L: Array = two[1].stale(PackedFloat32Array([8.0])); ok(Vector3i(0, 40, 40) in L, "the field under the smoke is, %s" % [L])
+func test_ground_detail() -> void:
+	var n := NativeChunks.new(); var tall := PackedFloat32Array(); tall.resize(256); tall[0] = 60.0; n.setup(tall, 16); var at := Vector3(-960, 0, -960); var shape := {}
+	var take := func(cam: Vector3) -> int:
+		var a: PackedInt32Array = n.look(cam, 1.0, 900.0); for i in range(0, a.size(), 3): shape[a[i]] = [a[i + 1], a[i + 2]]
+		return a.size() / 3
+	ok(take.call(at) == 256 and shape[0] == [0, 1] and shape[255] == [3, 0], "all of them are chosen at first: near ones whole, far ones plain and out of sight"); ok(take.call(at) == 0, "standing still changes nothing")
+	take.call(at + Vector3(300, 0, 0)); ok(shape[0][0] == 1 and shape[16 * 2 + 5][0] == 2, "further away they get plainer"); take.call(at + Vector3(220, 0, 0)); ok(shape[0][0] == 0 and shape[4 * 16][0] == 2, "a cliff keeps its outline longer than flat land, %s %s" % [shape[0], shape[64]])
 func test_water() -> void:
 	var land := Terrain.of(7); var g := NativeGarden.new(); g.setup(land.nat, 7, PackedFloat32Array(), PackedFloat32Array(), 0.075); g.flow_bytes(); var v := NativeBeltView.new(); v.setup(PackedInt32Array([0]), PackedColorArray([Color.WHITE]), 1)
 	var o := Vector3(401, 60, 401); for i in range(-9, 10): v.place(i + 20, PackedFloat32Array([o.x + i * 2.0, o.y, o.z, -1, 0, 0, 1, 0, 0, 2.0, 0.0]))

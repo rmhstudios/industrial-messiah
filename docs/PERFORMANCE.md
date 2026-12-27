@@ -11,11 +11,12 @@
 | Capes | Rust, one list per axis so the processor does several points at once, limbs far from a row skipped, half rate beyond 10 m. 24 capes: 0.88 ms, was 2.32 |
 | Vehicles, serpents | Rust, `ride.rs` and `worm.rs` |
 | Lamps at night | 14 lights that move to the machines nearest to you |
-| Terrain | Chunks with skirts. All 4 detail levels are built while loading, on all cores. Later only one is chosen |
+| Terrain | Chunks with skirts. All 4 detail levels are built while loading, on all cores. Later only one is chosen, in Rust, and only what changes is told to the engine |
 | Garden | Normals, hollows, bare ground (11 MB half floats with mips) and the hours of sun for every spot (0.5 MB) are worked out once while loading, about 1.5 s on 4 busy cores. Plants: one MultiMesh per kind and field, simple models from 110 m on, thinned by a setting. Flow of rivers: 15 ms, once |
-| What is left of the garden | Rust, every 0.7 s. The pattern in which land withers is worked out once, every smoking machine marks only the cells around it, and only buildings that came or went are entered. 7 ms and 3 ms before, now 1.4 and 0.01. Which fields belong on screen is Rust too: 3.6 ms at worst before |
+| What is left of the garden | Rust, every 0.7 s, an eighth of the land per frame. The pattern in which land withers is worked out once, every smoking machine marks only the cells around it, and only buildings that came or went are entered. 7 ms and 3 ms before, now 1.4 and 0.01. Which fields belong on screen is Rust too: 3.6 ms at worst before |
 | Loose leaves | Rust, up to 1100 of them, 0.012 ms a frame |
 | Moving water | Rust, 320 x 320 cells round the viewer, but only blocks of 16 x 16 with something going on in them. It runs beside the game on the other cores and is shown one picture later. After building, only the tiles that changed are worked out again |
+| What others move | Rust, `track.rs`: plays back everybody's positions at the pace of their own clock. 1.6 us each before, now 0.2 |
 | Raiders | Rust, all at once (`foes.rs`): whom they see, what they burn, how they get round things and keep apart. Script only lands their blows. 60 of them: 4.5 ms a tick before, now 0.18 |
 | Finding buildings | `Factory.of("pad")` hands out a kept list by kind or type, `fac.worn` and `fac.struck` what is damaged. Never go through `machines` to look for a few of them |
 | Reactive ground | A window that wraps around the camera, in tiles. Only touched tiles are uploaded, at most 6 per frame |
@@ -24,7 +25,7 @@
 | Collision | Height map and tile grid. The physics server is switched off |
 | Materials | Two packed textures, read once per axis that faces the camera. Plus one read for broad patches and two for close detail, only where it shows |
 | Textures | 77 MB: concrete, rock, cliff, sand and hide at 2048, the rest at 1024 or mixed. *Texture detail: Half* leaves out the biggest level, 18 MB |
-| Interface | Readouts update at 2 Hz. Windows are filled 3 ms per frame, the big ones are kept and shown again |
+| Interface | Readouts update at 2 Hz. Windows are filled 2 ms per frame, the big ones are kept and shown again |
 | Saving | Only a copy is made between two ticks, 1.8 ms for 2300 buildings, was 6. Rust hands over all belts and machines in one call, the rest of a building's row is kept and replaced only after a change (`Factory.capture`). Unpacking, packing and writing happen on another thread |
 
 ## No hitches

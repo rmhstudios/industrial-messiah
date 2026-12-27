@@ -111,6 +111,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `smote` | name | `who` sent that friend flying with the jawbone, or turned it upon who struck. One for each friend, though one swing is one line on screen |
 | `swung` | yaw | A jawbone was swung, whether it met anybody or not |
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
+| `rested` | | The crew rested to the end |
+| `game` | race, derby or hide | `who` has won it. One for each winner |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.
@@ -155,6 +157,10 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `halo` | 0: no player's halo works. Raiders keep theirs | `_players`, request `shield`, `Player.command` |
 | `flight` | 0: nobody flies. Whoever is aloft has `Data.FOLD` seconds to come down | Request `enter`, `Sim._wings`, `Player._aim` |
 | `build_cost` | Materials to build, rounded up, never below the usual price because taking down gives that back. Mending stays | `Sim.cost_of`, `_build_room`, `World.build_cost` |
+
+**The day of rest.** `Sim.resting()` and `World.resting()` say whether it is on. A new thing that works, threatens or runs out by itself has to stand still meanwhile: give it one of the keys the part `sabbath` sets to 0 (`Sabbath.STILL`), or ask `resting()` where none fits. A Callable in `s.parts.sabbath.on_end` is called when the rest is over, however it ended.
+
+**Lent for a game.** Serpents and harvesters whose `sub` is in `Data.LENT` belong to a game of the seventh day. They go over the wire like any other, but nobody owns them. Whatever counts, saves, hears, tows, bites or sells animals and vehicles leaves them out, on the client too.
 
 What differs from place to place or from recipe to recipe is not a mod. The feature changes that in its own part.
 

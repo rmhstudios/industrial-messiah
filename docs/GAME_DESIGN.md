@@ -78,6 +78,18 @@ It is a prank, so everybody reads who voted for whom, nobody loses progress, and
 - The host may keep the tree for himself.
 - Nothing in the guide speaks of curses. Whoever bites finds out.
 
+## The seventh day
+
+- **The question.** At dawn of every seventh day the crew votes whether it rests. A tie works on, and so does a crew that says nothing. Nobody is asked while a raid is on.
+- **The rest.** Five minutes in which whatever works by itself stands still, and everything that threatens or presses with it. Building and research go on. All clocks go on afterwards where they stood. "Work on" ends it early, by another vote.
+- **The blessing.** Whoever rests to the end has machines that run 8 % faster until the next seventh day. It is meant to make up for the rest, not to pay for it, see `docs/BALANCE.md`.
+- **Serpent race.** Young serpents, eight gates round the plateau. Alone you race your own best time.
+- **Harvester derby.** Borrowed harvesters in a ring that shrinks. Alone you meet three that drive by themselves.
+- **Where art thou?** Hide and seek near the cottage, for two or more. Nothing on the seeker's screen gives anybody away.
+- **The wreath.** Winners wear one until the next seventh day. It does nothing else.
+
+Nothing in a game is anybody's own, so nothing can be lost in one. Whoever joins takes part in pranks for as long as it lasts, unless the host has switched them off.
+
 ## Tone
 
 Deadpan scripture. The prophecy is about throughput, and nobody in the game finds that odd. The garden is beautiful in earnest, the factory is earnest about ruining it. Text is short and never explains the joke. Quotes are King James wording. God is never shown, and nobody says who the messiah is.

@@ -73,10 +73,21 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | jawbone: `smitten [by, from, v, back]`, only to whoever flies. `back`: it was their own blow, turned upon them, and is neither parried nor answered. One swing is one line of news, so the host gathers the answers for up to a second | when it happens | 0, reliable |
 | client to host | bells: `cast_bells []` at a carpenter's shop, `pin_bells [peer]`, your own number while you kneel. See `scripts/sim/parts/bells.gd` | on use | 0, reliable |
 | host to client | bells: `bells [n]`, how many you have in hand. Only to you, because it would give away who pinned them. Answers both requests | when it happens | 0, reliable |
+| client to host | games of the seventh day: `game_call [race, derby or hide]`, `game_join []`, `game_leave []`, `gate [i, seconds]`, `derby_out []`, `found [peer]`, and `work_on []` to end the rest. See `scripts/sim/parts/games.gd` | on use. `gate`, `derby_out` and `found` again every half second until the host agrees | 0, reliable |
+| host to client | `game [{id, phase, left, spot, seeker, who}]`: the game as it stands, `{}` when there is none. `who`: `[peer, score, out]` of everybody in it | when the phase, a player or a score changes | 0, reliable |
+| host to client | `gate_no [i]`: you were not near that gate, as the host sees it. Only to whoever said so | when it happens | 0, reliable |
+| host to client | `game_end [id, names, seconds]`: who has won. Seconds only for a race that somebody finished, else 0 | when it ends | 0, reliable |
 | both | `look`: what somebody looks like, the bytes of `Look` | when it changes, at most twice a second, the last one always (`World.wear`) | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
 
 `state.parts.jawbone.rest` is `[[peer, seconds], ...]`, whom no jawbone strikes for how long. `state.parts.bells.worn` lists who wears bells, never by whom.
+
+**Who judges a game.** Whoever it happens to, on their own machine, in that frame:
+
+- **Gates**: your machine says when you went through and shows it at once. The host only checks that your serpent is within 40 m of the gate, and compares the times, not the moments they arrive: it waits a second after the first one is home. A machine takes a gate back only when the host has said no for three seconds. Silence proves nothing, for the line may stand still.
+- **Bumps**: each machine throws back its own harvester, by the speeds it sees. The two may differ a little. The host does it only for those that drive by themselves.
+- **Out of the ring**: your machine says so after half a second outside. The host throws out by itself only whoever is 5 m past it.
+- **Finds**: the seeker's machine decides who is in full view, the host checks that the two are within 8 m.
 
 **Tablets** (`scripts/sim/parts/tablets.gd`), all on channel 0, reliable, when they happen:
 
@@ -171,7 +182,7 @@ Light and flowing: l, m, n, y, v and one soft tap for r. No g, q, z or anything 
 - `tests/feel.sh`: how long actions take and how evenly others move. Before clients were trusted: 13 % stuttering frames and 200 to 225 ms per action. Now: 1 to 2 % and none.
 - `tests/voice.sh`: one speaks, two listen, one has voices off, one floods the host.
 - `tests/net.sh`: 8 clients build, fight and chat. All worlds must be identical and no guess may be left over. Then every second one lifts and throws the one before it, and the last leaves with a friend on the shoulder. Nobody may hang on who is gone, and all must be able to walk.
-- `tests/crew.sh [scene ...]`: a host and a guest play a scene from `tests/crew/` together. On a straight line unless `LAG` is set. Anything that two people do to each other gets a scene. What a scene can do: `tests/crew_bot.gd`.
+- `tests/crew.sh [scene ...]`: a host and a guest play a scene from `tests/crew/` together. On a straight line unless `LAG` is set. Anything that two people do to each other or play together gets a scene. What a scene can do: `tests/crew_bot.gd`.
 - `tests/goodbye.gd`: real games get SIGTERM while they play, load, knock or stand at the title, and a goodbye is lost once. A guest, a server and a game that hangs get it twice. Part of `tests/run.sh`.
 - `tests/line.gd`: one side stands still for 12 s, a guest who loads for long, a host who leaves meanwhile, and when a host counts as silent. Part of `tests/run.sh`.
 

@@ -115,7 +115,7 @@ jobs:
       - run: tools/ci/import.sh
       - run: |
           case ${{ matrix.suite }} in
-            check) tools/check.sh ;;
+            check) tools/check.sh; tests/metal.sh ;;
             unit | client) PART=${{ matrix.suite }} tests/run.sh ;;
             play) LIMIT=900 tests/play.sh ;;
             dye) sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null; tests/dye.sh ;;   # looks at a real window
@@ -191,6 +191,8 @@ jobs:
         with: { name: native-mac, path: native/bin }
       - uses: actions/download-artifact@v4
         with: { name: IndustrialMessiah-linux, path: linux }
+      - uses: actions/cache/restore@v4   # what an earlier run of this pull request compiled
+        with: { path: mac_shaders, key: 'mac-shaders-${{ github.run_id }}-0', restore-keys: mac-shaders- }
       - run: tools/ci/godot.sh $GODOT_VERSION templates
       - run: tools/ci/import.sh
       - run: tools/ci/mac_bake.sh

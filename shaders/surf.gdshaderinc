@@ -62,7 +62,6 @@ uniform sampler2D capes : filter_nearest, repeat_disable;   // points of the sim
 uniform bool house_slot = false;
 uniform bool soft = false;          // cloth: light shines through
 varying flat vec4 who; varying flat float limb;   // 1 an arm, 2 what it holds
-uniform int arms = 1;   // how your own are drawn: 0 bare, 1 bound in linen, 2 gloves, 3 made of light, 4 not at all
 uniform bool flesh = false;
 const ivec2 CAPE = ivec2(17, 21);
 vec3 cape_at(ivec2 q, int row) { q = clamp(q, ivec2(0), CAPE - 1); return texelFetch(capes, ivec2(q.y * CAPE.x + q.x, row), 0).xyz; }
@@ -223,9 +222,7 @@ void vertex() {
 		if (w > 0.0) { a = mix(a, texelFetch(joints, ivec2(h, row), 0), w); b = mix(b, texelFetch(joints, ivec2(h + 1, row), 0), w); c = mix(c, texelFetch(joints, ivec2(h + 2, row), 0), w); }
 	}
 	op = VERTEX; on = NORMAL; limb = cloth ? 0.0 : (UV.y > 1.5 ? 2.0 : float((j >= 12 && j <= 15) || (j >= 24 && j <= 27) || (o >= 12 && o <= 15) || (o >= 24 && o <= 27)));
-	if (limb == 1.0 && arms > 2 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) > 0.50) { limb = 3.0; }   // only you see yourself like that
-	if (limb == 1.0 && (arms == 4 || (arms == 3 && !flesh))) { away = true; }
-	if (arms == 2 && flesh && limb == 1.0) { VERTEX += NORMAL * 0.004 * smoothstep(0.935, 0.925, VERTEX.y); }
+	if (limb == 1.0 && distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(dot(texelFetch(joints, ivec2(3, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(4, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), dot(texelFetch(joints, ivec2(5, row), 0), vec4(0.0, 1.5, 0.02, 1.0)), 1.0)).xyz) < 0.50) { away = true; }   // your own arms are never in your view, only what they hold
 	bool skull = (j == 6 ? 1.0 - m : 0.0) + (o == 6 ? m : 0.0) > 0.45; vec4 nape = vec4(0.0, 1.50, 0.02, 1.0);
 	if (part > 0 && part < 5 && ((j == 6 && m < 0.999) || o == 6)) VERTEX = mix(VERTEX, likeness(VERTEX, NORMAL, me), 1.0);
 	if (skull || cloth) { vec4 na = texelFetch(joints, ivec2(3, row), 0), nb = texelFetch(joints, ivec2(4, row), 0), nc = texelFetch(joints, ivec2(5, row), 0); nape = vec4(dot(na, nape), dot(nb, nape), dot(nc, nape), 1.0); }
@@ -327,9 +324,9 @@ void fragment() {
 	float spun = 0.0;
 	if (flesh && limb > 0.5 && limb < 1.5) {
 		vec2 q = vec2(abs(op.x) - 0.232, op.z + 0.030); float a = atan(q.y, q.x) / TAU, e;
-		if (arms == 1 && op.y > 0.800 && op.y < 1.085 + 0.012 * sin(a * TAU + 1.0)) {   // strips of linen, wound upwards, each lying over the one below
+		if (op.y > 0.800 && op.y < 1.085 + 0.012 * sin(a * TAU + 1.0)) {   // strips of linen, wound upwards, each lying over the one below
 			float b = op.y / 0.030 + a + sin(a * TAU * 2.0 + floor(op.y / 0.030 + a) * 2.4) * 0.10; e = fract(b); c = mix(vec3(0.93, 0.86, 0.74), vec3(0.80, 0.70, 0.62), fract(floor(b) * 0.618)); c *= mix(0.42, 1.0, smoothstep(0.0, 0.30, e)) * mix(1.12, 1.0, smoothstep(1.0, 0.85, e)); ro = 0.9;
-		} else if (arms == 2 && op.y < 0.935) { float cuff = smoothstep(0.900, 0.904, op.y); c = mix(vec3(0.95, 0.90, 0.84), vec3(1.0, 0.66, 0.20), cuff); ro = mix(0.8, 0.4, cuff); c *= mix(1.0, 0.5, smoothstep(0.004, 0.0, abs(op.y - 0.899))); }
+		}
 	}
 #endif
 #ifndef FIGURE
@@ -414,10 +411,7 @@ void fragment() {
 #ifdef FIGURE
 	EMISSION += vec3(1.0, 0.35, 0.15) * who.z * (0.08 + 1.5 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0));   // hit: its edge flares. Lit all over it is a paper cut-out
 	if (soft) { BACKLIGHT = c * 0.30; }
-	if (arms == 3 && flesh && limb > 0.5 && limb < 1.5) {   // light in the shape of a hand, which thins out towards the elbow
-		float tw = floor(TIME * 12.0) / 12.0, n1 = texture(noise_t, vec2(op.x + op.z, op.y * 0.6) * 2.2 + vec2(0.0, -tw * 0.30)).r, rim = pow(max(1.0 - abs(dot(NORMAL, VIEW)), 0.0), 1.6); if (n1 < smoothstep(0.90, 1.12, op.y) * 0.95) { discard; }
-		ALBEDO = vec3(0.35, 0.30, 0.22); BACKLIGHT = vec3(0.0); EMISSION = mix(vec3(1.05, 0.90, 0.66), vec3(1.6, 0.80, 0.20), clamp(rim * 1.1 + smoothstep(0.95, 1.10, op.y) * 0.6, 0.0, 1.0)) * (0.62 + 0.3 * n1); ROUGHNESS = 0.97; METALLIC = 0.0;
-	}
+
 #endif
 }
 #endif

@@ -410,11 +410,11 @@ func _horns() -> void:
 const FRUIT := {fruit = 0.33, fruit_night = 0.93, fruit_eat = 0.33, fruit_shame = 0.36}   ## name: clock
 func _fruit() -> void:
 	var p := w.player; p.control = false; p.camera_owned = false; cam = p.cam; w.hud.visible = o_hud(); var f := w.feature("fruit"); var c: Vector2 = f.at; var d := -c.normalized(); var side := d.orthogonal(); var g := func(q: Vector2, up: float) -> Vector3: return w.terrain.at(q) + Vector3.UP * up
-	p.pos = g.call(c + d * 6.0 + side * 0.8, 0.0); p.body_yaw = atan2(d.x, d.y); cam.fov = 60.0; var s := Net.sim; var hang: Vector3 = f._fruit.global_position; var under := Vector2(hang.x, hang.z)
+	p.pos = g.call(c + d * 6.0 + side * 0.8, 0.0); p.body_yaw = atan2(d.x, d.y); cam.fov = 60.0; var s := Net.sim; var hang: Vector3 = f._fruit.transform * f.HEART; var under := Vector2(hang.x, hang.z)
 	match a.shot:
 		"fruit": cam.look_at_from_position(g.call(c - d * 1.0 + side * 10.5, 1.8), g.call(c + d * 3.0, 3.4)); cam.fov = 74.0
 		"fruit_night": p.pos = g.call(c - d * 90.0, 0.0); cam.look_at_from_position(g.call(c + d.rotated(TAU * 0.375) * 60.0, 3.0), g.call(c, 3.5)); cam.fov = 50.0
-		"fruit_eat": p.pos = g.call(under + d * 2.1 + side * 0.2, 0.0); p.camera_owned = true; p.first_person = true; p._in = 1.0; var v := under - p.p2(); p.yaw = atan2(-v.x, -v.y); p.body_yaw = p.yaw; p.pitch = 0.05
+		"fruit_eat": p.pos = g.call(under + d * 2.1 + side * 0.2, 0.0); p.control = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; var v := under - p.p2(); p.yaw = atan2(-v.x, -v.y); p.body_yaw = p.yaw; p.pitch = atan2(hang.y - p.pos.y - 1.65, v.length())
 		"fruit_shame":
 			var at := Vector2(0, 178); cam.fov = 40.0
 			for i in 3: var q := s.join(2 + i, ["Ilyra", "Tahn", "Ruth"][i]); q.pos = g.call(at + Vector2(i * 0.95 - 0.95, 0.25 * absf(i - 1.0)), 0.0); q.yaw = PI + 0.25 * (1.0 - i); q.look = q.yaw; w.looks[q.peer] = Look.any(41 + i * 3)

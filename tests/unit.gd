@@ -319,6 +319,25 @@ func test_chariot_goods() -> void:
 	ok(bad == 0, "nothing appears or vanishes"); ok(got + to.inv.get("plate", 0) > 1500, "%d arrived" % (got + to.inv.get("plate", 0))); ok(most == 400, "full carts hold %d" % most)
 	ok(s.stats.get("lost", 0) == 0, "and nothing was broken")
 
+## A loop of 50 x 20 with a siding for the stop where they load, and lamps at the points: what 1 and 2 chariots carry in half an hour. That makes three
+## blocks with room for one, so for 3 chariots there are two more lamps on the rest of the loop: with every block taken nobody could move.
+func test_chariot_siding() -> void:
+	var sums := []
+	for turn in 4:
+		var n: int = [1, 2, 2, 3][turn]; var q := crew_(["A"]); var s: Sim = q[0]; var f := s.fac; s.credits = 1e6; var c = s.parts.chariots; var p: Sim.P = s.players[1]; for k in ["steel", "plate", "motor", "gear"]: s.storage[k] = 1000
+		var way := range(10, 60).map(func(x): return Vector2i(x, 44)) + range(10, 60).map(func(x): return Vector2i(x, 63)) + range(45, 63).map(func(y): return Vector2i(10, y)) + range(45, 63).map(func(y): return Vector2i(59, y)) + range(20, 48).map(func(x): return Vector2i(x, 40)) + range(41, 44).map(func(y): return Vector2i(20, y)) + range(41, 44).map(func(y): return Vector2i(47, y))
+		var lamps := [Vector2i(19, 44), Vector2i(21, 44), Vector2i(20, 43), Vector2i(46, 44), Vector2i(48, 44), Vector2i(47, 43)] + ([Vector2i(59, 54), Vector2i(10, 54)] if turn > 1 else [])
+		for t: Vector2i in way: f.add("beacon" if t in lamps else "track", t, 0)
+		var a := f.add("stop", Vector2i(32, 36), 1); var b := f.add("stop", Vector2i(33, 59), 1); run(s, 1.0)
+		var got := 0; var here := 0; p.pos = s.terrain.at(a.center())
+		for i in 1900:
+			if c.list.size() < n and i % 5 == 0:
+				s.request(1, "chariot_buy", [a.id])
+				if c.list.size() > here: here += 1; var id: int = c.list[-1].id; s.request(1, "chariot_cart", [id, 1]); s.request(1, "stop_set", [a.id, "Bethel", 0, "plate"]); s.request(1, "stop_set", [b.id, "Shiloh", 1, ""]); s.request(1, "chariot_orders", [id, [[a.id, 0, 0], [b.id, 1, 0]]])
+			a.inv = {plate = a.def.cap}; run(s, 1.0); if i >= 100: got += b.inv.get("plate", 0)
+			b.inv = {}
+		sums.append(got)
+	ok(sums[0] > 5000 and sums[1] > sums[0] * 1.2 and sums[2] > sums[0] * 1.5 and sums[3] > sums[0] * 1.5, "more chariots carry more: %s" % [sums]); print("siding: ", sums)
 func test_chariot_orders() -> void:
 	var q := line(); var s: Sim = q[0]; var said: Array = q[1]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
 	var a: int = q[4].id; var b: int = q[5].id; var e: Sim.Ent = s.ents[id]; ok(c.stops[a].name == "Bethel" and c.stops[b].name == "Shiloh" and c.of(id).name == "Jehu", "they have names"); ok(e.state == "idle", "it stands until it has a goal"); run(s, 5); ok(e.hopper == 0.0, "still")

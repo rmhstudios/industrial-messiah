@@ -1,7 +1,7 @@
 @tool
 extends EditorPlugin
 ## Only a Mac can compile shaders for Metal. They are filed under a fingerprint of their code, so a Mac build made elsewhere
-## takes them from the last release. tools/ci/mac_shaders.sh puts them into `mac_shaders/`. A changed one is compiled at the first start.
+## takes them from an earlier one. tools/ci/mac_shaders.sh puts them into `mac_shaders/`. Changed ones are compiled by the job Mac.
 var _pack: Pack
 func _enter_tree() -> void: _pack = Pack.new(); add_export_plugin(_pack)
 func _exit_tree() -> void: remove_export_plugin(_pack)

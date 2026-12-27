@@ -25,4 +25,4 @@ if __name__ == '__main__':
     else:
         fam = lambda d: {n.split('.')[0] for n in d}; gone = fam(index(open(sys.argv[3], 'rb').read()))-fam(m)
         print('%d shaders for Metal, %d missing' % (len(m), len(gone))); [print('  '+g) for g in sorted(gone)]
-        if gone: print('::warning::%d shaders of the Mac build are compiled at the first start, until the job "Mac" has run on main' % len(gone))
+        if gone: print('::warning::%d shaders of the Mac build are missing here, the job "Mac" compiles them' % len(gone))

@@ -82,7 +82,13 @@ func busy() -> Feature:
 func _fair() -> void: Net.send("fair", [Settings.v.pranked])
 ## The mirror of Sim.may_prank for you and somebody else. Your own option counts from the moment you change it.
 func may_prank(on: int) -> bool:
-	var a := my_stat(); var b := stat(on); return st.rules.pranks and on != my_id and Settings.v.pranked and a.size() > 10 and b.size() > 10 and a[10] and b[10] and a[4] <= 0.0 and b[4] <= 0.0
+	var a := my_stat(); var b := stat(on); var f = feature("games"); if f and f.seeks() and hidden(on): return false   # an offer would give them away
+	return st.rules.pranks and on != my_id and a.size() > 10 and b.size() > 10 and (Settings.v.pranked and a[10] and b[10] or f and f.both(on)) and a[4] <= 0.0 and b[4] <= 0.0
+## The seventh day, and what is played on it, see features/sabbath.gd and games.gd.
+func resting() -> bool: var f = feature("sabbath"); return f != null and f.rest > 0.0
+func playing() -> bool: var f = feature("games"); return f != null and f.playing()
+## Somebody hides, and it is not you: no name, light or mark may show where.
+func hidden(id: int) -> bool: var f = feature("games"); return f != null and f.hidden(id)
 ## Do you decide about the rules of this world? See Sim.chief.
 func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empty() and l[0][0] == my_id
 

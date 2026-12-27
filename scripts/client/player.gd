@@ -205,6 +205,7 @@ func fall() -> void:
 ## Everything below happens here first. The host is told, and only speaks up if it disagrees.
 func _use() -> void:
 	var f: Feature = w.feature(target.get("by", "")); if f and f.use(target): _kept["use"] = f; return
+	f = w.feature("games"); if f and f.playing(): f.use({}); _kept["use"] = f; return
 	if vehicle and w.ents.view.get(vehicle, {}).get("sub", "") in Data.GIANTS and w.ents.high(w.ents.view[vehicle]) > 1.0: return
 	if vehicle and w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter":
 		var e: Dictionary = w.ents.view[vehicle]; var g: Dictionary = w.ents.beneath(e)
@@ -385,8 +386,8 @@ func _off() -> Vector3:
 ## Riding: you look, it follows. Runs here, so the worm answers at once. The server hears where it went.
 func _ride(dt: float) -> void:
 	var e: Dictionary = w.ents.view.get(worm, {}); if e.is_empty(): return
-	var to := Sim.steer_worm(w.terrain, e.pos, e.yaw, yaw, dt); var n := Vector2(to.x, to.y)
-	if n.length() < Data.PLATEAU_R + 6.0 and w.terrain.is_rock(n.x, n.y): _use(); return   # home
+	var young: bool = e.sub == "young"; var to := Sim.steer_worm(w.terrain, e.pos, e.yaw, yaw, dt, not young) if not w.feature("games").still() else Vector3(e.pos.x, e.pos.y, e.yaw); var n := Vector2(to.x, to.y)
+	if not young and n.length() < Data.PLATEAU_R + 6.0 and w.terrain.is_rock(n.x, n.y): _use(); return   # home
 	e.pos = n; e.yaw = to.z
 	vpos = e.pos; vyaw = e.yaw; vy = 0.0; pos = w.ents.seat(e); body_yaw = e.yaw
 func ride(id: int) -> void:
@@ -407,10 +408,13 @@ func _eggs(dt: float, walking: bool, kneel: bool) -> void:
 		if box_t > 20.0: box_t = -1e9; Net.send("egg", ["egg_box"])
 	elif box_t > 0.0: box_t = 0.0
 
+## On the seventh day no harvester of yours drives, unless a serpent that was on its way is near: nobody has to stay for that.
+func rests(e: Dictionary) -> bool: return w.resting() and e.get("kind", "") == "harvester" and e.sub != "lent" and not w.ents.view.values().any(func(o): return o.kind == "worm" and o.sub != "young" and o.state in ["approach", "emerge", "circle"] and o.pos.distance_to(e.pos) < 200.0)
 func _drive(dt: float) -> void:
 	var e: Dictionary = w.ents.view.get(vehicle, {}); if e.is_empty(): return
 	var m := Pad.steer() if control else Vector2.ZERO; var pull := Pad.trigger("rt") - Pad.trigger("lt") if control else 0.0
 	var th := float(key(KEY_W)) - float(key(KEY_S)) - m.y; var st := clampf(float(key(KEY_A)) - float(key(KEY_D)) - m.x, -1.0, 1.0); if e.kind == "harvester": th += pull
+	var halt: bool = e.kind == "harvester" and (rests(e) or w.feature("games").still()); if halt: th = 0.0; st = 0.0
 	th = clampf(th, -1.0, 1.0); helm = Vector3(st, th, 0.0 if e.kind == "harvester" else clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0))
 	var r: PackedFloat32Array
 	if e.kind == "harvester":
@@ -419,6 +423,7 @@ func _drive(dt: float) -> void:
 		var h: Vector2 = Data.GIANTS[e.sub].half if big else Vector2.ZERO; var nose := h.y - 1.0 if big else 5.0
 		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): var ahead: Vector2 = vpos + way * nose + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind == "pad" and not big)
 		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
+		if halt and absf(r[3]) < 0.4: r = PackedFloat32Array([vpos.x, vpos.y, vyaw, 0.0]); w.ents.ride.take(vpos, vyaw, 0.0)   # and does not creep down a slope
 	elif e.kind == "airlifter" and w.ents.docking(e, dt): return
 	else: r = w.ents.ride.fly(th, -st, clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0), yaw, pitch, 0.0 if e.kind == "thopter" else (2.0 if e.hopper else 1.0), dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
 	vpos = Vector2(r[0], r[1]); vyaw = wrapf(r[2], -PI, PI); vspd = r[3]
@@ -525,7 +530,9 @@ func _aim() -> void:
 	if vehicle or worm or on: return
 	if not removing: target = w.aim(o, d); if target and not target.has("late"): return
 	var late := target; target = {}; var best := 9.0
+	if w.playing(): target = late; return   # no doors, wheels or boards in a game
 	for e in w.ents.view.values():
+		if e.sub in Data.LENT: continue
 		if e.kind in ["harvester", "thopter", "airlifter"] and e.driver == 0 and (e.kind == "harvester" or e.state not in ["away", "home"]) and e.state not in ["out", "land"]:
 			var q: float = w.ents.gap(e, p2())
 			if q < 5.0 and q < best: best = q; target = {use = "", text = "Nobody can fly now"} if e.kind in Data.FLIES and w.mod("flight") <= 0.0 else {use = "enter", id = e.id, text = "Fly wheel of eyes" if e.kind == "thopter" else "Fly the cherub" if e.kind == "airlifter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")}

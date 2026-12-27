@@ -144,6 +144,7 @@ func _tight(t: String) -> String: var i := t.rfind(" "); return t if i < 0 else 
 var vitals := UI.h(18); var keep_vitals := false   ## the row of gauges on the sill, and true: there is something on it although no gauge asks for it
 ## What the marker points at: [place, what it is called], or nothing.
 func goal() -> Array:
+	if w.playing(): return w.feature("games").goal()
 	if way != "": if off(way) > 0.0: return _where(way)
 	way = ""; var o: int = w.obj[0]; return [] if not Settings.v.guide or o >= Data.OBJECTIVES.size() or _done_t > 0.0 else _where(Data.OBJECTIVES[o].mark if _lack(o) <= 0.0 else ("harvester" if w.st.techs.has("harvester") and not w.player.vehicle else "spice"))
 ## Spice still missing for the rank this step needs.
@@ -178,8 +179,10 @@ func _draw_radar() -> void:
 	if w.st.techs.has("thumpers"): for q in w.terrain.deeps: var v: Vector2 = P.call(q); var r := Data.DEEP_R * k; if v.length() < R + r: _ring(c, v, r, R, UI.WATER)
 	for o in w.terrain.ores: pip.call(o.pos, 3.0, Color(Data.ITEMS[o.item].color).lightened(0.25))
 	var home: Factory.B = w.fac.home(); if home: pip.call(home.center(), 5.0, UI.BONE)
-	for e in w.ents.view.values(): pip.call(e.pos, 4.5 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in ["harvester", "thopter", "wreck", "airlifter"] else (UI.GOOD if e.kind == "guard" else UI.BAD))
-	for id in w.ents.people: if id != w.my_id: var q: Vector3 = w.ents.people[id].pos; pip.call(Vector2(q.x, q.z), 3.0, UI.EYES)
+	for e in w.ents.view.values(): if e.sub != "young": pip.call(e.pos, 4.5 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in ["harvester", "thopter", "wreck", "airlifter"] else (UI.GOOD if e.kind == "guard" else UI.BAD))
+	for id in seen(): if id != w.my_id: var q: Vector3 = w.ents.people[id].pos; pip.call(Vector2(q.x, q.z), 3.0, UI.EYES)
+	var on_disc := func(q: Vector2) -> Vector2: var v: Vector2 = P.call(q); return c + v if v.length() < R - 3.0 else Vector2.INF
+	for f: Feature in w.features.values(): f.map(radar, on_disc)
 	var g := goal(); if g: var v: Vector2 = P.call(g[0]); var far := v.length() > R - 8.0; var at := c + v.limit_length(R - 8.0); var b := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005); radar.draw_circle(at, 4.0, UI.SPICE, true, -1, true); radar.draw_arc(at, 6.0 + 5.0 * b, 0, TAU, 24, Color(UI.SPICE, 0.9 - 0.8 * b), 1.5, true); if far: var d := v.normalized(); radar.draw_colored_polygon(PackedVector2Array([c + d * (R - 1.0), c + d.rotated(0.09) * (R - 8.0), c + d.rotated(-0.09) * (R - 8.0)]), UI.SPICE)
 	radar.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(5, 6), c + Vector2(0, 3), c + Vector2(-5, 6)]), UI.BONE); radar.draw_polyline(PackedVector2Array([c + Vector2(0, -7), c + Vector2(5, 6), c + Vector2(0, 3), c + Vector2(-5, 6), c + Vector2(0, -7)]), UI.INK, 1.2, true)
 ## The part of a circle that lies on the radar.
@@ -188,6 +191,9 @@ func _ring(c: Vector2, v: Vector2, r: float, R: float, col: Color) -> void:
 	for i in 41:
 		var q := v + Vector2.from_angle(i * TAU / 40.0) * r; if q.length() < R - 1.0 and last.is_finite(): radar.draw_line(c + last, c + q, col, 1.3, true)
 		last = q if q.length() < R - 1.0 else Vector2.INF
+
+## Who may be shown on radar and map: everybody but those who hide from you.
+func seen() -> Array: return w.ents.people.keys().filter(func(id): return not w.hidden(id))
 
 ## Your own action changed something: show it now, not at the next update.
 func refresh() -> void: _state()
@@ -202,10 +208,11 @@ func _lift_hint(e: Dictionary) -> String:
 func _hint() -> void:
 	var p := w.player; var t := ""
 	var f := w.busy(); if f and p.build == "" and not p.removing: t = f.hint()
-	if t != "" or p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
+	if t != "" or w.playing() or p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
 	elif p.build != "": t = "{hit} place, drag for a line     {turn} rotate     {done} done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
+	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth until the day is over"
 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     {auto} autopilot     %s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
 	elif p.worm: t = "Look to steer     {use} let go"
 	elif p.aboard(): t = "{use} get off"
@@ -216,8 +223,8 @@ func _hint() -> void:
 			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores", "tablets"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "jawbone" if Pad.on and p.weapon == 2 and w.has_gear("jawbone") else "sword"}.get(q[1], q[1])])
 		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} ram's horn")
 		t = "     ".join(k)
-	if f == null and p.hands() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: t += ("     " if t else "") + tip
-	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds     {dye} dye     {tablets} tablets" + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
+	if f == null and p.hands() and not w.playing() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: t += ("     " if t else "") + tip
+	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds     {dye} dye     {tablets} tablets" + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
@@ -261,7 +268,7 @@ func _stake(q: Vector2, c: Color, r: float) -> void:   # a survey stake: cut squ
 ## The next step's place: a mark over it, or at the edge of the picture when you look elsewhere.
 func _draw_goal(c: Vector2) -> void:
 	var g := goal(); if g.is_empty() or win != null or w.player.dead: return
-	var p := w.player; var cam := p.cam; var d: float = (g[0] as Vector2).distance_to(p.p2()); var to := _where(Data.OBJECTIVES[w.obj[0]].get("to", "")) if way == "" else []
+	var p := w.player; var cam := p.cam; var d: float = (g[0] as Vector2).distance_to(p.p2()); var to := _where(Data.OBJECTIVES[w.obj[0]].get("to", "")) if way == "" and not w.playing() else []
 	if to:   # dots that run from one to the other, the way the goods will
 		var a: Vector2 = g[0]; var b2: Vector2 = to[0]; var n := int(clampf(a.distance_to(b2) / 2.2, 3, 40)); var k0 := fmod(Time.get_ticks_msec() * 0.0016, 1.0)
 		for i in n: var k := (i + k0) / n; var g3 := w.terrain.at(a.lerp(b2, k)) + Vector3.UP * 1.1; if not cam.is_position_behind(g3): overlay.draw_circle(cam.unproject_position(g3), clampf(90.0 / g3.distance_to(cam.global_position), 1.5, 5.0), Color(UI.SPICE, 0.9 * sin(k * PI)), true, -1, true)
@@ -274,7 +281,7 @@ func _draw_goal(c: Vector2) -> void:
 	_word(q + Vector2(0, 32), "%s  %d m" % [g[1], d], 15, UI.BONE)
 ## Machines near you that stand still show what they lack.
 func _draw_stuck() -> void:
-	if win != null or w.stuck.is_empty(): return
+	if win != null or w.stuck.is_empty() or w.playing(): return
 	var cam := w.player.cam; var n := 0
 	for id in w.stuck:
 		var b: Factory.B = w.fac.all.get(id); if b == null or not b.data.has("xf"): continue
@@ -286,12 +293,14 @@ func _draw_stuck() -> void:
 			for i in 3: overlay.draw_rect(Rect2(q + Vector2(-6, -6 + i * 5), Vector2(12, 3)), Color(UI.BONE, a))   # stacked up to the brim
 		else: overlay.draw_string(UI.font("body", 700), q + Vector2(-3 if why == -3 else -7, 6), "?" if why == -3 else ("→" if why == -2 else "…"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(UI.BONE, a))
 func _marks() -> Array:
-	var r := []; var p := w.player.pos; var home: Factory.B = w.fac.home(); if home and home.center().distance_to(w.player.p2()) > 90.0: r.append([w.terrain.at(home.center()) + Vector3.UP * (26.0 if home.type == "hub" else 9.0), home.def.name, UI.BONE])
+	var r := []; if w.playing(): return _friends()   # only what counts in the game
+	var home: Factory.B = w.fac.home(); if home and home.center().distance_to(w.player.p2()) > 90.0: r.append([w.terrain.at(home.center()) + Vector3.UP * (26.0 if home.type == "hub" else 9.0), home.def.name, UI.BONE])
 	for e in w.ents.view.values(): if e.kind == "harvester" and not e.driver and (e.hopper >= _harv(e).cap * 0.98 and not e.auto): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 9, e.pos.y), "Hopper full", UI.SPICE])
 	var old := w.ents.view.values().any(func(e): return e.sub == "old" and e.state == "approach"); var pick := w.ents.pick()
 	for e in w.ents.view.values(): if Data.GIANTS.has(e.sub) and not w.ents.aloft(e) and (e.x > 1.0 or old and not w.terrain.is_rock(e.pos.x, e.pos.y)): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 24, e.pos.y), "Waits for the cherub" if e.x > 2.5 else ("Cherub %d s" % ceilf((e.x - 1.0) * Data.AIRLIFTER.wait) if e.x > 1.0 else (Pad.say("{lifter} calls the cherub") if e == pick else e.sub.capitalize())), UI.BAD if old else UI.SPICE])
-	for id in w.ents.people: if id != w.my_id: var q: Dictionary = w.ents.people[id]; var n := ""; for s in w.st.players: if s[0] == id: n = s[1]
-	for s in w.st.players: if s[0] != w.my_id and w.ents.people.has(s[0]) and w.ents.over.get(s[0], [0]): r.append([w.ents.people[s[0]].get("at", Vector3.ZERO) + Vector3.UP * (1.4 if EntView.lies(w.ents.people[s[0]]) else 2.3), s[1], UI.EYES])
+	return r + _friends()
+func _friends() -> Array:
+	var r := []; for s in w.st.players: if s[0] != w.my_id and w.ents.people.has(s[0]) and w.ents.over.get(s[0], [0]) and not w.hidden(s[0]): r.append([w.ents.people[s[0]].get("at", Vector3.ZERO) + Vector3.UP * (1.4 if EntView.lies(w.ents.people[s[0]]) else 2.3), s[1], UI.EYES])
 	return r
 
 # ---------------------------------------------------------------- messages
@@ -669,8 +678,9 @@ func _draw_map(m: Control) -> void:
 	for i in Data.ERGS.size(): var c: Vector2 = P.call(Data.erg_center(i)); var R: float = Data.ERGS[i].r * k; var f: float = w.st.left[i] / w.spice.nat.erg_total(i); m.draw_circle(c, R, Color(UI.SPICE, 0.08 + 0.26 * f), true, -1, true); m.draw_arc(c, R, 0, TAU, 64, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, R, 0, TAU, 64, UI.SPICE if w.claims[i] else UI.BONE, 1.4, true); _name(m, c, String(Data.ERGS[i].name), 13, UI.BONE)
 	for i in w.terrain.deeps.size(): var c: Vector2 = P.call(w.terrain.deeps[i]); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, UI.WATER, 1.4, true); _name(m, c, Data.DEEPS[i], 13, UI.EYES.darkened(0.42))
 	for b: Factory.B in w.fac.all.values(): var q: Vector2 = P.call(b.center()); var z := maxf(1.0, b.size * 2.0 * k); m.draw_rect(Rect2(q - Vector2(z, z) * 0.5, Vector2(z, z)), Color(UI.BONE, 0.8))
-	for e in w.ents.view.values(): if e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper: m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in ["harvester", "thopter", "wreck", "airlifter"] else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
-	for id in w.ents.people: var a: Dictionary = w.ents.people[id]; var q: Vector2 = P.call(Vector2(a.pos.x, a.pos.z)); var f := Vector2(-sin(a.yaw), -cos(a.yaw)); var l := PackedVector2Array([q + f * 9.0, q - f * 6.0 + f.orthogonal() * 6.0, q - f * 2.5, q - f * 6.0 - f.orthogonal() * 6.0, q + f * 9.0]); m.draw_colored_polygon(l.slice(0, 4), UI.BONE if id == w.my_id else UI.EYES); m.draw_polyline(l, UI.INK, 1.4, true)
+	for e in w.ents.view.values(): if e.sub != "young" and e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper: m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in ["harvester", "thopter", "wreck", "airlifter"] else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
+	for f: Feature in w.features.values(): f.map(m, P)
+	for id in seen(): var a: Dictionary = w.ents.people[id]; var q: Vector2 = P.call(Vector2(a.pos.x, a.pos.z)); var f := Vector2(-sin(a.yaw), -cos(a.yaw)); var l := PackedVector2Array([q + f * 9.0, q - f * 6.0 + f.orthogonal() * 6.0, q - f * 2.5, q - f * 6.0 - f.orthogonal() * 6.0, q + f * 9.0]); m.draw_colored_polygon(l.slice(0, 4), UI.BONE if id == w.my_id else UI.EYES); m.draw_polyline(l, UI.INK, 1.4, true)
 
 func _name(m: Control, at: Vector2, s: String, px: int, c: Color) -> void:
 	var fo := UI.font("body", 600, 1); var o := at + Vector2(-fo.get_string_size(s, 0, -1, px).x * 0.5, px * 0.36); m.draw_string_outline(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UI.INK, 0.9)); m.draw_string(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)

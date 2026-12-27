@@ -36,6 +36,8 @@ func guard(_down: bool) -> bool: return false
 func pad_mode() -> String: return ""
 func hint() -> String: return ""
 
+## Marks on the radar and on the large map. `at` turns a place of the world into one on `c`, or into INF where it cannot be seen.
+func map(_c: Control, _at: Callable) -> void: pass
 ## A foot of that figure came down there, yours or anybody's, within 70 m of the camera.
 func foot(_fig: int, _at: Vector3) -> void: pass
 ## The window of a station of that type is being built: a card of its own under the usual ones. What changes goes into `HUD.live`.

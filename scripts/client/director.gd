@@ -65,6 +65,7 @@ static func prepare(o: Dictionary) -> void:
 	if n == "sold":
 		var c := Vector2i((_flat(s) / Data.TILE).floor()); Stage.belt(s, "belt1", c, c + Vector2i(6, 0)); Stage.belt(s, "belt1", c + Vector2i(7, 0), c + Vector2i(7, 8))
 		for x in [-6, 5]: Stage.belt(s, "belt1", c + Vector2i(x, -4), c + Vector2i(x + 4, -4)); Stage.put(s, "tunnel", c + Vector2i(-1 if x < 0 else 4, -4))   # a burrow
+	if n == "rest": Stage.base(s)
 	if n == "dye": s.fac.add("windtrap", LILY, 0)
 	if o.has("fire"): s.gear["*"] = ["blade2", "blade3"]
 	if n == "ui": s.spawn("harvester", Vector2(30, 300)); s.spawn("airlifter", Vector2(-20, 330))
@@ -89,6 +90,7 @@ func start() -> void:
 	if a.shot == "sold": _sold(); return
 	if a.shot == "smite": _smite(); return
 	if a.shot == "bells": _bells(); return
+	if a.shot in FEAST: _feast(); return
 	if a.shot == "stream": _stream(); return
 	if a.shot == "ui": _ui(); return
 	if a.shot == "carve": _carving(); return
@@ -664,7 +666,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "carve", "dye", "glide"] + FRUIT.keys(): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "carve", "dye", "glide"] + FRUIT.keys() + FEAST: t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -773,10 +775,68 @@ static func _flat(s: Sim) -> Vector2:
 		if b - a < low and s.spice.amount_at(q) > 0.0: low = b - a; best = q
 	return best
 
+## `--shot rest`: the light of the seventh day over base and meadow, morning, noon and evening. `race`, `derby` and `hide` play the game with
+## three friends, seen by whoever plays. `wreath`: on every cut of hair and everything worn on it, the last with horns. --only takes some of the pictures. Each ends by itself.
+const FEAST := ["rest", "race", "derby", "hide", "wreath"]
+func _feast() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; var out := String(a.out).trim_suffix(".png"); var g: Games = s.parts.games; var f := w.feature("games"); var crew_ := []; s.raid_t = 1e9; s.storm_t = 1e9
+	var step := func(sec: float, each := Callable()) -> void:
+		var e := t + sec; while t < e - 0.001:
+			RenderingServer.render_loop_enabled = t > e - 0.4; for q: Sim.P in crew_: q.stamp = s.time
+			if each: each.call(get_process_delta_time())
+			await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+	var snap := func(n: String) -> void:
+		if a.has("only") and not n in String(a.only).split(","): return
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % n); print("SHOT %s " % a.shot, n)
+	w.hud.visible = true; s.parts.sabbath.begin(); w.sky.gold = 1.0
+	if a.shot == "wreath":
+		s.parts.sabbath.phase = ""; w.sky.gold = 0.0; w.hud.visible = false; p.control = false; p.camera_owned = false; p.pos = w.terrain.at(Vector2(0, 210)); var at := Vector2(0, 178); cam.fov = 30.0; var row := []; for i in Look.HAIRS.size(): row.append([Look.HAIR, i])
+		for i in range(1, Look.CROWNS.size()): row.append([Look.CROWN, i])
+		row.append([Look.CROWN, 0]); for i in 5: var q := s.join(2 + i, ["Benjamin", "Ilyra", "Tahn", "Ruth", "Noah"][i]); q.pos = w.terrain.at(at + Vector2(i * 0.72 - 1.44, 0)); q.yaw = PI; q.look = PI; g.wreaths[q.name] = s.day() + 7
+		for k in ceili(row.size() / 5.0):
+			for i in 5: var o: Array = row[mini(k * 5 + i, row.size() - 1)]; var l := Look.any(30 + k * 5 + i); l[Look.CROWN] = 0; l[o[0]] = o[1]; w.looks[2 + i] = l; w.ents.dress(2 + i)
+			s.parts.scapegoat.goat = "Noah" if (k + 1) * 5 >= row.size() else ""; s.parts.scapegoat.time_left = 3600.0
+			for d in [1.0, -1.0]: var eye := w.terrain.at(at + Vector2(0.5, 5.2 * d)); eye.y = w.terrain.at(at).y + 2.15; cam.look_at_from_position(eye, w.terrain.at(at) + Vector3.UP * 1.55); await step.call(0.8); await snap.call("%d%s" % [k, "" if d > 0.0 else "b"])
+		get_tree().quit(); return
+	if a.shot == "rest":
+		w.hud.visible = o_hud(); p.control = false; p.camera_owned = false
+		for q in [["plain", 0.36, "hub"], ["hub", 0.36, "hub"], ["noon", 0.47, "sand"], ["evening", 0.735, "dusk"], ["night", 0.93, "night"]]:
+			s.clock = q[1]; w.st.clock = q[1]; w.sky.clock = q[1]; s.parts.sabbath.phase = "" if q[0] == "plain" else "rest"; w.feature("sabbath").rest = float(q[0] != "plain"); w.sky.gold = w.feature("sabbath").rest
+			var c: Array = SHOTS[q[2]]; var from: Vector3 = c[1]; from.y += w.terrain.height(from.x, from.z) + (1.7 if from.y == 0.0 else 0.0); var to: Vector3 = c[2]; if from.y > 0.0 and q[2] != "hub": to.y += w.terrain.height(to.x, to.z)
+			p.pos = w.terrain.at(Vector2(to.x, to.z)); cam.fov = c[3]; cam.look_at_from_position(from, to); await step.call(1.2); await snap.call(q[0])
+		get_tree().quit(); return
+	for i in 3: var q := s.join(2 + i, ["Benjamin", "Ilyra", "Tahn"][i]); q.guise = Look.any([8, 3, 5][i]); w.looks[2 + i] = q.guise; q.pos = w.terrain.at(Vector2(6.0 + i * 2.0, 14.0)); crew_.append(q)
+	p.control = true; p.camera_owned = true; Settings.v.cab = a.has("cab"); g.request(s.players[1], "game_call", [a.shot]); if a.shot != "derby": for q in crew_: g.request(q, "game_join", [])
+	await step.call(0.3); g.time_left = 0.0; await step.call(0.4)
+	match a.shot:
+		"race":
+			var l := Games.gates(w.terrain); var way := func(dt: float) -> void:
+				for q: Sim.P in crew_: var e: Sim.Ent = s.ents.get(q.worm); if e: var goal: Vector2 = l[g.who[q.peer].score] - e.pos; e.yaw = rotate_toward(e.yaw, atan2(-goal.x, -goal.y), dt * 0.9); q.steer = Vector3(e.pos.x - sin(e.yaw) * 19.0 * dt, 0, e.pos.y - cos(e.yaw) * 19.0 * dt); q.steer_yaw = e.yaw; if goal.length() < 12.0 and g.phase == "run": g._gate(q, g.who[q.peer].score, g.G.race.most - g.time_left)
+				var n: int = f._times.size(); if g.phase == "run" and n < l.size(): var d: Vector2 = l[n] - p.vpos; p.yaw = rotate_toward(p.yaw, atan2(-d.x, -d.y), dt * 0.8)
+			await step.call(1.4, way); await snap.call("start"); await step.call(4.0, way); await snap.call("way")
+			for i in 400: if p.vpos.distance_to(l[f._times.size()]) > 34.0: await step.call(0.05, way)
+			await snap.call("gate"); await step.call(1.6, way); await snap.call("through"); await step.call(0.6, way); await snap.call("next")
+		"derby":
+			var ram := func(dt: float) -> void:
+				var foe: Dictionary = {}; for e in w.ents.view.values(): if e.sub == "lent" and e.id != p.vehicle and (foe.is_empty() or e.pos.distance_to(p.vpos) < foe.pos.distance_to(p.vpos)): foe = e
+				if foe: var d: Vector2 = foe.pos - p.vpos; var off := angle_difference(p.vyaw, atan2(-d.x, -d.y)); _key(KEY_W, true); _key(KEY_A, off > 0.1); _key(KEY_D, off < -0.1); p.yaw = lerp_angle(p.yaw, p.vyaw, dt * 3.0)
+			await step.call(1.0); await snap.call("start"); await step.call(3.0, ram); await snap.call("ring")
+			for i in 600: if f._hit.is_empty(): await step.call(0.02, ram)
+			await step.call(0.08, ram); await snap.call("bump"); p.yaw += 1.2; g.time_left = 40.0; g._tell(); await step.call(1.4); await snap.call("late"); for k in [KEY_W, KEY_A, KEY_D]: _key(k, false)
+		"hide":
+			g.seeker = [2]; g._tell(); p.pos = w.terrain.at(g.spot + Vector2(0, 26)); p.yaw = 0.0; p.pitch = -0.04; p.first_person = true; p._in = 1.0; w.garden.update(p.pos, 0.0, true); await step.call(0.6); await snap.call("hider")
+			p.pos = w.terrain.at(g.spot + Vector2(0, 44)); p.yaw = PI; await step.call(0.6); await snap.call("ring"); g.seeker = [1]; g._tell(); await step.call(0.5); await snap.call("count"); g.time_left = 0.0
+			for i in 3: crew_[i].pos = w.terrain.at(g.spot + [Vector2(-9, 30), Vector2(14, 24), Vector2(3, 41)][i]); crew_[i].anim = Figures.KNEEL
+			await step.call(0.6); p.pos = w.terrain.at(g.spot + Vector2(0, 38)); p.yaw = 0.0; await step.call(0.6); await snap.call("seek")
+			var to: Vector3 = crew_[0].pos; p.pos = w.terrain.at(Vector2(to.x + 0.6, to.z + 3.4)); var d := to + Vector3.UP - (p.pos + Vector3.UP * 1.7); p.yaw = atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length()); f._got.clear(); f._look = 0.0
+			await step.call(0.45); await snap.call("eye"); await step.call(1.0); await snap.call("found")
+			g._over([1, 3]); await step.call(1.6); await snap.call("end"); w.hud.visible = false; p.camera_owned = false; p.first_person = false; p._in = 0.0; cam.fov = 34.0; cam.look_at_from_position(p.pos + p.fwd() * 2.4 + Vector3.UP * 1.9, p.pos + Vector3.UP * 1.62); await step.call(0.6); await snap.call("wreath")
+	get_tree().quit()
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
-const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, workshop = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, crafter = 0, port = 0, pause = 0, rules = 0, chronicles = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
-const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "carried", "wade", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "reading", "fruit", "curses", "voices", "silent", "dead_silent", "finale"]
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, workshop = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, games = 0, games_call = 0, crafter = 0, port = 0, pause = 0, rules = 0, chronicles = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
+const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "carried", "wade", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "game", "count", "seek", "blessed", "reading", "fruit", "curses", "voices", "silent", "dead_silent", "finale"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -800,6 +860,9 @@ func _ui() -> void:
 			"tablets": _tablet()._back = 14.0
 			"tablets_name": _tablet()._new = Rect2i(8, 12, 25, 8)
 			"tablets_none": w.feature("tablets").heads = []
+			"games", "games_call": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 247.0; s.join(2, "Ilyra"); w.feature("games").best = {m[1]: 47.3}
+			"game", "count", "seek": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 247.0; s.join(2, "Ilyra")
+			"blessed": s.parts.sabbath.till = s.day() + 6
 			"drive": for x in w.ents.view.values(): if x.kind == "harvester": p.vehicle = x.id
 			"lift": for x in w.ents.view.values(): if x.kind == "airlifter": p.vehicle = x.id
 			"voices", "crew": for i in 3: s.join(2 + i, ["Ilyra", "Tahn", "Sabri of the long river"][i])
@@ -827,6 +890,11 @@ func _ui() -> void:
 				if q == "voted": w.feature("votes")._choose(2)
 				elif q == "votes": w._on("vote_end", ["ui", 2, [["Ilyra", 2], ["Tahn", 2], ["Bartholomew the Meek", 0], ["Ruth", 2], ["Obadiah", 2], ["Noah", 8], ["Esther", 8], ["Dorcas", 0]]])
 			"crew": for x in h.toasts.get_children(): x.queue_free()
+			"game", "count", "seek", "games_call":
+				var f := w.feature("games"); var id: String = {game = "race", count = "derby", seek = "hide", games_call = "race"}[q]; w._on("game", [{id = id, phase = {game = "run", games_call = "call"}.get(q, "set"), left = {game = 90.0, seek = 17.0, games_call = 14.0}.get(q, 2.8), spot = Vector2.ZERO, seeker = [1], who = [[2, 0, false]] + ([[1, 3, false]] if q != "games_call" else [])}])
+				if q == "game": f._times.assign([4.0, 9.0, 15.0]); f._t = 21.4; f.use({}); f._hold = 0.6
+				if q != "games_call": f._draw(true); f._go(true, 0.0); p.target = {}
+			"blessed": h.toast("And they were refreshed. Machines run 8 % faster until the next seventh day.", "good")
 			"reading": h.toast("Tahn joined the crew"); await get_tree().process_frame; tale("reading"); w.feature("chronicles").step(0.01); w.feature("chronicles").step(1.0)
 			"voices": Voice.staged = [[1, 0.12, true], [2, 0.08, false], [3, 0.15, true], [4, 0.03, true]]
 			"fruit": w.feature("fruit").use(p.target); w.feature("fruit").hold = 0.8; w.feature("fruit").step(0.001); await get_tree().process_frame; w.feature("fruit").step(0.0)
@@ -851,6 +919,7 @@ func _ui() -> void:
 		w.feature("tablets").unhang(); w.feature("tablets")._new = Rect2i()
 		Net.quiet = -1.0; Voice.staged = []; for i in 3: s.players.erase(2 + i)
 		if q == "chat": h._chat(false)
+		s.parts.sabbath.phase = ""; s.parts.sabbath.till = 0; w._on("game", [{}]); w.feature("games")._draw(false); w.feature("games")._go(false, 0.0); p.control = false
 		w._on("vote_end", ["ui", -2, []]); w.feature("votes").step(9.0)
 		if q == "more": Net.online = false; Pad.on = false; Pad._down = {}; Pad.changed.emit()
 		for x in h.toasts.get_children(): x.queue_free()

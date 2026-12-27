@@ -11,7 +11,7 @@ func _process(_d: float) -> void:
 	if w.between and w.between.n > 1 and not w.between.fresh: return
 	var n := 0; var c := w.cam_pos(); var faces := PackedVector3Array(); faces.resize(MOST)
 	for id in w.ents.people:
-		var p: Dictionary = w.ents.people[id]; if n >= MOST or not p.has("at") or not w.ents.over.get(id, [0]) or p.at.distance_to(c) > FAR or p.at.distance_to(c - Vector3(0, 1.6, 0)) < 0.8: continue
+		var p: Dictionary = w.ents.people[id]; if n >= MOST or not p.has("at") or not w.ents.over.get(id, [0]) or w.hidden(id) or p.at.distance_to(c) > FAR or p.at.distance_to(c - Vector3(0, 1.6, 0)) < 0.8: continue
 		for k in 2: multimesh.set_instance_transform(n * 2 + k, Transform3D(Basis.IDENTITY, w.ents.middle(p))); multimesh.set_instance_custom_data(n * 2 + k, Color(k, fmod(float(id) * 0.37, 1.0), 0, 0))
 		faces[n] = w.ents.face(p); n += 1
 	multimesh.visible_instance_count = n * 2

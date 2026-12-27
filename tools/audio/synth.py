@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|sabbath]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -208,7 +208,23 @@ def silver():
     for i in range(20):
         a = int((.10 + 1.1*(i/19)**.62)*SR); d = .22; t = T(d); q = R.uniform(.92, 1.08); x = (np.sin(TAU*3100*q*t) + .6*np.sin(TAU*5200*q*R.uniform(.98, 1.02)*t))*np.exp(-t*28)*np.minimum(t/.0006, 1)*R.uniform(.35, .75); o[a:a + len(x)] += x*.5
     save('silver', verb(o, .8, .3)[:int(1.6*SR)], .5); R = keep
+def sabbath():
+    """The day of rest and its games. Rest: three slow bells, D3 A3 D4, over a breath of open strings. A gate of the race: a brass ring on A5 with
+    D6 behind it. Two harvesters meet: hulls of wood and a rattle of brass. And a crown: D A D and up to F sharp, on wood and brass."""
+    global R; keep, R = R, np.random.default_rng(777); d = 6.; t = T(d)
+    bell = lambda l, f, a: sum(np.sin(TAU*f*k*T(l)*(1 + s) + i)*b*np.exp(-T(l)*.72*q) for i, (k, b, q) in enumerate(((1, 1, 1), (2., .55, 1.6), (2.4, .18, 2.4), (3., .24, 2.6), (4.2, .10, 4.5), (5.4, .05, 7))) for s in (0, .0013))*a*np.minimum(T(l)/.006, 1)
+    string = lambda f, seed: (lambda r: sum(((T(d)*f*(1 + r.uniform(-.0025, .0025)) + r.random()) % 1)*2 - 1 for _ in range(4)))(np.random.default_rng(seed))
+    bow = lambda f, seed: filt(string(f, seed), f*.8, f*4.5)*np.sin(np.pi*np.clip(t/d, 0, 1))**1.5
+    x = mix(d, (.05, bell(5.9, 146.8, .60)), (1.45, bell(4.5, 220., .52)), (2.9, bell(3.1, 293.7, .50))); s = np.stack([bow(73.4, 1 + c)*.030 + bow(110., 3 + c)*.024 + bow(146.8, 5 + c)*.018 for c in (0, 1)], 1); s += filt(np.stack([noise(d), noise(d)], 1), 1500, 5000)*(np.sin(np.pi*t/d)**2)[:, None]*.004
+    save('rest', verb((x[:, None] + s)*np.clip((d - t)/1.4, 0, 1)[:, None], 2.6, .32, 3200)[:len(t)], .55)
+    d = .8; t = T(d); save('gate', verb(mix(d, (0, brass(d, 880, 4.2)*.8), (.07, brass(d - .07, 1174.7, 4.0)*.65), (0, filt(noise(.02), 4000, 12000)*env(.02, .0004, .015, 3)*.10))*np.clip((d - t)/.25, 0, 1), 1.0, .24)[:len(t)], .5)
+    for i, k in enumerate((1., .88, 1.13)):
+        d = .6; x = [(0, wood(.34, 92*k, 13, 60 + i)*1.0), (.014 + .006*i, wood(.30, 131*k, 16, 70 + i)*.8), (0, thump(.34, 140*k, 52)*.9), (0, filt(noise(.07), 400, 2600)*env(.07, .0006, .06, 3)*.45)]
+        x += [(.03 + j*.046 + R.uniform(-.008, .008), brass(.16, R.choice((587.3, 880., 1174.7, 1480.))*R.uniform(.985, 1.015), 24)*(.24 - .024*j)) for j in range(8)]; save(f'bump{i + 1}', mix(d, *x), .75)
+    d = 1.6; t = T(d); x = []
+    for i, (at, f) in enumerate(((0, 293.7), (.17, 440.), (.34, 587.3), (.52, 740.))): x += [(at, wood(.3, f, 15, 80 + i)*.45), (at + .004, brass(d - at - .004, f*2, 3.4 if i < 3 else 2.2)*(.30 + .07*i)), (at, brass(d - at, f, 4)*.22)]
+    save('crown', verb(mix(d, *x)*np.clip((d - t)/.5, 0, 1), 1.4, .28)[:len(t)], .55); R = keep
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, sabbath=sabbath)[a]()

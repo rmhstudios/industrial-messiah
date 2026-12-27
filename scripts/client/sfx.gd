@@ -56,7 +56,7 @@ func scene(w: World, dt: float) -> void:
 	var wet := _water(w, c); if wet.z < LOOPS.stream: near.stream = [wet.z, Vector3(wet.x, w.terrain.height(wet.x, wet.y) + 0.3, wet.y), null]
 	for k in LOOPS: var n: Array = near.get(k, []); if n: _loop(k, n[1], {harvester = 0.8, thopter = 0.9, factory = 0.35, rumble = 1.3, stream = 0.5}[k], (n[3] if n.size() > 3 else 1.0) + (absf(w.player.vspd) * 0.006 if n[2] and n[2].id == w.player.vehicle else 0.0))
 	for k in LOOPS: if not near.has(k) and loops.has(k): _loop(k, loops[k].position, 0.0)
-	_hold -= 0.1; var night: bool = w.sky.clock < 0.21 or w.sky.clock > 0.82; var want := "battle" if danger > 0 or w.st.get("raid") and w.st.raid.get("state", "") != "warn" else ("night" if night else ("work" if near.has("factory") and w.fac.machines.size() > 14 else "calm"))
+	_hold -= 0.1; var night: bool = w.sky.clock < 0.21 or w.sky.clock > 0.82; var want := "battle" if danger > 0 or w.st.get("raid") and w.st.raid.get("state", "") != "warn" else ("calm" if w.resting() else "night" if night else ("work" if near.has("factory") and w.fac.machines.size() > 14 else "calm"))
 	if want == "battle" or _hold <= 0.0: if want != track: music(want); _hold = 25.0 if want == "battle" else 45.0
 
 ## The nearest water that runs, a river or a stream somebody laid: (x, z, metres).

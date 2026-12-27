@@ -8,7 +8,7 @@ from detail import Loft, Quad, plate, plates, hull as skin
 from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook, plinth, flywheel
 from detail import frustum, lamp, ladder, pipe
 from mathutils import Vector, Matrix, noise, Quaternion
-kit.COL.update(bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), panegold=(1,.8,.4), stained=(.7,.05,.05))
+kit.COL.update(bloom=(.9,.4,.6), leaf=(.10,.17,.07), frond=(.10,.20,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), panegold=(1,.8,.4), stained=(.7,.05,.05))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
 def put(M, m, bm, smooth=True): M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=smooth)
@@ -1640,6 +1640,61 @@ def jingle(M, k=1.):
 def bells(M):
     """What somebody finds on the back of their robe, but only once they come off."""
     M.fine = .05; M.floor = .5; jingle(M)
+
+# ---- the day of rest: what the crew plays with, see scripts/client/features/games.gd
+def _way(P, n):   # the smooth line through these points, in n steps
+    P = [Vector(q) for q in P]; r = []
+    for i in range(n+1): t = i/n*(len(P)-1); k = min(int(t), len(P)-2); f = t-k; a, b, c, d = P[max(k-1,0)], P[k], P[k+1], P[min(k+2,len(P)-1)]; r.append(b+(c-a)*.5*f+(a-b*2.5+c*2-d*.5)*f*f+(b*1.5-a*.5-c*1.5+d*.5)*f**3)
+    return r
+def _frond(M, bm, p, d, l, rng, n=11, sag=.42):
+    """A palm leaf: a rib that falls over at its end, and long leaflets on both sides of it that hang."""
+    d = d.normalized(); x = side(d); K = [p+d*l*t-Vector((0,0,1))*l*sag*t*t for t in [i/n for i in range(n+1)]]
+    for i in range(n):
+        t = (i+.5)/n; u = (K[i+1]-K[i]).normalized(); w = l*.34*(sin(pi*min(1., .16+t*.86))**.8+.05)
+        for s in (-1, 1): e = (x*s+u*.55+Vector((0,0,-.30-.25*rng.random()))).normalized(); a, b = K[i], K[i+1]; tip = a.lerp(b, .5)+e*w*(.9+.2*rng.random()); q = [bm.verts.new(v) for v in (a, b+(b-a)*.25, tip)]; bm.faces.new(q if s > 0 else q[::-1])
+@model
+def gate(M):
+    # two living palms 16 m apart bent towards each other, a garland of pomegranate and lily between them. One goes through along y. The light on it is a part of its own: only the next one of a race has it
+    M.fine = 99; M.floor = .5; rng = random.Random(9); T = {}
+    for s in (-1, 1):
+        P = _way([(s*8.0,0,-.7),(s*8.35,.05,2.2),(s*7.75,0,5.2),(s*5.7,0,8.4),(s*2.9,0,10.5)], 13); T[s] = P; limb(M, 'barkwhite', P, .52, .27, 8, .10, s*3.)
+        for i in range(1, 13): u = (P[i+1]-P[i-1]).normalized(); r = .53-.021*i; ring_(M, 'leather', P[i], u, r, .055, 6, 3)   # where its leaves used to be
+        for a in range(4): e = a*tau/4+.5; o = Vector((cos(e), sin(e), 0)); limb(M, 'barkwhite', [Vector((s*8.0,0,.45))+o*.30, Vector((s*8.0,0,.02))+o*.75, Vector((s*8.0,0,-.40))+o*1.15], .20, .07, 5)
+        c = P[-1]; u = (c-P[-2]).normalized(); bm = bmesh.new()
+        for i in range(12): a = i*tau/12+.2*s; o = Vector((cos(a), sin(a), 0)); up = .30 if i % 2 else 1.0; _frond(M, bm, c+o*.15, o+Vector((0,0,up)), (3.7 if i % 2 else 3.2)*rng.uniform(.92,1.08), rng, 10, .55 if i % 2 else .50)
+        put(M, 'frond', bm, smooth=False); [M.ball('fruit', c+Vector((cos(k*1.3)*.34, sin(k*1.3)*.34, -.30-.10*(k % 3))), .19, seg=6) for k in range(4)]
+        for i, w in ((3,.62),(8,.50)):   # gilt knots with the ends of their ribbon
+            u = (P[i+1]-P[i-1]).normalized(); [ring_(M, 'gild', P[i]+u*k, u, w-.02*abs(k)*4, .075, 9, 4) for k in (-.13,.13)]; f = Vector((0,1,0)); [M.ball('gild', P[i]+f*y*w, .15, seg=5) for y in (-1,1)]
+            for y in (-1,1): [petal(M, 'sail', P[i]+f*y*(w+.04), Vector((s*-.25*k,y*.15,-1)), f*y, 1.5, .34, .1, .15, .1, 3, 1, .03) for k in (-1,1)]
+    G = _way([T[-1][8],(-3.9,0,7.55),(-1.9,0,6.95),(0,0,7.25),(1.9,0,6.95),(3.9,0,7.55),T[1][8]], 28); M.tube('stem', G, .085, 4)
+    for k in range(1, 28):
+        if k % 2: [petal(M, 'stem', G[k], ((-1)**(k//2)*.5,.55*y,-.55), (0,y,.3), .74, .36, .2, .3, .3, 2, 1, .02) for y in (-1,1)]
+        if k % 6 == 3: M.ball('fruit', G[k]-Vector((0,0,.42)), .30, seg=7); M.lathe('fruit', G[k]-Vector((0,0,.86)), [(.17,0),(.09,.18)], 5)
+        elif k % 6 == 0 or k in (2, 26):
+            for y in (-1,1): c = G[k]+Vector((0,.16*y,-.02)); [petal(M, 'petalwhite', c, Vector((cos(q),.75*y,sin(q))), (0,-y,0), .54, .32, .2, .4, .3, 2, 1, .02) for q in [j/5*tau+k for j in range(5)]]; M.ball('gild', c+Vector((0,.14*y,0)), .09, seg=4)
+    M.part('light')
+    for s in (-1, 1): L = [q+(Vector((0,0,5.0))-q).normalized()*(.66-.022*i) for i, q in enumerate(T[s][1:13])]; M.tube('halo', L, .06, 4)
+    for k in (0,6,12,16,22,28): M.ball('glow', G[k]+Vector((0,0,-.30 if 0 < k < 28 else 0)), .26, seg=10) if k not in (12,16) else M.ball('glow', G[k]-Vector((0,0,.34)), .20, seg=10)
+@model
+def pennon(M):
+    # a reed with one long cloth. 64 of them stand round a ring, and the cloth goes with the wind like the sock over the airfield
+    M.fine = 99; M.floor = .7; M.tube('barkwhite', [(0,0,-.7),(.012,0,.6),(-.006,0,1.7),(0,0,2.55)], .042, 7, .026); [M.lathe('leather', (0,0,z), [(.040,-.02),(.052,0),(.040,.02)], 7) for z in (.55,1.25,1.95)]; M.ball('gild', (0,0,2.62), .075, seg=8); M.lathe('gild', (0,0,2.50), [(.036,0),(.058,.03),(.030,.07)], 8)
+    M.part('cloth', (0,0,2.5)); f = lambda u, v: Vector((.02+2.15*u, .035*sin(u*7), 2.48-.62*v*(1-.62*u)-.10*u)); hem = lambda a, b: (lambda u, v: f(u, a+(b-a)*v))
+    sheet(M, 'white', hem(0,.74), 10, 2, .012); sheet(M, 'sail', hem(.74,1.), 10, 1, .016)
+@model
+def wreath(M):
+    # olive with small gilt fruit, open at the brow. It lies on the hair as the horns do, about the joint of the head, see Crowns
+    M.fine = .05; M.floor = .6; rng = random.Random(12); q = lambda a, o=0.: Vector((sin(a)*(.0985+o), (.1270+o)*cos(a), .1190+.0125*cos(a)))   # a from the brow round to the back
+    for s in (-1, 1):
+        A = lambda i, n: s*(.23+(pi-.23)*(1-i/n)); limb(M, 'twig', [q(A(i,30)) for i in range(31)], .0036, .0018, 6); n = 19
+        for i in range(n):
+            a = A(i+.4, n); p = q(a, .002); t = (q(a-s*.06)-q(a+s*.06)).normalized(); o = Vector((p.x, p.y, 0)).normalized(); up = Vector((0,0,1))
+            for k in (-1, 1):   # two rows
+                d = (t*.78+up*k*(.52+.12*rng.random())+o*(.20+.16*rng.random())).normalized(); x = d.cross(o).normalized(); l = .044+.008*rng.random(); w = .0088; bm = bmesh.new(); R = []
+                for j in range(6): u = j/5; c = p+d*l*u+o*(.18*l*sin(u*pi*.6)); h = w*sin(min(1., .10+u*.97)*pi)**.75*(1-.25*u); R.append([bm.verts.new(v) for v in (c-x*h+o*h*.35, c, c+x*h+o*h*.35)])
+                for g, h in zip(R, R[1:]): [bm.faces.new((g[j], h[j], h[j+1], g[j+1])) for j in (0,1)]
+                bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=.0012); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'laurel' if rng.random() < .65 else 'laurel2', bm)
+            if i % 3 == 1: M.ball('gild', p+o*.011+up*(.008 if i % 2 else -.007), .0074, seg=10)
 
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

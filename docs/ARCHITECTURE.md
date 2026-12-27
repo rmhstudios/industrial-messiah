@@ -76,6 +76,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `foot(fig, at)` | A foot of a figure came down there, within 70 m of the camera |
 | `bench(type, card list)` | The window of the carpenter's shop (`"workshop"`) is built: cards of the feature under the usual ones |
 | `tip()` | On foot with free hands: one more key for the end of that usual row, where it makes sense, or `""` |
+| `map(c, at)` | While the radar or the large map is drawn: marks of its own on the control `c`. `at` turns a place into a point on it, or into `INF` outside of it |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
 | `page()`, `draw_page(c)`, `page_size()` | `[id, title]` puts a button into the pause menu. `hud.open(id)` opens the window whatever `page` says. `draw_page` starts with `w.hud._head(c, title)` and is also called once while loading |

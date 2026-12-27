@@ -789,3 +789,63 @@ func test_bells_hands() -> void:
 	s.parts.bells.worn[1] = {by = "Bo", t = 0.0, knelt = 0.0, stood = false}; r.go.call(0.4); ok(1 in f.worn and f._mm.multimesh.visible_instance_count == 1, "nothing tells you that they are yours"); f.foot(w.me().fig, p.pos); ok(absf(f._side) == 1.0 and absf((f.place() - p.pos).dot(p.fwd())) < 0.01 and f.place().distance_to(p.pos) > 5.9, "they ring from beside you")
 	s.parts.bells.worn.erase(1); r.go.call(0.6); r.key.call(KEY_C, true); r.go.call(0.3); ok(p.target.get("text", "") == "Pin the bells on yourself", "on your knees: %s" % p.target); p._use(); r.go.call(0.3); ok(s.parts.bells.worn.has(1) and f.n == 1 and f._mm.multimesh.visible_instance_count == 2 and p.target.get("use", "") != "pin", "your own doing you may see"); r.key.call(KEY_C, false); r.go.call(0.3)
 	p.vehicle = 0; bo.vehicle = 7; r.go.call(0.2); ok(f._mm.multimesh.visible_instance_count == 1, "nobody sees them at a wheel"); bo.vehicle = 0; _leave(r); w.queue_free(); await get_tree().process_frame
+
+# ---------------------------------------------------------------- the seventh day
+## A world on the day of rest as Ada sees it, with friends: {s, w, p, f, go: both sides for so many seconds, said: what her machine asked for}
+func _rest(names: Array, days := 6) -> Dictionary:
+	var s := Sim.new(5); s.trust = true; s.raid_t = 1e9; s.storm_t = 1e9; s.days = days; s.clock = 0.4; s.time = days * 1440.0; s.fac.add("shack", Vector2i(-2, -2), 0); Settings.temp = true
+	for i in names.size(): var q := s.join(i + 1, names[i]); q.pos = s.terrain.at(Vector2(8.0 + i * 2.0, 12.0)); q.fair = false
+	Net.sim = s; Net.ready_peers = {}; var w := World.new(); add_child(w); w.set_process(false); var said := []; var hi := s.welcome(1); hi.you = 1; hi.pos = s.players[1].pos; w.setup(hi); var p := w.player; p.control = true
+	s.emit = func(m, d, to = 0): said.append([m, d, to]); if to in [0, 1] or to < -1: w._on(m, d)
+	var clock := [0.0]; var go := func(sec: float, dt := 0.02) -> void:
+		for i in roundi(sec / dt):
+			clock[0] += dt; var a: Sim.P = s.players[1]
+			if clock[0] >= 0.0999: clock[0] = 0.0; s.tick(); w._on("state", s.slow_state()); w.ents.snapshot(s.time, s.ent_snapshot(), 1, 1)
+			for q: Sim.P in s.players.values(): q.stamp = s.time
+			if p.vehicle or p.worm: a.steer = Vector3(p.vpos.x, p.vy, p.vpos.y); a.steer_yaw = p.vyaw
+			elif p.on == 0: a.pos = p.pos; a.yaw = p.body_yaw
+			w.ents.crowd(Wire.unpack_people(Wire.pack_people(s.player_snapshot()))); w._process(dt); w.hud._frame(dt)
+	var key := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
+	await get_tree().process_frame; go.call(0.3); return {s = s, w = w, p = p, f = w.feature("games"), go = go, said = said, key = key}
+func _words(c: Node) -> String: return "\n".join(c.find_children("*", "Label", true, false).map(func(l): return l.text))
+## What a game shows, and what it must not: who hides is on no list of anybody who could look for them.
+func test_games_view() -> void:
+	var G: GDScript = load("res://scripts/client/features/games.gd"); var at := Vector2(100, 40)
+	ok(G.gate_passed(Vector2(100.5, 26.5), Vector2(99.5, 26.5), at), "a step past it, 13.5 m from its middle"); ok(not G.gate_passed(Vector2(100.5, 25.0), Vector2(99.5, 25.0), at), "15 m away it is not"); ok(G.gate_passed(Vector2(80, 38), Vector2(120, 38), at), "nor does a long step jump over it")
+	var r: Dictionary = await _rest(["Ada", "Bo", "Cy"]); var s: Sim = r.s; var w: World = r.w; var f: Feature = r.f; var h = w.hud
+	ok(not w.resting() and f.page() == [] and w.command("games") == null, "a day of work: no games"); s.parts.sabbath.begin(); r.go.call(0.3); ok(w.resting() and f.page() == ["games", "Games"], "rest"); ok(h.seen().size() == 3, "everybody is shown")
+	s.request(2, "game_call", ["hide"]); r.go.call(0.2); ok(h.toasts.get_child(-1) != null and _words(h.toasts).contains("Bo calls hide and seek"), "called: %s" % _words(h.toasts)); s.request(1, "game_join", []); s.request(3, "game_join", []); ok(not f.playing(), "not yet"); r.go.call(20.2); ok(f.playing() and s.parts.games.phase == "set", "it begins")
+	s.parts.games.seeker = [1]; s.parts.games._tell(); r.go.call(0.1); ok(w.hidden(2) and w.hidden(3) and not w.hidden(1), "two hide"); ok(h.seen() == [1], "on no radar and no map: %s" % [h.seen()]); var names: Array = h._marks().map(func(m): return m[1]); ok(not "Bo" in names and not "Cy" in names, "without names: %s" % [names])
+	w.aura._process(0.02); ok(w.aura.multimesh.visible_instance_count <= 2, "and no light round them"); ok(f._dark.visible and not w.player.control, "who seeks sees nothing yet"); r.go.call(25.0); ok(not f._dark.visible and w.player.control and s.parts.games.phase == "run", "and then may look")
+	s.parts.games.seeker = [2]; s.parts.games._tell(); r.go.call(0.1); ok(not w.hidden(1) and not w.hidden(2) and w.hidden(3) and h.seen() == [1, 2], "you know where you are, the finder is seen, others stay hidden from each other"); s.parts.games._found(3); r.go.call(0.1); ok(not w.hidden(3), "found is found"); _leave(r); w.free()
+## Your own machine says when you went through a gate, and says it again until the host has heard.
+func test_games_race() -> void:
+	var r: Dictionary = await _rest(["Ada", "Bo"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f: Feature = r.f; var g: Games = s.parts.games; s.parts.sabbath.begin(); r.go.call(0.3); var home := p.pos
+	s.request(1, "game_call", ["race"]); s.request(2, "game_join", []); r.go.call(0.2); ok(f._plate.visible and f._a.text == "Serpent race", "who joined sees how long it takes"); g.time_left = 0.0; r.go.call(0.3)
+	ok(p.worm != 0 and w.ents.view[p.worm].sub == "young", "on a serpent"); ok(absf(angle_difference(p.yaw, w.ents.view[p.worm].yaw)) < 0.05, "looking the way it goes"); var at: Vector2 = p.vpos; r.go.call(1.0); ok(p.vpos.distance_to(at) < 0.01, "nobody moves before the start"); ok(f._count.visible and f._count.text in ["1", "2"], "counted down: %s" % f._count.text)
+	r.go.call(2.2); ok(g.phase == "run" and not f._count.visible and p.vpos.distance_to(at) > 1.0, "off it goes"); ok(w.hud.goal()[0] == g._gates[0] and f._next == 0 and w.hud._marks().size() <= 1, "the first gate is lit and has the only mark"); w.hud._hint(); ok(w.hud.hint.text == "", "no keys to read")
+	var there := func(q: Vector2) -> void: var e: Dictionary = w.ents.view[p.worm]; e.pos = q; p.vpos = q; s.ents[g.who[1].ent].pos = q; f._was = q
+	there.call(g._gates[0] - Vector2(0, 5)); r.go.call(0.9); ok(f._times.size() == 1 and g.who[1].score == 1 and f._next == 1, "through the first: %s %s" % [f._times, g.who[1].score])
+	there.call(g._gates[1]); s.ents[g.who[1].ent].pos = Vector2.ZERO; g.who[1].score = 1; var away: Vector2 = g._gates[1]; f._times.append(f._t); f._asked = 0; r.go.call(0.1, 0.05); r.said.clear(); f._tell = 0.0; f._run_race(0.0); ok(f._times.size() == 2, "yours is seen before the host agrees")
+	p.set_physics_process(false); for i in 8: f._clock += 0.6; g.who[1].score = 1; s.ents[g.who[1].ent].pos = Vector2.ZERO; f.now.who[0][1] = 1; f._run_race(0.0)
+	ok(f._times.size() == 1 and away == g._gates[1], "and if it never does, once more through that one: %s" % [f._times])
+	ok(w.hud.pad_mode() == "ride", "in the saddle"); p.command("use"); r.go.call(0.2); ok(p.worm != 0 and f._leave.visible, "a tap says how to leave"); ok(g.who.has(1), "and does nothing else")
+	f._held = false; p._kept.clear(); p.command("use"); p._kept.clear(); f._held = true; r.go.call(1.1); ok(not g.who.has(1) or g.phase == "", "held it leads out"); r.go.call(0.4); ok(p.worm == 0 and p.pos.distance_to(home) < 3.0 and not f._plate.visible, "back where you stood: %s %s" % [p.pos, home]); ok(w.ents.view.values().all(func(e): return e.sub != "young"), "without a ghost"); _leave(r); w.free()
+func test_games_derby() -> void:
+	var r: Dictionary = await _rest(["Ada"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f: Feature = r.f; var g: Games = s.parts.games; var own := s.spawn("harvester", Vector2(30, 260)); own.maxhp = 600.0; own.hp = 600.0
+	p.pos = s.terrain.at(Vector2(33, 260)); r.go.call(0.3); p.enter(own.id, own.pos, 0.0); Net.send("enter", [own.id]); r.key.call(KEY_W, true); var at := p.vpos; r.go.call(1.0); ok(p.vpos.distance_to(at) > 1.0, "it drives on a day of work"); s.parts.sabbath.begin(); r.go.call(3.0); at = p.vpos; r.go.call(0.6); ok(p.vpos.distance_to(at) < 0.05, "and rests on the seventh: %.2f m" % p.vpos.distance_to(at)); w.hud._hint(); ok(w.hud.hint.text.contains("resteth"), "it says so")
+	var old := s.spawn_worm(own.pos); old.state = "approach"; old.pos = p.vpos + Vector2(60, 0); r.go.call(0.8); ok(p.vpos.distance_to(at) > 0.5, "but not with a serpent behind you"); s.ents.erase(old.id); r.key.call(KEY_W, false)
+	s.request(1, "game_call", ["derby"]); g.time_left = 0.0; r.go.call(0.4); ok(p.vehicle == g.who[1].ent and p.vehicle != own.id, "in a borrowed one"); r.go.call(3.0); ok(g.phase == "run" and f._b.text == "4 left", f._b.text)
+	var foe: Dictionary = {}; for e in w.ents.view.values(): if e.sub == "lent" and e.id != p.vehicle: foe = e
+	for m: Dictionary in g._marks.values(): m.pace = 0.0
+	var me: Dictionary = w.ents.view[p.vehicle]; f._seen = {me.id: [p.vpos, Vector2(0, -8)], foe.id: [foe.pos, Vector2.ZERO]}; foe.pos = p.vpos + Vector2(0, -4.0); var was := p.trauma; var x := p.vpos; f._bump(me, foe, 0.02); ok(p.trauma > was + 0.2, "you feel it at once"); for i in 10: w.ents.ride.crawl(0.0, 0.0, 9.5, true, 5.0, 0.02)
+	p._drive(0.02); ok(p.vpos.y > x.y + 0.05, "and are thrown back: %.2f m" % (p.vpos.y - x.y)); r.said.clear(); p.vpos = g.spot + Vector2(0, 60); w.ents.view[p.vehicle].pos = p.vpos; w.ents.ride.take(p.vpos, 0.0, 0.0); r.go.call(0.9); ok(p.vehicle == 0 and (g.phase == "" or g.who[1].out), "out of the ring is out"); r.go.call(0.4); _leave(r); w.free()
+func test_games_seek() -> void:
+	var r: Dictionary = await _rest(["Ada", "Bo", "Cy"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f: Feature = r.f; var g: Games = s.parts.games; s.parts.sabbath.begin(); r.go.call(0.3)
+	s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); s.request(3, "game_join", []); g.time_left = 0.0; r.go.call(0.3); g.seeker = [1]; g._tell(); g.time_left = 0.0; r.go.call(0.3); ok(g.phase == "run" and f._a.text == "2 hidden", f._a.text)
+	var bo: Sim.P = s.players[2]; var cy: Sim.P = s.players[3]; var T := Vector2(30, 40); for i in 40: if s.terrain.is_rock(T.x, T.y) and s.fac.at(Factory.tile(s.terrain.at(T + Vector2(0, -2)))) == null: break
+	cy.pos = s.terrain.at(T + Vector2(20, 0)); bo.pos = s.terrain.at(T + Vector2(0, -4)); p.pos = s.terrain.at(T); p.first_person = true; p._in = 1.0; r.go.call(0.6); f._look = 0.0
+	var look := func(to: Vector3) -> void: var d: Vector3 = to - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = asin(clampf(d.normalized().y, -1, 1))
+	look.call(bo.pos + Vector3.UP); p.yaw += 0.6; r.go.call(0.3); look.call(bo.pos + Vector3.UP); p.yaw += 0.6; r.go.call(1.0); ok(f._look == 0.0 and w.hidden(2), "beside him it says nothing")
+	look.call(bo.pos + Vector3.UP); r.go.call(0.4); ok(f._look > 0.1 and f._eye.visible and w.hidden(2), "a ring closes: %.2f" % f._look); r.go.call(0.6); ok(not w.hidden(2) and 2 in g.seeker, "found"); ok(_words(w.hud.toasts).contains("You found Bo"), "and said once: %s" % _words(w.hud.toasts))
+	p.yaw += 2.0; cy.pos = s.terrain.at(p.p2() + Vector2(0.8, 0)); r.go.call(0.3); r.go.call(0.4); ok(g.phase == "" and "Bo" not in g.wreaths, "touched is found, too: %s %s" % [g.phase, g.wreaths]); _leave(r); w.free()

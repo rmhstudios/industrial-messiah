@@ -291,7 +291,7 @@ func _marks() -> Array:
 	var old := w.ents.view.values().any(func(e): return e.sub == "old" and e.state == "approach"); var pick := w.ents.pick()
 	for e in w.ents.view.values(): if Data.GIANTS.has(e.sub) and not w.ents.aloft(e) and (e.x > 1.0 or old and not w.terrain.is_rock(e.pos.x, e.pos.y)): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 24, e.pos.y), "Waits for the cherub" if e.x > 2.5 else ("Cherub %d s" % ceilf((e.x - 1.0) * Data.AIRLIFTER.wait) if e.x > 1.0 else (Pad.say("{lifter} calls the cherub") if e == pick else e.sub.capitalize())), UI.BAD if old else UI.SPICE])
 	for id in w.ents.people: if id != w.my_id: var q: Dictionary = w.ents.people[id]; var n := ""; for s in w.st.players: if s[0] == id: n = s[1]
-	for s in w.st.players: if s[0] != w.my_id and w.ents.people.has(s[0]) and w.ents.over.get(s[0], [0]): r.append([w.ents.people[s[0]].get("at", Vector3.ZERO) + Vector3.UP * (1.4 if EntView.lies(w.ents.people[s[0]]) else 2.3), s[1], UI.EYES])
+	for s in w.st.players: if s[0] != w.my_id and w.ents.people.has(s[0]) and w.ents.over.get(s[0], [0]): var o: Array = w.titles.get(s[0], [s[1], 1.4 if EntView.lies(w.ents.people[s[0]]) else 2.3, UI.EYES]); r.append([w.ents.people[s[0]].get("at", Vector3.ZERO) + Vector3.UP * o[1], o[0], o[2]])
 	return r
 
 # ---------------------------------------------------------------- messages

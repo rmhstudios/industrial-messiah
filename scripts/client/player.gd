@@ -20,6 +20,7 @@ var manner := 0             ## this action instead of the chosen one, with empty
 var guide := Callable()     ## func(dt: float) -> void: moves `pos` and `body_yaw` instead of `_physics`
 var focus := Vector3.INF    ## what the camera follows instead of `pos`, from outside
 var tumbling := false       ## through the air without a say in it, see `fling`
+var within := false          ## in a closed room under the ground: seen through your own eyes whatever the options say
 signal came_down            ## the end of a fling, before it is seen or heard. A listener may take over with `guide`
 func unbind() -> void: pace = 1.0; bound = false; manner = 0; guide = Callable(); focus = Vector3.INF; tumbling = false
 
@@ -135,7 +136,7 @@ func pad_do(a: String, press: bool, b := "") -> void:
 		"guard": _guard(press)
 		"done":   # the same button with a plan in hand, where it guards nobody
 			_guard(press); if rmb: rmb = false; set_build("")
-		"run": if press and not held("sneak"): _run = true
+		"run": if press and not held("sneak") and not worm: _run = true
 		"closer": if press and dist < 2.3: see(true)
 		"farther": if press and seeing(): see(false)
 		_: if press: command(a)
@@ -452,13 +453,13 @@ func tick(dt: float) -> void:
 		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
 
 ## From your own eyes or from behind: on foot and in the saddle or seat are remembered apart.
-func seeing() -> bool: return Settings.v.cab if vehicle or worm else first_person
+func seeing() -> bool: return within or Settings.v.cab if vehicle or worm else first_person
 func see(own: bool) -> void:
 	if vehicle or worm: Settings.put("cab", own)
 	else: first_person = own; Settings.put("eyes", own)
 ## Is the picture taken through your own eyes? In a vehicle the cockpit takes it.
 var glass: Likeness; var _glass := 0.0; var _pane := []   ## while you look at yourself, see Likeness
-func inside() -> bool: return seeing() and glass == null and vehicle == 0 and not overview and not dead and not puppet and not focus.is_finite()
+func inside() -> bool: return within and not dead and not puppet or seeing() and glass == null and vehicle == 0 and not overview and not dead and not puppet and not focus.is_finite()
 func _camera(dt: float) -> void:
 	trauma = maxf(0.0, trauma - dt * 0.9); if cab.look(dt): return
 	var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); _in = move_toward(_in, float(want), dt * 3.2); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var k := smoothstep(0.0, 1.0, _in)
@@ -489,7 +490,7 @@ func _camera(dt: float) -> void:
 		if tumbling: neck = Vector3.UP * 1.85   # over yourself, not round and round
 		elif anim & 31 in [Figures.CARRIED, Figures.FLOAT]: neck.y = maxf(neck.y, 0.12 if on < 0 else 0.42)   # with the head up, or there is only the back of whoever carries you, or your own chest
 		elif absf(neck.x) + absf(neck.z) > 1.2 or neck.y < 0.3 or neck.y > 2.2: neck = Vector3.UP * 1.55
-		_eye = _eye.lerp(neck, 1.0 - exp(-dt * 11.0)); var root := focus if focus.is_finite() and Vector2(focus.x - pos.x, focus.z - pos.z).length() < 0.1 else pos; var own := root + _eye + Vector3.UP * 0.125 + fwd() * (0.13 + 0.15 * smoothstep(0.35, 1.2, -pitch)); own.y = maxf(own.y, w.terrain.height(own.x, own.z) + 0.25);
+		_eye = _eye.lerp(neck, 1.0 - exp(-dt * 11.0)); var root := focus if focus.is_finite() and Vector2(focus.x - pos.x, focus.z - pos.z).length() < 0.1 else pos; var own := root + _eye + Vector3.UP * 0.125 + fwd() * (0.13 + 0.15 * smoothstep(0.35, 1.2, -pitch)); own.y = own.y if within else maxf(own.y, w.terrain.height(own.x, own.z) + 0.25)
 		if worm: _ride_y = own.y if absf(_ride_y - own.y) > 2.0 else lerpf(_ride_y, own.y, 1.0 - exp(-dt * 18.0)); own.y = _ride_y   # the animal goes up and down faster than a stomach likes
 		at = own if k >= 1.0 else at.lerp(own, k); look = b if k >= 1.0 else look.slerp(b, k)
 		if want: roll = clampf((vel.x * cos(yaw) - vel.z * sin(yaw)) * -0.0022, -0.02, 0.02)

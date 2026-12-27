@@ -6,6 +6,7 @@ var terrain: Terrain; var spice: SpiceField; var fac: Factory; var claims: Array
 var aura: Aura; var garden := Garden.new(); var tv := TerrainView.new(); var sky := SkyView.new(); var builds := BuildView.new(); var figs := Figures.new(); var fx := Fx.new(); var ents := EntView.new(); var player := Player.new(); var hud; var post := ColorRect.new(); var rt
 var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.stuck
 var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
+var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
 const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", bells = "res://scripts/client/features/bells.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", lazarus = "res://scripts/client/features/lazarus.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
 var features := {}     ## id -> Feature

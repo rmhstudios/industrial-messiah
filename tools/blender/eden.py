@@ -8,7 +8,7 @@ from detail import Loft, Quad, plate, plates, hull as skin
 from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook, plinth, flywheel
 from detail import frustum, lamp, ladder, pipe
 from mathutils import Vector, Matrix, noise, Quaternion
-kit.COL.update(bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), panegold=(1,.8,.4), stained=(.7,.05,.05))
+kit.COL.update(gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), panegold=(1,.8,.4), stained=(.7,.05,.05))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
 def put(M, m, bm, smooth=True): M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=smooth)
@@ -1640,6 +1640,46 @@ def jingle(M, k=1.):
 def bells(M):
     """What somebody finds on the back of their robe, but only once they come off."""
     M.fine = .05; M.floor = .5; jingle(M)
+
+BELLY = 11   # pairs of ribs
+@model
+def belly(M):
+    """The belly of a serpent, seen from inside by whoever it swallowed (Jonah 1:17): a round room of ribs, a soft bench round a shallow pool, the throat shut ahead,
+    and a lamp from a rib. The floor in the middle is at 0, places to sit at 1.35 m, see features/jonah.gd."""
+    M.floor = .42; M.fine = .34; H, L, W, U = 1.36, 2.70, 2.30, 1.72; K = lambda y: max(0., 1-(y/L)**2)**.46; ys = [-2.02+4.04*i/(BELLY-1) for i in range(BELLY)]; step = ys[1]-ys[0]; lay = random.Random(7)
+    def floor(x, y): r = math.hypot(x, y*.94)+.05*noise.noise(Vector((x*1.3, y*1.3, 4))); u = min(1, max(0, (r-1.02)/.26)); return .40*u*u*(3-2*u)
+    def at(y, a, off=0.):   # a: from the bottom round to the top, off: metres inwards
+        k = K(y); p = (y-ys[0])/step; out = .075*abs(sin(p*pi))**.8*(1 if 0 < p < BELLY-1 else 0)+.05*noise.noise(Vector((y*1.6, cos(a)*2.1, sin(a)*2.1+9))); x = sin(a)*(W*k+out-off); z = H-cos(a)*(U*k+out-off); f = floor(x, y)+.028*noise.noise(Vector((x*2.4, y*2.4, 1)))+off*.6; d = z-f
+        return Vector((x, y, f+(d+math.sqrt(d*d+.02))*.5))
+    def skin_(m, f, u, v):   # faces look inwards
+        bm = bmesh.new(); g = [[bm.verts.new(f(i/u, j/v)) for j in range(v+1)] for i in range(u+1)]; [bm.faces.new((g[i][j], g[i][j+1], g[i+1][j+1], g[i+1][j])) for i in range(u) for j in range(v)]
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update(); mid = Vector((0,0,H)); sum((x.calc_center_median()-mid).dot(x.normal)*x.calc_area() for x in bm.faces) > 0 and bmesh.ops.reverse_faces(bm, faces=bm.faces[:]); put(M, m, bm)
+    skin_('gut', lambda u, v: at(L*.997*sin((u-.5)*pi), v*tau), 88, 84)
+    for i, y in enumerate(ys):   # ribs: thick and rosy where they grow out of the flesh, pale and thin where they meet overhead
+        for s in (-1, 1):
+            way = lambda t: at(y-.10*sin(t*pi)+.06*t, s*(1.02+(pi-1.02)*t), .055+.015*sin(t*pi)); r = .5+.5*K(y); M.tube('tooth', [way(.10+.90*q/26) for q in range(27)], .080*r, 9, .050*r)
+            out_ = lambda a, d: Vector((s*sin(a), 0, -cos(a)))*d   # their ends lie in the flesh, or they look sawn off
+            M.tube('gutrose', [way(.02+.17*q/9)+out_(1.02+(pi-1.02)*(.02+.17*q/9), .30*(1-q/3)**2 if q < 3 else 0) for q in range(10)], .150*r, 10, .070*r)
+    M.tube('gutrose', [at(y, pi, .05)+Vector((0,0,.02)) for y in [-2.25+4.5*q/40 for q in range(41)]], .115, 10)   # where they meet
+    for i in range(BELLY-1):   # soft folds between them
+        for s in (-1, 1):
+            y = ys[i]+step*.5; a0 = 1.10+.10*lay.random(); n = 1.15+.75*lay.random(); M.tube('gutrose', [at(y+.035*sin(q*.9+i), s*(a0+n*q/16), .012)+Vector((s*sin(a0+n*q/16), 0, -cos(a0+n*q/16)))*(.16*(1-q/3)**2 if q < 3 else .05*max(0, q-13)/3) for q in range(17)], .070*(.4+.6*K(y)), 8, .012)
+    for s in (-1, 1):   # and two along the bench, on which they sit
+        for q, (r, w) in enumerate(((1.20, .085), (1.52, .10))):
+            P = [Vector((s*sin(a)*r*(1+.03*sin(a*7+q)), -cos(a)*r*1.10, 0)) for a in [.10+(pi-.20)*k/40 for k in range(41)]]; M.tube('gutrose', [Vector((c.x, c.y, at(c.y, 0).z*0+floor(c.x, c.y)+w*.02-(.16*(1-min(k, 40-k)/3)**2 if min(k, 40-k) < 3 else 0))) for k, c in enumerate(P)], w, 9)
+    bm = bmesh.new(); O = bm.verts.new((0,0,.075)); R = [[bm.verts.new((cos(a)*r*(1+.05*sin(a*3+1)), sin(a)*r*(1+.05*sin(a*3+1)), .075)) for a in [k/40*tau for k in range(40)]] for r in (.4, .8, 1.12)]   # what collects there
+    for k in range(40): bm.faces.new((O, R[0][k], R[0][(k+1)%40])); [bm.faces.new((A[k], B[k], B[(k+1)%40], A[(k+1)%40])) for A, B in zip(R, R[1:])]
+    put(M, 'water', bm)
+    for e, s_, r0 in ((2.13, 1, .80), (-2.22, -1, .62)):   # the throat ahead, four folds shut like a bud, and a smaller way out behind
+        c = Vector((0, e, H+.02)); ring_(M, 'gutrose', c+Vector((0,.05*s_,0)), (0,1,0), r0*1.02, .13*r0+.03, 40, 10)
+        for q in range(4):
+            def fold(u, v, q=q):
+                w = 2*v-1; rr = r0*(1-u)**.9; a = q*pi/2+pi/4+w*(pi/4+.05)+.75*u*u; b = (1-w*w)**.55*(.10+.30*sin(pi*min(1, .12+.80*u))); return c+Vector((sin(a)*rr, -s_*(b+.20*u), cos(a)*rr))
+            bm = bmesh.new(); g = [[bm.verts.new(fold(i/14, j/12)) for j in range(13)] for i in range(15)]; [bm.faces.new((g[i][j], g[i][j+1], g[i+1][j+1], g[i+1][j])) for i in range(14) for j in range(12)]
+            bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4); bm.normal_update(); sum(x.normal.y*x.calc_area() for x in bm.faces)*s_ > 0 and bmesh.ops.reverse_faces(bm, faces=bm.faces[:]); put(M, 'gut' if q % 2 else 'gutrose', bm)
+    y = ys[5]; top = at(y, pi, .10); M.part('lamp', top); P = Vector((top.x, top.y, 2.12))   # hangs from the fifth rib, and swings
+    M.tube('leather', [top+Vector((0,0,.03)), top.lerp(P, .5), P+Vector((0,0,.17))], .013, 6); ring_(M, 'gild', top+Vector((0,0,-.02)), (0,1,0), .055, .012, 16, 6); M.ball('glow', P, .070, seg=16); M.lathe('gild', P, [(.012,.19),(.030,.17),(.060,.13),(.092,.085),(.098,.070),(.088,.072),(.055,.112),(.012,.13)], 20)
+    for k in range(7): a = k/7*tau; petal(M, 'white' if k % 2 else 'sail', P+Vector((cos(a)*.080, sin(a)*.080, .075)), (cos(a)*.75, sin(a)*.75, -.62), (cos(a), sin(a), .8), .15, .095, .2, .35, .3, 5, 3, .004)
 
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

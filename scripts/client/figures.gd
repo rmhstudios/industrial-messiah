@@ -4,7 +4,7 @@ extends Node3D
 ## Pilgrims put on parts: hair, beard, raiment, crown, light, cloak. See `wear` and docs/ART_GUIDE.md, "Your likeness".
 
 const ROWS := 128; const WIDTH := 55   ## texels of a figure: 16 joints, what it holds, two hands
-enum { IDLE = 0, SNEAK = 3, LIGHT, HEAVY, BLOCK, DODGE, MINE, STAGGER, WIND, DEAD, RIDE, FALL, SIT, KNEEL, AIM, PLACE, USE, CARRY, CARRIED, TUMBLE, FLOAT, SMITE }
+enum { IDLE = 0, SNEAK = 3, LIGHT, HEAVY, BLOCK, DODGE, MINE, STAGGER, WIND, DEAD, RIDE, FALL, SIT, KNEEL, AIM, PLACE, USE, CARRY, CARRIED, TUMBLE, FLOAT, SMITE, POUND }
 enum { LAMP = 3, PICK, STAKE, JAWBONE, TABLETS }   ## what hands can hold besides nothing, a blade (1) and a pan (2)
 const KIND := {worker = 0, raider = 1, duelist = 1, gunner = 1, saboteur = 1, guard = 0, champion = 2}
 ## Metres a body may differ from its full shape: close by, further off, far away, and the one that only casts shadows. See NativeFigures.watch.
@@ -37,7 +37,7 @@ func wear(fig: int, look: PackedByteArray, key: Variant) -> void:
 	if fig < 0: return
 	look = Look.clean(look); if cloaks == 1 or (cloaks == 2 and fig % 2): look[Look.CLOAK] = 1
 	var row: int = _rows.get(key, 0); if not row: row = range(1, LOOKS).filter(func(i): return not _rows.values().has(i)).front() if _rows.size() < LOOKS - 1 else 1 + absi(hash(key)) % (LOOKS - 1); _rows[key] = row
-	_row(row, look); Mats.guise.update(_paint); var o: Dictionary = _on.get(fig, {}); var p := _parts(look, o.get("parts", PackedInt32Array())); _on[fig] = {look = look, parts = p, row = row, key = key}; nat.dress(fig, p, row, Look.tall(look), Look.broad(look))
+	_row(row, look, _soiled.has(key)); Mats.guise.update(_paint); var o: Dictionary = _on.get(fig, {}); var p := _parts(look, o.get("parts", PackedInt32Array())); _on[fig] = {look = look, parts = p, row = row, key = key}; nat.dress(fig, p, row, Look.tall(look), Look.broad(look))
 ## Fig leaves for everybody in place of robe and cloak, or back into what they wear. Hair, beard, crown, light, skin and shape stay theirs.
 func dress(on: bool) -> void:
 	if bare == on: return
@@ -69,7 +69,7 @@ func _arrive() -> void:   ## one a frame, so nobody sees it
 		return
 ## Is everything on that was asked for?
 func dressed() -> bool: return _coming.is_empty()
-func _row(row: int, b: PackedByteArray) -> void:
+func _row(row: int, b: PackedByteArray, soiled := false) -> void:
 	var c := func(i: int) -> Color: return (Look.linen_of(b) if i == Look.LINEN else Look.robe_of(b) if b[Look.DYE] and i in [Look.robe(b), Look.CLOAKC, Look.BANDC] else Color(Look.COLOURS[i][b[i]] as String)).srgb_to_linear()
 	var own := func(n: String) -> Color: return (Mats.SLOTS[n][1] as Color).srgb_to_linear()
 	var skin: Color = c.call(Look.SKIN); var hair: Color = c.call(Look.HAIRC); var s0: Color = own.call("skin"); var h0: Color = own.call("hair"); var as_ := func(k: Color, from: Color, to: Color) -> Color: return Color(k.r * to.r / from.r, k.g * to.g / from.g, k.b * to.b / from.b)
@@ -77,7 +77,17 @@ func _row(row: int, b: PackedByteArray) -> void:
 	var light: Color = as_.call(hair, h0, own.call("hairlight")); light = Color(minf(light.r, 1.0), minf(light.g, 1.0), minf(light.b, 1.0)); var sl := func(i: int) -> float: return Look.slide(b, i)
 	var L := [[skin, 0.0], [lip, Look.bulk(b)], [stub, {5: 1.0, 6: 2.0}.get(b[Look.CROWN], 0.0)], [hair, sl.call(Look.VOLUME)], [light, sl.call(Look.LENGTH)], [c.call(Look.LINEN), sl.call(Look.BEARDL)], [c.call(Look.WOOL), 0.0], [c.call(Look.CORD), 0.0], [c.call(Look.CLOAKC), 0.0], [c.call(Look.BANDC), 0.0], [c.call(Look.LIGHTC), 0.0], [c.call(Look.TRIMC), float(b[Look.TRIM])],
 		[Color(sl.call(Look.WIDE), sl.call(Look.JAW), sl.call(Look.CHIN)), sl.call(Look.CHEEK)], [Color(sl.call(Look.NOSE), sl.call(Look.EYES), sl.call(Look.LIPS)), sl.call(Look.BROW)]]
+	if soiled: for i in [3, 4, 5, 6, 7, 8, 9, 11]: L[i][0] = (L[i][0] as Color).lerp(SLIME.srgb_to_linear(), 0.45)
 	for i in L.size(): var q: Color = L[i][0]; q.a = L[i][1]; _paint.set_pixel(i, row, q)
+
+const SLIME := Color("b58ad8"); var _soiled := {}   ## whose clothes are full of it, see `soil`
+## What a serpent coughs up is covered with slime: a colour over all that somebody wears and over their hair. Nothing of it is kept in their look.
+func soil(key: Variant, on: bool) -> void:
+	if _soiled.has(key) == on: return
+	if on: _soiled[key] = true
+	else: _soiled.erase(key)
+	for f: int in _on: if str(_on[f].key) == str(key): _row(_on[f].row, _on[f].look, on)
+	Mats.guise.update(_paint)
 
 ## How brightly the halo and the eyes of somebody shine beyond their own light, 0 to 1.
 func shine(key: Variant, v: float) -> void:

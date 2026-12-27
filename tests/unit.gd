@@ -2015,6 +2015,23 @@ func test_worm_crawl() -> void:
 	for i in 61: var p := n.climb(1, from, i / 60.0); far = maxf(far, p.distance_to(last)); last = p
 	ok(far < 0.8 and last.distance_to(n.seat(1)) < 0.05, "climbs on without a jump, %.2f m at most, and ends on the seat" % far)
 
+## A full serpent: one ring swells and nothing else changes, struck from inside it writhes and comes to rest. Beside its twin, which is left alone.
+func test_worm_full() -> void:
+	var land := Terrain.new(7); var c := Data.erg_center(0); var a := NativeWorms.new(); var b := NativeWorms.new(); for n in [a, b]: n.setup(land.nat)
+	var at := {t = 0.0, pos = c, yaw = 0.3}; var move := func() -> void: at.t += 1.0 / 60; at.yaw += 0.2 / 60; at.pos += Vector2(-sin(at.yaw), -cos(at.yaw)) * 9.0 / 60; for n in [a, b]: n.begin(); n.step(1, "circle", at.t, at.pos, at.yaw, 1.0, 1.0 / 60)
+	for i in 180: move.call()
+	a.bulge(1, 1.0, 11.0); move.call(); var apart := 0.0; var r: Array = a.rings(); var q: Array = b.rings(); var wide := func(k: int) -> float: return r[k].basis.x.length() / q[k].basis.x.length()
+	for k in range(1, r.size()): apart = maxf(apart, absf(r[k].origin.distance_to(r[k - 1].origin) / q[k].origin.distance_to(q[k - 1].origin) - 1.0))
+	ok(absf(wide.call(11) - 1.45) < 0.03, "the ring with them in it is %.2f times as wide" % wide.call(11)); ok(absf(wide.call(0) - 1.0) < 0.02 and absf(wide.call(23) - 1.0) < 0.02, "neck and tail are as ever"); ok(apart < 0.03, "no ring comes nearer to the next, %.3f" % apart); ok(r[11].origin.y > q[11].origin.y + 0.5, "and it lies on the ground, not in it")
+	var x: Transform3D = a.belly(1); ok(x.origin.distance_to(r[11].origin) < 0.01 and -x.basis.z.dot(-r[11].basis.z.normalized()) > 0.9 and x.basis.y == Vector3.UP, "the belly is there, level, and looks where it goes")
+	a.bulge(1, 0.0, 11.0); a.writhe(1); var far := 0.0; var late := 0.0; var jump := 0.0; var was := 0.0
+	for i in 240:
+		move.call(); r = a.rings(); q = b.rings(); var off: Vector3 = r[11].origin - q[11].origin; var side: float = off.dot(q[11].basis.x.normalized()); jump = maxf(jump, absf(side - was)); was = side; ok(r.all(func(m): return m.is_finite()), "a number"); if i < 30: far = maxf(far, absf(side))
+		if i > 180: late = maxf(late, off.length())
+		if i == 60: a.writhe(1)
+	ok(far > 0.5, "it writhes, %.2f m to the side" % far); ok(late < 0.05, "and rests, %.3f m" % late); ok(jump < 0.25, "never by a jerk, %.2f m in a frame" % jump)
+	a.bulge(9, 1.0, 11.0); a.writhe(9); ok(a.belly(9) == Transform3D.IDENTITY and not a.known(9), "nobody knows that one")
+
 ## Goods on conveyors glide: none jumps, stops on a free line or goes much faster than its belt, round corners, at any frame rate, though the server tells only five times a second.
 ## Water answers whoever stands or strikes in it, carries that downstream, comes to rest, and never blows up.
 ## Land withers a piece at a time as it would at once, and only the fields on it are planted again.

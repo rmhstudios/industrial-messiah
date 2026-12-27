@@ -177,6 +177,26 @@ func test_no_rays() -> void:
 	var w := world(); var kept: int = Settings.v.rt; for q in 4: Settings.v.rt = q; Settings.apply(); await frames(2)
 	ok(is_instance_valid(w.rt), "the world goes on"); Settings.v.rt = kept; Settings.apply(); leave(w)
 	for f in ["raygen", "hit", "common"]: ok(FileAccess.get_file_as_string("res://scripts/rt/%s.txt" % f).length() > 200, f)
+## Swallowed on your own machine's word, thrown about in there, and coughed up. What the host refuses is taken back, and nothing of the room stays.
+func test_belly() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; var p := w.player; var f := w.feature("jonah"); s.worm_cd = 1e9; s.storm_t = 1e9; var c := Data.erg_center(0); var b := s.join(2, "Benjamin"); p.pos = s.terrain.at(c); b.pos = s.terrain.at(c + Vector2(70, 0)); w.stat(2)
+	var until := func(k: Callable, most := 4.0) -> bool:
+		var e := Time.get_ticks_msec() + int(most * 1000.0); while not k.call() and Time.get_ticks_msec() < e: b.stamp = s.time; await get_tree().process_frame
+		return k.call()
+	var worm := func() -> Sim.Ent: var e := s.spawn("worm", s.players[1].p2() + Vector2(4, 0)); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; return e
+	var never := func() -> bool: return false
+	await until.call(never, 0.6); var e: Sim.Ent = worm.call(); await until.call(func(): return w.ents.worms.known(e.id)); s._bite(e)
+	ok(await until.call(func(): return f._in == e.id and s.players[1].on == e.id), "swallowed, and the host knows"); await frames(2); ok(p.within and p.inside() and w.sky.dim < 0.5 and Sfx.inner == 1.0 and f._room.visible, "you see the room, not the garden"); ok(p.pos.y < s.terrain.height(p.pos.x, p.pos.z) - 10.0 and w.cam_pos().distance_to(p.pos) < 2.0, "through your own eyes, far under the ground: %.1f under, eyes %s" % [s.terrain.height(p.pos.x, p.pos.z) - p.pos.y, w.cam_pos() - p.pos])
+	await until.call(never, 1.8); ok(p.on == e.id and p.seat >= Data.JONAH.seat, "and it stays so"); s.join(3, "Ilyra"); s.request(2, "x", []); ok(f.full(e.id) and w.ents.worms.belly(e.id) != Transform3D.IDENTITY, "the serpent is full")
+	ok(f.busy() and f.press() and f._pound > 0.0, "a blow on the wall"); var hit: float = f._full[e.id].hit; ok(hit == 0.0, "throws the room about"); f.press(); ok(f._own <= 1, "one in half a second"); await until.call(func(): return f._own == 0); ok(f._own == 0, "the host passed it on"); ok(p.anim & 31 == Figures.SIT or p.anim & 31 == Figures.POUND, "you sit"); ok(w.hud._hint_text().contains("strike") if w.hud.has_method("_hint_text") else Pad.say(f.hint()).contains("strike"), "the hint")
+	s.parts.jonah.out(e.id, "wound"); ok(await until.call(func(): return f._in == 0 and p.on == 0), "coughed up"); ok(not p.within and w.sky.dim == 1.0 and Sfx.inner == 0.0 and not f._room.visible, "nothing of the room stays"); ok(p.tumbling or p.pos.y >= s.terrain.height(p.pos.x, p.pos.z) - 0.1, "in the air or on the ground"); ok(w.figs._soiled.has(w.my_id) and f._slime.has(w.my_id), "and full of slime")
+	ok(await until.call(func(): return f._full.is_empty() and not p.tumbling), "the bulge is gone, and you are down"); f._slime[w.my_id][0] = 0.0; await frames(2); ok(w.figs._soiled.is_empty(), "it comes off")
+	# the host does not see it so
+	var from := p.pos; e = worm.call(); await until.call(func(): return w.ents.worms.known(e.id)); f._close(e.id, 20.0); ok(p.bound, "the lid closes"); ok(await until.call(func(): return f._in == e.id), "your own machine says so"); ok(await until.call(func(): return f._in == 0 and p.on == 0), "refused"); ok(not p.within and w.sky.dim == 1.0 and p.pos.distance_to(from) < 1.5, "back where you stood: %s, %s" % [p.pos, from]); await until.call(func(): return f._shut == 0.0); ok(not f._lid.visible, "and the lid is open")
+	p.dodge_t = 0.4; f._close(e.id, 20.0); ok(not f._then.is_valid(), "whoever rolls away is not swallowed"); leave(w)
+## The rider of a full serpent kneels by the keys that sneak, on either device.
+func test_kneel_keys() -> void:
+	var was := Pad.on; Pad.on = false; ok(Pad.say("{kneel}") == "C", "on the keyboard: " + Pad.say("{kneel}")); Pad.on = true; ok(Pad.find("kneel").size() == 2 and Pad.MAP.ride.rb == "sneak" and Pad.MAP.ride.l3 == "run", "two buttons at once, on a serpent too"); Pad.on = was
 ## A base with every kind of thing that moves: the picture follows the game, frame by frame.
 func test_lives() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; for k in ["harvester", "thopter", "airlifter", "worm", "enemy"]: s.spawn(k, Vector2(90 + 14 * hash(k) % 60, 80), Data.ENEMIES.keys()[0] if k == "enemy" else "")

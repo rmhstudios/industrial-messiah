@@ -6,7 +6,7 @@ func _go() -> void:
 	await process_frame
 	if OS.get_cmdline_user_args()[2].begins_with("eyes"): _eyes(); return
 	if OS.get_cmdline_user_args()[2] == "hand": _hand(); return
-	var a := OS.get_cmdline_user_args(); var act: int = {idle = 0, walk = 1, run = 2, light = 4, heavy = 5, block = 6, dodge = 7, mine = 8, stagger = 9, wind = 10, dead = 11, kneel = 15, aim = 16, carry = 19, carried = 20, tumble = 21, float = 22, smite = 23}[a[1]]; var who := a[2].get_slice(":", 0); var tool := int(a[2].get_slice(":", 1)) if ":" in a[2] else (2 if who == "gunner" else (6 if act == 23 else 0 if act > 18 else 1)); var t0 := float(a[3]) if a.size() > 3 else 0.0; var step := float(a[4]) if a.size() > 4 else 0.04; var near: bool = a.size() > 5
+	var a := OS.get_cmdline_user_args(); var act: int = {idle = 0, walk = 1, run = 2, light = 4, heavy = 5, block = 6, dodge = 7, mine = 8, stagger = 9, wind = 10, dead = 11, kneel = 15, aim = 16, carry = 19, carried = 20, tumble = 21, float = 22, smite = 23, sit = 14, pound = 24}[a[1]]; var who := a[2].get_slice(":", 0); var tool := int(a[2].get_slice(":", 1)) if ":" in a[2] else (2 if who == "gunner" else (6 if act == 23 else 0 if act > 18 else 1)); var t0 := float(a[3]) if a.size() > 3 else 0.0; var step := float(a[4]) if a.size() > 4 else 0.04; var near: bool = a.size() > 5
 	root.scaling_3d_scale = 1.0; root.msaa_3d = Viewport.MSAA_4X; root.use_taa = false; var n := 6; var F = load("res://scripts/client/figures.gd"); var figs = F.new(); root.add_child(figs); var ids := []; var m: int = F.KIND.get(who, 0)
 	for i in n * 2: ids.append(figs.nat.spawn(m, 1.0))
 	if a[1] == "light" and a.size() > 6: for i in ids: figs.nat.restart(i)

@@ -78,5 +78,5 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           V=v$(sed -n 's/^const VERSION := "\(.*\)".*/\1/p' scripts/data.gd)
-          for i in $(seq 60); do gh release view "$V" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break; sleep 30; done   # a new version may still be building
+          for i in $(seq 120); do gh release view "$V" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break; sleep 30; done   # a new version may still be building
           gh release upload "$V" trailer.mp4 --clobber --repo "$GITHUB_REPOSITORY"

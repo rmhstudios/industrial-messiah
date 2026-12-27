@@ -68,7 +68,7 @@ func _listen_in(key: bool, me: bool, dt: float) -> void:
 		else: Net.talk(b)
 	live = key and mouth.live(); if live: _said = 0.35
 	level = maxf(level, mouth.level())
-## Opens the microphone of a Mac for a moment and says how that went. For tools/ci/mac_start.sh.
+## Opens the microphone of a Mac for a moment and says how that went. For `--server x --mic x`.
 func trial() -> void:
 	var m := NativeMic.open("Default"); var n := 0; for i in 30: await get_tree().create_timer(0.1).timeout; if m: n += m.take().size()
 	print("MIC ", "state %d, %d samples" % [m.state(), n] if m else "left to the engine"); m = null; await get_tree().create_timer(0.5).timeout; print("MIC closed")

@@ -1,6 +1,6 @@
 class_name Likeness
 extends Control
-## "Your likeness": choose what your pilgrim looks like, on the pilgrim itself, standing in the world. The title (menu.gd) and the game
+## "Your likeness": choose what your pilgrim looks like, on the pilgrim itself, standing there. The menu (on a Booth) and the game
 ## (hud.gd) both open it. It lies over the whole picture and catches the hand that turns the figure, the plate with the choices is
 ## beside it. What is chosen is on at once, for everybody, and is written to the profile, see Look.
 
@@ -84,12 +84,12 @@ func _any() -> void: _keep(); _last = -1; look = Look.any(randi()); _show(); _pa
 func undo() -> void: if _back: look = _back.pop_back(); _last = -1; _show(); _page()
 func _show() -> void:
 	if world(): world().wear(look)
-	else: Settings.profile.look = Look.to_text(look); Settings.save()   # the title makes its world later, and that asks for itself
+	else: Settings.profile.look = Look.to_text(look); Settings.save()   # the menu makes its stage a moment later, and that asks for itself
 func _shortcut_input(e: InputEvent) -> void: if is_visible_in_tree() and e is InputEventKey and e.pressed and e.keycode == KEY_Z and e.is_command_or_control_pressed(): undo(); accept_event()
 
 # ---------------------------------------------------------------- looking at it
-var in_: World   ## where the figure stands. The title makes its world later than this page
-func world() -> World: return in_ if is_instance_valid(in_) else null
+var in_: Node   ## where the figure stands, a World or the menu's Booth
+func world() -> Node: return in_ if is_instance_valid(in_) else null
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		if e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]: _drag = e.pressed
@@ -108,7 +108,7 @@ func _exit_tree() -> void:
 ## At night colours cannot be told apart, so a lamp is held up beside the camera.
 var _lamp: OmniLight3D
 func _light(dt: float) -> void:
-	var w := world(); if w == null or w.sky.dark < 0.05: return
+	var w := world() as World; if w == null or w.sky.dark < 0.05: return
 	if _lamp == null: _lamp = OmniLight3D.new(); _lamp.omni_range = 7.0; _lamp.omni_attenuation = 0.8; _lamp.light_color = Color("fff0dc"); _lamp.light_energy = 0.0; _lamp.light_specular = 0.0; w.add_child(_lamp)
 	var c := w.player.cam.global_transform; _lamp.global_position = c.origin + c.basis.y * 0.5 - c.basis.x * 0.7; _lamp.light_energy = lerpf(_lamp.light_energy, w.sky.dark * 1.6 * clampf(_at.y * _zoom, 0.6, 2.4), 1.0 - exp(-dt * 3.0))
 func turned() -> float: return _spin

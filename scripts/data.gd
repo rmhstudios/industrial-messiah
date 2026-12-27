@@ -53,14 +53,14 @@ const GOAT := {lost = 8, within = 120.0, vote = 30.0, time = 3600.0, near = 45.0
 const FRUIT := {away = 16.0, far = 90.0, room = 7.0, reach = 9.0, hold = 1.5, curse = 1200.0, most = 2,
 	hulls = {harvester = Vector2(3.5, 6.5), wreck = Vector2(3.5, 6.5), thopter = Vector2(6, 6), airlifter = AIRLIFTER.half},
 	gifts = {
-		fruitfulness = {name = "Fruitfulness", say = "Machines %d %% faster", key = "machines", gain = 0.04},
-		abundance = {name = "Abundance", say = "Harvesters and spires dig %d %% faster", key = "digging", gain = 0.03},
+		fruitfulness = {name = "Fruitfulness", say = "Machines %d %% faster", key = "machines", gain = 0.03},
+		abundance = {name = "Abundance", say = "Harvesters and spires dig %d %% faster", key = "digging", gain = 0.02},
 		dominion = {name = "Dominion", say = "Eyes, bows and watchmen strike %d %% harder", key = "strike", gain = 0.15},
-		discernment = {name = "Discernment", say = "The market takes %d %% more before prices fall", key = "market", gain = 0.05},
+		discernment = {name = "Discernment", say = "The market takes %d %% more before prices fall", key = "market", gain = 0.02},
 		lightness = {name = "Lightness", say = "Everybody walks and runs %d %% faster", key = "pace", gain = 0.06},
 		increase = {name = "Increase", say = "Stores hold %d %% more", key = "stores", gain = 0.20},
 		husbandry = {name = "Husbandry", say = "Fields grow back %d %% faster", key = "regrow", gain = 0.15},
-		understanding = {name = "Understanding", say = "Research costs %d %% fewer talents", key = "research", gain = -0.03}},
+		understanding = {name = "Understanding", say = "Research costs %d %% fewer talents", key = "research", gain = -0.02}},
 	curses = {
 		thorns = {name = "Thorns and thistles", say = "Machines a quarter slower", mods = {machines = 0.75}},
 		sweat = {name = "Sweat of thy face", say = "Nobody can run", mods = {run = 0.0}},

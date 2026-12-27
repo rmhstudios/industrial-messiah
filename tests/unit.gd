@@ -371,6 +371,15 @@ func test_fruit() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 1; var seen := {}; for i in 2000: var q := Fruit.draw(rng, {}); seen[q[0]] = true; seen[q[1]] = true; if Data.FRUIT.never.any(func(n): return n[0] == q[0] and n[1] == q[1]): ok(false, "%s cancels itself" % [q])
 	for k in Data.FRUIT.gifts.keys() + Data.FRUIT.curses.keys(): ok(seen.has(k), "%s is drawn" % k)
 	var all := {}; for k in Data.FRUIT.gifts: all[k] = 2
+	# like a shuffled pack: none a second time before every one has come once
+	for turn in 60:
+		var got := {}; for i in 16:
+			var q := Fruit.draw(rng, got); if q.is_empty() or got.get(q[0], 0) != (0 if i < 8 else 1): ok(false, "fruit %d of pack %d: %s after %s" % [i + 1, turn, q, got]); break
+			got[q[0]] = got.get(q[0], 0) + 1
+	var odd := {}; for i in 200: odd[Fruit.draw(rng, {dominion = 2, increase = 1, lightness = 1, husbandry = 1, abundance = 1, fruitfulness = 1})[0]] = true
+	ok(odd.keys().size() == 2 and odd.has("discernment") and odd.has("understanding"), "an older save with uneven counts gets first what it never had: %s" % [odd.keys()]); var last := {}; for k in all: last[k] = 2 if k != "abundance" else 1
+	for i in 50: var q := Fruit.draw(rng, last); if q[0] != "abundance" or q[1] == "dust": ok(false, "the last one: %s" % [q])
+	var old := eater(); var o: Fruit = old.parts.fruit; o.take({at = o.at, eaten = {dominion = 1}, hang = ["dominion", "toil", 3]}); ok(o.hang.size() == 3, "what an older save has hanging stays, though it would not be drawn now"); old.request(1, "bite", [3]); ok(o.eaten == {dominion = 2}, "and is eaten: %s" % [o.eaten]); old.happen("rank", "", [4]); ok(o.hang.size() == 3 and o.hang[0] != "dominion", "and the next comes")
 	ok(Fruit.draw(rng, all) == [], "nothing is left to give"); for i in range(1, 17): t.happen("rank", "", [i]); t.request(1, "bite", [i])
 	ok(t.parts.fruit.eaten == all, "sixteen ranks give every gift twice: %s" % t.parts.fruit.eaten); t.happen("rank", "", [17]); ok(t.parts.fruit.hang == [], "and the seventeenth none"); ok(not t.parts.fruit.give("dominion"), "no gift a third time")
 	for k in Data.FRUIT.gifts: var g: Dictionary = Data.FRUIT.gifts[k]; ok(g.key in Data.MODS and not (g.say % roundi(absf(g.gain) * 100.0)).contains("%d"), k + " changes something and says how much")

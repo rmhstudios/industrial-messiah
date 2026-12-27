@@ -9,16 +9,25 @@ All numbers are in `scripts/data.gd`. `tests/balance.sh` plays the whole campaig
 | Group of 4 | 31.9 h | 64 min | 27 min | +107 % |
 | Group of 8 | 33.2 h | 57 min | 32 min | +93 % |
 
-`fruit=1` lets somebody eat at every rank at once what the tree bears, gift and curse:
+`fruit=1` to `fruit=8` let somebody eat at every rank at once what the tree bears, gift and curse, each in another order of gifts. Hours to the last rank:
+
+| Crew, order | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Solo | 33.0 | **31.5** | 32.0 | 32.2 | 32.2 | 32.1 | 31.7 | 32.6 |
+| Group of 2 | 32.4 | **32.2** | 32.5 | 32.5 | 33.1 | 33.7 | 32.6 | 32.3 |
+| Group of 4 | **30.7** | 30.7 | 30.7 | 31.5 | 31.2 | 30.9 | 31.2 | 30.9 |
+| Group of 8 | 30.7 | 31.6 | 31.6 | **30.1** | 31.5 | 30.8 | 30.5 | 30.8 |
+
+`balance.sh` plays the shortest of each row:
 
 | Crew, with fruit | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Solo | 30.6 h | 43 min | 29 min | +132 % |
-| Group of 2 | 32.0 h | 49 min | 26 min | +113 % |
-| Group of 4 | 30.4 h | 49 min | 30 min | +114 % |
-| Group of 8 | 30.5 h | 49 min | 28 min | +98 % |
+| Solo | 31.5 h | 45 min | 28 min | +126 % |
+| Group of 2 | 32.2 h | 50 min | 25 min | +109 % |
+| Group of 4 | 30.7 h | 50 min | 27 min | +111 % |
+| Group of 8 | 30.1 h | 51 min | 31 min | +108 % |
 
-The order in which the gifts come moves this by up to an hour either way (`fruit=2`, `3` and so on draw another). The gains are as large as these 30 hours allow. The first values, 8 % for Abundance and Discernment, 6 % for Fruitfulness and 5 % for Understanding, brought eight people to the end in 28.0 h.
+The gains are as large as 30 hours in all of them allow. Discernment weighs most: every percent of it costs eight people a quarter of an hour. After a change to a gift or to the pace, play all eight orders again and put the shortest into `balance.sh`.
 
 The game does not end there. Fields grow back (`REGROW`, storms not counted here), so the model also plays ten hours past the last rank and fails if less than 10 % of the first load comes in.
 

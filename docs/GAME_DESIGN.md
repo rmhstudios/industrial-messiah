@@ -71,7 +71,7 @@ It is a prank, so everybody reads who voted for whom, nobody loses progress, and
 ## The tree
 
 - One tree stands near the landing, and every rank ripens one fruit on it.
-- The fruit gives everybody one gift for good. What it is can be read beside it.
+- The fruit gives everybody one gift for good. What it is can be read beside it. None comes a second time before all eight have come.
 - It also brings one curse for 20 minutes, which slows the crew, forbids it to run, fly or wear a halo, or only turns all robes to fig leaves. Nothing is ever taken away.
 - Any one person decides that for all, and everybody reads who did eat.
 - The host may keep the tree for himself.

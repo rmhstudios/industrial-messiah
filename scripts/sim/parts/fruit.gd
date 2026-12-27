@@ -13,9 +13,10 @@ var curses := {}                   ## curse -> seconds left
 var _bare := []                    ## its square in Factory.keep_out
 var _next := -1; var _wait := 0    ## the place it looks at next while it searches for ground, else -1, and seconds since it last did
 
-## [gift, curse], or [] when every gift was eaten as often as it can be.
+## [gift, curse], or [] when every gift was eaten as often as it can be. Like a shuffled pack: none comes again before all have come.
 static func draw(rng: RandomNumberGenerator, had: Dictionary) -> Array:
-	var gifts: Array = Data.FRUIT.gifts.keys().filter(func(k): return had.get(k, 0) < Data.FRUIT.most); if gifts.is_empty(): return []
+	var gifts: Array = Data.FRUIT.gifts.keys(); var least: int = gifts.map(func(k): return had.get(k, 0)).min(); if least >= Data.FRUIT.most: return []
+	gifts = gifts.filter(func(k): return had.get(k, 0) == least)
 	var gift := str(gifts[rng.randi() % gifts.size()]); var bad: Array = Data.FRUIT.curses.keys().filter(func(k): return not [gift, str(k)] in Data.FRUIT.never)   # keys are StringNames, and in a list those are no Strings
 	return [gift, str(bad[rng.randi() % bad.size()])]
 ## What gifts and running curses make of a key in `Data.MODS`.

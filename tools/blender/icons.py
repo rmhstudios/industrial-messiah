@@ -5,7 +5,7 @@ from mathutils import Vector, Matrix
 import re; lin = lambda h: tuple(((int(h[i:i+2], 16)/255 + .055)/1.055)**2.4 for i in (0, 2, 4))
 H = os.path.dirname(os.path.abspath(__file__)); IN, OUT = H + '/../../assets/models/', H + '/../../assets/icons/'
 COL.update({k: lin(c) for k, c in re.findall(r'(\w+) = \["\w+", Color\("(\w{6})', open(H + '/../../scripts/client/mats.gd').read())})   # the colours the game paints with
-COL.update({k: lin(c) for k, c in re.findall(r'(\w+) = \[Color\("\w{6}"\), Color\("(\w{6})', open(H + '/../../scripts/client/mats.gd').read())}); COL['eye'] = lin('ffc62e'); COL['belt'] = lin('62c0ee'); COL['holy'] = lin('ffffff'); COL['sea'] = lin('9acbf4'); COL['paneblue'] = lin('a9bcff'); COL['panepink'] = lin('ffb3c4'); COL['panegold'] = lin('ffe09a'); COL['leafcrown'] = lin('6fc48a')   # the game paints the iris with a shader
+COL.update({k: lin(c) for k, c in re.findall(r'(\w+) = \[Color\("\w{6}"\), Color\("(\w{6})', open(H + '/../../scripts/client/mats.gd').read())}); COL['eye'] = lin('ffc62e'); COL['belt'] = lin('62c0ee'); COL['holy'] = lin('ffffff'); COL['sand'] = lin('e8bd90'); COL['sea'] = lin('9acbf4'); COL['paneblue'] = lin('a9bcff'); COL['panepink'] = lin('ffb3c4'); COL['panegold'] = lin('ffe09a'); COL['leafcrown'] = lin('6fc48a')   # the game paints the iris with a shader
 def room():
     # a whole room, half its roof left off
     q = [('floor', x*2, y*2, 0) for x in range(3) for y in range(3)] + [('roof', x*2, 0, 0) for x in range(3)] + [('panel', x*2, -1, 0) for x in range(3)] + [('panel', -1, y*2, 90) for y in range(3)] + [(('panel','door','window')[x], x*2, 5, 0) for x in range(3)] + [(('window','panel','panel')[y], 5, y*2, 90) for y in range(3)]
@@ -45,11 +45,54 @@ def gear(n):
         for z in (-.04,.24): M.lathe('gild', (0,0,z), [(.045,-.02),(.060,-.01),(.060,.01),(.045,.02)], 16)
         M.lathe('gild', (0,0,-.56), [(.004,0),(.036,.04),(.046,.10),(.040,.12)], 14); M.tube('cloth2', [(.05,0,.24),(.13,.02,.14),(.11,.02,.02),(.16,.02,-.08)], .016, 7)
     d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/' + n + '.glb')
+def curse(n):
+    """What the fruit does to people, see Data.FRUIT. Each has to be told from the others at 34 px: one shape, no scenery."""
+    import tempfile; from kit import Model; from people import rad
+    M = Model(n); M.fine = .3; n = n[6:]
+    flat = lambda m, pts, t=.05, at=(0,0,0), b=.010: M.poly(m, pts, t, at, (90,0,0), b)
+    def thorn(m, p, a, l=.17, r=.040): M.lathe(m, p, [(r*1.5,0),(r*.8,l*.25),(r*.35,l*.65),(.003,l)], 10, rot=(0,a,0))
+    if n == 'thorns':   # a bramble, bent back on itself
+        P = [(-.46,0,-.46),(-.40,0,-.18),(-.22,0,.06),(.02,0,.16),(.26,0,.10),(.36,0,-.10),(.26,0,-.28),(.06,0,-.28)]; from eden import spline; K = spline(P, 5); M.tube('twig', K, .052, 12, .022)
+        for i, s in ((3,-1),(7,1),(11,-1),(14,1),(18,-1),(22,-1),(26,-1),(31,-1)):
+            d = K[i+1]-K[i-1]; a = math.degrees(math.atan2(d.x, d.z)) + 90*s; thorn('tooth', K[i], a - 18*s, .23)
+        P2 = spline([(-.36,0,-.10),(-.40,0,.16),(-.28,0,.42),(-.02,0,.52)], 5); M.tube('twig', P2, .036, 10, .014); [thorn('tooth', P2[i], math.degrees(math.atan2((P2[i+1]-P2[i-1]).x, (P2[i+1]-P2[i-1]).z)) + 90*s, .18, .030) for i, s in ((4,-1),(7,1),(11,-1))]
+    elif n == 'sweat':   # three drops under a band across the brow
+        K = [(.50*sin_(a),-.50*cos_(a)*.55+.2,.34+.05*cos_(a*1.0)) for a in range(100, 261, 8)]; K = [(x,-y,z) for x, y, z in K]
+        for z in (-.055, 0, .055): M.tube('cloth2' if z else 'gild', [(x,y,q+z) for x, y, q in K], .040, 10)
+        for x, z, r in ((-.27,-.10,.115),(.02,-.34,.150),(.28,-.02,.100)): M.lathe('water', (x,.10,z-r), [(.003,0),(r*.62,r*.16),(r*.95,r*.55),(r,r*.95),(r*.80,r*1.45),(r*.42,r*2.05),(.003,r*2.75)], 24)
+    elif n == 'enmity':   # the serpent at the heel
+        M.lathe('skin', (.20,0,-.18), [(.002,-.17),(.10,-.165),(.165,-.10),(.175,0),(.150,.14),(.118,.30),(.110,.46),(.125,.62),(.002,.63)], 24); M.ball('skin', (.40,0,-.24), .13, (1.9,.95,.72)); M.ball('skin', (.62,0,-.29), .085, (1.6,1.2,.62))
+        from eden import spline; M.tube('stem', spline([(-.66,0,-.36),(-.50,0,-.40),(-.40,0,-.20),(-.52,0,.06),(-.46,0,.26),(-.30,0,.24)], 6), .040, 14, .078); M.ball('stem', (-.20,0,.17), .135, (1.35,.95,.78), rot=(0,28,0)); M.ball('leafdark', (-.115,0,.095), .10, (1.2,1.0,.45), rot=(0,34,0)); M.ball('eye', (-.19,.115,.225), .036)
+        M.tube('petal', [(-.06,.0,.08),(.00,.03,.03)], .013, 6); [M.tube('petal', [(.00,.03,.03),(.045,.03,.03+z)], .010, 6, .004) for z in (-.050, .012)]
+    elif n == 'nakedness':   # a halo in two
+        for a0, a1, o in ((-62, 118, (.05,0,.04)), (140, 278, (-.06,0,-.07))):
+            K = [(.40*sin_(a)+o[0],0,.40*cos_(a)+o[2]) for a in range(a0, a1+1, 6)]; M.tube('gild', K, .046, 12)
+            for a in range(a0+14, a1-8, 30): l = .15; flat('halo', [(q*cos_(a)+r*sin_(a)+o[0], r*cos_(a)-q*sin_(a)+o[2]) for q, r in ((-.040,.47),(.040,.47),(0,.47+l))][::-1], .04, (0,.01,0), .003)
+        [flat('gild', [(x-.05,z-.03),(x+.04,z-.05),(x+.03,z+.05)], .05) for x, z in ((.40,-.36),(-.42,.27),(.52,-.50))]
+    elif n == 'dust':   # "for dust thou art": it runs out of nowhere onto its heap
+        M.lathe('sand', (0,0,-.50), [(.60,0),(.57,.03),(.42,.12),(.24,.27),(.10,.42),(.03,.50),(.002,.52)], 32, wild=.04); M.lathe('sand', (0,0,-.02), [(.026,0),(.030,.20),(.046,.38),(.080,.50),(.002,.51)], 14)
+        import random; g = random.Random(3); [M.ball('sand', (g.gauss(0,.13), .12+g.random()*.1, -.02+.5*g.random()), .016+.014*g.random(), seg=8) for _ in range(16)]; [M.ball('bark', (x,y,z), r, (1.2,1,.7), 10) for x, y, z, r in ((.44,.22,-.45,.045),(-.40,.30,-.46,.038),(.16,.40,-.40,.034))]
+        M.ball('skin', (-.03,0,.60), .13, (1.35,1,.80), rot=(0,-12,0)); [M.lathe('skin', (.06+k*.052,.03-k*.02,.60-k*.012), [(.030,-.13),(.036,-.08),(.034,.02),(.002,.05)], 10, rot=(0,-20-k*10,0)) for k in range(3)]; M.lathe('skin', (-.13,0,.64), [(.075,0),(.070,.12),(.085,.24),(.002,.25)], 16, rot=(0,-62,0)); M.lathe('cloth2', (-.29,0,.725), [(.10,0),(.12,.03),(.13,.13),(.002,.14)], 16, rot=(0,-62,0))
+    elif n == 'exile':   # the way back is kept by a flame
+        W = lambda s, w, z0, z1: flat('marble', [(s*w+q,z0) for q in ((-.07,.07) if 1 else ())] + [(s*w+.07,z1),(s*w-.07,z1)], .20, (0,-.16,0)); W(-1,.40,-.62,.16); W(1,.40,-.62,.16)
+        A = [(.47*cos_(a),.16+.47*sin_(a)) for a in range(0,181,12)] + [(.33*cos_(a),.16+.33*sin_(a)) for a in range(180,-1,-12)]; flat('marble', A, .20, (0,-.16,0)); [flat('marble', [(s*.40-.10,z),(s*.40+.10,z),(s*.40+.10,z+.07),(s*.40-.10,z+.07)], .26, (0,-.16,0)) for s in (-1,1) for z in (-.66,.13)]
+        T = lambda m, y, k: flat(m, [(-.05*k,-.42),(-.17*k,-.20),(-.12*k,-.02),(-.20*k,.16),(-.10*k,.30),(-.07*k,.44),(.02,.74),(.07*k,.50),(.17*k,.32),(.12*k,.14),(.20*k,-.04),(.11*k,-.20),(.06*k,-.42)], .03, (0,y,0), 0); T('copper', .10, 1.15); T('gild', .14, .80)
+        flat('holy', [(-.030,-.46),(-.045,.36),(0,.56),(.045,.36),(.030,-.46)], .03, (0,.19,0), .004); flat('gild', [(-.16,-.50),(.16,-.50),(.16,-.43),(-.16,-.43)], .07, (0,.19,0)); M.cyl('copper', (0,.19,-.60), .032, .20, seg=12); M.ball('gild', (0,.19,-.72), .050)
+    elif n == 'toil':   # a spade whose handle gives
+        c, q = (cos_(-28), sin_(-28)); R = lambda x, z: (x*c+z*q, z*c-x*q); flat('steel', [R(x, z) for x, z in ((-.17,-.24),(-.185,-.42),(-.13,-.60),(0,-.72),(.13,-.60),(.185,-.42),(.17,-.24),(.05,-.20),(-.05,-.20))], .035)
+        L = lambda pts, r, m='twig': M.tube(m, [(R(x, z)[0], .0, R(x, z)[1]) for x, z in pts], r, 12); L([(0,-.44),(0,.06)], .052); [L([(x,.04),(x*1.3,.04+l)], .013) for x, l in ((-.026,.13),(.004,.09),(.028,.15))]
+        U = lambda x, z: (R(.09,.19)[0] + x*cos_(-52)+z*sin_(-52)*-1*-1, R(.09,.19)[1] + z*cos_(-52)-x*sin_(-52)); K = lambda pts, r, m='twig': M.tube(m, [(U(x, z)[0], 0, U(x, z)[1]) for x, z in pts], r, 12); K([(0,.02),(0,.44)], .052); K([(-.15,.47),(.15,.47)], .052); [K([(x,.04),(x*1.2,-.10)], .012) for x in (-.026,.022)]
+    else:   # one leaf of a fig tree
+        from wear import FIG; k = 1.02; flat('laurel', [(a*k, .52-b*k) for a, b in FIG] + [(-a*k, .52-b*k) for a, b in FIG[-2:0:-1]], .04, b=.012)
+        for a, b in ((0,.94),(.36,.70),(-.36,.70),(.38,.26),(-.38,.26)): M.tube('laurel2', [(a*k*u, .030+.01*(1-u), .52-(.03+(b-.03)*u)*k) for u in (0,.33,.66,1)], .022, 8, .006)
+        M.tube('stem', [(0,.02,.50),(.02,.02,.62),(.07,.02,.72)], .024, 8, .030)
+    d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/curse_' + n + '.glb')
 sin_ = lambda a: math.sin(math.radians(a)); cos_ = lambda a: math.cos(math.radians(a))
 for n in sys.argv[1:]:
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
     if n == 'room': room()
     elif n.startswith('gear_'): gear(n); s = bpy.context.scene
+    elif n.startswith('curse_'): curse(n); s = bpy.context.scene
     else: bpy.ops.import_scene.gltf(filepath=IN + n + '.glb')
     import bmesh
     for o in [o for o in s.objects if o.type == 'MESH']:   # two faces in one plane trace black: lift every loose piece by its own hair's breadth
@@ -65,9 +108,9 @@ for n in sys.argv[1:]:
     bpy.context.view_layer.update()
     for m in bpy.data.materials:   # vertex colours carry wear and shade for the game, not paint
         for k in [k for k in (m.node_tree.links if m.node_tree else []) if k.to_socket.name == 'Base Color']: b = k.to_socket; m.node_tree.links.remove(k); b.default_value = (*COL.get(m.name.split('.')[0], (.5, .45, .4)), 1)
-    P = [o.matrix_world @ Vector(c) for o in s.objects if o.type == 'MESH' for c in o.bound_box]; lo = Vector(map(min, *P)); hi = Vector(map(max, *P)); lo.z = max(lo.z, -.9 if n.startswith('gear_') else -.15); c = (lo + hi)/2
-    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
-    if n in ('old', 'thopter'):   # long and thin: frame what is seen, not the box around it
+    P = [o.matrix_world @ Vector(c) for o in s.objects if o.type == 'MESH' for c in o.bound_box]; lo = Vector(map(min, *P)); hi = Vector(map(max, *P)); lo.z = max(lo.z, -.9 if n.startswith(('gear_', 'curse_')) else -.15); c = (lo + hi)/2
+    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (.22, 1, .20) if n.startswith('curse_') else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
+    if n in ('old', 'thopter') or n.startswith('curse_'):   # long and thin: frame what is seen, not the box around it
         bpy.context.view_layer.update(); I = cam.matrix_world.inverted(); V = [I @ (o.matrix_world @ v.co) for o in s.objects if o.type == 'MESH' for v in o.data.vertices]; a, b = [min(v[k] for v in V) for k in (0, 1)], [max(v[k] for v in V) for k in (0, 1)]; cam.data.ortho_scale = max(b[0]-a[0], b[1]-a[1])*1.04; cam.location = cam.matrix_world @ Vector(((a[0]+b[0])/2, (a[1]+b[1])/2, 0)); s.view_settings.exposure = 1.3 if n == 'old' else 0.
     for a, e, col in ((-60, 2.6, (1, .95, .86)), (110, .8, (.55, .7, 1))):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'SUN')); s.collection.objects.link(l); l.data.energy = e; l.data.color = col; l.rotation_euler = (math.radians(52), 0, math.radians(180 + a))

@@ -13,7 +13,7 @@ var patience := 4000       ## microseconds a tick may ask about a large tablet, 
 var _knelt := {}           ## peer -> [id, since when]: who carves a broken stone again
 
 ## What one piece costs these people. The only line to change when prices do, everything else goes by what was paid.
-func _price(type: String) -> Dictionary: return Pattern.price(type)
+func _price(type: String) -> Dictionary: return Data.scaled(Pattern.price(type), s.mod("build_cost"))
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "carve" and not act.begins_with("tablet_"): return false

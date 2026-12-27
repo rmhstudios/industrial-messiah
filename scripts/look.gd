@@ -51,6 +51,8 @@ static func picture(i: int, k: int) -> Texture2D:
 	var a := AtlasTexture.new(); a.atlas = load("res://assets/ui/likeness.png"); a.region = Rect2(k * CELL, ROWS.find(i) * CELL, CELL, CELL); return a
 ## -1 to 1
 static func slide(b: PackedByteArray, i: int) -> float: return (b[i] - MID) / float(MID)
+## How much thicker than usual the hair lies under a crown, in metres.
+static func bulk(b: PackedByteArray) -> float: return HAIRS[b[HAIR]][2] + (0.010 * slide(b, VOLUME) if b[HAIR] != 10 else 0.0)
 static func tall(b: PackedByteArray) -> float: return 1.0 + 0.07 * slide(b, TALL)
 static func broad(b: PackedByteArray) -> float: return 1.0 + (0.16 if b[BROAD] > MID else 0.09) * slide(b, BROAD)
 

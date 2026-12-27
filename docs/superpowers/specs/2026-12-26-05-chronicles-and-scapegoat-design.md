@@ -14,7 +14,7 @@ The part `chronicles` hears every happening. It keeps a day: who, what, how ofte
 - In solo it works the same, with your name.
 
 ## The scapegoat (Leviticus 16)
-**A disaster**: a raid lost, 8 or more buildings destroyed within 120 s, or a giant lost. With two or more people there, a vote opens for 30 s: every name that has not opted out, and "Nobody". It does not stop the game, 1-9 or a click votes, no vote counts as nobody. Most votes wins, a tie is nobody. The host switch closes the whole thing.
+**A disaster**: a raid lost, 8 or more buildings destroyed within 120 s, or a giant lost. With two or more people there, a vote opens for 30 s: every name that has not opted out, and "Nobody". In a raid the question waits until the raid is over: one for each raid that was lost or saw a disaster, however long ago the last question was. Outside raids at least 300 s lie between two. It does not stop the game, 1-9 or a click votes, no vote counts as nobody. Most votes wins, a tie is nobody. The host switch closes the whole thing.
 
 **The scapegoat** wears horns until the next raid is over, or for 60 minutes. Raiders within 45 m go for them first. For that they get a quarter less damage and hit a quarter harder, and if they are standing at the end of the raid, the horns fall and the chronicle turns: "*and the goat bore their iniquities, and was not found wanting.*" Voted out by mistake is part of it: the vote shows who voted for whom, afterwards.
 

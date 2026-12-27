@@ -14,6 +14,7 @@ static func font(kind := "body", weight := 400, track := 0) -> Font:
 	if not _f.has(k):
 		var v := FontVariation.new(); v.base_font = load("res://assets/fonts/%s.ttf" % ("Forum" if kind == "title" else "Nunito")); v.fallbacks = [load("res://assets/fonts/Symbols.ttf"), load("res://assets/fonts/Nunito.ttf")]; v.spacing_glyph = 0 if kind == "title" else track; v.variation_embolden = clampf((weight - 400) / 400.0, 0.0, 1.0) * 0.55 if kind == "title" else 0.0
 		var ts := TextServerManager.get_primary_interface(); v.variation_opentype = {ts.name_to_tag("wght"): maxi(weight, 600)}   # by number: written as words they are ignored
+		if kind == "slant": v.variation_transform = Transform2D(Vector2(1.0, 0.2), Vector2(0.0, 1.0), Vector2.ZERO)
 		if kind == "num": v.opentype_features = {ts.name_to_tag("tnum"): 1}
 		_f[k] = v
 	return _f[k]

@@ -274,12 +274,15 @@ func _draw_goal(c: Vector2) -> void:
 		var a: Vector2 = g[0]; var b2: Vector2 = to[0]; var n := int(clampf(a.distance_to(b2) / 2.2, 3, 40)); var k0 := fmod(Time.get_ticks_msec() * 0.0016, 1.0)
 		for i in n: var k := (i + k0) / n; var g3 := w.terrain.at(a.lerp(b2, k)) + Vector3.UP * 1.1; if not cam.is_position_behind(g3): overlay.draw_circle(cam.unproject_position(g3), clampf(90.0 / g3.distance_to(cam.global_position), 1.5, 5.0), Color(UI.SPICE, 0.9 * sin(k * PI)), true, -1, true)
 	if d < 5.0: return
-	var at := w.terrain.at(g[0]) + Vector3.UP * (float(g[2]) if g.size() > 2 else clampf(d * 0.04, 2.6, 9.0)); var back := cam.is_position_behind(at); var q := cam.unproject_position(at); var room := Rect2(Vector2(70, 230), overlay.size - Vector2(390, 400)); var t := Time.get_ticks_msec() * 0.001
+	var far := smoothstep(25.0, 90.0, d) if g.size() > 2 else 0.0   # a gate behind trees has to be found at a glance and at speed: its mark stands over them on a stem
+	var at := w.terrain.at(g[0]) + Vector3.UP * (float(g[2]) + 14.0 * far if g.size() > 2 else clampf(d * 0.04, 2.6, 9.0)); var back := cam.is_position_behind(at); var q := cam.unproject_position(at); var room := Rect2(Vector2(70, 230), overlay.size - Vector2(390, 400)); var t := Time.get_ticks_msec() * 0.001
 	if back or not room.has_point(q):
 		var v := (Vector2(g[0].x - p.pos.x, g[0].y - p.pos.z)).rotated(p.yaw); v = Vector2(v.x, v.y * 0.6).normalized(); if absf(v.x) < 0.02: v.x = 0.02
 		var f := minf(room.size.x * 0.5 / absf(v.x), room.size.y * 0.5 / maxf(absf(v.y), 0.001)); q = room.get_center() + v * f; overlay.draw_colored_polygon(PackedVector2Array([q + v * 24.0, q + v * 14.0 + v.orthogonal() * 7.0, q + v * 14.0 - v.orthogonal() * 7.0]), UI.SPICE)
-	var b := fmod(t * 0.7, 1.0); overlay.draw_arc(q, 7.0 + 12.0 * b, 0, TAU, 32, Color(UI.SPICE, 0.7 * (1.0 - b)), 1.5, true); _stake(q, UI.SPICE, 7.0)
-	_word(q + Vector2(0, 32), "%s  %d m" % [g[1], d], 15, UI.BONE)
+	elif far > 0.0: var foot := cam.unproject_position(w.terrain.at(g[0]) + Vector3.UP * 2.0); for k in [[7.0, UI.INK], [3.0, UI.SPICE]]: overlay.draw_line(q, foot, Color(k[1], far * 0.85), k[0], true)
+	var b := fmod(t * 0.7, 1.0); var z := lerpf(1.0, 2.4, far); overlay.draw_arc(q, (7.0 + 12.0 * b) * z, 0, TAU, 32, Color(UI.SPICE, 0.7 * (1.0 - b)), 1.5 * z, true); _stake(q, UI.SPICE, 7.0 * z)
+	var say := "%s  %d m" % [g[1], d]; if g.size() < 3: _word(q + Vector2(0, 32), say, 15, UI.BONE); return
+	var px := int(lerpf(15.0, 24.0, far)); _word(q + Vector2(12.0 * z + UI.font("body", 600).get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5, px * 0.3), say, px, UI.BONE)   # beside it: over it stands the plate, under it the stem
 ## Machines near you that stand still show what they lack.
 func _draw_stuck() -> void:
 	if win != null or w.stuck.is_empty() or w.playing(): return
@@ -679,7 +682,7 @@ func _draw_map(m: Control) -> void:
 	for i in Data.ERGS.size(): var c: Vector2 = P.call(Data.erg_center(i)); var R: float = Data.ERGS[i].r * k; var f: float = w.st.left[i] / w.spice.nat.erg_total(i); m.draw_circle(c, R, Color(UI.SPICE, 0.08 + 0.26 * f), true, -1, true); m.draw_arc(c, R, 0, TAU, 64, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, R, 0, TAU, 64, UI.SPICE if w.claims[i] else UI.BONE, 1.4, true); _name(m, c, String(Data.ERGS[i].name), 13, UI.BONE)
 	for i in w.terrain.deeps.size(): var c: Vector2 = P.call(w.terrain.deeps[i]); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, UI.WATER, 1.4, true); _name(m, c, Data.DEEPS[i], 13, UI.EYES.darkened(0.42))
 	for b: Factory.B in w.fac.all.values(): var q: Vector2 = P.call(b.center()); var z := maxf(1.0, b.size * 2.0 * k); m.draw_rect(Rect2(q - Vector2(z, z) * 0.5, Vector2(z, z)), Color(UI.BONE, 0.8))
-	for e in w.ents.view.values(): if e.sub != "young" and e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper: m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in ["harvester", "thopter", "wreck", "airlifter"] else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
+	for e in w.ents.view.values(): if e.sub != "young" and (e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper): m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in ["harvester", "thopter", "wreck", "airlifter"] else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
 	for f: Feature in w.features.values(): f.map(m, P)
 	for id in seen(): var a: Dictionary = w.ents.people[id]; var q: Vector2 = P.call(Vector2(a.pos.x, a.pos.z)); var f := Vector2(-sin(a.yaw), -cos(a.yaw)); var l := PackedVector2Array([q + f * 9.0, q - f * 6.0 + f.orthogonal() * 6.0, q - f * 2.5, q - f * 6.0 - f.orthogonal() * 6.0, q + f * 9.0]); m.draw_colored_polygon(l.slice(0, 4), UI.BONE if id == w.my_id else UI.EYES); m.draw_polyline(l, UI.INK, 1.4, true)
 
@@ -769,7 +772,7 @@ func _garage(c: Control) -> void:
 	_head(c, "Garage", _place("garage")); var v := UI.v(8); _scroll(c, v, Vector2(860, 420)); _fleet(v, ["harvester"])
 	_mine(v, func(e): return e.kind == "harvester" and e.sub == "")
 func _airfield(c: Control) -> void:
-	_head(c, "Airfield", _place("airfield")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460)); _fleet(v, ["thopter"] + Data.GIANTS.keys()); _mine(v, func(e): return e.kind in Data.FLIES or e.sub != "")
+	_head(c, "Airfield", _place("airfield")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460)); _fleet(v, ["thopter"] + Data.GIANTS.keys()); _mine(v, func(e): return e.kind in Data.FLIES or Data.GIANTS.has(e.sub))
 ## What the crew already has of these, how full it is and where it stands.
 func _mine(v: Control, which: Callable) -> void:
 	_rows(w.ents.view.values().filter(which), func(e):

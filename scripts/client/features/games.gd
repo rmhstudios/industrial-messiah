@@ -10,10 +10,11 @@ var now := {}             ## {id, phase, left, spot, seeker, who} as the host to
 var best := {}            ## name -> seconds for the race
 var wreaths := []         ## names
 var crowns: Crowns
-var _clock := 0.0; var _tell := 0.0; var _asked := 0; var _seated := 0            ## _tell: when the host hears it again. _seated: in which serpent you already look ahead
-var _t := 0.0; var _times: Array[float] = []; var _was := Vector2.INF; var _near := false   ## the race as your machine knows it: seconds, those at each gate
+var _clock := 0.0; var _tell := 0.0; var _asked := 0; var _seated := 0            ## _tell: when the host hears it again. _asked: how often it said no to that. _seated: in which serpent you already look ahead
+var _t := 0.0; var _times: Array[float] = []; var _cut: Array[float] = []; var _was := Vector2.INF; var _near := false   ## the race as your machine knows it: seconds, those at each gate, those the host said no to
 var _over := 0.0; var _seen := {}; var _hit := {}                                 ## the derby: seconds you are out of the ring, id -> [place, speed] of the others, id -> when it may jolt you again
-var _got := {}; var _look := 0.0; var _far := false                               ## the seeker: peer -> until when the host may not know of it yet, seconds somebody is in full view
+var _got := {}; var _sure := {}; var _look := 0.0; var _far := false              ## the seeker: peer -> until when the host may not know of it yet, whom you were told you found, seconds somebody is in full view
+var _want := ""; var _until := 0.0; var _left := 0.0                              ## the game you asked for, and until when that counts though the host has not said so. _left: the same for leaving
 var _gates := []; var _lamp := []; var _reeds := []; var _at := PackedVector2Array(); var _grown := 0.0; var _next := -1; var _r := 0.0; var _from := 0.0; var _walk := 9.0
 var _plate := UI.tag(Vector4(24, 8, 24, 9)); var _a := UI.label("", 28, UI.BONE, "num", 600); var _b := UI.label("", 28, UI.AMBER, "num", 600); var _count := UI.glow(UI.label("", 100, UI.AMBER, "num", 600)); var _said := 0
 var _dark := ColorRect.new(); var _dark_n := UI.label("", 90, UI.AMBER, "num", 500); var _eye := Control.new()
@@ -69,12 +70,13 @@ func on(m: String, d: Variant) -> bool:
 	match m:
 		"game": _take(d[0])
 		"game_end": _end(d[0], d[1], d[2])
+		"gate_no": if _mine() and d[0] == _mine()[1] and _clock >= _no: _no = _clock + SOON * 0.6; _asked += 1   # what piled up on the line counts once
 		_: return false
 	return true
 func _name(id: int) -> String: return w.stat(id)[1]
 func _take(d: Dictionary, first := false) -> void:
 	var was := now; now = d.duplicate(true); var phase: String = now.get("phase", ""); var new: bool = phase != was.get("phase", "") or now.get("id", "") != was.get("id", "")   # on the host its lists go on changing
-	if new and phase in ["", "set"]: _times.clear(); _t = 0.0; _was = Vector2.INF; _near = false; _over = 0.0; _seen.clear(); _hit.clear(); _got.clear(); _look = 0.0; _far = false; _asked = 0; _seated = 0; _said = 0; _held = false; _linger = 0.0
+	if new and phase in ["", "set"]: _times.clear(); _cut.clear(); _sure.clear(); _no = 0.0; _t = 0.0; _was = Vector2.INF; _near = false; _over = 0.0; _seen.clear(); _hit.clear(); _got.clear(); _look = 0.0; _far = false; _asked = 0; _seated = 0; _said = 0; _held = false; _linger = 0.0
 	if new and phase in ["", "set"] or first: _lay()
 	if first or phase == "": _redraw()
 	elif new:
@@ -88,7 +90,7 @@ func _take(d: Dictionary, first := false) -> void:
 		if now.id == "hide" and playing(): for id: int in now.seeker: if not id in was.seeker: _told_found(id)
 		if now.id == "derby": for q: Array in now.who: if q[2] and was.who.any(func(o): return o[0] == q[0] and not o[2]): w.hud.toast("You are out" if q[0] == w.my_id else "%s is out" % _name(q[0]), "bad" if q[0] == w.my_id else "note")
 func _told_found(id: int) -> void:
-	if _got.has(id): _got.erase(id); return   # your own find, said long ago
+	_got.erase(id); if _sure.has(id): return   # your own find, said long ago
 	w.hud.toast("You are found" if id == w.my_id else "%s is found" % _name(id), "bad" if id == w.my_id else "note")
 func _end(g: String, names: Array, t: float) -> void:
 	if g == "race" and names and t > 0.0: best[names[0]] = minf(t, best.get(names[0], INF))
@@ -96,13 +98,14 @@ func _end(g: String, names: Array, t: float) -> void:
 	if names: w.hud.big(who, G[g].name + ("   " + tenths(t) if t > 0.0 else ""), UI.SPICE, 5.0, false, "crown")
 	elif g == "race" and _home > 0.0: w.hud.big(tenths(_home), G[g].name, UI.BONE, 4.0)   # alone, and slower than before
 	_home = 0.0
+var _no := 0.0            ## when another no of the host counts
 var _home := 0.0          ## your own time once you are through the last gate, until the end is told
 
 # ---------------------------------------------------------------- the window
 func page() -> Array: return ["games", "Games"] if w.resting() else []
 func page_size() -> Vector2: return Vector2(760, 470)
 func command(a: String) -> bool:
-	if a == "games" and w.resting(): w.hud.toggle("games"); return true
+	if a == "games" and w.resting() and not playing(): w.hud.toggle("games"); return true
 	return false
 func tip() -> String: return "{games} games" if w.resting() and not playing() else ""
 func _redraw() -> void: if w.hud.win and w.hud.tab == "games": w.hud._rebuild.call_deferred()
@@ -112,11 +115,12 @@ func draw_page(c: Control) -> void:
 		var p := UI.card(12); var r := UI.h(16); p.add_child(r); var v := UI.v(3); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v); var n := UI.h(14); v.add_child(n); n.add_child(UI.label(G[g].name, 20, UI.BONE, "body", 600))
 		var mine: float = best.get(w.my_stat()[1], 0.0) if g == "race" else 0.0; if mine > 0.0: var b := UI.label("Your best " + tenths(mine), 15, UI.AMBER, "body", 600); b.size_flags_vertical = Control.SIZE_SHRINK_END; n.add_child(b)
 		v.add_child(UI.wrap(UI.label(HOW[g], 15, UI.DIM), 480)); var q := UI.button("Call", _ask.bind(g)); q.custom_minimum_size = Vector2(130, 42); q.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(q); c.add_child(p); hud.live.append(_label.bind(q, g)); _label(q, g)
-	c.add_child(UI.gap()); var f := UI.h(16); c.add_child(f); f.add_child(UI.wrap(UI.label("Among those who play pranks are fair, whatever you chose.", 14, UI.DIM), 480)); f.add_child(UI.gap()); f.add_child(UI.button("Work on", func(): Net.send("work_on"); hud.close()))
+	c.add_child(UI.gap()); var f := UI.h(16); c.add_child(f); if w.st.rules.pranks: f.add_child(UI.wrap(UI.label("In a game pranks are fair, whatever you chose.", 14, UI.DIM), 480))
+	f.add_child(UI.gap()); f.add_child(UI.button("Work on", func(): Net.send("work_on"); hud.close()))
 func _label(q: Button, g: String) -> void:
-	var called: bool = now.get("id", "") == g and now.phase == "call"; var mine := not _mine().is_empty()
-	q.text = "Joined" if called and mine else ("Join   %d" % ceilf(now.left) if called else "Call"); q.disabled = not called and (not now.is_empty() or g == "hide" and w.st.players.size() < G.hide.least) or called and mine
-func _ask(g: String) -> void: var join: bool = now.get("phase", "") == "call"; Net.send("game_join" if join else "game_call", [] if join else [g])
+	var called: bool = now.get("id", "") == g and now.phase == "call"; var mine := not _mine().is_empty() or _want == g and _clock < _until   # yours shows at once
+	called = called or now.is_empty() and mine; q.text = "Joined" if called and mine else ("Join   %d" % ceilf(now.left) if called else "Call"); q.disabled = not called and (not now.is_empty() or g == "hide" and w.st.players.size() < G.hide.least) or called and mine
+func _ask(g: String) -> void: _want = g; _until = _clock + 1.5; var join: bool = now.get("phase", "") == "call"; Net.send("game_join" if join else "game_call", [] if join else [g]); w.hud._live()
 
 # ---------------------------------------------------------------- gates and ring
 ## Everything that stands there while this game lasts, or nothing.
@@ -167,16 +171,17 @@ func step(dt: float) -> void:
 func _face() -> void:
 	var p := w.player; var e: Dictionary = w.ents.view.get(p.worm, {}); if now.id == "race" and e and _seated != p.worm: _seated = p.worm; p.yaw = e.yaw; p.pitch = -0.12; p.vyaw = e.yaw; p.vpos = e.pos
 func _run_race(dt: float) -> void:
-	var p := w.player; var n := _times.size(); if n < _at.size(): _t += dt
+	var p := w.player; _t += dt; var score: int = _mine()[1]; while _times.size() < score: _times.append(_cut[_times.size()] if _times.size() < _cut.size() else _t); _near = false   # counted after all: never behind the host
+	var n := _times.size()
 	if p.worm and w.ents.view.has(p.worm):
 		var at := p.vpos; if _was.is_finite() and n < _at.size():
 			if gate_passed(_was, at, _at[n]): _near = true
 			if _near and (at.distance_to(_at[n]) > _was.distance_to(_at[n]) or at.distance_to(_at[n]) < 2.0): _through(n)   # where you are nearest to its middle
 		_was = at
-	var score: int = _mine()[1]; if _times.size() <= score: _asked = 0; return
+	if _times.size() <= score: _asked = 0; return
+	if _asked > 5: _cut = _times.duplicate(); _times.resize(score); _asked = 0; _home = 0.0; _near = false; _was = Vector2.INF; return   # the host has said no for 3 s, silence is not enough: once more through that one
 	if _clock < _tell: return
-	if _asked > 5: _times.resize(score); _asked = 0; _near = false; _was = Vector2.INF; return   # the host was not convinced: once more through that one
-	_tell = _clock + SOON; _asked += 1; Net.send("gate", [score, _times[score]])
+	_tell = _clock + SOON; Net.send("gate", [score, _times[score]])
 func _through(n: int) -> void:
 	_times.append(_t); _near = false; _tell = 0.0; _asked = 0; if n == G.race.gates - 1: _home = _t
 	var at := w.terrain.at(_at[n]) + Vector3.UP * 7.0; Sfx.play("gate", null, 1.0, pow(2.0, TUNE[n] / 12.0)); w.fx.flash(at, Color(1.0, 0.82, 0.45), 8.0, 26.0, 0.5); w.fx.burst("petals", at); Pad.buzz(0.3, 0.4, 0.15)
@@ -199,13 +204,17 @@ func _run_hide(dt: float) -> void:
 	if not w.my_id in now.seeker:
 		var far: bool = w.player.p2().distance_to(now.spot) > G.hide.area; if far and not _far: w.hud.toast("Back into the ring, or you are found", "bad")
 		_far = far; _look = 0.0; return
+	if _got and _clock >= _tell: _tell = _clock + SOON; for id: int in _got.keys(): Net.send("found", [id])
 	var seen := false
 	for q: Array in now.who:
 		var o: Dictionary = w.ents.people.get(q[0], {}); if not hidden(q[0]) or not o.has("at"): continue
 		if o.at.distance_to(w.player.pos) < G.hide.touch: _find(q[0])
 		elif not seen and _in_view(o.at): seen = true; _look += dt; if _look >= G.hide.look: _look = 0.0; _find(q[0])
 	if not seen: _look = 0.0
-func _find(id: int) -> void: _got[id] = _clock + 1.5; w.hud.toast("You found %s" % _name(id), "good"); Net.send("found", [id])
+## Said again until the host agrees: it may still see the two of you further apart. You read it once.
+func _find(id: int) -> void:
+	if not _sure.has(id): _sure[id] = true; w.hud.toast("You found %s" % _name(id), "good")
+	_got[id] = _clock + 1.5; _tell = _clock + SOON; Net.send("found", [id])
 ## Under the crosshair, near enough, and nothing between that somebody could stand behind.
 func _in_view(at: Vector3) -> bool:
 	var p := w.player; var o := p.cam.global_position; var d := -p.cam.global_basis.z; var to := at + Vector3.UP; var along := (to - o).dot(d)
@@ -229,7 +238,7 @@ func _draw(in_: bool) -> void:
 	var a := ""; var b := ""
 	match "" if called else String(now.id):
 		"": a = G[now.id].name; b = UI.clock(now.left)
-		"race": a = "%d / %d" % [_times.size(), G.race.gates]; b = tenths(_t)
+		"race": a = "%d / %d" % [_times.size(), G.race.gates]; b = tenths(_times[-1] if _times.size() == G.race.gates else _t)
 		"derby": a = "%d m" % roundi(_wide()); b = "%d left" % w.ents.view.values().filter(func(e): return e.sub == "lent").size()
 		"hide": a = "%d hidden" % now.who.filter(func(q): return not q[0] in now.seeker and not _got.has(q[0])).size(); b = UI.clock(ceilf(now.left))
 	if a != _a.text or b != _b.text: _a.text = a; _b.text = b; _plate.reset_size()
@@ -237,12 +246,12 @@ func _draw(in_: bool) -> void:
 	_plate.position.y = y
 	if _count.visible: _count.position.y = maxf(hud.root.size.y * 0.58 - _count.size.y * 0.5, y + _plate.size.y)   # on a small picture, under the news of the day, there is no room to spare
 ## The use key: a tap does nothing in a game, held it leads out.
-func use(_t_: Dictionary) -> bool: _held = true; _hold = 0.0; return true
+func use(_t_: Dictionary) -> bool: _held = _clock >= _left; _hold = 0.0; return true
 func released(a: String) -> void: if a == "use": _held = false; _linger = 0.9
 func _go(in_: bool, dt: float) -> void:
-	_linger = maxf(0.0, _linger - dt); if not in_: _held = false; _linger = 0.0
-	if _held: _hold += dt; if _hold >= HOLD: _held = false; _hold = 0.0; Net.send("game_leave")
-	_leave.visible = w.hud.win == null and (_held or _linger > 0.0); if _leave.visible: _ring.value = _hold / HOLD if _held else 0.0; _leave.reset_size()
+	_linger = maxf(0.0, _linger - dt); if not in_: _held = false; _linger = 0.0; _left = 0.0
+	if _held: _hold += dt; if _hold >= HOLD: _held = false; _left = _clock + 1.5; Net.send("game_leave")   # the ring stays full until you are out
+	_leave.visible = w.hud.win == null and (_held or _linger > 0.0 or _clock < _left); if _leave.visible: _ring.value = _hold / HOLD if _held or _clock < _left else 0.0; _leave.reset_size()
 
 ## A gate, a reed, a small serpent and every figure of the numbers, for a moment behind the cover.
 var _shown := false      ## behind the cover: nothing else decides what is seen

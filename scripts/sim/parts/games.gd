@@ -138,7 +138,9 @@ func _set_race() -> void:
 ## Their own machine says when they went through: a bad line costs nobody the race. That is also why it waits a little for the others.
 func _gate(p: Sim.P, i: int, t: float) -> void:
 	if game != "race" or phase != "run" or not who.has(p.peer) or not is_finite(t): return
-	var w: Dictionary = who[p.peer]; if i != w.score or i >= G.race.gates or t <= w.t or s.ents[w.ent].pos.distance_to(_gates[i]) > 40.0: return
+	var w: Dictionary = who[p.peer]; if i != w.score or i >= G.race.gates or t <= w.t or s.ents[w.ent].pos.distance_to(_gates[i]) > 40.0:
+		if i == w.score: s.emit.call("gate_no", [i], p.peer)   # or their machine could not tell a no from a line that stands still
+		return
 	w.score += 1; w.t = t
 	if w.score == G.race.gates:
 		if t < w.was: best.erase(w.name); best[w.name] = t; if best.size() > KEPT: best.erase(best.keys()[0])

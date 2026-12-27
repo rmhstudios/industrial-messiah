@@ -770,6 +770,7 @@ func _misfits(h) -> Array:
 	for c: UI.Plate in plates:
 		var r := c.get_global_rect(); if not all.encloses(r): out.append("plate off the picture %s in %s" % [r, h.root.size])
 		for o: UI.Plate in plates: if o.get_instance_id() > c.get_instance_id() and r.grow(-2.0).intersects(o.get_global_rect()) and ((not c in [h.banner, h.dead_box] and not o in [h.banner, h.dead_box]) or h.silent in [c, o] and h.dead_box in [c, o]) and not c.is_ancestor_of(o) and not o.is_ancestor_of(c): out.append("plates meet: %s and %s" % [_says(c), _says(o)])
+		var mid: Vector2 = h.radar.global_position + h.RC; if h.radar.is_visible_in_tree() and not c.is_ancestor_of(h.radar) and mid.distance_to(mid.clamp(r.position, r.end)) < h.RR: out.append("over the compass: %s" % _says(c))
 	var seen := []
 	for l: Control in h.root.find_children("*", "Label", true, false) + h.root.find_children("*", "Button", true, false) + h.root.find_children("*", "Control", true, false).filter(func(c): return c is UI.Keys):
 		if not l.is_visible_in_tree() or not _clearly(l) or l.get("text") == "" and l.get_child_count() == 0: continue

@@ -3,6 +3,7 @@ class_name Fruit extends Part
 ## curse for a while. What they do is in `Data.FRUIT`, how it acts on the world in `Sim.mod`.
 
 const RING := 24                   ## how many places it looks at on every ring around home
+const ASIDE := deg_to_rad(65.0)   ## how far the bough points past home: whoever leaves the house sees the fruit clear of the trunk, and from most sides it does not hang before a wall
 const BOUGH := Vector2(2.4, 2.6)   ## where the low bough that bears the fruit ends, seen from the trunk in the model
 
 var at := Vector2.INF              ## not finite: no free ground yet
@@ -68,7 +69,7 @@ func _look() -> void:
 	var c := s.home(); var a0 := fposmod(s.seed * 2.399963, TAU); var r: float = Data.FRUIT.away + _next / RING * 2.0
 	for i in 8:
 		var q := c + Vector2.from_angle(a0 + _next % RING * TAU / RING) * r; _next += 1
-		if _free(q): var d := c - q; turn = wrapf(atan2(d.x, d.y) - atan2(BOUGH.x, BOUGH.y), -PI, PI); _next = -1; _root(q)
+		if _free(q): var d := c - q; turn = wrapf(atan2(d.x, d.y) - atan2(BOUGH.x, BOUGH.y) + ASIDE, -PI, PI); _next = -1; _root(q)
 		else: continue
 		if s.level > 0 and hang.is_empty() and eaten.is_empty(): _ripen(s.level)   # its ranks are behind it: without this a finished world has a tree that never bears
 		return

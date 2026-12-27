@@ -8,7 +8,7 @@ from detail import Loft, Quad, plate, plates, hull as skin
 from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook, plinth, flywheel
 from detail import frustum, lamp, ladder, pipe
 from mathutils import Vector, Matrix, noise, Quaternion
-kit.COL.update(bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), panegold=(1,.8,.4), stained=(.7,.05,.05))
+kit.COL.update(bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), panegold=(1,.8,.4), stained=(.7,.05,.05))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
 def put(M, m, bm, smooth=True): M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=smooth)
@@ -147,8 +147,8 @@ def furrowed(M, m, K, R, seed, seg=30, deep=.16):
 @model
 def knowledge(M):
     # the tree of the knowledge of good and evil, 9 m: three stems grown into one, leaning away from whoever comes. Its low bough ends bare at
-    # (2.4, 2.1, 2.6) of the game, see Fruit.BOUGH: that is where the fruit hangs
-    M.fine = 99; rng = random.Random(44); T = []; E = Vector((2.4,-2.6,2.1)); o = Vector((-.68,.73,0)); C = spline([(0,0,-.7),(0,0,.4),o*.10+Vector((0,0,1.3)),o*.42+Vector((0,0,2.3)),o*.72+Vector((0,0,3.1)),o*.80+Vector((0,0,3.9))])
+    # (2.4, 2.55, 2.6) of the game, see Fruit.BOUGH: that is where the fruit hangs, under a tuft of dark leaves that it stands out from
+    M.fine = 99; rng = random.Random(44); T = []; E = Vector((2.4,-2.6,2.55)); o = Vector((-.68,.73,0)); C = spline([(0,0,-.7),(0,0,.4),o*.10+Vector((0,0,1.3)),o*.42+Vector((0,0,2.3)),o*.72+Vector((0,0,3.1)),o*.80+Vector((0,0,3.9))])
     for k in range(3):
         a0 = k*tau/3+.5; n = len(C); P = [c+Vector((cos(a0+i/n*2.1), sin(a0+i/n*2.1), 0))*(.21+.30*max(0, 1-i/n*3.2)**2+.26*max(0, i/n-.62)) for i, c in enumerate(C)]
         furrowed(M, 'bark', P, lambda t: .33-.09*t+.16*max(0, 1-t*3.4)**2, k*3.7+1); d = (P[-1]-P[-4]).normalized(); out = Vector((cos(a0+2.3), sin(a0+2.3), 0))
@@ -156,30 +156,34 @@ def knowledge(M):
     furrowed(M, 'bark', C[:-2], lambda t: .30, 9, 12, .1)   # what fills the middle
     for k in range(10):   # roots that come up again
         a = k*tau/10+rng.random()*.35; l = 1.7+1.0*rng.random(); w = rng.random()*tau; limb(M, 'bark', spline([(cos(a+.22*sin(r*2.3+w))*r, sin(a+.22*sin(r*2.3+w))*r, z+.07*sin(r*4+w)*(r > .7)) for r, z in ((.28,.75),(.50,.34),(.80,.10),(.35+l*.42,.05),(.35+l*.60,.03),(.35+l*.80,-.05),(.35+l,-.45))], 3), .22, .05, 8, .30, k*2.)
-    B = spline([o*.20+Vector((0,0,1.75)), (.45,-.48,2.12), (1.05,-1.10,2.62), (1.62,-1.84,2.86), (2.12,-2.36,2.62), E]); limb(M, 'bark', B, .17, .026, 10, .32, 5.); W = []
+    B = spline([o*.20+Vector((0,0,1.75)), (.45,-.48,2.16), (1.05,-1.10,2.78), (1.62,-1.84,3.14), (2.12,-2.36,3.02), E]); limb(M, 'bark', B, .17, .026, 10, .32, 5.); W = []
     for i, d in ((9,(.6,.5,.5)),(13,(-.4,-.8,.6)),(16,(.8,-.1,.5))): grow(M, 'bark', rng, B[i], Vector(d), .75, .045, 1, W, .45, .10, (2,2), .6, 6, 5, .2)
     T = [q for q in T if q[0].z > 3.4]
     flat = lambda L: [(Vector((p.x, p.y, 5.0+(p.z-5.0)*.80)), d, s, w, a) for p, d, s, w, a in L]   # broad rather than high
-    leaves(M, 'leafcrown', flat(crown(rng, T, 6400, .50, .60, .50))+crown(rng, W, 170, .34, .6, .20)); leaves(M, 'blossom', flat(crown(rng, T, 620, .26, .80, .62)))
+    leaves(M, 'leafcrown', flat(crown(rng, T, 6400, .50, .60, .50))+crown(rng, W, 170, .34, .6, .20)); leaves(M, 'blossom', flat(crown(rng, T, 620, .26, .80, .62))); L = []
+    for _ in range(210): a = rng.random()*tau; r = .72*math.sqrt(rng.random()); L.append((E+Vector((cos(a)*r, sin(a)*r, .30-.42*r*r+.16*rng.random())), Vector((cos(a), sin(a), -.35-.5*r)), .30*(.7+.6*rng.random()), .15, rng.random()*tau))
+    leaves(M, 'leafdark', L)
 @model
 def forbidden(M):
     # something between a fig and a pomegranate, split on one side. The top of its stem is the origin, 0.42 m to the lowest tooth of its crown
-    M.fine = 99; O = Vector((0,0,-.235)); Z = Vector((0,0,1)); S = [(-.155,.005),(-.150,.050),(-.128,.098),(-.090,.137),(-.045,.158),(0,.164),(.045,.154),(.085,.128),(.118,.092),(.142,.058),(.160,.036),(.178,.026),(.190,.020)]; bm = bmesh.new(); rot = bmesh.new(); R = []; n = 40
-    gap = lambda z, a: max(0, 1-(a/(.36*max(.05, 1-((z+.012)/.112)**2)))**2) if abs(z+.012) < .110 else 0   # -y, how far it stands open there
+    M.fine = 99; O = Vector((0,0,-.235)); Z = Vector((0,0,1)); S = [(-.155,.005),(-.150,.050),(-.128,.098),(-.090,.137),(-.045,.158),(0,.164),(.045,.154),(.085,.128),(.118,.092),(.142,.058),(.160,.036),(.178,.026),(.190,.020)]; bm = bmesh.new(); rot = bmesh.new(); R = []; n = 56
+    gap = lambda z, a: max(0, 1-(a/(.62*max(.05, 1-((z+.010)/.128)**2)))**2) if abs(z+.010) < .126 else 0   # -y, how far it stands open there
     def at(z, r, a, sink=1.): g = gap(z, a); return O+Vector((sin(a)*r*(1+.030*cos(6*a)*(1-abs(z)/.2)), -cos(a)*r*(1+.030*cos(6*a)*(1-abs(z)/.2)), z))*1.0-Vector((sin(a), -cos(a), 0))*.055*min(1, g*1.8)*sink
     F = []; 
     for (z0, r0), (z1, r1) in zip(S, S[1:]): F += [(z0+(z1-z0)*t/3, r0+(r1-r0)*t/3) for t in range(3)]
-    F.append(S[-1]); A = [(-pi+k*tau/n) for k in range(n)]; A = sorted(a*(.45+.55*abs(a)/pi) for a in A)   # closer together at the split
+    F.append(S[-1]); A = [(-pi+k*tau/n) for k in range(n)]; A = sorted(a*(.38+.62*abs(a)/pi) for a in A)   # closer together at the split
     for z, r in F: R.append([bm.verts.new(at(z, r, a)) for a in A])
     for i, (a, b) in enumerate(zip(R, R[1:])): [bm.faces.new((a[k], a[(k+1)%n], b[(k+1)%n], b[k])) for k in range(n)]
-    bm.faces.new(R[0][::-1]); bm.faces.new(R[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'fruit', bm); rng = random.Random(8)
-    for i in range(9):   # seeds, in rows as in a pomegranate
-        z = -.098+i*.0215; w = .30*max(.0, 1-((z+.012)/.112)**2)
-        for k in range(1+int(w/.085)): a = (k-(int(w/.085))/2)*.095+rng.gauss(0,.008); r = next(r0+(r1-r0)*(z-z0)/(z1-z0) for (z0, r0), (z1, r1) in zip(S, S[1:]) if z0 <= z <= z1); M.ball('glow', O+Vector((sin(a)*(r-.034), -cos(a)*(r-.034), z)), .0165, (.9,1,1.25), 9)
-    for k in range(6): a = k*tau/6+.2; e = Vector((cos(a), sin(a), 0)); x = Vector((-sin(a), cos(a), 0)); foil_ = [O+Z*-.150+e*.030+x*s*.020 for s in (-1,1)]; petal(M, 'fruit', foil_[0].lerp(foil_[1], .5), (e*.42-Z).normalized(), e, .040, .034, .1, -.5, .2, 4, 2, .006)
+    bm.faces.new(R[0][::-1]); bm.faces.new(R[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.verts.index_update(); inner = bm.copy()
+    ripe = lambda f: len(f.verts) == 4 and all(gap(F[v.index//n][0], A[v.index%n]) > .16 for v in f.verts)   # where the rind ends and the flesh is seen
+    for b, m, keep in ((bm,'rind',False),(inner,'pulp',True)): bmesh.ops.delete(b, geom=[f for f in b.faces if ripe(f) != keep], context='FACES'); put(M, m, b)
+    rng = random.Random(8)
+    for z, row in ((.078,(0,)),(.046,(-.20,.24)),(.010,(-.44,-.02,.42)),(-.028,(-.24,.22)),(-.066,(-.40,.03,.40)),(-.100,(.10,))):   # a few large seeds: small ones would be lost in the paint
+        for a in row: a *= max(.0, 1-((z+.010)/.128)**2)**.5; a += rng.gauss(0,.02); r = next(r0+(r1-r0)*(z-z0)/(z1-z0) for (z0, r0), (z1, r1) in zip(S, S[1:]) if z0 <= z <= z1); M.ball('stained', O+Vector((sin(a)*(r-.046), -cos(a)*(r-.046), z)), .0205, (.85,1,1.2), 10, (rng.uniform(-20,20),0,rng.uniform(-20,20)))
+    for a, z, l in ((1.15,.062,.050),(-1.40,.070,.044),(2.9,.066,.050)): r = next(r0+(r1-r0)*(z-z0)/(z1-z0) for (z0, r0), (z1, r1) in zip(S, S[1:]) if z0 <= z <= z1); M.ball('pulp', O+Vector((sin(a)*(r-.004), -cos(a)*(r-.004), z)), l*.5, (.75,.35,1.35), 12, (28,0,math.degrees(a)))   # where the light lies on it
+    for k in range(6): a = k*tau/6+.2; e = Vector((cos(a), sin(a), 0)); x = Vector((-sin(a), cos(a), 0)); foil_ = [O+Z*-.150+e*.030+x*s*.020 for s in (-1,1)]; petal(M, 'gild', foil_[0].lerp(foil_[1], .5), (e*.42-Z).normalized(), e, .056, .040, .1, -.5, .2, 4, 2, .006)
     limb(M, 'bark', spline([(0,0,-.052),(.006,0,-.030),(-.004,.004,-.012),(0,0,.02)], 3), .017, .013, 8, .3, 2.)
-    for s, y in ((1,.25),(-1,-.15)): d = Vector((s*.80, y, .10)).normalized(); petal(M, 'laurel', Vector((0,0,-.022)), d, Vector((-s*.25,0,1)).normalized(), .155, .085, .22, .55, .12, 7, 4, .004)
-    M.part('gleam', O); gleam(M, O, .30, 20)   # of its own: from afar it grows
+    for a, l in ((.1,.19),(1.5,.16),(2.8,.20),(3.9,.15),(5.2,.17)): d = Vector((cos(a), sin(a), .12)); petal(M, 'sepal', Vector((0,0,-.022)), d, Vector((-d.x*.25,-d.y*.25,1)).normalized(), l, .095, .22, .60, .12, 7, 4, .004)
 @model
 def tuft(M):
     M.fine = 99; rng = random.Random(5); bm = bmesh.new()

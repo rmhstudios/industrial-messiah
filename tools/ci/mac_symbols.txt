@@ -46,6 +46,7 @@ _exp2
 _expf
 _fcntl
 _flock
+_fmod
 _fmodf
 _free
 _fstat

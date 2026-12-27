@@ -253,7 +253,7 @@ func test_wire() -> void:
 
 ## 8 m/s in a circle, sent 30 times a second over a line that delays each packet differently and loses some.
 func test_track() -> void:
-	seed(3); var b := Track.Beat.new(); var tr := Track.new(); tr.seat(b, Vector3.ZERO, 0.0); var mail := []; var worst := 0.0; var last := Vector3.ZERO; var at := func(t: float) -> Vector3: return Vector3(sin(t * 0.4), 0, cos(t * 0.4)) * 20.0
+	seed(3); var b := NativeBeat.new(); var tr := NativeTrack.new(); tr.seat(b, Vector3.ZERO, 0.0); var mail := []; var worst := 0.0; var last := Vector3.ZERO; var at := func(t: float) -> Vector3: return Vector3(sin(t * 0.4), 0, cos(t * 0.4)) * 20.0
 	for f in 60 * 12:
 		var now := f / 60.0; if f % 2 == 0 and randf() > 0.03: mail.append([now + 0.06 + absf(randfn(0.0, 0.03)), now])
 		for m in mail.duplicate(): if m[0] <= now: mail.erase(m); b.heard(m[1]); tr.push(m[1], at.call(m[1]), 0.0)
@@ -264,6 +264,16 @@ func test_track() -> void:
 func rail(s: Sim, from: Vector2i, to: Vector2i, by := 1) -> void:
 	var d := (to - from).sign(); var way := [[from, 0]]; while way[-1][0] != to: way.append([way[-1][0] + d, 0])
 	for i in range(0, way.size(), 80): s.request(by, "line", ["track", way.slice(i, i + 80)])
+## Raiders step over track as over a belt and leave it be, whatever else stands in a row stops them. And the stops are in the list of their kind, also after a save.
+func test_track_raiders() -> void:
+	for kind: String in ["track", "crate"]:
+		var s := sim(); s.raid_t = 1e9; var f := s.fac
+		for x in range(20, 40): f.add(kind, Vector2i(x, 40), 0)
+		var n: int = f.count[kind]; var e := s.spawn("enemy", Vector2(60, 72), "raider"); var goal := f.add("smelter", Vector2i(29, 48), 0); e.tid = goal.id; s.players.clear(); run(s, 9.0)
+		if kind == "track": ok(e.pos.y > 84.0 and f.count.track == n and f.all.values().all(func(b): return b.kind != "track" or b.hp == b.maxhp), "over the track, which stays whole: %s" % e.pos)
+		else: ok(e.pos.y < 82.0, "chests stop them: %s" % e.pos)
+	var s := sim(); var b := s.fac.add("stop", Vector2i(20, 30), 1); s.fac.add("track", Vector2i(20, 40), 0); ok(s.fac.of("stop") == [b] and s.fac.of("track").is_empty(), "one stop, and track is no machine")
+	var f := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))).fac; ok(f.of("stop").size() == 1 and f.of("stop")[0] == f.all[b.id] and f.rails.has_rail(20, 40), "also after a save"); f.remove(f.all[b.id]); ok(f.of("stop").is_empty(), "and gone from it")
 ## A crew of two, 40 tiles of track, a stop near each end and a chariot with one cart, whose noses stand at the first: [sim, said, chariots, id, stop, stop]
 func line(who := ["A", "B"]) -> Array:
 	var q := crew_(who); var s: Sim = q[0]; s.credits = 1e6; var p: Sim.P = s.players[1]; p.pos = s.terrain.at(Vector2(50, 86)); rail(s, Vector2i(10, 40), Vector2i(49, 40))
@@ -1329,6 +1339,32 @@ func test_worm_crawl() -> void:
 
 ## Goods on conveyors glide: none jumps, stops on a free line or goes much faster than its belt, round corners, at any frame rate, though the server tells only five times a second.
 ## Water answers whoever stands or strikes in it, carries that downstream, comes to rest, and never blows up.
+## Land withers a piece at a time as it would at once, and only the fields on it are planted again.
+func test_wither() -> void:
+	var game := Sim.new(5); var two := []; for i in 2: var g := NativeGarden.new(); g.setup(game.terrain.nat, 5, PackedFloat32Array(), PackedFloat32Array(), 0.075); g.planted(Vector3i(0, 40, 40)); g.planted(Vector3i(0, -40, 40)); two.append(g)
+	var heat := PackedFloat32Array([324.0, 324.0, 40.0, 0.8]); var said := [false, false]
+	for turn in 12:
+		said[0] = two[0].tend(game.spice.nat, 0.4, heat, 0.05) or said[0]; two[1].warm(heat); for i in 8: said[1] = two[1].wither(game.spice.nat, 0.4, 0.05, i, 8) or said[1]
+	var off := 0.0; for i in 400: var q := Vector2.from_angle(i * 2.4) * i * 2.2; off = maxf(off, absf(two[0].life_at(q) - two[1].life_at(q)))
+	ok(off == 0.0 and said[0] and said[1], "in eight pieces the same land is left, off by %.4f" % off); ok(two[1].life_at(Vector2(324, 324)) < 0.6, "smoke takes its life, %.2f left" % two[1].life_at(Vector2(324, 324)))
+	two[1].tend(game.spice.nat, 0.4, heat, 0.0); ok(two[1].stale(PackedFloat32Array([8.0])).is_empty(), "nothing is planted again where nothing changes"); two[1].tend(game.spice.nat, 0.4, heat, 0.5); var L: Array = two[1].stale(PackedFloat32Array([8.0])); ok(Vector3i(0, 40, 40) in L, "the field under the smoke is, %s" % [L])
+## The map by which the graphics card plants grass.
+func test_grass_map() -> void:
+	var game := Sim.new(5); var g := NativeGarden.new(); g.setup(game.terrain.nat, 5, PackedFloat32Array([100.0, 100.0, 12.0]), PackedFloat32Array(), 0.075); g.build(PackedInt32Array([-3, -3, 2])); var paths := NativeTraffic.new(); g.room(paths, 0, 1); var a := g.room_bytes()
+	var at := func(b: PackedByteArray, x: float, z: float) -> int: return b[floori(z / 2.0 + 512.0) * 1024 + floori(x / 2.0 + 512.0)]
+	ok(a.size() == 1024 * 1024 and at.call(a, 20.0, 20.0) == 255 and at.call(a, -5.0, -5.0) == 0 and at.call(a, -1.0, -5.0) > 0 and at.call(a, 100.0, 95.0) == 0, "grass on open land, none under a building or in a place kept clear")
+	var bare := 0; for x in range(-899, 900, 60): for z in range(-899, 900, 60): if game.terrain.is_rock(x, z) and at.call(a, x, z) > 0 and game.terrain.nat.normal(x, z).y < 0.9: bare += 1
+	ok(bare == 0, "none on steep rock, %d" % bare); g.rebuild(PackedInt32Array([-3, -3, 2, 0, 5, 5, 1, 1])); a = g.room_bytes(); ok(at.call(a, -5.0, -5.0) == 255 and at.call(a, 11.0, 11.0) == 0, "it follows what is built and taken away at once")
+	for i in 60: paths.scuff(21.0, 21.0, 3.0, 0.2)
+	for i in 64: g.room(paths, i, 64)
+	ok(at.call(g.room_bytes(), 21.0, 21.0) < 60, "and thins out where many walk, %d" % at.call(g.room_bytes(), 21.0, 21.0))
+func test_ground_detail() -> void:
+	var n := NativeChunks.new(); var tall := PackedFloat32Array(); tall.resize(256); tall[0] = 60.0; n.setup(tall, 16); var at := Vector3(-960, 0, -960); var shape := {}
+	var take := func(cam: Vector3) -> int:
+		var a: PackedInt32Array = n.look(cam, 1.0, 900.0); for i in range(0, a.size(), 3): shape[a[i]] = [a[i + 1], a[i + 2]]
+		return a.size() / 3
+	ok(take.call(at) == 256 and shape[0] == [0, 1] and shape[255] == [3, 0], "all of them are chosen at first: near ones whole, far ones plain and out of sight"); ok(take.call(at) == 0, "standing still changes nothing")
+	take.call(at + Vector3(300, 0, 0)); ok(shape[0][0] == 1 and shape[16 * 2 + 5][0] == 2, "further away they get plainer"); take.call(at + Vector3(220, 0, 0)); ok(shape[0][0] == 0 and shape[4 * 16][0] == 2, "a cliff keeps its outline longer than flat land, %s %s" % [shape[0], shape[64]])
 func test_water() -> void:
 	var land := Terrain.of(7); var g := NativeGarden.new(); g.setup(land.nat, 7, PackedFloat32Array(), PackedFloat32Array(), 0.075); g.flow_bytes(); var v := NativeBeltView.new(); v.setup(PackedInt32Array([0]), PackedColorArray([Color.WHITE]), 1)
 	var o := Vector3(401, 60, 401); for i in range(-9, 10): v.place(i + 20, PackedFloat32Array([o.x + i * 2.0, o.y, o.z, -1, 0, 0, 1, 0, 0, 2.0, 0.0]))

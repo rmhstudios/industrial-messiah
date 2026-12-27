@@ -26,7 +26,7 @@ static func free_name(names: Array, used: Array) -> String:
 	return names[0]
 ## Which stops there are. One that raiders broke keeps its name and its place in the orders, and the one that is mended in its place takes them.
 func _sync() -> void:
-	var fresh := {}; for b: Factory.B in s.fac.machines: if b.kind == "stop" and not stops.has(b.id): fresh[b.pos] = b
+	var fresh := {}; for b: Factory.B in s.fac.of("stop"): if not stops.has(b.id): fresh[b.pos] = b
 	for id in stops.keys():
 		if s.fac.all.has(id): continue
 		var was: Dictionary = stops[id]; var b: Factory.B = fresh.get(was.pos)

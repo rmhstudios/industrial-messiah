@@ -5,6 +5,7 @@ use godot::prelude::*;
 use rustc_hash::FxHashMap;
 
 const DIRS: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
+const ROOM_H: f32 = 4.0; // Data.ROOM_H
 const NONE: u32 = u32::MAX;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -24,14 +25,17 @@ struct Recipe { time: f32, input: Vec<(u8, i32)>, output: Vec<(u8, i32)> }
 struct Bld { prog: f32, speed: f32, next: u32, link: u32, from: u32, x: i32, y: i32, kind: Kind, item: u8, rot: u8, filter: u8 }
 struct Mach {
     slot: u32, size: i32, power: f32, rate: f32, cap: i32, recipe: i32, product: u8, burn: u8, busy: bool, active: bool, rr: u32,
-    acc: f32, timer: f32, idle: f32, still: f32, load: f32, inv: Vec<i32>, out: Vec<i32>, outs: Vec<u32>, total: i32,
+    acc: f32, timer: f32, idle: f32, still: f32, load: f32, inv: Vec<i32>, out: Vec<i32>, outs: Vec<u32>, total: i32, prey: f32, lure: f32, safe: bool,
 }
+/// Where a wall stands, for whoever wants to get past it. level: the floor it stands on.
+struct Wall { id: i64, level: f32, x: f32, z: f32 }
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeFactory {
     b: Vec<Bld>, id_of: Vec<i64>, entry: Vec<bool>, rrs: Vec<u8>, slot_of: FxHashMap<i64, u32>, mach_of: Vec<u32>, free: Vec<u32>, live: Vec<bool>,
     m: Vec<Mach>, tiles: FxHashMap<(i32, i32), u32>, order: Vec<u32>, topo: bool, recipes: Vec<Recipe>, items: usize,
+    walls: FxHashMap<(i32, i32, bool), Wall>, wall_of: FxHashMap<i64, (i32, i32, bool)>,
     storage: Vec<i32>, cap: i32, made: Vec<i64>, sold: Vec<i32>, spice: Option<Gd<NativeSpice>>,
     #[var] version: i64, #[var] gen_kw: f32, #[var] draw_kw: f32, #[var] sat: f32, #[var] raw_item: i64, #[var] auto_sold: i64,
     base: Base<RefCounted>,
@@ -39,6 +43,26 @@ pub struct NativeFactory {
 
 impl NativeFactory {
     fn at(&self, x: i32, y: i32) -> u32 { self.tiles.get(&(x, y)).copied().unwrap_or(NONE) }
+    // ---- for those who walk among the buildings: metres, not tiles
+    pub fn stands(&self, x: f32, z: f32) -> bool { self.at((x * 0.5).floor() as i32, (z * 0.5).floor() as i32) != NONE }
+    pub fn id_on(&self, x: f32, z: f32) -> Option<i64> { let s = self.at((x * 0.5).floor() as i32, (z * 0.5).floor() as i32); if s == NONE { None } else { Some(self.id_of[s as usize]) } }
+    /// Its middle and half its side.
+    pub fn place(&self, id: i64) -> Option<(f32, f32, f32)> {
+        if let Some(w) = self.wall_of.get(&id).and_then(|k| self.walls.get(k)) { return Some((w.x, w.z, 1.0)); }
+        let b = &self.b[*self.slot_of.get(&id)? as usize]; let s = self.mach(id).map_or(1.0, |m| self.m[m].size as f32); Some((b.x as f32 * 2.0 + s, b.y as f32 * 2.0 + s, s))
+    }
+    pub fn safe(&self, id: i64) -> bool { self.mach(id).is_some_and(|m| self.m[m].safe) }
+    /// So low that one steps over it, as `Factory.low`: belts and the track of the chariots.
+    pub fn low(&self, id: i64) -> bool { self.slot_of.get(&id).is_some_and(|&s| self.b[s as usize].kind.bare()) }
+    fn best(&self, x: f32, z: f32, d: impl Fn(&Mach, f32, f32, f32) -> Option<f32>) -> i64 {
+        let (mut best, mut bd) = (0, f32::MAX); for m in &self.m { let b = &self.b[m.slot as usize]; let (cx, cz) = ((b.x * 2 + m.size) as f32, (b.y * 2 + m.size) as f32); if let Some(q) = d(m, cx, cz, (cx - x).hypot(cz - z)) { let id = self.id_of[m.slot as usize]; if q < bd || q == bd && id < best { bd = q; best = id; } } } best
+    }
+    /// What stops a raider between two spots a step apart, seen from the ground at the second. Doors do not let them in.
+    pub fn wall_between(&self, a: [f32; 2], b: [f32; 2], y: f32) -> Option<i64> {
+        if self.walls.is_empty() { return None; } let t = |p: [f32; 2]| ((p[0] * 0.5).floor() as i32, (p[1] * 0.5).floor() as i32); let (t, u) = (t(a), t(b));
+        let edge = |a: (i32, i32), b: (i32, i32)| if a == b { None } else if a.1 == b.1 { self.walls.get(&(a.0.max(b.0), a.1, false)) } else { self.walls.get(&(a.0, a.1.max(b.1), true)) };
+        [edge(t, (u.0, t.1)), edge((u.0, t.1), u)].into_iter().flatten().find(|w| y <= w.level + ROOM_H && y >= w.level - 2.0).map(|w| w.id)
+    }
     fn rebuild(&mut self) {
         self.topo = false; self.version += 1; self.order.clear();
         let mut ids: Vec<u32> = (0..self.b.len() as u32).filter(|&s| self.live[s as usize]).collect(); ids.sort_by_key(|&s| self.id_of[s as usize]);
@@ -167,7 +191,7 @@ impl NativeFactory {
         let pairs = |v: PackedInt32Array| v.as_slice().chunks(2).map(|c| (c[0] as u8, c[1])).collect::<Vec<_>>();
         self.recipes = recipes.iter_shared().map(|r| { let r = r.to::<VarArray>(); Recipe { time: r.at(0).to::<f64>() as f32, input: pairs(r.at(1).to()), output: pairs(r.at(2).to()) } }).collect();
     }
-    /// nums: [size, speed, power, rate, cap, product item, burn item]
+    /// nums: [size, speed, power, rate, cap, product item, burn item, prey, lure, safe]. prey: how far a raider thinks it is, against how far it is, 0: never burned. lure: the same for a serpent out of its pit.
     #[func]
     fn add(&mut self, id: i64, kind: GString, x: i64, y: i64, rot: i64, nums: PackedFloat32Array) {
         let n = nums.as_slice(); let k = Kind::parse(&kind.to_string()); let (x, y) = (x as i32, y as i32);
@@ -176,7 +200,7 @@ impl NativeFactory {
         let i = s as usize; self.id_of[i] = id; self.live[i] = true; self.rrs[i] = 0; self.mach_of[i] = NONE; self.slot_of.insert(id, s); let sz = n[0] as i32;
         if !k.bare() {
             self.mach_of[i] = self.m.len() as u32;
-            self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, still: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0 });
+            self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, still: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0, prey: n.get(7).copied().unwrap_or(1.0), lure: n.get(8).copied().unwrap_or(1.0), safe: n.get(9).is_some_and(|v| *v > 0.0) });
         }
         for b in 0..sz { for a in 0..sz { self.tiles.insert((x + a, y + b), s); } }
         self.topo = true;
@@ -189,6 +213,13 @@ impl NativeFactory {
         if mi != NONE { self.m.swap_remove(mi as usize); if (mi as usize) < self.m.len() { let o = self.m[mi as usize].slot; self.mach_of[o as usize] = mi; } self.mach_of[i] = NONE; }
         self.topo = true;
     }
+    /// A piece of a room that stands between two tiles, on the west edge of its tile or the north one.
+    #[func] fn add_wall(&mut self, id: i64, x: i64, y: i64, north: bool, level: f32) { let (i, j) = (x as i32, y as i32); let (dx, dz) = if north { (1.0, 0.0) } else { (0.0, 1.0) }; self.walls.insert((i, j, north), Wall { id, level, x: i as f32 * 2.0 + dx, z: j as f32 * 2.0 + dz }); self.wall_of.insert(id, (i, j, north)); }
+    #[func] fn drop_wall(&mut self, id: i64) { if let Some(k) = self.wall_of.remove(&id) { self.walls.remove(&k); } }
+    /// What a raider there would burn, 0: nothing.
+    #[func] pub fn prey(&self, x: f32, z: f32) -> i64 { self.best(x, z, |m, _, _, d| if m.prey > 0.0 { Some(d * m.prey) } else { None }) }
+    /// What a serpent out of its pit goes for: the harvest first, the middle of the garden last.
+    #[func] fn lured(&self, x: f32, z: f32) -> i64 { self.best(x, z, |m, cx, cz, d| if m.lure > 0.0 { Some(d * m.lure + if cx.hypot(cz) < 75.0 { 300.0 } else { 0.0 }) } else { None }) }
     #[func] fn id_at(&self, x: i64, y: i64) -> i64 { let s = self.at(x as i32, y as i32); if s == NONE { 0 } else { self.id_of[s as usize] } }
     #[func] fn set_rot(&mut self, id: i64, rot: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].rot = rot as u8; self.topo = true; } }
     #[func] fn set_filter(&mut self, id: i64, item: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].filter = item as u8; } }

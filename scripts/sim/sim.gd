@@ -728,7 +728,7 @@ func _thirst(p: P, dt: float, sand: bool) -> void:
 	elif p.vehicle == 0 and p.worm == 0 and not p.inside and NativeLand.dry(p.land) > 0.0 and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * Data.WATER.walk * NativeLand.dry(p.land) * mod("thirst") / _bag(p))   # withered land dries you in the shade and on rock, too
 	if p.water <= 0.0 and p.hp > Data.WATER.weak_hp: p.hp = maxf(Data.WATER.weak_hp, p.hp - dt * Data.WATER.weak)
 	var now := 3 if p.water <= 0.0 else (2 if p.water < Data.WATER.low else (1 if p.water < 70.0 else 0)); if now <= p.parched: return
-	p.parched = now; toast(["", "The sun is drying you out. Shade and night spare your water", "Too thirsty to run. Drink at home or at a dew lily", "Your water is gone. You grow weak and stop healing"][now], "info" if now == 1 else "bad", p.peer)
+	p.parched = now; toast(["", "The sun is drying you out. Night spares your water, shade only off withered land", "Too thirsty to run. Drink at home or at a dew lily", "Your water is gone. You grow weak and stop healing"][now], "info" if now == 1 else "bad", p.peer)
 ## Does something stand between them and the sun? Ground up to 90 m away, buildings up to 14 m.
 func shaded(at: Vector3) -> bool:
 	var d := Data.sun_dir(clock); if d.y <= 0.02: return true

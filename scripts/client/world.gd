@@ -79,6 +79,11 @@ func command(a: String) -> Feature:
 func busy() -> Feature:
 	if not title: for f: Feature in features.values(): if f.busy(): return f
 	return null
+func blow(at: Vector3, way: Vector3, most := 1) -> void:
+	if not title: for f: Feature in features.values(): f.blow(at, way, most)
+func of_machine(b: Factory.B) -> Control:
+	for f: Feature in features.values(): var c := f.of_machine(b); if c: return c
+	return null
 func _fair() -> void: Net.send("fair", [Settings.v.pranked])
 ## The mirror of Sim.may_prank for you and somebody else. Your own option counts from the moment you change it.
 func may_prank(on: int) -> bool:

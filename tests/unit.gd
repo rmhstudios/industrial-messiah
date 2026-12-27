@@ -1791,12 +1791,15 @@ func test_worm_crawl() -> void:
 ## Land withers a piece at a time as it would at once, and only the fields on it are planted again.
 func test_wither() -> void:
 	var game := Sim.new(5); var two := []; for i in 2: var g := NativeGarden.new(); g.setup(game.terrain.nat, 5, PackedFloat32Array(), PackedFloat32Array(), 0.075); g.planted(Vector3i(0, 40, 40)); g.planted(Vector3i(0, -40, 40)); two.append(g)
-	var heat := PackedFloat32Array([324.0, 324.0, 40.0, 0.8]); var said := [false, false]
+	var land := NativeLand.new(); ok(not two[0].follow(land) and two[0].life_at(Vector2(324, 324)) == 1.0, "a garden is full of life until the host has said what is left"); land.setup(game.terrain.nat, 5); var burn := func(heat: PackedFloat32Array) -> void: land.settle(game.spice.nat, game.fac.nat, 0.4, heat)
+	burn.call(PackedFloat32Array([324.0, 324.0, 40.0, 0.8])); var said := [false, false]
 	for turn in 12:
-		said[0] = two[0].tend(game.spice.nat, 0.4, heat, 0.05) or said[0]; two[1].warm(heat); for i in 8: said[1] = two[1].wither(game.spice.nat, 0.4, 0.05, i, 8) or said[1]
+		said[0] = two[0].follow(land, 0.05) or said[0]; for i in 8: said[1] = two[1].follow(land, 0.05, i, 8) or said[1]
 	var off := 0.0; for i in 400: var q := Vector2.from_angle(i * 2.4) * i * 2.2; off = maxf(off, absf(two[0].life_at(q) - two[1].life_at(q)))
 	ok(off == 0.0 and said[0] and said[1], "in eight pieces the same land is left, off by %.4f" % off); ok(two[1].life_at(Vector2(324, 324)) < 0.6, "smoke takes its life, %.2f left" % two[1].life_at(Vector2(324, 324)))
-	two[1].tend(game.spice.nat, 0.4, heat, 0.0); ok(two[1].stale(PackedFloat32Array([8.0])).is_empty(), "nothing is planted again where nothing changes"); two[1].tend(game.spice.nat, 0.4, heat, 0.5); var L: Array = two[1].stale(PackedFloat32Array([8.0])); ok(Vector3i(0, 40, 40) in L, "the field under the smoke is, %s" % [L])
+	two[1].follow(land, 0.0); ok(two[1].stale(PackedFloat32Array([8.0])).is_empty(), "nothing is planted again where nothing changes"); two[1].follow(land, 0.5); var L: Array = two[1].stale(PackedFloat32Array([8.0])); ok(Vector3i(0, 40, 40) in L, "the field under the smoke is, %s" % [L])
+	two[1].follow(land); off = 0.0; for i in 400: var q := Vector2.from_angle(i * 2.4) * i * 2.2; off = maxf(off, absf(land.at(q) - two[1].life_at(q)))
+	ok(off < 0.001, "in the end it is the land, off by %.4f" % off)
 ## The map by which the graphics card plants grass.
 func test_grass_map() -> void:
 	var game := Sim.new(5); var g := NativeGarden.new(); g.setup(game.terrain.nat, 5, PackedFloat32Array([100.0, 100.0, 12.0]), PackedFloat32Array(), 0.075); g.build(PackedInt32Array([-3, -3, 2])); var paths := NativeTraffic.new(); g.room(paths, 0, 1); var a := g.room_bytes()
@@ -2359,6 +2362,12 @@ func test_land_followed() -> void:
 	var off := 0.0; for i in 400: var q := Vector2.from_angle(i * 2.4) * i * 2.2; off = maxf(off, absf(two[1].life_at(q) - two[2].life_at(q)))
 	ok(off == 0.0 and said[0] == said[1] and said[0] > 0 and absf(two[2].life_at(here) - 0.7) < 0.001, "in eight pieces the same, off by %.4f, said %s, %.2f left" % [off, said, two[2].life_at(here)])
 ## What the guests are sent keeps their land like the host's, in small messages.
+## Which thorns a blow reaches: before you, near, the nearest first.
+func test_land_blow() -> void:
+	var F := Land; var o := Vector2(10, 10); var way := Vector2(0, -1); var at := func(x: float, z: float) -> Vector2: return o + Vector2(x, z)
+	ok(F.reach([[1, at.call(0, 1.0)]], o, way, 1) == [], "one behind you stands"); ok(F.reach([[1, at.call(0, -2.7)]], o, way, 1) == [], "so does one at 2.7 m"); ok(F.reach([[1, at.call(2.0, -0.1)]], o, way, 1) == [], "and one beside you")
+	var four := [[1, at.call(0, -2.4)], [2, at.call(0.5, -1.0)], [3, at.call(-0.4, -1.6)], [4, at.call(0.2, -2.0)]]
+	ok(F.reach(four, o, way, 1) == [2], "of four the nearest, %s" % [F.reach(four, o, way, 1)]); ok(F.reach(four, o, way, 3) == [2, 3, 4], "a wide swing takes three, %s" % [F.reach(four, o, way, 3)]); ok(F.reach([[7, o]], o, way, 1) == [7], "and one you stand in"); ok(F.reach([], o, way, 3) == [], "nothing from nothing")
 func test_land_wire() -> void:
 	var s := sim(); var host := land_of(s); rest(host, s); host.fill(host.bytes()); var guest := NativeLand.new(); guest.fill(host.told()); fires(s); s.fac.add("grove", Vector2i(80, 60), 0); for i in 20: s.fac.add("refinery", Vector2i(60 + i % 5 * 4, -60 + i / 5 * 4), 0)
 	var most := 0; var late := NativeLand.new()

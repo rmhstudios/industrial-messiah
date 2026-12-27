@@ -168,6 +168,19 @@ class Chip extends Control:
 			2: for q in [[.10, .58], [.38, .30]]: draw_colored_polygon(PackedVector2Array([P.call(q[0], q[1] + .26), P.call(q[0] + .10, q[1]), P.call(q[0] + .44, q[1]), P.call(q[0] + .54, q[1] + .26)]), c if q[1] > .4 else hi)
 			3: draw_rect(Rect2(P.call(.24, .20), Vector2(.52, .64) * s), c); draw_rect(Rect2(P.call(.24, .20), Vector2(.18, .64) * s), hi); draw_rect(Rect2(P.call(.20, .14), Vector2(.60, .10) * s), lo)
 			_: draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94), P.call(.10, .70), P.call(.10, .32)]), c); draw_colored_polygon(PackedVector2Array([P.call(.50, .08), P.call(.90, .32), P.call(.50, .54), P.call(.10, .32)]), hi); draw_colored_polygon(PackedVector2Array([P.call(.50, .54), P.call(.90, .32), P.call(.90, .70), P.call(.50, .94)]), lo)
+## What the land does to a machine: a leaf where it lives, a thorn where it withered.
+class Sprig extends Control:
+	var alive := true
+	static func make(a: bool, s := 18.0) -> Sprig: var g := Sprig.new(); g.alive = a; g.custom_minimum_size = Vector2(s, s); g.size_flags_vertical = Control.SIZE_SHRINK_CENTER; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; return g
+	func _draw() -> void:
+		var s := minf(size.x, size.y); var o := (size - Vector2(s, s)) * 0.5; var c := GOOD if alive else RUST; var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * s
+		if alive:
+			var l := PackedVector2Array(); for i in 13: var t := i / 12.0; l.append(P.call(0.20 + 0.76 * t - 0.30 * sin(t * PI), 0.82 - 0.76 * t - 0.24 * sin(t * PI)))
+			for i in range(11, 0, -1): var t := i / 12.0; l.append(P.call(0.20 + 0.76 * t + 0.20 * sin(t * PI), 0.82 - 0.76 * t + 0.32 * sin(t * PI)))
+			draw_colored_polygon(l, c); draw_line(P.call(0.03, 0.98), P.call(0.24, 0.78), c, s * 0.09, true); draw_line(P.call(0.24, 0.78), P.call(0.74, 0.28), GOOD.lightened(0.55), s * 0.06, true)
+		else:
+			var l := PackedVector2Array(); for i in 9: var t := i / 8.0; l.append(P.call(0.06 + 0.86 * t, 0.86 - 0.52 * t - 0.16 * sin(t * PI)))
+			draw_polyline(l, c, s * 0.11, true); for q in [[2, 0.02, -0.40], [4, 0.26, 0.26], [6, -0.12, -0.34]]: var a: Vector2 = l[q[0]]; var d: Vector2 = (l[q[0] + 1] - l[q[0] - 1]).normalized() * s * 0.10; draw_colored_polygon(PackedVector2Array([a - d, a + Vector2(q[1], q[2]) * s, a + d]), c)
 class Switch extends Control:
 	var on := false; var k := 0.0; var f: Callable
 	func _init() -> void: custom_minimum_size = Vector2(46, 26); size_flags_vertical = Control.SIZE_SHRINK_CENTER; mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

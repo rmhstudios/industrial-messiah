@@ -51,14 +51,20 @@ func tick(_dt: float) -> void:
 # ---------------------------------------------------------------- pilgrims
 ## How many the shrines house. Fewer walk to one on withered land.
 func pilgrims() -> int:
-	var n := 0; for b: Factory.B in s.fac.of("shrine"): n += roundi(10.0 * (1.0 - (1.0 - D.pilgrims) * NativeLand.dry(nat.at(b.center()))))
+	var n := 0; for b: Factory.B in s.fac.of("shrine"): n += house(nat.at(b.center()))
 	return n
+## Of its 10, on land with so much life.
+static func house(life: float) -> int: return roundi(10.0 * (1.0 - (1.0 - D.pilgrims) * NativeLand.dry(life)))
 func _count(say := true) -> void:
 	var l: Array = s.fac.of("shrine"); if l.is_empty(): return
 	var n := pilgrims(); if n != s._pil: s._count_buildings()
 	if n < l.size() * 10 and say and not away: away = true; s.toast("Some pilgrims stay away from withered land. An olive grove near the shrine brings them back")
 
 # ---------------------------------------------------------------- thorns
+## Which thorns a blow from `at` towards `way` clears: in reach and before you, nearest first. thorns: [[id, middle of its stream]]. Whoever strikes decides it.
+static func reach(all: Array, at: Vector2, way: Vector2, most: int) -> Array:
+	var l := all.map(func(q): return [at.distance_to(q[1]), q[0], way.dot(at.direction_to(q[1]))]).filter(func(q): return q[0] <= D.thorn.reach and (q[2] > D.thorn.arc or q[0] < 0.5))
+	l.sort_custom(func(a, b): return a[0] < b[0]); return l.slice(0, most).map(func(q): return q[1])
 func second() -> void:
 	_open(); var by := _balms(); if thorns: clear(Array(s.fac.nat.cleared(PackedInt32Array(thorns.keys()), D.grove.reach, by)))
 	_due += _dry.size() / float(D.thorn.per) / float(D.thorn.every); if _due < 1.0: return

@@ -1,9 +1,8 @@
 //! What grows in Eden. One number per 8 m cell says how much life is left there, everything else follows from it: plants
 //! stand in small fields around the camera, each at the same spot on every machine, and shrink one by one as life leaves.
-use crate::land::{self, NativeLand};
+use crate::land::NativeLand;
 use crate::noise::smooth;
 use crate::sand::NativeTraffic;
-use crate::spice::NativeSpice;
 use crate::terrain::{NativeTerrain, HALF, N, STEP};
 use godot::prelude::*;
 use rayon::prelude::*;
@@ -21,7 +20,7 @@ const KINDS: usize = 11;
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeGarden {
-    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, order: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, cool: Vec<f32>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
+    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
     #[var] pub level: f32,
     base: Base<RefCounted>,
 }
@@ -75,7 +74,7 @@ impl NativeGarden {
     /// clear: flat [x, z, radius] where nothing may grow. fields: the same for the meadows where manna falls: flowers, no trees. water: share of the land that lies under it.
     #[func]
     fn setup(&mut self, land: Gd<NativeTerrain>, seed: i64, clear: PackedFloat32Array, fields: PackedFloat32Array, water: f32) {
-        let three = |a: PackedFloat32Array| a.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect::<Vec<_>>(); self.seed = seed; self.clear = three(clear); self.fields = three(fields); self.life = vec![1.0; W * W]; self.shown = vec![1.0; W * W]; self.hit = vec![false; 64 * 64]; self.order = land::order(seed); self.built = vec![false; TILES * TILES];
+        let three = |a: PackedFloat32Array| a.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect::<Vec<_>>(); self.seed = seed; self.clear = three(clear); self.fields = three(fields); self.life = vec![1.0; W * W]; self.shown = vec![1.0; W * W]; self.hit = vec![false; 64 * 64]; self.built = vec![false; TILES * TILES];
         self.level = water_level(&land.bind(), water);
         self.land = Some(land); self.open.clear();
     }
@@ -109,24 +108,7 @@ impl NativeGarden {
         for k in a..b { self.room[k] = if self.open[k] && !self.built[k] { self.trod[k] } else { 0 }; }
     }
     #[func] fn room_bytes(&self) -> PackedByteArray { PackedByteArray::from(&self.room[..]) }
-    /// Life moves towards what is left of it. spent: share of the garden's manna that was ever taken. heat: flat [x, z, reach, strength] of everything that smokes.
-    /// Returns whether anything looks different now. `touched` knows where.
-    #[func]
-    fn tend(&mut self, manna: Gd<NativeSpice>, spent: f32, heat: PackedFloat32Array, part: f32) -> bool { self.warm(heat); self.wither(manna, spent, part, 0, 1) }
-    /// The same bit by bit: `warm` first, then `wither` for piece 0, 1 .. of - 1. The last one answers.
-    #[func]
-    fn warm(&mut self, heat: PackedFloat32Array) {
-        let mut cool = std::mem::take(&mut self.cool); cool.clear(); cool.resize(W * W, 1.0f32);
-        for h in heat.as_slice().chunks_exact(4) { land::choke(&mut cool, &(0..W), h, 0.0); }
-        self.cool = cool;
-    }
-    #[func]
-    fn wither(&mut self, manna: Gd<NativeSpice>, spent: f32, part: f32, piece: i64, of: i64) -> bool {
-        let of = of.max(1) as usize; let piece = (piece.max(0) as usize).min(of - 1); let (a, b) = (W * W * piece / of, W * W * (piece + 1) / of); let m = manna.bind(); let w = land::worn(spent); if self.cool.len() != W * W || self.life.len() != W * W { return false; }
-        for k in a..b { let to = land::rest(self.order[k], w, m.ratio(k)) * self.cool[k]; let v = &mut self.life[k]; *v += (to - *v).clamp(-part, part); }
-        piece + 1 == of && self.changed()
-    }
-    /// Life goes after that of the land, by `part` at most, piece by piece like `wither`: the last one answers whether anything looks different now.
+    /// Life goes after that of the land, by `part` at most, in one go or in pieces 0, 1 .. of - 1. The last one answers whether anything looks different now, `touched` knows where.
     #[func]
     fn follow(&mut self, land: Gd<NativeLand>, #[opt(default = 1.0)] part: f32, #[opt(default = 0)] piece: i64, #[opt(default = 1)] of: i64) -> bool {
         let of = of.max(1) as usize; let piece = (piece.max(0) as usize).min(of - 1); let l = land.bind(); if !l.known() || self.life.len() != W * W { return false; }
@@ -163,7 +145,7 @@ impl NativeGarden {
     }
     #[func] fn planted(&mut self, k: Vector3i) { self.up.insert([k.x, k.y, k.z]); }
     #[func] fn forget(&mut self) { self.up.clear(); }
-    /// Does the field (i, j) of this side lie on land that `tend` changed?
+    /// Does the field (i, j) of this side lie on land that `follow` changed?
     #[func]
     fn touched(&self, i: i32, j: i32, side: f32) -> bool {
         let at = |v: f32| ((v + HALF) / 32.0).clamp(0.0, 63.0) as usize; let (x, z) = (i as f32 * side, j as f32 * side); (at(z)..=at(z + side - 0.1)).any(|b| (at(x)..=at(x + side - 0.1)).any(|a| self.hit[b * 64 + a]))

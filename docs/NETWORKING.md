@@ -16,6 +16,9 @@ ENet over UDP 24545, up to 8 players. **Rule: nothing a player does may wait for
 | Whom your jawbone meets | Your machine, by what you see. The host takes the lists and refuses who rests or wants no pranks |
 | Whether that blow was parried | The machine of whoever was struck. The host waits `Data.JAWBONE.answer` seconds for its word, then the blow is forgotten |
 | Whether you pin bells from behind, on broken steps | Your machine. The host checks that you are close |
+| Where a chariot is | The host. Every client has the same track (`Factory.rails`), is told each way once, and moves the chariot along it by itself |
+| Where it is while you hold its reins | Your machine: `chariot_pull` tells the host, and the picture is drawn gently to its answer |
+| Whether a chariot runs you over | Your machine, by what you see. The host refuses who is more than 12 m away, rests or wants no pranks |
 | Where you are while a friend carries you or you sit on something | What holds you. The host ignores the place you send, but still takes view and pose |
 | Everything else | The host |
 
@@ -73,6 +76,8 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | jawbone: `smitten [by, from, v, back]`, only to whoever flies. `back`: it was their own blow, turned upon them, and is neither parried nor answered. One swing is one line of news, so the host gathers the answers for up to a second | when it happens | 0, reliable |
 | client to host | bells: `cast_bells []` at a carpenter's shop, `pin_bells [peer]`, your own number while you kneel. See `scripts/sim/parts/bells.gd` | on use | 0, reliable |
 | host to client | bells: `bells [n]`, how many you have in hand. Only to you, because it would give away who pinned them. Answers both requests | when it happens | 0, reliable |
+| client to host | chariots: `chariot_buy [stop]`, `chariot_ride [id, seat]` (8: the reins), `chariot_pull [id, throttle, side]` at the reins, at most 10 Hz, `chariot_hit [id, true]`: it ran over you, `chariot_orders [id, [[stop, how, seconds], ...]]`, `chariot_cart [id, 1 or -1]`, `chariot_name [id, name]`, `chariot_away [id]`, `stop_set [stop, name, mode, item]`. See `scripts/sim/parts/chariots.gd` | on use | 0, reliable |
+| host to client | chariots: `chariot_way [id, carts, number of the way, first tile, turns, where it comes down or -1]`, `chariot_gone [id]`. How far along its way each is, and how fast, comes with everything else that moves (`route`, `x`, `hopper`) | when it changes, and in the welcome | 0, reliable |
 | both | `look`: what somebody looks like, the bytes of `Look` | when it changes, at most twice a second, the last one always (`World.wear`) | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
 

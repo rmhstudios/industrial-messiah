@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://c45vulshgqu3"
-path="res://.godot/imported/GrenzeGotisch.ttf-b3d0f104b613072b71602554cbff3f5c.fontdata"
+uid="uid://bb8x7vsr6sqat"
+path="res://.godot/imported/GrenzeGotisch.ttf-f26474585df0edafa9702727feea9e9a.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/GrenzeGotisch.ttf"
-dest_files=["res://.godot/imported/GrenzeGotisch.ttf-b3d0f104b613072b71602554cbff3f5c.fontdata"]
+source_file="res://tools/trailer/fonts/GrenzeGotisch.ttf"
+dest_files=["res://.godot/imported/GrenzeGotisch.ttf-f26474585df0edafa9702727feea9e9a.fontdata"]
 
 [params]
 

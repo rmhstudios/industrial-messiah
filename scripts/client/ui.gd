@@ -8,11 +8,11 @@ const AMBER := Color("b4431f"); const WATER := Color("5cc2e6"); const IRON := Co
 const STAMP := Color("3a2349"); const RUST := Color("c22b4e")   ## letters on the band of a window, and a warning there
 const WARM := Color("ffe9bd"); const SUNK := Color("f6eef8"); const OFF := Color("efe7ee")   ## chosen or pointed at, a field to fill in, not to be used now
 static var _f := {}
-## body: Nunito, to read. title: Grenze Gotisch, the letters of an old book, never set wide and never all capitals. num: Nunito with figures of one width.
+## body: Nunito, to read. title: Forum, the letters of the name of the game, cut like Roman stone. It has one weight, so a heavier one is made. num: Nunito with figures of one width.
 static func font(kind := "body", weight := 400, track := 0) -> Font:
 	var k := "%s%d/%d" % [kind, weight, track]
 	if not _f.has(k):
-		var v := FontVariation.new(); v.base_font = load("res://assets/fonts/%s.ttf" % ("GrenzeGotisch" if kind == "title" else "Nunito")); v.fallbacks = [load("res://assets/fonts/Symbols.ttf"), load("res://assets/fonts/Nunito.ttf")]; v.spacing_glyph = 0 if kind == "title" else track
+		var v := FontVariation.new(); v.base_font = load("res://assets/fonts/%s.ttf" % ("Forum" if kind == "title" else "Nunito")); v.fallbacks = [load("res://assets/fonts/Symbols.ttf"), load("res://assets/fonts/Nunito.ttf")]; v.spacing_glyph = 0 if kind == "title" else track; v.variation_embolden = clampf((weight - 400) / 400.0, 0.0, 1.0) * 0.55 if kind == "title" else 0.0
 		var ts := TextServerManager.get_primary_interface(); v.variation_opentype = {ts.name_to_tag("wght"): maxi(weight, 600)}   # by number: written as words they are ignored
 		if kind == "num": v.opentype_features = {ts.name_to_tag("tnum"): 1}
 		_f[k] = v

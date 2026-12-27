@@ -18,7 +18,7 @@ func guest(b) -> void:
 	await b.until(func(): return not b.w.builds.active.is_empty(), 8, "the smelter to run"); b.mark("runs"); await b.until(func(): return _asked(b), 8, "the question"); b.ok(not b.w.resting(), "a day like any other until then"); await b.press(KEY_1)
 	await b.until(b.w.resting, 5, "the rest"); await _still(b); await b.wait_mark("rests", 5); b.ok(_day(b).rest > Data.SABBATH.rest - 15.0, "%.0f s of it" % _day(b).rest)
 	await b.press(KEY_Y); await b.until(func(): return b.w.hud.win != null and b.w.hud.tab == "games", 2, "the games"); await b.click_on("Work on"); await b.until(func(): return b.w.hud.win == null, 1, "the window to close")
-	await b.until(func(): return _asked(b), 5, "the question"); b.ok(b.w.feature("votes")._title.text == "Work on?", b.w.feature("votes")._title.text); await b.press(KEY_1); await _over(b); b.mark("works")
+	await b.until(func(): return _asked(b), Data.VOTE_SHOWN + 5.0, "the question, once the first outcome has been read"); b.ok(b.w.feature("votes")._title.text == "Work on?", b.w.feature("votes")._title.text); await b.press(KEY_1); await _over(b); b.mark("works")
 
 func _still(b) -> void:
 	await b.until(func(): return b.w.builds.active.is_empty(), 3, "the smelter to fall silent"); await b.until(func(): return b.w.sky.gold > 0.1, 3, "the light to turn"); b.ok(not _day(b).plate.visible, "no blessing yet")

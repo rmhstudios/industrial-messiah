@@ -9,13 +9,13 @@ tools/build_native.sh          # build the Rust core. Needed once after cloning 
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 30 s
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
-tests/run.sh [test_name]       # unit tests, parallel
+tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd. What needs a world, windows, settings or the network: tests/client_test.gd
 tests/balance.sh               # campaign length for solo and groups of 2, 4 and 8, must stay 30 to 75 h
 tests/defence.sh [all]          # raids on a base nobody is at: automatic defence must hold. all: the whole table
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
 tests/tow.sh [seed ...]        # out to the lost harvester and home with it on the cable, on several worlds
 tests/pad.sh                   # the same with a made-up controller, from the main menu through every window
-tests/title.sh                 # the live world behind the title: it stays alive, is never saved and is gone once a game starts
+tests/title.sh                 # the menu: no world behind it, your likeness on its own stage, into a game and back
 tests/leviathan.sh             # both giants: a whole round through the real client, then host and client must see it in the same place
 tests/raid.sh                  # one plain fighter against raids at three ranks. They must win
 tests/play.sh [seed]           # a bot follows the guide from an empty base to calling a worm. Run after touching progression

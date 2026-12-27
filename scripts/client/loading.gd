@@ -2,7 +2,7 @@ class_name Loading
 extends CanvasLayer
 ## Black, and one line of white. It comes into focus, stays while the world is made and goes when `done` is called.
 const LINES := ["the garden was already finished.", "nothing here has a name yet. be careful what you call it.", "the serpent only asked a question.", "every colour you take leaves a grey place behind.", "we built a stair because we were tired of looking up.", "it was enough. that was the trouble with it.", "someone kept this gate. ask why they left.", "the first machine was a hand.", "four rivers, and not one of them was thirsty.", "they were waiting for you. they did not say what for."]
-const STAY := 2.4
+const STAY := 2.4; const IN := 0.5   ## seconds: it stays, and it has come up
 static var now: Loading; static var _i := -1
 var q := Quote.new(); var bg := ColorRect.new(); var t := 0.0; var leaving := false
 class Quote extends Control:

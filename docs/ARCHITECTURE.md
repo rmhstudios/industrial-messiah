@@ -74,6 +74,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `tip()` | On foot with free hands: one more key for the end of that usual row, where it makes sense, or `""` |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
+| `rehearse(on)` | Before and after the window is drawn once behind that cover: pretend to have something to show, so that every control is made then |
 | `page()`, `draw_page(c)`, `page_size()` | `[id, title]` puts a button into the pause menu. `hud.open(id)` opens the window whatever `page` says. `draw_page` starts with `w.hud._head(c, title)` and is also called once while loading |
 
 **A body that is not its owner's.** A feature may take the body for a while: `Player.pace` slows the walk, `bound` forbids running, fighting, building and rolling, `manner` is the pose instead of the chosen one, `guide(dt)` moves it instead of walking, `focus` is what the camera follows meanwhile. `unbind()` ends all of it, and falling, a wheel, a seat or a new hold do that by themselves. `fling(v, from)` sends you head over heels and `came_down` says when the ground has you. What others look like is `EntView.over`, `[]` hides, and `claim` shows a lift before the host has heard of it.

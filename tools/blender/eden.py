@@ -1561,6 +1561,16 @@ def lick(M, at, d, l, w, bend=(0,0,0), m='steed', code=10, seg=5, flat=.55, tw=0
     for u, v in zip(R, R[1:]):
         for j in range(seg): bm.faces.new((u[j], u[(j+1) % seg], v[(j+1) % seg], v[j]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, m, bm); M.rig()
+def blaze(M, P, D, h, sway=.35, rows=4):
+    """A curtain of fire that stands on the line P and burns towards D(t), h(t) metres high. The shader cuts its tongues: it hears metres along the line, how far up, how high."""
+    bm = bmesh.new(); L = [bm.verts.layers.float.new(k) for k in ('rk','rx','ry','rz')]; G = []; run = 0.
+    for i, p in enumerate(P):
+        t = i/(len(P)-1); d = Vector(D(t)).normalized(); H = h(t); run += (p-P[i-1]).length if i else 0.; g = []
+        for j in range(rows+1): v = j/rows; q = bm.verts.new(p+d*H*v+Vector((0,-1,.35))*H*sway*v*v); [q.__setitem__(l, x) for l, x in zip(L, (5., run, H, v))]; g.append(q)
+        G.append(g)
+    for a, b in zip(G, G[1:]):
+        for j in range(rows): bm.faces.new((a[j], b[j], b[j+1], a[j+1]))
+    put(M, 'steed', bm)
 def spine(secs, seg=14):
     """A body along a line in the YZ plane. secs: [(y, z, half width, half depth)]. -> f(u, v) over it, v = .25 the crest."""
     P = [Vector((0, q[0], q[1])) for q in secs]; n = len(P); T = [(P[min(i+1, n-1)]-P[max(i-1, 0)]).normalized() for i in range(n)]
@@ -1595,8 +1605,12 @@ def steed(M):
     for i in range(11):   # the tail
         t = i/10; lick(M, (rng.uniform(-.05,.05), -.94, 1.36-.16*t), (rng.uniform(-.24,.24), -1, .62-.75*t), .95-.25*abs(t-.4)+rng.uniform(-.06,.06), .115, (0,-.05,.20-.30*t), tw=rng.uniform(-.5,.5))
     for i in range(9): t = i/8; lick(M, B(.16+.55*t, .25+.09*((i % 3)-1))-Vector((0,0,.05)), (rng.uniform(-.3,.3), -1, .75), .26+.12*rng.random(), .07, (0,-.1,.2))   # along the back
+    line = lambda f, a, b, v, n, k=.03: [f(a+(b-a)*i/n, v)-Vector((0,0,k)) for i in range(n+1)]; hump = lambda t: .55+.45*sin(min(1, t*1.15)*pi)   # sheets of fire that rise from it: along the crest, the back and three times down each side
+    for x in (-.10,.10): blaze(M, line(N, 1, .05, .25+x*.5, 9), lambda t: (x*2.6, -.75, .75), lambda t: .50+.30*sin(t*pi))
+    for v, h, out in ((.25,.62,0.),(.17,.50,.5),(.33,.50,-.5),(.06,.30,.62),(.44,.30,-.62),(-.05,.22,.55),(.55,.22,-.55)): blaze(M, line(B, .80 if abs(v-.25) > .1 else .66, .06, v, 13), lambda t: (out, -.55, .85), lambda t: h*hump(t))
     M.part('leg', (0,0,0)); L = spine([(-.02,.16,.05,.08),(-.02,.02,.105,.17),(0,-.18,.085,.13),(.02,-.38,.056,.082),(.02,-.50,.050,.066),(0,-.56,.040,.052),(-.01,-.76,.030,.038),(-.01,-.88,.040,.050),(.015,-.93,.034,.044)], 8)   # shoulder, knee, fetlock
     hide(M, 'gild', L, 16, 8); M.rig(2); hide(M, 'steed', L, 14, 8, .034); M.rig(); M.lathe('white', (0,.03,-1.05), [(.075,0),(.078,.02),(.048,.13),(.01,.14)], 9, rot=(-6,0,0))
+    for v, h in ((.75,.19),(.0,.16),(.5,.16)): blaze(M, line(L, .16, .95, v, 9, 0.), lambda t: ({.0:.9,.5:-.9}.get(v, 0.), -.8, .8), lambda t: h, .25, 3)
     for k in range(3): lick(M, (rng.uniform(-.02,.02), -.03, -.86-.03*k), (rng.uniform(-.2,.2), -1, .30+.25*k), .30-.04*k, .052, (0,0,.3))
 @model
 def chariot_wheel(M):

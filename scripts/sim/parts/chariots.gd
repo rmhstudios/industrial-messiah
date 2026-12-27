@@ -53,13 +53,13 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act == "stop_set":
 		if not stops.has(a[0]): _sync()
 		var q: Dictionary = stops.get(a[0], {}); if q.is_empty() or a.size() < 4: return true
-		q.name = free_name([_named(a[1], q.name)], _names(stops.values(), q)); if a[2] is int and a[2] in [LOAD, UNLOAD]: q.mode = a[2]
+		q.name = free_name([named(a[1], q.name)], _names(stops.values(), q)); if a[2] is int and a[2] in [LOAD, UNLOAD]: q.mode = a[2]
 		if a[3] is String and (a[3] == "" or Data.ITEMS.has(a[3])): q.item = a[3]; if s.fac.all.has(a[0]): _filter(s.fac.all[a[0]], a[3])
 		return true
 	var c := of(a[0]); if c.is_empty(): return true
 	var e: Sim.Ent = s.ents[c.id]; var x: Variant = a[1] if a.size() > 1 else null
 	match act:
-		"chariot_name": c.name = free_name([_named(x, c.name)], _names(list, c))
+		"chariot_name": c.name = free_name([named(x, c.name)], _names(list, c))
 		"chariot_orders": if x is Array: _order(c, x)
 		"chariot_cart": if x is int: _cart(p, c, signi(x))
 		"chariot_away":
@@ -72,9 +72,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return true
 ## What the others are called.
 static func _names(all: Array, but := {}) -> Array: return all.filter(func(q): return not is_same(q, but)).map(func(q): return q.name)
-static func _named(v: Variant, old: String) -> String:
+static func named(v: Variant, old: String) -> String:
 	if not v is String: return old
-	var n := Pattern.clean(v + ".").trim_suffix(".").strip_edges().left(NAME).strip_edges(); return n if n else old   # the dot: `clean` has a word of its own for nothing
+	var n := Pattern.clean(v.replace("{", "").replace("}", "") + ".").trim_suffix(".").strip_edges().left(NAME).strip_edges(); return n if n else old   # the dot: `clean` has a word of its own for nothing
 func _buy(p: Sim.P, b: Factory.B) -> void:
 	if b == null or b.kind != "stop" or not s.has_tech(b.def): return
 	_sync(); var d: Dictionary = Data.CHARIOT; var gap := Factory.gap(b, p.p2()); if gap > 30.0: s.toast("Go to the chariot stop, %d m away" % gap, "bad", p.peer); return
@@ -123,9 +123,10 @@ func _far(p: Sim.P, c: Dictionary) -> float:
 	return d
 
 # ---------------------------------------------------------------- run over
-## Whether chariots leave somebody alone for a moment, `last`: when one threw them. Their own machine asks this too, before it throws them.
+const SLACK := 0.6   ## seconds that a throw may come early. Their own machine keeps to the full time, but a line does not carry every message equally fast, and a throw that is refused has no name
+## Whether chariots leave somebody alone for a moment, `last`: when one threw them.
 ## How long pranks may go on without a break is counted for all of them together, see `weary` in the part `carry`.
-static func spared(last: float, now: float) -> bool: return now - last < Data.CHARIOT.again
+static func spared(last: float, now: float) -> bool: return now - last < Data.CHARIOT.again - SLACK
 ## They saw it on their own machine, the host only looks whether it can be. Costs them a few seconds and nothing else.
 func _run_over(p: Sim.P, c: Dictionary, e: Sim.Ent) -> void:
 	if p.on or p.vehicle or p.worm or p.dead > 0.0 or e.hopper <= 1.0 or _far(p, c) > 12.0: return
@@ -227,12 +228,12 @@ func take(d: Dictionary) -> void:
 		for id in d.s:
 			var q: Variant = d.s[id]; if not id is int or not q is Array or q.size() < 3 or not (q[0] is String and q[1] is int and q[2] is String): continue
 			var b: Factory.B = s.fac.all.get(id); if b and b.kind != "stop" or b == null and not (q.size() > 3 and q[3] is Vector2i): continue
-			stops[id] = {name = free_name([_named(q[0], Data.STOP_NAMES[0])], _names(stops.values())), mode = clampi(q[1], LOAD, UNLOAD), item = q[2] if Data.ITEMS.has(q[2]) else "", pos = b.pos if b else q[3], lost = b == null}
+			stops[id] = {name = free_name([named(q[0], Data.STOP_NAMES[0])], _names(stops.values())), mode = clampi(q[1], LOAD, UNLOAD), item = q[2] if Data.ITEMS.has(q[2]) else "", pos = b.pos if b else q[3], lost = b == null}
 	_sync(); if not d.get("c") is Array: return
 	for r in d.c: if r is Array and r.size() > 8 and list.size() < Data.CHARIOT.max: _again(r)
 ## One out of a save, where it was. If its track is gone it stands on the nearest that has room, else it goes back into the stores.
 func _again(r: Array) -> void:
-	var name := _named(r[0], ""); name = free_name([name] if name else Data.CHARIOT_NAMES, _names(list))
+	var name := named(r[0], ""); name = free_name([name] if name else Data.CHARIOT_NAMES, _names(list))
 	var carts := clampi(r[1], 1, Data.CHARIOT.carts) if r[1] is int else 1; var load := {}; if r[2] is Dictionary: for k in r[2]: if Data.ITEMS.has(k) and r[2][k] is int and r[2][k] > 0: load[String(k)] = mini(r[2][k], carts * Data.CHARIOT.cart - _sum(load))
 	for k in load.keys(): if load[k] <= 0: load.erase(k)
 	var rails := s.fac.rails; var id := s.next_ent; var start: Vector2i = r[6] if r[6] is Vector2i else Vector2i.ZERO; var way: PackedByteArray = r[7] if r[7] is PackedByteArray else PackedByteArray(); var dist: float = r[8] if r[8] is float and is_finite(r[8]) else 0.0

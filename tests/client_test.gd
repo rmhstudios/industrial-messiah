@@ -172,6 +172,15 @@ func test_lives() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; for k in ["harvester", "thopter", "airlifter", "worm", "enemy"]: s.spawn(k, Vector2(90 + 14 * hash(k) % 60, 80), Data.ENEMIES.keys()[0] if k == "enemy" else "")
 	for i in 60: Net._process(0.05); await get_tree().process_frame
 	ok(w.ents.view.size() >= 4, "%d of them are seen" % w.ents.view.size()); ok(w.player.pos.is_finite(), "you stand somewhere"); var c := get_viewport().get_camera_3d(); ok(c != null and c.global_transform.is_finite(), "and see something"); leave(w)
+## Head and tail change places, up to 14 m apart: whoever holds the reins glides there, over the ground and without being turned round.
+func _turned_round(s: Sim, w: World, f, id: int) -> void:
+	var p: Player = w.player; for i in 3: s.request(1, "chariot_cart", [id, 1])
+	for i in 30: Net._process(0.05); await get_tree().process_frame
+	p.yaw = 0.7; var from := p.pos; var last := from; var most := 0.0; var low := INF; var seen := false; f._rails().turn(id); var end := Time.get_ticks_msec() + 8000; var then: float = f._clock
+	while Time.get_ticks_msec() < end and not (seen and f._turned.is_empty()):
+		await get_tree().process_frame; most = maxf(most, p.pos.distance_to(last) / maxf(f._clock - then, 1.0 / 60.0) / 60.0); last = p.pos; then = f._clock; low = minf(low, p.pos.y - w.terrain.height(p.pos.x, p.pos.z)); if f._turned.has(id): seen = true
+	ok(seen and last.distance_to(from) > 5.0, "it turned, and the reins are %.1f m from where they were" % last.distance_to(from)); ok(most < 0.75, "at most 0.75 m in a sixtieth of a second: %.2f" % most); ok(low > 0.4, "never in the ground: %.2f" % low); ok(absf(angle_difference(p.yaw, 0.7)) < 0.01, "you look where you looked: %.2f" % p.yaw)
+	ok(f._wall.multimesh.visible_instance_count == 0, "and the fire is out")
 ## Golden tracks and chariots on the player's side: each piece lies where its neighbours ask it to, what is bought is drawn, one climbs on
 ## at once and is driven off the track by nobody's word but one's own, and each page of the window stands.
 func test_chariots_seen() -> void:
@@ -186,4 +195,8 @@ func test_chariots_seen() -> void:
 	for n in [0, 1, 8]: var x: Transform3D = f.seat(id, n); ok(x.is_finite() and absf(x.origin.z - 81.0) < 1.0 and x.origin.y > w.terrain.height(x.origin.x, x.origin.z), "seat %d is on the track: %s" % [n, x.origin])
 	p.pos = f.seat(id, 8).origin + Vector3(0, 0, 2.5); s.players[1].pos = p.pos; ok(f.use({use = "chariot", id = id, seat = 8}) and p.on == id and f.mine() == id, "at the reins at once"); await pump.call(6); ok(p.on == id, "and the host agrees")
 	ok(f.command("auto") and w.hud.tab == "chariots" and f.at == id, "its page"); await frames(3); f._adding = true; f._again(); await frames(3); ok(is_instance_valid(w.hud.win), "choosing a stop"); f._show(f.stops.keys()[0]); await frames(3); ok(is_instance_valid(w.hud.win) and f.at != id, "the stop's page"); w.hud.close()
+	var had: Array = s.fac.all.keys(); s.request(1, "build", ["stop", from + Vector2i(12, -4), 1]); var new: int = s.fac.all.keys().filter(func(q): return not had.has(q))[0]; for i in 20: if not w.fac.all.has(new): await pump.call(1)
+	f.stops.erase(new); f.open(new); await frames(3); ok(f.at == new and is_instance_valid(w.hud.win) and w.hud._making.win.get_meta("first").get_child(0).get_child(1).text == Data.BUILDINGS.stop.name, "a stop that has no name yet shows its own page"); await pump.call(30); ok(f.at == new and f.stops[new][0] in Data.STOP_NAMES, "and keeps it: %s" % f.stops); w.hud.close()
+	var knew := [f.list.size(), f.stops.size(), f.at]; f.rehearse(true); ok(f.list.size() == 1 and f.stops.size() == 1 and f._sham != null, "something to show behind the loading cover"); w.hud.rehearse("chariots"); f.rehearse(false); ok(knew == [f.list.size(), f.stops.size(), f.at] and f._sham == null and w.hud.win == null, "and nothing of it stays: %s" % [knew])
+	await _turned_round(s, w, f, id)
 	w.free(); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); await frames(3); f = w.feature("chariots"); ok(w.builds.posts.size() == 1 and f.list.size() == 1 and f._mm[0].multimesh.visible_instance_count == 1, "who comes later sees the lamp and the chariot too: %s %s" % [w.builds.posts.size(), f.list]); leave(w)

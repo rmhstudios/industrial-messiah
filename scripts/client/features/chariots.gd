@@ -4,11 +4,13 @@ extends Feature
 ## chariot is on its way. Yours, while you hold its reins, goes by your hand at once. Whether one takes you is decided here, on your machine.
 
 const D := Data.CHARIOT
+const Rules := preload("res://scripts/sim/parts/chariots.gd")
 const REINS := 8
 const REACH := 4.0                  ## metres from which one climbs on
 const FAST := 2.0                   ## m/s from which it throws people instead of pushing them aside
 const ASIDE := 4.0                  ## m/s with which it pushes
 const SAID := 40.0                  ## metres from which one reads what is wrong with it
+const TURN := {hold = 0.16, glide = 0.55, fire = 0.95, far = 260.0, own = 0.55, over = 1.3}   ## head and tail change places. Seconds: until one sees it, until whoever rides is there, that the fire stands. Metres from which one sees the fire; how high it is round your own, others' are 1; metres one rises on the way
 const MODELS := ["chariot", "chariot_wheel", "steed", "steed", "cart", "chariot_wheel", "cart_load"]; const ROOM := [16, 32, 32, 128, 64, 128, 64]   ## in the order of `NativeRails.draw`. The fourth is the leg of a steed
 enum {FULL, EMPTY, WAIT}
 enum {LOAD, UNLOAD}
@@ -18,19 +20,24 @@ var _rise := []                     ## stops whose heap has not yet come to wher
 var stops := {}                     ## id of the building -> [name, mode, item]
 var stock := {}                     ## id of the building -> item -> n
 var at := 0                         ## what the window shows, a stop or a chariot
+var _spot := Vector2i.MAX           ## where the stop stands that was opened, until the host has named it
 var _asked := 0                     ## number of your last request here. Until the host has handled it, its word is older than yours
 var _now := 0.0; var _clock := 0.0; var _frame := -1
 var _thrown := -INF; var _free := 0.0; var _said := ""   ## when one last threw you, until when none does because you just got off, and whose it was
 var _pull := [0.0, 0]; var _pulled := 0.0; var _mine := 0; var _turn := 0.0; var _yaw := 0.0
 var _ways := {}                     ## ids of all whose way we know
 var _was := {}                      ## id -> [state, on the move] a moment ago, for what is heard once
+var _stood := {}                    ## id -> its row in the last picture, see `_swap`
+var _turned := {}                   ## id -> {t, from: seat -> where it was, walls: [x, z, yaw], rows}: those that have just changed head and tail
+var _sat := {}                      ## id * 16 + seat -> where that was last. Whoever sits on a chariot that is gone stays there until the host lets go
 var _adding := false; var _key := []
-var _mm: Array[MultiMeshInstance3D] = []; var _lamp: MultiMeshInstance3D; var _lamp_t := 0.0; var _drawn: Array = []
+var _mm: Array[MultiMeshInstance3D] = []; var _lamp: MultiMeshInstance3D; var _wall: MultiMeshInstance3D; var _drawn: Array = []
 var _lights: Array[OmniLight3D] = []; var _trails := []   ## four lights and three trails of dust and sparks go to the nearest
 
 func _ready() -> void:
 	for i in 7: var m := Mats.multi(Mats.model(MODELS[i])[1 if i == 3 else 0].mesh, ROOM[i]); m.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 400, 2400)); add_child(m); _mm.append(m)
 	_lamp = Mats.multi(Mats.model("beacon")[0].mesh, 64); _lamp.custom_aabb = _mm[0].custom_aabb; add_child(_lamp)
+	_wall = Mats.multi(_blaze(), 64); _wall.custom_aabb = _mm[0].custom_aabb; add_child(_wall)
 	for i in 4: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.80, 0.56); l.omni_range = 16.0; l.omni_attenuation = 1.3; l.light_specular = 0.6; add_child(l); _lights.append(l)
 	var dust: ParticleProcessMaterial = w.fx.proc(1.6, 0.7, Vector2(0.4, 1.6), Vector3(0, 0.6, 0), 80.0, Vector3(1.0, 0.05, 1.2), Vector3(0.4, 0.1, 0.2), 2.6, 0.7); var spark: ParticleProcessMaterial = w.fx.proc(0.7, 0.045, Vector2(0.8, 2.6), Vector3.UP, 60.0, Vector3(0.95, 0.1, 0.3), Vector3(0, -3.0, 0), 1.0)
 	for i in 3: var q := [w.fx.emitter("thin", 34, dust, 1.6), w.fx.emitter("spark", 26, spark, 0.7)]; _trails.append(q); for e: GPUParticles3D in q: e.emitting = false; add_child(e)
@@ -47,13 +54,14 @@ func driver(id: int) -> int:
 func on(m: String, d: Variant) -> bool:
 	match m:
 		"chariot_way": _follow(d)
-		"chariot_gone": _rails().take_off(d[0]); list.erase(d[0]); _was.erase(d[0]); _ways.erase(d[0]); _changed()
+		"chariot_gone": _rails().take_off(d[0]); for q: Dictionary in [list, _was, _ways, _stood, _turned]: q.erase(d[0])
 		_: return false
+	if m == "chariot_gone": _changed()
 	return true
 func hello(d: Dictionary) -> void: for q in d.get("ways", []): _follow(q)
 func _follow(q: Array) -> void: _ways[q[0]] = true; _rails().follow(q[0], q[1], q[2], q[3], q[4])
 func state(d: Dictionary) -> void:
-	stock = d.get("n", {}); if list and w.my_stat()[7] < _asked: return
+	stock = d.get("n", {}); if (list or stops) and w.my_stat()[7] < _asked: return
 	list.clear(); for c: Array in d.get("c", []): list[c[0]] = {name = c[1], load = c[2], orders = c[3].duplicate(true), at = c[4], say = c[5]}
 	stops.clear(); for id: int in d.get("s", {}): stops[id] = d.s[id].duplicate()
 	_rise = stops.keys()
@@ -65,11 +73,28 @@ func _run() -> void:
 	if _frame == Engine.get_process_frames(): return
 	_frame = Engine.get_process_frames(); var r := _rails(); var dt := minf(get_process_delta_time(), 0.1); _clock += dt
 	for id: int in _ways: var e: Dictionary = w.ents.view.get(id, {}); if e.get("fresh", false): e.fresh = false; r.hear(id, int(e.way), e.x, e.hopper)
-	r.run(dt, mine())
+	r.run(dt, mine()); _swap(dt)
+## Head and tail change places from one picture to the next. Fire stands up along the whole train before one sees that and burns on for a moment, and
+## whoever rides glides to the other end. The rails say nothing of it, but nothing else looks the other way all of a sudden.
+func _swap(dt: float) -> void:
+	for id: int in _turned.keys(): _turned[id].t += dt; if _turned[id].t > TURN.fire: _turned.erase(id)
+	for id: int in _ways:
+		var row := _rails().row(id); var old: PackedFloat32Array = _stood.get(id, PackedFloat32Array()); _stood[id] = row; if row.is_empty() or old.is_empty() or absf(angle_difference(old[4], row[4])) < 2.0: continue
+		var q := {t = 0.0, from = {}, walls = [], rows = []}; _turned[id] = q; for n in REINS + 1: if _sat.has(id * 16 + n): q.from[n] = _sat[id * 16 + n]
+		var there := w.terrain.at(Vector2(row[2], row[3])); if there.distance_to(w.cam_pos()) > TURN.far: continue
+		for c: Vector3 in [Vector3(old[2], old[3], old[4])] + range(w.ents.view.get(id, {}).get("house", 1) + 1).map(func(n): return _rails().car(id, n)): q.walls.append(c)
+		for k in 2: var c: Vector3 = q.walls[k]; q.walls.append(c - Vector3(sin(c.z), cos(c.z), 0.0) * 3.0)   # where the horses were and are
+		Sfx.play("chariot_go", there + Vector3.UP * 1.5)
+## How high the fire of a turn stands, 0 to 1.
+static func _flare(t: float) -> float: return smoothstep(0.0, TURN.hold, t) * (1.0 - smoothstep(TURN.hold * 1.6, TURN.fire, t))
 ## Where somebody stands or sits, looking ahead.
 func seat(id: int, n: int) -> Transform3D:
-	_run(); var f := _car(id, 0 if n == REINS else n / 2 + 1); var way := Basis(Vector3.UP, f.basis.get_euler().y)
-	return Transform3D(way, f * (Vector3(0, 0.62, 0.32) if n == REINS else Vector3(-0.55 if n % 2 == 0 else 0.55, 0.38, 0.0)))
+	_run(); var key := id * 16 + n; if not _ways.has(id): return _sat.get(key, Transform3D(Basis(), w.player.pos))
+	var f := _car(id, 0 if n == REINS else n / 2 + 1); var s := Transform3D(Basis(Vector3.UP, f.basis.get_euler().y), f * (Vector3(0, 0.62, 0.32) if n == REINS else Vector3(-0.55 if n % 2 == 0 else 0.55, 0.38, 0.0)))
+	_sat[key] = s; if not _turned.has(id) or not _turned[id].from.has(n): return s
+	var t: float = _turned[id].t; var old: Transform3D = _turned[id].from[n]; if w.player.on != id or w.player.seat != n: return old if t < TURN.hold else s
+	if t >= TURN.glide: return s
+	var k := smoothstep(0.0, 1.0, t / TURN.glide); var at_ := old.origin.lerp(s.origin, k); at_.y = maxf(at_.y, w.terrain.height(at_.x, at_.z) + 0.6) + sin(k * PI) * minf(TURN.over, old.origin.distance_to(s.origin) * 0.2); return Transform3D(s.basis, at_)   # over the carts
 ## The middle of a car on the rails, tilted as the ground is.
 func _car(id: int, n: int) -> Transform3D:
 	var c := _rails().car(id, n); var f := Vector3(-sin(c.z), 0, -cos(c.z)); var g := f * 0.8
@@ -121,7 +146,7 @@ func _reins(dt: float) -> void:
 ## Whoever rides looks where it goes: a turn of the track turns the view along, gently.
 func _look(dt: float) -> void:
 	var p := w.player; if p.on <= 0 or not _is(p.on) or p.seat > REINS: _yaw = INF; _turn = 0.0; return
-	var y := seat(p.on, p.seat).basis.get_euler().y; if is_finite(_yaw): _turn += angle_difference(_yaw, y)
+	var y := seat(p.on, p.seat).basis.get_euler().y; var by := angle_difference(_yaw, y) if is_finite(_yaw) else 0.0; if absf(by) < 2.0: _turn += by   # head and tail changed places: you go on looking where you look
 	_yaw = y; var k := _turn * (1.0 - exp(-dt * 4.0)); _turn -= k; p.yaw = wrapf(p.yaw + k, -PI, PI); _free = _now + 1.5
 	p.manner = (Figures.SIT if p.seat < REINS else Figures.RIDE) if p.act == 0 and not p.lmb and not p.rmb else 0
 
@@ -147,17 +172,48 @@ func _draw() -> void:
 	if list.is_empty() and _mm[0].multimesh.visible_instance_count == 0: return
 	var b := _rails().draw(_clock, w.terrain.nat); var l: PackedFloat32Array = b[6]
 	for k in range(0, l.size(), 16): var up := 0.26 / maxf(0.01, Vector3(l[k + 1], l[k + 5], l[k + 9]).length()); for q in [k, k + 4, k + 8]: l[q + 3] += l[q + 1] * up   # onto the floor of the cart, however low the heap is
-	b[6] = l; _drawn = b.duplicate()
+	b[6] = l; _burn(b); _drawn = b.duplicate()
 	for i in 7: var v: PackedFloat32Array = b[i]; var n := mini(v.size() / 16, ROOM[i]); v.resize(ROOM[i] * 16); _mm[i].multimesh.buffer = v; _mm[i].multimesh.visible_instance_count = n
+## Those that have just turned burn high. Until their fire stands one sees them as they were.
+func _burn(b: Array) -> void:
+	var walls := []; for id: int in _turned:
+		var q: Dictionary = _turned[id]; var up := _flare(q.t); var c := _rails().car(id, 0); for x: Vector3 in q.walls: walls.append([x, up * (TURN.own if w.player.on == id else 1.0)])
+		var now := []; for k in range(0, b[0].size(), 16): if absf(b[0][k + 3] - c.x) < 0.02 and absf(b[0][k + 11] - c.y) < 0.02: now = _rows(b, k / 16)
+		if now.is_empty(): continue
+		if q.rows.is_empty() and _drawn: for k in range(0, _drawn[0].size(), 16): if _drawn[0][k + 14] == b[0][now[0][0] + 14]: q.rows = _rows(_drawn, k / 16).map(func(o): return o); for i in 7: q.rows[i] = q.rows[i].map(func(o): return _drawn[i].slice(o, o + 16))
+		for i in 7:
+			var v: PackedFloat32Array = b[i]; for n: int in now[i].size():
+				var o: int = now[i][n]; if q.t < TURN.hold and q.rows and q.rows[i].size() == now[i].size(): for f in 12: v[o + f] = q.rows[i][n][f]
+				v[o + 13] = lerpf(v[o + 13], 2.0, up)
+			b[i] = v
+	var m := _wall.multimesh; m.visible_instance_count = mini(walls.size(), m.instance_count)
+	for i in m.visible_instance_count: var x: Vector3 = walls[i][0]; m.set_instance_transform(i, Transform3D(Basis(Vector3.UP, x.z) * Basis.from_scale(Vector3(1.0, maxf(0.01, walls[i][1]), 1.0)), w.terrain.at(Vector2(x.x, x.y)))); m.set_instance_custom_data(i, Color(0, 1, fposmod(i * 0.37, 1.0), 0))
+## Where in each of the seven buffers the numbers of the k-th chariot begin. Carts and loads differ in number and are told by the seed all parts share.
+static func _rows(b: Array, k: int) -> Array:
+	var seed_: float = b[0][k * 16 + 14]; return range(7).map(func(i): return range(0, b[i].size(), 16).filter(func(o): return o / 128 == k if i == 3 else o / 32 == k if i == 2 else b[i][o + 14] == seed_))
+## A ring of flames as wide as a car, 3.2 m high. What its numbers mean says steed.gdshader.
+static func _blaze() -> ArrayMesh:
+	const N := 28; const H := 3.2; var v := PackedVector3Array(); var u := PackedVector2Array(); var u2 := PackedVector2Array(); var no := PackedVector3Array(); var ix := PackedInt32Array(); var run := 0.0
+	for i in N + 1:
+		var a := TAU * i / N; var p := Vector3(cos(a) * 1.25, 0, sin(a) * 1.75); if i: run += p.distance_to(Vector3(cos(TAU * (i - 1) / N) * 1.25, 0, sin(TAU * (i - 1) / N) * 1.75))
+		for j in 7: var l := j / 6.0; v.append(p * (1.0 - 0.25 * l * l) + Vector3.UP * H * l); u.append(Vector2(5, run)); u2.append(Vector2(l, -H)); no.append(p.normalized())
+		if i: for j in 6: var o := i * 7 + j; ix.append_array([o - 7, o, o + 1, o - 7, o + 1, o - 6])
+	var d := []; d.resize(Mesh.ARRAY_MAX); d[Mesh.ARRAY_VERTEX] = v; d[Mesh.ARRAY_NORMAL] = no; d[Mesh.ARRAY_TEX_UV] = u; d[Mesh.ARRAY_TEX_UV2] = u2; d[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d); m.surface_set_material(0, Mats.slot("steed")); return m
 ## [model, where] of all that throws a shadow, for the ray tracer.
 func bodies() -> Array:
 	var r := []; for i in [0, 1, 4, 5, 6]: if i < _drawn.size(): for k in range(0, _drawn[i].size(), 16): var v: PackedFloat32Array = _drawn[i]; r.append([MODELS[i], Transform3D(Vector3(v[k], v[k + 4], v[k + 8]), Vector3(v[k + 1], v[k + 5], v[k + 9]), Vector3(v[k + 2], v[k + 6], v[k + 10]), Vector3(v[k + 3], v[k + 7], v[k + 11]))])
 	return r
-## The posts of the lamps: coral while a chariot holds the track behind them, gold while it is free.
+## The posts of the lamps: coral while a chariot holds the track behind them, gold while it is free. Each is asked seven times a second, a few in every picture.
+var _posts_ := []; var _held := PackedByteArray(); var _next := 0
 func _posts(dt: float) -> void:
-	_lamp_t -= dt; if _lamp_t > 0.0: return
-	_lamp_t = 0.15; var l: Array = w.builds.posts.values(); var m := _lamp.multimesh; if l.size() > m.instance_count: m.instance_count = l.size() + 32
-	m.visible_instance_count = l.size(); for i in l.size(): var b: Factory.B = l[i]; m.set_instance_transform(i, w.builds.post_at(b.pos)); m.set_instance_custom_data(i, Color(0, 1, fposmod(b.id * 0.618, 1.0), float(_rails().holder(b.pos.x, b.pos.y) != 0)))
+	var m := _lamp.multimesh; if w.builds.posts_new:
+		w.builds.posts_new = false; _posts_ = w.builds.posts.values(); _held.resize(_posts_.size()); _next = 0; if _posts_.size() > m.instance_count: m.instance_count = _posts_.size() + 32
+		m.visible_instance_count = _posts_.size(); for i in _posts_.size(): _held[i] = int(_holds(i)); m.set_instance_transform(i, w.builds.post_at(_posts_[i].pos)); _light(i)
+	for k in mini(_posts_.size(), ceili(_posts_.size() * dt / 0.15)):
+		_next = (_next + 1) % _posts_.size(); var now := int(_holds(_next)); if now != _held[_next]: _held[_next] = now; _light(_next)
+func _holds(i: int) -> bool: var p: Vector2i = _posts_[i].pos; return _rails().holder(p.x, p.y) != 0
+func _light(i: int) -> void: _lamp.multimesh.set_instance_custom_data(i, Color(0, 1, fposmod(_posts_[i].id * 0.618, 1.0), _held[i]))
 ## At night their fire lights the ground, and whoever goes fast leaves dust and sparks behind its wheels.
 func _glow() -> void:
 	var cam := w.cam_pos(); var near := []; for id: int in list: var e: Dictionary = w.ents.view.get(id, {}); if e: near.append([Vector2(cam.x, cam.z).distance_squared_to(e.pos), id, e.state])
@@ -187,9 +243,17 @@ func says() -> Array:
 	return r
 
 # ---------------------------------------------------------------- the window
-func open(id := 0) -> void: at = id if id else at; _adding = false; w.hud.open("chariots")
-## What a stop is called, for whoever stands before it.
-func called(b: Factory.B) -> String: return stops[b.id][0] if stops.has(b.id) else b.def.name
+func open(id := 0) -> void: at = id if id else at; _adding = false; var b: Factory.B = w.fac.all.get(at); _spot = b.pos if b else Vector2i.MAX; w.hud.open("chariots")
+## What a stop is called. One that has just been built has no name yet.
+func called(b: Factory.B) -> String: return _called(b.id)
+func _called(id: int) -> String: var n: String = stops[id][0] if stops.has(id) else ""; return n if n else Data.BUILDINGS.stop.name
+## Stays with what was opened: a stop that the host has not named yet has its page all the same, and keeps it when it gets another number.
+func _find() -> void:
+	if list.has(at) or stops.has(at): return
+	var b := _building(at); if b == null and _spot != Vector2i.MAX: b = w.fac.at(_spot)
+	if b == null or b.kind != "stop": at = (list.keys() + stops.keys() + [0])[0]; return
+	at = b.id; if not stops.has(at): stops[at] = ["", LOAD, b.filter]
+func _building(id: int) -> Factory.B: return w.fac.all.get(id) if _sham == null or id != _sham.id else _sham
 func page() -> Array: return ["chariots", "Chariots"] if list or stops else []
 func page_size() -> Vector2: return Vector2(996, 610)
 func _here() -> bool: return w.hud.win != null and w.hud.tab == "chariots"
@@ -203,22 +267,23 @@ func _ask(act: String, d: Array) -> void: w.guess.act(act, d); _asked = Net.sent
 func _again() -> void: if _here(): w.hud._rebuild.call_deferred()
 func _show(id: int) -> void: at = id; _adding = false; _again()
 func draw_page(c: Control) -> void:
-	_key = _sign(); if not list.has(at) and not stops.has(at): at = (list.keys() + stops.keys() + [0])[0]
+	_find(); _key = _sign()
 	w.hud._head(c, "Chariots"); if at == 0: c.add_child(UI.label("Lay a golden track and build a chariot stop beside it.", 16, UI.DIM)); return
 	var r := UI.h(22); r.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(r); var names := UI.v(6); var side := UI.scroll(names, Vector2(214, 470)); r.add_child(side); var v := UI.v(12); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(v)
 	for id: int in _sorted(list): names.add_child(_name(id, list[id].name, "chariot"))
 	if list and stops: names.add_child(UI.line())
-	for id: int in _sorted(stops): names.add_child(_name(id, stops[id][0], "stop"))
+	for id: int in _sorted(stops): names.add_child(_name(id, _called(id), "stop"))
 	if list.has(at): _chariot(v, at)
-	else: _stop(v, at)
-func _sorted(d: Dictionary) -> Array: var k := d.keys(); k.sort_custom(func(a, b): return (d[a].name if d[a] is Dictionary else d[a][0]).naturalnocasecmp_to(d[b].name if d[b] is Dictionary else d[b][0]) < 0); return k
+	if stops.has(at) or _sham: _stop(v, at if stops.has(at) else _sham.id)
+func _sorted(d: Dictionary) -> Array: var k := d.keys(); k.sort_custom(func(a, b): return _known(a).naturalnocasecmp_to(_known(b)) < 0); return k
+func _known(id: int) -> String: return list[id].name if list.has(id) else _called(id)
 func _name(id: int, name: String, icon: String) -> Button:
 	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(200, 42); UI.faces(b, id == at); b.pressed.connect(func(): Sfx.play("click"); _show(id)); if id == at: w.hud._making.win.set_meta("first", b)
 	var r := UI.h(9); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 12; r.offset_right = -8; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(r); r.add_child(UI.icon(icon, 26)); var l := UI.label(name, 15, UI.BONE, "body", 600 if id == at else 400); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
 	if list.has(id): w.hud.live.append(func(): l.add_theme_color_override("font_color", UI.BAD if list.has(id) and list[id].say else UI.BONE)); w.hud.live.back().call()
 	return b
 func _title(name: String, set_: Callable) -> LineEdit:
-	var e := UI.edit(name, "", func(_t): pass, 250); e.max_length = 20; var done := func() -> void: if e.text.strip_edges() and e.text != name: set_.call(e.text)
+	var e := UI.edit(name, "", func(_t): pass, 250); e.max_length = 20; var done := func() -> void: var t := Rules.named(e.text, name); if t != name: set_.call(t)
 	e.text_submitted.connect(func(_t): e.release_focus()); e.focus_exited.connect(done); return e
 ## What lies somewhere, of how much. `what` gives item -> n.
 func _goods(what: Callable, room: Callable) -> Control:
@@ -231,7 +296,7 @@ func _goods(what: Callable, room: Callable) -> Control:
 	return f
 
 func _stop(v: Control, id: int) -> void:
-	var q: Array = stops[id]; var b: Factory.B = w.fac.all.get(id); var top := UI.h(12); v.add_child(top); top.add_child(_title(q[0], func(t): q[0] = t; _ask("stop_set", [id, t, q[1], q[2]])))
+	var q: Array = stops[id]; var b := _building(id); var top := UI.h(12); v.add_child(top); top.add_child(_title(_called(id), func(t): q[0] = t; _ask("stop_set", [id, t, q[1], q[2]])))
 	top.add_child(UI.gap()); top.add_child(UI.tabs(["Load", "Unload"], q[1], func(i: int): q[1] = i; _ask("stop_set", [id, q[0], i, q[2]]))); if b == null: v.add_child(UI.label("Broken. It waits to be mended.", 15, UI.BAD)); return
 	if w.fac.stop_tile(b) == Vector2i.MAX: v.add_child(UI.label("No track before it.", 15, UI.BAD))
 	var pick := func(k: String) -> void: q[2] = k; _ask("stop_set", [id, q[0], q[1], k])
@@ -255,25 +320,35 @@ func _chariot(v: Control, id: int) -> void:
 	for i: int in c.orders.size(): rows.add_child(_row(id, c, i))
 	if _adding: rows.add_child(_choose(id, c))
 	w.hud._scroll(v, rows, Vector2(656, 270)); var f := UI.h(12); v.add_child(f); if not _adding: var add := UI.button("Add a stop", func(): _adding = true; _again(), c.orders.is_empty()); add.disabled = stops.is_empty() or c.orders.size() >= D.orders; f.add_child(add)
-	f.add_child(UI.gap()); f.add_child(UI.button("Send away", func(): Net.send("chariot_away", [id]); at = 0))
+	f.add_child(UI.gap()); var away := UI.button("Send away", func(): pass); away.pressed.connect(_away.bind(id, away)); f.add_child(away)
+## Asks once when somebody rides on it or it has somewhere to go.
+func _away(id: int, b: Button) -> void:
+	if b.text != "Send away?" and list.has(id) and (list[id].orders or w.ents.people.values().any(func(a): return a.get("on", 0) == id)): b.text = "Send away?"; return
+	Net.send("chariot_away", [id]); at = 0
 func _order(id: int, c: Dictionary) -> void: _ask("chariot_orders", [id, c.orders.duplicate(true)])
 func _row(id: int, c: Dictionary, i: int) -> Control:
-	var o: Array = c.orders[i]; var p := UI.card(5, i == c.at); var r := UI.h(6); p.add_child(r); r.add_child(Control.new()); var l := UI.label(stops[o[0]][0] if stops.has(o[0]) else "", 15, UI.BONE, "body", 600 if i == c.at else 400); l.custom_minimum_size.x = 130; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
+	var o: Array = c.orders[i]; var p := UI.card(5, i == c.at); var r := UI.h(6); p.add_child(r); r.add_child(Control.new()); var l := UI.label(_called(o[0]) if stops.has(o[0]) else "", 15, UI.BONE, "body", 600 if i == c.at else 400); l.custom_minimum_size.x = 130; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
 	if o[1] == WAIT:
 		for k in [["−", -5], ["", 0], ["+", 5]]:
 			if k[1] == 0: var s := UI.label("%d s" % o[2], 14); s.custom_minimum_size.x = 40; s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(s); continue
 			var b := UI.button(k[0], func(): o[2] = clampi(o[2] + k[1], D.wait[0], D.wait[1]); _order(id, c), false, 13); b.disabled = o[2] == D.wait[int(k[1] > 0)]; r.add_child(b)
 	r.add_child(UI.tabs(["Until full", "Until empty", "For"], o[1], func(k: int): o[1] = k; _order(id, c), 12))
-	for k in [["▲", -1], ["▼", 1]]: var b := UI.button(k[0], func(): _swap(c, i, i + k[1]); _order(id, c), false, 12); b.disabled = i + k[1] < 0 or i + k[1] >= c.orders.size(); r.add_child(b)
+	for k in [["▲", -1], ["▼", 1]]: var b := UI.button(k[0], func(): _trade(c, i, i + k[1]); _order(id, c), false, 12); b.disabled = i + k[1] < 0 or i + k[1] >= c.orders.size(); r.add_child(b)
 	r.add_child(UI.button("✕", func(): _strike(c, i); _order(id, c), false, 12)); return p
-static func _swap(c: Dictionary, i: int, k: int) -> void: var o: Array = c.orders[i]; c.orders[i] = c.orders[k]; c.orders[k] = o; c.at = k if c.at == i else i if c.at == k else c.at
+static func _trade(c: Dictionary, i: int, k: int) -> void: var o: Array = c.orders[i]; c.orders[i] = c.orders[k]; c.orders[k] = o; c.at = k if c.at == i else i if c.at == k else c.at
 static func _strike(c: Dictionary, i: int) -> void: c.orders.remove_at(i); if i < c.at or c.at >= c.orders.size(): c.at = maxi(0, c.at - 1)
 ## Which stop to add. What a stop is for says how long one stays there, until somebody changes it.
 func _choose(id: int, c: Dictionary) -> Control:
 	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 6); f.add_theme_constant_override("v_separation", 6); f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for s: int in _sorted(stops): f.add_child(UI.button(stops[s][0], func(): c.orders.append([s, FULL if stops[s][1] == LOAD else EMPTY, 30]); _adding = false; _order(id, c), true))
+	for s: int in _sorted(stops): f.add_child(UI.button(_called(s), func(): c.orders.append([s, FULL if stops[s][1] == LOAD else EMPTY, 30]); _adding = false; _order(id, c), true))
 	f.add_child(UI.button("✕", func(): _adding = false; _again())); return f
 
-## Seen once behind the loading cover: all seven kinds, and the posts lit and unlit.
+## Seen once behind the loading cover: all seven kinds, the fire of a turn and the lamp, and a page with everything on it.
 func warm(stand: Node3D) -> void:
-	for i in 7: var m := Mats.multi(_mm[i].multimesh.mesh, 1); m.multimesh.visible_instance_count = 1; m.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.01), Vector3.ZERO)); m.multimesh.set_instance_custom_data(0, Color(0, 1, 0, 1)); stand.add_child(m)
+	for x in _mm + [_wall, _lamp]: var m := Mats.multi(x.multimesh.mesh, 1); m.multimesh.visible_instance_count = 1; m.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.01), Vector3.ZERO)); m.multimesh.set_instance_custom_data(0, Color(0, 1, 0, 1)); stand.add_child(m)
+var _sham: Factory.B; var _kept := []   ## a stop that is only there while the window is rehearsed, and what was known before
+func rehearse(on: bool) -> void:
+	if not on: list = _kept[0]; stops = _kept[1]; at = _kept[2]; _sham = null; return
+	_kept = [list, stops, at]; list = {}; stops = {}
+	_sham = Factory.B.new(); _sham.id = -2; _sham.type = "stop"; _sham.def = Data.BUILDINGS.stop; _sham.kind = "stop"; stops[-2] = [Data.STOP_NAMES[0], LOAD, Data.ITEMS.keys()[0]]; at = -1
+	list[-1] = {name = Data.CHARIOT_NAMES[0], load = {Data.ITEMS.keys()[0]: 1}, orders = [[-2, FULL, 30], [-2, WAIT, 30]], at = 0, say = Data.STOP_NAMES[0]}

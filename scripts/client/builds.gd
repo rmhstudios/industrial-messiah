@@ -74,7 +74,7 @@ func _key(b: Factory.B) -> String: return "%d,%d,%s" % [floori(b.pos.x / float(C
 func touch(b: Factory.B) -> void:
 	var k := _key(b)
 	if b.data.get("vk", "") != k:
-		_leave(b); b.data.vk = k
+		_leave(b); b.data.vk = k; if b.type == "beacon": posts_new = true
 		if not cells.has(k): cells[k] = {ids = [], nodes = [], cap = 0, xf = [], ver = 0}
 		moved.append_array([b.pos.x, b.pos.y, b.size, 1]); b.data.vi = cells[k].ids.size(); cells[k].ids.append(b.id); cells[k].xf.append(null)
 	var c: Dictionary = cells[k]; b.data.xf = transform_of(b); c.xf[b.data.vi] = b.data.xf; c.ver += 1; changes += 1
@@ -185,13 +185,14 @@ func throw(p: Vector2) -> void:
 	for b: Factory.B in fac.machines: if b.kind == "catapult" and b.center().distance_to(p) < 3.5: thrown[b.id] = clock; _aim(b.id)
 
 func _arm(b: Factory.B) -> void:
-	if b.type == "beacon": posts[b.id] = b
+	if b.type == "beacon": posts[b.id] = b; posts_new = true
 	if b.type == "door": doors[b.id] = Color(0, 0, 0, -99.0); _aim(b.id)
 	if b.kind in ["turret", "harpoon"]: guns[b.id] = {yaw = 0.0, from = 0.0, to = 0.0, since = -99.0, shot = -99.0, wait = randf_range(0.5, 6.0), prey = null, hot = false, big = b.kind == "harpoon", side = 1.0}; _aim(b.id)
 ## Belts and tracks next to a changed building may bend differently now. Call after the change.
 func around(pos: Vector2i, size := 1) -> void:
 	for i in size: for q in [Vector2i(i, -1), Vector2i(i, size), Vector2i(-1, i), Vector2i(size, i)]: var o := fac.at(pos + q); if o and (o.kind == "belt" or o.kind in Factory.RAILS): touch(o)
 var posts := {}   ## id -> lamp of the golden track. The feature `chariots` lights them
+var posts_new := true   ## one came, went, or stands on another kind of tile now
 const POST := [Vector3.ZERO, Vector3(1.08, 0, 0), Vector3(1.08, 0, 0), Vector3(-0.85, 0, 0.85), Vector3(0, 0, -1.05), Vector3(1.06, 0, 1.06)]
 ## Where the post of a lamp stands, on each kind of tile: beside the rails, on the outside of a bend and on the side of a switch without track.
 func post_at(pos: Vector2i) -> Transform3D:
@@ -286,7 +287,8 @@ static func _rising(b: Factory.B, k: float, tall: float) -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(sin(k * 31.0), 0, sin(k * 23.0 + 1.0)) * still) * x.basis, x.origin + Vector3.UP * (over - (tall + 0.2) * (1.0 - up)))
 ## Before the building leaves the factory. Call around() once it has. It sinks away while the rest goes on.
 func removed(b: Factory.B, at_once := false) -> void:
-	posts.erase(b.id); _near(b); belt_view.forget(b.id); guns.erase(b.id); doors.erase(b.id); thrown.erase(b.id); young.erase(b.id); if at_once or not b.data.has("vk"): _leave(b); gear.erase(b.id)
+	if posts.erase(b.id): posts_new = true
+	_near(b); belt_view.forget(b.id); guns.erase(b.id); doors.erase(b.id); thrown.erase(b.id); young.erase(b.id); if at_once or not b.data.has("vk"): _leave(b); gear.erase(b.id)
 	else: sinking[b.id] = [b, 0.0]
 
 func flush() -> void:

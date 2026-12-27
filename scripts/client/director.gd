@@ -137,7 +137,13 @@ const FIRE := {
 	far = [Vector3(-9, 13, 40), Vector3(22, 0, 10), 55], low = [Vector3(38, 2.2, 10), Vector3(20, 1, 10), 60], bend = [Vector3(3.4, 2.6, 5.4), Vector3(1.4, 0, 1.2), 50], switch = [Vector3(21.5, 3.4, 5.6), Vector3(17, 0, 1), 46], cross = [Vector3(29, 3.6, 27.5), Vector3(33, 0, 23), 48], end = [Vector3(30.2, 1.7, -10), Vector3(33, 0.3, -7), 50], slope = [Vector3(49, 2.4, 3), Vector3(46.5, 0, 15), 55], stop = [Vector3(56, 4.5, 12), Vector3(40, 2, -4), 50], lamp = [Vector3(28.0, 1.9, 27.4), Vector3(25, 1.0, 23.4), 45]}
 ## The same seen from a car: which chariot, which car, eye and look in its own frame, field of view.
 const BESIDE := {
-	side = [1, 0, Vector3(7.5, 1.9, -1.5), Vector3(0, 1.2, -1.2), 50], front = [1, 0, Vector3(3.2, 1.5, -8.5), Vector3(0, 1.3, -2), 50], steed = [1, 0, Vector3(3.6, 1.7, -4.4), Vector3(0.2, 1.3, -3), 45], back = [2, 4, Vector3(3.5, 3.6, 7.5), Vector3(0, 1, -6), 60], rider = [0, 0, Vector3(3.4, 2.4, 2.8), Vector3(0, 1.4, -0.6), 50], bench = [0, 1, Vector3(-3.0, 2.0, -2.0), Vector3(0, 1.2, 0), 45], embers = [2, 0, Vector3(5.5, 1.8, -5.0), Vector3(0, 1.2, -1.4), 50], cart = [2, 2, Vector3(4.5, 2.4, 2.5), Vector3(0, 0.8, 0), 45]}
+	side = [1, 0, Vector3(7.5, 1.9, -1.5), Vector3(0, 1.2, -1.2), 50], front = [1, 0, Vector3(3.2, 1.5, -8.5), Vector3(0, 1.3, -2), 50], steed = [1, 0, Vector3(3.6, 1.7, -4.4), Vector3(0.2, 1.3, -3), 45], back = [2, 4, Vector3(3.5, 3.6, 7.5), Vector3(0, 1, -6), 60], rider = [0, 0, Vector3(3.4, 2.4, 2.8), Vector3(0, 1.4, -0.6), 50], bench = [0, 1, Vector3(-3.0, 2.0, -2.0), Vector3(0, 1.2, 0), 45], embers = [2, 0, Vector3(5.5, 1.8, -5.0), Vector3(0, 1.2, -1.4), 50], cart = [2, 2, Vector3(4.5, 2.4, 2.5), Vector3(0, 0.8, 0), 45], turn = [0, 1, Vector3(13, 4.5, -2), Vector3(0, 1, -2), 50]}   # turn: head and tail change places, in eight moments
+func _turning(s: Sim, f, id: int) -> void:
+	var q: Array = BESIDE.turn; var x: Transform3D = f._car(id, q[1]); s.fac.rails.turn(id); RenderingServer.render_loop_enabled = false; for i in 200: await get_tree().process_frame; if f._turned: break
+	RenderingServer.render_loop_enabled = true; var n := 0; for i in 34:
+		cam.fov = q[4]; cam.look_at_from_position(x * q[2], x * q[3]); await get_tree().process_frame; if not i in [0, 2, 4, 6, 10, 16, 24, 33]: continue
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_turn%d.png" % n); n += 1
+	print("SHOT chariots turn ", n)
 func _chariots() -> void:
 	cam = w.player.cam; w.player.camera_owned = false; w.player.control = false; w.hud.visible = o_hud(); var s := Net.sim; var c: Part = s.parts.chariots; var f := w.feature("chariots"); var p := w.player; var o := Vector2(Stage.LOOP) * 2.0; p.pos = w.terrain.at(o + Vector2(20, 5))
 	var g := func(v: Vector3) -> Vector3: var at := o + Vector2(v.x, v.z); return Vector3(at.x, w.terrain.height(at.x, at.y) + v.y, at.y)
@@ -148,6 +154,7 @@ func _chariots() -> void:
 	for n: String in names:
 		if a.has("only") and not n in String(a.only).split(","): continue
 		if n == "rider" or n == "bench": s.parts.chariots.request(s.players[2], "chariot_pull", [c.list[0].id, 1.0, 0])
+		if n == "turn": await _turning(s, f, c.list[0].id); continue
 		var many := int(a.get("frames", "14")); for i in many:
 			RenderingServer.render_loop_enabled = i >= many - 4   # what is drawn before nobody looks at
 			if own.size() == 6: cam.fov = 50; cam.look_at_from_position(g.call(Vector3(own[0], own[1], own[2])), g.call(Vector3(own[3], own[4], own[5])))

@@ -388,7 +388,7 @@ func test_chariot_thrown() -> void:
 	var hits := func() -> Array: return toasts_(said).filter(func(t): return "taken by" in t or "stayed not" in t)
 	before.call(); s.request(2, "chariot_hit", [id, true]); ok(hits.call().is_empty(), "one that stands throws nobody"); s.request(1, "chariot_orders", [id, [[q[5].id, 2, 5], [q[4].id, 2, 5]]]); run(s, 6); ok(e.hopper > 3.0, "under way: %.1f" % e.hopper)
 	before.call(); s.request(2, "chariot_hit", [id, false]); ok(hits.call().is_empty(), "pushed aside is not thrown"); s.request(2, "chariot_hit", [id, true]); ok(hits.call() == ["The chariot stayed not for B."] and told_(said, "toast")[-1][2] == 0 and heard.told == [["run_over", "Jehu", ["B"]]], "told to all: %s" % [heard.told]); ok(b.hp == Data.PLAYER_HP and b.dead <= 0.0, "unhurt")
-	run(s, 1); before.call(); s.request(2, "chariot_hit", [id, true]); ok(hits.call().is_empty(), "not twice within 3 s"); run(s, 2.5); before.call(); s.request(2, "chariot_hit", [id, true]); ok(hits.call().size() == 1, "but later")
+	run(s, 1); before.call(); s.request(2, "chariot_hit", [id, true]); ok(hits.call().is_empty(), "not twice within 3 s"); ok(c.spared(0.0, 2.3) and not c.spared(0.0, 2.5), "a line that hurries one message costs nobody their name"); run(s, 2.5); before.call(); s.request(2, "chariot_hit", [id, true]); ok(hits.call().size() == 1, "but later")
 	# never again and again without a break, whoever does it
 	run(s, 30); var when := []; for i in 300: s.tick(); if e.hopper > 1.0: before.call(); s.request(2, "chariot_hit", [id, true]); if hits.call(): when.append(s.time)
 	var chain := 0.0; var worst := 0.0; for i in range(1, when.size()): chain = chain + when[i] - when[i - 1] if when[i] - when[i - 1] < Data.CARRY.rest else 0.0; worst = maxf(worst, chain)
@@ -515,6 +515,7 @@ func test_chariot_names() -> void:
 	c.take({c = [28, 37, 46].map(func(x): return ["Jehu", 1, {}, [], 0, 0.0, Vector2i(x, 40), PackedByteArray(), 0.0]), s = {}}); var names: Array = c.list.map(func(o): return o.name);
 	ok(names == ["Jehu", "Jehu II", "Jehu III", "Jehu IV"], "out of a save: %s" % [names]); if names.size() < 4: return
 	s.request(1, "chariot_name", [c.list[2].id, "Jehu"]); ok(c.list[2].name == "Jehu III", "nor by asking: %s" % c.list[2].name)
+	s.request(1, "chariot_name", [c.list[2].id, "{use}[b]Ahab{} "]); ok(c.list[2].name == "usebAhab", "no marks that a line on screen would read: %s" % c.list[2].name); s.request(1, "stop_set", [q[4].id, "{0}Ai", 0, ""]); ok(c.stops[q[4].id].name == "0Ai", "nor in a stop's: %s" % c.stops[q[4].id].name)
 
 class Rest_ extends Sim:
 	var m := 1.0

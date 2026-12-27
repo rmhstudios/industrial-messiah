@@ -7,6 +7,7 @@ mod cloth;
 mod discord;
 mod factory;
 mod figures;
+mod foes;
 mod garden;
 mod leaves;
 mod mac_rays;

@@ -15,7 +15,9 @@
 | Garden | Normals, hollows, bare ground (11 MB half floats with mips) and the hours of sun for every spot (0.5 MB) are worked out once while loading, about 1.5 s on 4 busy cores. Plants: one MultiMesh per kind and field, simple models from 110 m on, thinned by a setting. Flow of rivers: 15 ms, once |
 | What is left of the garden | Rust, every 0.7 s. The pattern in which land withers is worked out once, every smoking machine marks only the cells around it, and only buildings that came or went are entered. 7 ms and 3 ms before, now 1.4 and 0.01. Which fields belong on screen is Rust too: 3.6 ms at worst before |
 | Loose leaves | Rust, up to 1100 of them, 0.012 ms a frame |
-| Moving water | Rust, 320 x 320 cells round the viewer, but only blocks of 16 x 16 with something going on in them. Calm water costs nothing, 60 limbs in a river 1.2 ms |
+| Moving water | Rust, 320 x 320 cells round the viewer, but only blocks of 16 x 16 with something going on in them. It runs beside the game on the other cores and is shown one picture later. After building, only the tiles that changed are worked out again |
+| Raiders | Rust, all at once (`foes.rs`): whom they see, what they burn, how they get round things and keep apart. Script only lands their blows. 60 of them: 4.5 ms a tick before, now 0.18 |
+| Finding buildings | `Factory.of("pad")` hands out a kept list by kind or type, `fac.worn` and `fac.struck` what is damaged. Never go through `machines` to look for a few of them |
 | Reactive ground | A window that wraps around the camera, in tiles. Only touched tiles are uploaded, at most 6 per frame |
 | Buildings | Placing or removing one edits one entry of one MultiMesh. Neighbours change only when their shape does |
 | Lights, beams, dust | Made once, then reused |
@@ -73,6 +75,14 @@ tools/shot.sh /tmp/out 960x540 hub factory
 | Harvester at work | 5.1 M | 2.2 M |
 
 What made the difference: people are sorted into four batches by distance (`Figures.PLAIN`, `NativeFigures.watch`), the last of which is plain and only casts shadows, and trees cast the shadow of their far shape (`Garden.LAYERS`, `SHADE`). `Mats.plainer` makes the simpler meshes from what the import already worked out. A batch always draws its most detailed mesh, so anything with many triangles that stands in a crowd needs this.
+
+The rules alone, in a late game with 2200 buildings and a raid of 60, part by part:
+
+```bash
+godot --headless --path . -s tests/late.gd
+```
+
+A tick took 6.8 ms on average and 85 at worst before raiders moved to Rust and buildings got lists, now 0.5 and 3.5.
 
 For numbers to compare, the benchmark flies one lap over a full base with a battle in it:
 

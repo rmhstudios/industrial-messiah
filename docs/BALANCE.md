@@ -31,6 +31,19 @@ Four and eight people are closest to the limit, so more orders were played for t
 
 The gains are as large as 30 hours in all of them allow. Discernment weighs most: every percent of it costs eight people some 20 minutes. After a change to a gift or to the pace, play all these orders again and put the shortest into `balance.sh`.
 
+**Dress or subdue.** `land=dress` plants an olive grove for every 12 machines as soon as it is known how, `land=subdue` lets the land wither: machines are faster, thorns take 4 % of that back, and the shrines lose their pilgrims with the manna that is taken, down to half. Without `land=` the bot plays as if land did nothing. Hours to the last rank:
+
+| Crew | Land left out | Dress | Subdue | Dress, fruit | Subdue, fruit |
+|---|---|---|---|---|---|
+| Solo | 32.6 | 32.4 | 31.9 | 31.5 (order 2) | 31.2 (8) |
+| Group of 2 | 33.4 | 34.0 | 34.1 | 32.4 (2) | 32.2 (2) |
+| Group of 4 | 31.9 | 32.1 | 31.9 | 31.0 (13) | 30.6 (10) |
+| Group of 8 | 33.2 | 31.5 | 31.9 | 30.1 (22) | **30.0** (48) |
+
+With fruit it is the shortest of the orders above: 8, for four people 24, for eight 64. `balance.sh` plays all of this, and fails too when dress and subdue of a crew are over 12 % apart. There is no room left below for eight people: whatever else makes them faster has to be paid for by `more` and `fast` in `LAND`, or by the gifts of fruit.
+
+All switches go together, `tests/balance_sim.gd -- 1 players=8 fruit=48 land=subdue` plays one campaign.
+
 The game does not end there. Fields grow back (`REGROW`, storms not counted here), so the model also plays ten hours past the last rank and fails if less than 10 % of the first load comes in.
 
 **Psalms** (`PSALMS`) are research without an end: labour, harvest, shelter and plenty. Each verse costs `PSALM_GROWTH` times the one before and gives a little more of the same. They are there for the hours between two big purchases, so that manna and money always have somewhere to go. Before them the longest wait was 101 minutes.
@@ -76,6 +89,7 @@ At 52 the whole base is gone. Two turrets are enough for the first raids, more t
 | Steps after the last rank | `LEGEND`, `LEGEND_DEPTH` |
 | Something to buy between two goals | `PSALMS`, `PSALM_GROWTH` |
 | What a forbidden fruit is worth | `gain` in `FRUIT.gifts`. Dominion, Lightness, Increase and Husbandry hardly move the hours |
+| What living and withered land give | `LAND`: `more` and `fast` for machines, `lily` for water and wind, `field`, `pilgrims`. How soon it comes and goes: `heal`, `wither`, `grove`, `smoke` |
 | Pace of one phase | that rank's `pct`, the `cost` of its tech |
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |
 | Punishing monoculture | `MARKET_RECOVERY`: selling one thing floods its price |

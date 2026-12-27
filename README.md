@@ -64,7 +64,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | A (Cross) | jump | place. Hold and look for a line | dig | |
 | B (Circle) | roll | done | | |
 | X (Square) | use, enter, leave | rotate | leave | leave |
-| Y (Triangle) | sword, tool, hands | rotate back | autopilot | |
+| Y (Triangle) | sword, tool, hands, jawbone | rotate back | autopilot | |
 | RT (R2) | dig, cut. Hold for a slow blade | place | forward | climb |
 | LT (L2) | guard. Late guards parry | done | back | descend |
 | LB (L1) | build menu | build menu | build menu | build menu |

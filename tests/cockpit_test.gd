@@ -578,6 +578,23 @@ func test_jawbone_ride() -> void:
 		if own: w.ents.toss(v, v.pos + Vector2(0, -Data.JAWBONE.throw)); see.call(0.5, watch)
 		s.request(2, "smite", [0.0, [], [e.id]]); ok(e.state == "thrown", "the host throws them"); see.call(1.0, watch)
 		ok(o.flights == 1 and o.slid < 0.9 and o.back < 0.05 and v.pos.distance_to(e.pos) < 0.6, "%s: %d flight, slid %.1f m before it, %.2f m back in the air, %.2f m off at the end" % ["your own blow over a slow line" if own else "somebody else's blow", o.flights, o.slid, o.back, v.pos.distance_to(e.pos)]); s.ents.erase(e.id); s.parts.jawbone._swung.clear(); see.call(0.3)
+	# struck again before they are down, or as they land: another flight, never a glide on their feet. A second throw is the same state as the first.
+	# [what, [who, seconds after the one before] ...]. "seen": your own blow as you see it, before the host has heard of it. 0: by hand, 0.28 s after the click
+	var cy := s.join(3, "Cy"); s.gear.Cy = ["jawbone"]; p.weapon = Figures.JAWBONE
+	for q in [["Bo, then Cy, seen by you", 2, [2, 0.0], [3, 0.25]], ["Bo, then Cy at once", 2, [2, 0.0], [3, 0.1]], ["you, then Bo as they land", 2, [0, 0.0], [2, 0.6]], ["Bo, then you, 250 ms away", 3, ["seen", 0.0], [2, 0.15], [3, 0.35]], ["Bo, then you in the middle of it", 2, [2, 0.0], [0, 0.3]]]:
+		e = s.spawn("enemy", p.p2() + Vector2(0, -2.4), "raider"); e.hp = 900.0; e.maxhp = 900.0; e.cd = 99.0; e.home = 0; see.call(0.4); e.pos = p.p2() + Vector2(0, -2.4); bo.pos = w.terrain.at(p.p2() + Vector2(0.5, 0)); cy.pos = bo.pos; see.call(0.4); v = w.ents.view[e.id]; var o := {last = v.pos, glide = 0.0, flights = 0, air = false, leap = 0.0}
+		var watch := func() -> void:
+			var step: float = v.pos.distance_to(o.last); var air: bool = w.figs.nat.joint(v.fig, 0).origin.y - w.terrain.height(v.pos.x, v.pos.y) > 1.15; o.last = v.pos; o.leap = maxf(o.leap, step)
+			if not air and step > 0.2: o.glide += step
+			if air and not o.air: o.flights += 1
+			o.air = air
+		for z: Array in q.slice(2):
+			if z[1] > 0.0: see.call(z[1], watch)
+			if z[0] is String: w.ents.toss(v, v.pos + Vector2(0, -Data.JAWBONE.throw))
+			elif z[0] == 0: p._press(); see.call(0.3, watch); p._release()
+			else: s.request(z[0], "smite", [0.0, [], [e.id]])
+		see.call(1.3, watch); ok(o.glide < 0.8 * o.flights and o.flights <= q[1] and o.leap < 1.5 and v.pos.distance_to(e.pos) < 0.6, "%s: %d flights, %.1f m on their feet, %.2f m at most in a picture, %.2f m off at the end" % [q[0], o.flights, o.glide, o.leap, v.pos.distance_to(e.pos)]); s.ents.erase(e.id); s.parts.jawbone._swung.clear(); see.call(0.5)
+	s.leave(3)
 	# hands that are full
 	p.extra = Figures.TABLETS; ok(not f.busy() and p.tool() == Figures.TABLETS, "a stone in the hands hides it"); p.extra = 0; bo.pos = w.terrain.at(p.p2() + Vector2(0, -1.4)); r.go.call(0.6); ok(p.target.get("use", "") == "lift", "a jawbone leaves the shoulder free: %s" % p.target); p._use(); r.go.call(0.4); ok(p.anim == Figures.CARRY and w.busy() == w.feature("carry"), "whom you carry comes first"); p._use(); r.go.call(0.5); ok(p.tool() == Figures.JAWBONE and w.busy() == f, "and then it is back in the hand")
 	p.set_build("belt1"); ok(not f.busy() and p.tool() == Figures.LAMP, "a plan puts it away"); p.set_build(""); _leave(r); w.queue_free(); await get_tree().process_frame

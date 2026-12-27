@@ -41,7 +41,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 
 **A thrown person is flown by their own machine**, from the start and speed the thrower sends. The thrower sees them fly at once, by the same rule (`Player.slid`), and that picture runs to its end: their own flight arrives a round trip later on the same path. It is handed over 1.5 s after the landing, or as soon as theirs has landed too or left the path, when they fell, and at `loose` or `missed`, when they were free before the throw arrived. Never show both one after the other, that looks like flying backwards.
 
-**A raider who was thrown** is in the state `thrown` for `Data.JAWBONE.air` seconds, and the host moves them. The arc is only drawn. Everybody sees them where they were a moment ago, so the arc begins at the age the throw had then (`_up_fighter`), or they would slide off upright and fly later. Whoever struck sees them fly at once and lie at the end of the path until the host's own throw is over as well (`EntView.toss`), so nobody flies twice.
+**A raider who was thrown** is in the state `thrown` for `Data.JAWBONE.air` seconds, and the host moves them. The arc is only drawn. Everybody sees them where they were a moment ago, so the arc begins when that moment reaches the start of the throw (`_take_off`), or they would slide off upright and fly later. A second throw while they are in the air is the same state again: only its start, the time of the message less `t`, tells it from the first. Whoever struck sees them fly at once and lie at the end of the path until the host's own throw is over as well (`EntView.toss`), so nobody flies twice.
 
 ## Messages
 

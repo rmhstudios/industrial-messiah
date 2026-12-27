@@ -42,12 +42,13 @@ func guest(b) -> void:
 	await b.until(func(): return p.tumbling, 15, "a blow"); await _told(b, "Host smote you"); await _watch(b, func(): return not p.tumbling and p.grounded, 5, "the ground"); var far := p.p2().distance_to(FROM)
 	b.ok(up > 1.0 and far > 8.0 and far < 26.0 and p.p2().x > FROM.x and b.w.my_stat()[2] == Data.PLAYER_HP, "%.1f m up, %.1f m away, unharmed" % [up, far]); await b.wait_mark("struck"); await b.until(func(): return _said(LINE) > 0, 3, "the line"); await b.until(func(): return p.hands() and p.vel.length() < 0.1, 2, "to stand")
 	b.mark("down"); await _watch(b, func(): return b.heard("swung"), 10, "a second blow"); await b.wait_mark("swung"); b.ok(most < 0.1 and up < 0.5, "it does nothing: %.2f m" % most); b.mark("still")
-	# The blade is up anew every 0.2 s, from before the blow until it comes. So it is never older than a parry may be, however late the line brings that
+	# The blade goes up a tenth of a second after the host is seen to swing, as a player does it. The blow follows 0.2 to 0.35 s after that sight, and a guard
+	# parries for 0.28 s. Only if a lost packet makes it later still, the blade goes up anew. In the frame between nothing is parried, so never sooner
 	await b.wait_mark("look", 25); var at := func() -> Vector3: return b.w.ents.people[h].at
 	await b.until(func(): return at.call().distance_to(p.pos) < 2.6, 3, "the host to stand there"); p.weapon = 1; _face(b, at.call()); b.mark("guard"); var was := p.pos; var met := [false]; var see := func(m: String, _d: Variant) -> void: if m == "smitten": met[0] = true
-	Net.message.connect(see); var stop: float = b.t + 6.0
+	Net.message.connect(see); await b.until(func(): return met[0] or b.w.ents.people[h].anim & 31 == Figures.SMITE, 6, "the host to swing"); b.ok(not met[0], "you see it coming"); await b.wait(0.1); var stop: float = b.t + 3.0
 	while not met[0] and b.t < stop:
-		b.mouse(true, MOUSE_BUTTON_RIGHT); await b.wait(0.2); if met[0]: break
+		b.mouse(true, MOUSE_BUTTON_RIGHT); await b.wait(0.26); if met[0]: break
 		b.mouse(false, MOUSE_BUTTON_RIGHT); await b.get_tree().process_frame
 	b.mouse(false, MOUSE_BUTTON_RIGHT); b.ok(met[0] and not p.tumbling, "it came, and you stand"); await b.until(func(): return _said(BACK) > 0, 3, "the line"); await b.until(func(): return b.w.ents.people[h].at.distance_to(p.pos) > 8.0, 5, "the host to be far away"); await b.wait_mark("landed"); b.ok(p.pos.distance_to(was) < 0.5, "you have not moved")
 	Settings.put("pranked", false); b.mark("out"); await _watch(b, func(): return b.heard("nothing"), 30, "a last blow"); await b.wait_mark("nothing"); b.ok(most < 0.1 and up < 0.5, "whoever wants no pranks is left alone: %.2f m" % most); b.ok(_said(LINE) == 1 and _said(BACK) == 1, "each line once: %s" % [toasts]); b.mark("end")

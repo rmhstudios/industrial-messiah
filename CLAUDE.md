@@ -6,6 +6,7 @@ The industrialization of paradise: an automation sandbox in a painted Garden of 
 
 ```bash
 tools/build_native.sh          # build the Rust core. Needed once after cloning and after any change in native/src
+tools/ci/mac_core.sh          # link it for the Mac as CI does, 2 to 3 minutes. Before pushing new Rust maths: an "undefined symbol" goes into tools/ci/mac_symbols.txt
 godot --headless --path . --import   # run twice on a fresh clone: first registers native classes, then uses them
 tools/ready.sh                 # after adding a shader or kind of material: writes shaders/ready/, so that exports carry it compiled. 30 s
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit

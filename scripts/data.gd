@@ -403,6 +403,14 @@ const WATER_SHARE := 0.075         ## of the open ground lies under water
 const CHARIOT := {max = 16, tiles = 7, carts = 4, cart = 200, price = 4000, cost = {steel = 20, motor = 8, gear = 10}, cart_cost = {steel = 5, plate = 5}, load = 20.0, low = 60.0, noise = 3.0, out = 12.0, up = 7.0, hit = 200.0, wait = [5, 120], again = 3.0, orders = 12, whirl = 20.0}
 const STOP_NAMES := ["Bethel", "Shiloh", "Hebron", "Gilgal", "Shechem", "Ramah", "Beersheba", "Gibeon", "Zoar", "Carmel", "Mizpah", "Jericho", "Bethany", "Emmaus", "Joppa", "Tirzah"]
 const CHARIOT_NAMES := ["Jehu", "Bidkar", "Rechab", "Naaman", "Zimri", "Asahel", "Ahimaaz", "Cushi", "Hadoram", "Josiah", "Joram", "Elika", "Ittai", "Benaiah", "Uriah", "Shammah"]
+## The pilgrims as people. near: metres from a shrine within which they see a parry or are fed, the other deeds they are told of. lead: points ahead of everybody else that make
+## them follow somebody. half: seconds until a deed counts half. call: metres from which a shrine's `each` join, `most` in all. Seconds: time they follow, rest after that,
+## pause after any other end, every between two loads, fed until a shrine eats again, wave from the first row to the last. foe, alarm: metres to a raider or serpent, from
+## whom they follow and from a shrine. living, gone: how alive the land of a shrine must be for them to come and to stay, withered: where they follow nobody. help: so many
+## carry, to a store within `reach` metres more than its own. feed: pots. sing: the hours of the day.
+const MULTITUDE := {near = 60.0, lead = 10.0, half = 1200.0, call = 30.0, most = 50, each = 10, time = 720.0, rest = 180.0, pause = 10.0, foe = 40.0, alarm = 60.0,
+	living = 0.65, gone = 0.55, withered = 0.25, help = 10, reach = 80.0, every = 2.0, feed = 10, fed = 120.0, wave = 1.5, sing = Vector2(0.74, 0.88),
+	points = {raid_won = 30.0, felled = 10.0, parry = 2.0, worm_ridden = 20.0, rank = 25.0, called = 25.0, fed = 15.0, sold = -20.0, goat = -30.0}}
 const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by ~63 %
 
 ## Original great houses. comp = raid mix weights.

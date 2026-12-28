@@ -111,6 +111,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `worm_ridden` | | Somebody climbed on |
 | `giant_lost` | sub | Behemoth or Leviathan |
 | `parry` | | |
+| `felled` | kind of raider | `who` struck them down, `""` if it was nobody's blow |
+| `fed` | | `who` fed the pilgrims of a shrine |
 | `run_over` | [name of who was thrown] | `who`: the driver of the chariot, or the chariot's name when nobody had the reins |
 | `chariot_bought` | [its name] | |
 | `chariot_bitten` | [its name] | `who` is `""`. A serpent let its fire burn low |

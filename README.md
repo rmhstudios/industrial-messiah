@@ -53,6 +53,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **Friends ride along** on whatever one of you drives: press E beside it. Up to four hold on behind whoever rides a serpent, once it is held back. Your hands stay free, and you may leap off at any time. A long hard turn shakes the last one off.
 
+**The Behemoth carries a village.** Walk up the stair at its tail, or climb the ladder that hangs from it where the ground falls away. Build on its back as at home, up to 60 pieces: a room, a bed to wake in, shelves, chests, watching eyes. All of it goes wherever the tortoise goes, by land or under the seraph.
+
 **A friend can be brought back.** A serpent swallows whole: wound it, sound a ram's horn beside it, or ride it and kneel until it coughs. Whoever falls while a friend stands waits two minutes. Carry them to a bed or the cottage and kneel, and they rise with all they carried. Kneel where they lie, which takes longer, and half of it is lost. Whoever does not want to wait wakes in their bed with nothing.
 
 **Dress the garden or subdue it.** Olive groves heal the land around them, and machines give more there, while withered land makes them faster and grows thorns over your streams: both ways win.

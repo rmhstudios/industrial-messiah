@@ -52,7 +52,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 
 | Direction | What | Rate | Channel |
 |---|---|---|---|
-| client to host | `send_state`: position, view, pose, flags, what is steered, time, and the Behemoth on whose deck they walk: then position and view count from its hull | 30 Hz | 3, unreliable ordered |
+| client to host | `send_state`: position, view, pose, flags, what is steered, time, and last (index 12, 0 for none) the id of the Behemoth on whose deck they walk: then position and view count from its hull | 30 Hz | 3, unreliable ordered |
 | client to host | `request(action, args)` | on use | 0, reliable |
 | host to client | people, what they steer and what holds them (`Wire.pack_people`), 61 bytes each | 30 Hz | 4, unreliable |
 | host to client | everything else that moves (`Wire.pack_ents`) | once per tick, 10 Hz | 1, unreliable |
@@ -84,6 +84,10 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | `game_end [id, names, seconds]`: who has won. Seconds only for a race that somebody finished, else 0 | when it ends | 0, reliable |
 | client to host | chariots: `chariot_buy [stop]`, `chariot_ride [id, seat]` (8: the reins), `chariot_pull [id, throttle, side]` at the reins, at most 10 Hz, `chariot_hit [id, true]`: it ran over you, `chariot_orders [id, [[stop, how, seconds], ...]]`, `chariot_cart [id, 1 or -1]`, `chariot_name [id, name]`, `chariot_away [id]`, `stop_set [stop, name, mode, item]`. See `scripts/sim/parts/chariots.gd` | on use | 0, reliable |
 | host to client | chariots: `chariot_way [id, carts, number of the way, first tile, turns, where it comes down or -1]`, `chariot_gone [id]`. How far along its way each is, and how fast, comes with everything else that moves (`route`, `x`, `hopper`) | when it changes, and in the welcome | 0, reliable |
+| client to host | riding along: `along [id, seat]`, `leave_seat []`, and `along_shake []` from whoever steers a serpent through a long hard turn. See `scripts/sim/parts/village.gd` | on use | 0, reliable |
+| client to host | the deck: `deck_on [id, place]`, `deck_off [place in the world]`, `deck_build [kind, tile, turn]`, `deck_line [kind, [[tile, turn], ...]]`, `deck_remove [piece]`, `deck_bed [piece]`, `deck_load [piece]`. The last five only from whoever is up there | on use | 0, reliable |
+| host to client | the deck: `deck [rows]`, all of it, also in the welcome. `dadd [piece, kind, tile, turn, by, seq]`, `ddel [pieces]`, `dchest [piece, goods]`, `dshot [piece, at]`: an eye strikes | when it happens | 0, reliable |
+| host to client | `aboard [id, place]`: you are on the deck there, after waking, a game or joining. `flung [v, by]`: the serpent threw you. Only to whom it concerns | when it happens | 0, reliable |
 | host to client | `land [cells]`: how much life is left in the land where that changed by more than 0.04, 3 bytes for each 8 m, at most 1200 bytes. Whoever joins gets all of it as the others have it (`parts.land.life`) | every 2 s, while something changes | 0, reliable |
 | host to client | `thorns [grown, gone]`: ids of the streams they grew over, and of those that are free again | when it happens | 0, reliable |
 | client to host | `thorns [ids]`: those your blow cleared, by what you see. They are gone at once, and stand again if the host has not said so after 3 s. It takes at most three of them, within 8 m of you | after a blow that met one | 0, reliable |
@@ -95,6 +99,8 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | the fallen: `laid [peer, pos]`, once more when something was built where they lie and they had to be moved, `risen [peer, how, by]`. `how`: 1 called forth, 2 raised where they fell, 0 up in their bed | when it happens | 0, reliable |
 
 `state.parts.jawbone.rest` is `[[peer, seconds], ...]`, whom no jawbone strikes for how long. `state.parts.bells.worn` lists who wears bells, never by whom. `state.parts.lazarus` is there while it is needed: `bodies`, who lies and waits, and `linen`, who wears it for how many seconds. Who is in a belly is no state of its own: they sit on the serpent, on a seat from 100 on.
+
+**On the deck everything counts from the hull.** Seat 255 (`Sim.WALKS`) says that somebody walks on the Behemoth. Their place and view are then sent, relayed and buffered in the frame of its hull, never in that of the world. The hull is shown a moment late, by another delay than people are, and at 5 m/s 100 ms of that are half a metre: with places in the world everyone up there would slide to and fro and sink into the floor. So each machine sets people on the hull as it shows it, and whoever stands still stands still for all. Whoever climbs on or leaves changes the frame, and their track starts anew. Their own machine decides when, the host only checks that the hull is near. The host has no picture of the hull but needs to know where people are, for whoever carries, strikes or heals them, so it hangs its own on the same springs (`Village.hull`), some centimetres from what clients see.
 
 **Who judges a game.** Whoever it happens to, on their own machine, in that frame:
 
@@ -196,7 +202,7 @@ Light and flowing: l, m, n, y, v and one soft tap for r. No g, q, z or anything 
 - `tests/feel.sh`: how long actions take and how evenly others move. Before clients were trusted: 13 % stuttering frames and 200 to 225 ms per action. Now: 1 to 2 % and none.
 - `tests/voice.sh`: one speaks, two listen, one has voices off, one floods the host.
 - `tests/net.sh`: 8 clients build, fight and chat. All worlds must be identical and no guess may be left over. Two of them fall: one is borne by a friend, set down and lies there, the other wakes, and all must see the same. Then every second one lifts and throws the one before it, and the last leaves with a friend on the shoulder. Nobody may hang on who is gone, and all must be able to walk.
-- `tests/crew.sh [scene ...]`: a host and a guest play a scene from `tests/crew/` together. On a straight line unless `LAG` is set. Anything that two people do to each other or play together gets a scene. What a scene can do: `tests/crew_bot.gd`.
+- `tests/crew.sh [scene ...]`: a host and a guest play a scene from `tests/crew/` together. On a straight line unless `LAG` is set. Anything that two people do to each other or play together gets a scene. What a scene can do: `tests/crew_bot.gd`. The scene `deck` compares where somebody walks on the Behemoth with where the host shows them at the same moment of their clock: at most 0.3 m apart, and whoever stands does not move at all.
 - `tests/goodbye.gd`: real games get SIGTERM while they play, load, knock or stand at the title, and a goodbye is lost once. A guest, a server and a game that hangs get it twice. Part of `tests/run.sh`.
 - `tests/line.gd`: one side stands still for 12 s, a guest who loads for long, a host who leaves meanwhile, and when a host counts as silent. Part of `tests/run.sh`.
 

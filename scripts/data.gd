@@ -173,7 +173,7 @@ const BUILDINGS := {
 	port = {name = "Wellhouse", cat = "Logistics", size = 1, hp = 80, power = 0, kind = "port", cost = {plate = 10, gear = 2}, desc = "Puts one chosen item from your stores onto streams."},
 	silo = {name = "Granary", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
 	track = {name = "Golden track", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "track", per = 2, cost = {steel = 1, plate = 1}, tech = "chariots", place = "rail", desc = "That is for 2 tiles. Tracks that touch join."},
-	beacon = {name = "Signal lamp", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "track", cost = {plate = 2, wire = 2}, tech = "chariots", place = "track", desc = "Between two lamps there is room for one chariot."},
+	beacon = {name = "Signal lamp", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "track", cost = {plate = 2, wire = 2}, tech = "chariots", place = "track", desc = "Between two lamps there is room for one chariot. Two pass each other only where a loop or a siding lets them."},
 	stop = {name = "Chariot stop", cat = "Logistics", size = 4, hp = 400, power = 0, kind = "stop", cap = 400, cost = {plate = 40, steel = 10}, tech = "chariots", desc = "Its front faces the track. Streams come in on the left and go out on the right, 300 items a minute each."},
 	pad = {name = "Harvester pad", cat = "Manna", size = 4, hp = 600, power = -5, kind = "pad", cap = 2000, cost = {plate = 25, gear = 5}, tech = "harvester", desc = "Harvesters unload here. Streams carry the manna away."},
 	derrick = {name = "Manna spire", cat = "Manna", size = 2, hp = 300, power = -12, kind = "derrick", rate = 36.0, cost = {steel = 20, gear = 12, motor = 2}, tech = "derricks", place = "spice", desc = "Drains the manna under it, 36 a minute. Hums, and serpents can hear it."},
@@ -364,7 +364,7 @@ const WATER_SHARE := 0.075         ## of the open ground lies under water
 ## Chariots of fire. cart: items in one. load: items a second at a stop. low: seconds it burns low after a bite. out, up: how somebody in its
 ## way is thrown, m/s. hit: what it does to a raider. wait: seconds of an order "for". again: seconds between two throws of the same person.
 ## Where chariots wait for each other in a ring, one goes up after `whirl` seconds and passes over the others. A chariot throws nobody again within `again` seconds. How long all pranks together may go on is in CARRY.
-const CHARIOT := {max = 16, carts = 4, cart = 200, price = 4000, cost = {steel = 20, motor = 8, gear = 10}, cart_cost = {steel = 5, plate = 5}, load = 20.0, low = 60.0, noise = 3.0, out = 12.0, up = 7.0, hit = 200.0, wait = [5, 120], again = 3.0, orders = 12, whirl = 20.0}
+const CHARIOT := {max = 16, tiles = 7, carts = 4, cart = 200, price = 4000, cost = {steel = 20, motor = 8, gear = 10}, cart_cost = {steel = 5, plate = 5}, load = 20.0, low = 60.0, noise = 3.0, out = 12.0, up = 7.0, hit = 200.0, wait = [5, 120], again = 3.0, orders = 12, whirl = 20.0}
 const STOP_NAMES := ["Bethel", "Shiloh", "Hebron", "Gilgal", "Shechem", "Ramah", "Beersheba", "Gibeon", "Zoar", "Carmel", "Mizpah", "Jericho", "Bethany", "Emmaus", "Joppa", "Tirzah"]
 const CHARIOT_NAMES := ["Jehu", "Bidkar", "Rechab", "Naaman", "Zimri", "Asahel", "Ahimaaz", "Cushi", "Hadoram", "Josiah", "Joram", "Elika", "Ittai", "Benaiah", "Uriah", "Shammah"]
 const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by ~63 %

@@ -24,7 +24,7 @@ ENet over UDP 24545, up to 8 players. **Rule: nothing a player does may wait for
 
 `Sim.trust` turns this on. It is off in unit tests and scripted scenes, where the sim judges alone.
 
-**Guesses** (`scripts/client/guess.gd`). Every request has a number, and `state` and `me` say how many the host has handled. A guess with a higher number is laid over the host's figures, one with a lower number is dropped. Buildings that are not confirmed have ids from `Guess.TEMP`. The host's own client does not guess.
+**Guesses** (`scripts/client/guess.gd`). Every request has a number, and `state` and `me` say how many the host has handled. A guess with a higher number is laid over the host's figures, one with a lower number is dropped. Buildings that are not confirmed have ids from `Guess.TEMP`. A signal lamp takes the place of a tile of track, so its guess keeps that tile (`_under`) and lays it again when the host refuses. The host's own client does not guess.
 
 A new action needs: a case in `Sim.request`, and if the player would notice a 150 ms wait, a case in `Guess.act`.
 

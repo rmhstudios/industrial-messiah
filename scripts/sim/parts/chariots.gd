@@ -86,8 +86,12 @@ func _buy(p: Sim.P, b: Factory.B) -> void:
 	var t := s.fac.stop_tile(b); if t == Vector2i.MAX: s.toast("No track before it", "bad", p.peer); return
 	var cost := price(s.mod("build_cost"))
 	var c: float = d.price * s.cost_mul(); if not s.can_afford(cost, c): s.toast("Not enough talents or materials", "bad", p.peer); return
-	if not s.fac.rails.put(s.next_ent, t.x, t.y, 1): s.toast("The track before it is taken" if s.fac.rails.holder(t.x, t.y) else "The track before it is too short", "bad", p.peer); return
+	if not s.fac.rails.put(s.next_ent, t.x, t.y, 1): s.toast("The track before it is taken. Part it with a signal lamp" if _long(t) else "The track before it is too short. It takes %d tiles to one side" % d.tiles, "bad", p.peer); return
 	s.pay(cost, c); var q := _add(free_name(Data.CHARIOT_NAMES, _names(list)), 1); s.toast("%s is ready" % q.name, "good"); s.happen("chariot_bought", p.name, [q.name])
+## Whether the track from here on would do for a chariot and a cart if nobody were on it.
+func _long(t: Vector2i) -> bool:
+	var r := NativeRails.new(); var n: int = Data.CHARIOT.tiles; for y in range(-n, n + 1): for x in range(-n, n + 1): if s.fac.rails.has_rail(t.x + x, t.y + y): r.lay(t.x + x, t.y + y, false)
+	return r.put(1, t.x, t.y, 1)
 ## One that lies on the rails already, by the next number.
 func _add(name: String, carts: int) -> Dictionary:
 	var e := s.spawn("chariot", Vector2.ZERO); e.maxhp = 1.0; e.hp = 1.0; e.state = "idle"
@@ -165,7 +169,7 @@ func second() -> void: _sync()
 func heard(what: String, _who: String, data: Array) -> void: if what == "lost" and data == ["stop"]: _sync()
 func tick(dt: float) -> void:
 	if list.is_empty(): return
-	var rest: bool = s.has_method("mod") and s.call("mod", "streams") <= 0.0; var rails := s.fac.rails
+	var rest: bool = s.mod("streams") <= 0.0; var rails := s.fac.rails
 	for c in list:
 		if c.low > 0.0: c.low = maxf(0.0, c.low - dt)
 		var still: bool = rest or c.low > 0.0; if still != c.still: c.still = still; rails.still(c.id, still)
@@ -175,7 +179,7 @@ func tick(dt: float) -> void:
 		var c := of(h[i]); if c.is_empty(): continue
 		match h[i + 1]:
 			1: c.there = true; c.stay = 0.0; c.flow = 0.0; c.wait = ""; c.no = false
-			2: c.no = false; c.wait = ""; s.emit.call("chariot_way", _way(c), 0)
+			2: c.wait = ""; s.emit.call("chariot_way", _way(c), 0)
 			3, 6: c.no = true; c.wait = ""
 			4: var o := of(h[i + 2]); c.wait = o.get("name", ""); c.no = false
 			5: c.wait = ""
@@ -213,6 +217,7 @@ func _done(c: Dictionary, b: Factory.B, q: Dictionary, o: Array) -> bool:
 	return none or o[1] == FULL and _sum(here) >= b.def.cap
 func _show(c: Dictionary) -> void:
 	var e: Sim.Ent = s.ents[c.id]; var r := s.fac.rails.row(c.id); if r.is_empty(): return
+	if e.hopper <= 0.0 and r[1] > 0.0: c.no = false   # until it gets on: a cart more is a new way as well, and leads no further
 	e.y = r[0]; e.hopper = r[1]; e.pos = Vector2(r[2], r[3]); e.yaw = r[4]; e.t = r[5]; e.house = c.carts
 	c.say = "Burns low, %d s" % ceili(c.low) if c.low > 0.0 else "" if c.still else ("Waiting for %s" % c.wait if c.wait else (("No way to %s" if s.fac.all.has(c.orders[c.at][0]) else "%s is broken") % stops[c.orders[c.at][0]].name if c.no and c.orders and stops.has(c.orders[c.at][0]) else ""))
 	e.state = "fly" if s.fac.rails.up(c.id) else "low" if c.low > 0.0 else ("ride" if c.reins else ("idle" if c.there or c.orders.is_empty() or c.still else ("wait" if c.wait or c.no else "go")))

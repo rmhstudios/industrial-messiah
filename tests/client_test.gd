@@ -153,6 +153,16 @@ func test_guess() -> void:
 	w._on("badd", [4711, "wall", at, 0, 1.0, "", ""]); ok(w.fac.all.has(4711) and not w.fac.all.has(temp), "the host's takes its place"); ok(w.fac.all.size() == had + 1, "and there is one")
 	g._put(9, "smelter", at + Vector2i(6, 6), 0); g.caught_up(8); ok(w.fac.all.size() == had + 2, "not answered yet"); for i in 3: g.caught_up(9 + i)
 	ok(w.fac.all.size() == had + 1, "refused: gone again"); Net.sim = sim; leave(w)
+## A lamp takes the place of a tile of track, and leaves it there again: both at once, and back as it was if the host will not have it.
+func test_guess_lamp() -> void:
+	var w := world(true); await frames(2); var g := w.guess; var sim: Sim = Net.sim; var at := Vector2i(40, 40); var n := 0; for x in range(36, 45): n += 1; w.placed([4700 + n, "track", Vector2i(x, 40), 0, 60.0, "", ""], true)
+	var id: int = w.fac.at(at).id; var stock: Dictionary = w.st.storage.duplicate(); var split := func() -> bool: return w.fac.rails.block(39, 40) != w.fac.rails.block(41, 40)
+	Net.sim = null; g._put(5, "beacon", at, 0); var b: Factory.B = w.fac.at(at); ok(b.type == "beacon" and b.id >= Guess.TEMP and split.call() and w.builds.posts.has(b.id), "it stands at once"); ok(stock.wire - w.st.storage.wire == Data.BUILDINGS.beacon.cost.wire, "and is paid for")
+	g.caught_up(4); ok(w.fac.at(at) == b, "not answered yet"); g.caught_up(5); b = w.fac.at(at); ok(b != null and b.type == "track" and b.id == id and not split.call() and w.builds.posts.is_empty(), "refused: the track is back, %s" % [b.id if b else 0])
+	g._put(6, "beacon", at, 0); w._on("badd", [4800, "beacon", at, 0, 60.0, "", ""]); g.caught_up(6); b = w.fac.at(at); ok(b.type == "beacon" and b.id == 4800 and not w.fac.all.has(id) and w.fac.count.beacon == 1 and w.fac.count.track == n - 1, "granted: one lamp")
+	g._gone(7, b); b = w.fac.at(at); ok(b != null and b.type == "track" and b.id >= Guess.TEMP and not split.call() and w.builds.posts.is_empty(), "taken down: track at once"); w._on("bdel", [4800, false]); w._on("badd", [4801, "track", at, 0, 60.0, "", ""]); g.caught_up(7); ok(w.fac.at(at).id == 4801 and w.fac.count.track == n and w.fac.count.beacon == 0, "and it is the host's")
+	g._put(8, "beacon", at, 0); w._on("bdel", [4801, true]); g.caught_up(8); ok(w.fac.at(at) == null, "what was broken meanwhile does not come back")
+	g._put(9, "beacon", Vector2i(38, 40), 0); g._cancel(w.fac.at(Vector2i(38, 40))); ok(w.fac.at(Vector2i(38, 40)).type == "track", "taken down before the host knew of it"); Net.sim = sim; leave(w)
 func test_effects() -> void:
 	var w := world(); await frames(2); var p: Vector3 = w.player.pos
 	for k: String in Fx.BURSTS: w.fx.burst(k, p); ok(w.fx._pool.has(k) and w.fx._pool[k].any(func(e): return e.position == p), "burst " + k)
@@ -194,6 +204,19 @@ func _asked_early(w: World, s: Sim, f, new: int, pump: Callable) -> void:
 	guess += 1; var c: int = f.list.keys()[0]; f._new[guess] = Vector2i(1, 1); sent = Net.sent; f._ask("chariot_orders", [c, [[new, 2, 30], [guess, 0, 30]]]); f._ask("chariot_orders", [c, [[new, 1, 30]]]); ok(f._later.is_empty() and Net.sent == sent + 1, "newer orders take the place of those that wait"); await pump.call(30); ok(part.list[0].orders == [[new, 1, 30]], "and stay: %s" % [part.list[0].orders])
 	guess += 1; f._new[guess] = Vector2i(1, 1); f._ask("stop_set", [guess, "", 1, ""]); f._named(); ok(not f.stops.has(guess) and f._later.is_empty(), "one that is taken down does not come back for a moment")
 	s.request(1, "chariot_orders", [c, []]); await pump.call(12)
+## What the window and the row of keys say of limits nobody can see.
+func _told_why(w: World, f, id: int) -> void:
+	var says := func(t: String) -> bool: return w.hud.win.find_children("*", "Label", true, false).any(func(l): return l.text == t and l.is_visible_in_tree())
+	var kept: Array = [f.list.duplicate(true), f.stops.duplicate(true)]; var asked: int = f._asked; f._asked = 1 << 40; var stop: int = f.stops.keys()[0]; for k: int in f.stops: f.stops[k][1] = 0
+	var c: Dictionary = f.list[id]; c.say = ""; c.load = {plate = Data.CHARIOT.cart * 4}; c.orders = f.stops.keys().slice(0, 2).map(func(k): return [k, 0, 30]); c.at = 0; f.open(id); await frames(3); ok(says.call("No stop unloads"), "full, and nowhere to leave it")
+	c.load = {plate = 1}; await get_tree().create_timer(0.7).timeout; ok(not says.call("No stop unloads"), "not while it fills"); c.load = {plate = 800}; f.stops[f.stops.keys()[1]][1] = 1; await get_tree().create_timer(0.7).timeout; ok(not says.call("No stop unloads"), "nor with a stop that unloads")
+	c.say = "Burns low, 9 s"; for k: int in f.stops: f.stops[k][1] = 0
+	await get_tree().create_timer(0.7).timeout; ok(says.call("Burns low, 9 s"), "what the host says comes first"); var many := "%d / %d" % [Data.CHARIOT.max, Data.CHARIOT.max]
+	f.open(stop); await frames(3); ok(not says.call(many), "room for more"); for i in Data.CHARIOT.max: f.list[-100 - i] = {name = "X", load = {}, orders = [], at = 0, say = ""}
+	await get_tree().create_timer(0.7).timeout; ok(says.call(many), "why there are no more"); w.hud.close(); f.list.clear(); f.list.merge(kept[0]); f.stops.clear(); f.stops.merge(kept[1]); f._asked = asked
+	var was := Pad.on; for on: bool in [false, true]:
+		Pad.on = on; w.hud._hint(); var t: String = w.hud.hint.text; ok("turn round" in t and "choose the way" in t and "{auto} orders" in t and "{use} get out" in t, "all one can do at the reins: %s" % t); ok(w.hud.hint._rows.size() == 1, "in one line")
+	Pad.on = was; w.hud._hint()
 func _turned_round(s: Sim, w: World, f, id: int) -> void:
 	var p: Player = w.player; for i in 3: s.request(1, "chariot_cart", [id, 1])
 	for i in 30: Net._process(0.05); await get_tree().process_frame
@@ -263,6 +286,7 @@ func test_chariots_seen() -> void:
 	var had: Array = s.fac.all.keys(); s.request(1, "build", ["stop", from + Vector2i(12, -4), 1]); var new: int = s.fac.all.keys().filter(func(q): return not had.has(q))[0]; for i in 20: if not w.fac.all.has(new): await pump.call(1)
 	f.stops.erase(new); f.open(new); await frames(3); ok(f.at == new and is_instance_valid(w.hud.win) and w.hud._making.win.get_meta("first").get_child(0).get_child(1).text == Data.BUILDINGS.stop.name, "a stop that has no name yet shows its own page"); await pump.call(30); ok(f.at == new and f.stops[new][0] in Data.STOP_NAMES, "and keeps it: %s" % f.stops); w.hud.close()
 	await _asked_early(w, s, f, new, pump)
+	await _told_why(w, f, id)
 	var knew := [f.list.size(), f.stops.size(), f.at]; f.rehearse(true); ok(f.list.size() == 1 and f.stops.size() == 1 and f._sham != null, "something to show behind the loading cover"); w.hud.rehearse("chariots"); f.rehearse(false); ok(knew == [f.list.size(), f.stops.size(), f.at] and f._sham == null and w.hud.win == null, "and nothing of it stays: %s" % [knew])
 	await _turned_round(s, w, f, id)
 	w.free(); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); await frames(3); f = w.feature("chariots"); ok(w.builds.posts.size() == 1 and f.list.size() == 1 and f._mm[0].multimesh.visible_instance_count == 1, "who comes later sees the lamp and the chariot too: %s %s" % [w.builds.posts.size(), f.list]); leave(w)

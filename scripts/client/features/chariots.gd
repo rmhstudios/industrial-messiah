@@ -150,7 +150,7 @@ func busy() -> bool: return mine() != 0 or _said != "" and w.player.tumbling
 func press() -> bool: return true
 func guard(down: bool) -> bool: return down
 func pad_mode() -> String: return "reins" if mine() else ""
-func hint() -> String: return "{throttle} go     {auto} orders     {use} get out" if mine() else ""
+func hint() -> String: return "{walk} go, turn round, choose the way     {auto} orders     {use} get out" if mine() else ""
 func command(a: String) -> bool:
 	if a != "auto" or not mine(): return false
 	open(mine()); return true
@@ -374,13 +374,13 @@ func _stop(v: Control, id: int) -> void:
 	v.add_child(g); var row := UI.h(12); v.add_child(row); if q[2]: row.add_child(UI.label(Data.ITEMS[q[2]].name, 15))
 	var goods := _goods(func(): return stock.get(id, {}), func(): return b.def.cap); goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(goods); v.add_child(UI.gap())
 	var f := UI.h(12); v.add_child(f); var cost := Rules.price(w.mod("build_cost"))
-	var price: float = D.price * float(Data.CREWS[w.crew].cost); var buy := UI.button("Buy a chariot", func(): _ask("chariot_buy", [id]), true); f.add_child(buy); f.add_child(UI.cost(cost, w.st.storage, price, w.st.credits)); f.add_child(UI.gap())
-	w.hud.live.append(func(): buy.disabled = w.fac.stop_tile(b) == Vector2i.MAX or w.st.credits < price or w.cant_afford(cost) != "" or list.size() >= D.max); w.hud.live.back().call()
+	var price: float = D.price * float(Data.CREWS[w.crew].cost); var buy := UI.button("Buy a chariot", func(): _ask("chariot_buy", [id]), true); f.add_child(buy); var full := UI.label("%d / %d" % [D.max, D.max], 15, UI.BAD); f.add_child(full); f.add_child(UI.cost(cost, w.st.storage, price, w.st.credits)); f.add_child(UI.gap())
+	w.hud.live.append(func(): buy.disabled = w.fac.stop_tile(b) == Vector2i.MAX or w.st.credits < price or w.cant_afford(cost) != "" or list.size() >= D.max; full.visible = list.size() >= D.max); w.hud.live.back().call()
 	f.add_child(UI.button("Rotate", func(): _ask("rotate", [id]))); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [_real.get(id, id)]); w.hud.close()))
 
 func _chariot(v: Control, id: int) -> void:
 	var c: Dictionary = list[id]; var e: Dictionary = w.ents.view.get(id, {}); var carts: int = e.get("house", 1); var top := UI.h(12); v.add_child(top); top.add_child(_title(c.name, func(t): c.name = t; _ask("chariot_name", [id, t])))
-	var say := UI.label("", 15, UI.BAD); say.size_flags_horizontal = Control.SIZE_EXPAND_FILL; say.clip_text = true; say.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; top.add_child(say); w.hud.live.append(func(): say.text = list[id].say if list.has(id) else ""); w.hud.live.back().call()
+	var say := UI.label("", 15, UI.BAD); say.size_flags_horizontal = Control.SIZE_EXPAND_FILL; say.clip_text = true; say.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; top.add_child(say); w.hud.live.append(func(): say.text = _wrong(id)); w.hud.live.back().call()
 	var load := UI.h(12); v.add_child(load); var goods := _goods(func(): return list[id].load if list.has(id) else {}, func(): return carts * D.cart); goods.size_flags_horizontal = Control.SIZE_EXPAND_FILL; load.add_child(goods)
 	if carts < D.carts: var due := Data.scaled(D.cart_cost, w.mod("build_cost")); load.add_child(UI.cost(due, w.st.storage)); var b := UI.button("Add a cart", func(): Net.send("chariot_cart", [id, 1])); load.add_child(b); w.hud.live.append(func(): b.disabled = w.cant_afford(due) != "" or speed(id) > 0.0); w.hud.live.back().call()
 	if carts > 1: var b := UI.button("Take a cart off", func(): Net.send("chariot_cart", [id, -1])); load.add_child(b); w.hud.live.append(func(): b.disabled = speed(id) > 0.0); w.hud.live.back().call()
@@ -390,6 +390,11 @@ func _chariot(v: Control, id: int) -> void:
 	if _adding: rows.add_child(_choose(id, c))
 	w.hud._scroll(v, rows, Vector2(656, 270)); var f := UI.h(12); v.add_child(f); if not _adding: var add := UI.button("Add a stop", func(): _adding = true; _again(), c.orders.is_empty()); add.disabled = stops.is_empty() or c.orders.size() >= D.orders; f.add_child(add)
 	f.add_child(UI.gap()); var away := UI.button("Send away", func(): pass); away.pressed.connect(_away.bind(id, away)); f.add_child(away)
+## What keeps it from being of use. That it goes to and fro with the same load the host does not mind.
+func _wrong(id: int) -> String:
+	if not list.has(id): return ""
+	var c: Dictionary = list[id]; if c.say: return c.say
+	return "No stop unloads" if c.orders and c.orders.all(func(o): return stops.has(o[0]) and stops[o[0]][1] == LOAD) and _sum(c.load) >= int(w.ents.view.get(id, {}).get("house", 1)) * D.cart else ""
 ## Asks once when somebody rides on it or it has somewhere to go.
 func _away(id: int, b: Button) -> void:
 	if b.text != "Send away?" and list.has(id) and (list[id].orders or w.ents.people.values().any(func(a): return a.get("on", 0) == id)): b.text = "Send away?"; return

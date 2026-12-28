@@ -372,6 +372,7 @@ func test_chariot_buy() -> void:
 	var b := s.fac.add("stop", Vector2i(12, 36), 1); s.credits = 9000; s.techs.erase("chariots"); s.request(1, "chariot_buy", [b.id]); ok(c.list.is_empty(), "not before the technology"); s.techs.chariots = true; p.pos = s.terrain.at(Vector2(28, 200)); s.request(1, "chariot_buy", [b.id]); ok(c.list.is_empty() and toasts_(said).back().begins_with("Go to the chariot stop"), "somebody has to stand there")
 	p.pos = s.terrain.at(Vector2(28, 86)); var had := s.storage.duplicate(); s.request(1, "chariot_buy", [b.id]); ok(c.list.size() == 1, "bought"); var spent := {}; for k in had: if had[k] != s.storage[k]: spent[k] = had[k] - s.storage[k]
 	ok(spent == {steel = 25, plate = 5, motor = 8, gear = 10} and s.credits == 5000.0, "for exactly %s and %d" % [spent, 9000 - s.credits]); ok(heard.told.has(["chariot_bought", "A", ["Jehu"]]), "told"); s.request(1, "chariot_buy", [b.id]); ok(c.list.size() == 1 and s.credits == 5000.0, "the track is taken: %s" % toasts_(said).back())
+	ok(toasts_(said).back() == "The track before it is taken. Part it with a signal lamp", "and what helps: %s" % toasts_(said).back())
 	var id: int = c.list[0].id; c.of(id).load = {plate = 150, gear = 40}; s.request(1, "chariot_cart", [id, 1]); s.request(1, "chariot_cart", [id, 1]); s.request(1, "chariot_cart", [id, 1]); s.request(1, "chariot_cart", [id, 1]); ok(c.of(id).carts == 4 and had.steel - s.storage.steel == 40, "4 carts at most"); c.of(id).load = {plate = 390}; for i in 5: s.request(1, "chariot_cart", [id, -1])
 	ok(c.of(id).carts == 1 and c.of(id).load == {plate = 200} and s.storage.plate == had.plate - 5 + 190 and s.storage.steel == had.steel - 25, "what has no room goes into the stores: %s" % c.of(id).load)
 	s.request(1, "chariot_away", [id]); ok(c.list.is_empty() and not s.ents.has(id) and s.storage.steel == had.steel and s.storage.motor == had.motor and s.storage.gear == had.gear and s.storage.plate == had.plate + 390 and s.credits == 5000.0, "sent away: materials and load are back"); ok(told_(said, "chariot_gone")[-1][1] == [id] and s.fac.rails.row(id).is_empty(), "and it is gone")
@@ -387,6 +388,16 @@ func test_chariot_buy() -> void:
 	for b2: Factory.B in s.fac.machines.duplicate(): if b2.kind == "stop" and b2 != b: p.pos = s.terrain.at(b2.center()); s.request(1, "chariot_buy", [b2.id])
 	ok(c.list.size() == Data.CHARIOT.max, "%d at most" % c.list.size()); var names := {}; for k in c.list: names[k.name] = true
 	ok(names.size() == 16, "all have names of their own"); ok(c.free_name(Data.CHARIOT_NAMES, Data.CHARIOT_NAMES) == "Jehu II" and c.free_name(Data.CHARIOT_NAMES, Data.CHARIOT_NAMES + Data.CHARIOT_NAMES.map(func(n): return n + " II")) == "Jehu III", "and there are more")
+
+## Why there is no room, and how much it takes. That another one stands further along is no lack of track.
+func test_chariot_room() -> void:
+	var q := crew_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; var c = s.parts.chariots; s.credits = 1e6; s.techs.chariots = true; s.players[1].pos = s.terrain.at(Vector2(28, 86)); var b := s.fac.add("stop", Vector2i(12, 36), 1); var t := Vector2i(14, 40); var n: int = Data.CHARIOT.tiles   # the tile before the stop is the first one
+	for i in n - 1: s.fac.add("track", t + Vector2i(i, 0), 0)
+	s.request(1, "chariot_buy", [b.id]); ok(c.list.is_empty() and toasts_(said).back() == "The track before it is too short. It takes %d tiles to one side" % n, "one too few: %s" % toasts_(said).back())
+	s.fac.add("track", t + Vector2i(n - 1, 0), 0); s.request(1, "chariot_buy", [b.id]); ok(c.list.size() == 1, "%d are enough" % n)
+	if c.list: s.request(1, "chariot_away", [c.list[0].id])
+	s.fac.remove(s.fac.at(t + Vector2i(2, 0))); s.fac.add("beacon", t + Vector2i(2, 0), 0); for i in 12: s.fac.add("track", t + Vector2i(n + i, 0), 0)
+	ok(s.fac.rails.put(777, t.x + 14, t.y, 1), "another one behind the lamp"); s.request(1, "chariot_buy", [b.id]); ok(c.list.is_empty() and toasts_(said).back().begins_with("The track before it is taken"), "in the way: %s" % toasts_(said).back())
 
 func test_chariot_thrown() -> void:
 	var q := line(); var s: Sim = q[0]; var said: Array = q[1]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
@@ -526,6 +537,16 @@ func test_chariot_says() -> void:
 	s.request(1, "chariot_orders", [id, [[q[4].id, 2, 5]]]); run(s, 1); ok(c.of(id).say == "No way to Bethel" and e.state == "wait", "with new orders: %s" % c.of(id).say)
 	s.players[1].pos = s.terrain.at(e.pos); s.request(1, "chariot_ride", [id, 8]); run(s, 1); ok(s.players[1].on == id, "reins"); s.request(1, "leave_seat", []); run(s, 1); ok(c.of(id).say == "No way to Bethel" and e.state == "wait", "after the reins: %s" % c.of(id).say)
 	s.request(1, "chariot_orders", [id, go]); s.players[1].pos = s.terrain.at(e.pos + Vector2(0, 8)); s._mend(s.players[1]); run(s, 60); ok(absf(e.pos.x - 84.4) < 0.3 and c.of(id).say == "", "mended it goes: %s %s" % [e.pos, c.of(id).say])
+
+## It says so for as long as it is true: a cart more is a new way for all who see it, but no way to where it should go.
+func test_chariot_no_way() -> void:
+	var q := line(); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
+	var e: Sim.Ent = s.ents[id]; var go := [[q[5].id, 2, 120]]; var gap := Vector2i(36, 40); s.fac.remove(s.fac.at(gap)); s.request(1, "chariot_orders", [id, go]); run(s, 40); ok(c.of(id).say == "No way to Shiloh" and e.hopper == 0.0, "cut off: %s" % c.of(id).say)
+	s.players[1].pos = s.terrain.at(e.pos); s.request(1, "chariot_cart", [id, 1]); ok(c.of(id).carts == 2, "a cart more"); for i in 3: run(s, 5.0); ok(c.of(id).say == "No way to Shiloh" and e.state == "wait", "%d s later: %s, %s" % [i * 5 + 5, c.of(id).say, e.state])
+	s.fac.add("track", gap, 0); run(s, 60); ok(absf(e.pos.x - 84.4) < 0.3 and c.of(id).say == "", "with track it goes: %s %s" % [e.pos, c.of(id).say])
+	# bought and sent in the same tick
+	s.request(1, "chariot_away", [id]); s.fac.remove(s.fac.at(gap)); s.credits = 1e6; s.players[1].pos = s.terrain.at(q[4].center()); s.request(1, "chariot_buy", [q[4].id]); ok(c.list.size() == 1, "another one"); if c.list.is_empty(): return
+	id = c.list[0].id; s.request(1, "chariot_orders", [id, go]); run(s, 20); ok(c.of(id).say == "No way to Shiloh", "at once: %s" % c.of(id).say)
 
 ## A stop that is broken and mended again is the same stop, however quick they are.
 func test_stop_mended() -> void:

@@ -189,7 +189,7 @@ func _on(m: String, d: Variant) -> void:
 				if b.rot != d[1]: fac.set_rot(b, d[1])
 				b.recipe = d[3]; b.filter = d[4]; builds.touch(b); builds.around(b.pos)
 		"bdel":
-			gone(d[0], d[1])
+			guess.lost(d[0]); gone(d[0], d[1])
 		"drive":   # mostly confirms what you did yourself. Otherwise the host puts you in or throws you out
 			if d[0] and player.vehicle != d[0]: player.enter(d[0], d[1], d[2])
 			elif d[0] == 0 and player.vehicle == d[3]: player.enter(0, d[1], d[2])

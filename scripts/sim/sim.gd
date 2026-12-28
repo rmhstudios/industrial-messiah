@@ -8,7 +8,7 @@ class P:
 	var peer := 1; var name := "Worker"; var pos := Vector3.ZERO; var yaw := 0.0; var pitch := 0.0; var anim := 0
 	var hp := 100.0; var pack := {}; var mine := false; var macc := 0.0; var run := false; var sneak := false
 	var block := false; var block_t := 0.0; var dodge := 0.0; var shield := false; var shield_hp := 0.0; var hurt_t := 0.0
-	var vehicle := 0; var worm := 0; var greet := 0; var dead := 0.0; var deaths := 0; var parries := 0; var press := ""; var press_t := 0.0; var cd := 0.0; var moving := false; var water := 100.0; var shade := false; var well := false; var inside := false; var parched := 0
+	var vehicle := 0; var worm := 0; var greet := 0; var dead := 0.0; var deaths := 0; var parries := 0; var press := ""; var press_t := 0.0; var cd := 0.0; var moving := false; var water := 100.0; var shade := false; var well := false; var inside := false; var land: float = Data.LAND.neither; var parched := 0
 	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var guise := PackedByteArray(); var look := 0.0; var hum := false   ## requests handled, time of the last position, what they steer
 	var id := ""; var heard := 0   ## id: `folk_key` of their machine, never told to anybody. heard: Net's, ms of the last word from them
 	var fair := true; var out := false   ## fair: takes part in pranks, giving and taking. out: has said themselves that they do not. Whoever is still loading may be neither
@@ -44,7 +44,7 @@ var raid := {}; var raid_t := 1500.0; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", land = "res://scripts/sim/parts/land.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -444,9 +444,8 @@ func _built(b: Factory.B, count := true) -> void:
 	if b.type == "worm_pen": ach("worm_pen"); fac.nat.set_mstate(b.id, PackedFloat32Array([0, 0, 0, -Data.PEN.empty, 0]))   # its worm moves in with the first feed, until then nothing can starve
 	if b.kind == "belt" and fac.belts >= 500: ach("belts_500")
 	if count: _count_buildings()
-func _count_buildings() -> void:
-	var s: int = fac.count.get("shrine", 0)
-	_pil = s * 10; _cap = hub_cap(); if _pil >= 50: ach("pilgrims")
+func _count_buildings(known := true) -> void:
+	_pil = parts.land.pilgrims(); _cap = hub_cap(); if known and _pil >= 50: ach("pilgrims")
 func _kill_building(b: Factory.B, violent := true) -> void:
 	if violent and b.type not in ["worm_pen", "thumper"]: ruins.append([b.type, b.pos, b.rot, b.recipe, b.filter, b.center()]); if ruins.size() > 80: ruins.pop_front()
 	fac.remove(b); emit.call("bdel", [b.id, violent], 0); _count_buildings()
@@ -705,6 +704,7 @@ func _players(dt: float) -> void:
 			continue
 		p.cd = maxf(0.0, p.cd - dt); p.dodge = maxf(0.0, p.dodge - dt); p.block_t = p.block_t + dt if p.block else 0.0; p.hurt_t = maxf(0.0, p.hurt_t - dt)
 		if p.hurt_t <= 0.0: p.hp = minf(Data.PLAYER_HP, p.hp + dt * 6.0) if p.water > 0.0 else p.hp; p.shield_hp = minf(60.0, p.shield_hp + dt * 12.0) if p.shield else 0.0
+		var well := Data.PLAYER_HP if p.water > 0.0 else float(Data.WATER.weak_hp); if p.hp < well: p.hp = minf(well, p.hp + Data.LAND.mend * NativeLand.green(p.land) * dt)   # living land heals, also right after a blow
 		var o := p.p2(); var sand := not terrain.is_rock(o.x, o.y)
 		_thirst(p, dt, sand)
 		if p.mine and p.vehicle == 0 and p.on == 0 and p.load() < Data.PACK:
@@ -724,10 +724,11 @@ func _thirst(p: P, dt: float, sand: bool) -> void:
 		p.water = minf(100.0, p.water + dt * Data.WATER.refill)
 		if p.water > 70.0: p.parched = mini(p.parched, 1)
 	elif p.vehicle == 0 and p.worm == 0 and storm > 0.5 and not p.inside: p.water = maxf(0.0, p.water - dt * Data.WATER.run * mod("thirst") / _bag(p))   # the wind dries you, sun or not
-	elif p.vehicle == 0 and sand and not p.shade and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * (Data.WATER.run if p.run and p.moving else Data.WATER.walk) * mod("thirst") / _bag(p))
+	elif p.vehicle == 0 and sand and not p.shade and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * (Data.WATER.run if p.run and p.moving else Data.WATER.walk) * (1.0 - Data.LAND.water * NativeLand.green(p.land)) * mod("thirst") / _bag(p))
+	elif p.vehicle == 0 and p.worm == 0 and not p.inside and NativeLand.dry(p.land) > 0.0 and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * Data.WATER.walk * NativeLand.dry(p.land) * mod("thirst") / _bag(p))   # withered land dries you in the shade and on rock, too
 	if p.water <= 0.0 and p.hp > Data.WATER.weak_hp: p.hp = maxf(Data.WATER.weak_hp, p.hp - dt * Data.WATER.weak)
 	var now := 3 if p.water <= 0.0 else (2 if p.water < Data.WATER.low else (1 if p.water < 70.0 else 0)); if now <= p.parched: return
-	p.parched = now; toast(["", "The sun is drying you out. Shade and night spare your water", "Too thirsty to run. Drink at home or at a dew lily", "Your water is gone. You grow weak and stop healing"][now], "info" if now == 1 else "bad", p.peer)
+	p.parched = now; toast(["", "The sun is drying you out. Shade and night spare your water. On withered land only night does", "Too thirsty to run. Drink at home or at a dew lily", "Your water is gone. You grow weak and stop healing"][now], "info" if now == 1 else "bad", p.peer)
 ## Does something stand between them and the sun? Ground up to 90 m away, buildings up to 14 m.
 func shaded(at: Vector3) -> bool:
 	var d := Data.sun_dir(clock); if d.y <= 0.02: return true
@@ -742,6 +743,7 @@ func _suits() -> void:
 	for p: P in players.values():
 		p.inside = fac.indoors(Factory.tile(p.pos)); p.shade = p.inside or shaded(p.pos); var s := fac.store_near(p.p2(), 3.0); p.well = s != null and s.kind == "hub"; if fac.count.get("shack", 0) and p.well and s.center().distance_to(p.p2()) < 6.0: p.inside = true
 		if not p.well: for b: Factory.B in fac.of("windtrap"): if b.center().distance_to(p.p2()) < Data.WATER.trap and fac.sat > 0.1: p.well = true; break
+		p.land = Data.LAND.neither if p.inside or p.vehicle or p.worm or p.on else parts.land.at(p.p2())
 
 func _nearest_pad(e: Ent) -> Factory.B:
 	var best: Factory.B = null; var bd := 1e18; var busy := {}
@@ -1354,7 +1356,7 @@ var _grow := 0.0; var _thin := {}; var _legend := -1   ## seconds of wind not ye
 var _laid := false
 func _progress() -> void:
 	spice.set_claims(claims); stats.extracted = spice.extracted
-	_grow += Data.STORM_GROW if storming else 1.0; if _grow >= 4.0: spice.grow(_grow * mod("regrow") / Data.REGROW); _grow = 0.0
+	_grow += Data.STORM_GROW if storming else 1.0; if _grow >= 4.0: spice.grow_on(_grow * mod("regrow") / Data.REGROW, parts.land.nat); _grow = 0.0
 	for e in claims.size():
 		if not claims[e]: continue
 		var f := spice.erg_left[e] / spice.erg_total[e]
@@ -1424,6 +1426,6 @@ static func from_save(d: Dictionary) -> Sim:
 	if not d.has("gifts"): s.gifts = {study = 1, garage = 1}; if Data.knows(Data.BUILDINGS.airfield, s.techs): s.gifts.airfield = 1
 	if not d.has("gear"):
 		s.gear = {"*": Data.GEAR.keys().filter(func(k): return k != "bag" and s.techs.has(k))}; if Data.knows(Data.BUILDINGS.workshop, s.techs): s.gifts.workshop = 1
-	s._count_buildings()
+	s._count_buildings(false)   # how many pilgrims there really are says the part `land`, once it knows its land
 	if d.get("parts") is Dictionary: s._kept = d.parts.duplicate(); for k in s.parts: s.add_part(k, s.parts[k])   # last, so that a part finds the whole world
 	return s

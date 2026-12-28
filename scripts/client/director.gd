@@ -11,7 +11,7 @@ const DESERT := [["feet", 0.36, "deep", 1.7, 0.0, 200.0, -0.62, 60, 0.0], ["mid"
 const CAB := [["day", 0.36, "W", 3.0, 0.0, -0.13, 32.0], ["turn", 0.34, "WA", 1.6, 24.0, -0.12, 32.0], ["left", 0.36, "", 0.8, 68.0, -0.22, 32.0], ["right", 0.36, "", 0.8, -62.0, -0.30, 32.0], ["down", 0.40, "", 0.8, 0.0, -0.95, 32.0], ["back", 0.40, "", 0.8, 170.0, -0.15, 32.0], ["night", 0.93, "W", 2.0, 0.0, -0.18, 32.0], ["dig", 0.70, "!", 2.5, 0.0, -0.20, 32.0], ["dock", 0.40, "", 1.0, 0.0, -1.10, 28.5]]
 var w: World; var a := {}; var t := 0.0; var frames := 0; var cam: Camera3D
 const SHOTS := {
-	hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], tablet = [0.33, Vector3(-60, 13, 10), Vector3(-41, 1, -21), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
+	hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], dressed = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], subdued = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], tablet = [0.33, Vector3(-60, 13, 10), Vector3(-41, 1, -21), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
 	prints = [0.66, Vector3(30, 0, 240), Vector3(8, 0, 268), 60], worm = [0.70, Vector3(62, 0, 268), Vector3(0, 10, 235), 50], worm2 = [0.66, Vector3(14, 0, 186), Vector3(0, 13, 232), 58], dusk = [0.735, Vector3(90, 0, 60), Vector3(-10, 6, 0), 55], night = [0.93, Vector3(-50, 10, 30), Vector3(0, 6, -10), 60], leviathan = [0.33, Vector3.ZERO, Vector3.ZERO, 46], leviathan_side = [0.68, Vector3.ZERO, Vector3.ZERO, 50], leviathan_night = [0.80, Vector3.ZERO, Vector3.ZERO, 50], leviathan_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], leviathan_worm = [0.70, Vector3.ZERO, Vector3.ZERO, 55], behemoth = [0.33, Vector3.ZERO, Vector3.ZERO, 46], behemoth_side = [0.40, Vector3.ZERO, Vector3.ZERO, 50], behemoth_back = [0.36, Vector3.ZERO, Vector3.ZERO, 50], behemoth_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], thopter = [0.64, Vector3(20, 0, 16), Vector3(0, 0, 0), 50], fight = [0.70, Vector3(0, 0, 0), Vector3(0, 0, 0), 48], vista = [0.30, Vector3(250, 46, 330), Vector3(-200, -10, -200), 60]}
 
 ## Flying cranes at work. Clock, frames before the picture, camera, look at, person (all from the crawler), field of view.
@@ -40,9 +40,11 @@ static func prepare(o: Dictionary) -> void:
 	if o.has("taken"): s.spice.nat.extracted = s.spice.reserve * float(o.taken); s.finished = float(o.taken) > 1.0; s.objective = Data.OBJECTIVES.size(); while s.level + 1 < Data.PROPHECIES.size() and Data.PROPHECIES[s.level + 1].pct <= float(o.taken): s.level += 1   # --hud --taken 1.12 shows the counter after the last rank, 1.0 --frames 120 the screen that marks it
 	if n in ["shack", "home", "inside"]: Stage.home(s, 0 if n == "shack" else 5)
 	if n in ["works", "stream"] or o.get("what", "") in ["works", "stroll"]: Stage.works(s); for k in s.storage: s.storage[k] = 9e5
-	if n in ["hub", "factory", "tablet", "carve", "dusk", "night", "vista", "bench", "frames", "ui"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
+	if n in ["hub", "factory", "tablet", "carve", "dusk", "night", "vista", "bench", "frames", "ui", "dressed", "subdued"] or o.get("what", "") in ["hub", "low", "dusk", "night", "graze"]: Stage.base(s)
+	if n in ["dressed", "subdued"]: Stage.tended(s, n == "dressed")
 	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
+	if n == "frames" and o.has("land"): Stage.tended(s, true); for id in Array(s.parts.land._streams()).slice(0, 512): s.parts.land._thorn(id)
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
 	if n in ["crane_land", "crane_off"] or n in FRUIT: Stage.home(s, 5)
 	if n in STATION: _stations(s, n)
@@ -73,6 +75,7 @@ static func prepare(o: Dictionary) -> void:
 	s.parts.fruit.plant(); if n in FRUIT: s.parts.fruit.hang = ["discernment", "toil", 2]
 	if n == "fruit_shame": s.parts.fruit.hang = []; s.parts.fruit.eaten = {discernment = 1}; s.parts.fruit.curses = {shame = 1104.0, sweat = 390.0}; s.mods_changed()
 	var cam_shot: Array = SHOTS.get(n, SHOTS.hub); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else (STATION[n][0] if n in STATION else FRUIT.get(n, cam_shot[0]))))
+	s.parts.land.settle()   # as if all that had stood here for a long time
 
 func start() -> void:
 	if a.shot == "eyes": _eyes(); return
@@ -234,6 +237,7 @@ func _works() -> void:
 		if kind in ["ribs", "stones"]: for l in w.tv.lying: if l[3] == {ribs = 2, stones = 0}[kind] and l[1] > 0: found.append([kind, l[0].get_instance_transform(0).translated(l[4])])
 		if kind == "rubble": w.st.ruins = Net.sim.ruins; w._show_rubble()
 		if kind == "rubble": for r in w.ruins(): found.append([kind, Transform3D(Basis(), w.terrain.at(r[5]))])
+		if kind == "thorn": var l := w.feature("land"); var on := w.fac.all.values().filter(func(b): return b.type == "belt1").slice(4, 9); l.on("thorns", [on.map(func(b): return b.id), []]); l._young.clear(); l.step(0.0); found.append([kind, on[2].data.xf])
 		if found: found.sort_custom(func(x, y): return x[1].origin.length() < y[1].origin.length()); at = found[0][1].origin + Vector3.UP * 0.6; from = Vector3(2.6, 1.7, 5.2) * k_; cam.fov = 45; p.pos = at + from * 1.4
 		cam.look_at_from_position(at + from, at); w.builds.clock += 6.0
 		for k in n:
@@ -775,7 +779,7 @@ static func _flat(s: Sim) -> Vector2:
 
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
-const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, workshop = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, crafter = 0, port = 0, pause = 0, rules = 0, chronicles = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
+const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, workshop = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, crafter = 0, port = 0, living = 0, withered = 0, map_land = 0, pause = 0, rules = 0, chronicles = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
 const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "carried", "wade", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "reading", "fruit", "curses", "voices", "silent", "dead_silent", "finale"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
@@ -803,6 +807,8 @@ func _ui() -> void:
 			"drive": for x in w.ents.view.values(): if x.kind == "harvester": p.vehicle = x.id
 			"lift": for x in w.ents.view.values(): if x.kind == "airlifter": p.vehicle = x.id
 			"voices", "crew": for i in 3: s.join(2 + i, ["Ilyra", "Tahn", "Sabri of the long river"][i])
+			"living": s.parts.land.fix(1.0)
+			"withered": s.parts.land.fix(0.0)
 			"prompt": p.target = {use = "stores", text = "Open the stores"}
 			"fruit": s.parts.fruit.plant(); s.parts.fruit.hang = ["discernment", "toil", 2]; p.target = {by = "fruit", use = "bite", text = "Eat (hold)"}
 			"curses": p.weapon = 1; m[2] = 44.0; m[3] = {raw_spice = 100}; s.parts.fruit.curses = {toil = 1187.0, shame = 640.0, sweat = 59.0}
@@ -835,9 +841,10 @@ func _ui() -> void:
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 		if UI_WINDOWS.has(q):
 			var i: int = UI_WINDOWS[q]; h.cat = i; h.market_tab = i; h.set_tab = i
-			if q in ["crafter", "port"]:
-				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}[q]: h.machine = b
+			if q in ["crafter", "port", "living", "withered"]:
+				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}.get(q, "smelter"): h.machine = b
 				h.open("machine")
+			elif q == "map_land": h.open("map"); w.feature("land").light(true)
 			elif q == "chronicles": tale(q); h.open(q)
 			else: h.open({tablets_name = "tablets", tablets_none = "tablets", build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
 			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
@@ -846,6 +853,8 @@ func _ui() -> void:
 		w.feature("votes").step(0.0); for l in _misfits(h): print("UI %s: %s" % [q, l])
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		if h.win: h.close()
+		if q == "map_land": w.feature("land").light(false)
+		if q == "withered": s.parts.land.fix(-1.0)
 		if q in ["reading", "chronicles"]: var f := w.feature("chronicles"); f._lines.clear(); f.days.clear(); f.pages.clear(); f.step(0.0)
 		if q in ["fruit", "curses"]: s.parts.fruit.hang = []; s.parts.fruit.curses = {}; w.feature("fruit").state({}); p.target = {}; w.feature("fruit").step(0.0)
 		w.feature("tablets").unhang(); w.feature("tablets")._new = Rect2i()

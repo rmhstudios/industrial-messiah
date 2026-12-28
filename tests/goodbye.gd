@@ -1,4 +1,5 @@
 extends SceneTree
+const Door := preload("res://tests/door.gd")
 ## godot --headless --path . -s tests/goodbye.gd   Real games that are told to end (SIGTERM, as when a terminal closes or the system goes down) while they play, load, connect or wait. They say goodbye, so nobody has to find out by silence, and a server saves. ~25 s, tests/run.sh runs it.
 const SOON := 2.0   ## seconds until the host knows. By silence it takes 21 to 40
 const GONE := 5.0   ## until the game itself is gone, which takes longer on a busy machine
@@ -12,7 +13,6 @@ func _initialize() -> void:
 func _wait(f: Callable, secs: float) -> bool:
 	var e := Time.get_ticks_msec() + int(secs * 1000.0); while Time.get_ticks_msec() < e and not f.call(): await process_frame
 	return f.call()
-func _port() -> int: return randi_range(25000, 60000)
 ## A game of its own. `timeout` hands a signal on, twice as it happens, and ends the game for good should this test break off.
 func _start(args: Array, before := []) -> int:
 	var p := OS.create_process("timeout", ["-s", "KILL", "50"] + before + [OS.get_executable_path(), "--headless", "--path", ProjectSettings.globalize_path("res://"), "--max-fps", "60"] + args); pids.append(p); return p
@@ -27,7 +27,9 @@ func _ended(pid: int, who: String) -> void:
 ## A bare ENet peer on a thread of its own, see tests/line.gd. As a host it lets people connect and never says a word.
 class Far:
 	var p := ENetMultiplayerPeer.new(); var th := Thread.new(); var go := true; var here := false
-	func start(port: int) -> void: p.create_server(port, 4); p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); th.start(_run)
+	func start(port: int) -> Error:
+		var e := p.create_server(port, 4); if e != OK: return e
+		p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); th.start(_run); return OK
 	func _run() -> void:
 		while go:
 			p.poll(); while p.get_available_packet_count() > 0: p.get_packet()
@@ -35,7 +37,7 @@ class Far:
 	func stop() -> void: go = false; th.wait_to_finish(); p.close()
 func _told_to_end() -> void:
 	var hall := Node.new(); hall.name = "Hall"; root.add_child(hall); set_multiplayer(SceneMultiplayer.new(), hall.get_path()); var host: Node = load("res://scripts/net.gd").new(); host.name = "Net"; host.dedicated = true; host.awake = true; hall.add_child(host)
-	var port := _port(); ok(host.host({seed = 5, name = "bye", lock = "manna"}, true, port) == "", "a host"); var came := {}; host.multiplayer.peer_connected.connect(func(id): came[id] = true); host.multiplayer.peer_disconnected.connect(func(id): came[id] = false)
+	var port := Door.open(func(p): return host.host({seed = 5, name = "bye", lock = "manna"}, true, p), ok); ok(port > 0, "a host"); var came := {}; host.multiplayer.peer_connected.connect(func(id): came[id] = true); host.multiplayer.peer_disconnected.connect(func(id): came[id] = false)
 	var who := func(name: String): for p in host.sim.players.values(): if p.name == name: return p
 	# at the title again, after a crew that did not want them
 	var a := _game(port, ["--name", "Nobody"]); ok(await _wait(func(): return came.values().has(false), 30.0), "turned away"); await _wait(func(): return false, 0.5); _end(a); await _ended(a, "at the title")
@@ -47,14 +49,14 @@ func _told_to_end() -> void:
 	_end(c); var t := Time.get_ticks_msec(); ok(await _wait(func(): return who.call("Play") == null, SOON), "playing: gone at once, not after a long silence"); print("  the host knew after %d ms" % (Time.get_ticks_msec() - t)); await _ended(c, "playing")
 	host.stop(); hall.free()
 	# connected, but nobody has said anything yet, as while a password is looked at. And nobody there at all
-	var far := Far.new(); port = _port(); far.start(port); var hole := PacketPeerUDP.new(); var nowhere := _port(); hole.bind(nowhere, "127.0.0.1"); var d := _game(port); var e := _game(nowhere)
+	var far := Far.new(); port = Door.open(far.start, ok); var hole := PacketPeerUDP.new(); var nowhere := Door.open(func(p): return hole.bind(p, "127.0.0.1"), ok); var d := _game(port); var e := _game(nowhere)
 	ok(await _wait(func(): return far.here, 30.0), "at the door"); _end(d); ok(await _wait(func(): return not far.here, SOON), "at the door: gone at once"); await _ended(d, "at the door"); far.stop()
 	ok(await _wait(func(): return hole.get_available_packet_count() > 0, 30.0), "knocks where nobody is"); _end(e); await _ended(e, "still connecting")
 
 ## The same signal again long before the next frame, as `timeout` and a closing terminal send it, is one wish to end. Again after more than a second it is a player who has had enough.
 func _twice() -> void:
-	var far := Far.new(); var port := _port(); far.start(port); var g := _game(port); var hole := PacketPeerUDP.new(); var door := _port(); hole.bind(door, "127.0.0.1"); var h := _start(["-s", "tests/goodbye.gd", "--", "hang", str(door)])
-	var home := OS.get_user_data_dir().path_join("bye_%d" % door); var there := _port(); var s := _start(["--", "--server", "x", "--port", str(there), "--name", "Bye", "--awake", "x"], NOHUP + ["env", "XDG_DATA_HOME=" + home])
+	var far := Far.new(); var port := Door.open(far.start, ok); var g := _game(port); var hole := PacketPeerUDP.new(); var door := Door.open(func(p): return hole.bind(p, "127.0.0.1"), ok); var h := _start(["-s", "tests/goodbye.gd", "--", "hang", str(door)])
+	var home := OS.get_user_data_dir().path_join("bye_%d" % door); var there := Door.free_one(ok); var s := _start(["--", "--server", "x", "--port", str(there), "--name", "Bye", "--awake", "x"], NOHUP + ["env", "XDG_DATA_HOME=" + home])
 	ok(await _wait(func(): return far.here, 30.0), "a guest"); _tell(g, "TERM", 3); ok(await _wait(func(): return not far.here, SOON), "told twice: gone at once"); await _ended(g, "a guest told twice"); far.stop()
 	var p := ENetMultiplayerPeer.new(); p.create_client("127.0.0.1", there); p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); ok(await _wait(func(): p.poll(); return p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED, 30.0), "a server"); p.close()
 	var kept := func() -> bool: var o := []; OS.execute("find", [home, "-name", "Bye.sav"], o); return o[0] != ""
@@ -67,7 +69,9 @@ func _hang(door: int) -> void: NativeEnd.listen(); var u := PacketPeerUDP.new();
 ## A line that swallows everything the guest says for a moment, on a thread. The word that somebody leaves is lost like any other.
 class Hole:
 	var front := UDPServer.new(); var th := Thread.new(); var go := true; var deaf := 0
-	func start(from: int, to: int) -> void: front.listen(from, "127.0.0.1"); th.start(_run.bind(to))
+	func start(from: int, to: int) -> Error:
+		var e := front.listen(from, "127.0.0.1"); if e == OK: th.start(_run.bind(to))
+		return e
 	func _run(to: int) -> void:
 		var a: PacketPeerUDP; var b := PacketPeerUDP.new(); b.connect_to_host("127.0.0.1", to)
 		while go:
@@ -77,13 +81,13 @@ class Hole:
 			OS.delay_msec(1)
 	func stop() -> void: go = false; th.wait_to_finish(); front.stop()
 func _lost_word() -> void:
-	var net: Node = root.get_node("Net"); var far := Far.new(); var port := _port(); far.start(port); var hole := Hole.new(); var way := _port(); hole.start(way, port); net.join("127.0.0.1", way)
+	var net: Node = root.get_node("Net"); var far := Far.new(); var port := Door.open(far.start, ok); var hole := Hole.new(); var way := Door.open(hole.start.bind(port), ok); net.join("127.0.0.1", way)
 	ok(await _wait(func(): return far.here, 5.0), "in, over a bad line"); await create_timer(3.0).timeout; hole.deaf = Time.get_ticks_msec() + 30; var t := Time.get_ticks_msec(); net.stop(); t = Time.get_ticks_msec() - t; ok(t < 700, "leaving takes no time: %d ms" % t)
 	ok(await _wait(func(): return not far.here, SOON), "the word gets there although it was lost once"); far.stop()
 	# nor does it hold anybody up when nobody is there to hear it
-	far = Far.new(); far.start(port); net.join("127.0.0.1", way); ok(await _wait(func(): return far.here, 5.0), "in again"); hole.deaf = 1 << 40; t = Time.get_ticks_msec(); net.stop(); t = Time.get_ticks_msec() - t; ok(t < 700, "half a second at most: %d ms" % t); hole.stop(); far.stop()
+	far = Far.new(); ok(far.start(port) == OK, "the host is back"); net.join("127.0.0.1", way); ok(await _wait(func(): return far.here, 5.0), "in again"); hole.deaf = 1 << 40; t = Time.get_ticks_msec(); net.stop(); t = Time.get_ticks_msec() - t; ok(t < 700, "half a second at most: %d ms" % t); hole.stop(); far.stop()
 ## Quit on the title, while it connects or the password is looked at.
 func _quit_button() -> void:
-	var net: Node = root.get_node("Net"); var far := Far.new(); var port := _port(); far.start(port); var menu: Node = load("res://scripts/client/menu.gd").new(); root.add_child(menu); menu._join("127.0.0.1:%d" % port); ok(await _wait(func(): return far.here, 5.0), "asked at the title")
+	var net: Node = root.get_node("Net"); var far := Far.new(); var port := Door.open(far.start, ok); var menu: Node = load("res://scripts/client/menu.gd").new(); root.add_child(menu); menu._join("127.0.0.1:%d" % port); ok(await _wait(func(): return far.here, 5.0), "asked at the title")
 	for b: Button in menu.row.find_children("*", "Button", true, false): if b.text == "Quit": b.pressed.emit()
 	ok(not net.online, "Quit says goodbye"); far.stop(); ok(not far.here, "and it was heard")

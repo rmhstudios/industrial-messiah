@@ -26,6 +26,8 @@ func dropped(a: String) -> void: released(a)
 
 ## True: the hands belong to this feature. It is asked before sword, tools and building, and what it answers true to is its own.
 func busy() -> bool: return false
+## True: both hands are full. No sword, building, digging or horn until they are empty, and what they held is put away. Moving and windows go on.
+func hands() -> bool: return false
 ## A key of this feature that makes sense where you stand, for the end of the usual row. "": none.
 func tip() -> String: return ""
 func press() -> bool: return false
@@ -35,6 +37,11 @@ func guard(_down: bool) -> bool: return false
 ## While busy: which row of `Pad.MAP` the controller goes by, "" for the one on foot, and the line at the bottom of the screen, "" for the usual one.
 func pad_mode() -> String: return ""
 func hint() -> String: return ""
+
+## Places to be found from afar, each frame: [where, one or two words, colour].
+func marks() -> Array: return []
+## What everybody has to know while it lasts, in the line where a raid is announced. "": nothing.
+func line() -> String: return ""
 
 ## A blade, a pick or a jawbone of yours came down there, whether or not it met anybody. `most`: how many things it may clear.
 func blow(_at: Vector3, _way: Vector3, _most: int) -> void: pass

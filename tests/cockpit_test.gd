@@ -49,6 +49,7 @@ class Hall:
 	func has_gear(_k: String, _id := 0) -> bool: return false
 	func feature(_id: String) -> Feature: return null
 	func busy() -> Feature: return null
+	func full() -> bool: return false
 	func strike(_k: int) -> void: pass
 ## The host believes nobody's own word about where they are while something holds them, and the client sits where it is drawn.
 func test_held_ride() -> void:
@@ -811,3 +812,66 @@ func test_bells_hands() -> void:
 	s.parts.bells.worn[1] = {by = "Bo", t = 0.0, knelt = 0.0, stood = false}; r.go.call(0.4); ok(1 in f.worn and f._mm.multimesh.visible_instance_count == 1, "nothing tells you that they are yours"); f.foot(w.me().fig, p.pos); ok(absf(f._side) == 1.0 and absf((f.place() - p.pos).dot(p.fwd())) < 0.01 and f.place().distance_to(p.pos) > 5.9, "they ring from beside you")
 	s.parts.bells.worn.erase(1); r.go.call(0.6); r.key.call(KEY_C, true); r.go.call(0.3); ok(p.target.get("text", "") == "Pin the bells on yourself", "on your knees: %s" % p.target); p._use(); r.go.call(0.3); ok(s.parts.bells.worn.has(1) and f.n == 1 and f._mm.multimesh.visible_instance_count == 2 and p.target.get("use", "") != "pin", "your own doing you may see"); r.key.call(KEY_C, false); r.go.call(0.3)
 	p.vehicle = 0; bo.vehicle = 7; r.go.call(0.2); ok(f._mm.multimesh.visible_instance_count == 1, "nobody sees them at a wheel"); bo.vehicle = 0; _leave(r); w.queue_free(); await get_tree().process_frame
+## Frogs, bitter wood and what is said about all four plagues, on your own machine first and by the host's rules after it.
+func test_plague_hands() -> void:
+	ok(Data.RULES.has("plagues"), "a crew can do without them")
+	var r: Dictionary = await _shore(Vector2(20, 60)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("plagues"); var q: Plagues = s.parts.plagues; var me: Sim.P = s.players[1]; s.raid_t = 1e9; s.storm_t = 1e9; s.level = 9; ok(f != null, "there is a feature"); if f == null: return
+	s.emit = func(m, d, to = 0): if to in [0, 1] or to < -1: w._on(m, d)
+	# everything it asks for is known to the rules
+	var asked := {}; for m in RegEx.create_from_string("(?:_ask|_do)\\(\"(\\w+)\"").search_all(FileAccess.get_file_as_string("res://scripts/client/features/plagues.gd")): asked[m.get_string(1)] = true
+	for a: String in asked: ok(q.request(me, a, []) and q.request(me, a, ["x"]) and q.request(me, a, [null, {}]), "the rules answer " + a)
+	ok(asked.size() == 6, "six requests: %s" % [asked.keys()])
+	# what is said, from made-up states
+	w.st.sat = 1.0; var says := func(d: Dictionary, t: String) -> void: f.state(d); ok(f.line() == t, "%s, not %s" % [t, f.line()])
+	says.call({}, ""); says.call({kind = "frogs", on = false, left = 40.0, n = 0}, "")
+	says.call({kind = "frogs", on = true, left = 380.0, n = 9}, "Frogs   ·   9 left   ·   6:20"); says.call({kind = "locusts", on = true, left = 310.0, n = 1}, "Locusts   ·   driven off 1 of 3   ·   5:10")
+	ok(w.fac.horn_anywhere, "a horn can be set up on rock"); var was: int = w.fac.count.get("lampstand", 0); w.fac.count.lampstand = 4
+	says.call({kind = "darkness", on = true, left = 210.0, n = 4}, "Darkness   ·   4 of 7 lampstands burn   ·   3:30"); ok(not w.fac.horn_anywhere, "but not after them")
+	w.st.sat = 0.2; says.call({kind = "darkness", on = true, left = 210.0, n = 0}, "Darkness   ·   the lampstands have no power   ·   3:30"); w.st.sat = 1.0; w.fac.count.lampstand = was
+	var springs := [[0.0, 0.0, true], [30.0, 0.0, false], [60.0, 0.0, false]]
+	says.call({kind = "blood", on = true, left = 480.0, n = 1, springs = springs, wood = {1: 10}}, "Blood   ·   1 of 3 springs healed   ·   10 wood   ·   8:00"); says.call({kind = "blood", on = true, left = 480.0, n = 1, springs = springs, wood = {}}, "Blood   ·   1 of 3 springs healed   ·   8:00")
+	ok(f.marks().filter(func(m): return m[1] == "Spring").size() == 2, "the two that are left are marked"); f.state({})
+	r.go.call(0.6); ok(f.line() == "" and w.hud.rank.text != "", "over, and the rank is back")
+	# a frog
+	var a: Factory.B = r.put.call("crate", Vector2i(-32, 20)); a.inv = {plate = 2000}; for i in 60: r.put.call("belt1", Vector2i(i - 30, 20))
+	r.put.call("crate", Vector2i(30, 20)); for i in 300: s.tick()
+	q.begin("frogs"); r.go.call(0.6); ok(w.hud.rank.text.begins_with("Frogs   ·   ") and f.frogs.size() == q.frogs.size() and f.mine.is_empty(), "seen: %s, %d of %d" % [w.hud.rank.text, f.frogs.size(), q.frogs.size()])
+	var to := func(at: Vector3) -> void:   # beside it, with an eye on it
+		p.pos = w.terrain.at(Vector2(at.x, at.z) + Vector2(0, 2.0)); p.vel = Vector3.ZERO; for i in 8: _look_at(p, at); r.go.call(0.04)
+	var take := func() -> int:
+		var l: Array = f.frogs.keys().filter(func(i): return f.frogs[i].at != 0); for i: int in l: to.call(f.frogs[i].pos); if p.target.get("use", "") == "frog": break
+		ok(p.target.get("text", "") == "Take the frog", "offered: %s" % p.target); var n: int = f.mine.size(); p.lmb = true; p._use(); ok(f.mine.size() == n + 1 and not p.lmb, "in hand at once"); r.go.call(0.3); ok(f.mine.size() == n + 1 and q._in_hand(me).size() == n + 1, "and by the host's word"); return f.mine[-1]
+	p.weapon = 1; take.call(); ok(p.able() and not p.hands() and p.tool() == 0, "hands full, blade put away")
+	p.set_build("belt1"); ok(p.build == "", "no building"); p.command("remove"); ok(not p.removing, "no digging"); p.command("swap"); ok(p.weapon == 1, "no other tool"); w.hud.open("stores"); ok(w.hud.win != null, "windows open"); w.hud.close(); p.control = true
+	var pad_: bool = Pad.on; Pad.on = true; p._run = true; p._slow = 0.0; p._pad(0.02); Pad.on = pad_; ok(p._run, "whoever runs with a controller runs on")
+	take.call(); p._press(); ok(f.mine.is_empty() and p.act == 0, "one press lets both go and strikes nobody"); p.lmb = false; r.go.call(0.4); ok(q._in_hand(me).is_empty() and f.frogs.values().all(func(o): return o.at != 0), "back on streams"); ok(p.hands() and p.tool() == 1, "the blade is back")
+	take.call(); p._guard(true); ok(f.mine.is_empty() and p.act != Figures.BLOCK, "so does the other button"); p._guard(false); r.go.call(0.4)
+	for i in 4: take.call()
+	to.call(f.frogs.values().filter(func(o): return o.at != 0)[0].pos); ok(p.target.get("use", "") != "frog", "four are enough")
+	# on a bad line an older word comes after what you did, and one that is refused goes back
+	var some: Dictionary = f._said.duplicate(true); var there: int = some.keys().filter(func(i): return some[i].at != 0)[0]; f._wish[there] = [1000, {at = 0, by = 1, head = false, pos = p.pos}]; f._lay(); ok(f.mine.size() == 5, "one more, asked for")
+	q._told(); ok(f.mine.size() == 5, "the host has not heard of it yet"); for a_ in w.st.players: if a_[0] == 1: a_[7] = 1000
+	f.state(q.state()); ok(f.mine.size() == 4, "now it has, and has not agreed")
+	# on a friend's head
+	var bo := s.join(2, "Bo {x}"); bo.fair = true; me.fair = true; s.rules.pranks = true; bo.pos = w.terrain.at(p.p2() + Vector2(0, -2.0)); r.go.call(0.6); to.call(bo.pos + Vector3.UP); ok(p.target.get("text", "") == "Set a frog on Bo x's head", "offered: %s" % p.target)
+	bo.fair = false; r.go.call(0.6); ok(p.target.get("use", "") != "head", "not to whoever wants no pranks"); bo.fair = true; r.go.call(0.6); p._use(); ok(f.mine.size() == 3, "gone at once"); r.go.call(0.3); ok(q.heads.has(2) and f.frogs.values().any(func(o): return o.head and o.by == 2) and p.target.get("use", "") != "head", "there it sits, and one is enough"); s.leave(2)
+	# at a wheel nobody holds frogs
+	var h_ := s.spawn("harvester", p.p2() + Vector2(4, 0)); w.ents.snapshot(s.time, s.ent_snapshot(), 0, 1); r.go.call(0.04); p.enter(h_.id, h_.pos, h_.yaw); r.go.call(0.04); ok(f.mine.is_empty(), "entering lets them go"); p.enter(0, h_.pos, 0.0); s.ents.erase(h_.id); r.go.call(0.4); ok(q._in_hand(me).is_empty(), "by the host's word too")
+	# at the water
+	take.call(); var h: Array = q._waters()[0]; p.pos = w.terrain.at(Vector2(h[0], h[1])); p.vel = Vector3.ZERO; r.go.call(0.1); ok(p.target.get("text", "") == "Let them go", "offered at the water: %s" % p.target); var many: int = q.frogs.size(); p._use(); ok(f.mine.is_empty() and f.frogs.values().filter(func(o): return not o.head).size() == many - 1, "one less at once"); r.go.call(0.3); ok(q.frogs.size() == many - 1, "for good"); q.finish(false); r.go.call(0.6); ok(w.fac.hindered.is_empty() and f.line() == "", "nothing stands after them")
+	# blood
+	s.parts.land.fix(0.0); w.garden.nat.follow(s.parts.land.nat); q.begin("blood"); r.go.call(0.6); var trees: Array = []; for i in 200: r.go.call(0.02); trees = f.marks().filter(func(m): return m[1] == "Dead tree"); if trees and f._woods.size() >= 81: break
+	ok(f.marks().filter(func(m): return m[1] == "Spring").size() == 3 and trees.size() == 1, "three springs and a tree to find: %s" % [f.marks()]); if trees.is_empty(): _leave(r); w.free(); return
+	var at: Vector2 = f._nearest(); f._ver = -1; f._near = [w.terrain.at(at)]; f._ver = w.garden.changes; to.call(w.terrain.at(at) + Vector3.UP); f._near = [w.terrain.at(at)]; f._ver = w.garden.changes; r.go.call(0.02); ok(p.target.get("text", "") == "Cut bitter wood", "offered: %s" % p.target)
+	p._use(); r.go.call(0.5); ok(f.wood() == 0 and p.tool() == Figures.PICK, "not before the second blow"); r.go.call(0.4); ok(f.wood() == 10 and p.tool() != Figures.PICK, "then it falls"); r.go.call(0.6); ok(f.wood() == 10 and q._wood(me) == 10, "by the host's word: %d" % q._wood(me)); ok(p.target.get("use", "") != "cut" and f._nearest() != at, "that tree is done with"); ok(f.line().contains("   ·   10 wood   ·   "), f.line())
+	p.pos = w.terrain.at(Vector2(h[0], h[1])); r.go.call(0.1); ok(p.target.get("text", "") == "Cast the wood in", "offered: %s" % p.target); p._use(); ok(f.wood() == 0 and f.line().begins_with("Blood   ·   1 of 3 springs healed"), "healed at once: %s" % f.line()); r.go.call(0.6); ok(f.wood() == 0 and q.now.springs[0][2] and f.line().begins_with("Blood   ·   1 of 3"), "and by the host's word")
+	# the trade mast sells it, as much as one can carry
+	s.credits = 5000.0; var m: Factory.B = r.put.call("mast", Vector2i(0, 34)); r.go.call(0.6); p.pos = w.terrain.at(m.center() + Vector2(0, 5.0)); p.vel = Vector3.ZERO; for i in 8: _look_at(p, w.terrain.at(m.center()) + Vector3.UP); r.go.call(0.04)
+	ok(p.target.get("text", "") == "Buy 10 bitter wood   ◎ %s" % Data.fmt(600.0 * s.cost_mul()), "offered: %s" % p.target); for i in 3: p._use()
+	ok(f.wood() == 30, "at once: %d" % f.wood()); r.go.call(0.6); ok(f.wood() == 30 and q._wood(me) == 30 and s.credits < 5000.0 - 1799.0 * s.cost_mul() + 100.0, "and paid"); ok(p.target.get("use", "") != "buy", "no more than that")
+	q.finish(false); r.go.call(0.6)
+	# what is said before one comes waits for other news, but not for long
+	w.hud.toast("News"); w._on("plague", ["frogs", 0, 60.0, ["Frogs", "And the frogs came up, and covered the land."]]); f.step(1.0); ok(not f._omen.is_empty(), "it waits"); f.step(20.0); ok(f._omen.is_empty() and w.hud.banner.visible, "then it is said")
+	_leave(r); w.free()
+func _look_at(p: Player, at: Vector3) -> void:
+	var d := at - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length())

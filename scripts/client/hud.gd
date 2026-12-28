@@ -86,7 +86,10 @@ func _state(first := false) -> void:
 		if tab in KEEP and nxt.is_empty() and _key() != cur.key: _rebuild()
 	if s.raid and s.raid.get("state", "") == "warn": rank.text = "%s arrives in %d s" % [Data.HOUSES[s.raid.house].name, s.raid.t]; rank.add_theme_color_override("font_color", UI.RUST)
 	elif s.raid: rank.text = "%s   ·   %d left" % [Data.HOUSES[s.raid.house].name, s.raid.n]; rank.add_theme_color_override("font_color", UI.RUST)
-	else: rank.add_theme_color_override("font_color", UI.STAMP)
+	else:
+		var l := ""; for f: Feature in w.features.values(): if l == "": l = f.line()
+		if l: rank.text = l
+		rank.add_theme_color_override("font_color", UI.RUST if l else UI.STAMP)
 	_hint()
 
 # ---------------------------------------------------------------- the guide
@@ -297,6 +300,7 @@ func _marks() -> Array:
 	for e in w.ents.view.values(): if e.kind == "harvester" and not e.driver and (e.hopper >= _harv(e).cap * 0.98 and not e.auto): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 9, e.pos.y), "Hopper full", UI.SPICE])
 	var old := w.ents.view.values().any(func(e): return e.sub == "old" and e.state == "approach"); var pick := w.ents.pick()
 	for e in w.ents.view.values(): if Data.GIANTS.has(e.sub) and not w.ents.aloft(e) and (e.x > 1.0 or old and not w.terrain.is_rock(e.pos.x, e.pos.y)): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 24, e.pos.y), "Waits for the cherub" if e.x > 2.5 else ("Cherub %d s" % ceilf((e.x - 1.0) * Data.AIRLIFTER.wait) if e.x > 1.0 else (Pad.say("{lifter} calls the cherub") if e == pick else e.sub.capitalize())), UI.BAD if old else UI.SPICE])
+	for f: Feature in w.features.values(): r.append_array(f.marks())
 	_people(r); return r
 func _people(r: Array) -> void:
 	for s in w.st.players: if s[0] != w.my_id and w.ents.people.has(s[0]) and w.ents.over.get(s[0], [0]): var o: Array = w.titles.get(s[0], [s[1], 1.4 if EntView.lies(w.ents.people[s[0]]) else 2.3, UI.EYES]); r.append([w.ents.people[s[0]].get("at", Vector3.ZERO) + Vector3.UP * o[1], o[0], o[2], w.ents.people[s[0]].on])
@@ -331,8 +335,9 @@ func _news_over() -> void:
 func prophecy(l: int) -> void: big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0, false, "prophecy"); if win: _rebuild.call_deferred()
 func achievement(id: String) -> void: ach_q.append(id); if not ach_busy: _next_ach()
 ## Deeds wait: not in the first ten minutes, not in a fight, not over other news.
-func _calm() -> bool:
-	if w.st.time < 600.0 or toasts.get_child_count() > 0 or banner.visible or not w.st.raid.is_empty(): return false
+func _calm() -> bool: return w.st.time >= 600.0 and quiet()
+func quiet() -> bool:
+	if toasts.get_child_count() > 0 or banner.visible or not w.st.raid.is_empty(): return false
 	for e in w.ents.view.values(): if e.kind == "enemy" or e.kind == "worm" and e.state != "leave": return false
 	return true
 func _next_ach() -> void:

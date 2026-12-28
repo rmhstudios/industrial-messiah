@@ -124,7 +124,7 @@ func beside(id: int, n: int) -> Vector3:
 # ---------------------------------------------------------------- what you see and press
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var p := w.player; if p.tumbling: return {text = _said} if _said else {}
-	if p.bound or p.extra or p.on or not p.hands() or list.is_empty(): return {}
+	if p.extra or p.on or not p.able() or list.is_empty(): return {}
 	var best := {}; var near := INF; o += dir * maxf(0.0, (p.pos - o).dot(dir)); var far := dir * (REACH + 1.5)
 	for id: int in list:
 		var e: Dictionary = w.ents.view.get(id, {}); if e.is_empty() or e.pos.distance_to(p.p2()) > 40.0: continue

@@ -80,6 +80,8 @@ func command(a: String) -> Feature:
 func busy() -> Feature:
 	if not title: for f: Feature in features.values(): if f.busy(): return f
 	return null
+## Does a feature need both your hands?
+func full() -> bool: return features.values().any(func(f: Feature): return f.hands())
 func blow(at: Vector3, way: Vector3, most := 1) -> void:
 	if not title: for f: Feature in features.values(): f.blow(at, way, most)
 func of_machine(b: Factory.B) -> Control:

@@ -13,9 +13,9 @@ var on_end: Array = []             ## Callables. A rest is over, however it ende
 func mod(key: String) -> float:
 	if phase == "rest" and key in STILL: return 0.0
 	return C.bless if key == "machines" and blessed() else 1.0
-## What it costs and what it gives: nobody has been asked it before.
-static func question() -> String: return "The seventh day. Let the machines rest %d minutes, and they run %d %% faster until the next?" % [roundi(C.rest / 60.0), faster()]
-static func work_on() -> String: return "Work on, and lose the blessing of %d %%?" % faster()
+## What it costs and what it gives: nobody has been asked it before. A number stays with its unit.
+static func question() -> String: return "The seventh day. Let the machines rest %d\u00a0minutes, and run %d\u00a0%% faster for a week?" % [roundi(C.rest / 60.0), faster()]
+static func work_on() -> String: return "Work on, and lose the %d\u00a0%% blessing?" % faster()
 static func faster() -> int: return roundi((C.bless - 1.0) * 100.0)   ## percent
 func blessed() -> bool: return till > 0 and (s.day() < till or s.day() == till and s.clock < C.clock)
 ## The next one that may still be kept.

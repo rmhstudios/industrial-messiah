@@ -10,7 +10,7 @@ func host(b) -> void:
 	for k in Data.TECHS: s.techs[k] = true
 	load("res://tests/client_bot.gd").make_room(s); s.request(b.w.my_id, "build", ["smelter", Vector2i(8, 12), 0]); var m: Factory.B = s.fac.at(Vector2i(8, 12)); b.ok(m != null, "a smelter"); s.fac.set_recipe(m, "plate"); m.inv = {ore_fe = 5000}
 	await b.until(func(): return not b.w.builds.active.is_empty(), 5, "it to run"); await b.wait_mark("runs", 5); s.days = 6; s.clock = 0.2698
-	await b.until(func(): return _asked(b), 5, "the question"); b.ok(b.w.feature("votes")._title.text.begins_with("The seventh day. Let the machines rest 5 minutes"), b.w.feature("votes")._title.text); await b.press(KEY_1)
+	await b.until(func(): return _asked(b), 5, "the question"); b.ok(b.w.feature("votes")._title.text.begins_with("The seventh day. Let the machines rest "), b.w.feature("votes")._title.text); await b.press(KEY_1)
 	await b.until(b.w.resting, 5, "the rest"); await _still(b); b.ok(s.resting() and s.parts.sabbath.time_left > Data.SABBATH.rest - 10.0, "%.0f s of it" % s.parts.sabbath.time_left); b.mark("rests")
 	await b.until(func(): return _asked(b), 20, "to be asked again"); await b.press(KEY_1); await _over(b); b.ok(not s.parts.sabbath.blessed(), "nobody is blessed"); await b.wait_mark("works", 8)
 

@@ -245,9 +245,12 @@ func _draw(in_: bool) -> void:
 		"derby": a = "%d m" % roundi(_wide()); b = "%d left" % w.ents.view.values().filter(func(e): return e.sub == "lent").size()
 		"hide": a = "%d hidden" % now.who.filter(func(q): return not q[0] in now.seeker and not _got.has(q[0])).size(); b = UI.clock(ceilf(now.left))
 	if a != _a.text or b != _b.text: _a.text = a; _b.text = b; _plate.reset_size()
-	var y: float = (hud.top.size.y if hud.top.visible else 0.0) + 14.0; if hud.banner.visible: y = maxf(y, hud.banner.position.y + hud.banner.size.y + 10.0)   # news comes down over it
+	var y := _top(); if hud.banner.visible: y = maxf(y, hud.banner.position.y + hud.banner.size.y + 10.0)   # news comes down over it
 	_plate.position.y = y
 	if _count.visible: _count.position.y = maxf(hud.root.size.y * 0.58 - _count.size.y * 0.5, y + _plate.size.y)   # on a small picture, under the news of the day, there is no room to spare
+func _top() -> float: return (w.hud.top.size.y if w.hud.top.visible else 0.0) + 14.0
+## How far down the plate reaches while no news lies over it.
+func lid() -> float: return _top() + _plate.size.y
 ## The use key: a tap does nothing in a game, held it leads out.
 func use(_t_: Dictionary) -> bool: _held = _clock >= _left; _hold = 0.0; return true
 func released(a: String) -> void: if a == "use": _held = false; _linger = 0.9

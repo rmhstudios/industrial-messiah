@@ -371,7 +371,7 @@ func test_sabbath_question() -> void:
 	for d in [6, 7, 8, 14]:
 		var s := sim(); s.raid_t = 1e9; s.join(1, "A"); s.join(2, "B"); s.days = d - 1; s.clock = 0.2699; run(s, 3.0); ok((s.parts.votes.now() != null) == (d % 7 == 0), "day %d" % d)
 	for q in [[[0, 1], false], [[0, -1], true], [[-1, -1], false], [[1, 1], false], [[0, 0], true], [[0], true], [[1], false]]:   # what each says: 0 yes, 1 no, -1 nothing
-		var s := morning(q[0].size()); run(s, 3.0); ok(s.parts.votes.now().question == "The seventh day. Let the machines rest 5 minutes, and they run 8 % faster until the next?" and s.parts.votes.now().options == ["Yes", "No"] and s.parts.sabbath.phase == "ask", "asked"); say_(s, "sabbath", q[0]); run(s, 0.3)
+		var s := morning(q[0].size()); run(s, 3.0); ok(s.parts.votes.now().question == "The seventh day. Let the machines rest 5\u00a0minutes, and run 8\u00a0% faster for a week?" and s.parts.votes.now().options == ["Yes", "No"] and s.parts.sabbath.phase == "ask", "asked"); say_(s, "sabbath", q[0]); run(s, 0.3)
 		ok(s.resting() == (q[1] and not -1 in q[0]), "at once when all have spoken: %s" % [q]); run(s, 60.0); ok(s.resting() == q[1], "%s: %s" % [q[0], s.resting()]); if q[1]: continue
 		run(s, 20.0); ok(not open_(s, "sabbath") and s.parts.sabbath.phase == "" and s.parts.sabbath.asked == 7, "answered once, not asked again that day"); s.days = 13; s.clock = 0.2699; run(s, 3.0); ok(open_(s, "sabbath"), "but on the next seventh")
 	var s := morning(2); s.clock = 0.76; run(s, 3.0); ok(not open_(s, "sabbath"), "not after dusk"); s.clock = 0.6; run(s, 3.0); ok(open_(s, "sabbath"), "late is not too late")
@@ -480,7 +480,7 @@ func test_games_call() -> void:
 	s.leave(3); run(s, 0.2); ok(g.phase == "call" and g.time_left <= 3.0 and said[-1][0] == "game" and said[-1][1][0].left == 3.0, "all who are here are in it, and read that: %.1f s" % g.time_left); run(s, 3.0); ok(g.phase == "set", "so it begins")
 	s = rest(2); g = s.parts.games; s.request(1, "game_call", ["race"]); run(s, 18.5); s.request(2, "game_join", []); run(s, 1.6); ok(g.phase == "set", "never later than it was going to")
 	for left in [20.0, 8.0, 20.5]: s = rest(1); s.parts.sabbath.time_left = left; s.request(1, "game_call", ["race"]); ok((s.parts.games.phase == "call") == (left > 20.0), "%.1f s of rest left" % left)
-	s = rest(1); s.request(1, "work_on", []); ok(s.parts.votes.now().question == "Work on, and lose the blessing of 8 %?", s.parts.votes.now().question)
+	s = rest(1); s.request(1, "work_on", []); ok(s.parts.votes.now().question == "Work on, and lose the 8\u00a0% blessing?", s.parts.votes.now().question)
 ## What the host knows of a rider are places. A gate counts when it lies anywhere near the way between two of them, or where they may be since the last.
 func test_race_way() -> void:
 	var s := rest(2); var g := play(s, "race"); var a: Sim.Ent = s.ents[g.who[1].ent]; var w: Dictionary = g.who[1]; var l := g._gates; var on := (l[1] - l[0]).normalized()

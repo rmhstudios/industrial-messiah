@@ -5,7 +5,7 @@
 **Approaches.** A fixed stop (forces people), a party building (nobody goes), **an offer every seventh day with a bonus for taking it** (chosen).
 
 ## Design
-A day is 1440 s. On every seventh day at first light (clock 0.27) the crew is asked for 60 s: "The seventh day. Let the machines rest 5 minutes, and they run 8 % faster until the next?" Each may say yes or no. More yes than no rests. Alone, your word counts. Nobody answers: no rest.
+A day is 1440 s. On every seventh day at first light (clock 0.27) the crew is asked for 60 s: "The seventh day. Let the machines rest 5 minutes, and run 8 % faster for a week?" Each may say yes or no. More yes than no rests. Alone, your word counts. Nobody answers: no rest.
 
 **Rest** lasts 300 s. Machines, streams and harvesters stand still, no raid or serpent begins, no curse or thirst runs, no charge falls due (contracts wait). Those already under way finish first: during a raid the question comes after it. The light turns golden, the hum is gone. "Work on" by the same vote ends it early and forfeits the bonus.
 

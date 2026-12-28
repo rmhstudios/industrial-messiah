@@ -911,6 +911,15 @@ func test_plague_hands() -> void:
 	# the horn is offered where it is needed
 	f.state({kind = "locusts", on = true, left = 100.0, n = 0}); w.st.techs = ["thumpers"]; p.pos = w.terrain.at(Vector2(20, 60)); p.weapon = 0; p.target = {}; w.hud._hint(); ok(w.terrain.is_rock(p.pos.x, p.pos.z) and w.hud.hint.text.contains("ram's horn"), "on rock: %s" % w.hud.hint.text); f.state({}); w.hud._hint(); ok(not w.hud.hint.text.contains("ram's horn"), "but not without locusts")
 	_leave(r); w.free()
+## The mark you set yourself is back once your hands are empty, and in the darkness only lampstands that count are marked.
+func test_plague_marks() -> void:
+	var r: Dictionary = await _shore(Vector2(20, 60)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("plagues"); var q: Plagues = s.parts.plagues; s.raid_t = 1e9; s.storm_t = 1e9; s.level = 9
+	var asked := []; var pic := Control.new(); add_child(pic); var where := func(at: Vector2) -> Vector2: asked.append(at); return Vector2.INF
+	r.put.call("study", Vector2i(-30, 40)); w.hud.go_to("study"); var own: Array = w.hud.goal(); ok(w.hud.way == "study" and own.size() > 1 and own[1] == Data.BUILDINGS.study.name, "your own mark: %s" % [own]); if own.is_empty(): return
+	r.put.call("belt1", Vector2i(10, 32)); q.begin("frogs"); q.frogs = [{i = 1, at = 0, by = 1, x = p.pos.x, z = p.pos.z}]; q._told(); r.go.call(0.6); ok(f.mine.size() == 1 and w.hud.goal() == f.goal() and not f.goal().is_empty() and f.goal() != own, "with a frog in hand the way to be rid of it: %s" % [w.hud.goal()])
+	f._let_go(); r.go.call(0.4); ok(f.mine.is_empty() and w.hud.goal() == own, "then yours again: %s" % [w.hud.goal()]); q.finish(false); r.go.call(0.4)
+	r.put.call("generator", Vector2i(30, 40)).inv = {fuel = 500}; var by: Factory.B = r.put.call("lampstand", Vector2i(4, 24)); var off: Factory.B = r.put.call("lampstand", Vector2i(4, 44)); ok(off.center().distance_to(s.home()) > Data.PLAGUE.darkness.near and by.center().distance_to(s.home()) < Data.PLAGUE.darkness.near, "one near home, one not")
+	r.go.call(1.0); q.begin("darkness"); r.go.call(0.4); asked.clear(); f.map(pic, where); ok(f._unlit.size() == 2 and asked == [by.center()], "both are out, one is marked: %s" % [asked]); pic.free(); _leave(r); w.free()
 ## Where the harm is and where to go with it, lampstands lit by hand, how far one sees in the darkness, and what answers a blow at the swarm.
 func test_plague_signs() -> void:
 	var r: Dictionary = await _shore(Vector2(20, 60)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("plagues"); var q: Plagues = s.parts.plagues; var me: Sim.P = s.players[1]; s.raid_t = 1e9; s.storm_t = 1e9; s.level = 9; var view: PlagueView = f.view

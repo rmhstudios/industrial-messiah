@@ -4,7 +4,7 @@ class_name Plagues extends Part
 
 const D := Data.PLAGUE
 const WORDS := {   ## what is read before one comes, what to do about it, and its end
-	frogs = ["Frogs", "And the frogs came up, and covered the land.", "A stream with a frog on it stands still. Take them to the water", "The frogs are gone"],
+	frogs = ["Frogs", "And the frogs came up, and covered the land.", "A stream with a frog on it stands still. Take them to the water or over the edge", "The frogs are gone"],
 	locusts = ["Locusts", "They covered the face of the whole earth, so that the land was darkened.", "Smoke, a ram's horn or a blade drives them off", "The locusts are gone"],
 	darkness = ["Darkness", "And there was a thick darkness in all the land.", "Seven burning lampstands near home end it", "It is light"],
 	blood = ["Blood", "And all the waters that were in the river were turned to blood.", "Cast bitter wood into the three springs. Any tree has it, and the trade mast", "The waters are healed"]}
@@ -176,7 +176,7 @@ func heard(what: String, who: String, data: Array) -> void:
 	if now.is_empty(): return
 	match what:
 		"swung": for p: Sim.P in s.players.values(): if p.name == who: blow(p); return
-		"built": if _is("darkness") and data and data[0] == "lampstand": _deed(who)
+		"built": if _is("darkness") and data and data[0] == "lampstand" and counts(s.fac.of("lampstand").reduce(func(x, y): return y if y.id > x.id else x), s.home()): _deed(who)   # the newest is the one
 
 # ---------------------------------------------------------------- locusts
 func _food() -> Array: return s.fac.of("turbine") + s.fac.of("solar") + s.fac.of("windtrap")
@@ -223,13 +223,15 @@ func blow(p: Sim.P) -> void:
 	if now.blows >= D.locusts.swings: _drive_look()
 
 # ---------------------------------------------------------------- darkness
-## Lampstands that burn near home. Without power none does.
-func _lamps() -> int: var h := s.home(); return s.fac.of("lampstand").filter(func(b): return not _out(b.id) and b.center().distance_to(h) <= D.darkness.near).size() if s.fac.sat > 0.3 else 0
+## Only lampstands near home end it, and only those are marked and a deed.
+static func counts(b: Factory.B, home: Vector2) -> bool: return b != null and b.center().distance_to(home) <= D.darkness.near
+## Those of them that burn. Without power none does.
+func _lamps() -> int: var h := s.home(); return s.fac.of("lampstand").filter(func(b): return not _out(b.id) and counts(b, h)).size() if s.fac.sat > 0.3 else 0
 func _out(id: int) -> bool: return now and now.out.has(id)
 ## By hand. With no power it burns as soon as there is some.
 func _light(p: Sim.P, id: Variant) -> void:
 	if not _is("darkness") or not id is int or not _out(id) or not _feet(p): return
-	var b: Factory.B = s.fac.all.get(id); if b and _reach(p, b.center(), D.darkness.reach): now.out.erase(id); _deed(p.name)
+	var b: Factory.B = s.fac.all.get(id); if b and _reach(p, b.center(), D.darkness.reach): now.out.erase(id); if counts(b, s.home()): _deed(p.name)
 
 # ---------------------------------------------------------------- blood
 ## The springs: the open water nearest home, a little apart. The same ones every time, as long as home is where it is.

@@ -3732,7 +3732,10 @@ func test_plague_darkness() -> void:
 	run(s, 3.0); ok(q.now and q.state().n == 0 and q.state().out.is_empty(), "seven lit without power are none"); f.add("shack", Vector2i(-3, -3), 0); s._count_buildings(); f.add("generator", Vector2i(-10, -20), 0).inv = {fuel = 100}; run(s, 1.2); ok(q.now == {}, "with it they are")
 	ok(p.hp == Data.PLAYER_HP and not Data.BUILDINGS.lampstand.has("tech") and f.can_place("lampstand", Vector2i(40, 0)) == "", "anybody may build one")
 	s.credits = 0.0; q.begin("darkness"); for b: Factory.B in f.of("lampstand").duplicate(): f.remove(b)
-	p.pos = s.terrain.at(Vector2(30, 0)); s.request(1, "build", ["lampstand", Vector2i(18, 0), 0]); ok(f.count.lampstand == 1 and q.now.deeds.get("A") == 1, "a lamp set up in the dark is a deed: %s" % [q.now.deeds]); q.finish(false)
+	p.pos = s.terrain.at(Vector2(30, 0)); s.request(1, "build", ["lampstand", Vector2i(18, 0), 0]); ok(f.count.lampstand == 1 and q.now.deeds.get("A") == 1, "a lamp set up in the dark is a deed: %s" % [q.now.deeds]); p.pos = s.terrain.at(Vector2(74, 0)); s.request(1, "build", ["lampstand", Vector2i(37, 0), 0]); ok(f.count.lampstand == 2 and q.now.deeds.get("A") == 1, "not one that does not count: %s" % [q.now.deeds]); q.finish(false)
+	q.begin("darkness"); for x: Factory.B in f.of("lampstand"): p.pos = s.terrain.at(x.center() + Vector2(0, 1.5)); s.request(1, "lamp_light", [x.id])
+	ok(q.state().out.is_empty() and q.now.deeds == {A = 1}, "it may be lit for its light, and that is no deed either: %s" % [q.now.deeds]); q.finish(false)
+	ok(["water", "edge"].all(func(x): return Plagues.WORDS.frogs[2].contains(x)), "both ways to be rid of frogs are named")
 
 ## It puts every lampstand out as it falls. Each has to be lit again, one that is set up in the dark burns already.
 func test_plague_lamps() -> void:

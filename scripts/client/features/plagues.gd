@@ -193,7 +193,8 @@ func _chop(dt: float) -> void:
 	for beat: float in [BEAT, BEAT * 2.0]: if was < beat and _cutting.t >= beat: var c := w.terrain.at(at) + Vector3.UP; w.fx.burst("step", c); Sfx.play("chip", c); Pad.buzz(0.35, 0.2, 0.08); if beat == BEAT: p.gesture(Figures.PLACE)
 	if _cutting.t >= BEAT * 2.0: var q := _ask("wood_cut", [at.x, at.y]); _cut[_tile(at)] = q; _wood.append([q, int(D.blood.wood), -1]); _put_away()
 ## Lampstands near home that you have lit and the host does not count yet.
-func _new() -> int: var h: Factory.B = w.fac.home(); var o := h.center() if h else Vector2.ZERO; return _lit.keys().filter(func(i): var b: Factory.B = w.fac.all.get(i); return _unlit.has(i) and b and b.center().distance_to(o) <= D.darkness.near).size()
+func _new() -> int: return _lit.keys().filter(func(i): return _unlit.has(i) and _counts(i)).size()
+func _counts(i: int) -> bool: var h: Factory.B = w.fac.home(); return Plagues.counts(w.fac.all.get(i), h.center() if h else Vector2.ZERO)
 func _put_away() -> void:
 	_cutting = {}; if w.player.extra == Figures.PICK: w.player.extra = 0
 
@@ -226,13 +227,13 @@ func marks() -> Array:
 	elif here("darkness"):   # HUD shows it from 90 m on, but nobody sees that far now
 		var h: Factory.B = w.fac.home(); if h and h.center().distance_to(w.player.p2()) <= 90.0: r.append([w.terrain.at(h.center()) + Vector3.UP * 9.0, h.def.name, UI.BONE])
 	return r
-## Where the harm is: every frog on a stream, the swarm as wide as it is, lampstands that are out, springs that are red.
+## Where the harm is: every frog on a stream, the swarm as wide as it is, lampstands that are out and count, springs that are red.
 func map(c: Control, at: Callable) -> void:
 	if not seen.get("on", false): return
 	var pip := func(x: Vector2, r: float, col: Color) -> void: var q: Vector2 = at.call(x); if q.is_finite(): c.draw_circle(q, r + 1.4, Color(UI.INK, 0.85), true, -1, true); c.draw_circle(q, r, col, true, -1, true)
 	match seen.kind:
 		"frogs": for f: Dictionary in frogs.values(): if f.at: pip.call(Vector2(f.pos.x, f.pos.z), 2.6, UI.GOOD)
-		"darkness": for i: int in _unlit: if not burns(i) and w.fac.all.has(i): pip.call(w.fac.all[i].center(), 2.6, UI.SPICE)
+		"darkness": for i: int in _unlit: if not burns(i) and _counts(i): pip.call(w.fac.all[i].center(), 2.6, UI.SPICE)
 		"blood": for i: int in seen.springs.size(): if not healed(i): pip.call(_spring(i), 3.6, UI.BAD)
 		"locusts":
 			var o := swarm(); var last := Vector2.INF; if not o.is_finite(): return

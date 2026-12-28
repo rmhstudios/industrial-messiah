@@ -17,7 +17,7 @@ func host(b) -> void:
 	part.bring("ass", at, 1); q.pack = {raw_spice = 5}; _put(b, at + Vector2(9, 0)); b.mark("ass")
 	# 1. a raid begins while they kneel. It is called off before anybody comes
 	var bed := s.fac.add("bed", Factory.tile(b.w.terrain.at(at + Vector2(0, -26))), 0); s.beds.Guest = bed.id; await b.wait_mark("kneels", 25); s.start_raid(0); s.clock = 0.9; await b.wait_mark("tame", 10); b.ok(not s.raid.is_empty() and part.tame.get("Guest") == "ass" and q.pack.is_empty(), "theirs, for 5 manna: %s" % [q.pack]); q.pack = LOAD.duplicate(); b.ok(s.pack_max(q) == Data.PACK + 60, "room for %d" % s.pack_max(q))
-	var ass: int = part.mine[g]; await b.wait(1.5); b.ok(part.herd.row(ass)[4] != 4.0 and _gap(b, g) < 6.0, "it keeps its feet, and beside them"); s.raid = {}; s.raid_t = 1e9
+	var ass: int = part.mine[g]; var off := [0.0]; var lay := [false]; var t0: float = b.t; await b.until(func(): var r: PackedFloat32Array = part.herd.row(ass); off[0] = maxf(off[0], Vector2(r[1], r[2]).distance_to(q.p2())); lay[0] = lay[0] or r[4] == 4.0; return b.t - t0 > 4.0, 6, "4 s of the raid"); b.ok(not lay[0] and off[0] < 6.0, "it keeps its feet, and beside them: %.1f m at most" % off[0]); s.raid = {}; s.raid_t = 1e9
 	await b.until(func(): var r: PackedFloat32Array = part.herd.row(ass); return r[4] == 4.0 and Vector2(r[1], r[2]).distance_to(bed.center()) < 2.5, 9, "it to lie by the bed when the raid is off"); s.clock = 0.4; s.fac.remove(bed); await _comes(b, g)
 	# 2. a chariot, with the guest on its cart
 	var y: int = _rail._row(s); if not b.ok(y > 0, "room for a track"): return

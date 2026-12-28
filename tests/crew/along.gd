@@ -22,13 +22,13 @@ func _rides(b, g: int, id: int, drive: Callable) -> void:
 		return b.t - t0 > 10.0 or q.on != id, 15, "ten seconds"); b.ok(q.on == id, "the guest sits there"); b.mark("driven")
 ## Where the driver saw them, and where they were themselves at that moment.
 func _same(b, most: float) -> void:
-	var seen: Array = b.kept("rode"); var far := 0.0; var n := 0; var i := 0; var way := 0.0
+	var seen: Array = b.kept("rode"); var far := 0.0; var gap := 0.0; var gaps := 0; var n := 0; var i := 0; var way := 0.0
 	for r: Array in seen:
 		while i < _own.size() - 2 and _own[i + 1][0] < r[0]: i += 1
 		var u: Array = _own[i]; var v: Array = _own[i + 1]; if r[0] < u[0] or r[0] > v[0]: continue
-		n += 1; far = maxf(far, (u[1] as Vector3).lerp(v[1], inverse_lerp(u[0], v[0], r[0])).distance_to(r[1]))
+		n += 1; var d := (u[1] as Vector3).lerp(v[1], inverse_lerp(u[0], v[0], r[0])).distance_to(r[1]); if r[2]: gap = maxf(gap, d); gaps += 1; else: far = maxf(far, d)
 	for k in _own.size() - 1: way += _own[k][1].distance_to(_own[k + 1][1])
-	b.ok(n > 200 and far < most, "over %.0f m they sat where the driver sees them: %.2f m off at most in %d pictures" % [way, far, n])
+	b.ok(n - gaps > 200 and far < most, "over %.0f m they sat where the driver sees them: %.2f m off at most in %d pictures. Where they had to guess: %.2f m in %d" % [way, far, n, gap, gaps])
 
 func guest(b) -> void:
 	var p: Player = b.w.player
@@ -43,7 +43,7 @@ func _climb(b, kind: String) -> void:
 	if kind != "worm": await b.walk_to(e.pos, 7.0 if kind == "harvester" else 6.0)
 	await b.until(func(): return p.target.get("use", "") == "along", 15, "the word beside it"); b.ok(p.target.text == "Ride along", "\"%s\"" % p.target.text); await b.press(KEY_E); b.ok(p.on == e.id, "on it at once: %d" % p.on); await b.wait(0.5); b.ok(p.on == e.id, "and the host has it so"); b.mark("sits")
 func _sits(b) -> void:
-	var p: Player = b.w.player; var id := p.on; var seen := []; await b.wait(0.6)
+	var p: Player = b.w.player; var id := p.on; var seen := []; var guess := guesses(b, b.friend()); await b.wait(0.6)
 	await b.until(func():
-		if p.on == id: seen.append([b.w.ents.people[b.friend()].beat.t, p.pos])
+		var blind: bool = guess.call(); if p.on == id: seen.append([b.w.ents.people[b.friend()].beat.t, p.pos, blind])
 		return b.heard("driven"), 25, "ten seconds"); await b.wait_mark("driven"); b.keep("rode", seen); b.ok(p.on == id, "on the seat all the way")

@@ -27,6 +27,13 @@ static func climb(b, garden := Vector3(2.6, 0, 12)) -> void:
 	var p: Player = b.w.player; var f = b.w.feature("village"); await b.until(func(): return b.w.ents.hull != 0 and b.w.ents.view.has(b.w.ents.hull) and b.w.ents.view[b.w.ents.hull].node != null, 10, "the shell"); await b.wait(0.5)   # first it is made, then it is put where it stands
 	var id: int = b.w.ents.hull; var node: Node3D = b.w.ents.view[id].node; var foot := node.transform * Vector3(2.6, 0, 43); b.put_at(Vector2(foot.x, foot.z)); b.key(KEY_SHIFT, true)
 	await b.until(func(): head(b, garden if p.on else Vector3(2.6, 0, 20)); b.key(KEY_W, true); return p.on == id and p.seat == Sim.WALKS and Deck.on_top(f.q) and flat(f.q, garden) < 1.0, 30, "the garden on its back"); b.key(KEY_W, false); b.key(KEY_SHIFT, false)
+## Whether this machine is guessing where somebody is, or did a moment ago. Where the line swallows several of their words in a row it lets them go
+## on as they went and slides back afterwards, see NativeTrack. How far that is off says something about the line, not about frames and seats.
+static func guesses(b, who: int) -> Callable:
+	var word := [INF, -1.0]; Net.people.connect(func(l): for a in l: if a[0] == who: word[0] = a[9])
+	return func() -> bool:
+		var t: float = b.w.ents.people[who].beat.t; if t > word[0]: word[1] = t
+		return t < word[1] + 0.4
 static func flat(a: Vector3, c: Vector3) -> float: return Vector2(a.x - c.x, a.z - c.z).length()
 ## Your eyes to a place on it, as high up as you are: it leans, and 18 m up that shifts everything by some metres.
 static func head(b, q: Vector3) -> void: var x: Transform3D = b.w.ents.view[b.w.ents.hull].node.transform; var d: Vector3 = x * Vector3(q.x, (x.affine_inverse() * b.w.player.pos).y, q.z) - b.w.player.pos; b.w.player.yaw = atan2(-d.x, -d.z)

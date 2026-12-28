@@ -51,7 +51,7 @@ func _frame() -> void:
 	var c := w.cam_pos(); var key := [w.builds.changes, w.garden.changes, Vector3i(c / 24.0)]; var names = null; _cells = {}; if key != _key: _key = key; names = _statics(c)
 	var dyn: Array = []
 	for e in w.ents.view.values():
-		if e.get("node"): _node(dyn, e.sub if Data.GIANTS.has(e.sub) else MODEL.get(e.kind, String(e.kind)), e.node)
+		if e.get("node") and (e.kind != "worm" or e.node.visible): _node(dyn, e.sub if Data.GIANTS.has(e.sub) else MODEL.get(e.kind, String(e.kind)), e.node)
 		if e.get("lift"): _node(dyn, e.lift.kind, e.lift.body)
 		if not e.get("node") and e.kind != "chariot" and e.pos.distance_to(Vector2(c.x, c.z)) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, e.yaw).scaled(Vector3.ONE * (1.18 if e.sub == "champion" else 1.0)), Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y), e.pos.y))])
 	var fire: Feature = w.feature("chariots"); if fire: for q in fire.bodies(): if q[1].origin.distance_to(c) < 200.0: for p in Mats.model(q[0]): dyn.append([q[0] + "/" + p.name, q[1] * p.xf])

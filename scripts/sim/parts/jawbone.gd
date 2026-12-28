@@ -56,10 +56,9 @@ func _flew(who: Sim.P, by: Sim.P, names: Array) -> void:
 ## One swing is one line, whoever it met. Online their machines answer one after the other, so it waits for them, but not for long.
 func _said(w: Dictionary) -> void:
 	if w.hold or w.t < GATHER - 0.001 and _open.values().any(func(o): return is_same(o.swing, w)): return
-	if w.smote: s.toast("%s smote %s with the jawbone of an ass." % [w.by, _names(w.smote)])
-	if w.turned: s.toast("%s turned the jawbone upon %s." % [_names(w.turned), w.by])
+	if w.smote: s.toast("%s smote %s with the jawbone of an ass." % [w.by, names(w.smote)])
+	if w.turned: s.toast("%s turned the jawbone upon %s." % [names(w.turned), w.by])
 	w.smote = []; w.turned = []; _swings = _swings.filter(func(l): return not is_same(l, w))
-static func _names(l: Array) -> String: return l[0] if l.size() == 1 else ", ".join(l.slice(0, -1)) + " and " + l[-1]
 
 # ---------------------------------------------------------------- raiders
 func _throw(p: Sim.P, e: Sim.Ent, dir: Vector2) -> void:
@@ -70,7 +69,7 @@ static func path(terrain: Terrain, fac: Factory, from: Vector2, dir: Vector2, me
 	var at := from; var n := ceili(metres / 0.3 - 0.001)
 	for i in n:
 		var next := from + dir * minf((i + 1) * 0.3, metres); if next.length() > 1300.0: break
-		var a := terrain.at(at); var b := terrain.at(next); var there := fac.at(Factory.tile(b)); if there and not Factory.beltlike(there) or fac.wall(a, b, false): return [at, true]
+		var a := terrain.at(at); var b := terrain.at(next); var there := fac.at(Factory.tile(b)); if there and not Factory.low(there) or fac.wall(a, b, false): return [at, true]
 		at = next
 	return [at, false]
 

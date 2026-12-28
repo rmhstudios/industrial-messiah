@@ -10,7 +10,7 @@ When a serpent would bite a player on foot or sweep them from a vehicle, and at 
 - They sit in the belly (`P.on` = the serpent): a round room of ribs in deep violet and rose with a lantern's light. They can look round, speak (muffled, spec 6), and strike the wall: LMB, each blow makes the serpent writhe, which shows it to those outside.
 - The serpent stays near: it circles at the surface within 90 m of where it swallowed, at half speed, for 50 s, its middle bulging. A mark shows it to all.
 - **Freed** when friends do 80 damage to it by any means, when a ram's horn sounds within 60 m, or when somebody rides it and holds kneel for 2 s. Then it coughs: they fly 12 m/s out over the grass, slimed, unhurt.
-- **If nobody comes**, after 50 s it vomits them out upon the dry land by itself: at the edge of the nearest rock. Seconds, not progress. Nothing is ever lost by being swallowed.
+- **If nobody comes**, after 50 s it vomits them out upon the dry land by itself: at the edge of the nearest rock. Seconds, not progress. Nothing is ever lost by being swallowed. When no living player is outside a belly any more, nobody can help: then it lets everybody go after 8 s, counted from that moment, or sooner if less was left.
 
 ## Lazarus (John 11:43)
 When a player falls and at least one friend is alive and connected, the body stays where it is, with the pack on it.

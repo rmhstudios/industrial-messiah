@@ -265,6 +265,7 @@ func update(dt: float) -> void:
 		else: _one(e, dt, night, stamping)
 	_see_off(dt, stamping)
 	var rings := worms.count(); worm_mm.multimesh.visible_instance_count = rings; if rings > 0: worm_mm.multimesh.buffer = worms.buffer()
+	var seen: bool = not w.player.within; worm_mm.visible = seen; for e: Dictionary in view.values() + _going: if e.kind == "worm" and e.node.visible != seen: for n: Node3D in [e.node, e.dust, e.pour]: n.visible = seen   # that room hangs where they pass on their way up and down
 	var wn := _waves.size(); w.tv.mat.set_shader_parameter("wave_n", wn)
 	if wn > 0: _waves.resize(4); w.tv.mat.set_shader_parameter("wave", _waves)
 	for id in people: if id != w.my_id and not people[id].on: _up_person(id, people[id], dt)
@@ -587,6 +588,7 @@ func seat_at(on: int, seat: int, who := 0) -> Transform3D:
 		var at: Vector3 = w.figs.nat.joint(by.fig, 1) * SHOULDER; if on == -w.my_id: at += Basis(Vector3.UP, w.player.yaw) * ASIDE * smoothstep(0.0, 1.0, w.player._in)
 		return Transform3D(Basis(Vector3.UP, by.yaw + PI), at)
 	if e and e.kind == "chariot": return w.feature("chariots").seat(on, seat)
+	if seat >= Data.JONAH.seat and worms.known(on): return w.feature("jonah").seat(on, seat)
 	if e:
 		var L: Array = SEATS.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, []); if e.node and seat < L.size(): return e.node.transform * (L[seat] as Transform3D)
 		var g := ground(e.pos); return Transform3D(Basis(Vector3.UP, e.yaw), Vector3(e.pos.x, (maxf(e.x, g) if e.kind in Data.FLIES else g + float(e.get("air", 0.0))) + 1.5, e.pos.y))
@@ -606,6 +608,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if p.on and (not me or pl.puppet): var s := seat_at(p.on, p.seat, id); at = s.origin; p.pos = at; p.spd = 0.0; if an not in FIGHTS: p.yaw = s.basis.get_euler().y
 	if p.on < 0: an = Figures.CARRIED; wp = wp if wp == Figures.TABLETS else 0   # fallen or not, and whether or not they know it yet. What they hold hangs down with the hands
 	elif p.dead: an = Figures.DEAD
+	elif p.on > 0 and p.seat >= Data.JONAH.seat and an != Figures.POUND: an = Figures.SIT; wp = 0
 	elif me and an == Figures.WIND and pl.inside(): an = Figures.IDLE   # through your own eyes the blade stays in the picture until it is swung
 	if me and pl.glass: an = Figures.IDLE; wp = 0; p.look = p.yaw + clampf(wrapf(pl.glass.turned(), -PI, PI), -0.55, 0.55) * float(absf(wrapf(pl.glass.turned(), -PI, PI)) < 2.0)
 	if over.has(id):

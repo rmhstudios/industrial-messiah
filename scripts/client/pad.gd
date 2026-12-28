@@ -11,7 +11,7 @@ const FOOT := {ls = "walk", a = "jump", b = "roll", x = "use", y = "swap", lb = 
 const SEAT := {x = "use", lb = "build", up = "closer", down = "farther", right = "shield", start = "pause"}
 static var MAP := {
 	foot = FOOT, place = _with(FOOT, {a = "hit", b = "done", x = "turn", y = "turn_back", lt = "done"}), remove = _with(FOOT, {a = "hit", b = "remove", y = "", lt = "done"}),
-	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), ride = SEAT, reins = _with(SEAT, {y = "auto", ls = "walk"}),
+	drive = _with(SEAT, {a = "dig", y = "auto", left = "lifter", ls = "throttle", rt = "", lt = ""}), fly = _with(SEAT, {ls = "throttle", rt = "climb", lt = "descend"}), ride = _with(SEAT, {rb = "sneak", l3 = "run"}), reins = _with(SEAT, {y = "auto", ls = "walk"}),   # both together: kneel, see `find`
 	more = {up = "research", right = "market", down = "stores", left = "deeds", a = "chat", y = "bare", rb = "picture", lb = "plant", lt = "lifter", rt = "talk", b = "tongue"}}
 ## The same actions on the keyboard, as short as a hint needs them.
 const KEYS := {hit = "LMB", dig = "LMB", guard = "RMB", done = "RMB", roll = "ALT", swap = "Q", use = "E", build = "B", research = "T", market = "P", map = "M", stores = "I", overview = "TAB", turn = "R", remove = "X", auto = "F", throttle = "W", climb = "SPACE", descend = "CTRL", plant = "H", lifter = "L", walk = "W A S D", run = "SHIFT", jump = "SPACE", shield = "G", talk = "N", tongue = "K", vote = "1-9", kneel = "C"}

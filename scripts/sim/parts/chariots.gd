@@ -120,7 +120,7 @@ func _orders(rows: Array) -> Array:
 	var w := []; for r in rows: if w.size() < Data.CHARIOT.orders and r is Array and r.size() > 2 and r[0] is int and stops.has(r[0]) and r[1] is int and r[1] in [FULL, EMPTY, WAIT] and r[2] is int: w.append([r[0], r[1], clampi(r[2], Data.CHARIOT.wait[0], Data.CHARIOT.wait[1])])
 	return w
 func _ride(p: Sim.P, c: Dictionary, e: Sim.Ent, seat: int) -> void:
-	if p.on != c.id and _far(p, c) > (20.0 if s.trust else 6.0): return
+	if p.on != c.id and (p.on or s.held_by(-p.peer) or _far(p, c) > (20.0 if s.trust else 6.0)): return   # neither out of a belly, nor with somebody on the shoulder
 	if seat == REINS and absf(e.hopper) > 0.5 or (seat == REINS or p.on != c.id) and _aloft(c.id): return   # in the air nobody gets on, and nobody drives
 	if s.hold(p, c.id, seat): _hold_reins(c)
 func seat_at(e: Sim.Ent, seat: int) -> Vector3:

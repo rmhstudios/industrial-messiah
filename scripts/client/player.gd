@@ -20,6 +20,8 @@ var manner := 0             ## this action instead of the chosen one, with empty
 var guide := Callable()     ## func(dt: float) -> void: moves `pos` and `body_yaw` instead of `_physics`
 var focus := Vector3.INF    ## what the camera follows instead of `pos`, from outside
 var tumbling := false       ## through the air without a say in it, see `fling`
+var _low := 0.0            ## 1: you lie there as a body, seen from above, below the words in the middle
+var within := false          ## in a closed room under the ground: seen through your own eyes whatever the options say
 signal came_down            ## the end of a fling, before it is seen or heard. A listener may take over with `guide`
 func unbind() -> void: pace = 1.0; bound = false; manner = 0; guide = Callable(); focus = Vector3.INF; tumbling = false
 
@@ -46,6 +48,8 @@ func tool() -> int:
 	return _work if weapon == 2 else weapon
 ## A short movement of the hands for something that happens at once.
 func gesture(a: int) -> void: doing = a; do_t = 0.36 if a == Figures.PLACE else 0.48; if anim & 31 == a and w.ents.people.has(w.my_id): w.figs.nat.restart(w.ents.people[w.my_id].fig)
+## Fallen, or in a belly: nothing is taken up, begun or chosen. What a feature offers meanwhile is its own.
+func idle() -> bool: return dead or within
 func hands() -> bool: return _afoot() and not bound
 func _afoot() -> bool: return control and vehicle == 0 and worm == 0 and not dead and (on == 0 or aboard())
 ## On a seat of something that takes you along: free to use what you hold and to get off, but not to walk, dig or build. Not on a
@@ -70,9 +74,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_V: see(not seeing())
 			KEY_R: command("turn_back" if e.shift_pressed else "turn")
 			KEY_Q: command("swap")
-			KEY_1: weapon = 1
-			KEY_2: weapon = 2
-			KEY_3: weapon = 0
+			KEY_1: _take(1)
+			KEY_2: _take(2)
+			KEY_3: _take(0)
 			KEY_X: command("remove")
 			KEY_E: command("use")
 			KEY_F: command("auto")
@@ -85,7 +89,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			_: var a := Pad.extra(e.physical_keycode, false); if a != "": command(a)
 
 ## What a key or a button does. Everything that is held rather than pressed is asked for with `held`.
+const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll"]
+func _take(q: int) -> void: if not idle(): weapon = q
 func command(a: String) -> void:
+	if a in DEEDS and idle(): return
 	match a:
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
 		"swap": if hands(): var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
@@ -137,7 +144,7 @@ func pad_do(a: String, press: bool, b := "") -> void:
 		"guard": _guard(press)
 		"done":   # the same button with a plan in hand, where it guards nobody
 			_guard(press); if rmb: rmb = false; set_build("")
-		"run": if press and not held("sneak"): _run = true
+		"run": if press and not held("sneak") and not worm: _run = true
 		"closer": if press and dist < 2.3: see(true)
 		"farther": if press and seeing(): see(false)
 		_: if press: command(a)
@@ -167,7 +174,7 @@ func _secret(k: int) -> void:
 	if konami == [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]: Net.send("egg", ["egg_code"]); w.fx.burst("spice", pos); for i in 6: w.fx.burst("blast", pos + Vector3.UP * i)
 
 func set_build(t: String) -> void:
-	build = t if on == 0 and not bound else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
+	build = t if on == 0 and not bound and not idle() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
 	_ghosts = []; _kit_rot = -1; w.hud.on_build(build)
 func _press() -> void:
 	var f: Feature = w.busy(); if f and f.press(): _lmb = f; return
@@ -176,7 +183,7 @@ func _press() -> void:
 	if removing:
 		if target.has("b"): w.guess.act("remove", [target.b.id]); gesture(Figures.PLACE)
 		return
-	lmb = true; lmb_t = 0.0
+	lmb = not idle(); lmb_t = 0.0
 func _release() -> void:
 	if _lmb: var f := _lmb; _lmb = null; f.release(); return
 	if build != "":
@@ -207,6 +214,7 @@ func fall() -> void:
 ## Everything below happens here first. The host is told, and only speaks up if it disagrees.
 func _use() -> void:
 	var f: Feature = w.feature(target.get("by", "")); if f and f.use(target): _kept["use"] = f; return
+	if dead: return
 	if vehicle and w.ents.view.get(vehicle, {}).get("sub", "") in Data.GIANTS and w.ents.high(w.ents.view[vehicle]) > 1.0: return
 	if vehicle and w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter":
 		var e: Dictionary = w.ents.view[vehicle]; var g: Dictionary = w.ents.beneath(e)
@@ -438,8 +446,8 @@ func enter(id: int, at: Vector2, yw: float) -> void:
 
 func tick(dt: float) -> void:
 	_features(); _clock += dt; dt = minf(dt, 0.05); block_t = block_t + dt if anim & 31 == Figures.BLOCK else 0.0
+	if not puppet: _pad(dt)   # the fallen look round, too
 	if not dead and not puppet:
-		_pad(dt)
 		if vehicle: _drive(dt)
 		elif worm: _ride(dt)
 		elif on == 0:
@@ -456,16 +464,17 @@ func tick(dt: float) -> void:
 		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
 
 ## From your own eyes or from behind: on foot and in the saddle or seat are remembered apart.
-func seeing() -> bool: return Settings.v.cab if vehicle or worm else first_person
+func seeing() -> bool: return within or (Settings.v.cab if vehicle or worm else first_person)
 func see(own: bool) -> void:
+	if idle(): return
 	if vehicle or worm: Settings.put("cab", own)
 	else: first_person = own; Settings.put("eyes", own)
 ## Is the picture taken through your own eyes? In a vehicle the cockpit takes it.
 var glass: Likeness; var _glass := 0.0; var _pane := []   ## while you look at yourself, see Likeness
-func inside() -> bool: return seeing() and glass == null and vehicle == 0 and not overview and not dead and not puppet and not focus.is_finite()
+func inside() -> bool: return within and not dead and not puppet or seeing() and glass == null and vehicle == 0 and not overview and not dead and not puppet and not focus.is_finite()
 func _camera(dt: float) -> void:
 	trauma = maxf(0.0, trauma - dt * 0.9); if cab.look(dt): return
-	var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); _in = move_toward(_in, float(want), dt * 3.2); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var k := smoothstep(0.0, 1.0, _in)
+	var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); var lies: bool = dead and w.feature("lazarus").mine(); _in = move_toward(_in, float(want), dt * (1.7 if _low > 0.0 else 3.2)); _low = move_toward(_low, float(lies), dt * 1.7); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var k := smoothstep(0.0, 1.0, _in)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var at := Vector3.ZERO; var look := b; _slip *= exp(-dt * 11.0)
 	if k < 1.0:
 		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := (focus if focus.is_finite() else pos) + _slip + Vector3.UP * (1.58 if on >= 0 else 0.6); var d := dist; var side := 0.55; var py := pitch; var yw := yaw
@@ -477,12 +486,13 @@ func _camera(dt: float) -> void:
 			roll = clampf(angle_difference(vyaw, yaw) * -0.13, -0.15, 0.15) * s; kick = 9.0 * s
 		elif overview and aloft > 0.0: foc = pos + Vector3.UP * aloft; d = 0.0; side = 0.0   # the eye stands so high and looks where it likes: from behind the crosshair never leaves your feet
 		elif overview: foc = pos + Vector3.UP * 2.0; d = maxf(26.0, dist); side = 0.0; py = minf(pitch, -0.75)
+		if _low > 0.0: var s := smoothstep(0.0, 1.0, _low); d = lerpf(d, 7.0, s); side *= 1.0 - s; py = lerpf(py, minf(py, -0.9), s); foc.y = lerpf(foc.y, minf(foc.y, pos.y + 0.6), s)
 		look = Basis.from_euler(Vector3(py, yw, 0)); _cam_y = foc.y if absf(_cam_y - foc.y) > 6.0 else lerpf(_cam_y, foc.y, 1.0 - exp(-dt * (16.0 if not worm else 5.0))); foc.y = _cam_y; var step := d / 12.0; var tilt := 0.0
 		if not vehicle and not worm and not overview and build == "" and not removing:   # a wall behind you: rise and look down over your head, never from inside it
 			var most := -1; for u in [0.0, 0.25, 0.5, 0.75, 1.0, 1.25]:
 				var q0 := maxf(py - u, -1.45); var free := _room(foc + look.x * side, Basis.from_euler(Vector3(q0, yw, 0)).z, step); if free > most: most = free; tilt = py - q0
 				if free * step >= 1.7: break
-		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side; _ease(step * _room(at, look.z, step), dt); at += look.z * _back
+		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side + look.y * 2.4 * smoothstep(0.0, 1.0, _low); _ease(step * _room(at, look.z, step), dt); at += look.z * _back
 		_out = _out.lerp(w.ents.worms.clear(at, lerpf(4.0, 1.6, _sit)) - at if worm else Vector3.ZERO, 1.0 - exp(-dt * 9.0)) if worm or _sit > 0.01 else Vector3.ZERO; at += _out; if worm: at = w.ents.worms.clear(at, 0.7)   # out of the hide without a jolt, and never inside it
 		at.y = maxf(at.y, w.terrain.height(at.x, at.z) + 0.4)
 	if glass or _glass > 0.0:
@@ -493,7 +503,7 @@ func _camera(dt: float) -> void:
 		if tumbling: neck = Vector3.UP * 1.85   # over yourself, not round and round
 		elif anim & 31 in [Figures.CARRIED, Figures.FLOAT]: neck.y = maxf(neck.y, 0.12 if on < 0 else 0.42)   # with the head up, or there is only the back of whoever carries you, or your own chest
 		elif absf(neck.x) + absf(neck.z) > 1.2 or neck.y < 0.3 or neck.y > 2.2: neck = Vector3.UP * 1.55
-		_eye = _eye.lerp(neck, 1.0 - exp(-dt * 11.0)); var root := focus if focus.is_finite() and Vector2(focus.x - pos.x, focus.z - pos.z).length() < 0.1 else pos; var own := root + _eye + Vector3.UP * 0.125 + fwd() * (0.13 + 0.15 * smoothstep(0.35, 1.2, -pitch)); own.y = maxf(own.y, w.terrain.height(own.x, own.z) + 0.25);
+		_eye = _eye.lerp(neck, 1.0 - exp(-dt * 11.0)); var root := focus if focus.is_finite() and Vector2(focus.x - pos.x, focus.z - pos.z).length() < 0.1 else pos; var own := root + _eye + Vector3.UP * 0.125 + fwd() * (0.13 + 0.15 * smoothstep(0.35, 1.2, -pitch)); own.y = own.y if within else maxf(own.y, w.terrain.height(own.x, own.z) + 0.25)
 		if worm: _ride_y = own.y if absf(_ride_y - own.y) > 2.0 else lerpf(_ride_y, own.y, 1.0 - exp(-dt * 18.0)); own.y = _ride_y   # the animal goes up and down faster than a stomach likes
 		at = own if k >= 1.0 else at.lerp(own, k); look = b if k >= 1.0 else look.slerp(b, k)
 		if want: roll = clampf((vel.x * cos(yaw) - vel.z * sin(yaw)) * -0.0022, -0.02, 0.02)
@@ -511,7 +521,7 @@ func _room(from: Vector3, back: Vector3, step: float) -> int:
 func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
 
 func _aim() -> void:
-	target = {}; if dead: return
+	target = {}; if dead: target = w.feature("lazarus").offer(); return
 	var o := cam.global_position; var d := -cam.global_basis.z; var hit: Vector3 = w.terrain.nat.raycast(o, d, 140.0); cursor = hit if hit.is_finite() and hit.distance_to(pos) < 60.0 else Vector3.INF
 	if build != "": _ghost(); return
 	for g in _ghosts: g.visible = false

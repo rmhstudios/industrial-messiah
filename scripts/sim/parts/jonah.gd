@@ -11,6 +11,7 @@ var _bitten := {}   ## peer -> [where the blow came from, which bite]: counts on
 var _full := {}     ## serpent id -> {left, at, moved, harm, horns}: seconds yet, where it stays, is that a new place, damage since, horn id -> its timer a tick ago
 var _grace := {}    ## peer -> until when no serpent hurts them
 var _beat := {}     ## peer -> when they last struck the wall
+var _none := 0.0    ## seconds since the last living player outside a belly was gone: nobody can help any more
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
@@ -48,6 +49,7 @@ func _swallow(p: Sim.P, e: Sim.Ent, bite: Dictionary) -> void:
 	if not _full.has(e.id): _full[e.id] = {left = J.time, at = e.pos, moved = false, harm = 0.0, horns = _horns()}
 	_count(bite); s.emit.call("swallowed", [p.peer, e.id], 0); s.happen("swallowed", p.name)
 	for o: Sim.P in s.players.values(): if not s.in_belly(o): s.toast("The serpent swallowed %s whole. Wound it or sound a ram's horn" % p.name, "bad", o.peer)   # whoever is in there can do neither
+	s.toast("Friends can wound it or sound a ram's horn. Else it lets you go by itself", "info", p.peer)
 func _count(bite: Dictionary) -> void: if not bite.told: bite.told = true; bites += 1
 ## A blow from there has hurt them. Whoever rolled out of a bite or turned it aside was not bitten.
 func struck(p: Sim.P, from: Vector2) -> void:
@@ -58,13 +60,15 @@ func left(p: Sim.P) -> void:
 	for k: Array in _asked.keys(): if k[0] == p.peer: _asked.erase(k)
 
 # ---------------------------------------------------------------- meanwhile
-## It circles where it swallowed them, until somebody gets them out, nobody is left who could, or it is tired of it.
+## It circles where it swallowed them, until somebody gets them out, nobody is left who could, or it is tired of it. When all who live are in
+## a belly they wait no longer than somebody alone who fell.
 func tick(dt: float) -> void:
 	for k: Array in _asked.keys(): if not _waits(k): _asked.erase(k)
+	_none = 0.0 if s.players.values().any(func(p): return p.dead <= 0.0 and not s.in_belly(p)) else _none + dt; var nobody := _none > Data.LAZARUS.soon - 0.001
 	for id: int in _full.keys():
 		var b: Dictionary = _full[id]; var e: Sim.Ent = s.ents.get(id); var l := s.held_by(id)
 		if e == null or l.is_empty(): _full.erase(id); _leave(e); continue
-		b.left -= dt; if b.left < 0.001 or l.any(func(p): return not s.has_friend(p)): out(id, "land"); continue
+		b.left -= dt; if b.left < 0.001 or nobody or l.any(func(p): return not s.has_friend(p)): out(id, "land"); continue
 		var was: Dictionary = b.horns; b.horns = _horns(); if b.horns.keys().any(func(k): return b.horns[k] > was.get(k, 0.0) and s.fac.all[k].center().distance_to(e.pos) <= J.horn): out(id, "horn"); continue
 		if e.state not in ["approach", "leave", "circle"]: continue
 		var d: Vector2 = b.at - e.pos; var next := e.pos + Vector2(-sin(e.yaw), -cos(e.yaw)); var away := d.length() > J.near

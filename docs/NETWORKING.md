@@ -80,7 +80,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | the belly: `gulp [serpent, reach]`, only to whoever stands in its jaws. `reach`: metres they get, 0 out of a vehicle, where nobody can roll. To all: `swallowed [peer, serpent]`, `writhe [serpent, peer]`, `coughed [peer, from, v, how]` | when it happens | 0, reliable |
 | client to host | the belly: `gulped [serpent]`, it got you. `writhe []`, a blow on the wall, `cough [serpent]`, its rider has knelt long enough. See `scripts/sim/parts/jonah.gd` | on use | 0, reliable |
 | client to host | the fallen: `wake []`, `bear [peer]`, `call [peer]` once you have knelt long enough. They are set down with `set_down`. See `scripts/sim/parts/lazarus.gd` | on use | 0, reliable |
-| host to client | the fallen: `laid [peer, pos]`, `risen [peer, how, by]`. `how`: 1 called forth, 2 raised where they fell, 0 up in their bed | when it happens | 0, reliable |
+| host to client | the fallen: `laid [peer, pos]`, once more when something was built where they lie and they had to be moved, `risen [peer, how, by]`. `how`: 1 called forth, 2 raised where they fell, 0 up in their bed | when it happens | 0, reliable |
 
 `state.parts.jawbone.rest` is `[[peer, seconds], ...]`, whom no jawbone strikes for how long. `state.parts.bells.worn` lists who wears bells, never by whom. `state.parts.lazarus` is there while it is needed: `bodies`, who lies and waits, and `linen`, who wears it for how many seconds. Who is in a belly is no state of its own: they sit on the serpent, on a seat from 100 on.
 
@@ -149,7 +149,7 @@ Movement never shares a channel with reliable messages: a lost request would hol
 
 With all headers. 100 bytes of the 140 in a packet are voice. Measured by `tests/voice.sh`. Voice costs a speaker 1 to 3 % of one core, and a listener 0.2 to 0.5 % per voice.
 
-**Near and far.** Up to 9 m a voice comes from the body of the speaker at full strength, at 42 m it is gone. From 19 m on the wind carries it: thin and airy, a breath of wind around the words, a soft echo behind them, the same everywhere. A cabin between two people halves the voice and brings the wind closer. In the same vehicle there is neither.
+**Near and far.** Up to 9 m a voice comes from the body of the speaker at full strength, at 42 m it is gone. From 19 m on the wind carries it: thin and airy, a breath of wind around the words, a soft echo behind them, the same everywhere. A cabin between two people halves the voice and brings the wind closer, and so does the hide of a serpent that swallowed one of them. In the same vehicle or the same belly there is neither.
 
 **Who speaks shines.** Halo and eyes brighten with the voice (`Figures.shine`), and under the needle a small golden flame stands beside each name.
 

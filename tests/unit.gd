@@ -952,7 +952,7 @@ func test_jonah() -> void:
 	var s := sim(); s.raid_t = 1e9; s.gear = {}; var a := s.join(1, "Ada"); a.pos = s.terrain.at(Data.erg_center(0)); var w := serpent(s, a.p2()); s._bite(w); ok(a.hp == 15.0 and a.on == 0 and s.parts.jonah.bites == 0 and not s.to_save().parts.has("jonah"), "alone: bitten as ever, and nothing is counted")
 	var got := []; var q := pair(got); s = q[0]; a = q[1]; var b: Sim.P = q[2]; w = q[3]; var part: Part = s.parts.jonah; var told := Probe_.new(); s.add_part("probe", told); var had := a.load(); var at := w.pos
 	s._bite(w); ok(a.on == w.id and a.seat == 100 and s.in_belly(a) and a.hp == 100.0 and a.load() == had, "the first bite swallows, unhurt"); ok(b.on == 0 and b.hp == 100.0, "not the friend far away"); ok(part.bites == 1 and part.full(w.id) and s.to_save().parts.jonah == {bites = 1}, "counted")
-	ok(said_(got, "swallowed") == [[1, w.id]] and said_(got, "toast") == [["The serpent swallowed Ada whole. Wound it or sound a ram's horn", "bad"]] and got.all(func(g): return g[2] == (2 if g[0] == "toast" else 0)) and ["swallowed", "Ada", []] in told.told, "all are told, and who can help hears how: %s" % [got])
+	ok(said_(got, "swallowed") == [[1, w.id]] and said_(got, "toast") == [["The serpent swallowed Ada whole. Wound it or sound a ram's horn", "bad"], ["Friends can wound it or sound a ram's horn. Else it lets you go by itself", "info"]] and got.all(func(g): return g[2] == (0 if g[0] != "toast" else 1 if g[1][0].begins_with("Friends can") else 2)) and ["swallowed", "Ada", []] in told.told, "all are told, who can help hears how, and who is in there what may help: %s" % [got])
 	# in there nothing reaches them, and nothing they do reaches the garden
 	a.water = 50.0; a.moving = true; a.shield = true; a.shield_hp = 60.0; s.clock = 0.5; ok(not s.afoot(a) and s.noises().is_empty(), "nobody hears them"); s.hurt_player(a, 50.0, Vector2.ZERO); s.request(1, "took", [50.0, Vector2.ZERO, true, ""]); s._bite(w); s.request(1, "leave_seat", []); s.request(1, "attack", [true, 0.0]); ok(a.hp == 100.0 and a.on == w.id and w.hp == 900.0 and part.bites == 1, "nor hurts them, nor do they wound it from inside")
 	s.parts.bells.worn[1] = {by = "Bo", t = 0.0, knelt = 0.0, stood = true}; ok(s.noises(true).is_empty(), "bells are silent in there"); s.parts.bells.worn.clear(); a.shield = false
@@ -973,7 +973,7 @@ func test_jonah_who() -> void:
 		for id in s.ents.keys(): if s.ents[id].kind == "worm": s.ents.erase(id)
 		run(s, 5.0); part.bites = n; for p: Sim.P in s.players.values(): p.hp = 100.0; p.dead = 0.0; p.dodge = 0.0; p.pos = s.terrain.at(Data.erg_center(0) + Vector2(80, 0))
 		a.pos = s.terrain.at(Data.erg_center(0)); return serpent(s, a.p2())
-	b.pos = a.pos; s._bite(w); ok([a.seat, b.seat] == [100, 101] and a.on == w.id and b.on == w.id and part.bites == 1, "two in one bite"); run(s, 45.0); ok(a.on == w.id, "each is a friend of the other: no hurry"); run(s, 6.0); ok(a.on == 0 and b.on == 0 and s.ents[w.id].state == "leave", "both are let out")
+	b.pos = a.pos; s._bite(w); ok([a.seat, b.seat] == [100, 101] and a.on == w.id and b.on == w.id and part.bites == 1, "two in one bite"); run(s, 7.8); ok(a.on == w.id and b.on == w.id, "nobody is outside to help: as long as somebody alone waits"); run(s, 0.5); ok(a.on == 0 and b.on == 0 and s.ents[w.id].state == "leave", "both are let out")
 	w = again.call(1); b.pos = a.pos; s._bite(w); ok(a.hp == 15.0 and b.hp == 15.0 and a.on == 0 and b.on == 0 and part.bites == 2, "two bitten in one bite, counted once"); b.pos.x += 80.0; a.pos.x += 80.0; run(s, 5.0); a.hp = 100.0; a.pos = s.terrain.at(w.pos); s._bite(w); ok(a.on == w.id, "its next bite is another one")
 	w = again.call(0); b.dead = 5.0; s._bite(w); ok(a.hp == 15.0 and a.on == 0 and part.bites == 0, "the only friend has fallen: bitten, and not counted")
 	w = again.call(0); a.dodge = 0.3; s._bite(w); ok(a.on == 0 and a.hp == 100.0 and part.bites == 0, "rolled away, and it does not count"); a.dodge = 0.0; var v := serpent(s, w.pos); s._bite(v); ok(a.on == v.id, "the next one swallows")
@@ -1068,6 +1068,25 @@ func test_jonah_edge() -> void:
 		for k in 100: s.tick(); far = maxf(far, w.pos.distance_to(from))
 		if far < 15.0 or not s.in_belly(q[1]) or b.hp < 100.0: stuck.append([i, far, w.state, b.hp])
 	ok(stuck.is_empty(), "none turns on the spot: %s" % [stuck])
+## When nobody living is outside any more nobody can help: then it lets them go after the time a lone player waits for the morning.
+func test_jonah_all() -> void:
+	for n in [2, 8]:
+		var q := pair(); var s: Sim = q[0]; q[2].pos = q[1].pos; for i in range(3, n + 1): s.join(i, "P%d" % i).pos = q[1].pos
+		s._bite(q[3]); ok(s.players.values().all(s.in_belly), "%d of %d in one bite" % [n, n]); let_out(s, "%d of %d" % [n, n])
+	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; s._bite(q[3]); run(s, 20.0); bite_too(s, b); ok(s.in_belly(a) and s.in_belly(b) and a.on != b.on, "in two serpents"); let_out(s, "two serpents")
+	q = pair(); s = q[0]; a = q[1]; b = q[2]; s._bite(q[3]); run(s, 45.0); bite_too(s, b); run(s, 4.8); ok(s.in_belly(a), "whoever has less left"); run(s, 0.4); ok(a.on == 0 and s.in_belly(b), "keeps less"); run(s, 12.0); ok(s.in_belly(b), "and then there is somebody to help the other")
+	for how in ["falls", "leaves", "lay there before"]:
+		q = pair(); s = q[0]; a = q[1]; q[2].pos = a.pos; var c := s.join(3, "Cy"); c.pos = s.terrain.at(Vector2(60, 60)); if how == "lay there before": s.kill_player(c)
+		s._bite(q[3]); if c.dead == 0.0: run(s, 10.0); ok(s.in_belly(a), "one is outside: no hurry")
+		if how == "falls": s.kill_player(c)
+		elif how == "leaves": s.leave(3)
+		let_out(s, "the last one outside " + how); ok(how == "leaves" or c.dead > 100.0, "and they can come for whoever lies")
+	q = pair(); s = q[0]; a = q[1]; q[2].pos = a.pos; s._bite(q[3]); run(s, 5.0); s.join(3, "Cy"); run(s, 40.0); ok(s.in_belly(a), "somebody comes: there is time again"); s.leave(3); let_out(s, "and goes, with little left", 5.0)
+## Everybody who is in a belly now is out after that long, and not sooner.
+func let_out(s: Sim, what: String, sec: float = Data.LAZARUS.soon) -> void:
+	var l: Array = s.players.values().filter(s.in_belly); run(s, sec - 0.2); ok(l.size() > 0 and l.all(s.in_belly), "%s: %d wait" % [what, l.size()]); run(s, 0.5); ok(l.all(func(p): return p.on == 0 and p.hp == 100.0 and s.terrain.is_rock(p.pos.x, p.pos.z)), "%s: let out after %.0f s" % [what, sec])
+## A second serpent has the other one, 80 m away.
+func bite_too(s: Sim, b: Sim.P) -> void: s.parts.jonah.bites = 0; b.pos = s.terrain.at(Data.erg_center(0) + Vector2(80, 0)); s._bite(serpent(s, b.p2()))
 ## Let go of at the plateau it comes up at the nearest open field, soon, and stays up there: a friend can cut it or mount it.
 func test_jonah_up() -> void:
 	var bad := []
@@ -1173,6 +1192,11 @@ func test_lazarus_ends() -> void:
 	o = pair(); s = o[0]; b = o[2]; var had: int = s.storage.plate; s.ents.clear(); s.kill_player(b); s.leave(2); ok(s.parts.lazarus.state().is_empty() and s.storage.plate == had + 5, "their pack is in the stores, once"); run(s, 130.0); b = s.join(2, "Bo"); ok(b.dead == 0.0 and b.pack.is_empty() and s.parts.lazarus.state().is_empty(), "and they come back whole")
 	# carried when the time is up
 	o = pair(); s = o[0]; a = o[1]; b = o[2]; s.ents.clear(); s.kill_player(b); a.pos = b.pos; s.request(1, "bear", [2]); run(s, 121.0); ok(b.dead == 0.0 and b.on == 0 and b.pos == s._arrival(2), "off the shoulder and into bed")
+## Nothing can be built over somebody who lies there, nor do they lie on top of a machine: a friend has to reach them.
+func test_lazarus_built() -> void:
+	var got := []; var q := pair(got); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; s.ents.clear(); b.pos = s.terrain.at(Vector2(61, 61)); s.kill_player(b); got.clear(); run(s, 1.0); ok(said_(got, "laid").is_empty() and b.p2() == Vector2(61, 61), "they lie still"); s.fac.add("shack", Vector2i(29, 29), 0); s.tick()
+	ok(s.fac.at(Factory.tile(b.pos)) == null and b.p2().distance_to(Vector2(61, 61)) < 6.0 and s.parts.lazarus.bodies.has(2), "beside what was built: %s" % b.p2()); ok(said_(got, "laid") == [[2, b.pos]], "and their own machine knows"); got.clear(); run(s, 1.0); ok(said_(got, "laid").is_empty(), "once"); a.pos = s.terrain.at(b.p2() + (b.p2() - Vector2(61, 61)).normalized()); s.request(1, "bear", [2]); ok(b.on == -1, "within reach")
+	q = pair(got); s = q[0]; b = q[2]; s.ents.clear(); s.fac.add("crate", Vector2i(30, 30), 0); b.pos = s.terrain.at(Vector2(61, 61)) + Vector3.UP * 2.1; got.clear(); s.kill_player(b); ok(s.fac.at(Factory.tile(b.pos)) == null and said_(got, "laid") == [[2, b.pos]], "fallen on top of a chest: beside it")
 ## What they carried is counted once, whatever happens to them.
 func test_lazarus_pack() -> void:
 	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; a.pack = {plate = 7}; b.pack = {plate = 5}; var all := func() -> int: return s.storage.plate + a.pack.get("plate", 0) + b.pack.get("plate", 0)

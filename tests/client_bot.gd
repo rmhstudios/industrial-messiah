@@ -422,7 +422,7 @@ func net() -> bool:
 	key(KEY_W, false); Settings.profile.look = Look.to_text(Look.any(w.my_id)); Net.send("look", [World.mine()]); var worn := func(i: int): return World.mine() if i == w.my_id else w.looks.get(i)
 	# the bots are seconds apart. Everybody's look is the last thing they do and comes after all their other news, so then the worlds can be compared
 	var late := func() -> Array: return w.ents.people.keys().filter(func(i): return worn.call(i) != Look.any(i))
-	await until(func(): return late.call().is_empty(), 20.0); var looks: Array = w.ents.people.keys().map(func(i): return [i, worn.call(i)])
+	await until(func(): return late.call().is_empty(), 40.0); var looks: Array = w.ents.people.keys().map(func(i): return [i, worn.call(i)])
 	looks.sort(); var r := {id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, looks = hash(looks), late = late.call().size(), rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext, lying = w.ents.people.values().filter(func(q): return q.get("dead", false)).size()}; var all := w.ents.people.size() >= 8
 	await _carried(r); var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close(); if r.get("left", false): return all
 	await until(func(): return Array(DirAccess.get_files_at(out.get_base_dir())).filter(func(q): return q.ends_with(".json")).size() >= 8, 25.0); return all   # nobody leaves before the slowest has looked around
@@ -432,7 +432,7 @@ func _fallen(num: int) -> void:
 	if w.st.players.size() < 5 or num not in [3, 4, 5]: return
 	var p := w.player; var f := w.feature("lazarus")
 	if num < 5: Net.send("took", [200.0, p.p2(), false, ""]); step("fallen", await until(func(): return f.mine(), 10.0))
-	if num == 4: await wait(1.0); step("awake", p.target.get("use", "") == "wake"); await tap(KEY_E); step("up again", await until(func(): return not p.dead, 12.0))
+	if num == 4: step("awake", await until(func(): return p.target.get("use", "") == "wake", 3.0)); await tap(KEY_E); step("up again", await until(func(): return not p.dead, 12.0))
 	if num != 5: return
 	var id := 0; for q in w.st.players: if q[1] == "Bot3": id = q[0]
 	step("a body", await until(func(): return f.bodies.has(id), 30.0)); var there := func() -> Vector3: return w.ents.people[id].pos

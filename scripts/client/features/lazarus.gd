@@ -6,6 +6,7 @@ const L := Data.LAZARUS; const HOLD := 0.8; const ANSWER := 1.5   ## seconds the
 var bodies := {}                 ## peers who wait
 var _knelt := 0.0; var _whom := 0; var _asked := 0.0; var _near := false   ## seconds you knelt, for whom, seconds since you called them, is an enemy too near
 var _woke := INF                 ## you want to wake: what is left of the time until then
+var _lain := 0.0                 ## seconds you have lain there
 var _up := 0.0                   ## seconds you still kneel after you rose
 var _named := []; var _bent := false
 
@@ -17,7 +18,8 @@ func state(d: Dictionary) -> void:
 func on(m: String, d: Variant) -> bool:
 	match m:
 		"laid":
-			bodies[d[0]] = true; if d[0] == w.my_id: _woke = INF; w.player.vel = Vector3.ZERO; if w.player.on == 0: w.player.pos = d[1]   # beside what you drove, on the ground
+			var anew := not bodies.has(d[0]); bodies[d[0]] = true; if d[0] == w.my_id and anew: _woke = INF; _lain = 0.0
+			if d[0] == w.my_id: w.player.vel = Vector3.ZERO; if w.player.on == 0: w.player.pos = d[1]   # beside what you drove, on the ground
 		"risen": _risen(d[0], d[1])
 		_: return false
 	return true
@@ -32,7 +34,7 @@ func _risen(who: int, how: int) -> void:
 # ---------------------------------------------------------------- you have fallen
 ## Do you lie somewhere, or over a shoulder, and wait?
 func mine() -> bool: return w.player.dead and (bodies.has(w.my_id) or _woke < INF)
-func offer() -> Dictionary: return {use = "wake", by = id, text = "Wake in your bed"} if w.player.dead and bodies.has(w.my_id) and _woke == INF else {}
+func offer() -> Dictionary: return {use = "wake", by = id, text = "Wake in your bed"} if w.player.dead and bodies.has(w.my_id) and _woke == INF and _lain > L.offer else {}
 
 # ---------------------------------------------------------------- a friend has
 ## The body on your shoulder, or 0.
@@ -83,7 +85,7 @@ func _kneel(dt: float) -> void:
 	_near = _long() == L.here and _enemy(w.ents.people[q].at); _knelt = 0.0 if _near else _knelt + dt; if _knelt >= _long(): _asked = dt; Net.send("call", [q])
 
 func step(dt: float) -> void:
-	var p := w.player; _kneel(dt)
+	var p := w.player; _kneel(dt); _lain += dt
 	if mine():
 		if _woke < INF: _woke = maxf(0.0, _woke - dt); w.my_stat()[4] = minf(w.my_stat()[4], _woke)   # at once, and until the host's count has come down as well
 	else: _woke = INF

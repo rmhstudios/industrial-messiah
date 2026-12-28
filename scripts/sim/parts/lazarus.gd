@@ -30,7 +30,7 @@ func place(at: Vector2) -> bool:
 
 ## Somebody fell. False: nobody is left to raise them, nor anybody else who lies.
 func lay(p: Sim.P) -> bool:
-	if s.has_friend(p): bodies[p.peer] = true; s.emit.call("laid", [p.peer, p.pos], 0); return true
+	if s.has_friend(p): bodies[p.peer] = true; p.pos = s._unbuilt(p.pos); s.emit.call("laid", [p.peer, p.pos], 0); return true
 	_give_up(); return false
 func _give_up() -> void: for k: int in bodies.keys(): shorten(s.players[k])
 ## No body any more: up as early as ever, counted from when they fell, and the pack is lost.
@@ -55,5 +55,7 @@ func _before(p: Sim.P) -> Vector3:
 
 func tick(dt: float) -> void:
 	for k: int in linen.keys(): linen[k] -= dt; if linen[k] < 0.001: linen.erase(k)
-	for k: int in bodies: var p: Sim.P = s.players[k]; if p.on == 0: p.pos = s.ground(p.pos)   # the floor under them may be taken away
+	for k: int in bodies:
+		var p: Sim.P = s.players[k]; if p.on: continue
+		var at := s._unbuilt(p.pos); if not at.is_equal_approx(p.pos): p.pos = at; s.emit.call("laid", [k, at], 0)   # somebody built there, or took away the floor
 func state() -> Dictionary: return {bodies = bodies.keys(), linen = linen.duplicate()} if bodies or linen else {}

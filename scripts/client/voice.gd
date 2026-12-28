@@ -103,7 +103,12 @@ func _shine(dt: float) -> void:
 ## The body of a speaker and how loud each way.
 func _place(id: int) -> Array:
 	var p: Dictionary = w.ents.people.get(id, {}) if w else {}; if p.is_empty(): return [Vector3.ZERO, Vector2(0.0, Talk.AFAR)]
-	var mine: int = w.player.vehicle; var g := Talk.gains(p.pos.distance_to(w.player.pos), mine != 0 and mine == p.get("vehicle", 0), mine != 0 or p.get("vehicle", 0) != 0); return [p.pos + Vector3.UP * 1.6, g]
+	var pl := w.player; var mine := _room(pl.vehicle, pl.on, pl.seat); var theirs := _room(p.get("vehicle", 0), p.get("on", 0), p.get("seat", 0)); var at: Vector3 = p.pos
+	if theirs and p.get("vehicle", 0) == 0: at.y += Data.JONAH.deep   # a belly is drawn far under the serpent it belongs to
+	if mine and pl.vehicle == 0: at.y -= Data.JONAH.deep
+	return [at + Vector3.UP * 1.6, Talk.gains(at.distance_to(pl.pos), mine != 0 and mine == theirs, mine != 0 or theirs != 0)]
+## The vehicle or the serpent whose hull or hide is around somebody, or 0.
+static func _room(vehicle: int, on: int, seat: int) -> int: return vehicle if vehicle else on if on > 0 and seat >= Sim.BELLY else 0
 
 ## One voice: the ear that decodes it and two ways out, made before play starts.
 class Slot:

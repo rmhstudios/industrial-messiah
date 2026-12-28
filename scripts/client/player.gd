@@ -442,8 +442,8 @@ func enter(id: int, at: Vector2, yw: float) -> void:
 
 func tick(dt: float) -> void:
 	_features(); _clock += dt; dt = minf(dt, 0.05); block_t = block_t + dt if anim & 31 == Figures.BLOCK else 0.0
+	if not puppet: _pad(dt)   # the fallen look round, too
 	if not dead and not puppet:
-		_pad(dt)
 		if vehicle: _drive(dt)
 		elif worm: _ride(dt)
 		elif on == 0:

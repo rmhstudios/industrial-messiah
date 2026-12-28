@@ -2070,15 +2070,22 @@ func test_belt_view() -> void:
 				var buf := RenderingServer.multimesh_get_buffer(rids[0]); for e in range(0, buf.size(), 16): var m := Vector2(buf[e + 3] - leg.x, buf[e + 11] - leg.z).length(); if m > 0.0 and absf(buf[e + 3]) > 1.0: near = minf(near, m); past += int(m < 0.8)
 			ok(past > 20 and near > 0.3, "goods float through a leg: %.2f m, %d near" % [near, past])
 
-## A full stream on which single tiles are slowed. at: second -> [[tile, factor], ...]. late: how long after it happened the view is told. Nothing may vanish or come out of nowhere on the way.
+## A full stream on which single tiles are slowed. at: second -> [[tile, factor], ...], tile -1: the whole stream rests with 0.0 and goes on with 1.0. late: how long after it happened the view is told. Nothing may vanish or come out of nowhere on the way.
 func _slowed(kind: String, fps: int, at: Dictionary, late := 0.0) -> Dictionary:
 	var s := sim(); s.raid_t = 1e9; var o := Vector2i(300, 300); var c0 := s.fac.add("crate", o - Vector2i(1, 0), 0); c0.inv = {plate = 100000}; var L := []; for i in range(1, 25): L.append(s.fac.add(kind, o + Vector2i(i, 0), 0))
 	var d := s.fac.add("crate", o + Vector2i(25, 0), 0); var v := NativeBeltView.new(); var tints := PackedColorArray([Color.WHITE]); for k in Data.ITEMS: tints.append(Color.WHITE)
 	var shapes := PackedInt32Array(); shapes.resize(tints.size()); v.setup(shapes, tints, 1); for b in L: var c: Vector2 = b.center(); v.place(b.id, PackedFloat32Array([c.x, 1.0, c.y, -1, 0.0, 0, 1, 0.0, 0, float(b.def.speed) * 10.0, 0.0]))
 	v.order(s.fac.nat.belt_ids()); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.instance_count = 256; var rids: Array[RID] = [mm.get_rid()]
-	var r := {passed = 0, popped = 0, gone = 0, fast = 0.0, back = 0, seen = 0}; var dt := 1.0 / fps; var acc := 0.0; var told := 0.0; var was := {}; var x1: float = L[2].center().x; var x2: float = L[21].center().x; var todo := at.keys(); var word := []; var got := 0
+	var r := {passed = 0, popped = 0, gone = 0, fast = 0.0, back = 0, seen = 0}; var dt := 1.0 / fps; var acc := 0.0; var told := 0.0; var was := {}; var x1: float = L[2].center().x; var x2: float = L[21].center().x; var todo := at.keys(); var word := []; var hush := []; var got := 0
 	for f in 50 * fps:
-		var now_ := f * dt; if todo and now_ >= todo[0]: for q in at[todo.pop_front()]: s.fac.hinder(L[q[0]].id, "test", q[1]); word.append([now_ + late, L[q[0]].id, q[1]])
+		var now_ := f * dt; if todo and now_ >= todo[0]: for q in at[todo.pop_front()]:
+			if q[0] < 0:   # everything rests, or works on
+				hush.append([now_ + maxf(late, 0.1), q[1] <= 0.0])
+				if q[1] > 0.0: s.parts.sabbath._end(false)
+				else: s.parts.sabbath.begin()
+				continue
+			s.fac.hinder(L[q[0]].id, "test", q[1]); word.append([now_ + late, L[q[0]].id, q[1]])
+		while hush and now_ >= hush[0][0]: v.hush(hush.pop_front()[1])
 		while word and now_ >= word[0][0]: var q: Array = word.pop_front(); if v.has_method("slow"): v.slow(q[1], q[2])
 		acc += dt; told += dt; while acc >= Data.TICK - 1e-6: acc -= Data.TICK; s.tick()
 		if told >= 0.2 - 1e-6: told -= 0.2; v.snapshot(s.belt_snapshot())
@@ -2094,10 +2101,11 @@ func _slowed(kind: String, fps: int, at: Dictionary, late := 0.0) -> Dictionary:
 func test_belt_view_slowed() -> void:
 	var often := {}; for i in 16: often[5.0 + i * 2.7] = [[12, 0.5 if i % 2 == 0 else 1.0]]
 	var stands := {}; for i in 8: stands[5.0 + i * 5.3] = [[12, 0.0 if i % 2 == 0 else 1.0]]
+	var rests := {15.0: [[-1, 0.0]], 18.0: [[12, 0.5]], 20.0: [[-1, 1.0]], 25.0: [[-1, 0.0]], 28.0: [[12, 1.0]], 30.0: [[-1, 1.0]], 34.0: [[12, 0.5], [-1, 0.0]], 38.0: [[12, 1.0], [-1, 1.0]], 42.0: [[12, 0.5]], 43.0: [[-1, 0.0]], 45.0: [[-1, 1.0]]}   # thorns are cut and grow on the seventh day
 	# Everything on a full stream looks alike: when one tile stops dead and the report comes before the word, two things at most are mistaken each time. Send such a word early
 	for q in [["belt1", 60, {1.0: [[12, 0.5]]}], ["belt2", 60, {1.0: [[12, 0.5]]}], ["belt3", 60, {1.0: [[12, 0.5]]}], ["belt3", 24, {1.0: [[12, 0.5]]}], ["belt3", 60, {1.0: [[12, 0.5], [13, 0.5]]}], ["belt3", 60, {1.0: [[4, 0.5], [12, 0.5], [18, 0.5]]}],
-			["belt3", 60, often], ["belt1", 60, often], ["belt3", 60, often, 0.15], ["belt3", 60, stands], ["belt3", 60, stands, 0.15], ["belt1", 60, stands]]:
-		var r := _slowed(q[0], q[1], q[2], q[3] if q.size() > 3 else 0.0); var what := "%s at %d fps, %s%s: " % [q[0], q[1], "often" if q[2] == often else "stands" if q[2] == stands else str(q[2].values()), ", told late" if q.size() > 3 else ""]
+			["belt3", 60, often], ["belt1", 60, often], ["belt3", 60, often, 0.15], ["belt3", 60, stands], ["belt3", 60, stands, 0.15], ["belt1", 60, stands], ["belt3", 60, rests], ["belt1", 60, rests], ["belt3", 60, rests, 0.15], ["belt2", 60, rests, 0.3]]:
+		var r := _slowed(q[0], q[1], q[2], q[3] if q.size() > 3 else 0.0); var what := "%s at %d fps, %s%s: " % [q[0], q[1], "often" if q[2] == often else "stands" if q[2] == stands else "rests" if q[2] == rests else str(q[2].values()), ", told late" if q.size() > 3 else ""]
 		print("  ", what, r); ok(r.seen > 5000 and r.passed > 20, what + "goods pass"); var lost := 8 if q[2] == stands and q.size() > 3 else 0; ok(r.gone <= lost and r.popped == 0, what + "%d vanished, %d out of nowhere" % [r.gone, r.popped]); ok(r.back == 0 and r.fast < 1.7, what + "%.2f times as fast, %d backwards" % [r.fast, r.back])
 
 ## Friends among the houses make raids rarer, as the market window says, and a friend comes less often than a stranger.
@@ -2557,7 +2565,7 @@ func test_voice_places() -> void:
 # ---------------------------------------------------------------- living and withered land
 func land_of(s: Sim) -> NativeLand: var l := NativeLand.new(); l.setup(s.terrain.nat, s.seed); return l
 func dwell(l: NativeLand, s: Sim, sec: float) -> void:
-	for i in roundi(sec * 10.0): l.tend(i % 20, s.spice.nat, s.fac.nat, s.spice.fraction(), PackedFloat32Array(), Data.LAND.heal, Data.LAND.wither)
+	for i in roundi(sec * 10.0): l.tend(i % 20, s.spice.nat, s.fac.nat, s.spice.fraction(), PackedFloat32Array(), Data.LAND.heal, Data.LAND.wither, true)
 func rest(l: NativeLand, s: Sim, dig := PackedFloat32Array()) -> PackedByteArray: l.settle(s.spice.nat, s.fac.nat, s.spice.fraction(), dig); return l.bytes()
 func feel(s: Sim, l: NativeLand) -> void: s.fac.nat.feel(l, PackedFloat32Array([Data.LAND.more, Data.LAND.fast, Data.LAND.lily]))
 ## Six fires round (300, 0), 2 to 10 m away.
@@ -2715,6 +2723,15 @@ func test_land_thorns() -> void:
 	l._thorn(L[399].id); s.fac.add("repair", Vector2i(108, 84), 0); run(s, 2.0); ok(not l.thorns.has(way[6].id) and l.thorns.has(L[399].id), "a balm clears those in its reach"); var dark := Sim.new(5); var b := dark.fac.add("belt1", Vector2i(100, 40), 0); dark.fac.add("repair", Vector2i(102, 40), 0); dark.parts.land.fix(0.0); dark.parts.land._thorn(b.id); run(dark, 3.0); ok(dark.parts.land.thorns.has(b.id), "without power it does not")
 	dark.fac.add("grove", Vector2i(106, 40), 0); run(dark, 1.0); ok(dark.parts.land.thorns.is_empty() and dark.parts.land._streams().is_empty(), "a grove does"); s.fac.add("grove", Vector2i(120, 48), 0); l.second(); l.clear(l.thorns.keys()); for i in 4800: l.second(); ok(l.thorns.keys().all(func(id): return s.fac.all[id].center().distance_to(Vector2(242, 98)) > 26.0), "none within its 26 m")
 	ok(l.thorns.size() > 3, "but elsewhere, %d" % l.thorns.size())
+## On the seventh day the land has rest too: works that stand still give off no smoke, nothing digs and no thorn grows. What heals goes on.
+func test_land_rests() -> void:
+	var s := morning(1); var l: Land = s.parts.land; var here := Vector2(300, 0); fires(s); s.fac.add("grove", Vector2i(80, 60), 0); var field := Vector2(162, 122); for i in 60: s.fac.add("belt1", Vector2i(140 + i % 20, 10 + i / 20), 0)
+	l.fix(0.0); l._still = false; run(s, 0.1); var made: int = l.thorns.size(); ok(l._dry.size() > 40, "%d streams on withered land" % l._dry.size()); run(s, 60.0); ok(l.at(here) < 0.1, "a day like any other: %.2f by the fires" % l.at(here)); var by: float = l.at(field); ok(by > 0.05, "%.2f by the grove" % by)
+	s.parts.sabbath._take_back(Sabbath.KEY); l._due = 0.95; s.parts.sabbath.begin(); made = l.thorns.size(); var due := l._due; run(s, 60.0); ok(l.at(here) > 0.09, "no smoke: %.2f" % l.at(here)); ok(l.at(field) > by + 0.08, "the grove goes on: %.2f" % l.at(field)); ok(l.thorns.size() == made and l._due == due, "no thorn grows")
+	var id: int = l._dry[0]; if not l.thorns.has(id): l._thorn(id)
+	s.players[1].pos = s.terrain.at(s.fac.all[id].center()); s.request(1, "thorns", [[id]]); ok(not l.thorns.has(id), "but they can be cut")
+	var h := s.spawn("harvester", Vector2(-300, 100)); h.dig = true; h.t = 1.0; l._look(); ok(l._digs.is_empty(), "nothing digs"); s.parts.sabbath._end(false); l._look(); ok(l._digs.size() == 4, "until they work on"); h.sub = "lent"; l._look(); ok(l._digs.is_empty(), "a lowered drum in the derby is no digging")
+	h.sub = ""; h.dig = false; var top: float = l.at(here); run(s, 30.0); ok(l.at(here) < top, "and it withers again: %.2f from %.2f" % [l.at(here), top])
 func test_land_thorns_saved() -> void:
 	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var l: Land = s.parts.land; var L := []; for i in 40: L.append(s.fac.add("belt1", Vector2i(100 + i, 40), 0))
 	fires(s); l.settle(); run(s, 4.0); l._thorn(L[3].id); l._thorn(L[9].id); l.told = true; var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var m: Land = t.parts.land; m._open()

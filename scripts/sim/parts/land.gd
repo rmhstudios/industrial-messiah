@@ -1,6 +1,7 @@
 class_name Land extends Part
 ## Living and withered land, place by place: thorns on streams, thirst and healing, pilgrims. How much life is left where is reckoned in
 ## native/src/land.rs, what it does to machines in factory.rs, the numbers are `Data.LAND`. Nothing is known of it before `_open`.
+## On the day of rest the land rests as well: nothing smokes or digs and no thorn grows, but groves heal.
 
 const D := Data.LAND
 const SLICES := 20; const CELLS := 65536
@@ -36,8 +37,8 @@ func _tell(most: int) -> void: var b := nat.drain(most); if b: s.emit.call("land
 func _feel() -> void: s.fac.nat.feel(nat, PackedFloat32Array([D.more, D.fast * s.mod("dry_gift"), D.lily]))
 ## Harvesters that dig right now.
 func _look() -> void:
-	_digs.clear()
-	for e: Sim.Ent in s.ents.values(): if e.kind == "harvester" and e.dig and e.t > 0.0: _digs.append_array([e.pos.x, e.pos.y, D.dig.giant if Data.GIANTS.has(e.sub) else D.dig.reach, D.dig.by])
+	_digs.clear(); if s.resting(): return
+	for e: Sim.Ent in s.ents.values(): if e.kind == "harvester" and e.dig and e.t > 0.0 and e.sub not in Data.LENT: _digs.append_array([e.pos.x, e.pos.y, D.dig.giant if Data.GIANTS.has(e.sub) else D.dig.reach, D.dig.by])
 
 func tick(_dt: float) -> void:
 	_open()
@@ -45,7 +46,7 @@ func tick(_dt: float) -> void:
 		0: _look(); _tell(MOST)
 		1: _feel()
 		2: _count()
-	if not _still: nat.tend(_slice, s.spice.nat, s.fac.nat, s.spice.fraction(), _digs, D.heal / maxf(0.01, s.mod("land_heal")), D.wither)
+	if not _still: nat.tend(_slice, s.spice.nat, s.fac.nat, s.spice.fraction(), _digs, D.heal / maxf(0.01, s.mod("land_heal")), D.wither, not s.resting())
 	_found.append_array(_streams(_slice, SLICES)); _slice = (_slice + 1) % SLICES; if _slice == 0: _dry = _found; _found = PackedInt32Array()
 
 # ---------------------------------------------------------------- pilgrims
@@ -67,6 +68,7 @@ static func reach(all: Array, at: Vector2, way: Vector2, most: int) -> Array:
 	l.sort_custom(func(a, b): return a[0] < b[0]); return l.slice(0, most).map(func(q): return q[1])
 func second() -> void:
 	_open(); var by := _balms(); if thorns: clear(Array(s.fac.nat.cleared(PackedInt32Array(thorns.keys()), D.grove.reach, by)))
+	if s.resting(): return
 	_due += _dry.size() / float(D.thorn.per) / float(D.thorn.every); if _due < 1.0: return
 	_due -= 1.0; if thorns.size() >= floori(_dry.size() * float(D.thorn.most)): return
 	for i in 8:

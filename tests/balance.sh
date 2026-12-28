@@ -7,11 +7,11 @@
 # written into the lists below.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; F=0
 CREWS=("0" "1 players=2" "1 players=4" "1 players=8"); RESTS=("" " sabbath=1"); ALL=; [ "${1:-}" = all ] && { ALL=1; shift; }
-C=("0" "1 players=2" "1 players=4" "1 players=8" "0 fruit=1" "1 players=2 fruit=7" "1 players=4 fruit=6" "1 players=8 fruit=20"
-	"0 sabbath=1" "1 players=2 sabbath=1" "1 players=4 sabbath=1" "1 players=8 sabbath=1" "0 fruit=5 sabbath=1" "1 players=2 fruit=8 sabbath=1" "1 players=4 fruit=13 sabbath=1" "1 players=8 fruit=34 sabbath=1")
+C=("0" "1 players=2" "1 players=4" "1 players=8" "0 fruit=2" "1 players=2 fruit=7" "1 players=4 fruit=6" "1 players=8 fruit=20"
+	"0 sabbath=1" "1 players=2 sabbath=1" "1 players=4 sabbath=1" "1 players=8 sabbath=1" "0 fruit=8 sabbath=1" "1 players=2 fruit=8 sabbath=1" "1 players=4 fruit=13 sabbath=1" "1 players=8 fruit=34 sabbath=1")
 [ $# -gt 0 ] || { for c in "${CREWS[@]}"; do for r in "${RESTS[@]}"; do C+=("$c land=dress$r" "$c land=subdue$r"); done; done
-	C+=("0 fruit=8 land=dress" "0 fruit=2 land=subdue" "1 players=2 fruit=2 land=dress" "1 players=2 fruit=6 land=subdue" "1 players=4 fruit=9 land=dress" "1 players=4 fruit=19 land=subdue" "1 players=8 fruit=45 land=dress" "1 players=8 fruit=14 land=subdue"
-		"0 fruit=3 land=dress sabbath=1" "0 fruit=8 land=subdue sabbath=1" "1 players=2 fruit=2 land=dress sabbath=1" "1 players=2 fruit=2 land=subdue sabbath=1" "1 players=4 fruit=18 land=dress sabbath=1" "1 players=4 fruit=21 land=subdue sabbath=1" "1 players=8 fruit=48 land=dress sabbath=1" "1 players=8 fruit=13 land=subdue sabbath=1"
+	C+=("0 fruit=1 land=dress" "0 fruit=2 land=subdue" "1 players=2 fruit=2 land=dress" "1 players=2 fruit=6 land=subdue" "1 players=4 fruit=9 land=dress" "1 players=4 fruit=19 land=subdue" "1 players=8 fruit=45 land=dress" "1 players=8 fruit=14 land=subdue"
+		"0 fruit=8 land=dress sabbath=1" "0 fruit=8 land=subdue sabbath=1" "1 players=2 fruit=2 land=dress sabbath=1" "1 players=2 fruit=2 land=subdue sabbath=1" "1 players=4 fruit=18 land=dress sabbath=1" "1 players=4 fruit=21 land=subdue sabbath=1" "1 players=8 fruit=48 land=dress sabbath=1" "1 players=8 fruit=13 land=subdue sabbath=1"
 		"1 players=8 land=mixed" "1 players=8 fruit=38 land=mixed" "1 players=8 land=mixed sabbath=1" "1 players=8 fruit=36 land=mixed sabbath=1"); }
 ORDERS=(8 8 24 64); WAYS=("" " land=dress" " land=subdue" " land=mixed")   # the more people, the closer to the limit
 [ -z "$ALL" ] || { C=(); for i in "${!CREWS[@]}"; do for w in "${WAYS[@]}"; do for r in "${RESTS[@]}"; do for ((o = 1; o <= ORDERS[i]; o++)); do C+=("${CREWS[i]} fruit=$o$w$r"); done; done; done; done; }

@@ -3139,7 +3139,8 @@ func test_hinder() -> void:
 	ok(w.fac.made.get("motor", 0) == 1, "one motor, not two: %d" % w.fac.made.get("motor", 0))
 ## The land in one tick of a huge base, with 24000 streams and with next to none: what withers, what machines feel, thorns at their cap among
 ## groves, balms and rooms. No tick may do at once what is meant to take a whole round. What it takes to do that at once is the measure, by the
-## same code and in the same moments: any other work gets faster or slower by itself from one processor to the next.
+## same code and in the same moments: any other work gets faster or slower by itself from one processor to the next. Both would get dearer
+## together, so there is a plain ceiling, too: 1.5 of the 100 ms a tick has, wide enough for a slow and busy machine.
 func test_land_speed() -> void:
 	var bases := []; var parts := []
 	for streams in [1500, 24000]:
@@ -3159,9 +3160,9 @@ func test_land_speed() -> void:
 			var l: Land = bases[k][1]; t = Time.get_ticks_usec(); l.tick(0.1); if i % 10 == 9: l.second()
 			parts[k][i] = mini(parts[k][i], Time.get_ticks_usec() - t)
 	for q in bases: ok(q[1].thorns.size() >= q[2], "none was lost")
-	var more: int = range(20).map(func(i): return parts[1][i] - parts[0][i]).max(); var slow: int = parts[0].max()
-	print("  tick of the land ", slow, " us, all of it at once ", land, ". For 22500 streams ", more, " us more, all of them at once ", look, ". Shares ", snappedf(slow / float(land), 0.01), " ", snappedf(more / float(look), 0.01))
-	ok(slow < land * 0.5, "a tick does its part of the land: %d us, all of it takes %d" % [slow, land]); ok(more < look * 0.3, "and looks at its part of the streams: %d us more, all of them take %d" % [more, look])
+	var more: int = range(20).map(func(i): return parts[1][i] - parts[0][i]).max(); var slow: int = parts[0].max(); var most: int = parts[1].max()
+	print("  tick of the land ", slow, " us, of the huge one ", most, ", all of it at once ", land, ". For 22500 streams ", more, " us more, all of them at once ", look, ". Shares ", snappedf(slow / float(land), 0.01), " ", snappedf(more / float(look), 0.01))
+	ok(slow < land * 0.5, "a tick does its part of the land: %d us, all of it takes %d" % [slow, land]); ok(more < look * 0.3, "and looks at its part of the streams: %d us more, all of them take %d" % [more, look]); ok(most < 1500, "nor is it dear as a whole: %d us" % most)
 ## Rust knows as well as the rules whether a tile is indoors.
 func test_rooms_twice() -> void:
 	var s := sim(); var f := s.fac; for i in 4: for q in Factory.kit(Vector2i(100 + i * 3, 40 + i % 2), i): f.add(q[0], q[1], q[2])

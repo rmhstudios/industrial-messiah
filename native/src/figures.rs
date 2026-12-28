@@ -482,6 +482,15 @@ impl NativeFigures {
     fn adopt(&mut self, i: i64, from: i64) {
         let Some(o) = self.f.get(from as usize).cloned() else { return }; let Some(f) = self.f.get_mut(i as usize) else { return }; let (seed, alive) = (f.seed, f.alive); *f = o; f.seed = seed; f.alive = alive;
     }
+    /// What they stand on has moved like this since the last frame and took them along: planted feet, cloak and the trail of a blade keep
+    /// their place on it. Before `put`, whose place is where they are now.
+    #[func]
+    fn carry(&mut self, i: i64, by: Transform3D) {
+        let Some(f) = self.f.get_mut(i as usize) else { return }; if !by.is_finite() { return; } let z = by.basis * Vector3::BACK; let turn = z.x.atan2(z.z);
+        f.pos = by * f.pos; f.last = by * f.last; f.vel = by.basis * f.vel; f.acc = by.basis * f.acc; f.yaw += turn; f.face.x += turn; for e in &mut f.arc { e.a = by * e.a; e.b = by * e.b; }
+        for o in &mut f.foot { let y = o.at.y; o.at = by * o.at; o.from = by * o.from; o.to = by * o.to; o.yaw += turn; o.yaw0 += turn; let up = o.at.y - y; o.floor += up; o.y.x += up; }
+        if let Some(Some(c)) = self.capes.get_mut(i as usize) { c.carry(by); }
+    }
     /// yaw: where the body faces. look: where the eyes go. speed 0 while the ground moves means being carried.
     /// weapon: 0 none, 1 blade, 2 tool or gun. house and flash go to the shader, a quarter more on the house sets the blade on fire.
     #[func]

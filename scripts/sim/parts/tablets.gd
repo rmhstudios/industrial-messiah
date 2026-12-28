@@ -157,7 +157,7 @@ func _owed(j: Dictionary) -> Dictionary:
 	return sum
 
 # ---------------------------------------------------------------- the stone
-func _afoot(p: Sim.P) -> bool: return p != null and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0
+func _afoot(p: Sim.P) -> bool: return p != null and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and Sim.stands(p.on, p.seat)
 ## Who is lifted holds on to it. It breaks if they are thrown, see `heard`.
 func _holds(p: Sim.P) -> bool: return _afoot(p) or p != null and p.dead <= 0.0 and p.on < 0
 func _holder(id: int) -> int: var peer: Variant = up.find_key(id); return peer if peer != null else 0

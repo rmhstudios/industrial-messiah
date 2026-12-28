@@ -330,8 +330,88 @@ func test_along_worm_seen() -> void:
 ## What stands on the Behemoth is the same on both sides, also for who comes later, and shelves there count for both.
 func test_deck_mirror() -> void:
 	var w := world(); await frames(3); var s: Sim = Net.sim; s.raid_t = 1e9; s.worm_cd = 1e9; for k in Data.ITEMS: s.storage[k] = 1000
-	var f := w.feature("village"); var part: Village = s.parts.village; var e := s.spawn("harvester", Vector2(60, 60), "behemoth"); e.maxhp = 5200.0; e.hp = 5200.0; e.state = "idle"; var b := s.join(2, "Benjamin"); var q := Vector3(2.6, 0.3, 38.0); b.stamp = s.time; b.pos = Deck.world(e.pos, s.terrain.height(60, 60), e.yaw, q); s.request(2, "deck_on", [e.id, q]); ok(b.seat == Sim.WALKS, "up")
+	var f := w.feature("village"); var part: Village = s.parts.village; var e := s.spawn("harvester", Vector2(60, 60), "behemoth"); e.maxhp = 5200.0; e.hp = 5200.0; e.state = "idle"; var b := s.join(2, "Benjamin"); var q := Vector3(2.6, 0.3, 38.0); b.stamp = s.time; b.pos = Deck.world(e.pos, s.terrain.height(60, 60), e.yaw, q); s.request(2, "deck_on", [e.id, q]); ok(b.seat == Sim.WALKS, "up"); b.deck = Vector3(0, Deck.Y, 4)
 	for x in 2: for t in [["panel", 0], ["panel", 1]]: s.request(2, "deck_build", [t[0], Vector2i(x, x), t[1]])
 	s.request(2, "deck_build", ["crate", Vector2i(4, 4), 0]); s.request(2, "deck_build", ["mast", Vector2i(6, 6), 0]); s.request(2, "deck_remove", [72]); await frames(2); ok(f.deck.rows() == part.deck.rows() and f.deck.pieces() == 5, "the same here: %s" % [f.deck.rows()]); ok(w.fac.all.values().all(func(x): return x.type != "mast"), "and nothing of it on the plateau")
 	b.pack = {plate = 40}; var chest: Factory.B = part.deck.of("crate")[0]; e.pos = Vector2(0, 400); s.request(2, "deck_load", [chest.id]); await frames(2); ok(f.deck.piece(chest.id).data.chest == {plate = 40}, "what lies in a chest is known here"); e.pos = Vector2(60, 60)
 	await get_tree().create_timer(0.8).timeout; ok(w.fac.extra.mast and w.fac.trading(), "its mast calls the traders"); f.deck.clear(); f.hello(part.hello(b)); ok(f.deck.rows() == part.deck.rows(), "whoever comes later knows of it"); s.happen("giant_lost", "", ["behemoth"]); await frames(2); ok(f.deck.pieces() == 0 and part.deck.pieces() == 0, "gone on both sides"); leave(w)
+
+# ---------------------------------------------------------------- walking on the Behemoth
+func key_(k: Key, down: bool) -> void: var v := InputEventKey.new(); v.physical_keycode = k; v.keycode = k; v.pressed = down; Input.parse_input_event(v)
+## [world, its rules, the hull, you, what the host knows of you, the feature, until: waits for something while your friends' machines go on]. The hull stands on the plateau and has a driver.
+func hull_() -> Array:
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var e := s.spawn("harvester", Vector2(60, 60), "behemoth"); e.maxhp = 1e6; e.hp = 1e6; e.quiet = 1e9; e.yaw = 0.7; e.state = "idle"; s.join(2, "Benjamin"); e.driver = 3; s.join(3, "Cy").vehicle = e.id
+	var until := func(k: Callable, most := 4.0) -> bool:
+		var end := Time.get_ticks_msec() + int(most * 1000.0); while not k.call() and Time.get_ticks_msec() < end: s.players[2].stamp = s.time; await get_tree().process_frame
+		return k.call()
+	w.player.weapon = 0; w.player.control = true; ok(await until.call(func(): return w.ents.view.has(e.id)), "it is there"); await frames(2); return [w, s, e, w.player, s.players[1], w.feature("village"), until]
+## Where somebody is seen on it.
+func on_(w: World, e: Sim.Ent, at: Vector3) -> Vector3: return (w.ents.view[e.id].node as Node3D).transform.affine_inverse() * at
+func to_(w: World, e: Sim.Ent, q: Vector3) -> Vector3: return (w.ents.view[e.id].node as Node3D).transform * q
+## What another machine says about where it is on the deck counts, unless it is about something else.
+func test_deck_told() -> void:
+	var s := Sim.new(5); s.join(1, "A"); var p := s.join(2, "B"); var e := s.spawn("harvester", Vector2(60, 60), "behemoth"); e.yaw = 0.7; var net = Net.get_script().new(); net.sim = s; var q := Vector3(3, 17.75, 2)
+	var say := func(at: Vector3, frame: int) -> void: net._apply_state(2, [at, 0.25, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, 7.0, 0, 0.5, frame])
+	p.pos = s.terrain.at(Vector2(70, 70)); var was := p.pos; say.call(q, e.id); ok(p.pos == was and absf(p.yaw - 0.95) < 0.001, "on foot by what the host knows: they stay, %s" % p.pos); say.call(was + Vector3.RIGHT, 0); ok(p.pos == was + Vector3.RIGHT, "and walk")
+	p.deck = Vector3(0, 17.75, 0); s.hold(p, e.id, 255); say.call(q, e.id); ok(p.deck == q and p.pos.distance_to(Deck.world(e.pos, s.terrain.height(60, 60), 0.7, q)) < 0.01 and absf(p.yaw - 0.95) < 0.001 and absf(p.look - 1.2) < 0.001, "up there: %s, %.2f" % [p.deck, p.yaw]); var up := p.pos
+	for f in [0, 7777]: say.call(Vector3(9, 9, 9), f); ok(p.deck == q and p.pos == up, "nothing about the ground or another hull: %d" % f)
+	s.hold(p, e.id, 0); say.call(Vector3(9, 9, 9), e.id); ok(p.deck == q, "nor from a seat"); net.free()
+## Up the stair, about, against rail and posts, along with it, and off again, without a key for any of it.
+func test_deck_walk() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var turn := func() -> float: return (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y
+	p.pos = to_(w, e, Vector3(2.6, 0, 41)); p.pos.y = s.terrain.height(p.pos.x, p.pos.z); p.vel = Vector3.ZERO; p.yaw = turn.call(); var last := [on_(w, e, p.pos)]; var jump := [0.0]; var wide := [0.0]
+	var look := func() -> void: var q := on_(w, e, p.pos); jump[0] = maxf(jump[0], q.distance_to(last[0])); last[0] = q; wide[0] = maxf(wide[0], Vector2(q.x / Deck.TOP_AXES.x, (q.z - Deck.MIDDLE) / Deck.TOP_AXES.y).length() if q.z < 10.0 else 0.0)
+	key_(KEY_W, true); ok(await until.call(func(): look.call(); return p.on == e.id), "up the first step by walking"); ok(p.seat == Sim.WALKS and p.hands() and p.stands() and me.on == e.id and me.seat == 255, "the host agrees at once"); ok(await until.call(func(): look.call(); return f.q.z < 6.0, 20.0), "all the way: %s" % f.q); ok(jump[0] < 0.6, "no jump on the way: %.2f m" % jump[0]); ok(f.q.y == Deck.Y and p.grounded and me.deck.distance_to(f.q) < 1.5 and me.pos.y > s.terrain.height(60, 60) + 15.0, "on the deck: %s, %s" % [f.q, me.deck])
+	# the rail, all round
+	for a in [0.5, 2.4, -1.6]: f.q = Vector3(6.0 * -sin(a), Deck.Y, 2.6 - 10.0 * cos(a)); p.yaw = turn.call() + a; var end := Time.get_ticks_msec() + 1500; key_(KEY_SHIFT, true); while Time.get_ticks_msec() < end: look.call(); await get_tree().process_frame
+	key_(KEY_SHIFT, false); ok(wide[0] < 1.0 and wide[0] > 0.8 and p.on == e.id, "the rail holds: %.3f of the way out" % wide[0])
+	for c in [Deck.POSTS[0], Deck.POSTS[2], Deck.POSTS[5], Deck.POSTS[8]]: f.q = Vector3(c.x * 0.7, Deck.Y, c.y - 3.2 * signf(c.y)); p.vel = Vector3.ZERO; var to := Vector2(c.x - f.q.x, c.y - f.q.z); p.yaw = turn.call() + atan2(-to.x, -to.y); var least := [9.0]; await until.call(func(): least[0] = minf(least[0], Vector2(f.q.x - c.x, f.q.z - c.y).length()); return false, 1.0); ok(least[0] > c.z + 0.29, "round a post at %s: %.2f" % [c, least[0]])
+	key_(KEY_W, false); await until.call(func(): return p.ground_speed < 0.01, 2.0); await frames(2); ok(w.ents.people[1].at == p.pos, "your body is where you are")
+	# it drives and turns
+	f.q = Vector3(4, Deck.Y, 9); await frames(2); var stood: Vector3 = f.q; var rel := angle_difference(turn.call(), p.yaw); var from := p.pos; var off := [0.0, 0.0]; var go := func() -> void: var dt := get_process_delta_time(); e.yaw += 0.12 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 5.0 * dt
+	await until.call(func(): go.call(); off[0] = maxf(off[0], on_(w, e, p.pos).distance_to(stood)); off[1] = maxf(off[1], absf(angle_difference(angle_difference(turn.call(), p.yaw), rel))); return false, 3.0); ok(off[0] < 0.01 and off[1] < 0.001 and p.pos.distance_to(from) > 8.0, "standing you go along, %.1f m, %.4f m off, view %.5f off" % [p.pos.distance_to(from), off[0], off[1]])
+	# in the air you are in its frame too
+	last[0] = f.q; p.command("jump"); ok(not p.grounded, "a jump"); await until.call(func(): go.call(); return p.grounded and f.q.y == Deck.Y); ok(Vector2(f.q.x - stood.x, f.q.z - stood.z).length() < 0.05, "lands where it began: %s" % f.q)
+	ok(p.on == e.id and p.seat == 255, "still up there"); leave(w)
+## Off it again: over the rail with its speed, out of the air onto it, down the stair, and refused.
+func test_deck_leave() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var turn := func() -> float: return (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y
+	var go := func() -> void: var dt := get_process_delta_time(); e.yaw += 0.12 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 5.0 * dt
+	s.hold(me, e.id, 255); f.put(e.id, Vector3(0, Deck.Y, 2)); await frames(2); ok(p.on == e.id and p.seat == 255, "up there")
+	f.q = Vector3(8.0, Deck.Y, 2.0) + Vector3(0, 0, 4); p.yaw = turn.call() - PI * 0.5; await until.call(func(): go.call(); return false, 0.4); p.command("jump"); p.vel.y = 9.0; key_(KEY_W, true); var fast := Vector3.ZERO; ok(await until.call(func(): go.call(); return p.on == 0, 6.0), "over the rail and down the shell: %s" % f.q); fast = p.vel; key_(KEY_W, false); ok(me.on == 0 and not p.tumbling and p.hands(), "off on your own feet")
+	var way := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); ok(fast.dot(way) > 2.5 and fast.dot(way) < 8.0, "with its speed: %.1f" % fast.dot(way)); ok(await until.call(func(): return p.grounded, 6.0), "to the ground"); await until.call(func(): return false, 0.3); ok(p.on == 0 and me.pos.distance_to(p.pos) < 2.0, "and the host knows where")
+	# out of the air onto the deck
+	await until.call(func(): return false, 0.5); p.pos = to_(w, e, Vector3(-3, Deck.Y + 6.0, 0)); p.vel = Vector3.ZERO; p.grounded = false; me.pos = p.pos; await frames(1); ok(await until.call(func(): return p.on == e.id and p.grounded, 4.0) and absf(f.q.y - Deck.Y) < 0.01, "a fall ends there: %s" % f.q)
+	# down the stair on foot
+	f.q = Vector3(2.6, Deck.Y, 14); p.yaw = turn.call() + PI; key_(KEY_W, true); ok(await until.call(func(): return p.on == 0, 15.0), "down and out"); ok(p.grounded and absf(p.pos.y - s.terrain.height(p.pos.x, p.pos.z)) < 1.0, "at the foot of it: %.2f" % (p.pos.y - s.terrain.height(p.pos.x, p.pos.z))); await until.call(func(): return false, 0.4); ok(p.on == 0, "and away"); key_(KEY_W, false)
+	# the host will not have it
+	me.vehicle = 1; p.pos = to_(w, e, Vector3(2.6, 0.5, 38.4)); p.yaw = turn.call(); key_(KEY_W, true); var sent := Net.sent; await until.call(func(): return false, 0.6); key_(KEY_W, false); ok(p.on == 0 and Net.sent - sent <= 4, "refused: on the ground, and not asked for in every frame: %d" % (Net.sent - sent)); me.vehicle = 0; leave(w)
+## You fall up there, lie there and get up there. And with a friend on your shoulder: up, down beside you, and out over the rail.
+func test_deck_friend() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var b: Sim.P = s.players[2]; var never := func() -> bool: return false
+	p.pos = to_(w, e, Vector3(2.6, 0, 40)); p.pos.y = s.terrain.height(p.pos.x, p.pos.z); p.yaw = e.yaw; b.pos = p.pos + p.fwd() * 1.2; await until.call(never, 0.5); ok(p.target.get("use", "") == "lift", "in reach: %s" % p.target); p.command("use"); ok(b.on == -1, "on your shoulder"); key_(KEY_W, true); var up := func() -> bool:
+		for c in s.parts.carry.chain.values(): c[0] = s.time   # a prank does not last that long, help does
+		return f.q.z < 8.0 and p.on == e.id
+	ok(await until.call(up, 25.0), "up the stair with them"); key_(KEY_W, false); await until.call(never, 0.4)
+	ok(b.on == -1 and w.ents.load_() == 2 and p.manner == Figures.CARRY and w.ents.people[2].at.distance_to(p.pos) < 2.5, "still there"); ok(p.target.get("use", "") == "set_down", "you may set them down: %s" % p.target); p.command("use"); ok(b.on == e.id and b.seat == 255 and b.deck.distance_to(f.q) < 1.3 and p.manner == 0, "beside you: %s" % b.deck); var at := b.deck; await until.call(never, 0.6); ok(on_(w, e, w.ents.people[2].at).distance_to(at) < 0.02 and w.ents.people[2].on == e.id, "and there you see them")
+	s.parts.carry.rest.clear(); w.feature("carry").rest.clear(); f.q = at + Vector3(0, 0, 1.2); p.yaw = w.ents.view[e.id].node.transform.basis.get_euler().y; ok(await until.call(func(): return p.target.get("use", "") == "lift", 2.0), "again: %s" % p.target); p.command("use"); ok(b.on == -1, "lifted up there"); p._press(); ok(b.on == 0 and w.feature("carry")._air.has(2), "and thrown"); await until.call(never, 0.3)
+	# you fall
+	f.q = Vector3(-4, Deck.Y, 5); await until.call(never, 0.2); s.kill_player(me); ok(p.dead and p.on == e.id and me.on == e.id and me.deck.distance_to(Vector3(-4, Deck.Y, 5)) < 0.3, "you lie up there: %s" % me.deck); var from := p.pos; await until.call(func(): e.pos += Vector2(4.0 * get_process_delta_time(), 0); return false, 1.0)
+	ok(p.pos.distance_to(from) > 1.5 and on_(w, e, p.pos).distance_to(me.deck) < 0.01 and w.ents.people[1].at.distance_to(p.pos) < 0.01, "and go with it"); b.pos = me.pos; b.deck = me.deck; s.hold(b, e.id, 255); if me.dead > 0.0: s.parts.lazarus.raise(me, b, 2)
+	await frames(2); ok(not p.dead and p.on == e.id and p.seat == 255 and on_(w, e, p.pos).distance_to(me.deck) < 0.3, "up again, up there: %s" % on_(w, e, p.pos)); leave(w)
+## Somebody else on it, on the clock of their own machine: no tremble, no slide, and no jump where they climb up.
+func test_deck_seen() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var b: Sim.P = s.players[2]; s.raid_t = 1e9; h[3].pos = s.terrain.at(Vector2(0, 0)); var q := [Vector3(2.6, 0.3, 44.0)]; var last := [Vector3.INF]; var jump := [0.0]; var body := [0.0]; b.on = 0; var then := [s.time]
+	var step := func(v: float) -> void:   # their machine: along the stair at that speed on the clock of the game, which a busy machine lets fall behind, while the hull drives
+		var dt: float = s.time - then[0]; then[0] = s.time; e.yaw += 0.1 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 4.0 * dt; b.stamp = s.time; q[0].z -= v * dt; q[0].y = maxf(0.3, Deck.stair_y(q[0]) if q[0].z > 16.4 else Deck.Y); b.yaw = e.yaw; b.look = e.yaw
+		if q[0].z < 38.0 and b.on == 0: b.deck = q[0]; s.hold(b, e.id, 255)
+		if b.on: b.deck = q[0]; b.pos = s.seat_pos(b)
+		else: b.pos = Deck.world(e.pos, s.terrain.height(e.pos.x, e.pos.y), e.yaw, q[0])
+		await get_tree().process_frame
+	for i in 20: await step.call(0.0)
+	while q[0].z > 8.0:
+		await step.call(5.0); var at := on_(w, e, w.ents.people[2].at); if last[0].is_finite(): jump[0] = maxf(jump[0], at.distance_to(last[0]) - 7.0 * get_process_delta_time())
+		last[0] = at
+	ok(jump[0] < 0.6, "climbing up: %.2f m at most in one picture" % jump[0]); for i in 40: await step.call(0.0)
+	var stood := on_(w, e, w.ents.people[2].at); var off := 0.0; for i in 90: await step.call(0.0); off = maxf(off, on_(w, e, w.ents.people[2].at).distance_to(stood))
+	ok(off < 0.01 and stood.distance_to(q[0]) < 0.02, "standing: %.4f m, %s" % [off, stood]); ok(w.ents.people[2].spd < 0.1 and absf(angle_difference(w.ents.people[2].yaw, w.ents.view[e.id].node.transform.basis.get_euler().y)) < 0.02, "at rest, and turned with it"); leave(w)

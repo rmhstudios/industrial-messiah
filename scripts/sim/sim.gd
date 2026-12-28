@@ -15,6 +15,8 @@ class P:
 	var on := 0; var seat := 0   ## what gives them their place: an entity, or minus the peer of a friend, and which place there. Only `hold` and `let_go` change it
 	var deck := Vector3.ZERO   ## where they are on the deck, in the frame of the hull. Counts for seat WALKS
 	func p2() -> Vector2: return Vector2(pos.x, pos.z)
+	## Metres to somebody else. On the deck they are counted there: where the hull is in the world the host only knows roughly.
+	func apart(q: P) -> float: return deck.distance_to(q.deck) if on > 0 and on == q.on and seat == WALKS and q.seat == WALKS else pos.distance_to(q.pos)
 	func load() -> int:
 		var n := 0
 		for k in pack: n += pack[k]
@@ -79,6 +81,8 @@ func may_prank(by: P, on: P) -> bool: return rules.pranks and by != on and by.fa
 func has_friend(p: P) -> bool: return players.values().any(func(q: P): return q != p and q.dead <= 0.0)
 ## On their own feet, or over the shoulder of a friend who is: what goes for people on the ground can reach them.
 func afoot(p: P) -> bool: return p.vehicle == 0 and p.worm == 0 and (p.on == 0 or p.on < 0 and players.has(-p.on) and afoot(players[-p.on]))
+## On the ground or on the deck of the Behemoth, held by nothing: free to walk there, or where they fell. The numbers are those of `hold`.
+static func stands(on_: int, place: int) -> bool: return on_ == 0 or on_ > 0 and place == WALKS
 ## Or at the head of a serpent, where sun and raiders reach them just as well.
 func exposed(p: P) -> bool: return p.worm != 0 or afoot(p)
 ## Counted from one: a world begins on the morning of its first.
@@ -369,7 +373,7 @@ func request(peer: int, act: String, a: Array) -> void:
 		"took": take_hit(p, clampf(a[0], 0.0, 400.0), a[1], a[2], a[3])
 		"mount":
 			for e: Ent in ents.values():
-				if e.kind == "worm" and e.state in ["circle", "ride"] and has_gear(p, "hooks") and e.driver == 0 and p.on == 0 and e.pos.distance_to(p.p2()) < (60.0 if trust else 24.0) and (a.is_empty() or a[0] == e.id):
+				if e.kind == "worm" and e.state in ["circle", "ride"] and has_gear(p, "hooks") and e.driver == 0 and p.on == 0 and held_by(-peer).is_empty() and e.pos.distance_to(p.p2()) < (60.0 if trust else 24.0) and (a.is_empty() or a[0] == e.id):
 					e.driver = peer; e.state = "ride"; e.t = 0.0; p.worm = e.id; p.vehicle = 0; p.steer = Vector3(e.pos.x, 0.0, e.pos.y); p.steer_yaw = e.yaw; emit.call("ride", [e.id, e.id], peer); ach("worm_ride", peer); stats.rides = stats.get("rides", 0) + 1; happen("worm_ridden", p.name); break
 			if p.worm == 0 and a.size() > 0: emit.call("ride", [0, a[0]], peer)
 		"dismount": _dismount(p)
@@ -579,7 +583,7 @@ static func inner(seat: int) -> bool: return seat >= BELLY and seat < WALKS
 ## Whoever is held already changes places. False: that place is taken, there is nobody and nothing there, they drive, ride or have
 ## fallen, the friend drives, or they would end up carrying themselves. Whether one player may do this to another is for whoever asks, see `may_prank`.
 func hold(p: P, on: int, seat: int) -> bool:
-	if not _holds(on) or seat < 0 or seat > WALKS or p.vehicle or p.worm or p.dead > 0.0 and not (on < 0 and seat == HELPED): return false
+	if not _holds(on) or seat < 0 or seat > WALKS or p.vehicle or p.worm or p.dead > 0.0 and seat != WALKS and not (on < 0 and seat == HELPED): return false
 	if seat != WALKS and held_by(on).any(func(o: P): return o != p and o.seat == seat): return false
 	var by := on
 	while by < 0:
@@ -589,6 +593,7 @@ func hold(p: P, on: int, seat: int) -> bool:
 ## Sets them down at `pos`, or without one on the nearest free ground. Whoever has fallen cannot fall any further, so they always lie on it.
 func let_go(p: P, pos := Vector3.INF) -> void:
 	if p.on == 0: return
+	var by: P = players.get(-p.on); if not pos.is_finite() and by and by.on > 0 and by.seat == WALKS and parts.village.set_down(p, by): return   # their friend stands up there, so do they
 	p.pos = (_unbuilt(pos) if p.dead > 0.0 else pos) if pos.is_finite() else _footing(p); p.on = 0; p.seat = 0; _held(p)
 ## With the number of the last request this takes in, so that their machine can tell an old answer from a new one. Their own request
 ## `seated` asks for it after every climbing on or off, see Player.climb: that way a refusal is heard, whoever refused and why.
@@ -655,7 +660,9 @@ func _safe(p: P) -> bool:
 	for q: Part in parts.values(): if q.safe(p): return true
 	return false
 func kill_player(p: P) -> void:
-	var under: Ent = ents.get(p.vehicle if p.vehicle else p.worm); _exit(p); let_go(p); holder_gone(-p.peer); p.pos = _lies(p, under); p.hp = 0.0; p.deaths += 1
+	var under: Ent = ents.get(p.vehicle if p.vehicle else p.worm); _exit(p); if p.seat != WALKS: let_go(p)
+	holder_gone(-p.peer); if p.on == 0: p.pos = _lies(p, under)
+	p.hp = 0.0; p.deaths += 1
 	if parts.lazarus.lay(p): p.dead = Data.LAZARUS.wait
 	else: p.dead = Data.LAZARUS.soon; p.pack = {}
 	toast(p.name + " fell", "bad"); emit.call("died", p.deaths, p.peer)
@@ -1416,7 +1423,9 @@ func ent_snapshot() -> Array:
 	return r
 func player_snapshot() -> Array:
 	var r := []
-	for p: P in players.values(): r.append([p.peer, p.pos, snappedf(p.yaw, 0.01), snappedf(p.pitch, 0.01), p.anim, p.vehicle, p.worm, p.dead > 0.0, p.shield and p.shield_hp > 0.0, p.stamp, p.steer, p.steer_yaw, p.look, p.on, p.seat])
+	for p: P in players.values():
+		var e: Ent = ents.get(p.on) if p.on > 0 and p.seat == WALKS else null; var turn := e.yaw if e else 0.0   # on the deck all of it counts from the hull, so nobody hears of its turning twice
+		r.append([p.peer, p.deck if e else p.pos, snappedf(p.yaw - turn, 0.01), snappedf(p.pitch, 0.01), p.anim, p.vehicle, p.worm, p.dead > 0.0, p.shield and p.shield_hp > 0.0, p.stamp, p.steer, p.steer_yaw, p.look - turn, p.on, p.seat])
 	return r
 ## What a player sees of themselves. seq tells their machine which of its own guesses are now included.
 func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), roundf(p.water), p.seq] if p else []

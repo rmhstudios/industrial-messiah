@@ -49,6 +49,7 @@ func tick(_dt: float) -> void:
 
 # ---------------------------------------------------------------- the deck
 const LEAP := 40.0; const STAIRS := 12.0; const LAG := 25.0; const FULL := "The chest is full"   ## metres from the side of the hull somebody gets off at most, and from the place where they get on, on a good line and a slow one
+const ARM := 22.0; const HAND := 10.0   ## metres to what somebody up there builds or takes down, and to a bed or a chest they use. Their own machine asks for less
 var deck: Deck: get = _get_deck
 var _deck: Deck
 func _get_deck() -> Deck:
@@ -59,17 +60,29 @@ func _ground(e: Sim.Ent, q: Vector3) -> Vector3: return Deck.world(e.pos, s.terr
 func _aboard(p: Sim.P, e: Sim.Ent, q: Vector3) -> void:
 	if e == null or e.sub != "behemoth" or p.dead > 0.0 or p.on or not s.afoot(p) or s._safe(p) or not q.is_finite() or _ground(e, q).distance_to(p.pos) > (LAG if s.trust else STAIRS): return
 	p.deck = q; s.hold(p, e.id, Sim.WALKS)
+## Somebody comes off the shoulder of a friend who walks up there, and stays there: at `at`, or beside them. False: the friend stands elsewhere.
+func set_down(q: Sim.P, by: Sim.P, at := Vector3.INF) -> bool:
+	if by.on <= 0 or by.seat != Sim.WALKS or not s.ents.has(by.on): return false
+	var f: float = by.yaw - s.ents[by.on].yaw; var to := by.deck + (at - by.deck).limit_length(s.parts.carry.NEAR) if at.is_finite() else by.deck + Vector3(sin(f), 0, cos(f))
+	q.deck = deck.rest(to if Deck.on_top(to) or Deck.stair_y(to) > 0.0 else by.deck); if not s.hold(q, by.on, Sim.WALKS): return false
+	s.emit.call("aboard", [q.on, q.deck], q.peer); return true
+## Does a bed stand so near? `q`: a place on the deck.
+func bed_by(q: Vector3, far: float) -> bool: return _deck != null and deck.of("bed").any(func(b): return Deck.place(b).distance_to(q) <= far)
+static func near(p: Sim.P, at: Vector3, far: float) -> bool: return p.deck.distance_to(at) <= far
+## A piece they can reach, or null.
+func _piece(p: Sim.P, a: Array, far: float) -> Factory.B: var b := deck.piece(a[0]) if a and a[0] is int else null; return b if b and near(p, Deck.place(b), far) else null
 
 func _work(p: Sim.P, act: String, a: Array) -> void:
 	match act:
 		"deck_build": if a.size() > 2 and a[0] is String and a[1] is Vector2i and a[2] is int: _put(p, a[0], a[1], a[2])
 		"deck_line": if a.size() > 1 and a[0] is String and a[1] is Array: for t in a[1].slice(0, V.pieces): if not (t is Array and t.size() > 1 and t[0] is Vector2i and t[1] is int and _put(p, a[0], t[0], t[1], true)): break
-		"deck_remove": if a and a[0] is int: _take(p, a[0])
-		"deck_bed": var b := deck.piece(a[0]) if a and a[0] is int else null; if b and b.kind == "bed": s.beds[p.name] = -b.id; s.toast("You will wake here", "good", p.peer)
-		"deck_load": var b := deck.piece(a[0]) if a and a[0] is int else null; if b and b.kind == "crate": _load(p, b)
+		"deck_remove": var b := _piece(p, a, ARM); if b: _take(p, b.id)
+		"deck_bed": var b := _piece(p, a, HAND); if b and b.kind == "bed": s.beds[p.name] = -b.id; s.toast("You will wake here", "good", p.peer)
+		"deck_load": var b := _piece(p, a, HAND); if b and b.kind == "crate": _load(p, b)
 ## Same price, knowledge and words as on the ground, see Sim._build.
 func _put(p: Sim.P, type: String, at: Vector2i, rot: int, quiet := false) -> bool:
 	if Data.BUILDINGS.has(type) and not s.has_tech(Data.BUILDINGS[type]): return false
+	if not near(p, Deck.AT + Vector3(at.x * 2.0 + 1.0, Deck.Y, at.y * 2.0 + 1.0), ARM): return false
 	var why := deck.why(type, at, rot); if why != "":
 		if not quiet: s.toast(why, "bad", p.peer)
 		return quiet

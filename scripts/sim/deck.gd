@@ -97,5 +97,14 @@ func surface(q: Vector3, step := STEP) -> Array:
 	var p := q - AT; var k := fac.deck(p, step); if is_nan(k): return [-INF, null]
 	var b := fac.at(Factory.tile(p)); if b == null: return [k, null]
 	var top: float = Y + Data.TOP.get(b.type, 2.0); return [maxf(k, top), b] if q.y + step >= top else [k, b, true]
+## Where somebody can stand or lie there: on what is under them, else on the nearest tile that is free. Beside the garden: in it.
+func rest(q: Vector3) -> Vector3:
+	if not on_top(q):
+		if stair_y(q) > 0.0: return Vector3(q.x, stair_y(q), q.z)
+		var o := _out(q, TOP_AXES) * 1.1; q = Vector3(q.x / o, Y, (q.z - MIDDLE) / o + MIDDLE)
+	var s := surface(q); if s.size() < 3: return Vector3(q.x, maxf(Y, s[0]), q.z)
+	var best := q; var least := INF; for x in TILES.x: for y in TILES.y:
+		var at := AT + Vector3(x * 2 + 1, Y, y * 2 + 1); var far := Vector2(at.x - q.x, at.z - q.z).length(); if far < least and fac.at(Vector2i(x, y)) == null: least = far; best = at
+	return best
 ## The wall that stops somebody going from a to b, or null.
 func wall(a: Vector3, b: Vector3) -> Factory.B: return fac.wall(a - AT, b - AT)

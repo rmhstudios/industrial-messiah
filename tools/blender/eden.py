@@ -8,7 +8,7 @@ from detail import Loft, Quad, plate, plates, hull as skin
 from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook, plinth, flywheel
 from detail import frustum, lamp, ladder, pipe
 from mathutils import Vector, Matrix, noise, Quaternion
-kit.COL.update(gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), panegold=(1,.8,.4), stained=(.7,.05,.05))
+kit.COL.update(gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), bough=(.10,.17,.07), boughrose=(.9,.5,.6), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), panegold=(1,.8,.4), stained=(.7,.05,.05))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
 def put(M, m, bm, smooth=True): M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=smooth)
@@ -1274,16 +1274,36 @@ def behemoth(M):
     M.tube('marble', rim(0,5.3,.35), .62, 10); M.tube('gild', rim(0,5.95,.42), .20, 6); M.tube('gild', rim(0,4.66,.42), .20, 6)
     for i in range(40): a = i/40*tau; M.ball('glow', (17.95*cos(a), -2.6+29.1*sin(a), 5.3), .26, seg=8)
     shape(M, 'hull2', lambda u, v: Vector((17.0*(1-u)*cos(v*tau), -2.6+28.2*(1-u)*sin(v*tau), 5.0-2.2*min(1,u*3))), 6, 40)
-    tx, ty, tz = 17.2*cos(TOP), 28.4*cos(TOP), 5.4+14.2*sin(TOP); shape(M, 'stem', lambda u, v: Vector((tx*.99*(1-u)*cos(v*tau), -2.6+ty*.99*(1-u)*sin(v*tau), tz+.12+.35*sin(u*pi/2))), 5, 40)   # the garden: a temple, trees, a pond that runs over
-    edge = [Vector((tx*cos(a), -2.6+ty*sin(a), tz)) for a in [i/48*tau for i in range(49)]]; M.tube('marble', edge, .30, 8); M.tube('marble', [q+Vector((0,0,1.0)) for q in edge], .15, 6); [M.lathe('marble', q, [(.16,0),(.10,.2),(.20,.45),(.10,.8),(.16,1.0)], 8) for q in edge[:-1]]
-    c = Vector((0,-1.5,tz+.3)); M.lathe('marble', c, [(3.3,0),(3.3,.18),(3.0,.18),(3.0,.36),(.02,.36)], 28); [column(M, 2.4*cos(a), c.y+2.4*sin(a), c.z+.36, 2.0, .16) for a in [k*pi/4 for k in range(8)]]; M.lathe('marble', c+Vector((0,0,2.36)), [(2.75,0),(2.8,.16),(2.6,.30),(.02,.30)], 28); M.lathe('sail', c+Vector((0,0,2.66)), [(2.4,0),(2.32,.4),(1.95,.9),(1.2,1.36),(.4,1.58),(.02,1.62)], 28); M.ball('gild', c+Vector((0,0,4.36)), .22, seg=10); M.ball('glow', c+Vector((0,0,1.1)), .42, seg=12)
-    for x, y, h, m in ((-6.2,6.5,4.2,'leafcrown'),(6.0,7.6,3.6,'blossom'),(-6.6,-9.6,3.8,'blossom'),(6.3,-10.5,4.4,'leafcrown'),(0,10.8,3.4,'leafcrown'),(0,-14.2,3.6,'blossom')): tree(M, rng, (x,y,tz+.2), h, m, 14)
-    for i in range(46):
-        a = rng.uniform(0,tau); r = math.sqrt(rng.uniform(.12,.9)); p = Vector((tx*r*cos(a), -2.6+ty*r*sin(a), tz+.35)); m = ('white','sail','lilac','hull')[i % 4]; [petal(M, m, p, (cos(q),sin(q),.6), (0,0,1), .55, .40, .2, .2, .3, 3, 2, .03) for q in [j/5*tau+i for j in range(5)]]; M.ball('gild', p+Vector((0,0,.12)), .13, seg=6)
+    # The garden: a temple and trees around a deck of 7 by 10 tiles that the crew builds on. Walkable, so every number here is one of scripts/sim/deck.gd
+    tx, ty, tz, Y = 17.2*cos(TOP), 28.4*cos(TOP), 5.4+14.2*sin(TOP), 17.75; brim = lambda a, z: Vector((tx*cos(a), -2.6+ty*sin(a), z)); shape(M, 'stem', lambda u, v: Vector((tx*.99*(1-u)*cos(v*tau), -2.6+ty*.99*(1-u)*sin(v*tau), Y-.04-.40*max(0,1-u*12)**2)), 14, 48)
+    M.box('gild', (0,-3.4,Y-.064), (14.0,20.0,.12), bevel=0); [M.box('marble' if (x+y) % 2 else 'brick', (-6+2*x,5.6-2*y,Y-.06), (1.93,1.93,.12), bevel=0) for x in range(7) for y in range(10)]
+    for s in (-1,1): M.box('lilac', (s*7.11,-3.4,Y-.07), (.22,20.44,.12), bevel=0); M.box('lilac', (0,-3.4+s*10.11,Y-.07), (14.0,.22,.12), bevel=0)
+    a0, a1 = tau-math.acos(3.95/tx), 2*tau-math.acos(1.25/tx); G = [a0+(a1-a0)*i/46 for i in range(47)]; M.tube('marble', [brim(i/48*tau, Y-.24) for i in range(49)], .30, 8); M.tube('marble', [brim(a, Y+.90) for a in G], .13, 6)   # open where the stair arrives
+    for i, a in enumerate(G): e = i in (0,46); M.lathe('marble', brim(a, Y), [(.16,0),(.10,.18),(.20,.42),(.10,.74),(.16,.92)] if not e else [(.26,0),(.26,.12),(.18,.18),(.18,.92),(.27,.98),(.27,1.08),(.02,1.08)], 8 if not e else 14); e and M.ball('gild', brim(a, Y+1.24), .20, seg=12)
+    for i in range(1,45,2): p, q = brim(G[i],Y+.86), brim(G[i+2] if i < 44 else G[45],Y+.86); o = Vector((p.x,p.y+2.6,0)).normalized(); _swag(M, p+o*.17, q+o*.17, 1, .34, o, 4.2)   # green and flowers hang down on the outside, or from afar it is only a row of sticks
+    k, h = .78, 2.9; c = Vector((0,9.7,Y-.02)); M.lathe('marble', c, [(3.3*k,0),(3.3*k,.18*k),(3.0*k,.18*k),(3.0*k,.36*k),(.02,.36*k)], 28); [column(M, 2.4*k*cos(a), c.y+2.4*k*sin(a), c.z+.36*k, h, .17*k) for a in [j*pi/4 for j in range(8)]]
+    M.lathe('marble', c+Vector((0,0,.36*k+h)), [(2.75*k,0),(2.8*k,.16*k),(2.6*k,.30*k),(.02,.30*k)], 28); M.lathe('sail', c+Vector((0,0,.66*k+h)), [(2.4*k,0),(2.32*k,.4*k),(1.95*k,.9*k),(1.2*k,1.36*k),(.4*k,1.58*k),(.02,1.62*k)], 28); M.ball('gild', c+Vector((0,0,2.36*k+h)), .22*k, seg=10); M.ball('glow', c+Vector((0,0,1.7*k)), .42*k, seg=12)
+    for i, (x, y) in enumerate(((-8.3,2.5),(8.3,2.5),(-8.3,-7.6),(8.3,-7.6))):   # their crowns begin above a head, so nobody walks through one
+        limb(M, 'leather', [Vector((x,y,Y-.3)), Vector((x+.06,y-.05,Y+1.2)), Vector((x-.04,y+.03,Y+2.9))], .17, .09, 8, .1, i); T = []
+        for _ in range(420): o = Vector((rng.gauss(0,1),rng.gauss(0,1),rng.gauss(0,1))).normalized(); q = Vector((x,y,Y+3.75))+Vector((o.x*1.05,o.y*1.05,o.z*.95))*rng.uniform(.72,1.); T.append((q, o+Vector((0,0,.4)), rng.uniform(.50,.68), .38, rng.uniform(0,tau)))
+        leaves(M, 'bough' if i % 3 else 'boughrose', T); [M.ball('peach', (x+.98*cos(j*2.4+i),y+.98*sin(j*2.4+i),Y+3.35+j*.10), .17, seg=8) for j in range(9 if i % 3 else 0)]
+    for x in (-4.6,4.6): M.tube('leather', [(x,9.6,Y-.2),(x,9.6,Y+.9)], .12, 8); lump(M, 'bough', [((x,9.6,Y+3.0),(.52,.52,2.5))], 40+int(x), 2, .10)   # a cypress on either side of the temple
+    n = 0
+    while n < 46:   # flowers wherever nobody builds
+        a = rng.uniform(0,tau); r = math.sqrt(rng.uniform(.02,.86)); p = brim(a, Y); p = Vector((p.x*r, -2.6+(p.y+2.6)*r, Y+.02))
+        if abs(p.x) < 7.6 and -13.9 < p.y < 7.1 or (p-Vector((0,9.7,p.z))).length < 3.1 or 1.0 < p.x < 4.2 and p.y < 0: continue
+        n += 1; m = ('white','sail','lilac','hull')[n % 4]; [petal(M, m, p, (cos(q),sin(q),.6), (0,0,1), .42, .30, .2, .2, .3, 3, 2, .03) for q in [j/5*tau+n for j in range(5)]]; M.ball('gild', p+Vector((0,0,.09)), .10, seg=6)
+    W = [(-38.2,.3),(-28.6,12.),(-26.4,14.3),(-24.2,15.9),(-21.8,17.),(-19.2,17.9),(-17.,18.05),(-16.4,Y)]; up = lambda y: next(h0+(h1-h0)*(y-y0)/(y1-y0) for (y0,h0), (y1,h1) in zip(W, W[1:]) if y <= y1+1e-6); at = [W[0][0]]   # the stair beside the tail, over the rim and down into the garden
+    while at[-1] < -16.45: y = at[-1]; n = y; at.append(next((y+q*.02 for q in range(1, 60) if y+q*.02 >= -16.4 or abs(up(y+q*.02)-up(y)) >= .3), y+1.2))
+    for y0, y1 in zip(at, at[1:]): y1 = min(y1,-16.4); h = up((y0+y1)/2) if up(y1)-up(y0) < .2 else up(y1)-.15; M.box('marble', (2.6,(y0+y1)/2,h-.07), (2.4,y1-y0+.10,.14), bevel=0); M.box('white', (2.6,y0-.02,h-.03), (2.4,.05,.12), bevel=0)
+    for x in (1.33,3.87):
+        F = [Vector((x,y,up(y)-.10)) for y in [-38.2+.545*i for i in range(41)] if y <= -16.4]; M.tube('gild', F, .11, 8); M.ball('gild', F[0], .19, seg=10); P = [Vector((x,y,up(min(y,-16.4)))) for y in at[::5] if y < -18.6]
+        for q in P: M.lathe('marble', q-Vector((0,0,.12)), [(.12,0),(.07,.16),(.07,.92),(.13,1.0),(.13,1.08),(.02,1.08)], 8); M.ball('gild', q+Vector((0,0,1.06)), .11, seg=8)
+        for q, r in zip(P, P[1:]+[brim(G[0] if x > 2 else G[-1], Y+.1)]): _swag(M, q+Vector((0,0,.90)), r+Vector((0,0,.90)), 1, .26, (1 if x > 2 else -1,0,0), 3.2)
     for a, w in ((2.75,1.5),(.40,1.5),(5.45,1.2)):   # little falls down the shell
         def fall(u, v, a=a, w=w): e = TOP*(1-v*.97); b = a+(u-.5)*w/12; return dome(e, b, 1.15+.15*sin(u*pi))
         sheet(M, 'water', fall, 4, 22, .06)
-    for x in (-4.5,4.5): [ring_(M, 'gild', (x,y,tz+.45), (1,0,0), .55, .14, 18, 6) for y in (-2.6,-13.9)]
+    for x, y in ((-8.2,-2.6),(8.2,-2.6),(-4.5,-13.9),(4.5,-13.9)): ring_(M, 'gild', (x,y,Y), (1,0,0), .50, .14, 18, 6)
     N = Loft([(17,4.0,2.4,2.4,5.0,2.3),(22,4.5,2.7,2.4,5.8,2.3),(26,4.9,3.4,2.6,6.3,2.4),(29,4.9,3.2,2.6,6.3,2.4),(30.9,4.6,1.7,2.4,6.1,2.6),(32.4,4.0,.6,1.6,5.8,2.8),(33.6,3.0,.2,.6,5.5,2.8)]); skin(M, 'peach', N, 30, 40)   # a kind old head. Its brow is the cab
     B = lambda a, b: N(3.18+.62*b, .165+.17*a)+_out(N,3.18+.62*b,.165+.17*a)*.07; sheet(M, 'glass', lambda u, v: B(u,v), 14, 6, .05); [M.tube('gild', [B(k/5,j/6) for j in range(7)], .075, 6) for k in range(6)]; [M.tube('gild', [B(k/14,b) for k in range(15)], .10, 6) for b in (0,1)]
     for k in range(9): v = .16+.18*k/8; petal(M, 'sail' if k % 2 else 'white', N(3.12,v), _out(N,3.12,v)*.5+Vector((0,1,.1)), (0,0,1), 1.0, .85, .2, .3, .3, 4, 2, .05)

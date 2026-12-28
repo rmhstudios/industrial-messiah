@@ -37,8 +37,8 @@ func step(dt: float) -> void:
 func _smite() -> void:
 	var p := w.player; if p.dead or p.vehicle or p.worm or p.on and not p.aboard(): return
 	w.blow(p.pos, p.fwd(), Data.LAND.thorn.blow); var o := p.p2(); var f := Vector2(-sin(p.yaw), -cos(p.yaw)); var peers := []; var ids := []; var at := Vector3.INF
-	if p.on == 0: for id: int in w.ents.people:   # from a seat it meets raiders only
-		var a: Dictionary = w.ents.people[id]; if id == w.my_id or not a.has("at") or a.on or a.dead or a.vehicle or a.worm or w.ents.over.has(id) or not w.may_prank(id) or _rests(id): continue
+	if Sim.stands(p.on, p.seat): for id: int in w.ents.people:   # from a seat it meets raiders only
+		var a: Dictionary = w.ents.people[id]; if id == w.my_id or not a.has("at") or not Sim.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or w.ents.over.has(id) or not w.may_prank(id) or _rests(id): continue
 		if not _meets(o, f, a.at) or w.fac.wall(p.pos, a.at, false): continue   # nobody is shown a blow the host would refuse
 		peers.append(id); rest[id] = _now + J.rest; _struck[id] = _now + 1.0; at = a.at; w.fx.burst("puff", at + Vector3.UP * 1.1)
 	for e: Dictionary in w.ents.view.values():
@@ -56,7 +56,7 @@ func on(m: String, d: Variant) -> bool:
 	_smitten(d[0], d[1], d[2], d[3]); return true
 ## Somebody's jawbone reached you. `back`: it was yours, turned upon you. That is neither parried again nor answered.
 func _smitten(by: int, from: Vector2, v: Vector3, back: bool) -> void:
-	var p := w.player; if p.dead or p.vehicle or p.worm or p.on or p.below() or w.ents.over.get(w.my_id, [0]).is_empty(): return   # you were on something before it arrived: you did not fly, and nobody hears that you did
+	var p := w.player; if p.dead or p.vehicle or p.worm or not Sim.stands(p.on, p.seat) or p.below() or w.ents.over.get(w.my_id, [0]).is_empty(): return   # you were on something before it arrived: you did not fly, and nobody hears that you did
 	if not back and p.guard(from) == "parry": Pad.buzz(1.0, 0.7, 0.16); w.tempo.strike(3); w._fx("parry", p.pos, 0); Net.send("smitten_as", [by, "parry"]); return
 	p.fling(v); Sfx.play("smite", p.pos + Vector3.UP); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.4); w.tempo.strike(2)
 	_said = ("%s turned it upon you" if back else "%s smote you") % String(w.stat(by)[1]).replace("{", "").replace("}", "")

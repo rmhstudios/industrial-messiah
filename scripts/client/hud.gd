@@ -211,7 +211,7 @@ func _hint() -> void:
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     {auto} autopilot     %s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
 	elif p.worm: t = RIDING
-	elif p.aboard(): t = "{use} get off"
+	elif p.aboard() and not p.decked(): t = "{use} get off"
 	elif p.weapon == 1: t = "{hit} cut     hold {hit} slow blade     {guard} guard     {roll} roll     {swap} put away"
 	elif not at_step("sift"): t = "{walk} walk     {run} run     {jump} jump"
 	else:
@@ -632,7 +632,7 @@ func _go(quit: bool) -> void:
 	Net.stop(false); if quit: get_tree().quit()
 	else: Net.failed.emit("")
 ## Only on your own feet can you look at yourself.
-func _foot() -> bool: return not w.player.dead and w.player.vehicle == 0 and w.player.worm == 0 and w.player.on == 0
+func _foot() -> bool: return not w.player.dead and w.player.vehicle == 0 and w.player.worm == 0 and w.player.stands()
 ## Returns how tall it is: what the host alone may do and the windows of features make it longer.
 func _pause(c: Control) -> float:
 	_head(c, "Paused" if not Net.online else "Menu"); var l := [["Return", close], ["Invite friends", open.bind("invite")]]; if _foot(): l.append(["Your likeness", open.bind("likeness")])

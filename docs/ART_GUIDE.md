@@ -59,7 +59,7 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 - `tools/shot.sh OUT 1280x720 works` with `EXTRA="--near shrine:1.0,veins:1.6 --count 1"` pictures buildings and what lies in the land: `veins`, `rock1` to `rock3`, `ribs`, `stones`, `rubble`.
 - A pattern on the ground must not be turned by a direction that changes from place to place: far from the middle of the map it shears. `river.gdshader` blends sixteen fixed directions.
 - Large bodies wear plain pastels (`sail`, `white`, `peach`, `sea`, `stem`) with thin `gild` rims. `hull` and `armour` carry rivets, so keep them for small parts.
-- Leaves on anything that drives need `leafcrown` or `blossom`. `leaf` bends away from vehicles like grass does.
+- Leaves on anything that drives need `leafcrown` or `blossom`. `leaf` bends away from vehicles like grass does. On a giant itself use `bough` or `boughrose`: every other tree folds up before one, also those on its own back.
 - Cabins are built by `models.cab_*` and dressed by `eden.dressed`, which swaps materials. The parts that move keep their names.
 
 ## Movement

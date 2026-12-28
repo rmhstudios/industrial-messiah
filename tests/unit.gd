@@ -2976,8 +2976,10 @@ func test_deck_shape() -> void:
 func upon(at := Vector2(60, 60)) -> Array:
 	var s := sim(); s.raid_t = 1e9; s.worm_cd = 1e9; s.join(1, "A"); var e := s.spawn("harvester", at, "behemoth"); e.maxhp = 5200; e.hp = 5200; e.quiet = 1e9; e.yaw = 0.7; e.state = "idle"; var p: Sim.P = s.players[1]
 	p.pos = Deck.world(e.pos, s.terrain.height(at.x, at.y), e.yaw, Vector3(2.6, 0.3, 38.0)); s.request(1, "deck_on", [e.id, Vector3(2.6, 0.3, 38.0)]); return [s, e, p, s.parts.village]
+## Into the middle of the garden, from where all of it is in reach.
+func up_(p: Sim.P) -> void: p.deck = Vector3(0, Deck.Y, 4)
 func test_deck() -> void:
-	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var p: Sim.P = u[2]; var v: Village = u[3]; ok(p.on == e.id and p.seat == 255, "up the stair")
+	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var p: Sim.P = u[2]; var v: Village = u[3]; ok(p.on == e.id and p.seat == 255, "up the stair"); up_(p)
 	var had := s.storage.duplicate(); s.request(1, "deck_build", ["belt1", Vector2i(3, 3), 0]); s.request(1, "deck_build", ["wall", Vector2i(7, 3), 0]); ok(v.deck.pieces() == 0 and s.storage == had, "no streams, nothing beyond the edge")
 	for x in 7: for y in 9: s.request(1, "deck_build", ["wall", Vector2i(x, y), 0])
 	ok(v.deck.pieces() == 60 and had.plate - s.storage.plate == 480, "60 pieces, paid for"); var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.village.deck.rows() == v.deck.rows() and v.deck.rows().size() == 60, "saved")
@@ -2989,7 +2991,7 @@ func test_deck_on() -> void:
 	s.tick(); ok(p.pos.distance_to(there) < 0.01 and not s.afoot(p) and not s.in_belly(p), "where the stair is, and not on foot"); s.request(1, "deck_off", [there + Vector3(3, 0, 0)]); ok(p.on == 0 and p.pos == there + Vector3(3, 0, 0), "off where they say")
 	p.pos = there + Vector3(200, 0, 0); s.request(1, "deck_on", [e.id, q]); ok(p.on == 0, "not from far away"); p.pos = there; for a in [[], [e.id], [e.id, 3], ["x", q], [e.id, Vector3(NAN, 0, 0)], [99999, q]]: s.request(1, "deck_on", a); ok(p.on == 0, "nonsense: %s" % [a])
 	var h := s.spawn("harvester", e.pos); s.request(1, "deck_on", [h.id, q]); ok(p.on == 0, "only the Behemoth"); s.request(1, "deck_build", ["wall", Vector2i(3, 3), 0]); ok(s.parts.village.deck.pieces() == 0, "one builds only from up there")
-	s.request(1, "deck_on", [e.id, q]); s.request(1, "deck_off", [there + Vector3(500, 0, 0)]); ok(p.on == 0 and p.p2().distance_to(e.pos) < 40.0, "nobody gets off half a map away"); p.pos = there; s.request(1, "deck_on", [e.id, q]); e.lift = 0.5; var was := s.time; run(s, 5.0); ok(p.on == e.id and s.time > was + 4.9, "they stay on while a cherub carries it")
+	s.request(1, "deck_on", [e.id, q]); s.request(1, "deck_off", [there + Vector3(500, 0, 0)]); ok(p.on == 0 and p.p2().distance_to(e.pos) < 40.0, "nobody gets off half a map away"); p.pos = there; s.request(1, "deck_on", [e.id, q]); e.lift = 0.5; var was := s.time; run(s, 5.0); ok(p.on == e.id and s.time > was + 4.9, "they stay on while a cherub carries it"); up_(p)
 	for a in [["deck_build"], ["deck_build", "wall"], ["deck_build", 3, Vector2i(1, 1), 0], ["deck_build", "wall", "x", 0], ["deck_build", "nothing", Vector2i(1, 1), 0], ["deck_build", "lampstand", Vector2i(1, 1), 0], ["deck_line", "wall", [3]], ["deck_line", "wall"], ["deck_remove", 5], ["deck_remove", "x"], ["deck_bed", 1], ["deck_load", 1], ["deck_bed"], ["deck_load"]]: s.request(1, a[0], a.slice(1))
 	ok(s.parts.village.deck.pieces() == 0 and s.parts.village.deck.fac.all.size() == 70 and s.beds.is_empty(), "nonsense builds nothing"); low.clear(); s.request(1, "deck_line", ["wall", [[Vector2i(1, 1), 0], [Vector2i(1, 1), 0], [Vector2i(9, 1), 0], [Vector2i(2, 1), 0]]])
 	ok(low.filter(func(m): return m[0] == "dadd").map(func(m): return m[1][2]) == [Vector2i(1, 1), Vector2i(2, 1)] and low.all(func(m): return m[0] != "toast"), "a line leaves out what does not fit: %s" % [low]); s.storage.plate = 3; low.clear(); s.request(1, "deck_build", ["wall", Vector2i(4, 4), 0]); ok(low.any(func(m): return m[0] == "toast" and m[1][0] == "Not enough materials in company storage"), "poor")
@@ -2999,7 +3001,7 @@ func house(s: Sim) -> void:   ## two by two tiles, a doorway to the west
 	for t in [[2, 2, 0], [2, 3, 0], [4, 2, 0], [4, 3, 0], [2, 2, 1], [3, 2, 1], [2, 4, 1], [3, 4, 1]]: s.request(1, "deck_build", ["door" if t == [2, 2, 0] else "panel", Vector2i(t[0], t[1]), t[2]])
 	for x in 2: for y in 2: s.request(1, "deck_build", ["roof", Vector2i(2 + x, 2 + y), 0])
 func test_deck_room() -> void:
-	var u := upon(); var s: Sim = u[0]; var d: Deck = u[3].deck; var said := []; s.emit = func(m, x, _p): if m == "toast": said.append(x[0])
+	var u := upon(); var s: Sim = u[0]; up_(u[2]); var d: Deck = u[3].deck; var said := []; s.emit = func(m, x, _p): if m == "toast": said.append(x[0])
 	s.request(1, "deck_build", ["bed", Vector2i(5, 5), 0]); ok(d.pieces() == 0 and said == ["Needs a finished room"], "a bed needs a room: %s" % [said]); house(s); ok(d.pieces() == 12 and d.fac.indoors(Vector2i(2, 2)), "a room of %d pieces" % d.pieces())
 	s.request(1, "deck_build", ["bed", Vector2i(3, 3), 0]); ok(d.pieces() == 13, "in it stands a bed"); s.request(1, "deck_build", ["panel", Vector2i(7, 0), 0]); s.request(1, "deck_build", ["panel", Vector2i(0, 10), 1]); s.request(1, "deck_build", ["panel", Vector2i(8, 0), 0]); s.request(1, "deck_build", ["crate", Vector2i(6, 6), 0]); ok(d.pieces() == 15 and said.count("Off the deck") == 2, "walls stand on the very edge, chests need all of their place: %s" % [said])
 	var A := Deck.AT + Vector3(0, 17.75, 0); var out := A + Vector3(3.5, 0, 5.0); ok(d.wall(A + Vector3(3.5, 0, 7.0), A + Vector3(4.5, 0, 7.0)) != null, "the wall stops them"); ok(d.wall(out, out + Vector3(1, 0, 0)) == null, "the doorway does not")
@@ -3010,7 +3012,7 @@ func test_deck_room() -> void:
 	ok(s.storage.plate - plates == 7 * 2 + 3 + 4 and d.fac.of("bed").size() == 1 and d.pieces() == 3, "roofs that nothing holds come down with the last wall and are paid back: %d" % (s.storage.plate - plates)); t = Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(t.parts.village.deck.rows() == d.rows(), "a bed whose room was taken down stays, also in a save")
 ## What comes out of a file may be anything.
 func test_deck_strange() -> void:
-	var u := upon(); var s: Sim = u[0]; var v: Village = u[3]; house(s); s.request(1, "deck_build", ["crate", Vector2i(5, 5), 0]); var good := v.deck.rows(); var id: int = good[-1][0]; v.deck.piece(id).data.chest.plate = 7; good = v.deck.rows()
+	var u := upon(); var s: Sim = u[0]; up_(u[2]); var v: Village = u[3]; house(s); s.request(1, "deck_build", ["crate", Vector2i(5, 5), 0]); var good := v.deck.rows(); var id: int = good[-1][0]; v.deck.piece(id).data.chest.plate = 7; good = v.deck.rows()
 	var bad := [[5, "wall", Vector2i(0, 0), 0, {}], [200, "belt1", Vector2i(0, 0), 0, {}], [201, "wall", Vector2i(9, 0), 0, {}], [202, "wall", Vector2i(5, 5), 0, {}], ["x"], 3, [203, "wall", 4, 0, {}], [id, "wall", Vector2i(0, 0), 0, {}], [204, "lampstand", Vector2i(0, 0), 0, {}]]
 	var w := Village.new(); w.s = s; w.take({rows = bad + good, next = "x", more = 1}); ok(w.deck.rows().filter(func(r): return r in good).size() == good.size() - 1 + int(id in w.deck.rows().map(func(r): return r[0]) and w.deck.piece(id).type == "crate"), "all that is sound is there"); ok(w.deck.rows().all(func(r): return r in good or r[1] == "wall"), "and nothing strange: %s" % [w.deck.rows()])
 	w.take({rows = [[90, "crate", Vector2i(0, 0), 0, {plate = 900, nonsense = 4, gear = -3}]]}); ok(w.deck.rows() == [[90, "crate", Vector2i(0, 0), 0, {plate = 400}]], "a chest holds 400: %s" % [w.deck.rows()]); w.take({}); w.take({rows = 3}); var many := []; for i in 70: many.append([100 + i, "wall", Vector2i(i % 7, i / 7), 0, {}])
@@ -3018,10 +3020,10 @@ func test_deck_strange() -> void:
 	ok(t.parts.village.deck.pieces() == 0 and t.storage.plate == plate + 7 + (7 * 2 + 3 + 4 + 20 + 8) / 2, "a save without the Behemoth: as if it had just been lost, %d" % (t.storage.plate - plate))
 
 	# a bed that is none: only their place to wake is lost
-	u = upon(); s = u[0]; v = u[3]; s.request(1, "deck_build", ["wall", Vector2i(2, 2), 0]); save = s.to_save(); save.beds = {A = -v.deck.rows()[0][0], B = -12345, C = -3}; t = Sim.from_save(bytes_to_var(var_to_bytes(save))); t.raid_t = 1e9
+	u = upon(); s = u[0]; up_(u[2]); v = u[3]; s.request(1, "deck_build", ["wall", Vector2i(2, 2), 0]); save = s.to_save(); save.beds = {A = -v.deck.rows()[0][0], B = -12345, C = -3}; t = Sim.from_save(bytes_to_var(var_to_bytes(save))); t.raid_t = 1e9
 	for i in 3: var p := t.join(i + 1, "ABC"[i]); ok(p.on == 0 and p.p2().distance_to(t.home()) < 30.0, "%s wakes at home" % p.name)
 func test_deck_bed() -> void:
-	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var p: Sim.P = u[2]; var d: Deck = u[3].deck; house(s); s.request(1, "deck_build", ["bed", Vector2i(3, 3), 0]); var bed: Factory.B = d.of("bed")[0]; ok(s.beds.A == -bed.id, "whoever lays it wakes in it"); s.beds.clear(); s.request(1, "deck_bed", [bed.id]); ok(s.beds.A == -bed.id, "or asks for it")
+	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var p: Sim.P = u[2]; var d: Deck = u[3].deck; up_(p); house(s); s.request(1, "deck_build", ["bed", Vector2i(3, 3), 0]); var bed: Factory.B = d.of("bed")[0]; ok(s.beds.A == -bed.id, "whoever lays it wakes in it"); s.beds.clear(); s.request(1, "deck_bed", [bed.id]); ok(s.beds.A == -bed.id, "or asks for it")
 	var said := []; s.emit = func(m, x, peer): said.append([m, x, peer])
 	s.request(1, "deck_off", [p.pos]); s.kill_player(p); run(s, Data.LAZARUS.soon + 0.5); ok(p.dead == 0.0 and p.on == e.id and p.seat == 255 and p.deck.distance_to(Deck.place(bed)) <= 2.0 and Deck.tile(p.deck) != bed.pos and d.wall(Deck.place(bed), p.deck) == null, "up beside it: %s" % p.deck); var up := said.filter(func(m): return m[0] == "aboard"); ok(up.size() == 1 and up[0] == ["aboard", [e.id, p.deck], 1], "and is told so: %s" % [up])
 	s.leave(1); p = s.join(1, "A"); ok(p.on == e.id and s.parts.village.hello(p).aboard == [e.id, p.deck], "whoever joins wakes there too"); var b := s.join(2, "B"); ok(b.on == 0 and not s.parts.village.hello(b).has("aboard"), "nobody else")
@@ -3030,7 +3032,7 @@ func test_deck_bed() -> void:
 	s.request(1, "deck_remove", [bed.id]); ok(s.beds.is_empty(), "no bed any more"); s.request(1, "deck_build", ["bed", Vector2i(3, 3), 0]); ok(s.beds.has("A"), "a new one"); e.hp = 1.0; s._bite(s.spawn("worm", e.pos, "old")); ok(s.beds.is_empty(), "lost with the Behemoth"); s.ents.clear(); p.dead = 0.0; p.hp = 100.0; s.kill_player(p); s.request(1, "wake", []); run(s, Data.LAZARUS.soon + 0.5); ok(p.dead == 0.0 and p.on == 0 and p.p2().distance_to(s.home()) < 30.0, "then they wake at home")
 
 func test_deck_goods() -> void:
-	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var p: Sim.P = u[2]; var v: Village = u[3]; house(s); s.fac.remove(s.fac.home()); s._count_buildings(); s.fac.add("silo", Vector2i(-6, -6), 0); s._count_buildings(); run(s, 1.1); var bare := s._cap; var plain := s.fac.cap()
+	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var p: Sim.P = u[2]; var v: Village = u[3]; up_(p); house(s); s.fac.remove(s.fac.home()); s._count_buildings(); s.fac.add("silo", Vector2i(-6, -6), 0); s._count_buildings(); run(s, 1.1); var bare := s._cap; var plain := s.fac.cap()
 	for i in 2: s.request(1, "deck_build", ["rack", Vector2i(2 + i, 2), 0])
 	ok(s.fac.extra.store == 600.0 and s.fac.cap() == plain + 600.0 and absf(s._cap - bare - 600.0 * maxf(1.0, s.cost_mul()) * s.mod("stores")) < 0.01, "two shelves: %.0f to %.0f" % [bare, s._cap]); e.pos = Vector2(0, 400); run(s, 1.1); ok(s._cap == bare and v.state().is_empty(), "none of it out in the garden"); e.pos = Vector2(60, 60); e.lift = 0.5; run(s, 1.1); ok(s._cap == bare, "nor in the air"); e.lift = 0.0; run(s, 1.1); ok(s._cap > bare and v.state() == {store = 600.0, mast = false}, "and back again")
 	s.request(1, "deck_build", ["crate", Vector2i(5, 5), 0]); var c: Factory.B = v.deck.of("crate")[0]; e.pos = Vector2(0, 400); p.pack = {plate = 100}; s.request(1, "deck_load", [c.id]); ok(c.data.chest == {plate = 100} and p.load() == 0, "a pack goes into it"); run(s, 5.0); ok(c.data.chest == {plate = 100}, "and stays there out in the garden"); s.storage.plate = 100; e.pos = Vector2(60, 60); run(s, 2.05); ok(c.data.chest.get("plate", 0) in [60, 80] and s.storage.plate == 200 - c.data.chest.plate, "at home 20 a second go to the stores: %s" % c.data.chest); run(s, 4.0); ok(c.data.chest.is_empty() and s.storage.plate == 200, "all of them")
@@ -3041,7 +3043,7 @@ func test_deck_goods() -> void:
 	e.pos = Vector2(60, 60); run(s, 4.0); ok(told.slice(1) == [[[c.id, {plate = 10}], 0], [[c.id, {}], 0]], "unloaded: %s" % [told]); ok(not v.hello(p).has("chests"), "whoever joins reads it in the rows")
 	ok(not s.fac.trading(), "no trade without a mast"); s.request(1, "deck_build", ["mast", Vector2i(0, 0), 0]); ok(s.fac.trading() and v.state().mast, "a mast on the deck will do"); var had := s.credits; s.request(1, "sell", ["plate", 5]); ok(s.credits > had, "the market buys"); s.request(1, "deck_remove", [v.deck.of("mast")[0].id]); ok(not s.fac.trading(), "gone with it")
 func test_deck_watch() -> void:
-	var u := upon(Vector2(0, 400)); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var v: Village = u[3]; e.yaw = 0.0; s.request(1, "deck_build", ["turret", Vector2i(6, 5), 0]); s.tick(); ok(s.fac.sat == 0.0 or s.fac.of("turret").is_empty(), "no power anywhere"); var said := []; s.emit = func(m, x, _p): if m == "dshot": said.append(x)
+	var u := upon(Vector2(0, 400)); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var v: Village = u[3]; up_(u[2]); e.yaw = 0.0; s.request(1, "deck_build", ["turret", Vector2i(6, 5), 0]); s.tick(); ok(s.fac.sat == 0.0 or s.fac.of("turret").is_empty(), "no power anywhere"); var said := []; s.emit = func(m, x, _p): if m == "dshot": said.append(x)
 	var eye: Vector3 = Deck.world(e.pos, 0.0, 0.0, Deck.place(v.deck.of("turret")[0])); var foe := func(far: float) -> Sim.Ent:
 		var o := s.spawn("enemy", Vector2(eye.x + far, eye.z), "raider"); o.maxhp = 40.0; o.hp = 40.0; o.cd = 1e9; o.state = "stagger"; o.t = 1e9; return o
 	var near: Sim.Ent = foe.call(20.0); var far: Sim.Ent = foe.call(40.0); for i in 8: s.parts.village.second()
@@ -3050,3 +3052,38 @@ func test_deck_watch() -> void:
 	e.hp = 1000.0; for i in 10: v.second()
 	ok(e.hp == 1100.0, "three balms mend it as one does: %.0f" % e.hp); var h := s.spawn("harvester", e.pos + Vector2(10, -4)); h.maxhp = 600.0; h.hp = 100.0; v.second(); ok(h.hp == 130.0, "others by each: %.0f" % h.hp); e.hp = 5199.0; v.second(); ok(e.hp == 5200.0, "no more than whole")
 	var w := s.fac.add("wall", Vector2i(2, 196), 0); w.hp = 100.0; v.second(); ok(w.hp > 100.0, "and what stands near it: %.0f" % w.hp)
+## Whoever walks up there: their place travels in the frame of the hull, so do body and eyes, and it comes out again as it went in.
+func test_deck_wire() -> void:
+	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var p: Sim.P = u[2]; s.ents.erase(e.id); e.id = 70000; s.ents[70000] = e; p.on = 70000; var q := Vector3(-6.25, 17.75, 13.1); p.deck = q; p.yaw = 1.0 + e.yaw; p.look = -2.0 + e.yaw; p.pos = s.seat_pos(p)
+	var v: Array = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[1] == q and v[13] == 70000 and v[14] == 255, "place, hull and that they walk: %s" % [v]); ok(absf(v[2] - 1.0) < 0.01 and absf(v[12] + 2.0) < 0.01, "body and eyes from the hull: %.3f, %.3f" % [v[2], v[12]])
+	e.yaw += 2.0; e.pos += Vector2(30, 0); s.tick(); ok(p.pos.distance_to(Deck.world(e.pos, s.terrain.height(e.pos.x, e.pos.y), e.yaw, q)) < 0.01 and p.deck == q, "it takes them along"); p.seat = 3; v = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[1] == p.pos, "on a seat as ever")
+## From where they stand they reach what is near, not the other end of the garden.
+func test_deck_reach() -> void:
+	var u := upon(); var s: Sim = u[0]; var p: Sim.P = u[2]; var d: Deck = u[3].deck; s.request(1, "deck_build", ["wall", Vector2i(1, 1), 0]); ok(d.pieces() == 0, "not from the foot of the stair"); up_(p); house(s)
+	for q in [["wall", Vector2i(0, 0)], ["crate", Vector2i(5, 5)], ["bed", Vector2i(3, 3)]]: s.request(1, "deck_build", [q[0], q[1], 0])
+	ok(d.pieces() == 15, "from the middle all of it: %d" % d.pieces()); var bed: int = d.of("bed")[0].id; var chest: int = d.of("crate")[0].id; s.beds.clear(); p.pack = {plate = 5}; p.deck = Vector3(2.6, 0.3, 38.0)
+	s.request(1, "deck_bed", [bed]); s.request(1, "deck_load", [chest]); s.request(1, "deck_remove", [chest]); s.request(1, "deck_line", ["wall", [[Vector2i(6, 0), 0]]]); ok(s.beds.is_empty() and p.pack == {plate = 5} and d.pieces() == 15, "nothing from down there")
+	p.deck = Deck.place(d.piece(chest)) + Vector3(0, 0, 2); s.request(1, "deck_load", [chest]); ok(p.pack.is_empty(), "beside it one may")
+## Whoever falls up there lies there, goes with it, is called back there and may be carried off.
+func test_deck_body() -> void:
+	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var a: Sim.P = u[2]; var b := s.join(2, "B"); var got := []; s.emit = func(m, d, p = 0): got.append([m, d, p])
+	up_(a); s.request(1, "deck_build", ["crate", Vector2i(5, 5), 0]); var part: Part = s.parts.lazarus
+	b.deck = Deck.place(s.parts.village.deck.of("crate")[0]) + Vector3(0.3, 0, 0); s.hold(b, e.id, 255); a.deck = b.deck + Vector3(-2, 0, 0); s.kill_player(b); ok(b.dead > 8.0 and b.on == e.id and b.seat == 255 and Deck.on_top(b.deck) and b.deck.y == Deck.Y and Deck.tile(b.deck) != Vector2i(5, 5), "they lie up there, not in the chest: %s" % b.deck)
+	ok(said_(got, "laid") == [[2, b.deck, e.id]], "all hear where: %s" % [said_(got, "laid")]); var q := b.deck; e.pos += Vector2(40, 0); e.yaw += 1.0; run(s, 1.0); ok(b.deck == q and b.pos.distance_to(Deck.world(e.pos, s.terrain.height(e.pos.x, e.pos.y), e.yaw, q)) < 0.01 and said_(got, "laid").size() == 1, "and go with it, still")
+	got.clear(); part.raise(b, a, 2); ok(b.dead == 0.0 and b.on == e.id and b.deck == q, "called back there"); ok(got.map(func(m): return m[0]).find("spawn") < got.map(func(m): return m[0]).find("aboard") and said_(got, "aboard") == [[e.id, q]], "and stand there: %s" % [said_(got, "aboard")])
+	s.kill_player(b); a.deck = b.deck + Vector3(1, 0, 0); s.request(1, "bear", [2]); ok(b.on == -1 and a.on == e.id, "over a shoulder: %d" % b.on); a.deck = Vector3(-3, Deck.Y, 0); s.request(1, "set_down", [Vector3(-3, Deck.Y, -1)]); ok(b.on == e.id and b.seat == 255 and b.deck.distance_to(Vector3(-3, Deck.Y, -1)) < 0.01, "set down elsewhere up there: %s" % b.deck)
+	s.request(1, "bear", [2]); s.request(1, "deck_off", [a.pos]); ok(b.on == -1 and a.on == 0, "carried off"); s.request(1, "set_down", [a.pos]); ok(b.on == 0 and b.dead > 0.0 and b.pos.y < s.terrain.height(b.pos.x, b.pos.z) + 0.5, "and laid on the ground"); s.request(1, "deck_on", [e.id, Vector3(2.6, 0.3, 38)])
+	# it breaks under one who lies there
+	up_(b); s.hold(b, e.id, 255); s.ents.erase(e.id); s.tick(); ok(b.on == 0 and b.dead > 0.0 and absf(b.pos.y - s.terrain.height(b.pos.x, b.pos.z)) < 0.1, "nothing is left of it: they lie on the ground")
+## With a friend on the shoulder up the stair and about, and off into the air from there.
+func test_deck_carry() -> void:
+	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var a: Sim.P = u[2]; var b := s.join(2, "B"); var got := []; s.emit = func(m, d, p = 0): got.append([m, d, p])
+	s.request(1, "deck_off", [a.pos]); b.pos = a.pos; s.request(1, "lift", [2]); s.request(1, "deck_on", [e.id, Vector3(2.6, 0.3, 38.0)]); ok(b.on == -1 and a.on == e.id, "both are up")
+	up_(a); s.tick(); ok(b.pos.distance_to(a.pos) < 2.0, "the friend is where the shoulder is"); s.request(1, "set_down", [a.deck + Vector3(0, 0, -30)]); ok(b.on == e.id and b.deck.distance_to(a.deck) < 4.01 and said_(got, "aboard") == [[e.id, b.deck]], "set down on the deck, near: %s" % b.deck)
+	s.parts.carry.rest.clear(); b.deck = a.deck + Vector3(1, 0, 0); var fair := s.may_prank(a, b); s.request(1, "lift", [2]); ok(fair and b.on == -1, "lifted up there"); got.clear(); for i in Data.CARRY.kicks: s.request(2, "kick", [])
+	ok(b.on == e.id and b.seat == 255 and b.deck.distance_to(a.deck) < 1.5, "free: beside who carried them: %d %s" % [b.on, b.deck])
+	s.parts.carry.rest.clear(); s.parts.carry.chain.clear(); b.deck = a.deck + Vector3(1, 0, 0); s.request(1, "lift", [2]); var from := a.pos + Vector3.UP * 1.5; s.request(1, "throw", [from, Vector3(5, 5, 0), 2]); ok(b.on == 0 and b.pos.distance_to(from) < 0.01 and said_(got, "thrown").size() == 1, "thrown over the rail"); s.parts.carry.rest.clear(); b.pos = a.pos; s.request(2, "deck_on", [e.id, a.deck]); ok(b.on == e.id, "and landed up there again")
+	b.deck = a.deck + Vector3(8, 0, 0); s.request(1, "lift", [2]); ok(b.on == e.id, "out of reach")
+## With a friend on the shoulder nobody climbs onto a serpent.
+func test_mount_load() -> void:
+	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; s.gear = {"*": ["hooks"]}; b.pos = a.pos; s.hold(b, -1, 0); s.request(1, "mount", [w.id]); ok(a.worm == 0 and b.on == -1, "set them down first"); s.let_go(b, a.pos); s.request(1, "mount", [w.id]); ok(a.worm == w.id, "then")

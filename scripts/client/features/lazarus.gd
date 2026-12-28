@@ -19,10 +19,14 @@ func on(m: String, d: Variant) -> bool:
 	match m:
 		"laid":
 			var anew := not bodies.has(d[0]); bodies[d[0]] = true; if d[0] == w.my_id and anew: _woke = INF; _lain = 0.0
-			if d[0] == w.my_id: w.player.vel = Vector3.ZERO; if w.player.on == 0: w.player.pos = d[1]   # beside what you drove, on the ground
+			if d[0] == w.my_id: _lay(d)
 		"risen": _risen(d[0], d[1])
 		_: return false
 	return true
+## Beside what you drove, on the ground, or up on the deck.
+func _lay(d: Array) -> void:
+	var p := w.player; p.vel = Vector3.ZERO; if d.size() > 2: w.feature("village").put(d[2], d[1]); return
+	if Sim.stands(p.on, p.seat): p.on = 0; p.seat = 0; p.pos = d[1]
 ## how: 1 called forth, 2 raised where they fell, 0 up in their bed.
 func _risen(who: int, how: int) -> void:
 	bodies.erase(who); if who == _whom: _knelt = 0.0; _asked = 0.0
@@ -42,16 +46,16 @@ func load_() -> int: var q := w.ents.load_(); return q if bodies.has(q) else 0
 func busy() -> bool: return load_() != 0
 func press() -> bool: return true   # nobody throws the fallen
 func guard(down: bool) -> bool: return down
-func hint() -> String: return "{kneel} call forth" if place(w.player.p2()) else "Kneel at a bed or at home"   # how to set them down stands below the crosshair
+func hint() -> String: return "{kneel} call forth" if place(w.player.pos) else "Kneel at a bed or at home"   # how to set them down stands below the crosshair
 func tip() -> String: return "" if beside() == 0 else "{kneel} call forth" if place(w.ents.people[beside()].at) else "{kneel} raise here, half the pack is lost"
 ## Can somebody be called forth there?
-func place(at: Variant) -> bool:
-	var q: Vector2 = Vector2(at.x, at.z) if at is Vector3 else at; var home := w.fac.home(); if home and home.center().distance_to(q) <= L.home: return true
-	return w.fac.of("bed").any(func(b): return b.center().distance_to(q) <= L.bed)
+func place(at: Vector3) -> bool:
+	var q := Vector2(at.x, at.z); var home := w.fac.home(); if home and home.center().distance_to(q) <= L.home: return true
+	return w.fac.of("bed").any(func(b): return b.center().distance_to(q) <= L.bed) or w.feature("village").bed_by(at, L.bed)
 ## The nearest who lies within reach, or 0.
 func beside() -> int:
-	var p := w.player; var best := 0; var near: float = L.reach; if not p.hands() or p.on or p.extra or p.tumbling or w.title: return 0
-	for q: int in bodies: var a: Dictionary = w.ents.people.get(q, {}); if q != w.my_id and a.get("dead", false) and a.on == 0 and a.has("at") and p.pos.distance_to(a.at) <= near: near = p.pos.distance_to(a.at); best = q
+	var p := w.player; var best := 0; var near: float = L.reach; if not p.hands() or not Sim.stands(p.on, p.seat) or p.extra or p.tumbling or w.title: return 0
+	for q: int in bodies: var a: Dictionary = w.ents.people.get(q, {}); if q != w.my_id and a.get("dead", false) and Sim.stands(a.on, a.seat) and a.has("at") and p.pos.distance_to(a.at) <= near: near = p.pos.distance_to(a.at); best = q
 	return best
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var p := w.player; if _whom:
@@ -66,12 +70,12 @@ func use(t: Dictionary) -> bool:
 		"wake": _woke = maxf(0.05, L.soon - (L.wait - w.my_stat()[4])); Net.send("wake")
 		"bear": w.feature("carry").take_up(t.id, "bear", Data.CARRY.help, Sim.HELPED)
 	return true
-func _long() -> float: return L.kneel if place(w.player.p2() if w.ents.load_() == _whom else w.ents.people[_whom].at) else L.here
+func _long() -> float: return L.kneel if place(w.player.pos if w.ents.load_() == _whom else w.ents.people[_whom].at) else L.here
 ## The same as the host asks, or the bar would fill for nothing.
 func _enemy(at: Vector3) -> bool: return w.ents.view.values().any(func(e): return (e.kind == "enemy" or e.kind == "worm" and e.state in ["emerge", "circle", "leave"]) and e.pos.distance_to(Vector2(at.x, at.z)) <= L.clear)
 func _kneel(dt: float) -> void:
-	var p := w.player; var mine_ := load_(); var q := mine_ if mine_ and place(p.p2()) else beside() if mine_ == 0 else 0
-	if w.title or q == 0 or p.dead or p.on or not p.grounded or p.build != "" or not p.held("kneel") or mine_ == 0 and p.wish() != Vector3.ZERO: q = 0
+	var p := w.player; var mine_ := load_(); var q := mine_ if mine_ and place(p.pos) else beside() if mine_ == 0 else 0
+	if w.title or q == 0 or p.dead or not Sim.stands(p.on, p.seat) or not p.grounded or p.build != "" or not p.held("kneel") or mine_ == 0 and p.wish() != Vector3.ZERO: q = 0
 	if q != _whom:
 		_whom = q; _knelt = 0.0; _asked = 0.0; _near = false
 	if _bent != (mine_ != 0 and q != 0):   # with somebody on your shoulder the knees are not your own
@@ -82,13 +86,13 @@ func _kneel(dt: float) -> void:
 	if q == 0: return
 	if _asked > 0.0: _asked += dt; if _asked > ANSWER: _asked = 0.0; _knelt = 0.0
 	if _asked > 0.0: return
-	_near = _long() == L.here and _enemy(w.ents.people[q].at); _knelt = 0.0 if _near else _knelt + dt; if _knelt >= _long(): _asked = dt; Net.send("call", [q])
+	_near = _long() == L.here and w.ents.people[q].on == 0 and _enemy(w.ents.people[q].at); _knelt = 0.0 if _near else _knelt + dt; if _knelt >= _long(): _asked = dt; Net.send("call", [q])
 
 func step(dt: float) -> void:
 	var p := w.player; _kneel(dt); _lain += dt
 	if mine():
 		if _woke < INF: _woke = maxf(0.0, _woke - dt); w.my_stat()[4] = minf(w.my_stat()[4], _woke)   # at once, and until the host's count has come down as well
 	else: _woke = INF
-	if _up > 0.0: _up -= dt; if (_up <= 0.0 or p.dead or p.on) and p.manner == Figures.KNEEL: p.unbind()
+	if _up > 0.0: _up -= dt; if (_up <= 0.0 or p.dead or not Sim.stands(p.on, p.seat)) and p.manner == Figures.KNEEL: p.unbind()
 	for q: int in _named: if not bodies.has(q): w.titles.erase(q)
 	_named = bodies.keys(); for q: int in _named: w.titles[q] = ["%s, fallen" % w.stat(q)[1], 1.2, UI.BAD]

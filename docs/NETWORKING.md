@@ -49,7 +49,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 
 | Direction | What | Rate | Channel |
 |---|---|---|---|
-| client to host | `send_state`: position, view, pose, flags, what is steered, time | 30 Hz | 3, unreliable ordered |
+| client to host | `send_state`: position, view, pose, flags, what is steered, time, and the Behemoth on whose deck they walk: then position and view count from its hull | 30 Hz | 3, unreliable ordered |
 | client to host | `request(action, args)` | on use | 0, reliable |
 | host to client | people, what they steer and what holds them (`Wire.pack_people`), 61 bytes each | 30 Hz | 4, unreliable |
 | host to client | everything else that moves (`Wire.pack_ents`) | once per tick, 10 Hz | 1, unreliable |

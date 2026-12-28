@@ -414,7 +414,7 @@ func net() -> bool:
 	Net.send("chat", ["hello from %d" % me]); for i in 6: w.guess.act("build", ["belt1", base + Vector2i(i, 0), 0])
 	w.guess.act("remove", [w.fac.at(base + Vector2i(5, 0)).id if w.fac.at(base + Vector2i(5, 0)) else 0]); await wait(1.5)   # taken back before the host has even heard of it
 	var turn := w.fac.at(base + Vector2i(4, 0)); if turn: for i in 3: w.guess.act("rotate", [turn.id])
-	key(KEY_W, true)
+	await _fallen(String(Net.my_name).to_int()); key(KEY_W, true)
 	for i in 14:
 		p.yaw = randf() * TAU; p.weapon = 1
 		if i == 5: await tap(KEY_SPACE)
@@ -423,20 +423,37 @@ func net() -> bool:
 	key(KEY_W, false); Settings.profile.look = Look.to_text(Look.any(w.my_id)); Net.send("look", [World.mine()]); var worn := func(i: int): return World.mine() if i == w.my_id else w.looks.get(i)
 	# the bots are seconds apart. Everybody's look is the last thing they do and comes after all their other news, so then the worlds can be compared
 	var late := func() -> Array: return w.ents.people.keys().filter(func(i): return worn.call(i) != Look.any(i))
-	await until(func(): return late.call().is_empty(), 20.0); var looks: Array = w.ents.people.keys().map(func(i): return [i, worn.call(i)])
-	looks.sort(); var r := {id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, looks = hash(looks), late = late.call().size(), rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext, herd = herd}; var all := w.ents.people.size() >= 8
+	await until(func(): return late.call().is_empty(), 40.0); var looks: Array = w.ents.people.keys().map(func(i): return [i, worn.call(i)])
+	looks.sort(); var r := {id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, looks = hash(looks), late = late.call().size(), rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext, lying = w.ents.people.values().filter(func(q): return q.get("dead", false)).size(), herd = herd}; var all := w.ents.people.size() >= 8
 	await _carried(r); var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close(); if r.get("left", false): return all
 	await until(func(): return Array(DirAccess.get_files_at(out.get_base_dir())).filter(func(q): return q.ends_with(".json")).size() >= 8, 25.0); return all   # nobody leaves before the slowest has looked around
+
+## Two fall where they built. Bot5 bears Bot3 for 4 s and sets them down, so Bot3 lies there until everybody has compared the worlds. Bot4 wakes.
+func _fallen(num: int) -> void:
+	if w.st.players.size() < 5 or num not in [3, 4, 5]: return
+	var p := w.player; var f := w.feature("lazarus")
+	if num < 5: Net.send("took", [200.0, p.p2(), false, ""]); step("fallen", await until(func(): return f.mine(), 10.0))
+	if num == 4: step("awake", await until(func(): return p.target.get("use", "") == "wake", 3.0)); await tap(KEY_E); step("up again", await until(func(): return not p.dead, 12.0))
+	if num != 5: return
+	var id := 0; for q in w.st.players: if q[1] == "Bot3": id = q[0]
+	step("a body", await until(func(): return f.bodies.has(id), 30.0)); var there := func() -> Vector3: return w.ents.people[id].pos
+	await walk(Vector2(there.call().x, there.call().z), 2.0, 40.0); p.weapon = 0; var e := t + 15.0
+	while t < e and w.ents.load_() != id:
+		var d: Vector3 = there.call() - p.pos; p.yaw = atan2(-d.x, -d.z); p.pitch = -0.5; key(KEY_W, d.length() > 1.6); await get_tree().process_frame
+		if p.target.get("use", "") == "bear" and p.target.id == id: key(KEY_W, false); await tap(KEY_E); await wait(0.6)   # longer than a guess lasts: the host agrees
+	key(KEY_W, false); bore = w.ents.load_() == id; p.yaw += PI * 0.5; key(KEY_W, true); await wait(4.0); key(KEY_W, false); bore = bore and w.ents.load_() == id; await tap(KEY_E); step("borne and set down", bore and await until(func(): return w.ents.load_() == 0, 3.0))
+var bore := false
 
 ## Every second bot lifts the one before it and throws them after 2 s. The last one leaves the game with its friend on the shoulder. Then
 ## nobody may hang on somebody who is gone, and all can walk. Only once everybody has compared the worlds: from then on somebody is missing.
 var _looked := {}
 func _carried(r: Dictionary) -> void:
 	var p := w.player; var n: int = w.st.players.size(); var num := String(Net.my_name).to_int(); var ids := {}; for q in w.st.players: ids[String(q[1]).to_int()] = q[0]
-	Net.send("chat", ["looked"]); await until(func(): return _looked.size() >= n, 40.0); p.weapon = 0; r.lifts = num % 2 == 0
+	Net.send("chat", ["looked"]); await until(func(): return _looked.size() >= n, 40.0); p.weapon = 0; r.lifts = num % 2 == 0; r.bore = bore
+	if p.dead: await tap(KEY_E); step("Bot3 up", await until(func(): return not p.dead, 10.0))
 	if r.lifts:
 		var id: int = ids.get(num - 1, 0); var there := func() -> Vector3: return w.ents.people[id].pos if w.ents.people.has(id) else p.pos
-		await walk(Vector2(there.call().x, there.call().z), 2.0, 20.0); var e := t + 15.0
+		await until(func(): return not w.ents.people.get(id, {}).get("dead", false), 15.0); await walk(Vector2(there.call().x, there.call().z), 2.0, 20.0); var e := t + 15.0
 		while t < e and w.ents.load_() != id:
 			var d: Vector3 = there.call() - p.pos; p.yaw = atan2(-d.x, -d.z); p.pitch = -0.15; key(KEY_W, d.length() > 1.6); await get_tree().process_frame
 			if p.target.get("use", "") == "lift" and p.target.id == id: key(KEY_W, false); await tap(KEY_E); await wait(0.6)   # longer than a guess lasts: the host agrees

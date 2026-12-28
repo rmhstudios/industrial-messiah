@@ -1,4 +1,5 @@
 extends Node
+const Door := preload("res://tests/door.gd")
 var fails := 0; var n := 0
 func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
@@ -115,11 +116,11 @@ class IdNet extends OldNet:
 	@rpc("any_peer", "reliable") func _hello(name_: String, version: String) -> void:
 		var id := multiplayer.get_remote_sender_id(); if ready_peers.has(id): return
 		if version.get_slice(" ", 0) != Data.VERSION: _turn_away(id, "Version mismatch: host runs %s" % Data.VERSION); return
-		sim.parts.clear(); _welcome(id, name_, version.get_slice(" ", 1))
+		var had := sim.parts.duplicate(); sim.parts.clear(); _welcome(id, name_, version.get_slice(" ", 1)); sim.parts.merge(had)   # the rules need them with the next second
 ## Two games in one: what the guest is told, "in" or why not, and "" if nobody answers it. Between real connections, since a call with an argument too many is lost there.
 func _knock(host: Node, guest: Node, id: String) -> String:
 	var said := [""]; for q in [["HallA", host], ["HallB", guest]]: var hall := Node.new(); hall.name = q[0]; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); q[1].name = "Net"; hall.add_child(q[1])
-	var port := randi_range(25000, 60000); host.dedicated = true; host.awake = true; host.host({seed = 5, name = "door"}, true, port); guest.who = id; guest.my_name = "Asher"
+	host.dedicated = true; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "door"}, true, p), ok); guest.who = id; guest.my_name = "Asher"
 	guest.message.connect(func(m, _d): if m == "welcome": said[0] = "in"); guest.failed.connect(func(t): said[0] = t); guest.join("127.0.0.1", port)
 	var end := Time.get_ticks_msec() + 5000; while said[0] == "" and Time.get_ticks_msec() < end: await get_tree().process_frame
 	if said[0] == "in": var p: Sim.P = host.sim.players.values()[0]; said[0] = "in as %s, %s" % [p.name, "known" if p.id == host.sim.folk_key(id) and p.id != "" else "not known"]
@@ -133,7 +134,7 @@ func _guest(port: int, name_: String, id: String, word := "") -> Array:
 func test_full() -> void:
 	var was: bool = Settings.temp; Settings.temp = true
 	for word in ["", "manna"]:
-		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port := randi_range(25000, 60000); host.host({seed = 5, name = "inn", lock = word}, true, port)
+		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "inn", lock = word}, true, p), ok)
 		var crew := []; for i in Data.MAX_PLAYERS: crew.append(await _guest(port, "P%d" % i, "%016x" % (16 + i), word))
 		ok(crew.all(func(g): return g[1] == "in") and host.sim.players.size() == 8, "a full crew: %s" % [crew.map(func(g): return g[1])])
 		var lost: Node = crew[3][0]; var line = lost.multiplayer.multiplayer_peer; lost.multiplayer.multiplayer_peer = null; for p: Sim.P in host.sim.players.values(): if p.name == "P3": p.heard = Time.get_ticks_msec() - 3000   # no goodbye: the host still believes in the line
@@ -143,6 +144,12 @@ func test_full() -> void:
 		line.close(); for q in crew + [back, ninth, twice]: q[0].get_parent().free()
 		hall.free()
 	Settings.temp = was
+## Somebody else has the port: the next one will do, and a guest comes in all the same. What is no matter of ports fails the test, once.
+func test_port_taken() -> void:
+	var was: bool = Settings.temp; Settings.temp = true; var New: GDScript = load("res://scripts/net.gd"); var other := PacketPeerUDP.new(); var said := []; var no := func(c: bool, what: String) -> void: said.append([c, what])
+	seed(7); var port := Door.open(func(p): return other.bind(p), ok); seed(7); var got: String = await _knock(New.new(), New.new(), "00000000000000aa"); ok(Door.tried > 1 and got == "in as Asher, known", "port %d is taken, %d tried: \"%s\"" % [port, Door.tried, got])
+	randomize(); other.close(); ok(Door.open(func(_p): return "No room", no) == 0 and Door.tried == 1 and said == [[false, "a port opens: No room"]], "no port helps there: %s" % [said])
+	said.clear(); ok(Door.open(func(_p): return ERR_CANT_CREATE, no) == 0 and said.size() == 1 and not said[0][0], "nor when all are in use: %s" % [said]); Settings.temp = was
 ## Old and new hosts and guests, all with the same number: whoever does not fit is told so, and nobody waits for ever.
 func test_hello() -> void:
 	var was: bool = Settings.temp; Settings.temp = true; var New: GDScript = load("res://scripts/net.gd"); var A := "00000000000000aa"; var V := Data.VERSION; var B: String = New.build(); var other: String = New.OTHER; ok(other.contains(V) and not other.contains("mismatch"), "in plain words: %s" % other); ok(B.length() == 8 and B == New.build() and not B.contains(" "), "a short word for this build: %s" % B)
@@ -156,7 +163,7 @@ func test_hello() -> void:
 func test_word() -> void:
 	var was: bool = Settings.temp; Settings.temp = true; var id := "%016x" % 77
 	for alone in [true, false]:
-		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = alone; host.awake = true; var port := randi_range(25000, 60000); host.host({seed = 5, name = "inn"}, true, port)
+		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = alone; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "inn"}, true, p), ok)
 		var s: Sim = host.sim; var c: Sim.P = s.players.get(1); var name := "a server" if alone else "a host who plays"
 		if c == null: c = s.join(9, "Cain")
 		else: ok(not c.fair, "the host before their world stands"); host.send("fair", [true])
@@ -310,6 +317,24 @@ func test_leaves() -> void:
 	ok(now[R] == fig and now[K] == 0 and range(now.size()).all(func(i): return i in [R, K] or now[i] == had[i]), "leaves instead, all else stays: %s, %s" % [had, now]); g.wear(b, other, 2); g.wear(a, other, 1); while not g.dressed(): OS.delay_msec(5); g._arrive()
 	ok(g._on[a].parts[R] == fig and g._on[b].parts[R] == fig, "who comes or changes is clothed the same"); g.dress(false); g.wear(c, other, 3); while not g.dressed(): OS.delay_msec(5); g._arrive()
 	ok(g._on[a].parts == g._on[c].parts and g._on[b].parts == g._on[c].parts and g._on[c].parts[R] not in [0, fig], "then everybody has what they chose"); ok(Look.PARTS[Look.ROBE].size() == 6 and Look.PARTS[Look.CLOAK].size() == 2 and not Look.PARTS[Look.ROBE].has(Figures.LEAVES), "nobody can choose them"); g.free()
+## Somebody puts on the same as another whose clothes are loaded but not on yet: both wear them.
+func test_same_clothes() -> void:
+	var g := Figures.new(); add_child(g); var a := g.nat.spawn(0, 1.0); var b := g.nat.spawn(0, 1.0); var look := Look.any(9); look[Look.ROBE] = 3; look[Look.CLOAK] = 1; g.wear(a, look, 1)
+	while g._coming.keys().any(func(k): return ResourceLoader.load_threaded_get_status("res://assets/models/wear/%s.glb" % k) == ResourceLoader.THREAD_LOAD_IN_PROGRESS): OS.delay_msec(5)
+	g.wear(b, look, 2); while not g.dressed(): g._arrive()
+	ok(g._on[a].parts == g._on[b].parts and g._on[a].parts[Look.PARTS.keys().find(Look.ROBE)] > 0, "both: %s, %s" % [g._on[a].parts, g._on[b].parts]); g.free()
+## Called forth in linen, one person alone: over fig leaves, never dyed, no slime on it, and in no look.
+func test_linen() -> void:
+	var g := Figures.new(); add_child(g); var a := g.nat.spawn(0, 1.0); var b := g.nat.spawn(0, 1.0); var look := Look.dyed(Look.any(4), Color("5f8fd0")); look[Look.ROBE] = 2; look[Look.CLOAK] = 1; look[Look.HAIR] = 1; look[Look.BEARD] = 2; look[Look.CROWN] = 5; look[Look.TRIM] = 3
+	var wait := func() -> void: while not g.dressed(): OS.delay_msec(5); g._arrive()
+	g.wear(a, look, 1); g.wear(b, look, 2); wait.call(); var had: PackedInt32Array = g._on[a].parts.duplicate(); var row: int = g._on[a].row; var S := Look.PARTS.keys()
+	var pal := func() -> Array: return range(16).map(func(i): return g._paint.get_pixel(i, row))
+	var was: Array = pal.call(); var at := func(k: int) -> int: return g._on[a].parts[S.find(k)]
+	g.wrap(1, true); ok(at.call(Look.ROBE) == g._made.robe_linen and at.call(Look.CROWN) == g._made.crown_linen and at.call(Look.HAIR) == 0 and at.call(Look.BEARD) == 0 and at.call(Look.CLOAK) == 0 and at.call(Look.LIGHT) == had[S.find(Look.LIGHT)], "strips from head to foot, and the light stays"); ok(g._on[b].parts == had, "nobody else")
+	var linen: Array = pal.call(); var dye: Color = linen[5].linear_to_srgb() - Color("efe2c8"); ok(absf(dye.r) + absf(dye.g) + absf(dye.b) < 0.01 and linen[11].a == 0.0, "undyed, without a pattern: %s" % linen[5]); ok(linen[0].is_equal_approx(was[0]) and linen[12].is_equal_approx(was[12]) and linen[13].is_equal_approx(was[13]), "the same skin and face")
+	g.soil(1, true); ok(pal.call() == linen, "no slime on it"); g.dress(true); ok(at.call(Look.ROBE) == g._made.robe_linen and g._on[b].parts[S.find(Look.ROBE)] == g._made.robe_leaves, "over fig leaves"); g.dress(false); g.wear(a, look, 1); ok(at.call(Look.ROBE) == g._made.robe_linen, "whoever changes keeps it on")
+	g.wrap(1, false); ok(g._on[a].parts == had, "back in what they wore"); ok(pal.call()[6] != was[6], "now the slime shows"); g.soil(1, false); ok(pal.call() == was, "and comes off"); for l: Array in Look.PARTS.values(): ok(not l.any(func(q): return "linen" in q[0]), "nobody can choose it")
+	g.free()
 ## You alone in a world with streams, for what needs no friend: {s, w, p, f, go: runs both sides so many seconds, key: a key down or up, put: something built there}
 func _shore(at: Vector2) -> Dictionary:
 	var s := Sim.new(5); Stage.rich(s, 9, false); s.trust = true; var a := s.join(1, "Asher"); Settings.temp = true; a.pos = s.terrain.at(at); Net.sim = s; Net.ready_peers = {}; var w := World.new(); add_child(w); w.set_process(false)
@@ -325,6 +350,17 @@ func _shore(at: Vector2) -> Dictionary:
 	var put := func(type: String, t: Vector2i, rot := 0) -> Factory.B: var b := s.fac.add(type, t, rot); ok(b != null, "room for %s at %s" % [type, t]); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); return b
 	await get_tree().process_frame; go.call(0.3); return {s = s, w = w, p = p, f = w.feature("carry"), go = go, key = key, put = put}
 func _leave(r: Dictionary) -> void: Net.sim = null; r.s.emit = func(_m, _d, _p = 0): pass
+## The serpent's jaws reach your machine, it says whether you got away, and flies you when you are coughed up.
+func test_swallowed() -> void:
+	var c := Data.erg_center(0); var r := await _shore(c); var s: Sim = r.s; var p: Player = r.p; var a: Sim.P = s.players[1]; s.raid_t = 1e9; s.join(2, "Benjamin").pos = s.terrain.at(c + Vector2(80, 0)); var part: Part = s.parts.jonah
+	var see := func(sec: float, each := Callable()) -> void: r.go.call(sec, func(): r.w.ents.snapshot(s.time, s.ent_snapshot(), 0, 1); if each: each.call())
+	var jaws := func(at: Vector2) -> Sim.Ent: var w := s.spawn("worm", at); w.state = "circle"; w.maxhp = 900.0; w.hp = 900.0; see.call(0.3); w.pos = at; s._bite(w); return w
+	var w: Sim.Ent = jaws.call(p.p2() + Vector2(8, 0)); see.call(0.6, func(): p.dodge_t = 0.3); ok(p.on == 0 and a.on == 0 and a.hp == 100.0 and part.bites == 0, "rolled away"); p.dodge_t = 0.0; s.ents.erase(w.id)
+	run_away_(s, p, c); w = jaws.call(p.p2() + Vector2(8, 0)); run_away_(s, p, c + Vector2(40, 0)); see.call(0.6); ok(a.on == 0 and part.bites == 0, "far away by then"); s.ents.erase(w.id); see.call(4.0)
+	run_away_(s, p, c); w = jaws.call(p.p2() + Vector2(8, 0)); see.call(0.6); ok(p.on == w.id and p.seat == Sim.BELLY and s.in_belly(a) and part.bites == 1, "swallowed")
+	part.out(w.id, "wound"); ok(p.on == 0 and p.tumbling and absf(p.vel.length() - 12.0) < 0.01, "coughed up: %s" % p.vel); var from := p.p2(); see.call(3.0); ok(not p.tumbling and p.grounded and p.p2().distance_to(from) > 5.0 and p.p2().distance_to(from) < 14.0 and p.p2().distance_to(a.p2()) < 0.5 and a.hp == 100.0, "on their feet again, %.1f m away" % p.p2().distance_to(from))
+	_leave(r)
+func run_away_(s: Sim, p: Player, to: Vector2) -> void: p.pos = s.terrain.at(to); s.players[1].pos = p.pos
 ## Two streams that run past each other into machines. Whoever is spat out of one falls into the other, but it does not take them.
 func test_streams_one() -> void: await _streams(0)
 func test_streams_three() -> void: await _streams(1)

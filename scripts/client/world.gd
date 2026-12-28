@@ -6,8 +6,9 @@ var terrain: Terrain; var spice: SpiceField; var fac: Factory; var claims: Array
 var aura: Aura; var garden := Garden.new(); var tv := TerrainView.new(); var sky := SkyView.new(); var builds := BuildView.new(); var figs := Figures.new(); var fx := Fx.new(); var ents := EntView.new(); var player := Player.new(); var hud; var post := ColorRect.new(); var rt
 var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.stuck
 var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
+var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
-const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", bells = "res://scripts/client/features/bells.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", land = "res://scripts/client/features/land.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", bells = "res://scripts/client/features/bells.gd", lazarus = "res://scripts/client/features/lazarus.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -235,7 +236,7 @@ func gone(id: int, violent: bool, quiet := false) -> void:
 
 ## An enemy's blow reaches you. d: [damage, from, melee, who, reach]. You decide what became of it, then tell the host.
 func _struck(d: Array) -> void:
-	if player.dead or player.below() or d[3] and not ents.view.has(d[3]) and d[4] > 0.0: return   # it fell before its swing landed
+	if player.idle() or player.below() or d[3] and not ents.view.has(d[3]) and d[4] > 0.0: return   # it fell before its swing landed
 	if player.dodge_t > 0.0 or d[4] > 0.0 and d[3] and (ents.view[d[3]].pos as Vector2).distance_to(player.p2()) > d[4] + 1.0: return
 	var how := player.guard(d[1]); var n: float = d[0]; var me_ := my_stat()
 	if how == "parry": Pad.buzz(1.0, 0.7, 0.16); tempo.strike(3); _fx("parry", player.pos, 0); ents.parried(d[1]); n = 0.0

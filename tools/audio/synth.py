@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|snap]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|jonah|snap]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -192,6 +192,29 @@ def bone():
     save('smite', mix(d, (0, wood(.2, 330, 26, 2)*1.0), (0, sweep(.14, 830, 780)*np.exp(-T(.14)*34)*.75), (0, dull*.32), (0, filt(noise(.05), 900, 4200)*env(.05, .0005, .04, 3)*.5), *[(.075 + i*.0225 + R.uniform(-.004, .004), wood(.10, R.uniform(900, 1400), 62, 20 + i)*(.42 - .06*i)) for i in range(5)]), .75)
     for i, f in enumerate((1760, 2349, 1976, 2637)): d = .7; b = brass(.62, f, 7) + .18*brass(.62, f*1.19, 11); save(f'bell{i+1}', mix(d, (0, b), (.04, b*.55), (0, filt(noise(.02), 4000, 12000)*env(.02, .0004, .015, 3)*.12)), .45)
     R = keep
+def jonah():
+    """A serpent swallows somebody and coughs them up again: a wet fall and a lid that closes over it, the belly from inside with its slow heart, a palm on wet
+    leather, one long breath that bursts. And the stone that is moved aside when a friend is called forth."""
+    global R; keep, R = R, np.random.default_rng(217); out = lambda x, d, e=.3: x[:int(d*SR)]*np.clip((d - T(d))/e, 0, 1)[:, None]
+    wet = lambda d, n, lo, hi, g: mix(d, *[(R.uniform(0, d - .15), drop(np.exp(R.uniform(np.log(lo), np.log(hi))), R.uniform(.04, .12))*R.uniform(.3, 1)*g) for _ in range(n)])
+    d = 1.3; t = T(.62); f = 50 + 130*(1 - t/.62)**1.6; gl = np.sin(TAU*np.cumsum(f)/SR)*(.55 + .45*np.sin(TAU*np.cumsum(13 - 8*t/.62)/SR))*np.minimum(t/.03, 1)*np.clip((.62 - t)/.12, 0, 1)
+    lid = thump(.45, 96, 36)*1.3 + filt(noise(.45), 90, 700)*env(.45, .003, .22, 3)*.7
+    save('gulp', out(verb(mix(d, (0, sat(gl*1.8)*.8), (.02, filt(noise(.6), 180, 900)*env(.6, .05, None, 1.4)*wobble(.6, 22, .8)*.5), (.05, wet(.6, 16, 260, 900, .30)), (.62, lid)), 1.1, .25, 1500), d), .85)
+    def room(n):
+        def one(c):
+            x = filt(noise(n), 40, 170)*.10*wobble(n, .6, .5)
+            for i in range(int(np.ceil(n/6))): x = x + mix(n, (i*6 + .1 + c*.03, filt(breathe(min(2.9, n - i*6 - .2), 120, 520, .55), None, 700)*.42), (i*6 + 3.1, filt(breathe(min(2.7, max(.3, n - i*6 - 3.2)), 90, 380, .3), None, 520)*.36))
+            for i in range(int(n/1.5)): beat = lambda f, g: (np.sin(TAU*f*T(.34)) + .35*np.sin(TAU*f*2*T(.34)))*env(.34, .018, None, 2.4)*g; x = x + mix(n, (i*1.5 + .05, beat(48, .85)), (i*1.5 + .38, beat(43, .55)))   # forty a minute
+            return x
+        dry = np.stack([one(0), one(1)], 1); far = mix(n, *[(R.uniform(0, n - .3), drop(R.uniform(420, 1300), R.uniform(.07, .13))*R.uniform(.05, .15)) for _ in range(int(n*.9))]); return dry + verb(far, 2.6, .85, 2600)[:len(dry)]
+    save('belly', ring(12., 2.4, room), .6, 3, None)
+    d = .4; save('slap', mix(d, (0, filt(noise(.09), 300, 2600)*env(.09, .0006, .07, 3)*1.1), (0, thump(.34, 170, 62, 8)*1.0), (.004, filt(sat(sweep(.2, 330, 150, 6)*2)*env(.2, .001, None, 3), 120, 1200)*.45), (.03, wet(.3, 6, 400, 1300, .16))), .7)
+    d = 1.5; t = T(.74); cut = 150*(12 ** (t/.74)); x = noise(.74); y = np.zeros(len(x)); lo = 0.; bp = 0.
+    for i in range(len(x)): g = 2*np.sin(np.pi*cut[i]/SR); lo += g*bp; hi_ = x[i] - lo - .55*bp; bp += g*hi_; y[i] = bp   # one breath whose colour climbs
+    burst = filt(noise(.5), 200, 5200)*env(.5, .002, .30, 3)*1.5 + mix(.5, (0, thump(.4, 130, 45)*1.2)); spill = filt(noise(.7), 500, 4200)*env(.7, .01, None, 2.2)*wobble(.7, 24, .7)*.5
+    save('cough', out(verb(mix(d, (0, y*(t/.74)**1.7*.55), (.10, sat(sweep(.64, 70, 190, 1.2)*(T(.64)/.64)**1.5*1.6)*.5), (.74, burst), (.78, spill), (.80, wet(.65, 22, 300, 1500, .35))), 1.2, .2, 3500), d), .85)
+    d = 2.8; grind = filt(noise(.6), 60, 420)*env(.6, .06, .5, 1.3)*wobble(.6, 30, .85)*1.6 + filt(noise(.6)*(R.random(int(.6*SR)) < .05), 500, 2600)*env(.6, .06, .5, 1.5)*1.6 + mix(.6, (.46, thump(.14, 80, 45)*.8)); sing = lambda f, n, s: voice(f, n, s, (480, 980, 2400))*np.sin(np.pi*np.clip(T(n)/n, 0, 1))**.7
+    save('rise', out(verb(mix(d, (0, grind), (.50, breathe(.62, 500, 2600, .75)*.35), (1.00, sing(293.7, .85, 1)*.30), (1.38, sing(440, .95, 2)*.30), (1.80, sing(587.3, 1., 3)*.34)), 2.2, .45, 4200), d, .5), .7); R = keep
 def loops():
     d = 22.; save('wind', np.stack([filt(noise(d), 90, 620)*wobble(d, .5, .8) + .35*filt(noise(d), 700, 1500)*wobble(d, .8, .95)**2 for _ in (0, 1)], 1), .5, 3, True)
     d = 16.; save('storm', np.stack([sat(filt(noise(d), 70, 1300)*wobble(d, 1.1, .6)*1.4) + .6*filt(noise(d), 1600, 6000)*wobble(d, 2.5, .7) for _ in (0, 1)], 1), .75, 3, True)
@@ -215,4 +238,4 @@ def silver():
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, snap=snap)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, jonah=jonah, snap=snap)[a]()

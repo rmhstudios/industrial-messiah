@@ -6,7 +6,7 @@ const H := Data.HERD; const F := Data.FEARS; const G := Data.HELPS
 const KINDS := ["lamb", "hart", "fox", "hare", "dove", "raven", "ass", "lion"]   ## as in `Data.BEASTS`, the place is the number in the herd
 const LETTERS := 24; const FAR := 2.0   ## FAR: metres more than the client allows itself, for what it shows is a moment old
 var herd: NativeHerd               ## null until the first tick or the first who joins
-var names := {}                    ## kind -> [name, who gave it, day]
+var given := {}                    ## kind -> [name, who gave it, day]
 var asks := {}                     ## kind -> [peer who is finding a name for it, seconds left]
 var tame := {}                     ## name of a person -> kind that is theirs, also while they are away
 var mine := {}                     ## peer -> number of their beast in the herd
@@ -18,8 +18,8 @@ var _sent := {}; var _abed := {}; var _looked := {}; var _roared := {}; var _cri
 func _open() -> void:
 	if herd: return
 	herd = NativeHerd.new(); _rng.seed = s.seed + 13; s.parts.land.level(); herd.setup(s.terrain.nat, s.parts.land.nat, s.seed + 13, Data.herd_nums())
-## Walks on their own feet, so that a beast can come along. The only place that says so.
-func afoot(p: Sim.P) -> bool: return p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0 and not s._safe(p)
+## Where a beast can come along. Of whoever has fallen, sits, is sold or swallowed it waits where it is. The only place that says so.
+func afoot(p: Sim.P) -> bool: return p.dead <= 0.0 and s.afoot(p) and not s._safe(p)
 ## The number of their beast if it is of this kind, else 0.
 func helper(p: Sim.P, kind: String) -> int: return mine.get(p.peer, 0) if tame.get(p.name) == kind else 0
 func _at(id: int) -> Vector2: var r := herd.row(id); return Vector2(r[1], r[2]) if r else Vector2.INF
@@ -40,17 +40,17 @@ static var _re: RegEx
 static func _tags() -> RegEx:
 	if _re == null: _re = RegEx.create_from_string("\\[[^\\[\\]]*\\]|<[^<>]*>")
 	return _re
-func called(kind: String) -> String: return names[kind][0] if names.has(kind) else "a beast without a name"
+func called(kind: String) -> String: return given[kind][0] if given.has(kind) else "a beast without a name"
 static func many(n: String) -> String: return n + "s"
 ## Why this kind cannot be called that, or "".
 func _wrong(kind: String, name: String) -> String:
 	if name.length() < 2: return "Two letters at least"
-	var low := name.to_lower(); for k in names: if k != kind and names[k][0].to_lower() == low: return "That name is taken"
+	var low := name.to_lower(); for k in given: if k != kind and given[k][0].to_lower() == low: return "That name is taken"
 	for p: Sim.P in s.players.values(): if not p.fair and clean(p.name).to_lower() == low: return "%s would rather not be a beast" % p.name
 	return ""
 func _ask(p: Sim.P, id: int) -> void:
 	var r := herd.row(id); if r.is_empty() or Vector2(r[1], r[2]).distance_to(p.p2()) > H.name + FAR: return
-	var kind: String = KINDS[int(r[0])]; if names.has(kind): return
+	var kind: String = KINDS[int(r[0])]; if given.has(kind): return
 	if asks.has(kind) and asks[kind][0] != p.peer: s.emit.call("naming", [kind, false, s.players[asks[kind][0]].name, asks[kind][1]], p.peer); return
 	_drop(p); asks[kind] = [p.peer, H.name_time]; s.emit.call("naming", [kind, true, p.name, H.name_time], p.peer)
 ## Whatever they were finding a name for is free again.
@@ -58,21 +58,21 @@ func _drop(p: Sim.P) -> void: for k in asks.keys(): if asks[k][0] == p.peer: ask
 func _give(p: Sim.P, kind: String, text: String) -> void:
 	if not asks.has(kind) or asks[kind][0] != p.peer: return
 	var name := clean(text); var no := _wrong(kind, name); if no != "": s.toast(no, "bad", p.peer); return
-	asks.erase(kind); names[kind] = [name, p.name, s.day()]; s.emit.call("named", [kind, name, p.name], 0); s.happen("named", p.name, [kind, name])
+	asks.erase(kind); given[kind] = [name, p.name, s.day()]; s.emit.call("named", [kind, name, p.name], 0); s.happen("named", p.name, [kind, name])
 ## The host puts right what somebody called it, or takes the name away.
 func _rename(p: Sim.P, kind: String, text: String) -> void:
 	if p != s.chief() or not kind in KINDS: return
 	if text == "":
-		if names.erase(kind): s.emit.call("named", [kind, "", p.name], 0)
+		if given.erase(kind): s.emit.call("named", [kind, "", p.name], 0)
 		return
 	var name := clean(text); var no := _wrong(kind, name); if no != "": s.toast(no, "bad", p.peer); return
-	var was: Array = names.get(kind, ["", p.name, s.day()]); if was[0] == name: return
-	asks.erase(kind); names[kind] = [name, was[1], was[2]]; s.emit.call("named", [kind, name, p.name], 0)
+	var was: Array = given.get(kind, ["", p.name, s.day()]); if was[0] == name: return
+	asks.erase(kind); given[kind] = [name, was[1], was[2]]; s.emit.call("named", [kind, name, p.name], 0)
 
 # ---------------------------------------------------------------- one of their own
 func _tame(p: Sim.P, id: int) -> void:
 	var r := herd.row(id); if r.is_empty() or r[5] != 0.0 or mine.has(p.peer) or p.pack.get("raw_spice", 0) < H.price or Vector2(r[1], r[2]).distance_to(p.p2()) > H.tame + FAR: return
-	var kind: String = KINDS[int(r[0])]; if not names.has(kind): return
+	var kind: String = KINDS[int(r[0])]; if not given.has(kind): return
 	p.pack.raw_spice -= H.price; if p.pack.raw_spice <= 0: p.pack.erase("raw_spice")
 	herd.tame(id, p.peer); mine[p.peer] = id; tame.erase(p.name); tame[p.name] = kind; s.toast(Data.BEASTS[kind].say % called(kind), "good", p.peer)
 	if tame.size() > Sim.FOLK: for n: String in tame: if not s.players.values().any(func(q): return q.name == n): tame.erase(n); _found.erase(n); break
@@ -129,7 +129,7 @@ func second() -> void:
 	_prick()
 ## By the bed of its person for the night, as long as they are not far from it.
 func _rest(p: Sim.P, id: int, night: bool) -> void:
-	var b: Factory.B = s.fac.all.get(s.beds.get(p.name, 0)); var there := night and b != null and b.kind == "bed" and b.center().distance_to(p.p2()) < G.bed; if there == _abed.has(p.peer): return
+	var b: Factory.B = s.fac.all.get(s.beds.get(p.name, 0)); var there := night and afoot(p) and b != null and b.kind == "bed" and b.center().distance_to(p.p2()) < G.bed; if there == _abed.has(p.peer): return
 	if not there: _abed.erase(p.peer); herd.bed(id, Vector2.INF); return
 	_abed[p.peer] = true; var at := b.center(); for d: Vector2i in Factory.DIRS: var t := b.pos + d; if s.fac.at(t) == null and s.fac.edge(b.pos, t) == null: at += Vector2(d) * 1.4; break
 	herd.bed(id, at)
@@ -177,15 +177,15 @@ func flinched(e: Sim.Ent) -> void:
 # ---------------------------------------------------------------- told and kept
 func swift(p: Sim.P) -> PackedByteArray: return herd.rows(p.p2(), H.hear) if herd else PackedByteArray()
 func state() -> Dictionary:
-	if names.is_empty() and mine.is_empty(): return {}
+	if given.is_empty() and mine.is_empty(): return {}
 	var l := {}; for peer: int in mine: l[peer] = [mine[peer], tame[s.players[peer].name]]
-	return {names = names, tame = l}
+	return {names = given, tame = l}
 func hello(_p: Sim.P) -> Dictionary: return state()
-func keep() -> Dictionary: return {names = names.duplicate(true), tame = tame.duplicate(), fox = _found.duplicate()} if names or tame else {}
+func keep() -> Dictionary: return {names = given.duplicate(true), tame = tame.duplicate(), fox = _found.duplicate()} if given or tame else {}
 func take(d: Dictionary) -> void:
-	names = {}; tame = {}; _found = {}; asks = {}
+	given = {}; tame = {}; _found = {}; asks = {}
 	if d.get("names") is Dictionary: for k in d.names:
 		var v: Variant = d.names[k]; if not str(k) in KINDS or not v is Array or v.size() != 3 or not v[0] is String or not v[1] is String or not v[2] is int: continue
-		var n := clean(v[0]); if n.length() >= 2 and not names.values().any(func(q): return q[0].to_lower() == n.to_lower()): names[str(k)] = [n, v[1], v[2]]
+		var n := clean(v[0]); if n.length() >= 2 and not given.values().any(func(q): return q[0].to_lower() == n.to_lower()): given[str(k)] = [n, v[1], v[2]]
 	if d.get("tame") is Dictionary: for k in d.tame: if tame.size() < Sim.FOLK and d.tame[k] is String and d.tame[k] in KINDS: tame[str(k)] = d.tame[k]
 	if d.get("fox") is Dictionary: for k in d.fox: if tame.get(str(k)) == "fox" and d.fox[k] is float and is_finite(d.fox[k]): _found[str(k)] = clampf(d.fox[k], 0.0, G.fox.every)

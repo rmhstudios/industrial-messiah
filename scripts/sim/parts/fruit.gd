@@ -36,7 +36,7 @@ func give(gift: String) -> bool:
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "bite": return false
-	if p.dead > 0.0 or p.vehicle or p.worm or a.is_empty() or not a[0] is int or not at.is_finite() or p.p2().distance_to(at) > Data.FRUIT.reach + (5.0 if s.trust else 0.0): return true
+	if p.dead > 0.0 or p.vehicle or p.worm or p.on > 0 or a.is_empty() or not a[0] is int or not at.is_finite() or p.p2().distance_to(at) > Data.FRUIT.reach + (5.0 if s.trust else 0.0): return true
 	if not s.rules.fruit_free and p != s.chief(): s.toast("Only the host may eat", "bad", p.peer); return true
 	if hang.is_empty() or hang[2] != a[0]: s.toast("Nothing was left", "info", p.peer); return true
 	var gift: String = hang[0]; var curse: String = hang[1]; hang = []; eaten[gift] = eaten.get(gift, 0) + 1; curses[curse] = Data.FRUIT.curse; s.mods_changed()

@@ -120,6 +120,9 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `swung` | yaw | A jawbone was swung, whether it met anybody or not |
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
 | `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right |
+| `swallowed` | | A serpent swallowed them whole |
+| `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
+| `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.
@@ -209,6 +212,12 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 **A recipe or item**: a row in `Data.RECIPES` or `Data.ITEMS`. The interface, network and saves follow.
 
 **A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either. On the client, whoever climbs on or off by themselves goes through `Player.climb(request, args, entity, seat, at)`: it shows the result at once and then asks the host how things stand, so a part that refuses need not say so. Never call `be_held` for that, a refusal would leave them sitting there for good. Who drives carries nobody, getting in sets them down. Riders and those who sit may. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
+
+Seats from `Sim.BELLY`, 100, on are in the belly of a serpent (`Data.JONAH.places` of them). They have no row: the feature `jonah` says where they are, in a room under the ground, and nobody outside sees who sits there. `Sim.in_belly(p)` asks for it.
+
+**A danger for people on the ground**: ask `Sim.afoot(p)`. True for who stands on their own feet or hangs over a friend's shoulder, not for who drives, rides, sits or was swallowed.
+
+**Other words than a name over somebody**: `World.titles[peer] = [text, metres above them, colour]`, and `erase` it again. The features `jonah` and `lazarus` do.
 
 **A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". Something it changes for the whole world: `Sim.mod`, see "Changing how the world runs". A key: see below. A rule for the host: a row in `Data.RULES`, see "World rules". Its keys go into the README with it. The new row in `Sim.PARTS` also keeps builds without the feature out of worlds that have it. A message or action that changes without a new part needs `Net.WIRE` raised by one, see "Same number, other build" in `docs/NETWORKING.md`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
 

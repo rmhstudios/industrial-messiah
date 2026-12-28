@@ -56,10 +56,9 @@ func _flew(who: Sim.P, by: Sim.P, names: Array) -> void:
 ## One swing is one line, whoever it met. Online their machines answer one after the other, so it waits for them, but not for long.
 func _said(w: Dictionary) -> void:
 	if w.hold or w.t < GATHER - 0.001 and _open.values().any(func(o): return is_same(o.swing, w)): return
-	if w.smote: s.toast("%s smote %s with the jawbone of an ass." % [w.by, _names(w.smote)])
-	if w.turned: s.toast("%s turned the jawbone upon %s." % [_names(w.turned), w.by])
+	if w.smote: s.toast("%s smote %s with the jawbone of an ass." % [w.by, names(w.smote)])
+	if w.turned: s.toast("%s turned the jawbone upon %s." % [names(w.turned), w.by])
 	w.smote = []; w.turned = []; _swings = _swings.filter(func(l): return not is_same(l, w))
-static func _names(l: Array) -> String: return l[0] if l.size() == 1 else ", ".join(l.slice(0, -1)) + " and " + l[-1]
 
 # ---------------------------------------------------------------- raiders
 func _throw(p: Sim.P, e: Sim.Ent, dir: Vector2) -> void:

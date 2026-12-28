@@ -38,6 +38,7 @@ const AHEAD: [(f32, f32); 8] = [(0.0, 0.0), (0.45, 0.0), (1.1, 1.0), (1.9, 4.6),
 const LEAP: [(f32, f32); 7] = [(0.45, -6.4), (1.1, 7.0), (1.9, 19.0), (2.7, 24.0), (3.5, 18.0), (4.25, 2.3), (5.0, 3.0)];
 const SLAM: f32 = 4.25;
 const CYCLE: f32 = 18.0; // metres it crawls from one contraction to the next
+const BELLY: usize = 11; // the ring that whoever is swallowed ends up in
 const REACH: f32 = 1.45; // metres a ring slides ahead of the crawl and back, so that it nearly stands still when it presses down
 
 #[derive(Clone, Copy, PartialEq)]
@@ -46,7 +47,7 @@ enum Does { Come, Burst, Circle, Carry, Go, Die }
 /// How fast the simulation moves it.
 fn pace(d: Does) -> f32 { match d { Does::Come => 15.0, Does::Circle => 9.0, Does::Carry => 21.0, Does::Go => 12.0, _ => 0.0 } }
 
-struct Worm { way: VecDeque<(Vector3, Vector3)>, does: Does, from: f32, high: f32, look: Vector3, aim: Vector3, head: Vector3, ring: [Vector3; RINGS], up: [Vector3; RINGS], fat: [f32; RINGS], gone: f32, yaw: f32, turn: f32, sway: f32, crawl: f32, fall: f32, since: f32, thud: f32, off: Vector3, base: Vector3, slip: Vector2, arch: f32, grip: Vector3, big: f32, under: bool }
+struct Worm { way: VecDeque<(Vector3, Vector3)>, does: Does, from: f32, high: f32, look: Vector3, aim: Vector3, head: Vector3, ring: [Vector3; RINGS], up: [Vector3; RINGS], fat: [f32; RINGS], gone: f32, yaw: f32, turn: f32, sway: f32, crawl: f32, fall: f32, since: f32, thud: f32, off: Vector3, base: Vector3, slip: Vector2, arch: f32, grip: Vector3, big: f32, under: bool, full: Vector2, throw: Vector2, beat: f32 }   // full: how much is swallowed, and at which ring. throw: the writhing, as it is and as it is to be
 
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
@@ -64,7 +65,7 @@ impl NativeWorms {
         let Some(l) = &self.land else { return Transform3D::IDENTITY }; let l = l.bind(); let dt = dt.clamp(0.0, 0.1);
         let does = match state.to_string().as_str() { "emerge" => Does::Burst, "circle" => Does::Circle, "ride" => Does::Carry, "leave" => Does::Go, "die" => Does::Die, _ => Does::Come };
         let f = Vector3::new(-yaw.sin(), 0.0, -yaw.cos()); let side = f.cross(Vector3::UP); let low = -thick * 1.55; let lie = thick * 0.5; let first = !self.w.contains_key(&id);
-        let w = self.w.entry(id).or_insert_with(|| { let high = match does { Does::Come | Does::Burst => low, _ => lie }; Worm { way: VecDeque::new(), does, from: high, high, look: f, aim: f, head: Vector3::ZERO, ring: [Vector3::ZERO; RINGS], up: [Vector3::UP; RINGS], fat: [1.0; RINGS], gone: 0.0, yaw, turn: 0.0, sway: 0.0, crawl: 0.0, fall: 0.0, since: 0.0, thud: 9.0, off: Vector3::ZERO, base: Vector3::ZERO, slip: Vector2::ZERO, arch: 0.0, grip: Vector3::ZERO, big, under: false } });
+        let w = self.w.entry(id).or_insert_with(|| { let high = match does { Does::Come | Does::Burst => low, _ => lie }; Worm { way: VecDeque::new(), does, from: high, high, look: f, aim: f, head: Vector3::ZERO, ring: [Vector3::ZERO; RINGS], up: [Vector3::UP; RINGS], fat: [1.0; RINGS], gone: 0.0, yaw, turn: 0.0, sway: 0.0, crawl: 0.0, fall: 0.0, since: 0.0, thud: 9.0, off: Vector3::ZERO, base: Vector3::ZERO, slip: Vector2::ZERO, arch: 0.0, grip: Vector3::ZERO, big, under: false, full: Vector2::ZERO, throw: Vector2::ZERO, beat: 0.0 } });
         let fresh = first || w.does != does; if fresh {
             // Something this heavy does not change its pace in an instant: it lags behind the simulation, or runs on, and makes up for it.
             if !first && !matches!(does, Does::Burst) && !matches!(w.does, Does::Burst) { w.slip.y += pace(w.does) - pace(does); }
@@ -132,13 +133,17 @@ impl NativeWorms {
         }
         for (k, stiff) in [(0, 0.92), (1, 0.66), (2, 0.36), (3, 0.14)] { let line = p - w.look * (neck + GAP * big * k as f32); c[k] = c[k].lerp(line, stiff); }   // the neck goes on where the skull ends
         for _ in 0..3 { let mut a = p - w.look * (neck - GAP * big); for k in 0..RINGS - 1 { let q = c[k]; c[k] = q * 0.5 + (a + c[k + 1]) * 0.25; a = q; } }
-        for k in 0..RINGS { w.ring[k] = c[k] + Vector3::UP * lift[k]; }
+        let swell = |k: usize| 0.45 * w.full.x * bell((k as f32 - w.full.y) / 2.2); w.beat += dt; w.throw.y *= (-2.2 * dt).exp(); w.throw.x += (w.throw.y - w.throw.x) * near(30.0, dt);
+        for k in 0..RINGS {
+            let toss = (9.0 * w.beat - 0.8 * k as f32).sin() * 1.1 * big * w.throw.x * bell((k as f32 - BELLY as f32) / 6.0); let across = if w.throw.x > 1e-3 { (c[k.max(1) - 1] - c[(k + 1).min(RINGS - 1)]).cross(Vector3::UP).try_normalized().unwrap_or(side) } else { Vector3::ZERO };
+            w.ring[k] = c[k] + Vector3::UP * (lift[k] + 0.4 * swell(k) * R / SIZE * size[k]) + across * toss;   // what has swollen still lies on the ground
+        }
         let mut d = [f; RINGS]; let mut gap = [1.0; RINGS]; let nape = p - w.look * (neck - GAP * big);
         for k in 0..RINGS { let a = if k == 0 { nape } else { w.ring[k - 1] }; let b = if k + 1 < RINGS { w.ring[k + 1] } else { w.ring[k] * 2.0 - a }; d[k] = (a - b).try_normalized().unwrap_or(f); gap[k] = a.distance_to(b) / (GAP * size[k] / SIZE * 2.0); }
         w.under = true;
         for k in 0..RINGS {
             let bend = d[(k + 2).min(RINGS - 1)].cross(d[k.max(2) - 2]).y * 0.25; let f_ = [-3.0, -1.5, 0.0, 1.5, 3.0].iter().fold(Vector3::ZERO, |q, o| { let (i, u) = find((dist[k] + o * big).max(0.0)); let n = way.len() - 1; q + way[i.max(1).min(n + 1) - 1].1.lerp(way[i.min(n)].1, u) }).try_normalized().unwrap_or(f); let flat = Vector3::new(d[k].x, 0.0, d[k].z); let f_ = f_.lerp(flat.try_normalized().unwrap_or(f_), s(0.2, 0.6, flat.length())).try_normalized().unwrap_or(f_); let (x, up) = frame(d[k], f_, (-bend * 1.0).clamp(-0.3, 0.3) * w.sway.min(1.0)); w.up[k] = up;
-            let z = gap[k].clamp(0.8, 1.35); let fat = z.powf(-0.4); w.fat[k] = fat; let q = w.ring[k]; if q.y > l.height(q.x, q.z) - size[k] * 3.1 { w.under = false; }
+            let z = gap[k].clamp(0.8, 1.35); let fat = z.powf(-0.4) * (1.0 + 0.45 * w.full.x * bell((k as f32 - w.full.y) / 2.2)); w.fat[k] = fat; let q = w.ring[k]; if q.y > l.height(q.x, q.z) - size[k] * 3.1 { w.under = false; }
             if self.xf.len() < MAX { let wide = size[k] * fat; self.xf.push(Transform3D::new(Basis::from_cols(x * wide, up * wide, -d[k] * (size[k] * z)), q)); }
         }
         let (x, up) = frame(w.look, f, 0.0); Transform3D::new(Basis::from_cols(x * unit, up * unit, -w.look * unit), p)
@@ -153,6 +158,12 @@ impl NativeWorms {
     }
     /// Where a rider stands. Follows from the ring, so nobody slides over it.
     #[func] fn seat(&self, id: i64) -> Vector3 { self.w.get(&id).map_or(Vector3::ZERO, |w| w.ring[RIDER] + w.up[RIDER] * (BACK * w.fat[RIDER] * w.big)) }
+    /// Somebody is in it: from now on ring `ring` is wider, `k` from 0 to 1, and those beside it a little.
+    #[func] fn bulge(&mut self, id: i64, k: f32, ring: f32) { if let Some(w) = self.w.get_mut(&id) { w.full = Vector2::new(k.clamp(0.0, 1.0), ring); } }
+    /// Struck from inside.
+    #[func] fn writhe(&mut self, id: i64) { if let Some(w) = self.w.get_mut(&id) { w.throw.y = 1.0; } }
+    /// The middle of the ring they are in, level, looking the way it goes.
+    #[func] fn belly(&self, id: i64) -> Transform3D { self.w.get(&id).map_or(Transform3D::IDENTITY, |w| { let d = w.ring[BELLY - 1] - w.ring[BELLY + 1]; Transform3D::new(Basis::from_axis_angle(Vector3::UP, (-d.x).atan2(-d.z)), w.ring[BELLY]) }) }
     #[func] fn known(&self, id: i64) -> bool { self.w.contains_key(&id) }
     #[func] fn head(&self, id: i64) -> Vector3 { self.w.get(&id).map_or(Vector3::ZERO, |w| w.head) }
     #[func] fn count(&self) -> i64 { self.xf.len() as i64 }

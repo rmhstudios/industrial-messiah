@@ -21,6 +21,7 @@ func host(b) -> void:
 	# 2. a chariot, with the guest on its cart
 	var y: int = _rail._row(s); if not b.ok(y > 0, "room for a track"): return
 	for k in ["steel", "plate", "motor", "gear"]: s.storage[k] = 400   # with nothing to keep it in, all but 60 is gone a moment later
+	_put(b, Vector2(-3, y * 2 + 6)); await b.wait(0.3)   # nobody builds from afar
 	b.w.guess.act("line", ["track", range(-17, 18).map(func(x): return [Vector2i(x, y), 1])]); b.w.guess.act("build", ["stop", Vector2i(-2, y - 4), 1]); var c: Feature = b.w.feature("chariots"); await b.until(func(): return not c.stops.is_empty(), 3, "the stop to have a name")
 	var stop: Factory.B = s.fac.machines.filter(func(o): return o.kind == "stop")[0]; Net.send("chariot_buy", [stop.id]); await b.until(func(): return _rail._id(b) != 0 and b.w.ents.view.has(_rail._id(b)), 3, "the chariot"); b.mark("bought")
 	await b.wait_mark("seated", 25); var e: Dictionary = b.w.ents.view[_rail._id(b)]; _put(b, e.pos + Vector2(0, 3.0)); await b.wait(0.2); await b.look_at(b.w.terrain.at(e.pos) + Vector3.UP); await b.press(KEY_E); await b.until(func(): return p.on == e.id and p.seat == 8, 1, "the reins")

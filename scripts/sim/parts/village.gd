@@ -38,7 +38,8 @@ func _shake(p: Sim.P) -> void:
 	s.parts.carry.count(who); s.parts.carry.blame[who.peer] = [p.name, s.time]; s.holder_gone(-who.peer); s.let_go(who, who.pos); s.emit.call("flung", [v, p.peer], who.peer)
 	s.toast("%s shook %s off the serpent." % [p.name, who.name]); s.happen("thrown", p.name, [who.name])
 
-func tick(_dt: float) -> void:
+func tick(dt: float) -> void:
+	var hull_ := _hull(); if hull_: hull(hull_, dt)   # also while it stands: it settles
 	for p: Sim.P in s.players.values():
 		if p.on <= 0 or p.seat >= Sim.BELLY: continue
 		var e: Sim.Ent = s.ents.get(p.on); if e and e.kind == "worm" and e.driver == 0: s.let_go(p, p.pos)   # without its rider a serpent carries nobody
@@ -56,9 +57,19 @@ func _get_deck() -> Deck:
 	if _deck == null: _deck = Deck.new(s)   # most worlds never have one
 	return _deck
 func _hull() -> Sim.Ent: return s.giant("behemoth")
-func _ground(e: Sim.Ent, q: Vector3) -> Vector3: return Deck.world(e.pos, s.terrain.height(e.pos.x, e.pos.y), e.yaw, q)
+var _ride: NativeRide   ## the springs of the Behemoth
+## Where its hull hangs, leaning as every client shows it: on the same springs over the same ground, in the air level beneath the
+## cherub, see EntView._up_giant. On a slope the ladder is metres from where it would be on flat ground.
+func hull(e: Sim.Ent, dt := 0.0) -> Transform3D:
+	if _ride == null: _ride = NativeRide.new(); _ride.setup(s.terrain.nat)
+	if e.lift <= 0.0: return _ride.sit(e.id, e.pos, e.yaw, Deck.FEET, dt)
+	_ride.forget(e.id); var up := s.crane(); var y := s.terrain.height(e.pos.x, e.pos.y); if up and int(up.hopper) == e.id: y = maxf(up.y, y)
+	else: var high := Sim.rise(e.sub, e.lift); y = s.terrain.bed(e.pos, high) + high
+	return Transform3D(Basis(Vector3.UP, e.yaw), Vector3(e.pos.x, y, e.pos.y))
+func _ground(e: Sim.Ent, q: Vector3) -> Vector3: return hull(e) * q
 func _aboard(p: Sim.P, e: Sim.Ent, q: Vector3) -> void:
-	if e == null or e.sub != "behemoth" or p.dead > 0.0 or p.on or not s.afoot(p) or s._safe(p) or not q.is_finite() or Vector2(_ground(e, q).x, _ground(e, q).z).distance_to(p.p2()) > (LAG if s.trust else STAIRS): return   # how high it is the host does not know: on a slope the tail is far above or below where it would be on flat ground
+	if e == null or e.sub != "behemoth" or p.dead > 0.0 or p.on or not s.afoot(p) or s._safe(p) or not q.is_finite(): return
+	var at := _ground(e, q); if Vector2(at.x, at.z).distance_to(p.p2()) > (LAG if s.trust else STAIRS): return   # not how high: whoever falls onto it has fallen on since they last said where they are
 	p.deck = q; s.hold(p, e.id, Sim.WALKS)
 ## Somebody comes off the shoulder of a friend who walks up there, and stays there: at `at`, or beside them. False: the friend stands elsewhere.
 func set_down(q: Sim.P, by: Sim.P, at := Vector3.INF) -> bool:

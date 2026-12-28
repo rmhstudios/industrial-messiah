@@ -153,9 +153,9 @@ func reach(dt: float) -> void:
 	_follow(e); var at := on_deck(p.pos); if _shy > 0.0 or absf(at.x) > 40.0 or absf(at.z - 5.0) > 60.0 or at.y > 60.0: return   # wider than the hull: on a slope the end of the ladder is far from under it
 	var v := drift(at); var s := Deck.stair_y(at)
 	if p.grounded:
-		if p.wish().rotated(Vector3.UP, -_turned()).z > -0.1: return
+		var way := p.wish().rotated(Vector3.UP, -_turned()).z; if way > -0.1: return
 		if s > 0.0 and at.z > RIM and at.y > s - LOW and at.y < s + 0.6: _board(e, at, s - at.y, v); return
-		var o := _tie().affine_inverse() * p.pos; var far := _gap(); if far > SHORT and _lies() and absf(o.x) < WIDE and absf(o.z - 0.2) < 0.8 and o.y < -0.7 and o.y > -minf(far, RUNG * RUNGS) - 1.0: _board(e, at, 0.0, v); _hold_on(minf(-o.y, minf(far, RUNG * RUNGS)))
+		var o := _tie().affine_inverse() * p.pos; var far := _gap(); if way < -0.5 and far > SHORT and _lies() and absf(o.x) < WIDE and absf(o.z - 0.2) < 0.8 and o.y < -0.7 and o.y > -minf(far, RUNG * RUNGS) - 1.0: _board(e, at, 0.0, v); _hold_on(minf(-o.y, minf(far, RUNG * RUNGS)))
 	elif p.vel.y < v.y:
 		var f := _under(at); if (Deck.on_top(at) or s > 0.0) and at.y < f + 2.0 and at.y > f - (1.5 if Deck.on_top(at) else 0.6): _board(e, at, 0.0, v)
 func _board(e: Dictionary, at: Vector3, low: float, v: Vector3) -> void:

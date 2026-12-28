@@ -5,6 +5,7 @@ class_name Deck extends RefCounted
 const Y := 17.75; const AT := Vector3(-7.0, 0.0, -6.6); const TILES := Vector2i(7, 10)   ## height of the deck, corner of its tile (0, 0)
 const RAIL := 1.0; const STEP := 0.55; const SLIDE := 9.0   ## the balustrade, less than a jump. What one steps up. m/s down the shell
 const TOP_AXES := Vector2(9.58, 15.82); const SHELL_AXES := Vector2(17.2, 28.4); const MIDDLE := 2.6   ## half axes of garden and shell, z of their middle
+const FEET := Vector2(13.75, 26.25)   ## from the middle to a track unit, right and back: how it leans on a slope, see NativeRide.sit
 const STAIR_X := Vector2(1.4, 3.8)
 const STAIR: Array[Vector2] = [Vector2(38.2, 0.3), Vector2(28.6, 12.0), Vector2(26.4, 14.3), Vector2(24.2, 15.9), Vector2(21.8, 17.0), Vector2(19.2, 17.9), Vector2(17.0, 18.05), Vector2(16.4, 17.75)]   ## z and height, from the tail up, over the rim and down into the garden
 const LADDER := Vector3(2.6, 0.3, 38.22)   ## where it is tied to the lowest step. It hangs from there to the ground, however far that is
@@ -45,7 +46,6 @@ static func slides(q: Vector3) -> Vector3:
 	return Vector3(q.x / (SHELL_AXES.x * SHELL_AXES.x), 0.0, (q.z - MIDDLE) / (SHELL_AXES.y * SHELL_AXES.y)).normalized() * SLIDE
 ## Does the balustrade stop that step? It is open where the stair arrives.
 static func rail(a: Vector3, b: Vector3) -> bool: return b.y < Y + RAIL and on_top(a) != on_top(b) and not (b.z > 0.0 and _strip(b) and _strip(a))
-static func world(at: Vector2, y: float, yaw: float, q: Vector3) -> Vector3: return Vector3(at.x, y, at.y) + q.rotated(Vector3.UP, yaw)
 
 # ---------------------------------------------------------------- what stands on it
 var fac: Factory   ## apart from the one on the plateau: without power, streams, land or raiders. Its tiles count from AT

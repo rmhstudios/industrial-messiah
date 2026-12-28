@@ -3645,11 +3645,13 @@ func test_deck_shape() -> void:
 	ok(worst <= 0.55 and q.y < 1.0, "and down again: %.2f" % worst)
 	ok(Deck.rail(Vector3(9.0, 17.75, 2), Vector3(9.7, 17.75, 2)) and Deck.rail(Vector3(9.7, 17.75, 2), Vector3(9.0, 17.75, 2)), "the rail stops both ways"); ok(not Deck.rail(Vector3(9.0, 18.8, 2), Vector3(9.7, 18.8, 2)), "not who jumps"); ok(not Deck.rail(Vector3(2.6, 18.0, 17.7), Vector3(2.6, 18.0, 17.9)) and Deck.rail(Vector3(0.0, 18.0, 18.3), Vector3(0.0, 18.0, 18.5)), "open at the stair, not beside it"); ok(Deck.rail(Vector3(2.6, 17.75, -12.5), Vector3(2.6, 17.75, -13.1)), "nor in front")
 	ok(Deck.slides(Vector3(0, 17.75, 0)) == Vector3.ZERO and Deck.slides(Vector3(2.6, 12.0, 28.6)) == Vector3.ZERO, "one stands on deck and stair"); var out := Deck.slides(Vector3(14, 14, 2)); ok(out.x > 8.0 and absf(out.length() - 9.0) < 0.01 and out.y == 0.0, "and slides off the shell: %s" % out)
-	ok(Deck.floor_y(Vector3(20, 5, 0)) == -INF and Deck.floor_y(Vector3(2.6, 0.0, 39.0)) == -INF, "beyond it there is nothing"); ok(Deck.world(Vector2(10, 20), 3.0, PI * 0.5, Vector3(0, 1, -5)).distance_to(Vector3(5, 4, 20)) < 0.001, "ahead is ahead")
+	ok(Deck.floor_y(Vector3(20, 5, 0)) == -INF and Deck.floor_y(Vector3(2.6, 0.0, 39.0)) == -INF, "beyond it there is nothing")
 
+## Where that place on it is seen: as every client has it hang, reckoned anew.
+func seen_(s: Sim, e: Sim.Ent, q: Vector3) -> Vector3: var r := NativeRide.new(); r.setup(s.terrain.nat); return r.sit(1, e.pos, e.yaw, Deck.FEET, 0.0) * q
 func upon(at := Vector2(60, 60)) -> Array:
 	var s := sim(); s.raid_t = 1e9; s.worm_cd = 1e9; s.join(1, "A"); var e := s.spawn("harvester", at, "behemoth"); e.maxhp = 5200; e.hp = 5200; e.quiet = 1e9; e.yaw = 0.7; e.state = "idle"; var p: Sim.P = s.players[1]
-	p.pos = Deck.world(e.pos, s.terrain.height(at.x, at.y), e.yaw, Vector3(2.6, 0.3, 38.0)); s.request(1, "deck_on", [e.id, Vector3(2.6, 0.3, 38.0)]); return [s, e, p, s.parts.village]
+	p.pos = seen_(s, e, Vector3(2.6, 0.3, 38.0)); s.request(1, "deck_on", [e.id, Vector3(2.6, 0.3, 38.0)]); return [s, e, p, s.parts.village]
 ## Into the middle of the garden, from where all of it is in reach.
 func up_(p: Sim.P) -> void: p.deck = Vector3(0, Deck.Y, 4)
 func test_deck() -> void:
@@ -3718,7 +3720,7 @@ func test_deck_goods() -> void:
 	ok(not s.fac.trading(), "no trade without a mast"); s.request(1, "deck_build", ["mast", Vector2i(0, 0), 0]); ok(s.fac.trading() and v.state().mast, "a mast on the deck will do"); var had := s.credits; s.request(1, "sell", ["plate", 5]); ok(s.credits > had, "the market buys"); s.request(1, "deck_remove", [v.deck.of("mast")[0].id]); ok(not s.fac.trading(), "gone with it")
 func test_deck_watch() -> void:
 	var u := upon(Vector2(0, 400)); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var v: Village = u[3]; up_(u[2]); e.yaw = 0.0; s.request(1, "deck_build", ["turret", Vector2i(6, 5), 0]); s.tick(); ok(s.fac.sat == 0.0 or s.fac.of("turret").is_empty(), "no power anywhere"); var said := []; s.emit = func(m, x, _p): if m == "dshot": said.append(x)
-	var eye: Vector3 = Deck.world(e.pos, 0.0, 0.0, Deck.place(v.deck.of("turret")[0])); var foe := func(far: float) -> Sim.Ent:
+	var eye: Vector3 = seen_(s, e, Deck.place(v.deck.of("turret")[0])); var foe := func(far: float) -> Sim.Ent:
 		var o := s.spawn("enemy", Vector2(eye.x + far, eye.z), "raider"); o.maxhp = 40.0; o.hp = 40.0; o.cd = 1e9; o.state = "stagger"; o.t = 1e9; return o
 	var near: Sim.Ent = foe.call(20.0); var far: Sim.Ent = foe.call(40.0); for i in 8: s.parts.village.second()
 	ok(not s.ents.has(near.id) and s.ents.has(far.id) and far.hp == 40.0, "an eye strikes 20 m away, not 40"); ok(said.size() >= 1 and said[0][0] == v.deck.of("turret")[0].id, "everybody sees it: %s" % [said])
@@ -3726,11 +3728,25 @@ func test_deck_watch() -> void:
 	e.hp = 1000.0; for i in 10: v.second()
 	ok(e.hp == 1100.0, "three balms mend it as one does: %.0f" % e.hp); var h := s.spawn("harvester", e.pos + Vector2(10, -4)); h.maxhp = 600.0; h.hp = 100.0; v.second(); ok(h.hp == 130.0, "others by each: %.0f" % h.hp); e.hp = 5199.0; v.second(); ok(e.hp == 5200.0, "no more than whole")
 	var w := s.fac.add("wall", Vector2i(2, 196), 0); w.hp = 100.0; v.second(); ok(w.hp > 100.0, "and what stands near it: %.0f" % w.hp)
+## On a slope the host has everybody on it where they are seen: it leans, settles and drives there as on every screen.
+func test_deck_lean() -> void:
+	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var p: Sim.P = u[2]; var v: Village = u[3]; e.yaw = PI * 0.5; e.pos = Vector2(10, 20); ok((v.hull(e) * Vector3(0, 0, -5)).distance_to(v.hull(e).origin + Vector3(-5, 0, 0)) < 0.2, "ahead is ahead")
+	var r := RandomNumberGenerator.new(); r.seed = 5; var n := 0; var off := 0.0; var flat := 0.0; var eye := 0.0; s.request(1, "deck_build", ["turret", Vector2i(3, 5), 0])
+	for i in 400:
+		var at := Vector2.from_angle(r.randf() * TAU) * r.randf_range(140, 900); var yaw := r.randf() * TAU; var tail := at + Vector2(sin(yaw), cos(yaw)) * 38.0; var hill := absf(s.terrain.height(tail.x, tail.y) - s.terrain.height(at.x, at.y)); if hill < 6.0 or hill > 12.0 or n >= 20: continue
+		n += 1; e.pos = at; e.yaw = yaw; e.to = at
+		for q: Vector3 in [Vector3(-6, Deck.Y, 8), Vector3(2.6, 12, 28.6), Deck.LADDER, Vector3(2.6, -6, 38.6)]:
+			p.deck = q; s._seats(); var to := seen_(s, e, q); off = maxf(off, p.pos.distance_to(to)); flat = maxf(flat, to.distance_to(s.terrain.at(at) + q.rotated(Vector3.UP, yaw)))
+		eye = maxf(eye, v._ground(e, Vector3(0, Deck.Y, 4)).distance_to(seen_(s, e, Vector3(0, Deck.Y, 4))))
+	ok(n == 20 and flat > 5.0, "%d slopes, up to %.1f m from where it would be on flat ground" % [n, flat]); ok(off < 0.01 and eye < 0.01, "they are where they are seen: %.3f, %.3f m" % [off, eye])
+	# in the air it hangs level: beneath who flies it, or as high as it is brought home
+	var c := s.crane(); if c == null: c = s.spawn("airlifter", e.pos)
+	p.deck = Vector3(0, Deck.Y, 0); c.hopper = e.id; e.lift = 0.5; c.y = s.terrain.height(e.pos.x, e.pos.y) + 40.0; s._seats(); ok(p.pos.distance_to(Vector3(e.pos.x, c.y + Deck.Y, e.pos.y)) < 0.01, "under the cherub: %s" % p.pos); c.hopper = 0.0; s._seats(); ok(absf(p.pos.y - s.terrain.bed(e.pos, 58.0) - 58.0 - Deck.Y) < 0.01, "and on its way home")
 ## Whoever walks up there: their place travels in the frame of the hull, so do body and eyes, and it comes out again as it went in.
 func test_deck_wire() -> void:
 	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var p: Sim.P = u[2]; s.ents.erase(e.id); e.id = 70000; s.ents[70000] = e; p.on = 70000; var q := Vector3(-6.25, 17.75, 13.1); p.deck = q; p.yaw = 1.0 + e.yaw; p.look = -2.0 + e.yaw; p.pos = s.seat_pos(p)
 	var v: Array = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[1] == q and v[13] == 70000 and v[14] == 255, "place, hull and that they walk: %s" % [v]); ok(absf(v[2] - 1.0) < 0.01 and absf(v[12] + 2.0) < 0.01, "body and eyes from the hull: %.3f, %.3f" % [v[2], v[12]])
-	e.yaw += 2.0; e.pos += Vector2(30, 0); s.tick(); ok(p.pos.distance_to(Deck.world(e.pos, s.terrain.height(e.pos.x, e.pos.y), e.yaw, q)) < 0.01 and p.deck == q, "it takes them along"); p.seat = 3; v = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[1] == p.pos, "on a seat as ever")
+	e.yaw += 2.0; e.pos += Vector2(30, 0); s.tick(); ok(p.pos.distance_to(seen_(s, e, q)) < 0.01 and p.deck == q, "it takes them along"); p.seat = 3; v = Wire.unpack_people(Wire.pack_people(s.player_snapshot()))[0]; ok(v[1] == p.pos, "on a seat as ever")
 ## From where they stand they reach what is near, not the other end of the garden.
 func test_deck_reach() -> void:
 	var u := upon(); var s: Sim = u[0]; var p: Sim.P = u[2]; var d: Deck = u[3].deck; s.request(1, "deck_build", ["wall", Vector2i(1, 1), 0]); ok(d.pieces() == 0, "not from the foot of the stair"); up_(p); house(s)
@@ -3743,7 +3759,7 @@ func test_deck_body() -> void:
 	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var a: Sim.P = u[2]; var b := s.join(2, "B"); var got := []; s.emit = func(m, d, p = 0): got.append([m, d, p])
 	up_(a); s.request(1, "deck_build", ["crate", Vector2i(5, 5), 0]); var part: Part = s.parts.lazarus
 	b.deck = Deck.place(s.parts.village.deck.of("crate")[0]) + Vector3(0.3, 0, 0); s.hold(b, e.id, 255); a.deck = b.deck + Vector3(-2, 0, 0); s.kill_player(b); ok(b.dead > 8.0 and b.on == e.id and b.seat == 255 and Deck.on_top(b.deck) and b.deck.y == Deck.Y and Deck.tile(b.deck) != Vector2i(5, 5), "they lie up there, not in the chest: %s" % b.deck)
-	ok(said_(got, "laid") == [[2, b.deck, e.id]], "all hear where: %s" % [said_(got, "laid")]); var q := b.deck; e.pos += Vector2(40, 0); e.yaw += 1.0; run(s, 1.0); ok(b.deck == q and b.pos.distance_to(Deck.world(e.pos, s.terrain.height(e.pos.x, e.pos.y), e.yaw, q)) < 0.01 and said_(got, "laid").size() == 1, "and go with it, still")
+	ok(said_(got, "laid") == [[2, b.deck, e.id]], "all hear where: %s" % [said_(got, "laid")]); var q := b.deck; e.pos += Vector2(40, 0); e.yaw += 1.0; run(s, 1.0); ok(b.deck == q and b.pos.distance_to(seen_(s, e, q)) < 0.15 and said_(got, "laid").size() == 1, "and go with it, still: %.3f m" % b.pos.distance_to(seen_(s, e, q)))
 	got.clear(); part.raise(b, a, 2); ok(b.dead == 0.0 and b.on == e.id and b.deck == q, "called back there"); ok(got.map(func(m): return m[0]).find("spawn") < got.map(func(m): return m[0]).find("aboard") and said_(got, "aboard") == [[e.id, q]], "and stand there: %s" % [said_(got, "aboard")])
 	s.kill_player(b); a.deck = b.deck + Vector3(1, 0, 0); s.request(1, "bear", [2]); ok(b.on == -1 and a.on == e.id, "over a shoulder: %d" % b.on); a.deck = Vector3(-3, Deck.Y, 0); s.request(1, "set_down", [Vector3(-3, Deck.Y, -1)]); ok(b.on == e.id and b.seat == 255 and b.deck.distance_to(Vector3(-3, Deck.Y, -1)) < 0.01, "set down elsewhere up there: %s" % b.deck)
 	s.request(1, "bear", [2]); s.request(1, "deck_off", [a.pos]); ok(b.on == -1 and a.on == 0, "carried off"); s.request(1, "set_down", [a.pos]); ok(b.on == 0 and b.dead > 0.0 and b.pos.y < s.terrain.height(b.pos.x, b.pos.z) + 0.5, "and laid on the ground"); s.request(1, "deck_on", [e.id, Vector3(2.6, 0.3, 38)])
@@ -3768,10 +3784,10 @@ func test_deck_stall() -> void:
 ## The end of the ladder is as far below the hull as the ground there, which the host does not count against anybody. Off it one falls.
 func test_deck_ladder_host() -> void:
 	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var a: Sim.P = u[2]; var b := s.join(2, "B"); var q := Vector3(2.6, -18.0, 38.6); s.trust = true
-	s.request(1, "deck_off", [a.pos]); a.pos = Deck.world(e.pos, s.terrain.height(60, 60), e.yaw, q) + Vector3(0, -9, 0); s.request(1, "deck_on", [e.id, q]); ok(a.on == e.id and a.deck == q, "at the lower end of it: %d" % a.on); ok(Deck.hangs(q) and Deck.hangs(Vector3(9, -7, 30)) and not Deck.hangs(Vector3(2.6, 0.3, 38.2)) and not Deck.hangs(Vector3(2.6, 9.0, 30)) and not Deck.hangs(Vector3(0, Deck.Y, 0)), "what is on it and what is not")
+	s.request(1, "deck_off", [a.pos]); a.pos = seen_(s, e, q) + Vector3(0, -9, 0); s.request(1, "deck_on", [e.id, q]); ok(a.on == e.id and a.deck == q, "at the lower end of it: %d" % a.on); ok(Deck.hangs(q) and Deck.hangs(Vector3(9, -7, 30)) and not Deck.hangs(Vector3(2.6, 0.3, 38.2)) and not Deck.hangs(Vector3(2.6, 9.0, 30)) and not Deck.hangs(Vector3(0, Deck.Y, 0)), "what is on it and what is not")
 	b.pos = a.pos; s.hold(b, -1, 0); ok(b.on == -1 and not s.parts.village.set_down(b, a), "nobody is set down in the air"); s.let_go(b, a.pos); ok(b.on == 0, "but let go of")
 	s.kill_player(a); ok(a.on == 0 and a.dead > 0.0 and absf(a.pos.y - s.terrain.height(a.pos.x, a.pos.z)) < 0.3, "who falls there lies on the ground: %s" % a.pos); s.parts.lazarus.raise(a, b, 2)
-	a.pos = Deck.world(e.pos, 0.0, e.yaw, Vector3(2.6, 0.3, 90)); s.request(1, "deck_on", [e.id, q]); ok(a.on == 0, "not from far away")
+	a.pos = seen_(s, e, Vector3(2.6, 0.3, 90)); s.request(1, "deck_on", [e.id, q]); ok(a.on == 0, "not from far away")
 ## A bed or the home below the hull is no place to be called forth for whoever lies on its deck.
 func test_deck_called() -> void:
 	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var a: Sim.P = u[2]; var b := s.join(2, "B"); up_(a); b.deck = a.deck + Vector3(1, 0, 0); s.hold(b, e.id, 255); s.kill_player(b); s.tick(); ok(b.on == e.id and b.dead > 0.0, "they lie up there")

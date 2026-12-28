@@ -31,16 +31,7 @@ func snapshot(stamp: float, es: Array, part: int, parts: int) -> void:
 		else: e.hold = 0.0; e.track.follow(beat, _at3(e), e.yaw); e.track.push(stamp, _p3(a), a[5])
 	if _parts == parts: for id in view.keys(): if not _seen.has(id): _drop(view[id]); view.erase(id)
 	for id in fallen.keys(): if now > fallen[id]: fallen.erase(id)
-func _p3(a: Array) -> Vector3: return Vector3(a[3], a[11] if a[1] in Data.FLIES else (_rise(a[2], a[11]) if a[1] == "harvester" else 0.0), a[4])
-## How high the airlifter or liftwing holds a crawler: q runs from 1 to 0 on the way.
-static func _rise(sub: String, q: float) -> float:
-	if q <= 0.0 or q > 1.0: return 0.0
-	return minf(smoothstep(0.0, 0.26, q), 1.0 - smoothstep(0.74, 1.0, q)) * 58.0 if Data.GIANTS.has(sub) else minf(smoothstep(0.05, 0.30, q), 1.0 - smoothstep(0.66, 0.86, q)) * 34.0
-## What a load in the air measures its height from: the land all around, so that it does not copy every dune it passes.
-func _bed(p: Vector2, up: float) -> float:
-	var g := ground(p); var k := smoothstep(1.0, 40.0, up); if k <= 0.0: return g
-	var s := g; for i in 12: s += ground(p + Vector2.from_angle(i * TAU / 12.0) * (45.0 if i % 2 else 90.0))
-	return lerpf(g, s / 13.0, k)
+func _p3(a: Array) -> Vector3: return Vector3(a[3], a[11] if a[1] in Data.FLIES else (Sim.rise(a[2], a[11]) if a[1] == "harvester" else 0.0), a[4])
 func _at3(e: Dictionary) -> Vector3: return Vector3(e.pos.x, e.x if e.kind in Data.FLIES else e.get("air", 0.0), e.pos.y)
 ## How far somebody on foot is from the side of a vehicle.
 func gap(e: Dictionary, p: Vector2) -> float: return Sim.gap(e.kind, e.sub, e.pos, e.get("yaw", 0.0), p)
@@ -211,7 +202,7 @@ func _drum(e: Dictionary, dt: float, dig: float, roll: float, heavy: float) -> v
 ## Running gear of the big crawlers: the wheels a track runs round [ahead, up, radius], from the front over the top, how far out it sits and half its width.
 const TRACKS := {
 	leviathan = {loop = [[15.2, 2.0, 1.74], [-15.2, 2.0, 1.74], [-13.4, 0.18, 0.98], [13.4, 0.18, 0.98]], half = 1.7, feet = Vector2(8.6, 14.0), pitch = 0.96, dust = Vector3(0, 1.0, -23.5), smoke = Vector3(0, 19.6, 13.2), lamp = Vector3(6.6, 5.5, -21.9)},
-	behemoth = {loop = [[7.125, 1.875, 1.775], [-7.125, 1.875, 1.775]], half = 2.8, feet = Vector2(13.75, 26.25), pitch = 1.025, dust = Vector3(0, 1.0, -30.6), smoke = Vector3(0, 5.25, 36.3), lamp = Vector3(10.5, 6.75, -31.5)},
+	behemoth = {loop = [[7.125, 1.875, 1.775], [-7.125, 1.875, 1.775]], half = 2.8, feet = Deck.FEET, pitch = 1.025, dust = Vector3(0, 1.0, -30.6), smoke = Vector3(0, 5.25, 36.3), lamp = Vector3(10.5, 6.75, -31.5)},
 }
 ## Points along a track, one per plate: [ahead, up, angle, how far round]. The plates keep this order and slide along it.
 static func lap(loop: Array) -> Curve2D:
@@ -383,7 +374,7 @@ func _steer(e: Dictionary, dt: float) -> void:
 	e.yaw = e.head_
 ## A crawler in the air: leans back as it is pulled along, into its turns, and takes on the lie of the land before it touches it.
 func _hang(e: Dictionary, dt: float, up: float, feet: Vector2, k: float) -> void:
-	var at := Vector3(e.pos.x, _bed(e.pos, up) + up, e.pos.y); var v: Vector3 = (at - e.get("hung", at)) / maxf(dt, 0.001); if v.length() > 120.0 or e.get("hang_t", -1.0) < now - 0.3: v = Vector3.ZERO; e.pull = Vector3.ZERO; e.hung_v = Vector3.ZERO; e.tilt = e.node.basis.orthonormalized()
+	var at := Vector3(e.pos.x, w.terrain.bed(e.pos, up) + up, e.pos.y); var v: Vector3 = (at - e.get("hung", at)) / maxf(dt, 0.001); if v.length() > 120.0 or e.get("hang_t", -1.0) < now - 0.3: v = Vector3.ZERO; e.pull = Vector3.ZERO; e.hung_v = Vector3.ZERO; e.tilt = e.node.basis.orthonormalized()
 	e.hang_t = now; e.hung = at; var was: Vector3 = e.hung_v; e.hung_v = was.lerp(v, 1.0 - exp(-dt * 3.0)); e.pull = e.pull.lerp((e.hung_v - was) / maxf(dt, 0.001), 1.0 - exp(-dt * 2.0))
 	var f := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); var r := Vector3(cos(e.yaw), 0, -sin(e.yaw)); ride.forget(e.id); var land: Transform3D = ride.sit(e.id, e.pos, e.yaw, feet, 0.0); ride.forget(e.id)
 	var free := Basis.from_euler(Vector3(clampf(e.pull.dot(f) * -0.014 * k, -0.10, 0.10) + sin(now * 0.7) * 0.010, e.yaw, clampf(e.pull.dot(r) * -0.014 * k, -0.10, 0.10) + cos(now * 0.53) * 0.010)); var near := 1.0 - smoothstep(0.4, 9.0, up)

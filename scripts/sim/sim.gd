@@ -623,7 +623,7 @@ func seat_pos(p: P) -> Vector3:
 	if p.on < 0: return players[-p.on].pos + Vector3.UP * 1.5
 	var e: Ent = ents[p.on]; if e.kind == "chariot": return parts.chariots.seat_at(e, p.seat)
 	if e.kind == "worm" and p.seat < BELLY: var q := Village.ring3(e, p.seat); return Vector3(q.x, terrain.height(q.x, q.y) + 8.0, q.y)
-	if p.seat == WALKS: return Deck.world(e.pos, terrain.height(e.pos.x, e.pos.y), e.yaw, p.deck)
+	if p.seat == WALKS: return parts.village.hull(e) * p.deck
 	return Vector3(e.pos.x, (e.y if e.kind in Data.FLIES else terrain.height(e.pos.x, e.pos.y)) + 1.5, e.pos.y)
 ## Beside a vehicle that is still there, behind a friend, else right below. Not inside a building.
 func _footing(p: P) -> Vector3:
@@ -927,6 +927,10 @@ func _lands(c: Vector2, a: float, d: Dictionary, rock := true, me: Ent = null) -
 	return true
 ## The airlifter itself. It stands on its arms near the shack and anybody may fly it, see Data.AIRLIFTER. While nobody does it comes
 ## when called, and then this one is "away". What it carries: hopper is the id of the giant, whose lift stays at one half.
+## How high the airlifter or liftwing holds a crawler: q runs from 1 to 0 on the way.
+static func rise(sub: String, q: float) -> float:
+	if q <= 0.0 or q > 1.0: return 0.0
+	return minf(smoothstep(0.0, 0.26, q), 1.0 - smoothstep(0.74, 1.0, q)) * 58.0 if Data.GIANTS.has(sub) else minf(smoothstep(0.05, 0.30, q), 1.0 - smoothstep(0.66, 0.86, q)) * 34.0
 func crane() -> Ent:
 	for e: Ent in ents.values(): if e.kind == "airlifter": return e
 	return null

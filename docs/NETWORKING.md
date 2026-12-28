@@ -188,7 +188,7 @@ Light and flowing: l, m, n, y, v and one soft tap for r. No g, q, z or anything 
 - `tests/feel.sh`: how long actions take and how evenly others move. Before clients were trusted: 13 % stuttering frames and 200 to 225 ms per action. Now: 1 to 2 % and none.
 - `tests/voice.sh`: one speaks, two listen, one has voices off, one floods the host.
 - `tests/net.sh`: 8 clients build, fight and chat. All worlds must be identical and no guess may be left over. Two of them fall: one is borne by a friend, set down and lies there, the other wakes, and all must see the same. Then every second one lifts and throws the one before it, and the last leaves with a friend on the shoulder. Nobody may hang on who is gone, and all must be able to walk.
-- `tests/crew.sh [scene ...]`: a host and a guest play a scene from `tests/crew/` together. On a straight line unless `LAG` is set. Anything that two people do to each other gets a scene. What a scene can do: `tests/crew_bot.gd`.
+- `tests/crew.sh [scene ...]`: a host and a guest play a scene from `tests/crew/` together. On a straight line unless `LAG` is set. Anything that two people do to each other gets a scene. `naming`: both ask for the name of the same beast in the same moment. `helper`: a tame one while its person rides, is carried and falls. What a scene can do: `tests/crew_bot.gd`.
 - `tests/goodbye.gd`: real games get SIGTERM while they play, load, knock or stand at the title, and a goodbye is lost once. A guest, a server and a game that hangs get it twice. Part of `tests/run.sh`.
 - `tests/line.gd`: one side stands still for 12 s, a guest who loads for long, a host who leaves meanwhile, and when a host counts as silent. Part of `tests/run.sh`.
 

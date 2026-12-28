@@ -39,7 +39,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
-| 1 to 9 | answer a question to the crew | C | kneel. Held on a running stream: lie down in it. Held beside somebody fallen: raise them. Held on a serpent that swallowed a friend: make it cough |
+| 1 to 9 | answer a question to the crew | C | kneel. Held on a running stream: lie down in it. Held beside somebody fallen: raise them. Held on a serpent that swallowed a friend: make it cough. Held beside a beast that has a name: tame it |
 | U | hold over a colour, let go: your robe takes it | | |
 | O | tablets: carve what you built, lay it again | | |
 
@@ -52,6 +52,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 **Work happens at stations.** You can read the research list anywhere, but learning needs the scriptorium. Harvesters come out of an ark, wheels of eyes and giants land on a great flower, and at a carpenter's shop everyone makes their own blade, halo, water skin, shepherd's crook, jawbone of an ass and golden bells. The jawbone sends friends and raiders flying. The bells go on a friend's back while you walk with broken steps behind them, and serpents hear them.
 
 **A friend can be brought back.** A serpent swallows whole: wound it, sound a ram's horn beside it, or ride it and kneel until it coughs. Whoever falls while a friend stands waits two minutes. Carry them to a bed or the cottage and kneel, and they rise with all they carried. Kneel where they lie, which takes longer, and half of it is lost. Whoever does not want to wait wakes in their bed with nothing.
+
+**Name the beasts.** Whoever first meets a kind names it for the whole crew. Kneel for three seconds beside one that has a name, with five raw manna in your pack, and it follows you and helps in its own way: *Beasts*, in the menu or under your deeds, says how.
 
 **Dress the garden or subdue it.** Olive groves heal the land around them, and machines give more there, while withered land makes them faster and grows thorns over your streams: both ways win.
 

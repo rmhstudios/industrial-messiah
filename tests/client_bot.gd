@@ -157,14 +157,21 @@ func opening() -> bool:
 ## `--bot play` is a new player: nothing is given to it, it does what the card says and walks where the marker points.
 ## Prints how long each step took and what it had to wait for. With `--out DIR` it leaves a save at the start of every step.
 func play() -> bool:
-	var s := Net.sim; var p := w.player; var ok := true; await wait(0.5); var last := t; var total := t
+	var s := Net.sim; var p := w.player; var ok := true; await wait(0.5); var last := t; var total := t; var tm := Timer.new(); add_child(tm); tm.timeout.connect(_meet); tm.start(1.0)
 	while s.objective <= Data.step("stake"):
 		var o := s.objective; var id: String = Data.OBJECTIVES[o].id; var g: Array = w.hud.goal(); if out: _keep(id)
 		var m := Callable(self, "_do_" + id); await m.call(g); var done := await until(func(): return s.objective > o, 900.0)
 		ok = step("%-15s %5.0f s   plates %d wire %d gears %d talents %.0f manna taken %.0f rank %d power %d/%d" % [id, t - last, s.storage.get("plate", 0), s.storage.get("wire", 0), s.storage.get("gear", 0), s.credits, s.spice.extracted, s.level, s.fac.draw, s.fac.gen], done) and ok; last = t
 		if not done: note("the card says: %s   player at %s, stuck machines %s" % [Data.OBJECTIVES[o].text, p.p2(), w.stuck.keys().map(func(k): return [w.fac.all[k].type, w.fac.all[k].pos, w.stuck[k]])]); note(" ".join(w.fac.all.values().filter(func(b): return not b.type.begins_with("belt") or b.pos.x in [13, 14, 15] and b.pos.y > 14).map(func(b): return "%s%s/%d" % [b.type, b.pos, b.rot]))); break
 		await wait(1.5)
-	note("%.1f minutes in all" % ((t - total) / 60.0)); return ok
+	note("%.1f minutes in all" % ((t - total) / 60.0)); var early := _met.values().filter(func(q): return q[0] - total < 600.0).size()
+	ok = step("%d beasts within %d m in the first ten minutes, %d in all, %d of them of %d kinds near enough to be named" % [early, Data.HERD.near, _met.size(), _met.values().filter(func(q): return q[1]).size(), _kinds.size()], early > 0) and ok; return ok
+## The beasts that came near the player: number -> [when the first time, whether E would have asked for a name].
+var _met := {}; var _kinds := {}
+func _meet() -> void:
+	var part: Beasts = Net.sim.parts.beasts; if part.herd == null: return
+	for far: float in [Data.HERD.near, Data.HERD.name]:
+		for id in part.herd.near(w.player.p2(), far): var q: Array = _met.get_or_add(id, [t, false]); if far == Data.HERD.name: q[1] = true; _kinds[int(part.herd.row(id)[0])] = true
 func _keep(id: String) -> void: DirAccess.make_dir_recursive_absolute(out); var f := FileAccess.open(out + "/" + id + ".step", FileAccess.WRITE); f.store_var([Net.sim.to_save(), w.player.pos, w.player.yaw])
 func have(cost: Dictionary, n := 1) -> void:
 	var t0 := t; await until(func(): return w.cant_afford(cost, n) == "", 600.0); if t - t0 > 3.0: note("        waited %.0f s for %s" % [t - t0, cost])

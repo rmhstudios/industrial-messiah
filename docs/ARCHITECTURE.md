@@ -84,7 +84,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `blow(at, way, most)` | A blade, a pick or a jawbone of yours came down, whether or not it met anybody. `w.blow` tells every feature |
 | `of_machine(b)`, `word(b)` | What stands in the head of the window of a machine, or null, and what stands behind the name of a building without one |
 | `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend |
-| `swift(bytes)` | For what its part packs with `Part.swift`, ten times a second. Nothing comes while there is nothing near, so forget by your own clock |
+| `swift(bytes)` | For what its part packs with `Part.swift`, five times a second. Nothing comes while there is nothing near, so forget by your own clock |
 | `marks()` | `[[place, text, colour]]`: a stake with a word over a place in the world, like the calls of friends |
 | `treads(c)` | Who bends the grass besides people and vehicles, the nearest first, `Vector4(x, y, z, metres)`. The shaders know twelve at a time, four of them are always left for this |
 | `pace()` | How much faster you run, 1.0 for as usual. All features are multiplied |
@@ -240,6 +240,10 @@ Seats from `Sim.BELLY`, 100, on are in the belly of a serpent (`Data.JONAH.place
 **Other words than a name over somebody**: `World.titles[peer] = [text, metres above them, colour]`, and `erase` it again. The features `jonah` and `lazarus` do.
 
 **A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". Something it changes for the whole world: `Sim.mod`, see "Changing how the world runs". A key: see below. A rule for the host: a row in `Data.RULES`, see "World rules". Its keys go into the README with it. The new row in `Sim.PARTS` also keeps builds without the feature out of worlds that have it. A message or action that changes without a new part needs `Net.WIRE` raised by one, see "Same number, other build" in `docs/NETWORKING.md`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
+
+**Something of a feature that moves**: the part packs it for each player in `Part.swift`, at most 1200 bytes, 5 times a second, and only what is near them. `Feature.swift` gets the bytes, or never does: the line may lose a packet, so each must stand for itself and carry its own time. The beasts do (`native/src/herd.rs`): the host walks them, `NativeHerdView` plays them back.
+
+**Something that changes a person**: more room in the pack is `Part.pack_room`, asked by `Sim.pack_max` wherever something goes in. What the hud and `Guess` show comes from `World.pack_max`, which has to say the same. Running faster is `Feature.pace`, on their own machine only. **A place to find**: `Feature.marks`, for as long as it should stand in the picture.
 
 **A key for a feature**: one row in `Pad.EXTRA`, in the same commit as the feature, and its name in the feature's `command`. Nothing else: `Player`, `HUD`, the controller and hints with `{dye}` read the row.
 

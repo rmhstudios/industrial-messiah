@@ -51,6 +51,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 | Fighting is timing | Halos stop fast cuts. A held, slow blade gets through. Late guards parry. Rolling dodges. The jawbone of an ass hardly hurts, it throws: a wall or a machine in the way does the harm, and takes none. A late guard turns it upon whoever swung it |
 | Nobody gets stuck | Dismantling refunds everything. The hand press in the cottage makes plates, wire and gears out of ore. A trade mast sells basics at four times value. Dying costs time, not progress |
 | You wear the garden | Hold a key over any colour, a lily, the evening, a friend, and the robe takes it when you let go. It costs nothing and does nothing else. Only colours the painting bears: no pure white, no black, nothing glaring. The linen takes a paler wash of it, so you see it on your own sleeves. Skin, faces and lights keep theirs |
+| What you name is yours | Whoever first meets a kind of beast names it for the whole crew. A tame one follows and helps a little, and none is needed |
 | Bring friends | More people means a bigger garden, dearer research, larger raids. Anyone may join or leave at any time. A friend can be carried, thrown, laid in a stream and sold at the Tower of Babel, struck with the jawbone, or belled from behind. It costs them seconds, never progress. Everybody reads who did it, of bells only when they come off. A serpent swallows before it bites: wound it, sound a horn, or ride it and kneel. Whoever falls can be carried home and called forth with the whole pack, or raised where they lie with half. Alone all is as before |
 | Bells call | They ring with every step, and in the grass serpents hear them. Only who takes part in pranks can be belled, and nobody tells them: they come off after two seconds on their knees. A serpent the bells have called leaves everyone a quarter of their life. A crew that wants a serpent sends somebody with bells into the grass, on their own back if nobody else will |
 
@@ -72,6 +73,29 @@ From 0.65 down to 0.45 the gifts of living land fade, from there to 0.25 those o
 **Thorns** grow over a stream about once in four minutes for every hundred streams on withered land, never over more than 6 % of them. One blow with anything clears one, the jawbone three, and a balm of Gilead those in its reach. None grows near a grove or under a roof.
 
 Neither way is the right one, and nobody is told off for either. Whoever dresses the garden pays in water, room and patience, whoever subdues it walks about with a blade. A crew can do both: groves at the shrines, smoke at the smelters. `tests/balance.sh` plays both ways for every crew and fails when one takes over 12 % longer than the other.
+
+## The beasts
+
+"And whatsoever Adam called every living creature, that was the name thereof" (Genesis 2:19). Eight kinds of beasts live where the land lives, in small groups, away from machines and out of sight when they come. Whoever withers the land round their home sees them only further out. They run from whoever runs, and nobody can hurt them.
+
+**Naming.** Whoever first meets a kind without running is asked for its name, and has 40 s to find it. A friend who asks meanwhile reads who is at it. The name then holds for everybody: in prompts, messages, the chronicle, on the map and on the page *Beasts*, with who gave it and when. The chief can put it right there or take it away. Nobody can give a beast the name of somebody who stays out of pranks.
+
+**Taming.** Three seconds on your knees beside one that has a name, with five raw manna in the pack, and it follows you. One for each person. It comes along on foot and over a friend's shoulder, waits while you ride, sit or lie fallen, sleeps beside your bed, and leaves and comes back with you. Each kind helps in its own way (`Data.HELPS`):
+
+| In code | What it does for its person |
+|---|---|
+| `ass` | Carries 60 more |
+| `dove` | Shows the richest manna within 150 m when you kneel |
+| `raven` | Cries 8 s before a serpent rises within 120 m of you |
+| `fox` | Brings 3 ore every 5 minutes on open land, later sometimes gears |
+| `hart` | You run 12 % faster beside it |
+| `hare` | Hears a raid 60 s before its horn |
+| `lamb` | Mends 3 health a second while you stand still beside it |
+| `lion` | Raiders within 8 m of you lose their first blow |
+
+**The words in the first column never stand on screen.** Until somebody has given it a name, a kind is "a beast without a name". So the name on screen is a joke the crew made itself, and the game never spoils it by saying what the thing really is.
+
+None of them is needed, and none makes a crew much faster: with an ass for everybody from the first minute on, every campaign of `tests/balance.sh` still took over 30 hours.
 
 ## Raids
 

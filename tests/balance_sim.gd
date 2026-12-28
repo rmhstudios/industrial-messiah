@@ -2,6 +2,7 @@ extends SceneTree
 ## Plays a whole campaign against scripts/data.gd with a greedy but human-paced bot, one minute at
 ## a time. godot --headless --path . -s tests/balance_sim.gd -- [crew 0-2] [--verbose] [fruit=1] [sabbath=1]
 ## land=dress: they plant olive groves among their machines, land=subdue: they let the land wither,
+## ass=1: everybody has a beast that carries for them, from the first minute on.
 ## land=mixed: groves only where shrines, lilies and wind flowers stand, smoke at the smelters. Goes with everything else.
 ## plagues=0: no plagues, to compare with. every=80: what if one came every 80 minutes?
 ## It is a model, not a playtest: it knows build times, travel, breaks for raids and imperfect play.
@@ -22,7 +23,7 @@ var fruit := false; var eaten := {}; var curses := {}; var rng := RandomNumberGe
 func f_(key: String) -> float: return Fruit.of(eaten, curses, key)
 ## sabbath=1: they keep every seventh day. Five minutes in which nothing is made, dug, sold or paid out while fields, prices and builders go on,
 ## then faster machines until the next one. bless=1.05: with another blessing than the game's. free=1: as if the rest itself cost nothing.
-var sabbath := false; var free := false; var bless := 1.0; const WEEK := 1440 * Data.SABBATH.every / 60; const REST := int(Data.SABBATH.rest / 60.0); const FIRST := int((Data.SABBATH.every - 1 + Data.SABBATH.clock - 0.30) * 24.0) + 1   ## minutes. A world begins at 0.30 of its first day
+var ass := false; var sabbath := false; var free := false; var bless := 1.0; const WEEK := 1440 * Data.SABBATH.every / 60; const REST := int(Data.SABBATH.rest / 60.0); const FIRST := int((Data.SABBATH.every - 1 + Data.SABBATH.clock - 0.30) * 24.0) + 1   ## minutes. A world begins at 0.30 of its first day
 func _rests() -> bool: return sabbath and not free and t >= FIRST and (t - FIRST) % WEEK < REST
 func _blessed() -> bool: return sabbath and t >= FIRST + REST and not _rests()
 func _eat() -> void:
@@ -71,7 +72,7 @@ func _init() -> void:
 	n = c.players; cm = c.cost; reserve = Data.RESERVE * c.reserve
 	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate - Data.BUILDINGS.study.cost.plate, gear = 10.0 - Data.BUILDINGS.study.cost.gear}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
 	for k in Data.GIANTS: gift[k] = c.get(k, INF) * 60.0   # leviathan=26: what if it is bought at 26 h? The bot itself is short of frames for it
-	plagues = c.get("plagues", 1.0) > 0.0; _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); bless = c.get("bless", Data.SABBATH.bless); fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
+	plagues = c.get("plagues", 1.0) > 0.0; _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); bless = c.get("bless", Data.SABBATH.bless); fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); ass = c.has("ass")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
 	while ext < reserve - 1.0 and t < 60 * 150: _minute(); t += 1
 	var h := t / 60.0
 	print("%s%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s), in the first %d h %d min (%s)" % [c.name, (" with fruit" if fruit else "") + (" resting" if sabbath else ""), h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at, EARLY, early, early_at])
@@ -125,7 +126,7 @@ func rate() -> float:
 	var hv: Dictionary = Data.HARVESTER[2 if techs.has("harvester3") else (1 if techs.has("harvester2") else 0)]
 	var run: float = harv if techs.has("autopilot") else minf(harv, n) * 0.5 * 0.75 / 0.5   # driving is hands-on, but wastes no time
 	var duty := 0.5 * (1.0 if techs.has("carryall") else 0.85)
-	var hand := Data.HAND_RATE * 60.0 * n * (0.45 if harv == 0 else 0.04)
+	var hand := Data.HAND_RATE * 60.0 * n * ((0.55 if harv == 0 else 0.05) if ass else (0.45 if harv == 0 else 0.04))   # what is left of it after walking home. 60 more in the pack are half as many ways
 	return hand + Data.psalm(psalms, "harvest") * f_("digging") * (run * hv.rate * 60.0 * duty * f_("harvesters") + derr * 36.0 * (3.0 if techs.has("deep_drill") else 1.0) * 0.9 * minf(1.0, sat))
 
 var sat := 1.0; var util := {}; var starved := {}

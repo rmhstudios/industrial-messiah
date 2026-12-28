@@ -39,6 +39,20 @@ impl Mach { fn go(&self) -> f32 { self.pace * self.hinder } fn stands(&self) -> 
         for q in &rc.input { self.inv[q.0 as usize] -= q.1; } self.busy = true; true
     }
 }
+/// Machines by place, for whoever keeps away from them: those that touch a square of 16 m. [x, z of the middle, half a side].
+#[derive(Default)]
+pub struct Blocks { cells: FxHashMap<(i32, i32), Vec<[f32; 3]>> }
+impl Blocks {
+    pub fn fill(&mut self, all: impl Iterator<Item = [f32; 3]>) {
+        self.cells.clear(); for m in all { let c = |v: f32| (v / 16.0).floor() as i32; for j in c(m[1] - m[2])..=c(m[1] + m[2]) { for i in c(m[0] - m[2])..=c(m[0] + m[2]) { self.cells.entry((i, j)).or_default().push(m); } } }
+    }
+    /// The nearest within r metres of its side: how far that is, and its middle.
+    pub fn near(&self, x: f32, z: f32, r: f32) -> Option<(f32, [f32; 2])> {
+        let c = |v: f32| (v / 16.0).floor() as i32; let mut best = None; let mut bd = r;
+        for j in c(z - r)..=c(z + r) { for i in c(x - r)..=c(x + r) { for m in self.cells.get(&(i, j)).into_iter().flatten() { let d = gap(m, x, z); if d < bd { bd = d; best = Some((d, [m[0], m[1]])); } } } } best
+    }
+}
+fn gap(m: &[f32; 3], x: f32, z: f32) -> f32 { ((x - m[0]).abs() - m[2]).max(0.0).hypot(((z - m[1]).abs() - m[2]).max(0.0)) }
 /// Where a wall stands, for whoever wants to get past it. level: the floor it stands on.
 struct Wall { id: i64, level: f32, x: f32, z: f32 }
 
@@ -47,7 +61,7 @@ struct Wall { id: i64, level: f32, x: f32, z: f32 }
 pub struct NativeFactory {
     b: Vec<Bld>, id_of: Vec<i64>, entry: Vec<bool>, rrs: Vec<u8>, slot_of: FxHashMap<i64, u32>, mach_of: Vec<u32>, free: Vec<u32>, live: Vec<bool>, slow: Vec<f32>,
     m: Vec<Mach>, tiles: FxHashMap<(i32, i32), u32>, order: Vec<u32>, topo: bool, recipes: Vec<Recipe>, items: usize,
-    walls: FxHashMap<(i32, i32, bool), Wall>, wall_of: FxHashMap<i64, (i32, i32, bool)>, rooms: Rooms, groves: Vec<(f32, f32)>,
+    walls: FxHashMap<(i32, i32, bool), Wall>, wall_of: FxHashMap<i64, (i32, i32, bool)>, rooms: Rooms, groves: Vec<(f32, f32)>, blocks: Blocks,
     storage: Vec<i32>, no: Vec<bool>, cap: i32, made: Vec<i64>, sold: Vec<i32>, spice: Option<Gd<NativeSpice>>,
     #[var] version: i64, #[var] gen_kw: f32, #[var] draw_kw: f32, #[var] sat: f32, #[var] raw_item: i64, #[var] wet_item: i64, #[var] auto_sold: i64,
     base: Base<RefCounted>,
@@ -58,6 +72,16 @@ impl NativeFactory {
     // ---- for those who walk among the buildings: metres, not tiles
     pub fn stands(&self, x: f32, z: f32) -> bool { self.at((x * 0.5).floor() as i32, (z * 0.5).floor() as i32) != NONE }
     pub fn id_on(&self, x: f32, z: f32) -> Option<i64> { let s = self.at((x * 0.5).floor() as i32, (z * 0.5).floor() as i32); if s == NONE { None } else { Some(self.id_of[s as usize]) } }
+    /// The nearest machine, anything but a stream, whose side is within r metres: how far that is, and its middle.
+    pub fn machine_near(&self, x: f32, z: f32, r: f32) -> Option<(f32, [f32; 2])> {
+        if !self.topo { return self.blocks.near(x, z, r); } // else what was built since the last tick is not in there yet
+        self.sides().map(|m| (gap(&m, x, z), [m[0], m[1]])).filter(|q| q.0 < r).min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+    fn sides(&self) -> impl Iterator<Item = [f32; 3]> + '_ { self.m.iter().map(|m| { let (x, z) = self.mid(m); [x, z, m.size as f32] }) }
+    /// Something stands there that nobody walks over.
+    pub fn blocks_at(&self, x: f32, z: f32) -> bool { self.id_on(x, z).is_some_and(|id| !self.low(id)) }
+    /// A tile of golden track.
+    pub fn track_at(&self, x: f32, z: f32) -> bool { self.id_on(x, z).is_some_and(|id| self.b[self.slot_of[&id] as usize].kind == Kind::Rail) }
     /// Its middle and half its side.
     pub fn place(&self, id: i64) -> Option<(f32, f32, f32)> {
         if let Some(w) = self.wall_of.get(&id).and_then(|k| self.walls.get(k)) { return Some((w.x, w.z, 1.0)); }
@@ -79,7 +103,7 @@ impl NativeFactory {
     pub fn air(&self) -> impl Iterator<Item = (f32, f32, f32, f32)> + '_ { self.m.iter().filter(|m| m.air != 0.0).map(|m| { let (x, z) = self.mid(m); (x, z, 10.0 + m.size as f32 * 5.0, m.air) }) }
     fn mid(&self, m: &Mach) -> (f32, f32) { let b = &self.b[m.slot as usize]; ((b.x * 2 + m.size) as f32, (b.y * 2 + m.size) as f32) }
     fn rebuild(&mut self) {
-        self.topo = false; self.version += 1; self.order.clear(); self.groves = self.m.iter().filter(|m| m.air < 0.0).map(|m| self.mid(m)).collect();
+        self.topo = false; self.version += 1; self.order.clear(); self.groves = self.m.iter().filter(|m| m.air < 0.0).map(|m| self.mid(m)).collect(); let mut k = std::mem::take(&mut self.blocks); k.fill(self.sides()); self.blocks = k;
         let mut ids: Vec<u32> = (0..self.b.len() as u32).filter(|&s| self.live[s as usize]).collect(); ids.sort_by_key(|&s| self.id_of[s as usize]);
         for &s in &ids { let i = s as usize; self.b[i].next = NONE; self.b[i].link = NONE; self.entry[i] = false; }
         for &s in &ids {

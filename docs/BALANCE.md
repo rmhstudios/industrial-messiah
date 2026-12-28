@@ -51,6 +51,8 @@ So the shortest way of every crew is one without the rest, by 6 to 26 minutes, a
 
 The rest costs 3 % of the time. The blessing makes up for most of it, everybody still loses up to 1 %: what is short late in the game are fields and hands, not machines. The last column is no way to play, it shows how safe the limit is: if the rest cost nothing at all, eight people would need 1817 minutes in the shortest of all orders and ways, four 1851, two 1949 and one 1869. So 8 % is no danger to the 30 hours, whatever a crew makes of those five minutes.
 
+`ass=1` gives everybody an ass from the first minute on, long before anybody can have one: 60 more in the pack are fewer ways home while manna is dug by hand. That is the only beast that brings a campaign forward by itself (the fox brings a handful of ore). `balance.sh all ass=1` plays all 832 campaigns, the shortest takes 1815 minutes and without it 1816.
+
 **Dress or subdue.** `land=dress` plants an olive grove for every 12 machines as soon as it is known how, `land=subdue` lets the land wither: machines are faster, thorns take 4 % of that back, and the shrines lose their pilgrims with the manna that is taken, down to half. Without `land=` the bot plays as if land did nothing. Hours to the last rank:
 
 | Crew | Land left out | Dress | Subdue | Dress, fruit | Subdue, fruit |

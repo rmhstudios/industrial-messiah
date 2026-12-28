@@ -52,6 +52,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 | Not every trouble wants a sword | Four plagues from rank 4 on, each with an omen, its own harm and its own answer. They break and take nothing, and whoever did most against one wears a wreath. Frogs stop the stream they sit on: carry them to the water or over the edge, or set one on a friend's head. Locusts eat what the wind flowers, sunflowers and dew lilies give: smoke, a ram's horn or a blade drives them off. Blood spoils the water: bitter wood heals the three springs, and any tree has it. The darkness puts out every lampstand, and seven that burn near home end it: light them again by hand, or set up new ones |
 | Nobody gets stuck | Dismantling refunds everything. The hand press in the cottage makes plates, wire and gears out of ore. A trade mast sells basics at four times value. Dying costs time, not progress |
 | You wear the garden | Hold a key over any colour, a lily, the evening, a friend, and the robe takes it when you let go. It costs nothing and does nothing else. Only colours the painting bears: no pure white, no black, nothing glaring. The linen takes a paler wash of it, so you see it on your own sleeves. Skin, faces and lights keep theirs |
+| What you name is yours | Whoever first meets a kind of beast names it for the whole crew. A tame one follows and helps a little, and none is needed |
 | Bring friends | More people means a bigger garden, dearer research, larger raids. Anyone may join or leave at any time. A friend can be carried, thrown, laid in a stream and sold at the Tower of Babel, struck with the jawbone, or belled from behind. It costs them seconds, never progress. Everybody reads who did it, of bells only when they come off. A serpent swallows before it bites: wound it, sound a horn, or ride it and kneel. Whoever falls can be carried home and called forth with the whole pack, or raised where they lie with half. Alone all is as before |
 | Bells call | They ring with every step, and in the grass serpents hear them. Only who takes part in pranks can be belled, and nobody tells them: they come off after two seconds on their knees. A serpent the bells have called leaves everyone a quarter of their life. A crew that wants a serpent sends somebody with bells into the grass, on their own back if nobody else will |
 
@@ -73,6 +74,33 @@ From 0.65 down to 0.45 the gifts of living land fade, from there to 0.25 those o
 **Thorns** grow over a stream about once in four minutes for every hundred streams on withered land, never over more than 6 % of them. One blow with anything clears one, the jawbone three, and a balm of Gilead those in its reach. None grows near a grove or under a roof, nor on the seventh day.
 
 Neither way is the right one, and nobody is told off for either. Whoever dresses the garden pays in water, room and patience, whoever subdues it walks about with a blade. A crew can do both: groves at the shrines, smoke at the smelters. `tests/balance.sh` plays both ways for every crew and fails when one takes over 12 % longer than the other.
+
+## The beasts
+
+"And whatsoever Adam called every living creature, that was the name thereof" (Genesis 2:19). Eight kinds of beasts live where the land lives, in small groups, away from machines and out of sight when they come. Whoever withers the land round their home sees them only further out. They run from whoever runs, and nobody can hurt them.
+
+**The first one comes by itself.** As long as no kind has a name one of them, never the lion, comes to somebody who stands or walks in the open, stops 4 m from them, looks at them and is afraid of no step of theirs: "and brought them unto Adam to see what he would call them". One at a time in the whole world, by day, and not in a raid, in a game or while a question is asked. When they walk away it stays behind, and a while later another comes. Nothing is said about it, neither in the guide nor in a message.
+
+**Naming.** Whoever first meets a kind without running is asked for its name, and has 40 s to find it. A friend who asks meanwhile reads who is at it. The name then holds for everybody: in prompts, messages, the chronicle, on the map and on the page *Beasts*, with who gave it and when. The chief can put it right there or take it away. Then nobody is said to have given it, and the chronicle has the new name in its old evenings as well, or loses the line. No name may contain the name of somebody who stays out of pranks as a word, however it is written and also while they are away.
+
+**Taming.** Three seconds on your knees beside one that has a name, with five raw manna in the pack, and it follows you. One for each person. It comes along on foot and over a friend's shoulder, waits while you ride, sit or lie fallen, sleeps beside your bed, and leaves and comes back with you. Each kind helps in its own way (`Data.HELPS`):
+
+| In code | What it does for its person |
+|---|---|
+| `ass` | Carries 60 more |
+| `dove` | Shows the richest manna within 150 m when you kneel |
+| `raven` | Cries 8 s before a serpent rises within 120 m of you |
+| `fox` | Brings 3 ore every 5 minutes on open land, later sometimes gears |
+| `hart` | You run 12 % faster beside it |
+| `hare` | Hears a raid 60 s before its horn |
+| `lamb` | Mends 3 health a second while you stand still beside it |
+| `lion` | Raiders within 8 m of you lose their first blow |
+
+**The words in the first column never stand on screen.** Until somebody has given it a name, a kind is "a beast without a name". So the name on screen is a joke the crew made itself, and the game never spoils it by saying what the thing really is.
+
+On the seventh day they live as on any other. Only the fox does not search, and goes on where it was. While somebody plays a game their beast waits where they were called away from: beside them it would tell where they hide. Nobody names or tames one during a game.
+
+None of them is needed, and none makes a crew much faster: with an ass for everybody from the first minute on, every campaign still takes over 30 hours (`tests/balance.sh all ass=1`).
 
 ## Raids
 

@@ -51,12 +51,20 @@ func hello(d: Dictionary) -> void: days = d.get("days", []).duplicate(true)
 func on(m: String, d: Variant) -> bool:
 	if m == "chronicle": _tell(d[0], d[1], d[2]); return true
 	if m == "page": moment(d[0], d[1], d[2]); return true
+	if m == "named": _unsay(w.feature("beasts").called(d[0]), d[1])   # and on to the beasts
 	return false
+## The host has changed a name or taken it away. Its page goes, unless it is being written just now.
+func _unsay(was: String, name_: String) -> void:
+	if was == "" or was == name_: return
+	var gone := func(p: Dictionary) -> bool: return p.key == "named" and p.kept != 1 and Verses.speaks("named", p.line, was)
+	for l: Array in [_due, pages]: for p in l.filter(gone): l.erase(p)
+	_fresh()
 func step(dt: float) -> void: _aloud(dt); _shoot(dt); _write()
 
 # ---------------------------------------------------------------- reading
 func _tell(day: int, lines: Array, from: int) -> void:
 	var i := days.size(); while i > 0 and days[i - 1][0] >= day: i -= 1
+	if from == lines.size() and i < days.size(): var had: Array = days[i][1]; if _lines.any(func(t): return t in had and not t in lines): _lines = _lines.filter(func(t): return not t in had or t in lines); _hush()
 	if i < days.size() and days[i][0] == day: days[i] = [day, lines]
 	else: days.insert(i, [day, lines])
 	if days.size() > Data.CHRONICLE.days: days = days.slice(-Data.CHRONICLE.days)

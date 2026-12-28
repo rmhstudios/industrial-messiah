@@ -89,6 +89,15 @@ Whoever is chosen wears horns until the next raid is over, an hour at most. Raid
 
 It is a prank, so everybody reads who voted for whom, nobody loses progress, and the host or anyone for themselves can stay out of it.
 
+## The multitude
+
+- Ten pilgrims live at every shrine, up to 240 are seen. They walk about, talk, sit, and sing at dusk with lights in their hands. When raiders or serpents come near they hide.
+- Deeds impress them: a champion struck down or most raiders in a raid, a serpent ridden or called, a blow turned aside before their eyes, a rank, ten pots of manna at a shrine. Selling a friend or bearing the blame does the opposite.
+- Whoever impressed them most has up to fifty of them behind them for 12 minutes. They copy what they see: kneel, lie down, jump, creep, in a wave from the first row to the last. They also carry home what their leader gathers.
+- All of it fades by half in 20 minutes, and nobody can hoard it, so another can always come first.
+
+Nothing on screen says whom they follow or why. The crew has to find that out.
+
 ## The tree
 
 - One tree stands near the landing, and every rank ripens one fruit on it.

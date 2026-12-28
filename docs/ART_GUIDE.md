@@ -85,6 +85,14 @@ People have no recorded clips. `native/src/figures.rs` works out every pose from
 
 Numbers up to 23 are given away, 24 is the next free one and 31 the last: `anim & 31`. A new action is a number in `Figures`, a pose in `upper`, a line in `stance` (how low, how wide, which foot in front) and one in `quick`. Around knees, ankles, elbows and hips the models share vertices between two joints, see `export_figure` in `kit.py`. `tests/run.sh test_figures` checks sliding, jumps and sinking.
 
+### The multitude
+
+240 pilgrims cannot each have legs that are solved. Their twelve movements are baked from those of everybody else (`NativeFigures.bake`): 24 drawings each, 16 joints, in one texture that `crowd.gdshader` reads. Their body (`pilgrim` in `people.py`) has 900 corners at most and the joints of all people. The shader lets the robe hang and lie on the ground, whatever the knees do under it.
+
+- **No sliding.** A clip of walking goes as far as `WAY` in `crowd.rs` says. So they are drawn at one length and width and only differ in height.
+- **No two alike side by side.** Twelve robes from the colours of the game, five cloths for the head, their own shade and skin.
+- **A new movement:** one more in `bake` in `figures.rs`, its number at the same place in `crowd.rs`, and what sets it off in `act_of`. The texture has 24 rows for each, so its height in `Mats.slot` grows. `tests/run.sh test_crowd_clips` checks that it runs in a circle.
+
 ### In your own view
 
 Through your own eyes you see what you hold and never your hands, arms or sleeves, on foot and in the cabs. `surf.gdshaderinc` drops them within half a metre of the eye. Everybody else sees them. You hold the tool that fits the job: sword, pan, rock pick, lamp and slate, ram's horn. `Player.tool()` picks it, `Player.gesture()` plays the movement.

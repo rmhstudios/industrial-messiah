@@ -9,6 +9,7 @@
 | Chariots | Rust, `rails.rs`: ways, blocks and movement about 0.06 ms a tick for 16 chariots. A search for a way may take several ticks (`STATES` each). Clients only move them. All cars, wheels and horses are written into seven MultiMesh buffers in one call |
 | Machine animation | In the vertex shader, driven by an "active" value per instance. Nothing moves on the CPU |
 | People | One welded mesh per type. Rust poses 16 joints each into a 48 x 128 texture, 0.03 ms for a raid |
+| Pilgrims | Rust, `crowd.rs`: 240 of them, places and buffer in 0.02 ms, on every machine and never sent. One MultiMesh, their movements baked into a texture while loading, 14 ms. With all else about them 0.2 ms a frame in `tests/frames.sh` |
 | Capes | Rust, one list per axis so the processor does several points at once, limbs far from a row skipped, half rate beyond 10 m. 24 capes: 0.88 ms, was 2.32 |
 | Vehicles, serpents | Rust, `ride.rs` and `worm.rs` |
 | Lamps at night | 14 lights that move to the machines nearest to you |

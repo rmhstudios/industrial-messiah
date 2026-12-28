@@ -5,6 +5,7 @@ extends Feature
 const KINDS := Beasts.KINDS; const H := Data.HERD; const G := Data.HELPS
 const WIDE := 12.0 * PI / 180.0; const FAR := 12.0                   ## how far beside the crosshair one still counts, and metres after which nobody looks for its name any more
 const DOVE := 1.0; const MARK := 60.0; const THERE := 10.0           ## seconds to kneel until the dove is asked, how long its mark stays, how near ends it
+const CALL := Vector2(20.0, 50.0); const HEARD := 25.0               ## seconds between two voices, and metres from which one is heard
 const HERD_R := 40.0                                                 ## metres between two of one herd on the map
 var view := NativeHerdView.new(); var near := PackedFloat32Array()   ## near: what is shown, six numbers each, see NativeHerdView.seen
 var given := {}                    ## kind -> [name, who gave it, day]
@@ -17,8 +18,7 @@ var _let := -9.0                   ## when you sent your own away: the next word
 func _ready() -> void:
 	view.level = w.garden.level
 	for k in KINDS:
-		var m: MultiMeshInstance3D = null
-		if ResourceLoader.exists("res://assets/models/beast_%s.glb" % k): m = Mats.multi(Mats.model("beast_" + k)[0].mesh, NativeHerdView.ROOM); m.extra_cull_margin = 2.0; add_child(m)
+		var m := Mats.multi(Mats.model("beast_" + k)[0].mesh, NativeHerdView.ROOM); m.extra_cull_margin = 2.0; add_child(m)
 		_mms.append(m)
 	_plate(); Pad.changed.connect(_device)
 func hello(d: Dictionary) -> void: given = d.get("names", {}).duplicate(true)
@@ -47,10 +47,10 @@ func _place_of(id_: int) -> Vector3:
 func step(dt: float) -> void:
 	_now += dt; view.twos = 12.0 if Settings.v.get("twos", true) else 0.0; _bits = view.step(dt, w.terrain.nat); near = view.seen(); var out: bool = not w.player.within
 	for i in _mms.size():
-		var m := _mms[i]; if m == null: continue
+		var m := _mms[i]
 		m.visible = out and _bits >> i & 1 == 1; if m.visible: m.multimesh.buffer = view.buffer(i); m.multimesh.visible_instance_count = view.count(i)
 	if w.title: return
-	_look_after(dt); _kneel(dt)
+	_look_after(dt); _kneel(dt); _voices(dt)
 	if mark and (_now - _marked > MARK or mark[0].distance_to(w.player.pos) < THERE): mark = []
 
 # ---------------------------------------------------------------- where you look
@@ -83,6 +83,19 @@ func use(t: Dictionary) -> bool:
 		"name": _open(t.kind); Net.send("name_ask", [t.id]); return true
 		"send": _send_off(); return true
 	return false
+## The grass lies down around them, or nobody would ever see a hare.
+const LAIR := [0.8, 0.8, 0.95, 0.95, 0.85, 0.9, 0.85, 1.0]; const SEEN := 30.0
+func treads(c: Vector3) -> PackedVector4Array:
+	var l := []; for i in range(0, near.size(), 6): var d := _at(i).distance_to(c); if d < SEEN: l.append([d, i])
+	l.sort(); var r := PackedVector4Array(); for q in l.slice(0, 7): var at := _at(q[1]); r.append(Vector4(at.x, at.y, at.z, LAIR[int(near[q[1] + 1])]))
+	return r
+## By day a wild one near you says something now and then, never two at once.
+var _still := 12.0
+func _voices(dt: float) -> void:
+	_still -= dt; if _still > 0.0: return
+	_still = randf_range(CALL.x, CALL.y); var l := []; if w.sky.clock < Data.HERD.night.y or w.sky.clock > Data.HERD.night.x: return
+	for i in range(0, near.size(), 6): if near[i + 5] == 0.0 and _at(i).distance_to(w.player.pos) < HEARD: l.append(i)
+	if l: var i: int = l.pick_random(); Sfx.play(_kind(i), _at(i) + Vector3.UP * 0.6)
 func _send_off() -> void: mine = []; _let = _now; Net.send("send_off", []); _page_again()
 func blow(at: Vector3, _way: Vector3, _most: int) -> void:
 	for i in range(0, near.size(), 6): if near[i + 5] == 0.0 and _at(i).distance_to(at) < 4.0: Net.send("shoo", []); return
@@ -177,7 +190,7 @@ func draw_page(c: Control) -> void:
 	w.hud._head(c, "Beasts"); var g := UI.grid(2, 10); w.hud._scroll(c, g, Vector2(976, 520)); w.hud._rows(KINDS, func(k): g.add_child(_card(k)))
 func _page_again() -> void: if w.hud.win and w.hud.tab == "beasts": w.hud._rebuild()
 func _picture(t: TextureRect, k: String) -> void:
-	t.texture = load("res://assets/icons/beast_%s.png" % k) if ResourceLoader.exists("res://assets/icons/beast_%s.png" % k) else null; t.material = null; if not given.has(k): UI.outline(t)
+	t.texture = load("res://assets/icons/beast_%s.png" % k); t.material = null; if not given.has(k): UI.outline(t)
 func _card(k: String) -> Control:
 	var is_own := own() == k; var p := UI.card(10, is_own); p.custom_minimum_size = Vector2(474, 148); var r := UI.h(16); p.add_child(r); var pic: TextureRect = UI.icon("", 128.0); _picture(pic, k); r.add_child(pic); var v := UI.v(3); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(v)
 	if not given.has(k): v.add_child(UI.label("a beast without a name", 15, UI.DIM)); return p
@@ -193,7 +206,7 @@ func _card(k: String) -> Control:
 
 ## Behind the loading cover: one of each, the field with every letter, and the ring.
 func warm(stand: Node3D) -> void:
-	for m in _mms: if m: var one := Mats.multi(m.multimesh.mesh, 1); one.multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.05), Vector3.ZERO)); one.multimesh.visible_instance_count = 1; stand.add_child(one)
+	for m in _mms: var one := Mats.multi(m.multimesh.mesh, 1); one.multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.05), Vector3.ZERO)); one.multimesh.visible_instance_count = 1; stand.add_child(one)
 	var all := ""; for i in range(32, 127): all += char(i)
 	_picture(_pic, "lamb"); edit.max_length = 0; edit.text = all; plate.visible = true; _tamer.visible = true; for i in 4: await get_tree().process_frame
 	edit.max_length = Beasts.LETTERS; if not open_: edit.text = ""; plate.visible = false; _tamer.visible = false

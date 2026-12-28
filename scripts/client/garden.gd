@@ -146,6 +146,7 @@ func _wade(c: Vector3) -> PackedVector4Array:
 		if a.size() >= 8: break
 		var q := Vector3(e.pos.x, 0, e.pos.y); if Vector2(q.x - c.x, q.z - c.z).length() > 60.0: continue
 		a.append(Vector4(q.x, w.terrain.height(q.x, q.z), q.z, {harvester = 5.0, worm = 6.0}.get(e.kind, 0.75)))
+	for f: Feature in w.features.values(): for q in f.treads(c): if a.size() < 8: a.append(q)
 	var n := a.size(); a.resize(8); for k in ["leaf", "petal", "petalwhite", "sun", "bloom"]: var m := Mats.slot(k); m.set_shader_parameter("push", a); m.set_shader_parameter("push_n", n)
 	_green.set_shader_parameter("push", a); _green.set_shader_parameter("push_n", n)
 	return a.slice(0, n)

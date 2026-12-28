@@ -236,9 +236,22 @@ def silver():
         a = int((.10 + 1.1*(i/19)**.62)*SR); d = .22; t = T(d); q = R.uniform(.92, 1.08); x = (np.sin(TAU*3100*q*t) + .6*np.sin(TAU*5200*q*R.uniform(.98, 1.02)*t))*np.exp(-t*28)*np.minimum(t/.0006, 1)*R.uniform(.35, .75); o[a:a + len(x)] += x*.5
     save('silver', verb(o, .8, .3)[:int(1.6*SR)], .5); R = keep
 def beasts():
-    """The moment a kind of beast gets its name: a page turns under three bells."""
+    """The eight kinds of the garden, each with a small soft voice in D or A, and the moment one of them gets its name: a page turns under three bells.
+    Nothing here may frighten: the lion only breathes out."""
     global R; keep, R = R, np.random.default_rng(219)
+    def throat(f, form, soft=900):   # a voiced tone along the curve f, through a throat of these formants
+        p = np.cumsum(f)/SR; src = 2*(p % 1) - 1; return filt(src, None, soft)*.4 + sum(filt(src, v*.82, v*1.2)*a for v, a in form)
+    def shape(d, a, r): t = T(d); return np.clip(t/a, 0, 1)*np.clip((d - t)/r, 0, 1)**1.4
     def out(n, x, d, room, wet, peak): x = verb(x, room, wet, 3600)[:int(d*SR)]; x *= np.clip((d - T(d))/.25, 0, 1)[:, None]; save(n, x, peak)
+    d = .55; t = T(d); shake = .5 + .5*np.sin(TAU*8.5*t); f = 440*(1 + .02*shake)*(1 + .05*np.sin(np.pi*np.clip(t/d, 0, 1)) - .09*np.clip((t - .38)/.17, 0, 1)); out('lamb', throat(f, ((880, .8), (1750, .5)))*shape(d, .05, .22)*(.55 + .45*shake) + breathe(d, 1200, 4000, .2)*.10, .9, .8, .2, .34)
+    d = 1.0; t = T(d); f = 146.8*(1 + .5*np.sin(np.pi*np.clip(t/d, 0, 1))**2*.35); out('hart', throat(f, ((430, 1.), (900, .35)), 600)*shape(d, .22, .5)*(.8 + .2*wobble(d, 9)) + breathe(d, 300, 1500, .35)*.22, 1.5, 1.6, .32, .34)
+    d = .20; t = T(d); yip = lambda k: throat(587.3*k*(1 + .32*np.sin(np.pi*t/d)**1.5), ((1200, .6), (2300, .25)), 1500)*shape(d, .025, .13) + breathe(d, 1500, 5000, .2)*.12; out('fox', mix(.62, (0, yip(.75)*.7), (.24, yip(1.))), .9, .8, .2, .30)
+    d = .07; t = T(d); sniff = lambda k: breathe(d, 1800*k, 5200*k, .3) + .25*np.sin(TAU*880*k*t)*np.sin(np.pi*t/d)**2; out('hare', mix(.55, *[(i*.105 + .02*(i > 2), sniff(1 + .06*(i % 2))*(1 - .14*i)) for i in range(5)]), .6, .4, .12, .20)
+    def coo(d, f, a): t = T(d); r = 1 + .10*np.sin(TAU*21*t); g = f*(1 + .10*np.sin(np.pi*t/d)**2); p = np.cumsum(g)/SR; return (np.sin(TAU*p) + .22*np.sin(TAU*p*2 + .6) + .06*np.sin(TAU*p*3))*r*np.sin(np.pi*t/d)**1.2*a + breathe(d, 400, 1300, .4)*.05*a
+    out('dove', mix(1.3, (0, coo(.24, 440, .6)), (.27, coo(.52, 587.3, 1.)), (.86, coo(.36, 440, .7))), 1.6, 1.1, .24, .34)
+    reed = lambda f: mix(.16, (0, wood(.14, f, 44, 5)*.9), (.004, filt(throat(np.full(int(.10*SR), f*.5), ((f*1.9, .8),), 1100)*env(.10, .003, None, 2.4), 200, 3000)*.8)); out('raven', mix(.6, (0, reed(587.3)), (.21, reed(440)*.85)), 1.0, .9, .22, .36)
+    d = 1.15; t = T(d); up = t < .42; f = np.where(up, 293.7, 220.)*(1 + .012*np.sin(TAU*11*t)); a = np.exp(-((t - .20)/.14)**2)*.42 + np.exp(-((t - .70)/.24)**2); out('ass', throat(f, ((520, 1.), (1150, .45)), 700)*a + breathe(d, 500, 2200, .12)*.35*(t < .4), 1.5, 1.1, .24, .34)
+    d = 1.35; t = T(d); f = 73.4*(1 + .06*np.exp(-t*4)); out('lion', throat(f, ((190, 1.), (420, .4)), 260)*shape(d, .25, .85)*(.75 + .25*wobble(d, 16)) + breathe(d, 160, 900, .25)*.55, 1.6, 1.4, .26, .38)
     d = .55; page = filt(noise(d), 900, 7000)*np.sin(np.pi*np.clip(T(d)/d, 0, 1))**2*wobble(d, 40, .8) + mix(d, (.36, filt(noise(.10), 500, 3500)*env(.10, .004, None, 2)*1.2))
     bell = lambda f, a: (brass(1.7, f, 2.6) + .25*brass(1.7, f*2, 4))*a; out('named', mix(2.1, (0, page*.42), (.16, bell(587.3, .5)), (.40, bell(880, .42)), (.68, bell(1174.7, .46))), 2.2, 1.8, .3, .5); R = keep
 

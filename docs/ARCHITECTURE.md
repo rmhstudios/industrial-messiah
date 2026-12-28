@@ -86,6 +86,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend |
 | `swift(bytes)` | For what its part packs with `Part.swift`, ten times a second. Nothing comes while there is nothing near, so forget by your own clock |
 | `marks()` | `[[place, text, colour]]`: a stake with a word over a place in the world, like the calls of friends |
+| `treads(c)` | Who bends the grass besides people and vehicles, the nearest first, `Vector4(x, y, z, metres)`. The shaders know eight at a time |
 | `pace()` | How much faster you run, 1.0 for as usual. All features are multiplied |
 | `tip()` | On foot with free hands: one more key for the end of that usual row, where it makes sense, or `""` |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |

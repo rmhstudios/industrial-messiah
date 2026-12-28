@@ -76,6 +76,7 @@ static func prepare(o: Dictionary) -> void:
 	if n == "fruit_shame": s.parts.fruit.hang = []; s.parts.fruit.eaten = {discernment = 1}; s.parts.fruit.curses = {shame = 1104.0, sweat = 390.0}; s.mods_changed()
 	var cam_shot: Array = SHOTS.get(n, SHOTS.hub); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else (STATION[n][0] if n in STATION else FRUIT.get(n, cam_shot[0]))))
 	s.parts.land.settle()   # as if all that had stood here for a long time
+	if o.has("herd"): for i in 8: s.parts.beasts.bring(Beasts.KINDS[i], Vector2(80, 0).rotated(i * TAU / 8.0), 4 if i % 2 else 3)
 
 func start() -> void:
 	if a.shot == "eyes": _eyes(); return
@@ -103,6 +104,7 @@ func start() -> void:
 	if a.shot == "mirror" and a.has("clock"): Net.sim.clock = float(a.clock); w.st.clock = Net.sim.clock; w.sky.clock = Net.sim.clock
 	if a.shot == "mirror": var pl := w.player; pl.pos = w.terrain.at(Vector2(12, 178)); pl.body_yaw = float(a.get("yaw", "2.4")); pl.control = false; w.hud.open("likeness"); w.hud.cur.glass.go(int(a.get("tab", "0"))); pl._glass = 1.0; return
 	if a.shot == "beast": _beast(); return
+	if a.shot in ["beasts", "beasts_night", "naming"]: _beasts(); return
 	if a.shot == "dye": _dye(); return
 	if a.shot == "duel": _duel(); return
 	if a.shot in ["ride", "drum", "drive"]: _play(); return
@@ -729,9 +731,43 @@ func _mesa() -> Vector3:
 			var u := c + f * 34.0; var h := w.terrain.height(u.x, u.y) - w.terrain.height(c.x, c.y); if free and h > top: top = h; best = Vector3(c.x, c.y, f.angle())
 			break
 	return best
+## `--shot beasts`: all eight kinds on a meadow, half of them walking, as somebody sees them. More with `--only`: far from 20 m away, side and front in line,
+## `run`, `slope` across a hill, `steps` six moments of one walk. `beasts_night` the lion among lambs, `naming` the field open over a hart.
+func _beasts() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; var f := w.feature("beasts"); var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false); s.worm_cd = 1e9; s.raid_t = 1e9; Net.swift.disconnect(w._swift); p.control = false; p.puppet = true
+	var c := Vector2(float(a.get("x", "60")), float(a.get("z", "215"))); var names := {lamb = "Kevin", hart = "Bucky", fox = "Ruth", hare = "Obadiah", dove = "Peace", raven = "Elijah", ass = "Balaam", lion = "Gerald"}
+	f.given = {}; if a.shot != "naming": for k in names: f.given[k] = [names[k], "Asher", 2]
+	var from := t; var play := func(l: Array, sec: float) -> void:
+		from = t; var last := -1.0; f.view = NativeHerdView.new(); f.view.level = w.garden.level
+		while t - from < sec:
+			if t - from - last >= 0.099: last = t - from; f.swift(Stage.beasts(t - from, l))
+			RenderingServer.render_loop_enabled = t - from > sec - 0.2; await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+	var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + ("_" + n if n else "") + ".png"); print("SHOT ", a.shot, " ", n)
+	var look := func(eye: Vector2, up: float, to: Vector2, high: float, lens: float) -> void: p.pos = w.terrain.at(eye + (eye - to).normalized() * 5.0); p.camera_owned = false; w.hud.visible = false; cam.fov = lens; w.tv.update(p.pos, 0.0); w.garden.update(p.pos, 0.0, true); cam.look_at_from_position(w.terrain.at(eye) + Vector3.UP * up, w.terrain.at(to) + Vector3.UP * high)
+	var row := func(yaw: float, gait: int, v: float, gap: float, deep: float, at: Vector2) -> Array: return Beasts.KINDS.map(func(k): var i := Beasts.KINDS.find(k); return [k, at + Vector2((i - 3.5) * gap, deep), yaw, 5 if gait == 3 and k in ["dove", "raven"] else gait, v * Data.BEASTS[k].run / 9.0 if gait == 3 else v, 1.6 if gait == 3 and k in ["dove", "raven"] else 0.0])
+	var want := func(n: String) -> bool: return only.is_empty() or n in only
+	if a.shot == "naming":
+		var one := [["hart", c + Vector2(0.3, -4.2), 0.9, 0, 0.0, 0.0]]; look.call(c, 1.66, c + Vector2(0.3, -4.2), 0.95, 62.0); await play.call(one, 1.5); w.hud.visible = true; f._open("hart"); f._left = 31.0; await play.call(one, 0.8); f.open_ = true; await snap.call(""); get_tree().quit(); return
+	if a.shot == "beasts_night":
+		s.clock = float(a.get("clock", "0.93")); w.st.clock = s.clock; w.sky.clock = s.clock; look.call(c, 1.5, c + Vector2(0, -5), 0.35, 50.0); await play.call([["lion", c + Vector2(-0.4, -5.4), 2.2, 4, 0.0, 0.0], ["lamb", c + Vector2(1.2, -4.6), 2.7, 4, 0.0, 0.0], ["lamb", c + Vector2(-1.7, -4.3), 3.6, 4, 0.0, 0.0], ["lamb", c + Vector2(2.0, -6.3), 1.2, 4, 0.0, 0.0], ["ass", c + Vector2(3.4, -8.0), 0.6, 0, 0.0, 0.0], ["dove", c + Vector2(0.4, -3.6), 2.5, 0, 0.0, 0.0]], 1.6); await snap.call(""); get_tree().quit(); return
+	var herd := [["lion", c + Vector2(-4.6, -9.0), 2.5, 0, 0.0, 0.0], ["hart", c + Vector2(3.6, -10.0), 0.9, 0, 0.0, 0.0], ["hart", c + Vector2(6.6, -13.0), 1.6, 1, 0.0, 0.0], ["ass", c + Vector2(-0.8, -11.5), 1.7, 2, 1.0, 0.0], ["lamb", c + Vector2(-1.7, -6.9), 2.2, 1, 0.0, 0.0], ["lamb", c + Vector2(0.1, -7.6), 2.6, 2, 0.7, 0.0], ["lamb", c + Vector2(-2.6, -8.0), 3.4, 0, 0.0, 0.0], ["fox", c + Vector2(3.6, -6.8), 1.5, 2, 1.0, 0.0], ["hare", c + Vector2(1.7, -6.0), 2.4, 0, 0.0, 0.0], ["dove", c + Vector2(0.55, -5.6), 2.2, 0, 0.0, 0.0], ["dove", c + Vector2(-0.4, -7.5), 1.2, 5, 1.0, 1.7], ["raven", c + Vector2(-3.2, -6.0), 4.2, 0, 0.0, 0.0]]
+	if want.call(""): look.call(c, 1.62, c + Vector2(0, -9), 0.55, 58.0); await play.call(herd, 1.6); await snap.call("")
+	if want.call("near"): look.call(c + Vector2(0.2, -1.8), 0.95, c + Vector2(0, -8), 0.45, 52.0); await play.call(herd, 1.6); await snap.call("near")
+	if want.call("far"): look.call(c, 1.62, c + Vector2(0, -20), 0.5, 36.0); await play.call(row.call(PI * 0.5, 0, 0.0, 1.7, -20.0, c), 1.2); await snap.call("far")
+	if want.call("front"): look.call(c, 1.2, c + Vector2(0, -9), 0.6, 50.0); await play.call(row.call(PI, 0, 0.0, 1.25, -9.0, c), 1.2); await snap.call("front")
+	if want.call("walk"): look.call(c, 1.0, c + Vector2(0, -9), 0.6, 58.0); await play.call(row.call(PI * 0.5, 2, 1.0, 1.7, -9.0, c + Vector2(1.6, 0)), 1.65); await snap.call("walk")
+	if want.call("run"): look.call(c, 1.0, c + Vector2(0, -9), 0.6, 58.0); await play.call(row.call(PI * 0.5, 3, 9.0, 1.7, -9.0, c + Vector2(12.0, 0)), 1.3); await snap.call("run")
+	if want.call("slope"):
+		var best := c; var most := 0.0
+		for x in range(-60, 61, 6): for z in range(-60, 61, 6): var q := c + Vector2(x, z); var h := absf(w.terrain.height(q.x + 4.0, q.y) - w.terrain.height(q.x - 4.0, q.y)) / 8.0; if h > most and h < 0.5: most = h; best = q
+		look.call(best + Vector2(0, 9), 1.4, best, 0.5, 56.0); await play.call(row.call(PI * 0.5, 2, 1.0, 1.6, 0.0, best + Vector2(1.6, 0)), 1.65); await snap.call("slope"); print("SHOT slope %.2f" % most)
+	if want.call("steps"):   # the same foot stays on the same blade of grass: six pictures from one place
+		look.call(c, 0.7, c + Vector2(0, -4), 0.45, 44.0); for i in 6: await play.call([["hart", c + Vector2(1.7, -5.0), PI * 0.5, 2, 1.3, 0.0], ["lion", c + Vector2(-0.4, -4.4), PI * 0.5, 2, 1.0, 0.0], ["lamb", c + Vector2(1.6, -3.4), PI * 0.5, 2, 0.7, 0.0]], 1.0 + i * 0.133); await snap.call("step%d" % i)
+	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "belly", "bulge", "linen", "carve", "dye", "glide"] + FRUIT.keys(): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "beasts", "beasts_night", "naming", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "belly", "bulge", "linen", "carve", "dye", "glide"] + FRUIT.keys(): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -776,14 +812,16 @@ func _census() -> void:
 		var d: int = a0[0] - b[0] + a0[2] - b[2]; if d > 7 or a0[1] - b[1] + a0[3] - b[3] > 20000: print("SHOT %4d draws, %5d thousand triangles seen, %4d draws, %5d thousand triangles in shadows: %s, %d of them with %d materials" % [a0[0] - b[0], (a0[1] - b[1]) / 1000, a0[2] - b[2], (a0[3] - b[3]) / 1000, k, groups[k].size(), fields[k]])
 	get_tree().quit()
 ## Hitch hunt: crosses the planet at the speed of an ornithopter while things are built, wrecked, fought over and saved.
+var _herd := 0
 func flight() -> void:
 	Probe.next(t); var clock := Time.get_ticks_usec(); if frames == 60: Probe.parts.clear(); Probe.worst.clear()   # the first second is loading
 	if a.has("pages"):   # with a screen: from one frame to the next, a great moment every ten seconds. The garden is not drawn, or software Vulkan would hide everything else
 		get_viewport().disable_3d = true; if frames > 60: Probe.parts.get_or_add("whole", PackedInt32Array()).append(clock - _last)
 		if a.pages == "x" and frames % 600 == 200: w._on("page", ["worm_slain", "And the serpent was slain, and they measured it twice; and the second time it was longer.", frames])
 	_last = clock
-	var x := -800.0 + fmod(t * 45.0, 1600.0); var e := Vector3(x, 0, sin(t * 0.4) * 260.0); e.y = w.terrain.height(e.x, e.z) + 12.0; w.player.pos = e; cam.look_at_from_position(e, e + Vector3(20, -3, cos(t * 0.4) * 8.0)); var s := Net.sim; var k := frames % 120
+	var far := 150.0 if a.has("herd") else 800.0; var x := -far + fmod(t * 45.0, 2.0 * far); var e := Vector3(x, 0, sin(t * 0.4) * 260.0); e.y = w.terrain.height(e.x, e.z) + 12.0; w.player.pos = e; cam.look_at_from_position(e, e + Vector3(20, -3, cos(t * 0.4) * 8.0)); var s := Net.sim; var k := frames % 120
 	if a.has("lay"): _hanging()
+	if a.has("herd"): _herd = maxi(_herd, w.feature("beasts").near.size() / 6)
 	if k == 20: s.request(1, "line", ["belt2", range(20).map(func(i): return [Vector2i(-60 + i, 60 + (frames / 120) % 30), 0])])
 	if k == 20: Probe.lap("build line")
 	if k == 40: s.request(1, "build", ["turret", Vector2i(-60 + (frames / 120) * 3 % 60, 95), 0])
@@ -793,7 +831,9 @@ func flight() -> void:
 	if k == 100: var L := ["build", "research", "market", "map", "stores", "deeds"]; Probe.go(); w.hud.tab = L[frames / 120 % 6]; w.hud._rebuild(true); Probe.lap("window " + w.hud.tab)
 	if k == 110: w.hud.close(); w.player.control = false
 	if frames % 700 == 0: Probe.go(); s.to_save(false).duplicate(true); s.fac.capture(); Probe.lap("save")
-	if t > float(a.get("seconds", "40")) and not done: done = true; print("PAGES ", w.feature("chronicles").pages.size()); Probe.report(); get_tree().quit()
+	if t > float(a.get("seconds", "40")) and not done:
+		done = true; if a.has("herd"): print("HERD ", _herd, " shown at once")
+		print("PAGES ", w.feature("chronicles").pages.size()); Probe.report(); get_tree().quit()
 
 ## `--shot frames --lay`: from the third second a tablet of 1024 pieces hangs at the crosshair for five seconds and moves on by a tile every
 ## five frames. Then it is laid where all of it can stand, and taken back three seconds later. --hole: a stream lies in its hall by then,

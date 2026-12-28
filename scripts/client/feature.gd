@@ -49,6 +49,8 @@ func map_side(_v: VBoxContainer) -> void: pass
 
 ## Something to find: [place, words, colour] each, for the marks in the picture.
 func marks() -> Array: return []
+## Who else bends the grass near c: x, y, z of their feet and metres around them, the nearest first. There is room for eight altogether.
+func treads(_c: Vector3) -> PackedVector4Array: return PackedVector4Array()
 ## How many times as fast you run.
 func pace() -> float: return 1.0
 

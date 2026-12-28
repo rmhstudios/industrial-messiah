@@ -21,7 +21,7 @@ var home := 0: set = _settle      ## pilgrims without a shrine, who live at the 
 var shrines := PackedVector2Array()   ## where they are seen: ten at each, the same place as often as there are tens
 var _ids := []; var _with := []   ## what `shrines` and `from` are: ids of buildings, below 0 the tens at the cottage
 var _fed := {}                    ## id of a shrine -> when they last ate there
-var _own := {}                    ## peer -> {item: how many of it in their pack they took out of a store}. Those stay there, or nobody they follow could fetch anything
+var _own := {}                    ## peer -> {item: how many of it in their pack they took out of a store}. Those stay there until they are used up or put in, whoever walks along, or nobody could fetch anything
 var _way := PackedVector2Array()  ## where whom they follow went, the last place first
 var _tally := {}                  ## name -> raiders they felled in this raid
 var _goat := ""                   ## who bore the blame when they last looked
@@ -33,7 +33,11 @@ func _settle(n: int) -> void:
 	home = n; if s: s._count_buildings()
 
 # ---------------------------------------------------------------- whom they look up to
-func praise(name: String, n: float) -> void: if name != "": love[name] = minf(M.top, love.get(name, 0.0) + n)
+## What a deed gives beyond the top is taken from whoever else has some. Otherwise nobody could get past somebody who keeps near it.
+func praise(name: String, n: float) -> void:
+	if name == "": return
+	var to: float = love.get(name, 0.0) + n; love[name] = clampf(to, -M.top, M.top); var over: float = to - M.top; if over <= 0.0: return
+	for o: String in love: if o != name and love[o] > 0.0: love[o] = maxf(0.0, love[o] - over)
 func _named(name: String) -> Sim.P:
 	for p: Sim.P in s.players.values(): if p.name == name: return p
 	return null
@@ -103,7 +107,7 @@ func _walk() -> void:
 	if lead == 0 and best != "" and _rest <= 0.0 and not alarm:
 		p = _named(best); if p and _leads(p, foes): _join(p); if from: lead = p.peer; since = s.time; _haul = 0.0; _way = PackedVector2Array([p.p2(), p.p2() + Vector2(sin(p.yaw), cos(p.yaw)) * STEP])
 	_tell()
-func _end(rest: float) -> void: _own.erase(lead); _way.clear(); lead = 0; since = 0.0; _with = []; from = PackedInt32Array(); _rest = maxf(_rest, rest)
+func _end(rest: float) -> void: _way.clear(); lead = 0; since = 0.0; _with = []; from = PackedInt32Array(); _rest = maxf(_rest, rest)
 func left(p: Sim.P) -> void:
 	_own.erase(p.peer)
 	if p.name == best: best = ""
@@ -158,5 +162,5 @@ func _tell() -> void:
 func hello(_p: Sim.P) -> Dictionary: _gather(); return {m = _multi(), way = _way} if lead else {m = _multi()}
 func keep() -> Dictionary: return {love = love.duplicate(), home = home} if love or home else {}
 func take(d: Dictionary) -> void:
-	love = {}; if d.get("love") is Dictionary: for n in d.love: var v: Variant = d.love[n]; if (n is String or n is StringName) and n != "" and (v is float or v is int) and is_finite(v): love[str(n)] = minf(M.top, float(v))
+	love = {}; if d.get("love") is Dictionary: for n in d.love: var v: Variant = d.love[n]; if (n is String or n is StringName) and n != "" and (v is float or v is int) and is_finite(v): love[str(n)] = clampf(float(v), -M.top, M.top)
 	home = clampi(d.home, 0, SHOWN) if d.get("home") is int else 0; _goat = s.parts.scapegoat.goat   # they knew that before

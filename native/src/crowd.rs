@@ -48,6 +48,8 @@ const FOUND: f32 = 30.0; // and they come along again
 pub const HOP: f32 = 0.62;
 const TOUCH: f32 = 1.1; // whoever comes nearer makes them step aside
 const ASIDE: f32 = 0.9;
+const WADE: f32 = 1.0; // metres of water nobody goes deeper into
+const BANK: i32 = 9; // tiles round a shrine in which somebody may want to stay
 
 fn mixed(mut x: u64) -> u64 { x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9); x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb); x ^ (x >> 31) }
 /// 0 to 1, always the same for the same three.
@@ -324,18 +326,29 @@ impl Crowd {
 
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
-pub struct NativeCrowd { c: Crowd, land: Option<Gd<NativeTerrain>>, base: Base<RefCounted> }
+pub struct NativeCrowd { c: Crowd, land: Option<Gd<NativeTerrain>>, level: f32, paths: Vec<i32>, base: Base<RefCounted> }
 #[godot_api]
-impl IRefCounted for NativeCrowd { fn init(base: Base<RefCounted>) -> Self { Self { c: Crowd::new(0), land: None, base } } }
+impl IRefCounted for NativeCrowd { fn init(base: Base<RefCounted>) -> Self { Self { c: Crowd::new(0), land: None, level: f32::NEG_INFINITY, paths: vec![], base } } }
 #[godot_api]
 impl NativeCrowd {
     #[func] fn setup(&mut self, land: Gd<NativeTerrain>, seed: i64) { self.c = Crowd::new(seed); self.land = Some(land); }
     /// count: how many there are, ten at each of these places. seen: how many the player wants to see. A lower number thins out all shrines alike.
-    #[func] fn gather(&mut self, count: i64, seen: i64, shrines: PackedVector2Array) { self.c.gather(count, seen, shrines.as_slice()); }
+    #[func] fn gather(&mut self, count: i64, seen: i64, shrines: PackedVector2Array) { self.c.gather(count, seen, shrines.as_slice()); self.stay(); }
+    /// How high the water stands. They wade through it, up to the breast at most, and nobody stays there.
+    #[func] fn water(&mut self, level: f32) { self.level = level; self.stay(); }
     /// What nobody of them stands on: [x, y, size] in tiles for each building near a shrine.
     #[func] fn solid(&mut self, tiles: PackedInt32Array) { self.c.solid(tiles.as_slice()); }
     /// What they may cross and never stay on, streams and tracks, in the same way.
-    #[func] fn paths(&mut self, tiles: PackedInt32Array) { self.c.paths(tiles.as_slice()); }
+    #[func] fn paths(&mut self, tiles: PackedInt32Array) { self.paths = tiles.to_vec(); self.stay(); }
+    /// Those, and all that lies under water where somebody could want to stay.
+    fn stay(&mut self) {
+        let mut l = self.paths.clone();
+        if let Some(land) = self.land.as_ref().filter(|_| self.level.is_finite()) {
+            let land = land.bind(); let wet = |x: i32, y: i32| land.height(x as f32 * 2.0, y as f32 * 2.0) < self.level; let mut seen = rustc_hash::FxHashSet::default();
+            for p in &self.c.lay.shrines { let (a, b) = ((p.x * 0.5).floor() as i32, (p.y * 0.5).floor() as i32); if !seen.insert((a, b)) { continue; } for y in b - BANK..=b + BANK { for x in a - BANK..=a + BANK { if [(0, 0), (1, 0), (0, 1), (1, 1)].iter().any(|(i, j)| wet(x + i, y + j)) { l.extend([x, y, 1]); } } } }
+        }
+        self.c.paths(&l);
+    }
     /// lead: the peer they walk behind, 0 nobody. from: whose tens come along, as places in the list of `gather`.
     #[func] fn follow(&mut self, lead: i64, from: PackedInt32Array) { self.c.follow(lead, from.as_slice()); }
     /// The `way` of the host's hello, for whoever joins in the middle. After `follow`.
@@ -344,7 +357,7 @@ impl NativeCrowd {
     #[func] fn sing(&mut self, on: bool) { self.c.sing(on); }
     #[func] fn bring(&mut self, n: i64, to: Vector2) { self.c.bring(n, to); }
     /// now: the host's time in seconds. leader: where the one they follow is as you see them, act: what they do, one of the acts above. people: everybody on foot, you first.
-    #[func] fn step(&mut self, dt: f32, now: f64, leader: Vector3, yaw: f32, act: i64, people: PackedVector3Array) { let land = self.land.as_ref().map(|l| l.bind()); self.c.step(dt, now, leader, yaw, act, people.as_slice(), &|x, z| land.as_ref().map_or(0.0, |l| l.height(x, z))); }
+    #[func] fn step(&mut self, dt: f32, now: f64, leader: Vector3, yaw: f32, act: i64, people: PackedVector3Array) { let land = self.land.as_ref().map(|l| l.bind()); self.c.step(dt, now, leader, yaw, act, people.as_slice(), &|x, z| land.as_ref().map_or(0.0, |l| l.height(x, z).max(self.level - WADE))); }
     /// For the buffer of a MultiMesh with colours and custom data, see `Crowd::picture`.
     #[func] fn picture(&self) -> PackedFloat32Array { PackedFloat32Array::from(self.c.picture()) }
     #[func] fn count(&self) -> i64 { self.c.count() as i64 }

@@ -3582,7 +3582,7 @@ func test_multitude_walk() -> void:
 	e = s.spawn("enemy", l[5].center() + Vector2(0, 61), "raider"); e.state = "stagger"; e.t = -1e9; e.hp = 1e9; run(s, 1.0); ok(not m.alarm, "61 m are far enough"); s.ents.erase(e.id); for q in [["emerge", "", true], ["circle", "young", false], ["ride", "", false]]: m._calm = 0.0; e = s.spawn("worm", l[2].center(), q[1]); e.state = q[0]; m._walk(); ok(m.alarm == q[2], "a serpent %s %s" % q.slice(0, 2)); s.ents.erase(e.id)
 	# another leads, a shrine goes, the leader goes
 	m._calm = 0.0; m._rest = 0.0; way.call(0.0); run(s, 1.1); ok(m.lead == 1 and m.followers() > 10, "ten of each shrine near them: %s" % m.from); s.fac.remove(l[0]); run(s, 1.1); ok(m.shrines.size() == 5 and 0 in m.from and m.from.size() == m._with.size() and m._with.all(func(id): return id in m._ids), "those of a shrine that is gone go, the others are found anew: %s" % m.from)
-	b.pos = a.pos; m.praise("B", 5000.0); run(s, 1.6); ok(m.lead == 2, "they change without a pause"); s.leave(2); ok(m.lead == 0 and m.from.is_empty(), "nobody walks behind whoever left"); run(s, 1.6); ok(m.lead == 1, "and the next one leads")
+	b.pos = a.pos; m.love = {A = 60.0, B = 100.0}; run(s, 1.6); ok(m.lead == 2, "they change without a pause"); s.leave(2); ok(m.lead == 0 and m.from.is_empty(), "nobody walks behind whoever left"); run(s, 1.6); ok(m.lead == 1, "and the next one leads")
 	s.parts.sabbath.begin(); run(s, 2.0); ok(s.resting() and m.lead == 1, "the day of rest ends nothing")
 	# where they went, for whoever joins now
 	a.yaw = 0.0; for i in 60: a.pos = s.terrain.at(l[1].center() + Vector2(-15 + i * 0.4, 0)); s.tick()
@@ -3609,8 +3609,18 @@ func test_multitude_own() -> void:
 	s.storage.plate = 100; s.storage.wire = 100; begin.call(); s.request(1, "withdraw", ["plate", 20]); run(s, 6.1); ok(a.pack == {plate = 20} and s.storage.plate == 80, "what they took out stays: %s" % a.pack)
 	a.pack.plate += 7; a.pack.wire = 4; run(s, 2.1); ok(a.pack == {plate = 20} and s.storage.plate == 87 and s.storage.wire == 104, "what they gathered goes: %s" % a.pack); s.request(1, "withdraw", ["plate", 5]); run(s, 2.1); ok(a.pack == {plate = 25}, "more of it: %s" % a.pack)
 	a.pack.plate -= 10; run(s, 0.2); a.pack.plate += 6; run(s, 4.0); ok(a.pack == {plate = 15}, "used up is forgotten: %s" % a.pack); s.request(1, "deposit", []); a.pack = {plate = 9}; run(s, 2.1); ok(a.pack.is_empty() and m._own.is_empty(), "and so is what they put in: %s" % a.pack)
-	s.request(1, "withdraw", ["plate", 8]); run(s, 1.0); m._end(0.0); ok(m._own.is_empty(), "or when they walk alone"); begin.call(); run(s, 2.1); ok(a.pack.is_empty(), "then it goes the next time")
+	s.request(1, "withdraw", ["plate", 8]); run(s, 1.0); m._end(0.0); run(s, 1.0); begin.call(); a.pack.plate += 5; run(s, 4.1); ok(a.pack == {plate = 8}, "also when they walk alone for a while: %s" % a.pack); m._end(0.0); a.pack.clear(); run(s, 0.2); a.pack.plate = 8; begin.call(); run(s, 2.1); ok(a.pack.is_empty() and m._own.is_empty(), "but not beyond the last of it: %s" % a.pack)
 	m._end(1e9); s.request(1, "withdraw", ["plate", 8]); begin.call(); run(s, 4.1); ok(a.pack == {plate = 8}, "taken out before they came: %s" % a.pack); s.request(2, "withdraw", ["wire", 3]); s.leave(2); ok(not m._own.has(2), "who left has nothing"); s.request(1, "withdraw", ["plate", 0]); s.request(1, "withdraw", ["gear", -5]); ok(m._own == {1: {"plate": 8}}, "nothing is nothing: %s" % m._own)
+## Nobody holds more than a hundred points: what is over is taken from the others, so whoever stays near the top can be passed. And nobody falls for ever.
+func test_multitude_over() -> void:
+	var s := quiet_sim(["A", "B", "C"]); var m: Multitude = s.parts.multitude; m.love = {A = 98.0, B = 60.0, C = -95.0}; m.praise("A", 15.0); ok(m.love == {A = 100.0, B = 47.0, C = -95.0}, "thirteen over, from whoever has some: %s" % m.love)
+	m.praise("B", 15.0); ok(m.love == {A = 100.0, B = 62.0, C = -95.0}, "nothing over, nothing taken: %s" % m.love); m.praise("A", 70.0); ok(m.love == {A = 100.0, B = 0.0, C = -95.0}, "nobody falls below nothing by what another does: %s" % m.love); m.praise("C", -30.0); ok(m.love.C == -100.0, "not below: %s" % m.love); m.take({love = {A = 500.0, B = -500.0}}); ok(m.love == {A = 100.0, B = -100.0}, "nor out of a file: %s" % m.love)
+	# one feeds them every 170 s for an hour, the other as often once they are at a hundred
+	m.love = {A = 100.0}; m.best = "A"; m._choose(); var passed := -1; for k in 3600:
+		if k % 170 == 0: m.praise("A", 15.0)
+		if k % 170 == 85: m.praise("B", 25.0)
+		m._fade(); m._choose(); if m.best == "B" and passed < 0: passed = k
+	print("  passed after %d s" % passed); ok(passed > 0, "whoever does more is followed in the end: %s" % m.love)
 func test_multitude_feed() -> void:
 	var s := quiet_sim(["A", "B"]); var l := shrines(s, 2); var m: Multitude = s.parts.multitude; var a: Sim.P = s.players[1]; var said := []; s.emit = func(what, d, to = 0): if what == "toast": said.append([d[0], d[1], to])
 	run(s, 1.1); s.storage.canned = 25; var edge := func(gap: float) -> void: a.pos = s.terrain.at(l[0].center() + Vector2(0, -3.0 - gap))
@@ -3655,6 +3665,20 @@ func test_crowd_ground() -> void:
 	took.sort(); print("  240 of them: %d us, at worst %d" % [took[300], took[-1]]); var off := 0.0; for i in 240: var p := c.place(i); off = maxf(off, absf(p.y - s.terrain.nat.height(p.x, p.z)))
 	ok(off < 0.001, "they stand on the ground: %f" % off); ok(range(240).filter(func(i): return c.act_of(i) in [1, 2]).size() >= 50, "those who follow walk"); c.sing(true); c.follow(0, PackedInt32Array()); for k in 1800: c.step(0.05, 110.0 + k * 0.05, Vector3.ZERO, 0.0, 0, PackedVector3Array())
 	ok(c.choir().w == 240.0, "and all sing: %s" % c.choir())
+## A shrine on a bank: nobody stays in the water, whoever crosses it wades.
+func test_crowd_water() -> void:
+	var t := sim().terrain; var at := PackedVector2Array(); for i in 4000:
+		var p := Vector2.from_angle(i * 2.4) * sqrt(i) * 14.0; if t.wet(p.x, p.y) or range(8).filter(func(k): var q := p + Vector2.from_angle(k * TAU / 8.0) * 9.0; return t.wet(q.x, q.y)).size() not in [2, 3, 4]: continue
+		at.append(p); at.append(p); if at.size() == 12: break
+	ok(at.size() == 12, "banks enough: %d" % at.size()); var stay := []; var over := 0; var low := 0.0
+	for on: bool in [false, true]:
+		var c := NativeCrowd.new(); c.setup(t.nat, 5); if on: c.water(t.level)
+		c.gather(120, 120, at); var n := 0
+		for k in 4000:
+			c.sing(k > 2000 and k < 3000); c.alarm(k > 3400); c.step(0.1, 100.0 + k * 0.1, Vector3.ZERO, 0.0, 0, PackedVector3Array())
+			if k % 20 == 0: for i in 120: var p := c.place(i); var under := t.wet(p.x, p.z); n += int(under and c.act_of(i) not in [1, 2]); if on: over += int(under); low = minf(low, p.y - t.level)
+		stay.append(n)
+	print("  in the water without and with a word of it: %s, on their way through it %d, deepest %.2f" % [stay, over, low]); ok(stay[0] > 200 and stay[1] == 0, "nobody stays there: %s" % [stay]); ok(low > -1.01, "nor walks on the bed of a deep one: %f" % low)
 ## Whoever sneaks sets the feet as far aside at any frame rate.
 func test_sneak_rates() -> void:
 	var wide := []

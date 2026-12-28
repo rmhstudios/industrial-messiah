@@ -922,7 +922,7 @@ func _ui() -> void:
 			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
 			h.market_tab = i; if h.tab == "market": h._rebuild()
 			if q == "build" and a.has("tip"):   # the note on one card, as a controller shows it
-				var d: Dictionary = Data.BUILDINGS[a.tip]; h.cat = Data.CATS.find(d.cat); h._rebuild(); await get_tree().process_frame; Pad.on = true; Pad.changed.emit()
+				var d: Dictionary = Data.BUILDINGS[a.tip]; h.cat = Data.CATS.find(d.cat); h._rebuild(); await get_tree().process_frame; Pad.on = true; Pad.changed.emit(); for frame in 3: await get_tree().process_frame   # it takes the first card by itself
 				for b: Button in h.win.find_children("*", "Button", true, false): if b.tooltip_text == d.desc: Pad._focus(b)
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
 		w.feature("votes").step(0.0); for l in _misfits(h): print("UI %s: %s" % [q, l])

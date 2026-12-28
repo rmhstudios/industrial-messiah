@@ -559,6 +559,20 @@ func test_chariot_no_way() -> void:
 	s.request(1, "chariot_away", [id]); s.fac.remove(s.fac.at(gap)); s.credits = 1e6; s.players[1].pos = s.terrain.at(q[4].center()); s.request(1, "chariot_buy", [q[4].id]); ok(c.list.size() == 1, "another one"); if c.list.is_empty(): return
 	id = c.list[0].id; s.request(1, "chariot_orders", [id, go]); run(s, 20); ok(c.of(id).say == "No way to Shiloh", "at once: %s" % c.of(id).say)
 
+## Two that load side by side, nearer to each other than a chariot is long, and one far away that unloads.
+func test_chariot_near_stops() -> void:
+	for carts in [1, 4]:
+		var q := line(); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
+		s.request(1, "build", ["stop", Vector2i(17, 36), 1]); run(s, 1.0); var near := s.fac.at(Vector2i(17, 36)); if near == null or near.type != "stop": ok(false, "a stop beside the first"); return
+		var car: Dictionary = c.of(id); var far: Factory.B = q[5]; var been := {q[4].id: 0, near.id: 0, far.id: 0}; q[4].inv = {plate = 400}; near.inv = {gear = 400}; s.request(1, "stop_set", [far.id, "Shiloh", 1, ""])
+		if carts > 1: s.request(1, "chariot_orders", [id, [[far.id, 2, 1]]]); run(s, 40)   # away from the end, so that there is track behind it
+		s.players[1].pos = s.terrain.at(s.ents[id].pos); for i in carts - 1: s.request(1, "chariot_cart", [id, 1])
+		ok(car.carts == carts, "%d carts" % car.carts); s.request(1, "chariot_orders", [id, [[q[4].id, 2, 3], [near.id, 2, 3], [far.id, 1, 1]]]); var was := false; var word := {}
+		for i in 4000:
+			run(s, 0.1); if car.there and not was: been[car.orders[car.at][0]] += 1
+			was = car.there; if car.say: word[car.say] = true
+		ok(been.values().min() >= 3 and been.values().max() - been.values().min() <= 1, "%d carts serve all three in turn: %s" % [carts, been.values()]); ok(word.is_empty(), "and nothing is wrong on the way: %s" % [word.keys()]); ok(far.inv.get("plate", 0) > 0 and far.inv.get("gear", 0) > 0, "from both to the third: %s" % [far.inv])
+
 ## A stop that is broken and mended again is the same stop, however quick they are.
 func test_stop_mended() -> void:
 	for i in 10:

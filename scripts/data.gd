@@ -23,7 +23,7 @@ const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 const WATER := {walk = 0.2, run = 0.3, refill = 14.0, low = 25.0, weak = 1.5, weak_hp = 40.0, trap = 9.0}
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34}
+const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6}
 
 ## Rules of the world with a switch, by the name on it. A row comes with the first feature that reads the rule. No row: no switch, no
 ## window, no option. tests/unit.gd reminds you.
@@ -34,8 +34,17 @@ const RULE_HELP := {pranks = "Players may carry, throw and sell each other. Anyo
 const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
 
 ## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
-const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost"]
+const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift"]
 const FOLD := 20.0                 ## seconds to come down once nobody can fly
+
+## Living and withered land, 0 to 1. At `alive` all gifts of the one are there, at `dry` all of the other, at `neither` none (native/src/land.rs knows
+## the limits, too). more: part of crafts that give one more. fast: how much quicker machines are on withered land. lily: what dew lilies and wind flowers gain and lose.
+## field: how much sooner manna is back. heal, wither: seconds from one end to the other. grove: metres it reaches, metres of full healing, how much.
+## smoke: what a machine takes from the land. clean: those that take nothing. dig: the same for harvesters, with metres. water: how much less the sun takes. mend: health a second. pilgrims: share of them that stays on withered land.
+## thorn: seconds until one more grows on every `per` streams, share of them at once, speed that is left, metres a blow reaches, how far to the side (1: straight ahead). far, blow: the host believes a blow from that far, and so many at once.
+const LAND := {alive = 0.65, neither = 0.45, dry = 0.25, more = 0.06, fast = 0.12, lily = 0.20, field = 0.25, heal = 600.0, wither = 240.0,
+	grove = {reach = 26.0, full = 10.0, by = 0.6}, smoke = 0.8, clean = ["windtrap"], dig = {by = 0.9, reach = 15.0, giant = 34.0}, water = 0.5, mend = 1.0, pilgrims = 0.5,
+	thorn = {every = 240.0, per = 100.0, most = 0.06, pace = 0.5, reach = 2.6, arc = 0.2, far = 8.0, blow = 3}}
 
 const VOTE_SHOWN := 6.0             ## seconds everybody may read who voted for what, before the next question
 ## The chronicle. dusk: the hour it is read. lines: chosen then, most: kept of a day, days: kept in all, again: days before a kind is told
@@ -181,6 +190,7 @@ const BUILDINGS := {
 	miner = {name = "Ore miner", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 12}, place = "ore", desc = "60 ore a minute. Place it on an ore vein."},
 	sandpump = {name = "Whelk pump", cat = "Production", size = 2, hp = 200, power = -4, kind = "miner", rate = 60.0, cost = {plate = 14, gear = 4}, tech = "glasswork", desc = "60 sand a minute, anywhere."},
 	windtrap = {name = "Dew lily", cat = "Production", size = 2, hp = 200, power = -3, kind = "miner", rate = 40.0, cost = {plate = 20, wire = 10}, tech = "windtraps", desc = "40 water a minute. Fills your water when you stand close."},
+	grove = {name = "Olive grove", cat = "Production", size = 2, hp = 200, power = 0, kind = "grove", cost = {plate = 10, water = 40}, tech = "groves", desc = "Heals the land within 26 m."},
 	smelter = {name = "Refiner's fire", cat = "Production", size = 2, hp = 250, power = -6, kind = "crafter", cost = {plate = 16}, desc = "Plates, wire, glass, steel.", panel = ""},
 	assembler = {name = "Craftsmen's hall", cat = "Production", size = 3, hp = 300, power = -10, kind = "crafter", cost = {plate = 30, wire = 10}, desc = "Gears, circuits, motors, pots of manna and more.", panel = ""},
 	refinery = {name = "Refinery", cat = "Production", size = 3, hp = 350, power = -14, kind = "crafter", cost = {plate = 40, gear = 10, wire = 20}, tech = "refining", desc = "Refined manna, fuel, serpent feed, essence, living water.", panel = ""},
@@ -252,6 +262,7 @@ const TECHS := {
 	steelwork = {name = "Fireforged steel", level = 4, cost = 14000, items = {plate = 300, residue = 200}, desc = "Residue has a use after all."},
 	electronics = {name = "Electronics", level = 4, cost = 18000, items = {wire = 300, glass = 150}, desc = ""},
 	autopilot = {name = "Harvester autopilot", level = 3, cost = 5000, items = {wire = 60, gear = 40}, desc = "Harvesters drive themselves, and run for the rock when a serpent comes."},
+	groves = {name = "Olive groves", level = 4, cost = 16000, items = {water = 200, plate = 200}, desc = ""},
 	motors = {name = "Motors", level = 5, cost = 30000, items = {steel = 150, wire = 400}, desc = ""},
 	fuel = {name = "Manna fuel", level = 5, cost = 34000, items = {residue = 600, water = 300}, desc = "Lights the burning bush."},
 	shield = {name = "Halo", level = 5, cost = 26000, items = {circuit = 80, glass = 80}, desc = "Stops fast attacks. Drives serpents mad in the open."},

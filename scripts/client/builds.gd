@@ -3,6 +3,7 @@ extends Node3D
 ## Draws every building with MultiMeshes grouped into 64 m cells, so thousands of belts cost a few draw calls each
 ## and off-screen parts of the factory are culled. All machine motion happens in the shader.
 
+signal changed(b: Factory.B, there: bool)   ## it came, turned or got another neighbour. there: false when it goes, it is still in the factory then
 const CELL := 32
 const TRACKS := ["", "track_end", "track", "track_curve", "track_switch", "track_cross"]   ## by the kind of `NativeRails.shape`
 const SMALL := ["belt1", "belt2", "belt3", "splitter", "sorter", "tunnel", "wall", "port", "track", "track_end", "track_curve", "track_switch", "track_cross"]
@@ -81,6 +82,7 @@ func touch(b: Factory.B) -> void:
 	if c.ids.size() > c.cap: dirty[k] = true
 	else: _write(c, b.data.vi, true)
 	if Factory.beltlike(b): _place(b)
+	changed.emit(b, true)
 func _leave(b: Factory.B) -> void:
 	if not b.data.has("vk"): return
 	var c: Dictionary = cells[b.data.vk]; var i: int = b.data.vi; var end: int = c.ids.size() - 1; b.data.erase("vk"); b.data.erase("vi"); moved.append_array([b.pos.x, b.pos.y, b.size, 0]); c.ver += 1; changes += 1
@@ -288,7 +290,7 @@ static func _rising(b: Factory.B, k: float, tall: float) -> Transform3D:
 ## Before the building leaves the factory. Call around() once it has. It sinks away while the rest goes on.
 func removed(b: Factory.B, at_once := false) -> void:
 	if posts.erase(b.id): posts_new = true
-	_near(b); belt_view.forget(b.id); guns.erase(b.id); doors.erase(b.id); thrown.erase(b.id); young.erase(b.id); if at_once or not b.data.has("vk"): _leave(b); gear.erase(b.id)
+	changed.emit(b, false); _near(b); belt_view.forget(b.id); guns.erase(b.id); doors.erase(b.id); thrown.erase(b.id); young.erase(b.id); if at_once or not b.data.has("vk"): _leave(b); gear.erase(b.id)
 	else: sinking[b.id] = [b, 0.0]
 
 func flush() -> void:
@@ -321,6 +323,9 @@ func _place(b: Factory.B) -> void:
 	var c := b.center(); var d := dirv(b.rot); var k := bend(b); var a := -d; if k != 0: a = Vector3(-d.z, 0, d.x) * k
 	var ya := t.height(c.x + a.x, c.y + a.z); var yb := t.height(c.x + d.x, c.y + d.z); var y := (ya + yb) * 0.5; var deck := fac.level_at(b.pos); if not is_nan(deck): y = deck; ya = y; yb = y
 	belt_view.place(b.id, PackedFloat32Array([c.x, y + 0.30, c.y, a.x, ya - y, a.z, d.x, yb - y, d.z, float(b.def.speed) * 10.0, {tunnel = 1.0, splitter = 2.0, sorter = 3.0}.get(b.kind, 0.0)]))
+## The host slows a stream there, see `Factory.hinder`. Without knowing it the view would guess its goods in the wrong places.
+func hinder(id: int, by: String, factor: float) -> void:
+	fac.hinder(id, by, factor); var b: Factory.B = fac.all.get(id); if b and Factory.beltlike(b): belt_view.slow(id, fac.pace(id))
 func snapshot(bytes: PackedByteArray) -> void:
 	if fac.nat.belt_count() * 2 != bytes.size(): return
 	if belt_view.stale(): belt_view.order(fac.nat.belt_ids())

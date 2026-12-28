@@ -1,15 +1,15 @@
 //! What grows in Eden. One number per 8 m cell says how much life is left there, everything else follows from it: plants
 //! stand in small fields around the camera, each at the same spot on every machine, and shrink one by one as life leaves.
-use crate::noise::{smooth, Noise};
+use crate::land::NativeLand;
+use crate::noise::smooth;
 use crate::sand::NativeTraffic;
-use crate::spice::NativeSpice;
 use crate::terrain::{NativeTerrain, HALF, N, STEP};
 use godot::prelude::*;
 use rayon::prelude::*;
 use rustc_hash::FxHashSet;
 
-const W: usize = 256;
-const CELL: f32 = 8.0;
+pub const W: usize = 256;
+pub const CELL: f32 = 8.0;
 const TILES: usize = 1024; // 2 m, the ones buildings stand on
 
 /// What can stand somewhere. The order is that of `Garden.KIND`.
@@ -20,7 +20,7 @@ const KINDS: usize = 11;
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeGarden {
-    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, order: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, cool: Vec<f32>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
+    land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
     #[var] pub level: f32,
     base: Base<RefCounted>,
 }
@@ -31,9 +31,14 @@ impl Dice {
 }
 /// Waves that never line up: where one kind of flower ends and the next begins.
 fn drift(x: f32, z: f32) -> f32 { (x * 0.11).sin() * (z * 0.13 + 1.0).sin() + (x * 0.031 + z * 0.027).sin() }
-fn sample(m: &[f32], x: f32, z: f32) -> f32 {
+pub fn sample(m: &[f32], x: f32, z: f32) -> f32 {
     let fx = ((x + HALF) / CELL - 0.5).clamp(0.0, W as f32 - 1.001); let fz = ((z + HALF) / CELL - 0.5).clamp(0.0, W as f32 - 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * W + i;
     (m[k] * (1.0 - a) + m[k + 1] * a) * (1.0 - b) + (m[k + W] * (1.0 - a) + m[k + W + 1] * a) * b
+}
+/// How high the water stands when this share of the land is to lie under it. Host and guests must agree on that.
+pub fn water_level(t: &NativeTerrain, water: f32) -> f32 {
+    if water <= 0.0 { return -999.0; } let mut hs: Vec<f32> = (0..N * N).step_by(7).filter(|&k| { let (x, z) = ((k % N) as f32 * STEP - HALF, (k / N) as f32 * STEP - HALF); x.abs() < 900.0 && z.abs() < 900.0 && t.rock[k] < 40 }).map(|k| t.h[k]).collect();
+    hs.sort_by(f32::total_cmp); hs[((hs.len() - 1) as f32 * water) as usize]
 }
 const RIVER: usize = 512; // texels of 4 m
 impl NativeGarden {
@@ -69,8 +74,8 @@ impl NativeGarden {
     /// clear: flat [x, z, radius] where nothing may grow. fields: the same for the meadows where manna falls: flowers, no trees. water: share of the land that lies under it.
     #[func]
     fn setup(&mut self, land: Gd<NativeTerrain>, seed: i64, clear: PackedFloat32Array, fields: PackedFloat32Array, water: f32) {
-        let three = |a: PackedFloat32Array| a.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect::<Vec<_>>(); self.seed = seed; self.clear = three(clear); self.fields = three(fields); self.life = vec![1.0; W * W]; self.shown = vec![1.0; W * W]; self.hit = vec![false; 64 * 64]; let n = Noise::new(seed as i32 + 411, 0.0062, 3); self.order = (0..W * W).into_par_iter().map(|k| n.at(((k % W) as f32 + 0.5) * CELL - HALF, ((k / W) as f32 + 0.5) * CELL - HALF)).collect(); self.built = vec![false; TILES * TILES];
-        self.level = land.bind().sea(water);
+        let three = |a: PackedFloat32Array| a.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect::<Vec<_>>(); self.seed = seed; self.clear = three(clear); self.fields = three(fields); self.life = vec![1.0; W * W]; self.shown = vec![1.0; W * W]; self.hit = vec![false; 64 * 64]; self.built = vec![false; TILES * TILES];
+        self.level = water_level(&land.bind(), water);
         self.land = Some(land); self.open.clear();
     }
     /// Only what lies around `mid` decides how high the water stands. For scenes that are staged in one place.
@@ -103,28 +108,11 @@ impl NativeGarden {
         for k in a..b { self.room[k] = if self.open[k] && !self.built[k] { self.trod[k] } else { 0 }; }
     }
     #[func] fn room_bytes(&self) -> PackedByteArray { PackedByteArray::from(&self.room[..]) }
-    /// Life moves towards what is left of it. spent: share of the garden's manna that was ever taken. heat: flat [x, z, reach, strength] of everything that smokes.
-    /// Returns whether anything looks different now. `touched` knows where.
+    /// Life goes after that of the land, by `part` at most, in one go or in pieces 0, 1 .. of - 1. The last one answers whether anything looks different now, `touched` knows where.
     #[func]
-    fn tend(&mut self, manna: Gd<NativeSpice>, spent: f32, heat: PackedFloat32Array, part: f32) -> bool { self.warm(heat); self.wither(manna, spent, part, 0, 1) }
-    /// The same bit by bit: `warm` first, then `wither` for piece 0, 1 .. of - 1. The last one answers.
-    #[func]
-    fn warm(&mut self, heat: PackedFloat32Array) {
-        let mut cool = std::mem::take(&mut self.cool); cool.clear(); cool.resize(W * W, 1.0f32);
-        for h in heat.as_slice().chunks(4) {
-            let at = |v: f32| ((v + HALF) / CELL - 0.5).clamp(0.0, W as f32 - 1.0); let (x0, x1, z0, z1) = (at(h[0] - h[2]).ceil() as usize, at(h[0] + h[2]) as usize, at(h[1] - h[2]).ceil() as usize, at(h[1] + h[2]) as usize);
-            for j in z0..=z1 { for i in x0..=x1 { let (x, z) = ((i as f32 + 0.5) * CELL - HALF, (j as f32 + 0.5) * CELL - HALF); let d = ((x - h[0]).powi(2) + (z - h[1]).powi(2)).sqrt(); if d < h[2] { cool[j * W + i] *= 1.0 - h[3] * smooth(h[2], h[2] * 0.35, d); } } }
-        }
-        self.cool = cool;
-    }
-    #[func]
-    fn wither(&mut self, manna: Gd<NativeSpice>, spent: f32, part: f32, piece: i64, of: i64) -> bool {
-        let of = of.max(1) as usize; let piece = (piece.max(0) as usize).min(of - 1); let (a, b) = (W * W * piece / of, W * W * (piece + 1) / of); let m = manna.bind(); let s = spent.clamp(0.0, 1.0).powf(0.7); if self.cool.len() != W * W || self.life.len() != W * W { return false; }
-        for k in a..b {
-            let mut to = smooth(-0.55, 0.05, self.order[k] + 0.62 - s * 1.05);
-            if let Some(r) = m.ratio(k) { to = to.min(0.10 + 0.90 * smooth(0.0, 0.65, r)); }
-            to *= self.cool[k]; let v = &mut self.life[k]; *v += (to - *v).clamp(-part, part);
-        }
+    fn follow(&mut self, land: Gd<NativeLand>, #[opt(default = 1.0)] part: f32, #[opt(default = 0)] piece: i64, #[opt(default = 1)] of: i64) -> bool {
+        let of = of.max(1) as usize; let piece = (piece.max(0) as usize).min(of - 1); let l = land.bind(); if !l.known() || self.life.len() != W * W { return false; }
+        for k in W * W * piece / of..W * W * (piece + 1) / of { let v = &mut self.life[k]; *v += (l.life[k] - *v).clamp(-part, part); }
         piece + 1 == of && self.changed()
     }
     /// The planted fields on land that has changed. sides: how large the fields of each layer are.
@@ -157,7 +145,7 @@ impl NativeGarden {
     }
     #[func] fn planted(&mut self, k: Vector3i) { self.up.insert([k.x, k.y, k.z]); }
     #[func] fn forget(&mut self) { self.up.clear(); }
-    /// Does the field (i, j) of this side lie on land that `tend` changed?
+    /// Does the field (i, j) of this side lie on land that `follow` changed?
     #[func]
     fn touched(&self, i: i32, j: i32, side: f32) -> bool {
         let at = |v: f32| ((v + HALF) / 32.0).clamp(0.0, 63.0) as usize; let (x, z) = (i as f32 * side, j as f32 * side); (at(z)..=at(z + side - 0.1)).any(|b| (at(x)..=at(x + side - 0.1)).any(|a| self.hit[b * 64 + a]))

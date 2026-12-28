@@ -78,6 +78,9 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | bells: `bells [n]`, how many you have in hand. Only to you, because it would give away who pinned them. Answers both requests | when it happens | 0, reliable |
 | client to host | chariots: `chariot_buy [stop]`, `chariot_ride [id, seat]` (8: the reins), `chariot_pull [id, throttle, side]` at the reins, at most 10 Hz, `chariot_hit [id, true]`: it ran over you, `chariot_orders [id, [[stop, how, seconds], ...]]`, `chariot_cart [id, 1 or -1]`, `chariot_name [id, name]`, `chariot_away [id]`, `stop_set [stop, name, mode, item]`. See `scripts/sim/parts/chariots.gd` | on use | 0, reliable |
 | host to client | chariots: `chariot_way [id, carts, number of the way, first tile, turns, where it comes down or -1]`, `chariot_gone [id]`. How far along its way each is, and how fast, comes with everything else that moves (`route`, `x`, `hopper`) | when it changes, and in the welcome | 0, reliable |
+| host to client | `land [cells]`: how much life is left in the land where that changed by more than 0.04, 3 bytes for each 8 m, at most 1200 bytes. Whoever joins gets all of it as the others have it (`parts.land.life`) | every 2 s, while something changes | 0, reliable |
+| host to client | `thorns [grown, gone]`: ids of the streams they grew over, and of those that are free again | when it happens | 0, reliable |
+| client to host | `thorns [ids]`: those your blow cleared, by what you see. They are gone at once, and stand again if the host has not said so after 3 s. It takes at most three of them, within 8 m of you | after a blow that met one | 0, reliable |
 | both | `look`: what somebody looks like, the bytes of `Look` | when it changes, at most twice a second, the last one always (`World.wear`) | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
 

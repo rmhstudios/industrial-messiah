@@ -196,7 +196,7 @@ func _serve(c: Dictionary, dt: float) -> void:
 	if t != c.tile: _leave(c); c.tile = t; if t != Vector2i.MAX: s.fac.rails.send(c.id, t.x, t.y)
 	if t == Vector2i.MAX: c.no = true; return
 	if not c.there: return
-	c.stay += dt; c.flow = minf(c.flow + Data.CHARIOT.load * dt, Data.CHARIOT.load); var n := int(c.flow); var q: Dictionary = stops[b.id]; if n > 0: c.flow -= n; _move(c, b, q, n)
+	c.stay += dt; c.flow = minf(c.flow + Data.CHARIOT.load * dt * s.fac.pace(b.id), Data.CHARIOT.load); var n := int(c.flow); var q: Dictionary = stops[b.id]; if n > 0: c.flow -= n; _move(c, b, q, n)
 	if not _done(c, b, q, o): return
 	c.at = (c.at + 1) % c.orders.size(); c.stay = 0.0; if c.orders[c.at][0] != b.id: _leave(c)
 ## Up to n items between a stop and the carts.

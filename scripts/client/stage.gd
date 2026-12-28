@@ -71,10 +71,16 @@ static func base(s: Sim) -> void:
 	belt(s, "belt2", Vector2i(-4, 43), Vector2i(-4, 4))
 	for i in 8: put(s, "wall", Vector2i(44, -8 + i * 2)); put(s, "turret", Vector2i(42, -7 + i * 2))
 	put(s, "harpoon", Vector2i(38, 14)); put(s, "worm_pen", Vector2i(-24, 74)); s._count_buildings()
+## The same base dressed, with a grove wherever there is room, or subdued, with thorns over its streams.
+static func tended(s: Sim, dress: bool) -> void:
+	var l: Land = s.parts.land; l.settle()
+	if dress:
+		for i in range(-5, 6): for j in range(-5, 6): var p := Vector2i(i * 8, j * 8); if Vector2(p).length() <= 40.0: put(s, "grove", p, (i + j) & 3)
+	l.settle(); if not dress: for id in Array(l._streams()).slice(0, 24): l._thorn(id)
 ## One of every machine, facing the same way, on the plain south of the hub.
 static func works(s: Sim) -> void:
 	var x := -26; for k in ["smelter", "assembler", "refinery", "generator", "reactor", "seller", "silo"]: s.fac.add(k, Vector2i(x, 24), 1); x += int(Data.BUILDINGS[k].size) + 3
-	x = -24; for k in ["miner", "derrick", "sandpump", "windtrap", "turbine", "solar", "catapult", "harpoon", "repair", "turret", "thumper", "splitter"]: s.fac.add(k, Vector2i(x, 32), 1); x += int(Data.BUILDINGS[k].size) + 2
+	x = -24; for k in ["miner", "derrick", "sandpump", "windtrap", "turbine", "solar", "catapult", "harpoon", "repair", "turret", "thumper", "splitter", "grove"]: s.fac.add(k, Vector2i(x, 32), 1); x += int(Data.BUILDINGS[k].size) + 2
 	x = -38; for k in ["garage", "airfield", "worm_pen", "pad", "dock", "barracks", "shrine", "shack", "study", "workshop", "crate", "statue"]: s.fac.add(k, Vector2i(x, 13), 2 if Data.BUILDINGS[k].kind == "station" else 0); x += int(Data.BUILDINGS[k].size) + 3
 	x = -40; for k in ["sorter", "tunnel", "wall", "bed", "rack"]: s.fac.add(k, Vector2i(x, 32), 0); x += 3
 	for i in 3: var p := s.fac.add("port", Vector2i(-24, 37 + i * 2), 0); p.filter = ["plate", "raw_spice", "circuit"][i]; belt(s, "belt%d" % (i + 1), Vector2i(-23, 37 + i * 2), Vector2i(20 - i * 2, 37 + i * 2)); belt(s, "belt%d" % (i + 1), Vector2i(21 - i * 2, 37 + i * 2), Vector2i(21 - i * 2, 45))

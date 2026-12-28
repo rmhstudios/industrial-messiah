@@ -210,7 +210,9 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 
 **A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either. On the client, whoever climbs on or off by themselves goes through `Player.climb(request, args, entity, seat, at)`: it shows the result at once and then asks the host how things stand, so a part that refuses need not say so. Never call `be_held` for that, a refusal would leave them sitting there for good. Who drives carries nobody, getting in sets them down. Riders and those who sit may. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
 
-Seats from `Sim.BELLY`, 100, on are in the belly of a serpent (`Data.JONAH.places` of them). They have no row: the feature `jonah` says where they are, in a room under the ground, and nobody outside sees who sits there. `Sim.in_belly(p)` asks for it.
+Riding along is the part `village`: `along` takes the first free of the `Data.VILLAGE.seats` on whatever somebody else drives, and that number must be the number of rows in `EntView.SEATS`. A new vehicle needs both rows, and one in `EntView.POSES` if nobody stands on it. A serpent has no row, `NativeWorms.back(id, ring)` says where its places are. Look at every place with `tools/shot.sh OUT 960x540 along`: what is drawn may be larger than its model. Whoever leaves a seat keeps its speed.
+
+Seats from `Sim.BELLY`, 100, on are in the belly of a serpent (`Data.JONAH.places` of them). They have no row: the feature `jonah` says where they are, in a room under the ground, and nobody outside sees who sits there. `Sim.in_belly(p)` asks for it, and `Sim.inner(seat)` for the bare number: 255, `Sim.WALKS`, is not in there.
 
 **A danger for people on the ground**: ask `Sim.afoot(p)`. True for who stands on their own feet or hangs over a friend's shoulder, not for who drives, rides, sits or was swallowed.
 

@@ -134,6 +134,8 @@ func deck(p: Vector3, step := 0.55) -> float:
 	if shell.is_empty(): return NAN
 	var t := tile(p); var r := piece(t, 1); if r and p.y + step >= r.level + Data.ROOM_H: return r.level + Data.ROOM_H + 0.25
 	var f := piece(t, 0); return f.level if f else NAN
+## Does somebody at that height stand on a roof?
+func roof_at(p: Vector2, y: float) -> bool: var r := piece(Vector2i(floori(p.x * 0.5), floori(p.y * 0.5)), 1); return r != null and y + 0.55 >= r.level + Data.ROOM_H
 func level_at(t: Vector2i) -> float: var f := piece(t, 0); return f.level if f else NAN
 ## Foundations, a roof over each, and something on every open side, with a doorway among it.
 func indoors(t: Vector2i) -> bool:

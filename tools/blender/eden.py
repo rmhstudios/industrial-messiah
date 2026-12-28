@@ -330,6 +330,7 @@ def thopter(M):
         n = 16; y = -.15-.62*k; r = w*math.sqrt(1-(y/l)**2); bm = bmesh.new()
         for i in range(n): a = (i+.5*(k % 2))*tau/n; o = Vector((cos(a),0,sin(a))); plume(bm, C+o*r*.98+Vector((0,y,0)), (Vector((0,-1,0))-o*(.10+.24*k)).normalized(), Vector((-sin(a),0,cos(a))), 1.25, r*3.2/n, .04)
         tidy(bm); put(M, ('peach','feather','lilac')[k], bm)
+    M.box('gild', (0,1.2,.92), (3.0,.50,.08), bevel=.02); M.box('sail', (0,1.2,.99), (2.5,.42,.09), bevel=.035); [M.tube('gild', [(s*.9,1.2,2.55),(s*1.40,1.2,.95)], .028, 6) for s in (-1,1)]; [M.ball('gild', (s*1.40,1.2,.90), .07, (1,1,1), 10) for s in (-1,1)]   # a bench on two cords under the eye, for whoever comes along
     H = Vector((0,0,C.z))   # the hinge of the wheels, where the pilot's head is
     for k, (m, r, d, eyes) in enumerate((('gild',3.02,.66,12),('peach',2.40,.50,10),('lilac',1.90,.36,8))): M.part('ring%d' % k, H); wheel_(M, m, H, (0,1,0), r, d, eyes, 'peach' if m == 'gild' else 'gild')
     for s, q in ((-1,'L'),(1,'R')):
@@ -1323,6 +1324,10 @@ def leviathan(M):
     for x in (-4.45,-1.5,1.5,4.45): M.box('gild', (x,13.0,10.65), (.17,.17,2.1), rot=(8,0,0), bevel=0)   # the crystal the helmsman sits in
     M.box('glass', (0,13.0,10.7), (8.9,.12,1.8), rot=(8,0,0), bevel=0, plain=True); [M.box('glass', (s*4.5,8.4,10.9), (.12,8.8,1.5), bevel=0, plain=True) for s in (-1,1)]; [M.box('gild', (s*4.52,y,10.9), (.17,.17,1.7), bevel=0) for s in (-1,1) for y in (4.2,7,10)]
     M.box('white', (0,8.4,9.45), (9.2,9.4,.9), bevel=.08, plain=True); O = Loft([(3.0,4.7,.4,.2,11.9,3),(7.5,5.0,1.0,.2,11.8,3),(12,4.9,.8,.2,11.7,3),(13.7,4.6,.25,.2,11.6,3)]); skin(M, 'sail', O, 12, 28); [petal(M, 'white' if k % 2 else 'sail', (-4.4+.8*k,13.4,11.65), (0,1,-.35), (0,.3,1), .95, .80, .15, .2, .2, 4, 2, .05) for k in range(12)]
+    M.box('marble', (0,-5.2,14.71), (4.4,10.0,.24), bevel=.05); [M.lathe('marble', (x,y,13.2), [(.26,0),(.26,.14),(.17,.24),(.15,1.28),(.25,1.40),(.25,1.52)], 14) for x in (-1.9,1.9) for y in (-.75,-5.2,-9.65)]   # a gallery on its back for whoever comes along, open behind
+    for x in (-2.12,2.12): M.tube('gild', [(x,-10.1,15.95),(x,-.3,15.95)], .055, 8); M.tube('gild', [(x,-10.1,15.45),(x,-.3,15.45)], .03, 6)
+    for z, r in ((15.95,.055),(15.45,.03)): M.tube('gild', [(-2.12,-.3,z),(2.12,-.3,z)], r, 8)
+    for x, y in [(x, -.3-1.96*k) for x in (-2.12,2.12) for k in range(6)]+[(x,-.3) for x in (-.7,.7)]: M.tube('gild', [(x,y,14.95),(x,y,15.95)], .04, 6); M.ball('gild', (x,y,16.0), .085, (1,1,1), 8)
     c = Vector((0,-13.2,13.2)); M.lathe('marble', c, [(2.4,0),(2.3,.5),(1.7,.8),(1.7,1.2),(1.9,1.35),(.02,1.35)], 24)   # it breathes through three golden horns
     for x, y, h in ((-.85,-.3,5.3),(.85,-.3,5.3),(0,.55,6.2)): M.lathe('gild', c+Vector((x,y,0)), [(.36,1.2),(.30,2.0),(.32,h-1.2),(.45,h-.6),(.72,h-.1),(.80,h),(.66,h),(.40,h-.5),(.24,h-1.2)], 16)
     M.box('dark', (0,-2,4.2), (10.5,34,1.6), bevel=.1, plain=True); M.box('house', (0,-21.0,6.35), (3.0,.10,.8), bevel=.02)

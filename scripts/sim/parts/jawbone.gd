@@ -16,10 +16,10 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		_: return false
 	return true
 func _smite(p: Sim.P, yaw: float, peers: Array, ids: Array) -> void:
-	if not s.has_gear(p, "jawbone") or p.dead > 0.0 or not _afoot(p) or s.time - _swung.get(p.peer, -1e9) < J.time - 0.101: return   # a tenth of a second for the line
+	if not s.has_gear(p, "jawbone") or p.dead > 0.0 or not (_afoot(p) or p.on > 0 and not s._safe(p)) or s.time - _swung.get(p.peer, -1e9) < J.time - 0.101: return   # a tenth of a second for the line
 	_swung[p.peer] = s.time; s.happen("swung", p.name, [yaw]); var f := Vector2(-sin(yaw), -cos(yaw)); var o := p.p2()
 	var w := {by = p.name, smote = [], turned = [], t = 0.0, back = false, hold = true}; _swings.append(w)   # who plays where the world is kept answers at once, before the others are struck
-	for q: Sim.P in s.players.values():
+	if p.on == 0: for q: Sim.P in s.players.values():   # from a seat only raiders are struck
 		if s.may_prank(p, q) and _afoot(q) and s.time >= _rest.get(q.peer, 0.0) and not s.parts.carry.weary(q) and _meets(o, f, q.p2(), q.peer in peers) and (s.trust or s.fac.wall(p.pos, q.pos, false) == null): _strike(p, q, _way(o, f, q.p2()), w)
 	w.hold = false; _said(w)
 	for e: Sim.Ent in s.ents.values(): if e.kind == "enemy" and _meets(o, f, e.pos, e.id in ids): _throw(p, e, _way(o, f, e.pos))

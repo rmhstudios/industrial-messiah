@@ -5,7 +5,7 @@ extends Node3D
 
 const WALK := 4.6; const RUN := 8.2; const SNEAK := 2.1; const G := 19.0
 var w; var cam := Camera3D.new(); var pos := Vector3(0, 8, 13); var vel := Vector3.ZERO; var yaw := 0.0; var pitch := -0.15; var body_yaw := 0.0; var ground_speed := 0.0
-var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var _sit := 0.0; var _ride_y := 0.0; var _out := Vector3.ZERO; var _far := 0.0; var _back := 0.0; var _back_v := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var on := 0; var seat := 0; var control := true; var turning := false
+var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var _sit := 0.0; var _ride_y := 0.0; var _out := Vector3.ZERO; var _far := 0.0; var _back := 0.0; var _back_v := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var on := 0; var seat := 0; var sat := false; var control := true; var turning := false
 var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := false; var dodge_t := 0.0; var dodge_dir := Vector3.ZERO; var trauma := 0.0; var air_from := Vector3.INF; var launched := false
 var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _tilt := 0.0; var _fov := 0.0; var lens := 1.0
 # building
@@ -53,8 +53,8 @@ func idle() -> bool: return dead or within
 func hands() -> bool: return _afoot() and not bound
 func _afoot() -> bool: return control and vehicle == 0 and worm == 0 and not dead and (on == 0 or aboard())
 ## On a seat of something that takes you along: free to use what you hold and to get off, but not to walk, dig or build. Not on a
-## friend's shoulder, nor from Sim.BELLY on.
-func aboard() -> bool: return on > 0 and seat < Sim.BELLY
+## friend's shoulder, nor inside of anything.
+func aboard() -> bool: return on > 0 and not Sim.inner(seat)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not control: return
@@ -361,12 +361,15 @@ func be_held(what: int, place: int, at: Vector3) -> void:
 	set_build(""); pad_let_go(); on = what; seat = place; target = {}
 	act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0); launched = false
 ## Climbing on or off by yourself: shows it at once, sends the request, then asks the host how things stand. So a feature that refuses
-## need not say so. `at` is where you stand afterwards when getting off.
+## need not say so. `sat`: it has agreed. `at` is where you stand afterwards when getting off.
 func climb(act: String, args: Array, what: int, place: int, at: Vector3) -> void:
 	if vehicle or worm or dead: return   # get off first: the host would keep you at the wheel
-	be_held(what, place, at); _asked = Net.sent + 2; Net.send(act, args); Net.send("seated")
+	be_held(what, place, at); sat = sat and what == 0; _asked = Net.sent + 2; Net.send(act, args); Net.send("seated")
 var _asked := 0   ## number of the request whose answer counts. An older one does not know yet what you did since
-func told(d: Array) -> void: if d[3] >= _asked: be_held(d[0], d[1], d[2])
+func told(d: Array) -> void:
+	if d[3] < _asked: return
+	be_held(d[0], d[1], pos if d[0] == 0 and sat and aboard() and pos.distance_to(d[2]) < NEAR else d[2]); sat = on != 0   # the host knows only about where your seat was, so you let go right there
+const NEAR := 40.0
 ## After everything else has moved, before the camera looks. Turning round is free.
 func _held(dt: float) -> void:
 	var s: Transform3D = w.ents.seat_at(on, seat, w.my_id); var root: Vector3 = w.ents.people.get(-on, {}).get("at", Vector3.ZERO) if on < 0 else s.origin; var rel := s.origin - root
@@ -385,13 +388,15 @@ func _off() -> Vector3:
 
 ## Riding: you look, it follows. Runs here, so the worm answers at once. The server hears where it went.
 func _ride(dt: float) -> void:
+	gait = move_toward(gait, Data.VILLAGE.held_back if key(KEY_S) or control and Pad.move().y > 0.4 else Data.WORM_RIDE, dt * (Data.WORM_RIDE - Data.VILLAGE.held_back) / 1.5)
 	var e: Dictionary = w.ents.view.get(worm, {}); if e.is_empty(): return
-	var to := Sim.steer_worm(w.terrain, e.pos, e.yaw, yaw, dt); var n := Vector2(to.x, to.y)
+	var to := Sim.steer_worm(w.terrain, e.pos, e.yaw, yaw, dt, gait); var n := Vector2(to.x, to.y)
 	if n.length() < Data.PLATEAU_R + 6.0 and w.terrain.is_rock(n.x, n.y): _use(); return   # home
 	e.pos = n; e.yaw = to.z
 	vpos = e.pos; vyaw = e.yaw; vy = 0.0; pos = w.ents.seat(e); body_yaw = e.yaw
+var gait := Data.WORM_RIDE   ## m/s of the serpent you ride. Held back it lets others climb on
 func ride(id: int) -> void:
-	var old := worm; worm = id; unbind()
+	var old := worm; worm = id; gait = Data.WORM_RIDE; unbind()
 	if id: set_build(""); vpos = w.ents.view[id].pos if w.ents.view.has(id) else p2(); _wyaw = yaw; if w.ents.view.has(id): w.ents.mount(w.ents.view[id], pos)
 	if id: return
 	w.ents.release(old); vel = Vector3(-sin(vyaw), 0, -cos(vyaw)) * 11.0 + Vector3.UP * 7.0; grounded = false   # you leap off with its speed
@@ -522,8 +527,7 @@ func _aim() -> void:
 	if build != "": _ghost(); return
 	for g in _ghosts: g.visible = false
 	if on < 0 or tumbling or guide.is_valid():   # nothing to reach for, but whoever has you may have something to say
-		var f: Feature = w.busy(); if f: target = f.aim(o, d)
-		if target: target.by = f.id
+		if not w.title: for f: Feature in w.features.values(): if f.busy(): target = f.aim(o, d); if target: target.by = f.id; break
 		return
 	if vehicle or worm or on: return
 	if not removing: target = w.aim(o, d); if target and not target.has("late"): return

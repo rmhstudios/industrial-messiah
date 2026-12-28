@@ -43,10 +43,7 @@ func _bed(p: Vector2, up: float) -> float:
 	return lerpf(g, s / 13.0, k)
 func _at3(e: Dictionary) -> Vector3: return Vector3(e.pos.x, e.x if e.kind in Data.FLIES else e.get("air", 0.0), e.pos.y)
 ## How far somebody on foot is from the side of a vehicle.
-func gap(e: Dictionary, p: Vector2) -> float:
-	if e.kind == "airlifter": return e.pos.distance_to(p) - 15.0
-	if not Data.GIANTS.has(e.sub): return e.pos.distance_to(p) - 4.0
-	var f := Vector2(-sin(e.yaw), -cos(e.yaw)); var h: Vector2 = Data.GIANTS[e.sub].half; return p.distance_to(e.pos + f * clampf((p - e.pos).dot(f), 8.0 - h.y, h.y - 10.0)) - h.x + 1.0
+func gap(e: Dictionary, p: Vector2) -> float: return Sim.gap(e.kind, e.sub, e.pos, e.get("yaw", 0.0), p)
 ## The giant a call for the airlifter means: the one you drive, else the one with a worm close by, else the nearest out on the sand.
 func pick() -> Dictionary:
 	var best := {}; var least := INF; var me: Vector2 = w.player.p2(); var worms_ := view.values().filter(func(o): return o.sub == "old" and o.state == "approach")
@@ -105,11 +102,11 @@ func _let(f: int) -> void: w.figs.undress(f); w.figs.nat.release(f)
 ## Your sword, judged by what you see. Shows the result and returns the ids for the host.
 func cut(heavy: bool, yaw: float) -> Array:
 	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []
-	var dmg: float = (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear) * w.feature("scapegoat").might()
+	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear) * w.feature("scapegoat").might()
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var far := d.length()
 		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
-		if e.kind != "enemy" or far > (3.6 if heavy else 3.2) or (far > 1.0 and f.dot(d / far) < 0.35): continue
+		if e.kind != "enemy" or far > (3.6 if heavy else 3.2) or ground(e.pos) < low or (far > 1.0 and f.dot(d / far) < 0.35): continue
 		ids.append(e.id); var at: Vector3 = w.terrain.at(e.pos) + Vector3.UP * 1.2; var k: Dictionary = Data.ENEMIES[e.sub]
 		if k.shield and not heavy: w._fx("shield", at, 0); continue
 		w._fx("hit", at, e.id); if heavy: _stagger(e)
@@ -575,7 +572,14 @@ func _chain(id: int) -> Array:
 func set_down() -> void:
 	var at: Vector3 = w.player.pos + Vector3(sin(w.player.yaw), 0, cos(w.player.yaw)); for p in people.values(): if p.on == -w.my_id: p.on = 0; p.track.seat(p.beat, at, p.yaw)
 ## Places to sit, by `sub` for the giants, else by kind: feet there, facing -Z, in the frame of what one sits on.
-const SEATS := {harvester = [Transform3D(Basis.IDENTITY, Vector3(0, 5.2, -0.3))]}
+const SEATS := {
+	harvester = [Transform3D(Basis.IDENTITY, Vector3(0, 5.2, -0.3)), Transform3D(Basis.IDENTITY, Vector3(-1.0, 5.25, 1.6)), Transform3D(Basis.IDENTITY, Vector3(1.0, 5.25, 1.6))],
+	thopter = [Transform3D(Basis.IDENTITY, Vector3(-0.75, 0.50, -1.2)), Transform3D(Basis.IDENTITY, Vector3(0.75, 0.50, -1.2))],
+	airlifter = [Transform3D(Basis.IDENTITY, Vector3(0, 5.8, 6.0)), Transform3D(Basis.IDENTITY, Vector3(0, 5.6, 8.4)), Transform3D(Basis.IDENTITY, Vector3(0, 5.3, 10.8))],   # it is drawn a quarter larger than its model, see Lifter.HOLD
+	leviathan = [Transform3D(Basis.IDENTITY, Vector3(-1.3, 14.95, 1.5)), Transform3D(Basis.IDENTITY, Vector3(1.3, 14.95, 1.5)), Transform3D(Basis.IDENTITY, Vector3(-1.3, 14.95, 5.0)), Transform3D(Basis.IDENTITY, Vector3(1.3, 14.95, 5.0)), Transform3D(Basis.IDENTITY, Vector3(-1.3, 14.95, 8.5)), Transform3D(Basis.IDENTITY, Vector3(1.3, 14.95, 8.5))],
+}
+const RING := 3   ## the ring of a serpent where the first one behind its rider sits, the next one ring further back. Its own places lie on its back, see NativeWorms.back
+const POSES := {thopter = Figures.SIT, airlifter = Figures.KNEEL, worm = Figures.RIDE}   ## how one sits there while the hands do nothing. Else one stands
 const SHOULDER := Vector3(-0.20, 0.45, 0.04)   ## the left one, from the joint of the chest
 const ASIDE := Vector3(-0.28, 0.16, -0.42)     ## through your own eyes: out, up and ahead, so that a hip and a knee stand at the edge of the picture. Where they really are you could not see them
 ## Where somebody is who is held: on a friend's shoulder, looking back, or on a seat. A place nobody has made yet is above the middle,
@@ -585,7 +589,7 @@ func seat_at(on: int, seat: int, who := 0) -> Transform3D:
 	if by and by.fig >= 0 and not by.get("vehicle", 0):
 		var at: Vector3 = w.figs.nat.joint(by.fig, 1) * SHOULDER; if on == -w.my_id: at += Basis(Vector3.UP, w.player.yaw) * ASIDE * smoothstep(0.0, 1.0, w.player._in)
 		return Transform3D(Basis(Vector3.UP, by.yaw + PI), at)
-	if seat >= Data.JONAH.seat and worms.known(on): return w.feature("jonah").seat(on, seat)
+	if worms.known(on) and e.get("kind", "worm") == "worm" and seat < Sim.WALKS: return w.feature("jonah").seat(on, seat) if Sim.inner(seat) else worms.back(on, RING + seat)
 	if e:
 		var L: Array = SEATS.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, []); if e.node and seat < L.size(): return e.node.transform * (L[seat] as Transform3D)
 		var g := ground(e.pos); return Transform3D(Basis(Vector3.UP, e.yaw), Vector3(e.pos.x, (maxf(e.x, g) if e.kind in Data.FLIES else g + float(e.get("air", 0.0))) + 1.5, e.pos.y))
@@ -605,7 +609,8 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	if p.on and (not me or pl.puppet): var s := seat_at(p.on, p.seat, id); at = s.origin; p.pos = at; p.spd = 0.0; if an not in FIGHTS: p.yaw = s.basis.get_euler().y
 	if p.on < 0: an = Figures.CARRIED; wp = wp if wp == Figures.TABLETS else 0   # fallen or not, and whether or not they know it yet. What they hold hangs down with the hands
 	elif p.dead: an = Figures.DEAD
-	elif p.on > 0 and p.seat >= Data.JONAH.seat and an != Figures.POUND: an = Figures.SIT; wp = 0
+	elif p.on > 0 and Sim.inner(p.seat) and an != Figures.POUND: an = Figures.SIT; wp = 0
+	elif p.on > 0 and p.seat < Sim.BELLY and an == Figures.IDLE and POSES.has(view.get(p.on, {}).get("kind", "")): an = POSES[view[p.on].kind]; wp = 0 if an == Figures.RIDE else wp
 	elif me and an == Figures.WIND and pl.inside(): an = Figures.IDLE   # through your own eyes the blade stays in the picture until it is swung
 	if me and pl.glass: an = Figures.IDLE; wp = 0; p.look = p.yaw + clampf(wrapf(pl.glass.turned(), -PI, PI), -0.55, 0.55) * float(absf(wrapf(pl.glass.turned(), -PI, PI)) < 2.0)
 	if over.has(id):

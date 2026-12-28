@@ -91,6 +91,7 @@ func start() -> void:
 	if a.shot == "works": _works(); return
 	if a.shot == "sold": _sold(); return
 	if a.shot == "smite": _smite(); return
+	if a.shot == "along": _along(); return
 	if a.shot == "bells": _bells(); return
 	if a.shot in ["belly", "bulge"]: _jonah(); return
 	if a.shot == "linen": _linen(); return
@@ -535,6 +536,33 @@ func _sold() -> void:
 					if near and Engine.get_process_frames() % 3 == 0: await snap.call("%s_%s_%d" % [q, end, n]); n += 1
 				RenderingServer.render_loop_enabled = true
 	get_tree().quit()
+## Everything that takes friends along, with every place taken. --only thopter,leviathan
+func _along() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; var c := _flat(s); var only := String(a.get("only", "")).split(",", false); var out := String(a.out).trim_suffix(".png"); var crew_: Array[Sim.P] = []; p.camera_owned = false; p.first_person = false; p._in = 0.0
+	for i in 7: var q := s.join(2 + i, "R%d" % i); q.guise = Look.any([8, 3, 5, 12, 41, 44, 47][i]); q.fair = true; w.looks[2 + i] = q.guise; crew_.append(q)
+	var step := func(sec: float) -> void:
+		var e := t + sec
+		while t < e - 0.001:
+			RenderingServer.render_loop_enabled = t > e - 0.35; for q in crew_: q.stamp = s.time
+			await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+	await step.call(1.0); s.worm_cd = 1e9
+	for k in [["thopter", "", Vector3(-5, 2.2, -6), Vector3(0, 1.3, 0)], ["harvester", "", Vector3(-8, 7, 6), Vector3(0, 5.2, 0.6)], ["airlifter", "", Vector3(-7, 9, 15), Vector3(0, 6, 8)], ["harvester", "leviathan", Vector3(-9, 21, 17), Vector3(0, 15, 3)], ["worm", "", Vector3(-13, 17, 12), Vector3(0, 6, 28)]]:
+		var n: String = k[1] if k[1] else k[0]; if not only.is_empty() and n not in only: continue
+		s.ents.clear(); for q in crew_: q.on = 0; q.seat = 0; q.vehicle = 0; q.worm = 0; q.pos = w.terrain.at(c + Vector2(80, 0))
+		var e: Sim.Ent = s.spawn_worm(c, false, false, "") if k[0] == "worm" else s.spawn(k[0], c, k[1]); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = 0.0; e.y = w.terrain.height(c.x, c.y) + (2.0 if k[0] == "thopter" else 0.0); e.driver = 2; e.state = "ride" if k[0] == "worm" else "idle"
+		crew_[0].steer = Vector3(e.pos.x, e.y, e.pos.y); crew_[0].steer_yaw = 0.0
+		if k[0] == "worm": crew_[0].worm = e.id
+		else: crew_[0].vehicle = e.id
+		for i in Village.seats(e): s.hold(crew_[i + 1], e.id, i)
+		p.pos = w.terrain.at(c + Vector2(k[2].x, k[2].z)); var till := t + 3.0
+		while t < till:   # a serpent has to crawl before it lies in a row
+			if k[0] == "worm": e.pos.y -= 9.0 * get_process_delta_time(); crew_[0].steer = Vector3(e.pos.x, 0, e.pos.y); crew_[0].steer_yaw = 0.0
+			for q in crew_: q.stamp = s.time
+			RenderingServer.render_loop_enabled = t > till - 0.35; await get_tree().process_frame
+			var o := Vector3(e.pos.x, w.ents.view[e.id].node.position.y if w.ents.view.has(e.id) and k[0] != "worm" else w.terrain.height(e.pos.x, e.pos.y), e.pos.y); cam.fov = 50.0; cam.look_at_from_position(o + k[2], o + k[3])
+		RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % n); print("SHOT along ", n)
+	get_tree().quit()
 ## `--shot smite`: the jawbone through the real rules: a swing that meets a friend and a raider with a wall behind him, the same through your own
 ## eyes, one that is turned, and one that meets you. `--only swing,eyes,parry,fly` takes just those.
 func _smite() -> void:
@@ -731,7 +759,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "belly", "bulge", "linen", "carve", "dye", "glide"] + FRUIT.keys(): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "bells", "belly", "bulge", "linen", "carve", "dye", "glide"] + FRUIT.keys(): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

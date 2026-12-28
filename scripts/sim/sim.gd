@@ -44,7 +44,7 @@ var raid := {}; var raid_t := 1500.0; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", village = "res://scripts/sim/parts/village.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -571,6 +571,8 @@ func _dismount(p: P) -> void:
 ## every other seat is a prank. On a serpent, seats from BELLY on are inside it. WALKS is no seat: whoever has it walks about in the
 ## frame of what holds them, as many as like.
 const HELPED := 1; const BELLY := 100; const WALKS := 255
+## Is that seat inside of what it belongs to, where nothing reaches anybody?
+static func inner(seat: int) -> bool: return seat >= BELLY and seat < WALKS
 ## Whoever is held already changes places. False: that place is taken, there is nobody and nothing there, they drive, ride or have
 ## fallen, the friend drives, or they would end up carrying themselves. Whether one player may do this to another is for whoever asks, see `may_prank`.
 func hold(p: P, on: int, seat: int) -> bool:
@@ -591,14 +593,15 @@ func _held(p: P) -> void: emit.call("held", [p.on, p.seat, p.pos, p.seq], p.peer
 func held_by(on: int) -> Array: return players.values().filter(func(p: P): return p.on == on)
 ## It vanished, fell or left. What simply disappears from `ents` is noticed within a tick.
 func holder_gone(on: int) -> void: for p: P in held_by(on): let_go(p)
-func in_belly(p: P) -> bool: var e: Ent = ents.get(p.on); return p.seat >= BELLY and e != null and e.kind == "worm"
+func in_belly(p: P) -> bool: var e: Ent = ents.get(p.on); return inner(p.seat) and e != null and e.kind == "worm"
 ## Whoever drives is out of sight, so is their shoulder. Riders and those who sit are not.
 func _holds(on: int) -> bool: return ents.has(on) if on >= 0 else players.has(-on) and (players[-on] as P).dead <= 0.0 and (players[-on] as P).vehicle == 0
 ## Where they are, roughly. The exact place is drawn by every client for itself, see EntView.seat_at.
 func seat_pos(p: P) -> Vector3:
 	if p.on == 0 or not _holds(p.on): return p.pos
 	if p.on < 0: return players[-p.on].pos + Vector3.UP * 1.5
-	var e: Ent = ents[p.on]; return Vector3(e.pos.x, (e.y if e.kind in Data.FLIES else terrain.height(e.pos.x, e.pos.y)) + 1.5, e.pos.y)
+	var e: Ent = ents[p.on]; if e.kind == "worm" and p.seat < BELLY: var q := Village.ring3(e, p.seat); return Vector3(q.x, terrain.height(q.x, q.y) + 8.0, q.y)
+	return Vector3(e.pos.x, (e.y if e.kind in Data.FLIES else terrain.height(e.pos.x, e.pos.y)) + 1.5, e.pos.y)
 ## Beside a vehicle that is still there, behind a friend, else right below. Not inside a building.
 func _footing(p: P) -> Vector3:
 	var at := seat_pos(p); var e: Ent = ents.get(p.on); if e: at += _aside(e, 2.0)
@@ -606,10 +609,10 @@ func _footing(p: P) -> Vector3:
 	return _unbuilt(at)
 ## To its right, so many metres from its side.
 func _aside(e: Ent, gap: float) -> Vector3: return Vector3(cos(e.yaw), 0, -sin(e.yaw)) * ((Data.GIANTS[e.sub].half.x if Data.GIANTS.has(e.sub) else 4.0) + gap)
-## The ground there or as near as nothing is built on it.
+## The ground there or as near as nothing is built on it. A roof under their feet carries them over whatever stands below it.
 func _unbuilt(at: Vector3) -> Vector3:
 	for i in 90:
-		var q := Vector2(at.x, at.z) + Vector2.from_angle(i * 2.4) * sqrt(i); var b := _tile(q); if b == null or Factory.beltlike(b): return ground(Vector3(q.x, at.y, q.y))
+		var q := Vector2(at.x, at.z) + Vector2.from_angle(i * 2.4) * sqrt(i); var b := _tile(q); if b == null or Factory.beltlike(b) or fac.roof_at(q, at.y): return ground(Vector3(q.x, at.y, q.y))
 	return ground(at)
 ## What somebody at that height stands on: indoors the floor.
 func ground(at: Vector3) -> Vector3: var y := terrain.height(at.x, at.z); var floor_ := fac.deck(at); return Vector3(at.x, y if is_nan(floor_) else maxf(y, floor_), at.z)
@@ -939,6 +942,11 @@ func _airlifter(e: Ent, dt: float) -> void:
 	var d := e.to - e.pos; if d.length() > 1.0: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 0.5)
 	e.pos = e.pos.move_toward(e.to, dt * Data.AIRLIFTER.fly * clampf(d.length() / 60.0, 0.1, 1.0)); y = terrain.height(e.pos.x, e.pos.y); e.y = maxf(y, move_toward(e.y, y + (40.0 if d.length() > 12.0 else 0.0), dt * 9.0)); if d.length() < 0.5 and e.y <= y + 0.1: e.state = "idle"
 	return
+## How far somebody is from the side of a vehicle.
+static func gap(kind: String, sub: String, at: Vector2, yaw: float, p: Vector2) -> float:
+	if kind == "airlifter": return at.distance_to(p) - 15.0
+	if not Data.GIANTS.has(sub): return at.distance_to(p) - 4.0
+	var f := Vector2(-sin(yaw), -cos(yaw)); var h: Vector2 = Data.GIANTS[sub].half; return p.distance_to(at + f * clampf((p - at).dot(f), 8.0 - h.y, h.y - 10.0)) - h.x + 1.0
 ## A mauled one crawls.
 static func pace(sub: String, health: float) -> float: return Data.GIANTS[sub].speed * lerpf(0.45, 1.0, clampf(health * 1.4, 0.0, 1.0))
 func _giant(e: Ent, dt: float) -> void:
@@ -1075,18 +1083,18 @@ func _thumping(at: Vector2) -> bool:
 static func _worm_ground(ter: Terrain, q: Vector2) -> bool: return absf(q.x) < 925.0 and absf(q.y) < 925.0 and (q.length() < Data.PLATEAU_R + 6.0 or not ter.is_rock(q.x, q.y))
 ## One step of a ridden worm: turns to where the rider looks, but goes round rock and the edge of the map instead of
 ## stopping at it. The plateau counts as open, because riding home is how you get off. Returns x, y, yaw.
-static func steer_worm(ter: Terrain, pos: Vector2, yaw: float, want: float, dt: float) -> Vector3:
+static func steer_worm(ter: Terrain, pos: Vector2, yaw: float, want: float, dt: float, speed := Data.WORM_RIDE) -> Vector3:
 	var free := func(y: float) -> float:   # metres until something is in the way, 28 at most
-		for s in [Data.WORM_RIDE * dt * 0.45, 0.4, 0.9, 1.5, 4.0, 7.0, 10.0, 13.5, 17.0, 21.0, 25.0]: if not _worm_ground(ter, pos + Vector2(-sin(y), -cos(y)) * s): return s
+		for s in [speed * dt * 0.45, 0.4, 0.9, 1.5, 4.0, 7.0, 10.0, 13.5, 17.0, 21.0, 25.0]: if not _worm_ground(ter, pos + Vector2(-sin(y), -cos(y)) * s): return s
 		return 28.0
 	var goal := want
 	if free.call(want) < 28.0:
 		var least := 1e9
 		for i in 24: var y := want + i * TAU / 24.0; var c: float = absf(angle_difference(y, want)) + 0.6 * absf(angle_difference(y, yaw)) + (28.0 - free.call(y)) * 0.4; if c < least: least = c; goal = y
 	var ahead: bool = free.call(yaw) > 13.0; yaw = rotate_toward(yaw, yaw + angle_difference(yaw, goal), dt * (Data.WORM_TURN if ahead else 2.6))
-	var n := pos + Vector2(-sin(yaw), -cos(yaw)) * Data.WORM_RIDE * dt * (1.0 if ahead else 0.45)
+	var n := pos + Vector2(-sin(yaw), -cos(yaw)) * speed * dt * (1.0 if ahead else 0.45)
 	if not _worm_ground(ter, n):   # nose against the rock: slide off sideways, or turn on the spot
-		n = pos + Vector2(-sin(goal), -cos(goal)) * Data.WORM_RIDE * dt * 0.45; if not _worm_ground(ter, n) and _worm_ground(ter, pos): n = pos
+		n = pos + Vector2(-sin(goal), -cos(goal)) * speed * dt * 0.45; if not _worm_ground(ter, n) and _worm_ground(ter, pos): n = pos
 	return Vector3(n.x, n.y, yaw)
 func _rogue(at: Vector2) -> void: ach("worm_escape"); var e := spawn_worm(at, true); e.pos = at; e.state = "emerge"; e.t = 0.0
 

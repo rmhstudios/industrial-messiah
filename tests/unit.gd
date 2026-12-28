@@ -484,7 +484,7 @@ func test_features() -> void:
 	var more: Dictionary = P.MAP.more; var src: String = read.call("player") + read.call("hud")
 	ok(more.get("rt") == "talk" and more.get("b") == "tongue" and P.KEYS.get("talk") == "N" and P.KEYS.get("tongue") == "K", "the voices")
 	for a in more.values(): ok(more.values().count(a) == 1, "one button for %s" % a)
-	for m in P.MAP: for a in P.MAP[m].values(): ok(a in ["", "walk", "throttle", "climb", "descend"] or src.contains('\t"%s"' % a) or src.contains(', "%s"' % a), "somebody answers %s" % a)   # the four are read straight from sticks and triggers
+	for m in P.MAP: for a in P.MAP[m].values(): ok(a in ["", "walk", "throttle", "climb", "descend", "rein"] or src.contains('\t"%s"' % a) or src.contains(', "%s"' % a), "somebody answers %s" % a)   # the five are read straight from sticks and triggers
 	var single: Array = P.KEYS.values().filter(func(k): return k.length() == 1); for k in single: ok(single.count(k) == 1, "one thing on %s" % k)
 	var arms := RegEx.create_from_string("\\t(KEY_\\w+):").search_all(src).map(func(m): return m.get_string(1)); for k in arms: ok(arms.count(k) == 1 and k != "KEY_N", "player and hud do not both answer %s" % k)
 	# a key for a feature is one row, and there is one only while something answers it
@@ -2865,3 +2865,76 @@ func test_land_shrines_smoke() -> void:
 	var t := Sim.from_save(d); t.raid_t = 1e9; t.emit = heard; t.join(1, "A"); t.welcome(1); ok(t.pilgrims() == 25, "from the first moment: %d" % t.pilgrims()); run(t, 6.0); ok(t.pilgrims() == 25, "%d of 50 stay" % t.pilgrims()); ok(said.size() == 1 and "grove" in str(said[0]).to_lower(), "said once: %s" % [said])
 	var u := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); u.raid_t = 1e9; u.emit = heard; said.clear(); u.join(1, "A"); run(u, 6.0); ok(u.pilgrims() == 25 and said.is_empty(), "and not again after a load: %d, %s" % [u.pilgrims(), said]); u.parts.land.fix(1.0); ok(u.pilgrims() == 50, "all of them on living land"); u.parts.land.fix(0.0); ok(said.filter(func(q): return q != "pilgrims").is_empty(), "nor when they leave again")
 	var w := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); w.fac.remove(w.fac.of("shrine")[0]); ok(w.pilgrims() <= 50, "taken down before it opens")
+
+# ---------------------------------------------------------------- riding along
+func test_along() -> void:
+	var s := sim(); s.raid_t = 1e9; for i in 6: s.join(i + 1, "P%d" % (i + 1))
+	var e := s.spawn("harvester", Vector2(60, 60)); for p in s.players.values(): p.pos = s.terrain.at(Vector2(63, 60))
+	s.request(2, "along", [e.id, 0]); ok(s.players[2].on == 0, "nobody at the wheel, no ride"); s.request(1, "enter", [e.id])
+	for i in [2, 3, 4, 5]: s.request(i, "along", [e.id, 0])
+	ok(s.held_by(e.id).map(func(p): return p.seat) == [0, 1, 2] and s.players[5].on == 0, "three on the roof, the fourth walks")
+	e.pos += Vector2(200, 0); run(s, 0.2); ok(s.players[3].p2().distance_to(e.pos) < 3.0, "carried along"); s.request(1, "exit", [e.pos, 0.0, 0.0]); run(s, 0.2); ok(s.players[2].on == e.id, "they stay when the driver goes")
+	s.ents.erase(e.id); s.holder_gone(e.id); run(s, 0.2); ok(s.held_by(e.id).is_empty() and s.players[2].p2().distance_to(e.pos) < 6.0, "set down where it was")
+## Who may climb on, and on what. A refusal of the last place says so, all others are silent.
+func test_along_whom() -> void:
+	for k in [["harvester", ""], ["thopter", ""], ["airlifter", ""], ["harvester", "leviathan"], ["harvester", "behemoth"]]:
+		var got := []; var q := pair(got); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; s.ents.clear(); var e := s.spawn(k[0], b.p2() + Vector2(3, 0), k[1]); e.y = b.pos.y; b.vehicle = e.id; e.driver = 2; var n: int = Data.VILLAGE.seats.get(k[1] if k[1] else k[0], 0); a.pos = s.terrain.at(b.p2())
+		got.clear(); s.request(1, "along", [e.id, maxi(n - 1, 0)]); ok(a.on == (e.id if n else 0) and a.seat == maxi(n - 1, 0), "%s: the place they wished for" % [k]); s.let_go(a)
+		var no := func(why: String) -> void: s.request(1, "along", [e.id, 0]); ok(a.on in [0, -2] and s.held_by(e.id).is_empty(), "%s: not %s" % [k, why])
+		a.pos = b.pos + Vector3(80, 0, 0); no.call("from 80 m"); a.pos = b.pos; a.vehicle = 77; no.call("at another wheel"); a.vehicle = 0; a.worm = 77; no.call("from a serpent"); a.worm = 0; a.on = -2; no.call("off a shoulder"); a.on = 0; a.dead = 5.0; no.call("fallen"); a.dead = 0.0
+		if e.kind in Data.FLIES: e.y += 40.0; no.call("high above"); e.y -= 40.0
+		else: e.lift = 0.5; no.call("in the air"); e.lift = 0.0
+		for junk in [[], ["x"], [null, 0], [e.id], [e.id, "x"], [e.id + 5, 0], [a.peer, 0]]: s.request(1, "along", junk); ok(a.on == 0 or junk and junk[0] is int and junk[0] == e.id, "nonsense: %s" % [junk]); s.let_go(a)
+		for seat in [-1, 9, 100, 255]: s.request(1, "along", [e.id, seat]); ok(a.on == (e.id if n else 0) and a.seat < maxi(n, 1), "%s: seat %d is none, so another" % [k, seat]); s.let_go(a)
+		for i in n: var p := s.join(10 + i, "R%d" % i); p.pos = b.pos; s.request(p.peer, "along", [e.id, 0]); ok(p.on == e.id and p.seat == i, "%s: one after the other" % [k])
+		got.clear(); s.request(1, "along", [e.id, 1]); ok(a.on == 0 and said_(got, "toast") == ([["No room left", "bad"]] if n else []), "%s: full, and says so: %s" % [k, got])
+	var g := Sim.gap("harvester", "", Vector2.ZERO, 0.0, Vector2(9, 0)); ok(g == 5.0, "9 m from the middle are 5 from the side: %.1f" % g)
+	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; s.ents.clear(); var h := s.spawn("harvester", a.p2() + Vector2(9.2, 0)); h.driver = 2; q[2].vehicle = h.id; s.request(1, "along", [h.id, 0]); ok(a.on == 0, "not from 5.2 m"); s.trust = true; s.request(1, "along", [h.id, 0]); ok(a.on == h.id, "but where the line is long")
+## Whoever sits behind somebody is not on the ground: no raider, no serpent and no sun gets at them.
+func test_along_safe() -> void:
+	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; s.ents.clear(); s.clock = 0.5; var h := s.spawn("harvester", a.p2()); h.maxhp = 1e6; h.hp = 1e6; b.pos = a.pos; s.request(2, "enter", [h.id]); s.request(1, "along", [h.id, 0]); s.tick(); a.water = 50.0; a.shade = false; ok(a.on == h.id and not s.afoot(a), "riding")
+	var e := s.spawn("enemy", h.pos + Vector2(3, 0), "raider"); e.maxhp = 1e9; e.hp = 1e9; e.state = "walk"; b.water = 50.0; run(s, 12.0); ok(a.hp == 100.0 and a.water >= 50.0, "a raider beside them for 12 s in the sun: %.0f health, %.1f water" % [a.hp, a.water]); s.storm = 1.0; run(s, 3.0); s.storm = 0.0; ok(a.water >= 50.0, "nor does a storm dry them")
+	e.pos = a.p2() + Vector2(0, 1); e.yaw = 0.0; e.dist = 1.0; s._enemy_strike(e, Data.ENEMIES.raider); ok(a.hp == 100.0, "no blow finds them"); s.ents.erase(e.id); a.moving = true; a.run = true; ok(not s.noises().any(func(n): return n[2] == 0), "no serpent hears their feet")
+	var w := serpent(s, a.p2()); s._bite(w); ok(a.hp == 100.0 and s.parts.jonah.bites == 0, "nor swallows them"); h.hp = 100.0; s._bite(w); s.tick(); ok(not s.ents.has(h.id) and a.on == 0 and absf(a.pos.y - s.terrain.height(a.pos.x, a.pos.z)) < 0.01, "cast down: they stand beside it")
+	s.request(1, "leave_seat", []); ok(a.on == 0, "off is off")
+## A serpent with a rider takes four more. When the rider goes, all go.
+func test_along_serpent() -> void:
+	var got := []; var q := pair(got); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; s.gear = {Ada = ["hooks"]}; b.pos = a.pos; s.request(2, "along", [w.id, 0]); ok(b.on == 0, "not on one that nobody rides"); s.request(1, "mount", []); ok(a.worm == w.id, "Ada rides")
+	var ring := Village.ring3(w); ok(absf(ring.distance_to(w.pos) - 25.7) < 0.1 and (ring - w.pos).dot(Vector2(sin(w.yaw), cos(w.yaw))) > 25.0, "its third ring is behind its head"); b.pos = s.terrain.at(ring + Vector2(14.5, 0)); s.request(2, "along", [w.id, 0]); ok(b.on == 0, "not from 14.5 m"); b.pos = s.terrain.at(ring + Vector2(13.5, 0)); s.request(2, "along", [w.id, 0]); ok(b.on == w.id and b.seat == 0 and not s.in_belly(b), "from 13.5 m, and with no hooks")
+	for i in 4: var p := s.join(3 + i, "R%d" % i); p.pos = s.terrain.at(ring); got.clear(); s.request(p.peer, "along", [w.id, 0]); ok(p.on == (w.id if i < 3 else 0) and p.seat == (i + 1 if i < 3 else 0), "number %d" % (i + 2)); ok(said_(got, "toast") == ([["No room left", "bad"]] if i == 3 else []), "the fifth hears that there is no room: %s" % [got])
+	s.tick(); ok(s.players[3].p2().distance_to(w.pos) > 25.0, "they are where they sit"); s.players[6].pos = s.terrain.at(Vector2(0, 60)); s._bite(serpent(s, b.p2())); ok(s.parts.jonah.bites == 0 and b.hp == 100.0, "another serpent swallows none of them")
+	var there := b.p2(); s.request(1, "dismount", []); s.tick(); ok(s.held_by(w.id).is_empty() and b.p2().distance_to(there) < 3.0, "the rider goes, and they go where they are: %.1f m" % b.p2().distance_to(there))
+	w.driver = 0; w.state = "circle"; s.request(1, "mount", []); s.leave(1); b.on = w.id; s.tick(); ok(b.on == 0, "also when the rider has left the game")
+## A hard turn throws the last one off: a prank, so it is refused by the same rule and rests by the same clock.
+func test_along_shake() -> void:
+	var got := []; var q := pair(got); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; w.state = "stage"; s.gear = {Ada = ["hooks"]}; a.worm = w.id; w.driver = 1; var l := [b]; var told := Probe_.new(); s.add_part("probe", told); for i in 3: l.append(s.join(3 + i, "R%d" % i))
+	for i in 4: s.hold(l[i], w.id, i)
+	var on := func() -> Array: return l.map(func(p): return p.on != 0)
+	s.request(2, "along_shake", []); ok(on.call() == [true, true, true, true], "only the rider"); w.yaw = 0.0; s.tick(); w.yaw = 0.1; s.tick(); got.clear(); told.told.clear(); s.request(1, "along_shake", []); ok(on.call() == [true, true, true, false], "the last place first")
+	var v: Vector3 = said_(got, "flung")[0][0]; ok(said_(got, "flung").size() == 1 and said_(got, "flung")[0][1] == 1 and got.filter(func(g): return g[0] == "flung")[0][2] == 5, "only they fly, and hear whose doing it is"); var ahead := Vector3(-sin(w.yaw), 0, -cos(w.yaw)); var right := Vector3(cos(w.yaw), 0, -sin(w.yaw)); ok(absf(v.dot(ahead) - 21.0) < 0.01 and absf(v.dot(right) - 14.0) < 0.01 and v.y == 7.0, "turning left throws to the right: %s" % v)
+	ok(said_(got, "toast") == [["Ada shook R2 off the serpent.", "info"]] and told.told == [["thrown", "Ada", ["R2"]]] and s.parts.carry.blame[5][0] == "Ada", "everybody reads who did it: %s, %s" % [got, told.told]); ok(s.parts.carry.chain.has(5), "it counts with all other pranks")
+	s.request(1, "along_shake", []); run(s, 2.8); s.request(1, "along_shake", []); ok(on.call() == [true, true, true, false], "3 s rest"); run(s, 0.3); w.yaw -= 0.1; s.tick(); got.clear(); s.request(1, "along_shake", []); ok(on.call() == [true, true, false, false] and said_(got, "flung")[0][0].dot(Vector3(cos(w.yaw), 0, -sin(w.yaw))) < -13.9, "then the next, to the other side")
+	run(s, 3.2); l[1].fair = false; got.clear(); s.request(1, "along_shake", []); ok(on.call() == [true, true, false, false] and got.is_empty(), "who opted out stays, and nobody else goes for them"); l[1].fair = true; s.rules.pranks = false; s.request(1, "along_shake", []); ok(on.call() == [true, true, false, false], "nor where the host forbids it"); s.rules.pranks = true
+	s.parts.carry.rest[3] = s.time + 5.0; s.request(1, "along_shake", []); ok(on.call() == [true, true, false, false], "nor while they rest from another prank"); s.parts.carry.rest.clear(); s.hold(l[3], -3, 0); s.request(1, "along_shake", []); ok(on.call()[1] == false and l[3].on == 0, "whoever they carry falls too"); a.worm = 0; run(s, 4.0); s.request(1, "along_shake", []); ok(b.on != 0 or w.driver == 0, "nor by somebody who rides no more")
+## A serpent held back.
+func test_steer_slow() -> void:
+	var s := Sim.new(5); var c := Data.erg_center(0); var to := Sim.steer_worm(s.terrain, c, 0.3, 0.3, Data.TICK, Data.VILLAGE.held_back); ok(absf(Vector2(to.x, to.y).distance_to(c) - 0.9) < 0.001, "9 m/s"); to = Sim.steer_worm(s.terrain, c, 0.3, 0.3, Data.TICK); ok(absf(Vector2(to.x, to.y).distance_to(c) - 2.1) < 0.001, "21 as ever")
+## The places behind the rider lie on the hide, in a row, and face the way it goes.
+func test_worm_back() -> void:
+	var s := Sim.new(5); var n := NativeWorms.new(); n.setup(s.terrain.nat); var c := Data.erg_center(0); var yaw := 0.3; var pos := c
+	for i in 240: yaw += 0.4 / 60.0; pos += Vector2(-sin(yaw), -cos(yaw)) * 21.0 / 60.0; n.begin(); n.step(1, "ride", 3.0 + i / 60.0, pos, yaw, 1.0, 1.0 / 60.0)
+	ok((n.back(1, 2) as Transform3D).origin.is_equal_approx(n.seat(1)), "ring 2 is the rider's"); var last := n.seat(1)
+	for k in [3, 4, 5, 6]:
+		var x: Transform3D = n.back(1, k); var way := (last - x.origin).normalized(); ok(last.distance_to(x.origin) > 4.6 and last.distance_to(x.origin) < 6.9 and (-x.basis.z).dot(way) > 0.8, "ring %d: %.1f m behind the one before, looking ahead" % [k, last.distance_to(x.origin)]); last = x.origin
+		ok(x.basis.is_equal_approx(x.basis.orthonormalized()) and x.basis.y.y > 0.8 and x.basis.determinant() > 0.0 and x.origin.y > s.terrain.height(x.origin.x, x.origin.z) + 4.0, "upright, not scaled, on top")
+	ok(n.back(9, 3) == Transform3D.IDENTITY and n.back(1, 99).is_finite() and n.back(1, -3).is_finite(), "nonsense harms nobody")
+## A body on a roof stays there, whatever stands under it, for as long as the roof does. Under it, it gives way as before.
+func test_body_roof() -> void:
+	var got := []; var q := pair(got); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; s.ents.clear(); s.credits = 1e9; a.pos = s.terrain.at(Vector2(24, 24)); s.request(1, "build", ["room", Vector2i(16, 16), 0]); var roof: Factory.B = s.fac.piece(Vector2i(17, 17), 1); ok(roof != null, "a room with a roof")
+	var top := roof.level + Data.ROOM_H + 0.25; s.fac.add("crate", Vector2i(17, 17), 0); b.pos = Vector3(35, top, 35); got.clear(); s.kill_player(b); ok(b.pos.is_equal_approx(Vector3(35, top, 35)) and said_(got, "laid") == [[2, b.pos]], "on the roof over a chest: %s" % b.pos); run(s, 1.0); ok(absf(b.pos.y - top) < 0.01 and said_(got, "laid").size() == 1, "and stays there")
+	for r in s.fac.shell.values().filter(func(o): return o.def.layer == 1): s.fac.remove(r)
+	s.tick(); ok(b.pos.y < top - 2.0 and s.fac.at(Factory.tile(b.pos)) == null and said_(got, "laid").size() == 2, "the roof is gone: down, and not into the chest"); b.dead = 0.0; s.parts.lazarus.bodies.clear(); b.pos = s.terrain.at(Vector2(35, 35)); s.kill_player(b); ok(s.fac.at(Factory.tile(b.pos)) == null, "under it as ever")
+## From a seat a jawbone meets raiders beside it, and no friend.
+func test_jawbone_seat() -> void:
+	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; s.ents.clear(); s.gear = {Ada = ["jawbone"]}; var h := s.spawn("harvester", a.p2()); s.hold(a, h.id, 1); s.tick(); b.pos = s.terrain.at(a.p2() + Vector2(0, -2)); var e := s.spawn("enemy", a.p2() + Vector2(0, -2), "raider"); e.maxhp = 1e6; e.hp = 1e6
+	s.request(1, "smite", [0.0, [2], [e.id]]); ok(e.state == "thrown" and b.on == 0 and s.parts.jawbone._rest.is_empty(), "the raider flies, the friend does not"); e.state = "walk"; run(s, 1.0); s.hold(a, serpent(s, a.p2()).id, 100); var at := e.pos; s.request(1, "smite", [0.0, [], [e.id]]); ok(e.state != "thrown" and e.pos == at, "not out of a belly")

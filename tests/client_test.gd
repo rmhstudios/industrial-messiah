@@ -276,3 +276,54 @@ func test_lives() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; for k in ["harvester", "thopter", "airlifter", "worm", "enemy"]: s.spawn(k, Vector2(90 + 14 * hash(k) % 60, 80), Data.ENEMIES.keys()[0] if k == "enemy" else "")
 	for i in 60: Net._process(0.05); await get_tree().process_frame
 	ok(w.ents.view.size() >= 4, "%d of them are seen" % w.ents.view.size()); ok(w.player.pos.is_finite(), "you stand somewhere"); var c := get_viewport().get_camera_3d(); ok(c != null and c.global_transform.is_finite(), "and see something"); leave(w)
+
+# ---------------------------------------------------------------- riding along
+## Benjamin drives, you ride along: offered, seated at once, carried without a tremble, and off with the speed of what carried you.
+func test_along_seen() -> void:
+	for k: String in Data.VILLAGE.seats: ok(EntView.SEATS.get(k, []).size() == Data.VILLAGE.seats[k] or k == "worm", "%s: a place for each of %d" % [k, Data.VILLAGE.seats[k]])
+	ok(EntView.SEATS.keys().all(func(k): return Data.VILLAGE.seats.has(k)) and Data.VILLAGE.seats.worm < Sim.BELLY, "and none that nobody may take"); ok(Voice._room(0, 7, 255) == 0 and Voice._room(0, 7, 2) == 0 and Voice._room(0, 7, 100) == 7 and Voice._room(3, 0, 0) == 3, "only a hull or a belly shuts sound in")
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var p := w.player; var me: Sim.P = s.players[1]; var f := w.feature("village"); var c := Data.erg_center(0); var b := s.join(2, "Benjamin"); var cc := s.join(3, "Cy"); w.stat(2)
+	var until := func(k: Callable, most := 4.0) -> bool:
+		var e := Time.get_ticks_msec() + int(most * 1000.0); while not k.call() and Time.get_ticks_msec() < e: b.stamp = s.time; cc.stamp = s.time; await get_tree().process_frame
+		return k.call()
+	var never := func() -> bool: return false
+	for k in [["harvester", ""], ["thopter", ""], ["airlifter", ""], ["harvester", "leviathan"]]:
+		s.ents.clear(); p.pos = s.terrain.at(c); p.vel = Vector3.ZERO; b.pos = p.pos; cc.pos = s.terrain.at(c + Vector2(60, 0)); var e := s.spawn(k[0], c + Vector2(13.5 if k[1] else 5.0, 0), k[1]); e.maxhp = 1e6; e.hp = 1e6; e.y = s.terrain.at(e.pos).y; e.state = "idle"
+		ok(await until.call(func(): return w.ents.view.has(e.id) and p.target.get("use", "") == "enter"), "%s: empty it is yours to drive: %s" % [k, p.target]); s.request(2, "enter", [e.id]); s.hold(cc, e.id, 0)
+		ok(await until.call(func(): return p.target.get("use", "") == "along"), "%s: offered: %s" % [k, p.target]); if p.target.get("use", "") != "along": continue
+		p.command("use"); ok(p.on == e.id and p.seat == 1 and me.on == e.id and me.seat == 1, "%s: the first free place, at once" % [k]); ok(p.hands() and p.aboard(), "hands are free"); p.set_build("belt1"); ok(p.build == "", "but not to build"); await frames(2)
+		var L: Transform3D = EntView.SEATS[k[1] if k[1] else k[0]][1]; var off := 0.0; var from := e.pos; var fast := 0.0
+		for i in 90:   # it goes 9 m/s under them
+			e.pos += Vector2(9.0 * get_process_delta_time(), 0); e.yaw += 0.3 * get_process_delta_time(); b.stamp = s.time; await get_tree().process_frame
+			off = maxf(off, p.pos.distance_to(w.ents.view[e.id].node.transform * L.origin)); off = maxf(off, w.ents.people[1].at.distance_to(p.pos)); off = maxf(off, w.ents.people[3].at.distance_to(w.ents.view[e.id].node.transform * (EntView.SEATS[k[1] if k[1] else k[0]][0] as Transform3D).origin)); fast = f._vel.length()
+		ok(off < 0.01, "%s: %.3f m from their places on the way of %.1f m" % [k, off, e.pos.distance_to(from)]); ok(w.ents.people[1].act == EntView.POSES.get(k[0], Figures.IDLE), "%s: they sit as it is made for: %d" % [k, w.ents.people[1].act])
+		p.weapon = 1; p.attack(false); await frames(2); ok(w.ents.people[1].act == Figures.LIGHT and p.act == Figures.LIGHT, "%s: a blade is swung from there" % [k]); await until.call(func(): return p.act == 0, 1.0); p.weapon = 0
+		s.request(2, "exit", [e.pos, e.y, e.yaw]); await frames(1); ok(p.on == e.id and s.held_by(e.id).size() == 2, "%s: the driver goes, you stay" % [k]); f._vel = Vector3(9, 0, 3); p.command("use"); ok(p.on == 0 and me.on == 0, "off"); await frames(1); ok(p.vel.x > 6.0 and p.vel.z > 1.5 and p.vel.y > 1.0 and not p.tumbling and not p.grounded, "%s: with its speed, %s" % [k, p.vel]); await until.call(func(): return p.grounded, 3.0); s.let_go(cc)
+	# full
+	s.ents.clear(); var h := s.spawn("harvester", p.p2() + Vector2(5, 0)); h.maxhp = 1e6; h.hp = 1e6; s.request(2, "enter", [h.id]); b.vehicle = h.id; h.driver = 2; s.hold(cc, h.id, 0); for i in 2: s.hold(s.join(8 + i, "R%d" % i), h.id, i + 1)
+	await until.call(func(): return w.ents.people.has(9) and w.ents.people[9].on == h.id); await frames(2); ok(p.target.get("use", "") != "along", "full: not offered: %s" % p.target); var at := p.pos; p.climb("along", [h.id, 1], h.id, 1, p.pos); await frames(2); ok(p.on == 0 and p.pos.distance_to(at) < 0.5 and Vector2(p.vel.x, p.vel.z).length() < 0.5, "and whoever is refused stands where they stood: %s" % (p.pos - at))
+	# below you is out of a blade's reach
+	var low := s.spawn("enemy", p.p2() + Vector2(0, -1.5), "raider"); low.maxhp = 1e6; low.hp = 1e6; low.cd = 99.0; low.state = "stagger"; await until.call(func(): return w.ents.view.has(low.id)); p.pos = s.terrain.at(low.pos + Vector2(0, 1.5)); var y := p.pos.y; p.pos.y = y + 7.0; ok(low.id in w.ents.cut(false, 0.0), "7 m under you"); p.pos.y = y + 9.0; ok(low.id not in w.ents.cut(false, 0.0), "not 9 m"); s.ents.clear(); p.pos.y = y; leave(w)
+## Behind the rider of a serpent, and thrown off by them. And the other way round: you ride, hold it back, and turn too hard.
+func test_along_worm_seen() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var p := w.player; var me: Sim.P = s.players[1]; var f := w.feature("village"); var c := Data.erg_center(0); var b := s.join(2, "Benjamin"); s.gear["*"] = ["hooks"]; w.stat(2)
+	var e := s.spawn("worm", c); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; b.pos = s.terrain.at(c); var pace := [0.0]
+	var go := func(k: Callable, most := 4.0) -> bool:   # Benjamin steers it as his own machine would
+		var end := Time.get_ticks_msec() + int(most * 1000.0)
+		while not k.call() and Time.get_ticks_msec() < end:
+			b.stamp = s.time; if b.worm: var dt := get_process_delta_time(); e.yaw += 0.05 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * pace[0] * dt; b.steer = Vector3(e.pos.x, 0, e.pos.y); b.steer_yaw = e.yaw
+			await get_tree().process_frame
+		return k.call()
+	var never := func() -> bool: return false
+	p.pos = s.terrain.at(c + Vector2(100, 100)); await go.call(func(): return w.ents.worms.known(e.id)); s.request(2, "mount", [e.id]); ok(b.worm == e.id, "Benjamin rides"); pace[0] = 9.0; await go.call(never, 2.5)
+	var stand := func() -> void: var r: Vector3 = w.ents.worms.back(e.id, 3).origin; p.pos = s.terrain.at(Vector2(r.x, r.z) + Vector2(cos(e.yaw), -sin(e.yaw)) * 9.0); p.vel = Vector3.ZERO
+	stand.call(); await go.call(never, 0.2); stand.call(); ok(await go.call(func(): return p.target.get("use", "") == "along", 1.0), "held back, you may climb on: %s, %.1f m/s" % [p.target, w.ents.view[e.id].spd]); p.command("use"); ok(p.on == e.id and p.seat == 0 and me.on == e.id, "behind him, and no hooks are asked for"); await go.call(never, 0.6)
+	ok(p.pos.distance_to(w.ents.worms.back(e.id, 3).origin) < 0.05 and w.ents.people[1].act == Figures.RIDE and p.pos.y > s.terrain.height(p.pos.x, p.pos.z) + 4.0, "on its back: %.2f m off" % p.pos.distance_to(w.ents.worms.back(e.id, 3).origin)); pace[0] = 21.0; await go.call(never, 1.0); ok(f._vel.length() > 12.0, "as fast as it goes: %.1f" % f._vel.length())
+	s.request(2, "along_shake", []); ok(p.on == 0 and p.tumbling and p.vel.length() > 20.0, "shaken off, through the air: %s" % p.vel); await frames(2); ok(p.tumbling and p.target.get("text", "") == "Benjamin shook you off" and f.busy(), "and you read who did it: %s" % p.target); await go.call(func(): return not p.tumbling); await frames(2); ok(p.hands() and not f.busy() and p.target.get("text", "") != "Benjamin shook you off", "then you stand")
+	# too fast to climb on, and he lets go while you sit there
+	stand.call(); await go.call(never, 0.5); stand.call(); await frames(1); ok(p.target.get("use", "") != "along", "not at %.0f m/s" % w.ents.view[e.id].spd); s.parts.carry.rest.clear(); s.hold(me, e.id, 0); await go.call(never, 0.5); ok(p.on == e.id, "behind him again"); var at := p.pos; s.request(2, "dismount", []); s.tick(); ok(p.on == 0 and p.pos.distance_to(at) < 3.0, "he is off, so are you, right there: %.1f m" % p.pos.distance_to(at)); await frames(1); await frames(1); ok(p.vel.y > -4.0 and Vector2(p.vel.x, p.vel.z).length() > 8.0, "with its speed: %s" % p.vel)
+	# you ride
+	s.ents.clear(); e = s.spawn("worm", c); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; p.pos = s.terrain.at(c); await go.call(func(): return w.ents.worms.known(e.id)); p.yaw = e.yaw; Net.send("mount", [e.id]); ok(p.worm == e.id, "you ride"); s.hold(b, e.id, 0); var press := func(k: Key, down: bool) -> void: var v := InputEventKey.new(); v.physical_keycode = k; v.keycode = k; v.pressed = down; Input.parse_input_event(v)
+	await go.call(never, 0.4); ok(p.gait == 21.0, "at a run"); p.control = true; press.call(KEY_S, true); ok(await go.call(func(): return p.gait == 9.0, 4.0), "held back: %.1f" % p.gait); w.hud._hint(); ok(w.hud.hint.text.contains("{rein}"), w.hud.hint.text); press.call(KEY_S, false); ok(await go.call(func(): return p.gait == 21.0, 4.0), "and off again")
+	var hard := Time.get_ticks_msec(); while b.on and Time.get_ticks_msec() - hard < 12000: p.yaw = e.yaw + 1.5; b.stamp = s.time; await get_tree().process_frame
+	ok(b.on == 0 and Time.get_ticks_msec() - hard > 1500, "a hard turn for %.1f s shakes him off" % ((Time.get_ticks_msec() - hard) * 0.001)); leave(w)

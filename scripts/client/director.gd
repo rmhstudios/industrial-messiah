@@ -168,6 +168,8 @@ func _crowd() -> void:
 	var look := func(eye: Vector3, to: Vector3, fov: float) -> void:
 		if own.size() == 6: eye = Vector3(own[0], own[1], own[2]); to = Vector3(own[3], own[4], own[5])
 		var x := Transform3D(Basis(Vector3.UP, p.body_yaw), p.pos); var e := x * eye; e.y = maxf(e.y, w.terrain.height(e.x, e.z) + 0.4); cam.fov = float(a.get("fov", str(fov))); cam.look_at_from_position(e, x * to)
+	var hold := func(eye: Vector3, to: Vector3, fov: float, n: int) -> void:   # every frame: `Between` moves the camera, too
+		for i in n: look.call(eye, to, fov); await get_tree().process_frame
 	if a.shot in ["vesper", "idle"]:
 		p.pos = w.terrain.at(o + Vector2(14, 16)); p.body_yaw = atan2(p.pos.x - o.x, p.pos.z - o.y); RenderingServer.render_loop_enabled = false; for i in 900: await get_tree().process_frame
 		RenderingServer.render_loop_enabled = true; look.call(Vector3(0, 2.0, 0), Vector3(0, 0.6, -14), 55.0); for i in 14: await get_tree().process_frame
@@ -190,16 +192,15 @@ func _crowd() -> void:
 		if n: mid /= n; var side := (mid - p.pos).cross(Vector3.UP).normalized(); for i in 10: cam.fov = 50.0; cam.look_at_from_position(w.terrain.at(Vector2(mid.x + side.x * 5.5, mid.z + side.z * 5.5)) + Vector3.UP * 1.9, mid + Vector3.UP * 0.7); await get_tree().process_frame
 		await snap.call(""); get_tree().quit(); return
 	if a.shot == "wave":
-		look.call(Vector3(-9.0, 4.5, 3.0), Vector3(0.5, 0.4, 5.5), 55.0); RenderingServer.render_loop_enabled = true; for i in 8: await get_tree().process_frame
+		var eye := Vector3(-9.0, 4.5, 3.0); var to := Vector3(0.5, 0.4, 5.5); RenderingServer.render_loop_enabled = true; await hold.call(eye, to, 55.0, 8)
 		p.pose = pose; for i in 8:
-			await snap.call("_%d" % i); for k in 9: RenderingServer.render_loop_enabled = k > 5; await get_tree().process_frame
+			await snap.call("_%d" % i); for k in 9: RenderingServer.render_loop_enabled = k > 5; await hold.call(eye, to, 55.0, 1)
 		get_tree().quit(); return
 	p.pose = pose; for i in 110: await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true
-	if a.shot == "follow_far": look.call(Vector3(-38.0, 14.0, -44.0), Vector3(0, 0.5, 6), 32.0)
-	else: look.call(Vector3(-1.1, 1.75, -2.8), Vector3(0.4, 0.7, 3.0), 60.0)
-	for i in 16: await get_tree().process_frame
-	await snap.call(""); if a.shot == "follow": look.call(Vector3(4.5, 1.5, 7.0), Vector3(0.0, 0.6, 5.0), 55.0); for i in 14: await get_tree().process_frame
+	if a.shot == "follow_far": await hold.call(Vector3(-38.0, 14.0, -44.0), Vector3(0, 0.5, 6), 32.0, 16)
+	else: await hold.call(Vector3(-1.1, 1.75, -2.8), Vector3(0.4, 0.7, 3.0), 60.0, 16)
+	await snap.call(""); if a.shot == "follow": await hold.call(Vector3(4.5, 1.5, 7.0), Vector3(0.0, 0.6, 5.0), 55.0, 14)
 	if a.shot == "follow": await snap.call("_side")
 	get_tree().quit()
 ## `--shot chariots`: the golden track and what runs on it, a row of pictures: `--only far,bend`. `--eye x,y,z,lx,ly,lz` takes one, in metres

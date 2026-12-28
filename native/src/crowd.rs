@@ -176,6 +176,7 @@ enum Does { Lives, Returns, Follows, Brings(Vector2) }
 
 /// s: shrine, m: which one of its people. lost: they fell too far behind. caught: they have been in their row. late: they walk until they are there exactly.
 struct Person {
+    /// robe: all ten of a shrine have another one. An even start, so that the last row of one shrine and the first of the next differ, too.
     s: usize, m: usize, pair: u64, own: u64, robe: u8, alone: bool, does: Does, slot: Option<usize>, lost: bool, caught: bool, late: bool, fresh: bool, stale: bool, life: Life, choir: Vector2, refuge: Vector2,
     at: Vector2, y: f32, yaw: f32, hop: f32, told: u8, stuck: f32, through: f32, side: f32, off: Vector2, vel: Vector2, aside: Vector2, act: u8, still: bool, pose: f32, before: f32, row: f32, blend: f32, gone: f32,
 }
@@ -278,7 +279,7 @@ impl Crowd {
         self.lay.near = l.iter().map(|a| (0..n).filter(|&j| { let d = a.distance_to(l[j]); d > 1.0 && d <= VISIT }).collect()).collect();
         let name = |at: &[Vector2], s: usize| { let c = at[s]; let twin = at[..s].iter().filter(|q| **q == c).count(); mixed(self.lay.seed ^ mixed(((c.x * 4.0) as i32 as u32 as u64) << 32 | (c.y * 4.0) as i32 as u32 as u64) ^ twin as u64) };
         let mut old: FxHashMap<(u64, usize), Person> = std::mem::take(&mut self.p).into_iter().map(|p| ((name(&old_at, p.s), p.m), p)).collect(); let names: Vec<u64> = (0..n).map(|s| name(l, s)).collect();
-        self.p = (0..all).map(|i| { let (s, m) = (i % n, i / n); let mut p = old.remove(&(names[s], m)).unwrap_or_else(Person::new); p.s = s; p.m = m; p.pair = mixed(names[s] ^ (m as u64 / 2 + 1)); p.own = mixed(names[s] ^ (m as u64 + 1) << 32); p.robe = ((mixed(names[s]) % 12 + 5 * m as u64) % 12) as u8; p.alone = m & 1 == 0 && i + n >= all; p.stale = true; p }).collect(); self.again = true;
+        self.p = (0..all).map(|i| { let (s, m) = (i % n, i / n); let mut p = old.remove(&(names[s], m)).unwrap_or_else(Person::new); p.s = s; p.m = m; p.pair = mixed(names[s] ^ (m as u64 / 2 + 1)); p.own = mixed(names[s] ^ (m as u64 + 1) << 32); p.robe = ((mixed(names[s]) % 6 * 2 + 5 * m as u64) % 12) as u8; p.alone = m & 1 == 0 && i + n >= all; p.stale = true; p }).collect(); self.again = true;
     }
     pub fn solid(&mut self, tiles: &[i32]) { let s = Solid::of(tiles); if s.any == self.lay.solid.any && (!s.any || s.bits == self.lay.solid.bits) { return; } self.lay.solid = s; for p in &mut self.p { p.stale = true; } }
     pub fn paths(&mut self, tiles: &[i32]) { let s = Solid::of(tiles); if s.any == self.lay.paths.any && (!s.any || s.bits == self.lay.paths.bits) { return; } self.lay.paths = s; for p in &mut self.p { p.stale = true; } }
@@ -428,6 +429,9 @@ mod tests {
     #[test] fn crowd_robes() {
         let (c, _) = behind(); let v = c.picture(); let robe = |i: usize| (v[i * 20 + 12] * 12.0).round() as i32; let mut all = std::collections::HashSet::new();
         for i in 0..50 { all.insert(robe(i)); for k in i + 1..50 { if c.p[i].s == c.p[k].s { assert!(robe(i) != robe(k), "{i} and {k} wear the same"); } } } assert!(all.len() >= 10, "{all:?}");
+        // behind whoever they follow nobody has the same beside them or right before them either, wherever the shrines stand
+        for k in 0..60 { let mut c = Crowd::new(4); c.gather(50, 50, &grid(5, 9.0).iter().map(|p| *p + Vector2::new(k as f32 * 7.0, 0.0)).collect::<Vec<_>>()); c.follow(1, &[0, 1, 2, 3, 4]); c.step(DT, 0.0, NONE, 0.0, 0, &[], &flat); let mut l = [0; 50]; for p in &c.p { l[p.slot.unwrap()] = p.robe; }
+            for j in 0..50 { assert!(j % COLUMNS == 0 || l[j] != l[j - 1], "side by side"); assert!(j < COLUMNS || l[j] != l[j - COLUMNS], "one behind the other, world {k}"); } }
     }
     /// Twenty who carry something round the corner of a shrine do not walk inside of each other.
     #[test] fn crowd_beside() {

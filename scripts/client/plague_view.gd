@@ -186,8 +186,11 @@ func _shine(dt: float) -> void:
 
 ## Metres one sees, with the nearest light so far away.
 static func _sees(best: float) -> float: return lerpf(D.darkness.sight, D.darkness.light, smoothstep(LAMP + 1.5, LAMP - 1.5, best))
-## Sight begins at the person. The way there from a camera that stands behind them, or behind what they drive, comes on top of it.
-func _behind(c: Vector3) -> float: var p := w.player; return 0.0 if p.inside() or p.cab.on else c.distance_to(p.pos + Vector3.UP * 1.6)
+## Sight begins at the person. The way there from a camera that stands behind them, or behind what they drive, comes on top of it,
+## and with a giant the way from its middle to its bow.
+func _behind(c: Vector3) -> float:
+	var p := w.player; if p.inside() or p.cab.on: return 0.0
+	var sub: String = w.ents.view.get(p.vehicle, {}).get("sub", ""); return c.distance_to(p.pos + Vector3.UP * 1.6) + (Data.GIANTS[sub].half.y if Data.GIANTS.has(sub) else 0.0)
 ## You have lit one: it shows with the next picture.
 func kindle(id: int) -> void: _find = 0.0; _kindled[id] = 0.0; var b: Factory.B = w.fac.all.get(id); if b: var at := w.terrain.at(b.center()) + Vector3.UP * FLAME; w.fx.sparks(at, 8); Sfx.play("kindle", at)
 

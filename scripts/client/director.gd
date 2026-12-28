@@ -633,7 +633,7 @@ func _friends(sec: float, seen := false) -> void:
 		await get_tree().process_frame; if t >= e - 0.001 and w.figs.dressed(): break
 	RenderingServer.render_loop_enabled = true
 ## A village on the tortoise, one picture per row: clock, eye, what it looks at, both in the frame of the hull, field of view. `--eye x,y,z,x,y,z` for another look, `--frames 2` for two in a row.
-const VILLAGE := {village = [0.33, Vector3(36, 29, 34), Vector3(0, 13, 4), 48], village_in = [0.36, Vector3(0, 19.4, 2.4), Vector3(2.6, 18, 16), 66], village_night = [0.93, Vector3(-17, 27, 24), Vector3(0, 17, 3), 55], village_up = [0.36, Vector3(-52, 6, 58), Vector3(0, 24, 0), 55]}
+const VILLAGE := {village = [0.33, Vector3(36, 29, 34), Vector3(0, 13, 4), 48], village_in = [0.36, Vector3(0, 19.4, 2.4), Vector3(2.6, 18, 16), 66], village_night = [0.93, Vector3(-17, 27, 24), Vector3(0, 17, 3), 55], village_up = [0.36, Vector3(12, 25, 46), Vector3(0, 20, 2), 55]}
 func _village() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; p.camera_owned = false; p.control = false; p.first_person = false; p._in = 0.0; for q: Sim.P in s.players.values(): if q.peer != w.my_id: w.looks[q.peer] = q.guise; w.ents.dress(q.peer)
 	var row: Array = VILLAGE[a.shot]; var e: Sim.Ent = s.giant("behemoth"); if a.shot == "village_up": var o: Sim.Ent = s.spawn("airlifter", e.pos); o.yaw = e.yaw; o.driver = 99; o.hopper = e.id; e.lift = 0.5; o.cd = 0.0; o.y = s.terrain.height(e.pos.x, e.pos.y) + 24.0

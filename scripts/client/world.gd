@@ -8,7 +8,7 @@ var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.
 var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
-const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -90,7 +90,13 @@ func of_machine(b: Factory.B) -> Control:
 func _fair() -> void: Net.send("fair", [Settings.v.pranked])
 ## The mirror of Sim.may_prank for you and somebody else. Your own option counts from the moment you change it.
 func may_prank(on: int) -> bool:
-	var a := my_stat(); var b := stat(on); return st.rules.pranks and on != my_id and Settings.v.pranked and a.size() > 10 and b.size() > 10 and a[10] and b[10] and a[4] <= 0.0 and b[4] <= 0.0
+	var a := my_stat(); var b := stat(on); var f = feature("games"); if f and f.seeks() and hidden(on): return false   # an offer would give them away
+	return st.rules.pranks and on != my_id and a.size() > 10 and b.size() > 10 and (Settings.v.pranked and a[10] and b[10] or f and f.both(on)) and a[4] <= 0.0 and b[4] <= 0.0
+## The seventh day, and what is played on it, see features/sabbath.gd and games.gd.
+func resting() -> bool: var f = feature("sabbath"); return f != null and f.rest > 0.0
+func playing() -> bool: var f = feature("games"); return f != null and f.playing()
+## Somebody hides, and it is not you: no name, light or mark may show where.
+func hidden(id: int) -> bool: var f = feature("games"); return f != null and f.hidden(id)
 ## Do you decide about the rules of this world? See Sim.chief.
 func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empty() and l[0][0] == my_id
 

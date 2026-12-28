@@ -28,8 +28,8 @@ func spare(p: Sim.P, n: float, e: Sim.Ent) -> float:
 	return 0.0 if n >= BITE and _takes(p, e, s.jaws(e)) else n
 ## Out of a vehicle that it cast down. False: it does not swallow them.
 func sweep(p: Sim.P, e: Sim.Ent) -> bool: return _takes(p, e, 0.0)
-## The serpent of the bells takes nobody, that would be a cheap prank.
-func _may(p: Sim.P, e: Sim.Ent) -> bool: return e.home == 0 and p.dead <= 0.0 and s.afoot(p) and s.has_friend(p) and not s._safe(p)
+## The serpent of the bells takes nobody, that would be a cheap prank, and none takes anybody out of a game.
+func _may(p: Sim.P, e: Sim.Ent) -> bool: return e.home == 0 and p.dead <= 0.0 and s.afoot(p) and s.has_friend(p) and not s._safe(p) and not s.parts.games.plays(p)
 ## True: this blow is no bite. `reach`: 0 if there is no way to roll out of it.
 func _takes(p: Sim.P, e: Sim.Ent, reach: float) -> bool:
 	if not _may(p, e): return false
@@ -48,8 +48,9 @@ func _swallow(p: Sim.P, e: Sim.Ent, bite: Dictionary) -> void:
 	s.holder_gone(-p.peer); if not s.hold(p, e.id, seat): return
 	if not _full.has(e.id): _full[e.id] = {left = J.time, at = e.pos, moved = false, harm = 0.0, horns = _horns()}
 	_count(bite); s.emit.call("swallowed", [p.peer, e.id], 0); s.happen("swallowed", p.name)
-	for o: Sim.P in s.players.values(): if not s.in_belly(o): s.toast("The serpent swallowed %s whole. Wound it or sound a ram's horn" % p.name, "bad", o.peer)   # whoever is in there can do neither
-	s.toast("Friends can wound it or sound a ram's horn. Else it lets you go by itself", "info", p.peer)
+	var horn := "" if s.resting() else " or sound a ram's horn"   # none sounds on the day of rest
+	for o: Sim.P in s.players.values(): if not s.in_belly(o): s.toast("The serpent swallowed %s whole. Wound it%s" % [p.name, horn], "bad", o.peer)   # whoever is in there can do neither
+	s.toast("Friends can wound it%s. Else it lets you go by itself" % horn, "info", p.peer)
 func _count(bite: Dictionary) -> void: if not bite.told: bite.told = true; bites += 1
 ## A blow from there has hurt them. Whoever rolled out of a bite or turned it aside was not bitten.
 func struck(p: Sim.P, from: Vector2) -> void:

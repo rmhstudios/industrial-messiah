@@ -52,12 +52,12 @@ impl NativeLand {
     pub fn known(&self) -> bool { self.life.len() == W * W }
     pub fn life_at(&self, x: f32, z: f32) -> f32 { if self.known() { sample(&self.life, x, z) } else { NEITHER } }
     pub fn reach(&self) -> f32 { self.grove.x }
-    /// Moves these rows towards what they would come to, at most so far up and down.
-    fn step(&mut self, rows: Range<usize>, spice: &NativeSpice, fac: &NativeFactory, spent: f32, dig: &[f32], up: f32, down: f32) {
+    /// Moves these rows towards what they would come to, at most so far up and down. smokes: false while all works rest, groves heal as ever.
+    fn step(&mut self, rows: Range<usize>, spice: &NativeSpice, fac: &NativeFactory, spent: f32, dig: &[f32], up: f32, down: f32, smokes: bool) {
         if !self.known() || self.order.len() != W * W { return; } let n = rows.len() * W; let from = rows.start * W;
         self.left.clear(); self.left.resize(n, 1.0); self.gift.clear(); self.gift.resize(n, 0.0);
         for (x, z, reach, v) in fac.air() {
-            if v > 0.0 { choke(&mut self.left, &rows, &[x, z, reach, v], 0.02); } else { let (g, gift) = (self.grove, &mut self.gift); around(&rows, x, z, g.x, |k, dx, dz| gift[k] -= v * smooth(g.x, g.y, (dx * dx + dz * dz).sqrt())); }
+            if v > 0.0 { if smokes { choke(&mut self.left, &rows, &[x, z, reach, v], 0.02); } } else { let (g, gift) = (self.grove, &mut self.gift); around(&rows, x, z, g.x, |k, dx, dz| gift[k] -= v * smooth(g.x, g.y, (dx * dx + dz * dz).sqrt())); }
         }
         for h in dig.chunks_exact(4) { choke(&mut self.left, &rows, h, 0.02); }
         let w = worn(spent); for k in 0..n { let to = (rest(self.order[from + k], w, spice.ratio(from + k)) * self.left[k] + self.gift[k]).min(1.0); let v = &mut self.life[from + k]; *v += (to - *v).clamp(-down, up); }
@@ -71,12 +71,12 @@ impl NativeLand {
     /// One slice of twenty. spent: share of the garden's manna that was ever taken. dig: flat [x, z, reach, strength] of all that dig. heal, wither: seconds from one end to the other.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn tend(&mut self, slice: i64, spice: Gd<NativeSpice>, fac: Gd<NativeFactory>, spent: f32, dig: PackedFloat32Array, heal: f32, wither: f32) {
-        let i = slice.rem_euclid(SLICES as i64) as usize; self.step(i * W / SLICES..(i + 1) * W / SLICES, &spice.bind(), &fac.bind(), spent, dig.as_slice(), PASS / heal.max(PASS), PASS / wither.max(PASS));
+    fn tend(&mut self, slice: i64, spice: Gd<NativeSpice>, fac: Gd<NativeFactory>, spent: f32, dig: PackedFloat32Array, heal: f32, wither: f32, smokes: bool) {
+        let i = slice.rem_euclid(SLICES as i64) as usize; self.step(i * W / SLICES..(i + 1) * W / SLICES, &spice.bind(), &fac.bind(), spent, dig.as_slice(), PASS / heal.max(PASS), PASS / wither.max(PASS), smokes);
     }
     /// All of it at rest at once.
     #[func]
-    fn settle(&mut self, spice: Gd<NativeSpice>, fac: Gd<NativeFactory>, spent: f32, dig: PackedFloat32Array) { self.step(0..W, &spice.bind(), &fac.bind(), spent, dig.as_slice(), 1.0, 1.0); }
+    fn settle(&mut self, spice: Gd<NativeSpice>, fac: Gd<NativeFactory>, spent: f32, dig: PackedFloat32Array) { self.step(0..W, &spice.bind(), &fac.bind(), spent, dig.as_slice(), 1.0, 1.0, true); }
     #[func] fn fix(&mut self, v: f32) { self.life = vec![v.clamp(0.0, 1.0); W * W]; self.sent.resize(W * W, 255); }
     #[func] fn at(&self, p: Vector2) -> f32 { self.life_at(p.x, p.y) }
     #[func] fn green(v: f32) -> f32 { green(v) }

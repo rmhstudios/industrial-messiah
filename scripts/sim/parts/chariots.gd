@@ -139,7 +139,7 @@ const SLACK := 0.6   ## seconds that a throw may come early. Their own machine k
 static func spared(last: float, now: float) -> bool: return now - last < Data.CHARIOT.again - SLACK
 ## They saw it on their own machine, the host only looks whether it can be. Costs them a few seconds and nothing else.
 func _run_over(p: Sim.P, c: Dictionary, e: Sim.Ent) -> void:
-	if p.on or p.vehicle or p.worm or p.dead > 0.0 or e.hopper <= 1.0 or e.state == "fly" or _far(p, c) > 12.0: return
+	if p.on or p.vehicle or p.worm or p.dead > 0.0 or s.parts.games.plays(p) or e.hopper <= 1.0 or e.state == "fly" or _far(p, c) > 12.0: return
 	var by := driver(c); if not (s.may_prank(by, p) if by else s.rules.pranks and p.fair): return
 	var shared: Part = s.parts.carry; if spared(_thrown.get(p.peer, -INF), s.time) or shared.weary(p): return
 	_thrown[p.peer] = s.time; shared.count(p); s.holder_gone(-p.peer); if by: shared.blame[p.peer] = [by.name, s.time]

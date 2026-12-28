@@ -23,8 +23,6 @@ var _springs := []; var _looked := Vector2.INF
 
 func joined(p: Sim.P) -> void: _since[p.peer] = s.time
 func left(p: Sim.P) -> void: _loose(p); heads.erase(p.peer); _since.erase(p.peer)
-## Not on a day of rest. Until there are such days nobody rests.
-func _rests() -> bool: return s.has_method("resting") and s.call("resting")
 func _is(kind: String) -> bool: return not now.is_empty() and now.on and now.kind == kind
 static func _feet(p: Sim.P) -> bool: return p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0
 ## Online the host sees a person where they were a moment ago.
@@ -32,7 +30,7 @@ func _reach(p: Sim.P, at: Vector2, metres: float) -> bool: return p.p2().distanc
 
 # ---------------------------------------------------------------- when
 func second() -> void:
-	if _rests(): return
+	if s.resting(): return
 	_due -= 1.0; if _due <= 0.0: _due = 60.0; samples.append([s.time, s.stats.get("earned", 0.0)]); if samples.size() > 11: samples.pop_front()
 	if now.is_empty(): _waiting(); return
 	now.t -= 1.0
@@ -49,6 +47,7 @@ func second() -> void:
 func _waiting() -> void:
 	if not s.rules.plagues or s.level < D.level or not s.players.keys().any(func(k): return s.time - _since.get(k, s.time) >= D.here): return
 	if wait < 0.0: wait = _draw()
+	if s.parts.sabbath.phase != "": wait = maxf(wait, D.omen)   # they are asked whether they rest: no omen over that, nor in the minute after the rest
 	wait = maxf(0.0, wait - 1.0); if wait > 0.0 or not s.raid.is_empty(): return
 	var l := D.names.keys().filter(func(k): return k != last and _can(k)); if l.is_empty(): wait = _draw(); return
 	begin(l[s.rng.randi() % l.size()], true)
@@ -120,7 +119,7 @@ func tick(dt: float) -> void:
 	if now.is_empty(): return
 	if not s.rules.plagues or s.level < D.level: finish(false); return
 	if _is("frogs"): _look_after()
-	elif _is("locusts") and not _rests(): _swarm(dt)
+	elif _is("locusts") and not s.resting(): _swarm(dt)
 
 # ---------------------------------------------------------------- frogs
 func _streams() -> PackedInt32Array: return PackedInt32Array(frogs.map(func(f): return f.at))
@@ -136,14 +135,14 @@ func _frog(at: int, c: Vector2) -> Dictionary: var f := {i = frogs.size() + 1, a
 func _hop(f: Dictionary) -> bool:
 	f.by = 0; f.at = 0; var id: int = s.fac.nat.stream_by(f.x, f.z, _streams()); if id == 0: frogs.erase(f); return false
 	f.at = id; var c: Vector2 = s.fac.all[id].center(); f.x = c.x; f.z = c.y; return true
-## Streams are taken away, and people fall, drive off or are swallowed. Asked all the time, because all of that happens in many places.
+## Streams are taken away, and people fall, drive off, are swallowed or called to a game. Asked all the time, because all of that happens in many places.
 func _look_after() -> void:
 	var moved := false; var hands := {}
 	for f: Dictionary in frogs.duplicate():
 		if f.by: hands[f.by] = true
 		elif not s.fac.all.has(f.at): _hop(f); moved = true
 	if moved: _changed()
-	for k: int in hands: var p: Sim.P = s.players[k]; if not _feet(p) or s._safe(p) or _carries(p): _loose(p)
+	for k: int in hands: var p: Sim.P = s.players[k]; if not _feet(p) or s._safe(p) or _carries(p) or s.parts.games.plays(p): _loose(p)
 	if now and frogs.is_empty(): finish(true)
 func _carries(p: Sim.P) -> bool: return s.players.values().any(func(q): return q.on == -p.peer)
 ## All clients are told in the same moment: a stream that stands before they know it swallows goods before their eyes.
@@ -167,7 +166,7 @@ static func shore(t: Terrain, at: Vector2) -> bool:
 	return false
 func _take(p: Sim.P, i: Variant) -> void:
 	for f: Dictionary in frogs:
-		if not i is int or f.i != i or not f.at or not _feet(p) or _carries(p) or _in_hand(p).size() >= D.frogs.hands or not _reach(p, Vector2(f.x, f.z), D.frogs.reach): continue
+		if not i is int or f.i != i or not f.at or not _feet(p) or _carries(p) or s.parts.games.plays(p) or _in_hand(p).size() >= D.frogs.hands or not _reach(p, Vector2(f.x, f.z), D.frogs.reach): continue
 		f.at = 0; f.by = p.peer; _changed(); return
 	_told(p.peer)   # their machine has it in hand already, and is wrong
 func _head(p: Sim.P, q: Sim.P) -> void:

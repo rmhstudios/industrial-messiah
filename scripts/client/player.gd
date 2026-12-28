@@ -70,8 +70,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			else: _release()
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
 			_guard(e.pressed); if rmb and (build != "" or removing): set_build("")
-		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: dist = maxf(2.2, dist * 0.9)
-		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: dist = minf(60.0, dist * 1.1)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: _away(0.9)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: _away(1.1)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		_secret(e.physical_keycode)
 		match e.physical_keycode:
@@ -109,7 +109,7 @@ func command(a: String) -> void:
 		"shield": Net.send("shield", [not w.me().get("shield_on", false)]); w.me()["shield_on"] = not w.me().get("shield_on", false)
 		"plant": plant()
 		"lifter": var e: Dictionary = w.ents.pick(); if e: Net.send("lifter", [e.id])
-		"overview": overview = not overview
+		"overview": if not only_eyes(): overview = not overview
 		"jump":
 			if (bound or on < 0) and w.command("jump"): return
 			if _afoot() and grounded and not guide.is_valid(): vel.y = 6.8; grounded = false; Sfx.play("cloth", pos)
@@ -164,14 +164,14 @@ func turn(dt: float) -> void:
 	if not Pad.on or not control: _turned = 0.0; return
 	var v := Pad.look(dt); _turned += dt; yaw = wrapf(yaw - v.x, -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
 ## Does the view go exactly where the mouse goes? Not on a serpent, which drags it along.
-func steers() -> bool: return control and camera_owned and glass == null and _glass <= 0.0 and not dead and worm == 0 and _sit <= 0.0 and not overview and not focus.is_finite()
+func steers() -> bool: return control and camera_owned and _glass <= 0.0 and not dead and worm == 0 and _sit <= 0.0 and (only_eyes() or glass == null and not overview and not focus.is_finite())
 ## What the view turns around: your own head, or yourself from behind.
 func hub(at: Vector3) -> Vector3: return at if cab.on or seeing() and _in >= 1.0 and vehicle == 0 else pos + Vector3.UP * (1.58 if vehicle == 0 else 5.0 if vy == 0.0 else 2.6)
 func _pad(dt: float) -> void:
 	if not Pad.on or not control: return
 	var v := Pad.look(maxf(dt - _turned, 0.0)); _turned = 0.0; yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
-	if Pad.held("closer"): dist = maxf(2.2, dist * exp(-dt * 1.7))
-	elif Pad.held("farther"): dist = minf(60.0, dist * exp(dt * 1.7))
+	if Pad.held("closer"): _away(exp(-dt * 1.7))
+	elif Pad.held("farther"): _away(exp(dt * 1.7))
 	_slow = _slow + dt if Pad.move().length() < 0.3 else 0.0; if _slow > 0.2 or not able(): _run = false   # a flick from left to right does not count as stopping
 	Pad.hum(minf(0.55, trauma * trauma) + (0.10 if vehicle and dig else 0.0))
 
@@ -220,6 +220,7 @@ func fall() -> void:
 ## Everything below happens here first. The host is told, and only speaks up if it disagrees.
 func _use() -> void:
 	var f: Feature = w.feature(target.get("by", "")); if f and f.use(target): _kept["use"] = f; return
+	f = w.feature("games"); if f and f.playing(): f.use({}); _kept["use"] = f; return
 	if dead: return
 	if vehicle and w.ents.view.get(vehicle, {}).get("sub", "") in Data.GIANTS and w.ents.high(w.ents.view[vehicle]) > 1.0: return
 	if vehicle and w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter":
@@ -299,7 +300,7 @@ func _physics(dt: float) -> void:
 	else: grounded = false
 	ground_speed = Vector2(vel.x, vel.z).length(); var face := wd if act == 0 and not rmb and not lmb else fwd()
 	if face.length() > 0.1: body_yaw = lerp_angle(body_yaw, atan2(-face.x, -face.z), 1.0 - exp(-dt * 20.0))
-	elif first_person:   # standing: the hips follow once the eyes have gone far enough
+	elif seeing():   # standing: the hips follow once the eyes have gone far enough
 		var off := absf(angle_difference(body_yaw, yaw)); if off > 0.7: turning = true
 		if turning: body_yaw = rotate_toward(body_yaw, yaw, dt * (3.0 + off * 6.0)); turning = off > 0.08
 	elif weapon == 1:   # sword drawn and standing: turn on the spot once the eyes have gone far enough
@@ -375,7 +376,14 @@ func climb(act: String, args: Array, what: int, place: int, at: Vector3) -> void
 	if vehicle or worm or dead: return   # get off first: the host would keep you at the wheel
 	be_held(what, place, at); _asked = Net.sent + 2; Net.send(act, args); Net.send("seated")
 var _asked := 0   ## number of the request whose answer counts. An older one does not know yet what you did since
-func told(d: Array) -> void: if d[3] >= _asked: be_held(d[0], d[1], d[2])
+func told(d: Array) -> void:
+	if d.size() > 4: _put(d[2])
+	elif d[3] >= _asked: be_held(d[0], d[1], d[2])
+## The host puts you there whatever you are in the middle of: a game begins or is over.
+func _put(at: Vector3) -> void:
+	_asked = 0; if vehicle: enter(0, vpos, vyaw)
+	if worm: ride(0)
+	be_held(0, 0, at); unbind(); hop(at); vel = Vector3.ZERO; grounded = false; launched = false; body_yaw = yaw
 ## After everything else has moved, before the camera looks. Turning round is free.
 func _held(dt: float) -> void:
 	var s: Transform3D = w.ents.seat_at(on, seat, w.my_id); var root: Vector3 = w.ents.people.get(-on, {}).get("at", Vector3.ZERO) if on < 0 else s.origin; var rel := s.origin - root
@@ -396,8 +404,8 @@ func _off() -> Vector3:
 ## Riding: you look, it follows. Runs here, so the worm answers at once. The server hears where it went.
 func _ride(dt: float) -> void:
 	var e: Dictionary = w.ents.view.get(worm, {}); if e.is_empty(): return
-	var to := Sim.steer_worm(w.terrain, e.pos, e.yaw, yaw, dt); var n := Vector2(to.x, to.y)
-	if n.length() < Data.PLATEAU_R + 6.0 and w.terrain.is_rock(n.x, n.y): _use(); return   # home
+	var young: bool = e.sub == "young"; var to := Sim.steer_worm(w.terrain, e.pos, e.yaw, yaw, dt, not young) if not w.feature("games").still() else Vector3(e.pos.x, e.pos.y, e.yaw); var n := Vector2(to.x, to.y)
+	if not young and n.length() < Data.PLATEAU_R + 6.0 and w.terrain.is_rock(n.x, n.y): _use(); return   # home
 	e.pos = n; e.yaw = to.z
 	vpos = e.pos; vyaw = e.yaw; vy = 0.0; pos = w.ents.seat(e); body_yaw = e.yaw
 func ride(id: int) -> void:
@@ -418,10 +426,13 @@ func _eggs(dt: float, walking: bool, kneel: bool) -> void:
 		if box_t > 20.0: box_t = -1e9; Net.send("egg", ["egg_box"])
 	elif box_t > 0.0: box_t = 0.0
 
+## On the seventh day no harvester of yours drives, unless a serpent that was on its way is near: nobody has to stay for that.
+func rests(e: Dictionary) -> bool: return w.resting() and e.get("kind", "") == "harvester" and e.sub != "lent" and not w.ents.view.values().any(func(o): return o.kind == "worm" and o.sub != "young" and o.state in ["approach", "emerge", "circle"] and o.pos.distance_to(e.pos) < 200.0)
 func _drive(dt: float) -> void:
 	var e: Dictionary = w.ents.view.get(vehicle, {}); if e.is_empty(): return
 	var m := Pad.steer() if control else Vector2.ZERO; var pull := Pad.trigger("rt") - Pad.trigger("lt") if control else 0.0
 	var th := float(key(KEY_W)) - float(key(KEY_S)) - m.y; var st := clampf(float(key(KEY_A)) - float(key(KEY_D)) - m.x, -1.0, 1.0); if e.kind == "harvester": th += pull
+	var halt: bool = e.kind == "harvester" and (rests(e) or w.feature("games").still()); if halt: th = 0.0; st = 0.0
 	th = clampf(th, -1.0, 1.0); helm = Vector3(st, th, 0.0 if e.kind == "harvester" else clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0))
 	var r: PackedFloat32Array
 	if e.kind == "harvester":
@@ -430,6 +441,7 @@ func _drive(dt: float) -> void:
 		var h: Vector2 = Data.GIANTS[e.sub].half if big else Vector2.ZERO; var nose := h.y - 1.0 if big else 5.0
 		for x in ([h.x * -0.64, 0.0, h.x * 0.64] if big else [0.0]): var ahead: Vector2 = vpos + way * nose + way.orthogonal() * x; var b: Factory.B = w.fac.at(Vector2i(floori(ahead.x * 0.5), floori(ahead.y * 0.5))); free = free and (b == null or b.kind == "belt" or b.kind in Factory.RAILS or b.kind == "pad" and not big)
 		r = w.ents.ride.crawl(th, st, (Sim.pace(e.sub, e.hp) * (1.0 if not dig else 0.35)) if big else (4.2 if dig else (float(Data.TOW.speed) if w.ents.pulls(vehicle) else 9.5)), free, nose, dt); vy = 0.0; if dig: trauma = maxf(trauma, 0.10)
+		if halt and absf(r[3]) < 0.4: r = PackedFloat32Array([vpos.x, vpos.y, vyaw, 0.0]); w.ents.ride.take(vpos, vyaw, 0.0)   # and does not creep down a slope
 	elif e.kind == "airlifter" and w.ents.docking(e, dt): return
 	else: r = w.ents.ride.fly(th, -st, clampf(float(key(KEY_SPACE)) - float(key(KEY_CTRL)) + pull, -1.0, 1.0), yaw, pitch, 0.0 if e.kind == "thopter" else (2.0 if e.hopper else 1.0), dt); vy = r[4]; e.bank = r[5]; e.nose = r[6]
 	vpos = Vector2(r[0], r[1]); vyaw = wrapf(r[2], -PI, PI); vspd = r[3]
@@ -470,22 +482,27 @@ func tick(dt: float) -> void:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and w.mod("run") > 0.0 and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
 		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
 
+## Whoever seeks has nothing but their own eyes: from above or behind they would look over every wall. Asked, never kept: what you chose stays
+## as it is and is back the moment the game is gone, however it went.
+func only_eyes() -> bool: var f: Feature = w.feature("games") if w else null; return f != null and f.seeks()
+func _away(k: float) -> void: if not only_eyes(): dist = clampf(dist * k, 2.2, 60.0)
 ## From your own eyes or from behind: on foot and in the saddle or seat are remembered apart.
-func seeing() -> bool: return within or (Settings.v.cab if vehicle or worm else first_person)
+func seeing() -> bool: return within or only_eyes() or (Settings.v.cab if vehicle or worm else first_person)
 func see(own: bool) -> void:
-	if idle(): return
+	if idle() or only_eyes(): return
 	if vehicle or worm: Settings.put("cab", own)
 	else: first_person = own; Settings.put("eyes", own)
 ## Is the picture taken through your own eyes? In a vehicle the cockpit takes it.
 var glass: Likeness; var _glass := 0.0; var _pane := []   ## while you look at yourself, see Likeness
-func inside() -> bool: return within and not dead and not puppet or seeing() and glass == null and vehicle == 0 and not overview and not dead and not puppet and not focus.is_finite()
+func inside() -> bool: return vehicle == 0 and not dead and not puppet and (within or only_eyes() or seeing() and glass == null and not overview and not focus.is_finite())
 func _camera(dt: float) -> void:
 	trauma = maxf(0.0, trauma - dt * 0.9); if cab.look(dt): return
-	var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); var lies: bool = dead and w.feature("lazarus").mine(); _in = move_toward(_in, float(want), dt * (1.7 if _low > 0.0 else 3.2)); _low = move_toward(_low, float(lies), dt * 1.7); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var k := smoothstep(0.0, 1.0, _in)
+	var t := Time.get_ticks_msec() * 0.001; var roll := 0.0; var kick := 0.0; var want := inside(); var lies: bool = dead and w.feature("lazarus").mine(); _in = move_toward(_in, float(want), dt * (1.7 if _low > 0.0 else 3.2)); _low = move_toward(_low, float(lies), dt * 1.7); _sit = 0.0 if vehicle or overview else move_toward(_sit, float(worm != 0), dt * 0.9); var only := want and only_eyes(); if only: _in = 1.0; _sit = 0.0; _glass = 0.0   # at once
+	var k := smoothstep(0.0, 1.0, _in)
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var at := Vector3.ZERO; var look := b; _slip *= exp(-dt * 11.0)
 	if k < 1.0:
 		var big: bool = Data.GIANTS.has(w.ents.view.get(vehicle, {}).get("sub", "")); var foc := (focus if focus.is_finite() else pos) + _slip + Vector3.UP * (1.58 if on >= 0 else 0.6); var d := dist; var side := 0.55; var py := pitch; var yw := yaw
-		if vehicle: foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2) * (Data.GIANTS[w.ents.view[vehicle].sub].half.y * 0.122 if big else 1.0); foc.y += 9.0 if big else 0.0; _far = move_toward(_far, 1.0 if big and w.ents.high(w.ents.view[vehicle]) > 3.0 or w.ents.view[vehicle].get("wait", 0.0) > 0.0 and w.ents.view[vehicle].x < 1.5 else 0.0, dt * 0.35); d *= 1.0 + 0.45 * smoothstep(0.0, 1.0, _far); foc.y += 9.0 * smoothstep(0.0, 1.0, _far) * float(big); if w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter": d *= 4.4; foc.y += 17.0
+		if vehicle and w.ents.view.has(vehicle): foc = pos + Vector3.UP * (5.0 if vy == 0.0 else 2.6); d = maxf(15.0, dist * 3.2) * (Data.GIANTS[w.ents.view[vehicle].sub].half.y * 0.122 if big else 1.0); foc.y += 9.0 if big else 0.0; _far = move_toward(_far, 1.0 if big and w.ents.high(w.ents.view[vehicle]) > 3.0 or w.ents.view[vehicle].get("wait", 0.0) > 0.0 and w.ents.view[vehicle].x < 1.5 else 0.0, dt * 0.35); d *= 1.0 + 0.45 * smoothstep(0.0, 1.0, _far); foc.y += 9.0 * smoothstep(0.0, 1.0, _far) * float(big); if w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter": d *= 4.4; foc.y += 17.0
 		if vehicle: side = 0.0
 		elif worm or _sit > 0.01:   # low behind the rider's shoulder, dragged along by the animal, with its whole back ahead. Comes and goes gently
 			var s := smoothstep(0.0, 1.0, _sit); if worm == 0: _wyaw = lerp_angle(_wyaw, yaw, 1.0 - exp(-dt * 6.0))
@@ -502,7 +519,7 @@ func _camera(dt: float) -> void:
 		_tilt = lerpf(_tilt, tilt, 1.0 - exp(-dt * 10.0)); look = Basis.from_euler(Vector3(py - _tilt, yw, 0)); at = foc + look.x * side + look.y * 2.4 * smoothstep(0.0, 1.0, _low); _ease(step * _room(at, look.z, step), dt); at += look.z * _back
 		_out = _out.lerp(w.ents.worms.clear(at, lerpf(4.0, 1.6, _sit)) - at if worm else Vector3.ZERO, 1.0 - exp(-dt * 9.0)) if worm or _sit > 0.01 else Vector3.ZERO; at += _out; if worm: at = w.ents.worms.clear(at, 0.7)   # out of the hide without a jolt, and never inside it
 		at.y = maxf(at.y, w.terrain.height(at.x, at.z) + 0.4)
-	if glass or _glass > 0.0:
+	if (glass or _glass > 0.0) and not only:
 		_glass = move_toward(_glass, float(glass != null), dt * 1.8); if glass: var ey: Array = glass.eye(pos, body_yaw + PI + glass.turned(), 1.2 + 0.28 * _room(pos + Vector3.UP * 1.5, Basis(Vector3.UP, body_yaw + PI + glass.turned()).z, 0.28)); _pane = ey
 		var g := smoothstep(0.0, 1.0, _glass); at = at.lerp(_pane[0].origin, g); look = look.slerp(_pane[0].basis, g); at.y = maxf(at.y, w.terrain.height(at.x, at.z) + 0.3)
 	if k > 0.0:   # the head of your own body, with most of the bobbing taken out
@@ -510,7 +527,7 @@ func _camera(dt: float) -> void:
 		if tumbling: neck = Vector3.UP * 1.85   # over yourself, not round and round
 		elif anim & 31 in [Figures.CARRIED, Figures.FLOAT]: neck.y = maxf(neck.y, 0.12 if on < 0 else 0.42)   # with the head up, or there is only the back of whoever carries you, or your own chest
 		elif absf(neck.x) + absf(neck.z) > 1.2 or neck.y < 0.3 or neck.y > 2.2: neck = Vector3.UP * 1.55
-		_eye = _eye.lerp(neck, 1.0 - exp(-dt * 11.0)); var root := focus if focus.is_finite() and Vector2(focus.x - pos.x, focus.z - pos.z).length() < 0.1 else pos; var own := root + _eye + Vector3.UP * 0.125 + fwd() * (0.13 + 0.15 * smoothstep(0.35, 1.2, -pitch)); own.y = own.y if within else maxf(own.y, w.terrain.height(own.x, own.z) + 0.25)
+		_eye = _eye.lerp(neck, 1.0 - exp(-dt * 11.0)); var root := focus if not only and focus.is_finite() and Vector2(focus.x - pos.x, focus.z - pos.z).length() < 0.1 else pos; var own := root + _eye + Vector3.UP * 0.125 + fwd() * (0.13 + 0.15 * smoothstep(0.35, 1.2, -pitch)); own.y = own.y if within else maxf(own.y, w.terrain.height(own.x, own.z) + 0.25)
 		if worm: _ride_y = own.y if absf(_ride_y - own.y) > 2.0 else lerpf(_ride_y, own.y, 1.0 - exp(-dt * 18.0)); own.y = _ride_y   # the animal goes up and down faster than a stomach likes
 		at = own if k >= 1.0 else at.lerp(own, k); look = b if k >= 1.0 else look.slerp(b, k)
 		if want: roll = clampf((vel.x * cos(yaw) - vel.z * sin(yaw)) * -0.0022, -0.02, 0.02)
@@ -540,7 +557,9 @@ func _aim() -> void:
 	if vehicle or worm or on: return
 	if not removing: target = w.aim(o, d); if target and not target.has("late"): return
 	var late := target; target = {}; var best := 9.0
+	if w.playing(): target = late; return   # no doors, wheels or boards in a game
 	for e in w.ents.view.values():
+		if e.sub in Data.LENT: continue
 		if e.kind in ["harvester", "thopter", "airlifter"] and e.driver == 0 and (e.kind == "harvester" or e.state not in ["away", "home"]) and e.state not in ["out", "land"]:
 			var q: float = w.ents.gap(e, p2())
 			if q < 5.0 and q < best: best = q; target = {use = "", text = "Nobody can fly now"} if e.kind in Data.FLIES and w.mod("flight") <= 0.0 else {use = "enter", id = e.id, text = "Fly wheel of eyes" if e.kind == "thopter" else "Fly the cherub" if e.kind == "airlifter" else ("Drive %s" % e.sub if e.sub else "Drive harvester")}

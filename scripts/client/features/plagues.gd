@@ -20,7 +20,10 @@ var _now := 0.0; var _left := 0.0
 var _cutting := {}; var _cut := {}            ## {at, t, from, tool}. Trees that have no more to give, by their tile -> number of your request, 0 by the host's word
 var _woods := {}; var _near := []; var _ver := -1   ## field -> its trees, for the mark. Those near enough to be cut, and by which state of the garden
 
-func _ready() -> void: w.builds.changed.connect(_built)
+var view: PlagueView      ## what all of it looks and sounds like
+
+func _ready() -> void: w.builds.changed.connect(_built); view = PlagueView.new(w, self); add_child(view)
+func warm(stand: Node3D) -> void: view.warm(stand)
 func here(kind: String) -> bool: return seen.get("kind", "") == kind and seen.get("on", false)
 ## Seconds until it ends by itself.
 func left() -> float: return _left
@@ -38,7 +41,7 @@ func hint() -> String: return "{hit} let them go"
 
 # ---------------------------------------------------------------- the host's word
 func hello(d: Dictionary) -> void:
-	_wish.clear(); _wood.clear(); _cut.clear(); _woods.clear(); _omen = d.get("omen", []); _by = _now + LATE; _tell = d.get("say", ""); _cutting = {}; _frogs(d.get("frogs", [])); cloud = {}; if d.has("cloud"): _fly(d.cloud[0], d.cloud[1])
+	_wish.clear(); _wood.clear(); _cut.clear(); _woods.clear(); _omen = d.get("omen", []) + ([d.kind] if d.get("omen", []) else []); _by = _now + LATE; _tell = d.get("say", ""); _cutting = {}; _frogs(d.get("frogs", [])); cloud = {}; if d.has("cloud"): _fly(d.cloud[0], d.cloud[1])
 	state(d)
 func state(d: Dictionary) -> void:
 	seen = d; _left = d.get("left", 0.0); w.fac.horn_anywhere = here("locusts"); if not here("locusts"): cloud = {}
@@ -51,7 +54,7 @@ func state(d: Dictionary) -> void:
 func on(m: String, d: Variant) -> bool:
 	match m:
 		"plague":
-			if d[1] == 0: _omen = d[3]; _by = _now + LATE
+			if d[1] == 0: _omen = d[3] + [d[0]]; _by = _now + LATE
 			elif d[1] == 1: _omen = []; state({kind = d[0], on = true, left = d[2], n = 0, springs = []})
 			else: _omen = []; state({})
 		"frogs": _frogs(d)
@@ -136,7 +139,7 @@ func use(t: Dictionary) -> bool:
 		"head":
 			var i: int = mine[0]; p.gesture(Figures.PLACE); Sfx.play("cloth", p.pos); _do("frog_head", [t.id], [i], {at = 0, by = t.id, head = true, pos = p.pos})
 		"cut": _cutting = {at = t.at, t = 0.0, from = p.p2(), tool = p.weapon}; p.extra = Figures.PICK; p.gesture(Figures.PLACE)
-		"cast": _wood.append([_ask("wood_cast", [t.id]), -int(D.blood.wood), t.id]); p.gesture(Figures.PLACE); var c := w.terrain.at(_spring(t.id)); c.y = w.terrain.level; w.fx.burst("splash", c); Sfx.play("splash", c)
+		"cast": _wood.append([_ask("wood_cast", [t.id]), -int(D.blood.wood), t.id]); p.gesture(Figures.PLACE); view.cast(t.id, p.pos + Vector3.UP * 1.2 + p.fwd() * 0.4)
 		"buy":
 			if w.st.credits < _price(): w.hud.toast("Not enough talents", "bad"); return true
 			var q := _ask("wood_buy"); _wood.append([q, int(D.blood.wood), -1]); if q: w.guess._spend(q, {}, _price()); w.hud.refresh()
@@ -159,9 +162,10 @@ func step(dt: float) -> void:
 	_now += dt; _left = maxf(0.0, _left - dt); if cloud: cloud.t += dt
 	var p := w.player; if mine and (p.dead or p.vehicle or p.worm or p.on or p.tumbling or p.guide.is_valid() or w.ents.load_()): _let_go()   # with other things to do than hold frogs. The host sees it the same way
 	if _cutting: _chop(dt)
-	if _omen and (w.hud.quiet() or _now > _by): w.hud.big(_omen[0], _omen[1], UI.AMBER, 6.0); _omen = []
+	if _omen and (w.hud.quiet() or _now > _by): w.hud.big(_omen[0], _omen[1], UI.AMBER, 6.0, false, "omen_" + _omen[2]); _omen = []
 	if _tell: w.hud.toast(_tell, "worm"); _tell = ""
 	if here("blood"): _search()
+	p.armful = Figures.ARMFUL if mine else 0; view.step(dt)
 ## Two blows, and at the second the wood falls.
 func _chop(dt: float) -> void:
 	var p := w.player; var was: float = _cutting.t; _cutting.t += dt; var at: Vector2 = _cutting.at

@@ -2,6 +2,7 @@
 # Finds hitches on the processor side: flies over a planet-sized factory and prints the slowest frames and what they did.
 # --lay: a tablet of 1024 pieces hangs, moves, is laid and taken back on the way. It fails when not all of it was. --hole: a stream in its hall, so that much of it cannot stand.
 # --land: groves on every free place near home, and as many thorns as can be shown.
+# --plague KIND: frogs, locusts, darkness or blood come after four seconds.
 # Usage: tests/frames.sh [more flags, e.g. --preset 4 --seconds 20]. LIMIT_MS fails the run above that 99.9 % frame time.
 cd "$(dirname "$0")/.."; O=$(timeout 170 "${GODOT:-godot}" --headless --path . --fixed-fps 60 -- --shot frames --preset 3 "$@" 2>&1); echo "$O" | grep -vE '^Godot|^$|Initialize'
 T=$(echo "$O" | awk '$1=="FRAME"{print $4}'); [ -n "$T" ] || { echo "FRAMES FAILED: no report"; exit 1; }

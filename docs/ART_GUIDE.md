@@ -54,6 +54,8 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | `leviathan` | whale with stars on its back, riding on two waves (Job 41:1) | Leviathan |
 | `garage` `airfield` `study` `workshop` | the ark, a flower to land on, an open scroll, the carpenter's shop | Ark, Landing flower, Scriptorium, Carpenter's shop |
 | `grove` `thorn` | three young olives in a ring of loose stones, with a water jar and the straw hive of the bees; briars with pale spikes and thistles from bank to bank (Genesis 3:18) | Olive grove, Thorns |
+| `lampstand` | a shaft of gold and six branches out of its sides, cups like almond blossoms, on each a flame at one height, on a foot of coral (Exodus 25:31). It burns while there is power, by day too | Lampstand |
+| `frog` `locust` `bitterwood` | round and pleased with itself, eyes of gold on top of its head, no mouth; a sliver of gold with two pairs of wings; a crooked branch with a few leaves left on it | Frogs, Locusts, Bitter wood |
 
 - The open eyes of whoever is holy (the main character, angels, watchers) are white all over, without iris or pupil, and light goes out from them: material `holy`, and around it a shell of `gleam` that only adds light. On a face keep it soft enough to see the lids. Large eyes get a thin `gild` rim. The statue sleeps, soldiers have no eyes, the serpent keeps its gold eye with a slit, beasts have gold ones.
 - Nothing at home is as red as the forbidden fruit (`rind`), so keep that red for it. Its light (`ripe.gdshader`) lies behind it like a gold rim up close, is a red star with a gold heart from 13 m on and stands over the crown from 45 m on, where no roof hides it.
@@ -138,6 +140,14 @@ The heights are rules: saves, physics and the network depend on them. Everything
 - **Splashes** come from how fast something goes in, drops from what comes out wet.
 
 `tools/shot.sh OUT 1600x900 stream` with `EXTRA="--walk x,z,x2,z2,seconds"` sends somebody through a stream, `--self x` shows it through his eyes, `--river x` in a river.
+
+## Plagues
+
+- **Each has one colour, and the sky says it first**: green for frogs, ochre for locusts, rose for blood, plum for darkness. It grows for a minute, then half of that stays. Red with black is still the raids' alone.
+- **None of them is ugly.** Frogs breathe and hop on twos. Locusts sit on the flowers they came for, and leaves fall below them. Blood runs over the river in clouds, and a healed spring stands in it as a round of clear water. People's own streams stay clear.
+- **The darkness is a fog the colour of plums, never black.** One sees 9 m, near a burning lampstand 14, and outlines go under in it with the things they belong to (`murk` in `shaders/ink.gdshader`). Only what gives light by itself shows through: the light around a pilgrim, and the lampstands, which are points on the way home.
+
+`tools/shot.sh OUT 1280x720 frogs locusts darkness blood lampstand` shows them. `--eye` moves the camera, `--stand x,z,yaw` whoever is in the picture.
 
 ## Work that flows
 

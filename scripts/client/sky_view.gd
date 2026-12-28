@@ -4,6 +4,8 @@ extends Node3D
 
 var sun := DirectionalLight3D.new(); var we := WorldEnvironment.new(); var env := Environment.new(); var mat := ShaderMaterial.new(); var attr := CameraAttributesPractical.new()
 var dark := 0.0; var clock := 0.35; var storm := 0.0; var _last := -1.0; var dim := 1.0: set = _dim   ## below 1: in a closed room under the ground, where a lamp gives all the light and only this much comes from elsewhere, at any hour
+var gloom := 0.0; var sight := 9.0; var _seen := Vector2.ZERO   ## the thick darkness, 0 to 1, and how many metres one sees in it
+const PLUM := Color("2c1d3d")
 var hz_c := Color.WHITE; var zn_c := Color.WHITE   ## sky colours, read by the ray tracer
 
 func _ready() -> void:
@@ -25,6 +27,11 @@ func _opts() -> void:
 func _dim(x: float) -> void:
 	if dim == x: return
 	dim = x; var shut := x < 1.0; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if shut else Environment.AMBIENT_SOURCE_SKY; env.ambient_light_color = Color(0.80, 0.70, 1.0); env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if shut else Environment.REFLECTION_SOURCE_SKY; env.fog_enabled = not shut; sun.visible = not shut; _last = -1.0; update()
+## What a plague does to the sky: 0 none of it, 1 nothing else.
+var _omen := Color(0, 0, 0, 0)
+func tint(c: Color, amount: float) -> void:
+	c.a = amount; if c == _omen or amount == 0.0 and _omen.a == 0.0: return
+	_omen = c; mat.set_shader_parameter("omen", c)
 func sun_dir() -> Vector3:
 	return Data.sun_dir(clock)
 
@@ -33,16 +40,21 @@ func _light(d: Vector3, h: float, dusk: float) -> void:
 	var sc := Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.82, 0.62), dusk); var L := d if h > -0.03 else Vector3(-0.45, 0.62, -0.64).normalized(); sun.look_at_from_position(Vector3.ZERO, -L, Vector3.UP if absf(L.y) < 0.98 else Vector3.RIGHT)
 	if h > -0.03: sun.light_color = sc; sun.light_energy = 2.35 * smoothstep(-0.03, 0.22, h) * (1.0 - storm * 0.82)
 	else: sun.light_color = Color(0.55, 0.68, 1.0); sun.light_energy = 1.05 * smoothstep(-0.03, -0.18, h) * (1.0 - storm * 0.7)
+	sun.light_energy *= 1.0 - 0.92 * gloom
 func update() -> void:
 	var d := sun_dir(); var h := d.y; var day := smoothstep(-0.06, 0.16, h); var dusk := (1.0 - smoothstep(0.05, 0.50, h)) * smoothstep(-0.20, 0.02, h); var night := 1.0 - smoothstep(-0.16, 0.05, h)
-	_light(d, h, (1.0 - smoothstep(0.05, 0.50, h)) * smoothstep(-0.20, 0.02, h)); if absf(clock - _last) < 0.0002 and storm < 0.001: return
-	_last = clock; dark = clampf(1.0 - smoothstep(-0.08, 0.10, h) + storm * 0.7, 0.0, 1.0); RenderingServer.global_shader_parameter_set("dark", dark)
+	_light(d, h, (1.0 - smoothstep(0.05, 0.50, h)) * smoothstep(-0.20, 0.02, h)); if absf(clock - _last) < 0.0002 and storm < 0.001 and _seen.is_equal_approx(Vector2(gloom, sight * gloom)): return
+	_last = clock; _seen = Vector2(gloom, sight * gloom); dark = clampf(1.0 - smoothstep(-0.08, 0.10, h) + storm * 0.7, 0.0, 1.0); RenderingServer.global_shader_parameter_set("dark", dark)
 	var hz := Color(0.90, 0.93, 0.98).lerp(Color(1.0, 0.80, 0.72), dusk).lerp(Color(0.30, 0.29, 0.50), night); var zn := Color(0.52, 0.80, 0.98).lerp(Color(0.66, 0.62, 0.92), dusk).lerp(Color(0.10, 0.09, 0.24), night)
 	hz = hz.lerp(Color(0.74, 0.66, 0.76) * (0.35 + 0.65 * day), storm * 0.8)
 	hz_c = hz; zn_c = zn
 	var sc := Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.82, 0.62), dusk); mat.set_shader_parameter("horizon", hz); mat.set_shader_parameter("zenith", zn); mat.set_shader_parameter("sun_tint", sc); mat.set_shader_parameter("sun_dir", d); mat.set_shader_parameter("night", night); mat.set_shader_parameter("dusk", dusk); mat.set_shader_parameter("glare", day * (1.0 - dusk * 0.75))
 	var low := dusk * day; env.ambient_light_energy = lerpf(3.4, 0.72, day) + 1.5 * low; env.background_energy_multiplier = lerpf(1.0, 1.25, day) - 0.22 * low; env.tonemap_exposure = lerpf(1.6, 0.66, day) * (1.0 + 0.32 * low)   # a low sun grazes the meadow, so the pink sky has to light it
 	var gl := 1.0 + day * (1.0 - dusk * 0.75) * 0.35 * (1.0 - storm); var fe := lerpf(1.0, 0.85, day) * gl; env.fog_light_color = hz; env.fog_light_energy = fe; env.fog_density = lerpf(0.00040, 0.030, storm * storm)
-	var hl := hz.srgb_to_linear() * fe; RenderingServer.global_shader_parameter_set("haze", Color(hl.r, hl.g, hl.b).linear_to_srgb()); env.fog_height_density = 0.0008 + storm * 0.05; env.volumetric_fog_density = 0.0005 + dusk * 0.0012 + storm * 0.03
+	env.fog_sky_affect = gloom
+	if gloom > 0.0:   # a fog the colour of plums that swallows sun, moon and sky. What stands in it is ink, and the eye opens as at night
+		hz = hz.lerp(PLUM, gloom); hz_c = hz; zn_c = zn.lerp(PLUM, gloom); fe = lerpf(fe, 0.9, gloom); env.fog_light_color = hz; env.fog_light_energy = fe; env.fog_density = exp(lerpf(log(env.fog_density), log(3.0 / sight), gloom))
+		dark = lerpf(dark, 1.0, gloom); RenderingServer.global_shader_parameter_set("dark", dark); env.ambient_light_energy = lerpf(env.ambient_light_energy, 1.6, gloom); env.background_energy_multiplier = lerpf(env.background_energy_multiplier, 1.0, gloom); env.tonemap_exposure = lerpf(env.tonemap_exposure, 1.6, gloom)
+	var hl := hz.srgb_to_linear() * fe; RenderingServer.global_shader_parameter_set("haze", Color(hl.r, hl.g, hl.b).linear_to_srgb()); env.fog_height_density = 0.0008 + storm * 0.05; env.volumetric_fog_density = (0.0005 + dusk * 0.0012 + storm * 0.03) * (1.0 - gloom)
 	RenderingServer.global_shader_parameter_set("storm", storm)
 	if dim < 1.0: env.ambient_light_energy = dim * 1.5; env.tonemap_exposure = 1.0; env.volumetric_fog_density = 0.0; RenderingServer.global_shader_parameter_set("dark", 0.5)

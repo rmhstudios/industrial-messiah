@@ -11,4 +11,5 @@ shader_parameter/sun_dir = Vector3(0, 1, 0)
 shader_parameter/night = 0.0
 shader_parameter/dusk = 0.0
 shader_parameter/wrath = 0.0
+shader_parameter/omen = Color(0, 0, 0, 0)
 shader_parameter/glare = 0.0

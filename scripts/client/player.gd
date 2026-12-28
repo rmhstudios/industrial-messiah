@@ -40,9 +40,10 @@ func held(a: String) -> bool:
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
 func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
 var extra := 0   ## what a feature puts in the hands
+var armful := 0  ## what they hold while a feature needs both, see `World.full`. Whoever sets it takes it back
 ## What the hands hold now. The job decides, and the tool you chose comes back after it.
 func tool() -> int:
-	if w.full(): return 0
+	if w.full(): return armful
 	if kneel_t > 0.0: return Figures.STAKE if _stake.x != 9999 else 0
 	if build != "" or removing: return Figures.LAMP
 	if extra: return extra

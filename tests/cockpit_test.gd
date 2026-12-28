@@ -841,7 +841,7 @@ func test_plague_hands() -> void:
 	var take := func() -> int:
 		var l: Array = f.frogs.keys().filter(func(i): return f.frogs[i].at != 0); for i: int in l: to.call(f.frogs[i].pos); if p.target.get("use", "") == "frog": break
 		ok(p.target.get("text", "") == "Take the frog", "offered: %s" % p.target); var n: int = f.mine.size(); p.lmb = true; p._use(); ok(f.mine.size() == n + 1 and not p.lmb, "in hand at once"); r.go.call(0.3); ok(f.mine.size() == n + 1 and q._in_hand(me).size() == n + 1, "and by the host's word"); return f.mine[-1]
-	p.weapon = 1; take.call(); ok(p.able() and not p.hands() and p.tool() == 0, "hands full, blade put away")
+	p.weapon = 1; take.call(); ok(p.able() and not p.hands() and p.tool() == Figures.ARMFUL, "both arms full, blade put away")
 	p.set_build("belt1"); ok(p.build == "", "no building"); p.command("remove"); ok(not p.removing, "no digging"); p.command("swap"); ok(p.weapon == 1, "no other tool"); w.hud.open("stores"); ok(w.hud.win != null, "windows open"); w.hud.close(); p.control = true
 	var pad_: bool = Pad.on; Pad.on = true; p._run = true; p._slow = 0.0; p._pad(0.02); Pad.on = pad_; ok(p._run, "whoever runs with a controller runs on")
 	take.call(); p._press(); ok(f.mine.is_empty() and p.act == 0, "one press lets both go and strikes nobody"); p.lmb = false; r.go.call(0.4); ok(q._in_hand(me).is_empty() and f.frogs.values().all(func(o): return o.at != 0), "back on streams"); ok(p.hands() and p.tool() == 1, "the blade is back")

@@ -20,6 +20,13 @@ def chariot():
         for o in [o for o in bpy.context.selected_objects if o.parent is None]: o.matrix_world = Matrix.Translation((x, 0, z)) @ o.matrix_world
     for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
         b = bmesh.new(); b.from_mesh(o.data); far = [v for v in b.verts if not -1.05 < (o.matrix_world @ v.co).y < .95]; bmesh.ops.delete(b, geom=far, context='VERTS'); b.to_mesh(o.data); b.free()
+def lampstand():
+    """With its seven flames, which are a model of their own, and without what stands in the ground."""
+    import bmesh
+    for m in ('lampstand', 'lampfire'): bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.gltf(filepath=IN + m + '.glb')
+    bpy.context.view_layer.update()
+    for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
+        b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); o.matrix_world = Matrix(); bmesh.ops.bisect_plane(b, geom=b.verts[:]+b.edges[:]+b.faces[:], plane_co=(0,0,-.03), plane_no=(0,0,1), clear_inner=True); b.to_mesh(o.data); b.free()
 def gear(n):
     """What people make at the workshop. Only its picture is needed, so the model is not kept."""
     import tempfile; from kit import Model; from detail import Quad
@@ -100,6 +107,7 @@ for n in sys.argv[1:]:
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
     if n == 'room': room()
     elif n == 'chariot': chariot()
+    elif n == 'lampstand': lampstand()
     elif n.startswith('gear_'): gear(n); s = bpy.context.scene
     elif n.startswith('curse_'): curse(n); s = bpy.context.scene
     else: bpy.ops.import_scene.gltf(filepath=IN + n + '.glb')
@@ -118,8 +126,8 @@ for n in sys.argv[1:]:
     for m in bpy.data.materials:   # vertex colours carry wear and shade for the game, not paint
         for k in [k for k in (m.node_tree.links if m.node_tree else []) if k.to_socket.name == 'Base Color']: b = k.to_socket; m.node_tree.links.remove(k); b.default_value = (*COL.get(m.name.split('.')[0], (.5, .45, .4)), 1)
     P = [o.matrix_world @ Vector(c) for o in s.objects if o.type == 'MESH' for c in o.bound_box]; lo = Vector(map(min, *P)); hi = Vector(map(max, *P)); lo.z = max(lo.z, -.9 if n.startswith(('gear_', 'curse_')) else -.15); c = (lo + hi)/2
-    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (.22, 1, .20) if n.startswith('curse_') else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
-    if n in ('old', 'thopter') or n.startswith('curse_'):   # long and thin: frame what is seen, not the box around it
+    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (.30, 1, .22) if n == 'lampstand' else (.22, 1, .20) if n.startswith('curse_') else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
+    if n in ('old', 'thopter', 'lampstand') or n.startswith('curse_'):   # long and thin: frame what is seen, not the box around it
         bpy.context.view_layer.update(); I = cam.matrix_world.inverted(); V = [I @ (o.matrix_world @ v.co) for o in s.objects if o.type == 'MESH' for v in o.data.vertices]; a, b = [min(v[k] for v in V) for k in (0, 1)], [max(v[k] for v in V) for k in (0, 1)]; cam.data.ortho_scale = max(b[0]-a[0], b[1]-a[1])*1.04; cam.location = cam.matrix_world @ Vector(((a[0]+b[0])/2, (a[1]+b[1])/2, 0)); s.view_settings.exposure = 1.3 if n == 'old' else 0.
     for a, e, col in ((-60, 2.6, (1, .95, .86)), (110, .8, (.55, .7, 1))):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'SUN')); s.collection.objects.link(l); l.data.energy = e; l.data.color = col; l.rotation_euler = (math.radians(52), 0, math.radians(180 + a))

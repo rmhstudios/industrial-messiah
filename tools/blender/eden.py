@@ -8,7 +8,7 @@ from detail import Loft, Quad, plate, plates, hull as skin
 from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook, plinth, flywheel
 from detail import frustum, lamp, ladder, pipe
 from mathutils import Vector, Matrix, noise, Quaternion
-kit.COL.update(gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), steed=(1,.52,.20), wick=(1,.62,.20), panegold=(1,.8,.4), stained=(.7,.05,.05))
+kit.COL.update(husk=(.62,.52,.60), gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), steed=(1,.52,.20), wick=(1,.62,.20), panegold=(1,.8,.4), stained=(.7,.05,.05))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
 def put(M, m, bm, smooth=True): M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=smooth)
@@ -1897,6 +1897,60 @@ def belly(M):
     y = ys[5]; top = at(y, pi, .10); M.part('lamp', top); P = Vector((top.x, top.y, 2.12))   # hangs from the fifth rib, and swings
     M.tube('leather', [top+Vector((0,0,.03)), top.lerp(P, .5), P+Vector((0,0,.17))], .013, 6); ring_(M, 'gild', top+Vector((0,0,-.02)), (0,1,0), .055, .012, 16, 6); M.ball('glow', P, .070, seg=16); M.lathe('gild', P, [(.012,.19),(.030,.17),(.060,.13),(.092,.085),(.098,.070),(.088,.072),(.055,.112),(.012,.13)], 20)
     for k in range(7): a = k/7*tau; petal(M, 'white' if k % 2 else 'sail', P+Vector((cos(a)*.080, sin(a)*.080, .075)), (cos(a)*.75, sin(a)*.75, -.62), (cos(a), sin(a), .8), .15, .095, .2, .35, .3, 5, 3, .004)
+
+@model
+def frog(M):
+    """Exodus 8. It has to be told from a tuft of grass at 15 m: a round back that sits up, two eyes of gold on top of it. No mouth, and at home on a head."""
+    M.fine = .5; M.floor = .45; q = 12
+    M.ball('stem', (0,-.030,.142), .150, (1.0,1.20,.86), q, (16,0,0)); M.ball('peach', (0,.030,.118), .137, (.95,1.10,.80), 10, (24,0,0)); M.ball('stem', (0,.095,.225), .122, (1.12,.92,.66), q, (6,0,0))
+    for s in (-1,1):
+        M.ball('gild', (s*.087,.118,.296), .046, seg=10); M.ball('stem', (s*.087,.114,.296), .052, (1,1,1), 10, (36,0,-s*20), cut=.010); M.ball('pit', (s*.097,.155,.297), .020, (1.3,.5,.72), 6, (8,0,-s*26))
+        M.ball('stem', (s*.150,-.075,.085), .080, (.62,1.32,.98), 8, (-22,0,s*16)); M.tube('stem', [(s*.165,-.150,.050),(s*.175,-.06,.022),(s*.180,.020,.016)], .026, 5, .018)
+        M.tube('stem', [(s*.095,.105,.135),(s*.138,.130,.075),(s*.128,.165,.012)], .027, 5, .017)
+        for x, y, a, k in ((.180,.020,-14,1.),(.128,.160,-6,.72)):   # webbed: three toes and what is between them
+            bm = bmesh.new(); t = math.radians(a)*-s; P = [(-.030,-.01),(-.070,.085),(-.028,.075),(0,.115),(.028,.075),(.070,.085),(.030,-.01)]; v = [bm.verts.new((s*x+(u*cos(t)-w*sin(t))*k, y+(u*sin(t)+w*cos(t))*k, .004)) for u, w in P]; c = bm.verts.new((s*x, y+.02*k, .030)); [bm.faces.new((c, v[(i+1) % 7], v[i])) for i in range(7)]; bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update()
+            if sum(f.normal.z for f in bm.faces) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+            put(M, 'stem', bm)
+@model
+def locust(M):
+    """One of nine hundred, so next to nothing: a body of four sides and two pairs of wings that shaders/locusts.gdshader beats. Everything further than 2.5 cm from its middle is wing."""
+    M.fine = 9; M.floor = .7; bm = bmesh.new(); R = [[bm.verts.new((x*r, y, .02+z*r*1.15)) for x, z in ((1,0),(0,1),(-1,0),(0,-1))] for y, r in ((-.02,.020),(.055,.024))]; tail = bm.verts.new((0,-.110,.012))
+    for i in range(4): j = (i+1) % 4; bm.faces.new((tail, R[0][j], R[0][i])); bm.faces.new((R[0][i], R[0][j], R[1][j], R[1][i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'gild', bm, smooth=False)
+    bm = bmesh.new(); r = [bm.verts.new((x*.024, .055, .02+z*.028)) for x, z in ((1,0),(0,1),(-1,0),(0,-1))]; n = bm.verts.new((0,.110,.010)); [bm.faces.new((r[i], r[(i+1) % 4], n)) for i in range(4)]
+    for s in (-1,1): a, b, c, d = (bm.verts.new(v) for v in ((s*.018,.02,.02),(s*.024,-.045,.075),(s*.024,-.095,-.015),(s*.021,-.045,.055))); bm.faces.new((a, b, d)); bm.faces.new((d, b, c))   # the legs it leaps with
+    put(M, 'husk', bm, smooth=False); bm = bmesh.new()
+    for s in (-1,1):
+        for y, l, w, z in ((.045,.185,.050,.046),(.005,.150,.085,.040)): bm.faces.new([bm.verts.new(v) for v in ((s*.006,y,z),(s*l,y+.012,z),(s*l*.92,y-w,z),(s*.006,y-w*.6,z))])
+    put(M, 'sail', bm, smooth=False)
+ALMOND = [(s*x, 1.46) for x in (.235,.47,.705) for s in (-1,1)]+[(0,1.46)]
+@model
+def lampstand(M):
+    """Exodus 25:31-37: a shaft and six branches out of its sides, on each "three bowls made like unto almonds, with a knop and a flower", and seven lamps at one height. The fire is a model of its own, see lampfire."""
+    M.fine = .35; M.floor = .3; Z = 1.46
+    M.lathe('concrete2', (0,0,-.30), [(.40,0),(.40,.36),(.365,.40),(.02,.40)], 24); M.lathe('marble', (0,0,.09), [(.31,0),(.315,.05),(.27,.08),(.02,.08)], 24); [M.ball('gild', (.355*cos(a),.355*sin(a),.10), .028, seg=6) for a in [k*tau/12 for k in range(12)]]
+    M.lathe('gild', (0,0,.165), [(.215,0),(.225,.03),(.15,.085),(.085,.17),(.050,.30),(.042,.40),(.036,1.10),(.036,1.24),(.02,1.24)], 16)
+    for i, (z, r) in enumerate(((.52,.070),(.76,.066),(1.0,.062),(1.24,.054))): M.ball('gild', (0,0,z), r, (1,1,.72), 12); [petal(M, 'gild', (0,0,z+.02), (cos(a)*.9,sin(a)*.9,.75), (-cos(a),-sin(a),1), .115, .062, .3, .5, .3, 3, 2, .006) for a in [k*tau/6+i*.5 for k in range(6)]]   # a knop and a flower where a pair goes out, and one under the lamp
+    for i, R in enumerate((.235,.47,.705)):
+        c = .52+.24*(2-i)+.02; H = Z-c   # each pair rises out of its knop, the widest from the lowest
+        for s in (-1,1):
+            K = [Vector((s*R*sin(t*pi/2), 0, c+H*(1-cos(t*pi/2))**1.0)) for t in [k/15 for k in range(16)]]; M.tube('gild', K, .026, 8, .022)
+            for t in ((.40,.72) if i else (.60,)):
+                p = K[int(t*15)]; d = (K[int(t*15)+1]-p).normalized(); M.ball('gild', p, .040, (1,1,.8), 8); x = d.cross(Vector((0,1,0))).normalized()
+                for k in range(5): a = k*tau/5+.3; o = x*cos(a)+Vector((0,1,0))*sin(a); petal(M, ('white','sail')[i % 2], p+d*.012+o*.018, o*.95+d*.55, d-o*.5, .082, .062, .25, .3, .3, 3, 2, .005)
+    for n, (x, z) in enumerate(ALMOND):   # the bowls, open almond blossom round the oil
+        k = 1.12 if x == 0 else 1.; M.lathe('gild', (x,0,z-.05), [(.022,0),(.040*k,.012),(.030,.030),(.052*k,.062),(.070*k,.105),(.064*k,.108),(.040*k,.075),(.01,.070)], 10)
+        for j in range(5): a = j*tau/5+n*.7; o = Vector((cos(a),sin(a),0)); petal(M, 'white' if n in (2,3) else 'sail', Vector((x,0,z+.005))+o*.036, o*.85+Vector((0,0,.80)), Vector((0,0,1))-o*.6, .135*k, .108*k, .30, .55, .22, 4, 3, .006)
+        M.ball('stem', (x,0,z-.030), .036*k, (1,1,.6), 8)
+@model
+def lampfire(M):   # stands where the lampstand stands, while it has power. In `wick`, which no fog hides: the way home in the darkness
+    M.fine = 9
+    for n, (x, z) in enumerate(ALMOND): k = 1.2 if x == 0 else 1.; M.ball('wick', (x,0,z+.075), .040*k, (1,1,1.15), 7); lick(M, (x,0,z+.045), (.04*sin(n*2.),.05*cos(n*3.),1), .31*k, .052*k, (.05*sin(n*1.7),0,0), 'wick'); lick(M, (x+.012*(-1)**n,0,z+.05), (.10*(-1)**n,-.06,1), .21*k, .045*k, (0,0,0), 'wick', tw=1.2)
+@model
+def bitterwood(M):   # Exodus 15:25. A crooked bough with the stumps of its twigs
+    M.fine = .4; M.floor = .4; K = spline([(-.03,-.45,.03),(.035,-.24,.075),(-.045,-.02,.045),(.055,.20,.10),(.0,.42,.065)], 5); K = [Vector(k) for k in K]; limb(M, 'bark', K, .047, .024, 8, .35, 3.)
+    limb(M, 'bark', [K[7], K[7]+Vector((-.07,.05,.05)), K[7]+Vector((-.115,.13,.075))], .024, .010, 6, .3, 9.); limb(M, 'bark', [K[13], K[13]+Vector((.06,.03,.06)), K[13]+Vector((.09,.10,.13)), K[13]+Vector((.10,.15,.15))], .021, .007, 6, .3, 4.)
+    M.ball('peach', K[0]+Vector((0,-.002,0)), .040, (1,.22,1), 8); leaves(M, 'laurel', [(p, Vector(d), .10, .045, a) for p, d, a in ((K[7]+Vector((-.112,.125,.072)),(-.6,.9,.2),0), (K[7]+Vector((-.085,.08,.06)),(-.9,-.1,.6),1.), (K[13]+Vector((.10,.15,.148)),(.3,.8,.6),2.), (K[13]+Vector((.095,.12,.135)),(.9,.2,.5),.5), (K[13]+Vector((.065,.04,.07)),(.8,-.5,.5),1.5))])
 
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

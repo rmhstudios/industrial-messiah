@@ -3611,3 +3611,25 @@ func test_multitude_save() -> void:
 	# in the middle of it, and as the land goes
 	n.love = {A = 50.0}; t.players[1].pos = t.terrain.at(n.shrines[1]); run(t, 1.6); sent.clear(); var late: Array = t.parts.multitude.hello(t.join(2, "Late")).m; ok(late[2] == 1 and late[3].size() == 3 and late[4] > 0.0 and late[4] < late[5], "who comes in the middle knows whom, whose and since when: %s" % [late])
 	t.parts.land.fix(0.6); run(t, 1.1); ok(n.shrines.size() == 3, "they stay until it is worse"); t.parts.land.fix(0.5); run(t, 1.1); ok(n.shrines.is_empty() and n.lead == 0 and t.pilgrims() == 30, "seen no more, though the machines feel them"); t.parts.land.fix(0.6); run(t, 1.1); ok(n.shrines.is_empty(), "and come back only when it is better")
+## The movements of the crowd: every clip runs in a circle, nobody sinks into the ground, and they walk as far as their feet do.
+func test_crowd_clips() -> void:
+	var t0 := Time.get_ticks_usec(); var b := NativeFigures.bake(); print("  baked in %.1f ms" % ((Time.get_ticks_usec() - t0) * 0.001)); ok(b.size() == 48 * 288 * 8, "48 x 288 half floats"); var v := PackedFloat32Array(); var fine := true
+	for i in b.size() / 2: v.append(b.decode_half(i * 2)); fine = fine and is_finite(v[i])
+	ok(fine, "every number is one"); ok(NativeFigures.paces().distance_to(NativeFigures.reckoned()) < 0.06, "a clip goes %s, reckoned with %s" % [NativeFigures.paces(), NativeFigures.reckoned()])
+	var at := func(c: int, k: int, j: int) -> Transform3D: var o := ((c * 24 + k) * 48 + j * 3) * 4; return Transform3D(Vector3(v[o], v[o + 4], v[o + 8]), Vector3(v[o + 1], v[o + 5], v[o + 9]), Vector3(v[o + 2], v[o + 6], v[o + 10]), Vector3(v[o + 3], v[o + 7], v[o + 11]))
+	for c in 12:
+		var bad := ""; var low := INF; var most := 0.0
+		for j in 16:
+			var step := func(a: int, d: int) -> float: var x: Transform3D = at.call(c, a, j); var y: Transform3D = at.call(c, d, j); return maxf(x.basis.x.distance_to(y.basis.x), maxf(x.basis.y.distance_to(y.basis.y), x.basis.z.distance_to(y.basis.z)))
+			var top := 0.0; for k in 23: top = maxf(top, step.call(k, k + 1))
+			most = maxf(most, top); if step.call(23, 0) > 2.0 * top + 0.004: bad += " %d (%.3f, else %.3f)" % [j, step.call(23, 0), top]
+		for k in 24: for q in [[14, Vector3(-0.1, 0, -0.15)], [15, Vector3(0.1, 0, -0.15)], [14, Vector3(-0.1, 0, 0.09)], [15, Vector3(0.1, 0, 0.09)], [0, Vector3(0, 0.92, 0.15)], [2, Vector3(0, 1.7, 0.13)]]: low = minf(low, (at.call(c, k, q[0]) * q[1]).y)
+		ok(bad == "", "clip %d jumps at its end, joints%s" % [c, bad]); ok(low > (-0.25 if c == 7 else -0.08), "clip %d sinks %.2f m" % [c, low]); print("  clip %d: lowest %.3f, largest step %.3f" % [c, low, most])
+## The crowd by its class, on real ground: 240 of them, 50 behind somebody.
+func test_crowd_ground() -> void:
+	var s := sim(); var c := NativeCrowd.new(); c.setup(s.terrain.nat, 5); var at := PackedVector2Array(); for i in 24: at.append(Vector2(-60 + i % 8 * 15, 40 + i / 8 * 20))
+	c.gather(240, 240, at); c.solid(PackedInt32Array([-30, 20, 3])); c.follow(1, PackedInt32Array([0, 1, 2, 3, 4])); ok(c.count() == 240, "all there"); var took := []
+	for k in 600: var p := s.terrain.at(Vector2(-60 + k * 0.05, 30)); var t := Time.get_ticks_usec(); c.step(1.0 / 60.0, 100.0 + k / 60.0, p, -1.57, 1, PackedVector3Array([p])); var v := c.picture(); took.append(Time.get_ticks_usec() - t); if k == 599: ok(v.size() == 4800, "20 numbers each")
+	took.sort(); print("  240 of them: %d us, at worst %d" % [took[300], took[-1]]); var off := 0.0; for i in 240: var p := c.place(i); off = maxf(off, absf(p.y - s.terrain.nat.height(p.x, p.z)))
+	ok(off < 0.001, "they stand on the ground: %f" % off); ok(range(240).filter(func(i): return c.act_of(i) in [1, 2]).size() >= 50, "those who follow walk"); c.sing(true); c.follow(0, PackedInt32Array()); for k in 1800: c.step(0.05, 110.0 + k * 0.05, Vector3.ZERO, 0.0, 0, PackedVector3Array())
+	ok(c.choir().w == 240.0, "and all sing: %s" % c.choir())

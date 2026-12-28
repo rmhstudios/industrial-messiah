@@ -8,7 +8,7 @@ func _young(b) -> bool: return b.w.ents.view.values().any(func(e): return e.sub 
 func host(b) -> void:
 	b.sim.parts.sabbath.begin(); await b.until(b.w.resting, 5, "the rest"); await b.wait_mark("called", 15); await b.press(KEY_Y); await b.click_on("Join"); await b.until(func(): return b.sim.parts.games.who.size() == 2, 3, "both in it"); b.sim.parts.games.time_left = 1.0
 	await _race(b)
-	b.ok(b.sim.parts.games.phase == "" and not b.sim.ents.values().any(func(e): return e.sub == "young"), "none here either"); b.ok(b.sim.parts.games.best.size() == 2, "both have a time: %s" % b.sim.parts.games.best)
+	b.ok(b.sim.parts.games.phase == "" and not b.sim.ents.values().any(func(e): return e.sub == "young"), "none here either"); var best: Dictionary = b.sim.parts.games.best; b.ok(best.size() == 2, "both have a time: %s" % best); var first: String = best.keys().reduce(func(x, y): return x if best[x] <= best[y] else y); b.ok(_game(b).wreaths == [first], "and %s, who was faster, wears it: %s" % [first, _game(b).wreaths])
 func guest(b) -> void:
 	await b.until(b.w.resting, 8, "the rest"); await b.press(KEY_Y); await b.click_on("Call", "Serpent race"); await b.until(func(): return _game(b).now.get("phase", "") == "call", 3, "it to be called"); await b.press(KEY_Y); b.mark("called")
 	await _race(b)

@@ -181,7 +181,7 @@ func test_put_back() -> void:
 		elif to == 1 and m == "drive" and d[0] and p.vehicle != d[0]: p.enter(d[0], d[1], d[2])
 		elif to == 1 and m == "drive" and d[0] == 0 and p.vehicle == d[3]: p.enter(0, d[1], d[2])
 	for id in ["race", "derby", "hide"]:
-		var at := s.terrain.at(Vector2(70, 70)); a.pos = at; p.pos = at; p.bound = true; p.manner = Figures.TUMBLE; p.tumbling = true; p._asked = 99; s.request(1, "game_call", [id]); s.request(2, "game_join", []); for i in 201: s.tick()
+		var at := s.terrain.at(Vector2(70, 70)); a.pos = at; p.pos = at; p.bound = true; p.manner = Figures.TUMBLE; p.tumbling = true; p._asked = 99; s.request(1, "game_call", [id]); s.request(2, "game_join", []); for i in 31: s.tick()
 		var g: Games = s.parts.games; ok(g.phase == "set" and p.worm == a.worm and p.vehicle == a.vehicle and p.worm + p.vehicle == g.who[1].ent and not p.bound, "%s: on what is lent" % id); if id == "hide": ok(p.pos == a.pos and p.pos != at and not p.tumbling and p.manner == 0, "on your own feet, elsewhere")
 		p.pos = Vector3(300, 50, 300); s.request(2, "game_leave", []); ok(g.phase == "" and p.worm == 0 and p.vehicle == 0 and p.pos == at and p.vel == Vector3.ZERO, "%s: back where you stood: %s" % [id, p.pos])
 	Net.sim = null; s.emit = func(_m, _d, _p = 0): pass
@@ -847,6 +847,53 @@ func test_games_late() -> void:
 	for i in range(2, 7): e.pos = g._gates[i]; f._t += 5.0; f._through(i); f._clock += 0.6; f._run_race(0.0)
 	e.pos = Vector2.ZERO; f._t += 5.0; f._through(7); var t: float = f._t; for i in 9: f._clock += 0.6; f._run_race(0.6)
 	ok(f._times.size() == 7 and f._t > t + 5.0, "the clock went on while the last one was asked for: %.1f, then %.1f" % [t, f._t]); ok(f._home == 0.0, "nor is that a time"); f._t += 1.0; e.pos = g._gates[7]; f._through(7); w._process(0.02); ok(f._b.text == f.tenths(f._times[7]), "on the plate stands what counts: %s" % f._b.text); var last: String = f.tenths(f._times[7]); w._on("game", [{}]); w._on("game_end", ["race", [], 0.0]); ok(w.hud._later.any(func(q): return q[0] == last), "alone and slower than before: your time is told all the same: %s" % [w.hud._later]); _leave(r); w.free()
+## A whole race over a line that drops everything for a while, places too, and is slow to say what it held back. Nothing is taken back, and the faster one wins.
+func test_games_outage() -> void:
+	for q in [[[2, 20.0, 3.0]], [[2, 20.0, 6.0]], [[1, 10.0, 6.0], [5, 60.0, 4.0]], [[7, 20.0, 3.0]]]:   # before which gate it begins, how many metres before it, seconds
+		var r: Dictionary = await _rest(["Ada", "Bo"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f: Feature = r.f; var g: Games = s.parts.games; s.parts.sabbath.begin(); r.go.call(0.3)
+		s.request(1, "game_call", ["race"]); s.request(2, "game_join", []); g.time_left = 0.0; r.go.call(0.3); g.time_left = 0.0; r.go.call(0.1); p.set_physics_process(false); f._t = 0.0; f._times.clear(); f._was = Vector2.INF
+		var e: Sim.Ent = s.ents[g.who[1].ent]; var way := [e.pos] + Array(g._gates); way.append(way[-1] + (way[-1] - way[-2]).normalized() * 90.0); var sum := [0.0]; for i in range(1, way.size()): sum.append(sum[-1] + (way[i] as Vector2).distance_to(way[i - 1]))
+		var dead: Array = q.map(func(o): var from: float = (sum[o[0] + 1] - o[1]) / Data.WORM_RIDE; return [from, from + o[2]]); var most := 0; var back := false; var kept := []; var on := s.emit; var out := [false]; s.emit = func(m, d, to = 0):
+			if out[0]: kept.append([m, d.duplicate(true) if d is Array else d, to])
+			else: on.call(m, d, to)
+		var home: float = sum[8] / Data.WORM_RIDE; var t := 0.0; while g.phase == "run" and t < home + 15.0:
+			t += 0.05; var u := minf(t * Data.WORM_RIDE, sum[-1]); var i := 1; while sum[i] < u: i += 1
+			var at: Vector2 = way[i - 1].lerp(way[i], (u - sum[i - 1]) / (sum[i] - sum[i - 1])); p.vpos = at; w.ents.view[p.worm].pos = at; var gone: bool = dead.any(func(o): return t > o[0] and t < o[1]); out[0] = dead.any(func(o): return t > o[0] and t < o[1] + 1.0)
+			if not out[0]: for k in kept: on.call(k[0], k[1], k[2])
+			if not out[0]: kept.clear()
+			if not gone: e.pos = at
+			f._clock += 0.05; Net.sim = null if out[0] else s; f._run_race(0.05); Net.sim = s; back = back or f._times.size() < most; most = maxi(most, f._times.size()); if roundi(t * 20.0) % 2 == 0: s.time += 0.1; g.tick(0.1)
+			for j in 8: if g.phase == "run" and g.who[2].score == j and t >= sum[j + 1] / Data.WORM_RIDE + 1.3: s.ents[g.who[2].ent].pos = g._gates[j]; s.request(2, "gate", [j, t])
+		ok(not back and most == 8, "%s: no gate taken back, %d" % [q, most]); ok(g.wreaths.keys() == ["Ada"] and absf(g.best.get("Ada", 0.0) - home) < 0.8, "%s: the faster one has the wreath: %s, %s, ridden in %.1f s" % [q, g.wreaths.keys(), g.best, home]); _leave(r); w.free()
+## The mark of a gate comes down its stem rather than leave the picture, at every size of the interface.
+func test_gate_mark() -> void:
+	var r: Dictionary = await _rest(["Ada", "Bo"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var g: Games = s.parts.games; var h = w.hud; s.parts.sabbath.begin(); s.request(1, "game_call", ["race"]); s.request(2, "game_join", []); g.time_left = 0.0; r.go.call(0.3); g.time_left = 0.0; r.go.call(0.3); p.set_physics_process(false); var l := g._gates; var size := get_window().content_scale_factor
+	for ui in [1.0, 1.2, 1.4]:
+		get_window().content_scale_factor = ui; await get_tree().process_frame; var jump := 0.0; var lost := 0; var n := 0
+		for i in range(1, 8):
+			r.f._times.resize(i); var a := l[i - 1]; var d := (l[i] - a).normalized(); var last := Vector2.INF; var e: Dictionary = w.ents.view[p.worm]; e.yaw = atan2(-d.x, -d.y)
+			for k in 280:
+				e.pos = a + d * k * 0.35; if e.pos.distance_to(l[i]) < 26.0: break
+				p.vpos = e.pos; p.pos = w.terrain.at(e.pos); p.yaw = e.yaw + 0.22 * sin(k * 0.05); p.pitch = -0.1 + 0.06 * sin(k * 0.031); p._camera(1.0 / 60.0); var m: Array = h._gate_mark(h.goal(), (e.pos as Vector2).distance_to(l[i])); if k < 60: continue   # the camera has come to rest
+				n += 1; lost += int(m[1] == Vector2.INF); if last.is_finite(): jump = maxf(jump, last.distance_to(m[0]))
+				last = m[0]
+		ok(n > 500 and lost == 0 and jump < 30.0 / ui, "size %.1f: %d of %d without its stem, largest step %.0f px" % [ui, lost, n, jump])
+	get_window().content_scale_factor = size; _leave(r); w.free()
+## What can still be had is offered, what cannot is grey. And a time is remembered whoever won.
+func test_games_late_calls() -> void:
+	var r: Dictionary = await _rest(["Ada", "Bo"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f: Feature = r.f; var g: Games = s.parts.games; var h = w.hud; s.parts.sabbath.begin(); r.go.call(0.3); h.toggle("games")
+	var free := func(says: String) -> bool: var l: Array = h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == says and not q.disabled); return not l.is_empty()
+	for q in [[21.0, true, true], [19.0, false, true], [14.0, false, false]]: s.parts.sabbath.time_left = q[0]; w._on("state", s.slow_state()); h._live(); ok(free.call("Call") == q[1] and free.call("Work on") == q[2], "%.0f s left: %s" % [q[0], q])
+	h.close(); s.parts.sabbath.time_left = 192.0; var own := s.spawn("harvester", Vector2(30, 260)); own.maxhp = 600.0; own.hp = 600.0; p.pos = s.terrain.at(Vector2(33, 260)); r.go.call(0.3); p.enter(own.id, own.pos, 0.0); Net.send("enter", [own.id]); r.go.call(0.3); h._hint(); ok(h.hint.text.ends_with("It resteth another " + UI.clock(w.feature("sabbath").rest)), "how long it rests: " + h.hint.text); p.command("use"); r.go.call(0.3)
+	f.best = {}; s.request(1, "game_call", ["race"]); s.request(2, "game_join", []); g.time_left = 0.0; r.go.call(0.3); g.time_left = 0.0; r.go.call(0.3); p.set_physics_process(false); var ada: Sim.Ent = s.ents[g.who[1].ent]; var bo: Sim.Ent = s.ents[g.who[2].ent]; var emit := s.emit
+	s.emit = func(m, d, to = 0): emit.call(m, d.duplicate(true) if d is Array else d, to)
+	f.best = {}; for i in 8: ada.pos = g._gates[i]; f._t = 6.0 * (i + 1); f._through(i); f._clock += 0.6; f._run_race(0.0); bo.pos = g._gates[i]; s.request(2, "gate", [i, 5.0 * (i + 1)])
+	r.go.call(1.5); ok(g.phase == "" and g.wreaths.keys() == ["Bo"] and f.best == {Ada = 48.0, Bo = 40.0}, "second, and your best is written down: %s" % [f.best]); _leave(r); w.free()
+## A digit is a sword until the question has been read, and nobody answers what is covered.
+func test_votes_digit() -> void:
+	var r: Dictionary = await _rest(["Ada"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f = w.feature("votes"); var h = w.hud; s.parts.votes.ask("x", "Yes?", ["Yes", "No"], [1], 30.0, func(_r, _v): pass); r.go.call(0.1); ok(f.asks(), "asked")
+	var one := func() -> int: p.weapon = 0; r.key.call(KEY_1, true); r.key.call(KEY_1, false); return f.picked
+	ok(one.call() == -1 and p.weapon == 1, "pressed a moment too early it is a sword"); r.go.call(0.4); ok(one.call() == -1, "0.5 s"); h.covered = true; r.go.call(0.02); w.feature("games")._dark.visible = true; var under: bool = f.asks(); ok(not under and one.call() == -1, "nor under covered eyes"); w.feature("games")._dark.visible = false; h.covered = false; r.go.call(0.5); ok(one.call() == 0 and p.weapon == 0, "read, and answered"); _leave(r); w.free()
 ## What you ask for shows at once, and only where it can be had.
 func test_games_window() -> void:
 	var r: Dictionary = await _rest(["Ada", "Bo"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f: Feature = r.f; var g: Games = s.parts.games; var h = w.hud; s.parts.sabbath.begin(); r.go.call(0.3); s.request(1, "game_call", ["hide"])
@@ -857,6 +904,7 @@ func test_games_window() -> void:
 	s.rules.pranks = false; w._on("state", s.slow_state()); h._rebuild(); await get_tree().process_frame; ok(not _words(h.win).contains(line), "not where the host has none"); h.close()
 	s.request(1, "game_call", ["derby"]); s.request(2, "game_join", []); g.time_left = 0.0; r.go.call(0.3); g.time_left = 0.0; r.go.call(0.3); ok(f.playing() and f.both(2), "both in it"); ok(not s.may_prank(s.players[1], s.players[2]) and not w.may_prank(2), "and a game brings none in there")
 	s.rules.pranks = true; w._on("state", s.slow_state()); ok(s.may_prank(s.players[1], s.players[2]) and w.may_prank(2), "but elsewhere it does")
+	ok(h._where("harvester").is_empty() or not w.ents.view.values().any(func(e): return e.sub == "lent" and e.pos == h._where("harvester")[0]), "no guide leads there"); ok(not Discord.works(w).contains("harvester"), "nor does the crew own it: " + Discord.works(w))
 	w.command("games"); ok(h.win == null, "no window in a game"); h.open("airfield"); var cards := _words(h.win); ok(w.ents.view.values().any(func(e): return e.sub == "lent") and not cards.contains("m away"), "what is lent is nobody's: %s" % cards); h.close()
 	s.emit = func(_m, _d, _to = 0): pass
 	p.command("use"); p._kept.clear(); f._held = true; r.go.call(1.1); ok(not g.who.has(1) and f._leave.visible and f._ring.value >= 1.0, "led out, and shown: %.2f" % f._ring.value); f.use({}); r.go.call(0.3); ok(not f._held and f._leave.visible, "asked once"); s.emit = sent; g._tell(); r.go.call(0.1); ok(not f._leave.visible, "until it is so"); _leave(r); w.free()
@@ -875,7 +923,27 @@ func test_games_seek() -> void:
 	var bo: Sim.P = s.players[2]; var cy: Sim.P = s.players[3]; var T := Vector2(30, 40); for i in 40: if s.terrain.is_rock(T.x, T.y) and s.fac.at(Factory.tile(s.terrain.at(T + Vector2(0, -2)))) == null: break
 	cy.pos = s.terrain.at(T + Vector2(20, 0)); bo.pos = s.terrain.at(T + Vector2(0, -4)); p.pos = s.terrain.at(T); p.first_person = true; p._in = 1.0; r.go.call(0.6); f._look = 0.0
 	var look := func(to: Vector3) -> void: var d: Vector3 = to - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = asin(clampf(d.normalized().y, -1, 1))
+	# whoever seeks has only their own eyes, whatever they chose, and has it back afterwards
+	var eyes: bool = Settings.v.eyes; var off := func() -> float: return p.cam.global_position.distance_to(p.pos + Vector3.UP * 1.6)
+	g.seeker = [2]; g._tell(); p.see(false); p.dist = 9.0; p.command("overview"); r.go.call(1.0); ok(off.call() > 15.0, "who hides may look from above: %.1f m" % off.call()); g.seeker = [1]; g._tell(); r.go.call(0.1); ok(p.seeing() and p.inside() and off.call() < 0.7, "who seeks may not, from that moment: %.1f m" % off.call())
+	for q in ["overview", "V", "wheel", "farther", "likeness", "focus", "carve"]:
+		match q:
+			"overview": p.command("overview")
+			"V": r.key.call(KEY_V, true); r.key.call(KEY_V, false)
+			"wheel": for i in 6: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_WHEEL_DOWN; e.pressed = true; p._unhandled_input(e)
+			"farther": p.pad_do("farther", true)
+			"likeness": w.hud.open("likeness")
+			"focus": p.focus = p.pos + Vector3.UP * 9.0
+			"carve": w.feature("tablets")._carve()
+		r.go.call(0.6); ok(off.call() < 0.7, "%s shows no more: %.1f m" % [q, off.call()]); ok(w.hud.hint.text.find("{overview}") < 0 and w.hud.hint.text.find("above") < 0, "nor is it offered: " + w.hud.hint.text)
+		if q == "carve": w.feature("tablets").unhang()
+		w.hud.close(); p.focus = Vector3.INF; p.control = true; g.who[3].t = 0.0   # Cy stands far out
+	ok(p.dist == 9.0 and p.overview and not p.first_person and not Settings.v.eyes, "none of it is forgotten: %.1f %s %s" % [p.dist, p.overview, p.first_person])
+	var was := s.emit; s.emit = func(_m, _d, _to = 0): pass
+	f.now = {}; r.go.call(1.0); ok(off.call() > 15.0, "and it is back when the game is gone, however it went: %.1f m" % off.call()); s.emit = was; g._tell(); p.overview = false; p.see(eyes); p.first_person = true; r.go.call(0.6); f._look = 0.0; g.who[3].t = 0.0
 	look.call(bo.pos + Vector3.UP); p.yaw += 0.6; r.go.call(0.3); look.call(bo.pos + Vector3.UP); p.yaw += 0.6; r.go.call(1.0); ok(f._look == 0.0 and w.hidden(2), "beside him it says nothing")
 	look.call(bo.pos + Vector3.UP); r.go.call(0.4); ok(f._look > 0.1 and f._eye.visible and w.hidden(2), "a ring closes: %.2f" % f._look); r.go.call(0.6); ok(not w.hidden(2) and 2 in g.seeker, "found"); ok(_words(w.hud.toasts).contains("You found Bo"), "and said once: %s" % _words(w.hud.toasts))
-	var near: Vector3 = cy.pos; var toasts := []; w.hud.toasts.child_entered_tree.connect(func(t): toasts.append(t)); f._find(3); ok(w.hud.seen().has(3) and not 3 in g.seeker, "20 m away for the host"); f._clock += 2.0; r.go.call(0.1); f._find(3); ok(toasts.size() == 1, "refused and found again, said once: %d" % toasts.size()); f._clock += 2.0; r.go.call(0.1); cy.pos = near
-	p.yaw += 2.0; cy.pos = s.terrain.at(p.p2() + Vector2(0.8, 0)); r.go.call(0.3); r.go.call(0.4); ok(g.phase == "" and "Bo" not in g.wreaths, "touched is found, too: %s %s" % [g.phase, g.wreaths]); _leave(r); w.free()
+	var near: Vector3 = cy.pos; var toasts := []; w.hud.toasts.child_entered_tree.connect(func(t): toasts.append(t)); f._find(3); ok(w.hud.seen().has(3) and not 3 in g.seeker, "20 m away for the host"); r.go.call(0.3); ok(not 3 in g.seeker and w.hud.seen().has(3), "refused, and still found for me"); r.go.call(1.5); ok(g.phase == "", "asked again until the host agrees"); ok(toasts.size() == 1, "said once: %d" % toasts.size())
+	# once more, and touched
+	s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); s.request(3, "game_join", []); g.time_left = 0.0; r.go.call(0.1); g.time_left = 0.0; r.go.call(0.1); g.seeker = [1, 2]; g._tell(); p.pos = s.terrain.at(T); cy.pos = s.terrain.at(T + Vector2(20, 0)); r.go.call(0.3); ok(g.phase == "run" and w.hidden(3), "hidden again")
+	p.yaw += 2.0; cy.pos = s.terrain.at(p.p2() + Vector2(0.8, 0)); r.go.call(0.3); r.go.call(0.4); ok(g.phase == "" and "Bo" not in g.wreaths and toasts.size() > 1, "touched is found, too: %s %s" % [g.phase, g.wreaths]); _leave(r); w.free()

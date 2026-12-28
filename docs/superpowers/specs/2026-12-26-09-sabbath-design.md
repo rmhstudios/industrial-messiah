@@ -5,7 +5,7 @@
 **Approaches.** A fixed stop (forces people), a party building (nobody goes), **an offer every seventh day with a bonus for taking it** (chosen).
 
 ## Design
-A day is 1440 s. On every seventh day at first light (clock 0.27) the crew is asked for 60 s: "The seventh day. Rest?" Each may say yes or no. More yes than no rests. Alone, your word counts. Nobody answers: no rest.
+A day is 1440 s. On every seventh day at first light (clock 0.27) the crew is asked for 60 s: "The seventh day. Let the machines rest 5 minutes, and they run 8 % faster until the next?" Each may say yes or no. More yes than no rests. Alone, your word counts. Nobody answers: no rest.
 
 **Rest** lasts 300 s. Machines, streams and harvesters stand still, no raid or serpent begins, no curse or thirst runs, no charge falls due (contracts wait). Those already under way finish first: during a raid the question comes after it. The light turns golden, the hum is gone. "Work on" by the same vote ends it early and forfeits the bonus.
 
@@ -16,7 +16,7 @@ From the start of rest a window "Games" offers three. Anybody can call one, thos
 
 1. **Serpent race.** Each racer sits on a young serpent (tame, 60 % size, harmless) at the start in the First Meadow. Eight gates in a ring round the plateau, about 900 m. Steering as when riding. First through the last gate. Alone: against your best time.
 2. **Harvester derby.** Two or more in borrowed harvesters inside a ring of 45 m that shrinks to 15 over 90 s. Bumping pushes by speed and weight. Out of the ring is out. Last one in wins. The borrowed ones take no damage and vanish afterwards. Alone: against 3 that drive by themselves.
-3. **Where art thou?** (Genesis 3:9) One seeker, drawn, eyes covered for 25 s, then 180 s to find the others within 60 m of the cottage. Those who hide have no name over them, no light round them and may dye their robes. Found is touched or looked at within 5 m for 0.7 s. Found ones seek too. Last one hidden wins, or the seeker. Two or more.
+3. **Hide and seek.** One seeker, drawn, eyes covered for 25 s, then 180 s to find the others within 60 m of the cottage. Those who hide have no name over them, no light round them and may dye their robes. Seekers see only through their own eyes. Found is touched or looked at within 5 m for 0.7 s. Found ones seek too. Last one hidden wins, or the seeker. Two or more.
 
 Leaving a game: hold E. Rest ending ends the games: whoever leads wins. Players go back to where they stood.
 

@@ -7,12 +7,12 @@ const G := Data.GAMES; const KEPT := 64   ## names in `best` and `wreaths`
 var game := ""                     ## which of them, "" for none
 var phase := ""                    ## "call": who wants to may join, "set": everybody is in place and waits, "run"
 var time_left := 0.0               ## of this phase
-var who := {}                      ## peer -> {name, score, t, out, back, ent, was}. t: when they had their last gate, was: their best before
+var who := {}                      ## peer -> {name, score, t, out, back, ent, was, at, when, by}. t: when they had their last gate, was: their best before. at, when, by: see _follow
 var spot := Vector2.ZERO           ## where it takes place
 var seeker: Array = []             ## peers. The first was drawn, the others were found
 var wreaths := {}                  ## name -> day it withers
 var best := {}                     ## name -> seconds for the race
-var _began := 0; var _gates := PackedVector2Array(); var _last := -1.0   ## how many began. _last: seconds after the first one came home in which others may still turn out to have been faster
+var _began := 0; var _gates := PackedVector2Array(); var _last := -1.0   ## how many began. _last: seconds since the first one came home, -1 before. Others may still turn out to have been faster
 var _marks := {}                   ## id of a harvester in the ring -> {at, v, loose, out, over, wob, pace}
 
 ## They joined it of their own will, so what they do to each other in there is fair.
@@ -28,13 +28,15 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"game_leave": _leave(p)
 		"gate": if a.size() > 1 and a[0] is int and (a[1] is float or a[1] is int): _gate(p, a[0], a[1])
 		"derby_out": if game == "derby" and phase == "run" and who.has(p.peer) and not who[p.peer].out: _marks[who[p.peer].ent].out = true
-		"found": if a and a[0] is int and phase == "run" and p.peer in seeker and s.players.has(a[0]) and s.players[a[0]].p2().distance_to(p.p2()) <= 8.0: _found(a[0])
+		"found": if a and a[0] is int and phase == "run" and p.peer in seeker and s.players.has(a[0]) and s.players[a[0]].p2().distance_to(p.p2()) <= G.hide.agree + G.hide.apart * _ago(a): _found(a[0])
 		_: return false
 	return true
+## Seconds since they found them, by their own machine: over a line that stood still two may be far apart again.
+static func _ago(a: Array) -> float: return clampf(a[1], 0.0, 10.0) if a.size() > 1 and a[1] is float and is_finite(a[1]) else 0.0
 func _can(p: Sim.P) -> bool: return p.dead <= 0.0 and p.on == 0 and not s._safe(p)
-func _add(p: Sim.P) -> void: who[p.peer] = {name = p.name, score = 0, t = 0.0, out = false, back = Vector3.ZERO, ent = 0, was = best.get(p.name, INF)}
+func _add(p: Sim.P) -> void: who[p.peer] = {name = p.name, score = 0, t = 0.0, out = false, back = Vector3.ZERO, ent = 0, was = best.get(p.name, INF), at = Vector2.INF, when = 0.0, by = {}}
 func _call(p: Sim.P, g: String) -> void:
-	if phase != "" or not s.resting() or not _can(p): return
+	if phase != "" or not s.resting() or s.parts.sabbath.time_left <= G.call or not _can(p): return
 	if g == "hide" and s.players.size() < G.hide.least: s.toast("Nobody came to seek", "info", p.peer); return
 	var hook: Array = s.parts.sabbath.on_end; if not _rest_over in hook: hook.append(_rest_over)
 	game = g; phase = "call"; time_left = G.call; _add(p); _tell()
@@ -78,6 +80,7 @@ func tick(dt: float) -> void:
 	if phase == "": return
 	if phase != "call": for peer: int in who.keys(): if who.has(peer) and (s.players[peer].dead > 0.0 or who[peer].ent and not s.ents.has(who[peer].ent)): _leave(s.players[peer])
 	if phase == "": return
+	if phase == "call" and time_left > G.soon and s.players.keys().all(func(q): return who.has(q)): time_left = G.soon; _tell()   # nobody is left to wait for
 	time_left -= dt; if phase == "run": call("_run_" + game, dt)
 	if time_left > 0.001: return
 	match phase:
@@ -135,18 +138,34 @@ func _set_race() -> void:
 	_gates = gates(s.terrain); spot = _gates[-1]; var f := (_gates[0] - spot).normalized(); var row := func(k: int): return who.size() * 0.5 - 0.5 - k
 	var off := 0.0; while off < 60.0 and range(who.size()).any(func(k): var q: Vector2 = spot * (1.0 + off / spot.length()) - f * 26.0 + f.orthogonal() * 9.0 * row.call(k); return s.terrain.is_rock(q.x, q.y)): off += 4.0
 	var k := 0; for peer: int in who: var q: Vector2 = spot * (1.0 + off / spot.length()) - f * 26.0 + f.orthogonal() * 9.0 * row.call(k); _lend("worm", q, q + f, s.players[peer]); k += 1
-## Their own machine says when they went through: a bad line costs nobody the race. That is also why it waits a little for the others.
+## What the host knows of a rider are places, and none while the line is dead. `by`: the gates that lie near the way from one to the next, or
+## near any way as long as they had time for. Kept, for word of the gate comes later than the place behind it.
+func _follow(w: Dictionary) -> void:
+	var to: Vector2 = s.ents[w.ent].pos; var from: Vector2 = w.at; if to == from: return
+	if not from.is_finite(): from = to; w.when = s.time
+	for i in range(w.score, mini(w.score + 4, G.race.gates if w.score > 3 else G.race.gates - 1)):   # two or three in one outage. The last one stands where they begin
+		var g := _gates[i]; if Geometry2D.get_closest_point_to_segment(g, from, to).distance_to(g) <= G.race.near or from.distance_to(g) + g.distance_to(to) <= Data.WORM_RIDE * (s.time - w.when) + G.race.near: w.by[i] = true
+	w.at = to; w.when = s.time
+## Can they have been through all gates up to this one? In doubt they have: it is their machine that knows.
+func _may(w: Dictionary, last: int) -> bool:
+	var d := 0.0; var at: Vector2 = w.at; for i in range(w.score, last + 1): if not w.by.has(i): d += at.distance_to(_gates[i]); at = _gates[i]
+	return d <= G.race.near + Data.WORM_RIDE * (s.time - w.when)
+## Their own machine says when they went through: a bad line costs nobody the race. That is also why it waits a little for the others, and longer
+## for whoever may be home and could not say so.
 func _gate(p: Sim.P, i: int, t: float) -> void:
 	if game != "race" or phase != "run" or not who.has(p.peer) or not is_finite(t): return
-	var w: Dictionary = who[p.peer]; if i != w.score or i >= G.race.gates or t <= w.t or s.ents[w.ent].pos.distance_to(_gates[i]) > 40.0:
+	var w: Dictionary = who[p.peer]; _follow(w); if i != w.score or i >= G.race.gates or t <= w.t or not _may(w, i):
 		if i == w.score: s.emit.call("gate_no", [i], p.peer)   # or their machine could not tell a no from a line that stands still
 		return
 	w.score += 1; w.t = t
 	if w.score == G.race.gates:
 		if t < w.was: best.erase(w.name); best[w.name] = t; if best.size() > KEPT: best.erase(best.keys()[0])
-		if _last < 0.0: _last = 1.0
+		if _last < 0.0: _last = 0.0
 	_tell()
-func _run_race(dt: float) -> void: if _last > 0.0: _last -= dt; if _last < 0.001: time_left = 0.0
+func _run_race(dt: float) -> void:
+	for w: Dictionary in who.values(): _follow(w)
+	if _last < 0.0: return
+	_last += dt; if _last > G.race.wait - 0.001 or _last > G.race.last - 0.001 and not who.values().any(func(w): return w.score < G.race.gates and _may(w, G.race.gates - 1)): time_left = 0.0
 
 # ---------------------------------------------------------------- the derby
 static func ring(t: float) -> float: return lerpf(G.derby.from, G.derby.to, clampf(t / G.derby.over, 0.0, 1.0))

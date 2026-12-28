@@ -371,7 +371,7 @@ func test_sabbath_question() -> void:
 	for d in [6, 7, 8, 14]:
 		var s := sim(); s.raid_t = 1e9; s.join(1, "A"); s.join(2, "B"); s.days = d - 1; s.clock = 0.2699; run(s, 3.0); ok((s.parts.votes.now() != null) == (d % 7 == 0), "day %d" % d)
 	for q in [[[0, 1], false], [[0, -1], true], [[-1, -1], false], [[1, 1], false], [[0, 0], true], [[0], true], [[1], false]]:   # what each says: 0 yes, 1 no, -1 nothing
-		var s := morning(q[0].size()); run(s, 3.0); ok(s.parts.votes.now().question == "The seventh day. Rest?" and s.parts.votes.now().options == ["Yes", "No"] and s.parts.sabbath.phase == "ask", "asked"); say_(s, "sabbath", q[0]); run(s, 0.3)
+		var s := morning(q[0].size()); run(s, 3.0); ok(s.parts.votes.now().question == "The seventh day. Let the machines rest 5 minutes, and they run 8 % faster until the next?" and s.parts.votes.now().options == ["Yes", "No"] and s.parts.sabbath.phase == "ask", "asked"); say_(s, "sabbath", q[0]); run(s, 0.3)
 		ok(s.resting() == (q[1] and not -1 in q[0]), "at once when all have spoken: %s" % [q]); run(s, 60.0); ok(s.resting() == q[1], "%s: %s" % [q[0], s.resting()]); if q[1]: continue
 		run(s, 20.0); ok(not open_(s, "sabbath") and s.parts.sabbath.phase == "" and s.parts.sabbath.asked == 7, "answered once, not asked again that day"); s.days = 13; s.clock = 0.2699; run(s, 3.0); ok(open_(s, "sabbath"), "but on the next seventh")
 	var s := morning(2); s.clock = 0.76; run(s, 3.0); ok(not open_(s, "sabbath"), "not after dusk"); s.clock = 0.6; run(s, 3.0); ok(open_(s, "sabbath"), "late is not too late")
@@ -398,7 +398,7 @@ func test_rest() -> void:
 	for i in was.size(): ok(str(now[i]) != str(was[i]), "%d goes on" % i)
 	ok(s.active_ids().size() >= 2 and is_equal_approx(s.mod("machines"), 0.75 * 1.03 * Data.SABBATH.bless), "thorns act again, and the blessing")
 	# working on
-	s = morning(2); s.request(1, "work_on", []); ok(not open_(s, "work_on"), "nobody rests"); s.parts.sabbath.begin(); s.add_part("probe", Probe_.new()); ended = [0]; s.parts.sabbath.on_end.append(func(): ended[0] += 1); run(s, 100.0); s.request(1, "work_on", []); s.request(2, "work_on", []); ok(s.parts.votes.now().question == "Work on?", "asked"); say_(s, "work_on", [0, 1]); run(s, 0.3); ok(s.resting(), "one against one: they rest on"); run(s, 7.0); s.request(1, "work_on", []); say_(s, "work_on", [0]); run(s, 61.0); ok(s.resting() and not open_(s, "work_on"), "silence is no")
+	s = morning(2); s.request(1, "work_on", []); ok(not open_(s, "work_on"), "nobody rests"); s.parts.sabbath.begin(); s.add_part("probe", Probe_.new()); ended = [0]; s.parts.sabbath.on_end.append(func(): ended[0] += 1); run(s, 100.0); s.request(1, "work_on", []); s.request(2, "work_on", []); ok(s.parts.votes.now().question.begins_with("Work on, "), "asked"); say_(s, "work_on", [0, 1]); run(s, 0.3); ok(s.resting(), "one against one: they rest on"); run(s, 7.0); s.request(1, "work_on", []); say_(s, "work_on", [0]); run(s, 61.0); ok(s.resting() and not open_(s, "work_on"), "silence is no")
 	run(s, 7.0); s.request(2, "work_on", []); say_(s, "work_on", [0, 0]); run(s, 0.3); ok(not s.resting() and not s.parts.sabbath.blessed() and s.parts.probe.told.is_empty() and ended == [1], "both want to: no blessing, nothing to tell"); run(s, 5.0); ok(s.parts.sabbath.phase == "" and not open_(s, "sabbath") and not s.slow_state().parts.has("sabbath"), "nor another question")
 	s = morning(1); s.parts.sabbath.begin(); run(s, 280.0); s.request(1, "work_on", []); ok(open_(s, "work_on"), "20 s are enough to ask"); run(s, 21.0); ok(not open_(s, "work_on") and s.parts.sabbath.blessed(), "the end of the rest takes the question back"); s = morning(1); s.parts.sabbath.begin(); run(s, 286.0); s.request(1, "work_on", []); ok(not open_(s, "work_on"), "14 are not")
 	# saved in the middle
@@ -441,7 +441,7 @@ func rest(n: int, said := []) -> Sim:
 ## Calls a game, everybody joins, and it runs. meanwhile: what happens before it begins.
 func play(s: Sim, id: String, meanwhile := func(): pass) -> Games:
 	var g: Games = s.parts.games; s.request(s.players.keys()[0], "game_call", [id]); for q in s.players: s.request(q, "game_join", [])
-	meanwhile.call(); run(s, Data.GAMES.call + 0.1); ok(g.phase == "set" and g.who.size() == s.players.size(), "%s: everybody in place" % id); run(s, g.time_left + 0.1); ok(g.phase == "run", id + " runs"); return g
+	meanwhile.call(); run(s, Data.GAMES.soon + 0.1); ok(g.phase == "set" and g.who.size() == s.players.size(), "%s: everybody in place" % id); run(s, g.time_left + 0.1); ok(g.phase == "run", id + " runs"); return g
 ## Is it over with everything as it was? back: peer -> where they stood.
 func over_(s: Sim, back: Dictionary, what: String) -> void:
 	var g: Games = s.parts.games; ok(g.phase == "" and g.who.is_empty(), what + ": over"); ok(s.ents.values().all(func(e): return not e.sub in Data.LENT), what + ": nothing lent is left")
@@ -473,7 +473,26 @@ func test_games() -> void:
 	s.parts.sabbath._end(false); s.days = 13; s.clock = 0.2; run(s, 1.1); ok(g.wreaths.size() == 1, "still green"); s.clock = 0.2699; run(s, 1.1); ok(g.wreaths.is_empty(), "withered")
 	# from the air and from the bottom of what is under way
 	s = rest(1); var w := s.spawn("thopter", Vector2(40, 60)); w.maxhp = 100.0; w.hp = 100.0; s.request(1, "enter", [w.id]); w.y = s.terrain.height(40, 60) + 80.0; s.players[1].pos = Vector3(40, w.y, 60); g = play(s, "race"); var back: Vector3 = g.who[1].back; ok(absf(back.y - s.terrain.height(back.x, back.z)) < 1.0, "back on the ground, not in the sky"); run(s, 30.0); ok(w.state == "idle" and w.y < s.terrain.height(w.pos.x, w.pos.y) + 2.0, "the wheel of eyes comes down by itself")
-	s = rest(2); s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); s.players[2].dead = 50.0; run(s, 20.1); ok(s.parts.games.phase == "" and s.players[1].pos.distance_to(s.terrain.at(Vector2(34, 30))) < 0.1, "one is no crew to hide from")
+	s = rest(2); s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); s.players[2].dead = 50.0; run(s, 3.1); ok(s.parts.games.phase == "" and s.players[1].pos.distance_to(s.terrain.at(Vector2(34, 30))) < 0.1, "one is no crew to hide from")
+## Nobody waits for somebody who is not there, and nothing is called that the end of the rest would swallow.
+func test_games_call() -> void:
+	var said := []; var s := rest(3, said); var g: Games = s.parts.games; s.request(1, "game_call", ["race"]); s.request(2, "game_join", []); run(s, 5.0); ok(g.phase == "call" and absf(g.time_left - 15.0) < 0.11, "one may still come: %.1f s" % g.time_left)
+	s.leave(3); run(s, 0.2); ok(g.phase == "call" and g.time_left <= 3.0 and said[-1][0] == "game" and said[-1][1][0].left == 3.0, "all who are here are in it, and read that: %.1f s" % g.time_left); run(s, 3.0); ok(g.phase == "set", "so it begins")
+	s = rest(2); g = s.parts.games; s.request(1, "game_call", ["race"]); run(s, 18.5); s.request(2, "game_join", []); run(s, 1.6); ok(g.phase == "set", "never later than it was going to")
+	for left in [20.0, 8.0, 20.5]: s = rest(1); s.parts.sabbath.time_left = left; s.request(1, "game_call", ["race"]); ok((s.parts.games.phase == "call") == (left > 20.0), "%.1f s of rest left" % left)
+	s = rest(1); s.request(1, "work_on", []); ok(s.parts.votes.now().question == "Work on, and lose the blessing of 8 %?", s.parts.votes.now().question)
+## What the host knows of a rider are places. A gate counts when it lies anywhere near the way between two of them, or where they may be since the last.
+func test_race_way() -> void:
+	var s := rest(2); var g := play(s, "race"); var a: Sim.Ent = s.ents[g.who[1].ent]; var w: Dictionary = g.who[1]; var l := g._gates; var on := (l[1] - l[0]).normalized()
+	a.pos = l[0] - on * 20.0; run(s, 0.1); run(s, 3.0); a.pos = l[0] + on * 43.0; run(s, 0.3); s.request(1, "gate", [0, 4.0]); ok(w.score == 1, "ridden through while the line was dead")
+	a.pos = l[1] - (l[2] - l[1]).normalized() * 20.0; run(s, 0.1); run(s, 9.0); a.pos = l[2] + (l[3] - l[2]).normalized() * 50.0; run(s, 0.3); s.request(1, "gate", [1, 9.0]); s.request(1, "gate", [2, 14.0]); ok(w.score == 3, "two of them in one outage: %d" % w.score)
+	run(s, 2.0); a.pos = Vector2.ZERO; run(s, 0.1); s.request(1, "gate", [3, 20.0]); ok(w.score == 3, "far from all of it is refused"); for i in 20: a.pos = l[2].lerp(l[3], i / 40.0); run(s, 0.1)
+	s.request(1, "gate", [3, 20.0]); ok(w.score == 3, "nor half way"); s.request(1, "gate", [7, 20.0]); ok(w.score == 3, "nor the last one, where they began")
+	# the first one is home while the line of another is dead before the last gate
+	s = rest(2); g = play(s, "race"); a = s.ents[g.who[1].ent]; var b: Sim.Ent = s.ents[g.who[2].ent]; for e: Sim.Ent in [a, b]: for i in 7: e.pos = l[i]; s.request(e.driver, "gate", [i, 5.0 + i])
+	a.pos = l[7] - on * 30.0; run(s, 0.2); run(s, 1.5); b.pos = l[7]; s.request(2, "gate", [7, 14.0]); run(s, 1.5); ok(g.phase == "run", "it waits for whoever may have been there first"); a.pos = l[7] + on * 40.0; run(s, 1.5); ok(g.phase == "run", "and for what they say of it"); s.request(1, "gate", [7, 12.5]); run(s, 1.1); ok(g.phase == "" and g.wreaths.keys() == ["A"], "whoever was faster wins: %s" % [g.wreaths])
+	s = rest(2); g = play(s, "race"); a = s.ents[g.who[1].ent]; b = s.ents[g.who[2].ent]; for e: Sim.Ent in [a, b]: for i in 7: e.pos = l[i]; s.request(e.driver, "gate", [i, 5.0 + i])
+	a.pos = l[7] - on * 30.0; run(s, 0.2); run(s, 1.5); b.pos = l[7]; s.request(2, "gate", [7, 14.0]); run(s, 11.2); ok(g.phase == "" and g.wreaths.keys() == ["B"], "but not for ever")
 func test_race() -> void:
 	for n in range(1, 6):
 		var ter := Terrain.of(n); var l := Games.gates(ter); ok(l == Games.gates(ter) and l.size() == 8, "the same twice")
@@ -515,11 +534,12 @@ func test_derby() -> void:
 	ok(g._field() != Data.erg_center(0) and g._field() in Array(s.terrain.deeps), "or where nothing stands")
 func test_hide() -> void:
 	var said := []; var s := rest(1, said); s.request(1, "game_call", ["hide"]); ok(s.parts.games.phase == "" and told_(said, "toast")[-1][1][0] == "Nobody came to seek", "not alone")
-	s = rest(3); var at := places_(s); s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); s.request(3, "game_join", []); run(s, 20.1); var g: Games = s.parts.games; ok(g.phase == "set" and absf(g.time_left - 25.0) < 0.11 and g.seeker.size() == 1 and s.players.values().all(func(p): return p.p2().distance_to(s.home()) < 14.0), "they begin at home")
+	s = rest(3); var at := places_(s); s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); s.request(3, "game_join", []); run(s, 3.1); var g: Games = s.parts.games; ok(g.phase == "set" and absf(g.time_left - 25.0) < 0.11 and g.seeker.size() == 1 and s.players.values().all(func(p): return p.p2().distance_to(s.home()) < 14.0), "they begin at home")
 	var it: int = g.seeker[0]; var l: Array = [1, 2, 3].filter(func(q): return q != it); var close := func(q: int, d: float): s.players[q].pos = s.players[it].pos + Vector3(d, 0, 0)
 	for q in l: close.call(q, 2.0)
-	s.request(it, "found", [l[0]]); ok(g.seeker.size() == 1, "not while they still count"); run(s, 25.1); ok(g.phase == "run", "they come"); s.request(l[1], "found", [l[0]]); ok(g.seeker.size() == 1, "a hider finds nobody"); close.call(l[0], 9.0); s.request(it, "found", [l[0]]); s.request(it, "found", ["x"]); s.request(it, "found", [99]); s.request(it, "found", [it]); ok(g.seeker.size() == 1, "nor from 9 m"); close.call(l[0], 7.0); s.request(it, "found", [l[0]]); ok(g.seeker == [it, l[0]], "found, and seeks too")
+	s.request(it, "found", [l[0]]); ok(g.seeker.size() == 1, "not while they still count"); run(s, 25.1); ok(g.phase == "run", "they come"); s.request(l[1], "found", [l[0]]); ok(g.seeker.size() == 1, "a hider finds nobody"); close.call(l[0], 9.0); s.request(it, "found", [l[0]]); s.request(it, "found", ["x"]); s.request(it, "found", [99]); s.request(it, "found", [it]); s.request(it, "found", [l[0], NAN]); s.request(it, "found", [l[0], -5.0]); ok(g.seeker.size() == 1, "nor from 9 m"); close.call(l[0], 7.0); s.request(it, "found", [l[0]]); ok(g.seeker == [it, l[0]], "found, and seeks too")
 	s.request(l[0], "found", [l[1]]); s.tick(); over_(s, at, "hide"); ok(g.wreaths.keys() == ["ABC"[it - 1]], "all found: whoever sought first wins")
+	s = rest(3); g = play(s, "hide"); it = g.seeker[0]; var far: int = [1, 2, 3].filter(func(q): return q != it)[0]; s.players[far].pos = s.players[it].pos + Vector3(30, 0, 0); s.request(it, "found", [far, 1.0]); ok(g.seeker.size() == 1, "nobody runs 30 m in a second"); s.request(it, "found", [far, 3.0]); ok(far in g.seeker, "in three they do, each their way")
 	s = rest(3); at = places_(s); g = play(s, "hide"); it = g.seeker[0]; run(s, 180.1); over_(s, at, "hide, time over"); ok(g.wreaths.size() == 2 and not g.wreaths.has("ABC"[it - 1]), "both who still hide wear one: %s" % [g.wreaths])
 	said = []; s = rest(3, said); g = play(s, "hide"); it = g.seeker[0]; var p: Sim.P = s.players[[1, 2, 3].filter(func(q): return q != it)[0]]; p.pos = s.terrain.at(s.home() + Vector2(61, 0)); run(s, 4.0); ok(g.seeker.size() == 1, "4 s outside"); p.pos = s.terrain.at(s.home() + Vector2(59, 0)); run(s, 1.0); p.pos = s.terrain.at(s.home() + Vector2(61, 0)); run(s, 4.8); ok(g.seeker.size() == 1, "back in between"); run(s, 0.5); ok(g.seeker == [it, p.peer] and told_(said, "toast")[-1][1][0] == p.name + " went out from the garden", "5 s are too long: %s" % [[g.seeker, told_(said, "toast").back()]])
 	s = rest(3); at = places_(s); g = play(s, "hide"); s.parts.carry.gone[1] = s.time + 1.0; s.request(2, "game_leave", []); s.request(3, "game_leave", []); run(s, 4.0); over_(s, at, "sold while it ended")

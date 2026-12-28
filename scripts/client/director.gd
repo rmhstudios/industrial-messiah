@@ -836,7 +836,7 @@ func _feast() -> void:
 ## `--shot ui`: the interface in every situation and every window, one picture each, over one still view. `--only main,map` takes just those,
 ## `--bg FILE` puts a picture behind it instead of the desert, which saves a minute. Add --pad x, --set-ui 1.4 or another resolution.
 const UI_WINDOWS := {build = 0, build_far = 8, research = 0, market = 0, fleet = 1, contracts = 2, charters = 3, buy = 4, map = 0, stores = 0, workshop = 0, deeds = 0, tablets = 0, tablets_name = 0, tablets_none = 0, games = 0, games_call = 0, crafter = 0, port = 0, pause = 0, rules = 0, chronicles = 0, invite = 0, crew = 0, like0 = 0, like1 = 1, like2 = 2, like3 = 3, like4 = 4, like5 = 5, set0 = 0, set1 = 1, set2 = 2, set3 = 3, set4 = 4, set5 = 5}
-const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "carried", "wade", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "game", "count", "seek", "blessed", "reading", "fruit", "curses", "voices", "silent", "dead_silent", "finale"]
+const UI_VIEWS := ["spawn", "early", "main", "more", "armed", "sword", "jaw", "place", "hang", "drive", "lift", "prompt", "carried", "wade", "toasts", "deed", "tip", "warn", "raid", "worm", "rank", "dead", "chat", "vote", "voted", "votes", "ask", "work_on", "game", "count", "seek", "blessed", "reading", "fruit", "curses", "voices", "silent", "dead_silent", "finale"]
 func _ui() -> void:
 	if a.has("room"):   # a window without a screen has no size, so the test says how much room there is
 		var z: PackedStringArray = a.room.split("x"); var wi := get_window(); wi.content_scale_factor = 1.0; wi.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE; wi.content_scale_size = Vector2i(int(z[0]), int(z[1])); await get_tree().process_frame; print("ROOM ", w.hud.root.size)
@@ -885,6 +885,7 @@ func _ui() -> void:
 			"rank": h.prophecy(9); secs = 1.4
 			"dead", "dead_silent": p.dead = true; m[2] = 0.0; m[4] = 7.0; if q == "dead_silent": Net.quiet = 99.0
 			"chat": h.toast("Ilyra   The harvester is full, I bring it home", "chat"); h.toast("Tahn   Serpent at the second field", "chat"); h._chat(true); h.chat.text = "On my way"
+			"ask", "work_on": w._on("vote", ["ui", Sabbath.question() if q == "ask" else Sabbath.work_on(), ["Yes", "No"], 45.0, true]); w.feature("votes").step(9.0)
 			"vote", "voted", "votes":
 				w._on("vote", ["ui", Data.GOAT.ask, ["Ilyra", "Tahn", "Bartholomew the Meek", "Nobody"] if q != "votes" else ["Ilyra", "Tahn", "Bartholomew the Meek", "Ruth", "Obadiah", "Noah", "Esther", "Dorcas", "Nobody"], 30.0, true]); w.feature("votes").step(9.0)
 				if q == "voted": w.feature("votes")._choose(2)

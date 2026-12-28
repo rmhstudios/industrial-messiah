@@ -13,6 +13,10 @@ var on_end: Array = []             ## Callables. A rest is over, however it ende
 func mod(key: String) -> float:
 	if phase == "rest" and key in STILL: return 0.0
 	return C.bless if key == "machines" and blessed() else 1.0
+## What it costs and what it gives: nobody has been asked it before.
+static func question() -> String: return "The seventh day. Let the machines rest %d minutes, and they run %d %% faster until the next?" % [roundi(C.rest / 60.0), faster()]
+static func work_on() -> String: return "Work on, and lose the blessing of %d %%?" % faster()
+static func faster() -> int: return roundi((C.bless - 1.0) * 100.0)   ## percent
 func blessed() -> bool: return till > 0 and (s.day() < till or s.day() == till and s.clock < C.clock)
 ## The next one that may still be kept.
 func next_day() -> int: var d := s.day(); return d if d % C.every == 0 and asked != d and s.clock < C.till else (d / C.every + 1) * C.every
@@ -21,12 +25,12 @@ func next_day() -> int: var d := s.day(); return d if d % C.every == 0 and asked
 func second() -> void:
 	if till > 0 and not blessed(): till = 0; s.mods_changed()
 	if phase != "" or s.day() % C.every != 0 or asked == s.day() or s.clock < C.clock or s.clock >= C.till or not s.raid.is_empty() or s.players.is_empty(): return
-	if _ask(KEY, "The seventh day. Rest?", _answered): phase = "ask"
+	if _ask(KEY, question(), _answered): phase = "ask"
 func _ask(key: String, question: String, done: Callable, silent := -1) -> bool: return s.parts.votes.ask(key, question, ["Yes", "No"], s.players.keys(), C.ask, done, silent)
 func _answered(i: int, _v: Vote) -> void:
 	phase = ""; asked = s.day(); if i == 0: begin()
 func request(_p: Sim.P, act: String, _a: Array) -> bool:
-	if act == "work_on" and phase == "rest" and time_left > C.late: _ask(WORK, "Work on?", _worked, 1)   # silence is No: one alone does not take the blessing from all
+	if act == "work_on" and phase == "rest" and time_left > C.late: _ask(WORK, work_on(), _worked, 1)   # silence is No: one alone does not take the blessing from all
 	return act == "work_on"
 func _worked(i: int, _v: Vote) -> void: if i == 0 and phase == "rest": _end(false)
 ## Nobody is left to answer: that is no answer, and whoever comes next is asked anew.

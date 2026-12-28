@@ -161,7 +161,7 @@ func _where(m: String) -> Array:
 		"study", "garage", "airfield", "workshop": var b: Factory.B = w.fac.station(m, p); if b: at = b.center(); n = Data.BUILDINGS[m].name
 		"miner", "smelter", "pad", "port": for b: Factory.B in w.fac.machines: if b.type == m and b.center().distance_to(p) < at.distance_to(p): at = b.center(); n = b.def.name
 		"harvester":
-			for e in w.ents.view.values(): if e.kind == "harvester" and e.pos.distance_to(p) < at.distance_to(p) and e.id != w.player.vehicle: at = e.pos; n = "Harvester"
+			for e in w.ents.view.values(): if e.kind == "harvester" and e.sub not in Data.LENT and e.pos.distance_to(p) < at.distance_to(p) and e.id != w.player.vehicle: at = e.pos; n = "Harvester"
 			if n == "": return _where("garage")
 		"wreck":
 			for e in w.ents.view.values(): if e.kind == "wreck" and e.pos.distance_to(p) < at.distance_to(p): at = e.pos; n = "Lost harvester"
@@ -213,7 +213,7 @@ func _hint() -> void:
 	elif p.build != "": t = "{hit} place, drag for a line     {turn} rotate     {done} done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
-	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth until the day is over"
+	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     {auto} autopilot     %s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
 	elif p.worm: t = "Look to steer     {use} let go"
 	elif p.aboard(): t = "{use} get off"
@@ -267,6 +267,14 @@ func _word(at: Vector2, t: String, px: int, c: Color) -> void:
 func _stake(q: Vector2, c: Color, r: float) -> void:   # a survey stake: cut square on top, the point at the place
 	for k in [[2.0, Color(UI.INK, 0.8)], [0.0, c]]: var e: float = r + k[0]; overlay.draw_colored_polygon(PackedVector2Array([q + Vector2(-e, -e), q + Vector2(e, -e), q + Vector2(e, 0), q + Vector2(0, e * 1.3), q + Vector2(-e, 0)]), k[1])
 ## The next step's place: a mark over it, or at the edge of the picture when you look elsewhere.
+## The mark of a gate: [where, the foot of its stem]. As long as the gate is in the picture the mark is lowered rather than let out of the
+## middle of it: a leap to the edge, just when you steer for the gate, says that it is somewhere else. The foot is INF when it is not.
+func _gate_mark(g: Array, d: float) -> Array:
+	var cam := w.player.cam; var at := w.terrain.at(g[0]); var low := at + Vector3.UP * 2.0; var top := at + Vector3.UP * (float(g[2]) + 14.0 * smoothstep(25.0, 90.0, d)); var room := _room()
+	if cam.is_position_behind(low) or cam.is_position_behind(top): return [Vector2.INF, Vector2.INF]
+	var foot := cam.unproject_position(low); return [cam.unproject_position(top).clamp(room.position, room.end), foot] if Rect2(Vector2.ZERO, overlay.size).has_point(foot) else [Vector2.INF, Vector2.INF]
+## Where a mark can hang without lying under a card.
+func _room() -> Rect2: return Rect2(Vector2(70, 230), (overlay.size - Vector2(390, 400)).max(Vector2.ONE))
 func _draw_goal(c: Vector2) -> void:
 	var g := goal(); if g.is_empty() or win != null or w.player.dead: return
 	var p := w.player; var cam := p.cam; var d: float = (g[0] as Vector2).distance_to(p.p2()); var to := _where(Data.OBJECTIVES[w.obj[0]].get("to", "")) if way == "" and not w.playing() else []
@@ -275,11 +283,13 @@ func _draw_goal(c: Vector2) -> void:
 		for i in n: var k := (i + k0) / n; var g3 := w.terrain.at(a.lerp(b2, k)) + Vector3.UP * 1.1; if not cam.is_position_behind(g3): overlay.draw_circle(cam.unproject_position(g3), clampf(90.0 / g3.distance_to(cam.global_position), 1.5, 5.0), Color(UI.SPICE, 0.9 * sin(k * PI)), true, -1, true)
 	if d < 5.0: return
 	var far := smoothstep(25.0, 90.0, d) if g.size() > 2 else 0.0   # a gate behind trees has to be found at a glance and at speed: its mark stands over them on a stem
-	var at := w.terrain.at(g[0]) + Vector3.UP * (float(g[2]) + 14.0 * far if g.size() > 2 else clampf(d * 0.04, 2.6, 9.0)); var back := cam.is_position_behind(at); var q := cam.unproject_position(at); var room := Rect2(Vector2(70, 230), overlay.size - Vector2(390, 400)); var t := Time.get_ticks_msec() * 0.001
-	if back or not room.has_point(q):
+	var room := _room(); var q := Vector2.INF; var foot := Vector2.INF; if g.size() > 2: var m := _gate_mark(g, d); q = m[0]; foot = m[1]
+	else: var at := w.terrain.at(g[0]) + Vector3.UP * clampf(d * 0.04, 2.6, 9.0); if not cam.is_position_behind(at): q = cam.unproject_position(at)
+	var t := Time.get_ticks_msec() * 0.001
+	if not q.is_finite() or not foot.is_finite() and not room.has_point(q):
 		var v := (Vector2(g[0].x - p.pos.x, g[0].y - p.pos.z)).rotated(p.yaw); v = Vector2(v.x, v.y * 0.6).normalized(); if absf(v.x) < 0.02: v.x = 0.02
 		var f := minf(room.size.x * 0.5 / absf(v.x), room.size.y * 0.5 / maxf(absf(v.y), 0.001)); q = room.get_center() + v * f; overlay.draw_colored_polygon(PackedVector2Array([q + v * 24.0, q + v * 14.0 + v.orthogonal() * 7.0, q + v * 14.0 - v.orthogonal() * 7.0]), UI.SPICE)
-	elif far > 0.0: var foot := cam.unproject_position(w.terrain.at(g[0]) + Vector3.UP * 2.0); for k in [[7.0, UI.INK], [3.0, UI.SPICE]]: overlay.draw_line(q, foot, Color(k[1], far * 0.85), k[0], true)
+	elif far > 0.0: for k in [[7.0, UI.INK], [3.0, UI.SPICE]]: overlay.draw_line(q, foot, Color(k[1], far * 0.85), k[0], true)
 	var b := fmod(t * 0.7, 1.0); var z := lerpf(1.0, 2.4, far); overlay.draw_arc(q, (7.0 + 12.0 * b) * z, 0, TAU, 32, Color(UI.SPICE, 0.7 * (1.0 - b)), 1.5 * z, true); _stake(q, UI.SPICE, 7.0 * z)
 	var say := "%s  %d m" % [g[1], d]; if g.size() < 3: _word(q + Vector2(0, 32), say, 15, UI.BONE); return
 	var px := int(lerpf(15.0, 24.0, far)); _word(q + Vector2(12.0 * z + UI.font("body", 600).get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5, px * 0.3), say, px, UI.BONE)   # beside it: over it stands the plate, under it the stem
@@ -638,7 +648,7 @@ func _go(quit: bool) -> void:
 	Net.stop(false); if quit: get_tree().quit()
 	else: Net.failed.emit("")
 ## Only on your own feet can you look at yourself.
-func _foot() -> bool: return not w.player.dead and w.player.vehicle == 0 and w.player.worm == 0 and w.player.on == 0
+func _foot() -> bool: return not w.player.dead and not w.player.only_eyes() and w.player.vehicle == 0 and w.player.worm == 0 and w.player.on == 0
 ## Returns how tall it is: what the host alone may do and the windows of features make it longer.
 func _pause(c: Control) -> float:
 	_head(c, "Paused" if not Net.online else "Menu"); var l := [["Return", close], ["Invite friends", open.bind("invite")]]; if _foot(): l.append(["Your likeness", open.bind("likeness")])

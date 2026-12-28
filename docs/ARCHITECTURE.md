@@ -24,6 +24,10 @@ One process can be server, client or both. The rules never know which.
 
 `Terrain`, `SpiceField` and `Factory` wrap native classes. `Factory.B` looks like a plain object, but `item`, `inv`, `out`, `active` and `prog` read from Rust. Set `recipe` and `filter` through `set_recipe` and the property, so the native side sees it.
 
+`Factory.hinder(id, cause, factor)` slows a single building or stream tile, 1.0 lets it go again. Several causes may hold the same one, the slowest counts. Use it for anything that slows one thing and not all of a kind: thorns do. What it held is forgotten with the building. Clients have to hear of it in a message of yours and call `w.builds.hinder` with the same cause and factor: between two reports the view of the goods goes on by the host's rule, and with another pace goods vanish and pop up on a full stream. Send word of a full stop (factor 0) no later than the stop itself.
+
+`NativeLand` knows how much life is left in every 8 m of the land. The host's (`sim.parts.land.nat`) is the one that counts: a twentieth of it moves on with every tick, machines are told what they stand on (`feel`), and only what changed is sent. A client has a copy (`w.feature("land").nat`), and the garden you see goes after that copy (`Garden.follow`) a little at a time. It never works out for itself what withers. To ask about a place: `sim.parts.land.at(p)`, in a test hold it with `fix(0.0)` and let it go with `fix(-1.0)`.
+
 Walls, floors and roofs live beside the tiles, in `Factory.shell`: one entry per tile and slot (floor, roof, west edge, north edge), so a machine and the room round it share a tile. `Factory.indoors` flood-fills from a tile, `Factory.kit` lists the pieces of a ready-made room. `Sim.ruins` remembers what was broken until someone mends it. Worlds from before 0.3 keep their hub, which counts as home.
 
 ## Client (`scripts/client`)
@@ -75,6 +79,9 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `pad_mode()`, `hint()` | While busy: the row of `Pad.MAP` the controller goes by, and the line at the bottom of the screen. `""` for the usual ones |
 | `foot(fig, at)` | A foot of a figure came down there, within 70 m of the camera |
 | `bench(type, card list)` | The window of the carpenter's shop (`"workshop"`) is built: cards of the feature under the usual ones |
+| `blow(at, way, most)` | A blade, a pick or a jawbone of yours came down, whether or not it met anybody. `w.blow` tells every feature |
+| `of_machine(b)`, `word(b)` | What stands in the head of the window of a machine, or null, and what stands behind the name of a building without one |
+| `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend |
 | `tip()` | On foot with free hands: one more key for the end of that usual row, where it makes sense, or `""` |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
@@ -157,6 +164,8 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `halo` | 0: no player's halo works. Raiders keep theirs | `_players`, request `shield`, `Player.command` |
 | `flight` | 0: nobody flies. Whoever is aloft has `Data.FOLD` seconds to come down | Request `enter`, `Sim._wings`, `Player._aim` |
 | `build_cost` | Materials to build, rounded up, never below the usual price because taking down gives that back. Mending stays | `Sim.cost_of`, `_build_room`, `World.build_cost` |
+| `land_heal` | How fast withered land heals | The part `land` |
+| `dry_gift` | What withered land gives machines. 0: it makes none faster | The part `land` |
 
 What differs from place to place or from recipe to recipe is not a mod. The feature changes that in its own part.
 

@@ -36,7 +36,7 @@ func step(dt: float) -> void:
 	if _holds and _in_hand(): _swing()
 func _smite() -> void:
 	var p := w.player; if p.dead or p.vehicle or p.worm or p.on: return
-	var o := p.p2(); var f := Vector2(-sin(p.yaw), -cos(p.yaw)); var peers := []; var ids := []; var at := Vector3.INF
+	w.blow(p.pos, p.fwd(), Data.LAND.thorn.blow); var o := p.p2(); var f := Vector2(-sin(p.yaw), -cos(p.yaw)); var peers := []; var ids := []; var at := Vector3.INF
 	for id: int in w.ents.people:
 		var a: Dictionary = w.ents.people[id]; if id == w.my_id or not a.has("at") or a.on or a.dead or a.vehicle or a.worm or w.ents.over.has(id) or not w.may_prank(id) or _rests(id): continue
 		if not _meets(o, f, a.at) or w.fac.wall(p.pos, a.at, false): continue   # nobody is shown a blow the host would refuse

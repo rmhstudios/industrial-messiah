@@ -75,6 +75,9 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | jawbone: `smitten [by, from, v, back]`, only to whoever flies. `back`: it was their own blow, turned upon them, and is neither parried nor answered. One swing is one line of news, so the host gathers the answers for up to a second | when it happens | 0, reliable |
 | client to host | bells: `cast_bells []` at a carpenter's shop, `pin_bells [peer]`, your own number while you kneel. See `scripts/sim/parts/bells.gd` | on use | 0, reliable |
 | host to client | bells: `bells [n]`, how many you have in hand. Only to you, because it would give away who pinned them. Answers both requests | when it happens | 0, reliable |
+| host to client | `land [cells]`: how much life is left in the land where that changed by more than 0.04, 3 bytes for each 8 m, at most 1200 bytes. Whoever joins gets all of it as the others have it (`parts.land.life`) | every 2 s, while something changes | 0, reliable |
+| host to client | `thorns [grown, gone]`: ids of the streams they grew over, and of those that are free again | when it happens | 0, reliable |
+| client to host | `thorns [ids]`: those your blow cleared, by what you see. They are gone at once, and stand again if the host has not said so after 3 s. It takes at most three of them, within 8 m of you | after a blow that met one | 0, reliable |
 | both | `look`: what somebody looks like, the bytes of `Look` | when it changes, at most twice a second, the last one always (`World.wear`) | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
 | host to client | the belly: `gulp [serpent, reach]`, only to whoever stands in its jaws. `reach`: metres they get, 0 out of a vehicle, where nobody can roll. To all: `swallowed [peer, serpent]`, `writhe [serpent, peer]`, `coughed [peer, from, v, how]` | when it happens | 0, reliable |

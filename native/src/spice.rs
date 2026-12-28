@@ -1,4 +1,5 @@
 //! Spice in the sand. One f32 per 8 m cell. What is taken grows back, never beyond what the cell held at the start.
+use crate::land::{green, NativeLand};
 use crate::noise::Noise;
 use crate::terrain::NativeTerrain;
 use godot::prelude::*;
@@ -81,13 +82,10 @@ impl NativeSpice {
     #[func] fn take(&mut self, p: Vector2, want: f32, radius: f32) -> f32 { self.take_at(p.x, p.y, want, radius) }
     /// The wind brings spice back: `part` of what every cell held at the start. Cells are only sent out when their tint changes.
     #[func]
-    fn grow(&mut self, part: f32) {
-        for k in 0..self.amt.len() {
-            let full = self.first[k]; let old = self.amt[k]; if old >= full { continue; }
-            let was = self.tint(k); let new = (old + full * part).min(full); self.amt[k] = new; self.left[self.erg[k] as usize - 1] += (new - old) as f64;
-            if !self.mark[k] && self.tint(k) != was { self.mark[k] = true; self.dirty.push(k as i32); }
-        }
-    }
+    fn grow(&mut self, part: f32) { self.regrow(|_| part); }
+    /// The same, and `more` of it again where the land is alive.
+    #[func]
+    fn grow_on(&mut self, part: f32, land: Gd<NativeLand>, more: f32) { let l = land.bind(); self.regrow(|k| part * (1.0 + more * l.life.get(k).map_or(0.0, |&v| green(v)))); }
     /// Best nearby cell for an automatic harvester: close, rich, and not where another one is heading.
     #[func]
     fn seek(&self, p: Vector2, avoid: PackedVector2Array) -> i64 {
@@ -123,4 +121,13 @@ impl NativeSpice {
         PackedByteArray::from(v)
     }
 }
-impl NativeSpice { fn tint(&self, k: usize) -> u8 { if self.first[k] <= 0.0 { 0 } else { let e = self.erg[k] as usize - 1; let full = self.total[e] as f32 / 400.0; ((self.amt[k] / self.first[k]) * (0.45 + 0.55 * (self.first[k] / full.max(0.01)).min(1.0)) * 255.0) as u8 } } }
+impl NativeSpice {
+    fn regrow(&mut self, part: impl Fn(usize) -> f32) {
+        for k in 0..self.amt.len() {
+            let full = self.first[k]; let old = self.amt[k]; if old >= full { continue; }
+            let was = self.tint(k); let new = (old + full * part(k)).min(full); self.amt[k] = new; self.left[self.erg[k] as usize - 1] += (new - old) as f64;
+            if !self.mark[k] && self.tint(k) != was { self.mark[k] = true; self.dirty.push(k as i32); }
+        }
+    }
+    fn tint(&self, k: usize) -> u8 { if self.first[k] <= 0.0 { 0 } else { let e = self.erg[k] as usize - 1; let full = self.total[e] as f32 / 400.0; ((self.amt[k] / self.first[k]) * (0.45 + 0.55 * (self.first[k] / full.max(0.01)).min(1.0)) * 255.0) as u8 } }
+}

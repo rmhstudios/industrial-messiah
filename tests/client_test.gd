@@ -146,6 +146,18 @@ func test_buildings_seen() -> void:
 	for i in ids: w.gone(i, false)
 	for i in 30: w.builds.update(0.2, w.player.pos)
 	ok(w.fac.all.size() == before, "all gone again: %d, then %d" % [before, w.fac.all.size()]); leave(w)
+func test_land_on_map() -> void:
+	var w := world(); await frames(2); var h = w.hud; h.open("map"); await frames(2); var said: Array = h.win.find_children("*", "Label", true, false).map(func(l): return l.text); ok("Alive" in said and "Withered" in said, "the map says which is which")
+	var a := UI.GROWN.get_luminance(); var b := UI.STRAW.get_luminance(); ok(absf(a - b) > 0.25, "light and dark, too: %.2f, %.2f" % [a, b]); ok(absf(UI.STRAW.h - UI.BAD.h) > 0.08, "and nobody takes it for a raider"); h.close(); leave(w)
+## Land in a staged picture is as it would be after a long time with all that stands there.
+func test_staged_land() -> void:
+	var w := world(); var s: Sim = Net.sim; var film = load("res://tools/trailer/shots.gd").new()
+	for q in ["film", "hub", "vista"]:
+		s.old_hub(); s.parts.land.fix(1.0); s.parts.land.fix(-1.0)
+		if q == "film": film.a = {trailer = film.shots().keys().filter(func(k): return film.shots()[k].get("base"))[0]}; film.prepare(s)
+		else: Director.prepare({shot = q, taken = "0.9"})
+		var a: PackedByteArray = s.parts.land.nat.bytes(); s.parts.land.settle(); ok(a == s.parts.land.nat.bytes() and a.count(255) < 64500, "%s is at rest, %d places whole" % [q, a.count(255)])
+	film.free(); leave(w)
 ## What you ask for shows at once. The host's word takes its place, or takes it back.
 func test_guess() -> void:
 	var w := world(true); await frames(2); var g := w.guess; var at := Vector2i(40, 40); var sim: Sim = Net.sim; Net.sim = null   # as a guest
@@ -163,6 +175,36 @@ func test_garden_seen() -> void:
 	w.garden.shake(c, 8.0, 1.0); for i in 30: w.garden.update(c + Vector3(i, 0, 0), 0.05); w.pool.update(0.05, c)
 	ok(w.pool.deep(c) >= 0.0 and is_finite(w.pool.deep(c)), "depth of water"); w.garden.update(c, 0.1, true); await frames(1); var kids := w.garden.get_child_count(); for i in 6: w.garden.update(c + Vector3(400.0 * (i % 2), 0, 0), 0.1, true); await frames(1)
 	w.garden.update(c, 0.1, true); await frames(1); ok(w.garden.get_child_count() <= kids * 1.2, "walking about piles nothing up: %d, then %d" % [kids, w.garden.get_child_count()]); leave(w)
+## Microseconds, the best of many: the neighbours on this machine say nothing about it.
+func _cheapest(q: Callable) -> float:
+	var best := INF; for i in 25: var t := Time.get_ticks_usec(); q.call(); best = minf(best, Time.get_ticks_usec() - t)
+	return best
+## Thorns stand where the host says, over their streams whichever way these turn, and go with them. Yours goes at once, and comes back when the host never heard of your blow.
+func test_thorns_seen() -> void:
+	var w := world(); await frames(2); var f = w.feature("land"); var at := Vector2i(150, 60); var ids := PackedInt32Array(); var none := PackedInt32Array(); for i in 40: ids.append((1 << 20) + i); w.placed([ids[i], "belt1", at + Vector2i(i % 20, i / 20 * 2), 0, 1.0, "", ""], false)
+	var seen := func() -> Array: var k: Array = f._row.keys(); k.sort_custom(func(x, y): return f._row[x][0] < f._row[y][0]); return k   # in the order of their rows
+	var right := func() -> bool: var k: Array = seen.call(); return f._mm.multimesh.visible_instance_count == k.size() and range(k.size()).all(func(i): return f._row[k[i]][0] == i and f._row[k[i]][1].is_equal_approx(f._place(k[i])))
+	w._on("thorns", [ids, none]); await frames(2); ok(seen.call().size() == 40 and right.call(), "all of them: %d" % seen.call().size())
+	var paces := func(id: int) -> Array: return [w.fac.pace(id), w.builds.belt_view.pace(id)]   # by the rules here, and as the view of the goods has it
+	w.builds.snapshot(w.fac.nat.belt_bytes()); ok(paces.call(ids[8]) == [0.5, 0.5], "goods under one go at half pace: %s" % [paces.call(ids[8])])
+	var had: Array = seen.call(); w._on("thorns", [none, PackedInt32Array([had[0]])]); await frames(2); ok(seen.call() == [had[39]] + had.slice(1, 39) and right.call(), "one goes, the last one takes its place and no other row changes")
+	# its stream turns, another is laid over one, one is taken away
+	var was: Transform3D = f._row[ids[5]][1]; w._on("bupd", [ids[5], 1, 1.0, "", "", 2, 0]); await frames(2); ok(not f._row[ids[5]][1].is_equal_approx(was) and right.call(), "it turns with its stream"); ok(paces.call(ids[5]) == [0.5, 0.5], "which stays as slow")
+	w.placed([1 << 21, "belt2", w.fac.all[ids[6]].pos, 0, 1.0, "", ""], false); await frames(2); ok(not ids[6] in seen.call() and right.call(), "another stream in its place has none"); w._on("thorns", [PackedInt32Array([1 << 21]), PackedInt32Array([ids[6]])]); await frames(2); ok(1 << 21 in seen.call() and right.call(), "until one grows there"); w.builds.snapshot(w.fac.nat.belt_bytes()); ok(paces.call(1 << 21) == [0.5, 0.5] and paces.call(ids[6]) == [1.0, -1.0], "the slow one is the new one: %s, %s" % [paces.call(1 << 21), paces.call(ids[6])])
+	w.gone(ids[7], false); await frames(2); ok(not ids[7] in seen.call() and right.call(), "nor has one that is gone")
+	# a blow
+	var a := w.terrain.at(w.fac.all[ids[30]].center() + Vector2(0, 1.2)); var many: int = seen.call().size()
+	f.blow(a, Vector3(0, 0, 1), 1); ok(seen.call().size() == many, "nothing behind you"); f.blow(a, Vector3(0, 0, -1), 1); await frames(1); ok(not ids[30] in seen.call() and not f.stands(ids[30]) and seen.call().size() == many - 1 and right.call(), "the one before you, at once"); ok(paces.call(ids[30]) == [0.5, 0.5], "goods wait for the host's word")
+	f.blow(a, Vector3(0, 0, -1), 1); await frames(1); ok(seen.call().size() == many - 2, "then the next one beside it"); f.blow(a, Vector3(0, 0, -1), 3); await frames(1); ok(seen.call().size() == many - 3, "and what is left in reach: %d" % (many - seen.call().size()))
+	w._on("thorns", [none, PackedInt32Array([ids[30]])]); ok(paces.call(ids[30]) == [1.0, 1.0], "then they rush on: %s" % [paces.call(ids[30])]); f.step(f.TRUST - 0.5); ok(seen.call().size() == many - 3, "it stays away while the host may be on its way"); f.step(1.0); ok(seen.call().size() == many - 1 and not ids[30] in seen.call() and right.call(), "refused: the others stand again, the one he cleared does not")
+	# as many as are ever shown, and more: a stroke and a change cost no more than with a few
+	var row := PackedInt32Array(); for i in 560: row.append((1 << 22) + i); w.placed([row[i], "belt1", Vector2i(-260 + i % 100, 150 + i / 100 * 2), 0, 1.0, "", ""], false)
+	var hit := func() -> void: f.blow(a + Vector3(0, 0, 60), Vector3(0, 0, -1), 1)
+	var pick := []; var turn := func() -> void: var one := PackedInt32Array([pick.pop_back()]); w._on("thorns", [none, one]); f.step(0.001); w._on("thorns", [one, none]); f.step(0.001)
+	pick.assign(seen.call()); var few := [_cheapest(hit), _cheapest(turn)]; w._on("thorns", [row, none]); await frames(2); ok(seen.call().size() == f.MOST and right.call(), "%d of %d are shown" % [seen.call().size(), f.thorns.size()]); pick.assign(seen.call()); var lots := [_cheapest(hit), _cheapest(turn)]
+	print("  a stroke ", few[0], " us, among 512 thorns ", lots[0], ", a change ", few[1], ", ", lots[1]); ok(lots[0] < few[0] * 3.0 + 40.0, "a stroke among them: %.0f us, %.0f before" % [lots[0], few[0]]); ok(lots[1] < few[1] * 3.0 + 60.0, "a change: %.0f us, %.0f before" % [lots[1], few[1]])
+	w._on("thorns", [none, PackedInt32Array(seen.call().slice(0, 20))]); await frames(2); ok(seen.call().size() == f.MOST and right.call(), "where some go, those that waited come: %d" % seen.call().size())
+	f.hello({thorns = PackedInt32Array([ids[2], 77])}); await frames(2); ok(seen.call() == [ids[2]] and right.call(), "greeted anew: %s" % [seen.call()]); ok(w.fac.hindered.keys() == [ids[2]] and paces.call(ids[2]) == [0.5, 0.5] and paces.call(ids[8]) == [1.0, 1.0], "and nothing else is slow"); leave(w)
 ## The light changes slowly the whole day, never by a jump, and there is always some.
 func test_day() -> void:
 	var w := world(); await frames(1); var last := Vector3.ZERO; var worst := 0.0; var dark := 9.0

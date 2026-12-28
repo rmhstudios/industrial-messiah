@@ -53,6 +53,25 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 | Bring friends | More people means a bigger garden, dearer research, larger raids. Anyone may join or leave at any time. A friend can be carried, thrown, laid in a stream and sold at the Tower of Babel, struck with the jawbone, or belled from behind. It costs them seconds, never progress. Everybody reads who did it, of bells only when they come off. A serpent swallows before it bites: wound it, sound a horn, or ride it and kneel. Whoever falls can be carried home and called forth with the whole pack, or raised where they lie with half. Alone all is as before |
 | Bells call | They ring with every step, and in the grass serpents hear them. Only who takes part in pranks can be belled, and nobody tells them: they come off after two seconds on their knees. A serpent the bells have called leaves everyone a quarter of their life. A crew that wants a serpent sends somebody with bells into the grass, on their own back if nobody else will |
 
+## To dress it or to subdue it
+
+"And the LORD God took the man, and put him into the garden of Eden to dress it and to keep it" (Genesis 2:15). "Be fruitful, and multiply, and replenish the earth, and subdue it" (Genesis 1:28). Both are commanded, and both win. Smoke, digging and the manna that is taken let the land wither, place by place. An olive grove heals it within 26 m, in ten minutes from dead to alive. What the land does goes by how much of it lives where a thing stands (`Data.LAND`):
+
+| | Living, over 0.65 | Withered, under 0.25 |
+|---|---|---|
+| Crafting machines | 6 % more comes out of the same goods | 12 % faster |
+| Dew lilies, wind flowers | 20 % more | 20 % less |
+| Fields | Grow back 25 % faster | |
+| Streams | | Thorns, half as fast under each |
+| People | Water lasts, wounds heal slowly | By day thirst as in full sun, in the shade too |
+| Shrines | | Half of their pilgrims stay away |
+
+From 0.65 down to 0.45 the gifts of living land fade, from there to 0.25 those of withered land come in. No place has both.
+
+**Thorns** grow over a stream about once in four minutes for every hundred streams on withered land, never over more than 6 % of them. One blow with anything clears one, the jawbone three, and a balm of Gilead those in its reach. None grows near a grove or under a roof.
+
+Neither way is the right one, and nobody is told off for either. Whoever dresses the garden pays in water, room and patience, whoever subdues it walks about with a blade. A crew can do both: groves at the shrines, smoke at the smelters. `tests/balance.sh` plays both ways for every crew and fails when one takes over 12 % longer than the other.
+
 ## Raids
 
 One every 33 to 48 minutes while no house is a friend. A house at a standing of 40 counts half, one at 80 hardly at all, down to a fourth of the raids (`Sim.hostility`). They do not get bigger for being rarer.

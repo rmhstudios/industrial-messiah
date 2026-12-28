@@ -53,6 +53,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **A friend can be brought back.** A serpent swallows whole: wound it, sound a ram's horn beside it, or ride it and kneel until it coughs. Whoever falls while a friend stands waits two minutes. Carry them to a bed or the cottage and kneel, and they rise with all they carried. Kneel where they lie, which takes longer, and half of it is lost. Whoever does not want to wait wakes in their bed with nothing.
 
+**Dress the garden or subdue it.** Olive groves heal the land around them, and machines give more there, while withered land makes them faster and grows thorns over your streams: both ways win.
+
 **After a disaster the crew votes who shall bear it.** Keys 1 to 9 answer once, then they are tools again. With a free pointer or the controller (hold View, B) you can change your mind. During a raid nobody is asked, only when it is over. Whoever is chosen wears horns until the next raid is over, an hour at most. Raiders go for them first, they are harder to wound and hit harder. The chief can turn pranks off in *World rules*, and everyone can stay out of them in the settings.
 
 **The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the menu has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.

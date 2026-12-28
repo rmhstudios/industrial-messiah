@@ -1,4 +1,5 @@
 extends Node
+const Door := preload("res://tests/door.gd")
 var fails := 0; var n := 0
 func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
@@ -115,11 +116,11 @@ class IdNet extends OldNet:
 	@rpc("any_peer", "reliable") func _hello(name_: String, version: String) -> void:
 		var id := multiplayer.get_remote_sender_id(); if ready_peers.has(id): return
 		if version.get_slice(" ", 0) != Data.VERSION: _turn_away(id, "Version mismatch: host runs %s" % Data.VERSION); return
-		sim.parts.clear(); _welcome(id, name_, version.get_slice(" ", 1))
+		var had := sim.parts.duplicate(); sim.parts.clear(); _welcome(id, name_, version.get_slice(" ", 1)); sim.parts.merge(had)   # the rules need them with the next second
 ## Two games in one: what the guest is told, "in" or why not, and "" if nobody answers it. Between real connections, since a call with an argument too many is lost there.
 func _knock(host: Node, guest: Node, id: String) -> String:
 	var said := [""]; for q in [["HallA", host], ["HallB", guest]]: var hall := Node.new(); hall.name = q[0]; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); q[1].name = "Net"; hall.add_child(q[1])
-	var port := randi_range(25000, 60000); host.dedicated = true; host.awake = true; host.host({seed = 5, name = "door"}, true, port); guest.who = id; guest.my_name = "Asher"
+	host.dedicated = true; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "door"}, true, p), ok); guest.who = id; guest.my_name = "Asher"
 	guest.message.connect(func(m, _d): if m == "welcome": said[0] = "in"); guest.failed.connect(func(t): said[0] = t); guest.join("127.0.0.1", port)
 	var end := Time.get_ticks_msec() + 5000; while said[0] == "" and Time.get_ticks_msec() < end: await get_tree().process_frame
 	if said[0] == "in": var p: Sim.P = host.sim.players.values()[0]; said[0] = "in as %s, %s" % [p.name, "known" if p.id == host.sim.folk_key(id) and p.id != "" else "not known"]
@@ -133,7 +134,7 @@ func _guest(port: int, name_: String, id: String, word := "") -> Array:
 func test_full() -> void:
 	var was: bool = Settings.temp; Settings.temp = true
 	for word in ["", "manna"]:
-		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port := randi_range(25000, 60000); host.host({seed = 5, name = "inn", lock = word}, true, port)
+		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "inn", lock = word}, true, p), ok)
 		var crew := []; for i in Data.MAX_PLAYERS: crew.append(await _guest(port, "P%d" % i, "%016x" % (16 + i), word))
 		ok(crew.all(func(g): return g[1] == "in") and host.sim.players.size() == 8, "a full crew: %s" % [crew.map(func(g): return g[1])])
 		var lost: Node = crew[3][0]; var line = lost.multiplayer.multiplayer_peer; lost.multiplayer.multiplayer_peer = null; for p: Sim.P in host.sim.players.values(): if p.name == "P3": p.heard = Time.get_ticks_msec() - 3000   # no goodbye: the host still believes in the line
@@ -143,6 +144,12 @@ func test_full() -> void:
 		line.close(); for q in crew + [back, ninth, twice]: q[0].get_parent().free()
 		hall.free()
 	Settings.temp = was
+## Somebody else has the port: the next one will do, and a guest comes in all the same. What is no matter of ports fails the test, once.
+func test_port_taken() -> void:
+	var was: bool = Settings.temp; Settings.temp = true; var New: GDScript = load("res://scripts/net.gd"); var other := PacketPeerUDP.new(); var said := []; var no := func(c: bool, what: String) -> void: said.append([c, what])
+	seed(7); var port := Door.open(func(p): return other.bind(p), ok); seed(7); var got: String = await _knock(New.new(), New.new(), "00000000000000aa"); ok(Door.tried > 1 and got == "in as Asher, known", "port %d is taken, %d tried: \"%s\"" % [port, Door.tried, got])
+	randomize(); other.close(); ok(Door.open(func(_p): return "No room", no) == 0 and Door.tried == 1 and said == [[false, "a port opens: No room"]], "no port helps there: %s" % [said])
+	said.clear(); ok(Door.open(func(_p): return ERR_CANT_CREATE, no) == 0 and said.size() == 1 and not said[0][0], "nor when all are in use: %s" % [said]); Settings.temp = was
 ## Old and new hosts and guests, all with the same number: whoever does not fit is told so, and nobody waits for ever.
 func test_hello() -> void:
 	var was: bool = Settings.temp; Settings.temp = true; var New: GDScript = load("res://scripts/net.gd"); var A := "00000000000000aa"; var V := Data.VERSION; var B: String = New.build(); var other: String = New.OTHER; ok(other.contains(V) and not other.contains("mismatch"), "in plain words: %s" % other); ok(B.length() == 8 and B == New.build() and not B.contains(" "), "a short word for this build: %s" % B)
@@ -156,7 +163,7 @@ func test_hello() -> void:
 func test_word() -> void:
 	var was: bool = Settings.temp; Settings.temp = true; var id := "%016x" % 77
 	for alone in [true, false]:
-		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = alone; host.awake = true; var port := randi_range(25000, 60000); host.host({seed = 5, name = "inn"}, true, port)
+		var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Inn"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = alone; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "inn"}, true, p), ok)
 		var s: Sim = host.sim; var c: Sim.P = s.players.get(1); var name := "a server" if alone else "a host who plays"
 		if c == null: c = s.join(9, "Cain")
 		else: ok(not c.fair, "the host before their world stands"); host.send("fair", [true])

@@ -27,4 +27,6 @@ func erg_at(p: Vector2) -> int: return nat.erg_at(p)
 ## Take up to `want` from claimed cells around p.
 func take(p: Vector2, want: float, radius: float) -> float: return nat.take(p, want, radius)
 func grow(part: float) -> void: nat.grow(part)
+## The same on land that is alive in some places, where more of it comes back.
+func grow_on(part: float, land: NativeLand) -> void: nat.grow_on(part, land, Data.LAND.field)
 func seek(p: Vector2, avoid: Array) -> int: return nat.seek(p, PackedVector2Array(avoid))

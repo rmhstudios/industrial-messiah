@@ -13,7 +13,7 @@ var mine := {}                     ## peer -> number of their beast in the herd
 var shy := {}                      ## id of a raider that a lion has made flinch -> true
 var _found := {}                   ## name of a person -> seconds their fox has searched
 var _due := 0.0; var _rng := RandomNumberGenerator.new(); var _rooms := PackedInt32Array(); var _shell := [0, 0]
-var _sent := {}; var _abed := {}; var _looked := {}; var _roared := {}; var _cried := {}; var _heard := {}   ## peer -> is the fox away, does it lie by their bed, when the dove and the lion were last asked. [peer, serpent] and peer -> warned
+var _sent := {}; var _abed := {}; var _looked := {}; var _roared := {}; var _cried := {}; var _heard := {}   ## peer -> is the fox away, where it lies by their bed, when the dove and the lion were last asked. [peer, serpent] and peer -> warned
 
 func _open() -> void:
 	if herd: return
@@ -41,12 +41,14 @@ static func _tags() -> RegEx:
 	if _re == null: _re = RegEx.create_from_string("\\[[^\\[\\]]*\\]|<[^<>]*>")
 	return _re
 func called(kind: String) -> String: return given[kind][0] if given.has(kind) else "a beast without a name"
+## The same at the head of a sentence, about somebody's own. The host may have taken the name away.
+func _own(kind: String) -> String: return given[kind][0] if given.has(kind) else "Your beast"
 static func many(n: String) -> String: return n + "s"
 ## Why this kind cannot be called that, or "".
 func _wrong(kind: String, name: String) -> String:
 	if name.length() < 2: return "Two letters at least"
 	var low := name.to_lower(); for k in given: if k != kind and given[k][0].to_lower() == low: return "That name is taken"
-	for p: Sim.P in s.players.values(): if not p.fair and clean(p.name).to_lower() == low: return "%s would rather not be a beast" % p.name
+	for p: Sim.P in s.players.values(): if not p.fair and clean(p.name).to_lower() == low: return ("%s would rather not be a beast" if p.out else "%s is still loading") % p.name   # who loads has not been asked yet
 	return ""
 func _ask(p: Sim.P, id: int) -> void:
 	var r := herd.row(id); if r.is_empty() or Vector2(r[1], r[2]).distance_to(p.p2()) > H.name + FAR: return
@@ -56,18 +58,23 @@ func _ask(p: Sim.P, id: int) -> void:
 ## Whatever they were finding a name for is free again.
 func _drop(p: Sim.P) -> void: for k in asks.keys(): if asks[k][0] == p.peer: asks.erase(k)
 func _give(p: Sim.P, kind: String, text: String) -> void:
-	if not asks.has(kind) or asks[kind][0] != p.peer: return
+	if not kind in KINDS: return
+	if given.has(kind): if given[kind][1] != p.name: s.toast("It is called %s by now" % called(kind), "bad", p.peer)
+	if given.has(kind): return
+	if not asks.has(kind) or asks[kind][0] != p.peer: s.toast("You took too long to find a name", "bad", p.peer); return
 	var name := clean(text); var no := _wrong(kind, name); if no != "": s.toast(no, "bad", p.peer); return
-	asks.erase(kind); given[kind] = [name, p.name, s.day()]; s.emit.call("named", [kind, name, p.name], 0); s.happen("named", p.name, [kind, name])
+	asks.erase(kind); given[kind] = [name, p.name, s.day()]; _told(kind, p); s.happen("named", p.name, [kind, name])
 ## The host puts right what somebody called it, or takes the name away.
 func _rename(p: Sim.P, kind: String, text: String) -> void:
 	if p != s.chief() or not kind in KINDS: return
 	if text == "":
-		if given.erase(kind): s.emit.call("named", [kind, "", p.name], 0)
+		if given.erase(kind): _told(kind, p)
 		return
 	var name := clean(text); var no := _wrong(kind, name); if no != "": s.toast(no, "bad", p.peer); return
 	var was: Array = given.get(kind, ["", p.name, s.day()]); if was[0] == name: return
-	asks.erase(kind); given[kind] = [name, was[1], was[2]]; s.emit.call("named", [kind, name, p.name], 0)
+	asks.erase(kind); given[kind] = [name, was[1], was[2]]; _told(kind, p)
+## Names go out here and in `hello`, not in every `state`. p: whose doing it was.
+func _told(kind: String, p: Sim.P) -> void: var g: Array = given.get(kind, ["", "", 0]); s.emit.call("named", [kind, g[0], p.name, g[1], g[2]], 0)
 
 # ---------------------------------------------------------------- one of their own
 func _tame(p: Sim.P, id: int) -> void:
@@ -100,7 +107,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 # ---------------------------------------------------------------- they live
 func tick(dt: float) -> void:
 	_open(); for k in asks.keys(): asks[k][1] -= dt; if asks[k][1] <= 0.001: asks.erase(k)
-	_due += dt; if _due > 0.199: herd.step(_due, s.clock, s.fac.nat, _shut(), _folk(), _scares()); _due = 0.0
+	_due += dt; if _due > 0.199: herd.alarm(not s.raid.is_empty()); herd.step(_due, s.clock, s.fac.nat, _shut(), _folk(), _scares()); _due = 0.0
 	for peer: int in mine:
 		var p: Sim.P = s.players[peer]; var id: int = mine[peer]
 		match tame[p.name]:
@@ -125,14 +132,16 @@ func _shut() -> PackedInt32Array:
 func second() -> void:
 	_open(); if shy: for id in shy.keys(): if not s.ents.has(id): shy.erase(id)
 	for k in _cried.keys(): if not s.ents.has(k[1]): _cried.erase(k)
-	var night := s.clock > 0.80 or s.clock < 0.24; for peer: int in mine: _rest(s.players[peer], mine[peer], night)
+	var night := (s.clock > H.night.x or s.clock < H.night.y) and s.raid.is_empty(); for peer: int in mine: _rest(s.players[peer], mine[peer], night)
 	_prick()
-## By the bed of its person for the night, as long as they are not far from it.
+## By the bed of its person for the night, as long as they are not far from it and there is no raid. Asked again each second: there may be another bed,
+## or something built beside it.
 func _rest(p: Sim.P, id: int, night: bool) -> void:
-	var b: Factory.B = s.fac.all.get(s.beds.get(p.name, 0)); var there := night and afoot(p) and b != null and b.kind == "bed" and b.center().distance_to(p.p2()) < G.bed; if there == _abed.has(p.peer): return
-	if not there: _abed.erase(p.peer); herd.bed(id, Vector2.INF); return
-	_abed[p.peer] = true; var at := b.center(); for d: Vector2i in Factory.DIRS: var t := b.pos + d; if s.fac.at(t) == null and s.fac.edge(b.pos, t) == null: at += Vector2(d) * 1.4; break
-	herd.bed(id, at)
+	var b: Factory.B = s.fac.all.get(s.beds.get(p.name, 0)); var there := night and afoot(p) and b != null and b.kind == "bed" and b.center().distance_to(p.p2()) < G.bed
+	if not there: if _abed.erase(p.peer): herd.bed(id, Vector2.INF)
+	if not there: return
+	var at := b.center(); for d: Vector2i in Factory.DIRS: var t := b.pos + d; if s.fac.at(t) == null and s.fac.edge(b.pos, t) == null: at += Vector2(d) * 1.4; break
+	if _abed.get(p.peer) != at: _abed[p.peer] = at; herd.bed(id, at)
 func pack_room(p: Sim.P) -> int: return G.ass if helper(p, "ass") else 0
 ## Not above what thirst leaves them, like everything else that mends.
 func _mend(p: Sim.P, id: int, dt: float) -> void:
@@ -146,22 +155,24 @@ func _scout(p: Sim.P) -> void:
 ## On open land the fox searches. It runs ahead shortly before the time is over, and is back with what it has found when it is. With no room
 ## in the pack it waits.
 func _search(p: Sim.P, id: int, dt: float) -> void:
-	if not afoot(p) or p.inside or p.p2().distance_to(s.home()) <= Data.PLATEAU_R: return
+	if not afoot(p): _sent.erase(p.peer); return   # the fox has given it up, too
+	if p.inside or p.p2().distance_to(s.home()) <= Data.PLATEAU_R: return
 	var t: float = minf(_found.get(p.name, 0.0) + dt, G.fox.every); _found[p.name] = t
 	if t >= G.fox.every - G.fox.away and not _sent.has(p.peer): _sent[p.peer] = true; herd.errand(id, p.p2() + Vector2(-sin(p.yaw), -cos(p.yaw)) * G.fox.ahead, G.fox.stay)
 	var room := s.pack_max(p) - p.load(); if t < G.fox.every - 0.001 or room <= 0: return
 	_found[p.name] = 0.0; _sent.erase(p.peer); var item: String = ["ore_fe", "ore_cu"][_rng.randi() % 2]; var n: int = G.fox.ore; if s.level >= G.fox.rank and _rng.randf() < G.fox.luck: item = "gear"; n = G.fox.gear
-	n = mini(n, room); p.pack[item] = p.pack.get(item, 0) + n; s.toast("%s brought %d %s" % [called("fox"), n, Data.ITEMS[item].name.to_lower()], "good", p.peer)
+	n = mini(n, room); p.pack[item] = p.pack.get(item, 0) + n; s.toast("%s brought %d %s" % [_own("fox"), n, Data.ITEMS[item].name.to_lower()], "good", p.peer)
+## Not of the kinds "worm" and "raid": the hud makes a headline of those and cuts them up, and names may hold anything.
 ## A serpent comes up in 8 seconds. One that a lure has called never does, it rushes past.
 func _cry(p: Sim.P, id: int) -> void:
 	for e: Sim.Ent in s.ents.values():
 		if e.kind != "worm" or e.state != "approach" or e.home != 0 or _cried.has([p.peer, e.id]) or p.dead > 0.0 or e.target.distance_to(p.p2()) > G.raven.near: continue
 		var d := e.pos.distance_to(e.target); if maxf(0.0, d - 60.0) / 15.0 + (minf(d, 60.0) - 5.0) / 20.0 > G.raven.before: continue
-		_cried[[p.peer, e.id]] = true; s.toast("%s cries out. A serpent is under you" % called("raven"), "worm", p.peer); s.fx("raven", s.terrain.at(_at(id)))
+		_cried[[p.peer, e.id]] = true; s.toast("%s cries out. A serpent is under you" % _own("raven"), "bad", p.peer); s.fx("raven", s.terrain.at(_at(id)))
 ## The hare hears a raid before its horn is blown.
 func _prick() -> void:
 	var pace := s.hostility() * s.mod("raids"); if s.raid or s.level < 3 or pace <= 0.0 or s.raid_t / pace > G.hare: _heard.clear(); return
-	for peer: int in mine: var p: Sim.P = s.players[peer]; if helper(p, "hare") and not _heard.has(peer): _heard[peer] = true; s.toast("%s pricks up its ears. A raid in a minute" % called("hare"), "raid", peer)
+	for peer: int in mine: var p: Sim.P = s.players[peer]; if helper(p, "hare") and not _heard.has(peer): _heard[peer] = true; s.toast("%s pricks up its ears. A raid in a minute" % _own("hare"), "bad", peer)
 ## Whom raiders flinch at, [x, z, reach] each: those on foot with their lion beside them. native/src/foes.rs asks it where a blow begins.
 func lions() -> PackedVector3Array:
 	var r := PackedVector3Array()
@@ -177,10 +188,11 @@ func flinched(e: Sim.Ent) -> void:
 # ---------------------------------------------------------------- told and kept
 func swift(p: Sim.P) -> PackedByteArray: return herd.rows(p.p2(), H.hear) if herd else PackedByteArray()
 func state() -> Dictionary:
-	if given.is_empty() and mine.is_empty(): return {}
 	var l := {}; for peer: int in mine: l[peer] = [mine[peer], tame[s.players[peer].name]]
-	return {names = given, tame = l}
-func hello(_p: Sim.P) -> Dictionary: return state()
+	return {tame = l} if l else {}
+func hello(_p: Sim.P) -> Dictionary:
+	var d := state(); if given: d.names = given
+	return d
 func keep() -> Dictionary: return {names = given.duplicate(true), tame = tame.duplicate(), fox = _found.duplicate()} if given or tame else {}
 func take(d: Dictionary) -> void:
 	given = {}; tame = {}; _found = {}; asks = {}

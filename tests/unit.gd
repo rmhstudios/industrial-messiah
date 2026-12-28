@@ -2942,7 +2942,7 @@ func test_herd_same() -> void:
 	var s := sim(); s.parts.land.fix(1.0); var two := [herd_of(s, 9), herd_of(s, 9)]; var three := herd_of(s, 10)
 	for h: NativeHerd in two + [three]: graze(h, s, 60.0, [[1, 300, 0, 1]]); h.scare(Vector2(400, 0), 60.0); graze(h, s, 20.0, [[1, 300, 0, 1]])
 	var eye := Vector2(300, 0); ok(two[0].rows(eye, 250.0) == two[1].rows(eye, 250.0) and two[0].count() > 0, "the same seed, the same beasts"); ok(three.rows(eye, 250.0) != two[0].rows(eye, 250.0), "another, others")
-	var b: PackedByteArray = two[0].rows(eye, 250.0); ok(b.size() == 4 + 10 * two[0].near(eye, 250.0).size() and absf(b.decode_float(0) - 80.0) < 0.01, "%d bytes, stamped %.1f" % [b.size(), b.decode_float(0)]); ok(two[0].rows(Vector2(-900, 0), 250.0).is_empty(), "nothing for whoever is far")
+	var b: PackedByteArray = two[0].rows(eye, 250.0); ok(b.size() == 4 + 10 * two[0].near(eye, 250.0).size() and absi(b.decode_u32(0) - 80000) < 5, "%d bytes, stamped %d ms" % [b.size(), b.decode_u32(0)]); ok(two[0].rows(Vector2(-900, 0), 250.0).is_empty(), "nothing for whoever is far")
 ## Ada and Bo beside two hinds nobody has named, with everything said to them kept.
 func eden_(names: Array, kind := "hart", n := 2) -> Array:
 	var q := crew_(names); var s: Sim = q[0]; s.storm_t = 1e9; s.rogue_t = 1e9; s.parts.beasts._open(); var o := open_ground(s, Vector2(300, 0), 40.0); for p: Sim.P in s.players.values(): p.pos = s.terrain.at(o + Vector2(p.peer, 0)); p.pack = {}
@@ -2956,7 +2956,7 @@ func test_name_race() -> void:
 	s.request(1, "name_ask", [id]); s.request(2, "name_ask", [id + 1]); var n := told_(said, "naming")
 	ok(n.size() == 2 and n[0] == ["naming", ["hart", true, "A", 40.0], 1] and n[1] == ["naming", ["hart", false, "A", 40.0], 2], "one of them may, the other hears who: %s" % [n]); said.clear()
 	s.request(2, "name_give", ["hart", "Bob"]); ok(b.given.is_empty(), "not from who may not"); s.request(1, "name_give", ["hart", "Kevin"])
-	ok(b.given == {hart = ["Kevin", "A", 1]} and told_(said, "named") == [["named", ["hart", "Kevin", "A"], 0]], "named once, for all: %s" % [b.given]); ok(heard.told.filter(func(x): return x[0] == "named") == [["named", "A", ["hart", "Kevin"]]], "and told: %s" % [heard.told])
+	ok(b.given == {hart = ["Kevin", "A", 1]} and told_(said, "named") == [["named", ["hart", "Kevin", "A", "A", 1], 0]], "named once, for all: %s" % [b.given]); ok(heard.told.filter(func(x): return x[0] == "named") == [["named", "A", ["hart", "Kevin"]]], "and told: %s" % [heard.told])
 	s.request(1, "name_give", ["hart", "Karl"]); ok(b.given.hart[0] == "Kevin", "once"); said.clear(); s.request(2, "name_ask", [id]); ok(said.is_empty() and b.asks.is_empty(), "it has a name")
 	# who is silent, gives up or leaves
 	b.given.clear(); s.request(1, "name_ask", [id]); run(s, 39.0); s.request(2, "name_ask", [id]); ok(b.asks.hart[0] == 1, "still theirs after 39 s"); run(s, 1.4); s.players[2].pos = s.terrain.at(beast_at(b.herd, id)); s.request(2, "name_ask", [id]); ok(b.asks.has("hart") and b.asks.hart[0] == 2, "free after 40 s")
@@ -2971,14 +2971,25 @@ func test_name_clean() -> void:
 	s.request(1, "name_ask", [q[3]]); said.clear()
 	for w in ["\u200b", "x", "", "[b][/b]"]: s.request(1, "name_give", ["hart", w]); ok(bad.call() == "Two letters at least" and b.given.is_empty() and b.asks.has("hart"), "too short: " + w)
 	b.given.fox = ["Kevin", "Bo", 1]; s.request(1, "name_give", ["hart", " KEVIN"]); ok(bad.call() == "That name is taken" and not b.given.has("hart"), "taken")
-	s.players[2].fair = false; s.request(1, "name_give", ["hart", "bO"]); ok(bad.call() == "Bo would rather not be a beast" and not b.given.has("hart"), "Bo said no")
-	s.players[2].fair = true; s.request(1, "name_give", ["hart", "bO"]); ok(b.given.hart[0] == "bO", "Bo does not mind")
+	s.players[2].fair = false; s.request(1, "name_give", ["hart", "bO"]); ok(bad.call() == "Bo is still loading" and not b.given.has("hart"), "Bo has not said anything yet")
+	s.request(2, "fair", [false]); said.clear(); s.request(1, "name_give", ["hart", "bO"]); ok(bad.call() == "Bo would rather not be a beast" and not b.given.has("hart"), "Bo said no")
+	s.request(2, "fair", [true]); said.clear(); s.request(1, "name_give", ["hart", "bO"]); ok(b.given.hart[0] == "bO", "Bo does not mind")
+## Whoever types for too long hears it. Who presses twice does not.
+func test_name_late() -> void:
+	var q := eden_(["A", "B"]); var s: Sim = q[0]; var said: Array = q[1]; var b: Beasts = q[2]; s.request(1, "name_ask", [q[3]]); run(s, 40.4); said.clear()
+	s.request(1, "name_give", ["hart", "Kevin"]); ok(b.given.is_empty() and told_(said, "toast") == [["toast", ["You took too long to find a name", "bad"], 1]], "too late, and told so: %s" % [said])
+	s.players[1].pos = s.terrain.at(beast_at(b.herd, q[3])); s.request(1, "name_ask", [q[3]]); s.request(1, "name_give", ["hart", "Kevin"]); said.clear(); s.request(1, "name_give", ["hart", "Kevin"]); ok(said.is_empty(), "twice is no fault: %s" % [said])
+	s.request(2, "name_give", ["hart", "Bob"]); ok(told_(said, "toast") == [["toast", ["It is called Kevin by now", "bad"], 2]], "somebody else was quicker: %s" % [said])
+## Names are told when they change and to whoever comes, not twice a second.
+func test_name_told() -> void:
+	var q := eden_(["A", "B"]); var s: Sim = q[0]; var b: Beasts = q[2]; b.given.hart = ["Kevin", "B", 3]; ok(not s.slow_state().parts.has("beasts"), "nothing in every state: %s" % [s.slow_state().parts.get("beasts")])
+	ok(s.welcome(2).parts.beasts.names == {hart = ["Kevin", "B", 3]}, "whoever comes knows them"); var id := own_(s, 1, "hart", "Kevin"); ok(s.slow_state().parts.beasts == {tame = {1: [id, "hart"]}}, "only whose is whose: %s" % [s.slow_state().parts.beasts]); ok(s.welcome(2).parts.beasts.tame == {1: [id, "hart"]}, "and that, too")
 func test_name_host() -> void:
 	var q := eden_(["A", "B"]); var s: Sim = q[0]; var said: Array = q[1]; var b: Beasts = q[2]; b.given.hart = ["Kevin", "B", 3]
 	s.request(2, "name_set", ["hart", "Rude"]); s.request(2, "name_set", ["hart", ""]); ok(b.called("hart") == "Kevin" and told_(said, "named").is_empty(), "only the host")
-	s.request(1, "name_set", ["hart", "Carl"]); ok(b.given.hart == ["Carl", "B", 3] and told_(said, "named")[-1] == ["named", ["hart", "Carl", "A"], 0], "who named it stays: %s" % [b.given]); s.request(1, "name_set", ["unicorn", "Carla"]); ok(b.given.size() == 1, "no such beast")
+	s.request(1, "name_set", ["hart", "Carl"]); ok(b.given.hart == ["Carl", "B", 3] and told_(said, "named")[-1] == ["named", ["hart", "Carl", "A", "B", 3], 0], "who named it stays: %s" % [b.given]); s.request(1, "name_set", ["unicorn", "Carla"]); ok(b.given.size() == 1, "no such beast")
 	var saved: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var u := Sim.from_save(saved); ok(u.parts.beasts.given == b.given, "saved")
-	s.request(1, "name_set", ["hart", ""]); ok(b.called("hart") == "a beast without a name" and told_(said, "named")[-1][1] == ["hart", "", "A"], "taken away"); s.request(2, "name_ask", [q[3]]); ok(b.asks.has("hart"), "and free for all"); ok(b.keep().is_empty(), "nothing to keep")
+	s.request(1, "name_set", ["hart", ""]); ok(b.called("hart") == "a beast without a name" and told_(said, "named")[-1][1] == ["hart", "", "A", "", 0], "taken away"); s.request(2, "name_ask", [q[3]]); ok(b.asks.has("hart"), "and free for all"); ok(b.keep().is_empty(), "nothing to keep")
 	for d in [{names = 5, tame = [], fox = "x"}, {names = {unicorn = ["Ab", "B", 1], hart = ["x", "B", 1], fox = ["Ok", 5, 1], raven = 6, dove = ["[b]Fine", "B", 2], ass = ["fine", "B", 2]}, tame = {A = "unicorn", B = 5, C = "fox"}, fox = {C = NAN, A = 5.0}}]: b.take(d)
 	ok(b.given == {dove = ["Fine", "B", 2]} and b.tame == {C = "fox"} and b._found.is_empty(), "strange saves: %s %s" % [b.given, b.tame])
 func test_tame() -> void:
@@ -2993,10 +3004,39 @@ func test_tame() -> void:
 	# the night
 	b = u.parts.beasts; var bed := Vector2i(20, 20); for x in range(8, 40): if u.fac.can_place("bed", Vector2i(x, 12)) == "": bed = Vector2i(x, 12); break
 	var k := u.fac.add("bed", bed, 0); u.beds.A = k.id; p.pos = u.terrain.at(k.center() + Vector2(6, 0)); u.clock = 0.9; run(u, 30.0); var at := beast_at(b.herd, b.mine[1]); ok(at.distance_to(k.center()) < 2.5 and b.herd.row(b.mine[1])[4] == 4.0, "it lies by the bed: %.1f m" % at.distance_to(k.center()))
-	u.clock = 0.3; p.pos = u.terrain.at(k.center() + Vector2(14, 0)); run(u, 8.0); ok(beast_at(b.herd, b.mine[1]).distance_to(p.p2()) < 5.0, "up in the morning"); 
+	u.clock = 0.3; p.pos = u.terrain.at(k.center() + Vector2(14, 0)); run(u, 8.0); ok(beast_at(b.herd, b.mine[1]).distance_to(p.p2()) < 5.0, "up in the morning")
 	# who lies dead or sits somewhere is waited for
 	id = b.mine[1]; at = beast_at(b.herd, id); p.dead = 50.0; p.pos += Vector3(40, 0, 0); run(u, 5.0); ok(beast_at(b.herd, id).distance_to(at) < 0.1 and b.herd.row(id)[4] == 4.0, "it lies where they fell"); p.dead = 0.0; p.on = 77; ok(not b.afoot(p), "not in a belly"); p.on = -2; ok(b.afoot(p), "over a friend's shoulder it can come along"); p.on = 0; run(u, 8.0); ok(beast_at(b.herd, id).distance_to(p.p2()) < 5.0, "and comes again")
 	u.request(1, "send_off", []); ok(b.mine.is_empty() and b.tame.is_empty() and b.herd.row(id)[5] == 0.0, "wild again")
+## A bed in the open for the first of them, and night.
+func night_(s: Sim, near: Vector2) -> Factory.B:
+	var at := Vector2i((near / 2.0).floor()); while s.fac.at(at) != null: at.x += 1
+	var k := s.fac.add("bed", at, 0); s.beds.A = k.id; s.clock = 0.9; return k
+func test_errand_night() -> void:
+	var q := eden_(["A"]); var s: Sim = q[0]; var b: Beasts = q[2]; var p: Sim.P = s.players[1]; var id := own_(s, 1, "dove", "Coo"); var o := Data.erg_center(0); for i in 24: var c := Data.erg_center(0) + Vector2.from_angle(i) * i * 4.0; if s.spice.nat.richest(c, 150.0).distance_to(c) > 60.0: o = c; break
+	var k := night_(s, o)
+	p.pos = s.terrain.at(k.center() + Vector2(5, 0)); run(s, 20.0); var lies := func() -> bool: return b.herd.row(id)[4] == 4.0 and beast_at(b.herd, id).distance_to(s.fac.all[s.beds.A].center()) < 2.5
+	ok(lies.call(), "asleep"); var best := s.spice.nat.richest(p.p2(), 150.0); s.request(1, "scout", []); var near := 1e9; for i in 250: s.tick(); p.water = 100.0; near = minf(near, beast_at(b.herd, id).distance_to(best))
+	ok(near < 6.0, "it gets up and goes there: %.1f m" % near); run(s, 25.0); ok(lies.call(), "and lies down again: %s" % [b.herd.row(id)])
+	# nobody waits for it any more
+	run(s, 11.0); s.request(1, "scout", []); run(s, 1.0); p.dead = 30.0; run(s, 2.0); var at := beast_at(b.herd, id); run(s, 8.0); ok(beast_at(b.herd, id).distance_to(at) < 0.1 and at.distance_to(best) > 20.0, "it stays where it is when they fall"); p.dead = 0.0; s.clock = 0.4; p.pos = s.terrain.at(k.center() + Vector2(5, 0)); near = 1e9
+	run(s, 6.0); for i in 100: s.tick(); near = minf(near, beast_at(b.herd, id).distance_to(p.p2()))
+	ok(near < 5.0 and beast_at(b.herd, id).distance_to(p.p2()) < 5.0, "and with them afterwards")
+	# the fox, abed when its time comes
+	q = eden_(["A"]); s = q[0]; b = q[2]; p = s.players[1]; id = own_(s, 1, "fox", "Todd"); k = night_(s, q[4]); p.pos = s.terrain.at(k.center() + Vector2(5, 0)); run(s, 20.0); b._found.A = 291.0; var far := 0.0; for i in 100: s.tick(); far = maxf(far, beast_at(b.herd, id).distance_to(k.center()))
+	ok(far > 15.0 and p.load() > 0, "it runs %.1f m ahead and finds something" % far)
+## Lion and lamb stay with whoever defends the base at night.
+func test_raid_night() -> void:
+	for kind in ["lion", "lamb"]:
+		var q := eden_(["A"], "hart", 3); var s: Sim = q[0]; var b: Beasts = q[2]; var p: Sim.P = s.players[1]; var id := own_(s, 1, kind, "Leo"); var k := night_(s, q[4]); p.pos = s.terrain.at(k.center() + Vector2(10, 0)); run(s, 20.0); ok(b.herd.row(id)[4] == 4.0 and beast_at(b.herd, id).distance_to(k.center()) < 2.5, "%s sleeps" % kind)
+		s.raid = {house = 0, state = "warn", t = 1e9, ang = 0.0, budget = 1.0, lost = 0}; run(s, 6.0); ok(beast_at(b.herd, id).distance_to(p.p2()) < 4.0, "%s is up: %.1f m" % [kind, beast_at(b.herd, id).distance_to(p.p2())]); var lying := all_beasts(b.herd).filter(func(i): return b.herd.row(i)[4] == 4.0); ok(lying.is_empty(), "nobody lies down: %d do" % lying.size())
+		p.dead = 1e3; run(s, 2.0); ok(b.herd.row(id)[4] == 0.0, "nor beside the fallen"); p.dead = 0.0; s.raid = {}; run(s, 12.0); ok(b.herd.row(id)[4] == 4.0 and beast_at(b.herd, id).distance_to(k.center()) < 2.5, "%s lies down again" % kind)
+## Built upon, or with another bed: it does not stay where it was.
+func test_beast_moves() -> void:
+	var q := eden_(["A"]); var s: Sim = q[0]; var b: Beasts = q[2]; var p: Sim.P = s.players[1]; var id := own_(s, 1, "lamb", "Kevin"); run(s, 4.0); var at := beast_at(b.herd, id); p.moving = false
+	s.fac.add("smelter", Vector2i((at / 2.0).floor()), 0); run(s, 0.5); var on := beast_at(b.herd, id); ok(s.fac.nat.id_at(int(floorf(on.x / 2.0)), int(floorf(on.y / 2.0))) == 0 and on.distance_to(at) < 8.0, "out of the machine at once: %s, %s" % [at, on])
+	var k := night_(s, p.p2() + Vector2(0, 14)); run(s, 15.0); ok(beast_at(b.herd, id).distance_to(k.center()) < 2.5, "by the bed"); var l := night_(s, k.center() + Vector2(14, 0)); run(s, 15.0); on = beast_at(b.herd, id); ok(l.id != k.id and on.distance_to(l.center()) < 2.5, "by the new one the same night: %.1f m" % on.distance_to(l.center()))
+	s.fac.add("crate", Vector2i((on / 2.0).floor()), 0); run(s, 4.0); at = beast_at(b.herd, id); ok(at.distance_to(on) > 0.5 and at.distance_to(l.center()) < 2.5 and b.herd.row(id)[4] == 4.0, "on another side of it: %.1f m" % at.distance_to(l.center()))
 ## Each of them does what it is said to, and no more.
 func test_help_pack() -> void:
 	var q := eden_(["A"]); var s: Sim = q[0]; var b: Beasts = q[2]; var p: Sim.P = s.players[1]; ok(s.pack_max(p) == Data.PACK, "120 for all"); own_(s, 1, "ass", "Bill"); ok(s.pack_max(p) == 180, "180 with an ass"); var fe: int = s.storage.ore_fe
@@ -3010,7 +3050,7 @@ func test_help_fox() -> void:
 	for i in 15010: p.water = 100.0; p.hp = 100.0; s.tick(); if p.pack: got.append(p.pack.duplicate()); p.pack = {}
 	ok(got.size() == 5 and got.all(func(x): return x in [{ore_fe = 3}, {ore_cu = 3}, {gear = 19}]), "five finds in 1500 s: %s" % [got]); ok(told_(said, "toast").filter(func(x): return x[1][0].begins_with("Todd brought ")).size() == 5, "and says so")
 	p.pack = {plate = 119}; for i in 3010: p.water = 100.0; s.tick()
-	ok(p.load() == 120, "no more than fits: %s" % [p.pack]); p.pack = {}; p.pos = s.terrain.at(Vector2(0, 40)); for i in 4000: s.tick()
+	ok(p.load() == 120, "no more than fits: %s" % [p.pack]); b.given.clear(); p.pack = {}; said.clear(); b._found.A = 299.0; run(s, 2.0); ok(told_(said, "toast").any(func(x): return x[1][0].begins_with("Your beast brought ")), "without a name, too: %s" % [told_(said, "toast")]); b.given.fox = ["Todd", "A", 1]; p.pack = {}; p.pos = s.terrain.at(Vector2(0, 40)); for i in 4000: s.tick()
 	ok(p.pack.is_empty(), "nothing at home"); p.pos = where; b._found.A = 200.0; var u := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(is_equal_approx(u.parts.beasts._found.A, 200.0), "it goes on where it was")
 func test_help_dove() -> void:
 	var q := eden_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; var b: Beasts = q[2]; var p: Sim.P = s.players[1]; var id := own_(s, 1, "dove", "Coo"); var o := Data.erg_center(0); p.pos = s.terrain.at(o + Vector2(20, 10)); var am := s.spice.nat.amounts()
@@ -3023,17 +3063,18 @@ class Loud_ extends Part:
 	var at := Vector2.ZERO
 	func noises() -> Array: return [[at, 1e4, 0]]
 func test_help_raven() -> void:
-	var q := eden_(["A"], "raven", 1); var s: Sim = q[0]; var said: Array = q[1]; var p: Sim.P = s.players[1]; own_(s, 1, "raven", "Poe"); var o := Data.erg_center(0); p.pos = s.terrain.at(o); var loud := Loud_.new(); loud.at = o; s.add_part("loud", loud); run(s, 1.0); said.clear()
+	var q := eden_(["A"], "raven", 1); var s: Sim = q[0]; var said: Array = q[1]; var p: Sim.P = s.players[1]; own_(s, 1, "raven", "SERPENT"); var o := Data.erg_center(0); p.pos = s.terrain.at(o); var loud := Loud_.new(); loud.at = o; s.add_part("loud", loud); run(s, 1.0); said.clear()
 	var e := s.spawn_worm(o, false, true); var cried := -1.0; var rose := -1.0
 	for i in 900:
 		p.hp = 100.0; p.water = 100.0; s.tick(); if cried < 0.0 and told_(said, "toast").any(func(x): return "cries out" in x[1][0]): cried = s.time
 		if e.state == "emerge": rose = s.time; break
-	ok(cried > 0.0 and rose - cried > 6.9 and rose - cried < 9.1, "%.1f s before it is there" % (rose - cried)); ok(told_(said, "toast").filter(func(x): return "cries out" in x[1][0]) == [["toast", ["Poe cries out. A serpent is under you", "worm"], 1]] and told_(said, "fx").filter(func(x): return x[1][0] == "raven").size() == 1, "once")
+	ok(cried > 0.0 and rose - cried > 6.9 and rose - cried < 9.1, "%.1f s before it is there" % (rose - cried)); ok(told_(said, "toast").filter(func(x): return "cries out" in x[1][0]) == [["toast", ["SERPENT cries out. A serpent is under you", "bad"], 1]] and told_(said, "fx").filter(func(x): return x[1][0] == "raven").size() == 1, "once")
 	s.ents.erase(e.id); loud.at = o + Vector2(-200, 0); s.spawn_worm(loud.at); said.clear(); run(s, 40.0); ok(told_(said, "toast").all(func(x): return not "cries out" in x[1][0]), "not for one far away")
 func test_help_hare() -> void:
-	var q := eden_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; own_(s, 1, "hare", "Ears"); s.level = 3; var pace := s.hostility() * s.mod("raids"); s.raid_t = 100.0 * pace; said.clear(); var at := []; var t0 := s.time
-	for i in 1300: s.tick(); s.players[1].water = 100.0; if told_(said, "toast").any(func(x): return "pricks up" in x[1][0]): at.append(s.time - t0); said.clear()
-	ok(at.size() == 1 and absf(at[0] - 40.0) < 2.0, "a minute before the raid, once: %s" % [at]); ok(not s.raid.is_empty(), "there it is")
+	for name in ["Ears", "Mr. Ears", "a \"b\" c"]:
+		var q := eden_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; own_(s, 1, "hare", name); s.level = 3; var pace := s.hostility() * s.mod("raids"); s.raid_t = 100.0 * pace; said.clear(); var at := []; var t0 := s.time
+		for i in 1300: s.tick(); s.players[1].water = 100.0; at.append_array(told_(said, "toast").filter(func(x): return "pricks up" in x[1][0]).map(func(x): return [s.time - t0, x])); said.clear()
+		ok(at.size() == 1 and absf(at[0][0] - 40.0) < 2.0, "a minute before the raid, once: %s" % [at]); ok(not s.raid.is_empty(), "there it is"); if at.size() == 1: ok(at[0][1] == ["toast", [name + " pricks up its ears. A raid in a minute", "bad"], 1], "whole on screen, whatever the name: %s" % [at])
 func test_help_lion() -> void:
 	var q := eden_(["A"]); var s: Sim = q[0]; var p: Sim.P = s.players[1]; var foes := func(lion: bool) -> Dictionary:
 		var hits := {}; var L := []; for i in 5: var e := s.spawn("enemy", p.p2() + Vector2.from_angle(i * TAU / 5.0) * 5.0, "raider"); e.state = "walk"; e.maxhp = 1e6; e.hp = 1e6; L.append(e)

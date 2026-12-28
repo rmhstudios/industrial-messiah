@@ -59,7 +59,12 @@ const GOAT := {ask = "Who shall bear the blame?", lost = 8, within = 120.0, vote
 ## The beasts of the field. most: wild ones at once, all within `near` metres of somebody. alive: how much life the land they come to has. shy: metres
 ## they keep from machines and rooms. first: how far off they come. gone, hear: metres from everybody at which one is gone, and within which players
 ## are told of it. name, tame: metres. name_time: seconds to find a name. tame_time: seconds on the knees. price: raw manna.
-const HERD := {most = 28, near = 220.0, alive = 0.6, shy = 12.0, first = Vector2(90, 190), gone = 260.0, hear = 250.0, name = 7.0, name_time = 40.0, tame = 4.0, tame_time = 3.0, price = 5}
+## quiet: how near somebody may come who walks. flight: seconds they run. stroll, haste: m/s, wild and at leisure, and the most a tame one does.
+## foot: no wild one sets its foot on land with less life. bare: where there is less than that, one is gone after bare_time seconds, if nobody is
+## within `lost` metres. lost, stuck: metres from its person, or seconds without getting nearer, after which a tame one is put beside them.
+## sits: metres from them at which it stops, and from which it gets up again. night: when they lie down and get up, share of the day.
+const HERD := {most = 28, near = 220.0, alive = 0.6, shy = 12.0, first = Vector2(90, 190), gone = 260.0, hear = 250.0, name = 7.0, name_time = 40.0, tame = 4.0, tame_time = 3.0, price = 5,
+	quiet = 2.0, flight = 5.0, stroll = 1.2, haste = 12.5, foot = 0.45, bare = 0.5, bare_time = 60.0, lost = 60.0, stuck = 3.0, sits = Vector2(3.0, 3.8), night = Vector2(0.80, 0.24)}
 ## The order is the number on the wire. group: how many. run: m/s. say: told once when it is tamed, with the given name put in.
 const BEASTS := {
 	lamb = {group = [3, 5], run = 7.0, say = "%s follows you. Rest beside it and it mends you"},
@@ -80,7 +85,8 @@ const HELPS := {bed = 40.0, ass = 60, hare = 60.0, hart = {near = 12.0, pace = 1
 	fox = {every = 300.0, away = 8.0, ahead = 25.0, stay = 3.0, ore = 3, gear = 19, rank = 2, luck = 0.15}}
 ## What native/src/herd.rs is given of these two.
 static func herd_nums() -> PackedFloat32Array:
-	var r := PackedFloat32Array([HERD.most, HERD.alive, HERD.shy, HERD.first.x, HERD.first.y, HERD.gone]); for k in BEASTS: var d: Dictionary = BEASTS[k]; r.append_array([d.group[0], d.group[1], d.run])
+	var r := PackedFloat32Array([HERD.most, HERD.alive, HERD.shy, HERD.first.x, HERD.first.y, HERD.gone, HERD.quiet, HERD.flight, HERD.stroll, HERD.haste, HERD.foot, HERD.bare, HERD.bare_time,
+		HERD.lost, HERD.stuck, HERD.sits.x, HERD.sits.y, HERD.night.x, HERD.night.y]); for k in BEASTS: var d: Dictionary = BEASTS[k]; r.append_array([d.group[0], d.group[1], d.run])
 	return r
 
 ## The forbidden fruit. Metres: nearest and farthest from home, half the side of the ground nobody may build on, how near you must be to eat.

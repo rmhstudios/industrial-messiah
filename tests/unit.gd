@@ -3476,11 +3476,11 @@ func test_plague_ends() -> void:
 		s.storage.erase("plate"); var had: Dictionary = s.storage.duplicate(); var t := 0; while q.now and t < 700: run(s, 1.0); t += 1
 		ok(absi(t - last[kind]) <= 1, "%s: by itself after %d s" % [kind, t]); ok(told_(said, "plague")[-1][1].slice(0, 2) == [kind, 2] and look.call() == before, "%s: as before" % kind); ok(f.all.size() == all and s.storage == had, "%s: nothing is lost: %d of %d" % [kind, f.all.size(), all])
 		var end: Array = told.told.filter(func(h): return h[0] == "plague"); ok(end == [["plague", "", [0.0, kind]]], "told once: %s" % [end])
-		# answered, with six minutes of wages
+		# answered, for what the crew earns in that time: 10 a second here
 		for m in 11: s.time += 60.0; s.stats.earned = s.stats.get("earned", 0.0) + 600.0; q.second(); q._due = 0.0; q.second()
 		s.stats.earned = 1e5; q.samples = [[s.time - 600.0, 1e5 - 6000.0]]; q.begin(kind, true); s.stats.earned += 1e5; q.begin(kind); q.now.deeds = {A = 1, B = 2}; told.told.clear(); said.clear(); s.stats.earned += 1e6; var purse := s.credits; q.finish(true)   # what is sold from the omen on pays nothing on top
-		ok(absf(s.credits - purse - 3600.0) < 1.0 and s.stats.earned == 1.2e6, "%s: wages of six minutes: %.0f" % [kind, s.credits - purse]); ok(told_(said, "plague")[-1][1].slice(0, 2) == [kind, 3] and look.call() == before, "%s: answered" % kind)
-		end = told.told.filter(func(h): return h[0] == "plague"); ok(end.size() == 1 and end[0][1] == "B" and end[0][2][1] == kind and absf(end[0][2][0] - 3600.0) < 1.0, "who did most: %s" % [end]); ok(toasts_(said).back().contains(", by the hand of B") and toasts_(said).back().contains("◎"), toasts_(said).back()); s.leave(2)
+		ok(absf(s.credits - purse - P.wages * 10.0) < 1.0 and s.stats.earned == 1.2e6, "%s: wages: %.0f" % [kind, s.credits - purse]); ok(told_(said, "plague")[-1][1].slice(0, 2) == [kind, 3] and look.call() == before, "%s: answered" % kind)
+		end = told.told.filter(func(h): return h[0] == "plague"); ok(end.size() == 1 and end[0][1] == "B" and end[0][2][1] == kind and absf(end[0][2][0] - P.wages * 10.0) < 1.0, "who did most: %s" % [end]); ok(toasts_(said).back().contains(", by the hand of B") and toasts_(said).back().contains("◎"), toasts_(said).back()); s.leave(2)
 		q.samples = []; q.begin(kind); said.clear(); q.finish(true); ok(not toasts_(said).back().contains("hand of") and not toasts_(said).back().contains("◎"), "alone and without earnings: %s" % toasts_(said).back()); q.samples = [[s.time - 2.0, s.stats.earned - 6000.0]]; ok(absf(q._rate() - 10.0) < 0.01, "one sale after two seconds is no rate: %.1f" % q._rate()); ok(b.name == "B" and p.name == "A", "both")
 
 func test_plague_save() -> void:

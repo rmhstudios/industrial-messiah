@@ -27,9 +27,13 @@ fi
 src=${a[n-3]}; k=$(openssl dgst -sha256 < "$src") || exit 1; k=$METAL_KEPT/${k##* }${still:+i}
 if [ -s "$k" ]; then cp "$k" "$out" || exit 1; echo >> "$METAL_KEPT/again"
 else
-	i=$(ls -i "$out" 2> /dev/null); apple "$@" && apple -sdk macosx metal-dsymutil --remove-source "$out" || exit 1
-	[ -s "$out" ] || { echo "Apple's compiler reports no mistake, and made nothing of ${src##*/}"; exit 1; }
-	[ -z "$i" ] || [ "$i" = "$(ls -i "$out")" ] || echo "Apple's compiler put a new file in the place of ${out##*/}, and Godot reads the old one"
-	echo >> "$METAL_KEPT/new"; cp "$out" "$k.$$" && mv "$k.$$" "$k"
+	o=$k.$$.metallib   # not in Godot's file: metal-dsymutil puts a new one in its place, and Godot has the old one open
+	for try in 1 2; do   # `metal` has said all is well and made nothing, twice of one source, and compiled the very same in the next run
+		: > "$o"; apple "${a[@]:0:n-1}" "$o" || { rm -f "$o"; exit 1; }
+		by=metal; [ -s "$o" ] && { by=metal-dsymutil; apple -sdk macosx metal-dsymutil --remove-source "$o" || { rm -f "$o"; exit 1; }; [ -s "$o" ] && break; }
+		echo "Try $try of 2: Apple's $by reports no mistake, and made nothing of ${src##*/}"
+	done
+	[ -s "$o" ] && cp "$o" "$out" || { rm -f "$o"; exit 1; }
+	echo >> "$METAL_KEPT/new"; mv "$o" "$k"
 fi
 mkdir -p "$METAL_KEPT/clean"; : > "$METAL_KEPT/clean/${out##*/}"

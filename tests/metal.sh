@@ -5,7 +5,7 @@ set -euo pipefail; cd "$(dirname "$0")/.."; T=$(mktemp -d); trap 'rm -rf "$T"' E
 cat > "$T/apple" <<'E2'
 #!/bin/bash
 echo "$*" >> "$METAL_KEPT/../calls"; for o; do :; done; s=${*: -3:1}
-case "$3" in metal-dsymutil) [ ! -s "$o" ] || echo stripped >> "$o";; metal) ! grep -q WRONG "$s" || { echo "error: WRONG"; exit 1; }; ! grep -q BENT "$s" || { echo "$s:2:7: error: BENT"; exit 1; }; ! grep -q HOLLOW "$s" || { : > "$o"; exit 0; }; { echo "made of"; cat "$s"; } > "$o";; *) echo "apple $*";; esac
+case "$3" in metal-dsymutil) [ ! -s "$o" ] || { cat "$o" > "$o.new"; echo stripped >> "$o.new"; mv "$o.new" "$o"; };; metal) ! grep -q WRONG "$s" || { echo "error: WRONG"; exit 1; }; ! grep -q BENT "$s" || { echo "$s:2:7: error: BENT"; exit 1; }; ! grep -q HOLLOW "$s" || { : > "$o"; exit 0; }; if grep -q SHY "$s" && [ ! -e "$METAL_KEPT/../shy" ]; then : > "$METAL_KEPT/../shy"; : > "$o"; exit 0; fi; { echo "made of"; cat "$s"; } > "$o";; *) echo "apple $*";; esac
 E2
 chmod +x "$T/apple"; F="-sdk macosx metal -O3 -Wno-unused-variable -Wno-uninitialized -Wno-unused-function -mtargetos=macos13.0"; bad=0
 go() { local s=$T/$1.metal o=$T/$2.metallib; shift 2; rm -f "$T/calls" "$o"; "$X" "$@" -fmetal-math-mode=fast "$s" -o "$o" && "$X" -sdk macosx metal-dsymutil --remove-source "$o"; }
@@ -19,8 +19,12 @@ go known 4 $F; is "known from an earlier build: copied" "$(cat "$T/4.metallib") 
 go known 5 ${F/13/14}; is "flags nobody knows: compiled, and said" "$(calls) $(wc -l < "$T/kept/other" | tr -d ' ')" "2 1"
 is "a mistake is passed on" "$(go w 6 $F 2>&1 || echo failed)" "error: WRONG
 failed"; go w 7 $F > /dev/null 2>&1 && bad=1; is "and not kept" "$(calls)" 1
-printf 'HOLLOW\n' > "$T/h.metal"; is "nothing made is a mistake too" "$(go h 8 $F 2>&1 || echo failed)" "Apple's compiler reports no mistake, and made nothing of h.metal
-failed"
+printf 'HOLLOW\n' > "$T/h.metal"; is "nothing made is a mistake too, after a second try" "$(go h 8 $F 2>&1 || echo failed) $(calls)" "Try 1 of 2: Apple's metal reports no mistake, and made nothing of h.metal
+Try 2 of 2: Apple's metal reports no mistake, and made nothing of h.metal
+failed 2"
+printf 'SHY\n' > "$T/s.metal"; is "nothing made once: made the second time, and said" "$(go s 9 $F) $(tr '\n' ' ' < "$T/9.metallib")" "Try 1 of 2: Apple's metal reports no mistake, and made nothing of s.metal made of SHY stripped "
+printf 'three\n' > "$T/c.metal"; : > "$T/open.metallib"; exec 8< "$T/open.metallib"; "$X" $F -fmetal-math-mode=fast "$T/c.metal" -o "$T/open.metallib"
+is "it comes in the file that Godot has open" "$(tr '\n' ' ' <&8)" "made of three stripped "; exec 8<&-; is "nothing half done stays" "$(ls "$T/kept" | grep -c '\.')" 0
 python3 - "$T/s" <<'E2'   # as Godot packs them: one compiled, one of which only the source is there
 import hashlib, os, struct, sys
 raw = lambda b: b'\x28\xb5\x2f\xfd\x20' + bytes([len(b)]) + struct.pack('<I', len(b) << 3 | 1)[:3] + b

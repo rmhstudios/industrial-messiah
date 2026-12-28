@@ -8,7 +8,7 @@ var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.
 var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
-const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", bells = "res://scripts/client/features/bells.gd", lazarus = "res://scripts/client/features/lazarus.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", bells = "res://scripts/client/features/bells.gd", lazarus = "res://scripts/client/features/lazarus.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -48,14 +48,14 @@ func setup(d: Dictionary) -> void:
 	for f: Feature in features.values(): f.hello(d.get("parts", {}).get(f.id, {}))
 	_tell_features(); if not title: Settings.fair.connect(_fair); _fair()
 	if soft: await _next
-	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0); garden.update(player.pos, 0.0, true)
+	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Net.swift.connect(_swift); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0); garden.update(player.pos, 0.0, true)
 	sky.clock = st.clock; sky.update(); if DisplayServer.get_name() != "headless" or Probe.on: var q := Warm.new(); q.w = self; add_child(q)
 func add_feature(id: String, f: Feature) -> void:
 	f.w = self; f.id = id; features[id] = f; add_child(f)
 	if title: f.set_process_input(false); f.set_process_unhandled_input(false); f.set_process_unhandled_key_input(false)
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0; Voice.leave(self)
-	for c in [[Net.message, _on], [Net.ents, ents.snapshot], [Net.people, ents.crowd], [Net.belts, builds.snapshot]]: if c[0].is_connected(c[1]): c[0].disconnect(c[1])
+	for c in [[Net.message, _on], [Net.ents, ents.snapshot], [Net.people, ents.crowd], [Net.belts, builds.snapshot], [Net.swift, _swift]]: if c[0].is_connected(c[1]): c[0].disconnect(c[1])
 var between: Between; var post_layer := CanvasLayer.new(); var ink := ShaderMaterial.new(); var ink_quad := MeshInstance3D.new()
 var _turn := Vector2.ZERO; var _look := Vector2.ZERO
 ## The brush marks turn with the view, so they lie on the world and not on the glass.
@@ -111,6 +111,9 @@ func my_stat() -> Array: return stat(my_id)
 func stat(id: int) -> Array:
 	for p in st.get("players", []): if p[0] == id: return p
 	return [my_id, "", 100.0, {}, 0.0, 0.0, 100.0, 0]
+func _swift(id: String, b: PackedByteArray) -> void: if features.has(id): features[id].swift(b)
+## The mirror of Sim.pack_max.
+func pack_max() -> int: return Data.PACK + (Data.HELPS.ass if features.has("beasts") and features.beasts.own() == "ass" else 0)
 func pack_load() -> int:
 	var n := 0; var k: Dictionary = my_stat()[3]
 	for i in k: n += k[i]

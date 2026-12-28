@@ -191,7 +191,7 @@ func state() -> Dictionary:
 	var l := {}; for peer: int in mine: l[peer] = [mine[peer], tame[s.players[peer].name]]
 	return {tame = l} if l else {}
 func hello(_p: Sim.P) -> Dictionary:
-	var d := state(); if given: d.names = given
+	var d := state(); if given: d.names = given.duplicate(true)   # the host's own client writes a new name in at once
 	return d
 func keep() -> Dictionary: return {names = given.duplicate(true), tame = tame.duplicate(), fox = _found.duplicate()} if given or tame else {}
 func take(d: Dictionary) -> void:

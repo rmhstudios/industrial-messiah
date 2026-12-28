@@ -84,6 +84,9 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `blow(at, way, most)` | A blade, a pick or a jawbone of yours came down, whether or not it met anybody. `w.blow` tells every feature |
 | `of_machine(b)`, `word(b)` | What stands in the head of the window of a machine, or null, and what stands behind the name of a building without one |
 | `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend |
+| `swift(bytes)` | For what its part packs with `Part.swift`, ten times a second. Nothing comes while there is nothing near, so forget by your own clock |
+| `marks()` | `[[place, text, colour]]`: a stake with a word over a place in the world, like the calls of friends |
+| `pace()` | How much faster you run, 1.0 for as usual. All features are multiplied |
 | `tip()` | On foot with free hands: one more key for the end of that usual row, where it makes sense, or `""` |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |

@@ -3,7 +3,7 @@
 use godot::prelude::*;
 use std::{collections::VecDeque, f64::consts::TAU};
 
-fn turn(a: f64, b: f64) -> f64 { let d = (b - a) % TAU; (2.0 * d) % TAU - d }
+pub fn turn(a: f64, b: f64) -> f64 { let d = (b - a) % TAU; (2.0 * d) % TAU - d }
 fn mix(a: f64, b: f64, k: f64) -> f64 { a + (b - a) * k }
 
 /// One sender's clock. Follows it at a small delay that grows with the unevenness of the line and shrinks again.
@@ -11,24 +11,26 @@ fn mix(a: f64, b: f64, k: f64) -> f64 { a + (b - a) * k }
 #[class(base=RefCounted)]
 pub struct NativeBeat {
     /// The moment being shown, on the sender's clock, and how far that is behind the newest.
-    #[var] pub t: f64, #[var] lag: f64,
+    #[var] pub t: f64, #[var] pub lag: f64,
+    /// It never comes nearer than this. For senders that speak seldom.
+    pub least: f64,
     now: f64, gap: f64, last: f64, first: f64, seen: VecDeque<(f64, f64)>, n: u64, pace: f64, base: Base<RefCounted>,
 }
 #[godot_api]
-impl IRefCounted for NativeBeat { fn init(base: Base<RefCounted>) -> Self { Self { t: -1.0, lag: 0.12, now: 0.0, gap: 0.05, last: -1.0, first: 0.0, seen: VecDeque::new(), n: 0, pace: 0.0, base } } }
+impl IRefCounted for NativeBeat { fn init(base: Base<RefCounted>) -> Self { Self { t: -1.0, lag: 0.12, least: 0.0, now: 0.0, gap: 0.05, last: -1.0, first: 0.0, seen: VecDeque::new(), n: 0, pace: 0.0, base } } }
 #[godot_api]
 impl NativeBeat {
     #[func]
-    fn heard(&mut self, stamp: f64) {
+    pub fn heard(&mut self, stamp: f64) {
         if !stamp.is_finite() { return; } if stamp < self.last - 1.0 { self.last = -1.0; self.seen.clear(); } // the sender started over
         if stamp <= self.last { return; }
         if self.last >= 0.0 { self.gap = mix(self.gap, (stamp - self.last).clamp(0.01, 0.3), 0.1); }
         self.last = stamp; self.seen.push_back((self.now, self.now - stamp)); while self.seen.len() > 64 || self.seen[0].0 < self.now - 4.0 { self.seen.pop_front(); }
         self.n += 1; if self.n % 4 != 0 && self.n > 8 { return; }
-        let mut off: Vec<f64> = self.seen.iter().map(|s| s.1).collect(); off.sort_by(f64::total_cmp); self.first = off[0]; let late = off[((off.len() - 1) as f64 * 0.95) as usize] - off[0]; self.lag = mix(self.lag, (self.gap * 1.15 + late + 0.01).clamp(0.03, 0.4), 0.25);
+        let mut off: Vec<f64> = self.seen.iter().map(|s| s.1).collect(); off.sort_by(f64::total_cmp); self.first = off[0]; let late = off[((off.len() - 1) as f64 * 0.95) as usize] - off[0]; self.lag = mix(self.lag, (self.gap * 1.15 + late + 0.01).clamp(0.03, 0.4).max(self.least), 0.25);
     }
     #[func]
-    fn step(&mut self, dt: f64) {
+    pub fn step(&mut self, dt: f64) {
         self.now += dt; if self.seen.is_empty() { return; }
         let want = self.now - self.first - self.lag; if self.t < 0.0 || (want - self.t).abs() > 0.6 { self.t = want; return; }
         self.pace = mix(self.pace, ((want - self.t - dt) * 3.0).clamp(-0.08, 0.08), 1.0 - (-dt * 6.0).exp()); self.t += dt + self.pace * dt; // speed up or slow down by at most 8 %, and gently: a jet at full speed shows a sudden change

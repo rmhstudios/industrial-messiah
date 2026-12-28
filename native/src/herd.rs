@@ -1,12 +1,14 @@
 //! The beasts of the field: where they come, graze, lie and flee, and how a tame one keeps to its person. The host walks all of them in steps of
 //! 0.2 s and packs those a player can see. Names, taming and what each is good for stand in scripts/sim/parts/beasts.gd, the numbers in `Data.HERD`
-//! and `Data.BEASTS`.
+//! and `Data.BEASTS`. `NativeHerdView` shows what was told of them: scripts/client/features/beasts.gd.
 use crate::factory::NativeFactory;
 use crate::land::NativeLand;
 use crate::terrain::NativeTerrain;
 use crate::tongue::Dice;
+use crate::track::{turn, NativeBeat};
 use godot::prelude::*;
 use rustc_hash::FxHashSet;
+use std::collections::VecDeque;
 use std::f32::consts::TAU;
 
 type P2 = [f32; 2];
@@ -314,6 +316,98 @@ impl NativeHerd {
     #[func] fn count(&self) -> i64 { self.herd.as_ref().map_or(0, |h| h.count() as i64) }
     /// What somebody at `eye` is told, see `row`: the milliseconds since `setup` as u32, then 10 bytes for each. Empty when there is none.
     #[func] fn rows(&self, eye: Vector2, reach: f32) -> PackedByteArray { self.herd.as_ref().map_or(PackedByteArray::new(), |h| PackedByteArray::from(h.rows([eye.x, eye.y], reach))) }
+}
+
+// ---------------------------------------------------------------- what a player sees of them
+/// Length of the legs of each kind, half the distance between front and hind legs, half that between left and right, as in tools/blender/eden.py. Metres.
+const BUILD: [[f32; 3]; 8] = [[0.27, 0.17, 0.09], [0.72, 0.36, 0.12], [0.22, 0.17, 0.06], [0.13, 0.10, 0.05], [0.07, 0.04, 0.03], [0.10, 0.05, 0.04], [0.62, 0.36, 0.13], [0.46, 0.38, 0.14]];
+const BEHIND: f64 = 0.25; const FORGET: f64 = 1.0; const POSE: f32 = 0.35; // seconds: how late they are shown, after how long nobody believes in one, how long a change of pose takes
+const LEAP: f32 = 7.0; // metres in one step: it was set down there
+const SWING: f32 = 0.55; // a leg at its farthest, the shader has the same
+const ROOM: usize = 40; // of one kind, as many as there are places in its MultiMesh
+fn s(a: f32, b: f32, x: f32) -> f32 { let k = ((x - a) / (b - a)).clamp(0.0, 1.0); k * k * (3.0 - 2.0 * k) }
+/// Share of a step for which a foot stands on the ground. The shader has the same.
+fn stands(stride: f32) -> f32 { 0.62 - 0.40 * s(0.6, 1.0, stride) }
+
+struct Told { t: f64, p: P2, yaw: f64, up: f32, gait: u8 }
+/// One as it is shown. graze, lie and fly run from 0 to 1 at one pace and are eased when they are drawn. shape: neck, lying or flying and the
+/// moment of the step, as they were last drawn.
+#[derive(Default)]
+struct Shown { id: u16, kind: usize, tame: bool, way: VecDeque<Told>, heard: f64, at: Vector3, yaw: f64, up: Vector3, step: f64, stride: f32, neck: f32, lie: f32, fly: f32, shape: [f32; 3], old: bool, now: bool }
+impl Shown {
+    /// Where the way leads at t, how it stands there, and whether that is known by now.
+    fn place(&self, t: f64) -> (P2, f64, f32, u8) {
+        let w = &self.way; let n = w.len() - 1; let one = |r: &Told| (r.p, r.yaw, r.up, r.gait); if n == 0 || t <= w[0].t { return one(&w[0]); }
+        let slope = |i: usize| { let (mut a, mut b) = (i.saturating_sub(1), (i + 1).min(n)); if off(w[a].p, w[i].p) > LEAP { a = i; } if off(w[b].p, w[i].p) > LEAP { b = i; } let h = (w[b].t - w[a].t).max(0.001) as f32; [(w[b].p[0] - w[a].p[0]) / h, (w[b].p[1] - w[a].p[1]) / h] };
+        if t >= w[n].t { let over = (t - w[n].t).min(BEHIND) as f32; let v = slope(n); return ([w[n].p[0] + v[0] * over, w[n].p[1] + v[1] * over], w[n].yaw, w[n].up, w[n].gait); }
+        let mut i = n - 1; while w[i].t > t { i -= 1; } let (a, b) = (&w[i], &w[i + 1]); if off(a.p, b.p) > LEAP { return one(a); }
+        let h = (b.t - a.t) as f32; let k = ((t - a.t) / (b.t - a.t)) as f32; let (k2, k3) = (k * k, k * k * k); let (u, v) = (slope(i), slope(i + 1));
+        let at = |j: usize| a.p[j] * (2.0 * k3 - 3.0 * k2 + 1.0) + u[j] * h * (k3 - 2.0 * k2 + k) + b.p[j] * (3.0 * k2 - 2.0 * k3) + v[j] * h * (k3 - k2);
+        ([at(0), at(1)], a.yaw + (b.yaw - a.yaw) * k as f64, a.up + (b.up - a.up) * k, if k < 0.5 { a.gait } else { b.gait })
+    }
+    fn go(&mut self, t: f64, dt: f32, land: &NativeTerrain, level: f32, hold: bool) {
+        let (p, yaw, high, gait) = self.place(t); let [leg, long, wide] = BUILD[self.kind]; let was = [self.at.x, self.at.z]; let far = off(was, p); let jump = self.old || far > LEAP * 0.5; self.old = false; self.yaw = yaw;
+        // the ground under its four feet. A bird in the air lies level, and whoever crosses water swims
+        let f = [-(yaw.sin() as f32), -(yaw.cos() as f32)]; let r = [-f[1], f[0]]; let g = |a: f32, b: f32| land.height(p[0] + f[0] * a + r[0] * b, p[1] + f[1] * a + r[1] * b); let (h0, h1, h2, h3) = (g(long, 0.0), g(-long, 0.0), g(0.0, wide), g(0.0, -wide));
+        let low = level - leg * 1.1; let swims = (h0 + h1) * 0.5 < low; let calm = if high > 0.3 || swims { 0.0 } else { 1.0 }; let (dl, dw) = (((h0 - h1) / (2.0 * long)).clamp(-0.8, 0.8) * calm, ((h2 - h3) / (2.0 * wide)).clamp(-0.5, 0.5) * calm);
+        let up = Vector3::new(-f[0] * dl - r[0] * dw, 1.0, -f[1] * dl - r[1] * dw).normalized(); self.up = if jump { up } else { self.up.lerp(up, 1.0 - (-dt * 12.0).exp()).normalized() }; self.at = Vector3::new(p[0], ((h0 + h1) * 0.5).max(low) + high, p[1]);
+        // legs go by the way covered
+        let pace = if jump { 0.0 } else { far / dt.max(0.001) }; let air = gait == FLY && high > 0.05; let want = if pace < 0.05 || air { 0.0 } else { (0.3 + 0.7 * pace / (9.8 * leg).sqrt()).min(1.0) }; self.stride += (want - self.stride) * (1.0 - (-dt * 9.0).exp());
+        let turns = if air { 5.5 / (1.0 + 3.0 * leg) * dt } else if jump || self.stride < 0.05 { 0.0 } else { (far * stands(self.stride) / (2.0 * leg * (SWING * self.stride).tan())).min(4.5 * dt) }; self.step = (self.step + turns as f64).fract();
+        let ease = |v: &mut f32, to: f32| { *v = if jump { to } else { *v + (to - *v).clamp(-dt / POSE, dt / POSE) }; s(0.0, 1.0, *v) };
+        let (n, l, w) = (ease(&mut self.neck, if gait == GRAZE { 1.0 } else { 0.0 }), ease(&mut self.lie, if gait == LIE { 1.0 } else { 0.0 }), ease(&mut self.fly, if air { 1.0 } else { 0.0 }));
+        if !hold || jump { self.shape = [n, if w > 0.0 { 1.0 + w } else { l }, (self.step * 64.0).floor() as f32]; }
+    }
+    /// Three rows of its place, then the custom data: see case 32 in shaders/surf.gdshaderinc. The first number is the step as it was drawn, 0 to 63, and after the point as it is.
+    fn write(&self, r: &mut Vec<f32>) {
+        let f = Vector3::new(-(self.yaw.sin() as f32), 0.0, -(self.yaw.cos() as f32)); let x = f.cross(self.up).normalized(); let z = x.cross(self.up);
+        for i in 0..3 { r.extend([[x.x, x.y, x.z][i], [self.up.x, self.up.y, self.up.z][i], [z.x, z.y, z.z][i], [self.at.x, self.at.y, self.at.z][i]]); }
+        r.extend([self.shape[2] + self.step.min(0.999) as f32, self.stride, self.shape[0], self.shape[1]]);
+    }
+}
+
+/// The beasts near one player, played back a quarter of a second behind what the host has told. See `swift` in scripts/net.gd.
+#[derive(GodotClass)]
+#[class(base=RefCounted)]
+pub struct NativeHerdView { all: Vec<Shown>, beat: Gd<NativeBeat>, last: u32, time: f64, now: f64, drawn: f64, /// Height of open water, on which they swim.
+    #[var] level: f32, /// Pictures a second that poses are drawn in. 0: all.
+    #[var] twos: f32, base: Base<RefCounted> }
+#[godot_api]
+impl IRefCounted for NativeHerdView {
+    fn init(base: Base<RefCounted>) -> Self { let mut beat = NativeBeat::new_gd(); { let mut b = beat.bind_mut(); b.least = BEHIND; b.lag = BEHIND; } Self { all: vec![], beat, last: 0, time: -1.0, now: 0.0, drawn: 0.0, level: -1e9, twos: 12.0, base } }
+}
+#[godot_api]
+impl NativeHerdView {
+    /// What `NativeHerd.rows` packed. The host's clock turns over after 50 days, so only differences count.
+    #[func]
+    fn heard(&mut self, b: PackedByteArray) {
+        let b = b.as_slice(); if b.len() < 4 + ROW || (b.len() - 4) % ROW != 0 { return; }
+        let ms = u32::from_le_bytes([b[0], b[1], b[2], b[3]]); let by = ms.wrapping_sub(self.last) as i32; if self.time < 0.0 { self.time = 0.0; } else if by > 0 { self.time += by as f64 * 0.001; } else if by > -1000 { return; } else { self.time = 0.0; self.all.clear(); } // another host
+        self.last = ms; self.beat.bind_mut().heard(self.time);
+        for r in b[4..].chunks_exact(ROW) {
+            let (id, kind, u) = (u16::from_le_bytes([r[0], r[1]]), (r[2] & 127) as usize, |i: usize| u16::from_le_bytes([r[i], r[i + 1]]) as f32 / 32.0 - 1024.0); if kind >= BUILD.len() { continue; }
+            let i = self.all.iter().position(|q| q.id == id).unwrap_or_else(|| { let k = self.all.partition_point(|q| q.id < id); self.all.insert(k, Shown { id, old: true, ..Default::default() }); k });
+            let q = &mut self.all[i]; if q.kind != kind { q.way.clear(); q.old = true; } q.kind = kind; q.tame = r[2] > 127; q.heard = self.now; let yaw = r[7] as f64 / 256.0 * std::f64::consts::TAU; let yaw = q.way.back().map_or(yaw, |l| l.yaw + turn(l.yaw, yaw));
+            q.way.push_back(Told { t: self.time, p: [u(3), u(5)], yaw, up: r[9] as f32 * 0.1, gait: r[8].min(FLY) }); if q.way.len() > 8 { q.way.pop_front(); }
+        }
+    }
+    /// Asked once for every picture of the world. -> a bit for each kind that has something to draw.
+    #[func]
+    fn step(&mut self, dt: f32, terrain: Gd<NativeTerrain>) -> i64 {
+        self.now += dt as f64; let now = self.now; self.all.retain(|q| now - q.heard < FORGET); self.beat.bind_mut().step(dt as f64); let t = self.beat.bind().t;
+        self.drawn += dt as f64; let hold = self.twos > 0.0 && self.drawn < 1.0 / self.twos as f64; if !hold { self.drawn = if self.twos > 0.0 { self.drawn % (1.0 / self.twos as f64) } else { 0.0 }; }
+        let land = terrain.bind(); let mut bits = 0; for q in &mut self.all { q.now = t >= q.way[0].t; if q.now { q.go(t, dt, &land, self.level, hold); bits |= 1 << q.kind; } } bits
+    }
+    /// How many of a kind there are to draw, and 16 numbers for each. Room for `ROOM`, so that the MultiMesh stays as it is.
+    #[func] fn count(&self, kind: i64) -> i64 { self.all.iter().filter(|q| q.now && q.kind as i64 == kind).count().min(ROOM) as i64 }
+    #[func]
+    fn buffer(&self, kind: i64) -> PackedFloat32Array { let mut r = Vec::with_capacity(ROOM * 16); for q in self.all.iter().filter(|q| q.now && q.kind as i64 == kind).take(ROOM) { q.write(&mut r); } r.resize(ROOM * 16, 0.0); PackedFloat32Array::from(r) }
+    #[constant] const ROOM: i64 = ROOM as i64;
+    /// [number, kind, x, y, z, whether it is somebody's] for each.
+    #[func] fn seen(&self) -> PackedFloat32Array { PackedFloat32Array::from(self.all.iter().filter(|q| q.now).flat_map(|q| [q.id as f32, q.kind as f32, q.at.x, q.at.y, q.at.z, q.tame as i32 as f32]).collect::<Vec<_>>()) }
+    #[func] fn runs(&self, id: i64) -> bool { self.all.iter().any(|q| q.id as i64 == id && q.way.back().is_some_and(|l| l.gait == RUN)) }
+    /// Length of its legs, for whoever aims at the middle of one.
+    #[func] fn tall(kind: i64) -> f32 { BUILD.get(kind.max(0) as usize).map_or(0.5, |b| b[0]) }
 }
 
 #[cfg(test)]

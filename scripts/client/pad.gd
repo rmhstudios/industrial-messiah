@@ -253,7 +253,7 @@ func _menu(b: String) -> void:
 func _press() -> void:
 	if not is_instance_valid(at) or not at.is_visible_in_tree(): return
 	view.pulse()
-	if at is LineEdit: type(at)
+	if at is LineEdit: type(at, at.get_meta("done", Callable()))   # what Start does with it, where something waits for it
 	elif at is UI.Switch: at.flip()
 	elif at is Slider: pass
 	elif at.disabled: Sfx.play("bad", null, 0.5)

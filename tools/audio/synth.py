@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|jonah|snap]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|jonah|snap|beasts]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -235,7 +235,13 @@ def silver():
     for i in range(20):
         a = int((.10 + 1.1*(i/19)**.62)*SR); d = .22; t = T(d); q = R.uniform(.92, 1.08); x = (np.sin(TAU*3100*q*t) + .6*np.sin(TAU*5200*q*R.uniform(.98, 1.02)*t))*np.exp(-t*28)*np.minimum(t/.0006, 1)*R.uniform(.35, .75); o[a:a + len(x)] += x*.5
     save('silver', verb(o, .8, .3)[:int(1.6*SR)], .5); R = keep
+def beasts():
+    """The moment a kind of beast gets its name: a page turns under three bells."""
+    global R; keep, R = R, np.random.default_rng(219)
+    def out(n, x, d, room, wet, peak): x = verb(x, room, wet, 3600)[:int(d*SR)]; x *= np.clip((d - T(d))/.25, 0, 1)[:, None]; save(n, x, peak)
+    d = .55; page = filt(noise(d), 900, 7000)*np.sin(np.pi*np.clip(T(d)/d, 0, 1))**2*wobble(d, 40, .8) + mix(d, (.36, filt(noise(.10), 500, 3500)*env(.10, .004, None, 2)*1.2))
+    bell = lambda f, a: (brass(1.7, f, 2.6) + .25*brass(1.7, f*2, 4))*a; out('named', mix(2.1, (0, page*.42), (.16, bell(587.3, .5)), (.40, bell(880, .42)), (.68, bell(1174.7, .46))), 2.2, 1.8, .3, .5); R = keep
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, jonah=jonah, snap=snap)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, jonah=jonah, snap=snap, beasts=beasts)[a]()

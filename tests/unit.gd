@@ -3093,8 +3093,49 @@ func test_help_lion() -> void:
 	s.request(1, "send_off", []); own_(s, 1, "lion", "Leo"); var o := p.p2() + Vector2(0, 7); var w := s.fac.add("crate", Vector2i((o / 2.0).floor()) + Vector2i(1, 0), 0); w.hp = 1e6; var e := s.spawn("enemy", w.center() - Vector2(1.6, 0), "saboteur"); e.hp = 1e6; e.maxhp = 1e6; e.state = "walk"; var seen := []; var hp0: float = w.hp
 	for i in 80: s.tick(); p.hp = 100.0; p.water = 100.0; if seen.is_empty() or seen[-1] != e.state: seen.append(e.state)
 	ok(seen.find("stagger") >= 0 and seen.find("wind") > seen.find("stagger") and seen.count("stagger") == 1 and e.dist < 0.5, "nor the first blow at a building: %s" % [seen]); ok(w.hp < hp0, "the second lands")
+## A packet by hand, see `row` in native/src/herd.rs. l: [id, kind, x, z, yaw, gait, height] each.
+func told_herd_(ms: int, l: Array) -> PackedByteArray:
+	var b := PackedByteArray(); b.resize(4 + l.size() * 10); b.encode_u32(0, ms & 0xffffffff)
+	for i in l.size(): var r: Array = l[i]; var o := 4 + i * 10; b.encode_u16(o, r[0]); b[o + 2] = r[1]; b.encode_u16(o + 3, roundi((r[2] + 1024.0) * 32.0)); b.encode_u16(o + 5, roundi((r[3] + 1024.0) * 32.0)); b[o + 7] = posmod(roundi(r[4] / TAU * 256.0), 256); b[o + 8] = r[5]; b[o + 9] = roundi(r[6] * 10.0)
+	return b
+## What a player sees of the beasts: they walk smoothly however unevenly they are told of, a quarter of a second late, also while the host's clock turns over.
+func test_herd_view() -> void:
+	var ground := Terrain.new(5); var land := ground.nat; var v := NativeHerdView.new(); seed(9); var dt := 1.0 / 60.0; var from := 4294967296 - 3000; var o := Data.erg_center(0); var now := 0.0; var due := []; var most := 0.0; var late := Vector2(9, 0); var was := Vector2.INF; var turned := 0.0; var legs := 0.0; var phase := -1.0
+	for i in 60: due.append([i * 0.2 + randf() * 0.06, i * 0.2])
+	for f in 600:
+		now += dt; while due and due[0][0] <= now: var t: float = due.pop_front()[1]; v.heard(told_herd_(from + roundi(t * 1000.0), [[7, 1, o.x + 1.2 * t, o.y, -PI / 2.0, 2, 0.0], [9, 4, o.x, o.y + 5.0, 0.0, 5, 6.0]] if t < 8.0 else [[7, 1, o.x + 1.2 * t, o.y, -PI / 2.0, 2, 0.0]]))
+		var bits := v.step(dt, land); var s := v.seen(); if now < 1.5: continue
+		ok(s.size() == (12 if now < 8.3 else (s.size() if now < 9.4 else 6)) and bits == (18 if s.size() == 12 else 2), "who is there after %.2f s: %s, %d" % [now, s, bits]); var at := Vector2(s[2], s[4]); var by := now - (at.x - o.x) / 1.2; late = Vector2(minf(late.x, by), maxf(late.y, by))
+		if was.is_finite(): most = maxf(most, was.distance_to(at)); ok(at.x >= was.x, "never back")
+		was = at; ok(s[0] == 7.0 and s[1] == 1.0 and s[5] == 0.0 and absf(s[3] - land.height(at.x, at.y)) < 0.25, "on the ground"); var c := v.buffer(1).slice(0, 16); var q := fposmod(c[12], 1.0)
+		if phase >= 0.0: turned += fposmod(q - phase, 1.0)
+		phase = q; legs = c[13]; if s.size() == 12: ok(absf(s[9] - land.height(s[8], s[10]) - 6.0) < 0.2 and v.buffer(4)[15] > 1.95, "a bird in the air: %s" % [s])
+	ok(most < 0.05, "no jumps: %.3f m" % most); ok(late.x > 0.2 and late.y < 0.35, "%.2f to %.2f s behind" % [late.x, late.y]); ok(legs > 0.4 and legs < 0.8 and turned > 5.0 and turned < 25.0, "legs swing %.2f, %.1f steps in 8.5 s" % [legs, turned])
+	for f in 90: v.step(dt, land)
+	ok(v.seen().is_empty() and v.step(dt, land) == 0, "nobody told of it: gone")
+## Poses take their time, wherever they come from. Whoever is set down somewhere else does not slide there.
+func test_herd_pose() -> void:
+	var c := func(q: NativeHerdView) -> PackedFloat32Array: return q.buffer(7).slice(12, 16)
+	var ground := Terrain.new(5); var land := ground.nat; var v := NativeHerdView.new(); var o := Data.erg_center(0); var t := 0.0; var last := PackedFloat32Array(); var most := 0.0; var gaits := [0, 1, 3, 4, 0, 4, 3]; var seen := {}; var x0 := 0.0; v.twos = 0.0
+	for g in gaits.size():
+		for i in 10:
+			var x: float = 40.0 if g == 4 else 0.0; t += 0.2; v.heard(told_herd_(roundi(t * 1000.0), [[3, 7 | 128, o.x + x, o.y, 0.0, gaits[g], 0.0]])); for f in 12:
+				v.step(1.0 / 60.0, land); var n: PackedFloat32Array = c.call(v); var at := v.seen(); if at.is_empty(): continue
+				if last and absf(at[2] - x0) < 1.0: for k in range(1, 4): most = maxf(most, absf(n[k] - last[k]))
+				last = n; x0 = at[2]; if t > 1.0: ok(minf(absf(at[2] - o.x), absf(at[2] - o.x - 40.0)) < 0.1, "here or there, never between: %.1f" % (at[2] - o.x))
+		seen[g] = last
+	ok(most < 0.11 and most > 0.03, "%.3f of a pose in a frame" % most); ok(seen[0][2] == 0.0 and seen[1][2] > 0.9 and seen[3][3] == 1.0 and seen[4][3] == 0.0 and seen[6][3] == 0.0, "each is reached: %s" % [seen]); ok(v.seen()[5] == 1.0, "somebody's")
+	var many := []; for i in 36: many.append([i + 10, i % 8, o.x + i * 3.0, o.y, 0.0, 2, 0.0])
+	for i in 5: v.heard(told_herd_(20000 + i * 200, many)); v.step(0.2, land)
+	var us := Time.get_ticks_usec(); for i in 200: v.step(0.001, land)
+	var ms := (Time.get_ticks_usec() - us) / 200000.0; ok(v.seen().size() == 36 * 6 and ms < 0.1, "36 of them: %.4f ms" % ms); print("  tick of 36 beasts shown %.4f ms" % ms)
+	for bad: PackedByteArray in [PackedByteArray(), PackedByteArray([1, 2, 3]), told_herd_(30000, [[1, 200, 0, 0, 0, 77, 0]]), told_herd_(30200, [[1, 99, 0, 0, 0, 2, 0]]).slice(0, 9)]: v.heard(bad); v.step(0.02, land)
+	ok(v.seen().size() % 6 == 0, "nonsense does no harm")
 func test_swift() -> void:
 	var q := eden_(["A", "B"], "lamb", 5); var s: Sim = q[0]; var b: Beasts = q[2]; var o: Vector2 = q[4]; for i in 30: b.bring("hare", o + Vector2(i * 14.0 - 200.0, 30), 4)
 	var a: PackedByteArray = s.parts.beasts.swift(s.players[1]); ok((a.size() - 4) % 10 == 0 and a.size() > 500 and a.size() < 1200, "%d bytes" % a.size())
 	for i in range(4, a.size(), 10): var at := Vector2(a.decode_u16(i + 3), a.decode_u16(i + 5)) / 32.0 - Vector2(1024, 1024); ok(at.distance_to(o) < 252.0 and at.distance_to(beast_at(b.herd, a.decode_u16(i))) < 0.05, "in its place")
 	s.players[2].pos = s.terrain.at(-o * 0.9); ok(o.distance_to(s.players[2].p2()) > 500.0 and b.swift(s.players[2]).is_empty(), "nothing for who is far away"); ok(Part.new().swift(s.players[1]).is_empty() and Part.new().pack_room(s.players[1]) == 0, "other parts have none")
+## What is told to those who join is theirs: the host's own client shows a name early, and the rules must not have it from there.
+func test_name_own() -> void:
+	var q := eden_(["A"]); var s: Sim = q[0]; var b: Beasts = q[2]; b.given.hart = ["Bucky", "A", 1]; var d := b.hello(s.players[1]); ok(d.names == b.given, "told"); d.names.lamb = ["Kevin", "A", 1]; d.names.hart[0] = "Nobody"; ok(b.given == {hart = ["Bucky", "A", 1]}, "a copy: %s" % [b.given])

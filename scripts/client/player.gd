@@ -270,6 +270,7 @@ func surface(p: Vector3, step := 0.55) -> Array:   ## [floor height, blocked by 
 
 func _physics(dt: float) -> void:
 	var wd := wish(); var sneak := held("sneak"); var run: bool = held("run") and not sneak and not bound and act == 0 and w.my_stat()[6] >= Data.WATER.low and w.mod("run") > 0.0; var sp: float = (SNEAK if sneak else (RUN if run else WALK)) * pace * w.mod("pace")
+	if run: for f: Feature in w.features.values(): sp *= f.pace()
 	if act == Figures.HEAVY or anim & 31 == Figures.MINE or kneel_t > 0.0: sp *= 0.25
 	elif anim & 31 == Figures.BLOCK or act: sp *= 0.55
 	var s := surface(pos); var sand: bool = not w.terrain.is_rock(pos.x, pos.z) and s[1] == null; if sand and not sneak: sp *= 0.88

@@ -109,10 +109,10 @@ const LAZARUS := {soon = 8.0, wait = 120.0, bed = 8.0, home = 14.0, kneel = 2.0,
 const DECK_MAY := ["panel", "window", "door", "roof", "bed", "rack", "crate", "lampstand", "turret", "repair", "wall", "mast"]
 ## Friends ride along on everything that moves, and live on the back of the Behemoth. seats: how many places each has, by `sub` for the giants, else by kind.
 ## near: metres from its side, flank: metres from the third ring of a serpent, slow: m/s above which nobody gets onto one, held_back: m/s when its rider holds it back.
-## whip, whip_t: rad/s and seconds of a turn that shakes the last one off, off, up: m/s to the side and upwards at which they fly, rest: seconds until the next.
+## high: metres up in the air from where nobody gets onto something. whip, whip_t: rad/s and seconds of a turn that shakes the last one off, off, up: m/s to the side and upwards at which they fly, rest: seconds until the next.
 ## below: metres under a seat that a blade still reaches. pieces: how many the back bears. loss: what is left of their price when the Behemoth falls.
 ## unload: pieces a second from each chest to the stores while it stands at home. mend: health a second it gets from its own balms, however many.
-const VILLAGE := {seats = {harvester = 3, thopter = 2, airlifter = 3, worm = 4, leviathan = 6}, near = 5.0, flank = 14.0, slow = 12.0, held_back = 9.0, whip = 0.8, whip_t = 2.0, off = 14.0, up = 7.0, rest = 3.0, below = 8.0, pieces = 60, loss = 0.5, unload = 20, mend = 10.0}
+const VILLAGE := {seats = {harvester = 3, thopter = 2, airlifter = 3, worm = 4, leviathan = 6}, near = 5.0, high = 3.0, flank = 14.0, slow = 12.0, held_back = 9.0, whip = 0.8, whip_t = 2.0, off = 14.0, up = 7.0, rest = 3.0, below = 8.0, pieces = 60, loss = 0.5, unload = 20, mend = 10.0}
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.

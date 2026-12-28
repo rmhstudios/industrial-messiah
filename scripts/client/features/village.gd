@@ -2,7 +2,7 @@ extends Feature
 ## Riding along with others. The seat is taken here at once, from what you see, and whoever gets off keeps the speed of what carried them.
 ## The rules are in scripts/sim/parts/village.gd.
 
-const V := Data.VILLAGE; const HIGH := 3.0; const FAST := 60.0   ## HIGH: metres up in the air from where nobody gets onto something. FAST: m/s, no leap is faster
+const V := Data.VILLAGE; const FAST := 60.0   ## FAST: m/s, no leap is faster
 var _on := 0; var _seat := 0; var _at := Vector3.INF; var _vel := Vector3.ZERO; var _sure := false   ## where you sat a frame ago, how fast that place moves, and has the host agreed that you sit there
 var _yaw := 0.0; var _whip := 0.0; var _side := 0.0; var _rest := 0.0             ## the serpent you steer: where it looked, seconds of a hard turn, to which side
 var _said := ""                                                                  ## who shook you off, while you fly
@@ -10,7 +10,7 @@ var _said := ""                                                                 
 func busy() -> bool: return _said != "" and w.player.tumbling
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 	var p := w.player; if p.tumbling: return {text = _said} if _said else {}
-	if p.on or p.vehicle or p.worm or not p.hands(): return {}
+	if p.on or p.vehicle or p.worm or not p.hands() or w.ents.load_(): return {}   # with a friend on your shoulder the prompt is to set them down, see Carry
 	var best := {}; var least := INF
 	for e: Dictionary in w.ents.view.values():
 		if e.driver == 0 or e.driver == w.my_id or seats(e) == 0: continue
@@ -23,7 +23,7 @@ func _far(e: Dictionary) -> float:
 	if e.kind == "worm":
 		if e.state != "ride" or e.spd > V.slow or not w.ents.worms.known(e.id): return INF
 		var r: Vector3 = w.ents.worms.back(e.id, EntView.RING).origin; var far := Vector2(r.x, r.z).distance_to(at); return far if far < V.flank else INF
-	var up: float = e.x - w.player.pos.y if e.kind in Data.FLIES else w.ents.high(e); var gap := w.ents.gap(e, at); return gap if gap < V.near and up < HIGH and not w.ents.aloft(e) else INF
+	var up: float = e.x - w.player.pos.y if e.kind in Data.FLIES else w.ents.high(e); var gap := w.ents.gap(e, at); return gap if gap < V.near and up < V.high and not w.ents.aloft(e) else INF
 ## The first place nobody has, or -1.
 func place(e: Dictionary) -> int:
 	var taken := w.ents.people.values().filter(func(p): return p.on == e.id).map(func(p): return p.seat)
@@ -45,6 +45,7 @@ func on(m: String, d: Variant) -> bool:
 	match m:
 		"flung": _flung(d)
 		"dadd": if deck.piece(d[0]) == null: deck.put(d[1], d[2], d[3], d[0])
+		"dchest": var b := deck.piece(d[0]); if b and b.kind == "crate": b.data.chest = d[1]
 		"ddel": for i: int in d: deck.take(i)
 		"deck": deck.load(d)
 		"dshot", "aboard": pass   # nobody walks up there yet, and nothing of it is drawn

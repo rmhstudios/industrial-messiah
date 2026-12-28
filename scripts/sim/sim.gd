@@ -77,8 +77,10 @@ func happen(what: String, who := "", data := []) -> void:
 func may_prank(by: P, on: P) -> bool: return rules.pranks and by != on and by.fair and on.fair and by.dead <= 0.0 and on.dead <= 0.0
 ## Can somebody else who is here help them, now or soon? Whoever has fallen cannot.
 func has_friend(p: P) -> bool: return players.values().any(func(q: P): return q != p and q.dead <= 0.0)
-## On their own feet or over a friend's shoulder: what goes for people on the ground can reach them.
-func afoot(p: P) -> bool: return p.vehicle == 0 and p.worm == 0 and p.on <= 0
+## On their own feet, or over the shoulder of a friend who is: what goes for people on the ground can reach them.
+func afoot(p: P) -> bool: return p.vehicle == 0 and p.worm == 0 and (p.on == 0 or p.on < 0 and players.has(-p.on) and afoot(players[-p.on]))
+## Or at the head of a serpent, where sun and raiders reach them just as well.
+func exposed(p: P) -> bool: return p.worm != 0 or afoot(p)
 ## Counted from one: a world begins on the morning of its first.
 func day() -> int: return days + 1
 ## Who decides about the world: the host, on a dedicated server whoever is there longest.
@@ -748,7 +750,7 @@ func _thirst(p: P, dt: float, sand: bool) -> void:
 		p.water = minf(100.0, p.water + dt * Data.WATER.refill)
 		if p.water > 70.0: p.parched = mini(p.parched, 1)
 	elif afoot(p) and storm > 0.5 and not p.inside: p.water = maxf(0.0, p.water - dt * Data.WATER.run * mod("thirst") / _bag(p))   # the wind dries you, sun or not
-	elif p.vehicle == 0 and p.on <= 0 and sand and not p.shade and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * (Data.WATER.run if p.run and p.moving else Data.WATER.walk) * (1.0 - Data.LAND.water * NativeLand.green(p.land)) * mod("thirst") / _bag(p))
+	elif exposed(p) and sand and not p.shade and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * (Data.WATER.run if p.run and p.moving else Data.WATER.walk) * (1.0 - Data.LAND.water * NativeLand.green(p.land)) * mod("thirst") / _bag(p))
 	elif afoot(p) and not p.inside and NativeLand.dry(p.land) > 0.0 and sunlight() > 0.3: p.water = maxf(0.0, p.water - dt * Data.WATER.walk * NativeLand.dry(p.land) * mod("thirst") / _bag(p))   # withered land dries you in the shade and on rock, too
 	if p.water <= 0.0 and p.hp > Data.WATER.weak_hp and not in_belly(p): p.hp = maxf(Data.WATER.weak_hp, p.hp - dt * Data.WATER.weak)
 	var now := 3 if p.water <= 0.0 else (2 if p.water < Data.WATER.low else (1 if p.water < 70.0 else 0)); if now <= p.parched: return
@@ -1132,7 +1134,7 @@ func _worm(e: Ent, dt: float) -> void:
 			e.yaw += dt * 0.32; var np := e.pos + f * 9.0 * (Data.JONAH.slow if parts.jonah.full(e.id) else 1.0) * dt
 			if terrain.is_rock(np.x, np.y): e.yaw += dt * 2.0
 			else: e.pos = np
-			for p: P in players.values(): if p.vehicle == 0 and p.on <= 0 and p.p2().distance_to(e.pos) < 5.0 and not has_gear(p, "hooks") and int(e.t * 2.0) != int((e.t - dt) * 2.0): _maul(p, 15.0, e)
+			for p: P in players.values(): if exposed(p) and p.p2().distance_to(e.pos) < 5.0 and not has_gear(p, "hooks") and int(e.t * 2.0) != int((e.t - dt) * 2.0): _maul(p, 15.0, e)
 			if e.t > 32.0: e.state = "leave"; e.t = 0.0
 		"ride":
 			var r: P = players.get(e.driver)
@@ -1246,7 +1248,7 @@ func _foes(dt: float) -> void:
 	if _wits == null:
 		_wits = NativeFoes.new(); var v := PackedFloat32Array(); for k in SORTS: var d: Dictionary = Data.ENEMIES[k]; v.append_array([d.speed, d.range, d.wind, d.cd, 6.0 if k == "saboteur" else 26.0])
 		_wits.setup(v)
-	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and p.vehicle == 0 and p.on <= 0: folk.append(p.p2())
+	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and exposed(p): folk.append(p.p2())
 	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub) if e.state != "thrown" else SORTS.size(), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer])
 	a = _wits.step(dt, a, folk, hold, parts.scapegoat.bait(), fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
@@ -1264,7 +1266,7 @@ func _enemy_strike(e: Ent, d: Dictionary) -> void:
 		var f := Vector2(-sin(e.yaw), -cos(e.yaw))
 		for p: P in players.values():
 			var q := p.p2() - e.pos
-			if p.dead <= 0.0 and p.on <= 0 and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
+			if p.dead <= 0.0 and (p.vehicle or exposed(p)) and q.length() < d.range + 0.6 and fac.wall(terrain.at(e.pos), p.pos, false) == null and f.dot(q.normalized()) > (0.985 if d.range > 6.0 else 0.4): hurt_player(p, dmg, e.pos, d.range < 6.0, e.id, d.range if d.range < 6.0 else 0.0); done = true; break
 		if not done: for g: Ent in ents.values(): if g.kind == "guard" and g.pos.distance_to(e.pos) < d.range + 0.6: g.hp -= dmg; if g.hp <= 0.0: ents.erase(g.id); fx("death", terrain.at(g.pos), [g.id, "guard", g.yaw]); break
 	else:
 		var b: Factory.B = fac.all.get(e.tid)

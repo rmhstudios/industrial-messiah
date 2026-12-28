@@ -2,7 +2,7 @@ class_name Village extends Part
 ## Friends ride along on whatever somebody drives, and hold on behind whoever rides a serpent. Their own machine shows them on the seat at
 ## once, see scripts/client/features/village.gd. The Behemoth carries more: a deck to walk, build and sleep on, see Deck.
 
-const V := Data.VILLAGE; const HIGH := 3.0; const LONG := 15.0; const CLIMB := 60.0   ## HIGH: metres up in the air from where nobody gets onto something. LONG, CLIMB: metres of slack for a slow line, beside a vehicle and at a serpent
+const V := Data.VILLAGE; const LONG := 15.0; const CLIMB := 60.0   ## LONG, CLIMB: metres of slack for a slow line, beside a vehicle and at a serpent
 const NECK := 8.75; const RING := 5.66   ## metres from the head of a serpent to its first ring, and from each ring to the next, see native/src/worm.rs
 var _turn := {}    ## serpent with a rider -> [where it looked last, +1 while it turns left, else -1]
 var _shook := {}   ## serpent -> when it last shook somebody off
@@ -22,13 +22,13 @@ static func seats(e: Sim.Ent) -> int: return V.seats.get(e.sub if Data.GIANTS.ha
 ## About where a serpent's third ring lies, where the first one behind the rider sits, or the one `back` further.
 static func ring3(e: Sim.Ent, back := 0) -> Vector2: return e.pos + Vector2(sin(e.yaw), cos(e.yaw)) * (NECK + RING * (3 + back)) * (Data.OLD_WORM.size if e.sub == "old" else 1.0)
 func _along(p: Sim.P, e: Sim.Ent, wish: int) -> void:
-	if e == null or e.driver == 0 or p.dead > 0.0 or p.on or not s.afoot(p) or s._safe(p) or not _reaches(p, e): return
+	if e == null or e.driver == 0 or p.dead > 0.0 or p.on or not s.afoot(p) or s._safe(p) or s.held_by(-p.peer) or not _reaches(p, e): return   # with somebody on the shoulder their prompt is to set them down
 	var free := range(seats(e)); for q: Sim.P in s.held_by(e.id): free.erase(q.seat)
 	if free: s.hold(p, e.id, wish if wish in free else free[0])
 	elif seats(e): s.toast("No room left", "bad", p.peer)
 func _reaches(p: Sim.P, e: Sim.Ent) -> bool:
 	if e.kind == "worm": return e.state == "ride" and ring3(e).distance_to(p.p2()) < (CLIMB if s.trust else V.flank)
-	var up := e.y - p.pos.y if e.kind in Data.FLIES else 0.0; return e.lift <= 0.0 and up < HIGH + (LONG if s.trust else 0.0) and Sim.gap(e.kind, e.sub, e.pos, e.yaw, p.p2()) < V.near + (LONG if s.trust else 0.0)
+	var up := e.y - p.pos.y if e.kind in Data.FLIES else 0.0; return e.lift <= 0.0 and up < V.high + (LONG if s.trust else 0.0) and Sim.gap(e.kind, e.sub, e.pos, e.yaw, p.p2()) < V.near + (LONG if s.trust else 0.0)
 ## The last in the row flies off to the outer side of the turn. A prank like any other: whoever will not have it stays, and nobody else goes for them.
 func _shake(p: Sim.P) -> void:
 	var e: Sim.Ent = s.ents.get(p.worm); if e == null or e.driver != p.peer or s.time - _shook.get(e.id, -1e9) < V.rest - 0.001: return
@@ -81,12 +81,14 @@ func _take(p: Sim.P, id: int) -> void:
 	for b: Factory.B in l: s.refund(b.def.cost); s.refund(b.data.get("chest", {})); if b.kind == "bed": _no_bed(b.id)
 	s.emit.call("ddel", l.map(func(b): return b.id), 0); _count(); s.happen("removed", p.name, [l[0].type])
 func _no_bed(id: int) -> void: for k in s.beds.keys(): if s.beds[k] == -id: s.beds.erase(k)
+## Told when it changes: that is rare, while asking for as long as somebody looks at a chest would never stop.
+func _tell_chest(b: Factory.B) -> void: s.emit.call("dchest", [b.id, b.data.chest.duplicate()], 0)
 func _load(p: Sim.P, b: Factory.B) -> void:
 	var chest: Dictionary = b.data.chest; var room: int = b.def.cap - Deck.filled(chest); var n := 0
 	for k in p.pack.keys():
 		var some := mini(p.pack[k], room - n); if some <= 0: continue
 		chest[k] = chest.get(k, 0) + some; n += some; p.pack[k] -= some; if p.pack[k] <= 0: p.pack.erase(k)
-	if n: s.toast("Unloaded %d items" % n, "good", p.peer)
+	if n: _tell_chest(b); s.toast("Unloaded %d items" % n, "good", p.peer)
 	elif p.load(): s.toast(FULL, "bad", p.peer)
 
 func second() -> void:
@@ -104,6 +106,7 @@ func _unload() -> void:
 	for b: Factory.B in deck.of("crate"):
 		var left: int = V.unload; var chest: Dictionary = b.data.chest
 		for k in chest.keys(): var n := s.deposit(k, mini(left, chest[k])); left -= n; chest[k] -= n; if chest[k] <= 0: chest.erase(k)
+		if left < V.unload: _tell_chest(b)
 ## Its eyes need no power. They see and strike like those on the ground, see Sim._towers.
 func _watch(e: Sim.Ent) -> void:
 	var L: Array = s.ents.values().filter(func(o): return o.kind == "enemy") if deck.of("turret") else []; var dps := (1.0 + s.level * 0.06) * Data.psalm(s.psalms, "shelter") * s.mod("strike"); var sight := s.mod("sight")
@@ -141,7 +144,7 @@ func heard(what: String, who: String, data: Array) -> void:
 func joined(p: Sim.P) -> void: _wake(p)
 ## Beside their bed, if they made one up there their own and it still stands.
 func _wake(p: Sim.P) -> void:
-	var b: Factory.B = deck.piece(-s.beds.get(p.name, 0)) if s.beds.get(p.name, 0) < 0 else null; var e := _hull(); if b == null or e == null: return
+	var b: Factory.B = deck.piece(-s.beds.get(p.name, 0)) if s.beds.get(p.name, 0) < 0 else null; var e := _hull(); if b == null or b.kind != "bed" or e == null: return   # a strange save may name anything
 	p.deck = _beside(b); if s.hold(p, e.id, Sim.WALKS): s.emit.call("aboard", [e.id, p.deck], p.peer)
 ## On the next tile, where neither a wall nor anything else is in the way. Else on the bed.
 func _beside(b: Factory.B) -> Vector3:
@@ -151,7 +154,7 @@ func _beside(b: Factory.B) -> Vector3:
 
 func state() -> Dictionary: var x := s.fac.extra; return {store = x.store, mast = x.mast} if x.store or x.mast else {}
 func hello(p: Sim.P) -> Dictionary:
-	var r := {}; if _deck and deck.pieces(): r.rows = deck.rows(); r.chests = {}; for b: Factory.B in deck.of("crate"): r.chests[b.id] = Deck.filled(b.data.chest)
+	var r := {}; if _deck and deck.pieces(): r.rows = deck.rows()
 	if p.on and p.seat == Sim.WALKS: r.aboard = [p.on, p.deck]
 	return r
 func keep() -> Dictionary: return {next = deck.fac.next_id, rows = deck.rows()} if _deck and deck.pieces() else {}

@@ -75,7 +75,7 @@ func press() -> bool:
 func guard(_down: bool) -> bool: return _me()
 func hint() -> String:
 	if _me(): return "{hit} strike the wall"
-	return "Look to steer     {use} let go     {kneel} make it cough" if full(w.player.worm) else ""
+	return w.hud.RIDING + "     {kneel} make it cough" if full(w.player.worm) else ""
 ## It was struck from inside: whoever is in there is thrown about, whoever stands beside it sees and feels it.
 func _throw(id: int) -> void:
 	w.ents.worms.writhe(id); if _full.has(id): _full[id].hit = 0.0; _full[id].way = -_full[id].way

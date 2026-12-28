@@ -35,6 +35,7 @@ class Places:
 		mm.visible_instance_count = maxi(top, _top); _top = top   # what is not visible never gets to the graphics card: they are seen to go first
 	func drawn() -> int: return _at.size() + _rest.size()
 	func has(n: int) -> bool: return _at.has(n)
+	func still() -> bool: return _at.is_empty() and mm.visible_instance_count == _top   ## all that is left of them rests, and who went has been seen to go
 	func idle() -> bool: return mm.visible_instance_count == 0
 	## The place of whoever has none is the first free one. `all`: everybody who is there now.
 	func of(who: Variant, all: Dictionary) -> int:
@@ -126,7 +127,7 @@ func _seat(i: int, q: Dictionary, me: Dictionary) -> Variant:
 func _leap(dt: float) -> void:
 	if _turns != f.turns: _turns = f.turns; _changed()
 	if _lively: _hop(dt)
-	elif not _calm: if not _seats.idle(): _seats.close()
+	elif not _seats.still(): _seats.close()
 	_breath = minf(_breath + dt * TWOS * _calm.size(), _calm.size())
 	while _breath >= 1.0: _breath -= 1.0; _next = (_next + 1) % _calm.size(); var me: Dictionary = frogs[_calm[_next]]; _seats.mm.set_instance_transform(me.n, _breathes(me, me.x))
 	_croak -= dt; if _croak <= 0.0 and frogs: var near := _heard(); if near: _croak = randf_range(3.0, 6.0); Sfx.play("croak", frogs[near.pick_random()].x.origin, 0.8)

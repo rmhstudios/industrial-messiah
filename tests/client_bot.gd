@@ -408,6 +408,7 @@ func wing_driver() -> bool:
 	ok = step("carried for %.0f s, up to %.0f m high" % [t - t0, top], top > 15.0 and t - t0 > 5.0) and ok; ok = step("hangs %.2f m off the hooks at most, rider %.2f m from the hull, largest step %.1f m" % [most, gap, jump], most < 0.5 and gap < 1.5 and jump < 6.0) and ok
 	await wait(1.0); ok = step("still at the wheel, on the sand", p.vehicle == g.id and not p.dead and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 1.0) and ok; var from := p.vpos; mouse(true); await wait(0.1); mouse(false); key(KEY_W, true); ok = step("drives and digs", await until(func(): return p.vpos.distance_to(from) > 8.0 and g.hopper > 20.0, 40.0)) and ok; key(KEY_W, false); await wait(4.0); return ok
 func net() -> bool:
+	var herd := [0, 0]; Net.swift.connect(func(id: String, b: PackedByteArray): herd[0] += int(id == "beasts"); herd[1] = maxi(herd[1], b.size()))
 	Net.message.connect(func(m: String, d: Variant): if m == "chat" and d[1] == "looked": _looked[d[0]] = true)
 	var me := w.my_id; seed(me); await wait(1.5); var p := w.player; var ang := (String(Net.my_name).to_int() - 1) * TAU / 8.0; await walk(Vector2.from_angle(ang) * 46.0, 3.0, 14.0); await until(func(): return t > 17.0, 20.0); var base := Vector2i(floori(p.pos.x * 0.5) - 3, floori(p.pos.z * 0.5) + 2)
 	Net.send("chat", ["hello from %d" % me]); for i in 6: w.guess.act("build", ["belt1", base + Vector2i(i, 0), 0])
@@ -423,7 +424,7 @@ func net() -> bool:
 	# the bots are seconds apart. Everybody's look is the last thing they do and comes after all their other news, so then the worlds can be compared
 	var late := func() -> Array: return w.ents.people.keys().filter(func(i): return worn.call(i) != Look.any(i))
 	await until(func(): return late.call().is_empty(), 20.0); var looks: Array = w.ents.people.keys().map(func(i): return [i, worn.call(i)])
-	looks.sort(); var r := {id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, looks = hash(looks), late = late.call().size(), rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext}; var all := w.ents.people.size() >= 8
+	looks.sort(); var r := {id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, looks = hash(looks), late = late.call().size(), rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext, herd = herd}; var all := w.ents.people.size() >= 8
 	await _carried(r); var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close(); if r.get("left", false): return all
 	await until(func(): return Array(DirAccess.get_files_at(out.get_base_dir())).filter(func(q): return q.ends_with(".json")).size() >= 8, 25.0); return all   # nobody leaves before the slowest has looked around
 

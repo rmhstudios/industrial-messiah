@@ -44,7 +44,7 @@ var raid := {}; var raid_t := 1500.0; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
 var stats := {}; var objective := 0; var obj_n := 0.0; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
-const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", land = "res://scripts/sim/parts/land.gd"}   ## name -> script of a feature's rules, see Part
+const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
@@ -74,6 +74,10 @@ func happen(what: String, who := "", data := []) -> void:
 	for q: Part in parts.values(): q.heard(what, who, data)
 ## The only place that decides whether one player may do to another what they did not ask for.
 func may_prank(by: P, on: P) -> bool: return rules.pranks and by != on and by.fair and on.fair and by.dead <= 0.0 and on.dead <= 0.0
+## How many items somebody can carry. Whoever has more already loses nothing.
+func pack_max(p: P) -> int:
+	var n := Data.PACK; for q: Part in parts.values(): n += q.pack_room(p)
+	return n
 ## Counted from one: a world begins on the morning of its first.
 func day() -> int: return days + 1
 ## Who decides about the world: the host, on a dedicated server whoever is there longest.
@@ -325,7 +329,7 @@ func request(peer: int, act: String, a: Array) -> void:
 				p.pack = {}; toast("Unloaded %d items" % n, "good", peer); _obj("deposit", 1)
 		"withdraw":
 			if fac.store_near(p.p2()):
-				var n := mini(a[1], mini(storage.get(a[0], 0), Data.PACK - p.load())); if n > 0: storage[a[0]] -= n; p.pack[a[0]] = p.pack.get(a[0], 0) + n
+				var n := mini(a[1], mini(storage.get(a[0], 0), pack_max(p) - p.load())); if n > 0: storage[a[0]] -= n; p.pack[a[0]] = p.pack.get(a[0], 0) + n
 		"harvester": _buy_harvester(p)
 		"behemoth", "leviathan": _buy_giant(p, act)
 		"lifter": var e: Ent = ents.get(int(a[0])) if a.size() > 0 else null; if e and Data.GIANTS.has(e.sub): _call_lifter(e)
@@ -707,7 +711,7 @@ func _players(dt: float) -> void:
 		var well := Data.PLAYER_HP if p.water > 0.0 else float(Data.WATER.weak_hp); if p.hp < well: p.hp = minf(well, p.hp + Data.LAND.mend * NativeLand.green(p.land) * dt)   # living land heals, also right after a blow
 		var o := p.p2(); var sand := not terrain.is_rock(o.x, o.y)
 		_thirst(p, dt, sand)
-		if p.mine and p.vehicle == 0 and p.on == 0 and p.load() < Data.PACK:
+		if p.mine and p.vehicle == 0 and p.on == 0 and p.load() < pack_max(p):
 			var f := o + Vector2(-sin(p.yaw), -cos(p.yaw)) * 2.0; var ore := terrain.ore_at(f)
 			if ore != "":
 				p.macc += Data.HAND_ORE * dt
@@ -1216,11 +1220,12 @@ func _foes(dt: float) -> void:
 		_wits.setup(v)
 	var folk := PackedVector2Array(); for p: P in players.values(): if p.dead <= 0.0 and p.vehicle == 0: folk.append(p.p2())
 	var a := PackedFloat32Array(); for e: Ent in L: a.append_array([e.id, SORTS.find(e.sub) if e.state != "thrown" else SORTS.size(), e.pos.x, e.pos.y, e.yaw, maxi(FOE.find(e.state), 0), e.t, e.cd, e.target.x, e.target.y, e.tid, e.dist, e.veer])
-	a = _wits.step(dt, a, folk, hold, parts.scapegoat.bait(), fac.nat, terrain.nat); var i := 0; var blows := []
+	a = _wits.step(dt, a, folk, hold, parts.scapegoat.bait(), parts.beasts.lions(), PackedInt32Array(parts.beasts.shy.keys()), fac.nat, terrain.nat); var i := 0; var blows := []
 	for e: Ent in L:
 		if e.state == "thrown": i += 13; continue
 		var n := int(a[i + 5]); e.pos = Vector2(a[i + 2], a[i + 3]); e.yaw = a[i + 4]; e.t = a[i + 6]; e.cd = a[i + 7]; e.target = Vector2(a[i + 8], a[i + 9]); e.tid = int(a[i + 10]); e.dist = a[i + 11]; e.veer = a[i + 12]; i += 13
 		if n == 3: n = 0; blows.append(e)
+		elif n == 4: n = 2; parts.beasts.flinched(e)
 		e.state = FOE[n]
 	for e: Ent in blows: if ents.has(e.id): _enemy_strike(e, Data.ENEMIES[e.sub])
 

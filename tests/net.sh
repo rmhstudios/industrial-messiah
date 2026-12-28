@@ -19,6 +19,7 @@ if any(x['guesses'] for x in r): bad.append(f"guesses never settled: {[x['guesse
 if any(x.get('attached') for x in r): bad.append(f"somebody hangs on who is gone: {[x.get('attached') for x in r]}")
 if any(x.get('moved',9)<1 for x in r): bad.append(f"somebody cannot walk: {[x.get('moved') for x in r]}")
 if n>1 and (any(x['lifts'] and not x['lifted'] for x in r) or n%2==0 and not any(x.get('left') for x in r)): bad.append(f"nobody lifted: {[x.get('lifted') for x in r]}")
+if any(x['herd'][0]<20 or x['herd'][1]>1200 for x in r): bad.append(f"packets about beasts, and the largest: {[x['herd'] for x in r]}")
 errs=[l for f in glob.glob(d+'/*.log') for l in open(f) if re.search('SCRIPT ERROR|handle_crash|^ERROR',l) and 'leaked' not in l and 'still in use' not in l]
 if r and r[0]["buildings"]<n*4: bad.append("only %d buildings"%r[0]["buildings"])
 if errs: bad.append('errors: '+' '.join(sorted(set(errs))[:4]))

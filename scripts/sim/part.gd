@@ -24,8 +24,12 @@ func spare(_p: Sim.P, n: float, _e: Sim.Ent) -> float: return n
 func heard(_what: String, _who: String, _data: Array) -> void: pass
 ## For everyone, twice a second, so keep it small. Empty is not sent.
 func state() -> Dictionary: return {}
+## For this one player, 5 times a second, over a channel that may lose it: what moves and is wrong again at once. At most 1200 bytes. Empty is not sent.
+func swift(_p: Sim.P) -> PackedByteArray: return PackedByteArray()
 ## What somebody who joins must know in full.
 func hello(_p: Sim.P) -> Dictionary: return {}
+## How many items more somebody can carry, see `Sim.pack_max`.
+func pack_room(_p: Sim.P) -> int: return 0
 ## How much of something there is while this feature has a say in it, see `Data.MODS` and `Sim.mod`. Call `s.mods_changed()` when an answer changes.
 func mod(_key: String) -> float: return 1.0
 ## What is saved, and back. Empty is not saved. `take` bears missing and strange keys: those keep their default.

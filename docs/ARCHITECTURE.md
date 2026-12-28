@@ -61,6 +61,8 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `spare(p, n, e)` | Before a serpent's blow of `n` reaches somebody, all parts in turn. What it returns is what is left of it. `e.home` is not 0 when a lure called that serpent |
 | `heard(what, who, data)` | When something worth telling happened. The chronicle and the scapegoat listen here |
 | `state()` | For `slow_state().parts`, twice a second. Empty is left out |
+| `swift(p)` | 5 times a second for one player, over a channel that may lose it (`Net.swift`). For what moves. At most 1200 bytes, empty is not sent |
+| `pack_room(p)` | Whenever something goes into a pack: how many items more they can carry (`Sim.pack_max`) |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
 | `mod(key)` | When a rule needs to know how much of something there is, see "Changing how the world runs" |
 | `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
@@ -117,6 +119,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `smote` | name | `who` sent that friend flying with the jawbone, or turned it upon who struck. One for each friend, though one swing is one line on screen |
 | `swung` | yaw | A jawbone was swung, whether it met anybody or not |
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
+| `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.

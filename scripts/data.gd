@@ -70,6 +70,14 @@ const BEASTS := {
 	raven = {group = [1, 3], run = 11.0, say = "%s follows you. It cries before a serpent rises"},
 	ass = {group = [1, 3], run = 7.0, say = "%s follows you. It carries 60 for you"},
 	lion = {group = [1, 2], run = 9.0, say = "%s follows you. Raiders flinch at it"}}
+## Metres from which they run: somebody who runs, a machine at work or in the air, a serpent, a raider, a blow.
+const FEARS := {run = 14.0, wheels = 30.0, worm = 60.0, raider = 20.0, blow = 6.0}
+## What a tame one does for its person. Metres and seconds. bed: how far from their bed it still goes to lie there. ass: how many items it carries.
+## hare: how long before a raid it hears it. gear: worth 150 talents, as much as a serpent scale. rank, luck: from when on and how often the fox has
+## that and not ore.
+const HELPS := {bed = 40.0, ass = 60, hare = 60.0, hart = {near = 12.0, pace = 1.12}, lamb = {near = 4.0, mend = 3.0}, lion = {reach = 8.0, near = 12.0, every = 4.0},
+	dove = {reach = 150.0, stay = 6.0, every = 10.0}, raven = {near = 120.0, before = 8.0},
+	fox = {every = 300.0, away = 8.0, ahead = 25.0, stay = 3.0, ore = 3, gear = 19, rank = 2, luck = 0.15}}
 ## What native/src/herd.rs is given of these two.
 static func herd_nums() -> PackedFloat32Array:
 	var r := PackedFloat32Array([HERD.most, HERD.alive, HERD.shy, HERD.first.x, HERD.first.y, HERD.gone]); for k in BEASTS: var d: Dictionary = BEASTS[k]; r.append_array([d.group[0], d.group[1], d.run])

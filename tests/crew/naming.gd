@@ -69,10 +69,12 @@ func _both(b, other: String) -> void:
 	await b.until(func(): return _see(b, _spot(b, "hart")) == "Kevin   {kneel} beside it with 5 raw manna", 2, "its name over it"); b.ok(not f.open_ and p.control, "and the field is gone"); b.mark("read"); await b.wait_mark("read", 10)
 	if mine: await _watch(b, friend)
 	else: await _win(b, "hart"); await _lead(b)
-## 20 m away with it.
+## Seconds to the host and back. You move at once, and your own hart answers so much later.
+func _trip(b) -> float: return 0.0 if b.w.my_id == 1 else b.multiplayer.multiplayer_peer.get_peer(1).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) / 1000.0
+## 20 m away with it. The 5 m are those of a line that costs nothing.
 func _lead(b) -> void:
 	var p: Player = b.w.player; var from := p.p2(); var far := [0.0]; p.yaw = PI if b.w.my_id == 1 else 0.0; await b.wait_mark("look"); b.key(KEY_W, true)
-	await b.until(func(): far[0] = maxf(far[0], _gap(b, b.w.my_id)); return p.p2().distance_to(from) > 20.0, 9, "20 m on foot"); b.key(KEY_W, false); b.ok(far[0] <= 5.0, "never further behind than %.1f m" % far[0]); b.mark("led"); await b.wait_mark("seen", 5)
+	await b.until(func(): far[0] = maxf(far[0], _gap(b, b.w.my_id)); return p.p2().distance_to(from) > 20.0, 9, "20 m on foot"); b.key(KEY_W, false); var most: float = 5.0 + Player.WALK * _trip(b); b.ok(far[0] <= most, "never further behind than %.1f m, of %.1f" % [far[0], most]); b.mark("led"); await b.wait_mark("seen", 5)
 func _watch(b, who: int) -> void:
 	await b.wait_mark("tame", 25); await b.until(func(): return _gap(b, who) < 5.0, 3, "the hart beside them"); var from: Vector3 = b.w.ents.people[who].at; var far := [0.0]; b.mark("look")
 	await b.until(func(): far[0] = maxf(far[0], _gap(b, who)); return b.heard("led"), 12, "them to walk"); await b.wait_mark("led"); var way: float = b.w.ents.people[who].at.distance_to(from); b.ok(way > 18.0 and far[0] <= 5.0, "%.0f m with them, never further behind than %.1f m" % [way, far[0]]); b.mark("seen")
@@ -87,7 +89,7 @@ func host(b) -> void:
 	# the guest has one in the end, whoever was first
 	await b.wait_mark("have", 40); var had: int = part.mine.get(g, 0); b.ok(had != 0, "the guest has a hart")
 	await b.wait_mark("eyes", 15); b.w.hud.open("beasts"); await b.wait(0.3); var field := _field(b, "Kevin"); if not b.ok(field != null, "its name can be written over"): return
-	field.grab_focus(); field.edit(); field.select_all(); await _type(b, "Karen"); await b.press(KEY_ENTER); b.mark("karen"); await b.until(func(): return _field(b, "Karen") != null and part.given.hart[0] == "Karen", 1, "it to be Karen"); await b.press(KEY_ESCAPE); b.ok(b.w.hud.win == null and b.w.player.control, "the page is closed")
+	field.grab_focus(); field.edit(); field.select_all(); await _type(b, "Karen"); var old := field.get_instance_id(); await b.press(KEY_ENTER); b.mark("karen"); await b.until(func(): return not is_instance_id_valid(old) and _field(b, "Karen") != null and part.given.hart[0] == "Karen", 1, "it to be Karen on a new page"); await b.press(KEY_ESCAPE); b.ok(b.w.hud.win == null and b.w.player.control, "the page is closed")
 	# a hard one
 	part.bring("ass", at + Vector2(0, -8), 1); await b.until(func(): return part.given.has("ass"), 25, "the guest to name the next"); b.ok(part.given.ass[0] == PLAIN and part.given.ass[1] == "Guest", "%s" % [part.given.ass])
 	await _hard(b, "Guest"); b.w.hud.open("beasts"); await b.wait(0.2); b.ok(_field(b, PLAIN) != null, "and on the page"); b.w.hud.close(); await b.wait_mark("hard", 10)

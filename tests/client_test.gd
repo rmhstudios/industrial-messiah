@@ -495,6 +495,29 @@ func test_deck_slope() -> void:
 	while Time.get_ticks_msec() < end:
 		var dt := get_process_delta_time(); e.yaw += 0.1 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 3.6 * dt; s.players[2].stamp = s.time; await get_tree().process_frame; under = maxf(under, b.pos.distance_to(w.ents.people[2].at))
 	ok(under < 1.5, "and while it drives and turns, but for the time in between: %.2f m" % under); leave(w)
+## The host's own friend plays a game from the ladder. Afterwards you hang there again, though the hull stands on another slope by now.
+func test_deck_back() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var l := []; var never := func() -> bool: return false
+	for to: Array in stands_(s, 400, true, 5): set_(h, to); f._follow(w.ents.view[e.id]); if f._gap() > 3.0 and f._gap() < 9.0: l.append(to); if l.size() > 1: break
+	ok(l.size() == 2, "two slopes")
+	set_(h, l[0]); behind_(h, 1.6); key_(KEY_W, true); ok(await until.call(func(): return f.hangs() and f._down < f._gap() - 0.8, 4.0), "on the ladder"); key_(KEY_W, false); await until.call(never, 0.2); ok(Deck.hangs(me.deck) and me.on == e.id, "the host has it so: %s" % me.deck)
+	s.parts.sabbath.begin(); var g: Games = s.parts.games; s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); g.time_left = 0.01; ok(await until.call(func(): return g.phase != "call" and p.on == 0, 4.0) and me.on == 0 and w.playing(), "off it, into the game"); await until.call(never, 0.3); var said: Dictionary = p.target; ok(said.get("use", "") not in ["along", "deck_bed"], "no seat is offered")
+	e.driver = 0; e.pos = l[1][0]; e.yaw = l[1][1]; e.to = e.pos; await until.call(func(): return Vector2(w.ents.view[e.id].node.position.x, w.ents.view[e.id].node.position.z).distance_to(e.pos) < 0.1, 5.0); g._over([]); ok(await until.call(func(): return p.on == e.id and f.hangs(), 3.0), "over, and on the ladder again: on %d, %s" % [p.on, f.q])
+	await until.call(never, 0.5); var tie: Transform3D = f._tie(w.ents.view[e.id].node.transform); var o := tie.affine_inverse() * p.pos; ok(p.on == e.id and me.on == e.id and Vector2(o.x, o.z).length() < 0.5 and -o.y <= f._gap() + 0.05 and me.pos.distance_to(p.pos) < 0.1, "hand on its rungs, for the host too: %s, %.2f m" % [o, me.pos.distance_to(p.pos)])
+	# the same up on the deck, and with the hull gone
+	f.put(e.id, Vector3(3, Deck.Y, 5)); s.hold(me, e.id, 255); await until.call(never, 0.3); s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); g.time_left = 0.01; await until.call(func(): return g.phase != "call" and p.on == 0, 4.0); g._over([]); ok(await until.call(func(): return p.on == e.id and f.q.distance_to(Vector3(3, Deck.Y, 5)) < 0.3, 3.0), "in the garden again: %s" % f.q)
+	s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); g.time_left = 0.01; await until.call(func(): return g.phase != "call" and p.on == 0, 4.0); s.ents.erase(e.id); s.happen("giant_lost", "", ["behemoth"]); await until.call(never, 0.4); g._over([]); ok(await until.call(func(): return not w.playing() and p.on == 0 and p.grounded and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 0.3, 3.0), "or on the ground"); leave(w)
+## One picture for the rays, over and over, without a card that can trace: what goes wrong there goes wrong in every one of them, and no
+## other test turns them on. tests/leviathan.sh rays looks at every model.
+func test_rays_frame() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var f = h[5]; var place: Array = []
+	for to: Array in stands_(s, 400, true, 5): set_(h, to); f._follow(w.ents.view[e.id]); if f._gap() > 3.0 and f._gap() < 9.0: place = to; break
+	set_(h, place); for q in [["panel", 2, 2], ["roof", 2, 2], ["turret", 0, 0], ["crate", 4, 4]]: s.parts.village.deck.put(q[0], Vector2i(q[1], q[2]), 0)
+	w._on("deck", s.parts.village.deck.rows()); s.players[2].deck = Vector3(0, Deck.Y, 5); s.hold(s.players[2], e.id, 255); s.spawn("harvester", e.pos + Vector2(60, 0)); s.spawn("thopter", e.pos + Vector2(70, 0)); s.spawn_worm(e.pos + Vector2(0, 80)).state = "circle"; s.spawn("enemy", e.pos + Vector2(20, 60), "raider").cd = 1e9
+	await h[6].call(func(): return f.rungs.visible and w.ents.view.size() > 4, 3.0); w.rt._build(); var fx: RTEffect = w.rt.fx; var n := 0
+	for i in 4: w.rt._frame(); n = fx._dy.size(); await frames(2)
+	var names: Array = fx._dy.map(func(d): return d[0]); ok(names.all(func(k): return fx.geos.has(k)), "all of it is known: %s" % [names.filter(func(k): return not fx.geos.has(k))]); for k in ["behemoth/", "panel/", "roof/", "turret/", "crate/", "ladder/", "person/", "serpent_seg/", "thopter/"]: ok(names.any(func(x): return x.begins_with(k)), "%s is traced" % k)
+	ok(n > 40 and fx._dy.all(func(d): return (d[1] as Transform3D).is_finite()), "%d parts" % n); leave(w)
 ## Whoever walks past the ladder at a slant is not caught by it, whoever walks towards it is.
 func test_deck_ladder_past() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var f = h[5]; var until: Callable = h[6]; var place: Array = []; var got := []

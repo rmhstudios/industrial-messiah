@@ -3650,11 +3650,50 @@ func test_name_told() -> void:
 func test_name_host() -> void:
 	var q := eden_(["A", "B"]); var s: Sim = q[0]; var said: Array = q[1]; var b: Beasts = q[2]; b.given.hart = ["Kevin", "B", 3]
 	s.request(2, "name_set", ["hart", "Rude"]); s.request(2, "name_set", ["hart", ""]); ok(b.called("hart") == "Kevin" and told_(said, "named").is_empty(), "only the host")
-	s.request(1, "name_set", ["hart", "Carl"]); ok(b.given.hart == ["Carl", "B", 3] and told_(said, "named")[-1] == ["named", ["hart", "Carl", "A", "B", 3], 0], "who named it stays: %s" % [b.given]); s.request(1, "name_set", ["unicorn", "Carla"]); ok(b.given.size() == 1, "no such beast")
+	s.request(1, "name_set", ["hart", "Carl"]); ok(b.given.hart == ["Carl", "", 3] and told_(said, "named")[-1] == ["named", ["hart", "Carl", "A", "", 3], 0], "whoever named it did not write that: %s" % [b.given]); s.request(1, "name_set", ["unicorn", "Carla"]); ok(b.given.size() == 1, "no such beast")
 	var saved: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); var u := Sim.from_save(saved); ok(u.parts.beasts.given == b.given, "saved")
 	s.request(1, "name_set", ["hart", ""]); ok(b.called("hart") == "a beast without a name" and told_(said, "named")[-1][1] == ["hart", "", "A", "", 0], "taken away"); s.request(2, "name_ask", [q[3]]); ok(b.asks.has("hart"), "and free for all"); ok(b.keep().is_empty(), "nothing to keep")
 	for d in [{names = 5, tame = [], fox = "x"}, {names = {unicorn = ["Ab", "B", 1], hart = ["x", "B", 1], fox = ["Ok", 5, 1], raven = 6, dove = ["[b]Fine", "B", 2], ass = ["fine", "B", 2]}, tame = {A = "unicorn", B = 5, C = "fox"}, fox = {C = NAN, A = 5.0}}]: b.take(d)
 	ok(b.given == {dove = ["Fine", "B", 2]} and b.tame == {C = "fox"} and b._found.is_empty(), "strange saves: %s %s" % [b.given, b.tame])
+## A name the host puts right or takes away is neither read at dusk nor kept, whatever the words of that evening.
+func test_name_gone() -> void:
+	var read := {}   # how often each new one was read
+	for day in 9: for to: String in ["", "Kevin"]:
+		var q := eden_(["A", "Bo"]); var s: Sim = q[0]; var said: Array = q[1]; var c: Chronicles = s.parts.chronicles; s.days = day; run(s, 0.2); c._log.clear(); said.clear()
+		s.players[2].pos = s.terrain.at(beast_at(q[2].herd, q[3])); s.request(2, "name_ask", [q[3]]); s.request(2, "name_give", ["hart", "Slurword"]); ok("Slurword" in q[2].called("hart"), "named"); var page: Array = told_(said, "page"); said.clear()
+		s.request(1, "name_set", ["hart", to]); dusk(s); var l: Array = c.days[-1][1]; ok(page.size() == 1 and l.size() == 1 and not "Slurword" in str(l) + str(said) + str(s.to_save()), "day %d, now \"%s\": %s" % [day + 1, to, l]); ok(not "Bo" in l[0], "nor who said it: %s" % [l])
+		read[to] = read.get(to, 0) + int("Kevin" in l[0]); ok(to != "" or l == [Verses.nothing(c.days[-1][0])], "nothing to tell: %s" % [l]); s.days += 1; dusk(s); ok(not "Slurword" in str(c.days), "nor the day after")
+	ok(read[""] == 0 and read.Kevin > 3, "the new one is read: %s" % [read])
+## The same with evenings that are in the book already, also in a save that somebody wrote before names could go.
+func test_name_kept() -> void:
+	var q := eden_(["A", "Bo"]); var s: Sim = q[0]; var said: Array = q[1]; var b: Beasts = q[2]; var c: Chronicles = s.parts.chronicles
+	var line := func(i: int, who: String, name: String) -> String: return Verses.fill(Verses.ROWS.named[1][i], {who = who, other = name})
+	var book := func(name: String) -> Array: return [[1, ["And Slurword fell down, and rose up again.", line.call(0, "Bo", name)]], [2, [line.call(1, "Bo", name)]], [3, ["And it rained.", line.call(2, "Bo", name)]], [5, [line.call(0, "Cy", "Karl")]]]
+	var full := func() -> void: b.given = {hart = ["Slurword", "Bo", 1], fox = ["Karl", "Cy", 5]}; c.days = book.call("Slurword"); said.clear()
+	full.call(); s.request(1, "name_set", ["hart", ""]); ok(c.days == [[1, ["And Slurword fell down, and rose up again."]], [2, [Verses.nothing(2)]], [3, ["And it rained."]], [5, [line.call(0, "Cy", "Karl")]]], "only what names the beast goes: %s" % [c.days])
+	ok(told_(said, "chronicle") == [["chronicle", [1, c.days[0][1], 1], 0], ["chronicle", [2, c.days[1][1], 1], 0], ["chronicle", [3, c.days[2][1], 1], 0]], "told to everybody, and none of it is read aloud: %s" % [told_(said, "chronicle")])
+	full.call(); s.request(1, "name_set", ["hart", "Kevin"]); ok(range(3).all(func(i): return c.days[i][1].size() == book.call("x")[i][1].size() and not "Bo" in str(c.days[i])) and not "Slurword" in str([c.days[1], c.days[2], c.days[0][1][1]]), "said anew and without whoever gave it: %s" % [c.days])
+	var again: Array = c.days.duplicate(true); s.request(1, "name_set", ["hart", "Karen"]); ok(str(c.days) == str(again).replace("Kevin", "Karen") or not "Kevin" in str(c.days), "and once more: %s" % [c.days]); ok(b.given.hart == ["Karen", "", 1], "nobody is behind it: %s" % [b.given.hart])
+	# an older save: the host has long changed the name, the book has not
+	for now_ in [{}, {hart = ["Kevin", "", 1]}, {hart = ["Slurword", "Bo", 1]}]:
+		full.call(); b.given = now_.duplicate(true); b.given.fox = ["Karl", "Cy", 5]; c._log = {["named", "Bo"]: {key = "named", who = "Bo", data = ["hart", "Slurword"], n = 1, sum = 0.0, t = 1.0}}; var u := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); u.join(1, "A"); var uc: Chronicles = u.parts.chronicles; uc._log.erase(["joined", "A"]); var same: bool = now_.get("hart", [""])[0] == "Slurword"
+		ok(uc.days == c.days if same else uc.days.size() == 4 and not "Slurword" in str([uc.days[1], uc.days[2], uc.days[3], uc.days[0][1].slice(1)]) and "Karl" in uc.days[3][1][0], "%s: %s" % [now_, uc.days]); var row: Array = uc._log.values(); ok(row.size() == int(now_.has("hart")) and (row.is_empty() or row[0].data == ["hart", now_.hart[0]] and row[0].who == ("Bo" if same else "")), "and what waits for dusk: %s" % [row])
+## What nobody can see is no name, and no more than two marks sit on one letter.
+func test_name_marks() -> void:
+	for q in [["\u2800\u2800", ""], ["a\U01D173b\U01D17A", "ab"], ["a" + "\u0301".repeat(23), "a\u0301\u0301"], ["Z\u0335\u0321\u0301o\u0301\u0301\u0301e", "Z\u0335\u0321o\u0301\u0301e"], ["ש\u05c1\u05b8לום", "ש\u05c1\u05b8לום"]]: ok(Beasts.clean(q[0]) == q[1], "%s: %s" % [q[0].c_escape(), Beasts.clean(q[0]).to_utf32_buffer().hex_encode()])
+	var q := eden_(["A", "B"]); var s: Sim = q[0]; var b: Beasts = q[2]; s.request(1, "name_ask", [q[3]])
+	for w in ["\u0301\u0301", "a" + "\u0301".repeat(23), "\u2800\u2800\u2800", "a \u0301"]: q[1].clear(); s.request(1, "name_give", ["hart", w]); ok(b.given.is_empty() and told_(q[1], "toast") == [["toast", ["Two letters at least", "bad"], 1]], "no name: %s" % [q[1]])
+	b.take({names = {hart = ["a" + "\u0301".repeat(23), "B", 1]}}); ok(b.given.is_empty(), "nor in a save")
+## Whoever does not want to is in no name, however it is written and also while they are away.
+func test_name_shuns() -> void:
+	var q := eden_(["A", "Bö"]); var s: Sim = q[0]; var said: Array = q[1]; var b: Beasts = q[2]; s.request(2, "fair", [false])
+	var no := func(w: String) -> bool: said.clear(); b.given.clear(); b.asks.hart = [1, 40.0]; s.request(1, "name_give", ["hart", w]); return b.given.is_empty() and told_(said, "toast") == [["toast", ["Bö would rather not be a beast", "bad"], 1]]
+	for w in ["Bö", "Bo!", "bo.", "Fat Bo", "B\u0308O the 3rd", "Mr.Bó", "Bo's hart"]: ok(no.call(w), "refused: " + w)
+	for w in ["Bob", "Bobo", "Elbo", "B o"]: ok(not no.call(w) and b.given.has("hart"), "fine: " + w)
+	said.clear(); s.request(1, "name_set", ["hart", "Big Bo"]); ok(b.given.hart[0] == "B o" and told_(said, "toast").size() == 1, "nor from the host")
+	s.leave(2); ok(no.call("Fat Bo"), "also while they are away"); var u := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); u.join(1, "A"); var ub: Beasts = u.parts.beasts; ok(ub._wrong("fox", "Fat Bo") == "Bö would rather not be a beast", "and after a save")
+	var p := u.join(2, "Bö"); p.fair = false; ok(ub._wrong("fox", "Bo") == "Bö is still loading", "back, and not asked yet: " + ub._wrong("fox", "Bo")); u.request(2, "fair", [true]); ok(ub._wrong("fox", "Bo") == "", "they do not mind any more"); u.leave(2); ok(ub._wrong("fox", "Bo") == "", "nor when they are gone")
+	b.take({shuns = 5}); b.take({shuns = [5, "Cy", [], "x".repeat(9000)]}); ok(b._shuns.has("Cy") and b._shuns.size() <= 2, "strange saves: %s" % [b._shuns.size()]); q = eden_(["A", "★"]); s = q[0]; b = q[2]; s.request(2, "fair", [false]); ok(b._wrong("fox", "Star") == "" and b._wrong("fox", "★") != "", "a name without letters")
 func test_tame() -> void:
 	var q := eden_(["A", "B"], "lamb", 3); var s: Sim = q[0]; var b: Beasts = q[2]; var id: int = q[3]; var p: Sim.P = s.players[1]; var go := func() -> bool: s.request(1, "tame", [id]); return b.mine.has(1)
 	p.pack = {raw_spice = 5}; ok(not go.call(), "it has no name"); b.given.lamb = ["Kevin", "B", 1]; p.pack = {raw_spice = 4}; ok(not go.call() and p.pack.raw_spice == 4, "4 are not enough")

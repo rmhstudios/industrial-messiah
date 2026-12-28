@@ -201,7 +201,7 @@ func _card(k: String) -> Control:
 		var e := UI.edit(q[0], "Its name", func(_t): pass, 220.0); e.max_length = Beasts.LETTERS; e.keep_editing_on_text_submit = true; var put := func(t: String): if t != given.get(k, [""])[0]: Net.send("name_set", [k, t if t.strip_edges() else " "])
 		e.text_submitted.connect(put); e.set_meta("done", put); e.focus_exited.connect(func(): e.text = called(k)); v.add_child(e)
 	else: v.add_child(UI.wrap(UI.title(q[0], 20), 290.0))
-	v.add_child(UI.wrap(UI.label("by %s, day %d" % [q[1], q[2]], 13, UI.DIM), 290.0)); v.add_child(UI.wrap(UI.label(Data.BEASTS[k].say.get_slice(". ", 1), 15), 290.0)); var b := UI.h(8); v.add_child(b)
+	v.add_child(UI.wrap(UI.label(("by %s, day %d" % [q[1], q[2]]) if q[1] else "Day %d" % q[2], 13, UI.DIM), 290.0)); v.add_child(UI.wrap(UI.label(Data.BEASTS[k].say.get_slice(". ", 1), 15), 290.0)); var b := UI.h(8); v.add_child(b)
 	if w.chief(): b.add_child(UI.button("Take the name away", func(): Net.send("name_set", [k, ""]), false, 13))
 	if is_own: b.add_child(UI.button("Send away", _send_off, false, 13))
 	return p

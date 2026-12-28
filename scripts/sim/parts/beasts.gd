@@ -4,14 +4,15 @@ class_name Beasts extends Part
 
 const H := Data.HERD; const F := Data.FEARS; const G := Data.HELPS
 const KINDS := ["lamb", "hart", "fox", "hare", "dove", "raven", "ass", "lion"]   ## as in `Data.BEASTS`, the place is the number in the herd
-const LETTERS := 24; const KNEEL := 15; const FAR := 2.0   ## FAR: metres more than the client allows itself, for what it shows is a moment old. KNEEL: the pose, as in figures.gd
+const NO := "%s would rather not be a beast"; const LETTERS := 24; const KNEEL := 15; const FAR := 2.0   ## FAR: metres more than the client allows itself, for what it shows is a moment old. KNEEL: the pose, as in figures.gd
 var herd: NativeHerd               ## null until the first tick or the first who joins
-var given := {}                    ## kind -> [name, who gave it, day]
+var given := {}                    ## kind -> [name, who gave it or "", day]
 var asks := {}                     ## kind -> [peer who is finding a name for it, seconds left]
 var tame := {}                     ## name of a person -> kind that is theirs, also while they are away
 var mine := {}                     ## peer -> number of their beast in the herd
 var shy := {}                      ## id of a raider that a lion has made flinch -> true
 var _found := {}                   ## name of a person -> seconds their fox has searched
+var _shuns := {}                   ## names of people who want no part in pranks and are away -> true
 var _due := 0.0; var _rng := RandomNumberGenerator.new(); var _rooms := PackedInt32Array(); var _shell := [0, 0]
 var _sent := {}; var _abed := {}; var _looked := {}; var _roared := {}; var _cried := {}; var _heard := {}   ## peer -> is the fox away, where it lies by their bed, when the dove and the lion were last asked. [peer, serpent] and peer -> warned
 
@@ -33,14 +34,18 @@ static func clean(t: String) -> String:
 	for c in t.left(400):
 		var u := c.unicode_at(0)
 		if u < 32 or u >= 127 and u <= 160 or u >= 0x2000 and u <= 0x200A or u in [0x2028, 0x2029, 0x202F, 0x205F, 0x3000]: c = " "
-		elif u in [0xAD, 0x34F, 0x61C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFFA0] or u >= 0x180B and u <= 0x180F or u >= 0xFE00 and u <= 0xFE0F or u >= 0xFFF0 and u <= 0xFFFB or u >= 0xE0000: continue   # these take no room, or all of it
+		elif u in [0xAD, 0x34F, 0x61C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2800, 0x3164, 0xFFA0] or u >= 0x180B and u <= 0x180F or u >= 0xFE00 and u <= 0xFE0F or u >= 0xFFF0 and u <= 0xFFFB or u >= 0x1D173 and u <= 0x1D17A or u >= 0xE0000: continue   # these take no room, or all of it
 		r += c
-	r = _tags().sub(Pattern.seen(r), "", true); for c in "[]<>{}": r = r.replace(c, "")
-	return " ".join(r.split(" ", false)).left(LETTERS).strip_edges()
-static var _re: RegEx
-static func _tags() -> RegEx:
-	if _re == null: _re = RegEx.create_from_string("\\[[^\\[\\]]*\\]|<[^<>]*>")
-	return _re
+	r = _is("\\[[^\\[\\]]*\\]|<[^<>]*>").sub(Pattern.seen(r), "", true); for c in "[]<>{}": r = r.replace(c, "")
+	return _is("(\\p{M}{2})\\p{M}+").sub(" ".join(r.split(" ", false)), "$1", true).left(LETTERS).strip_edges()   # more marks than two on a letter reach into the lines above
+static var _res := {}
+static func _is(what: String) -> RegEx:
+	if not _res.has(what): _res[what] = RegEx.create_from_string(what)
+	return _res[what]
+## Whether there is anything to call it by. A mark is no letter.
+static func _enough(name: String) -> bool: return _is("[^\\p{M}\\s]").search_all(name).size() >= 2
+## The words in it, small and without marks: " fat bo ". Two spaces if there are no letters.
+static func _words(t: String) -> String: return " %s " % _is("[^\\p{L}\\p{N}]+").sub(_is("\\p{M}").sub(TextServerManager.get_primary_interface().strip_diacritics(t), "", true).to_lower(), " ", true).strip_edges()
 func called(kind: String) -> String: return given[kind][0] if given.has(kind) else "a beast without a name"
 ## The same at the head of a sentence, about somebody's own. The host may have taken the name away.
 func _own(kind: String) -> String: return given[kind][0] if given.has(kind) else "Your beast"
@@ -48,10 +53,13 @@ func _own(kind: String) -> String: return given[kind][0] if given.has(kind) else
 static func many(n: String) -> String: return n + "s" if n and n.unicode_at(n.length() - 1) < 0x250 else n
 ## Why this kind cannot be called that, or "".
 func _wrong(kind: String, name: String) -> String:
-	if name.length() < 2: return "Two letters at least"
+	if not _enough(name): return "Two letters at least"
 	var low := name.to_lower(); for k in given: if k != kind and given[k][0].to_lower() == low: return "That name is taken"
-	for p: Sim.P in s.players.values(): if not p.fair and clean(p.name).to_lower() == low: return ("%s would rather not be a beast" if p.out else "%s is still loading") % p.name   # who loads has not been asked yet
+	var here := []; for p: Sim.P in s.players.values(): here.append(p.name); if not p.fair and _means(name, p.name): return (NO if p.out else "%s is still loading") % p.name   # who loads has not been asked yet
+	for n: String in _shuns: if not n in here and _means(name, n): return NO % n
 	return ""
+## Whether somebody of that name would find themselves in it.
+static func _means(name: String, who: String) -> bool: var w := _words(who); return w in _words(name) if w != "  " else clean(who).to_lower() == name.to_lower()
 func _ask(p: Sim.P, id: int) -> void:
 	var r := herd.row(id); if r.is_empty() or Vector2(r[1], r[2]).distance_to(p.p2()) > H.name + FAR: return
 	var kind: String = KINDS[int(r[0])]; if given.has(kind): return
@@ -66,15 +74,16 @@ func _give(p: Sim.P, kind: String, text: String) -> void:
 	if not asks.has(kind) or asks[kind][0] != p.peer: s.toast("You took too long to find a name", "bad", p.peer); return
 	var name := clean(text); var no := _wrong(kind, name); if no != "": s.toast(no, "bad", p.peer); return
 	asks.erase(kind); given[kind] = [name, p.name, s.day()]; _told(kind, p); s.happen("named", p.name, [kind, name])
-## The host puts right what somebody called it, or takes the name away.
+## The host puts right what somebody called it, or takes the name away. Then nobody is said to have given it: whoever did wrote something else.
 func _rename(p: Sim.P, kind: String, text: String) -> void:
 	if p != s.chief() or not kind in KINDS: return
+	var was := given.get(kind, ["", "", s.day()]) as Array
 	if text == "":
-		if given.erase(kind): _told(kind, p)
+		if given.erase(kind): _told(kind, p); s.parts.chronicles.renamed(was[0], "")
 		return
 	var name := clean(text); var no := _wrong(kind, name); if no != "": s.toast(no, "bad", p.peer); return
-	var was: Array = given.get(kind, ["", p.name, s.day()]); if was[0] == name: return
-	asks.erase(kind); given[kind] = [name, was[1], was[2]]; _told(kind, p)
+	if was[0] == name: return
+	asks.erase(kind); given[kind] = [name, "", was[2]]; _told(kind, p); s.parts.chronicles.renamed(was[0], name)
 ## Names go out here and in `hello`, not in every `state`. p: whose doing it was.
 func _told(kind: String, p: Sim.P) -> void: var g: Array = given.get(kind, ["", "", 0]); s.emit.call("named", [kind, g[0], p.name, g[1], g[2]], 0)
 
@@ -89,6 +98,8 @@ func _forget(p: Sim.P) -> void: for d: Dictionary in [mine, _sent, _abed, _looke
 func joined(p: Sim.P) -> void:
 	if tame.has(p.name): _open(); var id := herd.spawn(KINDS.find(tame[p.name]), p.p2() + Vector2(sin(p.yaw), cos(p.yaw)) * 2.0, 1); herd.tame(id, p.peer); mine[p.peer] = id
 func left(p: Sim.P) -> void:
+	if p.out: _shuns[p.name] = true; if _shuns.size() > Sim.FOLK: _shuns.erase(_shuns.keys()[0])
+	if p.fair: _shuns.erase(p.name)
 	_drop(p); if mine.has(p.peer): herd.remove(mine[p.peer])
 	_forget(p)
 func request(p: Sim.P, act: String, a: Array) -> bool:
@@ -208,11 +219,15 @@ func state() -> Dictionary:
 func hello(_p: Sim.P) -> Dictionary:
 	var d := state(); if given: d.names = given.duplicate(true)   # the host's own client writes a new name in at once
 	return d
-func keep() -> Dictionary: return {names = given.duplicate(true), tame = tame.duplicate(), fox = _found.duplicate()} if given or tame else {}
+func keep() -> Dictionary:
+	var no := _shuns.duplicate(); for p: Sim.P in s.players.values(): if p.fair: no.erase(p.name)
+	for p: Sim.P in s.players.values(): if p.out: no[p.name] = true
+	return {names = given.duplicate(true), tame = tame.duplicate(), fox = _found.duplicate(), shuns = no.keys()} if given or tame or no else {}
 func take(d: Dictionary) -> void:
-	given = {}; tame = {}; _found = {}; asks = {}
+	given = {}; tame = {}; _found = {}; asks = {}; _shuns = {}
+	if d.get("shuns") is Array: for n in d.shuns.slice(-Sim.FOLK): if n is String and n != "" and n.length() <= 64: _shuns[n] = true
 	if d.get("names") is Dictionary: for k in d.names:
 		var v: Variant = d.names[k]; if not str(k) in KINDS or not v is Array or v.size() != 3 or not v[0] is String or not v[1] is String or not v[2] is int: continue
-		var n := clean(v[0]); if n.length() >= 2 and not given.values().any(func(q): return q[0].to_lower() == n.to_lower()): given[str(k)] = [n, v[1], v[2]]
+		var n := clean(v[0]); if _enough(n) and not given.values().any(func(q): return q[0].to_lower() == n.to_lower()): given[str(k)] = [n, v[1], v[2]]
 	if d.get("tame") is Dictionary: for k in d.tame: if tame.size() < Sim.FOLK and d.tame[k] is String and d.tame[k] in KINDS: tame[str(k)] = d.tame[k]
 	if d.get("fox") is Dictionary: for k in d.fox: if tame.get(str(k)) == "fox" and d.fox[k] is float and is_finite(d.fox[k]): _found[str(k)] = clampf(d.fox[k], 0.0, G.fox.every)

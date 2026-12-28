@@ -46,7 +46,7 @@ func tick(dt: float) -> void:
 		if not _kneels(p): w.stood = true; w.knelt = 0.0
 		elif w.stood: w.knelt += dt   # whoever pinned them on their own robe is still kneeling from that
 		# `fair` is also false while somebody loads, but nobody pins bells on them then: here it can only have become so by their own wish
-		if w.t > B.time - 0.001 or w.knelt > B.kneel - 0.001 or p.dead > 0.0 or w.by != "" and not (s.rules.pranks and p.fair): _off(p)
+		if w.t > B.time - 0.001 or w.knelt > B.kneel - 0.001 or p.dead > 0.0 or w.by != "" and not (s.rules.pranks and (p.fair or s.parts.games.plays(p))): _off(p)
 ## They come off, and now everybody reads whose doing it was.
 func _off(p: Sim.P) -> void:
 	var by: String = worn[p.peer].by; worn.erase(p.peer); if by == "": return
@@ -62,6 +62,9 @@ func noises() -> Array:
 	return r
 func second() -> void:
 	var l := noises(); if worn.is_empty(): call_ = 0.0
+	if s.resting():   # none begins, and one that a joke called goes home
+		for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.home != 0 and e.driver == 0 and e.state != "leave": e.state = "leave"; e.t = 0.0
+		return
 	if s.ents.values().any(func(e): return e.kind == "worm" and e.home != 0): return   # one at a time
 	if l: call_ += 1.0   # it does not fall while they stand, or somebody who rests now and then would never see one
 	if call_ >= B.call and l: call_ = 0.0; var n: Array = l[s.rng.randi() % l.size()]; s.spawn_worm(n[0], false, true, "", "", n[3])

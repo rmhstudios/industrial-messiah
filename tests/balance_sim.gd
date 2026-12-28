@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays a whole campaign against scripts/data.gd with a greedy but human-paced bot, one minute at
-## a time. godot --headless --path . -s tests/balance_sim.gd -- [crew 0-2] [--verbose] [fruit=1]
+## a time. godot --headless --path . -s tests/balance_sim.gd -- [crew 0-2] [--verbose] [fruit=1] [sabbath=1]
 ## land=dress: they plant olive groves among their machines, land=subdue: they let the land wither,
 ## land=mixed: groves only where shrines, lilies and wind flowers stand, smoke at the smelters. Goes with everything else.
 ## It is a model, not a playtest: it knows build times, travel, breaks for raids and imperfect play.
@@ -19,6 +19,11 @@ var log := []; var verbose := false; var rank_t := {}; var earned := 0.0; var ma
 ## fruit=1: at every rank somebody eats at once what the tree bears, fruit=2, 3 .. in another order. The gift stays, the curse runs for 20 of its minutes.
 var fruit := false; var eaten := {}; var curses := {}; var rng := RandomNumberGenerator.new()
 func f_(key: String) -> float: return Fruit.of(eaten, curses, key)
+## sabbath=1: they keep every seventh day. Five minutes in which nothing is made, dug, sold or paid out while fields, prices and builders go on,
+## then faster machines until the next one. bless=1.05: with another blessing than the game's. free=1: as if the rest itself cost nothing.
+var sabbath := false; var free := false; var bless := 1.0; const WEEK := 1440 * Data.SABBATH.every / 60; const REST := int(Data.SABBATH.rest / 60.0); const FIRST := int((Data.SABBATH.every - 1 + Data.SABBATH.clock - 0.30) * 24.0) + 1   ## minutes. A world begins at 0.30 of its first day
+func _rests() -> bool: return sabbath and not free and t >= FIRST and (t - FIRST) % WEEK < REST
+func _blessed() -> bool: return sabbath and t >= FIRST + REST and not _rests()
 func _eat() -> void:
 	var q := Fruit.draw(rng, eaten); if q.is_empty(): return
 	eaten[q[0]] = eaten.get(q[0], 0) + 1; curses[q[1]] = Data.FRUIT.curse / 60.0; say("ate %s and %s" % q)
@@ -46,10 +51,10 @@ func _init() -> void:
 	n = c.players; cm = c.cost; reserve = Data.RESERVE * c.reserve
 	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate - Data.BUILDINGS.study.cost.plate, gear = 10.0 - Data.BUILDINGS.study.cost.gear}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
 	for k in Data.GIANTS: gift[k] = c.get(k, INF) * 60.0   # leviathan=26: what if it is bought at 26 h? The bot itself is short of frames for it
-	fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
+	sabbath = c.has("sabbath"); free = c.has("free"); bless = c.get("bless", Data.SABBATH.bless); fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
 	while ext < reserve - 1.0 and t < 60 * 150: _minute(); t += 1
 	var h := t / 60.0
-	print("%s%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s), in the first %d h %d min (%s)" % [c.name, " with fruit" if fruit else "", h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at, EARLY, early, early_at])
+	print("%s%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s), in the first %d h %d min (%s)" % [c.name, (" with fruit" if fruit else "") + (" resting" if sabbath else ""), h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at, EARLY, early, early_at])
 	var e0 := ext; var c0 := earned; for i in 60 * 10: t += 1; _minute()   # ten hours after the last rank
 	var on := (ext - e0) / reserve; print("  after the last rank: %d %% more manna in 10 h, $%s an hour" % [roundi(on * 100.0), Data.fmt((earned - c0) / 10.0)])
 	var s := "  ranks:"
@@ -105,10 +110,21 @@ func rate() -> float:
 
 var sat := 1.0; var util := {}; var starved := {}
 func _minute() -> void:
-	for k in curses.keys(): curses[k] -= 1.0; if curses[k] < 0.0: curses.erase(k)
+	var rests := _rests(); if not rests: for k in curses.keys(): curses[k] -= 1.0; if curses[k] < 0.0: curses.erase(k)
 	for e in left.size(): left[e] = minf(reserve * Data.ERGS[e].share, left[e] + reserve * Data.ERGS[e].share * 60.0 / Data.REGROW * f_("regrow"))   # storms are left out
 	for k in glut: glut[k] *= exp(-60.0 / Data.MARKET_RECOVERY)
-	var room: float = cap() * 1.5 - st.get("raw_spice", 0.0); var got := extract(minf(rate(), maxf(room, 0.0))); st["raw_spice"] = st.get("raw_spice", 0.0) + got
+	var room: float = cap() * 1.5 - st.get("raw_spice", 0.0); if not rests: _work(room)
+	labour = minf(labour + n * pow(n, -0.15) * FOCUS * (1.0 + 0.25 * (f_("pace") - 1.0)) * (0.9 if curses.has("sweat") else 1.0), 12.0 * n)
+	if not room and mach.get("plate", 0) > 1 and has("plate", 120.0): st.plate -= 45.0 + 8.0; room = true; labour -= PLACE_MIN; say("ROOM")   # a roof and a bunk, then shelves as they fill up
+	if room and racks < 9 and has("plate", 60.0) and st.values().any(func(v): return v > cap() * 0.8) or room and racks < 9 and keep.values().any(func(v): return v > cap() * 0.7) and has("plate", 30.0): st.plate -= Data.BUILDINGS.rack.cost.plate; racks += 1; labour -= PLACE_MIN * 0.3
+	_goals(); _tend(); _expand(); if not rests: _market()
+	var f := ext / reserve
+	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct - 0.000001: level += 1; rank_t[level] = t / 60.0; unlock("RANK " + Data.PROPHECIES[level].title); if fruit: _eat()
+	# contracts and raid salvage
+	if t % 25 == 0 and level >= 3 and not rests: var b := (3.0 + level * 1.7) * (18.0 + level * level * 14.0) * 0.8 * lerpf(1.0, cm, 0.5); credits += b; earned += b
+## What digs and makes for a minute. room: for manna that still fits.
+func _work(room: float) -> void:
+	var got := extract(minf(rate(), maxf(room, 0.0))); st["raw_spice"] = st.get("raw_spice", 0.0) + got
 	for k in Data.GIANTS:
 		var d: Dictionary = Data.GIANTS[k]; if t >= gift[k] and not big.has(k) and credits >= d.price * cm: credits -= (d.price + (0.0 if techs.has(k) else float(Data.TECHS[k].cost))) * cm; techs[k] = true; big[k] = t; say(k)
 		if not big.has(k): continue
@@ -123,7 +139,7 @@ func _minute() -> void:
 	for r in mach: d += mach[r] * -float(Data.BUILDINGS[{"ore_fe": "miner", "ore_cu": "miner", "sand": "sandpump", "water": "windtrap"}.get(r, Data.RECIPES[r].machine if Data.RECIPES.has(r) else "miner")].power)
 	for q in [["generator", "fuel", 12.0, 160.0], ["reactor", "canned", 6.0, 900.0]]:
 		var u: float = minf(gen.get(q[0], 0), st.get(q[1], 0.0) / q[2]); g += u * q[3]; st[q[1]] = st.get(q[1], 0.0) - u * q[2] * clampf(d / maxf(g, 1.0), 0.2, 1.0)
-	sat = clampf(g / maxf(d, 1.0), 0.12, 1.0); var boost := sat * (1.0 + minf(0.5, _praying() * 0.05)) * Data.psalm(psalms, "labour") * 0.85 * f_("machines")
+	sat = clampf(g / maxf(d, 1.0), 0.12, 1.0); var boost := sat * (1.0 + minf(0.5, _praying() * 0.05)) * Data.psalm(psalms, "labour") * 0.85 * f_("machines") * (bless if _blessed() else 1.0)
 	boost *= _haste()
 	for r in ["ore_fe", "ore_cu", "sand", "water"]: add(r, mach.get(r, 0) * {"ore_fe": 60.0, "ore_cu": 60.0, "sand": 60.0, "water": 40.0 * _flowers()}[r] * boost)
 	starved = {}
@@ -151,14 +167,6 @@ func _minute() -> void:
 		for k in rc.input: st[k] -= q * rc.input[k]
 		for k in rc.output: add(k, q * rc.output[k] * _more())
 	if verbose and t % 60 == 0: say("GOAL %s $%.0f boost %.2f starved %s util %s" % [keep, keep_money, boost, starved, util]); say("raw/min %.0f sat %.2f mach %s gen %s st %s" % [rate(), sat, mach, gen, _short()])
-	labour = minf(labour + n * pow(n, -0.15) * FOCUS * (1.0 + 0.25 * (f_("pace") - 1.0)) * (0.9 if curses.has("sweat") else 1.0), 12.0 * n)
-	if not room and mach.get("plate", 0) > 1 and has("plate", 120.0): st.plate -= 45.0 + 8.0; room = true; labour -= PLACE_MIN; say("ROOM")   # a roof and a bunk, then shelves as they fill up
-	if room and racks < 9 and has("plate", 60.0) and st.values().any(func(v): return v > cap() * 0.8) or room and racks < 9 and keep.values().any(func(v): return v > cap() * 0.7) and has("plate", 30.0): st.plate -= Data.BUILDINGS.rack.cost.plate; racks += 1; labour -= PLACE_MIN * 0.3
-	_goals(); _tend(); _expand(); _market()
-	var f := ext / reserve
-	while level + 1 < Data.PROPHECIES.size() and f >= Data.PROPHECIES[level + 1].pct - 0.000001: level += 1; rank_t[level] = t / 60.0; unlock("RANK " + Data.PROPHECIES[level].title); if fruit: _eat()
-	# contracts and raid salvage
-	if t % 25 == 0 and level >= 3: var b := (3.0 + level * 1.7) * (18.0 + level * level * 14.0) * 0.8 * lerpf(1.0, cm, 0.5); credits += b; earned += b
 
 var keep := {}; var keep_money := 0.0
 func _goals() -> void:

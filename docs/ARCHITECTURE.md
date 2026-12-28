@@ -83,6 +83,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `of_machine(b)`, `word(b)` | What stands in the head of the window of a machine, or null, and what stands behind the name of a building without one |
 | `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend |
 | `tip()` | On foot with free hands: one more key for the end of that usual row, where it makes sense, or `""` |
+| `map(c, at)` | While the radar or the large map is drawn: marks of its own on the control `c`. `at` turns a place into a point on it, or into `INF` outside of it |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
 | `rehearse(on)` | Before and after the window is drawn once behind that cover: pretend to have something to show, so that every control is made then |
@@ -121,6 +122,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `smote` | name | `who` sent that friend flying with the jawbone, or turned it upon who struck. One for each friend, though one swing is one line on screen |
 | `swung` | yaw | A jawbone was swung, whether it met anybody or not |
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
+| `rested` | | The crew rested to the end |
+| `game` | race, derby or hide | `who` has won it. One for each winner |
 | `swallowed` | | A serpent swallowed them whole |
 | `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
 | `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
@@ -170,6 +173,10 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `build_cost` | Materials to build, chariots and carts among them, rounded up, never below the usual price because taking down gives that back. Mending stays | `Sim.cost_of`, `_build_room`, `World.build_cost`, the part `chariots` |
 | `land_heal` | How fast withered land heals | The part `land` |
 | `dry_gift` | What withered land gives machines. 0: it makes none faster | The part `land` |
+
+**The day of rest.** `Sim.resting()` and `World.resting()` say whether it is on. A new thing that works, threatens or runs out by itself has to stand still meanwhile: give it one of the keys the part `sabbath` sets to 0 (`Sabbath.STILL`), or ask `resting()` where none fits. A Callable in `s.parts.sabbath.on_end` is called when the rest is over, however it ended.
+
+**Lent for a game.** Serpents and harvesters whose `sub` is in `Data.LENT` belong to a game of the seventh day. They go over the wire like any other, but nobody owns them. Whatever counts, saves, hears, tows, bites or sells animals and vehicles leaves them out, on the client too.
 
 What differs from place to place or from recipe to recipe is not a mod. The feature changes that in its own part.
 

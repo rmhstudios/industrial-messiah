@@ -29,7 +29,27 @@ Four and eight people are closest to the limit, so more orders were played for t
 | Group of 4 | 30.8 h | 48 min | 27 min | +106 % |
 | Group of 8 | 30.1 h | 52 min | 27 min | +111 % |
 
-The gains are as large as 30 hours in all of them allow. Discernment weighs most: every percent of it costs eight people some 20 minutes. After a change to a gift or to the pace, play all these orders again and put the shortest into `balance.sh`.
+The gains are as large as 30 hours in all of them allow. Discernment weighs most: every percent of it costs eight people some 20 minutes. After a change to a gift, to the pace or to the rest, play all these orders again and put the shortest into `balance.sh`.
+
+`sabbath=1` keeps every seventh day (`SABBATH`): 5 minutes in every 168 without digging, making, selling or contracts, then machines 8 % faster until the next one. It goes with fruit and with both ways of living with the land. Hours to the last rank, with fruit in the shortest of the orders that `balance.sh all` plays:
+
+| Crew, resting every seventh day | Land left out | Dress | Subdue | With fruit (order) | Dress, fruit | Subdue, fruit | Mixed, fruit |
+|---|---|---|---|---|---|---|---|
+| Solo | 32.8 | 32.6 | 32.2 | 31.9 (2) | 31.6 (2) | 31.4 (8) | 31.6 (7) |
+| Group of 2 | 33.8 | 34.5 | 34.1 | 32.6 (8) | 32.8 (3) | 32.5 (2) | 32.7 (2) |
+| Group of 4 | 32.3 | 32.5 | 32.3 | 31.2 (13) | 31.4 (19) | 31.3 (6) | 31.1 (3) |
+| Group of 8 | 34.6 | 31.6 | 31.9 | 30.3 (13) | 30.4 (4) | 30.5 (1) | 30.5 (48) |
+
+So the shortest way of every crew is one without the rest, by 14 to 40 minutes, and the Sabbath brings nobody nearer to the limit. A single row moves by up to 5 % when the bot buys two things in another order, so compare averages. Over orders 1 to 8 and with land left out, dressed and subdued:
+
+| Crew | Never resting | Resting | Resting, no blessing (`bless=1.0`) | The blessing as a gift (`free=1`) |
+|---|---|---|---|---|
+| Solo | 32.0 | 32.0 | 32.4 | 31.5 |
+| Group of 2 | 32.8 | 33.2 | 33.3 | 32.6 |
+| Group of 4 | 31.3 | 31.7 | 31.8 | 31.2 |
+| Group of 8 | 31.0 | 31.4 | 31.5 | 30.8 |
+
+The rest costs 3 % of the time. Alone the blessing makes up for all of it, crews still lose 1 %: what is short late in the game are fields and hands, not machines. The last column is no way to play, it shows how safe the limit is: if the rest cost nothing at all, eight people would need 1805 minutes in the shortest of all orders and ways, four 1829, two 1929 and one 1828. So 8 % is no danger to the 30 hours, whatever a crew makes of those five minutes.
 
 **Dress or subdue.** `land=dress` plants an olive grove for every 12 machines as soon as it is known how, `land=subdue` lets the land wither: machines are faster, thorns take 4 % of that back, and the shrines lose their pilgrims with the manna that is taken, down to half. Without `land=` the bot plays as if land did nothing. Hours to the last rank:
 
@@ -40,9 +60,9 @@ The gains are as large as 30 hours in all of them allow. Discernment weighs most
 | Group of 4 | 31.9 | 32.1 | 31.9 | 31.0 (13) | 30.6 (10) |
 | Group of 8 | 33.2 | 31.5 | 31.9 | 30.1 (55) | **30.0** (48) |
 
-With fruit it is the shortest of the orders above: 8, for four people 24, for eight 64. `balance.sh` plays all of this, and fails too when dress and subdue of a crew are over 12 % apart. **Run `tests/balance.sh all` after any change to `LAND`, to the gifts in `MODS` or to `bless`.** It plays every order for every crew and way, prints the shortest of each and fails below 30 h. Write the orders it finds into the lists in `balance.sh` and into this table. There is no room left below for eight people (order 48 takes 1801 minutes, 1800 is the limit): whatever else makes them faster has to be paid for by `more` and `fast` in `LAND`, or by the gifts of fruit.
+With fruit it is the shortest of the orders above: 8, for four people 24, for eight 64. `balance.sh` plays all of this, and fails too when dress and subdue of a crew are over 12 % apart. **Run `tests/balance.sh all` after any change to `LAND`, to the gifts in `MODS` or to `bless`.** It plays every order for every crew and way, with the rest and without, prints the shortest of each and fails below 30 h. Write the orders it finds into the lists in `balance.sh` and into this table. There is no room left below for eight people (order 48 takes 1801 minutes, 1800 is the limit): whatever else makes them faster has to be paid for by `more` and `fast` in `LAND`, or by the gifts of fruit.
 
-`land=mixed` is the way in between, groves at the shrines and smoke at the smelters: full haste, and the pilgrims still come. Eight people need 32.2 h that way, 30.1 with fruit (order 34, 1807 minutes). Both are played by `balance.sh`. Whatever joins the two halves of this bargain with something new, like the Sabbath, has to be played with it, too.
+`land=mixed` is the way in between, groves at the shrines and smoke at the smelters: full haste, and the pilgrims still come. Eight people need 32.2 h that way, 30.1 with fruit (order 34, 1807 minutes). Both are played by `balance.sh`, with the rest and without. Whatever new thing joins the two halves of this bargain has to be played with it, too.
 
 The bot believes that one grove keeps 12 machines green (`TENDS`). By the real rules that is a little too kind: machines under one grove a dozen give 2 to 5 % more, with two groves 6 %. So to dress the land is slightly weaker, or dearer, than the table says. The limit below is safe from that, since it only makes campaigns longer.
 
@@ -93,6 +113,7 @@ At 52 the whole base is gone. Two turrets are enough for the first raids, more t
 | Steps after the last rank | `LEGEND`, `LEGEND_DEPTH` |
 | Something to buy between two goals | `PSALMS`, `PSALM_GROWTH` |
 | What a forbidden fruit is worth | `gain` in `FRUIT.gifts`. Dominion, Lightness, Increase and Husbandry hardly move the hours |
+| Resting every seventh day | `rest` and `bless` in `SABBATH`. The hours hardly feel either |
 | What living and withered land give | `LAND`: `more` and `fast` for machines, `lily` for water and wind, `field`, `pilgrims`. How soon it comes and goes: `heal`, `wither`, `grove`, `smoke` |
 | Pace of one phase | that rank's `pct`, the `cost` of its tech |
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |

@@ -81,6 +81,22 @@ const FRUIT := {away = 16.0, far = 90.0, room = 7.0, reach = 9.0, hold = 1.5, cu
 		shame = {name = "Shame", say = "Robes turn to fig leaves", mods = {}}},
 	never = [["fruitfulness", "thorns"], ["abundance", "dust"], ["lightness", "sweat"]]}
 
+## The seventh day. every: days from one to the next. clock, till: the hours between which the crew is asked. Seconds: ask to answer, rest. bless: how much faster
+## machines run until the next one, for whoever rested to the end. late: with fewer seconds left nobody asks any more whether to work on.
+const SABBATH := {every = 7, clock = 0.27, till = 0.75, ask = 60.0, rest = 300.0, bless = 1.08, late = 15.0}
+## The games of that day. Seconds: call to come together, soon when everybody has, set to stand in place, cover to hide, most a game may last. Metres: ring how far
+## out the gates lie at least, wide a gate's half, from and to how large the ring of the derby is and how small it gets in `over` seconds,
+## start where they stand in it, reach how near two harvesters push, area how far from home one may hide, for `out` seconds more. foes: who
+## drives when somebody is alone. back: how much of a blow springs back, heavy: weight with the drum lowered, loose: seconds without grip after one.
+## near: metres from a gate that the host still believes, last: seconds the others have after the first is home, wait: at most, for whoever the
+## line cut off. agree: the same metres for a find, apart: how fast two may have run from each other since, in m/s.
+## see, look, touch: how near a seeker finds somebody, for how long they look, and how near without looking. least: players. size: of a young serpent.
+const GAMES := {call = 20.0, soon = 3.0, set = 3.0,
+	race = {name = "Serpent race", gates = 8, ring = 150.0, wide = 14.0, near = 40.0, last = 1.0, wait = 10.0, most = 150.0, size = 0.6},
+	derby = {name = "Harvester derby", from = 45.0, to = 15.0, over = 90.0, most = 150.0, foes = 3, start = 0.7, reach = 5.6, back = 0.3, heavy = 1.6, loose = 0.8},
+	hide = {name = "Hide and seek", cover = 25.0, most = 180.0, area = 60.0, out = 5.0, see = 5.0, look = 0.7, touch = 1.2, least = 2, agree = 8.0, apart = 12.0}}
+const LENT := ["young", "lent"]   ## `sub` of the serpents and harvesters of a game: nobody owns them, and no other rule sees them
+
 ## A friend on the shoulder. reach: metres to lift from. pace: times the carrier's walk. kicks, most: what frees them, presses or seconds. rest: seconds until
 ## anybody may lift them again. throw: m/s ahead and up. silver, again: talents for a friend, and seconds until the same one is worth any. gone, height, fall:
 ## seconds until they fall from the sky, metres they fall, and seconds that takes. tower: metres from it that still count.

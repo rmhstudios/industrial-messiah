@@ -363,6 +363,18 @@ func test_chariot_whirl_ends() -> void:
 	for x in range(10, 83): var t: Factory.B = s.fac.at(Vector2i(x, 40)); if t: s._kill_building(t, true)
 	n = 0; while n < 1200 and l.any(func(r): return s.ents[r.id].state == "fly"): Net._process(0.05); n += 1; if n % 10 == 0: await get_tree().process_frame
 	ok(n < 1200, "no track, so it came down"); await get_tree().create_timer(2.5).timeout; ok(fires.call() == [0, 0] and f._rails().height(up, 0) == 0.0, "and its fire is out: %s" % [fires.call()]); leave(w)
+## On the day of rest, and while its fire burns low, a chariot under your reins stays where the host has it, and the screen says for how long.
+func test_chariot_reins_rest() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var c = s.parts.chariots; var f = w.feature("chariots"); var p: Player = w.player; s.credits = 1e7; s.raid_t = 1e9; var pump := func(k: int) -> void: for i in k: Net._process(0.05); if i % 5 == 0: await get_tree().process_frame
+	s.players[1].pos = w.terrain.at(Vector2(60, 86)); p.pos = s.players[1].pos; s.request(1, "line", ["track", range(40).map(func(x): return [Vector2i(10 + x, 40), 0])]); s.request(1, "build", ["stop", Vector2i(12, 36), 1]); await pump.call(30); s.request(1, "chariot_buy", [f.stops.keys()[0]]); await pump.call(30); ok(c.list.size() == 1, "one"); if c.list.is_empty(): leave(w); return
+	var id: int = c.list[0].id; p.pos = f.seat(id, 8).origin + Vector3(0, 0, 2.5); s.players[1].pos = p.pos; f.use({use = "chariot", id = id, seat = 8}); await pump.call(10); ok(f.mine() == id and s.players[1].seat == 8, "at the reins")
+	for why in ["rest", "low"]:
+		if why == "rest": s.parts.sabbath.begin()
+		else: s.parts.sabbath._end(false); c.list[0].low = 50.0
+		await pump.call(30); await frames(2); var at: float = f._rails().row(id)[0]; var held := InputEventKey.new(); held.physical_keycode = KEY_W; held.keycode = KEY_W; held.pressed = true; Input.parse_input_event(held); await get_tree().create_timer(1.2).timeout; await pump.call(10); await frames(3)
+		ok(f._pull[0] == 1.0, "%s: pulled: %s" % [why, f._pull]); var now: PackedFloat32Array = f._rails().row(id); ok(absf(now[0] - at) < 0.1 and now[1] == 0.0, "%s: it stands: %.2f m on, %.1f m/s" % [why, now[0] - at, now[1]]); ok(("It resteth another" in f.hint()) == (why == "rest"), "%s: %s" % [why, f.hint()])
+		held = held.duplicate(); held.pressed = false; Input.parse_input_event(held); await frames(2)
+	c.list[0].low = 0.0; await pump.call(10); ok(f._rails().row(id).size() > 0 and s.ents[id].state != "low", "and again as ever"); leave(w)
 ## Golden tracks and chariots on the player's side: each piece lies where its neighbours ask it to, what is bought is drawn, one climbs on
 ## at once and is driven off the track by nobody's word but one's own, and each page of the window stands.
 func test_chariots_seen() -> void:

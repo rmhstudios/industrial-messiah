@@ -4,7 +4,7 @@ extends "res://tests/client_bot.gd"
 ##   b.w, b.sim              the World, and on the host the Sim. Both start side by side at STAND. No raid, storm or serpent comes by itself
 ##   b.wait(sec)             b.until(callable, sec, what)   what: the words after "waited 5 s for"
 ##   b.ok(cond, what)        notes it and goes on
-##   b.key(code, down)       b.press(code)   b.click(button)   b.look_at(pos)   b.walk_to(pos, near, sec)
+##   b.key(code, down)       b.press(code)   b.click(button)   b.click_on(text, beside)   b.look_at(pos)   b.walk_to(pos, near, sec)
 ##   b.friend()              peer id of the other, 0 while they are away
 ##   b.mark(name)            b.wait_mark(name, sec)   b.heard(name): has the other one marked that? One mark answers one wait_mark.
 ##                           Names that begin with _ are the bot's own
@@ -50,6 +50,15 @@ func press(k: Key) -> void: await tap(k)
 func click(b := MOUSE_BUTTON_LEFT) -> void:
 	mouse(true, b); for i in 2: await get_tree().process_frame
 	mouse(false, b); await get_tree().process_frame
+## A real click on the button that says this in the open window. beside: something written on the same card, when there are several.
+func click_on(says: String, beside := "") -> void:
+	var at := [Vector2.INF]; await until(func(): at[0] = _button(says, beside); return at[0].is_finite(), 3, "the button \"%s\"" % says)
+	var view := get_viewport(); var m := InputEventMouseMotion.new(); m.position = at[0]; m.global_position = at[0]; view.push_input(m, true); await wait(0.05)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = at[0]; e.global_position = at[0]; view.push_input(e, true); await wait(0.05)
+func _button(says: String, beside: String) -> Vector2:
+	if w.hud.win: for q: Button in w.hud.win.find_children("*", "Button", true, false): if (q.text == says or q.text.begins_with(says + "  ")) and q.is_visible_in_tree() and not q.disabled and (beside == "" or q.get_parent().find_children("*", "Label", true, false).any(func(l): return l.text == beside)): return q.get_global_transform_with_canvas() * (q.size * 0.5)
+	return Vector2.INF
 func look_at(pos: Vector3) -> void: await look(pos)
 ## pos: Vector3 or Vector2 on the ground.
 func walk_to(pos: Variant, near := 1.2, limit := 30.0) -> bool:

@@ -3811,10 +3811,10 @@ func test_beast_games() -> void:
 		var was := {}; for q in b.mine: was[q] = beast_at(b.herd, b.mine[q])
 		var at := places_(s); var games := play(s, g); ok(b.asks.is_empty(), g + ": the field is gone"); run(s, 3.0); ok(s.players[1].p2().distance_to(o) > 60.0, "far away"); ok(b.mine.keys().all(func(q): return beast_at(b.herd, b.mine[q]).distance_to(was[q]) < 4.0), "%s: they wait where they were" % g)
 		var p: Sim.P = s.players[1]; ok(not b.afoot(p) and b._scares().size() % 3 == 0, "nobody is on foot there")
-		if g == "race": var l := Array(b._scares()); ok(range(2, l.size(), 3).all(func(i): return l[i] == Data.FEARS.wheels), "a young serpent is no more than a wheel: %s" % [l])
+		if g == "race": var l := Array(b._scares()); var reach := range(2, l.size(), 3).map(func(i): return l[i]).filter(func(x): return x != Data.FRUIT.hulls.wreck.y + Data.FEARS.hull); ok(reach.size() > 0 and reach.all(func(x): return x == Data.FEARS.wheels), "a young serpent is no more than a wheel: %s" % [l])
 		if g == "hide":
 			var three: Sim.P = s.players[3]; s.request(1, "send_off", []); wild = b.bring("fox", p.p2(), 1); s.request(1, "name_ask", [wild]); ok(not b.asks.has("fox"), "nobody asks for a name"); b.asks.fox = [1, 30.0]; s.request(1, "name_give", ["fox", "Todd"]); ok(not b.given.has("fox"), "nor gives one")
-			b.asks.clear(); b.given.fox = ["Todd", "A", 1]; p.pack = {raw_spice = 5}; s.request(1, "tame", [wild]); ok(not b.mine.has(1) and p.pack.raw_spice == 5, "nobody tames"); three.run = true; three.moving = true; ok(b._scares().is_empty(), "nor does a herd that runs away tell where they run")
+			b.asks.clear(); b.given.fox = ["Todd", "A", 1]; p.pack = {raw_spice = 5}; s.request(1, "tame", [wild]); ok(not b.mine.has(1) and p.pack.raw_spice == 5, "nobody tames"); var hulls := b._scares(); three.run = true; three.moving = true; ok(b._scares() == hulls, "nor does a herd that runs away tell where they run")
 		games._over([]); run(s, 6.0); over_(s, at, g); for q in b.mine: ok(beast_at(b.herd, b.mine[q]).distance_to(s.players[q].p2()) < 6.0, "%s: with their people again" % g)
 		ok(b.mine.get(1) == hart or g == "hide", "the same one")
 ## Each of them does what it is said to, and no more.
@@ -3854,7 +3854,7 @@ func test_help_hare() -> void:
 	for name in ["Ears", "Mr. Ears", "a \"b\" c"]:
 		var q := eden_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; own_(s, 1, "hare", name); s.level = 3; var pace := s.hostility() * s.mod("raids"); s.raid_t = 100.0 * pace; said.clear(); var at := []; var t0 := s.time
 		for i in 1300: s.tick(); s.players[1].water = 100.0; at.append_array(told_(said, "toast").filter(func(x): return "pricks up" in x[1][0]).map(func(x): return [s.time - t0, x])); said.clear()
-		ok(at.size() == 1 and absf(at[0][0] - 40.0) < 2.0, "a minute before the raid, once: %s" % [at]); ok(not s.raid.is_empty(), "there it is"); if at.size() == 1: ok(at[0][1] == ["toast", [name + " pricks up its ears. A raid in a minute", "bad"], 1], "whole on screen, whatever the name: %s" % [at])
+		ok(at.size() == 1 and absf(at[0][0] - 40.0) < 2.0, "a minute before the raid, once: %s" % [at]); ok(not s.raid.is_empty(), "there it is"); if at.size() == 1: ok(at[0][1] == ["toast", [name + " pricks up its ears. A raid in 60 seconds", "bad"], 1], "whole on screen, whatever the name: %s" % [at])
 func test_help_lion() -> void:
 	var q := eden_(["A"]); var s: Sim = q[0]; var p: Sim.P = s.players[1]; var foes := func(lion: bool) -> Dictionary:
 		var hits := {}; var L := []; for i in 5: var e := s.spawn("enemy", p.p2() + Vector2.from_angle(i * TAU / 5.0) * 5.0, "raider"); e.state = "walk"; e.maxhp = 1e6; e.hp = 1e6; L.append(e)

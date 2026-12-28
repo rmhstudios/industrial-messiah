@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|choir|murmur]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -275,6 +275,32 @@ def chariot():
     save('chariot_low', verb(breath(1.5, 220., 146.8, .14, 620)*np.exp(-T(1.5)*.9), 1.4, .25, 3600)[:int(1.5*SR)], .42)
     save('chariot_hit', verb(mix(1.0, (0, thump(.4, 190, 55, 7)*.9), (.01, breath(.8, 220., 440., .10, 1100)*.9), (.02, wood(.2, 430, 30, 9)*.4)), 1.1, .25, 5200)[:int(1.1*SR)], .72); R = keep
 
+def round_(d, *parts):   # like mix, but what goes on beyond the end begins again at the start
+    n = int(d*SR); o = np.zeros(n)
+    for at, x in parts: np.add.at(o, (np.arange(len(x)) + int(at*SR)) % n, x)
+    return o
+def nave(x, d, wet, dark): y = verb(np.concatenate([x, x]), d, wet, dark).mean(1); return y[len(x):2*len(x)]   # the echo of a loop, the end of which is heard in its beginning
+def choir():
+    """The multitude at dusk, thirty-two seconds: eight voices on "oo", two notes at a time, B and F sharp, then G and D, and round again. Every voice comes in when it is ready and takes its breath at a time of its own, so
+    nobody hears where a chord begins. They are many and far from each other, so it is soft and wide, and nothing in it is a word."""
+    global R; keep, R = R, np.random.default_rng(118); L = []
+    for i, two in enumerate(((246.9, 370.), (196., 293.7))*2):
+        for k in range(8):
+            f = two[k % 2]*(.5 if k in (4, 6) and two[k % 2] > 280 else 1); late, l = R.uniform(-.9, .5), R.uniform(8.6, 9.8); t = T(l); g = np.sin(np.pi*.5*np.clip(t/R.uniform(1.3, 2.2), 0, 1))**2*np.sin(np.pi*.5*np.clip((l - t)/R.uniform(1.5, 2.4), 0, 1))**2
+            x = voice(f*(1 + R.uniform(-.0025, .0025)), l, i*8 + k, (335, 740, 2350)); L.append(((i*8 + late) % 32, (x/np.sqrt((x**2).mean())*(1 - .22*wobble(l, .7)) + .10*filt(noise(l), 400, 1500))*g*(.62 if f < 200 else 1.)))
+    save('choir', nave(filt(filt(round_(32, *L), 110), None, 2600), 2.6, .42, 2400), .6, 3, None); R = keep
+def murmur():
+    """Many people near a shrine, twelve seconds: voices low in the throat, broken off before a word comes of them, and now and then bare feet on the grass."""
+    global R; keep, R = R, np.random.default_rng(119); L = []
+    for who in range(9):
+        low = R.uniform(98, 205); at = R.uniform(0, 2)
+        while at < 12:
+            for _ in range(R.integers(2, 6)):   # so many syllables, then the other one has a turn
+                l = R.uniform(.10, .24); t = T(l); vow = [(330, 800), (430, 900), (520, 1050), (300, 1100)][R.integers(4)]; x = voice(low*R.uniform(.90, 1.14), l, who + int(at*50), (*vow, 2300)); L.append((at % 12, x/np.sqrt((x**2).mean())*np.sin(np.pi*t/l)**1.4*R.uniform(.35, 1.)*(.5 + .5*(who % 3 == 0)))); at += l*R.uniform(.75, 1.25)
+            at += R.uniform(.7, 2.6)
+    for i in range(26): l = .16; t = T(l); L.append((R.uniform(0, 12), (filt(noise(l), 90, 420)*np.exp(-t*38)*2.4 + filt(noise(l), 900, 3200)*np.exp(-t*60)*.35)*np.clip(t/.008, 0, 1)*R.uniform(.4, 1.)))
+    save('murmur', nave(filt(filt(round_(12, *L), 85), None, 1300), .9, .30, 1500), .5, 3, None); R = keep
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, snap=snap)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, snap=snap, choir=choir, murmur=murmur)[a]()

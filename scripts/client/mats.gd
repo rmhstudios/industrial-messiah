@@ -87,6 +87,8 @@ static func _wraith(steel: bool) -> ShaderMaterial:
 static func slot(n: String, anim := 0, figure := false, flies := false) -> ShaderMaterial:
 	var key := "%s/%d/%s/%s" % [n, anim, figure, flies]
 	if _mat.has(key): return _mat[key]
+	if n == "pilgrim":   # the multitude, see features/multitude.gd
+		var cm := ShaderMaterial.new(); cm.shader = load("res://shaders/crowd.gdshader"); cm.set_shader_parameter("clips", ImageTexture.create_from_image(Image.create_from_data(48, 288, false, Image.FORMAT_RGBAH, NativeFigures.bake()))); cm.set_shader_parameter("noise_t", tex("noise")); _mat[key] = cm; return cm
 	if LEAF.has(n):
 		var L: Array = LEAF[n]; var lm := ShaderMaterial.new(); lm.shader = load("res://shaders/leaf.gdshader"); for p in [["tint", L[0]], ["tint2", L[1]], ["through", L[2]], ["sway", L[3]], ["rough", L[4]], ["form", L[5]], ["heart", L[6]], ["metallic", 0.0], ["glow_power", 0.0], ["glow", Color.BLACK], ["noise_t", tex("noise")]]: lm.set_shader_parameter(p[0], p[1])
 		_mat[key] = lm; return lm

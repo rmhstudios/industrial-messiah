@@ -11,6 +11,7 @@ const DESERT := [["feet", 0.36, "deep", 1.7, 0.0, 200.0, -0.62, 60, 0.0], ["mid"
 const CAB := [["day", 0.36, "W", 3.0, 0.0, -0.13, 32.0], ["turn", 0.34, "WA", 1.6, 24.0, -0.12, 32.0], ["left", 0.36, "", 0.8, 68.0, -0.22, 32.0], ["right", 0.36, "", 0.8, -62.0, -0.30, 32.0], ["down", 0.40, "", 0.8, 0.0, -0.95, 32.0], ["back", 0.40, "", 0.8, 170.0, -0.15, 32.0], ["night", 0.93, "W", 2.0, 0.0, -0.18, 32.0], ["dig", 0.70, "!", 2.5, 0.0, -0.20, 32.0], ["dock", 0.40, "", 1.0, 0.0, -1.10, 28.5]]
 var w: World; var a := {}; var t := 0.0; var frames := 0; var cam: Camera3D
 const SHOTS := {
+	follow = [0.36, Vector3.ZERO, Vector3.ZERO, 55], follow_far = [0.36, Vector3.ZERO, Vector3.ZERO, 55], vesper = [0.77, Vector3.ZERO, Vector3.ZERO, 55], baskets = [0.40, Vector3.ZERO, Vector3.ZERO, 55], wave = [0.36, Vector3.ZERO, Vector3.ZERO, 55], idle = [0.36, Vector3.ZERO, Vector3.ZERO, 55],
 	chariots = [0.36, Vector3(16, 12, 40), Vector3(24, 0, 8), 55], hub = [0.36, Vector3(34, 13, 40), Vector3(-6, 5, -4), 60], factory = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], dressed = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], subdued = [0.33, Vector3(-62, 12, 2), Vector3(-34, 2, -34), 55], tablet = [0.33, Vector3(-60, 13, 10), Vector3(-41, 1, -21), 55], sand = [0.33, Vector3(60, 0, 235), Vector3(-40, 2, 300), 55], harvester = [0.68, Vector3(16, 0, 250), Vector3(-4, 3, 232), 42], figure = [0.70, Vector3(1.5, 0, 0), Vector3(0, 1.2, 0), 40],
 	prints = [0.66, Vector3(30, 0, 240), Vector3(8, 0, 268), 60], worm = [0.70, Vector3(62, 0, 268), Vector3(0, 10, 235), 50], worm2 = [0.66, Vector3(14, 0, 186), Vector3(0, 13, 232), 58], dusk = [0.735, Vector3(90, 0, 60), Vector3(-10, 6, 0), 55], night = [0.93, Vector3(-50, 10, 30), Vector3(0, 6, -10), 60], leviathan = [0.33, Vector3.ZERO, Vector3.ZERO, 46], leviathan_side = [0.68, Vector3.ZERO, Vector3.ZERO, 50], leviathan_night = [0.80, Vector3.ZERO, Vector3.ZERO, 50], leviathan_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], leviathan_worm = [0.70, Vector3.ZERO, Vector3.ZERO, 55], behemoth = [0.33, Vector3.ZERO, Vector3.ZERO, 46], behemoth_side = [0.40, Vector3.ZERO, Vector3.ZERO, 50], behemoth_back = [0.36, Vector3.ZERO, Vector3.ZERO, 50], behemoth_up = [0.70, Vector3.ZERO, Vector3.ZERO, 52], thopter = [0.64, Vector3(20, 0, 16), Vector3(0, 0, 0), 50], fight = [0.70, Vector3(0, 0, 0), Vector3(0, 0, 0), 48], vista = [0.30, Vector3(250, 46, 330), Vector3(-200, -10, -200), 60]}
 
@@ -44,6 +45,7 @@ static func prepare(o: Dictionary) -> void:
 	if n in ["dressed", "subdued"]: Stage.tended(s, n == "dressed")
 	if n == "frames" and o.has("lay"): s.techs.merge(Data.TECHS); s.old_hub(); for k in Data.ITEMS: s.storage[k] = 90000
 	if n == "frames": Stage.city(s); s.spawn_worm(Data.erg_center(0)).state = "circle"; Probe.on = true
+	if n == "frames": Stage.shrines(s, 24, Vector2i(0, 60))
 	if n == "frames" and o.has("land"): Stage.tended(s, true); for id in Array(s.parts.land._streams()).slice(0, 512): s.parts.land._thorn(id)
 	if n in ["harvester", "vista", "bench", "frames"]: Stage.harvesters(s, 5)
 	if n in ["crane_land", "crane_off"] or n in FRUIT: Stage.home(s, 5)
@@ -69,6 +71,8 @@ static func prepare(o: Dictionary) -> void:
 		for x in [-6, 5]: Stage.belt(s, "belt1", c + Vector2i(x, -4), c + Vector2i(x + 4, -4)); Stage.put(s, "tunnel", c + Vector2i(-1 if x < 0 else 4, -4))   # a burrow
 	if n == "rest": Stage.base(s)
 	if n == "dye": s.fac.add("windtrap", LILY, 0)
+	if n == "baskets": for q in [["shack", Vector2i(-8, 34)], ["silo", Vector2i(-14, 36)]]: Stage.put(s, q[0], q[1])
+	if n in CROWD: Stage.shrines(s, int(o.get("shrines", "3" if n == "vesper" else "24" if n == "follow_far" else "9")), Vector2i(0, 48))
 	if n in ["chariots", "ui"] or n == "frames" and o.has("chariots"): Stage.chariots(s)
 	if n == "chariots" and "over" in String(o.get("only", "")): Stage.overhead(s, Vector2i(-16, 16))
 	elif n == "chariots" and ("hang" in String(o.get("only", "")) or "under" in String(o.get("only", ""))): Stage.overhead(s, Vector2i(-16, 16), true)
@@ -102,6 +106,7 @@ func start() -> void:
 	if a.shot == "stream": _stream(); return
 	if a.shot == "ui": _ui(); return
 	if a.shot == "chariots": _chariots(); return
+	if a.shot in CROWD: _crowd(); return
 	if a.shot == "carve": _carving(); return
 	if a.shot == "step": var q: Array = FileAccess.open(a.state, FileAccess.READ).get_var(); w.player.pos = q[1]; w.player.yaw = q[2]; w.player.body_yaw = q[2]; w.player.control = false; if a.has("open"): w.hud.open(a.open)
 	if a.shot == "step": return
@@ -152,6 +157,51 @@ func _staged(how: int) -> int:
 	if how == 4: for i in Data.CHARIOT.max - f.list.size(): f.list[-9 - i] = {name = Data.CHARIOT_NAMES[-1 - i], load = {}, orders = [], at = 0, say = ""}
 	if how == 5: f.list[q.id].merge({say = "", load = {plate = Data.CHARIOT.cart * Data.CHARIOT.carts}}, true); for k: int in f.stops: f.stops[k][1] = 0
 	return q.id
+## `--shot follow` and the like: the pilgrims behind somebody who kneels, from 3 m and from 60 m, at dusk round their shrines, on the way to a store, and the wave of a
+## movement through all of them in eight moments. `--act kneel|dead|float|run|sneak` another movement, `--eye x,y,z,lx,ly,lz` another place, from whoever they follow and as that one looks.
+const CROWD := ["follow", "follow_far", "vesper", "baskets", "wave", "idle"]
+func _crowd() -> void:
+	cam = w.player.cam; var p := w.player; p.camera_owned = false; p.control = false; w.hud.visible = o_hud(); var s := Net.sim; var f := w.feature("multitude"); var m: Part = s.parts.multitude; var out := String(a.out).trim_suffix(".png"); var c: NativeCrowd = f.crowd
+	var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + n + ".png"); print("SHOT %s%s, %d of them, %d draws, gpu %.1f ms" % [a.shot, n, c.count(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())])
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); m._gather(); var o: Vector2 = m.shrines[0]; for q in m.shrines: if q.distance_to(Vector2(0, 96)) < o.distance_to(Vector2(0, 96)): o = q
+	p.pos = w.terrain.at(o + Vector2(7, 9)); p.yaw = -0.6; p.body_yaw = p.yaw; var own := String(a.get("eye", "")).split_floats(",")
+	var look := func(eye: Vector3, to: Vector3, fov: float) -> void:
+		if own.size() == 6: eye = Vector3(own[0], own[1], own[2]); to = Vector3(own[3], own[4], own[5])
+		var x := Transform3D(Basis(Vector3.UP, p.body_yaw), p.pos); var e := x * eye; e.y = maxf(e.y, w.terrain.height(e.x, e.z) + 0.4); cam.fov = float(a.get("fov", str(fov))); cam.look_at_from_position(e, x * to)
+	if a.shot in ["vesper", "idle"]:
+		p.pos = w.terrain.at(o + Vector2(14, 16)); p.body_yaw = atan2(p.pos.x - o.x, p.pos.z - o.y); RenderingServer.render_loop_enabled = false; for i in 900: await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true; look.call(Vector3(0, 2.0, 0), Vector3(0, 0.6, -14), 55.0); for i in 14: await get_tree().process_frame
+		await snap.call(""); var q := Vector3(o.x, w.terrain.height(o.x, o.y), o.y); var best := 0.0   # the group that sings, or the shrine, from between two of them
+		for e in c.choirs(): if e.w > best: best = e.w; q = Vector3(e.x, e.y, e.z)
+		var from := Vector3(p.pos.x - q.x, 0, p.pos.z - q.z).normalized().rotated(Vector3.UP, 0.9); cam.fov = 60.0; cam.look_at_from_position(q + from * 8.5 + Vector3.UP * 2.9, q - from * 1.5 + Vector3.UP * 0.9); for i in 14: await get_tree().process_frame
+		await snap.call("_near"); var who := range(c.count()).filter(func(k): return c.act_of(k) == 0); who.sort_custom(func(i, j): return c.place(i).distance_to(p.pos) < c.place(j).distance_to(p.pos))
+		if a.shot == "idle" and who: for i in 14:   # one of them, from as near as you would stand
+			var k: int = who[0] * 20; var d: PackedFloat32Array = f._drawn; var face := Vector3(-d[k + 2], 0, -d[k + 10]).rotated(Vector3.UP, 0.5); var at := c.place(who[0]); cam.fov = 45.0; cam.look_at_from_position(at + face * 2.6 + Vector3.UP * 1.55, at + Vector3.UP * 0.95); await get_tree().process_frame
+		if a.shot == "idle" and who: await snap.call("_one")
+		get_tree().quit(); return
+	m.love = {s.players[w.my_id].name: 100.0}; m._choose(); RenderingServer.render_loop_enabled = false
+	for i in 420: var k := i / 420.0; p.yaw += get_process_delta_time() * 0.16 * (1.0 if k < 0.6 else -0.4); p.body_yaw = p.yaw; _go(p, Player.WALK * (0.8 if a.shot != "baskets" else 0.0)); await get_tree().process_frame
+	p.ground_speed = 0.0; p.vel = Vector3.ZERO; print("SHOT follows %d with %d behind" % [m.lead, m.followers()]); var act := String(a.get("act", "kneel")); var pose: int = {kneel = Figures.KNEEL, dead = Figures.DEAD, float = Figures.FLOAT, sneak = Figures.SNEAK, smite = Figures.SMITE, idle = 0}.get(act, 0)
+	if a.shot == "baskets":
+		s.players[w.my_id].pack = {plate = 400}; for i in 700: await get_tree().process_frame; if range(50).filter(func(k): return c.act_of(k) == 11 and c.place(k).distance_to(p.pos) > 9.0).size() >= 14: break
+		for i in 110: await get_tree().process_frame   # until they are out in the open
+		RenderingServer.render_loop_enabled = true; for i in 14: await get_tree().process_frame
+		var mid := Vector3.ZERO; var n := 0; for k in 50: var q := c.place(k); if c.act_of(k) == 11: mid += q; n += 1
+		if n: mid /= n; var side := (mid - p.pos).cross(Vector3.UP).normalized(); for i in 10: cam.fov = 50.0; cam.look_at_from_position(w.terrain.at(Vector2(mid.x + side.x * 5.5, mid.z + side.z * 5.5)) + Vector3.UP * 1.9, mid + Vector3.UP * 0.7); await get_tree().process_frame
+		await snap.call(""); get_tree().quit(); return
+	if a.shot == "wave":
+		look.call(Vector3(-9.0, 4.5, 3.0), Vector3(0.5, 0.4, 5.5), 55.0); RenderingServer.render_loop_enabled = true; for i in 8: await get_tree().process_frame
+		p.pose = pose; for i in 8:
+			await snap.call("_%d" % i); for k in 9: RenderingServer.render_loop_enabled = k > 5; await get_tree().process_frame
+		get_tree().quit(); return
+	p.pose = pose; for i in 110: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+	if a.shot == "follow_far": look.call(Vector3(-38.0, 14.0, -44.0), Vector3(0, 0.5, 6), 32.0)
+	else: look.call(Vector3(-1.1, 1.75, -2.8), Vector3(0.4, 0.7, 3.0), 60.0)
+	for i in 16: await get_tree().process_frame
+	await snap.call(""); if a.shot == "follow": look.call(Vector3(4.5, 1.5, 7.0), Vector3(0.0, 0.6, 5.0), 55.0); for i in 14: await get_tree().process_frame
+	if a.shot == "follow": await snap.call("_side")
+	get_tree().quit()
 ## `--shot chariots`: the golden track and what runs on it, a row of pictures: `--only far,bend`. `--eye x,y,z,lx,ly,lz` takes one, in metres
 ## from the first corner of the track. `--curse shame` lies on everybody.
 const FIRE := {
@@ -802,7 +852,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots"] + FRUIT.keys() + FEAST: t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots"] + FRUIT.keys() + FEAST + CROWD: t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -855,6 +905,7 @@ func flight() -> void:
 	_last = clock
 	var x := -800.0 + fmod(t * 45.0, 1600.0); var e := Vector3(x, 0, sin(t * 0.4) * 260.0); e.y = w.terrain.height(e.x, e.z) + 12.0; w.player.pos = e; cam.look_at_from_position(e, e + Vector3(20, -3, cos(t * 0.4) * 8.0)); var s := Net.sim; var k := frames % 120
 	if a.has("lay"): _hanging()
+	if frames == 30: s.parts.multitude.love = {s.players[w.my_id].name: 100.0}   # fifty of them come along
 	if k == 20: s.request(1, "line", ["belt2", range(20).map(func(i): return [Vector2i(-60 + i, 60 + (frames / 120) % 30), 0])])
 	if k == 20: Probe.lap("build line")
 	if k == 40: s.request(1, "build", ["turret", Vector2i(-60 + (frames / 120) * 3 % 60, 95), 0])

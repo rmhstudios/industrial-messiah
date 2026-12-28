@@ -396,3 +396,33 @@ func test_chariots_seen() -> void:
 	var knew := [f.list.size(), f.stops.size(), f.at]; f.rehearse(true); ok(f.list.size() == 1 and f.stops.size() == 1 and f._sham != null, "something to show behind the loading cover"); w.hud.rehearse("chariots"); f.rehearse(false); ok(knew == [f.list.size(), f.stops.size(), f.at] and f._sham == null and w.hud.win == null, "and nothing of it stays: %s" % [knew])
 	await _turned_round(s, w, f, id)
 	w.free(); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); await frames(3); f = w.feature("chariots"); ok(w.builds.posts.size() == 1 and f.list.size() == 1 and f._mm[0].multimesh.visible_instance_count == 1, "who comes later sees the lamp and the chariot too: %s %s" % [w.builds.posts.size(), f.list]); leave(w)
+
+# ---------------------------------------------------------------- the multitude
+## What they see somebody do, and which of their movements that is.
+func test_crowd_acts() -> void:
+	var f = load("res://scripts/client/features/multitude.gd"); var tools := 32
+	for q in [[Figures.IDLE, 0.0, 0.0, 0], [Figures.IDLE, 0.2, 0.0, 0], [Figures.IDLE, 0.4, 0.0, 1], [Figures.IDLE, 3.3, 0.0, 1], [Figures.IDLE, 3.5, 0.0, 2], [Figures.IDLE + tools, 3.5, 0.0, 2], [Figures.KNEEL, 0.0, 0.0, 5], [Figures.KNEEL + tools, 0.0, 0.4, 5], [Figures.FLOAT, 1.0, 2.0, 6],
+			[Figures.FALL, 0.0, 0.0, 7], [Figures.IDLE, 4.0, 0.24, 2], [Figures.IDLE, 4.0, 0.25, 7], [Figures.SNEAK, 2.0, 0.0, 8], [Figures.SNEAK, 0.0, 0.0, 8], [Figures.SNEAK, 2.0, 0.6, 7], [Figures.SMITE, 0.0, 0.0, 9], [Figures.SMITE + 6 * tools, 0.0, 0.5, 9], [Figures.BLOCK + Figures.JAWBONE * tools, 0.0, 0.0, 9], [Figures.BLOCK + tools, 0.0, 0.0, 0], [Figures.BLOCK, 2.0, 0.0, 1],
+			[Figures.LIGHT, 0.0, 0.0, 0], [Figures.POUND, 0.0, 0.0, 0], [30, 0.0, 0.0, 0], [31 + 7 * tools, 9.0, 0.0, 0], [Figures.DODGE, 9.0, 0.0, 2]]: ok(f.act_of(q[0], q[1], q[2]) == q[3], "pose %d at %.1f m/s, %.2f m up is %d, not %d" % [q[0], q[1], q[2], q[3], f.act_of(q[0], q[1], q[2])])
+	ok(Figures.JAWBONE == 6, "the jawbone is the sixth tool")
+func test_multitude_seen() -> void:
+	var was: int = Settings.v.pilgrims; Settings.v.pilgrims = 3; var w := world(true); var s: Sim = Net.sim; var f: Feature = w.feature("multitude"); var c: NativeCrowd = f.crowd; ok(not f._mm.visible and c.count() == 0 and f.heard_at()[0][0] == Vector3.INF, "nobody without shrines")
+	Stage.shrines(s, 6, Vector2i(0, 40)); s.parts.land.fix(1.0); s.parts.multitude._gather(); for b: Factory.B in s.fac.all.values(): if b.type == "shrine" and not w.fac.all.has(b.id): w._on("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""])
+	var told: Array = s.parts.multitude._multi(); w._on("multi", told); w.player.control = false; w.sky.clock = 0.4; f.step(0.1); ok(c.count() == 60 and f._mm.visible and f._mm.multimesh.visible_instance_count == 60, "sixty at six shrines: %d" % c.count()); for i in 8: f.step(0.1)
+	ok(f._solid.size() >= 6 and f._todo.is_empty(), "they know what stands there: %d" % f._solid.size()); var k: int = w.builds.changes; ok(f._built == k and not f._look(), "and do not look again before something is built")
+	# fewer by the setting
+	Settings.v.pilgrims = 0; f.step(0.1); ok(c.count() == 0 and not f._mm.visible, "0 pilgrims: %d" % c.count()); Settings.v.pilgrims = 1; f.step(0.1); ok(c.count() == 60, "60 at most"); Settings.v.pilgrims = 3
+	# the feed
+	var b: Factory.B = s.fac.of("shrine")[0]; var p := w.player; p.control = true; p.pos = w.terrain.at(b.center() + Vector2(0, 6.0)); var at := func() -> Dictionary: return f.aim(p.pos + Vector3.UP * 1.6, Vector3(0, 0, -1))
+	s.storage.canned = 15; w.st.storage.canned = 15; w.st.credits = s.credits; var t: Dictionary = at.call(); ok(t.get("use") == "feed" and t.what == b.id and t.cost == {canned = 10}, "ten pots: %s" % t)
+	ok(f.aim(p.pos, Vector3(0, 0, 1)).is_empty(), "nothing behind you"); var seen: PackedVector2Array = f.shrines; f.shrines = PackedVector2Array([Vector2(9, 9)]); ok(at.call().is_empty(), "nor where nobody lives"); f.shrines = seen; p.pos.z += 3.0; ok(at.call().is_empty(), "nor from 7 m"); p.pos.z -= 3.0
+	Net.sim = null; ok(f.use(t) and w.st.storage.canned == 5, "a guest sees them gone at once: %s" % w.st.storage.canned); f.use(t); ok(w.st.storage.canned == 5, "not what is not there"); Net.sim = s; ok(not f.use({use = "mount"}), "nothing else is theirs")
+	# at dusk
+	w.sky.clock = 0.8; w.sky.dark = 0.8; w.sky.storm = 0.0; for i in 400: f.step(0.1)
+	ok(c.choir().w > 40.0, "they sing: %s" % c.choir()); ok(f._lamps.filter(func(l): return l.visible and l.light_energy > 0.3).size() == 4, "four lights stand by them: %s" % [f._lamps.map(func(l): return l.light_energy)]); var h: Array = f.heard_at(); ok(h[0][1] > 0.0 and h[0][0].distance_to(w.cam_pos()) < 110.0, "and one hears it: %s" % [h])
+	f.alarm = true; c.alarm(true); for i in 300: f.step(0.1)
+	ok(c.choir().w == 0.0 and f.heard_at()[0][1] == 0.0 and not f._lamps.any(func(l): return l.visible), "not in danger"); f.alarm = false; c.alarm(false); w.sky.clock = 0.4
+	# rays, and games
+	var q := c.place(0); ok(f.bodies(q).size() > 0 and f.bodies(q + Vector3(5000, 0, 0)).is_empty(), "rays meet those who are near"); var g: Feature = w.feature("games"); g.now = {id = "hide", phase = "run", left = 60.0, spot = Vector2(q.x, q.z), seeker = 1, who = {}}; for i in 12: f.step(0.1)
+	ok(f.bodies(q).is_empty() and c.around(q, 40.0).w == 0.0, "nobody stands where people hide"); g.now = {}; for i in 12: f.step(0.1)
+	ok(f.bodies(q).size() > 0, "they come back"); g.now = {id = "race", phase = "run", left = 60.0, spot = Vector2.ZERO, seeker = 0, who = {}}; f.step(0.1); ok(f._race.size() > 60, "the way of a race is free"); g.now = {}; f.step(0.1); ok(f._race.is_empty(), "until it is over"); Settings.v.pilgrims = was; leave(w)

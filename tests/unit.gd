@@ -3656,15 +3656,41 @@ func test_crowd_clips() -> void:
 			var top := 0.0; for k in 23: top = maxf(top, step.call(k, k + 1))
 			most = maxf(most, top); if step.call(23, 0) > 2.0 * top + 0.004: bad += " %d (%.3f, else %.3f)" % [j, step.call(23, 0), top]
 		for k in 24: for q in [[14, Vector3(-0.1, 0, -0.15)], [15, Vector3(0.1, 0, -0.15)], [14, Vector3(-0.1, 0, 0.09)], [15, Vector3(0.1, 0, 0.09)], [0, Vector3(0, 0.92, 0.15)], [2, Vector3(0, 1.7, 0.13)]]: low = minf(low, (at.call(c, k, q[0]) * q[1]).y)
-		ok(bad == "", "clip %d jumps at its end, joints%s" % [c, bad]); ok(low > (-0.25 if c == 7 else -0.08), "clip %d sinks %.2f m" % [c, low]); print("  clip %d: lowest %.3f, largest step %.3f" % [c, low, most])
+		ok(bad == "", "clip %d jumps at its end, joints%s" % [c, bad]); ok(low > (-0.25 if c == 7 else -0.08), "clip %d sinks %.2f m" % [c, low]);
+		if c in [1, 2, 8]:   # a foot on the ground stays where it is, while the body goes as far as the crowd is reckoned with
+			var way: float = NativeFigures.reckoned()[[1, 2, 8].find(c)] / 24.0; var slid := 0.0; var on := 0
+			for foot in [14, 15]:
+				var sole := Vector3(-0.1 if foot == 14 else 0.1, 0.0, -0.03); var y := []; for k in 24: y.append((at.call(c, k, foot) * sole).y)
+				for k in 24: if maxf(y[k], y[(k + 1) % 24]) < y.min() + (0.03 if c == 2 else 0.015): var a: Vector3 = at.call(c, k, foot) * sole; var b2: Vector3 = at.call(c, (k + 1) % 24, foot) * sole; slid = maxf(slid, absf(b2.z - a.z - way)); on += 1
+			ok(on >= 2 and slid < 0.03, "clip %d: a foot that stands slides %.3f m from one drawing to the next, looked at %d times" % [c, slid, on]); print("  clip %d: a standing foot slides %.3f m at most, %d drawings" % [c, slid, on])
+		print("  clip %d: lowest %.3f, largest step %.3f" % [c, low, most])
 ## The crowd by its class, on real ground: 240 of them, 50 behind somebody.
 func test_crowd_ground() -> void:
 	var s := sim(); var c := NativeCrowd.new(); c.setup(s.terrain.nat, 5); var at := PackedVector2Array(); for i in 24: at.append(Vector2(-60 + i % 8 * 15, 40 + i / 8 * 20))
 	c.gather(240, 240, at); c.solid(PackedInt32Array([-30, 20, 3])); c.paths(PackedInt32Array([-20, 22, 1])); c.follow(1, PackedInt32Array([0, 1, 2, 3, 4])); c.trail(PackedVector2Array([Vector2(-60, 30), Vector2(-61, 30)])); ok(c.count() == 240, "all there"); var took := []
-	for k in 600: var p := s.terrain.at(Vector2(-60 + k * 0.05, 30)); var t := Time.get_ticks_usec(); c.step(1.0 / 60.0, 100.0 + k / 60.0, p, -1.57, 1, PackedVector3Array([p])); var v := c.picture(); took.append(Time.get_ticks_usec() - t); if k == 599: ok(v.size() == 4800, "20 numbers each")
+	for k in 600: var p := s.terrain.at(Vector2(-60 + k * 0.05, 30)); var t := Time.get_ticks_usec(); c.step(1.0 / 60.0, 100.0 + k / 60.0, p, -1.57, 1, PackedVector3Array([p])); var v := c.picture(240); took.append(Time.get_ticks_usec() - t); if k == 599: ok(v.size() == 4800, "20 numbers each")
 	took.sort(); print("  240 of them: %d us, at worst %d" % [took[300], took[-1]]); var off := 0.0; for i in 240: var p := c.place(i); off = maxf(off, absf(p.y - s.terrain.nat.height(p.x, p.z)))
 	ok(off < 0.001, "they stand on the ground: %f" % off); ok(range(240).filter(func(i): return c.act_of(i) in [1, 2]).size() >= 50, "those who follow walk"); c.sing(true); c.follow(0, PackedInt32Array()); for k in 1800: c.step(0.05, 110.0 + k * 0.05, Vector3.ZERO, 0.0, 0, PackedVector3Array())
 	ok(c.choir().w == 240.0, "and all sing: %s" % c.choir())
+func _row(r: int, j: int, b: PackedByteArray) -> Transform3D:
+	var v := []; for i in 12: v.append(b.decode_half((r * 48 + j * 3) * 8 + i * 2))
+	return Transform3D(Vector3(v[0], v[4], v[8]), Vector3(v[1], v[5], v[9]), Vector3(v[2], v[6], v[10]), Vector3(v[3], v[7], v[11]))
+## A foot that stands stays where it is, in every picture and not only from one drawing to the next: ten who walk after somebody, then run.
+func test_crowd_feet() -> void:
+	var s := sim(); var c := NativeCrowd.new(); c.setup(s.terrain.nat, 5); var o := Vector2(-60, 40); c.gather(10, 10, PackedVector2Array([o])); var b := NativeFigures.bake(); var row := _row.bind(b)
+	c.follow(1, PackedInt32Array([0])); var at := o; var from := {}; var worst := {1: 0.0, 2: 0.0}; var seen := {1: 0, 2: 0}
+	for k in 1500:
+		var v := 1.7 if k < 900 else 6.0; at.x += v / 120.0; c.step(1.0 / 120.0, 100.0 + k / 120.0, s.terrain.at(at), -PI * 0.5, 1 if k < 900 else 2, PackedVector3Array()); if k < 500 or absi(k - 900) < 240: from.clear(); continue
+		var p := c.picture(0)
+		for i in 10:
+			var act := c.act_of(i); var e := i * 20; if act not in [1, 2] or p[e + 18] >= 1.0: continue
+			var me := Transform3D(Basis(Vector3(p[e], p[e + 4], p[e + 8]), Vector3(p[e + 1], p[e + 5], p[e + 9]), Vector3(p[e + 2], p[e + 6], p[e + 10])), Vector3(p[e + 3], p[e + 7], p[e + 11]))
+			for foot in [14, 15]:
+				var sole := Vector3(-0.1 if foot == 14 else 0.1, 0.0, -0.03); var q: Vector3 = (row.call(int(p[e + 16]), foot) * sole).lerp(row.call(int(p[e + 17]), foot) * sole, p[e + 18]); var id: int = i * 2 + foot - 14
+				if q.y > 0.012 or int(p[e + 16]) / 24 != int(p[e + 17]) / 24: from.erase(id); continue
+				var w := me * q; if not from.has(id): from[id] = w; continue
+				worst[act] = maxf(worst[act], Vector2(w.x - from[id].x, w.z - from[id].z).length()); seen[act] += 1
+	print("  a standing foot moves %.3f m at most where they walk (%d pictures), %.3f where they run (%d)" % [worst[1], seen[1], worst[2], seen[2]]); ok(seen[1] > 200 and worst[1] < 0.08, "walking %s %s" % [worst, seen]); ok(seen[2] > 10 and worst[2] < 0.12, "running")
 ## A shrine on a bank: nobody stays in the water, whoever crosses it wades.
 func test_crowd_water() -> void:
 	var t := sim().terrain; var at := PackedVector2Array(); for i in 4000:

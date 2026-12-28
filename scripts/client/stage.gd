@@ -109,3 +109,23 @@ static func city(s: Sim) -> void:
 	for r in 12: for x in 14:
 		var p := Vector2i(-110 + x * 4 + (r % 2) * 60, 40 + r * 7); var b := put(s, "smelter", p, 1); if b: belt(s, "belt2", p + Vector2i(1, -3), p + Vector2i(1, -1)); belt(s, "belt2", p + Vector2i(1, 2), p + Vector2i(1, 3))
 	for r in 12: belt(s, "belt3", Vector2i(-50, 124 + r), Vector2i(50, 124 + r)); s.fac.give(s.fac.at(Vector2i(-50, 124 + r)), "plate", 1) if s.fac.has_method("give") else null
+const LOOP := Vector2i(18, -60)   ## the first corner of the golden track of `chariots`, on the plateau where it begins to fall
+## A golden track with every kind of piece, two stops, five lamps and three chariots. The first has only one cart and waits for somebody at
+## its reins, the second runs from stop to stop, the third burns low on a track of its own.
+static func chariots(s: Sim) -> void:
+	var o := LOOP; s.techs.chariots = true; var c: Part = s.parts.chariots; var line := func(a: Vector2i, b: Vector2i) -> void: belt(s, "track", o + a, o + b)
+	line.call(Vector2i(0, 0), Vector2i(23, 0)); line.call(Vector2i(23, 0), Vector2i(23, 11)); line.call(Vector2i(23, 11), Vector2i(0, 11)); line.call(Vector2i(0, 11), Vector2i(0, 0))
+	line.call(Vector2i(8, 0), Vector2i(8, 11)); line.call(Vector2i(16, -4), Vector2i(16, 13)); line.call(Vector2i(6, 15), Vector2i(21, 15))   # one inside, one across that ends in the grass on both sides, one apart
+	for q in [Vector2i(5, 0), Vector2i(12, 0), Vector2i(12, 11), Vector2i(4, 11), Vector2i(8, 6)]: var b := s.fac.at(o + q); if b: s.fac.remove(b); s.fac.add("beacon", o + q, 0)
+	var from := put(s, "stop", o + Vector2i(18, -4), 1); var to := put(s, "stop", o + Vector2i(1, 12), 3); if from == null or to == null: return
+	for k in ["plate", "circuit", "gear"]: s.fac.nat.give(from.id, Data.IDX[k], 110)
+	s.fac.nat.give(to.id, Data.IDX.canned, 90); c._sync(); c.stops[to.id].mode = 1; var l := []
+	for q in [[Vector2i(10, 0), 1], [Vector2i(20, 0), 2], [Vector2i(18, 15), 4]]: if s.fac.rails.put(s.next_ent, o.x + q[0].x, o.y + q[0].y, q[1]): l.append(c._add(c.free_name(Data.CHARIOT_NAMES, c._names(c.list)), q[1]))
+	if l.size() < 3: return
+	for i in 3: l[i].load = [{plate = 60}, {circuit = 210, gear = 90}, {canned = 640}][i]
+	l[1].orders = [[to.id, 2, 5], [from.id, 2, 5]]; l[2].low = Data.CHARIOT.low
+## Two more face to face on one track, with a free block behind each: one will pass over the other. tight: without one, so that it hangs until the other is gone.
+static func overhead(s: Sim, o: Vector2i, tight := false) -> void:
+	var c: Part = s.parts.chariots; belt(s, "track", o - Vector2i(32, 0), o + Vector2i(32, 0)); for x in ([0] if tight else [-16, 0, 16]): var b := s.fac.at(o + Vector2i(x, 0)); if b: s.fac.remove(b); s.fac.add("beacon", b.pos, 0)
+	var ends := [put(s, "stop", o + Vector2i(24, -4), 1), put(s, "stop", o + Vector2i(-28, -4), 1)]; if null in ends: return
+	c._sync(); for i in 2: if s.fac.rails.put(s.next_ent, o.x - 7 + 14 * i, o.y, 2): var q: Dictionary = c._add(c.free_name(Data.CHARIOT_NAMES, c._names(c.list)), 2); q.orders = [[ends[i].id, 2, 60]]; q.load = [{plate = 380}, {gear = 210}][i]

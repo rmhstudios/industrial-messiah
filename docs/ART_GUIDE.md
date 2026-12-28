@@ -47,6 +47,8 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | Key | Shape | Name |
 |---|---|---|
 | `belt1` `belt2` `belt3` | marble channel on arches, goods float on lily leaves, waves like arrowheads show the way (Genesis 2:10) | Stream |
+| `track` `beacon` `stop` | two rails of gold on sleepers of marble in the grass, a lamp of fire on a slender post, a marble hall with a striped awning | Golden track, Signal lamp, Chariot stop |
+| `chariot` | an open car of gold with wings for sides, drawn by two horses of fire (2 Kings 2:11). Its carts are white boats | Chariot of fire |
 | `harvester` | ladybird, a reel of petals in front, lilies for chimneys | Manna harvester |
 | `behemoth` | tortoise with a garden on its shell (Job 40:15) | Behemoth |
 | `leviathan` | whale with stars on its back, riding on two waves (Job 41:1) | Leviathan |

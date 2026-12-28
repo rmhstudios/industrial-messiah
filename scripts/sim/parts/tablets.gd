@@ -60,9 +60,10 @@ func _carve(p: Sim.P, name: String, rect: Rect2i) -> void:
 	var most: int = Data.TABLET.side; if rect.size.x < 1 or rect.size.y < 1 or rect.size.x > most or rect.size.y > most: return
 	if ((Vector2(rect.position) + Vector2(rect.size) * 0.5) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach or _full(p): return
 	var t := Pattern.take(s.fac, rect); t.name = name; var n: int = t.rows.size()
-	if n == 0: s.toast("Nothing is wholly inside", "bad", p.peer); return
+	var way := range(rect.size.y).any(func(y): return range(rect.size.x).any(func(x): var b := s.fac.at(rect.position + Vector2i(x, y)); return b != null and (b.kind in Factory.RAILS or b.kind == "stop")))
+	if n == 0: s.toast("Golden tracks cannot be carved" if way else "Nothing is wholly inside", "bad", p.peer); return
 	if n > Data.TABLET.pieces: s.toast("Too much for one tablet: %d of %d pieces" % [n, Data.TABLET.pieces], "bad", p.peer); return
-	_add(Pattern.sound(t)[0], p.name)
+	_add(Pattern.sound(t)[0], p.name); if way: s.toast("Golden tracks cannot be carved and were left out", "info", p.peer)
 func _paste(p: Sim.P, text: String) -> void:
 	if _full(p): return
 	var q := Pattern.from_text(text); if not q[0]: s.toast("This is no tablet", "bad", p.peer); return

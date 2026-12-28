@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # The stand-in for Apple's shader compiler (tools/ci/metal) with a pretend one behind it: what is known is copied, what is new, or has other flags, is
-# compiled, and a mistake stays a mistake. At last Godot itself runs "/usr/bin/xcrun" and must end up here, and nothing else it starts. Two seconds, on Linux.
+# compiled, and a mistake stays a mistake, told with its lines. What was packed without being compiled is found and told too. At last Godot itself runs "/usr/bin/xcrun" and must end up here, and nothing else it starts. Two seconds, on Linux.
 set -euo pipefail; cd "$(dirname "$0")/.."; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; X=$PWD/tools/ci/metal/xcrun; export METAL_KEPT=$T/kept METAL_APPLE=$T/apple; mkdir "$T/kept"
 cat > "$T/apple" <<'E2'
 #!/bin/bash
 echo "$*" >> "$METAL_KEPT/../calls"; for o; do :; done; s=${*: -3:1}
-case "$3" in metal-dsymutil) echo stripped >> "$o";; metal) ! grep -q WRONG "$s" || { echo "error: WRONG"; exit 1; }; { echo "made of"; cat "$s"; } > "$o";; *) echo "apple $*";; esac
+case "$3" in metal-dsymutil) [ ! -s "$o" ] || echo stripped >> "$o";; metal) ! grep -q WRONG "$s" || { echo "error: WRONG"; exit 1; }; ! grep -q BENT "$s" || { echo "$s:2:7: error: BENT"; exit 1; }; ! grep -q HOLLOW "$s" || { : > "$o"; exit 0; }; { echo "made of"; cat "$s"; } > "$o";; *) echo "apple $*";; esac
 E2
 chmod +x "$T/apple"; F="-sdk macosx metal -O3 -Wno-unused-variable -Wno-uninitialized -Wno-unused-function -mtargetos=macos13.0"; bad=0
 go() { local s=$T/$1.metal o=$T/$2.metallib; shift 2; rm -f "$T/calls" "$o"; "$X" "$@" -fmetal-math-mode=fast "$s" -o "$o" && "$X" -sdk macosx metal-dsymutil --remove-source "$o"; }
@@ -19,6 +19,27 @@ go known 4 $F; is "known from an earlier build: copied" "$(cat "$T/4.metallib") 
 go known 5 ${F/13/14}; is "flags nobody knows: compiled, and said" "$(calls) $(wc -l < "$T/kept/other" | tr -d ' ')" "2 1"
 is "a mistake is passed on" "$(go w 6 $F 2>&1 || echo failed)" "error: WRONG
 failed"; go w 7 $F > /dev/null 2>&1 && bad=1; is "and not kept" "$(calls)" 1
+printf 'HOLLOW\n' > "$T/h.metal"; is "nothing made is a mistake too" "$(go h 8 $F 2>&1 || echo failed)" "Apple's compiler reports no mistake, and made nothing of h.metal
+failed"
+python3 - "$T/s" <<'E2'   # as Godot packs them: one compiled, one of which only the source is there
+import hashlib, os, struct, sys
+raw = lambda b: b'\x28\xb5\x2f\xfd\x20' + bytes([len(b)]) + struct.pack('<I', len(b) << 3 | 1)[:3] + b
+def piece(stage, src, lib): z = raw(src+lib); return struct.pack('<4I', stage, len(z), 1, len(src+lib)) + z + b'\0'*(-len(z) % 4) + struct.pack('<4xI4x32s2I', stage, hashlib.sha256(src).digest(), len(src), len(lib))
+os.makedirs(sys.argv[1]+'/A'); open(sys.argv[1]+'/A/b.metal.cache', 'wb').write(piece(0, b'good\n', b'MTLBxyz') + piece(1, b'one\nBENT\nthree\n', b''))
+E2
+if command -v zstd > /dev/null; then
+	is "one with only its source is told" "$(python3 -I tools/ci/pck.py keep "$T/s" "$T/made" || echo failed) $(cat "$T"/made/bad/*i.metal | sed -n 2p)" "1 compiled pieces, 1 not compiled
+  $(printf 'one\nBENT\nthree\n' | sha256sum | cut -d' ' -f1)i in A/b.metal.cache stage 1
+failed BENT"
+else echo "skip  pck.py keep: no zstd here"; fi
+printf 'one\nBENT\nthree\n' > "$T/bi.metal"; is "and why, with its lines" "$("$X" why "$T/bi.metal" | grep -v ^==)" "metal: exit code 1, 0 bytes
+$T/bi.metal:2:7: error: BENT
+-- line 2
+1: one
+2: BENT
+3: three"
+is "of one Apple says nothing about: the source" "$("$X" why "$T/h.metal" | tail -1 | base64 -d | gunzip)" HOLLOW
+is "and what other settings make of it" "$("$X" why "$T/h.metal" | grep -c "^with -O[012]: exit code 0, 0 bytes")" 3
 is "anything else goes to Apple" "$("$X" -sdk macosx codesign x)" "apple -sdk macosx codesign x"
 mkdir "$T/p"; printf 'config_version=5\n' > "$T/p/project.godot"; gcc -shared -fPIC -O1 -Wall -Werror -o "$T/turn.so" tools/ci/metal/turn.c -ldl; rm -f "$T/g.metallib"
 printf 'extends SceneTree\nfunc _init() -> void:\n\tvar o := []; var r := OS.execute("/usr/bin/xcrun", "%s -fmetal-math-mode=fast %s -o %s".split(" "), o, true); print("CODE ", r)\n\to = []; OS.execute("sh", ["-c", "echo other$LD_PRELOAD$DYLD_INSERT_LIBRARIES"], o, true); print(o); quit()\n' "$F" "$T/known.metal" "$T/g.metallib" > "$T/p/a.gd"

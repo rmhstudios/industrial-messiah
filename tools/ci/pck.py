@@ -1,6 +1,6 @@
 """Looks into exported builds. pck.py take MAC.zip DIR: the compiled Metal shaders. pck.py same MAC.zip LINUX.pck: does the Mac build have every shader the Linux build has?
 pck.py lacks GAME.pck: of the shaders named line by line on its input, those that are not in there.
-pck.py keep SHADERS DIR: takes them apart, every compiled piece into a file named after its source, for metal/xcrun. Fails if one holds only its source.
+pck.py keep SHADERS DIR: takes them apart, every compiled piece into a file named after its source, for metal/xcrun. Fails if one holds only its source: that goes into DIR/bad/, for metal/xcrun why.
 pck.py has BUILD: fails unless there are at least as many compiled as shaders/ready/ has materials (Windows and Linux)."""
 import glob, hashlib, os, struct, subprocess, sys, zipfile
 def index(b):
@@ -11,25 +11,29 @@ def index(b):
     return r
 def mac(p):
     with zipfile.ZipFile(p) as z: return index(z.read(next(n for n in z.namelist() if n.endswith('.pck'))))
-def pieces(d):
+def pieces(d, bad=None):
     """Godot's files for Metal, see rendering_shader_container_metal.cpp: before each packed piece lies [stage, packed size, 1, size], after it [vertex mask, keeps its place, fast, hash of the source, size of source, size of library]."""
-    packed = []; heads = []
+    packed = []; heads = []; names = []
     for f in sorted(glob.glob(d+'/**/*.metal.cache', recursive=True)):
         b = open(f, 'rb').read(); i = b.find(b'\x28\xb5\x2f\xfd')
         while i >= 0:
             n, how, size = struct.unpack_from('<3I', b, i-12); e = i+n+(-n) % 4; src = lib = -1
             if how == 1 and e+52 <= len(b): still, h, src, lib = struct.unpack_from('<4xI4x32s2I', b, e)
-            if src+lib == size: packed.append(b[i:i+n]); heads.append((still, h, src, lib)); i = e-4
+            if src+lib == size: packed.append(b[i:i+n]); heads.append((still, h, src, lib)); names.append('%s stage %d' % (f[len(d):].lstrip('/'), struct.unpack_from('<I', b, i-16)[0])); i = e-4
             i = b.find(b'\x28\xb5\x2f\xfd', i+4)
     b = subprocess.run(['zstd', '-dcq'], input=b''.join(packed), stdout=subprocess.PIPE, check=True).stdout; at = 0
-    for still, h, src, lib in heads:
-        a = at+src; at = a+lib
-        yield h.hex()+'i'*still, b[a:at] if b[a:a+4] == b'MTLB' and hashlib.sha256(b[a-src:a]).digest() == h else b''
+    for (still, h, src, lib), name in zip(heads, names):
+        a = at+src; at = a+lib; k = h.hex()+'i'*still
+        if b[a:a+4] == b'MTLB' and hashlib.sha256(b[a-src:a]).digest() == h: yield k, b[a:at]
+        elif bad is not None: bad.setdefault(k, (b[a-src:a], []))[1].append(name)
 if __name__ == '__main__':
     if sys.argv[1] == 'keep':
-        os.makedirs(sys.argv[3], exist_ok=True); n = dict(pieces(sys.argv[2])); bad = sum(not b for b in n.values())
-        for k, b in n.items(): b and open(os.path.join(sys.argv[3], k), 'wb').write(b)
-        print('%d compiled pieces, %d not compiled' % (len(n)-bad, bad)); sys.exit(bad > 0 or not n)
+        o = sys.argv[3]; os.makedirs(o, exist_ok=True); bad = {}; n = 0
+        for k, b in dict(pieces(sys.argv[2], bad)).items(): open(os.path.join(o, k), 'wb').write(b); n += 1
+        print('%d compiled pieces, %d not compiled' % (n, len(bad)))
+        for k, (b, at) in bad.items():
+            os.makedirs(o+'/bad', exist_ok=True); open(os.path.join(o, 'bad', k+'.metal'), 'wb').write(b); print('  %s in %s' % (k, ', '.join(at)))
+        sys.exit(bool(bad) or not n)
     if sys.argv[1] == 'lacks':
         have = {x.split('.')[0] for x in index(open(sys.argv[2], 'rb').read())}; [print(x) for x in sys.stdin.read().split() if x.split('.')[0] not in have]; sys.exit()
     if sys.argv[1] == 'has':

@@ -69,7 +69,7 @@ impl NativeFoes {
             let (x, z, _) = fac.place(id).unwrap_or_default(); let side = if e[12] != 0.0 { e[12].signum() } else if step[0] * (z - p[1]) - step[1] * (x - p[0]) >= 0.0 { -1.0 } else { 1.0 }; e[12] = side * 3.0;
             for a in [0.6f32, 1.1, 1.6, 2.2, 2.8] { let (s, c) = (a * side).sin_cos(); let w = [way[0] * c - way[1] * s, way[0] * s + way[1] * c]; if fac.id_on(p[0] + w[0] * 1.2, p[1] + w[1] * 1.2).is_none() { p[0] += w[0] * d.speed * dt; p[1] += w[1] * d.speed * dt; return; } }
             e[12] = -e[12]; return;
-        } if !fac.beltlike(id) { if e[7] <= 0.0 { let (x, z, _) = fac.place(id).unwrap_or_default(); e[10] = id as f32; e[5] = WIND; e[6] = 0.0; e[8] = x; e[9] = z; e[11] = 0.0; } return; } }
+        } if !fac.low(id) { if e[7] <= 0.0 { let (x, z, _) = fac.place(id).unwrap_or_default(); e[10] = id as f32; e[5] = WIND; e[6] = 0.0; e[8] = x; e[9] = z; e[11] = 0.0; } return; } }
         p[0] += step[0]; p[1] += step[1];
     }
 }

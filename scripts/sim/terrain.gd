@@ -17,6 +17,13 @@ var landmarks: Dictionary = {}     ## easter egg places
 var wrecks := PackedVector2Array() ## where `Data.WRECKS` lie
 var deeps := PackedVector2Array()  ## middles of the deep sand, nearest to the hub first
 static var _cache := {}
+## How high the water stands, on this planet everywhere the same.
+var level: float: get = _level
+var _sea := NAN
+func _level() -> float:
+	if is_nan(_sea): _sea = nat.sea(Data.WATER_SHARE)
+	return _sea
+func wet(x: float, z: float) -> bool: return height(x, z) < level - 0.05
 
 ## Planets are immutable, so the host's server and client share one.
 static func of(s: int) -> Terrain:

@@ -57,7 +57,7 @@ func raise(who: Sim.P, by: Sim.P, how: int) -> void:
 func risen(p: Sim.P, how := 0, by := 0) -> void: bodies.erase(p.peer); s.emit.call("risen", [p.peer, how, by], 0); s.happen("rose", p.name)
 ## One step ahead of whoever carries, or where they stand if there is no room.
 func _before(p: Sim.P) -> Vector3:
-	var q := p.pos + Vector3(-sin(p.yaw), 0.0, -cos(p.yaw)); var b := s.fac.at(Factory.tile(q)); return s.ground(p.pos if b and not Factory.beltlike(b) or s.fac.wall(p.pos, q, false) else q)
+	var q := p.pos + Vector3(-sin(p.yaw), 0.0, -cos(p.yaw)); var b := s.fac.at(Factory.tile(q)); return s.ground(p.pos if b and not Factory.low(b) or s.fac.wall(p.pos, q, false) else q)
 
 func tick(dt: float) -> void:
 	for k: int in linen.keys(): linen[k] -= dt; if linen[k] < 0.001: linen.erase(k)

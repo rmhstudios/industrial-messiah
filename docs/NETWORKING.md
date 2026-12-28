@@ -16,6 +16,9 @@ ENet over UDP 24545, up to 8 players. **Rule: nothing a player does may wait for
 | Whom your jawbone meets | Your machine, by what you see. The host takes the lists and refuses who rests or wants no pranks |
 | Whether that blow was parried | The machine of whoever was struck. The host waits `Data.JAWBONE.answer` seconds for its word, then the blow is forgotten |
 | Whether you pin bells from behind, on broken steps | Your machine. The host checks that you are close |
+| Where a chariot is | The host. Every client has the same track (`Factory.rails`), is told each way once, and moves the chariot along it by itself |
+| Where it is while you hold its reins | Your machine: `chariot_pull` tells the host, and the picture is drawn gently to its answer |
+| Whether a chariot runs you over | Your machine, by what you see. The host refuses who is more than 12 m away, rests or wants no pranks |
 | Whether a serpent swallows you or you rolled out of its jaws | The machine of whoever is bitten. The host waits 3 seconds for its word, then the bite is forgotten |
 | How long you knelt to raise somebody or to make a serpent cough | Your machine. The host checks where you are, and whether an enemy is too near |
 | Where you are while a friend carries you or you sit on something | What holds you. The host ignores the place you send, but still takes view and pose |
@@ -23,7 +26,7 @@ ENet over UDP 24545, up to 8 players. **Rule: nothing a player does may wait for
 
 `Sim.trust` turns this on. It is off in unit tests and scripted scenes, where the sim judges alone.
 
-**Guesses** (`scripts/client/guess.gd`). Every request has a number, and `state` and `me` say how many the host has handled. A guess with a higher number is laid over the host's figures, one with a lower number is dropped. Buildings that are not confirmed have ids from `Guess.TEMP`. The host's own client does not guess.
+**Guesses** (`scripts/client/guess.gd`). Every request has a number, and `state` and `me` say how many the host has handled. A guess with a higher number is laid over the host's figures, one with a lower number is dropped. Buildings that are not confirmed have ids from `Guess.TEMP`. A signal lamp takes the place of a tile of track, so its guess keeps that tile (`_under`) and lays it again when the host refuses. The host's own client does not guess.
 
 A new action needs: a case in `Sim.request`, and if the player would notice a 150 ms wait, a case in `Guess.act`.
 
@@ -75,6 +78,8 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | host to client | jawbone: `smitten [by, from, v, back]`, only to whoever flies. `back`: it was their own blow, turned upon them, and is neither parried nor answered. One swing is one line of news, so the host gathers the answers for up to a second | when it happens | 0, reliable |
 | client to host | bells: `cast_bells []` at a carpenter's shop, `pin_bells [peer]`, your own number while you kneel. See `scripts/sim/parts/bells.gd` | on use | 0, reliable |
 | host to client | bells: `bells [n]`, how many you have in hand. Only to you, because it would give away who pinned them. Answers both requests | when it happens | 0, reliable |
+| client to host | chariots: `chariot_buy [stop]`, `chariot_ride [id, seat]` (8: the reins), `chariot_pull [id, throttle, side]` at the reins, at most 10 Hz, `chariot_hit [id, true]`: it ran over you, `chariot_orders [id, [[stop, how, seconds], ...]]`, `chariot_cart [id, 1 or -1]`, `chariot_name [id, name]`, `chariot_away [id]`, `stop_set [stop, name, mode, item]`. See `scripts/sim/parts/chariots.gd` | on use | 0, reliable |
+| host to client | chariots: `chariot_way [id, carts, number of the way, first tile, turns, where it comes down or -1]`, `chariot_gone [id]`. How far along its way each is, and how fast, comes with everything else that moves (`route`, `x`, `hopper`) | when it changes, and in the welcome | 0, reliable |
 | host to client | `land [cells]`: how much life is left in the land where that changed by more than 0.04, 3 bytes for each 8 m, at most 1200 bytes. Whoever joins gets all of it as the others have it (`parts.land.life`) | every 2 s, while something changes | 0, reliable |
 | host to client | `thorns [grown, gone]`: ids of the streams they grew over, and of those that are free again | when it happens | 0, reliable |
 | client to host | `thorns [ids]`: those your blow cleared, by what you see. They are gone at once, and stand again if the host has not said so after 3 s. It takes at most three of them, within 8 m of you | after a blow that met one | 0, reliable |

@@ -268,9 +268,10 @@ func store_near(p: Vector2, more := 0.0) -> B:
 func home() -> B:
 	for b: B in stores: if b.kind == "hub": return b
 	return null
-func trading() -> bool: return count.get("mast", 0) > 0 or count.get("hub", 0) > 0
+func trading() -> bool: return extra.mast or count.get("mast", 0) > 0 or count.get("hub", 0) > 0
+var extra := {store = 0.0, mast = false}   ## what the Behemoth carries of both, see the part `village`
 func cap() -> float:
-	var c := 0.0; for k in ["hub", "shack", "rack", "silo"]: c += count.get(k, 0) * Data.BUILDINGS[k].store
+	var c: float = extra.store; for k in ["hub", "shack", "rack", "silo"]: c += count.get(k, 0) * Data.BUILDINGS[k].store
 	return maxf(c, Data.BARE_CAP)
 
 const GIFT := "gift"

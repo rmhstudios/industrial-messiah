@@ -105,6 +105,8 @@ const JONAH := {time = 50.0, slow = 0.5, near = 90.0, harm = 80.0, horn = 60.0, 
 ## is offered, or a key meant for the fight would give up the body. How fast somebody carries them: CARRY.help. slack: metres the host allows for the line.
 const LAZARUS := {soon = 8.0, wait = 120.0, bed = 8.0, home = 14.0, kneel = 2.0, here = 10.0, reach = 2.2, clear = 12.0, hp = 60.0, hp_here = 25.0, share = 0.5, linen = 60.0, offer = 1.0, slack = 1.5}
 
+## What the Behemoth carries on its back. A name without a building is not offered.
+const DECK_MAY := ["panel", "window", "door", "roof", "bed", "rack", "crate", "lampstand", "turret", "repair", "wall", "mast"]
 ## Friends ride along on everything that moves, and live on the back of the Behemoth. seats: how many places each has, by `sub` for the giants, else by kind.
 ## near: metres from its side, flank: metres from the third ring of a serpent, slow: m/s above which nobody gets onto one, held_back: m/s when its rider holds it back.
 ## whip, whip_t: rad/s and seconds of a turn that shakes the last one off, off, up: m/s to the side and upwards at which they fly, rest: seconds until the next.

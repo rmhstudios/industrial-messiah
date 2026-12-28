@@ -13,6 +13,7 @@ class P:
 	var id := ""; var heard := 0   ## id: `folk_key` of their machine, never told to anybody. heard: Net's, ms of the last word from them
 	var fair := true; var out := false   ## fair: takes part in pranks, giving and taking. out: has said themselves that they do not. Whoever is still loading may be neither
 	var on := 0; var seat := 0   ## what gives them their place: an entity, or minus the peer of a friend, and which place there. Only `hold` and `let_go` change it
+	var deck := Vector3.ZERO   ## where they are on the deck, in the frame of the hull. Counts for seat WALKS
 	func p2() -> Vector2: return Vector2(pos.x, pos.z)
 	func load() -> int:
 		var n := 0
@@ -601,10 +602,11 @@ func seat_pos(p: P) -> Vector3:
 	if p.on == 0 or not _holds(p.on): return p.pos
 	if p.on < 0: return players[-p.on].pos + Vector3.UP * 1.5
 	var e: Ent = ents[p.on]; if e.kind == "worm" and p.seat < BELLY: var q := Village.ring3(e, p.seat); return Vector3(q.x, terrain.height(q.x, q.y) + 8.0, q.y)
+	if p.seat == WALKS: return Deck.world(e.pos, terrain.height(e.pos.x, e.pos.y), e.yaw, p.deck)
 	return Vector3(e.pos.x, (e.y if e.kind in Data.FLIES else terrain.height(e.pos.x, e.pos.y)) + 1.5, e.pos.y)
 ## Beside a vehicle that is still there, behind a friend, else right below. Not inside a building.
 func _footing(p: P) -> Vector3:
-	var at := seat_pos(p); var e: Ent = ents.get(p.on); if e: at += _aside(e, 2.0)
+	var at := seat_pos(p); var e: Ent = ents.get(p.on); if e: at = (at if p.seat < WALKS else terrain.at(e.pos)) + _aside(e, 2.0)
 	var by: P = players.get(-p.on); if by: at += Vector3(sin(by.yaw), 0, cos(by.yaw))
 	return _unbuilt(at)
 ## To its right, so many metres from its side.
@@ -1182,6 +1184,7 @@ func _bite(e: Ent) -> void:
 		elif o.kind in ["enemy", "guard"]: hurt_enemy(o, 500.0) if o.kind == "enemy" else ents.erase(o.id)
 	for p: P in players.values(): if afoot(p) and p.p2().distance_to(e.pos) < reach - 2.0: _maul(p, 85.0, e, e.id, reach)
 	for b: Factory.B in fac.all.values(): if b.kind != "hub" and b.center().distance_to(e.pos) < (7.0 if e.sub == "" else reach * 0.5) + b.size: hurt_building(b, 420.0 if b.kind != "thumper" else 999.0); if e.rogue: e.kills += 1
+	_seats()   # whoever was on what it cast down stands on the ground now, after the blow
 
 # ---------------------------------------------------------------- raids
 func start_raid(house := -1, scale := 1.0) -> void:

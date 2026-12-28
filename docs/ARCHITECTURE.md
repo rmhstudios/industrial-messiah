@@ -93,7 +93,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 
 In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
 
-**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but one: a disaster makes the scapegoat ask the crew.
+**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but two: a disaster makes the scapegoat ask the crew, and the part `village` hears that the Behemoth is lost and that somebody woke in a bed on its back.
 
 | What | `data` | When |
 |---|---|---|
@@ -213,6 +213,8 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 Riding along is the part `village`: `along` takes the first free of the `Data.VILLAGE.seats` on whatever somebody else drives, and that number must be the number of rows in `EntView.SEATS`. A new vehicle needs both rows, and one in `EntView.POSES` if nobody stands on it. A serpent has no row, `NativeWorms.back(id, ring)` says where its places are. Look at every place with `tools/shot.sh OUT 960x540 along`: what is drawn may be larger than its model. Whoever leaves a seat keeps its speed.
 
 Seats from `Sim.BELLY`, 100, on are in the belly of a serpent (`Data.JONAH.places` of them). They have no row: the feature `jonah` says where they are, in a room under the ground, and nobody outside sees who sits there. `Sim.in_belly(p)` asks for it, and `Sim.inner(seat)` for the bare number: 255, `Sim.WALKS`, is not in there.
+
+Seat 255, `Sim.WALKS`, is the deck on the back of the Behemoth. `P.deck` says where somebody is on it, in the frame of the hull: origin on the ground under its middle, -Z ahead, +X right. `Deck.world` turns that into a place in the world, near enough for rules, clients use the transform of the hull. What is built there stands in a second `Factory`, `Deck.fac`, on a flat floor of its own. It has 70 floors that are the deck itself and is never ticked: no power, no streams, no land, no raiders, and `fac.of(...)` of the plateau knows nothing of it. Ask `s.parts.village.deck`, and `Factory.extra` for what of it counts at home: shelves while the Behemoth stands on the plateau, a mast anywhere. A bed up there is a negative id in `Sim.beds`. New buildings for it: `Data.DECK_MAY`.
 
 **A danger for people on the ground**: ask `Sim.afoot(p)`. True for who stands on their own feet or hangs over a friend's shoulder, not for who drives, rides, sits or was swallowed.
 

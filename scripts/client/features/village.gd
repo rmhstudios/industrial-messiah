@@ -33,10 +33,26 @@ func use(t: Dictionary) -> bool:
 	var e: Dictionary = w.ents.view.get(t.get("id", 0), {}); var i := place(e) if e else -1; if t.get("use", "") != "along" or i < 0: return false
 	w.player.climb("along", [e.id, i], e.id, i, w.player.pos); Sfx.play("cloth", w.player.pos); return true
 
+func state(d: Dictionary) -> void: w.fac.extra.store = float(d.get("store", 0.0)); w.fac.extra.mast = bool(d.get("mast", false))
+## The same deck as on the host, for asking what may stand where. Most worlds never have one.
+var deck: Deck: get = _get_deck
+var _deck: Deck
+func _get_deck() -> Deck:
+	if _deck == null: _deck = Deck.new(w)
+	return _deck
+func hello(d: Dictionary) -> void: if d.has("rows"): deck.load(d.rows)
 func on(m: String, d: Variant) -> bool:
-	if m != "flung": return false
-	var p := w.player; p.be_held(0, 0, p.pos); p.fling(d[0]); _on = 0; if not p.tumbling: return true
-	_said = "%s shook you off" % String(w.stat(d[1])[1]).replace("{", "").replace("}", ""); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.4); return true
+	match m:
+		"flung": _flung(d)
+		"dadd": if deck.piece(d[0]) == null: deck.put(d[1], d[2], d[3], d[0])
+		"ddel": for i: int in d: deck.take(i)
+		"deck": deck.load(d)
+		"dshot", "aboard": pass   # nobody walks up there yet, and nothing of it is drawn
+		_: return false
+	return true
+func _flung(d: Array) -> void:
+	var p := w.player; p.be_held(0, 0, p.pos); p.fling(d[0]); _on = 0; if not p.tumbling: return
+	_said = "%s shook you off" % String(w.stat(d[1])[1]).replace("{", "").replace("}", ""); Pad.buzz(1.0, 1.0, 0.25); w.shake(0.4)
 
 func step(dt: float) -> void:
 	var p := w.player; if not p.tumbling: _said = ""

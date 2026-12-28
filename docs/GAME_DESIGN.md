@@ -98,6 +98,8 @@ Neither way is the right one, and nobody is told off for either. Whoever dresses
 
 **The words in the first column never stand on screen.** Until somebody has given it a name, a kind is "a beast without a name". So the name on screen is a joke the crew made itself, and the game never spoils it by saying what the thing really is.
 
+Nobody meets their first beast of a kind in a plague, whose picture it would take. Wild ones flee the locusts as they flee fire. The rest goes on, in the darkness as well, where a beast is seen no farther than anything else.
+
 On the seventh day they live as on any other. Only the fox does not search, and goes on where it was. While somebody plays a game their beast waits where they were called away from: beside them it would tell where they hide. Nobody names or tames one during a game.
 
 None of them is needed, and none makes a crew much faster: with an ass for everybody from the first minute on, every campaign still takes over 30 hours (`tests/balance.sh all ass=1`).

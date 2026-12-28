@@ -311,7 +311,7 @@ func tablets_at_rest() -> void:
 	f.unhang(); await aim(Vector2(0, 40)); f.hang(98); await frames(2); f.press(); var i_ := 0; var last: int = f._i; var again := 0   # counted in new beginnings, not in frames: how much is asked in one frame depends on how busy the machine is
 	while f._asked.is_empty() and again == 0 and i_ < 1000: w.builds.changes += 1; i_ += 1; await get_tree().process_frame; again += int(f._i < last); last = f._i
 	check("in a restless base it is laid without beginning anew: %d, after %d frames" % [again, i_], f._asked.size() == 1 and again == 0); for a in f._asked.duplicate(): f._let_go(a)
-	w.builds.changes += 1; await frames(2); check("a change is noticed", f._i < f._g.rows.size() or not f._late); await wait(0.6); check("and asked about", f._i == f._g.rows.size() and not f._late); f.unhang()
+	w.builds.changes += 1; await frames(2); check("a change is noticed", f._i < f._g.rows.size() or not f._late); await until(func(): return f._i == f._g.rows.size() and not f._late, 3.0); check("and asked about", f._i == f._g.rows.size() and not f._late); f.unhang()
 ## Where a player reads of the key.
 func tablets_told() -> void:
 	var p := w.player; var hud = w.hud; var f = w.feature("tablets"); f.unhang(); p.weapon = 0; var had: Array = w.obj; var guide: bool = Settings.v.guide; Settings.v.guide = true; await press("b")

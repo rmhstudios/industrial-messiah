@@ -35,6 +35,7 @@ func wood() -> int: return clampi(_wood.reduce(func(n, q): return n + q[1], seen
 func healed(i: int) -> bool: return seen.springs[i][2] or _wood.any(func(q): return q[2] == i)
 func hands() -> bool: return not mine.is_empty()
 func busy() -> bool: return hands()
+var turns := 0            ## how often `frogs` has changed
 func press() -> bool: _let_go(); return true
 func guard(down: bool) -> bool:
 	if down: _let_go()
@@ -87,7 +88,7 @@ func _lay() -> void:
 	for i: int in _wish:
 		if not _wish[i][1]: frogs.erase(i)
 		elif _said.has(i): frogs[i] = _wish[i][1]
-	mine = frogs.keys().filter(func(i): return frogs[i].by == w.my_id and not frogs[i].head)
+	mine = frogs.keys().filter(func(i): return frogs[i].by == w.my_id and not frogs[i].head); turns += 1; if w.player: w.player.armful = Figures.ARMFUL if mine else 0
 ## Number of a request, for whoever compares it with those the host has handled. On your own machine it is handled already.
 func _ask(act: String, args := []) -> int: var q := Net.send(act, args); return q if Net.sim == null else 0
 func _do(act: String, args: Array, l: Array, how: Dictionary) -> void:
@@ -183,7 +184,7 @@ func step(dt: float) -> void:
 	if here("blood"): _search()
 	if mine: _seek()
 	else: _way = []; _from = Vector2.INF
-	p.armful = Figures.ARMFUL if mine else 0; view.step(dt)
+	view.step(dt)
 ## Two blows, and at the second the wood falls.
 func _chop(dt: float) -> void:
 	var p := w.player; var was: float = _cutting.t; _cutting.t += dt; var at: Vector2 = _cutting.at

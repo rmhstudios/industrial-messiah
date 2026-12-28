@@ -28,8 +28,6 @@ func dropped(a: String) -> void: released(a)
 
 ## True: the hands belong to this feature. It is asked before sword, tools and building, and what it answers true to is its own.
 func busy() -> bool: return false
-## True: both hands are full. No sword, building, digging or horn until they are empty, and what they held is put away. Moving and windows go on.
-func hands() -> bool: return false
 ## A key of this feature that makes sense where you stand, for the end of the usual row. "": none.
 func tip() -> String: return ""
 func press() -> bool: return false

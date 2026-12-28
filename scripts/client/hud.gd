@@ -148,10 +148,11 @@ var _done_t := 0.0
 ## Keeps the last two words together.
 func _tight(t: String) -> String: var i := t.rfind(" "); return t if i < 0 else t.left(i) + "\u00a0" + t.substr(i + 1)
 var vitals := UI.h(18); var keep_vitals := false   ## the row of gauges on the sill, and true: there is something on it although no gauge asks for it
-## What the marker points at: [place, what it is called], or nothing.
+## What the marker points at: [place, what it is called], or nothing. _led: a feature said so.
+var _led := false
 func goal() -> Array:
 	if w.playing(): return w.feature("games").goal()
-	for f: Feature in w.features.values(): var g := f.goal(); if g: return g
+	_led = false; for f: Feature in w.features.values(): var g := f.goal(); if g: _led = true; return g
 	if way != "": if off(way) > 0.0: return _where(way)
 	way = ""; var o: int = w.obj[0]; return [] if not Settings.v.guide or o >= Data.OBJECTIVES.size() or _done_t > 0.0 else _where(Data.OBJECTIVES[o].mark if _lack(o) <= 0.0 else ("harvester" if w.st.techs.has("harvester") and not w.player.vehicle else "spice"))
 ## Spice still missing for the rank this step needs.
@@ -289,7 +290,7 @@ func _room() -> Rect2: return Rect2(Vector2(70, 230), (overlay.size - Vector2(39
 ## The next step's place: a mark over it, or at the edge of the picture when you look elsewhere.
 func _draw_goal(c: Vector2) -> void:
 	var g := goal(); if g.is_empty() or win != null or w.player.dead: return
-	var p := w.player; var cam := p.cam; var d: float = (g[0] as Vector2).distance_to(p.p2()); var to := _where(Data.OBJECTIVES[w.obj[0]].get("to", "")) if way == "" and not w.playing() and w.features.values().all(func(f): return f.goal().is_empty()) else []
+	var p := w.player; var cam := p.cam; var d: float = (g[0] as Vector2).distance_to(p.p2()); var to := _where(Data.OBJECTIVES[w.obj[0]].get("to", "")) if way == "" and not w.playing() and not _led else []
 	if to:   # dots that run from one to the other, the way the goods will
 		var a: Vector2 = g[0]; var b2: Vector2 = to[0]; var n := int(clampf(a.distance_to(b2) / 2.2, 3, 40)); var k0 := fmod(Time.get_ticks_msec() * 0.0016, 1.0)
 		for i in n: var k := (i + k0) / n; var g3 := w.terrain.at(a.lerp(b2, k)) + Vector3.UP * 1.1; if not cam.is_position_behind(g3): overlay.draw_circle(cam.unproject_position(g3), clampf(90.0 / g3.distance_to(cam.global_position), 1.5, 5.0), Color(UI.SPICE, 0.9 * sin(k * PI)), true, -1, true)

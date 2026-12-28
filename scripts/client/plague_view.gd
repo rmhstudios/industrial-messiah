@@ -20,15 +20,21 @@ var w: World; var f: Feature
 ## between are made from motion. Whatever comes or goes does so where it is, one picture long too small to be seen.
 class Places:
 	var mm: MultiMesh; var _top := 0; var _at := {}; var _now := {}; var _of := {}   ## place -> where it was drawn last, and this time. Who -> their place
+	var _rest := {}   ## place -> where it stays until `rise`, without being put there each time
 	func _init(m: MultiMesh) -> void: mm = m
 	func put(n: int, x: Transform3D) -> void:
 		if n >= mm.instance_count: return
 		_now[n] = x.origin; mm.set_instance_transform(n, x if _at.has(n) else _nil(x.origin))
+	func rest(n: int, x: Transform3D) -> void: put(n, x); _now.erase(n); _at.erase(n); _rest[n] = x.origin
+	func rise(n: int) -> void: if _rest.has(n): _at[n] = _rest[n]; _rest.erase(n)
 	static func _nil(o: Vector3) -> Transform3D: return Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), o)
 	func close() -> void:
 		for n: int in _at: if not _now.has(n): mm.set_instance_transform(n, _nil(_at[n]))
-		var was := _at; _at = _now; _now = was; _now.clear(); var top: int = 0 if _at.is_empty() else int(_at.keys().max()) + 1; mm.visible_instance_count = maxi(top, _top); _top = top   # what is not visible never gets to the graphics card: they are seen to go first
-	func drawn() -> int: return _at.size()
+		var was := _at; _at = _now; _now = was; _now.clear(); var top := 0
+		for l: Dictionary in [_at, _rest]: for n: int in l: top = maxi(top, n + 1)
+		mm.visible_instance_count = maxi(top, _top); _top = top   # what is not visible never gets to the graphics card: they are seen to go first
+	func drawn() -> int: return _at.size() + _rest.size()
+	func has(n: int) -> bool: return _at.has(n)
 	func idle() -> bool: return mm.visible_instance_count == 0
 	## The place of whoever has none is the first free one. `all`: everybody who is there now.
 	func of(who: Variant, all: Dictionary) -> int:
@@ -36,13 +42,14 @@ class Places:
 		for k: Variant in _of.keys(): if not all.has(k): _of.erase(k)
 		var n := 0; while n in _of.values(): n += 1
 		_of[who] = n; return n
-var frogs := {}                                                ## number -> {t, from, key, yaw, seed, size, x, end}: t: seconds of its hop, below 0: it waits. x: where it was drawn. end: it leaves
+var frogs := {}                                                ## number -> {t, from, key, yaw, seed, x, end, n}: t: seconds of its hop, below 0: it waits. x: where it was drawn. end: it leaves. n: its place
+var _lively := {}; var _calm := []; var _turns := -1; var _breath := 0.0; var _next := 0   ## those that hop, are carried or leave, and the numbers of those that sit on a stream. Which state of `f.frogs` that is. Whose turn it is to breathe
 var _frogs: MultiMeshInstance3D; var _swarm: MultiMeshInstance3D; var _coat: Array[ShaderMaterial] = []; var _fires: MultiMeshInstance3D; var _boughs: MultiMeshInstance3D; var _lamps := []
 var _now := 0.0; var _croak := 2.0; var _pens := 0.0; var _worn := 1.0; var _look := 0.0; var _was := {}
 var _amount := 0.0; var _hue := Color.BLACK; var _lift := 1.0; var _thick := 0.0; var _high := 0.0; var _way := Vector2.RIGHT; var _mid := Vector2.ZERO; var _sat := Vector2.INF; var _dice: Array[Color] = []
 var _red := 0.0; var _heal := [0.0, 0.0, 0.0]; var _spots := []; var _done := {}; var _thrown := []   ## [from, seconds, spring]
 var _seats: Places; var _flames: Places; var _halos: Places; var _wood: Places; var _stir := 0.0; var _kindled := {}   ## lampstand -> seconds since you lit it
-var _lit := {}; var _warm := true; var _find := 0.0; var _glow: MultiMeshInstance3D   ## round every lampstand in the darkness, as round a pilgrim
+var _lit := {}; var _warm := true; var _find := 0.0; var _drawn := 0; var _by := []; var _glow: MultiMeshInstance3D   ## round every lampstand in the darkness, as round a pilgrim
 
 func _init(world: World, feature: Feature) -> void:
 	w = world; f = feature; var box := AABB(Vector3(-1200, -80, -1200), Vector3(2400, 400, 2400))
@@ -85,7 +92,8 @@ func warm(stand: Node3D) -> void:
 ## For staged pictures: as if it had been here for a while.
 func settle() -> void:
 	var k := _kind(); _hue = HUE[k]; _amount = 1.0 if k == "darkness" else HERE; w.sky.gloom = float(k == "darkness"); _red = float(k == "blood"); _wet(_red); _lift = 0.0; _thick = 1.0; if k == "blood": _heal = [0, 1, 2].map(func(i): return float(f.healed(i)))
-	frogs.clear()
+	for i: int in _calm: _seats.rise(frogs[i].n)
+	frogs.clear(); _lively.clear(); _calm.clear(); _turns = -1
 func _kind() -> String: return f.seen.get("kind", "")
 func step(dt: float) -> void:
 	_now += dt; _tint(dt); _leap(dt); _fly(dt); _shine(dt); _blood(dt)
@@ -114,33 +122,43 @@ func _seat(i: int, q: Dictionary, me: Dictionary) -> Variant:
 	var x: Transform3D = w.figs.nat.shown(p.fig, 9 if s > 0.0 else 5); var along := 0.98 if n < 2 else 0.30
 	var b := Basis(Vector3.UP, p.yaw + s * (0.30 if n < 2 else -0.25))
 	return Transform3D(b, x * Vector3(0.0, -0.345 * along, -0.045 * along) + Vector3.UP * 0.045).scaled_local(Vector3.ONE * HELD)
+## Forty may hop, but most only sit there: only what moves is worked out with every picture. The others breathe, a few at a time, each twelve times a second.
 func _leap(dt: float) -> void:
+	if _turns != f.turns: _turns = f.turns; _changed()
+	if _lively: _hop(dt)
+	elif not _calm: if not _seats.idle(): _seats.close()
+	_breath = minf(_breath + dt * TWOS * _calm.size(), _calm.size())
+	while _breath >= 1.0: _breath -= 1.0; _next = (_next + 1) % _calm.size(); var me: Dictionary = frogs[_calm[_next]]; _seats.mm.set_instance_transform(me.n, _breathes(me, me.x))
+	_croak -= dt; if _croak <= 0.0 and frogs: var near := _heard(); if near: _croak = randf_range(3.0, 6.0); Sfx.play("croak", frogs[near.pick_random()].x.origin, 0.8)
+	_worn -= dt; if _worn <= 0.0: _worn = 4.0; for i: int in _heard(): if f.frogs[i].head: Sfx.play("croak", frogs[i].x.origin, 0.6, 1.12)
+func _heard() -> Array: var c := w.cam_pos(); return frogs.keys().filter(func(i): var me: Dictionary = frogs[i]; return not me.end and me.t >= 0.0 and me.x.origin.distance_squared_to(c) < 1600.0)
+func _breathes(me: Dictionary, x: Transform3D) -> Transform3D: var b := 0.5 + 0.5 * sin(_now * (2.6 + 1.4 * me.seed) + me.seed * 40.0); return x.scaled_local(Vector3(1.0 + 0.02 * b, 1.0 + 0.04 * b, 1.0))
+## The feature knows of others than before, or has them elsewhere.
+func _changed() -> void:
 	var new: bool = frogs.is_empty() and f.frogs.size() > 4 and f.left() > D.frogs.last - 3.0
 	for i: int in f.frogs:
 		var q: Dictionary = f.frogs[i]; var key := [q.at, q.by, q.head]; var me: Dictionary = frogs.get(i, {})
 		if me.is_empty():
-			var a := fposmod(i * 2.399, TAU); me = {t = HOP, from = q.pos, key = key, yaw = a, seed = fposmod(i * 0.618, 1.0), x = Transform3D(Basis.IDENTITY, q.pos), end = false}; frogs[i] = me
+			var a := fposmod(i * 2.399, TAU); me = {t = HOP, from = q.pos, key = key, yaw = a, seed = fposmod(i * 0.618, 1.0), x = Transform3D(Basis.IDENTITY, q.pos), end = false, n = 0}; frogs[i] = me; _lively[i] = me
 			if new: me.from = q.pos + Vector3(cos(a), -0.25, sin(a)) * 2.0; me.t = -1.6 * me.seed; me.x.origin = me.from   # they come up out of the grass, one here, one there
+			me.n = _seats.of(i, frogs)
 		elif me.end or me.key != key:
-			me.key = key; me.from = me.x.origin; me.t = 0.0; me.end = false; var d: Vector3 = q.pos - me.from; if q.at and Vector2(d.x, d.z).length() > 0.2: me.yaw = atan2(-d.x, -d.z)
-	for i: int in frogs.keys():
-		var me: Dictionary = frogs[i]; if f.frogs.has(i): continue
-		if not me.end: _away(me)
-		if me.t >= HOP: frogs.erase(i)
-	var c := w.cam_pos(); var near := []
-	for i: int in frogs:
-		var me: Dictionary = frogs[i]; me.t += dt; if me.t < 0.0: continue
+			_wake(i); me.key = key; me.from = me.x.origin; me.t = 0.0; me.end = false; var d: Vector3 = q.pos - me.from; if q.at and Vector2(d.x, d.z).length() > 0.2: me.yaw = atan2(-d.x, -d.z)
+	for i: int in frogs: if not f.frogs.has(i) and not frogs[i].end: _wake(i); _away(frogs[i])
+func _wake(i: int) -> void: if not _lively.has(i): _lively[i] = frogs[i]; _calm.erase(i); _seats.rise(frogs[i].n)
+func _hop(dt: float) -> void:
+	for i: int in _lively.keys():
+		var me: Dictionary = _lively[i]; if me.end and me.t >= HOP: frogs.erase(i); _lively.erase(i); continue
+		me.t += dt; if me.t < 0.0: continue
 		var to: Variant = Transform3D(Basis(Vector3.UP, me.yaw), me.to) if me.end else _seat(i, f.frogs[i], me); if to == null: me.t = HOP; me.x.origin = f.frogs[i].pos; continue
 		var x: Transform3D = to; var k := clampf(floorf(me.t * TWOS) / TWOS / HOP, 0.0, 1.0)
 		if me.t < HOP:   # long in the air, flat where it lands
 			var up := 4.0 * k * (1.0 - k); x.origin = (me.from as Vector3).lerp(x.origin, k) + Vector3.UP * ARC * up; x.basis = x.basis * Basis(Vector3.RIGHT, (0.5 - k) * 1.1 * float(k > 0.0)) * Basis.from_scale(Vector3(1.0 - 0.10 * up, 1.0 - 0.08 * up, 1.0 + 0.28 * up))
 			if me.end: x.basis = x.basis.scaled(Vector3.ONE * minf(1.0, (1.0 - k) * 2.5 + 0.02))
-		else: var b := 0.5 + 0.5 * sin(_now * (2.6 + 1.4 * me.seed) + me.seed * 40.0); x = x.scaled_local(Vector3(1.0 + 0.02 * b, 1.0 + 0.04 * b, 1.0))
-		me.x = x; _seats.put(_seats.of(i, frogs), x)
-		if not me.end and x.origin.distance_squared_to(c) < 1600.0: near.append(i)
+		elif not me.end and not f.frogs[i].by and _seats.has(me.n): me.x = x; _seats.rest(me.n, _breathes(me, x)); _calm.append(i); _lively.erase(i); continue
+		else: x = _breathes(me, x)
+		me.x = x; _seats.put(me.n, x)
 	_seats.close()
-	_croak -= dt; if _croak <= 0.0 and near: _croak = randf_range(3.0, 6.0); Sfx.play("croak", frogs[near.pick_random()].x.origin, 0.8)
-	_worn -= dt; if _worn <= 0.0: _worn = 4.0; for i: int in near: if f.frogs[i].head: Sfx.play("croak", frogs[i].x.origin, 0.6, 1.12)
 ## It is gone for good: a last great leap, away from whoever stands there, into the water if there is any.
 func _away(me: Dictionary) -> void:
 	var o: Vector3 = me.x.origin; var d := Vector3(cos(me.yaw), 0.0, sin(me.yaw)); var best := 5.0
@@ -167,17 +185,25 @@ func _fly(dt: float) -> void:
 func stir(at: Vector3) -> void: _stir = STIR; w.fx.burst("nibble", at + Vector3.UP * 1.1); Sfx.play("whirr", at)
 
 # ---------------------------------------------------------------- lampstands and darkness
-## They burn while there is power, by day too. Light falls from the nearest, at night and in the darkness.
+## They burn while there is power, by day too, and then nothing about them changes: they are drawn anew only while something does. _drawn: how often since then.
+## Light falls from the nearest, at night and in the darkness.
 func _shine(dt: float) -> void:
-	var c := w.cam_pos(); var p := w.player; var o := p.pos; var best := INF; _find -= dt; if _find <= 0.0: _find = 0.25; _lit = _burning(o)
+	var c := w.cam_pos(); var p := w.player; var o := p.pos; var best := INF; _find -= dt
+	if _find <= 0.0:
+		_find = 0.25; var now := _burning(o); if now.size() != _lit.size() or not now.has_all(_lit.keys()): _drawn = 0
+		_lit = now; _by = _lit.values().slice(0, LAMPS).map(func(x): return x.origin)
+	if w.sky.gloom > 0.0 or _kindled: _drawn = 0
 	_murk(); if _lit.is_empty() and w.sky.gloom == 0.0 and not _warm: _glow.visible = false; if not _flames.idle(): _flames.close(); _halos.close()
 	if _lit.is_empty() and w.sky.gloom == 0.0 and not _warm: return   # most of the time
-	for id: int in _lit:   # in the darkness they do not shrink with the distance as all else does: points of light that show the way home
+	_drawn += 1; var due := _drawn <= 3
+	if due: for id: int in _lit:   # in the darkness they do not shrink with the distance as all else does: points of light that show the way home
 		var at: Transform3D = _lit[id]; var d := at.origin.distance_to(c); best = minf(best, Vector2(at.origin.x - o.x, at.origin.z - o.z).length()); var k := lerpf(1.0, maxf(1.0, d / 26.0), w.sky.gloom); var n := _flames.of(id, _lit)
 		if _kindled.has(id): _kindled[id] += dt; var up := smoothstep(0.0, 0.5, _kindled[id]); k *= 0.15 + 0.85 * up + 0.35 * sin(up * PI); if up >= 1.0: _kindled.erase(id)
 		_flames.put(n, at * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.UP * FLAME * (1.0 - k))); _halos.put(n, Transform3D(Basis.IDENTITY, at.origin + Vector3.UP * (FLAME - 0.65)))
-	_flames.close(); _halos.close(); _glow.visible = w.sky.gloom > 0.0; (_glow.multimesh.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("strength", 1.3 * w.sky.gloom); w.sky.sight = _sees(best) + _behind(c); var dark: float = maxf(w.sky.dark, w.sky.gloom)
-	var near := _lit.values().slice(0, LAMPS).map(func(x): return x.origin) if dark > 0.02 else []
+	if due: _flames.close(); _halos.close(); _glow.visible = w.sky.gloom > 0.0; (_glow.multimesh.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("strength", 1.3 * w.sky.gloom); w.sky.sight = _sees(best) + _behind(c)
+	var dark: float = maxf(w.sky.dark, w.sky.gloom)
+	if dark <= 0.02 and not _lamps.any(func(q): return q.k > 0.0): _warm = not _lit.is_empty(); return   # by day
+	var near := _by if dark > 0.02 else []
 	for q: Dictionary in _lamps: q.stay = q.at in near
 	for at: Vector3 in near:
 		if _lamps.any(func(q): return q.stay and q.at == at): continue

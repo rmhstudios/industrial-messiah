@@ -54,6 +54,7 @@ func _frame() -> void:
 		if e.get("node") and (e.kind != "worm" or e.node.visible): _node(dyn, e.sub if Data.GIANTS.has(e.sub) else MODEL.get(e.kind, String(e.kind)), e.node)
 		if e.get("lift"): _node(dyn, e.lift.kind, e.lift.body)
 		if not e.get("node") and e.pos.distance_to(Vector2(c.x, c.z)) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, e.yaw).scaled(Vector3.ONE * (1.18 if e.sub == "champion" else 1.0)), Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y), e.pos.y))])
+	for q in w.feature("village").traced(): for m: String in _split.get(q[0], []): dyn.append([m, q[1]])
 	if w.ents.worm_mm.visible: for x: Transform3D in w.ents.worms.rings(): if x.origin.distance_to(c) < 500.0: for p in Mats.model("serpent_seg"): dyn.append(["serpent_seg/" + p.name, x * p.xf])
 	for id in w.ents.people: var p: Dictionary = w.ents.people[id]; if id != w.my_id and p.has("at") and p.at.distance_to(c) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, p.yaw), p.at)])
 	var me := w.player; if me.vehicle == 0 and not me.dead: dyn.append(["person/", Transform3D(Basis(Vector3.UP, me.body_yaw), me.pos)])

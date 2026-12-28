@@ -99,7 +99,7 @@ func command(a: String) -> void:
 	match a:
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
 		"swap": if hands(): var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
-		"remove": var was := removing and build == ""; set_build(""); removing = not was and on == 0 and not bound
+		"remove": var was := removing and build == ""; set_build(""); removing = not was and stands() and not bound
 		"use": _use()
 		"auto": if vehicle: Net.send("auto", [vehicle])
 		"shield" when w.mod("halo") <= 0.0: w.hud.toast("No halo works now", "bad")
@@ -175,21 +175,23 @@ func _secret(k: int) -> void:
 	if konami == [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]: Net.send("egg", ["egg_code"]); w.fx.burst("spice", pos); for i in 6: w.fx.burst("blast", pos + Vector3.UP * i)
 
 func set_build(t: String) -> void:
-	build = t if on == 0 and not bound and not idle() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
+	if decked() and not t in Data.DECK_MAY: t = ""
+	build = t if stands() and not bound and not idle() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
 	_ghosts = []; _kit_rot = -1; w.hud.on_build(build)
 func _press() -> void:
 	var f: Feature = w.busy(); if f and f.press(): _lmb = f; return
 	if vehicle: dig = not dig; return
 	if build != "": _edge = rot; drag = tile_at(cursor) if cursor.is_finite() else Vector2i(9999, 0); return
 	if removing:
-		if target.has("b"): w.guess.act("remove", [target.b.id]); gesture(Figures.PLACE)
+		if target.has("b"): w.guess.act("deck_remove" if decked() else "remove", [target.b.id]); gesture(Figures.PLACE)
 		return
 	lmb = not idle(); lmb_t = 0.0
 func _release() -> void:
 	if _lmb: var f := _lmb; _lmb = null; f.release(); return
 	if build != "":
 		if drag.x != 9999 and cursor.is_finite():
-			if path.size() > 1: w.guess.act("line", [build, path])
+			if decked(): w.feature("village").lay()
+			elif path.size() > 1: w.guess.act("line", [build, path])
 			elif path: w.guess.act("build", [build, path[0][0], path[0][1]])
 			gesture(Figures.PLACE)
 		drag = Vector2i(9999, 0); path = []; return
@@ -551,14 +553,17 @@ func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Facto
 func _aim() -> void:
 	target = {}; if dead: target = w.feature("lazarus").offer(); return
 	var o := cam.global_position; var d := -cam.global_basis.z; var hit: Vector3 = w.terrain.nat.raycast(o, d, 140.0); cursor = hit if hit.is_finite() and hit.distance_to(pos) < 60.0 else Vector3.INF
-	if build != "": _ghost(); return
+	if build != "":
+		if decked(): w.feature("village").ghost()
+		else: _ghost()
+		return
 	for g in _ghosts: g.visible = false
 	if on < 0 or tumbling or guide.is_valid():   # nothing to reach for, but whoever has you may have something to say
 		if not w.title: for f: Feature in w.features.values(): if f.busy(): target = f.aim(o, d); if target: target.by = f.id; break
 		return
 	if vehicle or worm or not stands(): return
 	if not removing: target = w.aim(o, d); if target and (on or not target.has("late")): return
-	if on: return   # what stands and drives down there is out of reach
+	if on: target = w.feature("village").label(); return   # what stands and drives down there is out of reach
 	var late := target; target = {}; var best := 9.0
 	for e in w.ents.view.values():
 		if e.kind in ["harvester", "thopter", "airlifter"] and e.driver == 0 and (e.kind == "harvester" or e.state not in ["away", "home"]) and e.state not in ["out", "land"]:
@@ -642,7 +647,8 @@ func _ghost_room() -> void:
 			var g := Mats.node(build); w.add_child(g); _ghosts.append(g); for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in _ghosts.size(): _ghosts[i].visible = i < path.size(); if i < path.size(): _ghosts[i].transform = w.builds.piece_at(build, path[i][0], path[i][1]).translated(Vector3.UP * 0.02)
 	if why == "": why = w.cant_afford(cost, n)
-	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
+	_tint()
+func _tint() -> void: ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12)); ghost_mat.set_shader_parameter("body", 0.6 if decked() else 0.0)
 func _ghost() -> void:
 	path = []; why = ""; if not cursor.is_finite(): for g in _ghosts: g.visible = false
 	if not cursor.is_finite(): why = "Too far away"; return
@@ -661,7 +667,7 @@ func _ghost() -> void:
 		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
 	if why == "": why = w.cant_afford(w.build_cost(build), path.size())
-	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
+	_tint()
 	for i in _ghosts.size():
 		var g: Node3D = _ghosts[i]; var seen := g.visible; g.visible = i < path.size(); if not g.visible: continue
 		var n: int = Data.BUILDINGS[build].size; var t2: Vector2i = path[i][0]; var c := (Vector2(t2) + Vector2(n, n) * 0.5) * 2.0; var to := Transform3D(Basis(Vector3.UP, BuildView.yaw(path[i][1])), Vector3(c.x, w.builds.base_y(build, t2) + 0.03, c.y))

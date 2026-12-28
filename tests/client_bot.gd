@@ -31,6 +31,8 @@ func rays() -> bool:
 	var s: Sim = Net.sim; Stage.rich(s, 9, false); Stage.stations(s, false); var c: Vector2 = Vector2(w.player.pos.x, w.player.pos.z); var i := 0
 	for k in ["harvester", "leviathan", "behemoth", "thopter"]: s.spawn("thopter" if k == "thopter" else "harvester", c + Vector2(60 + i * 70, 60), k if k in Data.GIANTS else ""); i += 1
 	w.fac.load_from(s.welcome().buildings); for b in w.fac.all.values(): w.builds.touch(b)
+	i = 0; for k: String in Deck.kinds(): s.parts.village.deck.put(k, Vector2i(i % 3 * 2, i / 3 * 2), 0); i += 1   # one of each on the back of the Behemoth
+	w._on("deck", s.parts.village.deck.rows())
 	await wait(1.5); for g in ["leviathan", "behemoth"]: for e in s.ents.values(): if e.sub == g: e.call = 12.0; e.to = e.pos + Vector2(200, 0)
 	await wait(4.0); w.rt._build(); w.rt._frame(); var fx: RTEffect = w.rt.fx; var seen := {}; var lost := {}; var kinds := {}
 	for d in fx._dy: seen[d[0]] = true
@@ -38,7 +40,7 @@ func rays() -> bool:
 	for k in seen: if not fx.geos.has(k): lost[k] = true
 	for k in seen: kinds[k.get_slice("/", 0)] = true
 	note("%d parts of %d models traced, unknown: %s" % [seen.size(), kinds.size(), lost.keys()]); note(" ".join(kinds.keys())); note("cells %d of builds, camera %s, buildings %d" % [w.builds.cells.size(), w.cam_pos(), s.fac.all.size()]); note("around: " + str(w.ents.view.values().map(func(e): return e.kind + "/" + str(e.sub) + (" lifted" if e.get("lift") else ""))))
-	return lost.is_empty() and seen.size() > 60
+	var up: Array = w.feature("village").traced(); note("%d parts on the deck" % up.size()); return lost.is_empty() and seen.size() > 60 and up.size() > 11 and up.all(func(x): return fx._dy.any(func(d): return d[0].trim_suffix("~") == x[0]))
 ## Something like speech: a buzzing tone that glides, loud and quiet four times a second.
 var _ph := 0.0; var _sp := 0.0
 func speech(dt: float) -> PackedVector2Array:

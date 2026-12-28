@@ -443,7 +443,10 @@ func on_build(_t: String) -> void: pass
 ## big ones are kept when closed and shown again if nothing they depend on has changed.
 const KEEP := ["build", "research", "market", "map", "stores", "deeds", "garage", "airfield", "workshop"]; const FILL_US := 2000
 var cur := {}; var nxt := {}; var kept := {}; var _making := {}   ## {win, tab, slot, key, live, jobs, scroller, off, y}. nxt: replaces cur once it is full
-func _slot() -> String: return "%s%d" % [tab, {market = market_tab, build = cat}.get(tab, 0)]
+func _slot() -> String: return "deck" if _on_deck() else "%s%d" % [tab, {market = market_tab, build = cat}.get(tab, 0)]
+## On the back of the Behemoth the build menu is one page of what may stand there.
+func _on_deck() -> bool: return tab == "build" and (w.player.decked() or up_there)
+var up_there := false   ## while loading: as if you stood there
 func _key() -> String:
 	var s := w.st; var t: int = s.techs.size()
 	match tab:
@@ -510,7 +513,7 @@ func _put_away(e: Dictionary) -> void:
 	if kept.has(e.slot) and kept[e.slot].win == e.win: e.win.visible = false; e.win.process_mode = Node.PROCESS_MODE_DISABLED
 	else: e.win.queue_free()
 ## While loading: makes a window completely, so that its letters and pictures are ready.
-func rehearse(t: String) -> void: tab = t; _rebuild(); _fill(cur, 1000000); _put_away(cur); cur = {}; win = null
+func rehearse(t: String) -> void: up_there = t == "deck"; tab = "build" if up_there else t; _rebuild(); _fill(cur, 1000000); _put_away(cur); cur = {}; win = null; up_there = false
 
 func _head(c: Control, t: String, right: Control = null) -> void:
 	var r := head(c, t); if right: r.add_child(right)
@@ -522,9 +525,11 @@ static func _count(t: String) -> Label: return UI.label(t, 16, UI.STAMP, "body",
 func _scroll(c: Control, body: Control, sz: Vector2) -> void: scroller = UI.scroll(body, sz); scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(scroller)
 
 func _build(c: Control) -> void:
-	_head(c, "Build", UI.tabs(Data.CATS, cat, func(i): cat = i; _rebuild())); var r := UI.h(8)
+	var r := UI.h(8); var deck: Array = Deck.kinds() if _on_deck() else []
+	if deck: var n := _count(""); _head(c, "Build", n); live.append(func(): n.text = "%d / %d" % [w.feature("village").deck.pieces(), Data.VILLAGE.pieces]); live.back().call()
+	else: _head(c, "Build", UI.tabs(Data.CATS, cat, func(i): cat = i; _rebuild()))
 	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1068, 194); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(r); UI.bars(sc); c.add_child(sc)
-	var all := Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat]); var first := pick()
+	var all := deck if deck else Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat]); var first := pick()
 	var known_ := func(q): return Data.knows(Data.BUILDINGS[q], w.st.techs)
 	_rows(all.filter(func(q): return q == first) + all.filter(func(q): return q != first and known_.call(q)) + all.filter(func(q): return q != first and not known_.call(q)), func(k):
 		var d: Dictionary = Data.BUILDINGS[k]

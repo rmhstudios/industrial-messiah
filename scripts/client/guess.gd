@@ -9,6 +9,7 @@ var w; var _next := TEMP; var _temps := {}; var _undo := {}; var _spent: Array =
 var mine := 0                         ## last request that changed your own health or pack
 
 func act(a: String, d := []) -> void:
+	if a == "deck_remove" and int(d[0]) >= TEMP: w.feature("village").fell(0, d[0]); w.hud.refresh(); return
 	if a == "remove" and int(d[0]) >= TEMP: _cancel(w.fac.all.get(d[0])); return   # not confirmed yet: remove it once it is
 	var b: Factory.B = w.fac.all.get(d[0]) if a in ["remove", "rotate", "recipe", "filter"] else null; if b and b.id >= TEMP: return
 	var q := Net.send(a, d); if Net.sim: return
@@ -19,6 +20,15 @@ func act(a: String, d := []) -> void:
 		"rotate": if b and b.type != "hub": w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
 		"recipe": if b: w.fac.set_recipe(b, d[1]); _changed(b, q)
 		"filter": if b: w.fac.set_filter(b, d[1]); _changed(b, q)
+		"deck_build": _raise(q, d[0], d[1], d[2])
+		"deck_line": for t in d[1]: _raise(q, d[0], t[0], t[1])
+		"deck_remove":
+			var back := {}; for x: Factory.B in w.feature("village").fell(q, d[0]): for c: Dictionary in [x.def.cost, x.data.get("chest", {})]: for k in c: back[k] = back.get(k, 0) + c[k]
+			_spend(q, back, 0.0, -1)
+		"deck_load":
+			var f: Factory.B = w.feature("village").deck.piece(d[0]); var p: Dictionary = w.my_stat()[3].duplicate(); if f == null or f.kind != "crate": return
+			for k in p.keys(): var n := mini(p[k], f.def.cap - Deck.filled(f.data.chest)); if n > 0: f.data.chest[k] = f.data.chest.get(k, 0) + n; p[k] -= n; if p[k] <= 0: p.erase(k)
+			w.my_stat()[3] = p; mine = q
 		"sell":
 			var n := mini(d[1], w.st.storage.get(d[0], 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(w.st.ext, w.st.reserve)) * Data.psalm(w.st.psalms, "plenty") * w.mod("market")
 			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], Data.ITEMS[d[0]].value) * deep * (1.0 - exp(-n / deep)))
@@ -46,6 +56,9 @@ func _put(q: int, type: String, pos: Vector2i, rot: int, paid := false) -> void:
 	var cost: Dictionary = w.build_cost(type) if not paid else {}; if not Data.knows(d, w.st.techs) or d.kind != "shell" and w.fac.at(pos) != null or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(cost) != "": return   # replacing a belt is left to the host
 	if cost: _spend(q, cost)
 	var id := _next; _next += 1; _temps[id] = q; w.placed([id, type, pos, posmod(rot, 4), float(d.hp), "", ""], true)
+## The same on the back of the Behemoth. The feature `village` keeps what stands there.
+func _raise(q: int, type: String, at: Vector2i, rot: int) -> void:
+	var cost: Dictionary = w.build_cost(type); if w.cant_afford(cost) == "" and w.feature("village").raise(q, type, at, rot, _next): _next += 1; _spend(q, cost)
 func _cancel(b: Factory.B) -> void: if b: _undo[_name(b.type, b.pos, b.rot)] = true; _temps.erase(b.id); w.gone(b.id, false)
 ## A real building arrives. Takes away the guess that stood there. True if you have seen this one already.
 func confirm(d: Array) -> bool:
@@ -62,4 +75,4 @@ func confirmed(d: Array) -> void: var k := _name(d[1], d[2], d[3]); if _undo.has
 ## The host has handled every request up to q, and st is its word on the stores. Add only what it cannot know yet.
 func caught_up(q: int) -> void:
 	for id in _temps.keys(): if _temps[id] <= q: _temps.erase(id); w.gone(id, false)   # refused
-	_spent = _spent.filter(func(s): return s[0] > q); for s in _spent: _take(s[1], s[2])
+	w.feature("village").caught_up(q); _spent = _spent.filter(func(s): return s[0] > q); for s in _spent: _take(s[1], s[2])

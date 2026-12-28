@@ -8,6 +8,7 @@ const TOP_AXES := Vector2(9.58, 15.82); const SHELL_AXES := Vector2(17.2, 28.4);
 const STAIR_X := Vector2(1.4, 3.8)
 const STAIR: Array[Vector2] = [Vector2(38.2, 0.3), Vector2(28.6, 12.0), Vector2(26.4, 14.3), Vector2(24.2, 15.9), Vector2(21.8, 17.0), Vector2(19.2, 17.9), Vector2(17.0, 18.05), Vector2(16.4, 17.75)]   ## z and height, from the tail up, over the rim and down into the garden
 const POSTS: Array[Vector3] = [Vector3(0, -9.7, 2.6), Vector3(-8.3, -2.5, 0.3), Vector3(8.3, -2.5, 0.3), Vector3(-8.3, 7.6, 0.3), Vector3(8.3, 7.6, 0.3), Vector3(-4.6, -9.6, 0.3), Vector3(4.6, -9.6, 0.3), Vector3(-4.5, 13.9, 0.6), Vector3(4.5, 13.9, 0.6), Vector3(-8.2, 2.6, 0.6), Vector3(8.2, 2.6, 0.6)]   ## x, z and radius: temple, trees, rings
+static var FULL := "It bears no more than %d pieces" % Data.VILLAGE.pieces
 const FLOORS := 70   ## ids up to here are the deck itself: never drawn, sent, saved, counted or taken down
 
 ## The flat rock its factory believes to stand on.
@@ -51,6 +52,8 @@ static func tile(q: Vector3) -> Vector2i: return Factory.tile(q - AT)
 static func holds(t: Vector2i) -> bool: return Rect2i(Vector2i.ZERO, TILES).has_point(t)
 ## The middle of a building, on the floor.
 static func place(b: Factory.B) -> Vector3: var c := b.center(); return AT + Vector3(c.x, Y, c.y)
+## What may stand there, as far as the game knows it.
+static func kinds() -> Array: return Data.DECK_MAY.filter(func(k): return Data.BUILDINGS.has(k))
 func pieces() -> int: return fac.all.size() - FLOORS
 func piece(id: int) -> Factory.B: return fac.all.get(id) if id > FLOORS else null
 func of(kind: String) -> Array: return fac.of(kind)
@@ -61,7 +64,7 @@ func why(type: String, at: Vector2i, rot := 0) -> String:
 	var def: Dictionary = Data.BUILDINGS[type]; var on := holds(at) and holds(at + Vector2i.ONE * (int(def.size) - 1))
 	if def.get("layer", 0) == 2: on = on or holds(at - (Vector2i(0, 1) if rot & 1 else Vector2i(1, 0)))   # a wall belongs to the tiles on both sides
 	if not on: return "Off the deck"
-	if pieces() >= Data.VILLAGE.pieces: return "It bears no more than %d pieces" % Data.VILLAGE.pieces
+	if pieces() >= Data.VILLAGE.pieces: return FULL
 	return fac.can_place(type, at, rot)
 func put(type: String, at: Vector2i, rot: int, id := 0) -> Factory.B:
 	var b := fac.add(type, at, posmod(rot, 4), id); if b.kind == "crate": b.data.chest = {}

@@ -76,7 +76,7 @@ func voices() -> bool:
 				if me == "Far" and Voice.slots.any(func(s): return s.who == ids.Flood) and not Voice.muted.has(ids.Flood): Voice.mute(ids.Flood, true)
 				return false, 28.0)
 			var g: Dictionary = _got.get(id, {n = 0, odd = 0, plain = 0, tongue = 0, bytes = 1}); var f: Dictionary = _got.get(ids.get("Flood", 0), {n = 0, odd = 0}); var c := []; for s in Voice.slots: c.append(Array(s.ear.count()))
-			if me == "Ear": await wait(8.0)   # the others are not done yet
+			if me == "Ear": await until(func(): return w.st.players.size() < 2, 40.0)   # the others are not done yet, and whoever is still here when the host goes never reports
 			if me == "Deaf": return step("voices off: nothing arrives", _got.is_empty()) and ok
 			note("from Mouth %s, %d bytes each. Flood %s. Ears %s" % [g, g.bytes / maxi(1, g.n), f, c]); ok = step("heard plain and in the tongue of angels, near and from afar: %s" % seen, not false in seen.values()) and ok; ok = step("two times 4 s of packets", g.plain > 85 and g.plain < 115 and g.tongue > 85 and g.tongue < 115) and ok
 			ok = step("no malformed packet came through", g.odd + f.odd == 0) and ok; ok = step("the flood is held back", f.n > 100 and f.n < 32 * 9 + 20) and ok

@@ -40,7 +40,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
 | 1 to 9 | answer a question to the crew | C | kneel. Held on a running stream: lie down in it. Held beside somebody fallen: raise them. Held on a serpent that swallowed a friend: make it cough |
-| U | hold over a colour, let go: your robe takes it | | |
+| U | hold over a colour, let go: your robe takes it | Y | games, on the seventh day |
 | O | tablets: carve what you built, lay it again | S, on a serpent | hold it back, so that others can climb on |
 
 **Choose your likeness** in the title or the menu: hair, beard, face, raiment, crown and light, in any colour. Your crew sees it at once.
@@ -58,6 +58,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 **Dress the garden or subdue it.** Olive groves heal the land around them, and machines give more there, while withered land makes them faster and grows thorns over your streams: both ways win.
 
 **After a disaster the crew votes who shall bear it.** Keys 1 to 9 answer once, then they are tools again. With a free pointer or the controller (hold View, B) you can change your mind. During a raid nobody is asked, only when it is over. Whoever is chosen wears horns until the next raid is over, an hour at most. Raiders go for them first, they are harder to wound and hit harder. The chief can turn pranks off in *World rules*, and everyone can stay out of them in the settings.
+
+**Every seventh day the crew may rest.** At dawn everybody is asked. If more say yes than no, harvesters and machines stand still for five minutes, and serpents, raids, thirst and contracts wait too. Press Y for three games: a race on young serpents through eight gates, a derby of harvesters in a ring that shrinks, and hide and seek. Hold E to leave one. Whoever wins wears a wreath until the next seventh day, and a crew that rested to the end has machines that run 8 % faster as long.
 
 **The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the menu has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.
 
@@ -86,7 +88,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Start (Options) | menu | menu | menu | menu |
 | View (Create) | map | map | map | map |
 
-While dismantling, RT or A takes a building away and B ends it. On a serpent, either stick steers, X lets go, and RB with the left stick pressed kneels. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the seraph, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, X to dye your robe, also held, the left stick pressed for the tablets.
+While dismantling, RT or A takes a building away and B ends it. On a serpent, either stick steers and X lets go, and RB with the left stick pressed kneels. Hold View for more: D-pad for research (up), market (right), stores (down) and deeds (left), A to chat, Y to hide the interface, RB for a picture, LT to call the seraph, RT to talk for as long as you hold it, B for the tongue of angels or to answer a question to the crew, X to dye your robe, also held, the left stick pressed for the tablets, the right stick for the games of the seventh day.
 
 | In windows | |
 |---|---|

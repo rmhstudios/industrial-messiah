@@ -51,7 +51,7 @@ pub struct NativeBeltView {
     /// What slows a conveyor, 0: it stands. Apart from `V.speed`, by which its water still runs. `pace_of`: only those below 1, by id. `k`: all, in the order of `v`. `at`: where that is, by id.
     pace_of: FxHashMap<i32, f32>, k: Vec<f32>, at: FxHashMap<i32, u32>,
     /// turns: what was slowed or let go since the last report. young: those of the last second, [id, factor before, reports left].
-    turns: Vec<(i32, f32)>, young: Vec<(i32, f32, u8)>, left: f32, since: f32, slack: f32, pace: f32, seeds: u32, started: bool,
+    turns: Vec<(i32, f32)>, young: Vec<(i32, f32, u8)>, left: f32, since: f32, slack: f32, pace: f32, seeds: u32, started: bool, hush: bool, stands: bool,
     time: f32, water: Option<Gd<crate::water::NativeWater>>,
     base: Base<RefCounted>,
 }
@@ -102,13 +102,16 @@ impl NativeBeltView {
     fn step(&mut self, bytes: &[u8], hint: i32) -> f32 {
         let b: Vec<(u8, f32)> = bytes.chunks(2).map(|c| (c[0], if c[1] >= 253 { 1.0 } else { (c[1] as f32 + 0.5) / 255.0 })).collect(); let len = b.len(); self.it.retain(|t| !t.gone || t.s < 1.7);
         if !self.started || self.now.len() != len { self.started = true; self.young.clear(); self.it.clear(); self.who = vec![NONE; len]; for (i, q) in b.iter().enumerate() { if q.0 != 0 { self.who[i] = self.fresh(q.0, i as u32, q.1, q.1); } } self.now = b; return TICK * 2.0; }
+        // Not a hair further, and it is known that everything rests: to look for the ticks that went by would invent some, and word of a slowed stream keeps until it goes on.
+        // Without knowing it that proves nothing, for a full stream that runs looks the same in every report. Then no tick at all is one of the guesses.
+        let same = b == self.now; self.stands = same && self.hush; if self.stands { return hint.max(1) as f32 * TICK; }
         self.who.fill(NONE); for (k, t) in self.it.iter().enumerate() { if !t.gone && self.who[t.trail[0] as usize] == NONE { self.who[t.trail[0] as usize] = k as u32; } }
         // How many ticks went by, and which lines had a way out? Try, and keep what fits. Word of a slowed stream may be ahead of the report or behind it, so for a second both paces are tried.
         let (mut best, mut n, mut open) = (f32::INFINITY, hint, vec![false; self.lines]); let (mut shut_, mut open_) = (vec![0f32; self.lines], vec![0f32; self.lines]);
         let mut late = vec![false; self.lines]; let was: Vec<(usize, f32, f32)> = self.young.iter().filter_map(|y| self.at.get(&y.0).map(|&i| (i as usize, self.k[i as usize], y.1))).collect();
         let other = (!was.is_empty()).then(|| { let mut o = self.k.clone(); for w in &was { o[w.0] = w.2; } o });
-        for t in [hint, hint - 1, hint + 1, hint + 2] {
-            if t < 1 { continue; } let mut fit = vec![(f32::INFINITY, false, false); self.lines];
+        for t in [hint, hint - 1, hint + 1, hint + 2, 0] {
+            if t < 1 && !(same && t == 0) { continue; } let mut fit = vec![(f32::INFINITY, false, false); self.lines];
             for (w, k) in std::iter::once(&self.k).chain(&other).enumerate() {
                 let mut g = self.now.clone(); self.run(&mut g, k, t, |_| false, |_, _| {}); self.misfit(&g, &b, &mut shut_); g.copy_from_slice(&self.now); self.run(&mut g, k, t, |_| true, |_, _| {}); self.misfit(&g, &b, &mut open_);
                 for (q, f) in fit.iter_mut().enumerate() { let m = shut_[q].min(open_[q]); if m < f.0 - w as f32 * 0.01 { *f = (m, open_[q] < shut_[q], w > 0); } }
@@ -119,7 +122,7 @@ impl NativeBeltView {
         let mut hops: Vec<(u32, u32)> = vec![]; let mut g = self.now.clone(); self.run(&mut g, &self.k, n, |l| open[l as usize], |a, b| hops.push((a, b)));
         let old = self.who.clone(); let before: Vec<It> = self.it.clone(); let mut occ = std::mem::take(&mut self.who);
         for (f, t) in hops { let k = occ[f as usize]; occ[f as usize] = NONE; if t != NONE { occ[t as usize] = k; if k != NONE { self.it[k as usize].hop(t); } } }
-        let long = n as f32 * TICK; let mut sure = vec![false; self.it.len()]; let mut who = vec![NONE; len];
+        let long = if n == 0 { hint } else { n } as f32 * TICK; let mut sure = vec![false; self.it.len()]; let mut who = vec![NONE; len];
         for i in 0..len { let k = occ[i]; if k != NONE && b[i].0 == self.it[k as usize].item && (g[i].1 - b[i].1).abs() < 0.45 { who[i] = k; sure[k as usize] = true; } }
         // What the rule cannot know: which way a splitter sent it, who got in first where two lines meet.
         for i in 0..len {
@@ -169,6 +172,8 @@ impl NativeBeltView {
         let by = by.clamp(0.0, 1.0); if by < 1.0 { self.pace_of.insert(id, by); } else { self.pace_of.remove(&id); }
         self.turns.push((id, by));
     }
+    /// Everything rests, or not any more. It may be told a little before or after it is so.
+    #[func] fn hush(&mut self, on: bool) { self.hush = on; }
     /// What it was last told, -1 without such a conveyor. For tests.
     #[func] fn pace(&self, id: i32) -> f32 { if self.at.contains_key(&id) { self.pace_of.get(&id).copied().unwrap_or(1.0) } else { -1.0 } }
     #[func] fn stale(&self) -> bool { self.moved }
@@ -195,7 +200,7 @@ impl NativeBeltView {
         self.since += dt; let mut rest = dt * self.pace; let mut waiting = false;
         loop {   // one report after the other, each for as long as it took
             if self.left <= 0.0 { if let Some((q, hint, turns)) = self.wait.pop_front() { self.turn(&turns); let q = if q.len() == self.v.len() * 2 { q } else { continue }; self.left += self.step(&q, hint); } else { waiting = true; self.left = 0.0; if self.started && rest > 0.0 { self.slack = (self.slack + rest * 0.5).min(0.35); } } }
-            let h = if waiting { rest } else { rest.min(self.left) }; if h > 0.0 { let (v, k) = (&self.v, &self.k); for t in &mut self.it { if t.gone { t.s += t.v * h; } else if waiting { let o = t.trail[0] as usize; let sp = v[o].speed * k[o]; t.s = t.s.max((t.s + sp * h).min(1.0)); } else { t.s = t.s.max((t.s + t.v * h).min(t.goal)); } } }
+            let h = if waiting { rest } else { rest.min(self.left) }; if h > 0.0 { let (v, k) = (&self.v, &self.k); for t in &mut self.it { if t.gone { t.s += t.v * h; } else if waiting { let o = t.trail[0] as usize; let sp = if self.stands { 0.0 } else { v[o].speed * k[o] }; t.s = t.s.max((t.s + sp * h).min(1.0)); } else { t.s = t.s.max((t.s + t.v * h).min(t.goal)); } } }
             rest -= h; if !waiting { self.left -= h; } if rest <= 1e-6 { break; }
         }
         let r2 = radius * radius; let cap = capacity as usize; for b in &mut self.bufs { b.clear(); } let mut n_ = 0; let mut it = std::mem::take(&mut self.it); let time = self.time; let water = self.water.clone(); let water = water.as_ref().map(|w| w.bind());

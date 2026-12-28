@@ -40,13 +40,13 @@ func on(m: String, d: Variant) -> bool:
 # ---------------------------------------------------------------- in
 ## reach 0: out of a vehicle, there is no way to roll.
 func _close(of: int, reach: float) -> void:
-	var p := w.player; var e: Dictionary = w.ents.view.get(of, {}); if p.dead or p.below() or e.is_empty() or _me() or _then.is_valid(): return
+	var p := w.player; var e: Dictionary = w.ents.view.get(of, {}); if p.dead or w.playing() or p.below() or e.is_empty() or _me() or _then.is_valid(): return
 	if reach > 0.0 and (p.dodge_t > 0.0 or e.pos.distance_to(p.p2()) > reach + 1.0): return
 	if p.vehicle or p.worm: Net.send("gulped", [of]); return   # the host takes you out of it first
 	Sfx.play("gulp"); p.unbind(); p.act = 0; p.bound = true; p.guide = func(_dt: float) -> void: p.vel = Vector3.ZERO; p.ground_speed = 0.0
 	_then = _swallow.bind(of)
 func _swallow(of: int) -> void:
-	var p := w.player; if p.dead or p.vehicle or p.worm or not w.ents.view.has(of): p.unbind(); return
+	var p := w.player; if p.dead or w.playing() or p.vehicle or p.worm or not w.ents.view.has(of): p.unbind(); return
 	var taken := w.ents.people.values().filter(func(o): return o.on == of).map(func(o): return o.seat); var place: int = J.seat; while place in taken: place += 1
 	_sure = false; _from = p.pos; p.climb("gulped", [of], of, place, p.pos); _enter(of)
 ## Behind the lid: the room, and you in it.
@@ -108,7 +108,7 @@ func step(dt: float) -> void:
 	if _in:
 		_wait += dt; _pound = maxf(0.0, _pound - dt); p.overview = false; if _me(): p.manner = Figures.POUND if _pound > 0.05 else Figures.SIT
 		if not _sure and _wait > 1.5: p.be_held(0, 0, _from)
-		if not _me(): _shut = 1.0; _leave(); if not p.dead and not p.tumbling and (not _sure or p.pos.y < w.terrain.height(p.pos.x, p.pos.z) - 1.0): p.hop(_from)   # the host did not see it so
+		if not _me(): _shut = 1.0; _leave(); if not p.dead and not p.tumbling and not w.playing() and (not _sure or p.pos.y < w.terrain.height(p.pos.x, p.pos.z) - 1.0): p.hop(_from)   # the host did not see it so
 	if _then.is_valid():
 		_shut = minf(1.0, _shut + dt / SHUT); if _shut >= 1.0: var f := _then; _then = Callable(); f.call()
 	else: _shut = maxf(0.0, _shut - dt / OPEN)

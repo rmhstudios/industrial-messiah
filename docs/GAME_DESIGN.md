@@ -69,7 +69,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 
 From 0.65 down to 0.45 the gifts of living land fade, from there to 0.25 those of withered land come in. No place has both.
 
-**Thorns** grow over a stream about once in four minutes for every hundred streams on withered land, never over more than 6 % of them. One blow with anything clears one, the jawbone three, and a balm of Gilead those in its reach. None grows near a grove or under a roof.
+**Thorns** grow over a stream about once in four minutes for every hundred streams on withered land, never over more than 6 % of them. One blow with anything clears one, the jawbone three, and a balm of Gilead those in its reach. None grows near a grove or under a roof, nor on the seventh day.
 
 Neither way is the right one, and nobody is told off for either. Whoever dresses the garden pays in water, room and patience, whoever subdues it walks about with a blade. A crew can do both: groves at the shrines, smoke at the smelters. `tests/balance.sh` plays both ways for every crew and fails when one takes over 12 % longer than the other.
 
@@ -97,6 +97,18 @@ It is a prank, so everybody reads who voted for whom, nobody loses progress, and
 - Any one person decides that for all, and everybody reads who did eat.
 - The host may keep the tree for himself.
 - Nothing in the guide speaks of curses. Whoever bites finds out.
+
+## The seventh day
+
+- **The question.** At dawn of every seventh day the crew votes whether it rests. The question itself says what that costs and gives, for nobody has read this page. A tie works on, and so does a crew that says nothing. Nobody is asked while a raid is on.
+- **The rest.** Five minutes in which whatever works by itself stands still, and everything that threatens or presses with it. So the land rests, too: nothing smokes, no thorn grows, and groves heal. Chariots halt where they are, and one in the air comes down first. Building and research go on. All clocks go on afterwards where they stood. "Work on" ends it early, by another vote.
+- **The blessing.** Whoever rests to the end has machines that run 8 % faster until the next seventh day. It is meant to make up for the rest, not to pay for it, see `docs/BALANCE.md`.
+- **Serpent race.** Young serpents, eight gates round the plateau. Alone you race your own best time.
+- **Harvester derby.** Borrowed harvesters in a ring that shrinks. Alone you meet three that drive by themselves.
+- **Hide and seek** near the cottage, for two or more. Nothing on the seeker's screen gives anybody away, and seekers have only their own eyes: no view from above or behind. What they had chosen comes back after the game.
+- **The wreath.** Winners wear one until the next seventh day. It does nothing else.
+
+Nothing in a game is anybody's own, so nothing can be lost in one. Whoever joins takes part in pranks for as long as it lasts, unless the host has switched them off.
 
 ## Tone
 

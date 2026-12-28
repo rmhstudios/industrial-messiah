@@ -81,7 +81,8 @@ func _run() -> void:
 	if _frame == w.moves: return
 	_frame = w.moves; var r := _rails(); var dt := w.passed; _clock += dt
 	for id: int in _ways: var e: Dictionary = w.ents.view.get(id, {}); if e.get("fresh", false): e.fresh = false; r.hear(id, int(e.route), e.x, e.hopper, e.state == "fly")
-	r.run(dt, mine()); _swap(dt)
+	var own := mine(); if own: r.still(own, w.resting() or w.ents.view[own].state == "low")   # or it would run ahead of the host, who has it stand
+	r.run(dt, own); _swap(dt)
 ## Head and tail change places from one picture to the next. Fire stands up along the whole train before one sees that and burns on for a moment, and
 ## whoever rides glides to the other end. The rails say nothing of it, but nothing else looks the other way all of a sudden.
 func _swap(dt: float) -> void:
@@ -150,7 +151,9 @@ func busy() -> bool: return mine() != 0 or _said != "" and w.player.tumbling
 func press() -> bool: return true
 func guard(down: bool) -> bool: return down
 func pad_mode() -> String: return "reins" if mine() else ""
-func hint() -> String: return "{walk} go, turn round, choose the way     {auto} orders     {use} get out" if mine() else ""
+func hint() -> String:
+	if mine() and w.resting(): return "{auto} orders     {use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
+	return "{walk} go, turn round, choose the way     {auto} orders     {use} get out" if mine() else ""
 func command(a: String) -> bool:
 	if a != "auto" or not mine(): return false
 	open(mine()); return true
@@ -172,7 +175,7 @@ func _meet(dt: float) -> void:
 	var p := w.player; if p.on or p.vehicle or p.worm or p.dead or p.tumbling or p.guide.is_valid() or p.pos.y > w.terrain.height(p.pos.x, p.pos.z) + 2.2: return
 	var t := _rails().touch(p.p2(), 0.35); if t.is_empty(): return
 	var id := int(t[0]); var yaw := _rails().car(id, int(t[1])).z; var out := Vector3(cos(yaw), 0, -sin(yaw)) * (1.0 if t[2] > -0.02 else -1.0); var by := driver(id)
-	if t[1] < 0.5 and t[4] > FAST and _now > _free and _now - _thrown >= D.again and not w.feature("carry").weary(w.my_id) and _may(by): _throw(id, by, out)
+	if t[1] < 0.5 and t[4] > FAST and not w.playing() and _now > _free and _now - _thrown >= D.again and not w.feature("carry").weary(w.my_id) and _may(by): _throw(id, by, out)
 	else: p.pos = p.slid(p.pos, out * ASIDE * dt)[0]
 func _may(by: int) -> bool: return w.may_prank(by) if by else w.st.rules.pranks and Settings.v.pranked and w.my_stat().size() > 10 and w.my_stat()[10]
 func _throw(id: int, by: int, out: Vector3) -> void:

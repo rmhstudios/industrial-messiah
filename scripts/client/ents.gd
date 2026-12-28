@@ -165,7 +165,7 @@ func _make(a: Array) -> Dictionary:
 		"thopter": e.node = Mats.node("thopter"); add_child(e.node); e.dust = w.fx.emitter("soft", 50, w.fx.proc(1.8, 1.4, Vector2(3, 8), Vector3(0, 0.1, 0), 88.0, Vector3(2, 0.1, 2), Vector3.ZERO, 2.4), 1.8); add_child(e.dust); e.dust.emitting = false
 		"worm":
 			e.node = Mats.node("serpent_head"); add_child(e.node); e.dust = w.fx.emitter("soil", 70, w.fx.proc(2.2, 1.9, Vector2(1.5, 5), Vector3.UP, 72.0, Vector3(5, 0.4, 5), Vector3(0.5, -3.0, 0.3), 2.0, 0.8), 2.2); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
-			var k: float = Data.OLD_WORM.size if e.sub == "old" else 1.0; e.pour = w.fx.emitter("petal", 220, w.fx.proc(2.6, 0.95 * k, Vector2(0.3, 3.0), Vector3.DOWN, 80.0, Vector3(3.8, 1.8, 3.8) * k, Vector3(0.6, -7.0, 0.4), 1.0), 2.6); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
+			var k := girth(e.sub); e.pour = w.fx.emitter("petal", 220, w.fx.proc(2.6, 0.95 * k, Vector2(0.3, 3.0), Vector3.DOWN, 80.0, Vector3(3.8, 1.8, 3.8) * k, Vector3(0.6, -7.0, 0.4), 1.0), 2.6); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
 		"wreck": _wreck(e)
 		"chariot": pass   # the feature draws them, all at once
 		"enemy", "guard":
@@ -173,6 +173,8 @@ func _make(a: Array) -> Dictionary:
 			if e.kind == "guard": _brother(e.fig, e.id)
 			if e.sub == "duelist" or e.sub == "champion": e.shield = _bubble(Color(0.35, 0.55, 1.0) if e.sub == "duelist" else Color(1.0, 0.3, 0.15))
 	return e
+## How large a serpent of that kind is.
+static func girth(sub: String) -> float: return Data.OLD_WORM.size if sub == "old" else (Data.GAMES.race.size if sub == "young" else 1.0)
 func _bubble(c: Color) -> MeshInstance3D:
 	var m: MeshInstance3D = MeshInstance3D.new(); m.mesh = Mats.model("shield")[0].mesh.duplicate(); var s := ShaderMaterial.new(); s.shader = load("res://shaders/shield.gdshader"); s.set_shader_parameter("noise_t", Mats.tex("noise")); s.set_shader_parameter("col", c); s.set_shader_parameter("power", 0.45); m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.scale = Vector3(0.62, 1.05, 0.62); add_child(m); return m
 func _harvester(e: Dictionary) -> void:
@@ -245,8 +247,9 @@ func _giant(e: Dictionary) -> void:
 	for x in [-1.0, 1.0]: var l := SpotLight3D.new(); l.position = d.lamp * Vector3(x, 1, 1); l.rotation_degrees = Vector3(-11, 0, 0); l.spot_range = 95.0; l.spot_angle = 36.0; l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 0.0; l.spot_attenuation = 1.1; l.distance_fade_enabled = true; l.distance_fade_begin = 320.0; e.node.add_child(l); e.lamps.append(l)
 	_tracks(e)
 func _drop(e: Dictionary) -> void:
-	if e.kind == "worm" and e.state != "approach" and not e.has("gone") and worms.known(e.id): e.gone = 0.0; if e.state != "leave": e.state = "die"; e.t = 0.0
+	if e.kind == "worm" and e.state != "approach" and not e.has("gone") and worms.known(e.id): e.gone = 0.0; if e.state != "leave": e.state = "leave" if e.sub == "young" else "die"; e.t = 0.0   # what was lent for a game goes back into the ground
 	if e.has("gone") and e.gone == 0.0: _going.append(e); return
+	if e.sub == "lent" and e.node: w.fx.burst("land", e.node.position); w.fx.burst("petals", e.node.position + Vector3.UP * 2.0)
 	if _taken(e): e.node = null
 	ride.forget(e.id); worms.forget(e.id)
 	if e.get("lift"): _park(e)
@@ -437,7 +440,7 @@ func _up_thopter(e: Dictionary, dt: float) -> void:
 
 const SLAM := 4.25   ## seconds into the leap when the head comes down, the same as in worm.rs
 func _up_worm(e: Dictionary, dt: float, stamping: bool) -> void:
-	var big: float = Data.OLD_WORM.size if e.sub == "old" else 1.0; var p := Vector3(e.pos.x, ground(e.pos), e.pos.y); e.node.transform = worms.step(e.id, e.state, e.t, e.pos, e.yaw, big, dt); var head: Vector3 = e.node.position; e.head = head; _jaws(e, dt)
+	var big := girth(e.sub); var p := Vector3(e.pos.x, ground(e.pos), e.pos.y); e.node.transform = worms.step(e.id, e.state, e.t, e.pos, e.yaw, big, dt); var head: Vector3 = e.node.position; e.head = head; _jaws(e, dt)
 	var t0: float = e.get("last_t", 0.0) if e.get("last_state", "") == e.state else 0.0; e.last_t = e.t; e.last_state = e.state; var leap: bool = e.state == "emerge"; var on := Vector3(head.x, ground(Vector2(head.x, head.z)), head.z); var hear: float = 1.0 - clampf(w.cam_pos().distance_to(p) / (220.0 * big), 0.0, 1.0)
 	if e.state != "emerge": e.prey = {}
 	e.perch = minf(1.0, e.get("perch", 1.0) + dt / 1.5)
@@ -645,7 +648,7 @@ func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.25 if p.get("burns", false) else 0.0, 0.0)
 	if me: w.figs.nat.eyes(p.fig, pl.inside() and pl._in > 0.5, pl.yaw, pl.pitch)
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))
-	if p.shield: p.shield.visible = p.sh and not hide and not (me and pl._in > 0.5); p.shield.position = at + Vector3.UP
+	if p.shield: p.shield.visible = p.sh and not hide and not w.hidden(id) and not (me and pl._in > 0.5); p.shield.position = at + Vector3.UP
 	p.at = at; p.act = an
 ## The middle of a body and its face. Whoever is carried or floats lies where they are, all others stand on it.
 func middle(p: Dictionary) -> Vector3: return p.at + Vector3.UP * (0.08 if lies(p) else 0.98)

@@ -13,10 +13,10 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"call": var q := _body(p, a); if q: _call(p, q)
 		_: return false
 	return true
-## The one they mean, if they are on their own feet beside them or carry them.
+## The one they mean, if they are on their own feet beside them or carry them. Not in a game, which takes them away again.
 func _body(p: Sim.P, a: Array) -> Sim.P:
 	var q: Sim.P = s.players.get(a[0]) if a and a[0] is int and bodies.has(a[0]) else null
-	return q if q and p.dead <= 0.0 and Sim.stands(p.on, p.seat) and p.vehicle == 0 and p.worm == 0 and (q.on == -p.peer or p.apart(q) <= L.reach + L.slack) else null
+	return q if q and p.dead <= 0.0 and Sim.stands(p.on, p.seat) and p.vehicle == 0 and p.worm == 0 and not s.parts.games.plays(p) and (q.on == -p.peer or p.apart(q) <= L.reach + L.slack) else null
 ## Their machine counted how long they knelt.
 func _call(p: Sim.P, q: Sim.P) -> void:
 	var by := p if q.on < 0 else q; if by.on == 0 and place(by.p2()) or by.on and s.parts.village.bed_by(by.deck, L.bed + L.slack): raise(q, p, 1); return

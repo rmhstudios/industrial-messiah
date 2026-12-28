@@ -3633,3 +3633,13 @@ func test_crowd_ground() -> void:
 	took.sort(); print("  240 of them: %d us, at worst %d" % [took[300], took[-1]]); var off := 0.0; for i in 240: var p := c.place(i); off = maxf(off, absf(p.y - s.terrain.nat.height(p.x, p.z)))
 	ok(off < 0.001, "they stand on the ground: %f" % off); ok(range(240).filter(func(i): return c.act_of(i) in [1, 2]).size() >= 50, "those who follow walk"); c.sing(true); c.follow(0, PackedInt32Array()); for k in 1800: c.step(0.05, 110.0 + k * 0.05, Vector3.ZERO, 0.0, 0, PackedVector3Array())
 	ok(c.choir().w == 240.0, "and all sing: %s" % c.choir())
+## Whoever sneaks sets the feet as far aside at any frame rate.
+func test_sneak_rates() -> void:
+	var wide := []
+	for hz: int in [30, 60, 240]:
+		var f := NativeFigures.new(); f.setup(1); var id := f.spawn(0, 1.0); var p := Vector3(5, 0, 5); var most := 0.0; var legs := 0.0
+		for i in hz * 6:
+			p.z -= 1.0 / hz; f.put(id, p, 0.0, 0.0, 3, 1.0, 0.0, 0, 0.0, 0.0); f.update(1.0 / hz, p, 100.0, [], 1)
+			if i > hz: for j in 2: var foot := f.joint(id, 14 + j).origin; var hip := f.joint(id, [6, 10][j]).origin; most = maxf(most, absf(foot.x - p.x)); legs = maxf(legs, absf(atan2(foot.x - hip.x, hip.y - foot.y)))
+		wide.append(most); ok(legs < 0.55, "%d frames: a leg %.0f degrees aside" % [hz, rad_to_deg(legs)])
+	print("  furthest aside at 30, 60, 240 frames: ", wide); ok(absf(wide[0] - wide[1]) < 0.06 and absf(wide[2] - wide[1]) < 0.06, "as far at any rate: %s" % [wide])

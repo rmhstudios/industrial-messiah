@@ -266,9 +266,8 @@ impl Fig {
                 let q = if f.time > 0.0 { f.t + dt / f.time } else if moving { if p >= duty { f.t.max((p - duty) / (1.0 - duty)) } else { 1.0 } } else { f.t + dt / 0.24 }; let first = f.t == 0.0; f.t = q.min(f.t + dt / mix(0.13, 0.09, self.run.x)).min(1.0); // out of step: hurry, but do not jump
                 let left = if moving && f.time == 0.0 { (1.0 - f.t) * (1.0 - duty) / rate.max(0.1) } else { (1.0 - f.t) * f.time.max(0.24) };
                 let mut to = rest + hv * left + if moving { dir * (0.42 * far * c) } else { Vector3::ZERO }; if sneak && moving { to += right(yaw) * ((hash(id) - 0.5) * 0.22) + dir * ((hash(id + 77) - 0.5) * 0.20); }
-                f.to = if first { to } else { f.to + (to - f.to) * (1.0 - (-dt * 18.0).exp()) }; let to = f.to; let e = f.t * f.t * (3.0 - 2.0 * f.t); let goal = f.from.lerp(to, e); f.at += (goal - f.at).limit_length(Some((9.0 + 1.4 * sp) * c * dt)); let turn = wrap(yaw - sd * mix(0.13, 0.03, self.run.x) - f.yaw0); f.turn = if first { turn } else { f.turn + wrap(turn - f.turn) }; f.yaw = f.yaw0 + f.turn * e; // the same way round for the whole step
-                let long = flat(to - f.from).length(); let arc = (f.t * PI).sin().max(0.0); f.high = arc.powf(1.3) * (if sneak { 0.035 } else { mix(mix(0.055, 0.13, s(0.1, 1.6, long)), 0.27, self.run.x) }) * c;
-                if sneak { f.at += right(yaw) * (sd * 0.13 * arc); }
+                f.to = if first { to } else { f.to + (to - f.to) * (1.0 - (-dt * 18.0).exp()) }; let to = f.to; let e = f.t * f.t * (3.0 - 2.0 * f.t); let arc = (f.t * PI).sin().max(0.0); let goal = f.from.lerp(to, e) + if sneak { right(yaw) * (sd * 0.13 * arc) } else { Vector3::ZERO }; f.at += (goal - f.at).limit_length(Some((9.0 + 1.4 * sp) * c * dt)); let turn = wrap(yaw - sd * mix(0.13, 0.03, self.run.x) - f.yaw0); f.turn = if first { turn } else { f.turn + wrap(turn - f.turn) }; f.yaw = f.yaw0 + f.turn * e; // the same way round for the whole step
+                let long = flat(to - f.from).length(); f.high = arc.powf(1.3) * (if sneak { 0.035 } else { mix(mix(0.055, 0.13, s(0.1, 1.6, long)), 0.27, self.run.x) }) * c;
                 if f.t >= 1.0 { f.high = 0.0; self.steps = self.steps.wrapping_add(1); steps.extend_from_slice(&[f.at.x, self.pos.y, f.at.z, f.yaw, sp, if sneak { 1.0 } else { 0.0 }]); }
             } else if !moving { let e = flat(f.at - rest).length() / c + wrap(f.yaw - yaw).abs() * 0.22; if e > worst.1 { worst = (i, e); } }
             // Bend at the ball of the foot when it trails, land on the heel when it leads.
@@ -431,7 +430,7 @@ fn leg(h: Vector3, a: Vector3, pole: Vector3, i: usize) -> (Basis, Basis, Vector
 /// Everything the crowd does, see `crowd`: 24 drawings of every joint for each act, in the space of whoever does it. The movements are those above, done by one figure
 /// on level ground; only what nobody else does is written here, as angles. Every clip runs in a circle. Also how many metres a clip of walking, running and sneaking goes.
 pub fn bake() -> (Vec<[[Transform3D; J]; POSES]>, [f32; 3]) {
-    const FINE: usize = 5; let dt = 1.0 / (RATE * FINE as f32); /* 60 a second: with more, whoever sneaks sets the feet further and further aside, see `walk` */ let level = |_: f32, _: f32| 0.0; let mut no = vec![];
+    const FINE: usize = 5; let dt = 1.0 / (RATE * FINE as f32); let level = |_: f32, _: f32| 0.0; let mut no = vec![];
     // A drawing taken apart: where the hips are and how every joint is turned against the one it hangs from. Only so can two of them be mixed without tearing.
     let apart = |m: &[Transform3D; J]| -> (Vector3, [Basis; J]) { (m[BODY] * v3(PIVOT[BODY]), std::array::from_fn(|j| if j == BODY { m[j].basis } else { m[PARENT[j]].basis.transposed() * m[j].basis })) };
     let joined = |at: Vector3, q: &[Basis; J]| -> [Transform3D; J] { let mut m = [Transform3D::new(q[BODY], at - q[BODY] * v3(PIVOT[BODY])); J]; for j in 1..J { let p = v3(PIVOT[j]); m[j] = m[PARENT[j]] * Transform3D::new(q[j], p - q[j] * p); } m };

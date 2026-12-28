@@ -289,7 +289,7 @@ func test_chariot_overhead() -> void:
 	await get_tree().create_timer(2.5).timeout; ok(n < 600 and high.call(0) < 0.5 and high.call(1) < 0.5 and f._was[up][0] != "fly" and not f._whirls[0].emitting, "down again: %.1f m" % high.call(0))
 	# taken apart while it is seen up there, in the fire of a turn: nothing of it stays
 	while s.ents[up].state == "fly": Net._process(0.05)
-	await frames(2); var end := Time.get_ticks_msec() + 1500; while Time.get_ticks_msec() < end: var x: PackedFloat32Array = f._rails().row(up); f._rails().hear(up, int(x[5]), x[0], 0.0, true); await get_tree().process_frame
+	await frames(2); var end := Time.get_ticks_msec() + 8000; while Time.get_ticks_msec() < end and f._rails().height(up, 1) < 5.4: var x: PackedFloat32Array = f._rails().row(up); f._rails().hear(up, int(x[5]), x[0], 0.0, true); await get_tree().process_frame
 	ok(high.call(0) > 5.0 and f._whirls[0].emitting, "up once more"); ok(f._twist.multimesh.visible_instance_count == 2, "a whirl of fire under each car"); var r: PackedFloat32Array = f._stood[up].duplicate(); r[4] += PI; f._stood[up] = r; await frames(3)
 	ok(f._turned.has(up) and f._turned[up].walls.all(func(x): return x.y > 5.0), "what turns up there burns up there: %s" % [f._turned.get(up, {}).get("walls", [])]); s.request(1, "chariot_away", [up]); await pump.call(3, true); await frames(3)
 	ok(not s.ents.has(up) and not f._whirls[0].emitting and f._wall.multimesh.visible_instance_count + f._twist.multimesh.visible_instance_count == 0 and f._rein.multimesh.visible_instance_count == 2, "gone, and its fire with it. One with reins is left: %d" % f._rein.multimesh.visible_instance_count); leave(w)

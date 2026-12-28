@@ -6,7 +6,8 @@
 //! The movements are baked by the figures themselves, see `figures::bake`. A new act: a number here, a clip there, both in the same order.
 use crate::terrain::NativeTerrain;
 use godot::prelude::*;
-use std::collections::{HashMap, VecDeque};
+use rustc_hash::FxHashMap;
+use std::collections::VecDeque;
 use std::f32::consts::{PI, TAU};
 
 pub const STAND: u8 = 0;
@@ -253,7 +254,7 @@ impl Crowd {
         let old_at = std::mem::replace(&mut self.lay.shrines, shrines.iter().copied().filter(|p| p.is_finite()).collect()); let l = &self.lay.shrines; let n = l.len(); let all = if n == 0 { 0 } else { count.min(seen).clamp(0, 4096) as usize };
         self.lay.near = l.iter().map(|a| (0..n).filter(|&j| { let d = a.distance_to(l[j]); d > 1.0 && d <= VISIT }).collect()).collect();
         let name = |at: &[Vector2], s: usize| { let c = at[s]; let twin = at[..s].iter().filter(|q| **q == c).count(); mixed(self.lay.seed ^ mixed(((c.x * 4.0) as i32 as u32 as u64) << 32 | (c.y * 4.0) as i32 as u32 as u64) ^ twin as u64) };
-        let mut old: HashMap<(u64, usize), Person> = std::mem::take(&mut self.p).into_iter().map(|p| ((name(&old_at, p.s), p.m), p)).collect(); let names: Vec<u64> = (0..n).map(|s| name(l, s)).collect();
+        let mut old: FxHashMap<(u64, usize), Person> = std::mem::take(&mut self.p).into_iter().map(|p| ((name(&old_at, p.s), p.m), p)).collect(); let names: Vec<u64> = (0..n).map(|s| name(l, s)).collect();
         self.p = (0..all).map(|i| { let (s, m) = (i % n, i / n); let mut p = old.remove(&(names[s], m)).unwrap_or_else(Person::new); p.s = s; p.m = m; p.pair = mixed(names[s] ^ (m as u64 / 2 + 1)); p.own = mixed(names[s] ^ (m as u64 + 1) << 32); p.alone = m & 1 == 0 && i + n >= all; p.stale = true; p }).collect(); self.again = true;
     }
     pub fn solid(&mut self, tiles: &[i32]) { let s = Solid::of(tiles); if s.any == self.lay.solid.any && (!s.any || s.bits == self.lay.solid.bits) { return; } self.lay.solid = s; for p in &mut self.p { p.stale = true; } }
@@ -368,10 +369,10 @@ mod tests {
     }
     /// They never jump, whatever happens at once.
     #[test] fn crowd_smooth() {
-        let shrines = grid(8, 30.0); let mut c = Crowd::new(1); c.gather(80, 240, &shrines); let mut last: HashMap<u64, Vector3> = HashMap::new(); let mut worst = 0.0f32; let mut at = Vector2::ZERO;
+        let shrines = grid(8, 30.0); let mut c = Crowd::new(1); c.gather(80, 240, &shrines); let mut last: FxHashMap<u64, Vector3> = FxHashMap::default(); let mut worst = 0.0f32; let mut at = Vector2::ZERO;
         for k in 0..12000 {
             match k { 1200 => c.follow(4, &[0, 1, 2]), 2400 => c.gather(90, 240, &grid(9, 30.0)), 3000 => c.bring(9, Vector2::new(60.0, -20.0)), 5400 => c.follow(0, &[]), 6600 => c.sing(true), 8400 => c.sing(false), 9600 => c.alarm(true), 10800 => c.alarm(false), _ => {} }
-            at.x += if (1200..5400).contains(&k) { 0.04 } else { 0.0 }; c.step(DT, 300.0 + k as f64 * DT as f64, v3(at), -1.57, 1, &[v3(at)], &flat); let now: HashMap<u64, Vector3> = (0..c.count()).map(|i| (c.p[i].own, c.place(i))).collect(); assert_eq!(now.len(), c.count());
+            at.x += if (1200..5400).contains(&k) { 0.04 } else { 0.0 }; c.step(DT, 300.0 + k as f64 * DT as f64, v3(at), -1.57, 1, &[v3(at)], &flat); let now: FxHashMap<u64, Vector3> = (0..c.count()).map(|i| (c.p[i].own, c.place(i))).collect(); assert_eq!(now.len(), c.count());
             for (who, b) in &now { if let Some(a) = last.get(who) { worst = worst.max(a.distance_to(*b) / DT); } } last = now;
         } println!("fastest: {worst} m/s"); assert!(worst < HASTE + 6.0, "somebody moves at {worst} m/s");
     }

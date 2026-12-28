@@ -3793,6 +3793,42 @@ func test_deck_called() -> void:
 	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var a: Sim.P = u[2]; var b := s.join(2, "B"); up_(a); b.deck = a.deck + Vector3(1, 0, 0); s.hold(b, e.id, 255); s.kill_player(b); s.tick(); ok(b.on == e.id and b.dead > 0.0, "they lie up there")
 	var t := Factory.tile(a.pos); var bed := s.fac.add("bed", t, 0); ok(bed != null and s.parts.lazarus.place(a.p2()), "a bed right below"); s.request(1, "call", [2]); ok(b.dead == 0.0 and b.hp == Data.LAZARUS.hp_here and not s.parts.lazarus.linen.has(2), "raised where they lie, not as if in bed: %s" % b.hp)
 	var own: Factory.B = s.parts.village.deck.put("bed", Vector2i(3, 5), 0); s.kill_player(b); s.request(1, "call", [2]); ok(own != null and b.dead == 0.0 and b.hp == Data.LAZARUS.hp and b.on == e.id, "a bed up there does: %s" % b.hp)
+## Who is on the deck, on its ladder, over the shoulder of somebody up there or in a seat when a game begins plays, and afterwards stands
+## where they stood: up there wherever the hull is by now, on the ground if it is gone. Whoever sat stands beside it, as from any seat.
+func test_deck_games() -> void:
+	for what in ["race", "derby", "hide"]: for gone in [false, true]:
+		var said := []; var s := seventh(6, said); var e := s.spawn("harvester", Vector2(60, 60), "behemoth"); e.maxhp = 5200.0; e.hp = 5200.0; e.yaw = 0.7; e.state = "idle"; var h := s.spawn("harvester", Vector2(30, -40)); h.maxhp = 600.0; h.hp = 600.0
+		var at := {1: Vector3(3, Deck.Y, 5), 2: Vector3(2.6, -4.0, 38.6), 3: Vector3(-3, Deck.Y, 9)}; var l := s.players; for k in at: l[k].deck = at[k]; s.hold(l[k], e.id, 255)
+		s.hold(l[4], -3, 0); l[5].pos = s.terrain.at(h.pos); s.request(5, "enter", [h.id]); l[6].pos = l[5].pos; s.request(6, "along", [h.id, 1]); s._seats(); ok(l[4].on == -3 and l[6].on == h.id and l[6].seat == 1, "all in place")
+		var g := play(s, what); ok(l.values().all(func(p): return p.on == 0 and p.pos.y < s.terrain.height(p.pos.x, p.pos.z) + 6.0) and g.who.size() == 6, "%s: all six play, on the ground: %s" % [what, l.values().map(func(p): return [p.on, p.pos.y - s.terrain.height(p.pos.x, p.pos.z)])])
+		if what != "hide": ok(l.values().all(func(p): return p.vehicle + p.worm == g.who[p.peer].ent), "%s: on what they were lent" % what)
+		e.pos += Vector2(70, -30); e.yaw = -1.0; if gone: s.ents.erase(e.id); s.happen("giant_lost", "", ["behemoth"])
+		var shelf: Factory.B = null if gone else s.parts.village.deck.put("rack", Deck.tile(at[3]), 0); said.clear(); g._over([]); s.tick()
+		if gone: ok([1, 2, 3, 4].all(func(k): return l[k].on == 0 and absf(l[k].pos.y - s.terrain.height(l[k].pos.x, l[k].pos.z)) < 0.1 and l[k].p2().distance_to(Vector2(60, 60)) < 24.0), "%s: gone, so on the ground where it stood" % what)
+		else:
+			ok([1, 2].all(func(k): return l[k].on == e.id and l[k].seat == 255 and l[k].deck == at[k] and l[k].p2().distance_to(e.pos) < 40.0), "%s: up there and on the ladder, where it is now" % what)
+			ok(l[3].on == e.id and shelf != null and s.parts.village.deck.surface(l[3].deck).size() < 3 and l[3].deck.distance_to(at[3]) < 3.5, "%s: beside the shelves somebody put there: %s" % [what, l[3].deck]); ok(l[4].on == e.id and l[4].deck.distance_to(at[3]) < 3.5, "%s: and whom they carried: %d, %s" % [what, l[4].on, l[4].deck])
+			var put := said.filter(func(q): return q[0] in ["held", "aboard"] and q[2] == 1); ok(put.map(func(q): return q[0]) == ["held", "held", "aboard"] and put[0][1].size() == 5 and put[1][1][0] == e.id and put[2][1] == [e.id, at[1]], "%s: told out of the game first, then up: %s" % [what, put])
+		ok(l[5].on == 0 and l[6].on == 0 and l[6].p2().distance_to(h.pos) < 14.0, "%s: whoever sat stands beside it" % what)
+## What is lent for a game carries nobody else, and who plays climbs on nothing.
+func test_along_games() -> void:
+	var s := seventh(4); s.request(1, "game_call", ["derby"]); s.request(2, "game_join", []); var g: Games = s.parts.games; g.time_left = 0.01; run(s, 3.2); var mine: Sim.Ent = s.ents[g.who[1].ent]; s.players[3].pos = s.terrain.at(mine.pos); s.request(3, "along", [mine.id, 0]); ok(g.phase == "run" and mine.driver == 1 and s.players[3].on == 0, "nobody on a harvester in the ring"); g._over([])
+	s.request(1, "game_call", ["race"]); s.request(2, "game_join", []); g.time_left = 0.01; run(s, 3.2); mine = s.ents[g.who[1].ent]; s.players[3].pos = s.terrain.at(Village.ring3(mine)); s.request(3, "along", [mine.id, 0]); ok(mine.sub == "young" and mine.driver == 1 and s.players[3].on == 0, "nor behind a racer"); g._over([])
+	var h := s.spawn("thopter", Vector2(30, 60)); h.y = s.terrain.height(30, 60); h.maxhp = 100.0; h.hp = 100.0; s.players[4].pos = s.terrain.at(h.pos); s.request(4, "enter", [h.id]); s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); g.time_left = 0.01; s.tick(); s.players[1].pos = s.terrain.at(h.pos); s.request(1, "along", [h.id, 0]); ok(h.driver == 4 and s.players[1].on == 0, "nor does anybody hide on a wheel of eyes"); s.players[3].pos = s.players[1].pos; s.request(3, "along", [h.id, 0]); ok(s.players[3].on == h.id, "whoever does not play may")
+## In a rest the shell stands like all works, with whoever is on it. Its eyes keep watch.
+func test_deck_rest() -> void:
+	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var p: Sim.P = u[2]; s.techs["autopilot"] = true; e.auto = true; e.pos = Data.erg_center(0); e.state = "go"; e.target = e.pos + Vector2(0, 250); up_(p); var from := e.pos; run(s, 5.0); ok(e.pos.distance_to(from) > 2.0, "it drives by itself: %.1f m" % e.pos.distance_to(from)); s.parts.sabbath.begin(); run(s, 2.0); from = e.pos; run(s, 20.0)
+	ok(s.resting() and e.pos == from and p.on == e.id and p.seat == 255, "it stands, and they stay: %.2f m" % e.pos.distance_to(from))
+	var v: Village = u[3]; var b := v.deck.put("turret", Vector2i(3, 3), 0); var foe := s.spawn("enemy", e.pos + Vector2(12, 0), "raider"); foe.maxhp = 500.0; foe.hp = 500.0; foe.state = "walk"; run(s, 2.1); ok(b != null and (not s.ents.has(foe.id) or foe.hp < 500.0), "its eye still strikes")
+	s.parts.sabbath._end(true); run(s, 20.0); ok(e.pos.distance_to(from) > 5.0 and p.on == e.id, "and then it goes on: %.1f m" % e.pos.distance_to(from))
+## A track runs below the shell: both go their way, and nobody on either is moved.
+func test_deck_chariot() -> void:
+	var q := line(["A", "B", "C"]); var s: Sim = q[0]; var c = q[2]; var id: int = q[3]; if not id: ok(false, "a chariot"); return
+	var e := s.spawn("harvester", Vector2(56, 81), "behemoth"); e.maxhp = 5200.0; e.hp = 5200.0; e.yaw = PI / 2; e.state = "idle"; s.players[2].deck = Vector3(2.6, 0.5, 38.3); s.hold(s.players[2], e.id, 255); s.players[3].pos = s.terrain.at(s.ents[id].pos); s.request(3, "chariot_ride", [id, 1]); ok(s.players[3].on == id, "on the bench")
+	var had: int = s.fac.all.size(); var far := 0.0; var under := false; var stop: Array = c.stops.keys(); c.of(id).orders = [[stop[1], 0, 1], [stop[0], 0, 1]]; c._sync(); var from: Vector2 = s.ents[id].pos
+	for i in 400: s.tick(); far = maxf(far, s.ents[id].pos.distance_to(from)); under = under or s.ents[id].pos.distance_to(e.pos) < 10.0; if under: c._run_over(s.players[2], c.of(id), s.ents[id])
+	ok(far > 40.0 and under and s.players[3].on == id and s.players[3].seat == 1, "the chariot passes below it: %.0f m" % far); ok(s.players[2].on == e.id and not c._thrown.has(2), "nobody on its ladder is thrown"); ok(e.hp == 5200.0 and s.fac.all.size() == had, "and nothing is harmed")
+	s.request(3, "along", [e.id, 0]); ok(s.players[3].on == id, "from one seat nobody gets into another"); s.request(1, "along", [id, 0]); ok(s.players[1].on == 0, "nor onto a chariot without its own word")
 ## With a friend on the shoulder nobody climbs onto a serpent.
 func test_mount_load() -> void:
 	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; s.gear = {"*": ["hooks"]}; b.pos = a.pos; s.hold(b, -1, 0); s.request(1, "mount", [w.id]); ok(a.worm == 0 and b.on == -1, "set them down first"); s.let_go(b, a.pos); s.request(1, "mount", [w.id]); ok(a.worm == w.id, "then")

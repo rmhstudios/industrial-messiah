@@ -10,6 +10,7 @@ var _said := ""                                                                 
 func busy() -> bool: return _said != "" and w.player.tumbling
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 	var p := w.player; if p.tumbling: return {text = _said} if _said else {}
+	if w.playing(): return {}   # no seats, beds or chests in a game
 	if p.decked(): return _offer() if p.hands() and w.ents.load_() == 0 else {}
 	if p.on or p.vehicle or p.worm or not p.hands() or w.ents.load_(): return {}   # with a friend on your shoulder the prompt is to set them down, see Carry
 	var best := {}; var least := INF
@@ -17,7 +18,7 @@ func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 		if e.driver == 0 or e.driver == w.my_id or seats(e) == 0: continue
 		var far := _far(e); if far < least and place(e) >= 0: least = far; best = {use = "along", id = e.id, text = "Ride along"}
 	return best
-static func seats(e: Dictionary) -> int: return V.seats.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, 0)
+static func seats(e: Dictionary) -> int: return 0 if e.sub in Data.LENT else V.seats.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, 0)
 ## Metres to where one gets on, or INF.
 func _far(e: Dictionary) -> float:
 	var at := w.player.p2()
@@ -117,7 +118,12 @@ func place_() -> Array: return [q, _turned(), w.player.on]
 ## Up there from now on, says the host: you woke in your bed, were set down or lie there.
 func put(id: int, at: Vector3) -> void:
 	var p := w.player; if p.on != id or p.seat != Sim.WALKS: p.be_held(id, Sim.WALKS, p.pos)
-	q = at; _up = id; _low = 0.0; _down = -1.0; p.vel = Vector3.ZERO; p.grounded = true; var e: Dictionary = w.ents.view.get(id, {}); if e and e.node: _follow(e); p.hop(_is * q)
+	q = at; _up = id; _low = 0.0; _down = -1.0; p.vel = Vector3.ZERO; p.grounded = true; var e: Dictionary = w.ents.view.get(id, {}); if e and e.node: _follow(e); _grasp(); p.hop(_is * q)
+## You hung on the ladder there: you do again, as far down as it reaches now. Where it is not let down you stand on the lowest step.
+func _grasp() -> void:
+	if not Deck.hangs(q): return
+	var far := minf(_gap(), RUNG * RUNGS); if far > SHORT: _hold_on(clampf(-(_tie().affine_inverse() * (_is * q)).y, 0.0, far)); _slack = Vector3.ZERO; q = _rung(); return
+	q = Vector3(Deck.LADDER.x, 0, Deck.STAIR[0].x - 0.05); q.y = Deck.stair_y(q)
 func refused() -> void: _up = 0; _down = -1.0; _shy = HALT
 
 ## What is under the feet there, built or grown. -INF: nothing.

@@ -18,7 +18,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return true
 
 # ---------------------------------------------------------------- riding along
-static func seats(e: Sim.Ent) -> int: return V.seats.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, 0)
+## Nobody rides along on what is lent for a game.
+static func seats(e: Sim.Ent) -> int: return 0 if e.sub in Data.LENT else V.seats.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, 0)
 ## About where a serpent's third ring lies, where the first one behind the rider sits, or the one `back` further.
 static func ring3(e: Sim.Ent, back := 0) -> Vector2: return e.pos + Vector2(sin(e.yaw), cos(e.yaw)) * (NECK + RING * (3 + back)) * (Data.OLD_WORM.size if e.sub == "old" else 1.0)
 func _along(p: Sim.P, e: Sim.Ent, wish: int) -> void:
@@ -75,8 +76,13 @@ func _aboard(p: Sim.P, e: Sim.Ent, q: Vector3) -> void:
 func set_down(q: Sim.P, by: Sim.P, at := Vector3.INF) -> bool:
 	if by.on <= 0 or by.seat != Sim.WALKS or not s.ents.has(by.on) or Deck.hangs(by.deck): return false
 	var f: float = by.yaw - s.ents[by.on].yaw; var to := by.deck + (at - by.deck).limit_length(s.parts.carry.NEAR) if at.is_finite() else by.deck + Vector3(sin(f), 0, cos(f))
-	q.deck = deck.rest(to if Deck.on_top(to) or Deck.stair_y(to) > 0.0 else by.deck); if not s.hold(q, by.on, Sim.WALKS): return false
-	s.emit.call("aboard", [q.on, q.deck], q.peer); return true
+	return _put_up(q, by.on, deck.rest(to if Deck.on_top(to) or Deck.stair_y(to) > 0.0 else by.deck))
+## The host has them stand up there. False: that hull is gone.
+func _put_up(p: Sim.P, id: int, q: Vector3) -> bool:
+	p.deck = q; if not s.hold(p, id, Sim.WALKS): return false
+	s.emit.call("aboard", [id, q], p.peer); return true
+## After a game: where they stood, wherever it stands by now, on what somebody built there meanwhile, or on the ladder.
+func back(p: Sim.P, id: int, q: Vector3) -> void: _put_up(p, id, q if Deck.hangs(q) else deck.rest(q))
 ## Does a bed stand so near? `q`: a place on the deck.
 func bed_by(q: Vector3, far: float) -> bool: return _deck != null and deck.of("bed").any(func(b): return Deck.place(b).distance_to(q) <= far)
 static func near(p: Sim.P, at: Vector3, far: float) -> bool: return p.deck.distance_to(at) <= far
@@ -169,7 +175,7 @@ func joined(p: Sim.P) -> void: _wake(p)
 ## Beside their bed, if they made one up there their own and it still stands.
 func _wake(p: Sim.P) -> void:
 	var b: Factory.B = deck.piece(-s.beds.get(p.name, 0)) if s.beds.get(p.name, 0) < 0 else null; var e := _hull(); if b == null or b.kind != "bed" or e == null: return   # a strange save may name anything
-	p.deck = _beside(b); if s.hold(p, e.id, Sim.WALKS): s.emit.call("aboard", [e.id, p.deck], p.peer)
+	_put_up(p, e.id, _beside(b))
 ## On the next tile, where neither a wall nor anything else is in the way. Else on the bed.
 func _beside(b: Factory.B) -> Vector3:
 	for d: Vector2i in Factory.DIRS:

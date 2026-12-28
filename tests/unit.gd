@@ -3559,11 +3559,16 @@ func test_multitude_points() -> void:
 	m.love.clear(); s.parts.scapegoat.goat = "B"; s.parts.scapegoat.time_left = 100.0; run(s, 3.1); ok(absf(m.love.B - P.goat) < 0.1 and m.love.size() == 1, "whoever bears the blame, once: %s" % m.love); s.parts.scapegoat.goat = ""; run(s, 1.1); ok(m.love.size() == 1, "and nobody when the horns fall")
 	m.love.clear(); for what in ["raid", "felled", "raid_won", "parry", "friend_sold", "fed"]: s.happen(what)
 	ok(m.love.is_empty(), "nothing told of nobody")
+func test_multitude_top() -> void:
+	var s := quiet_sim(["A", "B"]); var l := shrines(s, 24); var m: Multitude = s.parts.multitude; s.storage.canned = 240; m._gather()
+	for b: Factory.B in l: s.players[1].pos = s.terrain.at(b.center() + Vector2(0, -5)); s.request(1, "feed", [b.id])
+	ok(m.love.A == 100.0 and s.storage.canned == 0, "24 shrines fed are worth 100 and no more: %s" % m.love); m.take({love = {A = 5000.0, B = -40.0}}); ok(m.love == {A = 100.0, B = -40.0}, "nor does a save hold more")
 func test_multitude_walk() -> void:
 	var s := quiet_sim(["A", "B"]); var l := shrines(s, 6); var m: Multitude = s.parts.multitude; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var way := func(x: float) -> void: a.pos = s.terrain.at(l[0].center() + Vector2(x, 0))
+	var go := func(to: Vector2) -> void: while a.p2() != to: a.pos = s.terrain.at(a.p2().move_toward(to, 20.0)); s.tick()   # nobody follows whoever is somewhere else at once
 	b.pos = s.terrain.at(Vector2(-60, 0)); m.praise("A", 1000.0); way.call(-31.0); run(s, 2.1); ok(m.best == "A" and m.lead == 0 and m.followers() == 0, "not from 31 m"); way.call(-29.0); run(s, 0.6); ok(m.lead == 1 and m.from == PackedInt32Array([0]) and m.followers() == 10, "from 29 they do"); var t := m.since; ok(absf(s.time - t) < 0.6, "since then")
 	for i in 6: way.call(i * 8.0); run(s, 0.6)
-	ok(m.lead == 1 and m.followers() == 50 and m.from.size() == 5 and m.since == t, "50 of 60 and no more: %s" % m.from); way.call(-200.0); a.pos = s.terrain.at(Vector2(-60, 0)); run(s, 5.0); ok(m.followers() == 50, "also far from their shrines")
+	ok(m.lead == 1 and m.followers() == 50 and m.from.size() == 5 and m.since == t, "50 of 60 and no more: %s" % m.from); go.call(Vector2(-60, 0)); run(s, 5.0); ok(m.followers() == 50, "also far from their shrines")
 	run(s, t + 719.0 - s.time); ok(m.lead == 1, "for 12 minutes"); run(s, 1.6); ok(m.lead == 0 and m.from.is_empty() and m.since == 0.0, "and no longer"); way.call(0.0); run(s, 177.5); ok(m.lead == 0, "then they rest"); run(s, 3.5); ok(m.lead == 1, "for three minutes")
 	# each of these ends it at once, and for ten seconds they do not begin again
 	var again := func(what: String, undo: Callable) -> void: ok(m.lead == 1, "before " + what); run(s, 0.6); ok(m.lead == 0, what + " ends it"); undo.call(); run(s, 8.0); ok(m.lead == 0, "a pause after " + what); run(s, 3.0); ok(m.lead == 1, "and then again after " + what)
@@ -3571,7 +3576,7 @@ func test_multitude_walk() -> void:
 	var h := s.spawn("harvester", a.p2()); a.vehicle = h.id; h.driver = 1; again.call("a harvester", func(): s._exit(a); s.ents.erase(h.id)); var w := s.spawn("worm", Vector2(500, 500)); w.state = "ride"; w.t = -1e9; a.worm = w.id; w.driver = 1; again.call("a serpent", func(): a.worm = 0; s.ents.erase(w.id); way.call(0.0))
 	ok(s.hold(a, -2, 3), "carried"); again.call("a shoulder", func(): s.let_go(a); way.call(0.0)); a.dead = 0.55; again.call("a fall", func(): a.dead = 0.0; way.call(0.0)); s.parts.games.phase = "run"; s.parts.games.who = {1: {ent = 0}}; ok(s.parts.games.plays(a), "in a game"); run(s, 0.0)
 	m._walk(); ok(m.lead == 0, "a game ends it"); s.parts.games.phase = ""; s.parts.games.who = {}; run(s, 11.0); ok(m.lead == 1, "after it they come again"); s.parts.land.fix(0.2); run(s, 0.6); ok(m.lead == 0, "withered land ends it"); s.parts.land.fix(1.0); run(s, 12.0); ok(m.lead == 1, "until it lives")
-	far.call(); a.pos = s.terrain.at(l[0].center() + Vector2(-90, 0)); var foe := func(x: float) -> Sim.Ent: var e := s.spawn("enemy", a.p2() + Vector2(-x, 0), "raider"); e.hp = 1e9; e.maxhp = 1e9; e.state = "stagger"; e.t = -1e9; return e
+	far.call(); go.call(l[0].center() + Vector2(-90, 0)); var foe := func(x: float) -> Sim.Ent: var e := s.spawn("enemy", a.p2() + Vector2(-x, 0), "raider"); e.hp = 1e9; e.maxhp = 1e9; e.state = "stagger"; e.t = -1e9; return e
 	var e: Sim.Ent = foe.call(41.0); run(s, 1.1); ok(m.lead == 1 and not m.alarm, "a raider 41 m away does not"); s.ents.erase(e.id); e = foe.call(39.0); run(s, 0.6); ok(m.lead == 0 and not m.alarm, "39 m do"); s.ents.erase(e.id)
 	run(s, 11.0); way.call(-20.0); run(s, 0.6); ok(m.lead == 1, "again"); e = foe.call(0.0); e.pos = l[5].center() + Vector2(0, 59); a.pos = s.terrain.at(l[0].center() + Vector2(-60, 0)); run(s, 0.6); ok(m.alarm and m.lead == 0, "somebody near a shrine drives all of them in"); s.ents.erase(e.id); run(s, 4.0); ok(m.alarm, "for a while"); run(s, 2.0); ok(not m.alarm, "not for long")
 	e = s.spawn("enemy", l[5].center() + Vector2(0, 61), "raider"); e.state = "stagger"; e.t = -1e9; e.hp = 1e9; run(s, 1.0); ok(not m.alarm, "61 m are far enough"); s.ents.erase(e.id); for q in [["emerge", "", true], ["circle", "young", false], ["ride", "", false]]: m._calm = 0.0; e = s.spawn("worm", l[2].center(), q[1]); e.state = q[0]; m._walk(); ok(m.alarm == q[2], "a serpent %s %s" % q.slice(0, 2)); s.ents.erase(e.id)
@@ -3579,9 +3584,15 @@ func test_multitude_walk() -> void:
 	m._calm = 0.0; m._rest = 0.0; way.call(0.0); run(s, 1.1); ok(m.lead == 1 and m.followers() > 10, "ten of each shrine near them: %s" % m.from); s.fac.remove(l[0]); run(s, 1.1); ok(m.shrines.size() == 5 and 0 in m.from and m.from.size() == m._with.size() and m._with.all(func(id): return id in m._ids), "those of a shrine that is gone go, the others are found anew: %s" % m.from)
 	b.pos = a.pos; m.praise("B", 5000.0); run(s, 1.6); ok(m.lead == 2, "they change without a pause"); s.leave(2); ok(m.lead == 0 and m.from.is_empty(), "nobody walks behind whoever left"); run(s, 1.6); ok(m.lead == 1, "and the next one leads")
 	s.parts.sabbath.begin(); run(s, 2.0); ok(s.resting() and m.lead == 1, "the day of rest ends nothing")
+	# where they went, for whoever joins now
+	a.yaw = 0.0; for i in 60: a.pos = s.terrain.at(l[1].center() + Vector2(-15 + i * 0.4, 0)); s.tick()
+	for i in 30: a.pos = s.terrain.at(l[1].center() + Vector2(9, -i * 0.4)); s.tick()
+	a.yaw = 2.0; run(s, 3.0); var h2: Dictionary = m.hello(b); var q: PackedVector2Array = h2.way; ok(q.size() == Multitude.WAY and q[0].distance_to(a.p2()) < 0.6 and q[-1].x < q[0].x - 5.0 and absf(q[-1].y - l[1].center().y) < 0.1, "their way round the corner: %s" % q)
+	var gap := 0.0; for i in q.size() - 1: gap = maxf(gap, q[i].distance_to(q[i + 1])); ok(gap < 1.0 and h2.m == m._multi(), "point by point: %f" % gap)
+	a.pos = s.terrain.at(a.p2() + Vector2(35, 0)); s.tick(); ok(m.lead == 0 and not m.hello(b).has("way"), "whoever is set down elsewhere walks alone")
 func test_multitude_goods() -> void:
 	var s := quiet_sim(["A"]); shrines(s, 6); var m: Multitude = s.parts.multitude; var a: Sim.P = s.players[1]; var hub := s.fac.home(); var reach: float = hub.def.reach
-	var stand := func(gap: float) -> void: a.pos = s.terrain.at(hub.center() + Vector2(0, -reach - gap))
+	var stand := func(gap: float) -> void: a.pos = s.terrain.at(hub.center() + Vector2(0, -reach - gap)); m._way = PackedVector2Array([a.p2()])
 	var begin := func(n: int) -> void: m.love = {A = 1000.0}; m.best = "A"; m._rest = 0.0; m._look = 0.0; m._haul = 0.0; m._gather(); m._with = m._ids.slice(0, n / 10); m._join(null); m.lead = 1 if n else 0; m.since = s.time; ok(m.followers() == n, "%d walk along" % n)
 	var got := []; s.emit = func(what, d, _to = 0): if what == "bring": got.append(d)
 	stand.call(79.0); begin.call(20); a.pack = {plate = 23, wire = 9}; s.storage.plate = 100; s.storage.wire = 100; var sum := func() -> int: return a.load() + s.storage.plate + s.storage.wire
@@ -3591,6 +3602,15 @@ func test_multitude_goods() -> void:
 	# full stores, and stores with room for five
 	begin.call(50); got.clear(); s.storage.plate = int(s._cap) - 5; s.storage.wire = int(s._cap) + 40; a.pack = {plate = 23, wire = 9}; run(s, 6.1); ok(a.pack == {plate = 18, wire = 9} and s.storage.plate == int(s._cap) and s.storage.wire == int(s._cap) + 40 and got == [["plate", 5, hub.center()]], "five go and nothing is lost: %s %s" % [a.pack, got])
 	s.storage.plate = 0; s.storage.wire = 0; got.clear(); begin.call(0); m.best = ""; m.love.clear(); run(s, 4.0); ok(a.pack == {plate = 18, wire = 9} and got.is_empty(), "nobody, nothing"); begin.call(50); stand.call(81.0); run(s, 4.0); ok(a.load() == 27 and m.lead == 1, "too far from the stores"); stand.call(10.0); s.parts.sabbath.begin(); run(s, 4.0); ok(a.load() == 27 and m.lead == 1, "nor on the day of rest"); s.parts.sabbath._end(false); run(s, 2.1); ok(a.pack.is_empty() and s.storage.plate == 18, "then they do")
+## What somebody took out of a store stays with them, what they gathered goes, also when it is the same thing.
+func test_multitude_own() -> void:
+	var s := quiet_sim(["A", "B"]); shrines(s, 6); var m: Multitude = s.parts.multitude; var a: Sim.P = s.players[1]; var hub := s.fac.home(); a.pos = s.terrain.at(hub.center() + Vector2(0, -float(hub.def.reach) + 2.0)); s.players[2].pos = a.pos
+	var begin := func() -> void: m.love = {A = 100.0}; m.best = "A"; m._rest = 0.0; m._look = 0.0; m._haul = 0.0; m._gather(); m._with = m._ids.slice(0, 5); m._join(null); m._way = PackedVector2Array([a.p2()]); m.lead = 1; m.since = s.time
+	s.storage.plate = 100; s.storage.wire = 100; begin.call(); s.request(1, "withdraw", ["plate", 20]); run(s, 6.1); ok(a.pack == {plate = 20} and s.storage.plate == 80, "what they took out stays: %s" % a.pack)
+	a.pack.plate += 7; a.pack.wire = 4; run(s, 2.1); ok(a.pack == {plate = 20} and s.storage.plate == 87 and s.storage.wire == 104, "what they gathered goes: %s" % a.pack); s.request(1, "withdraw", ["plate", 5]); run(s, 2.1); ok(a.pack == {plate = 25}, "more of it: %s" % a.pack)
+	a.pack.plate -= 10; run(s, 0.2); a.pack.plate += 6; run(s, 4.0); ok(a.pack == {plate = 15}, "used up is forgotten: %s" % a.pack); s.request(1, "deposit", []); a.pack = {plate = 9}; run(s, 2.1); ok(a.pack.is_empty() and m._own.is_empty(), "and so is what they put in: %s" % a.pack)
+	s.request(1, "withdraw", ["plate", 8]); run(s, 1.0); m._end(0.0); ok(m._own.is_empty(), "or when they walk alone"); begin.call(); run(s, 2.1); ok(a.pack.is_empty(), "then it goes the next time")
+	m._end(1e9); s.request(1, "withdraw", ["plate", 8]); begin.call(); run(s, 4.1); ok(a.pack == {plate = 8}, "taken out before they came: %s" % a.pack); s.request(2, "withdraw", ["wire", 3]); s.leave(2); ok(not m._own.has(2), "who left has nothing"); s.request(1, "withdraw", ["plate", 0]); s.request(1, "withdraw", ["gear", -5]); ok(m._own == {1: {"plate": 8}}, "nothing is nothing: %s" % m._own)
 func test_multitude_feed() -> void:
 	var s := quiet_sim(["A", "B"]); var l := shrines(s, 2); var m: Multitude = s.parts.multitude; var a: Sim.P = s.players[1]; var said := []; s.emit = func(what, d, to = 0): if what == "toast": said.append([d[0], d[1], to])
 	run(s, 1.1); s.storage.canned = 25; var edge := func(gap: float) -> void: a.pos = s.terrain.at(l[0].center() + Vector2(0, -3.0 - gap))
@@ -3600,6 +3620,8 @@ func test_multitude_feed() -> void:
 	s.request(1, "feed", [l[0].id]); ok(s.storage.canned == 15 and absf(m.love.A - 15.0) < 0.01 and said == [["A fed the multitude", "faith", 0]], "ten pots, fifteen points, all hear of it: %s" % [said]); said.clear()
 	s.request(1, "feed", [l[0].id]); ok(s.storage.canned == 15 and said == [["They have eaten", "bad", 1]], "not twice: %s" % [said]); a.pos = s.terrain.at(l[1].center() + Vector2(0, -8.5)); s.request(1, "feed", [l[1].id]); edge.call(5.5); ok(s.storage.canned == 5, "but those next to them"); said.clear(); s.time += 121.0
 	s.request(1, "feed", [l[0].id]); ok(s.storage.canned == 5 and said == [["Not enough pots of manna", "bad", 1]], "five are not enough: %s" % [said]); s.storage.canned = 9; s.request(1, "feed", [l[0].id]); ok(s.storage.canned == 9, "nor nine"); s.storage.canned = 10; s.trust = true; edge.call(11.5); s.request(1, "feed", [l[0].id]); ok(s.storage.canned == 0, "ten are, over a bad line from a little further")
+	s.time += 200.0; s.storage.canned = 50; s.parts.land.fix(0.3); run(s, 1.1); m.love.clear(); said.clear(); s.request(1, "feed", [l[0].id]); ok(s.storage.canned == 50 and m.love.is_empty() and said.size() == 1 and said[0].slice(1) == ["bad", 1], "nobody eats at a withered shrine: %s" % [said])
+	s.parts.land.fix(1.0); said.clear(); s.request(1, "feed", [l[0].id]); ok(s.storage.canned == 40 and absf(m.love.A - 15.0) < 0.01, "and at once when it lives again: %s" % [said])
 func test_multitude_save() -> void:
 	var s := quiet_sim(["A"]); shrines(s, 3); var m: Multitude = s.parts.multitude; ok(m.keep().is_empty() and s.pilgrims() == 30, "nothing to keep"); var sent := []; s.emit = func(what, d, _to = 0): if what == "multi": sent.append(d)
 	run(s, 10.0); ok(sent.size() == 1 and sent[0].size() == 7 and sent[0][0] == 30 and sent[0][1].size() == 3 and sent[0].slice(2, 5) == [0, PackedInt32Array(), 0.0] and sent[0][6] == false, "told once in ten quiet seconds: %s" % [sent])
@@ -3628,7 +3650,7 @@ func test_crowd_clips() -> void:
 ## The crowd by its class, on real ground: 240 of them, 50 behind somebody.
 func test_crowd_ground() -> void:
 	var s := sim(); var c := NativeCrowd.new(); c.setup(s.terrain.nat, 5); var at := PackedVector2Array(); for i in 24: at.append(Vector2(-60 + i % 8 * 15, 40 + i / 8 * 20))
-	c.gather(240, 240, at); c.solid(PackedInt32Array([-30, 20, 3])); c.follow(1, PackedInt32Array([0, 1, 2, 3, 4])); ok(c.count() == 240, "all there"); var took := []
+	c.gather(240, 240, at); c.solid(PackedInt32Array([-30, 20, 3])); c.paths(PackedInt32Array([-20, 22, 1])); c.follow(1, PackedInt32Array([0, 1, 2, 3, 4])); c.trail(PackedVector2Array([Vector2(-60, 30), Vector2(-61, 30)])); ok(c.count() == 240, "all there"); var took := []
 	for k in 600: var p := s.terrain.at(Vector2(-60 + k * 0.05, 30)); var t := Time.get_ticks_usec(); c.step(1.0 / 60.0, 100.0 + k / 60.0, p, -1.57, 1, PackedVector3Array([p])); var v := c.picture(); took.append(Time.get_ticks_usec() - t); if k == 599: ok(v.size() == 4800, "20 numbers each")
 	took.sort(); print("  240 of them: %d us, at worst %d" % [took[300], took[-1]]); var off := 0.0; for i in 240: var p := c.place(i); off = maxf(off, absf(p.y - s.terrain.nat.height(p.x, p.z)))
 	ok(off < 0.001, "they stand on the ground: %f" % off); ok(range(240).filter(func(i): return c.act_of(i) in [1, 2]).size() >= 50, "those who follow walk"); c.sing(true); c.follow(0, PackedInt32Array()); for k in 1800: c.step(0.05, 110.0 + k * 0.05, Vector3.ZERO, 0.0, 0, PackedVector3Array())

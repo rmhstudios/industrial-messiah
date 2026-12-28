@@ -332,10 +332,10 @@ func request(peer: int, act: String, a: Array) -> void:
 			if fac.store_near(p.p2()) and p.load() > 0:
 				var n := 0
 				for k in p.pack: n += deposit(k, p.pack[k])
-				p.pack = {}; toast("Unloaded %d items" % n, "good", peer); _obj("deposit", 1)
+				p.pack = {}; parts.multitude.put(p); toast("Unloaded %d items" % n, "good", peer); _obj("deposit", 1)
 		"withdraw":
 			if fac.store_near(p.p2()):
-				var n := mini(a[1], mini(storage.get(a[0], 0), Data.PACK - p.load())); if n > 0: storage[a[0]] -= n; p.pack[a[0]] = p.pack.get(a[0], 0) + n
+				var n := mini(a[1], mini(storage.get(a[0], 0), Data.PACK - p.load())); if n > 0: storage[a[0]] -= n; p.pack[a[0]] = p.pack.get(a[0], 0) + n; parts.multitude.took(p, a[0], n)
 		"harvester": _buy_harvester(p)
 		"behemoth", "leviathan": _buy_giant(p, act)
 		"lifter": var e: Ent = ents.get(int(a[0])) if a.size() > 0 else null; if e and Data.GIANTS.has(e.sub): _call_lifter(e)

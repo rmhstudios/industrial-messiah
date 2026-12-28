@@ -8,6 +8,8 @@ const LOOK := 0.5                 ## seconds between two looks at where the one 
 const CALM := 5.0                 ## seconds without danger until they come out again
 const FAINT := 0.5                ## a deed that has faded this far is forgotten
 const SHOWN := 240                ## no more of them are ever seen
+const STEP := 0.5                 ## metres between two points of the way they walk behind, as on every machine
+const WAY := 40                   ## and how many of them somebody who joins is told, more than the last row needs
 
 var love := {}                    ## name -> how much they think of them
 var best := ""                    ## whom they look up to
@@ -19,6 +21,8 @@ var home := 0: set = _settle      ## pilgrims without a shrine, who live at the 
 var shrines := PackedVector2Array()   ## where they are seen: ten at each, the same place as often as there are tens
 var _ids := []; var _with := []   ## what `shrines` and `from` are: ids of buildings, below 0 the tens at the cottage
 var _fed := {}                    ## id of a shrine -> when they last ate there
+var _own := {}                    ## peer -> {item: how many of it in their pack they took out of a store}. Those stay there, or nobody they follow could fetch anything
+var _way := PackedVector2Array()  ## where whom they follow went, the last place first
 var _tally := {}                  ## name -> raiders they felled in this raid
 var _goat := ""                   ## who bore the blame when they last looked
 var _rest := 0.0; var _calm := 0.0; var _look := 0.0; var _haul := 0.0
@@ -29,7 +33,7 @@ func _settle(n: int) -> void:
 	home = n; if s: s._count_buildings()
 
 # ---------------------------------------------------------------- whom they look up to
-func praise(name: String, n: float) -> void: if name != "": love[name] = love.get(name, 0.0) + n
+func praise(name: String, n: float) -> void: if name != "": love[name] = minf(M.top, love.get(name, 0.0) + n)
 func _named(name: String) -> Sim.P:
 	for p: Sim.P in s.players.values(): if p.name == name: return p
 	return null
@@ -97,27 +101,39 @@ func _walk() -> void:
 		elif alarm or not _leads(p, foes): _end(M.pause)
 		else: _join(p)
 	if lead == 0 and best != "" and _rest <= 0.0 and not alarm:
-		p = _named(best); if p and _leads(p, foes): _join(p); if from: lead = p.peer; since = s.time; _haul = 0.0
+		p = _named(best); if p and _leads(p, foes): _join(p); if from: lead = p.peer; since = s.time; _haul = 0.0; _way = PackedVector2Array([p.p2(), p.p2() + Vector2(sin(p.yaw), cos(p.yaw)) * STEP])
 	_tell()
-func _end(rest: float) -> void: lead = 0; since = 0.0; _with = []; from = PackedInt32Array(); _rest = maxf(_rest, rest)
+func _end(rest: float) -> void: _own.erase(lead); _way.clear(); lead = 0; since = 0.0; _with = []; from = PackedInt32Array(); _rest = maxf(_rest, rest)
 func left(p: Sim.P) -> void:
+	_own.erase(p.peer)
 	if p.name == best: best = ""
 	if p.peer == lead: _end(0.0); _tell()
 
 func tick(dt: float) -> void:
 	_rest = maxf(0.0, _rest - dt); _calm = maxf(0.0, _calm - dt); _look += dt
 	if _look >= LOOK - 0.001: _look = 0.0; _walk()
+	for k: int in _own.keys(): _less(k)
 	if lead == 0: return
-	_haul += dt; if _haul >= M.every - 0.001: _haul = 0.0; _carry(s.players[lead])
+	var p: Sim.P = s.players[lead]; var d := _way[0].distance_to(p.p2())
+	if d > M.call: _end(M.pause); _tell(); return   # set down somewhere else. Nobody would be there to carry
+	if d >= STEP: _way.insert(0, p.p2()); if _way.size() > WAY: _way.resize(WAY)
+	_haul += dt; if _haul >= M.every - 0.001: _haul = 0.0; _carry(p)
 
 # ---------------------------------------------------------------- what they do for them, and what for them
+func took(p: Sim.P, item: String, n: int) -> void: var o: Dictionary = _own.get_or_add(p.peer, {}); o[item] = o.get(item, 0) + n
+func put(p: Sim.P) -> void: _own.erase(p.peer)
+## What is no longer in the pack is not kept there either. What they gathered goes first.
+func _less(peer: int) -> void:
+	var p: Sim.P = s.players.get(peer); var o: Dictionary = _own[peer]
+	for k in o.keys(): o[k] = mini(o[k], p.pack.get(k, 0) if p else 0); if o[k] <= 0: o.erase(k)
+	if o.is_empty(): _own.erase(peer)
 ## One thing each, and nobody carries a burden on the day of rest. What the stores have no room for stays where it is.
 func _carry(p: Sim.P) -> void:
 	if followers() < M.help or p.dead > 0.0 or s.resting(): return
 	var b := s.fac.store_near(p.p2(), M.reach); if b == null: return
-	var free := followers(); var item := ""; var most := 0
+	var free := followers(); var own: Dictionary = _own.get(p.peer, {}); var item := ""; var most := 0
 	for k: String in Data.KEYS:
-		var n: int = mini(free, p.pack.get(k, 0)); if n > 0: n = s.deposit(k, n)
+		var n: int = mini(free, p.pack.get(k, 0) - own.get(k, 0)); if n > 0: n = s.deposit(k, n)
 		if n <= 0: continue
 		p.pack[k] -= n; free -= n; if p.pack[k] <= 0: p.pack.erase(k)
 		if n > most: most = n; item = k
@@ -126,6 +142,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "feed": return false
 	var b: Factory.B = s.fac.all.get(a[0]) if a and a[0] is int else null
 	if b == null or b.type != "shrine" or p.dead > 0.0 or not s.afoot(p) or p.on or Factory.gap(b, p.p2()) > (12.0 if s.trust else 6.0): return true
+	if b.id not in _ids: _gather()   # it may have been built just now
+	if b.id not in _ids: s.toast("Nobody is here to eat until the land lives again", "bad", p.peer); return true
 	if s.time - _fed.get(b.id, -INF) < M.fed: s.toast("They have eaten", "bad", p.peer); return true
 	var cost := {canned = M.feed}; if not s.can_afford(cost): s.toast("Not enough pots of manna", "bad", p.peer); return true
 	s.pay(cost); _fed[b.id] = s.time; s.toast("%s fed the multitude" % p.name, "faith"); s.happen("fed", p.name); return true
@@ -136,8 +154,9 @@ func _multi() -> Array: return [shrines.size() * int(M.each), shrines, lead, fro
 func _tell() -> void:
 	var m := _multi(); var now := m.duplicate(); now.remove_at(5); if now == _told: return
 	_told = now; s.emit.call("multi", m, 0)
-func hello(_p: Sim.P) -> Dictionary: _gather(); return {m = _multi()}
+## way: only while they follow somebody, or their rows would stand elsewhere than on the other machines
+func hello(_p: Sim.P) -> Dictionary: _gather(); return {m = _multi(), way = _way} if lead else {m = _multi()}
 func keep() -> Dictionary: return {love = love.duplicate(), home = home} if love or home else {}
 func take(d: Dictionary) -> void:
-	love = {}; if d.get("love") is Dictionary: for n in d.love: var v: Variant = d.love[n]; if (n is String or n is StringName) and n != "" and (v is float or v is int) and is_finite(v): love[str(n)] = float(v)
+	love = {}; if d.get("love") is Dictionary: for n in d.love: var v: Variant = d.love[n]; if (n is String or n is StringName) and n != "" and (v is float or v is int) and is_finite(v): love[str(n)] = minf(M.top, float(v))
 	home = clampi(d.home, 0, SHOWN) if d.get("home") is int else 0; _goat = s.parts.scapegoat.goat   # they knew that before

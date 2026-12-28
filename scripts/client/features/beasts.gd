@@ -59,7 +59,7 @@ func step(dt: float) -> void:
 ## Beside the crosshair it comes after everything else. So does always whatever has a name: it only stands there, or it would be sent away by somebody
 ## who meant the machine behind it.
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
-	var p := w.player; if open_ or near.is_empty() or not p.hands() or p.within or p.on or p.extra or p.tumbling: return {}
+	var p := w.player; if open_ or near.is_empty() or w.playing() or not p.hands() or p.within or p.on or p.extra or p.tumbling: return {}
 	var best := -1; var off := WIDE
 	for i in range(0, near.size(), 6):
 		var a := _at(i); if Vector2(a.x, a.z).distance_to(p.p2()) > H.name: continue
@@ -102,7 +102,7 @@ func _send_off() -> void: mine = []; _let = _now; Net.send("send_off", []); _pag
 func blow(at: Vector3, _way: Vector3, _most: int) -> void:
 	for i in range(0, near.size(), 6): if near[i + 5] == 0.0 and _at(i).distance_to(at) < 4.0: Net.send("shoo", []); return
 func pace() -> float:
-	if own() != "hart": return 1.0
+	if own() != "hart" or w.playing(): return 1.0
 	var a := _place_of(mine[0]); return G.hart.pace if a.is_finite() and a.distance_to(w.player.pos) < G.hart.near else 1.0
 
 # ---------------------------------------------------------------- its name
@@ -133,7 +133,7 @@ func _look_after(dt: float) -> void:
 	if not open_: return
 	var p := w.player; _left -= dt; _ring.value = clampf(_left / H.name_time, 0.0, 1.0); _ring.text = str(ceili(maxf(_left, 0.0)))
 	if _left <= 0.0: w.hud.toast("You took too long to find a name", "bad")
-	if _left <= 0.0 or p.dead or p.within or p.vehicle or p.on or w.hud.win or p.pos.distance_to(_from) > FAR or Pad.on and not Pad.typing() and w.hud.aside != plate: drop(); return
+	if _left <= 0.0 or p.dead or w.playing() or p.within or p.vehicle or p.on or w.hud.win or p.pos.distance_to(_from) > FAR or Pad.on and not Pad.typing() and w.hud.aside != plate: drop(); return
 	p.control = false; if not Pad.on and not w.hud.chat.visible and not edit.is_editing(): edit.grab_focus(); edit.edit()   # or the next letter would open a window
 ## Before the field sees it: the key that opened it is still down, Escape is not for the menu, and F1 would leave you standing before nothing.
 func _input(e: InputEvent) -> void:
@@ -159,7 +159,7 @@ func beside() -> int:
 	for i in range(0, near.size(), 6): var d := _at(i).distance_to(w.player.pos); if near[i + 5] == 0.0 and d <= far and given.has(_kind(i)): far = d; best = int(near[i])
 	return best
 ## A friend who has fallen comes first, then the stream you could lie down in, then a beast.
-func kneels() -> bool: var p := w.player; return p.anim & 31 == Figures.KNEEL and p.held("kneel") and p.hands() and p.grounded and not p.within and p.on == 0 and not p.extra and w.feature("lazarus").beside() == 0 and not w.feature("carry")._can_lie() and w.busy() == null
+func kneels() -> bool: var p := w.player; return p.anim & 31 == Figures.KNEEL and p.held("kneel") and p.hands() and not w.playing() and p.grounded and not p.within and p.on == 0 and not p.extra and w.feature("lazarus").beside() == 0 and not w.feature("carry")._can_lie() and w.busy() == null
 func _kneel(dt: float) -> void:
 	if not kneels(): _t = 0.0; _done = false; _tamer.visible = false; return
 	if _done: return

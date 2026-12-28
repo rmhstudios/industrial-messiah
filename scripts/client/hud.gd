@@ -3,6 +3,7 @@ extends CanvasLayer
 ## edges of the picture and hold still: shaders move what moves. Windows are rebuilt only when something structural
 ## changes, numbers inside them update through `live` callbacks.
 
+var covered := false   ## a feature lies over the whole picture: nothing under it is drawn
 var w: World; var root := Control.new(); var main := Control.new(); var live: Array = []; var win: UI.Plate; var tab := ""; var scroller: ScrollContainer; var machine: Factory.B   ## main: what makes room for a window
 var counter: Label; var rank: Label; var obj_card: UI.Plate; var obj_text: Label; var credits: Label; var clock: Label
 var right: VBoxContainer; const W_ := 272.0   ## width of the plate at the right
@@ -144,6 +145,7 @@ func _tight(t: String) -> String: var i := t.rfind(" "); return t if i < 0 else 
 var vitals := UI.h(18); var keep_vitals := false   ## the row of gauges on the sill, and true: there is something on it although no gauge asks for it
 ## What the marker points at: [place, what it is called], or nothing.
 func goal() -> Array:
+	if w.playing(): return w.feature("games").goal()
 	if way != "": if off(way) > 0.0: return _where(way)
 	way = ""; var o: int = w.obj[0]; return [] if not Settings.v.guide or o >= Data.OBJECTIVES.size() or _done_t > 0.0 else _where(Data.OBJECTIVES[o].mark if _lack(o) <= 0.0 else ("harvester" if w.st.techs.has("harvester") and not w.player.vehicle else "spice"))
 ## Spice still missing for the rank this step needs.
@@ -159,7 +161,7 @@ func _where(m: String) -> Array:
 		"study", "garage", "airfield", "workshop": var b: Factory.B = w.fac.station(m, p); if b: at = b.center(); n = Data.BUILDINGS[m].name
 		"miner", "smelter", "pad", "port": for b: Factory.B in w.fac.machines: if b.type == m and b.center().distance_to(p) < at.distance_to(p): at = b.center(); n = b.def.name
 		"harvester":
-			for e in w.ents.view.values(): if e.kind == "harvester" and e.pos.distance_to(p) < at.distance_to(p) and e.id != w.player.vehicle: at = e.pos; n = "Harvester"
+			for e in w.ents.view.values(): if e.kind == "harvester" and e.sub not in Data.LENT and e.pos.distance_to(p) < at.distance_to(p) and e.id != w.player.vehicle: at = e.pos; n = "Harvester"
 			if n == "": return _where("garage")
 		"wreck":
 			for e in w.ents.view.values(): if e.kind == "wreck" and e.pos.distance_to(p) < at.distance_to(p): at = e.pos; n = "Lost harvester"
@@ -178,8 +180,10 @@ func _draw_radar() -> void:
 	if w.st.techs.has("thumpers"): for q in w.terrain.deeps: var v: Vector2 = P.call(q); var r := Data.DEEP_R * k; if v.length() < R + r: _ring(c, v, r, R, UI.WATER)
 	for o in w.terrain.ores: pip.call(o.pos, 3.0, Color(Data.ITEMS[o.item].color).lightened(0.25))
 	var home: Factory.B = w.fac.home(); if home: pip.call(home.center(), 5.0, UI.BONE)
-	for e in w.ents.view.values(): pip.call(e.pos, 4.5 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD))
-	for id in w.ents.people: if id != w.my_id: var q: Vector3 = w.ents.people[id].pos; pip.call(Vector2(q.x, q.z), 3.0, UI.EYES)
+	for e in w.ents.view.values(): if e.sub != "young": pip.call(e.pos, 4.5 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD))
+	for id in seen(): if id != w.my_id: var q: Vector3 = w.ents.people[id].pos; pip.call(Vector2(q.x, q.z), 3.0, UI.EYES)
+	var on_disc := func(q: Vector2) -> Vector2: var v: Vector2 = P.call(q); return c + v if v.length() < R - 3.0 else Vector2.INF
+	for f: Feature in w.features.values(): f.map(radar, on_disc)
 	var g := goal(); if g: var v: Vector2 = P.call(g[0]); var far := v.length() > R - 8.0; var at := c + v.limit_length(R - 8.0); var b := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005); radar.draw_circle(at, 4.0, UI.SPICE, true, -1, true); radar.draw_arc(at, 6.0 + 5.0 * b, 0, TAU, 24, Color(UI.SPICE, 0.9 - 0.8 * b), 1.5, true); if far: var d := v.normalized(); radar.draw_colored_polygon(PackedVector2Array([c + d * (R - 1.0), c + d.rotated(0.09) * (R - 8.0), c + d.rotated(-0.09) * (R - 8.0)]), UI.SPICE)
 	radar.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(5, 6), c + Vector2(0, 3), c + Vector2(-5, 6)]), UI.BONE); radar.draw_polyline(PackedVector2Array([c + Vector2(0, -7), c + Vector2(5, 6), c + Vector2(0, 3), c + Vector2(-5, 6), c + Vector2(0, -7)]), UI.INK, 1.2, true)
 ## The part of a circle that lies on the radar.
@@ -188,6 +192,9 @@ func _ring(c: Vector2, v: Vector2, r: float, R: float, col: Color) -> void:
 	for i in 41:
 		var q := v + Vector2.from_angle(i * TAU / 40.0) * r; if q.length() < R - 1.0 and last.is_finite(): radar.draw_line(c + last, c + q, col, 1.3, true)
 		last = q if q.length() < R - 1.0 else Vector2.INF
+
+## Who may be shown on radar and map: everybody but those who hide from you.
+func seen() -> Array: return w.ents.people.keys().filter(func(id): return not w.hidden(id))
 
 const FRIENDS := ["harvester", "thopter", "wreck", "airlifter", "chariot"]   ## what goes on the maps in the colour of your own things
 ## Your own action changed something: show it now, not at the next update.
@@ -203,12 +210,13 @@ func _lift_hint(e: Dictionary) -> String:
 func _hint() -> void:
 	var p := w.player; var t := ""
 	var f := w.busy(); if f and p.build == "" and not p.removing: t = f.hint()
-	if t != "" or p.within: pass
+	if t != "" or w.playing() or p.within: pass
 	elif p.dead: t = "     ".join([["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"]].filter(func(q): return at_step(q[0]) and not (Pad.on and q[1] != "map")).map(func(q): return "{%s} %s" % [q[1], q[1]]))   # what others go on with
 	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
 	elif p.build != "": t = "{hit} place, drag for a line     {turn} rotate     {done} done\n%s" % (p.why if p.why != "" else Data.BUILDINGS[p.build].name)
 	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
+	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     {auto} autopilot     %s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
 	elif p.worm: t = "Look to steer     {use} let go"
 	elif p.aboard(): t = "{use} get off"
@@ -219,8 +227,8 @@ func _hint() -> void:
 			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores", "tablets"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "jawbone" if Pad.on and p.weapon == 2 and w.has_gear("jawbone") else "sword"}.get(q[1], q[1])])
 		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} ram's horn")
 		t = "     ".join(k)
-	if f == null and p.hands() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: t += ("     " if t else "") + tip
-	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("" if p.idle() else "     {dye} dye     {tablets} tablets") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
+	if f == null and p.hands() and not w.playing() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: t += ("     " if t else "") + tip
+	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("" if p.idle() else "     {dye} dye     {tablets} tablets") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
 	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
@@ -231,10 +239,10 @@ func _frame(dt: float) -> void:
 	var s := w.st; shown_ext = lerpf(shown_ext, s.ext, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(roundf(shown_ext)); credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
 	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); prompt_g.visible = prompt.visible and t.has("bar"); if prompt_g.visible: prompt_g.value = t.bar
 	if prompt.visible: var keys: bool = t.text.contains("{"); prompt_l.visible = not keys; prompt_s.visible = keys; prompt_l.text = "" if keys else t.text; prompt_s.text = t.text if keys else ""; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on
-	overlay.visible = win == null or tab != "likeness"; if win and tab == "likeness" and not _foot(): close()
+	overlay.visible = not covered and (win == null or tab != "likeness"); if win and tab == "likeness" and not _foot(): close()
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
-	silent.visible = Net.unanswered(); _talkers(Voice.speaking()); overlay.queue_redraw(); main.visible = win == null; radar.visible = win == null; right.visible = win == null or tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
+	silent.visible = Net.unanswered(); _talkers(Voice.speaking()); overlay.queue_redraw(); main.visible = win == null and not covered; radar.visible = main.visible; right.visible = main.visible or win and tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
 	if Engine.get_process_frames() % 10 == 0: _hint()
 	perf.visible = Settings.v.stats; if perf.visible: perf.text = "%d fps   frame %.1f ms   script %.2f ms   sim %.2f ms\n%d draws   %.2f M tris   %d streams   scale %d %%" % [Engine.get_frames_per_second(), 1000.0 / maxf(1, Engine.get_frames_per_second()), w.frame_ms, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, w.fac.belts, (Settings.scene if Settings.scene else get_viewport()).scaling_3d_scale * 100]
 
@@ -263,23 +271,37 @@ func _word(at: Vector2, t: String, px: int, c: Color) -> void:
 	var fo := UI.font("body", 600); var z := fo.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px); var o := Vector2(clampf(at.x - z.x * 0.5, 12, overlay.size.x - z.x - 12), at.y); overlay.draw_string_outline(fo, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UI.INK, 0.85)); overlay.draw_string(fo, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
 func _stake(q: Vector2, c: Color, r: float) -> void:   # a survey stake: cut square on top, the point at the place
 	for k in [[2.0, Color(UI.INK, 0.8)], [0.0, c]]: var e: float = r + k[0]; overlay.draw_colored_polygon(PackedVector2Array([q + Vector2(-e, -e), q + Vector2(e, -e), q + Vector2(e, 0), q + Vector2(0, e * 1.3), q + Vector2(-e, 0)]), k[1])
+## The mark of a gate: [where, the foot of its stem]. As long as the gate is in the picture the mark is lowered rather than let out of the
+## middle of it: a leap to the edge, just when you steer for the gate, says that it is somewhere else. The foot is INF when it is not.
+func _gate_mark(g: Array, d: float) -> Array:
+	var cam := w.player.cam; var at := w.terrain.at(g[0]); var low := at + Vector3.UP * 2.0; var top := at + Vector3.UP * (float(g[2]) + 14.0 * smoothstep(25.0, 90.0, d)); var room := _room(); var lid: float = w.feature("games").lid() + 28.0   # clear of the plate with the time
+	if lid > room.position.y: room.size.y = maxf(1.0, room.end.y - lid); room.position.y = lid
+	if cam.is_position_behind(low) or cam.is_position_behind(top): return [Vector2.INF, Vector2.INF]
+	var foot := cam.unproject_position(low); return [cam.unproject_position(top).clamp(room.position, room.end), foot] if Rect2(Vector2.ZERO, overlay.size).has_point(foot) else [Vector2.INF, Vector2.INF]
+## Where a mark can hang without lying under a card.
+func _room() -> Rect2: return Rect2(Vector2(70, 230), (overlay.size - Vector2(390, 400)).max(Vector2.ONE))
 ## The next step's place: a mark over it, or at the edge of the picture when you look elsewhere.
 func _draw_goal(c: Vector2) -> void:
 	var g := goal(); if g.is_empty() or win != null or w.player.dead: return
-	var p := w.player; var cam := p.cam; var d: float = (g[0] as Vector2).distance_to(p.p2()); var to := _where(Data.OBJECTIVES[w.obj[0]].get("to", "")) if way == "" else []
+	var p := w.player; var cam := p.cam; var d: float = (g[0] as Vector2).distance_to(p.p2()); var to := _where(Data.OBJECTIVES[w.obj[0]].get("to", "")) if way == "" and not w.playing() else []
 	if to:   # dots that run from one to the other, the way the goods will
 		var a: Vector2 = g[0]; var b2: Vector2 = to[0]; var n := int(clampf(a.distance_to(b2) / 2.2, 3, 40)); var k0 := fmod(Time.get_ticks_msec() * 0.0016, 1.0)
 		for i in n: var k := (i + k0) / n; var g3 := w.terrain.at(a.lerp(b2, k)) + Vector3.UP * 1.1; if not cam.is_position_behind(g3): overlay.draw_circle(cam.unproject_position(g3), clampf(90.0 / g3.distance_to(cam.global_position), 1.5, 5.0), Color(UI.SPICE, 0.9 * sin(k * PI)), true, -1, true)
 	if d < 5.0: return
-	var at := w.terrain.at(g[0]) + Vector3.UP * clampf(d * 0.04, 2.6, 9.0); var back := cam.is_position_behind(at); var q := cam.unproject_position(at); var room := Rect2(Vector2(70, 230), overlay.size - Vector2(390, 400)); var t := Time.get_ticks_msec() * 0.001
-	if back or not room.has_point(q):
+	var far := smoothstep(25.0, 90.0, d) if g.size() > 2 else 0.0   # a gate behind trees has to be found at a glance and at speed: its mark stands over them on a stem
+	var room := _room(); var q := Vector2.INF; var foot := Vector2.INF; if g.size() > 2: var m := _gate_mark(g, d); q = m[0]; foot = m[1]
+	else: var at := w.terrain.at(g[0]) + Vector3.UP * clampf(d * 0.04, 2.6, 9.0); if not cam.is_position_behind(at): q = cam.unproject_position(at)
+	var t := Time.get_ticks_msec() * 0.001
+	if not q.is_finite() or not foot.is_finite() and not room.has_point(q):
 		var v := (Vector2(g[0].x - p.pos.x, g[0].y - p.pos.z)).rotated(p.yaw); v = Vector2(v.x, v.y * 0.6).normalized(); if absf(v.x) < 0.02: v.x = 0.02
 		var f := minf(room.size.x * 0.5 / absf(v.x), room.size.y * 0.5 / maxf(absf(v.y), 0.001)); q = room.get_center() + v * f; overlay.draw_colored_polygon(PackedVector2Array([q + v * 24.0, q + v * 14.0 + v.orthogonal() * 7.0, q + v * 14.0 - v.orthogonal() * 7.0]), UI.SPICE)
-	var b := fmod(t * 0.7, 1.0); overlay.draw_arc(q, 7.0 + 12.0 * b, 0, TAU, 32, Color(UI.SPICE, 0.7 * (1.0 - b)), 1.5, true); _stake(q, UI.SPICE, 7.0)
-	_word(q + Vector2(0, 32), "%s  %d m" % [g[1], d], 15, UI.BONE)
+	elif far > 0.0: for k in [[7.0, UI.INK], [3.0, UI.SPICE]]: overlay.draw_line(q, foot, Color(k[1], far * 0.85), k[0], true)
+	var b := fmod(t * 0.7, 1.0); var z := lerpf(1.0, 2.4, far); overlay.draw_arc(q, (7.0 + 12.0 * b) * z, 0, TAU, 32, Color(UI.SPICE, 0.7 * (1.0 - b)), 1.5 * z, true); _stake(q, UI.SPICE, 7.0 * z)
+	var say := "%s  %d m" % [g[1], d]; if g.size() < 3: _word(q + Vector2(0, 32), say, 15, UI.BONE); return
+	var px := int(lerpf(15.0, 24.0, far)); _word(q + Vector2(12.0 * z + UI.font("body", 600).get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5, px * 0.3), say, px, UI.BONE)   # beside it: over it stands the plate, under it the stem
 ## Machines near you that stand still show what they lack.
 func _draw_stuck() -> void:
-	if win != null or w.stuck.is_empty(): return
+	if win != null or w.stuck.is_empty() or w.playing(): return
 	var cam := w.player.cam; var n := 0
 	for id in w.stuck:
 		var b: Factory.B = w.fac.all.get(id); if b == null or not b.data.has("xf"): continue
@@ -292,7 +314,8 @@ func _draw_stuck() -> void:
 		else: overlay.draw_string(UI.font("body", 700), q + Vector2(-3 if why == -3 else -7, 6), "?" if why == -3 else ("→" if why == -2 else "…"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(UI.BONE, a))
 ## What stands on the world with its name. In a belly nothing does but those who sit there with you.
 func _marks() -> Array:
-	var r := []; if w.player.within: _people(r); return r.filter(func(m): return m[3] == w.player.on)
+	var r := []; if w.playing(): _people(r); return r   # only what counts in the game
+	if w.player.within: _people(r); return r.filter(func(m): return m[3] == w.player.on)
 	var p := w.player.pos; var home: Factory.B = w.fac.home(); if home and home.center().distance_to(w.player.p2()) > 90.0: r.append([w.terrain.at(home.center()) + Vector3.UP * (26.0 if home.type == "hub" else 9.0), home.def.name, UI.BONE])
 	for e in w.ents.view.values(): if e.kind == "harvester" and not e.driver and (e.hopper >= _harv(e).cap * 0.98 and not e.auto): r.append([Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 9, e.pos.y), "Hopper full", UI.SPICE])
 	var old := w.ents.view.values().any(func(e): return e.sub == "old" and e.state == "approach"); var pick := w.ents.pick()
@@ -300,7 +323,7 @@ func _marks() -> Array:
 	for f: Feature in w.features.values(): r.append_array(f.marks())
 	_people(r); return r
 func _people(r: Array) -> void:
-	for s in w.st.players: if s[0] != w.my_id and w.ents.people.has(s[0]) and w.ents.over.get(s[0], [0]): var o: Array = w.titles.get(s[0], [s[1], 1.4 if EntView.lies(w.ents.people[s[0]]) else 2.3, UI.EYES]); r.append([w.ents.people[s[0]].get("at", Vector3.ZERO) + Vector3.UP * o[1], o[0], o[2], w.ents.people[s[0]].on])
+	for s in w.st.players: if s[0] != w.my_id and w.ents.people.has(s[0]) and w.ents.over.get(s[0], [0]) and not w.hidden(s[0]): var o: Array = w.titles.get(s[0], [s[1], 1.4 if EntView.lies(w.ents.people[s[0]]) else 2.3, UI.EYES]); r.append([w.ents.people[s[0]].get("at", Vector3.ZERO) + Vector3.UP * o[1], o[0], o[2], w.ents.people[s[0]].on])
 
 # ---------------------------------------------------------------- messages
 func on_message(m: String, d: Variant) -> void:
@@ -636,7 +659,7 @@ func _go(quit: bool) -> void:
 	Net.stop(false); if quit: get_tree().quit()
 	else: Net.failed.emit("")
 ## Only on your own feet can you look at yourself.
-func _foot() -> bool: return not w.player.dead and w.player.vehicle == 0 and w.player.worm == 0 and w.player.on == 0
+func _foot() -> bool: return not w.player.dead and not w.player.only_eyes() and w.player.vehicle == 0 and w.player.worm == 0 and w.player.on == 0
 ## Returns how tall it is: what the host alone may do and the windows of features make it longer.
 func _pause(c: Control) -> float:
 	_head(c, "Paused" if not Net.online else "Menu"); var l := [["Return", close], ["Invite friends", open.bind("invite")]]; if _foot(): l.append(["Your likeness", open.bind("likeness")])
@@ -682,8 +705,9 @@ func _draw_map(m: Control) -> void:
 	for i in Data.ERGS.size(): var c: Vector2 = P.call(Data.erg_center(i)); var R: float = Data.ERGS[i].r * k; var f: float = w.st.left[i] / w.spice.nat.erg_total(i); m.draw_circle(c, R, Color(UI.SPICE, 0.08 + 0.26 * f), true, -1, true); m.draw_arc(c, R, 0, TAU, 64, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, R, 0, TAU, 64, UI.SPICE if w.claims[i] else UI.BONE, 1.4, true); _name(m, c, String(Data.ERGS[i].name), 13, UI.BONE)
 	for i in w.terrain.deeps.size(): var c: Vector2 = P.call(w.terrain.deeps[i]); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, Color(UI.INK, 0.6), 3.0, true); m.draw_arc(c, Data.DEEP_R * k, 0, TAU, 48, UI.WATER, 1.4, true); _name(m, c, Data.DEEPS[i], 13, UI.EYES.darkened(0.42))
 	for b: Factory.B in w.fac.all.values(): var q: Vector2 = P.call(b.center()); var z := maxf(1.0, b.size * 2.0 * k); m.draw_rect(Rect2(q - Vector2(z, z) * 0.5, Vector2(z, z)), Color(UI.BONE, 0.8))
-	for e in w.ents.view.values(): if e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper: m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
-	for id in w.ents.people: var a: Dictionary = w.ents.people[id]; var q: Vector2 = P.call(Vector2(a.pos.x, a.pos.z)); var f := Vector2(-sin(a.yaw), -cos(a.yaw)); var l := PackedVector2Array([q + f * 9.0, q - f * 6.0 + f.orthogonal() * 6.0, q - f * 2.5, q - f * 6.0 - f.orthogonal() * 6.0, q + f * 9.0]); m.draw_colored_polygon(l.slice(0, 4), UI.BONE if id == w.my_id else UI.EYES); m.draw_polyline(l, UI.INK, 1.4, true)
+	for e in w.ents.view.values(): if e.sub != "young" and (e.kind != "wreck" or e.pos.distance_to(w.player.p2()) < 260.0 or e.hopper): m.draw_circle(P.call(e.pos), 4.0 if e.kind == "worm" else 2.6, UI.SPICE if e.kind in FRIENDS else (UI.GOOD if e.kind == "guard" else UI.BAD), true, -1, true)
+	for f: Feature in w.features.values(): f.map(m, P)
+	for id in seen(): var a: Dictionary = w.ents.people[id]; var q: Vector2 = P.call(Vector2(a.pos.x, a.pos.z)); var f := Vector2(-sin(a.yaw), -cos(a.yaw)); var l := PackedVector2Array([q + f * 9.0, q - f * 6.0 + f.orthogonal() * 6.0, q - f * 2.5, q - f * 6.0 - f.orthogonal() * 6.0, q + f * 9.0]); m.draw_colored_polygon(l.slice(0, 4), UI.BONE if id == w.my_id else UI.EYES); m.draw_polyline(l, UI.INK, 1.4, true)
 
 func _name(m: Control, at: Vector2, s: String, px: int, c: Color) -> void:
 	var fo := UI.font("body", 600, 1); var o := at + Vector2(-fo.get_string_size(s, 0, -1, px).x * 0.5, px * 0.36); m.draw_string_outline(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UI.INK, 0.9)); m.draw_string(fo, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
@@ -771,7 +795,7 @@ func _garage(c: Control) -> void:
 	_head(c, "Garage", _place("garage")); var v := UI.v(8); _scroll(c, v, Vector2(860, 420)); _fleet(v, ["harvester"])
 	_mine(v, func(e): return e.kind == "harvester" and e.sub == "")
 func _airfield(c: Control) -> void:
-	_head(c, "Airfield", _place("airfield")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460)); _fleet(v, ["thopter"] + Data.GIANTS.keys()); _mine(v, func(e): return e.kind in Data.FLIES or e.sub != "")
+	_head(c, "Airfield", _place("airfield")); var v := UI.v(8); _scroll(c, v, Vector2(860, 460)); _fleet(v, ["thopter"] + Data.GIANTS.keys()); _mine(v, func(e): return e.kind in Data.FLIES or Data.GIANTS.has(e.sub))
 ## What the crew already has of these, how full it is and where it stands.
 func _mine(v: Control, which: Callable) -> void:
 	_rows(w.ents.view.values().filter(which), func(e):

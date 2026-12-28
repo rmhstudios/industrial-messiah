@@ -50,7 +50,7 @@ func place(at: Variant) -> bool:
 	return w.fac.of("bed").any(func(b): return b.center().distance_to(q) <= L.bed)
 ## The nearest who lies within reach, or 0.
 func beside() -> int:
-	var p := w.player; var best := 0; var near: float = L.reach; if not p.hands() or p.on or p.extra or p.tumbling or w.title: return 0
+	var p := w.player; var best := 0; var near: float = L.reach; if not p.hands() or p.on or p.extra or p.tumbling or w.title or w.playing(): return 0
 	for q: int in bodies: var a: Dictionary = w.ents.people.get(q, {}); if q != w.my_id and a.get("dead", false) and a.on == 0 and a.has("at") and p.pos.distance_to(a.at) <= near: near = p.pos.distance_to(a.at); best = q
 	return best
 func aim(o: Vector3, dir: Vector3) -> Dictionary:

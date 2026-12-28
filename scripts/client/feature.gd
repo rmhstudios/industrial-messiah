@@ -38,6 +38,8 @@ func guard(_down: bool) -> bool: return false
 func pad_mode() -> String: return ""
 func hint() -> String: return ""
 
+## Marks on the radar and on the large map. `at` turns a place of the world into one on `c`, or into INF where it cannot be seen.
+func map(_c: Control, _at: Callable) -> void: pass
 ## A blade, a pick or a jawbone of yours came down there, whether or not it met anybody. `most`: how many things it may clear.
 func blow(_at: Vector3, _way: Vector3, _most: int) -> void: pass
 ## Something for the head of the window of this machine, or null. `word`: the same for one without a window, in words behind its name where you look at it.

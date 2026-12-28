@@ -18,8 +18,9 @@ var _sent := {}; var _abed := {}; var _looked := {}; var _roared := {}; var _cri
 func _open() -> void:
 	if herd: return
 	herd = NativeHerd.new(); _rng.seed = s.seed + 13; s.parts.land.level(); herd.setup(s.terrain.nat, s.parts.land.nat, s.seed + 13, Data.herd_nums())
-## Where a beast can come along. Of whoever has fallen, sits, is sold or swallowed it waits where it is. The only place that says so.
-func afoot(p: Sim.P) -> bool: return p.dead <= 0.0 and s.afoot(p) and not s._safe(p)
+## Where a beast can come along. Of whoever has fallen, sits, is sold, swallowed or in a game it waits where it is: beside them it would tell where they
+## hide. The only place that says so.
+func afoot(p: Sim.P) -> bool: return p.dead <= 0.0 and s.afoot(p) and not s._safe(p) and not s.parts.games.plays(p)
 ## The number of their beast if it is of this kind, else 0.
 func helper(p: Sim.P, kind: String) -> int: return mine.get(p.peer, 0) if tame.get(p.name) == kind else 0
 func _at(id: int) -> Vector2: var r := herd.row(id); return Vector2(r[1], r[2]) if r else Vector2.INF
@@ -94,7 +95,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if not act in ["name_ask", "name_give", "name_drop", "name_set", "tame", "send_off", "scout", "shoo"]: return false
 	_open(); var x: Variant = a[0] if a else null; var text: bool = a.size() > 1 and x is String and a[1] is String
 	match act:
-		"name_give": if text: _give(p, x, a[1])
+		"name_give": if text and not s.parts.games.plays(p): _give(p, x, a[1])
 		"name_set": if text: _rename(p, x, a[1])
 		"name_drop": if x is String and asks.has(x) and asks[x][0] == p.peer: asks.erase(x)
 		"send_off": if mine.has(p.peer): herd.tame(mine[p.peer], 0); _forget(p); tame.erase(p.name); _found.erase(p.name)
@@ -107,7 +108,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 
 # ---------------------------------------------------------------- they live
 func tick(dt: float) -> void:
-	_open(); for k in asks.keys(): asks[k][1] -= dt; if asks[k][1] <= 0.001: asks.erase(k)
+	_open(); for k in asks.keys(): asks[k][1] -= dt; if asks[k][1] <= 0.001 or s.parts.games.plays(s.players[asks[k][0]]): asks.erase(k)
 	_due += dt; if _due > 0.199: herd.alarm(not s.raid.is_empty()); herd.hold(_waiting()); herd.cars(_cars()); herd.step(_due, s.clock, s.fac.nat, _shut(), _folk(), _scares()); _due = 0.0
 	for peer: int in mine:
 		var p: Sim.P = s.players[peer]; var id: int = mine[peer]
@@ -134,7 +135,7 @@ func _cars() -> PackedFloat32Array:
 func _scares() -> PackedFloat32Array:
 	var r := PackedFloat32Array(); for p: Sim.P in s.players.values(): if p.run and p.moving and afoot(p): r.append_array([p.pos.x, p.pos.z, F.run])
 	for e: Sim.Ent in s.ents.values():
-		var far: float = F.worm if e.kind == "worm" else (F.raider if e.kind == "enemy" else (F.wheels if e.driver or e.dig else 0.0)); if far > 0.0: r.append_array([e.pos.x, e.pos.y, far])
+		var far: float = F.worm if e.kind == "worm" and not e.sub in Data.LENT else (F.raider if e.kind == "enemy" else (F.wheels if e.driver or e.dig else 0.0)); if far > 0.0: r.append_array([e.pos.x, e.pos.y, far])
 	return r
 ## Every tile with a mosaic floor, gathered again when a piece of a room came or went.
 func _shut() -> PackedInt32Array:
@@ -166,11 +167,11 @@ func _scout(p: Sim.P) -> void:
 	var id := helper(p, "dove"); if id == 0 or s.time - _looked.get(p.peer, -1e9) < G.dove.every: return
 	_looked[p.peer] = s.time; var at := s.spice.nat.richest(p.p2(), G.dove.reach); if at.is_finite(): herd.errand(id, at, G.dove.stay)
 	s.emit.call("scouted", [at], p.peer)
-## On open land the fox searches. It runs ahead shortly before the time is over, and is back with what it has found when it is. With no room
+## On open land the fox searches, but not on the day of rest. It runs ahead shortly before the time is over, and is back with what it has found when it is. With no room
 ## in the pack it waits.
 func _search(p: Sim.P, id: int, dt: float) -> void:
 	if not afoot(p): _sent.erase(p.peer); return   # the fox has given it up, too
-	if p.inside or p.p2().distance_to(s.home()) <= Data.PLATEAU_R: return
+	if s.resting() or p.inside or p.p2().distance_to(s.home()) <= Data.PLATEAU_R: return
 	var t: float = minf(_found.get(p.name, 0.0) + dt, G.fox.every); _found[p.name] = t
 	if t >= G.fox.every - G.fox.away and not _sent.has(p.peer): _sent[p.peer] = true; herd.errand(id, p.p2() + Vector2(-sin(p.yaw), -cos(p.yaw)) * G.fox.ahead, G.fox.stay)
 	var room := s.pack_max(p) - p.load(); if t < G.fox.every - 0.001 or room <= 0: return

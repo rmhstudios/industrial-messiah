@@ -28,21 +28,28 @@ impl Body {
     }
 }
 
+/// How well tracks hold sideways for this step, and `loose` runs down.
+fn grip(loose: &mut f32, rock: bool) -> f32 {
+    if *loose > 0.0 { *loose = (*loose - H).max(0.0); 1.2 } else if rock { 9.0 } else { 5.0 }
+}
+
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-pub struct NativeRide { land: Option<Gd<NativeTerrain>>, seen: FxHashMap<i64, Body>, x: f32, z: f32, yaw: f32, vx: f32, vz: f32, spin: f32, rest: f32, up: f32, y: f32 }
+pub struct NativeRide { land: Option<Gd<NativeTerrain>>, seen: FxHashMap<i64, Body>, x: f32, z: f32, yaw: f32, vx: f32, vz: f32, spin: f32, rest: f32, up: f32, y: f32, loose: f32 }
 
 #[godot_api]
 impl NativeRide {
     #[func] fn setup(&mut self, land: Gd<NativeTerrain>) { self.land = Some(land); }
-    #[func] fn take(&mut self, at: Vector2, yaw: f32, y: f32) { (self.x, self.z, self.yaw, self.y) = (at.x, at.y, yaw, y); (self.vx, self.vz, self.spin, self.rest, self.up) = (0.0, 0.0, 0.0, 0.0, 0.0); }
+    #[func] fn take(&mut self, at: Vector2, yaw: f32, y: f32) { (self.x, self.z, self.yaw, self.y) = (at.x, at.y, yaw, y); (self.vx, self.vz, self.spin, self.rest, self.up, self.loose) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0); }
+    /// Something heavy ran into it. For `loose` seconds the tracks slide sideways as if on ice.
+    #[func] fn shove(&mut self, by: Vector2, loose: f32) { self.vx += by.x; self.vz += by.y; self.loose = loose.max(self.loose); }
     /// A crawler for one frame. Returns [x, z, yaw, speed]. `free`: nothing built ahead, `reach`: how far ahead its nose is, 5 for a harvester. Longer ones are slower to gather speed and to turn.
     #[func] fn crawl(&mut self, throttle: f32, steer: f32, top: f32, free: bool, reach: f32, dt: f32) -> PackedFloat32Array {
         let Some(l) = &self.land else { return PackedFloat32Array::new() }; let l = l.bind(); self.rest += dt.clamp(0.0, 0.1); let small = 5.0 / reach.max(5.0); let steep = 5.5f32.max(reach * 0.33);
         while self.rest >= H {
             self.rest -= H; let (fx, fz) = (-self.yaw.sin(), -self.yaw.cos()); let (rx, rz) = (-fz, fx); let (mut v, mut s) = (self.vx * fx + self.vz * fz, self.vx * rx + self.vz * rz);
             let rise = |x: f32, z: f32| (l.height(self.x + x * 2.0, self.z + z * 2.0) - l.height(self.x - x * 2.0, self.z - z * 2.0)) / 4.0;
-            let (hill, lean) = (rise(fx, fz), rise(rx, rz)); let grip = if l.rock_at(self.x, self.z) > 110 { 9.0 } else { 5.0 };
+            let (hill, lean) = (rise(fx, fz), rise(rx, rz)); let grip = grip(&mut self.loose, l.rock_at(self.x, self.z) > 110);
             let want = throttle * top * if throttle > 0.0 { 1.0 - 0.45 * hill.clamp(0.0, 0.9) } else { 0.5 };
             // The engine gives less the faster it turns, brakes and tracks hold more than it can push.
             let pull = 5.2 * (1.0 - 0.35 * (v / top.max(1.0)).abs().min(1.0)); let hold = if throttle == 0.0 { 5.0 } else { pull } * small.max(0.3); v += ((want - v) * 6.0).clamp(-hold, hold) * H; if throttle == 0.0 && v.abs() < 0.02 { v = 0.0; }
@@ -89,4 +96,22 @@ impl NativeRide {
         Transform3D::new(Basis::from_axis_angle(Vector3::UP, yaw) * Basis::from_axis_angle(Vector3::RIGHT, p) * Basis::from_axis_angle(Vector3::BACK, -r), Vector3::new(at.x, b.y + SAG, at.y))
     }
     #[func] fn forget(&mut self, id: i64) { self.seen.remove(&id); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// How far something parked slides that is pushed sideways with `v`.
+    fn slide(mut v: f32, mut loose: f32, rock: bool) -> f32 {
+        let mut x = 0.0;
+        for _ in 0..(3.0 / H) as usize { v -= v * (grip(&mut loose, rock) * H).min(1.0); x += v * H; }
+        x
+    }
+    #[test]
+    fn a_shoved_one_slides_until_its_tracks_hold_again() {
+        assert!((2.5..4.0).contains(&slide(5.85, 0.8, false)), "{}", slide(5.85, 0.8, false));
+        assert!(slide(5.85, 0.0, false) < 1.5);
+        assert!(slide(5.85, 0.0, true) < 1.0);
+        let mut l = 0.8; for _ in 0..192 { assert_eq!(grip(&mut l, true), 1.2); } assert!(l < 0.01, "{l}");
+    }
 }

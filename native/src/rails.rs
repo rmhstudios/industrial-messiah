@@ -1073,6 +1073,18 @@ mod tests {
         }
         assert!(most < 2.0, "{most}"); assert!(t(&h, 1).car(0).3 < -0.99 && t(&c, 1).car(0).3 < -0.99);
     }
+    /// The day of rest: all stand still at once, and whoever hangs in the air without a place comes down soon, on its way or where it rose. When the others
+    /// went on until then, in one of four cases somebody still hung there after a minute.
+    #[test] fn rests_on_the_ground() {
+        let (mut begun, mut most) = (0, 0); for seed in 1..200u32 {
+            let mut dice = seed.wrapping_mul(2654435761); let mut roll = move |n: i32| { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; (dice % n as u32) as i32 };
+            let mut r = Rails::default(); r.patience = 5.0; ring(&mut r, 0, 0, 25, 13); line(&mut r, 0, 6, 24, 6); line(&mut r, 24, 6, 40, 6); for _ in 0..3 + roll(5) { let (x, y) = (roll(25), [0, 6, 12][roll(3) as usize]); r.lay(x, y, true); }
+            for id in 1..=6 { for _ in 0..40 { if r.put(id, roll(41), [0, 6, 12][roll(3) as usize], 1 + roll(2) as usize) { break; } } } let ids: Vec<i64> = r.trains.iter().map(|t| t.id).collect(); let mut go = |r: &mut Rails, id: i64| r.send(id, [3, 20, 38, 12][roll(4) as usize], [0, 6, 12, 6][(id % 4) as usize]);
+            for &id in &ids { go(&mut r, id); } let mut found = false; for _ in 0..3000 { for e in tick(&mut r) { if e.1 == 1 { go(&mut r, e.0 as i64); } } if r.trains.iter().any(|t| t.hangs()) { found = true; break; } } if !found { continue; } begun += 1;
+            for t in &mut r.trains { t.still = true; } let mut n = 0; while n < 600 && r.trains.iter().any(|t| t.up || t.high > 0.0 || t.v > 0.0) { tick(&mut r); n += 1; } most = most.max(n);
+        }
+        println!("rails: {begun} days of rest with one in the air, down after {} s at most", most / 10); assert!(begun > 20 && most < 600, "{most} ticks, {begun}");
+    }
     /// Everything anybody may do, in any order, on a track that changes all the time. Nothing panics (that would end the game), nobody flies off and no two stand on one tile.
     #[test] fn wild() { anything(false); }
     /// The same on 14 tracks side by side.

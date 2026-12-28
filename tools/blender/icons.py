@@ -95,6 +95,14 @@ def curse(n):
         for a, b in ((0,.94),(.36,.70),(-.36,.70),(.38,.26),(-.38,.26)): M.tube('laurel2', [(a*k*u, .030+.01*(1-u), .52-(.03+(b-.03)*u)*k) for u in (0,.33,.66,1)], .022, 8, .006)
         M.tube('stem', [(0,.02,.50),(.02,.02,.62),(.07,.02,.72)], .024, 8, .030)
     d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/curse_' + n + '.glb')
+def blessing(n):
+    """The seventh day's blessing: a small gilt sun, eight rays and no two alike, no face. Read at 28 px."""
+    import tempfile; from kit import Model
+    M = Model(n); M.fine = .3; turn = lambda q, a: (q[0]*cos_(a)+q[1]*sin_(a), q[1]*cos_(a)-q[0]*sin_(a))
+    M.lathe('gild', (0,.10,0), [(.02,-.30),(.20,-.27),(.30,-.19),(.34,-.08),(.34,.02),(.02,.02)], 40, rot=(90,0,0)); M.tube('sail', [(.375*sin_(k*7.5),0,.375*cos_(k*7.5)) for k in range(49)], .030, 9)
+    for k, (l, w, b) in enumerate(((.50,.115,.05),(.29,.090,-.07),(.41,.105,.06),(.33,.100,-.05),(.47,.110,-.06),(.27,.085,.08),(.44,.105,.04),(.35,.095,-.07))):   # the point leans to one side, as a flame does
+        a = k*45+(4,-3,2,-5,3,5,-4,2)[k]; M.poly('gild' if k % 2 == 0 else 'copper', [turn(q, a) for q in ((-w,.43),(-w*.92,.43+l*.35),(b*.5-w*.45,.43+l*.72),(b,.43+l),(b*.6+w*.35,.43+l*.70),(w*.92,.43+l*.32),(w,.43))][::-1], .07, (0,0,0), (90,0,0), .012)
+    d = tempfile.mkdtemp(); M.export(d); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=d + '/' + n + '.glb')
 sin_ = lambda a: math.sin(math.radians(a)); cos_ = lambda a: math.cos(math.radians(a))
 for n in sys.argv[1:]:
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
@@ -102,6 +110,7 @@ for n in sys.argv[1:]:
     elif n == 'chariot': chariot()
     elif n.startswith('gear_'): gear(n); s = bpy.context.scene
     elif n.startswith('curse_'): curse(n); s = bpy.context.scene
+    elif n == 'blessing': blessing(n); s = bpy.context.scene
     else: bpy.ops.import_scene.gltf(filepath=IN + n + '.glb')
     import bmesh
     hair = .0009 if not n.startswith('beast_') else .00005
@@ -118,9 +127,9 @@ for n in sys.argv[1:]:
     bpy.context.view_layer.update()
     for m in bpy.data.materials:   # vertex colours carry wear and shade for the game, not paint
         for k in [k for k in (m.node_tree.links if m.node_tree else []) if k.to_socket.name == 'Base Color']: b = k.to_socket; m.node_tree.links.remove(k); b.default_value = (*COL.get(m.name.split('.')[0], (.5, .45, .4)), 1)
-    P = [o.matrix_world @ Vector(c) for o in s.objects if o.type == 'MESH' for c in o.bound_box]; lo = Vector(map(min, *P)); hi = Vector(map(max, *P)); lo.z = max(lo.z, -.9 if n.startswith(('gear_', 'curse_')) else -.15); c = (lo + hi)/2
-    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (.22, 1, .20) if n.startswith('curse_') else (1, .90, .34) if n.startswith('beast_') else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
-    if n in ('old', 'thopter') or n.startswith(('curse_', 'beast_')):   # long and thin: frame what is seen, not the box around it
+    P = [o.matrix_world @ Vector(c) for o in s.objects if o.type == 'MESH' for c in o.bound_box]; lo = Vector(map(min, *P)); hi = Vector(map(max, *P)); lo.z = max(lo.z, -.9 if n.startswith(('gear_', 'curse_', 'blessing')) else -.15); c = (lo + hi)/2
+    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.type = 'ORTHO'; d = Vector((.42, 1, .16) if n == 'thopter' else (.22, 1, .20) if n.startswith(('curse_', 'blessing')) else (1, .90, .34) if n.startswith('beast_') else (.75, 1, .62)).normalized(); cam.location = c + d*90; cam.data.clip_end = 300; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = (hi - lo).length*(1.02 if max(hi - lo) < 5 else .86)   # an eye looks at you
+    if n in ('old', 'thopter', 'blessing') or n.startswith(('curse_', 'beast_')):   # long and thin: frame what is seen, not the box around it
         bpy.context.view_layer.update(); I = cam.matrix_world.inverted(); V = [I @ (o.matrix_world @ v.co) for o in s.objects if o.type == 'MESH' for v in o.data.vertices]; a, b = [min(v[k] for v in V) for k in (0, 1)], [max(v[k] for v in V) for k in (0, 1)]; cam.data.ortho_scale = max(b[0]-a[0], b[1]-a[1])*1.04; cam.location = cam.matrix_world @ Vector(((a[0]+b[0])/2, (a[1]+b[1])/2, 0)); s.view_settings.exposure = 1.3 if n == 'old' else 0.
     for a, e, col in ((-60, 2.6, (1, .95, .86)), (110, .8, (.55, .7, 1))):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'SUN')); s.collection.objects.link(l); l.data.energy = e; l.data.color = col; l.rotation_euler = (math.radians(52), 0, math.radians(180 + a))

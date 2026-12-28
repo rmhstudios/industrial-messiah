@@ -3137,26 +3137,31 @@ func test_hinder() -> void:
 	w.fac.set_recipe(m, "motor"); m.inv = {}; for k in Data.RECIPES.motor.input: m.inv = m.inv.merged({k: Data.RECIPES.motor.input[k]}, true)
 	for i in 300: w.fac.tick(0.1)
 	ok(w.fac.made.get("motor", 0) == 1, "one motor, not two: %d" % w.fac.made.get("motor", 0))
-## The land in one tick of the largest base: what withers, what machines feel, thorns at their cap among groves, balms and rooms. The limit
-## is 0.3 ms where the streams and machines of the smaller base take 0.105, and is told by those, or a slow machine would be a fault.
+## The land in one tick of a huge base, with 24000 streams and with next to none: what withers, what machines feel, thorns at their cap among
+## groves, balms and rooms. No tick may do at once what is meant to take a whole round. What it takes to do that at once is the measure, by the
+## same code and in the same moments: any other work gets faster or slower by itself from one processor to the next.
 func test_land_speed() -> void:
-	var base := INF
-	for streams in [1500, 6000]:
+	var bases := []; var parts := []
+	for streams in [1500, 24000]:
 		var s := sim(); s.raid_t = 1e9; for y in 60: for x in 80: s.fac.add("smelter", Vector2i(-160 + x * 4, -120 + y * 4), 0).inv = {ore_fe = 100}
-		for i in streams: s.fac.add("belt1", Vector2i(-160 + i % 300, 130 + i / 300 * 2), 0)
+		for i in streams: s.fac.add("belt1", Vector2i(-160 + i % 300, (130 if i < 9000 else 195) + i / 300), 0)
 		for i in 60: s.fac.add("grove", Vector2i(-160 + i * 5, 190), 0)
 		for i in 20: s.fac.add("repair", Vector2i(-160 + i * 10, 200), 0)
 		for k in 12: for q in Factory.kit(Vector2i(-150 + k * 5, 180), 0): s.fac.add(q[0], q[1], q[2])
 		s.fac.nat.gen_kw = 1e6; var l: Land = s.parts.land; l.fix(0.0); l._still = false; var all := l._streams(); ok(all.size() == streams, "%d of %d streams wither" % [all.size(), streams])
 		for id in all.slice(0, floori(streams * float(Data.LAND.thorn.most))): l._thorn(id)
-		var had := l.thorns.size(); var land := INF; var stock := Factory.pack(s.storage)
-		for turn in 6:   # the quickest round of six, and in it the slowest tick, or the neighbours on this machine decide
-			var slow := 0; if streams == 1500: var t := Time.get_ticks_usec(); s.fac.nat.tick(0.1, stock, 6000, 1.0, 0.0, 1.0, 1.0); s.fac.nat.gen_kw = 1e6; base = minf(base, Time.get_ticks_usec() - t)
-			for i in 20:
-				var t := Time.get_ticks_usec(); l.tick(0.1); if i % 10 == 9: l.second()
-				slow = maxi(slow, Time.get_ticks_usec() - t)
-			land = minf(land, slow)
-		ok(l.thorns.size() >= had, "none was lost"); ok(land < base * 2.8, "land of a huge base with %d streams: %.2f ms, its machines %.2f" % [streams, land / 1000.0, base / 1000.0]); print("  tick of the land with ", streams, " streams ", land / 1000.0, " ms, of machines ", base / 1000.0)
+		var row := []; row.resize(20); row.fill(1 << 40); bases.append([s, l, l.thorns.size()]); parts.append(row)
+	var big: Land = bases[1][1]; var s: Sim = bases[1][0]; var whole := NativeLand.new(); whole.grove = big.nat.grove; whole.setup(s.terrain.nat, s.seed); var look := 1 << 40; var land := 1 << 40
+	for turn in 12:   # of each part of a round the quickest, or the neighbours on this machine decide
+		var t := Time.get_ticks_usec(); big._streams(); look = mini(look, Time.get_ticks_usec() - t)
+		t = Time.get_ticks_usec(); whole.settle(s.spice.nat, s.fac.nat, s.spice.fraction(), big._digs); land = mini(land, Time.get_ticks_usec() - t)
+		for i in 20: for k in 2:
+			var l: Land = bases[k][1]; t = Time.get_ticks_usec(); l.tick(0.1); if i % 10 == 9: l.second()
+			parts[k][i] = mini(parts[k][i], Time.get_ticks_usec() - t)
+	for q in bases: ok(q[1].thorns.size() >= q[2], "none was lost")
+	var more: int = range(20).map(func(i): return parts[1][i] - parts[0][i]).max(); var slow: int = parts[0].max()
+	print("  tick of the land ", slow, " us, all of it at once ", land, ". For 22500 streams ", more, " us more, all of them at once ", look, ". Shares ", snappedf(slow / float(land), 0.01), " ", snappedf(more / float(look), 0.01))
+	ok(slow < land * 0.5, "a tick does its part of the land: %d us, all of it takes %d" % [slow, land]); ok(more < look * 0.3, "and looks at its part of the streams: %d us more, all of them take %d" % [more, look])
 ## Rust knows as well as the rules whether a tile is indoors.
 func test_rooms_twice() -> void:
 	var s := sim(); var f := s.fac; for i in 4: for q in Factory.kit(Vector2i(100 + i * 3, 40 + i % 2), i): f.add(q[0], q[1], q[2])

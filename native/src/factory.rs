@@ -254,11 +254,11 @@ impl NativeFactory {
         }
         PackedInt32Array::from(v)
     }
-    /// Those of these thorns that go: no stream is left under them, a grove stands within `reach` or one of `by`, flat [x, z, reach].
+    /// Those of these thorns that go: no stream is left under them, a grove stands within `reach` or one of `by`, flat [x, z, reach]. Of all of them, or only one part, always the same for the same thorn.
     #[func]
-    fn cleared(&mut self, thorns: PackedInt32Array, reach: f32, by: PackedFloat32Array) -> PackedInt32Array {
+    fn cleared(&mut self, thorns: PackedInt32Array, reach: f32, by: PackedFloat32Array, part: i64, of: i64) -> PackedInt32Array {
         if self.topo { self.rebuild(); } let near = |x: f32, z: f32| self.groves.iter().any(|g| (g.0 - x).powi(2) + (g.1 - z).powi(2) <= reach * reach) || by.as_slice().chunks_exact(3).any(|q| (q[0] - x).powi(2) + (q[1] - z).powi(2) < q[2] * q[2]);
-        PackedInt32Array::from(thorns.as_slice().iter().copied().filter(|&id| self.slot_of.get(&(id as i64)).map(|&s| &self.b[s as usize]).is_none_or(|b| b.kind != Kind::Belt || near((b.x * 2 + 1) as f32, (b.y * 2 + 1) as f32))).collect::<Vec<_>>())
+        PackedInt32Array::from(thorns.as_slice().iter().copied().filter(|&id| id as i64 % of.max(1) == part && self.slot_of.get(&(id as i64)).map(|&s| &self.b[s as usize]).is_none_or(|b| b.kind != Kind::Belt || near((b.x * 2 + 1) as f32, (b.y * 2 + 1) as f32))).collect::<Vec<_>>())
     }
     /// What a raider there would burn, 0: nothing.
     #[func] pub fn prey(&self, x: f32, z: f32) -> i64 { self.best(x, z, |m, _, _, d| if m.prey > 0.0 { Some(d * m.prey) } else { None }) }

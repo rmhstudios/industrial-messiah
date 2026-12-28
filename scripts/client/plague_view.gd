@@ -19,7 +19,7 @@ var w: World; var f: Feature
 ## Places in a MultiMesh. What has one keeps it as long as it is drawn: with another's its motion would be that of a leap from there, and the pictures in
 ## between are made from motion. Whatever comes or goes does so where it is, one picture long too small to be seen.
 class Places:
-	var mm: MultiMesh; var _at := {}; var _now := {}; var _of := {}   ## place -> where it was drawn last, and this time. Who -> their place
+	var mm: MultiMesh; var _top := 0; var _at := {}; var _now := {}; var _of := {}   ## place -> where it was drawn last, and this time. Who -> their place
 	func _init(m: MultiMesh) -> void: mm = m
 	func put(n: int, x: Transform3D) -> void:
 		if n >= mm.instance_count: return
@@ -27,8 +27,9 @@ class Places:
 	static func _nil(o: Vector3) -> Transform3D: return Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), o)
 	func close() -> void:
 		for n: int in _at: if not _now.has(n): mm.set_instance_transform(n, _nil(_at[n]))
-		var was := _at; _at = _now; _now = was; _now.clear(); mm.visible_instance_count = 0 if _at.is_empty() else int(_at.keys().max()) + 1
+		var was := _at; _at = _now; _now = was; _now.clear(); var top: int = 0 if _at.is_empty() else int(_at.keys().max()) + 1; mm.visible_instance_count = maxi(top, _top); _top = top   # what is not visible never gets to the graphics card: they are seen to go first
 	func drawn() -> int: return _at.size()
+	func idle() -> bool: return mm.visible_instance_count == 0
 	## The place of whoever has none is the first free one. `all`: everybody who is there now.
 	func of(who: Variant, all: Dictionary) -> int:
 		if _of.has(who): return _of[who]
@@ -169,7 +170,7 @@ func stir(at: Vector3) -> void: _stir = STIR; w.fx.burst("nibble", at + Vector3.
 ## They burn while there is power, by day too. Light falls from the nearest, at night and in the darkness.
 func _shine(dt: float) -> void:
 	var c := w.cam_pos(); var p := w.player; var o := p.pos; var best := INF; _find -= dt; if _find <= 0.0: _find = 0.25; _lit = _burning(o)
-	_murk(); if _lit.is_empty() and w.sky.gloom == 0.0 and not _warm: _glow.visible = false; if _flames.drawn(): _flames.close(); _halos.close()
+	_murk(); if _lit.is_empty() and w.sky.gloom == 0.0 and not _warm: _glow.visible = false; if not _flames.idle(): _flames.close(); _halos.close()
 	if _lit.is_empty() and w.sky.gloom == 0.0 and not _warm: return   # most of the time
 	for id: int in _lit:   # in the darkness they do not shrink with the distance as all else does: points of light that show the way home
 		var at: Transform3D = _lit[id]; var d := at.origin.distance_to(c); best = minf(best, Vector2(at.origin.x - o.x, at.origin.z - o.z).length()); var k := lerpf(1.0, maxf(1.0, d / 26.0), w.sky.gloom); var n := _flames.of(id, _lit)
@@ -205,7 +206,7 @@ func _wet(x: float) -> void: for m: ShaderMaterial in [w.garden._wet, w.fx._dust
 func _blood(dt: float) -> void:
 	var on: bool = f.here("blood"); var was := _red; _red = move_toward(_red, float(on), dt / REDDENS); if was != _red: _wet(_red)
 	if on: _spots = f.seen.springs
-	if not on and _red <= 0.0 and _thrown.is_empty(): _spots = []; _heal = [0.0, 0.0, 0.0]; _done.clear(); if _wood.drawn(): _wood.close()
+	if not on and _red <= 0.0 and _thrown.is_empty(): _spots = []; _heal = [0.0, 0.0, 0.0]; _done.clear(); if not _wood.idle(): _wood.close()
 	if not on and _red <= 0.0 and _thrown.is_empty(): return
 	var spots := PackedVector4Array()
 	for i in mini(3, _spots.size()):

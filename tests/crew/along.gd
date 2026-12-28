@@ -26,7 +26,8 @@ func _same(b, most: float) -> void:
 	for r: Array in seen:
 		while i < _own.size() - 2 and _own[i + 1][0] < r[0]: i += 1
 		var u: Array = _own[i]; var v: Array = _own[i + 1]; if r[0] < u[0] or r[0] > v[0]: continue
-		n += 1; var d := (u[1] as Vector3).lerp(v[1], inverse_lerp(u[0], v[0], r[0])).distance_to(r[1]); if r[2]: gap = maxf(gap, d); gaps += 1; else: far = maxf(far, d)
+		n += 1; var d := (u[1] as Vector3).lerp(v[1], inverse_lerp(u[0], v[0], r[0])).distance_to(r[1]); if r[2]: gap = maxf(gap, d); gaps += 1; continue
+		far = maxf(far, d)
 	for k in _own.size() - 1: way += _own[k][1].distance_to(_own[k + 1][1])
 	b.ok(n - gaps > 200 and far < most, "over %.0f m they sat where the driver sees them: %.2f m off at most in %d pictures. Where they had to guess: %.2f m in %d" % [way, far, n, gap, gaps])
 

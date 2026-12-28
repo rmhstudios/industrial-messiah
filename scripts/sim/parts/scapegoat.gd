@@ -65,7 +65,7 @@ func tick(dt: float) -> void:
 	time_left -= dt; var p := _goat(); if time_left <= 0.0 or not s.rules.pranks or p and p.out: _fall()
 ## Where the goat is and how far raiders come for them, nearer than anything else. No reach: nobody to be had.
 func bait() -> Vector3:
-	var p := _goat() if goat != "" else null; return Vector3(p.pos.x, p.pos.z, Data.GOAT.near) if p and p.fair and p.dead <= 0.0 and p.vehicle == 0 else Vector3(0, 0, -1)
+	var p := _goat() if goat != "" else null; return Vector3(p.pos.x, p.pos.z, Data.GOAT.near) if p and p.fair and p.dead <= 0.0 and p.vehicle == 0 and p.on <= 0 else Vector3(0, 0, -1)
 ## What a wound of theirs is multiplied with, and a blow.
 func ward(p: Sim.P) -> float: return Data.GOAT.ward if _is(p) else 1.0
 func might(p: Sim.P) -> float: return Data.GOAT.might if _is(p) else 1.0

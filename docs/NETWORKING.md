@@ -16,6 +16,8 @@ ENet over UDP 24545, up to 8 players. **Rule: nothing a player does may wait for
 | Whom your jawbone meets | Your machine, by what you see. The host takes the lists and refuses who rests or wants no pranks |
 | Whether that blow was parried | The machine of whoever was struck. The host waits `Data.JAWBONE.answer` seconds for its word, then the blow is forgotten |
 | Whether you pin bells from behind, on broken steps | Your machine. The host checks that you are close |
+| Whether a serpent swallows you or you rolled out of its jaws | The machine of whoever is bitten. The host waits 3 seconds for its word, then the bite is forgotten |
+| How long you knelt to raise somebody or to make a serpent cough | Your machine. The host checks where you are, and whether an enemy is too near |
 | Where you are while a friend carries you or you sit on something | What holds you. The host ignores the place you send, but still takes view and pose |
 | Everything else | The host |
 
@@ -78,8 +80,12 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 | client to host | `thorns [ids]`: those your blow cleared, by what you see. They are gone at once, and stand again if the host has not said so after 3 s. It takes at most three of them, within 8 m of you | after a blow that met one | 0, reliable |
 | both | `look`: what somebody looks like, the bytes of `Look` | when it changes, at most twice a second, the last one always (`World.wear`) | 0, reliable |
 | host to client | buildings, effects, toasts, spice changes | when they happen | 0, reliable |
+| host to client | the belly: `gulp [serpent, reach]`, only to whoever stands in its jaws. `reach`: metres they get, 0 out of a vehicle, where nobody can roll. To all: `swallowed [peer, serpent]`, `writhe [serpent, peer]`, `coughed [peer, from, v, how]` | when it happens | 0, reliable |
+| client to host | the belly: `gulped [serpent]`, it got you. `writhe []`, a blow on the wall, `cough [serpent]`, its rider has knelt long enough. See `scripts/sim/parts/jonah.gd` | on use | 0, reliable |
+| client to host | the fallen: `wake []`, `bear [peer]`, `call [peer]` once you have knelt long enough. They are set down with `set_down`. See `scripts/sim/parts/lazarus.gd` | on use | 0, reliable |
+| host to client | the fallen: `laid [peer, pos]`, once more when something was built where they lie and they had to be moved, `risen [peer, how, by]`. `how`: 1 called forth, 2 raised where they fell, 0 up in their bed | when it happens | 0, reliable |
 
-`state.parts.jawbone.rest` is `[[peer, seconds], ...]`, whom no jawbone strikes for how long. `state.parts.bells.worn` lists who wears bells, never by whom.
+`state.parts.jawbone.rest` is `[[peer, seconds], ...]`, whom no jawbone strikes for how long. `state.parts.bells.worn` lists who wears bells, never by whom. `state.parts.lazarus` is there while it is needed: `bodies`, who lies and waits, and `linen`, who wears it for how many seconds. Who is in a belly is no state of its own: they sit on the serpent, on a seat from 100 on.
 
 **Tablets** (`scripts/sim/parts/tablets.gd`), all on channel 0, reliable, when they happen:
 
@@ -146,7 +152,7 @@ Movement never shares a channel with reliable messages: a lost request would hol
 
 With all headers. 100 bytes of the 140 in a packet are voice. Measured by `tests/voice.sh`. Voice costs a speaker 1 to 3 % of one core, and a listener 0.2 to 0.5 % per voice.
 
-**Near and far.** Up to 9 m a voice comes from the body of the speaker at full strength, at 42 m it is gone. From 19 m on the wind carries it: thin and airy, a breath of wind around the words, a soft echo behind them, the same everywhere. A cabin between two people halves the voice and brings the wind closer. In the same vehicle there is neither.
+**Near and far.** Up to 9 m a voice comes from the body of the speaker at full strength, at 42 m it is gone. From 19 m on the wind carries it: thin and airy, a breath of wind around the words, a soft echo behind them, the same everywhere. A cabin between two people halves the voice and brings the wind closer, and so does the hide of a serpent that swallowed one of them. In the same vehicle or the same belly there is neither.
 
 **Who speaks shines.** Halo and eyes brighten with the voice (`Figures.shine`), and under the needle a small golden flame stands beside each name.
 
@@ -173,7 +179,7 @@ Light and flowing: l, m, n, y, v and one soft tap for r. No g, q, z or anything 
 
 - `tests/feel.sh`: how long actions take and how evenly others move. Before clients were trusted: 13 % stuttering frames and 200 to 225 ms per action. Now: 1 to 2 % and none.
 - `tests/voice.sh`: one speaks, two listen, one has voices off, one floods the host.
-- `tests/net.sh`: 8 clients build, fight and chat. All worlds must be identical and no guess may be left over. Then every second one lifts and throws the one before it, and the last leaves with a friend on the shoulder. Nobody may hang on who is gone, and all must be able to walk.
+- `tests/net.sh`: 8 clients build, fight and chat. All worlds must be identical and no guess may be left over. Two of them fall: one is borne by a friend, set down and lies there, the other wakes, and all must see the same. Then every second one lifts and throws the one before it, and the last leaves with a friend on the shoulder. Nobody may hang on who is gone, and all must be able to walk.
 - `tests/crew.sh [scene ...]`: a host and a guest play a scene from `tests/crew/` together. On a straight line unless `LAG` is set. Anything that two people do to each other gets a scene. What a scene can do: `tests/crew_bot.gd`.
 - `tests/goodbye.gd`: real games get SIGTERM while they play, load, knock or stand at the title, and a goodbye is lost once. A guest, a server and a game that hangs get it twice. Part of `tests/run.sh`.
 - `tests/line.gd`: one side stands still for 12 s, a guest who loads for long, a host who leaves meanwhile, and when a host counts as silent. Part of `tests/run.sh`.

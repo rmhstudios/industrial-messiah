@@ -137,7 +137,7 @@ func _into(wish: bool) -> void:
 func _afloat() -> Vector3: var b: Factory.B = w.fac.at(Factory.tile(Vector3(drift.at.x, 0, drift.at.y))); return Vector3(drift.at.x, _level(b, drift.at, drift.dir) if b and Factory.beltlike(b) else _me().pos.y, drift.at.y)
 func tip() -> String: return "hold {kneel} lie down" if _can_lie() else ""
 ## On your own feet in running water.
-func _can_lie() -> bool: var p := _me(); return p.on == 0 and p.grounded and p.hands() and p.build == "" and not busy() and _wet(p.pos)
+func _can_lie() -> bool: var p := _me(); return p.on == 0 and p.grounded and p.hands() and p.build == "" and not busy() and _wet(p.pos) and w.feature("lazarus").beside() == 0
 func _splash() -> void: var p := _me().pos; w.fx.burst("splash", p); Sfx.play("splash", p, 0.5)
 func _float(dt: float) -> void:
 	var p := _me(); _t += dt; if _t > C.stand and p.wish().length() > 0.3 and not drift.under: _stand(Vector3.UP * 2.0); return

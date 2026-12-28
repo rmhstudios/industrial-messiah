@@ -62,6 +62,7 @@ const CARRIED: i32 = 20;
 const TUMBLE: i32 = 21;
 const FLOAT: i32 = 22;
 const SMITE: i32 = 23;
+const POUND: i32 = 24; // a blow with the fist by somebody who sits
 /// What the hands hold: 0 nothing, 1 blade, 2 pan or carbine, and the player's survey lamp with its slate, rock pick and folded drumstake.
 const LAMP: i32 = 3;
 const PICK: i32 = 4;
@@ -134,7 +135,7 @@ struct Fig {
 }
 
 /// Actions that move the whole body. All others leave the legs to `walk`.
-fn whole(a: i32) -> bool { matches!(a, DODGE | DEAD | FALL | SIT | KNEEL | CARRIED | TUMBLE | FLOAT) }
+fn whole(a: i32) -> bool { matches!(a, DODGE | DEAD | FALL | SIT | POUND | KNEEL | CARRIED | TUMBLE | FLOAT) }
 /// No ground under them to rest on or to be lifted out of.
 fn hung(a: i32) -> bool { matches!(a, FALL | CARRIED | TUMBLE | FLOAT) }
 /// Something else moves them, so its speed is not theirs.
@@ -144,7 +145,7 @@ fn stance(a: i32, weapon: i32) -> [f32; 3] {
     match a { SNEAK => [0.12, 0.05, 0.10], LIGHT => [0.07, 0.06, 0.17], HEAVY => [0.11, 0.07, 0.27], SMITE => [0.10, 0.09, 0.16], BLOCK => [0.08, 0.06, 0.19], MINE => if weapon == PICK { [0.11, 0.09, 0.24] } else { [0.24, 0.12, 0.22] }, STAGGER => [0.09, 0.07, -0.20], WIND => [0.08, 0.06, 0.21], RIDE => [0.15, 0.11, 0.20], AIM => [0.05, 0.05, 0.18], CARRY => [0.07, 0.05, 0.10], _ => if weapon == 1 { [0.035, 0.03, 0.09] } else { [0.025, 0.012, 0.035] } }
 }
 /// Half life of the old motion when an action begins.
-fn quick(a: i32) -> f32 { match a { DODGE => 0.028, LIGHT => 0.030, HEAVY => 0.050, SMITE => 0.045, STAGGER => 0.035, BLOCK | DEAD | FALL | PLACE | TUMBLE => 0.055, WIND | AIM | USE => 0.075, SNEAK | KNEEL | SIT | CARRY => 0.13, CARRIED => 0.10, FLOAT => 0.16, _ => 0.095 } }
+fn quick(a: i32) -> f32 { match a { DODGE => 0.028, LIGHT => 0.030, HEAVY => 0.050, SMITE | POUND => 0.045, STAGGER => 0.035, BLOCK | DEAD | FALL | PLACE | TUMBLE => 0.055, WIND | AIM | USE => 0.075, SNEAK | KNEEL | SIT | CARRY => 0.13, CARRIED => 0.10, FLOAT => 0.16, _ => 0.095 } }
 
 /// Everybody has a way of moving: a number from -1 to 1 for each trait, always the same for the same person.
 fn habit(f: &Fig, k: u32) -> f32 { hash(f.seed.wrapping_mul(31).wrapping_add(k)) * 2.0 - 1.0 }
@@ -200,7 +201,8 @@ fn upper(f: &Fig, r: &mut [[f32; 3]; J]) -> Vector3 {
             let tuck = 0.55 * top + 0.38 * down + 0.10 * up; let (l, q) = (tuck + 0.12 + g * (0.42 - 0.22 * down), tuck - 0.12 - g * (0.42 - 0.22 * down)); r[LEGL][0] = l + w.sin() * 0.3 * long; r[LEGR][0] = q - w.sin() * 0.3 * long; let bend = 0.18 * up + 1.10 * top + 0.62 * down; r[SHINL][0] = -bend - (-g).max(0.0) * 0.55 - 0.1; r[SHINR][0] = -bend - g.max(0.0) * 0.55 - 0.1; r[LEGL][2] = -0.05; r[LEGR][2] = 0.05;
             let toe = -0.75 * up - 0.40 * top + 0.06 * down; r[14][0] = toe; r[15][0] = toe - 0.08; let open = 0.35 * up + 0.55 * top + 0.80 * down + 0.4 * long; r[ARML] = [0.75 * up + 0.35 * top + 0.45 * down - g * 0.45 + w.sin() * 0.3 * long, 0.0, -open + w.cos() * 0.25 * long]; r[ARMR] = [0.65 * up + 0.35 * top + 0.40 * down + g * 0.45 - w.sin() * 0.3 * long, 0.0, open + w.cos() * 0.25 * long]; r[FOREL][0] = 0.95 - 0.35 * down; r[FORER][0] = 0.85 - 0.30 * down;
             r[TORSO] = [0.02 * up - 0.16 * top - 0.26 * down, g * 0.16, 0.0]; r[HEAD][0] = 0.10 * up - 0.12 * down; r[BODY][0] = -0.45 * s(16.0, 34.0, flat(f.vel).length()); if f.tool != 0 { r[W1][0] = -0.55; r[W2][0] = -0.7; } }
-        SIT => { off.y = -0.5; r[LEGL][0] = 1.45; r[LEGR][0] = 1.45; r[SHINL][0] = -1.3; r[SHINR][0] = -1.3; r[ARML][0] = 0.8; r[ARMR][0] = 0.8; r[FOREL][0] = 0.6; r[FORER][0] = 0.6; r[TORSO][0] = b * 0.02; }
+        SIT | POUND => { off.y = -0.5; r[LEGL][0] = 1.45; r[LEGR][0] = 1.45; r[SHINL][0] = -1.3; r[SHINR][0] = -1.3; r[ARML][0] = 0.8; r[ARMR][0] = 0.8; r[FOREL][0] = 0.6; r[FORER][0] = 0.6; r[TORSO][0] = b * 0.02;
+            if f.anim == POUND { let k = s(0.0, 0.10, t); let h = s(0.10, 0.17, t); let o = s(0.24, 0.50, t); let (k, h) = (k * (1.0 - h), h * (1.0 - o)); r[TORSO] = [0.06 * k - 0.22 * h, 0.55 * h - 0.50 * k, 0.0]; r[HEAD][1] = -(r[TORSO][1]) * 0.8; r[ARMR] = [0.8 - 0.55 * k + 0.95 * h, 0.0, 0.10 + 0.35 * k]; r[FORER][0] = 0.6 + 1.30 * k - 0.50 * h; } }
         KNEEL => { off.y = -0.47; r[LEGL][0] = 0.12; r[SHINL][0] = -1.72; r[14][0] = -0.2; r[LEGR][0] = 1.45; r[SHINR][0] = -1.45; r[15][0] = 0.0; r[TORSO][0] = -0.33 + b * 0.015; r[HEAD][0] = -0.35; r[ARML] = [1.0, -0.5, 0.0]; r[ARMR] = [1.0, 0.5, 0.0]; r[FOREL][0] = 1.2; r[FORER][0] = 1.2;
             if f.tool == STAKE { let k = s(0.10, 0.34, t); let p = s(0.40, 0.60, t); let w = (t * 34.0).sin() * 0.02 * p; let p = if f.eyes.is_some() { p * 0.62 } else { p }; r[TORSO][0] = -0.30 - 0.22 * p; r[ARMR] = [mix(0.9, 1.45, k) - 0.55 * p, 0.10 + w, 0.0]; r[FORER][0] = mix(1.0, 0.75, k) - 0.35 * p; r[W2][0] = mix(-0.9, -0.61, k) + 0.85 * p; r[ARML] = [mix(0.9, 1.45, k) - 0.55 * p, -0.62, 0.0]; r[FOREL][0] = mix(1.0, 0.75, k) - 0.35 * p; } }
         CARRY => { r[TORSO][0] = -0.10 + b * 0.012; r[TORSO][1] *= 0.5; r[TORSO][2] -= 0.06; r[HEAD][2] = -0.10; r[ARML] = [-0.15 + b * 0.012, -0.94, -0.98]; r[FOREL] = [1.74, 0.0, 0.0]; }   // one arm round their knees, the back against the weight
@@ -321,7 +323,7 @@ impl Fig {
         for j in 0..J { if j != CAPE { q[j] = self.blend[j].run(goal[j], changed, half, dt); } }
         // Drawn on twos: a pose stands for a twelfth of a second. The way through the world, the feet on it and the view never
         // wait, and a blow is drawn on ones, or it would have no weight.
-        let ones = match self.anim { LIGHT => self.t < 0.20, HEAVY => self.t > 0.26 && self.t < 0.42, SMITE => self.t > 0.20 && self.t < 0.38, DODGE | TUMBLE => true, STAGGER => self.t < 0.08, DEAD => self.t < 0.05, _ => false };
+        let ones = match self.anim { LIGHT | POUND => self.t < 0.20, HEAVY => self.t > 0.26 && self.t < 0.42, SMITE => self.t > 0.20 && self.t < 0.38, DODGE | TUMBLE => true, STAGGER => self.t < 0.08, DEAD => self.t < 0.05, _ => false };
         if !drawn && !ones && !changed { for j in 0..J { if full || !LEG.iter().flatten().any(|&l| l == j) { q[j] = self.held[j]; } } } self.held = q;
 
         // Hips no higher than both planted feet can reach.
@@ -501,7 +503,7 @@ impl NativeFigures {
     #[func]
     fn limbs(&self, p: Vector3, reach: f32) -> PackedFloat32Array {
         let mut r = vec![]; for (i, f) in self.f.iter().enumerate() {
-            if !f.alive || borne(f.anim) || f.anim == SIT || (f.pos - p).length_squared() > reach * reach { continue; } let w = Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(f.scale, f.scale, f.scale)), f.pos + Vector3::UP * f.step_y.x); let mut add = |j: usize, p: Vector3, wide: f32| r.extend_from_slice(&[(i * 16 + j) as f32 + if j >= 6 { 4096.0 } else { 0.0 }, p.x, p.y, p.z, wide]);
+            if !f.alive || borne(f.anim) || matches!(f.anim, SIT | POUND) || (f.pos - p).length_squared() > reach * reach { continue; } let w = Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.face.x) * Basis::from_scale(Vector3::new(f.scale, f.scale, f.scale)), f.pos + Vector3::UP * f.step_y.x); let mut add = |j: usize, p: Vector3, wide: f32| r.extend_from_slice(&[(i * 16 + j) as f32 + if j >= 6 { 4096.0 } else { 0.0 }, p.x, p.y, p.z, wide]);
             for (n, (shin, foot)) in [(SHINL, 14), (SHINR, 15)].into_iter().enumerate() { let (a, b) = (w * (f.out[shin] * v3(PIVOT[shin])), w * (f.out[foot] * v3(PIVOT[foot]))); add(n, b, 0.10); add(n + 2, a.lerp(b, 0.5), 0.09); } add(4, w * (f.out[TORSO] * Vector3::new(0.0, 1.0, 0.0)), 0.20);
             for (n, (j, x)) in [(FOREL, -0.24), (FORER, 0.24)].into_iter().enumerate() { add(6 + n, w * (f.out[j] * Vector3::new(x, 0.84, -0.03)), 0.08); }
             if f.weapon == 1 && f.hand.is_finite() { for (n, l) in [0.28f32, 0.47, 0.66].into_iter().enumerate() { add(8 + n, f.hand * Vector3::new(0.0, 0.0, -l), 0.05); } }
@@ -552,7 +554,8 @@ impl NativeFigures {
         }
         self.parts = parts;
         // Capes hang from the finished pose. The ground under each one is taken as a plane, so they can run side by side.
-        let mut work: Vec<_> = hang.iter().map(|&(i, slot, root)| { let p = root.origin; let (a, b, c) = (ground(p.x, p.z), ground(p.x + 0.6, p.z), ground(p.x, p.z + 0.6)); (i, slot, root, [p.x, p.z, a, (b - a) / 0.6, (c - a) / 0.6], self.capes[i].take().unwrap_or_else(|| Box::new(Cape::new()))) }).collect();
+        let mut work: Vec<_> = hang.iter().map(|&(i, slot, root)| { let p = root.origin; let (a, b, c) = (ground(p.x, p.z), ground(p.x + 0.6, p.z), ground(p.x, p.z + 0.6)); let (a, b, c) = if a > p.y + 3.0 { (p.y - 1.5, p.y - 1.5, p.y - 1.5) } else { (a, b, c) };   // down there, in the belly of a serpent, the ground is a ceiling
+                (i, slot, root, [p.x, p.z, a, (b - a) / 0.6, (c - a) / 0.6], self.capes[i].take().unwrap_or_else(|| Box::new(Cape::new()))) }).collect();
         let figs: Vec<([Transform3D; J], f32)> = work.iter().map(|w| (self.f[w.0].out, self.f[w.0].scale)).collect(); let wind = self.wind; let dt = dt.clamp(0.0, 0.1);
         let mut rows: Vec<&mut [f32]> = self.sheet[POINTS * 4..].chunks_mut(POINTS * 4).take(work.len()).collect();
         work.par_iter_mut().zip(figs.par_iter()).zip(rows.par_iter_mut()).for_each(|((w, f), row)| { let h = if (w.2.origin - cam).length_squared() < 100.0 { crate::cloth::STEP } else { crate::cloth::STEP * 2.0 }; w.4.step(&f.0, w.2, f.1, wind, w.3, dt, h); w.4.write(w.2, row); });

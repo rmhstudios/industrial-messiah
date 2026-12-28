@@ -184,5 +184,7 @@ func test_lazarus() -> void:
 - **A horn frees when it is blown**, not while it still sounds: the horn that called the serpent would otherwise free everybody in the same second.
 - **Bells win over the belly:** somebody whom feature 04's bells already spare is not swallowed.
 - **When nobody living is left outside or inside but the swallowed one**, they are on land at once and do not wait out the 50 s.
+- **When all who live are swallowed**, in one serpent or several, each is a friend of the other and yet nobody can help. They are let out after `Data.LAZARUS.soon`, the 8 s of a lone player who fell, counted from the moment the last one outside was gone; whoever has less left keeps less. A pair side by side is normally swallowed together, and would have sat there for 50 s. Somebody who comes in the meantime gives the time back, somebody who lies outside does not count.
+- **"Wake in your bed" is offered after 1 s** (`Data.LAZARUS.offer`), not at any time: the key is pressed a lot in a fight, and the pack would be gone.
 - **A body lying within 8 m of a bed** can be called forth without being on a shoulder at that moment: whoever set it down first did the same work.
 - **On the shore** they come out at the edge of the rock that is nearest to the serpent, up to 200 m away. The serpent does not swim there first.

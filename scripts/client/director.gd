@@ -92,6 +92,8 @@ func start() -> void:
 	if a.shot == "sold": _sold(); return
 	if a.shot == "smite": _smite(); return
 	if a.shot == "bells": _bells(); return
+	if a.shot in ["belly", "bulge"]: _jonah(); return
+	if a.shot == "linen": _linen(); return
 	if a.shot == "stream": _stream(); return
 	if a.shot == "ui": _ui(); return
 	if a.shot == "carve": _carving(); return
@@ -429,6 +431,67 @@ func _fruit() -> void:
 	if a.shot == "fruit_eat": f.use(p.target); while f.hold < Data.FRUIT.hold * 0.5 - 0.4: await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true; for i in 12: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out); print("SHOT ", a.shot); get_tree().quit()
+## `--shot belly`: swallowed with a friend, through your own eyes and with the real rules: across, the throat, a blow on the wall, the lamp above. `--shot bulge`: a serpent
+## with somebody in it beside an empty one, from 40 and 60 m, the cough, the flight, and who comes out of it. `--who 3,8` dresses the two, `--only` takes just some pictures.
+func _jonah() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; var c := _flat(s); var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false); var who := String(a.get("who", "3,8")).split_floats(","); s.worm_cd = 1e9; s.raid_t = 1e9; s.threat = -1e9; s.gear = {}
+	Settings.profile.look = Look.to_text(Look.any(int(who[0]))); w.ents.dress(w.my_id); var b := s.join(2, "Benjamin"); b.guise = Look.any(int(who[1])); w.looks[2] = b.guise; var o := s.join(3, "Ilyra"); o.guise = Look.any(5); w.looks[3] = o.guise; var line := []; var air := [Vector3.ZERO, false]
+	var step := func(sec: float) -> void:
+		var e := t + sec; while t < e - 0.001:
+			RenderingServer.render_loop_enabled = t > e - 0.17; b.stamp = s.time; o.stamp = s.time; var dt := get_process_delta_time(); for q in line: q[1] += dt; q[0].pos = q[2] + Vector2(-sin(q[0].yaw), -cos(q[0].yaw)) * q[1] * 4.0; q[0].yaw = q[3]
+			if air[1]: air[0].y -= Player.G * dt; b.pos += air[0] * dt; b.anim = Figures.TUMBLE; var g := w.terrain.height(b.pos.x, b.pos.z); if b.pos.y < g: b.pos.y = g; air[1] = false; b.anim = 0
+			if a.shot == "bulge": for k in w.garden._f: if k.x > 3 and k.x < 7: for m in w.garden._f[k].nodes: m.visible = false
+			await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+	var snap := func(n: String) -> void:
+		if only and not n in only: return
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % n); print("SHOT jonah ", n)
+	var worm := func(at: Vector2) -> Sim.Ent: var e := s.spawn("worm", at); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; return e
+	if a.shot == "belly":   # out of a real bite, as players see it: its body still comes up through where the room hangs
+		p.control = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; p.pos = w.terrain.at(c); w.tv.update(p.pos, 0.0); o.pos = w.terrain.at(c + Vector2(70, 0)); b.pos = w.terrain.at(c + Vector2(1.5, 0.5)); await step.call(1.5); var e: Sim.Ent = worm.call(c); e.state = "emerge"
+		var late := t + 4.0; while p.on == 0 and t < late: b.stamp = s.time; await get_tree().process_frame
+		if p.on == 0: print("SHOT jonah: not swallowed"); get_tree().quit(1); return
+		s.request(2, "gulped", [e.id]); b.anim = Figures.SIT; await step.call(0.2); await snap.call("open"); for i in 15: await step.call(1.0); await snap.call("s%02d" % (i + 1))
+		for q in [["friend", 0.0, -0.05], ["throat", 0.42, 0.02], ["left", 1.3, 0.0], ["right", -1.2, 0.0], ["lamp", 0.1, 0.75], ["floor", 0.0, -0.8]]: var y: float = w.feature("jonah").seat(p.on, p.seat).basis.get_euler().y + q[1]; p.yaw = y; p.body_yaw = y; p.pitch = q[2]; await step.call(0.4); await snap.call(q[0])
+		p.yaw = w.feature("jonah").seat(p.on, p.seat).basis.get_euler().y; p.pitch = -0.05; w.feature("jonah").press(); await step.call(0.2); await snap.call("blow"); await step.call(0.6)
+		w.feature("jonah")._throw(p.on); b.anim = Figures.POUND; await step.call(0.13); await snap.call("friend_blow"); b.anim = Figures.SIT; await step.call(0.8); s.parts.jonah.out(e.id, "wound"); await step.call(0.12); await snap.call("cough"); await step.call(0.5); await snap.call("flight"); get_tree().quit(); return
+	var low := INF   # the flattest wide field, without trees: both of them have to be seen from end to end
+	for i in 6000:
+		var q := Vector2.from_angle(i * 2.4) * (150.0 + i * 0.2); var u := INF; var v := -INF
+		for k in 30: var h := w.terrain.height(q.x - 40.0 + 30.0 * (k % 6), q.y - 20.0 + 22.0 * (k / 6)); u = minf(u, h); v = maxf(v, h)
+		if v - u < low and u > 3.0: low = v - u; c = q
+	var yaw := PI * 0.5; var full: Sim.Ent = worm.call(c + Vector2(20, 14)); var free: Sim.Ent = worm.call(c + Vector2(20, -16)); full.yaw = yaw; free.yaw = yaw; line = [[full, 0.0, full.pos, yaw], [free, 0.0, free.pos, yaw]]
+	p.pos = w.terrain.at(c + Vector2(0, 60)); s.players[1].pos = p.pos; w.hud.visible = o_hud(); p.camera_owned = false; p.first_person = false; w.tv.update(p.pos, 0.0); o.pos = w.terrain.at(c + Vector2(60, 40)); b.pos = w.terrain.at(c + Vector2(18, 14)); await step.call(0.5)
+	s.parts.jonah._takes(b, full, 0.0); s.request(2, "gulped", [full.id]); b.anim = Figures.SIT; var see := func(far: float, lens: float) -> void: var m := Vector2(full.pos.x + 42.0, c.y); var q := w.terrain.at(m + Vector2(0, 0.8) * far); cam.fov = lens; cam.look_at_from_position(q + Vector3.UP * far * 0.6, w.terrain.at(m) + Vector3.UP * 2.0)
+	await step.call(6.0); see.call(40.0, 60.0); await step.call(0.1); await snap.call("40"); see.call(60.0, 60.0); await step.call(0.1); await snap.call("60"); see.call(60.0, 75.0); w.feature("jonah")._throw(full.id); await step.call(0.12); await snap.call("writhe"); await step.call(0.5)
+	see.call(45.0, 75.0); s.parts.jonah.out(full.id, "horn"); air[0] = Vector3(-sin(yaw), 0, -cos(yaw)) * sqrt(Data.JONAH.cough * Data.JONAH.cough - 6.9 * 6.9) + Vector3.UP * 6.9; air[1] = true
+	for i in 5: await step.call(0.1 if i == 0 else 0.2); await snap.call("cough_%d" % i)
+	while air[1]: await step.call(0.1)
+	line = []; await step.call(0.8)
+	for q in [["front", 0.0], ["back", PI]]: cam.fov = 40.0; var d := Vector3(-sin(b.yaw + q[1]), 0, -cos(b.yaw + q[1])); cam.look_at_from_position(b.pos + d * 3.6 + Vector3.UP * 1.6, b.pos + Vector3.UP * 0.95); await step.call(0.5); await snap.call("slime_" + q[0])
+	get_tree().quit()
+## `--shot linen`: a fallen friend on the grass, on your shoulder, called forth beside a bed, in linen from all sides, and yourself as a body from above. `--who 3,8`, `--only`.
+func _linen() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; var c := _flat(s); var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false); var who := String(a.get("who", "3,8")).split_floats(","); s.worm_cd = 1e9; s.raid_t = 1e9; var f := w.feature("lazarus"); var me: Sim.P = s.players[w.my_id]
+	Settings.profile.look = Look.to_text(Look.any(int(who[0]))); w.ents.dress(w.my_id); var b := s.join(2, "Benjamin"); b.guise = Look.any(int(who[1])); w.looks[2] = b.guise
+	var step := func(sec: float) -> void:
+		var e := t + sec; while t < e - 0.001: RenderingServer.render_loop_enabled = t > e - 0.17; b.stamp = s.time; await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+	var snap := func(n: String) -> void:
+		if only and not n in only: return
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % n); print("SHOT linen ", n)
+	var view := func(from: Vector3, to: Vector3, lens := 40.0) -> void: p.camera_owned = false; p.first_person = false; p._in = 0.0; cam.fov = lens; cam.look_at_from_position(from, to)
+	var bed := Factory.tile(w.terrain.at(c)) + Vector2i(1, -1); s.fac.add("bed", bed, 0)
+	for q: Factory.B in s.fac.all.values(): if q.type == "bed" and not w.fac.all.has(q.id): w.placed([q.id, q.type, q.pos, q.rot, q.hp, "", ""], false)
+	p.control = true; p.pos = w.terrain.at(c + Vector2(-14, 0)); p.yaw = -PI * 0.5; p.body_yaw = p.yaw; p.pitch = -0.75; p.weapon = 0; b.pos = w.terrain.at(c + Vector2(-12.4, 0.2)); b.yaw = 0.6; b.pack = {plate = 8}; w.tv.update(p.pos, 0.0); await step.call(1.0); s.kill_player(b); w.hud.visible = false; view.call(b.pos + Vector3(1.6, 3.0, 2.6), b.pos); await step.call(3.5); await snap.call("body")
+	w.hud.visible = true; p.camera_owned = true; p.first_person = true; p._in = 1.0; await step.call(0.8); await snap.call("aim"); _key(KEY_C, true); await step.call(4.0); await snap.call("raise"); _key(KEY_C, false); await step.call(0.3)
+	p.command("use"); _key(KEY_W, true); await step.call(1.0); w.hud.visible = false; view.call(p.pos + Vector3(0.5, 2.4, 4.0), p.pos + Vector3.UP * 0.9); await step.call(0.03); await snap.call("bear"); _key(KEY_W, false)
+	p.pos = w.terrain.at(c + Vector2(0, 0.5)); await step.call(0.4); _key(KEY_C, true); await step.call(1.0); w.hud.visible = true; view.call(p.pos + Vector3(-2.2, 1.5, 3.6), p.pos + Vector3(0.6, 0.7, 0), 45.0); await step.call(0.1); await snap.call("kneel"); p.camera_owned = true; p.first_person = true; p._in = 1.0
+	var late := t + 4.0; while b.dead > 0.0 and t < late: await step.call(0.05)
+	_key(KEY_C, false); b.anim = Figures.KNEEL; w.hud.visible = false; view.call(b.pos + Vector3(2.4, 1.5, 3.4), b.pos + Vector3.UP * 0.8); await step.call(0.4); await snap.call("rise"); b.anim = 0; b.pos = w.terrain.at(c + Vector2(-5, 5)); b.yaw = 0.0; b.look = 0.0; p.pos = w.terrain.at(c + Vector2(-5, -9)); await step.call(1.2)
+	for q in [["front", 0.35, 3.2, 40.0], ["back", PI + 0.35, 3.2, 40.0], ["head", 0.3, 1.5, 34.0], ["far_front", 0.0, 10.0, 60.0], ["far_back", PI, 10.0, 60.0]]:
+		var d: Vector3 = Vector3(-sin(q[1]), 0.0, -cos(q[1])) * q[2]; var up: float = 1.62 if q[0] == "head" else 0.95; view.call(b.pos + d + Vector3.UP * (up + 0.35), b.pos + Vector3.UP * up, q[3]); await step.call(0.4); await snap.call(q[0])
+	p.pos = w.terrain.at(c + Vector2(-9, 0)); p.camera_owned = true; p.first_person = true; p._in = 1.0; p.yaw = 0.4; b.pos = w.terrain.at(c + Vector2(-9, 6)); w.hud.visible = true; await step.call(0.5); s.kill_player(me); await step.call(2.6); await snap.call("own"); p.command("use"); await step.call(0.3); await snap.call("woke"); get_tree().quit()
 ## `--shot sold`: somebody on your shoulder, in the air, in a stream, and you on theirs, all through the real rules. `--who 3,8` dresses the two,
 ## `--only carry,throw,bar,float,burrow` takes just those.
 func _sold() -> void:
@@ -668,7 +731,7 @@ func _mesa() -> Vector3:
 	return best
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "carve", "dye", "glide"] + FRUIT.keys(): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "belly", "bulge", "linen", "carve", "dye", "glide"] + FRUIT.keys(): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

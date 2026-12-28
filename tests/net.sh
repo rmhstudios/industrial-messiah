@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dedicated server plus N headless clients (default 8) behind lag_proxy.py (150 ms ping, uneven, 2 % lost. LAG=0 JITTER=0 LOSS=0 for none). Everyone builds, walks, fights and chats, then all worlds must match. At the end they carry each other, and one leaves with a friend on the shoulder.
+# Dedicated server plus N headless clients (default 8) behind lag_proxy.py (150 ms ping, uneven, 2 % lost. LAG=0 JITTER=0 LOSS=0 for none). Everyone builds, walks, fights and chats, then all worlds must match. Two fall on the way: one is borne by a friend and lies until the worlds were compared, the other wakes. At the end they carry each other, and one leaves with a friend on the shoulder.
 cd "$(dirname "$0")/.."; N=${1:-8}; P=${PORT:-24590}; G=${GODOT:-godot}; D=$(mktemp -d); PIDS=()
 $G --headless --path . --max-fps 60 -- --nosave --server x --port $P --crew 1 --rich x --giants x > "$D/server.log" 2>&1 & SRV=$!
 for i in $(seq 60); do grep -q "SERVER listening" "$D/server.log" && break; sleep 0.25; done
@@ -17,6 +17,8 @@ if len({x['looks'] for x in r})>1: bad.append('people look different to each oth
 if any(x['late'] for x in r): bad.append(f"looks that never arrived: {[x['late'] for x in r]}")
 if any(x['guesses'] for x in r): bad.append(f"guesses never settled: {[x['guesses'] for x in r]}")
 if any(x.get('attached') for x in r): bad.append(f"somebody hangs on who is gone: {[x.get('attached') for x in r]}")
+if any(x['lying']!=int(n>4) for x in r): bad.append(f"fallen, one is: {[x['lying'] for x in r]}")
+if n>4 and not any(x.get('bore') for x in r): bad.append('nobody was borne')
 if any(x.get('moved',9)<1 for x in r): bad.append(f"somebody cannot walk: {[x.get('moved') for x in r]}")
 if n>1 and (any(x['lifts'] and not x['lifted'] for x in r) or n%2==0 and not any(x.get('left') for x in r)): bad.append(f"nobody lifted: {[x.get('lifted') for x in r]}")
 errs=[l for f in glob.glob(d+'/*.log') for l in open(f) if re.search('SCRIPT ERROR|handle_crash|^ERROR',l) and 'leaked' not in l and 'still in use' not in l]

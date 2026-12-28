@@ -7,6 +7,7 @@ const RAIL := 1.0; const STEP := 0.55; const SLIDE := 9.0   ## the balustrade, l
 const TOP_AXES := Vector2(9.58, 15.82); const SHELL_AXES := Vector2(17.2, 28.4); const MIDDLE := 2.6   ## half axes of garden and shell, z of their middle
 const STAIR_X := Vector2(1.4, 3.8)
 const STAIR: Array[Vector2] = [Vector2(38.2, 0.3), Vector2(28.6, 12.0), Vector2(26.4, 14.3), Vector2(24.2, 15.9), Vector2(21.8, 17.0), Vector2(19.2, 17.9), Vector2(17.0, 18.05), Vector2(16.4, 17.75)]   ## z and height, from the tail up, over the rim and down into the garden
+const LADDER := Vector3(2.6, 0.3, 38.22)   ## where it is tied to the lowest step. It hangs from there to the ground, however far that is
 const POSTS: Array[Vector3] = [Vector3(0, -9.7, 2.6), Vector3(-8.3, -2.5, 0.3), Vector3(8.3, -2.5, 0.3), Vector3(-8.3, 7.6, 0.3), Vector3(8.3, 7.6, 0.3), Vector3(-4.6, -9.6, 0.3), Vector3(4.6, -9.6, 0.3), Vector3(-4.5, 13.9, 0.6), Vector3(4.5, 13.9, 0.6), Vector3(-8.2, 2.6, 0.6), Vector3(8.2, 2.6, 0.6)]   ## x, z and radius: temple, trees, rings
 static var FULL := "It bears no more than %d pieces" % Data.VILLAGE.pieces
 const FLOORS := 70   ## ids up to here are the deck itself: never drawn, sent, saved, counted or taken down
@@ -30,6 +31,8 @@ static func stair_y(q: Vector3) -> float:
 	if not _strip(q) or q.z > STAIR[0].x or q.z < STAIR[-1].x: return -INF
 	for i in STAIR.size() - 1: if q.z >= STAIR[i + 1].x: return remap(q.z, STAIR[i].x, STAIR[i + 1].x, STAIR[i].y, STAIR[i + 1].y)
 	return -INF
+## Is somebody up there with that place on the ladder? Behind and below the lowest step nobody stands.
+static func hangs(q: Vector3) -> bool: return q.z > STAIR[0].x or q.y < STAIR[0].y - 0.05
 static func shell_y(q: Vector3) -> float: var o := _out(q, SHELL_AXES); return 5.4 + 14.2 * sqrt(1.0 - o * o) + 0.84 if o <= 1.0 else -INF
 ## What is under the feet there, without what was built. -INF: nothing any more, the ground is far below.
 static func floor_y(q: Vector3) -> float:

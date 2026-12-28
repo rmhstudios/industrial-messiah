@@ -58,11 +58,11 @@ func _get_deck() -> Deck:
 func _hull() -> Sim.Ent: return s.giant("behemoth")
 func _ground(e: Sim.Ent, q: Vector3) -> Vector3: return Deck.world(e.pos, s.terrain.height(e.pos.x, e.pos.y), e.yaw, q)
 func _aboard(p: Sim.P, e: Sim.Ent, q: Vector3) -> void:
-	if e == null or e.sub != "behemoth" or p.dead > 0.0 or p.on or not s.afoot(p) or s._safe(p) or not q.is_finite() or _ground(e, q).distance_to(p.pos) > (LAG if s.trust else STAIRS): return
+	if e == null or e.sub != "behemoth" or p.dead > 0.0 or p.on or not s.afoot(p) or s._safe(p) or not q.is_finite() or Vector2(_ground(e, q).x, _ground(e, q).z).distance_to(p.p2()) > (LAG if s.trust else STAIRS): return   # how high it is the host does not know: on a slope the tail is far above or below where it would be on flat ground
 	p.deck = q; s.hold(p, e.id, Sim.WALKS)
 ## Somebody comes off the shoulder of a friend who walks up there, and stays there: at `at`, or beside them. False: the friend stands elsewhere.
 func set_down(q: Sim.P, by: Sim.P, at := Vector3.INF) -> bool:
-	if by.on <= 0 or by.seat != Sim.WALKS or not s.ents.has(by.on): return false
+	if by.on <= 0 or by.seat != Sim.WALKS or not s.ents.has(by.on) or Deck.hangs(by.deck): return false
 	var f: float = by.yaw - s.ents[by.on].yaw; var to := by.deck + (at - by.deck).limit_length(s.parts.carry.NEAR) if at.is_finite() else by.deck + Vector3(sin(f), 0, cos(f))
 	q.deck = deck.rest(to if Deck.on_top(to) or Deck.stair_y(to) > 0.0 else by.deck); if not s.hold(q, by.on, Sim.WALKS): return false
 	s.emit.call("aboard", [q.on, q.deck], q.peer); return true

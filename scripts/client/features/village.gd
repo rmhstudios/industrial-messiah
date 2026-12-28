@@ -69,7 +69,8 @@ func _flung(d: Array) -> void:
 func step(dt: float) -> void:
 	var p := w.player; if not p.tumbling: _said = ""
 	_leap(p, dt); _steer(p, dt); _keep(p)
-	var e: Dictionary = w.ents.view.get(w.ents.hull, {}); view.visible = e.get("node") != null; if not view.visible: return
+	var e: Dictionary = w.ents.view.get(w.ents.hull, {}); view.visible = e.get("node") != null; if not view.visible: rungs.visible = false; _long = 0.0; return
+	_let_down(e, dt); if _stale: _stale = false; view.stand(_deck.fac.all.values().filter(func(b): return b.id > Deck.FLOORS) if _deck else [])
 	view.transform = e.node.transform; if _deck == null or deck.pieces() == 0: return
 	var who: Array[Vector3] = []; if view.doors:
 		if p.decked(): who.append(q)
@@ -98,7 +99,7 @@ func _steer(p: Player, dt: float) -> void:
 # ---------------------------------------------------------------- walking on the deck
 ## Up there you are where you are on the hull, and it takes you along: `q` is what counts, and what others are told. Your view and your
 ## body turn with it, your speed is what you have on it. Nobody presses a key for getting on or off, see `reach` and `_leave`.
-const FOOT := 35.5; const LIFT := 5.0; const HALT := 1.0; const HOP := 0.2   ## z from where on one steps onto the stair, m/s at which the first step lifts you, seconds until it is tried again after a refusal, longest step in one go
+const LOW := 1.6; const LIFT := 5.0; const HALT := 1.0; const HOP := 0.2; const RIM := 18.5   ## metres the first step may be above your feet, m/s at which it lifts you, seconds until it is tried again after a refusal, longest step in one go, z behind which a hill can stand higher than stair and shell
 var q := Vector3.ZERO                                                ## where you stand, in the frame of the hull
 var _up := 0                                                         ## the hull `q` counts from. 0: you are not up there
 var _low := 0.0; var _shy := 0.0                                     ## how far your feet still are below the step, seconds until you may get on again
@@ -116,14 +117,14 @@ func place_() -> Array: return [q, _turned(), w.player.on]
 ## Up there from now on, says the host: you woke in your bed, were set down or lie there.
 func put(id: int, at: Vector3) -> void:
 	var p := w.player; if p.on != id or p.seat != Sim.WALKS: p.be_held(id, Sim.WALKS, p.pos)
-	q = at; _up = id; _low = 0.0; p.vel = Vector3.ZERO; p.grounded = true; var e: Dictionary = w.ents.view.get(id, {}); if e and e.node: _follow(e); p.hop(_is * q)
-func refused() -> void: _up = 0; _shy = HALT
+	q = at; _up = id; _low = 0.0; _down = -1.0; p.vel = Vector3.ZERO; p.grounded = true; var e: Dictionary = w.ents.view.get(id, {}); if e and e.node: _follow(e); p.hop(_is * q)
+func refused() -> void: _up = 0; _down = -1.0; _shy = HALT
 
 ## What is under the feet there, built or grown. -INF: nothing.
 func _under(at: Vector3) -> float: return maxf(Deck.floor_y(at), deck.surface(at)[0] if Deck.on_top(at) else -INF)
-## Where the stair meets the ground a slope may stand higher than its steps.
+## Where the tail stands in a slope, the slope is higher than its steps.
 func _floor(at: Vector3) -> float:
-	var f := _under(at); if at.z > 30.0 and f > -INF: var o := _is * Vector3(at.x, f, at.z); f += maxf(0.0, w.terrain.height(o.x, o.z) - o.y)
+	var f := _under(at); if at.z > RIM and f > -INF: var o := _is * Vector3(at.x, f, at.z); f += maxf(0.0, w.terrain.height(o.x, o.z) - o.y)
 	return f
 ## Height of the deck, the stair or a roof just below a place in the world, or -INF.
 func floor_at(at: Vector3) -> float:
@@ -148,11 +149,13 @@ func bed_by(at: Vector3, far: float) -> bool: return _here() and _deck != null a
 
 ## On the ground, after everything has moved: you walk up the stair, or come down on it or on the garden out of the air.
 func reach(dt: float) -> void:
-	var p := w.player; _up = 0; _shy = maxf(0.0, _shy - dt); var e: Dictionary = w.ents.view.get(w.ents.hull, {}); if e.is_empty() or e.node == null: _hull = 0; return
-	_follow(e); var at := on_deck(p.pos); if _shy > 0.0 or absf(at.x) > 20.0 or absf(at.z - 5.0) > 40.0 or at.y > 60.0: return
+	var p := w.player; _up = 0; _down = -1.0; _shy = maxf(0.0, _shy - dt); var e: Dictionary = w.ents.view.get(w.ents.hull, {}); if e.is_empty() or e.node == null: _hull = 0; return
+	_follow(e); var at := on_deck(p.pos); if _shy > 0.0 or absf(at.x) > 40.0 or absf(at.z - 5.0) > 60.0 or at.y > 60.0: return   # wider than the hull: on a slope the end of the ladder is far from under it
 	var v := drift(at); var s := Deck.stair_y(at)
 	if p.grounded:
-		if s > 0.0 and at.z > FOOT and at.y > s - 1.2 and at.y < s + 0.6 and p.wish().rotated(Vector3.UP, -_turned()).z < -0.1: _board(e, at, s - at.y, v)
+		if p.wish().rotated(Vector3.UP, -_turned()).z > -0.1: return
+		if s > 0.0 and at.z > RIM and at.y > s - LOW and at.y < s + 0.6: _board(e, at, s - at.y, v); return
+		var o := _tie().affine_inverse() * p.pos; var far := _gap(); if far > SHORT and _lies() and absf(o.x) < WIDE and absf(o.z - 0.2) < 0.8 and o.y < -0.7 and o.y > -minf(far, RUNG * RUNGS) - 1.0: _board(e, at, 0.0, v); _hold_on(minf(-o.y, minf(far, RUNG * RUNGS)))
 	elif p.vel.y < v.y:
 		var f := _under(at); if (Deck.on_top(at) or s > 0.0) and at.y < f + 2.0 and at.y > f - (1.5 if Deck.on_top(at) else 0.6): _board(e, at, 0.0, v)
 func _board(e: Dictionary, at: Vector3, low: float, v: Vector3) -> void:
@@ -165,14 +168,16 @@ func _leave() -> void:
 ## In place of what Player does on the ground.
 func walk(dt: float) -> void:
 	var p := w.player; var e: Dictionary = w.ents.view.get(p.on, {}); if e.is_empty() or e.node == null: p.vel = Vector3.ZERO; p.ground_speed = 0.0; return
-	_follow(e); if _up != p.on: q = deck.rest(on_deck(p.pos)); _up = p.on; _low = 0.0
+	_follow(e); if _up != p.on: q = deck.rest(on_deck(p.pos)); _up = p.on; _low = 0.0; _down = -1.0
 	var yaw := _turned(); var by := angle_difference(_was.basis.get_euler().y, yaw); p.yaw = wrapf(p.yaw + by, -PI, PI); p.body_yaw = wrapf(p.body_yaw + by, -PI, PI); p.vel = p.vel.rotated(Vector3.UP, by); p.dodge_dir = p.dodge_dir.rotated(Vector3.UP, by)
 	if p.dead: p.vel = Vector3.ZERO; p.ground_speed = 0.0; p.act = 0; p.pos = _is * q; return
 	if p.guide.is_valid(): p.act = 0; p.guide.call(dt); p.anim = p.manner; p.pos = _is * q; return
+	if hangs(): _climb(dt); return
 	q.y += _low; var flown := p.tumbling; var wd := Vector3.ZERO if flown else p.wish(); var way := wd.rotated(Vector3.UP, -yaw); var sneak := p.held("sneak")
 	if flown: p.vel.y -= Player.G * dt
 	else: p._stride(dt, wd, p._best(sneak), Deck.stair_y(q + way) - q.y)
 	var v := p.vel.rotated(Vector3.UP, -yaw); var free := _go((Vector3(v.x, 0, v.z) + Deck.slides(q)) * dt); if flown: p.vel = (v * free).rotated(Vector3.UP, yaw); p.ground_speed = Vector2(v.x, v.z).length()
+	if not flown and p.grounded and p.vel.y <= 0.0 and way.z > 0.1 and q.z > Deck.STAIR[0].x and Deck._strip(q) and _lies() and _gap() > SHORT: _low = 0.0; _hold_on(0.0); _climb(dt); return
 	q.y += p.vel.y * dt; var f := _floor(q); var there := _is * Vector3(q.x, maxf(f, -50.0), q.z)
 	if flown:
 		p._roll_on(dt); if q.y <= f: q.y = f; p.pos = there; p._alight()
@@ -182,7 +187,7 @@ func walk(dt: float) -> void:
 		p._face(dt, wd); p._pose(dt, sneak, wd.length() > 0.1, false, q.y - f if f > -INF else 9.0)
 	q.y -= _low; _low = move_toward(_low, 0.0, dt * LIFT); p.pos = _is * q
 	if f == -INF: p.vel += Deck.slides(q).rotated(Vector3.UP, yaw); _leave()
-	elif q.z > FOOT - 1.5 and way.z > 0.1 and p.grounded and p.pos.y < w.terrain.height(p.pos.x, p.pos.z) + 0.2: _leave()
+	elif q.z > RIM and Deck.stair_y(q) > 0.0 and way.z > 0.1 and p.grounded and p.pos.y < w.terrain.height(p.pos.x, p.pos.z) + 0.2: _leave()
 ## Along the deck in short steps, one way at a time as Player.slid does it, so that rail and walls are slid along and no step of the stair
 ## is missed. In the frame of the hull. Says which ways were free, as 1 or 0.
 func _go(mv: Vector3) -> Vector3:
@@ -201,13 +206,57 @@ func _go(mv: Vector3) -> Vector3:
 		if w.player.grounded: var f := _floor(q); if absf(f - q.y) < Deck.STEP: q.y = f
 	return free
 
+# ---------------------------------------------------------------- the ladder
+## On a hill the tail hangs in the air, so from the lowest step a ladder hangs down to the ground, however far that is, and straight down
+## however the hull leans. Whoever walks into it climbs: towards the hull is up, away from it is down. `_down` is what counts there.
+const RUNG := 0.4; const RUNGS := 110; const SHORT := 1.0; const WIDE := 1.5; const BACK := 0.38   ## metres from rung to rung, how many there are, up to how many metres one simply steps, how far to its side it is still grasped, how far behind it a body hangs
+const CLIMB := 3.2; const ROLL := 14.0; const GRASP := 6.0                       ## m/s: hand over hand, letting it down and rolling it up, coming to its middle
+var rungs: MultiMeshInstance3D; var _down := -1.0; var _slack := Vector3.ZERO   ## metres from the lowest step to your feet, below 0: you are not on it. What is left of the way to its middle
+var _long := 0.0; var _trod := 0.0                                              ## how far it hangs down now, metres since a rung was heard
+func hangs() -> bool: return _down >= 0.0
+## Where it is tied. Z points away from the hull.
+func _tie(x := _is) -> Transform3D: var r := Vector3(x.basis.x.x, 0, x.basis.x.z).normalized(); return Transform3D(Basis(r, Vector3.UP, r.cross(Vector3.UP)), x * Deck.LADDER)
+## From there down to what one stands on.
+func _gap(x := _is) -> float: var t := _tie(x); var o := t.origin + t.basis.z * BACK; return o.y - w.player.surface(o, 0.0)[0]
+## The i-th piece of it. Every other one is turned round, so that its leaves do not hang in rows.
+static func _piece(i: int) -> Transform3D: return Transform3D(Basis(Vector3.UP, PI * (i & 1)), Vector3(0, -RUNG * i, 0)) * (Mats.model("ladder")[0].xf as Transform3D)
+func _lies() -> bool: return w.ents.high(w.ents.view[_hull]) < 0.4
+## Where a body hangs. At the upper end it leans in until it stands on the step.
+func _rung() -> Vector3: return _is.affine_inverse() * (_tie() * Vector3(0, -_down, lerpf(-0.07, BACK, smoothstep(0.0, 1.0, _down))))
+func _hold_on(down: float) -> void: _down = maxf(down, 0.0); _slack = q - _rung(); w.player.grounded = true; w.player.vel = Vector3.ZERO
+func _climb(dt: float) -> void:
+	var p := w.player; var t := _tie(); p.dodge_t = 0.0; p.kneel_t = 0.0; p.ground_speed = 0.0
+	if p.tumbling: _down = -1.0; _leave(); return   # struck: off it, and through the air as from anywhere else
+	if not p.grounded: _down = -1.0; p.vel = t.basis.z * 2.0; _leave(); _shy = 0.4; return   # a jump lets go
+	var wd := p.wish(); var by := -wd.dot(t.basis.z) * CLIMB * (1.5 if p.held("run") else 1.0) * p.pace; var was := _down; var far := _gap()
+	_down = minf(_down - by * dt, minf(far, RUNG * RUNGS) if _lies() else maxf(was, 0.0))   # lifted by a cherub it is rolled up to whoever hangs on it
+	if _down <= 0.0 and by >= 0.0: _down = -1.0; q = Vector3(clampf(q.x, Deck.STAIR_X.x, Deck.STAIR_X.y), 0, minf(q.z, Deck.STAIR[0].x - 0.05)); q.y = Deck.stair_y(q); p.vel = wd * CLIMB; p.pos = _is * q; return
+	_down = maxf(_down, 0.0); _slack = _slack.move_toward(Vector3.ZERO, GRASP * dt); q = _rung() + _slack; p.pos = _is * q; p.vel = Vector3.ZERO
+	p.body_yaw = lerp_angle(p.body_yaw, t.basis.get_euler().y, 1.0 - exp(-dt * 14.0)); p._pose(dt, false, false, false, 0.0); if p.act == 0: p.anim = Figures.CLIMB
+	_trod += absf(was - _down); if _trod > RUNG * 2.0: _trod = 0.0; Sfx.play("step_rock", p.pos, 0.25)
+	if by < -0.1 and _lies() and far - _down < 0.1: _down = -1.0; p.vel = wd * CLIMB; _leave()
+## It is let down and rolled up in time, never through the ground, and stays as long as anybody on it needs.
+func _let_down(e: Dictionary, dt: float) -> void:
+	var x: Transform3D = e.node.transform; var top := x * Deck.LADDER; var far := maxf(_gap(x), 0.0); var to := far if far > 0.8 and w.ents.high(e) < 0.4 else 0.0; if hangs(): to = maxf(to, _down + 0.8)
+	for o: Dictionary in w.ents.people.values(): if o.has("at") and o.get("act", 0) == Figures.CLIMB and EntView.frame(o.on, o.seat) == e.id: to = maxf(to, top.y - o.at.y + 0.8)
+	_long = minf(move_toward(_long, to, ROLL * dt), far); var n := clampi(floori(_long / RUNG + 0.01), 0, RUNGS); rungs.visible = n > 0; rungs.multimesh.visible_instance_count = n; rungs.transform = _tie(x)
+
+## For the ray tracer: [model/part, where] of the pieces and of every rung.
+func traced() -> Array:
+	var r := view.traced(); if not rungs.visible: return r
+	var p: Dictionary = Mats.model("ladder")[0]; for i in rungs.multimesh.visible_instance_count: r.append(["ladder/" + p.name, rungs.global_transform * _piece(i)])
+	return r
+
 # ---------------------------------------------------------------- what stands up there
 const REACH := 14.0; const TOUCH := 8.0   ## metres in which one builds and takes down, and in which a bed, a chest, shelves or the mast can be used. The host allows more
 var view: DeckView
 var _of := false; var _plan_ := ""; var _mine := {}; var _felled := {}; var _undo := {}   ## did you stand on the deck a frame ago; what you built and the host has not confirmed: id -> request; what you took down: id -> [request, row], and what of it had no number yet
 
-func _ready() -> void: view = DeckView.new(); view.w = w; view.name = "deck"; add_child(view); view.make()
-func _show() -> void: w.fac.extra.mast = _deck != null and not deck.of("mast").is_empty(); view.stand(_deck.fac.all.values().filter(func(b): return b.id > Deck.FLOORS) if _deck else [])
+func _ready() -> void:
+	view = DeckView.new(); view.w = w; view.name = "deck"; add_child(view); view.make(); rungs = Mats.multi(Mats.model("ladder")[0].mesh, RUNGS, false); rungs.name = "ladder"; rungs.visible = false; add_child(rungs)
+	for i in RUNGS: rungs.multimesh.set_instance_transform(i, _piece(i))
+var _stale := false   ## something came or went: drawn anew in the next frame, once for a whole line of pieces
+func _show() -> void: w.fac.extra.mast = _deck != null and not deck.of("mast").is_empty(); _stale = true
 ## Somebody else's piece is seen and heard to come, your own you have seen already.
 func _came(b: Factory.B, loud: bool) -> void:
 	_show(); if not loud: return
@@ -326,22 +375,26 @@ class DeckView extends Node3D:
 		var d: Dictionary = Data.BUILDINGS[type]; var l: int = d.layer if d.kind == "shell" else -1
 		var c := Vector2(t) * 2.0 + (Vector2.ONE * float(d.size) if l < 2 else Vector2(0, 1) if rot & 1 == 0 else Vector2(1, 0))
 		return Transform3D(Basis(Vector3.UP, BuildView.yaw(rot if l < 0 else rot & 1 if l == 2 else 0)), Deck.AT + Vector3(c.x, Deck.Y + (Data.ROOM_H if l == 1 else 0.0), c.y))
+	var fresh := true                  ## write all of it, not only the kinds that changed
 	func make() -> void:
 		visible = false
 		for k: String in Deck.kinds():
 			var s := {parts = Mats.model(k), nodes = [], ids = [], own = -1}; sets[k] = s; s.own = s.parts.find_custom(func(p): return p.name == "head" or p.name == "leaf")
 			for p in s.parts: var n := Mats.multi(p.mesh, Data.VILLAGE.pieces); n.visible = false; add_child(n); s.nodes.append(n)
 		for i in 2: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.80, 0.56); l.omni_range = 9.0; l.omni_attenuation = 1.3; add_child(l); lamps.append(l)
-	func reset() -> void: young.clear(); eyes.clear(); doors.clear(); at.clear()
+	func reset() -> void:
+		fresh = true; for k in sets: sets[k].ids = []
+		young.clear(); eyes.clear(); doors.clear(); at.clear()
 	func forget(id: int) -> void: young.erase(id); eyes.erase(id); doors.erase(id); at.erase(id)
 	func stand(l: Array) -> void:
-		for k in sets: sets[k].ids = []
+		var had := {}; for k in sets: had[k] = sets[k].ids; sets[k].ids = []
 		for b: Factory.B in l:
 			if not sets.has(b.type): continue
 			sets[b.type].ids.append(b.id); at[b.id] = place(b.type, b.pos, b.rot)
 			if b.kind == "turret" and not eyes.has(b.id): eyes[b.id] = {yaw = 0.0, from = 0.0, to = 0.0, t = -1.0, aim = Vector3.ZERO, shot = -99.0, side = 1.0}
 			if b.type == "door" and not doors.has(b.id): doors[b.id] = Color(0, 0, 0, -99.0)
-		for k in sets: _write(k)
+		for k in sets: if sets[k].ids != had[k] or fresh: _write(k)
+		fresh = false
 	func _write(k: String) -> void:
 		var s: Dictionary = sets[k]; var n: int = s.ids.size()
 		for p in s.nodes.size():
@@ -389,5 +442,5 @@ class DeckView extends Node3D:
 	## For the ray tracer: [model/part, where] of every piece.
 	func traced() -> Array:
 		var r := []; if not visible: return r
-		for k in sets: for p in sets[k].parts: for id in sets[k].ids: r.append([k + "/" + p.name, global_transform * at[id] * p.xf])
+		for k in sets: for p in sets[k].parts: for id in sets[k].ids: if at.has(id): r.append([k + "/" + p.name, global_transform * at[id] * p.xf])
 		return r

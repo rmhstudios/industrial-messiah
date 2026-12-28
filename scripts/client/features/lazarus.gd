@@ -50,8 +50,10 @@ func hint() -> String: return "{kneel} call forth" if place(w.player.pos) else "
 func tip() -> String: return "" if beside() == 0 else "{kneel} call forth" if place(w.ents.people[beside()].at) else "{kneel} raise here, half the pack is lost"
 ## Can somebody be called forth there?
 func place(at: Vector3) -> bool:
+	if w.feature("village").bed_by(at, L.bed): return true
+	if at.y > w.terrain.height(at.x, at.z) + 8.0: return false   # on the deck: what stands down there is out of reach
 	var q := Vector2(at.x, at.z); var home := w.fac.home(); if home and home.center().distance_to(q) <= L.home: return true
-	return w.fac.of("bed").any(func(b): return b.center().distance_to(q) <= L.bed) or w.feature("village").bed_by(at, L.bed)
+	return w.fac.of("bed").any(func(b): return b.center().distance_to(q) <= L.bed)
 ## The nearest who lies within reach, or 0.
 func beside() -> int:
 	var p := w.player; var best := 0; var near: float = L.reach; if not p.hands() or not Sim.stands(p.on, p.seat) or p.extra or p.tumbling or w.title: return 0

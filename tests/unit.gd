@@ -1566,7 +1566,7 @@ func test_chronicle() -> void:
 	dusk(a); ok(c.days[-1] == [5, [Verses.nothing(5)]], "a day in which nothing happened"); run(a, 5.0); ok(said.size() == 1, "dusk comes once a day")
 	# by day, by night, and what is said at once
 	said.clear(); c.tell("goat", "Bo", []); ok(c.days[-1][0] == 6 and said.size() == 1 and said[0][1][2] == 0 and said[0][1][1].size() == 1, "told at once, after dusk already for the next day: %s" % [said]); a.happen("smote", "Bo", ["Dana"]); dusk(a); ok(c.days[-1][0] == 6 and c.days[-1][1].size() == 2 and said[-1][1][2] == 1, "dusk adds to it, and only that is new: %s" % [said[-1]])
-	for i in 9: c.tell("vindicated", "Bo", []); ok(c.days[-1][1].size() <= 6 and said[-1][1][2] == c.days[-1][1].size() - 1, "never more than six lines"); if fails: break
+	var had := fails; for i in 9: c.tell("vindicated", "Bo", []); ok(c.days[-1][1].size() <= 6 and said[-1][1][2] == c.days[-1][1].size() - 1, "never more than six lines"); if fails > had: break
 	for i in 5: a.happen("goat", "Bo")
 	a.happen("belled", "Bo", ["Dana"]); a.happen("called", "Bo", ["Dana"]); var full: Array = c.days[-1].duplicate(true); said.clear(); ok(full[1].size() == 6 and c._log.size() == 2, "two things wait on a full day"); dusk(a); ok(c.days[-1] == full and said.is_empty() and c._log.is_empty() and not c.told.has("called"), "a full day stays as it is, and nothing counts as told"); dusk(a); ok(c.days[-1][1] == [Verses.nothing(8)], "and what is only said is not told at dusk: %s" % [c.days.slice(-3)])
 	for i in 70: dusk(a)
@@ -2026,6 +2026,17 @@ func test_poses() -> void:
 	for i in 60:
 		f.put(ids[TUMBLE], at[TUMBLE], yaw, yaw, 0, 0.0, 0.0, 0, 0.0, 0.0); f.update(0.016, Vector3.ZERO, 200.0, [], 8); for j in [14, 15]: low = minf(low, f.joint(ids[TUMBLE], j).origin.y) if i > 20 else low
 	ok(low > 0.02 and f.joint(ids[TUMBLE], 2).origin.y > 1.3, "on their feet again: %.2f" % low)
+## On a ladder hands and feet take turns as far as they rise, rest when they rest, and nobody takes steps.
+func test_climb_pose() -> void:
+	const CLIMB := 25; var f := NativeFigures.new(); f.setup(4); var id := f.spawn(0, 1.0); var y := 0.0; var gap := [9.0, -9.0]; var rest := 0.0; var sane := true; var landed := 0
+	for i in 260:
+		if i < 160: y += 3.2 * 0.016
+		f.put(id, Vector3(0, y, 0), 0.0, 0.0, CLIMB, 0.0, 0.0, 0, 0.0, 0.0); f.update(0.016, Vector3.ZERO, 200.0, [], 4); landed += f.landed().size(); if i < 30: continue
+		var by: float = f.joint(id, 14).origin.y - f.joint(id, 15).origin.y; for j in 16: sane = sane and f.joint(id, j).is_finite()
+		if i < 160: gap = [minf(gap[0], by), maxf(gap[1], by)]
+		elif i == 210: rest = by
+		elif i > 210: sane = sane and absf(by - rest) < 0.02
+	ok(sane and landed == 0, "still when they rest, no steps: %d" % landed); ok(gap[0] < -0.15 and gap[1] > 0.15, "one foot, then the other: %s" % [gap])
 ## A crowd told to do the same thing at the same moment does not move as one.
 func test_crowd() -> void:
 	var f := NativeFigures.new(); f.setup(12); var ids := []; for i in 12: ids.append(f.spawn(1, 1.0))
@@ -3084,6 +3095,25 @@ func test_deck_carry() -> void:
 	ok(b.on == e.id and b.seat == 255 and b.deck.distance_to(a.deck) < 1.5, "free: beside who carried them: %d %s" % [b.on, b.deck])
 	s.parts.carry.rest.clear(); s.parts.carry.chain.clear(); b.deck = a.deck + Vector3(1, 0, 0); s.request(1, "lift", [2]); var from := a.pos + Vector3.UP * 1.5; s.request(1, "throw", [from, Vector3(5, 5, 0), 2]); ok(b.on == 0 and b.pos.distance_to(from) < 0.01 and said_(got, "thrown").size() == 1, "thrown over the rail"); s.parts.carry.rest.clear(); b.pos = a.pos; s.request(2, "deck_on", [e.id, a.deck]); ok(b.on == e.id, "and landed up there again")
 	b.deck = a.deck + Vector3(8, 0, 0); s.request(1, "lift", [2]); ok(b.on == e.id, "out of reach")
+## The hull turns while their machine is silent: it takes them round, and nobody sees them turned the other way.
+func test_deck_stall() -> void:
+	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var a: Sim.P = u[2]; up_(a); a.yaw = e.yaw + 0.3; a.look = e.yaw - 0.2; var row := func() -> Array: return s.player_snapshot()[0]
+	for i in 12:
+		e.yaw = wrapf(e.yaw + 0.4, -PI, PI); ok(absf(angle_difference(row.call()[2], 0.3)) < 0.011 and absf(angle_difference(row.call()[12], -0.2)) < 0.011, "between two ticks: %s %s" % [row.call()[2], row.call()[12]])
+		s.tick(); ok(absf(angle_difference(row.call()[2], 0.3)) < 0.011 and absf(angle_difference(row.call()[12], -0.2)) < 0.011 and absf(angle_difference(a.yaw, e.yaw + 0.3)) < 0.001, "and after one: %s %s" % [row.call()[2], row.call()[12]])
+	var q := a.deck; s.request(1, "deck_off", [a.pos]); a.yaw = 1.25; e.yaw += 1.0; s.tick(); ok(a.on == 0 and a.yaw == 1.25 and q == a.deck, "on the ground it turns nobody")
+## The end of the ladder is as far below the hull as the ground there, which the host does not count against anybody. Off it one falls.
+func test_deck_ladder_host() -> void:
+	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var a: Sim.P = u[2]; var b := s.join(2, "B"); var q := Vector3(2.6, -18.0, 38.6); s.trust = true
+	s.request(1, "deck_off", [a.pos]); a.pos = Deck.world(e.pos, s.terrain.height(60, 60), e.yaw, q) + Vector3(0, -9, 0); s.request(1, "deck_on", [e.id, q]); ok(a.on == e.id and a.deck == q, "at the lower end of it: %d" % a.on); ok(Deck.hangs(q) and Deck.hangs(Vector3(9, -7, 30)) and not Deck.hangs(Vector3(2.6, 0.3, 38.2)) and not Deck.hangs(Vector3(2.6, 9.0, 30)) and not Deck.hangs(Vector3(0, Deck.Y, 0)), "what is on it and what is not")
+	b.pos = a.pos; s.hold(b, -1, 0); ok(b.on == -1 and not s.parts.village.set_down(b, a), "nobody is set down in the air"); s.let_go(b, a.pos); ok(b.on == 0, "but let go of")
+	s.kill_player(a); ok(a.on == 0 and a.dead > 0.0 and absf(a.pos.y - s.terrain.height(a.pos.x, a.pos.z)) < 0.3, "who falls there lies on the ground: %s" % a.pos); s.parts.lazarus.raise(a, b, 2)
+	a.pos = Deck.world(e.pos, 0.0, e.yaw, Vector3(2.6, 0.3, 90)); s.request(1, "deck_on", [e.id, q]); ok(a.on == 0, "not from far away")
+## A bed or the home below the hull is no place to be called forth for whoever lies on its deck.
+func test_deck_called() -> void:
+	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var a: Sim.P = u[2]; var b := s.join(2, "B"); up_(a); b.deck = a.deck + Vector3(1, 0, 0); s.hold(b, e.id, 255); s.kill_player(b); s.tick(); ok(b.on == e.id and b.dead > 0.0, "they lie up there")
+	var t := Factory.tile(a.pos); var bed := s.fac.add("bed", t, 0); ok(bed != null and s.parts.lazarus.place(a.p2()), "a bed right below"); s.request(1, "call", [2]); ok(b.dead == 0.0 and b.hp == Data.LAZARUS.hp_here and not s.parts.lazarus.linen.has(2), "raised where they lie, not as if in bed: %s" % b.hp)
+	var own: Factory.B = s.parts.village.deck.put("bed", Vector2i(3, 5), 0); s.kill_player(b); s.request(1, "call", [2]); ok(own != null and b.dead == 0.0 and b.hp == Data.LAZARUS.hp and b.on == e.id, "a bed up there does: %s" % b.hp)
 ## With a friend on the shoulder nobody climbs onto a serpent.
 func test_mount_load() -> void:
 	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; s.gear = {"*": ["hooks"]}; b.pos = a.pos; s.hold(b, -1, 0); s.request(1, "mount", [w.id]); ok(a.worm == 0 and b.on == -1, "set them down first"); s.let_go(b, a.pos); s.request(1, "mount", [w.id]); ok(a.worm == w.id, "then")

@@ -350,6 +350,24 @@ func _shore(at: Vector2) -> Dictionary:
 	var put := func(type: String, t: Vector2i, rot := 0) -> Factory.B: var b := s.fac.add(type, t, rot); ok(b != null, "room for %s at %s" % [type, t]); w.placed([b.id, b.type, b.pos, b.rot, b.hp, "", ""], false); return b
 	await get_tree().process_frame; go.call(0.3); return {s = s, w = w, p = p, f = w.feature("carry"), go = go, key = key, put = put}
 func _leave(r: Dictionary) -> void: Net.sim = null; r.s.emit = func(_m, _d, _p = 0): pass
+## What lies on the ground under the hull means nothing to somebody on its deck: water, thorns, fruit, ore, beds, serpents.
+func test_deck_below() -> void:
+	var r := await _shore(Vector2(61, 121)); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var a: Sim.P = s.players[1]; var c = r.f; var v = w.feature("village"); s.raid_t = 1e9; s.worm_cd = 1e9; for t in Data.TECHS: s.techs[t] = true
+	for x in 8: r.put.call("belt1", Vector2i(30 + x, 60))
+	p.pos = s.terrain.at(Vector2(63, 121)); r.go.call(0.4); ok(c._wet(p.pos), "in the water"); c._dry = 0.0; c._down(); ok(c.drift != null, "which takes whoever lands in it"); p.command("jump"); r.go.call(1.0); p.pos = s.terrain.at(Vector2(63, 121)); p.vel = Vector3.ZERO; a.pos = p.pos
+	var e := s.spawn("harvester", Vector2(63, 119), "behemoth"); e.quiet = 1e9; e.state = "idle"; var see := func(sec: float) -> void: r.go.call(sec, func(): w.ents.snapshot(s.time, s.ent_snapshot(), 0, 1))
+	see.call(0.5); s.hold(a, e.id, 255); v.put(e.id, Vector3(0, Deck.Y, 2)); see.call(0.3); v.q = on_deck_(w, e, Vector3(63, p.pos.y, 121)) * Vector3(1, 0, 1) + Vector3(0, Deck.Y, 0); see.call(0.3); var at := p.pos; ok(p.decked() and c._wet(at) and at.y > w.terrain.height(at.x, at.z) + 12.0, "on the deck, over the stream: %s" % at)
+	c._dry = 0.0; c._down(); ok(c.drift == null, "nobody swims up there"); p.fling(Vector3(0, 5, 0)); see.call(2.0); ok(c.drift == null and p.decked() and p.manner == 0 and p.grounded, "nor after a throw")
+	# a friend who was thrown and has come down there
+	var b := s.join(2, "Benjamin"); b.fair = true; a.fair = true; s.rules.pranks = true; v.put(e.id, Vector3(-3, Deck.Y, 2)); p.yaw = -PI * 0.5; b.deck = Vector3(-2, Deck.Y, 2); s.hold(b, e.id, 255); see.call(0.6); s.hold(b, -1, 0); see.call(0.2); p._press(); ok(b.on == 0 and c._air.has(2), "thrown along it"); var swam := false; for i in 30: see.call(0.05); swam = swam or w.ents.people[2].act == Figures.FLOAT
+	ok(not swam, "nor does a friend: %s" % on_deck_(w, e, w.ents.people[2].at)); s.hold(b, e.id, 255)
+	# thorns
+	var land = w.feature("land"); var under := Vector2(at.x, at.z); var belt := w.fac.at(Vector2i((under / 2.0).floor())); ok(belt != null, "a stream below"); w._on("thorns", [PackedInt32Array([belt.id]), PackedInt32Array()]); see.call(0.1); ok(land.stands(belt.id), "with a thorn")
+	var way := Vector3(belt.center().x - at.x, 0, belt.center().y - at.z + 0.01).normalized(); var foot := Vector3(belt.center().x, 0, belt.center().y) - way * 0.6; land.blow(Vector3(foot.x, at.y, foot.z), way, 3); ok(land.stands(belt.id), "a blow up there leaves it"); land.blow(Vector3(foot.x, w.terrain.height(foot.x, foot.z), foot.z), way, 3); ok(not land.stands(belt.id), "one down there does not")
+	# a bed, the ram's horn
+	var laz = w.feature("lazarus"); var h2: Vector2 = r.put.call("bed", Vector2i(36, 66)).center(); var high := Vector3(h2.x, w.terrain.height(h2.x, h2.y) + 17.0, h2.y); ok(laz.place(w.terrain.at(h2)) and not laz.place(high), "a bed below is not one where you stand")
+	Settings.v.guide = false; p.weapon = 0; e.pos = Data.erg_center(0); see.call(1.0); ok(not w.terrain.is_rock(p.pos.x, p.pos.z) and p.decked(), "over grass"); w.hud._hint(); ok("build" in w.hud.hint.text and not "ram's horn" in w.hud.hint.text, "no horn up here: " + w.hud.hint.text); s.let_go(a, s.terrain.at(Data.erg_center(0) + Vector2(60, 0))); see.call(1.0); w.hud._hint(); ok("ram's horn" in w.hud.hint.text, "down there: " + w.hud.hint.text)
+	_leave(r)
 ## The serpent's jaws reach your machine, it says whether you got away, and flies you when you are coughed up.
 func test_swallowed() -> void:
 	var c := Data.erg_center(0); var r := await _shore(c); var s: Sim = r.s; var p: Player = r.p; var a: Sim.P = s.players[1]; s.raid_t = 1e9; s.join(2, "Benjamin").pos = s.terrain.at(c + Vector2(80, 0)); var part: Part = s.parts.jonah
@@ -360,6 +378,7 @@ func test_swallowed() -> void:
 	run_away_(s, p, c); w = jaws.call(p.p2() + Vector2(8, 0)); see.call(0.6); ok(p.on == w.id and p.seat == Sim.BELLY and s.in_belly(a) and part.bites == 1, "swallowed")
 	part.out(w.id, "wound"); ok(p.on == 0 and p.tumbling and absf(p.vel.length() - 12.0) < 0.01, "coughed up: %s" % p.vel); var from := p.p2(); see.call(3.0); ok(not p.tumbling and p.grounded and p.p2().distance_to(from) > 5.0 and p.p2().distance_to(from) < 14.0 and p.p2().distance_to(a.p2()) < 0.5 and a.hp == 100.0, "on their feet again, %.1f m away" % p.p2().distance_to(from))
 	_leave(r)
+func on_deck_(w: World, e: Sim.Ent, at: Vector3) -> Vector3: return w.ents.view[e.id].node.transform.affine_inverse() * at
 func run_away_(s: Sim, p: Player, to: Vector2) -> void: p.pos = s.terrain.at(to); s.players[1].pos = p.pos
 ## Two streams that run past each other into machines. Whoever is spat out of one falls into the other, but it does not take them.
 func test_streams_one() -> void: await _streams(0)

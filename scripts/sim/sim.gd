@@ -13,6 +13,7 @@ class P:
 	var id := ""; var heard := 0   ## id: `folk_key` of their machine, never told to anybody. heard: Net's, ms of the last word from them
 	var fair := true; var out := false   ## fair: takes part in pranks, giving and taking. out: has said themselves that they do not. Whoever is still loading may be neither
 	var on := 0; var seat := 0   ## what gives them their place: an entity, or minus the peer of a friend, and which place there. Only `hold` and `let_go` change it
+	var turn := 0.0            ## where the hull under them looked when their yaw and eyes were last counted from it
 	var deck := Vector3.ZERO   ## where they are on the deck, in the frame of the hull. Counts for seat WALKS
 	func p2() -> Vector2: return Vector2(pos.x, pos.z)
 	## Metres to somebody else. On the deck they are counted there: where the hull is in the world the host only knows roughly.
@@ -589,7 +590,8 @@ func hold(p: P, on: int, seat: int) -> bool:
 	while by < 0:
 		if by == -p.peer: return false
 		by = (players[-by] as P).on
-	p.on = on; p.seat = seat; p.pos = seat_pos(p); p.land = Data.LAND.neither; _held(p); return true
+	p.on = on; p.seat = seat; if seat == WALKS: p.turn = ents[on].yaw
+	p.pos = seat_pos(p); p.land = Data.LAND.neither; _held(p); return true
 ## Sets them down at `pos`, or without one on the nearest free ground. Whoever has fallen cannot fall any further, so they always lie on it.
 func let_go(p: P, pos := Vector3.INF) -> void:
 	if p.on == 0: return
@@ -628,8 +630,8 @@ func ground(at: Vector3) -> Vector3: var y := terrain.height(at.x, at.z); var fl
 func _seats() -> void:
 	for p: P in players.values():
 		if p.on == 0: continue
-		if _holds(p.on): p.pos = seat_pos(p)
-		else: let_go(p)
+		if not _holds(p.on): let_go(p); continue
+		p.pos = seat_pos(p); if p.seat == WALKS: var by: float = ents[p.on].yaw - p.turn; p.turn += by; p.yaw += by; p.look += by   # it takes them round, also while their own machine is silent
 ## Somebody opted out, or the host forbade pranks: whoever is carried for fun stands again.
 func _end_pranks() -> void: for p: P in players.values(): if p.on < 0 and p.seat != HELPED and not may_prank(players[-p.on], p): let_go(p)
 
@@ -661,6 +663,7 @@ func _safe(p: P) -> bool:
 	return false
 func kill_player(p: P) -> void:
 	var under: Ent = ents.get(p.vehicle if p.vehicle else p.worm); _exit(p); if p.seat != WALKS: let_go(p)
+	elif Deck.hangs(p.deck): let_go(p, p.pos)   # off the ladder one falls
 	holder_gone(-p.peer); if p.on == 0: p.pos = _lies(p, under)
 	p.hp = 0.0; p.deaths += 1
 	if parts.lazarus.lay(p): p.dead = Data.LAZARUS.wait
@@ -1424,7 +1427,7 @@ func ent_snapshot() -> Array:
 func player_snapshot() -> Array:
 	var r := []
 	for p: P in players.values():
-		var e: Ent = ents.get(p.on) if p.on > 0 and p.seat == WALKS else null; var turn := e.yaw if e else 0.0   # on the deck all of it counts from the hull, so nobody hears of its turning twice
+		var e: Ent = ents.get(p.on) if p.on > 0 and p.seat == WALKS else null; var turn := p.turn if e else 0.0   # on the deck all of it counts from the hull, so nobody hears of its turning twice
 		r.append([p.peer, p.deck if e else p.pos, snappedf(p.yaw - turn, 0.01), snappedf(p.pitch, 0.01), p.anim, p.vehicle, p.worm, p.dead > 0.0, p.shield and p.shield_hp > 0.0, p.stamp, p.steer, p.steer_yaw, p.look - turn, p.on, p.seat])
 	return r
 ## What a player sees of themselves. seq tells their machine which of its own guesses are now included.

@@ -27,6 +27,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if _shop: return {}
 	if drift: return {text = "{walk} stand up"} if _t < 4.0 and not drift.under else {}
 	if p.tumbling or p.guide.is_valid(): return {}
+	if q and w.feature("village").hangs(): return {}   # there is nothing to set them down on
 	if q:
 		var at := _stream(o, dir) if p.seat == 0 else Vector3.INF
 		return {use = "lay", text = "Lay in the stream", pos = at} if at.is_finite() else {use = "set_down", text = "Set down"}
@@ -103,7 +104,7 @@ func _fly(q: int, dt: float) -> void:
 		elif a.flew > 0.0: a.flew += dt; a.fell += dt
 		if b.dead or a.fell > shown or a.down > 1.5 or a.flew > shown and _astray(a, b.pos): _over(a, b)
 	a.ease += a.pace * dt; if a.ease >= 1.0: _air.erase(q); w.ents.over.erase(q); return
-	w.ents.over[q] = [a.at.lerp(b.pos, smoothstep(0.0, 1.0, a.ease)), b.yaw, b.yaw, Figures.DEAD if b.dead else Figures.TUMBLE if a.down == 0.0 else (b.anim & 31 if a.pace > 0.0 else (Figures.FLOAT if _wet(a.at) else 0))]
+	w.ents.over[q] = [a.at.lerp(b.pos, smoothstep(0.0, 1.0, a.ease)), b.yaw, b.yaw, Figures.DEAD if b.dead else Figures.TUMBLE if a.down == 0.0 else (b.anim & 31 if a.pace > 0.0 else (Figures.FLOAT if not a.has("spot") and _wet(a.at) else 0))]
 ## From here on the picture goes over to where they really are.
 static func _over(a: Dictionary, b: Dictionary) -> void: if a.pace == 0.0: a.pace = 1.0 / clampf(a.at.distance_to(b.pos) / 8.0, 0.25, 1.0)
 ## Off the path you see them on. Before their own flight begins they are still where they hung on you.
@@ -217,8 +218,8 @@ func state(d: Dictionary) -> void:
 		var c: Array = chain.get_or_add(w.my_id, own); if absf(c[0] - own[0]) < C.rest * 0.5: own[1] = maxi(own[1], c[1]); own[2] = c[2]; chain[w.my_id] = own
 	for q: int in d.get("gone", []): if not gone.has(q) and q != w.my_id: _hide(q)
 
-## The end of a fling, whoever flung you: running water takes you along, unless you are walking already.
-func _down() -> void: if not _asleep() and _me().wish().length() <= 0.3 and _wet(_me().pos): _into(false)
+## The end of a fling, whoever flung you, if it is on the ground: running water takes you along, unless you are walking already.
+func _down() -> void: if not _asleep() and _me().on == 0 and _me().wish().length() <= 0.3 and _wet(_me().pos): _into(false)
 
 func step(dt: float) -> void:
 	_now += dt; for q in _air.keys(): _fly(q, dt)

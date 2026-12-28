@@ -1748,5 +1748,14 @@ def belly(M):
     M.tube('leather', [top+Vector((0,0,.03)), top.lerp(P, .5), P+Vector((0,0,.17))], .013, 6); ring_(M, 'gild', top+Vector((0,0,-.02)), (0,1,0), .055, .012, 16, 6); M.ball('glow', P, .070, seg=16); M.lathe('gild', P, [(.012,.19),(.030,.17),(.060,.13),(.092,.085),(.098,.070),(.088,.072),(.055,.112),(.012,.13)], 20)
     for k in range(7): a = k/7*tau; petal(M, 'white' if k % 2 else 'sail', P+Vector((cos(a)*.080, sin(a)*.080, .075)), (cos(a)*.75, sin(a)*.75, -.62), (cos(a), sin(a), .8), .15, .095, .2, .35, .3, 5, 3, .004)
 
+@model
+def ladder(M):
+    # one rung of the ladder on the tail of the behemoth, of marble like its steps, and .4 m of the two twisted vines it is tied between. It hangs from the origin
+    M.fine = .05; M.floor = .5; rng = random.Random(12)
+    for s in (-1, 1):
+        for k in (0, 1): M.tube('bough' if k else 'stem', [(s*.36+.030*cos(a), .030*sin(a), .02-.44*i/5) for i in range(6) for a in [k*pi+i/5*tau*1.1]], .030, 4)
+        ring_(M, 'gild', (s*.36,0,-.04), (0,0,1), .066, .018, 8, 4)
+        for z in (-.14,-.24,-.34): d = Vector((s*rng.uniform(.2,.9), rng.uniform(-.8,.8), rng.uniform(-.5,.2))).normalized(); petal(M, 'bough', (s*.38,0,z), d, (0,0,1), .17, .10, .2, .35, .3, 3, 2, .006)
+    M.tube('marble', [(-.46,0,-.04),(-.15,.010,-.046),(.15,-.006,-.048),(.46,0,-.04)], .042, 6); petal(M, 'white', (-.38,-.05,-.03), (-.4,-.8,.3), (0,-.3,1), .09, .08, .2, .3, .3, 3, 2, .004)
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

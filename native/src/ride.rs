@@ -15,6 +15,12 @@ const SAG: f32 = G / (4.0 * SPRING);
 #[derive(Clone, Copy)]
 struct Body { y: f32, vy: f32, p: f32, vp: f32, r: f32, vr: f32, x: f32, z: f32, speed: f32, push: f32, fresh: bool }
 impl Body {
+    /// At rest there for the first time: leaning as the ground does and no foot deeper in it than its spring gives. On twisted ground
+    /// it would else begin with two feet buried and be thrown into the air, whoever stands on it included.
+    fn at_rest(g: &[f32; 4], (sx, sz): (f32, f32), at: Vector2) -> Body {
+        let (p, r) = ((g[0] + g[1] - g[2] - g[3]) / (16.8 * sz), (g[0] + g[2] - g[1] - g[3]) / (12.0 * sx)); let y = FEET.iter().zip(g).map(|(&(x, z), g)| g + z * sz * p + x * sx * r).fold(f32::MIN, f32::max);
+        Body { y: y - SAG, vy: 0.0, p, vp: 0.0, r, vr: 0.0, x: at.x, z: at.y, speed: 0.0, push: 0.0, fresh: true }
+    }
     fn step(&mut self, g: &[f32; 4], (sx, sz): (f32, f32), push: f32, side: f32) {
         let (mut f, mut mp, mut mr) = (-G, 0.0, 0.0);
         for (i, &(x, z)) in FEET.iter().enumerate() {
@@ -78,8 +84,7 @@ impl NativeRide {
     #[func] fn sit(&mut self, id: i64, at: Vector2, yaw: f32, half: Vector2, dt: f32) -> Transform3D {
         let Some(l) = &self.land else { return Transform3D::IDENTITY }; let l = l.bind(); let dt = dt.clamp(0.0, 0.1);
         let (sx, sz) = (half.x / 3.0, half.y / 4.2); let along: &[f32] = if sz > 2.0 { &[1.0, 0.66, 0.33] } else { &[1.0] }; let far = sz; let sz = sz * along.iter().sum::<f32>() / along.len() as f32; let on = (sx, sz);
-        let (s, c) = yaw.sin_cos(); let g = FEET.map(|(x, z)| along.iter().map(|k| { let (x, z) = (x * sx, z * far * k); l.height(at.x + c * x + s * z, at.y - s * x + c * z) }).sum::<f32>() / along.len() as f32); let mean = (g[0] + g[1] + g[2] + g[3]) * 0.25;
-        let level = Body { y: mean - SAG, vy: 0.0, p: (g[0] + g[1] - g[2] - g[3]) / (16.8 * sz), vp: 0.0, r: (g[0] + g[2] - g[1] - g[3]) / (12.0 * sx), vr: 0.0, x: at.x, z: at.y, speed: 0.0, push: 0.0, fresh: true };
+        let (s, c) = yaw.sin_cos(); let g = FEET.map(|(x, z)| along.iter().map(|k| { let (x, z) = (x * sx, z * far * k); l.height(at.x + c * x + s * z, at.y - s * x + c * z) }).sum::<f32>() / along.len() as f32); let level = Body::at_rest(&g, on, at);
         let b = self.seen.entry(id).or_insert(level); let gone = Vector2::new(b.x, b.z).distance_to(at); if gone > 4.0 + 30.0 * dt || !b.y.is_finite() { *b = level; }
         if dt > 0.0 {
             let v = ((at.x - b.x) * -s + (at.y - b.z) * -c) / dt; let a = if b.fresh { 0.0 } else { ((v - b.speed) / dt).clamp(-8.0, 8.0) }; b.push += (a - b.push) * (1.0 - (-dt * 8.0).exp()); b.speed = v; b.fresh = false; (b.x, b.z) = (at.x, at.y);
@@ -89,4 +94,17 @@ impl NativeRide {
         Transform3D::new(Basis::from_axis_angle(Vector3::UP, yaw) * Basis::from_axis_angle(Vector3::RIGHT, p) * Basis::from_axis_angle(Vector3::BACK, -r), Vector3::new(at.x, b.y + SAG, at.y))
     }
     #[func] fn forget(&mut self, id: i64) { self.seen.remove(&id); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// A Behemoth where the ground is twisted: it settles and does not jump.
+    #[test] fn stands_still_on_twisted_ground() {
+        for twist in [0.0f32, 1.0, 4.0, 9.0] { for lean in [0.0f32, 6.0] {
+            let g = [twist + lean, -twist + lean, -twist, twist]; let on = (13.75 / 3.0, 26.25 / 4.2 * 0.663); let mut b = Body::at_rest(&g, on, Vector2::ZERO); let from = b.y; let (mut high, mut late) = (from, 0.0f32);
+            for i in 0..240 * 12 { b.step(&g, on, 0.0, 0.0); high = high.max(b.y); if i > 240 * 10 { late = late.max(b.vy.abs()); } }
+            assert!(high - from < 0.5, "twist {twist} lean {lean}: thrown {} m up", high - from); assert!(late < 0.05, "twist {twist} lean {lean}: still going at {late} m/s");
+        } }
+    }
 }

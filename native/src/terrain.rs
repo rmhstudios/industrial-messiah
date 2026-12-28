@@ -131,6 +131,8 @@ impl NativeTerrain {
         for (a, b) in rows { self.h.extend(a); self.rock.extend(b); }
     }
 
+    /// How high the water stands when this share of the open ground lies under it.
+    #[func] pub fn sea(&self, share: f32) -> f32 { crate::garden::water_level(self, share) }
     #[func]
     pub fn height(&self, x: f32, z: f32) -> f32 {
         level(&self.h, x, z)

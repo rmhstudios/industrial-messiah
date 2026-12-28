@@ -8,7 +8,7 @@ from detail import Loft, Quad, plate, plates, hull as skin
 from models import armour, _norm, HIDE, ROCKY, foil, Facet, pane, crane_hook, plinth, flywheel
 from detail import frustum, lamp, ladder, pipe
 from mathutils import Vector, Matrix, noise, Quaternion
-kit.COL.update(gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), panegold=(1,.8,.4), stained=(.7,.05,.05))
+kit.COL.update(gut=(.20,.08,.32), gutrose=(.78,.27,.43), bloom=(.9,.4,.6), leaf=(.10,.17,.07), sun=(1,.8,.2), seed=(.4,.2,.12), blossom=(.9,.5,.6), fruit=(.9,.3,.3), leafcrown=(.10,.17,.07), leafdark=(.04,.08,.04), leafgold=(.78,.52,.14), petal=(.62,.02,.03), rind=(.55,.01,.05), pulp=(1,.85,.68), sepal=(.03,.12,.09), petalwhite=(.92,.90,.85), bark=(.16,.13,.11), barkwhite=(.80,.77,.71), marble=(.86,.84,.80), gild=(.80,.55,.18), feather=(.90,.88,.84), featherdark=(.05,.05,.055), scale=(.05,.05,.06), blood=(.45,.01,.02), eye=(1,.75,.2), holy=(1,.85,.45), sea=(.45,.68,.9), paneblue=(.5,.6,1), panepink=(1,.5,.6), steed=(1,.52,.20), wick=(1,.62,.20), panegold=(1,.8,.4), stained=(.7,.05,.05))
 OUT = os.path.join(os.path.dirname(__file__), '../../assets/models'); sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau; REG = {}
 def model(f): REG[f.__name__] = f; return f
 def put(M, m, bm, smooth=True): M._add(bm, m, (0,0,0), (0,0,0), 0, smooth=smooth)
@@ -1669,6 +1669,181 @@ def islands(bm):
         for x in q: q += [o for e in x.link_edges for o in [e.other_vert(x)] if o not in seen and not seen.add(o)]
         out.append(q)
     return out
+
+# ---- golden tracks and the chariots of fire. `steed` is fire: rig codes 10 and up a tongue as long as code - 10 metres, 2 a sheath of flame, 3 a spoke, see steed.gdshader
+def lick(M, at, d, l, w, bend=(0,0,0), m='steed', code=10, seg=5, flat=.55, tw=0.):
+    """A tongue of fire from `at` along d, l metres long, that bends as it goes."""
+    at, d, bend = Vector(at), Vector(d).normalized(), Vector(bend); x = side(d); x = Quaternion(d, tw) @ x; y = d.cross(x); M.rig(code+l if code == 10 else code, tuple(at)); bm = bmesh.new(); R = []
+    for t, k in ((0,.45),(.10,.80),(.26,1.),(.46,.82),(.66,.52),(.85,.22),(1,.01)): c = at+d*l*t+bend*l*(t*t+.10*sin(t*7)); R.append([bm.verts.new(c+(x*cos(a)+y*sin(a)*flat)*w*k) for a in [j*tau/seg for j in range(seg)]])
+    for u, v in zip(R, R[1:]):
+        for j in range(seg): bm.faces.new((u[j], u[(j+1) % seg], v[(j+1) % seg], v[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, m, bm); M.rig()
+def blaze(M, P, D, h, sway=.35, rows=4):
+    """A curtain of fire that stands on the line P and burns towards D(t), h(t) metres high. The shader cuts its tongues: it hears metres along the line, how far up, how high."""
+    bm = bmesh.new(); L = [bm.verts.layers.float.new(k) for k in ('rk','rx','ry','rz')]; G = []; run = 0.
+    for i, p in enumerate(P):
+        t = i/(len(P)-1); d = Vector(D(t)).normalized(); H = h(t); run += (p-P[i-1]).length if i else 0.; g = []
+        for j in range(rows+1): v = j/rows; q = bm.verts.new(p+d*H*v+Vector((0,-1,.35))*H*sway*v*v); [q.__setitem__(l, x) for l, x in zip(L, (5., run, H, v))]; g.append(q)
+        G.append(g)
+    for a, b in zip(G, G[1:]):
+        for j in range(rows): bm.faces.new((a[j], b[j], b[j+1], a[j+1]))
+    put(M, 'steed', bm)
+def spine(secs, seg=14):
+    """A body along a line in the YZ plane. secs: [(y, z, half width, half depth)]. -> f(u, v) over it, v = .25 the crest."""
+    P = [Vector((0, q[0], q[1])) for q in secs]; n = len(P); T = [(P[min(i+1, n-1)]-P[max(i-1, 0)]).normalized() for i in range(n)]
+    def f(u, v):
+        i = min(int(u*(n-1)), n-2); t = u*(n-1)-i; g = lambda j: min(max(j, 0), n-1); H = lambda a, b, c, d: .5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3)
+        c = H(P[g(i-1)], P[i], P[i+1], P[g(i+2)]); d = T[i].lerp(T[i+1], t).normalized(); w, h = [H(*[secs[g(k)][q] for k in (i-1, i, i+1, i+2)]) for q in (2, 3)]; up = Vector((1,0,0)).cross(d); return c+Vector((cos(v*tau)*w, 0, 0))+up*sin(v*tau)*h
+    return f
+def hide(M, m, f, u, v, out=0.):
+    """A closed skin over f, or a sheath `out` metres off it."""
+    bm = bmesh.new(); g = []
+    for i in range(u+1):
+        c = sum((f(i/u, k/8) for k in range(8)), Vector())/8; g.append([bm.verts.new(p+(p-c).normalized()*out) for p in [f(i/u, j/v) for j in range(v)]])
+    for a, b in zip(g, g[1:]):
+        for j in range(v): bm.faces.new((a[j], a[(j+1) % v], b[(j+1) % v], b[j]))
+    bm.faces.new(g[0][::-1]); bm.faces.new(g[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, m, bm)
+BODY = [(-1.03,1.24,.03,.04),(-.98,1.20,.13,.17),(-.84,1.17,.225,.27),(-.62,1.15,.255,.30),(-.32,1.12,.225,.25),(0,1.09,.235,.265),(.30,1.10,.240,.30),(.55,1.16,.235,.34),(.76,1.20,.200,.30),(.90,1.22,.130,.20),(.97,1.23,.03,.05)]
+NECK = [(.42,1.24,.12,.22),(.62,1.38,.150,.285),(.82,1.58,.118,.225),(.96,1.78,.092,.175),(1.05,1.94,.080,.145),(1.13,2.04,.060,.09)]
+HEAD = [(1.00,2.06,.03,.05),(1.07,2.01,.085,.105),(1.17,1.92,.098,.150),(1.28,1.81,.078,.125),(1.40,1.69,.058,.088),(1.51,1.59,.056,.078),(1.57,1.54,.040,.055),(1.59,1.52,.01,.02)]
+@model
+def steed(M):
+    """A horse of gold in a sheath of fire. It gallops to the front, its legs are a part of their own and hang from the shoulder."""
+    M.fine = .5; M.floor = .55; rng = random.Random(12)
+    for secs, u, v in ((BODY,20,12),(NECK,10,10),(HEAD,12,10)): hide(M, 'gild', spine(secs), u, v); M.rig(2); hide(M, 'steed', spine(secs), u, v, .030 if secs is not HEAD else .014); M.rig()
+    N = spine(NECK); H = spine(HEAD); B = spine(BODY)
+    for s in (-1,1):
+        lick(M, (s*.052,1.09,2.06), (s*.22,.10,1), .24, .036, (0,-.10,0), 'steed', 3, 5); c = H(.42, .115 if s > 0 else .385); M.ball('holy', c, .026, (.7,1.1,.9), 8); gleam(M, c, .085, 10)
+        M.tube('gild', [H(.30, .02 if s > 0 else .48), H(.52, .0 if s > 0 else .5), H(.74, -.02 if s > 0 else .52)], .012, 5); M.ball('white', B(.66, .03 if s > 0 else .47), .055, (.5,1,1), 8)
+    for f, u, r in ((H,.36,.016),(H,.75,.014),(B,.80,.030),(B,.53,.028)): M.tube('white', [f(u, k/14)+(f(u, k/14)-sum((f(u, j/8) for j in range(8)), Vector())/8).normalized()*.034 for k in range(15)], r, 5)
+    for i in range(13):   # the mane: from between the ears down to the withers, blown back
+        t = i/12; p = N(1-.86*t, .25)-Vector((0,0,.05)); lick(M, p+Vector((rng.uniform(-.03,.03),0,0)), (rng.uniform(-.22,.22), -1, .95-.55*t), (.42+.30*sin(t*pi))*rng.uniform(.85,1.12), .085, (0,-.10,.16), tw=rng.uniform(-.4,.4))
+    lick(M, (0,1.12,2.05), (0,.25,1), .26, .05, (0,.35,0))
+    for i in range(11):   # the tail
+        t = i/10; lick(M, (rng.uniform(-.05,.05), -.94, 1.36-.16*t), (rng.uniform(-.24,.24), -1, .62-.75*t), .95-.25*abs(t-.4)+rng.uniform(-.06,.06), .115, (0,-.05,.20-.30*t), tw=rng.uniform(-.5,.5))
+    for i in range(9): t = i/8; lick(M, B(.16+.55*t, .25+.09*((i % 3)-1))-Vector((0,0,.05)), (rng.uniform(-.3,.3), -1, .75), .26+.12*rng.random(), .07, (0,-.1,.2))   # along the back
+    line = lambda f, a, b, v, n, k=.03: [f(a+(b-a)*i/n, v)-Vector((0,0,k)) for i in range(n+1)]; hump = lambda t: .55+.45*sin(min(1, t*1.15)*pi)   # sheets of fire that rise from it: along the crest, the back and three times down each side
+    for x in (-.10,.10): blaze(M, line(N, 1, .05, .25+x*.5, 9), lambda t: (x*2.6, -.75, .75), lambda t: .50+.30*sin(t*pi))
+    for v, h, out in ((.25,.62,0.),(.17,.50,.5),(.33,.50,-.5),(.06,.30,.62),(.44,.30,-.62),(-.05,.22,.55),(.55,.22,-.55)): blaze(M, line(B, .80 if abs(v-.25) > .1 else .66, .06, v, 13), lambda t: (out, -.55, .85), lambda t: h*hump(t))
+    M.part('leg', (0,0,0)); L = spine([(-.02,.16,.05,.08),(-.02,.02,.105,.17),(0,-.18,.085,.13),(.02,-.38,.056,.082),(.02,-.50,.050,.066),(0,-.56,.040,.052),(-.01,-.76,.030,.038),(-.01,-.88,.040,.050),(.015,-.93,.034,.044)], 8)   # shoulder, knee, fetlock
+    hide(M, 'gild', L, 16, 8); M.rig(2); hide(M, 'steed', L, 14, 8, .034); M.rig(); M.lathe('white', (0,.03,-1.05), [(.075,0),(.078,.02),(.048,.13),(.01,.14)], 9, rot=(-6,0,0))
+    for v, h in ((.75,.19),(.0,.16),(.5,.16)): blaze(M, line(L, .16, .95, v, 9, 0.), lambda t: ({.0:.9,.5:-.9}.get(v, 0.), -.8, .8), lambda t: h, .25, 3)
+    for k in range(3): lick(M, (rng.uniform(-.02,.02), -.03, -.86-.03*k), (rng.uniform(-.2,.2), -1, .30+.25*k), .30-.04*k, .052, (0,0,.3))
+@model
+def chariot_wheel(M):
+    """Turns about its middle. Eight spokes of fire in a rim of gold that burns."""
+    M.fine = .5; M.floor = .55; ring_(M, 'gild', (0,0,0), (1,0,0), .505, .042, 28, 7); M.rig(2); ring_(M, 'steed', (0,0,0), (1,0,0), .525, .058, 28, 7); M.rig()
+    for s in (-1,1): M.lathe('gild', (0,0,0), [(.105,0),(.115,.05),(.075,.11),(.05,.14),(.01,.15)], 14, rot=(0,s*90,0))
+    for i in range(8): a = i*tau/8; o = Vector((0, cos(a), sin(a))); lick(M, o*.06, o, .46, .060, (0,0,0), code=3, seg=6, flat=.8)
+def _side(M, s, y0, z0, F):
+    """The side of a chariot is a wing: F are its feathers from the front to the back, (length, height, material)."""
+    for k, (l, up, m) in enumerate(F): petal(M, m, (s*(.66+.018*(k % 2)), y0-.10*k, z0+.03*k), (s*.10, -1, up), (s,0,.10), l, .34, .10, -.10, .40, 7, 4, .025)
+@model
+def chariot(M):
+    """An open car of gold and white: a rounded breast with a sun on it, sides that are wings, fire from the axle and a train of fire behind."""
+    M.fine = .7; M.floor = .45; q = lambda t: Vector((cos(t)*.64, .02+sin(t)*.74, 0)); A = [i/16*pi for i in range(17)]
+    M.poly('white', [(-.64,-.62)]+[(q(t).x, q(t).y) for t in A[::-1]]+[(.64,-.62)], .07, (0,0,.60), bevel=.015); M.poly('gild', [(-.68,-.66)]+[(q(t).x*1.06, q(t).y*1.05) for t in A[::-1]]+[(.68,-.66)], .05, (0,0,.56), bevel=.015)
+    rim = lambda t: 1.32+.20*sin(t)**2; sheet(M, 'white', lambda u, v: q(u*pi)*(1+.06*sin(v*pi))+Vector((0,0,.66+(rim(u*pi)-.66)*v)), 20, 5, .035); T = [q(t)+Vector((0,0,rim(t))) for t in A]
+    B = [Vector((.64,-.44,1.16))]+T+[Vector((-.64,-.44,1.16))]; M.tube('gild', B, .042, 8); [M.tube('gleam', B[i:i+7], .13, 7) for i in (0,6,12)]; M.tube('gild', [q(t)*1.035+Vector((0,0,.70)) for t in A], .035, 7)
+    c = q(pi/2)*1.05+Vector((0,.02,1.08)); M.ball('gild', c, .105, (1,.55,1), 14); [petal(M, 'gild', c+Vector((cos(a),0,sin(a)))*.10, (cos(a),.10,sin(a)), (0,1,0), .20 if i % 2 else .28, .085, .1, .1, .2, 4, 2, .015) for i, a in enumerate([k*tau/14 for k in range(14)])]
+    for s in (-1,1):
+        _side(M, s, .22, .80, ((1.10,.95,'white'),(1.12,.70,'peach'),(1.10,.46,'white'),(1.00,.24,'lilac'),(.86,.02,'white'))); _side(M, s*1.06, .30, .82, ((.62,.90,'gild'),(.60,.52,'gild'),(.54,.16,'gild'))); M.ball('gild', (s*.70,.32,.90), .10, (.6,1,1), 12)
+        for k in range(4): a = k*tau/4+.4; lick(M, (s*1.03, 0, .55), (s*.35, cos(a)-.7, sin(a)+.55), .34, .06, (0,-.35,.2))
+        lick(M, (s*.60,-.62,.62), (s*.10,-1,.10), 1.25, .13, (0,0,.12), tw=.5)
+    M.tube('gild', [(-.93,0,.55),(.93,0,.55)], .055, 8); M.tube('gild', [(0,.60,.60),(0,.95,.60),(0,1.30,.72),(0,1.56,.98),(0,1.60,1.20),(0,1.48,1.30),(0,1.40,1.20)], .050, 8, .026); lick(M, (0,1.42,1.24), (0,.2,1), .34, .07, (0,-.5,0))
+    for i in range(5): t = i/4-.5; lick(M, (t*.75,-.60,.56-.05*(i % 2)), (t*.10,-1,-.02), 1.95-.5*abs(t), .15, (0,0,.03+.05*(i % 2)), tw=pi/2)   # as far as the first cart
+    M.tube('leather', [(-.285,.80,1.52),(-.28,.735,1.555),(-.275,.66,1.54),(-.27,.62,1.44),(-.24,.61,1.26),(-.13,.60,1.12),(0,.60,1.08),(.13,.60,1.12),(.24,.61,1.26),(.27,.62,1.44),(.275,.66,1.54),(.28,.735,1.555),(.285,.80,1.52)], .017, 6)   # the reins hang over the breast, where whoever drives takes them. From there `rein` goes to the horses
+    [M.ball('gild', (s*.28,.735,1.56), .030, (.8,1.1,.7), 8) for s in (-1,1)]
+@model
+def rein(M):
+    """From the breast of the chariot to the bit of a horse. A metre long, the game draws it out to where the horse has its head."""
+    M.fine = 9; M.floor = .5; M.tube('leather', [(0, k/10, -.42*(k/10)*(1-k/10)) for k in range(11)], .017, 6)
+@model
+def cart(M):
+    """A shallow boat of white wood, a bench on each side, the load lies between them."""
+    M.fine = .7; M.floor = .4; W = lambda t: .80*(1-.55*abs(t)**3.2); Z = lambda t: .74+.46*abs(t)**2.6; L = 1.55
+    X = lambda v: (-1 if v < .5 else 1)*abs(cos(v*pi))**.5; H = lambda t, v: Z(t)-(Z(t)-.20)*sin(v*pi)**.55   # full in the belly, so that the benches and the load have room in it
+    sheet(M, 'barkwhite', lambda u, v: Vector((W(2*u-1)*X(v), (2*u-1)*L*(1-.06*sin(v*pi)), H(2*u-1,v))), 16, 18, .045)
+    B = lambda e, v: Vector((W(1)*(2*v-1), e*(L+.12*sin(v*pi)), Z(1)))
+    for e in (-1,1): sheet(M, 'barkwhite', lambda u, v: Vector((W(1)*X(v), e*L*(1-.06*sin(v*pi)), H(1,v))).lerp(B(e, v), u), 4, 18, .04); M.tube('gild', [B(e, k/8)+Vector((0,0,.01)) for k in range(9)], .040, 7)
+    for s in (-1,1):
+        R = [Vector((s*W(t), t*L, Z(t)+.01)) for t in [i/8-1 for i in range(17)]]; M.tube('gild', R, .040, 7); M.box('barkwhite', (s*.54,0,.60), (.33,1.60,.05), bevel=.012); M.box('sail', (s*.54,0,.645), (.31,1.54,.07), bevel=.025); [M.box('barkwhite', (s*.42,y,.26), (.05,.08,.35), bevel=.01) for y in (-.70,0,.70)]
+        for y in (-.62,.62): petal(M, 'gild', (s*.83,y*.35,.52), (0, 1 if y > 0 else -1, .22), (s,0,0), .62, .20, .1, -.1, .4, 5, 2, .02)
+        [lick(M, (s*1.0, 0, .44), (s*.3, cos(a)-.8, sin(a)+.4), .26, .05, (0,-.3,.2)) for a in (.3, 2.2, 4.0)]
+    M.tube('gild', [(-.88,0,.44),(.88,0,.44)], .045, 8); M.tube('gild', [(0,1.42,.50),(0,1.75,.40),(0,2.32,.42)], .035, 7); ring_(M, 'gild', (0,2.40,.42), (0,0,1), .085, .028, 14, 5); M.tube('gild', [(0,-1.42,.52),(0,-1.62,.44)], .035, 7)
+    for t in (-1,1): p = Vector((0, t*(L+.13), Z(1)+.10)); M.lathe('gild', p-Vector((0,0,.10)), [(.03,0),(.05,.05),(.10,.13),(.11,.16),(.02,.15)], 10); lick(M, p+Vector((0,0,.02)), (0,-.2,1), .30, .07, (0,-.3,0))
+@model
+def cart_load(M):
+    """Gifts, tied up, as high as there is freight: the game squeezes the heap from above and puts it onto the floor of the cart."""
+    M.fine = .8; M.floor = .5; rng = random.Random(5)
+    def gift(x, y, z, a, b, h, m, r, tie): M.box(m, (x,y,z), (a,b,h), rot=(0,0,r), taper=(.94,.94), bevel=.045); M.box(tie, (x,y,z), (a*.16,b*1.03,h*1.03), rot=(0,0,r), bevel=0); M.box(tie, (x,y,z), (a*1.03,b*.16,h*1.03), rot=(0,0,r), bevel=0); [petal(M, tie, (x,y,z+h), (cos(q),sin(q),.8), (0,0,1), .15, .10, .3, .5, .3, 3, 2, .012) for q in (.5,2.1,3.65,5.2)]
+    M.box('leather', (0,0,.0), (.66,2.3,.30), bevel=.03)
+    for i, (x, y, z, k) in enumerate(((-.04,-.86,.28,.50),(.03,-.28,.28,.56),(-.03,.32,.28,.52),(.04,.88,.28,.46),(.02,-.56,.64,.42),(-.03,.04,.68,.44),(.03,.60,.64,.38),(0,-.24,.98,.32),(.02,.28,1.00,.26))): gift(x, y, z, k*1.15, k, k*.78, ('white','sail','lilac','peach')[i % 4], rng.uniform(-16,16), 'gild' if i % 2 else 'hull2')
+    for y, m in ((-1.14,'sea'),(1.14,'white')): M.lathe(m, (0,y,.14), [(.10,0),(.13,.03),(.22,.22),(.23,.34),(.17,.48),(.09,.55),(.09,.60),(.13,.64),(.02,.64)], 14); M.lathe('gild', (0,y,.36), [(.225,0),(.24,.02),(.23,.05)], 14)
+
+RAIL = [(-.030,.0),(-.030,.085),(-.018,.10),(.018,.10),(.030,.085),(.030,.0)]
+def rail(M, P, lift=0.): _swept(M, 'gild', P, [(d, z+lift) for d, z in RAIL])
+def sleeper(M, p, d, half=.97, w=.17):
+    """A block of marble across the way, with a stud of gold at each rail."""
+    a = math.degrees(math.atan2(d[1], d[0])); M.box('marble', (*p, -.10), (half*2, w, .165), taper=(.985,.86), rot=(0,0,a), bevel=0)
+def sprig(M, p, n, seed):
+    """Low leaves that grow between the stones."""
+    g = random.Random(seed); bm = bmesh.new()
+    for i in range(n):
+        a = g.uniform(0, tau); l = g.uniform(.13,.21); q = Vector((p[0]+g.uniform(-.10,.10), p[1]+g.uniform(-.07,.07), .0)); d = Vector((cos(a), sin(a), g.uniform(.35,.7))).normalized(); x = Vector((-sin(a), cos(a), 0)); V = [bm.verts.new(v) for v in (q-x*.012, q+x*.012, q+d*l*.55+x*l*.20, q+d*l-Vector((0,0,l*.18)), q+d*l*.55-x*l*.20)]; bm.faces.new(V)
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=.006); put(M, 'stem', bm, False)
+G = .45   # half of what lies between the rails
+def way(M, y0, y1, seed=1, marks=(-.75,-.25,.25,.75)):
+    for s in (-1,1): rail(M, [((s*G,y), (1,0)) for y in (y0, y1)])
+    for k, y in enumerate(marks): sleeper(M, (0,y), (1,0)); sprig(M, ((-.72,0,.70,-.1)[k % 4], y+.25 if y < .7 else y-.25), 4, seed+k)
+@model
+def track(M): M.fine = 9; M.floor = .5; way(M, -1, 1)
+@model
+def track_end(M):   # it opens to the front, behind a lily closes it
+    M.fine = 9; M.floor = .5; way(M, -.42, 1, 5, (-.25,.25,.75)); q = Vector((0,-.42,0)); rail(M, [((q.x+cos(a)*G, q.y+sin(a)*G), (cos(a), sin(a))) for a in [pi+k/8*pi for k in range(9)]]); M.lathe('marble', (0,-.42,-.10), [(.30,0),(.30,.16),(.25,.20),(.02,.20)], 14)
+    [petal(M, 'white' if k % 2 else 'peach', (cos(a)*.07,-.42+sin(a)*.07,.10), (cos(a)*.75, sin(a)*.75, .85), (0,0,1), .40, .24, .25, .45, .35, 4, 2, .015) for k, a in enumerate([i*tau/6 for i in range(6)])]; M.ball('gild', (0,-.42,.22), .07, (1,1,1.2), 8)
+def bow(M, sx, sy, n=9, lift=0., stones=3, seed=0):
+    """A quarter round the corner (sx, sy) of the tile."""
+    at = lambda a, r: ((sx-sx*cos(a)*r), (sy-sy*sin(a)*r))
+    for r in (1-G, 1+G): rail(M, [(at(k/n*pi/2, r), (-sx*cos(k/n*pi/2), -sy*sin(k/n*pi/2))) for k in range(n+1)], lift)
+    for k in range(stones): a = (k+.5)/stones*pi/2; p = at(a, 1.03); sleeper(M, p, (-sx*cos(a), -sy*sin(a)), .90, .17); b = a+pi/4/stones; k < stones-1 and sprig(M, at(b, 1.62), 4, seed+k); sprig(M, at(b, .98), 3, seed+9+k)
+@model
+def track_curve(M): M.fine = 9; M.floor = .5; bow(M, 1, 1, 10)   # from the front to the right
+@model
+def track_switch(M):   # none to the front
+    M.fine = 9; M.floor = .5; [rail(M, [((x,s*G), (0,1)) for x in (-1,1)]) for s in (-1,1)]; [sleeper(M, (x,.0), (0,1)) for x in (-.75,-.25,.25,.75)]; sleeper(M, (0,-.86), (1,0), .60); [bow(M, s, -1, 9, .002*s+.003, 0) for s in (-1,1)]
+    M.lathe('gild', (0,.80,-.02), [(.11,0),(.11,.09),(.07,.12),(.01,.13)], 10); [sprig(M, (x,.74), 4, 30+i) for i, x in enumerate((-.5,.5))]; [sprig(M, (s*.82,-.82), 5, 40+s) for s in (-1,1)]
+@model
+def track_cross(M):   # both go straight on
+    M.fine = 9; M.floor = .5; [rail(M, [((x,s*G), (0,1)) for x in (-1,1)]) for s in (-1,1)]; [rail(M, [((s*G,y), (1,0)) for y in (-1,1)], .003) for s in (-1,1)]; [sleeper(M, (s*.75,0), (0,1), .62) for s in (-1,1)]; [sleeper(M, (0,s*.75), (1,0), .62) for s in (-1,1)]
+    M.lathe('marble', (0,0,-.10), [(.36,0),(.36,.15),(.32,.17),(.02,.17)], 12); [petal(M, 'gild', (0,0,.08), (cos(a),sin(a),.02), (0,0,1), .28, .12, .1, .0, .3, 3, 2, .01) for a in [k*tau/8 for k in range(8)]]; [sprig(M, (sx*.80,sy*.80), 5, 50+sx+3*sy) for sx in (-1,1) for sy in (-1,1)]
+@model
+def beacon(M):   # its foot is where it stands, the game sets it beside the rail
+    M.fine = .8; M.floor = .5; M.lathe('marble', (0,0,-.30), [(.17,0),(.17,.36),(.13,.40),(.075,.46),(.055,.60),(.045,1.60),(.07,1.66),(.10,1.70),(.02,1.71)], 12); ring_(M, 'gild', (0,0,.17), (0,0,1), .085, .022, 14, 5); ring_(M, 'gild', (0,0,1.02), (0,0,1), .058, .016, 12, 5)
+    M.lathe('gild', (0,0,1.38), [(.05,0),(.10,.03),(.19,.12),(.215,.20),(.195,.205),(.16,.13),(.02,.10)], 16); M.ball('wick', (0,0,1.60), .115, (1,1,.8), 10); [lick(M, (cos(a)*.07,sin(a)*.07,1.52), (cos(a)*.10,sin(a)*.10,1), h, .085, (-cos(a)*.10,-sin(a)*.10,0), 'wick') for a, h in ((0,.36),(2.1,.42),(4.2,.34),(1.0,.52))]
+@model
+def stop(M):
+    """Where chariots load and unload: a low open hall on a coral kerb, with an awning towards the track and an arch on either side for the streams."""
+    M.fine = 3; M.floor = .35; rng = random.Random(9); frustum(M, 'sail', (0,0), (3.80,3.80), (3.72,3.72), -.60, .20, .05); frustum(M, 'marble', (0,0), (3.55,3.55), (3.50,3.50), .15, .34, .04); H = 3.0
+    P = [(sx*x, sy*3.15) for sx in (-1,1) for x in (3.15,1.15) for sy in (-1,1)]+[(s*3.15,y) for s in (-1,1) for y in (1.25,-1.25)]
+    [column(M, x, y, .34, H-.34, .20) for x, y in P]
+    for s in (-1,1):
+        M.box('marble', (0,s*3.15,H), (6.95,.62,.34), bevel=.04); M.box('marble', (s*3.15,0,H), (.62,5.70,.34), bevel=.04); M.box('gild', (0,s*3.15,H+.30), (7.06,.72,.09), bevel=.02); M.box('gild', (s*3.15,0,H+.30), (.72,5.64,.09), bevel=.02)
+        arch(M, 'marble', (s*3.36,0,.30), 1.9, 2.25, .52, .20, 90); M.poly('belt', [(-.62,-.90),(.62,-.90),(.62,.90),(-.62,.90)], .05, (s*3.10,0,.33), bevel=0); [M.box('marble', (s*3.12,y,.32), (1.3,.18,.22), bevel=.03) for y in (-.98,.98)]; rose(M, (s*3.66,0,2.62), (s,0,0), .26, 'white')
+        _swag(M, (s*3.48,-3.0,H), (s*3.48,-1.2,H), 2, .22, (s,0,0), 2.); _swag(M, (s*3.48,1.2,H), (s*3.48,3.0,H), 2, .22, (s,0,0), 2.)
+        [M.lathe('gild', (s*3.15,y,H+.38), [(.12,0),(.20,.04),(.10,.12),(.14,.24),(.05,.44),(.01,.46)], 12) for y in (-3.15,3.15)]
+    for k in range(6):   # the awning, in stripes, held out over the track by two poles
+        a, b = -2.7+.9*k, -1.8+.9*k; sheet(M, 'sail' if k % 2 == 0 else 'lilac', lambda u, v, a=a, b=b: Vector((a+(b-a)*u, 3.30+1.05*v, H+.30-.62*v-.16*sin(v*pi)*(1-.3*sin((a+(b-a)*u)*1.16)**2))), 4, 6, .03); c = (a+b)/2; M.poly('sail' if k % 2 == 0 else 'lilac', [(-.45,0),(.45,0),(.38,-.16),(.20,-.27),(0,-.31),(-.20,-.27),(-.38,-.16)][::-1], .03, (c,4.37,H-.32), (90,0,0), 0)
+    M.tube('gild', [(-2.72,4.35,H-.32),(2.72,4.35,H-.32)], .04, 7); [M.tube('gild', [(s*2.70,3.30,1.9),(s*2.70,4.35,H-.32)], .035, 6) for s in (-1,1)]; [M.lathe('barkwhite', (s*2.3,2.55,.34), [(.02,0),(.34,0),(.40,.40),(.36,.50),(.32,.46),(.02,.42)], 14) for s in (-1,1)]
+    M.part('goods', (0,-.10,.34))   # its floor. The game lets it rise with the stock
+    def jar(x, y, z, r, h, m): M.lathe(m, (x,y,z), [(.02,0),(r*.50,0),(r*.55,.04),(r*.96,h*.36),(r,h*.52),(r*.80,h*.74),(r*.40,h*.86),(r*.40,h*.94),(r*.56,h),(.02,h)], 14); M.lathe('gild', (x,y,z+h*.50), [(r*.98,0),(r*1.04,.03),(r*.99,.06)], 14)
+    def basket(x, y, z, r, m): M.lathe('copper', (x,y,z), [(.02,0),(r*.72,0),(r*.95,r*.6),(r,r*.72),(r*.90,r*.72),(.02,r*.62)], 16, lobes=16, depth=.03); [M.ball(m, (x+cos(k*2.4)*r*q, y+sin(k*2.4)*r*q, z+r*(.76+.26*(q < .4))), r*.27, seg=8) for k, q in enumerate([.62]*6+[.25]*3)]
+    def chest(x, y, z, a, b, h, m, r): M.box(m, (x,y,z), (a,b,h), rot=(0,0,r), taper=(.95,.95), bevel=.05); M.box('gild', (x,y,z), (a*.14,b*1.02,h*1.02), rot=(0,0,r), bevel=0); M.box('gild', (x,y,z), (a*1.02,b*.14,h*1.02), rot=(0,0,r), bevel=0)
+    for i, x in enumerate((-1.45,-.50,.50,1.45)):
+        for j, y in enumerate((-1.45,-.50,.45,1.40)):
+            k = (i*3+j*5) % 4; [jar, basket, chest, jar][k](*((x, y, 0, .36, .95, ('sea','white','peach','lilac')[(i+j) % 4]) if k in (0,3) else (x, y, 0, .44, ('peach','gild')[i % 2]) if k == 1 else (x, y, 0, .84, .78, .72, ('white','sail','lilac')[(i+j) % 3], rng.uniform(-9,9))))
+    for x, y in ((-.95,-.95),(0,0),(.95,.90),(-.90,.95),(.95,-.95),(0,-1.0)): chest(x, y, .86, .80, .74, .60, ('sail','white','peach')[int(x*2+y*3) % 3], rng.uniform(-14,14))
+    jar(0,.95,.86,.32,.85,'white'); basket(0,-.45,1.46,.38,'peach')
 
 def jingle(M, k=1.):
     """Exodus 28:34: "A golden bell and a pomegranate, a golden bell and a pomegranate", on one ring. Hangs from 0, k makes it bigger for its picture."""

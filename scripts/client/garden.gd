@@ -31,7 +31,7 @@ func setup(world: World) -> void:
 	for i in Data.ERGS.size(): var c := Data.erg_center(i); fields.append_array([c.x, c.y, float(Data.ERGS[i].r)]); clear.append_array([w.terrain.outposts[i].x, w.terrain.outposts[i].y, Terrain.OUTPOST_R + 4.0])
 	for q in w.terrain.wrecks: clear.append_array([q.x, q.y, 9.0])
 	for k in w.terrain.landmarks: var q: Vector2 = w.terrain.landmarks[k]; clear.append_array([q.x, q.y, 6.0])
-	nat.setup(w.terrain.nat, w.terrain.seed, clear, fields, 0.075); _pool(); _built(); _opts()
+	nat.setup(w.terrain.nat, w.terrain.seed, clear, fields, Data.WATER_SHARE); _pool(); _built(); _opts()
 func _pool() -> void:
 	level = nat.level; _grass(); var pm := PlaneMesh.new(); pm.size = Vector2(5000, 5000); water.mesh = pm; water.position.y = level; _wet = ShaderMaterial.new(); _wet.shader = load("res://shaders/river.gdshader"); _wet.set_shader_parameter("noise_t", Mats.tex("noise")); var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RGB8, fb)))
 	water.material_override = _wet; water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

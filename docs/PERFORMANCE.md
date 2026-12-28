@@ -6,6 +6,7 @@
 |---|---|
 | Factory tick | Rust, flat arrays, no allocation. 1500 belts and 120 smelters: 1.42 ms in GDScript, 0.062 ms in Rust |
 | Belt items | Rust writes positions straight into MultiMesh buffers |
+| Chariots | Rust, `rails.rs`: ways, blocks and movement about 0.06 ms a tick for 16 chariots. A search for a way may take several ticks (`STATES` each). Clients only move them. All cars, wheels and horses are written into seven MultiMesh buffers in one call |
 | Machine animation | In the vertex shader, driven by an "active" value per instance. Nothing moves on the CPU |
 | People | One welded mesh per type. Rust poses 16 joints each into a 48 x 128 texture, 0.03 ms for a raid |
 | Capes | Rust, one list per axis so the processor does several points at once, limbs far from a row skipped, half rate beyond 10 m. 24 capes: 0.88 ms, was 2.32 |
@@ -14,7 +15,7 @@
 | Terrain | Chunks with skirts. All 4 detail levels are built while loading, on all cores. Later only one is chosen, in Rust, and only what changes is told to the engine |
 | Garden | Normals, hollows, bare ground (11 MB half floats with mips) and the hours of sun for every spot (0.5 MB) are worked out once while loading, about 1.5 s on 4 busy cores. Flowers and trees: one MultiMesh per kind and field, simple models from 110 m on, thinned by a setting. Flow of rivers: 15 ms, once |
 | Grass | The graphics card plants it (`shaders/grass.gdshader`). The processor only moves squares with one tuft per cell, all alike, to where they are needed. The shader reads height, what is left of the garden and `NativeGarden.room` (rock, buildings, trodden paths) and decides where each tuft stands, how tall it is and whether it is there. *Grass distance* takes it 2.2 times as far on Ultra at the same processor time |
-| What is left of the land | Rust (`land.rs`), on the host: a twentieth of it with every tick, so each place has its turn every 2 s. What needs all of it (telling the clients, the machines, counting pilgrims, looking for streams that thorns may grow over) takes turns, too. On the largest base about 0.3 ms in the slowest of them, and `test_land_speed` watches it. A save takes it as it is, 64 KB, and packs it on the other thread |
+| What is left of the land | Rust (`land.rs`), on the host: a twentieth of it with every tick, so each place has its turn every 2 s. What needs all of it (telling the clients, the machines, counting pilgrims, looking for streams that thorns may grow over, and a tenth of the thorns for what clears them) takes turns, too. On the largest base about 0.2 ms in the slowest of them. `test_land_speed` compares that with all of it done at once. A save takes it as it is, 64 KB, and packs it on the other thread |
 | Thorns | One row of one MultiMesh each, up to 512. A change writes that row, a blow asks the 25 tiles around you |
 | What is left of the garden | Rust, goes after the land every 0.7 s, an eighth of it per frame. Which fields belong on screen is Rust too: 3.6 ms at worst before |
 | Loose leaves | Rust, up to 1100 of them, 0.012 ms a frame |

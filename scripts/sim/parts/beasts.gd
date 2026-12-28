@@ -127,8 +127,12 @@ func tick(dt: float) -> void:
 			"lamb": _mend(p, id, dt)
 			"fox": _search(p, id, dt)
 			"raven": _cry(p, id)
+## Whether a beast that wants a name may come to them now: on their feet, on nobody's shoulder, and with nothing else going on that they should look at.
+func _meets(p: Sim.P) -> bool:
+	if given or not afoot(p) or p.on != 0 or p.inside or not (p.fair or p.out) or not s.raid.is_empty() or s.parts.sabbath.phase == "ask": return false   # neither: still loading
+	var q: Part = s.parts.get("plagues"); return q == null or not q.get("now")
 func _folk() -> PackedFloat32Array:
-	var r := PackedFloat32Array(); for p: Sim.P in s.players.values(): r.append_array([p.peer, p.pos.x, p.pos.z, float(afoot(p))])
+	var r := PackedFloat32Array(); for p: Sim.P in s.players.values(): r.append_array([p.peer, p.pos.x, p.pos.z, 2.0 if _meets(p) else float(afoot(p))])
 	return r
 ## Wild ones that have a name wait while somebody kneels beside them with the price in the pack. Told by the same reach as `_tame`.
 func _waiting() -> PackedInt32Array:
@@ -140,12 +144,13 @@ func _waiting() -> PackedInt32Array:
 ## Every car of the chariots that run, see `NativeHerd.cars`. One in the air passes over them.
 func _cars() -> PackedFloat32Array:
 	var r := PackedFloat32Array(); for c in s.parts.chariots.list:
-		var v: float = s.ents[c.id].hopper; if absf(v) < 0.5 or s.fac.rails.height(c.id, 0) > 0.0: continue
-		for i in c.carts + 1: var q: Vector3 = s.fac.rails.car(c.id, i); r.append_array([q.x, q.y, -sin(q.z) * v, -cos(q.z) * v])
+		var v: float = s.ents[c.id].hopper; if absf(v) < 0.5: continue
+		for i in c.carts + 1: if s.fac.rails.height(c.id, i) <= 0.0: var q: Vector3 = s.fac.rails.car(c.id, i); r.append_array([q.x, q.y, -sin(q.z) * v, -cos(q.z) * v])
 	return r
 func _scares() -> PackedFloat32Array:
-	var r := PackedFloat32Array(); for p: Sim.P in s.players.values(): if p.run and p.moving and afoot(p): r.append_array([p.pos.x, p.pos.z, F.run])
+	var r := PackedFloat32Array(); for p: Sim.P in s.players.values(): if p.run and p.moving and afoot(p): r.append_array([p.pos.x, p.pos.z, -F.run])
 	for e: Sim.Ent in s.ents.values():
+		var half: float = Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else (Data.FRUIT.hulls[e.kind].y if e.kind in ["harvester", "wreck"] else 0.0); if half > 0.0 and e.lift <= 0.0: r.append_array([e.pos.x, e.pos.y, half + (F.wheels if e.driver or e.dig else F.hull)]); continue   # from its middle: a Behemoth is 77 m long
 		var far: float = F.worm if e.kind == "worm" and not e.sub in Data.LENT else (F.raider if e.kind == "enemy" else (F.wheels if e.driver or e.dig else 0.0)); if far > 0.0: r.append_array([e.pos.x, e.pos.y, far])
 	return r
 ## Every tile with a mosaic floor, gathered again when a piece of a room came or went.
@@ -198,7 +203,7 @@ func _cry(p: Sim.P, id: int) -> void:
 ## The hare hears a raid before its horn is blown.
 func _prick() -> void:
 	var pace := s.hostility() * s.mod("raids"); if s.raid or s.level < 3 or pace <= 0.0 or s.raid_t / pace > G.hare: _heard.clear(); return
-	for peer: int in mine: var p: Sim.P = s.players[peer]; if helper(p, "hare") and not _heard.has(peer): _heard[peer] = true; s.toast("%s pricks up its ears. A raid in a minute" % _own("hare"), "bad", peer)
+	for peer: int in mine: var p: Sim.P = s.players[peer]; if helper(p, "hare") and not _heard.has(peer): _heard[peer] = true; s.toast("%s pricks up its ears. A raid in %d seconds" % [_own("hare"), G.hare], "bad", peer)
 ## Whom raiders flinch at, [x, z, reach] each: those on foot with their lion beside them. native/src/foes.rs asks it where a blow begins.
 func lions() -> PackedVector3Array:
 	var r := PackedVector3Array()

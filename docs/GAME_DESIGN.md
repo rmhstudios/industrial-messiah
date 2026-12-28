@@ -78,7 +78,9 @@ Neither way is the right one, and nobody is told off for either. Whoever dresses
 
 "And whatsoever Adam called every living creature, that was the name thereof" (Genesis 2:19). Eight kinds of beasts live where the land lives, in small groups, away from machines and out of sight when they come. Whoever withers the land round their home sees them only further out. They run from whoever runs, and nobody can hurt them.
 
-**Naming.** Whoever first meets a kind without running is asked for its name, and has 40 s to find it. A friend who asks meanwhile reads who is at it. The name then holds for everybody: in prompts, messages, the chronicle, on the map and on the page *Beasts*, with who gave it and when. The chief can put it right there or take it away. Nobody can give a beast the name of somebody who stays out of pranks.
+**The first one comes by itself.** As long as no kind has a name one of them, never the lion, comes to somebody who stands or walks in the open, stops 4 m from them, looks at them and is afraid of no step of theirs: "and brought them unto Adam to see what he would call them". One at a time in the whole world, by day, and not in a raid, in a game or while a question is asked. When they walk away it stays behind, and a while later another comes. Nothing is said about it, neither in the guide nor in a message.
+
+**Naming.** Whoever first meets a kind without running is asked for its name, and has 40 s to find it. A friend who asks meanwhile reads who is at it. The name then holds for everybody: in prompts, messages, the chronicle, on the map and on the page *Beasts*, with who gave it and when. The chief can put it right there or take it away. Then nobody is said to have given it, and the chronicle has the new name in its old evenings as well, or loses the line. No name may contain the name of somebody who stays out of pranks as a word, however it is written and also while they are away.
 
 **Taming.** Three seconds on your knees beside one that has a name, with five raw manna in the pack, and it follows you. One for each person. It comes along on foot and over a friend's shoulder, waits while you ride, sit or lie fallen, sleeps beside your bed, and leaves and comes back with you. Each kind helps in its own way (`Data.HELPS`):
 
@@ -97,7 +99,7 @@ Neither way is the right one, and nobody is told off for either. Whoever dresses
 
 On the seventh day they live as on any other. Only the fox does not search, and goes on where it was. While somebody plays a game their beast waits where they were called away from: beside them it would tell where they hide. Nobody names or tames one during a game.
 
-None of them is needed, and none makes a crew much faster: with an ass for everybody from the first minute on, every campaign of `tests/balance.sh` still took over 30 hours.
+None of them is needed, and none makes a crew much faster: with an ass for everybody from the first minute on, every campaign still takes over 30 hours (`tests/balance.sh all ass=1`).
 
 ## Raids
 

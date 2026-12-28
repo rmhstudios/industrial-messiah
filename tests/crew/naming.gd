@@ -63,18 +63,18 @@ func _ask(b) -> bool:
 	await b.wait(1.0); var mine: bool = f.open_; b.mark("field" if mine else "none"); await b.wait_mark("none" if mine else "field", 5); return mine
 func _both(b, other: String) -> void:
 	var p: Player = b.w.player; var f := _f(b); var me: String = b.w.my_stat()[1]; var friend: int = b.friend(); p.weapon = 0; var mine: bool = await _ask(b); var who := me if mine else other; b.ok(true, "%s was first" % who)
-	if mine: await _type(b, "Kevin"); b.ok(f.edit.text == "Kevin" and b.w.hud.win == null, "every key is a letter: \"%s\"" % f.edit.text); await b.press(KEY_ENTER)
-	else: b.ok(_count("%s is finding a name for it" % other) == 1, "told who is at it: %s" % [said]); await b.until(func(): return _see(b, _spot(b, "hart")) == "%s is finding a name for it" % other or f.given.has("hart"), 2, "to read it over the hart as well")
+	if mine: await b.wait_mark("busy", 5); await _type(b, "Kevin"); b.ok(f.edit.text == "Kevin" and b.w.hud.win == null, "every key is a letter: \"%s\"" % f.edit.text); await b.press(KEY_ENTER)
+	else: b.ok(_count("%s is finding a name for it" % other) == 1, "told who is at it: %s" % [said]); await b.until(func(): return _see(b, _spot(b, "hart")) == "%s is finding a name for it" % other, 2, "to read it over the hart as well"); b.mark("busy")
 	await b.until(func(): return _count("And %s called it Kevin; and that was the name thereof." % who) == 1, 5, "everybody to read it"); await b.until(func(): return pages.size() == 1, 2, "a page about it")
 	await b.until(func(): return _see(b, _spot(b, "hart")) == "Kevin   {kneel} beside it with 5 raw manna", 2, "its name over it"); b.ok(not f.open_ and p.control, "and the field is gone"); b.mark("read"); await b.wait_mark("read", 10)
 	if mine: await _watch(b, friend)
 	else: await _win(b, "hart"); await _lead(b)
 ## Seconds to the host and back. You move at once, and your own hart answers so much later.
 func _trip(b) -> float: return 0.0 if b.w.my_id == 1 else b.multiplayer.multiplayer_peer.get_peer(1).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) / 1000.0
-## 20 m away with it. The 5 m are those of a line that costs nothing.
+## 20 m away with it. The 5 m are those of a line that costs nothing, and on none are more than 7 allowed.
 func _lead(b) -> void:
 	var p: Player = b.w.player; var from := p.p2(); var far := [0.0]; p.yaw = PI if b.w.my_id == 1 else 0.0; await b.wait_mark("look"); b.key(KEY_W, true)
-	await b.until(func(): far[0] = maxf(far[0], _gap(b, b.w.my_id)); return p.p2().distance_to(from) > 20.0, 9, "20 m on foot"); b.key(KEY_W, false); var most: float = 5.0 + Player.WALK * _trip(b); b.ok(far[0] <= most, "never further behind than %.1f m, of %.1f" % [far[0], most]); b.mark("led"); await b.wait_mark("seen", 5)
+	await b.until(func(): far[0] = maxf(far[0], _gap(b, b.w.my_id)); return p.p2().distance_to(from) > 20.0, 9, "20 m on foot"); b.key(KEY_W, false); var most: float = minf(5.0 + Player.WALK * _trip(b), 7.0); b.ok(far[0] <= most, "never further behind than %.1f m, of %.1f" % [far[0], most]); b.mark("led"); await b.wait_mark("seen", 5)
 func _watch(b, who: int) -> void:
 	await b.wait_mark("tame", 25); await b.until(func(): return _gap(b, who) < 5.0, 3, "the hart beside them"); var from: Vector3 = b.w.ents.people[who].at; var far := [0.0]; b.mark("look")
 	await b.until(func(): far[0] = maxf(far[0], _gap(b, who)); return b.heard("led"), 12, "them to walk"); await b.wait_mark("led"); var way: float = b.w.ents.people[who].at.distance_to(from); b.ok(way > 18.0 and far[0] <= 5.0, "%.0f m with them, never further behind than %.1f m" % [way, far[0]]); b.mark("seen")

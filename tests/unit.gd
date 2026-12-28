@@ -3694,6 +3694,37 @@ func test_name_shuns() -> void:
 	s.leave(2); ok(no.call("Fat Bo"), "also while they are away"); var u := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); u.join(1, "A"); var ub: Beasts = u.parts.beasts; ok(ub._wrong("fox", "Fat Bo") == "Bö would rather not be a beast", "and after a save")
 	var p := u.join(2, "Bö"); p.fair = false; ok(ub._wrong("fox", "Bo") == "Bö is still loading", "back, and not asked yet: " + ub._wrong("fox", "Bo")); u.request(2, "fair", [true]); ok(ub._wrong("fox", "Bo") == "", "they do not mind any more"); u.leave(2); ok(ub._wrong("fox", "Bo") == "", "nor when they are gone")
 	b.take({shuns = 5}); b.take({shuns = [5, "Cy", [], "x".repeat(9000)]}); ok(b._shuns.has("Cy") and b._shuns.size() <= 2, "strange saves: %s" % [b._shuns.size()]); q = eden_(["A", "★"]); s = q[0]; b = q[2]; s.request(2, "fair", [false]); ok(b._wrong("fox", "Star") == "" and b._wrong("fox", "★") != "", "a name without letters")
+## While no kind has a name one of them comes to somebody in the open, over real ground, and waits there to be asked. Then no other comes.
+func test_beast_first() -> void:
+	var q := eden_(["A", "B"], "lamb", 3); var s: Sim = q[0]; var b: Beasts = q[2]; var p: Sim.P = s.players[1]; var o: Vector2 = q[4]; for id in all_beasts(b.herd): b.herd.remove(id)
+	s.players[2].pos = s.terrain.at(Vector2(-600, 0)); s.players[2].dead = 1e9; s.clock = 0.32; s.parts.land.fix(1.0); p.pos = s.terrain.at(o)
+	var by := func() -> Array: return Array(b.herd.near(p.p2(), Data.HERD.name))
+	var t := 0.0
+	while t < 200.0 and by.call().is_empty(): run(s, 1.0); t += 1.0
+	run(s, 6.0); var l: Array = by.call(); ok(t > 50.0 and t < 200.0 and l.size() == 1, "one has come after %.0f s: %s" % [t, l]); if l.is_empty(): return
+	var id: int = l[0]; var far := beast_at(b.herd, id).distance_to(o); ok(far > 3.0 and far < 5.0 and b.herd.row(id)[0] != beast("lion"), "%.1f m from them" % far)
+	p.moving = true; p.run = true; p.pos = s.terrain.at(o.lerp(beast_at(b.herd, id), 0.6)); run(s, 10.0); ok(beast_at(b.herd, id).distance_to(p.p2()) < 5.0, "somebody who runs up to it does not scare it"); p.run = false; p.moving = false
+	s.request(1, "name_ask", [id]); run(s, 10.0); s.request(1, "name_give", [Beasts.KINDS[int(b.herd.row(id)[0])], "Kevin"]); ok(b.given.size() == 1, "it has a name: %s" % [b.given]); run(s, 1.0); ok(not b._meets(p), "nobody is looked for any more"); p.run = true; p.moving = true; run(s, 4.0); ok(beast_at(b.herd, id).distance_to(p.p2()) > 10.0, "and it is as shy as the others"); p.run = false; p.moving = false
+	b.given.clear(); ok(b._meets(p), "in the open")
+	# who is not to be looked for
+	var no := func(what: String, on: Callable, off: Callable) -> void: on.call(); ok(not b._meets(p), what); off.call(); ok(b._meets(p), "after that again: " + what)
+	no.call("a raid", func(): s.raid = {t = 9.0}, func(): s.raid = {}); no.call("a question about rest", func(): s.parts.sabbath.phase = "ask", func(): s.parts.sabbath.phase = ""); no.call("fallen", func(): p.dead = 9.0, func(): p.dead = 0.0); no.call("driving", func(): p.vehicle = 9, func(): p.vehicle = 0)
+	no.call("on a shoulder", func(): p.on = -2, func(): p.on = 0); no.call("in a room", func(): p.inside = true, func(): p.inside = false); no.call("loading", func(): p.fair = false, func(): p.fair = true); p.fair = false; p.out = true; ok(b._meets(p), "whoever stays out of pranks may name a beast"); p.fair = true; p.out = false
+	var g: Games = s.parts.games; no.call("in a game", func(): g.phase = "run"; g.who[1] = {}, func(): g.phase = ""; g.who.clear()); var plague := Plague_.new(); s.add_part("plagues", plague); no.call("a plague", func(): plague.now = {kind = "frogs", on = true}, func(): plague.now = {})
+class Plague_ extends Part: var now := {}
+## No wild one walks through a crawler, whether it works or stands, and not through one 77 m long.
+func test_beast_hulls() -> void:
+	for sub in ["behemoth", "leviathan", ""]: for works in [true, false]:
+		var q := eden_(["A"], "ass", 1); var s: Sim = q[0]; var b: Beasts = q[2]; var o: Vector2 = q[4]; for id in all_beasts(b.herd): b.herd.remove(id)
+		b.given.ass = ["Bill", "A", 1]; var e := s.spawn("harvester", o, sub); e.hp = 1e6; e.maxhp = 1e6; e.quiet = 1e9; e.dig = works; var half: Vector2 = Data.GIANTS[sub].half if sub else Data.FRUIT.hulls.harvester; s.players[1].pos = s.terrain.at(o + Vector2(60, 60)); b.tick(0.3)
+		var ids := []; for k in 8: ids.append(b.herd.spawn(k, o + Vector2(half.x + 1.0 + k * 0.2, (k - 4) * half.y * 0.25), 1))
+		var inside := {}; for i in 200:
+			b.tick(0.2); if i < 20: continue
+			for id in ids: var d := beast_at(b.herd, id) - o; if b.herd.row(id) and absf(d.x) < half.x and absf(d.y) < half.y: inside[id] = i
+		ok(inside.is_empty(), "%s, %s: in its hull %s" % [sub if sub else "harvester", "at work" if works else "standing", inside])
+## What is said of a beast is what the rules do.
+func test_beast_words() -> void:
+	ok(Data.BEASTS.ass.say.contains(" %d " % Data.HELPS.ass) and Data.BEASTS.hare.say.contains(" %d " % Data.HELPS.hare), "%s, %s" % [Data.BEASTS.ass.say, Data.BEASTS.hare.say]); ok(Data.BEASTS.values().all(func(d): return (d.say % "100% %d Bob").begins_with("100% %d Bob follows you")), "and a name goes in")
 func test_tame() -> void:
 	var q := eden_(["A", "B"], "lamb", 3); var s: Sim = q[0]; var b: Beasts = q[2]; var id: int = q[3]; var p: Sim.P = s.players[1]; var go := func() -> bool: s.request(1, "tame", [id]); return b.mine.has(1)
 	p.pack = {raw_spice = 5}; ok(not go.call(), "it has no name"); b.given.lamb = ["Kevin", "B", 1]; p.pack = {raw_spice = 4}; ok(not go.call() and p.pack.raw_spice == 4, "4 are not enough")

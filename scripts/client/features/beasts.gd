@@ -6,6 +6,7 @@ const KINDS := Beasts.KINDS; const H := Data.HERD; const G := Data.HELPS
 const WIDE := 12.0 * PI / 180.0; const FAR := 12.0                   ## how far beside the crosshair one still counts, and metres after which nobody looks for its name any more
 const DOVE := 1.0; const MARK := 60.0; const THERE := 10.0           ## seconds to kneel until the dove is asked, how long its mark stays, how near ends it
 const CALL := Vector2(20.0, 50.0); const HEARD := 25.0               ## seconds between two voices, and metres from which one is heard
+const ALL := AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200))   ## unused places in a MultiMesh lie in the middle of the world
 const HERD_R := 40.0                                                 ## metres between two of one herd on the map
 var view := NativeHerdView.new(); var near := PackedFloat32Array()   ## near: what is shown, six numbers each, see NativeHerdView.seen
 var given := {}                    ## kind -> [name, who gave it, day]
@@ -19,7 +20,7 @@ var _let := -9.0                   ## when you sent your own away: the next word
 func _ready() -> void:
 	view.level = w.garden.level; for k in KINDS: _pics[k] = load("res://assets/icons/beast_%s.png" % k)
 	for k in KINDS:
-		var m := Mats.multi(Mats.model("beast_" + k)[0].mesh, NativeHerdView.ROOM); m.extra_cull_margin = 2.0; add_child(m)
+		var m := Mats.multi(Mats.model("beast_" + k)[0].mesh, NativeHerdView.ROOM); m.custom_aabb = ALL; add_child(m)
 		_mms.append(m)
 	_plate(); Pad.changed.connect(_device)
 func hello(d: Dictionary) -> void: given = d.get("names", {}).duplicate(true)
@@ -42,6 +43,11 @@ func called(kind: String) -> String: return given[kind][0] if given.has(kind) el
 static func _plain(t: String) -> String: return t.replace("{", "").replace("}", "")
 func _kind(i: int) -> String: return KINDS[int(near[i + 1])]
 func _at(i: int) -> Vector3: return Vector3(near[i + 2], near[i + 3], near[i + 4])
+func _free(id_: int) -> bool: return range(0, near.size(), 6).any(func(i): return int(near[i]) == id_ and near[i + 5] == 0.0)
+## [model, where] of those that throw a shadow, for the ray tracer.
+func bodies(from: Vector3, reach: float) -> Array:
+	var r := []; if not w.player.within: for i in KINDS.size(): if _bits >> i & 1: for x: Transform3D in view.bodies(i, from, reach): r.append(["beast_" + KINDS[i], x])
+	return r
 func _place_of(id_: int) -> Vector3:
 	for i in range(0, near.size(), 6): if int(near[i]) == id_: return _at(i)
 	return Vector3.INF
@@ -147,7 +153,8 @@ func _answer(k: String, ok: bool, who: String, left: float) -> void:
 	_taken[k] = [who, _now + left]; w.hud.toast("%s is finding a name for it" % _plain(who)); if open_ and k == kind: _shut()
 func _named(d: Array) -> void:
 	_taken.erase(d[0]); if d[1] == "": given.erase(d[0]); _page_again(); return
-	given[d[0]] = [d[1], d[3], d[4]]; _typed.erase(d[0]); w.hud.toast("And %s called it %s; and that was the name thereof." % [_plain(d[2]), d[1]], "faith"); Sfx.play("named"); if open_ and d[0] == kind: _shut()
+	given[d[0]] = [d[1], d[3], d[4]]; if d[0] == "dove" and mark: mark[1] = d[1]
+	_typed.erase(d[0]); w.hud.toast("And %s called it %s; and that was the name thereof." % [_plain(d[2]), d[1]], "faith"); Sfx.play("named"); if open_ and d[0] == kind: _shut()
 	_page_again()
 
 # ---------------------------------------------------------------- on your knees
@@ -155,7 +162,8 @@ var _tamer := UI.Ring.new(44); var _t := 0.0; var _done := false; var _with := 0
 ## The number of the one that would be yours, or 0. The host lets it wait, but it hears of you a moment later: the one you have begun with may be a step further.
 func beside() -> int:
 	if mine or w.my_stat()[3].get("raw_spice", 0) < H.price: return 0
-	var best := 0; var far: float = H.tame; if _t > 0.0 and _with: var a := _place_of(_with); if a.is_finite() and a.distance_to(w.player.pos) < H.tame + 1.0: return _with
+	var best := 0; var far: float = H.tame; if _with and not _free(_with): _t = 0.0; _with = 0   # somebody else was quicker
+	if _t > 0.0 and _with: var a := _place_of(_with); if a.is_finite() and a.distance_to(w.player.pos) < H.tame + 1.0 and _free(_with): return _with
 	for i in range(0, near.size(), 6): var d := _at(i).distance_to(w.player.pos); if near[i + 5] == 0.0 and d <= far and given.has(_kind(i)): far = d; best = int(near[i])
 	return best
 ## A friend who has fallen comes first, then the stream you could lie down in, then a beast.

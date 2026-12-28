@@ -165,13 +165,16 @@ func play() -> bool:
 		if not done: note("the card says: %s   player at %s, stuck machines %s" % [Data.OBJECTIVES[o].text, p.p2(), w.stuck.keys().map(func(k): return [w.fac.all[k].type, w.fac.all[k].pos, w.stuck[k]])]); note(" ".join(w.fac.all.values().filter(func(b): return not b.type.begins_with("belt") or b.pos.x in [13, 14, 15] and b.pos.y > 14).map(func(b): return "%s%s/%d" % [b.type, b.pos, b.rot]))); break
 		await wait(1.5)
 	note("%.1f minutes in all" % ((t - total) / 60.0)); var early := _met.values().filter(func(q): return q[0] - total < 600.0).size()
-	ok = step("%d beasts within %d m in the first ten minutes, %d in all, %d of them of %d kinds near enough to be named" % [early, Data.HERD.near, _met.size(), _met.values().filter(func(q): return q[1]).size(), _kinds.size()], early > 0) and ok; return ok
-## The beasts that came near the player: number -> [when the first time, whether E would have asked for a name].
+	ok = step("%d beasts within %d m in the first ten minutes, %d in all, %d of them of %d kinds near enough to be named" % [early, Data.HERD.near, _met.size(), _met.values().filter(func(q): return q[1] >= 0.0).size(), _kinds.size()], early > 0) and ok
+	var first: float = _met.values().reduce(func(m, q): return minf(m, q[1]) if q[1] >= 0.0 else m, INF) - total; ok = step("the first of them near enough after %.0f s, in ten minutes at the most" % first, first < 600.0) and ok; return ok
+## The beasts that came near the player: number -> [when the first time, when E would have asked for a name, or -1].
 var _met := {}; var _kinds := {}
 func _meet() -> void:
 	var part: Beasts = Net.sim.parts.beasts; if part.herd == null: return
 	for far: float in [Data.HERD.near, Data.HERD.name]:
-		for id in part.herd.near(w.player.p2(), far): var q: Array = _met.get_or_add(id, [t, false]); if far == Data.HERD.name: q[1] = true; _kinds[int(part.herd.row(id)[0])] = true
+		for id in part.herd.near(w.player.p2(), far):
+			var q: Array = _met.get_or_add(id, [t, -1.0]); if far == Data.HERD.name and q[1] < 0.0: q[1] = t
+			if far == Data.HERD.name: _kinds[int(part.herd.row(id)[0])] = true
 func _keep(id: String) -> void: DirAccess.make_dir_recursive_absolute(out); var f := FileAccess.open(out + "/" + id + ".step", FileAccess.WRITE); f.store_var([Net.sim.to_save(), w.player.pos, w.player.yaw])
 func have(cost: Dictionary, n := 1) -> void:
 	var t0 := t; await until(func(): return w.cant_afford(cost, n) == "", 600.0); if t - t0 > 3.0: note("        waited %.0f s for %s" % [t - t0, cost])

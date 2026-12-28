@@ -25,12 +25,20 @@ struct Recipe { time: f32, input: Vec<(u8, i32)>, output: Vec<(u8, i32)> }
 /// 32 bytes: two per cache line.
 #[derive(Clone)]
 struct Bld { prog: f32, speed: f32, next: u32, link: u32, from: u32, x: i32, y: i32, kind: Kind, item: u8, rot: u8, filter: u8 }
+#[derive(Default)]
 struct Mach {
     slot: u32, size: i32, power: f32, rate: f32, cap: i32, recipe: i32, product: u8, burn: u8, busy: bool, active: bool, rr: u32,
     acc: f32, timer: f32, idle: f32, still: f32, load: f32, inv: Vec<i32>, out: Vec<i32>, outs: Vec<u32>, total: i32, prey: f32, lure: f32, safe: bool,
     air: f32, pace: f32, gift: f32, luck: f32, hinder: f32,
 }
-impl Mach { fn go(&self) -> f32 { self.pace * self.hinder } fn stands(&self) -> bool { self.hinder == 0.0 } }
+impl Mach { fn go(&self) -> f32 { self.pace * self.hinder } fn stands(&self) -> bool { self.hinder == 0.0 }
+    /// Takes what one piece needs and begins it, if everything is there, `no` of it is forbidden and there is room for more.
+    fn begin(&mut self, rc: &Recipe, no: &[bool], dt: f32) -> bool {
+        let lacks = rc.input.iter().any(|q| no[q.0 as usize] || self.inv[q.0 as usize] < q.1); if lacks { self.idle += dt; }
+        if lacks || rc.output.iter().any(|q| self.out[q.0 as usize] >= (q.1 * 2).max(4)) { self.active = false; self.acc = 0.0; return false; }
+        for q in &rc.input { self.inv[q.0 as usize] -= q.1; } self.busy = true; true
+    }
+}
 /// Where a wall stands, for whoever wants to get past it. level: the floor it stands on.
 struct Wall { id: i64, level: f32, x: f32, z: f32 }
 
@@ -40,7 +48,7 @@ pub struct NativeFactory {
     b: Vec<Bld>, id_of: Vec<i64>, entry: Vec<bool>, rrs: Vec<u8>, slot_of: FxHashMap<i64, u32>, mach_of: Vec<u32>, free: Vec<u32>, live: Vec<bool>, slow: Vec<f32>,
     m: Vec<Mach>, tiles: FxHashMap<(i32, i32), u32>, order: Vec<u32>, topo: bool, recipes: Vec<Recipe>, items: usize,
     walls: FxHashMap<(i32, i32, bool), Wall>, wall_of: FxHashMap<i64, (i32, i32, bool)>, rooms: Rooms, groves: Vec<(f32, f32)>,
-    storage: Vec<i32>, cap: i32, made: Vec<i64>, sold: Vec<i32>, spice: Option<Gd<NativeSpice>>,
+    storage: Vec<i32>, no: Vec<bool>, cap: i32, made: Vec<i64>, sold: Vec<i32>, spice: Option<Gd<NativeSpice>>,
     #[var] version: i64, #[var] gen_kw: f32, #[var] draw_kw: f32, #[var] sat: f32, #[var] raw_item: i64, #[var] wet_item: i64, #[var] auto_sold: i64,
     base: Base<RefCounted>,
 }
@@ -177,11 +185,7 @@ impl NativeFactory {
         let r = self.m[mi].recipe; if r < 0 { self.m[mi].active = false; return; } let r = r as usize;
         for q in 0..self.recipes[r].output.len() { let it = self.recipes[r].output[q].0; self.flush(mi, it); }
         let rc = &self.recipes[r]; let m = &mut self.m[mi];
-        if !m.busy {
-            if rc.input.iter().any(|q| m.inv[q.0 as usize] < q.1) { m.active = false; m.acc = 0.0; m.idle += dt; return; }
-            if rc.output.iter().any(|q| m.out[q.0 as usize] >= (q.1 * 2).max(4)) { m.active = false; m.acc = 0.0; return; }
-            for q in &rc.input { m.inv[q.0 as usize] -= q.1; } m.busy = true;
-        }
+        if !m.busy && !m.begin(rc, &self.no, dt) { return; }
         // What a tick is too long by counts for the next piece. Else 8 % faster would be 5 or 9, and 3 % often nothing.
         m.active = true; m.idle = 0.0; m.acc += dt / rc.time;
         if m.acc >= 1.0 {
@@ -199,7 +203,7 @@ impl NativeFactory {
     /// recipes: [[seconds, [item, n, item, n], [item, n]], ...] with 1-based item indices.
     #[func]
     fn setup(&mut self, items: i64, recipes: VarArray, spice: Gd<NativeSpice>, raw: i64) {
-        self.items = items as usize + 1; self.spice = Some(spice); self.raw_item = raw; self.sat = 1.0; self.storage = vec![0; self.items]; self.made = vec![0; self.items]; self.sold = vec![0; self.items];
+        self.items = items as usize + 1; self.spice = Some(spice); self.raw_item = raw; self.sat = 1.0; self.storage = vec![0; self.items]; self.no = vec![false; self.items]; self.made = vec![0; self.items]; self.sold = vec![0; self.items];
         let pairs = |v: PackedInt32Array| v.as_slice().chunks(2).map(|c| (c[0] as u8, c[1])).collect::<Vec<_>>();
         self.recipes = recipes.iter_shared().map(|r| { let r = r.to::<VarArray>(); Recipe { time: r.at(0).to::<f64>() as f32, input: pairs(r.at(1).to()), output: pairs(r.at(2).to()) } }).collect();
     }
@@ -233,6 +237,15 @@ impl NativeFactory {
     #[func] fn drop_wall(&mut self, id: i64) { if let Some(k) = self.wall_of.remove(&id) { self.walls.remove(&k); } }
     /// Slows one tile or one machine, 0: it stands. Only `Factory.hinder` calls this, which knows all the causes.
     #[func] fn hinder(&mut self, id: i64, factor: f32) { let f = factor.clamp(0.0, 1.0); if let Some(m) = self.mach(id) { self.m[m].hinder = f; } else if let Some(&s) = self.slot_of.get(&id) { self.slow[s as usize] = f; } }
+    /// No crafter begins anything that takes this item. What it holds of it stays, and what is under way gets done.
+    #[func] fn forbid(&mut self, item: i64, on: bool) { if let Some(v) = self.no.get_mut(item.max(0) as usize) { *v = on; } }
+    /// Streams with something on them.
+    #[func] fn laden(&self) -> PackedInt32Array { PackedInt32Array::from((0..self.b.len()).filter(|&i| self.live[i] && self.b[i].kind == Kind::Belt && self.b[i].item != 0).map(|i| self.id_of[i] as i32).collect::<Vec<_>>()) }
+    /// The stream nearest to a place that is none of `but`, 0: there is none.
+    #[func] fn stream_by(&self, x: f32, z: f32, but: PackedInt32Array) -> i64 {
+        let far = |i: usize| ((self.b[i].x * 2 + 1) as f32 - x).powi(2) + ((self.b[i].y * 2 + 1) as f32 - z).powi(2); let but = but.as_slice();
+        (0..self.b.len()).filter(|&i| self.live[i] && self.b[i].kind == Kind::Belt && !but.contains(&(self.id_of[i] as i32))).min_by(|&a, &b| far(a).total_cmp(&far(b)).then(self.id_of[a].cmp(&self.id_of[b]))).map_or(0, |i| self.id_of[i])
+    }
     /// What the land does to each machine. n: share of crafts that give one more on living land, how much faster they are on withered land, what lilies and wind flowers gain on the one and lose on the other.
     #[func]
     fn feel(&mut self, land: Gd<NativeLand>, n: PackedFloat32Array) {
@@ -361,7 +374,7 @@ impl NativeFactory {
             if m.active || m.still < 4.0 || m.stands() { continue; } let id = self.id_of[m.slot as usize] as i32; let k = self.b[m.slot as usize].kind;
             let why = match k {
                 Kind::Crafter if m.recipe < 0 => -3,
-                Kind::Crafter => { let rc = &self.recipes[m.recipe as usize]; if let Some(q) = rc.input.iter().find(|q| m.inv[q.0 as usize] < q.1) { q.0 as i32 } else if m.outs.is_empty() { -2 } else { -1 } }
+                Kind::Crafter => { let rc = &self.recipes[m.recipe as usize]; if let Some(q) = rc.input.iter().find(|q| self.no[q.0 as usize] || m.inv[q.0 as usize] < q.1) { q.0 as i32 } else if m.outs.is_empty() { -2 } else { -1 } }
                 Kind::Miner | Kind::Derrick => if m.outs.is_empty() { -2 } else { -1 },
                 Kind::Port => if self.b[m.slot as usize].filter == 0 { -3 } else if m.outs.is_empty() { -2 } else if self.storage[self.b[m.slot as usize].filter as usize] <= m.cap { -4 } else { continue },
                 Kind::Pad => if m.outs.is_empty() && m.out[self.raw_item as usize] > 0 { -2 } else { continue },
@@ -375,4 +388,19 @@ impl NativeFactory {
     /// Machines currently working, as a flat [id, active] list for client animation.
     #[func]
     fn active_ids(&self) -> PackedInt32Array { PackedInt32Array::from(self.m.iter().filter(|m| m.active).map(|m| self.id_of[m.slot as usize] as i32).collect::<Vec<_>>()) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const WATER: u8 = 1; const ORE: u8 = 2; const OUT: usize = 3;
+    fn full() -> Mach { Mach { inv: vec![0, 10, 10, 0], out: vec![0; 4], hinder: 1.0, pace: 1.0, ..Default::default() } }
+    fn takes(l: &[(u8, i32)]) -> Recipe { Recipe { time: 1.0, input: l.to_vec(), output: vec![(OUT as u8, 1)] } }
+    #[test] fn forbid_stops_only_that() {
+        let (wet, dry) = (takes(&[(ORE, 2), (WATER, 1)]), takes(&[(ORE, 2)])); let mut no = vec![false; 4]; no[WATER as usize] = true;
+        let mut m = full(); assert!(!m.begin(&wet, &no, 0.1)); assert!(!m.busy && !m.active && m.idle > 0.0); assert_eq!(m.inv, [0, 10, 10, 0], "keeps what it holds");
+        let mut d = full(); assert!(d.begin(&dry, &no, 0.1) && d.busy); assert_eq!(d.inv, [0, 10, 8, 0]);
+        no[WATER as usize] = false; assert!(m.begin(&wet, &no, 0.1)); assert_eq!(m.inv, [0, 9, 8, 0]);
+        let mut f = full(); f.out[OUT] = 4; assert!(!f.begin(&dry, &no, 0.1)); assert_eq!(f.idle, 0.0, "no room is not hunger");
+    }
 }

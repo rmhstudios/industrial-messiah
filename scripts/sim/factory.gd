@@ -341,7 +341,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		"solid":
 			if sand > 0: return "Needs solid rock"
 			if decks == 0 and hi - lo > 0.3 * n: return "Needs flat rock"
-		"sand": if sand < n * n * 0.9: return "Needs open ground"
+		"sand": if sand < n * n * 0.9 and not (horn_anywhere and type == "thumper"): return "Needs open ground"
 		"rail":
 			if sim.terrain.wet(c.x, c.y): return "Not in water"
 			var h: float = sim.terrain.height(c.x, c.y); var low_ := INF; var high := -INF
@@ -384,6 +384,7 @@ func add(type: String, pos: Vector2i, rot: int, id := 0) -> B:
 
 ## How much life it takes out of the land around it. Below zero it gives.
 static func _air(b: B) -> float: return -float(Data.LAND.grove.by) if b.kind == "grove" else (float(Data.LAND.smoke) if b.def.power < 0 and not b.type in Data.LAND.clean else 0.0)
+var horn_anywhere := false             ## a ram's horn may stand on rock, as long as there are locusts to drive off
 var hindered := {}                     ## id -> {cause: factor}
 ## Something slows a stream or a machine, 0: it stands, 1: it does not any more. The worst of all causes counts. Gone with the building, not saved: whoever slows it says so again.
 func hinder(id: int, by: String, factor: float) -> void:

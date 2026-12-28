@@ -10,6 +10,11 @@ const FEET: [(f32, f32); 4] = [(-3.0, -4.2), (3.0, -4.2), (-3.0, 4.2), (3.0, 4.2
 const SPRING: f32 = 26.0; // of one unit, per mass
 const DAMP: f32 = 2.5;
 const SAG: f32 = G / (4.0 * SPRING);
+/// On twisted ground a hull stands on two of its feet and may rest anywhere between leaning on the third and on the fourth, so each machine
+/// had it come to rest elsewhere. A weak spring, a thirtieth of what the feet have, draws it to the lean of the ground, and there is one
+/// place left. CALM: what of its rocking is lost in a second.
+const HOME: f32 = 4.0;
+const CALM: f32 = 2.0;
 
 /// A body on its springs. `p` leans back, `r` leans to the right.
 #[derive(Clone, Copy)]
@@ -21,17 +26,35 @@ impl Body {
         let (p, r) = ((g[0] + g[1] - g[2] - g[3]) / (16.8 * sz), (g[0] + g[2] - g[1] - g[3]) / (12.0 * sx)); let y = FEET.iter().zip(g).map(|(&(x, z), g)| g + z * sz * p + x * sx * r).fold(f32::MIN, f32::max);
         Body { y: y - SAG, vy: 0.0, p, vp: 0.0, r, vr: 0.0, x: at.x, z: at.y, speed: 0.0, push: 0.0, fresh: true }
     }
-    fn step(&mut self, g: &[f32; 4], (sx, sz): (f32, f32), push: f32, side: f32) {
+    fn step(&mut self, g: &[f32; 4], (sx, sz): (f32, f32), push: f32, side: f32, level: &Body) {
         let (mut f, mut mp, mut mr) = (-G, 0.0, 0.0);
         for (i, &(x, z)) in FEET.iter().enumerate() {
             let (x, z) = (x * sx, z * sz);
             let y = self.y - z * self.p - x * self.r; let v = self.vy - z * self.vp - x * self.vr; let s = g[i] - y; if s < -0.6 { continue; } // hangs in the air
             let k = (SPRING * s - DAMP * v).max(0.0); f += k; mp -= k * z; mr -= k * x;
         }
-        self.vy += f * H; self.vp += (mp / (15.0 * sz * sz) + push * 0.16 / sz) * H; self.vr += (mr / (8.0 * sx * sx) + side * 0.10 / sx) * H; self.y += self.vy * H; self.p += self.vp * H; self.r += self.vr * H;
+        self.vy += f * H; self.vp += (mp / (15.0 * sz * sz) + push * 0.16 / sz + (level.p - self.p) * HOME - self.vp * CALM) * H; self.vr += (mr / (8.0 * sx * sx) + side * 0.10 / sx + (level.r - self.r) * HOME - self.vr * CALM) * H; self.y += self.vy * H; self.p += self.vp * H; self.r += self.vr * H;
         // The hull never sinks into the ground, however hard it lands.
         let low = (g[0] + g[1] + g[2] + g[3]) * 0.25 - 0.9; if self.y < low { self.y = low; self.vy = self.vy.max(0.0); }
     }
+}
+
+/// One picture of a hull that hung like `b` in the last one and now stands `at` there, looking to `yaw`. `half`: from its middle to a track
+/// unit, right and back. A long one feels the ground all along its side.
+fn hang(b: Option<Body>, height: impl Fn(f32, f32) -> f32, at: Vector2, yaw: f32, half: Vector2, dt: f32) -> Body {
+    let (sx, sz) = (half.x / 3.0, half.y / 4.2); let along: &[f32] = if sz > 2.0 { &[1.0, 0.66, 0.33] } else { &[1.0] }; let far = sz; let sz = sz * along.iter().sum::<f32>() / along.len() as f32; let on = (sx, sz);
+    let (s, c) = yaw.sin_cos(); let g = FEET.map(|(x, z)| along.iter().map(|k| { let (x, z) = (x * sx, z * far * k); height(at.x + c * x + s * z, at.y - s * x + c * z) }).sum::<f32>() / along.len() as f32); let level = Body::at_rest(&g, on, at);
+    let mut b = b.filter(|b| Vector2::new(b.x, b.z).distance_to(at) <= 4.0 + 30.0 * dt && b.y.is_finite()).unwrap_or(level);
+    if dt > 0.0 {
+        let v = ((at.x - b.x) * -s + (at.y - b.z) * -c) / dt; let a = if b.fresh { 0.0 } else { ((v - b.speed) / dt).clamp(-8.0, 8.0) }; b.push += (a - b.push) * (1.0 - (-dt * 8.0).exp()); b.speed = v; b.fresh = false; (b.x, b.z) = (at.x, at.y);
+        let n = (dt / H).round().max(1.0) as i32; let push = b.push; for _ in 0..n { b.step(&g, on, push, 0.0, &level); }
+    }
+    b
+}
+/// As it is drawn there.
+fn drawn(b: &Body, at: Vector2, yaw: f32) -> Transform3D {
+    let (p, r) = (b.p.clamp(-0.7, 0.7), b.r.clamp(-0.7, 0.7));
+    Transform3D::new(Basis::from_axis_angle(Vector3::UP, yaw) * Basis::from_axis_angle(Vector3::RIGHT, p) * Basis::from_axis_angle(Vector3::BACK, -r), Vector3::new(at.x, b.y + SAG, at.y))
 }
 
 /// How well tracks hold sideways for this step, and `loose` runs down.
@@ -86,19 +109,10 @@ impl NativeRide {
         }
         PackedFloat32Array::from(&[self.x, self.z, self.yaw, self.vx * -self.yaw.sin() + self.vz * -self.yaw.cos(), self.y, bank, nose][..])
     }
-    /// Where the hull of a crawler hangs over the ground it stands on. For every one in view, whoever drives it.
-    /// `half`: from the middle to a track unit, right and back. A long one feels the ground all along its side.
+    /// Where the hull of a crawler hangs over the ground it stands on. For every one in view, whoever drives it. `half`: see `hang`.
     #[func] fn sit(&mut self, id: i64, at: Vector2, yaw: f32, half: Vector2, dt: f32) -> Transform3D {
-        let Some(l) = &self.land else { return Transform3D::IDENTITY }; let l = l.bind(); let dt = dt.clamp(0.0, 0.1);
-        let (sx, sz) = (half.x / 3.0, half.y / 4.2); let along: &[f32] = if sz > 2.0 { &[1.0, 0.66, 0.33] } else { &[1.0] }; let far = sz; let sz = sz * along.iter().sum::<f32>() / along.len() as f32; let on = (sx, sz);
-        let (s, c) = yaw.sin_cos(); let g = FEET.map(|(x, z)| along.iter().map(|k| { let (x, z) = (x * sx, z * far * k); l.height(at.x + c * x + s * z, at.y - s * x + c * z) }).sum::<f32>() / along.len() as f32); let level = Body::at_rest(&g, on, at);
-        let b = self.seen.entry(id).or_insert(level); let gone = Vector2::new(b.x, b.z).distance_to(at); if gone > 4.0 + 30.0 * dt || !b.y.is_finite() { *b = level; }
-        if dt > 0.0 {
-            let v = ((at.x - b.x) * -s + (at.y - b.z) * -c) / dt; let a = if b.fresh { 0.0 } else { ((v - b.speed) / dt).clamp(-8.0, 8.0) }; b.push += (a - b.push) * (1.0 - (-dt * 8.0).exp()); b.speed = v; b.fresh = false; (b.x, b.z) = (at.x, at.y);
-            let n = (dt / H).round().max(1.0) as i32; let push = b.push; for _ in 0..n { b.step(&g, on, push, 0.0); }
-        }
-        let (p, r) = (b.p.clamp(-0.7, 0.7), b.r.clamp(-0.7, 0.7));
-        Transform3D::new(Basis::from_axis_angle(Vector3::UP, yaw) * Basis::from_axis_angle(Vector3::RIGHT, p) * Basis::from_axis_angle(Vector3::BACK, -r), Vector3::new(at.x, b.y + SAG, at.y))
+        let Some(l) = &self.land else { return Transform3D::IDENTITY }; let l = l.bind();
+        let b = hang(self.seen.get(&id).copied(), |x, z| l.height(x, z), at, yaw, half, dt.clamp(0.0, 0.1)); self.seen.insert(id, b); drawn(&b, at, yaw)
     }
     #[func] fn forget(&mut self, id: i64) { self.seen.remove(&id); }
 }
@@ -109,10 +123,22 @@ mod tests {
     /// A Behemoth where the ground is twisted: it settles and does not jump.
     #[test] fn stands_still_on_twisted_ground() {
         for twist in [0.0f32, 1.0, 4.0, 9.0] { for lean in [0.0f32, 6.0] {
-            let g = [twist + lean, -twist + lean, -twist, twist]; let on = (13.75 / 3.0, 26.25 / 4.2 * 0.663); let mut b = Body::at_rest(&g, on, Vector2::ZERO); let from = b.y; let (mut high, mut late) = (from, 0.0f32);
-            for i in 0..240 * 12 { b.step(&g, on, 0.0, 0.0); high = high.max(b.y); if i > 240 * 10 { late = late.max(b.vy.abs()); } }
+            let g = [twist + lean, -twist + lean, -twist, twist]; let on = (13.75 / 3.0, 26.25 / 4.2 * 0.663); let level = Body::at_rest(&g, on, Vector2::ZERO); let mut b = level; let from = b.y; let (mut high, mut late) = (from, 0.0f32);
+            for i in 0..240 * 12 { b.step(&g, on, 0.0, 0.0, &level); high = high.max(b.y); if i > 240 * 10 { late = late.max(b.vy.abs()); } }
             assert!(high - from < 0.5, "twist {twist} lean {lean}: thrown {} m up", high - from); assert!(late < 0.05, "twist {twist} lean {lean}: still going at {late} m/s");
         } }
+    }
+    /// However a Behemoth came there, in coarse steps or fine ones, all the way or only just seen, five seconds later it hangs at one place.
+    #[test] fn the_way_there_does_not_matter() {
+        let hills = |x: f32, z: f32| 4.0 * (x / 31.0).sin() * (z / 27.0).cos() + 2.5 * (x / 13.0 + z / 47.0).sin() + 1.5 * (z / 9.0 - x / 21.0).cos(); let half = Vector2::new(13.75, 26.25); let foot = Vector3::new(2.6, -6.0, 38.6); let (mut most, mut far) = (0.0f32, 0.0f32);
+        for k in 0..300 {
+            let (yaw, turn, from) = (k as f32 * 2.4, ((k % 7) as f32 - 3.0) * 0.03, Vector2::new((k % 20) as f32 * 41.0, (k / 20) as f32 * 53.0));
+            let way = |t: f32| { let t = t.min(10.0); let (mut at, n) = (from, (t * 20.0) as i32); for i in 0..n { let y = yaw + turn * i as f32 / 20.0; at += Vector2::new(-y.sin(), -y.cos()) * 0.18; } let y = yaw + turn * t; (at + Vector2::new(-y.sin(), -y.cos()) * 3.6 * (t - n as f32 / 20.0), y) };
+            let see = |dt: f32, start: f32, still: (f32, f32)| { let (mut b, mut t) = (None, start); while t < 15.0 { if t < still.0 || t > still.1 { let (at, y) = way(t); b = Some(hang(b, hills, at, y, half, if b.is_none() { 0.0 } else { dt })); } t += dt; } let (at, y) = way(15.0); drawn(&b.unwrap(), at, y) * foot };
+            let own = see(1.0 / 60.0, 0.0, (99.0, 99.0)); for other in [see(0.1, 0.0, (99.0, 99.0)), see(1.0 / 30.0, 0.0, (99.0, 99.0)), see(1.0 / 60.0, 14.0, (99.0, 99.0)), see(0.1, 0.0, (6.0, 8.5))] { most = most.max(own.distance_to(other)); }
+            let (at, y) = way(15.0); far = far.max((drawn(&hang(None, |_, _| hills(at.x, at.y), at, y, half, 0.0), at, y) * foot).distance_to(own));
+        }
+        assert!(far > 5.0, "too flat a test: {far}"); assert!(most < 0.3, "at the foot of its ladder two machines have it {most} m apart");
     }
     /// How far something parked slides that is pushed sideways with `v`.
     fn slide(mut v: f32, mut loose: f32, rock: bool) -> f32 {

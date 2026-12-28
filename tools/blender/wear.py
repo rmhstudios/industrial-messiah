@@ -289,7 +289,41 @@ def robe_leaves(P):
     bm = P.keep(P.body(), lambda c: (c.z > 1.27 if abs(c.x) < .165 else c.z >= 1.10) and c.z < 1.60 and (c.z < 1.512 or abs(c.x) > .13)); P.puff(bm, lambda p: .0052*smooth(.170, .130, abs(p.x))*smooth(1.35, 1.40, p.z)); P.add('skin', bm, wear=0)
     bm = P.keep(P.body(), lambda c: c.z < .70); P.cut(bm, [((0,0,.499),(0,0,-1))]); P.add('skin', bm, wear=0)
 
+def robe_linen(P):
+    """The linen of the dead (John 11:44): a short shirt, and strips wound round arms, legs and breast. Not among Look.ROBES, whoever is called forth wears it, see Figures.wrap."""
+    m = 'cloth'; bm = P.keep(P.body('tights'), lambda c: c.z < 1.56 and (c.z > 1.085 if abs(c.x) < .185 else c.z > 1.225)); P.relax(bm, 26); P.fine(bm, 1); P.cut(bm, [((0,.08,NECK[0]),(0,.55,.84)), ((0,0,NECK[1]),(0,0,1))]); P.puff(bm, lambda p: (.022 if abs(p.x) < .185 else .016 + .008*smooth(1.36,1.24,p.z)) + folds(p)*.5 + (.0055*sin(p.x*95+2*sin(p.z*11))*smooth(1.50,1.36,p.z) if abs(p.x) < .17 else 0)); P.clear(bm, .014); P.thicken(bm, .006); P.add(m, bm, wear=.1)
+    tier(P, m, 1.115, .500, .002, n=84, Z=18); bm = P.keep(P.body('tights'), lambda c: 1.0 < c.z < 1.50 and abs(c.x) < .19); P.puff(bm, lambda p: .006); P.add(m, bm, wear=0)
+    bm = P.keep(P.body(), lambda c: abs(c.x) > .165 and .905 < c.z < 1.33); P.puff(bm, .013); P.side[len(P.l)] = 'arm'; P.add(m, bm, wear=0); bm = P.keep(P.body(), lambda c: .10 < c.z < .70 and abs(c.x) < .200); P.puff(bm, .015); P.add(m, bm, wear=0)   # no skin between the strips
+    for s in (-1, 1): wraps(P, 'wool', s, 1.215, .915, 8, .019); wraps(P, 'wool', s, .55, .115, 8, .022, 'leg')
+    for i, n in enumerate((Vector((.62,0,.78)), Vector((-.62,0,.78)))):   # two that cross on the breast and on the back
+        u = i*2-1; P.plate('wool', lambda c: 1.0 < c.z < 1.535 and -.185 < c.x*u < .190, [((0,0,1.300), n), ((0,0,1.225), -n)], .034 + .006*i, .005, .002, 16, 1, only='soft')   # over the shoulder and round
+    for z, h, o in ((1.125,.022,.038), (1.090,.020,.043)): P.plate('wool', lambda c: abs(c.x) < .19 and .95 < c.z < 1.25, [((0,0,z+h),(.10*(z-1.1)/.02,0,1)), ((0,0,z-h),(0,0,-1))], o, .006, .002, 14, 1)
+    X = Vector((1,0,0)); Y = Vector((0,1,0)); path = [(Vector((.085 + .010*sin(u*3), 0, 1.09 - .18*u)), X, Y) for u in (i/9 for i in range(10))]; band(P, 'wool', path, .017, .036, 3, side='trunk', wave=.004)   # loose ends: at the hip and at a wrist
+    P.tube('wool', [(.262,-.030,.945), (.274,-.044,.915), (.272,-.048,.860), (.279,-.046,.785)], .015, 6, 'foreR', .012, .22)
+
 # ---------------------------------------------------------------- crowns
+def crown_linen(P):
+    """The strips round a head called forth. They leave eyes, nose and mouth free, and there is no hair under them."""
+    f = lambda a: 34 - 58*smooth(52, 100, abs(a)); P.dome('cloth', (-180,180), (0,89), lambda a, b: .007 + .004*smooth(30,70,b), .005, (40,12), soft=9, edge=lambda a, b, x, y: (a, f(a) + (89-f(a))*y))
+    def strip(D, w, off, m='wool'):   # round the head along these directions
+        bm = bmesh.new(); R = []; n = len(D)
+        for i, d in enumerate(D):
+            u = (D[(i+1) % n] - D[i-1]).cross(d).normalized(); r = []
+            for q in (-1, -.35, .35, 1): e = (d + u*q*w/.105).normalized(); r.append(bm.verts.new(at(math.degrees(math.atan2(e.x, e.y)), math.degrees(math.asin(e.z)), off + .0012*sin(i*1.7 + q*2))))
+            R.append(r)
+        for a, b in zip(R, R[1:]+R[:1]): [bm.faces.new((a[q], a[q+1], b[q+1], b[q])) for q in range(3)]
+        bm.normal_update(); sum(g.normal.dot(g.calc_center_median()-HEAD) for g in bm.faces) < 0 and bmesh.ops.reverse_faces(bm, faces=bm.faces[:]); P.thicken(bm, .0035); P.add(m, bm, 'head', .1)
+    def d(a, b): return Vector((sin(rad(a))*cos(rad(b)), cos(rad(a))*cos(rad(b)), sin(rad(b))))
+    for i, (front, back, tilt) in enumerate(((36,-22,5), (47,-4,-9), (57,14,8), (33,8,-8), (68,34,6), (30,-34,3))): strip([d(a, (front+back)/2 + (front-back)/2*cos(rad(a)) + tilt*sin(rad(a))) for a in (k/36*360 for k in range(36))], .0165, .016 + .0025*(i % 3), 'wool' if i % 2 == 0 else 'cloth')
+    ring = []   # and one over the crown, before the ears and under the chin
+    for k in range(40):
+        u = k/40*tau; c = cos(u); top = Vector((sin(u), .22 + .10*c, max(c, -.12))).normalized(); q = at(math.degrees(math.atan2(top.x, top.y)), math.degrees(math.asin(top.z)), .021); low = Vector((sin(u)*.092, .046 + .012*c, 1.625 + c*.090)); ring.append(q.lerp(low, smooth(.10, -.25, c)))
+    bm = bmesh.new(); R = []
+    for k, q in enumerate(ring): d = (ring[(k+1) % 40] - ring[k-1]).normalized(); o = (q - Vector((0, q.y, 1.64))).normalized(); x = d.cross(o).normalized(); R.append([bm.verts.new(q + x*w*.0165) for w in (-1, -.35, .35, 1)])
+    for a, b in zip(R, R[1:]+R[:1]): [bm.faces.new((a[w], a[w+1], b[w+1], b[w])) for w in range(3)]
+    bm.normal_update(); sum(g.normal.dot(g.calc_center_median()-HEAD) for g in bm.faces) < 0 and bmesh.ops.reverse_faces(bm, faces=bm.faces[:]); P.thicken(bm, .0035); P.add('wool', bm, 'head', .1)
+    o = [at(172, 0, .024), at(171, -16, .030), at(173, -34, .040), Vector((.022,-.140,1.47))]; clothy(P, 'wool', o, .015, .018)   # a loose end at the nape
+
 BULK = .026   # hair under a crown is about this thick. The shader draws it closer on a bald head
 def ring_at(f, n=72): return [(a, f(a)) for a in (i/n*360-180 for i in range(n+1))]
 def crown_cord(P):

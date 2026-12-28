@@ -3,7 +3,7 @@ extends Node
 ## loop of each kind on whatever is nearest and picks music. Effects come from tools/audio/synth.py, music from tools/audio/music.py.
 
 const VOICES := 20; const LOOPS := {harvester = 90.0, thopter = 140.0, factory = 45.0, rumble = 170.0, stream = 44.0}
-var bank := {}; var pool: Array = []; var flat: Array = []; var loops := {}; var amb := {}; var mus: Array = []; var track := ""; var cur := 0; var _t := 0.0; var _hold := 0.0; var _last := {}; var muted := false
+var bank := {}; var pool: Array = []; var flat: Array = []; var loops := {}; var amb := {}; var mus: Array = []; var track := ""; var cur := 0; var _t := 0.0; var _hold := 0.0; var _last := {}; var muted := false; var inner := 0.0   ## 1: in the belly of a serpent, where little is heard of the world
 
 func _ready() -> void:
 	muted = DisplayServer.get_name() == "headless"; if muted: return
@@ -41,10 +41,12 @@ func _loop(n: String, pos: Vector3, vol: float, pitch := 1.0) -> void:
 func _amb(n: String, vol: float) -> void:
 	if not amb.has(n): var p := AudioStreamPlayer.new(); p.bus = "Effects"; var s: AudioStreamOggVorbis = bank[n][0]; s.loop = true; p.stream = s; p.volume_db = -60.0; add_child(p); amb[n] = p; p.play()
 	amb[n].volume_db = lerpf(amb[n].volume_db, linear_to_db(maxf(vol, 0.001)), 0.12)
+## At once, for where nobody calls `scene` any more.
+func still(n: String) -> void: if amb.has(n): amb[n].stop(); amb[n].queue_free(); amb.erase(n)
 
 func scene(w: World, dt: float) -> void:
 	_t += dt; if muted or _t < 0.1: return
-	_t = 0.0; var c := w.cam_pos(); var alt := c.y - w.terrain.height(c.x, c.z); _amb("wind", 0.16 + clampf(alt * 0.006, 0, 0.3) + absf(w.player.vspd) * 0.004); _amb("storm", w.sky.storm * 0.8)
+	_t = 0.0; var c := w.cam_pos(); var alt := c.y - w.terrain.height(c.x, c.z); var out := 1.0 - 0.9 * inner; _amb("wind", (0.16 + clampf(alt * 0.006, 0, 0.3) + absf(w.player.vspd) * 0.004) * out); _amb("storm", w.sky.storm * 0.8 * out); _amb("belly", 0.7 * inner)
 	var near := {}; var danger := 0
 	for e in w.ents.view.values():
 		var k: String = {harvester = "harvester", thopter = "thopter", airlifter = "thopter", worm = "rumble"}.get(e.kind, ""); var p := Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y) + 2.0, e.pos.y); var d := p.distance_to(c); if e.kind == "enemy" and d < 70.0 or e.kind == "worm" and e.state in ["approach", "emerge"] and d < 200.0: danger += 1

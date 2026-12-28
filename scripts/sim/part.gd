@@ -5,6 +5,8 @@ class_name Part extends RefCounted
 var s: Sim
 var id := ""
 
+static func names(l: Array) -> String: return l[0] if l.size() == 1 else ", ".join(l.slice(0, -1)) + " and " + l[-1]
+
 ## An action the sim itself does not know. True when it was this part's, then nobody else is asked.
 func request(_p: Sim.P, _act: String, _a: Array) -> bool: return false
 ## 10 times a second, after everything else moved.

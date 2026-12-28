@@ -1,11 +1,13 @@
 extends SceneTree
-## Pilgrims in a row, to judge what they can wear: tools/looks.sh OUT.png KIND [close] [MODEL]. MODEL: something on their heads, see Crowns: horns. KIND: icons (assets/ui/likeness.png) hair beard robe crown light trim skin hairc face any
+## Pilgrims in a row, to judge what they can wear: tools/looks.sh OUT.png KIND [close] [MODEL]. MODEL: something on their heads, see Crowns: horns. KIND: linen (see Figures.wrap) icons (assets/ui/likeness.png) hair beard robe crown light trim skin hairc face any
 func _initialize() -> void: _go.call_deferred()
 func _go() -> void:
 	await process_frame; var a := OS.get_cmdline_user_args(); var F = load("res://scripts/client/figures.gd"); var L = load("res://scripts/look.gd"); var figs = F.new(); root.add_child(figs); root.scaling_3d_scale = 1.0; root.msaa_3d = Viewport.MSAA_4X; root.use_taa = false
 	if a[1] == "icons": await _icons(a[0], figs, L); quit(); return
 	var all := []; var base: PackedByteArray = L.plain(); var kind := a[1]; var at := {hair = L.HAIR, beard = L.BEARD, robe = L.ROBE, crown = L.CROWN, light = L.LIGHT, trim = L.TRIM, skin = L.SKIN, hairc = L.HAIRC}
-	if kind == "any":
+	if kind == "linen":
+		for i in 10: all.append(L.any(i + 1))
+	elif kind == "any":
 		for i in 12: all.append(L.any(i + 1))
 	elif kind == "face":
 		for i in range(L.WIDE, L.SIZE): for v in [0, 20]: var b := base.duplicate(); b[i] = v; b[L.BEARD] = 6 if i < L.BROW else 1; b[L.HAIR] = 1 if i >= L.VOLUME else 5; all.append(b)
@@ -17,7 +19,7 @@ func _go() -> void:
 			all.append(b)
 	var close := a.size() > 2; var n: int = all.size(); var cols := mini(n, 12 if close else 10) if kind != "face" else 10; var rows := ceili(n / float(cols)); if kind != "any" and kind != "face" and rows == 1 and not close: rows = 2
 	var gap := 0.62 if close else 1.1; var high := 0.66 if close else 2.15; root.size = Vector2i(1920, int(1920 * high * rows / (gap * cols))); var ids := []
-	for i in cols * rows: var id: int = figs.nat.spawn(0, 1.0); ids.append(id); figs.wear(id, all[i % n] if n > cols or i % cols < n else base, i)
+	for i in cols * rows: var id: int = figs.nat.spawn(0, 1.0); ids.append(id); figs.wear(id, all[i % n] if n > cols or i % cols < n else base, i); if kind == "linen": figs.wrap(i, true)
 	var env := WorldEnvironment.new(); env.environment = Environment.new(); env.environment.background_mode = Environment.BG_COLOR; env.environment.background_color = Color("cfe4f2"); env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.environment.ambient_light_color = Color("dfe0ff"); env.environment.ambient_light_energy = 0.75; root.add_child(env)
 	var sun := DirectionalLight3D.new(); sun.rotation = Vector3(-0.8, 0.6, 0); sun.light_energy = 1.3; sun.shadow_enabled = true; root.add_child(sun)
 	var cam := Camera3D.new(); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = high * rows; root.add_child(cam); var mid := Vector3(gap * (cols - 1) * 0.5, high * rows * 0.5, 0); cam.look_at_from_position(mid + Vector3(0, 0, 20), mid); cam.make_current()

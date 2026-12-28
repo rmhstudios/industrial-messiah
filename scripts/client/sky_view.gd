@@ -3,7 +3,8 @@ extends Node3D
 ## Sun, moons, haze and the day cycle. A hard sun, shadows filled by a cool sky, haze that only gathers with distance.
 
 var sun := DirectionalLight3D.new(); var we := WorldEnvironment.new(); var env := Environment.new(); var mat := ShaderMaterial.new(); var attr := CameraAttributesPractical.new()
-var dark := 0.0; var clock := 0.35; var storm := 0.0; var gold := 0.0; var _gilt := -1.0; var _last := -1.0; var hz_c := Color.WHITE; var zn_c := Color.WHITE   ## sky colours, read by the ray tracer
+var dark := 0.0; var clock := 0.35; var storm := 0.0; var gold := 0.0; var _gilt := -1.0; var _last := -1.0; var dim := 1.0: set = _dim   ## below 1: in a closed room under the ground, where a lamp gives all the light and only this much comes from elsewhere, at any hour
+var hz_c := Color.WHITE; var zn_c := Color.WHITE   ## sky colours, read by the ray tracer
 
 func _ready() -> void:
 	mat.shader = load("res://shaders/sky.gdshader"); mat.set_shader_parameter("noise_t", Mats.tex("noise")); var s := Sky.new(); s.sky_material = mat; s.radiance_size = Sky.RADIANCE_SIZE_128; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -21,6 +22,9 @@ func _opts() -> void:
 	var v: Dictionary = Settings.v; var rt: int = v.rt if RT.supported() else 0; sun.shadow_enabled = v.shadow > 0 and rt == 0; sun.directional_shadow_max_distance = v.shadow_dist; sun.light_angular_distance = 0.0 if v.shadow == 1 else 0.55; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if v.shadow >= 3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	env.ssao_enabled = v.ao and rt < 2; env.ssil_enabled = v.gi == 1 and rt < 2; env.sdfgi_enabled = v.gi == 2 and rt < 2; env.ssr_enabled = v.ssr and rt < 3; env.glow_enabled = v.glow; env.volumetric_fog_enabled = v.fog; _last = -1.0
 
+func _dim(x: float) -> void:
+	if dim == x: return
+	dim = x; var shut := x < 1.0; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if shut else Environment.AMBIENT_SOURCE_SKY; env.ambient_light_color = Color(0.80, 0.70, 1.0); env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if shut else Environment.REFLECTION_SOURCE_SKY; env.fog_enabled = not shut; sun.visible = not shut; _last = -1.0; update()
 func sun_dir() -> Vector3:
 	return Data.sun_dir(clock)
 
@@ -44,3 +48,4 @@ func update() -> void:
 	var gl := 1.0 + day * (1.0 - dusk * 0.75) * 0.35 * (1.0 - storm); var fe := lerpf(1.0, 0.85, day) * gl; env.fog_light_color = hz; env.fog_light_energy = fe; env.fog_density = lerpf(0.00040, 0.030, storm * storm)
 	var hl := hz.srgb_to_linear() * fe; RenderingServer.global_shader_parameter_set("haze", Color(hl.r, hl.g, hl.b).linear_to_srgb()); env.fog_height_density = 0.0008 + storm * 0.05; env.volumetric_fog_density = 0.0005 + dusk * 0.0012 + storm * 0.03
 	RenderingServer.global_shader_parameter_set("storm", storm)
+	if dim < 1.0: env.ambient_light_energy = dim * 1.5; env.tonemap_exposure = 1.0; env.volumetric_fog_density = 0.0; RenderingServer.global_shader_parameter_set("dark", 0.5)

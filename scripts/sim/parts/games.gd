@@ -63,7 +63,7 @@ func _start() -> void:
 func _fetch(p: Sim.P, w: Dictionary) -> void:
 	s.holder_gone(-p.peer); if p.on: s.let_go(p)
 	var y := s.terrain.height(p.pos.x, p.pos.z); var d := s.fac.deck(p.pos); var up := p.pos.y - (y if is_nan(d) else maxf(y, d))
-	w.back = p.pos if p.vehicle == 0 and p.worm == 0 and up < 2.5 else s._footing(p)
+	w.back = p.pos if s.afoot(p) and up < 2.5 else s._footing(p)
 	var e: Sim.Ent = s.ents.get(p.vehicle); s._exit(p); if e and e.kind == "thopter": e.state = "land"; e.to = s._clear(e.pos)   # it comes down by itself
 func _place(p: Sim.P, at: Vector3) -> void: p.pos = at; s.emit.call("held", [0, 0, at, p.seq, true], p.peer)
 func _lend(kind: String, at: Vector2, to: Vector2, p: Sim.P = null) -> Sim.Ent:
@@ -197,7 +197,7 @@ func _run_derby(dt: float) -> void:
 	elif some: _tell()
 func _put_out(e: Sim.Ent) -> void:
 	_marks.erase(e.id); var p: Sim.P = s.players.get(e.driver); if p == null: s.ents.erase(e.id); return
-	var w: Dictionary = who[p.peer]; w.out = true; w.ent = 0; s._exit(p); s.ents.erase(e.id); _place(p, s.free_near(s.terrain.at(spot + (e.pos - spot).normalized() * (G.derby.from + 6.0))))
+	var w: Dictionary = who[p.peer]; w.out = true; w.ent = 0; s._exit(p); s.ents.erase(e.id); _place(p, s._unbuilt(s.terrain.at(spot + (e.pos - spot).normalized() * (G.derby.from + 6.0))))
 ## One that drives by itself: at the nearest other, back inwards at the edge, and not too straight, so that it is anybody's game.
 func _foe(e: Sim.Ent, l: Array, r: float, dt: float) -> void:
 	var m: Dictionary = _marks[e.id]; var mine := l.filter(func(o): return o != e); mine.sort_custom(func(a, b): return a.pos.distance_to(e.pos) < b.pos.distance_to(e.pos))
@@ -210,7 +210,7 @@ func _foe(e: Sim.Ent, l: Array, r: float, dt: float) -> void:
 
 # ---------------------------------------------------------------- hide and seek
 func _set_hide() -> void:
-	spot = s.home(); var i := 0; _draw(); for peer: int in who: _place(s.players[peer], s.free_near(s.terrain.at(spot + Vector2.from_angle(i * TAU / who.size()) * 5.0))); i += 1
+	spot = s.home(); var i := 0; _draw(); for peer: int in who: _place(s.players[peer], s._unbuilt(s.terrain.at(spot + Vector2.from_angle(i * TAU / who.size()) * 5.0))); i += 1
 func _draw() -> void: seeker = [who.keys()[s.rng.randi() % who.size()]]
 func _hidden() -> Array: return who.keys().filter(func(q): return not q in seeker)
 func _found(peer: int) -> void: if who.has(peer) and not peer in seeker: seeker.append(peer); _tell()

@@ -63,7 +63,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 | Dew lilies, wind flowers | 20 % more | 20 % less |
 | Fields | Grow back 25 % faster | |
 | Streams | | Thorns, half as fast under each |
-| People | Water lasts, wounds heal slowly | Thirst as in full sun |
+| People | Water lasts, wounds heal slowly | By day thirst as in full sun, in the shade too |
 | Shrines | | Half of their pilgrims stay away |
 
 From 0.65 down to 0.45 the gifts of living land fade, from there to 0.25 those of withered land come in. No place has both.

@@ -363,7 +363,8 @@ func hinder(id: int, by: String, factor: float) -> void:
 	else: h.erase(by)
 	if h: hindered[id] = h
 	else: hindered.erase(id)
-	nat.hinder(id, h.values().min() if h else 1.0)
+	nat.hinder(id, pace(id))
+func pace(id: int) -> float: return hindered[id].values().min() if hindered.has(id) else 1.0
 
 func remove(b: B) -> void:
 	if not all.has(b.id): return

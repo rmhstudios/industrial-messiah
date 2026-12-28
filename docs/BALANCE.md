@@ -35,12 +35,16 @@ The gains are as large as 30 hours in all of them allow. Discernment weighs most
 
 | Crew | Land left out | Dress | Subdue | Dress, fruit | Subdue, fruit |
 |---|---|---|---|---|---|
-| Solo | 32.6 | 32.4 | 31.9 | 31.5 (order 2) | 31.2 (8) |
-| Group of 2 | 33.4 | 34.0 | 34.1 | 32.4 (2) | 32.2 (2) |
+| Solo | 32.6 | 32.4 | 31.9 | 31.5 (order 8) | 31.2 (8) |
+| Group of 2 | 33.4 | 34.0 | 34.1 | 32.4 (6) | 32.2 (2) |
 | Group of 4 | 31.9 | 32.1 | 31.9 | 31.0 (13) | 30.6 (10) |
-| Group of 8 | 33.2 | 31.5 | 31.9 | 30.1 (22) | **30.0** (48) |
+| Group of 8 | 33.2 | 31.5 | 31.9 | 30.1 (55) | **30.0** (48) |
 
-With fruit it is the shortest of the orders above: 8, for four people 24, for eight 64. `balance.sh` plays all of this, and fails too when dress and subdue of a crew are over 12 % apart. There is no room left below for eight people: whatever else makes them faster has to be paid for by `more` and `fast` in `LAND`, or by the gifts of fruit.
+With fruit it is the shortest of the orders above: 8, for four people 24, for eight 64. `balance.sh` plays all of this, and fails too when dress and subdue of a crew are over 12 % apart. **Run `tests/balance.sh all` after any change to `LAND`, to the gifts in `MODS` or to `bless`.** It plays every order for every crew and way, prints the shortest of each and fails below 30 h. Write the orders it finds into the lists in `balance.sh` and into this table. There is no room left below for eight people (order 48 takes 1801 minutes, 1800 is the limit): whatever else makes them faster has to be paid for by `more` and `fast` in `LAND`, or by the gifts of fruit.
+
+`land=mixed` is the way in between, groves at the shrines and smoke at the smelters: full haste, and the pilgrims still come. Eight people need 32.2 h that way, 30.1 with fruit (order 34, 1807 minutes). Both are played by `balance.sh`. Whatever joins the two halves of this bargain with something new, like the Sabbath, has to be played with it, too.
+
+The bot believes that one grove keeps 12 machines green (`TENDS`). By the real rules that is a little too kind: machines under one grove a dozen give 2 to 5 % more, with two groves 6 %. So to dress the land is slightly weaker, or dearer, than the table says. The limit below is safe from that, since it only makes campaigns longer.
 
 All switches go together, `tests/balance_sim.gd -- 1 players=8 fruit=48 land=subdue` plays one campaign.
 

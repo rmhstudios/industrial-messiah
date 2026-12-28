@@ -302,6 +302,9 @@ func _place(b: Factory.B) -> void:
 	var c := b.center(); var d := dirv(b.rot); var k := bend(b); var a := -d; if k != 0: a = Vector3(-d.z, 0, d.x) * k
 	var ya := t.height(c.x + a.x, c.y + a.z); var yb := t.height(c.x + d.x, c.y + d.z); var y := (ya + yb) * 0.5; var deck := fac.level_at(b.pos); if not is_nan(deck): y = deck; ya = y; yb = y
 	belt_view.place(b.id, PackedFloat32Array([c.x, y + 0.30, c.y, a.x, ya - y, a.z, d.x, yb - y, d.z, float(b.def.speed) * 10.0, {tunnel = 1.0, splitter = 2.0, sorter = 3.0}.get(b.kind, 0.0)]))
+## The host slows a stream there, see `Factory.hinder`. Without knowing it the view would guess its goods in the wrong places.
+func hinder(id: int, by: String, factor: float) -> void:
+	fac.hinder(id, by, factor); var b: Factory.B = fac.all.get(id); if b and Factory.beltlike(b): belt_view.slow(id, fac.pace(id))
 func snapshot(bytes: PackedByteArray) -> void:
 	if fac.nat.belt_count() * 2 != bytes.size(): return
 	if belt_view.stale(): belt_view.order(fac.nat.belt_ids())

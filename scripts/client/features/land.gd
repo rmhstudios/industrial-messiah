@@ -22,7 +22,8 @@ func warm(stand: Node3D) -> void:
 
 func hello(d: Dictionary) -> void:
 	if d.has("life"): nat.fill(d.life.decompress(65536, FileAccess.COMPRESSION_ZSTD))
-	thorns.clear(); _cut.clear(); _young.clear(); _row.clear(); _ids.clear(); _late.clear(); _mm.multimesh.visible_instance_count = 0; for id in d.get("thorns", []): thorns[id] = true; _show(id)
+	for id in thorns: w.builds.hinder(id, "thorn", 1.0)
+	thorns.clear(); _cut.clear(); _young.clear(); _row.clear(); _ids.clear(); _late.clear(); _mm.multimesh.visible_instance_count = 0; for id in d.get("thorns", []): _grow(id)
 	_old = true; w.garden.follow(nat, true)
 func on(m: String, d: Variant) -> bool:
 	match m:
@@ -30,12 +31,14 @@ func on(m: String, d: Variant) -> bool:
 		"thorns":
 			for id in d[0]:
 				if not thorns.has(id) and not _cut.has(id) and _young.size() < YOUNG: _young[id] = 0.0
-				thorns[id] = true; _show(id)
-			for id in d[1]: thorns.erase(id); _cut.erase(id); _young.erase(id); _hide(id)
+				_grow(id)
+			for id in d[1]: thorns.erase(id); _cut.erase(id); _young.erase(id); _hide(id); w.builds.hinder(id, "thorn", 1.0)
 		_: return false
 	return true
 
 # ---------------------------------------------------------------- thorns
+## By the host's word, and until its word it slows the stream: one you cut is gone at once, but goods go by what the host does.
+func _grow(id: int) -> void: thorns[id] = true; _show(id); w.builds.hinder(id, "thorn", D.thorn.pace)
 ## Does a thorn stand over that stream, as far as you can see?
 func stands(id: int) -> bool: return thorns.has(id) and not _cut.has(id) and w.fac.all.has(id)
 func blow(at: Vector3, way: Vector3, most: int) -> void:
@@ -63,7 +66,7 @@ func _write(id: int) -> void: var r: Array = _row[id]; _mm.multimesh.set_instanc
 ## A stream turned, came back or is gone, maybe before the host says so of its thorn.
 func _stream(b: Factory.B, there: bool) -> void:
 	if not there: _hide(b.id)
-	elif thorns.has(b.id): _show(b.id)
+	elif thorns.has(b.id): _grow(b.id)
 ## Canes come out of the banks: low first, then they arch.
 static func _small(x: Transform3D, t: float) -> Transform3D: var k := smoothstep(0.0, 1.0, t / GROW); return x * Transform3D(Basis.IDENTITY.scaled(Vector3(lerpf(0.75, 1.0, k), maxf(0.02, k), lerpf(0.4, 1.0, k))), Vector3.ZERO)
 func step(dt: float) -> void:

@@ -1878,6 +1878,36 @@ func test_belt_view() -> void:
 				var buf := RenderingServer.multimesh_get_buffer(rids[0]); for e in range(0, buf.size(), 16): var m := Vector2(buf[e + 3] - leg.x, buf[e + 11] - leg.z).length(); if m > 0.0 and absf(buf[e + 3]) > 1.0: near = minf(near, m); past += int(m < 0.8)
 			ok(past > 20 and near > 0.3, "goods float through a leg: %.2f m, %d near" % [near, past])
 
+## A full stream on which single tiles are slowed. at: second -> [[tile, factor], ...]. late: how long after it happened the view is told. Nothing may vanish or come out of nowhere on the way.
+func _slowed(kind: String, fps: int, at: Dictionary, late := 0.0) -> Dictionary:
+	var s := sim(); s.raid_t = 1e9; var o := Vector2i(300, 300); var c0 := s.fac.add("crate", o - Vector2i(1, 0), 0); c0.inv = {plate = 100000}; var L := []; for i in range(1, 25): L.append(s.fac.add(kind, o + Vector2i(i, 0), 0))
+	var d := s.fac.add("crate", o + Vector2i(25, 0), 0); var v := NativeBeltView.new(); var tints := PackedColorArray([Color.WHITE]); for k in Data.ITEMS: tints.append(Color.WHITE)
+	var shapes := PackedInt32Array(); shapes.resize(tints.size()); v.setup(shapes, tints, 1); for b in L: var c: Vector2 = b.center(); v.place(b.id, PackedFloat32Array([c.x, 1.0, c.y, -1, 0.0, 0, 1, 0.0, 0, float(b.def.speed) * 10.0, 0.0]))
+	v.order(s.fac.nat.belt_ids()); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.instance_count = 256; var rids: Array[RID] = [mm.get_rid()]
+	var r := {passed = 0, popped = 0, gone = 0, fast = 0.0, back = 0, seen = 0}; var dt := 1.0 / fps; var acc := 0.0; var told := 0.0; var was := {}; var x1: float = L[2].center().x; var x2: float = L[21].center().x; var todo := at.keys(); var word := []; var got := 0
+	for f in 50 * fps:
+		var now_ := f * dt; if todo and now_ >= todo[0]: for q in at[todo.pop_front()]: s.fac.hinder(L[q[0]].id, "test", q[1]); word.append([now_ + late, L[q[0]].id, q[1]])
+		while word and now_ >= word[0][0]: var q: Array = word.pop_front(); if v.has_method("slow"): v.slow(q[1], q[2])
+		acc += dt; told += dt; while acc >= Data.TICK - 1e-6: acc -= Data.TICK; s.tick()
+		if told >= 0.2 - 1e-6: told -= 0.2; v.snapshot(s.belt_snapshot())
+		v.draw(dt, Vector3(620, 1, 600), 500.0, rids, 256); var a := v.things(); var now := {}; for i in range(0, a.size(), 4): now[a[i]] = a[i + 1]
+		if f == 10 * fps: got = d.inv.get("plate", 0)
+		if f > 10 * fps:
+			for k in now:
+				if was.has(k): r.seen += 1; r.fast = maxf(r.fast, (now[k] - was[k]) / dt / (float(Data.BUILDINGS[kind].speed) * 20.0)); r.back += int(now[k] < was[k] - 0.01)
+				elif now[k] > x1 and now[k] < x2: r.popped += 1
+			for k in was: r.gone += int(not now.has(k) and was[k] > x1 and was[k] < x2)
+		was = now
+	r.passed = d.inv.get("plate", 0) - got; return r
+func test_belt_view_slowed() -> void:
+	var often := {}; for i in 16: often[5.0 + i * 2.7] = [[12, 0.5 if i % 2 == 0 else 1.0]]
+	var stands := {}; for i in 8: stands[5.0 + i * 5.3] = [[12, 0.0 if i % 2 == 0 else 1.0]]
+	# Everything on a full stream looks alike: when one tile stops dead and the report comes before the word, two things at most are mistaken each time. Send such a word early
+	for q in [["belt1", 60, {1.0: [[12, 0.5]]}], ["belt2", 60, {1.0: [[12, 0.5]]}], ["belt3", 60, {1.0: [[12, 0.5]]}], ["belt3", 24, {1.0: [[12, 0.5]]}], ["belt3", 60, {1.0: [[12, 0.5], [13, 0.5]]}], ["belt3", 60, {1.0: [[4, 0.5], [12, 0.5], [18, 0.5]]}],
+			["belt3", 60, often], ["belt1", 60, often], ["belt3", 60, often, 0.15], ["belt3", 60, stands], ["belt3", 60, stands, 0.15], ["belt1", 60, stands]]:
+		var r := _slowed(q[0], q[1], q[2], q[3] if q.size() > 3 else 0.0); var what := "%s at %d fps, %s%s: " % [q[0], q[1], "often" if q[2] == often else "stands" if q[2] == stands else str(q[2].values()), ", told late" if q.size() > 3 else ""]
+		print("  ", what, r); ok(r.seen > 5000 and r.passed > 20, what + "goods pass"); var lost := 8 if q[2] == stands and q.size() > 3 else 0; ok(r.gone <= lost and r.popped == 0, what + "%d vanished, %d out of nowhere" % [r.gone, r.popped]); ok(r.back == 0 and r.fast < 1.7, what + "%.2f times as fast, %d backwards" % [r.fast, r.back])
+
 ## Friends among the houses make raids rarer, as the market window says, and a friend comes less often than a stranger.
 func test_raid_pace() -> void:
 	var n := []; var who := [0, 0]

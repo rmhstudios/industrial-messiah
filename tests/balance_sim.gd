@@ -1,7 +1,8 @@
 extends SceneTree
 ## Plays a whole campaign against scripts/data.gd with a greedy but human-paced bot, one minute at
 ## a time. godot --headless --path . -s tests/balance_sim.gd -- [crew 0-2] [--verbose] [fruit=1]
-## land=dress: they plant olive groves among their machines, land=subdue: they let the land wither. Goes with everything else.
+## land=dress: they plant olive groves among their machines, land=subdue: they let the land wither,
+## land=mixed: groves only where shrines, lilies and wind flowers stand, smoke at the smelters. Goes with everything else.
 ## It is a model, not a playtest: it knows build times, travel, breaks for raids and imperfect play.
 
 const PLACE_MIN := 1.1       ## minutes of one person's time per machine incl. belts, power, walking
@@ -23,21 +24,24 @@ func _eat() -> void:
 	eaten[q[0]] = eaten.get(q[0], 0) + 1; curses[q[1]] = Data.FRUIT.curse / 60.0; say("ate %s and %s" % q)
 ## Which way they live with the land (docs/GAME_DESIGN.md). alive: how much of it lives among their machines.
 var land := ""; var alive := 0.0; var groves := 0; const L := Data.LAND; const TENDS := 12   ## machines one grove keeps green
+const PRAYS := 5   ## and shrines, for `mixed`
 func _tend() -> void:
 	alive = minf(1.0, groves * float(TENDS) / maxi(1, _sum(mach))) if land == "dress" else 0.0
-	if land != "dress" or not techs.has("groves") or groves * TENDS >= _sum(mach) or labour < PLACE_MIN: return
+	if land not in ["dress", "mixed"] or not techs.has("groves") or groves * (TENDS if land == "dress" else PRAYS) >= (_sum(mach) if land == "dress" else shrines) or labour < PLACE_MIN: return
 	var it := Data.scaled(Data.BUILDINGS.grove.cost, f_("build_cost")); if afford(it): pay(it); labour -= PLACE_MIN; groves += 1
 ## Withered land makes machines faster, but thorns slow a stream here and there.
 func _haste() -> float: return (1.0 + L.fast * (1.0 - alive)) * (1.0 - 0.04 * (1.0 - alive)) if land else 1.0
 func _more() -> float: return 1.0 + L.more * alive if land else 1.0
-func _flowers() -> float: return lerpf(1.0 - L.lily, 1.0 + L.lily, alive) if land else 1.0
+func _flowers() -> float: return lerpf(1.0 - L.lily, 1.0 + L.lily, minf(1.0, groves) if land == "mixed" else alive) if land else 1.0
 ## The shrines whose pilgrims come. Where nobody heals the land, it withers with the manna that is taken from it, see `rest` in native/src/land.rs.
-func _praying() -> float: return shrines * Land.house(smoothstep(-0.55, 0.05, 0.62 - pow(minf(ext / reserve, 1.0), 0.7) * 1.05)) / 10.0 if land == "subdue" else float(shrines)
+func _praying() -> float:
+	var kept := float(shrines) if land == "dress" or land == "" else minf(shrines, groves * PRAYS) if land == "mixed" else 0.0
+	return kept + (shrines - kept) * Land.house(smoothstep(-0.55, 0.05, 0.62 - pow(minf(ext / reserve, 1.0), 0.7) * 1.05)) / 10.0
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); verbose = "--verbose" in a
 	for x in a: if x.is_valid_int(): crew = int(x)
 	var c: Dictionary = Data.CREWS[crew].duplicate()
-	for x in a: if x.begins_with("land="): land = x.get_slice("=", 1); c.name += ", " + {dress = "dressed", subdue = "subdued"}[land]
+	for x in a: if x.begins_with("land="): land = x.get_slice("=", 1); c.name += ", " + {dress = "dressed", subdue = "subdued", mixed = "mixed"}[land]
 	for x in a: if "=" in x and not x.begins_with("land="): c[x.get_slice("=", 0)] = float(x.get_slice("=", 1))
 	n = c.players; cm = c.cost; reserve = Data.RESERVE * c.reserve
 	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate - Data.BUILDINGS.study.cost.plate, gear = 10.0 - Data.BUILDINGS.study.cost.gear}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
@@ -52,7 +56,7 @@ func _init() -> void:
 	for i in range(1, Data.PROPHECIES.size()): s += " %d@%.1fh" % [i, rank_t.get(i, 999.0)]
 	print(s); if verbose: for l in log: print("   ", l)
 	var good: bool = h >= MIN_HOURS and h <= MAX_HOURS and rank_t.get(1, 99) < 0.5 and rank_t.get(3, 99) < 4.0 and worst_gap <= 240 and early <= EARLY_WAIT and on > 0.1
-	print("  BALANCE ", "OK" if good else "FAIL"); quit(0 if good else 1)
+	print("  BALANCE %s, %d min" % ["OK" if good else "FAIL", roundi(h * 60.0)]); quit(0 if good else 1)
 
 func _sum(d: Dictionary) -> int:
 	var r := 0
@@ -169,7 +173,7 @@ func _goals() -> void:
 			break
 	# buy the first affordable tech from cheapest to dearest, save up for the cheapest one that is not
 	var ids := []
-	for id in Data.TECHS: if not techs.has(id) and (id != "groves" or land == "dress") and level >= Data.TECHS[id].level: ids.append(id)
+	for id in Data.TECHS: if not techs.has(id) and (id != "groves" or land in ["dress", "mixed"]) and level >= Data.TECHS[id].level: ids.append(id)
 	ids.sort_custom(func(x, y): return _weight(x) < _weight(y))
 	var song := ""; for id in Data.PSALMS: if level >= Data.PSALMS[id].level and (song == "" or Data.psalm_cost(id, psalms.get(id, 0), crew) < Data.psalm_cost(song, psalms.get(song, 0), crew)): song = id
 	if song != "":

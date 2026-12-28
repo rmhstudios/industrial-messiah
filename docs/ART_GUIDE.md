@@ -144,10 +144,10 @@ The heights are rules: saves, physics and the network depend on them. Everything
 ## Plagues
 
 - **Each has one colour, and the sky says it first**: green for frogs, ochre for locusts, rose for blood, plum for darkness. It grows for a minute, then half of that stays. Red with black is still the raids' alone.
-- **None of them is ugly.** Frogs breathe and hop on twos. Locusts sit on the flowers they came for, and leaves fall below them. Blood runs over the river in clouds, and a healed spring stands in it as a round of clear water. People's own streams stay clear.
-- **The darkness is a fog the colour of plums, never black.** One sees 9 m, near a burning lampstand 14, and outlines go under in it with the things they belong to (`murk` in `shaders/ink.gdshader`). Only what gives light by itself shows through: the light around a pilgrim, and the lampstands, which are points on the way home.
+- **None of them is ugly.** Frogs breathe and hop on twos. Locusts sit on the flowers they came for, and leaves fall below them. Blood runs over the river in clouds, splashes out of it are red as well, and a healed spring stands in it as a round of clear water. People's own streams stay clear.
+- **The darkness is a fog the colour of plums, never black.** One sees 9 m, near a burning lampstand 14, counted from the person: the way from a camera behind them comes on top, so whoever drives with the camera outside is not blind. And outlines go under in it with the things they belong to (`murk` in `shaders/ink.gdshader`). Only what gives light by itself shows through: the light around a pilgrim, and the lampstands, which are points on the way home.
 
-`tools/shot.sh OUT 1280x720 frogs locusts darkness blood lampstand` shows them. `--eye` moves the camera, `--stand x,z,yaw` whoever is in the picture.
+`tools/shot.sh OUT 1280x720 frogs locusts darkness blood lampstand` shows them, `plagues` with `EXTRA="--only behind,signs --hud x"` the darkness from behind, lampstands to be lit and the map. `--eye` moves the camera, `--stand x,z,yaw` whoever is in the picture.
 
 ## Work that flows
 

@@ -84,6 +84,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `of_machine(b)`, `word(b)` | What stands in the head of the window of a machine, or null, and what stands behind the name of a building without one |
 | `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend |
 | `marks()` | Places to be found from afar, every frame: `[where, one or two words, colour]` |
+| `goal()` | Where you have to go right now: `[place, a word]`. Takes the place of the guide's mark, on the radar and at the edge of the picture as well |
 | `line()` | What everybody has to know while it lasts, where a raid is announced. The first one that is not `""` shows, and a raid goes first |
 | `tip()` | On foot with free hands: one more key for the end of that usual row, where it makes sense, or `""` |
 | `map(c, at)` | While the radar or the large map is drawn: marks of its own on the control `c`. `at` turns a place into a point on it, or into `INF` outside of it |

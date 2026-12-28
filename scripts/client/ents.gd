@@ -75,7 +75,7 @@ func crowd(ps: Array) -> void:
 			if c and (now > c[2] or on == c[0] and c[3]): claims.erase(id)
 			elif c: on = c[0]; place = c[1]   # you did it, the host has yet to hear
 			var k := frame(on, place)
-			if k != p.frame: var q := _into(k, p.get("at", p.pos), p.yaw); p.track.seat(p.beat, q[0], q[1]); p.frame = k   # onto the deck and off it, from where you saw them last
+			if k != p.frame: var q := _into(k, p.get("at", p.pos), p.yaw); p.track.enter(p.beat, q[0], a[1] if frame(a[13], a[14]) == k else q[0], q[1]); p.frame = k   # onto the deck and off it, from where you saw them last
 			elif p.on and on == 0: p.track.seat(p.beat, p.get("at", p.pos), p.yaw)   # they walk on from where you saw them sit
 			p.on = on; p.seat = place
 		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; p.look = a[12]; p.eyes = a[12]; p.burns = w.has_gear("blade3", id); if id == w.my_id or a[9] <= 0.0 or late: continue

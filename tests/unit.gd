@@ -260,6 +260,13 @@ func test_track() -> void:
 		for m in mail.duplicate(): if m[0] <= now: mail.erase(m); b.heard(m[1]); tr.push(m[1], at.call(m[1]), 0.0)
 		b.step(1.0 / 60.0); tr.play(1.0 / 60.0); var v := tr.pos.distance_to(last) * 60.0; last = tr.pos; if now > 3.0: worst = maxf(worst, absf(v - 8.0))
 	ok(worst < 2.4, "speed stays even, worst error %.2f m/s" % worst); ok(last.distance_to(at.call(12.0)) < 3.2, "%.1f m behind" % last.distance_to(at.call(12.0)))
+	# onto a deck that is half a metre further on their machine: nobody sees them leap there
+	var off := Vector3(0, 0, 0.6); b = NativeBeat.new(); for i in 30: b.heard(i / 30.0); b.step(1.0 / 30.0)
+	tr.enter(b, off, Vector3.ZERO, 0.0); last = off; worst = 0.0
+	for f in 30:
+		if f % 2 == 0: b.heard(1.0 + f / 60.0); tr.push(1.0 + f / 60.0, Vector3(f * 0.05, 0, 0), 0.0)
+		b.step(1.0 / 60.0); tr.play(1.0 / 60.0); worst = maxf(worst, tr.pos.distance_to(last)); last = tr.pos
+	ok(worst < 0.15 and absf(last.z) < 0.02, "over within half a second, %.2f m in one picture at most" % worst)
 
 # ---------------------------------------------------------------- chariots
 func rail(s: Sim, from: Vector2i, to: Vector2i, by := 1) -> void:

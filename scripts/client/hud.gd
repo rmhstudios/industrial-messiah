@@ -222,7 +222,7 @@ func _hint() -> void:
 	else:
 		var k := []; for q in [["miner", "build"], ["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"], ["ore", "dye"], ["miner", "overview"], ["feed_hub", "tablets"], ["harvester", "swap"]]:
 			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores", "tablets"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "jawbone" if Pad.on and p.weapon == 2 and w.has_gear("jawbone") else "sword"}.get(q[1], q[1])])
-		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} ram's horn")
+		if w.st.techs.has("thumpers") and (w.fac.horn_anywhere or not w.terrain.is_rock(p.pos.x, p.pos.z)): k.append("{plant} ram's horn")
 		t = "     ".join(k)
 	if f == null and p.hands() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: t += ("     " if t else "") + tip
 	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("" if p.idle() else "     {dye} dye     {tablets} tablets") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")

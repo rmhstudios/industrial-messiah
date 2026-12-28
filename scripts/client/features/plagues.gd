@@ -4,7 +4,8 @@ extends Feature
 
 const D := Data.PLAGUE
 const HAND := 1.0; const BEAT := 0.4          ## metres you may stray while you cut. Seconds between the two blows
-const FAR := 200.0; const FIELD := 64.0       ## metres in which a dead tree is looked for, and the side of a field of trees, as in Garden.LAYERS
+const FAR := 200.0; const FIELD := 64.0       ## metres in which a tree is looked for, and the side of a field of trees, as in Garden.LAYERS
+const TREES := ["olive", "cypress", "pomegranate", "deadtree"]   ## as in Garden.KIND, without the shapes for far away: they are the same trees once more
 const LATE := 20.0                            ## seconds an omen waits for other news, a third of its time
 var seen := {}            ## what the part says, see its `state`
 var frogs := {}           ## number -> {at, by, head, pos}: every frog as you see it. `at`: the stream it sits on, `by`: who has it in hand or on their head
@@ -14,10 +15,10 @@ var _said := {}           ## number -> the same by the host's word
 var _wish := {}           ## number -> [number of your request, what you did with it: as in `frogs`, or {} for gone]
 var _wood := []           ## [number of your request, wood that came or went, the spring it healed or -1]
 var _stand := {}          ## streams that stand for a frog, by the host's word: goods go by what the host does
-var _omen := []; var _by := 0.0   ## title and line, and when they are shown at the latest
+var _omen := []; var _by := 0.0; var _tell := ""   ## title and line, and when they are shown at the latest. What to do, for who came in the middle
 var _now := 0.0; var _left := 0.0
-var _cutting := {}; var _cut := {}            ## {at, t}. Trees that have no more to give, by their tile
-var _woods := {}; var _near := []; var _ver := -1   ## field -> its dead trees, for the mark. Those near enough to be cut, and by which state of the garden
+var _cutting := {}; var _cut := {}            ## {at, t, from, tool}. Trees that have no more to give, by their tile -> number of your request, 0 by the host's word
+var _woods := {}; var _near := []; var _ver := -1   ## field -> its trees, for the mark. Those near enough to be cut, and by which state of the garden
 
 func _ready() -> void: w.builds.changed.connect(_built)
 func here(kind: String) -> bool: return seen.get("kind", "") == kind and seen.get("on", false)
@@ -37,13 +38,13 @@ func hint() -> String: return "{hit} let them go"
 
 # ---------------------------------------------------------------- the host's word
 func hello(d: Dictionary) -> void:
-	_wish.clear(); _wood.clear(); _cut.clear(); _woods.clear(); _omen = []; _cutting = {}; _frogs(d.get("frogs", [])); cloud = {}; if d.has("cloud"): _fly(d.cloud[0], d.cloud[1])
+	_wish.clear(); _wood.clear(); _cut.clear(); _woods.clear(); _omen = d.get("omen", []); _by = _now + LATE; _tell = d.get("say", ""); _cutting = {}; _frogs(d.get("frogs", [])); cloud = {}; if d.has("cloud"): _fly(d.cloud[0], d.cloud[1])
 	state(d)
 func state(d: Dictionary) -> void:
 	seen = d; _left = d.get("left", 0.0); w.fac.horn_anywhere = here("locusts"); if not here("locusts"): cloud = {}
 	if not here("blood"): _cut.clear(); _woods.clear()
-	for t: Vector2i in d.get("cut", []): _cut[t] = true
-	var done: int = w.my_stat()[7]
+	var done: int = w.my_stat()[7]; for t: Vector2i in _cut.keys(): if _cut[t] <= done: _cut.erase(t)   # one that was refused has its wood still
+	for t: Vector2i in d.get("cut", []): _cut[t] = 0
 	_wood = _wood.filter(func(q): return q[0] > done and here("blood"))
 	var n := _wish.size(); for i: int in _wish.keys(): if _wish[i][0] <= done: _wish.erase(i)
 	if _wish.size() != n: _lay()
@@ -85,7 +86,7 @@ func _do(act: String, args: Array, l: Array, how: Dictionary) -> void:
 
 # ---------------------------------------------------------------- what you see and press
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
-	var p := w.player; if not p.able() or p.on or p.extra or p.tumbling or _cutting or seen.is_empty(): return {}
+	var p := w.player; if not p.able() or p.on or p.extra or p.tumbling or _cutting or seen.is_empty() or w.ents.load_(): return {}
 	o += dir * maxf(0.0, (p.pos - o).dot(dir))   # from where you stand on, not from the camera behind you
 	if here("frogs"):
 		var i := _looked_at(o, dir); if i: return {use = "frog", id = i, text = "Take the frog"}
@@ -122,7 +123,7 @@ func _mast(dir: Vector3) -> bool:
 	return false
 static func _tile(at: Vector2) -> Vector2i: return Vector2i((at / Data.TILE).floor())
 func _tree(o: Vector3, dir: Vector3) -> Vector2:
-	if _ver != w.garden.changes: _ver = w.garden.changes; _near = []; for f in w.garden.trees.values(): for q in f.xf: if q[0] == "deadtree": _near.append(q[1].origin)
+	if _ver != w.garden.changes: _ver = w.garden.changes; _near = []; for f in w.garden.trees.values(): for q in f.xf: if q[0] in TREES: _near.append(q[1].origin)
 	for at: Vector3 in _near:
 		if at.distance_to(w.player.pos) > 3.0 or _cut.has(_tile(Vector2(at.x, at.z))): continue
 		var l := Geometry3D.get_closest_points_between_segments(o, o + dir * 5.0, at, at + Vector3.UP * 3.0); if l[0].distance_to(l[1]) < 0.7: return Vector2(at.x, at.z)
@@ -134,7 +135,7 @@ func use(t: Dictionary) -> bool:
 		"free": _let_go()
 		"head":
 			var i: int = mine[0]; p.gesture(Figures.PLACE); Sfx.play("cloth", p.pos); _do("frog_head", [t.id], [i], {at = 0, by = t.id, head = true, pos = p.pos})
-		"cut": _cutting = {at = t.at, t = 0.0, from = p.p2()}; p.extra = Figures.PICK; p.gesture(Figures.PLACE)
+		"cut": _cutting = {at = t.at, t = 0.0, from = p.p2(), tool = p.weapon}; p.extra = Figures.PICK; p.gesture(Figures.PLACE)
 		"cast": _wood.append([_ask("wood_cast", [t.id]), -int(D.blood.wood), t.id]); p.gesture(Figures.PLACE); var c := w.terrain.at(_spring(t.id)); c.y = w.terrain.level; w.fx.burst("splash", c); Sfx.play("splash", c)
 		"buy":
 			if w.st.credits < _price(): w.hud.toast("Not enough talents", "bad"); return true
@@ -145,20 +146,29 @@ func use(t: Dictionary) -> bool:
 func _let_go() -> void:
 	if mine.is_empty(): return
 	var p := w.player; var gone := _away(p.p2()); if not p.dead: p.gesture(Figures.PLACE); Sfx.play("splash" if gone else "cloth", p.pos)
-	_do("frog_free", [], mine.duplicate(), {} if gone else {at = 0, by = 0, head = false, pos = w.terrain.at(p.p2())})
+	_do("frog_free", [p.pos.x, p.pos.z], mine.duplicate(), {} if gone else {at = 0, by = 0, head = false, pos = w.terrain.at(p.p2())})
+
+## With the jawbone: whatever frogs you see before you go for good.
+func blow(at: Vector3, way: Vector3, _most: int) -> void:
+	if w.player.weapon != Figures.JAWBONE or not here("frogs"): return
+	var o := Vector2(at.x, at.z); var f := Vector2(way.x, way.z).normalized(); var l := frogs.keys().filter(func(i): var q: Dictionary = frogs[i]; return q.at and Plagues.struck(o, f, Vector2(q.pos.x, q.pos.z)))
+	for i: int in l: w.fx.burst("puff", frogs[i].pos)
+	if l: _do("frog_smite", [l], l, {})
 
 func step(dt: float) -> void:
 	_now += dt; _left = maxf(0.0, _left - dt); if cloud: cloud.t += dt
-	var p := w.player; if mine and (p.dead or p.vehicle or p.worm or p.on or p.tumbling or p.guide.is_valid()): _let_go()   # with other things to do than hold frogs. The host sees it the same way
+	var p := w.player; if mine and (p.dead or p.vehicle or p.worm or p.on or p.tumbling or p.guide.is_valid() or w.ents.load_()): _let_go()   # with other things to do than hold frogs. The host sees it the same way
 	if _cutting: _chop(dt)
 	if _omen and (w.hud.quiet() or _now > _by): w.hud.big(_omen[0], _omen[1], UI.AMBER, 6.0); _omen = []
+	if _tell: w.hud.toast(_tell, "worm"); _tell = ""
 	if here("blood"): _search()
 ## Two blows, and at the second the wood falls.
 func _chop(dt: float) -> void:
 	var p := w.player; var was: float = _cutting.t; _cutting.t += dt; var at: Vector2 = _cutting.at
-	if not p.able() or p.on or not here("blood") or p.p2().distance_to(_cutting.from) > HAND: _put_away(); return
+	var other: bool = p.act or p.build != "" or p.removing or p.kneel_t > 0.0 or p.extra != Figures.PICK or p.weapon != _cutting.tool or w.ents.load_()   # the hands do something else
+	if other or not p.able() or p.on or not here("blood") or p.p2().distance_to(_cutting.from) > HAND: _put_away(); return
 	for beat: float in [BEAT, BEAT * 2.0]: if was < beat and _cutting.t >= beat: var c := w.terrain.at(at) + Vector3.UP; w.fx.burst("step", c); Sfx.play("chip", c); Pad.buzz(0.35, 0.2, 0.08); if beat == BEAT: p.gesture(Figures.PLACE)
-	if _cutting.t >= BEAT * 2.0: _cut[_tile(at)] = true; _wood.append([_ask("wood_cut", [at.x, at.y]), int(D.blood.wood), -1]); _put_away()
+	if _cutting.t >= BEAT * 2.0: var q := _ask("wood_cut", [at.x, at.y]); _cut[_tile(at)] = q; _wood.append([q, int(D.blood.wood), -1]); _put_away()
 func _put_away() -> void:
 	_cutting = {}; if w.player.extra == Figures.PICK: w.player.extra = 0
 
@@ -170,7 +180,7 @@ func _search() -> void:
 	for r in n + 1: for y in range(-r, r + 1): for x in range(-r, r + 1):
 		var k := c + Vector2i(x, y); if maxi(absi(x), absi(y)) != r or _woods.has(k): continue
 		var l: Array = w.garden.nat.field(4, k.x, k.y, FIELD, 1.0, w.tv.traffic); _woods[k] = []
-		for i in range(0, l.size(), 2): if Garden.KIND[l[i]] == "deadtree": var v: PackedFloat32Array = l[i + 1]; for a in range(0, v.size(), 12): _woods[k].append(Vector2(v[a + 3] + (k.x + 0.5) * FIELD, v[a + 11] + (k.y + 0.5) * FIELD))
+		for i in range(0, l.size(), 2): if Garden.KIND[l[i]] in TREES: var v: PackedFloat32Array = l[i + 1]; for a in range(0, v.size(), 12): _woods[k].append(Vector2(v[a + 3] + (k.x + 0.5) * FIELD, v[a + 11] + (k.y + 0.5) * FIELD))
 		return
 func _nearest() -> Vector2:
 	var best := Vector2.INF; var near := FAR; var o := w.player.p2()
@@ -180,7 +190,7 @@ func marks() -> Array:
 	var r := []
 	if here("blood"):
 		for i: int in seen.springs.size(): if not healed(i): var q := _spring(i); r.append([Vector3(q.x, w.terrain.level + 3.0, q.y), "Spring", UI.WATER])
-		if wood() < D.blood.wood: var t := _nearest(); if t.is_finite(): r.append([w.terrain.at(t) + Vector3.UP * 4.0, "Dead tree", UI.SPICE])
+		if wood() < D.blood.wood: var t := _nearest(); if t.is_finite(): r.append([w.terrain.at(t) + Vector3.UP * 4.0, "Tree", UI.SPICE])
 	elif here("darkness"):   # HUD shows it from 90 m on, but nobody sees that far now
 		var h: Factory.B = w.fac.home(); if h and h.center().distance_to(w.player.p2()) <= 90.0: r.append([w.terrain.at(h.center()) + Vector3.UP * 9.0, h.def.name, UI.BONE])
 	return r
@@ -188,7 +198,7 @@ func line() -> String:
 	if not seen.get("on", false): return ""
 	var t := []; var n: int = seen.n
 	match seen.kind:
-		"frogs": t = ["Frogs", "%d left" % n]
+		"frogs": var k := frogs.values().filter(func(f): return not f.head).size(); t = ["Frogs", "%d left" % k] if k else ["Frogs"]
 		"locusts": t = ["Locusts", "driven off %d of %d" % [n, D.locusts.driven]]
 		"darkness": t = ["Darkness", "the lampstands have no power" if w.st.sat <= 0.3 and w.fac.count.get("lampstand", 0) > 0 else "%d of %d lampstands burn" % [n, D.darkness.stands]]
 		"blood":

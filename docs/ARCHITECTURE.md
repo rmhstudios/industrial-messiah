@@ -97,7 +97,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 
 In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
 
-**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but two: a disaster makes the scapegoat ask the crew, and `swung` drives frogs and locusts off.
+**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but two: a disaster makes the scapegoat ask the crew, and `swung` counts as a blow at the locusts.
 
 | What | `data` | When |
 |---|---|---|

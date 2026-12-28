@@ -820,11 +820,11 @@ func test_plague_hands() -> void:
 	# everything it asks for is known to the rules
 	var asked := {}; for m in RegEx.create_from_string("(?:_ask|_do)\\(\"(\\w+)\"").search_all(FileAccess.get_file_as_string("res://scripts/client/features/plagues.gd")): asked[m.get_string(1)] = true
 	for a: String in asked: ok(q.request(me, a, []) and q.request(me, a, ["x"]) and q.request(me, a, [null, {}]), "the rules answer " + a)
-	ok(asked.size() == 6, "six requests: %s" % [asked.keys()])
+	ok(asked.size() == 7, "seven requests: %s" % [asked.keys()])
 	# what is said, from made-up states
 	w.st.sat = 1.0; var says := func(d: Dictionary, t: String) -> void: f.state(d); ok(f.line() == t, "%s, not %s" % [t, f.line()])
 	says.call({}, ""); says.call({kind = "frogs", on = false, left = 40.0, n = 0}, "")
-	says.call({kind = "frogs", on = true, left = 380.0, n = 9}, "Frogs   ·   9 left   ·   6:20"); says.call({kind = "locusts", on = true, left = 310.0, n = 1}, "Locusts   ·   driven off 1 of 3   ·   5:10")
+	says.call({kind = "frogs", on = true, left = 380.0, n = 0}, "Frogs   ·   6:20"); f.on("frogs", range(9).map(func(i): return [i + 1, 0, 0, false, 0.0, 0.0]) + [[10, 0, 2, true, 0.0, 0.0]]); says.call({kind = "frogs", on = true, left = 380.0, n = 0}, "Frogs   ·   9 left   ·   6:20"); f.on("frogs", []); says.call({kind = "locusts", on = true, left = 310.0, n = 1}, "Locusts   ·   driven off 1 of 3   ·   5:10")
 	ok(w.fac.horn_anywhere, "a horn can be set up on rock"); var was: int = w.fac.count.get("lampstand", 0); w.fac.count.lampstand = 4
 	says.call({kind = "darkness", on = true, left = 210.0, n = 4}, "Darkness   ·   4 of 7 lampstands burn   ·   3:30"); ok(not w.fac.horn_anywhere, "but not after them")
 	w.st.sat = 0.2; says.call({kind = "darkness", on = true, left = 210.0, n = 0}, "Darkness   ·   the lampstands have no power   ·   3:30"); w.st.sat = 1.0; w.fac.count.lampstand = was
@@ -852,18 +852,37 @@ func test_plague_hands() -> void:
 	var some: Dictionary = f._said.duplicate(true); var there: int = some.keys().filter(func(i): return some[i].at != 0)[0]; f._wish[there] = [1000, {at = 0, by = 1, head = false, pos = p.pos}]; f._lay(); ok(f.mine.size() == 5, "one more, asked for")
 	q._told(); ok(f.mine.size() == 5, "the host has not heard of it yet"); for a_ in w.st.players: if a_[0] == 1: a_[7] = 1000
 	f.state(q.state()); ok(f.mine.size() == 4, "now it has, and has not agreed")
+	# with somebody over your shoulder there is no hand left
+	p._press(); p.lmb = false; r.go.call(0.4); var ann := s.join(3, "Ann"); ann.pos = w.terrain.at(p.p2() + Vector2(0, 1.0)); s.hold(ann, -1, 0); r.go.call(0.4); ok(w.ents.load_() == 3, "carried"); to.call(f.frogs.values().filter(func(o): return o.at != 0)[0].pos); ok(p.target.get("use", "") != "frog", "no frog with a friend in your arms: %s" % p.target); s.let_go(ann); s.leave(3); r.go.call(0.4)
+	for i in 4: take.call()
 	# on a friend's head
 	var bo := s.join(2, "Bo {x}"); bo.fair = true; me.fair = true; s.rules.pranks = true; bo.pos = w.terrain.at(p.p2() + Vector2(0, -2.0)); r.go.call(0.6); to.call(bo.pos + Vector3.UP); ok(p.target.get("text", "") == "Set a frog on Bo x's head", "offered: %s" % p.target)
 	bo.fair = false; r.go.call(0.6); ok(p.target.get("use", "") != "head", "not to whoever wants no pranks"); bo.fair = true; r.go.call(0.6); p._use(); ok(f.mine.size() == 3, "gone at once"); r.go.call(0.3); ok(q.heads.has(2) and f.frogs.values().any(func(o): return o.head and o.by == 2) and p.target.get("use", "") != "head", "there it sits, and one is enough"); s.leave(2)
+	# the jawbone, while the host is far away: gone where you see them, and it takes your word, though it has you a little behind
+	p._press(); p.lmb = false; r.go.call(0.4); s.gear["*"] = Data.GEAR.keys(); p.weapon = Figures.JAWBONE; var one: Dictionary = f.frogs.values().filter(func(o): return o.at != 0)[0]; to.call(one.pos); p.yaw = 0.0
+	var i_: int = f.frogs.find_key(one); var had_: Array = q.frogs.map(func(o): return o.i); var old: Vector3 = w.terrain.at(p.p2() + Vector2(0, 3.0)); me.pos = old; Net.sim = null; var asks: int = Net.sent; w.blow(p.pos, p.fwd(), 3); var flung: Array = had_.filter(func(i): return not f.frogs.has(i)); ok(i_ in flung and Net.sent == asks + 1 and flung.all(func(i): return f._wish[i] == [asks + 1, {}]), "gone at the blow: %s" % [flung]); ok(q.frogs.size() == had_.size(), "of which the host knows nothing yet")
+	q._told(); ok(flung.all(func(i): return not f.frogs.has(i)), "an older word does not bring them back"); me.pos = old; s.request(1, "frog_smite", [flung]); ok(q.frogs.size() == had_.size() - flung.size() and w.fac.hindered.size() == q.frogs.size(), "and it takes your word"); Net.sim = s
+	for a_ in w.st.players: if a_[0] == 1: a_[7] = asks + 1
+	f.state(q.state()); ok(f._wish.is_empty() and flung.all(func(i): return not f.frogs.has(i)), "both agree")
+	p.weapon = 1; var all_: int = f.frogs.size(); w.blow(p.pos, p.fwd()); ok(f.frogs.size() == all_, "a blade does nothing to them")
+	take.call()
 	# at a wheel nobody holds frogs
 	var h_ := s.spawn("harvester", p.p2() + Vector2(4, 0)); w.ents.snapshot(s.time, s.ent_snapshot(), 0, 1); r.go.call(0.04); p.enter(h_.id, h_.pos, h_.yaw); r.go.call(0.04); ok(f.mine.is_empty(), "entering lets them go"); p.enter(0, h_.pos, 0.0); s.ents.erase(h_.id); r.go.call(0.4); ok(q._in_hand(me).is_empty(), "by the host's word too")
 	# at the water
 	take.call(); var h: Array = q._waters()[0]; p.pos = w.terrain.at(Vector2(h[0], h[1])); p.vel = Vector3.ZERO; r.go.call(0.1); ok(p.target.get("text", "") == "Let them go", "offered at the water: %s" % p.target); var many: int = q.frogs.size(); p._use(); ok(f.mine.is_empty() and f.frogs.values().filter(func(o): return not o.head).size() == many - 1, "one less at once"); r.go.call(0.3); ok(q.frogs.size() == many - 1, "for good"); q.finish(false); r.go.call(0.6); ok(w.fac.hindered.is_empty() and f.line() == "", "nothing stands after them")
 	# blood
-	s.parts.land.fix(0.0); w.garden.nat.follow(s.parts.land.nat); q.begin("blood"); r.go.call(0.6); var trees: Array = []; for i in 200: r.go.call(0.02); trees = f.marks().filter(func(m): return m[1] == "Dead tree"); if trees and f._woods.size() >= 81: break
+	s.parts.land.fix(1.0); w.garden.nat.follow(s.parts.land.nat); q.begin("blood"); r.go.call(0.6); var trees: Array = []; for i in 200: r.go.call(0.02); trees = f.marks().filter(func(m): return m[1] == "Tree"); if trees and f._woods.size() >= 81: break
 	ok(f.marks().filter(func(m): return m[1] == "Spring").size() == 3 and trees.size() == 1, "three springs and a tree to find: %s" % [f.marks()]); if trees.is_empty(): _leave(r); w.free(); return
 	var at: Vector2 = f._nearest(); f._ver = -1; f._near = [w.terrain.at(at)]; f._ver = w.garden.changes; to.call(w.terrain.at(at) + Vector3.UP); f._near = [w.terrain.at(at)]; f._ver = w.garden.changes; r.go.call(0.02); ok(p.target.get("text", "") == "Cut bitter wood", "offered: %s" % p.target)
+	for why: String in ["blow", "plan", "swap"]:
+		p._use(); r.go.call(0.2); ok(not f._cutting.is_empty(), "cutting")
+		match why:
+			"blow": p.attack(false)
+			"plan": p.set_build("belt1")
+			"swap": p.command("swap")
+		r.go.call(0.9); ok(f._cutting.is_empty() and f.wood() == 0 and p.extra == 0, why + " ends it"); p.set_build(""); p.weapon = 1; r.go.call(0.4)
 	p._use(); r.go.call(0.5); ok(f.wood() == 0 and p.tool() == Figures.PICK, "not before the second blow"); r.go.call(0.4); ok(f.wood() == 10 and p.tool() != Figures.PICK, "then it falls"); r.go.call(0.6); ok(f.wood() == 10 and q._wood(me) == 10, "by the host's word: %d" % q._wood(me)); ok(p.target.get("use", "") != "cut" and f._nearest() != at, "that tree is done with"); ok(f.line().contains("   ·   10 wood   ·   "), f.line())
+	f._cut[Vector2i(5, 5)] = 0; f._cut[Vector2i(6, 6)] = 1 << 40; f.state(q.state()); ok(f._cut.has(f._tile(at)) and not f._cut.has(Vector2i(5, 5)) and f._cut.has(Vector2i(6, 6)), "a cut the host refused gives the tree back, one it has not heard of does not"); f._cut.erase(Vector2i(6, 6))
 	p.pos = w.terrain.at(Vector2(h[0], h[1])); r.go.call(0.1); ok(p.target.get("text", "") == "Cast the wood in", "offered: %s" % p.target); p._use(); ok(f.wood() == 0 and f.line().begins_with("Blood   ·   1 of 3 springs healed"), "healed at once: %s" % f.line()); r.go.call(0.6); ok(f.wood() == 0 and q.now.springs[0][2] and f.line().begins_with("Blood   ·   1 of 3"), "and by the host's word")
 	# the trade mast sells it, as much as one can carry
 	s.credits = 5000.0; var m: Factory.B = r.put.call("mast", Vector2i(0, 34)); r.go.call(0.6); p.pos = w.terrain.at(m.center() + Vector2(0, 5.0)); p.vel = Vector3.ZERO; for i in 8: _look_at(p, w.terrain.at(m.center()) + Vector3.UP); r.go.call(0.04)
@@ -872,6 +891,11 @@ func test_plague_hands() -> void:
 	q.finish(false); r.go.call(0.6)
 	# what is said before one comes waits for other news, but not for long
 	w.hud.toast("News"); w._on("plague", ["frogs", 0, 60.0, ["Frogs", "And the frogs came up, and covered the land."]]); f.step(1.0); ok(not f._omen.is_empty(), "it waits"); f.step(20.0); ok(f._omen.is_empty() and w.hud.banner.visible, "then it is said")
+	# who comes in the middle, or opens a save
+	r.go.call(7.0); w.hud.banner.visible = false; f.hello({kind = "frogs", on = false, left = 40.0, n = 0, omen = ["Frogs", "And the frogs came up, and covered the land."]}); f.step(21.0); ok(w.hud.banner.visible and w.hud.ban_t.text == "Frogs", "an omen is not lost: %s" % w.hud.ban_t.text)
+	f.hello({kind = "darkness", on = true, left = 40.0, n = 0, say = "Seven burning lampstands near home end it"}); f.step(0.02); ok(w.hud.toasts.get_child(-1).find_children("*", "Label", true, false)[0].text.begins_with("Seven burning"), "nor what to do")
+	# the horn is offered where it is needed
+	f.state({kind = "locusts", on = true, left = 100.0, n = 0}); w.st.techs = ["thumpers"]; p.pos = w.terrain.at(Vector2(20, 60)); p.weapon = 0; p.target = {}; w.hud._hint(); ok(w.terrain.is_rock(p.pos.x, p.pos.z) and w.hud.hint.text.contains("ram's horn"), "on rock: %s" % w.hud.hint.text); f.state({}); w.hud._hint(); ok(not w.hud.hint.text.contains("ram's horn"), "but not without locusts")
 	_leave(r); w.free()
 func _look_at(p: Player, at: Vector3) -> void:
 	var d := at - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length())

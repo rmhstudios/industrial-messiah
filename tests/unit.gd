@@ -3305,6 +3305,14 @@ func test_plague_when() -> void:
 	s = sim(); s.level = 4; s.raid_t = 1e9; s.join(1, "A"); q = s.parts.plagues; q._springs = []; q._looked = s.home(); q.last = "darkness"; pass_(s, 3 * 7200); ok(q.now == {}, "no plague that cannot be: %s" % [q.now]); q.last = "frogs"; pass_(s, 7300, func(): return q.now); ok(q.now.kind == "darkness", "darkness always can")
 	# a rest stops all clocks
 	var r := Rests_.new(5); r.old_hub(); r.level = 4; r.raid_t = 1e9; r.join(1, "A"); q = r.parts.plagues; pass_(r, 1000); wait = q.wait; r.rest = true; pass_(r, 20000); ok(q.wait == wait and q.now == {}, "nothing begins during a rest"); r.rest = false; q.begin("darkness"); pass_(r, 5); var left: float = q.state().left; r.rest = true; pass_(r, 900); ok(q.state().left == left, "nor goes on: %.0f" % left)
+	# but whoever has a frog in hand or on their head is not left with it
+	r.rest = false; q.finish(false); var a := works(r); var two := r.join(2, "B"); q.begin("frogs"); r.rest = true
+	var take := func(k: int) -> void: for i in k: var o: Dictionary = q.frogs.filter(func(e): return e.at != 0)[0]; a.pos = r.terrain.at(r.fac.all[o.at].center() + Vector2(0, 2)); r.request(1, "frog_take", [o.i])
+	take.call(2); two.pos = a.pos + Vector3(2, 0, 0); r.request(1, "frog_head", [2]); ok(q.heads.has(2) and q._in_hand(a).size() == 1, "one on a head, one in hand"); a.vehicle = r.spawn("harvester", Vector2(0, 34)).id; run(r, 0.2); ok(q._in_hand(a).is_empty() and q.frogs.all(func(o): return r.fac.pace(o.at) == 0.0), "a wheel empties the hands, resting or not"); a.vehicle = 0
+	left = q.state().left; run(r, 61.0); ok(q.heads.is_empty() and q.state().left == left, "the head is free after a minute, and the plague waits"); var gone: int = q.frogs[0].at; r._kill_building(r.fac.all[gone], false); run(r, 0.2); ok(q.frogs.all(func(o): return r.fac.all.has(o.at)), "no frog without a stream")
+	r.request(1, "rule", ["plagues", false]); run(r, 0.2); ok(q.now == {} and r.fac.hindered.is_empty(), "switched off in a rest, it is over")
+	# the cloud waits, too
+	r.rules.plagues = true; q.begin("locusts"); var fly: Vector2 = q.now.cloud.at; run(r, 3.0); ok(q.now.cloud.at == fly, "in a rest it does not fly"); r.rest = false; run(r, 1.0); ok(q.now.cloud.at != fly, "then it does")
 
 func test_plague_frogs() -> void:
 	var P: Dictionary = Data.PLAGUE.frogs; var s := sim(); var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to])
@@ -3350,7 +3358,16 @@ func test_plague_frogs() -> void:
 	# gone for good: over the edge or in the water
 	hand.call(4, p); p.pos = s.terrain.at(Vector2(Data.PLATEAU_R + 5.0, 0)); s.request(1, "frog_free", []); ok(q.state().n == 10 and q.frogs.size() == 10, "beyond the edge"); var pool: Array = q._waters()[0]; hand.call(1, p); p.pos = s.terrain.at(Vector2(pool[0], pool[1])); s.request(1, "frog_free", []); ok(q.state().n == 9, "in the water")
 	# flung by the jawbone
-	var left: Array = q.frogs.filter(func(e): return e.at != 0); var c: Vector2 = f.all[left[0].at].center(); ok(q.smitten(c + Vector2(0, 5), Vector2(0, -1), p) == 0, "out of reach"); ok(q.smitten(c + Vector2(0, 2), Vector2(0, 1), p) == 0, "behind them"); p.pos = s.terrain.at(c + Vector2(0, 2)); var before: int = q.state().n; s.happen("swung", "A", [0.0]); ok(q.state().n < before, "a swing sends them away"); sound_.call("flung")
+	var left: Array = q.frogs.filter(func(e): return e.at != 0); var c: Vector2 = f.all[left[0].at].center(); ok(not Plagues.struck(c + Vector2(0, 5), Vector2(0, -1), c), "out of reach"); ok(not Plagues.struck(c + Vector2(0, 2), Vector2(0, 1), c), "behind them"); ok(Plagues.struck(c + Vector2(0, 2), Vector2(0, -1), c) and Plagues.struck(c, Vector2(0, 1), c), "before them, and under them")
+	var before: int = q.state().n; s.gear = {}; p.pos = s.terrain.at(c + Vector2(0, 2)); s.request(1, "frog_smite", [[left[0].i]]); ok(q.state().n == before, "not without a jawbone"); s.gear[p.name] = ["jawbone"]; p.pos = s.terrain.at(c + Vector2(0, 5)); s.request(1, "frog_smite", [[left[0].i]]); ok(q.state().n == before, "too far")
+	for bad: Array in [[], [3], [["x", {}, 99]], [null]]: s.request(1, "frog_smite", bad)
+	ok(q.state().n == before, "nonsense flings none"); s.trust = true; s.request(1, "frog_smite", [[left[0].i, 99]]); ok(q.state().n == before - 1, "online by the word of who struck it, from where they were a moment ago"); s.trust = false; sound_.call("flung")
+	# let go at the water, by the word of who did, though the host sees them a little behind
+	var bank := Vector2(pool[0], pool[1]); while Plagues.shore(s.terrain, bank): bank.x += 0.5
+	for off: float in [0.6, 3.0]: hand.call(1, p); p.pos = s.terrain.at(bank + Vector2(off, 0)); before = q.state().n; s.trust = true; s.request(1, "frog_free", [bank.x - 0.5, bank.y]); ok(q.state().n == before - 1, "gone, %.1f m behind" % off); s.trust = false
+	hand.call(1, p); p.pos = s.terrain.at(Vector2(0, 30)); before = q.state().n; s.trust = true; s.request(1, "frog_free", [bank.x - 0.5, bank.y]); s.request(1, "frog_free", [NAN, 1.0]); s.trust = false; ok(q.state().n == before and on.call().size() == before, "but not from anywhere"); sound_.call("at the bank")
+	# who carries a friend has no hands for them
+	hand.call(1, p); s.hold(b, -1, 0); run(s, 0.1); ok(on.call().size() == before, "lifting a friend lets them go"); near.call(q.frogs[0], p); s.request(1, "frog_take", [q.frogs[0].i]); ok(q.frogs[0].by == 0, "and none is taken"); s.let_go(b)
 	# no stream at all: nothing to sit on, so nothing to answer
 	while q.now and q.frogs: hand.call(1, p); p.pos = s.terrain.at(Vector2(Data.PLATEAU_R + 5.0, 0)); s.request(1, "frog_free", [])
 	ok(q.now == {} and told_(said, "plague")[-1][1].slice(0, 2) == ["frogs", 3] and f.hindered.is_empty(), "all gone: answered"); run(s, 60); had = last.inv.get("plate", 0); run(s, 10); ok(last.inv.get("plate", 0) > had, "it runs again")
@@ -3398,11 +3415,32 @@ func test_plague_locusts() -> void:
 	# the horn, where the third time is the last
 	f.remove(bush); until.call(func(): return settled.call() and q.now.cloud.stay > 1.0, 90); var c: Vector2 = q.now.cloud.at; f.add("thumper", Factory.tile(Vector3(c.x + 9, 0, c.y)), 0); ok(not s.noises().any(func(n): return n[1] == 28.0), "a horn on rock calls no serpent"); run(s, 6.0); ok(q.now == {} and told_(said, "plague")[-1][1].slice(0, 2) == ["locusts", 3], "three times: answered"); ok(f.hindered.is_empty() and f.can_place("thumper", Vector2i(10, 10)) == "Needs open ground", "as before")
 
+## Where the cloud goes next, in a base of hundreds: the only flower without smoke, and at no cost anybody notices.
+func test_plague_next() -> void:
+	var s := sim(); var q = s.parts.plagues; s.join(1, "A"); var flowers := []; var bushes := []
+	for i in 500: flowers.append(Factory.B.new()); flowers[i].pos = Vector2i(i % 25 * 2, i / 25 * 2); flowers[i].size = 2
+	for i in 100: bushes.append(Factory.B.new()); bushes[i].pos = Vector2i(i % 10 * 5, i / 10 * 4); bushes[i].size = 2
+	var smoke := {}; for b in bushes: smoke.get_or_add(Vector2i((b.center() / Data.PLAGUE.locusts.bush).floor()), []).append(b.center())
+	var slow := func(at: Vector2) -> bool: return bushes.any(func(b): return b.center().distance_to(at) <= Data.PLAGUE.locusts.bush)
+	var same := 0; for i in 400: var at := Vector2(s.rng.randf_range(-60, 160), s.rng.randf_range(-60, 160)); same += int(Plagues._smokes(smoke, at) == slow.call(at))
+	ok(same == 400, "the squares know what every bush by itself knows: %d" % same)
+	var best := INF
+	for k in 5:
+		var t0 := Time.get_ticks_usec(); for b in flowers: Plagues._smokes(smoke, b.center())
+		best = minf(best, Time.get_ticks_usec() - t0)
+	print("  500 flowers among 100 bushes %d us" % best); ok(best < 6000.0, "not 25 ms: %.0f us" % best)
+	var f := s.fac; for i in 6: f.add("turbine", Vector2i(-40 + i * 3, -30), 0)
+	for i in 3: f.add("generator", Vector2i(-40 + i * 6, -26), 0).inv = {fuel = 50}
+	run(s, 1.0)
+	var free := f.add("solar", Vector2i(30, 30), 0); for i in 30: ok(q._next(Vector2.INF) == free.center(), "to where no smoke is")
+	f.remove(free); var into: Vector2 = q._next(Vector2.INF); ok(f.of("turbine").any(func(b): return b.center() == into), "and into it when it is everywhere")
+
 func test_plague_darkness() -> void:
 	var s := sim(); var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to])
 	var p := works(s); var q = s.parts.plagues; var f := s.fac; s.clock = 0.5; s.storm = 0.0; ok(s.sunlight() == 1.0, "noon"); var lamp := func(i: int, far := 20.0) -> Factory.B: return f.add("lampstand", Factory.tile(Vector3(far, 0, i * 4.0 - 12.0)), 0)
 	var eye := f.add("turret", Vector2i(-20, 0), 0); f.add("generator", Vector2i(-10, -20), 0).inv = {fuel = 100}; run(s, 0.5)
 	s.raid_t = 500.0; q.begin("darkness"); ok(s.sunlight() == 0.0, "no sun"); var foe := s.spawn("enemy", eye.center() + Vector2(-20, 0), "raider"); foe.maxhp = 1e6; foe.hp = 1e6; s._towers(); ok(foe.hp == 1e6, "20 m: unseen"); foe.pos = eye.center() + Vector2(-12, 0); s._towers(); ok(foe.hp < 1e6, "12 m: seen"); s.ents.erase(foe.id); run(s, 5); ok(s.raid_t == 500.0, "no raid comes nearer: %.1f" % s.raid_t)
+	s.great = true; run(s, 5); ok(s.raid.is_empty(), "nor the one of rank 15"); var kept := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(kept.great, "which is not forgotten in a save"); kept.parts.plagues.finish(false); run(kept, 1.1); ok(kept.raid.get("state") == "warn" and not kept.great and kept.raid.budget > kept.raid_budget() * 2.1, "it comes with the light"); s.great = false
 	# six, one more too far away, then the seventh
 	for i in 6: lamp.call(i)
 	run(s, 1.1); ok(q.now and q.state().n == 6, "six are not enough: %s" % q.state()); var far: Factory.B = lamp.call(6, 74.0); run(s, 1.1); ok(q.now and q.state().n == 6, "too far from home"); f.remove(far); said.clear(); lamp.call(6); run(s, 1.1); ok(q.now == {} and told_(said, "plague")[-1][1].slice(0, 2) == ["darkness", 3], "seven end it"); ok(s.sunlight() > 0.9 and s.mod("sight") == 1.0, "light again"); run(s, 5); ok(s.raid_t < 500.0, "raids as well")
@@ -3440,10 +3478,10 @@ func test_plague_ends() -> void:
 		var end: Array = told.told.filter(func(h): return h[0] == "plague"); ok(end == [["plague", "", [0.0, kind]]], "told once: %s" % [end])
 		# answered, with six minutes of wages
 		for m in 11: s.time += 60.0; s.stats.earned = s.stats.get("earned", 0.0) + 600.0; q.second(); q._due = 0.0; q.second()
-		s.stats.earned = 1e5; q.samples = [[s.time - 600.0, 1e5 - 6000.0]]; q.begin(kind); q.now.deeds = {A = 1, B = 2}; told.told.clear(); said.clear(); var purse := s.credits; q.finish(true)
-		ok(absf(s.credits - purse - 3600.0) < 1.0 and s.stats.earned == 1e5, "%s: wages of six minutes: %.0f" % [kind, s.credits - purse]); ok(told_(said, "plague")[-1][1].slice(0, 2) == [kind, 3] and look.call() == before, "%s: answered" % kind)
+		s.stats.earned = 1e5; q.samples = [[s.time - 600.0, 1e5 - 6000.0]]; q.begin(kind, true); s.stats.earned += 1e5; q.begin(kind); q.now.deeds = {A = 1, B = 2}; told.told.clear(); said.clear(); s.stats.earned += 1e6; var purse := s.credits; q.finish(true)   # what is sold from the omen on pays nothing on top
+		ok(absf(s.credits - purse - 3600.0) < 1.0 and s.stats.earned == 1.2e6, "%s: wages of six minutes: %.0f" % [kind, s.credits - purse]); ok(told_(said, "plague")[-1][1].slice(0, 2) == [kind, 3] and look.call() == before, "%s: answered" % kind)
 		end = told.told.filter(func(h): return h[0] == "plague"); ok(end.size() == 1 and end[0][1] == "B" and end[0][2][1] == kind and absf(end[0][2][0] - 3600.0) < 1.0, "who did most: %s" % [end]); ok(toasts_(said).back().contains(", by the hand of B") and toasts_(said).back().contains("◎"), toasts_(said).back()); s.leave(2)
-		q.samples = []; q.begin(kind); said.clear(); q.finish(true); ok(not toasts_(said).back().contains("hand of") and not toasts_(said).back().contains("◎"), "alone and without earnings: %s" % toasts_(said).back()); ok(b.name == "B" and p.name == "A", "both")
+		q.samples = []; q.begin(kind); said.clear(); q.finish(true); ok(not toasts_(said).back().contains("hand of") and not toasts_(said).back().contains("◎"), "alone and without earnings: %s" % toasts_(said).back()); q.samples = [[s.time - 2.0, s.stats.earned - 6000.0]]; ok(absf(q._rate() - 10.0) < 0.01, "one sale after two seconds is no rate: %.1f" % q._rate()); ok(b.name == "B" and p.name == "A", "both")
 
 func test_plague_save() -> void:
 	for kind: String in ["frogs", "locusts", "darkness", "blood"]:
@@ -3458,7 +3496,8 @@ func test_plague_save() -> void:
 			"locusts": ok(r.now.cloud.to == q.now.cloud.to and t.fac.horn_anywhere, "the cloud"); t.fac.tick(0.1); ok(t.fac.hindered.keys() == s.fac.hindered.keys() and not t.fac.hindered.is_empty(), "and what it sits on")
 			"darkness": ok(t.sunlight() == 0.0, "dark")
 			"blood": ok(t.foul and r.state().n == 1 and r.state().wood == {1: 10} and r.state().springs == q.state().springs, "springs and wood: %s" % r.state()); t.players[1].pos = t.terrain.at(Vector2(200, 200)); t.request(1, "wood_cut", [203.0, 200.0]); ok(r.state().wood == {1: 10}, "that tree is cut")
-		ok(t.welcome(1).parts.plagues.kind == kind, "who joins sees it")
+		ok(t.welcome(1).parts.plagues.kind == kind and t.welcome(1).parts.plagues.say == Plagues.WORDS[kind][2], "who joins sees it, and what to do")
+		var u := sim(); works(u); u.stats.earned = 9e4; u.parts.plagues.samples = [[u.time - 1.0, 0.0]]; u.parts.plagues.begin(kind, true); u = Sim.from_save(bytes_to_var(var_to_bytes(u.to_save()))); u.join(1, "A"); var hi: Dictionary = u.welcome(1).parts.plagues; ok(not hi.on and hi.omen == Plagues.WORDS[kind].slice(0, 2) and not hi.has("say") and u.parts.plagues.now.rate == 150.0, "nor is an omen lost, nor what it pays: %s" % hi)
 		for bad: Variant in [{now = 5, wait = "x", samples = {}}, {}, {now = {}}, {now = {kind = "hail", on = true}}, {now = {kind = kind}, last = 3, samples = [1, [2], ["a", 1.0], [NAN, 1.0]], wait = INF}, {now = {kind = kind, on = 1, t = NAN, frogs = [1, [2], ["x", 0, 0]], cloud = 7, driven = "a", blows = [], springs = [[1]], cut = {}, wood = [3], deeds = {a = "b", c = 4}}},
 				{now = {kind = kind, on = true, t = 1e9, frogs = [[99999, 1e9, NAN]], cloud = {at = Vector2(NAN, 0), to = 1}, springs = {}, cut = [1], wood = {A = -5, B = 1e9}, deeds = 1}}]:
 			r.take(bad); run(t, 1.2); ok(r.state() == {} or r.state().left <= Data.PLAGUE[kind].last, "strange: %s" % r.state())

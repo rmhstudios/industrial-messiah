@@ -56,6 +56,25 @@ const CHRONICLE := {dusk = 0.75, lines = 4, most = 6, days = 60, again = 3, cut 
 ## near: metres from which raiders want whoever wears them. ward: what is left of a wound, might: what a blow is multiplied with.
 const GOAT := {ask = "Who shall bear the blame?", lost = 8, within = 120.0, vote = 30.0, time = 3600.0, near = 45.0, ward = 0.75, might = 1.25, rest = 300.0, gather = 20.0}
 
+## The beasts of the field. most: wild ones at once, all within `near` metres of somebody. alive: how much life the land they come to has. shy: metres
+## they keep from machines and rooms. first: how far off they come. gone, hear: metres from everybody at which one is gone, and within which players
+## are told of it. name, tame: metres. name_time: seconds to find a name. tame_time: seconds on the knees. price: raw manna.
+const HERD := {most = 28, near = 220.0, alive = 0.6, shy = 12.0, first = Vector2(90, 190), gone = 260.0, hear = 250.0, name = 7.0, name_time = 40.0, tame = 4.0, tame_time = 3.0, price = 5}
+## The order is the number on the wire. group: how many. run: m/s. say: told once when it is tamed, with the given name put in.
+const BEASTS := {
+	lamb = {group = [3, 5], run = 7.0, say = "%s follows you. Rest beside it and it mends you"},
+	hart = {group = [2, 4], run = 11.0, say = "%s follows you. You run faster beside it"},
+	fox = {group = [1, 2], run = 9.0, say = "%s follows you. On open land it finds things"},
+	hare = {group = [2, 4], run = 10.0, say = "%s follows you. It hears raids a minute early"},
+	dove = {group = [3, 5], run = 11.0, say = "%s follows you. Kneel, and it shows you manna"},
+	raven = {group = [1, 3], run = 11.0, say = "%s follows you. It cries before a serpent rises"},
+	ass = {group = [1, 3], run = 7.0, say = "%s follows you. It carries 60 for you"},
+	lion = {group = [1, 2], run = 9.0, say = "%s follows you. Raiders flinch at it"}}
+## What native/src/herd.rs is given of these two.
+static func herd_nums() -> PackedFloat32Array:
+	var r := PackedFloat32Array([HERD.most, HERD.alive, HERD.shy, HERD.first.x, HERD.first.y, HERD.gone]); for k in BEASTS: var d: Dictionary = BEASTS[k]; r.append_array([d.group[0], d.group[1], d.run])
+	return r
+
 ## The forbidden fruit. Metres: nearest and farthest from home, half the side of the ground nobody may build on, how near you must be to eat.
 ## Seconds: how long to hold, how long a curse lasts. `most`: how often a gift can be had. Gifts add up, a curse multiplies what it names in `MODS`.
 ## `never`: pairs that would only undo each other. `hulls`: half the width and length of what may be parked where it would grow.

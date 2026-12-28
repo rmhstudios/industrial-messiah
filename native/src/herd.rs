@@ -1,0 +1,346 @@
+//! The beasts of the field: where they come, graze, lie and flee, and how a tame one keeps to its person. The host walks all of them in steps of
+//! 0.2 s and packs those a player can see. Names, taming and what each is good for stand in scripts/sim/parts/beasts.gd, the numbers in `Data.HERD`
+//! and `Data.BEASTS`.
+use crate::factory::NativeFactory;
+use crate::land::NativeLand;
+use crate::terrain::NativeTerrain;
+use crate::tongue::Dice;
+use godot::prelude::*;
+use rustc_hash::FxHashSet;
+use std::f32::consts::TAU;
+
+type P2 = [f32; 2];
+const LAMB: usize = 0; const DOVE: usize = 4; const RAVEN: usize = 5; const LION: usize = 7; // places in `Data.BEASTS`
+const STAND: u8 = 0; const GRAZE: u8 = 1; const WALK: u8 = 2; const RUN: u8 = 3; const LIE: u8 = 4; const FLY: u8 = 5;
+const TURN: f32 = TAU / 9.0;
+const FLIGHT: f32 = 5.0; // seconds a scare lasts
+const HASTE: f32 = 12.5; // m/s, the most a tame one does
+const EDGE: f32 = 930.0;
+const STROLL: f32 = 1.2; const NEAR: f32 = 2.0; // m/s of whoever grazes, and metres that somebody who walks may come up to
+const CIRCLE: f32 = 4.0; const ALOFT: f32 = 6.0; // metres: how a bird waits over a place
+const LIVES: f32 = 0.45; // on land with less life than this no wild one sets its foot
+const BARE: f32 = 0.5; const LEAVES: f32 = 60.0; // under so much life it goes after so many seconds, if nobody is within as many metres
+const LOST: f32 = 60.0; const STUCK: f32 = 3.0; // metres from its person, or seconds without getting nearer, after which a tame one is put beside them
+const MOST: usize = 119; // rows in one packet of 1200 bytes
+
+/// What the beasts ask of the world.
+pub trait Ground {
+    fn height(&self, p: P2) -> f32;
+    fn rock(&self, p: P2) -> bool;
+    fn life(&self, p: P2) -> f32;
+    /// Height of open water.
+    fn level(&self) -> f32;
+    /// The nearest machine within r metres: how far, and its middle.
+    fn machine(&self, p: P2, r: f32) -> Option<(f32, P2)>;
+    /// Something stands there that nobody walks over.
+    fn built(&self, p: P2) -> bool;
+    /// The wall of a room between two places less than a tile apart.
+    fn wall(&self, a: P2, b: P2) -> bool;
+}
+fn off(a: P2, b: P2) -> f32 { (b[0] - a[0]).hypot(b[1] - a[1]) }
+fn unit(v: P2) -> P2 { let l = v[0].hypot(v[1]); if l > 1e-4 { [v[0] / l, v[1] / l] } else { [0.0, 1.0] } }
+fn way(a: P2, b: P2) -> P2 { unit([b[0] - a[0], b[1] - a[1]]) }
+fn on(a: P2, w: P2, by: f32) -> P2 { [a[0] + w[0] * by, a[1] + w[1] * by] }
+fn turned(w: P2, a: f32) -> P2 { let (s, c) = a.sin_cos(); [w[0] * c - w[1] * s, w[0] * s + w[1] * c] }
+fn tile(p: P2) -> (i32, i32) { ((p[0] * 0.5).floor() as i32, (p[1] * 0.5).floor() as i32) }
+fn between(d: &mut Dice, a: f32, b: f32) -> f32 { a + (b - a) * d.roll() }
+
+#[derive(Clone, Default)]
+struct Beast {
+    id: u16, kind: usize, group: u32, p: P2, yaw: f32, up: f32, gait: u8, owner: i64,
+    goal: Option<P2>, left: f32, veer: f32, bare: f32, // left: seconds of what it does now. veer: the side it goes round things by, while it does
+    bed: Option<P2>, errand: Option<(P2, f32)>, back: bool, best: f32, stuck: f32, // back: on the way home from an errand. best: how near it has come
+}
+impl Beast {
+    fn bird(&self) -> bool { self.kind == DOVE || self.kind == RAVEN }
+    fn high(&self) -> f32 { 3.0 + (self.id as f32 * 0.618).fract() * 6.0 }
+    fn lift(&mut self, to: f32, dt: f32) { self.up += (to - self.up).clamp(-4.0 * dt, 5.0 * dt); }
+    fn face(&mut self, w: P2, dt: f32) { let to = (-w[0]).atan2(-w[1]); let d = (to - self.yaw + TAU * 1.5).rem_euclid(TAU) - TAU * 0.5; self.yaw += d.clamp(-9.0 * dt, 9.0 * dt); }
+    /// How it moves at this pace, or `still` when it does not.
+    fn gait_at(&mut self, pace: f32, still: u8) { self.gait = if self.up > 0.1 { FLY } else if pace > 3.0 { RUN } else if pace > 0.05 { WALK } else { still }; }
+    /// One step. Where it may not end it turns by 40 degrees, up to 8 times, and keeps to the side it began with. False: it stands.
+    fn go(&mut self, w: P2, by: f32, dt: f32, may: impl Fn(P2, P2) -> bool) -> bool {
+        let side = if self.veer < 0.0 { -1.0 } else { 1.0 }; let firm = self.veer != 0.0;
+        for k in 0..9 {
+            let n = if firm { if k < 5 { k as f32 } else { 4.0 - k as f32 } } else { ((k + 1) / 2) as f32 * if k % 2 == 1 { 1.0 } else { -1.0 } } * side;
+            let to = turned(w, n * TURN); let q = on(self.p, to, by); if !may(self.p, q) { continue; }
+            self.veer = if n != 0.0 { n.signum() } else if self.veer > 0.0 { (self.veer - dt * 1.5).max(0.0) } else { (self.veer + dt * 1.5).min(0.0) };
+            self.p = q; self.face(to, dt); return true;
+        }
+        false
+    }
+}
+#[derive(Clone, Default)]
+struct Group { id: u32, mid: P2, next: f32, flee: f32, from: P2 }
+struct Person { peer: i64, p: P2, foot: bool, way: P2, moved: f32 }
+#[derive(Clone, Copy)]
+struct Sort { few: usize, many: usize, run: f32 }
+
+/// Where they may be: far from machines, rooms, water and withered land, and at first out of sight.
+struct Field { folk: Vec<Person>, shut: FxHashSet<(i32, i32)>, rows: Vec<i32>, alive: f32, shy: f32, first: P2, gone: f32 }
+impl Field {
+    fn room_near(&self, p: P2, r: f32) -> bool { if self.shut.is_empty() { return false; } let (t, n) = (tile(p), (r * 0.5).ceil() as i32); (-n..=n).any(|j| (-n..=n).any(|i| self.shut.contains(&(t.0 + i, t.1 + j)))) }
+    /// Good enough for a group to live at.
+    fn homely(&self, g: &impl Ground, p: P2) -> bool {
+        if p[0].abs() > EDGE || p[1].abs() > EDGE || g.life(p) <= self.alive || g.rock(p) || g.height(p) <= g.level() + 0.4 { return false; }
+        let slope = (g.height([p[0] + 1.0, p[1]]) - g.height([p[0] - 1.0, p[1]])).hypot(g.height([p[0], p[1] + 1.0]) - g.height([p[0], p[1] - 1.0])) * 0.5;
+        slope < 0.5 && g.machine(p, self.shy).is_none() && !self.room_near(p, self.shy)
+    }
+    /// Good enough to come to: nobody sees it happen.
+    fn fresh(&self, g: &impl Ground, p: P2) -> bool { self.alone(p, self.first[0]) && self.homely(g, p) }
+    /// How wrong a place is for a wild one, 0: not at all.
+    fn ill(&self, g: &impl Ground, p: P2) -> f32 {
+        let mut v = g.machine(p, self.shy).map_or(0.0, |(d, _)| 2.0 - d / self.shy); if !self.shut.is_empty() && self.shut.contains(&tile(p)) { v += 1.0; }
+        let deep = g.level() + 0.1 - g.height(p); if deep > 0.0 { v += 1.0 + deep; } let l = g.life(p); if l < LIVES { v += 1.0 + LIVES - l; } let out = p[0].abs().max(p[1].abs()) - EDGE; if out > 0.0 { v += 1.0 + out; } v
+    }
+    /// Whoever stands in a wrong place already, because somebody built beside it or the land withered, may only get out.
+    fn may(&self, g: &impl Ground, a: P2, b: P2) -> bool { let v = self.ill(g, b); v == 0.0 || v < self.ill(g, a) - 1e-4 }
+    fn alone(&self, p: P2, r: f32) -> bool { self.folk.iter().all(|f| off(f.p, p) >= r) }
+    fn meet(&mut self, folk: &[f32]) {
+        let had = std::mem::take(&mut self.folk);
+        for c in folk.chunks_exact(4) {
+            let (peer, p) = (c[0] as i64, [c[1], c[2]]); let was = had.iter().find(|f| f.peer == peer); let moved = was.map_or(0.0, |f| off(f.p, p));
+            self.folk.push(Person { peer, p, foot: c[3] > 0.5, moved, way: was.map_or([0.0, 1.0], |f| if moved > 0.15 { way(f.p, p) } else { f.way }) });
+        }
+    }
+    /// A free place behind somebody, on their side of every wall.
+    fn beside(&self, g: &impl Ground, f: &Person) -> P2 {
+        for by in [8.0f32, 6.0, 4.0, 2.0] { for k in 0..9 {
+            let w = turned(f.way, TAU * 0.5 + TURN * ((k + 1) / 2) as f32 * if k % 2 == 1 { 1.0 } else { -1.0 }); let q = on(f.p, w, by); if g.built(q) { continue; }
+            if (0..by as i32).all(|i| !g.wall(on(f.p, w, i as f32), on(f.p, w, i as f32 + 1.0))) { return q; }
+        } } f.p
+    }
+}
+
+pub struct Herd { field: Field, dice: Dice, all: Vec<Beast>, groups: Vec<Group>, fears: Vec<[f32; 3]>, next: u16, next_group: u32, time: f32, due: f32, sorts: Vec<Sort>, most: usize }
+impl Herd {
+    /// nums: most, alive, shy, first (two) and gone of `Data.HERD`, then for every kind the smallest and the largest group and its pace.
+    pub fn new(seed: u32, nums: &[f32]) -> Self {
+        let n = |i: usize| nums.get(i).copied().unwrap_or(0.0); let mut dice = Dice::new(seed.wrapping_mul(0x9e37_79b9) ^ 0x5bd1_e994); for _ in 0..8 { dice.roll(); }
+        let sorts = nums.get(6..).unwrap_or(&[]).chunks_exact(3).map(|c| Sort { few: c[0] as usize, many: c[1] as usize, run: c[2] }).collect();
+        let field = Field { folk: vec![], shut: FxHashSet::default(), rows: vec![], alive: n(1), shy: n(2), first: [n(3), n(4)], gone: n(5) };
+        Self { field, dice, all: vec![], groups: vec![], fears: vec![], next: 1, next_group: 1, time: 0.0, due: 0.0, sorts, most: n(0) as usize }
+    }
+    pub fn count(&self) -> usize { self.all.iter().filter(|b| b.owner == 0).count() }
+    fn of(&mut self, id: i64) -> Option<&mut Beast> { self.all.iter_mut().find(|b| b.id as i64 == id) }
+    fn new_group(&mut self, mid: P2) -> u32 { let id = self.next_group; self.next_group += 1; let next = between(&mut self.dice, 20.0, 60.0); self.groups.push(Group { id, mid, next, ..Default::default() }); id }
+    /// A group with its first beast at `at` and the others 2 to 5 m apart, where `fits` lets them. The number of the first, 0: there is no such kind.
+    fn put(&mut self, kind: usize, at: P2, n: usize, fits: impl Fn(&Field, P2) -> bool) -> u16 {
+        if kind >= self.sorts.len() || n == 0 { return 0; } let group = self.new_group(at); let mut had: Vec<P2> = vec![]; let mut first = 0;
+        for k in 0..n {
+            let mut spot = if k == 0 { Some(at) } else { None };
+            for _ in 0..12 { if spot.is_some() { break; } let o = had[self.dice.roll_to(had.len())]; let q = on(o, turned([1.0, 0.0], self.dice.roll() * TAU), between(&mut self.dice, 2.0, 5.0)); if had.iter().all(|h| off(*h, q) >= 2.0) && fits(&self.field, q) { spot = Some(q); } }
+            let Some(p) = spot else { continue }; while self.next == 0 || self.all.iter().any(|b| b.id == self.next) { self.next = self.next.wrapping_add(1); }
+            let id = self.next; self.next = self.next.wrapping_add(1); if first == 0 { first = id; } had.push(p);
+            let b = Beast { id, kind, group, p, yaw: self.dice.roll() * TAU, gait: GRAZE, left: between(&mut self.dice, 1.0, 20.0), ..Default::default() }; self.all.push(b);
+        }
+        first
+    }
+    /// 0 lets it go: it is a group of its own then.
+    fn tame(&mut self, id: i64, peer: i64) {
+        let Some(p) = self.of(id).map(|b| b.p) else { return }; let group = if peer == 0 { self.new_group(p) } else { 0 };
+        if let Some(b) = self.of(id) { *b = Beast { id: b.id, kind: b.kind, p, yaw: b.yaw, up: b.up, gait: STAND, left: 2.0, owner: peer, group, best: f32::MAX, ..Default::default() }; }
+    }
+
+    // ---- one step
+    pub fn step(&mut self, g: &impl Ground, dt: f32, clock: f32, shut: &[i32], folk: &[f32], scares: &[f32]) {
+        self.time += dt; self.field.meet(folk); if shut != self.field.rows { self.field.rows = shut.to_vec(); self.field.shut = shut.chunks_exact(2).map(|c| (c[0], c[1])).collect(); }
+        self.leave(); self.fears.extend(scares.chunks_exact(3).map(|c| [c[0], c[1], c[2]])); self.fright(g); let night = !(0.24..=0.80).contains(&clock); self.wander(g, dt, night);
+        let mut all = std::mem::take(&mut self.all); let lambs: Vec<P2> = if night { all.iter().filter(|b| b.owner == 0 && b.kind == LAMB).map(|b| b.p).collect() } else { vec![] };
+        for i in 0..all.len() {
+            let mut b = all[i].clone();
+            if b.owner != 0 { self.follow(g, dt, &mut b); } else {
+                b.bare = if g.life(b.p) < BARE { b.bare + dt } else { 0.0 }; let k = self.groups.iter().position(|o| o.id == b.group);
+                match k { Some(k) if self.groups[k].flee > 0.0 => self.flee(g, dt, &mut b, k), Some(k) if !night => self.live(g, dt, &mut b, k, &all), _ => self.sleep(g, dt, &mut b, &lambs) }
+            }
+            all[i] = b;
+        }
+        self.all = all; self.due += dt; if self.due >= 1.0 { self.due -= 1.0; if self.count() < self.most { self.come(g); } }
+    }
+    fn leave(&mut self) {
+        let field = &self.field; self.all.retain(|b| b.owner != 0 || !field.alone(b.p, field.gone) && !(b.bare >= LEAVES && field.alone(b.p, LEAVES)));
+        let all = &self.all; self.groups.retain(|o| all.iter().any(|b| b.group == o.id));
+    }
+    /// One group at the most, of the kind there are fewest of, so that all eight are met.
+    fn come(&mut self, g: &impl Ground) {
+        if self.field.folk.is_empty() || self.sorts.is_empty() { return; }
+        for _ in 0..12 {
+            let f = self.field.folk[self.dice.roll_to(self.field.folk.len())].p; let c = on(f, turned([1.0, 0.0], self.dice.roll() * TAU), between(&mut self.dice, self.field.first[0], self.field.first[1])); if !self.field.fresh(g, c) { continue; }
+            let mut n = vec![0; self.sorts.len()]; for b in self.all.iter().filter(|b| b.owner == 0) { n[b.kind] += 1; }
+            let least = n.iter().copied().min().unwrap_or(0); let few: Vec<usize> = (0..n.len()).filter(|&k| n[k] == least).collect(); let kind = few[self.dice.roll_to(few.len())]; let s = self.sorts[kind];
+            let n = (s.few + self.dice.roll_to(s.many - s.few + 1)).min(self.most - self.count()); self.put(kind, c, n, |f, q| f.fresh(g, q)); return;
+        }
+    }
+    /// Whoever hears of a scare runs with the whole group, away from it, and that is where it lives then.
+    fn fright(&mut self, g: &impl Ground) {
+        let mut l = std::mem::take(&mut self.fears); l.extend(self.field.folk.iter().filter(|f| f.foot).map(|f| [f.p[0], f.p[1], NEAR]));
+        for b in self.all.iter().filter(|b| b.owner == 0) { if let Some((d, m)) = g.machine(b.p, self.field.shy) { l.push([m[0], m[1], off(b.p, m).max(d) + 0.1]); } }
+        for [x, z, r] in l {
+            let hit: Vec<u32> = self.all.iter().filter(|b| b.owner == 0 && off(b.p, [x, z]) < r).map(|b| b.group).collect();
+            for o in self.groups.iter_mut().filter(|o| hit.contains(&o.id)) {
+                o.from = [x, z]; if o.flee <= 0.0 { let w = way(o.from, o.mid); if let Some(q) = [40.0, 30.0, 20.0, 10.0].iter().flat_map(|&by| [0.0, 1.0, -1.0, 2.0, -2.0].map(|k: f32| on(o.mid, turned(w, k * TURN), by))).find(|&q| self.field.homely(g, q)) { o.mid = q; } } o.flee = FLIGHT;
+            }
+        }
+    }
+    fn wander(&mut self, g: &impl Ground, dt: f32, night: bool) {
+        for o in &mut self.groups {
+            if o.flee > 0.0 { o.flee -= dt; continue; } if night { continue; } o.next -= dt; if o.next > 0.0 { continue; } o.next = between(&mut self.dice, 20.0, 60.0);
+            for _ in 0..8 { let q = on(o.mid, turned([1.0, 0.0], self.dice.roll() * TAU), between(&mut self.dice, 10.0, 25.0)); if self.field.homely(g, q) { o.mid = q; break; } }
+        }
+    }
+    fn flee(&mut self, g: &impl Ground, dt: f32, b: &mut Beast, k: usize) {
+        let o = &self.groups[k]; let (own, all) = (way(o.from, b.p), way(o.from, o.mid)); let w = unit([own[0] * 2.0 + all[0], own[1] * 2.0 + all[1]]); let run = self.sorts[b.kind].run; b.goal = None; b.left = 1.0 + (b.id % 3) as f32;
+        if b.bird() { b.lift(b.high(), dt); } let gone = b.go(w, run * dt, dt, |a, q| self.field.may(g, a, q)); b.gait_at(if gone { run } else { 0.0 }, STAND);
+    }
+    /// They lie where the night finds them. A lion goes to the lambs first, if there are any.
+    fn sleep(&mut self, g: &impl Ground, dt: f32, b: &mut Beast, lambs: &[P2]) {
+        b.goal = None; if b.up > 0.0 { b.lift(0.0, dt); if b.up > 0.1 { b.gait = FLY; return; } b.up = 0.0; }
+        if b.gait != LIE { b.stuck += dt; } // how long it has been looking for its place
+        if b.kind == LION && b.stuck < 60.0 {
+            let near = lambs.iter().map(|&q| (off(b.p, q), q)).filter(|q| q.0 < 80.0).min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some((d, q)) = near { if d > if b.gait == LIE { 3.4 } else { 2.6 } { let to = on(q, turned(way(q, b.p), if d < 12.0 { (b.id % 3) as f32 * 0.5 - 0.5 } else { 0.0 }), 2.0); if b.go(way(b.p, to), (2.4 * dt).min(off(b.p, to)), dt, |a, q| self.field.may(g, a, q)) { b.gait = WALK; return; } } }
+        }
+        if b.gait != LIE { b.gait = LIE; b.stuck = 0.0; b.left = between(&mut self.dice, 0.0, 12.0); }
+    }
+    /// Grazes, looks up, walks to another place near the middle of its group. Birds hop, and fly when it is far.
+    fn live(&mut self, g: &impl Ground, dt: f32, b: &mut Beast, k: usize, all: &[Beast]) {
+        b.left -= dt; b.stuck = 0.0;
+        if let Some(to) = b.goal {
+            let d = off(b.p, to); let fly = b.bird() && (d > 8.0 || b.up > 0.0 && d > 1.0); let pace = if fly { self.sorts[b.kind].run * 0.7 } else { STROLL };
+            if b.bird() { b.lift(if fly { b.high().min(d * 0.6) } else { 0.0 }, dt); }
+            if d > 0.3 && b.left > 0.0 && b.go(way(b.p, to), (pace * dt).min(d), dt, |a, q| self.field.may(g, a, q)) { b.gait_at(pace, STAND); return; }
+            b.goal = None; b.veer = 0.0; b.left = between(&mut self.dice, 6.0, 20.0); b.gait = GRAZE;
+        }
+        if b.up > 0.0 { b.lift(0.0, dt); if b.up > 0.1 { b.gait = FLY; return; } b.up = 0.0; } if matches!(b.gait, WALK | RUN | FLY) { b.gait = STAND; } if b.left > 0.0 { return; }
+        if b.gait != STAND { b.gait = STAND; b.left = between(&mut self.dice, 1.0, 3.0); return; }
+        let mid = self.groups[k].mid; b.gait = GRAZE; b.left = between(&mut self.dice, 6.0, 20.0);
+        for _ in 0..4 {
+            let q = on(mid, turned([1.0, 0.0], self.dice.roll() * TAU), 6.0 * self.dice.roll().sqrt()); if self.field.ill(g, q) > 0.0 || !self.field.alone(q, 3.0) || all.iter().any(|o| o.id != b.id && off(o.goal.unwrap_or(o.p), q) < 1.5) { continue; }
+            b.goal = Some(q); b.left = off(b.p, q) / STROLL * 1.5 + 3.0; return;
+        }
+    }
+
+    // ---- a tame one
+    fn follow(&self, g: &impl Ground, dt: f32, b: &mut Beast) {
+        let f = self.field.folk.iter().find(|f| f.peer == b.owner); let run = self.sorts[b.kind].run;
+        if let Some(to) = b.bed {
+            let d = off(b.p, to); if d < 0.5 { b.lift(0.0, dt); b.stuck = 0.0; b.gait_at(0.0, LIE); return; }
+            let pace = (d * 2.0).clamp(1.5, run); b.lift(0.0, dt); if self.toward(g, dt, b, to, pace, to, 0.0) { b.p = to; } return;
+        }
+        if let Some((to, stay)) = b.errand {
+            let d = off(b.p, to); let pace = run.max(10.0);
+            if stay > 0.0 && d > if b.bird() { CIRCLE + 0.5 } else { 1.0 } && !b.back { if b.bird() { b.lift(ALOFT, dt); } if !self.toward(g, dt, b, to, pace, to, 0.0) { return; } }
+            b.back = true; b.errand = if stay > dt { Some((to, stay - dt)) } else { None }; b.best = f32::MAX; b.stuck = 0.0;
+            if b.bird() { let w = turned(way(to, b.p), pace * 0.5 * dt / CIRCLE); let q = on(to, w, CIRCLE); b.lift(ALOFT, dt); b.face(way(b.p, q), dt); b.p = q; b.gait_at(pace, STAND); } else { b.gait = GRAZE; } return;
+        }
+        let Some(f) = f.filter(|f| f.foot) else { b.lift(0.0, dt); b.best = f32::MAX; b.stuck = 0.0; b.gait_at(0.0, LIE); return };
+        let d = off(b.p, f.p); if d < 8.0 { b.back = false; }
+        if d > if b.back { LOST * 4.0 } else { LOST } { b.p = self.field.beside(g, f); b.up = 0.0; b.back = false; b.best = f32::MAX; b.stuck = 0.0; b.gait = STAND; return; }
+        let sits = b.gait == STAND || b.gait == LIE; if d <= if sits { 3.8 } else { 3.0 } { b.lift(0.0, dt); b.best = f32::MAX; b.stuck = 0.0; b.veer = 0.0; b.gait_at(0.0, STAND); return; }
+        let side = turned(f.way, if b.id % 2 == 0 { TAU * 0.25 } else { -TAU * 0.25 }); let to = on(on(f.p, f.way, -2.0), side, 1.5); let to = if g.wall(f.p, to) || g.built(to) { f.p } else { to };
+        let pace = (off(b.p, to) * 2.2).clamp(1.5, HASTE); if b.bird() { b.lift(if d > 8.0 || b.up > 0.0 && d > 5.0 { (d * 0.4).clamp(3.0, ALOFT) } else { 0.0 }, dt); }
+        if self.toward(g, dt, b, to, pace, f.p, f.moved) { b.p = self.field.beside(g, f); b.up = 0.0; }
+    }
+    /// Towards `to`, round what is built. True: it has got no nearer to `mark` for some time. moved: how far that went away by itself.
+    fn toward(&self, g: &impl Ground, dt: f32, b: &mut Beast, to: P2, pace: f32, mark: P2, moved: f32) -> bool {
+        let n = (pace * dt / 0.8).ceil().max(1.0); let by = pace * dt / n; let aloft = b.up > 2.5; let mut gone = 0.0;
+        for _ in 0..n as i32 { let d = off(b.p, to); if d < 0.05 { break; } if b.go(way(b.p, to), by.min(d), dt / n, |a, q| !g.wall(a, q) && (aloft || !g.built(q) || g.built(a))) { gone += by.min(d); } }
+        b.gait_at(gone / dt, STAND); if aloft && g.built(b.p) { b.up = b.up.max(4.0); }
+        let d = off(b.p, mark); b.best += moved; if d < b.best - 0.5 { b.best = d; b.stuck = 0.0; } else { b.stuck += dt; } if b.stuck < STUCK { return false; } b.best = f32::MAX; b.stuck = 0.0; b.veer = 0.0; true
+    }
+
+    // ---- told to the players
+    pub fn rows(&self, eye: P2, reach: f32) -> Vec<u8> {
+        let mut l: Vec<(f32, &Beast)> = self.all.iter().map(|b| (off(b.p, eye), b)).filter(|q| q.0 <= reach).collect(); if l.is_empty() { return vec![]; } if l.len() > MOST { l.sort_by(|a, b| a.0.total_cmp(&b.0)); l.truncate(MOST); }
+        let mut r = Vec::with_capacity(4 + l.len() * ROW); r.extend(self.time.to_le_bytes()); for (_, b) in l { r.extend(row(b)); } r
+    }
+}
+pub const ROW: usize = 10;
+/// id u16, kind and in the highest bit whether it is tame, x and z u16 in 1/32 m from the corner of the world, yaw 256 to a turn, gait, height over the ground in 0.1 m.
+fn row(b: &Beast) -> [u8; ROW] {
+    let at = |v: f32| (((v + 1024.0) * 32.0).round().clamp(0.0, 65535.0) as u16).to_le_bytes(); let (i, x, z) = (b.id.to_le_bytes(), at(b.p[0]), at(b.p[1]));
+    [i[0], i[1], b.kind as u8 | if b.owner != 0 { 128 } else { 0 }, x[0], x[1], z[0], z[1], (b.yaw / TAU * 256.0).round().rem_euclid(256.0) as u8, b.gait, (b.up * 10.0).round().clamp(0.0, 255.0) as u8]
+}
+
+struct World<'a> { t: &'a NativeTerrain, l: &'a NativeLand, f: &'a NativeFactory }
+impl Ground for World<'_> {
+    fn height(&self, p: P2) -> f32 { self.t.height(p[0], p[1]) }
+    fn rock(&self, p: P2) -> bool { self.t.is_rock(p[0], p[1]) }
+    fn life(&self, p: P2) -> f32 { self.l.life_at(p[0], p[1]) }
+    fn level(&self) -> f32 { self.l.level }
+    fn machine(&self, p: P2, r: f32) -> Option<(f32, P2)> { self.f.machine_near(p[0], p[1], r) }
+    fn built(&self, p: P2) -> bool { self.f.blocks_at(p[0], p[1]) }
+    fn wall(&self, a: P2, b: P2) -> bool { self.f.wall_between(a, b, self.t.height(b[0], b[1])).is_some() }
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+pub struct NativeHerd { herd: Option<Herd>, terrain: Option<Gd<NativeTerrain>>, land: Option<Gd<NativeLand>>, base: Base<RefCounted> }
+#[godot_api]
+impl NativeHerd {
+    /// nums: `Data.herd_nums()`.
+    #[func] fn setup(&mut self, terrain: Gd<NativeTerrain>, land: Gd<NativeLand>, seed: i64, nums: PackedFloat32Array) { self.herd = Some(Herd::new(seed as u32, nums.as_slice())); self.terrain = Some(terrain); self.land = Some(land); }
+    /// clock: share of the day. shut: tiles x, y of all rooms. folk: [peer, x, z, on foot 0 or 1] for everybody. scares: [x, z, reach].
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn step(&mut self, dt: f32, clock: f32, fac: Gd<NativeFactory>, shut: PackedInt32Array, folk: PackedFloat32Array, scares: PackedFloat32Array) {
+        let (Some(h), Some(t), Some(l)) = (&mut self.herd, &self.terrain, &self.land) else { return }; h.step(&World { t: &t.bind(), l: &l.bind(), f: &fac.bind() }, dt, clock, shut.as_slice(), folk.as_slice(), scares.as_slice());
+    }
+    /// The number of the first, the others follow. 0: no such kind.
+    #[func] fn spawn(&mut self, kind: i64, at: Vector2, n: i64) -> i64 { self.herd.as_mut().map_or(0, |h| h.put(kind.max(0) as usize, [at.x, at.y], n.clamp(0, 64) as usize, |_, _| true) as i64) }
+    /// Peer 0 sets it free. A peer goes through a float in `folk`, so it is rounded here as well.
+    #[func] fn tame(&mut self, id: i64, peer: i64) { if let Some(h) = &mut self.herd { h.tame(id, peer as f32 as i64); } }
+    #[func] fn remove(&mut self, id: i64) { if let Some(h) = &mut self.herd { h.all.retain(|b| b.id as i64 != id); } }
+    /// A tame one goes there, stays so many seconds and comes back.
+    #[func] fn errand(&mut self, id: i64, at: Vector2, stay: f32) { if let Some(b) = self.herd.as_mut().and_then(|h| h.of(id)).filter(|b| b.owner != 0) { b.errand = Some(([at.x, at.y], stay.max(0.2))); b.back = false; b.best = f32::MAX; b.stuck = 0.0; } }
+    /// Where a tame one lies until told otherwise. `Vector2.INF`: nowhere.
+    #[func] fn bed(&mut self, id: i64, at: Vector2) { if let Some(b) = self.herd.as_mut().and_then(|h| h.of(id)).filter(|b| b.owner != 0) { b.bed = at.is_finite().then_some([at.x, at.y]); b.best = f32::MAX; b.stuck = 0.0; } }
+    #[func] fn scare(&mut self, at: Vector2, reach: f32) { if let Some(h) = &mut self.herd { h.fears.push([at.x, at.y, reach]); } }
+    /// Their numbers, the nearest first.
+    #[func]
+    fn near(&self, at: Vector2, reach: f32) -> PackedInt32Array {
+        let Some(h) = &self.herd else { return PackedInt32Array::new() }; let mut l: Vec<(f32, u16)> = h.all.iter().map(|b| (off(b.p, [at.x, at.y]), b.id)).filter(|q| q.0 <= reach).collect(); l.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))); PackedInt32Array::from(l.into_iter().map(|q| q.1 as i32).collect::<Vec<_>>())
+    }
+    /// [kind, x, z, yaw, gait, peer or 0], empty for a number nobody has.
+    #[func] fn row(&self, id: i64) -> PackedFloat32Array { self.herd.as_ref().and_then(|h| h.all.iter().find(|b| b.id as i64 == id)).map_or(PackedFloat32Array::new(), |b| PackedFloat32Array::from(vec![b.kind as f32, b.p[0], b.p[1], b.yaw, b.gait as f32, b.owner as f32])) }
+    /// Wild ones.
+    #[func] fn count(&self) -> i64 { self.herd.as_ref().map_or(0, |h| h.count() as i64) }
+    /// What somebody at `eye` is told, see `row`: the seconds since `setup` as f32, then 10 bytes for each. Empty when there is none.
+    #[func] fn rows(&self, eye: Vector2, reach: f32) -> PackedByteArray { self.herd.as_ref().map_or(PackedByteArray::new(), |h| PackedByteArray::from(h.rows([eye.x, eye.y], reach))) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::factory::Blocks;
+    struct Flat { blocks: Blocks }
+    impl Ground for Flat {
+        fn height(&self, p: P2) -> f32 { 2.0 + (p[0] * 0.03).sin() }
+        fn rock(&self, _: P2) -> bool { false }
+        fn life(&self, _: P2) -> f32 { 1.0 }
+        fn level(&self) -> f32 { 0.0 }
+        fn machine(&self, p: P2, r: f32) -> Option<(f32, P2)> { self.blocks.near(p[0], p[1], r) }
+        fn built(&self, p: P2) -> bool { self.blocks.near(p[0], p[1], 0.01).is_some() }
+        fn wall(&self, _: P2, _: P2) -> bool { false }
+    }
+    const NUMS: [f32; 30] = [28.0, 0.6, 12.0, 90.0, 190.0, 260.0, 3.0, 5.0, 7.0, 2.0, 4.0, 11.0, 1.0, 2.0, 9.0, 2.0, 4.0, 10.0, 3.0, 5.0, 11.0, 1.0, 3.0, 11.0, 1.0, 3.0, 7.0, 1.0, 2.0, 9.0];
+    #[test]
+    fn row_fits() {
+        for x in [-1023.9f32, -0.01, 0.0, 517.33, 1023.9] {
+            let b = Beast { id: 65535, kind: 7, p: [x, -x], yaw: 7.0, up: 9.0, gait: FLY, owner: 5, ..Default::default() }; let r = row(&b); let at = |i: usize| u16::from_le_bytes([r[i], r[i + 1]]) as f32 / 32.0 - 1024.0;
+            assert_eq!(u16::from_le_bytes([r[0], r[1]]), 65535); assert_eq!(r[2], 7 | 128); assert!((at(3) - x).abs() < 0.02 && (at(5) + x).abs() < 0.02, "{x}: {} {}", at(3), at(5));
+            assert!((r[7] as f32 / 256.0 * TAU - (7.0 - TAU)).abs() < 0.02); assert_eq!([r[8], r[9]], [FLY, 90]);
+        }
+        let b = Beast { id: 1, kind: 0, yaw: -0.001, ..Default::default() }; assert_eq!(row(&b)[..3], [1, 0, 0]); assert_eq!(row(&b)[7], 0);
+    }
+    /// 36 of them, all awake and some chased, in the gaps of a base of 4800 machines.
+    #[test]
+    fn step_is_quick() {
+        let mut g = Flat { blocks: Blocks::default() }; g.blocks.fill((0..4800).map(|i| { let (a, b) = (i % 80, i / 80); [a as f32 * 8.0 - 320.0 + if a >= 40 { 90.0 } else { 0.0 }, b as f32 * 8.0 - 240.0, 2.0] }));
+        let mut h = Herd::new(3, &NUMS); let mut folk = vec![]; for i in 0..8 { folk.extend([i as f32 + 2.0, 32.0, i as f32 * 60.0 - 200.0, 1.0]); }
+        let seven = [0, 1, 2, 3, 4, 5, 7]; for i in 0..28 { h.put(seven[i % 7], [20.0 + (i % 3) as f32 * 12.0, i as f32 * 16.0 - 220.0], 1, |_, _| true); } for i in 0..8 { let id = h.put(6, [32.0, i as f32 * 60.0 - 195.0], 1, |_, _| true); h.tame(id as i64, i + 2); }
+        let shut: Vec<i32> = (0..800).flat_map(|i| [i % 20 + 200, i / 20]).collect(); let n = 2000; let t = std::time::Instant::now();
+        for i in 0..n { for f in folk.chunks_exact_mut(4) { f[2] += 0.8 * if i / 100 % 2 == 0 { 1.0 } else { -1.0 }; } h.step(&g, 0.2, 0.5, &shut, &folk, &[32.0, (i % 400) as f32 - 200.0, 14.0]); }
+        let ms = t.elapsed().as_secs_f64() * 1000.0 / n as f64; println!("a step of {} beasts takes {ms:.4} ms, a packet {} bytes", h.all.len(), h.rows([32.0, 0.0], 250.0).len()); assert!(h.all.len() >= 30); if !cfg!(debug_assertions) { assert!(ms < 0.1, "{ms} ms"); }
+    }
+}

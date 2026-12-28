@@ -41,7 +41,7 @@ pub fn choke(left: &mut [f32], rows: &Range<usize>, h: &[f32], least: f32) {
 pub struct NativeLand {
     pub life: Vec<f32>, order: Vec<f32>, sent: Vec<u8>, turn: usize, left: Vec<f32>, gift: Vec<f32>,
     /// How high open water stands.
-    #[var] level: f32,
+    #[var] pub level: f32,
     /// How far a grove heals, and within what distance as well as it can.
     #[var] #[init(val = Vector2::new(26.0, 10.0))] grove: Vector2,
     base: Base<RefCounted>,

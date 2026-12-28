@@ -2578,3 +2578,81 @@ func test_land_shrines_smoke() -> void:
 	var t := Sim.from_save(d); t.raid_t = 1e9; t.emit = heard; t.join(1, "A"); t.welcome(1); ok(t.pilgrims() == 25, "from the first moment: %d" % t.pilgrims()); run(t, 6.0); ok(t.pilgrims() == 25, "%d of 50 stay" % t.pilgrims()); ok(said.size() == 1 and "grove" in str(said[0]).to_lower(), "said once: %s" % [said])
 	var u := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); u.raid_t = 1e9; u.emit = heard; said.clear(); u.join(1, "A"); run(u, 6.0); ok(u.pilgrims() == 25 and said.is_empty(), "and not again after a load: %d, %s" % [u.pilgrims(), said]); u.parts.land.fix(1.0); ok(u.pilgrims() == 50, "all of them on living land"); u.parts.land.fix(0.0); ok(said.filter(func(q): return q != "pilgrims").is_empty(), "nor when they leave again")
 	var w := Sim.from_save(bytes_to_var(var_to_bytes(t.to_save()))); w.fac.remove(w.fac.of("shrine")[0]); ok(w.pilgrims() <= 50, "taken down before it opens")
+
+# ---------------------------------------------------------------- beasts
+func herd_of(s: Sim, seed_ := 5) -> NativeHerd: var h := NativeHerd.new(); h.setup(s.terrain.nat, s.parts.land.nat, seed_, Data.herd_nums()); return h
+## Lets them live for so long. folk: rows [peer, x, z, on foot]. `each` is asked after every step.
+func graze(h: NativeHerd, s: Sim, sec: float, folk: Array, clock := 0.5, shut := [], each := Callable()) -> void:
+	var f := PackedFloat32Array(); for q in folk: f.append_array(q)
+	for i in roundi(sec * 5.0): h.step(0.2, clock, s.fac.nat, PackedInt32Array(shut), f, PackedFloat32Array()); if each.is_valid(): each.call()
+func beast_at(h: NativeHerd, id: int) -> Vector2: var r := h.row(id); return Vector2(r[1], r[2]) if r else Vector2.INF
+func all_beasts(h: NativeHerd) -> Array: return Array(h.near(Vector2.ZERO, 5000.0))
+func beast(kind: String) -> int: return Data.BEASTS.keys().find(kind)
+## Open ground at least `gap` m from rock and water all round, near a place.
+func open_ground(s: Sim, near: Vector2, gap := 24.0) -> Vector2:
+	for i in 400:
+		var q := near + Vector2.from_angle(i * 2.4) * sqrt(i) * 12.0
+		if q.length() < 880.0 and range(24).all(func(k): var o: Vector2 = q + Vector2.from_angle(k * TAU / 8.0) * gap * (k / 8 + 1) / 3.0; return not s.terrain.is_rock(o.x, o.y) and s.terrain.height(o.x, o.y) > s.parts.land.level() + 0.6): return q
+	return Vector2.INF
+## They come where the land lives, out of sight, and never near a machine, into a room or into water.
+func test_herd_place() -> void:
+	var s := sim(); s.parts.land.fix(1.0); var o := Vector2(300, 0); var L := []; for i in 20: var t := Vector2i(((o + Vector2.from_angle(i * 2.4) * (40.0 + i * 8.0)) / 2.0).floor()); L.append(s.fac.add("smelter", t, 0))
+	var room := []; for y in 5: for x in 5: room.append_array([190 + x, y])
+	var h := herd_of(s); var seen := {}; var bad := {}; var level: float = s.parts.land.level(); var look := func() -> void:
+		for id in all_beasts(h):
+			var p := beast_at(h, id)
+			if not seen.has(id): seen[id] = h.row(id)[0]; if p.distance_to(o) < 90.0 or p.distance_to(o) > 196.0: bad["%.0f m away when it came" % p.distance_to(o)] = id
+			if not seen.has(-id): seen[-id] = true; if s.terrain.is_rock(p.x, p.y): bad["on rock"] = id
+			if s.terrain.height(p.x, p.y) < level: bad["in water"] = id
+			if Rect2(380, 0, 10, 10).has_point(p): bad["in a room"] = id
+			for b: Factory.B in L: if b.center().distance_to(p) < 12.0: bad["%.1f m from a machine" % b.center().distance_to(p)] = id
+	graze(h, s, 200.0, [[1, o.x, o.y, 1]], 0.5, room, look); var kinds := {}; for id in seen: if id > 0: kinds[seen[id]] = true
+	ok(h.count() >= 20 and h.count() <= Data.HERD.most, "%d of them" % h.count()); ok(kinds.size() >= 6, "%d kinds" % kinds.size()); ok(bad.is_empty(), "%s" % [bad])
+	graze(h, s, 1.0, [[1, -600, 0, 1]]); ok(all_beasts(h).all(func(id): return beast_at(h, id).distance_to(Vector2(-600, 0)) <= 260.0), "gone when nobody is near")
+	s.parts.land.fix(0.0); h = herd_of(s); graze(h, s, 200.0, [[1, o.x, o.y, 1]]); ok(h.count() == 0, "none on withered land: %d" % h.count())
+	# land that withers under them loses them, once nobody looks
+	s.parts.land.fix(1.0); h.spawn(beast("lamb"), o, 3); s.parts.land.fix(0.3); graze(h, s, 70.0, [[1, o.x + 30.0, o.y, 1]]); ok(h.count() == 3, "they stay while you look"); graze(h, s, 70.0, [[1, o.x + 100.0, o.y, 1]]); ok(h.count() == 0, "and go when you are away")
+	# at home, with a base that smokes
+	var t := sim(); t.join(1, "A"); for i in 40: t.fac.add("smelter", Vector2i(-20 + i % 8 * 5, 8 + i / 8 * 5), 0)
+	t.parts.land.fix(-1.0); h = herd_of(t); graze(h, t, 120.0, [[1, 0, 0, 1]]); var near := h.near(Vector2.ZERO, Data.HERD.near).size(); ok(near >= 5, "%d within reach of a base of 40 fires" % near)
+## The whole group goes when somebody comes running, and nobody minds a quiet step.
+func test_herd_flee() -> void:
+	var s := sim(); s.parts.land.fix(1.0); var o := open_ground(s, Vector2(300, 0), 60.0)
+	for kind in ["lamb", "raven"]:
+		var h := herd_of(s); var id := h.spawn(beast(kind), o, 4); var l := h.near(o, 20.0); ok(l.size() == 4 and id in l, "four of them"); var near: Vector2 = beast_at(h, l[0]); var p := near + (near - o).normalized() * 13.0 if near.distance_to(o) > 0.5 else near + Vector2(13, 0)
+		h.scare(p, 14.0); graze(h, s, 5.0, [[1, p.x, p.y, 1]])
+		var far := 1e9; for k in l: far = minf(far, beast_at(h, k).distance_to(p) if h.row(k) else -1.0)
+		ok(far > 30.0, "%s: the nearest is %.0f m away" % [kind, far]); if kind == "raven": h.scare(beast_at(h, id), 6.0); graze(h, s, 1.0, [[1, p.x, p.y, 1]]); ok(h.row(id)[4] == 5.0, "a raven flies")
+	var h2 := herd_of(s); var one := h2.spawn(beast("hart"), o, 1); graze(h2, s, 5.0, [[1, o.x + 3.0, o.y, 1]], 0.9); ok(beast_at(h2, one).distance_to(o) < 1.0, "it stays when you walk up to 3 m"); var q := beast_at(h2, one) + Vector2(1.5, 0); graze(h2, s, 3.0, [[1, q.x, q.y, 1]], 0.9); ok(beast_at(h2, one).distance_to(q) > 10.0, "not at 1.5 m")
+	# a machine that is put beside them
+	h2 = herd_of(s); one = h2.spawn(beast("ass"), o, 1); s.fac.add("smelter", Vector2i((o / 2.0).floor()) + Vector2i(3, 0), 0); graze(h2, s, 8.0, [[1, o.x - 60.0, o.y, 1]]); var gap := Factory.gap(s.fac.machines[-1], beast_at(h2, one)); ok(gap >= 12.0, "%.1f m from a new machine" % gap)
+func test_herd_night() -> void:
+	var s := sim(); s.parts.land.fix(1.0); var o := open_ground(s, Vector2(300, 0), 80.0); var h := herd_of(s); var folk := [[1, o.x, o.y - 100.0, 1]]; var lambs := h.spawn(beast("lamb"), o, 4); var birds := h.spawn(beast("dove"), o + Vector2(0, 40), 3); var lion := h.spawn(beast("lion"), o + Vector2(60, 0), 1)
+	graze(h, s, 60.0, folk, 0.9); var l := all_beasts(h); ok(l.size() >= 8 and l.all(func(id): return h.row(id)[4] == 4.0), "all lie: %s" % [l.map(func(id): return h.row(id)[4])])
+	var near := 1e9; for id in range(lambs, lambs + 4): near = minf(near, beast_at(h, id).distance_to(beast_at(h, lion)))
+	ok(near <= 3.5, "the lion lies %.1f m from a lamb" % near); graze(h, s, 30.0, folk, 0.3); ok([lambs, birds, lion].any(func(id): return h.row(id)[4] != 4.0), "up in the morning")
+## Whoever is tamed stays with its person, round what is built, and waits while they drive.
+func test_herd_follow() -> void:
+	var s := sim(); s.parts.land.fix(1.0); var o := open_ground(s, Vector2(300, 0), 40.0); var back := (Vector2.ZERO - o).normalized()
+	for kind in Data.BEASTS:
+		var h := herd_of(s); var id := h.spawn(beast(kind), o, 1); h.tame(id, 7); ok(h.count() == 0 and h.row(id)[5] == 7.0, "it is nobody's wild beast now"); var p := o + Vector2(3, 0); var far := 0.0
+		for i in 150:
+			if i < 110: p += back * 1.84
+			graze(h, s, 0.2, [[7, p.x, p.y, 1]]); far = maxf(far, beast_at(h, id).distance_to(p))
+		ok(far < 20.0 and beast_at(h, id).distance_to(p) <= 4.0, "%s: %.1f m at most, %.1f m at the end" % [kind, far, beast_at(h, id).distance_to(p)])
+		p = beast_at(h, id); graze(h, s, 1.0, [[7, p.x + 40.0, p.y, 0]]); ok(beast_at(h, id).distance_to(p) < 0.5 and h.row(id)[4] == 4.0, "%s waits lying while you drive" % kind); p = open_ground(s, o + Vector2(0, 300)); graze(h, s, 1.0, [[7, p.x, p.y, 1]]); ok(beast_at(h, id).distance_to(p) <= 10.0, "and is there again: %.1f m" % beast_at(h, id).distance_to(p))
+	# round a row of machines, and through a room without a way
+	var h := herd_of(s); var id := h.spawn(0, o + Vector2(0, -6), 1); h.tame(id, 7); for x in 6: s.fac.add("smelter", Vector2i((o / 2.0).floor()) + Vector2i(x * 2 - 6, 0), 0)
+	var into := [0]; graze(h, s, 6.0, [[7, o.x, o.y + 9.0, 1]], 0.5, [], func(): into[0] += int(s._tile(beast_at(h, id)) != null)); ok(beast_at(h, id).distance_to(o + Vector2(0, 9)) <= 4.0 and into[0] == 0, "round a row of fires: %.1f m, %d steps inside" % [beast_at(h, id).distance_to(o + Vector2(0, 9)), into[0]])
+	var t := sim(); for q in Factory.kit(Vector2i(20, 20), 0): t.fac.add(q[0], q[1], q[2])
+	h = herd_of(t); id = h.spawn(beast("ass"), Vector2(36, 43), 1); h.tame(id, 7); graze(h, t, 4.0, [[7, 43, 43, 1]]); var p2 := beast_at(h, id); ok(p2.distance_to(Vector2(43, 43)) <= 4.0 and Rect2(40, 40, 6, 6).has_point(p2), "into a room after 4 s: %s" % p2)
+	# an errand, and a bed
+	for kind in ["fox", "dove"]:
+		h = herd_of(s); id = h.spawn(beast(kind), o, 1); h.tame(id, 7); var to := o + back * 100.0; var folk := [[7, o.x + 2.0, o.y, 1]]; graze(h, s, 1.0, folk); h.errand(id, to, 6.0); graze(h, s, 12.0, folk); ok(beast_at(h, id).distance_to(to) <= 6.0, "%s is there: %.1f m" % [kind, beast_at(h, id).distance_to(to)]); graze(h, s, 18.0, folk); ok(beast_at(h, id).distance_to(o) <= 6.0, "and back: %.1f m" % beast_at(h, id).distance_to(o))
+	var bed := o + Vector2(20, 3); h.bed(id, bed); graze(h, s, 12.0, [[7, o.x, o.y, 1]], 0.9); ok(beast_at(h, id).distance_to(bed) <= 1.5 and h.row(id)[4] == 4.0, "in its bed: %.1f m" % beast_at(h, id).distance_to(bed)); h.bed(id, Vector2.INF); graze(h, s, 6.0, [[7, o.x, o.y, 1]]); ok(beast_at(h, id).distance_to(o) <= 4.0, "and out of it")
+	var wild := h.count(); h.tame(id, 0); ok(h.count() == wild + 1 and h.row(id)[5] == 0.0, "wild again"); h.remove(id); ok(h.row(id).is_empty() and h.count() == wild, "and away"); h.remove(999); h.tame(999, 1); h.errand(999, o, 1.0); h.bed(999, o)
+func test_herd_same() -> void:
+	var s := sim(); s.parts.land.fix(1.0); var two := [herd_of(s, 9), herd_of(s, 9)]; var three := herd_of(s, 10)
+	for h: NativeHerd in two + [three]: graze(h, s, 60.0, [[1, 300, 0, 1]]); h.scare(Vector2(400, 0), 60.0); graze(h, s, 20.0, [[1, 300, 0, 1]])
+	var eye := Vector2(300, 0); ok(two[0].rows(eye, 250.0) == two[1].rows(eye, 250.0) and two[0].count() > 0, "the same seed, the same beasts"); ok(three.rows(eye, 250.0) != two[0].rows(eye, 250.0), "another, others")
+	var b: PackedByteArray = two[0].rows(eye, 250.0); ok(b.size() == 4 + 10 * two[0].near(eye, 250.0).size() and absf(b.decode_float(0) - 80.0) < 0.01, "%d bytes, stamped %.1f" % [b.size(), b.decode_float(0)]); ok(two[0].rows(Vector2(-900, 0), 250.0).is_empty(), "nothing for whoever is far")

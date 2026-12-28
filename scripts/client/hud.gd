@@ -90,6 +90,8 @@ func _state(first := false) -> void:
 		var l := ""; for f: Feature in w.features.values(): if l == "": l = f.line()
 		if l: rank.text = l
 		rank.add_theme_color_override("font_color", UI.RUST if l else UI.STAMP)
+	var size_ := 15; while size_ > 11 and rank.get_theme_font("font").get_string_size(rank.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > root.size.x - 2.0 * W_ - 92.0: size_ -= 1
+	rank.add_theme_font_size_override("font_size", size_)   # the lintel is as wide as this line, and must not meet the plate at the right
 	_hint()
 
 # ---------------------------------------------------------------- the guide

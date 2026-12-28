@@ -30,7 +30,7 @@ func host(b) -> void:
 
 func guest(b) -> void:
 	var p: Player = b.w.player; var f = b.w.feature("village"); var log := []; var worst := [true, 0.0]; var still := [0.0]
-	await b.wait_mark("there", 30); await b.until(func(): return b.w.ents.hull != 0, 5, "the shell"); await b.wait(0.5); var x: Transform3D = b.w.ents.view[b.w.ents.hull].node.transform; var foot := x * Vector3(2.6, 0, 46); b.put_at(Vector2(foot.x, foot.z)); b.mark("ready"); await b.wait_mark("drives", 10)
+	await b.wait_mark("there", 30); await b.until(func(): return b.w.ents.hull != 0, 5, "the shell"); await b.wait(0.5); var x: Transform3D = b.w.ents.view[b.w.ents.hull].node.transform; var foot := x * Vector3(2.6, 0, 46); b.put_at(Vector2(foot.x, foot.z)); await b.wait(0.4); b.mark("ready"); await b.wait_mark("drives", 10)
 	var note := func() -> void:
 		if b.over or p.on == 0: return
 		still[0] = still[0] + b.w.passed if p.grounded and p.vel.length() < 0.01 else 0.0; log.append([p._clock, f.q, still[0]]); worst[0] = worst[0] and (Deck.on_top(f.q) or Deck.stair_y(f.q) > 0.0 or f.hangs())

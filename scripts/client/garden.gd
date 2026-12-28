@@ -21,7 +21,7 @@ const TICK := 0.7        ## seconds between two looks at what is left of the gar
 const PATHS := 64
 const PIECES := 8        ## each is spread over so many frames
 var w: World; var nat := NativeGarden.new(); var water := MeshInstance3D.new(); var life_tex: ImageTexture; var level := -99.0
-var _f := {}; var _want: Array = []; var _at := Vector3.INF; var _t := 0.0; var _old := {}; var _heat := PackedFloat32Array(); var _hot := -1; var _piece := PIECES; var _staged := false; var _wet: ShaderMaterial; var changes := 0
+var _f := {}; var _want: Array = []; var _at := Vector3.INF; var _t := 0.0; var _old := {}; var _land: NativeLand; var _piece := PIECES; var _staged := false; var _wet: ShaderMaterial; var changes := 0
 var loose := NativeLeaves.new(); var _lm: MultiMeshInstance3D; var _count := -1; var _shook := 0; var _seen := false; var _spot := Vector3.INF
 var _beds := {}; var _spare: Array[MultiMeshInstance3D] = []; var _green: ShaderMaterial; var _tall: ImageTexture; var _room: ImageTexture; var _trod := 0.0; var _path := 0   ## grass: layer -> the square all of it is made of, squares not in use
 var trees := {}          ## fields of trees for the ray tracer: name -> {ver, xf = [[model, transform]]}
@@ -31,7 +31,7 @@ func setup(world: World) -> void:
 	for i in Data.ERGS.size(): var c := Data.erg_center(i); fields.append_array([c.x, c.y, float(Data.ERGS[i].r)]); clear.append_array([w.terrain.outposts[i].x, w.terrain.outposts[i].y, Terrain.OUTPOST_R + 4.0])
 	for q in w.terrain.wrecks: clear.append_array([q.x, q.y, 9.0])
 	for k in w.terrain.landmarks: var q: Vector2 = w.terrain.landmarks[k]; clear.append_array([q.x, q.y, 6.0])
-	nat.setup(w.terrain.nat, w.terrain.seed, clear, fields, 0.075); _pool(); _built(); _tend(1.0); _opts()
+	nat.setup(w.terrain.nat, w.terrain.seed, clear, fields, 0.075); _pool(); _built(); _opts()
 func _pool() -> void:
 	level = nat.level; _grass(); var pm := PlaneMesh.new(); pm.size = Vector2(5000, 5000); water.mesh = pm; water.position.y = level; _wet = ShaderMaterial.new(); _wet.shader = load("res://shaders/river.gdshader"); _wet.set_shader_parameter("noise_t", Mats.tex("noise")); var fb := nat.flow_bytes(); if not fb.is_empty(): _wet.set_shader_parameter("flow_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RGB8, fb)))
 	water.material_override = _wet; water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -59,15 +59,10 @@ func _rebuilt() -> void:
 		for l in LAYERS.size():
 			var s: float = LAYERS[l][0]; if GRASS.has(l): continue
 			for i in range(floori(a.x / s), floori(b.x / s) + 1): for j in range(floori(a.y / s), floori(b.y / s) + 1): var k := Vector3i(l, i, j); if _f.has(k): _old[k] = true
-## What smokes takes the life out of the land around it, and so does every harvester that digs.
-func _tend(part: float, piece := 0, of := 1) -> void:
-	if _hot != w.builds.changes:
-		_hot = w.builds.changes; _heat = PackedFloat32Array(); var far := Data.PLATEAU_R
-		for b: Factory.B in w.fac.machines: if b.def.power < 0 and b.kind != "shell": var c := b.center(); if c.length() > far * 0.6: _heat.append_array([c.x, c.y, 10.0 + b.size * 5.0, 0.8])
-	if piece == 0:
-		var heat := _heat.duplicate(); for e in w.ents.view.values(): if e.kind == "harvester" and e.get("flag", false): heat.append_array([e.pos.x, e.pos.y, 34.0 if Data.GIANTS.has(e.sub) else 15.0, 0.9])
-		nat.warm(heat)
-	if not nat.wither(w.spice.nat, w.spice.nat.extracted / maxf(1.0, w.spice.nat.reserve) if w.st.is_empty() else float(w.st.get("ext", 0.0)) / maxf(1.0, w.spice.nat.reserve), part, piece, of): return
+## The host says how much life is left where, see features/land.gd. The garden goes after it bit by bit, or `now`.
+func follow(land: NativeLand, now := false) -> void: _land = land; if now and not _staged: _creep(1.0, 0, 1)
+func _creep(part: float, piece: int, of: int) -> void:
+	if _land == null or not nat.follow(_land, part, piece, of): return
 	_paint(); for k: Vector3i in nat.stale(PackedFloat32Array(LAYERS.map(func(l): return l[0]))): if _f.has(k) and not GRASS.has(k.x): _old[k] = true
 func _opts() -> void:
 	_green.set_shader_parameter("thin", clampf(Settings.v.scatter, 0.0, 1.0))
@@ -136,7 +131,7 @@ func update(c: Vector3, dt: float, all := false) -> void:
 	if not _staged:   # paths people have worn since, once around in ten seconds
 		_trod += dt; if _trod > 10.0 / PATHS: _trod = 0.0; nat.room(w.tv.traffic, _path, PATHS); _path = (_path + 1) % PATHS; if _path == 0: _rooms()
 	_t += dt; if _t > TICK and not _staged: _t = 0.0; _piece = 0
-	if _piece < PIECES: _tend(0.05, _piece, PIECES); _piece += 1   # a little every frame
+	if _piece < PIECES: _creep(0.05, _piece, PIECES); _piece += 1   # a little every frame
 	if c.distance_squared_to(_at) > 9.0: _look(c)
 	elif _t > TICK * 0.5: _rebuilt()   # never both in one frame
 	var n := 0

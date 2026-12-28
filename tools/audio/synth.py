@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|sabbath]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|sabbath|snap]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -62,6 +62,10 @@ def fight():
     d = 2.2; save('parry', verb(mix(1.9, (0, blow(.5, 280, 66)*.55), (0, filt(noise(.12), 3200, 14000)*env(.12, .0004, .07, 3)*1.1), (0, metal(.5, 1960, 8, 14, 2)*.4), (.004, bell(587.3, 1.8, 2.6)*.52), (.012, bell(880, 1.6, 3.2)*.34)), 1.9, .3, 6500)[:int(d*SR)], .72)
     for i in range(3): d = .8; k = (1, 1.12, .91)[i]; save(f'clang{i+1}', mix(d, (0, blow(.35, 230*k, 70)*.6), (0, filt(noise(.08), 2200, 9000)*env(.08, .0005, .05, 3)*1.1), (0, metal(.7, 505*k, 8, 8, 4 + i)*.7), (.018, metal(.4, 1370*k, 5, 17, 9 + i)*.34)), .7)
     d = 2.6; save('fall', verb(mix(2.2, (0, breath(1.3, 170, 1100, .12)*2.2), (.05, breath(1.6, 900, 3600, .5)*.8), (.10, blow(.6, 150, 58, 1.8)*.7), (.42, bell(293.7, 1.7, 2.2)*.16), (.60, bell(440, 1.6, 2.4)*.11)), 2.2, .4, 5000)[:int(d*SR)], .7)
+def snap():
+    """A dry cane breaks under one blow, two thinner ones after it, and what hung on them rustles."""
+    global R; keep, R = R, np.random.default_rng(17); d = .4
+    save('thorn', mix(d, (0, wood(.10, 880, 70, 21)), (.04, wood(.10, 1020, 70, 22)*.55), (.09, wood(.10, 760, 70, 23)*.45), (0, filt(noise(.36), 1800, 6500)*env(.36, .01, .36, 1.4)*wobble(.36, 46, .7)*.55)), .45); R = keep
 def splash():
     """A foot or a blade goes into water: a soft slap, bubbles that close with small rising notes, and drops that fall back."""
     global R; keep = R; R = np.random.default_rng(53)
@@ -75,7 +79,7 @@ def dye():
     global R; keep, R = R, np.random.default_rng(81); d = .7; t = T(.36); wring = filt(noise(.36), 420, 1900)*np.sin(np.pi*t/.36)**2*(.45 + .55*np.sin(TAU*np.cumsum(23 + 26*t/.36)/SR)**2)
     save('dye', mix(d, (0, filt(noise(.20), 380, 2600)*env(.20, .005, None, 2.8)*.55), (.02, filt(noise(.3), 1600, 6500)*env(.3, .05, None, 3)*.12), *[(.10 + i*.09, drop(f, .13)*.5) for i, f in enumerate((587.3, 880, 1174.7))], (.32, wring*.6)), .45); R = keep
 def sfx():
-    drum(); fight(); splash(); tablets(); dye(); bone()
+    drum(); fight(); splash(); tablets(); dye(); bone(); snap()
     for i in range(4):
         d = .34; save(f'step_sand{i+1}', mix(d, (0, filt(noise(.2), None, 170)*env(.2, .008, .12)*.45), (0, filt(noise(.3), 900 + i*120, 5200)*np.sin(np.pi*np.clip(T(.3)/.3, 0, 1)**.7)**2*wobble(.3, 70, .75)), (.05, filt(noise(.2), 380 + i*60, 1700)*env(.2, .03, None, 2.4)*.5)), .42)   # grass that gives way and brushes past
         d = .16; save(f'step_rock{i+1}', filt(noise(d), 900, 6000)*env(d, .001, .05, 3)*.5 + thump(d, 190 + i*18, 90)*.6 + filt(noise(d), 300, 1400)*env(d, .002, .12)*.4, .5)
@@ -227,4 +231,4 @@ def sabbath():
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, sabbath=sabbath)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, sabbath=sabbath, snap=snap)[a]()

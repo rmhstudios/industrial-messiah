@@ -38,6 +38,15 @@ func hint() -> String: return ""
 
 ## Marks on the radar and on the large map. `at` turns a place of the world into one on `c`, or into INF where it cannot be seen.
 func map(_c: Control, _at: Callable) -> void: pass
+## A blade, a pick or a jawbone of yours came down there, whether or not it met anybody. `most`: how many things it may clear.
+func blow(_at: Vector3, _way: Vector3, _most: int) -> void: pass
+## Something for the head of the window of this machine, or null. `word`: the same for one without a window, in words behind its name where you look at it.
+func of_machine(_b: Factory.B) -> Control: return null
+func word(_b: Factory.B) -> String: return ""
+## The map is drawn: something under fields and buildings. to_map: from metres to the map, k: how long a metre is there. `map_side` adds rows under its legend.
+func on_map(_m: Control, _to_map: Callable, _k: float) -> void: pass
+func map_side(_v: VBoxContainer) -> void: pass
+
 ## A foot of that figure came down there, yours or anybody's, within 70 m of the camera.
 func foot(_fig: int, _at: Vector3) -> void: pass
 ## The window of a station of that type is being built: a card of its own under the usual ones. What changes goes into `HUD.live`.

@@ -40,7 +40,7 @@ func rays() -> bool:
 	for k in seen: if not fx.geos.has(k): lost[k] = true
 	for k in seen: kinds[k.get_slice("/", 0)] = true
 	note("%d parts of %d models traced, unknown: %s" % [seen.size(), kinds.size(), lost.keys()]); note(" ".join(kinds.keys())); note("cells %d of builds, camera %s, buildings %d" % [w.builds.cells.size(), w.cam_pos(), s.fac.all.size()]); note("around: " + str(w.ents.view.values().map(func(e): return e.kind + "/" + str(e.sub) + (" lifted" if e.get("lift") else ""))))
-	var up: Array = w.feature("village").traced(); note("%d parts on the deck" % up.size()); return lost.is_empty() and seen.size() > 60 and up.size() > 11 and up.all(func(x): return fx._dy.any(func(d): return d[0].trim_suffix("~") == x[0]))
+	var up: Array = w.feature("village").traced(w.cam_pos(), RayTracing.NEAR_BUILD, RayTracing.NEAR_RUNG); note("%d parts on the deck" % up.size()); return lost.is_empty() and seen.size() > 60 and up.size() > 11 and up.all(func(x): return fx._dy.any(func(d): return d[0].trim_suffix("~") == x[0]))
 ## Something like speech: a buzzing tone that glides, loud and quiet four times a second.
 var _ph := 0.0; var _sp := 0.0
 func speech(dt: float) -> PackedVector2Array:

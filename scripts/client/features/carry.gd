@@ -73,7 +73,9 @@ func take_up(q: int, act: String, how: float, place := 0) -> void:
 func _put(at: Vector3) -> void:
 	var q := w.ents.load_(); if q == 0: return
 	if w.ents.people[q].seat == 0: rest[q] = _now + C.rest; chain.erase(q)
-	_down_at(q, at); _empty(); Sfx.play("cloth", at); Net.send("set_down", [w.feature("village").on_deck(at) if _me().decked() else at])
+	_down_at(q, at); _empty(); Sfx.play("cloth", at); Net.send("set_down", [_told(at)])
+## A place as the host wants it: up on the Behemoth in the frame of its hull.
+func _told(at: Vector3) -> Vector3: return w.feature("village").on_deck(at) if _me().decked() else at
 ## They stand there now, on the ground or on the deck you walk on.
 func _down_at(q: int, at := Vector3.INF) -> void:
 	if _me().decked(): w.ents.claim(q, _me().on, Sim.WALKS, at)
@@ -87,7 +89,7 @@ func _step_ahead() -> Vector3:
 	return p.pos
 func _throw(q: int) -> void:
 	var p := _me(); var from: Vector3 = w.ents.people[q].at; var v: Vector3 = p.fwd() * C.throw.x + Vector3.UP * C.throw.y + Vector3(p.vel.x, 0, p.vel.z) + (w.feature("village").drift() if p.decked() else p.push)
-	w.ents.claim(q, 0, 0, from); _empty(); _air[q] = {at = from, v = v, from = from, path = PackedVector3Array(), down = 0.0, flew = 0.0, fell = 0.0, ease = 0.0, pace = 0.0}; _fly(q, 0.0); Sfx.play("swing", from); Net.send("throw", [from, v, q])
+	w.ents.claim(q, 0, 0, from); _empty(); _air[q] = {at = from, v = v, from = from, path = PackedVector3Array(), down = 0.0, flew = 0.0, fell = 0.0, ease = 0.0, pace = 0.0}; _fly(q, 0.0); Sfx.play("swing", from); Net.send("throw", [_told(from), v, q])
 func _empty() -> void: _bore = 0; if _me().manner == Figures.CARRY: _me().unbind()
 ## You see your throw at once, by the same rule as Player.fling. What their own machine makes of it arrives a round trip or two later, on the
 ## same path. So yours runs to its end, and theirs takes over once it has come down as well, or has left the path: then they hit something you do not see.

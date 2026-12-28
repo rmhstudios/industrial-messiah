@@ -2,7 +2,7 @@ extends Part
 ## Who carries whom and for how long, who threw whom, and what the Tower of Babel pays for a friend. A carried person sits on seat 0 of
 ## minus the carrier's peer, or on seat HELPED if it is help. Refusals say nothing: the asker's own picture falls back by itself.
 
-const C := Data.CARRY; const NEAR := 4.0   ; const DECK := 10.0   ## NEAR: metres from the carrier within which somebody is thrown from or set down. DECK: the same up on the Behemoth, whose lean the host does not know
+const C := Data.CARRY; const NEAR := 4.0   ## NEAR: metres from the carrier within which somebody is thrown from or set down
 ## peer -> [first lift or blow, kicks, when they were last on a shoulder or struck]. Lifted or struck again within C.rest is still the same
 ## prank, whoever does it, or two friends could keep a third in the air for ever. Its C.most run on from the first, except while help
 ## carries them. `weary` and `count` are for every part that takes somebody's body from them for fun, so that all of them share one measure.
@@ -76,7 +76,8 @@ func left(p: Sim.P) -> void:
 
 func _load(p: Sim.P) -> Sim.P: var l := s.held_by(-p.peer); return l[0] if l else null
 static func _place(v: Variant) -> bool: return v is Vector3 and v.is_finite()
-static func _near(p: Sim.P, at: Vector3) -> Vector3: return p.pos + (at - p.pos).limit_length(DECK if p.on > 0 else NEAR)
+## Up on the Behemoth `at` counts from its hull, as their own place does: under a cherub two machines have it metres apart.
+func _near(p: Sim.P, at: Vector3) -> Vector3: return s.parts.village.world(p, p.deck + (at - p.deck).limit_length(NEAR)) if p.on > 0 and p.seat == Sim.WALKS else p.pos + (at - p.pos).limit_length(NEAR)
 func _kick(p: Sim.P) -> void:
 	var u: Array = chain.get_or_add(p.peer, [s.time, 0, s.time]); u[1] += 1
 	if u[1] >= C.kicks: _loose(p)

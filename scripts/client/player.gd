@@ -397,7 +397,7 @@ var _asked := 0   ## number of the request whose answer counts. An older one doe
 func told(d: Array) -> void:
 	if d.size() > 4: _put(d[2]); return
 	if d[3] < _asked: return
-	be_held(d[0], d[1], pos if d[0] == 0 and (sat and aboard() or decked()) and pos.distance_to(d[2]) < NEAR else d[2]); sat = on != 0   # the host knows only about where your seat was, so you let go right there
+	be_held(d[0], d[1], pos if d[0] == 0 and not dead and (sat and aboard() or decked()) and pos.distance_to(d[2]) < NEAR else d[2]); sat = on != 0   # the host knows only about where your seat was, so you let go right there. The dead do not fall: they lie where it says
 const NEAR := 40.0
 ## The host puts you there whatever you are in the middle of: a game begins or is over.
 func _put(at: Vector3) -> void:

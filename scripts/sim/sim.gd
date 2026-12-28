@@ -15,8 +15,9 @@ class P:
 	var on := 0; var seat := 0   ## what gives them their place: an entity, or minus the peer of a friend, and which place there. Only `hold` and `let_go` change it
 	var turn := 0.0            ## where the hull under them looked when their yaw and eyes were last counted from it
 	var deck := Vector3.ZERO   ## where they are on the deck, in the frame of the hull. Counts for seat WALKS
+	var from := 0              ## the hull their last word about their place counted from, or 0: the ground. See Net._apply_state
 	func p2() -> Vector2: return Vector2(pos.x, pos.z)
-	## Metres to somebody else. On the deck they are counted there: where the hull is in the world the host only knows roughly.
+	## Metres to somebody else. On the deck they are counted there: while it drives or flies every machine has the hull a little elsewhere.
 	func apart(q: P) -> float: return deck.distance_to(q.deck) if on > 0 and on == q.on and seat == WALKS and q.seat == WALKS else pos.distance_to(q.pos)
 	func load() -> int:
 		var n := 0
@@ -1388,19 +1389,25 @@ func active_ids() -> PackedInt32Array:
 
 func _towers() -> void:
 	for b: Factory.B in fac.struck.values(): if fac.all.has(b.id): _upd(b)
-	fac.struck.clear(); var L := []; var at := PackedVector2Array()
-	if fac.of("turret"): for e: Ent in ents.values(): if e.kind == "enemy": L.append(e); at.append(e.pos)
-	var dps := fac.sat * (1.0 + level * 0.06) * Data.psalm(psalms, "shelter") * mod("strike"); var sight := mod("sight")
-	for b: Factory.B in fac.of("turret").duplicate():
-		if L.is_empty(): break
-		var c := b.center(); var i := NativeFoes.nearest(at, c, b.def.range * sight); if i < 0: continue
-		var e: Ent = L[i]; fx("tracer", terrain.at(c) + Vector3.UP * 2.2, terrain.at(e.pos) + Vector3.UP * 1.2); hurt_enemy(e, b.def.dps * dps * (0.5 if Data.ENEMIES[e.sub].shield else 1.0))
-		if not ents.has(e.id): L.remove_at(i); at.remove_at(i)
+	fac.struck.clear(); watch(fac.of("turret"), fac.sat, func(b: Factory.B): return terrain.at(b.center()), func(b: Factory.B, to: Vector3): fx("tracer", terrain.at(b.center()) + Vector3.UP * 2.2, to))
 	for b: Factory.B in fac.of("harpoon"):
 		for e: Ent in ents.values(): if e.kind == "worm" and e.driver == 0 and (e.rogue or e.state == "circle") and e.pos.distance_to(b.center()) < b.def.range: fx("harpoon", terrain.at(b.center()) + Vector3.UP * 3.0, terrain.at(e.pos) + Vector3.UP * 3.0); hurt_worm(e, b.def.dps * fac.sat * Data.psalm(psalms, "shelter") * mod("strike")); break
-	for b: Factory.B in fac.of("repair"):
-		for o: Factory.B in fac.worn.keys().map(func(k): return fac.all[k]): if o.center().distance_to(b.center()) < b.def.range: o.hp = minf(o.maxhp, o.hp + 12.0 * fac.sat); _upd(o); break
-		for e: Ent in ents.values(): if e.kind == "harvester" and e.pos.distance_to(b.center()) < b.def.range: e.hp = minf(e.maxhp, e.hp + 10.0 * fac.sat)
+	for b: Factory.B in fac.of("repair"): balm(b.center(), b.def.range, fac.sat)
+## Watching eyes, on the ground and on the back of the Behemoth, see Village: each strikes the nearest enemy it sees. power: how much of what they need they get,
+## place: where one of them is, shot: called with it and what it strikes.
+func watch(eyes: Array, power: float, place: Callable, shot: Callable) -> void:
+	if eyes.is_empty(): return
+	var L := []; var at := PackedVector2Array(); for e: Ent in ents.values(): if e.kind == "enemy": L.append(e); at.append(e.pos)
+	var dps := power * (1.0 + level * 0.06) * Data.psalm(psalms, "shelter") * mod("strike"); var sight := mod("sight")
+	for b: Factory.B in eyes.duplicate():
+		if L.is_empty(): return
+		var c: Vector3 = place.call(b); var i := NativeFoes.nearest(at, Vector2(c.x, c.z), b.def.range * sight); if i < 0: continue
+		var e: Ent = L[i]; shot.call(b, terrain.at(e.pos) + Vector3.UP * 1.2); hurt_enemy(e, b.def.dps * dps * (0.5 if Data.ENEMIES[e.sub].shield else 1.0))
+		if not ents.has(e.id): L.remove_at(i); at.remove_at(i)
+## One balm for a second: the first worn piece in reach and every harvester but `not_`.
+func balm(c: Vector2, far: float, power: float, not_: Ent = null) -> void:
+	for o: Factory.B in fac.worn.keys().map(func(k): return fac.all[k]): if o.center().distance_to(c) < far: o.hp = minf(o.maxhp, o.hp + 12.0 * power); _upd(o); break
+	for e: Ent in ents.values(): if e != not_ and e.kind == "harvester" and e.pos.distance_to(c) < far: e.hp = minf(e.maxhp, e.hp + 10.0 * power)
 
 func _contracts_second() -> void:
 	for c in contracts.duplicate():

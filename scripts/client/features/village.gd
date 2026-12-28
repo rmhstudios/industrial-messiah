@@ -156,7 +156,7 @@ func bed_by(at: Vector3, far: float) -> bool: return _here() and _deck != null a
 ## On the ground, after everything has moved: you walk up the stair, or come down on it or on the garden out of the air.
 func reach(dt: float) -> void:
 	var p := w.player; _up = 0; _down = -1.0; _shy = maxf(0.0, _shy - dt); var e: Dictionary = w.ents.view.get(w.ents.hull, {}); if e.is_empty() or e.node == null: _hull = 0; return
-	_follow(e); var at := on_deck(p.pos); if _shy > 0.0 or absf(at.x) > 40.0 or absf(at.z - 5.0) > 60.0 or at.y > 60.0: return   # wider than the hull: on a slope the end of the ladder is far from under it
+	_follow(e); var at := on_deck(p.pos); if _shy > 0.0 or w.playing() or absf(at.x) > 40.0 or absf(at.z - 5.0) > 60.0 or at.y > 60.0: return   # wider than the hull: on a slope the end of the ladder is far from under it
 	var v := drift(at); var s := Deck.stair_y(at)
 	if p.grounded:
 		var way := p.wish().rotated(Vector3.UP, -_turned()).z; if way > -0.1: return
@@ -247,14 +247,13 @@ func _let_down(e: Dictionary, dt: float) -> void:
 	for o: Dictionary in w.ents.people.values(): if o.has("at") and o.get("act", 0) == Figures.CLIMB and EntView.frame(o.on, o.seat) == e.id: to = maxf(to, top.y - o.at.y + 0.8)
 	_long = minf(move_toward(_long, to, ROLL * dt), far); var n := clampi(floori(_long / RUNG + 0.01), 0, RUNGS); rungs.visible = n > 0; rungs.multimesh.visible_instance_count = n; rungs.transform = _tie(x)
 
-## For the ray tracer: [model/part, where] of the pieces and of every rung.
-func traced() -> Array:
-	var r := view.traced(); if not rungs.visible: return r
-	var p: Dictionary = Mats.model("ladder")[0]; for i in rungs.multimesh.visible_instance_count: r.append(["ladder/" + p.name, rungs.global_transform * _piece(i)])
+## For the ray tracer: [model/part, where] of the pieces and of every rung, not further than so many metres from the eye `c`.
+func traced(c: Vector3, far: float, near: float) -> Array:
+	var r := view.traced().filter(func(q): return q[1].origin.distance_to(c) < far); if not rungs.visible: return r
+	var p: Dictionary = Mats.model("ladder")[0]; for i in rungs.multimesh.visible_instance_count: var x := rungs.global_transform * _piece(i); if x.origin.distance_to(c) < near: r.append(["ladder/" + p.name, x])
 	return r
 
 # ---------------------------------------------------------------- what stands up there
-const REACH := 14.0; const TOUCH := 8.0   ## metres in which one builds and takes down, and in which a bed, a chest, shelves or the mast can be used. The host allows more
 var view: DeckView
 var _of := false; var _plan_ := ""; var _mine := {}; var _felled := {}; var _undo := {}   ## did you stand on the deck a frame ago; what you built and the host has not confirmed: id -> request; what you took down: id -> [request, row], and what of it had no number yet
 
@@ -314,7 +313,7 @@ func _eye() -> Array: return [on_deck(w.player.cam.global_position) - Deck.AT, (
 ## The plan in your hand, on the tiles of the deck. Player.cursor counts from the corner of the deck then, so its own ways to snap work as on the ground.
 func ghost() -> void:
 	var p := w.player; var d: Dictionary = Data.BUILDINGS[p.build]; var e := _eye(); var high := Deck.Y + (Data.ROOM_H if d.get("layer", 0) == 1 else 0.0); p.path = []; p.why = ""; p.cursor = Vector3.INF
-	if absf(e[1].y) > 0.001: var t: float = (high - e[0].y) / e[1].y; var at: Vector3 = e[0] + e[1] * t; if t > 0.0 and at.distance_to(q - Deck.AT) < REACH: p.cursor = at
+	if absf(e[1].y) > 0.001: var t: float = (high - e[0].y) / e[1].y; var at: Vector3 = e[0] + e[1] * t; if t > 0.0 and at.distance_to(q - Deck.AT) < V.reach: p.cursor = at
 	if not p.cursor.is_finite(): p.why = "Too far away"; for g in p._ghosts: g.visible = false
 	if not p.cursor.is_finite(): return
 	_plan(p, d); var cost := w.build_cost(p.build); var n := p.path.size()
@@ -347,7 +346,7 @@ func lay() -> void:
 	var p := w.player; if p.path.size() > 1: w.guess.act("deck_line", [p.build, p.path])
 	elif p.path: w.guess.act("deck_build", [p.build, p.path[0][0], p.path[0][1]])
 ## The first piece along your sight, or null.
-func pointed(far := REACH) -> Factory.B:
+func pointed(far := V.reach) -> Factory.B:
 	if _deck == null or deck.pieces() == 0: return null
 	var e := _eye(); var o: Vector3 = e[0]; var d: Vector3 = e[1]; var me := q - Deck.AT + Vector3.UP * 1.5; var a := o + d * maxf(0.0, (me - o).dot(d)); var f := deck.fac
 	for i in int(far / 0.25):
@@ -359,7 +358,7 @@ func pointed(far := REACH) -> Factory.B:
 	return null
 const DO := {bed = ["deck_bed", "Make this bed yours"], mast = ["deck_market", "Open the market"]}
 func _offer() -> Dictionary:
-	var b := pointed(TOUCH); if b == null: return {}
+	var b := pointed(V.touch); if b == null: return {}
 	if DO.has(b.kind): return {use = DO[b.kind][0], b = b, text = DO[b.kind][1]}
 	if b.kind == "crate" and w.pack_load() > 0 and Deck.filled(b.data.chest) < b.def.cap: return {use = "deck_load", b = b, text = "Unload pack"}
 	if b.kind == "rack" and w.fac.extra.store > 0.0: return {use = "deck_stores", b = b, text = "Open the stores"}

@@ -2,7 +2,7 @@ class_name Village extends Part
 ## Friends ride along on whatever somebody drives, and hold on behind whoever rides a serpent. Their own machine shows them on the seat at
 ## once, see scripts/client/features/village.gd. The Behemoth carries more: a deck to walk, build and sleep on, see Deck.
 
-const V := Data.VILLAGE; const LONG := 15.0; const CLIMB := 60.0   ## LONG, CLIMB: metres of slack for a slow line, beside a vehicle and at a serpent
+const V := Data.VILLAGE
 const NECK := 8.75; const RING := 5.66   ## metres from the head of a serpent to its first ring, and from each ring to the next, see native/src/worm.rs
 var _turn := {}    ## serpent with a rider -> [where it looked last, +1 while it turns left, else -1]
 var _shook := {}   ## serpent -> when it last shook somebody off
@@ -11,8 +11,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
 		"along": if a and a[0] is int: _along(p, s.ents.get(a[0]), a[1] if a.size() > 1 and a[1] is int else 0)
 		"along_shake": _shake(p)
-		"deck_on": if a.size() > 1 and a[0] is int and a[1] is Vector3: _aboard(p, s.ents.get(a[0]), a[1])
-		"deck_off": if p.seat == Sim.WALKS and p.on: var e: Sim.Ent = s.ents.get(p.on); s.let_go(p, a[0] if a and a[0] is Vector3 and a[0].is_finite() and e and Sim.gap(e.kind, e.sub, e.pos, e.yaw, Vector2(a[0].x, a[0].z)) < LEAP else Vector3.INF)
+		"deck_on": if a.size() > 1 and a[0] is int and a[1] is Vector3: board(p, s.ents.get(a[0]), a[1])
+		"deck_off": if p.seat == Sim.WALKS and p.on: var e: Sim.Ent = s.ents.get(p.on); s.let_go(p, a[0] if a and a[0] is Vector3 and a[0].is_finite() and e and Sim.gap(e.kind, e.sub, e.pos, e.yaw, Vector2(a[0].x, a[0].z)) < V.leap else Vector3.INF)
 		"deck_build", "deck_line", "deck_remove", "deck_bed", "deck_load": if p.seat == Sim.WALKS and p.on and p.dead <= 0.0: _work(p, act, a)
 		_: return false
 	return true
@@ -28,8 +28,8 @@ func _along(p: Sim.P, e: Sim.Ent, wish: int) -> void:
 	if free: s.hold(p, e.id, wish if wish in free else free[0])
 	elif seats(e): s.toast("No room left", "bad", p.peer)
 func _reaches(p: Sim.P, e: Sim.Ent) -> bool:
-	if e.kind == "worm": return e.state == "ride" and ring3(e).distance_to(p.p2()) < (CLIMB if s.trust else V.flank)
-	var up := e.y - p.pos.y if e.kind in Data.FLIES else 0.0; return e.lift <= 0.0 and up < V.high + (LONG if s.trust else 0.0) and Sim.gap(e.kind, e.sub, e.pos, e.yaw, p.p2()) < V.near + (LONG if s.trust else 0.0)
+	if e.kind == "worm": return e.state == "ride" and ring3(e).distance_to(p.p2()) < (V.climb if s.trust else V.flank)
+	var up := e.y - p.pos.y if e.kind in Data.FLIES else 0.0; return e.lift <= 0.0 and up < V.high + (V.slack if s.trust else 0.0) and Sim.gap(e.kind, e.sub, e.pos, e.yaw, p.p2()) < V.near + (V.slack if s.trust else 0.0)
 ## The last in the row flies off to the outer side of the turn. A prank like any other: whoever will not have it stays, and nobody else goes for them.
 func _shake(p: Sim.P) -> void:
 	var e: Sim.Ent = s.ents.get(p.worm); if e == null or e.driver != p.peer or s.time - _shook.get(e.id, -1e9) < V.rest - 0.001: return
@@ -50,8 +50,7 @@ func tick(dt: float) -> void:
 	for d: Dictionary in [_turn, _shook]: for k in d.keys(): if not s.ents.has(k): d.erase(k)
 
 # ---------------------------------------------------------------- the deck
-const LEAP := 40.0; const STAIRS := 12.0; const LAG := 25.0; const FULL := "The chest is full"   ## metres from the side of the hull somebody gets off at most, and from the place where they get on, on a good line and a slow one
-const ARM := 22.0; const HAND := 10.0   ## metres to what somebody up there builds or takes down, and to a bed or a chest they use. Their own machine asks for less
+const FULL := "The chest is full"
 var deck: Deck: get = _get_deck
 var _deck: Deck
 func _get_deck() -> Deck:
@@ -68,9 +67,12 @@ func hull(e: Sim.Ent, dt := 0.0) -> Transform3D:
 	else: var high := Sim.rise(e.sub, e.lift); y = s.terrain.bed(e.pos, high) + high
 	return Transform3D(Basis(Vector3.UP, e.yaw), Vector3(e.pos.x, y, e.pos.y))
 func _ground(e: Sim.Ent, q: Vector3) -> Vector3: return hull(e) * q
-func _aboard(p: Sim.P, e: Sim.Ent, q: Vector3) -> void:
-	if e == null or e.sub != "behemoth" or p.dead > 0.0 or p.on or not s.afoot(p) or s._safe(p) or not q.is_finite(): return
-	var at := _ground(e, q); if Vector2(at.x, at.z).distance_to(p.p2()) > (LAG if s.trust else STAIRS): return   # not how high: whoever falls onto it has fallen on since they last said where they are
+## A place on the deck they walk on, in the world.
+func world(p: Sim.P, q: Vector3) -> Vector3: return _ground(s.ents[p.on], q) if s.ents.has(p.on) else p.pos
+## They walk up there from now on. Not while they play a game of the Sabbath: a hull would drive out of the field with them.
+func board(p: Sim.P, e: Sim.Ent, q: Vector3) -> void:
+	if e == null or e.sub != "behemoth" or p.dead > 0.0 or p.on or not s.afoot(p) or s._safe(p) or s.parts.games.plays(p) or not q.is_finite(): return
+	var at := _ground(e, q); if Vector2(at.x, at.z).distance_to(p.p2()) > (V.lag if s.trust else V.stairs): return   # not how high: whoever falls onto it has fallen on since they last said where they are
 	p.deck = q; s.hold(p, e.id, Sim.WALKS)
 ## Somebody comes off the shoulder of a friend who walks up there, and stays there: at `at`, or beside them. False: the friend stands elsewhere.
 func set_down(q: Sim.P, by: Sim.P, at := Vector3.INF) -> bool:
@@ -93,13 +95,13 @@ func _work(p: Sim.P, act: String, a: Array) -> void:
 	match act:
 		"deck_build": if a.size() > 2 and a[0] is String and a[1] is Vector2i and a[2] is int: _put(p, a[0], a[1], a[2])
 		"deck_line": if a.size() > 1 and a[0] is String and a[1] is Array: for t in a[1].slice(0, V.pieces): if not (t is Array and t.size() > 1 and t[0] is Vector2i and t[1] is int and _put(p, a[0], t[0], t[1], true)): break
-		"deck_remove": var b := _piece(p, a, ARM); if b: _take(p, b.id)
-		"deck_bed": var b := _piece(p, a, HAND); if b and b.kind == "bed": s.beds[p.name] = -b.id; s.toast("You will wake here", "good", p.peer)
-		"deck_load": var b := _piece(p, a, HAND); if b and b.kind == "crate": _load(p, b)
+		"deck_remove": var b := _piece(p, a, V.arm); if b: _take(p, b.id)
+		"deck_bed": var b := _piece(p, a, V.hand); if b and b.kind == "bed": s.beds[p.name] = -b.id; s.toast("You will wake here", "good", p.peer)
+		"deck_load": var b := _piece(p, a, V.hand); if b and b.kind == "crate": _load(p, b)
 ## Same price, knowledge and words as on the ground, see Sim._build.
 func _put(p: Sim.P, type: String, at: Vector2i, rot: int, quiet := false) -> bool:
 	if Data.BUILDINGS.has(type) and not s.has_tech(Data.BUILDINGS[type]): return false
-	if not near(p, Deck.AT + Vector3(at.x * 2.0 + 1.0, Deck.Y, at.y * 2.0 + 1.0), ARM): return false
+	if not near(p, Deck.AT + Vector3(at.x * 2.0 + 1.0, Deck.Y, at.y * 2.0 + 1.0), V.arm): return false
 	var why := deck.why(type, at, rot); if why != "":
 		if not quiet: s.toast(why, "bad", p.peer)
 		return quiet
@@ -137,20 +139,11 @@ func _unload() -> void:
 		var left: int = V.unload; var chest: Dictionary = b.data.chest
 		for k in chest.keys(): var n := s.deposit(k, mini(left, chest[k])); left -= n; chest[k] -= n; if chest[k] <= 0: chest.erase(k)
 		if left < V.unload: _tell_chest(b)
-## Its eyes need no power. They see and strike like those on the ground, see Sim._towers.
-func _watch(e: Sim.Ent) -> void:
-	var L: Array = s.ents.values().filter(func(o): return o.kind == "enemy") if deck.of("turret") else []; var dps := (1.0 + s.level * 0.06) * Data.psalm(s.psalms, "shelter") * s.mod("strike"); var sight := s.mod("sight")
-	for b: Factory.B in deck.of("turret"):
-		if L.is_empty(): return
-		var c := _ground(e, Deck.place(b)); var i := NativeFoes.nearest(PackedVector2Array(L.map(func(o): return o.pos)), Vector2(c.x, c.z), b.def.range * sight); if i < 0: continue
-		var o: Sim.Ent = L[i]; s.emit.call("dshot", [b.id, s.terrain.at(o.pos) + Vector3.UP * 1.2], 0); s.hurt_enemy(o, b.def.dps * dps * (0.5 if Data.ENEMIES[o.sub].shield else 1.0))
-		if not s.ents.has(o.id): L.remove_at(i)
+## Its eyes and balms need no power.
+func _watch(e: Sim.Ent) -> void: s.watch(deck.of("turret"), 1.0, func(b: Factory.B): return _ground(e, Deck.place(b)), func(b: Factory.B, to: Vector3): s.emit.call("dshot", [b.id, to], 0))
 func _balm(e: Sim.Ent) -> void:
 	var l := deck.of("repair"); if l: e.hp = minf(e.maxhp, e.hp + V.mend)   # however many, else a dozen would make it immortal
-	for b: Factory.B in l:
-		var c := _ground(e, Deck.place(b)); var at := Vector2(c.x, c.z)
-		for o: Factory.B in s.fac.worn.keys().map(func(k): return s.fac.all[k]): if o.center().distance_to(at) < b.def.range: o.hp = minf(o.maxhp, o.hp + 12.0); s._upd(o); break
-		for o: Sim.Ent in s.ents.values(): if o != e and o.kind == "harvester" and o.pos.distance_to(at) < b.def.range: o.hp = minf(o.maxhp, o.hp + 10.0)
+	for b: Factory.B in l: var c := _ground(e, Deck.place(b)); s.balm(Vector2(c.x, c.z), b.def.range, 1.0, e)
 
 ## Nothing up there can be hurt, but all of it goes with the Behemoth: half of what it cost is found again, and all that lay in the chests.
 func _fallen() -> void:

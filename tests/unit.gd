@@ -3632,6 +3632,8 @@ func test_jawbone_seat() -> void:
 	s.request(1, "smite", [0.0, [2], [e.id]]); ok(e.state == "thrown" and b.on == 0 and s.parts.jawbone._rest.is_empty(), "the raider flies, the friend does not"); e.state = "walk"; run(s, 1.0); s.hold(a, serpent(s, a.p2()).id, 100); var at := e.pos; s.request(1, "smite", [0.0, [], [e.id]]); ok(e.state != "thrown" and e.pos == at, "not out of a belly")
 
 # ---------------------------------------------------------------- the deck on the back of the Behemoth
+## Where it is bought and where it is learned one reads that it can be lived on, and where one gets up.
+func test_deck_known() -> void: for t: String in [Data.TECHS.behemoth.desc, Data.GIANTS.behemoth.say]: ok("on its back" in t and "stair at its tail" in t, "said: " + t)
 ## Its shape: a flat garden, a stair one can walk all the way, a rail one has to jump, a shell nobody stands on.
 func test_deck_shape() -> void:
 	ok(Deck.floor_y(Vector3(0, 17.75, 0)) == 17.75 and Deck.floor_y(Vector3(6.9, 17.75, 13.3)) == 17.75, "flat")
@@ -3742,6 +3744,20 @@ func test_deck_lean() -> void:
 	# in the air it hangs level: beneath who flies it, or as high as it is brought home
 	var c := s.crane(); if c == null: c = s.spawn("airlifter", e.pos)
 	p.deck = Vector3(0, Deck.Y, 0); c.hopper = e.id; e.lift = 0.5; c.y = s.terrain.height(e.pos.x, e.pos.y) + 40.0; s._seats(); ok(p.pos.distance_to(Vector3(e.pos.x, c.y + Deck.Y, e.pos.y)) < 0.01, "under the cherub: %s" % p.pos); c.hopper = 0.0; s._seats(); ok(absf(p.pos.y - s.terrain.bed(e.pos, 58.0) - 58.0 - Deck.Y) < 0.01, "and on its way home")
+## The same after three hundred drives over the fields, however each machine came to see it: the host in its coarse steps, also after it hung for
+## seconds or was loaded a moment ago, somebody at 60 pictures a second on their own late clock, and who joined just now.
+func test_deck_driven() -> void:
+	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var v: Village = u[3]; var r := RandomNumberGenerator.new(); r.seed = 7; var most := {}; var n := 0; var lean := 0.0; var foot := Vector3(2.6, -6, 38.6)
+	while n < 300:
+		var at := Vector2.from_angle(r.randf() * TAU) * r.randf_range(200, 800); var yaw := r.randf() * TAU; var h: float = s.terrain.height(at.x, at.y); if s.terrain.is_rock(at.x, at.y) or [38.5, 19.0, -19.0, -38.5].any(func(k): return absf(s.terrain.height(at.x - sin(yaw) * k, at.y - cos(yaw) * k) - h) > 12.7): continue
+		n += 1; var d := NativeRide.new(); d.setup(s.terrain.nat); d.take(at, yaw, 0.0); var steer := r.randf_range(-0.6, 0.6); var way := []; for i in 150: var x := d.crawl(1.0 if i < 100 else 0.0, steer, 3.6, true, 37.0, 0.1); way.append([Vector2(x[0], x[1]), x[2]])
+		var c := NativeRide.new(); c.setup(s.terrain.nat); var late := NativeRide.new(); late.setup(s.terrain.nat); var x := Transform3D(); var y := Transform3D(); v._ride = null; var hung := n % 3 == 0
+		for i in 150:
+			e.pos = way[i][0]; e.yaw = way[i][1]; if n % 3 == 1 and i == 140: v._ride = null   # loaded
+			if not (hung and i > 60 and i < 85): v.hull(e, 0.1)
+			for k in 6: var j := maxi(i - 2, 0); var f := k / 6.0; var to: Vector2 = way[j][0].lerp(way[j + 1][0], f); x = c.sit(1, to, lerp_angle(way[j][1], way[j + 1][1], f), Deck.FEET, 1.0 / 60.0); if i > 139: y = late.sit(1, to, lerp_angle(way[j][1], way[j + 1][1], f), Deck.FEET, 1.0 / 60.0)
+		var here := v.hull(e) * foot; var kind: String = ["hung", "loaded", "host"][n % 3]; most[kind] = maxf(most.get(kind, 0.0), here.distance_to(x * foot)); most.late = maxf(most.get("late", 0.0), y.origin.distance_to(x.origin) + (y * foot).distance_to(x * foot)); lean = maxf(lean, x.basis.y.angle_to(Vector3.UP))
+	ok(lean > 0.2 and most.values().all(func(k): return k < 0.35), "at the foot of its ladder two machines have it so many metres apart: %s" % most)
 ## Whoever walks up there: their place travels in the frame of the hull, so do body and eyes, and it comes out again as it went in.
 func test_deck_wire() -> void:
 	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var p: Sim.P = u[2]; s.ents.erase(e.id); e.id = 70000; s.ents[70000] = e; p.on = 70000; var q := Vector3(-6.25, 17.75, 13.1); p.deck = q; p.yaw = 1.0 + e.yaw; p.look = -2.0 + e.yaw; p.pos = s.seat_pos(p)
@@ -3772,8 +3788,11 @@ func test_deck_carry() -> void:
 	up_(a); s.tick(); ok(b.pos.distance_to(a.pos) < 2.0, "the friend is where the shoulder is"); s.request(1, "set_down", [a.deck + Vector3(0, 0, -30)]); ok(b.on == e.id and b.deck.distance_to(a.deck) < 4.01 and said_(got, "aboard") == [[e.id, b.deck]], "set down on the deck, near: %s" % b.deck)
 	s.parts.carry.rest.clear(); b.deck = a.deck + Vector3(1, 0, 0); var fair := s.may_prank(a, b); s.request(1, "lift", [2]); ok(fair and b.on == -1, "lifted up there"); got.clear(); for i in Data.CARRY.kicks: s.request(2, "kick", [])
 	ok(b.on == e.id and b.seat == 255 and b.deck.distance_to(a.deck) < 1.5, "free: beside who carried them: %d %s" % [b.on, b.deck])
-	s.parts.carry.rest.clear(); s.parts.carry.chain.clear(); b.deck = a.deck + Vector3(1, 0, 0); s.request(1, "lift", [2]); var from := a.pos + Vector3.UP * 1.5; s.request(1, "throw", [from, Vector3(5, 5, 0), 2]); ok(b.on == 0 and b.pos.distance_to(from) < 0.01 and said_(got, "thrown").size() == 1, "thrown over the rail"); s.parts.carry.rest.clear(); b.pos = a.pos; s.request(2, "deck_on", [e.id, a.deck]); ok(b.on == e.id, "and landed up there again")
+	s.parts.carry.rest.clear(); s.parts.carry.chain.clear(); b.deck = a.deck + Vector3(1, 0, 0); s.request(1, "lift", [2]); var from := a.deck + Vector3.UP * 1.5; s.request(1, "throw", [from, Vector3(5, 5, 0), 2]); ok(b.on == 0 and b.pos.distance_to(u[3].hull(e) * from) < 0.01 and said_(got, "thrown").size() == 1, "thrown over the rail"); s.parts.carry.rest.clear(); b.pos = a.pos; s.request(2, "deck_on", [e.id, a.deck]); ok(b.on == e.id, "and landed up there again")
 	b.deck = a.deck + Vector3(8, 0, 0); s.request(1, "lift", [2]); ok(b.on == e.id, "out of reach")
+	# under a cherub in full flight, where their own machine has the hull metres from where the host has it: thrown from the shoulder all the same, and nobody reaches further
+	var c := s.crane(); if c == null: c = s.spawn("airlifter", e.pos)
+	c.hopper = e.id; e.lift = 0.5; c.y = s.terrain.height(e.pos.x, e.pos.y) + 60.0; for far in [1.5, 30.0]: s.parts.carry.rest.clear(); s.parts.carry.chain.clear(); b.deck = a.deck + Vector3(1, 0, 0); s.hold(b, e.id, 255); s.request(1, "lift", [2]); s.request(1, "throw", [a.deck + Vector3(0, far, 0), Vector3(5, 5, 0), 2]); ok(b.on == 0 and b.pos.distance_to(u[3].hull(e) * (a.deck + Vector3(0, minf(far, 4.0), 0))) < 0.01, "in flight, from %.1f m up: %s" % [far, b.pos - a.pos])
 ## The hull turns while their machine is silent: it takes them round, and nobody sees them turned the other way.
 func test_deck_stall() -> void:
 	var u := upon(); var s: Sim = u[0]; var e: Sim.Ent = u[1]; var a: Sim.P = u[2]; up_(a); a.yaw = e.yaw + 0.3; a.look = e.yaw - 0.2; var row := func() -> Array: return s.player_snapshot()[0]

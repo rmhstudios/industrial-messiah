@@ -5,7 +5,7 @@ extends RefCounted
 ## The host's own client needs none of this: its requests are answered immediately.
 
 const TEMP := 1 << 30                 ## ids from here on are buildings the host has not confirmed yet
-var w; var _next := TEMP; var _temps := {}; var _undo := {}; var _spent: Array = []   ## _spent: [request, items taken, solars taken]
+var w; var _next := TEMP; var _temps := {}; var _undo := {}; var _under := {}; var _spent: Array = []   ## _spent: [request, items taken, solars taken]. _under: number of a guess -> what it took the place of, as `World.placed` takes it
 var mine := 0                         ## last request that changed your own health or pack
 
 func act(a: String, d := []) -> void:
@@ -15,7 +15,7 @@ func act(a: String, d := []) -> void:
 	match a:
 		"build": _put(q, d[0], d[1], d[2])
 		"line": for t in d[1]: _put(q, d[0], t[0], t[1])
-		"remove": if b and b.type != "hub" and w.fac.held(b) == "": _spend(q, Factory.worth(b), 0.0, -1); w.gone(b.id, false)
+		"remove": if b and b.type != "hub" and w.fac.held(b) == "" and not (b.type == "track" and w.fac.rails.over(b.pos.x, b.pos.y)): _spend(q, Factory.worth(b), 0.0, -1); _gone(q, b)
 		"rotate": if b and b.type != "hub": w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
 		"recipe": if b: w.fac.set_recipe(b, d[1]); _changed(b, q)
 		"filter": if b: w.fac.set_filter(b, d[1]); _changed(b, q)
@@ -43,10 +43,21 @@ func _put(q: int, type: String, pos: Vector2i, rot: int, paid := false) -> void:
 		return
 	var d: Dictionary = Data.BUILDINGS[type]; var there: Factory.B = w.fac.at(pos)
 	if there and there.type == type and there.kind == "belt" and there.id < TEMP and there.rot != posmod(rot, 4): w.fac.set_rot(there, posmod(rot, 4)); _changed(there, q); return
-	var cost: Dictionary = w.build_cost(type) if not paid else {}; if not Data.knows(d, w.st.techs) or d.kind != "shell" and w.fac.at(pos) != null or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(cost) != "": return   # replacing a belt is left to the host
+	var lamp: bool = type == "beacon" and there != null and there.type == "track" and there.id < TEMP   # it takes the place of a tile that the host knows
+	var cost: Dictionary = Data.tile_cost(type, pos, w.build_cost(type)) if not paid else {}; if not Data.knows(d, w.st.techs) or d.kind != "shell" and there != null and not lamp or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(cost) != "": return   # replacing a belt is left to the host
 	if cost: _spend(q, cost)
-	var id := _next; _next += 1; _temps[id] = q; w.placed([id, type, pos, posmod(rot, 4), float(d.hp), "", ""], true)
-func _cancel(b: Factory.B) -> void: if b: _undo[_name(b.type, b.pos, b.rot)] = true; _temps.erase(b.id); w.gone(b.id, false)
+	_stand(q, [0, type, pos, posmod(rot, 4), float(d.hp), "", ""], there if lamp else null)
+func _stand(q: int, d: Array, was: Factory.B) -> void:
+	var id := _next; _next += 1; _temps[id] = q; if was: _under[id] = [was.id, was.type, was.pos, was.rot, was.hp, was.recipe, was.filter]
+	d[0] = id; w.placed(d, true)
+## Taken down. Where a lamp stood there is track again.
+func _gone(q: int, b: Factory.B) -> void:
+	w.gone(b.id, false); if b.type == "beacon": _stand(q, [0, "track", b.pos, 0, float(Data.BUILDINGS.track.hp), "", ""], b)
+## The host will not have it, or you do not want it after all: what was there before is there again.
+func _back(id: int) -> void: _temps.erase(id); w.gone(id, false); if _under.has(id): w.placed(_under[id], false); _under.erase(id)
+## The host took it away meanwhile, so it does not come back.
+func lost(id: int) -> void: for k in _under.keys(): if _under[k][0] == id: _under.erase(k)
+func _cancel(b: Factory.B) -> void: if b: _undo[_name(b.type, b.pos, b.rot)] = true; _back(b.id)
 ## A real building arrives. Takes away the guess that stood there. True if you have seen this one already.
 func confirm(d: Array) -> bool:
 	if Net.sim: return false
@@ -55,11 +66,11 @@ func confirm(d: Array) -> bool:
 		_temps.erase(s.id); w.gone(s.id, false, true); return s.type == d[1]
 	var n: int = Data.BUILDINGS[d[1]].size; var same := false
 	for y in n: for x in n:
-		var o: Factory.B = w.fac.at(d[2] + Vector2i(x, y)); if o and o.id >= TEMP: same = same or (o.type == d[1] and o.pos == d[2]); _temps.erase(o.id); w.gone(o.id, false, true)
+		var o: Factory.B = w.fac.at(d[2] + Vector2i(x, y)); if o and o.id >= TEMP: same = same or (o.type == d[1] and o.pos == d[2]); _temps.erase(o.id); _under.erase(o.id); w.gone(o.id, false, true)
 	return same
 static func _name(type: String, pos: Vector2i, rot: int) -> String: return "%s%s%d" % [type, pos, rot if Data.BUILDINGS[type].kind == "shell" else 0]
 func confirmed(d: Array) -> void: var k := _name(d[1], d[2], d[3]); if _undo.has(k): _undo.erase(k); act("remove", [d[0]])
 ## The host has handled every request up to q, and st is its word on the stores. Add only what it cannot know yet.
 func caught_up(q: int) -> void:
-	for id in _temps.keys(): if _temps[id] <= q: _temps.erase(id); w.gone(id, false)   # refused
+	for id in _temps.keys(): if _temps[id] <= q: _back(id)   # refused
 	_spent = _spent.filter(func(s): return s[0] > q); for s in _spent: _take(s[1], s[2])

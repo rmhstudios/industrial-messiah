@@ -35,7 +35,7 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 | Ctrl | broken steps, call no serpents | R / X | rotate / dismantle |
 | Left mouse | dig, cut. Hold for a slow blade. With a friend on your shoulder: throw them | T, P, M, I, J | research, market, map, stores, deeds |
 | Right mouse | guard. Late guards parry | E | use, enter, leave, carry a friend or somebody fallen. When you have fallen: wake in your bed |
-| Alt | roll | F | autopilot, in a harvester |
+| Alt | roll | F | autopilot in a harvester, orders at the reins of a chariot |
 | N, or the thumb button of the mouse | hold to talk | K | speak with the tongue of angels |
 | 1, 2, 3, 4 or Q | sword, tool, hands, jawbone | V, Tab | first or third person, overview |
 | H | plant a ram's horn | L | call the seraph for a giant harvester |
@@ -60,6 +60,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 **Every seventh day the crew may rest.** At dawn everybody is asked. If more say yes than no, harvesters and machines stand still for five minutes, and serpents, raids, thirst and contracts wait too. Press Y for three games: a race on young serpents through eight gates, a derby of harvesters in a ring that shrinks, and hide and seek. Hold E to leave one. Whoever wins wears a wreath until the next seventh day, and a crew that rested to the end has machines that run 8 % faster as long.
 
 **The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the menu has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.
+
+**Freight takes the road.** Lay golden tracks, build a chariot stop beside them and buy a chariot of fire there. In its window you give it orders: which stops, and how long it stays at each. Signal lamps part the track so that several can use it. A chariot that goes to and fro in a dead end keeps all others out of it, so give each stop a loop. Friends sit on the carts, and whoever takes the reins of a standing chariot drives it: W and S to go and to stop, A and D to choose the way at a switch, F for its orders, E to get off. They do not stop for whoever stands on the track.
 
 **Halos stop fast blades.** Hold the attack for a slow one.
 

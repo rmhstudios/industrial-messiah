@@ -24,7 +24,7 @@ One process can be server, client or both. The rules never know which.
 
 `Terrain`, `SpiceField` and `Factory` wrap native classes. `Factory.B` looks like a plain object, but `item`, `inv`, `out`, `active` and `prog` read from Rust. Set `recipe` and `filter` through `set_recipe` and the property, so the native side sees it.
 
-`Factory.hinder(id, cause, factor)` slows a single building or stream tile, 1.0 lets it go again. Several causes may hold the same one, the slowest counts. Use it for anything that slows one thing and not all of a kind: thorns do. What it held is forgotten with the building. Clients have to hear of it in a message of yours and call `w.builds.hinder` with the same cause and factor: between two reports the view of the goods goes on by the host's rule, and with another pace goods vanish and pop up on a full stream. Send word of a full stop (factor 0) no later than the stop itself.
+`Factory.hinder(id, cause, factor)` slows a single building or stream tile, 1.0 lets it go again. Several causes may hold the same one, the slowest counts. Use it for anything that slows one thing and not all of a kind: thorns do. A chariot stop loads and unloads at that pace too, tracks and lamps have none. What it held is forgotten with the building. Clients have to hear of it in a message of yours and call `w.builds.hinder` with the same cause and factor: between two reports the view of the goods goes on by the host's rule, and with another pace goods vanish and pop up on a full stream. Send word of a full stop (factor 0) no later than the stop itself.
 
 `NativeLand` knows how much life is left in every 8 m of the land. The host's (`sim.parts.land.nat`) is the one that counts: a twentieth of it moves on with every tick, machines are told what they stand on (`feel`), and only what changed is sent. A client has a copy (`w.feature("land").nat`), and the garden you see goes after that copy (`Garden.follow`) a little at a time. It never works out for itself what withers. To ask about a place: `sim.parts.land.at(p)`, in a test hold it with `fix(0.0)` and let it go with `fix(-1.0)`.
 
@@ -86,6 +86,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `map(c, at)` | While the radar or the large map is drawn: marks of its own on the control `c`. `at` turns a place into a point on it, or into `INF` outside of it |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
 | `warm(stand)` | Behind the loading cover. Not without a screen nor for staged pictures, so only show here what `_ready` made |
+| `rehearse(on)` | Before and after the window is drawn once behind that cover: pretend to have something to show, so that every control is made then |
 | `page()`, `draw_page(c)`, `page_size()` | `[id, title]` puts a button into the pause menu. `hud.open(id)` opens the window whatever `page` says. `draw_page` starts with `w.hud._head(c, title)` and is also called once while loading |
 
 **A body that is not its owner's.** A feature may take the body for a while: `Player.pace` slows the walk, `bound` forbids running, fighting, building and rolling, `manner` is the pose instead of the chosen one, `guide(dt)` moves it instead of walking, `focus` is what the camera follows meanwhile. `unbind()` ends all of it, and falling, a wheel, a seat or a new hold do that by themselves. `fling(v, from)` sends you head over heels and `came_down` says when the ground has you. What others look like is `EntView.over`, `[]` hides, and `claim` shows a lift before the host has heard of it.
@@ -110,6 +111,9 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `worm_ridden` | | Somebody climbed on |
 | `giant_lost` | sub | Behemoth or Leviathan |
 | `parry` | | |
+| `run_over` | [name of who was thrown] | `who`: the driver of the chariot, or the chariot's name when nobody had the reins |
+| `chariot_bought` | [its name] | |
+| `chariot_bitten` | [its name] | `who` is `""`. A serpent let its fire burn low |
 | `eaten` | `""` | A serpent cast down a harvester that is no giant. `who`: its driver or `""` |
 | `horn` | | Somebody sounded a ram's horn |
 | `ripe` | gift | A forbidden fruit hangs. Only the gift is told |
@@ -166,7 +170,7 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `sun` | Light for sunflowers | `Sim.sunlight` |
 | `halo` | 0: no player's halo works. Raiders keep theirs | `_players`, request `shield`, `Player.command` |
 | `flight` | 0: nobody flies. Whoever is aloft has `Data.FOLD` seconds to come down | Request `enter`, `Sim._wings`, `Player._aim` |
-| `build_cost` | Materials to build, rounded up, never below the usual price because taking down gives that back. Mending stays | `Sim.cost_of`, `_build_room`, `World.build_cost` |
+| `build_cost` | Materials to build, chariots and carts among them, rounded up, never below the usual price because taking down gives that back. Mending stays | `Sim.cost_of`, `_build_room`, `World.build_cost`, the part `chariots` |
 | `land_heal` | How fast withered land heals | The part `land` |
 | `dry_gift` | What withered land gives machines. 0: it makes none faster | The part `land` |
 
@@ -181,6 +185,17 @@ What differs from place to place or from recipe to recipe is not a mod. The feat
 **A tree of a feature**: `w.garden.root(where, thickness, side)` makes its trunk solid and keeps grass and trees off a square of `side` tiles, `unroot` takes that back. The feature draws it, and adds `[model, transform]` to `w.statics` for the rays.
 
 **Beside the gauges**: add to `hud.vitals`, the row on the sill, and set `hud.keep_vitals` while it is to be seen, for new players have no gauges yet.
+
+## Golden tracks
+
+`native/src/rails.rs` owns tracks, blocks and chariots, on the host and on each client. The host decides (`tick`), clients follow (`follow`, `hear`, `run`). What is saved of a chariot is its way and how far along it stands.
+
+- **Blocks.** Lamps part the track. A chariot takes the blocks ahead that it needs to stop in, and waits before one that somebody else has. Who has not arrived for longest asks first. Nobody goes up to a dead end while another one is in there.
+- **Direction.** `rails/round.rs` gives each stretch between two points one direction, the best it finds for the trips that are made. Going against it costs so much that only the first and the last stretch of a trip see it, while nobody else is there. A chariot turns round only where it stands. If it has no way from there, it runs on to the nearest place from which there is one and comes back. That is how it gets to a stop nearer than it is long.
+- **Stepping aside.** Of those who wait for each other in a ring, the one who arrived last goes to a block that none of the others needs next. So does one who never leaves a block for which another waits. Once a trip each.
+- **The whirlwind.** Where a ring lasts all the same, one of it goes up after `Data.CHARIOT.whirl` seconds: who has not arrived for longest, but first who has a place to come down at once. Without one it hangs over where it rose and holds nothing, so that the others can move, and who stood in the ring goes on first. What comes free on its way is its own before anybody on the ground gets it. After a while it looks for a place beside its way too, but only where it could go on to its goal, forward or turned round. Only one hangs in a net: another one goes up only if it leaves the first one its place, or as the second when the first has hung for a minute. The place is looked at again in every tick. If it is torn or taken, the search begins anew, and only where no track is left at all it comes down as it is, broken. If no place on its way has come free after 5 seconds, it comes down where it rose as soon as that is free, whether or not it has a goal or a way to it. Its state is `fly`, `height(id, car)` says how far a car is up, and clients hear of the place with the way. It is saved where it will come down, or as hanging. A driver's chariot never goes up, and nobody gets on or takes the reins up there.
+
+Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do the same: most that looked right cost more than they gave.
 
 ## What a client is told about machines
 

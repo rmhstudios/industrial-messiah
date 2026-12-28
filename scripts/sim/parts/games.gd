@@ -33,17 +33,17 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	return true
 ## Seconds since they found them, by their own machine: over a line that stood still two may be far apart again.
 static func _ago(a: Array) -> float: return clampf(a[1], 0.0, 10.0) if a.size() > 1 and a[1] is float and is_finite(a[1]) else 0.0
-func _can(p: Sim.P) -> bool: return p.dead <= 0.0 and p.on == 0 and not s._safe(p)
+func _can(p: Sim.P) -> bool: return p.dead <= 0.0 and not s._safe(p)   # on a seat or a shoulder one may: they are set down when it begins
 func _add(p: Sim.P) -> void: who[p.peer] = {name = p.name, score = 0, t = 0.0, out = false, back = Vector3.ZERO, ent = 0, was = best.get(p.name, INF), at = Vector2.INF, when = 0.0, by = {}}
 func _call(p: Sim.P, g: String) -> void:
 	if phase != "" or not s.resting() or s.parts.sabbath.time_left <= G.call or not _can(p): return
 	if g == "hide" and s.players.size() < G.hide.least: s.toast("Nobody came to seek", "info", p.peer); return
 	var hook: Array = s.parts.sabbath.on_end; if not _rest_over in hook: hook.append(_rest_over)
 	game = g; phase = "call"; time_left = G.call; _add(p); _tell()
-## The wheel, the back of a serpent and the ring belong to the game: nobody gets in or out by themselves. Their machine has shown it already
+## The wheel, the back of a serpent and the ring belong to the game: nobody gets in or out by themselves, nor on a chariot. Their machine has shown it already
 ## and hears here how it is.
 func refuses(p: Sim.P, act: String, a: Array) -> bool:
-	if not plays(p) or act not in ["enter", "exit", "mount", "dismount"]: return false
+	if not plays(p) or act not in ["enter", "exit", "mount", "dismount", "chariot_ride"]: return false
 	var e: Sim.Ent = s.ents.get(who[p.peer].ent)
 	if e: _seat(p, e)
 	elif act == "enter" and a: s.emit.call("drive", [0, Vector2.ZERO, 0.0, a[0]], p.peer)

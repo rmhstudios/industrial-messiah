@@ -12,10 +12,12 @@ const NONE: u32 = u32::MAX;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
-enum Kind { Belt, Splitter, Sorter, Tunnel, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Seller, Wind, Solar, Burner, Other }
+enum Kind { Belt, Splitter, Sorter, Tunnel, Hub, Crate, Port, Pad, Derrick, Miner, Crafter, Seller, Wind, Solar, Burner, Rail, Stop, Other }
 impl Kind {
-    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, _ => Other } }
+    fn parse(s: &str) -> Kind { use Kind::*; match s { "belt" => Belt, "splitter" => Splitter, "sorter" => Sorter, "tunnel" => Tunnel, "hub" => Hub, "crate" => Crate, "port" => Port, "pad" => Pad, "derrick" => Derrick, "miner" => Miner, "crafter" => Crafter, "seller" => Seller, "wind" => Wind, "solar" => Solar, "burner" => Burner, "track" => Rail, "stop" => Stop, _ => Other } }
     fn belt(self) -> bool { (self as u8) < 4 }
+    /// Fills its tile and does nothing by itself.
+    fn bare(self) -> bool { self.belt() || self == Kind::Rail }
 }
 
 struct Recipe { time: f32, input: Vec<(u8, i32)>, output: Vec<(u8, i32)> }
@@ -54,7 +56,8 @@ impl NativeFactory {
         let b = &self.b[*self.slot_of.get(&id)? as usize]; let s = self.mach(id).map_or(1.0, |m| self.m[m].size as f32); Some((b.x as f32 * 2.0 + s, b.y as f32 * 2.0 + s, s))
     }
     pub fn safe(&self, id: i64) -> bool { self.mach(id).is_some_and(|m| self.m[m].safe) }
-    pub fn beltlike(&self, id: i64) -> bool { self.slot_of.get(&id).is_some_and(|&s| self.b[s as usize].kind.belt()) }
+    /// So low that one steps over it, as `Factory.low`: belts and the track of the chariots.
+    pub fn low(&self, id: i64) -> bool { self.slot_of.get(&id).is_some_and(|&s| self.b[s as usize].kind.bare()) }
     fn best(&self, x: f32, z: f32, d: impl Fn(&Mach, f32, f32, f32) -> Option<f32>) -> i64 {
         let (mut best, mut bd) = (0, f32::MAX); for m in &self.m { let b = &self.b[m.slot as usize]; let (cx, cz) = ((b.x * 2 + m.size) as f32, (b.y * 2 + m.size) as f32); if let Some(q) = d(m, cx, cz, (cx - x).hypot(cz - z)) { let id = self.id_of[m.slot as usize]; if q < bd || q == bd && id < best { bd = q; best = id; } } } best
     }
@@ -80,9 +83,9 @@ impl NativeFactory {
             if b.kind.belt() { self.b[s as usize].next = self.at(b.x + d.0, b.y + d.1); }
         }
         for mi in 0..self.m.len() {
-            let (s, n) = (self.m[mi].slot as usize, self.m[mi].size); let (x, y) = (self.b[s].x, self.b[s].y); let mut outs = vec![];
+            let (s, n) = (self.m[mi].slot as usize, self.m[mi].size); let (x, y) = (self.b[s].x, self.b[s].y); let mut outs = vec![]; let only = (self.b[s].kind == Kind::Stop).then(|| (self.b[s].rot + 1) % 4);
             for k in 0..n { for (dx, dy, r) in [(n, k, 0u8), (k, n, 1), (-1, k, 2), (k, -1, 3)] {
-                let o = self.at(x + dx, y + dy); if o == NONE || !self.b[o as usize].kind.belt() { continue; } let q = &self.b[o as usize];
+                if only.is_some_and(|q| q != r) { continue; } let o = self.at(x + dx, y + dy); if o == NONE || !self.b[o as usize].kind.belt() { continue; } let q = &self.b[o as usize];
                 // A conveyor that leads away. Or one that begins here and runs along the side: it was meant for this machine.
                 let begins = || q.kind == Kind::Belt && q.rot != (r + 2) % 4 && { let d = DIRS[q.rot as usize]; self.at(q.x - d.0, q.y - d.1) == NONE } && !(0..4).any(|i| { let f = self.at(q.x + DIRS[i].0, q.y + DIRS[i].1); f != NONE && self.b[f as usize].kind.belt() && (self.b[f as usize].next == o || self.b[f as usize].kind == Kind::Splitter) });
                 if q.rot == r || begins() { outs.push(o); }
@@ -107,6 +110,7 @@ impl NativeFactory {
             }
             let b = &mut self.b[i]; b.item = item; b.prog = 0.0; b.from = from; return true;
         }
+        if k == Kind::Rail || k == Kind::Stop && (from == NONE || !self.left_of(i, from as usize) || ![0, item].contains(&self.b[i].filter)) { return false; }
         let m = &mut self.m[self.mach_of[i] as usize]; let it = item as usize;
         match k {
             Kind::Crafter => {
@@ -117,9 +121,14 @@ impl NativeFactory {
             }
             Kind::Hub => { if self.storage[it] >= self.cap { return false; } self.storage[it] += 1; true }
             Kind::Crate | Kind::Seller => { if m.total >= m.cap { return false; } m.inv[it] += 1; m.total += 1; true }
+            Kind::Stop => { if m.total >= m.cap || m.acc < 1.0 { return false; } m.acc -= 1.0; m.inv[it] += 1; m.total += 1; true }
             Kind::Burner => { if item != m.burn || m.inv[it] >= 20 { return false; } m.inv[it] += 1; true }
             _ => false,
         }
+    }
+    /// Whether a conveyor lies on the left of a stop that looks at its track.
+    fn left_of(&self, stop: usize, belt: usize) -> bool {
+        let (a, b) = (&self.b[stop], &self.b[belt]); let n = self.m[self.mach_of[stop] as usize].size; b.kind.belt() && match (a.rot + 3) % 4 { 0 => b.x == a.x + n, 1 => b.y == a.y + n, 2 => b.x == a.x - 1, _ => b.y == a.y - 1 }
     }
     fn emit(&mut self, mi: usize, item: u8) -> bool {
         let n = self.m[mi].outs.len() as u32; let (rr, slot) = (self.m[mi].rr, self.m[mi].slot);
@@ -201,7 +210,7 @@ impl NativeFactory {
         let nb = Bld { prog: 0.0, speed: n[1], next: NONE, link: NONE, from: NONE, x, y, kind: k, item: 0, rot: rot as u8, filter: 0 };
         let s = if let Some(s) = self.free.pop() { self.b[s as usize] = nb; s } else { self.b.push(nb); self.id_of.push(0); self.entry.push(false); self.rrs.push(0); self.mach_of.push(NONE); self.live.push(false); self.slow.push(1.0); self.b.len() as u32 - 1 };
         let i = s as usize; self.slow[i] = 1.0; self.id_of[i] = id; self.live[i] = true; self.rrs[i] = 0; self.mach_of[i] = NONE; self.slot_of.insert(id, s); let sz = n[0] as i32;
-        if !k.belt() {
+        if !k.bare() {
             self.mach_of[i] = self.m.len() as u32;
             self.m.push(Mach { slot: s, size: sz, power: n[2], rate: n[3], cap: if k == Kind::Seller { 40 } else { n[4] as i32 }, recipe: -1, product: n[5] as u8, burn: n[6] as u8, busy: false, active: false, rr: 0, acc: 0.0, timer: 0.0, idle: 0.0, still: 0.0, load: 1.0, inv: vec![0; self.items], out: vec![0; self.items], outs: vec![], total: 0, prey: n.get(7).copied().unwrap_or(1.0), lure: n.get(8).copied().unwrap_or(1.0), safe: n.get(9).is_some_and(|v| *v > 0.0), air: n.get(10).copied().unwrap_or(0.0), pace: 1.0, gift: 0.0, luck: 0.0, hinder: 1.0 });
         }
@@ -245,11 +254,11 @@ impl NativeFactory {
         }
         PackedInt32Array::from(v)
     }
-    /// Those of these thorns that go: no stream is left under them, a grove stands within `reach` or one of `by`, flat [x, z, reach].
+    /// Those of these thorns that go: no stream is left under them, a grove stands within `reach` or one of `by`, flat [x, z, reach]. Of all of them, or only one part, always the same for the same thorn.
     #[func]
-    fn cleared(&mut self, thorns: PackedInt32Array, reach: f32, by: PackedFloat32Array) -> PackedInt32Array {
+    fn cleared(&mut self, thorns: PackedInt32Array, reach: f32, by: PackedFloat32Array, part: i64, of: i64) -> PackedInt32Array {
         if self.topo { self.rebuild(); } let near = |x: f32, z: f32| self.groves.iter().any(|g| (g.0 - x).powi(2) + (g.1 - z).powi(2) <= reach * reach) || by.as_slice().chunks_exact(3).any(|q| (q[0] - x).powi(2) + (q[1] - z).powi(2) < q[2] * q[2]);
-        PackedInt32Array::from(thorns.as_slice().iter().copied().filter(|&id| self.slot_of.get(&(id as i64)).map(|&s| &self.b[s as usize]).is_none_or(|b| b.kind != Kind::Belt || near((b.x * 2 + 1) as f32, (b.y * 2 + 1) as f32))).collect::<Vec<_>>())
+        PackedInt32Array::from(thorns.as_slice().iter().copied().filter(|&id| id as i64 % of.max(1) == part && self.slot_of.get(&(id as i64)).map(|&s| &self.b[s as usize]).is_none_or(|b| b.kind != Kind::Belt || near((b.x * 2 + 1) as f32, (b.y * 2 + 1) as f32))).collect::<Vec<_>>())
     }
     /// What a raider there would burn, 0: nothing.
     #[func] pub fn prey(&self, x: f32, z: f32) -> i64 { self.best(x, z, |m, _, _, d| if m.prey > 0.0 { Some(d * m.prey) } else { None }) }
@@ -267,6 +276,14 @@ impl NativeFactory {
     #[func] fn put_inv(&mut self, id: i64, item: i64, n: i64) { if let Some(m) = self.mach(id) { self.m[m].inv[item as usize] += n as i32; self.m[m].total += n as i32; } }
     #[func] fn put_out(&mut self, id: i64, item: i64, n: i64) { if let Some(m) = self.mach(id) { self.m[m].out[item as usize] += n as i32; } }
     #[func] fn put_belt(&mut self, id: i64, item: i64, prog: f32) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].item = item as u8; self.b[s as usize].prog = prog; } }
+    /// Into a store, no more than it has room for. Says how many went in.
+    #[func] fn give(&mut self, id: i64, item: i64, n: i64) -> i64 {
+        let Some(m) = self.mach(id) else { return 0 }; let m = &mut self.m[m]; if item < 1 || item as usize >= m.inv.len() { return 0; } let n = n.clamp(0, (m.cap - m.total).max(0) as i64); m.inv[item as usize] += n as i32; m.total += n as i32; n
+    }
+    /// Out of a store. -1 takes whatever there is, the first kind first. Says how many came out.
+    #[func] fn fetch(&mut self, id: i64, item: i64, n: i64) -> i64 {
+        let Some(m) = self.mach(id) else { return 0 }; let m = &mut self.m[m]; let mut left = n.max(0) as i32; for k in 1..m.inv.len() { if item == -1 || item == k as i64 { let q = m.inv[k].clamp(0, left); m.inv[k] -= q; m.total -= q; left -= q; } } n.max(0) - left as i64
+    }
     #[func] fn set_inv(&mut self, id: i64, v: PackedInt32Array) { if let Some(m) = self.mach(id) { self.m[m].inv = dict_vec(&v, self.items); self.m[m].total = v.as_slice().iter().sum(); } }
     #[func] fn set_out(&mut self, id: i64, v: PackedInt32Array) { if let Some(m) = self.mach(id) { self.m[m].out = dict_vec(&v, self.items); } }
     /// Conveyor contents as (item, progress).
@@ -275,7 +292,7 @@ impl NativeFactory {
     #[func] fn snapshot(&self) -> VarArray {
         let (mut bi, mut bs, mut mi, mut inv, mut out, mut st) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for i in 0..self.b.len() {
-            if !self.live[i] { continue; }
+            if !self.live[i] || self.b[i].kind == Kind::Rail { continue; }
             if self.mach_of[i] == NONE { bi.push(self.id_of[i]); bs.push(Vector2::new(self.b[i].item as f32, self.b[i].prog)); continue; }
             let m = &self.m[self.mach_of[i] as usize]; mi.push(self.id_of[i]); inv.extend_from_slice(&m.inv); out.extend_from_slice(&m.out); st.extend_from_slice(&[m.busy as i32 as f32, m.acc, m.timer, m.idle, m.rr as f32]);
         }
@@ -313,6 +330,10 @@ impl NativeFactory {
                 }
                 Kind::Pad => for _ in 0..self.m[mi].outs.len() { if self.m[mi].out[raw] > 0 && self.emit(mi, raw as u8) { self.m[mi].out[raw] -= 1; } else { break; } },
                 Kind::Crate => if self.m[mi].total > 0 { for it in 1..self.items { if self.m[mi].inv[it] > 0 && self.emit(mi, it as u8) { self.m[mi].inv[it] -= 1; self.m[mi].total -= 1; break; } } },
+                Kind::Stop => { // 5 items a second in and as many out, so that chariots pay over distance and not next door
+                    let m = &mut self.m[mi]; m.acc = (m.acc + dt * 5.0).min(2.0); m.timer = (m.timer + dt * 5.0).min(2.0);
+                    while self.m[mi].timer >= 1.0 { let Some(it) = (1..self.items).find(|&i| self.m[mi].inv[i] > 0) else { break }; if !self.emit(mi, it as u8) { break; } let m = &mut self.m[mi]; m.inv[it] -= 1; m.total -= 1; m.timer -= 1.0; }
+                }
                 Kind::Port => { let f = self.b[slot].filter; if f != 0 { for _ in 0..self.m[mi].outs.len() { if self.storage[f as usize] > self.m[mi].cap && self.emit(mi, f) { self.storage[f as usize] -= 1; } else { break; } } } }
                 Kind::Seller => {
                     let sat = self.sat; let items = self.items; let m = &mut self.m[mi]; m.timer = (m.timer + dt * 10.0 * sat).min(4.0); m.active = m.total > 0;

@@ -1,18 +1,35 @@
 #!/bin/bash
 # Stands in for Apple's shader compiler while Godot packs shaders: it starts `metal` and `metal-dsymutil` once for every variant, 2400 times, every
 # time. What was compiled before from the same source with the same flags lies in $METAL_KEPT and is copied. The rest goes to Apple and is kept too.
+# xcrun why SOURCE...: compiles once more what Apple would not, for us to read: its message with the lines it means. Says it nothing, the source itself.
 # turn.c sends Godot here, ../mac_bake.sh sets it up, ../pck.py keep fills $METAL_KEPT, docs/RENDERING.md tells more.
 apple() { "${METAL_APPLE:-/usr/bin/xcrun}" "$@"; }
+FLAGS="-sdk macosx metal -O3 -Wno-unused-variable -Wno-uninitialized -Wno-unused-function -mtargetos=macos13.0"
+why() {
+	local s=$1 still= o c l; o=$(mktemp); case $s in *i.metal) still=-fpreserve-invariance;; esac
+	echo "== ${s##*/}: $(wc -l < "$s" | tr -d ' ') lines. ${FLAGS#*metal } $still"
+	apple $FLAGS $still -fmetal-math-mode=fast "$s" -o "$o" > "$o.said" 2>&1; c=$?; echo "metal: exit code $c, $(wc -c < "$o" | tr -d ' ') bytes"; head -c 6000 "$o.said"
+	for l in $(sed -nE 's/^.*:([0-9]+):[0-9]+: (fatal )?error.*/\1/p' "$o.said" | sort -nu | head -8); do echo "-- line $l"; awk -v l="$l" 'NR >= l-3 && NR <= l+3 { print NR ": " substr($0, 1, 400) }' "$s"; done
+	if [ $c = 0 ]; then apple -sdk macosx metal-dsymutil --remove-source "$o" 2>&1 | head -c 2000; echo "metal-dsymutil: exit code ${PIPESTATUS[0]}, $(wc -c < "$o" | tr -d ' ') bytes"; fi
+	if ! grep -q error "$o.said"; then
+		for l in -O2 -O1 -O0; do rm -f "$o"; apple ${FLAGS/-O3/$l} $still -fmetal-math-mode=fast "$s" -o "$o" 2>&1 | head -c 1000; echo "with $l: exit code ${PIPESTATUS[0]}, $(cat "$o" 2> /dev/null | wc -c | tr -d ' ') bytes"; done
+		apple $FLAGS $still -fmetal-math-mode=fast -v "$s" -o "$o" 2>&1 | head -c 6000; echo "the source, for base64 -d | gunzip:"; gzip -9c < "$s" | base64 | tr -d '\n' | fold -w 4000; echo
+	fi
+	rm -f "$o" "$o.said"
+}
+if [ "$1" = why ]; then shift; for s; do why "$s"; done; exit; fi
 a=("$@"); n=$#; out=${a[n-1]}
 if [ "${a[2]}" = metal-dsymutil ] && [ -e "$METAL_KEPT/clean/${out##*/}" ]; then exit 0; fi
-FLAGS="-sdk macosx metal -O3 -Wno-unused-variable -Wno-uninitialized -Wno-unused-function -mtargetos=macos13.0"; still=; [ "${a[8]}" = -fpreserve-invariance ] && still=1
+still=; [ "${a[8]}" = -fpreserve-invariance ] && still=1
 if [ "$n" -lt 12 ] || [ "${a[*]:0:n-3}" != "$FLAGS${still:+ -fpreserve-invariance} -fmetal-math-mode=fast" ] || [ "${a[n-2]}" != -o ]; then
 	[ "${a[2]}" = metal ] && echo "${a[*]:0:n-3}" >> "$METAL_KEPT/other"; apple "$@"; exit
 fi
 src=${a[n-3]}; k=$(openssl dgst -sha256 < "$src") || exit 1; k=$METAL_KEPT/${k##* }${still:+i}
 if [ -s "$k" ]; then cp "$k" "$out" || exit 1; echo >> "$METAL_KEPT/again"
 else
-	apple "$@" && apple -sdk macosx metal-dsymutil --remove-source "$out" || exit 1
+	i=$(ls -i "$out" 2> /dev/null); apple "$@" && apple -sdk macosx metal-dsymutil --remove-source "$out" || exit 1
+	[ -s "$out" ] || { echo "Apple's compiler reports no mistake, and made nothing of ${src##*/}"; exit 1; }
+	[ -z "$i" ] || [ "$i" = "$(ls -i "$out")" ] || echo "Apple's compiler put a new file in the place of ${out##*/}, and Godot reads the old one"
 	echo >> "$METAL_KEPT/new"; cp "$out" "$k.$$" && mv "$k.$$" "$k"
 fi
 mkdir -p "$METAL_KEPT/clean"; : > "$METAL_KEPT/clean/${out##*/}"

@@ -5,6 +5,7 @@ class_name Land extends Part
 
 const D := Data.LAND
 const SLICES := 20; const CELLS := 65536
+const PARTS := 10                 ## of the thorns, one looked at with every tick
 const MOST := 400                 ## cells in one message, 1200 bytes
 var nat := NativeLand.new()
 var thorns := {}                  ## stream id -> true
@@ -12,7 +13,7 @@ var told := false                 ## they know what thorns are
 var away := false                 ## and that pilgrims stay away
 var _begun := false; var _still := false; var _saved := PackedByteArray()
 var _slice := 0; var _dry := PackedInt32Array(); var _found := PackedInt32Array()   ## streams that thorns may grow over, by the last whole round and by the one under way
-var _digs := PackedFloat32Array(); var _due := 0.0; var _rng := RandomNumberGenerator.new()
+var _digs := PackedFloat32Array(); var _by := PackedFloat32Array(); var _had := []; var _due := 0.0; var _rng := RandomNumberGenerator.new()
 
 ## The first time anybody asks. A new world and one from before all this begin with land at rest, any other as it was left.
 func _open() -> void:
@@ -47,6 +48,7 @@ func tick(_dt: float) -> void:
 		1: _feel()
 		2: _count()
 	if not _still: nat.tend(_slice, s.spice.nat, s.fac.nat, s.spice.fraction(), _digs, D.heal / maxf(0.01, s.mod("land_heal")), D.wither, not s.resting())
+	if thorns: clear(Array(s.fac.nat.cleared(PackedInt32Array(thorns.keys()), D.grove.reach, _balms(), _slice % PARTS, PARTS)))
 	_found.append_array(_streams(_slice, SLICES)); _slice = (_slice + 1) % SLICES; if _slice == 0: _dry = _found; _found = PackedInt32Array()
 
 # ---------------------------------------------------------------- pilgrims
@@ -67,20 +69,22 @@ static func reach(all: Array, at: Vector2, way: Vector2, most: int) -> Array:
 	var l := all.map(func(q): return [at.distance_to(q[1]), q[0], way.dot(at.direction_to(q[1]))]).filter(func(q): return q[0] <= D.thorn.reach and (q[2] > D.thorn.arc or q[0] < 0.5))
 	l.sort_custom(func(a, b): return a[0] < b[0]); return l.slice(0, most).map(func(q): return q[1])
 func second() -> void:
-	_open(); var by := _balms(); if thorns: clear(Array(s.fac.nat.cleared(PackedInt32Array(thorns.keys()), D.grove.reach, by)))
-	if s.resting(): return
+	_open(); if s.resting(): return
 	_due += _dry.size() / float(D.thorn.per) / float(D.thorn.every); if _due < 1.0: return
 	_due -= 1.0; if thorns.size() >= floori(_dry.size() * float(D.thorn.most)): return
+	var by := _balms()
 	for i in 8:
 		var id := _dry[_rng.randi() % _dry.size()]; if thorns.has(id): continue
-		if s.fac.nat.cleared(PackedInt32Array([id]), D.grove.reach, by): return   # it would go at once, or the stream is gone since the round
+		if s.fac.nat.cleared(PackedInt32Array([id]), D.grove.reach, by, 0, 1): return   # it would go at once, or the stream is gone since the round
 		_thorn(id); s.emit.call("thorns", [PackedInt32Array([id]), PackedInt32Array()], 0)
 		if not told: told = true; s.toast("Thorns grow over your streams. One blow clears them")
 		return
 ## Balms that have power, flat [x, z, reach]. Not `fac.sat`: that is 0.12 even where nothing gives power.
 func _balms() -> PackedFloat32Array:
-	var r := PackedFloat32Array(); if s.fac.gen > s.fac.draw * 0.1: for b: Factory.B in s.fac.of("repair"): var c := b.center(); r.append_array([c.x, c.y, b.def.range])
-	return r
+	if s.fac.gen <= s.fac.draw * 0.1: return PackedFloat32Array()
+	var l := s.fac.of("repair"); if l == _had: return _by
+	_had = l.duplicate(); _by = PackedFloat32Array(); for b: Factory.B in l: var c := b.center(); _by.append_array([c.x, c.y, b.def.range])   # asked with every tick, so only when one came or went
+	return _by
 ## Streams that thorns may grow over: all of them, or one part of a round.
 func _streams(part := 0, of := 1) -> PackedInt32Array: return s.fac.nat.dry_streams(nat, D.dry, part, of)
 func _thorn(id: int) -> void: thorns[id] = true; s.fac.hinder(id, "thorn", D.thorn.pace)

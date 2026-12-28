@@ -5,7 +5,6 @@ class_name Plagues extends Part
 const D := Data.PLAGUE
 const FAR := 150.0; const LANDED := 5.0; const NEAR := 25.0   ## metres from which the cloud comes. Seconds it sits before anything drives it, metres within which that is somebody's doing
 const APART := 25.0; const DEEP := 0.3; const SPAN := 700.0   ## springs: metres from each other, under the water, and from home
-const PAY := 600.0                ## seconds the crew's earnings are counted over
 const MANY := 10                  ## streams with goods on them, or frogs find nothing to sit on
 const FLING := 3.0                ## metres a jawbone reaches among frogs
 const HEAD := 3.0; const SHORE := 3.0; const MAST := 8.0      ## metres to a friend's head, to the water, to a trade mast
@@ -14,11 +13,11 @@ const WORDS := {   ## what is read before one comes, what to do about it, and it
 	locusts = ["Locusts", "They covered the face of the whole earth, so that the land was darkened.", "Smoke, a ram's horn or a blade drives them off", "The locusts are gone"],
 	darkness = ["Darkness", "And there was a thick darkness in all the land.", "Seven burning lampstands near home end it", "It is light"],
 	blood = ["Blood", "And all the waters that were in the river were turned to blood.", "Cast bitter wood into the three springs. Any tree has it, and the trade mast", "The waters are healed"]}
-var now := {}                     ## the plague that is here or announced: {kind, on, t, rate, cloud, driven, blows, fourth, springs, cut, wood, deeds}. rate: what the crew earned in a second when it was announced, so that what is sold meanwhile pays nothing on top
+var now := {}                     ## the plague that is here or announced: {kind, on, t, rate, cloud, driven, blows, fourth, springs, cut, wood, deeds}
 var frogs := []                   ## {i, at, by, x, z}: number, the stream it sits on or 0, whose hands it is in or 0, where it was last
 var heads := {}                   ## peer -> {i, t, by}: a frog on a friend's head, seconds left, who set it there
-var wait := -1.0; var last := ""; var samples := []   ## seconds until the next, below zero: not drawn yet. The one before. [when, earned until then], once a minute
-var _since := {}; var _due := 0.0; var _held := {}; var _dark := false; var _hunger := {}   ## peer -> when they came. Seconds to the next sample. id -> the cause we slow it for. Pens -> how hungry they were
+var wait := -1.0; var last := ""   ## seconds until the next, below zero: not drawn yet. The one before
+var _since := {}; var _held := {}; var _dark := false; var _hunger := {}   ## peer -> when they came.  id -> the cause we slow it for. Pens -> how hungry they were
 var _springs := []; var _looked := Vector2.INF
 
 func joined(p: Sim.P) -> void: _since[p.peer] = s.time
@@ -31,7 +30,6 @@ func _reach(p: Sim.P, at: Vector2, metres: float) -> bool: return p.p2().distanc
 # ---------------------------------------------------------------- when
 func second() -> void:
 	if s.resting(): return
-	_due -= 1.0; if _due <= 0.0: _due = 60.0; samples.append([s.time, s.stats.get("earned", 0.0)]); if samples.size() > 11: samples.pop_front()
 	if now.is_empty(): _waiting(); return
 	now.t -= 1.0
 	if not now.on:
@@ -64,8 +62,8 @@ func _come() -> void:
 	s.emit.call("plague", [now.kind, 2, 0.0, []], 0); now = {}; wait = _draw()
 func begin(kind: String, omen := false) -> void:
 	if not D.names.has(kind) or kind == "blood" and _waters().is_empty(): return
-	var w: Array = WORDS[kind]; frogs = []; var rate: float = now.rate if now and not now.on and not omen else _rate()
-	now = {kind = kind, on = not omen, t = float(D.omen if omen else D[kind].last), rate = rate, cloud = {}, driven = 0, blows = 0, fourth = "", springs = [], cut = {}, wood = {}, deeds = {}}
+	var w: Array = WORDS[kind]; frogs = []
+	now = {kind = kind, on = not omen, t = float(D.omen if omen else D[kind].last), cloud = {}, driven = 0, blows = 0, fourth = "", springs = [], cut = {}, wood = {}, deeds = {}}
 	if omen: _apply(); s.emit.call("plague", [kind, 0, now.t, [w[0], w[1]]], 0); return
 	s.emit.call("plague", [kind, 1, now.t, []], 0); s.toast(w[2], "worm")
 	match kind:
@@ -79,10 +77,8 @@ func finish(answered: bool) -> void:
 	var was := now; var kind: String = was.kind; var most := _most(); now = {}; last = kind; wait = _draw(); _hunger.clear(); _apply()
 	if frogs: frogs = []; _told()
 	s.emit.call("plague", [kind, 3 if answered else 2, 0.0, []], 0); if not was.on: return
-	var pay: float = was.rate * D.wages if answered else 0.0; s.credits += pay
-	s.toast("%s%s%s" % [WORDS[kind][3], ", by the hand of " + most if answered and most != "" and s.players.size() > 1 else "", "   ◎ " + Data.fmt(pay) if pay >= 1.0 else ""], "good" if answered else "info"); s.happen("plague", most, [pay, kind])
-## What the crew earns in a second, over the last ten minutes.
-func _rate() -> float: return maxf(0.0, s.stats.get("earned", 0.0) - samples[0][1]) / maxf(PAY, s.time - samples[0][0]) if samples else 0.0
+	var won := answered and most != ""; if won: s.parts.games.crown(most)
+	s.toast(WORDS[kind][3] + ("" if not won else ". %s a wreath" % (most + " wears" if s.players.size() > 1 else "You wear")), "good" if answered else "info"); s.happen("plague", most, [kind])
 func _deed(who: String) -> void: if who != "": now.deeds[who] = now.deeds.get(who, 0) + 1
 ## Who did most, and first.
 func _most() -> String:
@@ -292,8 +288,8 @@ func hello(_p: Sim.P) -> Dictionary:
 
 # ---------------------------------------------------------------- saves
 func keep() -> Dictionary:
-	if now.is_empty() and wait < 0.0 and last == "" and samples.is_empty(): return {}
-	var r := {wait = wait, last = last, samples = samples.duplicate(true), now = now.duplicate(true)}
+	if now.is_empty() and wait < 0.0 and last == "": return {}
+	var r := {wait = wait, last = last, now = now.duplicate(true)}
 	if now: r.now.frogs = frogs.map(func(f): return [f.at, f.x, f.z]) + heads.keys().map(func(k): return [0, s.players[k].pos.x, s.players[k].pos.z])
 	return r
 static func _num(x: Variant, low: float, high: float, other: float) -> float: return clampf(x, low, high) if (x is float or x is int) and is_finite(x) else other
@@ -302,14 +298,13 @@ static func _names(x: Variant, most: int) -> Dictionary:
 	var r := {}; if x is Dictionary: for k in x: if k is String and (x[k] is int or x[k] is float) and x[k] > 0: r[k] = mini(int(x[k]), most)
 	return r
 func take(d: Dictionary) -> void:
-	now = {}; frogs = []; heads = {}; samples = []; _hunger.clear(); wait = _num(d.get("wait"), -1.0, D.every.y, -1.0); last = d.last if d.get("last") is String and D.names.has(d.last) else ""
-	if d.get("samples") is Array: for q in d.samples: if q is Array and q.size() == 2 and _num(q[0], 0.0, s.time, -1.0) >= 0.0 and _num(q[1], 0.0, INF, -1.0) >= 0.0: samples.append([float(q[0]), float(q[1])])
+	now = {}; frogs = []; heads = {}; _hunger.clear(); wait = _num(d.get("wait"), -1.0, D.every.y, -1.0); last = d.last if d.get("last") is String and D.names.has(d.last) else ""
 	var n: Dictionary = d.now if d.get("now") is Dictionary else {}; if n.get("kind") is String and D.names.has(n.kind): _again(n, n.kind)
 	_apply()
 ## The plague that was under way when the world was saved.
 func _again(n: Dictionary, kind: String) -> void:
 	var on: bool = n.on if n.get("on") is bool else true; var most: float = D[kind].last if on else D.omen
-	now = {kind = kind, on = on, t = _num(n.get("t"), 0.0, most, most), rate = _num(n.get("rate"), 0.0, INF, 0.0), cloud = {}, driven = int(_num(n.get("driven"), 0, D.locusts.driven - 1, 0)), blows = int(_num(n.get("blows"), 0, D.locusts.swings, 0)), fourth = n.fourth if n.get("fourth") is String else "", springs = [], cut = {}, wood = _names(n.get("wood"), D.blood.carry), deeds = _names(n.get("deeds"), 1000)}
+	now = {kind = kind, on = on, t = _num(n.get("t"), 0.0, most, most), cloud = {}, driven = int(_num(n.get("driven"), 0, D.locusts.driven - 1, 0)), blows = int(_num(n.get("blows"), 0, D.locusts.swings, 0)), fourth = n.fourth if n.get("fourth") is String else "", springs = [], cut = {}, wood = _names(n.get("wood"), D.blood.carry), deeds = _names(n.get("deeds"), 1000)}
 	if not on: return
 	match kind:
 		"frogs":

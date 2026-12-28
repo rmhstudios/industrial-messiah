@@ -10,3 +10,4 @@ shader_parameter/lift = 1.0
 shader_parameter/thick = 1.0
 shader_parameter/high = 0.0
 shader_parameter/yaw = 0.0
+shader_parameter/off = Vector2(0, 0)

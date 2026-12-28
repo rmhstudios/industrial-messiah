@@ -3757,13 +3757,18 @@ func test_plague_ends() -> void:
 		var before: Array = look.call(); var all := f.all.size(); q.begin(kind); ok(look.call() != before or kind == "locusts", "%s: harm" % kind); said.clear(); f.nat.set_mstate(f.of("worm_pen")[0].id, PackedFloat32Array([0, 0, 0, 100, 0]))
 		s.storage.erase("plate"); var had: Dictionary = s.storage.duplicate(); var t := 0; while q.now and t < 700: run(s, 1.0); t += 1
 		ok(absi(t - last[kind]) <= 1, "%s: by itself after %d s" % [kind, t]); ok(told_(said, "plague")[-1][1].slice(0, 2) == [kind, 2] and look.call() == before, "%s: as before" % kind); ok(f.all.size() == all and s.storage == had, "%s: nothing is lost: %d of %d" % [kind, f.all.size(), all])
-		var end: Array = told.told.filter(func(h): return h[0] == "plague"); ok(end == [["plague", "", [0.0, kind]]], "told once: %s" % [end])
-		# answered, for what the crew earns in that time: 10 a second here
-		for m in 11: s.time += 60.0; s.stats.earned = s.stats.get("earned", 0.0) + 600.0; q.second(); q._due = 0.0; q.second()
-		s.stats.earned = 1e5; q.samples = [[s.time - 600.0, 1e5 - 6000.0]]; q.begin(kind, true); s.stats.earned += 1e5; q.begin(kind); q.now.deeds = {A = 1, B = 2}; told.told.clear(); said.clear(); s.stats.earned += 1e6; var purse := s.credits; q.finish(true)   # what is sold from the omen on pays nothing on top
-		ok(absf(s.credits - purse - P.wages * 10.0) < 1.0 and s.stats.earned == 1.2e6, "%s: wages: %.0f" % [kind, s.credits - purse]); ok(told_(said, "plague")[-1][1].slice(0, 2) == [kind, 3] and look.call() == before, "%s: answered" % kind)
-		end = told.told.filter(func(h): return h[0] == "plague"); ok(end.size() == 1 and end[0][1] == "B" and end[0][2][1] == kind and absf(end[0][2][0] - P.wages * 10.0) < 1.0, "who did most: %s" % [end]); ok(toasts_(said).back().contains(", by the hand of B") and toasts_(said).back().contains("◎"), toasts_(said).back()); s.leave(2)
-		q.samples = []; q.begin(kind); said.clear(); q.finish(true); ok(not toasts_(said).back().contains("hand of") and not toasts_(said).back().contains("◎"), "alone and without earnings: %s" % toasts_(said).back()); q.samples = [[s.time - 2.0, s.stats.earned - 6000.0]]; ok(absf(q._rate() - 10.0) < 0.01, "one sale after two seconds is no rate: %.1f" % q._rate()); ok(b.name == "B" and p.name == "A", "both")
+		var end: Array = told.told.filter(func(h): return h[0] == "plague"); ok(end == [["plague", "", [kind]]], "told once: %s" % [end])
+		# answered: no talents, but whoever did most wears a wreath
+		s.stats.earned = 1e5; q.begin(kind); q.now.deeds = {A = 1, B = 2}; told.told.clear(); said.clear(); var purse := s.credits; var g: Games = s.parts.games; ok(g.wreaths.is_empty(), "none for one that ended by itself"); q.finish(true)
+		ok(s.credits == purse and s.stats.earned == 1e5, "%s: it pays nothing" % kind); ok(told_(said, "plague")[-1][1].slice(0, 2) == [kind, 3] and look.call() == before, "%s: answered" % kind); ok(g.wreaths == {B = 7} and s.slow_state().parts.games == {wreaths = ["B"]}, "until the seventh day: %s" % [g.wreaths])
+		ok(told.told == [["plague", "B", [kind]]], "who did most, and no game was won: %s" % [told.told]); ok(told_(said, "game_end").is_empty() and toasts_(said).back().ends_with(". B wears a wreath"), toasts_(said).back())
+		s.leave(2); run(s, 2.0); ok(g.wreaths == {B = 7} and s.join(2, "B").name == "B" and s.slow_state().parts.games.wreaths == ["B"], "it waits for whoever has left"); s.leave(2)
+		q.begin(kind); q.now.deeds = {A = 1}; said.clear(); q.finish(true); ok(toasts_(said).back().ends_with(". You wear a wreath") and g.wreaths.has("A"), "alone, too: %s" % toasts_(said).back()); g.wreaths.clear()
+		q.begin(kind); said.clear(); q.finish(true); ok(g.wreaths.is_empty() and toasts_(said).back() == Plagues.WORDS[kind][3], "nobody's doing: %s" % toasts_(said).back()); ok(p.name == "A", "both")
+	# one wreath each, and the later end counts
+	var s := sim(); works(s); var q = s.parts.plagues; var g: Games = s.parts.games; s.raid_t = 1e9; var won := func(day: int, clock: float) -> int: s.days = day - 1; s.clock = clock; q.begin("darkness"); q.now.deeds = {A = 1}; q.finish(true); run(s, 1.1); return g.wreaths.get("A", 0)
+	g.wreaths.A = 7; ok(won.call(3, 0.5) == 7, "from a game and from a plague alike"); ok(won.call(7, 0.2) == 14, "not one that withers within minutes"); g.wreaths.clear(); s.parts.sabbath.asked = 0; ok(won.call(7, 0.5) == 14, "on the seventh day, before the question"); s.parts.sabbath.asked = 7; ok(won.call(7, 0.5) == 14, "and after it")
+	ok(again_(s).parts.games.wreaths == {A = 14}, "kept"); s.days = 13; s.clock = 0.2699; run(s, 1.1); ok(g.wreaths.is_empty(), "withered")
 
 func test_plague_save() -> void:
 	for kind: String in ["frogs", "locusts", "darkness", "blood"]:
@@ -3779,8 +3784,8 @@ func test_plague_save() -> void:
 			"darkness": ok(t.sunlight() == 0.0, "dark")
 			"blood": ok(t.foul and r.state().n == 1 and r.state().wood == {1: 10} and r.state().springs == q.state().springs, "springs and wood: %s" % r.state()); t.players[1].pos = t.terrain.at(Vector2(200, 200)); t.request(1, "wood_cut", [203.0, 200.0]); ok(r.state().wood == {1: 10}, "that tree is cut")
 		ok(t.welcome(1).parts.plagues.kind == kind and t.welcome(1).parts.plagues.say == Plagues.WORDS[kind][2], "who joins sees it, and what to do")
-		var u := sim(); works(u); u.stats.earned = 9e4; u.parts.plagues.samples = [[u.time - 1.0, 0.0]]; u.parts.plagues.begin(kind, true); u = Sim.from_save(bytes_to_var(var_to_bytes(u.to_save()))); u.join(1, "A"); var hi: Dictionary = u.welcome(1).parts.plagues; ok(not hi.on and hi.omen == Plagues.WORDS[kind].slice(0, 2) and not hi.has("say") and u.parts.plagues.now.rate == 150.0, "nor is an omen lost, nor what it pays: %s" % hi)
-		for bad: Variant in [{now = 5, wait = "x", samples = {}}, {}, {now = {}}, {now = {kind = "hail", on = true}}, {now = {kind = kind}, last = 3, samples = [1, [2], ["a", 1.0], [NAN, 1.0]], wait = INF}, {now = {kind = kind, on = 1, t = NAN, frogs = [1, [2], ["x", 0, 0]], cloud = 7, driven = "a", blows = [], springs = [[1]], cut = {}, wood = [3], deeds = {a = "b", c = 4}}},
+		var u := sim(); works(u); u.parts.plagues.begin(kind, true); u = Sim.from_save(bytes_to_var(var_to_bytes(u.to_save()))); u.join(1, "A"); var hi: Dictionary = u.welcome(1).parts.plagues; ok(not hi.on and hi.omen == Plagues.WORDS[kind].slice(0, 2) and not hi.has("say"), "nor is an omen lost: %s" % hi)
+		for bad: Variant in [{now = 5, wait = "x"}, {}, {now = {}}, {now = {kind = "hail", on = true}}, {now = {kind = kind}, last = 3, wait = INF}, {now = {kind = kind, on = 1, t = NAN, frogs = [1, [2], ["x", 0, 0]], cloud = 7, driven = "a", blows = [], springs = [[1]], cut = {}, wood = [3], deeds = {a = "b", c = 4}}},
 				{now = {kind = kind, on = true, t = 1e9, frogs = [[99999, 1e9, NAN]], cloud = {at = Vector2(NAN, 0), to = 1}, springs = {}, cut = [1], wood = {A = -5, B = 1e9}, deeds = 1}}]:
 			r.take(bad); run(t, 1.2); ok(r.state() == {} or r.state().left <= Data.PLAGUE[kind].last, "strange: %s" % r.state())
 		r.take({}); ok(r.now == {} and t.fac.hindered.is_empty() and not t.foul and t.mod("sun") == 1.0 and not t.fac.horn_anywhere, "nothing is left")

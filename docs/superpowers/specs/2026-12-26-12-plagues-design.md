@@ -5,7 +5,7 @@
 **Approaches.** More raid kinds (same answer), random breakdowns (annoyance), **four plagues, each with its own sight, its own effect and its own answer** (chosen). Four and no more: each must be learnt.
 
 ## When
-From rank 4, only while somebody has been on for 10 minutes. Every 80 to 110 minutes of play one comes, never the same twice running, never during a raid, a Sabbath, a game or another plague. 60 s before, an omen says which: a sky, a sound, one line of scripture. It ends when it is answered, or by itself. `rules.plagues` switches them off. None destroys a building, none takes goods.
+From rank 4, only while somebody has been on for 10 minutes. Every 80 to 110 minutes of play one comes, never the same twice running, never during a raid, a Sabbath, a game or another plague. 60 s before, an omen says which: a sky, a sound, one line of scripture. It ends when it is answered, or by itself. Whether to rest on the seventh day is asked after a plague, not in the middle of one, and an omen keeps away from that question and from the first minute after the rest. A game takes the frogs out of the hands, one on a head may stay. `rules.plagues` switches them off. None destroys a building, none takes goods.
 
 | | What happens | Answer | By itself |
 |---|---|---|---|
@@ -18,10 +18,10 @@ From rank 4, only while somebody has been on for 10 minutes. Every 80 to 110 min
 
 **Frogs in the pack.** They are not items. Hands full of frogs can do nothing else. A frog may be put on a friend's head: it stays 60 s and croaks. That is a prank, by the rules.
 
-**Reward**: an answered plague gives the crew 6 minutes of wages at the present rate of earning, and a line in the chronicle by who did most.
+**Reward**: thanks, no talents. Whoever did most against an answered plague wears the wreath of the games until the next seventh day, alone in a world as well, and the chronicle names them. A plague that ends by itself, or that nobody by name has ended, gives none.
 
 ## Balance
-The bot answers each after 3 minutes. The campaign may become at most 4 % longer.
+The bot answers each after 3 minutes. The campaign may become at most 4 % longer, and on average no shorter. What a plague costs is worth some 20 seconds of earning, so any pay beyond half a minute made campaigns shorter than without plagues, and there is no room left under them: see `docs/BALANCE.md`.
 
 ## Tests
 Timing and exclusions. Frog blocks exactly its stream, its removal frees it, removing the stream moves the frog. Locust output. Lampstands counted only with power. Water kinds. Save in the middle. Each ends by its answer and by time. No building lost. Old rank 0-3 worlds see nothing. Screenshots of all four, by day.

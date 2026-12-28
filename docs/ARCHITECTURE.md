@@ -130,7 +130,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `swallowed` | | A serpent swallowed them whole |
 | `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
 | `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
-| `plague` | talents, kind | A plague is over. `who` did most against it, `""` if nobody did anything. No talents: it ended by itself |
+| `plague` | kind | A plague is over, answered or by itself. `who` did most against it, `""` if nobody did anything |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.

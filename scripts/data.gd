@@ -53,10 +53,10 @@ const VOTE_SHOWN := 6.0             ## seconds everybody may read who voted for 
 const CHRONICLE := {dusk = 0.75, lines = 4, most = 6, days = 60, again = 3, cut = 60.0, horn = 180.0, each = 5.0, names = 300, rows = 300}
 
 ## The plagues. level: from which rank on. Seconds: here: how long somebody must have been on, every: from one to the next, omen: how long it is seen before, last: how long
-## each stays by itself. wages: seconds of what the crew earns that an answered one gives. frogs: base and rank: how many, hands: at once, head: seconds on a friend's, reach: metres.
+## each stays by itself. frogs: base and rank: how many, hands: at once, head: seconds on a friend's, reach: metres.
 ## locusts: wide: metres from its middle, stay: seconds in one place, speed: m/s, gives: what is left of what a flower or lily gives under them, bush: metres of its smoke, swings: that drive them, driven: times until they leave.
 ## darkness: sight: metres, light: metres round a lampstand, stands: that end it, near: metres from home. blood: springs, wood: for each, carry: at most, price: talents, reach: metres.
-const PLAGUE := {names = {frogs = "frogs", locusts = "locusts", darkness = "thick darkness", blood = "blood"}, level = 4, here = 600.0, every = Vector2(4800, 6600), omen = 60.0, wages = 360.0,
+const PLAGUE := {names = {frogs = "frogs", locusts = "locusts", darkness = "thick darkness", blood = "blood"}, level = 4, here = 600.0, every = Vector2(4800, 6600), omen = 60.0,
 	frogs = {last = 600.0, base = 6, rank = 2, most = 40, hands = 4, head = 60.0, reach = 4.0},
 	locusts = {last = 480.0, wide = 20.0, stay = 40.0, speed = 10.0, gives = 0.1, bush = 25.0, swings = 4, driven = 3},
 	darkness = {last = 360.0, sight = 9.0, light = 14.0, stands = 7, near = 60.0},

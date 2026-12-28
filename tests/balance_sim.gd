@@ -3,7 +3,7 @@ extends SceneTree
 ## a time. godot --headless --path . -s tests/balance_sim.gd -- [crew 0-2] [--verbose] [fruit=1] [sabbath=1]
 ## land=dress: they plant olive groves among their machines, land=subdue: they let the land wither,
 ## land=mixed: groves only where shrines, lilies and wind flowers stand, smoke at the smelters. Goes with everything else.
-## plagues=0: no plagues, to compare with. wages=300 every=120: what if they paid five minutes of earnings and came every two hours?
+## plagues=0: no plagues, to compare with. every=80: what if one came every 80 minutes?
 ## It is a model, not a playtest: it knows build times, travel, breaks for raids and imperfect play.
 
 const PLACE_MIN := 1.1       ## minutes of one person's time per machine incl. belts, power, walking
@@ -43,20 +43,19 @@ func _flowers() -> float: return lerpf(1.0 - L.lily, 1.0 + L.lily, minf(1.0, gro
 func _praying() -> float:
 	var kept := float(shrines) if land == "dress" or land == "" else minf(shrines, groves * PRAYS) if land == "mixed" else 0.0
 	return kept + (shrines - kept) * Land.house(smoothstep(-0.55, 0.05, 0.62 - pow(minf(ext / reserve, 1.0), 0.7) * 1.05)) / 10.0
-## The plagues, one kind after the other. For three minutes everybody does nothing but answer it, then the game pays for that. `plagued`: which one it is right now.
+## The plagues, one kind after the other. For three minutes everybody does nothing but answer it, and it pays nothing. `plagued`: which one it is right now.
 ## Frogs stand on 14 to 38 streams wherever goods go, and there are fewer from minute to minute. A stream with one stops what hangs on it, `LINE` machines on average: measured between lines of
 ## one smelter each and a base where everything hangs together. The cloud is over 40 m of flowers at a time, `UNDER` of them where they stand as people place them.
 const LINE := 3.3; const UNDER := 20.0
 func _still() -> float: return 1.0 - exp(-LINE * minf(Data.PLAGUE.frogs.most, Data.PLAGUE.frogs.base + Data.PLAGUE.frogs.rank * level) * (1.0 - (_since + 0.5) / ANSWER) / maxf(1.0, _sum(mach)))
 func _eaten() -> float: return 1.0 - (1.0 - Data.PLAGUE.locusts.gives) * minf(1.0, UNDER / maxf(1.0, gen.get("turbine", 0) + gen.get("solar", 0) + mach.get("water", 0)))
-const ANSWER := 3; var plagues := true; var plagued := ""; var _since := 0; var _nth := 0; var _lit := false; var _wages: float = Data.PLAGUE.wages; var _every := int((Data.PLAGUE.every.x + Data.PLAGUE.every.y) / 120.0); var _pays := 0.0; var _sold := []
+const ANSWER := 3; var plagues := true; var plagued := ""; var _since := 0; var _nth := 0; var _lit := false; var _every := int((Data.PLAGUE.every.x + Data.PLAGUE.every.y) / 120.0);
 func _plague() -> void:
-	_sold.append(earned); if _sold.size() > 11: _sold.pop_front()
 	if not plagues or level < Data.PLAGUE.level: return
 	_since += 1
-	if plagued != "" and _since >= ANSWER: say("PLAGUE %s, $%.0f" % [plagued, _pays]); credits += _pays; plagued = ""; _since = 0; return   # not in `earned`: no plague pays for the next
+	if plagued != "" and _since >= ANSWER: say("PLAGUE " + plagued); plagued = ""; _since = 0; return
 	if plagued != "" or _since < _every: return
-	plagued = Data.PLAGUE.names.keys()[_nth % 4]; _nth += 1; _since = 0; _pays = (earned - _sold[0]) / 600.0 * _wages
+	plagued = Data.PLAGUE.names.keys()[_nth % 4]; _nth += 1; _since = 0
 	if plagued == "darkness" and not _lit: _lit = true; for k in Data.BUILDINGS.lampstand.cost: st[k] = maxf(0.0, st.get(k, 0.0) - Data.BUILDINGS.lampstand.cost[k] * Data.PLAGUE.darkness.stands)
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); verbose = "--verbose" in a
@@ -67,7 +66,7 @@ func _init() -> void:
 	n = c.players; cm = c.cost; reserve = Data.RESERVE * c.reserve
 	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate - Data.BUILDINGS.study.cost.plate, gear = 10.0 - Data.BUILDINGS.study.cost.gear}; for e in Data.ERGS: claims.append(claims.is_empty()); left.append(reserve * e.share)
 	for k in Data.GIANTS: gift[k] = c.get(k, INF) * 60.0   # leviathan=26: what if it is bought at 26 h? The bot itself is short of frames for it
-	plagues = c.get("plagues", 1.0) > 0.0; _wages = c.get("wages", _wages); _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); bless = c.get("bless", Data.SABBATH.bless); fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
+	plagues = c.get("plagues", 1.0) > 0.0; _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); bless = c.get("bless", Data.SABBATH.bless); fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
 	while ext < reserve - 1.0 and t < 60 * 150: _minute(); t += 1
 	var h := t / 60.0
 	print("%s%s: %.1f h, earned %s, harvesters %d, derricks %d, machines %d, techs %d/%d, longest wait between unlocks %d min (%s), in the first %d h %d min (%s)" % [c.name, (" with fruit" if fruit else "") + (" resting" if sabbath else ""), h, Data.fmt(earned), harv, derr, _sum(mach), techs.size(), Data.TECHS.size(), worst_gap, gap_at, EARLY, early, early_at])

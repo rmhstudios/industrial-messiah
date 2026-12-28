@@ -33,6 +33,8 @@ pub trait Ground {
     fn built(&self, p: P2) -> bool;
     /// A bed of flowers, higher than the small ones.
     fn flowers(&self, p: P2) -> bool;
+    /// Golden track: anybody walks over it, and nobody stops there.
+    fn track(&self, p: P2) -> bool;
     /// The wall of a room between two places less than a tile apart.
     fn wall(&self, a: P2, b: P2) -> bool;
 }
@@ -125,7 +127,7 @@ impl Field {
     }
 }
 
-pub struct Herd { field: Field, dice: Dice, all: Vec<Beast>, groups: Vec<Group>, fears: Vec<[f32; 3]>, next: u16, next_group: u32, time: f64, due: f32, sorts: Vec<Sort>, alarm: bool, hold: Vec<i32> } // hold: those somebody kneels beside with manna
+pub struct Herd { field: Field, dice: Dice, all: Vec<Beast>, groups: Vec<Group>, fears: Vec<[f32; 3]>, next: u16, next_group: u32, time: f64, due: f32, sorts: Vec<Sort>, alarm: bool, hold: Vec<i32>, cars: Vec<f32> } // hold: those somebody kneels beside with manna. cars: chariots that run, [x, z, metres a second in x and in z] for each car
 impl Herd {
     /// nums: see `Nums`, then for every kind the smallest and the largest group and its pace.
     pub fn new(seed: u32, nums: &[f32]) -> Self {
@@ -133,7 +135,7 @@ impl Herd {
         let sorts = nums.get(NUMS..).unwrap_or(&[]).chunks_exact(3).map(|c| Sort { few: c[0] as usize, many: c[1] as usize, run: c[2] }).collect();
         let n = Nums { most: n(0) as usize, alive: n(1), shy: n(2), first: [n(3), n(4)], gone: n(5), quiet: n(6), flight: n(7), stroll: n(8), haste: n(9), foot: n(10), bare: n(11), bare_time: n(12), lost: n(13), stuck: n(14), sits: [n(15), n(16)], dusk: n(17), dawn: n(18), steep: n(19) };
         let field = Field { folk: vec![], shut: FxHashSet::default(), rows: vec![], n };
-        Self { field, dice, all: vec![], groups: vec![], fears: vec![], next: 1, next_group: 1, time: 0.0, due: 0.0, sorts, alarm: false, hold: vec![] }
+        Self { field, dice, all: vec![], groups: vec![], fears: vec![], next: 1, next_group: 1, time: 0.0, due: 0.0, sorts, alarm: false, hold: vec![], cars: vec![] }
     }
     pub fn count(&self) -> usize { self.all.iter().filter(|b| b.owner == 0).count() }
     fn of(&mut self, id: i64) -> Option<&mut Beast> { self.all.iter_mut().find(|b| b.id as i64 == id) }
@@ -163,13 +165,23 @@ impl Herd {
         let mut all = std::mem::take(&mut self.all); let lambs: Vec<P2> = if night { all.iter().filter(|b| b.owner == 0 && b.kind == LAMB).map(|b| b.p).collect() } else { vec![] };
         for i in 0..all.len() {
             let mut b = all[i].clone();
-            if b.owner != 0 { self.follow(g, dt, &mut b); } else {
+            if self.aside(g, dt, &mut b) {} else if b.owner != 0 { self.follow(g, dt, &mut b); } else {
                 b.bare = if g.life(b.p) < self.field.n.bare { b.bare + dt } else { 0.0 }; let k = self.groups.iter().position(|o| o.id == b.group);
                 match k { Some(k) if self.groups[k].flee > 0.0 => self.flee(g, dt, &mut b, k), _ if self.hold.contains(&(b.id as i32)) => b.wait(dt), Some(k) if !night => self.live(g, dt, &mut b, k, &all), _ => self.sleep(g, dt, &mut b, &lambs) }
             }
             all[i] = b;
         }
         self.all = all; self.due += dt; if self.due >= 1.0 { self.due -= 1.0; if self.count() < self.field.n.most { self.come(g); } }
+    }
+    /// Out of the way of a chariot that comes, to the nearer side. It throws people, and never a beast.
+    fn aside(&self, g: &impl Ground, dt: f32, b: &mut Beast) -> bool {
+        if b.up > 2.5 { return false; }
+        let to = self.cars.chunks_exact(4).find_map(|c| {
+            let v = c[2].hypot(c[3]); let d = unit([c[2], c[3]]); let r = [b.p[0] - c[0], b.p[1] - c[1]]; let (along, side) = (r[0] * d[0] + r[1] * d[1], r[1] * d[0] - r[0] * d[1]);
+            if v < 0.5 || along < -2.0 || along > v * 1.5 + 3.0 || side.abs() > 2.6 { return None; } let s = if side.abs() < 0.2 && b.id % 2 == 0 || side < -0.2 { -1.0 } else { 1.0 }; Some([-d[1] * s, d[0] * s])
+        });
+        let Some(to) = to else { return false }; let pace = self.sorts[b.kind].run.max(5.0); b.goal = None; b.veer = 0.0; b.left = b.left.max(1.0);
+        let gone = b.go(to, pace * dt, dt, |a, q| !g.wall(a, q) && (!g.built(q) || g.built(a))); b.gait_at(if gone { pace } else { 0.0 }, STAND); true
     }
     fn leave(&mut self) {
         let field = &self.field; let n = field.n; self.all.retain(|b| b.owner != 0 || !field.alone(b.p, n.gone) && !(b.bare >= n.bare_time && field.alone(b.p, n.lost)));
@@ -229,7 +241,7 @@ impl Herd {
         if b.gait != STAND { b.gait = STAND; b.left = between(&mut self.dice, 1.0, 3.0); return; }
         let mid = self.groups[k].mid; b.gait = GRAZE; b.left = between(&mut self.dice, 6.0, 20.0);
         for _ in 0..8 {
-            let q = on(mid, turned([1.0, 0.0], self.dice.roll() * TAU), 6.0 * self.dice.roll().sqrt()); if self.field.ill(g, q) > 0.0 || !self.field.alone(q, 3.0) || SMALL.contains(&b.kind) && g.flowers(q) || all.iter().any(|o| o.id != b.id && off(o.goal.unwrap_or(o.p), q) < 1.5) { continue; }
+            let q = on(mid, turned([1.0, 0.0], self.dice.roll() * TAU), 6.0 * self.dice.roll().sqrt()); if self.field.ill(g, q) > 0.0 || !self.field.alone(q, 3.0) || SMALL.contains(&b.kind) && g.flowers(q) || g.track(q) || all.iter().any(|o| o.id != b.id && off(o.goal.unwrap_or(o.p), q) < 1.5) { continue; }
             b.goal = Some(q); b.left = off(b.p, q) / self.field.n.stroll * 1.5 + 3.0; return;
         }
     }
@@ -287,6 +299,7 @@ impl Ground for World<'_> {
     fn machine(&self, p: P2, r: f32) -> Option<(f32, P2)> { self.f.machine_near(p[0], p[1], r) }
     fn built(&self, p: P2) -> bool { self.f.blocks_at(p[0], p[1]) }
     fn flowers(&self, p: P2) -> bool { crate::garden::bed(p[0], p[1]) }
+    fn track(&self, p: P2) -> bool { self.f.track_at(p[0], p[1]) }
     fn wall(&self, a: P2, b: P2) -> bool { self.f.wall_between(a, b, self.t.height(b[0], b[1])).is_some() }
 }
 
@@ -309,6 +322,8 @@ impl NativeHerd {
     #[func] fn alarm(&mut self, on: bool) { if let Some(h) = &mut self.herd { h.alarm = on; } }
     /// The numbers of those that wait until this is said again: somebody kneels beside them. A scare still drives them off.
     #[func] fn hold(&mut self, ids: PackedInt32Array) { if let Some(h) = &mut self.herd { h.hold = ids.to_vec(); } }
+    /// Chariots that run on the ground until this is said again, see `Herd::cars`.
+    #[func] fn cars(&mut self, l: PackedFloat32Array) { if let Some(h) = &mut self.herd { h.cars = l.to_vec(); } }
     /// Whether a bed of flowers is there, where the small ones do not go to graze.
     #[func] fn flowers(at: Vector2) -> bool { crate::garden::bed(at.x, at.y) }
     /// Peer 0 sets it free. A peer goes through a float in `folk`, so it is rounded here as well.
@@ -445,6 +460,7 @@ mod tests {
         fn machine(&self, p: P2, r: f32) -> Option<(f32, P2)> { self.blocks.near(p[0], p[1], r) }
         fn built(&self, p: P2) -> bool { self.blocks.near(p[0], p[1], 0.01).is_some() }
         fn flowers(&self, p: P2) -> bool { p[1].abs() < 20.0 }
+        fn track(&self, _: P2) -> bool { false }
         fn wall(&self, _: P2, _: P2) -> bool { false }
     }
     const NUMS: [f32; 44] = [28.0, 0.6, 12.0, 90.0, 190.0, 260.0, 2.0, 5.0, 1.2, 12.5, 0.45, 0.5, 60.0, 60.0, 3.0, 3.0, 3.8, 0.8, 0.24, 1.0, 3.0, 5.0, 7.0, 2.0, 4.0, 11.0, 1.0, 2.0, 9.0, 2.0, 4.0, 10.0, 3.0, 5.0, 11.0, 1.0, 3.0, 11.0, 1.0, 3.0, 7.0, 1.0, 2.0, 9.0];
@@ -486,6 +502,16 @@ mod tests {
             h.step(&g, 0.2, 0.5, &[], &near, &[at[0], at[1] - 3.0, 14.0]); for _ in 0..10 { h.step(&g, 0.2, 0.5, &[], &near, &[]); } assert!(off(h.all[0].p, at) > 5.0, "but not when somebody comes running");
         }
         let mut h = Herd::new(4, &NUMS); h.put(0, [0.0, 0.0], 1, |_, _| true); for _ in 0..5 { h.step(&g, 0.2, 0.5, &[], &folk, &[]); } assert!(off(h.all[0].p, [0.0, 0.0]) > 5.0, "nobody kneels: {:?}", h.all[0].p);
+    }
+    /// A chariot of 12 m/s on its way through beasts of every kind, wild, tame and asleep: none of them is ever under it.
+    #[test]
+    fn out_of_the_way() {
+        let g = Flat { blocks: Blocks::default(), cliff: false };
+        for kind in 0..8 { for off_ in [0.0, 0.8, -1.4] { for tame in [false, true] {
+            let mut h = Herd::new(3, &NUMS); let id = h.put(kind, [0.0, off_], 1, |_, _| true); if tame { h.tame(id as i64, 2); } let folk = [2.0, 0.0, if tame { 1.5 } else { 40.0 }, 1.0]; let at = h.all[0].p; let mut near = f32::MAX;
+            for i in 0..60 { let x = -60.0 + i as f32 * 2.4; h.cars = (0..3).flat_map(|k| [x - k as f32 * 4.0, 0.0, 12.0, 0.0]).collect(); h.step(&g, 0.2, if i % 2 == 0 && !tame { 0.95 } else { 0.5 }, &[], &folk, &[]); let b = h.all.iter().find(|b| b.id as i64 == id as i64).unwrap(); for k in 0..3 { let c = x - k as f32 * 4.0; if (b.p[0] - c).abs() < 2.0 { near = near.min(b.p[1].abs()); } } }
+            assert!(near > 1.7, "kind {kind} tame {tame} from {at:?}: {near} m beside it");
+        } } }
     }
     /// Small ones graze beside the flowers, tall ones anywhere.
     #[test]

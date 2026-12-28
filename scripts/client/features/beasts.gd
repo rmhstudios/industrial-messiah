@@ -70,7 +70,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if t.use == "name" and off < atan2(high * 0.8 + 0.12, far) and not _hidden(o, dir, far): t.erase("late")
 	return t
 func _hidden(o: Vector3, dir: Vector3, far: float) -> bool:
-	for i in int(far / 0.5): var b: Factory.B = w.fac.at(Factory.tile(o + dir * i * 0.5)); if b and not Factory.beltlike(b): return true
+	for i in int(far / 0.5): var b: Factory.B = w.fac.at(Factory.tile(o + dir * i * 0.5)); if b and not Factory.low(b): return true
 	return false
 func _offer(i: int) -> Dictionary:
 	var kind := _kind(i); var name_ := called(kind)

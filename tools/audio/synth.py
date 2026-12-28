@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|jonah|snap|beasts]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|snap|beasts]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -255,6 +255,29 @@ def beasts():
     d = .55; page = filt(noise(d), 900, 7000)*np.sin(np.pi*np.clip(T(d)/d, 0, 1))**2*wobble(d, 40, .8) + mix(d, (.36, filt(noise(.10), 500, 3500)*env(.10, .004, None, 2)*1.2))
     bell = lambda f, a: (brass(1.7, f, 2.6) + .25*brass(1.7, f*2, 4))*a; out('named', mix(2.1, (0, page*.42), (.16, bell(587.3, .5)), (.40, bell(880, .42)), (.68, bell(1174.7, .46))), 2.2, 1.8, .3, .5); R = keep
 
+def chariot():
+    """Horses of fire at a canter, eight seconds: three beats and a breath on golden rails, two horses never quite in step, wheels that hum in D and A, and
+    over it fire, soft as a sail. `go` is the breath in which it catches, `low` the sigh in which it sinks, `hit` somebody who was in its way."""
+    global R; keep, R = R, np.random.default_rng(116); d = 8.; n = 14
+    def make(l):
+        t = T(l); f = lambda q: round(q*d)/d; spin = .82 + .18*np.sin(TAU*f(9)*t)
+        hum = sum(np.sin(TAU*f(q)*t + p + .5*np.sin(TAU*f(q*2)*t))*a*(.8 + .2*np.sin(TAU*m/d*t + p)) for q, a, p, m in ((73.4, .8, 0, 1), (110., .8, 1.1, 2), (146.8, .55, 2.3, 3), (220., .30, .4, 2), (440., .06, 1.9, 5)))*spin
+        fire = filt(noise(l), 2200, 7000)*wobble(l, 7, .7)*.16 + filt(noise(l), 180, 900)*wobble(l, 3, .5)*.34; x = hum*.17 + fire
+        for i in range(int(l*n/d) + 1):
+            for h, late, loud in ((0, 0., 1.), (1, .09, .5)):   # the second horse
+                for at, k, g in ((0., 1., .8), (.27, .86, .75), (.30, 1.12, .6), (.55, .94, 1.)):   # hind foot, two together, the leading one
+                    b = (i + at + late)*d/n + R.uniform(-.006, .006); g *= loud*R.uniform(.85, 1.1)
+                    if 0 <= b < l - .3: x = x + mix(l, (b, wood(.16, 520*k*(1 + .06*h), 40, 3 + h)*.34*g), (b, thump(.17, 150*k, 52, 7)*.75*g))
+        return x
+    save('chariot', ring(d, 1., make), .7, 3, None)
+    def breath(l, f0, f1, catch, dark):   # a tone that glides inside a gust, as a flame does when one blows on it
+        t = T(l)/l; u = np.clip((t - .10)/.62, 0, 1); u = u*u*(3 - 2*u); p = np.cumsum(f0*(f1/f0)**u)/SR; g = np.clip(t/catch, 0, 1)**1.6*np.clip((1 - t)/(1 - catch), 0, 1)**1.7
+        tone = sum(np.sin(TAU*p*k + k)*a for k, a in ((1, 1.), (2, .5), (3, .22), (4, .1)))*wobble(l, 13, .4); spark = filt(noise(l)*(R.random(len(t)) < .004), 1800, 7500)*np.clip(t*4, 0, 1)
+        return (filt(noise(l), 130, dark)*1.0 + filt(noise(l), dark, dark*3.2)*.42*wobble(l, 16, .7) + tone*.34 + spark*2.2)*g
+    save('chariot_go', verb(breath(1.2, 146.8, 220., .34, 900), 1.2, .22, 5200)[:int(1.2*SR)], .68)
+    save('chariot_low', verb(breath(1.5, 220., 146.8, .14, 620)*np.exp(-T(1.5)*.9), 1.4, .25, 3600)[:int(1.5*SR)], .42)
+    save('chariot_hit', verb(mix(1.0, (0, thump(.4, 190, 55, 7)*.9), (.01, breath(.8, 220., 440., .10, 1100)*.9), (.02, wood(.2, 430, 30, 9)*.4)), 1.1, .25, 5200)[:int(1.1*SR)], .72); R = keep
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, jonah=jonah, snap=snap, beasts=beasts)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, snap=snap, beasts=beasts)[a]()

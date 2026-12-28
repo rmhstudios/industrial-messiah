@@ -108,7 +108,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 # ---------------------------------------------------------------- they live
 func tick(dt: float) -> void:
 	_open(); for k in asks.keys(): asks[k][1] -= dt; if asks[k][1] <= 0.001: asks.erase(k)
-	_due += dt; if _due > 0.199: herd.alarm(not s.raid.is_empty()); herd.hold(_waiting()); herd.step(_due, s.clock, s.fac.nat, _shut(), _folk(), _scares()); _due = 0.0
+	_due += dt; if _due > 0.199: herd.alarm(not s.raid.is_empty()); herd.hold(_waiting()); herd.cars(_cars()); herd.step(_due, s.clock, s.fac.nat, _shut(), _folk(), _scares()); _due = 0.0
 	for peer: int in mine:
 		var p: Sim.P = s.players[peer]; var id: int = mine[peer]
 		match tame[p.name]:
@@ -124,6 +124,12 @@ func _waiting() -> PackedInt32Array:
 	for p: Sim.P in s.players.values():
 		if p.anim & 31 != KNEEL or mine.has(p.peer) or p.pack.get("raw_spice", 0) < H.price or not afoot(p): continue
 		for id in herd.near(p.p2(), H.tame + FAR): var q := herd.row(id); if q[5] == 0.0 and given.has(KINDS[int(q[0])]): r.append(id)
+	return r
+## Every car of the chariots that run, see `NativeHerd.cars`. One in the air passes over them.
+func _cars() -> PackedFloat32Array:
+	var r := PackedFloat32Array(); for c in s.parts.chariots.list:
+		var v: float = s.ents[c.id].hopper; if absf(v) < 0.5 or s.fac.rails.height(c.id, 0) > 0.0: continue
+		for i in c.carts + 1: var q: Vector3 = s.fac.rails.car(c.id, i); r.append_array([q.x, q.y, -sin(q.z) * v, -cos(q.z) * v])
 	return r
 func _scares() -> PackedFloat32Array:
 	var r := PackedFloat32Array(); for p: Sim.P in s.players.values(): if p.run and p.moving and afoot(p): r.append_array([p.pos.x, p.pos.z, F.run])

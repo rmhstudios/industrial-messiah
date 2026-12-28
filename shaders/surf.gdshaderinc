@@ -232,6 +232,10 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 		case 22: { vec2 u = swell(v.xz); from = v; to = v + vec3(0.0, (0.003 + 0.012 * c.x) * (1.0 - smoothstep(0.62, 0.88, length(v.xz))) * (sin(u.x) + sin(u.y)), 0.0); break; }
 		case 23: { float f = fract(TIME * 0.45); to.y = -c.x * 0.24 * (smoothstep(0.0, 0.22, f) - smoothstep(0.26, 1.0, f)); break; }
 		case 24: return about_x(TIME * 9.0 * step(0.5, c.x));
+		// tracks: c is how much higher each edge lies than the middle, front, right, back, left. The rails bend to meet those of the next tile
+		case 27: { vec2 q = smoothstep(vec2(0.45), vec2(1.0), abs(v.xz)); from = v; to = v + vec3(0.0, q.y * (v.z < 0.0 ? c.x : c.z) + q.x * (v.x > 0.0 ? c.y : c.w), 0.0); break; }
+		case 28: from = v; to = v + vec3(0.0, mix(c.x, c.y, clamp(atan(v.z + 1.0, 1.0 - v.x) / (PI * 0.5), 0.0, 1.0)), 0.0); break;
+		case 31: from = v; to = vec3(0.0, -2.6, 0.0) + (c.x > 0.0 ? v + vec3(0.0, c.x * 2.6, 0.0) : vec3(0.0)); break;   // what lies in a stop rises through its floor. While there is none all of it is one point, which nobody draws
 		case 25: {   // a windsock hangs, and stands out in a storm
 			float far = max(v.x - 0.45, 0.0), d = -0.55 * (1.0 - min(storm * 1.5, 1.0)) + sin(TIME * 0.7) * 0.10; vec3 q = v; q.y += far * d + sin(far * 3.0 - TIME * (4.0 + storm * 6.0)) * 0.05 * far; q.z += sin(far * 2.2 - TIME * 3.1) * 0.05 * far;
 			mat3 m = about_y(sin(TIME * 0.31) * 0.5 + sin(TIME * 0.83) * 0.2); from = v; to = m * q; return m; }
@@ -292,7 +296,7 @@ void vertex() {
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(0.0, 1.0, 0.0, 0.0)).xyz * (0.025 + 0.05 * run.x) * (0.4 + textureLod(noise_t, vec2(up * 1.3, t12 * 0.9), 1.0).r); if (fract(INSTANCE_CUSTOM.y) < 0.1) { VERTEX = vec3(0.0, -50.0, 0.0); }
 #endif
 #else
-	vec4 c = INSTANCE_CUSTOM; op = VERTEX; on = NORMAL; float seed = fract(float(INSTANCE_ID) * 0.6180), work = 0.0, act = 0.0; bool gun = anim == 13 || anim == 18, own = gun || anim == 10 || anim == 17 || anim == 19 || anim == 32; if (anim == 32) { seed = 0.0; }
+	vec4 c = INSTANCE_CUSTOM; op = VERTEX; on = NORMAL; float seed = fract(float(INSTANCE_ID) * 0.6180), work = 0.0, act = 0.0; bool gun = anim == 13 || anim == 18, own = gun || anim == 10 || anim == 17 || anim == 19 || anim >= 27 && anim <= 30 || anim == 32; if (anim == 32) { seed = 0.0; }   // 30: what runs on a track
 	if (!own && c.z > 0.5) {
 		vec2 at = floor(MODEL_MATRIX[3].xz * 2.0 + 0.5); seed = fract(sin(dot(at, vec2(12.9898, 78.233))) * 437.5453);   // by place: another one's removal must not change it
 		float since = max(gears.x - c.w, 0.0), v0 = floor(c.y / 256.0) / 250.0, v1 = mod(c.y, 256.0) / 250.0, lag = c.z >= 4096.0 ? 0.10 : LAG, e = exp(-since / lag); act = mix(v1, v0, e); work = c.x + v1 * since + (v0 - v1) * lag * (1.0 - e);
@@ -307,6 +311,9 @@ void vertex() {
 		}
 	}
 	if (chevrons) { run.xy = MODEL_MATRIX[3].xz; vec3 q = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 h = ripple(q.xz, gears.x, run.z); VERTEX.y += clamp(h.x + pool(q.xz).r, -0.13, 0.15) * smoothstep(0.75, 0.45, abs(anim >= 7 ? length(op.xz - vec2(anim == 8 ? 1.0 : -1.0, -1.0)) - 1.0 : op.x)); }
+	if (anim == 29) {   // a horse's leg swings from the shoulder, what is below its knee trails behind. The same in steed.gdshader
+		vec3 e = unit(MODEL_MATRIX[1].xyz), f = unit(cross(vec3(0.0, 1.0, 0.0), MODEL_MATRIX[0].xyz)); float back = dot(e, f); mat3 b = about_x(-(max(back, 0.0) * 1.5 + max(-back, 0.0) * 0.25) * smoothstep(-0.46, -0.58, VERTEX.y)); vec3 k = vec3(0.0, -0.52, 0.0); VERTEX = k + b * (VERTEX - k); NORMAL = b * NORMAL;
+	}
 	shift = fract(seed * vec3(1.0, 7.549, 15.698)); vec3 from, to; mat3 r = clockwork(c, VERTEX, UV, UV2, (gears.z > 9.0 ? vec3(0.0) : vec3(sin(gears.z), 0.0, cos(gears.z))) * mat3(MODEL_MATRIX), seed, work, act, from, to);
 	if (anim == 22) { vec2 u = swell(VERTEX.xz); NORMAL = normalize(NORMAL - vec3(cos(u.x) * 7.0, 0.0, cos(u.y) * 6.0) * (0.003 + 0.012 * c.x) * (1.0 - smoothstep(0.62, 0.88, length(VERTEX.xz)))); }
 	if (COLOR.a < 0.99 && !IN_SHADOW_PASS) {   // a rail or cable, alpha is ten times its radius: never thinner than a pixel, or it breaks into dashes

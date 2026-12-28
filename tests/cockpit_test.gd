@@ -847,13 +847,12 @@ func test_beast_letters() -> void:
 ## A friend's beast, or a wild one with a name, takes nothing from the machine behind it. One without a name does: there E asks for it.
 func test_beast_aim() -> void:
 	var r: Dictionary = await _meadow("ass"); var w: World = r.w; var p: Player = r.p; var s: Sim = r.s; var f: Feature = r.f; var b: Beasts = r.b; var at := Factory.tile(p.pos + Vector3(0, 0, -9)); var m: Factory.B = r.put.call("smelter", at); var q: Vector2 = m.center()
-	var aim := func(whose: int) -> void:   # a beast that stands still between you and the smelter, `whose` 128: somebody's
-		p.pos = s.terrain.at(q + Vector2(0, 6.4)); var last := [-1.0]
-		r.go.call(0.6, func(): if s.time - last[0] >= 0.19: last[0] = s.time; var l := Stage.beasts(s.time + 100.0, [["ass", q + Vector2(0, 4.2), 1.0, 0, 0.0, 0.0]]); l[6] |= whose; f.swift(l))
-		r.look.call(1); p.pitch = 0.0; p._aim()
+	var ahead: float = b.swift(s.players[1]).decode_u32(0) / 1000.0 - s.time; var aim := func(whose: int) -> void:   # a beast that stands still between you and the smelter, `whose` 128: somebody's
+		p.pos = s.terrain.at(q + Vector2(0, 8.2)); p.yaw = 0.0; p.pitch = -0.27; var last := [-1.0]
+		r.go.call(0.6, func(): if s.time - last[0] >= 0.19: last[0] = s.time; var l := Stage.beasts(s.time + ahead + 0.2, [["ass", q + Vector2(0, 4.6), 1.0, 0, 0.0, 0.0]]); l[6] |= whose; f.swift(l))
 	var behind := func() -> bool: return p.target.get("b") != null and p.target.b.id == m.id and p.target.get("use", "") == "panel"
-	aim.call(0); ok(p.target.get("use", "") == "name", "without a name: %s" % p.target); f.given = {ass = ["Bill", "Asher", 1]}; aim.call(0); ok(behind.call(), "a wild one with a name: %s" % p.target); aim.call(128); ok(behind.call(), "a friend's: %s" % p.target)
-	s.fac.remove(m); w.fac.remove(w.fac.all[m.id]); aim.call(0); ok(p.target.get("text", "").begins_with("Bill"), "with nothing behind it you read how it is tamed: %s" % p.target); _leave(r); w.queue_free(); await get_tree().process_frame
+	aim.call(0); ok(p.target.get("use", "") == "name", "without a name: %s, %s, %s from %s" % [p.target, f.near, -p.cam.global_basis.z, p.cam.global_position]); f.given = {ass = ["Bill", "Asher", 1]}; aim.call(0); ok(behind.call(), "a wild one with a name: %s" % p.target); aim.call(128); ok(behind.call(), "a friend's: %s" % p.target)
+	s.fac.remove(m); w.fac.remove(w.fac.all[m.id]); aim.call(0); ok(p.target.get("text", "").begins_with("Bill"), "with nothing behind it you read how it is tamed: %s, %s, %s, %s" % [p.target, f.near, f.aim(p.cam.global_position, -p.cam.global_basis.z), p.pos]); _leave(r); w.queue_free(); await get_tree().process_frame
 ## Eight friends in the grass leave room for the beasts.
 func test_beast_grass() -> void:
 	var r: Dictionary = await _meadow("lamb", 3); var w: World = r.w; var s: Sim = r.s; for i in 7: s.join(i + 2, "P%d" % i).pos = r.p.pos + Vector3(i - 3, 0, 2)

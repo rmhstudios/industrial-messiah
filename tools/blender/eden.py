@@ -1770,6 +1770,12 @@ def pad_(M, m, root, d, out, l, w, thick, point=0., bend=0., at=.42, n=9, k=8):
     for a, b in zip(R, R[1:]): [bm.faces.new((a[q], a[(q+1)%k], b[(q+1)%k], b[q])) for q in range(k)]
     for q in range(k): bm.faces.new((a0, R[0][(q+1)%k], R[0][q])); bm.faces.new((R[-1][q], R[-1][(q+1)%k], a1))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, m, bm)
+def hose(M, m, a, b, r0, r1, n=13, k=18):
+    """A neck in even rings: it bends far, and a skin of loose triangles shows every one of them."""
+    a, b = Vector(a), Vector(b); d = (b-a).normalized(); x = side(d); y = d.cross(x); bm = bmesh.new(); R = []
+    for i in range(n): u = i/(n-1); r = r1+(r0-r1)*(1-u)**1.35; R.append([bm.verts.new(a.lerp(b, u)+(x*cos(q/k*tau)+y*sin(q/k*tau))*r) for q in range(k)])
+    for p, q in zip(R, R[1:]): [bm.faces.new((p[i], p[(i+1)%k], q[(i+1)%k], q[i])) for i in range(k)]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, m, bm)
 def ear(M, m, inner, root, d, l, w, out, point=.6, bend=.10):
     """An ear whose hollow looks to `out`."""
     dd = Vector(d).normalized(); o = Vector(out); o = (o-dd*o.dot(dd)).normalized(); pad_(M, m, root, d, out, l, w, w*.30, point, bend); pad_(M, inner, Vector(root)+dd*l*.10+o*w*.085, d, out, l*.78, w*.66, w*.17, point, bend*.9)
@@ -1858,19 +1864,22 @@ def beast_ass(M):
     """Patient, and it has carried a cross on its back for longer than anybody knows."""
     import sculpt as S; B = Beast(M, .62, .36, .13, .53); body = lambda P: S.smin(S.smin(S.ball(P, (0,.24,.780), (.175,.240,.215)), S.ball(P, (0,-.26,.790), (.180,.240,.205)), .10), S.rod(P, (0,.22,.755), (0,-.26,.765), .185, .190), .12); B.carve('ash', body, (-.26,-.62,.48), (.26,.58,1.08), .014, 1500)
     cross = lambda P: np_min(np_abs(P[0]) - .020, S.smax(np_abs(P[1]-.200-.10*np_abs(P[0])) - .024, .800-P[2], .01)); B.carve('band', lambda P: S.smax(S.smax(body(P)-.0045, cross(P), .003), .77-P[2], .01), (-.24,-.54,.76), (.24,.44,1.06), .0095, 700)
-    at = (.350,.880); l = .24; j = B.neck(at, l); neck = lambda P: S.rod(P, (0,.27,.805), j, .140, .082); B.carve('ash', neck, (-.18,.08,.64), (.18,.60,1.22), .011, 560); up = Vector((0,-.866,.5))
+    at = (.350,.880); l = .24; j = B.neck(at, l); hose(M, 'ash', (0,.235,.745), j+UP_*.03, .150, .080); up = Vector((0,-.866,.5))
     crest_ = lambda P: S.smax(S.rod(P, Vector((0,.285,.900))+up*.045, j+up*.075+UP_*.05, .062, .050), np_abs(P[0])-.017-.004*np_sin(P[2]*120+P[1]*60), .008); B.carve('dusk', crest_, (-.05,.10,.86), (.05,.54,1.24), .0085, 420)
     B.head(at, l); c = j+Vector((0,.050,.025)); face = lambda P: S.smin(S.ball(P, c, (.085,.110,.088)), S.rod(P, c+Vector((0,.06,-.025)), c+Vector((0,.215,-.090)), .066, .058), .05); B.carve('ash', face, (-.13,c.y-.14,c.z-.19), (.13,c.y+.30,c.z+.12), .0095, 680); B.carve('band', lambda P: S.smax(face(P)-.004, .185-(P[1]-c.y)*.92+(P[2]-c.z)*.38, .004), (-.10,c.y+.11,c.z-.19), (.10,c.y+.31,c.z+.03), .0075, 260)
     for s in (-1, 1): p, n = on_skin(face, (s*.030,c.y+.6,c.z-.075), (0,-1,0)); M.ball('leather', p, .0085, (.8,.6,1.3), 8); ear(M, 'ash', 'sail', c+Vector((s*.045,-.040,.058)), (s*.32,-.10,1), .260, .088, (s*.45,1,0), .6, .05)
     eyes_(M, face, c.y+.050, c.z+.022, .0175); B.rig(36, (0,-.485,.850)); B.carve('ash', lambda P: S.curve(P, [(0,-.47,.86),(0,-.535,.80),(0,-.555,.62)], [.026,.022,.015]), (-.05,-.60,.56), (.05,-.42,.92), .008, 150); B.carve('dusk', lambda P: S.curve(P, [(0,-.555,.64),(0,-.560,.56),(0,-.555,.46)], [.020,.040,.010]), (-.06,-.62,.42), (.06,-.50,.68), .008, 170); B.legs('ash', (.0355,.0290), (.038,.048,.062), 'dusk', (.075,.110,.140), 1.25, 400)
 @model
 def beast_lion(M):
-    """A face in the middle of a sunflower."""
-    import sculpt as S; B = Beast(M, .46, .38, .14, .40); body = lambda P: S.smin(S.smin(S.ball(P, (0,.26,.625), (.190,.250,.220)), S.ball(P, (0,-.29,.615), (.165,.230,.185)), .12), S.rod(P, (0,.22,.610), (0,-.28,.615), .175, .150), .12); B.carve('tawny', body, (-.26,-.62,.34), (.26,.62,.92), .014, 1000)
-    at = (.400,.745); l = .17; j = B.neck(at, l); B.carve('russet', lambda P: S.rod(P, (0,.33,.690), j+Vector((0,.01,.02)), .160, .172), (-.23,.10,.46), (.23,.68,1.14), .012, 340); B.head(at, l); c = j+Vector((0,.065,.030)); N = Vector((0,.985,.17)).normalized()
-    for row, (n, l0, w, m, back, r0) in enumerate(((15,.300,.125,'russet',-.070,.088),(15,.185,.100,'tawny',-.030,.085))):
-        for k in range(n): a = (k+.5*row)/n*tau; y = Vector((1,0,0)).cross(N)*-1; e = Vector((1,0,0))*cos(a)+y*sin(a); low = 1+.22*max(0, -sin(a)); pad_(M, m, c+N*back+e*r0, e-N*(.95-.72*row), N, l0*low, w, .026, .75, .16, .52, 6, 6)
-    face = lambda P: S.smin(S.smin(S.ball(P, c, (.128,.118,.120)), S.ball(P, c+Vector((0,.095,-.042)), (.066,.062,.050)), .045), S.rod(P, c+Vector((0,.06,.03)), c+Vector((0,.125,-.010)), .036, .030), .03); B.carve('tawny', face, (-.17,c.y-.15,c.z-.16), (.17,c.y+.20,c.z+.15), .0095, 800)
+    """A face in the middle of a sunflower, and the mane behind it as thick as the neck is long."""
+    import sculpt as S; B = Beast(M, .46, .38, .14, .40); body = lambda P: S.smin(S.smin(S.ball(P, (0,.26,.625), (.190,.250,.220)), S.ball(P, (0,-.29,.615), (.165,.230,.185)), .12), S.rod(P, (0,.22,.610), (0,-.28,.615), .175, .150), .12); B.carve('tawny', body, (-.26,-.62,.34), (.26,.62,.92), .014, 600)
+    at = (.400,.745); l = .17; j = B.neck(at, l); c = j+Vector((0,.065,.030)); N = Vector((0,.985,.17)).normalized()
+    a, z = c+Vector((0,-.045,-.015)), Vector((0,.225,.680)); back = (z-a).normalized(); X = Vector((1,0,0)); Y = back.cross(X); B.carve('russet', lambda P: S.rod(P, c+Vector((0,-.03,-.01)), z, .150, .195), (-.24,.00,.42), (.24,.72,1.14), .014, 160)
+    def ring(m, u, n, r, l, w, tilt, turn):   # like shingles: every row lies on the one behind it
+        for k in range(n): q = (k+turn)/n*tau; e = X*cos(q)+Y*sin(q); t = tilt*tau/360; pad_(M, m, a.lerp(z, u)+e*r, back*cos(t)+e*sin(t), e, l, w, .034, .6, -.10, .45, 5, 5)
+    ring('russet', .84, 13, .155, .215, .135, 30, 0); ring('russet', .56, 13, .150, .215, .135, 38, .5); ring('russet', .29, 13, .135, .210, .130, 47, 0)
+    B.head(at, l); ring('russet', .10, 13, .115, .200, .120, 62, .5); ring('tawny', -.02, 14, .095, .165, .095, 82, 0)
+    face = lambda P: S.smin(S.smin(S.ball(P, c, (.128,.118,.120)), S.ball(P, c+Vector((0,.095,-.042)), (.066,.062,.050)), .045), S.rod(P, c+Vector((0,.06,.03)), c+Vector((0,.125,-.010)), .036, .030), .03); B.carve('tawny', face, (-.17,c.y-.15,c.z-.16), (.17,c.y+.20,c.z+.15), .0095, 660)
     for s in (-1, 1): M.ball('band', c+Vector((s*.030,.128,-.058)), .040, (1,.95,.82), 16); q = c+Vector((s*.100,.0,.105)); M.ball('tawny', q, .046, (1,.55,1), 16); M.ball('sail', q+Vector((0,.016,.0)), .031, (1,.45,1), 14)
     M.ball('band', c+Vector((0,.108,-.088)), .034, (1,.8,.8), 14); M.ball('leather', c+Vector((0,.162,-.022)), .0235, (1.35,.75,.80), 14); eyes_(M, face, c.y+.070, c.z+.022, .0165, x=1.6)
     B.rig(36, (0,-.500,.680)); T = spline([Vector(v) for v in ((0,-.48,.68),(0,-.58,.62),(0,-.66,.50),(0,-.76,.44),(0,-.86,.50))], 4); B.carve('tawny', lambda P: S.curve(P, T, [.030-.012*q/16 for q in range(17)]), (-.05,-.92,.38), (.05,-.42,.74), .009, 260); B.carve('russet', lambda P: S.curve(P, [(0,-.840,.485),(0,-.900,.535),(0,-.955,.625)], [.022,.052,.010]), (-.08,-1.03,.42), (.08,-.78,.68), .010, 220); B.legs('tawny', (.0440,.0420), (.060,.080,.052), 'tawny', (.082,.115,.150), 1.15, 260)

@@ -26,6 +26,7 @@ uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 global uniform float dark;
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float glow_power = 0.0;
+uniform float moon = 0.0;       // how much of its colour a coat keeps at night, as if the moon lay on it. It lights nothing
 uniform int anim = 0;           // what moves, see ANIM in mats.gd and clockwork() below
 uniform bool chevrons = false;   // the water of a stream. anim 6 straight, 7 and 8 bends
 #ifdef CUT
@@ -436,7 +437,7 @@ void fragment() {
 #ifdef FIGURE
 	EMISSION = glow * min(tone / max(tint, vec3(0.02)), vec3(2.0)) * glow_power * lamp * (1.0 + dark * 1.8);
 #else
-	EMISSION = glow * glow_power * lamp * (1.0 + dark * 1.8);
+	EMISSION = glow * glow_power * lamp * (1.0 + dark * 1.8) + c * vec3(0.66, 0.78, 1.0) * moon * dark * (0.7 + 0.3 * wn.y);
 #endif
 	 if (through > 0.0) { BACKLIGHT = c * through; }
 #ifdef FIGURE

@@ -12,7 +12,7 @@ uniform float thin = 1.0;       // share of the tufts that are there
 global uniform float storm;
 instance uniform vec4 span = vec4(0.0, 0.0, 9000.0, 9999.0);   // metres: grows in between the first two, shrinks away between the last two
 instance uniform vec2 cell = vec2(1.0, 0.62);                  // side of a cell, size of a tuft
-uniform vec4 push[8]; uniform int push_n = 0;   // who wades through: x, y, z, reach
+uniform vec4 push[12]; uniform int push_n = 0;   // who wades through: x, y, z, reach
 varying float high; varying float pale;
 uvec3 dice(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
 float tall(vec2 p) {

@@ -537,7 +537,8 @@ func _aim() -> void:
 			best = e.pos.distance_to(p2()) - 4.0; var near: bool = w.ents.view.values().any(func(h): return h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < Data.TOW.hook)
 			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy to carry. Bring a harvester"}
 		elif e.kind == "worm" and e.state == "circle" and e.driver == 0 and e.pos.distance_to(p2()) < 24.0 and w.has_gear("hooks"): target = {use = "mount", id = e.id, text = "Climb on"}; return
-	if late and target.get("use", "") == "" and (target or not late.get("aside", false)): target = late
+	var able: bool = late.get("use", "") != ""   # what can only be read hides nothing
+	if able and target.get("use", "") == "" and (target or not late.get("aside", false)): target = late
 	if target: return
 	var b: Factory.B = null; for i in 14: var q := pos + Vector3.UP * 1.2 + d * i * 0.6; b = w.fac.at(Vector2i(floori(q.x * 0.5), floori(q.z * 0.5))); if b: break
 	if removing and cursor.is_finite(): b = w.fac.at(Vector2i(floori(cursor.x * 0.5), floori(cursor.z * 0.5))) if b == null else b
@@ -553,11 +554,11 @@ func _aim() -> void:
 			elif b.kind == "bed": target.use = "bed"; target.text = "Make this bed yours"
 			elif b.kind == "station" and Factory.gap(b, p2()) < Factory.use(b): target.use = "station"; target.text = b.def.prompt
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
-	if late and not target.has("use") and not late.get("aside", false): target = late; return
+	if able and not target.has("use") and not late.get("aside", false): target = late; return
 	var home: Factory.B = w.fac.store_near(p2()) if not removing and (b == null or b.def.has("reach")) else null
 	if home: target = {use = "deposit", text = "Unload pack"} if w.pack_load() > 0 else ({use = "hub" if home.type == "hub" else "stores", text = "Open the market" if home.type == "hub" else "Open the stores"} if b or home.center().distance_to(p2()) < 6.0 else {})
 	if not removing and (b and b.hp < b.maxhp * 0.98 or not target.has("use") and w.near_ruin(p2())): target = {b = b, use = "mend", text = "Mend everything near" + ("   %s %d %%" % [b.def.name, b.hp / b.maxhp * 100.0] if b else "")}
-	if late and (target.get("use", "") == "" or b == null and target.use in ["hub", "stores"]): target = late   # beside the crosshair: after all that, but before a window that opens from anywhere near home
+	if late and not target or able and (target.get("use", "") == "" or b == null and target.use in ["hub", "stores"]): target = late   # beside the crosshair: after all that, but before a window that opens from anywhere near home
 	if p2().distance_to(w.terrain.landmarks.box) < 3.0: target = {use = "", text = "Put your hand in the box (hold)"}
 
 func _taken(t: Vector2i) -> bool: var b: Factory.B = w.fac.at(t); return b != null and not Factory.beltlike(b)

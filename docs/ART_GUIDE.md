@@ -69,9 +69,11 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 - All are one part `body`, so a kind is one MultiMesh. What moves in it is a piece of its own, begun with `Beast.rig`: 30 trunk, 31 to 34 legs, 35 neck, 39 head, 36 tail, 37 and 38 wings, odd is left. `beast()` in `surf.gdshaderinc` (case 32 of `clockwork`) turns them.
 - Pieces overlap instead of being sewn together. A thigh is a flat egg inside the flank (`Beast.legs`), so nothing opens at the hip and no joint shows.
 - Every neck points along `UP_`. The shader knows from that where the head sits and how far it has to go down to the grass.
+- At night a coat keeps a little of its colour by itself (`moon` in `surf.gdshaderinc`, set in `Mats`): the lion among white lambs is the picture of this feature. It must not glow.
+- Fox, hare, dove and raven do not graze in beds of lilies (`garden::bed`), for nobody would see them there.
 - Length and place of the legs stand in `BUILD` in `native/src/herd.rs` too. They decide how fast a leg goes for the way that is covered. Change both or feet slide.
 - Coats are `fawn`, `russet`, `dusk`, `tawny`, `ash`, and `band` for white. Colours lie on the body as thin second skins cut from the same shape (`smax(body - 0.004, where)`), not as paint.
-- `tools/look.sh OUT.png beast_hart:90:5:1:walk25` shows one in a pose: `stand`, `graze`, `walk`, `run`, `lie`, `fly`, with how many hundredths of the step have gone. `tools/shot.sh OUT 1600x900 beasts beasts_night naming` shows them outside, `EXTRA="--only slope,steps,far"` on a hill, in six moments of one step and from 20 m.
+- `tools/look.sh OUT.png beast_hart:90:5:1:walk25` shows one in a pose: `stand`, `graze`, `walk`, `run`, `lie`, `fly`, with how many hundredths of the step have gone. `tools/shot.sh OUT 1600x900 beasts beasts_night naming` shows them outside, `EXTRA="--only slope,steps,far,lawn"` on a hill, in six moments of one step, and from 20 m among flowers and on open grass.
 
 ## Movement
 

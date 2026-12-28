@@ -4,7 +4,7 @@ class_name Beasts extends Part
 
 const H := Data.HERD; const F := Data.FEARS; const G := Data.HELPS
 const KINDS := ["lamb", "hart", "fox", "hare", "dove", "raven", "ass", "lion"]   ## as in `Data.BEASTS`, the place is the number in the herd
-const LETTERS := 24; const FAR := 2.0   ## FAR: metres more than the client allows itself, for what it shows is a moment old
+const LETTERS := 24; const KNEEL := 15; const FAR := 2.0   ## FAR: metres more than the client allows itself, for what it shows is a moment old. KNEEL: the pose, as in figures.gd
 var herd: NativeHerd               ## null until the first tick or the first who joins
 var given := {}                    ## kind -> [name, who gave it, day]
 var asks := {}                     ## kind -> [peer who is finding a name for it, seconds left]
@@ -43,7 +43,8 @@ static func _tags() -> RegEx:
 func called(kind: String) -> String: return given[kind][0] if given.has(kind) else "a beast without a name"
 ## The same at the head of a sentence, about somebody's own. The host may have taken the name away.
 func _own(kind: String) -> String: return given[kind][0] if given.has(kind) else "Your beast"
-static func many(n: String) -> String: return n + "s"
+## Only our own letters take an s.
+static func many(n: String) -> String: return n + "s" if n and n.unicode_at(n.length() - 1) < 0x250 else n
 ## Why this kind cannot be called that, or "".
 func _wrong(kind: String, name: String) -> String:
 	if name.length() < 2: return "Two letters at least"
@@ -107,7 +108,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 # ---------------------------------------------------------------- they live
 func tick(dt: float) -> void:
 	_open(); for k in asks.keys(): asks[k][1] -= dt; if asks[k][1] <= 0.001: asks.erase(k)
-	_due += dt; if _due > 0.199: herd.alarm(not s.raid.is_empty()); herd.step(_due, s.clock, s.fac.nat, _shut(), _folk(), _scares()); _due = 0.0
+	_due += dt; if _due > 0.199: herd.alarm(not s.raid.is_empty()); herd.hold(_waiting()); herd.step(_due, s.clock, s.fac.nat, _shut(), _folk(), _scares()); _due = 0.0
 	for peer: int in mine:
 		var p: Sim.P = s.players[peer]; var id: int = mine[peer]
 		match tame[p.name]:
@@ -116,6 +117,13 @@ func tick(dt: float) -> void:
 			"raven": _cry(p, id)
 func _folk() -> PackedFloat32Array:
 	var r := PackedFloat32Array(); for p: Sim.P in s.players.values(): r.append_array([p.peer, p.pos.x, p.pos.z, float(afoot(p))])
+	return r
+## Wild ones that have a name wait while somebody kneels beside them with the price in the pack. Told by the same reach as `_tame`.
+func _waiting() -> PackedInt32Array:
+	var r := PackedInt32Array()
+	for p: Sim.P in s.players.values():
+		if p.anim & 31 != KNEEL or mine.has(p.peer) or p.pack.get("raw_spice", 0) < H.price or not afoot(p): continue
+		for id in herd.near(p.p2(), H.tame + FAR): var q := herd.row(id); if q[5] == 0.0 and given.has(KINDS[int(q[0])]): r.append(id)
 	return r
 func _scares() -> PackedFloat32Array:
 	var r := PackedFloat32Array(); for p: Sim.P in s.players.values(): if p.run and p.moving and afoot(p): r.append_array([p.pos.x, p.pos.z, F.run])

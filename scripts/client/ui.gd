@@ -279,5 +279,5 @@ class Keys extends Control:
 			for q in r[0]:
 				if q[0] == 1: UI.glyph(self, q[1], Vector2(x0 + q[2], mid), _gh())
 				elif q[0] == 2: var bo := UI.font("body", 700); var cw := _cap_w(q[1]); draw_style_box(UI.box(UI.STONE, 4, Vector2.ZERO), Rect2(x0 + q[2], mid - _gh() * 0.5, cw, _gh())); draw_string(bo, Vector2(x0 + q[2] + (cw - bo.get_string_size(q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px - 1).x) * 0.5, mid + (bo.get_ascent(px) - bo.get_descent(px)) * 0.5 - 0.5), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px - 1, UI.STAMP)
-				else: draw_string(fo, Vector2(x0 + q[2], mid + (fo.get_ascent(px) - fo.get_descent(px)) * 0.5), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px, UI.BONE)
+				else: draw_string(fo, Vector2(x0 + q[2], mid + (fo.get_ascent(px) - fo.get_descent(px)) * 0.5), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px, UI.BONE, 3, TextServer.DIRECTION_LTR)   # a name in Hebrew stands in an English line
 			y += lh

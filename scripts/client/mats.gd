@@ -108,7 +108,7 @@ static func slot(n: String, anim := 0, figure := false, flies := false) -> Shade
 	if n == "belt": m.set_shader_parameter("chevrons", true); m.set_shader_parameter("detail", 0.0); m.set_shader_parameter("bump", 0.0); m.set_shader_parameter("dust", 0.0); m.set_shader_parameter("wear", 0.0)
 	if flies or anim == 32 or n in ["horn", "worm", "wormin", "gut", "gutrose", "tooth", "sail", "blade", "inner", "bark", "barkwhite", "gild", "feather", "featherdark", "scale", "blood"]: m.set_shader_parameter("settle", 0.0)
 	if n in ["paint", "paint2", "oxide", "armour_a", "armour_b", "armour_c"]: m.set_shader_parameter("settle", 0.6)
-	if anim == 32: m.set_shader_parameter("wear", 0.0)   # nobody rubs the edge of an ear
+	if anim == 32: m.set_shader_parameter("wear", 0.0); m.set_shader_parameter("moon", 0.30 if n == "band" else 0.08)   # nobody rubs the edge of an ear, and white wool is white at night
 	if n == "sail": m.set_shader_parameter("through", 0.55)
 	if figure:
 		m.set_shader_parameter("flesh", n == "skin")

@@ -3031,6 +3031,17 @@ func test_raid_night() -> void:
 		var q := eden_(["A"], "hart", 3); var s: Sim = q[0]; var b: Beasts = q[2]; var p: Sim.P = s.players[1]; var id := own_(s, 1, kind, "Leo"); var k := night_(s, q[4]); p.pos = s.terrain.at(k.center() + Vector2(10, 0)); run(s, 20.0); ok(b.herd.row(id)[4] == 4.0 and beast_at(b.herd, id).distance_to(k.center()) < 2.5, "%s sleeps" % kind)
 		s.raid = {house = 0, state = "warn", t = 1e9, ang = 0.0, budget = 1.0, lost = 0}; run(s, 6.0); ok(beast_at(b.herd, id).distance_to(p.p2()) < 4.0, "%s is up: %.1f m" % [kind, beast_at(b.herd, id).distance_to(p.p2())]); var lying := all_beasts(b.herd).filter(func(i): return b.herd.row(i)[4] == 4.0); ok(lying.is_empty(), "nobody lies down: %d do" % lying.size())
 		p.dead = 1e3; run(s, 2.0); ok(b.herd.row(id)[4] == 0.0, "nor beside the fallen"); p.dead = 0.0; s.raid = {}; run(s, 12.0); ok(b.herd.row(id)[4] == 4.0 and beast_at(b.herd, id).distance_to(k.center()) < 2.5, "%s lies down again" % kind)
+## Beside somebody who kneels with the price in the pack, a wild one that has a name stands still. It goes on when they get up.
+func test_beast_waits() -> void:
+	var q := eden_(["A"], "hare", 1); var s: Sim = q[0]; var b: Beasts = q[2]; var p: Sim.P = s.players[1]; b.given.hare = ["Hop", "A", 1]; var id := [0]
+	var walk := func(sec: float) -> float:
+		var from := beast_at(b.herd, id[0]); for i in roundi(sec * 10.0): p.stamp = s.time; s.tick()
+		return from.distance_to(beast_at(b.herd, id[0]))
+	var near := func() -> void: s.request(1, "send_off", []); id[0] = b.bring("hare", p.p2() + Vector2(0, 1.5), 1)
+	for how in [["kneels", 15, 5, true, true], ["stands", 0, 5, true, false], ["has too little", 15, 4, true, false], ["it has no name", 15, 5, false, false]]:
+		near.call(); p.anim = how[1]; p.pack = {raw_spice = how[2]}; b.given = {hare = ["Hop", "A", 1]} if how[3] else {}; var m: float = walk.call(3.0); ok((m < 0.05) == how[4], "%s: %.2f m" % [how[0], m])
+	near.call(); p.anim = 15; p.pack = {raw_spice = 5}; b.given.hare = ["Hop", "A", 1]; walk.call(4.0); s.request(1, "tame", [id[0]]); ok(b.mine.get(1) == id[0], "and is theirs"); p.anim = 0; near.call(); p.pack = {raw_spice = 5}; p.anim = 15; walk.call(1.0); p.anim = 0; ok(walk.call(3.0) > 1.0, "up again: it goes on")
+	ok(Beasts.many("Kevin") == "Kevins" and Beasts.many("José") == "Josés" and Beasts.many("צבי") == "צבי" and Beasts.many("") == "", "an s after our letters")
 ## Built upon, or with another bed: it does not stay where it was.
 func test_beast_moves() -> void:
 	var q := eden_(["A"]); var s: Sim = q[0]; var b: Beasts = q[2]; var p: Sim.P = s.players[1]; var id := own_(s, 1, "lamb", "Kevin"); run(s, 4.0); var at := beast_at(b.herd, id); p.moving = false
@@ -3111,8 +3122,21 @@ func test_herd_view() -> void:
 		if phase >= 0.0: turned += fposmod(q - phase, 1.0)
 		phase = q; legs = c[13]; if s.size() == 12: ok(absf(s[9] - land.height(s[8], s[10]) - 6.0) < 0.2 and v.buffer(4)[15] > 1.95, "a bird in the air: %s" % [s])
 	ok(most < 0.05, "no jumps: %.3f m" % most); ok(late.x > 0.2 and late.y < 0.35, "%.2f to %.2f s behind" % [late.x, late.y]); ok(legs > 0.4 and legs < 0.8 and turned > 5.0 and turned < 25.0, "legs swing %.2f, %.1f steps in 8.5 s" % [legs, turned])
-	for f in 90: v.step(dt, land)
+	for f in 130: v.step(dt, land)
 	ok(v.seen().is_empty() and v.step(dt, land) == 0, "nobody told of it: gone")
+## A line that says nothing for a second: whoever ran runs on a little, and then catches up without a leap, also when it turned away meanwhile.
+func test_herd_gap() -> void:
+	var ground := Terrain.new(5); var land := ground.nat; var o := Data.erg_center(0); var dt := 1.0 / 60.0
+	for turn in [0.0, 1.6]: for gap in [0.5, 0.8, 1.0, 1.4]:
+		var v := NativeHerdView.new(); var now := 0.0; var next := 0.0; var most := 0.0; var was := Vector2.INF; var far := 0.0; var still := 0.0
+		var at := func(t: float) -> Vector2: return o + Vector2(minf(t, 3.0) * 9.0, 0) + Vector2(9, 0).rotated(turn) * maxf(t - 3.0, 0.0)
+		for f in 420:
+			now += dt; if now >= next: next += 0.2; if now < 3.0 or now > 3.0 + gap: var c: Vector2 = at.call(now); v.heard(told_herd_(roundi(now * 1000.0) + 5000, [[7, 0, c.x, c.y, -PI / 2.0 - (turn if now > 3.0 else 0.0), 3, 0.0]]))
+			v.step(dt, land); var s := v.seen(); if now < 1.5: continue
+			ok(s.size() == 6, "still there"); if s.is_empty(): break
+			var q := Vector2(s[2], s[4]); if was.is_finite(): most = maxf(most, was.distance_to(q)); if now > 3.0 and now < 3.3: still = maxf(still, was.distance_to(q))
+			was = q; far = q.distance_to(at.call(now - 0.25))
+		ok(most < 0.55 and far < 0.6 and still > 0.1, "%.1f s, turned %.1f: %.2f m in a frame, %.2f m off in the end" % [gap, turn, most, far])
 ## Poses take their time, wherever they come from. Whoever is set down somewhere else does not slide there.
 func test_herd_pose() -> void:
 	var c := func(q: NativeHerdView) -> PackedFloat32Array: return q.buffer(7).slice(12, 16)

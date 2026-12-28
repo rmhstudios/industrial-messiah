@@ -13,10 +13,11 @@ var mine := []                     ## [number, kind] of your own, or []
 var _mms: Array[MultiMeshInstance3D] = []; var _now := 0.0; var _bits := 0
 var _taken := {}                   ## kind -> [who is finding a name for it, until when]
 var _typed := {}                   ## kind -> what you had typed when you let go of it
+var _pics := {}
 var _let := -9.0                   ## when you sent your own away: the next word of the host may still be an old one
 
 func _ready() -> void:
-	view.level = w.garden.level
+	view.level = w.garden.level; for k in KINDS: _pics[k] = load("res://assets/icons/beast_%s.png" % k)
 	for k in KINDS:
 		var m := Mats.multi(Mats.model("beast_" + k)[0].mesh, NativeHerdView.ROOM); m.extra_cull_margin = 2.0; add_child(m)
 		_mms.append(m)
@@ -55,7 +56,8 @@ func step(dt: float) -> void:
 
 # ---------------------------------------------------------------- where you look
 ## The nearest to the middle, and whether the crosshair lies on it with nothing in between: then it comes before whatever only stands near.
-## Beside the crosshair it comes after everything else, and so does your own always, or it would be sent away by somebody who meant the machine behind it.
+## Beside the crosshair it comes after everything else. So does always whatever has a name: it only stands there, or it would be sent away by somebody
+## who meant the machine behind it.
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	var p := w.player; if open_ or near.is_empty() or not p.hands() or p.within or p.on or p.extra or p.tumbling: return {}
 	var best := -1; var off := WIDE
@@ -65,7 +67,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if best < 0: return {}
 	var t := _offer(best); if t.is_empty(): return {}
 	var high := NativeHerdView.tall(int(near[best + 1])); var far := o.distance_to(_at(best)); t.late = true; t.aside = true
-	if t.use != "send" and off < atan2(high * 0.8 + 0.12, far) and not _hidden(o, dir, far): t.erase("late")
+	if t.use == "name" and off < atan2(high * 0.8 + 0.12, far) and not _hidden(o, dir, far): t.erase("late")
 	return t
 func _hidden(o: Vector3, dir: Vector3, far: float) -> bool:
 	for i in int(far / 0.5): var b: Factory.B = w.fac.at(Factory.tile(o + dir * i * 0.5)); if b and not Factory.beltlike(b): return true
@@ -105,15 +107,15 @@ func pace() -> float:
 
 # ---------------------------------------------------------------- its name
 var open_ := false; var kind := ""; var plate := UI.Plate.new(Vector4(16, 12, 14, 13), {cut = Vector4(16, 16, 16, 16)}); var edit: LineEdit
-var _ring := UI.Ring.new(48); var _pic: TextureRect; var _left := 0.0; var _from := Vector3.ZERO; var _held := false   ## _held: E has been down since it opened, and must not write
+var _ring := UI.Ring.new(48); var _pic: TextureRect; var _left := 0.0; var _from := Vector3.ZERO; var _bare := false; var _held := false   ## _bare: the picture had nothing on it before, and has nothing again. _held: E has been down since it opened, and must not write
 func _plate() -> void:
-	var r := UI.h(14); plate.add_child(r); _pic = UI.icon("", 84.0); r.add_child(_pic); edit = UI.edit("", "Its name", func(t): _typed[kind] = t, 260.0); edit.max_length = Beasts.LETTERS; edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(edit); _ring.color = UI.SPICE; r.add_child(_ring)
+	var r := UI.h(14); plate.add_child(r); _pic = UI.icon("", 84.0); r.add_child(_pic); edit = UI.edit("", "Its name", func(t): _typed[kind] = t, 260.0); edit.max_length = Beasts.LETTERS; edit.keep_editing_on_text_submit = true; edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(edit); _ring.color = UI.SPICE; r.add_child(_ring)
 	for q in [["Name it", _give, true], ["✕", drop, false]]: var b := UI.button(q[0], q[1], q[2]); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(b)
 	edit.text_submitted.connect(func(_t): _give()); edit.set_meta("done", func(_t): _give()); plate.visible = false; plate.grow_horizontal = Control.GROW_DIRECTION_BOTH; plate.grow_vertical = Control.GROW_DIRECTION_BOTH; w.hud._pin(plate, 0.5, 0.70, Vector2.ZERO, Vector2.ZERO, w.hud.root)
 	_tamer.value = 0.0; _tamer.color = UI.SPICE; _tamer.visible = false; w.hud._pin(_tamer, 0.5, 0.5, Vector2(-22, 26), Vector2(44, 44))
 func busy() -> bool: return open_
 func _open(k: String) -> void:
-	open_ = true; kind = k; _left = H.name_time; _from = w.player.pos; _held = not Pad.on; _picture(_pic, k); edit.text = _typed.get(k, ""); edit.caret_column = edit.text.length(); _ring.value = 1.0; plate.visible = true; plate.reset_size(); UI.appear(plate); Sfx.play("open"); _device()
+	open_ = true; kind = k; _bare = not w.hud.root.visible; w.hud.root.visible = true; _left = H.name_time; _from = w.player.pos; _held = not Pad.on; _picture(_pic, k); edit.text = _typed.get(k, ""); edit.caret_column = edit.text.length(); _ring.value = 1.0; plate.visible = true; plate.reset_size(); UI.appear(plate); Sfx.play("open"); _device()
 func _device() -> void:
 	if not open_: return
 	Pad.mouse(true)
@@ -124,6 +126,7 @@ func _give() -> void: if open_: _held = false; Net.send("name_give", [kind, edit
 func drop() -> void: if open_: Net.send("name_drop", [kind]); _shut()
 func _shut() -> void:
 	open_ = false; plate.visible = false; edit.release_focus(); if Pad.typing(): Pad.view.board.visible = false
+	if _bare: w.hud.root.visible = false
 	if w.hud.aside == plate: w.hud.lead(null)
 	if w.hud.win == null: w.player.control = not w.hud.chat.visible; Pad.mouse(w.hud.chat.visible)
 func _look_after(dt: float) -> void:
@@ -131,13 +134,13 @@ func _look_after(dt: float) -> void:
 	var p := w.player; _left -= dt; _ring.value = clampf(_left / H.name_time, 0.0, 1.0); _ring.text = str(ceili(maxf(_left, 0.0)))
 	if _left <= 0.0: w.hud.toast("You took too long to find a name", "bad")
 	if _left <= 0.0 or p.dead or p.within or p.vehicle or p.on or w.hud.win or p.pos.distance_to(_from) > FAR or Pad.on and not Pad.typing() and w.hud.aside != plate: drop(); return
-	p.control = false; if not Pad.on and not w.hud.chat.visible and get_viewport().gui_get_focus_owner() != edit: edit.grab_focus()
-## Before the field sees it: the key that opened it is still down, and Escape is not for the menu.
+	p.control = false; if not Pad.on and not w.hud.chat.visible and not edit.is_editing(): edit.grab_focus(); edit.edit()   # or the next letter would open a window
+## Before the field sees it: the key that opened it is still down, Escape is not for the menu, and F1 would leave you standing before nothing.
 func _input(e: InputEvent) -> void:
 	if not open_ or not e is InputEventKey: return
 	if e.physical_keycode == KEY_E and _held: if not e.pressed: _held = false
 	if e.physical_keycode == KEY_ESCAPE and e.pressed and not w.hud.chat.visible: get_viewport().set_input_as_handled(); drop()
-	elif _held and e.physical_keycode == KEY_E and e.echo: get_viewport().set_input_as_handled()
+	elif e.physical_keycode == KEY_F1 or _held and e.physical_keycode == KEY_E and e.echo: get_viewport().set_input_as_handled()
 func _answer(k: String, ok: bool, who: String, left: float) -> void:
 	if ok: if open_ and k == kind: _left = left
 	if ok: return
@@ -148,11 +151,11 @@ func _named(d: Array) -> void:
 	_page_again()
 
 # ---------------------------------------------------------------- on your knees
-var _tamer := UI.Ring.new(44); var _t := 0.0; var _done := false; var _asked := -99.0; var mark := []; var _marked := 0.0   ## _t: for how long. _done: until you get up. mark: as in `marks`
-## The number of the one that would be yours, or 0.
+var _tamer := UI.Ring.new(44); var _t := 0.0; var _done := false; var _with := 0; var _asked := -99.0; var mark := []; var _marked := 0.0   ## _t: for how long. _done: until you get up. mark: as in `marks`
+## The number of the one that would be yours, or 0. The host lets it wait, but it hears of you a moment later: the one you have begun with may be a step further.
 func beside() -> int:
 	if mine or w.my_stat()[3].get("raw_spice", 0) < H.price: return 0
-	var best := 0; var far: float = H.tame
+	var best := 0; var far: float = H.tame; if _t > 0.0 and _with: var a := _place_of(_with); if a.is_finite() and a.distance_to(w.player.pos) < H.tame + 1.0: return _with
 	for i in range(0, near.size(), 6): var d := _at(i).distance_to(w.player.pos); if near[i + 5] == 0.0 and d <= far and given.has(_kind(i)): far = d; best = int(near[i])
 	return best
 ## A friend who has fallen comes first, then the stream you could lie down in, then a beast.
@@ -160,16 +163,15 @@ func kneels() -> bool: var p := w.player; return p.anim & 31 == Figures.KNEEL an
 func _kneel(dt: float) -> void:
 	if not kneels(): _t = 0.0; _done = false; _tamer.visible = false; return
 	if _done: return
-	var one := beside(); if one == 0 and own() != "dove": _t = 0.0; _tamer.visible = false; return
+	var one := beside(); _with = one; if one == 0 and own() != "dove": _t = 0.0; _tamer.visible = false; return
 	_t += dt; _tamer.visible = one != 0; _tamer.value = minf(_t / H.tame_time, 1.0); if one == 0: _tamer.shown = 0.0
 	if one and _t >= H.tame_time: _done = true; _tamer.visible = false; Net.send("tame", [one])
 	elif one == 0 and _t >= DOVE: _done = true; _scout()
-func _scout() -> void: if _now - _asked >= G.dove.every: _asked = _now; Net.send("scout", []); _scouted(w.spice.nat.richest(w.player.p2(), G.dove.reach))
+func _scout() -> void: if _now - _asked >= G.dove.every: _asked = _now; _none = false; Net.send("scout", []); _scouted(w.spice.nat.richest(w.player.p2(), G.dove.reach))
 ## First your own guess, then the word of the host. Where both find nothing it is said once.
 func _scouted(at: Vector2) -> void:
-	if at.is_finite(): mark = [w.terrain.at(at) + Vector3.UP * 2.0, called("dove") if called("dove") else "Manna", UI.SPICE]; _marked = _now; _none = false; return
-	mark = []; if not _none: w.hud.toast("No manna near")
-	_none = not _none
+	if at.is_finite(): mark = [w.terrain.at(at) + Vector3.UP * 2.0, called("dove") if called("dove") else "Manna", UI.SPICE]; _marked = _now; return
+	mark = []; if not _none: _none = true; w.hud.toast("No manna near")
 var _none := false
 func marks() -> Array: return [mark] if mark else []
 
@@ -190,13 +192,13 @@ func draw_page(c: Control) -> void:
 	w.hud._head(c, "Beasts"); var g := UI.grid(2, 10); w.hud._scroll(c, g, Vector2(976, 520)); w.hud._rows(KINDS, func(k): g.add_child(_card(k)))
 func _page_again() -> void: if w.hud.win and w.hud.tab == "beasts": w.hud._rebuild()
 func _picture(t: TextureRect, k: String) -> void:
-	t.texture = load("res://assets/icons/beast_%s.png" % k); t.material = null; if not given.has(k): UI.outline(t)
+	t.texture = _pics[k]; t.material = null; if not given.has(k): UI.outline(t)
 func _card(k: String) -> Control:
 	var is_own := own() == k; var p := UI.card(10, is_own); p.custom_minimum_size = Vector2(474, 148); var r := UI.h(16); p.add_child(r); var pic: TextureRect = UI.icon("", 128.0); _picture(pic, k); r.add_child(pic); var v := UI.v(3); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(v)
 	if not given.has(k): v.add_child(UI.label("a beast without a name", 15, UI.DIM)); return p
 	var q: Array = given[k]
 	if w.chief():
-		var e := UI.edit(q[0], "Its name", func(_t): pass, 220.0); e.max_length = Beasts.LETTERS; var put := func(t: String): if t != given.get(k, [""])[0]: Net.send("name_set", [k, t if t.strip_edges() else " "])
+		var e := UI.edit(q[0], "Its name", func(_t): pass, 220.0); e.max_length = Beasts.LETTERS; e.keep_editing_on_text_submit = true; var put := func(t: String): if t != given.get(k, [""])[0]: Net.send("name_set", [k, t if t.strip_edges() else " "])
 		e.text_submitted.connect(put); e.set_meta("done", put); e.focus_exited.connect(func(): e.text = called(k)); v.add_child(e)
 	else: v.add_child(UI.wrap(UI.title(q[0], 20), 290.0))
 	v.add_child(UI.wrap(UI.label("by %s, day %d" % [q[1], q[2]], 13, UI.DIM), 290.0)); v.add_child(UI.wrap(UI.label(Data.BEASTS[k].say.get_slice(". ", 1), 15), 290.0)); var b := UI.h(8); v.add_child(b)

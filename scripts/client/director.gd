@@ -731,7 +731,7 @@ func _mesa() -> Vector3:
 			var u := c + f * 34.0; var h := w.terrain.height(u.x, u.y) - w.terrain.height(c.x, c.y); if free and h > top: top = h; best = Vector3(c.x, c.y, f.angle())
 			break
 	return best
-## `--shot beasts`: all eight kinds on a meadow, half of them walking, as somebody sees them. More with `--only`: far from 20 m away, side and front in line,
+## `--shot beasts`: all eight kinds on a meadow, half of them walking, as somebody sees them. More with `--only`: far from 20 m away among flowers, where the small ones keep out of them, `lawn` the same on open grass, side and front in line,
 ## `run`, `slope` across a hill, `steps` six moments of one walk. `beasts_night` the lion among lambs, `naming` the field open over a hart.
 func _beasts() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; var f := w.feature("beasts"); var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false); s.worm_cd = 1e9; s.raid_t = 1e9; Net.swift.disconnect(w._swift); p.control = false; p.puppet = true
@@ -749,12 +749,18 @@ func _beasts() -> void:
 	var want := func(n: String) -> bool: return only.is_empty() or n in only
 	if a.shot == "naming":
 		var one := [["hart", c + Vector2(0.3, -4.2), 0.9, 0, 0.0, 0.0]]; look.call(c, 1.66, c + Vector2(0.3, -4.2), 0.95, 62.0); await play.call(one, 1.5); w.hud.visible = true; f._open("hart"); f._left = 31.0; await play.call(one, 0.8); f.open_ = true; await snap.call(""); get_tree().quit(); return
+	var clear := func(q: Vector2, r: float) -> bool: return range(16).all(func(i): return not NativeHerd.flowers(q + Vector2.from_angle(i * TAU / 8.0) * r * (1.0 if i < 8 else 0.5)) and not w.terrain.is_rock(q.x, q.y))
+	var lawn := func(q: Vector2, r: float) -> Vector2:
+		for i in 900: var o := q + Vector2.from_angle(i * 2.4) * sqrt(i) * 1.2; if clear.call(o, r): return o
+		return q
 	if a.shot == "beasts_night":
-		s.clock = float(a.get("clock", "0.93")); w.st.clock = s.clock; w.sky.clock = s.clock; look.call(c, 1.5, c + Vector2(0, -5), 0.35, 50.0); await play.call([["lion", c + Vector2(-0.4, -5.4), 2.2, 4, 0.0, 0.0], ["lamb", c + Vector2(1.2, -4.6), 2.7, 4, 0.0, 0.0], ["lamb", c + Vector2(-1.7, -4.3), 3.6, 4, 0.0, 0.0], ["lamb", c + Vector2(2.0, -6.3), 1.2, 4, 0.0, 0.0], ["ass", c + Vector2(3.4, -8.0), 0.6, 0, 0.0, 0.0], ["dove", c + Vector2(0.4, -3.6), 2.5, 0, 0.0, 0.0]], 1.6); await snap.call(""); get_tree().quit(); return
+		c = lawn.call(c, 6.0) + Vector2(-4, 6)
+		s.clock = float(a.get("clock", "0.93")); w.st.clock = s.clock; w.sky.clock = s.clock; look.call(c, 1.5, c + Vector2(0, -5), 0.35, 42.0); await play.call([["lion", c + Vector2(-0.4, -5.4), 2.2, 4, 0.0, 0.0], ["lamb", c + Vector2(1.2, -4.6), 2.7, 4, 0.0, 0.0], ["lamb", c + Vector2(-1.7, -4.3), 3.6, 4, 0.0, 0.0], ["lamb", c + Vector2(2.0, -6.3), 1.2, 4, 0.0, 0.0], ["ass", c + Vector2(3.4, -8.0), 0.6, 0, 0.0, 0.0], ["dove", c + Vector2(0.4, -3.6), 2.5, 0, 0.0, 0.0]], 1.6); await snap.call(""); get_tree().quit(); return
 	var herd := [["lion", c + Vector2(-4.6, -9.0), 2.5, 0, 0.0, 0.0], ["hart", c + Vector2(3.6, -10.0), 0.9, 0, 0.0, 0.0], ["hart", c + Vector2(6.6, -13.0), 1.6, 1, 0.0, 0.0], ["ass", c + Vector2(-0.8, -11.5), 1.7, 2, 1.0, 0.0], ["lamb", c + Vector2(-1.7, -6.9), 2.2, 1, 0.0, 0.0], ["lamb", c + Vector2(0.1, -7.6), 2.6, 2, 0.7, 0.0], ["lamb", c + Vector2(-2.6, -8.0), 3.4, 0, 0.0, 0.0], ["fox", c + Vector2(3.6, -6.8), 1.5, 2, 1.0, 0.0], ["hare", c + Vector2(1.7, -6.0), 2.4, 0, 0.0, 0.0], ["dove", c + Vector2(0.55, -5.6), 2.2, 0, 0.0, 0.0], ["dove", c + Vector2(-0.4, -7.5), 1.2, 5, 1.0, 1.7], ["raven", c + Vector2(-3.2, -6.0), 4.2, 0, 0.0, 0.0]]
 	if want.call(""): look.call(c, 1.62, c + Vector2(0, -9), 0.55, 58.0); await play.call(herd, 1.6); await snap.call("")
 	if want.call("near"): look.call(c + Vector2(0.2, -1.8), 0.95, c + Vector2(0, -8), 0.45, 52.0); await play.call(herd, 1.6); await snap.call("near")
-	if want.call("far"): look.call(c, 1.62, c + Vector2(0, -20), 0.5, 36.0); await play.call(row.call(PI * 0.5, 0, 0.0, 1.7, -20.0, c), 1.2); await snap.call("far")
+	if want.call("far"): look.call(c, 1.62, c + Vector2(0, -20), 0.5, 36.0); await play.call(row.call(PI * 0.5, 0, 0.0, 1.7, -20.0, c).map(func(q): return [q[0], lawn.call(q[1], 0.3) if q[0] in ["fox", "hare", "dove", "raven"] else q[1]] + q.slice(2)), 1.2); await snap.call("far")
+	if want.call("lawn"): var o: Vector2 = lawn.call(c, 13.0); look.call(o + Vector2(5, 11), 1.62, o + Vector2(0, -9), 0.5, 40.0); await play.call(row.call(PI * 0.5, 0, 0.0, 1.7, -10.0, o), 1.2); await snap.call("lawn")
 	if want.call("front"): look.call(c, 1.2, c + Vector2(0, -9), 0.6, 50.0); await play.call(row.call(PI, 0, 0.0, 1.25, -9.0, c), 1.2); await snap.call("front")
 	if want.call("walk"): look.call(c, 1.0, c + Vector2(0, -9), 0.6, 58.0); await play.call(row.call(PI * 0.5, 2, 1.0, 1.7, -9.0, c + Vector2(1.6, 0)), 1.65); await snap.call("walk")
 	if want.call("run"): look.call(c, 1.0, c + Vector2(0, -9), 0.6, 58.0); await play.call(row.call(PI * 0.5, 3, 9.0, 1.7, -9.0, c + Vector2(12.0, 0)), 1.3); await snap.call("run")
@@ -941,7 +947,7 @@ func _ui() -> void:
 			"fruit": w.feature("fruit").use(p.target); w.feature("fruit").hold = 0.8; w.feature("fruit").step(0.001); await get_tree().process_frame; w.feature("fruit").step(0.0)
 			"curses": w.feature("fruit").step(0.01)
 			"naming": w.feature("beasts")._open("hart"); w.feature("beasts")._left = 31.0; w.feature("beasts")._look_after(0.01); w.feature("beasts").edit.text = "W".repeat(24)
-			"taming": var f := w.feature("beasts"); f._tamer.visible = true; f._tamer.value = 0.6; p.target = {use = "", text = "W".repeat(24) + "   {kneel} beside it with 5 raw manna"}
+			"taming": var f := w.feature("beasts"); f._tamer.visible = true; f._tamer.value = 0.6; p.target = {use = "", text = "W".repeat(24) + "   {kneel} beside it with 5 raw manna"}; if OS.get_environment("ABROAD"): p.target.text = "שועל קטן   {kneel} beside it with 5 raw manna"; w._on("named", ["fox", "حمامة السلام", "מרים", "מרים", 3])
 			"silent": Net.quiet = 99.0; h.toast("Tahn   Serpent at the second field", "chat"); p.target = {use = "stores", text = "Open the stores"}
 			"finale": h.finale({made = {plate = 90210}, time = 180000.0, earned = 7.2e7, kills = 412}); secs = 4.0
 		if UI_WINDOWS.has(q):
@@ -951,7 +957,7 @@ func _ui() -> void:
 				h.open("machine")
 			elif q == "map_land": h.open("map"); w.feature("land").light(true)
 			elif q == "chronicles": tale(q); h.open(q)
-			elif q == "beasts": var f := w.feature("beasts"); f.given = {lamb = ["Kevin", "Ilyra", 2], hart = ["Bucky", "Tahn", 3], raven = ["SERPENT", "Sabri of the long river", 12], ass = ["W".repeat(24), "W".repeat(24), 4000]}; f.mine = [7, "ass"]; h.open(q)
+			elif q == "beasts": var f := w.feature("beasts"); f.given = {lamb = ["Kevin", "Ilyra", 2], hart = ["Bucky", "Tahn", 3], raven = ["SERPENT", "Sabri of the long river", 12], fox = ["שועל קטן", "מרים", 3], dove = ["حمامة السلام", "يوسف", 4], ass = ["W".repeat(24), "W".repeat(24), 4000]}; f.mine = [7, "ass"]; h.open(q)
 			else: h.open({tablets_name = "tablets", tablets_none = "tablets", build_far = "build", fleet = "market", contracts = "market", charters = "market", buy = "market", like0 = "likeness", like1 = "likeness", like2 = "likeness", like3 = "likeness", like4 = "likeness", like5 = "likeness", set0 = "settings", set1 = "settings", set2 = "settings", set3 = "settings", set4 = "settings", set5 = "settings"}.get(q, q))
 			if h.tab == "likeness": p.vehicle = 0; h.cur.glass.look = Look.any(i); h.cur.glass.look[Look.TRIM] = 3; h.cur.glass.look[Look.CLOAK] = 1; h.cur.glass.go(i)   # with every row there can be
 			h.market_tab = i; if h.tab == "market": h._rebuild()

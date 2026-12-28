@@ -836,6 +836,29 @@ func test_beast_field() -> void:
 	s.request(2, "name_drop", ["hart"]); f._taken.clear(); r.see.call(0.1); p._use(); r.see.call(0.1); f.edit.text = "[b]100 %d {kneel}[/b]"; f._give(); r.see.call(0.2); ok(not f.open_ and b.given.hart[0] == "100 %d kneel" and f.given.hart == ["100 %d kneel", "Asher", s.day()], "named: %s" % [f.given])
 	ok(_toasts(w).has("And Asher called it 100 %d kneel; and that was the name thereof."), "everybody reads it: %s" % [_toasts(w)]); ok(p.target.get("text", "") == "100 %d kneel   {kneel} beside it with 5 raw manna", "and what to do now: %s" % p.target); f.given.hart[0] = "early"; ok(b.given.hart[0] == "100 %d kneel", "the rules keep their own")
 	s.request(1, "name_set", ["hart", ""]); r.see.call(0.2); ok(f.given.is_empty() and p.target.get("use", "") == "name", "the host took it away"); f._open("hart"); f._left = 0.05; r.see.call(0.1); ok(not f.open_ and p.control and _toasts(w).has("You took too long to find a name"), "time runs out"); _leave(r); w.queue_free(); await get_tree().process_frame
+## Keys as a keyboard sends them: a letter stays a letter in the field, also after a refusal, and F1 does not take the field out of the picture.
+func test_beast_letters() -> void:
+	var r: Dictionary = await _meadow("hart"); var w: World = r.w; var p: Player = r.p; var f: Feature = r.f; var h = w.hud; r.look.call(r.id); r.see.call(0.3)
+	var tap := func(k: Key, c := "") -> void:
+		for down in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.unicode = c.unicode_at(0) if c and down else 0; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
+	h.root.visible = false; tap.call(KEY_E, "e"); r.see.call(0.1); await get_tree().process_frame; ok(f.open_ and f.plate.is_visible_in_tree() and f.edit.text == "" and f.edit.is_editing(), "open, also with nothing else in the picture: \"%s\"" % f.edit.text)
+	tap.call(KEY_X, "x"); tap.call(KEY_ENTER); r.see.call(0.1); await get_tree().process_frame; ok(f.open_ and f.edit.text == "x" and _toasts(w).has("Two letters at least"), "refused: \"%s\" %s" % [f.edit.text, _toasts(w)]); tap.call(KEY_B, "b"); r.see.call(0.1); ok(f.edit.text == "xb" and h.win == null, "B is a letter: \"%s\"" % f.edit.text)
+	tap.call(KEY_F1); r.see.call(0.1); ok(f.open_ and f.plate.is_visible_in_tree(), "F1 waits"); tap.call(KEY_ESCAPE); r.see.call(0.1); ok(not f.open_ and p.control and not h.root.visible, "closed, and the picture is as it was"); tap.call(KEY_F1); ok(h.root.visible, "F1 again"); _leave(r); w.queue_free(); await get_tree().process_frame
+## A friend's beast, or a wild one with a name, takes nothing from the machine behind it. One without a name does: there E asks for it.
+func test_beast_aim() -> void:
+	var r: Dictionary = await _meadow("ass"); var w: World = r.w; var p: Player = r.p; var s: Sim = r.s; var f: Feature = r.f; var b: Beasts = r.b; var at := Factory.tile(p.pos + Vector3(0, 0, -9)); var m: Factory.B = r.put.call("smelter", at); var q: Vector2 = m.center()
+	var aim := func(whose: int) -> void:   # a beast that stands still between you and the smelter, `whose` 128: somebody's
+		p.pos = s.terrain.at(q + Vector2(0, 6.4)); var last := [-1.0]
+		r.go.call(0.6, func(): if s.time - last[0] >= 0.19: last[0] = s.time; var l := Stage.beasts(s.time + 100.0, [["ass", q + Vector2(0, 4.2), 1.0, 0, 0.0, 0.0]]); l[6] |= whose; f.swift(l))
+		r.look.call(1); p.pitch = 0.0; p._aim()
+	var behind := func() -> bool: return p.target.get("b") != null and p.target.b.id == m.id and p.target.get("use", "") == "panel"
+	aim.call(0); ok(p.target.get("use", "") == "name", "without a name: %s" % p.target); f.given = {ass = ["Bill", "Asher", 1]}; aim.call(0); ok(behind.call(), "a wild one with a name: %s" % p.target); aim.call(128); ok(behind.call(), "a friend's: %s" % p.target)
+	s.fac.remove(m); w.fac.remove(w.fac.all[m.id]); aim.call(0); ok(p.target.get("text", "").begins_with("Bill"), "with nothing behind it you read how it is tamed: %s" % p.target); _leave(r); w.queue_free(); await get_tree().process_frame
+## Eight friends in the grass leave room for the beasts.
+func test_beast_grass() -> void:
+	var r: Dictionary = await _meadow("lamb", 3); var w: World = r.w; var s: Sim = r.s; for i in 7: s.join(i + 2, "P%d" % i).pos = r.p.pos + Vector3(i - 3, 0, 2)
+	r.see.call(0.8); var a := Array(w.garden._wade(r.p.pos)); var n := func(l: Array) -> int: return a.filter(func(q): return l.any(func(o): return Vector3(q.x, q.y, q.z).distance_to(o) < 0.1)).size()
+	ok(n.call(w.ents.people.values().filter(func(o): return o.has("at")).map(func(o): return o.at)) == 8 and n.call([r.f._place_of(r.id)]) == 1 and a.size() == 11, "eight people and three lambs: %s, %s, %s" % [a, r.f._place_of(r.id), w.ents.people.values().map(func(o): return o.get("at"))]); _leave(r); w.queue_free(); await get_tree().process_frame
 func beast_(b: Beasts, id: int) -> Vector2: var q := b.herd.row(id); return Vector2(q[1], q[2])
 ## Two who press E at the same beast in the same moment: one of them may, the other loses nothing but the field.
 func test_beast_both() -> void:

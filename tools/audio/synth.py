@@ -306,6 +306,12 @@ def plagues():
     run = filt(noise(4.), 500, 2200)*(1 - u)**2*wobble(4., 11, .7)*.7 + filt(noise(4.), 110, 520)*np.sin(np.pi*u)*wobble(4., 4, .7)*.7
     omen('omen_blood', drops*1.0 + run*1.3, .26, .62); R = keep
 
+def stirs():
+    """What hands do about the plagues: locusts struck off a stalk, and a wick that takes fire."""
+    r = np.random.default_rng(78); d = .75; t = T(d); beat = .35 + .65*(.5 + .5*np.sin(TAU*np.cumsum(31 - 9*t/d)/SR))**1.6
+    x = sum(filt(r.standard_normal(len(t)), a, b)*g for a, b, g in ((700, 2400, .8), (1900, 5200, .7)))*beat*np.clip(t/.05, 0, 1)*np.clip((d - t)/.6, 0, 1)**1.5 + np.sin(TAU*np.cumsum(165 + 40*np.exp(-t*8))/SR)*.10*np.exp(-t*5); save('whirr', verb(x, .6, .12, 4200)[:int(d*SR)], .55)
+    d = .9; t = T(d); g = r.standard_normal(len(t)); puff = filt(g, 160, 900)*np.clip(t/.05, 0, 1)*np.exp(-t*6.5) + filt(g, 900, 3200)*.35*np.clip(t/.02, 0, 1)*np.exp(-t*13); burn = filt(r.standard_normal(len(t)), 90, 420)*np.clip(t/.25, 0, 1)*np.exp(-t*3.2)*.45*(.7 + .3*np.sin(TAU*9*t)); save('kindle', verb(puff + burn, .7, .16, 3000)[:int(d*SR)], .55)
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, snap=snap)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap)[a]()

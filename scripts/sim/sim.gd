@@ -1374,7 +1374,7 @@ func _towers() -> void:
 		var e: Ent = L[i]; fx("tracer", terrain.at(c) + Vector3.UP * 2.2, terrain.at(e.pos) + Vector3.UP * 1.2); hurt_enemy(e, b.def.dps * dps * (0.5 if Data.ENEMIES[e.sub].shield else 1.0))
 		if not ents.has(e.id): L.remove_at(i); at.remove_at(i)
 	for b: Factory.B in fac.of("harpoon"):
-		for e: Ent in ents.values(): if e.kind == "worm" and e.driver == 0 and (e.rogue or e.state == "circle") and e.pos.distance_to(b.center()) < b.def.range: fx("harpoon", terrain.at(b.center()) + Vector3.UP * 3.0, terrain.at(e.pos) + Vector3.UP * 3.0); hurt_worm(e, b.def.dps * fac.sat * Data.psalm(psalms, "shelter") * mod("strike")); break
+		for e: Ent in ents.values(): if e.kind == "worm" and e.driver == 0 and (e.rogue or e.state == "circle") and e.pos.distance_to(b.center()) < b.def.range * sight: fx("harpoon", terrain.at(b.center()) + Vector3.UP * 3.0, terrain.at(e.pos) + Vector3.UP * 3.0); hurt_worm(e, b.def.dps * fac.sat * Data.psalm(psalms, "shelter") * mod("strike")); break
 	for b: Factory.B in fac.of("repair"):
 		for o: Factory.B in fac.worn.keys().map(func(k): return fac.all[k]): if o.center().distance_to(b.center()) < b.def.range: o.hp = minf(o.maxhp, o.hp + 12.0 * fac.sat); _upd(o); break
 		for e: Ent in ents.values(): if e.kind == "harvester" and e.pos.distance_to(b.center()) < b.def.range: e.hp = minf(e.maxhp, e.hp + 10.0 * fac.sat)

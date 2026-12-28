@@ -651,9 +651,10 @@ func _smite() -> void:
 			for i in 3: await snap.call("%s_%d" % ["fly_eyes" if own else "fly", i]); await step.call(0.2)
 			await step.call(1.2)
 	get_tree().quit()
-## `--shot plagues`: what hands and friends have to do with them, a row of pictures: `--only frogs,sky,swarm,dark,blood`.
+## `--shot plagues`: what hands and friends have to do with them, a row of pictures: `--only frogs,sky,swarm,dark,blood,behind,signs`. behind: the
+## darkness from behind somebody on foot, lying there and at a wheel. signs: lampstands to be lit, the way to the water, the map. Wants --hud x.
 func _plagues() -> void:
-	var p := w.player; var s := Net.sim; cam = p.cam; var out := String(a.out).trim_suffix(".png"); var f := w.feature("plagues"); var part: Part = s.parts.plagues; var crew_ := []; var c := Vector2(9, 47); var only := String(a.get("only", "frogs,sky,swarm,dark,blood")).split(",")
+	var p := w.player; var s := Net.sim; cam = p.cam; var out := String(a.out).trim_suffix(".png"); var f := w.feature("plagues"); var part: Part = s.parts.plagues; var crew_ := []; var c := Vector2(9, 47); var only := String(a.get("only", "frogs,sky,swarm,dark,blood,behind,signs")).split(",")
 	s.level = maxi(s.level, Data.PLAGUE.level); s.raid_t = 1e9; for i in 3: var q := s.join(2 + i, ["Benjamin", "Ilyra", "Tahn"][i]); q.guise = Look.any([8, 3, 5][i]); q.fair = true; q.pos = w.terrain.at(c + Vector2(i * 1.5 - 1.5, -3.0)); q.yaw = PI; w.looks[2 + i] = q.guise; crew_.append(q)
 	var step := func(sec: float) -> void:
 		var e := t + sec; while t < e - 0.001: RenderingServer.render_loop_enabled = t > e - 0.35; for q in crew_: q.stamp = s.time; await get_tree().process_frame
@@ -677,13 +678,28 @@ func _plagues() -> void:
 		part.begin("locusts"); var x: Factory.B = s.fac.of("turbine")[3]; var at: Vector2 = x.center(); part._fly(at + Vector2(24, 26), at); await step.call(1.0); var g := w.terrain.at(at); from.call(g + Vector3(9, 2.2, 13), g + Vector3(2, 5.0, 2), 65.0); await step.call(0.5); await snap.call("fly"); from.call(g + Vector3(3.0, 1.9, 5.2), g + Vector3(-0.4, 2.3, 0), 60.0); await step.call(7.0); await snap.call("eat"); part.finish(true); await step.call(1.3); await snap.call("leave")
 	if "dark" in only:
 		for i in Stage.STANDS.size(): var x := s.fac.add("lampstand", Stage.STANDS[i], 1); w.placed([x.id, x.type, x.pos, x.rot, x.hp, "", ""], false)
-		part.begin("darkness"); w.sky.gloom = 1.0; var l := Vector2(-3, 25); for i in 3: crew_[i].pos = w.terrain.at(l + Vector2(9.0 + i, 20.0 - i * 4.5)); crew_[i].yaw = -1.2
+		part.begin("darkness"); part.now.out.clear(); w.sky.gloom = 1.0; var l := Vector2(-3, 25); for i in 3: crew_[i].pos = w.terrain.at(l + Vector2(9.0 + i, 20.0 - i * 4.5)); crew_[i].yaw = -1.2
 		for d: float in [8.0, 12.0, 20.0]: eyes.call(l + Vector2(3.0, d), 0.12, -0.04); await step.call(4.0); await snap.call("dark%d" % d)
 		eyes.call(l + Vector2(0, 26.0), -1.1, -0.04); await step.call(3.5); await snap.call("friends"); part.finish(false); await step.call(4.0)
 	if "blood" in only:
 		part.begin("blood"); var q: Array = part.now.springs[0]; var m := Vector2(q[0], q[1]); var o := m.normalized(); var i := 0; while i < 60 and w.terrain.wet(m.x - o.x * i, m.y - o.y * i): i += 1
 		var b := m - o * (i + 1.0); p.pos = w.terrain.at(b); p.body_yaw = atan2(-o.x, -o.y); from.call(w.terrain.at(b - o * 7.0 + o.orthogonal() * 3.0) + Vector3.UP * 4.2, w.terrain.at(m), 60.0); await step.call(1.6); await snap.call("reddens"); await step.call(4.0); await snap.call("red")
-		q[2] = true; f.view.cast(0, p.pos + Vector3.UP * 1.2); f.state(part.state()); await step.call(0.4); await snap.call("cast"); await step.call(2.0); await snap.call("heals"); await step.call(5.0); await snap.call("clear")
+		q[2] = true; f.view.cast(0, p.pos + Vector3.UP * 1.2); f.state(part.state()); await step.call(0.4); await snap.call("cast"); await step.call(2.0); await snap.call("heals"); await step.call(5.0); await snap.call("clear"); part.finish(false); await step.call(4.0)
+	if "behind" in only:
+		var stand := s.fac.at(Stage.STANDS[0]); if stand == null: stand = s.fac.add("lampstand", Stage.STANDS[0], 1); w.placed([stand.id, stand.type, stand.pos, stand.rot, stand.hp, "", ""], false)
+		part.begin("darkness"); part.now.out.clear(); w.sky.gloom = 1.0; for i in 3: crew_[i].pos = w.terrain.at(Vector2(-60, 20 + i * 3))
+		var third := func(at: Vector2, yaw: float, pitch: float, far: float) -> void: p.control = false; p.camera_owned = true; p.first_person = false; Settings.v.cab = false; p._in = 0.0; p.pos = w.terrain.at(at); p.yaw = yaw; p.body_yaw = yaw; p.pitch = pitch; p.dist = far; w.tv.update(p.pos, 0.0)
+		for far: float in [4.4, 12.0]: third.call(Vector2(9, 47), 0.4, -0.15, far); await step.call(2.5); await snap.call("behind%d" % far)
+		third.call(Stage.STANDS[0] * 2.0 + Vector2(4, 9), 0.4, -0.15, 8.0); await step.call(2.5); await snap.call("behind_light")
+		third.call(Vector2(9, 47), 0.4, -0.15, 8.0); p.pitch = -1.0; p.overview = true; await step.call(2.5); await snap.call("above"); p.overview = false
+		var ways := {harvester = Vector2(30, 70), leviathan = Vector2(60, 110)}
+		for k: String in ways: var e := s.spawn("harvester", ways[k], k if k != "harvester" else ""); await step.call(1.0); p.enter(e.id, e.pos, 0.4); p.yaw = 0.4; p.pitch = -0.2; p.dist = 5.0; await step.call(3.0); await snap.call("wheel_" + k); p.enter(0, e.pos, 0.4); s.ents.erase(e.id); await step.call(0.5)
+		part.finish(false); await step.call(4.0)
+	if "signs" in only:
+		var at := Vector2(Stage.STANDS[0] * 2) + Vector2(1, 1); for q in Stage.STANDS: if s.fac.at(q) == null: var x := s.fac.add("lampstand", q, 1); w.placed([x.id, x.type, x.pos, x.rot, x.hp, "", ""], false)
+		await step.call(1.0); part.begin("darkness"); w.sky.gloom = 1.0; eyes.call(at + Vector2(0.4, 2.6), 0.1, -0.1); await step.call(4.0); await snap.call("out"); f.use({use = "light", id = s.fac.at(Stage.STANDS[0]).id}); await step.call(0.2); await snap.call("lit"); await step.call(1.5); await snap.call("lit2"); part.finish(false); await step.call(4.0)
+		part.begin("frogs"); part.frogs[0].at = 0; part.frogs[0].by = w.my_id; part._changed(); eyes.call(c, 0.0, -0.12); await step.call(1.5); await snap.call("way"); w.hud.map_zoom = 3.0; w.hud.map_at = (at + Vector2(1024, 1024)) * 600.0 / 2048.0; w.hud.open("map"); await step.call(1.0); await snap.call("map_frogs"); part.finish(false)
+		part.begin("locusts"); var m: Vector2 = (s.fac.of("turbine")[3] as Factory.B).center(); part._fly(m, m); await step.call(1.0); await snap.call("map_locusts"); part.finish(false); part.begin("blood"); w.hud.map_zoom = 1.5; await step.call(1.0); await snap.call("map_blood"); part.finish(false)
 	get_tree().quit()
 
 ## `--shot bells`: somebody on broken steps behind a friend, by their own eyes and from outside, and the bells on several backs. `--only bench`: pressing them at the shop. `cloak`: on one that flies. Use --hud x.

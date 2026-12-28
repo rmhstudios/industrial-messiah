@@ -18,6 +18,8 @@ var _stand := {}          ## streams that stand for a frog, by the host's word: 
 var _omen := []; var _by := 0.0; var _tell := ""   ## title and line, and when they are shown at the latest. What to do, for who came in the middle
 var _now := 0.0; var _left := 0.0
 var _cutting := {}; var _cut := {}            ## {at, t, from, tool}. Trees that have no more to give, by their tile -> number of your request, 0 by the host's word
+var _lit := {}; var _unlit := {}             ## lampstands: number of the request with which you lit one, and those that are out by the host's word
+var _way := []; var _from := Vector2.INF; var _ring := 0.0   ## with frogs in your hands: [the nearest water or the edge, its name], where that was asked, and how far the search is, below zero: done
 var _woods := {}; var _near := []; var _ver := -1   ## field -> its trees, for the mark. Those near enough to be cut, and by which state of the garden
 
 var view: PlagueView      ## what all of it looks and sounds like
@@ -37,7 +39,10 @@ func press() -> bool: _let_go(); return true
 func guard(down: bool) -> bool:
 	if down: _let_go()
 	return down
-func hint() -> String: return "{hit} let them go"
+func hint() -> String: return "{hit} let them go" if _away(w.player.p2()) or _way.is_empty() else "%s     {hit} let them go" % ("Over the edge" if _way[1] == "Edge" else "To the water")
+func goal() -> Array: return _way if mine and not _away(w.player.p2()) else []
+## Does that lampstand burn, as far as nobody took its power?
+func burns(id: int) -> bool: return _lit.has(id) or not _unlit.has(id)
 
 # ---------------------------------------------------------------- the host's word
 func hello(d: Dictionary) -> void:
@@ -46,7 +51,9 @@ func hello(d: Dictionary) -> void:
 func state(d: Dictionary) -> void:
 	seen = d; _left = d.get("left", 0.0); w.fac.horn_anywhere = here("locusts"); if not here("locusts"): cloud = {}
 	if not here("blood"): _cut.clear(); _woods.clear()
-	var done: int = w.my_stat()[7]; for t: Vector2i in _cut.keys(): if _cut[t] <= done: _cut.erase(t)   # one that was refused has its wood still
+	_unlit.clear(); for i: int in d.get("out", []): _unlit[i] = true
+	var done: int = w.my_stat()[7]; for i: int in _lit.keys(): if _lit[i] <= done or not here("darkness"): _lit.erase(i)
+	for t: Vector2i in _cut.keys(): if _cut[t] <= done: _cut.erase(t)   # one that was refused has its wood still
 	for t: Vector2i in d.get("cut", []): _cut[t] = 0
 	_wood = _wood.filter(func(q): return q[0] > done and here("blood"))
 	var n := _wish.size(); for i: int in _wish.keys(): if _wish[i][0] <= done: _wish.erase(i)
@@ -55,7 +62,7 @@ func on(m: String, d: Variant) -> bool:
 	match m:
 		"plague":
 			if d[1] == 0: _omen = d[3] + [d[0]]; _by = _now + LATE
-			elif d[1] == 1: _omen = []; state({kind = d[0], on = true, left = d[2], n = 0, springs = []})
+			elif d[1] == 1: _omen = []; state({kind = d[0], on = true, left = d[2], n = 0, springs = [], out = d[3]})
 			else: _omen = []; state({})
 		"frogs": _frogs(d)
 		"locusts": _fly(d[0], d[1])
@@ -96,6 +103,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if mine:
 		var q := _friend(o, dir); if q: return {use = "head", id = q, text = "Set a frog on %s's head" % String(w.stat(q)[1]).replace("{", "").replace("}", "")}
 		if _away(p.p2()): return {use = "free", text = "Let them go"}
+	if here("darkness") and w.st.sat > 0.3: var i := _wick(o, dir); if i: return {use = "light", id = i, text = "Light the lampstand"}
 	if not here("blood"): return {}
 	var room: bool = wood() + D.blood.wood <= D.blood.carry
 	if room: var t := _tree(o, dir); if t.is_finite(): return {use = "cut", at = t, text = "Cut bitter wood"}
@@ -112,17 +120,23 @@ func _looked_at(o: Vector3, dir: Vector3) -> int:
 	return best
 func _friend(o: Vector3, dir: Vector3) -> int:
 	for id: int in w.ents.people:
-		var a: Dictionary = w.ents.people[id]; if id == w.my_id or a.on or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(id) or a.at.distance_to(w.player.pos) > Plagues.HEAD: continue
+		var a: Dictionary = w.ents.people[id]; if id == w.my_id or a.on or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(id) or a.at.distance_to(w.player.pos) > D.frogs.give: continue
 		if not w.may_prank(id) or w.feature("carry").weary(id) or frogs.values().any(func(f): return f.head and f.by == id): continue
 		var l := Geometry3D.get_closest_points_between_segments(o, o + dir * 5.0, a.at, a.at + Vector3.UP * 1.9); if l[0].distance_to(l[1]) < 0.45: return id
 	return 0
+func _wick(o: Vector3, dir: Vector3) -> int:
+	var best := 0; var near := 0.7
+	for i: int in _unlit:
+		var b: Factory.B = w.fac.all.get(i); if b == null or _lit.has(i) or b.center().distance_to(w.player.p2()) > D.darkness.reach: continue
+		var at := w.terrain.at(b.center()); var l := Geometry3D.get_closest_points_between_segments(o, o + dir * (D.darkness.reach + 2.0), at, at + Vector3.UP * PlagueView.FLAME * 1.2); var d := l[0].distance_to(l[1]); if d < near: near = d; best = i
+	return best
 ## Is this a place they do not come back from?
 func _away(at: Vector2) -> bool: return at.length() > Data.PLATEAU_R or Plagues.shore(w.terrain, at)
 func _spring(i: int) -> Vector2: return Vector2(seen.springs[i][0], seen.springs[i][1])
 func _price() -> float: return D.blood.price * float(Data.CREWS[w.crew].cost)
 func _mast(dir: Vector3) -> bool:
 	for i in 14:
-		var b: Factory.B = w.fac.at(Factory.tile(w.player.pos + dir * i * 0.6)); if b: return b.type == "mast" and b.center().distance_to(w.player.p2()) <= Plagues.MAST
+		var b: Factory.B = w.fac.at(Factory.tile(w.player.pos + dir * i * 0.6)); if b: return b.type == "mast" and b.center().distance_to(w.player.p2()) <= D.blood.mast
 	return false
 static func _tile(at: Vector2) -> Vector2i: return Vector2i((at / Data.TILE).floor())
 func _tree(o: Vector3, dir: Vector3) -> Vector2:
@@ -138,6 +152,7 @@ func use(t: Dictionary) -> bool:
 		"free": _let_go()
 		"head":
 			var i: int = mine[0]; p.gesture(Figures.PLACE); Sfx.play("cloth", p.pos); _do("frog_head", [t.id], [i], {at = 0, by = t.id, head = true, pos = p.pos})
+		"light": _lit[t.id] = _ask("lamp_light", [t.id]); p.gesture(Figures.PLACE); view.kindle(t.id)
 		"cut": _cutting = {at = t.at, t = 0.0, from = p.p2(), tool = p.weapon}; p.extra = Figures.PICK; p.gesture(Figures.PLACE)
 		"cast": _wood.append([_ask("wood_cast", [t.id]), -int(D.blood.wood), t.id]); p.gesture(Figures.PLACE); view.cast(t.id, p.pos + Vector3.UP * 1.2 + p.fwd() * 0.4)
 		"buy":
@@ -153,8 +168,9 @@ func _let_go() -> void:
 
 ## With the jawbone: whatever frogs you see before you go for good.
 func blow(at: Vector3, way: Vector3, _most: int) -> void:
+	var o := Vector2(at.x, at.z); if cloud and cloud.t * D.locusts.speed >= cloud.from.distance_to(cloud.to) and w.player.mine_t == 0.0 and o.distance_to(cloud.to) <= D.locusts.wide: view.stir(at + way * 1.6)
 	if w.player.weapon != Figures.JAWBONE or not here("frogs"): return
-	var o := Vector2(at.x, at.z); var f := Vector2(way.x, way.z).normalized(); var l := frogs.keys().filter(func(i): var q: Dictionary = frogs[i]; return q.at and Plagues.struck(o, f, Vector2(q.pos.x, q.pos.z)))
+	var f := Vector2(way.x, way.z).normalized(); var l := frogs.keys().filter(func(i): var q: Dictionary = frogs[i]; return q.at and Plagues.struck(o, f, Vector2(q.pos.x, q.pos.z)))
 	for i: int in l: w.fx.burst("puff", frogs[i].pos)
 	if l: _do("frog_smite", [l], l, {})
 
@@ -165,6 +181,8 @@ func step(dt: float) -> void:
 	if _omen and (w.hud.quiet() or _now > _by): w.hud.big(_omen[0], _omen[1], UI.AMBER, 6.0, false, "omen_" + _omen[2]); _omen = []
 	if _tell: w.hud.toast(_tell, "worm"); _tell = ""
 	if here("blood"): _search()
+	if mine: _seek()
+	else: _way = []; _from = Vector2.INF
 	p.armful = Figures.ARMFUL if mine else 0; view.step(dt)
 ## Two blows, and at the second the wood falls.
 func _chop(dt: float) -> void:
@@ -173,6 +191,8 @@ func _chop(dt: float) -> void:
 	if other or not p.able() or p.on or not here("blood") or p.p2().distance_to(_cutting.from) > HAND: _put_away(); return
 	for beat: float in [BEAT, BEAT * 2.0]: if was < beat and _cutting.t >= beat: var c := w.terrain.at(at) + Vector3.UP; w.fx.burst("step", c); Sfx.play("chip", c); Pad.buzz(0.35, 0.2, 0.08); if beat == BEAT: p.gesture(Figures.PLACE)
 	if _cutting.t >= BEAT * 2.0: var q := _ask("wood_cut", [at.x, at.y]); _cut[_tile(at)] = q; _wood.append([q, int(D.blood.wood), -1]); _put_away()
+## Lampstands near home that you have lit and the host does not count yet.
+func _new() -> int: var h: Factory.B = w.fac.home(); var o := h.center() if h else Vector2.ZERO; return _lit.keys().filter(func(i): var b: Factory.B = w.fac.all.get(i); return _unlit.has(i) and b and b.center().distance_to(o) <= D.darkness.near).size()
 func _put_away() -> void:
 	_cutting = {}; if w.player.extra == Figures.PICK: w.player.extra = 0
 
@@ -186,6 +206,13 @@ func _search() -> void:
 		var l: Array = w.garden.nat.field(4, k.x, k.y, FIELD, 1.0, w.tv.traffic); _woods[k] = []
 		for i in range(0, l.size(), 2): if Garden.KIND[l[i]] in TREES: var v: PackedFloat32Array = l[i + 1]; for a in range(0, v.size(), 12): _woods[k].append(Vector2(v[a + 3] + (k.x + 0.5) * FIELD, v[a + 11] + (k.y + 0.5) * FIELD))
 		return
+## Round after round, three with every frame, until one meets water or the edge. Anew after some steps, for then something else may be nearer.
+func _seek() -> void:
+	var o := w.player.p2(); if not _from.is_finite() or _from.distance_to(o) > 15.0: _from = o; _ring = 0.0
+	for k in 3:
+		if _ring < 0.0: return
+		_ring += 5.0; if _from.length() + _ring >= Data.PLATEAU_R: _way = [(_from.normalized() if _from else Vector2.RIGHT) * (Data.PLATEAU_R + 3.0), "Edge"]; _ring = -1.0; return
+		var n := ceili(TAU * _ring / 7.0); for i in n: var q := _from + Vector2.from_angle(i * TAU / n) * _ring; if w.terrain.wet(q.x, q.y): _way = [q, "Water"]; _ring = -1.0; return
 func _nearest() -> Vector2:
 	var best := Vector2.INF; var near := FAR; var o := w.player.p2()
 	for l: Array in _woods.values(): for q: Vector2 in l: var d := q.distance_to(o); if d < near and not _cut.has(_tile(q)): near = d; best = q
@@ -198,13 +225,26 @@ func marks() -> Array:
 	elif here("darkness"):   # HUD shows it from 90 m on, but nobody sees that far now
 		var h: Factory.B = w.fac.home(); if h and h.center().distance_to(w.player.p2()) <= 90.0: r.append([w.terrain.at(h.center()) + Vector3.UP * 9.0, h.def.name, UI.BONE])
 	return r
+## Where the harm is: every frog on a stream, the swarm as wide as it is, lampstands that are out, springs that are red.
+func map(c: Control, at: Callable) -> void:
+	if not seen.get("on", false): return
+	var pip := func(x: Vector2, r: float, col: Color) -> void: var q: Vector2 = at.call(x); if q.is_finite(): c.draw_circle(q, r + 1.4, Color(UI.INK, 0.85), true, -1, true); c.draw_circle(q, r, col, true, -1, true)
+	match seen.kind:
+		"frogs": for f: Dictionary in frogs.values(): if f.at: pip.call(Vector2(f.pos.x, f.pos.z), 2.6, UI.GOOD)
+		"darkness": for i: int in _unlit: if not burns(i) and w.fac.all.has(i): pip.call(w.fac.all[i].center(), 2.6, UI.SPICE)
+		"blood": for i: int in seen.springs.size(): if not healed(i): pip.call(_spring(i), 3.6, UI.BAD)
+		"locusts":
+			var o := swarm(); var last := Vector2.INF; if not o.is_finite(): return
+			for i in 41:
+				var q: Vector2 = at.call(o + Vector2.from_angle(i * TAU / 40.0) * D.locusts.wide); if q.is_finite() and last.is_finite(): c.draw_line(last, q, Color(UI.INK, 0.85), 4.4, true); c.draw_line(last, q, UI.AMBER, 2.2, true)
+				last = q
 func line() -> String:
 	if not seen.get("on", false): return ""
 	var t := []; var n: int = seen.n
 	match seen.kind:
 		"frogs": var k := frogs.values().filter(func(f): return not f.head).size(); t = ["Frogs", "%d left" % k] if k else ["Frogs"]
 		"locusts": t = ["Locusts", "driven off %d of %d" % [n, D.locusts.driven]]
-		"darkness": t = ["Darkness", "the lampstands have no power" if w.st.sat <= 0.3 and w.fac.count.get("lampstand", 0) > 0 else "%d of %d lampstands burn" % [n, D.darkness.stands]]
+		"darkness": t = ["Darkness", "the lampstands have no power" if w.st.sat <= 0.3 and w.fac.count.get("lampstand", 0) > 0 else "%d of %d lampstands burn" % [n + _new(), D.darkness.stands]]
 		"blood":
 			var k: int = seen.springs.size(); t = ["Blood", "%d of %d springs healed" % [range(k).filter(healed).size(), D.blood.springs]]; if wood(): t.append("%d wood" % wood())
 	t.append(UI.clock(ceilf(_left))); return "   ·   ".join(t)

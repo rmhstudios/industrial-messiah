@@ -834,7 +834,7 @@ func test_plague_hands() -> void:
 	# everything it asks for is known to the rules
 	var asked := {}; for m in RegEx.create_from_string("(?:_ask|_do)\\(\"(\\w+)\"").search_all(FileAccess.get_file_as_string("res://scripts/client/features/plagues.gd")): asked[m.get_string(1)] = true
 	for a: String in asked: ok(q.request(me, a, []) and q.request(me, a, ["x"]) and q.request(me, a, [null, {}]), "the rules answer " + a)
-	ok(asked.size() == 7, "seven requests: %s" % [asked.keys()])
+	ok(asked.size() == 8, "eight requests: %s" % [asked.keys()])
 	# what is said, from made-up states
 	w.st.sat = 1.0; var says := func(d: Dictionary, t: String) -> void: f.state(d); ok(f.line() == t, "%s, not %s" % [t, f.line()])
 	says.call({}, ""); says.call({kind = "frogs", on = false, left = 40.0, n = 0}, "")
@@ -911,6 +911,50 @@ func test_plague_hands() -> void:
 	# the horn is offered where it is needed
 	f.state({kind = "locusts", on = true, left = 100.0, n = 0}); w.st.techs = ["thumpers"]; p.pos = w.terrain.at(Vector2(20, 60)); p.weapon = 0; p.target = {}; w.hud._hint(); ok(w.terrain.is_rock(p.pos.x, p.pos.z) and w.hud.hint.text.contains("ram's horn"), "on rock: %s" % w.hud.hint.text); f.state({}); w.hud._hint(); ok(not w.hud.hint.text.contains("ram's horn"), "but not without locusts")
 	_leave(r); w.free()
+## Where the harm is and where to go with it, lampstands lit by hand, how far one sees in the darkness, and what answers a blow at the swarm.
+func test_plague_signs() -> void:
+	var r: Dictionary = await _shore(Vector2(20, 60)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = w.feature("plagues"); var q: Plagues = s.parts.plagues; var me: Sim.P = s.players[1]; s.raid_t = 1e9; s.storm_t = 1e9; s.level = 9; var view: PlagueView = f.view
+	s.emit = func(m, d, to = 0): if to in [0, 1] or to < -1: w._on(m, d)
+	var asked := []; var pic := Control.new(); add_child(pic); pic.size = Vector2(400, 400); var where := func(at: Vector2) -> Vector2: asked.append(at); return Vector2.INF   # what is asked for is drawn, where it can be seen
+	var on_map := func() -> Array: asked.clear(); f.map(pic, where); return asked
+	r.put.call("crate", Vector2i(-32, 20)).inv = {plate = 2000}; for i in 60: r.put.call("belt1", Vector2i(i - 30, 20))
+	r.put.call("crate", Vector2i(30, 20)); for i in 300: s.tick()
+	# frogs: all of those on streams, and with some in hand the way to the water
+	ok(on_map.call().is_empty() and w.hud.goal().size() < 3, "nothing without a plague"); q.begin("frogs"); r.go.call(0.6); var sit: Array = q.frogs.map(func(o): return Vector2(o.x, o.z)); ok(on_map.call().size() == sit.size() and sit.all(func(c): return asked.any(func(a): return a.distance_to(c) < 0.1)), "every frog is on the map: %d of %d" % [asked.size(), sit.size()])
+	var o: Dictionary = q.frogs[0]; p.pos = w.terrain.at(Vector2(o.x, o.z)); r.go.call(0.2); f._do("frog_take", [o.i], [o.i], {at = 0, by = w.my_id, head = false, pos = p.pos}); r.go.call(0.6); ok(f.mine.size() == 1 and on_map.call().size() == sit.size() - 1, "not the one in hand")
+	var g: Array = w.hud.goal(); var best := INF; for i in 72: for d in range(2, 270, 2): var c := p.p2() + Vector2.from_angle(i * TAU / 72.0) * d; if w.terrain.wet(c.x, c.y): best = minf(best, d); break
+	var rim: float = Data.PLATEAU_R - p.p2().length(); ok(g.size() == 2 and f._away(g[0]) and p.p2().distance_to(g[0]) < minf(best, rim + 3.0) + 8.0, "the nearest place they do not come back from: %s, water at %.0f m, the edge at %.0f m" % [g, best, rim]); if g.size() != 2: return
+	ok(g[1] == ("Water" if best < rim else "Edge"), "by its name"); ok(f.hint() == ("To the water" if best < rim else "Over the edge") + "     {hit} let them go", f.hint())
+	var level: float = w.terrain.level; w.terrain.level = -1e3; f._from = Vector2.INF; for i in 40: f.step(0.02)
+	ok(f.goal()[1] == "Edge" and absf(f.goal()[0].length() - Data.PLATEAU_R) < 4.0 and f.hint().begins_with("Over the edge"), "a dry world has an edge: %s" % [f.goal()]); w.terrain.level = level
+	p.pos = w.terrain.at(Vector2(Data.PLATEAU_R + 4.0, 0)); p.vel = Vector3.ZERO; f.step(0.02); ok(f.goal().is_empty() and f.hint() == "{hit} let them go", "there it is enough to let go: %s" % f.hint()); f._let_go(); r.go.call(0.4); ok(f.goal().is_empty(), "and with empty hands there is nowhere to go")
+	# what is drawn keeps its place while others go
+	p.pos = w.terrain.at(Vector2(20, 60)); r.go.call(0.4); var kept: Dictionary = view._seats._of.duplicate(); ok(kept.size() == q.frogs.size() and view._seats.drawn() == kept.size(), "each has a place: %d, %d" % [kept.size(), view._seats.drawn()]); var l: Array = q.frogs.slice(0, 5); for x: Dictionary in l: q.frogs.erase(x)
+	q._changed(); r.go.call(1.2); ok(view._seats.drawn() == q.frogs.size() and q.frogs.all(func(x): return view._seats._of[x.i] == kept[x.i]), "none has moved into another's: %d drawn" % view._seats.drawn()); q.finish(false); r.go.call(1.0); ok(view._seats.drawn() == 0 and view._frogs.multimesh.visible_instance_count == 0, "all gone")
+	# the swarm: a ring, and a blow at it is answered
+	r.put.call("turbine", Vector2i(10, 40)); q.begin("locusts"); r.go.call(0.3); ok(on_map.call().size() == 41 and asked.all(func(a): return absf(a.distance_to(f.swarm()) - Data.PLAGUE.locusts.wide) < 0.1), "a ring as wide as the swarm, round it")
+	p.pos = w.terrain.at(q.now.cloud.to + Vector2(0, 6.0)); p.yaw = 0.0; w.blow(p.pos, p.fwd()); ok(view._stir == 0.0, "nothing while it flies"); r.go.call(20.0); ok(q._settled() and view._lift == 0.0, "it sits: %.2f" % view._lift); w.blow(p.pos, p.fwd()); ok(view._stir > 0.0, "at once"); r.go.call(0.4); ok(view._lift > 0.2, "they rise: %.2f" % view._lift); r.go.call(2.0); ok(view._lift == 0.0, "and sit again")
+	p.mine_t = 0.3; w.blow(p.pos, p.fwd()); ok(view._stir == 0.0, "a shovel is no blow"); p.mine_t = 0.0; p.pos = w.terrain.at(q.now.cloud.to + Vector2(0, 26.0)); w.blow(p.pos, p.fwd()); ok(view._stir == 0.0, "nor one from outside"); q.finish(false); r.go.call(0.4)
+	# springs
+	q.begin("blood"); q.now.springs[1][2] = true; r.go.call(0.6); ok(on_map.call() == [f._spring(0), f._spring(2)], "the two red ones: %s" % [asked]); ok(w.fx._dust.water.get_shader_parameter("blood") > 0.05 and w.fx._dust.water.get_shader_parameter("healed").size() == 3, "what splashes out of it is red as well"); q.finish(false); r.go.call(6.0); ok(w.fx._dust.water.get_shader_parameter("blood") == 0.0, "and blue again")
+	# lampstands: out as it falls, lit by hand and at once
+	r.put.call("generator", Vector2i(30, 40)).inv = {fuel = 500}; var lamps := []; for i in 3: lamps.append(r.put.call("lampstand", Vector2i(i * 4, 24)))
+	r.go.call(3.0); ok(view._lit.size() == 3, "they burn by day: %d" % view._lit.size()); var place: Dictionary = view._flames._of.duplicate(); q.begin("darkness"); r.go.call(0.4); ok(view._lit.is_empty() and view._flames.drawn() == 0, "all out"); ok(on_map.call().size() == 3, "and on the map: %s" % [asked]); ok(f.line().begins_with("Darkness   ·   0 of 7 lampstands burn"), f.line())
+	var to := func(b: Factory.B) -> void: p.pos = w.terrain.at(b.center() + Vector2(0, 2.0)); p.vel = Vector3.ZERO; for i in 8: _look_at(p, w.terrain.at(b.center()) + Vector3.UP * 1.3); r.go.call(0.04)
+	to.call(lamps[1]); ok(p.target.get("text", "") == "Light the lampstand", "offered: %s" % p.target); r.key.call(KEY_E, true); r.key.call(KEY_E, false); f.step(0.02); ok(f.burns(lamps[1].id) and view._lit.keys() == [lamps[1].id] and f.line().begins_with("Darkness   ·   1 of 7"), "it burns at once: %s" % f.line()); r.go.call(0.7); ok(q.now.deeds == {Asher = 1} and f._lit.is_empty() and f.burns(lamps[1].id) and f.line().begins_with("Darkness   ·   1 of 7") and on_map.call().size() == 2, "and by the host's word: %s" % f.line()); ok(p.target.get("use", "") != "light", "one that burns is not lit")
+	ok(view._flames._of.get(lamps[1].id) == place.get(lamps[1].id), "it has the place it had")
+	# by pad: the button for using things
+	to.call(lamps[2]); var pad_: bool = Pad.on; ok(p.target.get("use", "") == "light" and Pad.FOOT.x == "use", "offered again"); w.hud._hint(); Pad.on = true; w.hud._frame(0.02); ok(w.hud.prompt.visible and w.hud.prompt_b.visible, "with the button's sign"); p.command("use"); Pad.on = pad_; ok(f.burns(lamps[2].id), "lit"); r.go.call(0.6)
+	# refused: it goes out again
+	Net.sim = null; f._lit[lamps[0].id] = 1000; ok(f.burns(lamps[0].id), "asked for"); f.state(q.state()); ok(f.burns(lamps[0].id), "the host has not heard of it"); for a_ in w.st.players: if a_[0] == 1: a_[7] = 1000
+	f.state(q.state()); ok(not f.burns(lamps[0].id), "it has, and has not agreed"); Net.sim = s; for a_ in w.st.players: if a_[0] == 1: a_[7] = 0
+	to.call(lamps[0]); w.st.sat = 0.1; ok(f.aim(p.cam.global_position, -p.cam.global_basis.z).is_empty(), "without power there is nothing to light"); w.st.sat = 1.0
+	var new: Factory.B = r.put.call("lampstand", Vector2i(-6, 24)); r.go.call(3.0); ok(view._lit.has(new.id) and f.line().begins_with("Darkness   ·   3 of 7"), "one set up in the dark burns: %s" % f.line())
+	# how far one sees counts from the person, wherever the camera stands
+	p.pos = w.terrain.at(Vector2(-60, 60)); p.vel = Vector3.ZERO; p.first_person = true; r.go.call(4.0); ok(p.inside() and absf(w.sky.sight - Data.PLAGUE.darkness.sight) < 0.01, "9 m through their eyes: %.1f" % w.sky.sight); p.first_person = false; p.dist = 12.0; r.go.call(3.0); var back: float = p.cam.global_position.distance_to(p.pos + Vector3.UP * 1.6); ok(back > 6.0 and absf(w.sky.sight - back - Data.PLAGUE.darkness.sight) < 0.6, "9 m from the person, %.1f from a camera %.1f behind" % [w.sky.sight, back]); var mist: float = w.sky.env.fog_density; ok(absf(mist - 3.0 / w.sky.sight) < 0.02, "in the fog as well: %.3f" % mist)
+	p.pos = w.terrain.at(lamps[1].center() + Vector2(0, 12.0)); p.yaw = 0.0; p.pitch = -0.1; r.go.call(3.0); back = p.cam.global_position.distance_to(p.pos + Vector3.UP * 1.6); ok(p.cam.global_position.distance_to(w.terrain.at(lamps[1].center())) > 16.0 and w.sky.sight - back > Data.PLAGUE.darkness.light - 0.6, "a lampstand 12 m from the person gives its light, though the camera is further: %.1f" % (w.sky.sight - back))
+	ok(w.ink.get_shader_parameter("murk") > 0.05, "outlines go under in it"); w.sky.dim = 0.5; r.go.call(0.1); ok(w.ink.get_shader_parameter("murk") == 0.0, "but not in a belly, where there is no fog: %.3f" % w.ink.get_shader_parameter("murk")); w.sky.dim = 1.0
+	pic.free(); _leave(r); w.free()
 func _look_at(p: Player, at: Vector3) -> void:
 	var d := at - p.cam.global_position; p.yaw = atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
 

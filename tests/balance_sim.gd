@@ -44,16 +44,21 @@ func _praying() -> float:
 	var kept := float(shrines) if land == "dress" or land == "" else minf(shrines, groves * PRAYS) if land == "mixed" else 0.0
 	return kept + (shrines - kept) * Land.house(smoothstep(-0.55, 0.05, 0.62 - pow(minf(ext / reserve, 1.0), 0.7) * 1.05)) / 10.0
 ## The plagues, one kind after the other. For three minutes everybody does nothing but answer it, and it pays nothing. `plagued`: which one it is right now.
+## Frogs take longer for few people: 8 seconds of one of them each, running, and 20 to begin with. Measured by the way over the base of `Stage` and over squares of 120 to 240 m, four at once to the nearest water or edge.
+## Lampstands are built once. Later darknesses put them out, and lighting seven again fits into the three minutes.
 ## Frogs stand on 14 to 38 streams wherever goods go, and there are fewer from minute to minute. A stream with one stops what hangs on it, `LINE` machines on average: measured between lines of
-## one smelter each and a base where everything hangs together. The cloud is over 40 m of flowers at a time, `UNDER` of them where they stand as people place them.
+## one smelter each and a base where everything hangs together. The cloud is over 40 m of flowers at a time. `UNDER` of them is an estimate on
+## the high side: in the base of `Stage` it is 6 of 18, side by side it could be 78.
 const LINE := 3.3; const UNDER := 20.0
-func _still() -> float: return 1.0 - exp(-LINE * minf(Data.PLAGUE.frogs.most, Data.PLAGUE.frogs.base + Data.PLAGUE.frogs.rank * level) * (1.0 - (_since + 0.5) / ANSWER) / maxf(1.0, _sum(mach)))
+func _frogs() -> float: return minf(Data.PLAGUE.frogs.most, Data.PLAGUE.frogs.base + Data.PLAGUE.frogs.rank * level)
+func _answer() -> int: return maxi(ANSWER, ceili((20.0 + 8.0 * _frogs() / n) / 60.0)) if plagued == "frogs" else ANSWER
+func _still() -> float: return 1.0 - exp(-LINE * _frogs() * (1.0 - (_since + 0.5) / _answer()) / maxf(1.0, _sum(mach)))
 func _eaten() -> float: return 1.0 - (1.0 - Data.PLAGUE.locusts.gives) * minf(1.0, UNDER / maxf(1.0, gen.get("turbine", 0) + gen.get("solar", 0) + mach.get("water", 0)))
 const ANSWER := 3; var plagues := true; var plagued := ""; var _since := 0; var _nth := 0; var _lit := false; var _every := int((Data.PLAGUE.every.x + Data.PLAGUE.every.y) / 120.0);
 func _plague() -> void:
 	if not plagues or level < Data.PLAGUE.level: return
 	_since += 1
-	if plagued != "" and _since >= ANSWER: say("PLAGUE " + plagued); plagued = ""; _since = 0; return
+	if plagued != "" and _since >= _answer(): say("PLAGUE " + plagued); plagued = ""; _since = 0; return
 	if plagued != "" or _since < _every: return
 	plagued = Data.PLAGUE.names.keys()[_nth % 4]; _nth += 1; _since = 0
 	if plagued == "darkness" and not _lit: _lit = true; for k in Data.BUILDINGS.lampstand.cost: st[k] = maxf(0.0, st.get(k, 0.0) - Data.BUILDINGS.lampstand.cost[k] * Data.PLAGUE.darkness.stands)

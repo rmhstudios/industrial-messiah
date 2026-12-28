@@ -53,14 +53,17 @@ const VOTE_SHOWN := 6.0             ## seconds everybody may read who voted for 
 const CHRONICLE := {dusk = 0.75, lines = 4, most = 6, days = 60, again = 3, cut = 60.0, horn = 180.0, each = 5.0, names = 300, rows = 300}
 
 ## The plagues. level: from which rank on. Seconds: here: how long somebody must have been on, every: from one to the next, omen: how long it is seen before, last: how long
-## each stays by itself. frogs: base and rank: how many, hands: at once, head: seconds on a friend's, reach: metres.
+## each stays by itself. frogs: base and rank: how many, hands: at once, head: seconds on a friend's, reach: metres. streams: with goods on them, or they find nothing to sit on.
+## fling: metres a jawbone reaches among them, give: to a friend's head, shore: to the water.
 ## locusts: wide: metres from its middle, stay: seconds in one place, speed: m/s, gives: what is left of what a flower or lily gives under them, bush: metres of its smoke, swings: that drive them, driven: times until they leave.
-## darkness: sight: metres, light: metres round a lampstand, stands: that end it, near: metres from home. blood: springs, wood: for each, carry: at most, price: talents, reach: metres.
+## from: metres it comes from, away: how far it flies off when there is no other flower to go to. lands: seconds it sits before anything drives it, by: metres within which that is somebody's doing.
+## darkness: sight: metres, light: metres round a lampstand, stands: that end it, near: metres from home, reach: to light one, eyes: how far eyes and bows still see. blood: springs, wood: for each, carry: at most, price: talents, reach: metres,
+## mast: metres to the trade mast. Springs lie `apart` metres from each other, `deep` under the water and no more than `span` from home.
 const PLAGUE := {names = {frogs = "frogs", locusts = "locusts", darkness = "thick darkness", blood = "blood"}, level = 4, here = 600.0, every = Vector2(4800, 6600), omen = 60.0,
-	frogs = {last = 600.0, base = 6, rank = 2, most = 40, hands = 4, head = 60.0, reach = 4.0},
-	locusts = {last = 480.0, wide = 20.0, stay = 40.0, speed = 10.0, gives = 0.1, bush = 25.0, swings = 4, driven = 3},
-	darkness = {last = 360.0, sight = 9.0, light = 14.0, stands = 7, near = 60.0},
-	blood = {last = 600.0, springs = 3, wood = 10, carry = 30, price = 600.0, reach = 6.0}}
+	frogs = {last = 600.0, base = 6, rank = 2, most = 40, hands = 4, head = 60.0, reach = 4.0, streams = 10, fling = 3.0, give = 3.0, shore = 3.0},
+	locusts = {last = 480.0, wide = 20.0, stay = 40.0, speed = 10.0, gives = 0.1, bush = 25.0, swings = 4, driven = 3, from = 150.0, away = 75.0, lands = 5.0, by = 25.0},
+	darkness = {last = 360.0, sight = 9.0, light = 14.0, stands = 7, near = 60.0, reach = 4.0, eyes = 0.5},
+	blood = {last = 600.0, springs = 3, wood = 10, carry = 30, price = 600.0, reach = 6.0, mast = 8.0, apart = 25.0, deep = 0.3, span = 700.0}}
 
 ## The scapegoat. lost: buildings destroyed within `within` seconds that are a disaster. Seconds: vote, time: how long horns stay at most.
 ## near: metres from which raiders want whoever wears them. ward: what is left of a wound, might: what a blow is multiplied with.

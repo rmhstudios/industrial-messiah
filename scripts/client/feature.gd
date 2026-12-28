@@ -40,6 +40,8 @@ func hint() -> String: return ""
 
 ## Places to be found from afar, each frame: [where, one or two words, colour].
 func marks() -> Array: return []
+## Where you have to go right now: [place, a word]. It takes the place of the guide's mark, on the radar and at the edge of the picture as well. []: nowhere.
+func goal() -> Array: return []
 ## What everybody has to know while it lasts, in the line where a raid is announced. "": nothing.
 func line() -> String: return ""
 

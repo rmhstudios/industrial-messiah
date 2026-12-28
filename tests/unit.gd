@@ -3728,10 +3728,58 @@ func test_plague_darkness() -> void:
 	run(s, 1.1); ok(q.now and q.state().n == 6, "six are not enough: %s" % q.state()); var far: Factory.B = lamp.call(6, 74.0); run(s, 1.1); ok(q.now and q.state().n == 6, "too far from home"); f.remove(far); said.clear(); lamp.call(6); run(s, 1.1); ok(q.now == {} and told_(said, "plague")[-1][1].slice(0, 2) == ["darkness", 3], "seven end it"); ok(s.sunlight() > 0.9 and s.mod("sight") == 1.0, "light again"); run(s, 5); ok(s.raid_t < 500.0, "raids as well")
 	# without power
 	for b: Factory.B in f.of("generator") + f.of("turbine") + f.of("solar") + f.of("hub"): f.remove(b)
-	run(s, 0.5); ok(f.sat < 0.3, "no power: %.2f" % f.sat); q.begin("darkness"); run(s, 3.0); ok(q.now and q.state().n == 0, "seven without power are none"); f.add("shack", Vector2i(-3, -3), 0); s._count_buildings(); f.add("generator", Vector2i(-10, -20), 0).inv = {fuel = 100}; run(s, 1.2); ok(q.now == {}, "with it they are")
+	run(s, 0.5); ok(f.sat < 0.3, "no power: %.2f" % f.sat); q.begin("darkness"); for b: Factory.B in f.of("lampstand"): p.pos = s.terrain.at(b.center() + Vector2(0, 1.5)); s.request(1, "lamp_light", [b.id])
+	run(s, 3.0); ok(q.now and q.state().n == 0 and q.state().out.is_empty(), "seven lit without power are none"); f.add("shack", Vector2i(-3, -3), 0); s._count_buildings(); f.add("generator", Vector2i(-10, -20), 0).inv = {fuel = 100}; run(s, 1.2); ok(q.now == {}, "with it they are")
 	ok(p.hp == Data.PLAYER_HP and not Data.BUILDINGS.lampstand.has("tech") and f.can_place("lampstand", Vector2i(40, 0)) == "", "anybody may build one")
 	s.credits = 0.0; q.begin("darkness"); for b: Factory.B in f.of("lampstand").duplicate(): f.remove(b)
 	p.pos = s.terrain.at(Vector2(30, 0)); s.request(1, "build", ["lampstand", Vector2i(18, 0), 0]); ok(f.count.lampstand == 1 and q.now.deeds.get("A") == 1, "a lamp set up in the dark is a deed: %s" % [q.now.deeds]); q.finish(false)
+
+## It puts every lampstand out as it falls. Each has to be lit again, one that is set up in the dark burns already.
+func test_plague_lamps() -> void:
+	var s := sim(); var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to])
+	var p := works(s); var b := s.join(2, "B"); var q = s.parts.plagues; var f := s.fac; f.add("generator", Vector2i(-10, -20), 0).inv = {fuel = 100}; s.raid_t = 1e9; var need: int = Data.PLAGUE.darkness.stands
+	var l := []; for i in need + 1: l.append(f.add("lampstand", Factory.tile(Vector3(20.0, 0, i * 4.0 - 12.0)), 0))
+	run(s, 0.5); said.clear(); q.begin("darkness"); var ids: Array = l.map(func(x): return x.id); ok(told_(said, "plague")[0][1] == ["darkness", 1, Data.PLAGUE.darkness.last, ids], "all of them go out, and everybody is told which: %s" % [told_(said, "plague")]); run(s, 2.1); ok(not q.now.is_empty() and q.state().get("out") == ids and q.state().n == 0, "seven that stood there end nothing: %s" % q.state())
+	if q.now.is_empty(): return
+	var by := func(who: Sim.P, i: int, off := 2.0) -> void: who.pos = s.terrain.at(l[i].center() + Vector2(off, 0)); s.request(who.peer, "lamp_light", [l[i].id])
+	by.call(p, 0, 9.0); ok(q.state().n == 0, "not from there"); p.dead = 5.0; by.call(p, 0); p.dead = 0.0; ok(q.state().n == 0, "nor by the fallen"); s.hold(p, -2, 0); by.call(p, 0); s.let_go(p); ok(q.state().n == 0, "nor from the belly or a shoulder")
+	for bad: Array in [[], [null], ["x"], [99999], [f.of("hub")[0].id if f.of("hub") else 0]]: s.request(1, "lamp_light", bad)
+	by.call(p, 0); by.call(p, 0); ok(q.state().n == 1 and q.state().out == ids.slice(1) and q.now.deeds == {A = 1}, "lit, once: %s" % q.now.deeds); by.call(b, 0); ok(q.now.deeds == {A = 1}, "one that burns is nobody's deed"); by.call(b, 1); by.call(b, 2); ok(q.now.deeds == {A = 1, B = 2}, "by whoever lights it")
+	# in the middle of it: saved, and seen by who joins
+	var t := again_(s); t.join(1, "A"); ok(t.parts.plagues.state().get("out") == ids.slice(3) and t.parts.plagues._lamps() == 3 and t.welcome(1).parts.plagues.out == ids.slice(3), "saved with it: %s" % t.parts.plagues.state())
+	for bad: Variant in [null, 5, [1], {"x": true, 1.5: 1, 99999: true, ids[0]: true}]: t.parts.plagues.take({now = {kind = "darkness", on = true, t = 50.0, out = bad}}); ok(t.parts.plagues.state().out == ([ids[0]] if bad is Dictionary else []), "strange: %s" % t.parts.plagues.state())
+	# one goes, one is new
+	s._kill_building(l[7], false); ok(q.state().out == ids.slice(3, 7), "one that is gone is not out: %s" % q.state()); var new := f.add("lampstand", Factory.tile(Vector3(26.0, 0, 0)), 0); ok(q.state().n == 4 and not new.id in q.state().out, "one set up in the dark burns at once")
+	# a power cut: none burns, and each is as it was when it is over
+	for x: Factory.B in f.of("generator") + f.of("turbine") + f.of("solar") + f.of("hub"): f.remove(x)
+	run(s, 0.5); ok(f.sat < 0.3 and q.state().n == 0 and q.state().out.size() == 4, "a power cut: %s" % q.state()); f.add("hub", Vector2i(-3, -3), 0); s._count_buildings(); f.add("generator", Vector2i(-10, -20), 0).inv = {fuel = 100}; run(s, 0.5); ok(q.state().n == 4 and q.state().out.size() == 4, "after it each is as it was: %s" % q.state())
+	# on a day of rest nothing goes on, but a hand may light a lamp
+	s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 60.0; for i in [3, 4, 5, 6]: by.call(p, i)
+	run(s, 2.0); ok(q.now and q.state().n == 8, "the darkness waits like everything else: %s" % q.state()); s.parts.sabbath.phase = ""; run(s, 2.1); ok(q.now.is_empty() and s.parts.games.wreaths.has("A"), "and ends after it: %s" % s.parts.games.wreaths)
+	run(s, 1.0); ok(q._lamps() == 8, "with it gone all burn"); s.request(1, "lamp_light", [l[0].id])
+
+## Great bows see no further than eyes do.
+func test_plague_bows() -> void:
+	var s := sim(); works(s); var q = s.parts.plagues; var bow := s.fac.add("harpoon", Vector2i(-30, 30), 0); run(s, 0.5); var far: float = bow.def.range
+	var hit := func(at: float) -> bool: var e := s.spawn("worm", bow.center() + Vector2(0, at)); e.rogue = true; var had := e.hp; s._towers(); var r: bool = e.hp < had; s.ents.erase(e.id); return r
+	ok(hit.call(far * 0.8) and hit.call(far * 0.4), "by day"); q.begin("darkness"); ok(not hit.call(far * 0.8) and hit.call(far * 0.4), "half as far in the darkness"); q.finish(false); ok(hit.call(far * 0.8), "and as before")
+
+## All flowers in one place: the cloud flies off, and comes back to them.
+func test_plague_cluster() -> void:
+	var L: Dictionary = Data.PLAGUE.locusts; var s := sim(); s.raid_t = 1e9; s.level = 4; var p := s.join(1, "A"); var q = s.parts.plagues; var f := s.fac; var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to])
+	for i in 4: f.add("turbine", Vector2i(20 + i * 3, -20), 0)
+	var mid := f.of("turbine")[0].center() as Vector2; q.begin("locusts"); var until := func(c: Callable, sec: float) -> float:
+		var n := 0; while n < sec * 10.0 and not c.call(): s.tick(); n += 1
+		return n * 0.1
+	var sits := func() -> bool: return q.now.is_empty() or q._settled()
+	for n in 2:
+		until.call(sits, 60); run(s, 5.5); ok(f.hindered.size() == 4, "over all four: %d" % f.hindered.size()); p.pos = s.terrain.at(q.now.cloud.at + Vector2(0, 8)); said.clear(); for i in 4: s.request(1, "attack", [false, 0.0, []]); run(s, 0.4)
+		var from: Vector2 = said.filter(func(m): return m[0] == "locusts")[0][1][0] if told_(said, "locusts") else Vector2.ZERO; ok(q.now.driven == n + 1 and not q._settled() and f.hindered.is_empty(), "driven off, they rise: %s" % q.now.cloud); var far := [0.0]; if q._settled(): return
+		if n == 0: var t := again_(s); ok(t.parts.plagues.now.cloud == q.now.cloud, "saved on its way: %s" % t.parts.plagues.now.cloud)
+		var harm := [0]; var look := func() -> bool: far[0] = maxf(far[0], q.now.cloud.at.distance_to(from)); harm[0] += 0 if q._settled() else f.hindered.size(); return q._settled()
+		var took: float = until.call(look, 60); ok(far[0] >= L.away - 1.5 and harm[0] == 0, "off some way: %.0f m" % far[0]); ok(took > 10.0 and took < 25.0 and q.now.cloud.at.distance_to(mid) < 20.0, "and back after %.0f s" % took); ok(told_(said, "locusts").size() == 2, "each way is told")
+	run(s, 5.5); p.pos = s.terrain.at(q.now.cloud.at + Vector2(0, 8)); for i in 4: s.request(1, "attack", [false, 0.0, []]); run(s, 0.4)
+	ok(q.now.is_empty(), "the third time for good")
 
 func test_plague_blood() -> void:
 	var B: Dictionary = Data.PLAGUE.blood; var s := sim(); var said := []; s.emit = func(m, d, to = 0): said.append([m, d, to])
@@ -3764,6 +3812,7 @@ func test_plague_ends() -> void:
 		ok(told.told == [["plague", "B", [kind]]], "who did most, and no game was won: %s" % [told.told]); ok(told_(said, "game_end").is_empty() and toasts_(said).back().ends_with(". B wears a wreath"), toasts_(said).back())
 		s.leave(2); run(s, 2.0); ok(g.wreaths == {B = 7} and s.join(2, "B").name == "B" and s.slow_state().parts.games.wreaths == ["B"], "it waits for whoever has left"); s.leave(2)
 		q.begin(kind); q.now.deeds = {A = 1}; said.clear(); q.finish(true); ok(toasts_(said).back().ends_with(". You wear a wreath") and g.wreaths.has("A"), "alone, too: %s" % toasts_(said).back()); g.wreaths.clear()
+		q.begin(kind); q.now.deeds = {A = 1, B = 2}; said.clear(); q.finish(true); ok(toasts_(said).back().ends_with(". B wears a wreath") and g.wreaths.keys() == ["B"], "who has left did most: %s" % toasts_(said).back()); g.wreaths.clear()
 		q.begin(kind); said.clear(); q.finish(true); ok(g.wreaths.is_empty() and toasts_(said).back() == Plagues.WORDS[kind][3], "nobody's doing: %s" % toasts_(said).back()); ok(p.name == "A", "both")
 	# one wreath each, and the later end counts
 	var s := sim(); works(s); var q = s.parts.plagues; var g: Games = s.parts.games; s.raid_t = 1e9; var won := func(day: int, clock: float) -> int: s.days = day - 1; s.clock = clock; q.begin("darkness"); q.now.deeds = {A = 1}; q.finish(true); run(s, 1.1); return g.wreaths.get("A", 0)

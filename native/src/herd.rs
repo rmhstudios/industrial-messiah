@@ -87,7 +87,8 @@ struct Person { peer: i64, p: P2, foot: bool, meet: bool, way: P2, moved: f32 } 
 struct Sort { few: usize, many: usize, run: f32 }
 
 /// Where they may be: far from machines, rooms, water and withered land, and at first out of sight.
-struct Field { folk: Vec<Person>, shut: FxHashSet<(i32, i32)>, rows: Vec<i32>, n: Nums }
+struct Field { folk: Vec<Person>, fear: Vec<[f32; 3]>, // fear: what frightens here and now, as [x, z, reach]
+    shut: FxHashSet<(i32, i32)>, rows: Vec<i32>, n: Nums }
 /// `Data.HERD`, where each is explained, in the order of `Data.herd_nums()`.
 #[derive(Clone, Copy)]
 struct Nums { most: usize, alive: f32, shy: f32, first: P2, gone: f32, quiet: f32, flight: f32, stroll: f32, haste: f32, foot: f32, bare: f32, bare_time: f32, lost: f32, stuck: f32, sits: P2, dusk: f32, dawn: f32, steep: f32, first_comes: f32, again: f32, meets: f32, lets: f32 }
@@ -112,9 +113,13 @@ impl Field {
         (g.height(b) - g.height(a)).abs() <= self.n.steep * off(a, b).max(0.5) || self.ill(g, a) > 0.0 // a step is long enough to reach over an edge
     }
     /// Somebody there can be come to: under the sky, not among machines nor in water.
-    fn open(&self, g: &impl Ground, p: P2) -> bool { !self.room_near(p, 6.0) && g.machine(p, 6.0).is_none() && g.height(p) > g.level() + 0.1 && g.life(p) >= self.n.foot && slope(g, p) <= self.n.steep && !g.rock(p) }
+    /// Where one that comes to somebody at p can stand beside them without a fright.
+    fn calm(&self, p: P2) -> bool { self.fear.iter().all(|q| off(p, [q[0], q[1]]) > q[2] - self.n.meets + 1.0) }
+    /// A step that does not lead into what frightens, or leads out of it.
+    fn clear(&self, a: P2, b: P2) -> bool { self.fear.iter().all(|q| { let c = [q[0], q[1]]; off(b, c) > q[2] + 0.5 || off(b, c) > off(a, c) }) }
+    fn open(&self, g: &impl Ground, p: P2) -> bool { self.calm(p) && !self.room_near(p, 6.0) && g.machine(p, 6.0).is_none() && g.height(p) > g.level() + 0.1 && g.life(p) >= self.n.foot && slope(g, p) <= self.n.steep && !g.rock(p) }
     /// As `may`, but machines are none of its fears.
-    fn passes(&self, g: &impl Ground, a: P2, b: P2) -> bool { !self.shut.contains(&tile(b)) && g.height(b) > (g.level() + 0.1).min(g.height(a)) && slope(g, b) <= self.n.steep.max(slope(g, a)) && (g.height(b) - g.height(a)).abs() <= self.n.steep * off(a, b).max(0.5) }
+    fn passes(&self, g: &impl Ground, a: P2, b: P2) -> bool { self.clear(a, b) && !self.shut.contains(&tile(b)) && g.height(b) > (g.level() + 0.1).min(g.height(a)) && slope(g, b) <= self.n.steep.max(slope(g, a)) && (g.height(b) - g.height(a)).abs() <= self.n.steep * off(a, b).max(0.5) }
     fn alone(&self, p: P2, r: f32) -> bool { self.folk.iter().all(|f| off(f.p, p) >= r) }
     fn meet(&mut self, folk: &[f32]) {
         let had = std::mem::take(&mut self.folk);
@@ -143,7 +148,7 @@ impl Herd {
         let n = |i: usize| nums.get(i).copied().unwrap_or(0.0); let mut dice = Dice::new(seed.wrapping_mul(0x9e37_79b9) ^ 0x5bd1_e994); for _ in 0..8 { dice.roll(); }
         let sorts = nums.get(NUMS..).unwrap_or(&[]).chunks_exact(3).map(|c| Sort { few: c[0] as usize, many: c[1] as usize, run: c[2] }).collect();
         let n = Nums { most: n(0) as usize, alive: n(1), shy: n(2), first: [n(3), n(4)], gone: n(5), quiet: n(6), flight: n(7), stroll: n(8), haste: n(9), foot: n(10), bare: n(11), bare_time: n(12), lost: n(13), stuck: n(14), sits: [n(15), n(16)], dusk: n(17), dawn: n(18), steep: n(19), first_comes: n(20), again: n(21), meets: n(22), lets: n(23) };
-        let first = n.first_comes; let field = Field { folk: vec![], shut: FxHashSet::default(), rows: vec![], n };
+        let first = n.first_comes; let field = Field { folk: vec![], fear: vec![], shut: FxHashSet::default(), rows: vec![], n };
         Self { field, dice, all: vec![], groups: vec![], fears: vec![], next: 1, next_group: 1, time: 0.0, due: 0.0, sorts, alarm: false, hold: vec![], cars: vec![], guest: None, till: first }
     }
     pub fn count(&self) -> usize { self.all.iter().filter(|b| b.owner == 0).count() }
@@ -170,7 +175,7 @@ impl Herd {
     // ---- one step
     pub fn step(&mut self, g: &impl Ground, dt: f32, clock: f32, shut: &[i32], folk: &[f32], scares: &[f32]) {
         self.time += dt as f64; self.field.meet(folk); if shut != self.field.rows { self.field.rows = shut.to_vec(); self.field.shut = shut.chunks_exact(2).map(|c| (c[0], c[1])).collect(); }
-        self.leave(); self.fears.extend(scares.chunks_exact(3).map(|c| [c[0], c[1], c[2]])); self.fright(g); let night = !self.alarm && (clock > self.field.n.dusk || clock < self.field.n.dawn); self.wander(g, dt, night); self.first(g, dt, night);
+        self.leave(); self.field.fear.clear(); self.field.fear.extend(scares.chunks_exact(3).filter(|c| c[2] > 0.0).map(|c| [c[0], c[1], c[2]])); self.fears.extend(scares.chunks_exact(3).map(|c| [c[0], c[1], c[2]])); self.fright(g); let night = !self.alarm && (clock > self.field.n.dusk || clock < self.field.n.dawn); self.wander(g, dt, night); self.first(g, dt, night);
         let mut all = std::mem::take(&mut self.all); let lambs: Vec<P2> = if night { all.iter().filter(|b| b.owner == 0 && b.kind == LAMB).map(|b| b.p).collect() } else { vec![] };
         for i in 0..all.len() {
             let mut b = all[i].clone();
@@ -212,7 +217,7 @@ impl Herd {
         let n = self.field.n;
         if let Some(o) = &mut self.guest {
             o.t += dt; let o = *o; let at = self.all.iter().find(|b| b.id == o.id && b.owner == 0).filter(|b| !self.groups.iter().any(|q| q.id == b.group && q.flee > 0.0)).map(|b| b.p);
-            let stays = !night && at.is_some_and(|p| self.field.folk.iter().any(|f| f.peer == o.peer && f.meet && off(f.p, p) < if o.there { n.lets } else { n.gone })) && (o.there || o.t < WAY);
+            let stays = !night && at.is_some_and(|p| self.field.folk.iter().any(|f| f.peer == o.peer && f.meet && off(f.p, p) < if o.there { n.lets } else { n.gone } && (o.there || self.field.calm(f.p)))) && (o.there || o.t < WAY);
             if !stays { self.guest = None; self.till = n.again; } return;
         }
         if self.till > 0.0 { self.till -= dt; } if self.till > 0.0 || night { return; }
@@ -476,7 +481,8 @@ impl NativeHerdView {
     #[func]
     fn bodies(&self, kind: i64, from: Vector3, reach: f32) -> Array<Transform3D> {
         let mut r = Vec::new(); for q in self.all.iter().filter(|q| q.now && q.kind as i64 == kind && q.at.distance_to(from) < reach).take(ROOM) { q.write(&mut r); }
-        r.chunks_exact(16).map(|v| Transform3D::new(Basis::from_rows(Vector3::new(v[0], v[1], v[2]), Vector3::new(v[4], v[5], v[6]), Vector3::new(v[8], v[9], v[10])), Vector3::new(v[3], v[7], v[11]))).collect()
+        // the tracer has them standing. One that lies is let down as far as `beast` in surf.gdshaderinc lets its trunk down, or it would lie in the shadow of itself
+        r.chunks_exact(16).map(|v| Transform3D::new(Basis::from_rows(Vector3::new(v[0], v[1], v[2]), Vector3::new(v[4], v[5], v[6]), Vector3::new(v[8], v[9], v[10])), Vector3::new(v[3], v[7] - if v[15] <= 1.0 { v[15].max(0.0) * 0.96 * BUILD[kind as usize][0] } else { 0.0 }, v[11]))).collect()
     }
     #[constant] const ROOM: i64 = ROOM as i64;
     /// [number, kind, x, y, z, whether it is somebody's] for each.
@@ -573,6 +579,13 @@ mod tests {
         let mut h = Herd::new(6, &NUMS); let folk = [2.0, 0.0, 0.0, 2.0, 3.0, 60.0, 0.0, 2.0, 4.0, 0.0, 70.0, 1.0]; let mut came = [0; 3];
         for _ in 0..6000 { h.step(&g, 0.2, 0.5, &[], &folk, &[]); let l: Vec<usize> = folk.chunks_exact(4).map(|f| near(&h, [f[1], f[2]]).len()).collect(); assert!(l.iter().sum::<usize>() <= 1, "{l:?}"); for i in 0..3 { came[i] += l[i]; } } assert!(came[0] + came[1] > 1000 && came[2] == 0, "{came:?}");
         let o = h.guest.unwrap(); let p = h.of(o.id as i64).unwrap().p; for i in 0..30 { h.step(&g, 0.2, 0.5, &[], &folk, if i < 5 { &[0.0, 0.0, 60.0, 60.0, 0.0, 60.0] } else { &[] }); } assert!(h.guest.is_none() && off(h.of(o.id as i64).unwrap().p, p) > 15.0, "it runs from a serpent");
+        // beside a parked Behemoth, who frightens within 41 m of his middle: nobody comes to whoever stands in there, but to somebody else, and past him to whoever stands behind him
+        for kind in [LAMB, 1, 2, 3, DOVE, RAVEN, 6] {
+            let hull = [0.0, 0.0, 41.5]; let mut h = Herd::new(7, &NUMS); h.put(kind, [110.0, 0.0], 2, |_, _| true); h.sorts.iter_mut().for_each(|s| { s.few = 0; s.many = 0; }); h.field.n.most = 0; let mut ran = 0;
+            for _ in 0..900 { h.step(&g, 0.2, 0.5, &[], &[2.0, 15.0, 0.0, 2.0], &hull); ran += (h.groups.iter().any(|o| o.flee > 0.0)) as i32; } assert!(ran == 0 && h.guest.is_none(), "kind {kind} ran from the hull for {ran} steps");
+            let (mut there, folk) = (0, [2.0, 15.0, 0.0, 2.0, 3.0, -52.0, 3.0, 2.0]); for _ in 0..1000 { h.step(&g, 0.2, 0.5, &[], &folk, &hull); ran += (h.groups.iter().any(|o| o.flee > 0.0)) as i32; there += (near(&h, [-52.0, 3.0]).len() == 1) as i32; }
+            assert!(ran == 0 && there > 300, "kind {kind} came past the hull for {there} steps, ran for {ran}");
+        }
         // nobody among machines, in a room or by night
         let mut g = Flat { blocks: Blocks::default(), cliff: false }; g.blocks.fill([[4.0, 0.0, 2.0]].into_iter()); for (shut, clock, at) in [(vec![], 0.5, [0.0, 0.0]), (vec![49, 0], 0.5, [100.0, 0.0]), (vec![], 0.9, [200.0, 0.0])] { let mut h = Herd::new(6, &NUMS); for _ in 0..1500 { h.step(&g, 0.2, clock, &shut, &[2.0, at[0], at[1], 2.0], &[]); assert!(h.guest.is_none(), "{at:?}"); } }
     }

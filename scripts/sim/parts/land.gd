@@ -12,7 +12,7 @@ var told := false                 ## they know what thorns are
 var away := false                 ## and that pilgrims stay away
 var _begun := false; var _still := false; var _saved := PackedByteArray()
 var _slice := 0; var _dry := PackedInt32Array(); var _found := PackedInt32Array()   ## streams that thorns may grow over, by the last whole round and by the one under way
-var _digs := PackedFloat32Array(); var _by := PackedFloat32Array(); var _due := 0.0; var _rng := RandomNumberGenerator.new()
+var _digs := PackedFloat32Array(); var _by := PackedFloat32Array(); var _had := []; var _due := 0.0; var _rng := RandomNumberGenerator.new()
 
 ## The first time anybody asks. A new world and one from before all this begin with land at rest, any other as it was left.
 func _open() -> void:
@@ -47,8 +47,7 @@ func tick(_dt: float) -> void:
 		1: _feel()
 		2: _count()
 	if not _still: nat.tend(_slice, s.spice.nat, s.fac.nat, s.spice.fraction(), _digs, D.heal / maxf(0.01, s.mod("land_heal")), D.wither)
-	if _slice % PARTS == 0: _by = _balms()
-	if thorns: clear(Array(s.fac.nat.cleared(PackedInt32Array(thorns.keys()), D.grove.reach, _by, _slice % PARTS, PARTS)))
+	if thorns: clear(Array(s.fac.nat.cleared(PackedInt32Array(thorns.keys()), D.grove.reach, _balms(), _slice % PARTS, PARTS)))
 	_found.append_array(_streams(_slice, SLICES)); _slice = (_slice + 1) % SLICES; if _slice == 0: _dry = _found; _found = PackedInt32Array()
 
 # ---------------------------------------------------------------- pilgrims
@@ -80,8 +79,10 @@ func second() -> void:
 		return
 ## Balms that have power, flat [x, z, reach]. Not `fac.sat`: that is 0.12 even where nothing gives power.
 func _balms() -> PackedFloat32Array:
-	var r := PackedFloat32Array(); if s.fac.gen > s.fac.draw * 0.1: for b: Factory.B in s.fac.of("repair"): var c := b.center(); r.append_array([c.x, c.y, b.def.range])
-	return r
+	if s.fac.gen <= s.fac.draw * 0.1: return PackedFloat32Array()
+	var l := s.fac.of("repair"); if l == _had: return _by
+	_had = l.duplicate(); _by = PackedFloat32Array(); for b: Factory.B in l: var c := b.center(); _by.append_array([c.x, c.y, b.def.range])   # asked with every tick, so only when one came or went
+	return _by
 ## Streams that thorns may grow over: all of them, or one part of a round.
 func _streams(part := 0, of := 1) -> PackedInt32Array: return s.fac.nat.dry_streams(nat, D.dry, part, of)
 func _thorn(id: int) -> void: thorns[id] = true; s.fac.hinder(id, "thorn", D.thorn.pace)

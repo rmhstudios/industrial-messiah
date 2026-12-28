@@ -3200,6 +3200,18 @@ func test_land_thorns() -> void:
 	l._thorn(L[399].id); s.fac.add("repair", Vector2i(108, 84), 0); run(s, 2.0); ok(not l.thorns.has(way[6].id) and l.thorns.has(L[399].id), "a balm clears those in its reach"); var dark := Sim.new(5); var b := dark.fac.add("belt1", Vector2i(100, 40), 0); dark.fac.add("repair", Vector2i(102, 40), 0); dark.parts.land.fix(0.0); dark.parts.land._thorn(b.id); run(dark, 3.0); ok(dark.parts.land.thorns.has(b.id), "without power it does not")
 	dark.fac.add("grove", Vector2i(106, 40), 0); run(dark, 1.0); ok(dark.parts.land.thorns.is_empty() and dark.parts.land._streams().is_empty(), "a grove does"); s.fac.add("grove", Vector2i(120, 48), 0); l.second(); l.clear(l.thorns.keys()); for i in 4800: l.second(); ok(l.thorns.keys().all(func(id): return s.fac.all[id].center().distance_to(Vector2(242, 98)) > 26.0), "none within its 26 m")
 	ok(l.thorns.size() > 3, "but elsewhere, %d" % l.thorns.size())
+## Each tick asks a tenth of the thorns, whenever their reason to go came, and ten ticks all of them.
+func test_land_thorns_in_turns() -> void:
+	for why in ["no stream left", "a balm", "a balm that gets power"]: for before in [0, 3, 10]:
+		var s := sim(); var l: Land = s.parts.land; var L := []; for i in 100: L.append(s.fac.add("belt1", Vector2i(100 + i % 10, 40 + i / 10), 0))
+		s.fac.nat.gen_kw = 100.0 if why != "a balm that gets power" else 0.0; if why == "a balm that gets power": s.fac.add("repair", Vector2i(110, 44), 0)
+		for b in L: l._thorn(b.id)
+		for i in before: l.tick(0.1)
+		ok(l.thorns.size() == 100, "%s: none goes without a reason" % why); s.fac.nat.gen_kw = 100.0
+		if why == "a balm": s.fac.add("repair", Vector2i(110, 44), 0)
+		for b in L if why == "no stream left" else []: s.fac.remove(b)
+		var left := [100]; for i in 10: l.tick(0.1); left.append(l.thorns.size())
+		var steps := range(10).map(func(i): return left[i] - left[i + 1]); ok(steps[0] >= 5 and steps.max() <= 20 and left[10] == 0, "%s after %d ticks: %s go" % [why, before, steps])
 func test_land_thorns_saved() -> void:
 	var s := sim(); s.raid_t = 1e9; s.join(1, "A"); var l: Land = s.parts.land; var L := []; for i in 40: L.append(s.fac.add("belt1", Vector2i(100 + i, 40), 0))
 	fires(s); l.settle(); run(s, 4.0); l._thorn(L[3].id); l._thorn(L[9].id); l.told = true; var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); var m: Land = t.parts.land; m._open()

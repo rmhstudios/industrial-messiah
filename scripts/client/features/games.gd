@@ -121,7 +121,7 @@ func draw_page(c: Control) -> void:
 	hud.live.append(late); late.call()
 func _label(q: Button, g: String) -> void:
 	var called: bool = now.get("id", "") == g and now.phase == "call"; var mine := not _mine().is_empty() or _want == g and _clock < _until   # yours shows at once
-	called = called or now.is_empty() and mine; q.text = "Joined" if called and mine else ("Join   %d" % ceilf(now.left) if called else "Call"); q.disabled = not called and (not now.is_empty() or w.feature("sabbath").rest <= G.call or g == "hide" and w.st.players.size() < G.hide.least) or called and mine
+	called = called or now.is_empty() and mine; q.text = "Joined" if called and mine else ("Join   %d" % ceilf(now.left) if called else "Call"); q.disabled = w.player.idle() or not called and (not now.is_empty() or w.feature("sabbath").rest <= G.call or g == "hide" and w.st.players.size() < G.hide.least) or called and mine
 func _ask(g: String) -> void: _want = g; _until = _clock + 1.5; var join: bool = now.get("phase", "") == "call"; Net.send("game_join" if join else "game_call", [] if join else [g]); w.hud._live()
 
 # ---------------------------------------------------------------- gates and ring

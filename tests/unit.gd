@@ -1280,6 +1280,31 @@ func let_out(s: Sim, what: String, sec: float = Data.LAZARUS.soon) -> void:
 	var l: Array = s.players.values().filter(s.in_belly); run(s, sec - 0.2); ok(l.size() > 0 and l.all(s.in_belly), "%s: %d wait" % [what, l.size()]); run(s, 0.5); ok(l.all(func(p): return p.on == 0 and p.hp == 100.0 and s.terrain.is_rock(p.pos.x, p.pos.z)), "%s: let out after %.0f s" % [what, sec])
 ## A second serpent has the other one, 80 m away.
 func bite_too(s: Sim, b: Sim.P) -> void: s.parts.jonah.bites = 0; b.pos = s.terrain.at(Data.erg_center(0) + Vector2(80, 0)); s._bite(serpent(s, b.p2()))
+## The day of rest holds nobody up who is in a belly or lies where they fell: their seconds run on. They have a voice, but no part in the games.
+func test_rest_fallen() -> void:
+	var got := []; var q := pair(got); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var cy := s.join(3, "Cy"); var di := s.join(4, "Di"); cy.pos = s.terrain.at(Data.erg_center(0) + Vector2(60, 60)); di.pos = cy.pos; var g: Games = s.parts.games; var said := []
+	s._bite(q[3]); run(s, 10.0); s.kill_player(b); s.parts.sabbath._ask("sabbath", "Rest?", func(i, v): said.append([i, v.voters.size()]); s.parts.sabbath.begin()); for i in 4: s.request(i + 1, "vote", ["sabbath", 0])
+	s.tick(); ok(said == [[0, 4]] and s.resting(), "whoever is swallowed or has fallen is asked with the others: %s" % [said])
+	for i in 2: s.request(i + 1, "game_call", ["race"])
+	ok(g.phase == "", "and calls no game")
+	s.request(3, "game_call", ["race"]); for i in 2: s.request(i + 1, "game_join", [])
+	ok(g.who.keys() == [3], "nor joins one"); s.request(3, "game_leave", [])
+	run(s, 39.0); ok(s.in_belly(a), "nearly 50 s"); run(s, 1.5); ok(a.on == 0 and s.terrain.is_rock(a.pos.x, a.pos.z) and s.resting(), "let go of on the dry land while all rests"); ok(absf(b.dead - 79.4) < 0.5, "and the other's count runs: %.1f" % b.dead)
+	s.kill_player(cy); s.kill_player(di); s.kill_player(a); ok([a, b, cy, di].all(func(p): return p.dead > 0.0 and p.dead <= Data.LAZARUS.soon), "nobody left to help"); run(s, Data.LAZARUS.soon + 0.2); ok(a.dead == 0.0 and s.resting(), "up in their bed as soon as ever")
+	# a serpent that swallowed somebody before the rest can still be made to cough
+	q = pair(got); s = q[0]; a = q[1]; s._bite(q[3]); s.parts.sabbath.begin(); got.clear(); s.parts.jonah.hurt(q[3], Data.JONAH.harm); ok(a.on == 0, "wounded, it coughs")
+	q = pair(got); s = q[0]; s.parts.sabbath.begin(); got.clear(); s._bite(q[3]); ok(s.in_belly(q[1]) and said_(got, "toast") == [["The serpent swallowed Ada whole. Wound it", "bad"], ["Friends can wound it. Else it lets you go by itself", "info"]], "no horn sounds on that day: %s" % [said_(got, "toast")])
+## A game that begins takes nobody's friend along, and no serpent takes anybody out of it.
+func test_games_fallen() -> void:
+	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; var g: Games = s.parts.games; var part = s.parts.lazarus; var cy := s.join(3, "Cy"); cy.pos = s.terrain.at(Vector2(60, 0)); w.pos = Data.erg_center(0) + Vector2(0, 100); s.parts.sabbath.begin()
+	var begin := func(what: String) -> void: s.request(1, "game_call", [what]); s.request(3, "game_join", []); g.time_left = 0.01; s.tick()
+	for what in ["race", "derby", "hide"]:
+		a.pos = s.terrain.at(Vector2(30, 0)); b.pos = a.pos; b.dead = 0.0; b.pack = {plate = 5}; s.kill_player(b); s.request(1, "bear", [2]); ok(b.on == -1, "carried home"); s.request(1, "game_call", [what]); ok(g.phase == "call" and b.on == -1, "%s: until it begins" % what); s.request(3, "game_join", []); g.time_left = 0.01; s.tick()
+		ok(g.plays(a) and b.on == 0 and part.bodies.has(2) and b.pack == {plate = 5} and b.p2().distance_to(Vector2(30, 0)) < 3.0 and s.fac.at(Factory.tile(b.pos)) == null, "%s: set down where the carrier was, on: %d, %.1f m" % [what, b.on, b.p2().distance_to(Vector2(30, 0))]); var left := b.dead
+		run(s, 5.0); ok(absf(left - b.dead - 5.0) < 0.2, "%s: and the count runs" % what); if what == "hide": a.pos = b.pos; s.request(1, "bear", [2]); s.request(1, "call", [2]); ok(b.on == 0 and b.dead > 0.0, "whoever plays does not carry")
+		g._over([]); ok(a.p2().distance_to(Vector2(30, 0)) < 0.1 and a.on == 0, "%s: back beside them" % what); s.request(1, "bear", [2]); ok(b.on == -1, "%s: and up again" % what); s.request(1, "set_down", [a.pos])
+	b.dead = 0.0; part.bodies.clear(); b.pos = s.terrain.at(Vector2(0, 60)); a.pos = s.terrain.at(Vector2(30, 0)); begin.call("hide"); a.pos = s.terrain.at(w.pos); s._bite(w); ok(a.on == 0 and a.hp == 100.0 and s.parts.jonah.bites == 0, "no serpent swallows whoever plays, nor counts it"); g._over([])
+	a.pos = s.terrain.at(w.pos); s.request(1, "game_call", ["hide"]); s.request(3, "game_join", []); s.request(2, "game_join", []); s._bite(w); ok(s.in_belly(a), "but while it is only called"); g.time_left = 0.01; s.tick(); ok(g.phase == "set" and g.who.keys() == [3, 2] and s.in_belly(a), "it begins without them")
 ## Let go of at the plateau it comes up at the nearest open field, soon, and stays up there: a friend can cut it or mount it.
 func test_jonah_up() -> void:
 	var bad := []

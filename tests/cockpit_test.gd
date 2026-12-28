@@ -930,6 +930,14 @@ func test_votes_digit() -> void:
 	var r: Dictionary = await _rest(["Ada"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f = w.feature("votes"); var h = w.hud; s.parts.votes.ask("x", "Yes?", ["Yes", "No"], [1], 30.0, func(_r, _v): pass); r.go.call(0.1); ok(f.asks(), "asked")
 	var one := func() -> int: p.weapon = 0; r.key.call(KEY_1, true); r.key.call(KEY_1, false); return f.picked
 	ok(one.call() == -1 and p.weapon == 1, "pressed a moment too early it is a sword"); r.go.call(0.4); ok(one.call() == -1, "0.5 s"); h.covered = true; r.go.call(0.02); w.feature("games")._dark.visible = true; var under: bool = f.asks(); ok(not under and one.call() == -1, "nor under covered eyes"); w.feature("games")._dark.visible = false; h.covered = false; r.go.call(0.5); ok(one.call() == 0 and p.weapon == 0, "read, and answered"); _leave(r); w.free()
+## Whoever lies fallen answers like everybody else, but calls no game. And whoever plays does not kneel over the fallen.
+func test_fallen_games() -> void:
+	var r: Dictionary = await _rest(["Ada", "Bo", "Cy"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f = w.feature("votes"); var h = w.hud; var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; s.parts.sabbath.begin(); r.go.call(0.3)
+	s.kill_player(a); r.go.call(0.3); ok(p.dead and w.feature("lazarus").bodies.has(1), "fallen"); s.parts.votes.ask("x", "Yes?", ["Yes", "No"], [1, 2], 30.0, func(_r, _v): pass); r.go.call(1.0); ok(f.hears(), "still asked"); r.key.call(KEY_1, true); r.key.call(KEY_1, false); ok(f.picked == 0, "and answers")
+	var call_ := func() -> Array: return h.win.find_children("*", "Button", true, false).filter(func(q): return q.text == "Call")
+	s.parts.votes.drop("x"); h.toggle("games"); r.go.call(0.1); ok(h.win and call_.call().size() == 3 and call_.call().all(func(q): return q.disabled), "nothing to call"); s.parts.lazarus.raise(a, b, 1); r.go.call(1.5); ok(not p.dead and call_.call().any(func(q): return not q.disabled), "until they are up"); h.close()
+	s.kill_player(b); b.pos = p.pos + Vector3(0.8, 0, 0); r.go.call(0.3); ok(w.feature("lazarus").beside() == 2, "one lies there"); s.request(1, "game_call", ["hide"]); s.request(3, "game_join", []); s.parts.games.time_left = 0.0; r.go.call(0.3); ok(w.playing(), "a game")
+	p.pos = b.pos + Vector3(0.8, 0, 0); r.go.call(0.2); ok(w.feature("lazarus").beside() == 0 and p.target.get("use", "") != "bear", "in which nobody is borne")
 ## What you ask for shows at once, and only where it can be had.
 func test_games_window() -> void:
 	var r: Dictionary = await _rest(["Ada", "Bo"]); var s: Sim = r.s; var w: World = r.w; var p: Player = r.p; var f: Feature = r.f; var g: Games = s.parts.games; var h = w.hud; s.parts.sabbath.begin(); r.go.call(0.3); s.request(1, "game_call", ["hide"])

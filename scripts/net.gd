@@ -31,7 +31,7 @@ func _ready() -> void:
 ## ENet looks at them only when it sends something again, so a dead line is noticed after 21 to 40 s as measured. Both sides wait equally long.
 const PATIENCE := 20000; const LONGEST := 30000
 ## Nor does it keep anything back. When the round trip gets longer than it was, ENet throws away up to 31 of 32 packets that are not reliable, and
-## goes on with that for seconds, in which others stand still. 5000, 32: as ENet has it. 0: it never slows down. What that costs: docs/NETWORKING.md.
+## goes on with that for seconds, in which others stand still. 5000: as ENet has it. 32: at once back to full. 0: it never slows down. What that costs: docs/NETWORKING.md.
 func _be_patient(id: int) -> void:
 	var q := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id); q.set_timeout(32, PATIENCE, LONGEST); q.throttle_configure(5000, 32, 0)
 

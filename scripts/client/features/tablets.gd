@@ -24,6 +24,7 @@ func on(m: String, d: Variant) -> bool:
 		"tablet_broke": if d[0] != w.my_id or _slipped <= 0.0: _break(d[1], w.ents.people.get(d[0], {}).get("yaw", 0.0))
 		"tablet_laid": _laid(d)
 		"tablet_short": _drop_asked(d[0], d[2]); if mode == HANG: _shake = 0.3; Sfx.play("bad")
+		"tablet_paid": for a in _asked: if a.id == d[0] and a.where == d[1]: w.guess.paid(a.owed); a.owed = null; break
 		"blay": _pieces(d)
 		"bunlay":
 			var first: Factory.B = null; for id_ in d[0]: first = w.fac.all.get(id_); if first: break
@@ -193,7 +194,7 @@ func _add_up(rows: Array) -> void: _red = _states.count(Pattern.TAKEN) + _states
 func _price(type: String) -> Dictionary: return Data.scaled(Data.cost_in(type, w.covenant), w.mod("build_cost"))
 
 # ---------------------------------------------------------------- laying it
-var _asked: Array = []   ## what you laid and the host has not built yet: {id, g, where: corner and turn, at: place -> row, t}
+var _asked: Array = []   ## what you laid and the host has not built yet: {id, g, where: corner and turn, at: place -> row, t, owed: what the host has not been paid yet, see Guess.owe}
 static func _spot(type: String, pos: Vector2i, rot: int) -> Vector3i: return Factory.key(type, pos, rot) if Pattern.layer(type) >= 0 else Vector3i(pos.x, pos.y, 9)
 var _wants := false   ## you pressed, and some of it is not asked yet. That takes a few frames for the largest, in one it would be a hitch
 func _lay() -> void:
@@ -204,8 +205,8 @@ func _lay() -> void:
 	for i in rows.size(): var r: Array = rows[i]; if _states[i] == Pattern.FREE: spots[_spot(r[0], at + Vector2i(r[1], r[2]), r[3])] = r[6]
 	for i in rows.size(): if _states[i] != Pattern.FREE: g.hide_piece(rows[i][6])
 	g.send(); add_child(g)
-	_asked.append({id = _what, g = g, where = [at, turns], at = spots, t = 15.0}); var q := Net.send("tablet_lay", [_what, at, turns]); if not Net.sim: w.guess._spend(q, _cost); w.hud.refresh()
-func _let_go(a: Dictionary) -> void: _asked.erase(a); a.g.queue_free()
+	_asked.append({id = _what, g = g, where = [at, turns], at = spots, t = 15.0, owed = w.guess.owe(_cost)}); Net.send("tablet_lay", [_what, at, turns]); w.hud.refresh()
+func _let_go(a: Dictionary) -> void: _asked.erase(a); a.g.queue_free(); w.guess.spare(a.owed)
 ## The host is through with this one, or will not lay it after all: too dear, too far, nothing free, the tablet gone.
 func _drop_asked(tablet: int, where: Array) -> void: for a in _asked: if a.id == tablet and a.where == where: _let_go(a); return
 ## d: laid, left out, seconds to take it back, which one, and where. Nothing laid and nothing left out: it was taken back before it was done.

@@ -169,6 +169,26 @@ func test_guess() -> void:
 	w._on("badd", [4711, "wall", at, 0, 1.0, "", ""]); ok(w.fac.all.has(4711) and not w.fac.all.has(temp), "the host's takes its place"); ok(w.fac.all.size() == had + 1, "and there is one")
 	g._put(9, "smelter", at + Vector2i(6, 6), 0); g.caught_up(8); ok(w.fac.all.size() == had + 2, "not answered yet"); for i in 3: g.caught_up(9 + i)
 	ok(w.fac.all.size() == had + 1, "refused: gone again"); Net.sim = sim; leave(w)
+## A tablet is paid ticks after the host has heard of it, when all of it is asked and what was laid before it is done. Until then the price stays off the stores you see.
+func test_guess_tablet() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("tablets"); var part = s.parts.tablets; s.storage.plate = 9000
+	var post := []; s.emit = func(m, d, to = 0): if to in [0, 1]: post.append([m, d])
+	var tell := func() -> void: post.append(["state", bytes_to_var(var_to_bytes(s.slow_state()))]); for q in post: w._on(q[0], q[1])
+	var clear := func() -> void: tell.call(); post.clear()
+	for q in [["Many", 20], ["Few", 1]]: part._add(Pattern.sound({name = q[0], size = Vector2i(30, q[1]), rows = range(30 * q[1]).map(func(i): return ["belt1", i % 30, i / 30, 0, "", ""])})[0], "A")
+	clear.call(); for h in part.list: f.bodies[h.id] = Pattern.unpack(part._raw(h))[0]
+	var lay := func(id: int, at: Vector2i) -> int:   # asked for and seen as paid. The host has not heard of it
+		f.unhang(); w.player.pos = w.terrain.at(Vector2(at) * 2.0); f.hang(id); f.at = at; var line = Net.multiplayer.multiplayer_peer; Net.multiplayer.multiplayer_peer = null; Net.sim = null; for i in 40: f._ask()
+		var n: int = f._states.count(Pattern.FREE); f._wants = true; f._lay(); Net.sim = s; Net.multiplayer.multiplayer_peer = line; return n
+	var seen := []; var hear := func(id: int, at: Vector2i) -> void: s.request(1, "tablet_lay", [id, at, 0]); s.players[1].seq = Net.sent
+	var run := func(n: int) -> void: for i in n: s.tick(); clear.call(); seen.append(w.st.storage.plate)
+	# a large one with a small one behind it
+	s.players[1].pos = w.terrain.at(Vector2(80, 80)); var had: int = s.storage.plate; var many: int = lay.call(1, Vector2i(40, 34)); var few: int = lay.call(2, Vector2i(40, 60)); ok(many > 400 and few > 10 and w.st.storage.plate == had - many - few, "paid at once: %d and %d, %d of %d left" % [many, few, w.st.storage.plate, had])
+	hear.call(1, Vector2i(40, 34)); hear.call(2, Vector2i(40, 60)); run.call(30); ok(seen.all(func(x): return x == had - many - few), "and never back: %s" % [seen]); ok(s.storage.plate == had - many - few and f._asked.is_empty() and w.guess._spent.is_empty(), "as the host has it: %d" % s.storage.plate)
+	# refused: all of it is back, and so it is when nobody answers
+	seen.clear(); had = s.storage.plate; many = lay.call(1, Vector2i(40, -60)); ok(many > 100 and w.st.storage.plate == had - many, "again"); s.storage.plate = 10; hear.call(1, Vector2i(40, -60)); s.storage.plate = 10; run.call(6); ok(seen.back() == 10 and f._asked.is_empty() and w.guess._spent.is_empty(), "too dear: %s" % [seen])
+	s.storage.plate = had; clear.call(); many = lay.call(1, Vector2i(40, -60)); clear.call(); ok(w.st.storage.plate == had - many, "on its way"); f._let_go(f._asked[0]); ok(w.st.storage.plate == had and w.guess._spent.is_empty(), "nobody has answered: %d of %d" % [w.st.storage.plate, had])
+	f.unhang(); s.emit = func(_m, _d, _p = 0): pass; leave(w)
 ## A lamp takes the place of a tile of track, and leaves it there again: both at once, and back as it was if the host will not have it.
 func test_guess_lamp() -> void:
 	var w := world(true); await frames(2); var g := w.guess; var sim: Sim = Net.sim; var at := Vector2i(40, 40); var n := 0; for x in range(36, 45): n += 1; w.placed([4700 + n, "track", Vector2i(x, 40), 0, 60.0, "", ""], true)

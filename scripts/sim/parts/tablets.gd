@@ -102,7 +102,8 @@ func _ask(j: Dictionary, us: int) -> void:
 	if free == 0 or short:
 		if free == 0 and p: s.toast("Nothing of it can stand here", "bad", p.peer)
 		jobs.erase(j); _refuse(p, j.what, short); return
-	s.pay(cost); j.left = rows.size() - free - states.count(Pattern.SAME)
+	s.pay(cost); if p: s.emit.call("tablet_paid", [j.what[0], j.what.slice(1)], j.peer)
+	j.left = rows.size() - free - states.count(Pattern.SAME)
 	for i in rows.size():
 		var r: Array = rows[i]; if states[i] != Pattern.FREE: continue
 		j.rows.append([r[0], corner + Vector2i(r[1], r[2]), r[3], r[4], r[5]]); if not j.price.has(r[0]): j.price[r[0]] = _price(r[0])

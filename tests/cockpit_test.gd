@@ -579,7 +579,14 @@ func test_why_over() -> void:
 	ok(when.call(30, 16) == closed, "heard a moment ago: they closed it"); ok(when.call(9000, 16) == closed, "their game stood still a while and then they closed it"); ok(when.call(P + 5000, 16) == lost, "silent as long as a line may be: %s" % when.call(P + 5000, 16))
 	ok(when.call(31000, 31000) == "Your game stood still for 31 seconds. " + lost, "we stood still, and it is over at once: %s" % when.call(31000, 31000)); ok(when.call(26000, 16, 45000, 26000) == "Your game stood still for 45 seconds. " + lost, "or only when nobody has answered since: %s" % when.call(26000, 16, 45000, 26000)); ok(when.call(3000, 3000) == closed, "a hitch is no reason")
 	# what was still on its way is no answer, what comes later is
-	n._frame = Time.get_ticks_msec() - 25000; n._look_back(); n._word(); ok(n._stood > 24000, "read just after: %d" % n._stood); n._woke -= 2100; n._word(); ok(n._stood == 0 and n._why_over() == closed, "they are still there, and then they close"); n.free()
+	n._frame = Time.get_ticks_msec() - 25000; n._look_back(); n._word(); ok(n._stood > 24000, "read just after: %d" % n._stood); n._woke -= 2100; n._word(); ok(n._stood == 0 and n._why_over() == closed, "they are still there, and then they close")
+	# and all of it where it is needed: every frame looks back, a world that takes long to build is no standing still, and it is what the guest reads
+	var hall := Node.new(); hall.name = "Hung"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); hall.add_child(n); n.set_process(false); var read := []; n.failed.connect(func(m): read.append(m))
+	var over := func(heard: int) -> String: read.clear(); n._heard = Time.get_ticks_msec() - heard; n.multiplayer.server_disconnected.emit(); return "" if read.size() != 1 else read[0]
+	n._stood = 0; n._frame = Time.get_ticks_msec() - 25000; n._process(0.016); n._process(0.016); var said: String = over.call(25000); ok(said == "Your game stood still for 25 seconds. " + lost, "after a frame that took so long: %s" % said)
+	n._stood = 0; n._frame = Time.get_ticks_msec(); n._meanwhile(func(): n._frame -= 25000); n._process(0.016); said = over.call(30); ok(said == closed, "after a long time of building: %s" % said)
+	n._stood = 0; n._frame = Time.get_ticks_msec(); for i in 3: n._frame -= 10000; n._process(0.016)
+	said = over.call(30); ok(said == closed, "half a minute in which no frame took long: %s" % said); hall.free()
 ## The dye and friends: a body that is not your own takes no colour, whoever hangs on you is not in your eye, and what hangs before you is put away.
 func test_carry_dye() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = r.f; var dye: Feature = w.feature("dye"); var t: Feature = w.feature("tablets"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true

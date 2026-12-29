@@ -1156,6 +1156,8 @@ func test_held_by() -> void:
 ## Forgets every prank as soon as it is over, so that each rest is as long as the first. What a row of them does: test_carry_rests.
 class Calm_ extends Part:
 	func tick(_dt: float) -> void: s.parts.carry.row.clear()
+## Every rest is over now, and the row goes on.
+func rested_(part: Part) -> void: part.rest.clear(); for r: Array in part.row.values(): r[1] = minf(r[1], part.s.time)
 func carriers(got: Array, news := [], calm := true) -> Sim:
 	var s := sim(); s.raid_t = 1e9; s.storm_t = 1e9; s.emit = func(m, d, to = 0): if m not in ["ents", "fx", "held"]: (news if m == "toast" and " picked up " in d[0] else got).append([m, d, to])
 	for i in 3: s.join(i + 1, "ABC"[i]).pos = s.terrain.at(Vector2(70, 70 + 2 * i))
@@ -1268,13 +1270,13 @@ func test_carry_rests() -> void:
 	# help is no prank and asks for no rest
 	part.row.clear(); part.rest.clear(); part.chain.clear(); b.pos = a.pos; a.pos = spot; ok(part.lift(a, b, true) and part.chain.is_empty(), "borne"); run(s, 3.0); s.request(1, "set_down", [b.pos]); ok(part.row.is_empty() and part.rest.is_empty(), "and nothing counted")
 	# sold: from the landing on
-	var tower := s.fac.add("seller", Vector2i(40, 40), 0); up.call(1); put.call(); part.rest.clear(); up.call(1); b.pos = s.terrain.at(tower.center() + Vector2(6, 0)); s.request(1, "throw", [a.pos, Vector3.UP]); b.pos = s.terrain.at(tower.center() + Vector2(6, 0)); s.request(2, "sell", [tower.id]); ok(part.gone.has(2), "sold"); run(s, C.gone + 0.05)
+	var tower := s.fac.add("seller", Vector2i(40, 40), 0); up.call(1); put.call(); rested_(part); up.call(1); b.pos = s.terrain.at(tower.center() + Vector2(6, 0)); s.request(1, "throw", [a.pos, Vector3.UP]); b.pos = s.terrain.at(tower.center() + Vector2(6, 0)); s.request(2, "sell", [tower.id]); ok(part.gone.has(2), "sold"); run(s, C.gone + 0.05)
 	ok(part.row[2][0] == 2 and absf(part.rest[2] - s.time - C.fall - 12.0) < 0.15, "one prank with the throw before it, and the rest begins on the ground: %s, %.1f" % [part.row, part.rest[2] - s.time])
 ## Going does not shorten a rest, nor does a save, a garden further on or a prank that was going on.
 func test_carry_rests_stay() -> void:
 	var got := []; var s := carriers(got, [], false); s.leave(2); var id := "00112233445566aa"; var b := s.join(2, "Bo", id); var a: Sim.P = s.players[1]; var part = s.parts.carry; b.fair = true; run(s, 0.1)
 	var put := func() -> void: b.pos = a.pos; s.request(1, "lift", [2]); s.request(1, "set_down", [b.pos])
-	for i in 3: put.call(); part.rest.clear()
+	for i in 3: put.call(); rested_(part)
 	put.call(); run(s, 8.0); s.leave(2); ok(not part.rest.has(2), "gone"); run(s, 10.0); b = s.join(5, "Bo", id); b.fair = true; ok(absf(part.rest[5] - s.time - 30.0) < 0.2 and part.row[5][0] == 4 and part.weary(b), "18 of 48 s later: %s" % [part.state()]); ok(s.welcome(5).stats.parts.carry.rest[0][0] == 5, "and who comes hears it")
 	b = s.join(6, "Bo", id); ok(part.rest.has(6) and not part.rest.has(5), "their game crashed and nobody had noticed")
 	var o := again_(s); var p := o.join(9, "Bo", id); ok(absf(o.parts.carry.rest.get(9, 0.0) - o.time - 30.0) < 0.2 and o.parts.carry.row[9][0] == 4, "saved: %s" % [o.parts.carry.state()]); var no := o.join(10, "Cy"); ok(not o.parts.carry.weary(no) and o.parts.carry.weary(p), "theirs alone")
@@ -1284,14 +1286,24 @@ func test_carry_rests_stay() -> void:
 	run(s, 70.0); s.leave(7); ok(part.keep().is_empty(), "and nothing is kept for ever: %s" % [part.keep()])
 	for bad in [{away = 3}, {away = {x = 1}}, {away = {x = [1]}}, {away = {x = [INF, NAN, 3]}}, {away = {x = [1e9, 99, 1e9]}}, {away = {3: [1.0, 1, 1.0]}}]: part.take(bad); part.away.clear()
 	part.take({away = {b.id: [1e9, 99, 1e9]}}); b = s.join(8, "Bo", id); ok(part.rest.get(8, 0.0) <= s.time + 96.0, "no save makes anybody untouchable")
-## Whoever plays keeps the six seconds, and what happens in a game counts for nothing outside it.
+## Whoever plays keeps the six seconds, and what happens in a game counts for nothing outside it. Nor does the time in there: what was left of a rest
+## is left after it, and so is what was left of the minute of peace.
 func test_carry_rests_play() -> void:
 	var s := seventh(3); var part = s.parts.carry; for p: Sim.P in s.players.values(): p.fair = true
-	var a: Sim.P = s.players[1]; var b: Sim.P = s.players[2]; var put := func() -> bool: b.pos = a.pos; s.request(1, "lift", [2]); var was := b.on == -1; s.request(1, "set_down", [b.pos]); return was
-	for i in 4: ok(put.call(), "a prank before it"); part.rest.clear()
-	ok(put.call() and part.rest[2] - s.time > 90.0, "a long rest"); var row: Array = part.row[2].duplicate(); play(s, "hide"); ok(not part.weary(b), "in the game it is six seconds")
-	for i in 3: ok(put.call() and absf(part.rest[2] - s.time - 6.0) < 0.01, "as before, and six again: %.1f" % (part.rest[2] - s.time)); run(s, 6.2)
-	ok(part.row[2] == row, "none of it is counted: %s" % [part.row])
+	var b: Sim.P = s.players[2]
+	var put := func(s_: Sim) -> bool: var a: Sim.P = s_.players[1]; var q: Sim.P = s_.players[2]; q.pos = a.pos; s_.request(1, "lift", [2]); var was := q.on == -1; s_.request(1, "set_down", [q.pos]); return was
+	for i in 4: ok(put.call(s), "a prank before it"); rested_(part)
+	ok(put.call(s) and part.rest[2] - s.time > 90.0, "a long rest"); var row: Array = part.row[2].duplicate(); var from := s.time; play(s, "hide"); from += Data.GAMES.soon; ok(not part.weary(b), "in the game it is six seconds")
+	for i in 3: ok(put.call(s) and absf(part.rest[2] - s.time - 6.0) < 0.01, "as before, and six again: %.1f" % (part.rest[2] - s.time)); run(s, 6.2)
+	ok(part.row[2][0] == row[0], "none of it is counted: %s" % [part.row]); var had: float = row[1] - from; var left := func(s_: Sim, k: int) -> float: return s_.parts.carry.rest.get(k, 0.0) - s_.time
+	var o := again_(s); var c := o.join(2, "B"); ok(absf(o.parts.carry.rest.get(2, 0.0) - o.time - had) < 0.3 and o.parts.carry.weary(c), "a save in the middle of it has all that was left: %s of %.1f" % [o.parts.carry.state(), had])
+	run(s, 100.0); s.request(2, "game_leave", []); run(s, 0.1); ok(absf(left.call(s, 2) - had) < 0.4 and part.weary(b) and not put.call(s), "and so have they after it: %.1f of %.1f s" % [left.call(s, 2), had])
+	run(s, had + 0.3); ok(put.call(s) and part.row[2][0] == row[0] + 1 and left.call(s, 2) > 95.0, "then the row goes on: %s" % [part.row])
+	# gone in the middle of a game, and a minute of peace that a game interrupts
+	s = seventh(3); part = s.parts.carry; for p: Sim.P in s.players.values(): p.fair = true
+	put.call(s); rested_(part); put.call(s); rested_(part); put.call(s); play(s, "hide"); run(s, 30.0); s.leave(2); b = s.join(4, "B"); b.fair = true; ok(left.call(s, 4) > 19.5, "who goes keeps it as well: %.1f" % left.call(s, 4))
+	s = seventh(3); part = s.parts.carry; for p: Sim.P in s.players.values(): p.fair = true
+	put.call(s); run(s, 36.0); play(s, "hide"); run(s, 50.0); s.request(2, "game_leave", []); run(s, 1.0); put.call(s); ok(part.row[2][0] == 2, "half a minute of peace before the game is not a whole one after it: %s" % [part.row])
 ## What it comes to: three against one who does nothing, and two who like it.
 func test_carry_evening() -> void:
 	for hold in [99.0, 2.0, 0.5]:

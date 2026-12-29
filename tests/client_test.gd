@@ -470,7 +470,7 @@ func test_deck_seen() -> void:
 	while q[0].z > 8.0:
 		await step.call(5.0); var at := on_(w, e, w.ents.people[2].at); if last[0].is_finite(): jump[0] = maxf(jump[0], at.distance_to(last[0]) - 7.0 * get_process_delta_time())
 		last[0] = at
-	ok(jump[0] < 0.6, "climbing up: %.2f m at most in one picture" % jump[0]); for i in 40: await step.call(0.0)
+	ok(jump[0] < 0.3, "climbing up: %.2f m at most in one picture" % jump[0]); for i in 40: await step.call(0.0)
 	var stood := on_(w, e, w.ents.people[2].at); var off := 0.0; for i in 90: await step.call(0.0); off = maxf(off, on_(w, e, w.ents.people[2].at).distance_to(stood))
 	ok(off < 0.01 and stood.distance_to(q[0]) < 0.02, "standing: %.4f m, %s" % [off, stood]); ok(w.ents.people[2].spd < 0.1 and absf(angle_difference(w.ents.people[2].yaw, w.ents.view[e.id].node.transform.basis.get_euler().y)) < 0.02, "at rest, and turned with it"); leave(w)
 

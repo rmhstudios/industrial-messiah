@@ -2441,6 +2441,9 @@ func test_saves() -> void:
 		for i in 12: w.start(s, m); w.finish(); dated.call(Saves.file(m), hour + 420 + i * 180)
 		ok(not FileAccess.file_exists(old_one) and pins.call(m) == [Sim.FORMAT - 1], "%s: the copy an older game can read outlives the others: %s" % [m, pins.call(m)])
 	d.format = 99; raw = var_to_bytes(d); NativeSaves.new().start(ProjectSettings.globalize_path(Saves.file("C")), ProjectSettings.globalize_path(Saves.shelf("C")), raw.size(), PackedByteArray(), raw.compress(FileAccess.COMPRESSION_ZSTD), 0); ok(Saves.open("C").get("error", "").contains("newer"), "one from the future is left alone")
+	# a later build with our format and a building we do not know. Nothing is damaged, and the older copy beside it must not take its place
+	w.start(s, "F"); w.finish(); age.call(Saves.file("F"), 7200); d = s.to_save(); d.buildings.append(d.buildings[-1].duplicate()); d.buildings[-1][1] = "ladder_to_heaven"; raw = var_to_bytes(d); NativeSaves.new().start(ProjectSettings.globalize_path(Saves.file("F")), ProjectSettings.globalize_path(Saves.shelf("F")), raw.size(), PackedByteArray(), raw.compress(FileAccess.COMPRESSION_ZSTD), 0)
+	ok(Saves.copies("F").size() == 1 and Saves.open("F").get("error", "").contains("newer"), "one with a building from the future too: %s" % [Saves.open("F").get("note", "refused")])
 	d.format = 2; d.erase("claims"); ok(not Sim.sound(d) and not Sim.sound(null) and not Sim.sound([]), "half a world is refused")
 	ok(Saves.open("nothing").get("error", "").contains("missing"), "none at all"); var v := Saves.new(); ok(w.fresh("B") == "B 2" and v.fresh("B") == "B 3" and not v.claim("B 2"), "new names never meet an old save or another game")
 	w.release(); ok(v.claim("B 2"), "free again"); ok(w.fresh("a/b:c?. ") != "" and w.fresh("") == "Expedition", "odd names")

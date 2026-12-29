@@ -1583,6 +1583,8 @@ static func sound(d: Variant) -> bool:
 	for b in d.buildings: if not b is Array or b.size() < 9 or not Data.BUILDINGS.has(b[1]): return false
 	for h in d.harvesters: if not h is Array or h.size() < 8: return false
 	return true
+## Holds a building this version does not know: a later build wrote it, though it kept our format.
+static func strange(d: Dictionary) -> bool: return d.get("buildings") is Array and d.buildings.any(func(b): return b is Array and b.size() > 1 and b[1] is String and not Data.BUILDINGS.has(b[1]))
 static func from_save(d: Dictionary) -> Sim:
 	if d.format < 2 and d.crew > 0: d.crew += 1   # 0.1.0 had two sizes of group, now kept behind the new one
 	var s := Sim.new(d.seed, d.crew, d.planet, d.covenant if d.get("covenant") is String and Data.COVENANTS.has(d.covenant) else "")

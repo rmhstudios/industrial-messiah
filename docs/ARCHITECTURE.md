@@ -267,7 +267,7 @@ Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do th
 | File damaged (CRC-32 over everything) or gone | The newest copy that can be read is opened, and the player is told. The damaged file is set aside, not deleted |
 | Player regrets something | *Load*, *Earlier*: any copy. The save it replaces is kept too |
 | New version of the game | The last save of the old version is kept on purpose, see `-keep` below. Also when only `Sim.FORMAT` has gone up and both builds have the same number, and when it was a copy because the main file is damaged or gone |
-| Save from a newer version | Refused and left untouched. |
+| Save from a newer version | Refused and left untouched. Also one with our format and a building we do not know |
 | New expedition with a name in use | Becomes "NAME 2" |
 | Two games, one save | The second is refused |
 | Server started again | Goes on with the world of its `--name`. `--fresh` starts a new one |

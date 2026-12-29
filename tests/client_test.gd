@@ -260,6 +260,11 @@ func test_flood_swim() -> void:
 		var e := now() + int(sec * 1000.0); while now() < e and not q.call(): await get_tree().process_frame
 		return q.call()
 	ok(await until.call(func(): return f.now == Flood.RAIN), "told"); await seconds(1.0); var y: float = Data.flood_level(s.parts.flood.t, w.terrain.level); ok(absf(w.fac.water - y) < 0.1 and absf(w.garden.water.position.y - w.fac.water) < 0.001 and absf(w.garden.nat.level - w.garden.level) < 0.001, "as high as there: %.2f %.2f" % [w.fac.water, y])
+	ok(absf(f.ship.position.y - (w.fac.water - Data.ARK.draft)) < 0.15 , "the ark swims on it: %.2f" % (w.fac.water - f.ship.position.y))
+	w.rt._build(); w.rt._frame(); ok(absf(w.rt.fx.sea - w.fac.water) < 0.1, "rays know how high: %s" % w.rt.fx.sea); ok(f.rain.now > 0.0 and f.rain.visible and w.sky.rain > 0.0 and w.sky.deep > 0.5, "it rains, and the day is dusky"); ok(w.garden._wet.get_shader_parameter("flood") > 0.0, "the river is painted as a flood")
+	# far lightning: the light swells once and goes, and not again for a while
+	f.rain._next = 0.0; var shone := []; for i in 180: await frames(1); shone.append(w.sky.flash)
+	ok(shone.max() > 0.3 and shone.max() < 0.65 and shone[-1] == 0.0 and range(1, 179).filter(func(i): return shone[i] > shone[i - 1] and shone[i] >= shone[i + 1]).size() == 1, "one soft swell: %.2f" % shone.max()); ok(range(1, 180).all(func(i): return absf(shone[i] - shone[i - 1]) < 0.06), "never a jump"); ok(f.rain._next - f.rain._t > 30.0, "%s" % (f.rain._next - f.rain._t))
 	var seen := []; for i in 30: seen.append(w.fac.water); await frames(1)
 	ok(range(29).all(func(i): return seen[i + 1] > seen[i] and seen[i + 1] - seen[i] < 0.02), "a little in every picture")
 	var low := Vector2.INF; var bank := Vector2.INF
@@ -274,10 +279,18 @@ func test_flood_swim() -> void:
 	var from := p.p2(); for k in [KEY_W, KEY_SHIFT]: press.call(k, true)
 	await seconds(2.0); ok(p.ground_speed > 2.2 and p.ground_speed <= Data.FLOOD.stroke + 0.01 and p.p2().distance_to(from) > 3.0, "slowly: %.2f" % p.ground_speed); for k in [KEY_W, KEY_SHIFT]: press.call(k, false)
 	p.pos = w.terrain.at(bank); await seconds(0.3); ok(not p.swims and p.pos.y > w.fac.water - Data.FLOOD.stand and p.hands(), "it wades near the bank"); p.fling(Vector3(0, 9, 0), w.terrain.at(low) + Vector3.UP * 6.0); ok(await until.call(func(): return p.swims and not p.tumbling, 5.0) and p.pos.y > w.fac.water - 2.0, "flung into it you do not hit the ground")
+	p.pos = w.terrain.at(low); p.dead = true; await frames(4); var me: Dictionary = w.ents.people[w.my_id]; ok(me.act == Figures.FLOAT and absf(me.at.y - w.fac.water) < 0.2, "who falls floats where friends see them: %.2f" % (me.at.y - w.fac.water)); p.dead = false
 	# what drives stands in it, and lets you out at the top
 	var e := s.spawn("harvester", low); w.stat(2); ok(await until.call(func(): return w.ents.view.has(e.id)), "a harvester"); p.enter(e.id, low, 0.0); press.call(KEY_W, true); await seconds(1.0); ok(p.vehicle == e.id and p.vpos.distance_to(low) < 0.5, "it does not drive: %.1f m" % p.vpos.distance_to(low)); press.call(KEY_W, false); p.command("use"); ok(p.vehicle == 0 and p.pos.y > w.fac.water - 1.3, "out, and up")
 	var v := w.feature("village"); p.swims = false; p.pos = w.terrain.at(low); ok(v._drowned(w.ents.view[e.id]) and not v.aim(Vector3.ZERO, Vector3.ZERO).has("id"), "nobody is offered a seat under water")
-	s.parts.flood.take({}); s.parts.flood.phase = Flood.NONE; w.stat(2); ok(await until.call(func(): return f.now == Flood.NONE), "over"); await frames(3); ok(w.fac.water == -INF and w.garden.level == w.terrain.level and w.garden.water.position.y == w.garden.level and not p.swims, "as it was"); leave(w)
+	s.parts.flood.take({}); s.parts.flood.phase = Flood.NONE; w.stat(2); ok(await until.call(func(): return f.now == Flood.NONE), "over"); await frames(3); ok(w.fac.water == -INF and w.garden.level == w.terrain.level and w.garden.water.position.y == w.garden.level and not p.swims, "as it was")
+	ok(w.garden._wet.get_shader_parameter("flood") == -99.0, "the river is painted as one again: %s" % w.garden._wet.get_shader_parameter("flood")); ok(await until.call(func(): return f.rain.now == 0.0 and w.sky.rain == 0.0, 6.0) and not f.rain.visible and w.sky.deep == 0.0 and Sfx.rain == Vector2.ZERO, "the rain is over: %.2f" % f.rain.now); w.rt._frame(); ok(w.rt.fx.sea == -INF, "rays know that, too")
+	# both move over the land as if there had never been a flood
+	var goes := func(id: int) -> Array:
+		w.ents.ride.take(low, 0.0, w.terrain.height(low.x, low.y) + 1.0); var r := PackedFloat32Array(); for i in 60: r = w.ents.ride.fly(0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.05)
+		var x: Transform3D; for i in 40: x = w.ents.worms.step(id, "roam", i * 0.05, low, 0.0, 1.0, 0.05)
+		w.ents.worms.forget(id); return [r[4], x.origin.y]
+	var after: Array = goes.call(987654); w.ents.ride.sea(-INF); w.ents.worms.sea(-INF); var plain: Array = goes.call(987654); ok(absf(after[0] - plain[0]) < 0.01, "a wheel of eyes comes down to the grass again: %.2f, not %.2f" % [plain[0], after[0]]); ok(absf(after[1] - plain[1]) < 0.01, "and a serpent goes through the ground: %.2f, not %.2f" % [plain[1], after[1]]); leave(w)
 ## The table, the ark one climbs aboard, and its window. What you do shows before the host has said anything.
 func test_flood_ark() -> void:
 	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; var f := w.feature("flood"); s.worm_cd = 1e9; s.finished = true; s.rules.plagues = false; var b := s.join(2, "Benjamin"); w.stat(2); for i in 90: if f._table == null: await frames(1)
@@ -298,23 +311,51 @@ func test_flood_ark() -> void:
 	var q: Array = f.offer.filter(func(o): return o[1] == "building")[0]; f.stow(q); ok(f.rows.size() == 1 and f.rows[0][5] == q[2] and s.parts.flood.rows.size() == 1, "stowed: %s" % [f.rows]); w.stat(2); await frames(12); ok(f.rows.size() == 1 and shown.call("✕").size() == 2, "it has a place, and can be taken out")
 	f.take_out(f.rows[0]); ok(f.rows.is_empty() and s.parts.flood.rows.is_empty(), "out again"); w.stat(2); await frames(12); ok(w.hud.win.find_children("*", "Control", true, false).any(func(c): return c is UI.Switch), "the switch of the door"); f.shut(true); ok(s.parts.flood.ready == {1: true} and f.willing == [1], "you are ready"); w.hud.close()
 	await frames(3); ok(w.hud.command("stores") and w.hud.tab == "flood", "the key of the stores opens the hold here"); w.hud.close(); await look.call(ship.to_global(Vector3(0, 4.0, -60.0))); ok(p.target.get("text", "") == "Step off", "%s" % p.target); p.command("use"); ok(p.on == 0 and p.p2().distance_to(by) < 0.5 and s.players[1].on == 0, "off, beside it: %s" % p.p2().distance_to(by))
-	leave(w)
+	# into the hull on foot: it is as hard as a wall
+	var least := INF; for a in [0.0, 0.5, -0.6]:
+		p.pos = w.terrain.at(by); p.yaw = atan2(-(ship.at.x - by.x), -(ship.at.y - by.y)) + a; key_(KEY_W, true); for i in 150: await frames(1); least = minf(least, ship.gap(p.p2()))
+		key_(KEY_W, false); await frames(2)
+	ok(least > 0.2 and least < 1.0, "you walk up to the hull and not into it: %.2f" % least)
+	# and out of the water
+	s.parts.flood.t = 1040.0; w.stat(2); for i in 240: if ship.afloat < 1.0 or not p.swims: await frames(1)
+	ok(p.swims, "in the water: %.1f" % ship.afloat); var ramp: Node3D = ship._stages[ship.stage].get_node("ramp"); ok(ship.afloat > 0.7 and ramp.visible and absf(ramp.rotation.z - 0.42) < 0.01, "the ramp drawn up level: %.2f" % ramp.rotation.z); await look.call(ship.to_global(Vector3(0, 3.0, 0))); ok(p.target.get("text", "") == "Come aboard", "offered to whoever swims: %s" % p.target); s.players[1].pos = p.pos; p.command("use"); await frames(6); ok(p.on == f._id and not p.swims and s.players[1].on == f._id, "aboard out of the water: %d %s" % [p.on, p.swims]); leave(w)
 ## From the shut door to the new land: the bench in the dark, what stands in the stalls, the dove, the question with its meanings, and the white picture at the end.
 func test_flood_hold() -> void:
 	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; var f := w.feature("flood"); s.worm_cd = 1e9; s.finished = true; s.rules.plagues = false; var b := s.join(2, "Benjamin"); Stage.flood(s, 300.0, 3); s.parts.beasts.given = {lamb = ["Fluff", "A", 1]}
 	for q in [["flood", "silo"], ["beasts", "lamb"]]: var r: Dictionary = s.parts[q[0]].cargo().filter(func(c): return c.id == q[1])[0]; r.part = q[0]; r.who = "A"; s.parts.flood.rows.append(r)
 	for i in 90: if not f._id: await frames(1)
-	var hold: Hold = f.hold; ok(not hold.in_ and w.sky.dim == 1.0 and not f.busy(), "not yet"); w.hud.open("flood"); s.request(2, "ark_in", []); s.parts.flood.t = Data.FLOOD.time
+	var hold: Hold = f.hold; ok(not hold.in_ and w.sky.dim == 1.0 and not f.busy(), "not yet"); w.hud.open("flood"); s.request(1, "ark_in", []); s.request(2, "ark_in", []); w.stat(2); await frames(4); s.parts.flood.t = Data.FLOOD.time - 0.05
+	for i in 200: if not f._going: await frames(1)
+	ok(f._going and not hold.in_, "the door falls to"); p.command("use"); w.hud.command("map"); await frames(3); ok(p.on == f._id and w.hud.win == null, "too late to get up: %d" % p.on)
 	for i in 400: if not hold.in_: await frames(1)
-	await frames(3); ok(hold.in_ and p.within and p.on == f._id and p.on > 0, "down there: %s %s" % [hold.in_, p.on]); ok(w.hud.win == null and not w.hud.main.visible and w.hud.root.visible, "no window and no signs, but room for talk"); ok(p.pos.distance_to(hold.seat(p.seat).origin) < 0.3 and absf(p.pos.y - Hold.DEEP) < 1.0, "on your bench: %s" % p.pos)
+	await frames(3); ok(hold.in_ and p.within and p.on == f._id and p.on > 0, "down there: %s %s" % [hold.in_, p.on]); ok(w.hud.win == null and not w.hud.main.visible and w.hud.root.visible, "no window and no signs, but room for talk"); ok(not w.hud.overlay.visible, "nor any signs over the picture")
+	var round_ := func() -> float: var k: Variant = ((w.aura.multimesh.mesh as QuadMesh).material as ShaderMaterial).get_shader_parameter("strength"); return 1.0 if k == null else k
+	ok(round_.call() < 0.5, "the lanterns give the light, not the crew"); ok(p.pos.distance_to(hold.seat(p.seat).origin) < 0.3 and absf(p.pos.y - Hold.DEEP) < 1.0, "on your bench: %s" % p.pos)
 	var o: Dictionary = w.ents.people[2]; ok(o.at.distance_to(hold.seat(b.seat).origin) < 0.3 and b.seat != p.seat, "and your friend on theirs"); ok(hold._load.get_child_count() == 2 and hold._load.get_child(1).get_child_count() == 2, "a granary, and two lambs"); ok(w.sky.dim < 0.2, "dark"); ok(not hold._dove.visible and not hold._day.visible and hold._model.get_node("bar").visible, "shut and barred")
+	await seconds(2.0); ok(f._lid.color.a < 0.02 and not f._lid.visible, "the lid is open again: %.2f" % f._lid.color.a)
+	# whatever is pressed here, keys or a controller: you stay on your bench, and nothing lies on the picture
+	var high := []; var bad := []
+	var tried := func(what: String) -> void:
+		high.append(p.pos.y); if p.on != f._id: bad.append(what)
+		for i in 3: await frames(1); high.append(p.pos.y); high.append(w.cam_pos().y); if p.on != f._id or w.hud.win or p.vehicle or p.build != "" or p.removing or p.overview or not hold.in_: bad.append(what); w.hud.close()
+	var sent := Net.sent; p.command("use"); p.pad_do("use", true); p.pad_do("use", false); ok(Net.sent == sent and p.on == f._id, "nobody even asks to get up, for a host far away would answer late: %d" % (Net.sent - sent))
+	for a: String in ["use", "turn", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll"] + Pad.EXTRA.keys(): p.command(a); await tried.call(a); p.pad_do(a, true); await tried.call("pad " + a); p.pad_do(a, false)
+	for a: String in ["build", "research", "market", "map", "stores", "deeds"] + Pad.EXTRA.keys(): w.hud.command(a); await tried.call(a); w.hud.pad_do(a, true); await tried.call("pad " + a)
+	for k: Key in [KEY_E, KEY_B, KEY_T, KEY_P, KEY_M, KEY_I, KEY_J, KEY_V, KEY_TAB, KEY_SPACE, KEY_ALT, KEY_1, KEY_X, KEY_F, KEY_G, KEY_H, KEY_L, KEY_Q, KEY_R]: key_(k, true); await frames(1); key_(k, false); await tried.call(OS.get_keycode_string(k))
+	ok(bad.is_empty(), "keys that do something: %s" % [bad]); ok(high.size() > 300 and high.max() < Hold.DEEP + 5.0, "never outside: %.1f" % high.max()); s.request(1, "leave_seat", []); await frames(3); ok(s.players[1].on == f._id and p.on == f._id, "the host lets nobody get up either")
+	w.hud.command("chat"); ok(w.hud.chat.visible, "talk goes on"); w.hud._chat(false); w.hud.pad_do("pause", true); ok(w.hud.tab == "pause" and w.hud.win != null, "and one may pause"); w.hud.close(); await frames(2)
 	ok(f.busy() and f.press() and f.guard(true), "nothing to strike here"); var yaw := p.yaw; p.yaw += 1.0; await frames(3); ok(absf(p.yaw - yaw - 1.0) < 0.01, "but you may look round"); var out := w.cam_pos(); ok(out.y < Hold.DEEP + 3.0 and out.y > Hold.DEEP + 0.5, "from there: %s" % out)
 	var fl: Flood = s.parts.flood; fl._go(Flood.LIGHT);
 	for i in 200: if not w.feature("votes").open_ or f._vows.is_empty(): await frames(1)
 	var v := w.feature("votes"); ok(v.open_ and v._rows[0].n.text == Data.COVENANTS[f._vows[0]].say and v._rows[0].names.visible, "what each of them means: %s" % v._rows[0].n.text); ok(v.asks(), "and it can be answered")
 	hold.show_at(Flood.LIGHT, Hold.COMES + 0.7); ok(hold._dove.visible and hold._dove.get_node("wing_l").visible and hold._day.visible, "she comes"); hold.show_at(Flood.LIGHT, 12.0); ok(hold._dove.visible and hold._dove.get_node("rest").visible and not hold._dove.get_node("wing_l").visible, "and sits")
 	fl.chosen = f._vows[0]; s.parts.votes.drop(Flood.VOW); fl._go(Flood.LAND); s.hush = false; f.state(fl.state()); f.t = 1.3; f.step(0.01); ok(absf(hold._model.get_node("door").rotation.x + PI * 0.5) < 0.01 and not hold._model.get_node("bar").visible, "the door has fallen"); f.t = 2.9; f.step(0.01); ok(f._lid.visible and f._lid.color.a == 1.0 and f._lid.color.v > 0.9, "all light: %s" % f._lid.color)
-	f.state({}); await frames(1); ok(not hold.in_ and not p.within and w.sky.dim == 1.0 and not f._lid.visible and not w.hud.still, "and if it were not so, everything is as it was"); Net.quiet = 0.0; leave(w)
+	f.state({}); await frames(1); ok(not hold.in_ and not p.within and w.sky.dim == 1.0 and not f._lid.visible and not w.hud.still and not p.shut and round_.call() == 1.0, "and if it were not so, everything is as it was"); Net.quiet = 0.0; leave(w)
+## Whoever comes when the door is shut already sits with the others, and gets up in the same land.
+func test_flood_late() -> void:
+	var w := world(true); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.finished = true; s.rules.plagues = false; Stage.flood(s, 300.0, 3); w.stat(2); await frames(4); s.request(1, "ark_in", []); s.parts.flood.t = Data.FLOOD.time - 0.05; for i in 400: if s.parts.flood.phase != Flood.DARK or s.parts.flood.t < 4.0: await frames(1)
+	w.free(); s.let_go(s.players[1]); s.parts.flood.joined(s.players[1]); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); var f := w.feature("flood"); ok(s.parts.flood.phase == Flood.DARK, "still dark"); for i in 240: if not f.hold.in_: await frames(1)
+	await frames(3); ok(f.hold.in_ and w.player.within and w.player.on == f._id and w.player.pos.distance_to(f.hold.seat(w.player.seat).origin) < 0.3, "brought down: %s %s" % [f.hold.in_, w.player.pos]); ok(absf(f.t - s.parts.flood.t) < 0.6, "at the same hour: %.1f %.1f" % [f.t, s.parts.flood.t]); await seconds(2.0); ok(not f._lid.visible, "and it can be seen"); leave(w)
 func test_no_rays() -> void:
 	var w := world(); var kept: int = Settings.v.rt; for q in 4: Settings.v.rt = q; Settings.apply(); await frames(2)
 	ok(is_instance_valid(w.rt), "the world goes on"); Settings.v.rt = kept; Settings.apply(); leave(w)

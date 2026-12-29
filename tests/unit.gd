@@ -2255,10 +2255,10 @@ func test_rules() -> void:
 	s.leave(1); s.leave(2); ok(s.chief() == b, "then the next"); s.leave(3); ok(s.chief() == null, "nobody"); for k in s.rules: ok(Data.RULE_SAID[k].size() == 2, k + " has its words")
 	ok(s.slow_state().rules == s.rules, "everybody knows them")
 func test_format3() -> void:
-	var s := Sim.new(3, 1); s.rules.plagues = false; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(d.format == 3 and d.parts == {} and Sim.sound(d), "format 3"); ok(Sim.from_save(d.duplicate(true)).rules == {pranks = true, plagues = false, fruit_free = true}, "rules are kept")
+	var s := Sim.new(3, 1); s.rules.plagues = false; var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); ok(d.format == Sim.FORMAT and d.parts == {} and Sim.sound(d), "our format"); ok(Sim.from_save(d.duplicate(true)).rules == {pranks = true, plagues = false, fruit_free = true}, "rules are kept")
 	for f in [1, 2]:
 		var o := d.duplicate(true); o.format = f; o.erase("parts"); o.erase("rules"); ok(Sim.sound(o), "format %d is sound" % f); var w := Sim.from_save(o); ok(w.rules == {pranks = true, plagues = true, fruit_free = true}, "with the rules as they come")
-		w = Sim.from_save(bytes_to_var(var_to_bytes(w.to_save()))); ok(w.to_save().format == 3 and w.storage == s.storage and w.crew == s.crew + int(f == 1), "saved anew and opened again")
+		w = Sim.from_save(bytes_to_var(var_to_bytes(w.to_save()))); ok(w.to_save().format == Sim.FORMAT and w.storage == s.storage and w.crew == s.crew + int(f == 1), "saved anew and opened again")
 	var o := d.duplicate(true); o.rules = {pranks = false, plagues = 7, odd = true}; ok(Sim.from_save(o).rules == {pranks = false, plagues = true, fruit_free = true}, "a missing or strange rule is as it comes"); o.rules = 5; ok(Sim.from_save(o).rules.size() == 3, "no rules at all")
 	o = d.duplicate(true); o.parts = {ghost = {a = 1}, probe = 5}; ok(Sim.sound(o), "odd parts are sound"); var g := Sim.from_save(o); ok(g.to_save().parts.ghost == {a = 1}, "what this version does not know is kept"); var t := Probe_.new(); g.add_part("probe", t); ok(t.kept == {}, "junk is not handed out"); t.kept = {b = 2}; ok(g.to_save().parts == {ghost = {a = 1}, probe = {b = 2}}, "each keeps its own")
 	g = Sim.from_save(bytes_to_var(var_to_bytes(g.to_save()))); t = Probe_.new(); g.add_part("probe", t); ok(t.kept == {b = 2}, "and has it back")
@@ -2929,6 +2929,16 @@ func test_old_world() -> void:
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); ok(not t.gifts.has("study") and t.gifts.has("garage") and t.fac.all[b.id].recipe == Factory.GIFT, "remembered"); t.join(1, "Ada"); t.players[1].pos = s.players[1].pos
 	t.request(1, "remove", [b.id]); ok(t.gifts.has("study") and t.storage.get("plate", 0) == 0, "taken down it is a gift again, not plates"); t.request(1, "build", ["study", at, 0]); ok(t.fac.count.study == 1 and not t.gifts.has("study"), "and goes up again for nothing"); t.request(1, "build", ["study", at + Vector2i(3, 0), 0]); ok(t.fac.count.study == 1, "the second one costs")
 	t.credits = 1e6; t.storage = {plate = 5000, gear = 5000}; t.players[1].pos = t.terrain.at(b.center() + Vector2(3, 0)); t.request(1, "research", ["silos"]); ok(t.techs.has("silos"), "it works like any other"); ok(Sim.new(5).gifts.is_empty(), "a new world gets none")
+## The last worlds of format 3, each written by its own version: 0.4.19 itself, and the build `latest` of 3dcae42, which has the same number and format but new buildings already.
+func test_worlds_of_3() -> void:
+	ok(Sim.FORMAT > 3, "0.4.19 takes a 3 with buildings it does not know for damaged and opens an older copy, so ours is no 3")
+	for f: String in ["world_0.4.19", "world_0.4.19_latest"]:
+		var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/%s.bin" % f).decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); d.amt.fill(1.0); ok(d.version == "0.4.19" and d.format == 3 and Sim.sound(d), "%s: a real save" % f)
+		var s := Sim.from_save(d); var e := s.to_save(); ok(e.format == Sim.FORMAT and Sim.sound(e), "saved as ours"); for k: String in d: if k not in ["version", "format", "parts", "next_ent"]: ok(e.has(k) and var_to_bytes(e[k]) == var_to_bytes(d[k]), "%s: %s as it was" % [f, k])
+		var c := s.fac.count; ok(d.buildings.size() == (92 if "latest" in f else 48) and c.crate == 1 and s.count_ents("harvester") == 1 and s.count_ents("thopter") == 1, "what stood there: %s" % c); ok(s.parts.tablets.list.size() == 1 and s.parts.tablets.list[0].name == "Mill", "the tablet")
+		if "latest" in f:
+			ok(c.track == 40 and c.stop == 2 and c.lampstand == 1 and c.grove == 1, "the new buildings: %s" % c); var l: Array = s.parts.chariots.list; ok(l.size() == 1 and l[0].carts == 1 and l[0].orders.size() == 2 and l[0].load == {gear = 40}, "the chariot, its orders and load: %s" % [l]); ok(s.parts.beasts.given.get("hart", []) == ["Mehetabel", "Ada", 1], "the beast's name")
+		var had: int = s.fac.of("crate")[0].inv.plate; s.join(1, "Ada", "00000000000000aa"); ok(s.players[1].name == "Ada" and s.folk.size() == 2, "Ada is known: %s" % s.folk); run(s, 120.0); ok(s.fac.of("crate")[0].inv.plate > had + 30, "and the mill goes on: %d, then %d" % [had, s.fac.of("crate")[0].inv.plate]); s.forget()
 ## Raiders cannot break a station, so they must not stand in front of one for ever.
 func test_raid_station() -> void:
 	for spot in [Vector2i(20, -1), Vector2i(20, -3), Vector2i(20, 1)]:

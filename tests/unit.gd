@@ -5051,6 +5051,20 @@ func test_arrivals() -> void:
 		var free: Vector3 = s.players[17].pos; s.leave(17); ok(s.join(800, "Late").pos == free, "%s: whoever comes next gets the place that is free" % built); ok(s.players[9].pos == s._arrival(9), "%s: and everybody keeps theirs" % built)
 		var n := Sim.new(6, 0, 2); for p: Sim.P in s.players.values(): n.join(p.peer, p.name, "", p)
 		ok(n.players.size() == 8 and apart.call(n) > 0.9, "%s: ashore together, %.2f m apart" % [built, apart.call(n)])
+## Where fewer places are free than people come, whoever has none gets the nearest free ground: nobody stands inside of a building or a tree.
+func test_arrivals_full() -> void:
+	for left in [0, 1, 3, 7]:
+		for hub in [false, true]:
+			var s := sim(); s.fac.count.hub = int(hub); var r := 16.0 if hub else 10.0
+			var out := Data.erg_center(0).angle(); var open := []
+			for i in 57:
+				var q := s.home() + Vector2.from_angle(out + (i + 1) / 2 * (0.11 if i % 2 else -0.11)) * r; if s.fac.kept(q) or s._tile(q) != null: continue
+				var at := Vector2i((q * 0.5).floor()); if at in open: continue
+				if open.size() < left: open.append(at)
+				else: s.fac.add("crate", at, 0)
+			for i in 8: s.join(1 + i * 8, "P%d" % i)
+			var bad := s.players.values().filter(func(p): return s._tile(p.p2()) != null); ok(s.fac.of("crate").size() > 10 and bad.is_empty(), "%d places free, %s: %d of 8 stand in a building" % [left, "a hub" if hub else "no hub", bad.size()])
+			var far: float = s.players.values().map(func(p): return absf(p.p2().distance_to(s.home()) - r)).max(); ok(far < 10.0, "near the others: %.1f m" % far); ok(s.players.values().all(func(p): return absf(p.pos.y - s.terrain.height(p.pos.x, p.pos.z) - 1.0) < 0.01), "on the ground")
 ## The deck stays with the old world: its pieces, its beds and its chests.
 func test_flood_deck_stays() -> void:
 	var s := rains(); var f: Flood = s.parts.flood; var e := hull_(s, Data.erg_center(0)); var d: Deck = s.parts.village.deck; ok(s.parts.village.cargo().is_empty(), "nothing of it is offered"); var had := f._offer().size()

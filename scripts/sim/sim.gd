@@ -308,7 +308,8 @@ func _arrival(peer: int) -> Vector3:
 	for i in 57:   # once round, to both sides by turns
 		var q := home() + Vector2.from_angle(out + (i + 1) / 2 * (0.11 if i % 2 else -0.11)) * r; if fac.kept(q): continue   # not into the trunk of a tree
 		any.append(q); if _tile(q) == null and fac.piece(Vector2i((q * 0.5).floor()), 0) == null: free.append(q); if free.size() > n: break
-	var l := free if free.size() > n else any; return _afloat(terrain.at(l[n % l.size()]) + Vector3.UP)
+	if free.size() > n: return _afloat(terrain.at(free[n]) + Vector3.UP)
+	return _unbuilt(terrain.at(any[n % any.size()])) + Vector3.UP   # not into what is built there
 func leave(peer: int) -> void:
 	var p: P = players.get(peer); if not p: return
 	for q: Part in parts.values(): q.left(p)

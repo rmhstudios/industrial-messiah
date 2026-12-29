@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # The flood, with real games: a crew ends its garden and goes over into the next one on the same line (150 ms, uneven, 2 % lost. LAG=0 JITTER=0 LOSS=0 for none).
 # crew: a host and two guests agree, load the ark and make a covenant. All must stand in the same new garden without having seen a menu, and the old one must still open.
-# late: one is killed in the dark and comes back, one comes for the first time in the new light, and one stands still for 7 s while the others go over.
+# late: one is killed in the dark and comes back, one comes for the first time in the new light, and one stands still for 7 s and until the host has gone over, 15 s at most.
 # server: a dedicated server on which nobody is for a moment in the middle of it, started again afterwards. alone: a host nobody can join.
 # killed: a host dies between the landing and its own new world, at once or a moment later. What was done up to the shutting of the door is kept. RUNS="crew late+server" picks some, and those with a + run side by side.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; P=${PORT:-24830}; D=$(mktemp -d); F=0
 up() { local n=$1 fps=$2; shift 2; XDG_DATA_HOME="$R/$n" exec timeout -s KILL "${LIMIT:-170}" $G --headless --path . --max-fps "$fps" -- "$@" > "$R/$n.log" 2>&1; }
-host() { up "$1" 60 --host x --name Eden --bot flood --flood x --out "$R/$1.json" --port "$PO" "${@:2}" & PIDS+=($!); for i in $(seq 160); do grep -q "BOT stands" "$R/$1.log" 2> /dev/null && return; sleep 0.25; done; }
+host() { up "$1" 60 --host x --name Eden --bot flood --flood x --out "$R/$1.json" --port "$PO" "${@:2}" & PIDS+=($!); till "$1" "BOT stands"; }
 guest() { up "$1" 30 --nosave --name "$2" --id "$3" --bot flood --join "127.0.0.1:$((PO + VIA))" --out "$R/$1.json" "${@:4}" & PIDS+=($!); }
 line() { python3 tools/lag_proxy.py $((PO + 1)) "$PO" "${LAG:-75}" "${JITTER:-30}" "${LOSS:-2}" > "$R/proxy.txt" & PRX=$!; sleep 0.4; }
-till() { for i in $(seq "${3:-240}"); do grep -q "$2" "$R/$1.log" 2> /dev/null && return; sleep 0.1; done; echo "  $1 never came to: $2"; return 1; }
+till() { local p=${3:-$!}; while ! grep -q "$2" "$R/$1.log" 2> /dev/null; do kill -0 "$p" 2> /dev/null || { echo "  $1 never came to: $2"; return 1; }; sleep 0.1; done; }   # as long as that game runs, however slow the machine is
 game() { pgrep -P "$1" | head -1; }   # behind `timeout`
 begin() { R="$D/$1"; PO=$2; VIA=${3:-1}; PIDS=(); mkdir "$R"; }
 saves() { XDG_DATA_HOME="$R/$1" $G --headless --path . -s tests/flood.gd 2>&1 | grep -E '^SAVE|SCRIPT ERROR' > "$R/saves.txt"; }
@@ -20,12 +20,12 @@ crew() {
 }
 late() {
 	begin late $((P + 10)); host Eden --flood-pace 5 --crew 3 --full 4; line; guest Abel Abel 00000000000000ab --crew 3 --full 4; guest Enoch Enoch 00000000000000ec --crew 3 --full 4; local gone=$! slow=${PIDS[1]}
-	till Eden "PHASE 2" 900; kill -9 "$(game $gone)"; sleep 2.5; guest Enoch2 Enoch 00000000000000ec --full 4; till Eden "PHASE 3" 300; guest Seth Seth 00000000000000ce --full 4
-	till Abel "PHASE 4" 600; local s; s=$(game "$slow"); kill -STOP "$s"; sleep 7; kill -CONT "$s"; wait "${PIDS[@]}"; kill $PRX; saves Eden
+	till Eden "PHASE 2" "${PIDS[0]}"; kill -9 "$(game $gone)"; sleep 2.5; guest Enoch2 Enoch 00000000000000ec --full 4; till Eden "PHASE 3" "${PIDS[0]}"; guest Seth Seth 00000000000000ce --full 4
+	till Abel "PHASE 4" "$slow"; local s; s=$(game "$slow"); kill -STOP "$s"; sleep 7; for i in $(seq 80); do grep -q "PHASE 0" "$R/Eden.log" && break; sleep 0.1; done; kill -CONT "$s"; wait "${PIDS[@]}"; kill $PRX; saves Eden
 }
 server() {
 	begin server $((P + 20)) 0; serve() { XDG_DATA_HOME="$R/Eden" $G --headless --path . --max-fps 60 -- --server x --name Eden --port "$PO" --flood x --flood-pace 5 > "$R/$1.log" 2>&1 & SRV=$!; till "$1" "SERVER listening"; }
-	serve s1; guest Abel Abel 00000000000000ab --lead x; till Abel "PHASE 2" 900; kill -TERM "$(game "${PIDS[0]}")"; till s1 "SERVER rests.* at [1-9]"; sleep 1; guest Abel2 Abel 00000000000000ab --lead x; wait "${PIDS[@]}"
+	serve s1; guest Abel Abel 00000000000000ab --lead x; till Abel "PHASE 2" "${PIDS[0]}"; kill -TERM "$(game "${PIDS[0]}")"; till s1 "SERVER rests.* at [1-9]" $SRV; sleep 1; guest Abel2 Abel 00000000000000ab --lead x; wait "${PIDS[@]}"
 	kill $SRV; wait $SRV; serve s2; kill $SRV; wait $SRV; saves Eden
 }
 alone() { begin alone $((P + 30)); (up Eden 60 --host x --alone x --name Eden --bot flood --flood x --flood-pace 40 --out "$R/Eden.json" --port "$PO"); saves Eden; }
@@ -52,7 +52,7 @@ for run in runs:
     if len(r)!=len(WHO[run]): no(run,f'only {[x["name"] for x in r]} of {WHO[run]} came to the new garden'); continue
     for k in ['seed','covenant','hash','buildings']:
         if len({str(x[k]) for x in r})!=1: no(run,f'{k} differs: {[x[k] for x in r]}')
-    a=r[0]; print(f"  {run}: garden {a['planet']}, seed {a['seed']}, {a['covenant']}, {a['buildings']} buildings, {a['names']}, the world stood after {[x['took'] for x in r]} ms")
+    a=r[0]; print(f"  {run}: garden {a['planet']}, seed {a['seed']}, {a['covenant']}, {a['buildings']} buildings, {a['names']}, the world stood after {[x['took'] for x in r]} ms, pictures and seconds of a core: {[(x['work'][0],round(x['work'][1],1)) for x in r]}{', never saw the garden before: '+', '.join(x['name'] for x in r if x['looks']==-1) if any(x['looks']==-1 for x in r) else ''}")
     if a['covenant']=='': no(run,'no covenant')
     new=sum(x['looks']==-1 for x in r)   # never saw the old garden: nobody could know their looks at the landing
     for x in r:
@@ -68,7 +68,7 @@ for run in runs:
         if x['gifts']!={'silo':2} or x['psalms'] or x['plates']<100: no(run,f"{n}: the ark held {x['gifts']}, {x['psalms']}, {x['plates']} plates")
         if x['looks']!=-1 and (x['welcomes']<2 or x['planets']<1 or not x['ng']): no(run,f"{n}: {x['welcomes']} welcomes, {x['planets']} gardens before this one, achievement {x['ng']}")
         if x['phase']: no(run,f"{n}: it still rains")
-        if x['took']>20000: no(run,f"{n} waited {x['took']} ms")
+        if x['work'][0]>600 or x['work'][1]>20: no(run,f"{n} needed {x['work'][0]} pictures and {x['work'][1]:.1f} s of a core until the new garden stood")   # 20 s at 30 pictures a second, and also when the machine has other things to do
     for x in r:
         if x['welcomes']>=2 and x['looks']!=-1 and x['looks']<len(r)-new: no(run,f"{x['name']} was told only {x['looks']} looks with the welcome")
         if n not in ('Seth','Enoch2','Abel2') and run=='crew' and x['covers']!=['Crossing']: no(run,f"{x['name']} saw {x['covers']}")

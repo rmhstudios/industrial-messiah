@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # The stand-in for Apple's shader compiler (tools/ci/metal) with a pretend one behind it: what is known is copied, what is new, or has other flags, is
-# compiled, and a mistake stays a mistake, told with its lines. What was packed without being compiled is found and told too. At last Godot itself runs "/usr/bin/xcrun" and must end up here, and nothing else it starts. And of all files that Godot makes there no two
-# may have one name. A few seconds, on Linux.
+# compiled, and a mistake stays a mistake, told with its lines. What was packed without being compiled is found and told too. At last Godot itself runs "/usr/bin/xcrun" and must end up here, and nothing else it starts. And
+# in an export with addons/mac_shaders Godot packs one piece at a time. Some ten seconds, on Linux.
 set -euo pipefail; cd "$(dirname "$0")/.."; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; X=$PWD/tools/ci/metal/xcrun; export METAL_KEPT=$T/kept METAL_APPLE=$T/apple; mkdir "$T/kept"
 cat > "$T/apple" <<'E2'
 #!/bin/bash
 echo "$*" >> "$METAL_KEPT/../calls"; for o; do :; done; s=${*: -3:1}
-case "$3" in metal-dsymutil) [ ! -s "$o" ] || { cat "$o" > "$o.new"; echo stripped >> "$o.new"; mv "$o.new" "$o"; };; metal) ! grep -q WRONG "$s" || { echo "error: WRONG"; exit 1; }; ! grep -q BENT "$s" || { echo "$s:2:7: error: BENT"; exit 1; }; ! grep -q HOLLOW "$s" || { : > "$o"; exit 0; }; ! grep -q MOVING "$s" || echo more >> "$s"; { echo "made of"; cat "$s"; } > "$o";; *) echo "apple $*";; esac
+case "$3" in metal-dsymutil) [ ! -s "$o" ] || { cat "$o" > "$o.new"; echo stripped >> "$o.new"; mv "$o.new" "$o"; };; metal) ! grep -q WRONG "$s" || { echo "error: WRONG"; exit 1; }; ! grep -q BENT "$s" || { echo "$s:2:7: error: BENT"; exit 1; }; ! grep -q HOLLOW "$s" || { : > "$o"; exit 0; }; ! grep -q LONG "$s" || sleep 0.1; if grep -q RACING "$s"; then echo >> "$METAL_KEPT/../race"; for i in {1..100}; do [ $(wc -l < "$METAL_KEPT/../race") = 2 ] && break; sleep 0.02; done; echo "$$" > "$o"; exit 0; fi; ! grep -q MOVING "$s" || echo more >> "$s"; { echo "made of"; cat "$s"; } > "$o";; *) echo "apple $*";; esac
 E2
 chmod +x "$T/apple"; F="-sdk macosx metal -O3 -Wno-unused-variable -Wno-uninitialized -Wno-unused-function -mtargetos=macos13.0"; bad=0
 go() { local s=$T/$1.metal o=$T/$2.metallib; shift 2; rm -rf "$T/calls" "$o" "$T/kept/names"; "$X" "$@" -fmetal-math-mode=fast "$s" -o "$o" && "$X" -sdk macosx metal-dsymutil --remove-source "$o"; }
@@ -27,6 +27,8 @@ is "it comes in the file that Godot has open" "$(tr '\n' ' ' <&8)" "made of thre
 failed"
 printf 'MOVING\n' > "$T/m.metal"; is "a source that changes while it is compiled too, and it is not kept" "$(ls "$T/kept" | wc -l) $(go m 9 $F || echo failed) $(ls "$T/kept" | wc -l)" "$(ls "$T/kept" | wc -l) m.metal changed while it was compiled
 failed $(ls "$T/kept" | wc -l)"
+printf 'RACING\n' > "$T/r1.metal"; cp "$T/r1.metal" "$T/r2.metal"; for i in 1 2; do "$X" $F -fmetal-math-mode=fast "$T/r$i.metal" -o "$T/r$i.metallib" & done; wait
+is "two at once of one source: both get the library that is kept" "$(cat "$T/race" | wc -l | tr -d ' ') made, $(cmp "$T/r1.metallib" "$T/r2.metallib" && cmp "$T/r1.metallib" "$T/kept/$(sha256sum < "$T/r1.metal" | cut -d' ' -f1)" && echo the same)" "2 made, the same"
 is "nothing half done stays" "$(ls "$T/kept" | grep -c '\.')" 0
 python3 - "$T/s" <<'E2'   # as Godot packs them: compiled, only the source, cut short, and with the library of another
 import hashlib, os, struct, sys
@@ -62,7 +64,32 @@ mkdir "$T/p"; printf 'config_version=5\n' > "$T/p/project.godot"; gcc -shared -f
 printf 'extends SceneTree\nfunc _init() -> void:\n\tvar o := []; var r := OS.execute("/usr/bin/xcrun", "%s -fmetal-math-mode=fast %s -o %s".split(" "), o, true); print("CODE ", r)\n\to = []; OS.execute("sh", ["-c", "echo other$LD_PRELOAD$DYLD_INSERT_LIBRARIES"], o, true); print(o); quit()\n' "$F" "$T/known.metal" "$T/g.metallib" > "$T/p/a.gd"
 O=$(METAL_XCRUN=$X timeout 60 env LD_PRELOAD="$T/turn.so" "$(command -v "${GODOT:-godot}")" --headless --path "$T/p" -s a.gd 2>&1 || true)
 is "Godot ends up here, only with that, and its shells load nothing" "$(cat "$T/g.metallib" 2> /dev/null) $(grep -c 'CODE 0' <<<"$O") $(grep -c '\["other\\\?n\?"\]\|\["other$' <<<"$O")" "from before 1 1"
-# Sixteen files at once, for the time it takes to have some of one name were it not for turn.c
-printf 'extends SceneTree\nvar got := {}; var twice := 0; var m := Mutex.new(); var held := []\nfunc one(_i: int) -> void:\n\tvar f := FileAccess.create_temp(FileAccess.READ, "shader", "metallib"); var p := f.get_path_absolute()\n\tm.lock(); twice += int(got.has(p)); got[p] = 1; held.append(f); m.unlock()\nfunc _init() -> void:\n\tfor r in 1000: WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, 16, 8, true)); held = []\n\tprint("TWICE ", twice, " of ", 16000); quit()\n' > "$T/p/n.gd"
-is "no two threads of Godot get one file" "$(timeout 60 env LD_PRELOAD="$T/turn.so" "$(command -v "${GODOT:-godot}")" --headless --path "$T/p" -s n.gd 2>&1 | grep TWICE)" "TWICE 0 of 16000"
+# An export with addons/mac_shaders that packs 24 pieces the way Godot's shader baker does. They go to the stand-in one at a time
+mkdir -p "$T/p/addons/x"; cp -r addons/mac_shaders "$T/p/addons/"; printf '[plugin]\nname="x"\ndescription=""\nauthor=""\nversion="1"\nscript="x.gd"\n' > "$T/p/addons/x/plugin.cfg"
+printf '\n[editor_plugins]\nenabled=PackedStringArray("res://addons/mac_shaders/plugin.cfg", "res://addons/x/plugin.cfg")\n' >> "$T/p/project.godot"
+printf '[preset.0]\nname="Linux"\nplatform="Linux"\nrunnable=true\nexport_filter="all_resources"\nexclude_filter="addons/*"\nexport_path=""\n[preset.0.options]\nbinary_format/architecture="x86_64"\n' > "$T/p/export_presets.cfg"
+cat > "$T/p/addons/x/x.gd" <<'E2'
+@tool
+extends EditorPlugin
+var _bake := Bake.new()
+func _enter_tree() -> void: add_export_plugin(_bake)
+func _exit_tree() -> void: remove_export_plugin(_bake)
+class Bake extends EditorExportPlugin:
+	var _ids: Array[int] = []
+	func _get_name() -> String: return "Bake"
+	func _get_customization_configuration_hash() -> int: return 1
+	func _begin_customize_resources(_p: EditorExportPlatform, _f: PackedStringArray) -> bool:
+		for i in 24: _ids.append(WorkerThreadPool.add_task(_one.bind(i)))
+		return true
+	func _customize_resource(_r: Resource, _p: String) -> Resource: return null
+	func _one(i: int) -> void:
+		var d := OS.get_environment("PIECES") + "/%d." % i; var f := FileAccess.open(d + "metal", FileAccess.WRITE); f.store_string("LONG %d\n" % i); f.close()
+		OS.execute("/usr/bin/xcrun", PackedStringArray(Array(OS.get_environment("HOW").split(" ")) + ["-fmetal-math-mode=fast", d + "metal", "-o", d + "metallib"]), [], true)
+	func _end_customize_resources() -> void:
+		for i in _ids: WorkerThreadPool.wait_for_task_completion(i)
+E2
+rm -rf "$T/kept"; mkdir "$T/kept" "$T/one"
+O=$(PIECES=$T/one HOW=$F METAL_XCRUN=$X timeout 60 env LD_PRELOAD="$T/turn.so" "$(command -v "${GODOT:-godot}")" --headless --path "$T/p" --export-pack Linux "$T/one.pck" 2>&1 || true)
+n=$(grep -c '' "$T/kept/together" 2> /dev/null || true)
+is "Godot packs one piece at a time" "$(ls "$T/one" | grep -c metallib) made, ${n:-0} while another was at work, $(grep -c 'ONE THREAD' <<<"$O") said" "24 made, 0 while another was at work, 1 said"
 [ $bad = 0 ] && echo "METAL OK" || { echo "$O" | tail -5; echo "METAL FAILED"; exit 1; }

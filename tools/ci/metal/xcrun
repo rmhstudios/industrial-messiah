@@ -24,7 +24,8 @@ still=; [ "${a[8]}" = -fpreserve-invariance ] && still=1
 if [ "$n" -lt 12 ] || [ "${a[*]:0:n-3}" != "$FLAGS${still:+ -fpreserve-invariance} -fmetal-math-mode=fast" ] || [ "${a[n-2]}" != -o ]; then
 	[ "${a[2]}" = metal ] && echo "${a[*]:0:n-3}" >> "$METAL_KEPT/other"; apple "$@"; exit
 fi
-src=${a[n-3]}; mkdir -p "$METAL_KEPT/names"; set -C   # every file of Godot's comes once. turn.c sees to it, and if not, one of two would pack nothing or not its own
+src=${a[n-3]}; if mkdir "$METAL_KEPT/alive" 2> /dev/null; then trap 'rmdir "$METAL_KEPT/alive"' EXIT; else echo >> "$METAL_KEPT/together"; fi
+mkdir -p "$METAL_KEPT/names"; set -C   # every file of Godot's comes once: addons/mac_shaders lets one thread pack. If two share one, one of them packs nothing or not its own
 for f in "$src" "$out"; do { : > "$METAL_KEPT/names/${f##*/}"; } 2> /dev/null || { echo "Two pieces at once share the file ${f##*/}"; exit 1; }; done; set +C
 h=$(openssl dgst -sha256 < "$src") || exit 1; k=$METAL_KEPT/${h##* }${still:+i}
 if [ -s "$k" ]; then cp "$k" "$out" || exit 1; echo >> "$METAL_KEPT/again"
@@ -33,6 +34,6 @@ else
 	if ! { apple "${a[@]:0:n-1}" "$o" && apple -sdk macosx metal-dsymutil --remove-source "$o"; }; then rm -f "$o"; exit 1; fi
 	[ -s "$o" ] || { echo "Apple's compiler reports no mistake, and made nothing of ${src##*/}"; rm -f "$o"; exit 1; }
 	[ "$(openssl dgst -sha256 < "$src")" = "$h" ] || { echo "${src##*/} changed while it was compiled"; rm -f "$o"; exit 1; }   # or it would be kept for another source
-	cp "$o" "$out" || exit 1; ln "$o" "$k" 2> /dev/null || true; rm -f "$o"; echo >> "$METAL_KEPT/new"   # the first of two stays: another may be copying it
+	ln "$o" "$k" 2> /dev/null || true; rm -f "$o"; cp "$k" "$out" || exit 1; echo >> "$METAL_KEPT/new"   # of two at once the first stays and both get it: Apple makes no two alike
 fi
 mkdir -p "$METAL_KEPT/clean"; : > "$METAL_KEPT/clean/${out##*/}"

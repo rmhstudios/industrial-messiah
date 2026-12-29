@@ -17,7 +17,7 @@ var _since := {}; var _held := {}; var _dark := false; var _hunger := {}   ## pe
 var _springs := []; var _looked := Vector2.INF
 
 func joined(p: Sim.P) -> void: _since[p.peer] = s.time
-func left(p: Sim.P) -> void: _loose(p); heads.erase(p.peer); _since.erase(p.peer)
+func left(p: Sim.P) -> void: _loose(p); _since.erase(p.peer); if heads.erase(p.peer): _told()
 func _is(kind: String) -> bool: return not now.is_empty() and now.on and now.kind == kind
 ## On the ground, and free.
 static func _feet(p: Sim.P) -> bool: return p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0

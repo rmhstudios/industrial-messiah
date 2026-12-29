@@ -7,7 +7,8 @@ rm -rf mac_shaders; G=$(command -v "${GODOT:-godot}"); clang -dynamiclib -O1 -Wa
 printf '#!/bin/bash\nDYLD_INSERT_LIBRARIES="%s" exec "%s" "$@"\n' "$T/turn.dylib" "$G" > "$T/godot"; chmod +x "$T/godot"   # set here, macOS takes it away from every shell on the way
 export GODOT_MTL_SHADER_LOAD_STRATEGY=lazy   # Godot compiles for its own window only what it draws there, not its whole renderer
 GODOT=$T/godot tools/export.sh macOS "$O"; grep -q baking_shaders export.txt
-n() { cat "$METAL_KEPT/$1" 2> /dev/null | wc -l | tr -d ' '; }; echo "Shader pieces: $(n new) compiled, $(n again) used again, $(n other) with flags tools/ci/metal/xcrun does not know"; sort -u "$METAL_KEPT/other" 2> /dev/null || true
+n() { cat "$METAL_KEPT/$1" 2> /dev/null | wc -l | tr -d ' '; }; echo "Shader pieces: $(n new) compiled, $(n again) used again, $(n other) with flags tools/ci/metal/xcrun does not know, $(n together) while another was at work"; sort -u "$METAL_KEPT/other" 2> /dev/null || true
+[ "$(n together)" = 0 ] || echo "::warning::More than one thread packs shaders, see addons/mac_shaders"
 [ "$(n new)$(n again)" != 00 ] || echo "::warning::tools/ci/metal was not asked, every shader was compiled"
 python3 -I tools/ci/pck.py same "$O" linux/*.pck | tee bake.txt; grep -q ', 0 missing' bake.txt
 unzip -q "$O" -d "$T"; codesign --verify --deep --strict "$T"/*.app

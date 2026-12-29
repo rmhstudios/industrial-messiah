@@ -1,6 +1,6 @@
 extends Node
 ## Entry point. Parses command line flags, shows the menu, creates the World when a session starts.
-## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD --mic x to try the microphone], --join IP [--password WORD], --host x (open expedition for tests), --name S [--id 16 hex letters, else a named player is nobody known], --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 [--bare x] [--sky x] [--view ...] for artwork, see tools/trailer/still.gd], --pad x|letters, --trailer PART
+## Flags after `--`: --server [--port N --crew 0|1 --name S --load SAVE --fresh --awake x --password WORD --mic x to try the microphone], --join IP [--password WORD], --host x (open expedition for tests), --flood x (its garden is finished and the stores are full, with [--flood-pace N] its flood runs that much faster), --alone x (nobody else can join it), --name S [--id 16 hex letters, else a named player is nobody known], --nosave, --shot NAME --out FILE, --menushot PAGE [--at 5,20 [--bare x] [--sky x] [--view ...] for artwork, see tools/trailer/still.gd], --pad x|letters, --trailer PART
 
 var world: World; var menu; var args := {}
 var ahead: Ahead   ## reads files while the menu is up
@@ -20,6 +20,7 @@ func _ready() -> void:
 		if not args.has("load") and not args.has("fresh") and not Settings.temp and Saves.exists(o.name): o.save = o.name   # started again: go on
 		var e := Net.host(o, true, int(args.get("port", str(Net.PORT)))); print("SERVER ", "listening on UDP %s, seed %d" % [args.get("port", str(Net.PORT)), Net.sim.seed] if e == "" else e); if e != "": get_tree().quit(1)
 		if e == "" and args.has("rich"): Stage.rich(Net.sim)
+		if e == "" and args.has("flood") and Net.sim.planet == 1: Stage.last_day(Net.sim)
 		if e == "" and args.has("giants"): Stage.parade(self, Net.sim)
 		if args.has("mic"): Voice.trial()
 		if e == "" and args.has("savestorm"): Saves.gap = 0; get_tree().process_frame.connect(func(): if not Net.saver.writing(): Net.save())   # tests/saves.sh
@@ -29,14 +30,14 @@ func _ready() -> void:
 	if args.has("pad"): Pad.relabel(); Pad._switch(true)   # pictures as with a controller. --pad letters also opens the letters
 	if args.has("trailer") and not load("res://tools/trailer/shots.gd").can_instantiate(): get_tree().quit(1); return
 	if args.has("trailer"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "trailer"}, false); return
-	if args.has("bot"): Settings.temp = true
+	if args.has("bot") and args.bot != "flood": Settings.temp = true   # tests/flood.sh looks at the saves
 	if args.get("bot", "") in ["opening", "play", "tow"]: Net.host({seed = int(args.get("seed", "5")), crew = 0, name = "bot"}, false); return
 	if args.has("state"): Settings.temp = true; Net.host({state = FileAccess.open(args.state, FileAccess.READ).get_var()[0], name = "shot"}, false); return
 	if args.has("shot"): Settings.temp = true; Net.host({seed = 5, crew = 0, name = "shot"}, false); return
 	if args.get("bot", "") == "crew": var cb = load("res://tests/crew_bot.gd").new(); cb.scene = args.scene; cb.part = args.part; add_child(cb)   # not in the world: it may leave one and join again
 	Net.who = args.id if args.has("id") else "" if args.has("name") or Settings.temp else Settings.me()   # several games on one machine for a test are several people
 	if args.has("host"):
-		Net.my_name = args.get("name", "Host"); var e := Net.host({seed = 5, crew = 1, name = "test"}, true, int(args.get("port", str(Net.PORT)))); if e != "": printerr("ERROR: ", e); get_tree().quit(1)
+		Net.my_name = args.get("name", "Host"); var e := Net.host({seed = 5, crew = 1, name = Net.my_name if args.has("flood") else "test"}, not args.has("alone"), int(args.get("port", str(Net.PORT)))); if e != "": printerr("ERROR: ", e); get_tree().quit(1)
 		return
 	if args.has("join"): Net.my_name = args.get("name", "Worker"); Net.key = args.get("password", ""); Net.join(args.join); return
 	_menu()
@@ -68,33 +69,49 @@ func _title(d: Dictionary) -> void:
 	still.prepare(Net.sim); d.stats = Net.sim.slow_state(); scene = World.new(); add_child(scene); scene.setup(d); var ti = still.new(); ti.w = scene; scene.director = ti; scene.add_child(ti); ti.start()
 func _on(m: String, d: Variant) -> void:
 	if m != "welcome": return
+	var clock: float = world.player.clock if world else 0.0; Net.send("here", [d.seed, clock]); if d.get("over", false): Settings.profile.planets += 1; Settings.save(); Settings.unlock("ng_plus")
 	if scene: scene.free(); scene = null
 	if Net.title: _title(d); return
 	if menu: _begin(d); return
+	if d.get("over", false): _cross(d, clock); return
 	Settings.calm = false
 	if world: world.queue_free()
 	var film = load("res://tools/trailer/shots.gd").new() if args.has("trailer") else null; if film: film.a = args; film.prepare(Net.sim)
 	if film: var q: Vector3 = d.pos; d = Net.sim.welcome(1); d.you = 1; d.pos = q
 	if args.has("shot") and not args.has("state"): Director.prepare(args)
-	if args.has("shot"): var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(you); d.you = you; d.pos = p
+	var last: bool = args.has("flood") and Net.sim != null and Net.sim.planet == 1; if last: Stage.last_day(Net.sim)
+	if args.has("shot") or last: var you: int = d.you; var p: Vector3 = d.pos; d = Net.sim.welcome(you); d.you = you; d.pos = p
 	world = World.new(); world.name = "World"; add_child(world); world.setup(d)
 	if args.has("ready"): add_child(load("res://tools/ready.gd").new()); return
-	if args.get("bot", "") in ["pad", "title", "crew"]: return
-	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new() if load("res://tests/client_bot.gd").can_instantiate() else null; if bot == null: get_tree().quit(1); return
-	if args.has("bot"): var bot = load("res://tests/client_bot.gd").new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)
+	_bot()
 	if film: film.w = world; world.director = film; world.add_child(film); film.start()
 	if args.has("shot"): var dr := Director.new(); dr.w = world; dr.a = args; world.director = dr; world.add_child(dr); dr.start()
+func _bot() -> void:
+	if not args.has("bot") or args.bot in ["pad", "title", "crew"]: return
+	var code = load("res://tests/client_bot.gd"); if not code.can_instantiate(): get_tree().quit(1); return
+	var bot = code.new(); bot.w = world; bot.mode = args.bot; bot.out = args.get("out", ""); world.add_child(bot)
 ## From the menu into a game: the loading picture comes first, then whatever is still on the disk, then the world, piece by piece.
 var _coming := 0
 func _begin(d: Dictionary) -> void:
 	_coming += 1; var me := _coming; Net.hold = true; var l := Loading.open(get_tree()); Ahead.hurry = true
 	while l.t < Loading.IN or not ahead.done(): await get_tree().process_frame; if me != _coming or not Net.hold: return
 	menu.queue_free(); menu = null; get_viewport().disable_3d = true; Settings.calm = false; if world: world.queue_free(); world = null
-	next = World.new(); next.name = "World"; add_child(next); await next.up(d); world = next; next = null; get_viewport().disable_3d = false; Net.hold = false
+	await _raise(d, 0.0)
+## clock: of the player, which goes on from world to world, see Net._since.
+func _raise(d: Dictionary, clock: float) -> void:
+	if next: next.free()   # whoever waits for that one is never woken
+	next = World.new(); next.name = "World"; next.player.clock = clock; add_child(next); await next.up(d); world = next; next = null; get_viewport().disable_3d = false; Net.hold = false
+## From one garden into the next, see Net.pass_on. The old one goes at once: it would still draw, sound and send. Whoever came so late that they
+## have not even seen that one keeps their loading picture.
+func _cross(d: Dictionary, clock: float) -> void:
+	_coming += 1; if not is_instance_valid(Loading.now) or Loading.now.leaving: Crossing.open(get_tree())
+	Voice.over = true; if world: world.free(); world = null
+	Net.hold = true; get_viewport().disable_3d = true; await _raise(d, clock); if not world.warms(): Crossing.done(); Loading.done()
+	_bot()
 var next: World   ## not up yet
 func _failed(t: String) -> void:
 	_coming += 1; if next: next.queue_free(); next = null
-	Loading.done()   # the world it waited for may be gone before it was all shown
+	Loading.done(); Crossing.done(); Voice.over = false   # the world they waited for may be gone before it was all shown
 	if world: world.queue_free(); world = null
 	Pad.mouse(true)
 	if menu == null: _menu()

@@ -2,6 +2,7 @@ extends Node
 ## Plays through the real client: synthesized key and mouse events, camera aim, build ghosts, windows.
 ## `--bot opening` walks the first objectives. `--bot net` wanders and builds beside seven others, then reports.
 ## `--bot status` goes through every situation the Discord status knows.
+## `--bot flood` lets it rain and goes over into the next garden with everybody. See tests/flood.sh.
 ## `--bot feel` measures what a player on a bad line notices: how long actions take and how evenly others move.
 
 var w: World; var mode := ""; var out := ""; var log_: Array = []; var t := 0.0
@@ -22,6 +23,7 @@ func run() -> void:
 	elif mode == "smooth": big = "behemoth"; ok = await smooth()
 	elif mode == "voice": ok = await voices()
 	elif mode == "status": ok = await status()
+	elif mode == "flood": ok = await flood()
 	elif mode == "rays": ok = await rays()
 	else: ok = await net()
 	print("BOT %s %s" % [mode, "OK" if ok else "FAILED"]); for l in log_: print("  ", l)
@@ -575,3 +577,61 @@ func smooth() -> bool:
 	if out: var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(tape.map(func(q): return [q[0], q[1].x, q[1].y, q[1].z, q[3].x if q[3].is_finite() else 0.0, q[3].y if q[3].is_finite() else 0.0, q[3].z if q[3].is_finite() else 0.0, q[5].x, q[5].y, q[5].z, q[7], q[8]]))); f.close()
 	return ok
 func _turn(a: Basis, b: Basis) -> Vector3: var q := (b * a.inverse()).get_rotation_quaternion(); var an := wrapf(q.get_angle(), -PI, PI); return q.get_axis() * an if absf(an) > 1e-5 else Vector3.ZERO
+
+# ---------------------------------------------------------------- the flood
+## A crew lets it rain, loads the ark and goes over. `main._on` makes a new bot with every welcome, so what has happened so far is in `_f`, and
+## `_watch` looks on while there is no world at all. --crew: how many let it rain, --full: how many make the covenant and land, --lead x: asks and gives without being the host.
+static var _f := {}
+static func _fails(t: String) -> void: _f.failed.append(t)
+static func _hears(m: String, d: Variant) -> void:
+	if m == "me": _f.seq = d[5]
+	if m == "welcome": _f.welcomes += 1; _f.looks = d.looks.size(); _f.asked = Time.get_ticks_msec(); _f.pos = {}
+static func _watch() -> void:
+	var m = _f.main; _f.menu += int(m.menu != null); _f.mute += int(Net.unanswered()); var sh = _f.shown.get_script() if is_instance_valid(_f.shown) else null; if sh: _f.covers[sh.get_global_name()] = true
+	for c in m.get_tree().root.get_children(): if c is CanvasLayer and c.get_script(): _f.shown = c
+	var x: World = m.world; if not is_instance_valid(x) or not x.is_inside_tree() or not x.hud: return
+	var ph: int = x.st.get("parts", {}).get("flood", {}).get("phase", 0); if ph != _f.phase: _f.phase = ph; print("PHASE %d" % ph)
+	if x.planet == 1: return
+	var at := {}; for id: int in x.ents.people: at[id] = x.player.pos if id == x.my_id else x.ents.people[id].get("at", x.ents.people[id].pos)
+	for id in at: if _f.pos.has(id): _f.jump = maxf(_f.jump, (at[id] as Vector3).distance_to(_f.pos[id]))
+	_f.pos = at
+func flood() -> bool:
+	var first := _f.is_empty(); if first: _f = {main = w.get_parent(), menu = 0, mute = 0, failed = [], seq = -1, welcomes = 1, looks = 0, asked = 0, pos = {}, phase = 0, jump = 0.0, covers = {}, shown = null, had = 0}; Net.failed.connect(_fails); Net.message.connect(_hears); get_tree().process_frame.connect(_watch); print("BOT stands")
+	var a: Dictionary = _f.main.args; var full := int(a.get("full", "1")); if w.planet > 1: return await _over(full)
+	await until(func(): return not is_instance_valid(Loading.now), 90.0); var p := w.player
+	var ark := func() -> Dictionary: return w.st.get("parts", {}).get("flood", {})
+	var lead := Net.sim != null or a.has("lead"); var v := w.feature("votes"); var me := Net.my_name
+	Settings.profile.look = Look.to_text(Look.any(w.my_id)); Net.send("look", [World.mine()]); await until(func(): return w.st.players.size() >= int(a.get("crew", "1")) or ark.call().get("phase", 0) > 0, 60.0)
+	if ark.call().get("phase", 0) < 2:
+		if lead: _f.had = w.fac.all.size(); p.pos = w.terrain.at(ark.call().table + Vector2(2, 2)); await wait(1.0); Net.send("rain")
+		await until(func():
+			if v.key == "rain" and v.may and v.picked < 0: v._choose(0)
+			return ark.call().get("phase", 0) > 0, 30.0)
+		var side := Vector2(0, 1) if ark.call().yaw != 0.0 else Vector2(1, 0); p.pos = w.terrain.at(ark.call().at + side * 10.0 + side.orthogonal() * 3.0 * ["Eden", "Abel", "Enoch"].find(me)); await wait(0.5)
+		if lead: for q in Data.ARK.storeys: for k: String in q: Net.send("ark_give", [k, Flood.need(k)])
+		var kinds := func() -> Array: return ark.call().rows.map(func(r): return r[0])
+		var alone := int(a.get("crew", "1")) == 1; await until(func(): return ark.call().room == Data.ARK.most, 10.0)
+		if me == "Abel" or alone: Net.send("ark_load", ["flood", "silo"]); Net.send("ark_load", ["flood", "labour"])
+		if me == "Enoch" or alone: await until(func(): return "psalm" in kinds.call(), 10.0); Net.send("ark_unload", ["flood", "labour"]); Net.send("ark_load", ["flood", "plate"])
+		_said(step("loaded", await until(func(): return kinds.call() == ["building", "item"], 20.0)), ark.call()); Net.send("ark_in"); _said(step("aboard", await until(func(): return p.on > 0, 5.0)), ark.call()); Net.send("ark_ready", [true])
+	await until(func():
+		if ark.call().get("phase", 0) == 3 and v.key == "covenant" and v.may and v.picked < 0 and w.st.players.size() >= full: v._choose(1)
+		return false, 120.0)
+	return step("a new garden", false)
+## This bot is gone before anybody reads its notes.
+func _said(well: bool, about: Variant) -> void: if not well: print("BOT FAIL ", log_.back(), " ", about)
+## In the new garden: walks, builds a chest, waits until everybody's stands there, and writes down what it sees.
+func _over(full: int) -> bool:
+	var took: int = Time.get_ticks_msec() - _f.asked; var p := w.player; await until(func(): return w.st.players.size() >= full and w.ents.people.size() >= full, 40.0); var moved := 0.0; var out_ := Vector2(p.pos.x, p.pos.z).angle()
+	for i in 4:
+		var from := p.p2(); p.yaw = -out_ - PI * 0.5 + PI * 0.5 * i; key(KEY_W, true); await wait(1.5); key(KEY_W, false); moved = maxf(moved, p.p2().distance_to(from)); if moved > 5.0: break
+	var chests := func() -> Array: return w.fac.all.values().filter(func(b): return b.type == "crate")
+	w.guess.act("build", ["crate", nearest("crate", Vector2i((p.p2() * 0.5).floor()) + Vector2i(2 + 3 * ["Eden", "Abel", "Enoch", "Seth"].find(Net.my_name), 2)), 0])   # two may stand on one spot
+	step("everybody's chest", await until(func(): return chests.call().size() >= full and w.guess._temps.is_empty(), 40.0)); await wait(maxf(0.0, 10.0 - t)); await until(func(): return _f.seq == Net.sent, 5.0)
+	var worn := func(i: int) -> PackedByteArray: return World.mine() if i == w.my_id else w.looks.get(i, PackedByteArray())
+	var all: Array = w.fac.all.values().map(func(b): return [b.id, b.type, b.pos, b.rot]); all.sort()
+	var r := {name = Net.my_name, mine = w.my_stat()[1], id = w.my_id, seed = w.terrain.seed, planet = w.planet, covenant = w.covenant, buildings = all.size(), hash = hash(all), chests = chests.call().size(), gifts = w.st.gifts, plates = w.st.storage.get("plate", 0), psalms = w.st.psalms, names = w.st.players.map(func(q): return q[1]), naked = w.ents.people.keys().filter(func(i): return worn.call(i) != Look.any(i)).size(),
+		looks = _f.looks, sent = Net.sent, seq = _f.seq, jump = _f.jump, moved = moved, menu = _f.menu, mute = _f.mute, failed = _f.failed, covers = _f.covers.keys(), took = took, welcomes = _f.welcomes, had = _f.had, planets = Settings.profile.planets, ng = Settings.achievements.has("ng_plus"), temps = w.guess._temps.size(), phase = _f.phase}
+	var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close(); print("REPORT")
+	await until(func(): return Array(DirAccess.get_files_at(out.get_base_dir())).filter(func(q): return q.ends_with(".json")).size() >= full, 60.0); if Net.sim: await until(func(): return w.st.players.size() < 2 and not Net.saver.writing(), 8.0)
+	return true

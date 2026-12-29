@@ -44,6 +44,9 @@ func _amb(n: String, vol: float) -> void:
 ## At once, for where nobody calls `scene` any more.
 func still(n: String) -> void: if amb.has(n): amb[n].stop(); amb[n].queue_free(); amb.erase(n)
 
+## The world is gone, and with it whatever hummed in it. The wind blows on.
+func leave() -> void: inner = 0.0; for p: AudioStreamPlayer3D in loops.values(): p.stop()
+
 func scene(w: World, dt: float) -> void:
 	_t += dt; if muted or _t < 0.1: return
 	_t = 0.0; var c := w.cam_pos(); var alt := c.y - w.terrain.height(c.x, c.z); var out := 1.0 - 0.9 * inner; _amb("wind", (0.16 + clampf(alt * 0.006, 0, 0.3) + absf(w.player.vspd) * 0.004) * out); _amb("storm", w.sky.storm * 0.8 * out); _amb("belly", 0.7 * inner)

@@ -7,7 +7,7 @@ const WALK := 4.6; const RUN := 8.2; const SNEAK := 2.1; const G := 19.0
 var w; var cam := Camera3D.new(); var pos := Vector3(0, 8, 13); var vel := Vector3.ZERO; var yaw := 0.0; var pitch := -0.15; var body_yaw := 0.0; var ground_speed := 0.0
 var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var _sit := 0.0; var _ride_y := 0.0; var _out := Vector3.ZERO; var _far := 0.0; var _back := 0.0; var _back_v := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var on := 0; var seat := 0; var sat := false; var control := true; var turning := false
 var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := false; var dodge_t := 0.0; var dodge_dir := Vector3.ZERO; var trauma := 0.0; var air_from := Vector3.INF; var launched := false
-var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _tilt := 0.0; var _fov := 0.0; var lens := 1.0
+var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _tilt := 0.0; var _fov := 0.0; var lens := 1.0
 # building
 var build := ""; var rot := 0; var removing := false; var drag := Vector2i(9999, 0); var ghost: Node3D; var ghost_mat := ShaderMaterial.new(); var over := false; var overview := false; var aloft := 0.0; var cursor := Vector3.INF; var why := ""; var path: Array = []; var _ghosts: Array = []
 var kneel_t := 0.0; var do_t := 0.0; var doing := 0; var _stake := Vector2i(9999, 0); var _work := 2; var mine_t := 0.0;   ## do_t: a short gesture runs, `doing` says which. _work: pan or pick, whatever the ground asks for
@@ -494,7 +494,7 @@ func enter(id: int, at: Vector2, yw: float) -> void:
 	if id == 0: w.ents.release(old)
 
 func tick(dt: float) -> void:
-	_features(); _clock += dt; dt = minf(dt, 0.05); block_t = block_t + dt if anim & 31 == Figures.BLOCK else 0.0
+	_features(); clock += dt; dt = minf(dt, 0.05); block_t = block_t + dt if anim & 31 == Figures.BLOCK else 0.0
 	if not puppet: _pad(dt)   # the fallen look round, too
 	if not dead and not puppet:
 		if vehicle: _drive(dt)
@@ -516,7 +516,7 @@ func tick(dt: float) -> void:
 	if _send >= 0.0333:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and w.mod("run") > 0.0 and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
 		var hull: Array = w.feature("village").place_() if decked() and not puppet else [pos, 0.0, 0]
-		Net.send_state([hull[0], (yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw) - hull[1], pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw - hull[1], hull[2]])
+		Net.send_state([hull[0], (yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw) - hull[1], pitch, anim, fl, vpos, vy, vyaw, dig, clock, vehicle if vehicle else worm, yaw - hull[1], hull[2]])
 
 ## Whoever seeks has nothing but their own eyes: from above or behind they would look over every wall. Asked, never kept: what you chose stays
 ## as it is and is back the moment the game is gone, however it went.

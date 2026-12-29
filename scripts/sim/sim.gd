@@ -57,6 +57,8 @@ var _kept := {}                    ## name -> what was saved by a part that is n
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
 var archive := Callable()          ## (name) -> "" when this world now lies on the disk a second time, as a save of its own, and could be opened, else why not. Net.host gives it. Without one, as in tests, nothing is written
 var save_name := ""                ## what it is saved under
+var hush := false                  ## nothing more is said to anybody by itself, see Net._process
+var heir: Sim                      ## the garden after this one, once it is there: Net.pass_on takes everybody over
 var foul := false                  ## nobody can drink: the waters are blood, see the part `plagues`
 
 func _init(s := 1, crew_i := 0, planet_n := 1, covenant_ := "") -> void:
@@ -254,11 +256,16 @@ func _done(id: String) -> float:
 	return 0.0
 
 # ---------------------------------------------------------------- players
-func join(peer: int, name: String, id: Variant = "") -> P:
-	var who := folk_key(id); if who != "": for o: P in players.values(): if o.id == who and o.peer != peer: leave(o.peer)   # their game crashed, and nobody had noticed yet
+## `was`: who they were in the garden before this one. Then they are that again, and nothing is said about it: nobody has come.
+func join(peer: int, name: String, id: Variant = "", was: P = null) -> P:
+	var who := was.id if was else folk_key(id); if who != "": for o: P in players.values(): if o.id == who and o.peer != peer: leave(o.peer)   # their game crashed, and nobody had noticed yet
 	var p := P.new(); p.peer = peer; p.id = who; var asked := name.strip_edges().left(20).strip_edges(); if asked == "": asked = "Worker"
-	p.name = _own_name(peer, asked, who)
-	players[peer] = p; p.pos = _arrival(peer); if players.size() > 1: toast(p.name + " joined the crew")
+	p.name = was.name if was else _own_name(peer, asked, who)
+	players[peer] = p; p.pos = _arrival(peer)
+	if was:
+		p.seq = was.seq; p.guise = was.guise; p.out = was.out; for q: Part in parts.values(): q.joined(p)
+		return p
+	if players.size() > 1: toast(p.name + " joined the crew")
 	var low := asked.to_lower()
 	for n in ["adam", "eve", "noah", "moses", "ruth", "esther", "jonah", "solomon"]: if low == n: ach("egg_name", peer); toast("The garden remembers that name.", "faith", peer)
 	if players.size() >= 8: ach("eight")
@@ -331,6 +338,7 @@ func request(peer: int, act: String, a: Array) -> void:
 	p.seq += 1; if p.dead > 0.0 and act in ["attack", "took", "enter", "mount", "deposit", "withdraw", "launch"]: return
 	if parts.games.refuses(p, act, a): return
 	match act:
+		"here": pass   # Net's, see `_deaf`
 		"look": var g := Look.clean(a[0]); if g != p.guise: p.guise = g; emit.call("look", [peer, g], -peer)
 		"build": _build(p, a[0], a[1], a[2])
 		"line": for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true): break

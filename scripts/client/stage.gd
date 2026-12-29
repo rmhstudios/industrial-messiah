@@ -21,6 +21,9 @@ static func rich(s: Sim, level := 9, hub := true) -> void:
 	s.credits = 4.2e6; s.level = level; s.objective = Data.OBJECTIVES.size() - 1; s._cap = 6000
 	for i in s.claims.size(): s.claims[i] = true
 	s.spice.set_claims(s.claims); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.contract_t = 1e9; s.threat = -1e9
+## A finished world with full stores and nothing on the way, for --flood: the crew has only to say yes at the table.
+static func last_day(s: Sim) -> void:
+	rich(s, Data.PROPHECIES.size() - 1); home(s); s.finished = true; s.rules.plagues = false; s.psalms = {labour = 4}; for k in Data.ITEMS: s.storage[k] = 5000
 ## What a player has built: the shack, then rooms on one slab around a yard.
 static func home(s: Sim, rooms := 5) -> void:
 	put(s, "shack", Vector2i(-2, -2), 2); put(s, "mast", Vector2i(-6, 2))

@@ -229,6 +229,7 @@ func _vowed(i: int, v: Vote, l: Array) -> void: if phase == LIGHT and not v.vote
 func heir() -> Sim:
 	var to := _seed(); var n := Sim.new(to, s.crew, s.planet + 1, chosen if chosen != "" else offered(to)[0])
 	for k in s.rules: n.rules[k] = s.rules[k]
+	n.salt = s.salt; n.folk = s.folk.duplicate(true)   # who was away when they left is still known when they come
 	for k in n.parts: if s.parts.has(k): n.parts[k].follow(s.parts[k])
 	for r in rows:
 		if n.parts.has(r.part): n.parts[r.part].unload(r.duplicate(true))
@@ -296,12 +297,13 @@ func tick(dt: float) -> void:
 	_shun(); if phase == NONE: return
 	for k in ready.keys(): if not _aboard(s.players[k]): ready.erase(k)
 	if s.players and not s.resting():
-		t += dt * pace
+		t += dt * (pace if phase != LAND else 1.0); if phase > RAIN: Terrain.ahead(_seed())
 		match phase:
 			RAIN: _rain(dt * pace)
 			DARK: if t >= F.dark: _go(LIGHT)
 			LIGHT:
 				_choose(); if t >= F.choose and chosen != "": _go(LAND)
+			LAND: if t >= F.hush and s.heir == null: s.heir = heir()
 		if phase > RAIN: for p: Sim.P in s.players.values(): if not _aboard(p): _draw_in(p)
 	_sink(500); var e: Sim.Ent = s.ents.get(ark); if e: e.y = _rides()
 func second() -> void:
@@ -309,14 +311,14 @@ func second() -> void:
 	for k in _late: s._held(s.players[k])
 	_late.clear(); if phase == NONE: return
 	_more(); if phase == RAIN: _unload_hatches()
-func _go(to: int) -> void: phase = to; t = 0.0; s.mods_changed()
+func _go(to: int) -> void: phase = to; t = 0.0; s.hush = to == LAND; s.mods_changed()
 func _rain(dt: float) -> void:
 	if t >= F.time or s.players.values().all(func(p): return ready.has(p.peer)): _shut(); return
 	if t >= F.rise[1][0]: for p: Sim.P in s.players.values(): if p.worm: s._dismount(p)   # the grass is under water
 	if t >= F.rise[2][0]: _pass -= dt; if _pass <= 0.0: _pass += F.past; _swim_by()
 func _shut() -> void:
 	for p: Sim.P in s.players.values(): if not _aboard(p): _draw_in(p); s.toast("%s was drawn out of the water" % p.name)
-	ready = {}; _look_over(); _go(DARK); for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.state == "roam": s.ents.erase(e.id)
+	ready = {}; _look_over(); _go(DARK); s.emit.call("ark_shut", [_seed()], 0); for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.state == "roam": s.ents.erase(e.id)
 ## 300 m straight past the ark, 35 m from its middle.
 func _swim_by() -> void:
 	var way := Vector2.from_angle(s.rng.randf() * TAU); var mid := at + way.orthogonal() * (35.0 if s.rng.randf() < 0.5 else -35.0)
@@ -340,14 +342,14 @@ func state() -> Dictionary:
 	if phase == NONE: return {table = table()} if s.finished else {}
 	var more := {offer = offered(_seed()), chosen = chosen} if phase >= LIGHT else {}
 	return {phase = phase, t = t, at = at, yaw = yaw, have = have.duplicate(), rows = rows.map(func(r): return [r.kind, r.name, r.icon, r.who]), room = room(), ready = ready.keys()}.merged(more)
-func hello(_p: Sim.P) -> Dictionary: return state()
+func hello(_p: Sim.P) -> Dictionary: return state().merged({next = _seed()} if phase > RAIN else {})
 func keep() -> Dictionary:
 	var d := {walk = _walk, walks = _walks} if s.promise().get("roam", false) else {}
 	return d if phase == NONE else {phase = phase, t = t, at = at, yaw = yaw, have = have.duplicate(), rows = rows.duplicate(true), chosen = chosen}.merged(d)
 ## Who was aboard is not saved: they sit down again. Neither is what stands under water, that is found out anew.
 func take(d: Dictionary) -> void:
 	var num := func(v: Variant) -> bool: return (v is int or v is float) and is_finite(v)
-	_undo(); phase = d.phase if d.get("phase") is int and d.phase > NONE and d.phase <= LAND and num.call(d.get("t")) else NONE
+	_undo(); s.hush = false; phase = d.phase if d.get("phase") is int and d.phase > NONE and d.phase <= LAND and num.call(d.get("t")) else NONE
 	_walk = clampf(d.walk, 0.0, R.every) if num.call(d.get("walk")) else R.first; _walks = d.walks if d.get("walks") is int else 0
 	chosen = d.chosen if d.get("chosen") is String and Data.COVENANTS.has(d.chosen) else ""
 	have = {}; rows = []; ready = {}; t = maxf(0.0, d.t) if phase != NONE else 0.0; if phase == NONE: _undone(); s.mods_changed(); return
@@ -356,7 +358,7 @@ func take(d: Dictionary) -> void:
 	var keel := [d.at, PI * 0.5 if d.yaw != 0.0 else 0.0] if d.get("at") is Vector2 and d.at.is_finite() and d.at.length() < 1300.0 and num.call(d.get("yaw")) else _keel()
 	if keel.is_empty(): keel = [Vector2.ZERO, 0.0]
 	_lay(keel[0], keel[1]); var past: float = t - F.rise[2][0]; _pass = F.past - fmod(past, F.past) if past > 0.0 else 0.0
-	_gauge(); _sink(1 << 30); s.mods_changed()
+	s.hush = phase == LAND; _gauge(); _sink(1 << 30); s.mods_changed()
 static func _whole(r: Variant) -> bool: return r is Dictionary and ["part", "kind", "id", "name", "icon", "who"].all(func(k): return r.get(k) is String) and r.has("data") and (r.kind != "item" or Data.ITEMS.has(r.id))
 ## As if it had never been laid down.
 func _undo() -> void:

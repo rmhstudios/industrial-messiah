@@ -7,7 +7,7 @@ const FRAMES := 24; const TABS := ["build", "deck", "research", "market", "map",
 var w: World; var cover := ColorRect.new(); var stand := Node3D.new(); var n := 0
 
 func _ready() -> void:
-	layer = 90; cover.color = Color.BLACK; if not Net.title: Loading.open(get_tree())
+	layer = 90; cover.color = Color.BLACK; if not Net.title and not Crossing.lies(): Loading.open(get_tree())
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT); cover.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(cover); w.add_child(stand)
 	if _skip(): return   # staged pictures wait for nothing they do not show
 	if Net.title: return   # a picture, see tools/trailer/still.gd
@@ -30,7 +30,7 @@ func _process(_dt: float) -> void:
 	if n == FRAMES + w.features.size() and Settings.auto and not _skip() and not Probe.on and not Net.title and DisplayServer.get_name() != "headless": Settings.trying = true
 	if Settings.trying and not _skip(): if _try(): return
 	if n >= FRAMES + w.features.size() or _skip():
-		Ahead.forget(); Loading.done(); if _skip() and is_instance_valid(Loading.now): Loading.now.queue_free()
+		Ahead.forget(); Loading.done(); Crossing.done(); if _skip() and is_instance_valid(Loading.now): Loading.now.queue_free()
 		stand.queue_free(); set_process(false); for l in cover.get_children(): l.queue_free()   # letters would stay behind while the cover fades
 		var t := create_tween(); t.tween_property(cover, "color:a", 0.0, 0.0); t.tween_callback(queue_free)
 ## Times some pictures, and again after every change of the preset. The models stay up for the first ones, so that new shaders are ready too.

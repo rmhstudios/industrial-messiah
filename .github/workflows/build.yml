@@ -104,7 +104,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { suite: [check, unit, client, balance, defence, opening, tow, pad, play, net, crew, voice, feel, frames, discord, saves, dye] }
+      matrix: { suite: [check, unit, client, balance, defence, opening, tow, pad, play, net, crew, flood, voice, feel, frames, discord, saves, dye] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

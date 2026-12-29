@@ -24,6 +24,7 @@ tests/server.sh                # a server rests while nobody is on it and goes o
 tests/password.sh              # who does not know the password stays out, and it never crosses the network
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world
 tests/crew.sh [scene ...]      # two real clients play the scenes in tests/crew/ together, one scene after the other. LAG=75 for a bad line. New scene: see tests/crew_bot.gd
+tests/flood.sh                 # four crews let it rain and go over into the next garden: on a bad line, with one killed and one late, on a server, alone. RUNS="crew" picks some
 tests/voice.sh                 # five games talking on a bad line, one of them floods the host
 tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
 tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them

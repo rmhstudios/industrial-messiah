@@ -115,6 +115,8 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 - **Bumps**: each machine throws back its own harvester, by the speeds it sees. The two may differ a little. The host does it only for those that drive by themselves.
 - **Out of the ring**: your machine says so after half a second outside. The host throws out by itself only whoever is 5 m past it.
 - **Finds**: the seeker's machine decides who is in full view, the host checks that the two are within 8 m, and 12 m more for every second since, for after a dead line they have run on. Asked again until it agrees.
+| client to host | `here [seed, clock]`: which world this player is in now, as the first word after every `welcome`. `clock` is that of their movement. See "Passing over into another world" | after `welcome` | 0, reliable |
+| host to client | `ark_shut [seed]`: the door of the ark is shut, and this is the garden after the next light. Everybody begins to make its land (`Terrain.ahead`). Whoever joins later finds it as `next` in what the part `flood` greets them with | when the dark begins | 0, reliable |
 
 **Tablets** (`scripts/sim/parts/tablets.gd`), all on channel 0, reliable, when they happen:
 
@@ -202,6 +204,20 @@ Light and flowing: l, m, n, y, v and one soft tap for r. No g, q, z or anything 
 | Work | bo-lu-me *mill*, fa-ri-yo *promise*, a-lu-ve *song*, sho-re-na *journey*, du-mi-ra *danger*, yo-la-me *bell*, ke-lu *burden*, hu-ri *go*, me-lo *wait*, no-va *sow* |
 | Rest | la-ru *great*, ti-ni *small*, be-ro *old*, o-ri *gold*, u-ne *one*, a-ma-li *many*, so-fe *under*, ri-ve *listen*, yal *yes* |
 
+## Passing over into another world
+
+When the ark lands the whole crew goes over into a new `Sim`, on the lines that are open. `Net.host` would call `stop`, and that closes them. Nobody joins again and nobody sees a menu.
+
+1. **The land comes first.** `ark_shut` tells its seed 70 s ahead. A native thread makes it on one core (`NativeTerrain::begin`), and `Terrain.of` fetches it. Not the `WorkerThreadPool`: native classes may only be touched on the main thread.
+2. **Hush.** With the landing `Sim.hush` is true for `FLOOD.hush` seconds, 3 of them, whatever `--flood-pace` says. The host sends one last `state` and then nothing by itself: no snapshots, `me`, `swift`, `ears` or spice. So no packet of the old world is under way any more when the new one begins. Requests are still done and answered, and people go on talking. A guest who knows of the landing does not count the silence (`Net.quiet`).
+3. **`Net.pass_on(Sim.heir)`** takes everybody over: name, id, number of requests, looks. Each gets a second `welcome` with `over`, the host's own client last. Then the save is written, under the name it always had.
+4. **Deaf.** A guest who has not yet heard of it still asks for things in the old world. Until their `here` names the new seed, the host counts their requests, so that `Net.sent` stays right, and does none of them. It ignores their movement too, and sends them no snapshots, because a `welcome` that got lost once arrives after those. Movement whose clock is older than the one in `here` is dropped as well: it travels on another channel and may come late. That clock goes on from world to world (`Player.clock`).
+5. **The client** (`_cross` in `main.gd`) says `here`, covers the screen with `Crossing`, frees the old `World` at once and builds the next in steps, as after the menu. If another `welcome` arrives before that one stands, it begins again.
+
+What `Net` keeps about a line goes into `Net._lose`, `Net.stop` and `pass_on`, all three. What a view keeps outside its `World` (a `static var`, an autoload) has to be of no world, or be keyed by its seed.
+
+Whoever joins during the hush gets the old world and seconds later the new one. Whoever drops out comes back into whichever there is, under their own name: `Flood.heir` copies `salt` and `folk`. On a dedicated server with nobody on it the flood stands still like everything else.
+
 ## Testing
 
 `tests/feel.sh`, `tests/net.sh` and `tests/voice.sh` run through `tools/lag_proxy.py`, which delays, shuffles and drops packets. Default: 150 ms ping, uneven, 2 % lost. Change it with `LAG`, `JITTER` and `LOSS`.
@@ -209,6 +225,7 @@ Light and flowing: l, m, n, y, v and one soft tap for r. No g, q, z or anything 
 - `tests/feel.sh`: how long actions take and how evenly others move. Before clients were trusted: 13 % stuttering frames and 200 to 225 ms per action. Now: 1 to 2 % and none.
 - `tests/voice.sh`: one speaks, two listen, one has voices off, one floods the host.
 - `tests/net.sh`: 8 clients build, fight and chat. All worlds must be identical and no guess may be left over. Two of them fall: one is borne by a friend, set down and lies there, the other wakes, and all must see the same. Then every second one lifts and throws the one before it, and the last leaves with a friend on the shoulder. Nobody may hang on who is gone, and all must be able to walk.
+- `tests/flood.sh`: four crews go over into the next garden with real games. A host with two guests on a bad line, the same with one who is killed, one who comes late and one who stands still, a dedicated server that is empty for a moment and started again afterwards, and a host alone. All must stand in the same new world without a menu, and the old one must still open.
 - `tests/crew.sh [scene ...]`: a host and a guest play a scene from `tests/crew/` together. On a straight line unless `LAG` is set. Anything that two people do to each other or play together gets a scene. `naming`: both ask for the name of the same beast in the same moment. `helper`: a tame one while its person rides, is carried and falls. What a scene can do: `tests/crew_bot.gd`. The scene `deck` compares where somebody walks on the Behemoth with where the host shows them at the same moment of their clock: at most 0.3 m apart, and whoever stands does not move at all. Two things it counts by themselves. In the 0.2 s after somebody got on they can be up to 1 m apart, because each machine has the hull at another moment of its way. And where one of the two machines falls silent for a third of a second, the other lets the person go on for up to 0.25 s and slides them back: about a metre after 0.35 s, 5 m at the 40 m/s of a wheel of eyes. Such pictures have limits of their own, and there may only be few of them (`CrewScene.silences`).
 - `tests/goodbye.gd`: real games get SIGTERM while they play, load, knock or stand at the title, and a goodbye is lost once. A guest, a server and a game that hangs get it twice. Part of `tests/run.sh`.
 - `tests/line.gd`: one side stands still for 12 s, a guest who loads for long, a host who leaves meanwhile, and when a host counts as silent. Part of `tests/run.sh`.

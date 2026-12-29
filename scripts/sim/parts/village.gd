@@ -103,19 +103,19 @@ func _work(p: Sim.P, act: String, a: Array) -> void:
 		"deck_remove": var b := _piece(p, a, V.arm); if b: _take(p, b.id)
 		"deck_bed": var b := _piece(p, a, V.hand); if b and b.kind == "bed": s.beds[p.name] = -b.id; s.toast("You will wake here", "good", p.peer)
 		"deck_load": var b := _piece(p, a, V.hand); if b and b.kind == "crate": _load(p, b)
-## Same price, knowledge and words as on the ground, see Sim._build.
+## Same price, knowledge and words as on the ground, see Sim._build. Gifts are for the ground.
 func _put(p: Sim.P, type: String, at: Vector2i, rot: int, quiet := false) -> bool:
 	if Data.BUILDINGS.has(type) and not s.has_tech(Data.BUILDINGS[type]): return false
 	if not near(p, Deck.AT + Vector3(at.x * 2.0 + 1.0, Deck.Y, at.y * 2.0 + 1.0), V.arm): return false
 	var why := deck.why(type, at, rot); if why != "":
 		if not quiet: s.toast(why, "bad", p.peer)
 		return quiet
-	var cost := Data.scaled(Data.build_cost(type, {}), s.mod("build_cost")); if not s.can_afford(cost): s.toast("Not enough materials in company storage", "bad", p.peer); return false
+	var cost := Data.scaled(Data.cost_in(type, s.covenant), s.mod("build_cost")); if not s.can_afford(cost): s.toast("Not enough materials in company storage", "bad", p.peer); return false
 	s.pay(cost); var b := deck.put(type, at, rot); s.emit.call("dadd", [b.id, type, at, b.rot, p.peer, p.seq], 0); if b.kind == "bed": s.beds[p.name] = -b.id
 	_count(); s.happen("built", p.name, [type]); return true
 func _take(p: Sim.P, id: int) -> void:
 	var l := deck.take(id); if l.is_empty(): return
-	for b: Factory.B in l: s.refund(b.def.cost); s.refund(b.data.get("chest", {})); if b.kind == "bed": _no_bed(b.id)
+	for b: Factory.B in l: s.refund(Data.cost_in(b.type, s.covenant)); s.refund(b.data.get("chest", {})); if b.kind == "bed": _no_bed(b.id)
 	s.emit.call("ddel", l.map(func(b): return b.id), 0); _count(); s.happen("removed", p.name, [l[0].type])
 func _no_bed(id: int) -> void: for k in s.beds.keys(): if s.beds[k] == -id: s.beds.erase(k)
 ## Told when it changes: that is rare, while asking for as long as somebody looks at a chest would never stop.
@@ -155,7 +155,7 @@ func _fallen() -> void:
 	if _deck == null or deck.pieces() == 0: return
 	var cost := {}; for b: Factory.B in deck.fac.all.values():
 		if b.id <= Deck.FLOORS: continue
-		for k in b.def.cost: cost[k] = cost.get(k, 0) + b.def.cost[k]
+		var had := Data.cost_in(b.type, s.covenant); for k in had: cost[k] = cost.get(k, 0) + had[k]
 		s.refund(b.data.get("chest", {})); if b.kind == "bed": _no_bed(b.id)
 	for k in cost: cost[k] = floori(cost[k] * V.loss)
 	s.refund(cost); deck.clear(); s.emit.call("deck", [], 0); s.toast("The village fell. Half its price is in the stores", "bad"); _count(null)

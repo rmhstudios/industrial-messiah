@@ -8,7 +8,7 @@ var stuck := {}   ## machines that stand still: id -> reason, see NativeFactory.
 var pool: Pool; var guess := Guess.new(); var blows: Array = []   ## blows: [seconds until it lands on screen, strike]
 var titles := {}   ## peer -> [what stands over them instead of their name, metres above, colour]
 var ambient: GPUParticles3D; var drifting: Array[GPUParticles3D] = []   ## petals, then motes
-const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd", village = "res://scripts/client/features/village.gd", multitude = "res://scripts/client/features/multitude.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
+const FEATURES := {votes = "res://scripts/client/features/votes.gd", scapegoat = "res://scripts/client/features/scapegoat.gd", chronicles = "res://scripts/client/features/chronicles.gd", fruit = "res://scripts/client/features/fruit.gd", jawbone = "res://scripts/client/features/jawbone.gd", plagues = "res://scripts/client/features/plagues.gd", bells = "res://scripts/client/features/bells.gd", chariots = "res://scripts/client/features/chariots.gd", lazarus = "res://scripts/client/features/lazarus.gd", carry = "res://scripts/client/features/carry.gd", tablets = "res://scripts/client/features/tablets.gd", dye = "res://scripts/client/features/dye.gd", jonah = "res://scripts/client/features/jonah.gd", land = "res://scripts/client/features/land.gd", beasts = "res://scripts/client/features/beasts.gd", sabbath = "res://scripts/client/features/sabbath.gd", games = "res://scripts/client/features/games.gd", village = "res://scripts/client/features/village.gd", multitude = "res://scripts/client/features/multitude.gd", flood = "res://scripts/client/features/flood.gd"}   ## id -> script of what a feature shows and asks, see Feature. Earlier ones are asked first and stand first in the pause menu
 var features := {}     ## id -> Feature
 var title := Net.title   ## the world of tools/trailer/still.gd. Nobody plays in it: its features show themselves, but offer nothing
 var hurt := 0.0; var frame_ms := 0.0; var director = null; var _pm: ShaderMaterial; var steps := 0; var statics: Array = []   ## [model name, transform] of scenery, mirrored by the ray tracer
@@ -22,7 +22,7 @@ func up(d: Dictionary) -> void:
 	get_tree().process_frame.connect(go); await setup(d); get_tree().process_frame.disconnect(go); soft = false; process_mode = PROCESS_MODE_INHERIT
 func setup(d: Dictionary) -> void:
 	guess.w = self; looks = d.get("looks", {}); _untold = true; _tell_look()
-	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); spice = SpiceField.new(terrain, Data.RESERVE * float(Data.CREWS[crew].reserve) * pow(1.7, planet - 1))
+	my_id = d.you; crew = d.crew; planet = d.planet; terrain = Terrain.of(d.seed); covenant = d.get("covenant", ""); spice = SpiceField.new(terrain, Data.RESERVE * float(Data.CREWS[crew].reserve) * pow(1.7, planet - 1), Data.COVENANTS.get(covenant, {}).get("fields", []))
 	spice.nat.load_amounts((d.amt as PackedByteArray).decompress(256 * 256 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()); claims = d.stats.claims; st = d.stats; obj = d.obj; fac = Factory.new(self); fac.load_from(d.buildings)
 	if soft: await _next
 	add_child(sky); add_child(tv); tv.setup(terrain, spice)
@@ -49,12 +49,14 @@ func setup(d: Dictionary) -> void:
 	_tell_features(); if not title: Settings.fair.connect(_fair); _fair()
 	if soft: await _next
 	Net.message.connect(_on); Net.ents.connect(ents.snapshot); Net.people.connect(ents.crowd); Net.belts.connect(builds.snapshot); Net.swift.connect(_swift); Settings.changed.connect(_opts); _opts(); tv.update(player.pos, 0.0); garden.update(player.pos, 0.0, true)
-	sky.clock = st.clock; sky.update(); if DisplayServer.get_name() != "headless" or Probe.on: var q := Warm.new(); q.w = self; add_child(q)
+	sky.clock = st.clock; sky.update(); if warms(): var q := Warm.new(); q.w = self; add_child(q)
+## Does it show everything once before play starts, see Warm?
+static func warms() -> bool: return DisplayServer.get_name() != "headless" or Probe.on
 func add_feature(id: String, f: Feature) -> void:
 	f.w = self; f.id = id; features[id] = f; add_child(f)
 	if title: f.set_process_input(false); f.set_process_unhandled_input(false); f.set_process_unhandled_key_input(false)
 func _exit_tree() -> void:
-	Engine.time_scale = 1.0; Voice.leave(self); Sfx.hush()
+	Engine.time_scale = 1.0; Voice.leave(self); Sfx.leave()
 	for c in [[Net.message, _on], [Net.ents, ents.snapshot], [Net.people, ents.crowd], [Net.belts, builds.snapshot], [Net.swift, _swift]]: if c[0].is_connected(c[1]): c[0].disconnect(c[1])
 var between: Between; var post_layer := CanvasLayer.new(); var ink := ShaderMaterial.new(); var ink_quad := MeshInstance3D.new()
 var _turn := Vector2.ZERO; var _look := Vector2.ZERO
@@ -103,9 +105,17 @@ func chief() -> bool: var l: Array = st.get("players", []); return not l.is_empt
 func cam_pos() -> Vector3: return get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else player.pos
 ## What I made at a workshop. See Data.GEAR.
 func has_gear(id: String, who := my_id) -> bool: var p := stat(who); return p.size() > 1 and id in st.get("gear", {}).get(p[1], []) or id in st.get("gear", {}).get("*", [])
-## The mirrors of Sim.mod, Sim.cost_of and Sim.tech_cost.
+## The mirrors of Sim.mod, Sim.cost_of, Sim.tech_cost, Sim.value and Sim.can_make, and whether you can have one built.
 func mod(key: String) -> float: return st.get("mods", {}).get(key, 1.0)
-func build_cost(type: String) -> Dictionary: return Data.scaled(Data.build_cost(type, st.gifts), mod("build_cost"))
+func build_cost(type: String) -> Dictionary: return Data.scaled(Data.build_cost(type, _gifts(), covenant), mod("build_cost"))
+func may_build(type: String) -> bool: return Data.knows(Data.BUILDINGS[type], st.techs) or _gifts().has(type)
+## On the back of the Behemoth gifts do not count, see Village._put.
+func _gifts() -> Dictionary: return {} if player and player.decked() else st.gifts
+func can_make(r: String) -> bool: return Data.knows(Data.RECIPES[r], st.techs) or Data.RECIPES[r].machine in st.get("brought", [])
+func value(item: String) -> float: return float(Data.ITEMS[item].value) * mod("price") * (mod("scales") if item == "tooth" else 1.0)
+## What a whole line costs. The first of them are gifts, as long as there are any.
+func line_cost(type: String, path: Array) -> Dictionary: return Data.line_cost(type, path.slice(int(st.gifts.get(type, 0))), Data.scaled(Data.cost_in(type, covenant), mod("build_cost")), covenant)
+var covenant := ""                ## what was promised for this garden, see Data.COVENANTS
 func tech_cost(id: String) -> float: return Data.tech_cost(id, crew) * mod("research")
 ## What everybody looks like, by peer. Your own comes from your settings, see Look.
 var looks := {}
@@ -143,7 +153,7 @@ func trouble(b: Factory.B) -> String:
 		-1: return "output is full"
 		-2: return "no stream leads away"
 		-3: return "nothing chosen yet"
-		-4: return "your stores keep their last %s" % b.recipe
+		-4: return "your stores keep their last %d" % Factory.keeps(b)
 	return ""
 ## Holds a steady tremble. Unlike shake() it does not add up, however long it lasts.
 func rumble(v: float) -> void: player.trauma = maxf(player.trauma, v)
@@ -176,10 +186,10 @@ func _scenery() -> void:
 ## The air is full of petals and points of light. After a jump they start anew, as if they had always been here.
 func _air(c: Vector3) -> void:
 	for g in drifting:
-		var to := c + Vector3.UP * (3.0 if g == drifting[0] else 0.5); var far := g.position.distance_to(to) > 25.0; g.position = to; g.emitting = not player.cab.on
+		var to := c + Vector3.UP * (3.0 if g == drifting[0] else 0.5); var far := g.position.distance_to(to) > 25.0; g.position = to; g.emitting = not player.cab.on; g.visible = not player.within or g != drifting[0]
 		if far and g.emitting: g.restart()
 func foot(p: Vector3, yaw: float, spd: float, soft := false) -> void:
-	steps += 1; if pool.deep(p) > 0.03: return   # the water itself answers, see pool.gd
+	steps += 1; if pool.deep(p) > 0.03 or p.y < fac.water: return   # the water itself answers, see pool.gd
 	var g := terrain.height(p.x, p.z); if terrain.is_rock(p.x, p.z) or p.y > g + 0.2: Sfx.play("step_rock", p, 0.25 if soft else 0.5); return
 	tv.stamp(p, yaw, 0.13, 0.23, 0.15 if spd > 5.0 else 0.115, 0.05); fx.burst("step" if spd > 5.0 else "puff", p); Sfx.play("step_sand", p, 0.25 if soft else (0.45 if spd < 3.0 else 0.8))
 
@@ -309,13 +319,13 @@ func _process(dt: float) -> void:
 	# Alone, the whole world holds its breath. With others in it only what you see of the fight does.
 	var alone := Net.sim != null and not Net.online; if not director or director.get("a") and director.a.get("shot", "") == "duel": Engine.time_scale = k if alone else 1.0
 	slow = 1.0 if alone else k; _pm.set_shader_parameter("rush", tempo.heat())
-	sky.clock = fmod(sky.clock + dt / 1440.0, 1.0); var target: float = st.clock; var off := angle_difference(sky.clock * TAU, target * TAU) / TAU; sky.clock = target if absf(off) > 0.02 else fposmod(sky.clock + off * (1.0 - exp(-dt * 0.6)), 1.0)
+	sky.clock = fmod(sky.clock + Data.day_step(sky.clock, dt, mod("day")), 1.0); var target: float = st.clock; var off := angle_difference(sky.clock * TAU, target * TAU) / TAU; sky.clock = target if absf(off) > 0.02 else fposmod(sky.clock + off * (1.0 - exp(-dt * 0.6)), 1.0)
 	sky.storm = lerpf(sky.storm, st.storm, dt * 0.5); sky.update(); tv.storm = sky.storm; tv.clock = sky.clock
 	Probe.lap("sky"); if director: director.tick(dt)
 	Probe.lap("director")
 	for i in range(blows.size() - 1, -1, -1): blows[i][0] -= dt; if blows[i][0] <= 0.0: var d: Array = blows[i][1]; blows.remove_at(i); _struck(d)
 	Probe.lap("blows"); ents.update(dt); Probe.lap("ents"); player.tick(dt); Probe.lap("player"); var c := cam_pos(); builds.dark = sky.dark; builds.update(dt, c); _drums(dt, c); Probe.lap("builds"); figs.update(dt * slow, c, sky.storm, real); ents.footfalls(); Probe.lap("figures"); pool.update(dt * slow, c); Probe.lap("water"); for f: Feature in features.values(): f.step(dt)
 	Probe.lap("features"); tv.update(c, dt); Probe.lap("terrain"); garden.update(c, dt); Probe.lap("garden"); fx.update(dt); Probe.lap("fx"); ambient.global_position = Vector3(c.x, terrain.height(c.x, c.z) + 0.4, c.z) - get_viewport().get_camera_3d().global_basis.z * 14.0
-	ambient.emitting = sky.storm > 0.02; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); drift()
+	ambient.emitting = sky.storm > 0.02 and not player.within; ambient.amount_ratio = clampf(sky.storm, 0.05, 1.0); _air(c); hurt = maxf(0.0, hurt - dt * 0.8); _pm.set_shader_parameter("hurt", maxf(hurt, 0.55 * (1.0 - my_stat()[2] / 100.0) - 0.25)); _pm.set_shader_parameter("veil", sky.storm * 0.35); drift()
 	if not title: Sfx.scene(self, dt)
 	Probe.lap("sound"); frame_ms = lerpf(frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)

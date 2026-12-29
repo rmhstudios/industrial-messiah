@@ -160,6 +160,90 @@ func test_full() -> void:
 		line.close(); for q in crew + [back, ninth, twice]: q[0].get_parent().free()
 		hall.free()
 	Settings.temp = was
+## One garden ends and the next begins on the lines that are open. A guest here is only its Net: nothing answers for it by itself, so it stays deaf until the test lets it say where it is.
+func _tap(g: Node) -> Dictionary:
+	var l := {msgs = [], ents = 0, people = 0, belts = 0, swift = 0, voice = 0}
+	g.message.connect(func(m, d): l.msgs.append([m, d])); g.ents.connect(func(_a, _b, _c, _d): l.ents += 1); g.people.connect(func(_a): l.people += 1); g.belts.connect(func(_a): l.belts += 1); g.swift.connect(func(_a, _b): l.swift += 1); g.voice.connect(func(_a, _b): l.voice += 1); return l
+func _within(sec: float, f: Callable) -> bool:
+	var end := Time.get_ticks_msec() + int(sec * 1000)
+	while Time.get_ticks_msec() < end:
+		if f.call(): return true
+		await get_tree().process_frame
+	return false
+## ENet throws away what is not reliable as soon as the round trip gets uneven, and here that is the length of a picture: up to 97 of 100 were gone,
+## for as long as the test ran. So these lines never slow down. Otherwise nothing comes, or what must not come seems to be held back.
+func _even(g: Node) -> void:
+	var m := g.multiplayer.multiplayer_peer as ENetMultiplayerPeer; for id in g.multiplayer.get_peers(): if id == 1 or g.sim: m.get_peer(id).throttle_configure(5000, 32, 0)
+func test_pass_on() -> void:
+	var was: bool = Settings.temp; Settings.temp = true; var A := "00000000000000aa"; var B := "00000000000000bb"
+	var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Ark"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "ark", lock = "manna"}, true, p), ok)
+	var a: Node = (await _guest(port, "Asher", A, "manna"))[0]; var b: Node = (await _guest(port, "Asher", B, "manna"))[0]; var la := _tap(a); var lb := _tap(b); var ia: int = a.my_id(); var ib: int = b.my_id(); var old: Sim = host.sim
+	var no := func() -> bool: return false
+	var at := func(x: float, clock: float) -> Array: return [Vector3(x, 0, 0), 0.0, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, clock, 0, 0.0]
+	for g in [host, a, b]: _even(g)
+	for g in [a, b]: g.listen(true); g.send("look", [Look.any(g.my_id())])
+	var walk := func(x: float, clock: float, done: Callable) -> bool: a.send_state(at.call(x, clock)); return done.call()   # again with every picture, as in the game: one packet may get lost
+	ok(await _within(3.0, walk.bind(3.0, 7.0, func(): return host.ears.size() == 2 and old.looks().size() == 2 and old.players[ia].stamp == 7.0 and la.people > 0 and la.ents > 0 and la.msgs.any(func(q): return q[0] == "ears" and q[1].size() == 2))), "both play"); ok(old.players[ib].name == "Asher 2", "one is the second of that name")
+	# silence
+	old.hush = true; await _within(0.4, no); la.msgs.clear(); la.ents = 0; la.people = 0; la.belts = 0; la.swift = 0; var t0 := old.time; var word: Array = NativeMouth.at(48000.0, 1).feed(_tone(), true, false); var say := func() -> bool:
+		if word.is_empty(): word.append_array(NativeMouth.at(48000.0, 1).feed(_tone(), true, false))
+		a.talk(word.pop_back())
+		return lb.voice > 5 and old.time > t0 + 1.2
+	ok(await _within(10.0, say), "time goes on, and people talk: %d, %.1f s" % [lb.voice, old.time - t0])
+	ok(la.msgs.is_empty() and la.ents + la.people + la.belts + la.swift == 0, "nothing more by itself: %s" % [la])
+	var c: Node = (await _guest(port, "Cyrus", "00000000000000cc", "manna"))[0]; var lc := _tap(c); ok(old.players.size() == 3, "somebody joins in the last moment"); la.msgs.clear(); lb.msgs.clear()
+	# over
+	old.players[a.my_id()].heard = Time.get_ticks_msec(); old.players[c.my_id()].heard = Time.get_ticks_msec() - 5000   # that game has crashed, and the line does not know it yet
+	b.hold = true; host._emit("toast", ["of the old world"], ib); ok(await _within(5.0, func(): return not b._late.is_empty()), "somebody's world is still being made")   # what they are told until then waits
+	var next := Sim.new(6, 0, 2); next.salt = old.salt; next.folk = old.folk.duplicate(true); old.heir = next; var party: String = host.party.id
+	ok(await _within(5.0, func(): return [la, lb, lc].all(func(l): return l.msgs.any(func(q): return q[0] == "welcome"))), "everybody is welcomed again"); var w: Dictionary = la.msgs.filter(func(q): return q[0] == "welcome")[0][1]
+	ok(old.dedicated and next.dedicated, "both know that nobody plays on this machine"); ok(host.sim == next and next.save_name == "ark" and next.trust and next.archive.is_valid() and old.parts.is_empty(), "the host has let go of the old one"); ok(w.over and w.seed == 6 and w.planet == 2 and w.you == ia and w.looks.size() == 2 and w.looks[ib] == Look.any(ib), "with everything one has to know: %s" % [w.looks.keys()]); ok(la.msgs.filter(func(q): return q[0] == "toast").is_empty(), "nobody has joined")
+	ok(next.players.values().map(func(p): return p.name) == ["Asher", "Asher 2", "Cyrus"] and next.players[ia].id == next.folk_key(A), "who they were, in the order they came"); ok(host._deaf.size() == 3 and host.ears.size() == 2 and host.lock == "manna" and host.party.id == party and a.party.id == party and host.online, "the lines and all about them stay")
+	b.hold = false; ok(not lb.msgs.any(func(q): return q[0] == "toast" and q[1] == ["of the old world"]), "what waited about the old world is not told in the new one")
+	# deaf: what they still say is about the old one
+	var p: Sim.P = next.players[ia]; var from := p.pos; await _within(0.3, no); la.ents = 0; la.people = 0; a.send("look", [Look.any(99)]); a.send("here", [5, 8.0]); await _within(0.7, walk.bind(20.0, 8.0, no))
+	ok(p.guise == Look.any(ia) and p.pos == from and host._deaf.has(ia), "not heard"); ok(p.seq == a.sent, "but counted: %d of %d" % [p.seq, a.sent]); ok(la.ents + la.people + la.belts == 0, "and they get no pictures of a world they do not know of")
+	a.send("here", [6, 9.0]); ok(await _within(3.0, func(): return not host._deaf.has(ia)), "here they are"); await _within(0.2, walk.bind(21.0, 8.9, no)); await _within(0.2, walk.bind(21.0, 9.0, no)); ok(p.pos == from, "a step they made in the old world comes late"); ok(await _within(2.0, walk.bind(22.0, 9.1, func(): return p.pos.x == 22.0)), "and this is one in the new"); a.send("look", [Look.any(99)]); ok(await _within(3.0, func(): return p.guise == Look.any(99) and la.ents > 0 and la.people > 0), "all is as ever")
+	ok(await _within(3.0, func(): return la.msgs.any(func(q): return q[0] == "me" and q[1][5] == a.sent)) and p.seq == a.sent, "no request was lost or done twice"); ok(await _within(3.0, func(): return la.msgs.any(func(q): return q[0] == "ears") and la.msgs.any(func(q): return q[0] == "stuck")), "who listens and what stands still is told anew")
+	# one goes in the middle of it and comes back, one comes for the first time
+	b.stop(); ok(await _within(5.0, func(): return not next.players.has(ib)) and not host._deaf.has(ib) and not host.ears.has(ib), "somebody leaves who was still deaf"); var b2: Array = await _guest(port, "Asher", B, "manna"); ok(b2[1] == "in" and not host._deaf.has(b2[0].my_id()) and next.players[b2[0].my_id()].name == "Asher 2" and next.players[b2[0].my_id()].id == next.folk_key(B), "and is known when they come back")
+	var c2: Array = await _guest(port, "Cyrus", "00000000000000cc", "manna"); ok(next.players.values().filter(func(q): return q.name.begins_with("Cyrus")).map(func(q): return [q.peer, q.name]) == [[c2[0].my_id(), "Cyrus"]], "whose game had crashed before it is no stranger either")
+	await _within(0.2, walk.bind(22.0, 9.2, no)); var a2: Array = await _guest(port, "Asher", A, "manna"); ok(next.players[a2[0].my_id()].name != "Asher" and next.players.has(ia), "and whoever is still here is not put out by a second game of theirs")
+	var d: Array = await _guest(port, "Dan", "00000000000000dd", "bread"); ok(d[1] == "Wrong password", "the password is still the same")
+	host.stop(); ok(host._deaf.is_empty() and host._since.is_empty(), "nothing is left of it"); for g in [a, b, b2[0], c, c2[0], a2[0], d[0]]: g.stop(); g.get_parent().free()
+	hall.free(); Settings.temp = was
+func _tone() -> PackedVector2Array:
+	var x := PackedVector2Array(); x.resize(48000); for i in x.size(): var s := 0.3 * sin(i * 0.02) + 0.2 * sin(i * 0.05); x[i] = Vector2(s, s)
+	return x
+class Read_ extends Ahead:
+	func _ready() -> void: pass
+	func _process(_dt: float) -> void: pass
+	func done() -> bool: return true
+class Pipe_:
+	var said := []
+	func take() -> Array: return []
+	func ready() -> bool: return true
+	func send(t: String) -> void: said.append(t)
+## The same as whoever plays sees it: the old world is gone at once, one light lies over everything, and nothing of the old one is left in what outlives a world.
+func test_over() -> void:
+	var m := Main_.new(); add_child(m); Net.message.connect(m._on); Net.host({seed = 5, crew = 0, name = "over"}, false); var w: World = m.world; var here := func() -> int: return m.get_children().filter(func(q): return q is World).size()
+	var had: int = Settings.profile.planets; w.player.clock = 12.0; Voice.muted = {7: true}; w.guess._spent.append([1, {plate = 5}, 0.0]); w.hud.open("map"); w.stuck = {3: "flood"}; w.player.on = 0; var sim := Net.sim; Stage.shrines(sim, 3); sim.parts.land.fix(1.0); var folk: Multitude = sim.parts.multitude; folk.love = {You = 70.0}; folk._gather(); w._on("multi", [30, folk.shrines, 1, PackedInt32Array([0]), 1.0, 50.0, true, PackedInt32Array([5]), 7.0, true]); w.feature("multitude").step(0.1); ok(w.feature("multitude").crowd.count() == 30, "pilgrims"); sim.hush = true; ok(await _within(2.0, func(): return Net._still), "silence"); w.features.flood.state({phase = Flood.LAND}); ok(not w.hud.visible and Net.quiet == -1.0, "nothing on the screen, and no worry about the host")
+	var dis := Discord.new(); dis.main = m; dis.pipe = Pipe_.new(); dis._process(5.0); var began := dis._began; var was: int = dis.pipe.said.size(); ok(was == 1 and not dis.pipe.said[0].contains("title screen"), "Discord knows what you do")
+	sim.heir = Sim.new(6, 0, 2); var gap := [0]; var stands := func() -> bool:
+		if m.world == null: gap[0] += 1; dis._process(5.0)
+		return m.world != null and not is_same(m.world, w) and not Net.hold
+	ok(await _within(20.0, stands), "the next one stands"); ok(gap[0] > 0 and dis.pipe.said.size() == was, "and says nothing new on the way: %s" % [dis.pipe.said.slice(was)]); dis._process(5.0); ok(dis._began == began and not dis.pipe.said.back().contains("title screen"), "the time you play goes on"); dis.free(); var x: World = m.world; ok(not is_instance_valid(w) and here.call() == 1, "and the old one is gone")
+	ok(x.planet == 2 and x.terrain.seed == 6 and x.player.clock >= 12.0 and x.hud.visible and x.hud.win == null and x.guess._spent.is_empty() and x.stuck.is_empty(), "nothing came along but the clock: %.1f" % x.player.clock); ok(Voice.w == x and Voice.muted.has(7) and not Voice.over, "whom I do not want to hear"); ok(Settings.profile.planets == had + 1 and Settings.achievements.has("ng_plus"), "a second garden")
+	var many := x.feature("multitude"); ok(many.crowd.count() + many.crowd.leaving() == 0 and many.shrines.is_empty() and many.lead == 0 and not many.alarm and not many._dark and many._behind == 0.0 and many._ate.is_empty() and many._solid.is_empty() and many._now < 30.0 and x.fac.water == -INF, "and none of the pilgrims, nor their time: %.1f" % many._now); ok(Net.sim.parts.multitude.love.is_empty(), "nor what they thought of anybody")
+	ok(is_instance_valid(Crossing.now) and Crossing.now.leaving and not is_instance_valid(Loading.now), "behind the light, and no loading picture"); ok(await _within(4.0, func(): return not is_instance_valid(Crossing.now)), "which fades"); ok(Net.sent == Net.sim.players[1].seq, "every request is counted")
+	# somebody whose machine is so slow that yet another one begins before this one stands
+	var d: Dictionary = Net.sim.welcome(1); d.merge({you = 1, pos = x.player.pos, over = true}); m._on("welcome", d.merged({planet = 3}, true)); await get_tree().process_frame; await get_tree().process_frame; ok(m.next != null and Net.hold and here.call() == 1, "on the way"); m._on("welcome", d.merged({planet = 4}, true)); ok(await _within(20.0, func(): return m.world != null), "stands"); ok(m.world.planet == 4 and here.call() == 1 and m.next == null and not Net.hold, "the last one counts")
+	m.world.free(); m.world = null; if is_instance_valid(Crossing.now): Crossing.now.free()
+	# from the menu, in the last seconds of a garden: the loading picture stays until the new one stands
+	m.menu = Menu_.new(); m.add_child(m.menu); m.ahead = Read_.new(); m.add_child(m.ahead); d.over = false; m._on("welcome", d); await get_tree().process_frame; await get_tree().process_frame; m._on("welcome", d.merged({over = true, planet = 5}, true)); ok(await _within(20.0, func(): return m.world != null and not Net.hold), "stands"); ok(m.world.planet == 5 and here.call() == 1 and is_instance_valid(Loading.now) and not is_instance_valid(Crossing.now), "one world, one cover")
+	# the host is gone while it is made
+	m.world.free(); m.world = null; Voice.over = true; Crossing.open(get_tree()); m.menu = Menu_.new(); m.add_child(m.menu); m._failed("The host closed the session"); ok(Crossing.now.leaving and not Voice.over and Voice.ears.is_empty(), "nothing lies over the menu"); Crossing.now.free(); if is_instance_valid(Loading.now): Loading.now.free()
+	Net.message.disconnect(m._on); Voice.muted = {}; m.free()
 ## Somebody else has the port: the next one will do, and a guest comes in all the same. What is no matter of ports fails the test, once.
 func test_port_taken() -> void:
 	var was: bool = Settings.temp; Settings.temp = true; var New: GDScript = load("res://scripts/net.gd"); var other := PacketPeerUDP.new(); var said := []; var no := func(c: bool, what: String) -> void: said.append([c, what])

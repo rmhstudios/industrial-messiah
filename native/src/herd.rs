@@ -288,9 +288,9 @@ impl Herd {
     fn follow(&self, g: &impl Ground, dt: f32, b: &mut Beast) {
         let f = self.field.folk.iter().find(|f| f.peer == b.owner && f.foot); let (n, run) = (self.field.n, self.sorts[b.kind].run); let abed = b.bed.is_some_and(|q| off(b.p, q) < 0.5);
         if b.up < 2.5 && !abed && g.built(b.p) { b.p = out(g, b.p); b.up = 0.0; } // somebody built on top of it
-        if f.is_none() { b.errand = None; } // and nobody waits for what it was sent for
+        if f.is_none() && b.owner > 0 { b.errand = None; } // and nobody waits for what it was sent for. Below 0: the ark has called it, it belongs to nobody
         if let Some((to, stay)) = b.errand {
-            let d = off(b.p, to); let pace = run.max(10.0);
+            let d = off(b.p, to); let pace = if b.owner < 0 { WALKS_IN } else { run.max(10.0) };
             if stay > 0.0 && d > if b.bird() { CIRCLE + 0.5 } else { 1.0 } && !b.back { if b.bird() { b.lift(ALOFT, dt); } if !self.toward(g, dt, b, to, pace, to, 0.0) { return; } }
             b.back = true; b.errand = if stay > dt { Some((to, stay - dt)) } else { None }; b.best = f32::MAX; b.stuck = 0.0;
             if b.bird() { let w = turned(way(to, b.p), pace * 0.5 * dt / CIRCLE); let q = on(to, w, CIRCLE); b.lift(ALOFT, dt); b.face(way(b.p, q), dt); b.p = q; b.gait_at(pace, STAND); } else { b.gait = GRAZE; } return;
@@ -390,6 +390,7 @@ impl NativeHerd {
 /// Length of the legs of each kind, half the distance between front and hind legs, half that between left and right, as in tools/blender/eden.py. Metres.
 const BUILD: [[f32; 3]; 8] = [[0.27, 0.17, 0.09], [0.72, 0.36, 0.12], [0.22, 0.17, 0.06], [0.13, 0.10, 0.05], [0.07, 0.04, 0.03], [0.10, 0.05, 0.04], [0.62, 0.36, 0.13], [0.46, 0.38, 0.14]];
 const BEHIND: f64 = 0.25; const POSE: f32 = 0.35; // seconds: how late they are shown, how long a change of pose takes
+const WALKS_IN: f32 = 3.0; // m/s of those the ark has called
 const FORGET: f64 = 1.0; const SILENT: f64 = 2.0; // seconds after which nobody believes in one that is not told of any more, and in all of them when nothing is told
 const LEAP: f32 = 7.0; // metres in one step: it was set down there
 /// The same between two rows that lie so many seconds apart.

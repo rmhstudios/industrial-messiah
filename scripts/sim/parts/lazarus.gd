@@ -34,8 +34,10 @@ func lay(p: Sim.P) -> bool:
 	_give_up(); return false
 ## On the ground or on the deck, beside whatever is built there. The deck takes them along.
 func _rest(p: Sim.P) -> bool:
-	var was := p.deck if p.on else p.pos; if p.on: p.deck = s.parts.village.deck.rest(p.deck); p.pos = s.seat_pos(p); return not was.is_equal_approx(p.deck)
-	p.pos = s._unbuilt(p.pos); return not was.is_equal_approx(p.pos)
+	if Village.up(p): var was := p.deck; p.deck = s.parts.village.deck.rest(p.deck); p.pos = s.seat_pos(p); return not was.is_equal_approx(p.deck)
+	if p.on: return false
+	var at := s._unbuilt(p.pos); if Vector2(at.x - p.pos.x, at.z - p.pos.z).length() < 0.01 and absf(at.y - p.pos.y) < (0.01 if s.fac.water == -INF else 0.25): return false   # the flood lifts them all the time
+	p.pos = at; return true
 func _tell(p: Sim.P) -> void: s.emit.call("laid", [p.peer, p.deck, p.on] if p.on else [p.peer, p.pos], 0)
 func _give_up() -> void: for k: int in bodies.keys(): shorten(s.players[k])
 ## No body any more: up as early as ever, counted from when they fell, and the pack is lost.

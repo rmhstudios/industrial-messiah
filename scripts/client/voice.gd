@@ -17,17 +17,23 @@ func _opts() -> void:
 	var i := AudioServer.get_bus_index("Voice"); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(Settings.v.voice_vol, 0.0001)))
 	if _dev != Settings.v.mic: _dev = Settings.v.mic; shut(); trouble = ""; _fail = 0.0
 	if _mode != Settings.v.voice: _mode = Settings.v.voice; if w: Net.listen(_mode > 0)
-func enter(world: World) -> void: w = world; _glow = {}; ears = []; muted = {}; _mode = Settings.v.voice; Net.listen(_mode > 0)
+## From one garden into the next people go on talking, and until that stands everybody is heard on the wind. Who listens and whom you do not want to hear stays.
+var over := false: set = _over
+func _over(x: bool) -> void:
+	over = x; if not x and w == null: _end()
+func enter(world: World) -> void:
+	w = world; _glow = {}; if not over: ears = []; muted = {}
+	over = false; _mode = Settings.v.voice; Net.listen(_mode > 0)
 func leave(world: World) -> void:
-	if w != world: return
-	w = null; ears = []; shut(); for s in slots: s.stop()
+	if w == world: w = null; if not over: _end()
+func _end() -> void: ears = []; shut(); for s in slots: s.stop()
 func _on(m: String, d: Variant) -> void:
-	if m != "ears" or w == null: return
-	ears = d; if company() and _mode == 1 and not "voice" in Settings.profile.tips: Settings.profile.tips.append("voice"); Settings.save(); w.hud.toast("Hold {talk} to talk")
+	if m != "ears" or w == null and not over: return
+	ears = d; if w and company() and _mode == 1 and not "voice" in Settings.profile.tips: Settings.profile.tips.append("voice"); Settings.save(); w.hud.toast("Hold {talk} to talk")
 
 # ---------------------------------------------------------------- speaking
 ## Is anyone there who would hear me?
-func company() -> bool: return w != null and Net.online and _mode > 0 and ears.any(func(id): return id != w.my_id)
+func company() -> bool: return (w != null or over) and Net.online and _mode > 0 and ears.any(func(id): return id != Net.my_id())
 func pressed() -> bool:
 	if Pad.held("talk"): return true
 	var f := get_viewport().gui_get_focus_owner(); return not f is LineEdit and (Input.is_physical_key_pressed(KEY_N) or Input.is_mouse_button_pressed(MOUSE_BUTTON_XBUTTON1))
@@ -77,7 +83,7 @@ func swap_tongue() -> void:
 
 # ---------------------------------------------------------------- hearing
 func hear(id: int, b: PackedByteArray) -> void:
-	if w == null or _mode == 0 or muted.has(id) or id == w.my_id: return
+	if w == null and not over or _mode == 0 or muted.has(id) or id == Net.my_id(): return
 	var free: Slot = null
 	for i in SLOTS:
 		if slots[i].who == id: slots[i].take(id, b); return

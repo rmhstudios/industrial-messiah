@@ -12,6 +12,7 @@ tools/ready.sh                 # after adding a shader or kind of material: writ
 tools/check.sh                 # parse every script, plus lints for the dangling else trap and redundant on-screen text. ~2 s. Run after every edit
 tests/run.sh [test_name ...]   # all unit tests on all cores, about a minute. The game's rules: tests/unit.gd. What needs a world, windows, settings or the network: tests/client_test.gd
 tests/balance.sh               # campaign length for solo and groups of 2, 4 and 8, must stay 30 to 75 h
+tests/balance.sh covenants     # the second garden with each covenant, alone and as four: 30 to 90 h, none far from the others. `all`: every order of the fruit, after a change to LAND, MODS or bless
 tests/defence.sh [all]          # raids on a base nobody is at: automatic defence must hold. all: the whole table
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
 tests/tow.sh [seed ...]        # out to the lost harvester and home with it on the cable, on several worlds
@@ -24,10 +25,12 @@ tests/server.sh                # a server rests while nobody is on it and goes o
 tests/password.sh              # who does not know the password stays out, and it never crosses the network
 tests/net.sh [clients]         # dedicated server + 8 clients on a bad line, compares everyone's world
 tests/crew.sh [scene ...]      # two real clients play the scenes in tests/crew/ together, one scene after the other. LAG=75 for a bad line. New scene: see tests/crew_bot.gd
+tests/flood.sh                 # four crews let it rain and go over into the next garden: on a bad line, with one killed and one late, on a server, alone. One host is killed on the way. RUNS="crew" picks some
 tests/voice.sh                 # five games talking on a bad line, one of them floods the host
 tests/feel.sh                  # response times and smoothness on a bad line, what a player notices
 tests/frames.sh                # finds hitches: slowest frames over a huge base and what caused them
 tests/blink.sh OUT hub faces    # finds spots that blink dark or break, see docs/RENDERING.md
+tests/dye.sh                   # the dye reads exactly the pixels in the middle of the window, at every size. Needs a screen or xvfb
 tests/saves.sh                 # kills a server while it writes, fills its disk, takes files away. No world may be lost
 tests/metal.sh                 # the stand-in for Apple's shader compiler that makes Mac builds quick
 tests/discord.sh               # the Discord status in every situation, with real games and a stand-in for the app
@@ -75,6 +78,8 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | `turret`, `harpoon`, `repair` | watching eye, great bow, balm of Gilead |
 | `silo`, `sandpump`, `catapult` | granary, whelk pump, palm catapult |
 | `bag`, `bile`, `tooth` | water skin, serpent gall, serpent scale |
+| `garage` | Ark, where harvesters come from |
+| `ark`, `hatch` (part `flood`) | gopher ark, always both words |
 | `erg`, `deep` | field, deep grass |
 | `solaris`, money | talents |
 

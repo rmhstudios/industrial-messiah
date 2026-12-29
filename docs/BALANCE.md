@@ -100,6 +100,44 @@ Late stores are always full, so digging more is worth nothing by itself. That is
 
 **This is a model, not a playtest.** It is good at finding dead ends and runaway growth. It cannot say what is fun. The long waits are all late in the game. Treat the first real playtests as more important than this table.
 
+## The second garden
+
+After the flood (see "The flood" in `docs/GAME_DESIGN.md`) a garden holds 1.7 times the manna and goes by one covenant (`Data.COVENANTS`). `tests/balance.sh covenants` plays each of them, for one and for four, plain and with fruit in four orders. It fails outside 30 to 90 h, and when the average of a covenant is over 15 % from *The first garden*: then the choice is no choice. Hours to the last rank, plain and the average of those five, and how far that is from the first garden:
+
+| Garden | Alone | Four |
+|---|---|---|
+| The first garden | 39.1, 38.6, 0 % | 39.9, 39.1, 0 % |
+| Long summer | 38.7, 38.7, 0 % | 39.8, 39.0, 0 % |
+| The narrow way | 39.0, 38.5, 0 % | 39.9, 39.0, 0 % |
+| Giants in the earth | 39.4, 38.9, +1 % | 40.0, 39.3, +1 % |
+| The full ear | 37.3, 37.1, -4 % | 38.9, 38.2, -2 % |
+| Swords into plowshares | 42.9, 42.0, +9 % | 43.1, 42.4, +8 % |
+| Every man under his vine, dressed | 38.9, 38.3, +1 % | 40.0, 39.2, 0 % |
+| Tongues of fire | 38.8, 38.2, -1 % | 39.9, 39.1, 0 % |
+| *Dressed* | 38.7, 38.0, -1 % | 40.2, 39.3, +1 % |
+| *Gold* | 38.4, 37.4, -3 % | 38.8, 38.1, -3 % |
+
+The last two rows are no covenants. *Dressed* is the first garden with `land=dress`, which *Every man under his vine* is measured against, since it is played that way. *Gold* is the first garden with 38000 talents in the pocket: two stacks of living water, the dearest goods that fit into one place, sold at the full price. The dearest goods in all eight places are 113000, and with that (`gold=113000`) it is 1 % shorter still.
+
+Would anybody choose it?
+
+| Covenant | Who takes it, and why |
+|---|---|
+| Long summer | Who builds more than they fight. Sunflowers give half as much again and no storm stops them, but storms no longer grow the fields either |
+| The narrow way | Who wants a railway. Machines side by side and chariots between them, and streams only where they must be. The hours are the same, the base is another one |
+| Giants in the earth | Who likes serpents. A basket of scales is worth twice as much from then on, and every quarter of an hour something old comes by that wants the harvesters |
+| The full ear | Who wants few ways and full loads. With four fields fewer to buy and to walk to it is the shortest, by a little, but the second charter comes late and there is seldom another field to go to |
+| Swords into plowshares | Who has had enough of raids, or plays with children. It is the longest: a tenth off every price costs more than the time that raids take. That is the price of peace |
+| Every man under his vine | Who dresses the land anyway, and they lose nothing by it. Not for whoever subdues it. Fields twice as soon back are felt after the last rank, not on the way there |
+| Tongues of fire | Who likes a large factory. Late in a campaign fields and hands are short, not machines, so the fifth is felt in the middle and the power bill always |
+| The first garden | Who liked it as it was. Nothing to remember and nothing to pay |
+
+Two have other numbers than they were given at first. *Swords into plowshares* took a third off every price and was 30 % longer than all others, with a quarter off 21 %, with a fifth 17 %, with nothing off 2 %. *Every man under his vine* healed only the land. That settles where it always does, just sooner, so the covenant cost something and gave nothing.
+
+One row plays alone with `tests/balance_sim.gd -- 1 players=4 reserve=3.4 covenant=swords`. `gold=38000` is what they bring along, `storms=1` lets the bot feel storms, which it leaves out elsewhere (hardly any difference), and any key of `MODS` overrides that of the covenant: `price=0.8`.
+
+The 60 minutes that no early wait may pass do not count here: whoever makes a covenant has stayed already. What the model believes and does not measure: raids take 6 % of everybody's time from rank 3 on (`RAIDS`, from the length of the fights in `tests/raid.sh`) and leave half of the income beside the market (`SALVAGE`), old serpents that roam cost 2 % (`HUNTED`). Of what *Giants in the earth* gives it knows only the scales it breeds itself, late and few, and none from the serpents that roam: the 1 % in the table is what they cost, not what they bring. It does not play the narrow way with chariots, it only pays more for streams.
+
 ## Defence
 
 Nobody should have to stand guard. `tests/defence.sh` raids a base that nobody is at: 40 smelters and 12 turbines, with its defences around them. `all` prints this table. Buildings lost, on average over four raids, by rank and by what defends:
@@ -128,6 +166,7 @@ At 52 the whole base is gone. Two turrets are enough for the first raids, more t
 | What a forbidden fruit is worth | `gain` in `FRUIT.gifts`. Dominion, Lightness, Increase and Husbandry hardly move the hours |
 | Resting every seventh day | `rest` and `bless` in `SABBATH`. The hours hardly feel either |
 | Plagues | `every` in `PLAGUE`. The hours hardly feel them, but a pay for them they would |
+| What a covenant is worth | its row in `COVENANTS`, and its `say` with it |
 | What living and withered land give | `LAND`: `more` and `fast` for machines, `lily` for water and wind, `field`, `pilgrims`. How soon it comes and goes: `heal`, `wither`, `grove`, `smoke` |
 | Pace of one phase | that rank's `pct`, the `cost` of its tech |
 | Harvesters against factory | `HARVESTER_GROWTH`, the `value` of refined goods |

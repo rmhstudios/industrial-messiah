@@ -192,7 +192,7 @@ class Ground extends Control:
 		draw_rect(Rect2(0, 0, 14, 14), GROWN); if alive: return
 		for q in [[0, 7, 7, 0], [7, 14, 14, 7]]: draw_line(Vector2(q[0], q[1]), Vector2(q[2], q[3]), STRAW, 4.0)
 class Switch extends Control:
-	var on := false; var k := 0.0; var f: Callable
+	var on := false; var k := 0.0; var f: Callable; var sure := false   ## sure: what it does cannot be undone, so a controller turns it by its button alone, and left and right only go on
 	func _init() -> void: custom_minimum_size = Vector2(46, 26); size_flags_vertical = Control.SIZE_SHRINK_CENTER; mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	func _gui_input(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: flip()
 	func flip() -> void: on = not on; Sfx.play("click"); create_tween().tween_method(func(x: float): k = x; queue_redraw(), k, float(on), 0.16); f.call(on)

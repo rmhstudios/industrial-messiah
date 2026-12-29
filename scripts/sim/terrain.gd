@@ -31,14 +31,22 @@ static func of(s: int) -> Terrain:
 		if _cache.size() > 2: _cache.clear()
 		_cache[s] = Terrain.new(s)
 	return _cache[s]
+static var _soon := []             ## [seed, NativeTerrain at work]
+## Begins to make a planet that will be wanted later, on a thread, so that `of` is quick by then. Asked as often as you like. Not on the
+## WorkerThreadPool: native classes live on the main thread alone, so the thread is a native one, see `NativeTerrain::begin`.
+static func ahead(s: int) -> void:
+	if _cache.has(s) or _soon and _soon[0] == s: return
+	var n := NativeTerrain.new(); n.begin.callv(_plan(s)); _soon = [s, n]
+static func _outpost(i: int) -> Vector2: var d: Dictionary = Data.ERGS[i]; return Data.erg_center(i).normalized() * (float(d.dist) - float(d.r) - OUTPOST_R - 12.0) if i > 0 else Vector2.ZERO
+## What `NativeTerrain::generate` takes.
+static func _plan(s: int) -> Array:
+	var e := PackedFloat32Array(); for i in Data.ERGS.size(): var c := Data.erg_center(i); var o := _outpost(i); e.append_array([c.x, c.y, float(Data.ERGS[i].r), o.x, o.y])
+	return [s, Data.PLATEAU_R, PLATEAU_H, OUTPOST_R, e]
 
 func _init(s := 1) -> void:
-	seed = s; var e := PackedFloat32Array()
-	for i in Data.ERGS.size():
-		var c := Data.erg_center(i); var d: Dictionary = Data.ERGS[i]
-		outposts.append(c.normalized() * (float(d.dist) - float(d.r) - OUTPOST_R - 12.0) if i > 0 else Vector2.ZERO)
-		e.append_array([c.x, c.y, float(d.r), outposts[i].x, outposts[i].y])
-	nat.generate(s, Data.PLATEAU_R, PLATEAU_H, OUTPOST_R, e)
+	seed = s; for i in Data.ERGS.size(): outposts.append(_outpost(i))
+	if _soon and _soon[0] == s: nat = _soon[1]; _soon = []
+	nat.generate.callv(_plan(s))
 	_place_ores()
 	landmarks = {
 		peak = nat.peak(), duck = outposts[4] + Vector2(27, 9), pyramid = Data.erg_center(3) + Vector2.from_angle(1.9) * 172.0,

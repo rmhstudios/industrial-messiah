@@ -58,6 +58,8 @@ func map_side(_v: VBoxContainer) -> void: pass
 
 ## Who else bends the grass near c: x, y, z of their feet and metres around them, the nearest first. There is room for twelve altogether, people and vehicles take eight at most.
 func treads(_c: Vector3) -> PackedVector4Array: return PackedVector4Array()
+## Something of yours stands there: where somebody of radius r ends up who comes to p. Asked after what grows, for everyone who walks here.
+func round(p: Vector2, _r: float) -> Vector2: return p
 ## How many times as fast you run.
 func pace() -> float: return 1.0
 

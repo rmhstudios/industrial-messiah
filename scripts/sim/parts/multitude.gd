@@ -39,7 +39,7 @@ func _settle(n: int) -> void:
 # ---------------------------------------------------------------- whom they look up to
 ## What a deed gives beyond the top is taken from whoever else has some. Otherwise nobody could get past somebody who keeps near it.
 func praise(name: String, n: float) -> void:
-	if name == "": return
+	if name == "" or s.ending(): return   # their garden goes under, and in the next one they know nobody yet
 	var to: float = love.get(name, 0.0) + n; love[name] = clampf(to, -M.top, M.top); var over: float = to - M.top; if over <= 0.0: return
 	for o: String in love: if o != name and love[o] > 0.0: love[o] = maxf(0.0, love[o] - over)
 func _named(name: String) -> Sim.P:
@@ -108,12 +108,12 @@ func _walk() -> void:
 	var foes := _foes(); for q in foes: if NativeFoes.nearest(shrines, q, M.alarm) >= 0: _calm = CALM; break
 	alarm = _calm > 0.0; var p: Sim.P = s.players.get(lead)
 	if lead:
-		if p == null or p.name != best: _end(0.0)
+		if p == null or p.name != best or s.ending(): _end(0.0)
 		elif dark: pass   # they see neither whom they follow nor any danger, and stand there until it is light
 		elif s.time - since >= M.time - 0.001: _end(M.rest)
 		elif alarm or not _leads(p, foes): _end(M.pause)
 		elif not _above(p): _join(p)
-	if lead == 0 and best != "" and _rest <= 0.0 and not alarm and not dark:
+	if lead == 0 and best != "" and _rest <= 0.0 and not alarm and not dark and not s.ending():
 		p = _named(best); if p and _leads(p, foes): _join(p); if from: lead = p.peer; since = s.time; _haul = 0.0; _way = PackedVector2Array([p.p2(), p.p2() + Vector2(sin(p.yaw), cos(p.yaw)) * STEP])
 	_tell()
 func _end(rest: float) -> void: _way.clear(); lead = 0; since = 0.0; _with = []; from = PackedInt32Array(); _rest = maxf(_rest, rest)
@@ -165,11 +165,17 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "feed": return false
 	var b: Factory.B = s.fac.all.get(a[0]) if a and a[0] is int else null
 	if b == null or b.type != "shrine" or p.dead > 0.0 or not s.afoot(p) or p.on or Factory.gap(b, p.p2()) > (12.0 if s.trust else 6.0): return true
+	if s.ending(): s.toast("Nobody eats while the waters rise", "bad", p.peer); return true
 	if b.id not in _ids: _gather()   # it may have been built just now
 	if b.id not in _ids: s.toast("Nobody is here to eat until the land lives again", "bad", p.peer); return true
 	if s.time - _fed.get(b.id, -INF) < M.fed: s.toast("They have eaten", "bad", p.peer); return true
 	var cost := {canned = M.feed}; if not s.can_afford(cost): s.toast("Not enough pots of manna", "bad", p.peer); return true
 	s.pay(cost); _fed[b.id] = s.time; s.toast("%s fed the multitude" % p.name, "faith"); s.happen("fed", p.name); _tell(); return true
+
+# ---------------------------------------------------------------- into the next garden
+## Those at the cottage may come along again, too.
+func cargo() -> Array: _gather(); return _ids.map(func(i): return {kind = "pilgrim", id = str(i), name = "Ten pilgrims", icon = "shrine", data = null})
+func unload(_r: Dictionary) -> void: home = mini(home + int(M.each), SHOWN)
 
 # ---------------------------------------------------------------- told and kept
 ## [how many are seen, `shrines`, `lead`, `from`, `since`, what time it is, `alarm`, ids of the shrines that have eaten, `behind`, `dark`]

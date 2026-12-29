@@ -18,7 +18,7 @@ var _own := []
 func _rides(b, g: int, id: int, drive: Callable) -> void:
 	await b.until(func(): return b.w.ents.people[g].on == id, 3, "the guest to be seen on it"); await b.wait(0.4); _own.clear(); var t0: float = b.t; var q: Sim.P = b.sim.players[g]; var p: Player = b.w.player
 	await b.until(func():
-		drive.call(); if q.on == id: _own.append([p._clock, b.w.ents.people[g].at])
+		drive.call(); if q.on == id: _own.append([p.clock, b.w.ents.people[g].at])
 		return b.t - t0 > 10.0 or q.on != id, 15, "ten seconds"); b.ok(q.on == id, "the guest sits there"); b.mark("driven")
 ## Where the driver saw them, and where they were themselves at that moment. `blind`: the limit for pictures in which they heard nothing from the
 ## driver, see `silences`. A wheel of eyes flies 40 m/s, so it is further off then.

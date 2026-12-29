@@ -62,7 +62,7 @@ pub struct NativeFactory {
     b: Vec<Bld>, id_of: Vec<i64>, entry: Vec<bool>, rrs: Vec<u8>, slot_of: FxHashMap<i64, u32>, mach_of: Vec<u32>, free: Vec<u32>, live: Vec<bool>, slow: Vec<f32>,
     m: Vec<Mach>, tiles: FxHashMap<(i32, i32), u32>, order: Vec<u32>, topo: bool, recipes: Vec<Recipe>, items: usize,
     walls: FxHashMap<(i32, i32, bool), Wall>, wall_of: FxHashMap<i64, (i32, i32, bool)>, rooms: Rooms, groves: Vec<(f32, f32)>, blocks: Blocks,
-    storage: Vec<i32>, no: Vec<bool>, cap: i32, made: Vec<i64>, sold: Vec<i32>, spice: Option<Gd<NativeSpice>>,
+    dearer: f32, storage: Vec<i32>, no: Vec<bool>, cap: i32, made: Vec<i64>, sold: Vec<i32>, spice: Option<Gd<NativeSpice>>,
     #[var] version: i64, #[var] gen_kw: f32, #[var] draw_kw: f32, #[var] sat: f32, #[var] raw_item: i64, #[var] wet_item: i64, #[var] auto_sold: i64,
     base: Base<RefCounted>,
 }
@@ -202,7 +202,7 @@ impl NativeFactory {
                 k => if m.power > 0.0 { g += m.power } else if m.power < 0.0 { d -= m.power * if m.active || k == Kind::Other { 1.0 } else { 0.2 } },
             }
         }
-        self.gen_kw = g; self.draw_kw = d; self.sat = if d <= g { 1.0 } else { (g / d).max(0.12) }; let l = (d / g.max(1.0)).clamp(0.0, 1.0);
+        d *= 1.0 + self.dearer; self.gen_kw = g; self.draw_kw = d; self.sat = if d <= g { 1.0 } else { (g / d).max(0.12) }; let l = (d / g.max(1.0)).clamp(0.0, 1.0);
         for m in &mut self.m { m.load = l; }
     }
     fn craft(&mut self, mi: usize, dt: f32) {
@@ -306,6 +306,8 @@ impl NativeFactory {
     #[func] fn set_filter(&mut self, id: i64, item: i64) { if let Some(&s) = self.slot_of.get(&id) { self.b[s as usize].filter = item as u8; } }
     /// A port leaves this many of its item in the hub.
     #[func] fn set_keep(&mut self, id: i64, n: i64) { if let Some(m) = self.mach(id) { self.m[m].cap = n.max(0) as i32; } }
+    /// All of it asks for so many times the power.
+    #[func] fn draw_by(&mut self, f: f32) { self.dearer = f - 1.0; }
     #[func] fn set_recipe(&mut self, id: i64, r: i64) { if let Some(m) = self.mach(id) { let m = &mut self.m[m]; m.recipe = r as i32; m.busy = false; m.acc = 0.0; m.luck = 0.0; m.inv.iter_mut().for_each(|v| *v = 0); } }
     #[func] fn inv(&self, id: i64) -> PackedInt32Array { self.mach(id).map_or(PackedInt32Array::new(), |m| PackedInt32Array::from(self.m[m].inv.clone())) }
     #[func] fn out(&self, id: i64) -> PackedInt32Array { self.mach(id).map_or(PackedInt32Array::new(), |m| PackedInt32Array::from(self.m[m].out.clone())) }

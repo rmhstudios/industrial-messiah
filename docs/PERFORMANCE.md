@@ -47,6 +47,8 @@
 
 `tests/frames.sh --deck` puts a Behemoth on its way under that flight, with 60 pieces and seven people walking about on its deck.
 
+`tests/frames.sh --flood x` lets the water rise under it, with rain and the ark: 99.9 % of the frames under 15 ms, the worst 18.6. Without a flood its feature returns after a few comparisons, and the same flight takes no longer than before there was one.
+
 `tests/frames.sh --lay` does the same with a tablet of 1024 pieces, a closed hall full of shelves among them: it hangs for five seconds and moves on by a tile every five frames, is laid and taken back. 99.9 % of the frames take 12.1 ms at most, 8.8 ms without it. That is the time of the scripts without drawing, and on free ground. `--hole` leaves a stream in the hall, so that it cannot be closed and 291 pieces are left out. The run fails when not all that can stand was laid, or not all of it taken back. Hanging it asks about 96 pieces a frame or for 1.5 ms (`SLICE`, `SLICE_US`). The host asks about 256 a tick and builds 64 (`Data.TABLET.ask`, `tick`). Asked in one go, a full one stopped the host's picture for 18 ms. A tick also stops asking after 4 ms (`patience`). `Factory.indoors` remembers its answer for the whole room, open or closed: a large hall that one stream kept open took 100 ms before.
 
 | Script time, 4-core cloud machine | 0.1.0 | 0.2.0 |

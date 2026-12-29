@@ -131,6 +131,11 @@ func _wind_back() -> void:
 	for id in guns: var q: Dictionary = guns[id]; q.shot -= WIND_BACK; q.since -= WIND_BACK; _aim(id)
 	for id in thrown: thrown[id] -= WIND_BACK; _aim(id)
 	for id in doors: doors[id].a -= WIND_BACK; _aim(id)
+## Somebody else draws this one, where it is not on the ground: here it is as small as nothing from now on.
+func hide_away(b: Factory.B) -> void:
+	if not b.data.has("xf") or young.has(b.id) or (b.data.xf as Transform3D).basis.x.length_squared() < 1e-6: return
+	var x: Transform3D = b.data.xf; b.data.xf = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1e-4), x.origin)
+	for c: Dictionary in cells.values(): var i: int = c.ids.find(b.id); if i >= 0: c.xf[i] = b.data.xf; _write(c, i, false)
 func _write(c: Dictionary, i: int, count: bool) -> void:
 	var on := _state(c.ids[i])
 	for p in c.nodes.size(): var m: MultiMesh = c.nodes[p].multimesh; m.set_instance_transform(i, c.xf[i] * c.parts[p].xf); m.set_instance_custom_data(i, on if p != c.get("own", -1) else _own(c.ids[i])); if count: m.visible_instance_count = mini(c.ids.size(), c.cap)

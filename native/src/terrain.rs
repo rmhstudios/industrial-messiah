@@ -9,14 +9,17 @@ pub const STEP: f32 = 2.0;
 pub const HALF: f32 = 1024.0;
 
 struct Erg { c: (f32, f32), r: f32, out: (f32, f32) }
+impl Erg { fn all(a: &PackedFloat32Array) -> Vec<Erg> { a.as_slice().chunks(5).map(|c| Erg { c: (c[0], c[1]), r: c[2], out: (c[3], c[4]) }).collect() } }
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeTerrain {
     pub h: Vec<f32>,
     pub rock: Vec<u8>,
+    ahead: Option<std::thread::JoinHandle<Land>>,
     base: Base<RefCounted>,
 }
+type Land = (Vec<f32>, Vec<u8>);
 
 fn dist(ax: f32, ay: f32, b: (f32, f32)) -> f32 { ((ax - b.0).powi(2) + (ay - b.1).powi(2)).sqrt() }
 
@@ -63,72 +66,84 @@ fn chunk(h: &[f32], rock: &[u8], gx: i64, gz: i64, cells: i64, stride: i64) -> C
     (v, no, co)
 }
 
+/// Heights and rock of a whole planet.
+fn land(seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, e: &[Erg], all_cores: bool) -> Land {
+    let s = (seed as i32).wrapping_mul(31);
+    let warp = Noise::new(s + 1, 0.0021, 2); let ridge = Noise::new(s + 2, 0.011, 2); let dune = Noise::new(s + 3, 0.0034, 2);
+    let fine = Noise::new(s + 4, 0.045, 2); let rk = Noise::new(s + 5, 0.012, 4); let mesa = Noise::new(s + 6, 0.0032, 2); let cut = Noise::new(s + 7, 0.017, 3);
+    // Water that is long gone cut gullies into every cliff. Hard layers stand out as ledges.
+    let gully = |x: f32, z: f32| { let g = 1.0 - cut.at(x, z).abs(); g * g * g * g };
+    let ledges = |h: f32, step: f32, k: f32| { let u = h / step; lerp(h, (u.floor() + smooth(0.62, 0.98, u - u.floor())) * step, k) };
+    let cliff = |t: f32| 0.24 * smooth(0.0, 0.55, t) + 0.60 * smooth(0.42, 0.70, t) + 0.16 * smooth(0.66, 1.0, t);
+    let row = |j: usize| -> Land {
+        let z = j as f32 * STEP - HALF; let mut hs = vec![0f32; N]; let mut rs = vec![0u8; N];
+        for i in 0..N {
+            let x = i as f32 * STEP - HALF; let d = (x * x + z * z).sqrt();
+            // Two crossing dune trains. Long windward slopes, sharp slip faces, crests that wander and fade.
+            let w = warp.at(x, z) * 120.0; let mut y = 0.0;
+            for (dx, dz, len, amp) in [(0.86f32, 0.51f32, 112.0f32, 1.0f32), (0.98, -0.19, 47.0, 0.30)] {
+                let u = (x * dx + z * dz + w * (0.6 + amp * 0.4)) / len; let f = u - u.floor();
+                let c = if f < 0.74 { f / 0.74 } else { (1.0 - f) / 0.26 };
+                let c = if f < 0.74 { c * c * (3.0 - 2.0 * c) * 0.55 + c * 0.45 } else { c * c * (3.0 - 2.0 * c) };
+                let fade = 0.25 + 0.75 * smooth(-0.55, 0.35, dune.at(x * 1.7 + 300.0 * amp, z * 1.7));
+                y += c * amp * fade * 13.0;
+            }
+            y *= lerp(0.45, 1.25, smooth(150.0, 700.0, d));
+            y += dune.at(x + 900.0, z) * 9.0 + ridge.at(x, z) * 0.9;
+            let mut rm = 0f32;
+            let m = mesa.at(x + 5000.0, z - 3000.0);
+            if m > 0.28 && d > plateau_r + 25.0 {
+                let mut ms = ((m + rk.at(x, z) * 0.12 - gully(x, z) * 0.052 - 0.395) / 0.115).clamp(0.0, 1.0);
+                if ms > 0.0 {
+                    ms *= smooth(plateau_r + 25.0, plateau_r + 80.0, d);
+                    for (k, g) in e.iter().enumerate() {
+                        ms *= smooth(g.r * 1.02, g.r * 1.02 + 50.0, dist(x, z, g.c));
+                        if k > 0 { ms *= smooth(outpost_r + 10.0, outpost_r + 45.0, dist(x, z, g.out)); }
+                    }
+                    // terraced sandstone with undercut-looking strata
+                    let l = (0.5 + 0.5 * rk.at(x * 0.4, z * 0.4)) * 46.0 + 20.0;
+                    y += ledges(cliff(ms) * l + ms * rk.at(x * 3.0, z * 3.0) * 3.0, 5.5, 0.72).max(0.0) - ms * gully(x * 2.1, z * 2.1) * 3.4; rm = rm.max(smooth(0.05, 0.4, ms));
+                }
+            }
+            let edge = x.abs().max(z.abs());
+            if edge > 890.0 {
+                let wl = ((edge + rk.at(x, z) * 45.0 - gully(x, z) * 34.0 - 928.0) / 72.0).clamp(0.0, 1.0);
+                let mut hh = 80.0 + 48.0 * rk.at(x * 0.7, z * 0.7); hh += gully(x * 0.6 + 40.0, z * 0.6) * -22.0;
+                y += ledges(cliff(wl) * hh, 8.5, 0.70) - wl * gully(x * 2.1, z * 2.1) * 5.0; rm = rm.max(smooth(0.03, 0.3, wl));
+            }
+            let mut flat = 0f32;
+            if d < plateau_r + 32.0 {
+                let pn = rk.at(x * 1.4, z * 1.4) * 10.0; flat = 1.0 - smooth(plateau_r - 22.0, plateau_r + 14.0, d + pn);
+            }
+            for (k, g) in e.iter().enumerate() {
+                if k == 0 { continue; }
+                let od = dist(x, z, g.out);
+                if od < outpost_r + 30.0 { let pn = rk.at(x * 1.4, z * 1.4) * 5.0; flat = flat.max(1.0 - smooth(outpost_r - 6.0, outpost_r + 18.0, od + pn)); }
+            }
+            if flat > 0.0 { y = lerp(y, plateau_h, flat); rm = rm.max(smooth(0.25, 0.6, flat)); }
+            y += fine.at(x, z) * 0.16 * (1.0 - flat);
+            hs[i] = y; rs[i] = (rm.clamp(0.0, 1.0) * 255.0) as u8;
+        }
+        (hs, rs)
+    };
+    let rows: Vec<Land> = if all_cores { (0..N).into_par_iter().map(row).collect() } else { (0..N).map(row).collect() };
+    let mut out = (Vec::with_capacity(N * N), Vec::with_capacity(N * N)); for (a, b) in rows { out.0.extend(a); out.1.extend(b); }
+    out
+}
+
 #[godot_api]
 impl NativeTerrain {
     /// ergs: flat [x, z, radius, outpost_x, outpost_z] per erg. The first erg has no outpost.
     #[func]
     fn generate(&mut self, seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, ergs: PackedFloat32Array) {
-        let e: Vec<Erg> = ergs.as_slice().chunks(5).map(|c| Erg { c: (c[0], c[1]), r: c[2], out: (c[3], c[4]) }).collect();
-        let s = (seed as i32).wrapping_mul(31);
-        let warp = Noise::new(s + 1, 0.0021, 2); let ridge = Noise::new(s + 2, 0.011, 2); let dune = Noise::new(s + 3, 0.0034, 2);
-        let fine = Noise::new(s + 4, 0.045, 2); let rk = Noise::new(s + 5, 0.012, 4); let mesa = Noise::new(s + 6, 0.0032, 2); let cut = Noise::new(s + 7, 0.017, 3);
-        // Water that is long gone cut gullies into every cliff. Hard layers stand out as ledges.
-        let gully = |x: f32, z: f32| { let g = 1.0 - cut.at(x, z).abs(); g * g * g * g };
-        let ledges = |h: f32, step: f32, k: f32| { let u = h / step; lerp(h, (u.floor() + smooth(0.62, 0.98, u - u.floor())) * step, k) };
-        let cliff = |t: f32| 0.24 * smooth(0.0, 0.55, t) + 0.60 * smooth(0.42, 0.70, t) + 0.16 * smooth(0.66, 1.0, t);
-        let rows: Vec<(Vec<f32>, Vec<u8>)> = (0..N).into_par_iter().map(|j| {
-            let z = j as f32 * STEP - HALF; let mut hs = vec![0f32; N]; let mut rs = vec![0u8; N];
-            for i in 0..N {
-                let x = i as f32 * STEP - HALF; let d = (x * x + z * z).sqrt();
-                // Two crossing dune trains. Long windward slopes, sharp slip faces, crests that wander and fade.
-                let w = warp.at(x, z) * 120.0; let mut y = 0.0;
-                for (dx, dz, len, amp) in [(0.86f32, 0.51f32, 112.0f32, 1.0f32), (0.98, -0.19, 47.0, 0.30)] {
-                    let u = (x * dx + z * dz + w * (0.6 + amp * 0.4)) / len; let f = u - u.floor();
-                    let c = if f < 0.74 { f / 0.74 } else { (1.0 - f) / 0.26 };
-                    let c = if f < 0.74 { c * c * (3.0 - 2.0 * c) * 0.55 + c * 0.45 } else { c * c * (3.0 - 2.0 * c) };
-                    let fade = 0.25 + 0.75 * smooth(-0.55, 0.35, dune.at(x * 1.7 + 300.0 * amp, z * 1.7));
-                    y += c * amp * fade * 13.0;
-                }
-                y *= lerp(0.45, 1.25, smooth(150.0, 700.0, d));
-                y += dune.at(x + 900.0, z) * 9.0 + ridge.at(x, z) * 0.9;
-                let mut rm = 0f32;
-                let m = mesa.at(x + 5000.0, z - 3000.0);
-                if m > 0.28 && d > plateau_r + 25.0 {
-                    let mut ms = ((m + rk.at(x, z) * 0.12 - gully(x, z) * 0.052 - 0.395) / 0.115).clamp(0.0, 1.0);
-                    if ms > 0.0 {
-                        ms *= smooth(plateau_r + 25.0, plateau_r + 80.0, d);
-                        for (k, g) in e.iter().enumerate() {
-                            ms *= smooth(g.r * 1.02, g.r * 1.02 + 50.0, dist(x, z, g.c));
-                            if k > 0 { ms *= smooth(outpost_r + 10.0, outpost_r + 45.0, dist(x, z, g.out)); }
-                        }
-                        // terraced sandstone with undercut-looking strata
-                        let l = (0.5 + 0.5 * rk.at(x * 0.4, z * 0.4)) * 46.0 + 20.0;
-                        y += ledges(cliff(ms) * l + ms * rk.at(x * 3.0, z * 3.0) * 3.0, 5.5, 0.72).max(0.0) - ms * gully(x * 2.1, z * 2.1) * 3.4; rm = rm.max(smooth(0.05, 0.4, ms));
-                    }
-                }
-                let edge = x.abs().max(z.abs());
-                if edge > 890.0 {
-                    let wl = ((edge + rk.at(x, z) * 45.0 - gully(x, z) * 34.0 - 928.0) / 72.0).clamp(0.0, 1.0);
-                    let mut hh = 80.0 + 48.0 * rk.at(x * 0.7, z * 0.7); hh += gully(x * 0.6 + 40.0, z * 0.6) * -22.0;
-                    y += ledges(cliff(wl) * hh, 8.5, 0.70) - wl * gully(x * 2.1, z * 2.1) * 5.0; rm = rm.max(smooth(0.03, 0.3, wl));
-                }
-                let mut flat = 0f32;
-                if d < plateau_r + 32.0 {
-                    let pn = rk.at(x * 1.4, z * 1.4) * 10.0; flat = 1.0 - smooth(plateau_r - 22.0, plateau_r + 14.0, d + pn);
-                }
-                for (k, g) in e.iter().enumerate() {
-                    if k == 0 { continue; }
-                    let od = dist(x, z, g.out);
-                    if od < outpost_r + 30.0 { let pn = rk.at(x * 1.4, z * 1.4) * 5.0; flat = flat.max(1.0 - smooth(outpost_r - 6.0, outpost_r + 18.0, od + pn)); }
-                }
-                if flat > 0.0 { y = lerp(y, plateau_h, flat); rm = rm.max(smooth(0.25, 0.6, flat)); }
-                y += fine.at(x, z) * 0.16 * (1.0 - flat);
-                hs[i] = y; rs[i] = (rm.clamp(0.0, 1.0) * 255.0) as u8;
-            }
-            (hs, rs)
-        }).collect();
-        self.h = Vec::with_capacity(N * N); self.rock = Vec::with_capacity(N * N);
-        for (a, b) in rows { self.h.extend(a); self.rock.extend(b); }
+        let made = self.ahead.take().and_then(|a| a.join().ok());
+        (self.h, self.rock) = made.unwrap_or_else(|| { let e = Erg::all(&ergs); land(seed, plateau_r, plateau_h, outpost_r, &e, true) });
+    }
+    /// Begins that on a thread of its own, long before anybody needs it. `generate` with the same arguments then only fetches it. On one core: the
+    /// figures and the grass share the others, and a frame must not wait for a mountain.
+    #[func]
+    fn begin(&mut self, seed: i64, plateau_r: f32, plateau_h: f32, outpost_r: f32, ergs: PackedFloat32Array) {
+        let e = Erg::all(&ergs); self.ahead = Some(std::thread::spawn(move || land(seed, plateau_r, plateau_h, outpost_r, &e, false)));
     }
 
     /// How high the water stands when this share of the open ground lies under it.
@@ -280,6 +295,35 @@ impl NativeTerrain {
             r.set(ArrayType::VERTEX.ord() as usize, &PackedVector3Array::from(v).to_variant()); r.set(ArrayType::NORMAL.ord() as usize, &PackedVector3Array::from(no).to_variant());
             r.set(ArrayType::COLOR.ord() as usize, &PackedColorArray::from(co).to_variant()); r.set(ArrayType::INDEX.ord() as usize, &ix); r.to_variant()
         }).collect()
+    }
+    /// The middle nearest to tile `from`, up to `far` tiles away and within `edge` of the origin, around which `long` x `wide` tiles or
+    /// `wide` x `long` are rock, even to `slack` metres, not under `low` and touch none of the rectangles in `taken` (x, y, width, height):
+    /// [x, y of the first tile, 1 if it lies along x], or [].
+    #[func]
+    fn berth(&self, from: Vector2i, far: i64, edge: i64, long: i64, wide: i64, slack: f32, low: f32, taken: PackedInt32Array) -> PackedInt32Array {
+        let side = 2 * edge + 2; let at = |x: i64, y: i64| ((y + edge) * side + x + edge) as usize; let mut sum = vec![0u32; (side * side) as usize];
+        // what must not be under it, counted so that four numbers tell how much of it lies on any stretch
+        let mut bad = vec![false; sum.len()];
+        for r in taken.as_slice().chunks_exact(4) {
+            let [x, y, w, h] = [r[0] as i64, r[1] as i64, r[2] as i64, r[3] as i64];
+            for v in y.max(-edge)..(y + h).min(edge + 1) { for u in x.max(-edge)..(x + w).min(edge + 1) { bad[at(u, v)] = true; } }
+        }
+        let mid = |t: i64| (t as f32 + 0.5) * 2.0;
+        for y in -edge..=edge { let mut row = 0; for x in -edge..=edge {
+            row += (bad[at(x, y)] || !self.is_rock(mid(x), mid(y)) || self.height(mid(x), mid(y)) < low) as u32;
+            sum[at(x + 1, y + 1)] = sum[at(x + 1, y)] + row;
+        } }
+        let mut best: Option<(i64, [i32; 3])> = None;
+        for dy in (-far..=far).step_by(2) { for dx in (-far..=far).step_by(2) {
+            let d = dx * dx + dy * dy; if d > far * far || best.is_some_and(|b| d >= b.0) { continue; }
+            for (k, (w, h)) in [(wide, long), (long, wide)].into_iter().enumerate() {
+                let (x, y) = (from.x as i64 + dx - w / 2, from.y as i64 + dy - h / 2); if x < -edge || y < -edge || x + w > edge || y + h > edge { continue; }
+                if sum[at(x + w, y + h)] + sum[at(x, y)] != sum[at(x, y + h)] + sum[at(x + w, y)] { continue; }
+                let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+                if (y..y + h).all(|v| (x..x + w).all(|u| { let g = self.height(mid(u), mid(v)); lo = lo.min(g); hi = hi.max(g); hi - lo <= slack })) { best = Some((d, [x as i32, y as i32, k as i32])); break; }
+            }
+        } }
+        PackedInt32Array::from(best.map_or(vec![], |b| b.1.to_vec()))
     }
     /// First point where a ray meets the ground, or an all-INF vector.
     #[func]

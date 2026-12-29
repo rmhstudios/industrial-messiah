@@ -59,14 +59,15 @@ func _frame() -> void:
 	var beasts: Feature = w.feature("beasts"); if beasts: for q in beasts.bodies(c, 120.0): for p in Mats.model(q[0]): dyn.append([q[0] + "/" + p.name, q[1] * p.xf])
 	if w.ents.worm_mm.visible: for x: Transform3D in w.ents.worms.rings(): if x.origin.distance_to(c) < 500.0: for p in Mats.model("serpent_seg"): dyn.append(["serpent_seg/" + p.name, x * p.xf])
 	for id in w.ents.people: var p: Dictionary = w.ents.people[id]; if id != w.my_id and p.has("at") and p.at.distance_to(c) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, p.yaw), p.at)])
+	var flood: Feature = w.feature("flood"); if flood: for q in flood.bodies(): _node(dyn, q[0], q[1])
 	var many: Feature = w.feature("multitude"); if many: for x: Transform3D in many.bodies(c): dyn.append(["person/", x])
 	var me := w.player; if me.vehicle == 0 and not me.dead: dyn.append(["person/", Transform3D(Basis(Vector3.UP, me.body_yaw), me.pos)])
-	var cm := get_viewport().get_camera_3d(); fx.near_far = Vector2(cm.near, cm.far); fx.submit(_cells, names, dyn, w.sky)
+	var cm := get_viewport().get_camera_3d(); fx.near_far = Vector2(cm.near, cm.far); fx.sea = w.fac.water if not w.player.within else -INF; fx.submit(_cells, names, dyn, w.sky)
 func _node(out: Array, model: String, n: Node3D) -> void:
 	if model in Lifter.KIT: for k: Node3D in n.get_children(): out.append([model + "/" + String(k.get_meta("part", k.name)), k.global_transform]) # arms and fans are copies
 	if model in Lifter.KIT: return
 	if model == "harvester": for u in EntView.UNITS: out.append(["harvester/tread", n.global_transform * Transform3D(Basis.IDENTITY, u)])   # drawn four times
-	if known.has(model): for p in Mats.model(model): var k: Node3D = null if p.name == "tread" else n.get_node_or_null(NodePath(p.name)); if k: out.append([model + "/" + p.name, k.global_transform])
+	if known.has(model): for p in Mats.model(model): var k: Node3D = null if p.name == "tread" else n.get_node_or_null(NodePath(p.name)); if k and (k.visible or not model.begins_with("ark")): out.append([model + "/" + p.name, k.global_transform])
 ## Scenery goes over in cells of 64 m, the same ones BuildView draws. Only cells that changed are sent again.
 func _statics(c: Vector3) -> Array:
 	var out := {}; var near: Array = [[-1.0, "terrain"]]; var c2 := Vector2(c.x, c.z)

@@ -62,9 +62,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"chariot_name": c.name = free_name([named(x, c.name)], _names(list, c))
 		"chariot_orders": if x is Array: _order(c, x)
 		"chariot_cart": if x is int: _cart(p, c, signi(x))
-		"chariot_away":
-			s.refund(Data.CHARIOT.cost); for i in c.carts: s.refund(Data.CHARIOT.cart_cost)
-			_apart(c); s.toast("%s was sent away" % c.name, "info")
+		"chariot_away": sell(c); s.toast("%s was sent away" % c.name, "info")
 		"chariot_ride": if x is int and x >= 0 and (x < c.carts * 2 or x == REINS): _ride(p, c, e, x)
 		"chariot_pull": if p.on == c.id and p.seat == REINS and a.size() > 2 and (x is float or x is int) and a[2] is int: s.fac.rails.pull(c.id, x, a[2])
 		"chariot_hit": if x is bool and x: _run_over(p, c, e)
@@ -76,15 +74,15 @@ static func named(v: Variant, old: String) -> String:
 	if not v is String: return old
 	var n := Pattern.clean(v.replace("{", "").replace("}", "") + ".").trim_suffix(".").strip_edges().left(NAME).strip_edges(); return n if n else old   # the dot: `clean` has a word of its own for nothing
 ## A chariot and its first cart. `k`: what building costs just now, see `Sim.mod`.
-static func price(k: float) -> Dictionary:
-	var cost: Dictionary = Data.CHARIOT.cost.duplicate(); for i in Data.CHARIOT.cart_cost: cost[i] = cost.get(i, 0) + Data.CHARIOT.cart_cost[i]
+static func price(k: float, covenant := "") -> Dictionary:
+	var d := Data.chariot(covenant); var cost: Dictionary = d.cost.duplicate(); for i in d.cart_cost: cost[i] = cost.get(i, 0) + d.cart_cost[i]
 	return Data.scaled(cost, k)
 func _buy(p: Sim.P, b: Factory.B) -> void:
 	if b == null or b.kind != "stop" or not s.has_tech(b.def): return
-	_sync(); var d: Dictionary = Data.CHARIOT; var gap := Factory.gap(b, p.p2()); if gap > 30.0: s.toast("Go to the chariot stop, %d m away" % gap, "bad", p.peer); return
+	_sync(); var d := Data.chariot(s.covenant); var gap := Factory.gap(b, p.p2()); if gap > 30.0: s.toast("Go to the chariot stop, %d m away" % gap, "bad", p.peer); return
 	if list.size() >= d.max: s.toast("%d chariots are enough" % d.max, "bad", p.peer); return
 	var t := s.fac.stop_tile(b); if t == Vector2i.MAX: s.toast("No track before it", "bad", p.peer); return
-	var cost := price(s.mod("build_cost"))
+	var cost := price(s.mod("build_cost"), s.covenant)
 	var c: float = d.price * s.cost_mul(); if not s.can_afford(cost, c): s.toast("Not enough talents or materials", "bad", p.peer); return
 	if not s.fac.rails.put(s.next_ent, t.x, t.y, 1): s.toast("The track before it is taken. Part it with a signal lamp" if _long(t) else "The track before it is too short. It takes %d tiles to one side" % d.tiles, "bad", p.peer); return
 	s.pay(cost, c); var q := _add(free_name(Data.CHARIOT_NAMES, _names(list)), 1); s.toast("%s is ready" % q.name, "good"); s.happen("chariot_bought", p.name, [q.name])
@@ -95,18 +93,22 @@ func _long(t: Vector2i) -> bool:
 ## One that lies on the rails already, by the next number.
 func _add(name: String, carts: int) -> Dictionary:
 	var e := s.spawn("chariot", Vector2.ZERO); e.maxhp = 1.0; e.hp = 1.0; e.state = "idle"
-	var c := {id = e.id, name = name, carts = carts, load = {}, orders = [], at = 0, say = "", low = 0.0, there = false, stay = 0.0, tile = Vector2i.MAX, flow = 0.0, reins = false, still = false, wait = "", no = false}
+	var c := {id = e.id, name = name, carts = carts, load = {}, orders = [], at = 0, say = "", low = 0.0, there = false, stay = 0.0, tile = Vector2i.MAX, flow = 0.0, reins = false, still = false, under = false, wait = "", no = false}
 	list.append(c); _show(c); return c
+## Taken apart, and what it cost goes back into the stores.
+func sell(c: Dictionary) -> void:
+	var d := Data.chariot(s.covenant); s.refund(d.cost); for i in c.carts: s.refund(d.cart_cost)
+	_apart(c)
 ## Taken apart. Its load goes into the stores, over the limit if need be.
 func _apart(c: Dictionary) -> void:
 	s.refund(c.load); s.holder_gone(c.id); s.fac.rails.take_off(c.id); s.ents.erase(c.id); list.erase(c); s.emit.call("chariot_gone", [c.id], 0)
 func _cart(p: Sim.P, c: Dictionary, more: int) -> void:
 	var n: int = c.carts + more; if more == 0 or n < 1 or n > Data.CHARIOT.carts: return
 	if s.ents[c.id].hopper > 0.0 or _aloft(c.id): s.toast("It has to stand for that", "bad", p.peer); return
-	var cost := Data.scaled(Data.CHARIOT.cart_cost, s.mod("build_cost")); if more > 0 and not s.can_afford(cost): s.toast("Not enough materials in company storage", "bad", p.peer); return
+	var cost := Data.scaled(Data.chariot(s.covenant).cart_cost, s.mod("build_cost")); if more > 0 and not s.can_afford(cost): s.toast("Not enough materials in company storage", "bad", p.peer); return
 	if not s.fac.rails.carts(c.id, n): s.toast("The track behind it is too short or taken", "bad", p.peer); return
 	c.carts = n; s.ents[c.id].house = n; if more > 0: s.pay(cost); return
-	s.refund(Data.CHARIOT.cart_cost); for q: Sim.P in s.held_by(c.id): if q.seat < REINS and q.seat >= n * 2: s.let_go(q)
+	s.refund(Data.chariot(s.covenant).cart_cost); for q: Sim.P in s.held_by(c.id): if q.seat < REINS and q.seat >= n * 2: s.let_go(q)
 	for k in c.load.keys():
 		var over := mini(_sum(c.load) - _cap(c), c.load[k]); if over <= 0: continue
 		s.refund({k: over}); c.load[k] -= over; if c.load[k] == 0: c.load.erase(k)
@@ -122,7 +124,7 @@ func _orders(rows: Array) -> Array:
 func _ride(p: Sim.P, c: Dictionary, e: Sim.Ent, seat: int) -> void:
 	if p.on != c.id and (p.on or s.held_by(-p.peer) or _far(p, c) > (20.0 if s.trust else 6.0)): return   # neither out of a belly, nor with somebody on the shoulder
 	if seat == REINS and absf(e.hopper) > 0.5 or (seat == REINS or p.on != c.id) and _aloft(c.id): return   # in the air nobody gets on, and nobody drives
-	if s.hold(p, c.id, seat): _hold_reins(c)
+	if not c.under and s.hold(p, c.id, seat): _hold_reins(c)
 func seat_at(e: Sim.Ent, seat: int) -> Vector3:
 	var a: Vector3 = s.fac.rails.car(e.id, 0 if seat == REINS else seat / 2 + 1); return Vector3(a.x, s.terrain.height(a.x, a.y) + 1.0 + s.fac.rails.height(e.id, 0 if seat == REINS else seat / 2 + 1), a.y)
 ## From when it begins to rise until it stands on the track again.
@@ -172,7 +174,8 @@ func tick(dt: float) -> void:
 	var rest: bool = s.mod("streams") <= 0.0; var rails := s.fac.rails
 	for c in list:
 		if c.low > 0.0: c.low = maxf(0.0, c.low - dt)
-		var still: bool = rest or c.low > 0.0; if still != c.still: c.still = still; rails.still(c.id, still)
+		var e: Sim.Ent = s.ents[c.id]; c.under = s.fac.water > -INF and not _aloft(c.id) and s.terrain.height(e.pos.x, e.pos.y) < s.fac.water - Factory.DROWN; if c.under: s.holder_gone(c.id)   # the flood is over the track: whoever sat on it swims
+		var still: bool = rest or c.low > 0.0 or c.under; if still != c.still: c.still = still; rails.still(c.id, still)
 		_hold_reins(c); if not still and not c.reins: _serve(c, dt)
 	var h := rails.tick(dt, Data.CHARIOT.whirl)
 	for i in range(0, h.size(), 3):
@@ -252,7 +255,7 @@ func _again(r: Array) -> void:
 	if not rails.sits(id, r.size() > 9 and r[9] is bool and r[9]):
 		rails.take_off(id)
 		if not _near(id, start, carts):
-			s.refund(load); s.refund(Data.CHARIOT.cost); for i in carts: s.refund(Data.CHARIOT.cart_cost)
+			var d := Data.chariot(s.covenant); s.refund(load); s.refund(d.cost); for i in carts: s.refund(d.cart_cost)
 			return
 	var c := _add(name, carts); c.load = load; c.orders = _orders(r[3]) if r[3] is Array else []; c.at = clampi(r[4], 0, maxi(0, c.orders.size() - 1)) if r[4] is int else 0; c.low = clampf(r[5], 0.0, Data.CHARIOT.low) if r[5] is float and is_finite(r[5]) else 0.0
 func _near(id: int, to: Vector2i, carts: int) -> bool:

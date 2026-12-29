@@ -34,7 +34,7 @@ const RULE_HELP := {pranks = "Players may carry, throw and sell each other. Anyo
 const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
 
 ## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
-const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift"]
+const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift", "day", "storm", "price", "scales", "draw"]
 const FOLD := 20.0                 ## seconds to come down once nobody can fly
 
 ## Living and withered land, 0 to 1. At `alive` all gifts of the one are there, at `dry` all of the other, at `neither` none (native/src/land.rs knows
@@ -46,6 +46,41 @@ const LAND := {alive = 0.65, neither = 0.45, dry = 0.25, more = 0.06, fast = 0.1
 	grove = {reach = 26.0, full = 10.0, by = 0.6}, smoke = 0.8, clean = ["windtrap", "lampstand"], dig = {by = 0.9, reach = 15.0, giant = 34.0}, water = 0.5, mend = 1.0, pilgrims = 0.5,
 	thorn = {every = 240.0, per = 100.0, most = 0.06, pace = 0.5, reach = 2.6, arc = 0.2, far = 8.0, blow = 3}}
 
+## The flood, which ends a finished world. The ark: tiles it lies on, seats, reach: metres from its hull to climb aboard, draft: how deep it lies in the water. storeys: the goods of each.
+## raft: places aboard without the first storey, most: with all of them.
+const ARK := {size = Vector2i(20, 7), reach = 6.0, ramp = Vector3(12.75, 0.0, 7.0), pairs = Vector2(240.0, 40.0), draft = 1.6, seats = 8, raft = 3, most = 8,
+	storeys = [{plate = 2000, frame = 400}, {glass = 1000, motor = 300}, {canned = 400, core = 100, elixir = 20}]}
+## Seconds: ask: to agree on the rain, time: until the door shuts, dark, choose, hush: what comes after it, past: between two serpents that swim past. Metres: swim: how deep whoever swims
+## lies in the water, stand: where whoever swims has ground under their feet again, stall: harvesters stand still in more. eyes: from the feet of whoever swims to the water. stroke: m/s of whoever swims, bob: seconds until the water carries them. rise: [seconds, how high the water stands then]. NAN: the river's own height.
+## ask: seconds the table waits for an answer, pause: until it may be asked again after a no. played, away: whoever was here for so many seconds in
+## all, the last time not so many ago, has to agree on a server, see `Sim.counts`.
+const FLOOD := {ask = 60.0, pause = 300.0, played = 3600.0, away = 604800.0, time = 1200.0, dark = 40.0, choose = 30.0, hush = 3.0, swim = 1.25, stand = 1.1, eyes = 1.15, stroke = 2.6, bob = 0.3, stall = 1.5, past = 90.0,
+	rise = [[0.0, NAN], [480.0, 3.5], [840.0, 5.0], [1080.0, 8.0], [1200.0, 84.0]]}
+## How high the water stands after t seconds of rain, straight between the rows and never lower than the river.
+static func flood_level(t: float, river: float) -> float:
+	var l: Array = FLOOD.rise.map(func(r): return [r[0], river if is_nan(r[1]) else maxf(river, r[1])])
+	for i in range(1, l.size()): if t < l[i][0]: return remap(maxf(t, 0.0), l[i - 1][0], l[i][0], l[i - 1][1], l[i][1])
+	return l.back()[1]
+
+## Buildings that do nothing by themselves, or sell what has to be learned first. Two of them would be a place aboard for nothing, so they are not offered.
+const NOT_ALONE := ["belt2", "belt3", "splitter", "sorter", "tunnel", "track", "beacon", "stop", "garage", "workshop", "airfield", "pad"]
+## What a crew can promise before the ark lands, one for each garden. mods: factors for keys in `MODS`. cost, chariot: what a building and a chariot
+## cost there. fields: the only ones that bear manna, all of it. roam: old serpents come by, see `ROAM`.
+const COVENANTS := {
+	summer = {name = "Long summer", say = "Days three times as long, nights as before. No storms", mods = {day = 3.0, storm = 0.0}},
+	narrow = {name = "The narrow way", say = "Streams cost double, chariots half", cost = {belt1 = 2.0, belt2 = 2.0, belt3 = 2.0, track = 0.5, beacon = 0.5, stop = 0.5}, chariot = 0.5},
+	giants = {name = "Giants in the earth", say = "Old serpents roam from the first day. Scales bring double", mods = {scales = 2.0}, roam = true},
+	ear = {name = "The full ear", say = "Fields twice as rich and half as many", fields = [0, 2, 4, 7]},
+	swords = {name = "Swords into plowshares", say = "No raids. Markets pay a tenth less", mods = {raids = 0.0, price = 0.9}},
+	vine = {name = "Every man under his vine", say = "Land and fields heal twice as fast. Withered machines gain nothing", mods = {land_heal = 2.0, regrow = 2.0, dry_gift = 0.0}},
+	tongues = {name = "Tongues of fire", say = "Machines a fifth faster, power a third dearer", mods = {machines = 1.2, draw = 1.333}},
+	first = {name = "The first garden", say = "As it was"},
+}
+## Seconds until the first one, from one to the next and that it takes to cross. Metres: from home to where it comes and goes, how near it notices
+## somebody, how near to home none comes before the rank `hunts`. From then on every second one goes for whatever is loudest.
+const ROAM := {first = 300.0, every = 900.0, time = 240.0, from = 300.0, near = 60.0, shy = 200.0, hunts = 6}
+## The clock after dt seconds. k: how many times as long the light half of the day is.
+static func day_step(clock: float, dt: float, k: float) -> float: return dt / 1440.0 / k if clock >= 0.25 and clock < 0.75 else dt / 1440.0
 const VOTE_SHOWN := 6.0             ## seconds everybody may read who voted for what, before the next question
 ## The chronicle. dusk: the hour it is read. lines: chosen then, most: kept of a day, days: kept in all, again: days before a kind is told
 ## anew. cut: seconds in which a stream taken away is the cause of cold fires, horn: in which the horn is to blame for the serpent. each:
@@ -269,6 +304,7 @@ const BUILDINGS := {
 	silo = {name = "Granary", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
 	track = {name = "Golden track", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "track", per = 2, cost = {steel = 1, plate = 1}, tech = "chariots", place = "rail", desc = "That is for 2 tiles. Tracks that touch join."},
 	beacon = {name = "Signal lamp", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "track", cost = {plate = 2, wire = 2}, tech = "chariots", place = "track", desc = "Between two lamps there is room for one chariot. Two pass each other only where a loop or a siding lets them."},
+	hatch = {name = "Gopher ark", cat = "", size = 2, hp = 9999, power = 0, kind = "crate", cap = 100, safe = true, cost = {}, desc = ""},
 	stop = {name = "Chariot stop", cat = "Logistics", size = 4, hp = 400, power = 0, kind = "stop", cap = 400, cost = {plate = 40, steel = 10}, tech = "chariots", desc = "Its front faces the track. Streams come in on the left and go out on the right, 300 items a minute each."},
 	pad = {name = "Harvester pad", cat = "Manna", size = 4, hp = 600, power = -5, kind = "pad", cap = 2000, cost = {plate = 25, gear = 5}, tech = "harvester", desc = "Harvesters unload here. Streams carry the manna away."},
 	derrick = {name = "Manna spire", cat = "Manna", size = 2, hp = 300, power = -12, kind = "derrick", rate = 36.0, cost = {steel = 20, gear = 12, motor = 2}, tech = "derricks", place = "spice", desc = "Drains the manna under it, 36 a minute. Hums, and serpents can hear it."},
@@ -457,7 +493,7 @@ const MEND_REACH := 14.0
 ## may have, packed and unpacked. Reach: metres. Hard: a landing faster than this breaks the stone in your hands, m/s. Paste: seconds
 ## before the same person may paste another
 const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
-const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
+const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "hatch"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const WATER_SHARE := 0.075         ## of the open ground lies under water
 ## Chariots of fire. cart: items in one. load: items a second at a stop. low: seconds it burns low after a bite. out, up: how somebody in its
 ## way is thrown, m/s. hit: what it does to a raider. wait: seconds of an order "for". again: seconds between two throws of the same person.
@@ -596,6 +632,8 @@ const OBJECTIVES := [
 	{id = "ride", text = "Make a shepherd's crook at a carpenter's shop, call a serpent and ride it", why = "Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
 	{id = "messiah", text = "Take as much manna as this garden held when you landed", why = "", goal = 1, mark = ""},
 ]
+## The first rank at which one of these fields can be had by charter.
+static func charter_rank(fields: Array) -> int: return fields.filter(func(i): return ERGS[i].charter > 0).reduce(func(n, i): return mini(n, ERGS[i].level), PROPHECIES.size())
 ## The rank a step needs first: that of the research it is about, or its own.
 static func step_rank(i: int) -> int:
 	var d: Dictionary = OBJECTIVES[i]; var k: String = d.get("pick", ""); if BUILDINGS.has(k) and not TECHS.has(k): k = BUILDINGS[k].get("tech", "")
@@ -630,18 +668,35 @@ static func harvester_price(owned: int, crew: int) -> float:
 	return HARVESTER_PRICE * pow(HARVESTER_GROWTH, owned * 10.0 / float(CREWS[crew].fleet))
 
 static func tech_cost(id: String, crew: int) -> float: return float(TECHS[id].cost) * float(CREWS[crew].cost)
-## What a building costs these people. Worlds from before stations get their first ones for nothing, see `Sim.gifts`.
 ## Whether the crew may build or make this. "also" names other research that will do.
 static func knows(d: Dictionary, techs: Variant) -> bool: return not d.has("tech") or techs.has(d.tech) or d.get("also", []).any(func(t): return techs.has(t))
-static func build_cost(type: String, gifts: Dictionary) -> Dictionary: return {} if gifts.has(type) else BUILDINGS[type].cost
+## What a building costs these people. Gifts cost nothing, see `Sim.gifts`.
+static func build_cost(type: String, gifts: Dictionary, covenant := "") -> Dictionary: return {} if gifts.has(type) else cost_in(type, covenant)
+## What one costs under this covenant, before anything that passes makes it dearer.
+static func cost_in(type: String, covenant: String) -> Dictionary: return BUILDINGS[type].cost if BUILDINGS[type].get("per", 1) > 1 else share(BUILDINGS[type].cost, _less(type, covenant))
+static func _less(type: String, covenant: String) -> float: return COVENANTS.get(covenant, {}).get("cost", {}).get(type, 1.0)
+static func share(cost: Dictionary, k: float) -> Dictionary:
+	if k == 1.0: return cost
+	var r := {}; for i in cost: r[i] = ceili(cost[i] * k)
+	return r
+## `CHARIOT` with what one costs under this covenant.
+static func chariot(covenant: String) -> Dictionary:
+	var k: float = COVENANTS.get(covenant, {}).get("chariot", 1.0); if k == 1.0: return CHARIOT
+	return CHARIOT.merged({price = CHARIOT.price * k, cost = share(CHARIOT.cost, k), cart_cost = share(CHARIOT.cart_cost, k)}, true)
+## For how many tiles its price is. At half the price for twice as many.
+static func _tiles(type: String, covenant: String) -> int: return int(BUILDINGS[type].get("per", 1)) * _free(type, covenant)
+static func _free(type: String, covenant: String) -> int: return maxi(1, roundi(1.0 / _less(type, covenant)))
+## What the build menu says of it.
+static func about(type: String, covenant: String) -> String: return BUILDINGS[type].desc.replace("%d tiles" % BUILDINGS[type].get("per", 1), "%d tiles" % _tiles(type, covenant)) if BUILDINGS[type].get("per", 1) > 1 else BUILDINGS[type].desc
 ## What one building costs at this place. For a price that is for `per` tiles they take turns, one item each, so that every tile has a whole
-## price and gives back just that.
-static func tile_cost(type: String, pos: Vector2i, cost: Dictionary) -> Dictionary:
+## price and gives back just that. At half the price every other one is free.
+static func tile_cost(type: String, pos: Vector2i, cost: Dictionary, covenant := "") -> Dictionary:
 	var n: int = BUILDINGS[type].get("per", 1); if n < 2 or cost.is_empty(): return cost
-	var k: Variant = cost.keys()[posmod(pos.x + pos.y, n) % cost.size()]; return {k: cost[k]}
+	var free := _free(type, covenant); var i := posmod(pos.x + pos.y, n * free); if i % free: return {}
+	var k: Variant = cost.keys()[i / free % cost.size()]; return {k: cost[k]}
 ## A whole line of them, `path` holds [tile, rot].
-static func line_cost(type: String, path: Array, cost: Dictionary) -> Dictionary:
-	var r := {}; for q in path: var c := tile_cost(type, q[0], cost); for k in c: r[k] = r.get(k, 0) + c[k]
+static func line_cost(type: String, path: Array, cost: Dictionary, covenant := "") -> Dictionary:
+	var r := {}; for q in path: var c := tile_cost(type, q[0], cost, covenant); for k in c: r[k] = r.get(k, 0) + c[k]
 	return r
 ## The same, dearer. Never cheaper, because taking a building down gives back its full price.
 static func scaled(cost: Dictionary, k: float) -> Dictionary:

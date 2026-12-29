@@ -7,9 +7,11 @@ var reserve: float: get = _reserve
 var extracted: float: get = _extracted
 var erg_left: PackedFloat32Array: get = _left
 
-func _init(t: Terrain, total: float) -> void:
+## fields: the only ones that bear any, all of it. Empty: every one its share.
+func _init(t: Terrain, total: float, fields: Array = []) -> void:
 	var e := PackedFloat32Array()
-	for i in Data.ERGS.size(): var c := Data.erg_center(i); e.append_array([c.x, c.y, float(Data.ERGS[i].r), float(Data.ERGS[i].share)])
+	var sum := 0.0; for i in fields: sum += float(Data.ERGS[i].share)
+	for i in Data.ERGS.size(): var c := Data.erg_center(i); var part := float(Data.ERGS[i].share); e.append_array([c.x, c.y, float(Data.ERGS[i].r), part if fields.is_empty() else (part / sum if i in fields else 0.0)])
 	nat.setup(t.nat, t.seed, total, e)
 
 func _reserve() -> float: return nat.reserve
@@ -19,6 +21,8 @@ var erg_total: PackedFloat32Array: get = _total
 func _total() -> PackedFloat32Array:
 	var r := PackedFloat32Array(); for i in Data.ERGS.size(): r.append(nat.erg_total(i))
 	return r
+## Whether there is any at all: a field without manna has no charter.
+func bears(i: int) -> bool: return nat.erg_total(i) > 0.0
 static func center(i: int) -> Vector2: return Vector2((i % 256 + 0.5) * Data.CELL - 1024.0, (i / 256 + 0.5) * Data.CELL - 1024.0)
 func set_claims(c: Array) -> void: for i in c.size(): nat.set_claim(i, c[i])
 func fraction() -> float: return clampf(nat.extracted / nat.reserve, 0.0, 1.0)

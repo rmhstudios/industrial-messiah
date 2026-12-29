@@ -65,6 +65,7 @@ const FLOAT: i32 = 22;
 const SMITE: i32 = 23;
 const POUND: i32 = 24; // a blow with the fist by somebody who sits
 const CLIMB: i32 = 25; // on a ladder
+const SWIM: i32 = 26;
 /// What the hands hold: 0 nothing, 1 blade, 2 pan or carbine, and the player's survey lamp with its slate, rock pick and folded drumstake.
 const LAMP: i32 = 3;
 const PICK: i32 = 4;
@@ -138,9 +139,9 @@ struct Fig {
 }
 
 /// Actions that move the whole body. All others leave the legs to `walk`.
-fn whole(a: i32) -> bool { matches!(a, DODGE | DEAD | FALL | SIT | POUND | KNEEL | CARRIED | TUMBLE | FLOAT | CLIMB) }
+fn whole(a: i32) -> bool { matches!(a, DODGE | DEAD | FALL | SIT | POUND | KNEEL | CARRIED | TUMBLE | FLOAT | CLIMB | SWIM) }
 /// No ground under them to rest on or to be lifted out of.
-fn hung(a: i32) -> bool { matches!(a, FALL | CARRIED | TUMBLE | FLOAT | CLIMB) }
+fn hung(a: i32) -> bool { matches!(a, FALL | CARRIED | TUMBLE | FLOAT | CLIMB | SWIM) }
 /// Something else moves them, so its speed is not theirs.
 fn borne(a: i32) -> bool { matches!(a, RIDE | CARRIED | FLOAT) }
 /// How feet stand during an action: [how low, how wide, how far the left one is in front].
@@ -148,7 +149,7 @@ fn stance(a: i32, weapon: i32) -> [f32; 3] {
     match a { SNEAK => [0.12, 0.05, 0.10], LIGHT => [0.07, 0.06, 0.17], HEAVY => [0.11, 0.07, 0.27], SMITE => [0.10, 0.09, 0.16], BLOCK => [0.08, 0.06, 0.19], MINE => if weapon == PICK { [0.11, 0.09, 0.24] } else { [0.24, 0.12, 0.22] }, STAGGER => [0.09, 0.07, -0.20], WIND => [0.08, 0.06, 0.21], RIDE => [0.15, 0.11, 0.20], AIM => [0.05, 0.05, 0.18], CARRY => [0.07, 0.05, 0.10], _ => if weapon == 1 { [0.035, 0.03, 0.09] } else { [0.025, 0.012, 0.035] } }
 }
 /// Half life of the old motion when an action begins.
-fn quick(a: i32) -> f32 { match a { DODGE => 0.028, LIGHT => 0.030, HEAVY => 0.050, SMITE | POUND => 0.045, STAGGER => 0.035, BLOCK | DEAD | FALL | PLACE | TUMBLE => 0.055, WIND | AIM | USE => 0.075, SNEAK | KNEEL | SIT | CARRY | CLIMB => 0.13, CARRIED => 0.10, FLOAT => 0.16, _ => 0.095 } }
+fn quick(a: i32) -> f32 { match a { DODGE => 0.028, LIGHT => 0.030, HEAVY => 0.050, SMITE | POUND => 0.045, STAGGER => 0.035, BLOCK | DEAD | FALL | PLACE | TUMBLE => 0.055, WIND | AIM | USE => 0.075, SNEAK | KNEEL | SIT | CARRY | CLIMB => 0.13, CARRIED => 0.10, FLOAT | SWIM => 0.16, _ => 0.095 } }
 
 /// Everybody has a way of moving: a number from -1 to 1 for each trait, always the same for the same person.
 fn habit(f: &Fig, k: u32) -> f32 { hash(f.seed.wrapping_mul(31).wrapping_add(k)) * 2.0 - 1.0 }
@@ -218,6 +219,12 @@ fn upper(f: &Fig, r: &mut [[f32; 3]; J]) -> Vector3 {
         TUMBLE => { let w = (t * 11.0).sin(); let z = (t * 11.0 + 1.7).sin(); r[BODY] = [-t * 6.5, (t * 2.1).sin() * 0.5, 0.0]; r[TORSO][0] = -0.12; r[ARML] = [0.35 * z, 0.0, -1.5 + 0.35 * w]; r[ARMR] = [-0.35 * w, 0.0, 1.5 + 0.35 * z]; r[FOREL][0] = 0.35; r[FORER][0] = 0.35;
             let q = 0.5 + 0.5 * (t * 7.0 * dir).sin(); r[LEGL] = [mix(-0.2, 0.5, q), 0.0, -0.33]; r[LEGR] = [mix(0.5, -0.2, q), 0.0, 0.33]; r[SHINL][0] = -0.35 - 0.5 * (1.0 - q); r[SHINR][0] = -0.35 - 0.5 * q; r[14][0] = -0.4; r[15][0] = -0.4; }
         FLOAT => { let w = (f.life * 0.9).sin() * 0.12; off.y = -0.86 + b * 0.02; r[BODY] = [1.50, 0.0, b * 0.02]; r[TORSO] = [0.04, 0.0, 0.0]; r[HEAD][0] = -0.10; r[ARML] = [0.0, 0.0, -1.15 + w]; r[ARMR] = [0.0, 0.0, 1.15 + w]; r[FOREL][0] = 0.12; r[FORER][0] = 0.12; r[LEGL] = [0.04 + w * 0.3, 0.0, -0.16]; r[LEGR] = [0.04 - w * 0.3, 0.0, 0.16]; r[SHINL][0] = -0.10; r[SHINR][0] = -0.10; }
+        // Breast stroke, face over the water: the hands go out ahead, sweep wide and gather under the chest, then the legs snap shut and drive on. Whoever stays where they are treads water, upright.
+        SWIM => { let go = s(0.3, 1.8, flat(f.vel).length()); let p = (t / mix(1.9, 1.45, go)).fract(); let pull = s(0.0, 0.34, p) - s(0.46, 0.66, p); let bent = s(0.28, 0.50, p) - s(0.60, 0.74, p); let kick = s(0.60, 0.74, p) - s(0.76, 0.96, p); let rise = (p * TAU - 1.6).sin();
+            r[BODY] = [mix(-0.42, -1.05, go), 0.0, b * 0.03]; r[TORSO] = [mix(0.06, 0.20, go) + 0.12 * pull, 0.0, 0.0]; r[HEAD][0] = mix(0.26, 0.74, go) - 0.08 * pull; off = Vector3::new(0.0, mix(-0.10, -0.06, go) + 0.035 * rise, mix(0.05, 0.30, go));
+            let (up, wide, fore) = (mix(mix(1.05, 2.45, go), mix(0.85, 1.35, go), pull), mix(0.30, 0.12, go) + 0.95 * s(0.0, 0.22, p) * (1.0 - s(0.34, 0.54, p)), mix(0.55, 0.12, go) + 1.35 * (s(0.24, 0.42, p) - s(0.50, 0.68, p)));
+            r[ARML] = [up, 0.0, -wide]; r[ARMR] = [up, 0.0, wide]; r[FOREL][0] = fore; r[FORER][0] = fore;
+            let (hip, knee, out) = (0.06 + 0.95 * bent, -0.12 - 1.65 * bent, 0.08 + 0.34 * bent + 0.42 * kick); r[LEGL] = [hip, 0.0, -out]; r[LEGR] = [hip, 0.0, out]; r[SHINL][0] = knee; r[SHINR][0] = knee; let toe = -0.9 * (1.0 - bent) - 0.1; r[14][0] = toe; r[15][0] = toe; }
         _ => {}
     }
     off

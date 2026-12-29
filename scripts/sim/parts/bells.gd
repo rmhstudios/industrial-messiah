@@ -62,7 +62,7 @@ func noises() -> Array:
 	return r
 func second() -> void:
 	var l := noises(); if worn.is_empty(): call_ = 0.0
-	if s.resting():   # none begins, and one that a joke called goes home
+	if s.calm():   # none begins, and one that a joke called goes home
 		for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.home != 0 and e.driver == 0 and e.state != "leave": e.state = "leave"; e.t = 0.0
 		return
 	if s.ents.values().any(func(e): return e.kind == "worm" and e.home != 0): return   # one at a time

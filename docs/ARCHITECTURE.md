@@ -65,6 +65,9 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `pack_room(p)` | Whenever something goes into a pack: how many items more they can carry (`Sim.pack_max`) |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
 | `mod(key)` | When a rule needs to know how much of something there is, see "Changing how the world runs" |
+| `cargo()` | What could go into another garden with the ark, see "The flood". Rows `{kind, id, name, icon, data}` |
+| `unload(row)` | Such a row, in the new world, before anybody is in it |
+| `follow(old)` | In the new world, for every part: what goes over without a place aboard. `old` is the same part of the world they leave |
 | `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
 
 What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `Node3D`. `World.FEATURES` maps the same name to `scripts/client/features/NAME.gd`. Earlier rows are asked first. A test adds its own with `World.add_feature`, `World.feature(id)` finds one.
@@ -135,6 +138,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
 | `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.renamed`) |
 | `rested` | | The crew rested to the end |
+| `flood` | | The first drop falls. `who` called for it at the table |
 | `game` | race, derby or hide | `who` has won it. One for each winner |
 | `swallowed` | | A serpent swallowed them whole |
 | `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
@@ -186,6 +190,11 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `build_cost` | Materials to build, chariots and carts among them, rounded up, never below the usual price because taking down gives that back. Mending stays | `Sim.cost_of`, `_build_room`, `World.build_cost`, the part `chariots` |
 | `land_heal` | How fast withered land heals | The part `land` |
 | `dry_gift` | What withered land gives machines. 0: it makes none faster | The part `land` |
+| `day` | How long the light half of the day is. Nights stay | `Data.day_step`, for `Sim.tick` and `World._process` |
+| `storm` | Clock to the next whirlwind | `_second` |
+| `price` | What the market pays, and what giants sell abroad. Contracts keep their price | `Sim.value`, `World.value`, `_bulk` |
+| `scales` | The same for serpent scales alone | `Sim.value`, `World.value` |
+| `draw` | Power that everything asks for | `NativeFactory.draw_by` |
 
 **The day of rest.** `Sim.resting()` and `World.resting()` say whether it is on. A new thing that works, threatens or runs out by itself has to stand still meanwhile: give it one of the keys the part `sabbath` sets to 0 (`Sabbath.STILL`), or ask `resting()` where none fits. A Callable in `s.parts.sabbath.on_end` is called when the rest is over, however it ended.
 
@@ -198,6 +207,29 @@ What differs from place to place or from recipe to recipe is not a mod. The feat
 **A tree of a feature**: `w.garden.root(where, thickness, side)` makes its trunk solid and keeps grass and trees off a square of `side` tiles, `unroot` takes that back. The feature draws it, and adds `[model, transform]` to `w.statics` for the rays.
 
 **Beside the gauges**: add to `hud.vitals`, the row on the sill, and set `hud.keep_vitals` while it is to be seen, for new players have no gauges yet.
+
+## The flood
+
+The part `flood` ends a finished world and makes the next one. At the table by the tree the whole crew has to say yes. `phase` then goes from RAIN over DARK and LIGHT to LAND.
+
+- **Who has to agree.** Everybody who is there. A "not yet" stays when its voter goes (`Vote.firm`), also when they come back as another peer. On a dedicated server (`Sim.dedicated`) everybody for whom `Sim.counts` says so has to be among the voters too, when the question is put and when it is answered (`Flood._without`). That is `Data.FLOOD.played` seconds in this world and seen within `Data.FLOOD.away`, see "Coming back" in `docs/NETWORKING.md`. When all of them have been away for longer nobody waits for them, but one of the voters has to have had those seconds (`Sim.settled`), however long ago: else a stranger who comes by could drown it alone. Only a world in which nobody has them yet is free to whoever is there. Whoever asks reads the names that are missing, and when somebody went during the vote everybody does. A client hears no more than those.
+- **First the old garden is kept.** `Sim.archive`, given by `Net.host`, calls `Saves.aside`: it writes the world under a name of its own, waits until it is on the disk, opens it once and compares. Any answer but `""` and no drop falls. `Sim.kept_as` is the name it found, which can have a number behind it, and that is what everybody reads. Nothing else in the flood may touch a save.
+- **Nothing begins in it.** `Sim.ending()` is true from the first drop on, `Sim.calm()` then and on the day of rest. Whatever comes upon the crew by itself or by a vote asks `calm()`, once, where it begins.
+- **Water** is `Factory.water`, and `Data.flood_level` says how high it is after how many seconds. What stands more than `DROWN` under it is held at 0 with `Factory.hinder`. Under water nothing can be built.
+- **The ark** is an entity, and `hold` keeps people in it. It lies on the nearest free rock. If there is none, what stands in the way is taken down and paid back whole.
+- **Whatever drives** stands still in more than `FLOOD.stall`, giants too (`Sim.stalled`). `Sim.swamped` lets go of whoever sits under water, or walks on a deck so deep in it that they swim, and `hold` takes nobody back there. The village stays behind: only what the ark has a place for goes along. The keel is never laid under the Behemoth.
+- **Cargo.** A part offers rows in `cargo`. Buildings that do nothing by themselves are in `Data.NOT_ALONE` and are not offered. `test_aboard_alone` fails for any other that cannot be used without its technology. `id` tells those of one part apart, `data` never goes to a client. Goods are paid for when they go aboard and paid back when they are taken out. When the door shuts, each row is read once more. `Flood.heir()` makes the new `Sim`, calls `follow` on every part and `unload` for each row. A row whose part no longer exists stays behind.
+- **Landing.** `Sim.hush` for 3 s, then `Sim.heir` is there and `Net.pass_on` takes everybody over, see "Passing over into another world" in `docs/NETWORKING.md`. Alone in a `Sim`, as in tests, nothing comes of it: whoever drives it looks at `heir`.
+- **The guide** leaves out the second charter where a covenant takes away fields, until `Data.charter_rank`. Then it goes back to it, and on from `Sim.put_off`.
+- **Covenants** are `Data.COVENANTS`, one for each garden, in `Sim.covenant` and `World.covenant`. Factors go through `Sim.mod`. Prices start from `Data.cost_in` and `Data.tile_cost`, never from `BUILDINGS[type].cost`, or taking something down gives back more than it cost. `SpiceField.bears(i)` says whether a field has manna at all.
+- **Gifts.** `Sim.gifts` counts buildings that cost nothing, `Factory.given(b)` knows one that stands. The mark is in its recipe or its item, on a storage port in front of the number it leaves (`gift200`), so read that with `Factory.keeps(b)`. Whoever lacks the technology can build those all the same, and `Sim.brought` lets them make everything they always made (`Sim.can_make`, `World.can_make`).
+
+**What the client does** is in `scripts/client/features/flood.gd`: `Ark` (the hull, its swell, where it can be climbed), `ArkPage` (its window), `Hold` (behind the shut door, 400 m under the ground) and `Rain`.
+
+- The water rises by the client's own clock from the same `Data.flood_level`, a `state` only puts that right. `Factory.water` is `-INF` without a flood, and everything that has to do with water asks for that first.
+- What you hand over, load or shut is shown at once and laid over what the host says for 2 s (`_mine`).
+- Everything in the hold follows from `phase` and `t` alone (`Hold.show_at`), so whoever joins there sees the same dove in the same place. From the moment the door falls to, `hud.still` leaves only chat, notices, the vote and the pause menu on screen, and `Player.shut` takes every key that would do something or get up. The host refuses `leave_seat` as well (`Flood.keeps`). Whoever joins now is seated by `held` a second later.
+- At the end the light fills the picture before the crossing takes its last one, so its cover begins in the same white.
 
 ## Golden tracks
 
@@ -216,6 +248,8 @@ Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do th
 **Nothing is sent per person.** `scripts/sim/parts/multitude.gd` decides how many pilgrims there are, whom they look up to and whose ten walk along, and tells that in one short message, `multi`. Every client works out the rest by itself (`native/src/crowd.rs`): where each of them stands and what they do follows from the seed, the time of the host less the seconds they stood still in a darkness, and the way of whoever they follow. Two machines agree to about a step.
 
 `scripts/client/features/multitude.gd` draws them in one call. What they see somebody do becomes one of twelve baked movements in `act_of`. Buildings in their way are looked up round one shrine a frame after something was built. A game of the seventh day clears its ground (`NativeCrowd.clear`), a race its way.
+
+**In the flood** they follow nobody and do not sing, and no deed counts (`Sim.ending()`). The feature `flood` reckons on each client how high the water stands (`Factory.water`) and the crowd hears it (`NativeCrowd.flood`): when it is a metre below a shrine its people leave, those within 160 m of the ark with the first drop. First they go to the ark, and once their feet are wet there to the highest ground within 60 m of their shrine. Whoever stands in the water fades. When all that is follows from when the rain began and not from when a machine hears of the water, so whoever joins sees them on their way. Nobody eats then. The ten of a living shrine are a row of `cargo`, and so are those at the cottage. Over there they are `home`, live at the cottage and look up to nobody.
 
 ## What a client is told about machines
 
@@ -238,7 +272,7 @@ Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do th
 | Two games, one save | The second is refused |
 | Server started again | Goes on with the world of its `--name`. `--fresh` starts a new one |
 
-Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). Autosaves never push out one of those. A sixth does, the oldest goes: every load through *Earlier* keeps the save it replaces that way, and so does every new version. `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
+Copies are in `user://saves/backups/NAME/TIME.sav`: the last 4, the last of each of the latest 6 hours and 7 days that were played, and up to 5 kept on purpose (`-keep`). `-first` is the garden as it was before the flood (`Saves.aside`) and is never removed. Autosaves never push out one of those. A sixth does, the oldest goes: every load through *Earlier* keeps the save it replaces that way, and so does every new version. `user://settings.cfg`, which also holds achievements, is written the same way and has a `.bak`.
 
 What a part saves needs no new format: `Sim.FORMAT` stays, `keep` returns a dictionary, and `take` bears a missing or strange key by leaving its default. What was saved by a part this version does not have is kept and saved again.
 
@@ -249,6 +283,10 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 **A building**: a row in `Data.BUILDINGS`, a function with the same name in `tools/blender/eden.py`, an icon (`tools/blender/icons.py NAME`), its height in `Player.TOP`. If it does something new, a `kind` branch in `Sim` or in `native/src/factory.rs`.
 
 **A recipe or item**: a row in `Data.RECIPES` or `Data.ITEMS`. The interface, network and saves follow.
+
+**Something that can go aboard the ark**: `cargo` and `unload` in its part, see "The flood". What belongs to a person and needs no place: `follow`.
+
+**A covenant**: a row in `Data.COVENANTS`, whose `say` is all that anybody reads of it, so it names every number it changes, good and bad. Then `tests/balance.sh covenants`. Of a row the bot reads `fields`, `roam`, what `belt1` costs, and those `mods` that it asks for with `_v` or `f_` in `tests/balance_sim.gd`. It does not know `chariot`, the other costs or `land_heal`. What it does not ask for does nothing there: teach it first, or the table says that the covenant is like none.
 
 **A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either. On the client, whoever climbs on or off by themselves goes through `Player.climb(request, args, entity, seat, at)`: it shows the result at once and then asks the host how things stand, so a part that refuses need not say so. Never call `be_held` for that, a refusal would leave them sitting there for good. Who drives carries nobody, getting in sets them down. Riders and those who sit may. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
 

@@ -24,7 +24,7 @@ func next_day() -> int: var d := s.day(); return d if d % C.every == 0 and asked
 # ---------------------------------------------------------------- the question
 func second() -> void:
 	if till > 0 and not blessed(): till = 0; s.mods_changed()
-	if phase != "" or s.day() % C.every != 0 or asked == s.day() or s.clock < C.clock or s.clock >= C.till or not s.raid.is_empty() or s.parts.plagues.now or s.players.is_empty(): return   # what is under way ends first
+	if phase != "" or s.day() % C.every != 0 or asked == s.day() or s.clock < C.clock or s.clock >= C.till or not s.raid.is_empty() or s.parts.plagues.now or s.players.is_empty() or s.ending(): return   # what is under way ends first
 	if _ask(KEY, question(), _answered): phase = "ask"
 func _ask(key: String, question: String, done: Callable, silent := -1) -> bool: return s.parts.votes.ask(key, question, ["Yes", "No"], s.players.keys(), C.ask, done, silent)
 func _answered(i: int, _v: Vote) -> void:
@@ -36,8 +36,8 @@ func _worked(i: int, _v: Vote) -> void: if i == 0 and phase == "rest": _end(fals
 ## Nobody is left to answer: that is no answer, and whoever comes next is asked anew.
 func left(p: Sim.P) -> void:
 	for key in [KEY, WORK]: var v: Vote = s.parts.votes.of(key); if v and v.voters.all(func(q): return q == p.peer): _take_back(key)
-## Nobody is asked while they fight. When the raid is over the question comes again.
-func heard(what: String, _who: String, _data: Array) -> void: if what == "raid" and phase == "ask": _take_back(KEY)
+## Nobody is asked while they fight. When the raid is over the question comes again. In a world that ends it does not.
+func heard(what: String, _who: String, _data: Array) -> void: if what in ["raid", "flood"] and phase == "ask": _take_back(KEY)
 func _take_back(key: String) -> void:
 	s.parts.votes.drop(key); if key == KEY: phase = ""
 

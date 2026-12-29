@@ -7,7 +7,7 @@ var good := true; var device := 0
 func run() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # goes on while the world stands still
 	var only: String = get_parent().args.get("only", ""); looks(); if only: await press("down")   # --only tablets: just that. Some parts need what those before them built
-	for part in (["land"] + Array(only.split(","))) if only else ["title", "land", "body", "fight", "building", "windows", "features", "voting", "carrying", "eating", "tablets", "stations", "vehicles", "trouble"]: await call(part)
+	for part in (["land"] + Array(only.split(","))) if only else ["title", "land", "body", "fight", "building", "windows", "features", "voting", "carrying", "eating", "tablets", "stations", "vehicles", "trouble", "ark"]: await call(part)
 	print("BOT pad %s" % ("OK" if good else "FAILED"))
 	await wait(0.2); get_tree().quit(0 if good else 1)
 func note(s: String) -> void: print("  %6.1f s  %s" % [t, s])
@@ -386,6 +386,25 @@ func stations() -> void:
 	w.player.pos = w.terrain.at(Vector2(-20, 60)); s.level = 3; s.techs.erase("refining"); await wait(0.7); await chord("up"); await wait(0.5); await offer("Set goal"); await press("a"); await wait(0.8); check("A sets a goal: %s" % [s.pin], s.pin.size() == 2 and hud.pin_card.visible); check("the button follows: %s" % words(Pad.at), words(Pad.at) == "Drop goal"); await press("a"); await wait(0.8); check("and drops it", s.pin.is_empty() and not hud.pin_card.visible); await press("b")
 	w.player.pos = w.terrain.at(Vector2(0, 8)); for k in ["ore_fe", "ore_cu"]: s.storage[k] = 90
 	await wait(0.7); await chord("down"); await wait(0.5); await offer("Press"); await press("a"); await wait(0.4); check("A works the hand press", s.players.values()[0].press != ""); await press("b")
+## The table of the rain, the ark, its window with all there is in it, the switch of its door and the question in the hold.
+func ark() -> void:
+	var p := w.player; var s := Net.sim; var hud = w.hud; var f = w.feature("flood"); p.set_build(""); p.weapon = 0; s.raid = {}; s.raid_t = 1e9; s.worm_cd = 1e9; s.finished = true; s.techs.merge(Data.TECHS); s.rules.plagues = false; for e in s.ents.values(): if e.kind in ["enemy", "worm"]: s.ents.erase(e.id)
+	for i in 120: if f._table == null: await frames(1)
+	var at: Vector2 = s.parts.flood.table(); p.pos = w.terrain.at(at + Vector2(0, 2.6)); p.vel = Vector3.ZERO; p.first_person = true; await wait(0.6); await aim(at); await wait(0.3); check("the table of the rain: %s" % p.target.get("text", ""), p.target.get("use", "") == "rain"); await press("x"); await wait(0.3); check("X calls it: somebody has to answer, or it rains", s.parts.votes.of("rain") != null or s.parts.flood.phase == Flood.RAIN); if s.parts.votes.of("rain"): s.parts.votes.drop("rain")
+	Stage.flood(s, 60.0); s.parts.flood.have = {}; for k in Data.ITEMS: s.storage[k] = 9000
+	for i in 120: if f.now == Flood.NONE or not f._id: await frames(1)
+	var ship: Ark = f.ship; p.pos = w.terrain.at(Flood.beside(w.fac, ship.at, ship.yaw)); p.vel = Vector3.ZERO; await wait(0.5); await look(ship.to_global(Vector3(0, 2.0, 0))); await wait(0.3); check("beside the ark: %s" % p.target.get("text", ""), p.target.get("use", "") == "ark_in"); await press("x"); await wait(0.5); check("X: on a bench", f.sits() and s.players[w.my_id].on == p.on)
+	await chord("down"); await wait(0.6); check("View and down: the hold, not the stores: %s" % hud.tab, hud.win != null and hud.tab == "flood" and Pad.at != null); check("reaches a button of a storey", await go("Hand over")); await press("a"); await wait(0.4); check("A hands over what is wanted: %s" % [s.parts.flood.have], s.parts.flood.have.size() == 1); check("the highlight stays in the window", Pad.at != null and Pad.root().is_ancestor_of(Pad.at))
+	var there := func(yes: Callable, ways: Array) -> bool:
+		for i in 40:
+			if is_instance_valid(Pad.at) and yes.call(Pad.at): return true
+			await press(ways[i % ways.size()])
+		return false
+	check("what could come along can be reached", await there.call(func(c): return c is Button and c.custom_minimum_size.x == 222.0 and not c.disabled, ["right", "down"])); await press("a"); await wait(0.4); check("A takes it aboard: %d" % s.parts.flood.rows.size(), s.parts.flood.rows.size() == 1)
+	check("and the cross takes it out again", await there.call(func(c): return words(c) == "✕" and c.custom_minimum_size.x == 28.0, ["up", "up", "up", "left"])); await press("a"); await wait(0.4); check("it is out", s.parts.flood.rows.is_empty())
+	check("the switch of the door", await there.call(func(c): return c is UI.Switch, ["down", "down", "left"])); await press("right"); check("right does not shut it", s.parts.flood.phase == Flood.RAIN and s.parts.flood.ready.is_empty()); await press("b"); await wait(0.3); check("B closes it, and you still sit there", hud.win == null and f.sits()); await press("x"); await wait(0.5); check("X steps off: %s" % p.on, p.on == 0); await look(ship.to_global(Vector3(0, 2.0, 0))); await wait(0.3); await press("x"); await wait(0.4)
+	await chord("down"); await wait(0.6); await there.call(func(c): return c is UI.Switch, ["down", "down", "left"]); var group: String = f.page_.group; await press("rb"); await wait(0.3); check("RB: the next kind of thing: %s of %s" % [f.page_.group, f.offer.map(func(o): return o[1]).reduce(func(a, x): a[x] = true; return a, {}).keys()], f.page_.group != group); await there.call(func(c): return c is UI.Switch, ["down", "down", "left"]); await press("a"); await wait(3.2); check("A shuts the door, as nobody else is here: phase %d" % s.parts.flood.phase, s.parts.flood.phase == Flood.DARK and f.hold.in_ and hud.win == null)
+	s.parts.flood._go(Flood.LIGHT); await wait(2.0); var v = w.feature("votes"); check("the covenants are asked for", v.asks() and v._rows[0].n.text != ""); await chord("b"); await press("down"); await press("a"); await wait(0.3); check("and chosen: %d" % v.picked, v.picked >= 0 or s.parts.flood.chosen != "")
 ## Moves until the highlight is on that button.
 func offer(what := "Buy") -> void:
 	for i in 14:

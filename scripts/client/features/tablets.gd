@@ -190,7 +190,7 @@ func _show(r: Array, s: int, floors: Dictionary) -> void:
 	_g.put(r[6], (_level if on else (w.fac.level_for(r[0], t, r[3]) if room else w.builds.base_y(r[0], t))) + 0.03, FREE if s == Pattern.FREE else RED)
 func _add_up(rows: Array) -> void: _red = _states.count(Pattern.TAKEN) + _states.count(Pattern.UNKNOWN); _cost = Pattern.cost(rows, _states, _price); _show_card()
 ## What one piece costs here. The mirror of `_price` in the part, and the only line to change when prices do.
-func _price(type: String) -> Dictionary: return Data.scaled(Pattern.price(type), w.mod("build_cost"))
+func _price(type: String) -> Dictionary: return Data.scaled(Data.cost_in(type, w.covenant), w.mod("build_cost"))
 
 # ---------------------------------------------------------------- laying it
 var _asked: Array = []   ## what you laid and the host has not built yet: {id, g, where: corner and turn, at: place -> row, t}

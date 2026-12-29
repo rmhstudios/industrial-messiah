@@ -21,7 +21,8 @@ const KINDS: usize = 11;
 #[class(base=RefCounted, init)]
 pub struct NativeGarden {
     land: Option<Gd<NativeTerrain>>, boles: Vec<Vector3>, seed: i64, life: Vec<f32>, shown: Vec<f32>, hit: Vec<bool>, up: FxHashSet<[i32; 3]>, built: Vec<bool>, open: Vec<bool>, trod: Vec<u8>, room: Vec<u8>, flow: Vec<[f32; 3]>, clear: Vec<(f32, f32, f32)>, fields: Vec<(f32, f32, f32)>,
-    #[var] pub level: f32,
+    #[var] pub level: f32, // of the water now. A flood lifts it
+    pub shore: f32,        // where the river's own bank is: what grew above it still stands in the flood
     base: Base<RefCounted>,
 }
 struct Dice(u32);
@@ -60,7 +61,7 @@ impl NativeGarden {
     pub fn current(&self, x: f32, z: f32) -> Vector2 { let i = ((x + HALF) / 4.0) as i32; let j = ((z + HALF) / 4.0) as i32; if self.flow.is_empty() || i < 0 || j < 0 || i >= RIVER as i32 || j >= RIVER as i32 { return Vector2::new(0.3, 0.2); } let f = self.flow[j as usize * RIVER + i as usize]; Vector2::new(f[0], f[1]) * 1.1 }
     fn free(&self, t: &NativeTerrain, x: f32, z: f32, flat: f32, room: f32, stone: bool) -> Option<f32> {
         if x.abs() > 960.0 || z.abs() > 960.0 || !stone && t.rock_at(x, z) > 60 { return None; }
-        let y = t.height(x, z); if y < self.level + 0.18 { return None; } let up = t.normal(x, z).y; if up < flat || stone && up < 0.95 && t.rock_at(x, z) > 60 { return None; }
+        let y = t.height(x, z); if y < self.shore + 0.18 { return None; } let up = t.normal(x, z).y; if up < flat || stone && up < 0.95 && t.rock_at(x, z) > 60 { return None; }
         let r = (room / 2.0).ceil() as i32; let (i, j) = (((x + HALF) * 0.5) as i32, ((z + HALF) * 0.5) as i32);
         for b in j - r..=j + r { for a in i - r..=i + r { if a >= 0 && b >= 0 && a < TILES as i32 && b < TILES as i32 && self.built[(b * TILES as i32 + a) as usize] { return None; } } }
         if self.clear.iter().any(|c| (x - c.0).powi(2) + (z - c.1).powi(2) < (c.2 + room).powi(2)) { return None; }
@@ -77,13 +78,13 @@ impl NativeGarden {
     #[func]
     fn setup(&mut self, land: Gd<NativeTerrain>, seed: i64, clear: PackedFloat32Array, fields: PackedFloat32Array, water: f32) {
         let three = |a: PackedFloat32Array| a.as_slice().chunks(3).map(|c| (c[0], c[1], c[2])).collect::<Vec<_>>(); self.seed = seed; self.clear = three(clear); self.fields = three(fields); self.life = vec![1.0; W * W]; self.shown = vec![1.0; W * W]; self.hit = vec![false; 64 * 64]; self.built = vec![false; TILES * TILES];
-        self.level = water_level(&land.bind(), water);
+        self.level = water_level(&land.bind(), water); self.shore = self.level;
         self.land = Some(land); self.open.clear();
     }
     /// Only what lies around `mid` decides how high the water stands. For scenes that are staged in one place.
     #[func]
     fn pool(&mut self, mid: Vector2, reach: f32, water: f32) {
-        let Some(l) = &self.land else { return }; let t = l.bind(); let mut hs: Vec<f32> = (0..1600).map(|i| { let (a, r) = (i as f32 * 2.39996, (i as f32 / 1600.0).sqrt() * reach); t.height(mid.x + a.cos() * r, mid.y + a.sin() * r) }).collect(); hs.sort_by(f32::total_cmp); let y = if water <= 0.0 { -999.0 } else { hs[(1600.0 * water) as usize] }; drop(t); self.level = y;
+        let Some(l) = &self.land else { return }; let t = l.bind(); let mut hs: Vec<f32> = (0..1600).map(|i| { let (a, r) = (i as f32 * 2.39996, (i as f32 / 1600.0).sqrt() * reach); t.height(mid.x + a.cos() * r, mid.y + a.sin() * r) }).collect(); hs.sort_by(f32::total_cmp); let y = if water <= 0.0 { -999.0 } else { hs[(1600.0 * water) as usize] }; drop(t); self.level = y; self.shore = y;
     }
     /// Tiles with something built on them: flat [x, z, side] in tiles, counted from the middle of the world.
     #[func]

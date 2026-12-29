@@ -67,7 +67,9 @@ var struck := {}                       ## id -> B: hit since the crew was last t
 var belts := 0
 var shell := {}                        ## Vector3i(x, y, slot) -> B. Slot 0 foundation, 1 roof, 2 wall on the tile's west edge, 3 on its north edge
 var stores: Array = []                 ## buildings that open the company's stores to whoever stands near
-var keep_out: Array = []              ## [middle, metres]: squares where nothing may be built. Whoever puts something there says so, it is not saved here
+var keep_out: Array = []              ## [middle, metres] or [middle, metres, why]: squares where nothing may be built. Whoever puts something there says so, it is not saved here
+var water := -INF                      ## how high the flood stands, on both sides. What lies deeper than DROWN under it stands still, and nothing is built there
+const DROWN := 0.4
 var _rooms := {}                       ## tile -> is it indoors. Emptied when a piece changes
 var walked := 0                      ## tiles gone through to find that out, ever. Tests count these: a time in milliseconds is as long as the machine is busy
 var next_id := 1
@@ -100,6 +102,10 @@ func _init(s) -> void:
 func kept(p: Vector2) -> bool:
 	for k in keep_out: if absf(p.x - k[0].x) < k[1] and absf(p.y - k[0].y) < k[1]: return true
 	return false
+## Why nothing may be built there, or "".
+func _barred(p: Vector2) -> String:
+	for k in keep_out: if absf(p.x - k[0].x) < k[1] and absf(p.y - k[0].y) < k[1]: return k[2] if k.size() > 2 else "Nothing may stand by the tree"
+	return ""
 ## Machines of a kind, or of a type. Ask this instead of going through all of them.
 func of(kind: String) -> Array: return lists.get(kind, [])
 func at(t: Vector2i) -> B: return all.get(nat.id_at(t.x, t.y))
@@ -175,11 +181,12 @@ static func kit(pos: Vector2i, rot: int) -> Array:
 	return r
 func can_shell(type: String, pos: Vector2i, rot: int) -> String:
 	if shell.has(key(type, pos, rot)): return "Something is already here"
+	if is_finite(water) and level_for(type, pos, rot) < water - DROWN: return FLOODED
 	match int(Data.BUILDINGS[type].layer):
 		0:
 			if at(pos): return "Something is already here"
 			if (Vector2(pos) + Vector2(0.5, 0.5)).length() * Data.TILE > Data.PLATEAU_R - 5.0: return "Too far from your landing"
-			if kept((Vector2(pos) + Vector2(0.5, 0.5)) * Data.TILE): return "Nothing may stand by the tree"
+			var no := _barred((Vector2(pos) + Vector2(0.5, 0.5)) * Data.TILE); if no: return no
 			return _flat(pos, 1)
 		1:
 			if piece(pos, 0) == null: return "Needs a mosaic floor"
@@ -223,11 +230,11 @@ static func part(cost: Dictionary, f: float) -> Dictionary:
 	var r := {}; for k in cost: r[k] = ceili(cost[k] * f)
 	return r
 ## What it cost where it stands.
-static func price(b: B) -> Dictionary: return Data.tile_cost(b.type, b.pos, b.def.cost)
+static func price(b: B, covenant := "") -> Dictionary: return Data.tile_cost(b.type, b.pos, Data.cost_in(b.type, covenant), covenant)
 ## What taking it down gives back: its price, less what mending it would cost.
-static func worth(b: B) -> Dictionary:
-	if b.recipe == GIFT: return {}   # it goes back to being a gift, see Sim.gifts
-	var r := price(b).duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
+static func worth(b: B, covenant := "") -> Dictionary:
+	if given(b): return {}   # it goes back to being a gift, see Sim.gifts
+	var r := price(b, covenant).duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
 	var less := part(r, Data.MEND * hurt); for k in r: r[k] -= less[k]
 	return r
 static func _stand(at: Vector3, out: Vector3, k := Vector3.ONE) -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)).scaled_local(k), at)
@@ -279,6 +286,14 @@ func cap() -> float:
 	return maxf(c, Data.BARE_CAP)
 
 const GIFT := "gift"
+## One that cost nothing. The word stands in the place of what it makes, or, where somebody can choose that, in the place of its item, so it stays.
+## A storage port has it in front of what it leaves.
+static func given(b: B) -> bool: return b.recipe.begins_with(GIFT) or b.filter == GIFT
+static func mark(kind: String) -> Array: return ["", GIFT] if kind == "crafter" else [GIFT, ""]
+## How many of its item a storage port leaves.
+static func keeps(b: B) -> int: var n := b.recipe.trim_prefix(GIFT); return int(n) if n != "" else Data.PORT_KEEP[1]
+func present(b: B) -> void: var q := mark(b.kind); b.recipe = q[0]; b.filter = q[1]
+const FLOODED := "The water is over it"
 const RISE := 0.7                      ## metres a track may climb from one tile to the next, and within one
 ## The station of this kind closest to p, or null. An old hub stands in for some of them.
 func station(type: String, p: Vector2) -> B:
@@ -323,7 +338,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		if o and not (def.kind == "belt" and o.kind == "belt" and o.type != type or type == "beacon" and o.type == "track"): return "Something is already here"
 		var p := (Vector2(t) + Vector2(0.5, 0.5)) * Data.TILE
 		if absf(p.x) > 930.0 or absf(p.y) > 930.0: return "Outside the survey area"
-		if kept(p): return "Nothing may stand by the tree"
+		var no := _barred(p); if no: return no
 		var y: float = sim.terrain.height(p.x, p.y); lo = minf(lo, y); hi = maxf(hi, y)
 		if not sim.terrain.is_rock(p.x, p.y): sand += 1
 		if shell.is_empty(): continue
@@ -331,6 +346,7 @@ func can_place(type: String, pos: Vector2i, rot := 0) -> String:
 		if tx > 0 and piece(t, 2) or ty > 0 and piece(t, 3): return "A wall is in the way"
 	if def.get("indoor", false) and decks == 0: return "Needs a finished room"
 	if decks > 0 and decks < n * n: return "Half on a mosaic floor"
+	if is_finite(water) and base_y(type, pos) < water - DROWN: return FLOODED
 	if hi - lo > 0.9 * n: return "Too steep"
 	var c := (Vector2(pos) + Vector2(n, n) * 0.5) * Data.TILE
 	match def.get("place", ""):
@@ -415,12 +431,15 @@ func set_rot(b: B, r: int) -> void:
 	b.rot = r; nat.set_rot(b.id, r)
 ## For a storage port the recipe is how many of the item it leaves in the hub.
 func set_recipe(b: B, r: String) -> void:
-	b.recipe = r; if b.kind == "port": nat.set_keep(b.id, int(r)); return
+	if b.kind == "port": b.recipe = GIFT + r if given(b) and not r.begins_with(GIFT) else r; nat.set_keep(b.id, keeps(b)); return
+	b.recipe = r
 	nat.set_recipe(b.id, RECIPE_IDS.find(r))
 func set_filter(b: B, item: String) -> void: b.filter = item
 
+var _asks := 1.0   ## how much more power everything asks for
 func tick(dt: float) -> void:
 	if sim.mod("streams") <= 0.0: return
+	var due: float = sim.mod("draw"); if due != _asks: _asks = due; nat.draw_by(due)
 	var before := pack(sim.storage); var plates: int = before[Data.IDX.plate]
 	var after := nat.tick(dt, before, sim._cap, sim.faith_boost(), sim.storm, sim.sunlight(), (3.0 if sim.techs.has("deep_drill") else 1.0) * Data.psalm(sim.psalms, "harvest") * sim.mod("digging") / (Data.psalm(sim.psalms, "labour") * maxf(0.01, sim.mod("machines"))))   # a spire digs, it does not craft
 	if after != before:
@@ -451,7 +470,7 @@ static func rows(c: Array) -> Array:
 
 func load_from(a: Array) -> void:
 	for d in a:
-		var b := add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if b.kind == "shell" or b.kind in RAILS: continue
+		var b := add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if b.kind == "shell" or b.kind in RAILS: b.recipe = d[5]; continue
 		if d[5] != "": set_recipe(b, d[5])
 		if d[6] != "": set_filter(b, d[6])
 		if beltlike(b): nat.put_belt(b.id, d[7], d[8])

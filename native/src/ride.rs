@@ -64,11 +64,13 @@ fn grip(loose: &mut f32, rock: bool) -> f32 {
 
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-pub struct NativeRide { land: Option<Gd<NativeTerrain>>, seen: FxHashMap<i64, Body>, x: f32, z: f32, yaw: f32, vx: f32, vz: f32, spin: f32, rest: f32, up: f32, y: f32, loose: f32 }
+pub struct NativeRide { land: Option<Gd<NativeTerrain>>, seen: FxHashMap<i64, Body>, x: f32, z: f32, yaw: f32, vx: f32, vz: f32, spin: f32, rest: f32, up: f32, y: f32, loose: f32, #[init(val = f32::NEG_INFINITY)] sea: f32 }
 
 #[godot_api]
 impl NativeRide {
     #[func] fn setup(&mut self, land: Gd<NativeTerrain>) { self.land = Some(land); }
+    /// What flies comes down no lower than that. -INF: no flood.
+    #[func] fn sea(&mut self, y: f32) { self.sea = y; }
     #[func] fn take(&mut self, at: Vector2, yaw: f32, y: f32) { (self.x, self.z, self.yaw, self.y) = (at.x, at.y, yaw, y); (self.vx, self.vz, self.spin, self.rest, self.up, self.loose) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0); }
     /// Something heavy ran into it. For `loose` seconds the tracks slide sideways as if on ice.
     #[func] fn shove(&mut self, by: Vector2, loose: f32) { self.vx += by.x; self.vz += by.y; self.loose = loose.max(self.loose); }
@@ -97,7 +99,7 @@ impl NativeRide {
         let Some(l) = &self.land else { return PackedFloat32Array::new() }; let l = l.bind(); self.rest += dt.clamp(0.0, 0.1); let (mut bank, mut nose) = (0.0, 0.0);
         while self.rest >= H {
             self.rest -= H; let (fx, fz) = (-self.yaw.sin(), -self.yaw.cos()); let (rx, rz) = (-fz, fx); let (mut v, mut s) = (self.vx * fx + self.vz * fz, self.vx * rx + self.vz * rz);
-            let g = l.height(self.x, self.z); let high = self.y - g; let air = high > 0.6;
+            let g = l.height(self.x, self.z).max(self.sea); let high = self.y - g; let air = high > 0.6;
             let a = if !air { -v * 6.0 } else if throttle > 0.0 { k * (24.0 - 24.0 / (top * top) * v * v.abs()) } else if throttle < 0.0 { if v > 0.0 { -20.0 * k } else { k * (-14.0 - 14.0 / 256.0 * v * v.abs()) } } else { -v * 0.55 * k.sqrt() }; v += a * H;
             let b = slide * 26.0 * k - s * if air { 2.3 * k.sqrt() } else { 8.0 }; s += b * H;
             let turn = ((yaw - self.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI) * 2.2 * k; self.spin += (turn.clamp(-1.6 * k, 1.6 * k) - self.spin) * (5.0 * k * H); self.yaw += self.spin * H;

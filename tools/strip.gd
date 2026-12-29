@@ -6,7 +6,7 @@ func _go() -> void:
 	await process_frame
 	if OS.get_cmdline_user_args()[2].begins_with("eyes"): _eyes(); return
 	if OS.get_cmdline_user_args()[2] == "hand": _hand(); return
-	var a := OS.get_cmdline_user_args(); var act: int = {idle = 0, walk = 1, run = 2, sneak = 3, light = 4, heavy = 5, block = 6, dodge = 7, mine = 8, stagger = 9, wind = 10, dead = 11, kneel = 15, aim = 16, carry = 19, carried = 20, tumble = 21, float = 22, smite = 23, sit = 14, pound = 24}[a[1]]; var who := a[2].get_slice(":", 0); var tool := int(a[2].get_slice(":", 1)) if ":" in a[2] else (2 if who == "gunner" else (6 if act == 23 else 0 if act > 18 else 1)); var t0 := float(a[3]) if a.size() > 3 else 0.0; var step := float(a[4]) if a.size() > 4 else 0.04; var near: bool = a.size() > 5
+	var a := OS.get_cmdline_user_args(); var act: int = {idle = 0, walk = 1, run = 2, sneak = 3, light = 4, heavy = 5, block = 6, dodge = 7, mine = 8, stagger = 9, wind = 10, dead = 11, kneel = 15, aim = 16, carry = 19, carried = 20, tumble = 21, float = 22, smite = 23, sit = 14, pound = 24, swim = 26}[a[1]]; var who := a[2].get_slice(":", 0); var tool := int(a[2].get_slice(":", 1)) if ":" in a[2] else (2 if who == "gunner" else (6 if act == 23 else 0 if act > 18 else 1)); var t0 := float(a[3]) if a.size() > 3 else 0.0; var step := float(a[4]) if a.size() > 4 else 0.04; var near: bool = a.size() > 5
 	root.scaling_3d_scale = 1.0; root.msaa_3d = Viewport.MSAA_4X; root.use_taa = false; var n := 6; var F = load("res://scripts/client/figures.gd"); var figs = F.new(); root.add_child(figs); var ids := []; var m: int = F.KIND.get(who, 0)
 	for i in n * 2: ids.append(figs.nat.spawn(m, 1.0))
 	if a[1] == "light" and a.size() > 6: for i in ids: figs.nat.restart(i)
@@ -19,6 +19,7 @@ func _go() -> void:
 		for i in n * 2:
 			var row := i / n; var c := i % n; var begin := last - (t0 + step * c); var on := now >= begin; var p := Vector3(c * gap, cam.size * 0.5 * (1 - row), 0); var yaw := -PI * 0.5 if row == 0 else 0.0 if act == 3 else PI - 0.6; var sp := 0.0
 			if act == 19: sp = 1.6
+			if act == 26 and a.size() < 7: p += Vector3(-sin(yaw), 0, -cos(yaw)) * 2.6 * (now - last)   # with a seventh word it treads water
 			if act <= 3 and act > 0:   # the ground under the feet moves the legs, so it runs up to its place, each one a step longer than the last
 				var way := maxf(0.0, now - step * (n - 1 - c)) - (last - step * (n - 1 - c)); sp = [1.6, 7.5, 2.1][act - 1]; p += Vector3(-sin(yaw), 0, -cos(yaw)) * sp * way; if now < step * (n - 1 - c): sp = 0.0
 			figs.nat.put(ids[i], p, yaw, yaw, act if act == 3 or on and act > 2 else 0, sp, 0.0, tool, 0.0 if m == 0 else 1.0, 0.0)

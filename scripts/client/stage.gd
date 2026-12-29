@@ -21,6 +21,9 @@ static func rich(s: Sim, level := 9, hub := true) -> void:
 	s.credits = 4.2e6; s.level = level; s.objective = Data.OBJECTIVES.size() - 1; s._cap = 6000
 	for i in s.claims.size(): s.claims[i] = true
 	s.spice.set_claims(s.claims); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.contract_t = 1e9; s.threat = -1e9
+## A finished world with full stores and nothing on the way, for --flood: the crew has only to say yes at the table.
+static func last_day(s: Sim) -> void:
+	rich(s, Data.PROPHECIES.size() - 1); home(s); s.finished = true; s.rules.plagues = false; s.psalms = {labour = 4}; for k in Data.ITEMS: s.storage[k] = 5000
 ## So many shrines round a place, as close as their pilgrims leave each other room. The machines feel no more than fifty of them, seen are all.
 static func shrines(s: Sim, n: int, mid := Vector2i(0, 40), gap := 8.0) -> void:
 	var l: Array[Vector2i] = []
@@ -164,6 +167,12 @@ static func chariots(s: Sim) -> void:
 	for i in 3: l[i].load = [{plate = 60}, {circuit = 210, gear = 90}, {canned = 640}][i]
 	l[1].orders = [[to.id, 2, 5], [from.id, 2, 5]]; l[2].low = Data.CHARIOT.low
 ## Two more face to face on one track, with a free block behind each: one will pass over the other. tight: without one, so that it hangs until the other is gone.
+## The rain has fallen for so many seconds, with so many storeys on the raft and these things aboard: [part, id].
+static func flood(s: Sim, sec: float, storeys := 1, load := []) -> void:
+	var f: Flood = s.parts.flood; s.level = Data.PROPHECIES.size() - 1; s.finished = true; s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.rules.plagues = false; f._begin(f._keel(), "Dana")
+	for i in Data.ARK.storeys.size(): for k in Data.ARK.storeys[i]: f.have[k] = Data.ARK.storeys[i][k] if i < storeys else int(Data.ARK.storeys[i][k] * 0.35)
+	for q in load: for r: Dictionary in s.parts[q[0]].cargo(): if r.id == q[1]: r.part = q[0]; r.who = "Ilyra"; f.rows.append(r); break
+	f.t = sec; f._sink(1 << 30)
 static func overhead(s: Sim, o: Vector2i, tight := false) -> void:
 	var c: Part = s.parts.chariots; belt(s, "track", o - Vector2i(32, 0), o + Vector2i(32, 0)); for x in ([0] if tight else [-16, 0, 16]): var b := s.fac.at(o + Vector2i(x, 0)); if b: s.fac.remove(b); s.fac.add("beacon", b.pos, 0)
 	var ends := [put(s, "stop", o + Vector2i(24, -4), 1), put(s, "stop", o + Vector2i(-28, -4), 1)]; if null in ends: return

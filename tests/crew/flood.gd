@@ -32,15 +32,20 @@ func _shut_window(b) -> void: await b.press(KEY_ESCAPE); b.ok(not _open_window(b
 ## Beside the hull, until the water carries them, and 10 m through it. Each looks at the other meanwhile.
 func _swim(b) -> void:
 	var F := Data.FLOOD; var ship: Ark = _ark(b).ship; var p: Player = b.w.player; var g: int = b.friend(); var side := ship.basis.x * (1.0 if b.sim else -1.0); var way := -ship.basis.z; var from := Vector2(ship.at.x + side.x * 17.0 + way.x * -5.0, ship.at.y + side.z * 17.0 + way.z * -5.0)
-	_put(b, from); b.mark("beside"); await b.wait_mark("beside"); if b.sim: b.sim.parts.flood.pace = 250.0; await b.until(func(): return b.sim.parts.flood.t >= 1000.0, 20, "the water to rise"); b.sim.parts.flood.pace = SLOW
-	await b.until(func(): return p.swims and _ark(b).now == Flood.RAIN and _ark(b).t >= 1000.0 and _ark(b).hurry < 1.0, 25, "the water to carry you"); var q: Dictionary = b.w.ents.people[g]; await b.until(func(): return q.anim & 31 == Figures.SWIM and absf(q.at.y + F.eyes - b.w.fac.water) < 0.3, 8, "to see the other one swim"); b.mark("swims"); await b.wait_mark("swims")
+	_put(b, from); b.mark("beside"); await b.wait_mark("beside"); if b.sim: b.sim.parts.flood.pace = 250.0; await b.until(func(): return b.sim.parts.flood.t >= 1000.0, 20, "the water to rise"); b.sim.parts.flood.pace = 1.0   # not SLOW yet: the water you see catches up with the host's by the same clock
+	await b.until(func(): return p.swims and _ark(b).now == Flood.RAIN and _ark(b).t >= 1000.0 and _ark(b).hurry == 1.0 and absf(_ark(b)._shown - _ark(b).level()) < 0.02, 25, "the water to carry you"); var q: Dictionary = b.w.ents.people[g]; await b.until(func(): return q.anim & 31 == Figures.SWIM and absf(q.at.y + F.eyes - b.w.fac.water) < 0.3, 8, "to see the other one swim"); b.mark("swims"); await b.wait_mark("swims"); if b.sim: b.sim.parts.flood.pace = SLOW
+	var ramp: Node3D = ship._stages[ship.stage].get_node("ramp"); b.ok(ramp.is_visible_in_tree() and ramp.rotation.z > 0.25, "the ramp is on its way up, she floats 40 cm over the ground: %.2f" % ramp.rotation.z)
 	var me := [9.0]; var them := [9.0]; var there: Vector3 = q.at; from = p.p2(); p.yaw = atan2(-way.x, -way.z); b.key(KEY_W, true)
 	await b.until(func(): me[0] = minf(me[0], _above(b, b.w.my_id)); them[0] = minf(them[0], _above(b, g)); return p.p2().distance_to(from) > 10.0, 12, "10 m of swimming"); b.key(KEY_W, false); b.mark("swam")
 	await b.until(func(): them[0] = minf(them[0], _above(b, g)); return flat(q.at, there) > 9.0, 15, "the other one to have swum as far"); await b.wait_mark("swam"); b.ok(p.swims and me[0] > 0.0 and them[0] > 0.0, "no head was under water: %.2f m over it, theirs %.2f" % [me[0], them[0]])
 ## Behind the shut door, until the land.
 func _below(b) -> Array:
 	var f := _ark(b); var p: Player = b.w.player; var id: int = f._id; await b.until(func(): return f.now == Flood.DARK and f.hold.in_, 15, "the hold"); b.ok(p.on == id and p.seat == (0 if b.sim else 1) and b.w.ents.people[b.friend()].on == id and b.w.ents.people[b.friend()].seat == (1 if b.sim else 0), "side by side: %d, %d" % [p.seat, b.w.ents.people[b.friend()].seat])
-	b.ok(_kinds(b) == LOAD and f.hold._load.get_child_count() == 3, "three stalls: %s" % [_kinds(b)]); await b.until(func(): return f.now == Flood.LIGHT and f.hold._dove.visible, 20, "the dove"); await _say(b, Flood.VOW, KEY_2); var line: String = b.w.feature("votes")._rows[1].n.text; var name: String = b.w.feature("votes").options[1]; return [name, line]
+	b.ok(_kinds(b) == LOAD and f.hold._load.get_child_count() == 3, "three stalls: %s" % [_kinds(b)]); await _stay(b, id); await b.until(func(): return f.now == Flood.LIGHT and f.hold._dove.visible, 20, "the dove"); b.ok(_seated(b, id), "both still sit there"); await _say(b, Flood.VOW, KEY_2); var line: String = b.w.feature("votes")._rows[1].n.text; var name: String = b.w.feature("votes").options[1]; return [name, line]
+func _seated(b, id: int) -> bool: return b.w.player.on == id and b.w.ents.people[b.friend()].on == id and _ark(b).hold.in_ and (b.sim == null or b.sim.players.values().all(func(q): return q.on == id))
+## Nobody gets up in there and no window opens, whatever they press.
+func _stay(b, id: int) -> void:
+	for k: Key in [KEY_E, KEY_SPACE, KEY_B, KEY_M, KEY_I]: await b.press(k); b.ok(_seated(b, id) and b.w.hud.win == null and b.w.player.build == "", "%s does nothing in the hold" % OS.get_keycode_string(k))
 ## In the next garden, once its world stands.
 func _ashore(b, vow: Array) -> void:
 	await b.until(func(): return b.w != null and b.w.planet == 2 and not Crossing.lies() and b.friend() != 0 and b.w.ents.people.get(b.friend(), {}).has("at"), 60, "the next garden, and the other one in it")
@@ -88,7 +93,7 @@ func _guest_hold(b) -> void:
 func _host_board(b) -> void:
 	var p: Player = b.w.player; var f: Flood = b.sim.parts.flood; var ship: Ark = _ark(b).ship
 	await b.until(func(): var d: Vector2 = ship.at - p.p2(); p.yaw = atan2(-d.x, -d.y); b.key(KEY_W, true); return ship.gap(p.p2()) < 3.0, 15, "the hull"); b.key(KEY_W, false)
-	await b.look_at(Vector3(ship.at.x, ship.position.y + 4.0, ship.at.y)); await b.until(func(): return p.target.get("use", "") == "ark_in", 3, "the words \"Come aboard\""); await b.press(KEY_E); await b.until(func(): return p.on == f.ark and b.sim.players[1].on == f.ark, 2, "a seat")
+	await b.look_at(Vector3(ship.at.x, ship.position.y + 4.0, ship.at.y)); await b.until(func(): return p.target.get("use", "") == "ark_in", 3, "the words \"Come aboard\""); b.ok(p.swims, "out of the water"); await b.press(KEY_E); await b.until(func(): return p.on == f.ark and not p.swims and b.sim.players[1].on == f.ark, 2, "a seat")
 	await _open_hold(b, ship.to_global(Vector3(0, 4.5, 3.0))); var lever: Array = b.w.hud.win.find_children("*", "Control", true, false).filter(func(c): return c is UI.Switch); if not b.ok(lever.size() == 1 and lever[0].is_visible_in_tree(), "the switch for the door"): return
 	await b.click_at(lever[0].get_global_transform_with_canvas() * (lever[0].size * 0.5)); b.ok(_ark(b).willing == [1], "ready"); await b.wait_mark("waits", 10); b.ok(f.phase == Flood.RAIN and b.sim.players[b.friend()].on == 0, "it stays open for the guest"); await _shut_window(b)
 	f.pace = 100.0; await b.until(func(): return f.phase == Flood.DARK, 15, "the door to shut"); f.pace = 8.0
@@ -97,7 +102,8 @@ func _guest_wait(b) -> void: var p: Player = b.w.player; await b.until(func(): r
 func _host_there(b) -> void:
 	var s: Sim = b.sim; var g: int = b.friend(); var had: float = b.w.st.cap; await b.wait_mark("granary", 30); await b.until(func(): return b.w.fac.count.get("silo", 0) == 1 and b.w.st.gifts == {silo = 1} and b.w.st.cap > had, 3, "the granary to hold more than %.0f" % had)
 	b.ok(not s.techs.has("silos"), "which nobody here can build yet"); await _build(b, "Logistics", "Treasure chest", "crate"); await b.until(func(): return b.w.st.storage.plate == 480, 2, "it to be paid for with the plates, %d" % b.w.st.storage.plate); b.mark("chest")
-	var herd = s.parts.beasts.herd; var two := Array(herd.near(Vector2.ZERO, 3000.0)).map(func(i): return herd.row(i)).filter(func(r): return Beasts.KINDS[int(r[0])] == "lamb"); if not b.ok(two.size() == 2, "two of a kind: %d" % two.size()): return
+	# wild ones of a kind with a name come by themselves, so there may be more than the two from the ark. Those went ashore on the nearest green
+	var herd = s.parts.beasts.herd; var green: Vector2 = s.parts.beasts._green(); var two := Array(herd.near(green, 60.0)).map(func(i): return herd.row(i)).filter(func(r): return Beasts.KINDS[int(r[0])] == "lamb"); if not b.ok(two.size() >= 2, "two of a kind where they went ashore: %d" % two.size()): return
 	s.clock = 0.4; s.players[g].pack = {raw_spice = 5}; b.keep("beast", Vector2(two[0][1], two[0][2])); b.mark("lamb"); await b.wait_mark("tame", 30); await b.until(func(): return _gap(b, g) < 6.0, 8, "to see it beside the guest"); b.ok(s.parts.beasts.tame == {Guest = "lamb"}, "it is theirs")
 func _guest_there(b) -> void:
 	var p: Player = b.w.player; await _build(b, "Logistics", "Granary", "silo"); await b.until(func(): return b.w.st.gifts == {silo = 1}, 3, "one that is left"); b.mark("granary"); await b.wait_mark("chest", 30); await b.until(func(): return b.w.fac.count.get("crate", 0) == 1 and b.w.st.storage.plate == 480, 2, "the host's chest")

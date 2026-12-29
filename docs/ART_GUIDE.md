@@ -164,7 +164,7 @@ The heights are rules: saves, physics and the network depend on them. Everything
 
 ## The flood
 
-- **The rain is grey blue and the water plum**, never black: the garden stays readable under both. Where it meets the land there is foam and no line.
+- **The rain is grey blue and the water the river's own blue green**, deeper as the light goes, never black. Where it meets the land there is foam and no line.
 - **The hold is brown and dark, lit by two lanterns.** White belongs to the dove and to the moment the land is there.
 
 `tools/shot.sh OUT 960x540 flood_rain flood_half flood_hold flood_dove flood_land` shows all of it, `flood_page` the window. `EXTRA="--sec 900"` picks the moment.

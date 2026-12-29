@@ -4950,6 +4950,16 @@ func test_flood_crew() -> void:
 	s = served([["Abel", 40, 0], ["Eve", 9, 1], ["Seth", 9, 1], ["Enos", 9, 1], ["Cainan", 9, 1], ["Jared", 9, 1]]); hear.call(s); pour(s, [0]); ok(said[0][0].begins_with("Not without Eve, Seth and 3 more:"), "a crowd is kept short: %s" % [said])
 	ok(not str([s.welcome(1), s.slow_state(), s.parts.flood.state()]).contains(s.players[1].id) and not str(s.welcome(1)).contains("Cainan"), "clients hear neither who counts nor when they came")
 	s = served([["Abel", 40, 0], ["Eve", 30, 3]]); s.dedicated = false; pour(s, [0]); ok(s.parts.flood.phase == 1, "where somebody plays on the machine itself one voice is enough")
+	# the crew has been away for over a week, and somebody comes who has never played there
+	var NO := "Somebody who has played here for an hour has to agree"
+	for h in [0, 0.9]: s = served([["Lot", h, 0], ["Abel", 40, 8], ["Eve", 60, 9]]); hear.call(s); pour(s, [0]); ok(s.parts.flood.phase == 0 and s.parts.votes.now() == null and said == [[NO, 1]], "a stranger of %s h: %s" % [h, said])
+	s.join(7, "Nobody"); pour(s, [0, 0]); ok(s.parts.flood.phase == 0, "nor two of them")
+	s = served([["Lot", 0, 0], ["Abel", 40, 8]]); s.join(7, "Abel", "%016x" % 2); pour(s, [0, 0]); ok(s.parts.flood.phase == 1, "with one of the crew they may")
+	s = served([["Lot", 0, 0], ["Abel", 40, 8]]); s.join(7, "Abel", "%016x" % 2); pour(s, [0, -1]); s.leave(7); run(s, 0.3); ok(s.parts.flood.phase == 0, "and not once he is gone again")
+	s = served([["Abel", 40, 0], ["Eve", 60, 9]]); s.stays[s.players[1].id][1] -= 8 * 86400.0; pour(s, [0]); ok(s.parts.flood.phase == 1, "one who comes back after 8 days waits for nobody who is away for longer")
+	s = served([["Abel", 0.5, 0], ["Eve", 0.9, 1]]); pour(s, [0]); ok(s.parts.flood.phase == 1, "nobody has the hour yet: whoever is there")
+	# the same name on a new computer
+	s = served([["Abel", 0, 0], ["Eve", 40, 2]]); s.folk[s.folk.keys()[1]] = ["Abel", "Abel"]; hear.call(s); pour(s, [0]); ok(said == [["Not without Abel: the whole crew has to agree. That Abel played here on another computer", 1]], "nobody waits for himself: %s" % [said])
 	# a stranger who is there is asked like everybody
 	s = served([["Abel", 40, 0]]); s.join(7, "Lot", "%016x" % 9); pour(s, [0, 1]); ok(s.parts.flood.phase == 0, "a guest may say no")
 func test_folk_stays() -> void:
@@ -4968,6 +4978,8 @@ func test_folk_stays() -> void:
 	ok(s.folk.has(b) and s.counts(b) and s.folk.size() == Sim.FOLK and s.stays.size() == s.folk.size(), "200 strangers came by: %d %d" % [s.folk.size(), s.stays.size()])
 	for k in s.stays: s.stays[k] = [7200.0, now[0]]
 	s.join(9, "Late", "%016x" % 1); ok(s.folk.size() == Sim.FOLK + 1, "all of them count: one more"); s.leave(9); now[0] += 8 * 86400.0; s.join(9, "Later", "%016x" % 2); ok(s.folk.size() == Sim.FOLK and s.folk.has(a), "a week later there is room again: %d" % s.folk.size())
+	s.stays[b] = [7200.0, now[0] - 9 * 86400.0]; s.folk = {b: ["Eve", "Eve"]}; for i in 200: s.join(9, "Q%d" % i, "%016x" % (8192 + i)); s.leave(9)
+	ok(s.folk.has(b) and s.folk.size() == Sim.FOLK, "nor whoever had the hour and is away for longer, while there are others")
 	# in the garden after the flood everybody begins anew
 	s = served([["Abel", 40, 0], ["Eve", 30, 3]]); var n: Sim = s.parts.flood.heir(); n.join(1, "Abel", "", s.players[1]); var ida: String = s.players[1].id; run(n, 5); ok(n.folk.size() == 2 and n.stays.has(ida) and n.stays[ida][0] > 3.0 and n.stays[ida][0] < 7.0 and not n.counts(ida), "from nothing, and it is counted: %s" % [n.stays]); ok(not reopened(n).folk.keys().any(func(k): return n.counts(k)), "nor after a save")
 	# a clock that is wrong

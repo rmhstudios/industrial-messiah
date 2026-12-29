@@ -47,11 +47,14 @@ func _ask(p: Sim.P) -> void:
 	no = _without(s.players.keys()); if no != "": s.toast(no, "info", p.peer); return
 	s.parts.votes.ask(KEY, "%s asks: shall the rain come?" % p.name, ["Let it rain", "Not yet"], s.players.keys(), F.ask, _answered.bind(p.name), -1, 1)
 ## On a server nobody drowns behind their back what others have built: all who count have to be among these peers. "" when they are, or somebody plays on the
-## machine itself, who is always asked and has the old garden. See "The flood" in docs/ARCHITECTURE.md.
+## machine itself, who is always asked and has the old garden. When they have all been away for a week nobody waits for them, but strangers alone
+## still drown nothing: one of these peers has to have the hour, unless nobody has it yet. See "The flood" in docs/ARCHITECTURE.md.
 func _without(there: Array) -> String:
 	if not s.dedicated: return ""
 	var ids := there.filter(func(q): return s.players.has(q)).map(func(q): return s.players[q].id); var l := s.folk.keys().filter(func(k): return not k in ids and s.counts(k)).map(func(k): return s.folk[k][1])
-	return "" if l.is_empty() else "Not without %s: the whole crew has to agree" % Part.names(l if l.size() <= 3 else l.slice(0, 2) + ["%d more" % (l.size() - 2)])
+	if l.is_empty(): return "Somebody who has played here for an hour has to agree" if s.stays.keys().any(s.settled) and not ids.any(s.settled) else ""
+	var says := l if l.size() <= 3 else l.slice(0, 2); var here := s.players.values().map(func(p): return p.name.to_lower()); var twin := says.filter(func(n): return n.to_lower() in here)
+	return "Not without %s: the whole crew has to agree" % Part.names(says + (["%d more" % (l.size() - 2)] if l.size() > 3 else [])) + (". That %s played here on another computer" % twin[0] if twin else "")
 ## It rains only when everybody who was asked and is still there has said so. Silence is no yes, and a no stays when whoever said it goes.
 func _answered(_i: int, v: Vote, who: String) -> void:
 	if phase != NONE or not s.finished: return

@@ -292,8 +292,10 @@ const FOLK := 64
 ## on the wall: a server rests while nobody is there, and the time of the world with it.
 var stays := {}
 var wall: Callable = Time.get_unix_time_from_system
-## One of the crew, there or not: whoever played here for an hour in all and was here within the last week.
-func counts(k: String) -> bool: var r: Array = stays.get(k, []); return r != [] and r[0] >= Data.FLOOD.played and wall.call() - r[1] < Data.FLOOD.away
+## Whoever played here for an hour in all, however long ago.
+func settled(k: String) -> bool: return stays.get(k, [0.0])[0] >= Data.FLOOD.played
+## One of the crew, there or not: settled here, and seen within the last week.
+func counts(k: String) -> bool: return settled(k) and wall.call() - stays[k][1] < Data.FLOOD.away
 const DOUBT := 3600; var _behind := 0   ## seconds for which the clock has shown less than it once did
 ## A clock may be wrong. One that was far ahead has written times that never pass, so after an hour of play the earlier time is believed. Not at once:
 ## a machine that starts without the time says 1970 for a moment, and then everybody would seem long gone.
@@ -310,7 +312,7 @@ func _own_name(peer: int, asked: String, who: String) -> String:
 	var was: Array = folk.get(who, [asked, name]); if was[0].to_lower() != asked.to_lower(): was = [asked, name]
 	if not was[1].to_lower() in had: name = was[1]   # taken today: theirs again next time
 	folk.erase(who); folk[who] = was; if not stays.has(who): stays[who] = [0.0, wall.call()]
-	for k: String in folk.keys():   # who counts stays, however many strangers come by. That many cannot be: each of them has played for an hour this week
+	for k: String in folk.keys().filter(func(q): return not settled(q)) + folk.keys().filter(settled):   # who counts stays, however many strangers come by. That many cannot be: each of them has played for an hour this week. And strangers go before anybody who ever had the hour, see `Flood._without`
 		if folk.size() <= FOLK: break
 		if k != who and not counts(k) and not players.values().any(func(p: P): return p.id == k): folk.erase(k); stays.erase(k)
 	return name

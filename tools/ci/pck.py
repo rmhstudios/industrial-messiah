@@ -1,6 +1,7 @@
 """Looks into exported builds. pck.py take MAC.zip DIR: the compiled Metal shaders. pck.py same MAC.zip LINUX.pck: does the Mac build have every shader the Linux build has?
 pck.py lacks GAME.pck: of the shaders named line by line on its input, those that are not in there.
-pck.py keep SHADERS DIR: takes them apart, every compiled piece into a file named after its source, for metal/xcrun. Fails if one holds only its source: that goes into DIR/bad/, for metal/xcrun why.
+pck.py keep SHADERS DIR [KEPT]: takes them apart, every compiled piece into a file named after its source, for metal/xcrun. Fails if one holds only its source, a library cut short, or another
+than metal/xcrun has in KEPT for that source: the source goes into DIR/bad/, for metal/xcrun why.
 pck.py has BUILD: fails unless there are at least as many compiled as shaders/ready/ has materials (Windows and Linux)."""
 import glob, hashlib, os, struct, subprocess, sys, zipfile
 def index(b):
@@ -11,7 +12,7 @@ def index(b):
     return r
 def mac(p):
     with zipfile.ZipFile(p) as z: return index(z.read(next(n for n in z.namelist() if n.endswith('.pck'))))
-def pieces(d, bad=None):
+def pieces(d, bad=None, kept=None):
     """Godot's files for Metal, see rendering_shader_container_metal.cpp: before each packed piece lies [stage, packed size, 1, size], after it [vertex mask, keeps its place, fast, hash of the source, size of source, size of library]."""
     packed = []; heads = []; names = []
     for f in sorted(glob.glob(d+'/**/*.metal.cache', recursive=True)):
@@ -24,12 +25,15 @@ def pieces(d, bad=None):
     b = subprocess.run(['zstd', '-dcq'], input=b''.join(packed), stdout=subprocess.PIPE, check=True).stdout; at = 0
     for (still, h, src, lib), name in zip(heads, names):
         a = at+src; at = a+lib; k = h.hex()+'i'*still
-        if b[a:a+4] == b'MTLB' and hashlib.sha256(b[a-src:a]).digest() == h: yield k, b[a:at]
+        ok = b[a:a+4] == b'MTLB' and lib > 24 and struct.unpack_from('<Q', b, a+16)[0] == lib and hashlib.sha256(b[a-src:a]).digest() == h   # Apple writes the size of a library into it
+        if ok and kept and not os.path.exists(kept+'/other'):   # those with flags it does not know the stand-in passes on and keeps none
+            p = os.path.join(kept, k); ok = os.path.exists(p) and open(p, 'rb').read() == b[a:at]; name += '' if ok else ', with a library not made of it'
+        if ok: yield k, b[a:at]
         elif bad is not None: bad.setdefault(k, (b[a-src:a], []))[1].append(name)
 if __name__ == '__main__':
     if sys.argv[1] == 'keep':
         o = sys.argv[3]; os.makedirs(o, exist_ok=True); bad = {}; n = 0
-        for k, b in dict(pieces(sys.argv[2], bad)).items(): open(os.path.join(o, k), 'wb').write(b); n += 1
+        for k, b in dict(pieces(sys.argv[2], bad, sys.argv[4] if len(sys.argv) > 4 else None)).items(): open(os.path.join(o, k), 'wb').write(b); n += 1
         print('%d compiled pieces, %d not compiled' % (n, len(bad)))
         for k, (b, at) in bad.items():
             os.makedirs(o+'/bad', exist_ok=True); open(os.path.join(o, 'bad', k+'.metal'), 'wb').write(b); print('  %s in %s' % (k, ', '.join(at)))

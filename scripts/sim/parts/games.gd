@@ -108,8 +108,10 @@ func _over(winners: Array) -> void:
 	if g == "derby" and winners.is_empty() and who and phase == "run": s.toast("The harvesters kept the field.")
 	var l := who; _clear(); for peer: int in l: _send_back(s.players[peer], l[peer])
 	for e: Sim.Ent in s.ents.values(): if e.sub in Data.LENT: s.ents.erase(e.id)
-	s._end_pranks(); for n in names: wreaths[n] = s.parts.sabbath.next_day()
+	s._end_pranks(); for n in names: crown(n)
 	_tell(); s.emit.call("game_end", [g, names, t], 0); for n in names: s.happen("game", n, [g])
+## Until the next seventh day, or the one after it on such a day. For whoever did most against a plague, too.
+func crown(who: String) -> void: var d: int = s.parts.sabbath.next_day(); wreaths[who] = d if d > s.day() else d + Data.SABBATH.every
 func _clear() -> void: game = ""; phase = ""; time_left = 0.0; who = {}; seeker = []; _marks.clear(); _last = -1.0
 func _send_back(p: Sim.P, w: Dictionary) -> void:
 	s.holder_gone(-p.peer); if p.on: s.let_go(p, w.back)

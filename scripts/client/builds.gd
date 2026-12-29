@@ -152,7 +152,7 @@ func _guns(dt: float, cam: Vector3) -> void:
 			var b: Factory.B = fac.all.get(id); if b == null: guns.erase(id); continue
 			var g: Dictionary = guns[id]; g.prey = null; if _prey.is_empty(): continue
 			if b.data.has("xf") and (b.data.xf as Transform3D).origin.distance_squared_to(cam) > 40000.0: continue   # nobody sees it turn
-			var o := b.center(); var near: float = pow(b.def.range * 1.25, 2.0); var kind := "worm" if g.big else "enemy"; for q in _prey: if q[2] == kind: var d: float = o.distance_squared_to(q[1]); if d < near: near = d; g.prey = q[0]
+			var o := b.center(); var near: float = pow(b.def.range * w.mod("sight") * 1.25, 2.0); var kind := "worm" if g.big else "enemy"; for q in _prey: if q[2] == kind: var d: float = o.distance_squared_to(q[1]); if d < near: near = d; g.prey = q[0]
 	for id: int in guns:
 		var g: Dictionary = guns[id]; var big: bool = g.big
 		if g.prey != null:

@@ -12,6 +12,8 @@ func on(_m: String, _d: Variant) -> bool: return false
 func hello(_d: Dictionary) -> void: pass
 ## What its part says in `state`, twice a second. {} when it has nothing to say, so that what has ended goes away.
 func state(_d: Dictionary) -> void: pass
+## What its part packs in `swift`, five times a second, but nothing while there is nothing near. A packet may be lost.
+func swift(_b: PackedByteArray) -> void: pass
 
 ## What you could use there, on foot: {use, text, ...} or {}. Comes before vehicles and buildings, so be precise about where one has to look.
 func aim(_o: Vector3, _dir: Vector3) -> Dictionary: return {}
@@ -36,6 +38,13 @@ func guard(_down: bool) -> bool: return false
 func pad_mode() -> String: return ""
 func hint() -> String: return ""
 
+## Places to be found from afar, each frame: [where, one or two words, colour].
+func marks() -> Array: return []
+## Where you have to go right now: [place, a word]. It takes the place of the guide's mark, on the radar and at the edge of the picture as well. []: nowhere.
+func goal() -> Array: return []
+## What everybody has to know while it lasts, in the line where a raid is announced. "": nothing.
+func line() -> String: return ""
+
 ## Marks on the radar and on the large map. `at` turns a place of the world into one on `c`, or into INF where it cannot be seen.
 func map(_c: Control, _at: Callable) -> void: pass
 ## A blade, a pick or a jawbone of yours came down there, whether or not it met anybody. `most`: how many things it may clear.
@@ -46,6 +55,11 @@ func word(_b: Factory.B) -> String: return ""
 ## The map is drawn: something under fields and buildings. to_map: from metres to the map, k: how long a metre is there. `map_side` adds rows under its legend.
 func on_map(_m: Control, _to_map: Callable, _k: float) -> void: pass
 func map_side(_v: VBoxContainer) -> void: pass
+
+## Who else bends the grass near c: x, y, z of their feet and metres around them, the nearest first. There is room for twelve altogether, people and vehicles take eight at most.
+func treads(_c: Vector3) -> PackedVector4Array: return PackedVector4Array()
+## How many times as fast you run.
+func pace() -> float: return 1.0
 
 ## A foot of that figure came down there, yours or anybody's, within 70 m of the camera.
 func foot(_fig: int, _at: Vector3) -> void: pass

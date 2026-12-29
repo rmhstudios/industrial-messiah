@@ -14,7 +14,7 @@ const ROWS := {
 	flood = [90, ["And the rain was upon the earth forty days and forty nights.", "And {who} said, It will be but a shower.", "And the waters prevailed, and the cottage was a boat, and not a good one."]],   # Gen 7:12
 	giant_lost = [70, ["And {what} went down into the deep grass, and came not up.", "And they mourned for {what} many days, for the price thereof was great.", "How are the mighty fallen in the midst of the battle!"]],   # 2 Sam 1:25
 	friend_sold = [65, ["And {who} sold {other} for twenty pieces of silver, and thought it a fair price.", "And {other} was brought down to the Tower; and {who} counted the silver twice.", "And {who} knew not {other}, for there was silver in the matter.", "And one was sold that had come to supper as a friend."]],
-	named = [60, ["And {who} called it {other}; and that was the name thereof.", "And the beast was brought unto {who}, and answered to {other} ever after, having no choice.", "And {who} looked upon it and said, {other}. And no man could unsay it.", "And the beast received a name, and went on eating."]],
+	named = [60, ["And {who} called it {other}; and that was the name thereof.", "And the beast was brought unto {who}, and answered to {other} ever after, having no choice.", "And {who} looked upon it and said, {other}. And no man could unsay it.", "And the beast received a name, and went on eating.", "Therefore is the name of it called {other}; and nobody asked the beast."]],
 	rank = [55, ["And their name was called {what} from that day.", "And they wrote over the door in large letters, {what}.", "In the {day} day they were exalted, and asked whether there was a hat."]],
 	worm_slain = [55, ["And {who} smote the serpent, and the grass had peace.", "And the serpent lay a hundred cubits long, and {who} stood upon it to be seen.", "And {who} slew the serpent, and spake of it at supper, and the day after also.", "And the serpent was slain, and they measured it twice; and the second time it was longer."]],
 	called = [50, ["And {who} cried with a loud voice; and {other} came forth, and asked what day it was.", "And {other} was carried home of {who}, who complained of the weight.", "And {other} lived; and {who} will not let it be forgotten.", "And one came back that had been mourned, and his supper was already eaten."]],
@@ -88,7 +88,7 @@ static func what(key: String, data: Array) -> String:
 			var t := Data.fmt(x); return {"0": "not one whole talent", "1": "one talent"}.get(t, t + " talents")
 		"giant_lost": return "the " + str(x)
 		"ate": return _SAID.get(x, _low(Data.FRUIT.curses[x].name)) if Data.FRUIT.curses.has(x) else str(x)
-		"plague": return _low(str(x))
+		"plague": return Data.PLAGUE.names.get(str(x), _low(str(x)))
 	return str(x)
 static func words(key: String, who: String, data: Array, n: int, day: int) -> Dictionary:
 	return {who = clean(who), what = what(key, data), other = clean(str(data[-1]) if data else ""), n = count(n), day = ordinal(day)}
@@ -101,4 +101,14 @@ static func fit(key: String, who: String, data: Array, n: int) -> Array:
 static func say(key: String, who: String, data: Array, n: int, day: int, r: RandomNumberGenerator) -> String:
 	if not ROWS.has(key): return nothing(day)
 	var l := fit(key, who, data, n); return fill(l[r.randi() % l.size()], words(key, who, data, n, day))
+## Whether a line of this kind speaks of `other`, whoever it was. "": of anything that has a name.
+static func speaks(key: String, line: String, other: String) -> bool: return ROWS[key][1].any(func(t: String): return t.contains("{other}") and _reads(t.replace("{other}", clean(other) if other else "{who}"), line))
+## Whether a line can be this wording, with something else for each {who}.
+static func _reads(t: String, line: String) -> bool:
+	var l := t.split("{who}"); var last := line.length() - l[-1].length(); if not line.begins_with(l[0]) or not line.ends_with(l[-1]): return false
+	var at := l[0].length(); if l.size() == 1: return line == t
+	for bit in l.slice(1, -1):
+		at = line.find(bit, at); if at < 0: return false
+		at += bit.length()
+	return at <= last
 static func nothing(day: int) -> String: return fill(NOTHING, {day = ordinal(day)})

@@ -725,16 +725,21 @@ func test_chariot_whirl_ends() -> void:
 	l[0].orders = [[b.id, 2, 60]]; l[1].orders = [[a.id, 2, 60]]; var n := 0; while n < 1200 and not l.any(func(r): return s.ents[r.id].state == "fly"): Net._process(0.05); n += 1
 	for i in 30: Net._process(0.05)
 	var up: int = l.filter(func(r): return s.ents[r.id].state == "fly").map(func(r): return r.id).pop_back() if n < 1200 else 0; ok(up > 0, "one is up"); if not up: leave(w); return
-	w.free(); var at: Vector2 = s.ents[up].pos + Vector2(0, 14); s.players[1].pos = Vector3(at.x, 0, at.y); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); var f = w.feature("chariots")
+	w.free(); var at: Vector2 = s.ents[up].pos + Vector2(0, 14); s.players[1].pos = Vector3(at.x, 0, at.y); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); var f = w.feature("chariots"); Net.set_process(false)   # from here on the host goes on only when it is told to, however slow this machine is
 	var fires := func() -> Array: return [f._twist.multimesh.visible_instance_count, int(f._whirls[0].emitting) + int(f._whirls[1].emitting)]
-	var hold := func(ids: Array) -> void: var end := Time.get_ticks_msec() + 1500; while Time.get_ticks_msec() < end: for id: int in ids: var x: PackedFloat32Array = f._rails().row(id); f._rails().hear(id, int(x[5]), x[0], 0.0, true); await get_tree().process_frame
-	await hold.call([up]); ok(f._rails().height(up, 0) > 5.0 and fires.call() == [2, 1], "who joins sees it up there: %s" % [fires.call()])
-	await hold.call([l[0].id, l[1].id]); ok(fires.call() == [4, 2], "two at once, a whirl under each car: %s" % [fires.call()])
+	var hold := func(ids: Array, done: Callable) -> void: var k := 0; while k < 400 and not done.call(): k += 1; for id: int in ids: var x: PackedFloat32Array = f._rails().row(id); if x: f._rails().hear(id, int(x[5]), x[0], 0.0, true); await get_tree().process_frame
+	for i in 10: Net._process(0.05); await get_tree().process_frame
+	await hold.call([up], func(): return f._rails().height(up, 0) > 5.0 and fires.call() == [2, 1]); ok(f._rails().height(up, 0) > 5.0 and fires.call() == [2, 1], "who joins sees it up there: %s" % [fires.call()])
+	await hold.call([l[0].id, l[1].id], func(): return fires.call() == [4, 2]); ok(fires.call() == [4, 2], "two at once, a whirl under each car: %s" % [fires.call()])
 	var p: Player = w.player; var back := p.pos; p.pos = w.terrain.at(Vector2(back.x, back.z + 340.0)); await frames(4); ok(w.cam_pos().distance_to(back) > 310.0 and fires.call() == [0, 0], "from far off none: %s" % [fires.call()]); p.pos = back; await frames(4)
-	n = 0; while n < 600 and s.ents[up].state != "fly": Net._process(0.05); n += 1
+	var other: int = l.filter(func(r): return r.id != up)[0].id; var way: float = signf(s.ents[other].pos.x - s.ents[up].pos.x)   # right above the other it would hang there until there is track again
+	n = 0; while n < 600 and (s.ents[up].pos.x - s.ents[other].pos.x) * way < 4.0: Net._process(0.05); n += 1
+	ok(s.ents[up].state == "fly", "past the other, and still in the air")
 	for x in range(10, 83): var t: Factory.B = s.fac.at(Vector2i(x, 40)); if t: s._kill_building(t, true)
 	n = 0; while n < 1200 and l.any(func(r): return s.ents[r.id].state == "fly"): Net._process(0.05); n += 1; if n % 10 == 0: await get_tree().process_frame
-	ok(n < 1200, "no track, so it came down"); await get_tree().create_timer(2.5).timeout; ok(fires.call() == [0, 0] and f._rails().height(up, 0) == 0.0, "and its fire is out: %s" % [fires.call()]); leave(w)
+	ok(n < 1200, "no track, so it came down"); n = 0; while n < 400 and not (fires.call() == [0, 0] and f._rails().height(up, 0) == 0.0): Net._process(0.05); n += 1; await get_tree().process_frame
+	Net.set_process(true)
+	ok(fires.call() == [0, 0] and f._rails().height(up, 0) == 0.0, "and its fire is out: %s" % [fires.call()]); leave(w)
 ## On the day of rest, and while its fire burns low, a chariot under your reins stays where the host has it, and the screen says for how long.
 func test_chariot_reins_rest() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var c = s.parts.chariots; var f = w.feature("chariots"); var p: Player = w.player; s.credits = 1e7; s.raid_t = 1e9; var pump := func(k: int) -> void: for i in k: Net._process(0.05); if i % 5 == 0: await get_tree().process_frame

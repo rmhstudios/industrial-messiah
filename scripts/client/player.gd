@@ -40,8 +40,10 @@ func held(a: String) -> bool:
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
 func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
 var extra := 0   ## what a feature puts in the hands
+var armful := 0  ## what they hold while a feature needs both, or 0: no sword, building, digging or horn until they are empty, and what they held is put away. Moving and windows go on. Whoever sets it takes it back
 ## What the hands hold now. The job decides, and the tool you chose comes back after it.
 func tool() -> int:
+	if w.full(): return armful
 	if kneel_t > 0.0: return Figures.STAKE if _stake.x != 9999 else 0
 	if build != "" or removing: return Figures.LAMP
 	if extra: return extra
@@ -50,7 +52,9 @@ func tool() -> int:
 func gesture(a: int) -> void: doing = a; do_t = 0.36 if a == Figures.PLACE else 0.48; if anim & 31 == a and w.ents.people.has(w.my_id): w.figs.nat.restart(w.ents.people[w.my_id].fig)
 ## Fallen, or in a belly: nothing is taken up, begun or chosen. What a feature offers meanwhile is its own.
 func idle() -> bool: return dead or within
-func hands() -> bool: return _afoot() and not bound
+func hands() -> bool: return able() and not w.full()
+## The same, whatever is in your hands.
+func able() -> bool: return _afoot() and not bound
 func _afoot() -> bool: return control and vehicle == 0 and worm == 0 and not dead and (on == 0 or aboard())
 ## On a seat of something that takes you along: free to use what you hold and to get off, but not to walk, dig or build. Not on a
 ## friend's shoulder, nor inside of anything.
@@ -99,7 +103,7 @@ func command(a: String) -> void:
 	match a:
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
 		"swap": if hands(): var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
-		"remove": var was := removing and build == ""; set_build(""); removing = not was and stands() and not bound
+		"remove": var was := removing and build == ""; set_build(""); removing = not was and stands() and not bound and not w.full()
 		"use": _use()
 		"auto":
 			if vehicle: Net.send("auto", [vehicle])
@@ -112,7 +116,7 @@ func command(a: String) -> void:
 		"jump":
 			if (bound or on < 0) and w.command("jump"): return
 			if _afoot() and grounded and not guide.is_valid(): vel.y = 6.8; grounded = false; Sfx.play("cloth", pos)
-		"roll": if hands() and grounded and dodge_t <= 0.0: dodge_dir = wish().normalized() if wish().length() > 0.1 else -fwd(); dodge_t = 0.42; act = 0; w.fx.burst("land", pos); Sfx.play("cloth", pos)
+		"roll": if able() and grounded and dodge_t <= 0.0: dodge_dir = wish().normalized() if wish().length() > 0.1 else -fwd(); dodge_t = 0.42; act = 0; w.fx.burst("land", pos); Sfx.play("cloth", pos)
 		_: var f: Feature = w.command(a); if f: _kept[a] = f
 
 # ---------------------------------------------------------------- what belongs to a feature
@@ -151,6 +155,8 @@ func pad_do(a: String, press: bool, b := "") -> void:
 		"closer": if press and dist < 2.3: see(true)
 		"farther": if press and seeing(): see(false)
 		_: if press: command(a)
+## Something comes into your hands: what they did so far ends.
+func drop_work() -> void: lmb = false; rmb = false; drag = Vector2i(9999, 0); removing = false
 ## The controller was put down, taken away or a window opened: nothing stays pressed.
 func pad_let_go() -> void:
 	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.dropped(a)
@@ -169,7 +175,7 @@ func _pad(dt: float) -> void:
 	var v := Pad.look(maxf(dt - _turned, 0.0)); _turned = 0.0; yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
 	if Pad.held("closer"): _away(exp(-dt * 1.7))
 	elif Pad.held("farther"): _away(exp(dt * 1.7))
-	_slow = _slow + dt if Pad.move().length() < 0.3 else 0.0; if _slow > 0.2 or not hands(): _run = false   # a flick from left to right does not count as stopping
+	_slow = _slow + dt if Pad.move().length() < 0.3 else 0.0; if _slow > 0.2 or not able(): _run = false   # a flick from left to right does not count as stopping
 	Pad.hum(minf(0.55, trauma * trauma) + (0.10 if vehicle and dig else 0.0))
 
 func _secret(k: int) -> void:
@@ -178,7 +184,7 @@ func _secret(k: int) -> void:
 
 func set_build(t: String) -> void:
 	if decked() and not t in Data.DECK_MAY: t = ""
-	build = t if stands() and not bound and not idle() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
+	build = t if stands() and not bound and not idle() and not w.full() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
 	_ghosts = []; _kit_rot = -1; w.hud.on_build(build)
 func _press() -> void:
 	var f: Feature = w.busy(); if f and f.press(): _lmb = f; return
@@ -278,7 +284,10 @@ func surface(p: Vector3, step := 0.55) -> Array:   ## [floor height, blocked by 
 	return [g, b, true]
 
 ## How fast you go at most.
-func _best(sneak: bool) -> float: var run: bool = held("run") and not sneak and not bound and act == 0 and w.my_stat()[6] >= Data.WATER.low and w.mod("run") > 0.0; return (SNEAK if sneak else (RUN if run else WALK)) * pace * w.mod("pace")
+func _best(sneak: bool) -> float:
+	var run: bool = held("run") and not sneak and not bound and act == 0 and w.my_stat()[6] >= Data.WATER.low and w.mod("run") > 0.0; var sp: float = (SNEAK if sneak else (RUN if run else WALK)) * pace * w.mod("pace")
+	if run: for f: Feature in w.features.values(): sp *= f.pace()
+	return sp
 func _physics(dt: float) -> void:
 	var wd := wish(); var sneak := held("sneak"); var sp := _best(sneak)
 	var s := surface(pos); var sand: bool = not w.terrain.is_rock(pos.x, pos.z) and s[1] == null; if sand and not sneak: sp *= 0.88
@@ -502,7 +511,8 @@ func tick(dt: float) -> void:
 	if pose >= 0: anim = pose
 	if camera_owned: _camera(dt)
 	w.ents.own(dt)
-	_aim(); _send += dt
+	_aim(); if target.get("use", "") in WORK and w.full(): target = {}
+	_send += dt
 	if _send >= 0.0333:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and w.mod("run") > 0.0 and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
 		var hull: Array = w.feature("village").place_() if decked() and not puppet else [pos, 0.0, 0]
@@ -570,6 +580,7 @@ func _room(from: Vector3, back: Vector3, step: float) -> int:
 
 func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
 
+const WORK := ["deposit", "mend", "tow", "thump", "bed"]   ## what nobody does with full hands
 func _aim() -> void:
 	target = {}; if dead: target = w.feature("lazarus").offer(); return
 	var o := cam.global_position; var d := -cam.global_basis.z; var hit: Vector3 = w.terrain.nat.raycast(o, d, 140.0); cursor = hit if hit.is_finite() and hit.distance_to(pos) < 60.0 else Vector3.INF
@@ -595,7 +606,8 @@ func _aim() -> void:
 			best = e.pos.distance_to(p2()) - 4.0; var near: bool = w.ents.view.values().any(func(h): return h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < Data.TOW.hook)
 			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy to carry. Bring a harvester"}
 		elif e.kind == "worm" and e.state == "circle" and e.driver == 0 and e.pos.distance_to(p2()) < 24.0 and w.has_gear("hooks"): target = {use = "mount", id = e.id, text = "Climb on"}; return
-	if late and target.get("use", "") == "" and (target or not late.get("aside", false)): target = late
+	var able: bool = late.get("use", "") != ""   # what can only be read hides nothing
+	if able and target.get("use", "") == "" and (target or not late.get("aside", false)): target = late
 	if target: return
 	var b: Factory.B = null; for i in 14: var q := pos + Vector3.UP * 1.2 + d * i * 0.6; b = w.fac.at(Vector2i(floori(q.x * 0.5), floori(q.z * 0.5))); if b: break
 	if removing and cursor.is_finite(): b = w.fac.at(Vector2i(floori(cursor.x * 0.5), floori(cursor.z * 0.5))) if b == null else b
@@ -612,11 +624,11 @@ func _aim() -> void:
 			elif b.kind == "bed": target.use = "bed"; target.text = "Make this bed yours"
 			elif b.kind == "station" and Factory.gap(b, p2()) < Factory.use(b): target.use = "station"; target.text = b.def.prompt
 			elif b.kind == "mast": target.use = "hub"; target.text = "Open the market"
-	if late and not target.has("use") and not late.get("aside", false): target = late; return
+	if able and not target.has("use") and not late.get("aside", false): target = late; return
 	var home: Factory.B = w.fac.store_near(p2()) if not removing and (b == null or b.def.has("reach")) else null
 	if home: target = {use = "deposit", text = "Unload pack"} if w.pack_load() > 0 else ({use = "hub" if home.type == "hub" else "stores", text = "Open the market" if home.type == "hub" else "Open the stores"} if b or home.center().distance_to(p2()) < 6.0 else {})
 	if not removing and (b and b.hp < b.maxhp * 0.98 or not target.has("use") and w.near_ruin(p2())): target = {b = b, use = "mend", text = "Mend everything near" + ("   %s %d %%" % [b.def.name, b.hp / b.maxhp * 100.0] if b else "")}
-	if late and (target.get("use", "") == "" or b == null and target.use in ["hub", "stores"]): target = late   # beside the crosshair: after all that, but before a window that opens from anywhere near home
+	if late and not target or able and (target.get("use", "") == "" or b == null and target.use in ["hub", "stores"]): target = late   # beside the crosshair: after all that, but before a window that opens from anywhere near home
 	if p2().distance_to(w.terrain.landmarks.box) < 3.0: target = {use = "", text = "Put your hand in the box (hold)"}
 
 func _taken(t: Vector2i) -> bool: var b: Factory.B = w.fac.at(t); return b != null and not Factory.beltlike(b) and not (b.kind in Factory.RAILS and Data.BUILDINGS[build].kind in Factory.RAILS)

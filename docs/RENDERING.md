@@ -47,7 +47,7 @@ Albedo cancels out, so no G-buffer is needed. The fog share of the colour is lef
 
 Passes: `raygen` traces and packs depth and normal into one guide texture that all later passes read, `temporal` reprojects and clamps history, `blur` is a 3 to 4 step wavelet filter with 12 taps in a diamond, `composite` applies. Shadow rays stop at the first hit and run no hit shader. It runs at internal resolution, before FSR, so upscaling makes it cheaper.
 
-`RayTracing` mirrors the scene. Terrain, buildings and rocks are kept in cells of 64 m. Only cells that changed are listed again. Vehicles, serpents and people are listed every frame. People are simple boxes in a layer of their own that only shadow rays look at, from 70 cm on: the drawn body is inside its boxes. Mills, small wheels, trees and flowers have such a layer too. Meshes share one vertex and one index buffer.
+`RayTracing` mirrors the scene. Terrain, buildings and rocks are kept in cells of 64 m. Only cells that changed are listed again. Vehicles, serpents, people and beasts are listed every frame, and what is not on that list throws no shadow with rays on, for then there are no shadow maps. A feature that draws something of its own gives it out in `bodies()` (chariots, beasts). People are simple boxes in a layer of their own that only shadow rays look at, from 70 cm on: the drawn body is inside its boxes. Mills, small wheels, trees and flowers have such a layer too. Meshes share one vertex and one index buffer.
 
 Debug views: `--set-rt 7` normals, `8` ray distance against depth (green is right), `9` sun visibility. Set the environment variable `RT_DEBUG=1` to print the projection.
 
@@ -71,7 +71,8 @@ Free Macs at GitHub are rare, so only one job needs one. The job *Rust core (mac
 
 - **Only new shaders are compiled there.** Godot starts Apple's compiler twice for each of 2400 pieces, every time. `tools/ci/metal/xcrun` stands in for it: it looks up the source among the pieces of the last build (`pck.py keep`) and calls Apple only for what is new. Apple's own `xcrun` accepts no other compiler, so a small library (`turn.c`), loaded beside Godot for this one export, sends Godot's call to the script. Engine and Xcode stay as they are. The job ends with *Shader pieces: … compiled, … used again*. `tests/metal.sh` tests it without a Mac
 - **Godot does not compile for itself.** `GODOT_MTL_SHADER_LOAD_STRATEGY=lazy` keeps it from building its whole renderer only to show a window during the export, which took every core for as long as the packing
-- **The job turns red if a piece was packed as source only**, because every player's Mac would compile it then
+- **The job turns red if a piece was packed as source only**, because every player's Mac would compile it then. Also if its library is cut short, or is another than the stand-in has for that source. It says which, and what Apple's compiler makes of it
+- **No two threads may get one temporary file.** Godot packs on several threads and names such files by date and microsecond (`FileAccess.create_temp`). Two that pack the same source in the same microsecond share a name, one then reads a file that is no longer in its place: *Metal compiler created empty library*, with no word from the compiler. `turn.c` gives every such file a microsecond of its own. *Two pieces at once share the file …* means that this no longer works, as after a new Godot version
 - **"with flags … does not know":** a new Godot version calls the compiler differently. Put the flags the job prints into `FLAGS` in `tools/ci/metal/xcrun`, or every shader is compiled each time
 - **"undefined symbol" in *Rust core (mac)*:** the core calls a system function it did not call before, or the Rust version in `mac_core.sh` was raised. Add it to `tools/ci/mac_symbols.txt`
 
@@ -86,7 +87,7 @@ What it has found so far, and the rules that follow:
 - **The paint and the tracer's memory refuse broken pixels** with `bad`, which reads the bits. `isnan` may be optimized away
 - **Do not turn `NORMAL` round on back faces.** With `cull_disabled` the engine has done so already. Only a direction worked out in the fragment part itself needs it
 - **The light glides.** `SkyView._light` runs every frame, the colours of the sky in steps. The clock is drawn towards the server's, and only jumps when it is off by more than half a minute
-- **What turns or sways is not traced against itself.** In the tracer it stands still, in the layer `MOV`, which rays only see from 70 cm on
+- **What turns or sways is not traced against itself.** In the tracer it stands still, in the layer `MOV`, which rays only see from 70 cm on. Beasts have a layer of their own, `LOW`, which a ray from a drawn surface to the sun sees from 25 cm on. So the lamb throws a shadow on the grass, and fox, hare, dove and raven, who hardly rise above it, still next to none. The copy of one that lies is let down with it. Frogs, locusts, bitter wood and the flames of lampstands are in no layer: rays do not see them, and with rays they throw no shadow. A frog is 35 cm high, so even in `LOW` almost nothing of it would
 
 ## Upscaling
 

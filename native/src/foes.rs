@@ -6,7 +6,7 @@ use std::f32::consts::{PI, TAU};
 
 /// Numbers per raider, in and out: [id, sort, x, z, yaw, state, t, cd, target x, z, building, how, veer]
 pub const ROW: usize = 13;
-const WALK: f32 = 0.0; const WIND: f32 = 1.0; const STAGGER: f32 = 2.0; const STRUCK: f32 = 3.0; // STRUCK: goes on walking, and its blow lands now
+const WALK: f32 = 0.0; const WIND: f32 = 1.0; const STAGGER: f32 = 2.0; const STRUCK: f32 = 3.0; const COWED: f32 = 4.0; // STRUCK: goes on walking, and its blow lands now. COWED: a lion makes it stagger now
 
 #[derive(Clone, Copy, Default)]
 struct Sort { speed: f32, range: f32, wind: f32, cd: f32, see: f32 }
@@ -31,10 +31,11 @@ impl NativeFoes {
     fn nearest(at: PackedVector2Array, p: Vector2, within: f32) -> i64 {
         let (mut best, mut bd) = (-1, within); for (i, o) in at.as_slice().iter().enumerate() { let q = o.distance_to(p); if q < bd { bd = q; best = i as i64; } } best
     }
+    /// lions: x and z of whoever has one beside them, and within how many metres raiders flinch. shy: ids of those that have flinched already.
     /// people: those on foot who live. guards: the brothers. goat: who bears the blame, x and z and from how far off raiders want nobody else.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn step(&self, dt: f32, rows: PackedFloat32Array, people: PackedVector2Array, guards: PackedVector2Array, goat: Vector3, fac: Gd<NativeFactory>, land: Gd<NativeTerrain>) -> PackedFloat32Array {
+    fn step(&self, dt: f32, rows: PackedFloat32Array, people: PackedVector2Array, guards: PackedVector2Array, goat: Vector3, lions: PackedVector3Array, shy: PackedInt32Array, fac: Gd<NativeFactory>, land: Gd<NativeTerrain>) -> PackedFloat32Array {
         let (fac, land) = (fac.bind(), land.bind()); let mut out = rows.as_slice().to_vec(); let n = out.len() / ROW; let flat = |v: &PackedVector2Array| v.as_slice().iter().map(|p| [p.x, p.y, 0.0]).collect::<Vec<_>>(); let (people, guards) = (flat(&people), flat(&guards));
         for i in 0..n {
             let mut e = [0.0f32; ROW]; e.copy_from_slice(&out[i * ROW..(i + 1) * ROW]); let Some(d) = self.sorts.get(e[1] as usize) else { continue }; e[6] += dt; e[7] = (e[7] - dt).max(0.0); let mut p = [e[2], e[3]];
@@ -42,7 +43,10 @@ impl NativeFoes {
             let mut push = [0.0f32; 2];
             for o in 0..n { if o == i { continue; } let a = [p[0] - out[o * ROW + 2], p[1] - out[o * ROW + 3]]; if a[0].abs() >= 1.9 || a[1].abs() >= 1.9 { continue; } let gap = len(a); if gap < 1.9 { let w = if gap > 0.01 { [a[0] / gap, a[1] / gap] } else { [e[0].cos(), e[0].sin()] }; push[0] += w[0] * (1.9 - gap); push[1] += w[1] * (1.9 - gap); } }
             if push != [0.0; 2] { let k = 4.5 * dt / len(push).max(1.0); let q = [p[0] + push[0] * k, p[1] + push[1] * k]; if !fac.stands(q[0], q[1]) { p = q; } }
-            self.one(&mut e, &mut p, d, dt, &people, &guards, [goat.x, goat.y, goat.z], &fac, &land); e[2] = p[0]; e[3] = p[1]; out[i * ROW..(i + 1) * ROW].copy_from_slice(&e);
+            let ready = e[5] != WIND; self.one(&mut e, &mut p, d, dt, &people, &guards, [goat.x, goat.y, goat.z], &fac, &land);
+            // a blow at a person or a building begins here, and nowhere else
+            if ready && e[5] == WIND && lions.as_slice().iter().any(|l| len([l.x - p[0], l.y - p[1]]) <= l.z) && !shy.as_slice().contains(&(e[0] as i32)) { e[5] = COWED; e[7] = d.cd; }
+            e[2] = p[0]; e[3] = p[1]; out[i * ROW..(i + 1) * ROW].copy_from_slice(&e);
         }
         PackedFloat32Array::from(out)
     }

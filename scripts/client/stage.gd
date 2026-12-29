@@ -134,6 +134,13 @@ static func city(s: Sim) -> void:
 	for r in 12: for x in 14:
 		var p := Vector2i(-110 + x * 4 + (r % 2) * 60, 40 + r * 7); var b := put(s, "smelter", p, 1); if b: belt(s, "belt2", p + Vector2i(1, -3), p + Vector2i(1, -1)); belt(s, "belt2", p + Vector2i(1, 2), p + Vector2i(1, 3))
 	for r in 12: belt(s, "belt3", Vector2i(-50, 124 + r), Vector2i(50, 124 + r)); s.fac.give(s.fac.at(Vector2i(-50, 124 + r)), "plate", 1) if s.fac.has_method("give") else null
+## What a host would tell of beasts that stand where the picture wants them, see NativeHerd.rows. l: [[kind, place, yaw, gait, metres a second, height over the ground]].
+static func beasts(t: float, l: Array) -> PackedByteArray:
+	var r := PackedByteArray(); r.resize(4 + l.size() * 10); r.encode_u32(0, roundi(t * 1000.0))
+	for i in l.size():
+		var q: Array = l[i]; var at: Vector2 = q[1] - Vector2(sin(q[2]), cos(q[2])) * float(q[4]) * t; var k := 4 + i * 10; r.encode_u16(k, i + 1); r[k + 2] = Beasts.KINDS.find(q[0])
+		r.encode_u16(k + 3, roundi((at.x + 1024.0) * 32.0)); r.encode_u16(k + 5, roundi((at.y + 1024.0) * 32.0)); r[k + 7] = posmod(roundi(q[2] / TAU * 256.0), 256); r[k + 8] = q[3]; r[k + 9] = roundi(q[5] * 10.0)
+	return r
 const LOOP := Vector2i(18, -60)   ## the first corner of the golden track of `chariots`, on the plateau where it begins to fall
 ## A golden track with every kind of piece, two stops, five lamps and three chariots. The first has only one cart and waits for somebody at
 ## its reins, the second runs from stop to stop, the third burns low on a track of its own.
@@ -154,3 +161,18 @@ static func overhead(s: Sim, o: Vector2i, tight := false) -> void:
 	var c: Part = s.parts.chariots; belt(s, "track", o - Vector2i(32, 0), o + Vector2i(32, 0)); for x in ([0] if tight else [-16, 0, 16]): var b := s.fac.at(o + Vector2i(x, 0)); if b: s.fac.remove(b); s.fac.add("beacon", b.pos, 0)
 	var ends := [put(s, "stop", o + Vector2i(24, -4), 1), put(s, "stop", o + Vector2i(-28, -4), 1)]; if null in ends: return
 	c._sync(); for i in 2: if s.fac.rails.put(s.next_ent, o.x - 7 + 14 * i, o.y, 2): var q: Dictionary = c._add(c.free_name(Data.CHARIOT_NAMES, c._names(c.list)), 2); q.orders = [[ends[i].id, 2, 60]]; q.load = [{plate = 380}, {gear = 210}][i]
+## The base in one of the plagues, as if it had been there for a while: frogs on the streams west of the smelters, locusts on the wind flowers, four lampstands on
+## the way to the hub that burn, a spring that is healed.
+const STANDS: Array[Vector2i] = [Vector2i(-2, 12), Vector2i(5, 21), Vector2i(-10, 20), Vector2i(8, 1)]
+static func plague(s: Sim, kind: String) -> void:
+	base(s); for q in STANDS: if kind in ["darkness", ""]: put(s, "lampstand", q, 1)
+	if kind == "": return
+	var p: Plagues = s.parts.plagues; s.level = maxi(s.level, Data.PLAGUE.level); s.raid_t = 1e9; p.begin(kind); p.now.t = 200.0
+	match kind:
+		"frogs":
+			p.frogs = []; var o := Vector2(5, 37); var l: Array = s.fac.all.values().filter(func(b): return Factory.beltlike(b)); l.sort_custom(func(a, b): return a.center().distance_squared_to(o) < b.center().distance_squared_to(o))
+			for b: Factory.B in l: if p.frogs.size() < 26 and p.frogs.all(func(f): return Vector2(f.x, f.z).distance_to(b.center()) > 3.0 + 2.6 * fposmod(b.id * 0.618, 1.0)): p._frog(b.id, b.center())
+		"locusts": var at: Vector2 = (s.fac.of("turbine")[3] as Factory.B).center(); p.now.cloud = {at = at, to = at, stay = 6.0}
+		"darkness": p.now.out.clear()
+		"blood": p.now.springs[0][2] = true
+	p._apply()

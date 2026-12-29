@@ -138,7 +138,8 @@ func update(c: Vector3, dt: float, all := false) -> void:
 	while not _want.is_empty() and (all or n < PER_FRAME * 4): n += 1 if GRASS.has(_want[-1].x) else 4; _grow(_want.pop_back())
 	n = ceili(n / 4.0); if n < PER_FRAME: for k in _old.keys(): _grow(k); n += 1; if n >= PER_FRAME: break
 	_drift(c, dt, _wade(c)); _bow(c, dt)
-## Grass and flowers bend away from whoever comes through.
+## Grass and flowers bend away from whoever comes through. As many places as the shaders have, and the last four are kept for features.
+const FEET := 12
 func _wade(c: Vector3) -> PackedVector4Array:
 	var a := PackedVector4Array(); var me := w.player.pos; a.append(Vector4(me.x, me.y, me.z, 0.75))
 	for p in w.ents.people.values(): if a.size() < 8 and p.has("at") and p.at.distance_to(c) < 30.0 and p.at.distance_to(me) > 0.5: a.append(Vector4(p.at.x, p.at.y, p.at.z, 0.75))
@@ -146,7 +147,8 @@ func _wade(c: Vector3) -> PackedVector4Array:
 		if a.size() >= 8: break
 		var q := Vector3(e.pos.x, 0, e.pos.y); if Vector2(q.x - c.x, q.z - c.z).length() > 60.0: continue
 		a.append(Vector4(q.x, w.terrain.height(q.x, q.z), q.z, {harvester = 5.0, worm = 6.0}.get(e.kind, 0.75)))
-	var n := a.size(); a.resize(8); for k in ["leaf", "petal", "petalwhite", "sun", "bloom"]: var m := Mats.slot(k); m.set_shader_parameter("push", a); m.set_shader_parameter("push_n", n)
+	for f: Feature in w.features.values(): for q in f.treads(c): if a.size() < FEET: a.append(q)
+	var n := a.size(); a.resize(FEET); for k in ["leaf", "petal", "petalwhite", "sun", "bloom"]: var m := Mats.slot(k); m.set_shader_parameter("push", a); m.set_shader_parameter("push_n", n)
 	_green.set_shader_parameter("push", a); _green.set_shader_parameter("push_n", n)
 	return a.slice(0, n)
 ## Trees lie down before the giants and rise behind them.

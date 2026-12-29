@@ -38,7 +38,7 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 
 ## Carrying and throwing
 
-**One prank is a chain.** Lifted, or struck with the jawbone, again within `Data.CARRY.rest` after a throw or a blow, by whomever, somebody is still in the same prank: its `most` seconds run on from the first lift or blow and the kicks add up. Once they are over nobody lifts or strikes them until `rest` after the last throw or blow. Being set down or breaking free ends it and gives the rest at once. So a relay to the Tower works, and two friends cannot keep a third in the air. Every part that takes somebody's body from them for fun asks `weary` in the part `carry` before and calls `count` after. Help (`Sim.HELPED`) is no prank and counts nowhere. `state.parts.carry` carries `rest`, `chain` and `gone`, so whoever joins late, or missed a message, is not offered what the host would refuse.
+**One prank is a chain.** Lifted, or struck with the jawbone, again within `Data.CARRY.rest` after a throw or a blow, by whomever, somebody is still in the same prank: its `most` seconds run on from the first lift or blow and the kicks add up. Once they are over nobody lifts or strikes them until `rest` after the last throw or blow. Being set down or breaking free ends it and gives the rest at once. That is 6 s after the first prank and doubles with every one that follows, up to `longest`, until somebody had `forgive` seconds of peace after a rest (`row`). A game of the seventh day keeps to 6 s and counts for nothing outside it. Going, a save and the next garden keep what is left (`away`). `rests [peer, seconds]` tells everybody the moment a rest begins. So a relay to the Tower works, and two friends cannot keep a third in the air. Every part that takes somebody's body from them for fun asks `weary` in the part `carry` before and calls `count` after. Help (`Sim.HELPED`) is no prank and counts nowhere. `state.parts.carry` carries `rest`, `chain` and `gone`, so whoever joins late, or missed a message, is not offered what the host would refuse.
 
 **No stream holds anybody for ever.** At a machine's mouth you are flung aside, and there the next stream may run. For `dry` seconds after you have come down none takes you, and a movement key held as you come down, from whatever throw, keeps you on your feet. Lying down by yourself always works. Your own machine decides all of it.
 
@@ -128,13 +128,14 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 
 | Direction | What |
 |---|---|
-| client to host | `carve [name, rect]`, `tablet_paste [text]` (one a second), `tablet_erase [id]` |
+| client to host | `carve [name, rect]`, `tablet_paste [text]` (one a second), `tablet_erase [id]`: whoever may not gets the list again |
 | client to host | `tablet_read [id]`: asks for the pieces of one. The client asks for one a second until it has them all |
 | client to host | `tablet_lay [id, corner, turns]`: paid as one before the first piece is built. `tablet_back []`: takes back what they laid last |
 | client to host | the stone: `tablet_up [id]`, `tablet_down []`, `tablet_give [peer]`, `tablet_slip []` (a hard landing broke it), `tablet_kneel [id]` (begins to carve it again, `tablet_up` ends that). Who is lifted holds on to it, and it breaks when they are thrown |
-| host to all | `tablets [[id, name, by, width, depth, pieces, whole, holder], ...]`: the list, without the pieces. Also in the welcome |
+| host to each | `tablets [[id, name, by, width, depth, pieces, whole, holder, may], ...]`: the list, without the pieces. Also in the welcome. `may`: this player may erase it. That is its carver, known by `Sim.folk_key` as in "Coming back", and the host. On a dedicated server, while the carver is away, it is whoever has played there for an hour (`Sim.settled`) |
 | host to one | `tablet [id, body, size]`: the pieces, deflated. `size` is that of the unpacked body |
 | host to one | `tablet_short [id, missing, [corner, turns]]`: this one will not be laid. `missing`: what the stores lack, `{}` for any other reason, also when four of theirs wait already (`Data.TABLET.wait`). Every refused `tablet_lay` gets it, because the client already shows it as laid |
+| host to one | `tablet_paid [id, [corner, turns]]`: this one was paid just now. Between the request and that lie the ticks in which its pieces are asked and those before it are laid, so its price is not tied to the number of the request like any other (`Guess.owe`) |
 | host to one | `tablet_laid [laid, left out, seconds to take it back, id, [corner, turns]]`. The last two say which one: several can wait, and they need not end in order |
 | host to one | `tablet_held [id]`: what is in your hands, 0 for nothing. Comes with every change, and answers every `tablet_up` and `tablet_give` |
 | host to all | `tablet_broke [peer, pos]` |
@@ -157,6 +158,8 @@ Movement never shares a channel with reliable messages: a lost request would hol
 **Building the world takes seconds in one go** (3 s alone, 7 to 12 s with eight games on one machine). `Net._meanwhile` answers the host from a thread during that time. Without it the host measures those seconds as the round trip. On a good line it gives up a guest who loads for more than 20 s. On a bad one it keeps the guest but sends a lost packet again only after 10 to 20 s, and nothing reliable arrives until then. Ask the host only through `Net.send` in there, or lock `_wire` as `Net.listen` does.
 
 **Standing still** for up to 20 s costs nobody the game, on either side (`Net.PATIENCE`). ENet by itself gives up after 5 s on a good line and does not tell the one it gave up. A line that is really dead is noticed after 21 to 40 s, as measured: ENet looks at the clock only when it sends something again.
+
+**What a guest reads when it is over** (`Net._why_over`). ENet reports a host that closed and a line it gave up in the same way, so the guest goes by its own clock. Heard until now: "The host closed the session". Nothing for as long as `PATIENCE`: "The line to the host was lost". If its own game stood still that long, it says so, for how many seconds, because then the host has let go of it. That can come up to half a minute after it went on.
 
 **Nothing is held back** (`Net._be_patient`). When the round trip gets longer than it was, ENet by itself throws away up to 31 of 32 unreliable packets before they are sent, for seconds. The same brake narrows how much reliable data may be under way, so it slows orders and the world as well. We switch that off on both sides. With 8 guests on 256 kbit/s each, people used to stand still for more than 250 ms 97 times in four runs of `tests/net.sh`, now once. Orders arrived no later as far as the runs can tell: from guest to host 95 of 100 took up to 260 ms instead of 220, which is within the noise. The price is paid on a line that is really too narrow: nothing gives way there, and what is reliable comes late.
 

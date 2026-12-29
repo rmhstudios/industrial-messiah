@@ -34,7 +34,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 ## Seconds since they found them, by their own machine: over a line that stood still two may be far apart again.
 static func _ago(a: Array) -> float: return clampf(a[1], 0.0, 10.0) if a.size() > 1 and a[1] is float and is_finite(a[1]) else 0.0
 func _can(p: Sim.P) -> bool: return p.dead <= 0.0 and not s._safe(p)   # on a seat or a shoulder one may: they are set down when it begins
-func _add(p: Sim.P) -> void: who[p.peer] = {name = p.name, score = 0, t = 0.0, out = false, back = Vector3.ZERO, ent = 0, was = best.get(p.name, INF), at = Vector2.INF, when = 0.0, by = {}, hull = 0, deck = Vector3.ZERO}
+func _add(p: Sim.P) -> void: who[p.peer] = {name = p.name, score = 0, t = 0.0, out = false, back = Vector3.ZERO, ent = 0, was = best.get(p.name, INF), at = Vector2.INF, when = 0.0, stamp = 0.0, by = {}, hull = 0, deck = Vector3.ZERO}
 func _call(p: Sim.P, g: String) -> void:
 	if phase != "" or not s.resting() or s.parts.sabbath.time_left <= G.call or not _can(p): return
 	if g == "hide" and s.players.size() < G.hide.least: s.toast("Nobody came to seek", "info", p.peer); return
@@ -144,9 +144,13 @@ func _set_race() -> void:
 	var off := 0.0; while off < 60.0 and range(who.size()).any(func(k): var q: Vector2 = spot * (1.0 + off / spot.length()) - f * 26.0 + f.orthogonal() * 9.0 * row.call(k); return s.terrain.is_rock(q.x, q.y)): off += 4.0
 	var k := 0; for peer: int in who: var q: Vector2 = spot * (1.0 + off / spot.length()) - f * 26.0 + f.orthogonal() * 9.0 * row.call(k); _lend("worm", q, q + f, s.players[peer]); k += 1
 ## What the host knows of a rider are places, and none while the line is dead. `by`: the gates that lie near the way from one to the next, or
-## near any way as long as they had time for. Kept, for word of the gate comes later than the place behind it.
-func _follow(w: Dictionary) -> void:
-	var to: Vector2 = s.ents[w.ent].pos; var from: Vector2 = w.at; if to == from: return
+## near any way as long as they had time for. Kept, for word of the gate comes later than the place behind it. Whoever stands still says so with
+## every word of theirs (`stamp`), and is no further than that.
+func _follow(p: Sim.P, w: Dictionary) -> void:
+	var to: Vector2 = s.ents[w.ent].pos; var from: Vector2 = w.at; var heard: bool = p.stamp != w.stamp; w.stamp = p.stamp
+	if to == from:
+		if heard: w.when = s.time
+		return
 	if not from.is_finite(): from = to; w.when = s.time
 	for i in range(w.score, mini(w.score + 4, G.race.gates if w.score > 3 else G.race.gates - 1)):   # two or three in one outage. The last one stands where they begin
 		var g := _gates[i]; if Geometry2D.get_closest_point_to_segment(g, from, to).distance_to(g) <= G.race.near or from.distance_to(g) + g.distance_to(to) <= Data.WORM_RIDE * (s.time - w.when) + G.race.near: w.by[i] = true
@@ -159,7 +163,7 @@ func _may(w: Dictionary, last: int) -> bool:
 ## for whoever may be home and could not say so.
 func _gate(p: Sim.P, i: int, t: float) -> void:
 	if game != "race" or phase != "run" or not who.has(p.peer) or not is_finite(t): return
-	var w: Dictionary = who[p.peer]; _follow(w); if i != w.score or i >= G.race.gates or t <= w.t or not _may(w, i):
+	var w: Dictionary = who[p.peer]; _follow(p, w); if i != w.score or i >= G.race.gates or t <= w.t or not _may(w, i):
 		if i == w.score: s.emit.call("gate_no", [i], p.peer)   # or their machine could not tell a no from a line that stands still
 		return
 	w.score += 1; w.t = t
@@ -168,7 +172,7 @@ func _gate(p: Sim.P, i: int, t: float) -> void:
 		if _last < 0.0: _last = 0.0
 	_tell()
 func _run_race(dt: float) -> void:
-	for w: Dictionary in who.values(): _follow(w)
+	for peer: int in who: _follow(s.players[peer], who[peer])
 	if _last < 0.0: return
 	_last += dt; if _last > G.race.wait - 0.001 or _last > G.race.last - 0.001 and not who.values().any(func(w): return w.score < G.race.gates and _may(w, G.race.gates - 1)): time_left = 0.0
 

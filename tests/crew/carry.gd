@@ -38,8 +38,8 @@ func host(b) -> void:
 	var pace: float = p.p2().distance_to(from) / (b.t - t0); b.ok(pace > 2.0 and pace <= 3.3, "slowly: %.2f m/s" % pace); b.ok(far < 1.0, "the guest is on the shoulder: %.2f m off at most" % far); b.mark("walked")
 	# 2. they break free
 	await b.until(func(): return q.on == 0 and people[g].on == 0, 5, "the guest to break free"); t0 = b.t; await b.press(KEY_E); b.ok(q.on == 0, "not again at once"); var asked := [false]; await b.until(func(): face.call(); asked[0] = asked[0] or _offers(b, g); return b.t - t0 > 5.6, 8, "the rest"); b.ok(not asked[0], "nobody offers to carry them while they rest"); await _reach(b, g, 2.0)
-	# 3. into the stream
-	b.mark("come"); var start := _mid(FROM); await b.walk_to(start - Vector2(5, 0), 0.8); await b.wait_mark("here"); await _reach(b, g); await b.press(KEY_E); await b.until(func(): return q.on == -me, 1, "the guest on the shoulder"); await b.wait(0.4)
+	# 3. into the stream. Here and below the row of pranks begins anew, or the longer rests would make this a long scene
+	s.parts.carry.row.clear(); b.mark("come"); var start := _mid(FROM); await b.walk_to(start - Vector2(5, 0), 0.8); await b.wait_mark("here"); await _reach(b, g); await b.press(KEY_E); await b.until(func(): return q.on == -me, 1, "the guest on the shoulder"); await b.wait(0.4)
 	b.ok(p.target.get("use", "") == "set_down" and b.w.hud.hint.text == "{hit} throw", "the keys for both are on the screen: %s" % b.w.hud.hint.text); _put(b, start - Vector2(5, 0)); await b.look_at(b.w.terrain.at(start)); p.yaw = -PI * 0.5; await b.wait(0.3); var had := s.credits; toasts.clear(); b.mark("off"); await b.click(); b.ok(q.on == 0 and people[g].on == 0, "off they go")
 	await b.until(func(): _jump(b, people[g].at); return people[g].act == Figures.FLOAT and not b.w.ents.over.has(g), 6, "the guest to float")
 	# 4. sold
@@ -48,7 +48,7 @@ func host(b) -> void:
 	# 5. by themselves: once to the chest, once to the Tower, which paid a moment ago
 	b.mark("seen"); had = s.credits; await b.wait_mark("spat", 40); b.ok(s.credits == had and not s.parts.carry.gone.has(g), "no silver twice")
 	# 6. two against one. The second is nobody's game, only somebody in the world
-	var bo := s.join(3, "Bo"); bo.fair = true; var alive := func() -> void: bo.stamp = b.t + 1.0
+	s.parts.carry.row.clear(); var bo := s.join(3, "Bo"); bo.fair = true; var alive := func() -> void: bo.stamp = b.t + 1.0
 	b.get_tree().process_frame.connect(alive); _put(b, Vector2(-12, 0)); bo.pos = b.w.terrain.at(Vector2(-15, 0)); b.mark("again"); await b.wait_mark("here")
 	toasts.clear(); var n: Array = await _relay(b, g, bo); b.ok(n[0] >= 2 and n[1] >= 2, "in turn: the host %d times, Bo %d times" % [n[0], n[1]]); b.ok(n[2] == 0, "after 8 s nobody lifts them, and nobody is offered to"); b.ok(_said("Host picked up Guest") and _said("Bo picked up Guest"), "who did it: %s" % [toasts])
 	b.get_tree().process_frame.disconnect(alive); s.leave(3); b.mark("enough"); await b.wait_mark("free")

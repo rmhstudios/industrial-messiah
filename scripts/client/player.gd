@@ -189,6 +189,7 @@ func set_build(t: String) -> void:
 	build = t if stands() and not bound and not swims and not idle() and not w.full() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
 	_ghosts = []; _kit_rot = -1; w.hud.on_build(build)
 func _press() -> void:
+	var dye = w.feature("dye"); if dye and dye.press(): _lmb = dye; return   # whatever is in your hands
 	var f: Feature = w.busy(); if f and f.press(): _lmb = f; return
 	if vehicle: dig = not dig; return
 	if build != "": _edge = rot; drag = tile_at(cursor) if cursor.is_finite() else Vector2i(9999, 0); return

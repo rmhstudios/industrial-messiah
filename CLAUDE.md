@@ -17,6 +17,7 @@ tests/defence.sh [all]          # raids on a base nobody is at: automatic defenc
 tests/opening.sh [seed]        # a bot plays the opening through the real client: keys, mouse aim, build ghosts, windows
 tests/tow.sh [seed ...]        # out to the lost harvester and home with it on the cable, on several worlds
 tests/pad.sh                   # the same with a made-up controller, from the main menu through every window
+tests/ui.sh                    # opens every window without a screen, in seven sizes: nothing cut off, no letters over each other
 tests/title.sh                 # the menu: no world behind it, your likeness on its own stage, into a game and back
 tests/leviathan.sh             # both giants: a whole round through the real client, then host and client must see it in the same place
 tests/raid.sh                  # one plain fighter against raids at three ranks. They must win
@@ -45,16 +46,20 @@ Look at a screenshot after any visual change. `--shot eyes` shows every first pe
 |---|---|
 | `scripts/data.gd` | Every number and name in the game: items, recipes, buildings, tech, ranks, houses, achievements. Start here |
 | `scripts/sim/` | The rules. No nodes, no rendering, no input. Runs on the server |
+| `scripts/sim/parts/`, `scripts/client/features/` | Every larger feature on its own: its rules in a `Part`, what is seen of it in a `Feature`, by the same name. Read "Parts and features" in `docs/ARCHITECTURE.md` |
+| `scripts/sim/pattern.gd`, `scripts/sim/deck.gd` | What is carved into a tablet, and the back of the Behemoth with what is built there |
+| `scripts/verses.gd` | What the chronicle says. A new happening gets a row here |
 | `scripts/net.gd` | Transport, LAN discovery, addresses for friends |
 | `scripts/saves.gd` | Saves, their copies, which one to open. Read "Saves" in `docs/ARCHITECTURE.md` before changing what is saved |
 | `scripts/client/` | Everything visible. `world.gd` routes server messages to views |
 | `scripts/client/pad.gd` | Controllers: which device is in use, what each button does (`MAP`), the highlight in menus. New action: add it to `MAP` and to `command` in `player.gd` or `hud.gd`. For a feature: one row in `EXTRA`. New window: `hud.pad_root` already covers it. Write hints with `UI.Keys` and `{action}` |
 | `scripts/client/voice.gd`, `scripts/talk.gd` | Voice chat and the tongue of angels. The sound itself is `native/src/voice.rs` and `tongue.rs`. See "Voices" in `docs/NETWORKING.md` |
 | `scripts/rt/` | Hardware ray tracing. GLSL lives in `.txt` files. On a Mac `mac_rays.metal` traces, a copy to keep in step |
-| `native/src/` | Rust: terrain, spice, factory, belts, ground, figures, `strokes` (sword paths), `tempo` (time in a fight), cloth, `garden` (plants, flow of water), `leaves` (loose ones), `water` (what bodies do to it), worms, vehicles, rays on a Mac |
+| `native/src/` | Rust: terrain, spice, factory, belts, ground, figures, `strokes` (sword paths), `tempo` (time in a fight), cloth, `garden` (plants, flow of water), `leaves` (loose ones), `water` (what bodies do to it), `rails` (tracks and chariots), `land` (what lives and withers), `herd` (beasts), `crowd` (pilgrims), `track` (how others move), worms, vehicles, rays on a Mac |
 | `shaders/` | Godot shaders. `surf.gdshaderinc` is shared by all solid surfaces, `post.gdshader` paints the finished picture |
 | `scripts/look.gd`, `scripts/client/likeness.gd` | What a pilgrim looks like, and the screen to choose it. Read "Your likeness" in `docs/ART_GUIDE.md` before adding hair or raiment |
 | `tools/blender/models.py`, `eden.py`, `people.py`, `wear.py` | All models as code: buildings, creatures and plants, people, what people wear. `tools/audio/synth.py` sound effects, `tools/audio/music.py` the music, `tools/art/` textures |
+| `tests/crew/`, `tests/data/` | Scenes for two real clients, and worlds as older versions left them |
 | `docs/` | Read the one for the area you touch. `docs/ARCHITECTURE.md` first |
 
 ## Names in code and names on screen
@@ -80,6 +85,10 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 | `bag`, `bile`, `tooth` | water skin, serpent gall, serpent scale |
 | `garage` | Ark, where harvesters come from |
 | `ark`, `hatch` (part `flood`) | gopher ark, always both words |
+| `track`, `beacon`, `stop` | golden track, signal lamp, chariot stop |
+| `deck` (part `village`) | the back of the Behemoth |
+| `crowd`, part `multitude` | pilgrims |
+| `sabbath`, `games` | the seventh day, the day of rest |
 | `erg`, `deep` | field, deep grass |
 | `solaris`, money | talents |
 
@@ -96,7 +105,7 @@ The game used to be set in a desert. Ids, message names and saves keep the old w
 9. **New option?** Add one row to `Settings.DEFS`. The settings page builds itself. Leave its help empty unless rule 8 calls for one.
 10. **Eden, never Dune.** Names and quotes come from scripture in King James wording, or are plain words. Nothing from desert novels or films. God is never shown, and nobody says who the messiah is.
 11. **Record every outside asset** in `docs/ASSETS.md`. CC0, OFL or a font licence that is as free.
-12. Bump `Data.VERSION` when the network messages or save layout change. The next merge to `main` then publishes that version under Releases.
+12. Bump `Data.VERSION` when the network messages or save layout change, and `Sim.FORMAT` with it when there are new buildings or the save is laid out anew. The next merge to `main` then publishes that version under Releases.
 
 ## Traps that have bitten us
 

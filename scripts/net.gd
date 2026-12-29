@@ -24,12 +24,21 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_be_patient)
 	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, my_name, "%s %s %s" % [Data.VERSION, who if who != "" else "-", build()]))
 	multiplayer.connection_failed.connect(func(): stop(); failed.emit("Could not reach that server"))
-	multiplayer.server_disconnected.connect(func(): stop(); failed.emit("The host closed the session"))
+	multiplayer.server_disconnected.connect(func(): var why := _why_over(); stop(); failed.emit(why))
 
 ## Whoever stands still for a while (a window that is dragged, a slow disk) is not gone. By itself ENet gives up after 5 s on a good
 ## line, and does not say so to the one it gives up. PATIENCE, LONGEST: ms without a sign of life.
 ## ENet looks at them only when it sends something again, so a dead line is noticed after 21 to 40 s as measured. Both sides wait equally long.
 const PATIENCE := 20000; const LONGEST := 30000
+## A host that closes says so, and was heard until then. A line that ENet gives up has been silent for PATIENCE, and the engine tells of both alike. When it was
+## our own game that stood still so long, the host has let go of us, and nobody closed anything.
+var _heard := 0; var _frame := 0; var _woke := 0; var _stood := 0   ## ms on the clock: the last word from the host, our last frame, and when we last went on after we had stood still for `_stood` ms
+func _why_over() -> String:
+	_look_back(); if _stood > 0: return "Your game stood still for %d seconds. The line to the host was lost" % roundi(_stood * 0.001)
+	return "The line to the host was lost" if _frame - _heard >= PATIENCE - 1000 else "The host closed the session"
+func _look_back() -> void:
+	var now := Time.get_ticks_msec(); if now - _frame >= PATIENCE - 1000: _stood = now - _frame; _woke = now
+	_frame = now
 ## Nor does it keep anything back. When the round trip gets longer than it was, ENet throws away up to 31 of 32 packets that are not reliable, and
 ## goes on with that for seconds, in which others stand still. 5000: as ENet has it. 32: at once back to full. 0: it never slows down. What that costs: docs/NETWORKING.md.
 func _be_patient(id: int) -> void:
@@ -42,10 +51,11 @@ func _be_patient(id: int) -> void:
 ## comes afterwards and on the main thread, so the guest is told when their world is done.
 var _wire := Mutex.new()
 func _meanwhile(work: Callable) -> void:
-	var p := multiplayer.multiplayer_peer; var busy := [true]; var th := Thread.new(); th.start(_answer_for_us.bind(p, busy)); work.call(); busy[0] = false; th.wait_to_finish()
+	var p := multiplayer.multiplayer_peer; var busy := [true]; var th := Thread.new(); th.start(_answer_for_us.bind(p, busy)); work.call(); busy[0] = false; th.wait_to_finish(); _frame = Time.get_ticks_msec()   # we have not stood still
 func _answer_for_us(p: MultiplayerPeer, busy: Array) -> void:
+	var n := 0
 	while busy[0]:
-		_wire.lock(); if p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: p.poll()
+		_wire.lock(); if p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: p.poll(); if p.get_available_packet_count() > n: n = p.get_available_packet_count(); _heard = Time.get_ticks_msec()
 		_wire.unlock(); OS.delay_msec(10)
 
 ## A world that comes up in steps, see World.up, hears nothing until it stands. Messages wait here in their order. Snapshots are dropped: a newer
@@ -63,7 +73,8 @@ func _hand(msg: String, data: Variant) -> void:
 ## In small steps: after a hitch of our own, what came in meanwhile is not read yet. A host has no way to pause while others are there.
 var quiet := -1.0; const QUIET := 3.0
 func unanswered() -> bool: return quiet >= QUIET
-func _word() -> void: quiet = minf(quiet, 0.0)
+func _word() -> void:
+	quiet = minf(quiet, 0.0); _heard = Time.get_ticks_msec(); if _heard - _woke > 2000: _stood = 0   # until then it may have been said before we stood still
 
 func my_id() -> int: return multiplayer.get_unique_id() if multiplayer.multiplayer_peer else 1
 
@@ -118,7 +129,7 @@ func _map_port(port: int) -> void:
 func join(ip: String, port := PORT) -> String:
 	stop(); _joined = ip if ip.contains(":") else "%s:%d" % [ip, port]; if ip.contains(":") and ip.count(":") == 1: port = int(ip.get_slice(":", 1)); ip = ip.get_slice(":", 0)
 	var p := ENetMultiplayerPeer.new(); if p.create_client(ip, port) != OK: return "That address does not look right"
-	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; NativeEnd.listen(); return ""   # told to end, a guest too says goodbye first, see _process
+	p.host.compress(ENetConnection.COMPRESS_RANGE_CODER); multiplayer.multiplayer_peer = p; online = true; _frame = Time.get_ticks_msec(); _heard = _frame; _stood = 0; NativeEnd.listen(); return ""   # told to end, a guest too says goodbye first, see _process
 ## A guest says that it leaves and waits until the host has heard it, for half a second at most. `close` alone says it once, and when that
 ## is lost the host takes the guest for silent and keeps their place for up to 40 s.
 const GOODBYE := 500   ## ms
@@ -164,7 +175,7 @@ func _said(r: int) -> void:
 
 ## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
 ## speak differently must not play together: the older one would miss buildings without a word.
-const WIRE := 2
+const WIRE := 3
 ## Godot numbers the functions behind `@rpc` by the alphabet, and only the number is sent. So a new one needs a name that sorts behind `_voice`: in front
 ## of `_hello` or `_msg` it moves their numbers, and an older game and this one can no longer tell each other why they do not fit. The guest would wait for
 ## ever. Nor may any of the older ones go or be renamed. See `test_calls`.
@@ -371,7 +382,7 @@ func _cast(f: Callable, b: PackedByteArray) -> void:
 
 func _process(dt: float) -> void:
 	if NativeEnd.asked(): stop(); get_tree().quit(); return
-	if sim == null: quiet += minf(dt, 0.1) if quiet >= 0.0 else 0.0; return
+	if sim == null: quiet += minf(dt, 0.1) if quiet >= 0.0 else 0.0; _look_back(); return
 	if _upnp and not _upnp.is_alive(): _upnp.wait_to_finish(); _upnp = null; _announce()
 	if hold: _said(saver.poll()); return   # the garden before this one may have left its save half written
 	if halt and not online: _said(saver.poll()); return

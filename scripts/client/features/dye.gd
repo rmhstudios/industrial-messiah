@@ -1,5 +1,5 @@
 extends Feature
-## Hold the key over a colour, let go, and your robe takes it. It is only looks: no Part, the look goes out as from the page, see
+## Hold the key over a colour, let go or press the left mouse button, and your robe takes it. It is only looks: no Part, the look goes out as from the page, see
 ## `World.wear`. The HUD draws the ring and the drop, see `HUD._draw_dye`.
 
 const LEAST := 0.12    ## seconds: anything shorter was a slip
@@ -23,6 +23,11 @@ func command(a: String) -> bool:
 func released(_a: String) -> void:
 	var take := held and known and _t >= LEAST and _may(); _end(); if not take: return
 	w.wear(Look.dyed(World.mine(), colour)); var at: Vector3 = w.me().get("at", w.player.pos) + Vector3.UP * 1.25; w.fx.burst("dye", at); Sfx.play("dye", at)
+## With the key held the mouse takes the colour as well, and does nothing else.
+func press() -> bool:
+	if not held: return false
+	if known and _t >= LEAST: released("")
+	return true
 func dropped(_a: String) -> void: _end()
 func _end() -> void: held = false; known = false; eye.shut()
 func step(dt: float) -> void:

@@ -4,6 +4,7 @@ extends RefCounted
 ## number of the request it belongs to. When the host reports that request as handled, its word replaces the guess.
 ## The host's own client needs none of this: its requests are answered immediately.
 
+const NEVER := 1 << 62                ## the number of a request that no word on handled ones ever reaches
 const TEMP := 1 << 30                 ## ids from here on are buildings the host has not confirmed yet
 var w; var _next := TEMP; var _temps := {}; var _undo := {}; var _under := {}; var _spent: Array = []   ## _spent: [request, items taken, solars taken]. _under: number of a guess -> what it took the place of, as `World.placed` takes it
 var mine := 0                         ## last request that changed your own health or pack
@@ -45,6 +46,16 @@ func act(a: String, d := []) -> void:
 func _spend(q: int, items: Dictionary, solars := 0.0, sign := 1) -> void:
 	var d := {}; for k in items: d[k] = items[k] * sign
 	_spent.append([q, d, solars]); _take(d, solars)
+## A price that the host pays only a while after it has handled the request. It stays off your stores until the host says that it is paid, `paid`,
+## or that it never will be, `spare`. Both take what this gives back, null for whoever hosts.
+func owe(items: Dictionary) -> Variant:
+	if Net.sim: return null
+	_spend(NEVER, items); return _spent[-1]
+func paid(o: Variant) -> void: if o != null: _drop(o)   # the next word on the stores has it taken off
+func spare(o: Variant) -> void: if o != null and _drop(o): for k in o[1]: w.st.storage[k] = w.st.storage.get(k, 0) + o[1][k]
+func _drop(o: Array) -> bool:
+	for i in _spent.size(): if is_same(_spent[i], o): _spent.remove_at(i); return true
+	return false
 func _take(d: Dictionary, solars: float) -> void: w.st.credits -= solars; for k in d: w.st.storage[k] = w.st.storage.get(k, 0) - d[k]
 func _changed(b: Factory.B, q: int) -> void: b.data.asked = q; w.builds.touch(b); w.builds.around(b.pos)
 

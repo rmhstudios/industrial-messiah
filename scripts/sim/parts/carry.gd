@@ -3,11 +3,13 @@ extends Part
 ## minus the carrier's peer, or on seat HELPED if it is help. Refusals say nothing: the asker's own picture falls back by itself.
 
 const C := Data.CARRY; const NEAR := 4.0   ## NEAR: metres from the carrier within which somebody is thrown from or set down
-## peer -> [first lift or blow, kicks, when they were last on a shoulder or struck]. Lifted or struck again within C.rest is still the same
-## prank, whoever does it, or two friends could keep a third in the air for ever. Its C.most run on from the first, except while help
-## carries them. `weary` and `count` are for every part that takes somebody's body from them for fun, so that all of them share one measure.
+## peer -> [first lift or blow, kicks, when they were last on a shoulder or struck, does it count for `row`]. Lifted or struck again within C.rest
+## is still the same prank, whoever does it, or two friends could keep a third in the air for ever. Its C.most run on from the first, except while
+## help carries them. `weary` and `count` are for every part that takes somebody's body from them for fun, so that all of them share one measure.
 var chain := {}
 var rest := {}    ## peer -> until when nobody lifts them
+var row := {}     ## peer -> [pranks one after the other, when the rest after the last one ends]. Each makes the next rest twice as long, up to C.longest, until C.forgive seconds are over in peace
+var away := {}    ## who went with some of that left, by `_name` -> [until when they rest, pranks, when that rest ends]
 var blame := {}   ## peer -> [name of whoever threw, smote or set them down last, when]
 var gone := {}    ## peer who was sold -> when they come down again
 var told := {}    ## [carrier, carried] -> when everybody last read it
@@ -26,7 +28,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 			var flat := Vector2(a[1].x, a[1].z).limit_length(20.0); fling(q, p, _near(p, a[0]), Vector3(flat.x, clampf(a[1].y, 0.0, 10.0), flat.y))
 		"set_down":
 			var q := _load(p); if q == null or not a or not _place(a[0]): return true
-			if q.seat == 0: chain.erase(q.peer); rest[q.peer] = s.time + C.rest   # else they would be lifted again at once, and never get free
+			if q.seat == 0: _end(q.peer, s.time)   # else they would be lifted again at once, and never get free
 			blame[q.peer] = [p.name, s.time]; if not s.parts.village.set_down(q, p, a[0]): s.let_go(q, _near(p, a[0]))
 		"lay": if p.on == 0: blame.erase(p.peer)   # whoever lies down by themselves sells themselves
 		"sell": var b: Factory.B = s.fac.all.get(a[0]) if a and a[0] is int else null; if b and b.kind == "seller": _sell(p, b)
@@ -35,7 +37,18 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 ## Nobody may lift or strike them now: they rest, or this prank has lasted long enough.
 func weary(who: Sim.P) -> bool: return s.time < rest.get(who.peer, 0.0) or s.time - chain.get(who.peer, [s.time])[0] > C.most - 0.001
 ## Something was done to them, right now.
-func count(who: Sim.P) -> void: chain.get_or_add(who.peer, [s.time, 0, s.time])[2] = s.time
+func count(who: Sim.P) -> void:
+	var c: Array = chain.get_or_add(who.peer, [s.time, 0, s.time, false]); c[2] = s.time; if c[3] or s.parts.games.plays(who): return   # who plays wanted it so
+	c[3] = true; if row.has(who.peer) and s.time - row[who.peer][1] > C.forgive - 0.001: row.erase(who.peer)
+## This prank is over, and they rest from `from` on. Everybody hears for how long.
+func _end(k: int, from: float) -> void:
+	var l := _after(k, from); chain.erase(k); rest[k] = l[0]; if l[1]: row[k] = [l[1], l[2]]
+	if l[0] > s.time + 0.001: _rests(k)
+func _rests(k: int) -> void: s.emit.call("rests", [k, rest[k] - s.time], 0)
+## [until when they rest, pranks, when that rest ends] if theirs is over at `from`.
+func _after(k: int, from: float) -> Array:
+	var l: Array = row.get(k, [0, 0.0]); var had: float = rest.get(k, 0.0); if not chain.get(k, [0, 0, 0, false])[3]: return [maxf(had, from + C.rest), l[0], l[1]]
+	var till := maxf(had, from + minf(C.rest * pow(2.0, l[0]), C.longest)); return [till, l[0] + 1, till]
 ## Somebody onto a friend's shoulder. `help`: whoever has fallen, or needs it. That is no prank, so nobody refuses it, kicks or gets
 ## heavy, and it only ends by being set down.
 func lift(by: Sim.P, who: Sim.P, help := false) -> bool:
@@ -60,7 +73,10 @@ func tick(dt: float) -> void:
 		if p.on < 0 and p.seat == Sim.HELPED: c[0] += dt; c[2] += dt
 		elif p.on < 0 and p.seat == 0:
 			c[2] = s.time; if s.time - c[0] > C.most - 0.001: _loose(p)
-		elif s.time - c[2] > C.rest - 0.001: chain.erase(k)
+		elif s.time - c[0] > C.most - 0.001 or s.time - c[2] > C.rest - 0.001: _end(k, c[2])
+	for k in rest.keys():
+		if s.time > rest[k] - 0.001: rest.erase(k)
+		elif rest[k] > s.time + C.rest + 0.001 and s.parts.games.plays(s.players[k]): rest[k] = s.time + C.rest; _rests(k)   # no long rest reaches into a game
 	for k in gone.keys(): if s.time > gone[k] - 0.001: _fall(s.players[k])
 ## For whoever missed the message: nobody offers to lift who is resting, and who was sold is not standing before the Tower. `chain`: whom,
 ## how long already, kicks, how long yet until it is forgotten.
@@ -70,27 +86,52 @@ func state() -> Dictionary:
 	if chain: d.chain = chain.keys().map(func(k): return [k, s.time - chain[k][0], chain[k][1], chain[k][2] + C.rest - s.time])
 	return d
 func safe(p: Sim.P) -> bool: return gone.has(p.peer)
+## Neither going nor a save shortens a rest, and a prank they leave is over.
+func joined(p: Sim.P) -> void:
+	var l: Array = away.get(_name(p), []); if l.is_empty(): return
+	away.erase(_name(p)); if l[1]: row[p.peer] = [l[1], l[2]]
+	if l[0] > s.time: rest[p.peer] = l[0]; _rests(p.peer)
 func left(p: Sim.P) -> void:
-	for d: Dictionary in [chain, rest, blame, gone]: d.erase(p.peer)
+	_leave(p, away); for d: Dictionary in [chain, rest, row, blame, gone]: d.erase(p.peer)
 	for k: Array in told.keys(): if p.peer in k: told.erase(k)
 
+static func _name(p: Sim.P) -> String: return p.id if p.id != "" else p.name
+func _leave(p: Sim.P, to: Dictionary) -> void:
+	var l: Array = _after(p.peer, chain[p.peer][2]) if chain.has(p.peer) else [rest.get(p.peer, 0.0)] + row.get(p.peer, [0, 0.0])
+	if _lasts(l): to[_name(p)] = l
+func _lasts(l: Array) -> bool: return l[0] > s.time or l[1] > 0 and s.time - l[2] < C.forgive
+func second() -> void: for k in away.keys(): if not _lasts(away[k]): away.erase(k)
+## Counted from now, for the clock of another world stands elsewhere.
+func keep() -> Dictionary:
+	var l := away.duplicate(); for p: Sim.P in s.players.values(): _leave(p, l)
+	for k in l.keys():
+		if _lasts(l[k]): l[k] = [l[k][0] - s.time, l[k][1], l[k][2] - s.time]
+		else: l.erase(k)
+	return {away = l} if l else {}
+func take(d: Dictionary) -> void:
+	var l: Variant = d.get("away"); if not l is Dictionary: return
+	for k in l:
+		var q: Variant = l[k]; if not k is String or k.length() > 40 or not q is Array or q.size() < 3 or not q[0] is float or not q[1] is int or not q[2] is float or not is_finite(q[0]) or not is_finite(q[2]) or away.size() >= Sim.FOLK: continue
+		away[k] = [s.time + clampf(q[0], 0.0, C.longest), clampi(q[1], 0, 9), s.time + clampf(q[2], -C.forgive, C.longest)]
+func follow(old: Part) -> void: take(old.keep())
 func _load(p: Sim.P) -> Sim.P: var l := s.held_by(-p.peer); return l[0] if l else null
 static func _place(v: Variant) -> bool: return v is Vector3 and v.is_finite()
 ## Up on the Behemoth `at` counts from its hull, as their own place does: under a cherub two machines have it metres apart.
 func _near(p: Sim.P, at: Vector3) -> Vector3: return s.parts.village.world(p, p.deck + (at - p.deck).limit_length(NEAR)) if p.on > 0 and p.seat == Sim.WALKS else p.pos + (at - p.pos).limit_length(NEAR)
 func _kick(p: Sim.P) -> void:
-	var u: Array = chain.get_or_add(p.peer, [s.time, 0, s.time]); u[1] += 1
+	if not chain.has(p.peer): count(p)
+	var u: Array = chain[p.peer]; u[1] += 1
 	if u[1] >= C.kicks: _loose(p)
 	else: s.emit.call("kicked", [p.peer, u[1]], 0)
-func _loose(p: Sim.P) -> void: chain.erase(p.peer); rest[p.peer] = s.time + C.rest; s.let_go(p); s.emit.call("loose", [p.peer], 0)
+func _loose(p: Sim.P) -> void: s.let_go(p); s.emit.call("loose", [p.peer], 0); _end(p.peer, s.time)
 func _sell(p: Sim.P, b: Factory.B) -> void:
 	if p.dead > 0.0 or p.on or p.vehicle or p.worm or gone.has(p.peer) or Factory.gap(b, p.p2()) > C.tower: return
-	var who := p.id if p.id != "" else p.name; if s.time - paid.get(who, -1e9) < C.again: s.emit.call("spat", [b.id], p.peer); return
-	var l: Array = blame.get(p.peer, ["", 0.0]); var by: String = l[0] if s.time - l[1] <= C.blame else ""
+	var who := _name(p); if s.time - paid.get(who, -1e9) < C.again: s.emit.call("spat", [b.id], p.peer); return
+	var l: Array = blame.get(p.peer, ["", 0.0]); var by: String = l[0] if s.time - l[1] <= C.blame else ""; if by: count(p)   # the same prank as the throw before it
 	s.holder_gone(-p.peer); s.credits += C.silver; paid[who] = s.time; gone[p.peer] = s.time + C.gone; s.emit.call("sold", [p.peer, by, b.id], 0)
 	s.toast("And %s sold %s for twenty pieces of silver." % [by if by else "they", p.name], "faith"); s.happen("friend_sold", by, [p.name]); if by == "": s.ach("self_sold", p.peer)
 ## Out of the sky over the first trade mast, or over home. They rest from when they are down, or the next one would have them at once.
 func _fall(p: Sim.P) -> void:
 	gone.erase(p.peer); if p.dead > 0.0 or p.vehicle or p.worm: return
 	var at := s.home(); for b: Factory.B in s.fac.machines: if b.kind == "mast": at = b.center(); break
-	rest[p.peer] = s.time + C.fall + C.rest; fling(p, null, s.terrain.at(at) + Vector3.UP * C.height, Vector3.ZERO)
+	_end(p.peer, s.time + C.fall); fling(p, null, s.terrain.at(at) + Vector3.UP * C.height, Vector3.ZERO)

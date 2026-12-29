@@ -83,7 +83,7 @@ static func open(n: String, copy := "") -> Dictionary:
 static func _open(f: String) -> Dictionary:
 	var bad := {newer = false}; var r := NativeSaves.read(_os(f)); if r.size() < 3 or r[0] <= 0 or r[0] > 1 << 28: return bad
 	var b: PackedByteArray = r[2].decompress(r[0], FileAccess.COMPRESSION_ZSTD); if b.size() != r[0]: return bad
-	var d = bytes_to_var(b); if d is Dictionary and d.get("format") is int and d.format > Sim.FORMAT: return {newer = true}
+	var d = bytes_to_var(b); if d is Dictionary and d.get("format") is int and (d.format > Sim.FORMAT or Sim.strange(d)): return {newer = true}
 	if not Sim.sound(d): return bad
 	var s = Sim.from_save(d); var m = bytes_to_var(r[1]) if r[1].size() >= 4 else {}
 	return {sim = s, note = "", newer = false, format = d.get("format", 0), v = m.get("v", "") if m is Dictionary else ""} if s is Sim else bad

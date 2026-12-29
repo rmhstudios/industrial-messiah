@@ -16,7 +16,7 @@ func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 	var best := {}; var least := INF
 	for e: Dictionary in w.ents.view.values():
 		if e.driver == 0 or e.driver == w.my_id or seats(e) == 0: continue
-		var far := _far(e); if far < least and not _drowned(e) and place(e) >= 0: least = far; best = {use = "along", id = e.id, text = "Ride along"}
+		var far := _far(e); if far < least and not _drowned(e) and place(e) >= 0: least = far; best = {use = "along", id = e.id, text = "Ride along", late = true, aside = true}   # a seat within reach, wherever you look: whatever you do look at goes first
 	return best
 static func seats(e: Dictionary) -> int: return 0 if e.sub in Data.LENT else V.seats.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, 0)
 ## Metres to where one gets on, or INF.

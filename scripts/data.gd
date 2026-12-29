@@ -69,8 +69,8 @@ const COVENANTS := {
 	narrow = {name = "The narrow way", say = "Streams cost double, chariots half", cost = {belt1 = 2.0, belt2 = 2.0, belt3 = 2.0, track = 0.5, beacon = 0.5, stop = 0.5}, chariot = 0.5},
 	giants = {name = "Giants in the earth", say = "Old serpents roam from the first day. Scales bring double", mods = {scales = 2.0}, roam = true},
 	ear = {name = "The full ear", say = "Fields twice as rich and half as many", fields = [0, 2, 4, 7]},
-	swords = {name = "Swords into plowshares", say = "No raids. Markets pay a third less", mods = {raids = 0.0, price = 0.667}},
-	vine = {name = "Every man under his vine", say = "Land heals twice as fast. Withered machines gain nothing", mods = {land_heal = 2.0, dry_gift = 0.0}},
+	swords = {name = "Swords into plowshares", say = "No raids. Markets pay a tenth less", mods = {raids = 0.0, price = 0.9}},
+	vine = {name = "Every man under his vine", say = "Land and fields heal twice as fast. Withered machines gain nothing", mods = {land_heal = 2.0, regrow = 2.0, dry_gift = 0.0}},
 	tongues = {name = "Tongues of fire", say = "Machines a fifth faster, power a third dearer", mods = {machines = 1.2, draw = 1.333}},
 	first = {name = "The first garden", say = "As it was"},
 }

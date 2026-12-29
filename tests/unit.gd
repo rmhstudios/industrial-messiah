@@ -5300,10 +5300,12 @@ func test_covenants() -> void:
 	for id: String in ["", "swords", "first"]:
 		var s := under(id); s.level = 14; s.raid_t = 100.0; var raids := 0; for i in 20000: s._raid_second(); raids += int(not s.raid.is_empty())
 		ok((raids == 0) == (id == "swords"), "%s: %d s of raids" % [id, raids]); s = under(id); s.level = 15; s.great = true; s.raid_t = 1e9; for i in 100: s._raid_second()
-		ok(s.raid.is_empty() == (id == "swords"), "%s: the last rank" % id); s.objective = Data.step("raid"); s.raids_won = 0; s._obj_look(); ok((s.objective > Data.step("raid")) == (id == "swords"), "the guide goes on"); ok(is_equal_approx(s.price("plate"), 2.5 * (0.667 if id == "swords" else 1.0)), "%.3f for a plate" % s.price("plate")); s.credits = 0.0; ok(is_equal_approx(s.market_sell("plate", 100), under("").market_sell("plate", 100) * (0.667 if id == "swords" else 1.0)), "and sold")
-		var g := s.spawn("harvester", Vector2.ZERO, "leviathan"); g.hopper = 100.0; s.credits = 0.0; s._bulk(g, 100.0, 6.0); ok(is_equal_approx(s.credits, 600.0 * s.cost_mul() * (0.667 if id == "swords" else 1.0)), "and abroad: %.0f" % s.credits)
+		ok(s.raid.is_empty() == (id == "swords"), "%s: the last rank" % id); s.objective = Data.step("raid"); s.raids_won = 0; s._obj_look(); ok((s.objective > Data.step("raid")) == (id == "swords"), "the guide goes on"); ok(is_equal_approx(s.price("plate"), 2.5 * (0.9 if id == "swords" else 1.0)), "%.3f for a plate" % s.price("plate")); s.credits = 0.0; ok(is_equal_approx(s.market_sell("plate", 100), under("").market_sell("plate", 100) * (0.9 if id == "swords" else 1.0)), "and sold")
+		var g := s.spawn("harvester", Vector2.ZERO, "leviathan"); g.hopper = 100.0; s.credits = 0.0; s._bulk(g, 100.0, 6.0); ok(is_equal_approx(s.credits, 600.0 * s.cost_mul() * (0.9 if id == "swords" else 1.0)), "and abroad: %.0f" % s.credits)
 	for id: String in ["", "vine", "first"]:
 		var s := under(id); ok(s.mod("land_heal") == (2.0 if id == "vine" else 1.0), "it heals"); var b := s.fac.add("smelter", Vector2i(40, 40), 0); s.parts.land.fix(0.0); run(s, 3); ok(is_equal_approx(s.fac.nat.felt(b.id).x, 1.0 if id == "vine" else 1.12), "%s: a withered smelter works %.2f times as fast" % [id, s.fac.nat.felt(b.id).x])
+	var back := func(id: String) -> float: var s := under(id); s.parts.land.fix(0.45); var c := SpiceField.center(s.spice.seek(Data.erg_center(0), [])); s.spice.take(c, 1e9, 0.0); run(s, 40.05); return s.spice.amount_at(c)
+	var usual: float = back.call(""); ok(usual > 0.0 and absf(back.call("vine") / usual - 2.0) < 0.02 and is_equal_approx(back.call("first"), usual), "manna is back twice as fast")
 	var made := {}; var drawn := {}
 	for id: String in ["", "tongues", "first"]:
 		var s := under(id); s.parts.land.fix(0.45); s.fac.add("reactor", Vector2i(60, 40), 0).inv = {canned = 50}; for i in 20: s.fac.add("turbine", Vector2i(60 + i * 3, 60), 0)

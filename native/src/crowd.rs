@@ -651,6 +651,19 @@ mod tests {
         for _ in 0..300 { now += DT as f64; c.step(DT, now, up, 0.0, 0, &[], &flat); } let had: Vec<_> = (0..50).map(|i| c.p[i].at).collect(); assert!((0..50).all(|i| c.act_of(i) == STAND && c.p[i].does == Does::Follows), "they stand and wait");
         for _ in 0..1800 { now += DT as f64; c.step(DT, now, up, 0.0, 0, &[], &flat); } assert!((0..50).all(|i| c.p[i].at == had[i]), "just there"); at += Vector2::new(0.0, 12.0); for _ in 0..1200 { now += DT as f64; c.step(DT, now, v3(at), 0.0, 0, &[], &flat); } assert!((0..50).all(|i| c.p[i].at.distance_to(at) < 14.0), "down again: they come");
     }
+    /// However long each picture is: after the same time all are in the same place, have jumped as high and gone as far.
+    #[test] fn crowd_uneven() {
+        let run = |steps: &[f32]| {
+            let mut c = Crowd::new(1, WAVE); c.gather(240, 240, &grid(24, 30.0)); c.follow(4, &[0, 1, 2]); let mut t = 0.0f64; let mut k = 0; let mut high = 0.0f32; let mut air = 0.0; let mut seen = vec![]; let mut fade = 0.0; let mut mark = 0;
+            while t < 60.0 {
+                let dt = steps[k % steps.len()]; k += 1; t += dt as f64; let x = t.min(30.0) as f32 * 1.6; let act = if t < 30.0 { WALK } else if t < 34.0 { STAND } else if t < 35.0 { JUMP } else { STAND }; if t > 45.0 { c.clear(Vector2::new(48.0, 0.0), 30.0); fade += dt * (c.p[0].gone < 1.0) as i32 as f32; }
+                c.step(dt, 500.0 + t, v3(Vector2::new(x, 0.0)), -PI / 2.0, act as i64, &[v3(Vector2::new(x, 0.0))], &flat); high = high.max(c.p[0].high()); air += dt * (c.p[0].high() > 0.0) as i32 as f32;
+                if t >= [15.0, 29.0, 44.0, 59.0][mark.min(3)] && mark < 4 { mark += 1; seen.push((t as f32, c.p.iter().map(|p| p.at).collect::<Vec<_>>())); }
+            } (seen, high, air, fade)
+        };
+        let (a, high, air, fade) = run(&[DT]); let (b, high2, air2, fade2) = run(&[0.008, 0.05, 0.021, 0.034]); println!("{high} {air} {fade}, uneven {high2} {air2} {fade2}"); assert!((high - high2).abs() < 0.03 && (air - air2).abs() < 0.06 && (fade - fade2).abs() < 0.06, "jumps {high} and {high2} m for {air} and {air2} s, goes in {fade} and {fade2} s");
+        for ((t, a), (u, b)) in a.iter().zip(&b) { let off = a.iter().zip(b).map(|(p, q)| p.distance_to(*q)).fold(0.0, f32::max); println!("{t}: {off} m"); assert!(off < 1.6 * (t - u).abs() + 0.15, "at {t} s somebody is {off} m elsewhere"); }
+    }
     /// Whoever joins while that one is up there is told the way, and sees them wait below. All others go about as ever, on their feet.
     #[test] fn crowd_waits_late() {
         let up = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY); let stop = Vector2::new(10.0, 10.0); let mut c = Crowd::new(1, WAVE); c.gather(240, 240, &grid(24, 30.0)); c.follow(4, &[0, 1, 2, 3, 4]); c.trail(&(0..40).map(|i| stop - Vector2::new(i as f32 * 0.5, 0.0)).collect::<Vec<_>>()); let mut now = 1000.0; c.step(DT, now, up, 0.0, 0, &[], &flat);

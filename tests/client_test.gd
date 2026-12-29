@@ -914,7 +914,8 @@ func test_multitude_seen() -> void:
 	# at dusk
 	w.sky.clock = 0.8; w.sky.dark = 0.8; w.sky.storm = 0.0; for i in 400: f.step(0.1)
 	ok(c.choir().w > 40.0, "they sing: %s" % c.choir()); ok(f._lamps.filter(func(l): return l.visible and l.light_energy > 0.3).size() == 4, "four lights stand by them: %s" % [f._lamps.map(func(l): return l.light_energy)]); var h: Array = f.heard_at(); ok(h[0][1] > 0.0 and h[0][0].distance_to(w.cam_pos()) < 110.0, "and one hears it: %s" % [h])
-	f.alarm = true; c.alarm(true); for i in 300: f.step(0.1)
+	var lit := func() -> Array: return f._lamps.map(func(l): return l.light_energy)
+	var had: Array = lit.call(); f.alarm = true; c.alarm(true); f.step(0.5); var left: Array = lit.call(); ok(had.max() > 0.8 and range(4).all(func(i): return absf(left[i] - maxf(0.0, had[i] - 0.4)) < 0.001), "a light goes out in its own time, however long a picture is: %s, %s" % [had, left]); for i in 300: f.step(0.1)
 	ok(c.choir().w == 0.0 and f.heard_at()[0][1] == 0.0 and not f._lamps.any(func(l): return l.visible), "not in danger"); f.alarm = false; c.alarm(false); w.sky.clock = 0.4
 	# rays, and games
 	var q := c.place(0); ok(f.bodies(q).size() > 0 and f.bodies(q + Vector3(5000, 0, 0)).is_empty(), "rays meet those who are near"); var g: Feature = w.feature("games"); g.now = {id = "hide", phase = "run", left = 60.0, spot = Vector2(q.x, q.z), seeker = 1, who = {}}; for i in 12: f.step(0.1)

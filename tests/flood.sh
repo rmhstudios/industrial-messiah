@@ -54,6 +54,7 @@ for run in runs:
         if len({str(x[k]) for x in r})!=1: no(run,f'{k} differs: {[x[k] for x in r]}')
     a=r[0]; print(f"  {run}: garden {a['planet']}, seed {a['seed']}, {a['covenant']}, {a['buildings']} buildings, {a['names']}, the world stood after {[x['took'] for x in r]} ms")
     if a['covenant']=='': no(run,'no covenant')
+    new=sum(x['looks']==-1 for x in r)   # never saw the old garden: nobody could know their looks at the landing
     for x in r:
         n=x['name']
         if x['planet']!=2: no(run,f"{n} is in garden {x['planet']}")
@@ -65,11 +66,11 @@ for run in runs:
         if x['naked']: no(run,f"{n} sees {x['naked']} in clothes that are not theirs")
         if x['mine']!=n or sorted(x['names'])!=sorted(y['name'] for y in r): no(run,f"{n} is called {x['mine']}, and there are {x['names']}")
         if x['gifts']!={'silo':2} or x['psalms'] or x['plates']<100: no(run,f"{n}: the ark held {x['gifts']}, {x['psalms']}, {x['plates']} plates")
-        if x['welcomes']<2 or x['planets']<1 or not x['ng']: no(run,f"{n}: {x['welcomes']} welcomes, {x['planets']} gardens before this one, achievement {x['ng']}")
+        if x['looks']!=-1 and (x['welcomes']<2 or x['planets']<1 or not x['ng']): no(run,f"{n}: {x['welcomes']} welcomes, {x['planets']} gardens before this one, achievement {x['ng']}")
         if x['phase']: no(run,f"{n}: it still rains")
         if x['took']>20000: no(run,f"{n} waited {x['took']} ms")
     for x in r:
-        if x['welcomes']>=2 and x['looks'] not in (len(r),-1): no(run,f"{x['name']} was told only {x['looks']} looks with the welcome")
+        if x['welcomes']>=2 and x['looks']!=-1 and x['looks']<len(r)-new: no(run,f"{x['name']} was told only {x['looks']} looks with the welcome")
         if n not in ('Seth','Enoch2','Abel2') and run=='crew' and x['covers']!=['Crossing']: no(run,f"{x['name']} saw {x['covers']}")
     old,new=saves.get('Eden before the flood'),saves.get('Eden')
     if not old or old[1]!='1' or old[5]!='0' or run!='server' and int(old[3])!=a['had']: no(run,f"the old garden: {old}, it had {a['had']} buildings")

@@ -214,6 +214,7 @@ func _lift_hint(e: Dictionary) -> String:
 	var under: Dictionary = w.ents.beneath(e); if under: return t + "{use} hook the %s" % under.sub
 	var near: Dictionary = w.ents.nearest_giant(e.pos)
 	return t + ("{use} get out" if y < 2.0 else "land to get out") + ("\n%s %d m away" % [String(near.sub).capitalize(), near.pos.distance_to(e.pos)] if near and near.pos.distance_to(e.pos) < 400.0 else "")
+const RIDING := "Look to steer     {rein} hold it back     {use} leap off"   ## also with somebody in its belly, see Jonah
 func _hint() -> void:
 	var p := w.player; var t := ""
 	var f := w.busy(); if f and p.build == "" and not p.removing: t = f.hint()
@@ -225,14 +226,14 @@ func _hint() -> void:
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     {auto} autopilot     %s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
-	elif p.worm: t = "Look to steer     {use} let go"
-	elif p.aboard(): t = "{use} get off"
+	elif p.worm: t = RIDING
+	elif p.aboard() and not p.decked(): t = "{use} get off"
 	elif p.weapon == 1: t = "{hit} cut     hold {hit} slow blade     {guard} guard     {roll} roll     {swap} put away"
 	elif not at_step("sift"): t = "{walk} walk     {run} run     {jump} jump"
 	else:
 		var k := []; for q in [["miner", "build"], ["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"], ["ore", "dye"], ["miner", "overview"], ["feed_hub", "tablets"], ["harvester", "swap"]]:
 			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores", "tablets"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "jawbone" if Pad.on and p.weapon == 2 and w.has_gear("jawbone") else "sword"}.get(q[1], q[1])])
-		if w.st.techs.has("thumpers") and (w.fac.horn_anywhere or not w.terrain.is_rock(p.pos.x, p.pos.z)): k.append("{plant} ram's horn")
+		if w.st.techs.has("thumpers") and p.on == 0 and (w.fac.horn_anywhere or not w.terrain.is_rock(p.pos.x, p.pos.z)): k.append("{plant} ram's horn")
 		t = "     ".join(k)
 	if f == null and p.hands() and not w.playing() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: t += ("     " if t else "") + tip
 	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("" if p.idle() else "     {dye} dye     {tablets} tablets") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
@@ -478,7 +479,10 @@ func on_build(_t: String) -> void: pass
 ## big ones are kept when closed and shown again if nothing they depend on has changed.
 const KEEP := ["build", "research", "market", "map", "stores", "deeds", "garage", "airfield", "workshop"]; const FILL_US := 2000
 var cur := {}; var nxt := {}; var kept := {}; var _making := {}   ## {win, tab, slot, key, live, jobs, scroller, off, y}. nxt: replaces cur once it is full
-func _slot() -> String: return "%s%d" % [tab, {market = market_tab, build = cat}.get(tab, 0)]
+func _slot() -> String: return "deck" if _on_deck() else "%s%d" % [tab, {market = market_tab, build = cat}.get(tab, 0)]
+## On the back of the Behemoth the build menu is one page of what may stand there.
+func _on_deck() -> bool: return tab == "build" and (w.player.decked() or up_there)
+var up_there := false   ## while loading: as if you stood there
 func _key() -> String:
 	var s := w.st; var t: int = s.techs.size()
 	match tab:
@@ -545,7 +549,7 @@ func _put_away(e: Dictionary) -> void:
 	if kept.has(e.slot) and kept[e.slot].win == e.win: e.win.visible = false; e.win.process_mode = Node.PROCESS_MODE_DISABLED
 	else: e.win.queue_free()
 ## While loading: makes a window completely, so that its letters and pictures are ready.
-func rehearse(t: String) -> void: tab = t; _rebuild(); _fill(cur, 1000000); _put_away(cur); cur = {}; win = null
+func rehearse(t: String) -> void: up_there = t == "deck"; tab = "build" if up_there else t; _rebuild(); _fill(cur, 1000000); _put_away(cur); cur = {}; win = null; up_there = false
 
 func _head(c: Control, t: String, right: Control = null) -> void:
 	var r := head(c, t); if right: r.add_child(right)
@@ -557,9 +561,11 @@ static func _count(t: String) -> Label: return UI.label(t, 16, UI.STAMP, "body",
 func _scroll(c: Control, body: Control, sz: Vector2) -> void: scroller = UI.scroll(body, sz); scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL; c.add_child(scroller)
 
 func _build(c: Control) -> void:
-	_head(c, "Build", UI.tabs(Data.CATS, cat, func(i): cat = i; _rebuild())); var r := UI.h(8)
+	var r := UI.h(8); var deck: Array = Deck.kinds() if _on_deck() else []
+	if deck: var n := _count(""); _head(c, "Build", n); live.append(func(): n.text = "%d / %d" % [w.feature("village").deck.pieces(), Data.VILLAGE.pieces]); live.back().call()
+	else: _head(c, "Build", UI.tabs(Data.CATS, cat, func(i): cat = i; _rebuild()))
 	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1068, 194); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(r); UI.bars(sc); c.add_child(sc)
-	var all := Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat]); var first := pick()
+	var all := deck if deck else Data.BUILDINGS.keys().filter(func(q): return Data.BUILDINGS[q].cat == Data.CATS[cat]); var first := pick()
 	var known_ := func(q): return Data.knows(Data.BUILDINGS[q], w.st.techs)
 	_rows(all.filter(func(q): return q == first) + all.filter(func(q): return q != first and known_.call(q)) + all.filter(func(q): return q != first and not known_.call(q)), func(k):
 		var d: Dictionary = Data.BUILDINGS[k]
@@ -667,7 +673,7 @@ func _go(quit: bool) -> void:
 	Net.stop(false); if quit: get_tree().quit()
 	else: Net.failed.emit("")
 ## Only on your own feet can you look at yourself.
-func _foot() -> bool: return not w.player.dead and not w.player.only_eyes() and w.player.vehicle == 0 and w.player.worm == 0 and w.player.on == 0
+func _foot() -> bool: return not w.player.dead and not w.player.only_eyes() and w.player.vehicle == 0 and w.player.worm == 0 and w.player.stands()
 ## Returns how tall it is: what the host alone may do and the windows of features make it longer.
 func _pause(c: Control) -> float:
 	_head(c, "Paused" if not Net.online else "Menu"); var l := [["Return", close], ["Invite friends", open.bind("invite")]]; if _foot(): l.append(["Your likeness", open.bind("likeness")])

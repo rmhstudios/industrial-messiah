@@ -65,6 +65,10 @@ pub type Floor = [f32; 5];
 pub struct Cape { p: Pts, q: Pts, pins: [Vector3; COLS], limb: [(Vector3, Vector3); LIMBS.len()], fresh: bool, leapt: bool, t: f32, rest: f32 }
 impl Cape {
     pub fn new() -> Self { let z = Vector3::ZERO; Self { p: Pts::new(), q: Pts::new(), pins: [z; COLS], limb: [(z, z); LIMBS.len()], fresh: true, leapt: false, t: 0.0, rest: 0.0 } }
+    /// The ground under whoever wears it moved, see NativeFigures.carry.
+    pub fn carry(&mut self, by: Transform3D) {
+        for i in 0..N { self.p.set(i, by * self.p.at(i)); self.q.set(i, by * self.q.at(i)); } for v in &mut self.pins { *v = by * *v; } for (a, b) in &mut self.limb { *a = by * *a; *b = by * *b; }
+    }
     /// joints: rest pose to model space. root: model space to world. Moves the cape on by dt, in steps of `h`.
     pub fn step(&mut self, joints: &[Transform3D], root: Transform3D, scale: f32, wind: Vector3, floor: Floor, dt: f32, h: f32) {
         let mut pins = [Vector3::ZERO; COLS]; for (c, x) in pins.iter_mut().enumerate() { *x = root * (joints[1] * HEM.with(|h| h[c])); }

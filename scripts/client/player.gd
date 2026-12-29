@@ -5,7 +5,7 @@ extends Node3D
 
 const WALK := 4.6; const RUN := 8.2; const SNEAK := 2.1; const G := 19.0
 var w; var cam := Camera3D.new(); var pos := Vector3(0, 8, 13); var vel := Vector3.ZERO; var yaw := 0.0; var pitch := -0.15; var body_yaw := 0.0; var ground_speed := 0.0
-var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var _sit := 0.0; var _ride_y := 0.0; var _out := Vector3.ZERO; var _far := 0.0; var _back := 0.0; var _back_v := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var on := 0; var seat := 0; var control := true; var turning := false
+var anim := 0; var weapon := 0; var first_person := true; var _in := 0.0; var _eye := Vector3(0, 1.66, 0); var _roll := 0.0; var _wyaw := 0.0; var _sit := 0.0; var _ride_y := 0.0; var _out := Vector3.ZERO; var _far := 0.0; var _back := 0.0; var _back_v := 0.0; var grounded := true; var dead := false; var vehicle := 0; var worm := 0; var on := 0; var seat := 0; var sat := false; var control := true; var turning := false
 var act := 0; var act_t := 0.0; var lmb := false; var lmb_t := 0.0; var rmb := false; var dodge_t := 0.0; var dodge_dir := Vector3.ZERO; var trauma := 0.0; var air_from := Vector3.INF; var launched := false
 var vpos := Vector2.ZERO; var vyaw := 0.0; var vspd := 0.0; var vy := 0.0; var dig := false; var dist := 4.4; var _send := 0.0; var _clock := 0.0; var block_t := 0.0; var _cam_y := 0.0; var _tilt := 0.0; var _fov := 0.0; var lens := 1.0
 # building
@@ -57,8 +57,11 @@ func hands() -> bool: return able() and not w.full()
 func able() -> bool: return _afoot() and not bound
 func _afoot() -> bool: return control and vehicle == 0 and worm == 0 and not dead and (on == 0 or aboard())
 ## On a seat of something that takes you along: free to use what you hold and to get off, but not to walk, dig or build. Not on a
-## friend's shoulder, nor from Sim.BELLY on.
-func aboard() -> bool: return on > 0 and seat < Sim.BELLY
+## friend's shoulder, nor inside of anything.
+func aboard() -> bool: return on > 0 and not Sim.inner(seat)
+## On your own feet: on the ground, or up on the deck of the Behemoth, where the village walks you.
+func stands() -> bool: return Sim.stands(on, seat)
+func decked() -> bool: return on > 0 and seat == Sim.WALKS
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not control: return
@@ -100,7 +103,7 @@ func command(a: String) -> void:
 	match a:
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
 		"swap": if hands(): var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
-		"remove": var was := removing and build == ""; set_build(""); removing = not was and on == 0 and not bound and not w.full()
+		"remove": var was := removing and build == ""; set_build(""); removing = not was and stands() and not bound and not w.full()
 		"use": _use()
 		"auto":
 			if vehicle: Net.send("auto", [vehicle])
@@ -180,21 +183,23 @@ func _secret(k: int) -> void:
 	if konami == [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]: Net.send("egg", ["egg_code"]); w.fx.burst("spice", pos); for i in 6: w.fx.burst("blast", pos + Vector3.UP * i)
 
 func set_build(t: String) -> void:
-	build = t if on == 0 and not bound and not idle() and not w.full() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
+	if decked() and not t in Data.DECK_MAY: t = ""
+	build = t if stands() and not bound and not idle() and not w.full() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
 	_ghosts = []; _kit_rot = -1; w.hud.on_build(build)
 func _press() -> void:
 	var f: Feature = w.busy(); if f and f.press(): _lmb = f; return
 	if vehicle: dig = not dig; return
 	if build != "": _edge = rot; drag = tile_at(cursor) if cursor.is_finite() else Vector2i(9999, 0); return
 	if removing:
-		if target.has("b"): w.guess.act("remove", [target.b.id]); gesture(Figures.PLACE)
+		if target.has("b"): w.guess.act("deck_remove" if decked() else "remove", [target.b.id]); gesture(Figures.PLACE)
 		return
 	lmb = not idle(); lmb_t = 0.0
 func _release() -> void:
 	if _lmb: var f := _lmb; _lmb = null; f.release(); return
 	if build != "":
 		if drag.x != 9999 and cursor.is_finite():
-			if path.size() > 1: w.guess.act("line", [build, path])
+			if decked(): w.feature("village").lay()
+			elif path.size() > 1: w.guess.act("line", [build, path])
 			elif path: w.guess.act("build", [build, path[0][0], path[0][1]])
 			gesture(Figures.PLACE)
 		drag = Vector2i(9999, 0); path = []; return
@@ -215,7 +220,7 @@ func guard(from: Vector2) -> String:
 func fall() -> void:
 	dead = true; unbind(); set_build(""); if worm: ride(0)
 	if vehicle: enter(0, vpos, vyaw)
-	if on: be_held(0, 0, _off())
+	if not stands(): be_held(0, 0, _off())   # who falls on the deck lies there
 
 ## Everything below happens here first. The host is told, and only speaks up if it disagrees.
 func _use() -> void:
@@ -230,7 +235,7 @@ func _use() -> void:
 		if vy - w.terrain.height(vpos.x, vpos.y) > 2.0: return   # it is a long way down
 	if vehicle: Net.send("exit", [vpos, vy, vyaw]); enter(0, vpos, vyaw); return
 	if worm: Net.send("dismount"); ride(0); return
-	if on:
+	if not stands():
 		if aboard(): climb("leave_seat", [], 0, 0, _off())
 		return
 	if target.get("use", "") in ["deposit", "hub", "panel", "station", "thump", "tow"]: gesture(Figures.USE)
@@ -249,7 +254,7 @@ func _use() -> void:
 		"launch": launch(target.b)
 ## A drumstake goes into the sand right in front of you.
 func plant() -> void:
-	if not hands() or not grounded or not w.st.techs.has("thumpers"): return
+	if not hands() or not grounded or on or not w.st.techs.has("thumpers"): return
 	var at := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.7; var t := Vector2i(floori(at.x * 0.5), floori(at.y * 0.5)); var no: String = w.fac.can_place("thumper", t); if no == "": no = w.cant_afford(w.build_cost("thumper"))
 	if no: w.hud.toast(no, "bad"); return
 	if kneel_t > 0.0: return
@@ -278,27 +283,41 @@ func surface(p: Vector3, step := 0.55) -> Array:   ## [floor height, blocked by 
 	var top: float = b.data.xf.origin.y + Data.TOP.get(b.type, 2.0); if p.y + step >= top: return [maxf(g, top), b]
 	return [g, b, true]
 
-func _physics(dt: float) -> void:
-	var wd := wish(); var sneak := held("sneak"); var run: bool = held("run") and not sneak and not bound and act == 0 and w.my_stat()[6] >= Data.WATER.low and w.mod("run") > 0.0; var sp: float = (SNEAK if sneak else (RUN if run else WALK)) * pace * w.mod("pace")
+## How fast you go at most.
+func _best(sneak: bool) -> float:
+	var run: bool = held("run") and not sneak and not bound and act == 0 and w.my_stat()[6] >= Data.WATER.low and w.mod("run") > 0.0; var sp: float = (SNEAK if sneak else (RUN if run else WALK)) * pace * w.mod("pace")
 	if run: for f: Feature in w.features.values(): sp *= f.pace()
-	if act == Figures.HEAVY or anim & 31 == Figures.MINE or kneel_t > 0.0: sp *= 0.25
-	elif anim & 31 == Figures.BLOCK or act: sp *= 0.55
+	return sp
+func _physics(dt: float) -> void:
+	var wd := wish(); var sneak := held("sneak"); var sp := _best(sneak)
 	var s := surface(pos); var sand: bool = not w.terrain.is_rock(pos.x, pos.z) and s[1] == null; if sand and not sneak: sp *= 0.88
 	var wade: float = clampf(w.pool.deep(pos), 0.0, 1.4) if grounded else 0.0; if wade > 0.0: sp *= 1.0 - 0.42 * minf(wade, 1.0)
-	if grounded: var up := maxf(0.0, w.terrain.height(pos.x + wd.x, pos.z + wd.z) - pos.y); sp /= 1.0 + up * 1.1
+	_stride(dt, wd, sp, w.terrain.height(pos.x + wd.x, pos.z + wd.z) - pos.y)
+	push = Vector3.ZERO
+	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0 * (1.0 if w.pool.nat.deep(pos).x > 0.0 else 0.0)
+	elif wade > 0.25: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * minf(wade, 1.0) * 0.6   # a river takes you along
+	_slide((Vector3(vel.x, 0, vel.z) + push) * dt); pos.y += vel.y * dt; var f: float = surface(pos)[0] - sink
+	if pos.y <= f or (grounded and pos.y - f < 0.45 and vel.y <= 0.0): _touch(Vector3(pos.x, f, pos.z)); pos.y = f
+	else: grounded = false
+	_face(dt, wd); _pose(dt, sneak, wd.length() > 0.1, sand, pos.y - f)
+## What the legs make of a wish, the same on the ground and on the deck. up: metres it rises within the next one.
+func _stride(dt: float, wd: Vector3, sp: float, up: float) -> void:
+	if act == Figures.HEAVY or anim & 31 == Figures.MINE or kneel_t > 0.0: sp *= 0.25
+	elif anim & 31 == Figures.BLOCK or act: sp *= 0.55
+	if grounded: sp /= 1.0 + maxf(0.0, up) * 1.1
 	dodge_t = maxf(0.0, dodge_t - dt); var hv := Vector3(vel.x, 0, vel.z)
 	if dodge_t > 0.0: hv = dodge_dir * 9.5
 	elif launched: hv += wd * dt * 6.0
 	else: hv = hv.lerp(wd * sp, 1.0 - exp(-dt * (11.0 if grounded else 2.0)))
-	vel = Vector3(hv.x, vel.y - G * dt, hv.z); push = Vector3.ZERO
-	if grounded and s[1] and s[1].kind == "belt": push = BuildView.dirv(s[1].rot) * float(s[1].def.speed) * 10.0 * (1.0 if w.pool.nat.deep(pos).x > 0.0 else 0.0)
-	elif wade > 0.25: var c: Vector2 = w.garden.nat.stream_at(Vector2(pos.x, pos.z)); push = Vector3(c.x, 0, c.y) * minf(wade, 1.0) * 0.6   # a river takes you along
-	_slide((Vector3(vel.x, 0, vel.z) + push) * dt); pos.y += vel.y * dt; var f: float = surface(pos)[0] - sink
-	if pos.y <= f or (grounded and pos.y - f < 0.45 and vel.y <= 0.0):
-		if not grounded and vel.y < -7.0: w.fx.burst("land", Vector3(pos.x, f, pos.z)); w.tv.stamp(Vector3(pos.x, f, pos.z), yaw, 0.5, 0.5, 0.14, 0.06); Sfx.play("land", pos); trauma = maxf(trauma, minf(0.6, -vel.y * 0.02))
-		if launched: launched = false; Net.send("landed", [Vector2(pos.x - air_from.x, pos.z - air_from.z).length()])
-		pos.y = f; vel.y = 0.0; grounded = true
-	else: grounded = false
+	vel = Vector3(hv.x, vel.y - G * dt, hv.z)
+## Feet on the floor at `at`.
+func _touch(at: Vector3) -> void:
+	if not grounded and vel.y < -7.0: w.fx.burst("land", at); if on == 0: w.tv.stamp(at, yaw, 0.5, 0.5, 0.14, 0.06)
+	if not grounded and vel.y < -7.0: Sfx.play("land", pos); trauma = maxf(trauma, minf(0.6, -vel.y * 0.02))
+	if launched: launched = false; Net.send("landed", [Vector2(at.x - air_from.x, at.z - air_from.z).length()])
+	vel.y = 0.0; grounded = true
+## Where hips and chest turn to.
+func _face(dt: float, wd: Vector3) -> void:
 	ground_speed = Vector2(vel.x, vel.z).length(); var face := wd if act == 0 and not rmb and not lmb else fwd()
 	if face.length() > 0.1: body_yaw = lerp_angle(body_yaw, atan2(-face.x, -face.z), 1.0 - exp(-dt * 20.0))
 	elif seeing():   # standing: the hips follow once the eyes have gone far enough
@@ -307,7 +326,6 @@ func _physics(dt: float) -> void:
 	elif weapon == 1:   # sword drawn and standing: turn on the spot once the eyes have gone far enough
 		var off := absf(angle_difference(body_yaw, yaw)); if off > 1.0: turning = true
 		if turning: body_yaw = rotate_toward(body_yaw, yaw, dt * 5.0); turning = off > 0.12
-	_pose(dt, sneak, wd.length() > 0.1, sand, pos.y - f)
 
 var push := Vector3.ZERO   ## what the water underfoot adds, m/s
 ## Along the ground, one way at a time, so that a wall is slid along. Says which ways were free, as 1 or 0.
@@ -324,15 +342,19 @@ func slid(from: Vector3, mv: Vector3) -> Array:
 ## Off through the air, head over heels and unhurt, until the ground stops it. from INF: from where you stand.
 func fling(v: Vector3, from := Vector3.INF) -> void:
 	if dead or vehicle or worm: return
-	unbind(); on = 0; seat = 0; set_build(""); pad_let_go(); act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0)
+	unbind(); if from.is_finite() or not decked(): on = 0; seat = 0   # struck on the deck you fly over the deck
+	set_build(""); pad_let_go(); act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0)
 	if from.is_finite(): hop(from)
 	vel = v; grounded = false; launched = false; tumbling = true; bound = true; manner = Figures.TUMBLE; target = {}
 func _tumble(dt: float) -> void:
 	vel.y -= G * dt; var free := _slide(Vector3(vel.x, 0, vel.z) * dt); vel *= free; pos.y += vel.y * dt; var f: float = surface(pos)[0] - sink; ground_speed = Vector2(vel.x, vel.z).length()
-	if ground_speed > 0.5: body_yaw = lerp_angle(body_yaw, atan2(-vel.x, -vel.z), 1.0 - exp(-dt * 8.0))
-	anim = manner; if pos.y > f: return
-	var fast := -vel.y; pos.y = f; vel.y = 0.0; grounded = true; unbind(); anim = 0; came_down.emit(); if guide.is_valid(): return
-	w.fx.burst("land", pos); w.tv.stamp(pos, yaw, 0.5, 0.5, 0.14, 0.06); Sfx.play("land", pos); trauma = maxf(trauma, minf(0.3, fast * 0.02))
+	_roll_on(dt); if pos.y <= f: pos.y = f; _alight()
+func _roll_on(dt: float) -> void: anim = manner; if ground_speed > 0.5: body_yaw = lerp_angle(body_yaw, atan2(-vel.x, -vel.z), 1.0 - exp(-dt * 8.0))
+## The end of a flight, on the ground or on the deck.
+func _alight() -> void:
+	var fast := -vel.y; vel.y = 0.0; grounded = true; unbind(); anim = 0; came_down.emit(); if guide.is_valid(): return
+	w.fx.burst("land", pos); if on == 0: w.tv.stamp(pos, yaw, 0.5, 0.5, 0.14, 0.06)
+	Sfx.play("land", pos); trauma = maxf(trauma, minf(0.3, fast * 0.02))
 ## Led along under the ground: nothing up there reaches you.
 func below() -> bool: return guide.is_valid() and pos.y < w.terrain.height(pos.x, pos.z) - 1.5
 ## Somewhere else at once, a step away: the picture glides after.
@@ -349,14 +371,14 @@ func _pose(dt: float, sneak: bool, walking: bool, sand: bool, drop: float) -> vo
 	var a := 0; var mining := false
 	if act: a = act
 	elif dodge_t > 0.0: a = Figures.DODGE
-	elif not grounded and on == 0 and (drop > 0.7 or launched or not (rmb and weapon == 1) and (vel.y > 2.0 or anim & 31 == Figures.FALL)): a = Figures.FALL   # from the push off until the feet touch down
+	elif not grounded and stands() and (drop > 0.7 or launched or not (rmb and weapon == 1) and (vel.y > 2.0 or anim & 31 == Figures.FALL)): a = Figures.FALL   # from the push off until the feet touch down
 	elif rmb and weapon == 1 and build == "": a = Figures.BLOCK
 	elif lmb and weapon == 1 and build == "" and lmb_t > 0.20: a = Figures.WIND   # held for the slow blade: others see it coming
 	elif lmb and weapon != 1 and build == "" and not removing and on == 0: weapon = 2; a = Figures.MINE; mining = true
 	elif held("kneel") or kneel_t > 0.0: a = Figures.KNEEL
 	elif do_t > 0.0: a = doing
 	elif sneak: a = Figures.SNEAK
-	if weapon == 2 and not mining: var there := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.2; _work = Figures.PICK if w.terrain.ore_at(there) != "" else 2
+	if weapon == 2 and not mining and on == 0: var there := p2() + Vector2(-sin(yaw), -cos(yaw)) * 1.2; _work = Figures.PICK if w.terrain.ore_at(there) != "" else 2
 	anim = manner if manner else a | (tool() << 5); if lmb: lmb_t += dt
 	mine_t = mine_t + dt if mining else 0.0
 	if mining and fmod(mine_t + 0.17, 0.6) < dt: var hit := pos + fwd() * 1.1; w.fx.burst("spice" if w.spice.amount_at(Vector2(hit.x, hit.z)) > 0.0 else "step", hit); w.tv.stamp(hit, yaw, 0.35, 0.3, 0.06, 0.03); Sfx.play("sift", pos); w.blow(pos, fwd())
@@ -366,20 +388,26 @@ func _pose(dt: float, sneak: bool, walking: bool, sand: bool, drop: float) -> vo
 ## What the numbers mean: Sim.hold.
 func be_held(what: int, place: int, at: Vector3) -> void:
 	if what == on and (what == 0 or place == seat): return
+	if what == 0 and decked() and not dead and pos.is_equal_approx(at): on = 0; seat = 0; grounded = false; w.feature("village").refused(); return   # you walked there and walk on, whatever you are doing
 	unbind(); _rel = Vector3.INF; if what == 0: on = 0; seat = 0; hop(at); vel = Vector3.ZERO; grounded = false; return
 	if vehicle: enter(0, vpos, vyaw)
 	if worm: ride(0)
 	set_build(""); pad_let_go(); on = what; seat = place; target = {}
 	act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0); launched = false
 ## Climbing on or off by yourself: shows it at once, sends the request, then asks the host how things stand. So a feature that refuses
-## need not say so. `at` is where you stand afterwards when getting off.
+## need not say so. `sat`: it has agreed. `at` is where you stand afterwards when getting off.
 func climb(act: String, args: Array, what: int, place: int, at: Vector3) -> void:
 	if vehicle or worm or dead: return   # get off first: the host would keep you at the wheel
-	be_held(what, place, at); _asked = Net.sent + 2; Net.send(act, args); Net.send("seated")
+	be_held(what, place, at); _say(act, args)
+func _say(act: String, args: Array) -> void: sat = sat and on == 0; _asked = Net.sent + 2; Net.send(act, args); Net.send("seated")
+## Onto the deck and off it on your own feet, see Village.walk. Nothing you are doing ends by that, so it is no climbing.
+func tread(what: int, act: String, args: Array) -> void: on = what; seat = Sim.WALKS if what else 0; sat = false; _rel = Vector3.INF; _say(act, args)
 var _asked := 0   ## number of the request whose answer counts. An older one does not know yet what you did since
 func told(d: Array) -> void:
-	if d.size() > 4: _put(d[2])
-	elif d[3] >= _asked: be_held(d[0], d[1], d[2])
+	if d.size() > 4: _put(d[2]); return
+	if d[3] < _asked: return
+	be_held(d[0], d[1], pos if d[0] == 0 and not dead and (sat and aboard() or decked()) and pos.distance_to(d[2]) < NEAR else d[2]); sat = on != 0   # the host knows only about where your seat was, so you let go right there. The dead do not fall: they lie where it says
+const NEAR := 40.0
 ## The host puts you there whatever you are in the middle of: a game begins or is over.
 func _put(at: Vector3) -> void:
 	_asked = 0; if vehicle: enter(0, vpos, vyaw)
@@ -404,13 +432,15 @@ func _off() -> Vector3:
 
 ## Riding: you look, it follows. Runs here, so the worm answers at once. The server hears where it went.
 func _ride(dt: float) -> void:
+	gait = move_toward(gait, Data.VILLAGE.held_back if key(KEY_S) or control and Pad.move().y > 0.4 else Data.WORM_RIDE, dt * (Data.WORM_RIDE - Data.VILLAGE.held_back) / 1.5)
 	var e: Dictionary = w.ents.view.get(worm, {}); if e.is_empty(): return
-	var young: bool = e.sub == "young"; var to := Sim.steer_worm(w.terrain, e.pos, e.yaw, yaw, dt, not young) if not w.feature("games").still() else Vector3(e.pos.x, e.pos.y, e.yaw); var n := Vector2(to.x, to.y)
+	var young: bool = e.sub == "young"; var to := Sim.steer_worm(w.terrain, e.pos, e.yaw, yaw, dt, not young, Data.WORM_RIDE if young else gait) if not w.feature("games").still() else Vector3(e.pos.x, e.pos.y, e.yaw); var n := Vector2(to.x, to.y)
 	if not young and n.length() < Data.PLATEAU_R + 6.0 and w.terrain.is_rock(n.x, n.y): _use(); return   # home
 	e.pos = n; e.yaw = to.z
 	vpos = e.pos; vyaw = e.yaw; vy = 0.0; pos = w.ents.seat(e); body_yaw = e.yaw
+var gait := Data.WORM_RIDE   ## m/s of the serpent you ride. Held back it lets others climb on
 func ride(id: int) -> void:
-	var old := worm; worm = id; unbind()
+	var old := worm; worm = id; gait = Data.WORM_RIDE; unbind()
 	if id: set_build(""); vpos = w.ents.view[id].pos if w.ents.view.has(id) else p2(); _wyaw = yaw; if w.ents.view.has(id): w.ents.mount(w.ents.view[id], pos)
 	if id: return
 	w.ents.release(old); vel = Vector3(-sin(vyaw), 0, -cos(vyaw)) * 11.0 + Vector3.UP * 7.0; grounded = false   # you leap off with its speed
@@ -473,7 +503,11 @@ func tick(dt: float) -> void:
 			if guide.is_valid(): act = 0; guide.call(dt); anim = manner
 			elif tumbling: _tumble(dt)
 			else: _physics(dt)
-	w.ents.wheel(dt); if on and not puppet: _held(dt)
+	w.ents.wheel(dt)
+	if puppet: pass
+	elif decked(): w.feature("village").walk(dt)
+	elif on: _held(dt)
+	elif not (dead or vehicle or worm or guide.is_valid()): w.feature("village").reach(dt)
 	if pose >= 0: anim = pose
 	if camera_owned: _camera(dt)
 	w.ents.own(dt)
@@ -481,7 +515,8 @@ func tick(dt: float) -> void:
 	_send += dt
 	if _send >= 0.0333:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and w.mod("run") > 0.0 and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
-		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
+		var hull: Array = w.feature("village").place_() if decked() and not puppet else [pos, 0.0, 0]
+		Net.send_state([hull[0], (yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw) - hull[1], pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw - hull[1], hull[2]])
 
 ## Whoever seeks has nothing but their own eyes: from above or behind they would look over every wall. Asked, never kept: what you chose stays
 ## as it is and is back the moment the game is gone, however it went.
@@ -540,7 +575,7 @@ func _camera(dt: float) -> void:
 
 ## How many steps back the camera can go from there before it meets ground or a building.
 func _room(from: Vector3, back: Vector3, step: float) -> int:
-	for i in 12: var n := from + back * step * (i + 1); var s := surface(n, 0.0); if s[0] + 0.35 > n.y or s.size() > 2 or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3): return i
+	for i in 12: var n := from + back * step * (i + 1); var s := surface(n, 0.0); if s[0] + 0.35 > n.y or s.size() > 2 or w.fac.wall(from + back * step * i, n + back * 0.3) or _roof(from + back * step * i, n + Vector3.UP * 0.3) or decked() and w.feature("village").shut(from + back * step * i, n): return i
 	return 12
 
 func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
@@ -549,14 +584,17 @@ const WORK := ["deposit", "mend", "tow", "thump", "bed"]   ## what nobody does w
 func _aim() -> void:
 	target = {}; if dead: target = w.feature("lazarus").offer(); return
 	var o := cam.global_position; var d := -cam.global_basis.z; var hit: Vector3 = w.terrain.nat.raycast(o, d, 140.0); cursor = hit if hit.is_finite() and hit.distance_to(pos) < 60.0 else Vector3.INF
-	if build != "": _ghost(); return
+	if build != "":
+		if decked(): w.feature("village").ghost()
+		else: _ghost()
+		return
 	for g in _ghosts: g.visible = false
 	if on < 0 or tumbling or guide.is_valid():   # nothing to reach for, but whoever has you may have something to say
-		var f: Feature = w.busy(); if f: target = f.aim(o, d)
-		if target: target.by = f.id
+		if not w.title: for f: Feature in w.features.values(): if f.busy(): target = f.aim(o, d); if target: target.by = f.id; break
 		return
-	if vehicle or worm or on: return
-	if not removing: target = w.aim(o, d); if target and not target.has("late"): return
+	if vehicle or worm or not stands(): return
+	if not removing: target = w.aim(o, d); if target and (on or not target.has("late")): return
+	if on: target = w.feature("village").label(); return   # what stands and drives down there is out of reach
 	var late := target; target = {}; var best := 9.0
 	if w.playing(): target = late; return   # no doors, wheels or boards in a game
 	for e in w.ents.view.values():
@@ -647,7 +685,8 @@ func _ghost_room() -> void:
 			var g := Mats.node(build); w.add_child(g); _ghosts.append(g); for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in _ghosts.size(): _ghosts[i].visible = i < path.size(); if i < path.size(): _ghosts[i].transform = w.builds.piece_at(build, path[i][0], path[i][1]).translated(Vector3.UP * 0.02)
 	if why == "": why = w.cant_afford(cost, n)
-	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
+	_tint()
+func _tint() -> void: ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12)); ghost_mat.set_shader_parameter("body", 0.6 if decked() else 0.0)
 ## Track as it will lie: each tile bends towards the next one of the line and towards what is there already.
 func _ghost_track() -> void:
 	var plan := {}; for q in path: plan[q[0]] = true
@@ -681,7 +720,7 @@ func _ghost() -> void:
 		for m in g.find_children("*", "MeshInstance3D", true, false): m.material_override = ghost_mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	why = _blocked() if Data.BUILDINGS[build].size == 1 else w.fac.can_place(build, path[0][0], rot)
 	if why == "": why = w.cant_afford(Data.line_cost(build, path if build != "track" else path.filter(func(q): return not w.fac.rails.has_rail(q[0].x, q[0].y)), w.build_cost(build)))   # over track that is there it goes on for nothing
-	ghost_mat.set_shader_parameter("col", Color(0.35, 0.75, 1.0) if why == "" else Color(1.0, 0.25, 0.12))
+	_tint()
 	if rails: return
 	for i in _ghosts.size():
 		var g: Node3D = _ghosts[i]; var seen := g.visible; g.visible = i < path.size(); if not g.visible: continue

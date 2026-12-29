@@ -136,6 +136,8 @@ func deck(p: Vector3, step := 0.55) -> float:
 	if shell.is_empty(): return NAN
 	var t := tile(p); var r := piece(t, 1); if r and p.y + step >= r.level + Data.ROOM_H: return r.level + Data.ROOM_H + 0.25
 	var f := piece(t, 0); return f.level if f else NAN
+## Does somebody at that height stand on a roof?
+func roof_at(p: Vector2, y: float) -> bool: var r := piece(Vector2i(floori(p.x * 0.5), floori(p.y * 0.5)), 1); return r != null and y + 0.55 >= r.level + Data.ROOM_H
 func level_at(t: Vector2i) -> float: var f := piece(t, 0); return f.level if f else NAN
 ## Foundations, a roof over each, and something on every open side, with a doorway among it.
 func indoors(t: Vector2i) -> bool:
@@ -270,9 +272,10 @@ func store_near(p: Vector2, more := 0.0) -> B:
 func home() -> B:
 	for b: B in stores: if b.kind == "hub": return b
 	return null
-func trading() -> bool: return count.get("mast", 0) > 0 or count.get("hub", 0) > 0
+func trading() -> bool: return extra.mast or count.get("mast", 0) > 0 or count.get("hub", 0) > 0
+var extra := {store = 0.0, mast = false}   ## what the Behemoth carries of both, see the part `village`
 func cap() -> float:
-	var c := 0.0; for k in ["hub", "shack", "rack", "silo"]: c += count.get(k, 0) * Data.BUILDINGS[k].store
+	var c: float = extra.store; for k in ["hub", "shack", "rack", "silo"]: c += count.get(k, 0) * Data.BUILDINGS[k].store
 	return maxf(c, Data.BARE_CAP)
 
 const GIFT := "gift"

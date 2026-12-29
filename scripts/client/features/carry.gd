@@ -27,6 +27,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if _shop: return {}
 	if drift: return {text = "{walk} stand up"} if _t < 4.0 and not drift.under else {}
 	if p.tumbling or p.guide.is_valid(): return {}
+	if q and w.feature("village").hangs(): return {}   # there is nothing to set them down on
 	if q:
 		var at := _stream(o, dir) if p.seat == 0 else Vector3.INF
 		return {use = "lay", text = "Lay in the stream", pos = at} if at.is_finite() else {use = "set_down", text = "Set down"}
@@ -34,7 +35,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	# from where you stand on, not from the camera behind you. That one looks past your shoulder, so whoever is straight ahead of you counts too
 	var best := {}; var near := C.reach as float; o += dir * maxf(0.0, (p.pos - o).dot(dir)); var eyes := p.pos + Vector3.UP * 1.7; var far := near + 1.0
 	for id: int in w.ents.people:
-		var a: Dictionary = w.ents.people[id]; if id == w.my_id or a.on or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(id): continue
+		var a: Dictionary = w.ents.people[id]; if id == w.my_id or not Sim.stands(a.on, a.seat) or a.dead or a.vehicle or a.worm or not a.has("at") or w.ents.over.has(id): continue
 		var d: float = p.pos.distance_to(a.at); if d > near or weary(id) or not w.may_prank(id) or (a.at - p.pos).dot(p.fwd()) <= d * 0.3: continue
 		var there := _off(o, dir * far, a.at) < 0.45; if not there and (p.inside() or _off(eyes, dir * far, a.at) > 0.45): continue
 		near = d; best = {use = "lift", id = id, text = "Carry %s" % w.stat(id)[1], late = true, aside = not there}   # who wants to drive off does not lift whoever stands in the way
@@ -52,7 +53,7 @@ func use(t: Dictionary) -> bool:
 	return true
 func busy() -> bool: var p := _me(); return p.on < 0 or p.tumbling or drift != null or _shop != 0 or w.ents.load_() != 0
 func press() -> bool:
-	var q := w.ents.load_(); if q and _me().on == 0 and w.ents.people[q].seat == 0: _throw(q)
+	var q := w.ents.load_(); if q and _me().stands() and w.ents.people[q].seat == 0: _throw(q)
 	return true
 func guard(down: bool) -> bool: return down
 func hint() -> String:
@@ -72,36 +73,42 @@ func take_up(q: int, act: String, how: float, place := 0) -> void:
 func _put(at: Vector3) -> void:
 	var q := w.ents.load_(); if q == 0: return
 	if w.ents.people[q].seat == 0: rest[q] = _now + C.rest; chain.erase(q)
-	w.ents.claim(q, 0, 0, at); _empty(); Sfx.play("cloth", at); Net.send("set_down", [at])
+	_down_at(q, at); _empty(); Sfx.play("cloth", at); Net.send("set_down", [_told(at)])
+## A place as the host wants it: up on the Behemoth in the frame of its hull.
+func _told(at: Vector3) -> Vector3: return w.feature("village").on_deck(at) if _me().decked() else at
+## They stand there now, on the ground or on the deck you walk on.
+func _down_at(q: int, at := Vector3.INF) -> void:
+	if _me().decked(): w.ents.claim(q, _me().on, Sim.WALKS, at)
+	else: w.ents.claim(q, 0, 0, at)
 ## Where somebody stands who is set down: a step ahead, or beside you if there is a wall.
 func _step_ahead() -> Vector3:
-	var p := _me(); var f := p.fwd(); var r := f.cross(Vector3.UP)
+	var p := _me(); var f := p.fwd(); var r := f.cross(Vector3.UP); if p.decked(): return w.feature("village").beside([f, r, -r, -f])
 	for d: Vector3 in [f, r, -r, -f]:
 		var at := p.pos + d * 0.9; var s := p.surface(at + d * 0.2); if s.size() > 2 or w.fac.wall(p.pos, at + d * 0.2) or absf(s[0] - p.pos.y) > 1.2: continue
 		at.y = p.surface(at)[0]; return at
 	return p.pos
 func _throw(q: int) -> void:
-	var p := _me(); var from: Vector3 = w.ents.people[q].at; var v := p.fwd() * C.throw.x + Vector3.UP * C.throw.y + Vector3(p.vel.x, 0, p.vel.z) + p.push
-	w.ents.claim(q, 0, 0, from); _empty(); _air[q] = {at = from, v = v, from = from, path = PackedVector3Array(), down = 0.0, flew = 0.0, fell = 0.0, ease = 0.0, pace = 0.0}; _fly(q, 0.0); Sfx.play("swing", from); Net.send("throw", [from, v, q])
+	var p := _me(); var from: Vector3 = w.ents.people[q].at; var v: Vector3 = p.fwd() * C.throw.x + Vector3.UP * C.throw.y + Vector3(p.vel.x, 0, p.vel.z) + (w.feature("village").drift() if p.decked() else p.push)
+	w.ents.claim(q, 0, 0, from); _empty(); _air[q] = {at = from, v = v, from = from, path = PackedVector3Array(), down = 0.0, flew = 0.0, fell = 0.0, ease = 0.0, pace = 0.0}; _fly(q, 0.0); Sfx.play("swing", from); Net.send("throw", [_told(from), v, q])
 func _empty() -> void: _bore = 0; if _me().manner == Figures.CARRY: _me().unbind()
 ## You see your throw at once, by the same rule as Player.fling. What their own machine makes of it arrives a round trip or two later, on the
 ## same path. So yours runs to its end, and theirs takes over once it has come down as well, or has left the path: then they hit something you do not see.
 func _fly(q: int, dt: float) -> void:
 	var a: Dictionary = _air[q]; var b: Dictionary = w.ents.people.get(q, {}); var p := _me()
-	if b.is_empty() or b.on or b.vehicle or b.worm or gone.has(q): _air.erase(q); w.ents.over.erase(q); return
+	if b.is_empty() or not Sim.stands(b.on, b.seat) or b.vehicle or b.worm or gone.has(q): _air.erase(q); w.ents.over.erase(q); return
 	if a.down == 0.0:
 		a.v.y -= Player.G * dt; var s := p.slid(a.at, Vector3(a.v.x, 0, a.v.z) * dt); a.v *= s[1]; a.at = s[0]; a.at.y += a.v.y * dt; a.path.append(a.at)
-		var f: float = p.surface(a.at)[0]; if a.at.y <= f: a.at.y = f; a.down = dt
-	else: a.down += dt
+		var f: float = p.surface(a.at)[0]; var deck: float = w.feature("village").floor_at(a.at); if a.at.y <= maxf(f, deck): a.at.y = maxf(f, deck); a.down = dt; if deck > f: a.spot = w.feature("village").on_deck(a.at)
+	else: a.down += dt; if a.has("spot"): a.at = w.feature("village").off_deck(a.spot)
 	if a.ease == 0.0:
 		var shown: float = b.beat.lag + 0.1   # what they say is drawn that much later
 		if b.anim & 31 == Figures.TUMBLE: a.flew += dt; a.fell = 0.0
 		elif a.flew > 0.0: a.flew += dt; a.fell += dt
-		if b.dead or a.fell > shown or a.down > 1.5 or a.flew > shown and _astray(a, b.track.pos): _over(a, b)
+		if b.dead or a.fell > shown or a.down > 1.5 or a.flew > shown and _astray(a, b.pos): _over(a, b)
 	a.ease += a.pace * dt; if a.ease >= 1.0: _air.erase(q); w.ents.over.erase(q); return
-	w.ents.over[q] = [a.at.lerp(b.track.pos, smoothstep(0.0, 1.0, a.ease)), b.yaw, b.yaw, Figures.DEAD if b.dead else Figures.TUMBLE if a.down == 0.0 else (b.anim & 31 if a.pace > 0.0 else (Figures.FLOAT if _wet(a.at) else 0))]
+	w.ents.over[q] = [a.at.lerp(b.pos, smoothstep(0.0, 1.0, a.ease)), b.yaw, b.yaw, Figures.DEAD if b.dead else Figures.TUMBLE if a.down == 0.0 else (b.anim & 31 if a.pace > 0.0 else (Figures.FLOAT if not a.has("spot") and _wet(a.at) else 0))]
 ## From here on the picture goes over to where they really are.
-static func _over(a: Dictionary, b: Dictionary) -> void: if a.pace == 0.0: a.pace = 1.0 / clampf(a.at.distance_to(b.track.pos) / 8.0, 0.25, 1.0)
+static func _over(a: Dictionary, b: Dictionary) -> void: if a.pace == 0.0: a.pace = 1.0 / clampf(a.at.distance_to(b.pos) / 8.0, 0.25, 1.0)
 ## Off the path you see them on. Before their own flight begins they are still where they hung on you.
 static func _astray(a: Dictionary, at: Vector3) -> bool:
 	for q: Vector3 in a.path: if q.distance_to(at) < 0.8: return false
@@ -213,8 +220,8 @@ func state(d: Dictionary) -> void:
 		var c: Array = chain.get_or_add(w.my_id, own); if absf(c[0] - own[0]) < C.rest * 0.5: own[1] = maxi(own[1], c[1]); own[2] = c[2]; chain[w.my_id] = own
 	for q: int in d.get("gone", []): if not gone.has(q) and q != w.my_id: _hide(q)
 
-## The end of a fling, whoever flung you: running water takes you along, unless you are walking already.
-func _down() -> void: if not _asleep() and _me().wish().length() <= 0.3 and _wet(_me().pos): _into(false)
+## The end of a fling, whoever flung you, if it is on the ground: running water takes you along, unless you are walking already.
+func _down() -> void: if not _asleep() and _me().on == 0 and _me().wish().length() <= 0.3 and _wet(_me().pos): _into(false)
 
 func step(dt: float) -> void:
 	_now += dt; for q in _air.keys(): _fly(q, dt)
@@ -224,7 +231,7 @@ func step(dt: float) -> void:
 	if _asleep(): return
 	var p := _me(); var mine := w.ents.load_(); if _dry == INF and not p.tumbling: _dry = _now + C.dry
 	# whom you carry
-	if mine and (p.dead or p.vehicle or p.worm or p.on or p.tumbling): w.ents.claim(mine, 0); mine = 0
+	if mine and (p.dead or p.vehicle or p.worm or not p.stands() or p.tumbling): _down_at(mine); mine = 0
 	if mine and _bore == 0: p.unbind(); p.set_build(""); p.pad_let_go(); p.bound = true; p.manner = Figures.CARRY; p.pace = C.pace if w.ents.people[mine].seat == 0 else C.help   # the host's doing
 	elif mine == 0 and _bore: _empty()
 	_bore = mine

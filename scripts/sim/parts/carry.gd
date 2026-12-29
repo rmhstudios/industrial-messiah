@@ -27,7 +27,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"set_down":
 			var q := _load(p); if q == null or not a or not _place(a[0]): return true
 			if q.seat == 0: chain.erase(q.peer); rest[q.peer] = s.time + C.rest   # else they would be lifted again at once, and never get free
-			blame[q.peer] = [p.name, s.time]; s.let_go(q, _near(p, a[0]))
+			blame[q.peer] = [p.name, s.time]; if not s.parts.village.set_down(q, p, a[0]): s.let_go(q, _near(p, a[0]))
 		"lay": if p.on == 0: blame.erase(p.peer)   # whoever lies down by themselves sells themselves
 		"sell": var b: Factory.B = s.fac.all.get(a[0]) if a and a[0] is int else null; if b and b.kind == "seller": _sell(p, b)
 		_: return false
@@ -39,8 +39,8 @@ func count(who: Sim.P) -> void: chain.get_or_add(who.peer, [s.time, 0, s.time])[
 ## Somebody onto a friend's shoulder. `help`: whoever has fallen, or needs it. That is no prank, so nobody refuses it, kicks or gets
 ## heavy, and it only ends by being set down.
 func lift(by: Sim.P, who: Sim.P, help := false) -> bool:
-	if by == who or by.dead > 0.0 or by.on or by.vehicle or by.worm or who.on or who.vehicle or who.worm or gone.has(by.peer) or gone.has(who.peer): return false
-	if s.held_by(-by.peer) or s.held_by(-who.peer) or by.pos.distance_to(who.pos) > C.reach + 2.0: return false   # their machine judged the reach, this only stops nonsense
+	if by == who or by.dead > 0.0 or not Sim.stands(by.on, by.seat) or by.vehicle or by.worm or not Sim.stands(who.on, who.seat) or who.vehicle or who.worm or gone.has(by.peer) or gone.has(who.peer): return false
+	if s.held_by(-by.peer) or s.held_by(-who.peer) or by.apart(who) > C.reach + 2.0: return false   # their machine judged the reach, this only stops nonsense
 	if not help and (not s.may_prank(by, who) or weary(who)): return false
 	if not s.hold(who, -by.peer, Sim.HELPED if help else 0): return false
 	if not help: count(who); _tell(by, who)   # at once: they may be thrown before the next tick
@@ -76,7 +76,8 @@ func left(p: Sim.P) -> void:
 
 func _load(p: Sim.P) -> Sim.P: var l := s.held_by(-p.peer); return l[0] if l else null
 static func _place(v: Variant) -> bool: return v is Vector3 and v.is_finite()
-static func _near(p: Sim.P, at: Vector3) -> Vector3: return at if at.distance_to(p.pos) <= NEAR else p.pos + (at - p.pos).limit_length(NEAR)
+## Up on the Behemoth `at` counts from its hull, as their own place does: under a cherub two machines have it metres apart.
+func _near(p: Sim.P, at: Vector3) -> Vector3: return s.parts.village.world(p, p.deck + (at - p.deck).limit_length(NEAR)) if p.on > 0 and p.seat == Sim.WALKS else p.pos + (at - p.pos).limit_length(NEAR)
 func _kick(p: Sim.P) -> void:
 	var u: Array = chain.get_or_add(p.peer, [s.time, 0, s.time]); u[1] += 1
 	if u[1] >= C.kicks: _loose(p)

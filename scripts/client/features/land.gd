@@ -4,6 +4,7 @@ extends Feature
 
 const D := Data.LAND; const MOST := 512     ## thorns that can be shown
 const GROW := 6.0; const YOUNG := 8         ## seconds a new thorn takes, and how many grow at once. More stand at once
+const HIGH := 3.0         ## metres above or below you a blow still meets one
 const TRUST := 3.0        ## seconds a thorn you cleared stays away without a word from the host
 var nat := NativeLand.new()
 var thorns := {}          ## stream id -> true, by the host
@@ -43,7 +44,7 @@ func _grow(id: int) -> void: thorns[id] = true; _show(id); w.builds.hinder(id, "
 func stands(id: int) -> bool: return thorns.has(id) and not _cut.has(id) and w.fac.all.has(id)
 func blow(at: Vector3, way: Vector3, most: int) -> void:
 	if thorns.is_empty(): return
-	var by := []; var n := ceili(D.thorn.reach * 0.5); var c := Factory.tile(at); for y in range(-n, n + 1): for x in range(-n, n + 1): var b := w.fac.at(c + Vector2i(x, y)); if b and stands(b.id): by.append([b.id, b.center()])
+	var by := []; var n := ceili(D.thorn.reach * 0.5); var c := Factory.tile(at); for y in range(-n, n + 1): for x in range(-n, n + 1): var b := w.fac.at(c + Vector2i(x, y)); if b and stands(b.id) and absf(_place(b.id).origin.y - at.y) < HIGH: by.append([b.id, b.center()])
 	var ids := Land.reach(by, Vector2(at.x, at.z), Vector2(way.x, way.z).normalized(), most); if ids.is_empty(): return
 	for id in ids: var o: Vector3 = _place(id).origin + Vector3.UP * 0.4; _cut[id] = _now + TRUST; _young.erase(id); _hide(id); w.fx.burst("step", o); Sfx.play("thorn", o)
 	Pad.buzz(0.35, 0.1, 0.08); Net.send("thorns", [ids])

@@ -66,6 +66,8 @@ static func prepare(o: Dictionary) -> void:
 		var c := _flat(s); s.techs.hooks = true; for k in ["", "behemoth", "leviathan"]: var e := s.spawn("harvester", c + Vector2(0, {behemoth = 110, leviathan = -110}.get(k, 0)), k); e.maxhp = 9e9; e.hp = 6.5e9; e.quiet = 1e9; e.yaw = 0.5; e.hopper = 0.58 * (Data.GIANTS[k].cap if k else 600.0)
 		s.spawn("thopter", c + Vector2(40, 0)).yaw = 0.5; var l := s.spawn("airlifter", c + Vector2(90, 60)); l.yaw = 0.5; l.state = "idle"
 	if n == "drum": s.techs.thumpers = true
+	if n in VILLAGE: s.ents.clear(); Stage.village(s, _flat(s), 0.7)
+	if n == "frames" and o.has("deck"): var e := Stage.village(s, Vector2(-380, -60), 0.7, true); e.auto = true; e.state = "go"; e.target = Vector2(-300, 40)
 	if n == "sold":
 		var c := Vector2i((_flat(s) / Data.TILE).floor()); Stage.belt(s, "belt1", c, c + Vector2i(6, 0)); Stage.belt(s, "belt1", c + Vector2i(7, 0), c + Vector2i(7, 8))
 		for x in [-6, 5]: Stage.belt(s, "belt1", c + Vector2i(x, -4), c + Vector2i(x + 4, -4)); Stage.put(s, "tunnel", c + Vector2i(-1 if x < 0 else 4, -4))   # a burrow
@@ -80,7 +82,7 @@ static func prepare(o: Dictionary) -> void:
 	if n in ["fight", "bench", "frames"]: for i in 9: var e := s.spawn("enemy", Vector2(70 + (i % 3) * 3.0, 40 + i * 1.6), ["raider", "duelist", "champion"][i % 3]); e.house = i % 4; e.maxhp = 99999; e.hp = 99999
 	s.parts.fruit.plant(); if n in FRUIT: s.parts.fruit.hang = ["discernment", "toil", 2]
 	if n == "fruit_shame": s.parts.fruit.hang = []; s.parts.fruit.eaten = {discernment = 1}; s.parts.fruit.curses = {shame = 1104.0, sweat = 390.0}; s.mods_changed()
-	var cam_shot: Array = SHOTS.get(n, SHOTS.hub); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else (STATION[n][0] if n in STATION else FRUIT.get(n, cam_shot[0]))))
+	var cam_shot: Array = VILLAGE.get(n, SHOTS.get(n, SHOTS.hub)); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else (STATION[n][0] if n in STATION else FRUIT.get(n, cam_shot[0]))))
 	s.parts.land.settle()   # as if all that had stood here for a long time
 	if o.has("herd"): for i in 8: s.parts.beasts.bring(Beasts.KINDS[i], Vector2(80, 0).rotated(i * TAU / 8.0), 4 if i % 2 else 3)
 
@@ -98,6 +100,8 @@ func start() -> void:
 	if a.shot == "works": _works(); return
 	if a.shot == "sold": _sold(); return
 	if a.shot == "smite": _smite(); return
+	if String(a.shot).begins_with("along"): _along(); return
+	if a.shot in VILLAGE: _village(); return
 	if a.shot == "bells": _bells(); return
 	if a.shot in FEAST: _feast(); return
 	if a.shot in ["belly", "bulge"]: _jonah(); return
@@ -616,6 +620,40 @@ func _sold() -> void:
 					if near and Engine.get_process_frames() % 3 == 0: await snap.call("%s_%s_%d" % [q, end, n]); n += 1
 				RenderingServer.render_loop_enabled = true
 	get_tree().quit()
+## `--shot along`: everything that takes friends along, with every place taken, `--shot along_worm` only that one.
+const ALONG := {thopter = [Vector3(-5, 2.2, -6), Vector3(0, 1.3, 0)], harvester = [Vector3(-8, 7, 6), Vector3(0, 5.2, 0.6)], airlifter = [Vector3(-7, 9, 15), Vector3(0, 6, 8)], leviathan = [Vector3(-9, 21, 17), Vector3(0, 15, 3)], worm = [Vector3(-13, 17, 12), Vector3(0, 6, 28)]}
+func _along() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; var c := _flat(s); var only := String(a.shot).trim_prefix("along").trim_prefix("_"); p.camera_owned = false; p.first_person = false; p._in = 0.0; await _friends(1.0); var look := ALONG.duplicate(); var u := String(a.get("eye", "")).split_floats(","); if only and u.size() == 6: look[only] = [Vector3(u[0], u[1], u[2]), Vector3(u[3], u[4], u[5])]
+	for n: String in ALONG:
+		if only and n != only: continue
+		var e := Stage.riders(s, n, c); var by: Sim.P = s.players[2]; for q: Sim.P in s.players.values(): w.looks[q.peer] = q.guise
+		p.pos = w.terrain.at(c + Vector2(look[n][0].x, look[n][0].z) * 3.0); await _friends(0.3); var till := t + 3.0
+		while t < till:   # a serpent has to crawl before it lies in a row
+			if n == "worm": e.pos.y -= 9.0 * get_process_delta_time(); by.steer = Vector3(e.pos.x, 0, e.pos.y); by.steer_yaw = 0.0
+			await _friends(0.0, t > till - 0.35)
+			var o := Vector3(e.pos.x, w.ents.view[e.id].node.position.y if w.ents.view.has(e.id) and n != "worm" else w.terrain.height(e.pos.x, e.pos.y), e.pos.y); cam.fov = 50.0; cam.look_at_from_position(o + look[n][0], o + look[n][1])
+		print("SHOT along ", n, " they do ", range(3, 3 + Village.seats(e)).map(func(i): return w.ents.people[i].act), " of ", EntView.POSES.get(w.ents.view[e.id].kind, 0))
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out if only else String(a.out).trim_suffix(".png") + "_%s.png" % n)
+	get_tree().quit()
+## Lets time pass, at least one frame, and until they are dressed. The machines of the friends are not here, so what they say they say now. Drawn only at the end.
+func _friends(sec: float, seen := false) -> void:
+	var e := t + sec
+	while true:
+		RenderingServer.render_loop_enabled = seen or sec > 0.0 and t > e - 0.35; for q: Sim.P in Net.sim.players.values(): if q.peer != w.my_id: q.stamp = Net.sim.time
+		await get_tree().process_frame; if t >= e - 0.001 and w.figs.dressed(): break
+	RenderingServer.render_loop_enabled = true
+## A village on the tortoise, one picture per row: clock, eye, what it looks at, both in the frame of the hull, field of view. `--eye x,y,z,x,y,z` for another look, `--frames 2` for two in a row.
+const VILLAGE := {village = [0.33, Vector3(36, 29, 34), Vector3(0, 13, 4), 48], village_in = [0.36, Vector3(0, 19.4, 2.4), Vector3(2.6, 18, 16), 66], village_night = [0.93, Vector3(-17, 27, 24), Vector3(0, 17, 3), 55], village_up = [0.36, Vector3(12, 25, 46), Vector3(0, 20, 2), 55], village_dark = [0.36, Vector3(0.5, 20.6, 13.5), Vector3(-3.0, 18.4, 5.0), 60]}   ## village_dark: the thick darkness, one lampstand burns and another waits to be lit
+func _village() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; w.hud.visible = false; p.camera_owned = false; p.control = false; p.first_person = false; p._in = 0.0; for q: Sim.P in s.players.values(): if q.peer != w.my_id: w.looks[q.peer] = q.guise; w.ents.dress(q.peer)
+	var row: Array = VILLAGE[a.shot]; var e: Sim.Ent = s.giant("behemoth"); if a.shot == "village_up": var o: Sim.Ent = s.spawn("airlifter", e.pos); o.yaw = e.yaw; o.driver = 99; o.hopper = e.id; e.lift = 0.5; o.cd = 0.0; o.y = s.terrain.height(e.pos.x, e.pos.y) + 24.0
+	p.pos = w.terrain.at(e.pos + Vector2(46, 43).rotated(-e.yaw)); await _friends(4.0); var x: Transform3D = w.ents.view[e.id].node.transform; var u := String(a.get("eye", "")).split_floats(","); if u.size() == 6: row = [0, Vector3(u[0], u[1], u[2]), Vector3(u[3], u[4], u[5]), row[3]]
+	if a.shot == "village_dark":
+		var l: Array = s.parts.village.lamps(); s.hold(s.players[1], e.id, Sim.WALKS); w.feature("village").put(e.id, Deck.place(l[-1]) + Vector3(1.6, 0, 0.4)); s.parts.plagues.begin("darkness"); await _friends(1.0); s.request(1, "lamp_light", [-l[-1].id]); print("SHOT village lampstands ", l.map(func(b): return Deck.place(b)), " out ", s.parts.plagues.state().out); await _friends(5.0)
+	cam.fov = row[3]; cam.look_at_from_position(x * (row[1] as Vector3), x * (row[2] as Vector3)); await _friends(0.6, true)
+	for i in int(a.get("frames", 1)): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.out if i == 0 else String(a.out).trim_suffix(".png") + "_%d.png" % i); await _friends(0.0, true)   # two pictures of one moment: does anything flicker?
+	for i in s.players.size() - 1: var q: Dictionary = w.ents.people[2 + i]; print("SHOT village %d %s %.3f m over the hull" % [q.act, x.affine_inverse() * q.at, (x.affine_inverse() * q.at).y - maxf(Deck.floor_y(x.affine_inverse() * q.at + Vector3(0, 0.3, 0)), -99.0)])
+	print("SHOT ", a.shot, " pieces ", s.parts.village.deck.pieces()); get_tree().quit()
 ## `--shot smite`: the jawbone through the real rules: a swing that meets a friend and a raider with a wall behind him, the same through your own
 ## eyes, one that is turned, and one that meets you. `--only swing,eyes,parry,fly` takes just those.
 func _smite() -> void:
@@ -911,7 +949,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "beasts", "beasts_night", "naming", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues"] + FRUIT.keys() + FEAST: t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "beasts", "beasts_night", "naming", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues"] + FRUIT.keys() + FEAST + VILLAGE.keys() + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1
@@ -965,6 +1003,7 @@ func flight() -> void:
 	_last = clock
 	var far := 150.0 if a.has("herd") else 800.0; var x := -far + fmod(t * 45.0, 2.0 * far); var e := Vector3(x, 0, sin(t * 0.4) * 260.0); e.y = w.terrain.height(e.x, e.z) + 12.0; w.player.pos = e; cam.look_at_from_position(e, e + Vector3(20, -3, cos(t * 0.4) * 8.0)); var s := Net.sim; var k := frames % 120
 	if a.has("lay"): _hanging()
+	if a.has("deck"): for i in Stage.FOLK.size(): var q: Sim.P = s.players[2 + i]; q.stamp = s.time; q.deck = Stage.FOLK[i][0] + Vector3(sin(t * 2.0), 0, cos(t * 2.0)) * 0.5   # they walk about on it
 	if a.has("plague") and frames == 240: s.level = maxi(s.level, Data.PLAGUE.level); s.parts.plagues.begin(a.plague); Probe.lap("plague begins")   # --plague frogs
 	if a.has("herd"): _herd = maxi(_herd, w.feature("beasts").near.size() / 6)
 	if k == 20: s.request(1, "line", ["belt2", range(20).map(func(i): return [Vector2i(-60 + i, 60 + (frames / 120) % 30), 0])])
@@ -1177,6 +1216,9 @@ func _ui() -> void:
 				var d: Dictionary = Data.BUILDINGS[a.tip]; h.cat = Data.CATS.find(d.cat); h._rebuild(); await get_tree().process_frame; Pad.on = true; Pad.changed.emit()
 				for frame in 60:   # cards are made a few at a time, and the highlight takes the first by itself
 					await get_tree().process_frame; for b: Button in h.win.find_children("*", "Button", true, false): if b.tooltip_text == d.desc and Pad.at != b: Pad._focus(b)
+			elif q == "research" and a.has("tip"):   # down to one card of the list
+				for frame in 60:
+					await get_tree().process_frame; for l: Label in h.win.find_children("*", "Label", true, false): if l.text == Data.TECHS[a.tip].desc: for sc in h.win.find_children("*", "ScrollContainer", true, false): if sc.is_ancestor_of(l): sc.ensure_control_visible(l.get_parent())
 		await get_tree().create_timer(secs).timeout; if q == "early": await get_tree().create_timer(0.5).timeout   # the goal card is still sliding in
 		w.feature("votes").step(0.0); for l in _misfits(h): print("UI %s: %s" % [q, l])
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(String(a.out).trim_suffix(".png") + "_%s.png" % q); print("SHOT ui ", q, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))

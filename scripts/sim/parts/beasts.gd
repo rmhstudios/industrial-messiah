@@ -22,6 +22,8 @@ func _open() -> void:
 ## Where a beast can come along. Of whoever has fallen, sits, is sold, swallowed or in a game it waits where it is: beside them it would tell where they
 ## hide. The only place that says so.
 func afoot(p: Sim.P) -> bool: return p.dead <= 0.0 and s.afoot(p) and not s._safe(p) and not s.parts.games.plays(p)
+## Has it stayed below, because its person walks on the deck of the Behemoth or is carried there? Then it warns of nothing. An ass has already given them its bags.
+func _below(p: Sim.P) -> bool: return Village.up(p) or p.on < 0 and s.players.has(-p.on) and _below(s.players[-p.on])
 ## The number of their beast if it is of this kind, else 0.
 func helper(p: Sim.P, kind: String) -> int: return mine.get(p.peer, 0) if tame.get(p.name) == kind else 0
 func _at(id: int) -> Vector2: var r := herd.row(id); return Vector2(r[1], r[2]) if r else Vector2.INF
@@ -197,6 +199,7 @@ func _search(p: Sim.P, id: int, dt: float) -> void:
 ## Not of the kinds "worm" and "raid": the hud makes a headline of those and cuts them up, and names may hold anything.
 ## A serpent comes up in 8 seconds. One that a lure has called never does, it rushes past.
 func _cry(p: Sim.P, id: int) -> void:
+	if _below(p): return
 	for e: Sim.Ent in s.ents.values():
 		if e.kind != "worm" or e.state != "approach" or e.home != 0 or _cried.has([p.peer, e.id]) or p.dead > 0.0 or e.target.distance_to(p.p2()) > G.raven.near: continue
 		var d := e.pos.distance_to(e.target); if maxf(0.0, d - 60.0) / 15.0 + (minf(d, 60.0) - 5.0) / 20.0 > G.raven.before: continue
@@ -204,7 +207,7 @@ func _cry(p: Sim.P, id: int) -> void:
 ## The hare hears a raid before its horn is blown. While none can come it hears nothing, and tells anew what is left of the time after that.
 func _prick() -> void:
 	var pace := s.hostility() * s.mod("raids"); if s.raid or s.level < 3 or pace <= 0.0 or s.raid_t / pace > G.hare: _heard.clear(); return
-	for peer: int in mine: var p: Sim.P = s.players[peer]; if helper(p, "hare") and not _heard.has(peer): _heard[peer] = true; s.toast("%s pricks up its ears. A raid in %d seconds" % [_own("hare"), ceili(s.raid_t / pace)], "bad", peer)
+	for peer: int in mine: var p: Sim.P = s.players[peer]; if helper(p, "hare") and not _heard.has(peer) and not _below(p): _heard[peer] = true; s.toast("%s pricks up its ears. A raid in %d seconds" % [_own("hare"), ceili(s.raid_t / pace)], "bad", peer)
 ## Whom raiders flinch at, [x, z, reach] each: those on foot with their lion beside them. native/src/foes.rs asks it where a blow begins.
 func lions() -> PackedVector3Array:
 	var r := PackedVector3Array()

@@ -1,6 +1,7 @@
 class_name Plagues extends Part
 ## Frogs, locusts, darkness and blood come over a grown base now and then, each with its own harm and its own answer. The harm is only ever
 ## a lever on the works, never a building or goods, and `_apply` alone sets them all from what is saved. So nothing stays slowed, red or dark.
+## None happens on the deck of the Behemoth. Only the lampstands there go out in the darkness like all others.
 
 const D := Data.PLAGUE
 const WORDS := {   ## what is read before one comes, what to do about it, and its end
@@ -18,6 +19,7 @@ var _springs := []; var _looked := Vector2.INF
 func joined(p: Sim.P) -> void: _since[p.peer] = s.time
 func left(p: Sim.P) -> void: _loose(p); _since.erase(p.peer); if heads.erase(p.peer): _told()
 func _is(kind: String) -> bool: return not now.is_empty() and now.on and now.kind == kind
+## On the ground, and free.
 static func _feet(p: Sim.P) -> bool: return p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0
 ## Online the host sees a person where they were a moment ago.
 func _reach(p: Sim.P, at: Vector2, metres: float) -> bool: return p.p2().distance_to(at) <= metres + (4.0 if s.trust else 0.0)
@@ -60,7 +62,9 @@ func begin(kind: String, omen := false) -> void:
 	var w: Array = WORDS[kind]; frogs = []
 	now = {kind = kind, on = not omen, t = float(D.omen if omen else D[kind].last), cloud = {}, driven = 0, blows = 0, fourth = "", out = {}, springs = [], cut = {}, wood = {}, deeds = {}}
 	if omen: _apply(); s.emit.call("plague", [kind, 0, now.t, [w[0], w[1]]], 0); return
-	if kind == "darkness": for b: Factory.B in s.fac.of("lampstand"): now.out[b.id] = true   # as it falls, it puts them all out
+	if kind == "darkness": 
+		for b: Factory.B in s.fac.of("lampstand"): now.out[b.id] = true   # as it falls, it puts them all out
+		for b: Factory.B in s.parts.village.lamps(): now.out[-b.id] = true
 	s.emit.call("plague", [kind, 1, now.t, now.out.keys()], 0); s.toast(w[2], "worm")
 	match kind:
 		"frogs": _sit_down(mini(D.frogs.most, D.frogs.base + D.frogs.rank * s.level)); _told()
@@ -126,14 +130,14 @@ func _frog(at: int, c: Vector2) -> Dictionary: var f := {i = frogs.size() + 1, a
 func _hop(f: Dictionary) -> bool:
 	f.by = 0; f.at = 0; var id: int = s.fac.nat.stream_by(f.x, f.z, _streams()); if id == 0: frogs.erase(f); return false
 	f.at = id; var c: Vector2 = s.fac.all[id].center(); f.x = c.x; f.z = c.y; return true
-## Streams are taken away, and people fall, drive off, are swallowed or called to a game. Asked all the time, because all of that happens in many places.
+## With frogs in hand one may walk up onto the Behemoth. Streams are taken away, and people fall, drive off, are swallowed or called to a game. Asked all the time, because all of that happens in many places.
 func _look_after() -> void:
 	var moved := false; var hands := {}
 	for f: Dictionary in frogs.duplicate():
 		if f.by: hands[f.by] = true
 		elif not s.fac.all.has(f.at): _hop(f); moved = true
 	if moved: _changed()
-	for k: int in hands: var p: Sim.P = s.players[k]; if not _feet(p) or s._safe(p) or _carries(p) or s.parts.games.plays(p): _loose(p)
+	for k: int in hands: var p: Sim.P = s.players[k]; if not (_feet(p) or p.dead <= 0.0 and Village.up(p)) or s._safe(p) or _carries(p) or s.parts.games.plays(p): _loose(p)
 	if now and frogs.is_empty(): finish(true)
 func _carries(p: Sim.P) -> bool: return s.players.values().any(func(q): return q.on == -p.peer)
 ## All clients are told in the same moment: a stream that stands before they know it swallows goods before their eyes.
@@ -176,7 +180,7 @@ func heard(what: String, who: String, data: Array) -> void:
 	if now.is_empty(): return
 	match what:
 		"swung": for p: Sim.P in s.players.values(): if p.name == who: blow(p); return
-		"built": if _is("darkness") and data and data[0] == "lampstand" and counts(s.fac.of("lampstand").reduce(func(x, y): return y if y.id > x.id else x), s.home()): _deed(who)   # the newest is the one
+		"built": if _is("darkness") and data and data[0] == "lampstand" and counts(s.fac.of("lampstand").reduce(func(x, y): return y if y.id > x.id else x), s.home()) and s.players.values().any(func(p): return p.name == who and not Village.up(p)): _deed(who)   # the newest is the one
 
 # ---------------------------------------------------------------- locusts
 func _food() -> Array: return s.fac.of("turbine") + s.fac.of("solar") + s.fac.of("windtrap")
@@ -218,7 +222,7 @@ func _driven(who: String) -> void:
 	var way := s.home().direction_to(at); _fly(at, at + (way if way else Vector2.RIGHT) * D.locusts.away); now.cloud.back = true   # nothing but those flowers: off some way, and back to them
 ## Anybody struck with any blade.
 func blow(p: Sim.P) -> void:
-	if not _is("locusts") or not _settled() or p.p2().distance_to(now.cloud.at) > D.locusts.wide: return
+	if not _is("locusts") or p.on or not _settled() or p.p2().distance_to(now.cloud.at) > D.locusts.wide: return
 	now.blows += 1; if now.blows == D.locusts.swings: now.fourth = p.name
 	if now.blows >= D.locusts.swings: _drive_look()
 
@@ -230,7 +234,9 @@ func _lamps() -> int: var h := s.home(); return s.fac.of("lampstand").filter(fun
 func _out(id: int) -> bool: return now and now.out.has(id)
 ## By hand. With no power it burns as soon as there is some.
 func _light(p: Sim.P, id: Variant) -> void:
-	if not _is("darkness") or not id is int or not _out(id) or not _feet(p): return
+	if not _is("darkness") or not id is int or not _out(id): return
+	if id < 0 and p.dead <= 0.0 and Village.up(p) and s.parts.village.lamp(-id) and s.parts.village._piece(p, [-id], D.darkness.reach + (4.0 if s.trust else 0.0)): now.out.erase(id)
+	if id < 0 or not _feet(p): return
 	var b: Factory.B = s.fac.all.get(id); if b and _reach(p, b.center(), D.darkness.reach): now.out.erase(id); if counts(b, s.home()): _deed(p.name)
 
 # ---------------------------------------------------------------- blood
@@ -266,7 +272,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
 		"frog_take": _take(p, a[0] if a else null)
 		"frog_free":
-			if _in_hand(p): _loose(p, _place(a))
+			if _in_hand(p) and not (Village.up(p) and p.dead <= 0.0): _loose(p, _place(a))   # up there they have nowhere to go
 			else: _told(p.peer)
 		"frog_smite": _smite(p, a[0] if a else null)
 		"frog_head": _head(p, s.players.get(a[0]) if a and a[0] is int else null)
@@ -282,7 +288,7 @@ func state() -> Dictionary:
 	match now.kind:
 		"frogs": r.n = frogs.size()
 		"locusts": r.n = now.driven
-		"darkness": r.n = _lamps(); r.out = now.out.keys().filter(func(k): return s.fac.all.has(k))
+		"darkness": r.n = _lamps(); r.out = now.out.keys().filter(func(k): return s.fac.all.has(k) or k < 0 and s.parts.village.lamp(-k))
 		"blood":
 			r.n = now.springs.filter(func(q): return q[2]).size(); r.springs = now.springs; r.cut = now.cut.keys(); r.wood = {}
 			for p: Sim.P in s.players.values(): if _wood(p): r.wood[p.peer] = _wood(p)
@@ -325,7 +331,7 @@ func _again(n: Dictionary, kind: String) -> void:
 		"locusts":
 			var c: Dictionary = n.cloud if n.get("cloud") is Dictionary else {}; var to := _at(c.get("to"), Vector2.INF); if not to.is_finite(): to = _next(Vector2.INF)
 			now.cloud = {at = _at(c.get("at"), to), to = to, stay = _num(c.get("stay"), 0.0, D.locusts.stay, 0.0), back = c.get("back") is bool and c.back}
-		"darkness": if n.get("out") is Dictionary: for k in n.out: if k is int and s.fac.all.has(k) and s.fac.all[k].kind == "lamp": now.out[k] = true
+		"darkness": if n.get("out") is Dictionary: for k in n.out: if k is int and (k < 0 or s.fac.all.has(k) and s.fac.all[k].kind == "lamp"): now.out[k] = true   # what stands on the Behemoth is read later, see `state`
 		"blood":
 			if n.get("springs") is Array: for q in n.springs: if q is Array and q.size() == 3 and q[2] is bool and _num(q[0], -1300, 1300, NAN) == q[0] and _num(q[1], -1300, 1300, NAN) == q[1]: now.springs.append([q[0], q[1], q[2]])
 			if now.springs.size() != D.blood.springs: now.springs = _waters().map(func(q): return [q[0], q[1], false])

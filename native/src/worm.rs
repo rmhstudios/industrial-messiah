@@ -41,6 +41,12 @@ const CYCLE: f32 = 18.0; // metres it crawls from one contraction to the next
 const BELLY: usize = 11; // the ring that whoever is swallowed ends up in
 const REACH: f32 = 1.45; // metres a ring slides ahead of the crawl and back, so that it nearly stands still when it presses down
 
+/// On top of ring `k`: where somebody stands, up away from the hide, -Z along the body to the head.
+fn top(ring: &[Vector3; RINGS], up: &[Vector3; RINGS], fat: &[f32; RINGS], big: f32, k: usize) -> Transform3D {
+    let d = (ring[k - 1] - ring[k + 1]).try_normalized().unwrap_or(Vector3::FORWARD); let x = d.cross(up[k]).try_normalized().unwrap_or(Vector3::RIGHT);
+    Transform3D::new(Basis::from_cols(x, x.cross(d), -d), ring[k] + up[k] * (BACK * fat[k] * big))
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Does { Come, Burst, Circle, Carry, Go, Die }
 
@@ -157,7 +163,9 @@ impl NativeWorms {
         Vector4::new(0.0, 0.0, 0.0, -1.0)
     }
     /// Where a rider stands. Follows from the ring, so nobody slides over it.
-    #[func] fn seat(&self, id: i64) -> Vector3 { self.w.get(&id).map_or(Vector3::ZERO, |w| w.ring[RIDER] + w.up[RIDER] * (BACK * w.fat[RIDER] * w.big)) }
+    #[func] fn seat(&self, id: i64) -> Vector3 { self.w.get(&id).map_or(Vector3::ZERO, |w| top(&w.ring, &w.up, &w.fat, w.big, RIDER).origin) }
+    /// The same on any other ring, for whoever sits behind, with the way it goes there and which side is up. Not scaled.
+    #[func] fn back(&self, id: i64, ring: i64) -> Transform3D { self.w.get(&id).map_or(Transform3D::IDENTITY, |w| top(&w.ring, &w.up, &w.fat, w.big, ring.clamp(1, RINGS as i64 - 2) as usize)) }
     /// Somebody is in it: from now on ring `ring` is wider, `k` from 0 to 1, and those beside it a little.
     #[func] fn bulge(&mut self, id: i64, k: f32, ring: f32) { if let Some(w) = self.w.get_mut(&id) { w.full = Vector2::new(k.clamp(0.0, 1.0), ring); } }
     /// Struck from inside.
@@ -204,4 +212,19 @@ impl NativeWorms {
         q - from
     }
     #[func] fn forget(&mut self, id: i64) { self.w.remove(&id); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Whoever sits behind the rider sits in one line with them, a ring apart, on a serpent that lies straight.
+    #[test]
+    fn row_behind_the_rider() {
+        let (yaw, big) = (0.7f32, 1.0); let f = Vector3::new(-yaw.sin(), 0.0, -yaw.cos()); let mut ring = [Vector3::ZERO; RINGS]; for (k, r) in ring.iter_mut().enumerate() { *r = -f * (NECK + GAP * k as f32); }
+        let at = |k| top(&ring, &[Vector3::UP; RINGS], &[1.0; RINGS], big, k); let rider = at(RIDER).origin; assert!((rider.y - BACK).abs() < 1e-4);
+        for k in 3..=6 {
+            let (a, b) = (at(k - 1).origin, at(k)); let step = a.distance_to(b.origin); assert!((5.0..6.5).contains(&step), "ring {k}: {step} m");
+            let way = (rider - b.origin).normalized(); assert!(way.distance_to(f) < 1e-3 && (-b.basis.col_c()).distance_to(f) < 1e-3 && (b.basis.col_b() - Vector3::UP).length() < 1e-3, "ring {k} is out of line");
+        }
+    }
 }

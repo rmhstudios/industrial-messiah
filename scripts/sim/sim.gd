@@ -10,6 +10,7 @@ class P:
 	var block := false; var block_t := 0.0; var dodge := 0.0; var shield := false; var shield_hp := 0.0; var hurt_t := 0.0
 	var vehicle := 0; var worm := 0; var greet := 0; var dead := 0.0; var deaths := 0; var parries := 0; var press := ""; var press_t := 0.0; var cd := 0.0; var moving := false; var water := 100.0; var shade := false; var well := false; var inside := false; var land: float = Data.LAND.neither; var parched := 0
 	var seq := 0; var stamp := 0.0; var steer := Vector3.ZERO; var steer_yaw := 0.0; var guise := PackedByteArray(); var look := 0.0; var hum := false   ## requests handled, time of the last position, what they steer
+	var place := 0             ## which of the places round the shack is theirs when they come or rise. Nobody else here has it
 	var id := ""; var heard := 0   ## id: `folk_key` of their machine, never told to anybody. heard: Net's, ms of the last word from them
 	var fair := true; var out := false   ## fair: takes part in pranks, giving and taking. out: has said themselves that they do not. Whoever is still loading may be neither
 	var on := 0; var seat := 0   ## what gives them their place: an entity, or minus the peer of a friend, and which place there. Only `hold` and `let_go` change it
@@ -57,6 +58,7 @@ var _kept := {}                    ## name -> what was saved by a part that is n
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
 var archive := Callable()          ## (name) -> "" when this world now lies on the disk a second time, as a save of its own, and could be opened, else why not. Net.host gives it. Without one, as in tests, nothing is written
 var save_name := ""                ## what it is saved under
+var due := false                   ## something is done that nobody wants to do twice: Net saves at once
 var hush := false                  ## nothing more is said to anybody by itself, see Net._process
 var heir: Sim                      ## the garden after this one, once it is there: Net.pass_on takes everybody over
 var foul := false                  ## nobody can drink: the waters are blood, see the part `plagues`
@@ -259,7 +261,8 @@ func _done(id: String) -> float:
 ## `was`: who they were in the garden before this one. Then they are that again, and nothing is said about it: nobody has come.
 func join(peer: int, name: String, id: Variant = "", was: P = null) -> P:
 	var who := was.id if was else folk_key(id); if who != "": for o: P in players.values(): if o.id == who and o.peer != peer: leave(o.peer)   # their game crashed, and nobody had noticed yet
-	var p := P.new(); p.peer = peer; p.id = who; var asked := name.strip_edges().left(20).strip_edges(); if asked == "": asked = "Worker"
+	var p := P.new(); p.peer = peer; p.id = who; var had := players.values().filter(func(o: P): return o.peer != peer).map(func(o: P): return o.place); while p.place in had: p.place += 1
+	var asked := name.strip_edges().left(20).strip_edges(); if asked == "": asked = "Worker"
 	p.name = was.name if was else _own_name(peer, asked, who)
 	players[peer] = p; p.pos = _arrival(peer)
 	if was:
@@ -276,8 +279,9 @@ static func hex_id(x: Variant) -> String:
 	if not x is String or x.length() != 16: return ""
 	for c: String in x: if not c in "0123456789abcdefABCDEF": return ""
 	return x.to_lower()
-## What the world keeps instead: a save gets passed on, and nobody can take a place with this. `salt` is a word of this world alone,
-## so nobody sees from two saves that the same person played in both. Not the seed: people share those.
+## What the world keeps instead: a save gets passed on, and nobody can take a place with this. `salt` is a word of this world and
+## of the gardens that come after it (`Flood.heir`), so that who comes back is known there too. From two saves of other worlds nobody sees that
+## the same person played in both. Not the seed: people share those.
 var salt := Crypto.new().generate_random_bytes(8).hex_encode()
 func folk_key(id: Variant) -> String: var x := hex_id(id); return (salt + x).sha256_text().left(16) if x != "" else ""
 var folk := {}   ## who was here: `folk_key` of their machine -> [name asked for, name given]. In the order they last came
@@ -300,11 +304,12 @@ static func _known_folk(x: Variant) -> Dictionary:
 func _arrival(peer: int) -> Vector3:
 	var p: P = players.get(peer); var bed: Factory.B = fac.all.get(beds.get(p.name, 0)) if p else null
 	if bed and bed.kind == "bed": var c := bed.center(); var y := fac.deck(Vector3(c.x, 0, c.y), -99.0); return _afloat(Vector3(c.x, (terrain.height(c.x, c.y) if is_nan(y) else y) + 0.7, c.y))   # the floor may be broken under it
-	var out := Data.erg_center(0).angle(); var q := Vector2.ZERO
-	for i in 32:
-		var o := home() + Vector2.from_angle(out + (peer % 8 - 3.5) * 0.11 + i * 0.196) * (16.0 if fac.count.get("hub", 0) else 10.0); if fac.kept(o): continue   # not into the trunk of a tree
-		q = o; var t := Vector2i(floori(q.x * 0.5), floori(q.y * 0.5)); if fac.at(t) == null and fac.piece(t, 0) == null: break
-	return _afloat(terrain.at(q) + Vector3.UP)
+	var out := Data.erg_center(0).angle(); var n := p.place if p else peer % Data.MAX_PLAYERS; var free := []; var any := []; var r := 16.0 if fac.count.get("hub", 0) else 10.0
+	for i in 57:   # once round, to both sides by turns
+		var q := home() + Vector2.from_angle(out + (i + 1) / 2 * (0.11 if i % 2 else -0.11)) * r; if fac.kept(q): continue   # not into the trunk of a tree
+		any.append(q); if _tile(q) == null and fac.piece(Vector2i((q * 0.5).floor()), 0) == null: free.append(q); if free.size() > n: break
+	if free.size() > n: return _afloat(terrain.at(free[n]) + Vector3.UP)
+	return _unbuilt(terrain.at(any[n % any.size()])) + Vector3.UP   # not into what is built there
 func leave(peer: int) -> void:
 	var p: P = players.get(peer); if not p: return
 	for q: Part in parts.values(): q.left(p)
@@ -672,7 +677,7 @@ func seat_pos(p: P) -> Vector3:
 	var e: Ent = ents[p.on]; if e.kind == "chariot": return parts.chariots.seat_at(e, p.seat)
 	if e.kind == "worm" and p.seat < BELLY: var q := Village.ring3(e, p.seat); return Vector3(q.x, terrain.height(q.x, q.y) + 8.0, q.y)
 	if p.seat == WALKS: return parts.village.hull(e) * p.deck
-	return Vector3(e.pos.x, (e.y if e.kind in Data.FLIES or e.kind == "ark" else terrain.height(e.pos.x, e.pos.y)) + 1.5, e.pos.y)
+	return Vector3(e.pos.x, (e.y if e.kind in Data.FLIES or e.kind == "ark" else parts.village.hull(e).origin.y if e.lift > 0.0 else terrain.height(e.pos.x, e.pos.y)) + 1.5, e.pos.y)
 ## Beside a vehicle that is still there, behind a friend, else right below. Not inside a building.
 func _footing(p: P) -> Vector3:
 	var at := seat_pos(p); var e: Ent = ents.get(p.on if p.on else p.vehicle); if e: at = (at if p.seat < WALKS else terrain.at(e.pos)) + _aside(e, 2.0)

@@ -6,6 +6,8 @@ const F := Data.FLOOD; const A := Data.ARK
 var now := Flood.NONE; var t := 0.0; var rain: Rain; var ship: Ark; var hold: Hold; var page_ := ArkPage.new()
 var have := {}; var rows: Array = []; var willing: Array = []; var offer: Array = []   ## handed over, aboard: [kind, name, icon, who, part, id], who wants the door shut, what could still go aboard: [part, kind, id, name, icon]
 var _id := 0; var _table: Node3D; var _spot := Vector2.INF; var clock := 0.0
+var rained := 0.0        ## seconds since the first drop, as `w.st.time` counts them
+var hurry := 1.0         ## how fast the water rises, for tests
 
 func _ready() -> void:
 	rain = Rain.new(w); add_child(rain); ship = Ark.new(w); add_child(ship); hold = Hold.new(w); add_child(hold); page_.f = self
@@ -27,6 +29,7 @@ func hello(d: Dictionary) -> void: if d.has("next"): Terrain.ahead(d.next)
 func state(d: Dictionary) -> void:
 	_stand(d.get("table", Vector2.INF)); var was := now; now = d.get("phase", Flood.NONE); if now == Flood.NONE: _dry(); return
 	var to: float = d.get("t", t); if was != now or absf(to - t) > 0.5: t = to
+	hurry = d.get("pace", 1.0); rained = (to if now == Flood.RAIN else F.time + to) / hurry
 	have = d.get("have", {}); rows = d.get("rows", []); willing = d.get("ready", []); _again()
 	if d.has("at"): ship.lay(d.at, d.yaw); ship.build(storeys())
 	_id = 0; for e in w.ents.view.values(): if e.kind == "ark": _id = e.id
@@ -65,10 +68,10 @@ func shut(yes: bool) -> void: Net.send("ark_ready", [yes]); _mine = _mine.filter
 # ---------------------------------------------------------------- the water
 ## Reckoned from the same table as on the host, so that it rises evenly between two of its words.
 const LIE := 1.4   ## metres the back of a serpent lies under the water it swims in
-var _shown := 0.0; var _pace := Flood._hurry()
+var _shown := 0.0
 func level() -> float: return Data.flood_level(t if now == Flood.RAIN else F.time, w.terrain.level)
 func _rise(dt: float) -> void:
-	var y := level(); _shown = move_toward(_shown, y, dt * 2.0 * _pace) if absf(y - _shown) < 3.0 else y
+	var y := level(); _shown = move_toward(_shown, y, dt * 2.0 * hurry) if absf(y - _shown) < 3.0 else y
 	w.fac.water = _shown; w.garden.lift(_shown); w.ents.worms.sea(_shown - LIE); w.ents.ride.sea(_shown); ship.swim(dt, _shown)
 func _dry() -> void:
 	if w.fac.water == -INF: return
@@ -78,7 +81,7 @@ func step(dt: float) -> void:
 	rain.step(dt, 0.0 if not now in [Flood.RAIN, Flood.DARK] else 0.4 + 0.6 * smoothstep(5.0, 60.0, t) if now == Flood.RAIN else 1.0, 3.0, hold.in_)
 	if _table: var q: Node3D = _table.get_node_or_null("water"); if q: q.position.y = _still_ + sin(clock * 0.9) * 0.02
 	if now == Flood.NONE: return
-	var was := t; t += dt * _pace; _rise(dt); _inside(dt, was)
+	var was := t; t += dt * hurry; _rise(dt); _inside(dt, was)
 
 # ---------------------------------------------------------------- the door is shut
 ## A lid closes over the picture, behind it you come to your bench in the hold, and at the end the light of the new land takes its place. `Crossing` keeps
@@ -116,8 +119,8 @@ func round(p: Vector2, r: float) -> Vector2:
 	if ship.visible: p = ship.round(p, r)
 	if not _spot.is_finite(): return p
 	var d := p - _spot; var n := d.length(); return p if n > 1.1 + r else _spot + (d / n if n > 0.01 else Vector2.RIGHT) * (1.1 + r)
-## Where the pilgrims go: to the ark, as long as somebody can still come aboard on foot.
-func calls() -> Vector2: return ship.at if now == Flood.RAIN and ship.visible and ship.afloat < 0.7 else Vector2.INF
+## Where the pilgrims go before the water is there, too. When they leave it again is reckoned in crowd.rs.
+func calls() -> Vector2: return ship.at if now != Flood.NONE and ship.at.is_finite() else Vector2.INF
 ## Do you sit in it, and does it still rain on you?
 func sits() -> bool: return _id != 0 and w.player.on == _id and now == Flood.RAIN
 func seat(i: int) -> Transform3D: return hold.seat(i) if hold.in_ else ship.seat(i)

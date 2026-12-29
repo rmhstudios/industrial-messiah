@@ -5029,6 +5029,42 @@ func test_flood_seats() -> void:
 	e.lift = 0.5; e.to = e.pos; e.span = 1e9; var up := s.spawn("airlifter", e.pos); up.y = 150.0; up.hopper = e.id; up.driver = 99; on_hull(s, p[2], e); s.let_go(p[4]); s.hold(p[4], -2, 0); f.t = 1199.99; run(s, 0.3); var seats := {}; for q: Sim.P in p.values(): seats[q.seat] = true
 	ok(f.phase == 2 and p.values().all(func(q): return aboard(s, q) and q.dead <= 0.0 and q.vehicle == 0) and seats.size() == 8 and seats.keys().max() == 7, "a seat in the ark for each: %s" % [seats.keys()])
 	s.leave(2); run(s, 0.2); var late := s.join(2, "B"); run(s, 0.3); ok(aboard(s, late), "whoever has a bed up there wakes in the ark")
+## The cherub or a lift of its own holds a giant high over the water, and whoever sits on it with it.
+func test_flood_seat_up() -> void:
+	for sub in ["behemoth", "leviathan"]:
+		var s := rains(); var f: Flood = s.parts.flood; var e := s.spawn("harvester", Data.erg_center(1), sub); e.maxhp = 5200.0; e.hp = 5200.0; e.quiet = 1e9; e.to = e.pos; e.from = e.pos; e.span = 1e9; var low := s.terrain.height(e.pos.x, e.pos.y); f.t = tide(low + 3.0); s.parts.flood.tick(0.0)
+		ok(not s.hold(s.players[2], e.id, 0), sub + ": on the ground its seat is under water"); e.lift = 0.5; ok(s.hold(s.players[2], e.id, 0), sub + ": in the air it is dry"); run(s, 0.3); ok(s.players[2].on == e.id and s.players[2].pos.y > low + 40.0, "and stays so, up there: %.0f m over the ground" % (s.players[2].pos.y - low))
+		var up := s.spawn("airlifter", e.pos); up.y = 150.0; up.hopper = e.id; up.driver = 99; run(s, 0.3); ok(s.players[2].on == e.id and s.players[2].pos.y > 140.0, sub + ": beneath the cherub too, at %.0f m" % s.players[2].pos.y)
+## Once the door is shut the world is saved: what was loaded is not done twice.
+func test_flood_due() -> void:
+	var s := rains(); ok(not s.due, "nothing to hurry for"); s.parts.flood.t = 1199.99; run(s, 0.3); ok(s.parts.flood.phase == 2 and s.due, "the door is shut")
+## Whoever comes gets a place of their own, whatever number their line has, whatever stands there, and also when all come at once.
+func test_arrivals() -> void:
+	var apart := func(s: Sim) -> float:
+		var l := s.players.values().map(func(p): return p.p2()); var d := INF; for i in l.size(): for j in i: d = minf(d, l[i].distance_to(l[j]))
+		return d
+	for built in ["nothing", "a shack", "a few things"]:
+		var s := sim(); if built != "nothing": s.fac.add("shack", Vector2i(-2, -2), 0)
+		var r := RandomNumberGenerator.new(); r.seed = 3; if built == "a few things": for i in 60: var at := Vector2i(r.randi_range(-11, 10), r.randi_range(-11, 10)); if s.fac.can_place("crate", at) == "": s.fac.add("crate", at, 0)
+		for i in 8: s.join(1 + i * 8, "P%d" % i)
+		ok(apart.call(s) > 0.9, "%s: %.2f m apart" % [built, apart.call(s)]); ok(s.players.values().all(func(p): return not s.fac.kept(p.p2()) and s._tile(p.p2()) == null), "%s: in the open" % built)
+		var free: Vector3 = s.players[17].pos; s.leave(17); ok(s.join(800, "Late").pos == free, "%s: whoever comes next gets the place that is free" % built); ok(s.players[9].pos == s._arrival(9), "%s: and everybody keeps theirs" % built)
+		var n := Sim.new(6, 0, 2); for p: Sim.P in s.players.values(): n.join(p.peer, p.name, "", p)
+		ok(n.players.size() == 8 and apart.call(n) > 0.9, "%s: ashore together, %.2f m apart" % [built, apart.call(n)])
+## Where fewer places are free than people come, whoever has none gets the nearest free ground: nobody stands inside of a building or a tree.
+func test_arrivals_full() -> void:
+	for left in [0, 1, 3, 7]:
+		for hub in [false, true]:
+			var s := sim(); s.fac.count.hub = int(hub); var r := 16.0 if hub else 10.0
+			var out := Data.erg_center(0).angle(); var open := []
+			for i in 57:
+				var q := s.home() + Vector2.from_angle(out + (i + 1) / 2 * (0.11 if i % 2 else -0.11)) * r; if s.fac.kept(q) or s._tile(q) != null: continue
+				var at := Vector2i((q * 0.5).floor()); if at in open: continue
+				if open.size() < left: open.append(at)
+				else: s.fac.add("crate", at, 0)
+			for i in 8: s.join(1 + i * 8, "P%d" % i)
+			var bad := s.players.values().filter(func(p): return s._tile(p.p2()) != null); ok(s.fac.of("crate").size() > 10 and bad.is_empty(), "%d places free, %s: %d of 8 stand in a building" % [left, "a hub" if hub else "no hub", bad.size()])
+			var far: float = s.players.values().map(func(p): return absf(p.p2().distance_to(s.home()) - r)).max(); ok(far < 10.0, "near the others: %.1f m" % far); ok(s.players.values().all(func(p): return absf(p.pos.y - s.terrain.height(p.pos.x, p.pos.z) - 1.0) < 0.01), "on the ground")
 ## The deck stays with the old world: its pieces, its beds and its chests.
 func test_flood_deck_stays() -> void:
 	var s := rains(); var f: Flood = s.parts.flood; var e := hull_(s, Data.erg_center(0)); var d: Deck = s.parts.village.deck; ok(s.parts.village.cargo().is_empty(), "nothing of it is offered"); var had := f._offer().size()
@@ -5060,6 +5096,18 @@ func test_cargo_pilgrims() -> void:
 		if i: n = reopened(n)
 		ok(n.pilgrims() == 20 and n.parts.multitude.home == 20 and n.fac.of("shrine").is_empty(), "twenty without a shrine: %d" % n.pilgrims()); ok(n.parts.multitude.love.is_empty(), "who think nothing of anybody yet"); n.parts.multitude._gather(); ok(n.parts.multitude.shrines.size() == 2, "they are seen")
 	s.request(1, "ark_unload", ["multitude", ids[0]]); ok(f.rows.size() == 1, "and out again"); s.parts.land.fix(0.0); s.parts.multitude._gather(); ok(s.parts.multitude.cargo().is_empty(), "nobody comes from a withered one")
+## Those at the cottage have been aboard before. They may come along again like any other ten.
+func test_cargo_pilgrims_again() -> void:
+	var s := laden(); var f: Flood = s.parts.flood; s.parts.land.fix(1.0); shrines(s, 2); for b in s.fac.of("shrine"): s.request(1, "ark_load", ["multitude", str(b.id)])
+	f._look_over(); f.chosen = "first"; var n := f.heir(); var g: Flood = n.parts.flood; n.join(1, "A"); g._begin(g._keel(), "A"); for q: Dictionary in Data.ARK.storeys: for k in q: g.have[k] = q[k]
+	beside(n, 1); n.parts.land.fix(1.0); shrines(n, 1); var had: Array = n.parts.multitude.cargo().map(func(r): return r.id); ok(n.parts.multitude.home == 20 and had.size() == 3 and had.has("-1") and had.has("-2"), "two tens at the cottage and one at a shrine: %s" % [had])
+	n.request(1, "ark_load", ["multitude", "-1"]); n.request(1, "ark_load", ["multitude", "-1"]); ok(g.rows.map(func(r): return r.id) == ["-1"], "once each: %s" % [g.rows]); ok(g._offer().filter(func(r): return r.kind == "pilgrim").size() == 2, "the others can still come")
+	n.request(1, "ark_load", ["multitude", had.filter(func(i): return i.to_int() > 0)[0]]); g._look_over(); ok(g.rows.size() == 2, "both aboard: %s" % [g.rows]); g.chosen = "first"; var q := g.heir(); ok(q.parts.multitude.home == 20 and q.pilgrims() == 20, "twenty in the third garden: %d" % q.pilgrims())
+## In the flood nobody eats, and it costs nothing.
+func test_flood_feed() -> void:
+	var s := ended(); s.parts.land.fix(1.0); var l := shrines(s, 1); var a: Sim.P = s.players[1]; run(s, 1.2); a.pos = s.terrain.at(l[0].center() + Vector2(0, -5.0)); s.storage.canned = 25; var f: Flood = s.parts.flood; f._begin(f._keel(), "A"); a.pos = s.terrain.at(l[0].center() + Vector2(0, -5.0))
+	var said := []; s.emit = func(what, d, to = 0): if what == "toast": said.append([d[1], to])
+	s.request(1, "feed", [l[0].id]); ok(s.storage.canned == 25 and said == [["bad", 1]] and s.parts.multitude._fed.is_empty(), "%s pots left, said: %s" % [s.storage.canned, said])
 ## The water comes to their shrines: they go up from it, and nobody is ever seen standing deep in it.
 func test_crowd_flood() -> void:
 	var t := sim().terrain; var c := NativeCrowd.new(); c.setup(t.nat, 5, 1.5); c.water(t.level); var at := PackedVector2Array(); for i in 4000:
@@ -5069,8 +5117,9 @@ func test_crowd_flood() -> void:
 	for k in 300: now += 0.1; c.step(0.1, now, Vector3.INF, 0.0, 0, PackedVector3Array())
 	var mean := func() -> float: return range(60).reduce(func(x, i): var p := c.place(i); return x + t.height(p.x, p.z), 0.0) / 60.0
 	ok(seen.call().size() == 60, "all there"); var before: float = mean.call(); var level := -1.0; var least := 60
+	var rain := now; var rise := PackedVector2Array([Vector2(0, -1), Vector2(520, 12), Vector2(592, 84)])
 	while level < 84.0:
-		c.flood(level, Vector2.INF); for k in 20: now += 0.1; c.step(0.1, now, Vector3.INF, 0.0, 0, PackedVector3Array()); if k == 19: for i in seen.call(): var p := c.place(i); deep = maxi(deep, int((level - t.height(p.x, p.z)) * 100.0))
+		c.flood(level, rain, rise, Vector2.INF); for k in 20: now += 0.1; c.step(0.1, now, Vector3.INF, 0.0, 0, PackedVector3Array()); if k == 19: for i in seen.call(): var p := c.place(i); deep = maxi(deep, int((level - t.height(p.x, p.z)) * 100.0))
 		if level < 0.5: least = mini(least, seen.call().size())
 		if absf(level - 2.4) < 0.05: ok(mean.call() > before + 1.0, "they went up from it: %.1f m, before %.1f" % [mean.call(), before])
 		level += 0.05 if level < 12.0 else 2.0

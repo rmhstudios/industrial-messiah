@@ -21,7 +21,7 @@ func _switch() -> void:
 	if Settings.v.discord == (pipe != null): return
 	_said = ""; pipe = DiscordPipe.open(app_id()) if Settings.v.discord else null
 func _process(dt: float) -> void:
-	if pipe == null: return
+	if pipe == null or main.world == null and Net.hold: return   # between two worlds there is nothing new to say, and the time goes on
 	watch(dt); _t += dt; for t in pipe.take(): _heard(JSON.parse_string(t))
 	if not pipe.ready(): _said = ""; return
 	if _t < GAP: return

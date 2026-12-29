@@ -332,7 +332,7 @@ func _rain(dt: float) -> void:
 	if t >= F.rise[2][0]: _pass -= dt; if _pass <= 0.0: _pass += F.past; _swim_by()
 func _shut() -> void:
 	for p: Sim.P in s.players.values(): if not _aboard(p): _draw_in(p); s.toast("%s was drawn out of the water" % p.name)
-	ready = {}; _look_over(); _go(DARK); s.emit.call("ark_shut", [_seed()], 0); for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.state == "roam": s.ents.erase(e.id)
+	ready = {}; _look_over(); _go(DARK); s.due = true; s.emit.call("ark_shut", [_seed()], 0); for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.state == "roam": s.ents.erase(e.id)
 ## 300 m straight past the ark, 35 m from its middle.
 func _swim_by() -> void:
 	var way := Vector2.from_angle(s.rng.randf() * TAU); var mid := at + way.orthogonal() * (35.0 if s.rng.randf() < 0.5 else -35.0)
@@ -355,7 +355,7 @@ func _sink(most: int) -> void:
 func state() -> Dictionary:
 	if phase == NONE: return {table = table()} if s.finished else {}
 	var more := {offer = offered(_seed()), chosen = chosen} if phase >= LIGHT else {}
-	return {phase = phase, t = t, at = at, yaw = yaw, have = have.duplicate(), rows = rows.map(func(r): return [r.kind, r.name, r.icon, r.who, r.part, r.id]), room = room(), ready = ready.keys()}.merged(more)
+	return {phase = phase, t = t, at = at, yaw = yaw, have = have.duplicate(), rows = rows.map(func(r): return [r.kind, r.name, r.icon, r.who, r.part, r.id]), room = room(), ready = ready.keys()}.merged(more).merged({pace = pace} if pace != 1.0 else {})
 func hello(_p: Sim.P) -> Dictionary: return state().merged({next = _seed()} if phase > RAIN else {})
 func keep() -> Dictionary:
 	var d := {walk = _walk, walks = _walks} if s.promise().get("roam", false) else {}

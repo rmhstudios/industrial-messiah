@@ -51,9 +51,9 @@ const ASIDE: f32 = 0.9;
 const APART: f32 = 0.62; // two of them on their way keep so far from each other
 const WADE: f32 = 1.0; // metres of water nobody goes deeper into
 const RISING: f32 = 1.0; // metres below a shrine at which the flood makes them leave it
-const BESIDE: f32 = 30.0; // metres from the middle of the ark to where they stand
-const CALLED: f32 = 160.0; // metres from which they come to it before the water does
 const UP: [f32; 3] = [20.0, 40.0, 60.0]; // metres round it in which they look for higher ground
+const BESIDE: f32 = 30.0; // metres from the middle of the ark to where they stand
+const CALLED: f32 = 160.0; // metres from which they come to it with the first drop
 const DEEP: f32 = 0.3; // whoever stands so deep in the flood is seen no more
 const FADE: f32 = 0.6; // seconds in which somebody comes or goes
 /// Bodies: the full one, the plain one from some metres on, and the one that only casts shadows. And for how many of each there is room, no fewer than are ever seen.
@@ -85,9 +85,21 @@ impl Solid {
 /// there, and until when that is so.
 #[derive(Default)]
 struct Life { way: Vec<(Vector2, f32)>, t0: f64, walk: f32, until: f64, act: u8, yaw: f32 }
+impl Life {
+    /// Where that is at this moment: place, act and heading.
+    fn at(&self, now: f64) -> (Vector2, u8, f32) {
+        let end = self.way[self.way.len() - 1]; let x = (now - self.t0) as f32; if x >= self.walk { return (end.0, self.act, self.yaw); }
+        let (p, yaw) = along(&self.way, x / self.walk * end.1); (p, WALK, yaw)
+    }
+}
+/// So many metres on that way, and which way it goes there.
+fn along(way: &[(Vector2, f32)], x: f32) -> (Vector2, f32) {
+    let k = way.partition_point(|p| p.1 <= x).clamp(1, way.len() - 1); let (a, b) = (way[k - 1], way[k]); (a.0.lerp(b.0, ((x - a.1) / (b.1 - a.1).max(1e-6)).clamp(0.0, 1.0)), (b.0 - a.0).try_normalized().map_or(0.0, yaw_of))
+}
 
-/// What everybody knows: the shrines and what stands around them.
-struct Lay { seed: u64, shrines: Vec<Vector2>, near: Vec<Vec<usize>>, solid: Solid, paths: Solid, sing: bool, alarm: bool, dark: bool, flood: f32, high: Vec<Option<Vector2>> }
+/// What everybody knows: the shrines and what stands around them. In the flood also when the rain began, by their clock, and for each shrine where its people go to and how
+/// many seconds after that, one place after the other, and how high the water is when they leave. low: how low the lowest corner of each tile round it lies.
+struct Lay { seed: u64, shrines: Vec<Vector2>, near: Vec<Vec<usize>>, solid: Solid, paths: Solid, sing: bool, alarm: bool, dark: bool, flood: f32, rain: f64, high: Vec<Vec<(Vector2, f64)>>, dry: Vec<f32>, low: Vec<Vec<f32>> }
 impl Lay {
     /// Can somebody stay there? Streams and tracks they only cross.
     fn stays(&self, p: Vector2) -> bool { !self.solid.on(p) && !self.paths.on(p) }
@@ -97,9 +109,10 @@ impl Lay {
         for r in 0..14 { for a in 0..16 { let p = ring(c, PI * 0.5 + a as f32 * TAU / 16.0, from + r as f32 * 0.8); if fits(p) { return p; } } }
         ring(c, PI * 0.5, from + 0.8)
     }
-    /// Where the two of a pair are during turn k at shrine s. Those who talk stand before each other.
+    /// Where the two of a pair are during turn k at shrine s. Those who talk stand before each other. In the rain nobody goes where the water will be soon. That hangs on when
+    /// the turn begins, so nobody ever was elsewhere than the others saw them.
     fn spots(&self, pair: u64, s: usize, k: i64, talk: bool) -> [Vector2; 2] {
-        let c = self.shrines[s]; let ok = |p: Vector2| self.stays(p); let at = |n: u64, i: u64| ring(c, rnd(pair, k, 100 + n * 4 + i) * TAU, 3.5 + 10.5 * rnd(pair, k, 200 + n * 4 + i));
+        let c = self.shrines[s]; let rains = Self::edge(pair, k) >= self.rain; let ok = |p: Vector2| self.stays(p) && (!rains || self.above(s, p)); let at = |n: u64, i: u64| ring(c, rnd(pair, k, 100 + n * 4 + i) * TAU, 3.5 + 10.5 * rnd(pair, k, 200 + n * 4 + i));
         if !talk { return [0, 1].map(|i| self.free(c, 3.6, |n| at(n, i), ok)); }
         let to = |p: Vector2, n: u64| ring(p, rnd(pair, k, 300 + n) * TAU, 1.1); let round = |p: Vector2| (0..8).map(|n| to(p, n)).find(|&q| ok(q));
         let a = self.free(c, 3.6, |n| at(n, 0), |p| ok(p) && round(p).is_some()); [a, round(a).unwrap_or(a)]
@@ -113,7 +126,7 @@ impl Lay {
         let mut n = k; if !self.near[p.s].is_empty() { let mut run = 0; for _ in 0..1000 { n -= 1; run = if visits(n) { 0 } else { run + 1 }; if run == STREAK { break; } } n += STREAK; }
         let mut at = self.spots(pair, p.s, n - 1, talks(n - 1)); let mut away = false; let i = p.m & 1;
         loop {
-            let go = visits(n) && !away; let talk = talks(n); away = go; let s = if go { let l = &self.near[p.s]; l[((rnd(pair, n, 4) * l.len() as f32) as usize).min(l.len() - 1)] } else { p.s };
+            let other = if visits(n) && !away { let l = &self.near[p.s]; Some(l[((rnd(pair, n, 4) * l.len() as f32) as usize).min(l.len() - 1)]).filter(|&s| self.up(s, Self::edge(pair, n) + 3.0 * TURN) == 0) } else { None }; let go = other.is_some(); let talk = talks(n); away = go; let s = other.unwrap_or(p.s);
             let to = self.spots(pair, s, n, talk); let t0 = Self::edge(pair, n); let there = t0 + (at[0].distance_to(to[0]).max(at[1].distance_to(to[1])) / PACE) as f64; let mut last = n; while Self::edge(pair, last + 1) < there { last += 1; }
             if last < k { at = to; n = last + 1; continue; }
             let look = |at: Vector2| at.try_normalized().map_or(0.0, yaw_of); let own = rnd(p.own, n, 5);
@@ -139,11 +152,26 @@ impl Lay {
     }
     /// Half a ring before the shrine, everybody turned to it.
     fn choir(&self, p: &Person) -> Vector2 { let c = self.shrines[p.s]; self.free(c, 5.0, |n| ring(c, PI * ((p.m as f32 + 0.5) / 10.0 + (rnd(p.own, n as i64, 7) - 0.5) * 0.12 + n as f32 * 0.31).rem_euclid(1.0), 5.0 + 3.0 * rnd(p.own, n as i64, 8)), |q| self.stays(q)) }
-    /// Where those of a shrine go that the flood has nearly reached.
-    fn up(&self, s: usize) -> Option<Vector2> { self.high.get(s).copied().flatten() }
+    /// How many times those of a shrine have left for somewhere else because of the flood.
+    fn up(&self, s: usize, now: f64) -> usize { self.high.get(s).map_or(0, |l| l.iter().filter(|h| now >= self.rain + h.1).count()) }
+    /// The corner of the tiles round a shrine that are looked at.
+    fn bank(c: Vector2) -> (i32, i32) { ((c.x * 0.5).floor() as i32 - BANK, (c.y * 0.5).floor() as i32 - BANK) }
+    /// Is the ground there higher than the water comes before its people leave?
+    fn above(&self, s: usize, p: Vector2) -> bool {
+        let (a, b) = Self::bank(self.shrines[s]); let (x, y) = ((p.x * 0.5).floor() as i32 - a, (p.y * 0.5).floor() as i32 - b); let n = BANK * 2 + 1;
+        x < 0 || y < 0 || x >= n || y >= n || self.low.get(s).and_then(|l| l.get((y * n + x) as usize)).zip(self.dry.get(s)).is_none_or(|(h, d)| h >= d)
+    }
+    /// Up from the water, from where they were when they left, or None before that.
+    fn climb(&self, p: &Person, now: f64) -> Option<Life> {
+        let n = self.up(p.s, now); if n == 0 { return None; } let mut last: Option<Life> = None;
+        for &(h, t) in &self.high[p.s][..n] {
+            let t0 = self.rain + t; let was = last.unwrap_or_else(|| self.life(p, t0)); let to = self.free(h, 1.0, |n| ring(h, rnd(p.own, n as i64, 16) * TAU, 1.0 + 6.0 * rnd(p.own, n as i64, 17)), |q| self.stays(q));
+            let way = self.round(was.at(t0).0, to); last = Some(Life { t0, walk: way[way.len() - 1].1 / HOME, way, until: f64::INFINITY, act: STAND, yaw: was.yaw });
+        }
+        last
+    }
     /// Close to the nearest shrine, or to their own for whoever just came, on one of its four sides.
     fn refuge(&self, p: &Person) -> Vector2 {
-        if let Some(h) = self.up(p.s) { return self.free(h, 1.0, |n| ring(h, rnd(p.own, n as i64, 16) * TAU, 1.0 + 6.0 * rnd(p.own, n as i64, 17)), |q| self.stays(q)); }
         let c = if p.fresh { self.shrines[p.s] } else { self.shrines.iter().copied().min_by(|a, b| a.distance_squared_to(p.at).total_cmp(&b.distance_squared_to(p.at))).unwrap_or(p.at) };   // who only now appears was nowhere yet
         self.free(c, 3.4, |n| { let (u, w) = ((rnd(p.own, n as i64, 9) - 0.5) * 4.2, 3.35); let q = [(u, w), (w, u), (u, -w), (-w, u)][(mixed(p.own) as usize + n as usize) & 3]; c + Vector2::new(q.0, q.1) }, |q| self.stays(q))
     }
@@ -190,7 +218,7 @@ enum Does { Lives, Returns, Follows, Brings(Vector2) }
 /// s: shrine, m: which one of its people. lost: they fell too far behind. caught: they have been in their row. late: they walk until they are there exactly.
 struct Person {
     /// robe: all ten of a shrine have another one. An even start, so that the last row of one shrine and the first of the next differ, too.
-    s: usize, m: usize, pair: u64, own: u64, robe: u8, alone: bool, does: Does, slot: Option<usize>, lost: bool, caught: bool, late: bool, fresh: bool, stale: bool, life: Life, choir: Vector2, refuge: Vector2,
+    s: usize, m: usize, pair: u64, own: u64, robe: u8, alone: bool, does: Does, slot: Option<usize>, lost: bool, caught: bool, late: bool, fresh: bool, stale: bool, up: usize, life: Life, choir: Vector2, refuge: Vector2,
     at: Vector2, y: f32, yaw: f32, hop: f32, told: u8, stuck: f32, through: f32, side: f32, off: Vector2, vel: Vector2, aside: Vector2, act: u8, still: bool, pose: f32, before: f32, row: f32, blend: f32, gone: f32, seats: Vec<Seat>,
 }
 /// Somebody's place in the buffer of a body. new: written for the first time, so not drawn yet. out: drawn for the last time.
@@ -203,17 +231,16 @@ struct View { eye: Vector3, ahead: Vector3, wide: f32, near: f32, shade: f32 }
 struct Batch { buf: Vec<f32>, used: usize, room: Option<(Vector3, Vector3)> }
 impl Person {
     fn new() -> Self {
-        let z = Vector2::ZERO; Self { s: 0, m: 0, pair: 0, own: 0, robe: 0, alone: false, does: Does::Lives, slot: None, lost: false, caught: false, late: true, fresh: true, stale: true, life: Life::default(), choir: z, refuge: z,
+        let z = Vector2::ZERO; Self { s: 0, m: 0, pair: 0, own: 0, robe: 0, alone: false, does: Does::Lives, slot: None, lost: false, caught: false, late: true, fresh: true, stale: true, up: 0, life: Life::default(), choir: z, refuge: z,
             at: z, y: 0.0, yaw: 0.0, hop: -1.0, told: STAND, stuck: 0.0, through: 0.0, side: 0.0, off: z, vel: z, aside: z, act: STAND, still: true, pose: 0.0, before: 0.0, row: 0.0, blend: 1.0, gone: 1.0, seats: vec![] }
     }
     /// Where they belong when they follow nobody: place, act and heading.
     fn goal(&mut self, lay: &Lay, now: f64) -> (Vector2, u8, f32) {
-        if self.stale { self.choir = lay.choir(self); self.refuge = lay.refuge(self); }
-        if self.stale || now >= self.life.until || now < self.life.t0 { self.life = lay.life(self, now); } self.stale = false; let to = |a: Vector2, b: Vector2| (b - a).try_normalized().map_or(0.0, yaw_of);
-        if lay.alarm || lay.up(self.s).is_some() { return (self.refuge, STAND, self.life.yaw); }
+        let up = lay.up(self.s, now); if up != self.up { self.up = up; self.stale = true; } if self.stale { self.choir = lay.choir(self); self.refuge = lay.refuge(self); }
+        if self.stale || now >= self.life.until || now < self.life.t0 { self.life = lay.climb(self, now).unwrap_or_else(|| lay.life(self, now)); } self.stale = false; let to = |a: Vector2, b: Vector2| (b - a).try_normalized().map_or(0.0, yaw_of);
+        if up > 0 { return self.life.at(now); } if lay.alarm { return (self.refuge, STAND, self.life.yaw); }
         if lay.sing { return (self.choir, SING, to(self.choir, lay.shrines[self.s])); }
-        let l = &self.life; let n = l.way.len(); let end = l.way[n - 1]; let x = (now - l.t0) as f32; if x >= l.walk { return (end.0, l.act, l.yaw); }
-        let x = x / l.walk * end.1; let k = l.way.partition_point(|p| p.1 <= x).clamp(1, n - 1); let (a, b) = (l.way[k - 1], l.way[k]); (a.0.lerp(b.0, ((x - a.1) / (b.1 - a.1).max(1e-6)).clamp(0.0, 1.0)), WALK, to(a.0, b.0))
+        self.life.at(now)
     }
     /// One step towards a place, along the edge of what stands in the way, and through it if that leads nowhere. How far it is still, and whether something stood there.
     fn go(&mut self, lay: &Lay, to: Vector2, v: f32, dt: f32) -> (f32, bool) {
@@ -306,10 +333,11 @@ impl Person {
 #[derive(Clone, Copy)]
 struct Folk { at: Vector2, y: f32, dir: Vector2, v: f32 }
 
-/// going: whose shrine is gone, for as long as they are still seen a little.
-pub struct Crowd { lay: Lay, lead: Lead, p: Vec<Person>, going: Vec<Person>, view: View, batch: [Batch; LEVELS], odd: bool, folk: Vec<Folk>, bare: (Vector2, f32), now: f64, t: f64, begun: bool, again: bool }
+/// going: whose shrine is gone, for as long as they are still seen a little. lanes: tiles nobody stays on. level: how high the river stands.
+/// rise: how high the flood stands after so many seconds of rain.
+pub struct Crowd { lanes: Vec<i32>, level: f32, rise: Vec<(f32, f32)>, ark: Option<Vector2>, lay: Lay, lead: Lead, p: Vec<Person>, going: Vec<Person>, view: View, batch: [Batch; LEVELS], odd: bool, folk: Vec<Folk>, bare: (Vector2, f32), now: f64, t: f64, begun: bool, again: bool }
 impl Crowd {
-    pub fn new(seed: i64, wave: f32) -> Self { Self { lay: Lay { seed: mixed(seed as u64 ^ 0x6d75_6c74), shrines: vec![], near: vec![], solid: Solid { bits: vec![], any: false }, paths: Solid { bits: vec![], any: false }, sing: false, alarm: false, dark: false, flood: f32::NEG_INFINITY, high: vec![] }, lead: Lead { wave, ..Lead::default() }, p: vec![], going: vec![], view: View::default(), batch: Default::default(), odd: false, folk: vec![], bare: (Vector2::ZERO, 0.0), now: 0.0, t: 0.0, begun: false, again: false } }
+    pub fn new(seed: i64, wave: f32) -> Self { Self { lanes: vec![], level: f32::NEG_INFINITY, rise: vec![], ark: None, lay: Lay { seed: mixed(seed as u64 ^ 0x6d75_6c74), shrines: vec![], near: vec![], solid: Solid { bits: vec![], any: false }, paths: Solid { bits: vec![], any: false }, sing: false, alarm: false, dark: false, flood: f32::NEG_INFINITY, rain: f64::INFINITY, high: vec![], dry: vec![], low: vec![] }, lead: Lead { wave, ..Lead::default() }, p: vec![], going: vec![], view: View::default(), batch: Default::default(), odd: false, folk: vec![], bare: (Vector2::ZERO, 0.0), now: 0.0, t: 0.0, begun: false, again: false } }
     /// Who somebody is follows from the place of their shrine and not from its number. So the others stay who they are when one is built or withers.
     pub fn gather(&mut self, count: i64, seen: i64, shrines: &[Vector2]) {
         let old_at = std::mem::replace(&mut self.lay.shrines, shrines.iter().copied().filter(|p| p.is_finite()).collect()); let l = &self.lay.shrines; let n = l.len(); let all = if n == 0 { 0 } else { count.min(seen).clamp(0, 4096) as usize };
@@ -320,7 +348,12 @@ impl Crowd {
         if self.t > 0.0 { let mut l: Vec<Person> = old.into_values().filter(|p| p.gone < 1.0).collect(); l.sort_unstable_by_key(|p| p.own); self.going.extend(l); }
     }
     pub fn solid(&mut self, tiles: &[i32]) { let s = Solid::of(tiles); if s.any == self.lay.solid.any && (!s.any || s.bits == self.lay.solid.bits) { return; } self.lay.solid = s; for p in &mut self.p { p.stale = true; } }
-    pub fn paths(&mut self, tiles: &[i32]) { let s = Solid::of(tiles); if s.any == self.lay.paths.any && (!s.any || s.bits == self.lay.paths.bits) { return; } self.lay.paths = s; for p in &mut self.p { p.stale = true; } }
+    pub fn paths(&mut self, tiles: &[i32]) { self.lanes = tiles.to_vec(); self.wet(); }
+    /// Those, and what lies in the river.
+    fn wet(&mut self) {
+        let mut l = self.lanes.clone(); let n = BANK * 2 + 1; for (c, low) in self.lay.shrines.iter().zip(&self.lay.low) { let (a, b) = Lay::bank(*c); for (i, h) in low.iter().enumerate() { if *h < self.level { l.extend([a + i as i32 % n, b + i as i32 / n, 1]); } } }
+        let s = Solid::of(&l); if s.any == self.lay.paths.any && (!s.any || s.bits == self.lay.paths.bits) { return; } self.lay.paths = s; for p in &mut self.p { p.stale = true; }
+    }
     /// Where whom they follow went before anybody here saw it, the last place first. After `follow`.
     pub fn trail(&mut self, way: &[Vector2]) { self.lead.told = way.iter().copied().filter(|p| p.is_finite()).take(KEPT).collect(); if let (Some(at), false) = (self.lead.at, self.lead.told.is_empty()) { let tail = self.lead.tail; self.lead.lay_out(at, tail); } }
     pub fn follow(&mut self, who: i64, from: &[i32]) {
@@ -339,11 +372,31 @@ impl Crowd {
     }
     pub fn alarm(&mut self, on: bool) { if on && !self.lay.alarm { for p in &mut self.p { p.stale = true; } } self.lay.alarm = on; }
     pub fn sing(&mut self, on: bool) { self.lay.sing = on; }
-    /// The flood stands that high. In good time before it is at a shrine its people leave for the highest ground nearby, and whoever stands in it fades.
-    /// ark: while its door is open they come to it instead, on the side they come from, and those near it at once.
-    pub fn flood(&mut self, level: f32, ark: Option<Vector2>, ground: &dyn Fn(f32, f32) -> f32) {
-        let high = self.lay.shrines.iter().map(|&c| { let h = ground(c.x, c.y); if let Some(a) = ark { let d = c - a; let far = d.length(); let q = a + if far > 0.1 { d / far } else { Vector2::new(1.0, 0.0) } * BESIDE; if (h < level + RISING || far < CALLED) && ground(q.x, q.y) > level + DEEP { return Some(q); } } (h < level + RISING).then(|| { let mut best = (h, c); for r in UP { for a in 0..16 { let q = ring(c, a as f32 * TAU / 16.0, r); let y = ground(q.x, q.y); if y > best.0 { best = (y, q); } } } best.1 }) }).collect();
-        self.lay.flood = level; if high != self.lay.high { self.lay.high = high; for p in &mut self.p { p.stale = true; } }
+    /// How high the river stands. Nobody stays in it.
+    pub fn water(&mut self, level: f32) { self.level = level; self.wet(); }
+    /// The flood stands that high. rain, rise: when it began, and how high the water is after so many seconds. In good time before it is at a shrine its people leave for the highest
+    /// ground nearby. ark: where it is built. They come to it first, on the side they come from, those near it with the first drop, and stay until their feet are wet. All that hangs only on
+    /// those three, so whoever joins sees them on their way, too. Whoever stands in it fades.
+    pub fn flood(&mut self, level: f32, rain: f64, rise: &[(f32, f32)], ark: Option<Vector2>, ground: &dyn Fn(f32, f32) -> f32) {
+        if !level.is_finite() || !rain.is_finite() || rise.is_empty() { return; } self.lay.flood = level; let new = self.rise != rise || self.ark != ark; if new { self.rise = rise.to_vec(); self.ark = ark; self.heights(ground); }
+        if new || (rain - self.lay.rain).abs() > 0.05 { self.lay.rain = rain; for p in &mut self.p { p.stale = true; } }
+    }
+    /// How the land lies round the shrines. After `gather`.
+    pub fn banks(&mut self, ground: &dyn Fn(f32, f32) -> f32) {
+        let n = BANK * 2 + 1; self.lay.low = self.lay.shrines.iter().map(|&c| { let (a, b) = Lay::bank(c); (0..n * n).map(|i| [(0, 0), (1, 0), (0, 1), (1, 1)].iter().map(|(x, y)| ground((a + i % n + x) as f32 * 2.0, (b + i / n + y) as f32 * 2.0)).fold(f32::INFINITY, f32::min)).collect() }).collect();
+        self.wet(); self.heights(ground);
+    }
+    fn heights(&mut self, ground: &dyn Fn(f32, f32) -> f32) {
+        let Some((&first, &last)) = self.rise.first().zip(self.rise.last()) else { return }; let when = |to: f32| if first.1 >= to { Some(first.0) } else { self.rise.windows(2).find(|w| w[1].1 >= to).map(|w| w[0].0 + (w[1].0 - w[0].0) * (to - w[0].1) / (w[1].1 - w[0].1)) };
+        self.lay.dry = self.lay.shrines.iter().map(|c| (ground(c.x, c.y) - RISING).clamp(first.1, last.1.max(first.1))).collect();
+        self.lay.high = self.lay.shrines.iter().map(|&c| {
+            let h = ground(c.x, c.y); let mut l = vec![]; let wet = when(h - RISING); let mut from = wet;
+            if let Some(a) = self.ark {
+                let d = c - a; let far = d.length(); let q = a + if far > 0.1 { d / far } else { Vector2::RIGHT } * BESIDE; let t = if far < CALLED { Some(first.0) } else { wet }; let end = when(ground(q.x, q.y) - DEEP);
+                if let Some(t) = t.filter(|&t| end.is_none_or(|e| t < e)) { l.push((q, t as f64)); from = end; }
+            }
+            let Some(t) = from else { return l }; let mut best = (h, c); for r in UP { for a in 0..16 { let q = ring(c, a as f32 * TAU / 16.0, r); let y = ground(q.x, q.y); if y > best.0 { best = (y, q); } } } l.push((best.1, t as f64)); l
+        }).collect();
     }
     /// Nobody goes anywhere, and nobody sees whom they follow. Afterwards they go on from there.
     pub fn dark(&mut self, on: bool) { self.lay.dark = on; }
@@ -426,32 +479,25 @@ impl Crowd {
 
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
-pub struct NativeCrowd { c: Crowd, land: Option<Gd<NativeTerrain>>, level: f32, ark: Option<Vector2>, paths: Vec<i32>, base: Base<RefCounted> }
+pub struct NativeCrowd { c: Crowd, land: Option<Gd<NativeTerrain>>, level: f32, base: Base<RefCounted> }
 #[godot_api]
-impl IRefCounted for NativeCrowd { fn init(base: Base<RefCounted>) -> Self { Self { c: Crowd::new(0, 0.0), land: None, level: f32::NEG_INFINITY, ark: None, paths: vec![], base } } }
+impl IRefCounted for NativeCrowd { fn init(base: Base<RefCounted>) -> Self { Self { c: Crowd::new(0, 0.0), land: None, level: f32::NEG_INFINITY, base } } }
 #[godot_api]
 impl NativeCrowd {
     /// wave: seconds from the first row to the last when they copy something.
     #[func] fn setup(&mut self, land: Gd<NativeTerrain>, seed: i64, wave: f32) { self.c = Crowd::new(seed, wave); self.land = Some(land); }
     /// count: how many there are, ten at each of these places. seen: how many the player wants to see. A lower number thins out all shrines alike.
-    #[func] fn gather(&mut self, count: i64, seen: i64, shrines: PackedVector2Array) { self.c.gather(count, seen, shrines.as_slice()); self.stay(); }
+    #[func] fn gather(&mut self, count: i64, seen: i64, shrines: PackedVector2Array) { self.c.gather(count, seen, shrines.as_slice()); if let Some(land) = self.land.as_ref() { let land = land.bind(); self.c.banks(&|x, z| land.height(x, z)); } }
     /// How high the water stands. They wade through it, up to the breast at most, and nobody stays there.
-    #[func] fn water(&mut self, level: f32) { self.level = level; self.stay(); }
-    /// The same in the flood, which rises to them: see `Crowd::flood`.
-    #[func] fn flood(&mut self, level: f32, ark: Vector2) { self.ark = ark.is_finite().then_some(ark); self.c.lay.flood = level; self.water(level); }
+    #[func] fn water(&mut self, level: f32) { self.level = level; self.c.water(level); }
+    /// The same in the flood, which rises to them: see `Crowd::flood`. rain: when it began, by the clock of `step`. rise: [seconds of rain, how high the water stands then].
+    #[func] fn flood(&mut self, level: f32, rain: f64, rise: PackedVector2Array, ark: Vector2) {
+        self.level = level; let Some(land) = self.land.as_ref() else { return }; let land = land.bind(); let l: Vec<(f32, f32)> = rise.as_slice().iter().map(|p| (p.x, p.y)).collect(); self.c.flood(level, rain, &l, ark.is_finite().then_some(ark), &|x, z| land.height(x, z));
+    }
     /// What nobody of them stands on: [x, y, size] in tiles for each building near a shrine.
     #[func] fn solid(&mut self, tiles: PackedInt32Array) { self.c.solid(tiles.as_slice()); }
-    /// What they may cross and never stay on, streams and tracks, in the same way.
-    #[func] fn paths(&mut self, tiles: PackedInt32Array) { self.paths = tiles.to_vec(); self.stay(); }
-    /// Those, and all that lies under water where somebody could want to stay.
-    fn stay(&mut self) {
-        let mut l = self.paths.clone();
-        if let Some(land) = self.land.as_ref().filter(|_| self.level.is_finite()) {
-            let land = land.bind(); let wet = |x: i32, y: i32| land.height(x as f32 * 2.0, y as f32 * 2.0) < self.level; let mut seen = rustc_hash::FxHashSet::default();
-            for p in &self.c.lay.shrines { let (a, b) = ((p.x * 0.5).floor() as i32, (p.y * 0.5).floor() as i32); if !seen.insert((a, b)) { continue; } for y in b - BANK..=b + BANK { for x in a - BANK..=a + BANK { if [(0, 0), (1, 0), (0, 1), (1, 1)].iter().any(|(i, j)| wet(x + i, y + j)) { l.extend([x, y, 1]); } } } }
-        }
-        self.c.paths(&l); if let (Some(land), true) = (self.land.as_ref(), self.c.lay.flood.is_finite()) { let land = land.bind(); self.c.flood(self.level, self.ark, &|x, z| land.height(x, z)); }
-    }
+    /// What they may cross and never stay on, streams and tracks, in the same way. All that lies under water comes to it.
+    #[func] fn paths(&mut self, tiles: PackedInt32Array) { self.c.paths(tiles.as_slice()); }
     /// lead: the peer they walk behind, 0 nobody. from: whose tens come along, as places in the list of `gather`.
     #[func] fn follow(&mut self, lead: i64, from: PackedInt32Array) { self.c.follow(lead, from.as_slice()); }
     /// The `way` of the host's hello, for whoever joins in the middle. After `follow`.
@@ -732,12 +778,22 @@ mod tests {
     /// The water rises on a slope: whoever lives low goes up in time, all machines see the same, and whoever stands in it is gone.
     #[test] fn crowd_flood() {
         let go = |n: i32, level: f32| rise(n, level, None);
-        fn rise(n: i32, level: f32, ark: Option<Vector2>) -> Crowd { let slope = |x: f32, _: f32| x * 0.1; let mut c = Crowd::new(3, WAVE); c.gather(20, 20, &[Vector2::new(0.0, 0.0), Vector2::new(300.0, 0.0)]); let mut now = 100.0; for _ in 0..n { c.step(DT, now, Vector3::new(f32::NAN, 0.0, 0.0), 0.0, 0, &[], &slope); now += DT as f64; } c.flood(level, ark, &slope); for _ in 0..(90.0 / DT) as i32 { c.step(DT, now, Vector3::new(f32::NAN, 0.0, 0.0), 0.0, 0, &[], &slope); now += DT as f64; } c }
+        fn rise(n: i32, level: f32, ark: Option<Vector2>) -> Crowd { let slope = |x: f32, _: f32| x * 0.1; let mut c = Crowd::new(3, WAVE); c.gather(20, 20, &[Vector2::new(0.0, 0.0), Vector2::new(300.0, 0.0)]); let mut now = 100.0; for _ in 0..n { c.step(DT, now, Vector3::new(f32::NAN, 0.0, 0.0), 0.0, 0, &[], &slope); now += DT as f64; } c.banks(&slope); c.flood(level, now, &[(0.0, level)], ark, &slope); for _ in 0..(90.0 / DT) as i32 { c.step(DT, now, Vector3::new(f32::NAN, 0.0, 0.0), 0.0, 0, &[], &slope); now += DT as f64; } c }
         let ark = Vector2::new(100.0, 40.0); let c = rise(600, -0.5, Some(ark)); for i in 0..20 { let d = xz(c.place(i)).distance_to(ark); if i % 2 == 0 { assert!(d < 60.0, "{i} came to the ark: {d}"); } else { assert!(d > 150.0, "{i} is called later"); } }
         let c = go(600, -5.0); assert!((0..20).all(|i| xz(c.place(i)).distance_to(c.lay.shrines[i % 2]) < 25.0), "it is far below them");
         let c = go(600, -0.5); for i in 0..20 { let p = c.place(i); if i % 2 == 0 { assert!(p.x > 30.0, "{i} went up: {p}"); } else { assert!((p.x - 300.0).abs() < 25.0, "{i} stays: {p}"); } assert!(c.p[i].gone < 0.01, "all are seen"); }
         let d = go(1, -0.5); assert!((0..20).step_by(2).all(|i| c.place(i).distance_to(d.place(i)) < 0.1), "whoever joins sees them there, too");
         let c = go(600, 20.0); assert!((0..20).all(|i| (c.p[i].gone > 0.99) == (i % 2 == 0)), "gone under water, the others not"); assert_eq!(c.around(Vector3::ZERO, 100.0).w, 0.0);
+    }
+    /// Whoever joins while they are on their way up from the water sees them where everybody does, whenever that is, and with walls and the water in the way.
+    #[test] fn crowd_flood_late() { for ark in [None, Some(Vector2::new(60.0, 45.0))] { late(ark); } }
+    fn late(ark: Option<Vector2>) {
+        let land = |x: f32, z: f32| x * 0.04 + (z * 0.05).sin() * 1.5; let rise = [(0.0, -3.0), (480.0, 1.0), (840.0, 8.0)]; let level = |t: f32| if t < 480.0 { -3.0 + 4.0 * t / 480.0 } else { 1.0 + 7.0 * (t - 480.0) / 360.0 }; let walls: Vec<i32> = (0..24).flat_map(|i| { let q = grid(24, 30.0)[i]; [(q.x * 0.5) as i32 - 1, (q.y * 0.5) as i32 - 1, 2, (q.x * 0.5) as i32 + 5, (q.y * 0.5) as i32 + 3, 2] }).collect();
+        let made = |t: f32| { let mut c = Crowd::new(1, WAVE); c.gather(240, 240, &grid(24, 30.0)); c.solid(&walls); c.banks(&land); c.flood(level(t), 300.0, &rise, ark, &land); c }; let mut c = made(0.0); let mut worst = [0.0f32; 3]; let (mut some, mut late) = (0, vec![]); let dt = 1.0 / 30.0;
+        for k in 0..(700.0 / dt) as i32 {
+            let t = k as f32 * dt; if k % 15 == 0 { c.flood(level(t), 300.0, &rise, ark, &land); } c.step(dt, 300.0 + t as f64, NONE, 0.0, 0, &[], &land);
+            if k % 1210 == 1209 { late.push((k, made(t))); } for (from, d) in &mut late { if k % 15 == 0 { d.flood(level(t), 300.0, &rise, ark, &land); } d.step(if k == *from { 0.0 } else { dt }, 300.0 + t as f64, NONE, 0.0, 0, &[], &land); let far = (0..240).filter(|&i| c.p[i].gone < 0.5).map(|i| c.p[i].at.distance_to(d.p[i].at)).fold(0.0, f32::max); let n = ((k - *from) as f32 * dt / 30.0) as usize; if n < 3 { worst[n] = worst[n].max(far); } if k == *from { some += (0..240).filter(|&i| c.p[i].up > 0 && 300.0 + (t as f64) < c.p[i].life.t0 + c.p[i].life.walk as f64).count(); } } late.retain(|l| k - l.0 < 3000);
+        } println!("{some} were on their way. At worst {worst:?} m apart in the first 30 s and the next"); assert!(some > 60, "only {some} were on their way"); assert!(worst.iter().all(|w| *w < 4.0), "{worst:?} m from where the others see them");
     }
     /// 240 of them, on a machine that may have other things to do: measured against plain sums made at the same moment.
     #[test] fn crowd_speed() {

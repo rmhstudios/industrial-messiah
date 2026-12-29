@@ -23,11 +23,11 @@ const DRUM_CALL := 12                ## seconds of drumming until a worm answers
 const WATER := {walk = 0.2, run = 0.3, refill = 14.0, low = 25.0, weak = 1.5, weak_hp = 40.0, trap = 9.0}
 const WORM_TURN := 0.9; const WORM_RIDE := 21.0; const WORM_TIRE := 150.0   ## rad/s, m/s, seconds until it throws you off
 ## How tall a building is to someone walking into it.
-const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6}
+const TOP := {shack = 2.7, bed = 0.55, rack = 2.3, mast = 7.0, hub = 7.0, belt1 = 0.32, belt2 = 0.32, belt3 = 0.32, splitter = 0.5, sorter = 1.3, tunnel = 1.1, crate = 2.1, port = 1.5, silo = 6.0, pad = 0.25, derrick = 0.35, dock = 0.4, miner = 2.2, sandpump = 2.0, windtrap = 6.4, smelter = 2.6, assembler = 3.1, refinery = 3.1, seller = 0.4, turbine = 1.0, solar = 1.4, generator = 2.4, reactor = 6.0, worm_pen = 2.4, thumper = 2.0, wall = 2.9, turret = 2.0, harpoon = 1.6, repair = 3.0, barracks = 3.6, catapult = 0.35, shrine = 0.7, statue = 3.0, study = 2.9, garage = 8.2, airfield = 0.3, workshop = 3.1, track = 0.12, beacon = 0.12, stop = 0.34, grove = 3.6, lampstand = 2.0}
 
 ## Rules of the world with a switch, by the name on it. A row comes with the first feature that reads the rule. No row: no switch, no
 ## window, no option. tests/unit.gd reminds you.
-static var RULES := {pranks = "Pranks", fruit_free = "Anyone may eat of the forbidden fruit"}
+static var RULES := {pranks = "Pranks", plagues = "Plagues", fruit_free = "Anyone may eat of the forbidden fruit"}
 ## What the word alone does not tell whoever decides about it. Not every rule needs one.
 const RULE_HELP := {pranks = "Players may carry, throw and sell each other. Anyone may opt out."}
 ## What all are told when the host changes a rule of the world: off, on. See Sim.rules.
@@ -43,7 +43,7 @@ const FOLD := 20.0                 ## seconds to come down once nobody can fly
 ## smoke: what a machine takes from the land. clean: those that take nothing. dig: the same for harvesters, with metres. water: how much less the sun takes. mend: health a second. pilgrims: share of them that stays on withered land.
 ## thorn: seconds until one more grows on every `per` streams, share of them at once, speed that is left, metres a blow reaches, how far to the side (1: straight ahead). far, blow: the host believes a blow from that far, and so many at once.
 const LAND := {alive = 0.65, neither = 0.45, dry = 0.25, more = 0.06, fast = 0.12, lily = 0.20, field = 0.25, heal = 600.0, wither = 240.0,
-	grove = {reach = 26.0, full = 10.0, by = 0.6}, smoke = 0.8, clean = ["windtrap"], dig = {by = 0.9, reach = 15.0, giant = 34.0}, water = 0.5, mend = 1.0, pilgrims = 0.5,
+	grove = {reach = 26.0, full = 10.0, by = 0.6}, smoke = 0.8, clean = ["windtrap", "lampstand"], dig = {by = 0.9, reach = 15.0, giant = 34.0}, water = 0.5, mend = 1.0, pilgrims = 0.5,
 	thorn = {every = 240.0, per = 100.0, most = 0.06, pace = 0.5, reach = 2.6, arc = 0.2, far = 8.0, blow = 3}}
 
 const VOTE_SHOWN := 6.0             ## seconds everybody may read who voted for what, before the next question
@@ -52,9 +52,57 @@ const VOTE_SHOWN := 6.0             ## seconds everybody may read who voted for 
 ## seconds a line is read.
 const CHRONICLE := {dusk = 0.75, lines = 4, most = 6, days = 60, again = 3, cut = 60.0, horn = 180.0, each = 5.0, names = 300, rows = 300}
 
+## The plagues. level: from which rank on. Seconds: here: how long somebody must have been on, every: from one to the next, omen: how long it is seen before, last: how long
+## each stays by itself. frogs: base and rank: how many, hands: at once, head: seconds on a friend's, reach: metres. streams: with goods on them, or they find nothing to sit on.
+## fling: metres a jawbone reaches among them, give: to a friend's head, shore: to the water.
+## locusts: wide: metres from its middle, stay: seconds in one place, speed: m/s, gives: what is left of what a flower or lily gives under them, bush: metres of its smoke, swings: that drive them, driven: times until they leave.
+## from: metres it comes from, away: how far it flies off when there is no other flower to go to. lands: seconds it sits before anything drives it, by: metres within which that is somebody's doing.
+## darkness: sight: metres, light: metres round a lampstand, stands: that end it, near: metres from home, reach: to light one, eyes: how far eyes and bows still see. blood: springs, wood: for each, carry: at most, price: talents, reach: metres,
+## mast: metres to the trade mast. Springs lie `apart` metres from each other, `deep` under the water and no more than `span` from home.
+const PLAGUE := {names = {frogs = "frogs", locusts = "locusts", darkness = "thick darkness", blood = "blood"}, level = 4, here = 600.0, every = Vector2(4800, 6600), omen = 60.0,
+	frogs = {last = 600.0, base = 6, rank = 2, most = 40, hands = 4, head = 60.0, reach = 4.0, streams = 10, fling = 3.0, give = 3.0, shore = 3.0},
+	locusts = {last = 480.0, wide = 20.0, stay = 40.0, speed = 10.0, gives = 0.1, bush = 25.0, swings = 4, driven = 3, from = 150.0, away = 75.0, lands = 5.0, by = 25.0},
+	darkness = {last = 360.0, sight = 9.0, light = 14.0, stands = 7, near = 60.0, reach = 4.0, eyes = 0.5},
+	blood = {last = 600.0, springs = 3, wood = 10, carry = 30, price = 600.0, reach = 6.0, mast = 8.0, apart = 25.0, deep = 0.3, span = 700.0}}
+
 ## The scapegoat. lost: buildings destroyed within `within` seconds that are a disaster. Seconds: vote, time: how long horns stay at most.
 ## near: metres from which raiders want whoever wears them. ward: what is left of a wound, might: what a blow is multiplied with.
 const GOAT := {ask = "Who shall bear the blame?", lost = 8, within = 120.0, vote = 30.0, time = 3600.0, near = 45.0, ward = 0.75, might = 1.25, rest = 300.0, gather = 20.0}
+
+## The beasts of the field. most: wild ones at once, all within `near` metres of somebody. alive: how much life the land they come to has. shy: metres
+## they keep from machines and rooms. first: how far off they come. gone, hear: metres from everybody at which one is gone, and within which players
+## are told of it. name, tame: metres. name_time: seconds to find a name. tame_time: seconds on the knees. price: raw manna.
+## quiet: how near somebody may come who walks. flight: seconds they run. stroll, haste: m/s, wild and at leisure, and the most a tame one does.
+## foot: no wild one sets its foot on land with less life. bare: where there is less than that, one is gone after bare_time seconds, if nobody is
+## within `lost` metres. lost, stuck: metres from its person, or seconds without getting nearer, after which a tame one is put beside them.
+## sits: metres from them at which it stops, and from which it gets up again. night: when they lie down and get up, share of the day. steep: metres up for a metre along that no wild one goes.
+## As long as no kind has a name one of them comes to somebody by itself: after first_comes seconds, and again seconds after they went away from the one before, lets metres
+## off. meets: how near it comes.
+const HERD := {most = 28, near = 220.0, alive = 0.6, shy = 12.0, first = Vector2(90, 190), gone = 260.0, hear = 250.0, name = 7.0, name_time = 40.0, tame = 4.0, tame_time = 3.0, price = 5,
+	quiet = 2.0, flight = 5.0, stroll = 1.2, haste = 12.5, foot = 0.45, bare = 0.5, bare_time = 60.0, lost = 60.0, stuck = 3.0, first_comes = 60.0, again = 90.0, meets = 4.0, lets = 14.0, sits = Vector2(3.0, 3.8), night = Vector2(0.80, 0.24), steep = 1.0}
+## The order is the number on the wire. group: how many. run: m/s. say: told once when it is tamed, with the given name put in.
+const BEASTS := {
+	lamb = {group = [3, 5], run = 7.0, say = "%s follows you. Rest beside it and it mends you"},
+	hart = {group = [2, 4], run = 11.0, say = "%s follows you. You run faster beside it"},
+	fox = {group = [1, 2], run = 9.0, say = "%s follows you. On open land it finds things"},
+	hare = {group = [2, 4], run = 10.0, say = "%%s follows you. It hears raids %d seconds early" % HELPS.hare},
+	dove = {group = [3, 5], run = 11.0, say = "%s follows you. Kneel, and it shows you manna"},
+	raven = {group = [1, 3], run = 11.0, say = "%s follows you. It cries before a serpent rises"},
+	ass = {group = [1, 3], run = 7.0, say = "%%s follows you. It carries %d for you" % HELPS.ass},
+	lion = {group = [1, 2], run = 9.0, say = "%s follows you. Raiders flinch at it"}}
+## Metres from which they run: somebody who runs, a machine at work or in the air, a serpent, a raider, a blow, the hull of a crawler that stands.
+const FEARS := {run = 14.0, wheels = 30.0, worm = 60.0, raider = 20.0, blow = 6.0, hull = 3.0}
+## What a tame one does for its person. Metres and seconds. bed: how far from their bed it still goes to lie there. ass: how many items it carries.
+## hare: how long before a raid it hears it. gear: worth 150 talents, as much as a serpent scale. rank, luck: from when on and how often the fox has
+## that and not ore.
+const HELPS := {bed = 40.0, ass = 60, hare = 60.0, hart = {near = 12.0, pace = 1.12}, lamb = {near = 4.0, mend = 3.0}, lion = {reach = 8.0, near = 12.0, every = 4.0},
+	dove = {reach = 150.0, stay = 6.0, every = 10.0}, raven = {near = 120.0, before = 8.0},
+	fox = {every = 300.0, away = 8.0, ahead = 25.0, stay = 3.0, ore = 3, gear = 19, rank = 2, luck = 0.15}}
+## What native/src/herd.rs is given of these two.
+static func herd_nums() -> PackedFloat32Array:
+	var r := PackedFloat32Array([HERD.most, HERD.alive, HERD.shy, HERD.first.x, HERD.first.y, HERD.gone, HERD.quiet, HERD.flight, HERD.stroll, HERD.haste, HERD.foot, HERD.bare, HERD.bare_time,
+		HERD.lost, HERD.stuck, HERD.sits.x, HERD.sits.y, HERD.night.x, HERD.night.y, HERD.steep, HERD.first_comes, HERD.again, HERD.meets, HERD.lets]); for k in BEASTS: var d: Dictionary = BEASTS[k]; r.append_array([d.group[0], d.group[1], d.run])
+	return r
 
 ## The forbidden fruit. Metres: nearest and farthest from home, half the side of the ground nobody may build on, how near you must be to eat.
 ## Seconds: how long to hold, how long a curse lasts. `most`: how often a gift can be had. Gifts add up, a curse multiplies what it names in `MODS`.
@@ -120,6 +168,19 @@ const JONAH := {time = 50.0, slow = 0.5, near = 90.0, harm = 80.0, horn = 60.0, 
 ## may stand so near it. hp, hp_here, share: health they rise with, and what is left of the pack where they fell. linen: seconds they wear it. offer: seconds until waking
 ## is offered, or a key meant for the fight would give up the body. How fast somebody carries them: CARRY.help. slack: metres the host allows for the line.
 const LAZARUS := {soon = 8.0, wait = 120.0, bed = 8.0, home = 14.0, kneel = 2.0, here = 10.0, reach = 2.2, clear = 12.0, hp = 60.0, hp_here = 25.0, share = 0.5, linen = 60.0, offer = 1.0, slack = 1.5}
+
+## What the Behemoth carries on its back. A name without a building is not offered.
+const DECK_MAY := ["panel", "window", "door", "roof", "bed", "rack", "crate", "lampstand", "turret", "repair", "wall", "mast"]
+## Friends ride along on everything that moves, and live on the back of the Behemoth. seats: how many places each has, by `sub` for the giants, else by kind.
+## near: metres from its side, flank: metres from the third ring of a serpent, slow: m/s above which nobody gets onto one, held_back: m/s when its rider holds it back.
+## high: metres up in the air from where nobody gets onto something. whip, whip_t: rad/s and seconds of a turn that shakes the last one off, off, up: m/s to the side and upwards at which they fly, rest: seconds until the next.
+## below: metres under a seat that a blade still reaches. pieces: how many the back bears. loss: what is left of their price when the Behemoth falls.
+## unload: pieces a second from each chest to the stores while it stands at home. mend: health a second it gets from its own balms, however many.
+## Metres up there: reach, arm: to what one builds or takes down, as their own machine and as the host sees it, touch, hand: the same to a bed, a chest, shelves or the mast.
+## Metres the host allows: slack, climb: more than near and flank on a slow line, stairs, lag: from where they get onto the deck, on a good line and a slow one, leap: from its side where they get off.
+## late: seconds after they got off in which a place on the deck does not count as getting on.
+const VILLAGE := {seats = {harvester = 3, thopter = 2, airlifter = 3, worm = 4, leviathan = 6}, near = 5.0, high = 3.0, flank = 14.0, slow = 12.0, held_back = 9.0, whip = 0.8, whip_t = 2.0, off = 14.0, up = 7.0, rest = 3.0, below = 8.0, pieces = 60, loss = 0.5, unload = 20, mend = 10.0,
+	reach = 14.0, arm = 22.0, touch = 8.0, hand = 10.0, slack = 15.0, climb = 60.0, stairs = 12.0, lag = 25.0, leap = 40.0, late = 0.5}
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.
@@ -231,6 +292,7 @@ const BUILDINGS := {
 	harpoon = {name = "Great bow", cat = "Defence", size = 2, hp = 500, power = -15, kind = "harpoon", range = 70.0, dps = 45.0, cost = {steel = 30, motor = 6, frame = 4}, tech = "harpoons", desc = "The only defence that hurts a full grown serpent."},
 	repair = {name = "Balm of Gilead", cat = "Defence", size = 1, hp = 200, power = -8, kind = "repair", range = 24.0, cost = {steel = 10, circuit = 6, motor = 2}, tech = "repair", desc = "Reaches 24 m. Mends harvesters too."},
 	barracks = {name = "Watchmen's tower", cat = "Defence", size = 3, hp = 600, power = -5, kind = "barracks", guards = 3, cost = {plate = 80, steel = 20, canned = 20}, tech = "barracks", desc = "Three guards."},
+	lampstand = {name = "Lampstand", cat = "Defence", size = 1, hp = 120, power = -6, kind = "lamp", cost = {plate = 12, wire = 6}, desc = ""},
 	catapult = {name = "Palm catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Throws you the way it faces."},
 	shrine = {name = "Pilgrim shrine", cat = "Faith", size = 3, hp = 500, power = 0, kind = "shrine", cost = {glass = 40, canned = 30, steel = 20}, tech = "shrines", desc = "Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %)."},
 	statue = {name = "Colossus of the Messiah", cat = "Faith", size = 6, hp = 3000, power = 0, kind = "statue", cost = {frame = 200, core = 60, elixir = 20, glass = 1000}, tech = "colossus", desc = "Subtle. Tasteful. Ninety feet tall."},
@@ -314,7 +376,7 @@ const TECHS := {
 	elixir = {name = "Living water", level = 11, cost = 680000, items = {essence = 800, tooth = 60, core = 100}, desc = "Whoever drinks shall never thirst. Mostly they see rushing streams."},
 	reactor = {name = "Pillar of fire", level = 12, cost = 540000, items = {frame = 400, core = 120}, desc = "To give them light, by day and night."},
 	deep_drill = {name = "Deep drilling", level = 13, cost = 1000000, items = {frame = 600, core = 250, essence = 600}, desc = "Spires work three times faster."},
-	behemoth = {name = "Behemoth", level = 11, cost = 600000, items = {frame = 350, motor = 300, core = 60}, desc = "Raw manna for your refineries, the rest sold abroad. Slow, and survives an old serpent's coils."},
+	behemoth = {name = "Behemoth", level = 11, cost = 600000, items = {frame = 350, motor = 300, core = 60}, desc = "Raw manna to refine, the rest sold. Slow, survives an old serpent. Up the stair at its tail you build on its back."},
 	leviathan = {name = "Leviathan", level = 14, cost = 1600000, items = {frame = 700, core = 300, motor = 400}, desc = "Refines as it digs, sells what stores cannot take. Wakes an old serpent: call the cherub, or lose it."},
 	colossus = {name = "The Colossus", level = 14, cost = 2400000, items = {elixir = 60, frame = 800}, desc = "They asked for a statue. You asked for a bigger one."},
 }
@@ -370,7 +432,7 @@ const TOW := {rope = 15.0, speed = 6.5, noise = 7.0, hook = 30.0, home = 50.0}  
 ## old: seconds of digging in one place until an old worm comes. bite: share of its health such a bite takes. see: how close a worm gets before the autopilot calls. home: it can also drive home.
 ## half: half its width and length for landing. Where the airlifter takes hold: Lifter.HOLD.
 const GIANTS := {
-	behemoth = {name = "Behemoth", say = "Raw manna for your refineries. Armoured, slow", refines = false, home = true, rate = 80.0, cap = 14000.0, radius = 30.0, hp = 5200.0, speed = 3.6, noise = 8.0, unload = 700.0, bulk = 1.0, mend = 26.0, old = [240.0, 380.0], bite = 0.4, see = 200.0, yard = 130.0, half = Vector2(17.5, 38.5), cost = {frame = 30, motor = 40, core = 5}, price = 110000.0},
+	behemoth = {name = "Behemoth", say = "Raw manna for your refineries. Armoured, slow. Build on its back, up the stair at its tail", refines = false, home = true, rate = 80.0, cap = 14000.0, radius = 30.0, hp = 5200.0, speed = 3.6, noise = 8.0, unload = 700.0, bulk = 1.0, mend = 26.0, old = [240.0, 380.0], bite = 0.4, see = 200.0, yard = 130.0, half = Vector2(17.5, 38.5), cost = {frame = 30, motor = 40, core = 5}, price = 110000.0},
 	leviathan = {name = "Leviathan", say = "Refines on board. One old serpent ends it", refines = true, home = false, rate = 60.0, cap = 3000.0, radius = 22.0, hp = 2400.0, speed = 5.0, noise = 20.0, unload = 160.0, bulk = 6.0, mend = 20.0, old = [90.0, 170.0], bite = 9.0, see = 230.0, yard = 130.0, half = Vector2(11, 28), cost = {frame = 60, motor = 60, core = 20}, price = 250000.0},
 }
 ## The one airlifter of a crew. wait: seconds until it hooks on, near: the same with a liftwing dock that has power. fly: metres a second.

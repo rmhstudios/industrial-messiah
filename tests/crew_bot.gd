@@ -8,6 +8,7 @@ extends "res://tests/client_bot.gd"
 ##   b.friend()              peer id of the other, 0 while they are away
 ##   b.mark(name)            b.wait_mark(name, sec)   b.heard(name): has the other one marked that? One mark answers one wait_mark.
 ##                           Names that begin with _ are the bot's own
+##   b.keep(name, value)     b.kept(name): what a scene measured on one side, for the other to compare. Both run on one machine
 
 const STAND := {host = Vector2(-2, 13), guest = Vector2(2, 13)}
 const LIMIT := 100.0   ## seconds for a game, from its start. tests/crew.sh ends it by force at 120
@@ -41,7 +42,7 @@ func until(f: Callable, limit: float, what := "something") -> bool:
 ## The scene is over for this side. When it went well the game stays until the other one is through with it too.
 func finish() -> void:
 	if over: return
-	over = true; for k in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIFT, KEY_E, KEY_SPACE]: key(k, false)
+	over = true; for k in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIFT, KEY_E, KEY_SPACE, KEY_CTRL]: key(k, false)
 	print("CREW %s %s" % [part, "OK" if good else "FAILED"]); mark("_done" if good else "_gave_up")
 	if good: await super.until(func(): return heard("_done") or friend() == 0, LIMIT)
 	await wait(1.0); get_tree().quit(0 if good else 1)
@@ -70,6 +71,8 @@ func friend() -> int:
 
 ## Marks go as chat messages, so they arrive after everything that was sent before them.
 func mark(name: String) -> void: Net.send("chat", ["crew:%s:%s" % [part, name]])
+func keep(name: String, what: Variant) -> void: var f := FileAccess.open(OS.get_environment("CREW_DIR").path_join("%s.%s.var" % [scene, name]), FileAccess.WRITE); f.store_var(what); f.close()
+func kept(name: String) -> Variant: var f := FileAccess.open(OS.get_environment("CREW_DIR").path_join("%s.%s.var" % [scene, name]), FileAccess.READ); return f.get_var() if f else null
 func heard(name: String) -> bool: return _marks.get(name, 0) > 0
 func wait_mark(name: String, limit := 30.0) -> void: await until(heard.bind(name), limit, "the mark \"%s\" from the %s" % [name, "guest" if part == "host" else "host"]); _marks[name] -= 1
 func _hear(m: String, d: Variant) -> void:

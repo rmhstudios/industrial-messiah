@@ -217,4 +217,5 @@ func test_swift() -> void:   # swift(p) holds only beasts within 250 m, is under
 - **28 is a limit for all wild beasts together**, tame ones (at most one per person) come on top. Beasts live only near people, so for one person it is the spec's number.
 - **The raven cannot warn of a serpent that breaks out of its pit**: it does not come from anywhere, it is there at once.
 - **The hare and the raven tell their owner only**, who can shout. The lamb, hart, lion and ass need no words.
+- **While a raid is on no beast lies down**, also at night. The tame ones get up from the bed and follow their person, so that lion and lamb help to defend it.
 - **Clients stay 0.25 s behind** on beasts and nothing predicts them, as nothing a player does depends on their exact place: distances are asked for at 7 and 4 m and believed at 9 and 6 m.

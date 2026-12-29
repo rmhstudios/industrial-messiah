@@ -84,6 +84,11 @@ func deep_at(p: Vector2) -> int:
 	return -1
 
 func height(x: float, z: float) -> float: return nat.height(x, z)
+## What a load in the air measures its height from: the land all around, so that it does not copy every dune it passes.
+func bed(p: Vector2, up: float) -> float:
+	var g := height(p.x, p.y); var k := smoothstep(1.0, 40.0, up); if k <= 0.0: return g
+	var s := g; for i in 12: var q := p + Vector2.from_angle(i * TAU / 12.0) * (45.0 if i % 2 else 90.0); s += height(q.x, q.y)
+	return lerpf(g, s / 13.0, k)
 func at(p: Vector2) -> Vector3: return Vector3(p.x, nat.height(p.x, p.y), p.y)
 func normal(x: float, z: float) -> Vector3: return nat.normal(x, z)
 func is_rock(x: float, z: float) -> bool: return nat.is_rock(x, z)

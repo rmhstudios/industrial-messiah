@@ -16,7 +16,9 @@ func today() -> int: return s.day() + int(s.clock >= Data.CHRONICLE.dusk)
 func _dice(day: int, key: String) -> RandomNumberGenerator: var r := RandomNumberGenerator.new(); r.seed = hash([s.seed, day, key]); return r
 
 # ---------------------------------------------------------------- what happens
-func joined(_p: Sim.P) -> void: if now == 0: now = today()
+func joined(_p: Sim.P) -> void:
+	if now == 0: now = today()
+	_check()
 func heard(what: String, who: String, data: Array) -> void:
 	if not Verses.ROWS.has(what) or Verses.ROWS[what][0] == 0: return
 	_turn()
@@ -49,7 +51,7 @@ func second() -> void:
 
 # ---------------------------------------------------------------- dusk
 ## Also when the clock jumped over it. Set back, it lives that day once more.
-func tick(_dt: float) -> void: _turn()
+func tick(_dt: float) -> void: _check(); _turn()
 ## Also before anything new is written: others may speak in the tick that crosses dusk, and the old day comes first.
 func _turn() -> void:
 	var t := today(); if t > now and now > 0: _dusk()
@@ -79,12 +81,33 @@ func _read(day: int, new: Array) -> void:
 	if days.size() > Data.CHRONICLE.days: days = days.slice(-Data.CHRONICLE.days)
 	s.emit.call("chronicle", [day, l.duplicate(), l.size() - new.size()], 0)
 
+# ---------------------------------------------------------------- names of beasts that are none any more
+var _old := false                  ## a save that may still say them
+func _check() -> void: if _old: _old = false; renamed("", "")
+## What a line of that day becomes, "" if it goes.
+func _anew(t: String, day: int, was: String, name: String) -> String:
+	if was != "" and Verses.speaks("named", t, was): return Verses.say("named", "", ["", name], 1, day, _dice(day, "named")) if name != "" else ""
+	return t if not Verses.speaks("named", t, "") or s.parts.beasts.given.values().any(func(g): return Verses.speaks("named", t, g[0])) else ""
+## The host has put the name of a beast right or taken it away: "". Then neither what waits for dusk nor the book says the old one, and the new
+## one without whoever gave the first. A line about a name that no beast bears goes as well.
+func renamed(was: String, name: String) -> void:
+	var given: Dictionary = s.parts.beasts.given
+	for k in _log.keys():
+		var e: Dictionary = _log[k]; if k[0] != "named" or e.data.size() != 2: continue
+		var g: Array = given.get(e.data[0], [""]); if g[0] == e.data[1]: continue
+		_log.erase(k); if g[0] != "": e.who = ""; e.data = [e.data[0], g[0]]; _log[["named", ""]] = e
+	for d in days:
+		var l: Array = d[1].map(func(t): return _anew(t, d[0], was, name)).filter(func(t): return t != "")
+		if l == d[1]: continue
+		d[1] = l if l else [Verses.nothing(d[0])]; s.emit.call("chronicle", [d[0], d[1].duplicate(), d[1].size()], 0)   # nothing of it is read aloud
+
 # ---------------------------------------------------------------- told and kept
 func hello(_p: Sim.P) -> Dictionary: return {days = days.duplicate(true)}
 func keep() -> Dictionary:
 	if days.is_empty() and told.is_empty() and met.is_empty() and _log.is_empty(): return {}
 	return {days = days.duplicate(true), told = told.duplicate(), log = _log.values().duplicate(true), met = met.duplicate(), now = now}
 func take(d: Dictionary) -> void:
+	_old = true
 	var list := func(k: String) -> Array: return d[k] if d.get(k) is Array else []
 	days = []; for q in list.call("days"): if q is Array and q.size() == 2 and q[0] is int and (days.is_empty() or q[0] > days[-1][0]) and q[1] is Array and q[1].all(func(l): return l is String): days.append([q[0], q[1].slice(-Data.CHRONICLE.most)])
 	days = days.slice(-Data.CHRONICLE.days); met = list.call("met").filter(func(n): return n is String).slice(-Data.CHRONICLE.names)

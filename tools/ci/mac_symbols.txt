@@ -2,6 +2,7 @@ _CCRandomGenerateBytes
 __NSGetArgc
 __NSGetArgv
 __Unwind_Backtrace
+__Unwind_GetCFA
 __Unwind_GetDataRelBase
 __Unwind_GetIP
 __Unwind_GetIPInfo
@@ -13,6 +14,7 @@ __Unwind_SetGR
 __Unwind_SetIP
 ___error
 ___exp10f
+___sincos_stret
 ___sincosf_stret
 __dyld_get_image_header
 __dyld_get_image_name
@@ -114,6 +116,7 @@ _sched_yield
 _sel_getName
 _sel_registerName
 _send
+_setenv
 _setsockopt
 _signal
 _sin
@@ -123,9 +126,9 @@ _stat
 _strerror_r
 _strlen
 _sysconf
+_tanf
 _tanhf
 _unlink
+_unsetenv
 _write
 _writev
-_setenv
-_unsetenv

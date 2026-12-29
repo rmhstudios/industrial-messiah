@@ -3,7 +3,11 @@ extends Node
 var fails := 0; var n := 0
 func ok(c: bool, what: String) -> void:
 	n += 1; if not c: fails += 1; print("  FAIL ", what)
-func seconds(x: float) -> void: var e := Time.get_ticks_msec() + int(x * 1000.0); while Time.get_ticks_msec() < e: await get_tree().process_frame
+## The clock of the game and not of the wall: tests/run.sh gives every picture the same step, so a slow machine takes longer and plays the same.
+var _now := 0.0
+func _process(dt: float) -> void: _now += dt / maxf(Engine.time_scale, 0.01)
+func now() -> int: return int(_now * 1000.0)
+func seconds(x: float) -> void: var e := now() + int(x * 1000.0); while now() < e: await get_tree().process_frame
 func frames(k: int) -> void: for i in k: await get_tree().process_frame
 ## A world as a host has it. `late`: with everything learnt, and stores full.
 func world(late := false) -> World:
@@ -233,7 +237,7 @@ func test_no_rays() -> void:
 func test_belly() -> void:
 	var w := world(); await frames(3); var s: Sim = Net.sim; var p := w.player; var f := w.feature("jonah"); s.worm_cd = 1e9; s.storm_t = 1e9; var c := Data.erg_center(0); var b := s.join(2, "Benjamin"); p.pos = s.terrain.at(c); b.pos = s.terrain.at(c + Vector2(70, 0)); w.stat(2)
 	var until := func(k: Callable, most := 4.0) -> bool:
-		var e := Time.get_ticks_msec() + int(most * 1000.0); while not k.call() and Time.get_ticks_msec() < e: b.stamp = s.time; await get_tree().process_frame
+		var e := now() + int(most * 1000.0); while not k.call() and now() < e: b.stamp = s.time; await get_tree().process_frame
 		return k.call()
 	var worm := func() -> Sim.Ent: var e := s.spawn("worm", s.players[1].p2() + Vector2(4, 0)); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; return e
 	var never := func() -> bool: return false
@@ -248,7 +252,7 @@ func test_belly() -> void:
 	ok(await until.call(func(): return f._full.is_empty() and not p.tumbling), "the bulge is gone, and you are down"); o.on = 999; o.seat = 100; o.vehicle = 0; o.pos = p.pos + Vector3(3, -14, 0); ok(Voice._place(2)[1].is_equal_approx(hush), "and out here somebody in a belly: %s" % [Voice._place(2)[1]]); o.merge(kept, true); ok(not w.hud._marks().is_empty(), "the marks are back"); f._slime[w.my_id][0] = 0.0; await frames(2); ok(w.figs._soiled.is_empty(), "it comes off")
 	# out of a real bite: its body still comes up through where the room hangs
 	Settings.v.eyes = false; p.first_person = false; s.parts.jonah.bites = 0; s.parts.jonah._grace.clear(); p.pos = s.terrain.at(c); await until.call(never, 0.6); e = s.spawn("worm", c); e.state = "emerge"; e.maxhp = 9e9; e.hp = 9e9; ok(await until.call(func(): return w.ents.view.has(e.id) and w.ents.view[e.id].node.visible), "there it comes"); ok(await until.call(func(): return f._in == e.id), "swallowed by a real bite"); await frames(2)
-	var far := 9e9; var end := Time.get_ticks_msec() + 9000; var seen := false; while Time.get_ticks_msec() < end and far > 5.0: b.stamp = s.time; await get_tree().process_frame; seen = seen or w.ents.worm_mm.visible or w.ents.view[e.id].node.visible or w.ents.view[e.id].dust.visible or w.ents.view[e.id].pour.visible; for x: Transform3D in w.ents.worms.rings(): far = minf(far, x.origin.distance_to(p.pos))
+	var far := 9e9; var end := now() + 9000; var seen := false; while now() < end and far > 5.0: b.stamp = s.time; await get_tree().process_frame; seen = seen or w.ents.worm_mm.visible or w.ents.view[e.id].node.visible or w.ents.view[e.id].dust.visible or w.ents.view[e.id].pour.visible; for x: Transform3D in w.ents.worms.rings(): far = minf(far, x.origin.distance_to(p.pos))
 	ok(far <= 5.0 and not seen, "its hide passes at %.1f m, and nobody in there sees it" % far)
 	ok(p.seeing() and p.inside(), "through your own eyes, whatever the options say"); p.see(false); p.command("overview"); p.command("remove"); p.weapon = 0; key.call(KEY_1); key.call(KEY_V); w.hud.command("build"); p.set_build("belt1"); ok(not p.first_person and not Settings.v.eyes and not p.overview and not p.removing and p.build == "" and p.weapon == 0 and w.hud.win == null, "nothing else can be begun"); w.hud._hint(); ok(w.hud.hint.text == f.hint(), "nor is it offered: " + w.hud.hint.text)
 	w.my_stat()[2] = 20.0; w._struck([24.0, c, true, 0, 0.0]); ok(not p.dead and p.on == e.id and w.my_stat()[2] == 20.0, "a blow that was on its way reaches nobody in there"); w.my_stat()[2] = 100.0
@@ -260,7 +264,7 @@ func test_belly() -> void:
 func test_body() -> void:
 	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; var f := w.feature("lazarus"); s.worm_cd = 1e9; var me: Sim.P = s.players[1]; var b := s.join(2, "Benjamin"); var L := Data.LAZARUS
 	var until := func(k: Callable, most := 4.0) -> bool:
-		var e := Time.get_ticks_msec() + int(most * 1000.0); while not k.call() and Time.get_ticks_msec() < e: b.stamp = s.time; await get_tree().process_frame
+		var e := now() + int(most * 1000.0); while not k.call() and now() < e: b.stamp = s.time; await get_tree().process_frame
 		return k.call()
 	var never := func() -> bool: return false
 	var press := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down; Input.parse_input_event(e)
@@ -286,18 +290,411 @@ func test_lives() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; for k in ["harvester", "thopter", "airlifter", "worm", "enemy"]: s.spawn(k, Vector2(90 + 14 * hash(k) % 60, 80), Data.ENEMIES.keys()[0] if k == "enemy" else "")
 	for i in 60: Net._process(0.05); await get_tree().process_frame
 	ok(w.ents.view.size() >= 4, "%d of them are seen" % w.ents.view.size()); ok(w.player.pos.is_finite(), "you stand somewhere"); var c := get_viewport().get_camera_3d(); ok(c != null and c.global_transform.is_finite(), "and see something"); leave(w)
+
+# ---------------------------------------------------------------- riding along
+## Benjamin drives, you ride along: offered, seated at once, carried without a tremble, and off with the speed of what carried you.
+func test_along_seen() -> void:
+	for k: String in Data.VILLAGE.seats: ok(EntView.SEATS.get(k, []).size() == Data.VILLAGE.seats[k] or k == "worm", "%s: a place for each of %d" % [k, Data.VILLAGE.seats[k]])
+	ok(EntView.SEATS.keys().all(func(k): return Data.VILLAGE.seats.has(k)) and Data.VILLAGE.seats.worm < Sim.BELLY, "and none that nobody may take"); ok(Voice._room(0, 7, 255) == 0 and Voice._room(0, 7, 2) == 0 and Voice._room(0, 7, 100) == 7 and Voice._room(3, 0, 0) == 3, "only a hull or a belly shuts sound in")
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var p := w.player; var me: Sim.P = s.players[1]; var f := w.feature("village"); var c := Data.erg_center(0); var b := s.join(2, "Benjamin"); var cc := s.join(3, "Cy"); w.stat(2)
+	var until := func(k: Callable, most := 4.0) -> bool:
+		var e := now() + int(most * 1000.0); while not k.call() and now() < e: b.stamp = s.time; cc.stamp = s.time; await get_tree().process_frame
+		return k.call()
+	var never := func() -> bool: return false
+	for k in [["harvester", ""], ["thopter", ""], ["airlifter", ""], ["harvester", "leviathan"]]:
+		s.ents.clear(); p.pos = s.terrain.at(c); p.vel = Vector3.ZERO; b.pos = p.pos; cc.pos = s.terrain.at(c + Vector2(60, 0)); var e := s.spawn(k[0], c + Vector2(13.5 if k[1] else 5.0, 0), k[1]); e.maxhp = 1e6; e.hp = 1e6; e.y = s.terrain.at(e.pos).y; e.state = "idle"
+		ok(await until.call(func(): return w.ents.view.has(e.id) and p.target.get("use", "") == "enter"), "%s: empty it is yours to drive: %s" % [k, p.target]); s.request(2, "enter", [e.id]); s.hold(cc, e.id, 0)
+		ok(await until.call(func(): return p.target.get("use", "") == "along"), "%s: offered: %s" % [k, p.target]); if p.target.get("use", "") != "along": continue
+		p.command("use"); ok(p.on == e.id and p.seat == 1 and me.on == e.id and me.seat == 1, "%s: the first free place, at once" % [k]); ok(p.hands() and p.aboard(), "hands are free"); p.set_build("belt1"); ok(p.build == "", "but not to build"); await frames(2)
+		var L: Transform3D = EntView.SEATS[k[1] if k[1] else k[0]][1]; var off := 0.0; var from := e.pos; var fast := 0.0
+		for i in 90:   # it goes 9 m/s under them
+			e.pos += Vector2(9.0 * get_process_delta_time(), 0); e.yaw += 0.3 * get_process_delta_time(); b.stamp = s.time; await get_tree().process_frame
+			off = maxf(off, p.pos.distance_to(w.ents.view[e.id].node.transform * L.origin)); off = maxf(off, w.ents.people[1].at.distance_to(p.pos)); off = maxf(off, w.ents.people[3].at.distance_to(w.ents.view[e.id].node.transform * (EntView.SEATS[k[1] if k[1] else k[0]][0] as Transform3D).origin)); fast = f._vel.length()
+		ok(off < 0.01, "%s: %.3f m from their places on the way of %.1f m" % [k, off, e.pos.distance_to(from)]); ok(w.ents.people[1].act == EntView.POSES.get(k[0], Figures.IDLE), "%s: they sit as it is made for: %d" % [k, w.ents.people[1].act])
+		p.weapon = 1; p.attack(false); await frames(2); ok(w.ents.people[1].act == Figures.LIGHT and p.act == Figures.LIGHT, "%s: a blade is swung from there" % [k]); await until.call(func(): return p.act == 0, 1.0); p.weapon = 0
+		s.request(2, "exit", [e.pos, e.y, e.yaw]); await frames(1); ok(p.on == e.id and s.held_by(e.id).size() == 2, "%s: the driver goes, you stay" % [k]); f._vel = Vector3(9, 0, 3); p.command("use"); ok(p.on == 0 and me.on == 0, "off"); await frames(1); ok(p.vel.x > 6.0 and p.vel.z > 1.5 and p.vel.y > 1.0 and not p.tumbling and not p.grounded, "%s: with its speed, %s" % [k, p.vel]); await until.call(func(): return p.grounded, 3.0); s.let_go(cc)
+	# full
+	s.ents.clear(); var h := s.spawn("harvester", p.p2() + Vector2(5, 0)); h.maxhp = 1e6; h.hp = 1e6; s.request(2, "enter", [h.id]); b.vehicle = h.id; h.driver = 2; s.hold(cc, h.id, 0); for i in 2: s.hold(s.join(8 + i, "R%d" % i), h.id, i + 1)
+	await until.call(func(): return w.ents.people.has(9) and w.ents.people[9].on == h.id); await frames(2); ok(p.target.get("use", "") != "along", "full: not offered: %s" % p.target); var at := p.pos; p.climb("along", [h.id, 1], h.id, 1, p.pos); await frames(2); ok(p.on == 0 and p.pos.distance_to(at) < 0.5 and Vector2(p.vel.x, p.vel.z).length() < 0.5, "and whoever is refused stands where they stood: %s" % (p.pos - at))
+	# below you is out of a blade's reach
+	var low := s.spawn("enemy", p.p2() + Vector2(0, -1.5), "raider"); low.maxhp = 1e6; low.hp = 1e6; low.cd = 99.0; low.state = "stagger"; await until.call(func(): return w.ents.view.has(low.id)); p.pos = s.terrain.at(low.pos + Vector2(0, 1.5)); var y := p.pos.y; p.pos.y = y + 7.0; ok(low.id in w.ents.cut(false, 0.0), "7 m under you"); p.pos.y = y + 9.0; ok(low.id not in w.ents.cut(false, 0.0), "not 9 m"); s.ents.clear(); p.pos.y = y; leave(w)
+## Behind the rider of a serpent, and thrown off by them. And the other way round: you ride, hold it back, and turn too hard.
+func test_along_worm_seen() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var p := w.player; var me: Sim.P = s.players[1]; var f := w.feature("village"); var c := Data.erg_center(0); var b := s.join(2, "Benjamin"); s.gear["*"] = ["hooks"]; w.stat(2)
+	var e := s.spawn("worm", c); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; b.pos = s.terrain.at(c); var pace := [0.0]
+	var go := func(k: Callable, most := 4.0) -> bool:   # Benjamin steers it as his own machine would
+		var end := now() + int(most * 1000.0)
+		while not k.call() and now() < end:
+			b.stamp = s.time; if b.worm: var dt := get_process_delta_time(); e.yaw += 0.05 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * pace[0] * dt; b.steer = Vector3(e.pos.x, 0, e.pos.y); b.steer_yaw = e.yaw
+			await get_tree().process_frame
+		return k.call()
+	var never := func() -> bool: return false
+	p.pos = s.terrain.at(c + Vector2(100, 100)); await go.call(func(): return w.ents.worms.known(e.id)); s.request(2, "mount", [e.id]); ok(b.worm == e.id, "Benjamin rides"); pace[0] = 9.0; await go.call(never, 2.5)
+	var stand := func() -> void: var r: Vector3 = w.ents.worms.back(e.id, 3).origin; p.pos = s.terrain.at(Vector2(r.x, r.z) + Vector2(cos(e.yaw), -sin(e.yaw)) * 9.0); p.vel = Vector3.ZERO
+	stand.call(); await go.call(never, 0.2); stand.call(); ok(await go.call(func(): return p.target.get("use", "") == "along", 1.0), "held back, you may climb on: %s, %.1f m/s" % [p.target, w.ents.view[e.id].spd]); p.command("use"); ok(p.on == e.id and p.seat == 0 and me.on == e.id, "behind him, and no hooks are asked for"); await go.call(never, 0.6)
+	ok(p.pos.distance_to(w.ents.worms.back(e.id, 3).origin) < 0.05 and w.ents.people[1].act == Figures.RIDE and p.pos.y > s.terrain.height(p.pos.x, p.pos.z) + 4.0, "on its back: %.2f m off" % p.pos.distance_to(w.ents.worms.back(e.id, 3).origin)); pace[0] = 21.0; await go.call(never, 1.0); ok(f._vel.length() > 12.0, "as fast as it goes: %.1f" % f._vel.length())
+	s.request(2, "along_shake", []); ok(p.on == 0 and p.tumbling and p.vel.length() > 20.0, "shaken off, through the air: %s" % p.vel); await frames(2); ok(p.tumbling and p.target.get("text", "") == "Benjamin shook you off" and f.busy(), "and you read who did it: %s" % p.target); await go.call(func(): return not p.tumbling); await frames(2); ok(p.hands() and not f.busy() and p.target.get("text", "") != "Benjamin shook you off", "then you stand")
+	# too fast to climb on, and he lets go while you sit there
+	stand.call(); await go.call(never, 0.5); stand.call(); await frames(1); ok(p.target.get("use", "") != "along", "not at %.0f m/s" % w.ents.view[e.id].spd); s.parts.carry.rest.clear(); s.hold(me, e.id, 0); await go.call(never, 0.5); ok(p.on == e.id, "behind him again"); var at := p.pos; s.request(2, "dismount", []); s.tick(); ok(p.on == 0 and p.pos.distance_to(at) < 3.0, "he is off, so are you, right there: %.1f m" % p.pos.distance_to(at)); await frames(1); await frames(1); ok(p.vel.y > -4.0 and Vector2(p.vel.x, p.vel.z).length() > 8.0, "with its speed: %s" % p.vel)
+	# you ride. The host is told where you are: 70 m at one stroke it would otherwise know only a thirtieth of a second later, and the serpent can be there before
+	s.ents.clear(); e = s.spawn("worm", c); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; p.pos = s.terrain.at(c); me.pos = p.pos; await go.call(func(): return w.ents.worms.known(e.id)); p.yaw = e.yaw; Net.send("mount", [e.id]); ok(p.worm == e.id, "you ride"); s.hold(b, e.id, 0); var press := func(k: Key, down: bool) -> void: var v := InputEventKey.new(); v.physical_keycode = k; v.keycode = k; v.pressed = down; Input.parse_input_event(v)
+	await go.call(never, 0.4); ok(p.gait == 21.0, "at a run"); p.control = true; press.call(KEY_S, true); ok(await go.call(func(): return p.gait == 9.0, 4.0), "held back: %.1f" % p.gait); w.hud._hint(); ok(w.hud.hint.text.contains("{rein}"), w.hud.hint.text); s.hold(s.join(3, "Cy"), e.id, 101); ok(await go.call(func(): return w.feature("jonah").full(e.id), 2.0), "with somebody in its belly"); w.hud._hint(); ok(w.hud.hint.text == w.hud.RIDING + "     {kneel} make it cough", w.hud.hint.text); s.leave(3); press.call(KEY_S, false); ok(await go.call(func(): return p.gait == 21.0, 4.0), "and off again")
+	var hard := now(); while b.on and now() - hard < 12000: p.yaw = e.yaw + 1.5; b.stamp = s.time; await get_tree().process_frame
+	ok(b.on == 0 and now() - hard > 1500, "a hard turn for %.1f s shakes him off" % ((now() - hard) * 0.001)); leave(w)
+## What stands on the Behemoth is the same on both sides, also for who comes later, and shelves there count for both.
+func test_deck_mirror() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.raid_t = 1e9; s.worm_cd = 1e9; for k in Data.ITEMS: s.storage[k] = 1000
+	var f := w.feature("village"); var part: Village = s.parts.village; var e := s.spawn("harvester", Vector2(60, 60), "behemoth"); e.maxhp = 5200.0; e.hp = 5200.0; e.state = "idle"; var b := s.join(2, "Benjamin"); var q := Vector3(2.6, 0.3, 38.0); b.stamp = s.time; b.pos = part.hull(e) * q; s.request(2, "deck_on", [e.id, q]); ok(b.seat == Sim.WALKS, "up"); b.deck = Vector3(0, Deck.Y, 4)
+	for x in 2: for t in [["panel", 0], ["panel", 1]]: s.request(2, "deck_build", [t[0], Vector2i(x, x), t[1]])
+	s.request(2, "deck_build", ["crate", Vector2i(4, 4), 0]); s.request(2, "deck_build", ["mast", Vector2i(6, 6), 0]); s.request(2, "deck_remove", [72]); await frames(2); ok(f.deck.rows() == part.deck.rows() and f.deck.pieces() == 5, "the same here: %s" % [f.deck.rows()]); ok(w.fac.all.values().all(func(x): return x.type != "mast"), "and nothing of it on the plateau")
+	b.pack = {plate = 40}; var chest: Factory.B = part.deck.of("crate")[0]; e.pos = Vector2(0, 400); s.request(2, "deck_load", [chest.id]); await frames(2); ok(f.deck.piece(chest.id).data.chest == {plate = 40}, "what lies in a chest is known here"); e.pos = Vector2(60, 60)
+	await get_tree().create_timer(0.8).timeout; ok(w.fac.extra.mast and w.fac.trading(), "its mast calls the traders"); f.deck.clear(); f.hello(part.hello(b)); ok(f.deck.rows() == part.deck.rows(), "whoever comes later knows of it"); s.happen("giant_lost", "", ["behemoth"]); await frames(2); ok(f.deck.pieces() == 0 and part.deck.pieces() == 0, "gone on both sides"); leave(w)
+
+# ---------------------------------------------------------------- walking on the Behemoth
+func key_(k: Key, down: bool) -> void: var v := InputEventKey.new(); v.physical_keycode = k; v.keycode = k; v.pressed = down; Input.parse_input_event(v)
+## [world, its rules, the hull, you, what the host knows of you, the feature, until: waits for something while your friends' machines go on]. The hull stands on the plateau and has a driver.
+func hull_() -> Array:
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var e := s.spawn("harvester", Vector2(60, 60), "behemoth"); e.maxhp = 1e6; e.hp = 1e6; e.quiet = 1e9; e.yaw = 0.7; e.state = "idle"; s.join(2, "Benjamin"); e.driver = 3; s.join(3, "Cy").vehicle = e.id
+	var until := func(k: Callable, most := 4.0) -> bool:
+		var end := now() + int(most * 1000.0); while not k.call() and now() < end: s.players[2].stamp = s.time; await get_tree().process_frame
+		return k.call()
+	w.player.weapon = 0; w.player.control = true; ok(await until.call(func(): return w.ents.view.has(e.id)), "it is there"); await frames(2); return [w, s, e, w.player, s.players[1], w.feature("village"), until]
+## Where somebody is seen on it.
+func on_(w: World, e: Sim.Ent, at: Vector3) -> Vector3: return (w.ents.view[e.id].node as Node3D).transform.affine_inverse() * at
+func to_(w: World, e: Sim.Ent, q: Vector3) -> Vector3: return (w.ents.view[e.id].node as Node3D).transform * q
+## What another machine says about where it is on the deck counts, unless it is about something else.
+func test_deck_told() -> void:
+	var s := Sim.new(5); s.join(1, "A"); var p := s.join(2, "B"); var e := s.spawn("harvester", Vector2(60, 60), "behemoth"); e.yaw = 0.7; var net = Net.get_script().new(); net.sim = s; var q := Vector3(3, 17.75, 2)
+	var say := func(at: Vector3, frame: int) -> void: net._apply_state(2, [at, 0.25, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, 7.0, 0, 0.5, frame])
+	p.pos = s.terrain.at(Vector2(70, 70)); var was := p.pos; say.call(q, e.id); ok(p.pos == was and absf(p.yaw - 0.95) < 0.001, "on foot by what the host knows: they stay, %s" % p.pos); say.call(was + Vector3.RIGHT, 0); ok(p.pos == was + Vector3.RIGHT, "and walk")
+	p.deck = Vector3(0, 17.75, 0); s.hold(p, e.id, 255); say.call(q, e.id); ok(p.deck == q and p.pos.distance_to(s.parts.village.hull(e) * q) < 0.01 and absf(p.yaw - 0.95) < 0.001 and absf(p.look - 1.2) < 0.001, "up there: %s, %.2f" % [p.deck, p.yaw]); var up := p.pos
+	for f in [0, 7777]: say.call(Vector3(9, 9, 9), f); ok(p.deck == q and p.pos == up, "nothing about the ground or another hull: %d" % f)
+	s.hold(p, e.id, 0); say.call(Vector3(9, 9, 9), e.id); ok(p.deck == q, "nor from a seat"); net.free()
+## The word that they climbed up can get lost and comes again later. Their places do not wait for it. But one from before they left puts nobody up again.
+func test_deck_early() -> void:
+	var s := Sim.new(5); s.join(1, "A"); s.join(2, "C"); s.join(3, "D"); var p := s.join(4, "B"); var e := s.spawn("harvester", Vector2(60, 60), "behemoth"); e.yaw = 0.7; var net = Net.get_script().new(); net.sim = s; var up := Vector3(2.6, 0.3, 38.0); var hull := s.parts.village.hull(e) as Transform3D
+	var say := func(at: Vector3, frame: int) -> void: net._apply_state(4, [at, 0.25, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, 7.0, 0, 0.5, frame])
+	var foot := hull * up; say.call(foot, 0); ok(p.on == 0, "on foot"); say.call(up, e.id); ok(p.on == e.id and p.seat == 255 and p.deck == up and p.pos.distance_to(foot) < 0.01, "their place says that they are up there: %d, %s" % [p.on, p.deck])
+	say.call(up + Vector3(0, 0.3, -0.6), e.id); ok(p.deck.z < 37.5, "and on they go"); s.request(4, "deck_on", [e.id, up]); ok(p.on == e.id and p.deck.z < 37.5, "the word that comes late puts nobody back: %s" % p.deck)
+	s.request(4, "deck_off", [foot]); say.call(up, e.id); say.call(up, e.id); ok(p.on == 0 and p.pos == foot, "an old place puts nobody up again"); say.call(foot + Vector3.RIGHT, 0); ok(p.pos == foot + Vector3.RIGHT, "and they walk"); s.time += 1.0; say.call(up, e.id); ok(p.on == e.id, "until they climb up once more")
+	s.let_go(p, foot); say.call(foot, 0); s.time += 1.0; s.request(4, "deck_on", [e.id, up]); s.request(4, "deck_off", [foot]); say.call(up, e.id); s.time += 0.3; say.call(up, e.id); ok(p.on == 0 and p.pos == foot, "on and off before the host heard a place up there: the late one pulls nobody back: %s" % p.pos)
+	s.time += 1.0; say.call(up, e.id); ok(p.on == e.id, "who is up there later is up there"); s.let_go(p, foot); say.call(foot, 0); s.time += 1.0; s.kill_player(p); say.call(up, e.id); ok(p.on == 0, "nobody who has fallen"); p.dead = 0.0; say.call(foot, 0); p.pos = foot + Vector3(90, 0, 0); say.call(up, e.id); ok(p.on == 0, "nor from far away")
+	say.call(foot, 0); s.parts.sabbath.begin(); for k in [1, 4]: s.request(k, "game_call" if k == 1 else "game_join", ["hide"] if k == 1 else [])
+	var g: Games = s.parts.games; g.time_left = 0.01; s.tick(); ok(g.plays(p) and p.on == 0, "a game: %s" % g.phase); p.pos = foot; say.call(up, e.id); s.request(4, "deck_on", [e.id, up]); ok(p.on == 0, "who plays hides elsewhere"); s.players[2].pos = foot; s.request(2, "deck_on", [e.id, up]); ok(s.players[2].on == e.id, "whoever does not play may"); net.free()
+## Up the stair, about, against rail and posts, along with it, and off again, without a key for any of it.
+func test_deck_walk() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var turn := func() -> float: return (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y
+	p.pos = to_(w, e, Vector3(2.6, 0, 41)); p.pos.y = s.terrain.height(p.pos.x, p.pos.z); p.vel = Vector3.ZERO; p.yaw = turn.call(); var last := [on_(w, e, p.pos)]; var jump := [0.0]; var wide := [0.0]
+	var look := func() -> void: var q := on_(w, e, p.pos); jump[0] = maxf(jump[0], q.distance_to(last[0])); last[0] = q; wide[0] = maxf(wide[0], Vector2(q.x / Deck.TOP_AXES.x, (q.z - Deck.MIDDLE) / Deck.TOP_AXES.y).length() if q.z < 10.0 else 0.0)
+	key_(KEY_W, true); ok(await until.call(func(): look.call(); return p.on == e.id), "up the first step by walking"); ok(p.seat == Sim.WALKS and p.hands() and p.stands() and me.on == e.id and me.seat == 255, "the host agrees at once"); ok(await until.call(func(): look.call(); return f.q.z < 6.0, 20.0), "all the way: %s" % f.q); ok(jump[0] < 0.6, "no jump on the way: %.2f m" % jump[0]); ok(f.q.y == Deck.Y and p.grounded and me.deck.distance_to(f.q) < 1.5 and me.pos.y > s.terrain.height(60, 60) + 15.0, "on the deck: %s, %s" % [f.q, me.deck])
+	# the rail, all round
+	for a in [0.5, 2.4, -1.6]: f.q = Vector3(6.0 * -sin(a), Deck.Y, 2.6 - 10.0 * cos(a)); p.yaw = turn.call() + a; var end := now() + 1500; key_(KEY_SHIFT, true); while now() < end: look.call(); await get_tree().process_frame
+	key_(KEY_SHIFT, false); ok(wide[0] < 1.0 and wide[0] > 0.8 and p.on == e.id, "the rail holds: %.3f of the way out" % wide[0])
+	for c in [Deck.POSTS[0], Deck.POSTS[2], Deck.POSTS[5], Deck.POSTS[8]]: f.q = Vector3(c.x * 0.7, Deck.Y, c.y - 3.2 * signf(c.y)); p.vel = Vector3.ZERO; var to := Vector2(c.x - f.q.x, c.y - f.q.z); p.yaw = turn.call() + atan2(-to.x, -to.y); var least := [9.0]; await until.call(func(): least[0] = minf(least[0], Vector2(f.q.x - c.x, f.q.z - c.y).length()); return false, 1.0); ok(least[0] > c.z + 0.29, "round a post at %s: %.2f" % [c, least[0]])
+	key_(KEY_W, false); await until.call(func(): return p.ground_speed < 0.01, 2.0); await frames(2); ok(w.ents.people[1].at == p.pos, "your body is where you are")
+	# it drives and turns
+	f.q = Vector3(4, Deck.Y, 9); await frames(2); var stood: Vector3 = f.q; var rel := angle_difference(turn.call(), p.yaw); var from := p.pos; var off := [0.0, 0.0]; var go := func() -> void: var dt := get_process_delta_time(); e.yaw += 0.12 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 5.0 * dt
+	await until.call(func(): go.call(); off[0] = maxf(off[0], on_(w, e, p.pos).distance_to(stood)); off[1] = maxf(off[1], absf(angle_difference(angle_difference(turn.call(), p.yaw), rel))); return false, 3.0); ok(off[0] < 0.01 and off[1] < 0.001 and p.pos.distance_to(from) > 8.0, "standing you go along, %.1f m, %.4f m off, view %.5f off" % [p.pos.distance_to(from), off[0], off[1]])
+	# in the air you are in its frame too
+	last[0] = f.q; p.command("jump"); ok(not p.grounded, "a jump"); await until.call(func(): go.call(); return p.grounded and f.q.y == Deck.Y); ok(Vector2(f.q.x - stood.x, f.q.z - stood.z).length() < 0.05, "lands where it began: %s" % f.q)
+	ok(p.on == e.id and p.seat == 255, "still up there"); leave(w)
+## Off it again: over the rail with its speed, out of the air onto it, down the stair, and refused.
+func test_deck_leave() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var turn := func() -> float: return (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y
+	var go := func() -> void: var dt := get_process_delta_time(); e.yaw += 0.12 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 5.0 * dt
+	s.hold(me, e.id, 255); f.put(e.id, Vector3(0, Deck.Y, 2)); await frames(2); ok(p.on == e.id and p.seat == 255, "up there")
+	f.q = Vector3(8.0, Deck.Y, 2.0) + Vector3(0, 0, 4); p.yaw = turn.call() - PI * 0.5; await until.call(func(): go.call(); return false, 0.4); p.command("jump"); p.vel.y = 9.0; key_(KEY_W, true); var fast := Vector3.ZERO; ok(await until.call(func(): go.call(); return p.on == 0, 6.0), "over the rail and down the shell: %s" % f.q); fast = p.vel; key_(KEY_W, false); ok(me.on == 0 and not p.tumbling and p.hands(), "off on your own feet")
+	var way := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); ok(fast.dot(way) > 2.5 and fast.dot(way) < 8.0, "with its speed: %.1f" % fast.dot(way)); ok(await until.call(func(): return p.grounded, 6.0), "to the ground"); await until.call(func(): return false, 0.3); ok(p.on == 0 and me.pos.distance_to(p.pos) < 2.0, "and the host knows where")
+	# out of the air onto the deck
+	await until.call(func(): return false, 0.5); p.pos = to_(w, e, Vector3(-3, Deck.Y + 6.0, 0)); p.vel = Vector3.ZERO; p.grounded = false; me.pos = p.pos; await frames(1); ok(await until.call(func(): return p.on == e.id and p.grounded, 4.0) and absf(f.q.y - Deck.Y) < 0.01, "a fall ends there: %s" % f.q)
+	# down the stair on foot
+	f.q = Vector3(2.6, Deck.Y, 14); p.yaw = turn.call() + PI; key_(KEY_W, true); ok(await until.call(func(): return p.on == 0, 15.0), "down and out"); ok(p.grounded and absf(p.pos.y - s.terrain.height(p.pos.x, p.pos.z)) < 1.0, "at the foot of it: %.2f" % (p.pos.y - s.terrain.height(p.pos.x, p.pos.z))); await until.call(func(): return false, 0.4); ok(p.on == 0, "and away"); key_(KEY_W, false)
+	# the host will not have it
+	me.vehicle = 1; p.pos = to_(w, e, Vector3(2.6, 0.5, 38.4)); p.yaw = turn.call(); key_(KEY_W, true); var sent := Net.sent; await until.call(func(): return false, 0.6); key_(KEY_W, false); ok(p.on == 0 and Net.sent - sent <= 4, "refused: on the ground, and not asked for in every frame: %d" % (Net.sent - sent)); me.vehicle = 0; leave(w)
+## You fall up there, lie there and get up there. And with a friend on your shoulder: up, down beside you, and out over the rail.
+func test_deck_friend() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var b: Sim.P = s.players[2]; var never := func() -> bool: return false
+	p.pos = to_(w, e, Vector3(2.6, 0, 40)); p.pos.y = s.terrain.height(p.pos.x, p.pos.z); p.yaw = e.yaw; b.pos = p.pos + p.fwd() * 1.2; await until.call(never, 0.5); ok(p.target.get("use", "") == "lift", "in reach: %s" % p.target); p.command("use"); ok(b.on == -1, "on your shoulder"); key_(KEY_W, true); var up := func() -> bool:
+		for c in s.parts.carry.chain.values(): c[0] = s.time   # a prank does not last that long, help does
+		return f.q.z < 8.0 and p.on == e.id
+	ok(await until.call(up, 25.0), "up the stair with them"); key_(KEY_W, false); await until.call(never, 0.4)
+	ok(b.on == -1 and w.ents.load_() == 2 and p.manner == Figures.CARRY and w.ents.people[2].at.distance_to(p.pos) < 2.5, "still there"); ok(p.target.get("use", "") == "set_down", "you may set them down: %s" % p.target); p.command("use"); ok(b.on == e.id and b.seat == 255 and b.deck.distance_to(f.q) < 1.3 and p.manner == 0, "beside you: %s" % b.deck); var at := b.deck; await until.call(never, 0.6); ok(on_(w, e, w.ents.people[2].at).distance_to(at) < 0.02 and w.ents.people[2].on == e.id, "and there you see them")
+	s.parts.carry.rest.clear(); w.feature("carry").rest.clear(); f.q = at + Vector3(0, 0, 1.2); p.yaw = w.ents.view[e.id].node.transform.basis.get_euler().y; ok(await until.call(func(): return p.target.get("use", "") == "lift", 2.0), "again: %s" % p.target); p.command("use"); ok(b.on == -1, "lifted up there"); await until.call(never, 0.3); var seen: Vector3 = w.ents.people[2].at; e.lift = 0.5; e.pos += Vector2(12, 0); p._press(); ok(b.on == 0 and w.feature("carry")._air.has(2), "and thrown"); ok(b.pos.distance_to(s.parts.village.hull(e) * on_(w, e, seen)) < 0.3, "from your shoulder, though the host has the hull elsewhere: %.2f m" % b.pos.distance_to(s.parts.village.hull(e) * on_(w, e, seen))); e.lift = 0.0; e.pos -= Vector2(12, 0); await until.call(never, 0.3)
+	# you fall
+	f.q = Vector3(-4, Deck.Y, 5); await until.call(never, 0.2); s.kill_player(me); ok(p.dead and p.on == e.id and me.on == e.id and me.deck.distance_to(Vector3(-4, Deck.Y, 5)) < 0.3, "you lie up there: %s" % me.deck); var from := p.pos; await until.call(func(): e.pos += Vector2(4.0 * get_process_delta_time(), 0); return false, 1.0)
+	ok(p.pos.distance_to(from) > 1.5 and on_(w, e, p.pos).distance_to(me.deck) < 0.01 and w.ents.people[1].at.distance_to(p.pos) < 0.01, "and go with it"); b.pos = me.pos; b.deck = me.deck; s.hold(b, e.id, 255); if me.dead > 0.0: s.parts.lazarus.raise(me, b, 2)
+	await frames(2); ok(not p.dead and p.on == e.id and p.seat == 255 and on_(w, e, p.pos).distance_to(me.deck) < 0.3, "up again, up there: %s" % on_(w, e, p.pos)); leave(w)
+## You lie up there when the Behemoth is lost: then you lie on the ground, where everybody sees you, and do not hang in the air.
+func test_deck_fallen() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var never := func() -> bool: return false
+	me.pos = s.parts.village.hull(e) * Vector3(-4, Deck.Y, 5); s.request(1, "deck_on", [e.id, Vector3(-4, Deck.Y, 5)]); f.put(e.id, Vector3(-4, Deck.Y, 5)); await until.call(never, 0.3); s.kill_player(me); await until.call(never, 0.3); ok(p.dead and p.on == e.id and p.pos.y > s.terrain.height(p.pos.x, p.pos.z) + 12.0, "you lie up there")
+	s.ents.erase(e.id); s.happen("giant_lost", "", ["behemoth"]); await until.call(func(): return p.on == 0, 2.0); await until.call(never, 0.5); ok(me.on == 0 and p.on == 0 and p.dead, "it is lost"); ok(p.pos.distance_to(me.pos) < 0.1 and absf(p.pos.y - s.terrain.height(p.pos.x, p.pos.z)) < 0.5, "you lie where the host has you: %.1f m apart, %.1f m over the ground" % [p.pos.distance_to(me.pos), p.pos.y - s.terrain.height(p.pos.x, p.pos.z)]); leave(w)
+## From up there no pattern is hung, laid or carved: it would lie far below, and the hull drives on. The stone in your hands may come along.
+func test_deck_tablet() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var f = h[5]; var until: Callable = h[6]; var t = w.feature("tablets"); var never := func() -> bool: return false
+	for i in 4: s.fac.add("belt1", Vector2i(5 + i, 30), 1)
+	s.request(1, "carve", ["Row", Rect2i(5, 30, 4, 1)]); s.request(1, "tablet_read", [1]); await until.call(func(): return t.bodies.has(1), 2.0); t.hang(1); ok(t.mode == t.HANG, "on the ground it hangs before you"); await frames(2)
+	behind_(h, 1.6); key_(KEY_W, true); ok(await until.call(func(): return p.decked(), 6.0), "up"); key_(KEY_W, false); await frames(2); ok(t.mode == t.NONE, "up there no longer"); t.hang(1); ok(t.mode == t.NONE, "nor anew"); w.hud.open("tablets"); await frames(2)
+	var off: Array = w.hud.win.find_children("*", "Button", true, false).filter(func(b): return b.disabled).map(func(b): return b.text); ok("Lay" in off and "Carve new" in off, "the page says so: %s" % [off]); w.hud.close(); t._have(1); await frames(2); ok(t.up == 1 and p.decked() and "lay" not in t.hint(), "the stone is still in your hands: %s" % t.hint())
+	t.press(); ok(t.mode == t.NONE, "and is not laid"); var n := s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(40, 20), 0]); await until.call(never, 0.5); ok(s.players[1].on == e.id and s.fac.all.size() == n, "nor does the host lay it"); s.request(1, "deck_off", [p.pos]); s.request(1, "tablet_lay", [1, Vector2i(40, 20), 0]); await until.call(never, 0.5); ok(s.fac.all.size() == n + 4, "from the ground it does: %d" % (s.fac.all.size() - n)); leave(w)
+## In the darkness a lampstand up there goes out, is lit with the same key as below and burns at once, its flame rides along, and it gives its light to
+## whoever stands beside it, not to those on the ground. With frogs in hand you walk up, and nothing up there takes them from you.
+func test_deck_plague() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var v = w.feature("plagues"); var never := func() -> bool: return false
+	rich_(s); s.level = 4; for k in Data.ITEMS: s.storage[k] = 200
+	s.hold(me, e.id, 255); f.put(e.id, Vector3(0, Deck.Y, 6)); await frames(2); var q: Plagues = s.parts.plagues
+	s.request(1, "deck_build", ["lampstand", Vector2i(3, 4), 0]); ok(await until.call(func(): return v.view._lit.size() == 1), "it burns by day, without power"); var id: int = f.lamps().keys()[0]; var flame := func() -> Vector3: return v.view._flames._at[v.view._flames._of[id]]
+	ok(id < 0 and on_(w, e, flame.call()).distance_to(Deck.place(s.parts.village.lamp(-id))) < 0.05, "a flame on it: %s" % on_(w, e, flame.call()))
+	q.begin("darkness"); ok(await until.call(func(): return v.view._lit.is_empty() and w.sky.gloom >= 1.0, 6.0), "out, and dark"); await until.call(never, 0.3); ok(f.view.lamps.all(func(l): return not l.visible), "no light from it"); ok(v.line().begins_with("Darkness   ·   0 of 7"), v.line())
+	p.first_person = true; await until.call(never, 1.0); ok(absf(w.sky.sight - Data.PLAGUE.darkness.sight) < 0.1, "9 m beside a dead one: %.1f" % w.sky.sight)
+	var look := func() -> void: f.q = Vector3(0, Deck.Y, 5.0); p.vel = Vector3.ZERO; var d: Vector3 = Deck.place(s.parts.village.lamp(-id)) + Vector3.UP * 1.3 - f.q - Vector3.UP * 1.58; p.yaw = (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y + atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	look.call(); await frames(3); ok(p.target.get("text", "") == "Light the lampstand", "offered: %s" % p.target); p.command("use"); ok(v.burns(id), "at once"); await until.call(never, 0.5); ok(q.state().out.is_empty() and v.view._lit.has(id) and v.line().begins_with("Darkness   ·   0 of 7"), "none of the seven: %s" % v.line()); ok(w.sky.sight > Data.PLAGUE.darkness.light - 0.6 and f.view.lamps[0].visible, "and one sees by it: %.1f" % w.sky.sight)
+	e.yaw += 0.6; var off := 0.0; for i in 30: await frames(1); off = maxf(off, on_(w, e, flame.call()).distance_to(Deck.place(s.parts.village.lamp(-id))))
+	ok(off < 0.02, "the flame turns with it: %.2f m" % off)
+	s.request(1, "deck_off", [p.pos]); p.be_held(0, 0, to_(w, e, Vector3(0, 0, 0))); p.pos = s.terrain.at(Vector2(p.pos.x, p.pos.z)); f._shy = 99.0; p.control = false; await until.call(never, 1.0); ok(w.sky.sight - v.view._behind(w.cam_pos()) < Data.PLAGUE.darkness.sight + 0.1, "right below it is dark: %.1f" % w.sky.sight); p.control = true; q.finish(false)
+	# frogs
+	for i in 12: s.fac.add("belt1", Vector2i(-20 + i, 20), 1)
+	q.begin("frogs"); q.frogs = []; q._frog(s.fac.at(Vector2i(-20, 20)).id, Vector2(-39, 41)); q._frog(s.fac.at(Vector2i(-12, 20)).id, Vector2(-23, 41)); q._changed(); q.frogs[0].at = 0; q.frogs[0].by = 1; q._changed(); await frames(2); ok(w.full() and v.mine.size() == 1, "one in hand")
+	behind_(h, 1.6); key_(KEY_W, true); ok(await until.call(func(): return p.decked() and not f.hangs(), 6.0), "up with it"); key_(KEY_W, false); await until.call(never, 0.5); ok(v.mine.size() == 1 and q._in_hand(me).size() == 1, "still in hand"); ok(v.hint() == "You can let them go on the ground", v.hint()); p._press(); p._release(); await until.call(never, 0.3); ok(v.mine.size() == 1 and q._in_hand(me).size() == 1 and w.full(), "nor let go by a click"); p.set_build("lampstand"); ok(p.build == "", "and nothing is built with full hands")
+	s.request(1, "deck_off", [p.pos]); p.be_held(0, 0, to_(w, e, Vector3(0, 0, 60))); p.pos = s.terrain.at(Vector2(p.pos.x, p.pos.z)); p.grounded = true; await until.call(never, 0.3); p._press(); p._release(); await until.call(never, 0.3); ok(v.mine.is_empty() and not w.full(), "on the ground it goes"); leave(w)
+## Somebody else on it, on the clock of their own machine: no tremble, no slide, and no jump where they climb up.
+func test_deck_seen() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var b: Sim.P = s.players[2]; s.raid_t = 1e9; h[3].pos = s.terrain.at(Vector2(0, 0)); var q := [Vector3(2.6, 0.3, 44.0)]; var last := [Vector3.INF]; var jump := [0.0]; var body := [0.0]; b.on = 0; var then := [s.time]
+	var step := func(v: float) -> void:   # their machine: along the stair at that speed on the clock of the game, which a busy machine lets fall behind, while the hull drives
+		var dt: float = s.time - then[0]; then[0] = s.time; e.yaw += 0.1 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 4.0 * dt; b.stamp = s.time; q[0].z -= v * dt; q[0].y = maxf(0.3, Deck.stair_y(q[0]) if q[0].z > 16.4 else Deck.Y); b.yaw = e.yaw; b.look = e.yaw
+		if q[0].z < 38.0 and b.on == 0: b.deck = q[0]; s.hold(b, e.id, 255)
+		if b.on: b.deck = q[0]; b.pos = s.seat_pos(b)
+		else: b.pos = s.parts.village.hull(e) * q[0]
+		await get_tree().process_frame
+	for i in 20: await step.call(0.0)
+	while q[0].z > 8.0:
+		await step.call(5.0); var at := on_(w, e, w.ents.people[2].at); if last[0].is_finite(): jump[0] = maxf(jump[0], at.distance_to(last[0]) - 7.0 * get_process_delta_time())
+		last[0] = at
+	ok(jump[0] < 0.6, "climbing up: %.2f m at most in one picture" % jump[0]); for i in 40: await step.call(0.0)
+	var stood := on_(w, e, w.ents.people[2].at); var off := 0.0; for i in 90: await step.call(0.0); off = maxf(off, on_(w, e, w.ents.people[2].at).distance_to(stood))
+	ok(off < 0.01 and stood.distance_to(q[0]) < 0.02, "standing: %.4f m, %s" % [off, stood]); ok(w.ents.people[2].spd < 0.1 and absf(angle_difference(w.ents.people[2].yaw, w.ents.view[e.id].node.transform.basis.get_euler().y)) < 0.02, "at rest, and turned with it"); leave(w)
+
+# ---------------------------------------------------------------- the ladder on its tail
+## Places where the Behemoth can stand, [where, yaw]: on the plateau or in the fields.
+func stands_(s: Sim, n: int, fields: bool, seed_: int) -> Array:
+	var r := RandomNumberGenerator.new(); r.seed = seed_; var l := []
+	while l.size() < n:
+		var at := Vector2.from_angle(r.randf() * TAU) * (r.randf_range(140, 900) if fields else r.randf_range(50, 190)); var yaw := r.randf() * TAU; var h: float = s.terrain.height(at.x, at.y); if s.terrain.is_rock(at.x, at.y) == fields: continue
+		if not [38.5, 19.0, -19.0, -38.5].any(func(k): return absf(s.terrain.height(at.x - sin(yaw) * k, at.y - cos(yaw) * k) - h) > 12.7): l.append([at, yaw])   # steeper it does not climb
+	return l
+## Puts it there, and you on the ground four metres behind its tail, looking at it. Where the tail stands in a slope: behind where the stair comes out of it.
+func set_(h: Array, to: Array) -> void:
+	var w: World = h[0]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var v: Dictionary = w.ents.view[e.id]; e.pos = to[0]; e.yaw = to[1]; e.to = to[0]; v.pos = to[0]; v.yaw = to[1]; w.ents.ride.forget(e.id); v.node.transform = w.ents.ride.sit(e.id, to[0], to[1], w.ents.TRACKS.behemoth.feet, 0.016)
+	h[5]._hull = 0; h[5]._long = 0.0; if p.on: Net.sim.let_go(h[4], p.pos)
+	p.be_held(0, 0, p.pos); behind_(h, 4.0)
+func behind_(h: Array, far: float) -> void:
+	var p: Player = h[3]; var x: Transform3D = h[0].ents.view[h[2].id].node.transform; var tie := x * Deck.LADDER; var yaw := x.basis.get_euler().y; var q := Deck.LADDER; while q.z > 20.0 and tie.y < h[0].terrain.height(tie.x, tie.z): q.z -= 0.2; q.y = Deck.stair_y(q); tie = x * q
+	p.pos = tie + Vector3(sin(yaw), 0, cos(yaw)) * far; p.pos.y = h[0].terrain.height(p.pos.x, p.pos.z); p.vel = Vector3.ZERO; p.grounded = true; p.yaw = yaw; h[5]._shy = 0.0; h[4].pos = p.pos
+## Up onto the stair and down to the ground again by walking forwards. `next` lets time pass. -> "" or what went wrong.
+func climb_(h: Array, to: Array, next: Callable, most: int, by := 0.025) -> String:
+	var w: World = h[0]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var f = h[5]; var last := p.pos; var jump := 0.0; var deep := 0.0; var n := 0; key_(KEY_W, true)
+	while n < most and not (p.on == e.id and f.q.z < 36.0 and p.grounded and not f.hangs()): last = p.pos; var dt := minf(get_process_delta_time(), 0.05) if w.is_processing() else by; await next.call(); n += 1; jump = maxf(jump, p.pos.distance_to(last) - 10.0 * dt); deep = maxf(deep, w.terrain.height(p.pos.x, p.pos.z) - p.pos.y)
+	if n >= most: return "not up: on %d, %s, gap %.1f" % [p.on, f.q if p.on else on_(w, e, p.pos), f._gap()]
+	if h[4].on != e.id: return "the host does not know"
+	if absf(p.pos.y - (w.ents.view[e.id].node.transform * Vector3(f.q.x, f._floor(f.q), f.q.z)).y) > 0.7: return "not on the stair"
+	p.yaw += PI; n = 0
+	while n < most and not (p.on == 0 and p.grounded): last = p.pos; var dt := minf(get_process_delta_time(), 0.05) if w.is_processing() else by; await next.call(); n += 1; jump = maxf(jump, p.pos.distance_to(last) - 10.0 * dt); deep = maxf(deep, w.terrain.height(p.pos.x, p.pos.z) - p.pos.y)
+	if n >= most: return "not down: %s, gap %.1f" % [f.q, f._gap()]
+	for i in roundi(0.3 / by): await next.call()
+	key_(KEY_W, false); if p.on or h[4].on: return "up again"
+	return "" if jump < 0.2 and deep < 0.6 and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 0.3 else "jump %.2f, %.2f under the ground, at last %.2f over it" % [jump, deep, p.pos.y - w.terrain.height(p.pos.x, p.pos.z)]
+## Wherever it can stand, on the plateau and in the fields, one walks up from the ground and down to it. 240 places, as fast as the machine counts.
+func test_deck_ladder_all() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var p: Player = h[3]; w.set_process(false); w.player.set_process(false); w.ents.set_process(false); var bad := []; var far := [0, 0]; key_(KEY_W, false); await frames(1)
+	var next := func() -> void: Net.sim.time += 0.025; p.tick(0.025)
+	for fields in [false, true]:
+		for to: Array in stands_(h[1], 120, fields, 7 if fields else 8):
+			key_(KEY_W, false); set_(h, to); key_(KEY_W, true); Input.flush_buffered_events(); h[5]._follow(w.ents.view[h[2].id]); if h[5]._gap() > 1.2: far[int(fields)] += 1
+			var no: String = await climb_(h, to, next, 1200); if no != "": bad.append([fields, to, no])
+	ok(bad.is_empty(), "%d of 240, first: %s" % [bad.size(), bad.slice(0, 6)]); ok(far[1] > 40, "and there the ladder is needed: %s" % [far]); w.set_process(true); leave(w)
+## The same in real time, with the ladder looked at: it hangs down to the ground and not through it.
+func ladders_(fields: bool) -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var f = h[5]; var bad := []; var next := func() -> void: Net.sim.players[2].stamp = Net.sim.time; await get_tree().process_frame
+	key_(KEY_SHIFT, true)   # running: there are many of them
+	for to: Array in stands_(h[1], 12, fields, 21 if fields else 22):
+		key_(KEY_W, false); set_(h, to); await h[6].call(func(): return false, 0.7); behind_(h, 4.0); await next.call(); var no: String = await climb_(h, to, next, 4000)
+		var x: Transform3D = w.ents.view[h[2].id].node.transform; var gap: float = f._gap(x); var end: float = f.rungs.multimesh.visible_instance_count * f.RUNG if f.rungs.visible else 0.0
+		if no == "" and (end > maxf(gap, 0.0) + 0.05 or gap > 0.8 and end < minf(gap, 44.0) - 0.45 or gap <= 0.8 and f.rungs.visible): no = "%.2f of %.2f m" % [end, gap]
+		if no != "": bad.append([to, no])
+	key_(KEY_SHIFT, false); ok(bad.is_empty(), "%d of 12, first: %s" % [bad.size(), bad.slice(0, 4)]); leave(w)
+## A picture that takes a tenth to a third of a second, in which one runs over the last step: what is left of its time counts on the ladder, not
+## all of it once more, and nobody leaps down there.
+func test_deck_ladder_slow() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var p: Player = h[3]; w.set_process(false); w.player.set_process(false); w.ents.set_process(false); var bad := []; await frames(1); key_(KEY_SHIFT, true)
+	for to: Array in stands_(h[1], 8, true, 21): for dt: float in [0.1, 0.3]: for k in 8:
+		var i := [0]; var next := func() -> void: i[0] += 1; var t := 0.004 * k + 0.004 if i[0] % 5 == 0 else dt; Net.sim.time += t; p.tick(t)   # now and then a short one, so that the last step is met at every spot
+		key_(KEY_W, false); set_(h, to); behind_(h, 4.0); key_(KEY_W, true); Input.flush_buffered_events(); h[5]._follow(w.ents.view[h[2].id])
+		var no: String = await climb_(h, to, next, 1200, 0.05); if no != "": bad.append([to, dt, no])   # nobody moves on by more than 0.05 s in one picture
+	key_(KEY_SHIFT, false); ok(bad.is_empty(), "%d of 128, first: %s" % [bad.size(), bad.slice(0, 4)]); w.set_process(true); leave(w)
+func test_deck_ladder_rock() -> void: await ladders_(false)
+func test_deck_ladder_fields() -> void: await ladders_(true)
+## On a slope the host has a friend on deck, stair and ladder where you see them, also while it drives and turns: what is offered is granted.
+func test_deck_slope() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var f = h[5]; var until: Callable = h[6]; var b: Sim.P = s.players[2]; var never := func() -> bool: return false
+	var off := 0.0; var under := 0.0; var no := []; var n := 0; var last := []
+	for to: Array in stands_(s, 400, true, 9):
+		if n >= 5: break
+		set_(h, to); f._follow(w.ents.view[e.id]); if f._gap() < 5.0 or f._gap() > 14.0: continue
+		n += 1; last = to; var gap: float = f._gap(); await until.call(never, 0.4)
+		for q: Vector3 in [Vector3(-6, Deck.Y, 8), Vector3(2.6, 12, 28.6), on_(w, e, f._tie(w.ents.view[e.id].node.transform) * Vector3(0, 1.0 - gap, f.BACK))]:
+			b.deck = q; s.hold(b, e.id, 255); b.anim = Figures.CLIMB if Deck.hangs(q) else 0; await until.call(never, 1.0); off = maxf(off, b.pos.distance_to(w.ents.people[2].at))
+		# they hang a metre over the ground, you stand before them
+		behind_(h, 1.6); s.parts.carry.rest.clear(); w.feature("carry").rest.clear(); s.parts.carry.chain.clear(); await until.call(func(): return p.target.get("use", "") == "lift", 1.0); if p.target.get("use", "") != "lift": no.append([to, p.target, p.pos.distance_to(w.ents.people[2].at)]); continue
+		p.command("use"); if b.on != -1: no.append([to, "refused"]); continue
+		s.let_go(b, p.pos)
+	ok(n == 5 and off < 0.3, "%d slopes: %.2f m from where they are seen" % [n, off]); ok(no.is_empty(), "offered and granted: %s" % [no])
+	set_(h, last); b.deck = Vector3(2.6, 0.31, 38.1); b.anim = 0; s.hold(b, e.id, 255); await until.call(never, 1.5); var end := now() + 3000
+	while now() < end:
+		var dt := get_process_delta_time(); e.yaw += 0.1 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 3.6 * dt; s.players[2].stamp = s.time; await get_tree().process_frame; under = maxf(under, b.pos.distance_to(w.ents.people[2].at))
+	ok(under < 1.5, "and while it drives and turns, but for the time in between: %.2f m" % under); leave(w)
+## The host's own friend plays a game from the ladder. Afterwards you hang there again, though the hull stands on another slope by now.
+func test_deck_back() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var l := []; var never := func() -> bool: return false
+	for to: Array in stands_(s, 400, true, 5): set_(h, to); f._follow(w.ents.view[e.id]); if f._gap() > 3.0 and f._gap() < 9.0: l.append(to); if l.size() > 1: break
+	ok(l.size() == 2, "two slopes")
+	set_(h, l[0]); behind_(h, 1.6); key_(KEY_W, true); ok(await until.call(func(): return f.hangs() and f._down < f._gap() - 0.8, 4.0), "on the ladder"); key_(KEY_W, false); await until.call(never, 0.2); ok(Deck.hangs(me.deck) and me.on == e.id, "the host has it so: %s" % me.deck)
+	s.parts.sabbath.begin(); var g: Games = s.parts.games; s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); g.time_left = 0.01; ok(await until.call(func(): return g.phase != "call" and p.on == 0, 4.0) and me.on == 0 and w.playing(), "off it, into the game"); await until.call(never, 0.3); var said: Dictionary = p.target; ok(said.get("use", "") not in ["along", "deck_bed"], "no seat is offered")
+	e.driver = 0; e.pos = l[1][0]; e.yaw = l[1][1]; e.to = e.pos; await until.call(func(): return Vector2(w.ents.view[e.id].node.position.x, w.ents.view[e.id].node.position.z).distance_to(e.pos) < 0.1, 5.0); g._over([]); ok(await until.call(func(): return p.on == e.id and f.hangs(), 3.0), "over, and on the ladder again: on %d, %s" % [p.on, f.q])
+	await until.call(never, 0.5); var tie: Transform3D = f._tie(w.ents.view[e.id].node.transform); var o := tie.affine_inverse() * p.pos; ok(p.on == e.id and me.on == e.id and Vector2(o.x, o.z).length() < 0.5 and -o.y <= f._gap() + 0.05 and me.pos.distance_to(p.pos) < 0.1, "hand on its rungs, for the host too: %s, %.2f m" % [o, me.pos.distance_to(p.pos)])
+	# the same up on the deck, and with the hull gone
+	f.put(e.id, Vector3(3, Deck.Y, 5)); s.hold(me, e.id, 255); await until.call(never, 0.3); s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); g.time_left = 0.01; await until.call(func(): return g.phase != "call" and p.on == 0, 4.0); g._over([]); ok(await until.call(func(): return p.on == e.id and f.q.distance_to(Vector3(3, Deck.Y, 5)) < 0.3, 3.0), "in the garden again: %s" % f.q)
+	s.request(1, "game_call", ["hide"]); s.request(2, "game_join", []); g.time_left = 0.01; await until.call(func(): return g.phase != "call" and p.on == 0, 4.0); s.ents.erase(e.id); s.happen("giant_lost", "", ["behemoth"]); await until.call(never, 0.4); g._over([]); ok(await until.call(func(): return not w.playing() and p.on == 0 and p.grounded and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 0.3, 3.0), "or on the ground"); leave(w)
+## One picture for the rays, over and over, without a card that can trace: what goes wrong there goes wrong in every one of them, and no
+## other test turns them on. tests/leviathan.sh rays looks at every model.
+func test_rays_frame() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var f = h[5]; var place: Array = []
+	for to: Array in stands_(s, 400, true, 5): set_(h, to); f._follow(w.ents.view[e.id]); if f._gap() > 3.0 and f._gap() < 9.0: place = to; break
+	set_(h, place); for q in [["panel", 2, 2], ["roof", 2, 2], ["turret", 0, 0], ["crate", 4, 4]]: s.parts.village.deck.put(q[0], Vector2i(q[1], q[2]), 0)
+	w._on("deck", s.parts.village.deck.rows()); s.players[2].deck = Vector3(0, Deck.Y, 5); s.hold(s.players[2], e.id, 255); s.spawn("harvester", e.pos + Vector2(60, 0)); s.spawn("thopter", e.pos + Vector2(70, 0)); s.spawn_worm(e.pos + Vector2(0, 80)).state = "circle"; s.spawn("enemy", e.pos + Vector2(20, 60), "raider").cd = 1e9
+	await h[6].call(func(): return f.rungs.visible and w.ents.view.size() > 4, 3.0); w.rt._build(); var fx: RTEffect = w.rt.fx; var n := 0
+	for i in 4: w.rt._frame(); n = fx._dy.size(); await frames(2)
+	var names: Array = fx._dy.map(func(d): return d[0]); ok(names.all(func(k): return fx.geos.has(k)), "all of it is known: %s" % [names.filter(func(k): return not fx.geos.has(k))]); for k in ["behemoth/", "panel/", "roof/", "turret/", "crate/", "ladder/", "person/", "serpent_seg/", "thopter/"]: ok(names.any(func(x): return x.begins_with(k)), "%s is traced" % k)
+	ok(n > 40 and fx._dy.all(func(d): return (d[1] as Transform3D).is_finite()), "%d parts" % n)
+	var on_it := func() -> Array: return ["panel", "roof", "crate", "ladder"].filter(func(k): return fx._dy.any(func(d): return d[0].begins_with(k + "/")))
+	for far in [180.0, 420.0]: w.player.control = false; w.player.pos = s.terrain.at(e.pos + Vector2(far, 0)); await h[6].call(func(): return false, 0.3); w.rt._frame(); ok(on_it.call() == (["panel", "roof", "crate"] if far < 200.0 else []), "%d m away the rays leave out what nobody sees: %s" % [far, on_it.call()])
+	leave(w)
+## Whoever walks past the ladder at a slant is not caught by it, whoever walks towards it is.
+func test_deck_ladder_past() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var f = h[5]; var until: Callable = h[6]; var place: Array = []; var got := []
+	for to: Array in stands_(s, 400, true, 5): set_(h, to); f._follow(w.ents.view[e.id]); if f._gap() > 5.0 and f._gap() < 9.0: place = to; break
+	for deg in [0, 10, 20, 50, 80]:
+		set_(h, place); await until.call(func(): return false, 0.4); var t: Transform3D = f._tie(w.ents.view[e.id].node.transform); var yaw := t.basis.get_euler().y; var turn := deg_to_rad(90.0 - deg); var dir := Vector3(sin(turn), 0, -cos(turn))
+		p.pos = t.origin + t.basis * (Vector3(0, 0, 0.3) - dir * 3.0); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.vel = Vector3.ZERO; p.grounded = true; p.yaw = yaw - turn; f._shy = 0.0; s.players[1].pos = p.pos
+		key_(KEY_W, true); if await until.call(func(): return p.on == e.id, 1.6): got.append(deg)
+		key_(KEY_W, false); await frames(2)
+	ok(got == [50, 80], "caught at %s degrees towards the hull" % [got]); leave(w)
+## Somebody on it while the hull drives, turns sharply, is lifted and falls: they hang on, and whoever lets go is on the ground.
+func test_deck_ladder_ride() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var b: Sim.P = s.players[2]; var never := func() -> bool: return false
+	var place: Array = []; for to: Array in stands_(s, 400, true, 5): set_(h, to); f._follow(w.ents.view[e.id]); if f._gap() > 5.0 and f._gap() < 9.0: place = to; break
+	ok(not place.is_empty(), "a tail in the air"); await until.call(never, 1.0); behind_(h, 4.0); await frames(1); ok(f.rungs.visible and f.rungs.multimesh.visible_instance_count >= 12, "it hangs there: %d" % f.rungs.multimesh.visible_instance_count)
+	key_(KEY_W, true); ok(await until.call(func(): return f.hangs() and f._down < f._gap() - 1.5, 6.0), "on it: %s" % f._down); ok(p.anim & 31 == Figures.CLIMB and p.hands() and me.on == e.id and Deck.hangs(me.deck), "hand over hand: %d %s" % [p.anim, me.deck]); key_(KEY_W, false); await until.call(never, 0.4)
+	var at: float = f._down; var off := [0.0]; var side := [0.0]; var go := func() -> void: var dt := get_process_delta_time(); e.yaw += 0.1 * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 3.6 * dt
+	var watch := func() -> bool:
+		go.call(); var t: Transform3D = f._tie(w.ents.view[e.id].node.transform); var o := t.affine_inverse() * p.pos; side[0] = maxf(side[0], Vector2(o.x, o.z - f.BACK).length()); off[0] = maxf(off[0], w.terrain.height(p.pos.x, p.pos.z) - p.pos.y); return p.on == 0
+	await until.call(watch, 3.0); ok(p.on == e.id and side[0] < 0.02 and f._slack == Vector3.ZERO and off[0] < 0.05, "it takes you along: %.3f m beside it, %.2f under the ground" % [side[0], off[0]]); ok(f._down <= at + 0.01, "and nobody climbs by themselves")
+	# who lets go
+	p.command("jump"); await frames(2); ok(p.on == 0 and me.on == 0 and not p.tumbling, "a jump lets go"); ok(await until.call(func(): return p.grounded, 4.0) and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 0.3, "to the ground")
+	# another one on it, seen from here
+	set_(h, place); await until.call(never, 0.7); behind_(h, 14.0); var tie: Transform3D = f._tie(w.ents.view[e.id].node.transform); var low: Vector3 = tie * Vector3(0, -3.0, f.BACK); b.deck = on_(w, e, low); s.hold(b, e.id, 255); b.anim = Figures.CLIMB; await until.call(never, 0.8)
+	low = to_(w, e, b.deck); ok(w.ents.people[2].at.distance_to(low) < 0.05 and w.ents.people[2].act == Figures.CLIMB, "you see them there: %s" % w.ents.people[2].at.distance_to(low))
+	# and fallen
+	s.kill_player(b); ok(b.on == 0 and b.dead > 0.0 and absf(b.pos.y - s.terrain.height(b.pos.x, b.pos.z)) < 0.3, "who falls there lies on the ground"); s.let_go(b)
+	set_(h, place); await until.call(never, 0.7); f.put(e.id, Vector3(2.6, 0.31, 38.1)); s.hold(me, e.id, 255); p.yaw += PI; key_(KEY_W, true); ok(await until.call(func(): return f.hangs() and f._down > 1.5, 4.0), "down it"); ok(f.aim(p.pos, p.fwd()).is_empty() and not s.parts.village.set_down(b, me), "nobody is set down there"); p.fling(Vector3(0, 4, 3)); key_(KEY_W, false); await frames(3); ok(p.on == 0 and p.tumbling, "struck off it"); ok(await until.call(func(): return not p.tumbling and p.grounded, 5.0), "and on the ground"); leave(w)
+## It drives slowly and turns as sharply as it can: whoever runs for the end of its stair gets on.
+func test_deck_board_turning() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var f = h[5]; var until: Callable = h[6]; var no := []
+	for way: Array in [[2.0, 0.1], [2.0, -0.1], [0.0, 0.15], [3.6, 0.0], [3.6, 0.05], [-2.0, 0.1]]:
+		key_(KEY_W, false); set_(h, [Vector2(60, 60), 0.7]); await until.call(func(): return false, 0.7); behind_(h, 5.0); key_(KEY_SHIFT, true); key_(KEY_W, true); var flick := [0, 0]
+		var run := func() -> bool:
+			var dt := get_process_delta_time(); e.yaw += way[1] * dt; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * way[0] * dt; if p.on != flick[1]: flick[0] += 1; flick[1] = p.on
+			var x: Transform3D = w.ents.view[e.id].node.transform; var to := x * (Deck.LADDER + Vector3(0, 0, -0.8)) - p.pos; if p.on == 0: p.yaw = atan2(-to.x, -to.z)
+			else: p.yaw = x.basis.get_euler().y
+			return p.on == e.id and not f.hangs() and f.q.z < 34.0
+		if not await until.call(run, 12.0): no.append([way, p.on, on_(w, e, p.pos)])
+		elif flick[0] > 2: no.append([way, "on and off %d times" % flick[0]])
+	key_(KEY_SHIFT, false); key_(KEY_W, false); ok(no.is_empty(), "%s" % [no]); leave(w)
+
+# ---------------------------------------------------------------- the village on it
+func rich_(s: Sim) -> void: for t in Data.TECHS: s.techs[t] = true
+## You build up there as on the ground: a plan where you look, in the frame of the hull, laid at once, and the host has the same.
+func test_deck_hand() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; rich_(s); for k in Data.ITEMS: s.storage[k] = 200
+	var turn := func() -> float: return (w.ents.view[e.id].node as Node3D).transform.basis.get_euler().y
+	var look := func(at: Vector3, to: Vector3) -> void: f.q = at; p.vel = Vector3.ZERO; var d := to - at - Vector3.UP * 1.58; p.yaw = turn.call() + atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length()); await frames(3)
+	await until.call(func(): return w.st.techs.size() == Data.TECHS.size(), 2.0); p.first_person = true; s.hold(me, e.id, 255); f.put(e.id, Vector3(0, Deck.Y, 6)); await frames(2)
+	p.set_build("belt1"); ok(p.build == "", "no stream up here"); p.set_build("panel"); ok(p.build == "panel", "but a wall")
+	await look.call(Vector3(0, Deck.Y, 6), Vector3(0, Deck.Y, 1.5)); ok(p.why == "" and p.path == [[Vector2i(3, 4), 1]], "where you look: %s %s" % [p.path, p.why])
+	var g: Node3D = p._ghosts[0]; var hull: Node3D = w.ents.view[e.id].node; ok(g.is_visible_in_tree() and (hull.transform.affine_inverse() * g.global_position).distance_to(Deck.AT + Vector3(7, Deck.Y + 0.02, 8)) < 0.01, "the plan lies on the deck: %s" % [hull.transform.affine_inverse() * g.global_position])
+	e.yaw += 0.5; await frames(2); await until.call(func(): return absf(angle_difference(turn.call(), e.yaw)) < 0.01); ok(absf(angle_difference(g.global_basis.get_euler().y, turn.call() + BuildView.yaw(1))) < 0.02, "and turns with it")
+	var plates: int = s.storage.plate; await look.call(Vector3(0, Deck.Y, 6), Vector3(0, Deck.Y, 1.5)); p._press(); p._release(); var part: Deck = s.parts.village.deck; ok(part.pieces() == 1 and f.deck.rows() == part.rows() and s.storage.plate == plates - 2, "it stands, and is paid for"); ok(p.doing == Figures.PLACE, "a hand that sets it down")
+	await look.call(Vector3(0, Deck.Y, 6), Vector3(0, Deck.Y, 1.5)); ok(p.why == "Something is already here", "not twice: " + p.why)
+	await look.call(Vector3(0, Deck.Y, 6), Vector3(-2, Deck.Y, 1.5)); p._press(); await look.call(Vector3(0, Deck.Y, 6), Vector3(-6, Deck.Y, 1.5)); ok(p.path.size() == 3, "a line: %s" % [p.path]); p._release(); ok(part.pieces() == 4, "of walls")
+	p.set_build("roof"); await look.call(Vector3(0, Deck.Y, 4.2), Vector3(0, Deck.Y + 4, 0.6)); ok(p.why == "" and p.path == [[Vector2i(3, 3), 0]], "a roof is laid over your head: %s %s" % [p.path, p.why]); p._press(); p._release(); ok(part.pieces() == 5, "it holds")
+	p.set_build("crate"); await look.call(Vector3(0, Deck.Y, 6), Vector3(5.6, Deck.Y, 9)); ok(p.path[0][0].x <= 5 and p.path.size() == 1 and p.why == "", "a chest covers four tiles: %s %s" % [p.path, p.why]); p._press(); p._release(); var chest: Factory.B = part.of("crate")[0]
+	await look.call(Vector3(0, Deck.Y, 6), Vector3(9, Deck.Y, 6)); ok(p.why == "Off the deck" and not (p.ghost_mat.get_shader_parameter("col") as Color).b > 0.5, "beside it nothing stands: " + p.why); await look.call(Vector3(0, Deck.Y, 6), Vector3(0, Deck.Y + 3, -9)); ok(p.why == "Too far away" and not p._ghosts[0].visible, "nor in the sky")
+	# what one can use
+	p.set_build(""); me.pack = {plate = 7}; w.my_stat()[3] = {plate = 7}; await look.call(Vector3(0, Deck.Y, 6), Deck.place(chest) + Vector3.UP * 0.6); ok(p.target.get("text", "") == "Unload pack", "into the chest: %s" % p.target); p.command("use"); ok(chest.data.chest == {plate = 7} and me.pack.is_empty(), "there it lies")
+	await until.call(func(): return w.pack_load() == 0, 2.0); await frames(2); ok(p.target.get("text", "") == "Treasure chest   7 / 400" and not p.target.has("use"), "and you see how much: %s" % p.target)
+	s.request(1, "deck_build", ["mast", Vector2i(1, 5), 0]); await look.call(Vector3(0, Deck.Y, 6), Vector3(-4, Deck.Y + 1.5, 4.4)); ok(p.target.get("text", "") == "Open the market", "the mast: %s" % p.target); p.command("use"); ok(w.hud.win != null and w.hud.tab == "market", "it opens: %s %s" % [w.hud.tab, w.hud.win]); w.hud.close()
+	# the menu has only what may stand here
+	w.hud.open("build"); await frames(20); var cards: int = w.hud.win.find_children("*", "Button", true, false).filter(func(b): return b.custom_minimum_size.y > 150.0).size(); var says: Array = w.hud.win.find_children("*", "Label", true, false).map(func(l): return l.text); ok(cards == Deck.kinds().size() and "7 / 60" in says, "%d cards, %s" % [cards, says.slice(0, 5)]); w.hud.close()
+	# and away again
+	p.command("remove"); ok(p.removing, "to take down"); await look.call(Vector3(0, Deck.Y, 6), Deck.place(chest) + Vector3.UP * 0.6); ok(p.target.get("b") == f.deck.piece(chest.id), "what you look at: %s" % p.target); var back: int = s.storage.plate; p._press(); ok(part.piece(chest.id) == null and f.deck.piece(chest.id) == null and s.storage.plate == back + 27, "gone, with what lay in it, %d" % (s.storage.plate - back))
+	p.command("remove"); ok(not p.removing, "enough"); p.set_build("panel"); f.q = Vector3(9.9, Deck.Y, 2.6); p.pos = to_(w, e, f.q); f._leave(); await frames(2); ok(p.on == 0 and p.build == "panel" and p._ghosts.all(func(x): return x.get_parent() == w), "a wall in hand is one on the ground too"); p.set_build("belt1")
+	p.pos = to_(w, e, Vector3(0, Deck.Y + 0.4, 6)); p.vel = Vector3.ZERO; p.grounded = false; ok(await until.call(func(): return p.decked()), "back on it"); await frames(2); ok(p.build == "" and p._ghosts.is_empty(), "a stream is put away: %s, %d" % [p.build, p._ghosts.size()]); leave(w)
+## What is drawn: every kind in its place on the hull, growing, turning, opening, and gone with what carries it.
+func test_deck_drawn() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var hull: Node3D = w.ents.view[e.id].node; var never := func() -> bool: return false
+	ok(f.view.traced().is_empty() and f.view.get_children().all(func(n): return not n.visible), "nothing yet"); var nodes: int = f.view.get_child_count(); var i := 0; var kinds := Deck.kinds()
+	for k: String in kinds: f.on("dadd", [100 + i, k, Vector2i(i % 3 * 2, i / 3 * 2), i % 4 if Data.BUILDINGS[k].kind != "shell" else i % 2, 2, 1]); i += 1
+	await frames(1); ok(f.deck.pieces() == kinds.size() and f.view.young.size() == kinds.size(), "one of each, growing"); await until.call(never, 0.6); ok(f.view.young.is_empty() and f.view.get_child_count() == nodes, "grown, and no node more"); hull = w.ents.view[e.id].node
+	var rows: Array = f.view.traced(); var known := {}; for k in kinds: for x in Mats.model(k): known[k + "/" + x.name] = x.xf
+	ok(rows.size() == known.size() and rows.all(func(r): return known.has(r[0])), "for the rays: %d of %d" % [rows.size(), known.size()])
+	var flat := func(b: Factory.B) -> Transform3D: return w.builds.piece_at(b.type, b.pos, b.rot, 0.0) if b.kind == "shell" else Transform3D(Basis(Vector3.UP, BuildView.yaw(b.rot)), Vector3(b.center().x, 0, b.center().y))
+	for b: Factory.B in f.deck.fac.all.values():
+		if b.id <= Deck.FLOORS: continue
+		for x in Mats.model(b.type):
+			var to: Transform3D = hull.global_transform * Transform3D(Basis(), Deck.AT + Vector3.UP * Deck.Y) * flat.call(b) * x.xf; var r: Array = rows.filter(func(q): return q[0] == b.type + "/" + x.name); ok(r.size() == 1 and r[0][1].is_equal_approx(to), "%s stands as on the ground, on the hull" % b.type)
+	# many pieces that come at once are drawn once, and only the kinds that changed
+	var other: MultiMesh = f.view.sets.bed.nodes[0].multimesh; var walls: MultiMesh = f.view.sets.wall.nodes[0].multimesh; var was := other.get_instance_transform(0); other.set_instance_transform(0, Transform3D.IDENTITY); var room := [Vector2i(6, 0), Vector2i(6, 1), Vector2i(6, 2)]
+	for x in 3: f.on("dadd", [200 + x, "wall", room[x], 0, 2, 1])
+	ok(walls.visible_instance_count == 1, "not one by one"); await frames(1); ok(walls.visible_instance_count == 4 and other.get_instance_transform(0) == Transform3D.IDENTITY, "in the next picture, and beds are left alone: %d" % walls.visible_instance_count)
+	other.set_instance_transform(0, was); f.on("ddel", [200, 201, 202]); await until.call(never, 0.4); ok(walls.visible_instance_count == 1, "gone again")
+	# an eye turns to what it struck
+	var eye: Factory.B = f.deck.of("turret")[0]; var prey: Vector3 = to_(w, e, Deck.place(eye) + Vector3(-20, -14, -6)); f.on("dshot", [eye.id, prey]); ok(not w.fx.beams.any(func(q): return q[1] > 0.0), "it turns first"); ok(await until.call(func(): return w.fx.beams.any(func(q): return q[1] > 0.0), 1.0), "and strikes")
+	var ray: Transform3D = w.fx.beams.filter(func(q): return q[1] > 0.0)[0][0].transform; var ends := [ray.origin - ray.basis.y * 0.5, ray.origin + ray.basis.y * 0.5]; ok(ends[1].distance_to(prey) < 0.1 and on_(w, e, ends[0]).distance_to(Deck.place(eye) + Vector3.UP * 1.7) < 2.2, "from its muzzle to there: %s" % [ends]); var d: Vector3 = on_(w, e, ends[0]) - Deck.place(eye); ok(Vector2(d.x, d.z).normalized().dot(Vector2(-20, -6).normalized()) > 0.97, "which looks that way")
+	# a door
+	var door: Factory.B = f.deck.fac.all.values().filter(func(x): return x.type == "door")[0]; var o: Vector3 = f.view.at[door.id].origin; ok(f.view.doors[door.id].g < 0.5, "shut"); s.hold(me, e.id, 255); f.put(e.id, o + Vector3(1.4, 0, 0.6)); ok(await until.call(func(): return f.view.doors[door.id].g > 0.5, 2.0), "it opens for you"); f.q = o + Vector3(0, 0, 7); ok(await until.call(func(): return f.view.doors[door.id].g < 0.5, 2.0), "and shuts behind you")
+	f.on("ddel", [100, 101]); ok(f.view.traced().size() < rows.size(), "taken down"); f.on("deck", []); ok(f.view.traced().is_empty(), "the village fell"); f.on("dadd", [300, "wall", Vector2i(1, 1), 0, 2, 1]); await frames(2); ok(not f.view.traced().is_empty(), "again one"); s.let_go(me, s.terrain.at(Vector2.ZERO)); s.ents.erase(e.id); ok(await until.call(func(): return not w.ents.view.has(e.id)), "the Behemoth is gone"); await frames(2); ok(f.view.traced().is_empty() and not f.view.visible, "and with it what it bore"); leave(w)
+## As a guest: at once, and the host has the last word.
+func test_deck_guess() -> void:
+	var w := world(true); await frames(2); var f = w.feature("village"); var g := w.guess; var sim: Sim = Net.sim; Net.sim = null; var had: int = w.st.storage.plate; var n: int = f.deck.pieces(); var ids := func() -> Array: return f.deck.rows().map(func(r): return r[0])
+	g.act("deck_build", ["wall", Vector2i(1, 1), 0]); ok(f.deck.pieces() == n + 1 and ids.call()[-1] >= Guess.TEMP and w.st.storage.plate < had, "it stands at once"); var cost: int = had - w.st.storage.plate; g.act("deck_build", ["wall", Vector2i(1, 1), 0]); ok(f.deck.pieces() == n + 1 and w.st.storage.plate == had - cost, "once")
+	w._on("dadd", [71, "wall", Vector2i(1, 1), 0, 1, Net.sent - 1]); ok(ids.call() == [71], "the host's takes its place: %s" % [ids.call()]); g.caught_up(Net.sent); ok(ids.call() == [71], "and stays")
+	g.act("deck_line", ["wall", [[Vector2i(3, 1), 0], [Vector2i(4, 1), 0]]]); ok(f.deck.pieces() == 3, "a line"); w._on("dadd", [72, "wall", Vector2i(3, 1), 0, 2, 9]); ok(f.deck.pieces() == 3, "somebody else was faster"); g.caught_up(Net.sent - 1); ok(f.deck.pieces() == 3, "not answered yet"); g.caught_up(Net.sent); ok(ids.call() == [71, 72], "refused: gone again")
+	g.act("deck_remove", [72]); ok(ids.call() == [71], "taken down at once"); g.caught_up(Net.sent); ok(ids.call() == [71, 72], "the host will not: it is back"); g.act("deck_remove", [72]); w._on("ddel", [72]); g.caught_up(Net.sent); ok(ids.call() == [71], "now it is gone")
+	g.act("deck_build", ["wall", Vector2i(5, 5), 0]); var temp: int = ids.call()[-1]; var asked := Net.sent; g.act("deck_remove", [temp]); ok(ids.call() == [71] and Net.sent == asked, "taken back before the host has heard of it"); w._on("dadd", [73, "wall", Vector2i(5, 5), 0, 1, asked]); ok(ids.call() == [71] and Net.sent == asked + 1, "so it is asked to when it has a number: %s" % [ids.call()])
+	w._on("ddel", [73]); g.act("deck_build", ["wall", Vector2i(6, 6), 0]); g.act("deck_remove", [ids.call()[-1]]); g.caught_up(Net.sent); g.act("deck_build", ["wall", Vector2i(6, 6), 0]); w._on("dadd", [75, "wall", Vector2i(6, 6), 0, 1, Net.sent]); ok(ids.call() == [71, 75], "a refusal is forgotten: %s" % [ids.call()]); w._on("ddel", [75])
+	w._on("dadd", [74, "crate", Vector2i(2, 6), 0, 2, 1]); w.my_stat()[3] = {plate = 390, gear = 30}; g.act("deck_load", [74]); ok(f.deck.piece(74).data.chest.values().reduce(func(a, b): return a + b, 0) == 400 and w.pack_load() == 20, "a chest takes 400: %s" % [w.my_stat()[3]]); ok(g._temps.is_empty(), "nothing left over"); Net.sim = sim; leave(w)
 ## Head and tail change places, up to 14 m apart: whoever holds the reins glides there, over the ground and without being turned round.
 ## The page of a stop that is still a guess: what is clicked there waits for the number the host gives it.
+## The host says nothing while it is one, as on a line. What you ask goes through Net: only then is its word known to be older than yours.
 func _asked_early(w: World, s: Sim, f, new: int, pump: Callable) -> void:
 	var b: Factory.B = w.fac.all[new]; var guess := Guess.TEMP + 7; var row := [guess, b.type, b.pos, b.rot, b.hp, "", ""]; var press := func(t: String) -> void: for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.text == t: q.pressed.emit(); return
-	var part = s.parts.chariots; w.gone(new, false, true); f.stops.erase(new); w.placed(row, true); f.open(guess); await frames(2); ok(f.at == guess and w.hud.win != null, "the page of a stop nobody has confirmed"); var sent := Net.sent
+	var part = s.parts.chariots; Net.hold = true; w.gone(new, false, true); f.stops.erase(new); w.placed(row, true); f.open(guess); await frames(2); ok(f.at == guess and w.hud.win != null, "the page of a stop nobody has confirmed"); var sent := Net.sent
 	press.call("Unload"); await frames(2); press.call("Rotate"); await frames(2); ok(Net.sent == sent and part.stops[new].mode == 0 and f.stops[guess][1] == 1, "asks nobody yet, and shows what was chosen: %s" % [f.stops])
-	w.gone(guess, false, true); row[0] = new; w.placed(row, true); await frames(3); ok(f.at == new and not f.stops.has(guess) and f.stops[new][1] == 1, "the page goes on with the real number: %d %s" % [f.at, f.stops]); await pump.call(30)
+	w.gone(guess, false, true); row[0] = new; w.placed(row, true); Net.hold = false; Net._ts = 1.0; await frames(3); ok(f.at == new and not f.stops.has(guess) and f.stops[new][1] == 1, "the page goes on with the real number, whatever the host says before it has heard of it: %d %s" % [f.at, f.stops]); await pump.call(30)
 	ok(part.stops[new].mode == 1 and f.stops[new][1] == 1 and s.fac.all[new].rot == (row[3] + 1) % 4, "and the host has heard both: %s %d" % [part.stops[new], s.fac.all[new].rot]); w.hud.close()
 	guess += 1; f._new[guess] = Vector2i(1, 1); f.stops[guess] = ["", 0, ""]; sent = Net.sent; f._ask("stop_set", [guess, "", 1, ""]); f._ask("chariot_orders", [f.list.keys()[0], [[new, 2, 30], [guess, 0, 30]]]); await frames(2); ok(not f.stops.has(guess) and f._later.is_empty() and Net.sent == sent + 1, "one that was refused is asked nothing, the rest goes out"); await pump.call(30); ok(part.list[0].orders == [[new, 2, 30]], "without it: %s" % [part.list[0].orders])
 	guess += 1; var c: int = f.list.keys()[0]; f._new[guess] = Vector2i(1, 1); sent = Net.sent; f._ask("chariot_orders", [c, [[new, 2, 30], [guess, 0, 30]]]); f._ask("chariot_orders", [c, [[new, 1, 30]]]); ok(f._later.is_empty() and Net.sent == sent + 1, "newer orders take the place of those that wait"); await pump.call(30); ok(part.list[0].orders == [[new, 1, 30]], "and stay: %s" % [part.list[0].orders])
 	guess += 1; f._new[guess] = Vector2i(1, 1); f._ask("stop_set", [guess, "", 1, ""]); f._named(); ok(not f.stops.has(guess) and f._later.is_empty(), "one that is taken down does not come back for a moment")
-	s.request(1, "chariot_orders", [c, []]); await pump.call(12)
+	Net.send("chariot_orders", [c, []]); await pump.call(12)
 ## What the window and the row of keys say of limits nobody can see.
 func _told_why(w: World, f, id: int) -> void:
 	var says := func(t: String) -> bool: return w.hud.win.find_children("*", "Label", true, false).any(func(l): return l.text == t and l.is_visible_in_tree())
@@ -312,10 +709,10 @@ func _told_why(w: World, f, id: int) -> void:
 		Pad.on = on; w.hud._hint(); var t: String = w.hud.hint.text; ok("turn round" in t and "choose the way" in t and "{auto} orders" in t and "{use} get out" in t, "all one can do at the reins: %s" % t); ok(w.hud.hint._rows.size() == 1, "in one line")
 	Pad.on = was; w.hud._hint(); for i in [0, 3, 8]: ok(Voice._room(0, 7, i) == 0, "voices on seat %d are not muffled" % i)
 func _turned_round(s: Sim, w: World, f, id: int) -> void:
-	var p: Player = w.player; for i in 3: s.request(1, "chariot_cart", [id, 1])
+	var p: Player = w.player; for i in 3: Net.send("chariot_cart", [id, 1])
 	for i in 30: Net._process(0.05); await get_tree().process_frame
-	p.yaw = 0.7; var from := p.pos; var last := from; var most := 0.0; var low := INF; var seen := false; f._rails().turn(id); var end := Time.get_ticks_msec() + 8000; var then: float = f._clock
-	while Time.get_ticks_msec() < end and not (seen and f._turned.is_empty()):
+	p.yaw = 0.7; var from := p.pos; var last := from; var most := 0.0; var low := INF; var seen := false; f._rails().turn(id); var then: float = f._clock; var end := then + 8.0
+	while f._clock < end and not (seen and f._turned.is_empty()):
 		await get_tree().process_frame; most = maxf(most, p.pos.distance_to(last) / maxf(f._clock - then, 1.0 / 60.0) / 60.0); last = p.pos; then = f._clock; low = minf(low, p.pos.y - w.terrain.height(p.pos.x, p.pos.z)); if f._turned.has(id): seen = true
 	ok(seen and last.distance_to(from) > 5.0, "it turned, and the reins are %.1f m from where they were" % last.distance_to(from)); ok(most < 0.75, "at most 0.75 m in a sixtieth of a second: %.2f" % most); ok(low > 0.4, "never in the ground: %.2f" % low); ok(absf(angle_difference(p.yaw, 0.7)) < 0.01, "you look where you looked: %.2f" % p.yaw)
 	ok(f._wall.multimesh.visible_instance_count == 0, "and the fire is out")
@@ -341,7 +738,7 @@ func test_chariot_overhead() -> void:
 	await get_tree().create_timer(2.5).timeout; ok(n < 600 and high.call(0) < 0.5 and high.call(1) < 0.5 and f._was[up][0] != "fly" and not f._whirls[0].emitting, "down again: %.1f m" % high.call(0))
 	# taken apart while it is seen up there, in the fire of a turn: nothing of it stays
 	while s.ents[up].state == "fly": Net._process(0.05)
-	await frames(2); var end := Time.get_ticks_msec() + 8000; while Time.get_ticks_msec() < end and f._rails().height(up, 1) < 5.4: var x: PackedFloat32Array = f._rails().row(up); f._rails().hear(up, int(x[5]), x[0], 0.0, true); await get_tree().process_frame
+	await frames(2); var end := now() + 8000; while now() < end and f._rails().height(up, 1) < 5.4: var x: PackedFloat32Array = f._rails().row(up); f._rails().hear(up, int(x[5]), x[0], 0.0, true); await get_tree().process_frame
 	ok(high.call(0) > 5.0 and f._whirls[0].emitting, "up once more"); ok(f._twist.multimesh.visible_instance_count == 2, "a whirl of fire under each car"); var r: PackedFloat32Array = f._stood[up].duplicate(); r[4] += PI; f._stood[up] = r; await frames(3)
 	ok(f._turned.has(up) and f._turned[up].walls.all(func(x): return x.y > 5.0), "what turns up there burns up there: %s" % [f._turned.get(up, {}).get("walls", [])]); s.request(1, "chariot_away", [up]); await pump.call(3, true); await frames(3)
 	ok(not s.ents.has(up) and not f._whirls[0].emitting and f._wall.multimesh.visible_instance_count + f._twist.multimesh.visible_instance_count == 0 and f._rein.multimesh.visible_instance_count == 2, "gone, and its fire with it. One with reins is left: %d" % f._rein.multimesh.visible_instance_count); leave(w)
@@ -353,16 +750,21 @@ func test_chariot_whirl_ends() -> void:
 	l[0].orders = [[b.id, 2, 60]]; l[1].orders = [[a.id, 2, 60]]; var n := 0; while n < 1200 and not l.any(func(r): return s.ents[r.id].state == "fly"): Net._process(0.05); n += 1
 	for i in 30: Net._process(0.05)
 	var up: int = l.filter(func(r): return s.ents[r.id].state == "fly").map(func(r): return r.id).pop_back() if n < 1200 else 0; ok(up > 0, "one is up"); if not up: leave(w); return
-	w.free(); var at: Vector2 = s.ents[up].pos + Vector2(0, 14); s.players[1].pos = Vector3(at.x, 0, at.y); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); var f = w.feature("chariots")
+	w.free(); var at: Vector2 = s.ents[up].pos + Vector2(0, 14); s.players[1].pos = Vector3(at.x, 0, at.y); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); var f = w.feature("chariots"); Net.set_process(false)   # from here on the host goes on only when it is told to, however slow this machine is
 	var fires := func() -> Array: return [f._twist.multimesh.visible_instance_count, int(f._whirls[0].emitting) + int(f._whirls[1].emitting)]
-	var hold := func(ids: Array) -> void: var end := Time.get_ticks_msec() + 1500; while Time.get_ticks_msec() < end: for id: int in ids: var x: PackedFloat32Array = f._rails().row(id); f._rails().hear(id, int(x[5]), x[0], 0.0, true); await get_tree().process_frame
-	await hold.call([up]); ok(f._rails().height(up, 0) > 5.0 and fires.call() == [2, 1], "who joins sees it up there: %s" % [fires.call()])
-	await hold.call([l[0].id, l[1].id]); ok(fires.call() == [4, 2], "two at once, a whirl under each car: %s" % [fires.call()])
+	var hold := func(ids: Array, done: Callable) -> void: var k := 0; while k < 400 and not done.call(): k += 1; for id: int in ids: var x: PackedFloat32Array = f._rails().row(id); if x: f._rails().hear(id, int(x[5]), x[0], 0.0, true); await get_tree().process_frame
+	for i in 10: Net._process(0.05); await get_tree().process_frame
+	await hold.call([up], func(): return f._rails().height(up, 0) > 5.0 and fires.call() == [2, 1]); ok(f._rails().height(up, 0) > 5.0 and fires.call() == [2, 1], "who joins sees it up there: %s" % [fires.call()])
+	await hold.call([l[0].id, l[1].id], func(): return fires.call() == [4, 2]); ok(fires.call() == [4, 2], "two at once, a whirl under each car: %s" % [fires.call()])
 	var p: Player = w.player; var back := p.pos; p.pos = w.terrain.at(Vector2(back.x, back.z + 340.0)); await frames(4); ok(w.cam_pos().distance_to(back) > 310.0 and fires.call() == [0, 0], "from far off none: %s" % [fires.call()]); p.pos = back; await frames(4)
-	n = 0; while n < 600 and s.ents[up].state != "fly": Net._process(0.05); n += 1
+	var other: int = l.filter(func(r): return r.id != up)[0].id; var way: float = signf(s.ents[other].pos.x - s.ents[up].pos.x)   # right above the other it would hang there until there is track again
+	n = 0; while n < 600 and (s.ents[up].pos.x - s.ents[other].pos.x) * way < 4.0: Net._process(0.05); n += 1
+	ok(s.ents[up].state == "fly", "past the other, and still in the air")
 	for x in range(10, 83): var t: Factory.B = s.fac.at(Vector2i(x, 40)); if t: s._kill_building(t, true)
 	n = 0; while n < 1200 and l.any(func(r): return s.ents[r.id].state == "fly"): Net._process(0.05); n += 1; if n % 10 == 0: await get_tree().process_frame
-	ok(n < 1200, "no track, so it came down"); await get_tree().create_timer(2.5).timeout; ok(fires.call() == [0, 0] and f._rails().height(up, 0) == 0.0, "and its fire is out: %s" % [fires.call()]); leave(w)
+	ok(n < 1200, "no track, so it came down"); n = 0; while n < 400 and not (fires.call() == [0, 0] and f._rails().height(up, 0) == 0.0): Net._process(0.05); n += 1; await get_tree().process_frame
+	Net.set_process(true)
+	ok(fires.call() == [0, 0] and f._rails().height(up, 0) == 0.0, "and its fire is out: %s" % [fires.call()]); leave(w)
 ## On the day of rest, and while its fire burns low, a chariot under your reins stays where the host has it, and the screen says for how long.
 func test_chariot_reins_rest() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var c = s.parts.chariots; var f = w.feature("chariots"); var p: Player = w.player; s.credits = 1e7; s.raid_t = 1e9; var pump := func(k: int) -> void: for i in k: Net._process(0.05); if i % 5 == 0: await get_tree().process_frame
@@ -380,17 +782,17 @@ func test_chariot_reins_rest() -> void:
 func test_chariots_seen() -> void:
 	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("chariots"); var p: Player = w.player; var from := Vector2i(20, 40); var pump := func(k: int) -> void: for i in k: Net._process(0.05); await get_tree().process_frame
 	s.credits = 1e7; p.pos = w.terrain.at(Vector2(60, 86)); s.players[1].pos = p.pos; ok(f.page().is_empty(), "no page before there is anything")
-	s.request(1, "line", ["track", range(20).map(func(x): return [from + Vector2i(x, 0), 0])]); s.request(1, "line", ["track", range(1, 5).map(func(y): return [from + Vector2i(9, y), 1])]); s.request(1, "build", ["stop", from + Vector2i(2, -4), 1]); s.request(1, "build", ["beacon", from + Vector2i(14, 0), 0]); await pump.call(30)   # what is yours comes once a second
+	Net.send("line", ["track", range(20).map(func(x): return [from + Vector2i(x, 0), 0])]); Net.send("line", ["track", range(1, 5).map(func(y): return [from + Vector2i(9, y), 1])]); Net.send("build", ["stop", from + Vector2i(2, -4), 1]); Net.send("build", ["beacon", from + Vector2i(14, 0), 0]); await pump.call(30)   # what is yours comes once a second
 	var shapes := {}; for b: Factory.B in w.fac.all.values(): if b.kind in Factory.RAILS: var k: String = w.builds.shape(b); shapes[k] = shapes.get(k, 0) + 1
 	ok(shapes == {track = 20, track_end = 3, track_switch = 1}, "a line, three ends and a switch: %s" % shapes); ok(f.stops.size() == 1, "the stop has a name: %s" % f.stops)
 	if f.stops.is_empty(): leave(w); return
-	s.request(1, "chariot_buy", [f.stops.keys()[0]]); await pump.call(30); ok(f.list.size() == 1, "one chariot: %s" % f.list); if f.list.is_empty(): leave(w); return
+	Net.send("chariot_buy", [f.stops.keys()[0]]); await pump.call(30); ok(f.list.size() == 1, "one chariot: %s" % f.list); if f.list.is_empty(): leave(w); return
 	var id: int = f.list.keys()[0]; ok(f._mm.map(func(m): return m.multimesh.visible_instance_count).slice(0, 6) == [1, 2, 2, 8, 1, 2], "a car, two horses with four legs each, a cart, four wheels: %s" % [f._mm.map(func(m): return m.multimesh.visible_instance_count)])
 	for n in [0, 1, 8]: var x: Transform3D = f.seat(id, n); ok(x.is_finite() and absf(x.origin.z - 81.0) < 1.0 and x.origin.y > w.terrain.height(x.origin.x, x.origin.z), "seat %d is on the track: %s" % [n, x.origin])
 	p.pos = f.seat(id, 8).origin + Vector3(0, 0, 2.5); s.players[1].pos = p.pos; ok(f.use({use = "chariot", id = id, seat = 8}) and p.on == id and f.mine() == id, "at the reins at once"); await pump.call(6); ok(p.on == id, "and the host agrees")
 	ok(f.command("auto") and w.hud.tab == "chariots" and f.at == id, "its page"); await frames(3); f._adding = true; f._again(); await frames(3); ok(is_instance_valid(w.hud.win), "choosing a stop"); f._show(f.stops.keys()[0]); await frames(3); ok(is_instance_valid(w.hud.win) and f.at != id, "the stop's page"); w.hud.close()
-	var had: Array = s.fac.all.keys(); s.request(1, "build", ["stop", from + Vector2i(12, -4), 1]); var new: int = s.fac.all.keys().filter(func(q): return not had.has(q))[0]; for i in 20: if not w.fac.all.has(new): await pump.call(1)
-	f.stops.erase(new); f.open(new); await frames(3); ok(f.at == new and is_instance_valid(w.hud.win) and w.hud._making.win.get_meta("first").get_child(0).get_child(1).text == Data.BUILDINGS.stop.name, "a stop that has no name yet shows its own page"); await pump.call(30); ok(f.at == new and f.stops[new][0] in Data.STOP_NAMES, "and keeps it: %s" % f.stops); w.hud.close()
+	var had: Array = s.fac.all.keys(); Net.send("build", ["stop", from + Vector2i(12, -4), 1]); var new: int = s.fac.all.keys().filter(func(q): return not had.has(q))[0]; for i in 20: if not w.fac.all.has(new): await pump.call(1)
+	Net.hold = true; f.stops.erase(new); f.open(new); await frames(3); Net.hold = false; ok(f.at == new and is_instance_valid(w.hud.win) and w.hud._making.win.get_meta("first").get_child(0).get_child(1).text == Data.BUILDINGS.stop.name, "a stop that has no name yet shows its own page"); await pump.call(30); ok(f.at == new and f.stops[new][0] in Data.STOP_NAMES, "and keeps it: %s" % f.stops); w.hud.close()
 	await _asked_early(w, s, f, new, pump)
 	await _told_why(w, f, id)
 	var knew := [f.list.size(), f.stops.size(), f.at]; f.rehearse(true); ok(f.list.size() == 1 and f.stops.size() == 1 and f._sham != null, "something to show behind the loading cover"); w.hud.rehearse("chariots"); f.rehearse(false); ok(knew == [f.list.size(), f.stops.size(), f.at] and f._sham == null and w.hud.win == null, "and nothing of it stays: %s" % [knew])

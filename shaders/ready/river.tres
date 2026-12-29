@@ -1,7 +1,9 @@
-[gd_resource type="ShaderMaterial" format=3]
+[gd_resource type="ShaderMaterial" format=4]
 
 [ext_resource type="Shader" path="res://shaders/river.gdshader" id="1_i4h4d"]
 
 [resource]
 render_priority = 0
 shader = ExtResource("1_i4h4d")
+shader_parameter/blood = 0.0
+shader_parameter/healed = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)

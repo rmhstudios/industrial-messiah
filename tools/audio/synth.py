@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|choir|murmur]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -235,6 +235,25 @@ def silver():
     for i in range(20):
         a = int((.10 + 1.1*(i/19)**.62)*SR); d = .22; t = T(d); q = R.uniform(.92, 1.08); x = (np.sin(TAU*3100*q*t) + .6*np.sin(TAU*5200*q*R.uniform(.98, 1.02)*t))*np.exp(-t*28)*np.minimum(t/.0006, 1)*R.uniform(.35, .75); o[a:a + len(x)] += x*.5
     save('silver', verb(o, .8, .3)[:int(1.6*SR)], .5); R = keep
+def beasts():
+    """The eight kinds of the garden, each with a small soft voice in D or A, and the moment one of them gets its name: a page turns under three bells.
+    Nothing here may frighten: the lion only breathes out."""
+    global R; keep, R = R, np.random.default_rng(219)
+    def throat(f, form, soft=900):   # a voiced tone along the curve f, through a throat of these formants
+        p = np.cumsum(f)/SR; src = 2*(p % 1) - 1; return filt(src, None, soft)*.4 + sum(filt(src, v*.82, v*1.2)*a for v, a in form)
+    def shape(d, a, r): t = T(d); return np.clip(t/a, 0, 1)*np.clip((d - t)/r, 0, 1)**1.4
+    def out(n, x, d, room, wet, peak): x = verb(x, room, wet, 3600)[:int(d*SR)]; x *= np.clip((d - T(d))/.25, 0, 1)[:, None]; save(n, x, peak)
+    d = .55; t = T(d); shake = .5 + .5*np.sin(TAU*8.5*t); f = 440*(1 + .02*shake)*(1 + .05*np.sin(np.pi*np.clip(t/d, 0, 1)) - .09*np.clip((t - .38)/.17, 0, 1)); out('lamb', throat(f, ((880, .8), (1750, .5)))*shape(d, .05, .22)*(.55 + .45*shake) + breathe(d, 1200, 4000, .2)*.10, .9, .8, .2, .34)
+    d = 1.0; t = T(d); f = 146.8*(1 + .5*np.sin(np.pi*np.clip(t/d, 0, 1))**2*.35); out('hart', throat(f, ((430, 1.), (900, .35)), 600)*shape(d, .22, .5)*(.8 + .2*wobble(d, 9)) + breathe(d, 300, 1500, .35)*.22, 1.5, 1.6, .32, .34)
+    d = .20; t = T(d); yip = lambda k: throat(587.3*k*(1 + .32*np.sin(np.pi*t/d)**1.5), ((1200, .6), (2300, .25)), 1500)*shape(d, .025, .13) + breathe(d, 1500, 5000, .2)*.12; out('fox', mix(.62, (0, yip(.75)*.7), (.24, yip(1.))), .9, .8, .2, .30)
+    d = .07; t = T(d); sniff = lambda k: breathe(d, 1800*k, 5200*k, .3) + .25*np.sin(TAU*880*k*t)*np.sin(np.pi*t/d)**2; out('hare', mix(.55, *[(i*.105 + .02*(i > 2), sniff(1 + .06*(i % 2))*(1 - .14*i)) for i in range(5)]), .6, .4, .12, .20)
+    def coo(d, f, a): t = T(d); r = 1 + .10*np.sin(TAU*21*t); g = f*(1 + .10*np.sin(np.pi*t/d)**2); p = np.cumsum(g)/SR; return (np.sin(TAU*p) + .22*np.sin(TAU*p*2 + .6) + .06*np.sin(TAU*p*3))*r*np.sin(np.pi*t/d)**1.2*a + breathe(d, 400, 1300, .4)*.05*a
+    out('dove', mix(1.3, (0, coo(.24, 440, .6)), (.27, coo(.52, 587.3, 1.)), (.86, coo(.36, 440, .7))), 1.6, 1.1, .24, .34)
+    reed = lambda f: mix(.16, (0, wood(.14, f, 44, 5)*.9), (.004, filt(throat(np.full(int(.10*SR), f*.5), ((f*1.9, .8),), 1100)*env(.10, .003, None, 2.4), 200, 3000)*.8)); out('raven', mix(.6, (0, reed(587.3)), (.21, reed(440)*.85)), 1.0, .9, .22, .36)
+    d = 1.15; t = T(d); up = t < .42; f = np.where(up, 293.7, 220.)*(1 + .012*np.sin(TAU*11*t)); a = np.exp(-((t - .20)/.14)**2)*.42 + np.exp(-((t - .70)/.24)**2); out('ass', throat(f, ((520, 1.), (1150, .45)), 700)*a + breathe(d, 500, 2200, .12)*.35*(t < .4), 1.5, 1.1, .24, .34)
+    d = 1.35; t = T(d); f = 73.4*(1 + .06*np.exp(-t*4)); out('lion', throat(f, ((190, 1.), (420, .4)), 260)*shape(d, .25, .85)*(.75 + .25*wobble(d, 16)) + breathe(d, 160, 900, .25)*.55, 1.6, 1.4, .26, .38)
+    d = .55; page = filt(noise(d), 900, 7000)*np.sin(np.pi*np.clip(T(d)/d, 0, 1))**2*wobble(d, 40, .8) + mix(d, (.36, filt(noise(.10), 500, 3500)*env(.10, .004, None, 2)*1.2))
+    bell = lambda f, a: (brass(1.7, f, 2.6) + .25*brass(1.7, f*2, 4))*a; out('named', mix(2.1, (0, page*.42), (.16, bell(587.3, .5)), (.40, bell(880, .42)), (.68, bell(1174.7, .46))), 2.2, 1.8, .3, .5); R = keep
 def sabbath():
     """The day of rest and its games. Rest: three slow bells, D3 A3 D4, over a breath of open strings. A gate of the race: a brass ring on A5 with
     D6 behind it. Two harvesters meet: hulls of wood and a rattle of brass. And a crown: D A D and up to F sharp, on wood and brass."""
@@ -301,6 +320,43 @@ def murmur():
     for i in range(26): l = .16; t = T(l); L.append((R.uniform(0, 12), (filt(noise(l), 90, 420)*np.exp(-t*38)*2.4 + filt(noise(l), 900, 3200)*np.exp(-t*60)*.35)*np.clip(t/.008, 0, 1)*R.uniform(.4, 1.)))
     save('murmur', nave(filt(filt(round_(12, *L), 85), None, 1300), .9, .30, 1500), .5, 3, None); R = keep
 
+def plagues():
+    """Frogs that call each other in D and A, dry wings by the thousand, and four omens, each over one low bell in D."""
+    global R; keep, R = R, np.random.default_rng(77); smooth = lambda x: x*x*(3 - 2*x)
+    def reed(f, d, rate, seed=0):   # one croak: a reed in a full throat, let go in soft pulses
+        t = T(d); g = np.random.default_rng(seed); p = np.cumsum(f*(1 + .10*np.clip(t/.05, 0, 1) - .13*t/d))/SR; x = sum(np.sin(TAU*p*k + .4*k)*a for k, a in ((1, 1.), (2, .55), (3, .62), (4, .28), (5, .30), (6, .10), (7, .10)))
+        beat = np.cumsum(rate*(1 - .25*t/d))/SR; return filt(x*(.22 + .78*np.clip(np.sin(TAU*beat), 0, 1)**.8), 90, 1700)*np.clip(t/.02, 0, 1)*np.clip((d - t)/(d*.45), 0, 1)**1.3*g.uniform(.9, 1.)
+    croaks = lambda i: [mix(.50, (0, reed(146.8, .40, 27, 1))), mix(.52, (0, reed(146.8, .15, 30, 2)*.8), (.17, reed(220., .30, 34, 3))), mix(.46, (0, reed(110., .36, 24, 4)))][i]
+    for i in range(3): save('croak%d' % (i + 1), verb(filt(croaks(i), 80, 2600), .5, .14, 2600)[:int(.7*SR)], (.55, .50, .55)[i])
+    d = 8.
+    def wings_(l):   # crowds of wings, each crowd a dry rustle at a beat of its own, that near and go
+        t = T(l); x = np.zeros((len(t), 2))
+        for i, (beat, lo, hi, a) in enumerate(((19, 900, 2600, .8), (23, 1500, 4200, .8), (27, 2200, 5600, .55), (31, 1200, 3400, .6), (38, 2800, 6400, .30))):
+            f = round(beat*d)/d; n = noise(l); g = (.45 + .55*(.5 + .5*np.sin(TAU*f*t + 2.2*np.sin(TAU*(1 + i % 3)/d*t + i)))**1.6)*(.62 + .38*np.sin(TAU*(1 + i % 2)/d*t + i*1.9)); y = filt(n, lo, hi)*g*a
+            x[:, 0] += y*(.5 + .4*np.sin(i*2.1)); x[:, 1] += y*(.5 - .4*np.sin(i*2.1))
+        hum = sum(np.sin(TAU*round(q*d)/d*t + q)*a for q, a in ((146.8, .10), (220., .08), (293.7, .05)))*(.7 + .3*np.sin(TAU/d*t)); return x*.9 + (filt(noise(l), 220, 700)*.35*(.7 + .3*np.sin(TAU*2/d*t)) + hum)[:, None]
+    save('locusts', ring(d, 1., lambda l: filt(wings_(l), None, 5200)), .45, 3, None)
+    def omen(n, x, wet, peak):   # 4 s: the bell, and what is coming
+        d = 4.; t = T(d); bell = sum(np.sin(TAU*f*t + i)*a*np.exp(-t*q)*(1 + .2*np.sin(TAU*(.7 + .5*i)*t)) for i, (f, a, q) in enumerate(((73.4, 1., .75), (146.8, .62, .95), (174.6, .20, 1.3), (220., .30, 1.5), (293.7, .22, 2.0), (404., .10, 3.2))))*np.minimum(t/.006, 1) + mix(d, (0, thump(.35, 130, 70, 6)*.5))
+        save(n, verb(bell*.48 + x, 2.6, wet, 3400)[:int(d*SR)]*np.clip((d - t)/.9, 0, 1)[:, None]**1.4, peak)
+    far = np.zeros(int(4*SR)); r = np.random.default_rng(5)
+    for k in range(16): at = .55 + 2.9*(k/16)**.85 + r.uniform(-.06, .06); y = croaks(int(r.integers(3))); at = min(at, 3.4); far += mix(4., (at, y*r.uniform(.25, .6)*(.5 + .5*k/16)))[:len(far)]
+    omen('omen_frogs', filt(far, 100, 1500)*1.5, .42, .62)
+    t = T(4.); up = smooth(np.clip((t - .25)/2.9, 0, 1)); f = 13 + 20*up; whirr = (filt(noise(4.), 700, 2400)*(1 - .5*up) + filt(noise(4.), 2000, 5600)*up*.9)*(.35 + .65*(.5 + .5*np.sin(TAU*np.cumsum(f)/SR))**1.5); tone = sum(np.sin(TAU*np.cumsum(k*(110 + 110*up))/SR)*a for k, a in ((1, .30), (2, .16), (3, .07)))
+    omen('omen_locusts', (whirr*1.1 + tone)*up**1.2*np.clip((4 - t)/.8, 0, 1)*.8, .28, .62)
+    u = np.clip(t/3.3, 0, 1); gust = sum(filt(noise(4.), a, b)*np.clip(1 - np.abs(u - c)/.36, 0, 1)**1.5*g for a, b, c, g in ((500, 2200, .10, .9), (220, 1000, .32, .9), (110, 480, .58, 1.)))   # it loses its breath from above
+    omen('omen_darkness', gust*(1 - u)**.8*1.5 + sum(np.sin(TAU*np.cumsum(q*(1 - .06*u))/SR)*a for q, a in ((146.8, .12), (220., .07)))*(1 - u), .34, .62)
+    drops = np.zeros(int(4*SR)); at = .35; gap = .10
+    while at < 3.3: k = (at - .35)/2.95; drops += mix(4., (at, drop(620*(1 - .62*k)*r.uniform(.85, 1.15), .10 + .16*k)*(.5 + .5*k)))[:len(drops)]; at += gap; gap *= 1.13   # ever fewer, lower, and slower to close
+    run = filt(noise(4.), 500, 2200)*(1 - u)**2*wobble(4., 11, .7)*.7 + filt(noise(4.), 110, 520)*np.sin(np.pi*u)*wobble(4., 4, .7)*.7
+    omen('omen_blood', drops*1.0 + run*1.3, .26, .62); R = keep
+
+def stirs():
+    """What hands do about the plagues: locusts struck off a stalk, and a wick that takes fire."""
+    r = np.random.default_rng(78); d = .75; t = T(d); beat = .35 + .65*(.5 + .5*np.sin(TAU*np.cumsum(31 - 9*t/d)/SR))**1.6
+    x = sum(filt(r.standard_normal(len(t)), a, b)*g for a, b, g in ((700, 2400, .8), (1900, 5200, .7)))*beat*np.clip(t/.05, 0, 1)*np.clip((d - t)/.6, 0, 1)**1.5 + np.sin(TAU*np.cumsum(165 + 40*np.exp(-t*8))/SR)*.10*np.exp(-t*5); save('whirr', verb(x, .6, .12, 4200)[:int(d*SR)], .55)
+    d = .9; t = T(d); g = r.standard_normal(len(t)); puff = filt(g, 160, 900)*np.clip(t/.05, 0, 1)*np.exp(-t*6.5) + filt(g, 900, 3200)*.35*np.clip(t/.02, 0, 1)*np.exp(-t*13); burn = filt(r.standard_normal(len(t)), 90, 420)*np.clip(t/.25, 0, 1)*np.exp(-t*3.2)*.45*(.7 + .3*np.sin(TAU*9*t)); save('kindle', verb(puff + burn, .7, .16, 3000)[:int(d*SR)], .55)
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, snap=snap, choir=choir, murmur=murmur)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur)[a]()

@@ -33,7 +33,7 @@ func hidden(id: int) -> bool: return now.get("id", "") == "hide" and now.phase i
 func both(id: int) -> bool: return playing() and now.who.any(func(q): return q[0] == id)
 func seeks() -> bool: return playing() and w.my_id in now.seeker
 ## Where to, instead of the next step of the guide.
-func goal() -> Array: return [_at[_times.size()], "Gate", 6.0] if now.id == "race" and _times.size() < _at.size() else []
+func goal() -> Array: return [_at[_times.size()], "Gate", 6.0] if playing() and now.id == "race" and _times.size() < _at.size() else []
 ## Did this step go past within the width of a gate? A long one may jump over it.
 static func gate_passed(from: Vector2, to: Vector2, at: Vector2) -> bool: return Geometry2D.get_closest_point_to_segment(at, from, to).distance_to(at) <= G.race.wide
 static func tenths(t: float) -> String: return "%d:%04.1f" % [int(t) / 60, floorf(fmod(t, 60.0) * 10.0) / 10.0]

@@ -4,7 +4,7 @@ extends Node
 ## Main thread: collects meshes once, scenery when it changes, everything that moves each frame. Render thread: everything on the GPU.
 
 const MODEL := {worm = "serpent_head", wreck = "harvester"}   ## which model a kind of thing wears, where the names differ
-const NEAR_BUILD := 260.0; const NEAR_BELT := 70.0; const NEAR_ROCK := 200.0; const NEAR_TREE := 110.0; const MAX := 4000
+const NEAR_BUILD := 260.0; const NEAR_BELT := 70.0; const NEAR_ROCK := 200.0; const NEAR_TREE := 110.0; const NEAR_RUNG := 120.0; const MAX := 4000
 const STILL := [0, 6, 7, 8, 9, 10, 20, 22]   ## clockwork that stays where the tracer has it, see ANIM in Mats. All other kinds, trees and flowers move through their own still copy
 var _split := {}   ## part -> [names its still and its moving triangles go by]
 var w: World; var fx: RTEffect; var comp: Compositor; var _key := []; var on := false; var _rocks := {}; var _sent := {}; var _cells := {}; var known := {}   ## models that can be traced
@@ -36,7 +36,7 @@ func _build() -> void:
 				if not ix.is_empty(): geo.append(one)
 				if not turns.is_empty(): var two := one.duplicate(); two[2] = turns.to_byte_array(); loose.append(two)
 			var name: String = n + "/" + p.name; var by := []
-			if not geo.is_empty(): fx.add_mesh(name, geo); by.append(name); if all: fx.layer[name] = 8
+			if not geo.is_empty(): fx.add_mesh(name, geo); by.append(name); if all: fx.layer[name] = 16 if kind == 32 else 8
 			if not loose.is_empty(): fx.add_mesh(name + "~", loose); fx.layer[name + "~"] = 8; by.append(name + "~")
 			_split[name] = by
 func _person() -> Array:
@@ -54,7 +54,9 @@ func _frame() -> void:
 		if e.get("node") and (e.kind != "worm" or e.node.visible): _node(dyn, e.sub if Data.GIANTS.has(e.sub) else MODEL.get(e.kind, String(e.kind)), e.node)
 		if e.get("lift"): _node(dyn, e.lift.kind, e.lift.body)
 		if not e.get("node") and e.kind != "chariot" and e.pos.distance_to(Vector2(c.x, c.z)) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, e.yaw).scaled(Vector3.ONE * (1.18 if e.sub == "champion" else 1.0)), Vector3(e.pos.x, w.terrain.height(e.pos.x, e.pos.y), e.pos.y))])
+	for q in w.feature("village").traced(c, NEAR_BUILD, NEAR_RUNG): for m: String in _split.get(q[0], []): dyn.append([m, q[1]])
 	var fire: Feature = w.feature("chariots"); if fire: for q in fire.bodies(): if q[1].origin.distance_to(c) < 200.0: for p in Mats.model(q[0]): dyn.append([q[0] + "/" + p.name, q[1] * p.xf])
+	var beasts: Feature = w.feature("beasts"); if beasts: for q in beasts.bodies(c, 120.0): for p in Mats.model(q[0]): dyn.append([q[0] + "/" + p.name, q[1] * p.xf])
 	if w.ents.worm_mm.visible: for x: Transform3D in w.ents.worms.rings(): if x.origin.distance_to(c) < 500.0: for p in Mats.model("serpent_seg"): dyn.append(["serpent_seg/" + p.name, x * p.xf])
 	for id in w.ents.people: var p: Dictionary = w.ents.people[id]; if id != w.my_id and p.has("at") and p.at.distance_to(c) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, p.yaw), p.at)])
 	var many: Feature = w.feature("multitude"); if many: for x: Transform3D in many.bodies(c): dyn.append(["person/", x])

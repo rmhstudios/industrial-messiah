@@ -50,19 +50,34 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 | `track` `beacon` `stop` | two rails of gold on sleepers of marble in the grass, a lamp of fire on a slender post, a marble hall with a striped awning | Golden track, Signal lamp, Chariot stop |
 | `chariot` | an open car of gold with wings for sides, drawn by two horses of fire (2 Kings 2:11). Its carts are white boats | Chariot of fire |
 | `harvester` | ladybird, a reel of petals in front, lilies for chimneys | Manna harvester |
-| `behemoth` | tortoise with a garden on its shell (Job 40:15) | Behemoth |
+| `behemoth` | tortoise with a garden on its shell (Job 40:15). A deck in the garden, a stair down over its tail, and from its last step a ladder of marble rungs between two vines where the ground falls away (`ladder`, one rung) | Behemoth |
 | `leviathan` | whale with stars on its back, riding on two waves (Job 41:1) | Leviathan |
 | `garage` `airfield` `study` `workshop` | the ark, a flower to land on, an open scroll, the carpenter's shop | Ark, Landing flower, Scriptorium, Carpenter's shop |
 | `grove` `thorn` | three young olives in a ring of loose stones, with a water jar and the straw hive of the bees; briars with pale spikes and thistles from bank to bank (Genesis 3:18) | Olive grove, Thorns |
+| `lampstand` | a shaft of gold and six branches out of its sides, cups like almond blossoms, on each a flame at one height, on a foot of coral (Exodus 25:31). It burns while there is power, by day too | Lampstand |
+| `frog` `locust` `bitterwood` | round and pleased with itself, eyes of gold on top of its head, no mouth; a sliver of gold with two pairs of wings; a crooked branch with a few leaves left on it | Frogs, Locusts, Bitter wood |
 
-- The open eyes of whoever is holy (the main character, angels, watchers) are white all over, without iris or pupil, and light goes out from them: material `holy`, and around it a shell of `gleam` that only adds light. On a face keep it soft enough to see the lids. Large eyes get a thin `gild` rim. The statue sleeps, soldiers have no eyes, the serpent keeps its gold eye with a slit, beasts have gold ones.
+- The open eyes of whoever is holy (the main character, angels, watchers) are white all over, without iris or pupil, and light goes out from them: material `holy`, and around it a shell of `gleam` that only adds light. On a face keep it soft enough to see the lids. Large eyes get a thin `gild` rim. The statue sleeps, soldiers have no eyes, the serpent keeps its gold eye with a slit, machines that are creatures have gold ones, the beasts of the field plain dark ones with a point of light.
 - Nothing at home is as red as the forbidden fruit (`rind`), so keep that red for it. Its light (`ripe.gdshader`) lies behind it like a gold rim up close, is a red star with a gold heart from 13 m on and stands over the crown from 45 m on, where no roof hides it.
 - Layers of cloth are pressed under each other with `tuck` in `people.py`. Without it linen shows through wool.
 - `tools/shot.sh OUT 1280x720 works` with `EXTRA="--near shrine:1.0,veins:1.6 --count 1"` pictures buildings and what lies in the land: `veins`, `rock1` to `rock3`, `ribs`, `stones`, `rubble`.
 - A pattern on the ground must not be turned by a direction that changes from place to place: far from the middle of the map it shears. `river.gdshader` blends sixteen fixed directions.
 - Large bodies wear plain pastels (`sail`, `white`, `peach`, `sea`, `stem`) with thin `gild` rims. `hull` and `armour` carry rivets, so keep them for small parts.
-- Leaves on anything that drives need `leafcrown` or `blossom`. `leaf` bends away from vehicles like grass does.
+- Leaves on anything that drives need `leafcrown` or `blossom`. `leaf` bends away from vehicles like grass does. On a giant itself use `bough` or `boughrose`: every other tree folds up before one, also those on its own back.
 - Cabins are built by `models.cab_*` and dressed by `eden.dressed`, which swaps materials. The parts that move keep their names.
+
+### The beasts of the field
+
+`beast_lamb` and seven more in `eden.py`: toys somebody carved with care. Big soft shapes, thin legs, eyes like buttons, no mouths, nothing black. Each has one thing by which it is known 20 m away: curls, boughs, a tail as long as the rest, ears, a fan, a beak, a long face with long ears, a sunflower. Put that into the outline before anything else.
+
+- All are one part `body`, so a kind is one MultiMesh. What moves in it is a piece of its own, begun with `Beast.rig`: 30 trunk, 31 to 34 legs, 35 neck, 39 head, 36 tail, 37 and 38 wings, odd is left. `beast()` in `surf.gdshaderinc` (case 32 of `clockwork`) turns them.
+- Pieces overlap instead of being sewn together. A thigh is a flat egg inside the flank (`Beast.legs`), so nothing opens at the hip and no joint shows.
+- Every neck points along `UP_`. The shader knows from that where the head sits and how far it has to go down to the grass.
+- At night a coat keeps a little of its colour by itself (`moon` in `surf.gdshaderinc`, set in `Mats`): the lion among white lambs is the picture of this feature. It must not glow.
+- Fox, hare, dove and raven do not graze in beds of lilies (`garden::bed`), for nobody would see them there.
+- Length and place of the legs stand in `BUILD` in `native/src/herd.rs` too. They decide how fast a leg goes for the way that is covered. Change both or feet slide.
+- Coats are `fawn`, `russet`, `dusk`, `tawny`, `ash`, and `band` for white. Colours lie on the body as thin second skins cut from the same shape (`smax(body - 0.004, where)`), not as paint.
+- `tools/look.sh OUT.png beast_hart:90:5:1:walk25` shows one in a pose: `stand`, `graze`, `walk`, `run`, `lie`, `fly`, with how many hundredths of the step have gone. `tools/shot.sh OUT 1600x900 beasts beasts_night naming` shows them outside, `EXTRA="--only slope,steps,far,lawn"` on a hill, in six moments of one step, and from 20 m among flowers and on open grass.
 
 ## Movement
 
@@ -136,7 +151,7 @@ The heights are rules: saves, physics and the network depend on them. Everything
 - **Haze** is brighter than the land and as bright as the sky above it. The global `haze` is that colour. If a far mountain stands out lighter than the sky, the two have drifted apart.
 - **The factory costs paradise.** Grass and flowers go where you build and dig.
 
-`tools/shot.sh OUT 1600x900 grove river` shows wind and water, `bow` with `EXTRA="--what behemoth"` a giant in the wood.
+`tools/shot.sh OUT 960x540 along village village_in village_night village_up` shows friends on everything they ride and a village on the tortoise. `tools/shot.sh OUT 1600x900 grove river` shows wind and water, `bow` with `EXTRA="--what behemoth"` a giant in the wood.
 
 ## Moving water
 
@@ -146,6 +161,14 @@ The heights are rules: saves, physics and the network depend on them. Everything
 - **Splashes** come from how fast something goes in, drops from what comes out wet.
 
 `tools/shot.sh OUT 1600x900 stream` with `EXTRA="--walk x,z,x2,z2,seconds"` sends somebody through a stream, `--self x` shows it through his eyes, `--river x` in a river.
+
+## Plagues
+
+- **Each has one colour, and the sky says it first**: green for frogs, ochre for locusts, rose for blood, plum for darkness. It grows for a minute, then half of that stays. Red with black is still the raids' alone.
+- **None of them is ugly.** Frogs breathe and hop on twos. Locusts sit on the flowers they came for, and leaves fall below them. Blood runs over the river in clouds, splashes out of it are red as well, and a healed spring stands in it as a round of clear water. People's own streams stay clear.
+- **The darkness is a fog the colour of plums, never black.** One sees 9 m, near a burning lampstand 14, counted from the person: the way from a camera behind them comes on top, with a giant also half its length, so whoever drives with the camera outside is not blind. And outlines go under in it with the things they belong to (`murk` in `shaders/ink.gdshader`). Only what gives light by itself shows through: the light around a pilgrim, and the lampstands, which are points on the way home.
+
+`tools/shot.sh OUT 1280x720 frogs locusts darkness blood lampstand` shows them, `plagues` with `EXTRA="--only behind,signs --hud x"` the darkness from behind, lampstands to be lit and the map. `--eye` moves the camera, `--stand x,z,yaw` whoever is in the picture.
 
 ## Work that flows
 
@@ -158,6 +181,7 @@ The heights are rules: saves, physics and the network depend on them. Everything
 - **What you see is what sounds**: wood knocks, clay and stone thud, brass rings, bellows and creatures breathe, water runs. No engines, no electricity, no sheet metal.
 - **Bone and bells.** The jawbone is a hollow knock, a little of something dull, and the teeth rattling after it. The bells are four small ones that take turns with the steps. Their wearer hears them from beside, as if somebody else wore them.
 - **Anything with a pitch is in the key of the music**, D or A.
+- **The beasts of the field speak softly and seldom**: one voice in half a minute, by day, and the lion only breathes out.
 - `tools/audio/synth.py` has a voice for each: `wood`, `brass`, `breathe`, `drop`. Loops run in a circle (`ring`), so no seam is heard.
 
 ## Interface

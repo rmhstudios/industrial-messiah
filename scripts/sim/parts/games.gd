@@ -7,7 +7,7 @@ const G := Data.GAMES; const KEPT := 64   ## names in `best` and `wreaths`
 var game := ""                     ## which of them, "" for none
 var phase := ""                    ## "call": who wants to may join, "set": everybody is in place and waits, "run"
 var time_left := 0.0               ## of this phase
-var who := {}                      ## peer -> {name, score, t, out, back, ent, was, at, when, by}. t: when they had their last gate, was: their best before. at, when, by: see _follow
+var who := {}                      ## peer -> {name, score, t, out, back, ent, was, at, when, by, hull, deck}. t: when they had their last gate, was: their best before. at, when, by: see _follow. hull, deck: the Behemoth they stood on, and where
 var spot := Vector2.ZERO           ## where it takes place
 var seeker: Array = []             ## peers. The first was drawn, the others were found
 var wreaths := {}                  ## name -> day it withers
@@ -34,7 +34,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 ## Seconds since they found them, by their own machine: over a line that stood still two may be far apart again.
 static func _ago(a: Array) -> float: return clampf(a[1], 0.0, 10.0) if a.size() > 1 and a[1] is float and is_finite(a[1]) else 0.0
 func _can(p: Sim.P) -> bool: return p.dead <= 0.0 and not s._safe(p)   # on a seat or a shoulder one may: they are set down when it begins
-func _add(p: Sim.P) -> void: who[p.peer] = {name = p.name, score = 0, t = 0.0, out = false, back = Vector3.ZERO, ent = 0, was = best.get(p.name, INF), at = Vector2.INF, when = 0.0, by = {}}
+func _add(p: Sim.P) -> void: who[p.peer] = {name = p.name, score = 0, t = 0.0, out = false, back = Vector3.ZERO, ent = 0, was = best.get(p.name, INF), at = Vector2.INF, when = 0.0, by = {}, hull = 0, deck = Vector3.ZERO}
 func _call(p: Sim.P, g: String) -> void:
 	if phase != "" or not s.resting() or s.parts.sabbath.time_left <= G.call or not _can(p): return
 	if g == "hide" and s.players.size() < G.hide.least: s.toast("Nobody came to seek", "info", p.peer); return
@@ -43,7 +43,7 @@ func _call(p: Sim.P, g: String) -> void:
 ## The wheel, the back of a serpent and the ring belong to the game: nobody gets in or out by themselves, nor on a chariot. Their machine has shown it already
 ## and hears here how it is.
 func refuses(p: Sim.P, act: String, a: Array) -> bool:
-	if not plays(p) or act not in ["enter", "exit", "mount", "dismount", "chariot_ride"]: return false
+	if not plays(p) or act not in ["enter", "exit", "mount", "dismount", "chariot_ride", "along"]: return false
 	var e: Sim.Ent = s.ents.get(who[p.peer].ent)
 	if e: _seat(p, e)
 	elif act == "enter" and a: s.emit.call("drive", [0, Vector2.ZERO, 0.0, a[0]], p.peer)
@@ -61,7 +61,9 @@ func _start() -> void:
 	call("_set_" + game); _tell()
 ## Out of everything they are in, and remembers where they stood.
 func _fetch(p: Sim.P, w: Dictionary) -> void:
-	s.holder_gone(-p.peer); if p.on: s.let_go(p)
+	s.holder_gone(-p.peer); if p.on < 0: s.let_go(p)   # off the shoulder of somebody on a deck they stand up there too
+	if p.on and p.seat == Sim.WALKS: w.hull = p.on; w.deck = p.deck
+	if p.on: s.let_go(p)
 	var y := s.terrain.height(p.pos.x, p.pos.z); var d := s.fac.deck(p.pos); var up := p.pos.y - (y if is_nan(d) else maxf(y, d))
 	w.back = p.pos if s.afoot(p) and up < 2.5 else s._footing(p)
 	var e: Sim.Ent = s.ents.get(p.vehicle); s._exit(p); if e and e.kind == "thopter": e.state = "land"; e.to = s._clear(e.pos)   # it comes down by itself
@@ -106,13 +108,16 @@ func _over(winners: Array) -> void:
 	if g == "derby" and winners.is_empty() and who and phase == "run": s.toast("The harvesters kept the field.")
 	var l := who; _clear(); for peer: int in l: _send_back(s.players[peer], l[peer])
 	for e: Sim.Ent in s.ents.values(): if e.sub in Data.LENT: s.ents.erase(e.id)
-	s._end_pranks(); for n in names: wreaths[n] = s.parts.sabbath.next_day()
+	s._end_pranks(); for n in names: crown(n)
 	_tell(); s.emit.call("game_end", [g, names, t], 0); for n in names: s.happen("game", n, [g])
+## Until the next seventh day, or the one after it on such a day. For whoever did most against a plague, too.
+func crown(who: String) -> void: var d: int = s.parts.sabbath.next_day(); wreaths[who] = d if d > s.day() else d + Data.SABBATH.every
 func _clear() -> void: game = ""; phase = ""; time_left = 0.0; who = {}; seeker = []; _marks.clear(); _last = -1.0
 func _send_back(p: Sim.P, w: Dictionary) -> void:
 	s.holder_gone(-p.peer); if p.on: s.let_go(p, w.back)
 	s.parts.carry.gone.erase(p.peer)   # sold a moment ago: they stand here now and do not fall from the sky
-	s._exit(p); s.ents.erase(w.ent); if p.dead <= 0.0: _place(p, w.back)
+	s._exit(p); s.ents.erase(w.ent); if p.dead > 0.0: return
+	_place(p, w.back); if w.hull: s.parts.village.back(p, w.hull, w.deck)   # and if it is gone, on the ground where it stood
 func left(p: Sim.P) -> void: _leave(p)
 func _leave(p: Sim.P) -> void:
 	if not who.has(p.peer): return

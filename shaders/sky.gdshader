@@ -7,6 +7,7 @@ uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform float night = 0.0;
 uniform float dusk = 0.0;
 uniform float wrath = 0.0;    // the sky bleeds while a raid is on
+uniform vec4 omen : source_color = vec4(0.0);   // a plague announces itself and stays in the sky: its colour, and how much of it
 uniform float glare = 0.0;    // how white hot the sky looks. Only to the eye: the light it gives stays the same
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 global uniform float storm;
@@ -34,6 +35,10 @@ void sky() {
 	}
 	if (!AT_CUBEMAP_PASS) { float l = dot(c, vec3(0.25, 0.65, 0.10)); c = mix(c, l * vec3(1.04, 1.0, 0.95), glare * 0.05); c *= 1.0 + glare * 0.35 * (1.0 - storm); }
 	float wall = smoothstep(0.0, 0.65, storm); if (wall > 0.0) { vec2 a = vec2(atan(d.z, d.x) * 0.95493, d.y); float roll = texture(noise_t, vec2(a.x - TIME * 0.006, a.y * 0.9 + TIME * 0.002)).r * 0.6 + texture(noise_t, vec2(a.x * 3.0 - TIME * 0.02, a.y * 2.4)).g * 0.4; c = mix(c, horizon * (AT_CUBEMAP_PASS ? 0.85 : (1.0 + glare * 0.35 * (1.0 - storm)) * mix(1.0, 0.62 + roll * 0.62, smoothstep(0.02, 0.30, d.y))), wall * 0.96); } if (d.y < 0.0) { c = mix(c, horizon * (AT_CUBEMAP_PASS ? 0.8 : 1.0 + glare * 0.35 * (1.0 - storm)), min(-d.y * 5.0, 1.0)); }
+	if (omen.a > 0.0) {   // broad strokes of one colour, the same to whichever side. As bright as the sky it covers, but for the last darkness
+		float br = texture(noise_t, vec2(atan(d.z, d.x) * 0.95493, d.y * 2.6)).r * 0.65 + texture(noise_t, vec2(atan(d.z, d.x) * 2.8648, d.y * 9.0)).g * 0.35, whole = smoothstep(0.85, 1.0, omen.a);
+		c = mix(c, omen.rgb * mix((0.78 + 0.44 * smoothstep(0.38, 0.62, br)) * mix(1.15, 0.22, night), 1.0, whole), omen.a * (AT_CUBEMAP_PASS ? mix(0.5, 1.0, whole) : 1.0));
+	}
 	if (wrath > 0.0) { vec2 a = vec2(atan(d.z, d.x) * 0.95493, d.y); float br = texture(noise_t, a * vec2(1.4, 3.2)).r * 0.6 + texture(noise_t, a * vec2(6.0, 14.0)).g * 0.4; c = mix(c, vec3(0.50, 0.004, 0.012) * (0.55 + 0.75 * smoothstep(0.36, 0.62, br)), wrath * (AT_CUBEMAP_PASS ? 0.5 : 0.97)); }
 	COLOR = c;
 }

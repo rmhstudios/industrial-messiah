@@ -112,10 +112,42 @@ static func hall(n: int) -> Array:
 	var h := []; for y in n: for x in n: h.append(["floor", x, y, 0, "", ""]); h.append(["roof", x, y, 0, "", ""]); h.append(["rack", x, y, 0, "", ""])
 	for i in n: for q in [["panel", 0, i, 0], ["panel", n, i, 0], ["door" if i == n / 2 else "panel", i, 0, 1], ["panel", i, n, 1]]: h.append(q + ["", ""])
 	return h
+## One of everything that takes friends along, with somebody at the reins and every place taken. `key`: its kind, for a giant its sub. The
+## crew stays the same from one to the next.
+static func riders(s: Sim, key: String, at: Vector2) -> Sim.Ent:
+	var big := Data.GIANTS.has(key); s.ents.clear(); s.worm_cd = 1e9; var e: Sim.Ent = s.spawn_worm(at, false, false, "") if key == "worm" else s.spawn("harvester" if big else key, at, key if big else "")
+	e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = 0.0; e.y = s.terrain.height(at.x, at.y) + (2.0 if key == "thopter" else 0.0); e.driver = 2; e.state = "ride" if key == "worm" else "idle"
+	for q in crew(s, 7): q.on = 0; q.seat = 0; q.vehicle = 0; q.worm = 0; q.pos = s.terrain.at(at + Vector2(80, 0))
+	var by: Sim.P = s.players[2]; by.steer = Vector3(at.x, e.y, at.y); by.steer_yaw = 0.0; if key == "worm": by.worm = e.id
+	else: by.vehicle = e.id
+	for i in Village.seats(e): s.hold(s.players[3 + i], e.id, i)
+	return e
+## Friends who only stand where they are put. Nobody joins twice.
+static func crew(s: Sim, n: int) -> Array:
+	return range(n).map(func(i): var q: Sim.P = s.players[2 + i] if s.players.has(2 + i) else s.join(2 + i, "R%d" % i); q.guise = Look.any([8, 3, 5, 12, 41, 44, 47][i]); q.fair = true; return q)
+## A village on the tortoise: a room with bed and shelves, a chest, eyes, balm, a mast, two lampstands, bulwarks along the rim and four people, one of
+## them on the stair. `full`: with as much as it bears and seven, for tests/frames.sh.
+const VILLAGE := [["bed", 2, 1, 0], ["rack", 4, 1, 0], ["crate", 0, 6, 0], ["turret", 0, 0, 0], ["turret", 6, 0, 0], ["repair", 6, 5, 0], ["mast", 0, 9, 0], ["lampstand", 1, 5, 0], ["lampstand", 4, 6, 0], ["wall", 1, 0, 0], ["wall", 2, 0, 0], ["wall", 4, 0, 0], ["wall", 5, 0, 0], ["wall", 0, 1, 0], ["wall", 0, 2, 0], ["wall", 0, 3, 0], ["wall", 6, 1, 0], ["wall", 6, 2, 0], ["wall", 6, 7, 0], ["wall", 6, 8, 0]]
+const FOLK := [[Vector3(-1.6, 17.75, 5.4), 2.6], [Vector3(-4.4, 17.75, 9.6), -0.6], [Vector3(2.7, 18.0, 18.4), 0.2], [Vector3(3.9, 17.75, 10.6), 1.9], [Vector3(-1.5, 17.75, 11.4), 0.4], [Vector3(4.0, 17.75, 6.4), 2.8], [Vector3(-3.6, 17.75, 4.4), 1.2]]   ## where they stand and to where they look from the hull
+static func village(s: Sim, at: Vector2, yaw := 0.7, full := false) -> Sim.Ent:
+	var e := s.spawn("harvester", at, "behemoth"); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = yaw; e.to = at; e.state = "idle"; var d: Deck = s.parts.village.deck; var l := []
+	for i in 3: l.append_array([["window" if i == 1 else "panel", 2, 1 + i, 0], ["window" if i == 1 else "panel", 5, 1 + i, 0], ["panel", 2 + i, 1, 1], ["door" if i == 1 else "panel", 2 + i, 4, 1]])
+	for y in 3: for x in 3: l.append(["roof", 2 + x, 1 + y, 0])
+	l.append_array(VILLAGE); if full: for y in Deck.TILES.y: for x in Deck.TILES.x: l.append(["wall", x, y, 0])
+	for q in l: if d.why(q[0], Vector2i(q[1], q[2]), q[3]) == "": d.put(q[0], Vector2i(q[1], q[2]), q[3])
+	var who := crew(s, 7 if full else 4); for i in who.size(): var q: Sim.P = who[i]; q.deck = FOLK[i][0]; q.yaw = yaw + FOLK[i][1]; q.look = q.yaw; s.hold(q, e.id, Sim.WALKS)
+	return e
 static func city(s: Sim) -> void:
 	for r in 12: for x in 14:
 		var p := Vector2i(-110 + x * 4 + (r % 2) * 60, 40 + r * 7); var b := put(s, "smelter", p, 1); if b: belt(s, "belt2", p + Vector2i(1, -3), p + Vector2i(1, -1)); belt(s, "belt2", p + Vector2i(1, 2), p + Vector2i(1, 3))
 	for r in 12: belt(s, "belt3", Vector2i(-50, 124 + r), Vector2i(50, 124 + r)); s.fac.give(s.fac.at(Vector2i(-50, 124 + r)), "plate", 1) if s.fac.has_method("give") else null
+## What a host would tell of beasts that stand where the picture wants them, see NativeHerd.rows. l: [[kind, place, yaw, gait, metres a second, height over the ground]].
+static func beasts(t: float, l: Array) -> PackedByteArray:
+	var r := PackedByteArray(); r.resize(4 + l.size() * 10); r.encode_u32(0, roundi(t * 1000.0))
+	for i in l.size():
+		var q: Array = l[i]; var at: Vector2 = q[1] - Vector2(sin(q[2]), cos(q[2])) * float(q[4]) * t; var k := 4 + i * 10; r.encode_u16(k, i + 1); r[k + 2] = Beasts.KINDS.find(q[0])
+		r.encode_u16(k + 3, roundi((at.x + 1024.0) * 32.0)); r.encode_u16(k + 5, roundi((at.y + 1024.0) * 32.0)); r[k + 7] = posmod(roundi(q[2] / TAU * 256.0), 256); r[k + 8] = q[3]; r[k + 9] = roundi(q[5] * 10.0)
+	return r
 const LOOP := Vector2i(18, -60)   ## the first corner of the golden track of `chariots`, on the plateau where it begins to fall
 ## A golden track with every kind of piece, two stops, five lamps and three chariots. The first has only one cart and waits for somebody at
 ## its reins, the second runs from stop to stop, the third burns low on a track of its own.
@@ -136,3 +168,18 @@ static func overhead(s: Sim, o: Vector2i, tight := false) -> void:
 	var c: Part = s.parts.chariots; belt(s, "track", o - Vector2i(32, 0), o + Vector2i(32, 0)); for x in ([0] if tight else [-16, 0, 16]): var b := s.fac.at(o + Vector2i(x, 0)); if b: s.fac.remove(b); s.fac.add("beacon", b.pos, 0)
 	var ends := [put(s, "stop", o + Vector2i(24, -4), 1), put(s, "stop", o + Vector2i(-28, -4), 1)]; if null in ends: return
 	c._sync(); for i in 2: if s.fac.rails.put(s.next_ent, o.x - 7 + 14 * i, o.y, 2): var q: Dictionary = c._add(c.free_name(Data.CHARIOT_NAMES, c._names(c.list)), 2); q.orders = [[ends[i].id, 2, 60]]; q.load = [{plate = 380}, {gear = 210}][i]
+## The base in one of the plagues, as if it had been there for a while: frogs on the streams west of the smelters, locusts on the wind flowers, four lampstands on
+## the way to the hub that burn, a spring that is healed.
+const STANDS: Array[Vector2i] = [Vector2i(-2, 12), Vector2i(5, 21), Vector2i(-10, 20), Vector2i(8, 1)]
+static func plague(s: Sim, kind: String) -> void:
+	base(s); for q in STANDS: if kind in ["darkness", ""]: put(s, "lampstand", q, 1)
+	if kind == "": return
+	var p: Plagues = s.parts.plagues; s.level = maxi(s.level, Data.PLAGUE.level); s.raid_t = 1e9; p.begin(kind); p.now.t = 200.0
+	match kind:
+		"frogs":
+			p.frogs = []; var o := Vector2(5, 37); var l: Array = s.fac.all.values().filter(func(b): return Factory.beltlike(b)); l.sort_custom(func(a, b): return a.center().distance_squared_to(o) < b.center().distance_squared_to(o))
+			for b: Factory.B in l: if p.frogs.size() < 26 and p.frogs.all(func(f): return Vector2(f.x, f.z).distance_to(b.center()) > 3.0 + 2.6 * fposmod(b.id * 0.618, 1.0)): p._frog(b.id, b.center())
+		"locusts": var at: Vector2 = (s.fac.of("turbine")[3] as Factory.B).center(); p.now.cloud = {at = at, to = at, stay = 6.0}
+		"darkness": p.now.out.clear()
+		"blood": p.now.springs[0][2] = true
+	p._apply()

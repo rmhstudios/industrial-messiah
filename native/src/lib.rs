@@ -10,6 +10,7 @@ mod factory;
 mod figures;
 mod foes;
 mod garden;
+mod herd;
 mod land;
 mod leaves;
 mod mac_rays;

@@ -21,7 +21,7 @@ func _ready() -> void:
 	var l := CanvasLayer.new(); l.layer = 0; add_child(l); _lid.color = UI.BONE.darkened(0.6); _lid.set_anchors_preset(Control.PRESET_FULL_RECT); _lid.mouse_filter = Control.MOUSE_FILTER_IGNORE; _lid.visible = false; l.add_child(_lid)
 func _exit_tree() -> void: Sfx.inner = 0.0; Sfx.still("belly")
 func warm(stand: Node3D) -> void: var r := _room.duplicate(); r.visible = true; r.scale = Vector3.ONE * 0.05; stand.add_child(r)
-func _me() -> bool: var p := w.player; return p.on > 0 and p.seat >= J.seat
+func _me() -> bool: var p := w.player; return p.on > 0 and Sim.inner(p.seat)
 ## Somebody is in that one.
 func full(id: int) -> bool: return _full.has(id) and _full[id].n > 0
 
@@ -75,7 +75,7 @@ func press() -> bool:
 func guard(_down: bool) -> bool: return _me()
 func hint() -> String:
 	if _me(): return "{hit} strike the wall"
-	return "Look to steer     {use} let go     {kneel} make it cough" if full(w.player.worm) else ""
+	return w.hud.RIDING + "     {kneel} make it cough" if full(w.player.worm) else ""
 ## It was struck from inside: whoever is in there is thrown about, whoever stands beside it sees and feels it.
 func _throw(id: int) -> void:
 	w.ents.worms.writhe(id); if _full.has(id): _full[id].hit = 0.0; _full[id].way = -_full[id].way
@@ -97,7 +97,7 @@ func step(dt: float) -> void:
 	if _in: _place()   # as everybody in it was drawn just now
 	var p := w.player; var l := {}
 	for id: int in w.ents.people:
-		var a: Dictionary = w.ents.people[id]; if a.on > 0 and a.seat >= J.seat: l.get_or_add(a.on, []).append(id); _where[id] = a.on
+		var a: Dictionary = w.ents.people[id]; if a.on > 0 and Sim.inner(a.seat): l.get_or_add(a.on, []).append(id); _where[id] = a.on
 	for id: int in l: _open(id).n = l[id].size()
 	for id: int in _full.keys(): if not l.has(id): _full[id].n = 0
 	for id: int in _full.keys(): _live(id, dt)

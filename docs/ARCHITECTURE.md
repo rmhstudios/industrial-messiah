@@ -61,6 +61,8 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `spare(p, n, e)` | Before a serpent's blow of `n` reaches somebody, all parts in turn. What it returns is what is left of it. `e.home` is not 0 when a lure called that serpent |
 | `heard(what, who, data)` | When something worth telling happened. The chronicle, the scapegoat and the multitude listen here |
 | `state()` | For `slow_state().parts`, twice a second. Empty is left out |
+| `swift(p)` | 5 times a second for one player, over a channel that may lose it (`Net.swift`). For what moves. At most 1200 bytes, empty is not sent |
+| `pack_room(p)` | Whenever something goes into a pack: how many items more they can carry (`Sim.pack_max`) |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
 | `mod(key)` | When a rule needs to know how much of something there is, see "Changing how the world runs" |
 | `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
@@ -76,12 +78,19 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 | `use(target)` | The use key on such a target. False: `Player._use` goes on as with any other. True: `released("use")` follows, so something can take holding it. Count the seconds in `step` and stop when the target is gone, see `features/fruit.gd` |
 | `command(a)`, `released(a)` | For its key or button, by its name in `Pad.EXTRA`, see "A key for a feature". `released` follows when it is let go or a window opens. `dropped(a)` comes instead when the controller is gone or the hand goes to the mouse. It calls `released` unless you say otherwise. `command("jump")` also comes while the body is not your own: on a friend's shoulder or `Player.bound` |
 | `busy()` | True: the hands are this feature's. It gets `press()`, `release()` for the left mouse button or its trigger and `guard(down)` for the right one. What `press` or `guard` answer false to goes to sword, tools and building. Whoever took the button hears of the letting go, busy or not |
+| `Player.armful` | No method: the pose of both hands while they are full, else 0. `Player.hands()` is false then: no sword, tools, building or horn, what was held is put away and `busy()` should be true as well, so that one press empties them. Moving, the controller's run and windows go on, `Player.able()` asks for those |
 | `pad_mode()`, `hint()` | While busy: the row of `Pad.MAP` the controller goes by, and the line at the bottom of the screen. `""` for the usual ones |
 | `foot(fig, at)` | A foot of a figure came down there, within 70 m of the camera |
 | `bench(type, card list)` | The window of the carpenter's shop (`"workshop"`) is built: cards of the feature under the usual ones |
 | `blow(at, way, most)` | A blade, a pick or a jawbone of yours came down, whether or not it met anybody. `w.blow` tells every feature |
 | `of_machine(b)`, `word(b)` | What stands in the head of the window of a machine, or null, and what stands behind the name of a building without one |
 | `on_map(m, to_map, k)`, `map_side(v)` | Something under the fields and buildings of the map, and rows under its legend |
+| `swift(bytes)` | For what its part packs with `Part.swift`, five times a second. Nothing comes while there is nothing near, so forget by your own clock |
+| `marks()` | Places to be found from afar, every frame: `[where, one or two words, colour]` |
+| `goal()` | Where you have to go right now: `[place, a word]`. Takes the place of the guide's mark, on the radar and at the edge of the picture as well |
+| `treads(c)` | Who bends the grass besides people and vehicles, the nearest first, `Vector4(x, y, z, metres)`. The shaders know twelve at a time, four of them are always left for this |
+| `pace()` | How much faster you run, 1.0 for as usual. All features are multiplied |
+| `line()` | What everybody has to know while it lasts, where a raid is announced. The first one that is not `""` shows, and a raid goes first |
 | `tip()` | On foot with free hands: one more key for the end of that usual row, where it makes sense, or `""` |
 | `map(c, at)` | While the radar or the large map is drawn: marks of its own on the control `c`. `at` turns a place into a point on it, or into `INF` outside of it |
 | `step(dt)` | Every frame, after `figs.update`: what is pinned to a head or hand does not lag |
@@ -95,7 +104,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 
 In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
 
-**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but for two: a disaster makes the scapegoat ask the crew, and what somebody did decides whom the pilgrims follow, so also whose goods they carry (`points` in `Data.MULTITUDE`).
+**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but four: a disaster makes the scapegoat ask the crew, what somebody did decides whom the pilgrims follow, so also whose goods they carry (`points` in `Data.MULTITUDE`), `swung` counts as a blow at the locusts, and the part `village` hears that the Behemoth is lost and that somebody woke in a bed on its back.
 
 | What | `data` | When |
 |---|---|---|
@@ -124,11 +133,13 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `smote` | name | `who` sent that friend flying with the jawbone, or turned it upon who struck. One for each friend, though one swing is one line on screen |
 | `swung` | yaw | A jawbone was swung, whether it met anybody or not |
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
+| `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.renamed`) |
 | `rested` | | The crew rested to the end |
 | `game` | race, derby or hide | `who` has won it. One for each winner |
 | `swallowed` | | A serpent swallowed them whole |
 | `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
 | `called` | name | `who` called that friend forth or raised them where they fell. Their `rose` follows |
+| `plague` | kind | A plague is over, answered or by itself. `who` did most against it, `""` if nobody did anything |
 | `friend_sold` | name | `who` sold that friend to the Tower of Babel, `""` if they went by themselves |
 
 **Pictures without a hitch.** `features/chronicles.gd` turns a great moment into a page: the gauges are not drawn for one frame, a small viewport sees that frame one later, `texture_get_data_async` fetches it, a worker makes the picture. Its class `Press` does this for any viewport. Never call `get_image()` during play, it waits for the graphics card.
@@ -195,6 +206,7 @@ What differs from place to place or from recipe to recipe is not a mod. The feat
 - **Blocks.** Lamps part the track. A chariot takes the blocks ahead that it needs to stop in, and waits before one that somebody else has. Who has not arrived for longest asks first. Nobody goes up to a dead end while another one is in there.
 - **Direction.** `rails/round.rs` gives each stretch between two points one direction, the best it finds for the trips that are made. Going against it costs so much that only the first and the last stretch of a trip see it, while nobody else is there. A chariot turns round only where it stands. If it has no way from there, it runs on to the nearest place from which there is one and comes back. That is how it gets to a stop nearer than it is long.
 - **Stepping aside.** Of those who wait for each other in a ring, the one who arrived last goes to a block that none of the others needs next. So does one who never leaves a block for which another waits. Once a trip each.
+- **Beasts.** They walk over track and never choose a place on it. `Herd::aside` takes them out of the way of a chariot, so none is ever thrown.
 - **The whirlwind.** Where a ring lasts all the same, one of it goes up after `Data.CHARIOT.whirl` seconds: who has not arrived for longest, but first who has a place to come down at once. Without one it hangs over where it rose and holds nothing, so that the others can move, and who stood in the ring goes on first. What comes free on its way is its own before anybody on the ground gets it. After a while it looks for a place beside its way too, but only where it could go on to its goal, forward or turned round. Only one hangs in a net: another one goes up only if it leaves the first one its place, or as the second when the first has hung for a minute. The place is looked at again in every tick. If it is torn or taken, the search begins anew, and only where no track is left at all it comes down as it is, broken. If no place on its way has come free after 5 seconds, it comes down where it rose as soon as that is free, whether or not it has a goal or a way to it. Its state is `fly`, `height(id, car)` says how far a car is up, and clients hear of the place with the way. It is saved where it will come down, or as hanging. A driver's chariot never goes up, and nobody gets on or takes the reins up there.
 
 Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do the same: most that looked right cost more than they gave.
@@ -240,13 +252,21 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 
 **A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either. On the client, whoever climbs on or off by themselves goes through `Player.climb(request, args, entity, seat, at)`: it shows the result at once and then asks the host how things stand, so a part that refuses need not say so. Never call `be_held` for that, a refusal would leave them sitting there for good. Who drives carries nobody, getting in sets them down. Riders and those who sit may. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
 
-Seats from `Sim.BELLY`, 100, on are in the belly of a serpent (`Data.JONAH.places` of them). They have no row: the feature `jonah` says where they are, in a room under the ground, and nobody outside sees who sits there. `Sim.in_belly(p)` asks for it.
+Riding along is the part `village`: `along` takes the first free of the `Data.VILLAGE.seats` on whatever somebody else drives, and that number must be the number of rows in `EntView.SEATS`. A new vehicle needs both rows, and one in `EntView.POSES` if nobody stands on it. A serpent has no row, `NativeWorms.back(id, ring)` says where its places are. Look at every place with `tools/shot.sh OUT 960x540 along`: what is drawn may be larger than its model. Whoever leaves a seat keeps its speed.
 
-**A danger for people on the ground**: ask `Sim.afoot(p)`. True for who stands on their own feet or hangs over a friend's shoulder, not for who drives, rides, sits or was swallowed.
+Seats from `Sim.BELLY`, 100, on are in the belly of a serpent (`Data.JONAH.places` of them). They have no row: the feature `jonah` says where they are, in a room under the ground, and nobody outside sees who sits there. `Sim.in_belly(p)` asks for it, and `Sim.inner(seat)` for the bare number: 255, `Sim.WALKS`, is not in there. `Sim.held_by(id)` of a serpent gives those in it and those on its back alike.
+
+Seat 255, `Sim.WALKS`, is the deck on the back of the Behemoth. `P.deck` says where somebody is on it, in the frame of the hull: origin on the ground under its middle, -Z ahead, +X right. `Village.hull(e) * p.deck` is the place in the world for the host, with the lean of the hull on its springs, and clients use the transform of the hull they draw. Never leave out the lean: on a slope it is up to 15 m. Whoever falls up there lies in the same frame and goes with it, is raised there and can be carried from there: ask `p.stands()` on the client and `Sim.stands` on the host, not `on == 0`. The other way round, whatever asks for the ground by x and z alone, such as water, thorns or a bed, has to ask `on == 0` first: it lies 18 m below. So no plague reaches the deck, only the lampstands there go out in the darkness: for the part `plagues` they have the number below zero, as a bed there has in `Sim.beds`, burn without power and are none of the seven. Frogs in hand may be carried up and are let go only on the ground. The beast of whoever goes up stays below and does nothing for them, except that they keep the room its bags gave their pack. The tail can hang many metres over a slope, so from its lowest step a ladder hangs to the ground. Who is on it counts as up there, see `Deck.hangs`. The host checks loosely how far they are from what they build and use (`arm`, `hand` in `Data.VILLAGE`). `EntView.frame(on, seat)` says which frame somebody's track counts in: 0 the world, else the id of the hull, and a change of frame starts the track anew. What is built there stands in a second `Factory`, `Deck.fac`, on a flat floor of its own. It has 70 floors that are the deck itself and is never ticked: no power, no streams, no land, no raiders, and `fac.of(...)` of the plateau knows nothing of it. Ask `s.parts.village.deck`, and `Factory.extra` for what of it counts at home: shelves while the Behemoth stands on the plateau, a mast anywhere. A bed up there is a negative id in `Sim.beds`. New buildings for it: `Data.DECK_MAY`. `DeckView` in the feature `village` draws them, one MultiMesh for each part of each kind, and a kind with a part that moves by itself needs a line there. Clients keep the same `Deck`, goods in the chests included: `dchest` tells all when they change.
+
+**A danger for people on the ground**: ask `Sim.afoot(p)`. True for who stands on their own feet or hangs over the shoulder of a friend who does, not for who drives, rides, sits or was swallowed. Sun and raiders ask `Sim.exposed(p)`: they reach who steers a serpent too.
 
 **Other words than a name over somebody**: `World.titles[peer] = [text, metres above them, colour]`, and `erase` it again. The features `jonah` and `lazarus` do.
 
 **A feature with rules of its own**: a `Part` in `scripts/sim/parts/`, a row in `Sim.PARTS`, a `Feature` in `scripts/client/features/` and a row in `World.FEATURES`, see "Parts and features". Something it changes for the whole world: `Sim.mod`, see "Changing how the world runs". A key: see below. A rule for the host: a row in `Data.RULES`, see "World rules". Its keys go into the README with it. The new row in `Sim.PARTS` also keeps builds without the feature out of worlds that have it. A message or action that changes without a new part needs `Net.WIRE` raised by one, see "Same number, other build" in `docs/NETWORKING.md`. Something worth telling: a call to `Sim.happen` and a row in the table of happenings.
+
+**Something of a feature that moves**: the part packs it for each player in `Part.swift`, at most 1200 bytes, 5 times a second, and only what is near them. `Feature.swift` gets the bytes, or never does: the line may lose a packet, so each must stand for itself and carry its own time. The beasts do (`native/src/herd.rs`): the host walks them, `NativeHerdView` plays them back.
+
+**Something that changes a person**: more room in the pack is `Part.pack_room`, asked by `Sim.pack_max` wherever something goes in. What the hud and `Guess` show comes from `World.pack_max`, which has to say the same. Running faster is `Feature.pace`, on their own machine only. **A place to find**: `Feature.marks`, for as long as it should stand in the picture.
 
 **A key for a feature**: one row in `Pad.EXTRA`, in the same commit as the feature, and its name in the feature's `command`. Nothing else: `Player`, `HUD`, the controller and hints with `{dye}` read the row.
 

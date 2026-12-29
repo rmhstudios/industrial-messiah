@@ -38,7 +38,7 @@ func hint() -> String:
 	match mode:
 		HANG: return "{hit} lay     {turn} turn     {done} done%s\n" % ("     {tablets} take back" if _back > 0.0 else "") + String(bodies[_what].name).replace("{", "(").replace("}", ")")   # braces would be read as keys
 		CARVE: return "{hit} drag over what to carve     {done} done"
-	return "{hit} lay it     {guard} put it down" if up else ""
+	return ("{hit} lay it     " if _aground() else "") + "{guard} put it down" if up else ""
 func command(a: String) -> bool:
 	match a:
 		"tablets": if mode == CARVE: unhang()
@@ -67,11 +67,13 @@ func guard(down: bool) -> bool:
 	return true
 func _building() -> bool: return w.player.build != "" or w.player.removing
 ## On your own feet and free to use your hands. Whoever is held by somebody or sits somewhere is not.
-func _afoot() -> bool: var p := w.player; return p.vehicle == 0 and p.worm == 0 and p.on == 0 and not p.dead
+func _afoot() -> bool: var p := w.player; return p.vehicle == 0 and p.worm == 0 and Sim.stands(p.on, p.seat) and not p.dead
+## Where a pattern can be drawn and laid. Not from the back of the Behemoth: it lies far below, and the hull drives on.
+func _aground() -> bool: return _afoot() and not w.player.decked()
 
 func step(dt: float) -> void:
 	var p := w.player
-	if mode != NONE and (_building() or not _afoot()): unhang()
+	if mode != NONE and (_building() or not _aground()): unhang()
 	if up and (not (_afoot() or p.on < 0 and not p.dead) or p.weapon != _weapon): _put_down()   # on a shoulder you hold on to it
 	var hold: int = STONE if up else (Figures.LAMP if mode != NONE else 0); if hold != _hold: if p.extra == _hold or hold: p.extra = hold
 	_hold = hold
@@ -139,6 +141,7 @@ var _states := PackedByteArray(); var _dream := {}; var _i := 0; var _asked_of :
 var _level := 0.0; var _red := 0; var _cost := {}
 ## Lets the pattern of this tablet hang at the crosshair.
 func hang(tablet: int) -> void:
+	if not _aground(): return
 	unhang(); if w.hud.win and w.hud.tab == "tablets": w.hud.close()
 	if not bodies.has(tablet): _need(tablet, hang.bind(tablet)); return
 	w.player.set_build(""); mode = HANG; _what = tablet; turns = 0; _ways = [null, null, null, null]; _turned = [bodies[tablet], null, null, null]; _asked_of = []; _red = 0; _cost = {}; _show_card()
@@ -303,7 +306,7 @@ func draw_page(c: Control) -> void:
 	if _back > 0.0:
 		var b := UI.button("Take back   %d" % ceilf(_back), _take_back, true); r.add_child(b)
 		hud.live.append(func(): b.text = "Take back   %d" % ceilf(_back); b.visible = _back > 0.0)
-	for q in [["Carve new", _carve], ["Paste", _paste]]: var b := UI.button(q[0], q[1]); b.disabled = q[0] != "Paste" and not _afoot(); r.add_child(b)
+	for q in [["Carve new", _carve], ["Paste", _paste]]: var b := UI.button(q[0], q[1]); b.disabled = q[0] != "Paste" and not _aground(); r.add_child(b)
 	r.add_child(hud._count("%d / %d" % [heads.size(), Data.TABLET.list])); hud._head(c, "Tablets", r); if _new.size.x: _name_it(c)
 	if heads.is_empty() and _soon.is_empty(): if _new.size.x == 0: c.add_child(UI.label("Carve what you have built, and build it again.", 16, UI.DIM))
 	if heads.is_empty() and _soon.is_empty(): return
@@ -324,7 +327,7 @@ func _slab(n: String, pieces: int, by: String, plan: Plan) -> Array:
 func _grey(t: Dictionary) -> Control: var q := _slab(t.name, t.rows.size(), w.my_stat()[1], Plan.of(t)); q[0].modulate.a = 0.5; return q[0]
 func _tablet(h: Array) -> Control:
 	var k: int = h[0]; _plans[k] = Plan.of(bodies.get(k, {})); var q := _slab(h[1], h[5], h[2], _plans[k]); var v: Control = q[1]; var a := UI.h(8); var b := UI.h(8); v.add_child(a); v.add_child(b)
-	var lay := _do("Lay", hang.bind(k), true); a.add_child(lay); if h == heads[-1] and not _win.has_meta("first"): _win.set_meta("first", lay)
+	var lay := _do("Lay", hang.bind(k), true); lay.disabled = not _aground(); a.add_child(lay); if h == heads[-1] and not _win.has_meta("first"): _win.set_meta("first", lay)
 	if h[7] and h[7] != w.my_id: a.add_child(UI.label("In %s's hands" % w.stat(h[7])[1], 14, UI.DIM))
 	elif up == k: a.add_child(_do("Put it down", _put_down))
 	else: a.add_child(_do("Take it up", _take_up.bind(k)) if h[6] else _do("Carve the stone again", _kneel.bind(k)))
@@ -393,7 +396,7 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 	if mode != NONE: return {use = ""}   # the pattern is in the way, and E does nothing by mistake
 	if up == 0: return {}
 	for k: int in w.ents.people:
-		var q: Dictionary = w.ents.people[k]; if k == w.my_id or q.vehicle or q.worm or q.dead or q.on or q.anim >> 5 == STONE or w.player.pos.distance_to(q.pos) > REACH: continue
+		var q: Dictionary = w.ents.people[k]; if k == w.my_id or q.vehicle or q.worm or q.dead or not Sim.stands(q.on, q.seat) or q.anim >> 5 == STONE or w.player.pos.distance_to(q.pos) > REACH: continue
 		var a: Vector3 = q.pos + Vector3.UP * 0.2; var g := Geometry3D.get_closest_points_between_segments(o, o + dir * 30.0, a, a + Vector3.UP * 1.7); if g[0].distance_to(g[1]) < WIDE: return {use = "give", id = k, text = "Give %s the tablets" % w.stat(k)[1]}
 	return {}
 func use(t: Dictionary) -> bool:

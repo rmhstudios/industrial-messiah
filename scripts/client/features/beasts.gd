@@ -108,7 +108,7 @@ func _send_off() -> void: mine = []; _let = _now; Net.send("send_off", []); _pag
 func blow(at: Vector3, _way: Vector3, _most: int) -> void:
 	for i in range(0, near.size(), 6): if near[i + 5] == 0.0 and _at(i).distance_to(at) < 4.0: Net.send("shoo", []); return
 func pace() -> float:
-	if own() != "hart" or w.playing(): return 1.0
+	if own() != "hart" or w.playing() or w.player.on: return 1.0   # up on the Behemoth nobody runs beside it
 	var a := _place_of(mine[0]); return G.hart.pace if a.is_finite() and a.distance_to(w.player.pos) < G.hart.near else 1.0
 
 # ---------------------------------------------------------------- its name

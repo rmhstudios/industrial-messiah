@@ -31,22 +31,10 @@ func snapshot(stamp: float, es: Array, part: int, parts: int) -> void:
 		else: e.hold = 0.0; e.track.follow(beat, _at3(e), e.yaw); e.track.push(stamp, _p3(a), a[5])
 	if _parts == parts: for id in view.keys(): if not _seen.has(id): _drop(view[id]); view.erase(id)
 	for id in fallen.keys(): if now > fallen[id]: fallen.erase(id)
-func _p3(a: Array) -> Vector3: return Vector3(a[3], a[11] if a[1] in Data.FLIES else (_rise(a[2], a[11]) if a[1] == "harvester" else 0.0), a[4])
-## How high the airlifter or liftwing holds a crawler: q runs from 1 to 0 on the way.
-static func _rise(sub: String, q: float) -> float:
-	if q <= 0.0 or q > 1.0: return 0.0
-	return minf(smoothstep(0.0, 0.26, q), 1.0 - smoothstep(0.74, 1.0, q)) * 58.0 if Data.GIANTS.has(sub) else minf(smoothstep(0.05, 0.30, q), 1.0 - smoothstep(0.66, 0.86, q)) * 34.0
-## What a load in the air measures its height from: the land all around, so that it does not copy every dune it passes.
-func _bed(p: Vector2, up: float) -> float:
-	var g := ground(p); var k := smoothstep(1.0, 40.0, up); if k <= 0.0: return g
-	var s := g; for i in 12: s += ground(p + Vector2.from_angle(i * TAU / 12.0) * (45.0 if i % 2 else 90.0))
-	return lerpf(g, s / 13.0, k)
+func _p3(a: Array) -> Vector3: return Vector3(a[3], a[11] if a[1] in Data.FLIES else (Sim.rise(a[2], a[11]) if a[1] == "harvester" else 0.0), a[4])
 func _at3(e: Dictionary) -> Vector3: return Vector3(e.pos.x, e.x if e.kind in Data.FLIES else e.get("air", 0.0), e.pos.y)
 ## How far somebody on foot is from the side of a vehicle.
-func gap(e: Dictionary, p: Vector2) -> float:
-	if e.kind == "airlifter": return e.pos.distance_to(p) - 15.0
-	if not Data.GIANTS.has(e.sub): return e.pos.distance_to(p) - 4.0
-	var f := Vector2(-sin(e.yaw), -cos(e.yaw)); var h: Vector2 = Data.GIANTS[e.sub].half; return p.distance_to(e.pos + f * clampf((p - e.pos).dot(f), 8.0 - h.y, h.y - 10.0)) - h.x + 1.0
+func gap(e: Dictionary, p: Vector2) -> float: return Sim.gap(e.kind, e.sub, e.pos, e.get("yaw", 0.0), p)
 ## The giant a call for the airlifter means: the one you drive, else the one with a worm close by, else the nearest out on the sand.
 func pick() -> Dictionary:
 	var best := {}; var least := INF; var me: Vector2 = w.player.p2(); var worms_ := view.values().filter(func(o): return o.sub == "old" and o.state == "approach")
@@ -69,21 +57,30 @@ func _by_player(e: Dictionary) -> bool:
 ## You let go of a vehicle or worm: from here on it moves as the server says, starting where you left it.
 func release(id: int) -> void: var e: Dictionary = view.get(id, {}); if e: e.hold = 3.0; e.driver = 0; e.track.seat(beat, _at3(e), e.yaw)
 
+var hull := 0   ## the Behemoth, there is one at most
+## What the track of somebody counts from: the hull they walk about on, or 0 for the ground.
+static func frame(on: int, seat: int) -> int: return on if on > 0 and seat == Sim.WALKS else 0
+## The same for a place: from the world into the frame of that hull. A hull that is not here leaves it as it is.
+func _into(k: int, at: Vector3, yaw: float) -> Array: var n: Node3D = view.get(k, {}).get("node") if k else null; return [n.transform.affine_inverse() * at, yaw - n.transform.basis.get_euler().y] if n else [at, yaw]
+
 ## People and what they steer, each on the clock of their own machine.
 func crowd(ps: Array) -> void:
 	var seen := {}; var own := steered()
 	for a in ps:
 		var id: int = a[0]; seen[id] = true; var p: Dictionary = people.get(id, {})
-		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], look = a[12], shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = NativeBeat.new(), track = NativeTrack.new(), on = 0, seat = 0}; people[id] = p; dress(id); p.track.seat(p.beat, a[1], a[2])
+		if p.is_empty(): p = {fig = w.figs.nat.spawn(0, 1.0), pos = a[1], yaw = a[2], look = a[12], shield = null, spd = 0.0, vel = Vector3.ZERO, tag = null, beat = NativeBeat.new(), track = NativeTrack.new(), on = 0, seat = 0, frame = frame(a[13], a[14])}; people[id] = p; dress(id); p.track.seat(p.beat, a[1], a[2])
 		var late: bool = a[13] == -w.my_id and w.player.vehicle != 0 and not w.player.puppet   # you got in, the host has yet to hear
 		if (id != w.my_id or w.player.puppet) and not late:
 			var on: int = a[13]; var place: int = a[14]; var c: Array = claims.get(id, [])
 			if c and (now > c[2] or on == c[0] and c[3]): claims.erase(id)
 			elif c: on = c[0]; place = c[1]   # you did it, the host has yet to hear
-			if p.on and on == 0: p.track.seat(p.beat, p.get("at", p.pos), p.yaw)   # they walk on from where you saw them sit
+			var k := frame(on, place)
+			if k != p.frame: var q := _into(k, p.get("at", p.pos), p.yaw); p.track.enter(p.beat, q[0], a[1] if frame(a[13], a[14]) == k else q[0], q[1]); p.frame = k   # onto the deck and off it, from where you saw them last
+			elif p.on and on == 0: p.track.seat(p.beat, p.get("at", p.pos), p.yaw)   # they walk on from where you saw them sit
 			p.on = on; p.seat = place
-		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; p.look = a[12]; p.burns = w.has_gear("blade3", id); if id == w.my_id or a[9] <= 0.0 or late: continue
-		p.beat.heard(a[9]); p.track.push(a[9], a[1], a[2]); var e: Dictionary = view.get(p.vehicle if p.vehicle else p.worm, {})
+		p.pitch = a[3]; p.anim = a[4]; p.vehicle = a[5]; p.worm = a[6]; p.dead = a[7]; p.sh = a[8]; p.stamp = a[9]; p.look = a[12]; p.eyes = a[12]; p.burns = w.has_gear("blade3", id); if id == w.my_id or a[9] <= 0.0 or late: continue
+		p.beat.heard(a[9]); if frame(a[13], a[14]) == p.frame: p.track.push(a[9], a[1], a[2])   # else it is from before they changed over
+		var e: Dictionary = view.get(p.vehicle if p.vehicle else p.worm, {})
 		if e and e.id != own and e.driver == id and _by_player(e): e.track.follow(p.beat, _at3(e), e.yaw); e.track.push(a[9], Vector3(a[10].x, a[10].y if e.kind in Data.FLIES else 0.0, a[10].z), a[11])
 	for id in people.keys(): if not seen.has(id): _let(people[id].fig); if people[id].shield: people[id].shield.queue_free()
 	for id in people.keys(): if not seen.has(id): people.erase(id)
@@ -93,7 +90,7 @@ var claims := {}   ## peer -> [on, seat, until when, does the first snapshot tha
 func claim(id: int, on: int, place := 0, at := Vector3.INF) -> void:
 	var p: Dictionary = people.get(id, {}); if p.is_empty(): return
 	claims[id] = [on, place, now + 0.6, not claims.has(id)]; p.on = on; p.seat = place   # one claim after another: an old snapshot may agree by chance
-	if on == 0: p.track.seat(p.beat, at if at.is_finite() else p.get("at", p.pos), p.yaw)
+	var k := frame(on, place); if on == 0 or k: var q := _into(k, at if at.is_finite() else p.get("at", p.pos), p.yaw); p.frame = k; p.track.seat(p.beat, q[0], q[1])
 ## Whom you carry, or 0.
 func load_() -> int:
 	for id in people: if people[id].on == -w.my_id: return id
@@ -105,11 +102,11 @@ func _let(f: int) -> void: w.figs.undress(f); w.figs.nat.release(f)
 ## Your sword, judged by what you see. Shows the result and returns the ids for the host.
 func cut(heavy: bool, yaw: float) -> Array:
 	var o: Vector2 = w.player.p2(); var f := Vector2(-sin(yaw), -cos(yaw)); var ids := []
-	var dmg: float = (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear) * w.feature("scapegoat").might()
+	var low: float = w.player.pos.y - Data.VILLAGE.below; var dmg: float = (Data.HEAVY_DMG if heavy else Data.LIGHT_DMG) * Data.sword(w.has_gear) * w.feature("scapegoat").might()
 	for e in view.values():
 		var d: Vector2 = e.pos - o; var far := d.length()
 		if e.kind == "worm" and e.state in ["circle", "emerge"] and far < 13.0: ids.append(e.id); w._fx("hit", w.terrain.at(o + d.limit_length(3.0)) + Vector3.UP * 1.2, e.id)
-		if e.kind != "enemy" or far > (3.6 if heavy else 3.2) or (far > 1.0 and f.dot(d / far) < 0.35): continue
+		if e.kind != "enemy" or far > (3.6 if heavy else 3.2) or ground(e.pos) < low or (far > 1.0 and f.dot(d / far) < 0.35): continue
 		ids.append(e.id); var at: Vector3 = w.terrain.at(e.pos) + Vector3.UP * 1.2; var k: Dictionary = Data.ENEMIES[e.sub]
 		if k.shield and not heavy: w._fx("shield", at, 0); continue
 		w._fx("hit", at, e.id); if heavy: _stagger(e)
@@ -205,7 +202,7 @@ func _drum(e: Dictionary, dt: float, dig: float, roll: float, heavy: float) -> v
 ## Running gear of the big crawlers: the wheels a track runs round [ahead, up, radius], from the front over the top, how far out it sits and half its width.
 const TRACKS := {
 	leviathan = {loop = [[15.2, 2.0, 1.74], [-15.2, 2.0, 1.74], [-13.4, 0.18, 0.98], [13.4, 0.18, 0.98]], half = 1.7, feet = Vector2(8.6, 14.0), pitch = 0.96, dust = Vector3(0, 1.0, -23.5), smoke = Vector3(0, 19.6, 13.2), lamp = Vector3(6.6, 5.5, -21.9)},
-	behemoth = {loop = [[7.125, 1.875, 1.775], [-7.125, 1.875, 1.775]], half = 2.8, feet = Vector2(13.75, 26.25), pitch = 1.025, dust = Vector3(0, 1.0, -30.6), smoke = Vector3(0, 5.25, 36.3), lamp = Vector3(10.5, 6.75, -31.5)},
+	behemoth = {loop = [[7.125, 1.875, 1.775], [-7.125, 1.875, 1.775]], half = 2.8, feet = Deck.FEET, pitch = 1.025, dust = Vector3(0, 1.0, -30.6), smoke = Vector3(0, 5.25, 36.3), lamp = Vector3(10.5, 6.75, -31.5)},
 }
 ## Points along a track, one per plate: [ahead, up, angle, how far round]. The plates keep this order and slide along it.
 static func lap(loop: Array) -> Curve2D:
@@ -232,7 +229,8 @@ func _plates(e: Dictionary, side: int, by: float) -> void:
 	for q in e.spin: if q[1] == side: q[0].rotate_x(-by / 1.6)
 ## The big crawler. Its track units are parts of their own and follow the ground one by one.
 func _giant(e: Dictionary) -> void:
-	var d: Dictionary = TRACKS[e.sub]; e.node = Mats.node(e.sub); add_child(e.node); e.vel = 0.0; e.odo = 0.0; e.lamps = []; e.wait = 0.0
+	var d: Dictionary = TRACKS[e.sub]; e.node = Mats.node(e.sub); add_child(e.node); if e.sub == "behemoth": hull = e.id
+	e.vel = 0.0; e.odo = 0.0; e.lamps = []; e.wait = 0.0
 	e.dust = w.fx.emitter("soft", 170, w.fx.proc(5.0, 4.2, Vector2(2, 8), Vector3(0, 1, 0.5), 60.0, Vector3(6.5, 0.4, 2.0), Vector3(1.0, 0.1, 0.6), 2.6), 5.0); e.dust.position = d.dust
 	e.trail = w.fx.emitter("thin", 120, w.fx.proc(4.5, 3.0, Vector2(0.4, 2.0), Vector3.UP, 75.0, Vector3(8.0, 0.1, 18.0), Vector3(0.7, 0.1, 0.4), 2.4), 4.5); e.trail.position = Vector3(0, 0.4, 0)
 	e.smoke = w.fx.emitter("smoke", 90, w.fx.proc(6.0, 1.7, Vector2(3, 6), Vector3(0, 1, 0.3), 9.0, Vector3(3.6, 0.1, 4.0), Vector3(1.2, 0.4, 0.8), 3.2, 0.7), 6.0) if e.sub == "leviathan" else w.fx.emitter("soft", 190, w.fx.proc(7.0, 5.0, Vector2(4, 9), Vector3(0, 0.7, 1), 26.0, Vector3(6.0, 0.3, 0.6), Vector3(1.1, -0.1, 0.7), 2.8), 7.0); e.smoke.position = d.smoke
@@ -376,7 +374,7 @@ func _steer(e: Dictionary, dt: float) -> void:
 	e.yaw = e.head_
 ## A crawler in the air: leans back as it is pulled along, into its turns, and takes on the lie of the land before it touches it.
 func _hang(e: Dictionary, dt: float, up: float, feet: Vector2, k: float) -> void:
-	var at := Vector3(e.pos.x, _bed(e.pos, up) + up, e.pos.y); var v: Vector3 = (at - e.get("hung", at)) / maxf(dt, 0.001); if v.length() > 120.0 or e.get("hang_t", -1.0) < now - 0.3: v = Vector3.ZERO; e.pull = Vector3.ZERO; e.hung_v = Vector3.ZERO; e.tilt = e.node.basis.orthonormalized()
+	var at := Vector3(e.pos.x, w.terrain.bed(e.pos, up) + up, e.pos.y); var v: Vector3 = (at - e.get("hung", at)) / maxf(dt, 0.001); if v.length() > 120.0 or e.get("hang_t", -1.0) < now - 0.3: v = Vector3.ZERO; e.pull = Vector3.ZERO; e.hung_v = Vector3.ZERO; e.tilt = e.node.basis.orthonormalized()
 	e.hang_t = now; e.hung = at; var was: Vector3 = e.hung_v; e.hung_v = was.lerp(v, 1.0 - exp(-dt * 3.0)); e.pull = e.pull.lerp((e.hung_v - was) / maxf(dt, 0.001), 1.0 - exp(-dt * 2.0))
 	var f := Vector3(-sin(e.yaw), 0, -cos(e.yaw)); var r := Vector3(cos(e.yaw), 0, -sin(e.yaw)); ride.forget(e.id); var land: Transform3D = ride.sit(e.id, e.pos, e.yaw, feet, 0.0); ride.forget(e.id)
 	var free := Basis.from_euler(Vector3(clampf(e.pull.dot(f) * -0.014 * k, -0.10, 0.10) + sin(now * 0.7) * 0.010, e.yaw, clampf(e.pull.dot(r) * -0.014 * k, -0.10, 0.10) + cos(now * 0.53) * 0.010)); var near := 1.0 - smoothstep(0.4, 9.0, up)
@@ -580,7 +578,14 @@ func _chain(id: int) -> Array:
 func set_down() -> void:
 	var at: Vector3 = w.player.pos + Vector3(sin(w.player.yaw), 0, cos(w.player.yaw)); for p in people.values(): if p.on == -w.my_id: p.on = 0; p.track.seat(p.beat, at, p.yaw)
 ## Places to sit, by `sub` for the giants, else by kind: feet there, facing -Z, in the frame of what one sits on.
-const SEATS := {harvester = [Transform3D(Basis.IDENTITY, Vector3(0, 5.2, -0.3))]}
+const SEATS := {
+	harvester = [Transform3D(Basis.IDENTITY, Vector3(0, 5.2, -0.3)), Transform3D(Basis.IDENTITY, Vector3(-1.0, 5.25, 1.6)), Transform3D(Basis.IDENTITY, Vector3(1.0, 5.25, 1.6))],
+	thopter = [Transform3D(Basis.IDENTITY, Vector3(-0.75, 0.50, -1.2)), Transform3D(Basis.IDENTITY, Vector3(0.75, 0.50, -1.2))],
+	airlifter = [Transform3D(Basis.IDENTITY, Vector3(0, 5.8, 6.0)), Transform3D(Basis.IDENTITY, Vector3(0, 5.6, 8.4)), Transform3D(Basis.IDENTITY, Vector3(0, 5.3, 10.8))],   # it is drawn a quarter larger than its model, see Lifter.HOLD
+	leviathan = [Transform3D(Basis.IDENTITY, Vector3(-1.3, 14.95, 1.5)), Transform3D(Basis.IDENTITY, Vector3(1.3, 14.95, 1.5)), Transform3D(Basis.IDENTITY, Vector3(-1.3, 14.95, 5.0)), Transform3D(Basis.IDENTITY, Vector3(1.3, 14.95, 5.0)), Transform3D(Basis.IDENTITY, Vector3(-1.3, 14.95, 8.5)), Transform3D(Basis.IDENTITY, Vector3(1.3, 14.95, 8.5))],
+}
+const RING := 3   ## the ring of a serpent where the first one behind its rider sits, the next one ring further back. Its own places lie on its back, see NativeWorms.back
+const POSES := {thopter = Figures.SIT, airlifter = Figures.KNEEL, worm = Figures.RIDE}   ## how one sits there while the hands do nothing. Else one stands
 const SHOULDER := Vector3(-0.20, 0.45, 0.04)   ## the left one, from the joint of the chest
 const ASIDE := Vector3(-0.28, 0.16, -0.42)     ## through your own eyes: out, up and ahead, so that a hip and a knee stand at the edge of the picture. Where they really are you could not see them
 ## Where somebody is who is held: on a friend's shoulder, looking back, or on a seat. A place nobody has made yet is above the middle,
@@ -591,32 +596,46 @@ func seat_at(on: int, seat: int, who := 0) -> Transform3D:
 		var at: Vector3 = w.figs.nat.joint(by.fig, 1) * SHOULDER; if on == -w.my_id: at += Basis(Vector3.UP, w.player.yaw) * ASIDE * smoothstep(0.0, 1.0, w.player._in)
 		return Transform3D(Basis(Vector3.UP, by.yaw + PI), at)
 	if e and e.kind == "chariot": return w.feature("chariots").seat(on, seat)
-	if seat >= Data.JONAH.seat and worms.known(on): return w.feature("jonah").seat(on, seat)
+	if worms.known(on) and e.get("kind", "worm") == "worm" and seat < Sim.WALKS: return w.feature("jonah").seat(on, seat) if Sim.inner(seat) else worms.back(on, RING + seat)
 	if e:
 		var L: Array = SEATS.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, []); if e.node and seat < L.size(): return e.node.transform * (L[seat] as Transform3D)
 		var g := ground(e.pos); return Transform3D(Basis(Vector3.UP, e.yaw), Vector3(e.pos.x, (maxf(e.x, g) if e.kind in Data.FLIES else g + float(e.get("air", 0.0))) + 1.5, e.pos.y))
 	var p: Dictionary = people.get(who, {}); return Transform3D(Basis(Vector3.UP, p.get("yaw", 0.0)), p.get("at", p.get("pos", Vector3.ZERO)))
+## Somebody who walks about on a hull: they are where they are on it, in the same frame it moves.
+func _walker(p: Dictionary, dt: float) -> void:
+	var o: Vector3 = p.track.pos; var tr: Vector4 = (p.track as NativeTrack).play(dt); p.spd = lerpf(p.spd, minf(Vector2(tr.x - o.x, tr.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
+	var n: Node3D = view.get(p.frame, {}).get("node"); if n == null: return
+	var yaw := n.transform.basis.get_euler().y; p.pos = n.transform * Vector3(tr.x, tr.y, tr.z); p.yaw = tr.w + yaw; p.look = p.eyes + yaw
+## Feet planted on a deck stay on it, though it drives and turns.
+func _borne(p: Dictionary) -> void:
+	var n: Node3D = view.get(frame(p.on, p.seat), {}).get("node"); if n == null: p.erase("hull"); return
+	if p.has("hull") and p.hull != n.transform: w.figs.nat.carry(p.fig, n.transform * (p.hull as Transform3D).affine_inverse())
+	p.hull = n.transform
 const FIGHTS := [Figures.LIGHT, Figures.HEAVY, Figures.WIND, Figures.BLOCK, Figures.SMITE]   ## what turns a body to where its eyes go, whatever it sits on
 var over := {}   ## peer -> [pos, yaw, look, action] to draw instead of what the snapshots say. []: not at all
 func _up_person(id: int, p: Dictionary, dt: float) -> void:
 	var me: bool = id == w.my_id; var pl = w.player
 	if me and not pl.puppet: p.vehicle = pl.vehicle; p.worm = pl.worm; p.dead = pl.dead; p.on = pl.on; p.seat = pl.seat
 	if me: p.pos = pl.pos; p.yaw = pl.body_yaw; p.pitch = pl.pitch; p.look = pl.yaw if not pl.puppet else pl.body_yaw; p.anim = pl.anim; p.spd = pl.ground_speed; p.vel = pl.vel
+	elif p.frame: _walker(p, dt)
 	else:
 		var o: Vector3 = p.pos; var tr: Vector4 = (p.track as NativeTrack).play(dt); p.pos = Vector3(tr.x, tr.y, tr.z); p.yaw = tr.w; p.spd = lerpf(p.spd, minf(Vector2(p.pos.x - o.x, p.pos.z - o.z).length() / maxf(dt, 0.001), 14.0), 1.0 - exp(-dt * 8.0))
 	var at: Vector3 = p.pos; var an: int = p.anim & 31; var wp: int = p.anim >> 5; var hide: bool = p.vehicle != 0
 	if p.worm and p.get("sat", 0) != p.worm and not me and view.has(p.worm): mount(view[p.worm], p.get("at", p.pos))
 	p.sat = p.worm
 	if p.worm and view.has(p.worm): var e: Dictionary = view[p.worm]; at = seat(e); p.yaw = e.yaw; an = Figures.RIDE; wp = 0; p.spd = 0.0
-	if p.on and (not me or pl.puppet): var s := seat_at(p.on, p.seat, id); at = s.origin; p.pos = at; p.spd = 0.0; if an not in FIGHTS: p.yaw = s.basis.get_euler().y
+	if p.on and frame(p.on, p.seat) == 0 and (not me or pl.puppet): var s := seat_at(p.on, p.seat, id); at = s.origin; p.pos = at; p.spd = 0.0; if an not in FIGHTS: p.yaw = s.basis.get_euler().y
 	if p.on < 0: an = Figures.CARRIED; wp = wp if wp == Figures.TABLETS else 0   # fallen or not, and whether or not they know it yet. What they hold hangs down with the hands
 	elif p.dead: an = Figures.DEAD
-	elif p.on > 0 and p.seat >= Data.JONAH.seat and an != Figures.POUND: an = Figures.SIT; wp = 0
+	elif p.on > 0 and Sim.inner(p.seat) and an != Figures.POUND: an = Figures.SIT; wp = 0
+	elif p.on > 0 and p.seat < Sim.BELLY and an == Figures.IDLE and POSES.has(view.get(p.on, {}).get("kind", "")): an = POSES[view[p.on].kind]; wp = 0 if an == Figures.RIDE else wp
+	elif an == Figures.CLIMB: wp = 0   # both hands are needed
 	elif me and an == Figures.WIND and pl.inside(): an = Figures.IDLE   # through your own eyes the blade stays in the picture until it is swung
 	if me and pl.glass: an = Figures.IDLE; wp = 0; p.look = p.yaw + clampf(wrapf(pl.glass.turned(), -PI, PI), -0.55, 0.55) * float(absf(wrapf(pl.glass.turned(), -PI, PI)) < 2.0)
 	if over.has(id):
 		var o: Array = over[id]; if o: at = o[0]; p.yaw = o[1]; p.look = o[2]; an = o[3]; wp = 0; p.spd = 0.0
 		else: hide = true
+	if frame(p.on, p.seat) or p.has("hull"): _borne(p)
 	w.figs.nat.put(p.fig, at if not hide else Vector3(0, -500, 0), p.yaw, p.look, an, p.spd, p.pitch, wp, 0.25 if p.get("burns", false) else 0.0, 0.0)
 	if me: w.figs.nat.eyes(p.fig, pl.inside() and pl._in > 0.5, pl.yaw, pl.pitch)
 	if p.sh and not hide: if p.shield == null: p.shield = _bubble(Color(0.25, 0.6, 1.0))

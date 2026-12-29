@@ -2,6 +2,7 @@
 # Finds hitches on the processor side: flies over a planet-sized factory and prints the slowest frames and what they did.
 # --lay: a tablet of 1024 pieces hangs, moves, is laid and taken back on the way. It fails when not all of it was. --hole: a stream in its hall, so that much of it cannot stand.
 # --land: groves on every free place near home, and as many thorns as can be shown.
+# --deck: a Behemoth on its way with as much on its deck as it bears and seven people walking about there.
 # --plague KIND: frogs, locusts, darkness or blood come after four seconds.
 # --herd: as many beasts as there can be, all within hearing, and a flight in circles above them.
 # Usage: tests/frames.sh [more flags, e.g. --preset 4 --seconds 20]. LIMIT_MS fails the run above that 99.9 % frame time.

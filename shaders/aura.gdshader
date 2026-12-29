@@ -6,7 +6,8 @@ varying float front; varying float seed;
 float h1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
 void vertex() {
 	front = INSTANCE_CUSTOM.x; seed = INSTANCE_CUSTOM.y; vec4 c = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0); vec3 up = mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0); vec3 to = normalize(-c.xyz);
-	vec3 side = normalize(cross(up, to)); c.xyz += to * (front > 0.5 ? 0.45 : -0.40) + side * VERTEX.x + up * VERTEX.y; POSITION = PROJECTION_MATRIX * c;
+	float there = step(0.01, dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz));   // made too small to be seen: nobody is there any more, see PlagueView.Places
+	vec3 side = normalize(cross(up, to)); c.xyz += to * (front > 0.5 ? 0.45 : -0.40) + (side * VERTEX.x + up * VERTEX.y) * there; POSITION = PROJECTION_MATRIX * c;
 }
 void fragment() {
 	vec2 p = (UV - 0.5) * vec2(4.0, 4.4); p.y = -p.y; vec3 gold = vec3(1.0, 0.80, 0.46), k = vec3(0.0); float edge = smoothstep(2.0, 1.1, abs(p.x)) * smoothstep(2.2, 1.3, abs(p.y));

@@ -124,7 +124,7 @@ func _obstacles() -> Array:
 	var l := []; var add := func(c: Vector2, half: float, k: float) -> void: l.append([Rect2(c / Data.TILE - Vector2.ONE * half / Data.TILE, Vector2.ONE * half), k])
 	for k in s.fac.keep_out: add.call(k[0], k[1], NEVER)
 	for p: Sim.P in s.players.values(): add.call(p.p2(), 1.5, 3.0)
-	for e: Sim.Ent in s.ents.values(): if e.kind in ["harvester", "thopter", "airlifter", "wreck"]: for q in [e.pos, e.to] if e.to != Vector2.ZERO else [e.pos]: add.call(q, Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 8.0, 20.0)
+	for e: Sim.Ent in s.ents.values(): if e.kind in ["harvester", "thopter", "airlifter", "wreck"]: for q in [e.pos, e.to] if e.to != Vector2.ZERO else [e.pos]: add.call(q, Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else 8.0, NEVER if e.sub == "behemoth" and (q == e.pos or e.lift > 0.0) else 20.0)   # there may be a village on its back
 	for q: Vector2 in s.terrain.landmarks.values(): add.call(q, 8.0, 20.0)
 	return l
 func _load(g: Rect2i, no: Array) -> float:
@@ -267,8 +267,8 @@ func _shun() -> void:
 # ---------------------------------------------------------------- who is aboard
 func _board(p: Sim.P) -> void:
 	var had := s.held_by(ark).map(func(q): return q.seat); s.holder_gone(-p.peer)
-	for i in A.seats: if not i in had: s.hold(p, ark, i); return
-	s.hold(p, ark, Sim.WALKS)   # more than there are places cannot be, but nobody is left behind
+	var i := 0; while i in had: i += 1
+	s.hold(p, ark, i)   # more than there are places cannot be, but nobody is left behind
 func _ready(p: Sim.P, yes: bool) -> void:
 	if yes: ready[p.peer] = true
 	else: ready.erase(p.peer)

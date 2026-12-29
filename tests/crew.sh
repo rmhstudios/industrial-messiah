@@ -2,7 +2,7 @@
 # Two real clients play a scene together: tests/crew/NAME.gd, one part for the host and one for the guest. See tests/crew_bot.gd for what a scene can do.
 # Usage: tests/crew.sh [scene ...]   Without a name all of them, one after the other, so two games run at a time.
 # LAG=one way ms puts tools/lag_proxy.py between the two, with JITTER=ms and LOSS=% (30 and 2). Default 0: straight.
-cd "$(dirname "$0")/.."; G=${GODOT:-godot}; P=${PORT:-24850}; LAG=${LAG:-0}; D=$(mktemp -d); R=0
+cd "$(dirname "$0")/.."; G=${GODOT:-godot}; P=${PORT:-24850}; LAG=${LAG:-0}; D=$(mktemp -d); export CREW_DIR=$D; R=0
 BAD='SCRIPT ERROR|Parse Error|handle_crash|^(USER )?ERROR'; LEAK='leaked at exit|still in use'
 # Only what this script started and what still runs: the shell keeps the list. `timeout` passes the signal on to its game.
 stop() { local p; p=$(jobs -pr); [ -n "$p" ] && kill $p 2>/dev/null; wait 2>/dev/null; }

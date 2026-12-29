@@ -16,12 +16,12 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 ## The one they mean, if they are on their own feet beside them or carry them. Not in a game, which takes them away again.
 func _body(p: Sim.P, a: Array) -> Sim.P:
 	var q: Sim.P = s.players.get(a[0]) if a and a[0] is int and bodies.has(a[0]) else null
-	return q if q and p.dead <= 0.0 and p.on == 0 and s.afoot(p) and not s.parts.games.plays(p) and (q.on == -p.peer or p.pos.distance_to(q.pos) <= L.reach + L.slack) else null
+	return q if q and p.dead <= 0.0 and Sim.stands(p.on, p.seat) and p.vehicle == 0 and p.worm == 0 and not s.parts.games.plays(p) and (q.on == -p.peer or p.apart(q) <= L.reach + L.slack) else null
 ## Their machine counted how long they knelt.
 func _call(p: Sim.P, q: Sim.P) -> void:
-	var at := p.p2() if q.on == -p.peer else q.p2(); if place(at): raise(q, p, 1); return
-	if q.on: return
-	if s.ents.values().any(func(e): return (e.kind == "enemy" or e.kind == "worm" and e.state in ["emerge", "circle", "leave"]) and e.pos.distance_to(q.p2()) <= L.clear): s.toast("Not while an enemy stands so near", "bad", p.peer); return
+	var by := p if q.on < 0 else q; if by.on == 0 and place(by.p2()) or by.on and s.parts.village.bed_by(by.deck, L.bed + L.slack): raise(q, p, 1); return
+	if q.on < 0: return
+	if q.on == 0 and s.ents.values().any(func(e): return (e.kind == "enemy" or e.kind == "worm" and e.state in ["emerge", "circle", "leave"]) and e.pos.distance_to(q.p2()) <= L.clear): s.toast("Not while an enemy stands so near", "bad", p.peer); return
 	raise(q, p, 2)
 ## Can somebody who lies there be called forth?
 func place(at: Vector2) -> bool:
@@ -30,20 +30,28 @@ func place(at: Vector2) -> bool:
 
 ## Somebody fell. False: nobody is left to raise them, nor anybody else who lies.
 func lay(p: Sim.P) -> bool:
-	if s.has_friend(p): bodies[p.peer] = true; p.pos = s._unbuilt(p.pos); s.emit.call("laid", [p.peer, p.pos], 0); return true
+	if s.has_friend(p): bodies[p.peer] = true; _rest(p); _tell(p); return true
 	_give_up(); return false
+## On the ground or on the deck, beside whatever is built there. The deck takes them along.
+func _rest(p: Sim.P) -> bool:
+	if Village.up(p): var was := p.deck; p.deck = s.parts.village.deck.rest(p.deck); p.pos = s.seat_pos(p); return not was.is_equal_approx(p.deck)
+	if p.on: return false
+	var at := s._unbuilt(p.pos); if Vector2(at.x - p.pos.x, at.z - p.pos.z).length() < 0.01 and absf(at.y - p.pos.y) < (0.01 if s.fac.water == -INF else 0.25): return false   # the flood lifts them all the time
+	p.pos = at; return true
+func _tell(p: Sim.P) -> void: s.emit.call("laid", [p.peer, p.deck, p.on] if p.on else [p.peer, p.pos], 0)
 func _give_up() -> void: for k: int in bodies.keys(): shorten(s.players[k])
 ## No body any more: up as early as ever, counted from when they fell, and the pack is lost.
 func shorten(p: Sim.P) -> void:
-	s.let_go(p); bodies.erase(p.peer); p.pack = {}; p.dead = minf(p.dead, maxf(0.05, L.soon - (L.wait - p.dead)))
+	if p.on < 0: s.let_go(p)
+	bodies.erase(p.peer); p.pack = {}; p.dead = minf(p.dead, maxf(0.05, L.soon - (L.wait - p.dead)))
 func left(p: Sim.P) -> void:
 	bodies.erase(p.peer); linen.erase(p.peer); if not s.has_friend(p): _give_up()
 
 ## how: 1 called forth, with the whole pack, 2 where they fell, with half of it.
 func raise(who: Sim.P, by: Sim.P, how: int) -> void:
-	if who.on: s.let_go(who, _before(s.players[-who.on]))
+	if who.on < 0: var p: Sim.P = s.players[-who.on]; if not s.parts.village.set_down(who, p): s.let_go(who, _before(p))
 	if how == 2: for k in who.pack.keys(): who.pack[k] = floori(who.pack[k] * L.share); if who.pack[k] == 0: who.pack.erase(k)
-	who.dead = 0.0; who.hp = L.hp if how == 1 else L.hp_here; who.water = maxf(50.0, who.water); who.parched = 0; s.emit.call("spawn", who.pos, who.peer)
+	who.dead = 0.0; who.hp = L.hp if how == 1 else L.hp_here; who.water = maxf(50.0, who.water); who.parched = 0; s.emit.call("spawn", who.pos, who.peer); if who.on: s.emit.call("aboard", [who.on, who.deck], who.peer)
 	if how == 1: linen[who.peer] = L.linen; s.toast("%s, come forth." % who.name, "faith")
 	else: s.toast("%s raised %s up" % [by.name, who.name], "good")
 	s.happen("called", by.name, [who.name]); risen(who, how, by.peer)
@@ -56,6 +64,5 @@ func _before(p: Sim.P) -> Vector3:
 func tick(dt: float) -> void:
 	for k: int in linen.keys(): linen[k] -= dt; if linen[k] < 0.001: linen.erase(k)
 	for k: int in bodies:
-		var p: Sim.P = s.players[k]; if p.on: continue
-		var at := s._unbuilt(p.pos); if Vector2(at.x - p.pos.x, at.z - p.pos.z).length() > 0.01 or absf(at.y - p.pos.y) > (0.01 if s.fac.water == -INF else 0.25): p.pos = at; s.emit.call("laid", [k, at], 0)   # somebody built there, or took away the floor
+		var p: Sim.P = s.players[k]; if p.on >= 0 and _rest(p): _tell(p)   # somebody built there, or took away the floor
 func state() -> Dictionary: return {bodies = bodies.keys(), linen = linen.duplicate()} if bodies or linen else {}

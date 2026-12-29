@@ -108,7 +108,7 @@ func _place(id: int) -> Array:
 	if mine and pl.vehicle == 0: at.y -= Data.JONAH.deep
 	return [at + Vector3.UP * 1.6, Talk.gains(at.distance_to(pl.pos), mine != 0 and mine == theirs, mine != 0 or theirs != 0)]
 ## The vehicle or the serpent whose hull or hide is around somebody, or 0.
-static func _room(vehicle: int, on: int, seat: int) -> int: return vehicle if vehicle else on if on > 0 and seat >= Sim.BELLY else 0
+static func _room(vehicle: int, on: int, seat: int) -> int: return vehicle if vehicle else on if on > 0 and Sim.inner(seat) else 0
 
 ## One voice: the ear that decodes it and two ways out, made before play starts.
 class Slot:

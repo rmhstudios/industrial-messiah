@@ -31,7 +31,7 @@ func _pin(p: Sim.P, q: Sim.P) -> void:
 	if p != q and not s.may_prank(p, q) or not (_near(p, q) if s.trust else _sees(p, q)): return
 	have[p.peer] -= 1; if have[p.peer] <= 0: have.erase(p.peer)
 	worn[q.peer] = {by = "" if p == q else p.name, t = 0.0, knelt = 0.0, stood = false}
-static func _afoot(p: Sim.P) -> bool: return p.vehicle == 0 and p.worm == 0 and p.on == 0
+static func _afoot(p: Sim.P) -> bool: return p.vehicle == 0 and p.worm == 0 and Sim.stands(p.on, p.seat)
 static func _kneels(p: Sim.P) -> bool: return p.anim & 31 == KNEEL
 ## The pinner's machine saw whether it was from behind, on broken steps or on their own knees. The host would judge it by where they stand by now:
 ## who lets go of the key right after may be seen standing before the request is here.

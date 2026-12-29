@@ -52,6 +52,9 @@ impl NativeTrack {
     #[func] fn follow(&mut self, b: Gd<NativeBeat>, at: Vector3, yaw: f64) { if self.beat.as_ref() != Some(&b) { self.seat(b, at, yaw); } }
     #[func]
     fn seat(&mut self, b: Gd<NativeBeat>, at: Vector3, yaw: f64) { let t = b.bind().t; self.beat = Some(b); self.pos = at; self.yaw = yaw; self.way.clear(); self.err = Vector3::ZERO; self.guess = false; self.fix = false; if t >= 0.0 { self.way.push_back((t, at, yaw)); } }
+    /// The same onto something that moves, where they were seen `at` one spot and say `to`: each machine has the hull at another moment of its way. They
+    /// slide over, a leap of half a metre in one picture would be seen.
+    #[func] fn enter(&mut self, b: Gd<NativeBeat>, at: Vector3, to: Vector3, yaw: f64) { self.seat(b, to, yaw); self.err = at - to; self.pos = at; }
     #[func]
     fn push(&mut self, stamp: f64, at: Vector3, yaw: f64) {
         if !stamp.is_finite() || !at.is_finite() || !yaw.is_finite() { return; } if self.way.back().is_some_and(|l| stamp <= l.0) { return; }

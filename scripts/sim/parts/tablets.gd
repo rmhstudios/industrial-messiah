@@ -37,7 +37,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"tablet_down": if up.has(p.peer): _hand(p.peer, 0); _tell()
 		"tablet_give":
 			var to: Sim.P = s.players.get(a[0]) if _is(a, [TYPE_INT]) else null
-			if up.has(p.peer) and to and to != p and _afoot(to) and not up.has(to.peer) and to.pos.distance_to(p.pos) < (20.0 if s.trust else 6.0): var id: int = up[p.peer]; _hand(p.peer, 0); _hand(to.peer, id); _tell()
+			if up.has(p.peer) and to and to != p and _afoot(to) and not up.has(to.peer) and p.apart(to) < (20.0 if s.trust else 6.0): var id: int = up[p.peer]; _hand(p.peer, 0); _hand(to.peer, id); _tell()
 			else: _hand(p.peer, up.get(p.peer, 0))   # their machine has let go of it already
 		"tablet_slip": brake(p, p.name)
 		_: return false
@@ -79,7 +79,7 @@ func _add(t: Dictionary, by: String) -> void:
 func _refuse(p: Sim.P, a: Array, short := {}) -> void:
 	if p and _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]): s.emit.call("tablet_short", [a[0], short, [a[1], a[2]]], p.peer)
 func _order(p: Sim.P, head: Dictionary, corner: Vector2i, turns: int) -> void:
-	if (Vector2(corner) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach or jobs.reduce(func(n, j): return n + int(j.peer == p.peer and not j.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, turns]); return
+	if p.seat == Sim.WALKS or (Vector2(corner) * Data.TILE).distance_to(p.p2()) > Data.TABLET.reach or jobs.reduce(func(n, j): return n + int(j.peer == p.peer and not j.has("back")), 0) >= Data.TABLET.wait: _refuse(p, [head.id, corner, turns]); return
 	var t: Dictionary = Pattern.unpack(_raw(head), true)[0]; for i in turns: t = Pattern.turn(t)
 	var j := {peer = p.peer, name = p.name, what = [head.id, corner, turns], plan = Pattern.order(t.rows), states = PackedByteArray(), asked = 0, dream = {}, seen = [], rows = [], at = 0, left = 0, ids = [], price = {}}; jobs.append(j)
 	if j.plan.size() <= Data.TABLET.ask and not _eager.has(p.peer): _eager[p.peer] = true; _ask(j, 0)
@@ -158,7 +158,7 @@ func _owed(j: Dictionary) -> Dictionary:
 	return sum
 
 # ---------------------------------------------------------------- the stone
-func _afoot(p: Sim.P) -> bool: return p != null and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0
+func _afoot(p: Sim.P) -> bool: return p != null and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and Sim.stands(p.on, p.seat)
 ## Who is lifted holds on to it. It breaks if they are thrown, see `heard`.
 func _holds(p: Sim.P) -> bool: return _afoot(p) or p != null and p.dead <= 0.0 and p.on < 0
 func _holder(id: int) -> int: var peer: Variant = up.find_key(id); return peer if peer != null else 0

@@ -648,7 +648,7 @@ func _flood() -> void:
 			if a.shot == "flood_half": for i in friends.size(): friends[i].pos.y = w.fac.water - Data.FLOOD.eyes; friends[i].anim = Figures.SWIM
 			await step.call(1.0)
 			await see.call("", on.call(home + Vector2(16, 26), 3.2), on.call(home + Vector2(-4, -6), 1.5))
-			await see.call("bank", on.call(shore, 1.7), on.call(shore + (shore - home).normalized() * 14.0, 0.0))
+			await see.call("bank", on.call(shore, 1.7), on.call(shore + (shore - home).normalized() * (14.0 if a.shot == "flood_rain" else -14.0), 0.0))
 			await see.call("above", on.call(shore, 26.0), on.call(shore + (shore - home).normalized() * 10.0, 0.0))
 			await see.call("far", on.call(home + Vector2(30, 80), 14.0), on.call(home, 2.0))
 			await see.call("ark", on.call(f.at - side * 33.0 + long * 20.0, 6.0), on.call(f.at, 4.0))

@@ -10,7 +10,7 @@ const WARM := Color(1.0, 0.72, 0.42); const DAY := Color(1.0, 0.93, 0.76)
 const LINE := Vector2(1.0, 4.0); const OPEN := Vector2(3.2, 4.6); const COMES := 4.8; const LANDS := 1.4    ## seconds of the new light: the line under the ridge, the shutters, the dove and how long she flies
 const FALLS := Vector2(0.45, 1.18); const FILLS := Vector2(1.0, 2.7)   ## seconds after the ark has landed: the door falls outwards, as one hears it in ark_door, and the light takes the whole picture
 var w: World; var in_ := false; var _t := 0.0
-var _model: Node3D; var _seats := []; var _stalls := []; var _lamps: Array[OmniLight3D] = []; var _day := SpotLight3D.new(); var _glow := OmniLight3D.new(); var _dove: Node3D; var _load := Node3D.new(); var _key := 0; var _sky := StandardMaterial3D.new()   ## _sky: what is seen between two planks
+var _model: Node3D; var _seats := []; var _stalls := []; var _lamps: Array[OmniLight3D] = []; var _day := SpotLight3D.new(); var _glow := OmniLight3D.new(); var _shine := OmniLight3D.new(); var _dove: Node3D; var _load := Node3D.new(); var _key := 0; var _sky := StandardMaterial3D.new()   ## _sky: what is seen between two planks
 func _init(world: World) -> void: w = world; visible = false
 func _ready() -> void:
 	_model = Mats.node("ark_hold"); add_child(_model); for m: MeshInstance3D in _model.get_children(): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -19,6 +19,7 @@ func _ready() -> void:
 	var out := MeshInstance3D.new(); var box := BoxMesh.new(); box.size = Vector3(40, 30, 50); box.flip_faces = true; _sky.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; box.material = _sky; out.mesh = box; out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(out)
 	_day.light_color = DAY; _day.spot_range = 17.0; _day.spot_angle = 17.0; _day.spot_attenuation = 0.5; _day.spot_angle_attenuation = 1.4; _day.shadow_enabled = false; _day.position = Vector3(0, 5.0, -8.2); _day.rotation.x = -0.65; _day.rotation.y = PI; add_child(_day)
 	_glow.light_color = DAY; _glow.omni_range = 16.0; _glow.omni_attenuation = 0.8; _glow.shadow_enabled = false; _glow.position = Vector3(0, 3.0, -5.6); add_child(_glow)
+	_shine.light_color = Color(0.92, 0.95, 1.0); _shine.omni_range = 1.9; _shine.omni_attenuation = 0.6; _shine.light_energy = 2.6; _shine.light_specular = 0.0; _shine.shadow_enabled = false; add_child(_shine)   # by her alone: white in all that brown
 	_dove = Mats.node("dove_leaf"); add_child(_dove); add_child(_load); show_at(Flood.DARK, 0.0)
 
 ## Behind the lid: you are down there.
@@ -81,12 +82,12 @@ func show_at(phase: int, t: float) -> void:
 ## The dove: in at the window, a turn through the room, and down on the floor between them, into the light that comes with her. When the door falls she
 ## goes ahead of them. k: 0 at the window, 1 on the floor, from 2 on she rises, at 3 she is out.
 func _fly(k: float) -> void:
-	_dove.visible = k > 0.0 and k < 3.0; if not _dove.visible: return
+	_dove.visible = k > 0.0 and k < 3.0; _shine.visible = _dove.visible; if not _dove.visible: return
 	var sits := k >= 1.0 and k <= 2.0; for n in ["wing_l", "wing_r"]: _dove.get_node(n).visible = not sits
 	_dove.get_node("rest").visible = sits; var rest := Basis(Vector3.UP, PI + 0.9)
-	if sits: _dove.transform = Transform3D(rest.scaled(Vector3.ONE * BIG), SITS + Vector3.UP * 0.008 * sin(_t * 2.1)); return
+	if sits: _dove.transform = Transform3D(rest.scaled(Vector3.ONE * BIG), SITS + Vector3.UP * 0.008 * sin(_t * 2.1)); _shine.position = SITS + Vector3(0, 1.25, 0.35); return
 	var way := _way if k < 1.0 else _out; var u := k if k < 1.0 else k - 2.0; var d: Vector3 = way.call(minf(u + 0.02, 1.0)) - way.call(maxf(u - 0.02, 0.0)); var flat := Vector3(d.x, d.y * 0.5, d.z)
 	var b := Basis.looking_at(flat.normalized() if Vector2(d.x, d.z).length() > 0.001 else Vector3.FORWARD, Vector3.UP).slerp(rest, smoothstep(0.75, 1.0, u) if k < 1.0 else 1.0 - smoothstep(0.0, 0.3, u))
-	_dove.transform = Transform3D(b.scaled(Vector3.ONE * BIG), way.call(u)); var beat := sin(_t * TAU * 4.5) * 0.7 + 0.2; _dove.get_node("wing_r").rotation.z = beat; _dove.get_node("wing_l").rotation.z = -beat
+	_dove.transform = Transform3D(b.scaled(Vector3.ONE * BIG), way.call(u)); _shine.position = _dove.position + Vector3(0, 1.0, 0.5); var beat := sin(_t * TAU * 4.5) * 0.7 + 0.2; _dove.get_node("wing_r").rotation.z = beat; _dove.get_node("wing_l").rotation.z = -beat
 func _way(k: float) -> Vector3: k = 1.0 - pow(1.0 - k, 1.6); return Vector3(0, 4.8, -8.6).bezier_interpolate(Vector3(-1.4, 4.6, -2.0), Vector3(1.6, 1.6, 1.6), SITS, k)
 func _out(k: float) -> Vector3: return SITS.bezier_interpolate(SITS + Vector3(0.1, 1.6, 0.9), Vector3(-0.2, 2.6, -5.0), Vector3(0, 2.4, -8.6), k)

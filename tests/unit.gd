@@ -911,6 +911,12 @@ func test_race_way() -> void:
 	a.pos = l[7] - on * 30.0; run(s, 0.2); run(s, 1.5); b.pos = l[7]; s.request(2, "gate", [7, 14.0]); run(s, 1.5); ok(g.phase == "run", "it waits for whoever may have been there first"); a.pos = l[7] + on * 40.0; run(s, 1.5); ok(g.phase == "run", "and for what they say of it"); s.request(1, "gate", [7, 12.5]); run(s, 1.1); ok(g.phase == "" and g.wreaths.keys() == ["A"], "whoever was faster wins: %s" % [g.wreaths])
 	s = seventh(2); g = play(s, "race"); a = s.ents[g.who[1].ent]; b = s.ents[g.who[2].ent]; for e: Sim.Ent in [a, b]: for i in 7: e.pos = l[i]; s.request(e.driver, "gate", [i, 5.0 + i])
 	a.pos = l[7] - on * 30.0; run(s, 0.2); run(s, 1.5); b.pos = l[7]; s.request(2, "gate", [7, 14.0]); run(s, 11.2); ok(g.phase == "" and g.wreaths.keys() == ["B"], "but not for ever")
+	# whoever stands still is heard all the same, and is where they are. Only silence leaves room for more
+	for there in [true, false]:
+		s = seventh(2); g = play(s, "race"); a = s.ents[g.who[1].ent]; b = s.ents[g.who[2].ent]; for i in 4: a.pos = l[i]; s.request(1, "gate", [i, 5.0 + i])
+		for i in 7: b.pos = l[i]; s.request(2, "gate", [i, 5.0 + i])
+		var ticks := func(n: int) -> void: for i in n: s.players[1].stamp += 0.1 if there else 0.0; s.tick()
+		ticks.call(300); b.pos = l[7]; s.request(2, "gate", [7, 35.0]); ticks.call(12); ok((g.phase == "") == there, "A stands half way round and is %s: %s" % ["heard" if there else "silent", "over" if g.phase == "" else "it waits"]); ticks.call(100); ok(g.phase == "" and g.wreaths.keys() == ["B"], "B has won")
 func test_race() -> void:
 	for n in range(1, 6):
 		var ter := Terrain.of(n); var l := Games.gates(ter); ok(l == Games.gates(ter) and l.size() == 8, "the same twice")

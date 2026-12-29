@@ -638,9 +638,8 @@ func _flood() -> void:
 		if only and not (n if n else "main") in only: return
 		cam.fov = lens; cam.look_at_from_position(eye, at); await step.call(0.4); await snap.call(n)
 	var side := Vector2.from_angle(-f.yaw); var long := side.orthogonal(); var on := func(q: Vector2, up: float) -> Vector3: var h := maxf(w.terrain.height(q.x, q.y), w.fac.water); return Vector3(q.x, h + up, q.y)
-	print("FLOOD ark %s %.1f ground %.1f river %.1f home %.1f" % [f.at, f.yaw, w.terrain.height(f.at.x, f.at.y), w.terrain.level, w.terrain.height(0, 0)])
 	for i in friends.size(): friends[i].pos = on.call(f.at + side * 10.0 + long * (i * 3.0 - 4.0), 0.0)
-	p.pos = on.call(f.at + side * 16.0, 0.0); await step.call(1.5); print("FLOOD water %.2f" % w.fac.water)
+	p.pos = on.call(f.at + side * 16.0, 0.0); await step.call(1.5)
 	match a.shot:
 		"flood_rain", "flood_half":
 			var home := s.home(); var shore := _shore_of(home)

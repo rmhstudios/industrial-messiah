@@ -223,6 +223,13 @@ The part `flood` ends a finished world and makes the next one. At the table by t
 - **Covenants** are `Data.COVENANTS`, one for each garden, in `Sim.covenant` and `World.covenant`. Factors go through `Sim.mod`. Prices start from `Data.cost_in` and `Data.tile_cost`, never from `BUILDINGS[type].cost`, or taking something down gives back more than it cost. `SpiceField.bears(i)` says whether a field has manna at all.
 - **Gifts.** `Sim.gifts` counts buildings that cost nothing, `Factory.given(b)` knows one that stands. Whoever lacks the technology can build those all the same, and `Sim.brought` lets them make everything they always made (`Sim.can_make`, `World.can_make`).
 
+**What the client does** is in `scripts/client/features/flood.gd`: `Ark` (the hull, its swell, where it can be climbed), `ArkPage` (its window), `Hold` (behind the shut door, 400 m under the ground) and `Rain`.
+
+- The water rises by the client's own clock from the same `Data.flood_level`, a `state` only puts that right. `Factory.water` is `-INF` without a flood, and everything that has to do with water asks for that first.
+- What you hand over, load or shut is shown at once and laid over what the host says for 2 s (`_mine`).
+- Everything in the hold follows from `phase` and `t` alone (`Hold.show_at`), so whoever joins there sees the same dove in the same place. While `hud.still` is set only chat, notices and the vote are on screen.
+- At the end the light fills the picture before the crossing takes its last one, so its cover begins in the same white.
+
 ## Golden tracks
 
 `native/src/rails.rs` owns tracks, blocks and chariots, on the host and on each client. The host decides (`tick`), clients follow (`follow`, `hear`, `run`). What is saved of a chariot is its way and how far along it stands.
@@ -241,7 +248,7 @@ Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do th
 
 `scripts/client/features/multitude.gd` draws them in one call. What they see somebody do becomes one of twelve baked movements in `act_of`. Buildings in their way are looked up round one shrine a frame after something was built. A game of the seventh day clears its ground (`NativeCrowd.clear`), a race its way.
 
-**In the flood** they follow nobody and do not sing, and no deed counts (`Sim.ending()`). The feature `flood` reckons on each client how high the water stands (`Factory.water`) and the crowd hears it (`NativeCrowd.flood`): when it is a metre below a shrine its people leave for the highest ground within 60 m, and whoever stands in it fades. When that is follows from when the rain began and not from when a machine hears of the water, so whoever joins sees them on their way. Nobody eats then. The ten of a living shrine are a row of `cargo`, and so are those at the cottage. Over there they are `home`, live at the cottage and look up to nobody.
+**In the flood** they follow nobody and do not sing, and no deed counts (`Sim.ending()`). The feature `flood` reckons on each client how high the water stands (`Factory.water`) and the crowd hears it (`NativeCrowd.flood`): when it is a metre below a shrine its people leave, those within 160 m of the ark with the first drop. First they go to the ark, and once their feet are wet there to the highest ground within 60 m of their shrine. Whoever stands in the water fades. When all that is follows from when the rain began and not from when a machine hears of the water, so whoever joins sees them on their way. Nobody eats then. The ten of a living shrine are a row of `cargo`, and so are those at the cottage. Over there they are `home`, live at the cottage and look up to nobody.
 
 ## What a client is told about machines
 

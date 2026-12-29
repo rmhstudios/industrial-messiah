@@ -162,6 +162,13 @@ The heights are rules: saves, physics and the network depend on them. Everything
 
 `tools/shot.sh OUT 1600x900 stream` with `EXTRA="--walk x,z,x2,z2,seconds"` sends somebody through a stream, `--self x` shows it through his eyes, `--river x` in a river.
 
+## The flood
+
+- **The rain is grey blue and the water plum**, never black: the garden stays readable under both. Where it meets the land there is foam and no line.
+- **The hold is brown and dark, lit by two lanterns.** White belongs to the dove and to the moment the land is there.
+
+`tools/shot.sh OUT 960x540 flood_rain flood_half flood_hold flood_dove flood_land` shows all of it, `flood_page` the window. `EXTRA="--sec 900"` picks the moment.
+
 ## Plagues
 
 - **Each has one colour, and the sky says it first**: green for frogs, ochre for locusts, rose for blood, plum for darkness. It grows for a minute, then half of that stays. Red with black is still the raids' alone.

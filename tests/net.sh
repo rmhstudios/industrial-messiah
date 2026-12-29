@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
+# FULL=1: into a world late in the game, KBIT=256: everybody on a line that narrow.
 # Dedicated server plus N headless clients (default 8) behind lag_proxy.py (150 ms ping, uneven, 2 % lost. LAG=0 JITTER=0 LOSS=0 for none). Everyone builds, walks, fights and chats, then all worlds must match. Two fall on the way: one is borne by a friend and lies until the worlds were compared, the other wakes. At the end they carry each other, and one leaves with a friend on the shoulder.
 cd "$(dirname "$0")/.."; N=${1:-8}; P=${PORT:-24590}; G=${GODOT:-godot}; D=$(mktemp -d); PIDS=()
-$G --headless --path . --max-fps 60 -- --nosave --server x --port $P --crew 1 --rich x --giants x > "$D/server.log" 2>&1 & SRV=$!
+$G --headless --path . --max-fps 60 -- --nosave --server x --port $P --crew 1 $([ -n "${FULL:-}" ] && echo "--full x" || echo "--rich x --giants x") > "$D/server.log" 2>&1 & SRV=$!
 for i in $(seq 60); do grep -q "SERVER listening" "$D/server.log" && break; sleep 0.25; done
 python3 tools/lag_proxy.py $((P + 1)) $P "${LAG:-75}" "${JITTER:-30}" "${LOSS:-2}" > "$D/proxy.txt" & PRX=$!; sleep 0.5
 for i in $(seq "$N"); do timeout -k 5 150 $G --headless --path . --max-fps 30 -- --join 127.0.0.1:$((P + 1)) --name "Bot$i" --set-pranked true --bot net --out "$D/$i.json" > "$D/$i.log" 2>&1 & PIDS+=($!); sleep 0.2; done
@@ -27,4 +28,4 @@ if r and r[0]["buildings"]<n*4: bad.append("only %d buildings"%r[0]["buildings"]
 if errs: bad.append('errors: '+' '.join(sorted(set(errs))[:4]))
 print('NETWORK OK: %d clients, %d players seen, %d buildings, identical worlds'%(len(r),r[0]['players'] if r else 0,r[0]['buildings'] if r else 0) if not bad else 'NETWORK FAILED\n  '+'\n  '.join(bad)); sys.exit(bool(bad))
 PY
-R=$?; [ $R = 0 ] && rm -rf "$D" || echo "logs: $D"; exit $R
+R=$?; awk '/KB.s/ {n++; l[n]=$5} END {m=0; for (i in l) if (l[i]>m) m=l[i]; if (n) printf "  at most %.0f KB/s to all of them over 5 s\n", m}' "$D/proxy.txt"; [ $R = 0 ] && rm -rf "$D" || echo "logs: $D"; exit $R

@@ -34,7 +34,7 @@ const RULE_HELP := {pranks = "Players may carry, throw and sell each other. Anyo
 const RULE_SAID := {pranks = ["No more pranks", "Pranks are allowed"], plagues = ["No plagues will come", "Plagues may come"], fruit_free = ["Only the host may eat of the forbidden fruit", "Anyone may eat of the forbidden fruit"]}
 
 ## What a feature can turn up or down for everybody, see `Sim.mod`. 1 is as always. docs/ARCHITECTURE.md says what each one multiplies.
-const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift"]
+const MODS := ["machines", "streams", "digging", "harvesters", "strike", "sight", "market", "pace", "run", "stores", "regrow", "research", "serpent_ears", "serpents", "raids", "contracts", "thirst", "wane", "sun", "halo", "flight", "build_cost", "land_heal", "dry_gift", "day", "storm", "price", "scales", "draw"]
 const FOLD := 20.0                 ## seconds to come down once nobody can fly
 
 ## Living and withered land, 0 to 1. At `alive` all gifts of the one are there, at `dry` all of the other, at `neither` none (native/src/land.rs knows
@@ -60,6 +60,23 @@ static func flood_level(t: float, river: float) -> float:
 	for i in range(1, l.size()): if t < l[i][0]: return remap(maxf(t, 0.0), l[i - 1][0], l[i][0], l[i - 1][1], l[i][1])
 	return l.back()[1]
 
+## What a crew can promise before the ark lands, one for each garden. mods: factors for keys in `MODS`. cost, chariot: what a building and a chariot
+## cost there. fields: the only ones that bear manna, all of it. roam: old serpents come by, see `ROAM`.
+const COVENANTS := {
+	summer = {name = "Long summer", say = "Days three times as long, nights as before. No storms", mods = {day = 3.0, storm = 0.0}},
+	narrow = {name = "The narrow way", say = "Streams cost double, chariots half", cost = {belt1 = 2.0, belt2 = 2.0, belt3 = 2.0, track = 0.5, beacon = 0.5, stop = 0.5}, chariot = 0.5},
+	giants = {name = "Giants in the earth", say = "Old serpents roam from the first day. Scales bring double", mods = {scales = 2.0}, roam = true},
+	ear = {name = "The full ear", say = "Fields twice as rich and half as many", fields = [0, 2, 4, 7]},
+	swords = {name = "Swords into plowshares", say = "No raids. Markets pay a third less", mods = {raids = 0.0, price = 0.667}},
+	vine = {name = "Every man under his vine", say = "Land heals twice as fast. Withered machines gain nothing", mods = {land_heal = 2.0, dry_gift = 0.0}},
+	tongues = {name = "Tongues of fire", say = "Machines a fifth faster, power a third dearer", mods = {machines = 1.2, draw = 1.333}},
+	first = {name = "The first garden", say = "As it was"},
+}
+## Seconds until the first one, from one to the next and that it takes to cross. Metres: from home to where it comes and goes, how near it notices
+## somebody, how near to home none comes before the rank `hunts`. From then on every second one goes for whatever is loudest.
+const ROAM := {first = 300.0, every = 900.0, time = 240.0, from = 300.0, near = 60.0, shy = 200.0, hunts = 6}
+## The clock after dt seconds. k: how many times as long the light half of the day is.
+static func day_step(clock: float, dt: float, k: float) -> float: return dt / 1440.0 / k if clock >= 0.25 and clock < 0.75 else dt / 1440.0
 const VOTE_SHOWN := 6.0             ## seconds everybody may read who voted for what, before the next question
 ## The chronicle. dusk: the hour it is read. lines: chosen then, most: kept of a day, days: kept in all, again: days before a kind is told
 ## anew. cut: seconds in which a stream taken away is the cause of cold fires, horn: in which the horn is to blame for the serpent. each:
@@ -624,18 +641,30 @@ static func harvester_price(owned: int, crew: int) -> float:
 	return HARVESTER_PRICE * pow(HARVESTER_GROWTH, owned * 10.0 / float(CREWS[crew].fleet))
 
 static func tech_cost(id: String, crew: int) -> float: return float(TECHS[id].cost) * float(CREWS[crew].cost)
-## What a building costs these people. Worlds from before stations get their first ones for nothing, see `Sim.gifts`.
 ## Whether the crew may build or make this. "also" names other research that will do.
 static func knows(d: Dictionary, techs: Variant) -> bool: return not d.has("tech") or techs.has(d.tech) or d.get("also", []).any(func(t): return techs.has(t))
-static func build_cost(type: String, gifts: Dictionary) -> Dictionary: return {} if gifts.has(type) else BUILDINGS[type].cost
+## What a building costs these people. Gifts cost nothing, see `Sim.gifts`.
+static func build_cost(type: String, gifts: Dictionary, covenant := "") -> Dictionary: return {} if gifts.has(type) else cost_in(type, covenant)
+## What one costs under this covenant, before anything that passes makes it dearer.
+static func cost_in(type: String, covenant: String) -> Dictionary: return BUILDINGS[type].cost if BUILDINGS[type].get("per", 1) > 1 else share(BUILDINGS[type].cost, _less(type, covenant))
+static func _less(type: String, covenant: String) -> float: return COVENANTS.get(covenant, {}).get("cost", {}).get(type, 1.0)
+static func share(cost: Dictionary, k: float) -> Dictionary:
+	if k == 1.0: return cost
+	var r := {}; for i in cost: r[i] = ceili(cost[i] * k)
+	return r
+## `CHARIOT` with what one costs under this covenant.
+static func chariot(covenant: String) -> Dictionary:
+	var k: float = COVENANTS.get(covenant, {}).get("chariot", 1.0); if k == 1.0: return CHARIOT
+	return CHARIOT.merged({price = CHARIOT.price * k, cost = share(CHARIOT.cost, k), cart_cost = share(CHARIOT.cart_cost, k)}, true)
 ## What one building costs at this place. For a price that is for `per` tiles they take turns, one item each, so that every tile has a whole
-## price and gives back just that.
-static func tile_cost(type: String, pos: Vector2i, cost: Dictionary) -> Dictionary:
+## price and gives back just that. At half the price every other one is free.
+static func tile_cost(type: String, pos: Vector2i, cost: Dictionary, covenant := "") -> Dictionary:
 	var n: int = BUILDINGS[type].get("per", 1); if n < 2 or cost.is_empty(): return cost
-	var k: Variant = cost.keys()[posmod(pos.x + pos.y, n) % cost.size()]; return {k: cost[k]}
+	var free := maxi(1, roundi(1.0 / _less(type, covenant))); var i := posmod(pos.x + pos.y, n * free); if i % free: return {}
+	var k: Variant = cost.keys()[i / free % cost.size()]; return {k: cost[k]}
 ## A whole line of them, `path` holds [tile, rot].
-static func line_cost(type: String, path: Array, cost: Dictionary) -> Dictionary:
-	var r := {}; for q in path: var c := tile_cost(type, q[0], cost); for k in c: r[k] = r.get(k, 0) + c[k]
+static func line_cost(type: String, path: Array, cost: Dictionary, covenant := "") -> Dictionary:
+	var r := {}; for q in path: var c := tile_cost(type, q[0], cost, covenant); for k in c: r[k] = r.get(k, 0) + c[k]
 	return r
 ## The same, dearer. Never cheaper, because taking a building down gives back its full price.
 static func scaled(cost: Dictionary, k: float) -> Dictionary:

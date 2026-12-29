@@ -228,11 +228,11 @@ static func part(cost: Dictionary, f: float) -> Dictionary:
 	var r := {}; for k in cost: r[k] = ceili(cost[k] * f)
 	return r
 ## What it cost where it stands.
-static func price(b: B) -> Dictionary: return Data.tile_cost(b.type, b.pos, b.def.cost)
+static func price(b: B, covenant := "") -> Dictionary: return Data.tile_cost(b.type, b.pos, Data.cost_in(b.type, covenant), covenant)
 ## What taking it down gives back: its price, less what mending it would cost.
-static func worth(b: B) -> Dictionary:
-	if b.recipe == GIFT: return {}   # it goes back to being a gift, see Sim.gifts
-	var r := price(b).duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
+static func worth(b: B, covenant := "") -> Dictionary:
+	if given(b): return {}   # it goes back to being a gift, see Sim.gifts
+	var r := price(b, covenant).duplicate(); var hurt := 1.0 - b.hp / b.maxhp; if hurt < 0.02: return r
 	var less := part(r, Data.MEND * hurt); for k in r: r[k] -= less[k]
 	return r
 static func _stand(at: Vector3, out: Vector3, k := Vector3.ONE) -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)).scaled_local(k), at)
@@ -283,6 +283,10 @@ func cap() -> float:
 	return maxf(c, Data.BARE_CAP)
 
 const GIFT := "gift"
+## One that cost nothing. The word stands in the place of what it makes, or, where somebody can choose that, in the place of its item, so it stays.
+static func given(b: B) -> bool: return b.recipe == GIFT or b.filter == GIFT
+static func mark(kind: String) -> Array: return ["", GIFT] if kind == "crafter" else [GIFT, ""]
+func present(b: B) -> void: var q := mark(b.kind); b.recipe = q[0]; b.filter = q[1]
 const FLOODED := "The water is over it"
 const RISE := 0.7                      ## metres a track may climb from one tile to the next, and within one
 ## The station of this kind closest to p, or null. An old hub stands in for some of them.
@@ -425,8 +429,10 @@ func set_recipe(b: B, r: String) -> void:
 	nat.set_recipe(b.id, RECIPE_IDS.find(r))
 func set_filter(b: B, item: String) -> void: b.filter = item
 
+var _asks := 1.0   ## how much more power everything asks for
 func tick(dt: float) -> void:
 	if sim.mod("streams") <= 0.0: return
+	var due: float = sim.mod("draw"); if due != _asks: _asks = due; nat.draw_by(due)
 	var before := pack(sim.storage); var plates: int = before[Data.IDX.plate]
 	var after := nat.tick(dt, before, sim._cap, sim.faith_boost(), sim.storm, sim.sunlight(), (3.0 if sim.techs.has("deep_drill") else 1.0) * Data.psalm(sim.psalms, "harvest") * sim.mod("digging") / (Data.psalm(sim.psalms, "labour") * maxf(0.01, sim.mod("machines"))))   # a spire digs, it does not craft
 	if after != before:
@@ -457,7 +463,7 @@ static func rows(c: Array) -> Array:
 
 func load_from(a: Array) -> void:
 	for d in a:
-		var b := add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if b.kind == "shell" or b.kind in RAILS: continue
+		var b := add(d[1], d[2], d[3], d[0]); b.hp = d[4]; if b.kind == "shell" or b.kind in RAILS: b.recipe = d[5]; continue
 		if d[5] != "": set_recipe(b, d[5])
 		if d[6] != "": set_filter(b, d[6])
 		if beltlike(b): nat.put_belt(b.id, d[7], d[8])

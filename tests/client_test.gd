@@ -175,6 +175,13 @@ func test_guess_lamp() -> void:
 	g._gone(7, b); b = w.fac.at(at); ok(b != null and b.type == "track" and b.id >= Guess.TEMP and not split.call() and w.builds.posts.is_empty(), "taken down: track at once"); w._on("bdel", [4800, false]); w._on("badd", [4801, "track", at, 0, 60.0, "", ""]); g.caught_up(7); ok(w.fac.at(at).id == 4801 and w.fac.count.track == n and w.fac.count.beacon == 0, "and it is the host's")
 	g._put(8, "beacon", at, 0); w._on("bdel", [4801, true]); g.caught_up(8); ok(w.fac.at(at) == null, "what was broken meanwhile does not come back")
 	g._put(9, "beacon", Vector2i(38, 40), 0); g._cancel(w.fac.at(Vector2i(38, 40))); ok(w.fac.at(Vector2i(38, 40)).type == "track", "taken down before the host knew of it"); Net.sim = sim; leave(w)
+## In a garden with a covenant, with something from the ark: what you see at once is what the host will say.
+func test_guess_covenant() -> void:
+	var w := world(true); await frames(2); var g := w.guess; var sim: Sim = Net.sim; Net.sim = null; w.covenant = "narrow"; w.st = w.st.duplicate(true); w.st.gifts = {refinery = 1}; w.st.brought = ["refinery"]; w.st.techs = w.st.techs.filter(func(t): return String(t) not in ["refining", "fuel"]); w.st.mods = {price = 0.5, scales = 2.0}
+	var had: Dictionary = w.st.storage.duplicate(); g._put(5, "refinery", Vector2i(40, 40), 0); g._put(6, "refinery", Vector2i(46, 40), 0); var b: Factory.B = w.fac.at(Vector2i(40, 40)); ok(b != null and Factory.given(b) and w.fac.at(Vector2i(46, 40)) == null and w.st.storage == had, "the one gift stands, no second, and nothing was paid: %s %s %s" % [b, w.fac.at(Vector2i(46, 40)), w.fac.can_place("refinery", Vector2i(40, 40))])
+	ok(w.may_build("refinery") and w.can_make("fuel") and not Data.knows(Data.RECIPES.fuel, w.st.techs), "it can do what it does"); w._on("badd", [4711, "refinery", Vector2i(40, 40), 0, 1.0, "", Factory.GIFT]); b = w.fac.at(Vector2i(40, 40)); ok(b.id == 4711 and Factory.given(b), "the host's"); g._gone(8, b); ok(w.st.storage == had, "taken down it gives nothing")
+	g._put(7, "belt1", Vector2i(50, 50), 0); ok(had.plate - w.st.storage.plate == 2 and w.line_cost("belt1", [[Vector2i(1, 1), 0], [Vector2i(2, 1), 0]]) == {plate = 4}, "a stream costs double: %d" % (had.plate - w.st.storage.plate)); w.st.gifts.belt1 = 1; ok(w.line_cost("belt1", [[Vector2i(1, 1), 0], [Vector2i(2, 1), 0]]) == {plate = 2}, "less the gift")
+	ok(w.value("plate") == 1.25 and w.value("tooth") == 150.0, "prices"); Net.sim = sim; w.covenant = ""; leave(w)
 func test_effects() -> void:
 	var w := world(); await frames(2); var p: Vector3 = w.player.pos
 	for k: String in Fx.BURSTS: w.fx.burst(k, p); ok(w.fx._pool.has(k) and w.fx._pool[k].any(func(e): return e.position == p), "burst " + k)

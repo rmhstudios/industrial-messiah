@@ -34,6 +34,9 @@ func give(gift: String) -> bool:
 	if not Data.FRUIT.gifts.has(gift) or eaten.get(gift, 0) + int(not hang.is_empty() and hang[0] == gift) >= Data.FRUIT.most: return false
 	eaten[gift] = eaten.get(gift, 0) + 1; s.mods_changed(); return true
 
+func cargo() -> Array: return eaten.keys().filter(func(k): return eaten[k] > 0).map(func(k): return {kind = "gift", id = String(k), name = Data.FRUIT.gifts[k].name, icon = "blessing", data = null})
+func unload(r: Dictionary) -> void: give(r.id)
+
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "bite": return false
 	if p.dead > 0.0 or p.vehicle or p.worm or p.on > 0 or a.is_empty() or not a[0] is int or not at.is_finite() or p.p2().distance_to(at) > Data.FRUIT.reach + (5.0 if s.trust else 0.0): return true

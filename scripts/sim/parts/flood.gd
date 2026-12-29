@@ -3,7 +3,7 @@ class_name Flood extends Part
 ## everything that was built, and after twenty minutes the door shuts behind them. The old garden is on the disk before the first drop
 ## falls, under a name of its own: nothing in here may ever cost it. See "The flood" in docs/ARCHITECTURE.md.
 
-const F := Data.FLOOD; const A := Data.ARK; const KEY := "rain"
+const F := Data.FLOOD; const A := Data.ARK; const R := Data.ROAM; const KEY := "rain"; const VOW := "covenant"
 const NEAR := 9.0; const HAND := 14.0; const SLACK := 4.0   ## metres from the table to ask, from the hull to hand something over. SLACK: online the host sees people where they were a moment ago
 const LONG := 20.0; const WIDE := 7.0   ## half the hull, metres
 const STEP := 2                    ## tiles between two places it is tried at
@@ -12,12 +12,14 @@ var phase := NONE; var t := 0.0    ## t: seconds in this phase. They only pass w
 var ark := 0                       ## its entity
 var at := Vector2.INF; var yaw := 0.0   ## where it was laid down
 var have := {}                     ## item -> how many were handed over
-var rows: Array = []               ## what is aboard
+var rows: Array = []               ## what is aboard: rows of `Part.cargo` with `part`, whose it is, and `who` put it in
+var chosen := ""                   ## the covenant of the garden they are going to
 var ready := {}                    ## peer -> true: aboard, and they want the door shut
 var pace := _hurry()               ## how fast its clock runs, for tests: --flood-pace
 var _bare: Array = []              ## its squares in Factory.keep_out
 var _dry := PackedVector2Array(); var _next := 0; var _known := 0   ## [height it stands at, id] of what the water still has to reach, lowest first. Those before `_next` are under it. Buildings from the id `_known` on are not in it yet
 var _pass := 0.0                   ## seconds until the next serpent swims past
+var _walk := R.first; var _walks := 0   ## seconds until the next old serpent comes by, where the covenant wants it, and how many did
 var _floor := 0.0                  ## the ground under the ark
 var _far := 900.0                  ## metres from home to which it looks for free ground
 
@@ -51,7 +53,7 @@ func _answered(_i: int, v: Vote, who: String) -> void:
 func heard(what: String, _who: String, _data: Array) -> void: if what == "raid": s.parts.votes.drop(KEY)
 
 func _begin(keel: Array, who: String) -> void:
-	phase = RAIN; t = 0.0; have = {}; rows = []; ready = {}; _pass = 0.0; _lay(keel[0], keel[1]); _gauge(); s.mods_changed()
+	phase = RAIN; t = 0.0; have = {}; rows = []; ready = {}; chosen = ""; _pass = 0.0; _lay(keel[0], keel[1]); _gauge(); s.mods_changed()
 	for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.driver == 0 and e.sub not in Data.LENT and e.state != "leave": s.parts.jonah.out(e.id, "cough"); e.state = "leave"; e.t = 0.0
 	s.happen("flood", who)
 
@@ -59,6 +61,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	match act:
 		"rain": _ask(p)
 		"ark_give": if a.size() > 1 and a[0] is String and a[1] is int: _give(p, a[0], a[1])
+		"ark_load": if a.size() > 1 and a[0] is String and a[1] is String: _load_in(p, a[0], a[1])
+		"ark_unload": if a and a[0] is int: _take_out(p, a[0])
+		"ark_list": if phase == RAIN: s.emit.call("ark_list", [_offer().map(func(r): return [r.part, r.kind, r.id, r.name, r.icon])], p.peer)
 		"ark_in": if phase == RAIN and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0 and gap(p.p2()) <= A.reach + (SLACK if s.trust else 0.0): _board(p)
 		"ark_out": if phase == RAIN and _aboard(p): _step_off(p)
 		"ark_ready": if phase == RAIN and _aboard(p) and a and a[0] is bool: _ready(p, a[0])
@@ -143,8 +148,8 @@ func _clear(g: Rect2i) -> void:
 func _give_back(b: Factory.B) -> void:
 	if b == null or b.type in ["hub", "hatch"]: return
 	if b.kind in Factory.RAILS: var c: Dictionary = s.parts.chariots.of(s.fac.rails.over(b.pos.x, b.pos.y)); if c: s.parts.chariots.sell(c)
-	if b.recipe == Factory.GIFT: s.gifts[b.type] = 1
-	else: s.refund(Factory.price(b))
+	if Factory.given(b): s.gifts[b.type] = s.gifts.get(b.type, 0) + 1
+	else: s.refund(Factory.price(b, s.covenant))
 	var on := b.item if Factory.beltlike(b) else ""; if on != "": s.refund({on: 1})
 	if not Factory.beltlike(b) and b.kind != "shell" and not b.kind in Factory.RAILS: s.refund(b.inv); s.refund(b.out)
 	s._kill_building(b, false)
@@ -164,6 +169,95 @@ func _give(p: Sim.P, item: String, n: int) -> void:
 func _unload_hatches() -> void:
 	for b: Factory.B in s.fac.of("hatch"):
 		var inv := b.inv; for k: String in inv: var n := mini(inv[k], wanted(k)); if n > 0: n = s.fac.nat.fetch(b.id, Data.IDX[k], n); if n > 0: _take_in(k, n)
+
+# ---------------------------------------------------------------- what goes along
+## All that could still go aboard, of every part.
+func _offer() -> Array:
+	var l := []; for q: Part in s.parts.values(): for r: Dictionary in q.cargo(): r.part = q.id; if _row(r.part, r.id) < 0: l.append(r)
+	return l
+func _row(part: String, what: String) -> int: return rows.find_custom(func(r): return r.part == part and r.id == what)
+func _load_in(p: Sim.P, part: String, what: String) -> void:
+	if phase != RAIN or not _by(p) or rows.size() >= room() or not s.parts.has(part) or _row(part, what) >= 0: return
+	for r: Dictionary in s.parts[part].cargo():
+		if r.id != what: continue
+		if r.kind == "item": s.pay(_stacks(what))
+		r.part = part; r.who = p.name; rows.append(r); return
+func _take_out(p: Sim.P, i: int) -> void:
+	if phase != RAIN or not _by(p) or i < 0 or i >= rows.size(): return
+	var r: Dictionary = rows.pop_at(i); if r.kind == "item": s.refund(_stacks(r.id))
+static func _stacks(item: String) -> Dictionary: return {item: 2 * int(Data.ITEMS[item].stack)}
+## As it is on the last day: somebody may have learned another verse of it. What is no longer there goes as it was when it came aboard.
+func _look_over() -> void:
+	for r in rows: if s.parts.has(r.part): for q: Dictionary in s.parts[r.part].cargo(): if q.id == r.id: r.merge(q, true)
+## What belongs to nobody else.
+func cargo() -> Array:
+	var l := []; var add := func(kind: String, k: String, name: String, icon: String) -> void: l.append({kind = kind, id = k, name = name, icon = icon, data = null})
+	for k: String in Data.BUILDINGS: var d: Dictionary = Data.BUILDINGS[k]; if d.has("tech") and s.has_tech(d) and k != "hatch" and d.kind != "kit": add.call("building", k, d.name, k)
+	for k: String in s.psalms: if s.psalms[k] > 0: add.call("psalm", k, Data.PSALMS[k].name, "study")
+	for k: String in Data.ITEMS: if s.can_afford(_stacks(k)): add.call("item", k, Data.ITEMS[k].name, k)
+	for k: String in Data.GEAR: if s.gear.values().any(func(q): return k in q): add.call("gear", k, Data.GEAR[k].name, "gear_" + k)
+	return l
+func unload(r: Dictionary) -> void:
+	var k: String = r.id
+	match r.kind:
+		"building" when Data.BUILDINGS.has(k):
+			s.gifts[k] = s.gifts.get(k, 0) + 2; if not k in s.brought: s.brought.append(k)
+		"psalm" when Data.PSALMS.has(k): s.psalms[k] = 2
+		"item" when Data.ITEMS.has(k): s.refund(_stacks(k))
+		"gear" when Data.GEAR.has(k):
+			if not s.gear.has("*"): s.gear["*"] = []
+			if not k in s.gear["*"]: s.gear["*"].append(k)
+
+# ---------------------------------------------------------------- the next garden
+func _seed() -> int: return absi(hash([s.seed, s.planet, "flood"])) % 1000000
+## The three covenants there are to choose from before the garden with this seed.
+static func offered(seed: int) -> Array:
+	var g := RandomNumberGenerator.new(); g.seed = hash([seed, "covenant"]); var l := Data.COVENANTS.keys().map(func(k): return String(k))
+	for i in range(l.size() - 1, 0, -1): var j := g.randi() % (i + 1); var k: String = l[i]; l[i] = l[j]; l[j] = k
+	return l.slice(0, 3)
+## Asks until there is an answer: nobody remembers the question when a save is opened again.
+func _choose() -> void:
+	if chosen != "" or s.parts.votes.of(VOW): return
+	var l := offered(_seed()); s.parts.votes.ask(VOW, "What shall be the covenant?", l.map(func(k): return Data.COVENANTS[k].name), s.players.keys(), F.choose, _vowed.bind(l))
+func _vowed(i: int, _v: Vote, l: Array) -> void: if phase == LIGHT: chosen = l[maxi(i, 0)]
+## The garden they step out into: nobody is in it yet, and what was aboard is.
+func heir() -> Sim:
+	var to := _seed(); var n := Sim.new(to, s.crew, s.planet + 1, chosen if chosen != "" else offered(to)[0])
+	for k in s.rules: n.rules[k] = s.rules[k]
+	for k in n.parts: if s.parts.has(k): n.parts[k].follow(s.parts[k])
+	for r in rows:
+		if n.parts.has(r.part): n.parts[r.part].unload(r.duplicate(true))
+		else: push_warning("Nobody unloads " + r.part)
+	n._count_buildings(); return n
+
+# ---------------------------------------------------------------- giants in the earth
+## From rank `hunts` on every second one goes for the loudest that is to be heard.
+func _giants() -> void:
+	if not s.promise().get("roam", false) or s.calm(): return
+	_walk -= s.mod("serpents"); if _walk > 0.0: return
+	_walk += R.every; _walks += 1; var l := s.noises() if s.level >= R.hunts and _walks % 2 == 0 else []
+	if l.is_empty(): _cross(); return
+	var most: Array = l.reduce(func(q, n): return n if n[1] > q[1] else q); s.spawn_worm(most[0], false, false, "old", "loudest noise")
+## From one stretch of deep grass to another, past home and never over it.
+func _cross() -> void:
+	var l := Array(s.terrain.deeps).filter(func(q): return q.distance_to(s.home()) >= R.from); var ways := []; var h := s.home()
+	for a: Vector2 in l: for b: Vector2 in l: if a.distance_to(b) > R.from and Geometry2D.get_closest_point_to_segment(h, a, b).distance_to(h) > R.shy + R.near: ways.append([a, b])
+	if ways.is_empty(): return
+	var w: Array = ways[s.rng.randi() % ways.size()]; var e := s.spawn("worm", w[0], "old"); e.state = "roam"; e.to = w[1]; e.target = e.to; e.span = w[0].distance_to(w[1]) / R.time; e.maxhp = s.worm_hp("old"); e.hp = e.maxhp; e.yaw = atan2(w[0].x - w[1].x, w[0].y - w[1].y)
+## It goes its way round the hills until somebody is near.
+func roam(e: Sim.Ent, dt: float) -> void:
+	if e.t > R.time or e.pos.distance_to(e.to) < 12.0: e.state = "leave"; e.t = 0.0; return
+	var q := Sim.steer_worm(s.terrain, e.pos, e.yaw, atan2(e.pos.x - e.to.x, e.pos.y - e.to.y), dt * e.span / Data.WORM_RIDE, false); e.pos = Vector2(q.x, q.y); e.yaw = q.z
+	for h: Sim.Ent in s.ents.values(): if h.kind == "harvester" and h.sub not in Data.LENT and h.lift <= 0.0 and _prey(e, h.pos): _hunt(e, h.pos, h.sub if h.sub != "" else "harvester"); return
+	for p: Sim.P in s.players.values(): if p.dead <= 0.0 and s.afoot(p) and not s._safe(p) and _prey(e, p.p2()): _hunt(e, p.p2(), p.name); return
+func _prey(e: Sim.Ent, q: Vector2) -> bool: return e.pos.distance_to(q) < R.near and not s.terrain.is_rock(q.x, q.y) and (s.level >= R.hunts or q.distance_to(s.home()) > R.shy + R.near)
+func _hunt(e: Sim.Ent, q: Vector2, whom: String) -> void: e.state = "approach"; e.t = 0.0; e.target = q; s.toast("OLD SERPENT: it is coming for " + (whom if s.players.values().any(func(p): return p.name == whom) else "the " + whom), "worm")
+## In a young garden none comes near to home, whatever it hunts: it turns and goes.
+func _shun() -> void:
+	if s.level >= R.hunts or not s.promise().get("roam", false): return
+	for e: Sim.Ent in s.ents.values():
+		if e.kind == "worm" and e.sub == "old" and e.state in ["approach", "circle", "leave", "roam"] and e.pos.distance_to(s.home()) < R.shy + 5.0:
+			var d := s.home() - e.pos; e.yaw = atan2(d.x, d.y); if e.state != "leave": e.state = "leave"; e.t = 0.0
 
 # ---------------------------------------------------------------- who is aboard
 func _board(p: Sim.P) -> void:
@@ -191,20 +285,22 @@ func left(p: Sim.P) -> void: ready.erase(p.peer); _late.erase(p.peer)
 # ---------------------------------------------------------------- the rain
 func level() -> float: return s.terrain.level if phase == NONE else Data.flood_level(t if phase == RAIN else F.time, s.terrain.level)
 func mod(key: String) -> float:
-	if phase == NONE: return 1.0
-	return 0.0 if key in ["raids", "serpents", "serpent_ears", "contracts"] or key == "harvesters" and (phase > RAIN or t >= F.rise[1][0]) else 1.0
+	var k: float = s.promise().get("mods", {}).get(key, 1.0); if phase == NONE: return k
+	return 0.0 if key in ["raids", "serpents", "serpent_ears", "contracts"] or key == "harvesters" and (phase > RAIN or t >= F.rise[1][0]) else k
 func tick(dt: float) -> void:
-	if phase == NONE: return
+	_shun(); if phase == NONE: return
 	for k in ready.keys(): if not _aboard(s.players[k]): ready.erase(k)
 	if s.players and not s.resting():
 		t += dt * pace
 		match phase:
 			RAIN: _rain(dt * pace)
 			DARK: if t >= F.dark: _go(LIGHT)
-			LIGHT: if t >= F.choose: _go(LAND)
+			LIGHT:
+				_choose(); if t >= F.choose and chosen != "": _go(LAND)
 		if phase > RAIN: for p: Sim.P in s.players.values(): if not _aboard(p): _draw_in(p)
 	_sink(500); var e: Sim.Ent = s.ents.get(ark); if e: e.y = _rides()
 func second() -> void:
+	_giants()
 	for k in _late: s._held(s.players[k])
 	_late.clear(); if phase == NONE: return
 	_more(); if phase == RAIN: _unload_hatches()
@@ -215,7 +311,7 @@ func _rain(dt: float) -> void:
 	if t >= F.rise[2][0]: _pass -= dt; if _pass <= 0.0: _pass += F.past; _swim_by()
 func _shut() -> void:
 	for p: Sim.P in s.players.values(): if not _aboard(p): _draw_in(p); s.toast("%s was drawn out of the water" % p.name)
-	ready = {}; _go(DARK); for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.state == "roam": s.ents.erase(e.id)
+	ready = {}; _look_over(); _go(DARK); for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.state == "roam": s.ents.erase(e.id)
 ## 300 m straight past the ark, 35 m from its middle.
 func _swim_by() -> void:
 	var way := Vector2.from_angle(s.rng.randf() * TAU); var mid := at + way.orthogonal() * (35.0 if s.rng.randf() < 0.5 else -35.0)
@@ -237,13 +333,18 @@ func _sink(most: int) -> void:
 # ---------------------------------------------------------------- told and kept
 func state() -> Dictionary:
 	if phase == NONE: return {table = table()} if s.finished else {}
-	return {phase = phase, t = t, at = at, yaw = yaw, have = have.duplicate(), rows = rows.map(func(r): return [r.kind, r.name, r.icon, r.who]), room = room(), ready = ready.keys()}
+	var more := {offer = offered(_seed()), chosen = chosen} if phase >= LIGHT else {}
+	return {phase = phase, t = t, at = at, yaw = yaw, have = have.duplicate(), rows = rows.map(func(r): return [r.kind, r.name, r.icon, r.who]), room = room(), ready = ready.keys()}.merged(more)
 func hello(_p: Sim.P) -> Dictionary: return state()
-func keep() -> Dictionary: return {phase = phase, t = t, at = at, yaw = yaw, have = have.duplicate(), rows = rows.duplicate(true)} if phase != NONE else {}
+func keep() -> Dictionary:
+	var d := {walk = _walk, walks = _walks} if s.promise().get("roam", false) else {}
+	return d if phase == NONE else {phase = phase, t = t, at = at, yaw = yaw, have = have.duplicate(), rows = rows.duplicate(true), chosen = chosen}.merged(d)
 ## Who was aboard is not saved: they sit down again. Neither is what stands under water, that is found out anew.
 func take(d: Dictionary) -> void:
 	var num := func(v: Variant) -> bool: return (v is int or v is float) and is_finite(v)
 	_undo(); phase = d.phase if d.get("phase") is int and d.phase > NONE and d.phase <= LAND and num.call(d.get("t")) else NONE
+	_walk = clampf(d.walk, 0.0, R.every) if num.call(d.get("walk")) else R.first; _walks = d.walks if d.get("walks") is int else 0
+	chosen = d.chosen if d.get("chosen") is String and Data.COVENANTS.has(d.chosen) else ""
 	have = {}; rows = []; ready = {}; t = maxf(0.0, d.t) if phase != NONE else 0.0; if phase == NONE: _undone(); s.mods_changed(); return
 	if d.get("have") is Dictionary: for k in d.have: if (k is String or k is StringName) and num.call(d.have[k]) and int(d.have[k]) > 0 and need(k) > 0: have[String(k)] = mini(int(d.have[k]), need(k))
 	if d.get("rows") is Array: rows = d.rows.filter(_whole).slice(0, A.most)
@@ -251,7 +352,7 @@ func take(d: Dictionary) -> void:
 	if keel.is_empty(): keel = [Vector2.ZERO, 0.0]
 	_lay(keel[0], keel[1]); var past: float = t - F.rise[2][0]; _pass = F.past - fmod(past, F.past) if past > 0.0 else 0.0
 	_gauge(); _sink(1 << 30); s.mods_changed()
-static func _whole(r: Variant) -> bool: return r is Dictionary and ["part", "kind", "id", "name", "icon", "who"].all(func(k): return r.get(k) is String) and r.has("data")
+static func _whole(r: Variant) -> bool: return r is Dictionary and ["part", "kind", "id", "name", "icon", "who"].all(func(k): return r.get(k) is String) and r.has("data") and (r.kind != "item" or Data.ITEMS.has(r.id))
 ## As if it had never been laid down.
 func _undo() -> void:
 	s.ents.erase(ark); ark = 0; for q in _bare: s.fac.keep_out.erase(q)

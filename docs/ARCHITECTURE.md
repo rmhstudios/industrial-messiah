@@ -65,6 +65,9 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `pack_room(p)` | Whenever something goes into a pack: how many items more they can carry (`Sim.pack_max`) |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
 | `mod(key)` | When a rule needs to know how much of something there is, see "Changing how the world runs" |
+| `cargo()` | What could go into another garden with the ark, see "The flood". Rows `{kind, id, name, icon, data}` |
+| `unload(row)` | Such a row, in the new world, before anybody is in it |
+| `follow(old)` | In the new world, for every part: what goes over without a place aboard. `old` is the same part of the world they leave |
 | `keep()`, `take(d)` | What is saved, and back. Empty is left out. `take` comes last when a world is opened, so the rest of it already stands |
 
 What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `Node3D`. `World.FEATURES` maps the same name to `scripts/client/features/NAME.gd`. Earlier rows are asked first. A test adds its own with `World.add_feature`, `World.feature(id)` finds one.
@@ -133,6 +136,7 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `belled` | name | Bells came off that friend, and `who` had pinned them. Never told before, nor when they were one's own |
 | `named` | kind, name | `who` was the first to name that kind of beast. Not told when the host puts a name right: then `Beasts` tells the chronicle, which rewrites its lines (`Chronicles.renamed`) |
 | `rested` | | The crew rested to the end |
+| `flood` | | The first drop falls. `who` called for it at the table |
 | `game` | race, derby or hide | `who` has won it. One for each winner |
 | `swallowed` | | A serpent swallowed them whole |
 | `freed` | how | They came out of it again: `wound`, `horn`, `rider`, `slain`, or `land` when it let them go by itself |
@@ -184,6 +188,11 @@ A part that makes something faster, dearer or impossible for everybody does not 
 | `build_cost` | Materials to build, chariots and carts among them, rounded up, never below the usual price because taking down gives that back. Mending stays | `Sim.cost_of`, `_build_room`, `World.build_cost`, the part `chariots` |
 | `land_heal` | How fast withered land heals | The part `land` |
 | `dry_gift` | What withered land gives machines. 0: it makes none faster | The part `land` |
+| `day` | How long the light half of the day is. Nights stay | `Data.day_step`, for `Sim.tick` and `World._process` |
+| `storm` | Clock to the next whirlwind | `_second` |
+| `price` | What the market pays | `Sim.value`, `World.value` |
+| `scales` | The same for serpent scales alone | `Sim.value`, `World.value` |
+| `draw` | Power that everything asks for | `NativeFactory.draw_by` |
 
 **The day of rest.** `Sim.resting()` and `World.resting()` say whether it is on. A new thing that works, threatens or runs out by itself has to stand still meanwhile: give it one of the keys the part `sabbath` sets to 0 (`Sabbath.STILL`), or ask `resting()` where none fits. A Callable in `s.parts.sabbath.on_end` is called when the rest is over, however it ended.
 
@@ -196,6 +205,18 @@ What differs from place to place or from recipe to recipe is not a mod. The feat
 **A tree of a feature**: `w.garden.root(where, thickness, side)` makes its trunk solid and keeps grass and trees off a square of `side` tiles, `unroot` takes that back. The feature draws it, and adds `[model, transform]` to `w.statics` for the rays.
 
 **Beside the gauges**: add to `hud.vitals`, the row on the sill, and set `hud.keep_vitals` while it is to be seen, for new players have no gauges yet.
+
+## The flood
+
+The part `flood` ends a finished world and makes the next one. At the table by the tree the whole crew has to say yes. `phase` then goes from RAIN over DARK and LIGHT to LAND.
+
+- **First the old garden is kept.** `Sim.archive`, given by `Net.host`, calls `Saves.aside`: it writes the world under a name of its own, waits until it is on the disk, opens it once and compares. Any answer but `""` and no drop falls. Nothing else in the flood may touch a save.
+- **Nothing begins in it.** `Sim.ending()` is true from the first drop on, `Sim.calm()` then and on the day of rest. Whatever comes upon the crew by itself or by a vote asks `calm()`, once, where it begins.
+- **Water** is `Factory.water`, and `Data.flood_level` says how high it is after how many seconds. What stands more than `DROWN` under it is held at 0 with `Factory.hinder`. Under water nothing can be built.
+- **The ark** is an entity, and `hold` keeps people in it. It lies on the nearest free rock. If there is none, what stands in the way is taken down and paid back whole.
+- **Cargo.** A part offers rows in `cargo`. `id` tells those of one part apart, `data` never goes to a client. Goods are paid for when they go aboard and paid back when they are taken out. When the door shuts, each row is read once more. `Flood.heir()` makes the new `Sim`, calls `follow` on every part and `unload` for each row. A row whose part no longer exists stays behind.
+- **Covenants** are `Data.COVENANTS`, one for each garden, in `Sim.covenant` and `World.covenant`. Factors go through `Sim.mod`. Prices start from `Data.cost_in` and `Data.tile_cost`, never from `BUILDINGS[type].cost`, or taking something down gives back more than it cost. `SpiceField.bears(i)` says whether a field has manna at all.
+- **Gifts.** `Sim.gifts` counts buildings that cost nothing, `Factory.given(b)` knows one that stands. Whoever lacks the technology can build those all the same, and `Sim.brought` lets them make everything they always made (`Sim.can_make`, `World.can_make`).
 
 ## Golden tracks
 
@@ -241,6 +262,8 @@ Changing anything else that is saved: raise `Sim.FORMAT`, translate older saves 
 **A building**: a row in `Data.BUILDINGS`, a function with the same name in `tools/blender/eden.py`, an icon (`tools/blender/icons.py NAME`), its height in `Player.TOP`. If it does something new, a `kind` branch in `Sim` or in `native/src/factory.rs`.
 
 **A recipe or item**: a row in `Data.RECIPES` or `Data.ITEMS`. The interface, network and saves follow.
+
+**Something that can go aboard the ark**: `cargo` and `unload` in its part, see "The flood". What belongs to a person and needs no place: `follow`.
 
 **A place to sit**: a row in `EntView.SEATS`, then `Sim.hold(p, entity, seat)` from the part that allows it. A friend's shoulder is `Sim.hold(p, -peer, seat)`. `Sim.let_go` ends either. On the client, whoever climbs on or off by themselves goes through `Player.climb(request, args, entity, seat, at)`: it shows the result at once and then asks the host how things stand, so a part that refuses need not say so. Never call `be_held` for that, a refusal would leave them sitting there for good. Who drives carries nobody, getting in sets them down. Riders and those who sit may. Falling, leaving and opting out of pranks end it by themselves, so a part only cleans up what it added.
 

@@ -15,13 +15,13 @@ func act(a: String, d := []) -> void:
 	match a:
 		"build": _put(q, d[0], d[1], d[2])
 		"line": for t in d[1]: _put(q, d[0], t[0], t[1])
-		"remove": if b and b.type not in ["hub", "hatch"] and w.fac.held(b) == "" and not (b.type == "track" and w.fac.rails.over(b.pos.x, b.pos.y)): _spend(q, Factory.worth(b), 0.0, -1); _gone(q, b)
+		"remove": if b and b.type not in ["hub", "hatch"] and w.fac.held(b) == "" and not (b.type == "track" and w.fac.rails.over(b.pos.x, b.pos.y)): _spend(q, Factory.worth(b, w.covenant), 0.0, -1); _gone(q, b)
 		"rotate": if b and b.type not in ["hub", "hatch"]: w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
 		"recipe": if b: w.fac.set_recipe(b, d[1]); _changed(b, q)
 		"filter": if b: w.fac.set_filter(b, d[1]); _changed(b, q)
 		"sell":
 			var n := mini(d[1], w.st.storage.get(d[0], 0)); var deep: float = float(Data.ITEMS[d[0]].depth) * float(Data.CREWS[w.crew].cost) * (1.0 + Data.LEGEND_DEPTH * Data.legend(w.st.ext, w.st.reserve)) * Data.psalm(w.st.psalms, "plenty") * w.mod("market")
-			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], Data.ITEMS[d[0]].value) * deep * (1.0 - exp(-n / deep)))
+			if n > 0: _spend(q, {d[0]: n}, -w.st.price.get(d[0], w.value(d[0])) * deep * (1.0 - exp(-n / deep)))
 		"buy": var c: float = Data.ITEMS[d[0]].value * Data.BUY_MARKUP * d[1]; if w.st.credits >= c and w.st.storage.get(d[0], 0) + d[1] <= w.st.cap: _spend(q, {d[0]: -d[1]}, c)
 		"deposit":
 			var p: Dictionary = w.my_stat()[3]; var got := {}; for k in p: got[k] = -mini(p[k], int(w.st.cap - w.st.storage.get(k, 0)))
@@ -44,9 +44,13 @@ func _put(q: int, type: String, pos: Vector2i, rot: int, paid := false) -> void:
 	var d: Dictionary = Data.BUILDINGS[type]; var there: Factory.B = w.fac.at(pos)
 	if there and there.type == type and there.kind == "belt" and there.id < TEMP and there.rot != posmod(rot, 4): w.fac.set_rot(there, posmod(rot, 4)); _changed(there, q); return
 	var lamp: bool = type == "beacon" and there != null and there.type == "track" and there.id < TEMP   # it takes the place of a tile that the host knows
-	var cost: Dictionary = Data.tile_cost(type, pos, w.build_cost(type)) if not paid else {}; if not Data.knows(d, w.st.techs) or d.kind != "shell" and there != null and not lamp or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(cost) != "": return   # replacing a belt is left to the host
+	var free := _free(type); var cost: Dictionary = Data.tile_cost(type, pos, Data.scaled(Data.cost_in(type, w.covenant), w.mod("build_cost")), w.covenant) if not paid and not free else {}; if not Data.knows(d, w.st.techs) and not free or d.kind != "shell" and there != null and not lamp or w.fac.can_place(type, pos, rot) != "" or w.cant_afford(cost) != "": return   # replacing a belt is left to the host
 	if cost: _spend(q, cost)
-	_stand(q, [0, type, pos, posmod(rot, 4), float(d.hp), "", ""], there if lamp else null)
+	_stand(q, [0, type, pos, posmod(rot, 4), float(d.hp)] + (Factory.mark(d.kind) if free else ["", ""]), there if lamp else null)
+## Whether there is a gift of it left, after those that you put up and the host has not counted yet.
+func _free(type: String) -> bool:
+	var n: int = w.st.gifts.get(type, 0); if n > 0: for id in _temps: var b: Factory.B = w.fac.all.get(id); n -= int(b != null and b.type == type and Factory.given(b))
+	return n > 0
 func _stand(q: int, d: Array, was: Factory.B) -> void:
 	var id := _next; _next += 1; _temps[id] = q; if was: _under[id] = [was.id, was.type, was.pos, was.rot, was.hp, was.recipe, was.filter]
 	d[0] = id; w.placed(d, true)

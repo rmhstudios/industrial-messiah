@@ -13,6 +13,7 @@ var mine := {}                     ## peer -> number of their beast in the herd
 var shy := {}                      ## id of a raider that a lion has made flinch -> true
 var _found := {}                   ## name of a person -> seconds their fox has searched
 var _shuns := {}                   ## names of people who want no part in pranks and are away -> true
+var _come: Array = []              ## kinds that came with the ark: two of each still have to walk ashore
 var _due := 0.0; var _rng := RandomNumberGenerator.new(); var _rooms := PackedInt32Array(); var _shell := [0, 0]
 var _sent := {}; var _abed := {}; var _looked := {}; var _roared := {}; var _cried := {}; var _heard := {}   ## peer -> is the fox away, where it lies by their bed, when the dove and the lion were last asked. [peer, serpent] and peer -> warned
 
@@ -87,6 +88,19 @@ func _rename(p: Sim.P, kind: String, text: String) -> void:
 ## Names go out here and in `hello`, not in every `state`. p: whose doing it was.
 func _told(kind: String, p: Sim.P) -> void: var g: Array = given.get(kind, ["", "", 0]); s.emit.call("named", [kind, g[0], p.name, g[1], g[2]], 0)
 
+# ---------------------------------------------------------------- into another garden
+func cargo() -> Array: return given.keys().map(func(k): return {kind = "beast", id = String(k), name = given[k][0], icon = "beast_" + k, data = given[k].slice(0, 2)})
+func unload(r: Dictionary) -> void:
+	if r.id in KINDS and r.data is Array and r.data.size() == 2 and r.data[0] is String and r.data[1] is String: given[r.id] = [r.data[0], r.data[1], 1]; _come.append(r.id)
+func _ashore() -> void:
+	for k in _come: bring(k, _green(), 2)
+	_come.clear()
+## The nearest land to home that lives.
+func _green() -> Vector2:
+	var h := s.home()
+	for i in 600: var q := h + Vector2.from_angle(i * 2.4) * (30.0 + sqrt(i) * 20.0); if s.parts.land.at(q) >= Data.LAND.alive and not s.fac.kept(q) and s._tile(q) == null: return q
+	return h + Vector2(0, 40)
+
 # ---------------------------------------------------------------- one of their own
 func _tame(p: Sim.P, id: int) -> void:
 	var r := herd.row(id); if r.is_empty() or r[5] != 0.0 or mine.has(p.peer) or p.pack.get("raw_spice", 0) < H.price or Vector2(r[1], r[2]).distance_to(p.p2()) > H.tame + FAR: return
@@ -119,7 +133,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 
 # ---------------------------------------------------------------- they live
 func tick(dt: float) -> void:
-	_open(); for k in asks.keys(): asks[k][1] -= dt; if asks[k][1] <= 0.001 or s.parts.games.plays(s.players[asks[k][0]]): asks.erase(k)
+	_open(); _ashore(); for k in asks.keys(): asks[k][1] -= dt; if asks[k][1] <= 0.001 or s.parts.games.plays(s.players[asks[k][0]]): asks.erase(k)
 	_due += dt; if _due > 0.199: herd.alarm(not s.raid.is_empty()); herd.hold(_waiting()); herd.cars(_cars()); herd.step(_due, s.clock, s.fac.nat, _shut(), _folk(), _scares()); _due = 0.0
 	for peer: int in mine:
 		var p: Sim.P = s.players[peer]; var id: int = mine[peer]
@@ -228,9 +242,9 @@ func hello(_p: Sim.P) -> Dictionary:
 func keep() -> Dictionary:
 	var no := _shuns.duplicate(); for p: Sim.P in s.players.values(): if p.fair: no.erase(p.name)
 	for p: Sim.P in s.players.values(): if p.out: no[p.name] = true
-	return {names = given.duplicate(true), tame = tame.duplicate(), fox = _found.duplicate(), shuns = no.keys()} if given or tame or no else {}
+	return {names = given.duplicate(true), tame = tame.duplicate(), fox = _found.duplicate(), shuns = no.keys(), come = _come.duplicate()} if given or tame or no else {}
 func take(d: Dictionary) -> void:
-	given = {}; tame = {}; _found = {}; asks = {}; _shuns = {}
+	given = {}; tame = {}; _found = {}; asks = {}; _shuns = {}; _come = d.come.filter(func(k): return k in KINDS) if d.get("come") is Array else []
 	if d.get("shuns") is Array: for n in d.shuns.slice(-Sim.FOLK): if n is String and n != "" and n.length() <= 64: _shuns[n] = true
 	if d.get("names") is Dictionary: for k in d.names:
 		var v: Variant = d.names[k]; if not str(k) in KINDS or not v is Array or v.size() != 3 or not v[0] is String or not v[1] is String or not v[2] is int: continue

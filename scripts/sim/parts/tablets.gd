@@ -13,7 +13,7 @@ var patience := 4000       ## microseconds a tick may ask about a large tablet, 
 var _knelt := {}           ## peer -> [id, since when]: who carves a broken stone again
 
 ## What one piece costs these people. The only line to change when prices do, everything else goes by what was paid.
-func _price(type: String) -> Dictionary: return Data.scaled(Pattern.price(type), s.mod("build_cost"))
+func _price(type: String) -> Dictionary: return Data.scaled(Data.cost_in(type, s.covenant), s.mod("build_cost"))
 
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "carve" and not act.begins_with("tablet_"): return false
@@ -110,7 +110,7 @@ func _lay(j: Dictionary, n: int) -> int:
 		var r: Array = j.rows[j.at]; j.at += 1
 		if not Pattern.fits(s.fac, r[0], r[1], r[2]): s.refund(j.price[r[0]]); j.left += 1; continue
 		var b := s.fac.add(r[0], r[1], r[2]); j.ids.append(b.id)
-		if r[3] != "" and (b.kind == "port" or s.has_tech(Data.RECIPES[r[3]])): s.fac.set_recipe(b, r[3])
+		if r[3] != "" and (b.kind == "port" or s.can_make(r[3])): s.fac.set_recipe(b, r[3])
 		if r[4] != "": s.fac.set_filter(b, r[4])
 		s._clear_ruin(b.type, b.pos, b.rot); made.append([b.id, b.type, b.pos, b.rot, b.recipe, b.filter])
 		if b.kind == "belt": stream = b
@@ -150,7 +150,7 @@ func _unlay(j: Dictionary, n: int) -> int:
 	if j.at >= j.ids.size(): jobs.erase(j)
 	return n
 ## Roofs of others that only rested on walls which are gone.
-func _fall(gone: PackedInt32Array) -> void: for r: Factory.B in s.fac.falling(): s.refund(Factory.worth(r)); s.fac.remove(r); gone.append(r.id)
+func _fall(gone: PackedInt32Array) -> void: for r: Factory.B in s.fac.falling(): s.refund(Factory.worth(r, s.covenant)); s.fac.remove(r); gone.append(r.id)
 ## The price of what is paid for and does not stand yet.
 func _owed(j: Dictionary) -> Dictionary:
 	var sum := {}; if j.has("back"): return sum
@@ -181,6 +181,16 @@ func _strike(whom: String, by: String) -> void: for peer in up.keys(): if s.play
 func brake(p: Sim.P, by: String) -> void:
 	if not up.has(p.peer): return
 	_find([up[p.peer]]).whole = false; s.emit.call("tablet_broke", [p.peer, p.pos], 0); s.toast("And %s brake them beneath the mount." % (by if by != "" else p.name), "faith"); _hand(p.peer, 0); _tell()
+
+# ---------------------------------------------------------------- into another garden
+## Each takes the newest of the others along.
+func cargo() -> Array: return list.map(func(t):
+	var all := [t.duplicate()]; for i in range(list.size() - 1, -1, -1): if list[i].id != t.id: all.append(list[i].duplicate()); break
+	return {kind = "tablet", id = str(t.id), name = t.name, icon = "study", data = all})
+func unload(r: Dictionary) -> void:
+	for t in r.data if r.data is Array else []:
+		if not t is Dictionary or not t.get("body") is PackedByteArray or list.any(func(q): return q.body == t.body): continue   # two that went aboard may have brought the same one
+		var d := {next = next, list = list + [t.merged({id = 0}, true)]}; take(d)
 
 # ---------------------------------------------------------------- saved
 func keep() -> Dictionary:

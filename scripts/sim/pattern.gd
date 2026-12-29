@@ -22,7 +22,7 @@ static func take(fac: Factory, rect: Rect2i) -> Dictionary:
 		if on: var b := fac.at(t); here = [b if b and b.pos == t and x + b.size <= rect.size.x and y + b.size <= rect.size.y else null, fac.piece(t, 0), fac.piece(t, 1)]
 		if y < rect.size.y: here.append(fac.piece(t, 2))
 		if x < rect.size.x: here.append(fac.piece(t, 3))
-		for b: Factory.B in here: if b and b.type not in Data.TABLET_NOT: rows.append([b.type, x, y, b.rot, "" if b.recipe == Factory.GIFT else b.recipe, b.filter])
+		for b: Factory.B in here: if b and b.type not in Data.TABLET_NOT: rows.append([b.type, x, y, b.rot, "" if b.recipe == Factory.GIFT else b.recipe, "" if b.filter == Factory.GIFT else b.filter])
 	return {name = "", size = rect.size, rows = rows}
 
 ## A quarter round, the way R turns a building.

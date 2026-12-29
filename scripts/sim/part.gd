@@ -37,3 +37,10 @@ func mod(_key: String) -> float: return 1.0
 ## What is saved, and back. Empty is not saved. `take` bears missing and strange keys: those keep their default.
 func keep() -> Dictionary: return {}
 func take(_d: Dictionary) -> void: pass
+## What could go into another garden with the ark: [{kind, id, name, icon, data}]. `id` tells the rows of this part apart, `data` is all that the
+## part of the same name over there needs, and no client hears of it.
+func cargo() -> Array: return []
+## Such a row, in a new world in which nobody is yet.
+func unload(_row: Dictionary) -> void: pass
+## What goes over without a place aboard. `old` is the same part in the world they leave.
+func follow(_old: Part) -> void: pass

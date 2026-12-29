@@ -77,7 +77,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 		sim = r.sim; save_name = o.save; note = r.note
 	elif o.has("state"): sim = Sim.from_save(o.state)
 	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); sim.rules.merge(o.get("rules", {}), true); save_name = o.get("name", "Expedition") if Settings.temp or title else saver.fresh(o.get("name", "Expedition"))
-	sim.emit = _emit; sim.archive = _archive; sim.save_name = save_name; sim.trust = true; lock = String(o.get("lock", ""))
+	sim.emit = _emit; sim.archive = _archive; sim.save_name = save_name; sim.trust = true; sim.dedicated = dedicated; lock = String(o.get("lock", ""))
 	if open:
 		var e := open_up(port, upnp)
 		if e != "": sim = null; saver.release(); return e
@@ -209,7 +209,7 @@ func _greet(id: int, over: bool) -> void:
 ## their requests are done comes along, and so do the port, the password, the party, who listens and who still stands at the door. A guest hears of
 ## it as of any other world, with a second `welcome`. See "Passing over into another world" in docs/NETWORKING.md.
 func pass_on(next: Sim) -> void:
-	var old := sim; next.trust = true; next.archive = _archive; next.save_name = save_name
+	var old := sim; next.trust = true; next.dedicated = dedicated; next.archive = _archive; next.save_name = save_name
 	for p: Sim.P in old.players.values(): next.join(p.peer, p.name, "", p)
 	next.emit = _emit; old.emit = func(_m, _d, _p = 0): pass
 	sim = next; _me.clear(); _stuck = 0; _ears_told = []; _acc = 0.0; _nth = 0; _te = 0.0; _tb = 0.0; _ts = 0.0; _tsp = 0.0; _ta = 0.0; _tm = 0.0; _soon = false; _still = false; _since.clear()

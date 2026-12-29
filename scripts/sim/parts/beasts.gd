@@ -250,6 +250,8 @@ func state() -> Dictionary:
 func hello(_p: Sim.P) -> Dictionary:
 	var d := state(); if given: d.names = given.duplicate(true)   # the host's own client writes a new name in at once
 	return d
+## Who wants no part in pranks does not over there either, and may come later.
+func follow(old: Part) -> void: for n: String in old.keep().get("shuns", []): _shuns[n] = true
 func keep() -> Dictionary:
 	var no := _shuns.duplicate(); for p: Sim.P in s.players.values(): if p.fair: no.erase(p.name)
 	for p: Sim.P in s.players.values(): if p.out: no[p.name] = true

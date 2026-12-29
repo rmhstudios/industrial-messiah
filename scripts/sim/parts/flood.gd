@@ -22,6 +22,8 @@ var _dry := PackedVector2Array(); var _next := 0; var _known := 0   ## [height i
 var _pass := 0.0                   ## seconds until the next serpent swims past
 var _walk := R.first; var _walks := 0   ## seconds until the next old serpent comes by, where the covenant wants it, and how many did
 var _floor := 0.0                  ## the ground under the ark
+var _spot := Vector2.INF           ## where the table stands without a tree. It does not move when somebody builds there
+var _rest := 0.0                   ## seconds until the table may be asked again after a no
 var _far := 900.0                  ## metres from home to which it looks for free ground
 
 static func _hurry() -> float: var u := OS.get_cmdline_user_args(); var i := u.find("--flood-pace"); return clampf(u[i + 1].to_float(), 0.1, 1000.0) if i >= 0 and i + 1 < u.size() else 1.0
@@ -32,7 +34,8 @@ func table() -> Vector2:
 	if not s.finished: return Vector2.INF
 	var h := s.home(); var tree: Vector2 = s.parts.fruit.at
 	if tree.is_finite(): return tree + (h - tree).normalized() * 4.0
-	var q := s._unbuilt(s.terrain.at(h + Vector2(0, 10))); return Vector2(q.x, q.z)
+	if not _spot.is_finite(): var q := s._unbuilt(s.terrain.at(h + Vector2(0, 10))); _spot = Vector2(q.x, q.z)
+	return _spot
 ## What has to be over first, or "".
 func _under_way() -> String:
 	if s.resting(): return "Not on the day of rest"
@@ -40,16 +43,30 @@ func _under_way() -> String:
 func _ask(p: Sim.P) -> void:
 	if phase != NONE or not s.finished or p.dead > 0.0 or p.vehicle or p.worm or p.on or p.p2().distance_to(table()) > NEAR + (SLACK if s.trust else 0.0): return
 	var no := _under_way(); if no != "": s.toast(no, "info", p.peer); return
-	s.parts.votes.ask(KEY, "Shall the rain come?", ["Let it rain", "Not yet"], s.players.keys(), F.ask, _answered.bind(p.name))
-## It rains only when everybody who was asked and is still there has said so. Silence is no yes.
+	if _rest > 0.0: var m := ceili(_rest / 60.0); s.toast("Too soon: ask again in " + ("a minute" if m == 1 else "%d minutes" % m), "info", p.peer); return
+	no = _without(s.players.keys()); if no != "": s.toast(no, "info", p.peer); return
+	s.parts.votes.ask(KEY, "%s asks: shall the rain come?" % p.name, ["Let it rain", "Not yet"], s.players.keys(), F.ask, _answered.bind(p.name), -1, 1)
+## On a server nobody drowns behind their back what others have built: all who count have to be among these peers. "" when they are, or somebody plays on the
+## machine itself, who is always asked and has the old garden. See "The flood" in docs/ARCHITECTURE.md.
+func _without(there: Array) -> String:
+	if not s.dedicated: return ""
+	var ids := there.filter(func(q): return s.players.has(q)).map(func(q): return s.players[q].id); var l := s.folk.keys().filter(func(k): return not k in ids and s.counts(k)).map(func(k): return s.folk[k][1])
+	return "" if l.is_empty() else "Not without %s: the whole crew has to agree" % Part.names(l if l.size() <= 3 else l.slice(0, 2) + ["%d more" % (l.size() - 2)])
+## It rains only when everybody who was asked and is still there has said so. Silence is no yes, and a no stays when whoever said it goes.
 func _answered(_i: int, v: Vote, who: String) -> void:
 	if phase != NONE or not s.finished: return
-	if v.voters.is_empty() or v.voters.any(func(q): return v.said.get(q, -1) != 0): s.toast("The table keeps its peace", "faith"); return
-	var no := _under_way(); if no != "": s.toast(no); return   # something began while they were asked
+	if v.voters.any(func(q): return v.said.get(q, -1) != 0): _rest = F.pause
+	if v.voters.is_empty() or _rest > 0.0: s.toast("The table keeps its peace", "faith"); return
+	var no := _under_way(); if no == "": no = _without(v.voters)
+	if no != "": s.toast(no); return   # something began while they were asked, or somebody went
 	var keel := _keel(); if keel.is_empty(): s.toast("There is no ground for an ark", "bad"); return
-	var why: Variant = s.archive.call(s.save_name.left(43) + " before the flood") if s.archive.is_valid() else ""
+	s.kept_as = ""; var why: Variant = s.archive.call(s.save_name.left(43) + " before the flood") if s.archive.is_valid() else ""
 	if not why is String or why != "": s.toast("The old garden could not be kept: %s. No rain falls" % (why if why is String else "no answer"), "bad"); return
-	_begin(keel, who)
+	_begin(keel, who); if s.kept_as != "": _tell_kept()
+## Where the old garden is: with whoever runs the world, and a guest has it nowhere.
+func _tell_kept() -> void:
+	if s.dedicated: s.toast("Whoever runs the server keeps the old garden as \"%s\"" % s.kept_as, "faith"); return
+	for p: Sim.P in s.players.values(): s.toast(("The old garden is kept as \"%s\"" if p.peer == 1 else s.players[1].name.replace("%", "%%") + " keeps the old garden as \"%s\"") % s.kept_as, "faith", p.peer)
 ## Nobody is asked while they fight.
 func heard(what: String, _who: String, _data: Array) -> void: if what == "raid": s.parts.votes.drop(KEY)
 
@@ -307,7 +324,7 @@ func mod(key: String) -> float:
 	var k: float = s.promise().get("mods", {}).get(key, 1.0); if phase == NONE: return k
 	return 0.0 if key in ["raids", "serpents", "serpent_ears", "contracts"] or key == "harvesters" and (phase > RAIN or t >= F.rise[1][0]) else k
 func tick(dt: float) -> void:
-	_shun(); if phase == NONE: return
+	_shun(); _rest = maxf(0.0, _rest - dt); if phase == NONE: return
 	for k in ready.keys(): if not _aboard(s.players[k]): ready.erase(k)
 	if s.players and not s.resting():
 		t += dt * (pace if phase != LAND else 1.0); if phase > RAIN: Terrain.ahead(_seed())
@@ -361,10 +378,12 @@ func state() -> Dictionary:
 func hello(_p: Sim.P) -> Dictionary: return state().merged({next = _seed()} if phase > RAIN else {})
 func keep() -> Dictionary:
 	var d := {walk = _walk, walks = _walks} if s.promise().get("roam", false) else {}
+	if _spot.is_finite(): d.table = _spot
 	return d if phase == NONE else {phase = phase, t = t, at = at, yaw = yaw, have = have.duplicate(), rows = rows.duplicate(true), chosen = chosen}.merged(d)
 ## Who was aboard is not saved: they sit down again. Neither is what stands under water, that is found out anew.
 func take(d: Dictionary) -> void:
 	var num := func(v: Variant) -> bool: return (v is int or v is float) and is_finite(v)
+	_spot = d.table if d.get("table") is Vector2 and d.table.is_finite() and d.table.length() < 1300.0 else Vector2.INF
 	_undo(); s.hush = false; phase = d.phase if d.get("phase") is int and d.phase > NONE and d.phase <= LAND and num.call(d.get("t")) else NONE
 	_walk = clampf(d.walk, 0.0, R.every) if num.call(d.get("walk")) else R.first; _walks = d.walks if d.get("walks") is int else 0
 	chosen = d.chosen if d.get("chosen") is String and Data.COVENANTS.has(d.chosen) else ""

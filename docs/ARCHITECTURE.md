@@ -212,7 +212,8 @@ What differs from place to place or from recipe to recipe is not a mod. The feat
 
 The part `flood` ends a finished world and makes the next one. At the table by the tree the whole crew has to say yes. `phase` then goes from RAIN over DARK and LIGHT to LAND.
 
-- **First the old garden is kept.** `Sim.archive`, given by `Net.host`, calls `Saves.aside`: it writes the world under a name of its own, waits until it is on the disk, opens it once and compares. Any answer but `""` and no drop falls. Nothing else in the flood may touch a save.
+- **Who has to agree.** Everybody who is there. A "not yet" stays when its voter goes (`Vote.firm`), also when they come back as another peer. On a dedicated server (`Sim.dedicated`) everybody for whom `Sim.counts` says so has to be among the voters too, when the question is put and when it is answered (`Flood._without`). That is `Data.FLOOD.played` seconds in this world and seen within `Data.FLOOD.away`, see "Coming back" in `docs/NETWORKING.md`. Nobody but whoever asks reads the names, and a client hears no more than those.
+- **First the old garden is kept.** `Sim.archive`, given by `Net.host`, calls `Saves.aside`: it writes the world under a name of its own, waits until it is on the disk, opens it once and compares. Any answer but `""` and no drop falls. `Sim.kept_as` is the name it found, which can have a number behind it, and that is what everybody reads. Nothing else in the flood may touch a save.
 - **Nothing begins in it.** `Sim.ending()` is true from the first drop on, `Sim.calm()` then and on the day of rest. Whatever comes upon the crew by itself or by a vote asks `calm()`, once, where it begins.
 - **Water** is `Factory.water`, and `Data.flood_level` says how high it is after how many seconds. What stands more than `DROWN` under it is held at 0 with `Factory.hinder`. Under water nothing can be built.
 - **The ark** is an entity, and `hold` keeps people in it. It lies on the nearest free rock. If there is none, what stands in the way is taken down and paid back whole.
@@ -221,7 +222,7 @@ The part `flood` ends a finished world and makes the next one. At the table by t
 - **Landing.** `Sim.hush` for 3 s, then `Sim.heir` is there and `Net.pass_on` takes everybody over, see "Passing over into another world" in `docs/NETWORKING.md`. Alone in a `Sim`, as in tests, nothing comes of it: whoever drives it looks at `heir`.
 - **The guide** leaves out the second charter where a covenant takes away fields, until `Data.charter_rank`. Then it goes back to it, and on from `Sim.put_off`.
 - **Covenants** are `Data.COVENANTS`, one for each garden, in `Sim.covenant` and `World.covenant`. Factors go through `Sim.mod`. Prices start from `Data.cost_in` and `Data.tile_cost`, never from `BUILDINGS[type].cost`, or taking something down gives back more than it cost. `SpiceField.bears(i)` says whether a field has manna at all.
-- **Gifts.** `Sim.gifts` counts buildings that cost nothing, `Factory.given(b)` knows one that stands. Whoever lacks the technology can build those all the same, and `Sim.brought` lets them make everything they always made (`Sim.can_make`, `World.can_make`).
+- **Gifts.** `Sim.gifts` counts buildings that cost nothing, `Factory.given(b)` knows one that stands. The mark is in its recipe or its item, on a storage port in front of the number it leaves (`gift200`), so read that with `Factory.keeps(b)`. Whoever lacks the technology can build those all the same, and `Sim.brought` lets them make everything they always made (`Sim.can_make`, `World.can_make`).
 
 **What the client does** is in `scripts/client/features/flood.gd`: `Ark` (the hull, its swell, where it can be climbed), `ArkPage` (its window), `Hold` (behind the shut door, 400 m under the ground) and `Rain`.
 

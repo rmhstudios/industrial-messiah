@@ -287,8 +287,11 @@ func cap() -> float:
 
 const GIFT := "gift"
 ## One that cost nothing. The word stands in the place of what it makes, or, where somebody can choose that, in the place of its item, so it stays.
-static func given(b: B) -> bool: return b.recipe == GIFT or b.filter == GIFT
+## A storage port has it in front of what it leaves.
+static func given(b: B) -> bool: return b.recipe.begins_with(GIFT) or b.filter == GIFT
 static func mark(kind: String) -> Array: return ["", GIFT] if kind == "crafter" else [GIFT, ""]
+## How many of its item a storage port leaves.
+static func keeps(b: B) -> int: var n := b.recipe.trim_prefix(GIFT); return int(n) if n != "" else Data.PORT_KEEP[1]
 func present(b: B) -> void: var q := mark(b.kind); b.recipe = q[0]; b.filter = q[1]
 const FLOODED := "The water is over it"
 const RISE := 0.7                      ## metres a track may climb from one tile to the next, and within one
@@ -428,7 +431,8 @@ func set_rot(b: B, r: int) -> void:
 	b.rot = r; nat.set_rot(b.id, r)
 ## For a storage port the recipe is how many of the item it leaves in the hub.
 func set_recipe(b: B, r: String) -> void:
-	b.recipe = r; if b.kind == "port": nat.set_keep(b.id, int(r)); return
+	if b.kind == "port": b.recipe = GIFT + r if given(b) and not r.begins_with(GIFT) else r; nat.set_keep(b.id, keeps(b)); return
+	b.recipe = r
 	nat.set_recipe(b.id, RECIPE_IDS.find(r))
 func set_filter(b: B, item: String) -> void: b.filter = item
 

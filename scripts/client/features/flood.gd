@@ -104,8 +104,10 @@ func _inside(dt: float, was: float) -> void:
 func busy() -> bool: return hold.in_ or _going
 func press() -> bool: return busy()
 func guard(_down_: bool) -> bool: return busy()
-## What a covenant means, under its name while the crew chooses.
-func says(key: String, i: int) -> String: return Data.COVENANTS.get(_vows[i], {}).get("say", "") if key == Flood.VOW and i < _vows.size() else ""
+## What a covenant means and what the rain costs, under the answer while the crew chooses.
+func says(key: String, i: int) -> String:
+	if key == Flood.KEY and i == 0: return "The garden goes under within %d minutes, for good. A copy is kept" % roundi(Data.FLOOD.time / 60.0)
+	return Data.COVENANTS.get(_vows[i], {}).get("say", "") if key == Flood.VOW and i < _vows.size() else ""
 
 # ---------------------------------------------------------------- the table and the hull
 var _still_ := 0.0

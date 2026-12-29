@@ -153,7 +153,7 @@ func trouble(b: Factory.B) -> String:
 		-1: return "output is full"
 		-2: return "no stream leads away"
 		-3: return "nothing chosen yet"
-		-4: return "your stores keep their last %s" % b.recipe
+		-4: return "your stores keep their last %d" % Factory.keeps(b)
 	return ""
 ## Holds a steady tremble. Unlike shake() it does not add up, however long it lasts.
 func rumble(v: float) -> void: player.trauma = maxf(player.trauma, v)

@@ -680,7 +680,7 @@ func _machine(c: Control) -> void:
 	else:
 		var g := UI.grid(9, 8); for k in Data.ITEMS: var bt := UI.button("", func(): w.guess.act("filter", [b.id, k]); b.filter = k; _rebuild(), b.filter == k); bt.custom_minimum_size = Vector2(52, 52); bt.tooltip_text = Data.ITEMS[k].name; var ch := UI.Chip.make(k, 30); ch.position = Vector2(11, 11); ch.size = Vector2(30, 30); bt.add_child(ch); g.add_child(bt)
 		v.add_child(g); if b.filter: v.add_child(UI.label(Data.ITEMS[b.filter].name, 14))
-		if b.kind == "port": var r := UI.h(12); r.add_child(UI.label("Leaves in your stores", 14)); r.add_child(UI.gap()); r.add_child(UI.tabs(Data.PORT_KEEP.map(func(n): return str(n)), maxi(0, Data.PORT_KEEP.find(int(b.recipe))), func(i: int): b.recipe = str(Data.PORT_KEEP[i]); w.guess.act("recipe", [b.id, b.recipe]); _rebuild())); v.add_child(r)
+		if b.kind == "port": var r := UI.h(12); r.add_child(UI.label("Leaves in your stores", 14)); r.add_child(UI.gap()); r.add_child(UI.tabs(Data.PORT_KEEP.map(func(n): return str(n)), maxi(0, Data.PORT_KEEP.find(Factory.keeps(b))), func(i: int): var n := str(Data.PORT_KEEP[i]); w.fac.set_recipe(b, n); w.guess.act("recipe", [b.id, n]); _rebuild())); v.add_child(r)
 	_scroll(c, v, Vector2(568, 250)); var f := UI.h(10); f.add_child(UI.button("Rotate", func(): w.guess.act("rotate", [b.id]))); f.add_child(UI.gap()); f.add_child(UI.button("Dismantle", func(): w.guess.act("remove", [b.id]); close())); c.add_child(f)
 var _sure := false
 func _go(quit: bool) -> void:

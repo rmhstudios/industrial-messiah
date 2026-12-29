@@ -57,6 +57,8 @@ var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
 var rules := {pranks = true, plagues = true, fruit_free = true}   ## what the host allows in this world
 var archive := Callable()          ## (name) -> "" when this world now lies on the disk a second time, as a save of its own, and could be opened, else why not. Net.host gives it. Without one, as in tests, nothing is written
+var kept_as := ""                  ## the name `archive` found for it. Not always the one it was asked for
+var dedicated := false             ## nobody plays on the machine that runs this world. Net says so
 var save_name := ""                ## what it is saved under
 var due := false                   ## something is done that nobody wants to do twice: Net saves at once
 var hush := false                  ## nothing more is said to anybody by itself, see Net._process
@@ -286,6 +288,19 @@ var salt := Crypto.new().generate_random_bytes(8).hex_encode()
 func folk_key(id: Variant) -> String: var x := hex_id(id); return (salt + x).sha256_text().left(16) if x != "" else ""
 var folk := {}   ## who was here: `folk_key` of their machine -> [name asked for, name given]. In the order they last came
 const FOLK := 64
+## How long everybody in `folk` has played in this world, and when they were last here: folk_key -> [seconds, seconds since 1970]. By the clock
+## on the wall: a server rests while nobody is there, and the time of the world with it.
+var stays := {}
+var wall: Callable = Time.get_unix_time_from_system
+## One of the crew, there or not: whoever played here for an hour in all and was here within the last week.
+func counts(k: String) -> bool: var r: Array = stays.get(k, []); return r != [] and r[0] >= Data.FLOOD.played and wall.call() - r[1] < Data.FLOOD.away
+const DOUBT := 3600; var _behind := 0   ## seconds for which the clock has shown less than it once did
+## A clock may be wrong. One that was far ahead has written times that never pass, so after an hour of play the earlier time is believed. Not at once:
+## a machine that starts without the time says 1970 for a moment, and then everybody would seem long gone.
+func _folk_second() -> void:
+	var now: float = wall.call(); _behind = _behind + 1 if stays.values().any(func(r): return r[1] > now) else 0
+	if _behind >= DOUBT: for r: Array in stays.values(): r[1] = minf(r[1], now)
+	for p: P in players.values(): if folk.has(p.id): var r: Array = stays.get_or_add(p.id, [0.0, now]); r[0] += 1.0; r[1] = maxf(r[1], now)
 ## The name as asked for, or with a number if somebody here has it, in whatever letters. Beds, gear, votes and saves go by name.
 ## Who was here before under that name has the one they were given then. Names of people who are away are not kept for them.
 func _own_name(peer: int, asked: String, who: String) -> String:
@@ -294,11 +309,20 @@ func _own_name(peer: int, asked: String, who: String) -> String:
 	if who == "": return name
 	var was: Array = folk.get(who, [asked, name]); if was[0].to_lower() != asked.to_lower(): was = [asked, name]
 	if not was[1].to_lower() in had: name = was[1]   # taken today: theirs again next time
-	folk.erase(who); folk[who] = was
-	if folk.size() > FOLK: for k: String in folk: if k != who and not players.values().any(func(p: P): return p.id == k): folk.erase(k); break
+	folk.erase(who); folk[who] = was; if not stays.has(who): stays[who] = [0.0, wall.call()]
+	for k: String in folk.keys():   # who counts stays, however many strangers come by. That many cannot be: each of them has played for an hour this week
+		if folk.size() <= FOLK: break
+		if k != who and not counts(k) and not players.values().any(func(p: P): return p.id == k): folk.erase(k); stays.erase(k)
 	return name
 static func _known_folk(x: Variant) -> Dictionary:
 	var r := {}; if x is Dictionary: for k in x: var v = x[k]; if hex_id(k) != "" and v is Array and v.size() == 2 and v[0] is String and v[1] is String: r[hex_id(k)] = [v[0], v[1]]
+	return r
+## A save that does not say it yet, or nothing one could believe: they count, from today on.
+static func _known_stays(x: Variant, of: Dictionary) -> Dictionary:
+	var r := {}; var fresh := [Data.FLOOD.played if not x is Dictionary else 0.0, Time.get_unix_time_from_system()]
+	for k: String in of:
+		var v: Variant = x.get(k, fresh) if x is Dictionary else fresh
+		r[k] = [float(v[0]), float(v[1])] if v is Array and v.size() == 2 and v.all(func(n): return (n is float or n is int) and is_finite(n) and n >= 0.0) else [Data.FLOOD.played, fresh[1]]
 	return r
 ## In your own bunk if you have one. Else beside the shack on the side of the first erg, so the spice is what you see.
 func _arrival(peer: int) -> Vector3:
@@ -362,7 +386,7 @@ func request(peer: int, act: String, a: Array) -> void:
 				fac.set_recipe(b, a[1]); _upd(b, p)
 		"filter":
 			var b: Factory.B = fac.all.get(a[0]); if b and Data.ITEMS.has(a[1]) and b.kind in ["sorter", "port"]:
-				if b.kind == "port" and b.filter != a[1] and int(b.recipe) == Data.port_keep(b.filter if b.filter else "plate"): fac.set_recipe(b, str(Data.port_keep(a[1])))
+				if b.kind == "port" and b.filter != a[1] and Factory.keeps(b) == Data.port_keep(b.filter if b.filter else "plate"): fac.set_recipe(b, str(Data.port_keep(a[1])))
 				fac.set_filter(b, a[1]); _upd(b, p)
 		"rotate":
 			var b: Factory.B = fac.all.get(a[0]); if b and b.type not in ["hub", "hatch"]: fac.set_rot(b, (b.rot + 1) % 4); _upd(b, p)
@@ -1407,7 +1431,7 @@ func _second() -> void:
 	if not calm(): _beasts()
 	for b: Factory.B in fac.of("station"): if b.timer > 0.0: b.timer = maxf(0.0, b.timer - 1.0)
 	for p: P in players.values(): p.greet += 1; if p.greet == 6 and gifts.has("study") and fac.station("study", p.p2()) == null: toast("Research and new vehicles now need stations. Your first ones are free: {build}", "good", p.peer)
-	guards_t -= 1.0
+	_folk_second(); guards_t -= 1.0
 	if guards_t <= 0.0:
 		guards_t = 20.0; var have := {}
 		for e: Ent in ents.values(): if e.kind == "guard": have[e.home] = have.get(e.home, 0) + 1
@@ -1533,7 +1557,7 @@ func player_snapshot() -> Array:
 func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), roundf(p.water), p.seq] if p else []
 func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
-const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "days", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "great", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "put_off", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin", "rules", "folk", "salt", "covenant", "brought"]
+const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "days", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "great", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "put_off", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin", "rules", "folk", "stays", "salt", "covenant", "brought"]
 const FORMAT := 3
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## `whole` off leaves the buildings out, for whoever adds them later: `Factory.rows(fac.capture())`.
@@ -1562,7 +1586,7 @@ static func from_save(d: Dictionary) -> Sim:
 	var own := s.rules; var word := s.salt; var vow := s.covenant; for k in SAVE_KEYS: if d.has(k) and k != "brought": s.set(k, d[k])
 	s.covenant = vow; if not d.get("put_off") is String or Data.step(d.put_off) >= Data.OBJECTIVES.size(): s.put_off = ""
 	s.brought = d.brought.filter(func(k): return k is String and Data.BUILDINGS.has(k)) if d.get("brought") is Array else []
-	s.salt = hex_id(d.get("salt")); s.folk = _known_folk(d.get("folk")) if s.salt != "" else {}; if s.salt == "": s.salt = word
+	s.salt = hex_id(d.get("salt")); s.folk = _known_folk(d.get("folk")) if s.salt != "" else {}; s.stays = _known_stays(d.get("stays"), s.folk); if s.salt == "": s.salt = word
 	s.rules = own; if d.get("rules") is Dictionary: for k in own: if d.rules.get(k) is bool: own[k] = d.rules[k]
 	var st: String = d.step if d.get("step") is String else (Data.OLD_STEPS[d.objective] if d.get("objective") is int and d.objective >= 0 and d.objective < Data.OLD_STEPS.size() else ""); s.objective = Data.step(st); if not d.has("step"): s.obj_n = 0.0
 	s.fac.load_from(d.buildings); s.fac.load_made(d.made); s.spice.nat.load_amounts(d.amt); s.spice.nat.extracted = d.extracted; s.spice.set_claims(s.claims)

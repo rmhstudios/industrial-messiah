@@ -4617,6 +4617,8 @@ func test_name_shuns() -> void:
 	s.leave(2); ok(no.call("Fat Bo"), "also while they are away"); var u := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); u.join(1, "A"); var ub: Beasts = u.parts.beasts; ok(ub._wrong("fox", "Fat Bo") == "Bö would rather not be a beast", "and after a save")
 	var p := u.join(2, "Bö"); p.fair = false; ok(ub._wrong("fox", "Bo") == "Bö is still loading", "back, and not asked yet: " + ub._wrong("fox", "Bo")); u.request(2, "fair", [true]); ok(ub._wrong("fox", "Bo") == "", "they do not mind any more"); u.leave(2); ok(ub._wrong("fox", "Bo") == "", "nor when they are gone")
 	b.take({shuns = 5}); b.take({shuns = [5, "Cy", [], "x".repeat(9000)]}); ok(b._shuns.has("Cy") and b._shuns.size() <= 2, "strange saves: %s" % [b._shuns.size()]); q = eden_(["A", "★"]); s = q[0]; b = q[2]; s.request(2, "fair", [false]); ok(b._wrong("fox", "Star") == "" and b._wrong("fox", "★") != "", "a name without letters")
+	# into the next garden, whether they are there or not
+	q = eden_(["A", "Bö", "Cy"]); s = q[0]; s.request(2, "fair", [false]); s.request(3, "fair", [false]); s.leave(2); var n: Beasts = s.parts.flood.heir().parts.beasts; ok(n._wrong("fox", "Fat Bo") == "Bö would rather not be a beast" and n._wrong("fox", "Cy") != "", "still so in the next garden")
 ## While no kind has a name one of them comes to somebody in the open, over real ground, and waits there to be asked. Then no other comes.
 func test_beast_first() -> void:
 	var q := eden_(["A", "B"], "lamb", 3); var s: Sim = q[0]; var b: Beasts = q[2]; var p: Sim.P = s.players[1]; var o: Vector2 = q[4]; for id in all_beasts(b.herd): b.herd.remove(id)
@@ -4872,8 +4874,10 @@ func ended() -> Sim:
 ## The first of them calls the rain, and each says this: 0 yes, 1 not yet, -1 nothing.
 func pour(s: Sim, say := [0, 0]) -> void:
 	var f: Flood = s.parts.flood; for i in 80: if s.parts.votes._line or s.parts.votes._still > 0.0: s.tick()
-	s.players[1].pos = s.terrain.at(f.table()); s.request(1, "rain", []); var i := 0
-	for k in s.players: if say[i] >= 0: s.request(k, "vote", ["rain", say[i]]); i += 1
+	f._rest = 0.0; s.players[1].pos = s.terrain.at(f.table()); s.request(1, "rain", []); var i := 0
+	for k in s.players:
+		if say[i] >= 0: s.request(k, "vote", ["rain", say[i]])
+		i += 1
 	run(s, 0.2)
 ## A world in which it rains.
 func rains() -> Sim: var s := ended(); pour(s); return s
@@ -4928,6 +4932,74 @@ func test_flood_agree() -> void:
 	pour(s, [0, -1]); s.start_raid(0); run(s, 0.2); ok(s.parts.votes.of("rain") == null and s.parts.flood.phase == 0, "a raid takes the question back"); s.raid = {}; run(s, 7)
 	pour(s, [0, -1]); s.parts.plagues.begin("darkness", true); s.request(2, "vote", ["rain", 0]); run(s, 0.3); ok(s.parts.flood.phase == 0, "asked again when all have spoken"); s.parts.plagues.finish(false)
 	s.players[1].dead = 5.0; s.request(1, "rain", []); s.players[1].dead = 0.0; s.players[1].vehicle = 99; s.request(1, "rain", []); s.players[1].vehicle = 0; ok(s.parts.votes.of("rain") == null, "neither fallen nor driving")
+
+## A server on which these have played for so many hours and were last there so many days ago. The first of them is there and stands at the table.
+func served(who: Array) -> Sim:
+	var s := Sim.new(5); s.level = Data.PROPHECIES.size() - 1; s.finished = true; s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.rules.plagues = false; s.dedicated = true; s.wall = func(): return 1.8e9
+	for i in who.size(): var k: String = s.join(i + 1, who[i][0], "%016x" % (i + 1)).id; s.stays[k] = [who[i][1] * 3600.0, 1.8e9 - who[i][2] * 86400.0]; if i: s.leave(i + 1)
+	s.players[1].pos = s.terrain.at(s.parts.flood.table()); return s
+func test_flood_crew() -> void:
+	var said := []; var hear := func(s: Sim) -> void: said.clear(); s.emit = func(m, d, p = 0): if m == "toast": said.append([d[0], p])
+	var s := served([["Abel", 40, 0], ["Eve", 30, 3]]); hear.call(s); pour(s, [0]); ok(s.parts.flood.phase == 0 and s.parts.votes.now() == null, "not without Eve"); ok(said == [["Not without Eve: the whole crew has to agree", 1]], "only who asks reads it: %s" % [said])
+	s.join(7, "Eve", "%016x" % 2); s.request(1, "rain", []); s.request(1, "vote", ["rain", 0]); run(s, 0.3); ok(s.parts.votes.now() != null and s.parts.flood.phase == 0, "now she is asked"); s.request(7, "vote", ["rain", 0]); run(s, 0.3); ok(s.parts.flood.phase == 1, "and both have said yes")
+	s = served([["Abel", 40, 0], ["Eve", 30, 3]]); s.join(7, "Eve", "%016x" % 2); hear.call(s); pour(s, [0, -1]); s.leave(7); run(s, 0.3); ok(s.parts.flood.phase == 0 and said.any(func(q): return q[0].begins_with("Not without Eve")), "gone before she said a word: %s" % [said])
+	s = served([["Abel", 40, 0], ["Eve", 30, 3]]); s.join(7, "Eve", "%016x" % 2); pour(s, [-1, -1]); s.leave(7); s.join(8, "Eve", "%016x" % 2); s.request(1, "vote", ["rain", 0]); run(s, 0.3); ok(s.parts.flood.phase == 0, "back, but she was not asked")
+	for q in [[["Eve", 0.9, 1], true, "a guest of less than an hour"], [["Eve", 1, 1], false, "an hour is enough"], [["Eve", 900, 7.1], true, "not seen for a week"], [["Eve", 900, 6.9], false, "nearly a week"]]:
+		s = served([["Abel", 40, 0], q[0]]); pour(s, [0]); ok((s.parts.flood.phase == 1) == q[1], q[2])
+	s = served([["Abel", 40, 0], ["Eve", 9, 1], ["Seth", 9, 1], ["Enos", 9, 1]]); hear.call(s); pour(s, [0]); ok(said[0][0].begins_with("Not without Eve, Seth and Enos:"), "three by name: %s" % [said])
+	s = served([["Abel", 40, 0], ["Eve", 9, 1], ["Seth", 9, 1], ["Enos", 9, 1], ["Cainan", 9, 1], ["Jared", 9, 1]]); hear.call(s); pour(s, [0]); ok(said[0][0].begins_with("Not without Eve, Seth and 3 more:"), "a crowd is kept short: %s" % [said])
+	ok(not str([s.welcome(1), s.slow_state(), s.parts.flood.state()]).contains(s.players[1].id) and not str(s.welcome(1)).contains("Cainan"), "clients hear neither who counts nor when they came")
+	s = served([["Abel", 40, 0], ["Eve", 30, 3]]); s.dedicated = false; pour(s, [0]); ok(s.parts.flood.phase == 1, "where somebody plays on the machine itself one voice is enough")
+	# a stranger who is there is asked like everybody
+	s = served([["Abel", 40, 0]]); s.join(7, "Lot", "%016x" % 9); pour(s, [0, 1]); ok(s.parts.flood.phase == 0, "a guest may say no")
+func test_folk_stays() -> void:
+	var now := [1.8e9]; var tell := func(): return now[0]
+	var s := sim(); s.wall = tell; var A := "00000000000000aa"; var a := s.join(1, "Abel", A).id; var b := s.join(2, "Eve", "00000000000000bb").id; s.join(3, "Nobody")
+	run(s, 10); ok(s.stays[a][0] >= 9.0 and s.stays[a][0] <= 11.0 and s.stays[a][1] == 1.8e9 and s.stays.size() == 2, "counted: %s" % [s.stays]); s.leave(2); now[0] += 50.0; run(s, 5); ok(s.stays[b][1] == 1.8e9 and s.stays[a][1] == 1.8e9 + 50.0, "who is away stays where they were"); var had: float = s.stays[b][0]; s.join(2, "Eve", "00000000000000bb"); ok(s.stays[b][0] == had, "back, it goes on"); s.leave(2)
+	s.stays[a][0] = 3599.0; ok(not s.counts(a), "not yet"); run(s, 2); ok(s.counts(a), "an hour"); ok(not s.counts(b) and not s.counts("") and not s.counts("nobody"), "the others do not")
+	var u := reopened(s); ok(u.stays == s.stays, "saved")
+	# older saves
+	var d: Dictionary = bytes_to_var(var_to_bytes(s.to_save())); d.erase("stays"); var o := Sim.from_save(d.duplicate(true)); ok(o.stays.keys() == o.folk.keys() and o.stays.values().all(func(q): return q[0] == 3600.0 and absf(q[1] - Time.get_unix_time_from_system()) < 60.0) and o.counts(b), "nobody knows how long: %s" % [o.stays]); ok(reopened(o).stays == o.stays, "only once"); var t := Time.get_unix_time_from_system() + 8 * 86400.0; o.wall = func(): return t
+	ok(not o.counts(b), "and a week later it is over")
+	for x in [5, {a: 5}, {a: [1]}, {a: ["x", 1.0]}, {a: [NAN, 1.0]}, {a: [1.0, INF]}, {a: [-5.0, 1.0]}]: d.stays = x; var q := Sim.from_save(d.duplicate(true)); ok(Sim.sound(d) and q.stays[a][0] == 3600.0 and is_finite(q.stays[a][1]), "strange: %s" % [x])
+	d.stays = {"0123456789abcdef": [9e9, 9e9]}; ok(Sim.from_save(d.duplicate(true)).stays.keys() == d.folk.keys(), "nobody without a name")
+	# strangers push out nobody who counts
+	s.stays[b] = [7200.0, now[0]]; for i in 200: s.join(9, "P%d" % i, "%016x" % (4096 + i)); s.leave(9)
+	ok(s.folk.has(b) and s.counts(b) and s.folk.size() == Sim.FOLK and s.stays.size() == s.folk.size(), "200 strangers came by: %d %d" % [s.folk.size(), s.stays.size()])
+	for k in s.stays: s.stays[k] = [7200.0, now[0]]
+	s.join(9, "Late", "%016x" % 1); ok(s.folk.size() == Sim.FOLK + 1, "all of them count: one more"); s.leave(9); now[0] += 8 * 86400.0; s.join(9, "Later", "%016x" % 2); ok(s.folk.size() == Sim.FOLK and s.folk.has(a), "a week later there is room again: %d" % s.folk.size())
+	# in the garden after the flood everybody begins anew
+	s = served([["Abel", 40, 0], ["Eve", 30, 3]]); var n: Sim = s.parts.flood.heir(); n.join(1, "Abel", "", s.players[1]); var ida: String = s.players[1].id; run(n, 5); ok(n.folk.size() == 2 and n.stays.has(ida) and n.stays[ida][0] > 3.0 and n.stays[ida][0] < 7.0 and not n.counts(ida), "from nothing, and it is counted: %s" % [n.stays]); ok(not reopened(n).folk.keys().any(func(k): return n.counts(k)), "nor after a save")
+	# a clock that is wrong
+	s = sim(); s.wall = tell; now[0] = 4e9; a = s.join(1, "Abel", A).id; b = s.join(2, "Eve", "00000000000000bb").id; s.stays[b][0] = 9999.0; run(s, 2); s.leave(2); now[0] = 1.8e9; run(s, 5); ok(s.counts(b) and s.stays[b][1] == 4e9, "it was far ahead and is set right: she counts"); for i in 3700: s._folk_second()
+	ok(s.stays[b][1] == 1.8e9 and s.counts(b), "an hour later it is believed: %s" % [s.stays[b]]); now[0] += 8 * 86400.0; ok(not s.counts(b), "so nobody waits for her for ever")
+	now[0] = 100.0; for i in 60: s._folk_second()
+	now[0] = 1.8e9; s._folk_second(); ok(s.stays[b][1] == 1.8e9 and s.stays[a][1] == 1.8e9, "a machine that starts without the time forgets nothing"); s.stays[b] = [9999.0, 1.8e9]; now[0] = 4e9; ok(not s.counts(b), "far ahead she is long gone"); s._folk_second(); now[0] = 1.8e9; ok(s.counts(b), "until it is right again")
+func test_flood_no() -> void:
+	var s := ended(); var said := []; s.emit = func(m, d, p = 0): said.append([m, d, p])
+	pour(s, [-1, 1]); s.leave(2); s.join(9, "B"); s.request(1, "vote", ["rain", 0]); s.request(9, "vote", ["rain", 0]); run(s, 0.3); ok(s.parts.flood.phase == 0 and s.parts.votes.now() == null, "her no stays when she goes, and when she is back"); ok(told_(said, "vote_end").back()[1][2].has(["B", 1]), "and is told: %s" % [told_(said, "vote_end")])
+	s = ended(); pour(s, [-1, 1]); s.request(2, "vote", ["rain", 0]); s.request(1, "vote", ["rain", 0]); run(s, 0.3); ok(s.parts.flood.phase == 1, "who is still there may think again")
+	# who asks, and how often
+	s = ended(); said.clear(); s.emit = func(m, d, p = 0): said.append([m, d, p])
+	pour(s, [0, 1]); ok(told_(said, "vote")[0][1][1] == "A asks: shall the rain come?", "who it is: %s" % [told_(said, "vote")]); run(s, 7); said.clear(); s.players[2].pos = s.players[1].pos; s.request(2, "rain", []); ok(s.parts.votes.now() == null and told_(said, "toast") == [["toast", ["Too soon: ask again in 5 minutes", "info"], 2]], "%s" % [said])
+	run(s, Data.FLOOD.pause - 60.0); said.clear(); s.request(1, "rain", []); ok(toasts_(said) == ["Too soon: ask again in a minute"], "%s" % [said]); run(s, 60); s.request(1, "rain", []); ok(s.parts.votes.now() != null, "five minutes later")
+func test_flood_told() -> void:
+	var s := ended(); var said := []; s.emit = func(m, d, p = 0): if m == "toast": said.append([d[0], p])
+	s.archive = func(_n: String) -> String: s.kept_as = "Eden before the flood 2"; return ""
+	pour(s); ok(said.has(["The old garden is kept as \"Eden before the flood 2\"", 1]) and said.has(["A keeps the old garden as \"Eden before the flood 2\"", 2]), "each reads where it is: %s" % [said])
+	s = served([["Abel", 40, 0]]); s.join(2, "B"); said.clear(); s.emit = func(m, d, p = 0): if m == "toast": said.append([d[0], p])
+	s.archive = func(_n: String) -> String: s.kept_as = "Eden before the flood"; return ""
+	pour(s); ok(s.parts.flood.phase == 1 and said.has(["Whoever runs the server keeps the old garden as \"Eden before the flood\"", 0]), "on a server: %s" % [said])
+	s = ended(); said.clear(); s.emit = func(m, d, p = 0): if m == "toast": said.append([d[0], p])
+	pour(s); ok(s.parts.flood.phase == 1 and not said.any(func(q): return "old garden" in q[0]), "nothing was kept, nothing is said")
+func test_flood_place() -> void:
+	var s := ended(); s.parts.fruit.uproot(); var f: Flood = s.parts.flood; var at := f.table(); var t := Vector2i((at / Data.TILE).floor()); s.fac.add("crate", t, 0); ok(f.table() == at, "it stays where it stood: %s" % f.table()); ok(reopened(s).parts.flood.table() == at, "also when it is opened again")
+	var d := {table = "x"}; f.take(d); ok(f.table().is_finite(), "strange"); s = ended(); ok(s.parts.flood.keep() == {}, "beside a tree there is nothing to keep")
+func test_gift_port() -> void:
+	var s := sim(); s.join(1, "A"); for k in Data.ITEMS: s.storage[k] = 100
+	var b := s.fac.add("port", Vector2i(30, 30), 0); s.fac.present(b); var had: Dictionary = s.storage.duplicate(); s.request(1, "recipe", [b.id, "200"]); ok(Factory.given(b) and Factory.keeps(b) == 200, "it leaves 200 and is a gift: " + b.recipe); s.request(1, "filter", [b.id, "gear"]); ok(Factory.given(b) and Factory.keeps(b) == 200 and b.filter == "gear", "of gears")
+	var u := reopened(s); var c: Factory.B = u.fac.all[b.id]; ok(Factory.given(c) and Factory.keeps(c) == 200, "opened again"); ok(Pattern.take(s.fac, Rect2i(30, 30, b.size, b.size)).rows[0].slice(4) == ["200", "gear"], "a tablet knows how much, and no gift"); s.request(1, "remove", [b.id]); ok(s.gifts.get("port", 0) == 1 and s.storage == had, "taken down it is a gift again: %s" % [s.gifts])
+	b = s.fac.add("port", Vector2i(30, 30), 0); s.fac.present(b); ok(Factory.keeps(b) == Data.PORT_KEEP[1] and Factory.keeps(reopened(s).fac.all[b.id]) == Data.PORT_KEEP[1], "nobody chose: what every port leaves"); b = s.fac.add("port", Vector2i(36, 30), 0); s.request(1, "recipe", [b.id, "0"]); ok(b.recipe == "0" and Factory.keeps(b) == 0 and not Factory.given(b), "any other as before")
 
 func test_flood_water() -> void:
 	ok(Data.flood_level(0.0, -1.4) == -1.4, "the river's own height"); for q in [[480.0, 3.5], [840.0, 5.0], [1080.0, 8.0], [1200.0, 84.0], [9999.0, 84.0], [-5.0, -1.4]]: ok(is_equal_approx(Data.flood_level(q[0], -1.4), q[1]), "%.0f s: %.2f" % [q[0], Data.flood_level(q[0], -1.4)])

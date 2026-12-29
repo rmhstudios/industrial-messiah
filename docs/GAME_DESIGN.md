@@ -49,6 +49,7 @@ The drag is slow (6.5 m/s) and as loud as digging, and the serpent comes for the
 | Clumsy is funny, not costly | A blow or a hard landing breaks the stone in your hands, and all read by whom. Five seconds on your knees carve it again |
 | Damage is a chore, not a loss | Raiders and serpents break walls and machines, never a bunk or what is in your stores. Rubble marks what stood there, and mending raises it again for half its price |
 | Fighting is timing | Halos stop fast cuts. A held, slow blade gets through. Late guards parry. Rolling dodges. The jawbone of an ass hardly hurts, it throws: a wall or a machine in the way does the harm, and takes none. A late guard turns it upon whoever swung it |
+| Not every trouble wants a sword | Four plagues from rank 4 on, each with an omen, its own harm and its own answer. They break and take nothing, and whoever did most against one wears a wreath. Frogs stop the stream they sit on: carry them to the water or over the edge, or set one on a friend's head. Locusts eat what the wind flowers, sunflowers and dew lilies give: smoke, a ram's horn or a blade drives them off. Blood spoils the water: bitter wood heals the three springs, and any tree has it. The darkness puts out every lampstand, and seven that burn near home end it: light them again by hand, or set up new ones. One further off gives light and nothing else: it is not marked and earns no wreath |
 | Nobody gets stuck | Dismantling refunds everything. The hand press in the cottage makes plates, wire and gears out of ore. A trade mast sells basics at four times value. Dying costs time, not progress |
 | You wear the garden | Hold a key over any colour, a lily, the evening, a friend, and the robe takes it when you let go. It costs nothing and does nothing else. Only colours the painting bears: no pure white, no black, nothing glaring. The linen takes a paler wash of it, so you see it on your own sleeves. Skin, faces and lights keep theirs |
 | What you name is yours | Whoever first meets a kind of beast names it for the whole crew. A tame one follows and helps a little, and none is needed |
@@ -97,6 +98,8 @@ Neither way is the right one, and nobody is told off for either. Whoever dresses
 
 **The words in the first column never stand on screen.** Until somebody has given it a name, a kind is "a beast without a name". So the name on screen is a joke the crew made itself, and the game never spoils it by saying what the thing really is.
 
+A world's very first beast does not come to anybody in a plague, whose picture it would take. Once one has a name, all others are met as ever. Wild ones flee the locusts as they flee fire. The rest goes on, in the darkness as well, where a beast is seen no farther than anything else.
+
 On the seventh day they live as on any other. Only the fox does not search, and goes on where it was. While somebody plays a game their beast waits where they were called away from: beside them it would tell where they hide. Nobody names or tames one during a game.
 
 None of them is needed, and none makes a crew much faster: with an ass for everybody from the first minute on, every campaign still takes over 30 hours (`tests/balance.sh all ass=1`).
@@ -128,13 +131,13 @@ It is a prank, so everybody reads who voted for whom, nobody loses progress, and
 
 ## The seventh day
 
-- **The question.** At dawn of every seventh day the crew votes whether it rests. The question itself says what that costs and gives, for nobody has read this page. A tie works on, and so does a crew that says nothing. Nobody is asked while a raid is on.
+- **The question.** At dawn of every seventh day the crew votes whether it rests. The question itself says what that costs and gives, for nobody has read this page. A tie works on, and so does a crew that says nothing. Nobody is asked in the middle of a raid or a plague.
 - **The rest.** Five minutes in which whatever works by itself stands still, and everything that threatens or presses with it. So the land rests, too: nothing smokes, no thorn grows, and groves heal. Chariots halt where they are, and one in the air comes down first. Building and research go on. All clocks go on afterwards where they stood. "Work on" ends it early, by another vote.
 - **The blessing.** Whoever rests to the end has machines that run 8 % faster until the next seventh day. It is meant to make up for the rest, not to pay for it, see `docs/BALANCE.md`.
 - **Serpent race.** Young serpents, eight gates round the plateau. Alone you race your own best time.
 - **Harvester derby.** Borrowed harvesters in a ring that shrinks. Alone you meet three that drive by themselves.
 - **Hide and seek** near the cottage, for two or more. Nothing on the seeker's screen gives anybody away, and seekers have only their own eyes: no view from above or behind. What they had chosen comes back after the game.
-- **The wreath.** Winners wear one until the next seventh day. It does nothing else.
+- **The wreath.** Winners wear one until the next seventh day, and so does whoever did most against a plague. It does nothing else.
 
 Nothing in a game is anybody's own, so nothing can be lost in one. Whoever joins takes part in pranks for as long as it lasts, unless the host has switched them off.
 

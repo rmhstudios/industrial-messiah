@@ -88,7 +88,7 @@ static func what(key: String, data: Array) -> String:
 			var t := Data.fmt(x); return {"0": "not one whole talent", "1": "one talent"}.get(t, t + " talents")
 		"giant_lost": return "the " + str(x)
 		"ate": return _SAID.get(x, _low(Data.FRUIT.curses[x].name)) if Data.FRUIT.curses.has(x) else str(x)
-		"plague": return _low(str(x))
+		"plague": return Data.PLAGUE.names.get(str(x), _low(str(x)))
 	return str(x)
 static func words(key: String, who: String, data: Array, n: int, day: int) -> Dictionary:
 	return {who = clean(who), what = what(key, data), other = clean(str(data[-1]) if data else ""), n = count(n), day = ordinal(day)}

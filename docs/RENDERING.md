@@ -87,7 +87,7 @@ What it has found so far, and the rules that follow:
 - **The paint and the tracer's memory refuse broken pixels** with `bad`, which reads the bits. `isnan` may be optimized away
 - **Do not turn `NORMAL` round on back faces.** With `cull_disabled` the engine has done so already. Only a direction worked out in the fragment part itself needs it
 - **The light glides.** `SkyView._light` runs every frame, the colours of the sky in steps. The clock is drawn towards the server's, and only jumps when it is off by more than half a minute
-- **What turns or sways is not traced against itself.** In the tracer it stands still, in the layer `MOV`, which rays only see from 70 cm on. Beasts have a layer of their own, `LOW`, which a ray from a drawn surface to the sun sees from 25 cm on. So the lamb throws a shadow on the grass, and fox, hare, dove and raven, who hardly rise above it, still next to none. The copy of one that lies is let down with it
+- **What turns or sways is not traced against itself.** In the tracer it stands still, in the layer `MOV`, which rays only see from 70 cm on. Beasts have a layer of their own, `LOW`, which a ray from a drawn surface to the sun sees from 25 cm on. So the lamb throws a shadow on the grass, and fox, hare, dove and raven, who hardly rise above it, still next to none. The copy of one that lies is let down with it. Frogs, locusts, bitter wood and the flames of lampstands are in no layer: rays do not see them, and with rays they throw no shadow. A frog is 35 cm high, so even in `LOW` almost nothing of it would
 
 ## Upscaling
 

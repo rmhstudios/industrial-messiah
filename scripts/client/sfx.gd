@@ -2,7 +2,7 @@ extends Node
 ## Sound. `play(name, where, volume)` picks a random variant and a free voice. `scene()` keeps one positional
 ## loop of each kind on whatever is nearest and picks music. Effects come from tools/audio/synth.py, music from tools/audio/music.py.
 
-const VOICES := 20; const LOOPS := {harvester = 90.0, thopter = 140.0, factory = 45.0, rumble = 170.0, stream = 44.0, chariot = 120.0}
+const VOICES := 20; const LOOPS := {harvester = 90.0, thopter = 140.0, factory = 45.0, rumble = 170.0, stream = 44.0, chariot = 120.0, locusts = 90.0}
 var bank := {}; var pool: Array = []; var flat: Array = []; var loops := {}; var amb := {}; var mus: Array = []; var track := ""; var cur := 0; var _t := 0.0; var _hold := 0.0; var _last := {}; var muted := false; var inner := 0.0   ## 1: in the belly of a serpent, where little is heard of the world
 
 func _ready() -> void:
@@ -56,7 +56,8 @@ func scene(w: World, dt: float) -> void:
 	for e in w.ents.view.values(): if e.get("lift"): var d: float = e.lift.position.distance_to(c); if d < near.get("thopter", [LOOPS.thopter])[0]: near.thopter = [d, e.lift.position, null, 0.55 if e.sub else 0.75]   # flying cranes: the same beat, slower
 	var best := LOOPS.factory; for b in w.fac.machines: var d := Vector3(b.center().x, c.y, b.center().y).distance_to(c); if d < best and b.active: best = d; near.factory = [d, Vector3(b.center().x, c.y - 2.0, b.center().y), null]
 	var wet := _water(w, c); if wet.z < LOOPS.stream: near.stream = [wet.z, Vector3(wet.x, w.terrain.height(wet.x, wet.y) + 0.3, wet.y), null]
-	for k in LOOPS: var n: Array = near.get(k, []); if n: _loop(k, n[1], {harvester = 0.8, thopter = 0.9, factory = 0.35, rumble = 1.3, stream = 0.5, chariot = 0.7}[k], (n[3] if n.size() > 3 else 1.0) + (absf(w.player.vspd) * 0.006 if n[2] and n[2].id == w.player.vehicle else 0.0))
+	var cloud: Vector2 = w.feature("plagues").swarm(); if cloud.is_finite(): var p := w.terrain.at(cloud) + Vector3.UP * 4.0; var d := maxf(p.distance_to(c) - 14.0, 0.0); if d < LOOPS.locusts: near.locusts = [d, p, null]
+	for k in LOOPS: var n: Array = near.get(k, []); if n: _loop(k, n[1], {harvester = 0.8, thopter = 0.9, factory = 0.35, rumble = 1.3, stream = 0.5, chariot = 0.7, locusts = 0.7}[k], (n[3] if n.size() > 3 else 1.0) + (absf(w.player.vspd) * 0.006 if n[2] and n[2].id == w.player.vehicle else 0.0))
 	for k in LOOPS: if not near.has(k) and loops.has(k): _loop(k, loops[k].position, 0.0)
 	_hold -= 0.1; var night: bool = w.sky.clock < 0.21 or w.sky.clock > 0.82; var want := "battle" if danger > 0 or w.st.get("raid") and w.st.raid.get("state", "") != "warn" else ("calm" if w.resting() else "night" if night else ("work" if near.has("factory") and w.fac.machines.size() > 14 else "calm"))
 	if want == "battle" or _hold <= 0.0: if want != track: music(want); _hold = 25.0 if want == "battle" else 45.0

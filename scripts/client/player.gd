@@ -40,8 +40,10 @@ func held(a: String) -> bool:
 func p2() -> Vector2: return Vector2(pos.x, pos.z)
 func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
 var extra := 0   ## what a feature puts in the hands
+var armful := 0  ## what they hold while a feature needs both, or 0: no sword, building, digging or horn until they are empty, and what they held is put away. Moving and windows go on. Whoever sets it takes it back
 ## What the hands hold now. The job decides, and the tool you chose comes back after it.
 func tool() -> int:
+	if w.full(): return armful
 	if kneel_t > 0.0: return Figures.STAKE if _stake.x != 9999 else 0
 	if build != "" or removing: return Figures.LAMP
 	if extra: return extra
@@ -50,7 +52,9 @@ func tool() -> int:
 func gesture(a: int) -> void: doing = a; do_t = 0.36 if a == Figures.PLACE else 0.48; if anim & 31 == a and w.ents.people.has(w.my_id): w.figs.nat.restart(w.ents.people[w.my_id].fig)
 ## Fallen, or in a belly: nothing is taken up, begun or chosen. What a feature offers meanwhile is its own.
 func idle() -> bool: return dead or within
-func hands() -> bool: return _afoot() and not bound
+func hands() -> bool: return able() and not w.full()
+## The same, whatever is in your hands.
+func able() -> bool: return _afoot() and not bound
 func _afoot() -> bool: return control and vehicle == 0 and worm == 0 and not dead and (on == 0 or aboard())
 ## On a seat of something that takes you along: free to use what you hold and to get off, but not to walk, dig or build. Not on a
 ## friend's shoulder, nor from Sim.BELLY on.
@@ -96,7 +100,7 @@ func command(a: String) -> void:
 	match a:
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
 		"swap": if hands(): var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
-		"remove": var was := removing and build == ""; set_build(""); removing = not was and on == 0 and not bound
+		"remove": var was := removing and build == ""; set_build(""); removing = not was and on == 0 and not bound and not w.full()
 		"use": _use()
 		"auto":
 			if vehicle: Net.send("auto", [vehicle])
@@ -109,7 +113,7 @@ func command(a: String) -> void:
 		"jump":
 			if (bound or on < 0) and w.command("jump"): return
 			if _afoot() and grounded and not guide.is_valid(): vel.y = 6.8; grounded = false; Sfx.play("cloth", pos)
-		"roll": if hands() and grounded and dodge_t <= 0.0: dodge_dir = wish().normalized() if wish().length() > 0.1 else -fwd(); dodge_t = 0.42; act = 0; w.fx.burst("land", pos); Sfx.play("cloth", pos)
+		"roll": if able() and grounded and dodge_t <= 0.0: dodge_dir = wish().normalized() if wish().length() > 0.1 else -fwd(); dodge_t = 0.42; act = 0; w.fx.burst("land", pos); Sfx.play("cloth", pos)
 		_: var f: Feature = w.command(a); if f: _kept[a] = f
 
 # ---------------------------------------------------------------- what belongs to a feature
@@ -148,6 +152,8 @@ func pad_do(a: String, press: bool, b := "") -> void:
 		"closer": if press and dist < 2.3: see(true)
 		"farther": if press and seeing(): see(false)
 		_: if press: command(a)
+## Something comes into your hands: what they did so far ends.
+func drop_work() -> void: lmb = false; rmb = false; drag = Vector2i(9999, 0); removing = false
 ## The controller was put down, taken away or a window opened: nothing stays pressed.
 func pad_let_go() -> void:
 	for a in _kept.keys(): if not held(a): var f: Feature = _kept[a]; _kept.erase(a); f.dropped(a)
@@ -166,7 +172,7 @@ func _pad(dt: float) -> void:
 	var v := Pad.look(maxf(dt - _turned, 0.0)); _turned = 0.0; yaw = wrapf(yaw - v.x - (Pad.steer().x * dt * 1.6 if worm else 0.0), -PI, PI); pitch = clampf(pitch - v.y, -1.45, 1.3)
 	if Pad.held("closer"): _away(exp(-dt * 1.7))
 	elif Pad.held("farther"): _away(exp(dt * 1.7))
-	_slow = _slow + dt if Pad.move().length() < 0.3 else 0.0; if _slow > 0.2 or not hands(): _run = false   # a flick from left to right does not count as stopping
+	_slow = _slow + dt if Pad.move().length() < 0.3 else 0.0; if _slow > 0.2 or not able(): _run = false   # a flick from left to right does not count as stopping
 	Pad.hum(minf(0.55, trauma * trauma) + (0.10 if vehicle and dig else 0.0))
 
 func _secret(k: int) -> void:
@@ -174,7 +180,7 @@ func _secret(k: int) -> void:
 	if konami == [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]: Net.send("egg", ["egg_code"]); w.fx.burst("spice", pos); for i in 6: w.fx.burst("blast", pos + Vector3.UP * i)
 
 func set_build(t: String) -> void:
-	build = t if on == 0 and not bound and not idle() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
+	build = t if on == 0 and not bound and not idle() and not w.full() else ""; removing = false; drag = Vector2i(9999, 0); path = []; for g in _ghosts: g.queue_free()
 	_ghosts = []; _kit_rot = -1; w.hud.on_build(build)
 func _press() -> void:
 	var f: Feature = w.busy(); if f and f.press(): _lmb = f; return
@@ -471,7 +477,8 @@ func tick(dt: float) -> void:
 	if pose >= 0: anim = pose
 	if camera_owned: _camera(dt)
 	w.ents.own(dt)
-	_aim(); _send += dt
+	_aim(); if target.get("use", "") in WORK and w.full(): target = {}
+	_send += dt
 	if _send >= 0.0333:
 		_send = fmod(_send, 0.0333); var a := anim & 31; var fl := int(held("run") and w.mod("run") > 0.0 and ground_speed > 5.0) | (int(a == Figures.SNEAK) << 1) | (int(a == Figures.BLOCK) << 2) | (int(ground_speed > 0.3) << 4) | (int(a == Figures.MINE) << 5) | (int(dodge_t > 0.0) << 6)
 		Net.send_state([pos, yaw if a in [Figures.MINE, Figures.BLOCK, Figures.LIGHT, Figures.HEAVY, Figures.SMITE] else body_yaw, pitch, anim, fl, vpos, vy, vyaw, dig, _clock, vehicle if vehicle else worm, yaw])
@@ -538,6 +545,7 @@ func _room(from: Vector3, back: Vector3, step: float) -> int:
 
 func _roof(a: Vector3, b: Vector3) -> bool: var r: Factory.B = w.fac.piece(Factory.tile(b), 1); return r != null and a.y < r.level + Data.ROOM_H and b.y > r.level + Data.ROOM_H - 0.2
 
+const WORK := ["deposit", "mend", "tow", "thump", "bed"]   ## what nobody does with full hands
 func _aim() -> void:
 	target = {}; if dead: target = w.feature("lazarus").offer(); return
 	var o := cam.global_position; var d := -cam.global_basis.z; var hit: Vector3 = w.terrain.nat.raycast(o, d, 140.0); cursor = hit if hit.is_finite() and hit.distance_to(pos) < 60.0 else Vector3.INF

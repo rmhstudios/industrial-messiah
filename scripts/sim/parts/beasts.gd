@@ -130,7 +130,7 @@ func tick(dt: float) -> void:
 ## Whether a beast that wants a name may come to them now: on their feet, on nobody's shoulder, and with nothing else going on that they should look at.
 func _meets(p: Sim.P) -> bool:
 	if given or not afoot(p) or p.on != 0 or p.inside or not (p.fair or p.out) or not s.raid.is_empty() or s.parts.sabbath.phase == "ask": return false   # neither: still loading
-	var q: Part = s.parts.get("plagues"); return q == null or not q.get("now")
+	return s.parts.plagues.now.is_empty()
 func _folk() -> PackedFloat32Array:
 	var r := PackedFloat32Array(); for p: Sim.P in s.players.values(): r.append_array([p.peer, p.pos.x, p.pos.z, 2.0 if _meets(p) else float(afoot(p))])
 	return r
@@ -148,7 +148,8 @@ func _cars() -> PackedFloat32Array:
 		for i in c.carts + 1: if s.fac.rails.height(c.id, i) <= 0.0: var q: Vector3 = s.fac.rails.car(c.id, i); r.append_array([q.x, q.y, -sin(q.z) * v, -cos(q.z) * v])
 	return r
 func _scares() -> PackedFloat32Array:
-	var r := PackedFloat32Array(); for p: Sim.P in s.players.values(): if p.run and p.moving and afoot(p): r.append_array([p.pos.x, p.pos.z, -F.run])
+	var r := PackedFloat32Array(); var g: Dictionary = s.parts.plagues.now; if g and g.on and g.kind == "locusts": r.append_array([g.cloud.at.x, g.cloud.at.y, Data.PLAGUE.locusts.wide])
+	for p: Sim.P in s.players.values(): if p.run and p.moving and afoot(p): r.append_array([p.pos.x, p.pos.z, -F.run])
 	for e: Sim.Ent in s.ents.values():
 		var half: float = Data.GIANTS[e.sub].half.y if Data.GIANTS.has(e.sub) else (Data.FRUIT.hulls[e.kind].y if e.kind in ["harvester", "wreck"] else 0.0); if half > 0.0 and e.lift <= 0.0: r.append_array([e.pos.x, e.pos.y, half + (F.wheels if e.driver or e.dig else F.hull)]); continue   # from its middle: a Behemoth is 77 m long
 		var far: float = F.worm if e.kind == "worm" and not e.sub in Data.LENT else (F.raider if e.kind == "enemy" else (F.wheels if e.driver or e.dig else 0.0)); if far > 0.0: r.append_array([e.pos.x, e.pos.y, far])
@@ -200,10 +201,10 @@ func _cry(p: Sim.P, id: int) -> void:
 		if e.kind != "worm" or e.state != "approach" or e.home != 0 or _cried.has([p.peer, e.id]) or p.dead > 0.0 or e.target.distance_to(p.p2()) > G.raven.near: continue
 		var d := e.pos.distance_to(e.target); if maxf(0.0, d - 60.0) / 15.0 + (minf(d, 60.0) - 5.0) / 20.0 > G.raven.before: continue
 		_cried[[p.peer, e.id]] = true; s.toast("%s cries out. A serpent is under you" % _own("raven"), "bad", p.peer); s.fx("raven", s.terrain.at(_at(id)))
-## The hare hears a raid before its horn is blown.
+## The hare hears a raid before its horn is blown. While none can come it hears nothing, and tells anew what is left of the time after that.
 func _prick() -> void:
 	var pace := s.hostility() * s.mod("raids"); if s.raid or s.level < 3 or pace <= 0.0 or s.raid_t / pace > G.hare: _heard.clear(); return
-	for peer: int in mine: var p: Sim.P = s.players[peer]; if helper(p, "hare") and not _heard.has(peer): _heard[peer] = true; s.toast("%s pricks up its ears. A raid in %d seconds" % [_own("hare"), G.hare], "bad", peer)
+	for peer: int in mine: var p: Sim.P = s.players[peer]; if helper(p, "hare") and not _heard.has(peer): _heard[peer] = true; s.toast("%s pricks up its ears. A raid in %d seconds" % [_own("hare"), ceili(s.raid_t / pace)], "bad", peer)
 ## Whom raiders flinch at, [x, z, reach] each: those on foot with their lion beside them. native/src/foes.rs asks it where a blow begins.
 func lions() -> PackedVector3Array:
 	var r := PackedVector3Array()

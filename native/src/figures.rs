@@ -69,6 +69,7 @@ const PICK: i32 = 4;
 const STAKE: i32 = 5;
 const JAWBONE: i32 = 6;
 const TABLETS: i32 = 7;
+const ARMFUL: i32 = 8; // both arms held out before the belly, for what sits on them. No tool is drawn, the client puts it there
 /// What somebody can have on at once: hair, beard, raiment, crown, light, cloak. Each is a model of its own, see `part`. 0 is nothing.
 const WORN: usize = 6;
 /// Where a part sits: on the head, which nobody sees of themselves, or hanging from the shoulders as simulated cloth.
@@ -162,6 +163,7 @@ fn calm(f: &Fig, r: &mut [[f32; 3]; J]) {
     if f.tool == LAMP { let b = breath * 0.012; r[ARMR] = [0.40 + q * -0.15 + b, 0.05, 0.10]; r[FORER][0] = 1.05; r[W2][0] = -1.25; r[ARML] = [0.52 + l * -0.10 - b, -0.30, -0.06]; r[FOREL][0] = 1.35; r[HEAD][0] -= 0.10 * still; }
     if f.tool == STAKE { r[ARMR] = [0.55, 0.0, 0.10]; r[FORER][0] = 1.0; r[W2][0] = -0.9; r[ARML] = [0.75, -0.60, 0.0]; r[FOREL][0] = 1.0; }
     if f.tool == TABLETS { let b = breath * 0.012; r[ARMR] = [0.38 + b, 0.0, 0.12]; r[FORER][0] = 1.02; r[W2] = [0.06, 0.0, 0.0]; r[ARML] = [0.38 + b, 0.0, -0.12]; r[FOREL][0] = 1.02; }   // before the chest, the face stays free
+    if f.tool == ARMFUL { let b = breath * 0.014; r[ARMR] = [0.16 + b, 0.10, 0.10]; r[FORER][0] = 1.30; r[ARML] = [0.16 - b, -0.10, -0.10]; r[FOREL][0] = 1.30; }
 }
 /// Pose of the action. Angles are [bend, turn, tilt] in the joint's own space. Forward is a negative bend for the torso and a
 /// positive one for limbs. Returns how far the hips move with it.
@@ -395,6 +397,7 @@ impl Fig {
             PICK => { r[ARMR] = [mix(0.62, 0.42, u) + br, 0.06, 0.08]; r[FORER][0] = 1.30; r[W2] = [-0.75, 0.0, mix(0.0, 0.35, u)]; r[ARML] = [0.72 - br, -0.50, 0.0]; r[FOREL][0] = 1.15; }
             STAKE => { r[ARMR] = [0.70 + br, 0.0, 0.08]; r[FORER][0] = 1.15; r[W2] = [-1.0, 0.0, 0.25]; r[ARML] = [0.85 - br, -0.60, 0.0]; r[FOREL][0] = 1.05; }
             TABLETS => { let a = mix(0.75, 0.65, u) + br; r[ARMR] = [a, 0.0, 0.12]; r[FORER][0] = 1.0; r[W2] = [-0.80, 0.0, 0.0]; r[ARML] = [a, 0.0, -0.12]; r[FOREL][0] = 1.0; }   // like an open book, and the middle of the picture stays free
+            ARMFUL => { let a = mix(0.62, 0.52, u) + br; r[ARMR] = [a, 0.0, 0.16]; r[FORER][0] = 1.12; r[ARML] = [a - br * 2.0, 0.0, -0.16]; r[FOREL][0] = 1.12; }
             _ => {}
         }
     }

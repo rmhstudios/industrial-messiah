@@ -87,7 +87,12 @@ func _state(first := false) -> void:
 		if tab in KEEP and nxt.is_empty() and _key() != cur.key: _rebuild()
 	if s.raid and s.raid.get("state", "") == "warn": rank.text = "%s arrives in %d s" % [Data.HOUSES[s.raid.house].name, s.raid.t]; rank.add_theme_color_override("font_color", UI.RUST)
 	elif s.raid: rank.text = "%s   ·   %d left" % [Data.HOUSES[s.raid.house].name, s.raid.n]; rank.add_theme_color_override("font_color", UI.RUST)
-	else: rank.add_theme_color_override("font_color", UI.STAMP)
+	else:
+		var l := ""; for f: Feature in w.features.values(): if l == "": l = f.line()
+		if l: rank.text = l
+		rank.add_theme_color_override("font_color", UI.RUST if l else UI.STAMP)
+	var size_ := 15; while size_ > 11 and rank.get_theme_font("font").get_string_size(rank.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > root.size.x - 2.0 * W_ - 92.0: size_ -= 1
+	rank.add_theme_font_size_override("font_size", size_)   # the lintel is as wide as this line, and must not meet the plate at the right
 	_hint()
 
 # ---------------------------------------------------------------- the guide
@@ -143,9 +148,11 @@ var _done_t := 0.0
 ## Keeps the last two words together.
 func _tight(t: String) -> String: var i := t.rfind(" "); return t if i < 0 else t.left(i) + "\u00a0" + t.substr(i + 1)
 var vitals := UI.h(18); var keep_vitals := false   ## the row of gauges on the sill, and true: there is something on it although no gauge asks for it
-## What the marker points at: [place, what it is called], or nothing.
+## What the marker points at: [place, what it is called], or nothing. _led: a feature said so.
+var _led := false
 func goal() -> Array:
 	if w.playing(): return w.feature("games").goal()
+	_led = false; for f: Feature in w.features.values(): var g := f.goal(); if g: _led = true; return g
 	if way != "": if off(way) > 0.0: return _where(way)
 	way = ""; var o: int = w.obj[0]; return [] if not Settings.v.guide or o >= Data.OBJECTIVES.size() or _done_t > 0.0 else _where(Data.OBJECTIVES[o].mark if _lack(o) <= 0.0 else ("harvester" if w.st.techs.has("harvester") and not w.player.vehicle else "spice"))
 ## Spice still missing for the rank this step needs.
@@ -225,7 +232,7 @@ func _hint() -> void:
 	else:
 		var k := []; for q in [["miner", "build"], ["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"], ["ore", "dye"], ["miner", "overview"], ["feed_hub", "tablets"], ["harvester", "swap"]]:
 			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores", "tablets"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "jawbone" if Pad.on and p.weapon == 2 and w.has_gear("jawbone") else "sword"}.get(q[1], q[1])])
-		if w.st.techs.has("thumpers") and not w.terrain.is_rock(p.pos.x, p.pos.z): k.append("{plant} ram's horn")
+		if w.st.techs.has("thumpers") and (w.fac.horn_anywhere or not w.terrain.is_rock(p.pos.x, p.pos.z)): k.append("{plant} ram's horn")
 		t = "     ".join(k)
 	if f == null and p.hands() and not w.playing() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: t += ("     " if t else "") + tip
 	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("" if p.idle() else "     {dye} dye     {tablets} tablets") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
@@ -283,7 +290,7 @@ func _room() -> Rect2: return Rect2(Vector2(70, 230), (overlay.size - Vector2(39
 ## The next step's place: a mark over it, or at the edge of the picture when you look elsewhere.
 func _draw_goal(c: Vector2) -> void:
 	var g := goal(); if g.is_empty() or win != null or w.player.dead: return
-	var p := w.player; var cam := p.cam; var d: float = (g[0] as Vector2).distance_to(p.p2()); var to := _where(Data.OBJECTIVES[w.obj[0]].get("to", "")) if way == "" and not w.playing() else []
+	var p := w.player; var cam := p.cam; var d: float = (g[0] as Vector2).distance_to(p.p2()); var to := _where(Data.OBJECTIVES[w.obj[0]].get("to", "")) if way == "" and not w.playing() and not _led else []
 	if to:   # dots that run from one to the other, the way the goods will
 		var a: Vector2 = g[0]; var b2: Vector2 = to[0]; var n := int(clampf(a.distance_to(b2) / 2.2, 3, 40)); var k0 := fmod(Time.get_ticks_msec() * 0.0016, 1.0)
 		for i in n: var k := (i + k0) / n; var g3 := w.terrain.at(a.lerp(b2, k)) + Vector3.UP * 1.1; if not cam.is_position_behind(g3): overlay.draw_circle(cam.unproject_position(g3), clampf(90.0 / g3.distance_to(cam.global_position), 1.5, 5.0), Color(UI.SPICE, 0.9 * sin(k * PI)), true, -1, true)
@@ -355,8 +362,9 @@ func _news_over() -> void:
 func prophecy(l: int) -> void: big(Data.PROPHECIES[l].title, Data.PROPHECIES[l].text, UI.BONE, 6.0, false, "prophecy"); if win: _rebuild.call_deferred()
 func achievement(id: String) -> void: ach_q.append(id); if not ach_busy: _next_ach()
 ## Deeds wait: not in the first ten minutes, not in a fight, not over other news.
-func _calm() -> bool:
-	if w.st.time < 600.0 or toasts.get_child_count() > 0 or banner.visible or not w.st.raid.is_empty(): return false
+func _calm() -> bool: return w.st.time >= 600.0 and quiet()
+func quiet() -> bool:
+	if toasts.get_child_count() > 0 or banner.visible or not w.st.raid.is_empty(): return false
 	for e in w.ents.view.values(): if e.kind == "enemy" or e.kind == "worm" and e.state != "leave": return false
 	return true
 func _next_ach() -> void:

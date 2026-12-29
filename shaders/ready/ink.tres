@@ -8,3 +8,4 @@ shader = ExtResource("1_ruqi5")
 shader_parameter/soft = 1.0
 shader_parameter/amount = 1.0
 shader_parameter/width = 1.0
+shader_parameter/murk = 0.0

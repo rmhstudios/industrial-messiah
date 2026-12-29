@@ -24,7 +24,7 @@ func next_day() -> int: var d := s.day(); return d if d % C.every == 0 and asked
 # ---------------------------------------------------------------- the question
 func second() -> void:
 	if till > 0 and not blessed(): till = 0; s.mods_changed()
-	if phase != "" or s.day() % C.every != 0 or asked == s.day() or s.clock < C.clock or s.clock >= C.till or not s.raid.is_empty() or s.players.is_empty(): return
+	if phase != "" or s.day() % C.every != 0 or asked == s.day() or s.clock < C.clock or s.clock >= C.till or not s.raid.is_empty() or s.parts.plagues.now or s.players.is_empty(): return   # what is under way ends first
 	if _ask(KEY, question(), _answered): phase = "ask"
 func _ask(key: String, question: String, done: Callable, silent := -1) -> bool: return s.parts.votes.ask(key, question, ["Yes", "No"], s.players.keys(), C.ask, done, silent)
 func _answered(i: int, _v: Vote) -> void:

@@ -715,7 +715,7 @@ func test_carry_ride() -> void:
 	p.pos = home; go.call(0.1); s.parts.carry.lift(b, a, true); go.call(0.3); ok(p.on == -2 and p.seat == Sim.HELPED and p.target.is_empty() and v.people[1].on == -2, "carried home, nothing to say"); for i in 8: p.command("jump")
 	ok(p.on == -2, "nor to kick"); s.let_go(a, home); go.call(0.3); ok(p.on == 0, "set down"); b.pos = home + Vector3(0, 0, -1.2); b.anim = 0; b.dead = 5.0; ok(s.parts.carry.lift(a, b, true), "and the other way round"); go.call(0.3); ok(v.people[2].on == -1 and p.pace == C.help and p.manner == Figures.CARRY and p.target.get("use", "") == "set_down" and not v.people[2].at.is_equal_approx(b.pos), "a fallen friend on your own shoulder"); p._press(); p._release(); ok(b.on == -1, "never thrown"); p.command("use"); ok(b.on == 0, "but set down"); b.dead = 0.0; go.call(0.3)
 	# thrown yourself, into the stream
-	b.pos = home + Vector3(1, 0, 0); go.call(0.3); s.request(2, "lift", [1]); go.call(0.3); ok(p.on == -2, "up again"); var stream := Vector2(T) * 2.0 + Vector2(3, 1); var to := s.terrain.at(stream); var start: Vector3 = p.pos; saw.was = Vector3.INF; saw.own = 0.0
+	s.parts.carry.rest.clear(); s.parts.carry.row.clear(); b.pos = home + Vector3(1, 0, 0); go.call(0.3); s.request(2, "lift", [1]); go.call(0.3); ok(p.on == -2, "up again"); var stream := Vector2(T) * 2.0 + Vector2(3, 1); var to := s.terrain.at(stream); var start: Vector3 = p.pos; saw.was = Vector3.INF; saw.own = 0.0
 	var t_ := 0.9; s.request(2, "throw", [start, Vector3((to.x - start.x) / t_, 7.0, (to.z - start.z) / t_)]); ok(p.tumbling and p.anim == 0 or p.manner == Figures.TUMBLE, "head over heels"); go.call(0.4); ok(p.tumbling and p.pos.y > start.y and f.busy(), "through the air"); go.call(1.0)
 	ok(f.drift != null and p.manner == Figures.FLOAT and absf(p.pos.z - to.z) < 0.1, "down in the stream: %s" % [p.pos - to]); ok(saw.own < 0.6, "without a jump: %.2f" % saw.own); ok(v.middle(v.people[1]).y < p.pos.y + 0.2 and v.face(v.people[1]).distance_to(p.pos) < 1.0, "the light lies down too"); ok(p.target.get("text", "") == "{walk} stand up", "and how to get out"); var x0 := p.pos.x; go.call(1.0); ok(absf(p.pos.x - x0 - 4.0) < 0.3, "as fast as the water: %.2f" % (p.pos.x - x0))
 	p.command("jump"); ok(f.drift == null and p.manner == 0 and not p.bound, "up"); go.call(0.5)
@@ -740,7 +740,7 @@ func test_carry_ride() -> void:
 	# whom you look at from behind: not who stands beside you while you look at a machine, and a vehicle goes first
 	if f.drift: f._stand(Vector3.ZERO)
 	var flat := func(at_: Vector3) -> Vector3: at_.y = s.terrain.height(at_.x, at_.z); return at_
-	var lone := func() -> void: s.let_go(b); p.unbind(); s.parts.carry.rest.clear(); f.rest.clear(); s.parts.carry.chain.clear(); f.chain.clear(); p.vel = Vector3.ZERO; b.anim = 0; b.stamp = clock[0]
+	var lone := func() -> void: s.let_go(b); p.unbind(); s.parts.carry.rest.clear(); s.parts.carry.row.clear(); f.rest.clear(); s.parts.carry.chain.clear(); f.chain.clear(); p.vel = Vector3.ZERO; b.anim = 0; b.stamp = clock[0]
 	var works := s.fac.add("smelter", T + Vector2i(2, -4), 0); w.placed([works.id, works.type, works.pos, works.rot, works.hp, "", ""], false); lone.call(); p.pos = flat.call(Vector3(works.center().x, 0, works.center().y + 4.2)); p.yaw = 0.0; p.body_yaw = 0.0; p.pitch = -0.2; p.dist = 4.4; p.weapon = 0
 	for third in [true, false]:
 		p.first_person = not third
@@ -751,7 +751,7 @@ func test_carry_ride() -> void:
 	p.yaw = PI; p.body_yaw = PI; p.pitch = -0.1; b.pos = flat.call(p.pos + Vector3(0, 0, 1.4)); go.call(0.8); ok(p.target.get("use", "") == "lift", "straight ahead of the body, with nothing else there"); p.first_person = true
 	# both hands full: the pick is out of them, and one text is enough
 	lone.call(); p.pos = home; p.yaw = 0.0; p.body_yaw = 0.0; b.pos = flat.call(home + Vector3(0, 0, -1.4)); go.call(0.5); p.weapon = 2; p._press(); go.call(0.4); ok(p.lmb, "digging"); f.take_up(2, "lift", C.pace); ok(b.on == -1 and not p.lmb, "nothing stays pressed"); var dug: float = p.mine_t; go.call(0.4); ok(p.mine_t <= dug and p.anim & 31 == Figures.CARRY, "no digging with full hands"); p._release(); p.weapon = 0
-	w.hud._hint(); ok(w.hud.hint.text == "{hit} throw" and p.target.text == "Set down", "said once: %s" % w.hud.hint.text); s.let_go(b); go.call(0.8); s.parts.carry.rest.clear(); b.dead = 5.0; s.parts.carry.lift(a, b, true); go.call(0.3); w.hud._hint(); ok(w.hud.hint.text == "", "nothing twice for the fallen: %s" % w.hud.hint.text); s.let_go(b); b.dead = 0.0; go.call(0.3)
+	w.hud._hint(); ok(w.hud.hint.text == "{hit} throw" and p.target.text == "Set down", "said once: %s" % w.hud.hint.text); s.let_go(b); go.call(0.8); s.parts.carry.rest.clear(); s.parts.carry.row.clear(); b.dead = 5.0; s.parts.carry.lift(a, b, true); go.call(0.3); w.hud._hint(); ok(w.hud.hint.text == "", "nothing twice for the fallen: %s" % w.hud.hint.text); s.let_go(b); b.dead = 0.0; go.call(0.3)
 	# below nobody gets at you and nothing brings you up before the far end
 	b.pos = home + Vector3(30, 0, 0)
 	for how in ["jump", "blow", "enemy"]:
@@ -793,6 +793,7 @@ func test_carry_ride() -> void:
 	lone.call(); p.first_person = true; p.pos = flat.call(home + Vector3(0, 0, 14)); p.yaw = PI; p.body_yaw = PI; var toss := func() -> void: f.take_up(2, "lift", C.pace); go.call(0.3); p._press(); p._release(); b.pos = flat.call(p.pos + Vector3(0, 0, 1.4)); b.anim = 0
 	var offered := func() -> bool: go.call(0.1); return p.target.get("use", "") == "lift"
 	b.pos = flat.call(p.pos + Vector3(0, 0, 1.4)); go.call(0.5); toss.call(); go.call(3.4); ok(offered.call(), "caught"); toss.call(); go.call(3.5); ok(offered.call(), "7.7 s after the first lift"); go.call(0.5); ok(not offered.call(), "8 s: nobody any more"); f.chain.clear(); go.call(0.6); ok(not offered.call(), "nor for whoever joins now"); go.call(0.7); ok(not offered.call(), "5.7 s after the throw"); go.call(0.6); ok(offered.call(), "and again")
+	toss.call(); go.call(3.4); ok(offered.call(), "caught once more"); f.take_up(2, "lift", C.pace); go.call(0.3); p.command("use"); ok(b.on == 0, "set down"); go.call(0.5); ok(not offered.call(), "the second rest"); go.call(10.8); ok(not offered.call(), "lasts longer"); go.call(1.0); ok(offered.call(), "twelve seconds")
 	# and in their hands yourself: the bar goes on where it was
 	lone.call(); s.parts.carry.chain.clear(); p.pos = home; b.pos = flat.call(home + Vector3(1, 0, 0)); go.call(0.5); s.request(2, "lift", [1]); go.call(2.0); for i in 2: p.command("jump")
 	go.call(0.1); s.request(2, "throw", [p.pos, Vector3(0, 5, 0), 1]); go.call(2.0); p.pos = flat.call(home + Vector3(0, 0, 0.5)); go.call(0.2); s.request(2, "lift", [1]); go.call(0.1); ok(p.on == -2 and absf(p.target.bar - 4.4 / 8.0) < 0.04, "4.4 s are over: %.2f" % p.target.get("bar", 0.0))
@@ -892,7 +893,7 @@ func test_jawbone_ride() -> void:
 	s.parts.jawbone._open.clear(); s.parts.carry.chain.clear(); f._struck.clear(); r.go.call(0.3); ok(f._rests(2), "the host says he rests"); p._press(); r.go.call(0.35); p._release(); ok(s.parts.jawbone._open.is_empty() and f._struck.is_empty(), "so a blow at him shows nothing"); r.go.call(0.4)
 	s.parts.jawbone._rest.clear(); bo.fair = false; r.go.call(0.3); p._press(); r.go.call(0.35); p._release(); ok(f._struck.is_empty(), "nor at whoever wants no pranks"); r.go.call(0.4); bo.fair = true
 	bo.pos = w.terrain.at(p.p2() + Vector2(0, 2.0)); r.go.call(0.4); p._press(); r.go.call(0.35); p._release(); ok(f._struck.is_empty(), "nor behind you"); r.go.call(0.4)
-	bo.pos = w.terrain.at(p.p2() + Vector2(0, -2.0)); s.parts.carry.rest[2] = s.time + 5.0; r.go.call(0.6); p._press(); r.go.call(0.35); p._release(); ok(f._struck.is_empty(), "nor while the prank with a friend's shoulder rests"); r.go.call(0.4); s.parts.carry.rest.clear(); bo.pos = w.terrain.at(Vector2(110, 77)); r.go.call(0.6)
+	bo.pos = w.terrain.at(p.p2() + Vector2(0, -2.0)); s.parts.carry.rest[2] = s.time + 5.0; r.go.call(0.6); p._press(); r.go.call(0.35); p._release(); ok(f._struck.is_empty(), "nor while the prank with a friend's shoulder rests"); r.go.call(0.4); s.parts.carry.rest.clear(); s.parts.carry.row.clear(); bo.pos = w.terrain.at(Vector2(110, 77)); r.go.call(0.6)
 	p._press(); r.go.call(1.4); ok(s.time - s.parts.jawbone._swung[1] < 0.5, "held it swings on"); p._release(); r.go.call(0.6); var t: float = s.parts.jawbone._swung[1]; r.go.call(0.8); ok(s.parts.jawbone._swung[1] == t, "until you let go")
 	# a raider: off at once, in a curve, and where the host has them in the end
 	var e := s.spawn("enemy", p.p2() + Vector2(0, -2.4), "raider"); var see := func(sec: float, each := Callable()) -> void: r.go.call(sec, func(): w.ents.snapshot(s.time, s.ent_snapshot(), 0, 1); if each: each.call())
@@ -944,7 +945,7 @@ func test_smitten() -> void:
 	r.go.call(1.6); ok(not p.tumbling and p.pos.distance_to(from) > 8.0 and not p.target.has("text"), "%.1f m, and it is over" % p.pos.distance_to(from)); ok(said.any(func(q): return q[0] == "toast" and q[1][0] == "Bo smote Asher with the jawbone of an ass."), "everybody reads it"); ok(w.my_stat()[2] == 100.0, "it did not hurt")
 	r.go.call(5.0); bo.pos = w.terrain.at(p.p2() + Vector2(0, -2)); p.yaw = 0.0; p.weapon = 1; r.go.call(0.4); said.clear(); p.rmb = true; r.go.call(0.1); s.request(2, "smite", [PI, [1], []]); ok(not p.tumbling, "the blade was up"); r.go.call(0.1); var back: Array = to_bo.call("smitten"); ok(back.size() == 1 and back[0][1][3] == true, "so Bo flies: %s" % [back]); p.rmb = false
 	# on something by the time it arrives: no flight, no word
-	s.parts.jawbone._rest.clear(); s.parts.jawbone._swung.clear(); s.parts.carry.chain.clear(); s.parts.carry.rest.clear(); r.go.call(1.5); said.clear(); p.vehicle = 99; f.on("smitten", [2, bo.p2(), Vector3(0, 8, 14), false]); p.vehicle = 0; ok(not p.tumbling and said.is_empty(), "at a wheel nothing happens and nothing is said")
+	s.parts.jawbone._rest.clear(); s.parts.jawbone._swung.clear(); s.parts.carry.chain.clear(); s.parts.carry.rest.clear(); s.parts.carry.row.clear(); r.go.call(1.5); said.clear(); p.vehicle = 99; f.on("smitten", [2, bo.p2(), Vector3(0, 8, 14), false]); p.vehicle = 0; ok(not p.tumbling and said.is_empty(), "at a wheel nothing happens and nothing is said")
 	f.on("smitten", [2, bo.p2(), Vector3(0, 8, 14), true]); r.go.call(0.1); ok(p.tumbling and p.target.get("text", "") == "Bo turned it upon you", "your own blow, turned: %s" % p.target); r.go.call(2.0)
 	w._fx("smite", bo.pos, 1); w._fx("smite", bo.pos, 2); _leave(r); w.queue_free(); await get_tree().process_frame
 

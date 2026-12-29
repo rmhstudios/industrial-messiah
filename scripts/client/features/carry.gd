@@ -192,7 +192,8 @@ func _show(q: int) -> void:
 func on(m: String, d: Variant) -> bool:
 	match m:
 		"kicked": if d[0] != w.my_id and w.ents.people.has(d[0]): w.figs.nat.restart(w.ents.people[d[0]].fig); Sfx.play("cloth", w.ents.people[d[0]].get("at", Vector3.ZERO))
-		"loose": rest[d[0]] = _now + C.rest; chain.erase(d[0]); _never(d[0])
+		"loose": chain.erase(d[0]); _never(d[0])
+		"rests": rest[d[0]] = _now + d[1]; chain.erase(d[0])   # exactly so long: in a game it gets shorter
 		"missed": _never(d[0])
 		"thrown":
 			_show(d[0]); if d[0] == w.my_id: _thrown(d[1], d[2], d[3])

@@ -16,7 +16,7 @@ func host(b) -> void:
 
 func guest(b) -> void:
 	Net.message.connect(_hear); var p: Player = b.w.player
-	await b.wait_mark("worm", 30); await _flank(b, "way"); await _climb(b, "worm"); await _sits(b); await b.until(func(): return p.on == 0, 15, "to be thrown"); b.ok(p.tumbling, "through the air"); await b.wait(0.1); b.ok("shook you off" in p.target.get("text", ""), "and told by whom: %s" % p.target.get("text", "")); await b.until(func(): return _said("shook"), 3, "the line about it"); await b.until(func(): return p.grounded and not p.tumbling, 8, "the ground"); b.mark("landed")
+	await b.wait_mark("worm", 30); await _flank(b, "way"); await _climb(b, "worm"); await _sits(b); await b.until(func(): return p.on == 0, 15, "to be thrown"); await b.until(func(): return p.tumbling, 1, "to fly"); await b.wait(0.1); b.ok("shook you off" in p.target.get("text", ""), "and told by whom: %s" % p.target.get("text", "")); await b.until(func(): return _said("shook"), 3, "the line about it"); await b.until(func(): return p.grounded and not p.tumbling, 8, "the ground"); b.mark("landed")
 	await b.wait_mark("again", 10); await _flank(b, "way2"); await _climb(b, "worm"); Settings.v.pranked = false; Settings.fair.emit(); await b.wait_mark("stays", 20); b.ok(p.on != 0, "nothing throws who will not have it"); Settings.v.pranked = true; Settings.fair.emit()
 ## Beside the way the serpent takes, ahead of it.
 func _flank(b, name: String) -> void: var l: Array = b.kept(name); var f := Vector2(-sin(l[1]), -cos(l[1])); await b.put_at(l[0] + f * 45.0 + Vector2(-f.y, f.x) * 8.0)

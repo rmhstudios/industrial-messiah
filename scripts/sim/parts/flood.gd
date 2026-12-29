@@ -318,7 +318,7 @@ func _rain(dt: float) -> void:
 	if t >= F.rise[2][0]: _pass -= dt; if _pass <= 0.0: _pass += F.past; _swim_by()
 func _shut() -> void:
 	for p: Sim.P in s.players.values(): if not _aboard(p): _draw_in(p); s.toast("%s was drawn out of the water" % p.name)
-	ready = {}; _look_over(); _go(DARK); s.emit.call("ark_shut", [_seed()], 0); for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.state == "roam": s.ents.erase(e.id)
+	ready = {}; _look_over(); _go(DARK); s.due = true; s.emit.call("ark_shut", [_seed()], 0); for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.state == "roam": s.ents.erase(e.id)
 ## 300 m straight past the ark, 35 m from its middle.
 func _swim_by() -> void:
 	var way := Vector2.from_angle(s.rng.randf() * TAU); var mid := at + way.orthogonal() * (35.0 if s.rng.randf() < 0.5 else -35.0)

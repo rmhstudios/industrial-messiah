@@ -319,6 +319,34 @@ func test_flood_ark() -> void:
 	# and out of the water
 	s.parts.flood.t = 1040.0; w.stat(2); for i in 240: if ship.afloat < 1.0 or not p.swims: await frames(1)
 	ok(p.swims, "in the water: %.1f" % ship.afloat); var ramp: Node3D = ship._stages[ship.stage].get_node("ramp"); ok(ship.afloat > 0.7 and ramp.visible and absf(ramp.rotation.z - 0.42) < 0.01, "the ramp drawn up level: %.2f" % ramp.rotation.z); await look.call(ship.to_global(Vector3(0, 3.0, 0))); ok(p.target.get("text", "") == "Come aboard", "offered to whoever swims: %s" % p.target); s.players[1].pos = p.pos; p.command("use"); await frames(6); ok(p.on == f._id and not p.swims and s.players[1].on == f._id, "aboard out of the water: %d %s" % [p.on, p.swims]); leave(w)
+## Friends load the ark while your button is down, while you have scrolled, or while a controller stands on a card: what you do still reaches what you meant.
+func test_flood_page() -> void:
+	var until := func(q: Callable, sec := 4.0) -> bool:
+		var e := now() + int(sec * 1000.0); while now() < e and not q.call(): await get_tree().process_frame
+		return q.call()
+	var w := world(true); await frames(3); var s: Sim = Net.sim; var f := w.feature("flood"); s.worm_cd = 1e9; s.finished = true; s.rules.plagues = false; s.join(2, "Benjamin"); Stage.flood(s, 300.0, 3); for k in Data.ITEMS: s.storage[k] = 100000
+	w.stat(2); await until.call(func(): return f.now == Flood.RAIN and f._id != 0)
+	w.hud.open("flood"); await until.call(func(): return not f.offer.is_empty() and w.hud.nxt.is_empty()); f.page_.group = "item"; w.hud._rebuild(); await until.call(func(): return w.hud.nxt.is_empty()); await frames(3); var all: Array = f.offer.filter(func(q): return q[1] == "item"); ok(all.size() > 15, "%d goods" % all.size())
+	var card := func(q: Array) -> Button: var l: Array = w.hud.win.find_children("*", "Label", true, false).filter(func(n): return n.text.ends_with(" " + q[3]) and n.get_parent().get_parent() is Button); return l[0].get_parent().get_parent() if l else null
+	var mouse := func(at: Vector2, down: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = get_viewport().get_final_transform() * at; e.global_position = e.position; Input.parse_input_event(e); await frames(2)
+	var load_ := func(q: Array) -> void: var had: int = s.parts.flood.rows.size(); s.storage[q[2]] = 100000; s.request(2, "ark_load", [q[0], q[2]]); ok(s.parts.flood.rows.size() == had + 1, "a friend loads %s" % q[3]); w.stat(2); await until.call(func(): return f.rows.size() > had); await frames(4)
+	var spot: Vector2 = card.call(all[0]).get_global_rect().get_center(); await mouse.call(spot, true); await mouse.call(spot, false); await frames(3); ok(f._row(all[0][0], all[0][2]) >= 0, "a click alone")
+	# a window that was half made when the button went down comes once it is up
+	var old: Control = w.hud.win; w.hud._rebuild(); ok(not w.hud.nxt.is_empty(), "not made in one frame"); await mouse.call(Vector2(5, 5), true); for i in 60: await frames(1)
+	ok(w.hud.win == old and w.hud.nxt.jobs.is_empty(), "ready, and waits"); await mouse.call(Vector2(5, 5), false); await frames(2); ok(w.hud.win != old and w.hud.nxt.is_empty(), "then it is there")
+	# the button is down when it comes. Yours is the fifth, so it moves up by one
+	var at: Vector2 = card.call(all[4]).get_global_rect().get_center(); old = w.hud.win; await mouse.call(at, true); await load_.call(all[1]); ok(w.hud.win == old and w.hud.nxt.is_empty(), "nothing is made anew under your hand"); await mouse.call(at, false); await frames(4)
+	ok(f._row(all[4][0], all[4][2]) >= 0 and f._row(all[5][0], all[5][2]) < 0, "the click arrives, and at what it was meant for: %s" % [f.rows.map(func(r): return r[1])]); await until.call(func(): return w.hud.nxt.is_empty() and card.call(all[1]) == null); ok(card.call(all[1]) == null and card.call(all[4]) == null and card.call(all[5]) != null, "then the window shows it")
+	# scrolled, and in a group of your own choice
+	w.hud.scroller.scroll_vertical = 110; await frames(2); await load_.call(all[2]); await until.call(func(): return w.hud.nxt.is_empty() and card.call(all[2]) == null); await frames(3); ok(w.hud.scroller.scroll_vertical == 110 and f.page_.group == "item", "where you were: %d %s" % [w.hud.scroller.scroll_vertical, f.page_.group])
+	# a controller stands on the ninth
+	w.hud.scroller.scroll_vertical = 0; var was := [Pad.host, Pad.on]; Pad.host = w.hud; Pad.on = true; await frames(3); Pad._focus(card.call(all[9])); await load_.call(all[3]); await until.call(func(): return w.hud.nxt.is_empty() and card.call(all[3]) == null); await frames(3); ok(Pad.at != null and Pad.at == card.call(all[9]), "still on the same thing: %s" % [Pad.at])
+	Pad._press(); await frames(3); ok(f._row(all[9][0], all[9][2]) >= 0, "and that is what goes aboard: %s" % [f.rows.map(func(r): return r[1])]); await frames(6); ok(is_instance_valid(Pad.at) and Pad.at != null, "then on the next one"); Pad.host = was[0]; Pad.on = was[1]
+	# few cards are there at once, not after some frames. That click must arrive, too
+	s.parts.flood.rows = []; for k in s.storage: s.storage[k] = 0
+	for q in all.slice(0, 3): s.storage[q[2]] = 100000
+	w.stat(2); await until.call(func(): return f.rows.is_empty()); f._mine.clear(); f.page_._ask(); await until.call(func(): return f.offer.filter(func(q): return q[1] == "item").size() == 3 and w.hud.nxt.is_empty()); await frames(4); all = f.offer.filter(func(q): return q[1] == "item")
+	at = card.call(all[1]).get_global_rect().get_center(); await mouse.call(at, true); await load_.call(all[0]); await mouse.call(at, false); await frames(4); ok(f._row(all[1][0], all[1][2]) >= 0 and f._row(all[2][0], all[2][2]) < 0, "a short list, the same: %s" % [f.rows.map(func(r): return r[1])]); w.hud.close(); leave(w)
 ## From the shut door to the new land: the bench in the dark, what stands in the stalls, the dove, the question with its meanings, and the white picture at the end.
 func test_flood_hold() -> void:
 	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; var f := w.feature("flood"); s.worm_cd = 1e9; s.finished = true; s.rules.plagues = false; var b := s.join(2, "Benjamin"); Stage.flood(s, 300.0, 3); s.parts.beasts.given = {lamb = ["Fluff", "A", 1]}

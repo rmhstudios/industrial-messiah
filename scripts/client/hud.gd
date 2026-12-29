@@ -244,7 +244,8 @@ func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANT
 func _process(dt: float) -> void: Probe.go(); _frame(dt); Probe.lap("hud")
 func _frame(dt: float) -> void:
 	if cur and cur.jobs: _fill(cur, FILL_US)
-	if nxt: _fill(nxt, FILL_US); if nxt.jobs.is_empty(): var e := nxt; nxt = {}; _show(e, false)
+	if _late and not _pressed(): var here: bool = _late == tab and win != null; _late = ""; if here: _rebuild()
+	if nxt: _fill(nxt, FILL_US); if nxt.jobs.is_empty() and not _pressed(): var e := nxt; nxt = {}; _show(e, false)
 	var s := w.st; shown_ext = lerpf(shown_ext, s.ext, 1.0 - exp(-dt * 3.0)); shown_credits = lerpf(shown_credits, s.credits, 1.0 - exp(-dt * 6.0)); counter.text = Data.fmt(roundf(shown_ext)); credits.text = UI.short(shown_credits) if shown_credits > 99999 else Data.fmt(shown_credits)
 	var t: Dictionary = w.player.target; prompt.visible = t.has("text") and win == null and w.player.build == "" and not (w.player.weapon == 1 and t.get("use", "") == "panel" and false); prompt_g.visible = prompt.visible and t.has("bar"); if prompt_g.visible: prompt_g.value = t.bar
 	if prompt.visible: var keys: bool = t.text.contains("{"); prompt_l.visible = not keys; prompt_s.visible = keys; prompt_l.text = "" if keys else t.text; prompt_s.text = t.text if keys else ""; var can: bool = t.has("use") and t.use != "" or w.player.box_t > 0.0; prompt_k.visible = can and not Pad.on; prompt_b.visible = can and Pad.on; _cost(t.get("cost", {}))
@@ -508,6 +509,10 @@ func _key() -> String:
 			if market_tab == 2: return "%d%s%s" % [s.level, s.rep, s.contracts.map(func(c): return [c.on, c.item, c.n, c.house])]
 			return "%s%d" % [s.claims, s.level] if market_tab == 3 else ""
 	return ""
+## Somebody else changed what this window shows. It is made anew once your button is up: a click or a pull under way would be lost with what it was on.
+var _late := ""
+func renew() -> void: _late = tab; if not _pressed(): _late = ""; _rebuild()
+static func _pressed() -> bool: return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 func _rebuild(anim := false) -> void:
 	if tab == "likeness" and cur and cur.tab == tab: return   # it looks after itself
 	var t0 := Time.get_ticks_usec(); var slot := _slot(); var key := _key(); if nxt: nxt.win.queue_free(); nxt = {}

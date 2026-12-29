@@ -13,7 +13,7 @@ func _ask() -> void: _asked = f.clock; Net.send("ark_list")
 func fresh() -> void:
 	if not _open() or f.w.hud.cur.is_empty(): return
 	if f.rows.size() != _knew or f.clock - _asked > 4.0: _knew = f.rows.size(); _ask.call_deferred()
-	if _now() != _key: f.w.hud._rebuild(); return
+	if _now() != _key: f.w.hud.renew()
 	for l: Callable in f.w.hud.cur.live: l.call()
 func _now() -> int: return hash([f.storeys(), f.rows, f.room(), f.offer, f.sits(), f.w.my_id in f.willing])
 
@@ -45,7 +45,7 @@ func _place(i: int) -> Control:
 	if i < f.rows.size():
 		var r: Array = f.rows[i]; var p := UI.card(5); p.custom_minimum_size = size; var h := UI.h(6); p.add_child(h); h.add_child(_icon(r[0], r[2], r[5], 42.0)); var v := UI.v(0); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(v)
 		var n := UI.wrap(UI.label(r[1], 14, UI.BONE, "body", 600), 58); n.max_lines_visible = 2; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; v.add_child(n); var by := UI.label(r[3], 13, UI.DIM); by.clip_text = true; by.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; v.add_child(by)
-		var x := UI.button("✕", f.take_out.bind(r), false, 13); x.custom_minimum_size = Vector2(28, 28); x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; h.add_child(x); return p
+		var x := UI.button("✕", f.take_out.bind(r), false, 13); x.set_meta("what", "x" + r[4] + r[5]); x.custom_minimum_size = Vector2(28, 28); x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; h.add_child(x); return p
 	var e := UI.lit(Vector2(10, 6)); e.custom_minimum_size = size
 	if i >= f.room(): var n := UI.wrap(UI.label("Needs the %s storey" % NTH[_needs(i)], 14, UI.DIM), 140); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; e.add_child(n)
 	return e
@@ -58,7 +58,7 @@ func _cargo(r: Control) -> void:
 	var tabs := UI.tabs(here.map(func(g): return g[1]), i, func(k): group = here[k][0]; f.w.hud._rebuild()); tabs.set_meta("main", true); r.add_child(tabs)
 	var g := UI.grid(3, 8); f.w.hud._scroll(r, g, Vector2(692, 250)); f.w.hud._rows(all, func(q): g.add_child(_offered(q, full)))
 func _offered(q: Array, full: bool) -> Control:
-	var b := UI.button("", f.stow.bind(q)); b.custom_minimum_size = Vector2(222, 56); b.disabled = full; var h := UI.h(10); h.set_anchors_preset(Control.PRESET_FULL_RECT); h.offset_left = 10; h.offset_right = -8; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(h); h.add_child(_icon(q[1], q[4], q[2], 42.0))
+	var b := UI.button("", f.stow.bind(q)); b.set_meta("what", q[0] + q[2]); b.custom_minimum_size = Vector2(222, 56); b.disabled = full; var h := UI.h(10); h.set_anchors_preset(Control.PRESET_FULL_RECT); h.offset_left = 10; h.offset_right = -8; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(h); h.add_child(_icon(q[1], q[4], q[2], 42.0))
 	var l := UI.label(q[3] if q[1] != "item" else "%d %s" % [2 * int(Data.ITEMS[q[2]].stack), q[3]], 14, UI.DIM if full else UI.BONE, "body", 500); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.max_lines_visible = 2; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.size_flags_vertical = Control.SIZE_EXPAND_FILL; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; h.add_child(l); return b
 
 ## Behind the loading cover: all eight places taken, and something of every group.

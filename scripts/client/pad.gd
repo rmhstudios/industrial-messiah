@@ -38,7 +38,7 @@ const SIDES := {up = Vector2.UP, down = Vector2.DOWN, left = Vector2.LEFT, right
 
 var on := false; var sony := false; var host: Node; var dev := 0; var view: PadView; var at: Control   ## at: the highlighted control
 var _ax := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _rest := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var _down := {}; var _pulled := {}; var _more := false; var _free := true; var _still := 0.0; var _nudge := 0.0; var _boost := 0.0
-var _root := 0; var _slot := ""; var _path: Array = []; var _rect := Rect2(); var _where := {}; var _fresh := false; var _side := ""; var _next := 0.0; var _reps := 0; var _hum := 0.0; var _hum_t := 0.0; var _busy := 0.0
+var _root := 0; var _slot := ""; var _path: Array = []; var _what := ""; var _rect := Rect2(); var _where := {}; var _fresh := false; var _side := ""; var _next := 0.0; var _reps := 0; var _hum := 0.0; var _hum_t := 0.0; var _busy := 0.0
 
 static func _with(a: Dictionary, b: Dictionary) -> Dictionary: var r := a.duplicate(); r.merge(b, true); return r
 func _ready() -> void:
@@ -181,9 +181,9 @@ func _way(r: Node, c: Node) -> Array:
 func _box(c: Node) -> ScrollContainer:
 	while c != null and not c is ScrollContainer: c = c.get_parent()
 	return c
-## Same place in the tree, else whatever is nearest to where it was.
+## The same thing if it says what it is (`what`), else the same place in the tree, else whatever is nearest to where it was.
 func _again(r: Control, way: Array) -> Control:
-	var l := _targets(r); var best: Control = null; var d := INF; var n: Node = r
+	var l := _targets(r); var best: Control = null; var d := INF; var n: Node = r; if _what != "": for c in l: if c.get_meta("what", "") == _what: return c
 	for i in way: n = n.get_child(i) if n and i < n.get_child_count() else null
 	if n and n in l: return n
 	for c in l: var q := (c as Control).get_global_rect().get_center().distance_to(_rect.get_center()) + (4000.0 if _rect.size == Vector2.ZERO else 0.0); if q < d: d = q; best = c
@@ -196,6 +196,7 @@ func _first(r: Control) -> Control:
 	return l[0] if l else null
 func _focus(c: Control) -> void:
 	at = c; if c == null: return
+	_what = c.get_meta("what", "")
 	var r := root(); _path = _way(r, c); var sc := _box(c)
 	if sc:
 		sc.ensure_control_visible(c); var l := _targets(sc); var body: Rect2 = sc.get_child(0).get_global_rect(); var b := c.get_global_rect(); var room := sc.size.y * 0.7   # first and last also show the heading or the rest beyond them

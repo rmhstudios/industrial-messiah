@@ -5,7 +5,7 @@ extends Node3D
 ## whoever comes later sees the same.
 
 const DEEP := -400.0; const TALL := 1.8                ## where its floor lies, and how large at most what stands in a stall is
-const SITS := Vector3(0.0, -0.1, -1.6); const BIG := 2.3   ## where the dove sits, and how much bigger than life she is
+const SITS := Vector3(0.15, -0.1, -0.7); const BIG := 2.3   ## where the dove sits, and how much bigger than life she is
 const WARM := Color(1.0, 0.72, 0.42); const DAY := Color(1.0, 0.93, 0.76)
 const LINE := Vector2(1.0, 4.0); const OPEN := Vector2(3.2, 4.6); const COMES := 4.8; const LANDS := 1.4    ## seconds of the new light: the line under the ridge, the shutters, the dove and how long she flies
 const FALLS := Vector2(0.45, 1.18); const FILLS := Vector2(1.0, 2.7)   ## seconds after the ark has landed: the door falls outwards, as one hears it in ark_door, and the light takes the whole picture
@@ -22,13 +22,15 @@ func _ready() -> void:
 	_shine.light_color = Color(0.92, 0.95, 1.0); _shine.omni_range = 1.9; _shine.omni_attenuation = 0.6; _shine.light_energy = 2.6; _shine.light_specular = 0.0; _shine.shadow_enabled = false; add_child(_shine)   # by her alone: white in all that brown
 	_dove = Mats.node("dove_leaf"); add_child(_dove); add_child(_load); show_at(Flood.DARK, 0.0)
 
-## Behind the lid: you are down there.
+## Behind the lid: you are down there. The lanterns give the light, not the crew.
 func enter(at: Vector2, yaw: float, rows: Array) -> void:
 	in_ = true; visible = true; transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, DEEP, at.y)); stow(rows)
-	var p := w.player; p.within = true; p._in = 1.0; p._eye = Vector3.UP * 1.1; p.overview = false; p.weapon = 0; p.act = 0; var s := seat(p.seat); p.pos = s.origin; p.yaw = s.basis.get_euler().y; p.body_yaw = p.yaw; p.pitch = 0.0; w.sky.dim = 0.07
+	var p := w.player; p.within = true; p._in = 1.0; p._eye = Vector3.UP * 1.1; p.overview = false; p.weapon = 0; p.act = 0; var s := seat(p.seat); p.pos = s.origin; p.body_yaw = s.basis.get_euler().y; p.yaw = first_look(p.seat); p.pitch = 0.0; w.aura.shine(0.3); w.sky.dim = 0.07
 func leave() -> void:
 	if not in_: return
-	in_ = false; visible = false; w.player.within = false; w.sky.dim = 1.0
+	in_ = false; visible = false; w.player.within = false; w.aura.shine(1.0); w.sky.dim = 1.0
+## Down the aisle to the window, a little away from the stall at your elbow.
+func first_look(i: int) -> float: return rotation.y + 0.16 * signf((_seats[posmod(i, 8)] as Transform3D).origin.x)
 func seat(i: int) -> Transform3D: return transform * (_seats[posmod(i, 8)] as Transform3D)
 
 # ---------------------------------------------------------------- what came along
@@ -67,7 +69,7 @@ func step(dt: float, phase: int, t: float) -> void:
 	_t += dt; show_at(phase, t)
 	var hush := 1.0 if phase == Flood.DARK else 0.35; var roll := sin(_t * 0.62) * 0.022 * hush; var tip := sin(_t * 0.41 + 1.0) * 0.010 * hush
 	transform.basis = Basis(Vector3.UP, w.feature("flood").ship.yaw) * Basis.from_euler(Vector3(tip, 0, roll))
-	for i in 2: var l: Node3D = _model.get_node("lantern%d" % (i + 1)); l.rotation = Vector3(sin(_t * 1.3 + i * 0.8) * 0.045 * hush - tip, 0.0, sin(_t * 1.05 + i * 1.7) * 0.075 * hush - roll); _lamps[i].light_energy = 1.25 * (1.0 + 0.08 * sin(_t * 1.9 + i) + 0.04 * sin(_t * 11.0 + i * 2.0) * sin(_t * 3.1))
+	for i in 2: var l: Node3D = _model.get_node("lantern%d" % (i + 1)); l.rotation = Vector3(sin(_t * 1.3 + i * 0.8) * 0.045 * hush - tip, 0.0, sin(_t * 1.05 + i * 1.7) * 0.075 * hush - roll); _lamps[i].light_energy = 1.7 * (1.0 + 0.08 * sin(_t * 1.9 + i) + 0.04 * sin(_t * 11.0 + i * 2.0) * sin(_t * 3.1))
 ## Everything that depends on when it is, and nothing else.
 func show_at(phase: int, t: float) -> void:
 	var lit := 0.0 if phase < Flood.LIGHT else smoothstep(LINE.x, LINE.y, t) if phase == Flood.LIGHT else 1.0; var open := 0.0 if phase < Flood.LIGHT else smoothstep(OPEN.x, OPEN.y, t) if phase == Flood.LIGHT else 1.0
@@ -84,7 +86,7 @@ func show_at(phase: int, t: float) -> void:
 func _fly(k: float) -> void:
 	_dove.visible = k > 0.0 and k < 3.0; _shine.visible = _dove.visible; if not _dove.visible: return
 	var sits := k >= 1.0 and k <= 2.0; for n in ["wing_l", "wing_r"]: _dove.get_node(n).visible = not sits
-	_dove.get_node("rest").visible = sits; var rest := Basis(Vector3.UP, PI + 0.9)
+	_dove.get_node("rest").visible = sits; var rest := Basis(Vector3.UP, PI + 0.45)
 	if sits: _dove.transform = Transform3D(rest.scaled(Vector3.ONE * BIG), SITS + Vector3.UP * 0.008 * sin(_t * 2.1)); _shine.position = SITS + Vector3(0, 1.25, 0.35); return
 	var way := _way if k < 1.0 else _out; var u := k if k < 1.0 else k - 2.0; var d: Vector3 = way.call(minf(u + 0.02, 1.0)) - way.call(maxf(u - 0.02, 0.0)); var flat := Vector3(d.x, d.y * 0.5, d.z)
 	var b := Basis.looking_at(flat.normalized() if Vector2(d.x, d.z).length() > 0.001 else Vector3.FORWARD, Vector3.UP).slerp(rest, smoothstep(0.75, 1.0, u) if k < 1.0 else 1.0 - smoothstep(0.0, 0.3, u))

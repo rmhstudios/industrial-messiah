@@ -7,6 +7,8 @@ func _init(world: World) -> void:
 	w = world; var q := QuadMesh.new(); q.size = Vector2(4.0, 4.4); var m := ShaderMaterial.new(); m.shader = load("res://shaders/aura.gdshader"); q.material = m
 	multimesh = MultiMesh.new(); multimesh.transform_format = MultiMesh.TRANSFORM_3D; multimesh.use_custom_data = true; multimesh.mesh = q; multimesh.instance_count = MOST * 2; multimesh.visible_instance_count = 0
 	custom_aabb = AABB(Vector3(-1100, -60, -1100), Vector3(2200, 400, 2200)); cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## How strong it is, 1 as always.
+func shine(k: float) -> void: ((multimesh.mesh as QuadMesh).material as ShaderMaterial).set_shader_parameter("strength", k)
 func _process(_d: float) -> void:
 	if w.between and w.between.n > 1 and not w.between.fresh: return
 	var n := 0; var c := w.cam_pos(); var faces := PackedVector3Array(); faces.resize(MOST)

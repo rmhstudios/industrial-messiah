@@ -18,7 +18,7 @@ func _row(i: int) -> Dictionary:
 	var box := UI.v(0); var b := Button.new(); b.custom_minimum_size = Vector2(WIDE, 32); b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(_choose.bind(i)); box.add_child(b)
 	var h := UI.h(8); h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 0); h.offset_left = 10.0; h.offset_right = -6.0; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(h)
 	var k := UI.Keys.make("{%d}" % (i + 1), 14); h.add_child(k); var l := UI.label("", 18, UI.BONE, "body", 600); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; h.add_child(l)
-	var m := UI.h(0); m.mouse_filter = Control.MOUSE_FILTER_IGNORE; var air := Control.new(); air.custom_minimum_size.x = 12.0; m.add_child(air); var n := UI.wrap(UI.label("", 14, UI.DIM), WIDE - 12.0); m.add_child(n); box.add_child(m)
+	var m := UI.h(0); m.mouse_filter = Control.MOUSE_FILTER_IGNORE; var air := Control.new(); air.custom_minimum_size.x = 12.0; m.add_child(air); var n := UI.wrap(UI.label("", 16, UI.DIM), WIDE - 12.0); m.add_child(n); box.add_child(m)
 	return {box = box, b = b, h = h, k = k, l = l, n = n, names = m}
 
 func on(m: String, d: Variant) -> bool:

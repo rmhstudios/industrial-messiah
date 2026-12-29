@@ -182,6 +182,23 @@ func test_guess_covenant() -> void:
 	ok(w.may_build("refinery") and w.can_make("fuel") and not Data.knows(Data.RECIPES.fuel, w.st.techs), "it can do what it does"); w._on("badd", [4711, "refinery", Vector2i(40, 40), 0, 1.0, "", Factory.GIFT]); b = w.fac.at(Vector2i(40, 40)); ok(b.id == 4711 and Factory.given(b), "the host's"); g._gone(8, b); ok(w.st.storage == had, "taken down it gives nothing")
 	g._put(7, "belt1", Vector2i(50, 50), 0); ok(had.plate - w.st.storage.plate == 2 and w.line_cost("belt1", [[Vector2i(1, 1), 0], [Vector2i(2, 1), 0]]) == {plate = 4}, "a stream costs double: %d" % (had.plate - w.st.storage.plate)); w.st.gifts.belt1 = 1; ok(w.line_cost("belt1", [[Vector2i(1, 1), 0], [Vector2i(2, 1), 0]]) == {plate = 2}, "less the gift")
 	ok(w.value("plate") == 1.25 and w.value("tooth") == 150.0, "prices"); Net.sim = sim; w.covenant = ""; leave(w)
+## Under every covenant the market shows what the next one of it will bring, sold before or not.
+func test_market_covenant() -> void:
+	for id: String in ["", "swords", "giants"]:
+		var w := world(true); var s: Sim = Net.sim; s.covenant = id; s.mods_changed(); w.covenant = id; s.fac.add("mast", Vector2i(60, 60), 0); w.st = s.slow_state(); w.hud.open("market"); await frames(40); ok(w.st.price.is_empty() and w.hud.win != null, "nothing was sold yet"); if w.hud.win == null: leave(w); continue
+		var seen := 0; for l: Label in w.hud.win.find_children("*", "Label", true, false):
+			var k: Variant = Data.ITEMS.find_key(Data.ITEMS.values().filter(func(d): return d.name == l.text).pop_back()); if k == null: continue
+			seen += 1; var row := l.get_parent(); var said: Array = row.find_children("*", "Label", true, false).map(func(q): return q.text); ok("◎ %.2f" % s.price(k) in said, "%s, %s brings %.2f: %s" % [id, k, s.price(k), said]); for g: UI.Gauge in row.get_children().filter(func(q): return q is UI.Gauge): ok(is_equal_approx(g.value, 1.0), "%s: a full bar, %.2f" % [k, g.value])
+		ok(seen > 10, "%d goods" % seen); w.covenant = ""; leave(w)
+## The day is as long in the sky as with the host.
+func test_day_covenant() -> void:
+	for k: float in [1.0, 3.0]:
+		var w := world(); await frames(2); w.st.mods = {day = k}; w.sky.clock = 0.4; w.st.clock = 0.4; w._process(0.1); var step := 0.1 / 1440.0 / k; ok(absf((w.sky.clock - 0.4) / (step * exp(-0.06)) - 1.0) < 0.02, "%.0f times: %.4f of a second in its day" % [k, (w.sky.clock - 0.4) * 1440.0]); leave(w)
+## What the build menu says of track under a covenant that makes it cheaper, and the card of the guide when a step is left out.
+func test_words_covenant() -> void:
+	ok(Data.about("track", "").begins_with("That is for 2 tiles") and Data.about("track", "narrow").begins_with("That is for 4 tiles") and Data.about("silo", "narrow") == Data.BUILDINGS.silo.desc, Data.about("track", "narrow"))
+	var w := world(true); w.covenant = "narrow"; w.hud.open("build"); w.hud.cat = Data.CATS.find("Logistics"); w.hud._rebuild(); await frames(40); ok(w.hud.win.find_children("*", "Button", true, false).any(func(b): return b.tooltip_text == Data.about("track", "narrow")), "in the menu"); w.hud.close(); w.covenant = ""
+	var was: bool = Settings.v.guide; Settings.v.guide = true; w.hud._step = Data.step("raid"); w.hud._done_t = 0.0; w.obj = [Data.step("raid"), 0.0]; w.hud._card_now(); w.obj = [Data.step("auto"), 0.0]; w.hud._card_now(); ok(w.hud.obj_text.text == Pad.say(Data.OBJECTIVES[Data.step("raid")].text), "what was done is told, not what was left out: " + w.hud.obj_text.text); Settings.v.guide = was; leave(w)
 func test_effects() -> void:
 	var w := world(); await frames(2); var p: Vector3 = w.player.pos
 	for k: String in Fx.BURSTS: w.fx.burst(k, p); ok(w.fx._pool.has(k) and w.fx._pool[k].any(func(e): return e.position == p), "burst " + k)

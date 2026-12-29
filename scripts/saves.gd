@@ -37,13 +37,14 @@ func fresh(n: String) -> String:
 	while exists(r) or not claim(r): r = "%s %d" % [n, i]; i += 1
 	return r
 
-## This world a second time, as a save of its own under a name nothing is saved under yet, and opened once to see that it is good. The world itself goes on under its own name. "" or what went wrong.
+## This world a second time, as a save of its own under a name nothing is saved under yet, and opened once to see that it is good. That first one stays, however long somebody plays on in it. The world itself goes on under its own name. "" or what went wrong.
 static func aside(s: Sim, n: String) -> String:
 	var w := Saves.new(); var to := w.fresh(n); w.start(s, to); var why := w.finish()
 	if why == "":
 		var r := Saves.open(to); why = r.get("error", r.get("note", "")); var o: Sim = r.get("sim")
 		if why == "" and (o.seed != s.seed or o.planet != s.planet or o.time != s.time or o.fac.all.size() != s.fac.all.size()): why = "That save is damaged"
 		if o: o.forget()
+		if why == "" and not NativeSaves.seal(_os(file(to)), _os(shelf(to))): why = "No second copy could be written"
 	w.release(); return why
 
 # ---------------------------------------------------------------- finding

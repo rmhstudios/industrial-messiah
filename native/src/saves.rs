@@ -66,7 +66,7 @@ fn swap(tmp: &Path, to: &Path) -> io::Result<()> {
 /// A second name costs no space and cannot fail half way. Where a disk cannot do that, a copy.
 fn twin(from: &Path, to: &Path) -> io::Result<()> { if to.exists() { return Ok(()); } fs::hard_link(from, to).or_else(|_| swap(&lay_down(to, &fs::read(from)?)?, to)) }
 
-/// (time, ending, path) of everything on a shelf, newest first. The ending is "" for a normal copy, "-keep" or "-damaged".
+/// (time, ending, path) of everything on a shelf, newest first. The ending is "" for a normal copy, "-keep", "-damaged" or "-first", which nothing ever removes.
 fn shelf(dir: &Path) -> Vec<(u64, String, PathBuf)> {
     let mut r: Vec<_> = fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| {
         let n = e.file_name().into_string().ok()?; let n = n.strip_suffix(".sav")?; let i = n.find('-').unwrap_or(n.len());
@@ -146,6 +146,10 @@ impl NativeSaves {
     #[func] fn pin(file: GString, dir: GString) -> bool {
         let (f, d) = (path(&file), path(&dir)); let t = stamp(&f);
         let r = fs::create_dir_all(&d).and_then(|_| twin(&f, &d.join(format!("{t}-keep.sav")))).is_ok(); thin(&d); r
+    }
+    /// Keeps this file for good, whatever else is kept.
+    #[func] fn seal(file: GString, dir: GString) -> bool {
+        let (f, d) = (path(&file), path(&dir)); fs::create_dir_all(&d).and_then(|_| twin(&f, &d.join(format!("{}-first.sav", stamp(&f))))).is_ok()
     }
     /// One game at a time per save. The lock ends with the process, however that ends. True if it is ours, or if the disk has no locks.
     #[func] fn lock(&mut self, file: GString) -> bool {

@@ -137,7 +137,7 @@ func _card_now() -> void:
 	var d: Dictionary = Data.OBJECTIVES[o]
 	if _step != o:
 		if _step >= 0 and o > _step and _step < Data.OBJECTIVES.size() and obj_text.text != "":
-			_step = o; _done_t = 1.1; obj_text.text = Pad.say(Data.OBJECTIVES[o - 1].text); obj_text.add_theme_color_override("font_color", UI.GOOD); obj_why.visible = false; obj_bar.color = UI.GOOD; obj_bar.value = 1.0; obj_card.reset_size.call_deferred(); return
+			_done_t = 1.1; obj_text.text = Pad.say(Data.OBJECTIVES[_step].text); obj_text.add_theme_color_override("font_color", UI.GOOD); obj_why.visible = false; obj_bar.color = UI.GOOD; obj_bar.value = 1.0; obj_card.reset_size.call_deferred(); _step = o; return
 		_step = o; _done_t = 0.0
 	if _done_t > 0.0: return
 	obj_text.add_theme_color_override("font_color", UI.BONE); obj_bar.color = UI.SPICE; obj_text.text = _tight(Pad.say(d.text)) + ("  %d\u00a0/\u00a0%d" % [w.obj[1], d.goal] if d.goal > 1 else ""); obj_why.text = _tight(Pad.say(d.why))
@@ -564,7 +564,7 @@ func _build(c: Control) -> void:
 	_rows(all.filter(func(q): return q == first) + all.filter(func(q): return q != first and known_.call(q)) + all.filter(func(q): return q != first and not known_.call(q)), func(k):
 		var d: Dictionary = Data.BUILDINGS[k]
 		var ok: bool = w.may_build(k); var b := Button.new(); b.custom_minimum_size = Vector2(150, 176); b.focus_mode = Control.FOCUS_NONE; b.disabled = not ok; UI.faces(b, k == pick())
-		b.tooltip_text = d.desc; var v := UI.v(4); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; v.offset_top = 8; v.offset_bottom = -8; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); var ic := UI.icon(k, 88); if not ok: ic.modulate = Color(1, 1, 1, 0.35)
+		b.tooltip_text = Data.about(k, w.covenant); var v := UI.v(4); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; v.offset_top = 8; v.offset_bottom = -8; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v); var ic := UI.icon(k, 88); if not ok: ic.modulate = Color(1, 1, 1, 0.35)
 		v.add_child(ic); var n := UI.label(d.name, 14, UI.BONE if ok else Color(UI.DIM, 0.75), "body", 500); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(n)
 		if ok: var co := UI.h(6); co.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(co); live.append(_price.bind(co, k))
 		else: var l := UI.label(Data.TECHS[d.tech].name, 13, Color(UI.DIM, 0.75)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
@@ -622,7 +622,7 @@ func _market(c: Control) -> void:
 			_rows(Data.ITEMS.keys(), func(k):
 				var p := UI.card(10); var r := UI.h(12); p.add_child(r); r.add_child(UI.Chip.make(k, 26)); var n := UI.label(Data.ITEMS[k].name, 15); n.custom_minimum_size.x = 190; r.add_child(n); var st := UI.label("", 15, UI.DIM); st.custom_minimum_size.x = 90; r.add_child(st); var pr := UI.label("", 15); pr.custom_minimum_size.x = 100; r.add_child(pr); var g := UI.Gauge.new(UI.Gauge.BAR, Vector2(180, 12), UI.GOOD); r.add_child(g); r.add_child(UI.gap())
 				for q in [1, 50, 500, 999999]: r.add_child(UI.button("All" if q > 9999 else str(q), func(): w.guess.act("sell", [k, q]), false, 13))
-				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); pr.text = "◎ %.2f" % w.st.price.get(k, Data.ITEMS[k].value); var full: float = w.st.price.get(k, Data.ITEMS[k].value) / Data.ITEMS[k].value; g.value = full; g.color = UI.GOOD.lerp(UI.BAD, clampf(1.0 - full, 0.0, 1.0)); p.visible = have > 0 or w.st.price.has(k)
+				var f := func(): var have: int = w.st.storage.get(k, 0); st.text = Data.fmt(have); var now: float = w.st.price.get(k, w.value(k)); pr.text = "◎ %.2f" % now; var full := now / w.value(k); g.value = full; g.color = UI.GOOD.lerp(UI.BAD, clampf(1.0 - full, 0.0, 1.0)); p.visible = have > 0 or w.st.price.has(k)
 				f.call(); live.append(f); v.add_child(p))
 		1:
 			_fleet(v, ["harvester", "thopter"] + Data.GIANTS.keys())

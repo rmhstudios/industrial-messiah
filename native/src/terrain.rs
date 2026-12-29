@@ -281,6 +281,35 @@ impl NativeTerrain {
             r.set(ArrayType::COLOR.ord() as usize, &PackedColorArray::from(co).to_variant()); r.set(ArrayType::INDEX.ord() as usize, &ix); r.to_variant()
         }).collect()
     }
+    /// The middle nearest to tile `from`, up to `far` tiles away and within `edge` of the origin, around which `long` x `wide` tiles or
+    /// `wide` x `long` are rock, even to `slack` metres, not under `low` and touch none of the rectangles in `taken` (x, y, width, height):
+    /// [x, y of the first tile, 1 if it lies along x], or [].
+    #[func]
+    fn berth(&self, from: Vector2i, far: i64, edge: i64, long: i64, wide: i64, slack: f32, low: f32, taken: PackedInt32Array) -> PackedInt32Array {
+        let side = 2 * edge + 2; let at = |x: i64, y: i64| ((y + edge) * side + x + edge) as usize; let mut sum = vec![0u32; (side * side) as usize];
+        // what must not be under it, counted so that four numbers tell how much of it lies on any stretch
+        let mut bad = vec![false; sum.len()];
+        for r in taken.as_slice().chunks_exact(4) {
+            let [x, y, w, h] = [r[0] as i64, r[1] as i64, r[2] as i64, r[3] as i64];
+            for v in y.max(-edge)..(y + h).min(edge + 1) { for u in x.max(-edge)..(x + w).min(edge + 1) { bad[at(u, v)] = true; } }
+        }
+        let mid = |t: i64| (t as f32 + 0.5) * 2.0;
+        for y in -edge..=edge { let mut row = 0; for x in -edge..=edge {
+            row += (bad[at(x, y)] || !self.is_rock(mid(x), mid(y)) || self.height(mid(x), mid(y)) < low) as u32;
+            sum[at(x + 1, y + 1)] = sum[at(x + 1, y)] + row;
+        } }
+        let mut best: Option<(i64, [i32; 3])> = None;
+        for dy in (-far..=far).step_by(2) { for dx in (-far..=far).step_by(2) {
+            let d = dx * dx + dy * dy; if d > far * far || best.is_some_and(|b| d >= b.0) { continue; }
+            for (k, (w, h)) in [(wide, long), (long, wide)].into_iter().enumerate() {
+                let (x, y) = (from.x as i64 + dx - w / 2, from.y as i64 + dy - h / 2); if x < -edge || y < -edge || x + w > edge || y + h > edge { continue; }
+                if sum[at(x + w, y + h)] + sum[at(x, y)] != sum[at(x, y + h)] + sum[at(x + w, y)] { continue; }
+                let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+                if (y..y + h).all(|v| (x..x + w).all(|u| { let g = self.height(mid(u), mid(v)); lo = lo.min(g); hi = hi.max(g); hi - lo <= slack })) { best = Some((d, [x as i32, y as i32, k as i32])); break; }
+            }
+        } }
+        PackedInt32Array::from(best.map_or(vec![], |b| b.1.to_vec()))
+    }
     /// First point where a ray meets the ground, or an all-INF vector.
     #[func]
     fn raycast(&self, o: Vector3, d: Vector3, max: f32) -> Vector3 {

@@ -60,6 +60,8 @@ static func flood_level(t: float, river: float) -> float:
 	for i in range(1, l.size()): if t < l[i][0]: return remap(maxf(t, 0.0), l[i - 1][0], l[i][0], l[i - 1][1], l[i][1])
 	return l.back()[1]
 
+## Buildings that do nothing by themselves, or sell what has to be learned first. Two of them would be a place aboard for nothing, so they are not offered.
+const NOT_ALONE := ["belt2", "belt3", "splitter", "sorter", "tunnel", "track", "beacon", "stop", "garage", "workshop", "airfield", "pad"]
 ## What a crew can promise before the ark lands, one for each garden. mods: factors for keys in `MODS`. cost, chariot: what a building and a chariot
 ## cost there. fields: the only ones that bear manna, all of it. roam: old serpents come by, see `ROAM`.
 const COVENANTS := {
@@ -607,6 +609,8 @@ const OBJECTIVES := [
 	{id = "ride", text = "Make a shepherd's crook at a carpenter's shop, call a serpent and ride it", why = "Climb on while it circles.", goal = 1, mark = "deep", pick = "hooks"},
 	{id = "messiah", text = "Take as much manna as this garden held when you landed", why = "", goal = 1, mark = ""},
 ]
+## The first rank at which one of these fields can be had by charter.
+static func charter_rank(fields: Array) -> int: return fields.filter(func(i): return ERGS[i].charter > 0).reduce(func(n, i): return mini(n, ERGS[i].level), PROPHECIES.size())
 ## The rank a step needs first: that of the research it is about, or its own.
 static func step_rank(i: int) -> int:
 	var d: Dictionary = OBJECTIVES[i]; var k: String = d.get("pick", ""); if BUILDINGS.has(k) and not TECHS.has(k): k = BUILDINGS[k].get("tech", "")
@@ -656,11 +660,16 @@ static func share(cost: Dictionary, k: float) -> Dictionary:
 static func chariot(covenant: String) -> Dictionary:
 	var k: float = COVENANTS.get(covenant, {}).get("chariot", 1.0); if k == 1.0: return CHARIOT
 	return CHARIOT.merged({price = CHARIOT.price * k, cost = share(CHARIOT.cost, k), cart_cost = share(CHARIOT.cart_cost, k)}, true)
+## For how many tiles its price is. At half the price for twice as many.
+static func _tiles(type: String, covenant: String) -> int: return int(BUILDINGS[type].get("per", 1)) * _free(type, covenant)
+static func _free(type: String, covenant: String) -> int: return maxi(1, roundi(1.0 / _less(type, covenant)))
+## What the build menu says of it.
+static func about(type: String, covenant: String) -> String: return BUILDINGS[type].desc.replace("%d tiles" % BUILDINGS[type].get("per", 1), "%d tiles" % _tiles(type, covenant)) if BUILDINGS[type].get("per", 1) > 1 else BUILDINGS[type].desc
 ## What one building costs at this place. For a price that is for `per` tiles they take turns, one item each, so that every tile has a whole
 ## price and gives back just that. At half the price every other one is free.
 static func tile_cost(type: String, pos: Vector2i, cost: Dictionary, covenant := "") -> Dictionary:
 	var n: int = BUILDINGS[type].get("per", 1); if n < 2 or cost.is_empty(): return cost
-	var free := maxi(1, roundi(1.0 / _less(type, covenant))); var i := posmod(pos.x + pos.y, n * free); if i % free: return {}
+	var free := _free(type, covenant); var i := posmod(pos.x + pos.y, n * free); if i % free: return {}
 	var k: Variant = cost.keys()[i / free % cost.size()]; return {k: cost[k]}
 ## A whole line of them, `path` holds [tile, rot].
 static func line_cost(type: String, path: Array, cost: Dictionary, covenant := "") -> Dictionary:

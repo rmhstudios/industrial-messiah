@@ -62,7 +62,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"rain": _ask(p)
 		"ark_give": if a.size() > 1 and a[0] is String and a[1] is int: _give(p, a[0], a[1])
 		"ark_load": if a.size() > 1 and a[0] is String and a[1] is String: _load_in(p, a[0], a[1])
-		"ark_unload": if a and a[0] is int: _take_out(p, a[0])
+		"ark_unload": if a.size() > 1 and a[0] is String and a[1] is String: _take_out(p, _row(a[0], a[1]))
 		"ark_list": if phase == RAIN: s.emit.call("ark_list", [_offer().map(func(r): return [r.part, r.kind, r.id, r.name, r.icon])], p.peer)
 		"ark_in": if phase == RAIN and p.dead <= 0.0 and p.vehicle == 0 and p.worm == 0 and p.on == 0 and gap(p.p2()) <= A.reach + (SLACK if s.trust else 0.0): _board(p)
 		"ark_out": if phase == RAIN and _aboard(p): _step_off(p)
@@ -81,13 +81,13 @@ func safe(p: Sim.P) -> bool: return _aboard(p)
 ## [middle, yaw] of the free rock nearest to home. If there is none, of the place near home with the least on it, which `_lay` clears. [] if there is no even rock at all.
 func _keel() -> Array:
 	var h := Vector2i((s.home() / Data.TILE).floor()); var no := _obstacles(); var best := []; var least := INF
-	for r in range(0, int(_far / Data.TILE), STEP):
-		for o in _ring(r): for turn in [0.0, PI * 0.5]:
-			var g := _place(h + o, turn); if _even(g, true) and _load(g, no) == 0.0: return [Vector2(g.position * 2 + g.size), turn]
+	var f := s.terrain.nat.berth(h, int(_far / Data.TILE), EDGE, maxi(A.size.x, A.size.y), mini(A.size.x, A.size.y), SLOPE, s.terrain.level, _taken(no))
+	if f: var turn := PI * 0.5 if f[2] else 0.0; return [Vector2(_place(Vector2i.ZERO, turn).size + Vector2i(f[0], f[1]) * 2), turn]
 	var w := _weights(h); var l := []; for r in range(0, int(110.0 / Data.TILE), STEP): for o in _ring(r): for turn in [0.0, PI * 0.5]:
 		var g := _place(h + o, turn); var q := g.position - h + Vector2i(HALF, HALF); var e := q + g.size; l.append([w[e.y * SIDE + e.x] - w[q.y * SIDE + e.x] - w[e.y * SIDE + q.x] + w[q.y * SIDE + q.x] + _load(g, no), l.size(), g, turn])
-	l.sort(); for q in l: if q[0] < NEVER and _even(q[2], false): return [Vector2(q[2].position * 2 + q[2].size), q[3]]
+	l.sort(); for q in l: if q[0] < NEVER and _even(q[2]): return [Vector2(q[2].position * 2 + q[2].size), q[3]]
 	return []
+const EDGE := 440; const SLOPE := 0.4   ## tiles from the middle of the land, metres
 const HALF := 80; const SIDE := HALF * 2 + 1   ## tiles
 ## How much is built around home, as sums over everything above and to the left: four of them tell what stands on any stretch. The stores last, an old temple never.
 func _weights(h: Vector2i) -> PackedFloat64Array:
@@ -103,18 +103,22 @@ static func _ring(r: int) -> Array:
 	if r == 0: return [Vector2i.ZERO]
 	var l := []; var n := ceili(TAU * r / STEP); for i in n: var o := Vector2i((Vector2.from_angle(i * TAU / n) * r / STEP).round()) * STEP; if l.is_empty() or l.back() != o: l.append(o)
 	return l
-## Rock all over, as even as a floor and above the river. `free`: with nothing built on it.
-func _even(g: Rect2i, free: bool) -> bool:
-	var ter := s.terrain; var lo := INF; var hi := -INF; if maxi(absi(g.position.x), absi(g.position.y)) > 440: return false
+## Rock all over, as even as a floor and above the river, whatever is built on it.
+func _even(g: Rect2i) -> bool:
+	var ter := s.terrain; var lo := INF; var hi := -INF; if maxi(absi(g.position.x), absi(g.position.y)) > EDGE: return false
 	for q: Vector2i in [g.position, g.end - Vector2i.ONE, Vector2i(g.position.x, g.end.y - 1), Vector2i(g.end.x - 1, g.position.y), g.get_center()]:   # most places fail here
 		var c := (Vector2(q) + Vector2(0.5, 0.5)) * Data.TILE; if not ter.is_rock(c.x, c.y): return false
-		var y := ter.height(c.x, c.y); lo = minf(lo, y); hi = maxf(hi, y); if hi - lo > 0.4 or y < ter.level: return false
+		var y := ter.height(c.x, c.y); lo = minf(lo, y); hi = maxf(hi, y); if hi - lo > SLOPE or y < ter.level: return false
 	for y in range(g.position.y, g.end.y): for x in range(g.position.x, g.end.x):
-		var u := Vector2i(x, y); if free and (s.fac.at(u) or not s.fac.shell.is_empty() and range(4).any(func(k): return s.fac.piece(u, k) != null)): return false
-		var c := (Vector2(u) + Vector2(0.5, 0.5)) * Data.TILE; if not ter.is_rock(c.x, c.y): return false
-		var hy := ter.height(c.x, c.y); lo = minf(lo, hy); hi = maxf(hi, hy); if hi - lo > 0.4: return false
+		var c := Vector2(x + 0.5, y + 0.5) * Data.TILE; if not ter.is_rock(c.x, c.y): return false
+		var hy := ter.height(c.x, c.y); lo = minf(lo, hy); hi = maxf(hi, hy); if hi - lo > SLOPE: return false
 	return true
 const NEVER := 1e6
+## All tiles something stands on or somebody needs, as [x, y, width, height, ...].
+func _taken(no: Array) -> PackedInt32Array:
+	var l := PackedInt32Array(); for b: Factory.B in s.fac.all.values(): l.append_array([b.pos.x, b.pos.y, b.size, b.size])
+	for q in no: var a := Vector2i((q[0] as Rect2).position.floor()); var e := Vector2i((q[0] as Rect2).end.ceil()); l.append_array([a.x, a.y, e.x - a.x, e.y - a.y])
+	return l
 ## [square of tiles, what it weighs]: people, vehicles, what one comes to look at, and ground that is kept.
 func _obstacles() -> Array:
 	var l := []; var add := func(c: Vector2, half: float, k: float) -> void: l.append([Rect2(c / Data.TILE - Vector2.ONE * half / Data.TILE, Vector2.ONE * half), k])
@@ -192,7 +196,7 @@ func _look_over() -> void:
 ## What belongs to nobody else.
 func cargo() -> Array:
 	var l := []; var add := func(kind: String, k: String, name: String, icon: String) -> void: l.append({kind = kind, id = k, name = name, icon = icon, data = null})
-	for k: String in Data.BUILDINGS: var d: Dictionary = Data.BUILDINGS[k]; if d.has("tech") and s.has_tech(d) and k != "hatch" and d.kind != "kit": add.call("building", k, d.name, k)
+	for k: String in Data.BUILDINGS: var d: Dictionary = Data.BUILDINGS[k]; if d.has("tech") and s.has_tech(d) and k not in Data.NOT_ALONE and k != "hatch" and d.kind != "kit": add.call("building", k, d.name, k)
 	for k: String in s.psalms: if s.psalms[k] > 0: add.call("psalm", k, Data.PSALMS[k].name, "study")
 	for k: String in Data.ITEMS: if s.can_afford(_stacks(k)): add.call("item", k, Data.ITEMS[k].name, k)
 	for k: String in Data.GEAR: if s.gear.values().any(func(q): return k in q): add.call("gear", k, Data.GEAR[k].name, "gear_" + k)
@@ -219,7 +223,8 @@ static func offered(seed: int) -> Array:
 func _choose() -> void:
 	if chosen != "" or s.parts.votes.of(VOW): return
 	var l := offered(_seed()); s.parts.votes.ask(VOW, "What shall be the covenant?", l.map(func(k): return Data.COVENANTS[k].name), s.players.keys(), F.choose, _vowed.bind(l))
-func _vowed(i: int, _v: Vote, l: Array) -> void: if phase == LIGHT: chosen = l[maxi(i, 0)]
+## When everybody has left, that is no answer, and whoever comes back is asked anew.
+func _vowed(i: int, v: Vote, l: Array) -> void: if phase == LIGHT and not v.voters.is_empty(): chosen = l[maxi(i, 0)]
 ## The garden they step out into: nobody is in it yet, and what was aboard is.
 func heir() -> Sim:
 	var to := _seed(); var n := Sim.new(to, s.crew, s.planet + 1, chosen if chosen != "" else offered(to)[0])

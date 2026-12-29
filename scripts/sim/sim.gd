@@ -43,7 +43,7 @@ var threat := 0.0; var worm_cd := 60.0; var rogue_t := 2400.0
 var great := false   ## the raid that rank 15 brings is still to come: none is sent in the dark
 var raid := {}; var raid_t := 1500.0; var raids_won := 0
 var contracts: Array = []; var contract_t := 300.0; var rep := [0.0, 0.0, 0.0, 0.0]
-var stats := {}; var objective := 0; var obj_n := 0.0; var finished := false
+var stats := {}; var objective := 0; var obj_n := 0.0; var put_off := ""; var finished := false
 var rng := RandomNumberGenerator.new(); var _slow := 0.0; var guards_t := 0.0; var difficulty := 1.0
 const PARTS := {carry = "res://scripts/sim/parts/carry.gd", fruit = "res://scripts/sim/parts/fruit.gd", scapegoat = "res://scripts/sim/parts/scapegoat.gd", votes = "res://scripts/sim/parts/votes.gd", chronicles = "res://scripts/sim/parts/chronicles.gd", tablets = "res://scripts/sim/parts/tablets.gd", jawbone = "res://scripts/sim/parts/jawbone.gd", bells = "res://scripts/sim/parts/bells.gd", chariots = "res://scripts/sim/parts/chariots.gd", jonah = "res://scripts/sim/parts/jonah.gd", lazarus = "res://scripts/sim/parts/lazarus.gd", land = "res://scripts/sim/parts/land.gd", beasts = "res://scripts/sim/parts/beasts.gd", sabbath = "res://scripts/sim/parts/sabbath.gd", games = "res://scripts/sim/parts/games.gd", plagues = "res://scripts/sim/parts/plagues.gd", flood = "res://scripts/sim/parts/flood.gd"}   ## name -> script of a feature's rules, see Part
 var parts := {}                    ## name -> Part
@@ -199,11 +199,18 @@ func _obj(id: String, n: float) -> void:
 func _obj_at(n: float) -> void:
 	var was := obj_n; obj_n = n
 	if obj_n >= Data.OBJECTIVES[objective].goal:
-		objective += 1; obj_n = 0.0; credits += 15.0 * objective; fx("objective", Vector3.ZERO); emit.call("obj", [objective, 0.0], 0); _obj_look()
+		credits += 15.0 * (objective + 1); fx("objective", Vector3.ZERO); _step_to(Data.step(put_off) if put_off != "" else objective + 1); put_off = ""; _obj_look()
 	elif int(obj_n) != int(was): emit.call("obj", [objective, obj_n], 0)
+## `put_off`: where the guide goes on after a step it came back to, or "".
+func _step_to(i: int) -> void: objective = i; obj_n = 0.0; emit.call("obj", [objective, 0.0], 0)
 ## Looks at the world once a second: a step counts however and whenever it was done.
 func _obj_look() -> void:
 	if objective >= Data.OBJECTIVES.size(): return
+	# With fewer fields the second charter comes later. Until then the guide leaves it out, and then it comes back to it.
+	if promise().has("fields") and claims.count(true) < 2:
+		var c := Data.step("charter"); var can: bool = level >= Data.charter_rank(promise().fields)
+		if objective == c and not can: _step_to(c + 1)
+		elif objective > c and can: put_off = Data.OBJECTIVES[objective].id; _step_to(c)
 	var n := _done(Data.OBJECTIVES[objective].id); if n > obj_n: _obj_at(n)
 func _done(id: String) -> float:
 	match id:
@@ -1038,7 +1045,7 @@ func _giant(e: Ent, dt: float) -> void:
 
 ## Full stores do not stop a giant: the airlifter takes the rest off-planet at a fixed price, which the market does not feel.
 func _bulk(e: Ent, n: float, price: float) -> void:
-	e.hopper -= n; var g := n * price * cost_mul(); credits += g; stats.earned = stats.get("earned", 0.0) + g; e.bulk += g
+	e.hopper -= n; var g := n * price * cost_mul() * mod("price"); credits += g; stats.earned = stats.get("earned", 0.0) + g; e.bulk += g
 	if e.hopper < 0.5 and e.bulk >= 1.0: toast("Stores full. The %s sold the rest abroad for %s" % [e.sub, Data.fmt(e.bulk)], "good"); e.bulk = 0.0
 
 # ---------------------------------------------------------------- worms
@@ -1465,7 +1472,7 @@ func player_snapshot() -> Array:
 func me(peer: int) -> Array: var p: P = players.get(peer); return [ceilf(p.hp), p.pack, ceilf(p.dead), ceilf(p.shield_hp), roundf(p.water), p.seq] if p else []
 func belt_snapshot() -> PackedByteArray: return fac.nat.belt_bytes()
 
-const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "days", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "great", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin", "rules", "folk", "salt", "covenant", "brought"]
+const SAVE_KEYS := ["seed", "crew", "planet", "storage", "credits", "techs", "psalms", "level", "claims", "glut", "time", "clock", "days", "storm", "storm_t", "storming", "threat", "worm_cd", "rogue_t", "raid_t", "great", "raids_won", "contracts", "contract_t", "rep", "stats", "obj_n", "put_off", "finished", "next_ent", "ruins", "beds", "wrecks", "gifts", "gear", "pin", "rules", "folk", "salt", "covenant", "brought"]
 const FORMAT := 3
 const KINDS := {seed = TYPE_INT, crew = TYPE_INT, planet = TYPE_INT, buildings = TYPE_ARRAY, harvesters = TYPE_ARRAY, storage = TYPE_DICTIONARY, techs = TYPE_DICTIONARY, claims = TYPE_ARRAY, stats = TYPE_DICTIONARY, level = TYPE_INT}
 ## `whole` off leaves the buildings out, for whoever adds them later: `Factory.rows(fac.capture())`.
@@ -1492,7 +1499,8 @@ static func from_save(d: Dictionary) -> Sim:
 	if d.format < 2 and d.crew > 0: d.crew += 1   # 0.1.0 had two sizes of group, now kept behind the new one
 	var s := Sim.new(d.seed, d.crew, d.planet, d.covenant if d.get("covenant") is String and Data.COVENANTS.has(d.covenant) else "")
 	var own := s.rules; var word := s.salt; var vow := s.covenant; for k in SAVE_KEYS: if d.has(k) and k != "brought": s.set(k, d[k])
-	s.covenant = vow; s.brought = d.brought.filter(func(k): return k is String and Data.BUILDINGS.has(k)) if d.get("brought") is Array else []
+	s.covenant = vow; if not d.get("put_off") is String or Data.step(d.put_off) >= Data.OBJECTIVES.size(): s.put_off = ""
+	s.brought = d.brought.filter(func(k): return k is String and Data.BUILDINGS.has(k)) if d.get("brought") is Array else []
 	s.salt = hex_id(d.get("salt")); s.folk = _known_folk(d.get("folk")) if s.salt != "" else {}; if s.salt == "": s.salt = word
 	s.rules = own; if d.get("rules") is Dictionary: for k in own: if d.rules.get(k) is bool: own[k] = d.rules[k]
 	var st: String = d.step if d.get("step") is String else (Data.OLD_STEPS[d.objective] if d.get("objective") is int and d.objective >= 0 and d.objective < Data.OLD_STEPS.size() else ""); s.objective = Data.step(st); if not d.has("step"): s.obj_n = 0.0

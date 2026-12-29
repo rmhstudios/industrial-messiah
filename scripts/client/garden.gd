@@ -40,8 +40,11 @@ func _pool() -> void:
 ## The flood: the water stands so high now. Nothing else calls this, so without a flood the river keeps the depth it was reckoned with.
 func lift(y: float) -> void:
 	if y == level: return
-	if _low < -90.0: _low = level; _wet.set_shader_parameter("land_t", _tall);
+	if _low < -90.0: _low = level; _wet.set_shader_parameter("land_t", _tall)
 	level = y; nat.level = y; water.position.y = y; water.visible = true; _wet.set_shader_parameter("flood", y if y > _low + 0.001 else -99.0); _green.set_shader_parameter("level", y)
+## Rings of drops on it, 0 to 1.
+var _drops := 0.0
+func wet(x: float) -> void: if x != _drops: _drops = x; _wet.set_shader_parameter("rain", x)
 func _paint() -> void:
 	var im := Image.create_from_data(256, 256, false, Image.FORMAT_R8, nat.map_bytes())
 	if life_tex: life_tex.update(im); return

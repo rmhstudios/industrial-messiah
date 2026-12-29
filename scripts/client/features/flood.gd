@@ -30,5 +30,9 @@ func _dry() -> void:
 	if w.fac.water == -INF: return
 	w.fac.water = -INF; w.garden.lift(w.terrain.level); w.ents.worms.sea(-INF); w.ents.ride.sea(-INF)
 func step(dt: float) -> void:
+	rain.step(dt, 0.0 if not now in [Flood.RAIN, Flood.DARK] else 0.4 + 0.6 * smoothstep(5.0, 60.0, t) if now == Flood.RAIN else 1.0, 3.0)
 	if now == Flood.NONE: return
 	t += dt * _pace; _rise(dt)
+var rain: Rain
+func _ready() -> void: rain = Rain.new(w); add_child(rain)
+func warm(stand: Node3D) -> void: var q := MultiMeshInstance3D.new(); q.multimesh = rain.multimesh; stand.add_child(q)

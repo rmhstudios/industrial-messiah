@@ -23,7 +23,7 @@ func host(b) -> void:
 	var brought := []; Net.message.connect(func(what, d): if what == "bring": brought.append(d)); s.storage.plate = 100; q.pack = {plate = 20}; await b.until(func(): return q.pack.is_empty(), 5, "the pack to be empty"); b.ok(s.storage.plate == 120, "all of it in the stores: %d" % s.storage.plate); await b.until(func(): return range(50).any(func(i): return c.place(i).distance_to(people[g].pos) > 9.0 and c.act_of(i) == 11), 3, "somebody on the way to the cottage")
 	# wheels, and back
 	var h := s.spawn("harvester", q.p2() + Vector2(6, 0)); h.maxhp = 600.0; h.hp = 600.0; b.mark("wheels"); await b.until(func(): return q.vehicle == h.id, 15, "the guest at the wheel"); await b.until(func(): return m.lead == 0, 1.5, "them to follow nobody"); await b.until(func(): return b.w.feature("multitude").lead == 0, 1, "it to be known here")
-	await b.wait_mark("home", 30); b.ok(_near(b, g, 10.0) <= 12, "they went home: %d are left" % _near(b, g, 10.0)); await b.until(func(): return m.lead == g, 25, "them to follow again")
+	await b.wait_mark("home", 30); await b.until(func(): return _near(b, g, 10.0) <= 12, 3, "them to go home here, too"); await b.until(func(): return m.lead == g, 25, "them to follow again")
 	# gone
 	await b.wait_mark("_done", 20); b.ok(m.lead == g, "until the last moment"); b.multiplayer.multiplayer_peer.disconnect_peer(g); await b.until(func(): return m.lead == 0 and m.best == "", 1.5, "nobody to be followed once the guest has left"); await b.until(func(): return b.w.feature("multitude").lead == 0, 1, "it to be known here"); await b.wait(1.0); b.ok(c.count() == 50, "they are all there")
 

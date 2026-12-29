@@ -1285,8 +1285,9 @@ func _ui() -> void:
 			"tablets": _tablet()._back = 14.0
 			"tablets_name": _tablet()._new = Rect2i(8, 12, 25, 8)
 			"tablets_none": w.feature("tablets").heads = []
-			"games", "games_call": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 247.0; s.join(2, "Ilyra"); w.feature("games").best = {m[1]: 47.3}
-			"game", "count", "seek": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 247.0; s.join(2, "Ilyra")
+			# `rest`: it began a while ago, so its great words are gone when a game is on
+			"games", "games_call": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 247.0; w.feature("sabbath").rest = 247.0; s.join(2, "Ilyra"); w.feature("games").best = {m[1]: 47.3}
+			"game", "count", "seek": s.parts.sabbath.phase = "rest"; s.parts.sabbath.time_left = 247.0; w.feature("sabbath").rest = 247.0; s.join(2, "Ilyra")
 			"blessed": s.parts.sabbath.till = s.day() + 6
 			"drive": for x in w.ents.view.values(): if x.kind == "harvester": p.vehicle = x.id
 			"lift": for x in w.ents.view.values(): if x.kind == "airlifter": p.vehicle = x.id

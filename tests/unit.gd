@@ -5060,6 +5060,18 @@ func test_cargo_pilgrims() -> void:
 		if i: n = reopened(n)
 		ok(n.pilgrims() == 20 and n.parts.multitude.home == 20 and n.fac.of("shrine").is_empty(), "twenty without a shrine: %d" % n.pilgrims()); ok(n.parts.multitude.love.is_empty(), "who think nothing of anybody yet"); n.parts.multitude._gather(); ok(n.parts.multitude.shrines.size() == 2, "they are seen")
 	s.request(1, "ark_unload", ["multitude", ids[0]]); ok(f.rows.size() == 1, "and out again"); s.parts.land.fix(0.0); s.parts.multitude._gather(); ok(s.parts.multitude.cargo().is_empty(), "nobody comes from a withered one")
+## Those at the cottage have been aboard before. They may come along again like any other ten.
+func test_cargo_pilgrims_again() -> void:
+	var s := laden(); var f: Flood = s.parts.flood; s.parts.land.fix(1.0); shrines(s, 2); for b in s.fac.of("shrine"): s.request(1, "ark_load", ["multitude", str(b.id)])
+	f._look_over(); f.chosen = "first"; var n := f.heir(); var g: Flood = n.parts.flood; n.join(1, "A"); g._begin(g._keel(), "A"); for q: Dictionary in Data.ARK.storeys: for k in q: g.have[k] = q[k]
+	beside(n, 1); n.parts.land.fix(1.0); shrines(n, 1); var had: Array = n.parts.multitude.cargo().map(func(r): return r.id); ok(n.parts.multitude.home == 20 and had.size() == 3 and had.has("-1") and had.has("-2"), "two tens at the cottage and one at a shrine: %s" % [had])
+	n.request(1, "ark_load", ["multitude", "-1"]); n.request(1, "ark_load", ["multitude", "-1"]); ok(g.rows.map(func(r): return r.id) == ["-1"], "once each: %s" % [g.rows]); ok(g._offer().filter(func(r): return r.kind == "pilgrim").size() == 2, "the others can still come")
+	n.request(1, "ark_load", ["multitude", had.filter(func(i): return i.to_int() > 0)[0]]); g._look_over(); ok(g.rows.size() == 2, "both aboard: %s" % [g.rows]); g.chosen = "first"; var q := g.heir(); ok(q.parts.multitude.home == 20 and q.pilgrims() == 20, "twenty in the third garden: %d" % q.pilgrims())
+## In the flood nobody eats, and it costs nothing.
+func test_flood_feed() -> void:
+	var s := ended(); s.parts.land.fix(1.0); var l := shrines(s, 1); var a: Sim.P = s.players[1]; run(s, 1.2); a.pos = s.terrain.at(l[0].center() + Vector2(0, -5.0)); s.storage.canned = 25; var f: Flood = s.parts.flood; f._begin(f._keel(), "A"); a.pos = s.terrain.at(l[0].center() + Vector2(0, -5.0))
+	var said := []; s.emit = func(what, d, to = 0): if what == "toast": said.append([d[1], to])
+	s.request(1, "feed", [l[0].id]); ok(s.storage.canned == 25 and said == [["bad", 1]] and s.parts.multitude._fed.is_empty(), "%s pots left, said: %s" % [s.storage.canned, said])
 ## The water comes to their shrines: they go up from it, and nobody is ever seen standing deep in it.
 func test_crowd_flood() -> void:
 	var t := sim().terrain; var c := NativeCrowd.new(); c.setup(t.nat, 5, 1.5); c.water(t.level); var at := PackedVector2Array(); for i in 4000:
@@ -5069,8 +5081,9 @@ func test_crowd_flood() -> void:
 	for k in 300: now += 0.1; c.step(0.1, now, Vector3.INF, 0.0, 0, PackedVector3Array())
 	var mean := func() -> float: return range(60).reduce(func(x, i): var p := c.place(i); return x + t.height(p.x, p.z), 0.0) / 60.0
 	ok(seen.call().size() == 60, "all there"); var before: float = mean.call(); var level := -1.0; var least := 60
+	var rain := now; var rise := PackedVector2Array([Vector2(0, -1), Vector2(520, 12), Vector2(592, 84)])
 	while level < 84.0:
-		c.flood(level); for k in 20: now += 0.1; c.step(0.1, now, Vector3.INF, 0.0, 0, PackedVector3Array()); if k == 19: for i in seen.call(): var p := c.place(i); deep = maxi(deep, int((level - t.height(p.x, p.z)) * 100.0))
+		c.flood(level, rain, rise); for k in 20: now += 0.1; c.step(0.1, now, Vector3.INF, 0.0, 0, PackedVector3Array()); if k == 19: for i in seen.call(): var p := c.place(i); deep = maxi(deep, int((level - t.height(p.x, p.z)) * 100.0))
 		if level < 0.5: least = mini(least, seen.call().size())
 		if absf(level - 2.4) < 0.05: ok(mean.call() > before + 1.0, "they went up from it: %.1f m, before %.1f" % [mean.call(), before])
 		level += 0.05 if level < 12.0 else 2.0

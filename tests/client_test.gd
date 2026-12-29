@@ -905,7 +905,18 @@ func test_crowd_acts() -> void:
 func test_multitude_clock() -> void:
 	var w := world(true); var f: Feature = w.feature("multitude"); var s: Sim = Net.sim; f.hello({m = [0, PackedVector2Array(), 0, PackedInt32Array(), 0.0, 100.0, false, PackedInt32Array(), 0.0, false]}); f._now = 100.0
 	for i in 4: w.st.time = 103.0 + i * 0.5; w._tell_features(); f.step(0.5)
-	ok(absf(f._now - w.st.time - 0.5) < 0.6, "three seconds behind the host: %.2f, host %.2f" % [f._now, w.st.time]); var was: float = f._now; w.st.time = was + 0.3; w._tell_features(); ok(f._now == was, "a little is only the line: %.2f" % f._now); w.st.time = was - 4.0; w._tell_features(); ok(f._now == was - 4.0, "ahead is as wrong: %.2f" % f._now); ok(s != null, "a host"); leave(w)
+	ok(absf(f._now - w.st.time - 0.5) < 0.6, "three seconds behind the host: %.2f, host %.2f" % [f._now, w.st.time]); var was: float = f._now; w.st.time = was - 0.3; w._tell_features(); ok(f._now == was, "a little late is only the line: %.2f" % f._now); w.st.time = was + 0.4; w._tell_features(); ok(f._now == was + 0.4, "no line brings a time that has not been yet: %.2f, not %.2f" % [f._now, was + 0.4]); w.st.time = was - 4.0; w._tell_features(); ok(f._now == was - 4.0, "ahead is as wrong: %.2f" % f._now); ok(s != null, "a host"); leave(w)
+## Those of a new shrine know from the first picture on what stands there, or for seconds they would walk elsewhere than where others see them who heard of it a little sooner.
+func test_multitude_new() -> void:
+	var w := world(true); var s: Sim = Net.sim; var f: Feature = w.feature("multitude"); Stage.shrines(s, 5, Vector2i(0, 40), 6.0); s.parts.land.fix(1.0); s.parts.multitude._gather(); w.player.control = false; for b: Factory.B in s.fac.all.values(): if not w.fac.all.has(b.id): w._on("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""])
+	var g: Feature = load(World.FEATURES.multitude).new(); g.w = w; w.add_child(g); var worst := 0.0; var walk := 0
+	for k in 12:
+		var m: Array = s.parts.multitude._multi(); m[5] = 100.0 + k * 37.0; w.st.time = m[5]; for q in [f, g]: var none := m.duplicate(); none[0] = 0; none[1] = PackedVector2Array(); q._take(none); q._now = m[5]; q.step(0.1)
+		for i in 40: f.step(0.1); g.step(0.1)   # those of before have faded
+		m[5] += 4.0 + 2 * 0.1; w.st.time = m[5]; g.hello({m = m}); f.on("multi", m); f._now = g._now
+		for i in 20: f.step(0.1); g.step(0.1)
+		for i in 50: worst = maxf(worst, f.crowd.place(i).distance_to(g.crowd.place(i))); walk += int(f.crowd.act_of(i) == 1)
+	ok(walk > 20, "%d were on their way" % walk); ok(worst < 0.05, "at worst %.2f m apart two seconds later" % worst); leave(w)
 ## In the darkness nobody of them stirs or sings, their time stands still, and afterwards it goes on from there and not from where the host's is.
 func test_multitude_dark() -> void:
 	var w := world(true); var f: Feature = w.feature("multitude"); var c: NativeCrowd = f.crowd; w.player.control = false; w.sky.clock = 0.8; w.sky.storm = 0.0
@@ -929,6 +940,20 @@ func test_multitude_flood() -> void:
 	ok(f.crowd.count() == 30 and not sings.call(), "nobody sings in the rain"); w.feature("flood").state({phase = Flood.DARK, t = 1.0}); for i in 20: f.step(0.1)
 	ok(w.fac.water == 84.0 and not f._mms.any(func(m): return m.visible), "nor is anybody seen when all is under water"); w.feature("flood").state({}); ok(w.fac.water == -INF, "and dry again"); leave(w)
 
+## Whoever joins while they walk up from the water sees them where everybody else does. One cannot feed them then.
+func test_multitude_flood_late() -> void:
+	var w := world(true); var s: Sim = Net.sim; var f: Feature = w.feature("multitude"); Stage.shrines(s, 3, Vector2i(0, 40)); s.parts.land.fix(1.0); s.parts.multitude._gather(); w.player.control = false; w._on("multi", s.parts.multitude._multi()); var flood: Feature = w.feature("flood"); var low := INF; var high := -INF
+	for q in f.shrines: var h := w.terrain.height(q.x, q.y); low = minf(low, h); high = maxf(high, h)
+	var t := 0.0; while Data.flood_level(t, w.terrain.level) < low - 1.0: t += 1.0
+	var late: Array = []; var worst := 0.0; var walk := 0; t = maxf(0.0, t - 20.0); var from: float = w.st.time - t
+	for k in 1200:
+		if k % 5 == 0:
+			w.st.time = from + t; flood.state({phase = Flood.RAIN, t = t}); f.state({}); for g in late: g.state({})
+		if k in [230, 330, 500]: var g: Feature = load(World.FEATURES.multitude).new(); g.w = w; w.add_child(g); var m: Array = s.parts.multitude._multi(); m[5] = w.st.time; g.hello({m = m}); g.state({}); g._now = f._now; late.append(g)
+		t += 0.1; f.step(0.1); walk += range(30).filter(func(i): return f.crowd.act_of(i) == 1).size()
+		for g in late: g.step(0.1); for i in 30: worst = maxf(worst, g.crowd.place(i).distance_to(f.crowd.place(i)))
+	ok(walk > 0 and late.size() == 3, "they went up"); ok(worst < 3.0, "at worst %.1f m from where the others see them" % worst); leave(w)
+
 func test_multitude_seen() -> void:
 	var was: int = Settings.v.pilgrims; Settings.v.pilgrims = 3; var far: float = Settings.v.shadow_dist; Settings.v.shadow_dist = 260.0; var w := world(true); var s: Sim = Net.sim; var f: Feature = w.feature("multitude"); var c: NativeCrowd = f.crowd; ok(not f._mms.any(func(m): return m.visible) and c.count() == 0 and f.heard_at()[0][0] == Vector3.INF, "nobody without shrines")
 	Stage.shrines(s, 6, Vector2i(0, 40)); s.parts.land.fix(1.0); s.parts.multitude._gather(); for b: Factory.B in s.fac.all.values(): if b.type == "shrine" and not w.fac.all.has(b.id): w._on("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""])
@@ -943,7 +968,7 @@ func test_multitude_seen() -> void:
 	var b: Factory.B = s.fac.of("shrine")[0]; var p := w.player; p.control = true; p.pos = w.terrain.at(b.center() + Vector2(0, 6.0)); var at := func() -> Dictionary: return f.aim(p.pos + Vector3.UP * 1.6, Vector3(0, 0, -1))
 	s.storage.canned = 15; w.st.storage.canned = 15; w.st.credits = s.credits; var t: Dictionary = at.call(); ok(t.get("use") == "feed" and t.what == b.id and t.cost == {canned = 10}, "ten pots: %s" % t)
 	ok(f.aim(p.pos, Vector3(0, 0, 1)).is_empty(), "nothing behind you"); var seen: PackedVector2Array = f.shrines; f.shrines = PackedVector2Array([Vector2(9, 9)]); ok(at.call().is_empty(), "nor where nobody lives"); f.shrines = seen; p.pos.z += 3.0; ok(at.call().is_empty(), "nor from 7 m"); p.pos.z -= 3.0
-	told[7] = PackedInt32Array([b.id]); w._on("multi", told); ok(at.call().is_empty() and w.feature("land").word(b) == "10 of 10 pilgrims", "whoever has eaten needs nothing, and one reads how many they are"); told[7] = PackedInt32Array(); w._on("multi", told); ok(at.call().get("use") == "feed", "until they are hungry")
+	told[7] = PackedInt32Array([b.id]); w._on("multi", told); ok(at.call().is_empty() and w.feature("land").word(b) == "10 of 10 pilgrims", "whoever has eaten needs nothing, and one reads how many they are"); w.fac.water = 0.0; told[7] = PackedInt32Array(); w._on("multi", told); ok(at.call().is_empty(), "nor does anybody in the flood"); w.fac.water = -INF; told[7] = PackedInt32Array(); w._on("multi", told); ok(at.call().get("use") == "feed", "until they are hungry")
 	Net.sim = null; ok(f.use(t) and w.st.storage.canned == 5, "a guest sees them gone at once: %s" % w.st.storage.canned); f.use(t); ok(w.st.storage.canned == 5, "not what is not there"); ok(at.call().is_empty(), "nor does it ask again at once"); f.step(4.0); ok(at.call().get("use") == "feed", "but when the host did not hear of it"); Net.sim = s; ok(not f.use({use = "mount"}), "nothing else is theirs")
 	# at dusk
 	w.sky.clock = 0.8; w.sky.dark = 0.8; w.sky.storm = 0.0; for i in 400: f.step(0.1)

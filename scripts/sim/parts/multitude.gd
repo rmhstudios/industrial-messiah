@@ -165,6 +165,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "feed": return false
 	var b: Factory.B = s.fac.all.get(a[0]) if a and a[0] is int else null
 	if b == null or b.type != "shrine" or p.dead > 0.0 or not s.afoot(p) or p.on or Factory.gap(b, p.p2()) > (12.0 if s.trust else 6.0): return true
+	if s.ending(): s.toast("Nobody eats while the waters rise", "bad", p.peer); return true
 	if b.id not in _ids: _gather()   # it may have been built just now
 	if b.id not in _ids: s.toast("Nobody is here to eat until the land lives again", "bad", p.peer); return true
 	if s.time - _fed.get(b.id, -INF) < M.fed: s.toast("They have eaten", "bad", p.peer); return true
@@ -172,7 +173,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	s.pay(cost); _fed[b.id] = s.time; s.toast("%s fed the multitude" % p.name, "faith"); s.happen("fed", p.name); _tell(); return true
 
 # ---------------------------------------------------------------- into the next garden
-func cargo() -> Array: _gather(); return _ids.filter(func(i): return i > 0).map(func(i): return {kind = "pilgrim", id = str(i), name = "Ten pilgrims", icon = "shrine", data = null})
+## Those at the cottage may come along again, too.
+func cargo() -> Array: _gather(); return _ids.map(func(i): return {kind = "pilgrim", id = str(i), name = "Ten pilgrims", icon = "shrine", data = null})
 func unload(_r: Dictionary) -> void: home = mini(home + int(M.each), SHOWN)
 
 # ---------------------------------------------------------------- told and kept

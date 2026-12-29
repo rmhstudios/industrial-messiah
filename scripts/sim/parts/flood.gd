@@ -341,7 +341,7 @@ func _sink(most: int) -> void:
 func state() -> Dictionary:
 	if phase == NONE: return {table = table()} if s.finished else {}
 	var more := {offer = offered(_seed()), chosen = chosen} if phase >= LIGHT else {}
-	return {phase = phase, t = t, at = at, yaw = yaw, have = have.duplicate(), rows = rows.map(func(r): return [r.kind, r.name, r.icon, r.who]), room = room(), ready = ready.keys()}.merged(more)
+	return {phase = phase, t = t, at = at, yaw = yaw, have = have.duplicate(), rows = rows.map(func(r): return [r.kind, r.name, r.icon, r.who]), room = room(), ready = ready.keys()}.merged(more).merged({pace = pace} if pace != 1.0 else {})
 func hello(_p: Sim.P) -> Dictionary: return state().merged({next = _seed()} if phase > RAIN else {})
 func keep() -> Dictionary:
 	var d := {walk = _walk, walks = _walks} if s.promise().get("roam", false) else {}

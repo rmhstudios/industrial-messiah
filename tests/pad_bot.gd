@@ -312,9 +312,9 @@ func tablets_at_rest() -> void:
 	var i_ := 0; var last: int = f._i; var again := 0   # counted in new beginnings, not in frames: how much is asked in one frame depends on how busy the machine is
 	while f._asked.is_empty() and again == 0 and i_ < 1000: w.builds.changes += 1; i_ += 1; await get_tree().process_frame; again += int(f._i < last); last = f._i
 	check("in a restless base it is laid without beginning anew: %d, after %d frames" % [again, i_], f._asked.size() == 1 and again == 0); for a in f._asked.duplicate(): f._let_go(a)
-	# a friend builds where one of its shelves would stand, once all of it is asked and nothing else changes
+	# a friend builds where one of its floors would lie. Not all worlds that come here know shelves, once all of it is asked and nothing else changes
 	var done := func() -> bool: return f._i == f._g.rows.size() and not f._late
-	await until(done, 5.0); var racks := range(f._g.rows.size()).filter(func(i): return f._way(f.turns).rows[i][0] == "rack" and f._states[i] == Pattern.FREE); check("all is asked again, %d shelves are free" % racks.size(), done.call() and racks.size() > 5); var one: int = racks[racks.size() / 2] if racks else 0; var row: Array = f._way(f.turns).rows[one]
+	await until(done, 5.0); var floors := range(f._g.rows.size()).filter(func(i): return f._way(f.turns).rows[i][0] == "floor" and f._states[i] == Pattern.FREE); check("all is asked again, %d floors are free" % floors.size(), done.call() and floors.size() > 5); var one: int = floors[floors.size() / 2] if floors else 0; var row: Array = f._way(f.turns).rows[one]
 	var there: Vector2i = f.at; var b: Factory.B = s.fac.add("belt1", there + Vector2i(row[1], row[2]), 0); w._on("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""]); await until(func(): return f._states[one] != Pattern.FREE, 3.0)
 	check("a change is noticed: %d at %s, then %s" % [f._states[one], there, f.at], f.at == there and f._states[one] == Pattern.TAKEN); s.fac.remove(b); w.gone(b.id, false); await until(func(): return f._states[one] == Pattern.FREE, 3.0); check("and so is that it is gone", f._states[one] == Pattern.FREE); f.unhang()
 ## Where a player reads of the key.

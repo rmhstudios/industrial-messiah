@@ -22,6 +22,7 @@ func _ready() -> void:
 		if e == "" and args.has("rich"): Stage.rich(Net.sim)
 		if e == "" and args.has("flood") and Net.sim.planet == 1: Stage.last_day(Net.sim)
 		if e == "" and args.has("giants"): Stage.parade(self, Net.sim)
+		if e == "" and args.has("full"): Stage.full(self, Net.sim)
 		if args.has("mic"): Voice.trial()
 		if e == "" and args.has("savestorm"): Saves.gap = 0; get_tree().process_frame.connect(func(): if not Net.saver.writing(): Net.save())   # tests/saves.sh
 		return

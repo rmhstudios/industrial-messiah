@@ -3,35 +3,69 @@ class_name Wire
 
 const KINDS := ["harvester", "thopter", "worm", "enemy", "guard", "wreck", "airlifter", "chariot", "ark"]
 const STATES := ["", "idle", "seek", "go", "dig", "home", "unload", "approach", "emerge", "circle", "ride", "leave", "walk", "wind", "stagger", "fight", "away", "fly", "out", "land", "thrown", "wait", "low", "roam"]
-static var SUBS: Array = [""] + Data.ENEMIES.keys() + Data.BIG + Data.LENT   # by number: only ever append
-const ROWS := 32
+static var SUBS: Array = [""] + Data.ENEMIES.keys() + Data.BIG + Data.LENT   # by number: only ever append. No more than 16 kinds, 64 states and 256 of these: their numbers share bytes with other things
+const MOST := 1150         ## bytes in one packet about what moves
+## What is not there takes no room: half of all rows have no driver, nothing in the hold and no height. Sent up to 30 times a second to everybody, so
+## each byte of a row is 2 kbit/s for every guest with a full crew. Places are whole numbers of 24 bits, finer than a millimetre.
+const FAR := 4096.0        ## metres. Nothing is farther out
+static func _place(s: StreamPeerBuffer, x: float) -> void: var n := clampi(roundi((x + FAR) * 2048.0), 0, 0xffffff); s.put_u16(n & 0xffff); s.put_u8(n >> 16)
+static func _placed(s: StreamPeerBuffer) -> float: var n := s.get_u16(); return (n | s.get_u8() << 16) / 2048.0 - FAR
+static func _angle(s: StreamPeerBuffer, a: float) -> void: s.put_u16(posmod(roundi(a * 65536.0 / TAU), 65536))
+static func _angled(s: StreamPeerBuffer) -> float: return wrapf(s.get_u16() * TAU / 65536.0, -PI, PI)
 
 ## rows as made by Sim.ent_snapshot(). An empty world still sends one packet, so that things can disappear.
 static func pack_ents(stamp: float, rows: Array) -> Array[PackedByteArray]:
-	var r: Array[PackedByteArray] = []; var parts := maxi(1, ceili(rows.size() / float(ROWS)))
-	for k in parts:
-		var s := StreamPeerBuffer.new(); var part := rows.slice(k * ROWS, (k + 1) * ROWS); s.put_double(stamp); s.put_u8(k); s.put_u8(parts); s.put_u8(part.size())
-		for a in part:
-			s.put_u32(a[0]); s.put_u8(KINDS.find(a[1])); s.put_u8(SUBS.find(a[2])); s.put_float(a[3]); s.put_float(a[4]); s.put_half(wrapf(a[5], -PI, PI)); s.put_u8(STATES.find(a[6])); s.put_half(a[7]); s.put_u8(int(clampf(ceilf(a[8] * 255.0), 0.0, 255.0)))
-			s.put_32(a[9]); s.put_float(a[10]); s.put_float(a[11]); s.put_8(a[13]); s.put_u8(int(a[12]) | (int(a[14]) << 1))
-		r.append(s.data_array)
+	var parts: Array = [[0, PackedByteArray()]]
+	for a in rows:
+		var s := StreamPeerBuffer.new(); s.put_u8(KINDS.find(a[1]) | int(a[12]) << 4 | int(a[14]) << 5 | int(a[9] != 0) << 6 | int(a[10] != 0.0) << 7); s.put_u8(SUBS.find(a[2])); s.put_u8(STATES.find(a[6]) | int(a[11] != 0.0) << 6 | int(a[13] != -1) << 7)
+		s.put_u16(a[0] & 0xffff); s.put_u8(a[0] >> 16); _place(s, a[3]); _place(s, a[4]); _angle(s, a[5]); s.put_half(a[7]); s.put_u8(int(clampf(ceilf(a[8] * 255.0), 0.0, 255.0)))
+		if a[9] != 0: s.put_32(a[9])
+		if a[10] != 0.0: s.put_float(a[10])
+		if a[11] != 0.0: s.put_float(a[11])
+		if a[13] != -1: s.put_8(a[13])
+		if parts[-1][1].size() + s.data_array.size() > MOST: parts.append([0, PackedByteArray()])
+		parts[-1][0] += 1; parts[-1][1].append_array(s.data_array)
+	var r: Array[PackedByteArray] = []
+	for k in parts.size(): var s := StreamPeerBuffer.new(); s.put_double(stamp); s.put_u8(k); s.put_u8(parts.size()); s.put_u8(parts[k][0]); r.append(s.data_array + parts[k][1])
 	return r
 static func unpack_ents(b: PackedByteArray) -> Array:   ## [stamp, rows, part, parts]
 	var s := StreamPeerBuffer.new(); s.data_array = b; var stamp := s.get_double(); var k := s.get_u8(); var parts := s.get_u8(); var rows := []
 	for i in s.get_u8():
-		var a := [s.get_u32(), KINDS[s.get_u8()], SUBS[s.get_u8()], s.get_float(), s.get_float(), s.get_half(), STATES[s.get_u8()], s.get_half(), s.get_u8() / 255.0, s.get_32(), s.get_float(), s.get_float(), false, s.get_8(), false]
-		var bits := s.get_u8(); a[12] = bits & 1 > 0; a[14] = bits & 2 > 0; rows.append(a)
+		var f := s.get_u8(); var sub := s.get_u8(); var g := s.get_u8(); var id := s.get_u16(); id |= s.get_u8() << 16
+		var a := [id, KINDS[f & 15], SUBS[sub], _placed(s), _placed(s), _angled(s), STATES[g & 63], s.get_half(), s.get_u8() / 255.0]
+		a.append_array([s.get_32() if f & 64 else 0, s.get_float() if f & 128 else 0.0, s.get_float() if g & 64 else 0.0, f & 16 > 0, s.get_8() if g & 128 else -1, f & 32 > 0]); rows.append(a)
 	return [stamp, rows, k, parts]
+## What somebody steers and what holds them is only there when it is so.
 static func pack_people(rows: Array) -> PackedByteArray:
 	var s := StreamPeerBuffer.new(); s.put_u8(rows.size())
 	for a in rows:
-		s.put_32(a[0]); for i in 3: s.put_float(a[1][i])
-		s.put_half(wrapf(a[2], -PI, PI)); s.put_half(a[3]); s.put_u8(a[4]); s.put_u32(a[5]); s.put_u32(a[6]); s.put_u8(int(a[7]) | (int(a[8]) << 1)); s.put_double(a[9]); for i in 3: s.put_float(a[10][i])
-		s.put_float(a[11]); s.put_half(wrapf(a[12], -PI, PI)); s.put_32(a[13]); s.put_u8(a[14])
+		var steers: bool = a[5] != 0 or a[6] != 0; s.put_u8(int(a[7]) | int(a[8]) << 1 | int(a[5] != 0) << 2 | int(a[6] != 0) << 3 | int(a[13] != 0 or a[14] != 0) << 4)
+		s.put_32(a[0]); for i in 3: _place(s, a[1][i])
+		_angle(s, a[2]); _angle(s, a[12]); s.put_8(clampi(roundi(a[3] * 80.0), -127, 127)); s.put_u8(a[4]); s.put_u32(clampi(roundi(a[9] * 8192.0), 0, 0xffffffff))
+		if a[5]: s.put_u32(a[5])
+		if a[6]: s.put_u32(a[6])
+		if steers: for i in 3: _place(s, a[10][i])
+		if steers: _angle(s, a[11])
+		if a[13] or a[14]: s.put_32(a[13]); s.put_u8(a[14])
 	return s.data_array
 static func unpack_people(b: PackedByteArray) -> Array:
 	var s := StreamPeerBuffer.new(); s.data_array = b; var rows := []
 	for i in s.get_u8():
-		var a := [s.get_32(), Vector3(s.get_float(), s.get_float(), s.get_float()), s.get_half(), s.get_half(), s.get_u8(), s.get_u32(), s.get_u32()]; var bits := s.get_u8()
-		a.append_array([bits & 1 > 0, bits & 2 > 0, s.get_double(), Vector3(s.get_float(), s.get_float(), s.get_float()), s.get_float(), s.get_half(), s.get_32(), s.get_u8()]); rows.append(a)
+		var f := s.get_u8(); var id := s.get_32(); var at := Vector3(_placed(s), _placed(s), _placed(s)); var yaw := _angled(s); var look := _angled(s); var pitch := s.get_8() / 80.0; var anim := s.get_u8(); var stamp := s.get_u32() / 8192.0
+		var a := [id, at, yaw, pitch, anim, s.get_u32() if f & 4 else 0, s.get_u32() if f & 8 else 0, f & 1 > 0, f & 2 > 0, stamp]
+		a.append_array([Vector3(_placed(s), _placed(s), _placed(s)), _angled(s)] if f & 12 else [Vector3.ZERO, 0.0]); a.append(look); a.append_array([s.get_32(), s.get_u8()] if f & 16 else [0, 0]); rows.append(a)
 	return rows
+
+## What has changed from `a` to `b`: [what is new or other, what is gone, the same for every dictionary in both]. Empty when nothing has.
+static func diff(a: Dictionary, b: Dictionary) -> Array:
+	var put := {}; var gone := []; var inner := {}
+	for k in b:
+		if a.has(k) and a[k] is Dictionary and b[k] is Dictionary:
+			var q := diff(a[k], b[k]); if q: inner[k] = q
+		elif not a.has(k) or typeof(a[k]) != typeof(b[k]) or a[k] != b[k]: put[k] = b[k]
+	for k in a: if not b.has(k): gone.append(k)
+	return [put, gone, inner] if put or gone or inner else []
+static func patch(a: Dictionary, d: Array) -> void:
+	if d.is_empty(): return
+	a.merge(d[0], true); for k in d[1]: a.erase(k)
+	for k in d[2]: if a.get(k) is Dictionary: patch(a[k], d[2][k])

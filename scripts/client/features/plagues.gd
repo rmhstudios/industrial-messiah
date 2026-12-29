@@ -107,11 +107,11 @@ func aim(o: Vector3, dir: Vector3) -> Dictionary:
 		var i := _looked_at(o, dir); if i: return {use = "frog", id = i, text = "Take the frog"}
 	if mine:
 		var q := _friend(o, dir); if q: return {use = "head", id = q, text = "Set a frog on %s's head" % String(w.stat(q)[1]).replace("{", "").replace("}", "")}
-		if _away(p.p2()): return {use = "free", text = "Let them go"}
+		if _away(p.p2()): return {use = "free", text = "Let them go", late = true, aside = true}   # these two hang on where you stand, not on where you look
 	if not here("blood"): return {}
 	var room: bool = wood() + D.blood.wood <= D.blood.carry
 	if room: var t := _tree(o, dir); if t.is_finite(): return {use = "cut", at = t, text = "Cut bitter wood"}
-	if wood() >= D.blood.wood: for i: int in seen.springs.size(): if not healed(i) and _spring(i).distance_to(p.p2()) <= D.blood.reach: return {use = "cast", id = i, text = "Cast the wood in"}
+	if wood() >= D.blood.wood: for i: int in seen.springs.size(): if not healed(i) and _spring(i).distance_to(p.p2()) <= D.blood.reach: return {use = "cast", id = i, text = "Cast the wood in", late = true, aside = true}
 	if room and _mast(dir): return {use = "buy", text = "Buy %d bitter wood   ◎ %s" % [D.blood.wood, Data.fmt(_price())]}
 	return {}
 static func _off(o: Vector3, dir: Vector3, reach: float, at: Vector3) -> float: return Geometry3D.get_closest_point_to_segment(at, o, o + dir * reach).distance_to(at)

@@ -217,6 +217,7 @@ func _load_in(p: Sim.P, part: String, what: String) -> void:
 func _take_out(p: Sim.P, i: int) -> void:
 	if phase != RAIN or not _by(p) or i < 0 or i >= rows.size(): return
 	var r: Dictionary = rows.pop_at(i); if r.kind == "item": s.refund(_stacks(r.id))
+	if r.who != p.name: for q: Sim.P in s.players.values(): if q.name == r.who: s.toast("%s took %s out of the ark" % [p.name, r.name.replace("{", "(").replace("}", ")")], "info", q.peer)
 static func _stacks(item: String) -> Dictionary: return {item: 2 * int(Data.ITEMS[item].stack)}
 ## As it is on the last day: somebody may have learned another verse of it. What is no longer there goes as it was when it came aboard.
 func _look_over() -> void:

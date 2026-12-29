@@ -3,13 +3,13 @@
 You do not need one to play together: any player can host from the menu, and the world is there while they play. A server is for a crew that wants to come and go at any hour, without anyone's router being opened.
 
 - The Linux or Windows build is the server. It needs no graphics card. Everyone must have the same version of the game.
-- While nobody is on it the world stands still: no raids, no thirst, no spice either. `--awake x` keeps it going.
+- While nobody is on it the world stands still: no raids, no thirst, no manna either. `--awake x` keeps it going.
 - It saves every three minutes, when the last one leaves and when it is stopped.
 
 ## Start
 
 ```bash
-./IndustrialMessiah.x86_64 --headless -- --server x --port 24545 --crew 1 --name "Our Erg"
+./IndustrialMessiah.x86_64 --headless -- --server x --port 24545 --crew 1 --name "Our Garden"
 ```
 
 Let UDP 24545 through the firewall, at the provider too. Players pick *Join a crew* and type the address. The same name goes on with the same world. `--fresh` starts a new one.
@@ -29,7 +29,7 @@ After=network-online.target
 Environment="MESSIAH_PASSWORD=choose your own"
 User=messiah
 WorkingDirectory=/opt/messiah
-ExecStart=/opt/messiah/IndustrialMessiah.x86_64 --headless -- --server x --port 24545 --crew 1 --name "Our Erg"
+ExecStart=/opt/messiah/IndustrialMessiah.x86_64 --headless -- --server x --port 24545 --crew 1 --name "Our Garden"
 Restart=on-failure
 
 [Install]
@@ -41,3 +41,23 @@ sudo systemctl enable --now messiah
 ```
 
 Worlds are in `~/.local/share/godot/app_userdata/Industrial Messiah/saves` of that user. Copy that folder to back them up.
+
+## A new version
+
+Stop the server, put the new build over the old one, start it again. It goes on with the same world. The players need the new version too: whoever has another one is told which the server runs.
+
+An older version refuses a world that a newer one has saved, and leaves it as it is. To go back, stop the server and put the last save from before the change in its place. It is the newest one with `-keep` in its name:
+
+```bash
+cd ~/.local/share/godot/app_userdata/Industrial\ Messiah/saves
+```
+
+```bash
+ls -l "backups/Our Garden"
+```
+
+```bash
+cp "backups/Our Garden/TIME-keep.sav" "Our Garden.sav"
+```
+
+What was built since then is not in it, so keep a copy of the newer file.

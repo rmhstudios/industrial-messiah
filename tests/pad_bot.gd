@@ -277,7 +277,7 @@ func tablets() -> void:
 	p.vehicle = 0; await press("lt"); await wait(0.4); var text := Pattern.to_text(f.bodies[f.heads[0][0]]); check("its text reads the same", Pattern.from_text(text)[0].rows.size() == 4); await chord("l3"); await wait(0.2); f._erase(f.heads[0][0], UI.button("Erase", func(): pass)); check("Erase asks first", f.heads.size() == 1); var b := UI.button("Erase?", func(): pass); f._erase(f.heads[0][0], b); await wait(0.5); check("then it is gone", f.heads.is_empty() and s.parts.tablets.list.is_empty()); await press("b"); await wait(0.2)
 	# a closed hall with something in every tile: how long the frames take that ask about it
 	var hall := Stage.hall(17); var part = s.parts.tablets; s.parts.erase("tablets")   # these tablets are made up here, and the host would refuse them. So it is as if its answer were still on its way
-	f.heads = [[99, "Hall", "", 18, 18, hall.size(), true, 0]]; f.bodies = {99: {name = "Hall", size = Vector2i(18, 18), rows = hall}}; p.pos = w.terrain.at(Vector2(0, 60)); var knew := s.techs.duplicate(); for k in Data.TECHS: s.techs[k] = true
+	f.heads = [[99, "Hall", "", 18, 18, hall.size(), true, 0, true]]; f.bodies = {99: {name = "Hall", size = Vector2i(18, 18), rows = hall}}; p.pos = w.terrain.at(Vector2(0, 60)); var knew := s.techs.duplicate(); for k in Data.TECHS: s.techs[k] = true
 	for k in Data.ITEMS: s.storage[k] = 90000
 	await wait(0.7); var us := func(g: Callable) -> float: var u := Time.get_ticks_usec(); g.call(); return (Time.get_ticks_usec() - u) / 1000.0
 	var first: float = us.call(f.hang.bind(99)); f.set_process(false); var most := 0.0; await aim(Vector2(0, 40)); for i in 60: p.yaw += 0.002; most = maxf(most, us.call(f._follow.bind(0.016))); await get_tree().process_frame
@@ -299,7 +299,7 @@ func tablets_at_rest() -> void:
 	var p := w.player; var s := Net.sim; var f = w.feature("tablets"); var small := []; for x in 6: small.append(["belt1", x, 0, 0, "", ""])
 	var strange: String = Data.BUILDINGS.keys().filter(func(k): return not Data.knows(Data.BUILDINGS[k], {}) and Data.BUILDINGS[k].size <= 3)[0]; var many := []; for i in 100: many.append([strange, i % 10 * 3, i / 10 * 3, 0, "", ""])
 	f.unhang(); f.heads = []; f.bodies = {}
-	for q in [[95, 30, many], [97, 8, Stage.hall(8)], [98, 17, Stage.hall(17)], [96, 6, small]]: f.heads.append([q[0], "Hall", "", q[1] + 1, q[1] + 1, q[2].size(), true, 0]); f.bodies[q[0]] = {name = "Hall", size = Vector2i(q[1] + 1, q[1] + 1), rows = q[2]}
+	for q in [[95, 30, many], [97, 8, Stage.hall(8)], [98, 17, Stage.hall(17)], [96, 6, small]]: f.heads.append([q[0], "Hall", "", q[1] + 1, q[1] + 1, q[2].size(), true, 0, true]); f.bodies[q[0]] = {name = "Hall", size = Vector2i(q[1] + 1, q[1] + 1), rows = q[2]}
 	for id in [97, 98]:
 		for at in [Vector2(0, 40), Vector2(9, 41), Vector2(-7, 38)]:
 			f.unhang(); await aim(at); f.hang(id); await wait(0.6); var n: int = f._way(0).rows.size(); await until(func(): return f._i == n, 10.0); check("all %d are asked at %s" % [n, at], f._i == n); var no := dark_(f, f._g, [Pattern.FREE, Pattern.TAKEN, Pattern.UNKNOWN]); check("a hall of %d at rest shows all of itself: %d hidden" % [n, no], no == 0)
@@ -312,7 +312,11 @@ func tablets_at_rest() -> void:
 	var i_ := 0; var last: int = f._i; var again := 0   # counted in new beginnings, not in frames: how much is asked in one frame depends on how busy the machine is
 	while f._asked.is_empty() and again == 0 and i_ < 1000: w.builds.changes += 1; i_ += 1; await get_tree().process_frame; again += int(f._i < last); last = f._i
 	check("in a restless base it is laid without beginning anew: %d, after %d frames" % [again, i_], f._asked.size() == 1 and again == 0); for a in f._asked.duplicate(): f._let_go(a)
-	w.builds.changes += 1; await frames(2); check("a change is noticed", f._i < f._g.rows.size() or not f._late); await until(func(): return f._i == f._g.rows.size() and not f._late, 3.0); check("and asked about", f._i == f._g.rows.size() and not f._late); f.unhang()
+	# a friend builds where one of its floors would lie. Not all worlds that come here know shelves, once all of it is asked and nothing else changes
+	var done := func() -> bool: return f._i == f._g.rows.size() and not f._late
+	await until(done, 5.0); var floors := range(f._g.rows.size()).filter(func(i): return f._way(f.turns).rows[i][0] == "floor" and f._states[i] == Pattern.FREE); check("all is asked again, %d floors are free" % floors.size(), done.call() and floors.size() > 5); var one: int = floors[floors.size() / 2] if floors else 0; var row: Array = f._way(f.turns).rows[one]
+	var there: Vector2i = f.at; var b: Factory.B = s.fac.add("belt1", there + Vector2i(row[1], row[2]), 0); w._on("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""]); await until(func(): return f._states[one] != Pattern.FREE, 3.0)
+	check("a change is noticed: %d at %s, then %s" % [f._states[one], there, f.at], f.at == there and f._states[one] == Pattern.TAKEN); s.fac.remove(b); w.gone(b.id, false); await until(func(): return f._states[one] == Pattern.FREE, 3.0); check("and so is that it is gone", f._states[one] == Pattern.FREE); f.unhang()
 ## Where a player reads of the key.
 func tablets_told() -> void:
 	var p := w.player; var hud = w.hud; var f = w.feature("tablets"); f.unhang(); p.weapon = 0; var had: Array = w.obj; var guide: bool = Settings.v.guide; Settings.v.guide = true; await press("b")
@@ -325,7 +329,7 @@ func tablets_page() -> void:
 	var f = w.feature("tablets"); var hud = w.hud; f.unhang(); f.heads = []; f.bodies = {}; f._loose = {}; var kinds := ["belt1", "belt2", "crate", "pole", "floor", "rack", "sorter", "splitter"].filter(func(k): return Data.BUILDINGS.has(k) and Data.BUILDINGS[k].size == 1)
 	for i in 40:
 		var rows := []; for k in 1024: rows.append([kinds[(k + i) % kinds.size()], k % 32, k / 32, k % 4, "", ""])
-		f.heads.append([i + 1, "Full %d" % i, "", 32, 32, 1024, true, 0]); f._body([i + 1, Pattern.pack({name = "Full", size = Vector2i(32, 32), rows = rows}).compress(FileAccess.COMPRESSION_DEFLATE)])
+		f.heads.append([i + 1, "Full %d" % i, "", 32, 32, 1024, true, 0, true]); f._body([i + 1, Pattern.pack({name = "Full", size = Vector2i(32, 32), rows = rows}).compress(FileAccess.COMPRESSION_DEFLATE)])
 	check("forty in the list", f.bodies.size() == 40); var drawn := func() -> int: return f.bodies.values().filter(func(b): return b.has("picture")).size()
 	f.step(0.0); check("unpacked and drawn in different frames", drawn.call() == 0); f.step(0.0); f.step(0.0); check("then one a frame: %d" % drawn.call(), drawn.call() == 2); await wait(1.0); check("all of them in the end", drawn.call() == 40); var usual := await _slowest(30); var u := Time.get_ticks_usec(); hud.open("tablets"); var opens := (Time.get_ticks_usec() - u) / 1000.0; var opening := await _slowest(60); var win = hud.win
 	f.on("tablets", f.heads.duplicate(true)); await frames(2); check("the same list again leaves the page as it is", hud.win == win and hud.nxt.is_empty()); var other: Array = f.heads.duplicate(true); other[3][6] = false; f.on("tablets", other); var again := await _slowest(60); check("another one does not", f.heads[3][6] == false)

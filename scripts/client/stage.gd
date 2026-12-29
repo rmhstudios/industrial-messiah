@@ -21,6 +21,39 @@ static func rich(s: Sim, level := 9, hub := true) -> void:
 	s.credits = 4.2e6; s.level = level; s.objective = Data.OBJECTIVES.size() - 1; s._cap = 6000
 	for i in s.claims.size(): s.claims[i] = true
 	s.spice.set_claims(s.claims); s.raid_t = 1e9; s.rogue_t = 1e9; s.storm_t = 1e9; s.contract_t = 1e9; s.threat = -1e9
+## A world late in the game as a host has to tell of it, for --full and tests/net.sh with FULL=1: 2500 buildings, streams that carry goods and fires
+## that burn among them, 24 shrines and their pilgrims, three chariots, both giants at work, five harvesters, 24 raiders and three serpents. What would strike somebody stays far out,
+## and there is room round the hub for eight who build.
+static func full(at: Node, s: Sim) -> void:
+	seed(7); rich(s, 12); for k in Data.ITEMS: s.glut[k] = 0.13 + hash(k) % 700 / 1000.0
+	shrines(s, 24, Vector2i(0, 62)); chariots(s); var f := s.fac; for k in Data.ITEMS: s.storage[k] = 5000
+	s.storage.ore_fe = 1000000; s.fac.load_made(range(Data.KEYS.size()).reduce(func(a, i): a[Data.KEYS[i]] = 40000 + i * 977; return a, {}))
+	var spots := []; for x in range(-120, 121, 11): for y in range(-120, 121, 3): if Vector2(x + 5, y).length() > 48.0: spots.append(Vector2i(x, y))
+	spots.sort_custom(func(a, b): return a.length_squared() < b.length_squared()); var n := 0
+	for t: Vector2i in spots:   # a wellhouse, a fire and a chest with streams between them, every fifth a ring that runs for ever, every seventh what a base has besides
+		if f.all.size() > 2440: break
+		n += 1; var l := []; for x in 10: for y in 2: l.append(t + Vector2i(x, y))
+		if l.any(func(q): return f.at(q) != null): continue
+		if n % 5 == 0:
+			for x in 20: var b := f.add("belt%d" % (n % 3 + 1), t + (Vector2i(x, 0) if x < 10 else Vector2i(19 - x, 1)), 0 if x < 9 else 1 if x == 9 else 2 if x < 19 else 3); b.item = ["plate", "ore_fe", "", "gear"][(x + n) % 4]
+		elif n % 7 == 0:
+			for q in [["turret", 0], ["wall", 3], ["solar", 5], ["wall", 9]]: f.add(q[0], t + Vector2i(q[1], 0), n & 3)
+		else:
+			f.add("port", t, 0).filter = "ore_fe"; for x in [1, 2]: f.add("belt1", t + Vector2i(x, 0), 0)
+			var b := f.add("smelter", t + Vector2i(3, 0), 0); f.set_recipe(b, "plate"); for x in [5, 6, 7]: f.add("belt1", t + Vector2i(x, 0), 0)
+			f.add("crate", t + Vector2i(8, 0), 0)
+	for i in 6: var b := f.add("reactor", Vector2i(-60 + i * 6, 126), 0); f.nat.give(b.id, Data.IDX.canned, 200)
+	harvesters(s, 5); for i in 40: s.ruins.append([["belt1", "wall", "turret", "smelter"][i % 4], Vector2i(-90 + i * 2, 100), i & 3, "", "", Vector2(i, 200)])
+	var far := []; for k in Data.GIANTS: var e := s.spawn("harvester", Data.erg_center(0) + Vector2(70.0 * far.size() - 40.0, 60), k); e.maxhp = 1e9; e.hp = 1e9; e.auto = true; e.state = "seek"; e.quiet = 1e9; far.append(e)
+	for q in VILLAGE: if s.parts.village.deck.why(q[0], Vector2i(q[1], q[2]), q[3]) == "": s.parts.village.deck.put(q[0], Vector2i(q[1], q[2]), q[3])
+	var out: Array[Sim.Ent] = []; for i in 24: out.append(s.spawn("enemy", Vector2.from_angle(i * 0.26) * 420.0, ["raider", "duelist", "gunner", "saboteur"][i % 4]))
+	for i in 3: out.append(s.spawn("worm", Vector2.from_angle(2.0 + i) * 560.0, "old" if i == 0 else ""))
+	for e in out: e.maxhp = 1e9; e.hp = 1e9; e.house = out.find(e) % 4; e.set_meta("spot", e.pos)
+	var t := Timer.new(); t.wait_time = 0.2; at.add_child(t); t.start(); t.timeout.connect(func():
+		for e in out:
+			s.ents[e.id] = e; var spot: Vector2 = e.get_meta("spot"); if e.kind == "worm": e.state = "circle"; e.t = 0.0
+			if e.pos.distance_to(spot) > 60.0: e.pos = spot)
+	s._count_buildings(); print("FULL %d buildings, %d of them belts, %d creatures, welcome %d bytes, state %d" % [f.all.size(), f.nat.belt_count(), s.ents.size(), var_to_bytes(s.welcome()).size(), var_to_bytes(s.slow_state()).size()])
 ## A finished world with full stores and nothing on the way, for --flood: the crew has only to say yes at the table.
 static func last_day(s: Sim) -> void:
 	rich(s, Data.PROPHECIES.size() - 1); home(s); s.finished = true; s.rules.plagues = false; s.psalms = {labour = 4}; for k in Data.ITEMS: s.storage[k] = 5000

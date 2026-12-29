@@ -181,11 +181,11 @@ const GAMES := {call = 20.0, soon = 3.0, set = 3.0,
 const LENT := ["young", "lent"]   ## `sub` of the serpents and harvesters of a game: nobody owns them, and no other rule sees them
 
 ## A friend on the shoulder. reach: metres to lift from. pace: times the carrier's walk. kicks, most: what frees them, presses or seconds. rest: seconds until
-## anybody may lift them again. throw: m/s ahead and up. silver, again: talents for a friend, and seconds until the same one is worth any. gone, height, fall:
+## anybody may lift them again after the first prank, twice as long after each one that follows, longest at most, until they had forgive seconds of peace. throw: m/s ahead and up. silver, again: talents for a friend, and seconds until the same one is worth any. gone, height, fall:
 ## seconds until they fall from the sky, metres they fall, and seconds that takes. tower: metres from it that still count.
 ## blame: seconds a throw is remembered for the sale. spit: m/s up at a
 ## machine's mouth. stand: seconds in a stream before one can stand up. dry: seconds after such a mouth in which no stream takes them.
-const CARRY := {reach = 2.2, pace = 0.7, help = 0.85, kicks = 6, most = 8.0, rest = 6.0, throw = Vector2(11, 6), silver = 20, again = 120.0, gone = 3.0, height = 60.0, fall = 2.5, tower = 6.0, blame = 120.0, spit = 5.0, stand = 0.5, dry = 2.0}
+const CARRY := {reach = 2.2, pace = 0.7, help = 0.85, kicks = 6, most = 8.0, rest = 6.0, longest = 96.0, forgive = 60.0, throw = Vector2(11, 6), silver = 20, again = 120.0, gone = 3.0, height = 60.0, fall = 2.5, tower = 6.0, blame = 120.0, spit = 5.0, stand = 0.5, dry = 2.0}
 ## The jawbone of an ass. reach: metres. arc: the least cosine to where the striker looks. time, hit: seconds a swing takes, and until it meets anybody. out, up: m/s of a
 ## friend. rest: seconds until any jawbone strikes the same friend again. harm, throw: damage to a raider and metres they fly, heavy: a champion. wall:
 ## damage if something stands in their way. air: seconds they fly. answer: seconds a friend's machine has to say whether they parried.

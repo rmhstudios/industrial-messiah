@@ -160,7 +160,7 @@ func _carving() -> void:
 func _tablet() -> Feature:
 	var f := w.feature("tablets"); var i := 0; f.heads = []; var friend := Sim.P.new(); friend.peer = 2; friend.name = "Tahn"; friend.pos = w.terrain.at(Vector2(0, 60)); Net.sim.players[2] = friend
 	for q in [["Smelters in a row", "Ilyra", Rect2i(8, 12, 25, 8), true, 0], ["Three crafters", "Tahn", Rect2i(12, 4, 15, 4), false, 0], ["Refinery with its ports and a canning line", "Ilyra", Rect2i(-27, -27, 16, 23), true, 2]]:
-		i += 1; var t := Pattern.take(Net.sim.fac, q[2]); t.name = q[0]; f.bodies[i] = t; f.heads.append([i, q[0], q[1], t.size.x, t.size.y, t.rows.size(), q[3], q[4]])
+		i += 1; var t := Pattern.take(Net.sim.fac, q[2]); t.name = q[0]; f.bodies[i] = t; f.heads.append([i, q[0], q[1], t.size.x, t.size.y, t.rows.size(), q[3], q[4], q[1] != "Tahn"])
 	return f
 ## The window of the chariots: 0 a chariot with many orders and a fault, 1 one that gets its first, 2 a stop, 3 before there is any, 4 a stop when there can be
 ## no more of them, 5 a full one with nowhere to unload. Its id.
@@ -723,7 +723,7 @@ func _sold() -> void:
 	var view := func(from: Vector3, to: Vector3, lens := 40.0) -> void: p.camera_owned = false; p.first_person = false; p._in = 0.0; cam.fov = lens; cam.look_at_from_position(from, to)
 	var eyes := func(on: bool, pitch: float) -> void: p.camera_owned = on; p.first_person = on; p.pitch = pitch
 	var meet := func(at: Vector2, yaw: float) -> void:
-		s.let_go(b); s.let_go(s.players[w.my_id]); p.unbind(); s.parts.carry.rest.clear(); f.rest.clear(); s.parts.carry.chain.clear(); f.chain.clear(); p.pos = w.terrain.at(at); p.vel = Vector3.ZERO; p.yaw = yaw; p.body_yaw = yaw; b.pos = w.terrain.at(at + Vector2(-sin(yaw), -cos(yaw)) * 1.4); b.yaw = yaw; b.anim = 0; w.tv.update(p.pos, 0.0); await wait.call(0.8)
+		s.let_go(b); s.let_go(s.players[w.my_id]); p.unbind(); s.parts.carry.rest.clear(); s.parts.carry.row.clear(); f.rest.clear(); s.parts.carry.chain.clear(); f.chain.clear(); p.pos = w.terrain.at(at); p.vel = Vector3.ZERO; p.yaw = yaw; p.body_yaw = yaw; b.pos = w.terrain.at(at + Vector2(-sin(yaw), -cos(yaw)) * 1.4); b.yaw = yaw; b.anim = 0; w.tv.update(p.pos, 0.0); await wait.call(0.8)
 	p.control = true; await wait.call(2.0)
 	if want.call("carry") or want.call("throw"):
 		await meet.call(c + Vector2(-6, -8), -PI * 0.5); w.ents.dress(2); w.hud.visible = true; eyes.call(true, -0.1); await wait.call(0.6); await snap.call("offer"); w.hud.visible = false; p.camera_owned = false; p.first_person = false; f.take_up(2, "lift", Data.CARRY.pace); _key(KEY_W, true); await wait.call(0.9)
@@ -799,7 +799,7 @@ func _smite() -> void:
 		RenderingServer.render_loop_enabled = true
 	var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "_%s.png" % n); print("SHOT smite ", n)
 	var view := func(from: Vector3, to: Vector3, lens := 45.0) -> void: p.camera_owned = false; p.first_person = false; p._in = 0.0; cam.fov = lens; cam.look_at_from_position(from, to)
-	var meet := func(yaw: float) -> void: p.unbind(); p.weapon = Figures.JAWBONE; p.pos = w.terrain.at(c); p.vel = Vector3.ZERO; p.yaw = yaw; p.body_yaw = yaw; p.pitch = -0.08; b.yaw = yaw + PI; b.anim = 0; air[1] = false; s.parts.jawbone._rest.clear(); s.parts.jawbone._swung.clear(); s.parts.carry.chain.clear(); s.parts.carry.rest.clear(); w.tv.update(p.pos, 0.0)
+	var meet := func(yaw: float) -> void: p.unbind(); p.weapon = Figures.JAWBONE; p.pos = w.terrain.at(c); p.vel = Vector3.ZERO; p.yaw = yaw; p.body_yaw = yaw; p.pitch = -0.08; b.yaw = yaw + PI; b.anim = 0; air[1] = false; s.parts.jawbone._rest.clear(); s.parts.jawbone._swung.clear(); s.parts.carry.chain.clear(); s.parts.carry.rest.clear(); s.parts.carry.row.clear(); w.tv.update(p.pos, 0.0)
 	for i in 3: Stage.put(s, "wall", Vector2i((c / Data.TILE).floor()) + Vector2i(4, i - 1))   # bulwarks
 	for q: Factory.B in s.fac.all.values(): if q.type == "wall" and not w.fac.all.has(q.id): w.placed([q.id, q.type, q.pos, q.rot, q.hp, "", ""], false)
 	await step.call(1.5); var f := w.feature("jawbone")

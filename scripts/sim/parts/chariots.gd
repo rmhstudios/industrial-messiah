@@ -62,7 +62,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"chariot_name": c.name = free_name([named(x, c.name)], _names(list, c))
 		"chariot_orders": if x is Array: _order(c, x)
 		"chariot_cart": if x is int: _cart(p, c, signi(x))
-		"chariot_away": sell(c); s.toast("%s was sent away" % c.name, "info")
+		"chariot_away": sell(c); s.toast("%s sent %s away" % [p.name, c.name])
 		"chariot_ride": if x is int and x >= 0 and (x < c.carts * 2 or x == REINS): _ride(p, c, e, x)
 		"chariot_pull": if p.on == c.id and p.seat == REINS and a.size() > 2 and (x is float or x is int) and a[2] is int: s.fac.rails.pull(c.id, x, a[2])
 		"chariot_hit": if x is bool and x: _run_over(p, c, e)

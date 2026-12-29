@@ -155,6 +155,8 @@ Movement never shares a channel with reliable messages: a lost request would hol
 
 **Standing still** for up to 20 s costs nobody the game, on either side (`Net.PATIENCE`). ENet by itself gives up after 5 s on a good line and does not tell the one it gave up. A line that is really dead is noticed after 21 to 40 s, as measured: ENet looks at the clock only when it sends something again.
 
+**Nothing is held back** (`Net._be_patient`). When the round trip gets longer than it was, ENet by itself throws away up to 31 of 32 unreliable packets before they are sent, for up to 20 s at a time. We switch that off on both sides. With 8 guests on 256 kbit/s each, people used to stand still for more than 250 ms 97 times in four runs of `tests/net.sh`, now once, and orders arrive no later. The price is paid on a line that is really too narrow: 8 guests need about 215 kbit/s each, and at 128 none of them gets into the world any more, where 6 of 8 did before.
+
 **Leaving.** A guest says goodbye and waits until the host has heard it, at most half a second (`Net._goodbye`), so a lost packet does not leave them standing there. That goes for *Leave planet*, *Quit*, a closed window and a game that is told to end (`NativeEnd`: Ctrl+C, a closed terminal, SIGTERM on Linux and Mac, Ctrl+C and a closed console on Windows, which gives us 4 s). While the world is built it waits for that. The same signal again within a second counts as one, because `timeout` and a closing terminal send it twice. A later one ends the game at once, without a goodbye or a save. A game started with `nohup` goes on when its terminal closes. Only a crash, a killed game or a dead line are left to be found out by silence.
 
 **The host is silent.** Something comes from it many times a second. After 3 s without a word the guest reads that the host does not answer (`Net.unanswered`), until the next word. It counts from the first `state` on, so not while the world is built. A host cannot pause while others are there: `Net.halt` is for who plays alone.
@@ -225,7 +227,7 @@ Whoever joins during the hush gets the old world and seconds later the new one. 
 
 ## Testing
 
-`tests/feel.sh`, `tests/net.sh` and `tests/voice.sh` run through `tools/lag_proxy.py`, which delays, shuffles and drops packets. Default: 150 ms ping, uneven, 2 % lost. Change it with `LAG`, `JITTER` and `LOSS`.
+`tests/feel.sh`, `tests/net.sh` and `tests/voice.sh` run through `tools/lag_proxy.py`, which delays, shuffles and drops packets. Default: 150 ms ping, uneven, 2 % lost. Change it with `LAG`, `JITTER` and `LOSS`. `KBIT=256` makes the line of every client that narrow, each way, with a queue of `QUEUE` (300) ms.
 
 - `tests/feel.sh`: how long actions take and how evenly others move. Before clients were trusted: 13 % stuttering frames and 200 to 225 ms per action. Now: 1 to 2 % and none.
 - `tests/voice.sh`: one speaks, two listen, one has voices off, one floods the host.

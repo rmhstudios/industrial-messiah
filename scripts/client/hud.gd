@@ -405,6 +405,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_F12: command("picture")
 		_: var a := Pad.extra(e.physical_keycode, true); if a != "": command(a)
 func command(a: String) -> bool:
+	if still and not a in ["chat", "tongue", "talk", "vote", "bare", "picture"]: return true   # no window lies on the question
 	match a:
 		"build" when w.player.idle() and tab != "build": pass   # nobody there to put it up
 		"stores" when w.feature("flood").sits(): toggle("flood")

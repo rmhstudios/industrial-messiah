@@ -51,8 +51,9 @@ func tool() -> int:
 	return _work if weapon == 2 else weapon
 ## A short movement of the hands for something that happens at once.
 func gesture(a: int) -> void: doing = a; do_t = 0.36 if a == Figures.PLACE else 0.48; if anim & 31 == a and w.ents.people.has(w.my_id): w.figs.nat.restart(w.ents.people[w.my_id].fig)
-## Fallen, or in a belly: nothing is taken up, begun or chosen. What a feature offers meanwhile is its own.
-func idle() -> bool: return dead or within
+var shut := false            ## the door of the ark has fallen to: until the new land there is only the bench, the talk and the question
+## Fallen, in a belly or behind that door: nothing is taken up, begun or chosen. What a feature offers meanwhile is its own.
+func idle() -> bool: return dead or within or shut
 func hands() -> bool: return able() and not w.full()
 ## The same, whatever is in your hands.
 func able() -> bool: return _afoot() and not bound and not swims
@@ -100,7 +101,7 @@ func _unhandled_input(e: InputEvent) -> void:
 const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant", "lifter", "overview", "jump", "roll"]
 func _take(q: int) -> void: if not idle(): weapon = q
 func command(a: String) -> void:
-	if a in DEEDS and idle(): return
+	if a in DEEDS and idle() or shut and a != "vote": return
 	match a:
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
 		"swap": if hands(): var l := [0, 1, 2, Figures.JAWBONE]; weapon = l[(l.find(weapon) + 1) % (4 if w.has_gear("jawbone") else 3)]; Sfx.play("draw" if weapon == 1 else "cloth", pos)
@@ -225,9 +226,10 @@ func fall() -> void:
 
 ## Everything below happens here first. The host is told, and only speaks up if it disagrees.
 func _use() -> void:
+	if shut: return
 	var f: Feature = w.feature(target.get("by", "")); if f and f.use(target): _kept["use"] = f; return
 	f = w.feature("games"); if f and f.playing(): f.use({}); _kept["use"] = f; return
-	if dead: return
+	if idle(): return
 	if vehicle and w.ents.view.get(vehicle, {}).get("sub", "") in Data.GIANTS and w.ents.high(w.ents.view[vehicle]) > 1.0: return
 	if vehicle and w.ents.view.get(vehicle, {}).get("kind", "") == "airlifter":
 		var e: Dictionary = w.ents.view[vehicle]; var g: Dictionary = w.ents.beneath(e)
@@ -408,7 +410,7 @@ func be_held(what: int, place: int, at: Vector3) -> void:
 	unbind(); _rel = Vector3.INF; if what == 0: on = 0; seat = 0; hop(at); vel = Vector3.ZERO; grounded = false; return
 	if vehicle: enter(0, vpos, vyaw)
 	if worm: ride(0)
-	set_build(""); pad_let_go(); on = what; seat = place; target = {}
+	set_build(""); pad_let_go(); on = what; seat = place; target = {}; swims = false
 	act = 0; _due = -1.0; do_t = 0.0; kneel_t = 0.0; dodge_t = 0.0; _stake = Vector2i(9999, 0); launched = false
 ## Climbing on or off by yourself: shows it at once, sends the request, then asks the host how things stand. So a feature that refuses
 ## need not say so. `sat`: it has agreed. `at` is where you stand afterwards when getting off.
@@ -507,7 +509,7 @@ func _beside(near := 6.0) -> Vector3:
 func _half(id: int) -> float: var sub: String = w.ents.view.get(id, {}).get("sub", ""); return Data.GIANTS[sub].half.x if Data.GIANTS.has(sub) else 4.0
 func enter(id: int, at: Vector2, yw: float) -> void:
 	var old := vehicle; Sfx.play("hatch", pos); unbind()
-	if id: w.ents.set_down(); vehicle = id; vpos = at; vyaw = yw; yaw = yw; vspd = 0.0; dig = false; vy = w.terrain.height(at.x, at.y); w.ents.ride.take(at, yw, vy); set_build("")
+	if id: w.ents.set_down(); swims = false; vehicle = id; vpos = at; vyaw = yw; yaw = yw; vspd = 0.0; dig = false; vy = w.terrain.height(at.x, at.y); w.ents.ride.take(at, yw, vy); set_build("")
 	else:
 		pos = _beside(_half(old) + 2.0); pos.y = _shore(pos) + (maxf(0.0, vy - maxf(w.terrain.height(vpos.x, vpos.y), w.fac.water)) if vy > 1.0 else 0.0); vehicle = 0; vel = Vector3.ZERO; grounded = false
 	if id == 0: w.ents.release(old)
@@ -540,7 +542,7 @@ func tick(dt: float) -> void:
 ## Whoever seeks has nothing but their own eyes: from above or behind they would look over every wall. Asked, never kept: what you chose stays
 ## as it is and is back the moment the game is gone, however it went.
 func only_eyes() -> bool: var f: Feature = w.feature("games") if w else null; return f != null and f.seeks()
-func _away(k: float) -> void: if not only_eyes(): dist = clampf(dist * k, 2.2, 60.0)
+func _away(k: float) -> void: if not only_eyes() and not shut: dist = clampf(dist * k, 2.2, 60.0)
 ## From your own eyes or from behind: on foot and in the saddle or seat are remembered apart.
 func seeing() -> bool: return within or only_eyes() or (Settings.v.cab if vehicle or worm else first_person)
 func see(own: bool) -> void:

@@ -75,13 +75,13 @@ func _rise(dt: float) -> void:
 	w.fac.water = _shown; w.garden.lift(_shown); w.ents.worms.sea(_shown - LIE); w.ents.ride.sea(_shown); ship.swim(dt, _shown)
 func _dry() -> void:
 	if w.fac.water == -INF: return
-	hold.leave(); w.hud.still = false; _shut = 0.0; _going = false; _lid.visible = false; w.fac.water = -INF; w.garden.lift(w.terrain.level); w.ents.worms.sea(-INF); w.ents.ride.sea(-INF); ship.gone(); have = {}; rows = []; willing = []; offer = []; _mine = []; _id = 0
+	hold.leave(); w.hud.still = false; w.player.shut = false; w.sky.deep = 0.0; _shut = 0.0; _going = false; _lid.visible = false; w.fac.water = -INF; w.garden.lift(w.terrain.level); w.ents.worms.sea(-INF); w.ents.ride.sea(-INF); ship.gone(); have = {}; rows = []; willing = []; offer = []; _mine = []; _id = 0
 func step(dt: float) -> void:
 	clock += dt
 	rain.step(dt, 0.0 if not now in [Flood.RAIN, Flood.DARK] else 0.4 + 0.6 * smoothstep(5.0, 60.0, t) if now == Flood.RAIN else 1.0, 3.0, hold.in_)
 	if _table: var q: Node3D = _table.get_node_or_null("water"); if q: q.position.y = _still_ + sin(clock * 0.9) * 0.02
 	if now == Flood.NONE: return
-	var was := t; t += dt * hurry; _rise(dt); _inside(dt, was)
+	var was := t; t += dt * hurry; w.sky.deep = smoothstep(0.0, F.rise[-2][0], t) if now == Flood.RAIN else 1.0; _rise(dt); _inside(dt, was)
 
 # ---------------------------------------------------------------- the door is shut
 ## A lid closes over the picture, behind it you come to your bench in the hold, and at the end the light of the new land takes its place. `Crossing` keeps
@@ -90,7 +90,7 @@ const CLOSE := 1.2   ## seconds: the great door falls to
 var _lid := ColorRect.new(); var _shut := 0.0; var _going := false; var _vows := []   ## _vows: the covenants there are to choose from
 func _down() -> void:
 	if _going or hold.in_: return
-	_going = true; w.hud.still = true; if w.hud.win: w.hud.close()
+	_going = true; w.hud.still = true; w.player.shut = true; if w.hud.win: w.hud.close()
 	if now <= Flood.DARK and t < 5.0 or now == Flood.RAIN: Sfx.play("ark_door")
 func _inside(dt: float, was: float) -> void:
 	var p := w.player

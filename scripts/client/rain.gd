@@ -2,7 +2,7 @@ class_name Rain
 extends MultiMeshInstance3D
 ## Rain round the eye and what the sky does with it: `now` 0 to 1. Costs nothing while there is none. The streaks fall in shaders/rain.gdshader.
 
-const MANY := 4200
+const MANY := 4200; const SWELL := 1.8   ## seconds a far lightning is in the clouds
 var w: World; var now := 0.0; var mat := ShaderMaterial.new(); var _dry := 0.0; var _next := 24.0; var _bolt := -9.0; var _t := 0.0
 func _init(world: World) -> void:
 	w = world; mat.shader = load("res://shaders/rain.gdshader"); var q := QuadMesh.new(); q.size = Vector2.ONE; q.material = mat; multimesh = MultiMesh.new(); multimesh.transform_format = MultiMesh.TRANSFORM_3D; multimesh.mesh = q; multimesh.instance_count = MANY
@@ -17,6 +17,6 @@ func step(dt: float, want: float, quick: float, far := false) -> void:
 	multimesh.visible_instance_count = int(MANY * clampf(Settings.v.particles, 0.35, 1.0)); mat.set_shader_parameter("amount", now); mat.set_shader_parameter("dry", _dry)
 	Sfx.rain = Vector2(0.0, now) if far else Vector2(now * (0.35 if roof else 0.7), now * 0.5 if roof else 0.0); _t += dt
 	if want > 0.0 and _t > _next: _bolt = _t; _next = _t + randf_range(40.0, 90.0)
-	var s := _t - _bolt; if s < 1.4 and not far: w.sky.flash = now * (exp(-s * 9.0) + 0.7 * exp(-absf(s - 0.24) * 14.0))   # sheet lightning: one flash and its echo
+	var s := _t - _bolt; if s < SWELL and not far: w.sky.flash = now * 0.6 * smoothstep(0.0, 0.45, s) * (1.0 - smoothstep(0.5, SWELL, s))   # sheet lightning: one soft swell of light, for nothing here may flicker
 	if s < 8.0 and s - dt < (2.6 if not far else 0.0) and s >= (2.6 if not far else 0.0): Sfx.play("thunder", null, 0.45 if far else 0.8)
 func stop() -> void: now = 0.0; visible = false; w.sky.rain = 0.0; w.sky.flash = 0.0; w.garden.wet(0.0); Sfx.rain = Vector2.ZERO

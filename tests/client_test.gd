@@ -466,16 +466,16 @@ func behind_(h: Array, far: float) -> void:
 	var p: Player = h[3]; var x: Transform3D = h[0].ents.view[h[2].id].node.transform; var tie := x * Deck.LADDER; var yaw := x.basis.get_euler().y; var q := Deck.LADDER; while q.z > 20.0 and tie.y < h[0].terrain.height(tie.x, tie.z): q.z -= 0.2; q.y = Deck.stair_y(q); tie = x * q
 	p.pos = tie + Vector3(sin(yaw), 0, cos(yaw)) * far; p.pos.y = h[0].terrain.height(p.pos.x, p.pos.z); p.vel = Vector3.ZERO; p.grounded = true; p.yaw = yaw; h[5]._shy = 0.0; h[4].pos = p.pos
 ## Up onto the stair and down to the ground again by walking forwards. `next` lets time pass. -> "" or what went wrong.
-func climb_(h: Array, to: Array, next: Callable, most: int) -> String:
+func climb_(h: Array, to: Array, next: Callable, most: int, by := 0.025) -> String:
 	var w: World = h[0]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var f = h[5]; var last := p.pos; var jump := 0.0; var deep := 0.0; var n := 0; key_(KEY_W, true)
-	while n < most and not (p.on == e.id and f.q.z < 36.0 and p.grounded and not f.hangs()): last = p.pos; var dt := minf(get_process_delta_time(), 0.05) if w.is_processing() else 0.025; await next.call(); n += 1; jump = maxf(jump, p.pos.distance_to(last) - 10.0 * dt); deep = maxf(deep, w.terrain.height(p.pos.x, p.pos.z) - p.pos.y)
+	while n < most and not (p.on == e.id and f.q.z < 36.0 and p.grounded and not f.hangs()): last = p.pos; var dt := minf(get_process_delta_time(), 0.05) if w.is_processing() else by; await next.call(); n += 1; jump = maxf(jump, p.pos.distance_to(last) - 10.0 * dt); deep = maxf(deep, w.terrain.height(p.pos.x, p.pos.z) - p.pos.y)
 	if n >= most: return "not up: on %d, %s, gap %.1f" % [p.on, f.q if p.on else on_(w, e, p.pos), f._gap()]
 	if h[4].on != e.id: return "the host does not know"
 	if absf(p.pos.y - (w.ents.view[e.id].node.transform * Vector3(f.q.x, f._floor(f.q), f.q.z)).y) > 0.7: return "not on the stair"
 	p.yaw += PI; n = 0
-	while n < most and not (p.on == 0 and p.grounded): last = p.pos; var dt := minf(get_process_delta_time(), 0.05) if w.is_processing() else 0.025; await next.call(); n += 1; jump = maxf(jump, p.pos.distance_to(last) - 10.0 * dt); deep = maxf(deep, w.terrain.height(p.pos.x, p.pos.z) - p.pos.y)
+	while n < most and not (p.on == 0 and p.grounded): last = p.pos; var dt := minf(get_process_delta_time(), 0.05) if w.is_processing() else by; await next.call(); n += 1; jump = maxf(jump, p.pos.distance_to(last) - 10.0 * dt); deep = maxf(deep, w.terrain.height(p.pos.x, p.pos.z) - p.pos.y)
 	if n >= most: return "not down: %s, gap %.1f" % [f.q, f._gap()]
-	for i in 12: await next.call()
+	for i in roundi(0.3 / by): await next.call()
 	key_(KEY_W, false); if p.on or h[4].on: return "up again"
 	return "" if jump < 0.2 and deep < 0.6 and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 0.3 else "jump %.2f, %.2f under the ground, at last %.2f over it" % [jump, deep, p.pos.y - w.terrain.height(p.pos.x, p.pos.z)]
 ## Wherever it can stand, on the plateau and in the fields, one walks up from the ground and down to it. 240 places, as fast as the machine counts.
@@ -497,6 +497,15 @@ func ladders_(fields: bool) -> void:
 		if no == "" and (end > maxf(gap, 0.0) + 0.05 or gap > 0.8 and end < minf(gap, 44.0) - 0.45 or gap <= 0.8 and f.rungs.visible): no = "%.2f of %.2f m" % [end, gap]
 		if no != "": bad.append([to, no])
 	key_(KEY_SHIFT, false); ok(bad.is_empty(), "%d of 12, first: %s" % [bad.size(), bad.slice(0, 4)]); leave(w)
+## A picture that takes a tenth to a third of a second, in which one runs over the last step: what is left of its time counts on the ladder, not
+## all of it once more, and nobody leaps down there.
+func test_deck_ladder_slow() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var p: Player = h[3]; w.set_process(false); w.player.set_process(false); w.ents.set_process(false); var bad := []; await frames(1); key_(KEY_SHIFT, true)
+	for to: Array in stands_(h[1], 8, true, 21): for dt: float in [0.1, 0.3]: for k in 8:
+		var i := [0]; var next := func() -> void: i[0] += 1; var t := 0.004 * k + 0.004 if i[0] % 5 == 0 else dt; Net.sim.time += t; p.tick(t)   # now and then a short one, so that the last step is met at every spot
+		key_(KEY_W, false); set_(h, to); behind_(h, 4.0); key_(KEY_W, true); Input.flush_buffered_events(); h[5]._follow(w.ents.view[h[2].id])
+		var no: String = await climb_(h, to, next, 1200, 0.05); if no != "": bad.append([to, dt, no])   # nobody moves on by more than 0.05 s in one picture
+	key_(KEY_SHIFT, false); ok(bad.is_empty(), "%d of 128, first: %s" % [bad.size(), bad.slice(0, 4)]); w.set_process(true); leave(w)
 func test_deck_ladder_rock() -> void: await ladders_(false)
 func test_deck_ladder_fields() -> void: await ladders_(true)
 ## On a slope the host has a friend on deck, stair and ladder where you see them, also while it drives and turns: what is offered is granted.

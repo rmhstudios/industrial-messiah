@@ -183,7 +183,8 @@ func walk(dt: float) -> void:
 	if flown: p.vel.y -= Player.G * dt
 	else: p._stride(dt, wd, p._best(sneak), Deck.stair_y(q + way) - q.y)
 	var v := p.vel.rotated(Vector3.UP, -yaw); var free := _go((Vector3(v.x, 0, v.z) + Deck.slides(q)) * dt); if flown: p.vel = (v * free).rotated(Vector3.UP, yaw); p.ground_speed = Vector2(v.x, v.z).length()
-	if not flown and p.grounded and p.vel.y <= 0.0 and way.z > 0.1 and q.z > Deck.STAIR[0].x and Deck._strip(q) and _lies() and _gap() > SHORT: _low = 0.0; _hold_on(0.0); _climb(dt); return
+	if not flown and p.grounded and p.vel.y <= 0.0 and way.z > 0.1 and q.z > Deck.STAIR[0].x and Deck._strip(q) and _lies() and _gap() > SHORT:   # over the last step: only what is left of this picture's time counts on the ladder
+		var left := clampf((q.z - Deck.STAIR[0].x) / maxf(v.z, 0.1), 0.0, dt); q.z = Deck.STAIR[0].x; q.y = Deck.STAIR[0].y; _low = 0.0; _hold_on(0.0); _climb(left); return
 	q.y += p.vel.y * dt; var f := _floor(q); var there := _is * Vector3(q.x, maxf(f, -50.0), q.z)
 	if flown:
 		p._roll_on(dt); if q.y <= f: q.y = f; p.pos = there; p._alight()

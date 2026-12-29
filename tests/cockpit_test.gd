@@ -572,6 +572,14 @@ func test_tablet_page() -> void:
 	var gone := func() -> Array: return w.hud.win.find_children("*", "Button", true, false).filter(func(b): return b.text == "Erase").map(func(b): return b.disabled)
 	tell.call([false, true]); w.hud.open("tablets"); r.go.call(0.3); ok(gone.call() == [false, true], "the newest first, and hers: %s" % [gone.call()]); tell.call([true, true]); r.go.call(0.3); ok(gone.call() == [false, false], "Ann is gone, and you have the hour: %s" % [gone.call()])
 	w.hud.close(); _leave(r); w.queue_free(); await get_tree().process_frame
+## Why it is over, by what a guest can know: ENet reports a host that closes and a line that died alike.
+func test_why_over() -> void:
+	var n: Node = load("res://scripts/net.gd").new(); var t := Time.get_ticks_msec(); var P: int = n.PATIENCE; var closed := "The host closed the session"; var lost := "The line to the host was lost"
+	var when := func(heard: int, frame: int, stood := 0, woke := 0) -> String: t = Time.get_ticks_msec(); n._heard = t - heard; n._frame = t - frame; n._stood = stood; n._woke = t - woke; return n._why_over()
+	ok(when.call(30, 16) == closed, "heard a moment ago: they closed it"); ok(when.call(9000, 16) == closed, "their game stood still a while and then they closed it"); ok(when.call(P + 5000, 16) == lost, "silent as long as a line may be: %s" % when.call(P + 5000, 16))
+	ok(when.call(31000, 31000) == "Your game stood still for 31 seconds. " + lost, "we stood still, and it is over at once: %s" % when.call(31000, 31000)); ok(when.call(26000, 16, 45000, 26000) == "Your game stood still for 45 seconds. " + lost, "or only when nobody has answered since: %s" % when.call(26000, 16, 45000, 26000)); ok(when.call(3000, 3000) == closed, "a hitch is no reason")
+	# what was still on its way is no answer, what comes later is
+	n._frame = Time.get_ticks_msec() - 25000; n._look_back(); n._word(); ok(n._stood > 24000, "read just after: %d" % n._stood); n._woke -= 2100; n._word(); ok(n._stood == 0 and n._why_over() == closed, "they are still there, and then they close"); n.free()
 ## The dye and friends: a body that is not your own takes no colour, whoever hangs on you is not in your eye, and what hangs before you is put away.
 func test_carry_dye() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var f: Feature = r.f; var dye: Feature = w.feature("dye"); var t: Feature = w.feature("tablets"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true

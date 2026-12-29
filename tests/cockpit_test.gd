@@ -132,6 +132,21 @@ func _guest(port: int, name_: String, id: String, word := "") -> Array:
 	var g: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Guest_%d" % get_child_count(); add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); g.name = "Net"; hall.add_child(g); g.my_name = name_; g.who = id; g.key = word
 	var said := [""]; g.message.connect(func(m, _d): if m == "welcome": said[0] = "in"); g.failed.connect(func(t): said[0] = t); g.join("127.0.0.1", port); var end := Time.get_ticks_msec() + 6000; while said[0] == "" and Time.get_ticks_msec() < end: await get_tree().process_frame
 	return [g, said[0]]
+class Slow_ extends Node:
+	var ms := 10
+	func _process(_dt: float) -> void: OS.delay_msec(ms)
+## A calm line that gets slower is no reason to keep quiet: ENet would throw away nearly every snapshot for seconds, see `Net._be_patient`.
+func test_uneven() -> void:
+	var was: bool = Settings.temp; Settings.temp = true; var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Uneven"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "uneven"}, true, p), ok)
+	var slow := Slow_.new(); add_child(slow)   # every picture takes as long, so the round trip does: from the first word on, by which ENet judges the rest
+	var a: Node = (await _guest(port, "Asher", "00000000000000aa"))[0]; var ia: int = a.my_id(); var came := [0]; a.swift.connect(func(id, _b): came[0] += int(id == "test")); var sent := 0; var n := 0; var low := [32, 32]; var heard := 0; var p: Sim.P = host.sim.players[ia]; var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() < t0 + 6000:
+		n += 1; slow.ms = 10 if Time.get_ticks_msec() < t0 + 1000 else 45; host._swift.rpc_id(ia, "test", PackedByteArray([1])); sent += 1; a.send_state([Vector3(3, 0, 0), 0.0, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, float(n), 0, 0.0]); await get_tree().process_frame
+		heard += int(p.stamp > 0.0); p.stamp = 0.0
+		for i in 2: low[i] = mini(low[i], int(([host, a][i].multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer([ia, 1][i]).get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE)))
+	for i in 10: await get_tree().process_frame
+	ok(low == [32, 32], "neither side slows down: %s of 32" % [low]); ok(came[0] > sent * 0.95, "the guest gets what the host sends: %d of %d" % [came[0], sent]); ok(heard > n * 0.9, "and the host where the guest is: %d of %d" % [heard, n])
+	slow.free(); host.stop(); a.stop(); a.get_parent().free(); hall.free(); Settings.temp = was
 func test_full() -> void:
 	var was: bool = Settings.temp; Settings.temp = true
 	for word in ["", "manna"]:

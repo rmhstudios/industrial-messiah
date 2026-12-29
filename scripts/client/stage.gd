@@ -109,6 +109,13 @@ static func city(s: Sim) -> void:
 	for r in 12: for x in 14:
 		var p := Vector2i(-110 + x * 4 + (r % 2) * 60, 40 + r * 7); var b := put(s, "smelter", p, 1); if b: belt(s, "belt2", p + Vector2i(1, -3), p + Vector2i(1, -1)); belt(s, "belt2", p + Vector2i(1, 2), p + Vector2i(1, 3))
 	for r in 12: belt(s, "belt3", Vector2i(-50, 124 + r), Vector2i(50, 124 + r)); s.fac.give(s.fac.at(Vector2i(-50, 124 + r)), "plate", 1) if s.fac.has_method("give") else null
+## What a host would tell of beasts that stand where the picture wants them, see NativeHerd.rows. l: [[kind, place, yaw, gait, metres a second, height over the ground]].
+static func beasts(t: float, l: Array) -> PackedByteArray:
+	var r := PackedByteArray(); r.resize(4 + l.size() * 10); r.encode_u32(0, roundi(t * 1000.0))
+	for i in l.size():
+		var q: Array = l[i]; var at: Vector2 = q[1] - Vector2(sin(q[2]), cos(q[2])) * float(q[4]) * t; var k := 4 + i * 10; r.encode_u16(k, i + 1); r[k + 2] = Beasts.KINDS.find(q[0])
+		r.encode_u16(k + 3, roundi((at.x + 1024.0) * 32.0)); r.encode_u16(k + 5, roundi((at.y + 1024.0) * 32.0)); r[k + 7] = posmod(roundi(q[2] / TAU * 256.0), 256); r[k + 8] = q[3]; r[k + 9] = roundi(q[5] * 10.0)
+	return r
 const LOOP := Vector2i(18, -60)   ## the first corner of the golden track of `chariots`, on the plateau where it begins to fall
 ## A golden track with every kind of piece, two stops, five lamps and three chariots. The first has only one cart and waits for somebody at
 ## its reins, the second runs from stop to stop, the third burns low on a track of its own.

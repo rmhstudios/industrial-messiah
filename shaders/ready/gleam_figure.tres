@@ -25,6 +25,7 @@ shader_parameter/joint = 0
 shader_parameter/macro = 1.0
 shader_parameter/glow = Color(0, 0, 0, 1)
 shader_parameter/glow_power = 0.0
+shader_parameter/moon = 0.0
 shader_parameter/anim = 0
 shader_parameter/chevrons = false
 shader_parameter/light = false

@@ -3,7 +3,7 @@ extends CompositorEffect
 ## The GPU half: one TLAS rebuild, one trace dispatch, temporal filter, wavelet blur, composite.
 ## On a Mac the first two happen in MacRays, one frame late. See "On a Mac" in docs/RENDERING.md.
 
-var layer := {"terrain": 2, "person/": 4}   ## what turns or sways is 8, the rest is 1. See raygen.txt
+var layer := {"terrain": 2, "person/": 4}   ## what turns or sways is 8, beasts are 16, the rest is 1. See raygen.txt
 var rd: RenderingDevice; var level := 1; var half := true; var cells := {}; var order: Array = []; var fresh := {}   ## cells: name -> instances. fresh: name -> [[mesh, transform], ...] waiting to replace them
 var reset := true; var static_dirty := true; var mats: Array = []; var first := {}; var geos := {}; var _dy: Array = []; var _sky := {}; var mx := Mutex.new(); var ready := false; var failed := ""
 var pos_b := PackedByteArray(); var nrm_b := PackedByteArray(); var idx_b := PackedByteArray(); var blas := {}; var tlas: RID; var pipe: RID; var sbt: RID; var hr := 0; var sh := {}; var cp := {}; var bufs := {}; var tex := {}; var size := Vector2i.ZERO; var frame := 0; var flip := 0; var prev := Transform3D.IDENTITY; var samp: RID; var near: RID; var inst: Array[RDAccelerationStructureInstance] = []; var n_static := 0; var near_far := Vector2(0.08, 4200.0)

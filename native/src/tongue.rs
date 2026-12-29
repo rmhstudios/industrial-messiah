@@ -53,8 +53,12 @@ impl Dice {
         self.0 ^= self.0 << 5;
         self.0
     }
-    fn roll(&mut self) -> f32 {
+    pub fn roll(&mut self) -> f32 {
         (self.next() >> 8) as f32 / 16777216.0
+    }
+    /// 0 to n - 1.
+    pub fn roll_to(&mut self, n: usize) -> usize {
+        ((self.roll() * n as f32) as usize).min(n - 1)
     }
     pub fn noise(&mut self) -> f32 {
         (self.roll() + self.roll() + self.roll() - 1.5) * 2.0

@@ -31,6 +31,8 @@ impl Dice {
 }
 /// Waves that never line up: where one kind of flower ends and the next begins.
 fn drift(x: f32, z: f32) -> f32 { (x * 0.11).sin() * (z * 0.13 + 1.0).sin() + (x * 0.031 + z * 0.027).sin() }
+/// Where lilies stand close together, and a step around it.
+pub fn bed(x: f32, z: f32) -> bool { drift(x, z).abs() > 0.62 }
 pub fn sample(m: &[f32], x: f32, z: f32) -> f32 {
     let fx = ((x + HALF) / CELL - 0.5).clamp(0.0, W as f32 - 1.001); let fz = ((z + HALF) / CELL - 0.5).clamp(0.0, W as f32 - 1.001); let (i, j) = (fx as usize, fz as usize); let (a, b) = (fx - i as f32, fz - j as f32); let k = j * W + i;
     (m[k] * (1.0 - a) + m[k + 1] * a) * (1.0 - b) + (m[k + W] * (1.0 - a) + m[k + W + 1] * a) * b

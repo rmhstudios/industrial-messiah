@@ -7,7 +7,7 @@ uniform float glow_power = 0.0; uniform vec4 glow : source_color = vec4(0.0); un
 uniform int form = 0;          // 0 as it is, 1 grass, 2 crown, 3 flower: every plant picks its own colour, 4 bark
 uniform float heart = 3.0;     // height of the middle of a crown
 instance uniform vec4 span = vec4(0.0, 0.0, 9000.0, 9999.0);   // metres: grows in between the first two, shrinks away between the last two. So nothing ever pops up
-uniform vec4 push[8]; uniform int push_n = 0;   // who wades through: x, y, z, reach
+uniform vec4 push[12]; uniform int push_n = 0;   // who wades through: x, y, z, reach
 uniform vec4 bow[6]; uniform vec4 bow_d[6]; uniform int bow_n = 0;   // who trees make way for: x, z, half its width, half its length. bow_d: the way it faces
 uniform vec4 shook[8]; uniform int shook_n = 0;   // trees that tremble: x, z, how far, seconds since
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable; global uniform float storm; global uniform float rays;

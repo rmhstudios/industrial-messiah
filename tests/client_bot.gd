@@ -157,14 +157,24 @@ func opening() -> bool:
 ## `--bot play` is a new player: nothing is given to it, it does what the card says and walks where the marker points.
 ## Prints how long each step took and what it had to wait for. With `--out DIR` it leaves a save at the start of every step.
 func play() -> bool:
-	var s := Net.sim; var p := w.player; var ok := true; await wait(0.5); var last := t; var total := t
+	var s := Net.sim; var p := w.player; var ok := true; await wait(0.5); var last := t; var total := t; var tm := Timer.new(); add_child(tm); tm.timeout.connect(_meet); tm.start(1.0)
 	while s.objective <= Data.step("stake"):
 		var o := s.objective; var id: String = Data.OBJECTIVES[o].id; var g: Array = w.hud.goal(); if out: _keep(id)
 		var m := Callable(self, "_do_" + id); await m.call(g); var done := await until(func(): return s.objective > o, 900.0)
 		ok = step("%-15s %5.0f s   plates %d wire %d gears %d talents %.0f manna taken %.0f rank %d power %d/%d" % [id, t - last, s.storage.get("plate", 0), s.storage.get("wire", 0), s.storage.get("gear", 0), s.credits, s.spice.extracted, s.level, s.fac.draw, s.fac.gen], done) and ok; last = t
 		if not done: note("the card says: %s   player at %s, stuck machines %s" % [Data.OBJECTIVES[o].text, p.p2(), w.stuck.keys().map(func(k): return [w.fac.all[k].type, w.fac.all[k].pos, w.stuck[k]])]); note(" ".join(w.fac.all.values().filter(func(b): return not b.type.begins_with("belt") or b.pos.x in [13, 14, 15] and b.pos.y > 14).map(func(b): return "%s%s/%d" % [b.type, b.pos, b.rot]))); break
 		await wait(1.5)
-	note("%.1f minutes in all" % ((t - total) / 60.0)); return ok
+	note("%.1f minutes in all" % ((t - total) / 60.0)); var early := _met.values().filter(func(q): return q[0] - total < 600.0).size()
+	ok = step("%d beasts within %d m in the first ten minutes, %d in all, %d of them of %d kinds near enough to be named" % [early, Data.HERD.near, _met.size(), _met.values().filter(func(q): return q[1] >= 0.0).size(), _kinds.size()], early > 0) and ok
+	var first: float = _met.values().reduce(func(m, q): return minf(m, q[1]) if q[1] >= 0.0 else m, INF) - total; ok = step("the first of them near enough after %.0f s, in ten minutes at the most" % first, first < 600.0) and ok; return ok
+## The beasts that came near the player: number -> [when the first time, when E would have asked for a name, or -1].
+var _met := {}; var _kinds := {}
+func _meet() -> void:
+	var part: Beasts = Net.sim.parts.beasts; if part.herd == null: return
+	for far: float in [Data.HERD.near, Data.HERD.name]:
+		for id in part.herd.near(w.player.p2(), far):
+			var q: Array = _met.get_or_add(id, [t, -1.0]); if far == Data.HERD.name and q[1] < 0.0: q[1] = t
+			if far == Data.HERD.name: _kinds[int(part.herd.row(id)[0])] = true
 func _keep(id: String) -> void: DirAccess.make_dir_recursive_absolute(out); var f := FileAccess.open(out + "/" + id + ".step", FileAccess.WRITE); f.store_var([Net.sim.to_save(), w.player.pos, w.player.yaw])
 func have(cost: Dictionary, n := 1) -> void:
 	var t0 := t; await until(func(): return w.cant_afford(cost, n) == "", 600.0); if t - t0 > 3.0: note("        waited %.0f s for %s" % [t - t0, cost])
@@ -408,6 +418,7 @@ func wing_driver() -> bool:
 	ok = step("carried for %.0f s, up to %.0f m high" % [t - t0, top], top > 15.0 and t - t0 > 5.0) and ok; ok = step("hangs %.2f m off the hooks at most, rider %.2f m from the hull, largest step %.1f m" % [most, gap, jump], most < 0.5 and gap < 1.5 and jump < 6.0) and ok
 	await wait(1.0); ok = step("still at the wheel, on the sand", p.vehicle == g.id and not p.dead and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 1.0) and ok; var from := p.vpos; mouse(true); await wait(0.1); mouse(false); key(KEY_W, true); ok = step("drives and digs", await until(func(): return p.vpos.distance_to(from) > 8.0 and g.hopper > 20.0, 40.0)) and ok; key(KEY_W, false); await wait(4.0); return ok
 func net() -> bool:
+	var herd := [0, 0]; Net.swift.connect(func(id: String, b: PackedByteArray): herd[0] += int(id == "beasts"); herd[1] = maxi(herd[1], b.size()))
 	Net.message.connect(func(m: String, d: Variant): if m == "chat" and d[1] == "looked": _looked[d[0]] = true)
 	var me := w.my_id; seed(me); await wait(1.5); var p := w.player; var ang := (String(Net.my_name).to_int() - 1) * TAU / 8.0; await walk(Vector2.from_angle(ang) * 46.0, 3.0, 14.0); await until(func(): return t > 17.0, 20.0); var base := Vector2i(floori(p.pos.x * 0.5) - 3, floori(p.pos.z * 0.5) + 2)
 	Net.send("chat", ["hello from %d" % me]); for i in 6: w.guess.act("build", ["belt1", base + Vector2i(i, 0), 0])
@@ -423,7 +434,7 @@ func net() -> bool:
 	# the bots are seconds apart. Everybody's look is the last thing they do and comes after all their other news, so then the worlds can be compared
 	var late := func() -> Array: return w.ents.people.keys().filter(func(i): return worn.call(i) != Look.any(i))
 	await until(func(): return late.call().is_empty(), 40.0); var looks: Array = w.ents.people.keys().map(func(i): return [i, worn.call(i)])
-	looks.sort(); var r := {id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, looks = hash(looks), late = late.call().size(), rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext, lying = w.ents.people.values().filter(func(q): return q.get("dead", false)).size()}; var all := w.ents.people.size() >= 8
+	looks.sort(); var r := {id = me, players = w.ents.people.size(), names = w.st.players.size(), buildings = w.fac.all.size(), hash = hash(w.fac.nat.belt_ids()), credits = w.st.credits, looks = hash(looks), late = late.call().size(), rots = hash(w.fac.nat.belt_ids().duplicate() as Array + Array(w.fac.nat.belt_ids()).map(func(q): return w.fac.all[q].rot)), guesses = w.guess._temps.size() + w.guess._spent.size(), ext = w.st.ext, lying = w.ents.people.values().filter(func(q): return q.get("dead", false)).size(), herd = herd}; var all := w.ents.people.size() >= 8
 	await _carried(r); var f := FileAccess.open(out, FileAccess.WRITE); f.store_string(JSON.stringify(r)); f.close(); if r.get("left", false): return all
 	await until(func(): return Array(DirAccess.get_files_at(out.get_base_dir())).filter(func(q): return q.ends_with(".json")).size() >= 8, 25.0); return all   # nobody leaves before the slowest has looked around
 

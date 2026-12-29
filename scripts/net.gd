@@ -8,10 +8,11 @@ signal people(rows: Array)
 signal belts(bytes: PackedByteArray)
 signal failed(text: String)
 signal voice(from: int, bytes: PackedByteArray)
+signal swift(id: String, bytes: PackedByteArray)
 const SPARE := 2   ## lines beyond the crew: for who comes back while the host still believes in their old one, and to tell others that there is no room
 const PORT := 24545; const LAN_PORT := 24546
 var sim: Sim; var dedicated := false; var online := false; var save_name := ""; var my_name := "Worker"; var who := ""   ## who: id of this machine, see Settings.me. "" is nobody known
-var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var sim_ms := 0.0
+var ready_peers := {}; var _acc := 0.0; var _te := 0.0; var _tb := 0.0; var _ts := 0.0; var _tsp := 0.0; var _save_t := 0.0; var _nth := 0; var sim_ms := 0.0
 var sent := 0; var _soon := false; var _stuck := 0; var _ta := 0.0; var _tm := 0.0; var _me := {}   ## sent: number of requests so far. The server reports how many it has handled, see Guess
 var title := false   ## a world for artwork, tools/trailer/still.gd: never saved, never open to others
 var halt := false   ## Time stands still. Only alone, and only when a controller has come loose
@@ -269,6 +270,7 @@ static func _fits(welcome: Dictionary) -> bool: var k: Array = welcome.get("part
 	var a := Wire.unpack_ents(b); ents.emit(a[0], a[1], a[2], a[3])
 @rpc("authority", "unreliable_ordered", "call_remote", 4) func _folk(b: PackedByteArray) -> void: _word(); if not hold: people.emit(Wire.unpack_people(b))
 @rpc("authority", "unreliable_ordered", "call_remote", 2) func _belts(b: PackedByteArray, n: int) -> void: if not hold: belts.emit(b.decompress(n, FileAccess.COMPRESSION_ZSTD))
+@rpc("authority", "unreliable_ordered", "call_remote", 6) func _swift(id: String, b: PackedByteArray) -> void: if not hold: swift.emit(id, b)
 func _alive(id: int) -> bool:   # several can leave in the same instant, then some are gone before we hear of it
 	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer; if p == null or not multiplayer.get_peers().has(id): return false
 	var q := p.get_peer(id); return q != null and q.get_state() == ENetPacketPeer.STATE_CONNECTED
@@ -283,12 +285,13 @@ func _process(dt: float) -> void:
 	if halt and not online: _said(saver.poll()); return
 	if _rest(): _said(saver.poll()); _beacon(dt); return
 	Probe.go(); _acc = minf(_acc + dt, 0.5); var t := Time.get_ticks_usec(); var n := 0
-	while _acc >= Data.TICK and n < 4: _acc -= Data.TICK; sim.tick(); n += 1
+	while _acc >= Data.TICK and n < 4: _acc -= Data.TICK; sim.tick(); n += 1; _nth += 1
 	if n > 0: sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t) / 1000.0 / n, 0.1)
 	if n > 0: Probe.lap("sim")
 	if n > 0:   # things the server moves: once per tick, stamped with the tick's time
 		var a := sim.ent_snapshot(); if not dedicated: ents.emit(sim.time, a, 0, 1)
 		if ready_peers.size() > (0 if dedicated else 1): var parts := Wire.pack_ents(sim.time, a); for id in ready_peers: if (id != 1 or dedicated) and _alive(id): for b in parts: _snap.rpc_id(id, b)
+	if _nth >= 2: _nth %= 2; _swifts()   # by ticks and not by the clock, so that each packet holds a new step
 	_ta += dt; _tm += dt; _te += dt; _tb += dt; _ts += dt; _tsp += dt; _save_t += dt; var remote := ready_peers.size() > (0 if dedicated else 1)
 	if _te >= 0.0333:   # people and what they drive: passed on as fast as they send it
 		_te = fmod(_te, 0.0333); var q := sim.player_snapshot(); if not dedicated: people.emit(q)
@@ -310,6 +313,14 @@ func _process(dt: float) -> void:
 	if _save_t > 180.0: Probe.go(); save(); Probe.lap("save")
 	_said(saver.poll())
 	_beacon(dt)
+## What parts have to say to each player by themselves, see `Part.swift`.
+func _swifts() -> void:
+	for q: Part in sim.parts.values():
+		for id: int in ready_peers:
+			var p: Sim.P = sim.players.get(id); if p == null: continue
+			var b := q.swift(p); if b.is_empty(): continue
+			if id == 1 and not dedicated: swift.emit(q.id, b)
+			elif _alive(id): _swift.rpc_id(id, q.id, b)
 func _beacon(dt: float) -> void:
 	if _lan: _lan_t += dt; if _lan_t > 2.0: _lan_t = 0.0; _lan.put_packet(var_to_bytes(["IMSS", host_label, sim.players.size(), PORT, Data.VERSION]))
 ## A server with nobody on it saves and waits, so that no raid comes and nobody dies of thirst while the crew is asleep. --awake x keeps it going.

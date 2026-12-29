@@ -26,6 +26,7 @@ uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 global uniform float dark;
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float glow_power = 0.0;
+uniform float moon = 0.0;       // how much of its colour a coat keeps at night, as if the moon lay on it. It lights nothing
 uniform int anim = 0;           // what moves, see ANIM in mats.gd and clockwork() below
 uniform bool chevrons = false;   // the water of a stream. anim 6 straight, 7 and 8 bends
 #ifdef CUT
@@ -172,6 +173,36 @@ mat3 rigged(vec2 uv, vec2 uv2, float work, float act, out vec3 from, out vec3 to
 }
 // -> how the point is turned, about `from`, which ends up at `to`.
 vec2 swell(vec2 q) { return vec2(q.x * 7.0 + TIME * 1.1, q.y * 6.0 - TIME * 0.8 + sin(q.x * 4.0 + TIME * 0.5) * 1.5); }   // the sand in the planning basin
+// A beast of the field, in pieces made by Beast in tools/blender/eden.py. uv, uv2: which piece, and after the point how high the belly is; the joint it turns about.
+// 30 trunk, 31 32 front legs, 33 34 hind legs, 35 neck, 39 head (x: how long the neck is), 36 tail, 37 38 wings. Odd is left.
+// c, see NativeHerdView in native/src/herd.rs: the step as it is drawn, 0 to 63, and after the point as it is. Stride. How low the neck is. 0 to 1 lying, 1 to 2 flying.
+// Feet go by the step as it is, so that they stay where they stand. The rest is drawn on twos, like people.
+mat3 beast(vec4 c, vec3 v, vec2 uv, vec2 uv2, out vec3 from, out vec3 to) {
+	int k = int(uv.x); float low = fract(uv.x), t = fract(c.x), p = floor(c.x) / 64.0, stride = c.y, lie = clamp(c.w, 0.0, 1.0) * step(c.w, 1.0), fly = clamp(c.w - 1.0, 0.0, 1.0), clock = floor(TIME * 12.0) / 12.0, own = t * 6.283 * (1.0 - stride); vec3 at = vec3(uv.y, uv2);
+	vec3 sit = vec3(0.0, low * (-0.96 * lie - 0.07 * stride + 0.055 * stride * cos(p * 12.566) - 0.17 * c.z * clamp(0.5 - (k == 30 ? v.z : at.z) / low, 0.0, 1.2)), 0.0);   // the trunk goes down in the middle of every step, and in front when it grazes
+	from = v; to = v + sit;
+	if (k == 30) { float b = 1.0 + 0.013 * sin(clock * 1.7 + own) * (1.0 - stride); to = v * vec3(b, 1.0, 1.0) + sit; return mat3(1.0); }
+	if (k >= 31 && k <= 34) {
+		bool hind = k > 32; float L = at.y, pair = smoothstep(0.6, 1.0, stride), on_ = 0.62 - 0.40 * pair, A = 0.55 * stride, reach = L * tan(A) * step(0.02, stride);
+		float f = fract(t + (k == 33 ? 0.0 : k == 31 ? mix(0.25, 0.5, pair) : k == 34 ? 0.5 : mix(0.75, 1.0, pair))), air = max(f - on_, 0.0) / (1.0 - on_), e = smoothstep(0.0, 1.0, air);
+		float along = f < on_ ? mix(-reach, reach, f / on_) : mix(reach, -reach, e), lift = sin(3.1416 * air) * L * (0.10 + 0.16 * stride) * smoothstep(0.0, 0.25, stride);   // +z is behind it
+		along += lie * L * (hind ? -0.42 : 0.30) + fly * L * 0.85; lift += fly * L * 0.45;
+		float d = clamp((at.y - v.y) / (L * 0.86), 0.0, 1.0), up = L + sit.y, high = up - lift, whole = sqrt(high * high + along * along), bend = 0.42 * sqrt(max(L * L - whole * whole, 0.0)) * (hind ? 1.0 : -1.0) * (1.0 - 0.5 * fly - 0.5 * lie);
+		to = v + vec3(lie * (v.x > 0.0 ? 0.22 : -0.22) * L * sin(d * 3.1416), mix(sit.y, lift, d), along * d + bend * sin(d * 3.1416) * (air > 0.0 || lie + fly > 0.0 ? 1.0 : 0.6));
+		float lean = atan(along + bend * 3.0 * cos(d * 3.1416), high) * smoothstep(0.0, 0.1, d) * smoothstep(1.0, 0.86, d); return about_x(-lean);
+	}
+	if (k == 35 || k == 39) {   // it bends down until its mouth is at the grass, however long the neck is, and the head hangs from its end
+		vec3 b = vec3(0.0, at.y, at.z); float l = at.x, far = (b.y - 0.9 * l) / l, deep = 1.05 + asin(clamp(far, -1.0, 0.95)), longer = mix(1.0, clamp(far, 1.0, 1.7), c.z), a = -deep * c.z + 0.16 * lie + 0.05 * stride * sin(p * 12.566 + 0.8) - 0.22 * pow(stride, 3.0) + fly * -0.45;
+		if (k == 35) { float u = dot(v - b, vec3(0.0, 0.866, -0.5)) / l; mat3 n = about_x(a * smoothstep(-0.10, 0.85, u)); from = v; to = b + sit + n * (v - b + vec3(0.0, 0.866, -0.5) * l * (longer - 1.0) * clamp(u, 0.0, 1.0)); return n; }   // it bends like a bough
+		mat3 m = about_x(a);
+		vec3 J = b + l * vec3(0.0, 0.866, -0.5); from = J; to = b + sit + m * (J - b) * longer; return about_x(-0.95 * c.z + 0.05 * sin(clock * 4.2 + own) * c.z);
+	}
+	if (k == 36) { from = at; to = at + sit; return about_y(0.10 * sin(clock * 2.3 + own) + 0.16 * stride * sin(p * 6.283)) * about_x(0.10 * stride - 0.10 * lie + 0.05 * sin(clock * 1.3 + own)); }
+	if (k == 37 || k == 38) {   // from its side out into the air: rolled flat, turned forwards, and longer
+		float s = k == 38 ? 1.0 : -1.0, w = smoothstep(0.0, 1.0, fly); vec3 q = (v - at) * vec3(1.0, 1.0 + 0.3 * w, 1.0 + 0.7 * w); mat3 m = about_z(s * 0.9 * sin(p * 6.283) * w) * about_y(s * 1.25 * w) * about_z(s * 1.57 * w); from = v; to = at + sit + m * q; return m;
+	}
+	return mat3(1.0);
+}
 mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float work, float act, out vec3 from, out vec3 to) {
 	from = vec3(0.0); to = from; float since = max(gears.x - c.w, 0.0);
 	switch (anim) {
@@ -192,6 +223,7 @@ mat3 clockwork(vec4 c, vec3 v, vec2 uv, vec2 uv2, vec3 sun, float seed, float wo
 		case 15: { float f = fract(work / 20.0); to.y = 5.55 * (smoothstep(0.04, 0.50, f) - smoothstep(0.54, 1.0, f)); to.x = 0.03 * sin(work * T60 * 24.0) * act * smoothstep(0.0, 2.0, to.y); break; }   // the pod floats up its rails and settles again
 		case 17: { float up = smoothstep(0.0, 0.10, since) - ease5(1.3, 5.5, since); return about_x(1.15 * up + 0.16 * exp(-since * 4.0) * sin(since * 26.0) * smoothstep(0.06, 0.14, since)); }   // the throwing arm: up at once, wound down slowly
 		case 19: { float up = mix(c.x, c.y, ease5(0.0, c.y > 0.5 ? 0.42 : 1.1, since)); from = v; to = vec3(v.x, min(v.y + up * 2.62, 2.60 + v.y * 0.04), v.z); break; }   // a shutter: its slats go up behind the lintel
+		case 32: return beast(c, v, uv, uv2, from, to);
 		case 10: return track(c.x, v, uv, uv2, from, to);
 		case 9: return rigged(uv, uv2, work, act, from, to);
 		// stations. x eases to 1 while somebody works there
@@ -264,7 +296,7 @@ void vertex() {
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(0.0, 1.0, 0.0, 0.0)).xyz * (0.025 + 0.05 * run.x) * (0.4 + textureLod(noise_t, vec2(up * 1.3, t12 * 0.9), 1.0).r); if (fract(INSTANCE_CUSTOM.y) < 0.1) { VERTEX = vec3(0.0, -50.0, 0.0); }
 #endif
 #else
-	vec4 c = INSTANCE_CUSTOM; op = VERTEX; on = NORMAL; float seed = fract(float(INSTANCE_ID) * 0.6180), work = 0.0, act = 0.0; bool gun = anim == 13 || anim == 18, own = gun || anim == 10 || anim == 17 || anim == 19 || anim >= 27 && anim <= 30;   // 30: what runs on a track
+	vec4 c = INSTANCE_CUSTOM; op = VERTEX; on = NORMAL; float seed = fract(float(INSTANCE_ID) * 0.6180), work = 0.0, act = 0.0; bool gun = anim == 13 || anim == 18, own = gun || anim == 10 || anim == 17 || anim == 19 || anim >= 27 && anim <= 30 || anim == 32; if (anim == 32) { seed = 0.0; }   // 30: what runs on a track
 	if (!own && c.z > 0.5) {
 		vec2 at = floor(MODEL_MATRIX[3].xz * 2.0 + 0.5); seed = fract(sin(dot(at, vec2(12.9898, 78.233))) * 437.5453);   // by place: another one's removal must not change it
 		float since = max(gears.x - c.w, 0.0), v0 = floor(c.y / 256.0) / 250.0, v1 = mod(c.y, 256.0) / 250.0, lag = c.z >= 4096.0 ? 0.10 : LAG, e = exp(-since / lag); act = mix(v1, v0, e); work = c.x + v1 * since + (v0 - v1) * lag * (1.0 - e);
@@ -412,7 +444,7 @@ void fragment() {
 #ifdef FIGURE
 	EMISSION = glow * min(tone / max(tint, vec3(0.02)), vec3(2.0)) * glow_power * lamp * (1.0 + dark * 1.8);
 #else
-	EMISSION = glow * glow_power * lamp * (1.0 + dark * 1.8);
+	EMISSION = glow * glow_power * lamp * (1.0 + dark * 1.8) + c * vec3(0.66, 0.78, 1.0) * moon * dark * (0.7 + 0.3 * wn.y);
 #endif
 	 if (through > 0.0) { BACKLIGHT = c * through; }
 #ifdef FIGURE

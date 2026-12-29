@@ -7,6 +7,7 @@ use godot::prelude::*;
 pub const W: i32 = 256;
 const HALF: f32 = 1024.0;
 const CELL: f32 = 8.0;
+const SPENT: f32 = 0.06; // freshly dug ground is left to recover
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
@@ -91,12 +92,21 @@ impl NativeSpice {
     fn seek(&self, p: Vector2, avoid: PackedVector2Array) -> i64 {
         let dens = self.reserve as f32 * 0.00002; let mut best = (-1i64, f32::MAX);
         for k in 0..self.amt.len() {
-            let a = self.amt[k]; if a <= self.first[k] * 0.06 || !self.claims[self.erg[k] as usize - 1] { continue; } // freshly dug sand is left to recover
+            let a = self.amt[k]; if a <= self.first[k] * SPENT || !self.claims[self.erg[k] as usize - 1] { continue; }
             let q = center(k as i32); let s = ((q.0 - p.x).powi(2) + (q.1 - p.y).powi(2)).sqrt() * (1.0 + dens / (a + 0.1)); if s >= best.1 { continue; }
             if avoid.as_slice().iter().any(|v| (v.x - q.0).powi(2) + (v.y - q.1).powi(2) < 400.0) { continue; }
             best = (k as i64, s);
         }
         best.0
+    }
+    /// Middle of the cell with the most in it, on a field that is ours and within reach. `Vector2.INF` where all are as good as empty.
+    #[func]
+    fn richest(&self, p: Vector2, reach: f32) -> Vector2 {
+        let mut best = (0.0, Vector2::INF); let (a, b) = (((p.y - reach + HALF) / CELL).max(0.0) as i32, ((p.y + reach + HALF) / CELL).clamp(0.0, W as f32) as i32);
+        for k in (a * W) as usize..((b + 1).min(W) * W).max(a * W) as usize {
+            let v = self.amt[k]; if v <= best.0 || v <= self.first[k] * SPENT || !self.claims[self.erg[k] as usize - 1] { continue; } let q = center(k as i32); if (q.0 - p.x).hypot(q.1 - p.y) <= reach { best = (v, Vector2::new(q.0, q.1)); }
+        }
+        best.1
     }
     #[func] fn amounts(&self) -> PackedFloat32Array { PackedFloat32Array::from(self.amt.clone()) }
     #[func]

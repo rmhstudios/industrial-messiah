@@ -1,5 +1,5 @@
 """The sound effects of the game, synthesized from nothing (numpy + ffmpeg). No samples, no licences.
-Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur]   Output: assets/audio/*.ogg"""
+Usage: python tools/audio/synth.py [sfx|loops|drum|fight|wings|crawler|works|brook|bleat|vesper|fruit|silver|tablets|dye|bone|chariot|jonah|sabbath|snap|beasts|choir|murmur|flood]   Output: assets/audio/*.ogg"""
 import numpy as np, os, subprocess, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../assets/audio/'; R = np.random.default_rng(7); TAU = 2*np.pi
@@ -357,6 +357,39 @@ def stirs():
     x = sum(filt(r.standard_normal(len(t)), a, b)*g for a, b, g in ((700, 2400, .8), (1900, 5200, .7)))*beat*np.clip(t/.05, 0, 1)*np.clip((d - t)/.6, 0, 1)**1.5 + np.sin(TAU*np.cumsum(165 + 40*np.exp(-t*8))/SR)*.10*np.exp(-t*5); save('whirr', verb(x, .6, .12, 4200)[:int(d*SR)], .55)
     d = .9; t = T(d); g = r.standard_normal(len(t)); puff = filt(g, 160, 900)*np.clip(t/.05, 0, 1)*np.exp(-t*6.5) + filt(g, 900, 3200)*.35*np.clip(t/.02, 0, 1)*np.exp(-t*13); burn = filt(r.standard_normal(len(t)), 90, 420)*np.clip(t/.25, 0, 1)*np.exp(-t*3.2)*.45*(.7 + .3*np.sin(TAU*9*t)); save('kindle', verb(puff + burn, .7, .16, 3000)[:int(d*SR)], .55)
 
+def flood():
+    """The rain that ends a garden. Outside: thousands of drops on leaves and on the water, near and far, in slow gusts. In the hold: the same on a roof of wood, as a low drumming, with water
+    along the hull, timbers that creak and a few drops through a seam. A door as heavy as a house, thunder behind the mountains, and the dove: wings that come in and settle, then a soft call in D."""
+    global R; keep, R = R, np.random.default_rng(6011); d = 20.
+    def drops(n, per, lo, hi, a, long=.05):   # single drops, each a short ring at a height of its own
+        x = np.zeros(int(n*SR)); m = int(n*per); at = R.integers(0, int((n - long)*SR), m); f = np.exp(R.uniform(np.log(lo), np.log(hi), m)); g = R.random(m)**2.5*a; t = T(long)
+        for i in range(m): x[at[i]:at[i] + len(t)] += np.sin(TAU*f[i]*t*(1 + t*2.5))*np.exp(-t/long*7)*np.minimum(t/.0008, 1)*g[i]
+        return x
+    def gust(n, hz, k):   # has come round when the loop has
+        t = T(n); a, b = R.uniform(0, 6, 2); return 1 - k + k*(.5 + .5*np.sin(TAU*round(hz*d)/d*t + a))*(.5 + .5*np.sin(TAU*round(hz*2.3*d)/d*t + b))
+    def outside(n):
+        far = filt(noise(n), 500, 5200)
+        return np.stack([(filt(noise(n), 650, 6500)*.62 + far*.38)*gust(n, .1, .35) + filt(noise(n), 160, 620)*.42*gust(n, .15, .5) + filt(noise(n), 5200, 11000)*.16*gust(n, .2, .6) + drops(n, 95, 900, 3800, .85) + drops(n, 14, 420, 1100, .7, .09) for _ in (0, 1)], 1)
+    save('rain', ring(d, 2.5, outside), .5, 3, None)
+    def creak(l, f, up):   # wood that sticks and slips: a row of small knocks that quickens and slows, heard through the boards
+        t = T(l); p = np.cumsum(f*(1 + up*np.sin(np.pi*t/l*1.3))*(1 + .10*wobble(l, 7)))/SR; tick = (np.diff(np.floor(p), prepend=0) > 0)*(.6 + .4*R.random(len(t)))
+        return (filt(tick, 170, 330) + filt(tick, 460, 640)*.7 + filt(tick, 1050, 1300)*.25)*np.sin(np.pi*t/l)**1.2*16
+    def inside(n):
+        t = T(n); swell = .5 - .5*np.cos(TAU*3/d*t); x = np.stack([(filt(noise(n), 110, 520)*1.05 + filt(noise(n), 520, 1500)*.26)*gust(n, .1, .35) + drops(n, 70, 190, 620, .6, .07) for _ in (0, 1)], 1)
+        hull = filt(noise(n), 60, 260)*(.25 + .75*swell**2) + filt(noise(n), 260, 900)*.16*swell**3 + sum(np.sin(TAU*round(f*d)/d*t + p)*a for f, a, p in ((36.7, .10, 0), (55., .07, 1.), (73.4, .05, 2.)))*(.4 + .6*swell); x += hull[:, None]
+        put = lambda at, y, side: mix(n, (at, y))[:, None]*np.array([1 - side, side])
+        for i, (at, l, f, up, a, side) in enumerate(((3.1, 1.5, 34, .8, .55, .3), (6.0, .9, 52, .5, .34, .75), (8.7, 1.9, 27, .9, .62, .6), (12.4, 1.1, 44, .6, .38, .2), (15.3, 1.7, 31, 1., .55, .5), (18.3, .8, 58, .4, .28, .85))): x += put(at, creak(l, f, up)*a, side) + put(at + l*.8, wood(.4, 146.8 if i % 2 else 110., 12, 40 + i)*a*.35, side)
+        for i in range(6): x += put(3. + i*2.9 + R.uniform(0, 1.6), drop((587.3, 880., 440.)[i % 3], .16)*.20, R.uniform(.2, .8))
+        return x
+    save('rain_wood', ring(d, 2.5, inside), .5, 3, None)
+    l = 3.; swing = creak(1.35, 30, 1.1)*.9 + breathe(1.35, 120, 700, .8)*.45   # it swings on its hinges, falls to in a hollow hull in D, and the bar drops
+    body = thump(1.0, 150, 36.7, 7); boom = mix(2.2, (0, body*.75 + filt(sat(body*3), 130, 650)*.55), (0, wood(.9, 73.4, 6.5, 81)*.8), (.012, wood(.7, 146.8, 8, 82)*.75), (.03, wood(.5, 220., 11, 83)*.55), (0, filt(noise(.10), 300, 2600)*env(.10, .0008, .09, 3)*.6), (0, sum(np.sin(TAU*f*T(2.2))*np.exp(-T(2.2)*q)*a for f, q, a in ((36.7, 1.5, .18), (73.4, 1.9, .26), (110., 2.4, .20)))))
+    bar = mix(.8, (0, wood(.3, 293.7, 22, 84)*.5), (.11, wood(.5, 146.8, 12, 85)*.9), (.11, thump(.4, 150, 60)*.6), (.13, brass(.6, 440, 6)*.08)); save('ark_door', verb(mix(l, (0, swing), (1.18, boom), (1.92, bar)), 1.9, .30, 1700)[:int(l*SR)]*np.clip((l - T(l))/.5, 0, 1)[:, None], .82)
+    l = 6.; t = T(l); roll = np.clip(t/.9, 0, 1)**1.6*np.clip((l - t)/3.6, 0, 1)**1.5*(.45 + .55*wobble(l, 2.6)); save('thunder', verb(np.stack([sat(filt(noise(l), 32, 120)*roll*2.4, 1.1) + filt(noise(l), 120, 420)*roll**1.5*.75*wobble(l, 7, .6) + filt(noise(l), 380, 900)*roll**2*.30*wobble(l, 9, .7) for _ in (0, 1)], 1), 3.5, .45, 1100)[:len(t)]*np.clip((l - t)/1.2, 0, 1)[:, None], .7)
+    beat = lambda k: filt(noise(.16), 260*k, 1500*k)*env(.16, .035, None, 2.2) + filt(noise(.16), 1800, 6000)*env(.16, .05, None, 2.6)*.30
+    def coo(l, f, a): t = T(l); p = np.cumsum(f*(1 + .10*np.sin(np.pi*t/l)**2))/SR; return (np.sin(TAU*p) + .22*np.sin(TAU*p*2 + .6) + .06*np.sin(TAU*p*3))*(1 + .10*np.sin(TAU*21*t))*np.sin(np.pi*t/l)**1.2*a + breathe(l, 400, 1300, .4)*.05*a
+    l = 3.2; x = mix(2.7, *[(i*.115 + .006*i*(i - 1), beat(1 + .05*(i % 2))*(.34 + .07*i if i < 6 else .76 - .16*(i - 6))) for i in range(9)], (1.40, breathe(.35, 700, 3600, .25)*.22), (1.70, coo(.26, 440, .55)), (2.0, coo(.62, 587.3, .9))); save('dove_leaf', verb(x, 2.2, .30, 3400)[:int(l*SR)]*np.clip((l - T(l))/.4, 0, 1)[:, None], .42); R = keep
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur)[a]()
+    for a in sys.argv[1:] or ['sfx', 'loops']: dict(sfx=sfx, loops=loops, drum=drum, fight=fight, wings=wings, crawler=crawler, works=works, brook=brook, bleat=bleat, vesper=vesper, fruit=fruit, silver=silver, tablets=tablets, dye=dye, bone=bone, chariot=chariot, jonah=jonah, sabbath=sabbath, plagues=plagues, stirs=stirs, snap=snap, beasts=beasts, choir=choir, murmur=murmur, flood=flood)[a]()

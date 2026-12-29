@@ -109,8 +109,8 @@ func _walk() -> void:
 	alarm = _calm > 0.0; var p: Sim.P = s.players.get(lead)
 	if lead:
 		if p == null or p.name != best: _end(0.0)
+		elif dark: pass   # they see neither whom they follow nor any danger, and stand there until it is light
 		elif s.time - since >= M.time - 0.001: _end(M.rest)
-		elif dark: pass   # they see neither whom they follow nor any danger
 		elif alarm or not _leads(p, foes): _end(M.pause)
 		elif not _above(p): _join(p)
 	if lead == 0 and best != "" and _rest <= 0.0 and not alarm and not dark:

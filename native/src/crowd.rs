@@ -345,9 +345,9 @@ impl Crowd {
             self.again = false; for p in &mut self.p { p.slot = None; } let n = self.lay.shrines.len(); let mut j = 0;
             for &s in &self.lead.from { if s < n { for i in (s..self.p.len()).step_by(n) { if j < MOST { self.p[i].slot = Some(j); j += 1; } } } }
         }
-        let rows = self.p.iter().filter_map(|p| p.slot).max().map_or(0, |j| j / COLUMNS + 1); 
-        if !self.lay.dark { self.lead.track(self.t, dt, leader, yaw, act, rows); }
-        else if let (true, Some(at)) = (self.lead.rows.len() < rows, self.lead.at.or(self.lead.told.first().copied())) { self.lead.track(self.t, 0.0, Vector3::new(at.x, 0.0, at.y), yaw, STAND as i64, rows); }   // whoever joins now sees them where they stopped
+        let rows = self.p.iter().filter_map(|p| p.slot).max().map_or(0, |j| j / COLUMNS + 1);
+        if !self.lay.dark && (leader.is_finite() || self.lead.at.is_some()) { self.lead.track(self.t, dt, leader, yaw, act, rows); }
+        else if let (true, Some(at)) = (self.lead.rows.len() < rows, self.lead.at.or(self.lead.told.first().copied())) { let yaw = if let [a, b, ..] = self.lead.told[..] { yaw_of(a - b) } else { f32::NAN }; self.lead.track(self.t, 0.0, Vector3::new(at.x, 0.0, at.y), yaw, STAND as i64, rows); }   // whoever joins in the darkness, or while that one is up on a giant, sees them where they stopped
         self.meet(people, dt); let first = !self.begun; if !self.p.is_empty() && (self.lead.who == 0 || !self.lead.rows.is_empty()) { self.begun = true; }
         let apart = self.apart(); for (p, crowd) in self.p.iter_mut().zip(apart) {
             let (act, yaw, l) = p.step(&self.lay, &self.lead, self.now, dt, first); p.yield_to(&self.folk, crowd, &self.lay, dt); let turn = wrap(yaw - p.yaw); p.yaw = if p.fresh { yaw } else { wrap(p.yaw + turn.clamp(-9.0 * dt, 9.0 * dt)) };
@@ -650,6 +650,13 @@ mod tests {
         for _ in 0..3600 { at.x += 1.6 * DT; now += DT as f64; c.step(DT, now, v3(at), -PI / 2.0, 1, &[], &flat); } for _ in 0..240 { now += DT as f64; c.step(DT, now, v3(at), -PI / 2.0, KNEEL as i64, &[], &flat); } assert_eq!(c.act_of(0), KNEEL);
         for _ in 0..300 { now += DT as f64; c.step(DT, now, up, 0.0, 0, &[], &flat); } let had: Vec<_> = (0..50).map(|i| c.p[i].at).collect(); assert!((0..50).all(|i| c.act_of(i) == STAND && c.p[i].does == Does::Follows), "they stand and wait");
         for _ in 0..1800 { now += DT as f64; c.step(DT, now, up, 0.0, 0, &[], &flat); } assert!((0..50).all(|i| c.p[i].at == had[i]), "just there"); at += Vector2::new(0.0, 12.0); for _ in 0..1200 { now += DT as f64; c.step(DT, now, v3(at), 0.0, 0, &[], &flat); } assert!((0..50).all(|i| c.p[i].at.distance_to(at) < 14.0), "down again: they come");
+    }
+    /// Whoever joins while that one is up there is told the way, and sees them wait below. All others go about as ever, on their feet.
+    #[test] fn crowd_waits_late() {
+        let up = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY); let stop = Vector2::new(10.0, 10.0); let mut c = Crowd::new(1, WAVE); c.gather(240, 240, &grid(24, 30.0)); c.follow(4, &[0, 1, 2, 3, 4]); c.trail(&(0..40).map(|i| stop - Vector2::new(i as f32 * 0.5, 0.0)).collect::<Vec<_>>()); let mut now = 1000.0; c.step(DT, now, up, 0.0, 0, &[], &flat);
+        let mut last: Vec<_> = c.p.iter().map(|p| (p.at, p.pose)).collect(); for (i, p) in c.p.iter().enumerate().filter(|(_, p)| p.slot.is_some()) { assert!(wrap(p.yaw + PI / 2.0).abs() < 0.1, "{i} looks elsewhere than along the way: {}", p.yaw); assert!(p.does == Does::Follows && p.at.distance_to(stop) < 14.0, "{i} is {} m away", p.at.distance_to(stop)); }
+        let (mut walked, mut slid) = (0, 0); for _ in 0..1800 { now += DT as f64; c.step(DT, now, up, 0.0, 0, &[], &flat); for (p, l) in c.p.iter().zip(&mut last) { if p.slot.is_none() && p.at.distance_to(l.0) > 0.5 * DT { walked += 1; slid += (p.pose == l.1) as i32; } *l = (p.at, p.pose); } }
+        assert!(walked > 1000 && slid * 50 < walked, "{slid} of {walked} times they went on still legs"); let at = stop + Vector2::new(0.0, 12.0); for _ in 0..1200 { now += DT as f64; c.step(DT, now, v3(at), 0.0, 0, &[], &flat); } assert!(c.p.iter().filter(|p| p.slot.is_some()).all(|p| p.at.distance_to(at) < 14.0), "down again: they come");
     }
     #[test] fn crowd_runs() {
         let (mut c, t) = behind(); let far = Vector2::new(492.0, 0.0); let mut t = lead(&mut c, t, Vector2::ZERO, far, 8.2, 2); let worst = (0..50).map(|i| xz(c.place(i)).distance_to(far)).fold(0.0f32, f32::max); println!("running, the last is {worst} m behind"); assert!(worst < 20.0);

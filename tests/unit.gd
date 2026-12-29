@@ -3696,6 +3696,7 @@ func test_multitude_plagues() -> void:
 	ok(m.lead == 1 and m.from == from and m._way == way and a.pack == {plate = 9}, "they carry nothing and nobody joins: %s %s" % [m.lead, a.pack]); ok(absf(m._multi()[8] - behind - (s.time - t)) < 0.11 and m.hello(a).way == way, "their time stands still: %f in %f s" % [m._multi()[8] - behind, s.time - t])
 	sent.clear(); q.finish(true); s.tick(); var lost: float = m._multi()[8]; ok(sent.size() >= 1 and sent[-1][9] == false and absf(sent[-1][8] - lost) < 0.001 and m.lead == 1, "until it is light: %s" % [sent]); run(s, 5.0); ok(m._multi()[8] == lost and a.pack.is_empty() and m.lead == 1, "then all goes on")
 	q.begin("darkness"); q.now.t = 1e9; s.tick(); for i in 80: a.pos = s.terrain.at(a.p2() + Vector2(0.5, 0)); s.tick()
+	m.since = s.time - Data.MULTITUDE.time + 0.6; run(s, 2.0); ok(m.lead == 1, "nor does their time with them run out in it"); m.since = s.time
 	ok(m.lead == 1, "how far whoever they follow goes in it they cannot know"); q.finish(false); run(s, 0.7); ok(m.lead == 0, "they are 40 m away when it is light"); q.begin("darkness"); q.now.t = 1e9; m._rest = 0.0; a.pos = s.terrain.at(m.shrines[0]); run(s, 3.0); ok(m.lead == 0, "nobody sets out in the darkness")
 ## Whoever they follow goes up onto the Behemoth. They wait below and come along again.
 func test_multitude_deck() -> void:

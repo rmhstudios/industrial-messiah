@@ -4786,6 +4786,28 @@ func test_flood_seats() -> void:
 	e.lift = 0.5; e.to = e.pos; e.span = 1e9; var up := s.spawn("airlifter", e.pos); up.y = 150.0; up.hopper = e.id; up.driver = 99; on_hull(s, p[2], e); s.let_go(p[4]); s.hold(p[4], -2, 0); f.t = 1199.99; run(s, 0.3); var seats := {}; for q: Sim.P in p.values(): seats[q.seat] = true
 	ok(f.phase == 2 and p.values().all(func(q): return aboard(s, q) and q.dead <= 0.0 and q.vehicle == 0) and seats.size() == 8 and seats.keys().max() == 7, "a seat in the ark for each: %s" % [seats.keys()])
 	s.leave(2); run(s, 0.2); var late := s.join(2, "B"); run(s, 0.3); ok(aboard(s, late), "whoever has a bed up there wakes in the ark")
+## The cherub or a lift of its own holds a giant high over the water, and whoever sits on it with it.
+func test_flood_seat_up() -> void:
+	for sub in ["behemoth", "leviathan"]:
+		var s := rains(); var f: Flood = s.parts.flood; var e := s.spawn("harvester", Data.erg_center(1), sub); e.maxhp = 5200.0; e.hp = 5200.0; e.quiet = 1e9; e.to = e.pos; e.from = e.pos; e.span = 1e9; var low := s.terrain.height(e.pos.x, e.pos.y); f.t = tide(low + 3.0); s.parts.flood.tick(0.0)
+		ok(not s.hold(s.players[2], e.id, 0), sub + ": on the ground its seat is under water"); e.lift = 0.5; ok(s.hold(s.players[2], e.id, 0), sub + ": in the air it is dry"); run(s, 0.3); ok(s.players[2].on == e.id and s.players[2].pos.y > low + 40.0, "and stays so, up there: %.0f m over the ground" % (s.players[2].pos.y - low))
+		var up := s.spawn("airlifter", e.pos); up.y = 150.0; up.hopper = e.id; up.driver = 99; run(s, 0.3); ok(s.players[2].on == e.id and s.players[2].pos.y > 140.0, sub + ": beneath the cherub too, at %.0f m" % s.players[2].pos.y)
+## Once the door is shut the world is saved: what was loaded is not done twice.
+func test_flood_due() -> void:
+	var s := rains(); ok(not s.due, "nothing to hurry for"); s.parts.flood.t = 1199.99; run(s, 0.3); ok(s.parts.flood.phase == 2 and s.due, "the door is shut")
+## Whoever comes gets a place of their own, whatever number their line has, whatever stands there, and also when all come at once.
+func test_arrivals() -> void:
+	var apart := func(s: Sim) -> float:
+		var l := s.players.values().map(func(p): return p.p2()); var d := INF; for i in l.size(): for j in i: d = minf(d, l[i].distance_to(l[j]))
+		return d
+	for built in ["nothing", "a shack", "a few things"]:
+		var s := sim(); if built != "nothing": s.fac.add("shack", Vector2i(-2, -2), 0)
+		var r := RandomNumberGenerator.new(); r.seed = 3; if built == "a few things": for i in 60: var at := Vector2i(r.randi_range(-11, 10), r.randi_range(-11, 10)); if s.fac.can_place("crate", at) == "": s.fac.add("crate", at, 0)
+		for i in 8: s.join(1 + i * 8, "P%d" % i)
+		ok(apart.call(s) > 0.9, "%s: %.2f m apart" % [built, apart.call(s)]); ok(s.players.values().all(func(p): return not s.fac.kept(p.p2()) and s._tile(p.p2()) == null), "%s: in the open" % built)
+		var free: Vector3 = s.players[17].pos; s.leave(17); ok(s.join(800, "Late").pos == free, "%s: whoever comes next gets the place that is free" % built); ok(s.players[9].pos == s._arrival(9), "%s: and everybody keeps theirs" % built)
+		var n := Sim.new(6, 0, 2); for p: Sim.P in s.players.values(): n.join(p.peer, p.name, "", p)
+		ok(n.players.size() == 8 and apart.call(n) > 0.9, "%s: ashore together, %.2f m apart" % [built, apart.call(n)])
 ## The deck stays with the old world: its pieces, its beds and its chests.
 func test_flood_deck_stays() -> void:
 	var s := rains(); var f: Flood = s.parts.flood; var e := hull_(s, Data.erg_center(0)); var d: Deck = s.parts.village.deck; ok(s.parts.village.cargo().is_empty(), "nothing of it is offered"); var had := f._offer().size()

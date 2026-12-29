@@ -581,13 +581,15 @@ func _turn(a: Basis, b: Basis) -> Vector3: var q := (b * a.inverse()).get_rotati
 # ---------------------------------------------------------------- the flood
 ## A crew lets it rain, loads the ark and goes over. `main._on` makes a new bot with every welcome, so what has happened so far is in `_f`, and
 ## `_watch` looks on while there is no world at all. --crew: how many let it rain, --full: how many make the covenant and land, --lead x: asks and gives without being the host.
+## --die now: the host is killed in the first frame after the landing, --die written: once the new garden is on the disk, at the latest when its own world stands.
 static var _f := {}
 static func _fails(t: String) -> void: _f.failed.append(t)
 static func _hears(m: String, d: Variant) -> void:
 	if m == "me": _f.seq = d[5]
 	if m == "welcome": _f.welcomes += 1; _f.looks = d.looks.size(); _f.asked = Time.get_ticks_msec(); _f.pos = {}
 static func _watch() -> void:
-	var m = _f.main; _f.menu += int(m.menu != null); _f.mute += int(Net.unanswered()); var sh = _f.shown.get_script() if is_instance_valid(_f.shown) else null; if sh: _f.covers[sh.get_global_name()] = true
+	var m = _f.main; if m.args.has("die") and Net.sim and Net.sim.planet == 2 and (m.args.die == "now" or not Net.saver.writing() or not Net.hold): print("KILLED, its own world %s" % ("still to come" if Net.hold else "there")); OS.kill(OS.get_process_id())
+	_f.menu += int(m.menu != null); _f.mute += int(Net.unanswered()); var sh = _f.shown.get_script() if is_instance_valid(_f.shown) else null; if sh: _f.covers[sh.get_global_name()] = true
 	for c in m.get_tree().root.get_children(): if c is CanvasLayer and c.get_script(): _f.shown = c
 	var x: World = m.world; if not is_instance_valid(x) or not x.is_inside_tree() or not x.hud: return
 	var ph: int = x.st.get("parts", {}).get("flood", {}).get("phase", 0); if ph != _f.phase: _f.phase = ph; print("PHASE %d" % ph)

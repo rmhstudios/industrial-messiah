@@ -2,7 +2,8 @@
 # The flood, with real games: a crew ends its garden and goes over into the next one on the same line (150 ms, uneven, 2 % lost. LAG=0 JITTER=0 LOSS=0 for none).
 # crew: a host and two guests agree, load the ark and make a covenant. All must stand in the same new garden without having seen a menu, and the old one must still open.
 # late: one is killed in the dark and comes back, one comes for the first time in the new light, and one stands still for 7 s while the others go over.
-# server: a dedicated server on which nobody is for a moment in the middle of it, started again afterwards. alone: a host nobody can join. RUNS="crew late+server" picks some, and those with a + run side by side.
+# server: a dedicated server on which nobody is for a moment in the middle of it, started again afterwards. alone: a host nobody can join.
+# killed: a host dies between the landing and its own new world, at once or a moment later. What was done up to the shutting of the door is kept. RUNS="crew late+server" picks some, and those with a + run side by side.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; P=${PORT:-24830}; D=$(mktemp -d); F=0
 up() { local n=$1 fps=$2; shift 2; XDG_DATA_HOME="$R/$n" exec timeout -s KILL "${LIMIT:-170}" $G --headless --path . --max-fps "$fps" -- "$@" > "$R/$n.log" 2>&1; }
 host() { up "$1" 60 --host x --name Eden --bot flood --flood x --out "$R/$1.json" --port "$PO" "${@:2}" & PIDS+=($!); for i in $(seq 160); do grep -q "BOT stands" "$R/$1.log" 2> /dev/null && return; sleep 0.25; done; }
@@ -28,14 +29,23 @@ server() {
 	kill $SRV; wait $SRV; serve s2; kill $SRV; wait $SRV; saves Eden
 }
 alone() { begin alone $((P + 30)); (up Eden 60 --host x --alone x --name Eden --bot flood --flood x --flood-pace 40 --out "$R/Eden.json" --port "$PO"); saves Eden; }
+killed() { local k; for k in now written; do begin "killed_$k" $((P + 40)); (up Eden 60 --host x --alone x --name Eden --bot flood --flood x --flood-pace 40 --die $k --port "$PO"); saves Eden; done; }
 T0=$SECONDS
-for r in ${RUNS:-crew+alone late+server}; do for q in ${r//+/ }; do $q 2> /dev/null & done; wait; done
-python3 - "$D" ${RUNS:-crew+alone late+server} <<'PY'
+for r in ${RUNS:-crew+alone+killed late+server}; do for q in ${r//+/ }; do $q 2> /dev/null & done; wait; done
+python3 - "$D" ${RUNS:-crew+alone+killed late+server} <<'PY'
 import json,sys,glob,re,os
 d=sys.argv[1]; runs=' '.join(sys.argv[2:]).replace('+',' ').split(); bad=[]
 WHO=dict(crew=['Eden','Abel','Enoch'],late=['Eden','Abel','Enoch2','Seth'],server=['Abel2'],alone=['Eden'])
 def no(run,what): bad.append(f'{run}: {what}')
 for run in runs:
+    if run=='killed':
+        for k in ['now','written']:
+            p=f'{d}/killed_{k}/'; log=open(p+'Eden.log',errors='replace').read(); s=[l.strip()[5:].split('|') for l in open(p+'saves.txt') if l.startswith('SAVE Eden|')]; q=s[0] if s else None
+            print(f"  killed {k}: {''.join(re.findall('KILLED.*',log))}, on the disk {q}")
+            if 'KILLED' not in log or 'SCRIPT ERROR' in log: no(run,f'{k}: was not killed as it should be'); continue
+            if not q or len(q)<7 or not (q[1]=='2' or k=='now' and q[1]=='1' and int(q[5])>=2 and q[6]=='2'): no(run,f'{k}: the save is {q}')
+            if k=='written' and 'still to come' not in log: no(run,'the new garden is on the disk only once the world of the host stands')
+        continue
     p=f'{d}/{run}/'; r=[json.load(open(p+n+'.json')) for n in WHO[run] if os.path.exists(p+n+'.json')]; saves={l[5:].split('|')[0]:l.strip()[5:].split('|') for l in open(p+'saves.txt') if l.startswith('SAVE')} if os.path.exists(p+'saves.txt') else {}
     errs={l.strip() for f in glob.glob(p+'*.log') for l in open(f,errors='replace') if re.search('SCRIPT ERROR|handle_crash|panic|^ERROR',l) and not re.search('leaked|still in use',l)}
     if errs: no(run,'errors: '+' '.join(sorted(errs)[:4]))

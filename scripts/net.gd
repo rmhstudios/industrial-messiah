@@ -320,13 +320,14 @@ func _process(dt: float) -> void:
 	if NativeEnd.asked(): stop(); get_tree().quit(); return
 	if sim == null: quiet += minf(dt, 0.1) if quiet >= 0.0 else 0.0; return
 	if _upnp and not _upnp.is_alive(): _upnp.wait_to_finish(); _upnp = null; _announce()
-	if hold: return
+	if hold: _said(saver.poll()); return   # the garden before this one may have left its save half written
 	if halt and not online: _said(saver.poll()); return
 	if _rest(): _said(saver.poll()); _beacon(dt); return
 	Probe.go(); _acc = minf(_acc + dt, 0.5); var t := Time.get_ticks_usec(); var n := 0
 	while _acc >= Data.TICK and n < 4 and sim.heir == null: _acc -= Data.TICK; sim.tick(); n += 1; _nth += 1
 	if n > 0: sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t) / 1000.0 / n, 0.1)
 	if n > 0: Probe.lap("sim")
+	if sim.due: sim.due = false; save()
 	if sim.heir: pass_on(sim.heir); return
 	if sim.hush:   # one last state, so that everybody knows. After that no packet of this world may still be under way when the next one begins
 		if not _still: _still = true; _emit("state", sim.slow_state())

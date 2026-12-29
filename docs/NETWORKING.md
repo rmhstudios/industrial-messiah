@@ -54,14 +54,15 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 |---|---|---|---|
 | client to host | `send_state`: position, view, pose, flags, what is steered, time, and last (index 12, 0 for none) the id of the Behemoth on whose deck they walk: then position and view count from its hull | 30 Hz | 3, unreliable ordered |
 | client to host | `request(action, args)` | on use | 0, reliable |
-| host to client | people, what they steer and what holds them (`Wire.pack_people`), 61 bytes each | 30 Hz | 4, unreliable |
-| host to client | everything else that moves (`Wire.pack_ents`) | once per tick, 10 Hz | 1, unreliable |
+| host to client | people, what they steer and what holds them (`Wire.pack_people`): 24 bytes each on foot, 14 to 18 more for what they steer, 5 for what holds them | 30 Hz | 4, unreliable |
+| host to client | everything else that moves (`Wire.pack_ents`), 17 to 30 bytes each | once per tick, 10 Hz | 1, unreliable |
 | host to client | belt items, packed by Rust | 5 Hz | 2, unreliable, zstd |
 | host to client | `me`: your health, pack, water | when it changes, up to 10 Hz | 0, reliable |
 | client to host, host to those who listen | voices, 40 ms each | 25 Hz while someone speaks | 5, unreliable, not in order |
 | host to client | `swift [part, bytes]`: what a part tells this player alone, see `Part.swift`. The beasts within 250 m (`Herd::rows`), 10 bytes each behind the herd's own milliseconds (u32), and at most 1194. Nothing is sent when there is nothing near, so the client forgets them by its own clock: after 1 s one that is no longer told of, after 2 s all when nothing comes. Until then they run on for half a second and catch up when the next word is there | every 2nd tick, 5 Hz | 6, unreliable ordered |
 | both | who listens to voices (`_listen`, `ears`) | when it changes | 0, reliable |
-| host to client | `state`: stores, prices, power, players | 2 Hz, and within 0.1 s of a request | 0, reliable |
+| host to client | `state`: stores, prices, power, players, all of it once after somebody came. Then `since [new or other, gone, the same for every dictionary inside]`: what has changed (`Wire.diff`). Beyond `Net._msg` it is always a whole `state` | 2 Hz, and within 0.1 s of a request | 0, reliable |
+| host to client | `_piece`: a `welcome`, compressed, 1000 bytes at a time. `_got` answers each. `_zip`: any other message of more than 400 bytes, compressed | when it happens | 0, reliable |
 | host to client | `held [on, seat, pos, seq]`: something gives you your place, or with `on` 0 you walk again from `pos`. Only to whom it concerns. `seq` is the number of your last request it takes in, older ones are dropped (`Player.told`) | when it happens | 0, reliable |
 | client to host | `leave_seat []`: getting off a seat. Not off a friend, nor out of a serpent | on use | 0, reliable |
 | client to host | `seated []`: asks for a `held`, whatever it says. `Player.climb` sends it after every request to get on or off | on use | 0, reliable |
@@ -141,6 +142,8 @@ What a player drives or rides runs on that player's clock, so it moves as evenly
 
 Movement never shares a channel with reliable messages: a lost request would hold it back. Movement packets stay below 1200 bytes, so none is split on the way.
 
+**A world arrives in pieces** (`Net._next`). 2500 buildings are 300 kB, compressed 50. ENet would send all of that at once, the router of a narrow line would throw most of it away, and ENet waits longer each time before it sends the rest again: 20 s on 256 kbit/s. Now there are six pieces under way at first and one more with every answer, until answers take 100 ms longer than the quickest did. That makes 3 to 5 s on 256 kbit/s, 5 to 9 on 128 and 2 on a wide line, as before. What the guest is told meanwhile waits behind it (`_after`). Until the first word on where they are, which means that their world stands, they get no movement either (`Net._stands`): they would throw it away.
+
 **Joining** sends the seed, the building list and compressed spice amounts. Terrain is rebuilt from the seed on every machine, so it must stay deterministic: no platform dependent maths in `native/src/terrain.rs` or `noise.rs`.
 
 **Names** are what gear, beds, votes and messages go by, so `Sim.join` makes them distinct, whatever the case of the letters: the second Asher is "Asher 2". `Net.my_name` is only what somebody asked for. What you are called is in the state: `w.my_stat()[1]`.
@@ -155,7 +158,22 @@ Movement never shares a channel with reliable messages: a lost request would hol
 
 **Standing still** for up to 20 s costs nobody the game, on either side (`Net.PATIENCE`). ENet by itself gives up after 5 s on a good line and does not tell the one it gave up. A line that is really dead is noticed after 21 to 40 s, as measured: ENet looks at the clock only when it sends something again.
 
-**Nothing is held back** (`Net._be_patient`). When the round trip gets longer than it was, ENet by itself throws away up to 31 of 32 unreliable packets before they are sent, for seconds. The same brake narrows how much reliable data may be under way, so it slows orders and the world as well. We switch that off on both sides. With 8 guests on 256 kbit/s each, people used to stand still for more than 250 ms 97 times in four runs of `tests/net.sh`, now once. Orders arrived no later as far as the runs can tell: from guest to host 95 of 100 took up to 260 ms instead of 220, which is within the noise. The price is paid on a line that is really too narrow: 8 guests need about 215 kbit/s each, and at 128 none of them gets into the world any more, where 6 of 8 did before.
+**Nothing is held back** (`Net._be_patient`). When the round trip gets longer than it was, ENet by itself throws away up to 31 of 32 unreliable packets before they are sent, for seconds. The same brake narrows how much reliable data may be under way, so it slows orders and the world as well. We switch that off on both sides. With 8 guests on 256 kbit/s each, people used to stand still for more than 250 ms 97 times in four runs of `tests/net.sh`, now once. Orders arrived no later as far as the runs can tell: from guest to host 95 of 100 took up to 260 ms instead of 220, which is within the noise. The price is paid on a line that is really too narrow: nothing gives way there, and what is reliable comes late.
+
+**What a guest needs**, with a crew of 8 who all move, `tests/net.sh` with `LAG=75`. Voices come on top, see there. Young: 41 buildings. Full (`FULL=1`): 2500 buildings, 24 raiders, 3 serpents, both giants, 5 harvesters, 3 chariots, 24 shrines.
+
+| kbit/s for each guest | Young | Full |
+|---|---|---|
+| people, 30 a second | 51 | 51 |
+| everything else that moves, 10 a second | 14 | 65 |
+| streams | 1 | 15 |
+| beasts | 13 | 13 |
+| `state` and `since` | 7 | 11 |
+| the rest, reliable | 4 | 5 |
+| together, as packed | 90 | 160 |
+| on the line at most, with ENet's compression and all headers | 110 | 115 |
+
+At 256 kbit/s all 8 are in a full world as soon as on a wide line, nobody stands still for 250 ms, and 95 of 100 reliable messages arrive within 0.4 s. At 128 they all get in and see each other move evenly, but orders take seconds: such a line is for a smaller crew. A host needs that much upload for every guest. Before anything was packed closely a full world took 465 packed and 350 on the line, and at 256 orders took up to 25 s. When you add to a message that is sent many times a second, measure it with `FULL=1`: each byte in the row of a person is 2 kbit/s.
 
 **Leaving.** A guest says goodbye and waits until the host has heard it, at most half a second (`Net._goodbye`), so a lost packet does not leave them standing there. That goes for *Leave planet*, *Quit*, a closed window and a game that is told to end (`NativeEnd`: Ctrl+C, a closed terminal, SIGTERM on Linux and Mac, Ctrl+C and a closed console on Windows, which gives us 4 s). While the world is built it waits for that. The same signal again within a second counts as one, because `timeout` and a closing terminal send it twice. A later one ends the game at once, without a goodbye or a save. A game started with `nohup` goes on when its terminal closes. Only a crash, a killed game or a dead line are left to be found out by silence.
 

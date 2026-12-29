@@ -147,6 +147,31 @@ func test_uneven() -> void:
 	for i in 10: await get_tree().process_frame
 	ok(low == [32, 32], "neither side slows down: %s of 32" % [low]); ok(came[0] > sent * 0.95, "the guest gets what the host sends: %d of %d" % [came[0], sent]); ok(heard > n * 0.9, "and the host where the guest is: %d of %d" % [heard, n])
 	slow.free(); host.stop(); a.stop(); a.get_parent().free(); hall.free(); Settings.temp = was
+## A guest whose world is still being built throws every picture of it away, and on a narrow line they would keep the world itself from arriving. What it is told of
+## the state of things is all of it once and then only what is new, and still it always holds the whole.
+func _alike(l: Dictionary, s: Sim) -> bool:
+	var q: Array = l.msgs.filter(func(m): return m[0] == "state"); if q.is_empty(): return false
+	var x: Dictionary = q[-1][1].duplicate(true); var y: Dictionary = bytes_to_var(var_to_bytes(s.slow_state())); for k in ["time", "clock", "players", "raid_t", "threat"]: x.erase(k); y.erase(k)
+	return Wire.diff(x, y) == [] and Wire.diff(y, x) == []
+func test_lean() -> void:
+	var was: bool = Settings.temp; Settings.temp = true; var host: Node = load("res://scripts/net.gd").new(); var hall := Node.new(); hall.name = "Lean"; add_child(hall); get_tree().set_multiplayer(SceneMultiplayer.new(), hall.get_path()); host.name = "Net"; hall.add_child(host); host.dedicated = true; host.awake = true; var port: int = Door.open(func(p): return host.host({seed = 5, name = "lean"}, true, p), ok)
+	var s: Sim = host.sim; s.spawn("harvester", Vector2(50, 60)); for i in 300: s.fac.add("belt1", Vector2i(-60 + i % 100, 40 + i / 100), 0)
+	var a: Node = (await _guest(port, "Asher", "00000000000000aa"))[0]; var la := _tap(a)
+	var no := func() -> bool: return false
+	await _within(1.5, no)
+	ok(la.ents + la.people + la.belts + la.swift == 0 and la.msgs.any(func(q): return q[0] == "state"), "no pictures for whoever has no world yet: %d, %d, %d" % [la.ents, la.people, la.belts])
+	var clock := [1.0]; var stand := func(g: Node, done: Callable) -> bool: clock[0] += 0.03; g.send_state([Vector3(3, 0, 0), 0.0, 0.0, 0, 0, Vector2.ZERO, 0.0, 0.0, false, clock[0], 0, 0.0]); return done.call()
+	ok(await _within(3.0, stand.bind(a, func(): return la.ents > 0 and la.people > 0 and la.belts > 0)), "with the first word on where they are it begins")
+	s.storage.plate = 7; s.storage.wire = 9; s.gifts.wall = 2; s.credits = 5.0; ok(await _within(3.0, _alike.bind(la, s)), "it has the whole state"); la.msgs[-1][1].get("storage", {}).clear(); for m in la.msgs: if m[0] == "state": m[1].storage.plate = -1   # what a guess does to it
+	s.storage.erase("plate"); s.gifts.clear(); s.storage.gear = 3; la.msgs.clear(); ok(await _within(3.0, _alike.bind(la, s)), "also after something has gone, and whatever was done to the one before")
+	var b: Node = (await _guest(port, "Bo", "00000000000000bb"))[0]; var lb := _tap(b); ok(await _within(3.0, _alike.bind(lb, s)), "whoever comes later has it too"); s.storage.gear = 4; await _within(0.7, no); ok(_alike(la, s) and _alike(lb, s), "and both go on with it"); ok(lb.people == 0, "but only the one is shown anything")
+	# somebody comes, and before their world is all there things happen in it, and then it is another one
+	var c: Node = load("res://scripts/net.gd").new(); var h2 := Node.new(); h2.name = "Third"; add_child(h2); get_tree().set_multiplayer(SceneMultiplayer.new(), h2.get_path()); c.name = "Net"; h2.add_child(c); c.my_name = "Cy"; c.who = "00000000000000cc"; var lc := _tap(c); c.join("127.0.0.1", port); var most := [0]
+	ok(await _within(5.0, func(): most[0] = maxi(most[0], c._box.size()); return not c._boxed.is_empty()), "it has begun"); var ic: int = c.my_id(); host._emit("toast", ["first"], ic); host._greet(ic, false); host._emit("toast", ["second"], ic); host._emit("toast", ["third"], ic)
+	ok(await _within(5.0, func(): return lc.msgs.any(func(q): return q[0] == "toast" and q[1] == ["third"])), "all of it comes"); var heard: Array = lc.msgs.filter(func(q): return q[0] in ["welcome", "toast"]).map(func(q): return q[1][0] if q[0] == "toast" else "welcome")
+	ok(heard.slice(-3) == ["welcome", "second", "third"] and (heard.size() == 3 or heard == ["welcome", "first", "welcome", "second", "third"]), "in the order it was said: %s" % [heard]); ok(lc.msgs.filter(func(q): return q[0] == "welcome")[-1][1].buildings.size() == s.fac.all.size(), "nothing is missing"); ok(host._load.is_empty() and c._boxed.is_empty() and c._after.is_empty(), "and nothing left over")
+	host.stop(); ok(host._stands.is_empty() and host._told.is_empty(), "nothing is left of it"); for g in [a, b, c]: g.stop(); g.get_parent().free()
+	hall.free(); Settings.temp = was
 func test_full() -> void:
 	var was: bool = Settings.temp; Settings.temp = true
 	for word in ["", "manna"]:

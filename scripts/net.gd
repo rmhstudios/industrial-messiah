@@ -68,7 +68,7 @@ func _word() -> void: quiet = minf(quiet, 0.0)
 func my_id() -> int: return multiplayer.get_unique_id() if multiplayer.multiplayer_peer else 1
 
 ## All that is kept about a line. What is new here has to be in here, in `stop`, and decided upon in `pass_on`.
-func _lose(id: int) -> void: for d: Dictionary in [ready_peers, _me, _door, _flow, _deaf, _since, ears]: d.erase(id)
+func _lose(id: int) -> void: for d: Dictionary in [ready_peers, _me, _door, _flow, _deaf, _since, _stands, _load, ears]: d.erase(id)
 
 ## o: {crew, planet, seed, rules} or {save = name}; open = accept other players.
 func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
@@ -132,7 +132,7 @@ func stop(keep := true) -> void:
 	if sim and keep: var e := save_now(); if e != "": printerr("SAVE FAILED ", e)
 	saver.release()
 	if _upnp and _upnp.is_started(): _upnp.wait_to_finish(); _upnp = null
-	_late = []; hold = false; sim = null; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); _deaf.clear(); _since.clear(); _still = false; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
+	_late = []; hold = false; sim = null; title = false; halt = false; sent = 0; _me.clear(); ears.clear(); _flow.clear(); _ears_told = []; ready_peers.clear(); _door.clear(); _deaf.clear(); _since.clear(); _stands.clear(); _told = {}; _whole = {}; _busy = PackedInt32Array(); _load.clear(); _box = PackedByteArray(); _boxed = []; _after = []; _still = false; lock = ""; online = false; _lan = null; party = {id = "", at = []}; quiet = -1.0
 	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = null
 
 # ---------------------------------------------------------------- saves
@@ -164,7 +164,7 @@ func _said(r: int) -> void:
 
 ## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
 ## speak differently must not play together: the older one would miss buildings without a word.
-const WIRE := 1
+const WIRE := 2
 ## What this build can do, as a short word. In the order of the alphabet: the keys are StringNames, and those sort by where they lie in memory.
 static func build() -> String: var k := PackedStringArray(Sim.PARTS.keys()); k.sort(); return ("%d %s" % [WIRE, " ".join(k)]).md5_text().left(8)
 const OTHER := "You and the host both have %s, but not the same build of it. Both should get the newest one" % Data.VERSION
@@ -204,6 +204,7 @@ func _welcome(id: int, name: String, id_: Variant = "") -> void:
 	sim.join(id, name, who_); ready_peers[id] = true; _greet(id, false)
 ## over: they come from the garden before this one, on the same line, see `pass_on`.
 func _greet(id: int, over: bool) -> void:
+	_stands.erase(id); _told = {}; _busy = PackedInt32Array()   # from here on everything anew, for whoever has only the welcome
 	var p: Sim.P = sim.players[id]; p.fair = false; if not over or Time.get_ticks_msec() - p.heard < SILENT: p.heard = Time.get_ticks_msec() + LOADING   # whose game had crashed by then does not become a stranger when they come back
 	var w := sim.welcome(id); w.you = id; w.pos = p.pos; w.over = over; _emit("welcome", w, id); if online: _emit("party", party, id)   # fair: until their own word on pranks is here, which their world sends when it stands
 
@@ -245,7 +246,7 @@ func send_state(s: Array) -> void:
 @rpc("any_peer", "unreliable_ordered", "call_remote", 3) func _state(s: Array) -> void: if sim: _apply_state(multiplayer.get_remote_sender_id(), s)
 func _apply_state(id: int, s: Array) -> void:
 	var p: Sim.P = sim.players.get(id); if p == null or s.size() < 12 or not s[5] is Vector2 or not (s[5] as Vector2).is_finite() or not s[0] is Vector3 or not (s[0] as Vector3).is_finite() or _deaf.has(id) or s[9] <= _since.get(id, -1.0): return
-	p.heard = Time.get_ticks_msec()
+	p.heard = Time.get_ticks_msec(); _stands[id] = true
 	var f: int = s[4]; p.stamp = s[9]; if s[10] == (p.vehicle if p.vehicle else p.worm): p.steer = Vector3(s[5].x, s[6], s[5].y); p.steer_yaw = s[7]   # sent before they climbed in, it is about something else
 	var deck: int = maxi(0, s[12]) if s.size() > 12 and s[12] is int else 0; var hull: Sim.Ent = sim.ents.get(deck); if hull and hull.sub != "behemoth": deck = 0
 	var turn := hull.yaw if hull and deck else 0.0; var new := deck != p.from and (deck == 0 or sim.time - p.left > Data.VILLAGE.late); if new: p.from = deck   # up and off again before the first such word was here: it comes late and puts nobody up
@@ -290,18 +291,62 @@ func _linked() -> bool: return multiplayer.multiplayer_peer != null and multipla
 # ---------------------------------------------------------------- server -> client
 ## peer: 0 is everyone, a negative number everyone but that peer (who has already shown it).
 func _emit(msg: String, data: Variant, peer := 0) -> void:
+	var b := PackedByteArray(); var n := 0
 	for id in (ready_peers if peer <= 0 else {peer: true}):
 		if id == -peer: continue
-		if id == 1 and not dedicated: _hand(msg, data)
-		elif ready_peers.has(id) and _alive(id): _msg.rpc_id(id, msg, data)
+		if id == 1 and not dedicated: _hand(msg, data); continue
+		if not ready_peers.has(id) or not _alive(id): continue
+		if n == 0: b = var_to_bytes([msg, data]); n = b.size(); if n > BIG or msg == "welcome": b = b.compress(FileAccess.COMPRESSION_ZSTD)
+		if msg == "welcome":
+			_load[id] = [b, n, 0, [], 1 << 30]; for i in AHEAD: _next(id)
+		elif n > BIG: _zip.rpc_id(id, b, n)
+		else: _msg.rpc_id(id, msg, data)
+## Everything larger goes compressed: a world to a sixth.
+const BIG := 400; const HUGE := 1 << 26   ## bytes
+@rpc("authority", "reliable") func _zip(b: PackedByteArray, n: int) -> void:
+	if n < 0 or n > HUGE: return
+	var a: Variant = bytes_to_var(b.decompress(n, FileAccess.COMPRESSION_ZSTD)); if a is Array and a.size() == 2 and a[0] is String: _msg(a[0], a[1])
+## A world goes in pieces, only so many ahead of what has arrived. ENet by itself sends all of it at once: the router of a narrow line throws most of
+## that away, and what is lost again and again is sent again ever later. 50 kB took 20 s on 256 kbit/s. It begins with AHEAD pieces and with every one that is
+## there one more may be under way, until they take longer by SLOWER ms than the quickest: then they wait in line somewhere. What a guest is told meanwhile waits behind it.
+const PIECE := 1000; const AHEAD := 6; const SLOWER := 100
+var _load := {}   ## peer -> [bytes, how many unpacked, next piece, when each was sent, quickest there and back]
+var _box := PackedByteArray(); var _boxed := []; var _after := []   ## the guest: what has come, [how many bytes it will be, how many unpacked], what waits
+func _next(id: int) -> void:
+	var l: Array = _load.get(id, []); if l.is_empty() or not _alive(id): return
+	var b: PackedByteArray = l[0]; var i: int = l[2]; l[2] = i + PIECE; l[3].append(Time.get_ticks_msec()); if l[2] >= b.size(): _load.erase(id)
+	_piece.rpc_id(id, i, b.size(), l[1], b.slice(i, i + PIECE))
+@rpc("any_peer", "reliable") func _got() -> void:
+	var id := multiplayer.get_remote_sender_id(); if sim == null or not sim.players.has(id) or not _load.has(id): return
+	var l: Array = _load[id]; if l[3].is_empty(): return
+	var t := Time.get_ticks_msec(); var p: Sim.P = sim.players[id]; if p.heard > t: p.heard = t + LOADING
+	var took: int = t - l[3].pop_front(); l[4] = mini(l[4], took); _next(id); if took < l[4] + SLOWER: _next(id)
+@rpc("authority", "reliable") func _piece(at: int, whole: int, n: int, b: PackedByteArray) -> void:
+	if at == 0: _box = PackedByteArray(); _boxed = [whole, n]; _after = []   # another world before the last one was all here: nobody will see that one
+	if _boxed.is_empty(): return
+	_word(); _box.append_array(b); _got.rpc_id(1); if _box.size() < _boxed[0]: return
+	var c := _box; var k := _boxed; var l := _after; _box = PackedByteArray(); _boxed = []; _after = []; _zip(c, k[1])
+	for q in l: if _linked(): _msg(q[0], q[1])
+## The state of the world: all of it once after somebody came, then only what has changed since the last time, as `since`. It comes in order and
+## nothing gets lost, so both sides know what the last one was. A guest puts it together again: beyond `_msg` everybody only ever sees a whole `state`.
+var _told := {}; var _whole := {}; var _busy := PackedInt32Array()   ## what everybody was told, what we were told, which machines were at work
+func _tell_state() -> void:
+	var now := sim.slow_state(); if not dedicated and ready_peers.has(1): _hand("state", now)
+	if ready_peers.size() <= (0 if dedicated else 1): return
+	var here := 0 if dedicated else -1; if _told.is_empty(): _emit("state", now, here)
+	else: _emit("since", Wire.diff(_told, now), here)
+	_told = now.duplicate(true)
 ## A host from before `build` lets everybody in who has its number. It greets with other parts than ours.
 static func _fits(welcome: Dictionary) -> bool: var k: Array = welcome.get("parts", {}).keys(); return k.size() == Sim.PARTS.size() and Sim.PARTS.has_all(k)
 @rpc("authority", "reliable") func _msg(msg: String, data: Variant) -> void:
 	if msg == "kick": stop(); failed.emit(data if data != MISFIT else "The host runs an older build of %s" % Data.VERSION); return   # our own number: from before there were ids
+	if not _boxed.is_empty(): _after.append([msg, data]); return
 	if msg == "lock": _answer.rpc_id(1, proof(data, key) if key != "" else PackedByteArray([0])); return
 	if msg == "party":   # a dedicated server does not know its own address, but we found it
 		party = data; if party.at.is_empty() and not _joined.begins_with("127."): party.at = [_joined]
-	if msg == "state": quiet = 0.0
+	if msg == "since": Wire.patch(_whole, data); msg = "state"; data = _whole
+	elif msg == "state": _whole = data
+	if msg == "state": quiet = 0.0; data = _whole.duplicate(true)   # what we do ourselves is shown in it at once, see Guess
 	if msg == "welcome" and not _fits(data): stop(); failed.emit(OTHER); return
 	_word(); if msg == "welcome": _late = []; quiet = -1.0; _meanwhile(message.emit.bind(msg, data)); return   # the whole world is built in there. What still waits is about another one
 	_hand(msg, data)
@@ -314,8 +359,10 @@ static func _fits(welcome: Dictionary) -> bool: var k: Array = welcome.get("part
 func _alive(id: int) -> bool:   # several can leave in the same instant, then some are gone before we hear of it
 	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer; if p == null or not multiplayer.get_peers().has(id): return false
 	var q := p.get_peer(id); return q != null and q.get_state() == ENetPacketPeer.STATE_CONNECTED
-## Is it any use to send them snapshots?
-func _sees(id: int) -> bool: return (id != 1 or dedicated) and not _deaf.has(id) and _alive(id)
+## Is it any use to send them snapshots? Not while their world is built: they throw them away, and on a narrow line they keep the world itself from
+## arriving. With the first word on where they are it stands.
+func _sees(id: int) -> bool: return (id != 1 or dedicated) and _stands.has(id) and not _deaf.has(id) and _alive(id)
+var _stands := {}
 func _cast(f: Callable, b: PackedByteArray) -> void:
 	var c := b.compress(FileAccess.COMPRESSION_ZSTD); for id in ready_peers: if _sees(id): f.call(id, c, b.size())
 
@@ -333,7 +380,7 @@ func _process(dt: float) -> void:
 	if sim.due: sim.due = false; save()
 	if sim.heir: pass_on(sim.heir); return
 	if sim.hush:   # one last state, so that everybody knows. After that no packet of this world may still be under way when the next one begins
-		if not _still: _still = true; _emit("state", sim.slow_state())
+		if not _still: _still = true; _tell_state()
 		_said(saver.poll()); _beacon(dt); return
 	_still = false
 	if n > 0:   # things the server moves: once per tick, stamped with the tick's time
@@ -350,10 +397,11 @@ func _process(dt: float) -> void:
 		_tb = 0.0; var b := sim.belt_snapshot(); if not dedicated: belts.emit(b)
 		if remote and b.size() > 0: _cast(func(id, c, s): _belts.rpc_id(id, c, s), b)
 	Probe.lap("movement")
-	if _ts >= 0.5 or (_soon and _ts >= 0.08): _ts = 0.0; _soon = false; _emit("state", sim.slow_state()); Probe.lap("state")
+	if _ts >= 0.5 or (_soon and _ts >= 0.08): _ts = 0.0; _soon = false; _tell_state(); Probe.lap("state")
 	if _ta >= 0.5:
 		_ta = 0.0; var l := ears.keys(); if online and l != _ears_told: _ears_told = l; _emit("ears", l)
-		_emit("active", sim.active_ids()); var no := sim.fac.nat.stuck(); var h := hash([no, ready_peers.size()]); if h != _stuck: _stuck = h; _emit("stuck", no)
+		var busy := sim.active_ids(); if busy != _busy: _busy = busy; _emit("active", busy)
+		var no := sim.fac.nat.stuck(); var h := hash([no, ready_peers.size()]); if h != _stuck: _stuck = h; _emit("stuck", no)
 		Probe.lap("active")
 	if _tsp >= 1.0:
 		_tsp = 0.0; var s := sim.spice.nat.drain_dirty(); if s.size() > 0: _emit("spice", s)

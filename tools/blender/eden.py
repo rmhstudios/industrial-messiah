@@ -2203,5 +2203,290 @@ def ladder(M):
         ring_(M, 'gild', (s*.36,0,-.04), (0,0,1), .066, .018, 8, 4)
         for z in (-.14,-.24,-.34): d = Vector((s*rng.uniform(.2,.9), rng.uniform(-.8,.8), rng.uniform(-.5,.2))).normalized(); petal(M, 'bough', (s*.38,0,z), d, (0,0,1), .17, .10, .2, .35, .3, 3, 2, .006)
     M.tube('marble', [(-.46,0,-.04),(-.15,.010,-.046),(.15,-.006,-.048),(.46,0,-.04)], .042, 6); petal(M, 'white', (-.38,-.05,-.03), (-.4,-.8,.3), (0,-.3,1), .09, .08, .2, .3, .3, 3, 2, .004)
+# ---------------------------------------------------------------- the flood
+# The gopher ark (Genesis 6:14): 40 m from post to post and 14 m wide, the bow ahead along y. Its keel stands on the ground at 0, and it swims 1.6 m deep. Four models of one ship in the
+# making, so all of them share their lines: `Ship` knows every point of the hull. Places the game has to find in it (seats, the ramp's ends) are empties, see `point`.
+def point(n, at, to=(0,1,0)):
+    """A named place without a body: in the game a Node3D there that looks along `to`."""
+    import bpy; o = bpy.data.objects.new(n, None); bpy.context.collection.objects.link(o); o.location = at; o.rotation_euler = (0, 0, math.atan2(-to[0], to[1]))
+def beam(M, m, P, w, h, up=(0,0,1)):
+    """A squared timber along P, w wide and h high. up: which way its top looks, for all of it or for every point. w and h may be lists, too."""
+    P = [Vector(p) for p in P]; bm = bmesh.new(); R = []; n = len(P); each = lambda q, i: q[i] if isinstance(q, list) else q
+    for i, p in enumerate(P): d = (P[min(i+1,n-1)]-P[max(i-1,0)]).normalized(); u = Vector(each(up, i)); u = (u-d*u.dot(d)).normalized(); x = d.cross(u); a, b = each(w, i)/2, each(h, i)/2; R.append([bm.verts.new(p+x*sx*a+u*sz*b) for sx, sz in ((-1,-1),(1,-1),(1,1),(-1,1))])
+    for a, b in zip(R, R[1:]): [bm.faces.new((a[k], a[(k+1)%4], b[(k+1)%4], b[k])) for k in range(4)]
+    bm.faces.new(R[0]); bm.faces.new(R[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, m, bm, False)
+def flat(M, m, quads):
+    """Single faces, each written counterclockwise as seen from where one looks at it."""
+    bm = bmesh.new(); [bm.faces.new([bm.verts.new(p) for p in q]) for q in quads]; put(M, m, bm, False)
+HONEY = ('tawny','fawn','tawny','wool','tawny','fawn','wool')
+class Ship:
+    ROWS = 12; PITCH = 4; CUT = (5, 10); SILL, DECK = 2.60, 5.05   # rows of planks, how many of them are under pitch, which are cut away for the door, and the two floors
+    Y = [-17.4,-17.1,-16.6,-15.9,-15.0,-14.0,-12.7,-11.3,-9.9,-8.5,-7.0,-5.5,-4.2,-2.8,-1.4,0,1.4,2.8,4.2,5.6,7.0,8.4,9.8,11.2,12.5,13.7,14.8,15.7,16.4,17.0,17.4]   # where planks have corners. The door is between -8.5 and -5.5
+    def __init__(s, M): s.M = M; s.at = [y/17.4 for y in s.Y]; s.gate = (s.Y.index(-8.5), s.Y.index(-5.5))
+    def low(s, u): return .10+2.6*max(0, (u-.60)/.40)**2+1.7*max(0, (-u-.64)/.36)**2   # the keel, and over it the rail: both sweep up at the ends, highest ahead
+    def top(s, u): return 6.10+3.9*max(0, (u-.08)/.92)**3.2+2.7*max(0, (-u-.25)/.75)**3
+    def reach(s, u, z): return u*17.4+(2.9 if u > 0 else -2.1)*(1-(1-min(z/11, 1.15))**2)*u**4   # the posts lean out
+    def half(s, u, z):   # half its width at that height
+        a = abs(u); B = 6.9*((1-a**2.3)**.86 if u > 0 else (1-a**3.4)**.62); h = min(1, max(0, (z-s.low(u))/(2.7+1.6*a**3))); return B*(1-(1-h)**2.4)**(.32+(.75 if u > 0 else .45)*a**3)*(1-.035*max(0, z-3.4)*(1-a*a))
+    def __call__(s, u, v, side=1, out=0.):
+        """v from the keel to the rail, out: metres off the skin."""
+        z = s.low(u)+(s.top(u)-s.low(u))*v; p = Vector((side*s.half(u, z), s.reach(u, z), z)); return p+s.way(u, v, side)*out if out else p
+    def way(s, u, v, side=1):
+        a, b = min(max(u, -.985), .985), min(max(v, .02), .98); n = (s(a+.012, b)-s(a-.012, b)).cross(s(a, b+.015)-s(a, b-.015)).normalized(); return Vector((side*n.x, n.y, n.z))
+    def deck(s, u, z=0.): return (z or s.DECK)+.90*(s.top(u)-6.10)*(1 if not z or z == s.DECK else .4)
+    def planks(s, rows, gone=lambda k, i, side: False, seed=5):
+        """The skin, each row lapped over the one below it. gone: what is still missing."""
+        g = random.Random(seed); B = {}; n = len(s.at)-1; hole = lambda k, i, side: i < 0 or i >= n or side > 0 and s.gate[0] <= i < s.gate[1] and s.CUT[0] <= k < s.CUT[1] or gone(k, i, side)
+        for side in (-1, 1):
+            for k in range(rows):
+                cut = [0]+[q for q in range((k*3) % 5+2, n-1, 5)]; wood = [('dusk','dusk','drupe')[(k*2+j) % 3] if k < s.PITCH else HONEY[(k*3+j*2+(side > 0)) % 7] for j in range(len(cut))]; v0, v1 = k/s.ROWS, (k+1)/s.ROWS; e = min(1, v1+.012)
+                for i in range(n):
+                    if hole(k, i, side): continue
+                    bm = B.setdefault(wood[sum(q <= i for q in cut)-1], bmesh.new()); a, b = s.at[i], s.at[i+1]; V = [bm.verts.new(s(u, v, side, o)) for u, v, o in ((a,v0,.14),(b,v0,.14),(b,e,.03),(a,e,.03))]; W = [bm.verts.new(s(u, v, side, -.05)) for u, v in ((a,v0),(b,v0),(b,e),(a,e))]
+                    F = [V, (V[0],W[0],W[1],V[1])]+([W[::-1], (V[3],V[2],W[2],W[3])] if k > 4 else [])
+                    if i in cut or hole(k, i-1, side): F.append((V[0],V[3],W[3],W[0]))
+                    if i+1 in cut or hole(k, i+1, side): F.append((V[1],W[1],W[2],V[2]))
+                    [bm.faces.new(f if side > 0 else f[::-1]) for f in F]
+        for m, bm in B.items(): put(s.M, m, bm, False)
+    def line(s, m, v, w, h, out=.10, u=(-1,1), skip=False):
+        """A long timber that runs round the hull at the height v."""
+        for side in (-1, 1):
+            for lo, hi in ([(0, s.gate[0]), (s.gate[1], len(s.at)-1)] if skip and side > 0 else [(0, len(s.at)-1)]): A = [a for a in s.at[lo:hi+1] if u[0] <= a <= u[1]]; beam(s.M, m, [s(a, v, side, out) for a in A], h, w, [s.way(a, v, side) for a in A])
+    def ribs(s, v0, v1, m='leather', n=9):
+        for u in s.at[3:-3]:
+            for side in (-1, 1): V = [v0+(v1-v0)*k/n for k in range(n+1)]; s.gated(u, side, V) or beam(s.M, m, [s(u, v, side, -.17) for v in V], .24, .26, [s.way(u, v, side) for v in V])
+    def gated(s, u, side, V): return side > 0 and s.at[s.gate[0]] < u < s.at[s.gate[1]] and V[0] > .3
+    def posts(s):
+        """Keel, stem and stern: what makes it a ship before it has a single plank."""
+        M = s.M; beam(M, 'dusk', [(0, s.reach(u, s.low(u)), s.low(u)-.12) for u in s.at], .52, .62); F = [(0, s.reach(1, z)+.10, z) for z in (2.5,3.4,4.6,6.0,7.4,8.8,10.0)]+[(0,20.72,11.0),(0,21.15,11.9),(0,21.75,12.5),(0,22.4,12.55),(0,22.85,12.1)]; n = len(F)
+        beam(M, 'leather', F, [.50-.24*i/(n-1) for i in range(n)], [.95-.62*(i/(n-1))**1.2 for i in range(n)], (0,1,0)); A = [(0, s.reach(-1, z)-.10, z) for z in (1.6,2.6,4.0,5.6,7.2,8.7)]; beam(M, 'leather', A, .50, .90, (0,-1,0))
+        for k, y, z in ((0,20.36,10.35),(1,18.92,3.0)): M.box('gild', (0,y,z-.10), (.60,1.02,.20), rot=(-12,0,0), bevel=.03)
+        c = Vector((0,22.85,11.1)); M.tube('gild', [(0,22.85,12.1),c+Vector((0,0,.45))], .05, 6); M.ball('glow', c, .30, (1,1,1.15), 12); M.lathe('gild', c, [(.03,.62),(.12,.50),(.36,.30),(.42,.20),(.34,.22),(.05,.40)], 14); [petal(M, 'white' if k % 2 else 'sail', c+Vector((cos(a)*.30,sin(a)*.30,.26)), (cos(a)*.7,sin(a)*.7,-.8), (cos(a),sin(a),.7), .62, .42, .2, .35, .3, 4, 2, .02) for k, a in enumerate([k/7*tau for k in range(7)])]
+        for k in (-2,2,-1,1,0):   # the stern spreads into a fan of boards that bends back over the deck
+            T = [t/9 for t in range(10)]; L = 4.6-.42*abs(k); P = [(k*(.10+.62*t**1.3), -19.42-1.05*sin(t*pi*.62)+2.3*max(0, t-.42)**1.6*2, 8.35+L*sin(t*pi*.56)) for t in T]; beam(M, ('tawny','wool','sail')[abs(k)], P, [.42+.34*sin(t*pi*.85) for t in T], [.16-.08*t for t in T], [Vector((0,-1,.35-1.9*t)) for t in T])
+        M.box('gild', (0,-19.52,8.25), (1.05,1.0,.34), bevel=.05)
+    def oars(s):   # two to steer with, one at either quarter
+        for side in (-1, 1): a, b = Vector((side*4.75,-12.7,8.6)), Vector((side*6.15,-17.6,.75)); d = (b-a).normalized(); c = a.lerp(b, .60); beam(s.M, 'leather', [a, c, b], .20, .20); n = Vector((1,0,0)); beam(s.M, 'tawny', [c, c+d*.5, c.lerp(b, .55), b], [.12]*4, [.22,.95,1.20,1.05], d.cross(n)); beam(s.M, 'leather', [a+Vector((-side*.9,.1,0)), a+Vector((side*.12,0,0))], .13, .13); [ring_(s.M, 'gild', a.lerp(b, t), d, .19, .06, 14, 5) for t in (.24,.60)]
+    def floor(s, z, u0, u1, gone=lambda j, i: False, mats=('wool','fawn','wool','tawny')):
+        """Boards that run lengthwise, cut to the shape of the hull."""
+        Q = {}; w = .62; I = [i for i in range(len(s.at)-1) if u0 <= s.at[i] and s.at[i+1] <= u1]; x_ = lambda u: s.half(u, s.deck(u, z))-.02
+        for j in range(-11, 11):
+            for i in I:
+                a, b = s.at[i], s.at[i+1]; c = lambda u, x: Vector((max(-x_(u), min(x_(u), x)), s.reach(u, s.deck(u, z)), s.deck(u, z)+.012*(j % 3))); q = (c(a, j*w), c(a, j*w+w), c(b, j*w+w), c(b, j*w))
+                if not gone(j, i) and (q[1]-q[0]).length+(q[2]-q[3]).length > .03: Q.setdefault(mats[(j*3+i//4) % len(mats)], []).append(q)
+        for m, q in Q.items(): flat(s.M, m, q)
+    def benches(s, z, Y, floor=None, inset=.62):
+        """Eight places along the rail, 1 3 5 7 to starboard from the bow aft, 2 4 6 8 to port."""
+        for k, y in enumerate(Y):
+            for side in (1, -1): u = y/17.4; h = floor or s.deck(u, z); x = side*((s.half(u, h+.4) if floor is None else 4.75)-inset); d = Vector((-side,.30,0)); bench(s.M, (x,s.reach(u, h),h), side*(math.degrees(math.atan2(s.half(u-.05, h+.4)-s.half(u+.05, h+.4), 1.74)) if floor is None else 0)); point('seat%d' % (2*k+(1 if side > 0 else 2)), (x,s.reach(u, h),h), d)
+    def ramp(s, door=True):
+        """Its head lies in the door, its foot on the grass. The door is hinged at its sill and lies open on the ramp."""
+        M = s.M; H, F = Vector((6.95,-7.0,s.SILL-.04)), Vector((12.75,-7.0,0)); d = (F-H).normalized(); n = Vector((-d.z,0,d.x)); n = n if n.z > 0 else -n; M.part('ramp', H); y = Vector((0,1,0))
+        for e in (-1.25,1.25): beam(M, 'leather', [H+y*e-n*.16, F+d*.75+y*e-n*.16], .20, .24, n)
+        for k in range(17): p = H+(F-H)*((k+.5)/17)+d*.02; beam(M, HONEY[k*3 % 7], [p-y*1.42, p+y*1.42], .33, .09, n); (k % 3 == 1) and beam(M, 'leather', [p+n*.07-y*1.2, p+n*.07+y*1.2], .08, .07, n)
+        for e in (-1.36,1.36):
+            T = [H+(F-H)*t+y*e for t in (.06,.36,.66,.96)]; [M.box('leather', p-Vector((0,0,.1)), (.12,.12,1.12), bevel=0) for p in T]; [M.ball('gild', p+Vector((0,0,1.06)), .09, seg=6) for p in T]; M.tube('wool', [T[0]+Vector((0,0,.95))]+[a.lerp(b, t)+Vector((0,0,.95-.16*sin(t*pi))) for a, b in zip(T, T[1:]) for t in (.25,.5,.75,1)], .035, 5)
+        point('ramp_foot', F, -d); point('ramp_head', H, -d)
+        if door:
+            h = H+Vector((.10,0,.06)); M.part('door', h); L = 2.50
+            for k in range(6): e = -1.18+.472*k; beam(M, ('tawny','fawn','wool')[k % 3], [h+y*e+n*.07, h+y*e+n*.07+d*L], .455, .10, n)
+            for t in (.42,1.25,2.08): beam(M, 'gild', [h+d*t+n*.14-y*1.38, h+d*t+n*.14+y*1.38], .16, .05, n)
+        M.cur = M.parts['body']
+    def door(s, upper=True):
+        """The way in: a frame of gold, and dark behind it."""
+        M = s.M; x = 6.92; z0 = s.SILL-.05; z1 = 5.10; y0, y1 = -8.5, -5.5; i = 5.0; o = 6.85; b = lambda *q: [Vector(p) for p in q]
+        flat(M, 'fawn', [b((i,y0,z0),(o,y0,z0),(o,y1,z0),(i,y1,z0))])
+        if upper: flat(M, 'pit', [b((i,y0,z0),(i,y1,z0),(i,y1,z1),(i,y0,z1)), b((i,y0,z0),(i,y0,z1),(o,y0,z1),(o,y0,z0)), b((i,y1,z0),(o,y1,z0),(o,y1,z1),(i,y1,z1)), b((i,y0,z1),(i,y1,z1),(o,y1,z1),(o,y0,z1))]); beam(M, 'gild', [(x+.06,y0-.25,z1),(x+.06,y1+.25,z1)], .26, .30); M.tube('gild', [(x+.05,-7,z1+.55),(x+.55,-7,z1+.72),(x+.62,-7,z1+.42)], .035, 6); lamp_(M, (x+.62,-7,z1+.05), .17)
+        for y in (y0-.02,y1+.02): beam(M, 'gild', [(x+.04,y,z0-.05),(x-.02,y,z1 if upper else 3.62)], .24, .24, (1,0,0))
+        beam(M, 'leather', [(x+.05,y0-.2,z0-.04),(x+.05,y1+.2,z0-.04)], .34, .16)
+def lamp_(M, p, r):
+    """A lamp in a flower that hangs head down. p: its flame."""
+    p = Vector(p); M.ball('glow', p, r, (1,1,1.15), 10); M.lathe('gild', p, [(r*.1,r*2.1),(r*.5,r*1.6),(r*1.25,r*.9),(r*1.4,r*.6),(r*1.1,r*.7),(r*.2,r*1.3)], 12); [petal(M, 'white' if k % 2 else 'sail', p+Vector((cos(a)*r,sin(a)*r,r*.8)), (cos(a)*.7,sin(a)*.7,-.8), (cos(a),sin(a),.7), r*2.0, r*1.4, .2, .35, .3, 3, 2, r*.06) for k, a in enumerate([k/6*tau for k in range(6)])]
+def bench(M, p, turn=0.):
+    p = Vector(p); Q = Matrix.Rotation(math.radians(turn), 3, 'Z'); M.box('wool', p+Vector((0,0,.36)), (.44,1.40,.07), rot=(0,0,turn), bevel=.015); [M.box('leather', p+Q @ Vector((0,y,0)), (.36,.10,.36), rot=(0,0,turn), bevel=0) for y in (-.52,.52)]
+def coil(M, p, r): [ring_(M, 'wool', Vector(p)+Vector((0,0,.09+.15*k)), (0,0,1), r-.03*(k % 2), .085, 18, 5) for k in range(3)]; ring_(M, 'wool', Vector(p)+Vector((0,0,.09)), (0,0,1), r*.62, .085, 14, 5)
+def begin(M): M.fine = 2.4; M.floor = .38; M.grime = .7; S = Ship(M); S.posts(); return S
+FORE = (11.4,9.5,7.6,5.7)   # where the benches on the foredeck are
+@model
+def ark0(M):
+    """Laid down: posts, ribs and a raft lashed on them. It carries eight people and swims."""
+    S = begin(M); S.ribs(.03, .72); S.line('fawn', .70, .20, .13, -.32); S.line('fawn', .40, .20, .13, -.32); rng = random.Random(4); top = 2.34
+    for y in (-9.6,-6.4,-3.1,3.1,6.4,9.6): u = y/17.4; w = S.half(u, 1.5)-.25; beam(M, 'leather', [(-w,y,1.60),(w,y,1.60)], .34, .30)
+    for k in range(15):
+        x = -4.55+.65*k; r = .315+rng.uniform(-.02,.02); a, b = -10.6+rng.uniform(-.5,.5), 10.4+rng.uniform(-.6,.6); a, b = (a, b-1.8*max(0, abs(x)/4.55-.45)); m = ('leather','twig','fawn')[k*2 % 3]; M.tube(m, [(x,a,2.03),(x+.03,(a+b)/2,2.03),(x,b,2.03)], r, 8); [M.cyl('wool', (x,y-(.02 if y < 0 else 0),2.03), r*.86, .02, seg=8, rot=(-90,0,0), bevel=0) for y in (a,b)]
+    for y in (-9.6,-6.4,-3.1,3.1,6.4,9.0):
+        w = 14 if abs(y) < 7 else 13
+        for o in (-.10,.10): M.tube('wool', [(-4.55+.65*(k/4)+0, y+o, 2.03+.36*abs(cos(k/4*pi))**.6-.05) for k in range(-1, w*4+2)], .045, 5)
+    for x, y in ((-1.9,-4.9),(1.9,-4.9),(-1.9,-.9),(1.9,-.9)): M.tube('leather', [(x,y,2.1),(x*.98,y,4.55)], .075, 7, .06); M.ball('gild', (x*.98,y,4.62), .10, seg=8)
+    for k in range(5): sheet(M, 'sail' if k % 2 == 0 else 'white', lambda u, v, k=k: Vector((-2.15+4.3*(k+u)/5, -5.25+4.7*v, 4.52-.30*sin(pi*(k+u)/5)-.10*sin(v*pi)**2+.05*cos(v*9))), 3, 8, .025)
+    M.box('leather', (-.7,-3.6,top), (1.1,.8,.62), bevel=.03); M.box('gild', (-.7,-3.6,top+.62), (1.16,.86,.09), bevel=.02); [M.lathe('concrete', (.5+.55*k,-3.9,top-.05), [(.16,0),(.25,.22),(.27,.42),(.16,.66),(.21,.74),(.02,.70)], 14) for k in range(2)]; coil(M, (1.2,-2.0,top-.05), .46)
+    S.benches(0, (8.0,5.6,3.2,.8), top-.02); S.ramp(False)
+@model
+def ark1(M):
+    """The first storey: planks up to the breast, and over them the bare ribs."""
+    S = begin(M); g = random.Random(11); holes = {(5,i,sd) for sd, i in ((1,3),(1,4),(-1,8),(-1,9),(-1,10),(1,19),(-1,21),(-1,22))}|{(6,i,sd) for sd, r in ((1,(2,3,4,5,17,18,19,20,25)),(-1,(5,6,7,8,9,10,11,20,21,22,23))) for i in r}|{(4,i,-1) for i in (9,10)}
+    S.planks(7, lambda k, i, sd: (k,i,sd) in holes); S.ribs(.28, .97); S.line('fawn', .97, .20, .13, -.32); S.line('fawn', .78, .20, .13, -.32); S.line('leather', S.PITCH/12, .26, .20, .16); S.floor(S.SILL, -.93, .95); S.door(False); S.oars()
+    [beam(M, ('wool','tawny','fawn')[k % 3], [(-1.9+.42*(k % 4),-14.0+.2*(k % 3),2.72+.13*(k//4)),(-1.9+.42*(k % 4),-7.5-.3*(k % 2),2.72+.13*(k//4))], .38, .11) for k in range(11)]; coil(M, (1.6,-3.0,2.62), .5); [M.lathe('concrete', (-.6+.6*k,1.0+.2*k,2.6), [(.18,0),(.28,.25),(.30,.50),(.18,.76),(.24,.84),(.02,.80)], 14) for k in range(3)]
+    S.benches(S.SILL, FORE); S.ramp(False)
+def frame_(S):
+    """The lines of the house on the deck: [(y, half its width, its floor, its eaves, its ridge)]."""
+    out = []
+    for y in (-14.0,-12.7,-11.3,-9.9,-8.5,-7.0,-5.5,-4.2,-2.8,-1.4,0,1.4,2.8): u = y/17.4; z = S.deck(u); w = min(4.05, S.half(u, z)-2.0); out.append((y, w, z-.05, z+2.15+.5*max(0,-u-.4), z+4.05+.9*max(0,-u-.35)))
+    return out
+@model
+def ark2(M):
+    """The second storey: the hull is almost shut, and the house on it stands in its frame."""
+    S = begin(M); holes = {(11,i,sd) for sd, r in ((1,(3,4,5,6,7,8,15,16,17,24,25)),(-1,(6,7,8,9,18,19,20,21,22))) for i in r}|{(10,i,sd) for sd, r in ((1,(4,5,6,16)),(-1,(7,8,19,20,21))) for i in r}|{(9,i,sd) for sd, r in ((1,(4,5)),(-1,(19,20))) for i in r}|{(8,20,-1),(7,13,1),(7,14,1)}
+    S.planks(12, lambda k, i, sd: (k,i,sd) in holes); S.ribs(.55, .985, n=4); S.line('leather', S.PITCH/12, .26, .20, .16); S.line('leather', 10/12, .24, .18, .14); S.line('fawn', .985, .18, .12, -.32)
+    S.floor(S.DECK, -.95, .97, lambda j, i: (j, i//2) in ((3,5),(4,5),(-6,7),(-5,7),(-5,6),(1,3))); S.door(); S.oars(); H = frame_(S)
+    dark = [[Vector((sx*(S.half(u, 4.3)-.6), u*17.4, z)) for u, z in ((a,4.35),(b,4.35),(b,2.2),(a,2.2))][::(-1 if sx > 0 else 1)] for sx in (-1,1) for a, b in zip(S.at[4:24], S.at[5:25])]; flat(M, 'pit', dark)
+    for k, (y, w, z, e, r) in enumerate(H[::2]):
+        for sx in (-1,1): beam(M, 'fawn', [(sx*w,y,z),(sx*w,y,e)], .20, .20, (0,1,0)); (k > 1) and beam(M, 'tawny', [(sx*(w+.5),y,e-.28),(0,y,r)], .15, .20)
+        beam(M, 'leather', [(-w,y,e),(w,y,e)], .16, .18)
+    for sx in (-1,1): beam(M, 'leather', [(sx*w,y,e+.08) for y, w, z, e, r in H], .18, .18)
+    beam(M, 'leather', [(0,y,r) for y, w, z, e, r in H[4:]], .18, .24); z = S.DECK; [beam(M, ('wool','tawny','fawn')[k % 3], [(-1.2+.42*(k % 4),-6.4+.2*(k % 3),z+.1+.13*(k//4)),(-1.2+.42*(k % 4),-.4-.3*(k % 2),z+.1+.13*(k//4))], .38, .11) for k in range(9)]; coil(M, (0,8.2,z+.12), .6)
+    S.benches(S.DECK, FORE); S.ramp()
+@model
+def ark3(M):
+    """Finished: under a long roof, and all along its ridge the window (Genesis 6:16)."""
+    S = begin(M); S.planks(12); S.line('leather', S.PITCH/12, .26, .20, .16); S.line('leather', 10/12, .24, .18, .14); S.line('gild', 1., .34, .16, 0.); S.floor(S.DECK, -.96, .98); S.door(); S.oars(); H = frame_(S); n = len(H)
+    for i, u in enumerate(S.at[3:-3]): [beam(M, 'fawn', [S(u, .845, sx, -.16), S(u, .985, sx, -.16)], .18, .18, S.way(u, .9, sx)) for sx in (-1,1)] if i % 2 else None
+    for sx in (-1,1):
+        for i, ((y0,w0,z0,e0,r0),(y1,w1,z1,e1,r1)) in enumerate(zip(H, H[1:])):
+            q = [Vector(p) for p in ((sx*w0,y0,z0),(sx*w1,y1,z1),(sx*w1,y1,e1),(sx*w0,y0,e0))]; flat(M, ('fawn','tawny')[i % 2], [q if sx > 0 else q[::-1]]); c = (q[0]+q[1]+q[2]+q[3])/4+Vector((sx*.02,0,.10))
+            if i % 2: M.box('panegold', c-Vector((0,0,.38)), (.06,.52,.62), bevel=.02); ring_(M, 'gild', c+Vector((sx*.03,0,.24)), (1,0,0), .27, .045, 12, 5); beam(M, 'gild', [c+Vector((sx*.04,-.36,-.42)), c+Vector((sx*.04,.36,-.42))], .12, .08)
+        for y, w, z, e, r in H: beam(M, 'leather', [(sx*(w+.03),y,z),(sx*(w+.03),y,e)], .20, .22, (0,1,0))
+        beam(M, 'gild', [(sx*(w+.03),y,e-.05) for y, w, z, e, r in H], .16, .16)
+        for k in range(6):   # the roof, laid like the hull
+            t0, t1 = k/6, min(1, (k+1.2)/6); X = [(H[0][0]-.75,)+H[0][1:]]+H[1:-1]+[(H[-1][0]+.85,)+H[-1][1:]]; P = lambda q, t, o: Vector((sx*(q[1]+.85)*(1-t), q[0], (q[3]-.42)+(q[4]-q[3]+.42)*(t+.10*sin(t*pi))+o)); Q = []
+            for a, b in zip(X, X[1:]): v = [P(a, t0, .20), P(b, t0, .20), P(b, t1, .06), P(a, t1, .06)]; w = [P(a, t0, .02), P(b, t0, .02)]; Q += [f if sx > 0 else f[::-1] for f in (v, [v[0], w[0], w[1], v[1]])]
+            for a, o in ((X[0],0),(X[-1],1)): v = [P(a, t0, .20), P(a, t1, .06), P(a, t1, -.12), P(a, t0, .02)]; Q.append(v if (sx > 0) != bool(o) else v[::-1])
+            flat(M, ('sail','copper','sail')[k % 3], Q)
+        Q = [Vector((sx*(q[1]+.85), q[0]+o, q[3]-.42+.02)) for q, o in zip(H, [-.75]+[0]*(n-2)+[.85])]; W = [Vector((0, q.y, H[i][4]+.02)) for i, q in enumerate(Q)]; flat(M, 'fawn', [([a,c,d,b] if sx > 0 else [b,d,c,a]) for a, b, c, d in zip(Q, Q[1:], W, W[1:])])
+    for i, o in ((0,-1),(-1,1)):   # its two ends
+        y, w, z, e, r = H[i]; q = [Vector(p) for p in ((-w,y,z),(w,y,z),(w,y,e),(0,y,r-.05),(-w,y,e))]; flat(M, 'tawny', [q if o < 0 else q[::-1]])
+        for sx in (-1,1): beam(M, 'gild', [(sx*(w+.90),y+o*.82,e-.36),(sx*(w+.90)*.5,y+o*.82,(e-.42+r)/2+.32),(0,y+o*.82,r+.16)], .10, .30, (0,0,1))
+        c = Vector((0,y+o*.05,e+.55)); M.cyl('panegold', c-Vector((0,.03,0)), .42, .06, seg=16, rot=(-90,0,0), bevel=0); ring_(M, 'gild', c, (0,1,0), .46, .07, 18, 5)
+    y, w, z, e, r = H[-1]; M.box('pit', (0,y+.04,z), (1.7,.06,1.95), bevel=0); [sheet(M, 'sail' if k % 2 == 0 else 'white', lambda u, v, k=k: Vector(((-.85+1.7*(k+u)/5), y+.10+.05*sin((k+u)*4), z+1.95-1.75*v)), 3, 4, .02) for k in (0,1,3,4)]; [beam(M, 'gild', [(sx*.95,y+.08,z),(sx*.95,y+.08,z+2.05)], .16, .16, (0,1,0)) for sx in (-1,1)]; beam(M, 'gild', [(-1.1,y+.08,z+2.05),(1.1,y+.08,z+2.05)], .18, .18)
+    R = H[2:-2]   # "A window shalt thou make to the ark, and in a cubit shalt thou finish it above"
+    for sx in (-1,1):
+        beam(M, 'fawn', [(sx*.72,y,r+.02) for y, w, z, e, r in R], .16, .36); flat(M, 'panegold', [([a,b,c,d] if sx > 0 else [d,c,b,a]) for a, b, c, d in [(Vector((sx*.70,p[0],p[4]+.15)), Vector((sx*.70,q[0],q[4]+.15)), Vector((sx*.70,q[0],q[4]+.80)), Vector((sx*.70,p[0],p[4]+.80))) for p, q in zip(R, R[1:])]])
+        for i, (y, w, z, e, r) in enumerate(R):
+            beam(M, 'gild', [(sx*.74,y,r+.1),(sx*.74,y,r+.86)], .13, .13, (1,0,0))
+            if i: q = R[i-1]; m = Vector((sx*.74,(y+q[0])/2,(r+q[4])/2)); beam(M, 'gild', [m+Vector((0,0,.1)), m+Vector((0,0,.86))], .09, .09, (1,0,0))
+        A = [(y+(-.55 if i == 0 else .55 if i == len(R)-1 else 0), r+.80) for i, (y, w, z, e, r) in enumerate(R)]; flat(M, 'sail', [([a,b,c,d] if sx > 0 else [d,c,b,a]) for p, q in zip(A, A[1:]) for a, b, c, d in [(Vector((sx*1.15,p[0],p[1]-.06)), Vector((sx*1.15,q[0],q[1]-.06)), Vector((0,q[0],q[1]+.52)), Vector((0,p[0],p[1]+.52)))]]); beam(M, 'gild', [(sx*1.12,y,z-.06) for y, z in A], .10, .14)
+        flat(M, 'fawn', [([d,c,b,a] if sx > 0 else [a,b,c,d]) for p, q in zip(A, A[1:]) for a, b, c, d in [(Vector((sx*1.13,p[0],p[1]-.10)), Vector((sx*1.13,q[0],q[1]-.10)), Vector((0,q[0],q[1]+.46)), Vector((0,p[0],p[1]+.46)))]])
+    for (y, z), o in ((A[0],-1),(A[-1],1)): y -= o*.55; q = [Vector(p) for p in ((-.70,y,z-.7),(.70,y,z-.7),(.70,y,z+.1),(0,y,z+.46),(-.70,y,z+.1))]; flat(M, 'tawny', [q if o < 0 else q[::-1]])
+    beam(M, 'gild', [(0,A[0][0]-.35,A[0][1]+.95)]+[(0,y,z+.56) for y, z in A]+[(0,A[-1][0]+.35,A[-1][1]+.95)], .20, .18); beam(M, 'gild', [(0,H[-1][0]+1.05,H[-1][4]+.42)]+[(0,y,r+.16) for y, r in ((H[-1][0]+.6,H[-1][4]),(H[-2][0],H[-2][4]),(H[-3][0],H[-3][4]))], .22, .20); beam(M, 'gild', [(0,H[0][0]-.95,H[0][4]+.42)]+[(0,y,r+.16) for y, r in ((H[0][0]-.5,H[0][4]),(H[1][0],H[1][4]),(H[2][0],H[2][4]))], .22, .20)
+    z = S.DECK; coil(M, (0,9.2,S.deck(.53)+.02), .62); M.box('leather', (0,13.2,S.deck(.76)), (1.3,.8,.62), bevel=.04); M.box('gild', (0,13.2,S.deck(.76)+.62), (1.38,.88,.10), bevel=.02); [M.lathe('concrete', (sx*2.3,4.0,z), [(.18,0),(.28,.25),(.30,.50),(.18,.76),(.24,.84),(.02,.80)], 14) for sx in (-1,1)]
+    point('ridge', (0,R[len(R)//2][0],R[len(R)//2][4]+1.4)); S.benches(S.DECK, FORE); S.ramp()
+HOLD = (7.5, 4.9, 6.2)   # half as long, half as wide, high
+@model
+def ark_hold(M):
+    """The hold, seen from inside while the door is shut: a ship's ribs meeting overhead, eight stalls with straw, eight places in two rows, two lanterns. The door is ahead (+y), over it the window."""
+    M.fine = 1.3; M.floor = .34; M.grime = .8; L, W, H = HOLD; rng = random.Random(21)
+    def at(y, t, off=0.):   # t: 0 at the floor, 1 at the ridge. off: metres inwards
+        k = 1-.10*max(0, abs(y)/L-.55)**2/.2; a = -.42+(pi/2+.42)*t; c, q = cos(a), sin(a); return Vector((max(0, (W*k-off)*max(0, c)**.80), y, 1.35+(H-1.35-off)*(q if q > 0 else 0)+(1.35*q/sin(.42) if q < 0 else 0)))
+    ys = [-L+1.5*i for i in range(11)]; n = 12; wood = ('fawn','leather','tawny','fawn','twig','fawn','tawny')
+    for s in (-1,1):   # planks from end to end, each lapped over the next one down
+        for k in range(n):
+            for j, (a, b) in enumerate(((0,3),(3,6),(6,10)) if k % 2 else ((0,2),(2,7),(7,10))):
+                Q = []
+                for i in range(a, b): p0, p1, q0, q1 = at(ys[i],k/n,.09), at(ys[i+1],k/n,.09), at(ys[i],min(1,(k+1.1)/n),.01), at(ys[i+1],min(1,(k+1.1)/n),.01); r0, r1 = at(ys[i],k/n), at(ys[i+1],k/n); Q += [[p1,p0,q0,q1], [r1,r0,p0,p1]]
+                flat(M, wood[(k*3+j*2+(s > 0)) % 7], [[Vector((s*p.x,p.y,p.z)) for p in (q if s > 0 else q[::-1])] for q in Q])
+        for y in ys: P = [at(min(max(y, -L+.12), L-.12), t, .20) for t in [i/10 for i in range(11)]]; beam(M, 'leather', [(s*p.x,p.y,p.z) for p in P], .30, .30, [(s*cos(-.42+1.99*i/10), 0, sin(-.42+1.99*i/10)) for i in range(11)])
+        beam(M, 'twig', [(s*at(y,.42,.36).x,y,at(y,.42,.36).z) for y in ys], .16, .26)
+    beam(M, 'leather', [(0,-L,H-.32),(0,L,H-.32)], .42, .44)
+    x = lambda j: -4.6+.575*j   # the floor
+    for j in range(16): flat(M, ('fawn','leather','twig','fawn','tawny')[(j*3) % 5], [[Vector(p) for p in ((x(j),a,.0),(x(j+1)-.02,a,.0),(x(j+1)-.02,b,.0),(x(j),b,.0))] for a, b in zip(ys, ys[1:])])
+    for e in (-1,1):   # the two ends of the room. Ahead there is a hole for the door and one for the window
+        y = e*L; half = lambda z: max(at(e*L, t).x for t in [i/60 for i in range(61)] if at(e*L, t).z >= z) if z < H else 0; Q = {}; DW, DH, WW, W0, W1 = 1.7, 3.70, .62, 4.35, 5.25
+        for j in range(-8, 8):
+            x0, x1 = j*.62, j*.62+.60; zz = lambda q: max([at(y, t).z for t in [i/80 for i in range(81)] if at(y, t).x >= abs(q)] or [0]); cuts = [(0, None)]
+            holes = [(-DW,DW,0,DH), (-WW,WW,W0,W1)] if e > 0 else []; X = sorted({x0,x1}|{h for q in holes for h in q[:2] if x0 < h < x1})
+            for a, b in zip(X, X[1:]):
+                z = 0.; m = (a+b)/2
+                for q in [q for q in holes if q[0] < m < q[1]]+[(0,0,9,9)]:
+                    if q[2] > z: v = [Vector((a,y,z)), Vector((b,y,z)), Vector((b,y,min(q[2], zz(b)))), Vector((a,y,min(q[2], zz(a))))]; Q.setdefault(('fawn','tawny','leather','fawn','twig')[j*3 % 5], []).append(v if e < 0 and False else (v if e > 0 else v[::-1]))
+                    z = q[3]
+        [flat(M, m, [q[::-1] for q in l]) for m, l in Q.items()] if False else [flat(M, m, l) for m, l in Q.items()]
+    for z in (1.3,3.0): beam(M, 'leather', [(-4.2+.35*(z > 2),-L+.12,z),(4.2-.35*(z > 2),-L+.12,z)], .20, .26)
+    for sx in (-1,1): beam(M, 'leather', [(sx*1.86,L-.14,0),(sx*1.86,L-.14,3.95)], .30, .34, (0,1,0)); beam(M, 'gild', [(sx*1.70,L-.33,0),(sx*1.70,L-.33,3.72)], .07, .07, (0,1,0)); M.box('gild', (sx*1.55,L-.40,1.55), (.26,.24,.10), bevel=.02); M.box('gild', (sx*1.55,L-.54,1.55), (.26,.07,.34), bevel=.02)
+    beam(M, 'leather', [(-2.2,L-.14,3.88),(2.2,L-.14,3.88)], .34, .36)
+    for sx in (-1,1): beam(M, 'gild', [(sx*.68,L-.08,4.28),(sx*.68,L-.08,5.32)], .14, .14, (0,1,0))
+    for z in (4.30,5.30): beam(M, 'gild', [(-.75,L-.08,z),(.75,L-.08,z)], .16, .14)
+    for y in (-4.5,-1.5,1.5,4.5): beam(M, 'leather', [(-at(y,.62,.2).x,y,at(y,.62,.2).z),(at(y,.62,.2).x,y,at(y,.62,.2).z)], .22, .26)   # tie beams. The dove sits on the one before the window
+    Y = (4.55,1.95,-.65,-3.25)   # stalls, from the door aft: odd to starboard, even to port
+    for sx in (-1,1):
+        for k in range(5):
+            y = Y[0]+1.3-2.6*k; beam(M, 'leather', [(sx*2.45,y,0),(sx*2.45,y,1.75)], .20, .20, (0,1,0)); M.ball('gild', (sx*2.45,y,1.84), .13, seg=8); [beam(M, ('tawny','fawn','tawny')[q], [(sx*2.5,y,.28+.36*q),(sx*4.55,y,.28+.36*q)], .08, .31) for q in range(3)]
+        for k, y in enumerate(Y):
+            beam(M, 'fawn', [(sx*2.45,y-1.2,.13),(sx*2.45,y+1.2,.13)], .12, .26); M.lathe('tawny', (sx*3.45,y,-.02), [(1.12,0),(1.0,.10),(.72,.17),(.35,.20),(.02,.21)], 14, wild=.10, grain=2.); point('stall%d' % (2*k+(1 if sx > 0 else 2)), (sx*3.45,y,.16), (-sx,0,0))
+            for q in range(15): a = rng.uniform(0, tau); r = rng.uniform(.3,1.12); p = Vector((sx*3.45+r*cos(a)*.85, y+r*sin(a), .20-.12*r)); d = Vector((rng.uniform(-1,1),rng.uniform(-1,1),rng.uniform(-.05,.35))).normalized(); M.tube('wool' if q % 3 else 'tawny', [p, p+d*.17+Vector((0,0,.04)), p+d*.34], .014, 3)
+    for sx in (1,-1):
+        for k, y in enumerate((3.25,.65,-1.95,-4.55)): p = (sx*1.90,y,0); bench(M, p); point('seat%d' % (2*k+(1 if sx > 0 else 2)), p, (-sx,.45,0))
+    for q in range(46): p = Vector((rng.uniform(-1.6,1.6), rng.uniform(-6.5,6.8), .012)); a = rng.uniform(0, tau); d = Vector((cos(a), sin(a), 0)); M.tube('wool' if q % 3 else 'tawny', [p, p+d*.15+Vector((0,0,.02)), p+d*.30], .012, 3)
+    [M.lathe('concrete', (sx*(4.0-.1*k),-6.2-.5*(k % 2),0), [(.18,0),(.28,.25),(.30,.50),(.18,.76),(.24,.84),(.02,.80)], 14) for sx, k in ((-1,0),(-1,1),(1,0))]; coil(M, (3.4,-6.4,0), .5)
+    for i, y in enumerate((3.0,-3.0)):   # they hang from the ridge and sway about it
+        h = Vector((0,y,H-.54)); M.part('lantern%d' % (i+1), h); f = Vector((0,y,3.15)); M.tube('leather', [h, h.lerp(f, .5), f+Vector((0,0,.40))], .022, 6); ring_(M, 'gild', h+Vector((0,0,-.05)), (1,0,0), .08, .02, 12, 5); lamp_(M, f, .15); point('flame%d' % (i+1), f)
+    M.part('door', (0,L+.05,.02))   # hinged at the sill, it falls outward
+    for k in range(6): x0 = -1.42+.568*k; beam(M, ('tawny','fawn','tawny','leather','tawny','fawn')[k], [(x0,L+.06,.02),(x0,L+.06,3.70)], .555, .12, (0,-1,0))
+    for z in (.55,2.85): beam(M, 'leather', [(-1.62,L-.05,z),(1.62,L-.05,z)], .30, .12, (0,-1,0)); [M.ball('gild', (-1.42+.568*k,L-.12,z), .06, (1,.6,1), 6) for k in range(6)]
+    beam(M, 'leather', [(-1.45,L-.05,.72),(1.45,L-.05,2.68)], .26, .11, (0,-1,0))
+    M.part('bar', (0,L-.42,1.74)); beam(M, 'twig', [(-2.05,L-.42,1.76),(2.05,L-.42,1.76)], .20, .22); [M.box('gild', (sx*1.98,L-.42,1.62), (.16,.26,.28), bevel=.02) for sx in (-1,1)]
+    for i, sx in enumerate((1,-1)): M.part('shutter%d' % (i+1), (sx*.62,L+.03,4.8)); [beam(M, ('fawn','tawny')[k], [(sx*(.155+.31*k),L+.04,4.36),(sx*(.155+.31*k),L+.04,5.24)], .30, .06, (0,-1,0)) for k in (0,1)]; [beam(M, 'gild', [(sx*.62,L-.01,z),(sx*.08,L-.01,z)], .07, .04, (0,-1,0)) for z in (4.55,5.05)]
+    M.part('light', (0,0,H-.4))   # not there until the rain ends: the line of day under the ridge
+    for sx in (-1,1): beam(M, 'holy', [(sx*.40,-L+.2,H-.42),(sx*.40,L-.2,H-.42)], .16, .05)
+    M.part('day', (0,L+.6,3.0)); flat(M, 'holy', [[Vector(p) for p in ((-6,L+.9,-1),(6,L+.9,-1),(6,L+.9,7.5),(-6,L+.9,7.5))]])   # nor this: what lies behind the window and the door
+    point('window', (0,L,4.8), (0,-1,0)); t = at(4.5,.62,.2); point('perch', (.55,4.5,t.z+.13), (-.3,-1,0))
+@model
+def flood_table(M):
+    """It stands by the tree when all is done: a worn slab on two stones, some lines nobody can read, and a groove in which the water stands."""
+    M.fine = .22; M.floor = .5; g = random.Random(3); X, Y, Z = 1.25, .68, .56
+    for s in (-1,1): bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1); [setattr(v, 'co', Vector((s*.72+v.co.x*.33*(1+.22*noise.noise(v.co*1.7+Vector((s,3,1)))), v.co.y*.50*(1+.22*noise.noise(v.co*1.5+Vector((2,s,1)))), max(-.25, min(Z-.12, .14+v.co.z*.52))))) for v in bm.verts]; put(M, 'rock', bm)
+    R = lambda i: [(sx*(X-i)+(-sx*c if q else 0), sy*(Y-i)+(0 if q else -sy*c)) for c in [.16*(1-i*1.6)] for sx, sy, o in ((1,1,0),(-1,1,1),(-1,-1,0),(1,-1,1)) for q in ((o, 1-o))]; w = lambda k, i: .018*noise.noise(Vector((k*1.7, i*3., 5.)))
+    P = [(.05,Z-.20),(0,Z-.17),(0,Z-.02),(.02,Z),(.115,Z),(.125,Z-.055),(.185,Z-.055),(.195,Z)]; bm = bmesh.new(); V = [[bm.verts.new((x+w(k, 1)*(i < .1), y+w(k, 2)*(i < .1), z+.4*w(k, 3)*(i < .1))) for k, (x, y) in enumerate(R(i))] for i, z in P]
+    for a, b in zip(V, V[1:]): [bm.faces.new((a[k], a[(k+1) % 8], b[(k+1) % 8], b[k])) for k in range(8)]
+    bm.faces.new(V[-1]); bm.faces.new(V[0][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(M, 'stone', bm, False)
+    M.part('water', (0,0,Z)); bm = bmesh.new(); A, B = ([bm.verts.new((x, y, Z-.018)) for x, y in R(i)] for i in (.117,.193)); [bm.faces.new((A[k], A[(k+1) % 8], B[(k+1) % 8], B[k])) for k in range(8)]; bm.normal_update(); [f.normal_flip() for f in bm.faces if f.normal.z < 0]; put(M, 'water', bm); M.cur = M.parts['body']
+    for j in range(5):   # writing that rain has worn: short strokes, no letters
+        y = .28-.14*j; x = -.88+g.uniform(0,.05); end = .88-(g.uniform(.3,.7) if j in (2,4) else 0)
+        while x < end:
+            if g.random() < .80: k = g.randrange(4); h = .032*g.uniform(.7,1.1); T = [((0,-h),(0,h)), ((-.018,-h),(.018,h*.4)), ((-.02,h),(.02,h),(.02,-h*.6)), ((-.022,0),(0,h*.9),(.022,-h*.2))][k]; beam(M, 'hull2', [(x+a, y+b, Z+.001) for a, b in T], .013, .006)
+            x += g.uniform(.055,.085)
+    for x, y, r in ((-1.02,.62,.10),(.95,-.58,.09),(-.5,-.66,.07)): M.ball('stem', (x,y,Z-.10), r, (1.3,.8,.7), 10)   # moss
+@model
+def hatch(M):
+    """Where streams run into the ark, one at the middle of each long side, half under the turn of the hull. The game never turns it, so all four sides are the same."""
+    M.fine = .9; M.floor = .4; M.box('dusk', (0,0,-.3), (3.86,3.86,.52), bevel=.03); M.box('leather', (0,0,.18), (3.5,3.5,1.24), bevel=0); w = 3.92/6
+    for k in range(6): M.box(HONEY[k], (-1.96+w*(k+.5),0,1.42), (w-.03,3.92,.10), bevel=.015)
+    for a in range(4):
+        Q = Matrix.Rotation(a*pi/2, 3, 'Z'); r = a*90; q = lambda *p: Q @ Vector(p); M.box('leather', q(1.80,1.80,.1), (.34,.34,1.34), rot=(0,0,r), bevel=.03); M.ball('gild', q(1.80,1.80,1.56), .15, seg=10); beam(M, 'gild', [q(-1.97,1.97,1.42), q(1.97,1.97,1.42)], .08, .22); arch(M, 'gild', q(0,1.84,.16), 1.5, 1.14, .22, .13, r, 8); M.box('pit', q(0,1.78,.18), (1.46,.05,1.0), rot=(0,0,r), bevel=0)
+        for s in (-1,1): [beam(M, HONEY[k], [q(s*.92,1.80,.36+.36*k), q(s*1.70,1.80,.36+.36*k)], .10, .33) for k in range(3)]
+        for k in range(5): f = lambda u, v, k=k: q(-.72+1.44*(k+u)/5, 1.86+.04*sin(u*pi)+.05*v, 1.16-.12*abs(k+u-2.5)/2.5-.48*v); sheet(M, 'sail' if k % 2 == 0 else 'white', f, 2, 2, .015)
+@model
+def dove_leaf(M):
+    """The dove that came back in the evening (Genesis 8:11). `wing_l` and `wing_r` are for flying, `rest` has both folded and takes their place when it sits."""
+    import sculpt as S; M.fine = 9; M.floor = .72; M.grime = .2; k = 1.35; V = lambda x, y, z: (x*k, y*k, z*k); c = Vector(V(0,.108,.176))
+    body = lambda P: S.smin(S.smin(S.ball(P, V(0,.022,.105), V(.050,.074,.054)), S.rod(P, V(0,-.01,.108), V(0,-.092,.116), .040*k, .016*k), .04*k), S.rod(P, V(0,.045,.120), V(0,.098,.168), .040*k, .025*k), .025*k)
+    S.carve(M, 'band', body, V(-.08,-.14,.03), V(.08,.16,.21), .0056, 1300); face = lambda P: S.ball(P, c, V(.028,.034,.028)); S.carve(M, 'band', face, tuple(c-Vector((.06,.06,.06))), tuple(c+Vector((.06,.06,.06))), .0045, 380)
+    M.lathe('sail', c+Vector(V(0,.028,-.004)), [(.0085*k,0),(.0075*k,.009*k),(.0035*k,.020*k),(.0006*k,.026*k)], 10, rot=(-98,0,0)); eyes_(M, face, c.y+.012*k, c.z+.005*k, .0062*k, x=.3)
+    for n, l, m, q in ((9,.135,'band',.0),(7,.095,'pearl',.006)):
+        for j in range(n): a = (j/(n-1)-.5)*1.7; pad_(M, m, V(sin(a)*.012,-.082,.114+q+.0007*j), (sin(a)*.95,-cos(a),.06), (0,.1,1), l*k*(1-.08*abs(a)), .042*k, .005*k, .10, .06, .68, 7, 6)
+    for s in (-1,1): [M.tube('sail', [V(s*.018,-.030,.060), V(s*.020,-.055,.052), V(s*.021+x*.010,-.080,.050+x*.002)], .0038*k, 5, .0024*k) for x in (-1,0,1)]   # its feet lie back
+    t = c+Vector(V(0,.052,-.010)); K = [t+Vector(V(-.030,.004,.004)), t, t+Vector(V(.030,.010,-.004)), t+Vector(V(.062,.016,-.016)), t+Vector(V(.090,.018,-.034))]; M.tube('twig', K, .0030*k, 5, .0018*k)
+    for p, d, l in ((K[4],(.8,.1,-.6),.062),(K[3],(.4,.3,.85),.058),(K[3],(.3,-.3,-.95),.056),(K[2],(.5,.5,.7),.050),(K[2],(.2,-.2,-1),.046)): pad_(M, 'stem', p, d, (0,1,.2), l*k, .021*k, .004*k, .75, .1, .5, 7, 6)
+    M.ball('gild', K[2]+Vector(V(-.004,.004,-.014)), .0075*k, (1,1,1.25), 8)
+    for name, s in (('wing_r',1),('wing_l',-1)):
+        r = Vector(V(s*.034,.052,.128)); M.part(name, r); span = .300*k; arm = lambda q: r+Vector((s*span*.62*q, .055*k*sin(min(1, q*1.15)*pi*.8), .030*k*sin(q*pi*.7)))
+        for n, l0, q0, up, m in ((10,.150,.02,.0,'band'),(8,.095,.02,.0055,'pearl'),(7,.055,.02,.0105,'band')):
+            for j in range(n): u = j/(n-1); a = .10+1.28*u**1.7; pad_(M, m, arm(q0+u*.98)+Vector((0,0,(up+.0008*j)*k)), (s*sin(a),-cos(a),-.03), (0,.05,1), l0*k*(1+.42*sin(u*pi*.62)), (.050-.014*u)*k, .005*k, .12, .05, .62, 7, 6)
+        limb(M, 'band', [arm(q/8) for q in range(9)], .0135*k, .0055*k, 8)
+    M.part('rest', V(0,.05,.128))   # both wings folded, in place of the two when it sits
+    for s in (-1,1):
+        x, y, z = V(.040,.052,.116); L = .140*k; h = .056*k; o = Vector((s,.10,.22))
+        for n, l0, w, up, m in ((5,1.,.26,.0,'pearl'),(4,.74,.26,.012,'band'),(4,.48,.28,.022,'pearl')):
+            for j in range(n): u = j/(n-1); pad_(M, m, (s*(x+L*(up-.012*u)), y-.02*L-.10*L*u, z+h*(.42-.80*u)), (-s*.10,-1,-.20-.10*u), o, L*l0*(1-.30*u), L*w, L*.030, .25, 0, .60, 7, 6)
+        S.carve(M, 'band', lambda P: S.ball(P, (s*(x+L*.012),y-L*.10,z-h*.02), (L*.085,L*.24,h*.62)), (s*x-L*.14,y-L*.40,z-h*.8), (s*x+L*.16,y+L*.22,z+h*.8), L*.034, 170)
 if __name__ == '__main__':
     for n in (sys.argv[1:] or REG): M = Model(n); REG[n](M); t = M.export(OUT); print('MODEL %-12s %6d tris %d parts' % (n, t, len(M.parts)), flush=True)

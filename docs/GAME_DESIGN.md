@@ -153,10 +153,35 @@ Nothing on screen says whom they follow or why. The crew has to find that out.
 
 Nothing in a game is anybody's own, so nothing can be lost in one. Whoever joins takes part in pranks for as long as it lasts, unless the host has switched them off.
 
+## The flood
+
+"And the rain was upon the earth forty days and forty nights" (Genesis 7:12). The last thing a crew builds in its garden is the end of it. Nobody has to: a finished world goes on for as long as they like.
+
+- **The table.** After the last rank a stone table stands beside the tree. It asks everybody who is there, and it rains only when all of them say yes. Silence is no. Before the first drop the world is kept as "NAME before the flood", so nothing is ever lost.
+- **The gopher ark** is laid down near home and wants three storeys: plates and frames, glass and motors, then pots of manna, cores and living water. The crew has 20 minutes.
+- **The water** takes the low grass at 8 minutes, the plateau at 14 and the hills in the last two. What is under it stands still. Raids and plagues stay away, people swim, and nobody drowns.
+- **Eight places** for everything a crew owns: a kind of beast that has a name, a building nobody can make yet over there, a psalm, a gift of the tree, a tablet, goods, pilgrims, gear. Six with one storey, seven with two, three on a raft without any. Everybody may take out what another put in. That argument is what the whole thing is for.
+- **Nobody is left behind.** Whoever is still in the water when the door shuts sits aboard a moment later, and everybody reads who it was.
+- **The hold.** Rain on wood, dark, a dove, a leaf, light. Then the crew chooses one of three covenants, which depend on the seed.
+- **The next garden** has 1.7 times the manna, and raids there are a third larger, of raiders who take and deal a third more. The covenant holds there for good, and everybody wears what they wore.
+
+| Covenant | What it changes |
+|---|---|
+| Long summer | Days three times as long, nights as before, no storms |
+| The narrow way | Streams cost double, golden tracks and chariots half |
+| Giants in the earth | Old serpents roam from the first day, their scales bring double |
+| The full ear | Fields twice as rich and half as many |
+| Swords into plowshares | No raids. Markets pay a tenth less |
+| Every man under his vine | Land and fields heal twice as fast. Withered machines gain nothing |
+| Tongues of fire | Machines a fifth faster, power a third dearer |
+| The first garden | Nothing. The world as it was |
+
+A covenant changes how a crew plays, not how long: see `docs/BALANCE.md`. One that everybody or nobody would take is a mistake in its number.
+
 ## Tone
 
 Deadpan scripture. The prophecy is about throughput, and nobody in the game finds that odd. The garden is beautiful in earnest, the factory is earnest about ruining it. Text is short and never explains the joke. Quotes are King James wording. God is never shown, and nobody says who the messiah is.
 
 ## Secrets (spoilers)
 
-Walk with broken steps for a minute. Kneel to the duck. Find the pyramid, the box and the monkey. Die ten times. Enter an old code. Arrive with a famous name. Stand on the highest rock at midnight. After the last rank, a second garden waits with 1.7 times the manna.
+Walk with broken steps for a minute. Kneel to the duck. Find the pyramid, the box and the monkey. Die ten times. Enter an old code. Arrive with a famous name. Stand on the highest rock at midnight. After the last rank, go and look beside the tree: there stands a stone table that was not there before.

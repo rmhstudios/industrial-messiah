@@ -67,6 +67,8 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 
 **The garden keeps a chronicle.** At dusk it is read aloud who did what that day, and *Chronicles* in the menu has the last 60 days of it. Great moments are painted there as pages. *Keep* writes one as a picture of 1600 by 2000, and the window says where it is.
 
+**It can end, if all of you want it to.** After the last rank a stone table by the great tree offers a flood, an ark with eight places, and another garden with a rule of its own.
+
 **Freight takes the road.** Lay golden tracks, build a chariot stop beside them and buy a chariot of fire there. In its window you give it orders: which stops, and how long it stays at each. Signal lamps part the track so that several can use it. A chariot that goes to and fro in a dead end keeps all others out of it, so give each stop a loop. Friends sit on the carts, and whoever takes the reins of a standing chariot drives it: W and S to go and to stop, A and D to choose the way at a switch, F for its orders, E to get off. They do not stop for whoever stands on the track.
 
 **Halos stop fast blades.** Hold the attack for a slow one.

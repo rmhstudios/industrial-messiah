@@ -17,6 +17,7 @@ var chosen := ""                   ## the covenant of the garden they are going 
 var ready := {}                    ## peer -> true: aboard, and they want the door shut
 var pace := _hurry()               ## how fast its clock runs, for tests: --flood-pace
 var _bare: Array = []              ## its squares in Factory.keep_out
+var _pairs := 0                    ## kinds whose two have been called
 var _dry := PackedVector2Array(); var _next := 0; var _known := 0   ## [height it stands at, id] of what the water still has to reach, lowest first. Those before `_next` are under it. Buildings from the id `_known` on are not in it yet
 var _pass := 0.0                   ## seconds until the next serpent swims past
 var _walk := R.first; var _walks := 0   ## seconds until the next old serpent comes by, where the covenant wants it, and how many did
@@ -53,7 +54,7 @@ func _answered(_i: int, v: Vote, who: String) -> void:
 func heard(what: String, _who: String, _data: Array) -> void: if what == "raid": s.parts.votes.drop(KEY)
 
 func _begin(keel: Array, who: String) -> void:
-	phase = RAIN; t = 0.0; have = {}; rows = []; ready = {}; chosen = ""; _pass = 0.0; _lay(keel[0], keel[1]); _gauge(); s.mods_changed()
+	phase = RAIN; t = 0.0; have = {}; rows = []; ready = {}; chosen = ""; _pass = 0.0; _pairs = 0; _lay(keel[0], keel[1]); _gauge(); s.mods_changed()
 	for e: Sim.Ent in s.ents.values(): if e.kind == "worm" and e.driver == 0 and e.sub not in Data.LENT and e.state != "leave": s.parts.jonah.out(e.id, "cough"); e.state = "leave"; e.t = 0.0
 	s.happen("flood", who)
 
@@ -145,6 +146,8 @@ func _lay(c: Vector2, turn: float) -> void:
 	s._count_buildings(false)
 ## One in the middle of each long side, flush with it, so that streams from outside run into it.
 func _hatches() -> Array: var g := ground(); return [g.position + Vector2i(9, 0), g.position + Vector2i(9, 5)] if yaw != 0.0 else [g.position + Vector2i(0, 9), g.position + Vector2i(5, 9)]
+## Where its ramp stands on the ground.
+func foot() -> Vector2: var q := Basis(Vector3.UP, yaw) * A.ramp; return at + Vector2(q.x, q.z)
 func _rides() -> float: return maxf(_floor, level() - A.draft)
 ## What stands where it is laid down goes, roofs first, and all of it is paid back: price, goods, gifts and chariots.
 func _clear(g: Rect2i) -> void:
@@ -278,10 +281,15 @@ func _ready(p: Sim.P, yes: bool) -> void:
 	else: ready.erase(p.peer)
 ## Down beside it, where nothing stands.
 func _step_off(p: Sim.P) -> void:
-	ready.erase(p.peer); var along := Vector2(1, 0) if yaw != 0.0 else Vector2(0, 1)
+	ready.erase(p.peer); var q := beside(s.fac, at, yaw)
+	if q.is_finite(): s.let_go(p, s.ground(s.terrain.at(q)))
+	else: s.let_go(p)
+## Reckoned by the client as well, who does not wait. INF: there is no such place.
+static func beside(f: Factory, c: Vector2, turn: float) -> Vector2:
+	var along := Vector2(1, 0) if turn != 0.0 else Vector2(0, 1)
 	for i in 17: for side in [1.0, -1.0]:
-		var q: Vector2 = at + along * ((i + 1) / 2 * (2.0 if i % 2 else -2.0)) + along.orthogonal() * side * (WIDE + 1.6); var b := s._tile(q); if b == null or Factory.low(b): s.let_go(p, s.ground(s.terrain.at(q))); return
-	s.let_go(p)
+		var q: Vector2 = c + along * ((i + 1) / 2 * (2.0 if i % 2 else -2.0)) + along.orthogonal() * side * (WIDE + 1.6); var b := f.at(Vector2i(floori(q.x / Data.TILE), floori(q.y / Data.TILE))); if b == null or Factory.low(b): return q
+	return Vector2.INF
 ## Out of the water, a wheel, a belly or a friend's hands into a place aboard, whole and with their pack. Whoever lay there stands again.
 func _draw_in(p: Sim.P) -> void:
 	s.parts.carry.gone.erase(p.peer); s._exit(p); s.holder_gone(-p.peer); s.let_go(p)
@@ -317,6 +325,9 @@ func second() -> void:
 func _go(to: int) -> void: phase = to; t = 0.0; s.hush = to == LAND; s.mods_changed()
 func _rain(dt: float) -> void:
 	if t >= F.time or s.players.values().all(func(p): return ready.has(p.peer)): _shut(); return
+	var l: Array = s.parts.beasts.given.keys(); if _pairs < l.size() and t >= A.pairs.x + _pairs * A.pairs.y:   # "two and two" (Genesis 7:9)
+		if level() < _floor: s.parts.beasts.gather(l[_pairs], foot())
+		_pairs += 1
 	if t >= F.rise[1][0]: for p: Sim.P in s.players.values(): if p.worm: s._dismount(p)   # the grass is under water
 	if t >= F.rise[2][0]: _pass -= dt; if _pass <= 0.0: _pass += F.past; _swim_by()
 func _shut() -> void:
@@ -344,7 +355,7 @@ func _sink(most: int) -> void:
 func state() -> Dictionary:
 	if phase == NONE: return {table = table()} if s.finished else {}
 	var more := {offer = offered(_seed()), chosen = chosen} if phase >= LIGHT else {}
-	return {phase = phase, t = t, at = at, yaw = yaw, have = have.duplicate(), rows = rows.map(func(r): return [r.kind, r.name, r.icon, r.who]), room = room(), ready = ready.keys()}.merged(more)
+	return {phase = phase, t = t, at = at, yaw = yaw, have = have.duplicate(), rows = rows.map(func(r): return [r.kind, r.name, r.icon, r.who, r.part, r.id]), room = room(), ready = ready.keys()}.merged(more)
 func hello(_p: Sim.P) -> Dictionary: return state().merged({next = _seed()} if phase > RAIN else {})
 func keep() -> Dictionary:
 	var d := {walk = _walk, walks = _walks} if s.promise().get("roam", false) else {}
@@ -360,7 +371,7 @@ func take(d: Dictionary) -> void:
 	if d.get("rows") is Array: rows = d.rows.filter(_whole).slice(0, A.most)
 	var keel := [d.at, PI * 0.5 if d.yaw != 0.0 else 0.0] if d.get("at") is Vector2 and d.at.is_finite() and d.at.length() < 1300.0 and num.call(d.get("yaw")) else _keel()
 	if keel.is_empty(): keel = [Vector2.ZERO, 0.0]
-	_lay(keel[0], keel[1]); var past: float = t - F.rise[2][0]; _pass = F.past - fmod(past, F.past) if past > 0.0 else 0.0
+	_pairs = maxi(0, floori((t - A.pairs.x) / A.pairs.y) + 1); _lay(keel[0], keel[1]); var past: float = t - F.rise[2][0]; _pass = F.past - fmod(past, F.past) if past > 0.0 else 0.0
 	s.hush = phase == LAND; _gauge(); _sink(1 << 30); s.mods_changed()
 static func _whole(r: Variant) -> bool: return r is Dictionary and ["part", "kind", "id", "name", "icon", "who"].all(func(k): return r.get(k) is String) and r.has("data") and (r.kind != "item" or Data.ITEMS.has(r.id))
 ## As if it had never been laid down.

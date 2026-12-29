@@ -158,7 +158,7 @@ func _make(a: Array) -> Dictionary:
 			e.node = Mats.node("serpent_head"); add_child(e.node); e.dust = w.fx.emitter("soil", 70, w.fx.proc(2.2, 1.9, Vector2(1.5, 5), Vector3.UP, 72.0, Vector3(5, 0.4, 5), Vector3(0.5, -3.0, 0.3), 2.0, 0.8), 2.2); e.dust.visibility_aabb = AABB(Vector3(-90, -10, -90), Vector3(180, 60, 180)); add_child(e.dust)
 			var k := girth(e.sub); e.pour = w.fx.emitter("petal", 220, w.fx.proc(2.6, 0.95 * k, Vector2(0.3, 3.0), Vector3.DOWN, 80.0, Vector3(3.8, 1.8, 3.8) * k, Vector3(0.6, -7.0, 0.4), 1.0), 2.6); e.pour.visibility_aabb = AABB(Vector3(-30, -60, -30), Vector3(60, 80, 60)); e.pour.emitting = false; add_child(e.pour)
 		"wreck": _wreck(e)
-		"chariot": pass   # the feature draws them, all at once
+		"chariot", "ark": pass   # their features draw them
 		"enemy", "guard":
 			e.fig = w.figs.nat.spawn(Figures.KIND.get(e.sub, 0), (1.18 if e.sub == "champion" else 1.0) * (0.96 + 0.08 * fposmod(e.id * 0.618, 1.0)))
 			if e.kind == "guard": _brother(e.fig, e.id)
@@ -296,7 +296,7 @@ func _one(e: Dictionary, dt: float, night: float, stamping: bool) -> void:
 			else: _up_harvester(e, dt, night, stamping)
 			var d: float = cam.distance_to(e.node.position); var s := (0.9 if e.flag else (0.35 if e.spd > 1.0 else 0.0)) * (1.0 - d / (180.0 if big else 60.0)); if s > _rum.w: _rum = Vector4(e.node.position.x, e.node.position.y, e.node.position.z, s)
 		"wreck": _up_wreck(e, dt)
-		"chariot": pass
+		"chariot", "ark": pass
 		"thopter": _up_thopter(e, dt)
 		"airlifter": _up_airlifter(e, dt, night)
 		"worm": _up_worm(e, dt, stamping)
@@ -585,7 +585,7 @@ const SEATS := {
 	leviathan = [Transform3D(Basis.IDENTITY, Vector3(-1.3, 14.95, 1.5)), Transform3D(Basis.IDENTITY, Vector3(1.3, 14.95, 1.5)), Transform3D(Basis.IDENTITY, Vector3(-1.3, 14.95, 5.0)), Transform3D(Basis.IDENTITY, Vector3(1.3, 14.95, 5.0)), Transform3D(Basis.IDENTITY, Vector3(-1.3, 14.95, 8.5)), Transform3D(Basis.IDENTITY, Vector3(1.3, 14.95, 8.5))],
 }
 const RING := 3   ## the ring of a serpent where the first one behind its rider sits, the next one ring further back. Its own places lie on its back, see NativeWorms.back
-const POSES := {thopter = Figures.SIT, airlifter = Figures.KNEEL, worm = Figures.RIDE}   ## how one sits there while the hands do nothing. Else one stands
+const POSES := {thopter = Figures.SIT, airlifter = Figures.KNEEL, worm = Figures.RIDE, ark = Figures.SIT}   ## how one sits there while the hands do nothing. Else one stands
 const SHOULDER := Vector3(-0.20, 0.45, 0.04)   ## the left one, from the joint of the chest
 const ASIDE := Vector3(-0.28, 0.16, -0.42)     ## through your own eyes: out, up and ahead, so that a hip and a knee stand at the edge of the picture. Where they really are you could not see them
 ## Where somebody is who is held: on a friend's shoulder, looking back, or on a seat. A place nobody has made yet is above the middle,
@@ -596,6 +596,7 @@ func seat_at(on: int, seat: int, who := 0) -> Transform3D:
 		var at: Vector3 = w.figs.nat.joint(by.fig, 1) * SHOULDER; if on == -w.my_id: at += Basis(Vector3.UP, w.player.yaw) * ASIDE * smoothstep(0.0, 1.0, w.player._in)
 		return Transform3D(Basis(Vector3.UP, by.yaw + PI), at)
 	if e and e.kind == "chariot": return w.feature("chariots").seat(on, seat)
+	if e and e.kind == "ark": return w.feature("flood").seat(seat)
 	if worms.known(on) and e.get("kind", "worm") == "worm" and seat < Sim.WALKS: return w.feature("jonah").seat(on, seat) if Sim.inner(seat) else worms.back(on, RING + seat)
 	if e:
 		var L: Array = SEATS.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, []); if e.node and seat < L.size(): return e.node.transform * (L[seat] as Transform3D)

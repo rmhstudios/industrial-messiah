@@ -638,6 +638,7 @@ func _flood() -> void:
 		cam.fov = lens; cam.look_at_from_position(eye, at); await step.call(0.4); await snap.call(n)
 	var side := Vector2.from_angle(-f.yaw); var long := side.orthogonal(); var on := func(q: Vector2, up: float) -> Vector3: var h := maxf(w.terrain.height(q.x, q.y), w.fac.water); return Vector3(q.x, h + up, q.y)
 	print("FLOOD ark %s %.1f ground %.1f river %.1f home %.1f" % [f.at, f.yaw, w.terrain.height(f.at.x, f.at.y), w.terrain.level, w.terrain.height(0, 0)])
+	for i in friends.size(): friends[i].pos = on.call(f.at + side * 10.0 + long * (i * 3.0 - 4.0), 0.0)
 	p.pos = on.call(f.at + side * 16.0, 0.0); await step.call(1.5); print("FLOOD water %.2f" % w.fac.water)
 	match a.shot:
 		"flood_rain", "flood_half":
@@ -649,8 +650,18 @@ func _flood() -> void:
 			await see.call("bank", on.call(shore, 1.7), on.call(shore + (shore - home).normalized() * 14.0, 0.0))
 			await see.call("above", on.call(shore, 26.0), on.call(shore + (shore - home).normalized() * 10.0, 0.0))
 			await see.call("far", on.call(home + Vector2(30, 80), 14.0), on.call(home, 2.0))
-			await see.call("ark", on.call(f.at + side * 34.0 + long * 18.0, 7.0), on.call(f.at, 5.0))
+			await see.call("ark", on.call(f.at - side * 33.0 + long * 20.0, 6.0), on.call(f.at, 4.0))
+			await see.call("ramp", on.call(f.at + side * 21.0 - long * 3.0, 3.0), on.call(f.at + long * 4.0, 4.0))
+			for i in friends.size(): friends[i].pos = on.call(f.at + side * 11.0 - long * (i * 2.6 - 1.0), -Data.FLOOD.eyes if a.shot == "flood_half" else 0.0); friends[i].yaw = f.yaw + 0.3 * i
+			await see.call("swim", friends[1].pos + Vector3(4.5, 2.6, 5.5), friends[1].pos + Vector3(0, 1.0, 0), 50.0)
 			await see.call("bow", on.call(f.at + long * 46.0 - side * 9.0, 4.0), on.call(f.at, 5.0))
+			for q in friends: s.request(q.peer, "ark_in", [])
+			s.request(1, "ark_in", []); p.camera_owned = true; await step.call(1.0); var x: Transform3D = w.feature("flood").ship.transform; await snap.call("seat"); p.camera_owned = false
+			await see.call("aboard", x * Vector3(5.5, 11.5, -24.0), x * Vector3(0, 4.0, -12.0), 55.0)
+		"flood_page":
+			for q in [["flood", "silo"], ["flood", "plate"], ["flood", "labour"]]: s.request(2, "ark_load", q)
+			s.request(1, "ark_in", []); for q in [2, 3]: s.request(q, "ark_in", [])
+			s.request(2, "ark_ready", [true]); await step.call(1.0); w.hud.visible = true; w.hud.open("flood"); await step.call(1.5); await snap.call(""); w.feature("flood").page_.group = "item"; w.hud._rebuild(); await step.call(0.6); await snap.call("goods")
 	get_tree().quit()
 ## The dry place nearest to home from which one sees the water.
 func _shore_of(home: Vector2) -> Vector2:

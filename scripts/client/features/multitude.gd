@@ -15,6 +15,7 @@ const BESIDE := 3                   ## tiles, how wide the way of a race is kept
 var crowd := NativeCrowd.new()
 var shrines := PackedVector2Array(); var lead := 0; var alarm := false
 var _dark := false; var _behind := 0.0; var _t := 0.0   ## in a plague of darkness their time stands still, and is so many seconds behind that of the host. _t: one that never does
+var _called := Vector2.INF   ## where the ark is that they go to, INF: nowhere
 var _wet := -INF   ## how high the crowd knows the flood to stand
 var _count := 0; var _seen := -1; var _now := 0.0; var _mms: Array[MultiMeshInstance3D] = []; var _lamps: Array[OmniLight3D] = []
 var _todo: Array[Vector2i] = []; var _solid := {}; var _paths := {}; var _new := false; var _ate := {}; var _race := PackedInt32Array(); var _game := ""   ## what stands round the shrines, looked at one shrine a frame. _solid, _paths: tile of a shrine -> x, y, size of each. _new: the crowd has not heard of it. _ate: id of a shrine -> until when nobody feeds it
@@ -54,6 +55,11 @@ func _look_at(l: PackedVector2Array) -> void:
 ## Something came, turned or goes. When they look, it has.
 func _changed(b: Factory.B, _there: bool) -> void:
 	for t: Vector2i in _solid: if b.pos.x <= t.x + ROUND and b.pos.y <= t.y + ROUND and b.pos.x + b.def.size > t.x - ROUND and b.pos.y + b.def.size > t.y - ROUND and not t in _todo: _todo.append(t)
+func _hull() -> PackedInt32Array:
+	if not _called.is_finite(): return PackedInt32Array()
+	var g: Rect2i = w.feature("flood").ship.ground(); var n := mini(g.size.x, g.size.y); var l := PackedInt32Array(); var way := Vector2i(1, 0) if g.size.x > n else Vector2i(0, 1)
+	for i in [0, n, maxi(g.size.x, g.size.y) - n]: var o: Vector2i = g.position + way * i; l.append_array([o.x, o.y, n])
+	return l
 ## The next shrine, and once all have had their turn the crowd hears of it. False: nothing has changed since.
 func _look() -> bool:
 	if _todo:
@@ -65,7 +71,7 @@ func _look() -> bool:
 			elif not is_nan(w.fac.level_at(t)): on.append_array([x, y, 1])   # the floor of a room
 		if on != _solid.get(mid) or by != _paths.get(mid): _solid[mid] = on; _paths[mid] = by; _new = true
 	elif not _new: return false
-	if _todo.is_empty() and _new: _new = false; crowd.solid(_flat(_solid)); crowd.paths(_flat(_paths) + _race)
+	if _todo.is_empty() and _new: _new = false; crowd.solid(_flat(_solid) + _hull()); crowd.paths(_flat(_paths) + _race)
 	return true
 static func _flat(d: Dictionary) -> PackedInt32Array:
 	var l := PackedInt32Array(); for q: PackedInt32Array in d.values(): l.append_array(q)
@@ -98,7 +104,7 @@ func _afoot(p: Dictionary) -> bool: return p.has("at") and not p.vehicle and not
 func step(dt: float) -> void:
 	_t += dt; if not _dark: _now += dt
 	if _seen != -1: _gather()
-	if w.fac.water > _wet + 0.1: _wet = w.fac.water; crowd.flood(_wet)
+	if w.fac.water > _wet + 0.1 or _called != w.feature("flood").calls(): _wet = w.fac.water; _called = w.feature("flood").calls(); _new = true; crowd.flood(_wet, _called)   # round the hull and not through it
 	_make_room(); _look(); if crowd.count() + crowd.leaving() == 0:
 		for m in _mms: m.visible = false
 		_glow(dt, []); return

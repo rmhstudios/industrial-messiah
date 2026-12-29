@@ -51,6 +51,8 @@ const ASIDE: f32 = 0.9;
 const APART: f32 = 0.62; // two of them on their way keep so far from each other
 const WADE: f32 = 1.0; // metres of water nobody goes deeper into
 const RISING: f32 = 1.0; // metres below a shrine at which the flood makes them leave it
+const BESIDE: f32 = 30.0; // metres from the middle of the ark to where they stand
+const CALLED: f32 = 160.0; // metres from which they come to it before the water does
 const UP: [f32; 3] = [20.0, 40.0, 60.0]; // metres round it in which they look for higher ground
 const DEEP: f32 = 0.3; // whoever stands so deep in the flood is seen no more
 const FADE: f32 = 0.6; // seconds in which somebody comes or goes
@@ -338,8 +340,9 @@ impl Crowd {
     pub fn alarm(&mut self, on: bool) { if on && !self.lay.alarm { for p in &mut self.p { p.stale = true; } } self.lay.alarm = on; }
     pub fn sing(&mut self, on: bool) { self.lay.sing = on; }
     /// The flood stands that high. In good time before it is at a shrine its people leave for the highest ground nearby, and whoever stands in it fades.
-    pub fn flood(&mut self, level: f32, ground: &dyn Fn(f32, f32) -> f32) {
-        let high = self.lay.shrines.iter().map(|&c| { let h = ground(c.x, c.y); (h < level + RISING).then(|| { let mut best = (h, c); for r in UP { for a in 0..16 { let q = ring(c, a as f32 * TAU / 16.0, r); let y = ground(q.x, q.y); if y > best.0 { best = (y, q); } } } best.1 }) }).collect();
+    /// ark: while its door is open they come to it instead, on the side they come from, and those near it at once.
+    pub fn flood(&mut self, level: f32, ark: Option<Vector2>, ground: &dyn Fn(f32, f32) -> f32) {
+        let high = self.lay.shrines.iter().map(|&c| { let h = ground(c.x, c.y); if let Some(a) = ark { let d = c - a; let far = d.length(); let q = a + if far > 0.1 { d / far } else { Vector2::new(1.0, 0.0) } * BESIDE; if (h < level + RISING || far < CALLED) && ground(q.x, q.y) > level + DEEP { return Some(q); } } (h < level + RISING).then(|| { let mut best = (h, c); for r in UP { for a in 0..16 { let q = ring(c, a as f32 * TAU / 16.0, r); let y = ground(q.x, q.y); if y > best.0 { best = (y, q); } } } best.1 }) }).collect();
         self.lay.flood = level; if high != self.lay.high { self.lay.high = high; for p in &mut self.p { p.stale = true; } }
     }
     /// Nobody goes anywhere, and nobody sees whom they follow. Afterwards they go on from there.
@@ -423,9 +426,9 @@ impl Crowd {
 
 #[derive(GodotClass)]
 #[class(base=RefCounted)]
-pub struct NativeCrowd { c: Crowd, land: Option<Gd<NativeTerrain>>, level: f32, paths: Vec<i32>, base: Base<RefCounted> }
+pub struct NativeCrowd { c: Crowd, land: Option<Gd<NativeTerrain>>, level: f32, ark: Option<Vector2>, paths: Vec<i32>, base: Base<RefCounted> }
 #[godot_api]
-impl IRefCounted for NativeCrowd { fn init(base: Base<RefCounted>) -> Self { Self { c: Crowd::new(0, 0.0), land: None, level: f32::NEG_INFINITY, paths: vec![], base } } }
+impl IRefCounted for NativeCrowd { fn init(base: Base<RefCounted>) -> Self { Self { c: Crowd::new(0, 0.0), land: None, level: f32::NEG_INFINITY, ark: None, paths: vec![], base } } }
 #[godot_api]
 impl NativeCrowd {
     /// wave: seconds from the first row to the last when they copy something.
@@ -435,7 +438,7 @@ impl NativeCrowd {
     /// How high the water stands. They wade through it, up to the breast at most, and nobody stays there.
     #[func] fn water(&mut self, level: f32) { self.level = level; self.stay(); }
     /// The same in the flood, which rises to them: see `Crowd::flood`.
-    #[func] fn flood(&mut self, level: f32) { self.c.lay.flood = level; self.water(level); }
+    #[func] fn flood(&mut self, level: f32, ark: Vector2) { self.ark = ark.is_finite().then_some(ark); self.c.lay.flood = level; self.water(level); }
     /// What nobody of them stands on: [x, y, size] in tiles for each building near a shrine.
     #[func] fn solid(&mut self, tiles: PackedInt32Array) { self.c.solid(tiles.as_slice()); }
     /// What they may cross and never stay on, streams and tracks, in the same way.
@@ -447,7 +450,7 @@ impl NativeCrowd {
             let land = land.bind(); let wet = |x: i32, y: i32| land.height(x as f32 * 2.0, y as f32 * 2.0) < self.level; let mut seen = rustc_hash::FxHashSet::default();
             for p in &self.c.lay.shrines { let (a, b) = ((p.x * 0.5).floor() as i32, (p.y * 0.5).floor() as i32); if !seen.insert((a, b)) { continue; } for y in b - BANK..=b + BANK { for x in a - BANK..=a + BANK { if [(0, 0), (1, 0), (0, 1), (1, 1)].iter().any(|(i, j)| wet(x + i, y + j)) { l.extend([x, y, 1]); } } } }
         }
-        self.c.paths(&l); if let (Some(land), true) = (self.land.as_ref(), self.c.lay.flood.is_finite()) { let land = land.bind(); self.c.flood(self.level, &|x, z| land.height(x, z)); }
+        self.c.paths(&l); if let (Some(land), true) = (self.land.as_ref(), self.c.lay.flood.is_finite()) { let land = land.bind(); self.c.flood(self.level, self.ark, &|x, z| land.height(x, z)); }
     }
     /// lead: the peer they walk behind, 0 nobody. from: whose tens come along, as places in the list of `gather`.
     #[func] fn follow(&mut self, lead: i64, from: PackedInt32Array) { self.c.follow(lead, from.as_slice()); }
@@ -728,7 +731,9 @@ mod tests {
     }
     /// The water rises on a slope: whoever lives low goes up in time, all machines see the same, and whoever stands in it is gone.
     #[test] fn crowd_flood() {
-        let slope = |x: f32, _: f32| x * 0.1; let go = |n: i32, level: f32| { let mut c = Crowd::new(3, WAVE); c.gather(20, 20, &[Vector2::new(0.0, 0.0), Vector2::new(300.0, 0.0)]); let mut now = 100.0; for _ in 0..n { c.step(DT, now, Vector3::new(f32::NAN, 0.0, 0.0), 0.0, 0, &[], &slope); now += DT as f64; } c.flood(level, &slope); for _ in 0..(90.0 / DT) as i32 { c.step(DT, now, Vector3::new(f32::NAN, 0.0, 0.0), 0.0, 0, &[], &slope); now += DT as f64; } c };
+        let go = |n: i32, level: f32| rise(n, level, None);
+        fn rise(n: i32, level: f32, ark: Option<Vector2>) -> Crowd { let slope = |x: f32, _: f32| x * 0.1; let mut c = Crowd::new(3, WAVE); c.gather(20, 20, &[Vector2::new(0.0, 0.0), Vector2::new(300.0, 0.0)]); let mut now = 100.0; for _ in 0..n { c.step(DT, now, Vector3::new(f32::NAN, 0.0, 0.0), 0.0, 0, &[], &slope); now += DT as f64; } c.flood(level, ark, &slope); for _ in 0..(90.0 / DT) as i32 { c.step(DT, now, Vector3::new(f32::NAN, 0.0, 0.0), 0.0, 0, &[], &slope); now += DT as f64; } c }
+        let ark = Vector2::new(100.0, 40.0); let c = rise(600, -0.5, Some(ark)); for i in 0..20 { let d = xz(c.place(i)).distance_to(ark); if i % 2 == 0 { assert!(d < 60.0, "{i} came to the ark: {d}"); } else { assert!(d > 150.0, "{i} is called later"); } }
         let c = go(600, -5.0); assert!((0..20).all(|i| xz(c.place(i)).distance_to(c.lay.shrines[i % 2]) < 25.0), "it is far below them");
         let c = go(600, -0.5); for i in 0..20 { let p = c.place(i); if i % 2 == 0 { assert!(p.x > 30.0, "{i} went up: {p}"); } else { assert!((p.x - 300.0).abs() < 25.0, "{i} stays: {p}"); } assert!(c.p[i].gone < 0.01, "all are seen"); }
         let d = go(1, -0.5); assert!((0..20).step_by(2).all(|i| c.place(i).distance_to(d.place(i)) < 0.1), "whoever joins sees them there, too");

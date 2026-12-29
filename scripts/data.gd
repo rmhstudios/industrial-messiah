@@ -48,7 +48,7 @@ const LAND := {alive = 0.65, neither = 0.45, dry = 0.25, more = 0.06, fast = 0.1
 
 ## The flood, which ends a finished world. The ark: tiles it lies on, seats, reach: metres from its hull to climb aboard, draft: how deep it lies in the water. storeys: the goods of each.
 ## raft: places aboard without the first storey, most: with all of them.
-const ARK := {size = Vector2i(20, 7), reach = 6.0, draft = 1.6, seats = 8, raft = 3, most = 8,
+const ARK := {size = Vector2i(20, 7), reach = 6.0, ramp = Vector3(12.75, 0.0, 7.0), pairs = Vector2(240.0, 40.0), draft = 1.6, seats = 8, raft = 3, most = 8,
 	storeys = [{plate = 2000, frame = 400}, {glass = 1000, motor = 300}, {canned = 400, core = 100, elixir = 20}]}
 ## Seconds: ask: to agree on the rain, time: until the door shuts, dark, choose, hush: what comes after it, past: between two serpents that swim past. Metres: swim: how deep whoever swims
 ## lies in the water, stand: where whoever swims has ground under their feet again, stall: harvesters stand still in more. eyes: from the feet of whoever swims to the water. stroke: m/s of whoever swims, bob: seconds until the water carries them. rise: [seconds, how high the water stands then]. NAN: the river's own height.

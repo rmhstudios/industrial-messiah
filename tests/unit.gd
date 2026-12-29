@@ -5070,7 +5070,7 @@ func test_crowd_flood() -> void:
 	var mean := func() -> float: return range(60).reduce(func(x, i): var p := c.place(i); return x + t.height(p.x, p.z), 0.0) / 60.0
 	ok(seen.call().size() == 60, "all there"); var before: float = mean.call(); var level := -1.0; var least := 60
 	while level < 84.0:
-		c.flood(level); for k in 20: now += 0.1; c.step(0.1, now, Vector3.INF, 0.0, 0, PackedVector3Array()); if k == 19: for i in seen.call(): var p := c.place(i); deep = maxi(deep, int((level - t.height(p.x, p.z)) * 100.0))
+		c.flood(level, Vector2.INF); for k in 20: now += 0.1; c.step(0.1, now, Vector3.INF, 0.0, 0, PackedVector3Array()); if k == 19: for i in seen.call(): var p := c.place(i); deep = maxi(deep, int((level - t.height(p.x, p.z)) * 100.0))
 		if level < 0.5: least = mini(least, seen.call().size())
 		if absf(level - 2.4) < 0.05: ok(mean.call() > before + 1.0, "they went up from it: %.1f m, before %.1f" % [mean.call(), before])
 		level += 0.05 if level < 12.0 else 2.0
@@ -5155,6 +5155,16 @@ func test_swim() -> void:
 	for i in seen: ok(Data.ITEMS.has(i) or FileAccess.file_exists("res://assets/icons/%s.png" % i), "a picture of %s" % i)   # goods are drawn by UI.Chip
 	ok(seen.size() > 30, "%d of them" % seen.size())
 
+## Every deed the client asks of the flood is one the rules know, and none of theirs is out of reach. Beasts that are called come two and two and go in.
+func test_flood_deeds() -> void:
+	var text := FileAccess.get_file_as_string("res://scripts/client/features/flood.gd"); var asked := {}; for m in RegEx.create_from_string("(?:Net\\.send|climb|guess\\.act)\\(\"([a-z_]+)\"").search_all(text + FileAccess.get_file_as_string("res://scripts/client/ark_page.gd")): asked[m.get_string(1)] = true
+	var l := asked.keys(); l.sort(); ok(l == ["ark_give", "ark_in", "ark_list", "ark_load", "ark_out", "ark_ready", "ark_unload", "rain"], "all of them: %s" % [l])
+	var s := sim(); s.raid_t = 1e9; s.finished = true; s.join(1, "A"); var f: Flood = s.parts.flood; var b: Beasts = s.parts.beasts; for k in l: ok(f.request(s.players[1], k, []), "known: " + k)
+	b.given = {lamb = ["Fluff", "A", 1], dove = ["Noa", "A", 1]}; f._begin(f._keel(), "A"); ok(f.foot().distance_to(f.at) > Flood.WIDE and f.gap(f.foot()) < Data.ARK.reach, "the ramp is beside it: %s" % f.gap(f.foot()))
+	f.t = Data.ARK.pairs.x - 1.0; s.tick(); ok(b._called.is_empty(), "not yet"); f.t = Data.ARK.pairs.x + 1.0; s.tick(); ok(b._called.size() == 2, "two lambs"); var ids := b._called.keys(); var from: float = b._at(ids[0]).distance_to(f.foot()); ok(from > 55.0 and from < 65.0, "from %.0f m away" % from)
+	for i in 600: b.tick(0.05)
+	ok(b._called.is_empty() and ids.all(func(i): return not b._at(i).is_finite()), "gone into it: %s" % b._called); f.t = Data.ARK.pairs.x + Data.ARK.pairs.y + 1.0; s.tick(); ok(b._called.size() == 2, "two doves after them"); s.tick(); ok(b._called.size() == 2, "and no more of them")
+	var c := sim(); c.raid_t = 1e9; c.join(1, "A"); c.parts.beasts.given = b.given.duplicate(); c.parts.flood.take(f.keep()); ok(c.parts.flood._pairs == 2, "nobody comes twice after a save")
 func test_cargo() -> void:
 	var s := laden(); var f: Flood = s.parts.flood; var told := []; s.emit = func(m, d, _p = 0): if m == "ark_list": told.append(d[0])
 	s.request(1, "ark_list", []); var kinds := {}; var ids := {}; for r in told[0]: kinds[r[1]] = kinds.get(r[1], 0) + 1; ids[r[0] + "." + r[2]] = true; ok(r.size() == 5 and r.all(func(x): return x is String), "part, kind, id, name, icon: %s" % [r])
@@ -5167,7 +5177,7 @@ func test_cargo() -> void:
 	ok(f.rows.size() == 7 and s.storage.gear == had.gear and f.rows[6].id == "bag", "taken out by the other one, and the goods are back. A second click takes nothing else"); told.clear(); s.request(1, "ark_list", []); ok(told[0].size() == ids.size() - 7, "what is aboard is not offered: %d" % told[0].size())
 	for bad in [["ark_load", []], ["ark_load", ["flood", 3]], ["ark_load", ["nobody", "x"]], ["ark_load", ["flood", "smelter"]], ["ark_load", ["carry", "x"]], ["ark_unload", [0]], ["ark_unload", ["flood"]], ["ark_unload", ["flood", "gear"]], ["ark_unload", ["flood", 3]], ["ark_unload", []]]: s.request(1, bad[0], bad[1]); ok(f.rows.size() == 7 and s.storage.plate == had.plate - 400, "%s" % [bad])
 	s.players[2].pos = s.terrain.at(f.at + Vector2(0, 60)); s.request(2, "ark_load", ["flood", "gear"]); s.request(2, "ark_unload", ["flood", "plate"]); ok(f.rows.size() == 7, "not from afar")
-	ok(not str(f.state()).contains("body") and f.state().rows[0] == ["beast", "Fluff", "beast_lamb", "A"], "data stays with the host"); f.have = {}; s.request(1, "ark_load", ["flood", "gear"]); ok(f.rows.size() == 7, "a raft has no more room")
+	ok(not str(f.state()).contains("body") and f.state().rows[0] == ["beast", "Fluff", "beast_lamb", "A", "beasts", "lamb"], "data stays with the host"); f.have = {}; s.request(1, "ark_load", ["flood", "gear"]); ok(f.rows.size() == 7, "a raft has no more room")
 	var o := reopened(s); ok(str(o.parts.flood.rows) == str(f.rows) and o.storage.plate == s.storage.plate, "the same rows in a save")
 	s.parts.beasts.given.lamb[0] = "Woolly"; f._shut(); ok(f.rows[0].data[0] == "Woolly" and f.rows[0].name == "Woolly", "as it is called at the door"); var sum := s.storage.duplicate()
 	f.chosen = "first"; var n := f.heir(); ok(s.storage == sum and s.storage.plate == had.plate - 400 and s.storage.wire == had.wire, "the old world has what it had, less what went"); ok(n.planet == s.planet + 1 and n.crew == s.crew and n.covenant == "first" and n.seed >= 0 and n.seed != s.seed and n.seed == f.heir().seed, "a new one: %d" % n.seed)

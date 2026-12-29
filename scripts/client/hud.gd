@@ -203,7 +203,7 @@ func _ring(c: Vector2, v: Vector2, r: float, R: float, col: Color) -> void:
 ## Who may be shown on radar and map: everybody but those who hide from you.
 func seen() -> Array: return w.ents.people.keys().filter(func(id): return not w.hidden(id))
 
-const FRIENDS := ["harvester", "thopter", "wreck", "airlifter", "chariot"]   ## what goes on the maps in the colour of your own things
+const FRIENDS := ["harvester", "thopter", "wreck", "airlifter", "chariot", "ark"]   ## what goes on the maps in the colour of your own things
 ## Your own action changed something: show it now, not at the next update.
 func refresh() -> void: _state()
 
@@ -227,7 +227,7 @@ func _hint() -> void:
 	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     {auto} autopilot     %s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
 	elif p.worm: t = RIDING
-	elif p.aboard() and not p.decked(): t = "{use} get off"
+	elif p.aboard() and not p.decked(): t = "{use} step off     {stores} the hold" if w.feature("flood").sits() else "{use} get off"
 	elif p.weapon == 1: t = "{hit} cut     hold {hit} slow blade     {guard} guard     {roll} roll     {swap} put away"
 	elif not at_step("sift"): t = "{walk} walk     {run} run     {jump} jump"
 	else:
@@ -406,6 +406,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func command(a: String) -> bool:
 	match a:
 		"build" when w.player.idle() and tab != "build": pass   # nobody there to put it up
+		"stores" when w.feature("flood").sits(): toggle("flood")
 		"build", "research", "market", "map", "stores", "deeds": toggle(a)
 		"chat": _chat(true)
 		"tongue": Voice.swap_tongue()

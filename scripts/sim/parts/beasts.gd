@@ -94,6 +94,13 @@ func _told(kind: String, p: Sim.P) -> void: var g: Array = given.get(kind, ["", 
 func cargo() -> Array: return given.keys().map(func(k): return {kind = "beast", id = String(k), name = given[k][0], icon = "beast_" + k, data = given[k].slice(0, 2)})
 func unload(r: Dictionary) -> void:
 	if r.id in KINDS and r.data is Array and r.data.size() == 2 and r.data[0] is String and r.data[1] is String: given[r.id] = [r.data[0], r.data[1], 1]; _come.append(r.id)
+## Two of a kind come to `at` from 60 m away, side by side, and are gone once they are there: into the ark.
+var _called := {}                  ## number in the herd -> [where it goes, seconds left, metres that are near enough: birds circle over it]
+func gather(kind: String, at: Vector2) -> void:
+	_open(); var from := _green(); var way := from - at; from = at + (way.normalized() if way.length() > 1.0 else Vector2.RIGHT) * 60.0
+	for i in 2: var id := bring(kind, from + way.normalized().orthogonal() * (i * 2.0 - 1.0), 1); if id: herd.tame(id, -1); herd.errand(id, at, 1.0); _called[id] = [at, 90.0, 5.0 if kind in ["dove", "raven"] else 3.0]
+func _gathered(dt: float) -> void:
+	for id: int in _called.keys(): _called[id][1] -= dt; if _called[id][1] <= 0.0 or _at(id).distance_to(_called[id][0]) < _called[id][2] or not _at(id).is_finite(): herd.remove(id); _called.erase(id)
 func _ashore() -> void:
 	for k in _come: bring(k, _green(), 2)
 	_come.clear()
@@ -135,7 +142,8 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 
 # ---------------------------------------------------------------- they live
 func tick(dt: float) -> void:
-	_open(); _ashore(); for k in asks.keys(): asks[k][1] -= dt; if asks[k][1] <= 0.001 or s.parts.games.plays(s.players[asks[k][0]]): asks.erase(k)
+	_open(); _ashore(); if _called: _gathered(dt)
+	for k in asks.keys(): asks[k][1] -= dt; if asks[k][1] <= 0.001 or s.parts.games.plays(s.players[asks[k][0]]): asks.erase(k)
 	_due += dt; if _due > 0.199: herd.alarm(not s.raid.is_empty()); herd.hold(_waiting()); herd.cars(_cars()); herd.step(_due, s.clock, s.fac.nat, _shut(), _folk(), _scares()); _due = 0.0
 	for peer: int in mine:
 		var p: Sim.P = s.players[peer]; var id: int = mine[peer]
@@ -247,7 +255,8 @@ func keep() -> Dictionary:
 	for p: Sim.P in s.players.values(): if p.out: no[p.name] = true
 	return {names = given.duplicate(true), tame = tame.duplicate(), fox = _found.duplicate(), shuns = no.keys(), come = _come.duplicate()} if given or tame or no else {}
 func take(d: Dictionary) -> void:
-	given = {}; tame = {}; _found = {}; asks = {}; _shuns = {}; _come = d.come.filter(func(k): return k in KINDS) if d.get("come") is Array else []
+	for id: int in _called: herd.remove(id)
+	_called = {}; given = {}; tame = {}; _found = {}; asks = {}; _shuns = {}; _come = d.come.filter(func(k): return k in KINDS) if d.get("come") is Array else []
 	if d.get("shuns") is Array: for n in d.shuns.slice(-Sim.FOLK): if n is String and n != "" and n.length() <= 64: _shuns[n] = true
 	if d.get("names") is Dictionary: for k in d.names:
 		var v: Variant = d.names[k]; if not str(k) in KINDS or not v is Array or v.size() != 3 or not v[0] is String or not v[1] is String or not v[2] is int: continue

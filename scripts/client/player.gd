@@ -613,7 +613,10 @@ func _aim() -> void:
 	if on < 0 or tumbling or guide.is_valid():   # nothing to reach for, but whoever has you may have something to say
 		if not w.title: for f: Feature in w.features.values(): if f.busy(): target = f.aim(o, d); if target: target.by = f.id; break
 		return
-	if vehicle or worm or not stands(): return
+	if vehicle or worm: return
+	if not stands():
+		if w.feature("flood").sits(): target = w.aim(o, d)
+		return
 	if not removing: target = w.aim(o, d); if target and (on or not target.has("late")): return
 	if on: target = w.feature("village").label(); return   # what stands and drives down there is out of reach
 	var late := target; target = {}; var best := 9.0

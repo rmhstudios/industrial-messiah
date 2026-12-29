@@ -213,7 +213,7 @@ Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do th
 
 ## The multitude
 
-**Nothing is sent per person.** `scripts/sim/parts/multitude.gd` decides how many pilgrims there are, whom they look up to and whose ten walk along, and tells that in one short message, `multi`. Every client works out the rest by itself (`native/src/crowd.rs`): where each of them stands and what they do follows from the seed, the time of the host and the way of whoever they follow. Two machines agree to about a step.
+**Nothing is sent per person.** `scripts/sim/parts/multitude.gd` decides how many pilgrims there are, whom they look up to and whose ten walk along, and tells that in one short message, `multi`. Every client works out the rest by itself (`native/src/crowd.rs`): where each of them stands and what they do follows from the seed, the time of the host less the seconds they stood still in a darkness, and the way of whoever they follow. Two machines agree to about a step.
 
 `scripts/client/features/multitude.gd` draws them in one call. What they see somebody do becomes one of twelve baked movements in `act_of`. Buildings in their way are looked up round one shrine a frame after something was built. A game of the seventh day clears its ground (`NativeCrowd.clear`), a race its way.
 

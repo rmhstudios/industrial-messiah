@@ -168,8 +168,8 @@ func _staged(how: int) -> int:
 	if how == 5: f.list[q.id].merge({say = "", load = {plate = Data.CHARIOT.cart * Data.CHARIOT.carts}}, true); for k: int in f.stops: f.stops[k][1] = 0
 	return q.id
 ## `--shot follow` and the like: the pilgrims behind somebody who kneels, from 3 m and from 60 m, at dusk round their shrines, on the way to a store, and the wave of a
-## movement through all of them in eight moments. `--act kneel|dead|float|run|sneak` another movement, `--eye x,y,z,lx,ly,lz` another place, from whoever they follow and as that one looks.
-const CROWD := ["follow", "follow_far", "vesper", "baskets", "wave", "idle"]
+## movement through all of them in eight moments. `follow_deck`: they wait below a giant, whoever they follow is on its deck. `follow_dark`: they stand still in the thick darkness, and that one goes on. `--act kneel|dead|float|run|sneak` another movement, `--eye x,y,z,lx,ly,lz` another place, from whoever they follow and as that one looks.
+const CROWD := ["follow", "follow_far", "follow_deck", "follow_dark", "vesper", "baskets", "wave", "idle"]
 func _crowd() -> void:
 	cam = w.player.cam; var p := w.player; p.camera_owned = false; p.control = false; w.hud.visible = o_hud(); var s := Net.sim; var f := w.feature("multitude"); var m: Part = s.parts.multitude; var out := String(a.out).trim_suffix(".png"); var c: NativeCrowd = f.crowd
 	var snap := func(n: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + n + ".png"); print("SHOT %s%s, %d of them, %d draws, gpu %.1f ms" % [a.shot, n, c.count(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())])
@@ -201,6 +201,18 @@ func _crowd() -> void:
 		RenderingServer.render_loop_enabled = true; for i in 14: await get_tree().process_frame
 		var mid := Vector3.ZERO; var n := 0; for k in 50: var q := c.place(k); if c.act_of(k) == 11: mid += q; n += 1
 		if n: mid /= n; var side := (mid - p.pos).cross(Vector3.UP).normalized(); for i in 10: cam.fov = 50.0; cam.look_at_from_position(w.terrain.at(Vector2(mid.x + side.x * 5.5, mid.z + side.z * 5.5)) + Vector3.UP * 1.9, mid + Vector3.UP * 0.7); await get_tree().process_frame
+		await snap.call(""); get_tree().quit(); return
+	if a.shot == "follow_deck":
+		var stair := Vector3(2.6, 0, 40.0); var e := Stage.village(s, p.p2() - Vector2(stair.x, stair.z).rotated(-p.yaw), p.yaw); for i in 60: await get_tree().process_frame
+		var h: Node3D = w.ents.view[e.id].node; s.hold(s.players[w.my_id], e.id, Sim.WALKS); w.feature("village").put(e.id, Vector3(2.4, Deck.Y, 13.6)); p.body_yaw = p.yaw + PI; for i in 240: await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true; print("SHOT up %s, follows %d with %d, they %s" % [Village.up(s.players[w.my_id]), m.lead, m.followers(), range(50).map(c.act_of)]); for q in [["", Vector3(17.0, 6.0, 58.0), Vector3(1.0, 8.0, 26.0), 60.0], ["_over", Vector3(1.0, 23.0, 9.0), Vector3(3.4, 4.0, 38.0), 55.0]]:
+			for i in 16: cam.fov = q[3]; cam.look_at_from_position(h.transform * (q[1] as Vector3), h.transform * (q[2] as Vector3)); await get_tree().process_frame
+			await snap.call(q[0])
+		get_tree().quit(); return
+	if a.shot == "follow_dark":
+		var from := p.pos; s.parts.plagues.begin("darkness"); for i in 420: _go(p, Player.WALK if i < 150 else 0.0); await get_tree().process_frame
+		p.ground_speed = 0.0; RenderingServer.render_loop_enabled = true; print("SHOT dark %s, follows %d with %d, %.1f m on, they %s" % [m.dark, m.lead, m.followers(), from.distance_to(p.pos), range(50).map(c.act_of)]); var x := Transform3D(Basis(Vector3.UP, p.yaw), from)
+		for i in 16: cam.fov = 60.0; cam.look_at_from_position(x * Vector3(-2.6, 1.9, -1.4), x * Vector3(0.4, 0.8, 3.0)); await get_tree().process_frame
 		await snap.call(""); get_tree().quit(); return
 	if a.shot == "wave":
 		var eye := Vector3(-9.0, 4.5, 3.0); var to := Vector3(0.5, 0.4, 5.5); RenderingServer.render_loop_enabled = true; await hold.call(eye, to, 55.0, 8)

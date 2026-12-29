@@ -14,6 +14,7 @@ const BESIDE := 3                   ## tiles, how wide the way of a race is kept
 
 var crowd := NativeCrowd.new()
 var shrines := PackedVector2Array(); var lead := 0; var alarm := false
+var _dark := false; var _behind := 0.0; var _t := 0.0   ## in a plague of darkness their time stands still, and is so many seconds behind that of the host. _t: one that never does
 var _count := 0; var _seen := -1; var _now := 0.0; var _mms: Array[MultiMeshInstance3D] = []; var _lamps: Array[OmniLight3D] = []
 var _todo: Array[Vector2i] = []; var _solid := {}; var _paths := {}; var _new := false; var _ate := {}; var _race := PackedInt32Array(); var _game := ""   ## what stands round the shrines, looked at one shrine a frame. _solid, _paths: tile of a shrine -> x, y, size of each. _new: the crowd has not heard of it. _ate: id of a shrine -> until when nobody feeds it
 
@@ -27,7 +28,7 @@ static func _body(i: int, n: int) -> MultiMeshInstance3D:
 
 # ---------------------------------------------------------------- what the host says
 ## The clock runs by itself in between. It is put right when it is off by more than the line can be, or whoever joined on a bad one would see them behind all others for ever.
-func state(_d: Dictionary) -> void: if absf(w.st.time - _now) > 0.5: _now = w.st.time
+func state(_d: Dictionary) -> void: if not _dark and absf(w.st.time - _behind - _now) > 0.5: _now = w.st.time - _behind
 func hello(d: Dictionary) -> void:
 	if d.has("m"): _take(d.m); if d.has("way"): crowd.trail(d.way)
 	while _look(): pass
@@ -38,7 +39,8 @@ func on(m: String, d: Variant) -> bool:
 		_: return false
 	return true
 func _take(d: Array) -> void:
-	_now = maxf(_now, d[5]); if d[0] != _count or d[1] != shrines: _count = d[0]; shrines = d[1].duplicate(); _seen = -1; _gather(); _look_at(d[1])
+	var clock: float = d[5] - d[8]; _now = clock if d[9] and not _dark else maxf(_now, clock); _behind = d[8]; _dark = d[9]; crowd.dark(_dark)
+	if d[0] != _count or d[1] != shrines: _count = d[0]; shrines = d[1].duplicate(); _seen = -1; _gather(); _look_at(d[1])
 	lead = d[2]; crowd.follow(lead, d[3]); alarm = d[6]; crowd.alarm(alarm); _ate = {}; for id in d[7]: _ate[id] = INF
 func _gather() -> void: var n := int(Settings.DEFS.pilgrims[4][clampi(Settings.v.pilgrims, 0, 3)]); if n != _seen: _seen = n; crowd.gather(_count, n, shrines)
 
@@ -93,11 +95,12 @@ static func act_of(anim: int, spd: float, high: float) -> int:
 func _afoot(p: Dictionary) -> bool: return p.has("at") and not p.vehicle and not p.worm and not p.on
 
 func step(dt: float) -> void:
-	_now += dt; if _seen != -1: _gather()
+	_t += dt; if not _dark: _now += dt
+	if _seen != -1: _gather()
 	_make_room(); _look(); if crowd.count() + crowd.leaving() == 0:
 		for m in _mms: m.visible = false
 		_glow(dt, []); return
-	var c: float = w.sky.clock; crowd.sing(c >= M.sing.x and c < M.sing.y and w.sky.storm < 0.15 and not alarm)
+	var c: float = w.sky.clock; crowd.sing(c >= M.sing.x and c < M.sing.y and w.sky.storm < 0.15 and not alarm and not _dark)
 	var all := PackedVector3Array(); var me: Dictionary = w.me(); if me and _afoot(me): all.append(me.at)
 	for id: int in w.ents.people: if id != w.my_id and _afoot(w.ents.people[id]): all.append(w.ents.people[id].at)
 	var at := Vector3.INF; var yaw := 0.0; var act := 0; var p: Dictionary = w.ents.people.get(lead, {})
@@ -139,11 +142,11 @@ func bodies(c: Vector3) -> Array:
 func aim(_o: Vector3, dir: Vector3) -> Dictionary:
 	var p := w.player; if shrines.is_empty() or p.bound or p.on or not p.hands() or w.playing(): return {}
 	var b: Factory.B = null; for i in int(REACH / 0.25) + 1: var q := p.pos + Vector3.UP * 1.2 + dir * i * 0.25; b = w.fac.at(Factory.tile(q)); if b: break
-	if b == null or b.type != "shrine" or b.id >= Guess.TEMP or _ate.get(b.id, -INF) > _now or b.hp < b.maxhp * 0.98 or not b.center() in shrines: return {}
+	if b == null or b.type != "shrine" or b.id >= Guess.TEMP or _ate.get(b.id, -INF) > _t or b.hp < b.maxhp * 0.98 or not b.center() in shrines: return {}
 	return {use = "feed", what = b.id, text = "Feed the pilgrims", cost = {canned = M.feed}}
 func use(t: Dictionary) -> bool:
 	if t.use != "feed": return false
-	w.player.gesture(Figures.USE); w.guess.act("feed", [t.what]); _ate[t.what] = _now + 3.0; return true   # until the host has said so
+	w.player.gesture(Figures.USE); w.guess.act("feed", [t.what]); _ate[t.what] = _t + 3.0; return true   # until the host has said so
 
 ## One of each kind of movement, all with what they can have in their hands, and the light they sing by.
 func warm(stand: Node3D) -> void:

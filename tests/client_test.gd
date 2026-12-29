@@ -809,9 +809,19 @@ func test_crowd_acts() -> void:
 	ok(Figures.JAWBONE == 6, "the jawbone is the sixth tool")
 ## Whoever joined over a bad line heard the time late. What the host says twice a second puts it right.
 func test_multitude_clock() -> void:
-	var w := world(true); var f: Feature = w.feature("multitude"); var s: Sim = Net.sim; f.hello({m = [0, PackedVector2Array(), 0, PackedInt32Array(), 0.0, 100.0, false, PackedInt32Array()]}); f._now = 100.0
+	var w := world(true); var f: Feature = w.feature("multitude"); var s: Sim = Net.sim; f.hello({m = [0, PackedVector2Array(), 0, PackedInt32Array(), 0.0, 100.0, false, PackedInt32Array(), 0.0, false]}); f._now = 100.0
 	for i in 4: w.st.time = 103.0 + i * 0.5; w._tell_features(); f.step(0.5)
 	ok(absf(f._now - w.st.time - 0.5) < 0.6, "three seconds behind the host: %.2f, host %.2f" % [f._now, w.st.time]); var was: float = f._now; w.st.time = was + 0.3; w._tell_features(); ok(f._now == was, "a little is only the line: %.2f" % f._now); w.st.time = was - 4.0; w._tell_features(); ok(f._now == was - 4.0, "ahead is as wrong: %.2f" % f._now); ok(s != null, "a host"); leave(w)
+## In the darkness nobody of them stirs or sings, their time stands still, and afterwards it goes on from there and not from where the host's is.
+func test_multitude_dark() -> void:
+	var w := world(true); var f: Feature = w.feature("multitude"); var c: NativeCrowd = f.crowd; w.player.control = false; w.sky.clock = 0.8; w.sky.storm = 0.0
+	var m := func(t: float, behind: float, dark: bool) -> Array: return [30, PackedVector2Array([Vector2(0, 90), Vector2(30, 90), Vector2(60, 90)]), 0, PackedInt32Array(), 0.0, t, false, PackedInt32Array(), behind, dark]
+	w.st.time = 100.0; f.hello({m = m.call(100.0, 0.0, false)}); for i in 300: f.step(0.1)
+	ok(c.choir().w == 30.0, "they sing: %s" % c.choir()); w.st.time = 130.3; w._on("multi", m.call(130.3, 0.0, true)); f.step(0.1); var had := range(30).map(func(i): return c.place(i)); ok(absf(f._now - 130.3) < 0.01 and c.choir().w == 0.0, "all at once silent: %s, %.2f" % [c.choir(), f._now])
+	for i in 100: w.st.time += 0.1; f.step(0.1); w._tell_features()
+	ok(range(30).all(func(i): return c.place(i) == had[i]) and absf(f._now - 130.3) < 0.01 and f.heard_at()[0][1] == 0.0, "nobody moves: %.2f" % f._now); w.st.time += 0.1; w._on("multi", m.call(w.st.time, w.st.time - 130.3, false)); w._tell_features(); ok(absf(f._now - 130.3) < 0.01, "their time goes on from there: %.2f" % f._now)
+	for i in 100: w.st.time += 0.1; f.step(0.1); w._tell_features()
+	ok(absf(f._now - 140.3) < 0.1 and c.choir().w == 30.0, "%.2f, and they sing again: %s" % [f._now, c.choir()]); leave(w)
 ## Loops of a world end with it, also where nothing calls `Sfx.scene` any more.
 func test_loops_end() -> void:
 	var w := world(true); var p := AudioStreamPlayer3D.new(); var g := AudioStreamGenerator.new(); p.stream = g; Sfx.add_child(p); Sfx.loops.choir = p; p.play(); ok(p.playing, "they sing"); leave(w); ok(not p.playing, "and stop with the world"); Sfx.loops.erase("choir"); p.queue_free()

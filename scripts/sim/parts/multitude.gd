@@ -17,6 +17,8 @@ var lead := 0                     ## the peer they walk behind, 0: nobody
 var from := PackedInt32Array()    ## whose ten walk along, as places in `shrines`
 var since := 0.0                  ## `s.time` when they began to
 var alarm := false
+var dark := false                 ## a plague of darkness: they stand where they are, and time stands still for them
+var behind := 0.0                 ## seconds they stood so, in all. That much their time is behind that of the world
 var home := 0: set = _settle      ## pilgrims without a shrine, who live at the cottage
 var shrines := PackedVector2Array()   ## where they are seen: ten at each, the same place as often as there are tens
 var _ids := []; var _with := []   ## what `shrines` and `from` are: ids of buildings, below 0 the tens at the cottage
@@ -28,7 +30,7 @@ var _whose := 0; var _said := -INF
 var _tally := {}                  ## name -> raiders they felled in this raid
 var _goat := ""                   ## who bore the blame when they last looked
 var _rest := 0.0; var _calm := 0.0; var _look := 0.0; var _haul := 0.0
-var _told := [0, PackedVector2Array(), 0, PackedInt32Array(), 0.0, false, PackedInt32Array()]
+var _told := [0, PackedVector2Array(), 0, PackedInt32Array(), 0.0, false, PackedInt32Array(), false]
 
 func followers() -> int: return mini(M.most, M.each * from.size())
 func _settle(n: int) -> void:
@@ -96,17 +98,22 @@ func _join(p: Sim.P) -> void:
 func _foes() -> PackedVector2Array:
 	var l := PackedVector2Array(); for e: Sim.Ent in s.ents.values(): if (e.kind == "enemy" or e.kind == "worm" and e.state in ["emerge", "circle", "leave"]) and e.sub not in Data.LENT: l.append(e.pos)
 	return l
+## Up on the deck of a giant. They wait for them on the ground, where that one went up.
+func _above(p: Sim.P) -> bool: return p.peer == lead and Village.up(p)
 ## Can anybody walk behind them, there and now?
-func _leads(p: Sim.P, foes: PackedVector2Array) -> bool: return p.dead <= 0.0 and s.afoot(p) and p.on == 0 and not s.parts.games.plays(p) and s.parts.land.at(p.p2()) > M.withered and NativeFoes.nearest(foes, p.p2(), M.foe) < 0
+func _leads(p: Sim.P, foes: PackedVector2Array) -> bool:
+	var up := _above(p); var at := _way[0] if up else p.p2()
+	return p.dead <= 0.0 and (up or s.afoot(p) and p.on == 0) and not s.parts.games.plays(p) and s.parts.land.at(at) > M.withered and NativeFoes.nearest(foes, at, M.foe) < 0
 func _walk() -> void:
 	var foes := _foes(); for q in foes: if NativeFoes.nearest(shrines, q, M.alarm) >= 0: _calm = CALM; break
 	alarm = _calm > 0.0; var p: Sim.P = s.players.get(lead)
 	if lead:
 		if p == null or p.name != best: _end(0.0)
 		elif s.time - since >= M.time - 0.001: _end(M.rest)
+		elif dark: pass   # they see neither whom they follow nor any danger
 		elif alarm or not _leads(p, foes): _end(M.pause)
-		else: _join(p)
-	if lead == 0 and best != "" and _rest <= 0.0 and not alarm:
+		elif not _above(p): _join(p)
+	if lead == 0 and best != "" and _rest <= 0.0 and not alarm and not dark:
 		p = _named(best); if p and _leads(p, foes): _join(p); if from: lead = p.peer; since = s.time; _haul = 0.0; _way = PackedVector2Array([p.p2(), p.p2() + Vector2(sin(p.yaw), cos(p.yaw)) * STEP])
 	_tell()
 func _end(rest: float) -> void: _way.clear(); lead = 0; since = 0.0; _with = []; from = PackedInt32Array(); _rest = maxf(_rest, rest)
@@ -116,11 +123,14 @@ func left(p: Sim.P) -> void:
 	if p.peer == lead: _end(0.0); _tell()
 
 func tick(dt: float) -> void:
+	if dark: behind += dt
+	if dark != s.parts.plagues._is("darkness"): dark = not dark; _tell()
 	_rest = maxf(0.0, _rest - dt); _calm = maxf(0.0, _calm - dt); _look += dt; if _brought and s.time - _said >= M.told: _say()
 	if _look >= LOOK - 0.001: _look = 0.0; _walk()
 	for k: int in _own.keys(): _less(k)
-	if lead == 0: return
-	var p: Sim.P = s.players[lead]; var d := _way[0].distance_to(p.p2())
+	if lead == 0 or dark: return
+	var p: Sim.P = s.players[lead]; if _above(p): return
+	var d := _way[0].distance_to(p.p2())
 	if d > M.call: _end(M.pause); _tell(); return   # set down somewhere else. Nobody would be there to carry
 	if d >= STEP: _way.insert(0, p.p2()); if _way.size() > WAY: _way.resize(WAY)
 	_haul += dt; if _haul >= M.every - 0.001: _haul = 0.0; _carry(p)
@@ -133,13 +143,13 @@ func _less(peer: int) -> void:
 	var p: Sim.P = s.players.get(peer); var o: Dictionary = _own[peer]
 	for k in o.keys(): o[k] = mini(o[k], p.pack.get(k, 0) if p else 0); if o[k] <= 0: o.erase(k)
 	if o.is_empty(): _own.erase(peer)
-## One thing each, and nobody carries a burden on the day of rest. What the stores have no room for stays where it is.
+## One thing each, and nobody carries a burden on the day of rest. What the stores have no room for stays where it is, and so much raw manna as a beast asks for.
 func _carry(p: Sim.P) -> void:
 	if followers() < M.help or p.dead > 0.0 or s.resting(): return
 	var b := s.fac.store_near(p.p2(), M.reach); if b == null: return
 	var free := followers(); var own: Dictionary = _own.get(p.peer, {}); var item := ""; var most := 0
 	for k: String in Data.KEYS:
-		var n: int = mini(free, p.pack.get(k, 0) - own.get(k, 0)); if n > 0: n = s.deposit(k, n)
+		var n: int = mini(free, p.pack.get(k, 0) - maxi(own.get(k, 0), Data.HERD.price if k == "raw_spice" else 0)); if n > 0: n = s.deposit(k, n)
 		if n <= 0: continue
 		p.pack[k] -= n; free -= n; if p.pack[k] <= 0: p.pack.erase(k)
 		if n > most: most = n; item = k
@@ -162,10 +172,10 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	s.pay(cost); _fed[b.id] = s.time; s.toast("%s fed the multitude" % p.name, "faith"); s.happen("fed", p.name); _tell(); return true
 
 # ---------------------------------------------------------------- told and kept
-## [how many are seen, `shrines`, `lead`, `from`, `since`, what time it is, `alarm`, ids of the shrines that have eaten]
-func _multi() -> Array: return [shrines.size() * int(M.each), shrines, lead, from, since, s.time, alarm, PackedInt32Array(_fed.keys().filter(func(id): return s.time - _fed[id] < M.fed))]
+## [how many are seen, `shrines`, `lead`, `from`, `since`, what time it is, `alarm`, ids of the shrines that have eaten, `behind`, `dark`]
+func _multi() -> Array: return [shrines.size() * int(M.each), shrines, lead, from, since, s.time, alarm, PackedInt32Array(_fed.keys().filter(func(id): return s.time - _fed[id] < M.fed)), behind, dark]
 func _tell() -> void:
-	var m := _multi(); var now := m.duplicate(); now.remove_at(5); if now == _told: return
+	var m := _multi(); var now := m.duplicate(); now.remove_at(8); now.remove_at(5); if now == _told: return
 	_told = now; s.emit.call("multi", m, 0)
 ## way: only while they follow somebody, or their rows would stand elsewhere than on the other machines
 func hello(_p: Sim.P) -> Dictionary: _gather(); return {m = _multi(), way = _way} if lead else {m = _multi()}

@@ -72,8 +72,12 @@ func feature(id: String) -> Feature: return features.get(id)
 func _tell_features() -> void: for f: Feature in features.values(): f.state(st.get("parts", {}).get(f.id, {}))
 ## What a feature offers there. `by` leads the use key back to it.
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
-	if not title: for f: Feature in features.values(): var t := f.aim(o, dir); if t: t.by = f.id; return t
-	return {}
+	var later := {}; if title: return later   # what nobody looks at waits for a feature that says what they do look at
+	for f: Feature in features.values():
+		var t := f.aim(o, dir); if t.is_empty(): continue
+		t.by = f.id; if not (t.has("late") and t.get("aside", false)): return t
+		if later.is_empty(): later = t
+	return later
 ## The feature that knows this key, or null.
 func command(a: String) -> Feature:
 	if not title: for f: Feature in features.values(): if f.command(a): return f

@@ -546,6 +546,18 @@ func test_carry_words() -> void:
 	p.set_build("belt1"); ok(not says in row.call(), "not while you build"); p.set_build(""); p.command("remove"); ok(not says in row.call(), "nor dismantle"); p.command("remove"); r.f._into(true); ok(not says in row.call(), "nor once you lie there"); r.f._stand(Vector3.ZERO); r.w.fac.remove(r.w.fac.at(Vector2i(30, 60)))
 	ok(Pad.say("{kneel}") == "C", "on the keyboard"); Pad.on = true; ok(Pad.say("{kneel}") == ("R1 + L3" if Pad.sony else "RB + LS"), "on a controller: " + Pad.say("{kneel}")); Pad._down = {rb = "sneak", l3 = "run"}; ok(p.held("kneel"), "and these two do it"); Pad._down = {}; Pad.on = false
 	_leave(r); r.w.queue_free(); await get_tree().process_frame
+## A friend drives beside your works. What you look at there goes first, and their seat is what E does when there is nothing else.
+func test_along_yields() -> void:
+	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var b := s.join(2, "Benjamin"); p.first_person = true; p._in = 1.0
+	var works: Factory.B = r.put.call("smelter", Vector2i(60, 70)); var home: Factory.B = r.put.call("shack", Vector2i(60, 40)); var hurt: Factory.B = r.put.call("turret", Vector2i(60, 60)); var h := s.spawn("harvester", Vector2.ZERO); h.driver = 2; b.vehicle = h.id
+	var holy: Factory.B = r.put.call("shrine", Vector2i(60, 50))
+	for q in [["a machine", works, 4.2, 0, "panel"], ["a store with a full pack", home, 5.4, 5, "deposit"], ["a store", home, 5.4, 0, "stores"], ["something broken", hurt, 3.2, 0, "mend"], ["a shrine", holy, 3.2, 0, "feed"], ["nothing", null, 0.0, 0, ""]]:
+		var at: Vector2 = q[1].center() + Vector2(0, q[2]) if q[1] else Vector2(76, 77); w.my_stat()[3] = {plate = q[3]} if q[3] else {}; for x: Factory.B in [hurt, w.fac.at(hurt.pos)]: x.hp = x.maxhp * 0.4
+		p.pos = s.terrain.at(at); p.vel = Vector3.ZERO; p.yaw = 0.0; p.body_yaw = 0.0; p.pitch = -0.2
+		for near in [false, true]:
+			h.pos = at + Vector2(6, 0) if near else at + Vector2(60, 0); b.pos = s.terrain.at(h.pos); b.steer = Vector3(h.pos.x, 0, h.pos.y); w.ents.view.erase(h.id); r.go.call(0.5, func(): w.ents.snapshot(s.time, s.ent_snapshot(), 0, 1)); var does: String = p.target.get("use", "")
+			ok(does == (q[4] if q[4] or not near else "along"), "%s, a friend's harvester %s: \"%s\"" % [q[0], "beside you" if near else "far away", p.target])
+	_leave(r); w.queue_free(); await get_tree().process_frame
 ## The stone of a pattern and friends: hands that hold it lift nobody, and who is lifted holds on to it.
 func test_carry_tablets() -> void:
 	var r: Dictionary = await _shore(Vector2(76, 77)); var p: Player = r.p; var s: Sim = r.s; var w: World = r.w; var t: Feature = w.feature("tablets"); var bo := s.join(2, "Bo"); bo.fair = true; s.players[1].fair = true; s.rules.pranks = true; p.first_person = true; p._in = 1.0; p.yaw = 0.0; p.pitch = -0.1
@@ -1001,7 +1013,9 @@ func test_plague_hands() -> void:
 	# at a wheel nobody holds frogs
 	var h_ := s.spawn("harvester", p.p2() + Vector2(4, 0)); w.ents.snapshot(s.time, s.ent_snapshot(), 0, 1); r.go.call(0.04); p.enter(h_.id, h_.pos, h_.yaw); r.go.call(0.04); ok(f.mine.is_empty(), "entering lets them go"); p.enter(0, h_.pos, 0.0); s.ents.erase(h_.id); r.go.call(0.4); ok(q._in_hand(me).is_empty(), "by the host's word too")
 	# at the water
-	take.call(); var h: Array = q._waters()[0]; p.pos = w.terrain.at(Vector2(h[0], h[1])); p.vel = Vector3.ZERO; r.go.call(0.1); ok(p.target.get("text", "") == "Let them go", "offered at the water: %s" % p.target); var many: int = q.frogs.size(); p._use(); ok(f.mine.is_empty() and f.frogs.values().filter(func(o): return not o.head).size() == many - 1, "one less at once"); r.go.call(0.3); ok(q.frogs.size() == many - 1, "for good"); q.finish(false); r.go.call(0.6); ok(w.fac.hindered.is_empty() and f.line() == "", "nothing stands after them")
+	take.call(); var h: Array = q._waters()[0]; p.pos = w.terrain.at(Vector2(h[0], h[1])); p.vel = Vector3.ZERO; r.go.call(0.1); ok(p.target.get("text", "") == "Let them go", "offered at the water: %s" % p.target)
+	var by_ := Vector2(0, -1) if s.fac.can_place("smelter", Factory.tile(p.pos + Vector3(-1, 0, -6))) == "" else Vector2(0, 1); var oven: Factory.B = r.put.call("smelter", Factory.tile(p.pos + Vector3(-1, 0, by_.y * 5.0 - 1.0))); for i in 4: _look_at(p, w.terrain.at(oven.center()) + Vector3.UP); r.go.call(0.04)
+	ok(p.target.get("use", "") == "panel", "but not in front of a machine: %s" % p.target); w.fac.remove(w.fac.at(oven.pos)); s.fac.remove(oven); r.go.call(0.1); ok(p.target.get("use", "") == "free", "and then again: %s" % p.target); var many: int = q.frogs.size(); p._use(); ok(f.mine.is_empty() and f.frogs.values().filter(func(o): return not o.head).size() == many - 1, "one less at once"); r.go.call(0.3); ok(q.frogs.size() == many - 1, "for good"); q.finish(false); r.go.call(0.6); ok(w.fac.hindered.is_empty() and f.line() == "", "nothing stands after them")
 	# blood
 	s.parts.land.fix(1.0); w.garden.nat.follow(s.parts.land.nat); q.begin("blood"); r.go.call(0.6); var trees: Array = []; for i in 200: r.go.call(0.02); trees = f.marks().filter(func(m): return m[1] == "Tree"); if trees and f._woods.size() >= 81: break
 	ok(f.marks().filter(func(m): return m[1] == "Spring").size() == 3 and trees.size() == 1, "three springs and a tree to find: %s" % [f.marks()]); if trees.is_empty(): _leave(r); w.free(); return

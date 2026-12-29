@@ -405,11 +405,11 @@ const STOP_NAMES := ["Bethel", "Shiloh", "Hebron", "Gilgal", "Shechem", "Ramah",
 const CHARIOT_NAMES := ["Jehu", "Bidkar", "Rechab", "Naaman", "Zimri", "Asahel", "Ahimaaz", "Cushi", "Hadoram", "Josiah", "Joram", "Elika", "Ittai", "Benaiah", "Uriah", "Shammah"]
 ## The pilgrims as people. top: no name holds more points, or a long day of feeding would lead for hours. What a deed gives beyond it is taken from the others, and nobody falls further below nothing. near: metres from a shrine within which they see a parry or are fed, the other deeds they are told of. lead: points ahead of everybody else that make
 ## them follow somebody. half: seconds until a deed counts half. call: metres from which a shrine's `each` join, `most` in all. Seconds: time they follow, rest after that,
-## pause after any other end, every between two loads, fed until a shrine eats again, wave from the first row to the last. foe, alarm: metres to a raider or serpent, from
-## whom they follow and from a shrine. living, gone: how alive the land of a shrine must be for them to come and to stay, withered: where they follow nobody. help: so many
+## pause after any other end, every between two loads, fed until a shrine eats again, told between two lines on what they carried, wave from the first row to the last. foe, alarm: metres to a raider or serpent, from
+## whom they follow and from a shrine. gone: how alive the land of a shrine must be for them to stay. They come where all ten do, see `Land.house`. withered: where they follow nobody. help: so many
 ## carry, to a store within `reach` metres more than its own. feed: pots. sing: the hours of the day.
 const MULTITUDE := {top = 100.0, near = 60.0, lead = 10.0, half = 1200.0, call = 30.0, most = 50, each = 10, time = 720.0, rest = 180.0, pause = 10.0, foe = 40.0, alarm = 60.0,
-	living = 0.65, gone = 0.55, withered = 0.25, help = 10, reach = 80.0, every = 2.0, feed = 10, fed = 120.0, wave = 1.5, sing = Vector2(0.74, 0.88),
+	gone = 0.35, withered = 0.25, help = 10, reach = 80.0, every = 2.0, feed = 10, fed = 120.0, told = 10.0, wave = 1.5, sing = Vector2(0.74, 0.88),
 	points = {raid_won = 30.0, felled = 10.0, parry = 2.0, worm_ridden = 20.0, rank = 25.0, called = 25.0, fed = 15.0, sold = -20.0, goat = -30.0}}
 const MARKET_RECOVERY := 540.0     ## seconds for a flooded price to recover by ~63 %
 

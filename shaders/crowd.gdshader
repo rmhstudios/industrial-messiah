@@ -2,10 +2,11 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 // The multitude, all of them in one draw call. Their movements are baked, see `bake` in native/src/figures.rs: a row for each drawing, three texels for each joint.
 // UV: two joints and the share of the second, as for all people. UV2: which part it is (PARTS in tools/blender/people.py), and how much of the sky it sees.
-// COLOR, one for each of them: robe / 12, its shade, (1 a basket + 2 a lantern) / 4, how tall. INSTANCE_CUSTOM: the drawing before, the one now, how far from the one to the other.
+// COLOR, one for each of them: robe / 12, its shade, (1 a basket + 2 a lantern) / 4, how tall. INSTANCE_CUSTOM: the drawing before, the one now, how far from the one to the other, and see `odd`.
 uniform sampler2D clips : filter_nearest, repeat_disable;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 global uniform float dark;
+uniform float odd = 0.0;   // 0 and 1 in turn. Whoever gets another place in the buffer is written there one picture early, with `odd` + 2: hidden in that picture, but not when the next one asks where they were
 // rose, peach, apricot, straw, sage, stem, sky, periwinkle, lilac, plum, bone, clay
 const vec3 ROBE[12] = vec3[](vec3(.86,.31,.40), vec3(.93,.50,.31), vec3(.94,.36,.16), vec3(.93,.68,.22), vec3(.42,.63,.36), vec3(.22,.57,.33), vec3(.28,.55,.82), vec3(.34,.45,.90), vec3(.60,.48,.92), vec3(.47,.29,.62), vec3(.92,.85,.70), vec3(.78,.36,.23));
 const vec3 SCARF[5] = vec3[](vec3(.92,.86,.74), vec3(.93,.74,.42), vec3(.88,.56,.50), vec3(.62,.60,.86), vec3(.56,.70,.58));
@@ -25,6 +26,7 @@ void vertex() {
 	if (lamp) { VERTEX += op - HOOK; } else { NORMAL = normalize(NORMAL * mat3(m[0].xyz, m[1].xyz, m[2].xyz) + 1e-6); }   // whatever the arm does, it hangs straight down
 	if (part == 0 && op.y < 0.62) { float hi = op.y + 0.03; VERTEX.y = max(VERTEX.y > hi ? hi + (VERTEX.y - hi) * 0.15 : VERTEX.y, 0.012); }   // no shin lifts a heavy hem: cloth falls, and lies on the ground
 	if (part >= 5 && (lamp ? (has & 2) == 0 : (has & 1) == 0)) { VERTEX = vec3(0.0, 0.9, 0.0); }   // what they do not have is one point inside of them
+	if (INSTANCE_CUSTOM.w > 1.5 && abs(INSTANCE_CUSTOM.w - 2.0 - odd) < 0.5) { VERTEX = vec3(0.0, 0.9, 0.0); }
 	VERTEX.y *= COLOR.a; vec3 eye = CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz; if (dot(eye.xz, eye.xz) < 0.16 && eye.y > 0.0 && eye.y < 1.9) { VERTEX = vec3(0.0, -50.0, 0.0); }   // nobody looks out from inside of one
 }
 void fragment() {

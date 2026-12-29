@@ -41,6 +41,8 @@ func _loop(n: String, pos: Vector3, vol: float, pitch := 1.0) -> void:
 func _amb(n: String, vol: float) -> void:
 	if not amb.has(n): var p := AudioStreamPlayer.new(); p.bus = "Effects"; var s: AudioStreamOggVorbis = bank[n][0]; s.loop = true; p.stream = s; p.volume_db = -60.0; add_child(p); amb[n] = p; p.play()
 	amb[n].volume_db = lerpf(amb[n].volume_db, linear_to_db(maxf(vol, 0.001)), 0.12)
+## The world is gone, and nobody calls `scene` any more.
+func hush() -> void: for p: AudioStreamPlayer3D in loops.values(): p.stop()
 ## At once, for where nobody calls `scene` any more.
 func still(n: String) -> void: if amb.has(n): amb[n].stop(); amb[n].queue_free(); amb.erase(n)
 

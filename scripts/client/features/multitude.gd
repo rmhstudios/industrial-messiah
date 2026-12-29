@@ -3,7 +3,8 @@ extends Feature
 ## the few words of scripts/sim/parts/multitude.gd: how many, where their shrines are, and whom they follow since when. Whoever that is they copy as you see them.
 
 const M := Data.MULTITUDE
-const ROOM := 240
+const MODELS := ["pilgrim", "pilgrim_far", "pilgrim_shade"]   ## see `Crowd::show`: in full, plain, and only for shadows
+const NEAR := 12.0                  ## metres up to which they are drawn in full. More with the detail and with a long lens, as for all people
 const REACH := 4.0                  ## metres from which one feeds them
 const ROUND := 10                   ## tiles round a shrine in which somebody may want to stand
 const LAMPS := 4
@@ -13,14 +14,20 @@ const BESIDE := 3                   ## tiles, how wide the way of a race is kept
 
 var crowd := NativeCrowd.new()
 var shrines := PackedVector2Array(); var lead := 0; var alarm := false
-var _count := 0; var _seen := -1; var _now := 0.0; var _mm: MultiMeshInstance3D; var _drawn := PackedFloat32Array(); var _lamps: Array[OmniLight3D] = []
-var _built := -1; var _todo := []; var _solid := {}; var _paths := {}; var _race := PackedInt32Array(); var _game := ""   ## what stands round the shrines, looked at one shrine a frame. _solid, _paths: which one -> [x, y, size]
+var _count := 0; var _seen := -1; var _now := 0.0; var _mms: Array[MultiMeshInstance3D] = []; var _lamps: Array[OmniLight3D] = []
+var _todo: Array[Vector2i] = []; var _solid := {}; var _paths := {}; var _new := false; var _ate := {}; var _race := PackedInt32Array(); var _game := ""   ## what stands round the shrines, looked at one shrine a frame. _solid, _paths: tile of a shrine -> x, y, size of each. _new: the crowd has not heard of it. _ate: id of a shrine -> until when nobody feeds it
 
 func _ready() -> void:
-	crowd.setup(w.terrain.nat, w.terrain.seed); crowd.water(w.terrain.level); _mm = Mats.multi(Mats.model("pilgrim")[0].mesh, ROOM, true, true); _mm.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 400, 2400)); _mm.visible = false; add_child(_mm)
+	crowd.setup(w.terrain.nat, w.terrain.seed, M.wave); crowd.water(w.terrain.level); w.builds.changed.connect(_changed)
+	for i in MODELS.size(): var m := _body(i, NativeCrowd.holds(i)); m.multimesh.custom_aabb = AABB(Vector3(-1200, -80, -1200), Vector3(2400, 400, 2400)); m.visible = false; add_child(m); _mms.append(m)   # or the engine looks for all of them in every buffer
 	for i in LAMPS: var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.76, 0.46); l.omni_range = 7.0; l.omni_attenuation = 1.2; l.light_specular = 0.2; l.light_energy = 0.0; l.visible = false; add_child(l); _lamps.append(l)
 
+static func _body(i: int, n: int) -> MultiMeshInstance3D:
+	var m := Mats.multi(Mats.plainer(Mats.model(MODELS[i])[0].mesh, 0.0), n, true, true); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if i == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return m
+
 # ---------------------------------------------------------------- what the host says
+## The clock runs by itself in between. It is put right when it is off by more than the line can be, or whoever joined on a bad one would see them behind all others for ever.
+func state(_d: Dictionary) -> void: if absf(w.st.time - _now) > 0.5: _now = w.st.time
 func hello(d: Dictionary) -> void:
 	if d.has("m"): _take(d.m); if d.has("way"): crowd.trail(d.way)
 	while _look(): pass
@@ -31,31 +38,39 @@ func on(m: String, d: Variant) -> bool:
 		_: return false
 	return true
 func _take(d: Array) -> void:
-	_now = maxf(_now, d[5]); if d[0] != _count or d[1] != shrines: _count = d[0]; shrines = d[1].duplicate(); _seen = -1; _built = -1; _gather()
-	lead = d[2]; crowd.follow(lead, d[3]); alarm = d[6]; crowd.alarm(alarm)
+	_now = maxf(_now, d[5]); if d[0] != _count or d[1] != shrines: _count = d[0]; shrines = d[1].duplicate(); _seen = -1; _gather(); _look_at(d[1])
+	lead = d[2]; crowd.follow(lead, d[3]); alarm = d[6]; crowd.alarm(alarm); _ate = {}; for id in d[7]: _ate[id] = INF
 func _gather() -> void: var n := int(Settings.DEFS.pilgrims[4][clampi(Settings.v.pilgrims, 0, 3)]); if n != _seen: _seen = n; crowd.gather(_count, n, shrines)
 
 # ---------------------------------------------------------------- what stands in their way
+## Round all of these, and round the others no more.
+func _look_at(l: PackedVector2Array) -> void:
+	_todo.clear(); for p in l: var t := Factory.tile(Vector3(p.x, 0, p.y)); if not t in _todo: _todo.append(t)
+	for t in _solid.keys(): if not t in _todo: _solid.erase(t); _paths.erase(t)
+	_new = true
+## Something came, turned or goes. When they look, it has.
+func _changed(b: Factory.B, _there: bool) -> void:
+	for t: Vector2i in _solid: if b.pos.x <= t.x + ROUND and b.pos.y <= t.y + ROUND and b.pos.x + b.def.size > t.x - ROUND and b.pos.y + b.def.size > t.y - ROUND and not t in _todo: _todo.append(t)
 ## The next shrine, and once all have had their turn the crowd hears of it. False: nothing has changed since.
 func _look() -> bool:
-	if _todo.is_empty():
-		if _built == w.builds.changes: return false
-		_built = w.builds.changes; _solid = {}; _paths = {}; for p in shrines: var t := Factory.tile(Vector3(p.x, 0, p.y)); if not t in _todo: _todo.append(t)
-	if not _todo.is_empty():
-		var mid: Vector2i = _todo.pop_back()
+	if _todo:
+		var mid: Vector2i = _todo.pop_back(); var on := PackedInt32Array(); var by := PackedInt32Array(); var had := {}
 		for y in range(mid.y - ROUND, mid.y + ROUND + 1): for x in range(mid.x - ROUND, mid.x + ROUND + 1):
 			var t := Vector2i(x, y); var b: Factory.B = w.fac.at(t)
-			if b: (_paths if Factory.low(b) else _solid)[b.id] = [b.pos.x, b.pos.y, b.def.size]
-			elif not is_nan(w.fac.level_at(t)): _solid[t] = [x, y, 1]   # the floor of a room
-		if not _todo.is_empty(): return true
-	crowd.solid(_flat(_solid)); crowd.paths(_flat(_paths) + _race); return true
+			if b:
+				if not had.has(b.id): had[b.id] = true; (by if Factory.low(b) else on).append_array([b.pos.x, b.pos.y, b.def.size])
+			elif not is_nan(w.fac.level_at(t)): on.append_array([x, y, 1])   # the floor of a room
+		if on != _solid.get(mid) or by != _paths.get(mid): _solid[mid] = on; _paths[mid] = by; _new = true
+	elif not _new: return false
+	if _todo.is_empty() and _new: _new = false; crowd.solid(_flat(_solid)); crowd.paths(_flat(_paths) + _race)
+	return true
 static func _flat(d: Dictionary) -> PackedInt32Array:
-	var l := PackedInt32Array(); for q: Array in d.values(): l.append_array(PackedInt32Array(q))
+	var l := PackedInt32Array(); for q: PackedInt32Array in d.values(): l.append_array(q)
 	return l
 ## Nobody of them stands on the way of a race, nor where somebody hides or harvesters drive into each other.
 func _make_room() -> void:
 	var g: Dictionary = w.feature("games").now; var now: String = g.id if g.get("phase", "") in ["set", "run"] else ""; if now == _game: return
-	_game = now; _race = PackedInt32Array(); _built = -1
+	_game = now; _race = PackedInt32Array(); _new = true
 	if now in ["hide", "derby"]: crowd.clear(g.spot, float(Data.GAMES.hide.area if now == "hide" else Data.GAMES.derby.from) + 3.0)
 	else: crowd.clear(Vector2.ZERO, 0.0)
 	if now == "race":
@@ -79,13 +94,19 @@ func _afoot(p: Dictionary) -> bool: return p.has("at") and not p.vehicle and not
 
 func step(dt: float) -> void:
 	_now += dt; if _seen != -1: _gather()
-	_make_room(); _look(); var n := crowd.count(); _mm.visible = n > 0; if n == 0: _glow(dt, []); return
+	_make_room(); _look(); if crowd.count() + crowd.leaving() == 0:
+		for m in _mms: m.visible = false
+		_glow(dt, []); return
 	var c: float = w.sky.clock; crowd.sing(c >= M.sing.x and c < M.sing.y and w.sky.storm < 0.15 and not alarm)
 	var all := PackedVector3Array(); var me: Dictionary = w.me(); if me and _afoot(me): all.append(me.at)
 	for id: int in w.ents.people: if id != w.my_id and _afoot(w.ents.people[id]): all.append(w.ents.people[id].at)
 	var at := Vector3.INF; var yaw := 0.0; var act := 0; var p: Dictionary = w.ents.people.get(lead, {})
 	if p and _afoot(p): at = p.at; yaw = p.yaw; act = act_of(p.anim, p.spd, at.y - float(w.player.surface(at)[0]))
-	crowd.step(dt, _now, at, yaw, act, all); _drawn = crowd.picture(ROOM); _mm.multimesh.buffer = _drawn; _mm.multimesh.visible_instance_count = n; _glow(dt, crowd.choirs() if w.sky.dark > 0.02 else [])
+	crowd.step(dt, _now, at, yaw, act, all); _show(); _glow(dt, crowd.choirs() if w.sky.dark > 0.02 else [])
+func _show() -> void:
+	var cam := get_viewport().get_camera_3d(); var lens := Figures.lens(cam); crowd.show(w.cam_pos(), -cam.global_basis.z if cam else Vector3.FORWARD, lens.x, NEAR * lens.y, Settings.v.shadow_dist)
+	for i in _mms.size(): var m := _mms[i]; var n := crowd.used(i); m.visible = n > 0; m.multimesh.buffer = crowd.buffer(i); m.multimesh.visible_instance_count = n; m.custom_aabb = crowd.room(i)
+	Mats.slot("pilgrim").set_shader_parameter("odd", crowd.odd())
 ## A light stands at each of the nearest groups that sing. It goes out before it stands elsewhere.
 func _glow(dt: float, l: Array) -> void:
 	var c := w.cam_pos(); var want := Array(l); want.sort_custom(func(a: Vector4, b: Vector4): return Vector3(a.x, a.y, a.z).distance_squared_to(c) < Vector3(b.x, b.y, b.z).distance_squared_to(c)); want.resize(mini(want.size(), LAMPS)); var free := []
@@ -102,11 +123,11 @@ func heard_at() -> Array:
 	var near: Vector4 = crowd.around(c, Sfx.LOOPS.murmur); return [[best, minf(1.0, many / 20.0)], [Vector3(near.x, near.y + 1.4, near.z) if near.w > 0.0 else Vector3.INF, minf(1.0, near.w / 10.0)]]
 ## What rays meet instead of them, see RayTracing: the same boxes as for everybody on two legs, as low as whoever kneels, sits or lies.
 func bodies(c: Vector3) -> Array:
-	var r := []; if not _mm.visible: return r
+	var r := []
 	for i in crowd.count():
 		var p := crowd.place(i); if p.distance_squared_to(c) > TRACED * TRACED: continue
-		var k := i * 20; if _drawn[k + 5] < 0.5: continue   # gone where people play, see `NativeCrowd.clear`
-		var x := Transform3D(Vector3(_drawn[k], 0, _drawn[k + 8]), Vector3.UP, Vector3(_drawn[k + 2], 0, _drawn[k + 10]), Vector3(_drawn[k + 3], _drawn[k + 7], _drawn[k + 11]))
+		var x := crowd.stand(i); if x.basis.y.y < 0.5: continue   # gone where people play, see `NativeCrowd.clear`
+		x = Transform3D(x.basis.x, Vector3.UP, x.basis.z, x.origin)
 		match crowd.act_of(i):
 			3: x = x.scaled_local(Vector3(1.2, 0.54, 1.5))
 			5: x = x.scaled_local(Vector3(1.1, 0.76, 1.5))
@@ -118,14 +139,15 @@ func bodies(c: Vector3) -> Array:
 func aim(_o: Vector3, dir: Vector3) -> Dictionary:
 	var p := w.player; if shrines.is_empty() or p.bound or p.on or not p.hands() or w.playing(): return {}
 	var b: Factory.B = null; for i in int(REACH / 0.25) + 1: var q := p.pos + Vector3.UP * 1.2 + dir * i * 0.25; b = w.fac.at(Factory.tile(q)); if b: break
-	if b == null or b.type != "shrine" or b.id >= Guess.TEMP or b.hp < b.maxhp * 0.98 or not b.center() in shrines: return {}
+	if b == null or b.type != "shrine" or b.id >= Guess.TEMP or _ate.get(b.id, -INF) > _now or b.hp < b.maxhp * 0.98 or not b.center() in shrines: return {}
 	return {use = "feed", what = b.id, text = "Feed the pilgrims", cost = {canned = M.feed}}
 func use(t: Dictionary) -> bool:
 	if t.use != "feed": return false
-	w.player.gesture(Figures.USE); w.guess.act("feed", [t.what]); return true
+	w.player.gesture(Figures.USE); w.guess.act("feed", [t.what]); _ate[t.what] = _now + 3.0; return true   # until the host has said so
 
 ## One of each kind of movement, all with what they can have in their hands, and the light they sing by.
 func warm(stand: Node3D) -> void:
-	var m := Mats.multi(_mm.multimesh.mesh, ROOM, true, true); m.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40)); m.multimesh.visible_instance_count = ROOM; stand.add_child(m)
-	for i in ROOM: m.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.2), Vector3(i % 24 * 0.3 - 3.4, i / 24 * 0.4 - 2.0, 0))); m.multimesh.set_instance_color(i, Color(i % 12 / 12.0, 1.0, 0.75, 1.0)); m.multimesh.set_instance_custom_data(i, Color(i % 12 * 24, i % 12 * 24 + 1, 0.5, 0.0))
+	for j in MODELS.size():
+		var m := _body(j, 48); m.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40)); m.multimesh.visible_instance_count = 48; stand.add_child(m)
+		for i in 48: m.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.2), Vector3(i % 24 * 0.3 - 3.4, i / 24 * 0.4 - 2.0 + j, 0))); m.multimesh.set_instance_color(i, Color(i % 12 / 12.0, 1.0, 0.75, 1.0)); m.multimesh.set_instance_custom_data(i, Color(i % 12 * 24, i % 12 * 24 + 1, 0.5, 0.0))
 	var l: OmniLight3D = _lamps[0].duplicate(); l.light_energy = 0.02; l.visible = true; stand.add_child(l)

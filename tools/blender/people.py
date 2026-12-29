@@ -611,19 +611,19 @@ def champion(P):
 
 # ---------------------------------------------------------------- the multitude
 PARTS = ['robe', 'scarf', 'skin', 'eye', 'rope', 'basket', 'bread', 'lily', 'lantern', 'flame', 'leaf']   # what crowd.gdshader calls them by number. From `basket` on they are only there while somebody carries them
+def hangs(x, y, z):   # cloth gives between two joints: from the girdle to the thighs, from a knee to the shin, and in the middle from one leg to the other
+    a, b = ('L', 'R') if x < 0 else ('R', 'L'); wide = .16 if z > .60 else .105; near = 1 - abs(smooth(-wide, wide, x)*2 - 1)   # 1 in the middle
+    if z > .93: return 'body', 'torso', smooth(1.02, 1.12, z)
+    if z > .60: return ('leg'+a, 'leg'+b, near/2) if near > .45 and z < .84 and y > 0 else ('leg'+a, 'body', max(smooth(.66, .95, z), smooth(-.02, -.12, y)*smooth(.50, .80, z)))   # what is behind stays behind, or whoever sits has no seat
+    if near > .3: return ('leg'+a, 'leg'+b, near/2) if z > .50 else ('shin'+a, 'shin'+b, near/2)
+    return 'shin'+a, 'leg'+a, smooth(.40, .60, z)
+def fold(a, k): return k*(cos(6*a+.5) + .45*sin(3*a+1.1))
 def pilgrim(P):
     """One of the multitude, a hundredth of the price of a player: a robe like a bell, a cloth over a round head, two strokes for eyes, no more. As big as the human all others are cut from, and it hangs on the same joints."""
-    def hang(x, y, z):   # cloth gives between two joints: from the girdle to the thighs, from a knee to the shin, and in the middle from one leg to the other
-        a, b = ('L', 'R') if x < 0 else ('R', 'L'); wide = .16 if z > .60 else .105; near = 1 - abs(smooth(-wide, wide, x)*2 - 1)   # 1 in the middle
-        if z > .93: return 'body', 'torso', smooth(1.02, 1.12, z)
-        if z > .60: return ('leg'+a, 'leg'+b, near/2) if near > .45 and z < .84 and y > 0 else ('leg'+a, 'body', max(smooth(.66, .95, z), smooth(-.02, -.12, y)*smooth(.50, .80, z)))   # what is behind stays behind, or whoever sits has no seat
-        if near > .3: return ('leg'+a, 'leg'+b, near/2) if z > .50 else ('shin'+a, 'shin'+b, near/2)
-        return 'shin'+a, 'leg'+a, smooth(.40, .60, z)
-    fold = lambda a, k: k*(cos(6*a+.5) + .45*sin(3*a+1.1))
     n = 20; R = []
     for z, rx, ry, y0, k in ((1.525,.070,.066,.004,0), (1.490,.120,.090,.0,0), (1.425,.182,.112,-.004,.002), (1.310,.178,.128,.0,.003), (1.190,.160,.122,.002,.005), (1.105,.144,.108,.004,.006), (1.050,.166,.131,.004,.008), (.940,.188,.158,.0,.010), (.760,.204,.180,-.004,.013), (.560,.222,.200,-.008,.017), (.330,.246,.224,-.012,.022), (.065,.276,.252,-.016,.027)):
         R.append([(cos(a)*(rx+fold(a,k)), sin(a)*(ry+fold(a,k)) + y0, z + (.012*sin(5*a) if z < .1 else 0)) for a in (i/n*tau for i in range(n))])
-    P.sheet('robe', R, hang)
+    P.sheet('robe', R, hangs)
     for s in (-1, 1):
         d = 'L' if s < 0 else 'R'; c = [((s*.150,.0,1.452),.058,.066), ((s*.212,.0,1.395),.060,.070), ((s*.232,-.004,1.270),.058,.072), ((s*.242,-.010,1.150),.062,.082), ((s*.244,-.020,1.040),.070,.100), ((s*.246,-.034,.945),.078,.122)]; m = 8
         P.sheet('robe', [[(x + cos(a)*rx, y + sin(a)*ry, z - (.030*max(0, -sin(a)) if i == 5 else 0) + (s*cos(a)*-.030 if i == 0 else 0)) for a in (k/m*tau for k in range(m))] for i, ((x, y, z), rx, ry) in enumerate(c)],
@@ -643,7 +643,7 @@ def pilgrim(P):
     for s in (-1, 1): P.sheet('eye', [[(s*(.047+.022*u), .1525 - .042*((.047+.022*u)/.122)**2, 1.676 - .010*(1-u*u) + h*(1-.55*u*u)) for u in (-1,-.4,.3,1)] for h in (.0056,-.0056)], 'head', ring=False)
     # girdle of rope with two ends
     P.sheet('rope', [[(cos(a)*(.156+r+.006*cos(6*a+.5)), sin(a)*(.120+r+.006*cos(6*a+.5)) + .004, 1.100 + h) for a in (i/12*tau for i in range(12))] for r, h in ((-.004,.017), (.012,.0), (-.004,-.017))], 'torso')
-    for x, l in ((.030,.30), (.058,.23)): P.sheet('rope', [[(x + .4*t*.05 + cos(a)*r, .128 + .034*t + sin(a)*r, 1.095 - l*t) for a in (k/3*tau for k in range(3))] for t, r in ((0,.009), (.5,.008), (.9,.008), (1,.014))], lambda x, y, z: hang(x, y, z))
+    for x, l in ((.030,.30), (.058,.23)): P.sheet('rope', [[(x + .4*t*.05 + cos(a)*r, .128 + .034*t + sin(a)*r, 1.095 - l*t) for a in (k/3*tau for k in range(3))] for t, r in ((0,.009), (.5,.008), (.9,.008), (1,.014))], hangs)
     # at the breast, held in both arms: bread, and lilies of the field
     C = (0, .300, 1.155); ring = lambda r, z, m=9, w=0.: [(C[0] + cos(k/m*tau)*r, C[1] + sin(k/m*tau)*r*.92, C[2] + z + w*(k % 2)) for k in range(m)]
     P.sheet('basket', [ring(.100,-.085), ring(.142,-.030), ring(.162,.042), ring(.146,.050), ring(.120,.010)], 'torso', cap=1)
@@ -654,6 +654,35 @@ def pilgrim(P):
     # a small lamp of clay on a hook. The shader hangs it from the hand, straight down whatever the arm does
     G = (.236, .050, .800); hoop = lambda r, z, m=5: [(G[0] + cos(k/m*tau)*r, G[1] + sin(k/m*tau)*r, G[2] + z) for k in range(m)]
     P.sheet('lantern', [hoop(.004,.0,3), hoop(.004,-.075,3)], 'foreR'); P.sheet('lantern', [hoop(.006,-.070), hoop(.040,-.098), hoop(.050,-.108), hoop(.034,-.110)], 'foreR', cap=1); P.sheet('flame', [hoop(.034,-.110), hoop(.041,-.150), hoop(.034,-.190)], 'foreR'); P.sheet('lantern', [hoop(.036,-.188), hoop(.050,-.194), hoop(.040,-.216), hoop(.024,-.220)], 'foreR', cap=2)
+def pilgrim_far(P):
+    """The same with a quarter of the triangles, from some metres on: nothing that shows in the outline is left out. Fewer corners cut a circle smaller, so each is a little wider."""
+    plain(P, 9, [(1.496,.112,.084,.0), (1.425,.184,.114,-.004), (1.190,.163,.125,.002), (1.095,.149,.113,.004), (1.030,.174,.139,.004), (.900,.196,.168,-.001), (.720,.212,.189,-.005), (.500,.232,.210,-.009), (.280,.256,.234,-.013), (.065,.286,.262,-.016)], 5, (0, 2, 3, 5), 7, True)
+def pilgrim_shade(P):
+    """And the one that only casts shadows."""
+    plain(P, 6, [(1.440,.190,.120,-.004), (1.060,.170,.135,.004), (.760,.215,.195,-.004), (.480,.240,.220,-.009), (.065,.292,.268,-.016)], 3, (0, 3, 5), 5, False)
+def plain(P, n, robe, m, arm, X, face):
+    turn = lambda k, n: (k+.5)/n*tau; net = lambda c, n: [[(x + cos(turn(k, n))*rx, y + sin(turn(k, n))*ry, z) for k in range(n)] for x, y, z, rx, ry in c]
+    P.sheet('robe', net([(0, y, z, rx, ry) for z, rx, ry, y in robe], n), hangs)
+    for s in (-1, 1):
+        d = 'L' if s < 0 else 'R'; c = [(s*.150,.0,1.452,.060,.068), (s*.212,.0,1.395,.063,.074), (s*.232,-.004,1.270,.062,.076), (s*.242,-.010,1.150,.066,.087), (s*.244,-.020,1.040,.074,.105), (s*.246,-.040,.938,.083,.128)]
+        P.sheet('robe', net([c[i] for i in arm], m), lambda x, y, z, d=d: ('torso', 'arm'+d, .5) if z > 1.40 and abs(x) < .20 else ('arm'+d, 'arm'+d, 0) if z > 1.20 else ('fore'+d, 'arm'+d, smooth(1.10, 1.21, z)))
+        P.sheet('skin', net([(s*.243,.002,.96,.026,.030), (s*.235,.030,.835,.022,.044), (s*.224,.070,.758,.013,.022)][0 if face else 1:], 4 if face else 3), 'fore'+d)
+        if face: P.sheet('skin', [[(s*(.107 + x), y, z) for x, z in q] for y, q in ((-.066, ((-.024,.006), (.024,.006), (.022,.066), (-.022,.066))), (.060, ((-.040,.004), (.040,.004), (.034,.078), (-.034,.078))), (.186, ((-.032,.004), (.036,.004), (.030,.024), (-.026,.024))))], 'foot'+d, cap=2)
+    H = [(1.874,.002,.002,.0,0), (1.854,.082,.088,.0,0), (1.808,.134,.142,.004,0), (1.768,.151,.159,.008,33), (1.660,.156,.163,.010,45), (1.560,.134,.142,.007,24), (1.530,.131,.136,.004,0), (1.390,.232,.166,-.008,0)]; R = []
+    for z, rx, ry, y0, gap in H if face else [(z, rx, ry, y0, 0) for z, rx, ry, y0, _ in (H[0], H[3], H[5], H[7])]:
+        R.append([]); a_ = [i/X*2-1 for i in range(X+1)]
+        for u in a_: a = rad(180-gap)*u; e = abs(u)**6*(gap > 0); R[-1].append((sin(a)*rx, -cos(a)*ry + y0 + .024*e, z + (.034*cos(a) if z < 1.45 else 0)))
+    P.sheet('scarf', R, lambda x, y, z: ('head', 'torso', smooth(1.60, 1.47, z)), ring=False)
+    if face:
+        P.sheet('skin', [[(.122*u*c, .150 - .042*u*u*c - .020*v*v, 1.668 + .128*v) for u in (-1,0,1)] for v, c in ((1,.66), (.3,1), (-1.05,.64))], 'head', ring=False)
+        for s in (-1, 1): P.sheet('eye', [[(s*(.047+.022*u), .1545 - .042*((.047+.022*u)/.122)**2, 1.676 + h) for u in (-1,1)] for h in (.0050,-.0050)], 'head', ring=False)
+        P.sheet('rope', net([(0,.004,1.118,.166,.130), (0,.004,1.082,.166,.130)], 8), 'torso')
+        P.sheet('rope', [[(.026,.128,1.09), (.044,.130,1.09)], [(.036,.160,.80), (.056,.162,.80)]], hangs, ring=False)
+    C = (0, .300, 1.155); k = 6 if face else 5; P.sheet('basket', net([(0, C[1], C[2]-.085, .106, .098), (0, C[1], C[2]+.050, .166, .152)], k), 'torso', cap=1)
+    P.sheet('bread', net([(-.004, C[1]+.004, C[2]+.040, .128, .118), (.0, C[1], C[2]+.108, .066, .060)], k), 'torso', cap=2)
+    if face:
+        for x, y, t, l in ((.096,.010,.7,.110), (-.070,-.060,-.6,.120)): e = (C[0] + x + t*.06, C[1] + y + .02, C[2] + .05 + l); P.sheet('lily', [[(e[0] + cos(turn(k, 4))*r, e[1] + sin(turn(k, 4))*r, e[2] + h) for k in range(4)] for r, h in ((.006,-.004), (.044,.034))], 'torso')
+    G = (.236, .050, .800); P.sheet('lantern', net([(G[0], G[1], G[2]-.068, .010, .010), (G[0], G[1], G[2]-.110, .050, .050)], 4), 'foreR'); P.sheet('flame', net([(G[0], G[1], G[2]-.110, .037, .037), (G[0], G[1], G[2]-.190, .037, .037)], 4), 'foreR'); P.sheet('lantern', net([(G[0], G[1], G[2]-.190, .050, .050), (G[0], G[1], G[2]-.204, .040, .040)], 4), 'foreR', cap=2)
 
 if __name__ == '__main__':
-    for n in sys.argv[1:] or ['worker', 'trooper', 'champion', 'pilgrim']: P = Person(n); k = globals()[n](P); P.spare() if hasattr(P, 'few') else P.save(count=k)
+    for n in sys.argv[1:] or ['worker', 'trooper', 'champion', 'pilgrim', 'pilgrim_far', 'pilgrim_shade']: P = Person(n); k = globals()[n](P); P.spare() if hasattr(P, 'few') else P.save(count=k)

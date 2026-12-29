@@ -87,7 +87,7 @@ Numbers up to 23 are given away, 24 is the next free one and 31 the last: `anim 
 
 ### The multitude
 
-240 pilgrims cannot each have legs that are solved. Their twelve movements are baked from those of everybody else (`NativeFigures.bake`): 24 drawings each, 16 joints, in one texture that `crowd.gdshader` reads. Their body (`pilgrim` in `people.py`) has 900 corners at most and the joints of all people. The shader lets the robe hang and lie on the ground, whatever the knees do under it.
+240 pilgrims cannot each have legs that are solved. Their twelve movements are baked from those of everybody else (`NativeFigures.bake`): 24 drawings each, 16 joints, in one texture that `crowd.gdshader` reads. Their body (`pilgrim` in `people.py`) has 900 corners at most and the joints of all people. From about 12 m on they are drawn as `pilgrim_far`, with a third of the triangles, and `pilgrim_shade` casts their shadows. Whoever changes the robe or the arms of one changes all three. The shader lets the robe hang and lie on the ground, whatever the knees do under it.
 
 - **No sliding.** A clip of walking goes as far as `WAY` in `crowd.rs` says. So they are drawn at one length and width and only differ in height.
 - **No two alike side by side.** Twelve robes from the colours of the game, five cloths for the head, their own shade and skin.

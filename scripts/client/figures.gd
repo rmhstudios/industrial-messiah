@@ -105,6 +105,10 @@ func shine(key: Variant, v: float) -> void:
 	var row: int = _rows.get(key, 0); if not row: return
 	var c := _paint.get_pixel(10, row); v = snappedf(clampf(v, 0.0, 1.0), 0.0625); if is_equal_approx(c.a, v): return
 	c.a = v; _paint.set_pixel(10, row, c); Mats.guise.update(_paint)
+## How wide it sees up to the corners, as a tangent with a little to spare, and how much further away than usual somebody is drawn in detail.
+static func lens(c: Camera3D) -> Vector2:
+	if c == null: return Vector2(1.0, 1.0)
+	var h := tan(deg_to_rad(c.fov) * 0.5); var v := c.get_viewport().get_visible_rect().size; return Vector2(h * sqrt(1.0 + pow(v.x / maxf(v.y, 1.0), 2.0)) * 1.2, float(Settings.v.lod) * 0.7 / h)
 var gust := 0.0   ## wind on cloth without sand in the air, for the trailer
 ## dt: how far the movements go on. real: seconds that passed for whoever watches, which sets when a pose is drawn anew.
 func update(dt: float, cam: Vector3, storm := 0.0, real := -1.0) -> void:
@@ -112,7 +116,7 @@ func update(dt: float, cam: Vector3, storm := 0.0, real := -1.0) -> void:
 	Probe.go(); nat.draw(real if real >= 0.0 else dt, 12.0 if Settings.v.get("twos", true) else 0.0)
 	nat.blow(Vector3(0.86, 0.0, 0.51) * lerpf(2.2, 15.0, maxf(storm, gust)))   # the way the sand streams, see sand.gdshader
 	var c := get_viewport().get_camera_3d()
-	if c: var h := tan(deg_to_rad(c.fov) * 0.5); var v := get_viewport().get_visible_rect().size; var k: float = float(Settings.v.lod) * 0.7 / h; nat.watch(-c.global_basis.z, h * sqrt(1.0 + pow(v.x / maxf(v.y, 1.0), 2.0)) * 1.2, NEAR * k, MID * k)
+	if c: var l := lens(c); nat.watch(-c.global_basis.z, l.x, NEAR * l.y, MID * l.y)
 	Probe.lap("f draw"); var jb: PackedByteArray = nat.update(dt, cam, Settings.v.crowd, rids, ROWS); Probe.lap("f update"); Mats.joints.update(Image.create_from_data(WIDTH, ROWS, false, Image.FORMAT_RGBAF, jb)); Probe.lap("f joints")
 	Mats.capes.update(Image.create_from_data(357, 25, false, Image.FORMAT_RGBAF, nat.capes()))
 	Probe.lap("f capes"); var a: Array = nat.arcs(); var am: ArrayMesh = arc.mesh; if am.get_surface_count(): am.clear_surfaces()

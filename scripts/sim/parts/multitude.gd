@@ -23,10 +23,12 @@ var _ids := []; var _with := []   ## what `shrines` and `from` are: ids of build
 var _fed := {}                    ## id of a shrine -> when they last ate there
 var _own := {}                    ## peer -> {item: how many of it in their pack they took out of a store}. Those stay there until they are used up or put in, whoever walks along, or nobody could fetch anything
 var _way := PackedVector2Array()  ## where whom they follow went, the last place first
+var _brought := {}                ## item -> how many went to the stores since whoever they carry for, `_whose`, last read of it, at `_said`
+var _whose := 0; var _said := -INF
 var _tally := {}                  ## name -> raiders they felled in this raid
 var _goat := ""                   ## who bore the blame when they last looked
 var _rest := 0.0; var _calm := 0.0; var _look := 0.0; var _haul := 0.0
-var _told := [0, PackedVector2Array(), 0, PackedInt32Array(), 0.0, false]
+var _told := [0, PackedVector2Array(), 0, PackedInt32Array(), 0.0, false, PackedInt32Array()]
 
 func followers() -> int: return mini(M.most, M.each * from.size())
 func _settle(n: int) -> void:
@@ -78,10 +80,10 @@ func second() -> void:
 	_fade(); _choose(); _gather(); _tell()
 
 # ---------------------------------------------------------------- where they are, and behind whom
-## Those of withered shrines still count for the machines, see `Land.house`, but are not seen.
+## They come to a shrine that says 10 of 10. Those of withered ones still count for the machines, see `Land.house`, but are not seen.
 func _gather() -> void:
 	var all: Array = s.fac.of("shrine").duplicate(); all.sort_custom(func(a, b): return a.id < b.id); var ids := []; var at := PackedVector2Array()
-	for b: Factory.B in all: var v: float = s.parts.land.at(b.center()); if v > M.living or b.id in _ids and v >= M.gone: ids.append(b.id); at.append(b.center())
+	for b: Factory.B in all: var v: float = s.parts.land.at(b.center()); if Land.house(v) >= M.each or b.id in _ids and v >= M.gone: ids.append(b.id); at.append(b.center())
 	for i in mini(home, SHOWN) / int(M.each): ids.append(-1 - i); at.append(s.home())
 	_ids = ids; shrines = at; _with = _with.filter(func(id): return id in ids); _join(null)
 	for id in _fed.keys(): if not s.fac.all.has(id): _fed.erase(id)
@@ -109,12 +111,12 @@ func _walk() -> void:
 	_tell()
 func _end(rest: float) -> void: _way.clear(); lead = 0; since = 0.0; _with = []; from = PackedInt32Array(); _rest = maxf(_rest, rest)
 func left(p: Sim.P) -> void:
-	_own.erase(p.peer)
+	_own.erase(p.peer); if p.peer == _whose: _brought.clear()
 	if p.name == best: best = ""
 	if p.peer == lead: _end(0.0); _tell()
 
 func tick(dt: float) -> void:
-	_rest = maxf(0.0, _rest - dt); _calm = maxf(0.0, _calm - dt); _look += dt
+	_rest = maxf(0.0, _rest - dt); _calm = maxf(0.0, _calm - dt); _look += dt; if _brought and s.time - _said >= M.told: _say()
 	if _look >= LOOK - 0.001: _look = 0.0; _walk()
 	for k: int in _own.keys(): _less(k)
 	if lead == 0: return
@@ -141,7 +143,14 @@ func _carry(p: Sim.P) -> void:
 		if n <= 0: continue
 		p.pack[k] -= n; free -= n; if p.pack[k] <= 0: p.pack.erase(k)
 		if n > most: most = n; item = k
+		if _whose != p.peer: _say(); _whose = p.peer
+		_brought[k] = _brought.get(k, 0) + n
 	if most: s.emit.call("bring", [item, followers() - free, b.center()], 0)
+## A line for whoever they carry for, on all of it together. The first at once, the next ones not before `told` seconds are over.
+func _say() -> void:
+	if _brought.is_empty(): return
+	var l := _brought.keys(); l.sort_custom(func(a, b): return _brought[a] > _brought[b]); var t := l.slice(0, 4).map(func(k): return "%d %s" % [_brought[k], Data.ITEMS[k].name.to_lower()]); if l.size() > 4: t.append("more")
+	_brought.clear(); _said = s.time; s.toast("Carried to the stores: " + Part.names(t), "info", _whose)
 func request(p: Sim.P, act: String, a: Array) -> bool:
 	if act != "feed": return false
 	var b: Factory.B = s.fac.all.get(a[0]) if a and a[0] is int else null
@@ -150,11 +159,11 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if b.id not in _ids: s.toast("Nobody is here to eat until the land lives again", "bad", p.peer); return true
 	if s.time - _fed.get(b.id, -INF) < M.fed: s.toast("They have eaten", "bad", p.peer); return true
 	var cost := {canned = M.feed}; if not s.can_afford(cost): s.toast("Not enough pots of manna", "bad", p.peer); return true
-	s.pay(cost); _fed[b.id] = s.time; s.toast("%s fed the multitude" % p.name, "faith"); s.happen("fed", p.name); return true
+	s.pay(cost); _fed[b.id] = s.time; s.toast("%s fed the multitude" % p.name, "faith"); s.happen("fed", p.name); _tell(); return true
 
 # ---------------------------------------------------------------- told and kept
-## [how many are seen, `shrines`, `lead`, `from`, `since`, what time it is, `alarm`]
-func _multi() -> Array: return [shrines.size() * int(M.each), shrines, lead, from, since, s.time, alarm]
+## [how many are seen, `shrines`, `lead`, `from`, `since`, what time it is, `alarm`, ids of the shrines that have eaten]
+func _multi() -> Array: return [shrines.size() * int(M.each), shrines, lead, from, since, s.time, alarm, PackedInt32Array(_fed.keys().filter(func(id): return s.time - _fed[id] < M.fed))]
 func _tell() -> void:
 	var m := _multi(); var now := m.duplicate(); now.remove_at(5); if now == _told: return
 	_told = now; s.emit.call("multi", m, 0)

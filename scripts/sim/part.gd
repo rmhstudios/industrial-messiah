@@ -22,7 +22,7 @@ func safe(_p: Sim.P) -> bool: return false
 func noises() -> Array: return []
 ## How much of a serpent's blow of `n` reaches somebody. All parts are asked in turn, 0 hurts nobody.
 func spare(_p: Sim.P, n: float, _e: Sim.Ent) -> float: return n
-## Something worth telling happened, see `Sim.happen`. For recording and counting, no rule may hang on it.
+## Something worth telling happened, see `Sim.happen`. For recording and counting. No rule may hang on it, but for the two that docs/ARCHITECTURE.md names.
 func heard(_what: String, _who: String, _data: Array) -> void: pass
 ## For everyone, twice a second, so keep it small. Empty is not sent.
 func state() -> Dictionary: return {}

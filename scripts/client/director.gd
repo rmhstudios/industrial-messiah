@@ -173,12 +173,13 @@ func _crowd() -> void:
 	if a.shot in ["vesper", "idle"]:
 		p.pos = w.terrain.at(o + Vector2(14, 16)); p.body_yaw = atan2(p.pos.x - o.x, p.pos.z - o.y); RenderingServer.render_loop_enabled = false; for i in 900: await get_tree().process_frame
 		RenderingServer.render_loop_enabled = true; look.call(Vector3(0, 2.0, 0), Vector3(0, 0.6, -14), 55.0); for i in 14: await get_tree().process_frame
+		if a.has("census"): print("SHOT %d in full, %d plain, %d shadows" % range(3).map(c.used)); await _census(); return
 		await snap.call(""); var q := Vector3(o.x, w.terrain.height(o.x, o.y), o.y); var best := 0.0   # the group that sings, or the shrine, from between two of them
 		for e in c.choirs(): if e.w > best: best = e.w; q = Vector3(e.x, e.y, e.z)
 		var from := Vector3(p.pos.x - q.x, 0, p.pos.z - q.z).normalized().rotated(Vector3.UP, 0.9); cam.fov = 60.0; cam.look_at_from_position(q + from * 8.5 + Vector3.UP * 2.9, q - from * 1.5 + Vector3.UP * 0.9); for i in 14: await get_tree().process_frame
 		await snap.call("_near"); var who := range(c.count()).filter(func(k): return c.act_of(k) == 0); who.sort_custom(func(i, j): return c.place(i).distance_to(p.pos) < c.place(j).distance_to(p.pos))
 		if a.shot == "idle" and who: for i in 14:   # one of them, from as near as you would stand
-			var k: int = who[0] * 20; var d: PackedFloat32Array = f._drawn; var face := Vector3(-d[k + 2], 0, -d[k + 10]).rotated(Vector3.UP, 0.5); var at := c.place(who[0]); cam.fov = 45.0; cam.look_at_from_position(at + face * 2.6 + Vector3.UP * 1.55, at + Vector3.UP * 0.95); await get_tree().process_frame
+			var b := c.stand(who[0]).basis.z; var face := Vector3(-b.x, 0, -b.z).rotated(Vector3.UP, 0.5); var at := c.place(who[0]); cam.fov = 45.0; cam.look_at_from_position(at + face * 2.6 + Vector3.UP * 1.55, at + Vector3.UP * 0.95); await get_tree().process_frame
 		if a.shot == "idle" and who: await snap.call("_one")
 		get_tree().quit(); return
 	m.love = {s.players[w.my_id].name: 100.0}; m._choose(); RenderingServer.render_loop_enabled = false
@@ -889,6 +890,7 @@ func _census() -> void:
 	for n: Node3D in w.find_children("*", "GeometryInstance3D", true, false):
 		if not n.is_visible_in_tree(): continue
 		var top: Node = n; while top.get_parent() != w: top = top.get_parent()
+		if top is Feature: groups["feature " + top.id] = [top]; fields["feature " + top.id] = 1; continue   # it shows and hides its parts by itself
 		var g := n as MultiMeshInstance3D; var m: Mesh = g.multimesh.mesh if g and g.multimesh else (n.mesh if n is MeshInstance3D else null); var from: String = top.get_script().get_global_name() if top.get_script() else top.get_class()
 		var k: String = from + " " + (m.resource_path.get_file().get_slice(".", 0) if m and m.resource_path else n.get_class()); groups[k] = groups.get(k, []) + [n]; fields[k] = m.get_surface_count() if m else 1
 	for k in groups:

@@ -59,7 +59,7 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `safe(p)` | Before every blow. True: they are out of everybody's reach and nothing hurts them |
 | `noises()` | With everything else serpents hear. Rows `[place, loudness, id of an entity or 0]`. A fourth value, the peer who is a lure, keeps the row from the serpents of the works: they neither hear it nor does it raise the threat. A part that lures calls its own with `spawn_worm(..., home)`. Those hear nothing but lures (`Sim.noises(true)`) for their whole life, rush past and circle, and never come up under anybody |
 | `spare(p, n, e)` | Before a serpent's blow of `n` reaches somebody, all parts in turn. What it returns is what is left of it. `e.home` is not 0 when a lure called that serpent |
-| `heard(what, who, data)` | When something worth telling happened. The chronicle and the scapegoat listen here |
+| `heard(what, who, data)` | When something worth telling happened. The chronicle, the scapegoat and the multitude listen here |
 | `state()` | For `slow_state().parts`, twice a second. Empty is left out |
 | `hello(p)` | For `welcome(peer).parts`, what somebody who joins must know in full |
 | `mod(key)` | When a rule needs to know how much of something there is, see "Changing how the world runs" |
@@ -95,7 +95,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 
 In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
 
-**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but one: a disaster makes the scapegoat ask the crew.
+**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but for two: a disaster makes the scapegoat ask the crew, and what somebody did decides whom the pilgrims follow, so also whose goods they carry (`points` in `Data.MULTITUDE`).
 
 | What | `data` | When |
 |---|---|---|

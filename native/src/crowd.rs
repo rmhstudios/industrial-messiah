@@ -3,6 +3,7 @@
 //!  * At their shrine they need no memory: a life is cut into turns, and place and act follow from the seed, the shrine and what time it is (`Lay::life`).
 //!  * Behind somebody they walk in rows on the way that one took, and copy what they do, the first row at once and the last a moment later (`Lead`).
 //!  * They never block anybody: whoever comes near makes them step aside, and there is nothing to bump into.
+//!  * They are drawn with three bodies, the plainer the further off, see `Crowd::show`.
 //! The movements are baked by the figures themselves, see `figures::bake`. A new act: a number here, a clip there, both in the same order.
 use crate::terrain::NativeTerrain;
 use godot::prelude::*;
@@ -37,7 +38,6 @@ const RUNS: [f32; 2] = [3.2, 3.6]; // above the second it is a run, below the fi
 const TURN: f64 = 42.0; // a turn lasts that long, 18 s more or less
 const STREAK: i64 = 9; // after so many turns without a visit one is at home for certain, wherever one was
 const VISIT: f32 = 120.0; // metres to a shrine worth a visit
-const WAVE: f32 = 1.5; // seconds from the first row to the last, Data.MULTITUDE.wave
 const COLUMNS: usize = 5;
 const MOST: usize = 50;
 const GAP: f32 = 0.5; // metres between two points of the way that is kept
@@ -50,6 +50,10 @@ const TOUCH: f32 = 1.1; // whoever comes nearer makes them step aside
 const ASIDE: f32 = 0.9;
 const APART: f32 = 0.62; // two of them on their way keep so far from each other
 const WADE: f32 = 1.0; // metres of water nobody goes deeper into
+const FADE: f32 = 0.6; // seconds in which somebody comes or goes
+/// Bodies: the full one, the plain one from some metres on, and the one that only casts shadows. And for how many of each there is room, no fewer than are ever seen.
+const LEVELS: usize = 3;
+const ROOM: [usize; LEVELS] = [128, 384, 384];
 const BANK: i32 = 9; // tiles round a shrine in which somebody may want to stay
 
 fn mixed(mut x: u64) -> u64 { x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9); x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb); x ^ (x >> 31) }
@@ -139,7 +143,7 @@ impl Lay {
 
 /// Whom they follow: the way they took, and what they did in the last moments.
 #[derive(Default)]
-struct Lead { who: i64, from: Vec<usize>, at: Option<Vector2>, way: VecDeque<Vector2>, told: Vec<Vector2>, tail: Vector2, speed: f32, did: VecDeque<(f64, u8, f32, bool)>, rows: Vec<Row> }
+struct Lead { wave: f32, who: i64, from: Vec<usize>, at: Option<Vector2>, way: VecDeque<Vector2>, told: Vec<Vector2>, tail: Vector2, speed: f32, did: VecDeque<(f64, u8, f32, bool)>, rows: Vec<Row> }
 /// Where a row belongs, which way it looks there, and what it has to do now: the act, the heading, and whether that one stood still.
 #[derive(Clone, Copy)]
 struct Row { at: Vector2, dir: Vector2, act: u8, yaw: f32, still: bool }
@@ -151,11 +155,11 @@ impl Lead {
             let moved = self.at.map_or(0.0, |a| a.distance_to(p)); if self.at.is_none() || moved > 8.0 { self.lay_out(p, -ahead(yaw)); self.speed = 0.0; } else if dt > 0.0 { self.speed += ((moved / dt).min(20.0) - self.speed) * (1.0 - (-dt * 8.0).exp()); }
             self.at = Some(p); while let Some(&a) = self.way.front() { let d = a.distance_to(p); if d < GAP { break; } self.way.push_front(a + (p - a) * (GAP / d)); } self.way.truncate(KEPT + 1);
             let act = match u8::try_from(act) { Ok(a) if matches!(a, WALK | RUN | KNEEL | LIE | JUMP | SNEAK | HANDS) => a, _ => STAND };
-            self.did.push_back((t, act, yaw, self.speed < 0.3)); while self.did.len() > 1 && self.did[1].0 < t - WAVE as f64 - 0.5 { self.did.pop_front(); }
+            self.did.push_back((t, act, yaw, self.speed < 0.3)); while self.did.len() > 1 && self.did[1].0 < t - self.wave as f64 - 0.5 { self.did.pop_front(); }
         }
         if self.at.is_none() { return; }
         for r in 0..rows {
-            let back = 2.2 + 1.1 * r as f32; let (a, b) = (self.back(back - 0.8), self.back(back + 0.8)); let dir = (a - b).try_normalized().unwrap_or(-self.tail); let late = (WAVE * r as f32 / (rows.max(2) - 1) as f32).max(0.1);
+            let back = 2.2 + 1.1 * r as f32; let (a, b) = (self.back(back - 0.8), self.back(back + 0.8)); let dir = (a - b).try_normalized().unwrap_or(-self.tail); let late = (self.wave * r as f32 / (rows.max(2) - 1) as f32).max(0.1);
             let d = self.did[self.did.partition_point(|d| d.0 <= t - late as f64).saturating_sub(1)]; self.rows.push(Row { at: self.back(back), dir, act: d.1, yaw: d.2, still: d.3 });
         }
     }
@@ -178,12 +182,20 @@ enum Does { Lives, Returns, Follows, Brings(Vector2) }
 struct Person {
     /// robe: all ten of a shrine have another one. An even start, so that the last row of one shrine and the first of the next differ, too.
     s: usize, m: usize, pair: u64, own: u64, robe: u8, alone: bool, does: Does, slot: Option<usize>, lost: bool, caught: bool, late: bool, fresh: bool, stale: bool, life: Life, choir: Vector2, refuge: Vector2,
-    at: Vector2, y: f32, yaw: f32, hop: f32, told: u8, stuck: f32, through: f32, side: f32, off: Vector2, vel: Vector2, aside: Vector2, act: u8, still: bool, pose: f32, before: f32, row: f32, blend: f32, gone: f32,
+    at: Vector2, y: f32, yaw: f32, hop: f32, told: u8, stuck: f32, through: f32, side: f32, off: Vector2, vel: Vector2, aside: Vector2, act: u8, still: bool, pose: f32, before: f32, row: f32, blend: f32, gone: f32, seats: Vec<Seat>,
 }
+/// Somebody's place in the buffer of a body. new: written for the first time, so not drawn yet. out: drawn for the last time.
+#[derive(Clone, Copy, Debug)]
+struct Seat { level: usize, slot: usize, new: bool, out: bool }
+/// Where one looks from and to, the tangent of half the view with its corners, up to how many metres they have their full body and cast shadows.
+#[derive(Clone, Copy, Default)]
+struct View { eye: Vector3, ahead: Vector3, wide: f32, near: f32, shade: f32 }
+#[derive(Default)]
+struct Batch { buf: Vec<f32>, used: usize, room: Option<(Vector3, Vector3)> }
 impl Person {
     fn new() -> Self {
         let z = Vector2::ZERO; Self { s: 0, m: 0, pair: 0, own: 0, robe: 0, alone: false, does: Does::Lives, slot: None, lost: false, caught: false, late: true, fresh: true, stale: true, life: Life::default(), choir: z, refuge: z,
-            at: z, y: 0.0, yaw: 0.0, hop: -1.0, told: STAND, stuck: 0.0, through: 0.0, side: 0.0, off: z, vel: z, aside: z, act: STAND, still: true, pose: 0.0, before: 0.0, row: 0.0, blend: 1.0, gone: 0.0 }
+            at: z, y: 0.0, yaw: 0.0, hop: -1.0, told: STAND, stuck: 0.0, through: 0.0, side: 0.0, off: z, vel: z, aside: z, act: STAND, still: true, pose: 0.0, before: 0.0, row: 0.0, blend: 1.0, gone: 1.0, seats: vec![] }
     }
     /// Where they belong when they follow nobody: place, act and heading.
     fn goal(&mut self, lay: &Lay, now: f64) -> (Vector2, u8, f32) {
@@ -263,6 +275,18 @@ impl Person {
         if self.blend < 1.0 { return [self.before, self.row, self.blend * self.blend * (3.0 - 2.0 * self.blend)]; } if !self.strides() { return [self.before, self.row, 1.0]; }
         let k = (self.pose as usize).min(POSES - 1); let on = self.act as usize * POSES; [(on + k) as f32, (on + (k + 1) % POSES) as f32, self.pose - k as f32]
     }
+    /// As far as it can be told from the rest of the body: 20 numbers, see `Crowd::picture`.
+    fn numbers(&self, lay: &Lay) -> [f32; 20] {
+        let (s, c) = self.yaw.sin_cos(); let q = self.at + self.off; let basket = matches!(self.does, Does::Brings(_)); let light = lay.sing && !lay.alarm && matches!(self.does, Does::Lives | Does::Returns);
+        let d = self.drawn(); let k = 1.0 - self.gone; let (s, c) = (s * k, c * k); [c, 0.0, s, q.x, 0.0, k, 0.0, self.y + self.high(), -s, 0.0, c, q.y, self.robe as f32 / 12.0, 0.9 + 0.2 * rnd(self.own, 0, 13), basket as i32 as f32 * 0.25 + light as i32 as f32 * 0.5, 0.92 + 0.14 * rnd(self.own, 0, 14), d[0], d[1], d[2], 0.0]
+    }
+    /// Another body, or none. Whoever had one keeps it for this picture, since the new place knows nothing yet of the last one, and motion would be wrong. now: there was no last picture worth anything.
+    fn take(&mut self, want: Option<usize>, shade: bool, now: bool, taken: &mut [Vec<bool>; LEVELS]) {
+        let mine = |s: &Seat| (s.level == LEVELS - 1) == shade && !s.out; let had = self.seats.iter().position(mine);
+        if let Some(i) = had { let s = self.seats[i]; if want == Some(s.level) { return; } if want.is_none() { taken[s.level][s.slot] = false; self.seats.remove(i); return; } }
+        let Some(level) = want else { return }; let Some(slot) = taken[level].iter().position(|t| !t) else { return }; taken[level][slot] = true;
+        if let Some(i) = had { if now { let s = self.seats.remove(i); taken[s.level][s.slot] = false; } else { self.seats[i].out = true; } } self.seats.push(Seat { level, slot, new: !now, out: false });
+    }
     fn high(&self) -> f32 { if self.hop > 0.0 && self.hop < HOP { 4.9 * self.hop * (HOP - self.hop) } else { 0.0 } }
 }
 
@@ -270,9 +294,10 @@ impl Person {
 #[derive(Clone, Copy)]
 struct Folk { at: Vector2, y: f32, dir: Vector2, v: f32 }
 
-pub struct Crowd { lay: Lay, lead: Lead, p: Vec<Person>, folk: Vec<Folk>, bare: (Vector2, f32), now: f64, t: f64, begun: bool, again: bool }
+/// going: whose shrine is gone, for as long as they are still seen a little.
+pub struct Crowd { lay: Lay, lead: Lead, p: Vec<Person>, going: Vec<Person>, view: View, batch: [Batch; LEVELS], odd: bool, folk: Vec<Folk>, bare: (Vector2, f32), now: f64, t: f64, begun: bool, again: bool }
 impl Crowd {
-    pub fn new(seed: i64) -> Self { Self { lay: Lay { seed: mixed(seed as u64 ^ 0x6d75_6c74), shrines: vec![], near: vec![], solid: Solid { bits: vec![], any: false }, paths: Solid { bits: vec![], any: false }, sing: false, alarm: false }, lead: Lead::default(), p: vec![], folk: vec![], bare: (Vector2::ZERO, 0.0), now: 0.0, t: 0.0, begun: false, again: false } }
+    pub fn new(seed: i64, wave: f32) -> Self { Self { lay: Lay { seed: mixed(seed as u64 ^ 0x6d75_6c74), shrines: vec![], near: vec![], solid: Solid { bits: vec![], any: false }, paths: Solid { bits: vec![], any: false }, sing: false, alarm: false }, lead: Lead { wave, ..Lead::default() }, p: vec![], going: vec![], view: View::default(), batch: Default::default(), odd: false, folk: vec![], bare: (Vector2::ZERO, 0.0), now: 0.0, t: 0.0, begun: false, again: false } }
     /// Who somebody is follows from the place of their shrine and not from its number. So the others stay who they are when one is built or withers.
     pub fn gather(&mut self, count: i64, seen: i64, shrines: &[Vector2]) {
         let old_at = std::mem::replace(&mut self.lay.shrines, shrines.iter().copied().filter(|p| p.is_finite()).collect()); let l = &self.lay.shrines; let n = l.len(); let all = if n == 0 { 0 } else { count.min(seen).clamp(0, 4096) as usize };
@@ -280,13 +305,14 @@ impl Crowd {
         let name = |at: &[Vector2], s: usize| { let c = at[s]; let twin = at[..s].iter().filter(|q| **q == c).count(); mixed(self.lay.seed ^ mixed(((c.x * 4.0) as i32 as u32 as u64) << 32 | (c.y * 4.0) as i32 as u32 as u64) ^ twin as u64) };
         let mut old: FxHashMap<(u64, usize), Person> = std::mem::take(&mut self.p).into_iter().map(|p| ((name(&old_at, p.s), p.m), p)).collect(); let names: Vec<u64> = (0..n).map(|s| name(l, s)).collect();
         self.p = (0..all).map(|i| { let (s, m) = (i % n, i / n); let mut p = old.remove(&(names[s], m)).unwrap_or_else(Person::new); p.s = s; p.m = m; p.pair = mixed(names[s] ^ (m as u64 / 2 + 1)); p.own = mixed(names[s] ^ (m as u64 + 1) << 32); p.robe = ((mixed(names[s]) % 6 * 2 + 5 * m as u64) % 12) as u8; p.alone = m & 1 == 0 && i + n >= all; p.stale = true; p }).collect(); self.again = true;
+        if self.t > 0.0 { let mut l: Vec<Person> = old.into_values().filter(|p| p.gone < 1.0).collect(); l.sort_unstable_by_key(|p| p.own); self.going.extend(l); }
     }
     pub fn solid(&mut self, tiles: &[i32]) { let s = Solid::of(tiles); if s.any == self.lay.solid.any && (!s.any || s.bits == self.lay.solid.bits) { return; } self.lay.solid = s; for p in &mut self.p { p.stale = true; } }
     pub fn paths(&mut self, tiles: &[i32]) { let s = Solid::of(tiles); if s.any == self.lay.paths.any && (!s.any || s.bits == self.lay.paths.bits) { return; } self.lay.paths = s; for p in &mut self.p { p.stale = true; } }
     /// Where whom they follow went before anybody here saw it, the last place first. After `follow`.
     pub fn trail(&mut self, way: &[Vector2]) { self.lead.told = way.iter().copied().filter(|p| p.is_finite()).take(KEPT).collect(); if let (Some(at), false) = (self.lead.at, self.lead.told.is_empty()) { let tail = self.lead.tail; self.lead.lay_out(at, tail); } }
     pub fn follow(&mut self, who: i64, from: &[i32]) {
-        if who != self.lead.who { self.lead = Lead { who, ..Lead::default() }; for p in &mut self.p { p.lost = false; } }
+        if who != self.lead.who { self.lead = Lead { who, wave: self.lead.wave, ..Lead::default() }; for p in &mut self.p { p.lost = false; } }
         self.lead.from.clear(); for &i in from { if i >= 0 && !self.lead.from.contains(&(i as usize)) { self.lead.from.push(i as usize); } } self.again = true;
     }
     /// How far each is pushed aside by the others, so that nobody walks inside of somebody else where all go the same way round a corner. Whoever is at home stands where they
@@ -308,7 +334,7 @@ impl Crowd {
         if !to.is_finite() { return; } let mut l: Vec<usize> = (0..self.p.len()).filter(|&i| self.p[i].does == Does::Follows).collect(); l.sort_by_key(|&i| std::cmp::Reverse(self.p[i].slot)); for i in l.into_iter().take(n.max(0) as usize) { let p = &mut self.p[i]; p.does = Does::Brings(to); p.stuck = 0.0; }
     }
     pub fn step(&mut self, dt: f32, now: f64, leader: Vector3, yaw: f32, act: i64, people: &[Vector3], ground: &dyn Fn(f32, f32) -> f32) {
-        let dt = if dt.is_finite() { dt.clamp(0.0, 1.0) } else { 0.0 }; if now.is_finite() { self.now = now.clamp(-1e9, 1e9); } let beat = (self.t * RATE as f64) as i64; self.t += dt as f64; let beat = (self.t * RATE as f64) as i64 != beat;
+        let dt = if dt.is_finite() { dt.clamp(0.0, 1.0) } else { 0.0 }; if now.is_finite() { self.now = now.clamp(-1e9, 1e9); } let young = self.t == 0.0; let beat = (self.t * RATE as f64) as i64; self.t += dt as f64; let beat = (self.t * RATE as f64) as i64 != beat;
         if self.again {
             self.again = false; for p in &mut self.p { p.slot = None; } let n = self.lay.shrines.len(); let mut j = 0;
             for &s in &self.lead.from { if s < n { for i in (s..self.p.len()).step_by(n) { if j < MOST { self.p[i].slot = Some(j); j += 1; } } } }
@@ -317,8 +343,9 @@ impl Crowd {
         self.meet(people, dt); let first = !self.begun; if !self.p.is_empty() && (self.lead.who == 0 || !self.lead.rows.is_empty()) { self.begun = true; }
         let apart = self.apart(); for (p, crowd) in self.p.iter_mut().zip(apart) {
             let (act, yaw, l) = p.step(&self.lay, &self.lead, self.now, dt, first); p.yield_to(&self.folk, crowd, &self.lay, dt); let turn = wrap(yaw - p.yaw); p.yaw = if p.fresh { yaw } else { wrap(p.yaw + turn.clamp(-9.0 * dt, 9.0 * dt)) };
-            let q = p.at + p.off; let y = ground(q.x, q.y); if y.is_finite() { p.y = y; } p.show(act, l, dt, beat); let k = (q.distance_squared_to(self.bare.0) < self.bare.1 * self.bare.1) as i32 as f32; p.gone = if p.fresh { k } else { p.gone + (k - p.gone).clamp(-dt / 0.6, dt / 0.6) }; p.fresh = false;
+            let q = p.at + p.off; let y = ground(q.x, q.y); if y.is_finite() { p.y = y; } p.show(act, l, dt, beat); let k = (q.distance_squared_to(self.bare.0) < self.bare.1 * self.bare.1) as i32 as f32; p.gone = if p.fresh && young { k } else { p.gone + (k - p.gone).clamp(-dt / FADE, dt / FADE) }; p.fresh = false;
         }
+        for p in &mut self.going { p.gone += dt / FADE; let act = if p.strides() || p.act == JUMP { STAND } else { p.act }; p.show(act, 0.0, dt, beat); } self.going.retain(|p| p.gone < 1.0);
     }
     /// The way of somebody is how they moved since the last picture. Whoever stands is not walking anywhere.
     fn meet(&mut self, people: &[Vector3], dt: f32) {
@@ -332,11 +359,31 @@ impl Crowd {
     /// 20 numbers each: where they stand and look, not how tall they are, and smaller while they go or come, see `clear`; colour of the robe / 12, its shade, (1 a basket + 2 a lantern) / 4, how tall; the drawing before,
     /// the one now, how far from the one to the other, 0.
     pub fn picture(&self) -> Vec<f32> {
-        let mut v = Vec::with_capacity(self.p.len() * 20);
-        for p in &self.p {
-            let (s, c) = p.yaw.sin_cos(); let q = p.at + p.off; let basket = matches!(p.does, Does::Brings(_)); let light = self.lay.sing && !self.lay.alarm && matches!(p.does, Does::Lives | Does::Returns);
-            let d = p.drawn(); let k = 1.0 - p.gone; let (s, c) = (s * k, c * k); v.extend_from_slice(&[c, 0.0, s, q.x, 0.0, k, 0.0, p.y + p.high(), -s, 0.0, c, q.y, p.robe as f32 / 12.0, 0.9 + 0.2 * rnd(p.own, 0, 13), basket as i32 as f32 * 0.25 + light as i32 as f32 * 0.5, 0.92 + 0.14 * rnd(p.own, 0, 14), d[0], d[1], d[2], 0.0]);
-        } v
+        self.p.iter().flat_map(|p| p.numbers(&self.lay)).collect()
+    }
+    /// Who gets which body for the next picture. Everybody keeps their place in the buffer while they keep their body: the engine takes whoever had the same place in the
+    /// last picture for the same person, and works out from that how they moved. Whoever changes is written to the new place one picture before they are drawn there. The
+    /// last number of the 20 says so: 2 more than `odd`, which is 0 and 1 in turn. So the shader knows this picture from the last one, where it has to show them.
+    fn show(&mut self, v: View) {
+        let now = self.view.wide <= 0.0 || v.eye.distance_to(self.view.eye) > 3.0 || v.ahead.dot(self.view.ahead) < 0.99; self.view = v; self.odd = !self.odd; let mut taken = ROOM.map(|n| vec![false; n]);
+        let mut all: Vec<&mut Person> = self.p.iter_mut().chain(self.going.iter_mut()).collect();
+        for p in &mut all { p.seats.retain(|s| !s.out); for s in &mut p.seats { s.new = false; taken[s.level][s.slot] = true; } }
+        for p in &mut all {
+            let q = p.at + p.off; let d = Vector3::new(q.x, p.y + p.high() + 0.9, q.y) - v.eye; let far = d.length(); let along = d.dot(v.ahead); let there = p.gone < 0.999;
+            let seen = along > -3.0 && (far * far - along * along).max(0.0).sqrt() < along.max(0.0) * v.wide + 3.0 * (1.0 + v.wide); let close = p.seats.iter().any(|s| s.level == 0 && !s.out);
+            let level = if far < v.near * if close { 1.06 } else { 1.0 } && (close || taken[0].iter().any(|t| !t)) { 0 } else { 1 };
+            p.take((there && seen).then_some(level), false, now, &mut taken); p.take((there && far < v.shade).then_some(LEVELS - 1), true, now, &mut taken);
+        }
+        // no holes: whoever sits last moves up
+        for level in 0..LEVELS {
+            let need = taken[level].iter().filter(|t| **t).count();
+            for p in &mut all { let Some(i) = p.seats.iter().position(|s| s.level == level && !s.new && !s.out && s.slot >= need) else { continue }; let Some(slot) = taken[level].iter().position(|t| !t).filter(|&k| k < need) else { break }; taken[level][slot] = true; p.seats[i].out = true; p.seats.push(Seat { level, slot, new: true, out: false }); }
+        }
+        for (b, n) in self.batch.iter_mut().zip(ROOM) { b.buf.clear(); b.buf.resize(n * 20, 0.0); b.used = 0; b.room = None; }
+        let odd = self.odd as i32 as f32;
+        for p in &all { let mut n = p.numbers(&self.lay); let at = Vector3::new(n[3], n[7], n[11]); for s in &p.seats {
+            let b = &mut self.batch[s.level]; n[19] = odd + if s.new { 2.0 } else { 0.0 }; b.buf[s.slot * 20..s.slot * 20 + 20].copy_from_slice(&n); b.used = b.used.max(s.slot + 1); b.room = Some(b.room.map_or((at, at), |(l, h)| (l.coord_min(at), h.coord_max(at))));
+        } }
     }
     /// The middle of the singers at every shrine where some sing, and how many they are.
     pub fn choirs(&self) -> Vec<Vector4> {
@@ -359,10 +406,11 @@ impl Crowd {
 #[class(base=RefCounted)]
 pub struct NativeCrowd { c: Crowd, land: Option<Gd<NativeTerrain>>, level: f32, paths: Vec<i32>, base: Base<RefCounted> }
 #[godot_api]
-impl IRefCounted for NativeCrowd { fn init(base: Base<RefCounted>) -> Self { Self { c: Crowd::new(0), land: None, level: f32::NEG_INFINITY, paths: vec![], base } } }
+impl IRefCounted for NativeCrowd { fn init(base: Base<RefCounted>) -> Self { Self { c: Crowd::new(0, 0.0), land: None, level: f32::NEG_INFINITY, paths: vec![], base } } }
 #[godot_api]
 impl NativeCrowd {
-    #[func] fn setup(&mut self, land: Gd<NativeTerrain>, seed: i64) { self.c = Crowd::new(seed); self.land = Some(land); }
+    /// wave: seconds from the first row to the last when they copy something.
+    #[func] fn setup(&mut self, land: Gd<NativeTerrain>, seed: i64, wave: f32) { self.c = Crowd::new(seed, wave); self.land = Some(land); }
     /// count: how many there are, ten at each of these places. seen: how many the player wants to see. A lower number thins out all shrines alike.
     #[func] fn gather(&mut self, count: i64, seen: i64, shrines: PackedVector2Array) { self.c.gather(count, seen, shrines.as_slice()); self.stay(); }
     /// How high the water stands. They wade through it, up to the breast at most, and nobody stays there.
@@ -392,6 +440,18 @@ impl NativeCrowd {
     #[func] fn clear(&mut self, at: Vector2, r: f32) { self.c.clear(at, r); }
     /// For the buffer of a MultiMesh with colours and custom data, see `Crowd::picture`. room: for how many it is made, 0: just as many as there are.
     #[func] fn picture(&self, room: i64) -> PackedFloat32Array { let mut v = self.c.picture(); if room > 0 { v.resize(room as usize * 20, 0.0); } PackedFloat32Array::from(v) }
+    /// Once per drawn world, after `step`: who gets which body, seen from there. Then `buffer`, `used` and `room` for each of the bodies, 0 full, 1 plain, 2 for shadows only, and `odd` for the shader.
+    #[func] fn show(&mut self, eye: Vector3, ahead: Vector3, wide: f32, near: f32, shade: f32) { self.c.show(View { eye, ahead, wide, near, shade }); }
+    #[func] fn buffer(&self, level: i64) -> PackedFloat32Array { self.c.batch.get(level as usize).map_or(PackedFloat32Array::new(), |b| PackedFloat32Array::from(b.buf.as_slice())) }
+    #[func] fn used(&self, level: i64) -> i64 { self.c.batch.get(level as usize).map_or(0, |b| b.used as i64) }
+    /// The box round all of them who have that body, with whatever they stretch out.
+    #[func] fn room(&self, level: i64) -> Aabb { self.c.batch.get(level as usize).and_then(|b| b.room).map_or(Aabb::default(), |(l, h)| { let l = l - Vector3::new(2.2, 0.6, 2.2); Aabb::new(l, h + Vector3::new(2.2, 2.6, 2.2) - l) }) }
+    /// How many are still seen a little though their shrine is gone.
+    #[func] fn leaving(&self) -> i64 { self.c.going.len() as i64 }
+    #[func] fn odd(&self) -> i64 { self.c.odd as i64 }
+    #[func] fn holds(level: i64) -> i64 { ROOM.get(level as usize).map_or(0, |n| *n as i64) }
+    /// Where somebody stands and looks, smaller while they come or go.
+    #[func] fn stand(&self, i: i64) -> Transform3D { self.c.p.get(i as usize).map_or(Transform3D::IDENTITY, |p| { let n = p.numbers(&self.c.lay); Transform3D::new(Basis::from_rows(Vector3::new(n[0], n[1], n[2]), Vector3::new(n[4], n[5], n[6]), Vector3::new(n[8], n[9], n[10])), Vector3::new(n[3], n[7], n[11])) }) }
     #[func] fn count(&self) -> i64 { self.c.count() as i64 }
     #[func] fn place(&self, i: i64) -> Vector3 { self.c.place(usize::try_from(i).unwrap_or(usize::MAX)) }
     #[func] fn act_of(&self, i: i64) -> i64 { self.c.act_of(usize::try_from(i).unwrap_or(usize::MAX)) as i64 }
@@ -403,6 +463,7 @@ impl NativeCrowd {
 #[cfg(test)]
 mod tests {
     use super::*;
+    const WAVE: f32 = 1.5;
     const DT: f32 = 1.0 / 60.0;
     const NONE: Vector3 = Vector3::ZERO;
     const ACTS: usize = CARRY as usize + 1;
@@ -419,7 +480,7 @@ mod tests {
     }
     /// Fifty who stand in their rows behind somebody at (0, 0) who looks to -y, as they do after a walk.
     fn behind() -> (Crowd, f64) {
-        let mut c = Crowd::new(7); c.gather(50, 240, &grid(5, 9.0).iter().map(|p| *p + Vector2::new(-18.0, 34.0)).collect::<Vec<_>>()); c.follow(1, &[0, 1, 2, 3, 4]);
+        let mut c = Crowd::new(7, WAVE); c.gather(50, 240, &grid(5, 9.0).iter().map(|p| *p + Vector2::new(-18.0, 34.0)).collect::<Vec<_>>()); c.follow(1, &[0, 1, 2, 3, 4]);
         let t = lead(&mut c, 100.0, Vector2::new(0.0, 40.0), Vector2::ZERO, 1.8, 1); let t = stay(&mut c, t, 12.0, Vector2::ZERO, 0); (c, t)
     }
     fn row(c: &Crowd, i: usize) -> usize { c.p[i].slot.unwrap() / COLUMNS }
@@ -430,36 +491,64 @@ mod tests {
         let (c, _) = behind(); let v = c.picture(); let robe = |i: usize| (v[i * 20 + 12] * 12.0).round() as i32; let mut all = std::collections::HashSet::new();
         for i in 0..50 { all.insert(robe(i)); for k in i + 1..50 { if c.p[i].s == c.p[k].s { assert!(robe(i) != robe(k), "{i} and {k} wear the same"); } } } assert!(all.len() >= 10, "{all:?}");
         // behind whoever they follow nobody has the same beside them or right before them either, wherever the shrines stand
-        for k in 0..60 { let mut c = Crowd::new(4); c.gather(50, 50, &grid(5, 9.0).iter().map(|p| *p + Vector2::new(k as f32 * 7.0, 0.0)).collect::<Vec<_>>()); c.follow(1, &[0, 1, 2, 3, 4]); c.step(DT, 0.0, NONE, 0.0, 0, &[], &flat); let mut l = [0; 50]; for p in &c.p { l[p.slot.unwrap()] = p.robe; }
+        for k in 0..60 { let mut c = Crowd::new(4, WAVE); c.gather(50, 50, &grid(5, 9.0).iter().map(|p| *p + Vector2::new(k as f32 * 7.0, 0.0)).collect::<Vec<_>>()); c.follow(1, &[0, 1, 2, 3, 4]); c.step(DT, 0.0, NONE, 0.0, 0, &[], &flat); let mut l = [0; 50]; for p in &c.p { l[p.slot.unwrap()] = p.robe; }
             for j in 0..50 { assert!(j % COLUMNS == 0 || l[j] != l[j - 1], "side by side"); assert!(j < COLUMNS || l[j] != l[j - COLUMNS], "one behind the other, world {k}"); } }
     }
     /// Twenty who carry something round the corner of a shrine do not walk inside of each other.
     #[test] fn crowd_beside() {
-        let shrines = grid(5, 12.0); let mut tiles = vec![]; for p in &shrines { tiles.extend([(p.x / 2.0) as i32 - 1, (p.y / 2.0) as i32 - 1, 3]); } let mut c = Crowd::new(4); c.solid(&tiles); c.gather(50, 50, &shrines); c.follow(1, &[0, 1, 2, 3, 4]);
+        let shrines = grid(5, 12.0); let mut tiles = vec![]; for p in &shrines { tiles.extend([(p.x / 2.0) as i32 - 1, (p.y / 2.0) as i32 - 1, 3]); } let mut c = Crowd::new(4, WAVE); c.solid(&tiles); c.gather(50, 50, &shrines); c.follow(1, &[0, 1, 2, 3, 4]);
         let at = shrines[0] + Vector2::new(0.0, 9.0); let mut t = 0.0; let mut go = |c: &mut Crowd, s: f32| { let mut worst = (0usize, 0usize); for _ in 0..(s / DT) as i32 { t += DT as f64; c.step(DT, t, v3(at), 0.0, 0, &[], &flat);
             let l: Vec<Vector2> = (0..50).filter(|&i| c.act_of(i) == CARRY).map(|i| xz(c.place(i))).collect(); for (i, a) in l.iter().enumerate() { for b in &l[i + 1..] { worst.0 += (a.distance_to(*b) < 0.3) as usize; worst.1 += 1; } } } worst };
         go(&mut c, 20.0); c.bring(20, shrines[0] - Vector2::new(0.0, 40.0)); let (inside, all) = go(&mut c, 25.0); println!("inside of each other: {inside} of {all}"); assert!(all > 1000); assert!((inside as f32) < 0.01 * all as f32, "{inside} of {all}");
     }
+    /// Whose shrine is new fades in and whose is gone fades out, and nobody else changes. Only whoever is there from the beginning stands there at once.
+    #[test] fn crowd_fades() {
+        let mut c = Crowd::new(4, WAVE); let l = grid(6, 14.0); c.gather(50, 240, &l[..5]); let all = |c: &Crowd| c.p.iter().chain(&c.going).map(|p| (p.own, 1.0 - p.gone)).collect::<std::collections::HashMap<u64, f32>>(); let mut t = 5.0;
+        let mut go = |c: &mut Crowd, n: i32, limit: f32| { let mut was = all(c); for _ in 0..n { t += DT as f64; c.step(DT, t, NONE, 0.0, 0, &[], &flat); let now = all(c); for (k, v) in &now { let o = was.get(k).copied().unwrap_or(0.0); assert!((v - o).abs() <= limit, "from {o} to {v} in one picture"); } for (k, o) in &was { assert!(now.contains_key(k) || *o <= limit, "somebody who was {o} there is gone"); } was = now; } };
+        go(&mut c, 1, 1.0); assert!(c.p.iter().all(|p| p.gone == 0.0), "there from the beginning"); c.gather(60, 240, &l); go(&mut c, 60, DT / FADE + 1e-4); assert!(c.p.len() == 60 && c.p.iter().all(|p| p.gone == 0.0), "ten more");
+        c.gather(50, 240, &l[1..]); assert_eq!(c.going.len(), 10); go(&mut c, 60, DT / FADE + 1e-4); assert!(c.going.is_empty() && c.p.len() == 50); c.gather(0, 240, &[]); go(&mut c, 20, DT / FADE + 1e-4); c.gather(50, 240, &l[1..]); go(&mut c, 60, 1.0);
+        let mut c = Crowd::new(4, WAVE); c.step(DT, 1.0, NONE, 0.0, 0, &[], &flat); c.gather(10, 240, &l[..1]); c.step(DT, 1.1, NONE, 0.0, 0, &[], &flat); assert!(c.p.iter().all(|p| p.gone > 0.9), "nor do the first ones of a world stand there all at once");
+    }
+    /// Everybody who is seen is drawn once, whatever comes, goes and turns, and from one picture to the next a place in a buffer belongs to the same person.
+    #[test] fn crowd_seats() {
+        let l = grid(24, 11.0); let mut c = Crowd::new(4, WAVE); c.gather(230, 240, &l[..23]); let mut last: [Vec<f32>; LEVELS] = Default::default(); let mut wide = [0usize; LEVELS]; let mut moves = 0; let mut level = std::collections::HashMap::new();
+        for k in 0..1800 {
+            let t = k as f64 * DT as f64; if k == 500 { c.gather(240, 240, &l); } if k == 900 { c.gather(230, 240, &l[1..]); } if k == 1300 { c.gather(120, 120, &l[1..]); }
+            c.step(DT, 50.0 + t, NONE, 0.0, 0, &[], &flat); let a = t as f32 * 0.35; let eye = Vector3::new(38.0 + 45.0 * a.cos(), 2.0, 12.0 + 45.0 * (a * 1.7).sin()); let ahead = Vector3::new(-(a * 1.3).sin(), 0.0, -(a * 1.3).cos()); let cut = k % 600 == 0;
+            let eye = if k >= 600 { eye + Vector3::new(0.0, (k / 600) as f32 * 9.0, 0.0) } else { eye }; c.show(View { eye, ahead, wide: 0.9, near: 12.0, shade: 60.0 });
+            for (b, batch) in c.batch.iter().enumerate() {
+                let need = c.p.iter().chain(&c.going).filter(|p| p.seats.iter().any(|s| s.level == b)).count(); wide[b] += batch.used - need.min(batch.used);
+                if !cut { for slot in 0..batch.used { let n = &batch.buf[slot * 20..slot * 20 + 20]; if n[5] == 0.0 || n[19] >= 2.0 { continue; } let o = &last[b][slot * 20..slot * 20 + 20]; let far = Vector2::new(n[3] - o[3], n[11] - o[11]).length(); assert!(o[5] > 0.0 && far < 0.36, "picture {k}, body {b}, place {slot}: {far} m in one picture"); assert!(n[12..14] == o[12..14], "somebody else"); } }
+                last[b] = batch.buf.clone();
+            }
+            for p in c.p.iter().chain(&c.going) {
+                let shown: Vec<_> = p.seats.iter().filter(|s| !s.new).collect(); let light = shown.iter().filter(|s| s.level < LEVELS - 1).count(); let dark = shown.len() - light; assert!(light < 2 && dark < 2, "drawn twice");
+                let q = p.at + p.off; let d = Vector3::new(q.x, 0.9, q.y) - eye; let along = d.dot(ahead); if p.gone < 0.9 && along > 0.0 && (d.length_squared() - along * along).max(0.0).sqrt() < along * 0.9 { assert_eq!(light, 1, "picture {k}: not drawn, {p:?}", p = p.seats); } if p.gone < 0.9 && d.length() < 57.0 { assert_eq!(dark, 1, "no shadow"); }
+                if let Some(s) = shown.iter().find(|s| s.level < LEVELS - 1) { if level.insert(p.own, s.level).is_some_and(|o| o != s.level) { moves += 1; } }
+            }
+        }
+        println!("{moves} changes of body, {wide:?} empty places in 1800 pictures"); assert!(moves > 100); assert!(wide.iter().all(|w| *w <= 1800), "no more than one at a time: {wide:?}");
+    }
     /// While people play at a shrine nobody is seen there. The others go on as if nothing were, and they come back.
     #[test] fn crowd_clear() {
-        let mut c = Crowd::new(3); let l = grid(4, 60.0); c.gather(40, 240, &l); let mut t = 0.0; let mut go = |c: &mut Crowd, s: f32| for _ in 0..(s / DT) as i32 { t += DT as f64; c.step(DT, t, NONE, 0.0, 0, &[], &flat); };
+        let mut c = Crowd::new(3, WAVE); let l = grid(4, 60.0); c.gather(40, 240, &l); let mut t = 0.0; let mut go = |c: &mut Crowd, s: f32| for _ in 0..(s / DT) as i32 { t += DT as f64; c.step(DT, t, NONE, 0.0, 0, &[], &flat); };
         go(&mut c, 5.0); let size = |c: &Crowd| -> Vec<f32> { c.picture().chunks(20).map(|r| r[5]).collect() }; assert!(size(&c).iter().all(|k| *k == 1.0)); let acts: Vec<u8> = (0..40).map(|i| c.act_of(i)).collect(); assert!(c.around(v3(l[0]), 25.0).w > 3.0);
         c.clear(l[0], 25.0); go(&mut c, 0.3); let k = size(&c); assert!(k.iter().any(|k| *k > 0.2 && *k < 0.8), "they go from one picture to the next"); go(&mut c, 0.5);
         for (i, k) in size(&c).into_iter().enumerate() { assert_eq!(k, (xz(c.place(i)).distance_to(l[0]) >= 25.0) as i32 as f32, "{i}"); } assert_eq!(c.picture().len(), 800); assert_eq!(c.around(v3(l[0]), 25.0).w, 0.0); assert!((0..40).filter(|&i| c.act_of(i) == acts[i]).count() > 30);
         c.clear(l[0], 0.0); go(&mut c, 0.8); assert!(size(&c).iter().all(|k| *k == 1.0)); c.sing(true); go(&mut c, 150.0); let all = c.choirs(); assert_eq!((all.len(), all.iter().map(|e| e.w).sum::<f32>()), (4, 40.0)); assert_eq!(c.choir().w, 40.0);
     }
     #[test] fn crowd_same() {
-        let shrines = grid(12, 40.0); let mut all = [Crowd::new(3), Crowd::new(3)];
+        let shrines = grid(12, 40.0); let mut all = [Crowd::new(3, WAVE), Crowd::new(3, WAVE)];
         for c in &mut all { c.gather(120, 240, &shrines); c.solid(&[10, 10, 3, 30, 1, 2]); c.follow(5, &[0, 1]); let mut t = 50.0; for k in 0..600 { t += DT as f64; let p = Vector3::new(k as f32 * 0.05, 0.0, 8.0); c.step(DT, t, p, -1.57, 1, &[p, Vector3::new(40.0, 0.0, 5.0)], &hilly); if k == 300 { c.bring(8, Vector2::new(0.0, 30.0)); } } }
         for i in 0..120 { assert!(all[0].place(i).distance_to(all[1].place(i)) < 0.001, "{i} is somewhere else"); assert_eq!(all[0].act_of(i), all[1].act_of(i)); }
-        let (mut old, mut new) = (Crowd::new(3), Crowd::new(3)); for c in [&mut old, &mut new] { c.gather(120, 240, &shrines); c.solid(&[10, 10, 3, 30, 1, 2]); } let mut acts = [0; ACTS]; let mut worst = 0.0f32;
-        for k in 1..=6000 { old.step(0.1, k as f64 * 0.1, NONE, 0.0, 0, &[], &hilly); if k % 600 == 0 { let mut late = Crowd::new(3); late.gather(120, 240, &shrines); late.solid(&[10, 10, 3, 30, 1, 2]); late.step(0.1, k as f64 * 0.1, NONE, 0.0, 0, &[], &hilly); for i in 0..120 { worst = worst.max(late.place(i).distance_to(old.place(i))); assert_eq!(late.act_of(i), old.act_of(i), "{i} at {k}"); acts[old.act_of(i) as usize] += 1; } } }
+        let (mut old, mut new) = (Crowd::new(3, WAVE), Crowd::new(3, WAVE)); for c in [&mut old, &mut new] { c.gather(120, 240, &shrines); c.solid(&[10, 10, 3, 30, 1, 2]); } let mut acts = [0; ACTS]; let mut worst = 0.0f32;
+        for k in 1..=6000 { old.step(0.1, k as f64 * 0.1, NONE, 0.0, 0, &[], &hilly); if k % 600 == 0 { let mut late = Crowd::new(3, WAVE); late.gather(120, 240, &shrines); late.solid(&[10, 10, 3, 30, 1, 2]); late.step(0.1, k as f64 * 0.1, NONE, 0.0, 0, &[], &hilly); for i in 0..120 { worst = worst.max(late.place(i).distance_to(old.place(i))); assert_eq!(late.act_of(i), old.act_of(i), "{i} at {k}"); acts[old.act_of(i) as usize] += 1; } } }
         new.step(0.1, 600.0, NONE, 0.0, 0, &[], &hilly); for i in 0..120 { worst = worst.max(new.place(i).distance_to(old.place(i))); } assert!(worst < 0.001, "who comes later sees them {worst} m away");
         println!("at their shrines: {acts:?}"); for a in [STAND, WALK, SIT, TALK] { assert!(acts[a as usize] > 60, "{acts:?}"); }
     }
     /// They never jump, whatever happens at once.
     #[test] fn crowd_smooth() {
-        let shrines = grid(8, 30.0); let mut c = Crowd::new(1); c.gather(80, 240, &shrines); let mut last: FxHashMap<u64, Vector3> = FxHashMap::default(); let mut worst = 0.0f32; let mut at = Vector2::ZERO;
+        let shrines = grid(8, 30.0); let mut c = Crowd::new(1, WAVE); c.gather(80, 240, &shrines); let mut last: FxHashMap<u64, Vector3> = FxHashMap::default(); let mut worst = 0.0f32; let mut at = Vector2::ZERO;
         for k in 0..12000 {
             match k { 1200 => c.follow(4, &[0, 1, 2]), 2400 => c.gather(90, 240, &grid(9, 30.0)), 3000 => c.bring(9, Vector2::new(60.0, -20.0)), 5400 => c.follow(0, &[]), 6600 => c.sing(true), 8400 => c.sing(false), 9600 => c.alarm(true), 10800 => c.alarm(false), _ => {} }
             at.x += if (1200..5400).contains(&k) { 0.04 } else { 0.0 }; c.step(DT, 300.0 + k as f64 * DT as f64, v3(at), -1.57, 1, &[v3(at)], &flat); let now: FxHashMap<u64, Vector3> = (0..c.count()).map(|i| (c.p[i].own, c.place(i))).collect(); assert_eq!(now.len(), c.count());
@@ -467,7 +556,7 @@ mod tests {
         } println!("fastest: {worst} m/s"); assert!(worst < HASTE + 6.0, "somebody moves at {worst} m/s");
     }
     #[test] fn crowd_seen() {
-        let shrines = grid(24, 30.0); let mut c = Crowd::new(1); c.gather(240, 60, &shrines); c.step(DT, 5.0, NONE, 0.0, 0, &[], &flat); assert_eq!(c.count(), 60);
+        let shrines = grid(24, 30.0); let mut c = Crowd::new(1, WAVE); c.gather(240, 60, &shrines); c.step(DT, 5.0, NONE, 0.0, 0, &[], &flat); assert_eq!(c.count(), 60);
         for s in 0..24 { let n = c.p.iter().filter(|p| p.s == s).count(); assert!((2..=3).contains(&n), "{n} at shrine {s}"); } assert_eq!(c.picture().len(), 1200);
         let was: Vec<_> = (0..60).map(|i| c.place(i)).collect(); c.gather(240, 240, &shrines); c.step(0.0, 5.0, NONE, 0.0, 0, &[], &flat); assert_eq!(c.count(), 240); for i in 0..48 { assert!(c.place(i).distance_to(was[i]) < 0.01, "more of them, and {i} is elsewhere"); }
         c.gather(240, 0, &shrines); assert_eq!(c.count(), 0); assert!(c.picture().is_empty());
@@ -483,14 +572,14 @@ mod tests {
     }
     #[test] fn crowd_walls() {
         let shrines = grid(40, 26.0); let mut tiles = vec![]; for (i, p) in shrines.iter().enumerate() { let (x, y) = ((p.x / 2.0) as i32, (p.y / 2.0) as i32); tiles.extend([x - 1, y - 1, 2]); for k in 0..6 { let a = rnd(i as u64, k, 1) * TAU; let r = 3.0 + 4.0 * rnd(i as u64, k, 2); tiles.extend([x + (a.cos() * r) as i32, y + (a.sin() * r) as i32, 1 + (k % 3) as i32]); } }
-        let mut c = Crowd::new(9); c.gather(400, 400, &shrines); c.solid(&tiles); let (mut rest, mut walk, mut inside, mut ran) = (0, 0, 0, 0);
+        let mut c = Crowd::new(9, WAVE); c.gather(400, 400, &shrines); c.solid(&tiles); let (mut rest, mut walk, mut inside, mut ran) = (0, 0, 0, 0);
         for k in 0..6000 { c.step(0.1, k as f64 * 0.1, NONE, 0.0, 0, &[], &flat); for i in 0..400 { let on = c.lay.solid.on(xz(c.place(i))); if matches!(c.act_of(i), WALK | RUN) { ran += (c.act_of(i) == RUN) as i32; walk += 1; inside += on as i32; } else { rest += 1; assert!(!on, "{i} stands in a building at {k}"); } } }
         println!("{rest} at rest, of {walk} on their way {inside} in a building and {ran} at a run"); assert!((inside as f32) < 0.06 * walk as f32 && (ran as f32) < 0.01 * walk as f32);
         c.sing(true); for k in 6000..7200 { c.step(0.1, k as f64 * 0.1, NONE, 0.0, 0, &[], &flat); } for i in 0..400 { assert_eq!(c.act_of(i), SING); let p = xz(c.place(i)); let d = p.distance_to(shrines[c.p[i].s]); assert!(!c.lay.solid.on(p) && d > 3.5 && d < 17.0, "{i} sings {d} m away"); }
     }
     /// Whoever they follow walks round a corner, and they do not cut it through the house.
     #[test] fn crowd_corner() {
-        let mut c = Crowd::new(4); c.gather(50, 240, &grid(5, 9.0).iter().map(|p| *p + Vector2::new(-18.0, 60.0)).collect::<Vec<_>>()); c.solid(&[2, 2, 8]); c.follow(1, &[0, 1, 2, 3, 4]); let mut t = 10.0; let mut inside = 0; let mut all = 0;
+        let mut c = Crowd::new(4, WAVE); c.gather(50, 240, &grid(5, 9.0).iter().map(|p| *p + Vector2::new(-18.0, 60.0)).collect::<Vec<_>>()); c.solid(&[2, 2, 8]); c.follow(1, &[0, 1, 2, 3, 4]); let mut t = 10.0; let mut inside = 0; let mut all = 0;
         let way = [(0.0, 60.0), (0.0, 0.0), (24.0, 0.0), (24.0, 30.0)].map(|(x, y)| Vector2::new(x, y)); for w in way.windows(2) { let n = (w[0].distance_to(w[1]) / 2.0 / DT) as i32; for k in 0..n { t += DT as f64; let p = v3(w[0].lerp(w[1], k as f32 / n as f32)); c.step(DT, t, p, 0.0, 1, &[p], &flat); for i in 0..50 { all += 1; inside += c.lay.solid.on(xz(c.place(i))) as i32; } } }
         stay(&mut c, t, 12.0, way[3], 0); println!("{inside} of {all} in a building"); assert!((inside as f32) < 0.01 * all as f32); assert_eq!(still(&c), 50); for i in 0..50 { assert!(xz(c.place(i)).distance_to(way[3]) < 14.5 && !c.lay.solid.on(xz(c.place(i)))); }
     }
@@ -514,25 +603,25 @@ mod tests {
     }
     /// Somebody who joins in the middle finds them in their rows, and whoever is left far behind goes home.
     #[test] fn crowd_late() {
-        let shrines = grid(3, 20.0); let mut c = Crowd::new(2); c.gather(30, 240, &shrines); c.follow(3, &[1, 2]); let at = Vector2::new(300.0, 80.0); stay(&mut c, 400.0, 3.0, at, 0); assert_eq!(c.p.iter().filter(|p| p.slot.is_some()).count(), 20);
+        let shrines = grid(3, 20.0); let mut c = Crowd::new(2, WAVE); c.gather(30, 240, &shrines); c.follow(3, &[1, 2]); let at = Vector2::new(300.0, 80.0); stay(&mut c, 400.0, 3.0, at, 0); assert_eq!(c.p.iter().filter(|p| p.slot.is_some()).count(), 20);
         for (i, p) in c.p.iter().enumerate() { let d = xz(c.place(i)).distance_to(at); if p.slot.is_some() { assert!(d > 1.5 && d < 7.5, "{i} is {d} m away"); } else { assert!(d > 200.0); } }
         let gone = at + Vector2::new(240.0, 0.0); stay(&mut c, 403.0, 1.0, gone, 0); assert!(c.p.iter().all(|p| p.does != Does::Follows), "nobody runs after them for ever"); c.follow(0, &[]); c.follow(3, &[1]); assert!(c.p.iter().all(|p| !p.lost));
     }
     #[test] fn crowd_finite() {
         let ok = |c: &Crowd| c.picture().iter().all(|v| v.is_finite()) && c.choir().is_finite() && (0..c.count()).all(|i| c.place(i).is_finite()); let nan = Vector3::new(f32::NAN, 0.0, f32::INFINITY); let bad = |_: f32, _: f32| f32::NAN;
-        let mut c = Crowd::new(0); c.step(0.0, 0.0, nan, f32::NAN, -7, &[nan], &flat); assert!(ok(&c) && c.count() == 0); c.gather(240, 240, &[]); c.follow(1, &[0, 5, -1]); c.bring(9, Vector2::ZERO); c.step(1.0, f64::NAN, nan, 0.0, 99, &[nan], &flat); assert!(ok(&c)); assert_eq!(c.place(77), Vector3::ZERO);
+        let mut c = Crowd::new(0, WAVE); c.step(0.0, 0.0, nan, f32::NAN, -7, &[nan], &flat); assert!(ok(&c) && c.count() == 0); c.gather(240, 240, &[]); c.follow(1, &[0, 5, -1]); c.bring(9, Vector2::ZERO); c.step(1.0, f64::NAN, nan, 0.0, 99, &[nan], &flat); assert!(ok(&c)); assert_eq!(c.place(77), Vector3::ZERO);
         c.gather(-5, 240, &grid(3, 10.0)); assert_eq!(c.count(), 0); c.gather(30, 240, &[Vector2::ZERO, Vector2::ZERO, Vector2::new(f32::NAN, 1.0)]); c.solid(&[0, 0, i32::MAX, i32::MIN, i32::MAX, -4, 3]); c.follow(1, &[0, 0, 1, 900]); c.bring(-3, Vector2::new(f32::NAN, 0.0)); c.bring(i64::MAX, Vector2::new(5.0, 5.0));
         for (k, dt) in [0.0f32, 1.0, 0.016, f32::NAN, -1.0, 1e9, 0.0].into_iter().cycle().take(200).enumerate() { let p = if k % 3 == 0 { nan } else { Vector3::new(k as f32, 0.0, 0.0) }; if k == 90 { c.sing(true); } if k == 130 { c.alarm(true); } c.step(dt, [k as f64, f64::INFINITY, -1e30, 1e30][k % 4], p, if k % 5 == 0 { f32::NAN } else { 1.0 }, k as i64 % 14 - 1, &[p, nan], if k % 7 == 0 { &bad } else { &flat }); assert!(ok(&c), "step {k}"); }
     }
     #[test] fn crowd_choir() {
-        let mut c = Crowd::new(6); let shrines = grid(2, 60.0); c.gather(20, 240, &shrines); assert_eq!(c.choir().w, 0.0); c.sing(true); let t = stay(&mut c, 0.0, 60.0, Vector2::new(50.0, 0.0), 0); let v = c.choir(); assert_eq!(v.w, 20.0); assert!(Vector2::new(v.x, v.z).distance_to(shrines[1]) < 8.0, "{v}");
+        let mut c = Crowd::new(6, WAVE); let shrines = grid(2, 60.0); c.gather(20, 240, &shrines); assert_eq!(c.choir().w, 0.0); c.sing(true); let t = stay(&mut c, 0.0, 60.0, Vector2::new(50.0, 0.0), 0); let v = c.choir(); assert_eq!(v.w, 20.0); assert!(Vector2::new(v.x, v.z).distance_to(shrines[1]) < 8.0, "{v}");
         for i in 0..20 { let (p, s) = (xz(c.place(i)), shrines[c.p[i].s]); let d = p.distance_to(s); assert!((4.9..8.1).contains(&d) && p.y >= s.y); assert!(ahead(c.p[i].yaw).dot((s - p) / d) > 0.99); assert_eq!(c.picture()[i * 20 + 14], 0.5); } assert!(t > 59.0);
     }
     /// Seen by somebody who joins during the alarm, or wants to see more of them then, they are spread over all shrines as well.
     #[test] fn crowd_alarm_late() {
         let shrines = grid(8, 45.0).iter().map(|p| *p + Vector2::new(-60.0, 30.0)).collect::<Vec<_>>(); let at = |c: &Crowd| -> Vec<usize> { shrines.iter().map(|s| (0..c.count()).filter(|&i| xz(c.place(i)).distance_to(*s) < 4.5).count()).collect() };
-        let mut c = Crowd::new(5); c.gather(80, 240, &shrines); c.alarm(true); stay(&mut c, 100.0, 1.0, Vector2::ZERO, 0); assert_eq!(at(&c), [10; 8]);
-        let mut c = Crowd::new(5); c.gather(80, 16, &shrines); stay(&mut c, 100.0, 1.0, Vector2::ZERO, 0); c.alarm(true); let t = stay(&mut c, 101.0, 1.0, Vector2::ZERO, 0); c.gather(80, 240, &shrines); stay(&mut c, t, 25.0, Vector2::ZERO, 0); let n = at(&c); assert!(n.iter().sum::<usize>() == 80 && n.iter().all(|n| (7..=13).contains(n)), "{n:?}");
+        let mut c = Crowd::new(5, WAVE); c.gather(80, 240, &shrines); c.alarm(true); stay(&mut c, 100.0, 1.0, Vector2::ZERO, 0); assert_eq!(at(&c), [10; 8]);
+        let mut c = Crowd::new(5, WAVE); c.gather(80, 16, &shrines); stay(&mut c, 100.0, 1.0, Vector2::ZERO, 0); c.alarm(true); let t = stay(&mut c, 101.0, 1.0, Vector2::ZERO, 0); c.gather(80, 240, &shrines); stay(&mut c, t, 25.0, Vector2::ZERO, 0); let n = at(&c); assert!(n.iter().sum::<usize>() == 80 && n.iter().all(|n| (7..=13).contains(n)), "{n:?}");
     }
     /// A pilgrim runs at 8.2 m/s. They keep up, and stand in their rows afterwards.
     #[test] fn crowd_runs() {
@@ -548,16 +637,16 @@ mod tests {
     }
     /// Whoever joins while they stand round a corner sees them there too, once told of the way.
     #[test] fn crowd_trail() {
-        let shrines: Vec<_> = grid(5, 9.0).iter().map(|p| *p + Vector2::new(-18.0, 34.0)).collect(); let (a, b) = (Vector2::new(0.0, 0.0), Vector2::new(6.0, 0.0)); let mut c = Crowd::new(7); c.gather(50, 240, &shrines); c.follow(1, &[0, 1, 2, 3, 4]);
+        let shrines: Vec<_> = grid(5, 9.0).iter().map(|p| *p + Vector2::new(-18.0, 34.0)).collect(); let (a, b) = (Vector2::new(0.0, 0.0), Vector2::new(6.0, 0.0)); let mut c = Crowd::new(7, WAVE); c.gather(50, 240, &shrines); c.follow(1, &[0, 1, 2, 3, 4]);
         let t = lead(&mut c, 100.0, Vector2::new(0.0, 40.0), a, 1.8, 1); let t = lead(&mut c, t, a, b, 1.8, 1); let turned = |c: &mut Crowd, t: f64| { for k in 0..720 { c.step(DT, t + k as f64 * DT as f64, v3(b), 2.4, 0, &[v3(b)], &flat); } }; turned(&mut c, t);
-        let way: Vec<_> = (0..40).map(|k| { let d = k as f32 * 0.7; if d < 6.0 { b - Vector2::new(d, 0.0) } else { Vector2::new(0.0, d - 6.0) } }).collect(); let mut late = Crowd::new(7); late.gather(50, 240, &shrines); late.follow(1, &[0, 1, 2, 3, 4]); late.trail(&way); turned(&mut late, t);
+        let way: Vec<_> = (0..40).map(|k| { let d = k as f32 * 0.7; if d < 6.0 { b - Vector2::new(d, 0.0) } else { Vector2::new(0.0, d - 6.0) } }).collect(); let mut late = Crowd::new(7, WAVE); late.gather(50, 240, &shrines); late.follow(1, &[0, 1, 2, 3, 4]); late.trail(&way); turned(&mut late, t);
         let worst = (0..50).map(|i| c.place(i).distance_to(late.place(i))).fold(0.0f32, f32::max); println!("two machines: {worst} m apart"); assert!(worst < 0.7, "{worst}"); late.trail(&[Vector2::new(f32::NAN, 0.0)]); late.trail(&[]); turned(&mut late, t); assert!(late.picture().iter().all(|v| v.is_finite()));
     }
     /// Whoever only now is seen, or came before the machine knew where the leader is, is in the row at once.
     #[test] fn crowd_appears() {
         let shrines = grid(5, 9.0); let far = Vector2::new(200.0, 40.0); let nan = Vector3::new(f32::NAN, 0.0, 0.0); let rows = |c: &Crowd| (0..50).filter(|&i| xz(c.place(i)).distance_to(far) < 15.0).count();
-        let mut c = Crowd::new(5); c.gather(50, 240, &shrines); c.follow(1, &[0, 1, 2, 3, 4]); for _ in 0..5 { c.step(DT, 100.0, nan, 0.0, 0, &[], &flat); } let t = stay(&mut c, 100.0, 0.5, far, 0); assert_eq!(rows(&c), 50);
-        let mut c = Crowd::new(5); c.gather(50, 10, &shrines); c.follow(1, &[0, 1, 2, 3, 4]); stay(&mut c, t, 1.0, far, 0); c.gather(50, 240, &shrines); stay(&mut c, t + 1.0, 0.5, far, 0); assert_eq!(rows(&c), 50);
+        let mut c = Crowd::new(5, WAVE); c.gather(50, 240, &shrines); c.follow(1, &[0, 1, 2, 3, 4]); for _ in 0..5 { c.step(DT, 100.0, nan, 0.0, 0, &[], &flat); } let t = stay(&mut c, 100.0, 0.5, far, 0); assert_eq!(rows(&c), 50);
+        let mut c = Crowd::new(5, WAVE); c.gather(50, 10, &shrines); c.follow(1, &[0, 1, 2, 3, 4]); stay(&mut c, t, 1.0, far, 0); c.gather(50, 240, &shrines); stay(&mut c, t + 1.0, 0.5, far, 0); assert_eq!(rows(&c), 50);
     }
     /// Somebody who runs does not go through anybody either.
     #[test] fn crowd_way_fast() {
@@ -572,16 +661,16 @@ mod tests {
     /// They cross streams and tracks and stay on none.
     #[test] fn crowd_paths() {
         let shrines = grid(24, 30.0); let mut tiles = vec![]; for (i, p) in shrines.iter().enumerate() { let (x, y) = ((p.x / 2.0) as i32, (p.y / 2.0) as i32); for k in -8..9 { tiles.extend([x + k, y + 3, 1]); tiles.extend([x - 3 - (i % 3) as i32, y + k, 1]); } }
-        let mut c = Crowd::new(9); c.gather(240, 240, &shrines); c.paths(&tiles); c.solid(&[0, 0, 1]); let all = Solid::of(&tiles); let mut over = 0; let mut walks = 0;
+        let mut c = Crowd::new(9, WAVE); c.gather(240, 240, &shrines); c.paths(&tiles); c.solid(&[0, 0, 1]); let all = Solid::of(&tiles); let mut over = 0; let mut walks = 0;
         for k in 0..6000 { c.step(0.1, k as f64 * 0.1, NONE, 0.0, 0, &[], &flat); for i in 0..240 { let on = all.on(xz(c.place(i))); if matches!(c.act_of(i), WALK | RUN) { walks += 1; over += on as i32; } else { assert!(!on, "{i} stays on a stream at {k}"); } } } assert!(over > walks / 50, "{over} of {walks}: nobody crosses one");
         for alarm in [false, true] { c.sing(!alarm); c.alarm(alarm); for k in 6000..7200 { c.step(0.1, k as f64 * 0.1, NONE, 0.0, 0, &[], &flat); } for i in 0..240 { assert!(!all.on(xz(c.place(i))), "{i}, alarm {alarm}"); } }
-        c.paths(&[]); c.sing(false); c.alarm(false); let mut free = Crowd::new(9); free.gather(240, 240, &shrines); free.solid(&[0, 0, 1]); for k in 7200..8400 { c.step(0.1, k as f64 * 0.1, NONE, 0.0, 0, &[], &flat); free.step(0.1, k as f64 * 0.1, NONE, 0.0, 0, &[], &flat); } for i in 0..240 { assert!(c.place(i).distance_to(free.place(i)) < 0.001, "taken away again"); }
+        c.paths(&[]); c.sing(false); c.alarm(false); let mut free = Crowd::new(9, WAVE); free.gather(240, 240, &shrines); free.solid(&[0, 0, 1]); for k in 7200..8400 { c.step(0.1, k as f64 * 0.1, NONE, 0.0, 0, &[], &flat); free.step(0.1, k as f64 * 0.1, NONE, 0.0, 0, &[], &flat); } for i in 0..240 { assert!(c.place(i).distance_to(free.place(i)) < 0.001, "taken away again"); }
     }
     /// 240 of them, on a machine that may have other things to do: measured against plain sums made at the same moment.
     #[test] fn crowd_speed() {
         let shrines = grid(24, 30.0); let from: Vec<i32> = (0..5).collect(); let plain = || { let t = std::time::Instant::now(); let mut x = 0.3f32; for k in 0..20000 { x = (x + k as f32 * 0.1).sin() * 1.3 + 0.2; } std::hint::black_box(x); t.elapsed().as_secs_f64() * 1000.0 };
         for follows in [false, true] {
-            let mut c = Crowd::new(3); c.gather(240, 240, &shrines); c.solid(&[2, 2, 3, 20, 20, 4]); if follows { c.follow(1, &from); } let (mut own, mut share) = (vec![], vec![]);
+            let mut c = Crowd::new(3, WAVE); c.gather(240, 240, &shrines); c.solid(&[2, 2, 3, 20, 20, 4]); if follows { c.follow(1, &from); } let (mut own, mut share) = (vec![], vec![]);
             for k in 0..1000 { let p = Vector3::new(k as f32 * 0.05, 0.0, 8.0); let t = std::time::Instant::now(); c.step(DT, 100.0 + k as f64 * DT as f64, p, -1.57, 1, &[p; 8], &hilly); std::hint::black_box(c.picture()); let ms = t.elapsed().as_secs_f64() * 1000.0; own.push(ms); share.push(ms / plain()); }
             own.sort_by(f64::total_cmp); share.sort_by(f64::total_cmp); println!("240, {}: {:.4} ms in the middle, {:.4} ms at worst, {:.2} of the yardstick", if follows { "50 follow" } else { "idle" }, own[500], own[999], share[500]); assert!(share[500] < LIMIT, "{} of the yardstick", share[500]); assert!(own[500] < 5.0, "{} ms", own[500]);
         }

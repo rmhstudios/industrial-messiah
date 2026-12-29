@@ -130,8 +130,9 @@ const DECK_MAY := ["panel", "window", "door", "roof", "bed", "rack", "crate", "l
 ## unload: pieces a second from each chest to the stores while it stands at home. mend: health a second it gets from its own balms, however many.
 ## Metres up there: reach, arm: to what one builds or takes down, as their own machine and as the host sees it, touch, hand: the same to a bed, a chest, shelves or the mast.
 ## Metres the host allows: slack, climb: more than near and flank on a slow line, stairs, lag: from where they get onto the deck, on a good line and a slow one, leap: from its side where they get off.
+## late: seconds after they got off in which a place on the deck does not count as getting on.
 const VILLAGE := {seats = {harvester = 3, thopter = 2, airlifter = 3, worm = 4, leviathan = 6}, near = 5.0, high = 3.0, flank = 14.0, slow = 12.0, held_back = 9.0, whip = 0.8, whip_t = 2.0, off = 14.0, up = 7.0, rest = 3.0, below = 8.0, pieces = 60, loss = 0.5, unload = 20, mend = 10.0,
-	reach = 14.0, arm = 22.0, touch = 8.0, hand = 10.0, slack = 15.0, climb = 60.0, stairs = 12.0, lag = 25.0, leap = 40.0}
+	reach = 14.0, arm = 22.0, touch = 8.0, hand = 10.0, slack = 15.0, climb = 60.0, stairs = 12.0, lag = 25.0, leap = 40.0, late = 0.5}
 
 ## Expedition size chosen when the world is created. More hands work faster, so the planet is
 ## bigger, research costs more and raids hit harder. Keeps the campaign over 30 h for any crew.

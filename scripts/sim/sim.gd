@@ -16,6 +16,7 @@ class P:
 	var turn := 0.0            ## where the hull under them looked when their yaw and eyes were last counted from it
 	var deck := Vector3.ZERO   ## where they are on the deck, in the frame of the hull. Counts for seat WALKS
 	var from := 0              ## the hull their last word about their place counted from, or 0: the ground. See Net._apply_state
+	var left := -1e9           ## when something last let go of them
 	func p2() -> Vector2: return Vector2(pos.x, pos.z)
 	## Metres to somebody else. On the deck they are counted there: while it drives or flies every machine has the hull a little elsewhere.
 	func apart(q: P) -> float: return deck.distance_to(q.deck) if on > 0 and on == q.on and seat == WALKS and q.seat == WALKS else pos.distance_to(q.pos)
@@ -608,7 +609,7 @@ func hold(p: P, on: int, seat: int) -> bool:
 func let_go(p: P, pos := Vector3.INF) -> void:
 	if p.on == 0: return
 	var by: P = players.get(-p.on); if not pos.is_finite() and by and by.on > 0 and by.seat == WALKS and parts.village.set_down(p, by): return   # their friend stands up there, so do they
-	p.pos = (_unbuilt(pos) if p.dead > 0.0 else pos) if pos.is_finite() else _footing(p); p.on = 0; p.seat = 0; _held(p)
+	p.pos = (_unbuilt(pos) if p.dead > 0.0 else pos) if pos.is_finite() else _footing(p); p.on = 0; p.seat = 0; p.left = time; _held(p)
 ## With the number of the last request this takes in, so that their machine can tell an old answer from a new one. Their own request
 ## `seated` asks for it after every climbing on or off, see Player.climb: that way a refusal is heard, whoever refused and why.
 func _held(p: P) -> void: emit.call("held", [p.on, p.seat, p.pos, p.seq], p.peer)

@@ -12,7 +12,7 @@ func host(b) -> void:
 	await b.until(func(): foe.pos = there; return foe.hp < 60.0, 8, "the guest's sword"); b.ok(q.on == h.id, "struck from the seat: %.0f of 60" % foe.hp); s.ents.erase(foe.id); await b.wait_mark("off", 8); _same(b, 0.3); await b.press(KEY_E); s.ents.erase(h.id)
 	# a wheel of eyes
 	var o: Sim.Ent = s.spawn("thopter", p.p2() + Vector2(0, 9)); o.maxhp = 300.0; o.hp = 300.0; o.y = s.terrain.height(o.pos.x, o.pos.y); o.state = "idle"; await b.until(func(): return b.w.ents.view.has(o.id), 3, "the wheel of eyes"); await b.wait(0.3); await b.walk_to(o.pos, 5.0); await b.press(KEY_E); b.ok(p.vehicle == o.id, "in the wheel of eyes"); b.mark("thopter"); await b.wait_mark("sits", 15)
-	var high := [0.0]; await _rides(b, g, o.id, func(): var up := p.vy - s.terrain.height(p.vpos.x, p.vpos.y); high[0] = maxf(high[0], up); b.key(KEY_SPACE, up < 22.0); b.key(KEY_W, up > 6.0)); b.key(KEY_SPACE, false); b.ok(high[0] > 20.0, "up to %.0f m" % high[0]); b.mark("leap"); await b.wait_mark("leapt", 8); b.key(KEY_W, false); _same(b, 0.8); await b.press(KEY_E); await b.wait(0.3); s.ents.erase(o.id)
+	var high := [0.0]; await _rides(b, g, o.id, func(): var up := p.vy - s.terrain.height(p.vpos.x, p.vpos.y); high[0] = maxf(high[0], up); b.key(KEY_SPACE, up < 22.0); b.key(KEY_W, up > 6.0)); b.key(KEY_SPACE, false); b.ok(high[0] > 20.0, "up to %.0f m" % high[0]); b.mark("leap"); await b.wait_mark("leapt", 8); b.key(KEY_W, false); _same(b, 0.8, 6.0); await b.press(KEY_E); await b.wait(0.3); s.ents.erase(o.id)
 ## Ten seconds on it. Where the seat is on this machine, by the clock of whoever drives.
 var _own := []
 func _rides(b, g: int, id: int, drive: Callable) -> void:
@@ -20,8 +20,9 @@ func _rides(b, g: int, id: int, drive: Callable) -> void:
 	await b.until(func():
 		drive.call(); if q.on == id: _own.append([p._clock, b.w.ents.people[g].at])
 		return b.t - t0 > 10.0 or q.on != id, 15, "ten seconds"); b.ok(q.on == id, "the guest sits there"); b.mark("driven")
-## Where the driver saw them, and where they were themselves at that moment.
-func _same(b, most: float) -> void:
+## Where the driver saw them, and where they were themselves at that moment. `blind`: the limit for pictures in which they heard nothing from the
+## driver, see `silences`. A wheel of eyes flies 40 m/s, so it is further off then.
+func _same(b, most: float, blind := 1.5) -> void:
 	var seen: Array = b.kept("rode"); var far := 0.0; var gap := 0.0; var gaps := 0; var n := 0; var i := 0; var way := 0.0
 	for r: Array in seen:
 		while i < _own.size() - 2 and _own[i + 1][0] < r[0]: i += 1
@@ -29,7 +30,7 @@ func _same(b, most: float) -> void:
 		n += 1; var d := (u[1] as Vector3).lerp(v[1], inverse_lerp(u[0], v[0], r[0])).distance_to(r[1]); if r[2]: gap = maxf(gap, d); gaps += 1; continue
 		far = maxf(far, d)
 	for k in _own.size() - 1: way += _own[k][1].distance_to(_own[k + 1][1])
-	b.ok(n - gaps > 200 and far < most, "over %.0f m they sat where the driver sees them: %.2f m off at most in %d pictures. Where they had to guess: %.2f m in %d" % [way, far, n, gap, gaps])
+	b.ok(n > 200 and far < most and gap < blind and gaps * 10 <= n, "over %.0f m they sat where the driver sees them: %.2f m off at most in %d pictures. Where they heard nothing: %.2f m, %d pictures" % [way, far, n, gap, gaps])
 
 func guest(b) -> void:
 	var p: Player = b.w.player
@@ -44,7 +45,8 @@ func _climb(b, kind: String) -> void:
 	if kind != "worm": await b.walk_to(e.pos, 7.0 if kind == "harvester" else 6.0)
 	await b.until(func(): return p.target.get("use", "") == "along", 15, "the word beside it"); b.ok(p.target.text == "Ride along", "\"%s\"" % p.target.text); await b.press(KEY_E); b.ok(p.on == e.id, "on it at once: %d" % p.on); await b.wait(0.5); b.ok(p.on == e.id, "and the host has it so"); b.mark("sits")
 func _sits(b) -> void:
-	var p: Player = b.w.player; var id := p.on; var seen := []; var guess := guesses(b, b.friend()); await b.wait(0.6)
+	var p: Player = b.w.player; var id := p.on; var seen := []; var silent := silences(b.friend()); await b.wait(0.6)
 	await b.until(func():
-		var blind: bool = guess.call(); if p.on == id: seen.append([b.w.ents.people[b.friend()].beat.t, p.pos, blind])
-		return b.heard("driven"), 25, "ten seconds"); await b.wait_mark("driven"); b.keep("rode", seen); b.ok(p.on == id, "on the seat all the way")
+		if p.on == id: seen.append([b.w.ents.people[b.friend()].beat.t, p.pos, now()])
+		return b.heard("driven"), 25, "ten seconds"); await b.wait_mark("driven"); for r in seen: r[2] = silent.call(r[2])
+	b.keep("rode", seen); b.ok(p.on == id, "on the seat all the way")

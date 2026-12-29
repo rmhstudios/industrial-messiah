@@ -4,7 +4,7 @@ extends "res://tests/client_bot.gd"
 ##   b.w, b.sim              the World, and on the host the Sim. Both start side by side at STAND. No raid, storm or serpent comes by itself
 ##   b.wait(sec)             b.until(callable, sec, what)   what: the words after "waited 5 s for"
 ##   b.ok(cond, what)        notes it and goes on
-##   b.key(code, down)       b.press(code)   b.click(button)   b.click_on(text, beside)   b.click_at(place on the screen)   b.look_at(pos)   b.walk_to(pos, near, sec)
+##   b.key(code, down)       b.press(code)   b.click(button)   b.click_on(text, beside)   b.click_at(place on the screen)   b.hold_at(place, down)   b.look_at(pos)   b.walk_to(pos, near, sec)
 ##   b.friend()              peer id of the other, 0 while they are away
 ##   b.mark(name)            b.wait_mark(name, sec)   b.heard(name): has the other one marked that? One mark answers one wait_mark.
 ##                           Names that begin with _ are the bot's own
@@ -55,10 +55,11 @@ func click(b := MOUSE_BUTTON_LEFT) -> void:
 func click_on(says: String, beside := "") -> void:
 	var at := [Vector2.INF]; await until(func(): var q := _button(says, beside); var lies: bool = q.is_finite() and q == at[0]; at[0] = q; return lies, 3, "the button \"%s\"" % says)   # a window that was just made is laid out a frame later
 	await click_at(at[0])
-func click_at(at: Vector2) -> void:
-	var view := get_viewport(); var m := InputEventMouseMotion.new(); m.position = at; m.global_position = at; view.push_input(m, true); await wait(0.05)
-	for down in [true, false]:
-		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = at; e.global_position = at; view.push_input(e, true); await wait(0.05)
+func click_at(at: Vector2) -> void: await hold_at(at, true); await hold_at(at, false)
+## The left button goes down or up there, by way of `Input` like a real one: a window is not made anew while it is down.
+func hold_at(at: Vector2, down: bool) -> void:
+	var to: Vector2 = get_viewport().get_final_transform() * at; var m := InputEventMouseMotion.new(); m.position = to; m.global_position = to; Input.parse_input_event(m); Input.flush_buffered_events(); await wait(0.05)
+	var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = to; e.global_position = to; Input.parse_input_event(e); Input.flush_buffered_events(); await wait(0.05)
 func _button(says: String, beside: String) -> Vector2:
 	if w.hud.win: for q: Button in w.hud.win.find_children("*", "Button", true, false): if (q.text == says or q.text.begins_with(says + "  ")) and q.is_visible_in_tree() and not q.disabled and (beside == "" or q.get_parent().find_children("*", "Label", true, false).any(func(l): return l.text == beside)): return q.get_global_transform_with_canvas() * (q.size * 0.5)
 	if w.hud.win and beside == "": for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.text == "" and q.is_visible_in_tree() and not q.disabled and q.find_children("*", "Label", true, false).any(func(l): return l.text == says): return q.get_global_transform_with_canvas() * (q.size * 0.5)   # a card that is a button

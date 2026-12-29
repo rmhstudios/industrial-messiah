@@ -25,7 +25,7 @@ var fruit := false; var eaten := {}; var curses := {}; var rng := RandomNumberGe
 func f_(key: String) -> float: return Fruit.of(eaten, curses, key) * _v(key)
 ## What was promised. Everything is taken from `Data.COVENANTS`, so a number changed there is played here. Chariots and what it feels like to be
 ## hunted from the first day on are not in it.
-var vow := {}; var share: Array = Data.ERGS.map(func(e): return float(e.share)); var streams := 1   ## share: of all the manna, by field. streams: what one costs, in those of other gardens
+var second := false; var vow := {}; var share: Array = Data.ERGS.map(func(e): return float(e.share)); var streams := 1   ## second: a covenant was made, vow: its row, and what is tried in its place. share: of all the manna, by field. streams: what one costs, in those of other gardens
 func _v(key: String) -> float: return float(vow.get("mods", {}).get(key, 1.0))
 const HUNTED := 0.98   ## of their time is left where old serpents roam
 const RAIDS := 0.06; const SALVAGE := 0.5   ## share of their time that raids take from rank 3 on, 2 to 3 minutes of 41 and the way there and back, and what they leave of the income beside the market. The rest are contracts
@@ -34,7 +34,7 @@ func _peace() -> bool: return _v("raids") == 0.0
 func _sun() -> float: var k := _v("day"); return 2.0 * k / (1.0 + k) * (1.0 - 0.7 * _storms())
 var storms := false; func _storms() -> float: return 130.0 / 1430.0 * _v("storm") if storms else 0.0
 func _promise(id: String) -> void:
-	vow = Data.COVENANTS[id]; streams = int(vow.get("cost", {}).get("belt1", 1.0)); var l: Array = vow.get("fields", []); if l.is_empty(): return
+	second = true; vow = Data.COVENANTS[id]; streams = int(vow.get("cost", {}).get("belt1", 1.0)); var l: Array = vow.get("fields", []); if l.is_empty(): return
 	var sum := 0.0; for i in l: sum += share[i]
 	for i in share.size(): share[i] = share[i] / sum if i in l else 0.0
 ## sabbath=1: they keep every seventh day. Five minutes in which nothing is made, dug, sold or paid out while fields, prices and builders go on,
@@ -89,7 +89,7 @@ func _init() -> void:
 	for k in c: if k in Data.MODS: vow = vow.duplicate(true); vow.get_or_add("mods", {})[k] = c[k]   # price=0.8: what if that were the covenant?
 	n = c.players; cm = c.cost; reserve = Data.RESERVE * c.reserve
 	st = {plate = 100.0 - Data.BUILDINGS.mast.cost.plate - Data.BUILDINGS.study.cost.plate, gear = 10.0 - Data.BUILDINGS.study.cost.gear}; for e in share: claims.append(claims.is_empty()); left.append(reserve * e)
-	credits = c.get("gold", 0.0); storms = c.has("storms")
+	credits = c.get("gold", 0.0); storms = c.get("storms", 0.0) > 0.0
 	for k in Data.GIANTS: gift[k] = c.get(k, INF) * 60.0   # leviathan=26: what if it is bought at 26 h? The bot itself is short of frames for it
 	plagues = c.get("plagues", 1.0) > 0.0; _every = int(c.get("every", _every)); sabbath = c.has("sabbath"); free = c.has("free"); bless = c.get("bless", Data.SABBATH.bless); fruit = c.has("fruit"); rng.seed = int(n) + 100 * int(c.get("fruit", 1.0) - 1.0); idle = c.has("idle"); ass = c.has("ass")   # idle=1: the same, but they dig nothing. Compare with this, a giant changes what the bot keeps and sells
 	while ext < reserve - 1.0 and t < 60 * 150: _minute(); t += 1
@@ -100,7 +100,7 @@ func _init() -> void:
 	var s := "  ranks:"
 	for i in range(1, Data.PROPHECIES.size()): s += " %d@%.1fh" % [i, rank_t.get(i, 999.0)]
 	print(s); if verbose: for l in log: print("   ", l)
-	var good: bool = h >= MIN_HOURS and h <= (MAX_HOURS if vow.is_empty() else MAX_SECOND) and rank_t.get(1, 99) < 0.5 and rank_t.get(3, 99) < 4.0 and worst_gap <= 240 and (early <= EARLY_WAIT or not vow.is_empty()) and on > 0.1   # whoever makes a covenant has stayed already
+	var good: bool = h >= MIN_HOURS and h <= (MAX_SECOND if second else MAX_HOURS) and rank_t.get(1, 99) < 0.5 and rank_t.get(3, 99) < 4.0 and worst_gap <= 240 and (early <= EARLY_WAIT or second) and on > 0.1   # whoever makes a covenant has stayed already
 	print("  BALANCE %s, %d min" % ["OK" if good else "FAIL", roundi(h * 60.0)]); quit(0 if good else 1)
 
 func _sum(d: Dictionary) -> int:

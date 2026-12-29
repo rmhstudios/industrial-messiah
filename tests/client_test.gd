@@ -334,6 +334,9 @@ func test_flood_page() -> void:
 	# a window that was half made when the button went down comes once it is up
 	var old: Control = w.hud.win; w.hud._rebuild(); ok(not w.hud.nxt.is_empty(), "not made in one frame"); await mouse.call(Vector2(5, 5), true); for i in 60: await frames(1)
 	ok(w.hud.win == old and w.hud.nxt.jobs.is_empty(), "ready, and waits"); await mouse.call(Vector2(5, 5), false); await frames(2); ok(w.hud.win != old and w.hud.nxt.is_empty(), "then it is there")
+	# and it is scrolled to where you pulled the old one meanwhile
+	w.hud._rebuild(); ok(not w.hud.nxt.is_empty(), "half made again"); await mouse.call(Vector2(5, 5), true); w.hud.cur.scroller.scroll_vertical = 90; for i in 30: await frames(1)
+	old = w.hud.win; await mouse.call(Vector2(5, 5), false); await frames(4); ok(w.hud.win != old and w.hud.scroller.scroll_vertical == 90, "pulled to 90, and there it stays: %d" % w.hud.scroller.scroll_vertical); w.hud.scroller.scroll_vertical = 0; await frames(2)
 	# the button is down when it comes. Yours is the fifth, so it moves up by one
 	var at: Vector2 = card.call(all[4]).get_global_rect().get_center(); old = w.hud.win; await mouse.call(at, true); await load_.call(all[1]); ok(w.hud.win == old and w.hud.nxt.is_empty(), "nothing is made anew under your hand"); await mouse.call(at, false); await frames(4)
 	ok(f._row(all[4][0], all[4][2]) >= 0 and f._row(all[5][0], all[5][2]) < 0, "the click arrives, and at what it was meant for: %s" % [f.rows.map(func(r): return r[1])]); await until.call(func(): return w.hud.nxt.is_empty() and card.call(all[1]) == null); ok(card.call(all[1]) == null and card.call(all[4]) == null and card.call(all[5]) != null, "then the window shows it")

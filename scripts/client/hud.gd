@@ -489,7 +489,7 @@ func on_build(_t: String) -> void: pass
 ## Windows with hundreds of parts take longer than a frame to make. So they are filled a few rows per frame, and the
 ## big ones are kept when closed and shown again if nothing they depend on has changed.
 const KEEP := ["build", "research", "market", "map", "stores", "deeds", "garage", "airfield", "workshop"]; const FILL_US := 2000
-var cur := {}; var nxt := {}; var kept := {}; var _making := {}   ## {win, tab, slot, key, live, jobs, scroller, off, y}. nxt: replaces cur once it is full
+var cur := {}; var nxt := {}; var kept := {}; var _making := {}   ## {win, tab, slot, key, live, jobs, scroller, off, y, goes_on}. goes_on: takes the place of `cur` where it is scrolled to. nxt: replaces cur once it is full
 func _slot() -> String: return "deck" if _on_deck() else "%s%d" % [tab, {market = market_tab, build = cat}.get(tab, 0)]
 ## On the back of the Behemoth the build menu is one page of what may stand there.
 func _on_deck() -> bool: return tab == "build" and (w.player.decked() or up_there)
@@ -517,7 +517,7 @@ func _rebuild(anim := false) -> void:
 	if tab == "likeness" and cur and cur.tab == tab: return   # it looks after itself
 	var t0 := Time.get_ticks_usec(); var slot := _slot(); var key := _key(); if nxt: nxt.win.queue_free(); nxt = {}
 	if tab in KEEP and kept.has(slot) and kept[slot].key == key: _show(kept[slot], anim); return
-	var e := {tab = tab, slot = slot, key = key, live = [], jobs = [], scroller = null, y = 0}; _making = e; live = e.live; scroller = null; e.win = UI.frame(); e.win.set_meta("slot", slot); e.win.set_meta("keep", tab in KEEP); e.win.set_meta("turns", tab in ORDER); var c := UI.v(12); e.win.add_child(c); var sz := Vector2(1040, 640)
+	var e := {tab = tab, slot = slot, key = key, live = [], jobs = [], scroller = null, y = 0, goes_on = false}; _making = e; live = e.live; scroller = null; e.win = UI.frame(); e.win.set_meta("slot", slot); e.win.set_meta("keep", tab in KEEP); e.win.set_meta("turns", tab in ORDER); var c := UI.v(12); e.win.add_child(c); var sz := Vector2(1040, 640)
 	match tab:
 		"build": sz = Vector2(1152, 322); _build(c)
 		"research": _research(c)
@@ -539,7 +539,7 @@ func _rebuild(anim := false) -> void:
 	e.scroller = scroller; e.win.custom_minimum_size = sz; _pin(e.win, 0.5, 1.0 if tab == "build" else 0.5, Vector2(-sz.x * 0.5, -sz.y - 24 if tab == "build" else -sz.y * 0.5), sz, root); var k := minf(1.0, minf((root.size.x - 16.0) / sz.x, (root.size.y - 16.0) / sz.y)); e.win.scale = Vector2.ONE * k; e.win.pivot_offset = sz * Vector2(0.5, 1.0 if tab == "build" else 0.5);
 	if tab == "likeness": e.win.pivot_offset.x = sz.x; e.win.anchor_left = 1.0; e.win.anchor_right = 1.0; e.win.offset_left = -sz.x - 24.0; e.win.offset_right = -24.0
 	e.off = [e.win.offset_left, e.win.offset_top, e.win.offset_right, e.win.offset_bottom]
-	var same: bool = not anim and not cur.is_empty() and cur.slot == slot; if same and is_instance_valid(cur.scroller): e.y = cur.scroller.scroll_vertical
+	var same: bool = not anim and not cur.is_empty() and cur.slot == slot; e.goes_on = same
 	_fill(e, maxi(400, FILL_US - (Time.get_ticks_usec() - t0))); if same and e.jobs: e.win.visible = false; nxt = e   # the old one stays up until this one is complete
 	else: _show(e, anim)
 ## Makes one row per key, now or in the next frames.
@@ -551,6 +551,8 @@ func _fill(e: Dictionary, us: int) -> void:
 		else: e.jobs.pop_front()
 	if cur: live = cur.live
 func _show(e: Dictionary, anim: bool) -> void:
+	if e.goes_on and is_instance_valid(cur.get("scroller")): e.y = cur.scroller.scroll_vertical   # only now: it may have been pulled while this one was made and waited
+	e.goes_on = false
 	if cur and cur.win != e.win: _put_away(cur)
 	if tab in KEEP:
 		if kept.has(e.slot) and kept[e.slot].win != e.win: kept[e.slot].win.queue_free()

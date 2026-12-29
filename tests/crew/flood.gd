@@ -5,10 +5,10 @@ extends "res://tests/crew/naming.gd"
 ## in their own clothes, where the guest, who brought nothing along, puts up the granary and kneels beside the beast.
 
 const NAME := "Mehetabel"; const HEAD := 2; const SLOW := 0.02   ## SLOW: how fast the flood's clock runs while somebody has something to do. A slow machine is not late for it
-const LOAD := [["building", "Granary"], ["item", "Iron plate"], ["beast", NAME]]
+const LOAD := [["building", "Granary", "Host"], ["item", "Iron plate", "Host"], ["beast", NAME, "Host"]]; const CROOK := [["gear", "Shepherd's crook", "Guest"]]   ## what, its name, and who put it in
 func _ark(b) -> Feature: return b.w.feature("flood")
 func _told(b) -> Dictionary: return b.w.st.get("parts", {}).get("flood", {})
-func _kinds(b) -> Array: return _ark(b).rows.map(func(r): return [r[0], r[1]])
+func _kinds(b) -> Array: return _ark(b).rows.map(func(r): return [r[0], r[1], r[3]])
 ## Metres from the water up to the mouth of somebody, as they are drawn here. The joint is their neck.
 func _above(b, id: int) -> float: return (b.w.figs.nat.joint(b.w.me().fig if id == b.w.my_id else b.w.ents.people[id].fig, HEAD) * Vector3(0, 0.1, 0)).y - b.w.fac.water
 func _look_of(b, id: int) -> PackedByteArray: return World.mine() if id == b.w.my_id else b.w.looks.get(id, PackedByteArray())
@@ -20,11 +20,9 @@ func _hold(b) -> void:
 func _open_hold(b, at: Vector3) -> void:
 	await b.look_at(at); await b.until(func(): return b.w.player.target.get("use", "") == "ark_hold", 3, "the words \"Open the hold\""); await b.press(KEY_E); await b.until(func(): return b.w.hud.win != null and b.w.hud.tab == "flood", 1, "its window")
 func _open_window(b) -> bool: return b.w.hud.win != null
-## A click in that window. It is made anew whenever anybody changes something, and a press that began on the old one is lost: then once more, as anybody would.
+## A click in that window, and what it does is there at once.
 func _click(b, says: String, beside: String, done: Callable) -> void:
-	await b.click_on(says, beside); if not done.call(): await b.wait(0.3)
-	if not done.call(): print("clicked \"%s\" twice" % says); await b.click_on(says, beside)
-	b.ok(done.call(), "%s: at once" % says)
+	await b.click_on(says, beside); b.ok(done.call(), "%s: at once" % says)
 func _tab(b, name: String) -> void: var page: ArkPage = _ark(b).page_; await _click(b, name, "", func(): return ArkPage.GROUPS.any(func(g): return g[0] == page.group and g[1] == name))
 func _shut_window(b) -> void: await b.press(KEY_ESCAPE); b.ok(not _open_window(b), "the window is shut")
 
@@ -41,7 +39,10 @@ func _swim(b) -> void:
 ## Behind the shut door, until the land.
 func _below(b) -> Array:
 	var f := _ark(b); var p: Player = b.w.player; var id: int = f._id; await b.until(func(): return f.now == Flood.DARK and f.hold.in_, 15, "the hold"); b.ok(p.on == id and p.seat == (0 if b.sim else 1) and b.w.ents.people[b.friend()].on == id and b.w.ents.people[b.friend()].seat == (1 if b.sim else 0), "side by side: %d, %d" % [p.seat, b.w.ents.people[b.friend()].seat])
-	b.ok(_kinds(b) == LOAD and f.hold._load.get_child_count() == 3, "three stalls: %s" % [_kinds(b)]); await _stay(b, id); await b.until(func(): return f.now == Flood.LIGHT and f.hold._dove.visible, 20, "the dove"); b.ok(_seated(b, id), "both still sit there"); await _say(b, Flood.VOW, KEY_2); var line: String = b.w.feature("votes")._rows[1].n.text; var name: String = b.w.feature("votes").options[1]; return [name, line]
+	await b.until(func(): return said.has("Guest was drawn out of the water"), 2, "to read who was fetched in"); var q: Dictionary = b.w.ents.people[b.friend()]; await b.until(func(): return q.at.distance_to(f.hold.seat(q.seat).origin) < 0.5, 2, "to see them on their bench")
+	b.ok(_kinds(b) == LOAD and f.hold._load.get_child_count() == 3, "three stalls: %s" % [_kinds(b)]); await _stay(b, id); await b.until(func(): return f.now == Flood.LIGHT and f.hold._dove.visible, 20, "the dove"); b.ok(_seated(b, id), "both still sit there"); 
+	# read before the answer: once everybody has said something the names of who chose it stand there
+	var v: Feature = b.w.feature("votes"); await b.until(func(): return v.key == Flood.VOW and v.hears() and v._rows[1].n.text != "", 20, "to read what they mean"); var vow := [v.options[1], v._rows[1].n.text]; await _say(b, Flood.VOW, KEY_2); return vow
 func _seated(b, id: int) -> bool: return b.w.player.on == id and b.w.ents.people[b.friend()].on == id and _ark(b).hold.in_ and (b.sim == null or b.sim.players.values().all(func(q): return q.on == id))
 ## Nobody gets up in there and no window opens, whatever they press.
 func _stay(b, id: int) -> void:
@@ -49,8 +50,8 @@ func _stay(b, id: int) -> void:
 ## In the next garden, once its world stands.
 func _ashore(b, vow: Array) -> void:
 	await b.until(func(): return b.w != null and b.w.planet == 2 and not Crossing.lies() and b.friend() != 0 and b.w.ents.people.get(b.friend(), {}).has("at"), 60, "the next garden, and the other one in it")
-	var me: String = "host" if b.sim else "guest"; var here := [b.w.terrain.seed, b.w.covenant, vow, b.w.st.gifts, b.w.st.storage.plate, _f(b).given.get("lamb", []).slice(0, 2)]; b.keep(me, here); b.mark("ashore"); await b.wait_mark("ashore", 60); b.ok(b.kept("guest" if b.sim else "host") == here, "the same land with the same covenant for both: %s" % [here])
-	b.ok(b.w.covenant == Data.COVENANTS.find_key(Data.COVENANTS.values().filter(func(c): return c.name == vow[0])[0]) and Data.COVENANTS[b.w.covenant].say == vow[1], "the one they chose"); b.ok(here[3] == {silo = 2} and here[4] == 500 and here[5] == [NAME, "Guest"], "what they brought along")
+	var me: String = "host" if b.sim else "guest"; var here := [b.w.terrain.seed, b.w.covenant, vow, b.w.st.gifts, b.w.st.storage.plate, _f(b).given.get("lamb", []).slice(0, 2), roundi(b.sim.spice.reserve if b.sim else b.w.spice.reserve)]; b.keep(me, here); b.mark("ashore"); await b.wait_mark("ashore", 60); b.ok(b.kept("guest" if b.sim else "host") == here, "the same land with the same covenant for both: %s" % [here])
+	b.ok(b.w.covenant == Data.COVENANTS.find_key(Data.COVENANTS.values().filter(func(c): return c.name == vow[0])[0]) and Data.COVENANTS[b.w.covenant].say == vow[1], "the one they chose"); b.ok(here[3] == {silo = 2} and here[4] == 500 and here[5] == [NAME, "Guest"], "what they brought along"); b.ok(roundi(b.w.spice.reserve) == here[6], "and all the manna that is in it")
 	b.ok([b.w.my_id, b.friend()].all(func(i): return _look_of(b, i) == Look.any(i)), "each in their own clothes")
 	# on foot, away from each other
 	var p: Player = b.w.player; var from := p.p2(); var q: Dictionary = b.w.ents.people[b.friend()]; var there: Vector3 = q.at; b.mark("stands"); await b.wait_mark("stands"); p.yaw = PI * 0.5 if b.sim else -PI * 0.5; b.key(KEY_W, true); await b.until(func(): return p.p2().distance_to(from) > 6.0, 10, "a few steps"); b.key(KEY_W, false)
@@ -67,7 +68,7 @@ func _begin(b) -> void:
 	await b.until(func(): return _look_of(b, b.friend()) == Look.any(b.friend()), 5, "to see what the other one wears")
 
 func host(b) -> void: await _finish_world(b); await _host_rain(b); await _host_hold(b); await _swim(b); await _host_board(b); var vow := await _below(b); await _ashore(b, vow); await _host_there(b)
-func guest(b) -> void: await _begin(b); await b.wait_mark("finished"); await _guest_rain(b); await _guest_hold(b); await _swim(b); await _guest_wait(b); var vow := await _below(b); b.ok(said.has("Guest was drawn out of the water"), "and all read who was fetched in"); await _ashore(b, vow); await _guest_there(b)
+func guest(b) -> void: await _begin(b); await b.wait_mark("finished"); await _guest_rain(b); await _guest_hold(b); await _swim(b); await _guest_wait(b); var vow := await _below(b); await _ashore(b, vow); await _guest_there(b)
 
 func _finish_world(b) -> void:
 	var s: Sim = b.sim; s.parts.flood.pace = SLOW; Stage.put(s, "shack", Vector2i(-2, -2)); var shack: Factory.B = s.fac.of("hub")[0]; s.emit.call("badd", [shack.id, shack.type, shack.pos, shack.rot, shack.hp, "", ""], 0); s._count_buildings()
@@ -79,16 +80,18 @@ func _host_rain(b) -> void:
 func _guest_rain(b) -> void:
 	await b.until(func(): return _told(b).get("table", Vector2.INF).is_finite(), 3, "the table"); _put(b, _told(b).table + Vector2(4, 4)); b.mark("near"); await _say(b, Flood.KEY, KEY_1); await b.wait_mark("rain", 20); await b.until(func(): return _ark(b).now == Flood.RAIN and _ark(b).ship.visible, 5, "the first drop")
 func _host_hold(b) -> void:
-	var s: Sim = b.sim; var f := _ark(b); await b.wait_mark("plates", 25); await b.until(func(): return f.have.get("plate", 0) == 2000, 1, "to know of the plates"); await b.wait_mark("crook", 20); await b.until(func(): return _kinds(b) == [["gear", "Shepherd's crook"]], 1, "to know of the crook"); b.ok(f.storeys() == [true, false, false] and f.room() == 6, "one storey, six places")
+	var s: Sim = b.sim; var f := _ark(b); await b.wait_mark("plates", 25); await b.until(func(): return f.have.get("plate", 0) == 2000, 1, "to know of the plates"); await b.wait_mark("crook", 20); await b.until(func(): return _kinds(b) == CROOK, 1, "to know of the crook"); b.ok(f.storeys() == [true, false, false] and f.room() == 6 and f.ship.stage == 1, "one storey, six places, and the hull is as high: %d" % f.ship.stage)
 	await _hold(b); await _click(b, "✕", "Shepherd's crook", func(): return f.rows.is_empty()); b.mark("out"); await b.wait_mark("empty", 10)
 	for q in [["Buildings", "Granary"], ["Goods", "400 Iron plate"], ["Beasts", NAME]]: var n: int = f.rows.size(); await _tab(b, q[0]); await _click(b, q[1], "", func(): return f.rows.size() == n + 1)
 	b.ok(_kinds(b) == LOAD, "aboard: %s" % [_kinds(b)]); await _shut_window(b); b.mark("loaded"); await b.wait_mark("sees", 10); b.ok(s.parts.flood.rows.size() == 3 and s.storage.plate == 100, "the plates were paid for: %d left" % s.storage.plate)
 func _guest_hold(b) -> void:
 	# what you did yourself is laid over what the host says for 2 s, so it takes that long at most until you see that the other one undid it
-	var f := _ark(b); await _hold(b); await _click(b, "Hand over", "0 of 2000", func(): return f.have.get("plate", 0) == 2000); b.mark("plates"); await _click(b, "Hand over", "0 of 400", func(): return f.storeys()[0])
-	await _tab(b, "Gear"); await _click(b, "Shepherd's crook", "", func(): return _kinds(b) == [["gear", "Shepherd's crook"]]); b.mark("crook"); await b.wait_mark("out", 25)
-	await b.until(func(): return f.rows.is_empty() and b._button("✕", "Shepherd's crook") == Vector2.INF, 3, "its place to be empty"); await b.until(func(): return b._button("Gear", "").is_finite(), 3, "gear to be offered again"); await _tab(b, "Gear"); await b.until(func(): return b._button("Shepherd's crook", "").is_finite(), 3, "it to be offered again"); b.mark("empty")
-	await b.wait_mark("loaded", 25); await b.until(func(): return _kinds(b) == LOAD, 1, "what the host has loaded"); b.ok(b._button("✕", NAME).is_finite(), "in the window as well"); await _shut_window(b); b.mark("sees")
+	var f := _ark(b); await _hold(b); await _click(b, "Hand over", "0 of 2000", func(): return f.have.get("plate", 0) == 2000); b.mark("plates"); await _click(b, "Hand over", "0 of 400", func(): return f.storeys()[0] and f.ship.stage == 1)
+	await _tab(b, "Gear"); await _click(b, "Shepherd's crook", "", func(): return _kinds(b) == CROOK); b.mark("crook"); await b.wait_mark("out", 25)
+	await b.until(func(): return f.rows.is_empty() and b._button("✕", "Shepherd's crook") == Vector2.INF, 3, "its place to be empty"); await b.until(func(): return b._button("Gear", "").is_finite(), 3, "gear to be offered again"); await _tab(b, "Gear"); await b.until(func(): return b._button("Shepherd's crook", "").is_finite(), 3, "it to be offered again")
+	# the host loads while your button is down on another tab: nothing is made anew under your hand, and the click arrives
+	var old: Control = b.w.hud.win; var goods: Vector2 = b._button("Goods", ""); await b.hold_at(goods, true); b.mark("empty"); await b.wait_mark("loaded", 25); await b.until(func(): return _kinds(b) == LOAD, 1, "what the host has loaded"); b.ok(b.w.hud.win == old and f.page_.group == "gear", "the window waits for your hand")
+	await b.hold_at(goods, false); await b.until(func(): return f.page_.group == "item" and b._button("✕", NAME).is_finite(), 1, "the tab you clicked, and the new places"); b.ok(b._button("✕", NAME).is_finite(), "in the window as well"); await _shut_window(b); b.mark("sees")
 ## Aboard, and nobody else.
 func _host_board(b) -> void:
 	var p: Player = b.w.player; var f: Flood = b.sim.parts.flood; var ship: Ark = _ark(b).ship

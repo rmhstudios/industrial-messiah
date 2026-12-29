@@ -2,7 +2,7 @@ extends Part
 ## Tablets: patterns that somebody carved, kept for the whole crew, laid again and paid for as one. What a pattern is and how it is
 ## checked is in Pattern. The pattern is never lost. The stone can be in somebody's hands, and break.
 
-var list: Array = []       ## {id, name, by, size, n, body, whole}. body: `Pattern.pack`, deflated
+var list: Array = []       ## {id, name, by, own, size, n, body, whole}. by: the name of who carved it. own: their `Sim.folk_key`, "" if nobody knows, and no client hears of it. body: `Pattern.pack`, deflated
 var up := {}               ## peer -> id of the tablet in their hands
 var jobs: Array = []       ## what is being laid, or taken back (`back`), first come first: {peer, name, rows or ids, at, price}. price: type -> what was paid for one. With a `plan` it is still being asked about, and not paid
 var last := {}             ## name -> {ids, until, price}: what their last laying built, and how long they may take it back
@@ -26,8 +26,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"tablet_read": var t := _find(a); if t: s.emit.call("tablet", [t.id, t.body, _raw(t).size()], p.peer)
 		"tablet_erase":
 			var t := _find(a); if not t: return true
+			if not may_erase(t, p): _tell_one(p); _hand(p.peer, up.get(p.peer, 0)); return true   # their page shows it as gone already, and their hands as empty
 			if _holder(t.id): _hand(_holder(t.id), 0)
-			list.erase(t); _tell()
+			list.erase(t); s.toast("%s erased the tablet %s" % [p.name, t.name.replace("{", "(").replace("}", ")")]); _tell()
 		"tablet_lay":
 			if _is(a, [TYPE_INT, TYPE_VECTOR2I, TYPE_INT]) and _find(a) and a[2] >= 0 and a[2] < 4: _order(p, _find(a), a[1], a[2])
 			else: _refuse(p, a)
@@ -50,10 +51,19 @@ func _find(a: Array) -> Dictionary:
 	if _is(a, [TYPE_INT]): for t in list: if t.id == a[0]: return t
 	return {}
 func _raw(t: Dictionary) -> PackedByteArray: return t.body.decompress(Data.TABLET.raw, FileAccess.COMPRESSION_DEFLATE)
-## [id, name, by, width, depth, pieces, whole, who holds it or 0]
-func heads() -> Array: return list.map(func(t): return [t.id, t.name, t.by, t.size.x, t.size.y, t.n, t.whole, _holder(t.id)])
-func _tell() -> void: s.emit.call("tablets", heads(), 0)
-func hello(_p: Sim.P) -> Dictionary: return {heads = heads()}
+## An erased one is gone for good, so only its carver does that, or whoever runs the world. A server has no host: there, while the carver is away,
+## it is anybody who has played here for an hour.
+func may_erase(t: Dictionary, p: Sim.P) -> bool:
+	if t.own != "" and t.own == p.id: return true
+	return s.settled(p.id) and not s.players.values().any(func(q): return t.own != "" and q.id == t.own) if s.dedicated else p.peer == 1
+## [id, name, by, width, depth, pieces, whole, who holds it or 0, may they erase it]
+func heads(p: Sim.P = null) -> Array: return list.map(func(t): return [t.id, t.name, t.by, t.size.x, t.size.y, t.n, t.whole, _holder(t.id), p != null and may_erase(t, p)])
+var _may := {}             ## peer -> what they were last told that they may erase
+func _tell() -> void: for p: Sim.P in s.players.values(): _tell_one(p)
+func _tell_one(p: Sim.P) -> void: var h := heads(p); _may[p.peer] = h.map(func(q): return q[8]); s.emit.call("tablets", h, p.peer)
+func hello(p: Sim.P) -> Dictionary: return {heads = heads(p)}
+## On a server that changes without anybody touching a tablet: a carver comes or goes, an hour is full.
+func second() -> void: if s.dedicated and list: for p: Sim.P in s.players.values(): if _may.get(p.peer) != list.map(may_erase.bind(p)): _tell_one(p)
 
 # ---------------------------------------------------------------- the list
 func _carve(p: Sim.P, name: String, rect: Rect2i) -> void:
@@ -63,16 +73,16 @@ func _carve(p: Sim.P, name: String, rect: Rect2i) -> void:
 	var way := range(rect.size.y).any(func(y): return range(rect.size.x).any(func(x): var b := s.fac.at(rect.position + Vector2i(x, y)); return b != null and (b.kind in Factory.RAILS or b.kind == "stop")))
 	if n == 0: s.toast("Golden tracks cannot be carved" if way else "Nothing is wholly inside", "bad", p.peer); return
 	if n > Data.TABLET.pieces: s.toast("Too much for one tablet: %d of %d pieces" % [n, Data.TABLET.pieces], "bad", p.peer); return
-	_add(Pattern.sound(t)[0], p.name); if way: s.toast("Golden tracks cannot be carved and were left out", "info", p.peer)
+	_add(Pattern.sound(t)[0], p.name, p.id); if way: s.toast("Golden tracks cannot be carved and were left out", "info", p.peer)
 func _paste(p: Sim.P, text: String) -> void:
 	if _full(p): return
 	var q := Pattern.from_text(text); if not q[0]: s.toast("This is no tablet", "bad", p.peer); return
-	_add(q[0], p.name); if q[1]: s.toast("1 piece was unknown and left out" if q[1] == 1 else "%d pieces were unknown and left out" % q[1], "info", p.peer)
+	_add(q[0], p.name, p.id); if q[1]: s.toast("1 piece was unknown and left out" if q[1] == 1 else "%d pieces were unknown and left out" % q[1], "info", p.peer)
 func _full(p: Sim.P) -> bool:
 	if list.size() < Data.TABLET.list: return false
 	s.toast("%d tablets are carved. Erase one first" % Data.TABLET.list, "bad", p.peer); return true
-func _add(t: Dictionary, by: String) -> void:
-	list.append({id = next, name = t.name, by = by, size = t.size, n = t.rows.size(), body = Pattern.pack(t).compress(FileAccess.COMPRESSION_DEFLATE), whole = true}); next += 1; _tell()
+func _add(t: Dictionary, by: String, own := "") -> void:
+	list.append({id = next, name = t.name, by = by, own = own, size = t.size, n = t.rows.size(), body = Pattern.pack(t).compress(FileAccess.COMPRESSION_DEFLATE), whole = true}); next += 1; _tell()
 
 # ---------------------------------------------------------------- laying and taking back
 ## Who asked shows it already as laid, so they are always told when it will not be. short: what the stores lack for it.
@@ -172,7 +182,9 @@ func _take_up(p: Sim.P, t: Dictionary) -> void:
 		var k: Array = _knelt.get(p.peer, [0, 0.0]); if k[0] == t.id and s.time - k[1] >= Data.TABLET.kneel - 0.5: t.whole = true   # half a second for the line
 		if t.whole: _knelt.erase(p.peer); _hand(p.peer, t.id); _tell(); return
 	_hand(p.peer, up.get(p.peer, 0))   # their machine has it in hand already
-func left(p: Sim.P) -> void: _knelt.erase(p.peer); _pasted.erase(p.peer); if up.has(p.peer): _hand(p.peer, 0); _tell()
+func left(p: Sim.P) -> void:
+	if up.has(p.peer): _hand(p.peer, 0); _tell()
+	for d: Dictionary in [_knelt, _pasted, _may]: d.erase(p.peer)
 func heard(what: String, who: String, data: Array) -> void:
 	if what in ["smote", "thrown"] and data and data[-1] is String: _strike(data[-1], who)
 	elif what == "fell": _strike(who, who)
@@ -203,7 +215,7 @@ func take(d: Dictionary) -> void:
 		if list.size() >= Data.TABLET.list or not q is Dictionary or not q.get("body") is PackedByteArray: continue
 		var t: Dictionary = Pattern.unpack(_raw(q))[0]; if not t: continue
 		var id: int = q.id if q.get("id") is int and q.id > 0 and q.id < FAR and not used.has(q.id) else 0; used[id] = true
-		list.append({id = id, name = t.name, by = Pattern.clean(q.by) if q.get("by") is String and q.by != "" else "", size = t.size, n = t.rows.size(), body = Pattern.pack(t).compress(FileAccess.COMPRESSION_DEFLATE), whole = q.whole if q.get("whole") is bool else true})
+		list.append({id = id, name = t.name, by = Pattern.clean(q.by) if q.get("by") is String and q.by != "" else "", own = Sim.hex_id(q.get("own")), size = t.size, n = t.rows.size(), body = Pattern.pack(t).compress(FileAccess.COMPRESSION_DEFLATE), whole = q.whole if q.get("whole") is bool else true})
 		next = maxi(next, id + 1)
 	for t in list: if t.id == 0: t.id = next; next += 1
 	if d.get("debt") is Dictionary: for k in d.debt: if Data.ITEMS.has(k) and d.debt[k] is int: s.refund({k: d.debt[k]})

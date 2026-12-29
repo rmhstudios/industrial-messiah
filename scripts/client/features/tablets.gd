@@ -332,7 +332,7 @@ func _tablet(h: Array) -> Control:
 	elif up == k: a.add_child(_do("Put it down", _put_down))
 	else: a.add_child(_do("Take it up", _take_up.bind(k)) if h[6] else _do("Carve the stone again", _kneel.bind(k)))
 	var copy := UI.button("Copy text", func(): pass, false, 13); copy.pressed.connect(func(): _need(k, _copy.bind(k, copy))); b.add_child(copy)
-	var gone := UI.button("Erase", func(): pass, false, 13); gone.pressed.connect(_erase.bind(k, gone)); b.add_child(gone); return q[0]
+	var gone := UI.button("Erase", func(): pass, false, 13); gone.disabled = not h[8]; gone.pressed.connect(_erase.bind(k, gone)); b.add_child(gone); return q[0]
 func _do(t: String, f: Callable, first := false) -> Button: var b := UI.button(t, f, first, 13); b.disabled = not _afoot(); return b
 func _copy(tablet: int, b: Button) -> void:
 	DisplayServer.clipboard_set(Pattern.to_text(bodies[tablet])); if not is_instance_valid(b): return

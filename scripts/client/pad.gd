@@ -235,6 +235,7 @@ func _roll(v: Vector2) -> void:
 ## Left and right change a slider, a list or a switch.
 func _adjust(d: int) -> bool:
 	if at is Slider: var step := maxf(at.step, snappedf((at.max_value - at.min_value) / 100.0, at.step)) * (1.0 if _reps < 12 else 4.0); at.value += d * step; return true
+	if at is UI.Switch and at.sure: return false
 	if at is UI.Switch: if at.on != (d > 0): at.flip()
 	if at is UI.Switch: return true
 	if at is OptionButton: _pick(clampi(at.selected + d, 0, at.item_count - 1)); return true

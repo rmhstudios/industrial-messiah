@@ -2,7 +2,7 @@ class_name ArkPage
 extends RefCounted
 ## The window of the ark: what its three storeys still want, who has which place, and what could still come along.
 
-const SIZE := Vector2(1112, 640); const NTH := ["first", "second", "third"]
+const SIZE := Vector2(1104, 640); const NTH := ["first", "second", "third"]
 const GROUPS := [["beast", "Beasts"], ["gift", "Gifts"], ["tablet", "Tablets"], ["pilgrim", "Pilgrims"], ["building", "Buildings"], ["psalm", "Psalms"], ["item", "Goods"], ["gear", "Gear"]]
 var f: Feature                     ## the flood
 var group := ""; var _key := 0; var _asked := -1e9; var _knew := -1
@@ -24,7 +24,7 @@ func draw(c: Control) -> void:
 	l.add_child(UI.gap()); l.add_child(_door()); var g := UI.grid(4, 8); r.add_child(g); for i in int(Data.ARK.most): g.add_child(_place(i))
 	_cargo(r)
 func _storey(i: int) -> Control:
-	var done: bool = f.storeys()[i]; var p := UI.card(9, done); p.custom_minimum_size.x = 350; var v := UI.v(4); p.add_child(v); v.add_child(UI.label("%s storey" % NTH[i].capitalize(), 16, UI.BONE, "body", 700))
+	var done: bool = f.storeys()[i]; var p := UI.card(9, done); p.custom_minimum_size.x = 326; var v := UI.v(4); p.add_child(v); v.add_child(UI.label("%s storey" % NTH[i].capitalize(), 16, UI.BONE, "body", 700))
 	for k: String in Data.ARK.storeys[i]:
 		var q := UI.h(9); v.add_child(q); var most: int = Data.ARK.storeys[i][k]; q.add_child(UI.Chip.make(k, 24)); q.tooltip_text = Data.ITEMS[k].name; q.mouse_filter = Control.MOUSE_FILTER_PASS
 		var n := UI.label("", 15); q.add_child(n); q.add_child(UI.gap()); var b := UI.button("Hand over", f.give.bind(k), false, 13); q.add_child(b)
@@ -33,7 +33,7 @@ func _storey(i: int) -> Control:
 	return p
 ## A switch for whoever sits aboard. The others see how many wait for them.
 func _door() -> Control:
-	var q := UI.h(12); if f.sits(): q.add_child(UI.label("Shut the door", 16, UI.BONE, "body", 600)); q.add_child(UI.toggle(f.w.my_id in f.willing, f.shut))
+	var q := UI.h(12); if f.sits(): q.add_child(UI.label("Shut the door", 16, UI.BONE, "body", 600)); var t := UI.toggle(f.w.my_id in f.willing, f.shut); t.sure = true; q.add_child(t)
 	q.add_child(UI.gap()); var n := UI.label("", 15, UI.DIM); q.add_child(n); var up := func() -> void: n.text = "%d of %d are ready" % [f.willing.size(), f.w.st.players.size()]
 	q.custom_minimum_size.y = 32; f.w.hud.live.append(up); up.call(); return q
 ## The storey without which that place is not there. Six stand on the first, each of the others adds one.
@@ -41,10 +41,10 @@ func _needs(i: int) -> int:
 	var up: Array = f.storeys(); if i < Data.ARK.most - 2: return 0
 	var without := [1, 2].filter(func(k): return not up[k]); var k := i - (Data.ARK.most - without.size()); return without[k] if k >= 0 else 0
 func _place(i: int) -> Control:
-	var size := Vector2(178, 92)
+	var size := Vector2(168, 92)
 	if i < f.rows.size():
 		var r: Array = f.rows[i]; var p := UI.card(5); p.custom_minimum_size = size; var h := UI.h(6); p.add_child(h); h.add_child(_icon(r[0], r[2], r[5], 42.0)); var v := UI.v(0); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(v)
-		var n := UI.wrap(UI.label(r[1], 14, UI.BONE, "body", 600), 64); n.max_lines_visible = 2; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; v.add_child(n); var by := UI.label(r[3], 13, UI.DIM); by.clip_text = true; by.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; v.add_child(by)
+		var n := UI.wrap(UI.label(r[1], 14, UI.BONE, "body", 600), 58); n.max_lines_visible = 2; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; v.add_child(n); var by := UI.label(r[3], 13, UI.DIM); by.clip_text = true; by.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; v.add_child(by)
 		var x := UI.button("✕", f.take_out.bind(r), false, 13); x.custom_minimum_size = Vector2(28, 28); x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; h.add_child(x); return p
 	var e := UI.lit(Vector2(10, 6)); e.custom_minimum_size = size
 	if i >= f.room(): var n := UI.wrap(UI.label("Needs the %s storey" % NTH[_needs(i)], 14, UI.DIM), 140); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; e.add_child(n)
@@ -55,10 +55,10 @@ static func _icon(kind: String, icon: String, what: String, s: float) -> Control
 func _cargo(r: Control) -> void:
 	var here: Array = GROUPS.filter(func(g): return f.offer.any(func(q): return q[1] == g[0])); if here.is_empty(): return
 	var i := maxi(0, here.find_custom(func(g): return g[0] == group)); group = here[i][0]; var all: Array = f.offer.filter(func(q): return q[1] == group and f._row(q[0], q[2]) < 0); var full: bool = f.rows.size() >= f.room()
-	r.add_child(UI.tabs(here.map(func(g): return g[1]), i, func(k): group = here[k][0]; f.w.hud._rebuild()))
-	var g := UI.grid(3, 8); f.w.hud._scroll(r, g, Vector2(716, 250)); f.w.hud._rows(all, func(q): g.add_child(_offered(q, full)))
+	var tabs := UI.tabs(here.map(func(g): return g[1]), i, func(k): group = here[k][0]; f.w.hud._rebuild()); tabs.set_meta("main", true); r.add_child(tabs)
+	var g := UI.grid(3, 8); f.w.hud._scroll(r, g, Vector2(692, 250)); f.w.hud._rows(all, func(q): g.add_child(_offered(q, full)))
 func _offered(q: Array, full: bool) -> Control:
-	var b := UI.button("", f.stow.bind(q)); b.custom_minimum_size = Vector2(230, 56); b.disabled = full; var h := UI.h(10); h.set_anchors_preset(Control.PRESET_FULL_RECT); h.offset_left = 10; h.offset_right = -8; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(h); h.add_child(_icon(q[1], q[4], q[2], 42.0))
+	var b := UI.button("", f.stow.bind(q)); b.custom_minimum_size = Vector2(222, 56); b.disabled = full; var h := UI.h(10); h.set_anchors_preset(Control.PRESET_FULL_RECT); h.offset_left = 10; h.offset_right = -8; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(h); h.add_child(_icon(q[1], q[4], q[2], 42.0))
 	var l := UI.label(q[3] if q[1] != "item" else "%d %s" % [2 * int(Data.ITEMS[q[2]].stack), q[3]], 14, UI.DIM if full else UI.BONE, "body", 500); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.max_lines_visible = 2; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.size_flags_vertical = Control.SIZE_EXPAND_FILL; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; h.add_child(l); return b
 
 ## Behind the loading cover: all eight places taken, and something of every group.

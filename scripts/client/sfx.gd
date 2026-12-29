@@ -49,7 +49,7 @@ func leave() -> void: inner = 0.0; rain = Vector2.ZERO; still("rain"); still("ra
 
 func scene(w: World, dt: float) -> void:
 	_t += dt; if muted or _t < 0.1: return
-	_t = 0.0; var c := w.cam_pos(); var alt := c.y - w.terrain.height(c.x, c.z); var out := 1.0 - 0.9 * inner; _amb("wind", (0.16 + clampf(alt * 0.006, 0, 0.3) + absf(w.player.vspd) * 0.004) * out); _amb("storm", w.sky.storm * 0.8 * out); _amb("belly", 0.7 * inner)
+	_t = 0.0; var c := w.cam_pos(); var alt := c.y - w.terrain.height(c.x, c.z); var out := 0.1 if w.player.within else 1.0; _amb("wind", (0.16 + clampf(alt * 0.006, 0, 0.3) + absf(w.player.vspd) * 0.004) * out); _amb("storm", w.sky.storm * 0.8 * out); _amb("belly", 0.7 * inner)
 	for i in 2: var n: String = ["rain", "rain_wood"][i]; if bank.has(n) and (rain[i] > 0.0 or amb.has(n)): _amb(n, rain[i])   # out in it, and under planks
 	var near := {}; var danger := 0
 	for e in w.ents.view.values():

@@ -1,22 +1,26 @@
 extends Feature
 ## What a player has of the flood: the table where the crew asks for rain, the water that rises, the ark and its places, and what may come along. The ship
-## itself is in ark.gd, the rain in rain.gd, its window in ark_page.gd.
+## itself is in ark.gd, the hold where they wait for the land in hold.gd, the rain in rain.gd, its window in ark_page.gd.
 
 const F := Data.FLOOD; const A := Data.ARK
-var now := Flood.NONE; var t := 0.0; var rain: Rain; var ship: Ark; var page_ := ArkPage.new()
+var now := Flood.NONE; var t := 0.0; var rain: Rain; var ship: Ark; var hold: Hold; var page_ := ArkPage.new()
 var have := {}; var rows: Array = []; var willing: Array = []; var offer: Array = []   ## handed over, aboard: [kind, name, icon, who, part, id], who wants the door shut, what could still go aboard: [part, kind, id, name, icon]
 var _id := 0; var _table: Node3D; var _spot := Vector2.INF; var clock := 0.0
 
 func _ready() -> void:
-	rain = Rain.new(w); add_child(rain); ship = Ark.new(w); add_child(ship); page_.f = self
-func warm(stand: Node3D) -> void: var q := MultiMeshInstance3D.new(); q.multimesh = rain.multimesh; stand.add_child(q)
-func _exit_tree() -> void: rain.stop()
+	rain = Rain.new(w); add_child(rain); ship = Ark.new(w); add_child(ship); hold = Hold.new(w); add_child(hold); page_.f = self
+	var l := CanvasLayer.new(); l.layer = 0; add_child(l); _lid.set_anchors_preset(Control.PRESET_FULL_RECT); _lid.mouse_filter = Control.MOUSE_FILTER_IGNORE; _lid.visible = false; l.add_child(_lid)
+func warm(stand: Node3D) -> void:
+	var q := MultiMeshInstance3D.new(); q.multimesh = rain.multimesh; stand.add_child(q); hold._fly(0.5); var all := [hold.duplicate(0)]; hold._fly(1.0); all.append(hold.duplicate(0)); hold._fly(-1.0)
+	for n in ["ark0", "ark1", "ark2", "ark3", "hatch", "flood_table"]: all.append(Mats.node(n))
+	for n: Node3D in all: n.visible = true; n.scale = Vector3.ONE * 0.04; stand.add_child(n)
+func _exit_tree() -> void: rain.stop(); w.sky.dim = 1.0
 
 # ---------------------------------------------------------------- the host's word
 func on(m: String, d: Variant) -> bool:
 	match m:
 		"ark_list": offer = d[0]; page_.fresh()
-		"ark_shut": Terrain.ahead(d[0])
+		"ark_shut": Terrain.ahead(d[0]); _down()
 		_: return false
 	return true
 func hello(d: Dictionary) -> void: if d.has("next"): Terrain.ahead(d.next)
@@ -28,6 +32,8 @@ func state(d: Dictionary) -> void:
 	_id = 0; for e in w.ents.view.values(): if e.kind == "ark": _id = e.id
 	if was == Flood.NONE: _shown = level()
 	_rise(0.0); for b: Factory.B in w.fac.of("hatch"): w.builds.hide_away(b)
+	if d.get("offer", []) != _vows: _vows = d.get("offer", []); w.feature("votes")._lay()
+	if now > Flood.RAIN: _down()
 	page_.fresh(); if now > Flood.RAIN and w.hud.win and w.hud.tab == id: w.hud.close()
 	if now == Flood.LAND: Net.quiet = -1.0; w.hud.visible = false   # the host says nothing more until everybody goes over, and that is no reason to worry. Crossing takes the last picture, without the screen's own signs
 
@@ -66,13 +72,37 @@ func _rise(dt: float) -> void:
 	w.fac.water = _shown; w.garden.lift(_shown); w.ents.worms.sea(_shown - LIE); w.ents.ride.sea(_shown); ship.swim(dt, _shown)
 func _dry() -> void:
 	if w.fac.water == -INF: return
-	w.fac.water = -INF; w.garden.lift(w.terrain.level); w.ents.worms.sea(-INF); w.ents.ride.sea(-INF); ship.gone(); have = {}; rows = []; willing = []; offer = []; _mine = []; _id = 0
+	hold.leave(); w.hud.still = false; _shut = 0.0; _going = false; _lid.visible = false; w.fac.water = -INF; w.garden.lift(w.terrain.level); w.ents.worms.sea(-INF); w.ents.ride.sea(-INF); ship.gone(); have = {}; rows = []; willing = []; offer = []; _mine = []; _id = 0
 func step(dt: float) -> void:
 	clock += dt
-	rain.step(dt, 0.0 if not now in [Flood.RAIN, Flood.DARK] else 0.4 + 0.6 * smoothstep(5.0, 60.0, t) if now == Flood.RAIN else 1.0, 3.0)
+	rain.step(dt, 0.0 if not now in [Flood.RAIN, Flood.DARK] else 0.4 + 0.6 * smoothstep(5.0, 60.0, t) if now == Flood.RAIN else 1.0, 3.0, hold.in_)
 	if _table: var q: Node3D = _table.get_node_or_null("water"); if q: q.position.y = _still_ + sin(clock * 0.9) * 0.02
 	if now == Flood.NONE: return
-	t += dt * _pace; _rise(dt)
+	var was := t; t += dt * _pace; _rise(dt); _inside(dt, was)
+
+# ---------------------------------------------------------------- the door is shut
+## A lid closes over the picture, behind it you come to your bench in the hold, and at the end the light of the new land takes its place. `Crossing` keeps
+## that last white picture, so nobody sees where the one ends and the other begins.
+const CLOSE := 1.2   ## seconds: the great door falls to
+var _lid := ColorRect.new(); var _shut := 0.0; var _going := false; var _vows := []   ## _vows: the covenants there are to choose from
+func _down() -> void:
+	if _going or hold.in_: return
+	_going = true; w.hud.still = true; if w.hud.win: w.hud.close()
+	if now <= Flood.DARK and t < 5.0 or now == Flood.RAIN: Sfx.play("ark_door")
+func _inside(dt: float, was: float) -> void:
+	var p := w.player
+	if _going:
+		_shut = minf(1.0, _shut + dt / CLOSE); if _shut >= 1.0 and now > Flood.RAIN and p.on == _id and _id: _going = false; hold.enter(ship.at, ship.yaw, rows)
+	elif hold.in_:
+		_shut = maxf(0.0, _shut - dt / 1.6); hold.step(dt, now, t); p.overview = false
+		if now == Flood.LIGHT and was < Hold.COMES and t >= Hold.COMES: Sfx.play("dove_leaf")
+		if now == Flood.LAND and was < 0.1 and t >= 0.1 and w.is_inside_tree(): Sfx.play("ark_door")
+	var white := smoothstep(Hold.FILLS.x, Hold.FILLS.y, t) if now == Flood.LAND else 0.0; _lid.color = Color(Color(1.0, 0.975, 0.90), white) if white > 0.0 else Color(0.10, 0.06, 0.13, smoothstep(0.0, 1.0, _shut)); _lid.visible = _lid.color.a > 0.0
+func busy() -> bool: return hold.in_ or _going
+func press() -> bool: return busy()
+func guard(_down_: bool) -> bool: return busy()
+## What a covenant means, under its name while the crew chooses.
+func says(key: String, i: int) -> String: return Data.COVENANTS.get(_vows[i], {}).get("say", "") if key == Flood.VOW and i < _vows.size() else ""
 
 # ---------------------------------------------------------------- the table and the hull
 var _still_ := 0.0
@@ -90,11 +120,11 @@ func round(p: Vector2, r: float) -> Vector2:
 func calls() -> Vector2: return ship.at if now == Flood.RAIN and ship.visible and ship.afloat < 0.7 else Vector2.INF
 ## Do you sit in it, and does it still rain on you?
 func sits() -> bool: return _id != 0 and w.player.on == _id and now == Flood.RAIN
-func seat(i: int) -> Transform3D: return ship.seat(i)
+func seat(i: int) -> Transform3D: return hold.seat(i) if hold.in_ else ship.seat(i)
 ## What the rays have to see of it: [model, its node].
 func bodies() -> Array:
 	var r := []; if _table and _table.visible: r.append(["flood_table", _table])
-	if ship.visible: r.append(["ark%d" % ship.stage, ship._stages[ship.stage]]); for h in ship._hatches: if h.visible: r.append(["hatch", h])
+	if ship.visible and not hold.in_: r.append(["ark%d" % ship.stage, ship._stages[ship.stage]]); for h in ship._hatches: if h.visible: r.append(["hatch", h])
 	return r
 func aim(o: Vector3, d: Vector3) -> Dictionary:
 	var p := w.player; if p.vehicle or p.worm or p.tumbling or p.dead: return {}

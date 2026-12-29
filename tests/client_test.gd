@@ -299,6 +299,22 @@ func test_flood_ark() -> void:
 	f.take_out(f.rows[0]); ok(f.rows.is_empty() and s.parts.flood.rows.is_empty(), "out again"); w.stat(2); await frames(12); ok(w.hud.win.find_children("*", "Control", true, false).any(func(c): return c is UI.Switch), "the switch of the door"); f.shut(true); ok(s.parts.flood.ready == {1: true} and f.willing == [1], "you are ready"); w.hud.close()
 	await frames(3); ok(w.hud.command("stores") and w.hud.tab == "flood", "the key of the stores opens the hold here"); w.hud.close(); await look.call(ship.to_global(Vector3(0, 4.0, -60.0))); ok(p.target.get("text", "") == "Step off", "%s" % p.target); p.command("use"); ok(p.on == 0 and p.p2().distance_to(by) < 0.5 and s.players[1].on == 0, "off, beside it: %s" % p.p2().distance_to(by))
 	leave(w)
+## From the shut door to the new land: the bench in the dark, what stands in the stalls, the dove, the question with its meanings, and the white picture at the end.
+func test_flood_hold() -> void:
+	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; var f := w.feature("flood"); s.worm_cd = 1e9; s.finished = true; s.rules.plagues = false; var b := s.join(2, "Benjamin"); Stage.flood(s, 300.0, 3); s.parts.beasts.given = {lamb = ["Fluff", "A", 1]}
+	for q in [["flood", "silo"], ["beasts", "lamb"]]: var r: Dictionary = s.parts[q[0]].cargo().filter(func(c): return c.id == q[1])[0]; r.part = q[0]; r.who = "A"; s.parts.flood.rows.append(r)
+	for i in 90: if not f._id: await frames(1)
+	var hold: Hold = f.hold; ok(not hold.in_ and w.sky.dim == 1.0 and not f.busy(), "not yet"); w.hud.open("flood"); s.request(2, "ark_in", []); s.parts.flood.t = Data.FLOOD.time
+	for i in 400: if not hold.in_: await frames(1)
+	await frames(3); ok(hold.in_ and p.within and p.on == f._id and p.on > 0, "down there: %s %s" % [hold.in_, p.on]); ok(w.hud.win == null and not w.hud.main.visible and w.hud.root.visible, "no window and no signs, but room for talk"); ok(p.pos.distance_to(hold.seat(p.seat).origin) < 0.3 and absf(p.pos.y - Hold.DEEP) < 1.0, "on your bench: %s" % p.pos)
+	var o: Dictionary = w.ents.people[2]; ok(o.at.distance_to(hold.seat(b.seat).origin) < 0.3 and b.seat != p.seat, "and your friend on theirs"); ok(hold._load.get_child_count() == 2 and hold._load.get_child(1).get_child_count() == 2, "a granary, and two lambs"); ok(w.sky.dim < 0.2, "dark"); ok(not hold._dove.visible and not hold._day.visible and hold._model.get_node("bar").visible, "shut and barred")
+	ok(f.busy() and f.press() and f.guard(true), "nothing to strike here"); var yaw := p.yaw; p.yaw += 1.0; await frames(3); ok(absf(p.yaw - yaw - 1.0) < 0.01, "but you may look round"); var out := w.cam_pos(); ok(out.y < Hold.DEEP + 3.0 and out.y > Hold.DEEP + 0.5, "from there: %s" % out)
+	var fl: Flood = s.parts.flood; fl._go(Flood.LIGHT);
+	for i in 200: if not w.feature("votes").open_ or f._vows.is_empty(): await frames(1)
+	var v := w.feature("votes"); ok(v.open_ and v._rows[0].n.text == Data.COVENANTS[f._vows[0]].say and v._rows[0].names.visible, "what each of them means: %s" % v._rows[0].n.text); ok(v.asks(), "and it can be answered")
+	hold.show_at(Flood.LIGHT, Hold.COMES + 0.7); ok(hold._dove.visible and hold._dove.get_node("wing_l").visible and hold._day.visible, "she comes"); hold.show_at(Flood.LIGHT, 12.0); ok(hold._dove.visible and hold._dove.get_node("rest").visible and not hold._dove.get_node("wing_l").visible, "and sits")
+	fl.chosen = f._vows[0]; s.parts.votes.drop(Flood.VOW); fl._go(Flood.LAND); s.hush = false; f.state(fl.state()); f.t = 1.3; f.step(0.01); ok(absf(hold._model.get_node("door").rotation.x + PI * 0.5) < 0.01 and not hold._model.get_node("bar").visible, "the door has fallen"); f.t = 2.9; f.step(0.01); ok(f._lid.visible and f._lid.color.a == 1.0 and f._lid.color.v > 0.9, "all light: %s" % f._lid.color)
+	f.state({}); await frames(1); ok(not hold.in_ and not p.within and w.sky.dim == 1.0 and not f._lid.visible and not w.hud.still, "and if it were not so, everything is as it was"); Net.quiet = 0.0; leave(w)
 func test_no_rays() -> void:
 	var w := world(); var kept: int = Settings.v.rt; for q in 4: Settings.v.rt = q; Settings.apply(); await frames(2)
 	ok(is_instance_valid(w.rt), "the world goes on"); Settings.v.rt = kept; Settings.apply(); leave(w)

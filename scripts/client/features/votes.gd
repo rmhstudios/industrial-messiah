@@ -61,7 +61,7 @@ func _lay() -> void:
 		var r: Dictionary = _rows[i]; r.box.visible = i < options.size() and not i in gone and (whole or i == picked); if not r.box.visible: continue
 		var can := open_ and may; r.l.text = options[i]; r.l.add_theme_color_override("font_color", UI.AMBER if over and i == _won else UI.BONE); r.k.visible = can and picked < 0 and not Pad.on; r.h.offset_left = 6.0 if r.k.visible else (0.0 if not can else 16.0)
 		r.b.custom_minimum_size.y = 26.0 if over else 32.0; UI.faces(r.b, i == picked and not over); if not can: r.b.add_theme_stylebox_override("normal", UI.clear_box())
-		r.b.mouse_filter = Control.MOUSE_FILTER_STOP if can else Control.MOUSE_FILTER_IGNORE; r.n.text = ", ".join(_told[i]) if over else ""; r.names.visible = r.n.text != ""
+		r.b.mouse_filter = Control.MOUSE_FILTER_STOP if can else Control.MOUSE_FILTER_IGNORE; r.n.text = ", ".join(_told[i]) if over else w.feature("flood").says(key, i); r.names.visible = r.n.text != ""
 	_line.visible = not over; _pad.visible = open_ and may and Pad.on and not _back[1]; if not panel.visible: w.hud.crowded = false
 	panel.reset_size.call_deferred()
 func step(dt: float) -> void:

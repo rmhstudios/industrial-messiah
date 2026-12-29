@@ -623,7 +623,7 @@ func _jonah() -> void:
 	for q in [["front", 0.0], ["back", PI]]: cam.fov = 40.0; var d := Vector3(-sin(b.yaw + q[1]), 0, -cos(b.yaw + q[1])); cam.look_at_from_position(b.pos + d * 3.6 + Vector3.UP * 1.6, b.pos + Vector3.UP * 0.95); await step.call(0.5); await snap.call("slime_" + q[0])
 	get_tree().quit()
 ## The flood. `--sec` and `--storeys` for another moment of it, `--only far,swim` for some of its pictures. The first one has no name of its own.
-const FLOOD := {flood_rain = [300.0, 1], flood_half = [1000.0, 3], flood_hold = [1200.0, 3], flood_dove = [1200.0, 3], flood_page = [300.0, 1]}   ## seconds of rain, storeys that stand
+const FLOOD := {flood_rain = [300.0, 1], flood_half = [1000.0, 3], flood_hold = [1100.0, 3], flood_dove = [1100.0, 3], flood_land = [1100.0, 3], flood_page = [300.0, 1]}   ## seconds of rain, storeys that stand
 func _flood() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; var f: Flood = s.parts.flood; var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false); p.camera_owned = false; p.control = false; p.first_person = false; w.hud.visible = o_hud()
 	var friends: Array = [2, 3, 4, 5].map(func(i): return s.players[i]); for q in friends: w.looks[q.peer] = q.guise
@@ -658,6 +658,21 @@ func _flood() -> void:
 			for q in friends: s.request(q.peer, "ark_in", [])
 			s.request(1, "ark_in", []); p.camera_owned = true; await step.call(1.0); var x: Transform3D = w.feature("flood").ship.transform; await snap.call("seat"); p.camera_owned = false
 			await see.call("aboard", x * Vector3(5.5, 11.5, -24.0), x * Vector3(0, 4.0, -12.0), 55.0)
+		"flood_hold", "flood_dove", "flood_land":
+			s.parts.beasts.given = {lamb = ["Fluff", "Dana", 1], dove = ["Noa", "Dana", 1], ass = ["Balaam", "Ilyra", 1]}
+			for q in friends: s.request(q.peer, "ark_in", [])
+			for q in [["beasts", "lamb"], ["flood", "silo"], ["flood", "plate"], ["beasts", "ass"], ["flood", "lampstand"], ["multitude", "%s" % s.parts.multitude.cargo()[0].id if s.parts.multitude.cargo() else ""], ["flood", "labour"], ["flood", "blade2"], ["tablets", "1"], ["flood", "gear"], ["beasts", "dove"]]: s.request(2, "ark_load", q)
+			s.request(1, "ark_in", []); p.camera_owned = true; await step.call(0.5); f.t = Data.FLOOD.time; await step.call(0.8); await snap.call("close"); await step.call(4.2); var h: Hold = w.feature("flood").hold
+			if a.shot == "flood_hold":
+				await snap.call(""); p.yaw += 0.9; await step.call(0.5); await snap.call("left"); p.yaw -= 1.9; await step.call(0.5); await snap.call("right"); p.yaw += PI + 1.0; await step.call(0.5); await snap.call("back"); p.camera_owned = false
+				await see.call("all", h.transform * Vector3(0.0, 3.6, 7.0), h.transform * Vector3(0, 1.0, -3.0), 72.0)
+				for i in 8: var q: Transform3D = h.transform * (h._stalls[i] as Transform3D); await see.call("stall%d" % (i + 1), q * Vector3(0, 1.4, -2.7), q * Vector3(0, 0.7, 0), 55.0)
+				h.stow([["gift", "", "", "", "", "wisdom"], ["pilgrim", "", "", "", "", "4"], ["tablet", "", "", "", "", "1"], ["psalm", "", "", "", "", "labour"], ["building", "", "", "", "", "lampstand"], ["building", "", "", "", "", "belt2"]])
+				for i in 6: var q: Transform3D = h.transform * (h._stalls[i] as Transform3D); await see.call("more%d" % (i + 1), q * Vector3(0, 1.4, -2.7), q * Vector3(0, 0.7, 0), 55.0)
+			else:
+				p.yaw = h.rotation.y + 0.12; p.pitch = 0.0; w.hud.visible = true; f._go(Flood.LIGHT); w.feature("flood").state(f.state())
+				for q in [[2.6, "line"], [5.4, "in"], [5.8, "near"], [6.3, ""], [12.0, "vote"]]: await step.call(q[0] - w.feature("flood").t); await snap.call(q[1])
+				if a.shot == "flood_land": f.chosen = "giants"; f._go(Flood.LAND); w.feature("flood").state(f.state()); for q in [[0.5, "up"], [0.8, "door"], [1.3, "open"], [1.9, "light"], [2.6, "white"]]: await step.call(q[0] - w.feature("flood").t); await snap.call(q[1])
 		"flood_page":
 			for q in [["flood", "silo"], ["flood", "plate"], ["flood", "labour"]]: s.request(2, "ark_load", q)
 			s.request(1, "ark_in", []); for q in [2, 3]: s.request(q, "ark_in", [])

@@ -95,7 +95,7 @@ fn commit(file: &Path, dir: &Path, data: &[u8], gap: u64) -> io::Result<()> {
     if let Ok(now) = fs::read(file) {
         let t = stamp(file); let _ = fs::create_dir_all(dir);
         if unpack(&now).is_none() { let _ = fs::rename(file, dir.join(format!("{t}-damaged.sav"))); }
-        else if shelf(dir).iter().any(|x| x.0 == t && x.1 == "-keep" && fs::read(&x.2).is_ok_and(|b| b == now)) {} // there already
+        else if shelf(dir).iter().any(|x| x.0 == t && (x.1 == "-keep" || x.1 == "-first") && fs::read(&x.2).is_ok_and(|b| b == now)) {} // there already
         else if shelf(dir).iter().find(|x| x.1.is_empty()).is_none_or(|x| t >= x.0 + gap) { let _ = twin(file, &dir.join(format!("{t}.sav"))); }
     }
     swap(&tmp, file)?; thin(dir); Ok(())
@@ -208,6 +208,16 @@ mod tests {
         let now = 20_000 * 86400 + 12 * 3600; let t: Vec<u64> = (0..10_000).map(|i| now - i * 180).collect(); // 3 weeks of non-stop play
         let gone = spare(&t); let kept: Vec<_> = (0..t.len()).filter(|i| !gone.contains(i)).map(|i| (now - t[i]) / 60).collect();
         assert_eq!(kept[..4], [0, 3, 6, 9]); assert!(kept.len() <= RECENT + HOURS + DAYS); assert!(*kept.last().unwrap() > 5 * 24 * 60);
+    }
+    #[test] fn what_is_sealed_is_not_copied_again() {
+        let d = std::env::temp_dir().join(format!("messiah-sealed-{}", std::process::id())); let _ = fs::remove_dir_all(&d); let (f, all) = (d.join("w.sav"), d.join("w")); fs::create_dir_all(&all).unwrap();
+        for (n, end) in ["-first", "-keep"].iter().enumerate() {
+            fs::write(&f, pack(1, b"m", &[n as u8])).unwrap(); let t = stamp(&f); twin(&f, &all.join(format!("{t}{end}.sav"))).unwrap();
+            commit(&f, &all, &pack(1, b"m", b"later"), 0).unwrap(); assert_eq!(shelf(&all).iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), [*end]);
+            commit(&f, &all, &pack(1, b"m", b"later still"), 0).unwrap(); assert!(shelf(&all).iter().any(|x| x.1.is_empty()), "the next one is new");
+            for x in shelf(&all) { fs::remove_file(x.2).unwrap(); }
+        }
+        fs::remove_dir_all(&d).unwrap();
     }
     #[test] fn any_flipped_bit_is_noticed() {
         let b = pack(9, b"meta", b"the body of a save"); assert!(unpack(&b).is_some());

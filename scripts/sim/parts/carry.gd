@@ -8,7 +8,7 @@ const C := Data.CARRY; const NEAR := 4.0   ## NEAR: metres from the carrier with
 ## help carries them. `weary` and `count` are for every part that takes somebody's body from them for fun, so that all of them share one measure.
 var chain := {}
 var rest := {}    ## peer -> until when nobody lifts them
-var row := {}     ## peer -> [pranks one after the other, when the rest after the last one ends]. Each makes the next rest twice as long, up to C.longest, until C.forgive seconds are over in peace
+var row := {}     ## peer -> [pranks one after the other, when the rest after the last one ends]. Each makes the next rest twice as long, up to C.longest, until C.forgive seconds are over in peace. For whoever plays its clock stands still, and `rest` is what counts in the game
 var away := {}    ## who went with some of that left, by `_name` -> [until when they rest, pranks, when that rest ends]
 var blame := {}   ## peer -> [name of whoever threw, smote or set them down last, when]
 var gone := {}    ## peer who was sold -> when they come down again
@@ -45,10 +45,12 @@ func _end(k: int, from: float) -> void:
 	var l := _after(k, from); chain.erase(k); rest[k] = l[0]; if l[1]: row[k] = [l[1], l[2]]
 	if l[0] > s.time + 0.001: _rests(k)
 func _rests(k: int) -> void: s.emit.call("rests", [k, rest[k] - s.time], 0)
+## Until when they rest once no game holds it up.
+func _till(k: int) -> float: return maxf(rest.get(k, 0.0), row.get(k, [0, 0.0])[1])
 ## [until when they rest, pranks, when that rest ends] if theirs is over at `from`.
 func _after(k: int, from: float) -> Array:
-	var l: Array = row.get(k, [0, 0.0]); var had: float = rest.get(k, 0.0); if not chain.get(k, [0, 0, 0, false])[3]: return [maxf(had, from + C.rest), l[0], l[1]]
-	var till := maxf(had, from + minf(C.rest * pow(2.0, l[0]), C.longest)); return [till, l[0] + 1, till]
+	var l: Array = row.get(k, [0, 0.0]); var had := _till(k) if not s.parts.games.plays(s.players[k]) else rest.get(k, 0.0) as float; if not chain.get(k, [0, 0, 0, false])[3]: return [maxf(had, from + C.rest), l[0], l[1]]
+	var till := maxf(_till(k), from + minf(C.rest * pow(2.0, l[0]), C.longest)); return [till, l[0] + 1, till]
 ## Somebody onto a friend's shoulder. `help`: whoever has fallen, or needs it. That is no prank, so nobody refuses it, kicks or gets
 ## heavy, and it only ends by being set down.
 func lift(by: Sim.P, who: Sim.P, help := false) -> bool:
@@ -74,6 +76,9 @@ func tick(dt: float) -> void:
 		elif p.on < 0 and p.seat == 0:
 			c[2] = s.time; if s.time - c[0] > C.most - 0.001: _loose(p)
 		elif s.time - c[0] > C.most - 0.001 or s.time - c[2] > C.rest - 0.001: _end(k, c[2])
+	for k in row:
+		if s.parts.games.plays(s.players[k]): row[k][1] += dt
+		elif row[k][1] > maxf(s.time, rest.get(k, 0.0)) + 0.001: rest[k] = row[k][1]; _rests(k)   # out of the game: what was left before it
 	for k in rest.keys():
 		if s.time > rest[k] - 0.001: rest.erase(k)
 		elif rest[k] > s.time + C.rest + 0.001 and s.parts.games.plays(s.players[k]): rest[k] = s.time + C.rest; _rests(k)   # no long rest reaches into a game
@@ -97,7 +102,7 @@ func left(p: Sim.P) -> void:
 
 static func _name(p: Sim.P) -> String: return p.id if p.id != "" else p.name
 func _leave(p: Sim.P, to: Dictionary) -> void:
-	var l: Array = _after(p.peer, chain[p.peer][2]) if chain.has(p.peer) else [rest.get(p.peer, 0.0)] + row.get(p.peer, [0, 0.0])
+	var l: Array = _after(p.peer, chain[p.peer][2]) if chain.has(p.peer) else [_till(p.peer)] + row.get(p.peer, [0, 0.0])
 	if _lasts(l): to[_name(p)] = l
 func _lasts(l: Array) -> bool: return l[0] > s.time or l[1] > 0 and s.time - l[2] < C.forgive
 func second() -> void: for k in away.keys(): if not _lasts(away[k]): away.erase(k)

@@ -36,7 +36,7 @@ func _build() -> void:
 				if not ix.is_empty(): geo.append(one)
 				if not turns.is_empty(): var two := one.duplicate(); two[2] = turns.to_byte_array(); loose.append(two)
 			var name: String = n + "/" + p.name; var by := []
-			if not geo.is_empty(): fx.add_mesh(name, geo); by.append(name); if all: fx.layer[name] = 8
+			if not geo.is_empty(): fx.add_mesh(name, geo); by.append(name); if all: fx.layer[name] = 16 if kind == 32 else 8
 			if not loose.is_empty(): fx.add_mesh(name + "~", loose); fx.layer[name + "~"] = 8; by.append(name + "~")
 			_split[name] = by
 func _person() -> Array:

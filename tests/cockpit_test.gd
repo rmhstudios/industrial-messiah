@@ -1055,6 +1055,17 @@ func test_rays_beasts() -> void:
 	var r: Dictionary = await _meadow("hart"); var w: World = r.w; var p: Player = r.p; var f: Feature = r.f; var b: Beasts = r.b; b.bring("dove", p.p2() + Vector2(3, -6), 1); b.bring("lion", p.p2() + Vector2(160, 0), 1); r.see.call(1.0); w.rt._build(); w.rt._frame(); var fx: RTEffect = w.rt.fx
 	var got: Array = fx._dy.filter(func(d): return String(d[0]).begins_with("beast_")); ok(got.map(func(d): return d[0]) == ["beast_hart/body", "beast_dove/body"] and got.all(func(d): return fx.geos.has(d[0])), "both near ones: %s" % [got.map(func(d): return d[0])]); if got.is_empty(): _leave(r); w.queue_free(); return
 	var x: Transform3D = got[0][1]; var v: PackedFloat32Array = f.view.buffer(1); ok(x.origin.distance_to(f._place_of(r.id)) < 0.05 and x.basis.x.is_equal_approx(Vector3(v[0], v[4], v[8])) and x.basis.z.is_equal_approx(Vector3(v[2], v[6], v[10])), "where it is drawn: %s" % x)
+	# How much of each can throw a shadow at noon: what is higher than the sun's ray is when it begins to look for them. In the rays of a Mac, too
+	var starts := func(path: String, pat: String) -> float: var m := RegEx.create_from_string(pat).search(FileAccess.get_file_as_string(path)); return float(m.get_string(1)) if m else 9.0
+	var start: float = starts.call("res://scripts/rt/raygen.txt", "tlas, f, LOW, 0, 0, 0, o \\+ n \\* bias, ([0-9.]+)"); ok(start == starts.call("res://native/src/mac_rays.metal", "blocked\\(LOW, o \\+ n \\* bias, d, ([0-9.]+)f"), "the same on a Mac: %.2f" % start); var up: float = Data.sun_dir(0.5).y; var low := {}
+	for k: String in Data.BEASTS:
+		var vs := PackedVector3Array(); for m in Mats.model("beast_" + k): for i in m.mesh.get_surface_count(): vs.append_array(m.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+		var top := 0.0; for v3 in vs: top = maxf(top, v3.y)
+		var from_: float = start if fx.layer.get("beast_%s/body" % k, 1) == 16 else 0.7; low[k] = snappedf(1.0 - from_ * up / top, 0.01)
+	ok(low.lamb > 0.5 and low.fox > 0.5 and low.hare > 0.4 and low.raven > 0.2 and low.hart > 0.8, "the part of its height that throws a shadow at noon: %s" % low)
+	# One that lies: its copy, which stands, goes down with it
+	var g: Vector2 = p.p2() + Vector2(2, -5); for i in 16: f.swift(Stage.beasts(i * 0.1, [["lamb", g, 0.0, 4 if i > 2 else 0, 0.0, 0.0]])); f.step(0.1)
+	var l: Array = f.bodies(p.pos, 120.0).filter(func(q): return q[0] == "beast_lamb"); var deep: float = f.view.buffer(0)[7] - l[0][1].origin.y if l else -1.0; ok(deep > 0.22 and deep < 0.28, "the copy of one that lies: %.2f m lower" % deep)
 	p.within = true; f.step(0.0); w.rt._frame(); ok(not fx._dy.any(func(d): return String(d[0]).begins_with("beast_")), "none while you see the inside of a serpent"); p.within = false; ok(f._mms.all(func(m): return m.custom_aabb.has_volume()), "drawn wherever they are, though unused places lie in the middle of the world"); _leave(r); w.queue_free(); await get_tree().process_frame
 ## The dove shows manna, the hart lends its legs, a blow scares.
 func test_beast_helps() -> void:

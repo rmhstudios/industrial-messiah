@@ -13,16 +13,23 @@ func setup(terrain: Terrain, spice: SpiceField) -> void:
 	t = terrain; mat.shader = load("res://shaders/sand.gdshader")
 	for k in [["noise_t", "noise"], ["sand_t", "sand"], ["sand_n", "sand_n"], ["cliff_t", "cliff"], ["cliff_n", "cliff_n"], ["rock_t", "rock"], ["rock_n", "rock_n"], ["ripple_t", "ripple"], ["pan_t", "pan"], ["pan_n", "pan_n"], ["grass_c", "grass_c"], ["grass_n", "grass_n"], ["moss_c", "moss_c"], ["moss_n", "moss_n"]]: mat.set_shader_parameter(k[0], Mats.tex(k[1]))
 	set_spice(spice); track_tex = _layers(64, NativeTraffic.TILE, 0); mat.set_shader_parameter("track_t", track_tex)
-	var at := PackedInt32Array(); for j in SIDE: for i in SIDE: at.append_array([i * CHUNK, j * CHUNK])
-	var gi := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGBAH, t.nat.ground(t.seed)); gi.generate_mipmaps(); mat.set_shader_parameter("ground_t", ImageTexture.create_from_image(gi)); mat.set_shader_parameter("sunlit_t", ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_RG8, t.nat.sunlit())))
-	var tall: PackedFloat32Array = t.nat.relief(at, CHUNK); var made := []; for l in LEVELS: made.append(t.nat.chunks(at, CHUNK >> l, 1 << l))
-	for j in SIDE: for i in SIDE:
-		var m := MeshInstance3D.new(); m.position = Vector3(i * 128.0 - 1024.0, 0, j * 128.0 - 1024.0); m.material_override = mat; var meshes := []
-		for l in LEVELS: var a := ArrayMesh.new(); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[l][j * SIDE + i]); meshes.append(a)
-		add_child(m); chunks.append([m, meshes])
-	near.setup(tall, SIDE)
+	var made := _made(); mat.set_shader_parameter("ground_t", made.ground); mat.set_shader_parameter("sunlit_t", made.sunlit)
+	for j in SIDE: for i in SIDE: var m := MeshInstance3D.new(); m.position = Vector3(i * 128.0 - 1024.0, 0, j * 128.0 - 1024.0); m.material_override = mat; add_child(m); chunks.append([m, made.meshes[j * SIDE + i]])
+	near.setup(made.tall, SIDE)
 	var far := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(16000, 16000); far.mesh = pm; far.position.y = -14.0; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.10, 0.13, 0.07); fm.roughness = 1.0; far.material_override = fm; far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far)
 	_scatter(); Settings.changed.connect(_opts); _opts()
+
+## What is the same for everyone who stands on this planet, and most of the work of a new world: its shape, what covers it and where the sun
+## reaches. `kept` is for tests, which stand on the same one a hundred times: seed -> that. The game leaves it null and holds nothing of a planet you have left.
+static var kept: Variant = null
+func _made() -> Dictionary:
+	if kept != null and kept.has(t.seed): return kept[t.seed]
+	var at := PackedInt32Array(); for j in SIDE: for i in SIDE: at.append_array([i * CHUNK, j * CHUNK])
+	var gi := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGBAH, t.nat.ground(t.seed)); gi.generate_mipmaps(); var sun := Image.create_from_data(512, 512, false, Image.FORMAT_RG8, t.nat.sunlit())
+	var levels := []; for l in LEVELS: levels.append(t.nat.chunks(at, CHUNK >> l, 1 << l))
+	var meshes := []; for i in SIDE * SIDE: meshes.append(range(LEVELS).map(func(l): var a := ArrayMesh.new(); a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, levels[l][i]); return a))
+	var d := {ground = ImageTexture.create_from_image(gi), sunlit = ImageTexture.create_from_image(sun), tall = t.nat.relief(at, CHUNK), meshes = meshes}; if kept != null: kept[t.seed] = d
+	return d
 
 ## Stones, dry scrub, bones, and the sand that blows off crests. [model, seen from how far, setting that thins it out]
 const LYING := [["stones", 150.0, "scatter"], ["scrub", 240.0, "scatter"], ["ribs", 800.0, ""], ["", 420.0, "particles"]]

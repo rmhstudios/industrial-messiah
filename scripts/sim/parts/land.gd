@@ -60,7 +60,7 @@ func pilgrims() -> int:
 static func house(life: float) -> int: return roundi(10.0 * (1.0 - (1.0 - D.pilgrims) * NativeLand.dry(life)))
 func _count(say := true) -> void:
 	var l: Array = s.fac.of("shrine"); if l.is_empty(): return
-	var n := pilgrims(); if n != s._pil: s._count_buildings()
+	var n := pilgrims(); if n + s.parts.multitude.home != s._pil: s._count_buildings()
 	if n < l.size() * 10 and say and not away: away = true; s.toast("Some pilgrims stay away from withered land. An olive grove near the shrine brings them back")
 
 # ---------------------------------------------------------------- thorns

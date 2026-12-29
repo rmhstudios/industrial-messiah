@@ -43,7 +43,7 @@ impl Dice {
     fn at(seed: i64, x: i64, z: i64) -> Self { let mut h = (seed as u32).wrapping_mul(0x9e37_79b9) ^ (x as u32).wrapping_mul(0x27d4_eb2d) ^ (z as u32).wrapping_mul(0x1656_67b1); h = (h ^ (h >> 15)).wrapping_mul(0x85eb_ca77); Dice((h ^ (h >> 13)) | 1) }
     fn roll(&mut self) -> f32 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 17; self.0 ^= self.0 << 5; (self.0 >> 8) as f32 / 16_777_216.0 }
 }
-fn half(v: f32) -> [u8; 2] {
+pub fn half(v: f32) -> [u8; 2] {
     let b = v.to_bits(); let s = (b >> 16 & 0x8000) as u16; let e = (b >> 23 & 0xff) as i32 - 112; let m = b & 0x7f_ffff;
     (if e <= 0 { s } else { s | (((e as u32) << 10) + ((m + 0x1000) >> 13)).min(0x7bff) as u16 }).to_le_bytes()
 }

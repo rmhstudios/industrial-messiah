@@ -24,6 +24,13 @@ static func rich(s: Sim, level := 9, hub := true) -> void:
 ## A finished world with full stores and nothing on the way, for --flood: the crew has only to say yes at the table.
 static func last_day(s: Sim) -> void:
 	rich(s, Data.PROPHECIES.size() - 1); home(s); s.finished = true; s.rules.plagues = false; s.psalms = {labour = 4}; for k in Data.ITEMS: s.storage[k] = 5000
+## So many shrines round a place, as close as their pilgrims leave each other room. The machines feel no more than fifty of them, seen are all.
+static func shrines(s: Sim, n: int, mid := Vector2i(0, 40), gap := 8.0) -> void:
+	var l: Array[Vector2i] = []
+	for i in 6000:
+		if l.size() >= n: break
+		var t := mid + Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 1.1); if s.fac.can_place("shrine", t) == "" and l.all(func(q): return Vector2(q - t).length() >= gap): s.fac.add("shrine", t, 0); l.append(t)
+	s._count_buildings()
 ## What a player has built: the shack, then rooms on one slab around a yard.
 static func home(s: Sim, rooms := 5) -> void:
 	put(s, "shack", Vector2i(-2, -2), 2); put(s, "mast", Vector2i(-6, 2))

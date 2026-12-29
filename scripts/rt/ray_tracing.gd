@@ -20,7 +20,7 @@ func _build() -> void:
 	fx.add_mesh("terrain", [[t[0], t[1], t[2], sand, 1.0, Color.BLACK, 0.0, 1]]); fx.mats.append([rock, 1.0, Color.BLACK, 0.0, 1, 0, 0]); fx.add_mesh("person/", [_person()])
 	var moving := func(m: ShaderMaterial, kind: int) -> bool: var form = m.get_shader_parameter("form"); return not kind in STILL or (form != null and int(form) in [1, 2, 3])
 	for f in ResourceLoader.list_directory("res://assets/models"):
-		var n := f.get_basename(); if not f.ends_with(".glb") or n in ["worker", "trooper", "champion"]: continue
+		var n := f.get_basename(); if not f.ends_with(".glb") or n in ["worker", "trooper", "champion", "pilgrim", "pilgrim_far", "pilgrim_shade"]: continue
 		var parts := Mats.model(n); known[n] = true
 		for p in parts:
 			var geo := []; var loose := []; var kind: int = Mats.ANIM.get(n + "/" + p.name, 0); var all := false; for i in p.mesh.get_surface_count():
@@ -59,6 +59,7 @@ func _frame() -> void:
 	var beasts: Feature = w.feature("beasts"); if beasts: for q in beasts.bodies(c, 120.0): for p in Mats.model(q[0]): dyn.append([q[0] + "/" + p.name, q[1] * p.xf])
 	if w.ents.worm_mm.visible: for x: Transform3D in w.ents.worms.rings(): if x.origin.distance_to(c) < 500.0: for p in Mats.model("serpent_seg"): dyn.append(["serpent_seg/" + p.name, x * p.xf])
 	for id in w.ents.people: var p: Dictionary = w.ents.people[id]; if id != w.my_id and p.has("at") and p.at.distance_to(c) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, p.yaw), p.at)])
+	var many: Feature = w.feature("multitude"); if many: for x: Transform3D in many.bodies(c): dyn.append(["person/", x])
 	var me := w.player; if me.vehicle == 0 and not me.dead: dyn.append(["person/", Transform3D(Basis(Vector3.UP, me.body_yaw), me.pos)])
 	var cm := get_viewport().get_camera_3d(); fx.near_far = Vector2(cm.near, cm.far); fx.submit(_cells, names, dyn, w.sky)
 func _node(out: Array, model: String, n: Node3D) -> void:

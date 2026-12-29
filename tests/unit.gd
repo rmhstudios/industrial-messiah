@@ -3665,6 +3665,7 @@ func test_plague_head() -> void:
 	s.request(1, "frog_head", [2]); ok(head.call() and not s.parts.carry.chain.has(2), "there it sits, and holds nobody up"); ok(toasts_(said) == ["A set a frog upon the head of B."] and told_(said, "toast")[0][2] == 0, "said by name: %s" % [toasts_(said)]); ok(q.state().n == 13 and told_(said, "frogs")[-1][1].any(func(e): return e[2] == 2 and e[3]), "answered at once")
 	take.call(); b.pos = p.pos + Vector3(2, 0, 0); s.request(1, "frog_head", [2]); ok(q.heads.size() == 1 and q.frogs.any(func(e): return e.by == 1), "one is enough"); p.pos = s.terrain.at(Vector2(0, 30)); s.request(1, "frog_free", [])
 	run(s, 59.0); ok(head.call(), "a minute"); run(s, 1.2); ok(not head.call() and told_(said, "frogs")[-1][1].all(func(e): return not e[3]) and q.state().n == 13, "then it is gone for good")
+	take.call(); b.pos = p.pos + Vector3(2, 0, 0); s.request(1, "frog_head", [2]); said.clear(); s.leave(2); var l := told_(said, "frogs"); ok(l.size() > 0 and l[-1][2] == 0 and l[-1][1].size() == q.frogs.size() and l[-1][1].all(func(e): return not e[3]), "who leaves takes it along, and everybody is told: %d" % l.size()); b = s.join(2, "B"); b.fair = true
 	for why: String in ["fair", "fallen", "rule", "plague"]:
 		take.call(); b.pos = p.pos + Vector3(2, 0, 0); s.request(1, "frog_head", [2]); ok(head.call(), why)
 		match why:

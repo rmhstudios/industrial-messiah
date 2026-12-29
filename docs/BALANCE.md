@@ -136,7 +136,7 @@ Two have other numbers than they were given at first. *Swords into plowshares* t
 
 One row plays alone with `tests/balance_sim.gd -- 1 players=4 reserve=3.4 covenant=swords`. `gold=38000` is what they bring along, `storms=1` lets the bot feel storms, which it leaves out elsewhere (hardly any difference), and any key of `MODS` overrides that of the covenant: `price=0.8`.
 
-The 60 minutes that no early wait may pass do not count here: whoever makes a covenant has stayed already. What the model believes and does not measure: raids take 6 % of everybody's time from rank 3 on (`RAIDS`, from the length of the fights in `tests/raid.sh`) and leave half of the income beside the market (`SALVAGE`), old serpents that roam cost 2 % (`HUNTED`). It does not play the narrow way with chariots, it only pays more for streams.
+The 60 minutes that no early wait may pass do not count here: whoever makes a covenant has stayed already. What the model believes and does not measure: raids take 6 % of everybody's time from rank 3 on (`RAIDS`, from the length of the fights in `tests/raid.sh`) and leave half of the income beside the market (`SALVAGE`), old serpents that roam cost 2 % (`HUNTED`). Of what *Giants in the earth* gives it knows only the scales it breeds itself, late and few, and none from the serpents that roam: the 1 % in the table is what they cost, not what they bring. It does not play the narrow way with chariots, it only pays more for streams.
 
 ## Defence
 

@@ -165,6 +165,9 @@ func _said(r: int) -> void:
 ## Raise it by hand when a message changes, comes or goes and `Sim.PARTS` stays the same. Several builds can carry one version number, and two that
 ## speak differently must not play together: the older one would miss buildings without a word.
 const WIRE := 2
+## Godot numbers the functions behind `@rpc` by the alphabet, and only the number is sent. So a new one needs a name that sorts behind `_voice`: in front
+## of `_hello` or `_msg` it moves their numbers, and an older game and this one can no longer tell each other why they do not fit. The guest would wait for
+## ever. Nor may any of the older ones go or be renamed. See `test_calls`.
 ## What this build can do, as a short word. In the order of the alphabet: the keys are StringNames, and those sort by where they lie in memory.
 static func build() -> String: var k := PackedStringArray(Sim.PARTS.keys()); k.sort(); return ("%d %s" % [WIRE, " ".join(k)]).md5_text().left(8)
 const OTHER := "You and the host both have %s, but not the same build of it. Both should get the newest one" % Data.VERSION
@@ -204,7 +207,7 @@ func _welcome(id: int, name: String, id_: Variant = "") -> void:
 	sim.join(id, name, who_); ready_peers[id] = true; _greet(id, false)
 ## over: they come from the garden before this one, on the same line, see `pass_on`.
 func _greet(id: int, over: bool) -> void:
-	_stands.erase(id); _told = {}; _busy = PackedInt32Array()   # from here on everything anew, for whoever has only the welcome
+	_stands.erase(id); _told = {}; _busy = [-1]   # from here on everything anew, for whoever has only the welcome. No machine has this number, so also that none works
 	var p: Sim.P = sim.players[id]; p.fair = false; if not over or Time.get_ticks_msec() - p.heard < SILENT: p.heard = Time.get_ticks_msec() + LOADING   # whose game had crashed by then does not become a stranger when they come back
 	var w := sim.welcome(id); w.you = id; w.pos = p.pos; w.over = over; _emit("welcome", w, id); if online: _emit("party", party, id)   # fair: until their own word on pranks is here, which their world sends when it stands
 
@@ -315,16 +318,16 @@ var _box := PackedByteArray(); var _boxed := []; var _after := []   ## the guest
 func _next(id: int) -> void:
 	var l: Array = _load.get(id, []); if l.is_empty() or not _alive(id): return
 	var b: PackedByteArray = l[0]; var i: int = l[2]; l[2] = i + PIECE; l[3].append(Time.get_ticks_msec()); if l[2] >= b.size(): _load.erase(id)
-	_piece.rpc_id(id, i, b.size(), l[1], b.slice(i, i + PIECE))
-@rpc("any_peer", "reliable") func _got() -> void:
+	_world_piece.rpc_id(id, i, b.size(), l[1], b.slice(i, i + PIECE))
+@rpc("any_peer", "reliable") func _world_got() -> void:
 	var id := multiplayer.get_remote_sender_id(); if sim == null or not sim.players.has(id) or not _load.has(id): return
 	var l: Array = _load[id]; if l[3].is_empty(): return
 	var t := Time.get_ticks_msec(); var p: Sim.P = sim.players[id]; if p.heard > t: p.heard = t + LOADING
 	var took: int = t - l[3].pop_front(); l[4] = mini(l[4], took); _next(id); if took < l[4] + SLOWER: _next(id)
-@rpc("authority", "reliable") func _piece(at: int, whole: int, n: int, b: PackedByteArray) -> void:
+@rpc("authority", "reliable") func _world_piece(at: int, whole: int, n: int, b: PackedByteArray) -> void:
 	if at == 0: _box = PackedByteArray(); _boxed = [whole, n]; _after = []   # another world before the last one was all here: nobody will see that one
 	if _boxed.is_empty(): return
-	_word(); _box.append_array(b); _got.rpc_id(1); if _box.size() < _boxed[0]: return
+	_word(); _box.append_array(b); _world_got.rpc_id(1); if _box.size() < _boxed[0]: return
 	var c := _box; var k := _boxed; var l := _after; _box = PackedByteArray(); _boxed = []; _after = []; _zip(c, k[1])
 	for q in l: if _linked(): _msg(q[0], q[1])
 ## The state of the world: all of it once after somebody came, then only what has changed since the last time, as `since`. It comes in order and

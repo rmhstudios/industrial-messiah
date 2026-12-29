@@ -240,9 +240,10 @@ func test_trust() -> void:
 
 ## Every byte of a row is 2 kbit/s for each guest of a full crew, and 8 guests on 256 kbit/s each have to fit with a late world around them.
 func test_wire_slim() -> void:
-	var s := sim(); for i in 8: var p := s.join(1000000000 + i, "P%d" % i); p.pos = Vector3(-1200.123 + i, 38.5, 933.77); p.yaw = -3.0; p.look = 3.1; p.stamp = 36000.3 + i
+	var s := sim(); for i in 8: var p := s.join(1000000000 + i, "P%d" % i); p.pos = Vector3(-1200.123 + i, 38.5, 933.77); p.yaw = -3.0; p.look = 3.1; p.pitch = 1.5 - i * 0.4; p.stamp = 36000.3 + i
 	var b := Wire.pack_people(s.player_snapshot()); ok(b.size() <= 8 * 24 + 1, "eight who walk are %d bytes" % b.size()); var r := Wire.unpack_people(b)
-	for i in 8: ok(r[i][0] == 1000000000 + i and r[i][1].distance_to(Vector3(-1200.123 + i, 38.5, 933.77)) < 0.001 and absf(r[i][9] - 36000.3 - i) < 0.0002 and absf(r[i][2] + 3.0) < 0.001 and absf(r[i][12] - 3.1) < 0.001, "each as they were: %s" % [r[i]])
+	for i in 8: ok(r[i][0] == 1000000000 + i and r[i][1].distance_to(Vector3(-1200.123 + i, 38.5, 933.77)) < 0.001 and absf(r[i][9] - 36000.3 - i) < 0.0002 and absf(r[i][2] + 3.0) < 0.001 and absf(r[i][12] - 3.1) < 0.001 and absf(r[i][3] - 1.5 + i * 0.4) < 0.01, "each as they were: %s" % [r[i]])
+	ok(Wire.KINDS.size() <= 16 and Wire.STATES.size() <= 64 and Wire.SUBS.size() <= 256, "one more than fits would spoil the rest of its row: %d kinds, %d states, %d of them" % [Wire.KINDS.size(), Wire.STATES.size(), Wire.SUBS.size()])
 	for i in 40: var e := s.spawn("enemy", Vector2(420.5 + i, -300.25), "raider"); e.state = "walk"; e.house = i % 4
 	var l := Wire.pack_ents(1.0, s.ent_snapshot()); ok(l.size() == 1 and l[0].size() <= 40 * 18 + 11, "forty raiders are %d bytes in %d" % [l[0].size(), l.size()])
 	for i in 300: var h := s.spawn("harvester", Vector2(i, 7)); h.driver = 2000000000 + i; h.hopper = 12.5; h.lift = 0.5; h.house = 3

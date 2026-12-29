@@ -82,6 +82,8 @@ static func _tiles(c: Vector2, turn: float) -> Rect2i: var n: Vector2i = A.size 
 func gap(q: Vector2) -> float: return ((q - at).abs() - (Vector2(LONG, WIDE) if yaw != 0.0 else Vector2(WIDE, LONG))).max(Vector2.ZERO).length()
 func _aboard(p: Sim.P) -> bool: return ark > 0 and p.on == ark
 func safe(p: Sim.P) -> bool: return _aboard(p)
+## Behind the shut door nobody gets up any more.
+func keeps(p: Sim.P) -> bool: return phase > RAIN and _aboard(p)
 ## [middle, yaw] of the free rock nearest to home. If there is none, of the place near home with the least on it, which `_lay` clears. [] if there is no even rock at all.
 func _keel() -> Array:
 	var h := Vector2i((s.home() / Data.TILE).floor()); var no := _obstacles(); var best := []; var least := INF

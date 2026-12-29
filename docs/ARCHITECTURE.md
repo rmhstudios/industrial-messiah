@@ -227,7 +227,7 @@ The part `flood` ends a finished world and makes the next one. At the table by t
 
 - The water rises by the client's own clock from the same `Data.flood_level`, a `state` only puts that right. `Factory.water` is `-INF` without a flood, and everything that has to do with water asks for that first.
 - What you hand over, load or shut is shown at once and laid over what the host says for 2 s (`_mine`).
-- Everything in the hold follows from `phase` and `t` alone (`Hold.show_at`), so whoever joins there sees the same dove in the same place. While `hud.still` is set only chat, notices and the vote are on screen.
+- Everything in the hold follows from `phase` and `t` alone (`Hold.show_at`), so whoever joins there sees the same dove in the same place. From the moment the door falls to, `hud.still` leaves only chat, notices, the vote and the pause menu on screen, and `Player.shut` takes every key that would do something or get up. The host refuses `leave_seat` as well (`Flood.keeps`). Whoever joins now is seated by `held` a second later.
 - At the end the light fills the picture before the crossing takes its last one, so its cover begins in the same white.
 
 ## Golden tracks

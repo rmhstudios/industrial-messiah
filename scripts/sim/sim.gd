@@ -431,7 +431,7 @@ func request(peer: int, act: String, a: Array) -> void:
 					e.driver = peer; e.state = "ride"; e.t = 0.0; p.worm = e.id; p.vehicle = 0; p.steer = Vector3(e.pos.x, 0.0, e.pos.y); p.steer_yaw = e.yaw; emit.call("ride", [e.id, e.id], peer); ach("worm_ride", peer); stats.rides = stats.get("rides", 0) + 1; happen("worm_ridden", p.name); break
 			if p.worm == 0 and a.size() > 0: emit.call("ride", [0, a[0]], peer)
 		"dismount": _dismount(p)
-		"leave_seat": if p.on > 0 and not in_belly(p): let_go(p)
+		"leave_seat": if p.on > 0 and not in_belly(p) and not parts.flood.keeps(p): let_go(p)
 		"seated": _held(p)
 		"thump" when calm(): toast(HUSH, "info", peer)
 		"thump":

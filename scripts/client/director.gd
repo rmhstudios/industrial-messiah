@@ -640,6 +640,8 @@ func _flood() -> void:
 	var side := Vector2.from_angle(-f.yaw); var long := side.orthogonal(); var on := func(q: Vector2, up: float) -> Vector3: var h := maxf(w.terrain.height(q.x, q.y), w.fac.water); return Vector3(q.x, h + up, q.y)
 	for i in friends.size(): friends[i].pos = on.call(f.at + side * 10.0 + long * (i * 3.0 - 4.0), 0.0)
 	p.pos = on.call(f.at + side * 16.0, 0.0); await step.call(1.5)
+	RenderingServer.render_loop_enabled = false; while not w.figs.dressed(): await get_tree().process_frame; for q in friends: q.stamp = s.time   # or somebody changes clothes between two pictures
+	RenderingServer.render_loop_enabled = true; await step.call(0.2)
 	match a.shot:
 		"flood_rain", "flood_half":
 			var home := s.home(); var shore := _shore_of(home)
@@ -647,7 +649,7 @@ func _flood() -> void:
 			if a.shot == "flood_half": for i in friends.size(): friends[i].pos.y = w.fac.water - Data.FLOOD.eyes; friends[i].anim = Figures.SWIM
 			await step.call(1.0)
 			await see.call("", on.call(home + Vector2(16, 26), 3.2), on.call(home + Vector2(-4, -6), 1.5))
-			await see.call("bank", on.call(shore, 1.7), on.call(shore + (shore - home).normalized() * (14.0 if a.shot == "flood_rain" else -14.0), 0.0))
+			var out_ := _off_shore(shore); await see.call("bank", on.call(shore + out_ * 9.0 + out_.orthogonal() * 5.0, 2.6), on.call(shore - out_ * 5.0, 0.3))
 			await see.call("above", on.call(shore, 26.0), on.call(shore + (shore - home).normalized() * 10.0, 0.0))
 			await see.call("far", on.call(home + Vector2(30, 80), 14.0), on.call(home, 2.0))
 			await see.call("ark", on.call(f.at - side * 33.0 + long * 20.0, 6.0), on.call(f.at, 4.0))
@@ -670,7 +672,7 @@ func _flood() -> void:
 				h.stow([["gift", "", "", "", "", "wisdom"], ["pilgrim", "", "", "", "", "4"], ["tablet", "", "", "", "", "1"], ["psalm", "", "", "", "", "labour"], ["building", "", "", "", "", "lampstand"], ["building", "", "", "", "", "belt2"]])
 				for i in 6: var q: Transform3D = h.transform * (h._stalls[i] as Transform3D); await see.call("more%d" % (i + 1), q * Vector3(0, 1.4, -2.7), q * Vector3(0, 0.7, 0), 55.0)
 			else:
-				p.yaw = h.rotation.y + 0.12; p.pitch = 0.0; w.hud.visible = true; f._go(Flood.LIGHT); w.feature("flood").state(f.state())
+				p.yaw = h.first_look(p.seat); p.pitch = 0.0; w.hud.visible = true; f._go(Flood.LIGHT); w.feature("flood").state(f.state())
 				for q in [[2.6, "line"], [5.4, "in"], [5.8, "near"], [6.3, ""], [12.0, "vote"]]: await step.call(q[0] - w.feature("flood").t); await snap.call(q[1])
 				if a.shot == "flood_land": f.chosen = "giants"; f._go(Flood.LAND); w.feature("flood").state(f.state()); for q in [[0.5, "up"], [0.8, "door"], [1.3, "open"], [1.9, "light"], [2.6, "white"]]: await step.call(q[0] - w.feature("flood").t); await snap.call(q[1])
 		"flood_page":
@@ -682,6 +684,10 @@ func _flood() -> void:
 func _shore_of(home: Vector2) -> Vector2:
 	for i in 40000: var q := home + Vector2.from_angle(i * 2.4) * sqrt(i) * 1.5; var y := w.terrain.height(q.x, q.y); if y > w.fac.water + 0.2 and y < w.fac.water + 0.9: return q
 	return home
+## The way the water lies from there.
+func _off_shore(q: Vector2) -> Vector2:
+	var r := Vector2.ZERO; for i in 16: var o := Vector2.from_angle(i * TAU / 16.0); r += o * (w.terrain.height(q.x, q.y) - w.terrain.height(q.x + o.x * 8.0, q.y + o.y * 8.0))
+	return r.normalized()
 ## `--shot linen`: a fallen friend on the grass, on your shoulder, called forth beside a bed, in linen from all sides, and yourself as a body from above. `--who 3,8`, `--only`.
 func _linen() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; var c := _flat(s); var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false); var who := String(a.get("who", "3,8")).split_floats(","); s.worm_cd = 1e9; s.raid_t = 1e9; var f := w.feature("lazarus"); var me: Sim.P = s.players[w.my_id]

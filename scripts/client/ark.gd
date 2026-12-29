@@ -37,7 +37,7 @@ func swim(dt: float, water: float) -> void:
 	if not visible: return
 	_t += dt; afloat = maxf(0.0, water - A.draft - floor_); var k := smoothstep(0.0, 0.6, afloat)
 	position.y = floor_ + afloat + sin(_t * 0.8) * 0.07 * k; basis = Basis(Vector3.UP, yaw) * Basis.from_euler(Vector3(sin(_t * 0.53) * 0.006, 0.0, sin(_t * 0.71) * 0.014) * k)
-	var ramp: Node3D = _stages[stage].get_node_or_null("ramp"); if ramp: ramp.rotation.z = lerpf(0.0, 0.42, smoothstep(0.05, 0.6, afloat)); ramp.visible = afloat < 0.7
+	var ramp: Node3D = _stages[stage].get_node_or_null("ramp"); if ramp: ramp.rotation.z = lerpf(0.0, 0.42, smoothstep(0.05, 0.6, afloat))   # drawn up level once she floats. From then on one comes aboard out of the water
 	for l in _lamps: l.light_energy = 1.4 * w.sky.dark
 func bobs() -> float: return smoothstep(0.0, 0.6, afloat)
 func seat(i: int) -> Transform3D: return transform * (_seats[maxi(stage, 0)][i % 8] as Transform3D) if visible else Transform3D(Basis(), w.player.pos)

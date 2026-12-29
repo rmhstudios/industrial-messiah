@@ -16,7 +16,7 @@ func aim(_o: Vector3, _dir: Vector3) -> Dictionary:
 	var best := {}; var least := INF
 	for e: Dictionary in w.ents.view.values():
 		if e.driver == 0 or e.driver == w.my_id or seats(e) == 0: continue
-		var far := _far(e); if far < least and place(e) >= 0: least = far; best = {use = "along", id = e.id, text = "Ride along"}
+		var far := _far(e); if far < least and not _drowned(e) and place(e) >= 0: least = far; best = {use = "along", id = e.id, text = "Ride along"}
 	return best
 static func seats(e: Dictionary) -> int: return 0 if e.sub in Data.LENT else V.seats.get(e.sub if Data.GIANTS.has(e.sub) else e.kind, 0)
 ## Metres to where one gets on, or INF.
@@ -26,6 +26,8 @@ func _far(e: Dictionary) -> float:
 		if e.state != "ride" or e.spd > V.slow or not w.ents.worms.known(e.id): return INF
 		var r: Vector3 = w.ents.worms.back(e.id, EntView.RING).origin; var far := Vector2(r.x, r.z).distance_to(at); return far if far < V.flank else INF
 	var up: float = e.x - w.player.pos.y if e.kind in Data.FLIES else w.ents.high(e); var gap := w.ents.gap(e, at); return gap if gap < V.near and up < V.high and not w.ents.aloft(e) else INF
+## Do its seats lie under water? As Sim.swamped sees it.
+func _drowned(e: Dictionary) -> bool: return w.fac.water > -INF and e.kind != "worm" and (e.x if e.kind in Data.FLIES else w.ents.ground(e.pos)) + 1.5 < w.fac.water
 ## The first place nobody has, or -1.
 func place(e: Dictionary) -> int:
 	var taken := w.ents.people.values().filter(func(p): return p.on == e.id).map(func(p): return p.seat)
@@ -165,7 +167,8 @@ func reach(dt: float) -> void:
 	elif p.vel.y < v.y:
 		var f := _under(at); if (Deck.on_top(at) or s > 0.0) and at.y < f + 2.0 and at.y > f - (1.5 if Deck.on_top(at) else 0.6): _board(e, at, 0.0, v)
 func _board(e: Dictionary, at: Vector3, low: float, v: Vector3) -> void:
-	var p := w.player; q = at; _up = e.id; _low = maxf(0.0, low); p.vel -= v; p.tread(e.id, "deck_on", [e.id, at])
+	var p := w.player; if (_is * at).y < w.fac.water - Data.FLOOD.swim: return   # one swims over it
+	q = at; _up = e.id; _low = maxf(0.0, low); p.vel -= v; p.tread(e.id, "deck_on", [e.id, at])
 ## Over the edge or off the last step: in the world again, as fast as you were on the hull and it under you.
 func _leave() -> void:
 	var p := w.player; var v := drift(); p.vel += v; _up = 0; _low = 0.0; p.grounded = p.vel.y <= v.y + 0.1 and p.pos.y - p.surface(p.pos)[0] < 0.45; if p.grounded: p.vel.y = 0.0

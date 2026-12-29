@@ -5142,6 +5142,19 @@ func under(covenant: String, seed := 5) -> Sim:
 	for t in Data.TECHS: s.techs[t] = true
 	s.raid_t = 1e9; s.storm_t = 1e9; s.rogue_t = 1e9; s.contract_t = 1e9; s.rules.plagues = false; s.join(1, "A"); return s
 
+## What the player sees of it, as far as it can be told without a picture.
+func test_swim() -> void:
+	ok(Flood.swims(1.3, false) and not Flood.swims(1.2, false), "off your feet"); ok(Flood.swims(1.2, true) and not Flood.swims(1.0, true), "on them again"); ok(not Flood.swims(-INF, true), "no flood")
+	var gd := FileAccess.get_file_as_string("res://scripts/client/figures.gd"); var rs := FileAccess.get_file_as_string("res://native/src/figures.rs"); var row: String = Array(gd.split("\n")).filter(func(q): return "IDLE = 0" in q)[0]; var n := -1; var poses := {}
+	for q in row.get_slice("{", 1).get_slice("}", 0).split(","): n = int(q.get_slice("=", 1)) if "=" in q else n + 1; ok(not poses.has(n), "%d twice" % n); poses[n] = q.get_slice("=", 0).strip_edges()
+	var swim: Variant = poses.find_key("SWIM"); ok(swim is int and swim > 25 and swim <= 31, "a number that fits into five bits: %s" % [swim]); ok(("const SWIM: i32 = %s;" % [swim]) in rs, "the same one where it is posed")
+	var s := laden(); for k in Beasts.KINDS: s.parts.beasts.given[k] = [k, "A", 1]
+	for k in Data.FRUIT.gifts: s.parts.fruit.eaten[k] = 1
+	for k in Data.ITEMS: s.storage[k] = 90000
+	s.gear = {A = Data.GEAR.keys()}; var seen := {}; for p: Part in s.parts.values(): for r in p.cargo(): seen[r.icon] = true
+	for i in seen: ok(Data.ITEMS.has(i) or FileAccess.file_exists("res://assets/icons/%s.png" % i), "a picture of %s" % i)   # goods are drawn by UI.Chip
+	ok(seen.size() > 30, "%d of them" % seen.size())
+
 func test_cargo() -> void:
 	var s := laden(); var f: Flood = s.parts.flood; var told := []; s.emit = func(m, d, _p = 0): if m == "ark_list": told.append(d[0])
 	s.request(1, "ark_list", []); var kinds := {}; var ids := {}; for r in told[0]: kinds[r[1]] = kinds.get(r[1], 0) + 1; ids[r[0] + "." + r[2]] = true; ok(r.size() == 5 and r.all(func(x): return x is String), "part, kind, id, name, icon: %s" % [r])

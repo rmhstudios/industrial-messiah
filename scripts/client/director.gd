@@ -84,9 +84,11 @@ static func prepare(o: Dictionary) -> void:
 	if n == "ui": s.spawn("harvester", Vector2(30, 300)); s.spawn("airlifter", Vector2(-20, 330))
 	if n == "thopter": var e := s.spawn("thopter", Vector2(180, 80)); e.driver = 99
 	if n in ["fight", "bench", "frames"]: for i in 9: var e := s.spawn("enemy", Vector2(70 + (i % 3) * 3.0, 40 + i * 1.6), ["raider", "duelist", "champion"][i % 3]); e.house = i % 4; e.maxhp = 99999; e.hp = 99999
+	if n in FLOOD: Stage.base(s); Stage.home(s, 5)
 	s.parts.fruit.plant(); if n in FRUIT: s.parts.fruit.hang = ["discernment", "toil", 2]
 	if n == "fruit_shame": s.parts.fruit.hang = []; s.parts.fruit.eaten = {discernment = 1}; s.parts.fruit.curses = {shame = 1104.0, sweat = 390.0}; s.mods_changed()
 	var cam_shot: Array = VILLAGE.get(n, SHOTS.get(n, SHOTS.hub)); s.clock = float(o.get("clock", CRANE[n][0] if n in CRANE else (STATION[n][0] if n in STATION else FRUIT.get(n, cam_shot[0]))))
+	if n in FLOOD: s.clock = float(o.get("clock", "0.40")); Stage.crew(s, 4); Stage.flood(s, float(o.get("sec", FLOOD[n][0])), int(o.get("storeys", FLOOD[n][1])))
 	s.parts.land.settle()   # as if all that had stood here for a long time
 	if o.has("herd"): for i in 8: s.parts.beasts.bring(Beasts.KINDS[i], Vector2(80, 0).rotated(i * TAU / 8.0), 4 if i % 2 else 3)
 
@@ -108,6 +110,7 @@ func start() -> void:
 	if a.shot in VILLAGE: _village(); return
 	if a.shot == "bells": _bells(); return
 	if a.shot in FEAST: _feast(); return
+	if a.shot in FLOOD: _flood(); return
 	if a.shot in ["belly", "bulge"]: _jonah(); return
 	if a.shot == "linen": _linen(); return
 	if a.shot == "stream": _stream(); return
@@ -619,6 +622,40 @@ func _jonah() -> void:
 	line = []; await step.call(0.8)
 	for q in [["front", 0.0], ["back", PI]]: cam.fov = 40.0; var d := Vector3(-sin(b.yaw + q[1]), 0, -cos(b.yaw + q[1])); cam.look_at_from_position(b.pos + d * 3.6 + Vector3.UP * 1.6, b.pos + Vector3.UP * 0.95); await step.call(0.5); await snap.call("slime_" + q[0])
 	get_tree().quit()
+## The flood. `--sec` and `--storeys` for another moment of it, `--only far,swim` for some of its pictures. The first one has no name of its own.
+const FLOOD := {flood_rain = [300.0, 1], flood_half = [1000.0, 3], flood_hold = [1200.0, 3], flood_dove = [1200.0, 3], flood_page = [300.0, 1]}   ## seconds of rain, storeys that stand
+func _flood() -> void:
+	var p := w.player; var s := Net.sim; cam = p.cam; var f: Flood = s.parts.flood; var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false); p.camera_owned = false; p.control = false; p.first_person = false; w.hud.visible = o_hud()
+	var friends: Array = [2, 3, 4, 5].map(func(i): return s.players[i]); for q in friends: w.looks[q.peer] = q.guise
+	var step := func(sec: float) -> void:
+		var e := t + sec; while t < e - 0.001: RenderingServer.render_loop_enabled = t > e - 0.17; (func(): for q in friends: q.stamp = s.time).call(); await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+	var snap := func(n: String) -> void:
+		if only and not (n if n else "main") in only: return
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + ("_" + n if n else "") + ".png"); print("SHOT flood ", n)
+	var see := func(n: String, eye: Vector3, at: Vector3, lens := 60.0) -> void:
+		if only and not (n if n else "main") in only: return
+		cam.fov = lens; cam.look_at_from_position(eye, at); await step.call(0.4); await snap.call(n)
+	var side := Vector2.from_angle(-f.yaw); var long := side.orthogonal(); var on := func(q: Vector2, up: float) -> Vector3: var h := maxf(w.terrain.height(q.x, q.y), w.fac.water); return Vector3(q.x, h + up, q.y)
+	print("FLOOD ark %s %.1f ground %.1f river %.1f home %.1f" % [f.at, f.yaw, w.terrain.height(f.at.x, f.at.y), w.terrain.level, w.terrain.height(0, 0)])
+	p.pos = on.call(f.at + side * 16.0, 0.0); await step.call(1.5); print("FLOOD water %.2f" % w.fac.water)
+	match a.shot:
+		"flood_rain", "flood_half":
+			var home := s.home(); var shore := _shore_of(home)
+			for i in friends.size(): friends[i].pos = on.call(home + Vector2(6 + i * 2.5, 9 + i * 3), 0.0); friends[i].yaw = i * 1.1
+			if a.shot == "flood_half": for i in friends.size(): friends[i].pos.y = w.fac.water - Data.FLOOD.eyes; friends[i].anim = Figures.SWIM
+			await step.call(1.0)
+			await see.call("", on.call(home + Vector2(16, 26), 3.2), on.call(home + Vector2(-4, -6), 1.5))
+			await see.call("bank", on.call(shore, 1.7), on.call(shore + (shore - home).normalized() * 14.0, 0.0))
+			await see.call("above", on.call(shore, 26.0), on.call(shore + (shore - home).normalized() * 10.0, 0.0))
+			await see.call("far", on.call(home + Vector2(30, 80), 14.0), on.call(home, 2.0))
+			await see.call("ark", on.call(f.at + side * 34.0 + long * 18.0, 7.0), on.call(f.at, 5.0))
+			await see.call("bow", on.call(f.at + long * 46.0 - side * 9.0, 4.0), on.call(f.at, 5.0))
+	get_tree().quit()
+## The dry place nearest to home from which one sees the water.
+func _shore_of(home: Vector2) -> Vector2:
+	for i in 40000: var q := home + Vector2.from_angle(i * 2.4) * sqrt(i) * 1.5; var y := w.terrain.height(q.x, q.y); if y > w.fac.water + 0.2 and y < w.fac.water + 0.9: return q
+	return home
 ## `--shot linen`: a fallen friend on the grass, on your shoulder, called forth beside a bed, in linen from all sides, and yourself as a body from above. `--who 3,8`, `--only`.
 func _linen() -> void:
 	var p := w.player; var s := Net.sim; cam = p.cam; var c := _flat(s); var out := String(a.out).trim_suffix(".png"); var only := String(a.get("only", "")).split(",", false); var who := String(a.get("who", "3,8")).split_floats(","); s.worm_cd = 1e9; s.raid_t = 1e9; var f := w.feature("lazarus"); var me: Sim.P = s.players[w.my_id]
@@ -1013,7 +1050,7 @@ func _beasts() -> void:
 	get_tree().quit()
 func _go(p: Player, v: float) -> void: p.pos += p.fwd() * v * get_process_delta_time(); p.pos.y = w.terrain.height(p.pos.x, p.pos.z); p.ground_speed = v; p.vel = p.fwd() * v
 func tick(dt: float) -> void:
-	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "beasts", "beasts_night", "naming", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues"] + FRUIT.keys() + FEAST + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
+	if a.shot in ["eyes", "people", "horns", "chronicle", "leaf", "ride", "drum", "desert", "drive", "beast", "beasts", "beasts_night", "naming", "works", "stream", "duel", "grove", "river", "bow", "blink", "cab", "ui", "sold", "smite", "along", "bells", "belly", "bulge", "linen", "carve", "dye", "glide", "chariots", "plagues"] + FRUIT.keys() + FEAST + FLOOD.keys() + VILLAGE.keys() + CROWD + ALONG.keys().map(func(k): return "along_" + k): t += dt; return
 	if a.shot in ["step", "mirror"]: frames += 1; if frames >= int(a.get("frames", 40)): set_script_done()
 	if a.shot in ["step", "mirror"]: return
 	t += dt; frames += 1

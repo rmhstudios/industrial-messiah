@@ -55,20 +55,26 @@ fn pace(d: Does) -> f32 { match d { Does::Come => 15.0, Does::Circle => 9.0, Doe
 
 struct Worm { way: VecDeque<(Vector3, Vector3)>, does: Does, from: f32, high: f32, look: Vector3, aim: Vector3, head: Vector3, ring: [Vector3; RINGS], up: [Vector3; RINGS], fat: [f32; RINGS], gone: f32, yaw: f32, turn: f32, sway: f32, crawl: f32, fall: f32, since: f32, thud: f32, off: Vector3, base: Vector3, slip: Vector2, arch: f32, grip: Vector3, big: f32, under: bool, full: Vector2, throw: Vector2, beat: f32 }   // full: how much is swallowed, and at which ring. throw: the writhing, as it is and as it is to be
 
+/// What a serpent lies on: the land, or the water of the flood.
+struct Under<'a>(&'a NativeTerrain, f32);
+impl Under<'_> { fn height(&self, x: f32, z: f32) -> f32 { self.0.height(x, z).max(self.1) } }
+
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-pub struct NativeWorms { land: Option<Gd<NativeTerrain>>, w: FxHashMap<i64, Worm>, xf: Vec<Transform3D>, buf: Vec<f32> }
+pub struct NativeWorms { land: Option<Gd<NativeTerrain>>, #[init(val = f32::NEG_INFINITY)] sea: f32, w: FxHashMap<i64, Worm>, xf: Vec<Transform3D>, buf: Vec<f32> }
 
 #[godot_api]
 impl NativeWorms {
     #[constant] const RINGS: i64 = MAX as i64;
     #[func] fn setup(&mut self, land: Gd<NativeTerrain>) { self.land = Some(land); self.buf = vec![0.0; MAX * W]; }
+    /// The ground a serpent moves over is never lower than that. -INF: no flood.
+    #[func] fn sea(&mut self, y: f32) { self.sea = y; }
     /// Before the first worm of a frame.
     #[func] fn begin(&mut self) { self.xf.clear(); }
     /// Moves one worm on. `state` is what the simulation says it does and `t` for how long, `big` how many times the usual size. Returns where the head is.
     #[func] fn step(&mut self, id: i64, state: GString, t: f32, at: Vector2, yaw: f32, big: f32, dt: f32) -> Transform3D {
         let (unit, thick, neck) = (SIZE * big, R * big, NECK * big); let long = neck + GAP * big * RINGS as f32 + 14.0 * big;
-        let Some(l) = &self.land else { return Transform3D::IDENTITY }; let l = l.bind(); let dt = dt.clamp(0.0, 0.1);
+        let Some(l) = &self.land else { return Transform3D::IDENTITY }; let l = Under(&l.bind(), self.sea); let dt = dt.clamp(0.0, 0.1);
         let does = match state.to_string().as_str() { "emerge" => Does::Burst, "circle" => Does::Circle, "ride" => Does::Carry, "leave" => Does::Go, "die" => Does::Die, _ => Does::Come };
         let f = Vector3::new(-yaw.sin(), 0.0, -yaw.cos()); let side = f.cross(Vector3::UP); let low = -thick * 1.55; let lie = thick * 0.5; let first = !self.w.contains_key(&id);
         let w = self.w.entry(id).or_insert_with(|| { let high = match does { Does::Come | Does::Burst => low, _ => lie }; Worm { way: VecDeque::new(), does, from: high, high, look: f, aim: f, head: Vector3::ZERO, ring: [Vector3::ZERO; RINGS], up: [Vector3::UP; RINGS], fat: [1.0; RINGS], gone: 0.0, yaw, turn: 0.0, sway: 0.0, crawl: 0.0, fall: 0.0, since: 0.0, thud: 9.0, off: Vector3::ZERO, base: Vector3::ZERO, slip: Vector2::ZERO, arch: 0.0, grip: Vector3::ZERO, big, under: false, full: Vector2::ZERO, throw: Vector2::ZERO, beat: 0.0 } });
@@ -158,7 +164,7 @@ impl NativeWorms {
     #[func] fn under(&self, id: i64) -> bool { self.w.get(&id).is_none_or(|w| w.under) }
     /// Where the body goes through the sand, the place nearest to the head, and how far down the body that is. w is -1 if it lies on top or is all under.
     #[func] fn hole(&self, id: i64) -> Vector4 {
-        let (Some(l), Some(w)) = (&self.land, self.w.get(&id)) else { return Vector4::new(0.0, 0.0, 0.0, -1.0) }; let l = l.bind(); let over = |q: Vector3| q.y - l.height(q.x, q.z) + 1.0;
+        let (Some(l), Some(w)) = (&self.land, self.w.get(&id)) else { return Vector4::new(0.0, 0.0, 0.0, -1.0) }; let l = Under(&l.bind(), self.sea); let over = |q: Vector3| q.y - l.height(q.x, q.z) + 1.0;
         let mut a = w.head; for (k, &b) in w.ring.iter().enumerate() { let (u, v) = (over(a), over(b)); if u * v < 0.0 { let q = a.lerp(b, u / (u - v)); return Vector4::new(q.x, q.y + 1.0, q.z, k as f32); } a = b; }
         Vector4::new(0.0, 0.0, 0.0, -1.0)
     }
@@ -182,7 +188,7 @@ impl NativeWorms {
     #[func] fn rings(&self) -> Array<Transform3D> { self.xf.iter().copied().collect() }
     /// Every third ring that touches the surface, with the direction it moves in: these push the sand aside.
     #[func] fn rubs(&self, id: i64) -> PackedVector4Array {
-        let (Some(l), Some(w)) = (&self.land, self.w.get(&id)) else { return PackedVector4Array::new() }; let l = l.bind();
+        let (Some(l), Some(w)) = (&self.land, self.w.get(&id)) else { return PackedVector4Array::new() }; let l = Under(&l.bind(), self.sea);
         (0..RINGS - 1).step_by(3).filter(|&k| (w.ring[k].y - l.height(w.ring[k].x, w.ring[k].z)).abs() < R * w.big).map(|k| { let (q, d) = (w.ring[k], w.ring[k] - w.ring[k + 1]); Vector4::new(q.x, q.y, q.z, (-d.x).atan2(-d.z)) }).collect()
     }
     /// The nearest point to `p` that is at least `room` away from every hide. For the camera.
@@ -204,7 +210,7 @@ impl NativeWorms {
     }
     /// How far, seen from above, something standing there must give way to the hides that lie on or come through the sand.
     #[func] fn aside(&self, p: Vector3, room: f32) -> Vector2 {
-        let Some(l) = &self.land else { return Vector2::ZERO }; let l = l.bind(); let from = Vector2::new(p.x, p.z); let mut q = from;
+        let Some(l) = &self.land else { return Vector2::ZERO }; let l = Under(&l.bind(), self.sea); let from = Vector2::new(p.x, p.z); let mut q = from;
         for w in self.w.values() { let r = R * w.big; if w.head.distance_to(p) > 190.0 * w.big { continue; } for _ in 0..3 { for (k, &b) in w.ring.iter().enumerate() {
             let over = b.y - l.height(b.x, b.z); if over < -r * 0.8 || over > r * 2.0 { continue; } let v = q - Vector2::new(b.x, b.z); let far = v.length(); let most = r * w.fat[k] + room; if far >= most { continue; }
             let way = if far > 0.6 { v / far } else { let x = Vector3::UP.cross(w.up[k]).try_normalized().unwrap_or(Vector3::RIGHT); Vector2::new(x.x, x.z) }; q += way * (most - far);

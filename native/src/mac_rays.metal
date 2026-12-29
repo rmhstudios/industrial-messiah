@@ -73,6 +73,13 @@ struct Tracer {
 		device const Mat &k = mats[p.m]; float3 n = dot(p.n, d) > 0.0f ? -p.n : p.n; float nl = max(dot(n, C.sun.xyz), 0.0f);
 		float3 L = amb(n) * 0.75f; if (nl > 0.0f) L += C.sun_col.rgb * nl * lit(o + d * p.t, n); return mix(float3(k.albedo) * L + float3(k.glow), C.fog.rgb, fogf(p.t));
 	}
+	// The flood lies in none of the lists, it is one plane over everything: whatever a ray found below it is water instead.
+	float3 seen(Hit p, float3 o, float3 d) {
+		if (C.horizon.w > 0.5f && d.y < -1e-3f && o.y > C.zenith.w) {
+			float t = (C.zenith.w - o.y) / d.y; if (p.t < 0.0f || t < p.t) return mix(float3(0.045f, 0.27f, 0.42f) * (amb(float3(0, 1, 0)) * 0.75f + C.sun_col.rgb * max(C.sun.y, 0.0f)), C.fog.rgb, fogf(t));
+		}
+		return p.t < 0.0f ? sky(d) : shade(p, o, d);
+	}
 };
 
 kernel void trace(constant Cfg &C [[buffer(0)]],
@@ -93,7 +100,7 @@ kernel void trace(constant Cfg &C [[buffer(0)]],
 	float3x3 turn = float3x3(C.cam[0].xyz, C.cam[1].xyz, C.cam[2].xyz); float3 n = normalize(turn * (nr.xyz * 2.0f - 1.0f)); float3 eye = C.cam[3].xyz; float3 v = normalize(w - eye); float bias = 0.02f + z * 0.0012f; int level = int(C.opt.x);
 	float nl = max(dot(n, C.sun.xyz), 0.0f); float3 A = T.amb(n), S = C.sun_col.rgb * nl; float3 E = A; if (nl > 0.0f && z < 1500.0f) E += S * T.visible(w, n, bias); else E += S;
 	if (level >= 2 && z < 700.0f) {
-		float3 d = normalize(n + T.sph() * 0.999f), o = w + n * bias; Hit p = T.near(o, w + n * (0.12f + bias + z * 0.006f), d, 90.0f); float3 g = p.t < 0.0f ? T.sky(d) : T.shade(p, o, d);
+		float3 d = normalize(n + T.sph() * 0.999f), o = w + n * bias; Hit p = T.near(o, w + n * (0.12f + bias + z * 0.006f), d, 90.0f); float3 g = T.seen(p, o, d);
 		E += min(g, float3(4.0f)) - A; E = max(E, 0.10f * A);
 	}
 	if (level == 7) { o_irr.write(float4(n * 0.5f + 0.5f, 1.0f), q); o_ref.write(float4(0.0f), q); return; }   // debug views, see docs/RENDERING.md
@@ -101,7 +108,7 @@ kernel void trace(constant Cfg &C [[buffer(0)]],
 	if (level == 9) { o_irr.write(float4(float3(T.visible(w, n, bias)), 1.0f), q); o_ref.write(float4(0.0f), q); return; }
 	o_irr.write(float4(E / max(A + S, float3(1e-4f)), 1.0f), q); float4 ref = float4(0.0f);
 	if (level >= 3 && ro < 0.52f && z < 350.0f) {
-		float3 rn = normalize(n + T.sph() * ro * ro * 0.7f), d = reflect(v, rn); if (dot(d, n) < 0.02f) d = reflect(v, n); float3 o = w + n * bias; Hit p = T.near(o, w + n * (0.12f + bias + z * 0.006f), d, 600.0f); float3 c = p.t < 0.0f ? T.sky(d) : T.shade(p, o, d);
+		float3 rn = normalize(n + T.sph() * ro * ro * 0.7f), d = reflect(v, rn); if (dot(d, n) < 0.02f) d = reflect(v, n); float3 o = w + n * bias; Hit p = T.near(o, w + n * (0.12f + bias + z * 0.006f), d, 600.0f); float3 c = T.seen(p, o, d);
 		float f0 = mix(0.42f, 0.05f, smoothstep(0.12f, 0.5f, ro)); float fr = f0 + (1.0f - f0) * pow(1.0f - clamp(dot(-v, n), 0.0f, 1.0f), 5.0f) * (1.0f - ro) * (1.0f - ro) * 0.6f;
 		ref = float4((min(c, float3(5.0f)) - T.sky(reflect(v, n))) * fr, 1.0f);
 	}

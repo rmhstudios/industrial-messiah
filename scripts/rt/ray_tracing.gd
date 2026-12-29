@@ -61,7 +61,7 @@ func _frame() -> void:
 	for id in w.ents.people: var p: Dictionary = w.ents.people[id]; if id != w.my_id and p.has("at") and p.at.distance_to(c) < 120.0: dyn.append(["person/", Transform3D(Basis(Vector3.UP, p.yaw), p.at)])
 	var many: Feature = w.feature("multitude"); if many: for x: Transform3D in many.bodies(c): dyn.append(["person/", x])
 	var me := w.player; if me.vehicle == 0 and not me.dead: dyn.append(["person/", Transform3D(Basis(Vector3.UP, me.body_yaw), me.pos)])
-	var cm := get_viewport().get_camera_3d(); fx.near_far = Vector2(cm.near, cm.far); fx.submit(_cells, names, dyn, w.sky)
+	var cm := get_viewport().get_camera_3d(); fx.near_far = Vector2(cm.near, cm.far); fx.sea = w.fac.water; fx.submit(_cells, names, dyn, w.sky)
 func _node(out: Array, model: String, n: Node3D) -> void:
 	if model in Lifter.KIT: for k: Node3D in n.get_children(): out.append([model + "/" + String(k.get_meta("part", k.name)), k.global_transform]) # arms and fans are copies
 	if model in Lifter.KIT: return

@@ -51,8 +51,8 @@ const LAND := {alive = 0.65, neither = 0.45, dry = 0.25, more = 0.06, fast = 0.1
 const ARK := {size = Vector2i(20, 7), reach = 6.0, draft = 1.6, seats = 8, raft = 3, most = 8,
 	storeys = [{plate = 2000, frame = 400}, {glass = 1000, motor = 300}, {canned = 400, core = 100, elixir = 20}]}
 ## Seconds: ask: to agree on the rain, time: until the door shuts, dark, choose, hush: what comes after it, past: between two serpents that swim past. Metres: swim: how deep whoever swims
-## lies in the water, stall: harvesters stand still in more. rise: [seconds, how high the water stands then]. NAN: the river's own height.
-const FLOOD := {ask = 60.0, time = 1200.0, dark = 40.0, choose = 30.0, hush = 3.0, swim = 1.25, stall = 1.5, past = 90.0,
+## lies in the water, stand: where whoever swims has ground under their feet again, stall: harvesters stand still in more. eyes: from the feet of whoever swims to the water. stroke: m/s of whoever swims, bob: seconds until the water carries them. rise: [seconds, how high the water stands then]. NAN: the river's own height.
+const FLOOD := {ask = 60.0, time = 1200.0, dark = 40.0, choose = 30.0, hush = 3.0, swim = 1.25, stand = 1.1, eyes = 1.15, stroke = 2.6, bob = 0.3, stall = 1.5, past = 90.0,
 	rise = [[0.0, NAN], [480.0, 3.5], [840.0, 5.0], [1080.0, 8.0], [1200.0, 84.0]]}
 ## How high the water stands after t seconds of rain, straight between the rows and never lower than the river.
 static func flood_level(t: float, river: float) -> float:

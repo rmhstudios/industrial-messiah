@@ -27,6 +27,13 @@ vec3 shade(vec3 o, vec3 d, bool sunray) {   // radiance arriving along a seconda
 	M k = m[p.m]; vec3 n = dot(p.n, d) > 0.0 ? -p.n : p.n; vec3 h = o + d * p.t; float t = p.t; vec3 a = vec3(k.r, k.g, k.b); vec3 e = vec3(k.er, k.eg, k.eb); float nl = max(dot(n, C.sun.xyz), 0.0);
 	vec3 L = amb(n) * 0.75; if (sunray && nl > 0.0) L += C.sun_col.rgb * nl * lit(h, n); vec3 c = a * L + e; return mix(c, C.fog.rgb, fogf(t));
 }
+// What a secondary ray sees. The flood lies in none of the lists, it is one plane over everything: whatever the ray found below it is water instead.
+vec3 seen(vec3 o, vec3 d) {
+	if (C.horizon.w > 0.5 && d.y < -1e-3 && o.y > C.zenith.w) {
+		float t = (C.zenith.w - o.y) / d.y; if (p.t < 0.0 || t < p.t) return mix(vec3(0.045, 0.27, 0.42) * (amb(vec3(0.0, 1.0, 0.0)) * 0.75 + C.sun_col.rgb * max(C.sun.y, 0.0)), C.fog.rgb, fogf(t));
+	}
+	return p.t < 0.0 ? sky(d) : shade(o, d, true);
+}
 void main() {
 	ivec2 q = ivec2(gl_LaunchIDEXT.xy); if (C.sun_col.w > 0.5) { q.x = q.x * 2 + ((q.y + int(C.opt.y)) & 1); if (q.x >= int(C.size.x)) return; }   // a checkerboard. The other half has its turn next frame, temporal.txt fills in
 	 s = uint(q.x) * 1973u + uint(q.y) * 9277u * 131u + uint(C.opt.y) * 26699u * 977u; R(); R();
@@ -35,7 +42,7 @@ void main() {
 	vec3 n = normalize(mat3(C.cam) * (nr.xyz * 2.0 - 1.0)); vec3 eye = C.cam[3].xyz; vec3 v = normalize(w - eye); float bias = 0.02 + z * 0.0012; int level = int(C.opt.x);
 	float nl = max(dot(n, C.sun.xyz), 0.0); vec3 A = amb(n), S = C.sun_col.rgb * nl; vec3 E = A; if (nl > 0.0 && z < 1500.0) E += S * visible(w, n, bias); else E += S;
 	if (level >= 2 && z < 700.0) {
-	vec3 d = normalize(n + sph() * 0.999), o = w + n * bias; near(o, w + n * (0.12 + bias + z * 0.006), d, 90.0); vec3 g = p.t < 0.0 ? sky(d) : shade(o, d, true); float open = p.t < 0.0 ? 1.0 : smoothstep(0.0, 90.0, p.t);
+	vec3 d = normalize(n + sph() * 0.999), o = w + n * bias; near(o, w + n * (0.12 + bias + z * 0.006), d, 90.0); vec3 g = seen(o, d); float open = p.t < 0.0 ? 1.0 : smoothstep(0.0, 90.0, p.t);
 	E += mix(min(g, vec3(4.0)), sky(d), open * 0.0) - A * 1.0; E = max(E, vec3(0.10) * A);
 	}
 	if (level == 7) { imageStore(o_irr, q, vec4(n * 0.5 + 0.5, 1.0)); imageStore(o_ref, q, vec4(0.0)); return; }   // debug views, see docs/RENDERING.md
@@ -44,7 +51,7 @@ void main() {
 	imageStore(o_irr, q, vec4(E / max(A + S, vec3(1e-4)), 1.0));
 	vec4 ref = vec4(0.0);
 	if (level >= 3 && ro < 0.52 && z < 350.0) {
-	vec3 rn = normalize(n + sph() * ro * ro * 0.7), d = reflect(v, rn); if (dot(d, n) < 0.02) d = reflect(v, n); vec3 o = w + n * bias; near(o, w + n * (0.12 + bias + z * 0.006), d, 600.0); vec3 c = p.t < 0.0 ? sky(d) : shade(o, d, true);
+	vec3 rn = normalize(n + sph() * ro * ro * 0.7), d = reflect(v, rn); if (dot(d, n) < 0.02) d = reflect(v, n); vec3 o = w + n * bias; near(o, w + n * (0.12 + bias + z * 0.006), d, 600.0); vec3 c = seen(o, d);
 	float f0 = mix(0.42, 0.05, smoothstep(0.12, 0.5, ro)); float fr = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 5.0) * (1.0 - ro) * (1.0 - ro) * 0.6;   // rough surfaces keep little of the glancing mirror
 	 ref = vec4((min(c, vec3(5.0)) - sky(reflect(v, n))) * fr, 1.0);
 	}

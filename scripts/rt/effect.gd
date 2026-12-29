@@ -4,6 +4,7 @@ extends CompositorEffect
 ## On a Mac the first two happen in MacRays, one frame late. See "On a Mac" in docs/RENDERING.md.
 
 var layer := {"terrain": 2, "person/": 4}   ## what turns or sways is 8, beasts are 16, the rest is 1. See raygen.txt
+var sea := -INF   ## how high the flood stands
 var rd: RenderingDevice; var level := 1; var half := true; var cells := {}; var order: Array = []; var fresh := {}   ## cells: name -> instances. fresh: name -> [[mesh, transform], ...] waiting to replace them
 var reset := true; var static_dirty := true; var mats: Array = []; var first := {}; var geos := {}; var _dy: Array = []; var _sky := {}; var mx := Mutex.new(); var ready := false; var failed := ""
 var pos_b := PackedByteArray(); var nrm_b := PackedByteArray(); var idx_b := PackedByteArray(); var blas := {}; var tlas: RID; var pipe: RID; var sbt: RID; var hr := 0; var sh := {}; var cp := {}; var bufs := {}; var tex := {}; var size := Vector2i.ZERO; var frame := 0; var flip := 0; var prev := Transform3D.IDENTITY; var samp: RID; var near: RID; var inst: Array[RDAccelerationStructureInstance] = []; var n_static := 0; var near_far := Vector2(0.08, 4200.0)
@@ -98,7 +99,7 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	for t: Transform3D in [cam, pv]:
 		for c in [t.basis.x, t.basis.y, t.basis.z]: f.append_array([c.x, c.y, c.z, 0.0])
 		f.append_array([t.origin.x, t.origin.y, t.origin.z, 1.0])
-	f.append_array([pj.x.x, absf(pj.y.y), near_far.x, near_far.y, s.x, s.y, 1.0 / s.x, 1.0 / s.y, k.sun.x, k.sun.y, k.sun.z, 0.011, k.col.r, k.col.g, k.col.b, 1.0 if half else 0.0, k.zn.r, k.zn.g, k.zn.b, 0, k.hz.r, k.hz.g, k.hz.b, 0, k.fog.r, k.fog.g, k.fog.b, k.fog.a, level, frame % 65536, 1.0 if reset else 0.0, 28.0]); var fb := f.to_byte_array(); rd.buffer_update(bufs.cfg, 0, fb.size(), fb)
+	f.append_array([pj.x.x, absf(pj.y.y), near_far.x, near_far.y, s.x, s.y, 1.0 / s.x, 1.0 / s.y, k.sun.x, k.sun.y, k.sun.z, 0.011, k.col.r, k.col.g, k.col.b, 1.0 if half else 0.0, k.zn.r, k.zn.g, k.zn.b, maxf(sea, -999.0), k.hz.r, k.hz.g, k.hz.b, float(sea > -INF), k.fog.r, k.fog.g, k.fog.b, k.fog.a, level, frame % 65536, 1.0 if reset else 0.0, 28.0]); var fb := f.to_byte_array(); rd.buffer_update(bufs.cfg, 0, fb.size(), fb)
 	var SB := RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER; var IM := RenderingDevice.UNIFORM_TYPE_IMAGE; var TX := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE; var dep := rb.get_depth_layer(0); var nor := rb.get_texture("forward_clustered", "normal_roughness"); var cfg := _u(SB, 15, bufs.cfg); var cs := UniformSetCacheRD
 	var trace := func() -> void:
 		var us := cs.get_cache(sh.trace, 0, [_u(RenderingDevice.UNIFORM_TYPE_ACCELERATION_STRUCTURE, 0, tlas), _u(IM, 1, tex.irr), _u(IM, 2, tex.ref), _u(SB, 3, bufs.n), _u(SB, 4, bufs.ix), _u(SB, 5, bufs.m), _u(TX, 6, dep, near), _u(TX, 7, nor, near), cfg]); var L := rd.raytracing_list_begin(); rd.raytracing_list_bind_raytracing_pipeline(L, pipe); rd.raytracing_list_bind_uniform_set(L, us, 0); rd.raytracing_list_trace_rays(L, 0, sbt, (s.x + 1) / 2 if half else s.x, s.y, 1); rd.raytracing_list_end()

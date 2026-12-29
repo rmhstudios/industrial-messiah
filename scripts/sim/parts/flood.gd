@@ -70,6 +70,9 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		_: return false
 	return true
 
+## Whether somebody swims in so much water. It takes less to go on with it than to begin.
+static func swims(deep: float, was: bool) -> bool: return deep > (F.stand if was else F.swim)
+
 # ---------------------------------------------------------------- the ark
 ## The tiles under it.
 func ground() -> Rect2i: return _tiles(at, yaw)

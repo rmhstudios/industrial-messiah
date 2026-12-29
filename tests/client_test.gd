@@ -253,6 +253,31 @@ func test_day() -> void:
 	ok(dark > 0.7, "dark at some hour: %.2f" % dark)
 	ok(worst < deg_to_rad(3.0), "the sun jumps by %.1f degrees" % rad_to_deg(worst)); leave(w)
 ## Without a graphics card that traces, asking for rays changes nothing.
+## The water of the flood as you meet it: it rises by itself between two words of the host, carries you, and nothing drives or stands in it.
+func test_flood_swim() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; var p := w.player; var f := w.feature("flood"); s.worm_cd = 1e9; ok(w.fac.water == -INF and w.garden.level == w.terrain.level, "no flood yet"); Stage.flood(s, 1000.0); w.stat(2)
+	var until := func(q: Callable, sec := 4.0) -> bool:
+		var e := now() + int(sec * 1000.0); while now() < e and not q.call(): await get_tree().process_frame
+		return q.call()
+	ok(await until.call(func(): return f.now == Flood.RAIN), "told"); await seconds(1.0); var y: float = Data.flood_level(s.parts.flood.t, w.terrain.level); ok(absf(w.fac.water - y) < 0.1 and absf(w.garden.water.position.y - w.fac.water) < 0.001 and absf(w.garden.nat.level - w.garden.level) < 0.001, "as high as there: %.2f %.2f" % [w.fac.water, y])
+	var seen := []; for i in 30: seen.append(w.fac.water); await frames(1)
+	ok(range(29).all(func(i): return seen[i + 1] > seen[i] and seen[i + 1] - seen[i] < 0.02), "a little in every picture")
+	var low := Vector2.INF; var bank := Vector2.INF
+	for i in 40000:
+		var q := Vector2.from_angle(i * 2.4) * (60.0 + sqrt(i) * 3.0); var deep: float = w.fac.water - w.terrain.height(q.x, q.y); var clear := w.garden.nat.round(q, 0.3) == q
+		if clear and deep > 3.0 and deep < 5.0 and low == Vector2.INF and range(8).all(func(k): var o: Vector2 = q + Vector2.from_angle(k * 0.8) * 9.0; return w.fac.water - w.terrain.height(o.x, o.y) > 2.0): low = q
+		if clear and deep > 0.4 and deep < 0.7 and bank == Vector2.INF: bank = q
+		if low != Vector2.INF and bank != Vector2.INF: break
+	p.first_person = true; p.weapon = 1; p.pos = w.terrain.at(low); p.control = true; ok(await until.call(func(): return p.swims and absf(p.pos.y - w.fac.water + Data.FLOOD.eyes) < 0.05, 2.0), "carried up: %.2f under %.2f" % [p.pos.y, w.fac.water]); ok(p.anim == Figures.SWIM, "swims, with empty hands: %d" % p.anim); ok(p.cam.global_position.y > w.fac.water + 0.1, "eyes above: %.2f" % (p.cam.global_position.y - w.fac.water))
+	ok(w.pool.nat.deep(p.pos).x > 2.0 and absf(w.pool.nat.deep(p.pos).y - w.fac.water) < 0.1, "the water round you knows too: %s" % w.pool.nat.deep(p.pos)); var press := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down; Input.parse_input_event(e)
+	p.command("jump"); p.command("roll"); p.set_build("crate"); p.command("remove"); await frames(3); ok(p.vel.y < 1.0 and p.dodge_t == 0.0 and p.build == "" and not p.removing and not p.hands(), "no jump, no tool")
+	var from := p.p2(); for k in [KEY_W, KEY_SHIFT]: press.call(k, true)
+	await seconds(2.0); ok(p.ground_speed > 2.2 and p.ground_speed <= Data.FLOOD.stroke + 0.01 and p.p2().distance_to(from) > 3.0, "slowly: %.2f" % p.ground_speed); for k in [KEY_W, KEY_SHIFT]: press.call(k, false)
+	p.pos = w.terrain.at(bank); await seconds(0.3); ok(not p.swims and p.pos.y > w.fac.water - Data.FLOOD.stand and p.hands(), "it wades near the bank"); p.fling(Vector3(0, 9, 0), w.terrain.at(low) + Vector3.UP * 6.0); ok(await until.call(func(): return p.swims and not p.tumbling, 5.0) and p.pos.y > w.fac.water - 2.0, "flung into it you do not hit the ground")
+	# what drives stands in it, and lets you out at the top
+	var e := s.spawn("harvester", low); w.stat(2); ok(await until.call(func(): return w.ents.view.has(e.id)), "a harvester"); p.enter(e.id, low, 0.0); press.call(KEY_W, true); await seconds(1.0); ok(p.vehicle == e.id and p.vpos.distance_to(low) < 0.5, "it does not drive: %.1f m" % p.vpos.distance_to(low)); press.call(KEY_W, false); p.command("use"); ok(p.vehicle == 0 and p.pos.y > w.fac.water - 1.3, "out, and up")
+	var v := w.feature("village"); p.swims = false; p.pos = w.terrain.at(low); ok(v._drowned(w.ents.view[e.id]) and not v.aim(Vector3.ZERO, Vector3.ZERO).has("id"), "nobody is offered a seat under water")
+	s.parts.flood.take({}); s.parts.flood.phase = Flood.NONE; w.stat(2); ok(await until.call(func(): return f.now == Flood.NONE), "over"); await frames(3); ok(w.fac.water == -INF and w.garden.level == w.terrain.level and w.garden.water.position.y == w.garden.level and not p.swims, "as it was"); leave(w)
 func test_no_rays() -> void:
 	var w := world(); var kept: int = Settings.v.rt; for q in 4: Settings.v.rt = q; Settings.apply(); await frames(2)
 	ok(is_instance_valid(w.rt), "the world goes on"); Settings.v.rt = kept; Settings.apply(); leave(w)

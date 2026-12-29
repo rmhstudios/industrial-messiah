@@ -7,3 +7,5 @@ render_priority = 0
 shader = ExtResource("1_i4h4d")
 shader_parameter/blood = 0.0
 shader_parameter/healed = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/flood = -99.0
+shader_parameter/rain = 0.0

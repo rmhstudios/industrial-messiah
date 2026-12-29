@@ -205,7 +205,7 @@ func _crowd() -> void:
 	if a.shot == "follow_deck":
 		var stair := Vector3(2.6, 0, 40.0); var e := Stage.village(s, p.p2() - Vector2(stair.x, stair.z).rotated(-p.yaw), p.yaw); for i in 60: await get_tree().process_frame
 		var h: Node3D = w.ents.view[e.id].node; s.hold(s.players[w.my_id], e.id, Sim.WALKS); w.feature("village").put(e.id, Vector3(2.4, Deck.Y, 13.6)); p.body_yaw = p.yaw + PI; for i in 240: await get_tree().process_frame
-		RenderingServer.render_loop_enabled = true; print("SHOT up %s, follows %d with %d, they %s" % [Village.up(s.players[w.my_id]), m.lead, m.followers(), range(50).map(c.act_of)]); for q in [["", Vector3(17.0, 6.0, 58.0), Vector3(1.0, 8.0, 26.0), 60.0], ["_over", Vector3(1.0, 23.0, 9.0), Vector3(3.4, 4.0, 38.0), 55.0]]:
+		RenderingServer.render_loop_enabled = true; print("SHOT up %s, follows %d with %d, they %s" % [Village.up(s.players[w.my_id]), m.lead, m.followers(), range(50).map(c.act_of)]); for q in [["", Vector3(17.0, 6.0, 58.0), Vector3(1.0, 8.0, 26.0), 60.0], ["_over", Vector3(0.0, 29.0, 8.0), Vector3(1.4, 6.0, 34.0), 55.0]]:
 			for i in 16: cam.fov = q[3]; cam.look_at_from_position(h.transform * (q[1] as Vector3), h.transform * (q[2] as Vector3)); await get_tree().process_frame
 			await snap.call(q[0])
 		get_tree().quit(); return

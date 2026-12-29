@@ -626,8 +626,9 @@ func _over(full: int) -> bool:
 	for i in 4:
 		var from := p.p2(); p.yaw = -out_ - PI * 0.5 + PI * 0.5 * i; key(KEY_W, true); await wait(1.5); key(KEY_W, false); moved = maxf(moved, p.p2().distance_to(from)); if moved > 5.0: break
 	var chests := func() -> Array: return w.fac.all.values().filter(func(b): return b.type == "crate")
-	w.guess.act("build", ["crate", nearest("crate", Vector2i((p.p2() * 0.5).floor()) + Vector2i(2 + 3 * ["Eden", "Abel", "Enoch", "Seth"].find(Net.my_name), 2)), 0])   # two may stand on one spot
-	step("everybody's chest", await until(func(): return chests.call().size() >= full and w.guess._temps.is_empty(), 40.0)); await wait(maxf(0.0, 10.0 - t)); await until(func(): return _f.seq == Net.sent, 5.0)
+	var turn := mini(["Eden", "Abel", "Enoch", "Seth"].find(Net.my_name), full - 1); await until(func(): return chests.call().size() >= turn, 15.0)   # two may arrive on one spot, and would want the same tile
+	var spot := nearest("crate", Vector2i((p.p2() * 0.5).floor()) + Vector2i(2, 2)); w.guess.act("build", ["crate", spot, 0])
+	_said(step("everybody's chest", await until(func(): return chests.call().size() >= full and w.guess._temps.is_empty(), 40.0)), [spot, chests.call().map(func(b): return b.pos)]); await wait(maxf(0.0, 10.0 - t)); await until(func(): return _f.seq == Net.sent, 5.0)
 	var worn := func(i: int) -> PackedByteArray: return World.mine() if i == w.my_id else w.looks.get(i, PackedByteArray())
 	var all: Array = w.fac.all.values().map(func(b): return [b.id, b.type, b.pos, b.rot]); all.sort()
 	var r := {name = Net.my_name, mine = w.my_stat()[1], id = w.my_id, seed = w.terrain.seed, planet = w.planet, covenant = w.covenant, buildings = all.size(), hash = hash(all), chests = chests.call().size(), gifts = w.st.gifts, plates = w.st.storage.get("plate", 0), psalms = w.st.psalms, names = w.st.players.map(func(q): return q[1]), naked = w.ents.people.keys().filter(func(i): return worn.call(i) != Look.any(i)).size(),

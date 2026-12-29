@@ -201,7 +201,8 @@ func _welcome(id: int, name: String, id_: Variant = "") -> void:
 	sim.join(id, name, who_); ready_peers[id] = true; _greet(id, false)
 ## over: they come from the garden before this one, on the same line, see `pass_on`.
 func _greet(id: int, over: bool) -> void:
-	var p: Sim.P = sim.players[id]; p.fair = false; p.heard = Time.get_ticks_msec() + LOADING; var w := sim.welcome(id); w.you = id; w.pos = p.pos; w.over = over; _emit("welcome", w, id); if online: _emit("party", party, id)   # fair: until their own word on pranks is here, which their world sends when it stands
+	var p: Sim.P = sim.players[id]; p.fair = false; if not over or Time.get_ticks_msec() - p.heard < SILENT: p.heard = Time.get_ticks_msec() + LOADING   # whose game had crashed by then does not become a stranger when they come back
+	var w := sim.welcome(id); w.you = id; w.pos = p.pos; w.over = over; _emit("welcome", w, id); if online: _emit("party", party, id)   # fair: until their own word on pranks is here, which their world sends when it stands
 
 # ---------------------------------------------------------------- into the next world
 ## The ark has landed: everybody who is here goes over into `next`, on the line they are on. `host` would close it. Who was who and how many of

@@ -171,6 +171,7 @@ func test_pass_on() -> void:
 	ok(la.msgs.is_empty() and la.ents + la.people + la.belts + la.swift == 0, "nothing more by itself: %s" % [la])
 	var c: Node = (await _guest(port, "Cyrus", "00000000000000cc", "manna"))[0]; var lc := _tap(c); ok(old.players.size() == 3, "somebody joins in the last moment"); la.msgs.clear(); lb.msgs.clear()
 	# over
+	old.players[a.my_id()].heard = Time.get_ticks_msec(); old.players[c.my_id()].heard = Time.get_ticks_msec() - 5000   # that game has crashed, and the line does not know it yet
 	var next := Sim.new(6, 0, 2); next.salt = old.salt; next.folk = old.folk.duplicate(true); old.heir = next; var party: String = host.party.id
 	ok(await _within(5.0, func(): return [la, lb, lc].all(func(l): return l.msgs.any(func(q): return q[0] == "welcome"))), "everybody is welcomed again"); var w: Dictionary = la.msgs.filter(func(q): return q[0] == "welcome")[0][1]
 	ok(host.sim == next and next.save_name == "ark" and next.trust and next.archive.is_valid() and old.parts.is_empty(), "the host has let go of the old one"); ok(w.over and w.seed == 6 and w.planet == 2 and w.you == ia and w.looks.size() == 2 and w.looks[ib] == Look.any(ib), "with everything one has to know: %s" % [w.looks.keys()]); ok(la.msgs.filter(func(q): return q[0] == "toast").is_empty(), "nobody has joined")
@@ -182,8 +183,10 @@ func test_pass_on() -> void:
 	ok(await _within(3.0, func(): return la.msgs.any(func(q): return q[0] == "me" and q[1][5] == a.sent)) and p.seq == a.sent, "no request was lost or done twice"); ok(await _within(3.0, func(): return la.msgs.any(func(q): return q[0] == "ears") and la.msgs.any(func(q): return q[0] == "stuck")), "who listens and what stands still is told anew")
 	# one goes in the middle of it and comes back, one comes for the first time
 	b.stop(); ok(await _within(5.0, func(): return not next.players.has(ib)) and not host._deaf.has(ib) and not host.ears.has(ib), "somebody leaves who was still deaf"); var b2: Array = await _guest(port, "Asher", B, "manna"); ok(b2[1] == "in" and not host._deaf.has(b2[0].my_id()) and next.players[b2[0].my_id()].name == "Asher 2" and next.players[b2[0].my_id()].id == next.folk_key(B), "and is known when they come back")
+	var c2: Array = await _guest(port, "Cyrus", "00000000000000cc", "manna"); ok(next.players.values().filter(func(q): return q.name.begins_with("Cyrus")).map(func(q): return [q.peer, q.name]) == [[c2[0].my_id(), "Cyrus"]], "whose game had crashed before it is no stranger either")
+	a.send_state(at.call(22.0, 9.2)); await _within(0.2, no); var a2: Array = await _guest(port, "Asher", A, "manna"); ok(next.players[a2[0].my_id()].name != "Asher" and next.players.has(ia), "and whoever is still here is not put out by a second game of theirs")
 	var d: Array = await _guest(port, "Dan", "00000000000000dd", "bread"); ok(d[1] == "Wrong password", "the password is still the same")
-	host.stop(); ok(host._deaf.is_empty() and host._since.is_empty(), "nothing is left of it"); for g in [a, b, b2[0], c, d[0]]: g.stop(); g.get_parent().free()
+	host.stop(); ok(host._deaf.is_empty() and host._since.is_empty(), "nothing is left of it"); for g in [a, b, b2[0], c, c2[0], a2[0], d[0]]: g.stop(); g.get_parent().free()
 	hall.free(); Settings.temp = was
 func _tone() -> PackedVector2Array:
 	var x := PackedVector2Array(); x.resize(48000); for i in x.size(): var s := 0.3 * sin(i * 0.02) + 0.2 * sin(i * 0.05); x[i] = Vector2(s, s)

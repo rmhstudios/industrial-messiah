@@ -19,7 +19,7 @@ crew() {
 }
 late() {
 	begin late $((P + 10)); host Eden --flood-pace 5 --crew 3 --full 4; line; guest Abel Abel 00000000000000ab --crew 3 --full 4; guest Enoch Enoch 00000000000000ec --crew 3 --full 4; local gone=$! slow=${PIDS[1]}
-	till Eden "PHASE 2" 900; kill -9 "$(game $gone)"; guest Enoch2 Enoch 00000000000000ec --full 4; till Eden "PHASE 3" 300; guest Seth Seth 00000000000000ce --full 4
+	till Eden "PHASE 2" 900; kill -9 "$(game $gone)"; sleep 2.5; guest Enoch2 Enoch 00000000000000ec --full 4; till Eden "PHASE 3" 300; guest Seth Seth 00000000000000ce --full 4
 	till Abel "PHASE 4" 600; local s; s=$(game "$slow"); kill -STOP "$s"; sleep 7; kill -CONT "$s"; wait "${PIDS[@]}"; kill $PRX; saves Eden
 }
 server() {

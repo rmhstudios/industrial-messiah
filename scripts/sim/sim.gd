@@ -263,7 +263,7 @@ func join(peer: int, name: String, id: Variant = "", was: P = null) -> P:
 	p.name = was.name if was else _own_name(peer, asked, who)
 	players[peer] = p; p.pos = _arrival(peer)
 	if was:
-		p.seq = was.seq; p.guise = was.guise; p.out = was.out; for q: Part in parts.values(): q.joined(p)
+		p.seq = was.seq; p.guise = was.guise; p.out = was.out; p.heard = was.heard; for q: Part in parts.values(): q.joined(p)
 		return p
 	if players.size() > 1: toast(p.name + " joined the crew")
 	var low := asked.to_lower()

@@ -77,7 +77,7 @@ func finish(answered: bool) -> void:
 	var was := now; var kind: String = was.kind; var most := _most(); now = {}; last = kind; wait = _draw(); _hunger.clear(); _apply()
 	if frogs: frogs = []; _told()
 	s.emit.call("plague", [kind, 3 if answered else 2, 0.0, []], 0); if not was.on: return
-	var won := answered and most != ""; if won: s.parts.games.crown(most)
+	var won := answered and most != ""; if won: s.parts.games.crown(most); s.parts.multitude.praise(most, Data.MULTITUDE.points.plague)
 	s.toast(WORDS[kind][3] + ("" if not won else ". %s a wreath" % ("You wear" if s.players.size() == 1 and s.players.values()[0].name == most else most + " wears")), "good" if answered else "info"); s.happen("plague", most, [kind])
 func _deed(who: String) -> void: if who != "": now.deeds[who] = now.deeds.get(who, 0) + 1
 ## Who did most, and first.

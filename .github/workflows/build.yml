@@ -104,7 +104,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { suite: [check, unit, client, balance, defence, opening, tow, pad, play, net, crew, voice, feel, frames, discord, saves, dye] }
+      matrix: { suite: [check, unit, client half 1, client half 2, balance, defence, opening, tow, pad, play, net, crew, voice, feel, frames, discord, saves, dye] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -114,9 +114,11 @@ jobs:
       - run: tools/ci/godot.sh $GODOT_VERSION
       - run: tools/ci/import.sh
       - run: |
-          case ${{ matrix.suite }} in
+          case "${{ matrix.suite }}" in
             check) tools/check.sh; tests/metal.sh ;;
-            unit | client) PART=${{ matrix.suite }} tests/run.sh ;;
+            unit) PART=unit tests/run.sh ;;
+            "client half 1") PART=client HALF=1 tests/run.sh ;;   # both, or some tests run nowhere
+            "client half 2") PART=client HALF=2 tests/run.sh ;;
             play) LIMIT=900 tests/play.sh ;;
             dye) sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null; tests/dye.sh ;;   # looks at a real window
             frames) LIMIT_MS=40 tests/frames.sh ;;   # shared machines are uneven, so this only catches gross hitches

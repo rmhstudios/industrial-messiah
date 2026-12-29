@@ -2,7 +2,7 @@
 
 ![Industrial Messiah: an empty throne under a blossoming tree](media/banner.jpg)
 
-The industrialization of paradise, for 1 to 8 players. Gather manna by hand, then drive a harvester, then build the factory that does it for you. Earn the serpents' trust or fight them. Hold off four great houses. The garden grows back behind you, so the factory can grow for as long as you like. Become the one they were waiting for.
+The industrialization of paradise, for 1 to 8 players. Gather manna by hand, then drive a harvester, then build the factory that does it for you. Earn the serpents' trust or fight them. Hold off four great houses. Build shrines, and pilgrims come who may follow you, copy you and sing at dusk. The garden grows back behind you, so the factory can grow for as long as you like. Become the one they were waiting for.
 
 [![Goods float down a stream between the workshops](media/streams.jpg)](../../releases/download/v0.4.15/trailer.mp4)
 

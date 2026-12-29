@@ -49,7 +49,7 @@ const ROWS := {
 const NOTHING := "And the evening and the morning were the {day} day."   ## Gen 1:5
 const PROPER := ["Tower of Babel", "Colossus of the Messiah"]   ## buildings that keep their capital in a sentence
 const _SAID := {sweat = "the sweat of the face", room = "a whole room"}   ## what its name on the button would not read well as
-const QUIET := ["rose", "ripe", "swung"]   ## never told, not even counted
+const QUIET := ["rose", "ripe", "swung", "felled", "fed"]   ## never told, not even counted
 const GREAT := ["rank", "raid_won", "worm_slain", "worm_ridden", "ate", "friend_sold", "named", "flood"]   ## each makes a page the moment it happens
 const _FIRST := ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth"]
 const _TENS := ["", "", "twent", "thirt", "fort", "fift", "sixt", "sevent", "eight", "ninet"]

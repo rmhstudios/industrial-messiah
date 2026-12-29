@@ -306,11 +306,11 @@ func test_along_seen() -> void:
 		ok(await until.call(func(): return w.ents.view.has(e.id) and p.target.get("use", "") == "enter"), "%s: empty it is yours to drive: %s" % [k, p.target]); s.request(2, "enter", [e.id]); s.hold(cc, e.id, 0)
 		ok(await until.call(func(): return p.target.get("use", "") == "along"), "%s: offered: %s" % [k, p.target]); if p.target.get("use", "") != "along": continue
 		p.command("use"); ok(p.on == e.id and p.seat == 1 and me.on == e.id and me.seat == 1, "%s: the first free place, at once" % [k]); ok(p.hands() and p.aboard(), "hands are free"); p.set_build("belt1"); ok(p.build == "", "but not to build"); await frames(2)
-		var L: Transform3D = EntView.SEATS[k[1] if k[1] else k[0]][1]; var off := 0.0; var from := e.pos; var fast := 0.0
-		for i in 90:   # it goes 9 m/s under them
-			e.pos += Vector2(9.0 * get_process_delta_time(), 0); e.yaw += 0.3 * get_process_delta_time(); b.stamp = s.time; await get_tree().process_frame
+		var L: Transform3D = EntView.SEATS[k[1] if k[1] else k[0]][1]; var off := 0.0; var fast := 0.0
+		var seen: Vector3 = w.ents.view[e.id].node.position; for i in 90:   # it goes 9 m/s under them, as its driver's machine says
+			e.pos += Vector2(9.0 * get_process_delta_time(), 0); e.yaw += 0.3 * get_process_delta_time(); b.steer = Vector3(e.pos.x, e.y, e.pos.y); b.steer_yaw = e.yaw; b.stamp = s.time; await get_tree().process_frame
 			off = maxf(off, p.pos.distance_to(w.ents.view[e.id].node.transform * L.origin)); off = maxf(off, w.ents.people[1].at.distance_to(p.pos)); off = maxf(off, w.ents.people[3].at.distance_to(w.ents.view[e.id].node.transform * (EntView.SEATS[k[1] if k[1] else k[0]][0] as Transform3D).origin)); fast = f._vel.length()
-		ok(off < 0.01, "%s: %.3f m from their places on the way of %.1f m" % [k, off, e.pos.distance_to(from)]); ok(w.ents.people[1].act == EntView.POSES.get(k[0], Figures.IDLE), "%s: they sit as it is made for: %d" % [k, w.ents.people[1].act])
+		var way: float = seen.distance_to(w.ents.view[e.id].node.position); ok(off < 0.002 and way > 3.0, "%s: %.3f m from their places on the way of %.1f m" % [k, off, way]); ok(w.ents.people[1].act == EntView.POSES.get(k[0], Figures.IDLE), "%s: they sit as it is made for: %d" % [k, w.ents.people[1].act])
 		p.weapon = 1; p.attack(false); await frames(2); ok(w.ents.people[1].act == Figures.LIGHT and p.act == Figures.LIGHT, "%s: a blade is swung from there" % [k]); await until.call(func(): return p.act == 0, 1.0); p.weapon = 0
 		s.request(2, "exit", [e.pos, e.y, e.yaw]); await frames(1); ok(p.on == e.id and s.held_by(e.id).size() == 2, "%s: the driver goes, you stay" % [k]); f._vel = Vector3(9, 0, 3); p.command("use"); ok(p.on == 0 and me.on == 0, "off"); await frames(1); ok(p.vel.x > 6.0 and p.vel.z > 1.5 and p.vel.y > 1.0 and not p.tumbling and not p.grounded, "%s: with its speed, %s" % [k, p.vel]); await until.call(func(): return p.grounded, 3.0); s.let_go(cc)
 	# full
@@ -341,6 +341,33 @@ func test_along_worm_seen() -> void:
 	await go.call(never, 0.4); ok(p.gait == 21.0, "at a run"); p.control = true; press.call(KEY_S, true); ok(await go.call(func(): return p.gait == 9.0, 4.0), "held back: %.1f" % p.gait); w.hud._hint(); ok(w.hud.hint.text.contains("{rein}"), w.hud.hint.text); s.hold(s.join(3, "Cy"), e.id, 101); ok(await go.call(func(): return w.feature("jonah").full(e.id), 2.0), "with somebody in its belly"); w.hud._hint(); ok(w.hud.hint.text == w.hud.RIDING + "     {kneel} make it cough", w.hud.hint.text); s.leave(3); press.call(KEY_S, false); ok(await go.call(func(): return p.gait == 21.0, 4.0), "and off again")
 	var hard := now(); while b.on and now() - hard < 12000: p.yaw = e.yaw + 1.5; b.stamp = s.time; await get_tree().process_frame
 	ok(b.on == 0 and now() - hard > 1500, "a hard turn for %.1f s shakes him off" % ((now() - hard) * 0.001)); leave(w)
+## Pictures given by hand, each of another length, as a busy machine has them. By the clock of tests/run.sh all of them are a sixtieth, and what takes that
+## for granted is not seen. `each`: moves things on by one tick of the host. A call of what this gives is one picture, and says how long it was.
+func uneven_(w: World, each := Callable()) -> Callable:
+	var n := [0, 0.0]; w.set_process(false); Net.set_process(false); Net._acc = 0.0
+	return func() -> float:
+		var dt: float = [0.008, 0.05, 0.021, 0.034][n[0] % 4]; n[0] += 1; n[1] += dt
+		while n[1] >= Data.TICK:
+			n[1] -= Data.TICK; if Net.sim.players.has(2): Net.sim.players[2].stamp = Net.sim.time
+			if each.is_valid(): each.call()
+			Net._process(Data.TICK)
+		w._process(dt); return dt
+## Behind the rider of a serpent, and with somebody behind you, on a machine whose pictures never take equally long: how fast it goes, how fast you leave it and how long a hard turn lasts do not hang on that.
+func test_along_uneven() -> void:
+	var w := world(); await frames(3); var s: Sim = Net.sim; s.worm_cd = 1e9; s.storm_t = 1e9; var p := w.player; var me: Sim.P = s.players[1]; var f := w.feature("village"); var c := Data.erg_center(0); var b := s.join(2, "Benjamin"); s.gear["*"] = ["hooks"]; w.stat(2); var pace := [9.0]
+	var e := s.spawn("worm", c); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; b.pos = s.terrain.at(c); p.pos = s.terrain.at(c + Vector2(100, 100))
+	var go := uneven_(w, func() -> void: if b.worm: e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * pace[0] * Data.TICK; b.steer = Vector3(e.pos.x, 0, e.pos.y); b.steer_yaw = e.yaw)
+	for i in 20: go.call()
+	s.request(2, "mount", [e.id]); for i in 120: go.call()
+	var off := 0.0; for i in 40: go.call(); off = maxf(off, absf(w.ents.view[e.id].spd - 9.0))
+	ok(b.worm == e.id and off < 1.0, "seen as fast as it is: %.1f m/s off" % off)
+	s.hold(me, e.id, 0); pace[0] = 21.0; for i in 100: go.call()
+	off = 0.0; for i in 40: go.call(); off = maxf(off, absf(f._vel.length() - 21.0))
+	ok(p.on == e.id and off < 3.0, "and so would you be, getting off: %.1f m/s off" % off); s.request(2, "dismount", []); for i in 30: go.call()
+	s.ents.clear(); e = s.spawn("worm", c); e.yaw = atan2(-c.x, -c.y); e.state = "circle"; e.maxhp = 9e9; e.hp = 9e9; p.pos = s.terrain.at(c); me.pos = p.pos; for i in 20: go.call()
+	p.yaw = e.yaw; Net.send("mount", [e.id]); s.hold(b, e.id, 0); for i in 12: go.call()
+	var hard := 0.0; while b.on and hard < 12.0: p.yaw = w.ents.view[e.id].yaw + 1.5; hard += go.call()
+	ok(p.worm == e.id and b.on == 0 and hard > Data.VILLAGE.whip_t - 0.1 and hard < Data.VILLAGE.whip_t + 0.6, "a hard turn shakes off after %.1f s" % hard); Net.set_process(true); leave(w)
 ## What stands on the Behemoth is the same on both sides, also for who comes later, and shelves there count for both.
 func test_deck_mirror() -> void:
 	var w := world(); await frames(3); var s: Sim = Net.sim; s.raid_t = 1e9; s.worm_cd = 1e9; for k in Data.ITEMS: s.storage[k] = 1000
@@ -411,6 +438,33 @@ func test_deck_leave() -> void:
 	f.q = Vector3(2.6, Deck.Y, 14); p.yaw = turn.call() + PI; key_(KEY_W, true); ok(await until.call(func(): return p.on == 0, 15.0), "down and out"); ok(p.grounded and absf(p.pos.y - s.terrain.height(p.pos.x, p.pos.z)) < 1.0, "at the foot of it: %.2f" % (p.pos.y - s.terrain.height(p.pos.x, p.pos.z))); await until.call(func(): return false, 0.4); ok(p.on == 0, "and away"); key_(KEY_W, false)
 	# the host will not have it
 	me.vehicle = 1; p.pos = to_(w, e, Vector3(2.6, 0.5, 38.4)); p.yaw = turn.call(); key_(KEY_W, true); var sent := Net.sent; await until.call(func(): return false, 0.6); key_(KEY_W, false); ok(p.on == 0 and Net.sent - sent <= 4, "refused: on the ground, and not asked for in every frame: %d" % (Net.sent - sent)); me.vehicle = 0; leave(w)
+## Whoever gets onto it while it drives, as fast as it is, stands still up there, and whoever leaves it is as fast as it was, however long the picture takes in which they do.
+func test_deck_speed() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var f = h[5]; var go := uneven_(w, func() -> void: e.yaw += 0.1 * Data.TICK; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 8.0 * Data.TICK); var on := []; var off := []; for i in 60: go.call()
+	for k in 4:
+		p.pos = to_(w, e, Vector3(-3, Deck.Y + 1.0, 0)); h[4].pos = p.pos; p.vel = Vector3(-sin(e.yaw), 0, -cos(e.yaw)) * 8.0; p.grounded = false; f._shy = 0.0; for i in 60 + k: go.call(); if p.on: break
+		var at: Vector3 = f.q; var v := Vector2(p.vel.x, p.vel.z).length(); for i in 12: go.call()
+		if p.on != e.id or v > 1.2 or Vector2(f.q.x - at.x, f.q.z - at.z).length() > 0.25: on.append([p.on, v, f.q - at])
+		for i in k: go.call()
+		p.vel = Vector3.ZERO; f._leave(); v = Vector2(p.vel.x, p.vel.z).dot(Vector2(-sin(e.yaw), -cos(e.yaw))); if p.on or absf(v - 8.0) > 1.2: off.append([p.on, v])
+	ok(on.is_empty(), "up there they stand still: %s" % [on]); ok(off.is_empty(), "and off it they are as fast as it was: %s" % [off]); Net.set_process(true); leave(w)
+## Others change over: off a seat they go on from where you saw them sit, and what is said of them from before they changed over is no place in the new frame.
+func test_seen_over() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var b: Sim.P = s.players[2]; var go := uneven_(w); var o: Dictionary = w.ents.people[2]; h[3].pos = s.terrain.at(Vector2(0, 0))
+	var big := s.spawn("harvester", Vector2(0, 60), "leviathan"); big.maxhp = 1e6; big.hp = 1e6; big.state = "idle"; s.hold(b, big.id, 1); for i in 30: go.call()
+	var sat: Vector3 = o.at; ok(o.on == big.id and o.seat == 1 and sat.distance_to(b.pos) > 2.0, "on a seat, far from where the host counts them: %.1f m" % sat.distance_to(b.pos))
+	s.let_go(b, sat); var far := 0.0; for i in 30: go.call(); far = maxf(far, o.at.distance_to(sat))
+	ok(o.on == 0 and far < 0.1, "off it they are where you saw them: %.2f m" % far)
+	# onto the deck and off it by your own hand: for a moment the host still speaks of the other frame
+	for up: bool in [true, false]:
+		var q := Vector3(3, Deck.Y, 4) if up else Vector3(2.6, 0.3, 41); var to := to_(w, e, q); var away := func() -> float: return on_(w, e, o.at).distance_to(q) if up else o.at.distance_to(to)
+		w.ents.claim(2, e.id if up else 0, Sim.WALKS if up else 0, to); far = 0.0
+		for i in 12: go.call(); far = maxf(far, away.call())
+		if up: b.deck = q; s.hold(b, e.id, Sim.WALKS)
+		else: s.let_go(b, to)
+		for i in 20: go.call(); far = maxf(far, away.call())
+		ok(o.frame == (e.id if up else 0) and far < 0.1, "%s: never anywhere else: %.2f m" % ["set down up there" if up else "taken down", far])
+	Net.set_process(true); leave(w)
 ## You fall up there, lie there and get up there. And with a friend on your shoulder: up, down beside you, and out over the rail.
 func test_deck_friend() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var p: Player = h[3]; var me: Sim.P = h[4]; var f = h[5]; var until: Callable = h[6]; var b: Sim.P = s.players[2]; var never := func() -> bool: return false
@@ -473,6 +527,16 @@ func test_deck_seen() -> void:
 	ok(jump[0] < 0.3, "climbing up: %.2f m at most in one picture" % jump[0]); for i in 40: await step.call(0.0)
 	var stood := on_(w, e, w.ents.people[2].at); var off := 0.0; for i in 90: await step.call(0.0); off = maxf(off, on_(w, e, w.ents.people[2].at).distance_to(stood))
 	ok(off < 0.01 and stood.distance_to(q[0]) < 0.02, "standing: %.4f m, %s" % [off, stood]); ok(w.ents.people[2].spd < 0.1 and absf(angle_difference(w.ents.people[2].yaw, w.ents.view[e.id].node.transform.basis.get_euler().y)) < 0.02, "at rest, and turned with it"); leave(w)
+
+## The same on a machine whose pictures never take equally long: they walk as fast as they do, and stand where they stand.
+func test_deck_seen_uneven() -> void:
+	var h: Array = await hull_(); var w: World = h[0]; var s: Sim = h[1]; var e: Sim.Ent = h[2]; var b: Sim.P = s.players[2]; h[3].pos = s.terrain.at(Vector2(0, 0)); var o: Dictionary = w.ents.people[2]; var walk := [0.0]; b.deck = Vector3(0, Deck.Y, 9); s.hold(b, e.id, 255)
+	var go := uneven_(w, func() -> void: e.yaw += 0.1 * Data.TICK; e.pos += Vector2(-sin(e.yaw), -cos(e.yaw)) * 4.0 * Data.TICK; b.deck.z -= walk[0] * Data.TICK); for i in 60: go.call()
+	walk[0] = 4.0; for i in 16: go.call()
+	var last := on_(w, e, o.at); var most := 0.0; var least := INF
+	for i in 60: var dt: float = go.call(); var at := on_(w, e, o.at); most = maxf(most, last.distance_to(at) / dt); least = minf(least, last.distance_to(at) / dt); last = at
+	ok(least > 3.0 and most < 5.0, "4 m/s, seen between %.1f and %.1f" % [least, most]); ok(o.spd > 3.5 and o.spd < 4.5, "and their legs go so: %.1f" % o.spd); walk[0] = 0.0; for i in 40: go.call()
+	ok(on_(w, e, o.at).distance_to(b.deck) < 0.02, "standing: %.3f m off" % on_(w, e, o.at).distance_to(b.deck)); Net.set_process(true); leave(w)
 
 # ---------------------------------------------------------------- the ladder on its tail
 ## Places where the Behemoth can stand, [where, yaw]: on the plateau or in the fields.
@@ -720,6 +784,12 @@ func _turned_round(s: Sim, w: World, f, id: int) -> void:
 	var again := func() -> void: var r: PackedFloat32Array = f._stood[id].duplicate(); r[4] += PI; f._stood[id] = r
 	f._turned[id] = {t = 0.2, from = {8: Transform3D(Basis(), p.pos + Vector3(12, 0, 0))}, walls = [], rows = [], own = 8}; await get_tree().process_frame; last = p.pos; ok(last.distance_to(f._car(id, 0).origin) > 3.0, "on the way to the reins"); again.call(); await get_tree().process_frame
 	ok(f._turned[id].t < 0.1 and p.pos.distance_to(last) < 1.0, "a second turn goes on from there: %.2f m" % p.pos.distance_to(last)); while not f._turned.is_empty(): await get_tree().process_frame
+	# and in pictures that never take equally long: whoever sits there is known to have sat there, and the fire stands as long as ever
+	var go := uneven_(w); var no := []; for k in 4:
+		for i in k + 1: go.call()
+		again.call(); go.call(); var knew: bool = f._turned.has(id) and f._turned[id].from.has(8); var t := 0.0; while f._turned.has(id) and t < 5.0: t += go.call()
+		if not knew or absf(t - f.TURN.fire) > 0.06: no.append([knew, t])
+	ok(no.is_empty(), "however long a picture takes, you glide, and it burns for %.2f s: %s" % [f.TURN.fire, no]); w.set_process(true); Net.set_process(true)
 	f._sat[id * 16 + 1] = Transform3D(Basis(), p.pos + Vector3(120, 0, 90)); again.call(); await get_tree().process_frame; ok(f._turned.has(id) and f.use({use = "chariot", id = id, seat = 1}), "climbs on while it turns"); most = 0.0
 	for i in 8: await get_tree().process_frame; most = maxf(most, p.pos.distance_to(f._car(id, 1).origin))
 	ok(most < 12.0, "and is on that bench, not where it was last used: %.1f m" % most)
@@ -798,3 +868,56 @@ func test_chariots_seen() -> void:
 	var knew := [f.list.size(), f.stops.size(), f.at]; f.rehearse(true); ok(f.list.size() == 1 and f.stops.size() == 1 and f._sham != null, "something to show behind the loading cover"); w.hud.rehearse("chariots"); f.rehearse(false); ok(knew == [f.list.size(), f.stops.size(), f.at] and f._sham == null and w.hud.win == null, "and nothing of it stays: %s" % [knew])
 	await _turned_round(s, w, f, id)
 	w.free(); var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; w = World.new(); add_child(w); w.setup(d); await frames(3); f = w.feature("chariots"); ok(w.builds.posts.size() == 1 and f.list.size() == 1 and f._mm[0].multimesh.visible_instance_count == 1, "who comes later sees the lamp and the chariot too: %s %s" % [w.builds.posts.size(), f.list]); leave(w)
+
+# ---------------------------------------------------------------- the multitude
+## What they see somebody do, and which of their movements that is.
+func test_crowd_acts() -> void:
+	var f = load("res://scripts/client/features/multitude.gd"); var tools := 32
+	for q in [[Figures.IDLE, 0.0, 0.0, 0], [Figures.IDLE, 0.2, 0.0, 0], [Figures.IDLE, 0.4, 0.0, 1], [Figures.IDLE, 3.3, 0.0, 1], [Figures.IDLE, 3.5, 0.0, 2], [Figures.IDLE + tools, 3.5, 0.0, 2], [Figures.KNEEL, 0.0, 0.0, 5], [Figures.KNEEL + tools, 0.0, 0.4, 5], [Figures.FLOAT, 1.0, 2.0, 6],
+			[Figures.FALL, 0.0, 0.0, 7], [Figures.IDLE, 4.0, 0.24, 2], [Figures.IDLE, 4.0, 0.25, 7], [Figures.SNEAK, 2.0, 0.0, 8], [Figures.SNEAK, 0.0, 0.0, 8], [Figures.SNEAK, 2.0, 0.6, 7], [Figures.SMITE, 0.0, 0.0, 9], [Figures.SMITE + 6 * tools, 0.0, 0.5, 9], [Figures.BLOCK + Figures.JAWBONE * tools, 0.0, 0.0, 9], [Figures.BLOCK + tools, 0.0, 0.0, 0], [Figures.BLOCK, 2.0, 0.0, 1],
+			[Figures.LIGHT, 0.0, 0.0, 0], [Figures.POUND, 0.0, 0.0, 0], [30, 0.0, 0.0, 0], [31 + 7 * tools, 9.0, 0.0, 0], [Figures.DODGE, 9.0, 0.0, 2]]: ok(f.act_of(q[0], q[1], q[2]) == q[3], "pose %d at %.1f m/s, %.2f m up is %d, not %d" % [q[0], q[1], q[2], q[3], f.act_of(q[0], q[1], q[2])])
+	ok(Figures.JAWBONE == 6, "the jawbone is the sixth tool")
+## Whoever joined over a bad line heard the time late. What the host says twice a second puts it right.
+func test_multitude_clock() -> void:
+	var w := world(true); var f: Feature = w.feature("multitude"); var s: Sim = Net.sim; f.hello({m = [0, PackedVector2Array(), 0, PackedInt32Array(), 0.0, 100.0, false, PackedInt32Array(), 0.0, false]}); f._now = 100.0
+	for i in 4: w.st.time = 103.0 + i * 0.5; w._tell_features(); f.step(0.5)
+	ok(absf(f._now - w.st.time - 0.5) < 0.6, "three seconds behind the host: %.2f, host %.2f" % [f._now, w.st.time]); var was: float = f._now; w.st.time = was + 0.3; w._tell_features(); ok(f._now == was, "a little is only the line: %.2f" % f._now); w.st.time = was - 4.0; w._tell_features(); ok(f._now == was - 4.0, "ahead is as wrong: %.2f" % f._now); ok(s != null, "a host"); leave(w)
+## In the darkness nobody of them stirs or sings, their time stands still, and afterwards it goes on from there and not from where the host's is.
+func test_multitude_dark() -> void:
+	var w := world(true); var f: Feature = w.feature("multitude"); var c: NativeCrowd = f.crowd; w.player.control = false; w.sky.clock = 0.8; w.sky.storm = 0.0
+	var m := func(t: float, behind: float, dark: bool) -> Array: return [30, PackedVector2Array([Vector2(0, 90), Vector2(30, 90), Vector2(60, 90)]), 0, PackedInt32Array(), 0.0, t, false, PackedInt32Array(), behind, dark]
+	w.st.time = 100.0; f.hello({m = m.call(100.0, 0.0, false)}); for i in 300: f.step(0.1)
+	ok(c.choir().w == 30.0, "they sing: %s" % c.choir()); w.st.time = 130.3; w._on("multi", m.call(130.3, 0.0, true)); f.step(0.1); var had := range(30).map(func(i): return c.place(i)); ok(absf(f._now - 130.3) < 0.01 and c.choir().w == 0.0, "all at once silent: %s, %.2f" % [c.choir(), f._now])
+	for i in 100: w.st.time += 0.1; f.step(0.1); w._tell_features()
+	ok(range(30).all(func(i): return c.place(i) == had[i]) and absf(f._now - 130.3) < 0.01 and f.heard_at()[0][1] == 0.0, "nobody moves: %.2f" % f._now); w.st.time += 0.1; w._on("multi", m.call(w.st.time, w.st.time - 130.3, false)); w._tell_features(); ok(absf(f._now - 130.3) < 0.01, "their time goes on from there: %.2f" % f._now)
+	for i in 100: w.st.time += 0.1; f.step(0.1); w._tell_features()
+	ok(absf(f._now - 140.3) < 0.1 and c.choir().w == 30.0, "%.2f, and they sing again: %s" % [f._now, c.choir()]); leave(w)
+## Loops of a world end with it, also where nothing calls `Sfx.scene` any more.
+func test_loops_end() -> void:
+	var w := world(true); var p := AudioStreamPlayer3D.new(); var g := AudioStreamGenerator.new(); p.stream = g; Sfx.add_child(p); Sfx.loops.choir = p; p.play(); ok(p.playing, "they sing"); leave(w); ok(not p.playing, "and stop with the world"); Sfx.loops.erase("choir"); p.queue_free()
+func test_multitude_seen() -> void:
+	var was: int = Settings.v.pilgrims; Settings.v.pilgrims = 3; var far: float = Settings.v.shadow_dist; Settings.v.shadow_dist = 260.0; var w := world(true); var s: Sim = Net.sim; var f: Feature = w.feature("multitude"); var c: NativeCrowd = f.crowd; ok(not f._mms.any(func(m): return m.visible) and c.count() == 0 and f.heard_at()[0][0] == Vector3.INF, "nobody without shrines")
+	Stage.shrines(s, 6, Vector2i(0, 40)); s.parts.land.fix(1.0); s.parts.multitude._gather(); for b: Factory.B in s.fac.all.values(): if b.type == "shrine" and not w.fac.all.has(b.id): w._on("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""])
+	var told: Array = s.parts.multitude._multi(); w._on("multi", told); w.player.control = false; w.sky.clock = 0.4; f.step(0.1); ok(c.count() == 60 and f._mms[2].visible and f._mms[2].multimesh.visible_instance_count == 60, "sixty at six shrines, and their shadows: %d" % c.count()); for i in 8: f.step(0.1)
+	ok(f._solid.size() >= 6 and f._todo.is_empty(), "they know what stands there: %d" % f._solid.size()); ok(not f._look(), "and do not look again before something is built")
+	var one: Factory.B = s.fac.of("shrine")[0]; var near := Factory.B.new(); near.pos = one.pos + Vector2i(6, 0); near.def = Data.BUILDINGS.crate; w.builds.changed.emit(near, true); var by := range(6).filter(func(i): var d: Vector2i = Factory.tile(Vector3(f.shrines[i].x, 0, f.shrines[i].y)) - near.pos; return maxi(absi(d.x), absi(d.y)) <= 10).size(); ok(by > 1 and by < 6 and f._todo.size() == by, "%d look where something is built among them: %d" % [by, f._todo.size()]); while f._look(): pass
+	near.pos = one.pos + Vector2i(400, 0); w.builds.changed.emit(near, true); ok(f._todo.is_empty() and not f._look(), "none of them far away"); near.pos = one.pos - Vector2i(Data.BUILDINGS.crate.size + 9, 0); w.builds.changed.emit(near, true); ok(f._todo.size() >= 1 and f._todo.size() < 6, "only the nearest at the edge: %d" % f._todo.size()); while f._look(): pass
+	# fewer by the setting
+	Settings.v.pilgrims = 0; f.step(0.1); ok(c.count() == 0 and f._mms[2].visible, "0 pilgrims, and they do not go in one picture: %d" % c.count()); for i in 9: f.step(0.1)
+	ok(not f._mms.any(func(m): return m.visible), "but soon"); Settings.v.pilgrims = 1; f.step(0.1); ok(c.count() == 60, "60 at most"); Settings.v.pilgrims = 3
+	# the feed
+	var b: Factory.B = s.fac.of("shrine")[0]; var p := w.player; p.control = true; p.pos = w.terrain.at(b.center() + Vector2(0, 6.0)); var at := func() -> Dictionary: return f.aim(p.pos + Vector3.UP * 1.6, Vector3(0, 0, -1))
+	s.storage.canned = 15; w.st.storage.canned = 15; w.st.credits = s.credits; var t: Dictionary = at.call(); ok(t.get("use") == "feed" and t.what == b.id and t.cost == {canned = 10}, "ten pots: %s" % t)
+	ok(f.aim(p.pos, Vector3(0, 0, 1)).is_empty(), "nothing behind you"); var seen: PackedVector2Array = f.shrines; f.shrines = PackedVector2Array([Vector2(9, 9)]); ok(at.call().is_empty(), "nor where nobody lives"); f.shrines = seen; p.pos.z += 3.0; ok(at.call().is_empty(), "nor from 7 m"); p.pos.z -= 3.0
+	told[7] = PackedInt32Array([b.id]); w._on("multi", told); ok(at.call().is_empty() and w.feature("land").word(b) == "10 of 10 pilgrims", "whoever has eaten needs nothing, and one reads how many they are"); told[7] = PackedInt32Array(); w._on("multi", told); ok(at.call().get("use") == "feed", "until they are hungry")
+	Net.sim = null; ok(f.use(t) and w.st.storage.canned == 5, "a guest sees them gone at once: %s" % w.st.storage.canned); f.use(t); ok(w.st.storage.canned == 5, "not what is not there"); ok(at.call().is_empty(), "nor does it ask again at once"); f.step(4.0); ok(at.call().get("use") == "feed", "but when the host did not hear of it"); Net.sim = s; ok(not f.use({use = "mount"}), "nothing else is theirs")
+	# at dusk
+	w.sky.clock = 0.8; w.sky.dark = 0.8; w.sky.storm = 0.0; for i in 400: f.step(0.1)
+	ok(c.choir().w > 40.0, "they sing: %s" % c.choir()); ok(f._lamps.filter(func(l): return l.visible and l.light_energy > 0.3).size() == 4, "four lights stand by them: %s" % [f._lamps.map(func(l): return l.light_energy)]); var h: Array = f.heard_at(); ok(h[0][1] > 0.0 and h[0][0].distance_to(w.cam_pos()) < 110.0, "and one hears it: %s" % [h])
+	var lit := func() -> Array: return f._lamps.map(func(l): return l.light_energy)
+	var had: Array = lit.call(); f.alarm = true; c.alarm(true); f.step(0.5); var left: Array = lit.call(); ok(had.max() > 0.8 and range(4).all(func(i): return absf(left[i] - maxf(0.0, had[i] - 0.4)) < 0.001), "a light goes out in its own time, however long a picture is: %s, %s" % [had, left]); for i in 300: f.step(0.1)
+	ok(c.choir().w == 0.0 and f.heard_at()[0][1] == 0.0 and not f._lamps.any(func(l): return l.visible), "not in danger"); f.alarm = false; c.alarm(false); w.sky.clock = 0.4
+	# rays, and games
+	var q := c.place(0); ok(f.bodies(q).size() > 0 and f.bodies(q + Vector3(5000, 0, 0)).is_empty(), "rays meet those who are near"); var g: Feature = w.feature("games"); g.now = {id = "hide", phase = "run", left = 60.0, spot = Vector2(q.x, q.z), seeker = 1, who = {}}; for i in 12: f.step(0.1)
+	ok(f.bodies(q).is_empty() and c.around(q, 40.0).w == 0.0, "nobody stands where people hide"); g.now = {}; for i in 12: f.step(0.1)
+	ok(f.bodies(q).size() > 0, "they come back"); g.now = {id = "race", phase = "run", left = 60.0, spot = Vector2.ZERO, seeker = 0, who = {}}; f.step(0.1); ok(f._race.size() > 60, "the way of a race is free"); g.now = {}; f.step(0.1); ok(f._race.is_empty(), "until it is over"); Settings.v.pilgrims = was; Settings.v.shadow_dist = far; leave(w)

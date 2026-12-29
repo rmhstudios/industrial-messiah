@@ -59,7 +59,7 @@ A feature that is more than a number or a building brings its own rules, in a `P
 | `safe(p)` | Before every blow. True: they are out of everybody's reach and nothing hurts them |
 | `noises()` | With everything else serpents hear. Rows `[place, loudness, id of an entity or 0]`. A fourth value, the peer who is a lure, keeps the row from the serpents of the works: they neither hear it nor does it raise the threat. A part that lures calls its own with `spawn_worm(..., home)`. Those hear nothing but lures (`Sim.noises(true)`) for their whole life, rush past and circle, and never come up under anybody |
 | `spare(p, n, e)` | Before a serpent's blow of `n` reaches somebody, all parts in turn. What it returns is what is left of it. `e.home` is not 0 when a lure called that serpent |
-| `heard(what, who, data)` | When something worth telling happened. The chronicle and the scapegoat listen here |
+| `heard(what, who, data)` | When something worth telling happened. The chronicle, the scapegoat and the multitude listen here |
 | `state()` | For `slow_state().parts`, twice a second. Empty is left out |
 | `swift(p)` | 5 times a second for one player, over a channel that may lose it (`Net.swift`). For what moves. At most 1200 bytes, empty is not sent |
 | `pack_room(p)` | Whenever something goes into a pack: how many items more they can carry (`Sim.pack_max`) |
@@ -104,7 +104,7 @@ What a feature shows and asks is a `Feature` (`scripts/client/feature.gd`), a `N
 
 In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are there and may show things, but are never asked for a target, a key or a window and get no input. Hang controls on `w.hud`, which is hidden there.
 
-**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but three: a disaster makes the scapegoat ask the crew, `swung` counts as a blow at the locusts, and the part `village` hears that the Behemoth is lost and that somebody woke in a bed on its back.
+**Happenings.** `Sim.happen(what, who, data)` tells every part. `who` is a player's name, or `""`. Parts record and count what they hear. No rule may hang on it, but four: a disaster makes the scapegoat ask the crew, what somebody did decides whom the pilgrims follow, so also whose goods they carry (`points` in `Data.MULTITUDE`), `swung` counts as a blow at the locusts, and the part `village` hears that the Behemoth is lost and that somebody woke in a bed on its back.
 
 | What | `data` | When |
 |---|---|---|
@@ -120,6 +120,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `worm_ridden` | | Somebody climbed on |
 | `giant_lost` | sub | Behemoth or Leviathan |
 | `parry` | | |
+| `felled` | kind of raider | `who` struck them down, `""` if it was nobody's blow |
+| `fed` | | `who` fed the pilgrims of a shrine |
 | `run_over` | [name of who was thrown] | `who`: the driver of the chariot, or the chariot's name when nobody had the reins |
 | `chariot_bought` | [its name] | |
 | `chariot_bitten` | [its name] | `who` is `""`. A serpent let its fire burn low |
@@ -208,6 +210,12 @@ What differs from place to place or from recipe to recipe is not a mod. The feat
 - **The whirlwind.** Where a ring lasts all the same, one of it goes up after `Data.CHARIOT.whirl` seconds: who has not arrived for longest, but first who has a place to come down at once. Without one it hangs over where it rose and holds nothing, so that the others can move, and who stood in the ring goes on first. What comes free on its way is its own before anybody on the ground gets it. After a while it looks for a place beside its way too, but only where it could go on to its goal, forward or turned round. Only one hangs in a net: another one goes up only if it leaves the first one its place, or as the second when the first has hung for a minute. The place is looked at again in every tick. If it is torn or taken, the search begins anew, and only where no track is left at all it comes down as it is, broken. If no place on its way has come free after 5 seconds, it comes down where it rose as soon as that is free, whether or not it has a goal or a way to it. Its state is `fly`, `height(id, car)` says how far a car is up, and clients hear of the place with the way. It is saved where it will come down, or as hanging. A driver's chariot never goes up, and nobody gets on or takes the reins up there.
 
 Every rule was measured on 2700 nets of up to 20 rows. Before you add one, do the same: most that looked right cost more than they gave.
+
+## The multitude
+
+**Nothing is sent per person.** `scripts/sim/parts/multitude.gd` decides how many pilgrims there are, whom they look up to and whose ten walk along, and tells that in one short message, `multi`. Every client works out the rest by itself (`native/src/crowd.rs`): where each of them stands and what they do follows from the seed, the time of the host less the seconds they stood still in a darkness, and the way of whoever they follow. Two machines agree to about a step.
+
+`scripts/client/features/multitude.gd` draws them in one call. What they see somebody do becomes one of twelve baked movements in `act_of`. Buildings in their way are looked up round one shrine a frame after something was built. A game of the seventh day clears its ground (`NativeCrowd.clear`), a race its way.
 
 ## What a client is told about machines
 

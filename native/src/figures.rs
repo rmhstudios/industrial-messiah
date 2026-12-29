@@ -6,6 +6,7 @@
 //!  * a change of action keeps the motion of the old one and lets it fade (`Blend`), so nothing jumps
 //! docs/ART_GUIDE.md, "Movement", explains how to add an action.
 use crate::cloth::{Cape, N as POINTS};
+use crate::crowd::{HOP, POSES, RATE};
 use crate::strokes::{self, Cut};
 use crate::terrain::NativeTerrain;
 use rayon::prelude::*;
@@ -225,6 +226,11 @@ fn upper(f: &Fig, r: &mut [[f32; 3]; J]) -> Vector3 {
 type Ground<'a> = &'a dyn Fn(f32, f32) -> f32;
 
 impl Fig {
+    fn new(model: u8, scale: f32, seed: u32, wears: [u8; WORN]) -> Self {
+        let z = Spring::default();
+        Self { model, alive: true, fresh: true, pos: Vector3::ZERO, yaw: 0.0, look: 0.0, anim: 0, was: 0, weapon: 1, speed: 0.0, eye: 0.0, cols: [0.0; 3], scale, hand: Transform3D::IDENTITY, t: 0.0, life: hash(seed) * 40.0, combo: 0, seed, last: Vector3::ZERO, vel: Vector3::ZERO, acc: Vector3::ZERO, face: z, phase: 0.0, going: false, foot: [Foot::default(); 2], steps: 0,
+            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J], eyes: None, hold: z, sway: [z; 2], tool: 1, stow: 0.0, swing: [z; 3], jolt: [z; 2], rung: 0.0, held: [Basis::IDENTITY; J], fists: [Transform3D::IDENTITY; 2], wears, guise: 0, tall: 1.0, broad: 1.0, arc: Vec::new(), squat: z, lift: z, grip: z, grab: 0.0, fade: 0.05, way: 1.0 }
+    }
     /// Forgets all motion and stands up again where it is.
     fn reset(&mut self) {
         let z = Spring::default(); self.fresh = true; self.phase = 0.0; self.going = false; self.hip = z; self.head = z; self.nod = z; self.run = z; self.lag = z; self.over = z; self.drop = z; self.lean = [z; 2]; self.arm = [z; 2]; self.off = [z; 3]; self.cape = [z; 2]; self.swing = [z; 3]; self.jolt = [z; 2]; self.tool = self.weapon; self.stow = 0.0; self.blend = [Blend::NEW; J]; self.fell = 0.0; self.side = 1.0; self.squat = z; self.lift = z; self.grip = z; self.foot = [Foot { t: 1.0, ..Foot::default() }; 2];
@@ -266,9 +272,8 @@ impl Fig {
                 let q = if f.time > 0.0 { f.t + dt / f.time } else if moving { if p >= duty { f.t.max((p - duty) / (1.0 - duty)) } else { 1.0 } } else { f.t + dt / 0.24 }; let first = f.t == 0.0; f.t = q.min(f.t + dt / mix(0.13, 0.09, self.run.x)).min(1.0); // out of step: hurry, but do not jump
                 let left = if moving && f.time == 0.0 { (1.0 - f.t) * (1.0 - duty) / rate.max(0.1) } else { (1.0 - f.t) * f.time.max(0.24) };
                 let mut to = rest + hv * left + if moving { dir * (0.42 * far * c) } else { Vector3::ZERO }; if sneak && moving { to += right(yaw) * ((hash(id) - 0.5) * 0.22) + dir * ((hash(id + 77) - 0.5) * 0.20); }
-                f.to = if first { to } else { f.to + (to - f.to) * (1.0 - (-dt * 18.0).exp()) }; let to = f.to; let e = f.t * f.t * (3.0 - 2.0 * f.t); let goal = f.from.lerp(to, e); f.at += (goal - f.at).limit_length(Some((9.0 + 1.4 * sp) * c * dt)); let turn = wrap(yaw - sd * mix(0.13, 0.03, self.run.x) - f.yaw0); f.turn = if first { turn } else { f.turn + wrap(turn - f.turn) }; f.yaw = f.yaw0 + f.turn * e; // the same way round for the whole step
-                let long = flat(to - f.from).length(); let arc = (f.t * PI).sin().max(0.0); f.high = arc.powf(1.3) * (if sneak { 0.035 } else { mix(mix(0.055, 0.13, s(0.1, 1.6, long)), 0.27, self.run.x) }) * c;
-                if sneak { f.at += right(yaw) * (sd * 0.13 * arc); }
+                f.to = if first { to } else { f.to + (to - f.to) * (1.0 - (-dt * 18.0).exp()) }; let to = f.to; let e = f.t * f.t * (3.0 - 2.0 * f.t); let arc = (f.t * PI).sin().max(0.0); let goal = f.from.lerp(to, e) + if sneak { right(yaw) * (sd * 0.13 * arc) } else { Vector3::ZERO }; f.at += (goal - f.at).limit_length(Some((9.0 + 1.4 * sp) * c * dt)); let turn = wrap(yaw - sd * mix(0.13, 0.03, self.run.x) - f.yaw0); f.turn = if first { turn } else { f.turn + wrap(turn - f.turn) }; f.yaw = f.yaw0 + f.turn * e; // the same way round for the whole step
+                let long = flat(to - f.from).length(); f.high = arc.powf(1.3) * (if sneak { 0.035 } else { mix(mix(0.055, 0.13, s(0.1, 1.6, long)), 0.27, self.run.x) }) * c;
                 if f.t >= 1.0 { f.high = 0.0; self.steps = self.steps.wrapping_add(1); steps.extend_from_slice(&[f.at.x, self.pos.y, f.at.z, f.yaw, sp, if sneak { 1.0 } else { 0.0 }]); }
             } else if !moving { let e = flat(f.at - rest).length() / c + wrap(f.yaw - yaw).abs() * 0.22; if e > worst.1 { worst = (i, e); } }
             // Bend at the ball of the foot when it trails, land on the heel when it leads.
@@ -429,6 +434,43 @@ fn leg(h: Vector3, a: Vector3, pole: Vector3, i: usize) -> (Basis, Basis, Vector
     (frame(h - knee, side) * frame(p0 - p1, Vector3::FORWARD).transposed(), frame(knee - end, side) * frame(p1 - p2, Vector3::FORWARD).transposed(), knee, end)
 }
 
+/// Everything the crowd does, see `crowd`: 24 drawings of every joint for each act, in the space of whoever does it. The movements are those above, done by one figure
+/// on level ground; only what nobody else does is written here, as angles. Every clip runs in a circle. Also how many metres a clip of walking, running and sneaking goes.
+pub fn bake() -> (Vec<[[Transform3D; J]; POSES]>, [f32; 3]) {
+    const FINE: usize = 5; let dt = 1.0 / (RATE * FINE as f32); let level = |_: f32, _: f32| 0.0; let mut no = vec![];
+    // A drawing taken apart: where the hips are and how every joint is turned against the one it hangs from. Only so can two of them be mixed without tearing.
+    let apart = |m: &[Transform3D; J]| -> (Vector3, [Basis; J]) { (m[BODY] * v3(PIVOT[BODY]), std::array::from_fn(|j| if j == BODY { m[j].basis } else { m[PARENT[j]].basis.transposed() * m[j].basis })) };
+    let joined = |at: Vector3, q: &[Basis; J]| -> [Transform3D; J] { let mut m = [Transform3D::new(q[BODY], at - q[BODY] * v3(PIVOT[BODY])); J]; for j in 1..J { let p = v3(PIVOT[j]); m[j] = m[PARENT[j]] * Transform3D::new(q[j], p - q[j] * p); } m };
+    let between = |a: &[Transform3D; J], b: &[Transform3D; J], k: f32| { let ((a, q), (b, w)) = (apart(a), apart(b)); joined(a.lerp(b, k), &std::array::from_fn(|j| exp(log(w[j] * q[j].transposed()) * k) * q[j])) };
+    let someone = |anim: i32, v: f32| { let mut f = Fig::new(0, 1.0, 0, [0; WORN]); f.weapon = 0; f.tool = 0; f.life = 0.0; f.anim = anim; f.was = anim; f.speed = v; f };
+    // From one set down of the left foot to another, the two within two seconds that are most alike. What is left between them is led back a little in every drawing.
+    let mut goes = |anim: i32, v: f32| {
+        let mut f = someone(anim, v); let mut all = vec![]; let mut down = vec![];
+        for _ in 0..(12.0 / dt) as usize { let was = f.foot[0].t; f.pos.z -= v * dt; f.animate(dt, true, &level, &mut no); if all.is_empty() && f.life < 2.0 { continue; } all.push(f.out); if was < 1.0 && f.foot[0].t >= 1.0 { down.push(all.len() - 1); } }
+        let unlike = |a: usize, b: usize| { let ((h, q), (i, w)) = (apart(&all[a]), apart(&all[b])); (h - i).length() + (0..J).map(|j| log(q[j] * w[j].transposed()).length()).sum::<f32>() }; let (mut a, mut b, mut least) = (0, 1, f32::MAX);
+        for &x in &down { for &y in &down { let t = y.saturating_sub(x) as f32 * dt; if (1.2..=2.0).contains(&t) && unlike(x, y) < least { (a, b, least) = (x, y, unlike(x, y)); } } }
+        let ((h0, q0), (h1, q1)) = (apart(&all[a]), apart(&all[b]));
+        let clip: [[Transform3D; J]; POSES] = std::array::from_fn(|k| { let k = k as f32 / POSES as f32; let x = a as f32 + k * (b - a) as f32; let i = x as usize; let (h, q) = apart(&between(&all[i], &all[i + 1], x.fract())); joined(h + (h0 - h1) * k, &std::array::from_fn(|j| exp(log(q0[j] * q1[j].transposed()) * k) * q[j])) }); (clip, (b - a) as f32 * dt * v)
+    };
+    let ((walk, w0), (run, w1), (sneak, w2)) = (goes(0, 1.3), goes(0, 5.0), goes(SNEAK, 1.0));
+    let round = |mut c: [[Transform3D; J]; POSES]| { for i in 0..4 { let k = POSES - 4 + i; c[k] = between(&c[k], &c[0], (i + 1) as f32 / 5.0); } c };
+    let mut stays = |anim: i32| { let mut f = someone(anim, 0.0); for _ in 0..FINE * 12 { f.animate(dt, true, &level, &mut no); } round(std::array::from_fn(|_| { let o = f.out; for _ in 0..FINE { f.animate(dt, true, &level, &mut no); } o })) }; let (stand, kneel) = (stays(0), stays(KNEEL));
+    // Up, and down again as high as `Person::high` throws them, and the knees take it.
+    let jump = { let mut f = someone(0, 0.0); let mut n = vec![]; for _ in 0..FINE * 12 { f.animate(dt, true, &level, &mut n); } round(std::array::from_fn(|k| { for i in 0..if k == 0 { 1 } else { FINE } { let t = if k == 0 { 0.0 } else { ((k - 1) * FINE + i + 1) as f32 * dt }; let air = t < HOP; if (f.anim == FALL) != air { f.anim = if air { FALL } else { 0 }; f.t = 0.0; } f.pos.y = if air { 4.9 * t * (HOP - t) } else { 0.0 }; f.animate(dt, true, &level, &mut n); } f.out })) };
+    // Other angles for some joints, the rest as in that clip. `hips`: how they lie and how far from where they are when somebody stands.
+    let with = |c: &[[Transform3D; J]; POSES], hips: Option<([f32; 3], Vector3)>, a: &dyn Fn(f32) -> Vec<(usize, Basis)>| -> [[Transform3D; J]; POSES] { std::array::from_fn(|k| {
+        let (mut at, mut q) = apart(&c[k]); if let Some((a, off)) = hips { at = v3(PIVOT[BODY]) + off; q[BODY] = turn(a); } for (j, b) in a((k as f32 / POSES as f32 * TAU).sin()) { q[j] = b; } joined(at, &q) }) }; let t = turn; let about = |a: f32| Basis::from_axis_angle(Vector3::UP, a);
+    let sit = with(&stand, Some(([0.10, 0.0, 0.0], Vector3::new(0.0, -0.80, 0.0))), &|w| vec![(TORSO, t([-0.22 + 0.012 * w, 0.0, 0.0])), (HEAD, t([0.06, 0.0, 0.0])), (LEGL, t([1.42, 0.75, 0.0]) * about(1.42)), (LEGR, t([1.42, -0.75, 0.0]) * about(-1.42)), (SHINL, t([-2.15, 0.0, 0.0])), (SHINR, t([-2.15, 0.0, 0.0])), (14, t([-0.5, 0.0, 0.0])), (15, t([-0.5, 0.0, 0.0])),
+        (ARML, t([0.55, 0.20, -0.20])), (ARMR, t([0.55, -0.20, 0.20])), (FOREL, t([0.62, -0.3, 0.0])), (FORER, t([0.62, 0.3, 0.0]))]);
+    let lie = with(&stand, Some(([1.52, 0.0, 0.0], Vector3::new(0.0, -0.80, 0.0))), &|w| vec![(TORSO, t([0.02 + 0.012 * w, 0.0, 0.0])), (HEAD, t([-0.12, 0.0, 0.0])), (LEGL, t([0.04, 0.0, -0.10])), (LEGR, t([0.42, 0.0, 0.08])), (SHINL, t([-0.04, 0.0, 0.0])), (SHINR, t([-0.86, 0.0, 0.0])), (14, t([-0.35, 0.0, 0.0])), (15, t([-0.05, 0.0, 0.0])),
+        (ARML, t([0.12, 0.0, -0.30])), (ARMR, t([0.12, 0.0, 0.30])), (FOREL, t([1.25, -0.9, 0.0])), (FORER, t([1.25, 0.9, 0.0]))]);
+    let talk = with(&stand, None, &|w| { let z = 2.0 * w * w - 1.0; vec![(TORSO, t([-0.05, 0.08 * w, 0.0])), (HEAD, t([0.02 - 0.05 * z, -0.05 * w, 0.03 * w])), (ARMR, t([0.42 + 0.14 * w, 0.0, 0.14 + 0.06 * z])), (FORER, t([1.30 - 0.28 * w, 0.25 * z, 0.0])), (ARML, t([0.16, 0.0, -0.10])), (FOREL, t([0.95 + 0.05 * z, -0.45, 0.0]))] });
+    let hands = with(&stand, None, &|w| vec![(TORSO, t([0.10 + 0.02 * w, 0.0, 0.03 * w])), (HEAD, t([0.22, 0.0, 0.0])), (ARML, t([2.65 + 0.06 * w, 0.0, -0.52 + 0.07 * w])), (ARMR, t([2.65 - 0.06 * w, 0.0, 0.52 + 0.07 * w])), (FOREL, t([0.28, 0.0, 0.0])), (FORER, t([0.28, 0.0, 0.0]))]);
+    let sing = with(&stand, None, &|w| vec![(TORSO, t([0.03, 0.03 * w, 0.045 * w])), (HEAD, t([0.10 + 0.03 * w, 0.0, -0.02 * w])), (ARML, t([0.52 + 0.04 * w, 0.18, -0.16])), (ARMR, t([0.52 + 0.04 * w, -0.18, 0.16])), (FOREL, t([1.55, 0.0, 0.0])), (FORER, t([1.55, 0.0, 0.0]))]);
+    let carry = with(&walk, None, &|_| vec![(ARML, t([0.50, -0.10, -0.16])), (ARMR, t([0.50, 0.10, 0.16])), (FOREL, t([1.02, -0.35, 0.0])), (FORER, t([1.02, 0.35, 0.0]))]);
+    (vec![stand, walk, run, sit, talk, kneel, lie, jump, sneak, hands, sing, carry], [w0, w1, w2])
+}
+
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 pub struct NativeFigures { f: Vec<Fig>, bufs: Vec<Vec<f32>>, live: Vec<bool>, parts: Vec<u8>, usual: [u8; WORN], view: (Vector3, f32, f32, f32), tex: Vec<f32>, rows: usize, born: u32, land: Option<Gd<NativeTerrain>>, steps: Vec<f32>, capes: Vec<Option<Box<Cape>>>, sheet: Vec<f32>, wind: Vector3, clock: f32, drawn: bool, base: Base<RefCounted> }
@@ -462,6 +504,11 @@ impl NativeFigures {
         }
         let mut o = VarArray::new(); if p.is_empty() { return o; } o.push(&PackedVector3Array::from(p.as_slice()).to_variant()); o.push(&PackedVector2Array::from(u.as_slice()).to_variant()); o.push(&PackedColorArray::from(c.as_slice()).to_variant()); o.push(&PackedInt32Array::from(idx.as_slice()).to_variant()); o
     }
+    /// The clips of the crowd as a picture of half floats: a row for each drawing, three texels for each joint, the rows of its matrix. See `bake` above.
+    #[func] fn bake() -> PackedByteArray { let b: Vec<u8> = bake().0.iter().flatten().flatten().flat_map(|m| { let (r, o) = (m.basis.rows, m.origin); [[r[0].x, r[0].y, r[0].z, o.x], [r[1].x, r[1].y, r[1].z, o.y], [r[2].x, r[2].y, r[2].z, o.z]] }).flatten().flat_map(crate::terrain::half).collect(); PackedByteArray::from(b) }
+    /// How many metres a clip of walking, running and sneaking goes. The crowd is reckoned with `crowd::WAY`, so for tests.
+    #[func] fn paces() -> Vector3 { v3(bake().1) }
+    #[func] fn reckoned() -> Vector3 { v3(crate::crowd::WAY) }
     #[func] fn blow(&mut self, wind: Vector3) { self.wind = wind; }
     /// Cape points for the shader, one row of texels per cape.
     #[func] fn capes(&self) -> PackedByteArray { let b: Vec<u8> = self.sheet.iter().flat_map(|v| v.to_le_bytes()).collect(); PackedByteArray::from(b) }
@@ -476,9 +523,8 @@ impl NativeFigures {
     /// Reserve a figure. model: 0 worker, 1 trooper, 2 champion. Returns its slot, or -1 when full.
     #[func]
     fn spawn(&mut self, model: i64, scale: f32) -> i64 {
-        self.born = self.born.wrapping_add(1); let z = Spring::default();
-        let n = Fig { model: model as u8, alive: true, fresh: true, pos: Vector3::ZERO, yaw: 0.0, look: 0.0, anim: 0, was: 0, weapon: 1, speed: 0.0, eye: 0.0, cols: [0.0; 3], scale, hand: Transform3D::IDENTITY, t: 0.0, life: hash(self.born) * 40.0, combo: 0, seed: self.born, last: Vector3::ZERO, vel: Vector3::ZERO, acc: Vector3::ZERO, face: z, phase: 0.0, going: false, foot: [Foot::default(); 2], steps: 0,
-            ik: 1.0, hip: z, side: 1.0, head: z, nod: z, run: z, lag: z, over: z, drop: z, lean: [z; 2], arm: [z; 2], off: [z; 3], step_y: z, cape: [z; 2], blend: [Blend::NEW; J], flash: 0.0, fell: 0.0, out: [Transform3D::IDENTITY; J], eyes: None, hold: z, sway: [z; 2], tool: 1, stow: 0.0, swing: [z; 3], jolt: [z; 2], rung: 0.0, held: [Basis::IDENTITY; J], fists: [Transform3D::IDENTITY; 2], wears: if model == 0 { self.usual } else { [0; WORN] }, guise: 0, tall: 1.0, broad: 1.0, arc: Vec::new(), squat: z, lift: z, grip: z, grab: 0.0, fade: 0.05, way: 1.0 };
+        self.born = self.born.wrapping_add(1);
+        let n = Fig::new(model as u8, scale, self.born, if model == 0 { self.usual } else { [0; WORN] });
         if let Some(i) = self.f.iter().position(|f| !f.alive) { self.f[i] = n; if let Some(c) = self.capes.get_mut(i) { *c = None; } return i as i64; }
         if self.f.len() >= self.rows { return -1; } self.f.push(n); self.f.len() as i64 - 1
     }

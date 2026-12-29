@@ -364,6 +364,11 @@ func _offer() -> Dictionary:
 	if b.kind == "crate" and w.pack_load() > 0 and Deck.filled(b.data.chest) < b.def.cap: return {use = "deck_load", b = b, text = "Unload pack"}
 	if b.kind == "rack" and w.fac.extra.store > 0.0: return {use = "deck_stores", b = b, text = "Open the stores"}
 	return {}
+## Where the lampstands up there are right now, by their number below zero: so the plagues know them.
+func lamps() -> Dictionary:
+	var r := {}; var e: Dictionary = w.ents.view.get(w.ents.hull, {}); if _deck == null or deck.of("lamp").is_empty() or e.get("node") == null: return r
+	for b: Factory.B in deck.of("lamp"): if not view.young.has(b.id): r[-b.id] = e.node.transform * DeckView.place(b.type, b.pos, b.rot)
+	return r
 ## What it is called, for whoever only looks at it or takes it down.
 func label() -> Dictionary:
 	var b := pointed(); if b == null: return {}
@@ -387,7 +392,7 @@ class DeckView extends Node3D:
 		for k: String in Deck.kinds():
 			var s := {parts = Mats.model(k), nodes = [], ids = [], own = -1}; sets[k] = s; s.own = s.parts.find_custom(func(p): return p.name == "head" or p.name == "leaf")
 			for p in s.parts: var n := Mats.multi(p.mesh, Data.VILLAGE.pieces); n.visible = false; add_child(n); s.nodes.append(n)
-		for i in 2: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.80, 0.56); l.omni_range = 9.0; l.omni_attenuation = 1.3; add_child(l); lamps.append(l)
+		for i in 2: var l := OmniLight3D.new(); l.visible = false; l.light_color = Color(1.0, 0.80, 0.56); l.omni_range = PlagueView.LAMP; l.omni_attenuation = 1.1; add_child(l); lamps.append(l)
 	func reset() -> void:
 		fresh = true; for k in sets: sets[k].ids = []
 		young.clear(); eyes.clear(); doors.clear(); at.clear()
@@ -440,11 +445,11 @@ class DeckView extends Node3D:
 	func _strike(id: int, g: Dictionary) -> void:
 		var p := transform * (at[id] as Transform3D) * (Basis(Vector3.UP, g.yaw) * Vector3(0.19 * g.side, 0.12, -1.9) + Vector3(0, 1.6, 0))
 		w.fx.beam(p, g.aim, Color(1.0, 0.5, 0.2), 0.04, 0.12); w.fx.flash(p, Color(1, 0.6, 0.3), 4.0, 9.0, 0.10); w.fx.sparks(g.aim, 8); Sfx.play("dart", p, 0.7)
-	## Two lights for all the lampstands: at those nearest to you.
+	## Two lights for all the lampstands that burn: at those nearest to you. Their flames are drawn by PlagueView, as on the ground.
 	func _shine() -> void:
-		var l: Array = sets.lampstand.ids.duplicate() if sets.has("lampstand") and w.builds.dark > 0.02 else []; var c := transform.affine_inverse() * w.cam_pos()
+		var dark: float = maxf(w.sky.dark, w.sky.gloom); var l: Array = sets.lampstand.ids.filter(func(i): return w.feature("plagues").burns(-i)) if sets.has("lampstand") and dark > 0.02 else []; var c := transform.affine_inverse() * w.cam_pos()
 		if l.size() > 2: l.sort_custom(func(a, b): return at[a].origin.distance_squared_to(c) < at[b].origin.distance_squared_to(c))
-		for i in 2: lamps[i].visible = i < l.size(); if i < l.size(): lamps[i].position = at[l[i]].origin + Vector3.UP * 2.2; lamps[i].light_energy = 2.6 * w.builds.dark
+		for i in 2: lamps[i].visible = i < l.size(); if i < l.size(): lamps[i].position = at[l[i]].origin + Vector3.UP * (PlagueView.FLAME + 0.45); lamps[i].light_energy = lerpf(1.1, 3.2, w.sky.gloom) * dark
 	## For the ray tracer: [model/part, where] of every piece.
 	func traced() -> Array:
 		var r := []; if not visible: return r

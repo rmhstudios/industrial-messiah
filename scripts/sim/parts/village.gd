@@ -87,6 +87,11 @@ func _put_up(p: Sim.P, id: int, q: Vector3) -> bool:
 func back(p: Sim.P, id: int, q: Vector3) -> void: _put_up(p, id, q if Deck.hangs(q) else deck.rest(q))
 ## Does a bed stand so near? `q`: a place on the deck.
 func bed_by(q: Vector3, far: float) -> bool: return _deck != null and deck.of("bed").any(func(b): return Deck.place(b).distance_to(q) <= far)
+## The lampstands up there, and one of them, or null. For the plagues they have the number below zero, as a bed has.
+func lamps() -> Array: return deck.of("lamp") if _deck else []
+func lamp(id: int) -> Factory.B: var b := deck.piece(id) if _deck else null; return b if b and b.kind == "lamp" else null
+## Do they walk up there?
+static func up(p: Sim.P) -> bool: return p.on > 0 and p.seat == Sim.WALKS
 static func near(p: Sim.P, at: Vector3, far: float) -> bool: return p.deck.distance_to(at) <= far
 ## A piece they can reach, or null.
 func _piece(p: Sim.P, a: Array, far: float) -> Factory.B: var b := deck.piece(a[0]) if a and a[0] is int else null; return b if b and near(p, Deck.place(b), far) else null

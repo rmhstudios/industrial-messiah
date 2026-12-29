@@ -192,13 +192,14 @@ func _shine(dt: float) -> void:
 	var c := w.cam_pos(); var p := w.player; var o := p.pos; var best := INF; _find -= dt
 	if _find <= 0.0:
 		_find = 0.25; var now := _burning(o); if now.size() != _lit.size() or not now.has_all(_lit.keys()): _drawn = 0
-		_lit = now; _by = _lit.values().slice(0, LAMPS).map(func(x): return x.origin)
+		_lit = now; _by = _lit.keys().filter(func(i): return i > 0).slice(0, LAMPS).map(func(i): return _lit[i].origin)   # on the deck the village has lights of its own
 	if w.sky.gloom > 0.0 or _kindled: _drawn = 0
+	var deck: Dictionary = w.feature("village").lamps(); for id: int in deck: if _lit.has(id) and _lit[id] != deck[id]: _lit[id] = deck[id]; _drawn = 0   # they ride along
 	_murk(); if _lit.is_empty() and w.sky.gloom == 0.0 and not _warm: _glow.visible = false; if not _flames.idle(): _flames.close(); _halos.close()
 	if _lit.is_empty() and w.sky.gloom == 0.0 and not _warm: return   # most of the time
 	_drawn += 1; var due := _drawn <= 3
 	if due: for id: int in _lit:   # in the darkness they do not shrink with the distance as all else does: points of light that show the way home
-		var at: Transform3D = _lit[id]; var d := at.origin.distance_to(c); best = minf(best, Vector2(at.origin.x - o.x, at.origin.z - o.z).length()); var k := lerpf(1.0, maxf(1.0, d / 26.0), w.sky.gloom); var n := _flames.of(id, _lit)
+		var at: Transform3D = _lit[id]; var d := at.origin.distance_to(c); best = minf(best, at.origin.distance_to(o)); var k := lerpf(1.0, maxf(1.0, d / 26.0), w.sky.gloom); var n := _flames.of(id, _lit)
 		if _kindled.has(id): _kindled[id] += dt; var up := smoothstep(0.0, 0.5, _kindled[id]); k *= 0.15 + 0.85 * up + 0.35 * sin(up * PI); if up >= 1.0: _kindled.erase(id)
 		_flames.put(n, at * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.UP * FLAME * (1.0 - k))); _halos.put(n, Transform3D(Basis.IDENTITY, at.origin + Vector3.UP * (FLAME - 0.65)))
 	if due: _flames.close(); _halos.close(); _glow.visible = w.sky.gloom > 0.0; (_glow.multimesh.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("strength", 1.3 * w.sky.gloom); w.sky.sight = _sees(best) + _behind(c)
@@ -219,12 +220,12 @@ func _behind(c: Vector3) -> float:
 	var p := w.player; if p.inside() or p.cab.on: return 0.0
 	var sub: String = w.ents.view.get(p.vehicle, {}).get("sub", ""); return c.distance_to(p.pos + Vector3.UP * 1.6) + (Data.GIANTS[sub].half.y if Data.GIANTS.has(sub) else 0.0)
 ## You have lit one: it shows with the next picture.
-func kindle(id: int) -> void: _find = 0.0; _kindled[id] = 0.0; var b: Factory.B = w.fac.all.get(id); if b: var at := w.terrain.at(b.center()) + Vector3.UP * FLAME; w.fx.sparks(at, 8); Sfx.play("kindle", at)
+func kindle(id: int) -> void: _find = 0.0; _kindled[id] = 0.0; var at: Vector3 = f.stand_at(id) + Vector3.UP * FLAME; if at.is_finite(): w.fx.sparks(at, 8); Sfx.play("kindle", at)
 
 ## Those that burn, by their number, the nearest first, as many as there are flames for.
 func _burning(c: Vector3) -> Dictionary:
-	if w.st.get("sat", 1.0) <= 0.3: return {}
-	var l := []; for b: Factory.B in w.fac.of("lamp"): if b.data.has("xf") and not w.builds.young.has(b.id) and f.burns(b.id): l.append([b.data.xf.origin.distance_squared_to(c), b.data.xf, b.id])
+	var l := []; if w.st.get("sat", 1.0) > 0.3: for b: Factory.B in w.fac.of("lamp"): if b.data.has("xf") and not w.builds.young.has(b.id) and f.burns(b.id): l.append([b.data.xf.origin.distance_squared_to(c), b.data.xf, b.id])
+	var up: Dictionary = w.feature("village").lamps(); for i: int in up: if f.burns(i): l.append([up[i].origin.distance_squared_to(c), up[i], i])
 	l.sort_custom(func(x, y): return x[0] < y[0]); var r := {}; for x in l.slice(0, FIRES): r[x[2]] = x[1]
 	return r
 ## Drawn outlines go under in it like the things they are drawn round.

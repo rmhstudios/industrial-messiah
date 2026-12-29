@@ -118,9 +118,9 @@ static func riders(s: Sim, key: String, at: Vector2) -> Sim.Ent:
 ## Friends who only stand where they are put. Nobody joins twice.
 static func crew(s: Sim, n: int) -> Array:
 	return range(n).map(func(i): var q: Sim.P = s.players[2 + i] if s.players.has(2 + i) else s.join(2 + i, "R%d" % i); q.guise = Look.any([8, 3, 5, 12, 41, 44, 47][i]); q.fair = true; return q)
-## A village on the tortoise: a room with bed and shelves, a chest, eyes, balm, a mast, bulwarks along the rim and four people, one of
+## A village on the tortoise: a room with bed and shelves, a chest, eyes, balm, a mast, two lampstands, bulwarks along the rim and four people, one of
 ## them on the stair. `full`: with as much as it bears and seven, for tests/frames.sh.
-const VILLAGE := [["bed", 2, 1, 0], ["rack", 4, 1, 0], ["crate", 0, 6, 0], ["turret", 0, 0, 0], ["turret", 6, 0, 0], ["repair", 6, 5, 0], ["mast", 0, 9, 0], ["wall", 1, 0, 0], ["wall", 2, 0, 0], ["wall", 4, 0, 0], ["wall", 5, 0, 0], ["wall", 0, 1, 0], ["wall", 0, 2, 0], ["wall", 0, 3, 0], ["wall", 6, 1, 0], ["wall", 6, 2, 0], ["wall", 6, 7, 0], ["wall", 6, 8, 0]]
+const VILLAGE := [["bed", 2, 1, 0], ["rack", 4, 1, 0], ["crate", 0, 6, 0], ["turret", 0, 0, 0], ["turret", 6, 0, 0], ["repair", 6, 5, 0], ["mast", 0, 9, 0], ["lampstand", 1, 5, 0], ["lampstand", 4, 6, 0], ["wall", 1, 0, 0], ["wall", 2, 0, 0], ["wall", 4, 0, 0], ["wall", 5, 0, 0], ["wall", 0, 1, 0], ["wall", 0, 2, 0], ["wall", 0, 3, 0], ["wall", 6, 1, 0], ["wall", 6, 2, 0], ["wall", 6, 7, 0], ["wall", 6, 8, 0]]
 const FOLK := [[Vector3(-1.6, 17.75, 5.4), 2.6], [Vector3(-4.4, 17.75, 9.6), -0.6], [Vector3(2.7, 18.0, 18.4), 0.2], [Vector3(3.9, 17.75, 10.6), 1.9], [Vector3(-1.5, 17.75, 11.4), 0.4], [Vector3(4.0, 17.75, 6.4), 2.8], [Vector3(-3.6, 17.75, 4.4), 1.2]]   ## where they stand and to where they look from the hull
 static func village(s: Sim, at: Vector2, yaw := 0.7, full := false) -> Sim.Ent:
 	var e := s.spawn("harvester", at, "behemoth"); e.maxhp = 9e9; e.hp = 9e9; e.quiet = 1e9; e.yaw = yaw; e.to = at; e.state = "idle"; var d: Deck = s.parts.village.deck; var l := []

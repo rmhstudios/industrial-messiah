@@ -40,7 +40,9 @@ func press() -> bool: _let_go(); return true
 func guard(down: bool) -> bool:
 	if down: _let_go()
 	return down
-func hint() -> String: return "{hit} let them go" if _away(w.player.p2()) or _way.is_empty() else "%s     {hit} let them go" % ("Over the edge" if _way[1] == "Edge" else "To the water")
+func hint() -> String:
+	if w.player.decked(): return "You can let them go on the ground"
+	return "{hit} let them go" if _away(w.player.p2()) or _way.is_empty() else "%s     {hit} let them go" % ("Over the edge" if _way[1] == "Edge" else "To the water")
 func goal() -> Array: return _way if mine and not _away(w.player.p2()) else []
 ## Does that lampstand burn, as far as nobody took its power?
 func burns(id: int) -> bool: return _lit.has(id) or not _unlit.has(id)
@@ -97,14 +99,15 @@ func _do(act: String, args: Array, l: Array, how: Dictionary) -> void:
 
 # ---------------------------------------------------------------- what you see and press
 func aim(o: Vector3, dir: Vector3) -> Dictionary:
-	var p := w.player; if not p.able() or p.on or p.extra or p.tumbling or _cutting or seen.is_empty() or w.ents.load_(): return {}
+	var p := w.player; if not p.able() or p.on and not p.decked() or p.extra or p.tumbling or _cutting or seen.is_empty() or w.ents.load_(): return {}
 	o += dir * maxf(0.0, (p.pos - o).dot(dir))   # from where you stand on, not from the camera behind you
+	if here("darkness"): var i := _wick(o, dir); if i: return {use = "light", id = i, text = "Light the lampstand"}
+	if p.on: return {}   # up there nothing else of it can be reached
 	if here("frogs"):
 		var i := _looked_at(o, dir); if i: return {use = "frog", id = i, text = "Take the frog"}
 	if mine:
 		var q := _friend(o, dir); if q: return {use = "head", id = q, text = "Set a frog on %s's head" % String(w.stat(q)[1]).replace("{", "").replace("}", "")}
 		if _away(p.p2()): return {use = "free", text = "Let them go"}
-	if here("darkness") and w.st.sat > 0.3: var i := _wick(o, dir); if i: return {use = "light", id = i, text = "Light the lampstand"}
 	if not here("blood"): return {}
 	var room: bool = wood() + D.blood.wood <= D.blood.carry
 	if room: var t := _tree(o, dir); if t.is_finite(): return {use = "cut", at = t, text = "Cut bitter wood"}
@@ -125,11 +128,17 @@ func _friend(o: Vector3, dir: Vector3) -> int:
 		if not w.may_prank(id) or w.feature("carry").weary(id) or frogs.values().any(func(f): return f.head and f.by == id): continue
 		var l := Geometry3D.get_closest_points_between_segments(o, o + dir * 5.0, a.at, a.at + Vector3.UP * 1.9); if l[0].distance_to(l[1]) < 0.45: return id
 	return 0
+## The foot of a lampstand, INF if there is none. Below zero: one on the Behemoth.
+func stand_at(i: int) -> Vector3:
+	if i < 0: return w.feature("village").lamps().get(i, Transform3D(Basis.IDENTITY, Vector3.INF)).origin
+	var b: Factory.B = w.fac.all.get(i); return w.terrain.at(b.center()) if b else Vector3.INF
+## Those up there need no power.
 func _wick(o: Vector3, dir: Vector3) -> int:
-	var best := 0; var near := 0.7
+	var best := 0; var near := 0.7; var up := w.player.decked(); if not up and w.st.sat <= 0.3: return 0
 	for i: int in _unlit:
-		var b: Factory.B = w.fac.all.get(i); if b == null or _lit.has(i) or b.center().distance_to(w.player.p2()) > D.darkness.reach: continue
-		var at := w.terrain.at(b.center()); var l := Geometry3D.get_closest_points_between_segments(o, o + dir * (D.darkness.reach + 2.0), at, at + Vector3.UP * PlagueView.FLAME * 1.2); var d := l[0].distance_to(l[1]); if d < near: near = d; best = i
+		if _lit.has(i) or (i < 0) != up: continue
+		var at := stand_at(i); if not at.is_finite() or Vector2(at.x, at.z).distance_to(w.player.p2()) > D.darkness.reach: continue
+		var l := Geometry3D.get_closest_points_between_segments(o, o + dir * (D.darkness.reach + 2.0), at, at + Vector3.UP * PlagueView.FLAME * 1.2); var d := l[0].distance_to(l[1]); if d < near: near = d; best = i
 	return best
 ## Is this a place they do not come back from?
 func _away(at: Vector2) -> bool: return at.length() > Data.PLATEAU_R or Plagues.shore(w.terrain, at)
@@ -163,12 +172,13 @@ func use(t: Dictionary) -> bool:
 	return true
 ## Where you stand. In the water or beyond the edge that is the end of them, anywhere else they hop back to a stream.
 func _let_go() -> void:
-	if mine.is_empty(): return
+	if mine.is_empty() or w.player.decked() and not w.player.dead: return
 	var p := w.player; var gone := _away(p.p2()); if not p.dead: p.gesture(Figures.PLACE); Sfx.play("splash" if gone else "cloth", p.pos)
 	_do("frog_free", [p.pos.x, p.pos.z], mine.duplicate(), {} if gone else {at = 0, by = 0, head = false, pos = w.terrain.at(p.p2())})
 
 ## With the jawbone: whatever frogs you see before you go for good.
 func blow(at: Vector3, way: Vector3, _most: int) -> void:
+	if w.player.on: return   # from up there no blade reaches them
 	var o := Vector2(at.x, at.z); if cloud and cloud.t * D.locusts.speed >= cloud.from.distance_to(cloud.to) and w.player.mine_t == 0.0 and o.distance_to(cloud.to) <= D.locusts.wide: view.stir(at + way * 1.6)
 	if w.player.weapon != Figures.JAWBONE or not here("frogs"): return
 	var f := Vector2(way.x, way.z).normalized(); var l := frogs.keys().filter(func(i): var q: Dictionary = frogs[i]; return q.at and Plagues.struck(o, f, Vector2(q.pos.x, q.pos.z)))
@@ -177,7 +187,7 @@ func blow(at: Vector3, way: Vector3, _most: int) -> void:
 
 func step(dt: float) -> void:
 	_now += dt; _left = maxf(0.0, _left - dt); if cloud: cloud.t += dt
-	var p := w.player; if mine and (p.dead or p.vehicle or p.worm or p.on or p.tumbling or p.guide.is_valid() or w.ents.load_()): _let_go()   # with other things to do than hold frogs. The host sees it the same way
+	var p := w.player; if mine and (p.dead or p.vehicle or p.worm or p.on and not p.decked() or p.tumbling or p.guide.is_valid() or w.ents.load_()): _let_go()   # with other things to do than hold frogs. The host sees it the same way
 	if _cutting: _chop(dt)
 	if _omen and (w.hud.quiet() or _now > _by): w.hud.big(_omen[0], _omen[1], UI.AMBER, 6.0, false, "omen_" + _omen[2]); _omen = []
 	if _tell: w.hud.toast(_tell, "worm"); _tell = ""

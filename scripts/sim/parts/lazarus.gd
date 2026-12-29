@@ -57,5 +57,5 @@ func tick(dt: float) -> void:
 	for k: int in linen.keys(): linen[k] -= dt; if linen[k] < 0.001: linen.erase(k)
 	for k: int in bodies:
 		var p: Sim.P = s.players[k]; if p.on: continue
-		var at := s._unbuilt(p.pos); if not at.is_equal_approx(p.pos): p.pos = at; s.emit.call("laid", [k, at], 0)   # somebody built there, or took away the floor
+		var at := s._unbuilt(p.pos); if Vector2(at.x - p.pos.x, at.z - p.pos.z).length() > 0.01 or absf(at.y - p.pos.y) > (0.01 if s.fac.water == -INF else 0.25): p.pos = at; s.emit.call("laid", [k, at], 0)   # somebody built there, or took away the floor
 func state() -> Dictionary: return {bodies = bodies.keys(), linen = linen.duplicate()} if bodies or linen else {}

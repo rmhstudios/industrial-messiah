@@ -26,6 +26,7 @@ func heard(what: String, _who: String, _data: Array) -> void:
 		"lost":
 			_lost.append(s.time); _lost = _lost.filter(func(t): return s.time - t <= Data.GOAT.within); if _lost.size() >= Data.GOAT.lost: _disaster()
 		"giant_lost": _disaster()
+		"flood": if _asked: _asked = []; s.parts.votes.drop(KEY)
 		"raid":
 			_lost.clear(); _grave = false; var v: Votes = s.parts.votes; if _asked and v.now() != v.of(KEY): _asked = []; v.drop(KEY); _grave = true   # it still stood in line
 		"raid_lost", "raid_won":
@@ -34,7 +35,7 @@ func _disaster() -> void:
 	if not s.raid.is_empty(): _grave = true
 	elif _rest <= 0.0: _ask()
 func _ask() -> void:
-	_lost.clear(); if goat != "" or _asked or not s.rules.pranks: return
+	_lost.clear(); if goat != "" or _asked or not s.rules.pranks or s.ending(): return
 	var l := _fair(); if l.size() < 2: return
 	var none: String = KEY_NONE[int(l.any(func(p): return p.name.to_lower() == "nobody"))]; _due = -1.0
 	var v: Votes = s.parts.votes; if v.ask(KEY, Data.GOAT.ask, l.map(func(p): return p.name) + [none], l.map(func(p): return p.peer), Data.GOAT.vote, _chosen, l.size()): _asked = l; _rest = Data.GOAT.rest

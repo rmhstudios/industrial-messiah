@@ -46,6 +46,20 @@ const LAND := {alive = 0.65, neither = 0.45, dry = 0.25, more = 0.06, fast = 0.1
 	grove = {reach = 26.0, full = 10.0, by = 0.6}, smoke = 0.8, clean = ["windtrap", "lampstand"], dig = {by = 0.9, reach = 15.0, giant = 34.0}, water = 0.5, mend = 1.0, pilgrims = 0.5,
 	thorn = {every = 240.0, per = 100.0, most = 0.06, pace = 0.5, reach = 2.6, arc = 0.2, far = 8.0, blow = 3}}
 
+## The flood, which ends a finished world. The ark: tiles it lies on, seats, reach: metres from its hull to climb aboard, draft: how deep it lies in the water. storeys: the goods of each.
+## raft: places aboard without the first storey, most: with all of them.
+const ARK := {size = Vector2i(20, 7), reach = 6.0, draft = 1.6, seats = 8, raft = 3, most = 8,
+	storeys = [{plate = 2000, frame = 400}, {glass = 1000, motor = 300}, {canned = 400, core = 100, elixir = 20}]}
+## Seconds: ask: to agree on the rain, time: until the door shuts, dark, choose, hush: what comes after it, past: between two serpents that swim past. Metres: swim: how deep whoever swims
+## lies in the water, stall: harvesters stand still in more. rise: [seconds, how high the water stands then]. NAN: the river's own height.
+const FLOOD := {ask = 60.0, time = 1200.0, dark = 40.0, choose = 30.0, hush = 3.0, swim = 1.25, stall = 1.5, past = 90.0,
+	rise = [[0.0, NAN], [480.0, 3.5], [840.0, 5.0], [1080.0, 8.0], [1200.0, 84.0]]}
+## How high the water stands after t seconds of rain, straight between the rows and never lower than the river.
+static func flood_level(t: float, river: float) -> float:
+	var l: Array = FLOOD.rise.map(func(r): return [r[0], river if is_nan(r[1]) else maxf(river, r[1])])
+	for i in range(1, l.size()): if t < l[i][0]: return remap(maxf(t, 0.0), l[i - 1][0], l[i][0], l[i - 1][1], l[i][1])
+	return l.back()[1]
+
 const VOTE_SHOWN := 6.0             ## seconds everybody may read who voted for what, before the next question
 ## The chronicle. dusk: the hour it is read. lines: chosen then, most: kept of a day, days: kept in all, again: days before a kind is told
 ## anew. cut: seconds in which a stream taken away is the cause of cold fires, horn: in which the horn is to blame for the serpent. each:
@@ -256,6 +270,7 @@ const BUILDINGS := {
 	silo = {name = "Granary", cat = "Logistics", size = 3, hp = 500, power = 0, kind = "silo", store = 1500.0, cost = {plate = 60, gear = 10}, tech = "silos", desc = "+1500 company storage for every item."},
 	track = {name = "Golden track", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "track", per = 2, cost = {steel = 1, plate = 1}, tech = "chariots", place = "rail", desc = "That is for 2 tiles. Tracks that touch join."},
 	beacon = {name = "Signal lamp", cat = "Logistics", size = 1, hp = 60, power = 0, kind = "track", cost = {plate = 2, wire = 2}, tech = "chariots", place = "track", desc = "Between two lamps there is room for one chariot. Two pass each other only where a loop or a siding lets them."},
+	hatch = {name = "Gopher ark", cat = "", size = 2, hp = 9999, power = 0, kind = "crate", cap = 100, safe = true, cost = {}, desc = ""},
 	stop = {name = "Chariot stop", cat = "Logistics", size = 4, hp = 400, power = 0, kind = "stop", cap = 400, cost = {plate = 40, steel = 10}, tech = "chariots", desc = "Its front faces the track. Streams come in on the left and go out on the right, 300 items a minute each."},
 	pad = {name = "Harvester pad", cat = "Manna", size = 4, hp = 600, power = -5, kind = "pad", cap = 2000, cost = {plate = 25, gear = 5}, tech = "harvester", desc = "Harvesters unload here. Streams carry the manna away."},
 	derrick = {name = "Manna spire", cat = "Manna", size = 2, hp = 300, power = -12, kind = "derrick", rate = 36.0, cost = {steel = 20, gear = 12, motor = 2}, tech = "derricks", place = "spice", desc = "Drains the manna under it, 36 a minute. Hums, and serpents can hear it."},
@@ -444,7 +459,7 @@ const MEND_REACH := 14.0
 ## may have, packed and unpacked. Reach: metres. Hard: a landing faster than this breaks the stone in your hands, m/s. Paste: seconds
 ## before the same person may paste another
 const TABLET := {side = 32, pieces = 1024, list = 40, letters = 32, tick = 64, ask = 256, wait = 4, back = 20.0, kneel = 5.0, text = 24576, raw = 16384, reach = 110.0, hard = 12.0, paste = 1.0}
-const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
+const TABLET_NOT := ["hub", "shack", "statue", "room", "track", "beacon", "stop", "hatch"]   ## a tile of track is priced by where it lies, a lamp stands on one, and a stop has a name and its chariots
 const WATER_SHARE := 0.075         ## of the open ground lies under water
 ## Chariots of fire. cart: items in one. load: items a second at a stop. low: seconds it burns low after a bite. out, up: how somebody in its
 ## way is thrown, m/s. hit: what it does to a raider. wait: seconds of an order "for". again: seconds between two throws of the same person.

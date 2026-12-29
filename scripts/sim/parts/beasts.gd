@@ -129,7 +129,7 @@ func tick(dt: float) -> void:
 			"raven": _cry(p, id)
 ## Whether a beast that wants a name may come to them now: on their feet, on nobody's shoulder, and with nothing else going on that they should look at.
 func _meets(p: Sim.P) -> bool:
-	if given or not afoot(p) or p.on != 0 or p.inside or not (p.fair or p.out) or not s.raid.is_empty() or s.parts.sabbath.phase == "ask": return false   # neither: still loading
+	if given or not afoot(p) or p.on != 0 or p.inside or not (p.fair or p.out) or not s.raid.is_empty() or s.parts.sabbath.phase == "ask" or s.ending(): return false   # neither: still loading
 	return s.parts.plagues.now.is_empty()
 func _folk() -> PackedFloat32Array:
 	var r := PackedFloat32Array(); for p: Sim.P in s.players.values(): r.append_array([p.peer, p.pos.x, p.pos.z, 2.0 if _meets(p) else float(afoot(p))])

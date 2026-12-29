@@ -24,7 +24,7 @@ func _reach(p: Sim.P, at: Vector2, metres: float) -> bool: return p.p2().distanc
 
 # ---------------------------------------------------------------- when
 func second() -> void:
-	if s.resting(): return
+	if s.calm(): return
 	if now.is_empty(): _waiting(); return
 	now.t -= 1.0
 	if not now.on:

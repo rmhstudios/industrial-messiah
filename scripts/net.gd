@@ -74,7 +74,7 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 		sim = r.sim; save_name = o.save; note = r.note
 	elif o.has("state"): sim = Sim.from_save(o.state)
 	else: sim = Sim.new(o.get("seed", randi() % 1000000), o.get("crew", 0), o.get("planet", 1)); sim.rules.merge(o.get("rules", {}), true); save_name = o.get("name", "Expedition") if Settings.temp or title else saver.fresh(o.get("name", "Expedition"))
-	sim.emit = _emit; sim.trust = true; lock = String(o.get("lock", ""))
+	sim.emit = _emit; sim.archive = _archive; sim.save_name = save_name; sim.trust = true; lock = String(o.get("lock", ""))
 	if open:
 		var e := open_up(port, upnp)
 		if e != "": sim = null; saver.release(); return e
@@ -83,6 +83,8 @@ func host(o: Dictionary, open: bool, port := PORT, upnp := false) -> String:
 	if not dedicated: _welcome(1, my_name, who)
 	if note != "": print("SAVE ", note); sim.toast(note, "bad", 1)
 	return ""
+## Keeps the world as it is under a name of its own, see Sim.archive. What is never saved has nothing to lose.
+func _archive(n: String) -> String: return "" if Settings.temp or title else Saves.aside(sim, n)
 ## Lets others into a running expedition.
 func open_up(port := PORT, upnp := true) -> String:
 	var p := ENetMultiplayerPeer.new(); if p.create_server(port, Data.MAX_PLAYERS + SPARE - (0 if dedicated else 1)) != OK: return "Port %d is already in use" % port

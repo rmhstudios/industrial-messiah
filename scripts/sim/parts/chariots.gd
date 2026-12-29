@@ -62,9 +62,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		"chariot_name": c.name = free_name([named(x, c.name)], _names(list, c))
 		"chariot_orders": if x is Array: _order(c, x)
 		"chariot_cart": if x is int: _cart(p, c, signi(x))
-		"chariot_away":
-			s.refund(Data.CHARIOT.cost); for i in c.carts: s.refund(Data.CHARIOT.cart_cost)
-			_apart(c); s.toast("%s was sent away" % c.name, "info")
+		"chariot_away": sell(c); s.toast("%s was sent away" % c.name, "info")
 		"chariot_ride": if x is int and x >= 0 and (x < c.carts * 2 or x == REINS): _ride(p, c, e, x)
 		"chariot_pull": if p.on == c.id and p.seat == REINS and a.size() > 2 and (x is float or x is int) and a[2] is int: s.fac.rails.pull(c.id, x, a[2])
 		"chariot_hit": if x is bool and x: _run_over(p, c, e)
@@ -95,8 +93,12 @@ func _long(t: Vector2i) -> bool:
 ## One that lies on the rails already, by the next number.
 func _add(name: String, carts: int) -> Dictionary:
 	var e := s.spawn("chariot", Vector2.ZERO); e.maxhp = 1.0; e.hp = 1.0; e.state = "idle"
-	var c := {id = e.id, name = name, carts = carts, load = {}, orders = [], at = 0, say = "", low = 0.0, there = false, stay = 0.0, tile = Vector2i.MAX, flow = 0.0, reins = false, still = false, wait = "", no = false}
+	var c := {id = e.id, name = name, carts = carts, load = {}, orders = [], at = 0, say = "", low = 0.0, there = false, stay = 0.0, tile = Vector2i.MAX, flow = 0.0, reins = false, still = false, under = false, wait = "", no = false}
 	list.append(c); _show(c); return c
+## Taken apart, and what it cost goes back into the stores.
+func sell(c: Dictionary) -> void:
+	s.refund(Data.CHARIOT.cost); for i in c.carts: s.refund(Data.CHARIOT.cart_cost)
+	_apart(c)
 ## Taken apart. Its load goes into the stores, over the limit if need be.
 func _apart(c: Dictionary) -> void:
 	s.refund(c.load); s.holder_gone(c.id); s.fac.rails.take_off(c.id); s.ents.erase(c.id); list.erase(c); s.emit.call("chariot_gone", [c.id], 0)
@@ -122,7 +124,7 @@ func _orders(rows: Array) -> Array:
 func _ride(p: Sim.P, c: Dictionary, e: Sim.Ent, seat: int) -> void:
 	if p.on != c.id and (p.on or s.held_by(-p.peer) or _far(p, c) > (20.0 if s.trust else 6.0)): return   # neither out of a belly, nor with somebody on the shoulder
 	if seat == REINS and absf(e.hopper) > 0.5 or (seat == REINS or p.on != c.id) and _aloft(c.id): return   # in the air nobody gets on, and nobody drives
-	if s.hold(p, c.id, seat): _hold_reins(c)
+	if not c.under and s.hold(p, c.id, seat): _hold_reins(c)
 func seat_at(e: Sim.Ent, seat: int) -> Vector3:
 	var a: Vector3 = s.fac.rails.car(e.id, 0 if seat == REINS else seat / 2 + 1); return Vector3(a.x, s.terrain.height(a.x, a.y) + 1.0 + s.fac.rails.height(e.id, 0 if seat == REINS else seat / 2 + 1), a.y)
 ## From when it begins to rise until it stands on the track again.
@@ -172,7 +174,8 @@ func tick(dt: float) -> void:
 	var rest: bool = s.mod("streams") <= 0.0; var rails := s.fac.rails
 	for c in list:
 		if c.low > 0.0: c.low = maxf(0.0, c.low - dt)
-		var still: bool = rest or c.low > 0.0; if still != c.still: c.still = still; rails.still(c.id, still)
+		var e: Sim.Ent = s.ents[c.id]; c.under = s.fac.water > -INF and not _aloft(c.id) and s.terrain.height(e.pos.x, e.pos.y) < s.fac.water - Factory.DROWN; if c.under: s.holder_gone(c.id)   # the flood is over the track: whoever sat on it swims
+		var still: bool = rest or c.low > 0.0 or c.under; if still != c.still: c.still = still; rails.still(c.id, still)
 		_hold_reins(c); if not still and not c.reins: _serve(c, dt)
 	var h := rails.tick(dt, Data.CHARIOT.whirl)
 	for i in range(0, h.size(), 3):

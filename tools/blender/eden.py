@@ -2263,17 +2263,17 @@ class Ship:
         for k, y, z in ((0,20.36,10.35),(1,18.92,3.0)): M.box('gild', (0,y,z-.10), (.60,1.02,.20), rot=(-12,0,0), bevel=.03)
         c = Vector((0,22.85,11.1)); M.tube('gild', [(0,22.85,12.1),c+Vector((0,0,.45))], .05, 6); M.ball('glow', c, .30, (1,1,1.15), 12); M.lathe('gild', c, [(.03,.62),(.12,.50),(.36,.30),(.42,.20),(.34,.22),(.05,.40)], 14); [petal(M, 'white' if k % 2 else 'sail', c+Vector((cos(a)*.30,sin(a)*.30,.26)), (cos(a)*.7,sin(a)*.7,-.8), (cos(a),sin(a),.7), .62, .42, .2, .35, .3, 4, 2, .02) for k, a in enumerate([k/7*tau for k in range(7)])]
         for k in (-2,2,-1,1,0):   # the stern spreads into a fan of boards that bends back over the deck
-            T = [t/9 for t in range(10)]; L = 4.6-.42*abs(k); P = [(k*(.10+.62*t**1.3), -19.42-1.05*sin(t*pi*.62)+2.3*max(0, t-.42)**1.6*2, 8.35+L*sin(t*pi*.56)) for t in T]; beam(M, ('tawny','wool','sail')[abs(k)], P, [.42+.34*sin(t*pi*.85) for t in T], [.16-.08*t for t in T], [Vector((0,-1,.35-1.9*t)) for t in T])
+            T = [t/9 for t in range(10)]; L = 5.2-.40*abs(k); P = [(k*(.12+.78*t**1.3), -19.42-1.15*sin(t*pi*.62)+(4.6+.9*k)*max(0, t-.36)**1.5, 8.35+(L+.45*k)*sin(t*pi*.56)) for t in T]; beam(M, ('tawny','sail','tawny')[abs(k)], P, [.40+.30*sin(t*pi*.85) for t in T], [.18-.08*t for t in T], [Vector((0,-1,.35-1.9*t)) for t in T]); M.ball('gild', P[-1], .20, seg=8)
         M.box('gild', (0,-19.52,8.25), (1.05,1.0,.34), bevel=.05)
     def oars(s):   # two to steer with, one at either quarter
         for side in (-1, 1): a, b = Vector((side*4.75,-12.7,8.6)), Vector((side*6.15,-17.6,.75)); d = (b-a).normalized(); c = a.lerp(b, .60); beam(s.M, 'leather', [a, c, b], .20, .20); n = Vector((1,0,0)); beam(s.M, 'tawny', [c, c+d*.5, c.lerp(b, .55), b], [.12]*4, [.22,.95,1.20,1.05], d.cross(n)); beam(s.M, 'leather', [a+Vector((-side*.9,.1,0)), a+Vector((side*.12,0,0))], .13, .13); [ring_(s.M, 'gild', a.lerp(b, t), d, .19, .06, 14, 5) for t in (.24,.60)]
-    def floor(s, z, u0, u1, gone=lambda j, i: False, mats=('wool','fawn','wool','tawny')):
+    def floor(s, z, u0, u1, gone=lambda j, i: False, mats=('wool','tawny','wool','tawny','fawn')):
         """Boards that run lengthwise, cut to the shape of the hull."""
         Q = {}; w = .62; I = [i for i in range(len(s.at)-1) if u0 <= s.at[i] and s.at[i+1] <= u1]; x_ = lambda u: s.half(u, s.deck(u, z))-.02
         for j in range(-11, 11):
             for i in I:
                 a, b = s.at[i], s.at[i+1]; c = lambda u, x: Vector((max(-x_(u), min(x_(u), x)), s.reach(u, s.deck(u, z)), s.deck(u, z)+.012*(j % 3))); q = (c(a, j*w), c(a, j*w+w), c(b, j*w+w), c(b, j*w))
-                if not gone(j, i) and (q[1]-q[0]).length+(q[2]-q[3]).length > .03: Q.setdefault(mats[(j*3+i//4) % len(mats)], []).append(q)
+                if not gone(j, i) and (q[1]-q[0]).length+(q[2]-q[3]).length > .03: Q.setdefault(mats[(j*3+(i+j*3)//6) % len(mats)], []).append(q)
         for m, q in Q.items(): flat(s.M, m, q)
     def benches(s, z, Y, floor=None, inset=.62):
         """Eight places along the rail, 1 3 5 7 to starboard from the bow aft, 2 4 6 8 to port."""
@@ -2361,10 +2361,12 @@ def ark3(M):
             t0, t1 = k/6, min(1, (k+1.2)/6); X = [(H[0][0]-.75,)+H[0][1:]]+H[1:-1]+[(H[-1][0]+.85,)+H[-1][1:]]; P = lambda q, t, o: Vector((sx*(q[1]+.85)*(1-t), q[0], (q[3]-.42)+(q[4]-q[3]+.42)*(t+.10*sin(t*pi))+o)); Q = []
             for a, b in zip(X, X[1:]): v = [P(a, t0, .20), P(b, t0, .20), P(b, t1, .06), P(a, t1, .06)]; w = [P(a, t0, .02), P(b, t0, .02)]; Q += [f if sx > 0 else f[::-1] for f in (v, [v[0], w[0], w[1], v[1]])]
             for a, o in ((X[0],0),(X[-1],1)): v = [P(a, t0, .20), P(a, t1, .06), P(a, t1, -.12), P(a, t0, .02)]; Q.append(v if (sx > 0) != bool(o) else v[::-1])
-            flat(M, ('sail','copper','sail')[k % 3], Q)
+            flat(M, ('house','sail')[k % 2], Q)
         Q = [Vector((sx*(q[1]+.85), q[0]+o, q[3]-.42+.02)) for q, o in zip(H, [-.75]+[0]*(n-2)+[.85])]; W = [Vector((0, q.y, H[i][4]+.02)) for i, q in enumerate(Q)]; flat(M, 'fawn', [([a,c,d,b] if sx > 0 else [b,d,c,a]) for a, b, c, d in zip(Q, Q[1:], W, W[1:])])
     for i, o in ((0,-1),(-1,1)):   # its two ends
         y, w, z, e, r = H[i]; q = [Vector(p) for p in ((-w,y,z),(w,y,z),(w,y,e),(0,y,r-.05),(-w,y,e))]; flat(M, 'tawny', [q if o < 0 else q[::-1]])
+        for x in [-w+w*k/4 for k in range(9)]: (o < 0 or abs(x) > 1.2) and beam(M, 'fawn', [(x,y+o*.05,z),(x,y+o*.05,e-.05+(r-e)*(1-abs(x)/w))], .15, .10, (0,1,0))
+        beam(M, 'leather', [(-w,y+o*.07,e+.02),(w,y+o*.07,e+.02)], .14, .16)
         for sx in (-1,1): beam(M, 'gild', [(sx*(w+.90),y+o*.82,e-.36),(sx*(w+.90)*.5,y+o*.82,(e-.42+r)/2+.32),(0,y+o*.82,r+.16)], .10, .30, (0,0,1))
         c = Vector((0,y+o*.05,e+.55)); M.cyl('panegold', c-Vector((0,.03,0)), .42, .06, seg=16, rot=(-90,0,0), bevel=0); ring_(M, 'gild', c, (0,1,0), .46, .07, 18, 5)
     y, w, z, e, r = H[-1]; M.box('pit', (0,y+.04,z), (1.7,.06,1.95), bevel=0); [sheet(M, 'sail' if k % 2 == 0 else 'white', lambda u, v, k=k: Vector(((-.85+1.7*(k+u)/5), y+.10+.05*sin((k+u)*4), z+1.95-1.75*v)), 3, 4, .02) for k in (0,1,3,4)]; [beam(M, 'gild', [(sx*.95,y+.08,z),(sx*.95,y+.08,z+2.05)], .16, .16, (0,1,0)) for sx in (-1,1)]; beam(M, 'gild', [(-1.1,y+.08,z+2.05),(1.1,y+.08,z+2.05)], .18, .18)
@@ -2374,7 +2376,7 @@ def ark3(M):
         for i, (y, w, z, e, r) in enumerate(R):
             beam(M, 'gild', [(sx*.74,y,r+.1),(sx*.74,y,r+.86)], .13, .13, (1,0,0))
             if i: q = R[i-1]; m = Vector((sx*.74,(y+q[0])/2,(r+q[4])/2)); beam(M, 'gild', [m+Vector((0,0,.1)), m+Vector((0,0,.86))], .09, .09, (1,0,0))
-        A = [(y+(-.55 if i == 0 else .55 if i == len(R)-1 else 0), r+.80) for i, (y, w, z, e, r) in enumerate(R)]; flat(M, 'sail', [([a,b,c,d] if sx > 0 else [d,c,b,a]) for p, q in zip(A, A[1:]) for a, b, c, d in [(Vector((sx*1.15,p[0],p[1]-.06)), Vector((sx*1.15,q[0],q[1]-.06)), Vector((0,q[0],q[1]+.52)), Vector((0,p[0],p[1]+.52)))]]); beam(M, 'gild', [(sx*1.12,y,z-.06) for y, z in A], .10, .14)
+        A = [(y+(-.55 if i == 0 else .55 if i == len(R)-1 else 0), r+.80) for i, (y, w, z, e, r) in enumerate(R)]; flat(M, 'house', [([a,b,c,d] if sx > 0 else [d,c,b,a]) for p, q in zip(A, A[1:]) for a, b, c, d in [(Vector((sx*1.15,p[0],p[1]-.06)), Vector((sx*1.15,q[0],q[1]-.06)), Vector((0,q[0],q[1]+.52)), Vector((0,p[0],p[1]+.52)))]]); beam(M, 'gild', [(sx*1.12,y,z-.06) for y, z in A], .10, .14)
         flat(M, 'fawn', [([d,c,b,a] if sx > 0 else [a,b,c,d]) for p, q in zip(A, A[1:]) for a, b, c, d in [(Vector((sx*1.13,p[0],p[1]-.10)), Vector((sx*1.13,q[0],q[1]-.10)), Vector((0,q[0],q[1]+.46)), Vector((0,p[0],p[1]+.46)))]])
     for (y, z), o in ((A[0],-1),(A[-1],1)): y -= o*.55; q = [Vector(p) for p in ((-.70,y,z-.7),(.70,y,z-.7),(.70,y,z+.1),(0,y,z+.46),(-.70,y,z+.1))]; flat(M, 'tawny', [q if o < 0 else q[::-1]])
     beam(M, 'gild', [(0,A[0][0]-.35,A[0][1]+.95)]+[(0,y,z+.56) for y, z in A]+[(0,A[-1][0]+.35,A[-1][1]+.95)], .20, .18); beam(M, 'gild', [(0,H[-1][0]+1.05,H[-1][4]+.42)]+[(0,y,r+.16) for y, r in ((H[-1][0]+.6,H[-1][4]),(H[-2][0],H[-2][4]),(H[-3][0],H[-3][4]))], .22, .20); beam(M, 'gild', [(0,H[0][0]-.95,H[0][4]+.42)]+[(0,y,r+.16) for y, r in ((H[0][0]-.5,H[0][4]),(H[1][0],H[1][4]),(H[2][0],H[2][4]))], .22, .20)
@@ -2400,16 +2402,16 @@ def ark_hold(M):
     x = lambda j: -4.6+.575*j   # the floor
     for j in range(16): flat(M, ('fawn','leather','twig','fawn','tawny')[(j*3) % 5], [[Vector(p) for p in ((x(j),a,.0),(x(j+1)-.02,a,.0),(x(j+1)-.02,b,.0),(x(j),b,.0))] for a, b in zip(ys, ys[1:])])
     for e in (-1,1):   # the two ends of the room. Ahead there is a hole for the door and one for the window
-        y = e*L; half = lambda z: max(at(e*L, t).x for t in [i/60 for i in range(61)] if at(e*L, t).z >= z) if z < H else 0; Q = {}; DW, DH, WW, W0, W1 = 1.7, 3.70, .62, 4.35, 5.25
+        y = e*L; Q = {}; DW, DH, WW, W0, W1 = 1.7, 3.70, .62, 4.35, 5.25
         for j in range(-8, 8):
             x0, x1 = j*.62, j*.62+.60; zz = lambda q: max([at(y, t).z for t in [i/80 for i in range(81)] if at(y, t).x >= abs(q)] or [0]); cuts = [(0, None)]
             holes = [(-DW,DW,0,DH), (-WW,WW,W0,W1)] if e > 0 else []; X = sorted({x0,x1}|{h for q in holes for h in q[:2] if x0 < h < x1})
             for a, b in zip(X, X[1:]):
                 z = 0.; m = (a+b)/2
                 for q in [q for q in holes if q[0] < m < q[1]]+[(0,0,9,9)]:
-                    if q[2] > z: v = [Vector((a,y,z)), Vector((b,y,z)), Vector((b,y,min(q[2], zz(b)))), Vector((a,y,min(q[2], zz(a))))]; Q.setdefault(('fawn','tawny','leather','fawn','twig')[j*3 % 5], []).append(v if e < 0 and False else (v if e > 0 else v[::-1]))
+                    if q[2] > z: v = [Vector((a,y,z)), Vector((b,y,z)), Vector((b,y,min(q[2], zz(b)))), Vector((a,y,min(q[2], zz(a))))]; Q.setdefault(('fawn','tawny','leather','fawn','twig')[j*3 % 5], []).append(v if e > 0 else v[::-1])
                     z = q[3]
-        [flat(M, m, [q[::-1] for q in l]) for m, l in Q.items()] if False else [flat(M, m, l) for m, l in Q.items()]
+        for m, l in Q.items(): flat(M, m, l)
     for z in (1.3,3.0): beam(M, 'leather', [(-4.2+.35*(z > 2),-L+.12,z),(4.2-.35*(z > 2),-L+.12,z)], .20, .26)
     for sx in (-1,1): beam(M, 'leather', [(sx*1.86,L-.14,0),(sx*1.86,L-.14,3.95)], .30, .34, (0,1,0)); beam(M, 'gild', [(sx*1.70,L-.33,0),(sx*1.70,L-.33,3.72)], .07, .07, (0,1,0)); M.box('gild', (sx*1.55,L-.40,1.55), (.26,.24,.10), bevel=.02); M.box('gild', (sx*1.55,L-.54,1.55), (.26,.07,.34), bevel=.02)
     beam(M, 'leather', [(-2.2,L-.14,3.88),(2.2,L-.14,3.88)], .34, .36)
@@ -2452,7 +2454,7 @@ def flood_table(M):
     for j in range(5):   # writing that rain has worn: short strokes, no letters
         y = .28-.14*j; x = -.88+g.uniform(0,.05); end = .88-(g.uniform(.3,.7) if j in (2,4) else 0)
         while x < end:
-            if g.random() < .80: k = g.randrange(4); h = .032*g.uniform(.7,1.1); T = [((0,-h),(0,h)), ((-.018,-h),(.018,h*.4)), ((-.02,h),(.02,h),(.02,-h*.6)), ((-.022,0),(0,h*.9),(.022,-h*.2))][k]; beam(M, 'hull2', [(x+a, y+b, Z+.001) for a, b in T], .013, .006)
+            if g.random() < .80: k = g.randrange(4); h = .032*g.uniform(.7,1.1); T = [[(-.026,0),(-.012,h*.45),(0,0),(.012,-h*.45),(.026,0)], [(.020*cos(q),h*.55*sin(q)) for q in (.6,1.5,2.4,3.3,4.2,5.1)], [(-.024,h*.5),(-.010,-h*.4),(.010,-h*.4),(.024,h*.5)], [(-.024,-h*.35),(0,h*.35),(.024,-h*.35)]][k]; beam(M, 'hull2', [(x+a, y+b, Z+.001) for a, b in T], .011, .005); k == 2 and M.ball('hull2', (x,y+h*.35,Z), .008, (1,1,.4), 6)
             x += g.uniform(.055,.085)
     for x, y, r in ((-1.02,.62,.10),(.95,-.58,.09),(-.5,-.66,.07)): M.ball('stem', (x,y,Z-.10), r, (1.3,.8,.7), 10)   # moss
 @model

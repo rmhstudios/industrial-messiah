@@ -2,7 +2,7 @@
 
 ![Industrial Messiah: an empty throne under a blossoming tree](media/banner.jpg)
 
-The industrialization of paradise, for 1 to 8 players. Gather manna by hand, then drive a harvester, then build the factory that does it for you. Earn the serpents' trust or fight them. Hold off four great houses. Build shrines, and pilgrims come who may follow you, copy you and sing at dusk. The garden grows back behind you, so the factory can grow for as long as you like. Become the one they were waiting for.
+The industrialization of paradise, for 1 to 8 players. Gather manna by hand, then drive a harvester, then build the factory that does it for you. Lay golden tracks and send chariots of fire along them. Earn the serpents' trust or fight them. Hold off four great houses, and a plague now and then. The land lives or withers with what you do to it, and the beasts have no names until you give them some. Carry your friends, blame them, raise them from the dead. Build shrines, and pilgrims come who may follow you, copy you and sing at dusk. Become the one they were waiting for. The factory can grow for as long as you like, or you let it rain and begin another garden.
 
 [![Goods float down a stream between the workshops](media/streams.jpg)](../../releases/download/v0.4.15/trailer.mp4)
 
@@ -21,7 +21,7 @@ Straight from the game. Piano: Salamander Grand by Alexander Holm, CC BY 3.0.
 
 ## Play
 
-Download a build from [Releases](../../releases). Numbered versions are the ones to play. `latest` is rebuilt after every change to `main`. After you play a world in `latest`, a numbered version can open only its earlier copy, under *Load*, *Earlier*.
+Download a build from [Releases](../../releases). Numbered versions are the ones to play. `latest` is rebuilt after every change to `main`. A world that a newer build has saved may not open in an older one. The last save from before is kept, under *Load*, *Earlier*.
 
 - **Windows**: unzip, run `IndustrialMessiah.exe`. SmartScreen will warn because the build is not signed. Choose *More info*, *Run anyway*.
 - **macOS** 13 or newer on Apple silicon: unzip, right click the app, *Open*. If macOS still refuses, allow it under *Privacy & Security*.
@@ -60,6 +60,10 @@ Needs a graphics card with Vulkan 1.2 (Metal on Mac). Ray tracing needs an RTX 2
 **Name the beasts.** Whoever first meets a kind names it for the whole crew. Kneel for three seconds beside one that has a name, with five raw manna in your pack, and it follows you and helps in its own way: *Beasts*, in the menu or under your deeds, says how.
 
 **Dress the garden or subdue it.** Olive groves heal the land around them, and machines give more there, while withered land makes them faster and grows thorns over your streams: both ways win.
+
+**One tree is forbidden.** It stands near where you land and ripens a fruit at every rank. One bite gives the whole crew a gift for good. What else it does you will find out.
+
+**Plagues come over a grown garden**: frogs, locusts, darkness, blood. They break nothing, and each has an answer of its own. The chief can turn them off in *World rules*.
 
 **After a disaster the crew votes who shall bear it.** Keys 1 to 9 answer once, then they are tools again. With a free pointer or the controller (hold View, B) you can change your mind. During a raid nobody is asked, only when it is over. Whoever is chosen wears horns until the next raid is over, an hour at most. Raiders go for them first, they are harder to wound and hit harder. The chief can turn pranks off in *World rules*, and everyone can stay out of them in the settings.
 

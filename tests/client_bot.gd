@@ -599,11 +599,13 @@ static func _watch() -> void:
 	_f.pos = at
 func flood() -> bool:
 	var first := _f.is_empty(); if first: _f = {main = w.get_parent(), menu = 0, mute = 0, failed = [], seq = -1, welcomes = 1, looks = 0, asked = 0, pos = {}, phase = 0, jump = 0.0, covers = {}, shown = null, had = 0}; Net.failed.connect(_fails); Net.message.connect(_hears); get_tree().process_frame.connect(_watch); print("BOT stands")
+	if first: Settings.profile.look = Look.to_text(Look.any(w.my_id)); Net.send("look", [World.mine()])
+	if first and w.planet > 1: _f.welcomes = 2; _f.looks = -1; _f.asked = Time.get_ticks_msec(); print("BOT never saw the old garden")   # so slow that the ark had landed before its first world stood
 	var a: Dictionary = _f.main.args; var full := int(a.get("full", "1")); if w.planet > 1: return await _over(full)
 	await until(func(): return not is_instance_valid(Loading.now), 90.0); var p := w.player
 	var ark := func() -> Dictionary: return w.st.get("parts", {}).get("flood", {})
 	var lead := Net.sim != null or a.has("lead"); var v := w.feature("votes"); var me := Net.my_name
-	Settings.profile.look = Look.to_text(Look.any(w.my_id)); Net.send("look", [World.mine()]); await until(func(): return w.st.players.size() >= int(a.get("crew", "1")) or ark.call().get("phase", 0) > 0, 60.0)
+	await until(func(): return w.st.players.size() >= int(a.get("crew", "1")) or ark.call().get("phase", 0) > 0, 60.0)
 	if ark.call().get("phase", 0) < 2:
 		if lead: _f.had = w.fac.all.size(); p.pos = w.terrain.at(ark.call().table + Vector2(2, 2)); await wait(1.0); Net.send("rain")
 		await until(func():

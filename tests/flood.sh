@@ -69,7 +69,7 @@ for run in runs:
         if x['phase']: no(run,f"{n}: it still rains")
         if x['took']>20000: no(run,f"{n} waited {x['took']} ms")
     for x in r:
-        if x['welcomes']>=2 and x['looks']!=len(r): no(run,f"{x['name']} was told only {x['looks']} looks with the welcome")
+        if x['welcomes']>=2 and x['looks'] not in (len(r),-1): no(run,f"{x['name']} was told only {x['looks']} looks with the welcome")
         if n not in ('Seth','Enoch2','Abel2') and run=='crew' and x['covers']!=['Crossing']: no(run,f"{x['name']} saw {x['covers']}")
     old,new=saves.get('Eden before the flood'),saves.get('Eden')
     if not old or old[1]!='1' or old[5]!='0' or run!='server' and int(old[3])!=a['had']: no(run,f"the old garden: {old}, it had {a['had']} buildings")

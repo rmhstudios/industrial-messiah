@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Runs every unit test, on all cores. Usage: tests/run.sh [test_name ...]   PART=unit takes only the rules, PART=client only what the player sees.
 # As many games as there are cores share the tests: each takes the next one nobody has. So the engine starts a few times, not once per test.
+# What the player sees runs at 60 pictures of game time a second, as fast as the machine makes them: nobody waits for the wall, and a slow machine sees the same.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; N=${JOBS:-$(nproc)}; D=$(mktemp -d); mkdir "$D/taken" "$D/log"; T0=$SECONDS
-go() { local n=$1; shift; timeout -k 5 "${LIMIT:-150}" "$G" --headless --path . "$@" > "$D/log/$n" 2>&1 || echo "NONZERO $n" >> "$D/log/$n"; }
+go() { local n=$1 step=; shift; [[ $* != *tests/client.gd* ]] || step="--fixed-fps 60"; timeout -k 5 "${LIMIT:-150}" "$G" --headless $step --path . "$@" > "$D/log/$n" 2>&1 || echo "NONZERO $n" >> "$D/log/$n"; }
 unit=tests/unit.gd; client="tests/cockpit_test.gd tests/client_test.gd"; PART=${PART:-unit client}
 want() { local f=; for p in $PART; do f+=" ${!p}"; done; grep -hoE '^func test_[a-z_0-9]+' $f | cut -c6- | sort; }
 if [ $# -gt 0 ]; then

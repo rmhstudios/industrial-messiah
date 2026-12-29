@@ -4,6 +4,7 @@ const FILES := ["cockpit_test", "client_test"]
 const LONG := ["test_carry_ride", "test_chariots_seen", "test_streams_one", "test_streams_three", "test_streams_two", "test_streams_four", "test_streams_six", "test_burrow", "test_windows_late"]   ## these first
 func _initialize() -> void:
 	await process_frame; var conf := root.get_node("Settings"); conf.temp = true; var v: Dictionary = conf.v.duplicate(); var who: Dictionary = conf.profile.duplicate(true); var only := Array(OS.get_cmdline_user_args()); var pool := ""; if only.size() == 2 and only[0] == "pool": pool = only[1]; only = []
+	load("res://scripts/client/terrain_view.gd").kept = {}   # nearly all of them stand on the same planet
 	var n := 0; var fails := 0; var all := []
 	for f: String in FILES: for m in load("res://tests/%s.gd" % f).get_script_method_list(): if m.name.begins_with("test_") and (only.is_empty() or m.name in only): all.append([f, m.name])
 	all.sort_custom(func(a, b): return LONG.has(a[1]) and not LONG.has(b[1]))

@@ -17,7 +17,7 @@ func take(b: Factory.B) -> void:
 	if b.type in ["hub", "hatch"]: w.hud.toast("Nobody builds that", "bad"); return
 	if not w.may_build(b.type): w.hud.toast("%s has to be learned first" % Data.TECHS[Data.BUILDINGS[b.type].tech].name, "bad"); return
 	var deck := w.player.decked()
-	if not deck and Tiers.OF.has(b.type): w.feature("trowel").chosen[b.type] = b.tier
+	if Tiers.OF.has(b.type): w.feature("trowel").chosen[b.type] = b.tier
 	if _hand(b.type, [] if deck else _settings(b)): w.player.rot = b.rot
 func _hand(type: String, with: Array) -> bool:
 	w.player.set_build(type); if w.player.build != type: return false

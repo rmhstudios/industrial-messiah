@@ -25,10 +25,11 @@ func act(a: String, d := []) -> void:
 		"rotate": if b and b.type not in ["hub", "hatch"]: w.fac.set_rot(b, (b.rot + 1) % 4); _changed(b, q)
 		"recipe": if b: w.fac.set_recipe(b, d[1]); _changed(b, q)
 		"filter": if b: w.fac.set_filter(b, d[1]); _changed(b, q)
-		"deck_build": _raise(q, d[0], d[1], d[2])
-		"deck_line": for t in d[1]: _raise(q, d[0], t[0], t[1])
+		"deck_build": _raise(q, d[0], d[1], d[2], d[3] if d.size() > 3 else 1)
+		"deck_line": for t in d[1]: _raise(q, d[0], t[0], t[1], d[2] if d.size() > 2 else 1)
+		"deck_raise": w.feature("trowel").guess(q, d, true)
 		"deck_remove":
-			var back := {}; for x: Factory.B in w.feature("village").fell(q, d[0]): for c: Dictionary in [x.def.cost, x.data.get("chest", {})]: for k in c: back[k] = back.get(k, 0) + c[k]
+			var back := {}; for x: Factory.B in w.feature("village").fell(q, d[0]): for c: Dictionary in [Tiers.price(x.type, x.tier, w.covenant), x.data.get("chest", {})]: for k in c: back[k] = back.get(k, 0) + c[k]
 			_spend(q, back, 0.0, -1)
 		"deck_load":
 			var f: Factory.B = w.feature("village").deck.piece(d[0]); var p: Dictionary = w.my_stat()[3].duplicate(); if f == null or f.kind != "crate": return
@@ -101,8 +102,8 @@ func _back(id: int) -> void: _temps.erase(id); w.gone(id, false); if _under.has(
 ## The host took it away meanwhile, so it does not come back.
 func lost(id: int) -> void: for k in _under.keys(): if _under[k][0] == id: _under.erase(k)
 ## The same on the back of the Behemoth. The feature `village` keeps what stands there.
-func _raise(q: int, type: String, at: Vector2i, rot: int) -> void:
-	var cost: Dictionary = w.build_cost(type); if w.cant_afford(cost) == "" and w.feature("village").raise(q, type, at, rot, _next): _next += 1; _pay(q, cost)
+func _raise(q: int, type: String, at: Vector2i, rot: int, tier: int) -> void:
+	var cost: Dictionary = w.feature("trowel").build_cost(type, tier); if w.cant_afford(cost) == "" and w.feature("village").raise(q, type, at, rot, _next, tier): _next += 1; _pay(q, cost)
 func _cancel(b: Factory.B) -> void: if b: _undo[_name(b.type, b.pos, b.rot)] = true; _back(b.id)
 ## A real building arrives. Takes away the guess that stood there. True if you have seen this one already.
 func confirm(d: Array) -> bool:

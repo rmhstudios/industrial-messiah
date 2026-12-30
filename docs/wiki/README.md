@@ -64,6 +64,7 @@ flowchart LR
 | [Held ground](held-ground.md) | Camps on veins and rocks, how to take them, what the fallen leave |
 | [Keeps](keeps.md) | The four walled keeps, their keepers, caskets and angels, and what becomes of them |
 | [The crooked serpent](crooked-serpent.md) | Waking the great serpent, its four guards, its moves, taming it |
+| [Trophies](trophies.md) | What the captains and the crooked serpent leave for your home |
 | [Combat](combat.md) | Sword, guard, halo, jawbone |
 | [Weapons](weapons.md) | Five weapons, tiers, imbuements |
 | [Defence](defence.md) | Watching eyes, great bows, balms, watchmen |

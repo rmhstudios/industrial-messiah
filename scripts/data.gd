@@ -408,6 +408,11 @@ const BUILDINGS := {
 	catapult = {name = "Palm catapult", cat = "Faith", size = 2, hp = 300, power = 0, kind = "catapult", cost = {plate = 30, gear = 12}, tech = "catapult", desc = "Throws you the way it faces."},
 	shrine = {name = "Pilgrim shrine", cat = "Faith", size = 3, hp = 500, power = 0, kind = "shrine", cost = {glass = 40, canned = 30, steel = 20}, tech = "shrines", desc = "Houses 10 pilgrims. Every pilgrim makes machines 0.5 % faster (up to 50 %)."},
 	statue = {name = "Colossus of the Messiah", cat = "Faith", size = 6, hp = 3000, power = 0, kind = "statue", cost = {frame = 200, core = 60, elixir = 20, glass = 1000}, tech = "colossus", desc = "Subtle. Tasteful. Ninety feet tall."},
+	trophy_bed = {name = "Og's bed", cat = "Base", size = 2, hp = 100, power = 0, kind = "bed", safe = true, indoor = true, max = 1, cost = {}, writ = "trophy_bed", desc = "You wake here after a fall."},
+	trophy_veils = {name = "The veils of Agag", cat = "Base", size = 3, hp = 100, power = 0, kind = "trophy", safe = true, max = 1, cost = {}, writ = "trophy_veils", desc = ""},
+	trophy_antlers = {name = "The antlers of Nimrod", cat = "Base", size = 2, hp = 100, power = 0, kind = "trophy", safe = true, max = 1, cost = {}, writ = "trophy_antlers", desc = "Its hooks show the second weapon of whoever stands near."},
+	trophy_anvil = {name = "The anvil of Tubal-cain", cat = "Base", size = 2, hp = 100, power = 0, kind = "trophy", safe = true, max = 1, cost = {}, writ = "trophy_anvil", desc = ""},
+	trophy_skin = {name = "The skin of the crooked serpent", cat = "Base", size = 9, hp = 100, power = 0, kind = "trophy", safe = true, max = 1, cost = {}, writ = "trophy_skin", desc = ""},
 }
 const CATS := ["Base", "Logistics", "Production", "Manna", "Power", "Trade", "Serpents", "Defence", "Faith"]
 

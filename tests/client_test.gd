@@ -13,7 +13,7 @@ func frames(k: int) -> void: for i in k: await get_tree().process_frame
 func world(late := false) -> World:
 	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; s.parts.strongholds._look()   # nobody comes, so nobody holds any ground
 	if late:
-		s.old_hub(); s.level = Data.PROPHECIES.size() - 1; s.credits = 1e8; for t in Data.TECHS: s.techs[t] = true
+		s.old_hub(); s.level = Data.PROPHECIES.size() - 1; s.credits = 1e8; for t in Data.TECHS.keys() + Data.TROPHIES.keys(): s.techs[t] = true
 		for k in Data.ITEMS: s.storage[k] = 200
 	var d := s.welcome(1); d.you = 1; d.pos = s.players[1].pos; var w := World.new(); add_child(w); w.setup(d); return w
 func leave(w: World) -> void: Net.stop(false); w.free()

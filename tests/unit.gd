@@ -288,7 +288,7 @@ func test_worm() -> void:
 	s.threat = 100.0; s.worm_cd = 0.0; run(s, 2); ok(s.count_ents("worm") == 1, "serpent came"); run(s, 45); ok(h.hp < 600, "serpent bites %.0f" % h.hp)
 	var t := sim(); t.join(1, "A"); t.fac.add("dock", Vector2i(10, 10), 0); h = t.spawn("harvester", Data.erg_center(0)); h.maxhp = 600; h.hp = 600; h.dig = true; h.auto = true; h.state = "dig"; h.target = h.pos
 	t.spawn_worm(h.pos); run(t, 40); ok(h.hp == 600, "carryall saves it")
-	var r := sim(); var p := r.join(1, "A"); var w := r.spawn_worm(Data.erg_center(0)); w.state = "circle"; w.t = 0.0; w.pos = Data.erg_center(0); p.pos = r.terrain.at(w.pos); r.request(1, "mount", []); ok(p.worm == w.id, "ride"); var a := w.pos; run(r, 5); ok(w.pos.distance_to(a) > 25, "serpent carries rider")
+	var r := sim(); var p := r.join(1, "A"); var w := r.spawn_worm(Data.erg_center(0)); w.sub = "brood"; w.state = "circle"; w.t = 0.0; w.pos = Data.erg_center(0); p.pos = r.terrain.at(w.pos); r.request(1, "mount", []); ok(p.worm == w.id, "ride"); var a := w.pos; run(r, 5); ok(w.pos.distance_to(a) > 25, "serpent carries rider")
 
 func test_thirst() -> void:
 	var s := sim(); s.gear = {}; var p := s.join(1, "A"); var said := []; s.emit = func(m, d, _p = 0): if m == "toast": said.append(d[0])
@@ -335,8 +335,8 @@ func test_worm_ride() -> void:
 			if ter.is_rock(pos.x, pos.y): inside += 1
 			if i % 60 == 59: still = still + 1.0 if pos.distance_to(last) < 4.0 else 0.0; worst = maxf(worst, still); last = pos
 	ok(rides > 25, "%d rides" % rides); ok(worst < 2.0, "never stuck, worst %.0f s" % worst); ok(inside < 60, "%d frames inside rock" % inside); ok(spin < 3.0, "turns at %.1f rad/s at most" % spin)
-	var p := s.join(1, "A"); var w := s.spawn_worm(Data.erg_center(0)); w.state = "circle"; w.pos = Data.erg_center(0); p.pos = ter.at(w.pos); s.request(1, "mount", []); var said := []; s.emit = func(m, d, _q = 0): if m == "toast": said.append(d[0])
-	s.trust = true; s.storm_t = 1e9; w.t = Data.WORM_TIRE - 16.0; run(s, 3); ok(said.filter(func(t): return t.contains("tires")).size() == 1 and p.worm == w.id, "warns once before it dives"); run(s, 14); ok(p.worm == 0, "then dives")
+	var p := s.join(1, "A"); var w := s.spawn_worm(Data.erg_center(0)); w.sub = "brood"; w.state = "circle"; w.pos = Data.erg_center(0); p.pos = ter.at(w.pos); s.request(1, "mount", []); var said := []; s.emit = func(m, d, _q = 0): if m == "toast": said.append(d[0])
+	s.trust = true; s.storm_t = 1e9; w.t = Data.WORM_TIRE - 16.0; run(s, 3); run(s, 14); ok(p.worm == w.id and not said.any(func(t): return t.contains("tires")), "one of the brood never tires")
 
 ## A wound thumper on open sand must bring a worm, wherever the rocks are.
 func test_thumper() -> void:
@@ -363,7 +363,7 @@ func test_trust() -> void:
 	s.hurt_player(p, 20, Vector2(30, -2)); ok(p.hp == 100 and got.size() == 1 and got[0][0] == "strike", "a blow is only announced"); s.request(1, "took", [20.0, Vector2(30, -2), true, ""]); ok(p.hp == 80, "the player reports it: %.0f" % p.hp)
 	s.request(1, "took", [20.0, Vector2(30, -2), true, "parry"]); ok(p.hp == 80 and e.state == "stagger", "a parry staggers"); s.request(1, "attack", [false, 0.0, []]); ok(e.hp == 60, "a miss is a miss"); s.request(1, "attack", [false, PI, [e.id]]); ok(e.hp < 60, "a hit is a hit")
 	got.clear(); s.request(1, "enter", [999]); ok(got[0] == ["drive", [0, Vector2.ZERO, 0.0, 999], 1], "a refused seat is answered"); var h := s.spawn("harvester", Vector2(60, 0)); s.request(1, "enter", [h.id]); ok(p.vehicle == h.id, "enters from 30 m, as seen on a slow line"); s.request(1, "exit", [Vector2(66, 0), 0.0, 1.0]); ok(h.pos.x == 66.0 and p.vehicle == 0, "leaves it where the driver did")
-	var w := s.spawn_worm(Data.erg_center(0)); w.state = "circle"; w.t = 0.0; p.pos = s.terrain.at(w.pos); s.request(1, "mount", [w.id]); var at := w.pos; run(s, 1); ok(p.worm == w.id and w.pos == at, "a ridden serpent waits for its rider"); got.clear(); s.request(1, "dismount", []); ok(got[0] == ["ride", [0, w.id], 1], "lets go")
+	var w := s.spawn_worm(Data.erg_center(0)); w.sub = "brood"; w.state = "circle"; w.t = 0.0; p.pos = s.terrain.at(w.pos); s.request(1, "mount", [w.id]); var at := w.pos; run(s, 1); ok(p.worm == w.id and w.pos == at, "a ridden serpent waits for its rider"); got.clear(); s.request(1, "dismount", []); ok(got[0] == ["ride", [0, w.id], 1], "lets go")
 	var b := s.fac.add("belt1", Vector2i(20, 20), 0); got.clear(); s.request(1, "rotate", [b.id]); ok(got[0][1][5] == 1 and got[0][1][6] == p.seq, "changes name who asked")
 
 ## Every byte of a row is 2 kbit/s for each guest of a full crew, and 8 guests on 256 kbit/s each have to fit with a late world around them.
@@ -1284,7 +1284,7 @@ func test_held() -> void:
 	s.hold(b, h.id, 0); s.fac.add("smelter", Vector2i(floori(h.pos.x * 0.5) - 1, floori(h.pos.y * 0.5) - 1), 0); var last := h.pos; s.request(1, "exit", []); s.ents.erase(h.id); s.tick(); ok(stands.call(b) and stands.call(c) and b.p2().distance_to(last) < 6.0, "it is gone: beside the smelter that stands there"); ok(not s.hold(b, h.id, 0), "and holds nobody")
 	var fly := s.spawn("thopter", out); fly.y = 90.0; s.hold(b, fly.id, 0); ok(b.pos.y > 90.0, "up there"); s.ents.erase(fly.id); s.holder_gone(fly.id); ok(stands.call(b), "and down again")
 	# a serpent has seats and a belly. 255 is for walking about, for as many as like
-	var w := s.spawn("worm", Data.erg_center(0)); w.state = "circle"; s.hold(b, w.id, 100); s.hold(c, w.id, 2); s.request(2, "leave_seat", []); s.request(3, "leave_seat", []); ok(b.on == w.id and c.on == 0, "nobody walks out of a belly"); s.request(2, "mount", [w.id]); ok(b.worm == 0 and w.driver == 0, "nor rides from in there"); s.let_go(b)
+	var w := s.spawn("worm", Data.erg_center(0), "brood"); w.state = "circle"; s.hold(b, w.id, 100); s.hold(c, w.id, 2); s.request(2, "leave_seat", []); s.request(3, "leave_seat", []); ok(b.on == w.id and c.on == 0, "nobody walks out of a belly"); s.request(2, "mount", [w.id]); ok(b.worm == 0 and w.driver == 0, "nor rides from in there"); s.let_go(b)
 	var g := s.spawn("harvester", out, "behemoth"); ok(s.hold(a, g.id, 255) and s.hold(b, g.id, 255) and s.held_by(g.id).size() == 2, "room for all")
 	a.mine = true; a.pos = s.terrain.at(Data.erg_center(0)); g.pos = Data.erg_center(0); run(s, 3.0); ok(a.pack.is_empty(), "nobody digs from a seat")
 ## Who drives has no shoulder to offer, who rides or sits has. And whoever asks for a seat hears how it stands, whatever came of it.
@@ -1742,8 +1742,8 @@ func test_bells_serpent() -> void:
 	# online the answer to the first blow is still on its way when the second comes, for as long as a line may stand still
 	s.trust = true; b.hp = 30.0; got.clear(); s._bite(w); s._bite(w); run(s, 5.0); b.hp = 30.0; s._bite(w); var blows := got.filter(func(g): return g[0] == "strike"); ok(blows.size() == 1 and blows[0][1][0] == 5.0, "5, and then nothing: %s" % [blows]); s.request(2, "took", [5.0, w.pos, true, ""]); ok(b.hp == 25.0, "25 stay")
 	b.pos = s.terrain.at(Vector2(60, 60)); run(s, 26.0); pin.call(); b.hp = 40.0; b.pos = s.terrain.at(w.pos); got.clear(); s._bite(w); blows = got.filter(func(g): return g[0] == "strike"); ok(blows.size() == 1 and blows[0][1][0] == 15.0, "later it counts anew: %s" % [blows]); s.trust = false
-	# and useful
-	w.state = "circle"; w.t = 0.0; s.gear = {Bo = ["hooks"]}; s.request(2, "mount", []); ok(b.worm == w.id, "whoever has the crook climbs on")
+	# and no use for riding
+	w.state = "circle"; w.t = 0.0; s.gear = {Bo = ["hooks"]}; s.request(2, "mount", []); ok(b.worm == 0 and w.driver == 0, "no crook lets anybody onto a serpent of the grass")
 ## A serpent hears either the bells or the works, for its whole life: nobody draws one off the harvesters with bells, nor one onto them.
 func test_bells_works() -> void:
 	var s := ringers([]); s.gear = {}; var b: Sim.P = s.players[2]; s.players[1].pos = s.terrain.at(Vector2(60, 60)); var part: Bells = s.parts.bells; var c := Data.erg_center(0); var far := s.terrain.at(c + Vector2(30, 0))
@@ -1843,12 +1843,12 @@ func test_jonah_out() -> void:
 			var l := said_(got, "coughed"); ok(l.size() == 1 and l[0][0] == 1 and l[0][3] == how and a.on == 0 and part._full.is_empty() and a.hp == 100.0, "%s %s: %s" % [sub, how, l]); if l.is_empty(): return [Vector3.ZERO, Vector3.ZERO]
 			var v: Vector3 = l[0][2]; ok(absf(v.length() - 12.0) < 0.01 and absf(v.y - 6.9) < 0.1 and a.pos == l[0][1] and absf(a.pos.y - s.terrain.height(a.pos.x, a.pos.z) - 3.0) < 0.01 and open.call(a.p2()) and open.call(a.p2() + Vector2(v.x, v.z).normalized() * 9.0), "%s %s: thrown well, %s" % [sub, how, v]); return l[0].slice(1, 3)
 		w = into.call(); s.hurt_worm(w, 79.0); ok(a.on == w.id, "79 do nothing"); s.hurt_worm(w, 1.0); free.call("wound"); ok(w.state == "leave" and ["The serpent coughed up Ada", "good"] in said_(got, "toast"), "it has had enough")
-		w = into.call(); var tail := w.pos; s.hurt_worm(w, 1e9); free.call("slain"); ok(not s.ents.has(w.id) and a.p2().distance_to(tail) < 7.0, "slain with somebody inside")
+		w = into.call(); var tail := w.pos; s.hurt_worm(w, 1e9); free.call("slain"); ok(w.state == "leave" and w.hp == 0.0 and a.p2().distance_to(tail) < 7.0, "slain with somebody inside")
 		# a horn, from the moment it is blown
 		var horn := s.fac.add("thumper", Vector2i((c + Vector2(0, 40)) * 0.5), 0); horn.timer = 100.0; w = into.call(); run(s, 1.0); ok(a.on == w.id, "one that sounds already does not count")
 		w.pos = horn.center() + Vector2(61.2, 0); s.request(2, "thump", [horn.id]); s.tick(); ok(a.on == w.id, "not from 61 m"); horn.timer = 50.0; s.tick(); w.pos = horn.center() + Vector2(59, 0); s.tick(); ok(a.on == w.id, "nor by coming near"); s.request(2, "thump", [horn.id]); s.tick(); free.call("horn"); s.fac.remove(horn)
 		# its rider
-		w = into.call(); s.request(2, "cough", [w.id]); s.request(1, "cough", [w.id]); ok(a.on == w.id, "nobody else's word"); s.gear = {Bo = ["hooks"]}; b.pos = s.terrain.at(w.pos); s.request(2, "mount", [w.id]); ok(b.worm == w.id and w.state == "ride", "it can be climbed"); s.request(2, "cough", [w.id + 1]); s.request(2, "cough", []); s.request(2, "dismount", []); s.tick(); ok(a.on == w.id and w.state == "circle", "let go of, it circles on"); s.request(2, "mount", [w.id]); s.request(2, "cough", [w.id]); free.call("rider"); ok(w.state == "ride" and b.worm == w.id, "and rides on"); s.request(2, "dismount", []); s.gear = {}; b.pos = s.terrain.at(c + Vector2(80, 0))
+		w = into.call(); w.sub = "brood"; s.request(2, "cough", [w.id]); s.request(1, "cough", [w.id]); ok(a.on == w.id, "nobody else's word"); s.gear = {Bo = ["hooks"]}; b.pos = s.terrain.at(w.pos); s.request(2, "mount", [w.id]); ok(b.worm == w.id and w.state == "ride", "it can be climbed"); s.request(2, "cough", [w.id + 1]); s.request(2, "cough", []); s.request(2, "dismount", []); s.tick(); ok(a.on == w.id and w.state == "circle", "let go of, it circles on"); s.request(2, "mount", [w.id]); s.request(2, "cough", [w.id]); free.call("rider"); ok(w.state == "ride" and b.worm == w.id, "and rides on"); s.request(2, "dismount", []); s.gear = {}; b.pos = s.terrain.at(c + Vector2(80, 0))
 		# not into what stands ahead
 		w = into.call(); var ahead := Vector2(-sin(w.yaw), -cos(w.yaw)); for i in range(-4, 5): var t := Vector2i(((w.pos + ahead * 12.0 + ahead.orthogonal() * i * 2.0) * 0.5).floor()); if s.fac.at(t) == null: s.fac.add("crate", t, 0)
 		var l: Array = []; s.hurt_worm(w, 80.0); l = free.call("wound"); ok(absf(angle_difference(atan2(-l[1].x, -l[1].z), w.yaw)) > 0.4, "past a row of chests"); for x: Factory.B in s.fac.of("crate").duplicate(): s.fac.remove(x)
@@ -2212,8 +2212,8 @@ func test_happenings() -> void:
 	s.start_raid(2); s.start_raid(1); s._end_raid(true); s._end_raid(true); s.start_raid(0); s._end_raid(false); ok(told.call("raid") == [["", [2]], ["", [0]]] and told.call("raid_won") == [["", []]] and told.call("raid_lost") == [["", []]], "raids")
 	s.take_hit(p, 10.0, Vector2.ZERO, true, "parry"); ok(told.call("parry") == [["A", []]], "parry")
 	s.kill_player(p); ok(told.call("fell") == [["A", []]] and told.call("rose").is_empty(), "fell"); run(s, 9.0); ok(told.call("rose") == [["A", []]], "rose")
-	var at := Data.erg_center(0); p.pos = s.terrain.at(at); var w := s.spawn("worm", at + Vector2(3, 0)); w.state = "circle"; w.maxhp = 5000.0; w.hp = 5000.0; s.request(1, "mount", []); ok(p.worm == w.id and told.call("worm_ridden") == [["A", []]], "ridden"); s.request(1, "dismount", [])
-	w.state = "circle"; s.request(1, "attack", [true, 0.0]); ok(w.hp < 5000.0, "struck"); s.hurt_worm(w, 1e9); var v := s.spawn("worm", at); v.maxhp = 1.0; s.hurt_worm(v, 9.0); ok(told.call("worm_slain") == [["A", []], ["", []]], "slain, by the last who struck it or by nobody: %s" % [told.call("worm_slain")])
+	var at := Data.erg_center(0); p.pos = s.terrain.at(at); var w := s.spawn("worm", at + Vector2(3, 0)); w.state = "circle"; w.maxhp = 5000.0; w.hp = 5000.0; w.sub = "brood"; s.request(1, "mount", []); ok(p.worm == w.id and told.call("worm_ridden") == [["A", []]], "ridden"); s.request(1, "dismount", [])
+	w.sub = ""; w.state = "circle"; s.request(1, "attack", [true, 0.0]); ok(w.hp < 5000.0, "struck"); s.hurt_worm(w, 1e9); var v := s.spawn("worm", at); v.maxhp = 1.0; s.hurt_worm(v, 9.0); ok(told.call("worm_slain") == [["A", []], ["", []]], "put to flight, by the last who struck it or by nobody: %s" % [told.call("worm_slain")])
 	var g := s.spawn("harvester", at, "leviathan"); g.maxhp = 1.0; g.hp = 0.1; var h := s.spawn("harvester", at); h.maxhp = 1.0; h.hp = 1.0; s._bite(s.spawn("worm", at, "old")); ok(not s.ents.has(h.id) and told.call("giant_lost") == [["", ["leviathan"]]], "a giant lost, a common harvester is not one")
 func test_vote() -> void:
 	var v := Vote.open("Q", ["A", "B", "Nobody"], [1, 2, 3], 30.0, 2); ok(v.cast(1, 0) and v.cast(2, 0), "cast"); ok(not v.cast(9, 0) and not v.cast(1, 3) and not v.cast(1, -1), "strangers and wrong options")
@@ -3526,7 +3526,7 @@ func test_garage() -> void:
 func old_world() -> Sim:
 	var d: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes("res://tests/data/world_0.3.6.bin").decompress(1 << 22, FileAccess.COMPRESSION_ZSTD)); d.amt = PackedFloat32Array(); d.amt.resize(65536); ok(d.version == "0.3.6" and not d.has("gifts") and Sim.sound(d), "a real old save"); return Sim.from_save(d)
 func test_old_world() -> void:
-	var s := old_world(); ok(s.count_ents("harvester") == 2 and s.count_ents("thopter") == 1 and s.techs.has("hooks"), "nothing is lost"); ok(s.objective == Data.step("harvester"), "the guide goes on where it was"); ok(s.gifts.has("study") and s.gifts.has("garage"), "first stations are free: %s" % s.gifts)
+	var s := old_world(); ok(s.count_ents("harvester") == 2 and s.count_ents("thopter") == 1 and "hooks" in s.gear["*"] and not s.techs.has("hooks"), "nothing is lost"); ok(s.objective == Data.step("harvester"), "the guide goes on where it was"); ok(s.gifts.has("study") and s.gifts.has("garage"), "first stations are free: %s" % s.gifts)
 	var said := []; s.emit = func(m, d, _t = 0): if m == "toast": said.append(d[0])
 	s.join(1, "Ada"); s.players[1].pos = s.terrain.at(Vector2(8, 12)); run(s, 8); ok(said.any(func(t): return "{build}" in t), "and it says so: %s" % [said]); s.storage = {}
 	var at := Vector2i(9999, 0); for i in 300: var q := Vector2i(Vector2.from_angle(i * 2.4) * sqrt(i) * 1.6); if at.x == 9999 and s.fac.can_place("study", q) == "": at = q
@@ -3576,13 +3576,13 @@ func note_(t: String) -> void: print("    ", t)
 ## Gear is made by hand, once, by everyone for themselves.
 func test_workshop() -> void:
 	var s := base_sim(); var a: Sim.P = s.players[1]; var b := s.join(2, "Bo"); var said := []; s.emit = func(m, d, _t = 0): if m == "toast": said.append(d[0])
-	for k in Data.GEAR: ok(Data.TECHS.has(Data.GEAR[k].tech) and ResourceLoader.exists("res://assets/icons/gear_%s.png" % k), k + " has a technology and a picture"); for i in Data.GEAR[k].cost: ok(Data.ITEMS.has(i), "%s needs %s" % [k, i])
+	for k in Data.GEAR: ok((k == "hooks" and not Data.GEAR[k].has("tech") or Data.TECHS.has(Data.GEAR[k].get("tech", ""))) and ResourceLoader.exists("res://assets/icons/gear_%s.png" % k), k + " has a technology and a picture"); for i in Data.GEAR[k].get("cost", {}): ok(Data.ITEMS.has(i), "%s needs %s" % [k, i])
 	for k in Data.GEAR: var m := RegEx.create_from_string("\\{(\\w+)\\}").search(Data.GEAR[k].say); ok(m == null or FileAccess.get_file_as_string("res://scripts/client/pad.gd").contains("\t" + m.get_string(1) + " = [") or FileAccess.get_file_as_string("res://scripts/client/keys.gd").contains(m.get_string(1) + " = "), "a key with a name: " + k)
 	ok(not s.has_tech(Data.BUILDINGS.workshop), "nothing to make yet"); s.request(1, "research", ["blade2"]); ok(not s.techs.has("blade2"), "needs the station"); s.techs.windtraps = true; ok(s.has_tech(Data.BUILDINGS.workshop), "any plan for gear opens it"); s.techs.blade2 = true; s.techs.shield = true; s.techs.hooks = true
 	s.request(1, "craft", ["bag"]); ok(s.gear.is_empty() and "carpenter's shop" in said[-1], "nowhere to make it: %s" % said[-1]); s.request(1, "shield", [true]); ok(not a.shield and "Make a halo" in said[-1], "a plan is not a shield")
 	s.request(1, "build", ["workshop", Vector2i(4, -1), 1]); a.pos = s.terrain.at(Vector2(10, 6)); s.storage.glass = 100; s.storage.wire = 100; s.request(1, "craft", ["bag"]); ok(s.has_gear(a, "bag") and not s.has_gear(b, "bag") and s.storage.glass == 90, "one skin for one person"); s.request(1, "craft", ["bag"]); ok(s.storage.glass == 90, "never twice")
 	s.request(1, "craft", ["bag2"]); ok(not s.has_gear(a, "bag2"), "not what nobody knows"); s.request(1, "craft", ["blade2"]); ok(not s.has_gear(a, "blade2"), "the blades are weapons now, see the part `arms`"); s.request(1, "craft", ["nonsense"]); s.request(1, "craft", ["shield"]); s.request(1, "shield", [true]); ok(a.shield, "now the shield works"); s.storage.steel = 0; s.request(1, "craft", ["hooks"]); ok(not s.has_gear(a, "hooks"), "no material, no hooks"); s.storage.steel = 100
-	var w := s.spawn_worm(Vector2(300, 0)); w.state = "circle"; w.t = 0.0; w.pos = a.p2(); s.request(1, "mount", []); ok(a.worm == 0, "no ride without hooks"); s.request(1, "craft", ["hooks"]); s.request(1, "mount", []); ok(a.worm == w.id, "and one with them")
+	var w := s.spawn_worm(Vector2(300, 0), false, false, "brood"); w.state = "circle"; w.t = 0.0; w.pos = a.p2(); s.request(1, "mount", []); ok(a.worm == 0, "no ride without hooks"); s.request(1, "craft", ["hooks"]); ok(not s.has_gear(a, "hooks"), "the crook is not made"); s.gear[a.name] = s.gear.get(a.name, []) + ["hooks"]; s.request(1, "mount", []); ok(a.worm == w.id, "and one with them")
 	s.techs.erase("blade2"); s.request(1, "craft", ["jawbone"]); ok(not s.has_gear(a, "jawbone"), "no jawbone without the plan for a blade"); s.techs.blade2 = true; var stock := [s.storage.gear, s.storage.steel]; for i in 2: s.request(1, "craft", ["jawbone"])
 	ok(s.has_gear(a, "jawbone") and not s.has_gear(b, "jawbone") and [s.storage.gear, s.storage.steel] == [stock[0] - 20, stock[1] - 10], "a jawbone for 20 gearsets and 10 steel, once"); ok(not old_world().gear["*"].has("jawbone"), "no old world has one")
 	var t := Sim.from_save(bytes_to_var(var_to_bytes(s.to_save()))); t.join(7, "Ada"); t.join(8, "Bo"); ok(t.has_gear(t.players[7], "shield") and not t.has_gear(t.players[8], "shield"), "saved by name"); t.hurt_player(t.players[7], 1e9, Vector2.ZERO); ok(t.has_gear(t.players[7], "shield"), "not lost in death")
@@ -4487,7 +4487,7 @@ func test_along_safe() -> void:
 	s.request(1, "leave_seat", []); ok(a.on == 0, "off is off")
 ## A serpent with a rider takes four more. When the rider goes, all go.
 func test_along_serpent() -> void:
-	var got := []; var q := pair(got); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; s.gear = {Ada = ["hooks"]}; b.pos = a.pos; s.request(2, "along", [w.id, 0]); ok(b.on == 0, "not on one that nobody rides"); s.request(1, "mount", []); ok(a.worm == w.id, "Ada rides")
+	var got := []; var q := pair(got); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; w.sub = "brood"; s.gear = {Ada = ["hooks"]}; b.pos = a.pos; s.request(2, "along", [w.id, 0]); ok(b.on == 0, "not on one that nobody rides"); s.request(1, "mount", []); ok(a.worm == w.id, "Ada rides")
 	var ring := Village.ring3(w); ok(absf(ring.distance_to(w.pos) - 25.7) < 0.1 and (ring - w.pos).dot(Vector2(sin(w.yaw), cos(w.yaw))) > 25.0, "its third ring is behind its head"); b.pos = s.terrain.at(ring + Vector2(14.5, 0)); s.request(2, "along", [w.id, 0]); ok(b.on == 0, "not from 14.5 m"); b.pos = s.terrain.at(ring + Vector2(13.5, 0)); s.request(2, "along", [w.id, 0]); ok(b.on == w.id and b.seat == 0 and not s.in_belly(b), "from 13.5 m, and with no hooks")
 	for i in 4: var p := s.join(3 + i, "R%d" % i); p.pos = s.terrain.at(ring); got.clear(); s.request(p.peer, "along", [w.id, 0]); ok(p.on == (w.id if i < 3 else 0) and p.seat == (i + 1 if i < 3 else 0), "number %d" % (i + 2)); ok(said_(got, "toast") == ([["No room left", "bad"]] if i == 3 else []), "the fifth hears that there is no room: %s" % [got])
 	s.tick(); ok(s.players[3].p2().distance_to(w.pos) > 25.0, "they are where they sit"); s.players[6].pos = s.terrain.at(Vector2(0, 60)); s._bite(serpent(s, b.p2())); ok(s.parts.jonah.bites == 0 and b.hp == 100.0, "another serpent swallows none of them")
@@ -4506,7 +4506,7 @@ func test_along_shake() -> void:
 	s.parts.carry.rest[3] = s.time + 5.0; s.request(1, "along_shake", []); ok(on.call() == [true, true, false, false], "nor while they rest from another prank"); s.parts.carry.rest.clear(); s.hold(l[3], -3, 0); s.request(1, "along_shake", []); ok(on.call()[1] == false and l[3].on == 0, "whoever they carry falls too"); a.worm = 0; run(s, 4.0); s.request(1, "along_shake", []); ok(b.on == w.id, "nor by somebody who rides no more")
 ## Whoever is on its back is not in its belly: they stay when it gives back whom it swallowed, however that comes.
 func test_along_belly() -> void:
-	var got := []; var q := pair(got); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; var part: Part = s.parts.jonah; s.gear = {Cy = ["hooks"]}; var c := s.join(3, "Cy"); s.join(4, "Di")
+	var got := []; var q := pair(got); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; var part: Part = s.parts.jonah; s.gear = {Cy = ["hooks"]}; var c := s.join(3, "Cy"); s.join(4, "Di"); w.sub = "brood"
 	var into := func() -> void: w.state = "circle"; w.t = 0.0; w.driver = 0; c.worm = 0; c.pos = s.terrain.at(w.pos + Vector2(90, 0)); part.bites = 0; part._grace.clear(); a.hp = 100.0; a.pos = s.terrain.at(w.pos); s._bite(w); s.tick(); c.pos = s.terrain.at(w.pos); s.request(3, "mount", [w.id]); s.hold(b, w.id, 0); got.clear(); ok(a.on == w.id and s.in_belly(a) and c.worm == w.id and b.on == w.id and not s.in_belly(b), "Ada in it, Cy at its head, Bo behind him")
 	into.call(); b.fair = false; s.request(3, "cough", [w.id]); ok(a.on == 0 and b.on == w.id and said_(got, "coughed").map(func(d): return d[0]) == [1], "coughing gives back Ada alone: %s" % [said_(got, "coughed")]); ok(["The serpent coughed up Ada", "good"] in said_(got, "toast"), "and nobody else is named")
 	got.clear(); s.request(3, "cough", [w.id]); ok(b.on == w.id and said_(got, "coughed").is_empty(), "an empty belly has nothing to cough up")
@@ -4821,7 +4821,7 @@ func test_deck_chariot() -> void:
 	s.request(3, "along", [e.id, 0]); ok(s.players[3].on == id, "from one seat nobody gets into another"); s.request(1, "along", [id, 0]); ok(s.players[1].on == 0, "nor onto a chariot without its own word")
 ## With a friend on the shoulder nobody climbs onto a serpent.
 func test_mount_load() -> void:
-	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; s.gear = {"*": ["hooks"]}; b.pos = a.pos; s.hold(b, -1, 0); s.request(1, "mount", [w.id]); ok(a.worm == 0 and b.on == -1, "set them down first"); s.let_go(b, a.pos); s.request(1, "mount", [w.id]); ok(a.worm == w.id, "then")
+	var q := pair(); var s: Sim = q[0]; var a: Sim.P = q[1]; var b: Sim.P = q[2]; var w: Sim.Ent = q[3]; w.sub = "brood"; s.gear = {"*": ["hooks"]}; b.pos = a.pos; s.hold(b, -1, 0); s.request(1, "mount", [w.id]); ok(a.worm == 0 and b.on == -1, "set them down first"); s.let_go(b, a.pos); s.request(1, "mount", [w.id]); ok(a.worm == w.id, "then")
 
 # ---------------------------------------------------------------- the plagues
 ## A base with something for every plague: a full stream between two chests, a wind flower, a sunflower and a dew lily. One is on.

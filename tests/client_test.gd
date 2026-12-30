@@ -2064,3 +2064,29 @@ func test_trowel_build() -> void:
 	ok(w.hud.win.find_children("*", "Control", true, false).any(func(q): return q is UI.Pips), "pips beside its name"); ok(press.call("Raise to III") and b.tier == 3 and s.fac.all[b.id].tier == 3, "one button: %d" % b.tier); await frames(3); ok(press.call("Raise to IV") and b.tier == 4, "and the next"); w.hud.close()
 	# one water skin after the other
 	w.st.gear = {}; w.hud.open("workshop"); await frames(30); var says: Array = w.hud.win.find_children("*", "Button", true, false).map(func(q): return q.text); ok("Make the water skin first" in says and "Make the large water skin first" in says, "%s" % [says]); w.hud.close(); f.chosen.clear(); leave(w)
+
+# ---------------------------------------------------------------- the ledger
+func test_ledger_page() -> void:
+	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; var f = w.feature("ledger"); var part: Part = s.parts.ledger
+	p.pos = w.terrain.at(Vector2(81, 81)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; s.storage.ore_fe = 600; s.threat = -1e9; await seconds(0.7)
+	var put := func(type: String, at: Vector2i) -> Factory.B: s.request(1, "build", [type, at, 0]); await frames(1); return w.fac.at(at)
+	var port: Factory.B = await put.call("port", Vector2i(38, 43)); await put.call("belt1", Vector2i(39, 43)); var fire: Factory.B = await put.call("smelter", Vector2i(40, 43)); await put.call("belt1", Vector2i(42, 43))
+	var idle: Factory.B = await put.call("smelter", Vector2i(44, 39)); s.request(1, "filter", [port.id, "ore_fe"]); s.request(1, "recipe", [port.id, "0"]); ok(port != null and fire != null and idle != null, "a factory")
+	await seconds(6.0); w.hud.command("stores"); await seconds(1.5); ok(w.hud.tab == "stores" and part.watching.is_empty() and f.told.is_empty(), "the stores alone ask for nothing")
+	var find := func(t: String) -> Button:
+		for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.text == t and q.is_visible_in_tree(): return q
+		return null
+	var tabs: Control = w.hud.win.find_children("*", "PanelContainer", true, false).filter(func(q): return q.is_in_group("tabs"))[0]; ok(tabs.get_parent().get_index() == 0, "a controller turns these tabs, as those of the market")
+	find.call("Ledger").pressed.emit(); await seconds(2.5); ok(w.hud.stores_tab == 1 and part.watching.keys() == [1] and f.told.has(Data.IDX.ore_fe), "open, it is told: %s" % [f.told.keys()])
+	ok(f.losing(Data.IDX.ore_fe) and not f.losing(Data.IDX.plate) and f.order()[0] == Data.IDX.ore_fe, "ore is only used, and stands first: %s" % [f.order()])
+	var row := func(id: int) -> Button:
+		for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.get_meta("row", -1) == id: return q
+		return null
+	ok(row.call(Data.IDX.plate) != null and row.call(f.power()) != null and row.call(f.talents()) != null and row.call(Data.IDX.ore_fe).get_meta("what") == "ledger%d" % Data.IDX.ore_fe, "a row for each, known to a controller")
+	row.call(Data.IDX.plate).pressed.emit(); await seconds(6.0); var says: Array = w.hud.win.find_children("*", "Label", true, false).map(func(q): return q.text)
+	ok(f.open_id == Data.IDX.plate and "2 × Refiner's fire" in says, "which machines: %s" % [says.filter(func(t): return "Refiner" in t)]); ok("1 stands still: needs iron ore" in says, "and why one stands: %s" % [says.filter(func(t): return "still" in t)])
+	p.pos = w.terrain.at(Vector2(120, 110)); p.vel = Vector3.ZERO; s.players[1].pos = p.pos; await frames(2); var show_: Button = null
+	for q: Button in w.hud.win.find_children("*", "Button", true, false): if q.text == "Show" and "needs iron ore" in str(q.get_meta("what")): show_ = q
+	show_.pressed.emit(); await frames(3); ok(w.hud.win == null and f.mark == idle.id and w.hud.goal() == [idle.center(), idle.def.name], "it leads to it: %s" % [w.hud.goal()]); ok(part.watching.is_empty(), "closed, nobody is told")
+	p.pos = w.terrain.at(idle.center() + Vector2(5, 0)); await frames(3); ok(f.mark == 0 and f.goal().is_empty(), "until you are there")
+	w.hud.command("stores"); await seconds(1.5); ok(w.hud.stores_tab == 1 and part.watching.keys() == [1], "it opens where you left it"); w.hud.close(); await frames(3); ok(part.watching.is_empty(), "and closes"); leave(w)

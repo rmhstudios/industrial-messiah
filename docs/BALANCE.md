@@ -166,6 +166,10 @@ Nobody should have to stand guard. `tests/defence.sh` raids a base that nobody i
 
 At 52 the whole base is gone. Two turrets are enough for the first raids, more turrets carry the middle of the game, and guards beside them make the end safe. Fighting yourself is quicker and pays, but is never needed.
 
+## Fertile land
+
+Fertility (`Data.FERTILE`) changes how fast a field's manna is dug, not how much there is. The balance bot takes each field's share of manna on Rich ground from the world of seed 1, digs that first and the rest after it.
+
 ## Levers
 
 | To change | Use |

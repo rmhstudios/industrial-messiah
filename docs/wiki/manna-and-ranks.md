@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/sim.gd scripts/sim/spice.gd native/src/spice.rs Data.RESERVE Data.REGROW Data.STORM_GROW Data.LEGEND Data.LEGEND_DEPTH Data.PROPHECIES Data.ERGS Data.CREWS -->
+<!-- from: scripts/sim/sim.gd scripts/sim/spice.gd native/src/spice.rs scripts/sim/parts/fertile.gd scripts/client/features/fertile.gd native/src/fertile.rs Data.FERTILE Data.RESERVE Data.REGROW Data.STORM_GROW Data.LEGEND Data.LEGEND_DEPTH Data.PROPHECIES Data.ERGS Data.CREWS -->
 # Manna and ranks
 
 All the manna your crew has ever taken out of the ground is one number at the top of the screen. It makes your rank, and rank opens research, fields and trouble. It never falls: selling, refining or losing manna afterwards changes nothing.
@@ -6,6 +6,8 @@ All the manna your crew has ever taken out of the ground is one number at the to
 ![A harvester gathers manna](../../media/harvester.jpg)
 
 ## Ways to gather
+
+These are the speeds where Good [ground](#fertile-ground) begins. Rich ground is faster, Stony ground slower.
 
 | | Manna a minute | |
 |---|--:|---|
@@ -39,7 +41,7 @@ There are eight fields. The first is yours. For each of the others you buy a **c
 
 The share says how much of the garden's manna lies in a field. For Solo a garden holds 9,000,000, for a Group twice that. A Group also pays twice the talents for a charter. After a [flood](flood.md) the next garden holds 1.7 times the manna of the one before.
 
-**Running dry.** A field is richest near its middle and thins out towards the edge. Digging is as fast as ever as long as there is manna within reach: about 5 m by hand, 9 m for a harvester, 20 m for a spire. Then that spot is empty, and you move on. So a field that runs dry means more driving and shorter stops, not slower digging. Harvesters on autopilot look for the best place near them and pass by what is nearly bare. The ring under *Charters* shows how much a field has left, in per cent.
+**Running dry.** A field is richest near its middle and thins out towards the edge. Digging does not slow down as a spot empties, as long as there is manna within reach: about 5 m by hand, 9 m for a harvester, 20 m for a spire. Then that spot is empty, and you move on. So a field that runs dry means more driving and shorter stops, not slower digging. Harvesters on autopilot look for a good spot: near, with much manna, on fertile ground. They pass by what is nearly bare. The ring under *Charters* shows how much a field has left, in per cent.
 
 **Growing back.** Every spot fills up again, from empty to full in 8 hours of play, and never beyond what it held at the start.
 
@@ -49,6 +51,31 @@ The share says how much of the garden's manna lies in a field. For Solo a garden
 - Manna that has grown back counts for your rank like any other.
 
 A bare spot grows no faster than one that is nearly full, so several fields in use give more than one.
+
+## Fertile ground
+
+Some ground gives up its manna faster than other ground. This goes for your hands, harvesters, giants and manna spires alike.
+
+<!-- data:soil -->
+
+| Ground | Digs this many times as fast |
+|---|---|
+| **Stony** | under 0.75 |
+| **Lean** | 0.75 to 1 |
+| **Good** | 1 to 1.35 |
+| **Rich** | 1.35 and more |
+
+<!-- /data -->
+
+- **First Meadow** is Good all over.
+- **Every other field** is poor for the most part. It is Rich beside the flat rock at the near side of the field.
+- Fertile ground is dug faster. It holds no more manna and grows back no faster, so a spot there is empty sooner.
+- A manna spire stays where you put it, so look for good ground first. The line at the bottom says the grade while you place one, and looking at a spire says it too.
+- Rich ground is loud: [serpents](serpents.md#what-calls-them) come sooner for noise made on it.
+
+![The map with Fertility on: each field shaded from dark, Stony, to light, Rich, with the light patches on the side towards the middle](img/fertility.jpg)
+
+To see it all, open the map and switch on *Fertility*. The darker a spot, the poorer. It and *Land* show one at a time.
 
 ## Ranks
 

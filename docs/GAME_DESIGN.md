@@ -24,6 +24,10 @@ There are 17 ranks from *Dust of the Ground* to *Keeper of Eden*. They unlock by
 - A new port keeps back goods that buildings are made of (`Data.port_keep`), so nobody ships away the parts for the next step by accident.
 - `tests/play.sh` plays all of it with real keys. It should take 30 to 35 minutes.
 
+## Fertile land
+
+Ground differs in how fast manna is dug from it (`Data.FERTILE`, grades Stony, Lean, Good, Rich), not in how much it holds or how fast it grows back. The First Meadow is Good all over. The other fields are poor, but Rich beside the rock on their near side, so where a spire stands matters and a field has a place worth holding. Fertile ground is also louder to serpents.
+
 ## The deeps
 
 Regions of deep grass, marked on map and radar. A ram's horn planted there always calls a serpent, which is the way to ride one. Anywhere else it draws serpents away from the harvesters.

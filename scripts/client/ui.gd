@@ -6,6 +6,7 @@ extends RefCounted
 const INK := Color("fffaf0"); const BONE := Color("3a2349"); const DIM := Color("6d5884"); const FAINT := Color(0.23, 0.14, 0.29, 0.16); const SPICE := Color("ff8371"); const EYES := Color("3f93e6"); const GOOD := Color("1b7a50"); const BAD := Color("c92a50")
 const AMBER := Color("b4431f"); const WATER := Color("5cc2e6"); const IRON := Color("fff6e4"); const PIT := Color("efe4f4"); const COPPER := Color("c5b0ec"); const STONE := Color("ffe3b4")
 const GROWN := Color("6ba98d"); const STRAW := Color("ffe3b4")   ## living and withered land on the map. The second is hatched, so that nobody has to tell red from green
+const SOILS := [BONE, AMBER, SPICE, STONE]   ## the grades of `Data.FERTILE` on the map, the poorest first: dark to light, so that nobody has to tell the hues apart
 const STAMP := Color("3a2349"); const RUST := Color("c22b4e")   ## letters on the band of a window, and a warning there
 const WARM := Color("ffe9bd"); const SUNK := Color("f6eef8"); const OFF := Color("efe7ee")   ## chosen or pointed at, a field to fill in, not to be used now
 const MARK := Color("fff3a8")   ## behind marked text: as light as SUNK, so that every tone of SAYS stays readable on it

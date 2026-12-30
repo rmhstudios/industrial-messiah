@@ -370,7 +370,7 @@ impl NativeFactory {
                 }
                 Kind::Derrick => {
                     let (x, y) = ((self.b[slot].x as f32 + 1.0) * 2.0, (self.b[slot].y as f32 + 1.0) * 2.0); let m = &mut self.m[mi]; m.active = m.out[raw] < 8 && !m.outs.is_empty();
-                    if m.active { if let Some(sp) = &spice { let got = sp.clone().bind_mut().take_at(x, y, m.rate / 60.0 * dt * k * drill * m.hinder, 20.0); m.acc += got; m.active = got > 0.0; } while m.acc >= 1.0 { m.acc -= 1.0; m.out[raw] += 1; } }
+                    if m.active { if let Some(sp) = &spice { let mut sp = sp.clone(); let mut sp = sp.bind_mut(); let want = m.rate / 60.0 * dt * k * drill * m.hinder * sp.yield_at(x, y); let got = sp.take_at(x, y, want, 20.0); m.acc += got; m.active = got > 0.0; } while m.acc >= 1.0 { m.acc -= 1.0; m.out[raw] += 1; } }
                     self.flush(mi, raw as u8);
                 }
                 Kind::Pad => for _ in 0..self.m[mi].outs.len() { if self.m[mi].out[raw] > 0 && self.emit(mi, raw as u8) { self.m[mi].out[raw] -= 1; } else { break; } },

@@ -138,14 +138,40 @@ func sell(k: String, q: float) -> void:
 	var d: float = Data.ITEMS[k].depth * cm * Data.psalm(psalms, "plenty") * f_("market"); var g: float = glut.get(k, 0.0)
 	var v: float = Data.ITEMS[k].value * f_("price") * (f_("scales") if k == "tooth" else 1.0) * d * (exp(-g / d) - exp(-(g + q) / d)); credits += v; earned += v; glut[k] = g + q; st[k] -= q
 
-func extract(want: float) -> float:
-	var got := 0.0
-	for e in left.size():
-		if claims[e] and left[e] > 0.0:
+## Fertile land, see `Data.FERTILE`. Modelled on the side of the shortest campaign: each field has a rich part and a rest, both as the
+## map of a real world has them, the rich part is dug first, and a stronghold is broken the moment its charter is signed, so nothing is
+## held. want: what a minute digs where the ground is 1. room: how much still fits.
+func extract(want: float, room := INF) -> float:
+	if rich.is_empty(): _land_up()
+	for e in left.size():   # what grew back since the last time, to both parts alike
+		rich[e] = clampf(rich[e] + maxf(0.0, left[e] - seen[e]) * part_rich[e], 0.0, minf(left[e], reserve * share[e] * part_rich[e])); seen[e] = left[e]
+	var got := 0.0; var time := 1.0; want = maxf(want, 0.0)
+	for poor in [false, true]:
+		for e in left.size():
+			var have: float = left[e] - rich[e] if poor else rich[e]
+			if not claims[e] or have <= 0.0: continue
 			# thin fields are slower to work
-			var q := minf(want - got, left[e] * 0.12 + 5.0); left[e] = maxf(0.0, left[e] - q)
-			got += q; if got >= want - 0.01: break
+			var y: float = gives_rest[e] if poor else gives_rich[e]
+			var q := minf(minf(want * time * y, have * 0.12 + 5.0), room - got); left[e] = maxf(0.0, left[e] - q); if not poor: rich[e] -= q
+			seen[e] = left[e]; got += q; time -= q / maxf(want * y, 0.001)
+			if time <= 0.001 or got >= room - 0.01: break
+		if time <= 0.001 or got >= room - 0.01: break
 	ext += got; return got
+
+var part_rich := []; var gives_rich := []; var gives_rest := []; var rich := []; var seen := []
+## The share of each field's manna that lies on rich ground, and how fast that and the rest are dug, from the world of seed 1.
+func _land_up() -> void:
+	var sp := SpiceField.new(Terrain.of(1), Data.RESERVE); var am := sp.nat.amounts(); var all := []; var of_rich := []; var sum_rich := []; var sum_rest := []
+	for e in Data.ERGS.size(): all.append(0.0); of_rich.append(0.0); sum_rich.append(0.0); sum_rest.append(0.0)
+	for k in am.size():
+		if am[k] <= 0.0: continue
+		var at := SpiceField.center(k); var e := sp.erg_at(at); var y := sp.rich_soil(at); all[e] += am[k]
+		if Fertile.grade(y) == Data.FERTILE.grades.size() - 1: of_rich[e] += am[k]; sum_rich[e] += am[k] * y
+		else: sum_rest[e] += am[k] * y
+	for e in Data.ERGS.size():
+		part_rich.append(of_rich[e] / all[e]); gives_rich.append(sum_rich[e] / of_rich[e] if of_rich[e] > 0.0 else 1.0); gives_rest.append(sum_rest[e] / (all[e] - of_rich[e]))
+		rich.append(left[e] * part_rich[e]); seen.append(left[e])
+	if verbose: for e in Data.ERGS.size(): say("field %s: %d %% rich at %.2f, the rest %.2f" % [Data.ERGS[e].name, roundi(part_rich[e] * 100.0), gives_rich[e], gives_rest[e]])
 
 func rate() -> float:
 	var hv: Dictionary = Data.HARVESTER[2 if techs.has("harvester3") else (1 if techs.has("harvester2") else 0)]
@@ -171,7 +197,7 @@ func _minute() -> void:
 	if t % 25 == 0 and level >= 3 and not rests: var b := (3.0 + level * 1.7) * (18.0 + level * level * 14.0) * 0.8 * lerpf(1.0, cm, 0.5) * _beside(); credits += b; earned += b
 ## What digs and makes for a minute. room: for manna that still fits.
 func _work(room: float) -> void:
-	var got := extract(minf(rate(), maxf(room, 0.0))); st["raw_spice"] = st.get("raw_spice", 0.0) + got
+	var got := extract(rate(), maxf(room, 0.0)); st["raw_spice"] = st.get("raw_spice", 0.0) + got
 	for k in Data.GIANTS:
 		var d: Dictionary = Data.GIANTS[k]; if t >= gift[k] and not big.has(k) and credits >= d.price * cm: credits -= (d.price + (0.0 if techs.has(k) else float(Data.TECHS[k].cost))) * cm; techs[k] = true; big[k] = t; say(k)
 		if not big.has(k): continue

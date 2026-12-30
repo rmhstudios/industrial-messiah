@@ -13,6 +13,8 @@ func _init(t: Terrain, total: float, fields: Array = []) -> void:
 	var sum := 0.0; for i in fields: sum += float(Data.ERGS[i].share)
 	for i in Data.ERGS.size(): var c := Data.erg_center(i); var part := float(Data.ERGS[i].share); e.append_array([c.x, c.y, float(Data.ERGS[i].r), part if fields.is_empty() else (part / sum if i in fields else 0.0)])
 	nat.setup(t.nat, t.seed, total, e)
+	var f: Dictionary = Data.FERTILE
+	nat.fertilize(t.seed, t.outposts, PackedFloat32Array([f.base, f.noise, f.meadow, f.meadow_noise, f.rich, f.rich_noise, f.full, f.none, Terrain.OUTPOST_R + 12.0, f.held]))
 
 func _reserve() -> float: return nat.reserve
 func _extracted() -> float: return nat.extracted
@@ -28,6 +30,10 @@ func set_claims(c: Array) -> void: for i in c.size(): nat.set_claim(i, c[i])
 func fraction() -> float: return clampf(nat.extracted / nat.reserve, 0.0, 1.0)
 func amount_at(p: Vector2) -> float: return nat.amount_at(p)
 func erg_at(p: Vector2) -> int: return nat.erg_at(p)
+## How many times as fast manna is dug at p right now, see `Data.FERTILE`. rich_soil: by nature, whoever holds it.
+func fat_at(p: Vector2) -> float: return nat.fat_at(p)
+func rich_soil(p: Vector2) -> float: return nat.rich_soil(p)
+func set_held(e: int, on: bool) -> void: nat.set_held(e, on)
 ## Take up to `want` from claimed cells around p.
 func take(p: Vector2, want: float, radius: float) -> float: return nat.take(p, want, radius)
 func grow(part: float) -> void: nat.grow(part)

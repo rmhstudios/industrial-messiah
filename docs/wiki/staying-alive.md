@@ -76,7 +76,7 @@ Nobody can be raised while an enemy is within 12 m. Gear, talents, stores and re
 [Serpents](serpents.md) do not surface in rock. The rock you land on reaches 135 m out, and every other field has a rock outpost about 40 m wide to each side, on the side towards your base.
 
 - Stay away from the edge: a serpent that surfaces bites up to 10 m around it, for 85 health.
-- Noise on open ground draws them. Standing and broken steps make none, running makes nearly three times as much as walking, and digging machines far more. On [fertile ground](manna-and-ranks.md#fertile-ground) all of it counts for more. The gauge *Serpent* shows how near one is to coming. Quiet lets it sink.
+- Noise on open ground draws them. Standing and broken steps make none, running makes nearly three times as much as walking, and digging machines far more. On [fertile ground](manna-and-ranks.md#fertile-ground) all of it counts for more. The arc round the compass shows how near one is to coming. Quiet lets it sink.
 - From rank 4 on, rogue serpents come every 25 to 40 minutes and do cross the rock. They go for buildings, but come no closer than 70 m to its middle.
 
 Open ground slows you by 12 %, wading by up to 42 %, and the river pushes you along. In deep water you [swim](movement.md#swimming).

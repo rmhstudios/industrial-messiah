@@ -3,7 +3,7 @@
 
 You land on a rock with 100 iron plates and 10 gearsets in the stores. In the first half hour you turn them into a cottage, a small factory and your first harvester.
 
-![The screen in the first hour: the next step at the top left, manna and rank in the middle, talents and compass on the right](img/first_hour.jpg)
+![The screen in the first hour: the next step at the top left, the manna counter in the middle, compass and talents on the right](img/first_hour.jpg)
 
 ## The loop
 
@@ -82,6 +82,25 @@ Within about 42 m a machine that has stopped shows a red mark: the colour of the
 
 A damaged building shows its mending price when you stand beside it. One press mends everything damaged within 14 m, and rebuilds ruins there, for up to half the building price.
 
+## The screen
+
+A thing is on the screen only while it matters.
+
+| Where | What | When it shows |
+|---|---|---|
+| Top | All the manna taken, and the way to the next rank | always |
+| Under it | Raids, [plagues](plagues.md) and other news that lasts, and what the offering still asks for | while it lasts |
+| Top left | The next step. Why, for its first 12 seconds | while the guide is on |
+| Top right | Compass, talents and the hour | always |
+| Round the compass | The [serpent](serpents.md) | from 15 %. The number from 75 % |
+| Under the hour | Power drawn and made | while it is short, or while you build |
+| Bottom | Water | under half |
+| Bottom | Health and halo | while you are hurt or your sword is drawn |
+| Bottom | What your pack holds | while it holds something |
+| Bottom right | Keys | each until you have used it 3 times. In a vehicle, with a sword or while you build: 7 seconds |
+
+F1 shows everything, with your rank and all keys. It stays that way until you press it again, which hides the whole screen. A third press brings back what matters. On a controller, hold View to see everything for as long as you hold it. The same choice is *On screen* in the [settings](settings.md).
+
 ## The guide
 
 The card at the top left names the next step, with a marker and a dotted way to it. Each finished step pays 15 talents times its number. A step counts however and whenever you did it. You can turn the guide off in the [settings](settings.md).
@@ -90,39 +109,39 @@ The card at the top left names the next step, with a marker and a dotted way to 
 
 | Step | Do | Why |
 |--:|---|---|
-| 1 | Pitch your cottage with B, on the rock here | Stores, a bed and water. The rest of the base you build yourself. |
+| 1 | Pitch your cottage on rock with B | Stores, bed and water. Build the rest yourself. |
 | 2 | Walk to the golden field |  |
 | 3 | Hold left mouse to sift manna |  |
 | 4 | Unload at your cottage with E |  |
 | 5 | Raise a trade mast with B | Without one nobody buys from you. |
 | 6 | Sell the manna with P |  |
 | 7 | Hold left mouse on the iron vein |  |
-| 8 | Place an ore miner on the vein with B | It keeps digging while you do something else. |
-| 9 | Place a refiner's fire a few steps from the miner, towards your cottage |  |
-| 10 | Draw a stream from the miner to the refiner's fire | Items run the way the arrows point. |
-| 11 | Draw a stream from the refiner's fire to your cottage | Buildings are paid with what lies in your stores, wherever you are. |
-| 12 | Build the same line on copper. Press E on the refiner's fire to choose wire |  |
-| 13 | Build a second iron line, so you have three fires | A miner digs only so fast. When you wait for something, build its line twice. |
-| 14 | Place a wellhouse by your cottage and set it to plates with E | It sends goods from your stores back out onto streams. |
-| 15 | Lead the wellhouse into a craftsmen's hall, and from there back to your cottage | One machine's product is the next one's material. That is a factory. |
-| 16 | Build a whole room against your cottage | Indoors is shade and shelter. A bed and shelves go in there. |
-| 17 | Build a scriptorium with B | You can read about research anywhere, but you learn it here. |
-| 18 | Build a wind flower | Short of power, every machine runs slower. |
-| 19 | Research the manna harvester at the scriptorium with E |  |
-| 20 | Build an ark near your cottage | Harvesters roll out at its gate. Leave open ground in front of it. |
-| 21 | Buy a harvester at the ark, then drive it with E |  |
-| 22 | Dig 300 manna with it, and unload on a harvester pad | Machines in the open call serpents. When one comes, drive onto rock. |
-| 23 | Smoke beyond the hills. Hook the lost harvester to yours with E, and tow it to your cottage | Its old load counts as yours. The drag is loud: serpents come sooner. |
-| 24 | Research refining. Lead manna from the pad through a refinery to your cottage | 3 raw manna sell for 6. The refined manna they make sells for 11. |
-| 25 | Research the Tower of Babel and lead refined manna into it | It sells by itself, but the price falls when you sell a lot of one thing. |
-| 26 | Research ram's horns and plant one with H in deep grass | The serpent goes for the horn. Do not stand beside it. |
-| 27 | Survive a raid. 1 draws your sword | Shields only stop fast swings. Hold left mouse for a slow one. |
-| 28 | Buy the charter for a second field with P | A field gives less and less as it runs dry. |
-| 29 | Research the autopilot and switch it on with F | Harvesters then work without you, and run from serpents. A rogue one still gets them. |
-| 30 | Smelt 50 steel | It uses up residue, which blocks a refinery once your stores are full of it. |
-| 31 | Make 40 circuits | Glass comes from sand. Give each product its own line and join them at the craftsmen's hall. |
-| 32 | Make a shepherd's crook at a carpenter's shop, call a serpent and ride it | Climb on while it circles. |
-| 33 | Take as much manna as this garden held when you landed |  |
+| 8 | Place an ore miner on the vein with B |  |
+| 9 | Place a refiner's fire near the miner | A few steps towards your cottage. |
+| 10 | Draw a stream from the miner to the fire | Items run the way the arrows point. |
+| 11 | Draw a stream from the fire to your cottage | Buildings are paid from your stores. |
+| 12 | Build the same line on copper, set to wire with E |  |
+| 13 | Build a second iron line, for three fires in all | Waiting for something? Build its line twice. |
+| 14 | Place a wellhouse and set it to plates with E | It sends goods from your stores onto streams. |
+| 15 | Lead the wellhouse into a craftsmen's hall and back home | One machine's product feeds the next. |
+| 16 | Build a whole room against your cottage | Shade and shelter, for a bed and shelves. |
+| 17 | Build a scriptorium with B | Research is learned only there. |
+| 18 | Build a wind flower | Short of power, machines run slower. |
+| 19 | Research the harvester at the scriptorium with E |  |
+| 20 | Build an ark near your cottage | Leave open ground in front of its gate. |
+| 21 | Buy a harvester at the ark and drive it with E |  |
+| 22 | Dig 300 manna and unload on a harvester pad | Serpent coming? Drive onto rock. |
+| 23 | Hook the lost harvester with E and tow it home | Follow the smoke. Its load is yours, but towing is loud. |
+| 24 | Lead manna through a refinery to your cottage | Research it first. 3 raw sell for 6, refined for 11. |
+| 25 | Lead refined manna into a Tower of Babel | Research it first. Selling a lot lowers the price. |
+| 26 | Plant a ram's horn in deep grass with H | Research it first. Stand clear of it. |
+| 27 | Survive a raid. 1 draws your sword | Hold left mouse: a slow blade passes halos. |
+| 28 | Buy the charter for a second field with P | Fields give less as they run dry. |
+| 29 | Research the autopilot and switch it on with F | Rogue serpents still catch its harvesters. |
+| 30 | Smelt 50 steel | It uses up residue, which blocks refineries. |
+| 31 | Make 40 circuits | Glass comes from sand. |
+| 32 | Make a shepherd's crook, call a serpent and ride it | At a carpenter's shop. Climb on while it circles. |
+| 33 | Take all the manna this garden first held |  |
 
 <!-- /data -->
 

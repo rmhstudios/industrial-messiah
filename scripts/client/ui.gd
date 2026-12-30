@@ -278,10 +278,13 @@ static func glyph(c: CanvasItem, b: String, at: Vector2, h_: float) -> void:
 class Keys extends Control:
 	const GAP := "     "
 	var text := "": set = _set_text
+	var only: Variant = null: set = _set_only   ## a String: that is drawn, and `text` still says all
 	var px := 14; var align := 0.0; var room := 0.0: set = _set_room; var _rows: Array = []; static var _re: RegEx
 	static func make(t: String, size := 14, side := 0.0) -> Keys: var k := Keys.new(); k.px = size; k.align = side; k.text = t; k.mouse_filter = Control.MOUSE_FILTER_IGNORE; k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return k
 	func _ready() -> void: Pad.changed.connect(_fit)
 	func _set_text(t: String) -> void: if t != text: text = t; _fit()
+	func _set_only(t: Variant) -> void: if typeof(t) != typeof(only) or t != only: only = t; _fit()
+	func shows() -> String: return text if only == null else only
 	func _set_room(x: float) -> void: if absf(x - room) > 1.0: room = x; _fit()   ## where a long row breaks in two, between keys. 0: never
 	func _gh() -> float: return px * 1.45
 	func _lh() -> float: return maxf(UI.font("body", 500).get_height(px), _gh()) + 5.0
@@ -289,7 +292,7 @@ class Keys extends Control:
 	func _fit() -> void:
 		if _re == null: _re = RegEx.create_from_string("\\{(\\w+)\\}|[^{]+")
 		_rows.clear(); var W := 0.0; var fo := UI.font("body", 500)
-		for l in text.split("\n"):
+		for l in shows().split("\n"):
 			var row := []; var x := 0.0
 			for part in (l.split(GAP) if room > 0.0 else PackedStringArray([l])):
 				var bit := []; var y := 0.0

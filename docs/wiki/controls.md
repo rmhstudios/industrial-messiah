@@ -48,7 +48,7 @@ Keys go by their place on an English keyboard. They cannot be changed.
 | K | tongue of angels |
 | U (hold) | [dye your robe](looks-and-dye.md#dye-from-the-world) |
 | 1 to 9 | answer a question put to the crew |
-| F1 | hide everything on screen |
+| F1 | what matters now, everything, nothing. See [The screen](getting-started.md#the-screen) |
 | F11 | window or full screen |
 | F12 | save a picture |
 | the key left of 1 | [developer console](console.md) |
@@ -112,7 +112,7 @@ Names are for Xbox. On PlayStation: A is Cross, B Circle, X Square, Y Triangle, 
 
 ### Hold View and press
 
-Tapped alone, View opens the map.
+Tapped alone, View opens the map. Held, it also shows everything on the [screen](getting-started.md#the-screen).
 
 | Button | | Button | |
 |---|---|---|---|
@@ -122,7 +122,7 @@ Tapped alone, View opens the map.
 | D-pad left | deeds | RT (hold) | talk |
 | A | write to the crew | Left stick press | tablets |
 | B | tongue of angels, or answer a question | Right stick press | games |
-| X (hold) | dye your robe | Y | hide everything on screen |
+| X (hold) | dye your robe | Y | as F1: everything on screen, then nothing |
 | Menu | the [trowel](tiers.md) | | |
 
 ### Building

@@ -167,7 +167,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 	if b == null or b.type != "shrine" or p.dead > 0.0 or not s.afoot(p) or p.on or Factory.gap(b, p.p2()) > (12.0 if s.trust else 6.0): return true
 	if s.ending(): s.toast("Nobody eats while the waters rise", "bad", p.peer); return true
 	if b.id not in _ids: _gather()   # it may have been built just now
-	if b.id not in _ids: s.toast("Nobody is here to eat until the land lives again", "bad", p.peer); return true
+	if b.id not in _ids: s.toast("Nobody eats here until the land lives", "bad", p.peer); return true
 	if s.time - _fed.get(b.id, -INF) < M.fed: s.toast("They have eaten", "bad", p.peer); return true
 	var cost := {canned = M.feed}; if not s.can_afford(cost): s.toast("Not enough pots of manna", "bad", p.peer); return true
 	s.pay(cost); _fed[b.id] = s.time; s.toast("%s fed the multitude" % p.name, "faith"); s.happen("fed", p.name); _tell(); return true

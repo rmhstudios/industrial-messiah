@@ -102,7 +102,7 @@ func _turn() -> void:
 # ---------------------------------------------------------------- in your hand
 func busy() -> bool: return out
 func pad_mode() -> String: return "trowel" if out else ""
-func hint() -> String: return "{hit} raise, hold for more     {swap} other tier     {done} done" if out else ""
+func hint() -> String: return "{hit} raise, hold: more     {swap} tier     {done} done" if out else ""
 func command(a: String) -> bool:
 	match a:
 		"trowel":

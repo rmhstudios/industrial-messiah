@@ -44,7 +44,7 @@ func request(p: Sim.P, act: String, a: Array) -> bool:
 		s.pay(c[0]); s.refund(c[1]); s.fac.refit(b, to); done.append([b.id, to])
 	if done: _said(done, p.peer, p.seq); s.happen("raised", p.name, [done.size()])
 	else: s.emit.call("raised", [[], p.peer, p.seq], p.peer)   # so that whoever showed it already takes it back
-	if short: s.toast("Not enough materials in company storage", "bad", p.peer)
+	if short: s.toast("Not enough materials", "bad", p.peer)
 	elif done.is_empty() and no: s.toast(no, "bad", p.peer)
 	return true
 func _said(rows: Array, by := 0, nth := 0) -> void: s.emit.call("raised", [rows, by, nth], 0); s._count_buildings(); s.parts.land.forget_balms()

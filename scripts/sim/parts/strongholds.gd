@@ -173,7 +173,7 @@ func second() -> void:
 		h.gone = 0.0 if _people(h.q.at, H.far) else h.gone + 1.0; if h.gone >= H.refill and h.band == 0: h.left = null; h.met = 0
 func _retake(h: Camp) -> void:
 	h.broken = false; h.free = 0; h.left = null; h.met = 0; h.empty = 0.0; h.by = 0; _fence(h)
-	s.toast("Squatters are back on their vein" if h.q.kind == SQUATTERS else "The %s hath taken back the rock beside the %s" % [Data.HOUSES[h.q.house].name, Data.ERGS[h.q.field].name], "bad"); if h.q.kind != SQUATTERS: s.parts.wrath.regained(h.q.house); s.happen("retaken", "", [h.q.house])
+	s.toast("Squatters are back on their vein" if h.q.kind == SQUATTERS else "The %s hath taken back the rock by the %s" % [Data.HOUSES[h.q.house].name, Data.ERGS[h.q.field].name], "bad"); if h.q.kind != SQUATTERS: s.parts.wrath.regained(h.q.house); s.happen("retaken", "", [h.q.house])
 ## Does anything stand there that somebody has built? What was found last is asked first.
 func _stands(h: Camp) -> bool:
 	var b: Factory.B = s.fac.all.get(h.by); var c: Vector2 = h.q.at; if b and b.center().distance_to(c) < H.build: return true

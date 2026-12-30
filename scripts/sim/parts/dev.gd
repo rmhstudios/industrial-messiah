@@ -187,7 +187,7 @@ func _apply(name: String) -> void:
 	s.mods_changed()
 func _cheats(on: bool) -> void:
 	if on:
-		if not cheated and not _said: _said = true; s.toast("Cheats are allowed. Once somebody uses one, this world gives no more deeds", "bad")
+		if not cheated and not _said: _said = true; s.toast("Cheats on. Using one ends this world's deeds", "bad")
 		return
 	for k: String in c.vars: var v: Cvars.Var = c.vars[k]; if v.flags & Cvars.CHEAT and v.value != v.def: v.value = v.def; _apply(k)
 	god.clear(); buddha.clear(); unseen.clear(); s.emit.call("dev_do", ["cheats", false], 0)

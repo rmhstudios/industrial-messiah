@@ -58,6 +58,7 @@ If the picture stutters, choose a lower preset first. If hardware ray tracing ca
 | World | **Fine brush strokes** | Only for paint texture on the screen. |
 | Game | **Field of view** |  |
 | Game | **Guide** | Next step, its marker, and a short word when a new gauge appears. |
+| Game | **On screen** |  |
 | Game | **First person on foot** |  |
 | Game | **First person in vehicles** |  |
 | Controls | **Mouse sensitivity** |  |

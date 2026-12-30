@@ -64,7 +64,7 @@ func regained(house: int) -> void: held[house] = maxi(0, held[house] - 1)
 ## The captain in the keep of that house has fallen. Whoever calls him back and fells him again while they keep the peace changes nothing about it.
 func captain(house: int) -> void:
 	if truce[house] > 0.0: return
-	truce[house] = B.truce; full_of[house] = 0.0; grown[house] = 0.0; _ask[house] = {}; move(house, 0.0, "captain", false); s.toast("%s keepeth the peace for %d hours: its captain fell" % [Data.HOUSES[house].name, roundi(B.truce / 3600.0)], "good")
+	truce[house] = B.truce; full_of[house] = 0.0; grown[house] = 0.0; _ask[house] = {}; move(house, 0.0, "captain", false); s.toast("%s keepeth peace for %d hours: captain fell" % [Data.HOUSES[house].name, roundi(B.truce / 3600.0)], "good")
 ## What a contract with that house pays, of the usual.
 func pays(house: int) -> float: return B.pays.get(bond(s.rep[house]), 1.0)
 ## Another house is at the walls: who sends fighters to help, or -1. The best friend of those who are allies.
@@ -261,7 +261,7 @@ func _party(id: int, b: Dictionary, dt: float) -> void:
 # ---------------------------------------------------------------- chains
 ## It stands where it is and digs no more. Nobody hurts it.
 func _cast(id: int, b: Dictionary, h: Sim.Ent) -> void:
-	h.chain = id; h.dig = false; b.hold = {id = h.id, at = h.pos, yaw = h.yaw, left = W.hold}; s.toast("Chains hold thy %s. Fell them, or they take its load" % (h.sub if h.sub else "harvester"), "bad"); s.fx("hook", s.terrain.at(h.pos), h.id)
+	h.chain = id; h.dig = false; b.hold = {id = h.id, at = h.pos, yaw = h.yaw, left = W.hold}; s.toast("Chains on thy %s. Fell them or lose its load" % (h.sub if h.sub else "harvester"), "bad"); s.fx("hook", s.terrain.at(h.pos), h.id)
 ## Back to where they caught it: whoever steers it does so on their own machine, and may not know yet.
 func _hold(q: Dictionary) -> void:
 	var e: Sim.Ent = s.ents[q.id]; if e.lift > 0.0: return
@@ -270,7 +270,7 @@ func _held(b: Dictionary, h: Sim.Ent, dt: float) -> void:
 	if h == null or h.id != b.hold.id: _free(b); return   # lifted out, or a serpent comes for it
 	b.hold.left -= dt; if b.hold.left > 0.0: return
 	var n := h.hopper; h.hopper = 0.0; h.wroth = false; _free(b); b.state = "leave"; b.t = W.away
-	s.toast("They took %s manna and went their way" % Data.fmt(n) if n >= 1.0 else "They found nothing to take, and went their way", "bad"); if n >= 1.0: s.happen("robbed", "", [b.house])
+	s.toast("They took %s manna and went their way" % Data.fmt(n) if n >= 1.0 else "They found nothing and went their way", "bad"); if n >= 1.0: s.happen("robbed", "", [b.house])
 func _free(b: Dictionary, say := false) -> void:
 	var e: Sim.Ent = s.ents.get(b.hold.get("id", 0)); b.hold = {}; if e == null: return
 	e.chain = 0; if say: s.toast("And the chains fell off", "good")

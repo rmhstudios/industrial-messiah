@@ -7,59 +7,60 @@ var still := false     ## where it is dark and there is nothing to do: only talk
 var covered := false   ## a feature lies over the whole picture: nothing under it is drawn
 var w: World; var root := Control.new(); var main := Control.new(); var live: Array = []; var win: UI.Plate; var tab := ""; var scroller: ScrollContainer; var machine: Factory.B   ## main: what makes room for a window
 var counter: Label; var rank: Label; var obj_card: UI.Plate; var obj_text: Label; var credits: Label; var clock: Label
-var right: VBoxContainer; const W_ := 272.0   ## width of the plate at the right
-var r_wa := UI.Gauge.new(UI.Gauge.TUBE, Vector2(46, 66), UI.WATER); var r_hp := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(180, 30), UI.BONE); var r_sh := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(180, 15), UI.EYES, 0, UI.BONE, {parts = 6.0}); var r_pack := UI.Gauge.new(UI.Gauge.HEAP, Vector2(84, 62), UI.SPICE, 22)
+var right: VBoxContainer; const W_ := 200.0   ## width of the column at the right
+var r_wa := UI.Gauge.new(UI.Gauge.TUBE, Vector2(24, 40), UI.WATER); var r_hp := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(130, 18), UI.BONE); var r_sh := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(130, 9), UI.EYES, 0, UI.BONE, {parts = 6.0}); var r_pack := UI.Gauge.new(UI.Gauge.HEAP, Vector2(54, 40), UI.SPICE, 16)
 var r_breath := UI.Gauge.new(UI.Gauge.BLOCKS, Vector2(84, 15), UI.BAD, 0, UI.BONE, {parts = float(Data.GAIT.breaths)}); var breath: UI.Plate; var _rested := 9.0; var _gasp := 0.0   ## the breaths for a dash, seconds since the last one is back, 1..0 after one was asked for in vain. Not made in BONE: a gauge takes that for the colour it has already, and stays white
-var r_threat := UI.Gauge.new(UI.Gauge.PAPER, Vector2(232, 34), UI.BAD, 0, UI.BONE, {from = 0.56}); var r_power := UI.Gauge.new(UI.Gauge.BAR, Vector2(112, 12), UI.GOOD); var bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(436, 14), UI.SPICE, 0, UI.BONE, {parts = 20.0}); var obj_bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(276, 12), UI.SPICE)
-var top: UI.Plate; var tr: UI.Plate; var vit: UI.Plate; var hp_box: HBoxContainer; var hp_l: Label; var pw_box: VBoxContainer; var pw_l: Label; var sign_l: Label; var radar: Control; var disc: ColorRect; var obj_why: Label; var _step := -1; var _tips := []; var _tip: Control; var under: Control
+var bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(150, 10), UI.SPICE, 0, UI.BONE, {parts = 10.0}); var obj_bar := UI.Gauge.new(UI.Gauge.BAR, Vector2(214, 8), UI.SPICE)
+var top: UI.Plate; var tr: UI.Plate; var vit: UI.Plate; var hp_box: HBoxContainer; var hp_l: Label; var pw_box: VBoxContainer; var money_box: HBoxContainer; var pw_l: Label; var sign_l: Label; var radar: Control; var disc: ColorRect; var obj_why: Label; var _step := -1; var _tips := []; var _tip: Control; var _why_t := 0.0; var _arc := false; var _whole := false; var _lasts := false; var _dug := false   ## _why_t: seconds the reason of a step is still shown, _lasts: the band has news that lasts
 var owed: HBoxContainer; var _owed := 0   ## the goods the next rank asks for, under the rank, and what they say
-var toasts := UI.v(6); var prompt: UI.Plate; var prompt_l: Label; var prompt_k: Label; var prompt_b := UI.Keys.make("{use}", 16); var prompt_s := UI.Keys.make("", 16); var prompt_g: UI.Gauge; var prompt_c := UI.h(0); var _costs := ""; var hint: UI.Keys; var hint_box: UI.Plate; var overlay := Control.new(); var chat: LineEdit; var banner: UI.Plate; var ban_t: Label; var ban_s: Label; var perf: Label; var cat := 0; var shown_credits := 0.0; var shown_ext := -1.0; var market_tab := 0; var ach_q: Array = []; var ach_busy := false; var land: ImageTexture; var dead_l: Label; var dead_box: UI.Plate; var silent: UI.Plate; var set_tab := 0
+var toasts := UI.v(6); var prompt: UI.Plate; var prompt_l: Label; var prompt_k: Label; var prompt_b := UI.Keys.make("{use}", 15); var prompt_s := UI.Keys.make("", 15); var prompt_g: UI.Gauge; var prompt_c := UI.h(0); var _costs := ""; var hint: UI.Keys; var hint_box: UI.Plate; var _sit := ""; var _sit_t := 0.0; var _faded := 1.0; var overlay := Control.new(); var chat: LineEdit; var banner: UI.Plate; var ban_t: Label; var ban_s: Label; var perf: Label; var cat := 0; var shown_credits := 0.0; var shown_ext := -1.0; var market_tab := 0; var ach_q: Array = []; var ach_busy := false; var land: ImageTexture; var dead_l: Label; var dead_box: UI.Plate; var silent: UI.Plate; var set_tab := 0
 
 func _ready() -> void:
 	layer = 5; root.theme = UI.theme(); for c: Control in [root, overlay, main]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root); overlay.draw.connect(_draw_overlay); root.add_child(overlay); root.add_child(main)
 	var im := Image.create_from_data(1025, 1025, false, Image.FORMAT_RF, w.terrain.nat.patch(0, 0, 1025).to_byte_array()); im.convert(Image.FORMAT_RH); im.generate_mipmaps(); land = ImageTexture.create_from_image(im)
 	# news comes down from behind the lintel
-	banner = UI.Plate.new(Vector4(56, 12, 56, 0), {cut = Vector4(0, 0, 18, 18), foot = 36.0}); var bv := UI.v(2); banner.add_child(bv); ban_t = UI.label("", 46, UI.BONE, "title", 300, 14); ban_t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bv.add_child(ban_t); ban_s = UI.label("", 17, UI.STAMP, "body", 600); ban_s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban_s.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ban_s.custom_minimum_size.y = 36; bv.add_child(ban_s); _pin(banner, 0.5, 0, Vector2.ZERO, Vector2.ZERO); banner.grow_horizontal = Control.GROW_DIRECTION_BOTH; banner.visible = false
-	# the lintel. The big number: one planet, one counter, everybody watches it climb. Below it, cut in stone, what you are
-	top = UI.Plate.new(Vector4(52, 18, 52, 0), {cut = Vector4(0, 0, 20, 20)}); _pin(top, 0.5, 0, Vector2(0, -8), Vector2.ZERO); top.grow_horizontal = Control.GROW_DIRECTION_BOTH; var tv := UI.v(5); top.add_child(tv); var cp := UI.caps("Manna taken", 13, UI.DIM); cp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; tv.add_child(cp); var cw := UI.lit(Vector2(20, 0)); tv.add_child(cw)
-	counter = UI.glow(UI.label("0", 44, UI.AMBER, "num", 300, 5)); counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cw.add_child(counter); tv.add_child(bar); rank = UI.label("", 15, UI.STAMP, "body", 700, 1); rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rank.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; rank.custom_minimum_size.y = 29; tv.add_child(rank); owed = UI.h(16); owed.alignment = BoxContainer.ALIGNMENT_CENTER; owed.visible = false; tv.add_child(owed); under = Control.new(); under.custom_minimum_size.y = 8; tv.add_child(under)
+	banner = UI.Plate.new(Vector4(36, 8, 36, 0), {cut = Vector4(0, 0, 14, 14), foot = 28.0}); var bv := UI.v(0); banner.add_child(bv); ban_t = UI.label("", 34, UI.BONE, "title", 300, 10); ban_t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bv.add_child(ban_t); ban_s = UI.label("", 15, UI.STAMP, "body", 600); ban_s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban_s.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ban_s.custom_minimum_size.y = 28; bv.add_child(ban_s); _pin(banner, 0.5, 0, Vector2.ZERO, Vector2.ZERO); banner.grow_horizontal = Control.GROW_DIRECTION_BOTH; banner.visible = false
+	# the manna strip. The big number: one planet, one counter, everybody watches it climb. Under it only news that lasts
+	top = UI.Plate.new(Vector4(20, 12, 20, 6), {cut = Vector4(0, 0, 12, 12)}); _pin(top, 0.5, 0, Vector2(0, -8), Vector2.ZERO); top.grow_horizontal = Control.GROW_DIRECTION_BOTH; var tv := UI.v(3); top.add_child(tv); var cw := UI.h(10); cw.alignment = BoxContainer.ALIGNMENT_CENTER; tv.add_child(cw)
+	counter = UI.glow(UI.label("0", 22, UI.AMBER, "num", 600)); cw.add_child(counter); cw.add_child(bar); rank = UI.label("", 14, UI.STAMP, "body", 700); rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rank.visible = false; tv.add_child(rank); owed = UI.h(12); owed.alignment = BoxContainer.ALIGNMENT_CENTER; owed.visible = false; tv.add_child(owed)
 	# what to do next, on the left wall
-	obj_card = UI.Plate.new(Vector4(34, 14, 24, 15), {cut = Vector4(0, 16, 16, 0), bar = UI.SPICE, bar_w = 15.0}); _pin(obj_card, 0, 0, Vector2(-8, 22), Vector2(336, 0)); var ov := UI.v(6); obj_card.add_child(ov); obj_text = UI.wrap(UI.label("", 17, UI.BONE, "body", 500), 276); ov.add_child(obj_text); obj_why = UI.wrap(UI.label("", 14, UI.DIM), 276); ov.add_child(obj_why); ov.add_child(obj_bar)
-	pin_card = UI.Plate.new(Vector4(34, 12, 24, 13), {cut = Vector4(0, 14, 14, 0), bar = UI.COPPER, bar_w = 15.0}); _pin(pin_card, 0, 0, Vector2(-8, 150), Vector2(336, 0)); pin_card.visible = false; _pin_v = UI.v(6); pin_card.add_child(_pin_v)
-	# money, power, the hour, and the needle that hears the worm, on the right wall
-	var col := UI.v(8); right = col; _pin(col, 1, 0, Vector2(8 - W_, 22), Vector2(W_, 0), root); col.mouse_filter = Control.MOUSE_FILTER_IGNORE; tr = UI.Plate.new(Vector4(18, 13, 22, 13), {cut = Vector4(16, 0, 0, 16)}); col.add_child(tr); var rv := UI.v(8); tr.add_child(rv); var mw := UI.lit(Vector2(12, 1)); rv.add_child(mw); var mh := UI.h(8); mw.add_child(mh); mh.add_child(UI.label("◎", 21, UI.SPICE)); mh.add_child(UI.gap()); credits = UI.glow(UI.label("0", 24, UI.AMBER, "num", 500)); mh.add_child(credits)
-	var ph := UI.h(10); rv.add_child(ph); pw_box = UI.v(3); ph.add_child(pw_box); pw_l = UI.label("", 14, UI.BONE, "body", 500); pw_box.add_child(pw_l); pw_box.add_child(r_power); clock = UI.label("", 15, UI.BONE, "num", 500); clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL; clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER; clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; ph.add_child(clock)
-	rv.add_child(r_threat); sign_l = UI.label("", 14, UI.STAMP, "body", 600); sign_l.position = Vector2(10, 7); r_threat.add_child(sign_l)
-	radar = Control.new(); radar.custom_minimum_size = Vector2(W_, 210); radar.mouse_filter = Control.MOUSE_FILTER_IGNORE; radar.draw.connect(_draw_radar); col.add_child(radar); disc = _land(Vector2(224, 224), false); disc.position = RC - Vector2(112, 112); disc.show_behind_parent = true; radar.add_child(disc)
-	# who is speaking, under the needle
-	talk_box = UI.tag(Vector4(14, 7, 16, 8)); talk_box.size_flags_horizontal = Control.SIZE_SHRINK_END; talk_box.visible = false; col.add_child(talk_box); var tb := UI.v(3); talk_box.add_child(tb)
-	for i in 4: var q := UI.h(9); tb.add_child(q); var g := UI.Gauge.new(UI.Gauge.FLAME, Vector2(20, 24), Color("f6b73c")); var n := UI.label("", 14, UI.BONE, "body", 500); var z := UI.label("in tongues", 13, UI.DIM); for c: Control in [g, n, z]: q.add_child(c)
+	obj_card = UI.Plate.new(Vector4(24, 8, 14, 9), {cut = Vector4(0, 12, 12, 0), bar = UI.SPICE, bar_w = 9.0}); _pin(obj_card, 0, 0, Vector2(-8, 14), Vector2.ZERO); var ov := UI.v(4); obj_card.add_child(ov); obj_text = UI.wrap(UI.label("", 15, UI.BONE, "body", 500), 214); ov.add_child(obj_text); obj_why = UI.wrap(UI.label("", 13, UI.DIM), 214); ov.add_child(obj_why); ov.add_child(obj_bar)
+	pin_card = UI.Plate.new(Vector4(24, 7, 14, 8), {cut = Vector4(0, 12, 12, 0), bar = UI.COPPER, bar_w = 9.0}); _pin(pin_card, 0, 0, Vector2(-8, 100), Vector2.ZERO); pin_card.visible = false; _pin_v = UI.v(3); pin_card.add_child(_pin_v)
+	# the compass in the corner with the serpent on its rim, under it money and the hour, and power only when it matters
+	var col := UI.v(6); right = col; _pin(col, 1, 0, Vector2(-W_ - 12.0, 10), Vector2(W_, 0), root); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radar = Control.new(); radar.custom_minimum_size = RC * 2.0; radar.size_flags_horizontal = Control.SIZE_SHRINK_END; radar.mouse_filter = Control.MOUSE_FILTER_IGNORE; radar.draw.connect(_draw_radar); col.add_child(radar); var across := (RR + RIM + 12.0) * 2.0; disc = _land(Vector2(across, across), false); disc.position = RC - disc.size * 0.5; disc.show_behind_parent = true; radar.add_child(disc)
+	sign_l = UI.label("", 13, UI.BAD, "body", 700); _shadow(sign_l); sign_l.custom_minimum_size.x = RC.x * 2.0; sign_l.size_flags_horizontal = Control.SIZE_SHRINK_END; sign_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sign_l.visible = false; col.add_child(sign_l)
+	tr = UI.tag(Vector4(12, 5, 14, 6)); tr.size_flags_horizontal = Control.SIZE_SHRINK_END; col.add_child(tr); var rv := UI.v(2); tr.add_child(rv); var mh := UI.h(12); rv.add_child(mh); money_box = UI.h(5); mh.add_child(money_box); money_box.add_child(UI.label("◎", 15, UI.SPICE)); credits = UI.glow(UI.label("0", 17, UI.AMBER, "num", 600)); money_box.add_child(credits); clock = UI.label("", 15, UI.DIM, "num", 500); clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL; clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER; clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; mh.add_child(clock)
+	pw_box = UI.v(0); rv.add_child(pw_box); pw_l = UI.label("", 13, UI.BONE, "body", 600); pw_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; pw_box.add_child(pw_l); pw_box.visible = false
+	# who is speaking, under the compass
+	talk_box = UI.tag(Vector4(10, 5, 12, 6)); talk_box.size_flags_horizontal = Control.SIZE_SHRINK_END; talk_box.visible = false; col.add_child(talk_box); var tb := UI.v(1); talk_box.add_child(tb)
+	for i in 4: var q := UI.h(7); tb.add_child(q); var g := UI.Gauge.new(UI.Gauge.FLAME, Vector2(14, 18), Color("f6b73c")); var n := UI.label("", 13, UI.BONE, "body", 500); var z := UI.label("in tongues", 13, UI.DIM); for c: Control in [g, n, z]: q.add_child(c)
 	for q in tb.get_children(): talk_rows.append(q); q.visible = false
 	# behind the sill, and only up while a breath is missing
 	breath = UI.Plate.new(Vector4(14, 8, 14, 8), {cut = Vector4(12, 12, 0, 0)}); breath.add_child(r_breath); _pin(breath, 0.5, 1, Vector2.ZERO, Vector2.ZERO); breath.grow_horizontal = Control.GROW_DIRECTION_BOTH; breath.grow_vertical = Control.GROW_DIRECTION_BEGIN; breath.visible = false; breath.modulate.a = 0.0
 	# the sill: what your body holds
-	vit = UI.Plate.new(Vector4(40, 14, 40, 16), {cut = Vector4(16, 16, 0, 0), lip = 7.0}); _pin(vit, 0.5, 1, Vector2(0, 8), Vector2.ZERO); vit.grow_horizontal = Control.GROW_DIRECTION_BOTH; vit.grow_vertical = Control.GROW_DIRECTION_BEGIN; var vh := vitals; vit.add_child(vh); vh.add_child(r_wa)
-	hp_box = UI.h(12); vh.add_child(hp_box); hp_l = UI.label("", 26, UI.BONE, "num", 700); hp_l.custom_minimum_size.x = 56; hp_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hp_box.add_child(hp_l); var hv := UI.v(5); hv.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hp_box.add_child(hv); hv.add_child(r_hp); hv.add_child(r_sh); vh.add_child(r_pack)
-	_pin(toasts, 0, 1, Vector2(-8, -350), Vector2(450, 240), root); toasts.alignment = BoxContainer.ALIGNMENT_END; toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint = UI.Keys.make("", 14, 1.0); hint_box = UI.Plate.new(Vector4(20, 9, 26, 9), {cut = Vector4(12, 0, 0, 12)}); hint_box.add_child(hint); hint_box.grow_vertical = Control.GROW_DIRECTION_BEGIN; _pin(hint_box, 1, 1, Vector2(8, -22), Vector2.ZERO)
-	prompt = UI.tag(Vector4(12, 8, 16, 9)); _pin(prompt, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH; var pr := UI.h(10); prompt.add_child(pr); prompt_k = UI.label("E", 15, UI.STAMP, "body", 700); prompt_k.add_theme_stylebox_override("normal", UI.box(UI.STONE, 4, Vector2(8, 1))); pr.add_child(prompt_k); pr.add_child(prompt_b); prompt_l = UI.label("", 16, UI.BONE, "body", 500); pr.add_child(prompt_l); pr.add_child(prompt_s); pr.add_child(prompt_c); prompt.visible = false
+	vit = UI.Plate.new(Vector4(18, 7, 18, 16), {cut = Vector4(12, 12, 0, 0)}); _pin(vit, 0.5, 1, Vector2(0, 8), Vector2.ZERO); vit.grow_horizontal = Control.GROW_DIRECTION_BOTH; vit.grow_vertical = Control.GROW_DIRECTION_BEGIN; var vh := vitals; vit.add_child(vh); vh.add_child(r_wa)
+	hp_box = UI.h(8); vh.add_child(hp_box); hp_l = UI.label("", 20, UI.BONE, "num", 700); hp_l.custom_minimum_size.x = 40; hp_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hp_box.add_child(hp_l); var hv := UI.v(3); hv.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hp_box.add_child(hv); hv.add_child(r_hp); hv.add_child(r_sh); vh.add_child(r_pack)
+	_pin(toasts, 0, 1, Vector2(-8, -350), Vector2(350, 240), root); toasts.alignment = BoxContainer.ALIGNMENT_END; toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint = UI.Keys.make("", 14, 1.0); hint_box = UI.Plate.new(Vector4(16, 7, 22, 7), {cut = Vector4(12, 0, 0, 12)}); hint_box.add_child(hint); hint_box.grow_vertical = Control.GROW_DIRECTION_BEGIN; _pin(hint_box, 1, 1, Vector2(8, -22), Vector2.ZERO)
+	prompt = UI.tag(Vector4(12, 8, 16, 9)); _pin(prompt, 0.5, 0.5, Vector2(0, 84), Vector2.ZERO); prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH; var pr := UI.h(10); prompt.add_child(pr); prompt_k = UI.label("E", 15, UI.STAMP, "body", 700); prompt_k.add_theme_stylebox_override("normal", UI.box(UI.STONE, 4, Vector2(8, 1))); pr.add_child(prompt_k); pr.add_child(prompt_b); prompt_l = UI.label("", 15, UI.BONE, "body", 500); pr.add_child(prompt_l); pr.add_child(prompt_s); pr.add_child(prompt_c); prompt.visible = false
 	prompt_g = UI.Gauge.new(UI.Gauge.BAR, Vector2(180, 8), UI.SPICE); _pin(prompt_g, 0.5, 0.5, Vector2(-90, 130), Vector2(180, 8)); prompt_g.visible = false
 	dead_box = UI.Plate.new(Vector4(44, 16, 44, 18), {cut = Vector4(18, 18, 18, 18)}); dead_l = UI.title("", 36, UI.BAD); dead_box.add_child(dead_l); _pin(dead_box, 0.5, 0.42, Vector2.ZERO, Vector2.ZERO, root); dead_box.grow_horizontal = Control.GROW_DIRECTION_BOTH; dead_box.visible = false
 	silent = UI.tag(Vector4(18, 8, 18, 9), UI.BAD); silent.add_child(UI.label("The host does not answer", 16, UI.BONE, "body", 500)); _pin(silent, 0.5, 0.42, Vector2(0, -14), Vector2.ZERO, root); silent.grow_horizontal = Control.GROW_DIRECTION_BOTH; silent.grow_vertical = Control.GROW_DIRECTION_BEGIN; silent.z_index = 1; silent.visible = false   # over a window too. It hangs from where dead_box begins, upwards
 	chat = UI.edit("", "Say something", func(_t): pass, 420); _pin(chat, 0, 1, Vector2(24, -84), Vector2(420, 40), root); chat.visible = false; chat.text_submitted.connect(func(t): if t.strip_edges() != "": Net.send("chat", [t]); _chat(false)); perf = UI.label("", 14, UI.BONE, "body", 500); _shadow(perf); _pin(perf, 0, 0, Vector2(24, 170), Vector2(400, 60), root)
-	root.resized.connect(_fit); _fit(); for c: Control in [top, obj_card, banner, dead_box]: c.item_rect_changed.connect(_clear); c.visibility_changed.connect(_clear)
+	for c: Control in [top, obj_card, banner, dead_box]: c.item_rect_changed.connect(_clear); c.visibility_changed.connect(_clear)
 	Pad.host = self; Pad.changed.connect(_device); Pad.mouse(Settings.temp or Con.shown()); _state(true)
-## A large interface on a small screen: the lintel gets shorter before it meets the plates beside it.
-func _fit() -> void: bar.custom_minimum_size.x = clampf(root.size.x - 750.0, 200.0, 436.0)
 func _clear() -> void:
-	var y := top.size.y + 6.0 if top.visible and top.position.x < obj_card.size.x + 6.0 else 22.0; if obj_card.position.y != y: obj_card.position.y = y   # no room beside the lintel: the goal hangs under it
-	obj_card.modulate.a = 0.0 if crowded or y > 22.0 and (banner.visible or dead_box.visible) else 1.0   # and makes way for news
+	var y := top.size.y + 2.0 if top.visible and top.position.x < obj_card.size.x + 6.0 else 14.0; if obj_card.position.y != y: obj_card.position.y = y   # no room beside the lintel: the goal hangs under it
+	obj_card.modulate.a = 0.0 if crowded or y > 14.0 and (banner.visible or dead_box.visible) else 1.0   # and makes way for news
 var crowded := false: set = _crowd   ## something tall on the left needs its place, too
 func _crowd(on: bool) -> void: if on != crowded: crowded = on; _clear(); pin_card.modulate.a = obj_card.modulate.a
+## F1, or View held on a controller: everything at once.
+func whole() -> bool: return Settings.v.hud == 1 or Pad.held("more")
 ## The land as a carving, see shaders/disc.gdshader.
 func _land(s: Vector2, whole: bool) -> ColorRect:
-	var c := ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/disc.gdshader"); m.set_shader_parameter("high", land); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("size", s); m.set_shader_parameter("whole", whole); m.set_shader_parameter("r", RR); m.set_shader_parameter("span", RADAR * 2.0 / 2048.0); c.material = m; c.size = s; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
+	var c := ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/disc.gdshader"); m.set_shader_parameter("high", land); m.set_shader_parameter("grain_t", UI.cast_tex()); m.set_shader_parameter("size", s); m.set_shader_parameter("whole", whole); m.set_shader_parameter("r", RR); m.set_shader_parameter("rim", RIM); m.set_shader_parameter("span", RADAR * 2.0 / 2048.0); c.material = m; c.size = s; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 ## A light edge for letters that stand on the land itself.
 func _shadow(l: Label) -> void: l.add_theme_color_override("font_outline_color", Color(UI.INK, 0.9)); l.add_theme_constant_override("outline_size", 6)
 func _pin(c: Control, ax: float, ay: float, o: Vector2, s: Vector2, to: Control = main) -> void:
@@ -69,7 +70,7 @@ func _pin(c: Control, ax: float, ay: float, o: Vector2, s: Vector2, to: Control 
 ## Who is speaking, you first. The rows are there from the start.
 var talk_box: UI.Plate; var talk_rows: Array = []
 func _talkers(l: Array) -> void:
-	talk_box.visible = l.size() > 0; hint_box.modulate.a = 0.0 if [talk_box, vit].any(func(c): return c.visible and hint_box.get_global_rect().intersects(c.get_global_rect())) else 1.0   # a large interface on a small screen has no room for all
+	talk_box.visible = l.size() > 0; hint_box.modulate.a = 0.0 if [talk_box, vit].any(func(c): return c.visible and hint_box.get_global_rect().intersects(c.get_global_rect())) else _faded   # a large interface on a small screen has no room for all
 	for i in 4:
 		var q: Control = talk_rows[i]; q.visible = i < l.size(); if q.visible: (q.get_child(0) as UI.Gauge).value = clampf(l[i][1] * 5.0, 0.0, 1.0); (q.get_child(1) as Label).text = _who(l[i][0]); q.get_child(2).visible = l[i][2]
 func _who(id: int) -> String:
@@ -89,35 +90,37 @@ func _breathe(dt: float) -> void:
 func gasps() -> void: var p := w.player; if (p.able() or p.dives()) and p.stands() and not p.idle() and not p.guide.is_valid() and not p.launched and not p._over and p.dodge_t <= 0.0 and p.gait.breaths() < 1.0 and not p.heavy(): _gasp = 1.0
 func _state(first := false) -> void:
 	var s := w.st; var offering: Feature = w.features.get("offering"); var dug: bool = offering != null and s.ext >= Data.climb(s.level, s.ext, s.reserve)[1] and offering.waits()   # the manna is there, goods are not
-	rank.text = "%s   ·   next when the offering is given" % Data.title(s.level, s.ext, s.reserve) if dug else "%s   ·   next in %s" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
+	_dug = dug; rank.text = "%s   ·   next when the offering is given" % Data.title(s.level, s.ext, s.reserve) if dug else "%s   ·   next in %s" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
 	if first: shown_credits = s.credits; shown_ext = s.ext
 	_pin_now()
 	var cl := Data.climb(s.level, s.ext, s.reserve); bar.value = offering.share() if dug else clampf((s.ext - cl[0]) / (cl[1] - cl[0]), 0, 1); bar.color = UI.COPPER if dug else UI.SPICE; var me := w.my_stat(); r_hp.value = me[2] / 100.0; hp_l.text = str(int(ceil(me[2]))); r_sh.value = me[5] / 60.0; r_wa.value = me[6] / 100.0; r_wa.color = UI.WATER if me[6] >= Data.WATER.low else UI.BAD; r_pack.value = w.pack_load() / float(w.pack_max()); r_pack.text = str(w.pack_load()); r_hp.color = UI.BONE.lerp(UI.BAD, 1.0 - clampf(me[2] / 60.0, 0, 1))
-	r_power.value = clampf(s.gen / maxf(s.draw, 1.0), 0, 1); r_power.color = UI.GOOD if s.sat >= 1.0 else UI.BAD; pw_l.text = "%d / %d kW" % [s.draw, s.gen]; pw_l.add_theme_color_override("font_color", UI.BONE if s.sat >= 1.0 else UI.BAD); r_threat.value = clampf(s.threat / 100.0, 0, 1); sign_l.text = "Serpent %d %%" % maxf(s.threat, 0.0); var ck := int(s.clock * 24.0 * 60.0); clock.text = ("Storm   " if s.storm > 0.3 else "") + "%02d:%02d" % [ck / 60, ck % 60]
-	_card_now(); _show_known(first); _owed_now(offering)
+	pw_l.text = "%d / %d kW" % [s.draw, s.gen]; pw_l.add_theme_color_override("font_color", UI.BONE if s.sat >= 1.0 else UI.BAD); sign_l.text = "Serpent %d %%" % maxf(s.threat, 0.0); sign_l.add_theme_color_override("font_color", UI.BAD if s.threat >= 75.0 else UI.BONE); var ck := int(s.clock * 24.0 * 60.0); clock.text = ("Storm   " if s.storm > 0.3 else "") + "%02d:%02d" % [ck / 60, ck % 60]
+	_card_now()
 	if cur:
 		for c in cur.live: c.call()
 		if tab in KEEP and nxt.is_empty() and _key() != cur.key: _rebuild()
-	if s.raid and s.raid.get("state", "") == "warn": rank.text = "%s arrives in %d s" % [Data.HOUSES[s.raid.house].name, s.raid.t]; rank.add_theme_color_override("font_color", UI.RUST)
-	elif s.raid: rank.text = "%s   ·   %d left" % [Data.HOUSES[s.raid.house].name, s.raid.n]; rank.add_theme_color_override("font_color", UI.RUST)
+	if s.raid: var house: String = Data.HOUSES[s.raid.house].name.trim_prefix("House of "); rank.text = "%s   %d s" % [house, s.raid.t] if s.raid.get("state", "") == "warn" else "%s   %d left" % [house, s.raid.n]; rank.add_theme_color_override("font_color", UI.RUST); _lasts = true
 	else:
 		var l := ""; for f: Feature in w.features.values(): if l == "": l = f.line()
 		if l: rank.text = l
+		elif dug and not whole(): rank.text = "Give the offering"
+		_lasts = l != "" or dug
 		rank.add_theme_color_override("font_color", UI.RUST if l else UI.STAMP)
-	var size_ := 15; while size_ > 11 and rank.get_theme_font("font").get_string_size(rank.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > root.size.x - 2.0 * W_ - 92.0: size_ -= 1
-	rank.add_theme_font_size_override("font_size", size_)   # the lintel is as wide as this line, and must not meet the plate at the right
+	var size_ := 14; while size_ > 11 and rank.get_theme_font("font").get_string_size(rank.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x > root.size.x - 640.0: size_ -= 1
+	rank.add_theme_font_size_override("font_size", size_)   # the strip is as wide as this line, and must not meet what hangs beside it
+	_show_known(first); _owed_now(offering)
 	_hint()
 
 ## The offering in small: of each good its picture and how much of it is given. With the rank, so hidden as long as that is.
 func _owed_now(offering: Feature) -> void:
-	var a: Dictionary = offering.asks() if offering else {}; var l := a.keys().map(func(k): return [k, offering.got(k), a[k]]); owed.visible = not l.is_empty() and rank.visible; var key := hash(l); if key == _owed: return
+	var a: Dictionary = offering.asks() if offering else {}; var l := a.keys().map(func(k): return [k, offering.got(k), a[k]]); owed.visible = not l.is_empty() and rank.visible and (_dug or whole()); var key := hash(l); if key == _owed: return
 	_owed = key; for c in owed.get_children(): owed.remove_child(c); c.queue_free()
-	for q in l: var b := UI.h(5); owed.add_child(b); b.add_child(w.feature("offering").icon(q[0], 26)); var n := UI.label("%s / %s" % [UI.short(q[1]), UI.short(q[2])], 14, UI.GOOD if q[1] >= q[2] else UI.BONE, "num", 600); n.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.add_child(n)
+	for q in l: var b := UI.h(5); owed.add_child(b); b.add_child(w.feature("offering").icon(q[0], 20)); var n := UI.label("%s / %s" % [UI.short(q[1]), UI.short(q[2])], 13, UI.GOOD if q[1] >= q[2] else UI.BONE, "num", 600); n.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.add_child(n)
 
 # ---------------------------------------------------------------- the guide
-## A gauge appears when it first means something, with one short word about it. Those who know the game see all at once.
+## A gauge appears when it first means something, with one short word about it, and after that only while it matters, see `_show_known`.
 ## name: [step that brings it, what to say]
-const GAUGES := {pack = ["sift", "Your pack. It holds %d."], money = ["sell", ""], count = ["sell", "All the manna you ever took. It makes your rank. More falls with the dew, most of all in a storm."], water = ["ore", "Water. The sun takes it. Shade saves it, home refills it."], threat = ["harvester", "The serpent. At 100 % one comes. Rock is safe."], power = ["gear", "Power. Too little of it slows every machine."]}
+const GAUGES := {pack = ["sift", "Your pack. It holds %d."], money = ["sell", ""], count = ["sell", "All manna ever taken. It makes your rank."], water = ["ore", "Water. Shade saves it, home refills it."], threat = ["harvester", "The serpent. At 100 % it comes."], power = ["gear", "Too little power slows machines."]}
 func known(g: String) -> bool:
 	if not Settings.v.guide or w.obj[0] >= Data.step(GAUGES[g][0]): return true
 	match g:
@@ -128,23 +131,31 @@ func known(g: String) -> bool:
 	return false
 func at_step(id: String) -> bool: return not Settings.v.guide or w.obj[0] >= Data.step(id)
 func _show_known(first: bool) -> void:
-	var parts := {pack = r_pack, money = tr, count = top, water = r_wa, threat = r_threat, power = pw_box}
+	var all := whole(); var me := w.my_stat(); var armed: bool = w.player.weapon == 1; var crowned: bool = w.features.values().any(func(f): return f.crowns())
+	var parts := {pack = r_pack, money = money_box, count = top, water = r_wa, power = pw_box}
+	var matters := {pack = all or w.pack_load() > 0, money = true, count = not crowned, water = all or me[6] < 50.0, power = all or w.st.sat < 1.0 or w.player.build != ""}
 	for g in parts:
-		var c: Control = parts[g]; var on := known(g)
-		if on and not c.visible and not first:
-			c.modulate.a = 0.0; create_tween().tween_property(c, "modulate:a", 1.0, 0.8); if GAUGES[g][1] != "" and not Settings.profile.get("tips", []).has(g): _tips.append([g, GAUGES[g][1] % w.pack_max() if g == "pack" else GAUGES[g][1], c])
-		c.visible = on
-	var all: bool = not Settings.v.guide; var armed: bool = w.player.weapon == 1; var me := w.my_stat()   # the rest only while it has something to say
-	_reveal(hp_box, all or me[2] < 100.0 or armed, first); _reveal(r_sh, w.has_gear("shield") and (all or armed or me[5] > 0.0), first); _reveal(rank, all or w.st.level > 0 or not w.st.raid.is_empty(), first); under.visible = not rank.visible; top.put("foot", 30.0 if rank.visible else 0.0); _reveal(vit, keep_vitals or Data.BIRDS.has(w.ents.view.get(w.player.vehicle, {}).get("kind", "")) or r_wa.visible or hp_box.visible or r_pack.visible, first)
+		var c: Control = parts[g]; var on: bool = known(g) and matters[g]
+		if on and not c.visible and not first: _tell(g, c)
+		if g in ["count", "money"]: c.visible = on
+		else: _reveal(c, on, first)
+	var arc: bool = known("threat") and w.st.threat >= 15.0; if arc and not _arc and not first: _tell("threat", radar)
+	_arc = arc; _reveal(sign_l, arc and (all or w.st.threat >= 75.0), first)
+	_reveal(hp_box, all or me[2] < 100.0 or armed, first); _reveal(r_sh, w.has_gear("shield") and (all or armed or me[5] > 0.0), first); _reveal(rank, all or _lasts, first); _reveal(vit, keep_vitals or Data.BIRDS.has(w.ents.view.get(w.player.vehicle, {}).get("kind", "")) or r_wa.visible or hp_box.visible or r_pack.visible, first)
 	if _tips and _tip == null: _say()
+## The word about a gauge, once.
+func _tell(g: String, c: Control) -> void: if GAUGES[g][1] != "" and not Settings.profile.get("tips", []).has(g) and not _tips.any(func(q): return q[0] == g): _tips.append([g, GAUGES[g][1] % w.pack_max() if g == "pack" else GAUGES[g][1], c])
+## Comes and goes softly. One that has come up stays for `STAY`, so that nothing blinks. now: at once, as it is.
+const STAY := 3000
 func _reveal(c: Control, on: bool, now := false) -> void:
 	if c.visible == on: return
-	c.visible = on; c.modulate.a = 1.0; if on and not now: c.modulate.a = 0.0; c.create_tween().tween_property(c, "modulate:a", 1.0, 0.7)
+	if not on and not now and Time.get_ticks_msec() - int(c.get_meta("up", -STAY)) < STAY: return
+	c.visible = on; c.modulate.a = 1.0; if on: c.set_meta("up", Time.get_ticks_msec()); if not now: c.modulate.a = 0.0; c.create_tween().tween_property(c, "modulate:a", 1.0, 0.7)
 func _say() -> void:
 	if _tips.is_empty(): return
 	var q: Array = _tips.pop_front(); var c: Control = q[2]; await get_tree().process_frame; if not is_instance_valid(c): return
 	if not Settings.profile.has("tips"): Settings.profile.tips = []
-	Settings.profile.tips.append(q[0]); Settings.save(); var g := UI.tag(Vector4(20, 10, 14, 11), UI.SPICE); g.add_child(UI.wrap(UI.label(q[1], 15), 214)); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; _tip = g; root.add_child(g)
+	Settings.profile.tips.append(q[0]); Settings.save(); var g := UI.tag(Vector4(20, 10, 14, 11), UI.SPICE); g.add_child(UI.wrap(UI.label(q[1], 14), 214)); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; _tip = g; root.add_child(g)
 	var r := c.get_global_rect(); var s := g.get_combined_minimum_size(); var W := root.size; var on: Node = c.get_parent()
 	while on != root and not on is UI.Plate: on = on.get_parent()
 	if on is UI.Plate: var f := (on as Control).get_global_rect(); r = Rect2(Vector2(minf(r.position.x, f.position.x), f.position.y), Vector2(r.size.x + maxf(0.0, r.position.x - f.position.x), f.size.y)) if f.position.x > W.x * 0.6 else Rect2(r.position.x, f.position.y, r.size.x, f.size.y)   # beside the plate, not on it
@@ -156,19 +167,23 @@ func _card_now() -> void:
 	var d: Dictionary = Data.OBJECTIVES[o]
 	if _step != o:
 		if _step >= 0 and o > _step and _step < Data.OBJECTIVES.size() and obj_text.text != "":
-			_done_t = 1.1; obj_text.text = Pad.say(Data.OBJECTIVES[_step].text); obj_text.add_theme_color_override("font_color", UI.GOOD); obj_why.visible = false; obj_bar.color = UI.GOOD; obj_bar.value = 1.0; obj_card.reset_size.call_deferred(); _step = o; return
-		_step = o; _done_t = 0.0
+			_done_t = 1.1; obj_text.text = Pad.say(Data.OBJECTIVES[_step].text); obj_text.add_theme_color_override("font_color", UI.GOOD); obj_why.visible = false; obj_bar.color = UI.GOOD; obj_bar.value = 1.0; obj_card.reset_size.call_deferred(); _step = o; _why_t = WHY; return
+		_step = o; _done_t = 0.0; _why_t = WHY
 	if _done_t > 0.0: return
 	obj_text.add_theme_color_override("font_color", UI.BONE); obj_bar.color = UI.SPICE; obj_text.text = _tight(Pad.say(d.text)) + ("  %d\u00a0/\u00a0%d" % [w.obj[1], d.goal] if d.goal > 1 else ""); obj_why.text = _tight(Pad.say(d.why))
 	var lack := _lack(o); var owes := _owes(o); var makes: String = "%%s a %s and opens the next research." % Data.PROPHECIES[Data.step_rank(o)].title if lack > 0.0 or owes else ""
 	if lack > 0.0: obj_text.text = "Take %s more manna from the garden" % Data.fmt(ceilf(lack)); obj_why.text = makes % ("With the offering that makes you" if owes else "That makes you")
 	elif owes: obj_text.text = "Make what the offering asks for" if w.feature("offering").can().is_empty() else "Give the offering at the scriptorium"; obj_why.text = makes % "That makes you"
-	obj_why.visible = obj_why.text != ""
+	_unfold()
 	obj_bar.value = w.feature("offering").share() if owes and lack <= 0.0 else clampf(w.obj[1] / float(d.goal) if d.id != "messiah" and lack <= 0.0 else w.st.ext / maxf(w.st.ext + lack, w.st.reserve if d.id == "messiah" else 1.0), 0, 1); obj_bar.visible = d.goal > 1 or lack > 0.0 or owes or d.id == "messiah"; obj_card.reset_size.call_deferred()
-var _done_t := 0.0
+var _done_t := 0.0; const WHY := 12.0
+## The reason of a step, for a while after it begins and whenever all is asked for.
+func _unfold() -> void:
+	var on := obj_why.text != "" and (_why_t > 0.0 or whole()); if on == obj_why.visible: return
+	obj_why.visible = on; obj_card.reset_size.call_deferred()
 ## Keeps the last two words together.
 func _tight(t: String) -> String: var i := t.rfind(" "); return t if i < 0 else t.left(i) + "\u00a0" + t.substr(i + 1)
-var vitals := UI.h(18); var keep_vitals := false   ## the row of gauges on the sill, and true: there is something on it although no gauge asks for it
+var vitals := UI.h(12); var keep_vitals := false   ## the row of gauges on the sill, and true: there is something on it although no gauge asks for it
 ## What the marker points at: [place, what it is called], or nothing. _led: a feature said so.
 var _led := false
 func goal() -> Array:
@@ -205,7 +220,7 @@ func _where(m: String) -> Array:
 func pick() -> String: var o: int = w.obj[0]; return Data.OBJECTIVES[o].get("pick", "") if Settings.v.guide and o < Data.OBJECTIVES.size() else ""
 
 const RADAR := 210.0   ## metres from the middle to the rim
-const RR := 86.0; const RC := Vector2(152, 104)   ## its size, and its middle within the control
+const RR := 62.0; const RIM := 10.0; const RC := Vector2(RR + RIM, RR + RIM)   ## its size, the paper round it, and its middle within the control
 func _draw_radar() -> void:
 	var R := RR; var c := RC; var p := w.player.p2(); var yaw := w.player.yaw; var k := R / RADAR; var m: ShaderMaterial = disc.material; m.set_shader_parameter("at", p / 2048.0 + Vector2(0.5, 0.5)); m.set_shader_parameter("yaw", yaw)
 	var P := func(q: Vector2) -> Vector2: return (q - p).rotated(yaw) * k
@@ -220,6 +235,7 @@ func _draw_radar() -> void:
 	var on_disc := func(q: Vector2) -> Vector2: var v: Vector2 = P.call(q); return c + v if v.length() < R - 3.0 else Vector2.INF
 	for f: Feature in w.features.values(): f.map(radar, on_disc)
 	var g := goal(); if g: var v: Vector2 = P.call(g[0]); var far := v.length() > R - 8.0; var at := c + v.limit_length(R - 8.0); var b := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005); radar.draw_circle(at, 4.0, UI.SPICE, true, -1, true); radar.draw_arc(at, 6.0 + 5.0 * b, 0, TAU, 24, Color(UI.SPICE, 0.9 - 0.8 * b), 1.5, true); if far: var d := v.normalized(); radar.draw_colored_polygon(PackedVector2Array([c + d * (R - 1.0), c + d.rotated(0.09) * (R - 8.0), c + d.rotated(-0.09) * (R - 8.0)]), UI.SPICE)
+	if _arc: var t := clampf(w.st.threat / 100.0, 0.0, 1.0); radar.draw_arc(c, R + RIM * 0.6, -PI * 0.5, -PI * 0.5 + TAU * t, 64, UI.INK, 6.0, true); radar.draw_arc(c, R + RIM * 0.6, -PI * 0.5, -PI * 0.5 + TAU * t, 64, UI.BAD if t >= 0.75 else UI.SPICE, 4.0, true)   # the serpent comes round the rim
 	radar.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(5, 6), c + Vector2(0, 3), c + Vector2(-5, 6)]), UI.BONE); radar.draw_polyline(PackedVector2Array([c + Vector2(0, -7), c + Vector2(5, 6), c + Vector2(0, 3), c + Vector2(-5, 6), c + Vector2(0, -7)]), UI.INK, 1.2, true)
 ## The part of a circle that lies on the radar.
 func _ring(c: Vector2, v: Vector2, r: float, R: float, col: Color) -> void:
@@ -238,36 +254,54 @@ func refresh() -> void: _state()
 ## Pilot of the airlifter: what the use key does now, and how far away the giant hangs.
 func _lift_hint(e: Dictionary) -> String:
 	var t := "{throttle} throttle     {climb} climb     {descend} descend     "; var y: float = e.x - w.terrain.height(e.pos.x, e.pos.y)
-	if e.hopper: var g: Dictionary = w.ents.view.get(int(e.hopper), {}); return t + ("{use} set it down" if y < 4.0 else "%d m above the ground" % y) + "\nCarrying the %s" % g.get("sub", "") if e.get("dock", 0.0) >= 1.0 else "Hooking on"
+	if e.hopper: var g: Dictionary = w.ents.view.get(int(e.hopper), {}); return t + ("{use} set it down" if y < 4.0 else "%d m up" % y) + "\nCarrying the %s" % g.get("sub", "") if e.get("dock", 0.0) >= 1.0 else "Hooking on"
 	var under: Dictionary = w.ents.beneath(e); if under: return t + "{use} hook the %s" % under.sub
 	var near: Dictionary = w.ents.nearest_giant(e.pos)
-	return t + ("{use} get out" if y < 2.0 else "land to get out") + ("\n%s %d m away" % [String(near.sub).capitalize(), near.pos.distance_to(e.pos)] if near and near.pos.distance_to(e.pos) < 400.0 else "")
+	return t + ("{use} get out" if y < 2.0 else "land first") + ("\n%s %d m away" % [String(near.sub).capitalize(), near.pos.distance_to(e.pos)] if near and near.pos.distance_to(e.pos) < 400.0 else "")
 const RIDING := "Look to steer     {rein} hold it back     {use} leap off"   ## also with somebody in its belly, see Jonah
 func _hint() -> void:
-	var p := w.player; var t := ""
+	var p := w.player; var t := ""; var sit := true; var k := []; var tips := []
 	var f := w.busy(); if f and p.build == "" and not p.removing: t = f.hint()
 	if t != "" or w.playing() or p.within: pass
 	elif p.dead: t = "     ".join([["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"]].filter(func(q): return at_step(q[0]) and not (Pad.on and q[1] != "map")).map(func(q): return "{%s} %s" % [q[1], q[1]]))   # what others go on with
 	elif p.on < 0 or p.bound or p.guide.is_valid() or p.tumbling: pass
-	elif p.build != "": t = "{hit} place, drag for a line     {turn} rotate     %s{done} done%s\n%s" % [w.feature("trowel").build_hint(), w.feature("trowel").hand_hint(), p.why if p.why != "" else Data.BUILDINGS[p.build].name + w.ghost_word()]
-	elif p.removing: t = "{hit} dismantle (full refund)     {remove} done"
+	elif p.build != "": t = "{hit} place     {turn} rotate     %s{done} done%s\n%s" % [w.feature("trowel").build_hint(), w.feature("trowel").hand_hint(), p.why if p.why != "" else Data.BUILDINGS[p.build].name + w.ghost_word()]
+	elif p.removing: t = "{hit} take down     {remove} done"
 	elif p.vehicle and w.ents.view.get(p.vehicle, {}).get("kind", "") == "airlifter": t = _lift_hint(w.ents.view[p.vehicle])
 	elif p.vehicle and p.rests(w.ents.view.get(p.vehicle, {})): t = "{use} get out\nIt resteth another " + UI.clock(w.feature("sabbath").rest)
 	elif p.vehicle and w.feature("wrath").holds(p.vehicle): var left: float = w.feature("wrath").left(p.vehicle); t = "{use} get out" + ("\nChains " + UI.clock(left) if left < INF else "")
-	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     %s%s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{auto} autopilot     " if w.st.techs.has("autopilot") else "", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
+	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     %s%s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{auto} autopilot     " if w.st.techs.has("autopilot") else "", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land")
 	elif p.worm: t = RIDING
 	elif p.aboard() and not p.decked(): t = "{use} step off     {stores} the hold" if w.feature("flood").sits() else "{use} get off"
 	elif p.dives(): t = "{sneak} dive     {jump} %s     {roll} dash" % ("rise" if p.gait.dived() else "leap")
 	elif p.weapon == 1: t = "{hit} cut     hold {hit} slow blade     {guard} guard     {roll} dash     {swap} put away"
-	elif not at_step("sift"): t = "{walk} walk     {run} run     {jump} jump"
+	elif not at_step("sift"): sit = false; t = "{walk} walk     {run} run     {jump} jump"
 	else:
-		var k := []; for q in [["miner", "build"], ["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"], ["ore", "dye"], ["miner", "overview"], ["feed_hub", "tablets"], ["harvester", "swap"]]:
-			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores", "tablets"]): k.append("{%s} %s" % [q[1], {overview = "from above", swap = "jawbone" if Pad.on and p.weapon == 2 and w.has_gear("jawbone") else "sword"}.get(q[1], q[1])])
-		if w.st.techs.has("thumpers") and p.on == 0 and (w.fac.horn_anywhere or not w.terrain.is_rock(p.pos.x, p.pos.z)): k.append("{plant} ram's horn")
-		t = "     ".join(k)
-	if f == null and p.hands() and not w.playing() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: t += ("     " if t else "") + tip
+		sit = false; for q in [["miner", "build"], ["tech_harvester", "research"], ["sell", "market"], ["reach", "map"], ["feed_hub", "stores"], ["ore", "dye"], ["miner", "overview"], ["feed_hub", "tablets"], ["harvester", "swap"]]:
+			if at_step(q[0]) and not (Pad.on and q[1] in ["research", "market", "stores", "tablets"]): k.append([q[1], "{%s} %s" % [q[1], {overview = "from above", swap = "jawbone" if Pad.on and p.weapon == 2 and w.has_gear("jawbone") else "sword"}.get(q[1], q[1])]])
+		if w.st.techs.has("thumpers") and p.on == 0 and (w.fac.horn_anywhere or not w.terrain.is_rock(p.pos.x, p.pos.z)): k.append(["plant", "{plant} ram's horn"])
+		t = "     ".join(k.map(func(q): return q[1]))
+	if f == null and p.hands() and not w.playing() and p.build == "" and not p.removing: for q: Feature in w.features.values(): var tip := q.tip(); if tip: tips.append(tip); t += ("     " if t else "") + tip
 	if Pad.held("more"): t = "{up} research     {right} market     {down} stores     {left} deeds" + ("" if p.idle() else "     {dye} dye     {tablets} tablets     {trowel} trowel") + ("     {games} games" if w.resting() else "") + ("     {talk} talk" if Net.online else "") + ("     {vote} vote" if w.feature("votes").asks() else ("     {tongue} tongue of angels" if Net.online else "")) + ("     {a} say something" if Net.online else "")
-	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = t != "" and not (Pad.on and Pad.root())
+	var more: bool = Pad.held("more"); hint.only = _keys_seen(t, sit, k, tips) if not (whole() or p.dead or more) else null
+	_sill(w.player.cab.on); hint.room = root.size.x * 0.5 - (vit.size.x * 0.5 if vit.visible and vit.anchor_left > 0.0 else 0.0) - 66.0; hint.text = t; hint_box.visible = hint.shows() != "" and not (Pad.on and Pad.root())
+## What of the keys is to be seen. A row for a situation shows for `SHOW` seconds when its keys change, then only what follows in a
+## second line, which says how things are. Of the usual row each key stays until it has been used a few times. What is here and now always shows.
+func _keys_seen(t: String, sit: bool, k: Array, tips: Array) -> Variant:
+	if not sit:
+		_sit = ""; _faded = 1.0; if not at_step("sift"): return null
+		return "     ".join(k.filter(func(q): return not Settings.learnt(q[0])).map(func(q): return q[1]) + tips)
+	var rows := t.split("\n", true, 1); var which := "".join(_in_braces.search_all(rows[0]).map(func(m): return m.get_string()))
+	if which != _sit: _sit = which; _sit_t = SHOW
+	if _sit_t > -FADE: return null
+	return "     ".join(([rows[1]] if rows.size() > 1 else []) + tips)
+const SHOW := 7.0; const FADE := 0.6; var _in_braces := RegEx.create_from_string("\\{\\w+\\}")
+## The row on its way out, every frame.
+func _fade_keys(dt: float) -> void:
+	_faded = 1.0; if _sit == "" or _sit_t <= -FADE: return
+	_sit_t -= dt
+	if _sit_t <= -FADE: _hint()
+	elif _sit_t < 0.0 and hint.only == null and not (whole() or w.player.dead) and not "\n" in hint.text: _faded = 1.0 + _sit_t / FADE
 func _harv(e: Dictionary) -> Dictionary: return Data.GIANTS[e.sub] if Data.GIANTS.has(e.get("sub", "")) else Data.HARVESTER[2 if w.st.techs.has("harvester3") else (1 if w.st.techs.has("harvester2") else 0)]
 
 func _process(dt: float) -> void: Probe.go(); _frame(dt); Probe.lap("hud")
@@ -281,7 +315,9 @@ func _frame(dt: float) -> void:
 	overlay.visible = not covered and not still and (win == null or tab != "likeness"); if win and tab == "likeness" and not _foot(): close()
 	if _done_t > 0.0: _done_t -= dt; if _done_t <= 0.0: _card_now(); UI.appear(obj_card, Vector2(-20, 0))
 	if Engine.get_process_frames() % 2 == 0: radar.queue_redraw()
-	silent.visible = Net.unanswered(); _talkers(Voice.speaking()); overlay.queue_redraw(); main.visible = win == null and not covered and not still; radar.visible = main.visible; right.visible = main.visible or not still and win and tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
+	if whole() != _whole: _whole = whole(); _state()
+	if _why_t > 0.0: _why_t -= dt; if _why_t <= 0.0: _unfold()
+	_fade_keys(dt); silent.visible = Net.unanswered(); _talkers(Voice.speaking()); overlay.queue_redraw(); main.visible = win == null and not covered and not still; radar.visible = main.visible; right.visible = main.visible or not still and win and tab != "likeness" and win.size.x * win.scale.x <= root.size.x - 2.0 * W_ + 16.0; dead_box.visible = w.player.dead; if w.player.dead: dead_l.text = "DUST THOU ART   %d" % ceilf(w.my_stat()[4])
 	_breathe(dt); if Engine.get_process_frames() % 10 == 0: _hint()
 	perf.visible = Settings.v.stats; if perf.visible: perf.text = "%d fps   frame %.1f ms   script %.2f ms   sim %.2f ms\n%d draws   %.2f M tris   %d streams   scale %d %%" % [Engine.get_frames_per_second(), 1000.0 / maxf(1, Engine.get_frames_per_second()), w.frame_ms, Net.sim_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, w.fac.belts, (Settings.scene if Settings.scene else get_viewport()).scaling_3d_scale * 100]
 
@@ -387,9 +423,9 @@ func on_message(m: String, d: Variant) -> void:
 func toast(t: String, kind := "info") -> void:
 	if kind == "worm" and t.begins_with("SERPENT") or kind == "raid": Sfx.play("note"); big(t.get_slice(".", 0).get_slice(":", 0), t.get_slice("\"", 1) if kind == "raid" else (t.get_slice(": ", 1) if ": " in t else "Get to rock. Break your step."), UI.AMBER if kind == "worm" else UI.BAD, 3.0, true); return   # said once, large
 	if kind != "chat": t = Pad.say(t)
-	var c: Color = {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.STONE); var g := UI.Plate.new(Vector4(32, 9, 16, 10), {cut = Vector4(0, 10, 10, 0), bar = c, bar_w = 14.0}); var l := UI.label(t, 15, UI.BONE.lerp(c, 0.45), "body", 500); if l.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > 390.0: UI.wrap(l, 390)
+	var c: Color = {good = UI.GOOD, bad = UI.BAD, worm = UI.SPICE, raid = UI.BAD, faith = UI.EYES}.get(kind, UI.STONE); var g := UI.Plate.new(Vector4(22, 6, 12, 7), {cut = Vector4(0, 9, 9, 0), bar = c, bar_w = 9.0}); var l := UI.label(t, 14, UI.BONE if c == UI.STONE else UI.BONE.lerp(c, 0.45), "body", 500); if l.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > 306.0: UI.wrap(l, 306)
 	g.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; g.add_child(l); toasts.add_child(g); if toasts.get_child_count() > (2 if kind != "chat" else 5): var old := toasts.get_child(0); toasts.remove_child(old); old.queue_free()
-	g.modulate.a = 0.0; var a := g.create_tween(); a.tween_property(g, "modulate:a", 1.0, 0.2); a.tween_interval(6.0 if kind != "chat" else 10.0); a.tween_property(g, "modulate:a", 0.0, 0.6); a.tween_callback(g.queue_free); if kind != "info": Sfx.play({good = "good", bad = "bad"}.get(kind, "note"))
+	g.modulate.a = 0.0; var a := g.create_tween(); a.tween_property(g, "modulate:a", 1.0, 0.2); a.tween_interval(5.0 if kind != "chat" else 10.0); a.tween_property(g, "modulate:a", 0.0, 0.6); a.tween_callback(g.queue_free); if kind != "info": Sfx.play({good = "good", bad = "bad"}.get(kind, "note"))
 ## One after the other, each for as long as it needs. now: a warning does not wait, and what it cut off is said again after it.
 func big(t: String, sub: String, c := UI.BONE, hold := 4.5, now := false, sound := "") -> void:
 	if banner.visible and _news and _news.is_running():
@@ -398,7 +434,7 @@ func big(t: String, sub: String, c := UI.BONE, hold := 4.5, now := false, sound 
 	_said = [] if now else [t, sub, c, hold]; if _news: _news.kill()
 	if sound: Sfx.play(sound)   # with the words, however long they waited
 	if is_instance_valid(_deed): _deed.visible = false   # one thing at a time under the lintel
-	ban_t.text = t; ban_t.add_theme_color_override("font_color", c); ban_s.text = sub; banner.visible = true; banner.reset_size(); var y := top.size.y - 14.0 if top.visible else 26.0; banner.position.y = -banner.size.y; Sfx.play("open", null, 0.5); _news = banner.create_tween(); _news.tween_property(banner, "position:y", y, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); _news.tween_interval(hold); _news.tween_property(banner, "position:y", -banner.size.y - 20.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); _news.tween_callback(_news_over)
+	ban_t.text = t; ban_t.add_theme_color_override("font_color", c); ban_s.text = sub; banner.visible = true; banner.reset_size(); var y := maxf(top.size.y - 6.0, 64.0) if top.visible else 14.0; banner.position.y = -banner.size.y; Sfx.play("open", null, 0.5); _news = banner.create_tween(); _news.tween_property(banner, "position:y", y, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); _news.tween_interval(hold); _news.tween_property(banner, "position:y", -banner.size.y - 20.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); _news.tween_callback(_news_over)
 var _news: Tween; var _said := []; var _later := []; var _deed: UI.Plate
 func _news_over() -> void:
 	banner.visible = false; _said = []; if _later: big.callv(_later.pop_front())
@@ -413,7 +449,7 @@ func quiet() -> bool:
 func _next_ach() -> void:
 	if ach_q.is_empty(): ach_busy = false; return
 	ach_busy = true; if not _calm(): get_tree().create_timer(3.0).timeout.connect(_next_ach); return
-	Sfx.play("ach"); var d: Dictionary = Data.ACHIEVEMENTS[ach_q.pop_front()]; var g := UI.Plate.new(Vector4(20, 12, 28, 13), {cut = Vector4(14, 14, 14, 14)}); var r := UI.h(14); g.add_child(r); var e := UI.Ring.new(42); e.value = 1.0; e.color = UI.SPICE; e.text = "✦"; r.add_child(e); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(d.name, 17, UI.AMBER, "body", 600)); c.add_child(UI.label(d.desc, 14, UI.DIM)); _deed = g; _pin(g, 0.5, 0, Vector2(0, (top.size.y if top.visible else 0.0) + 16.0), Vector2.ZERO); g.grow_horizontal = Control.GROW_DIRECTION_BOTH; UI.appear(g, Vector2(0, -30), 0.4); var t := g.create_tween(); t.tween_interval(4.2); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); _next_ach())
+	Sfx.play("ach"); var d: Dictionary = Data.ACHIEVEMENTS[ach_q.pop_front()]; var g := UI.Plate.new(Vector4(14, 8, 20, 9), {cut = Vector4(11, 11, 11, 11)}); var r := UI.h(10); g.add_child(r); var e := UI.Ring.new(32); e.value = 1.0; e.color = UI.SPICE; e.text = "✦"; r.add_child(e); var c := UI.v(0); r.add_child(c); c.add_child(UI.label(d.name, 15, UI.AMBER, "body", 600)); c.add_child(UI.label(d.desc, 13, UI.DIM)); _deed = g; _pin(g, 0.5, 0, Vector2(0, maxf(top.size.y + 2.0, 68.0) if top.visible else 12.0), Vector2.ZERO); g.grow_horizontal = Control.GROW_DIRECTION_BOTH; UI.appear(g, Vector2(0, -30), 0.4); var t := g.create_tween(); t.tween_interval(4.2); t.tween_property(g, "modulate:a", 0.0, 0.5); t.tween_callback(func(): g.queue_free(); _next_ach())
 
 # ---------------------------------------------------------------- windows
 func _unhandled_input(e: InputEvent) -> void:
@@ -440,6 +476,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_: var a := Pad.extra(e.physical_keycode, true); if a != "": command(a)
 func command(a: String) -> bool:
 	if still and not a in ["chat", "tongue", "talk", "vote", "bare", "picture"]: return true   # no window lies on the question
+	Settings.learn(a)
 	match a:
 		"build" when w.player.idle() and tab != "build": pass   # nobody there to put it up
 		"stores" when w.feature("flood").sits(): toggle("flood")
@@ -447,7 +484,10 @@ func command(a: String) -> bool:
 		"chat": _chat(true)
 		"tongue": Voice.swap_tongue()
 		"talk": pass   # Voice looks at the button itself
-		"bare": root.visible = not root.visible
+		"bare":   # what matters, everything, nothing. The last is not remembered
+			if not root.visible: root.visible = true; Settings.put("hud", 0)
+			elif Settings.v.hud == 0: Settings.put("hud", 1)
+			else: root.visible = false
 		"picture": DirAccess.make_dir_recursive_absolute("user://shots"); get_viewport().get_texture().get_image().save_png("user://shots/%d.png" % Time.get_unix_time_from_system()); toast("Picture saved")
 		_: return w.command(a) != null
 	return true
@@ -931,14 +971,14 @@ func _press(c: Control) -> void:
 var pin_card: UI.Plate; var _pin_v: Control; var _pin_key := []
 func _pin_now() -> void:
 	var q: Array = w.st.get("pin", []); var on: bool = q.size() > 1 and not w.st.techs.has(q[0]); pin_card.visible = on; if not on: _pin_key = []; return
-	pin_card.modulate.a = obj_card.modulate.a; pin_card.position.y = obj_card.position.y + obj_card.size.y + 12.0 if obj_card.visible else 22.0
+	pin_card.modulate.a = obj_card.modulate.a; pin_card.position.y = obj_card.position.y + obj_card.size.y + 8.0 if obj_card.visible else 14.0
 	var k: String = q[0]; var it := Data.tech_items(k, w.crew); var co := w.tech_cost(k); var open_: bool = w.st.level >= Data.TECHS[k].level; var ready_: bool = open_ and w.cant_afford(it) == "" and w.st.credits >= co
 	var key := [k, open_, ready_, co, w.st.credits >= co] + it.keys().map(func(i): return mini(w.st.storage.get(i, 0), it[i])); if key == _pin_key: return
 	_pin_key = key; var v := _pin_v; for z in v.get_children(): v.remove_child(z); z.queue_free()
-	var h := UI.h(8); v.add_child(h); h.add_child(UI.label(Data.TECHS[k].name, 15, UI.BONE, "body", 600)); h.add_child(UI.gap()); if w.st.players.size() > 1: h.add_child(UI.label(q[1], 13, UI.DIM))
-	if ready_: v.add_child(UI.wrap(UI.label("Ready. Go to the scriptorium" if w.fac.station("study", w.player.p2()) else "Ready. Build a scriptorium", 14, UI.GOOD), 276))
-	elif not open_: v.add_child(UI.label("Opens at rank %d" % Data.TECHS[k].level, 14, UI.DIM))
+	var h := UI.h(8); v.add_child(h); h.add_child(UI.label(Data.TECHS[k].name, 14, UI.BONE, "body", 600)); h.add_child(UI.gap()); if w.st.players.size() > 1: h.add_child(UI.label(q[1], 13, UI.DIM))
+	if ready_: v.add_child(UI.wrap(UI.label("Ready. Go to the scriptorium" if w.fac.station("study", w.player.p2()) else "Ready. Build a scriptorium", 13, UI.GOOD), 214))
+	elif not open_: v.add_child(UI.label("Opens at rank %d" % Data.TECHS[k].level, 13, UI.DIM))
 	else:
-		var g := UI.h(12); v.add_child(g); if co > 0.0: g.add_child(UI.label("◎ " + UI.short(co), 14, UI.BONE if w.st.credits >= co else UI.BAD))
-		for i in it: var n: int = mini(w.st.storage.get(i, 0), it[i]); g.add_child(UI.Chip.make(i, 16)); g.add_child(UI.label("%s / %s" % [UI.short(n), UI.short(it[i])], 14, UI.BONE if n >= it[i] else UI.BAD))
+		var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 6); g.custom_minimum_size.x = 214; v.add_child(g); if co > 0.0: g.add_child(UI.label("◎ " + UI.short(co), 13, UI.BONE if w.st.credits >= co else UI.BAD))
+		for i in it: var n: int = mini(w.st.storage.get(i, 0), it[i]); var pair := UI.h(3); g.add_child(pair); pair.add_child(UI.Chip.make(i, 14)); pair.add_child(UI.label("%s / %s" % [UI.short(n), UI.short(it[i])], 13, UI.BONE if n >= it[i] else UI.BAD))
 	pin_card.reset_size()

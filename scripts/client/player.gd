@@ -110,6 +110,7 @@ const DEEDS := ["turn", "turn_back", "swap", "remove", "auto", "shield", "plant"
 func _take(q: int) -> void: if not idle(): weapon = q
 func command(a: String) -> void:
 	if a in DEEDS and idle() or shut and a != "vote": return
+	Settings.learn(a)
 	match a:
 		"turn", "turn_back" when build != "": rot = (rot + (1 if a == "turn" else 3)) % 4
 		"trowel": w.command(a)
@@ -895,7 +896,7 @@ func _aim() -> void:
 			if q < 5.0 and q < best: best = q; target = {use = "", text = "Nobody can fly now"} if e.kind in Data.FLIES and w.mod("flight") <= 0.0 else {use = "enter", id = e.id, text = EntView.offer(e)}
 		elif e.kind == "wreck" and e.pos.distance_to(p2()) < 9.0 and e.pos.distance_to(p2()) - 4.0 < best:
 			best = e.pos.distance_to(p2()) - 4.0; var near: bool = w.ents.view.values().any(func(h): return h.kind == "harvester" and h.sub == "" and h.pos.distance_to(e.pos) < Data.TOW.hook)
-			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy to carry. Bring a harvester"}
+			target = {use = "tow", id = e.id, text = "Let go of the cable" if e.hopper else "Hook it to your harvester"} if near or e.hopper else {use = "", text = "Too heavy. Bring a harvester"}
 		elif e.kind == "worm" and e.state == "circle" and e.driver == 0 and e.pos.distance_to(p2()) < 24.0 and w.has_gear("hooks"): target = {use = "mount", id = e.id, text = "Climb on"}; return
 	var able: bool = late.get("use", "") != ""   # what can only be read hides nothing
 	if able and target.get("use", "") == "" and (target or not late.get("aside", false)): target = late

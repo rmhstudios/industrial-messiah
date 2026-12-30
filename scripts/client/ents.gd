@@ -438,7 +438,7 @@ func _up_thopter(e: Dictionary, dt: float) -> void:
 ## A silver dove or a great eagle. Your own is posed by what flies it, anybody else's by what can be seen of it: who climbs beats, who sinks glides.
 func _up_bird(e: Dictionary, dt: float) -> void:
 	var g: float = w.fac.floor_at(e.pos, ground(e.pos)); var mine: bool = e.id == w.player.vehicle; var up: bool = e.driver != 0 or e.x > g + 0.4; var y := maxf(g, e.x if up else g); var was: float = e.get("yy", y)
-	e.yy = y if mine or absf(y - was) > 20.0 else lerpf(was, y, 1.0 - exp(-dt * 12.0)); e.node.position = Vector3(e.pos.x, e.yy, e.pos.y)
+	e.yy = y if mine or e.driver or absf(y - was) > 20.0 else lerpf(was, y, 1.0 - exp(-dt * 12.0)); e.node.position = Vector3(e.pos.x, e.yy, e.pos.y)
 	Flyer.soar(e, dt, e.yy - g, mine, people.get(e.driver, {}), w.feature("wings").reaches(e.id)); w.feature("wings").heard(e, e.yy - g)
 	e.dust.emitting = e.beats > 0.35 and e.yy - g < (9.0 if e.kind == "eagle" else 5.0) and not w.terrain.is_rock(e.pos.x, e.pos.y); e.dust.position = Vector3(e.pos.x, g + 0.2, e.pos.y)
 	var x: Dictionary = view.get(w.feature("wings").carries(e.id), {}); if x and x.state == "seized": _up_fighter(x, 0.0, false)   # once more, now that the claws are where they are drawn

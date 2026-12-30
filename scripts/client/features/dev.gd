@@ -4,7 +4,7 @@ extends Feature
 
 const PACE := 16.0; const QUICK := 60.0; const EDGE := 1000.0; const DEEP := 3.0    ## m/s, how far out and how far under the ground one flies
 const FAR := 60.0; const TAGS := 24; const CURVE := 160                             ## metres to which `ent_text 2` reads, how many at once, pictures in the curve
-const RADIUS := {worm = 9.0, harvester = 4.0, thopter = 4.0, airlifter = 8.0, wreck = 4.0, ark = 12.0, chariot = 2.0}   ## metres around the middle in which something is looked at. Others: 1
+const RADIUS := {worm = 9.0, harvester = 4.0, thopter = 4.0, dove = 3.0, eagle = 5.0, airlifter = 8.0, wreck = 4.0, ark = 12.0, chariot = 2.0}   ## metres around the middle in which something is looked at. Others: 1
 var _names := {}; var _sheet := CanvasLayer.new(); var _root := Control.new(); var _fade := ColorRect.new(); var _fading: Tween
 var _pos: Label; var _fps: Label; var _speeds: Label; var _net: Label; var _graph := Curve_.new(); var _tags: Array[Label] = []; var _crew := UI.tag(Vector4(22, 14, 22, 14)); var _rows: Array[Label] = []
 var _on := false; var _t := 0.0; var _avg := 0.016; var _probing := false; var _spent := {}; var _hid := false; var _line := [0.0, 0.0]; var _line_at := 0; var _what := {}; var _sham := false

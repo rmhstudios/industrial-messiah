@@ -2,7 +2,7 @@
 
 **Goal.** Six classes of weapon that each ask you to fight differently, look like nothing else in your hands, and move with weight. Each climbs through five tiers and takes imbuements that change what it does and what flies from it.
 
-**Status.** Ideas to choose from. Nothing here is built, and any row may go.
+**Status.** Agreed. The sword, the sword of Gideon, the spear of Abishai and the rock breaker come first, with three imbuements.
 
 ## Approaches
 
@@ -81,7 +81,7 @@ A weapon climbs by itself, at the carpenter's shop. Each step is seen on it, and
 | **2 Tempered** | ×1.25 | A grain like running water | The heavy blow is raised a fifth sooner | plates and gearsets, 2 |
 | **3 Fireforged** | ×1.5 | A ground edge, gold at the guard | **One imbuement** | steel, 4 |
 | **4 Graven** | ×1.75 | Its verse cut along it, filled with gold | What only it can do is there again a third sooner | circuits and serpent scales, 7 |
-| **5 Anointed** | ×2.0 | The verse glows while you fight, new cloth and tassels | **A second imbuement** | motors, scales and the banner of a stronghold from the Vale of Siddim on, 10 |
+| **5 Anointed** | ×2.0 | The verse glows while you fight, new cloth and tassels | **A second imbuement** | motors, scales and 3 seals of wrath, 10 |
 
 - **The top is what the flaming sword is today**, twice the plain blade. So raiders need no more health, and `raid.sh` stays true.
 - **A new weapon begins one tier under your best**, never above the fourth. Trying another costs a step and not a climb.
@@ -90,21 +90,23 @@ A weapon climbs by itself, at the carpenter's shop. Each step is seen on it, and
 
 ## Imbuements
 
-Set into a weapon of tier 3, a second at tier 5. At the shop, for good until you change it, and changing gives back half. Any goes with any weapon, never the same twice.
+Each is a thing of its own, made once at the carpenter's shop from **what enemies leave** (see Spoils in the design of strife) and yours from then on. It sits in a weapon of tier 3, a second one at tier 5, and can be moved to another weapon as often as you like. Never the same twice.
 
-| | What is seen | What it does | Where it comes from |
+| | What is seen | What it does | Made of |
 |---|---|---|---|
-| **Coal from the altar** (Isaiah 6:6) | Embers rise from the edge, sparks at each blow, the grass smokes | Burns for 4 s after the blow, a fifth of it again. A halo does not stop the burning | A refiner's fire, with residue |
-| **Hoary frost** (Job 38:29) | Breath of cold, petals of ice, rime where you stand | Slows by 8 % a blow, up to 40 % | Living water, left out at night |
-| **Lightning** (Psalm 18:14) | Thin forks run along it and leap over, a flash on the faces near | Every fourth blow leaps to two more within 6 m | A wind flower in a storm |
-| **Living water** | Drops that hang, then fall, rings on the ground | Whoever you fell gives you 8 health and a mouthful of water | The three springs, when blood is answered |
-| **Bees and honey** (Judges 14:8) | A few bees circle it, and more the longer you fight | The third blow upon the same one sets the swarm on them: they cannot strike for 2 s | A lion that has a name |
-| **Almond blossom** (Numbers 17:8) | Petals drift from it, a branch flowers on the grip | A parry heals you and friends within 5 m by 6 | An olive grove full grown |
-| **Serpent gall** | Slow violet drops, a mist that crawls | Whoever is struck deals a quarter less for 5 s | A serpent slain |
-| **The stars in their courses** (Judges 5:20) | Points of light that keep their places as it moves, a trail of them by night | A heavy blow puts a halo out for twice as long, and whoever it hides is lit for all | The highest rock at midnight |
+| **Coal from the altar** (Isaiah 6:6) | Embers rise from the edge, sparks at each blow, the grass smokes | Burns for 4 s after the blow, a fifth of it again. A halo does not stop the burning | 12 live embers, 10 broken blades, 1 seal of wrath |
+| **Hoary frost** (Job 38:29) | Breath of cold, petals of ice, rime where you stand | Slows by 8 % a blow, up to 40 % | 12 shrouds, 10 broken blades, 1 seal |
+| **Lightning** (Psalm 18:14) | Thin forks run along it and leap over, a flash on the faces near | Every fourth blow leaps to two more within 6 m | 12 black quills, 10 broken blades, 1 seal |
+| **Living water** | Drops that hang, then fall, rings on the ground | Whoever you fell gives you 8 health and a mouthful of water | 10 shrouds, 10 embers, 1 seal |
+| **Bees and honey** (Judges 14:8) | A few bees circle it, and more the longer you fight | The third blow upon the same one sets the swarm on them: they cannot strike for 2 s | 10 quills, 10 shrouds, 2 seals |
+| **Almond blossom** (Numbers 17:8) | Petals drift from it, a branch flowers on the grip | A parry heals you and friends within 5 m by 6 | 30 broken blades, 2 seals |
+| **Serpent gall** | Slow violet drops, a mist that crawls | Whoever is struck deals a quarter less for 5 s | 20 serpent gall, 10 embers, 1 seal |
+| **The stars in their courses** (Judges 5:20) | Points of light that keep their places as it moves, a trail of them by night | A heavy blow puts a halo out for twice as long, and whoever it hides is lit for all | 15 quills, 15 embers, 3 seals |
+
+**Four more cannot be made.** The captains of the high places leave them, finished: the iron bed, the delicate step, the hunter's eye and the first furnace. They are stronger or stranger, sit in a weapon like the others, and each weapon holds one of them at most.
 
 - **The flaming sword has the coal in it**, over and above its own places.
-- **Worth about a seventh** of a weapon's damage, all of them. What differs is when. None makes another needless, and no pair has a bonus of its own: 28 pairs are enough to find out.
+- **Worth about a seventh** of a weapon's damage, all that are made. Those of the captains are worth a quarter. What differs is when. None makes another needless, and no pair has a bonus of its own: 28 pairs are enough to find out.
 - **Champions bear one** from rank 9: Hiddekel coal, Gihon frost, Pison lightning, Euphrates gall. You see on the blade what is coming, before it does.
 - **Between friends** who fight each other neither tier nor imbuement counts. All of it is still seen.
 - With two, the first colours the blade and the second what falls from it. So any pair can be told apart, and stays a picture instead of a fog.

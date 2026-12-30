@@ -1,0 +1,32 @@
+# Strife and the armoury
+
+Designs: `specs/2026-12-30-21-strife-design.md` and `specs/2026-12-30-22-armoury-design.md`. `_constraints.md` holds for all of it, but for two lines: `Sim.FORMAT` and `Data.VERSION` go up once, in task 2, when buildings, items and messages have changed. Every task ends with `tools/check.sh` clean and `tests/run.sh` green, and with a commit.
+
+| Task | What | Files it owns | After |
+|---|---|---|---|
+| 1 | Wrath, bands, parties, raids without a clock | `scripts/sim/**`, `native/src/foes.rs`, `scripts/data.gd`, `scripts/verses.gd`, `tests/*.gd`, `docs/ARCHITECTURE.md` | |
+| A | Models of the four weapons | `tools/blender/arms.py`, `assets/models/arms/` | |
+| B | Models of what stands on held ground | `tools/blender/camps.py`, `assets/models/camps/` | |
+| 2 | Held ground and spoils: rules | as 1 | 1 |
+| 3 | What is seen of 1 and 2: toasts, Standing, map, chains, banner, ghost, spoils on the ground, guide | `scripts/client/**` but `player.gd`, `figures.gd` | 1, B |
+| 4 | Weapons: rules, tiers, imbuements as things that are made, the byte in the message | `scripts/sim/**`, `scripts/data.gd`, `scripts/wire.gd`, `scripts/net.gd` | 2 |
+| 5 | Weapons in the hand: strokes, beats, specials, particles, the shop's window | `native/src/strokes.rs`, `tempo.rs`, `figures.rs`, `scripts/client/**`, `shaders/` | 3, 4, A |
+| 6 | Captains of the high places and what they leave | to be laid out when 5 is played | 5 |
+
+Tasks A and B work in a worktree of their own. No two tasks that run at once share a file.
+
+## What the tasks agree on
+
+**Bands (task 1).** `Sim.Ent.band: int`, 0 for none. `Wrath.bands: {id: {kind = "party" | "raid" | "hold", house, at: Vector2, ...}}`. Whatever counts or clears enemies does it by band. Helper `Wrath.of_band(id) -> Array[Sim.Ent]`, `Wrath.muster(kind, house, at, budget, opts) -> int` makes one and returns its id. `raid.n` counts the raid's band alone.
+
+**`raid_t`** keeps its name and place in the save, and means: seconds until another raid *may* come. So `s.raid_t = 1e9` still means that none does. The part has the same for parties, `party_t`.
+
+**Wrath in `state`.** `{w = [4 whole numbers], full = what it takes for a raid now, bands = [[id, kind, house, x, z, how many live, what they are after], ...]}`, only parties and raids. A toast of kind `"raid"` stays a raid's alone, a party's is of kind `"bad"`.
+
+**Raiders in Rust (task 1, used by 2).** A row grows by what it is after: post x, z and leash (0: none), and a goal of its own, x, z, that is not a building (a harvester). A post is kept: they walk back to it when nobody is within sight or it is further than the leash.
+
+**Held ground in `state` (task 2 to 3).** Part `strongholds`: `{at = [[id, x, z, house, kind, how many live, broken], ...]}`, kind 0 squatters, 1 stronghold, 2 high place. Request `banner [id]` after 3 s of holding {use}, judged again by the host.
+
+**Items (task 2).** Appended to `Data.ITEMS` in this order, never before the old ones: `blade_shard` Broken blade, `shroud` Shroud, `quill` Black quill, `ember` Live ember, `seal` Seal of wrath. Not in `Data.BUYABLE`, and no machine takes them.
+
+**Weapons (tasks A, 4, 5).** Ids `sword`, `gideon`, `abishai`, `breaker`. A model lies in the frame of the blades in `people.py`: the hand's grip is the origin, x across the blade, y along it to the tip, z through it, metres. Files `arms/ID.glb`, at most 9000 corners, and `arms/ID_far.glb`, at most 1200. One model holds all five tiers: UV2 of a corner is (first tier, last tier) that shows it, 1 to 5. Vertex colour alpha is 1 at the edge that cuts and 0 at the grip, for heat and imbuements. `arms.py` prints for each: grip of the second hand, where the edge begins and ends. What somebody holds goes with their pose: one byte, weapon in bits 0 to 4 and tier in 5 to 7. Imbuements go with `gear`.

@@ -2,7 +2,7 @@
 
 **Goal.** Fights come from what you decide to do, enemies hold ground you want, and friends may cross blades when both wish it. "Go not forth hastily to strive." (Proverbs 25:8)
 
-**Status.** A draft to agree on. Nothing here is built. The weapons are in `2026-12-30-22-armoury-design.md`.
+**Status.** Agreed, and built in the order of `docs/superpowers/plans/2026-12-30-21-strife-and-armoury.md`. The weapons are in `2026-12-30-22-armoury-design.md`.
 
 ## What is wrong today
 
@@ -62,7 +62,6 @@ Expected, from a small model of 150 h for each row. How often people decide thin
 - **It goes for what angered the house.** Raiders cast chains on a harvester: it stands still, but is not hurt. Drive off in time and you outrun them (8 m/s against 4.6). Fell them and the chains drop. After 3 minutes they take the load in the hopper and leave. So nobody has to be there, and the worst loss is one load.
 - An autopilot runs for the rock from raiders as it does from serpents.
 - A towed wreck is ambushed half way home. The first one by two raiders without halos.
-- With nobody within 250 m a party is reckoned and not walked.
 
 ### Raids
 
@@ -79,7 +78,37 @@ Announced and led as now, 45 s after the horn, 60 s more for whoever has the har
 - It is yours as long as anything of yours stands there. Left empty for 20 minutes of play, the house comes back.
 - Worlds from before: ground with a building on it, or beside a field with a charter, counts as broken.
 
-## 3. Friends who cross blades
+## 3. High places: a stronghold with a captain
+
+The four farthest rocks, beside the fields 4 to 7, are one for each house, and there its captain waits. They are found, not announced: a gate and two great braziers can be seen from the field.
+
+| Where, house | Captain | How they fight | What they leave, once and finished |
+|---|---|---|---|
+| Vale of Siddim, Hiddekel | **Og of Bashan** (Deuteronomy 3:11), a giant with an iron bedpost | Slow, wide, the ground shakes. The post sticks in the earth after the great blow, and then he is open | **The iron bed**: a heavy blow sends a wave through the ground |
+| Valley of Dry Bones, Gihon | **Agag** (1 Samuel 15:32), who came delicately | A duelist with two shrouded ones. Turns every quick blow, answers it, and is only open after his own third | **The delicate step**: the first blow after a roll strikes twice and no guard holds it |
+| Field of Blood, Pison | **Nimrod**, a mighty hunter (Genesis 10:9) | Keeps his distance, marks one of you and shoots three times. Breaking his line of sight costs him the mark | **The hunter's eye**: whoever you struck last is seen through walls, and each blow on them counts a little more |
+| Land of Nod, Euphrates | **Tubal-cain** (Genesis 4:22), who taught every artificer | A smith among fires. He heats his hammer at an anvil, and the anvil can be cooled with a water skin or broken | **The first furnace**: whoever you fell bursts into fire that catches the next |
+
+- A captain has the garrison of the rock before him, and calls what is left of it at half his health. His health counts the people within 60 m, 1 + 0.55 for each further one.
+- Whoever leaves the rock gives him his health back in 20 s. Whoever falls wakes at home as always.
+- What he leaves is **finished and cannot be made**. One for everybody who stood on the rock. He can be called back by laying five seals of wrath on his altar, for spoils and for whoever was not there.
+- Building there is free once he has fallen, as on any rock.
+
+## 4. Spoils
+
+What an enemy was tells what they leave. It lies there and glows until somebody walks over it, or for 5 minutes. It goes into the stores.
+
+| Who | What |
+|---|---|
+| Raider | Broken blade |
+| Shrouded duelist | Shroud |
+| Dart gunner | Black quill |
+| Saboteur | Live ember |
+| Champion of wrath, and every captain | Seal of wrath |
+
+Houses send different people, so whoever needs embers digs in the fields of Euphrates. Half of the ordinary ones leave something, a champion always. They sell for next to nothing.
+
+## 5. Friends who cross blades
 
 Off until wanted, like pranks: `Data.RULES` gets *Blades* for the world, and each player has their own option. `Sim.may_fight(by, on)` alone decides, next to `may_prank`. It costs seconds, never progress: at the last of your health you **yield**. You kneel for 4 s and stand again. No death is counted, no pack is lost, no building can be hurt.
 
@@ -111,7 +140,7 @@ Fights take some 6 % of play now. This makes it about 13 %. The bot with 8 point
 
 ## Order of work
 
-1. `band`, wrath and parties. The clock goes. 2. Strongholds and squatters. 3. The first weapon classes. 4. The duel and the banner. 5. The other classes. 6. The contest of houses. Each is played before the next is begun.
+1. `band`, wrath and parties. The clock goes. 2. Strongholds, squatters and spoils. 3. The first four weapons, tiers and three imbuements. 4. The captains. 5. The duel and the banner. 6. The other classes. 7. The contest of houses.
 
 ## Tests
 

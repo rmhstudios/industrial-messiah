@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every unit test, on all cores. Usage: tests/run.sh [test_name ...]   PART=unit takes only the rules, PART=client only what the player sees.
-# HALF=1 or 2 takes every other one of those: two machines share them on GitHub, see .github/workflows/build.yml. Only both together are all.
+# HALF=1 or 2 takes every other one of those: for two machines. Only both together are all.
 # As many games as there are cores share the tests: each takes the next one nobody has. So the engine starts a few times, not once per test.
 # What the player sees runs at 60 pictures of game time a second, as fast as the machine makes them: nobody waits for the wall, and a slow machine sees the same.
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; N=${JOBS:-$(nproc)}; D=$(mktemp -d); mkdir "$D/taken" "$D/log"; T0=$SECONDS

@@ -49,8 +49,13 @@ var exe := ""; var here := {}   ## read before anything is renamed: on Linux the
 ## Before `ready` is written, update.gd starts the new version like this from where it lies, so that nothing takes over that does not run on this
 ## machine. Every later version has to answer it, or no older one will ever let it in.
 func _trial(to: String, core: bool, h: String) -> void:
-	var good: bool = ClassDB.class_exists("NativeInstall") and load("res://scripts/data.gd") != null if core else put(TO + h) == ""
-	if good: var f := FileAccess.open(to, FileAccess.WRITE); if f: f.store_string("runs"); f.close()
+	if not core:   # the single exe the first time: its core is on the disk only now, so a second start has to tell whether Windows loads it
+		if not OS.has_environment("MESSIAH_TRIAL") and put(TO + h) == "":
+			OS.set_environment("MESSIAH_TRIAL", "1"); var id := OS.create_process(OS.get_executable_path(), ["--headless", "--log-file", to.get_base_dir() + "/trial2.log", "--", "--trial", to]); var e := Time.get_ticks_msec() + 50000
+			while id > 0 and OS.is_process_running(id):
+				if Time.get_ticks_msec() > e: OS.kill(id)
+				OS.delay_msec(20)
+	elif ClassDB.class_exists("NativeInstall") and load("res://scripts/data.gd") != null: var f := FileAccess.open(to, FileAccess.WRITE); if f: f.store_string("runs"); f.close()
 	_end()
 func _end() -> void: DirAccess.remove_absolute("user://swift.try"); OS.kill(OS.get_process_id())   # that file says that a start has failed, see swift.rs, and this one has not
 
@@ -77,9 +82,9 @@ func share() -> void:
 func alone() -> bool:
 	if _take(true, 1): return true
 	share(); return false
-## The same game from the beginning, with everything it was started with. Only comes back if that fails, with a word why.
-func again() -> String:
-	OS.unset_environment(AGAIN); DirAccess.remove_absolute("user://swift.try"); var a: PackedStringArray = nat.args()
+## The same game from the beginning, with everything it was started with, or with `a`. Only comes back if that fails, with a word why.
+func again(a: PackedStringArray = nat.args()) -> String:
+	OS.unset_environment(AGAIN); DirAccess.remove_absolute("user://swift.try")
 	if OS.get_name() == "Linux": return nat.go_over(exe, a)
 	if OS.create_process(here.app if here.app else exe, a) < 0: return "the system did not start it"
 	_end(); return ""

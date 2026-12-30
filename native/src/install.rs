@@ -4,6 +4,7 @@ use godot::prelude::*;
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
 use std::sync::{atomic::{AtomicBool, Ordering::Relaxed}, Arc};
 use std::thread::{sleep, JoinHandle};
 use std::time::Duration;
@@ -63,7 +64,7 @@ fn settle(p: &Path, stop: &AtomicBool) -> io::Result<()> {
     if stop.load(Relaxed) { return Err(io::Error::other("stopped")); }
     let m = fs::symlink_metadata(p)?;
     if m.is_dir() { for e in fs::read_dir(p)? { settle(&e?.path(), stop)?; } #[cfg(unix)] File::open(p)?.sync_all()?; }
-    else if m.is_file() { OpenOptions::new().read(true).write(cfg!(windows)).open(p)?.sync_all()?; }
+    else if m.is_file() { patiently(|| OpenOptions::new().read(true).write(cfg!(windows)).open(p)?.sync_all())?; }
     Ok(())
 }
 /// True if it is ours, or if this disk has no locks.
@@ -78,7 +79,7 @@ fn said(r: io::Result<()>) -> GString { GString::from(&r.err().map_or(String::ne
 
 #[derive(GodotClass)]
 #[class(init, base=RefCounted)]
-struct NativeInstall { held: Vec<File>, job: Option<JoinHandle<io::Result<()>>>, stop: Arc<AtomicBool> }
+struct NativeInstall { held: Vec<File>, job: Option<JoinHandle<io::Result<()>>>, stop: Arc<AtomicBool>, child: Option<Child> }
 #[godot_api]
 impl NativeInstall {
     /// Locks all of these files or none, together with others or alone. What this object held before is let go first. The locks end with the
@@ -96,6 +97,20 @@ impl NativeInstall {
     #[func] fn settle(&mut self, dir: GString) { let (d, s) = (path(&dir), self.stop.clone()); self.job = Some(std::thread::spawn(move || settle(&d, &s))); }
     #[func] fn busy(&self) -> bool { self.job.as_ref().is_some_and(|j| !j.is_finished()) }
     #[func] fn finish(&mut self) -> GString { match self.job.take().map(|j| j.join()) { Some(Ok(r)) => said(r), Some(Err(_)) => GString::from("the writer stopped"), None => GString::new() } }
+    /// Starts another program without a window, "" when it runs. Not by the engine: on Windows that asks for it to leave the job of this game whenever this
+    /// one has no console it can read, so always in the single exe after its first start, and where a job allows nobody to leave Windows starts nothing.
+    #[func] fn start(&mut self, program: GString, args: PackedStringArray) -> GString {
+        let mut c = Command::new(path(&program)); c.args(args.as_slice().iter().map(|a| a.to_string())).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        #[cfg(windows)] { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }
+        self.end(); said(patiently(|| { self.child = Some(c.spawn()?); Ok(()) }))
+    }
+    #[func] fn runs(&mut self) -> bool { self.child.as_mut().is_some_and(|c| matches!(c.try_wait(), Ok(None))) }
+    /// Its exit code. Ends it if it still runs. -1 if there is none.
+    #[func] fn end(&mut self) -> i32 {
+        let Some(mut c) = self.child.take() else { return -1 };
+        if matches!(c.try_wait(), Ok(None)) { let _ = c.kill(); }
+        c.wait().ok().and_then(|s| s.code()).unwrap_or(-1)
+    }
     /// Removes a file or a whole folder. False if something is left.
     #[func] fn clear(what: GString) -> bool { remove(&path(&what)).is_ok() }
     /// Everything this game was started with. `OS.get_cmdline_args` leaves out what the engine understood, like --max-fps.

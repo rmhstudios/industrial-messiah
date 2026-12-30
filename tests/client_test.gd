@@ -63,16 +63,18 @@ func test_update_newer() -> void:
 	var row := ["0.5.2", "0.5.2.1", "0.5.3", "0.5.10"]; for i in 4: for k in 4: ok(Core.newer(row[i], row[k]) == (i > k), "%s and %s" % [row[i], row[k]])
 	for q in [["0.5.2", "0.5.2.0"], ["0.5.2.0", "0.5.2"], ["v0.5.3", "0.5.2"], ["0.5.3a", "0.5.2"], [".5.3", "0.5.2"], ["0.5.3.", "0.5.2"], ["0.5. 3", "0.5.2"], ["-1.0.0", "0.5.2"], ["+9.0.0", "0.5.2"], ["9,0,0", "0.5.2"]]: ok(not Core.newer(q[0], q[1]), "%s is not newer than %s" % q)
 func test_update_file() -> void:
-	ok(Update.file("Windows", "x86_64", true) == "IndustrialMessiah-windows.exe" and Update.file("Windows", "x86_64", false) == "IndustrialMessiah-windows.zip", "both for Windows"); ok(Update.file("Linux", "arm64", false) == "" and Update.file("Android", "arm64", false) == "", "none where there is none")
+	ok(Update.file("Windows", "x86_64", true) == "windows.exe" and Update.file("Windows", "x86_64", false) == "windows.zip", "both for Windows"); ok(Update.file("Linux", "arm64", false) == "" and Update.file("Android", "arm64", false) == "", "none where there is none")
 	var ci := FileAccess.get_file_as_string("res://tools/ci/release.sh"); for q in [["Windows", true], ["Windows", false], ["Linux", false], ["macOS", false]]: ok(ci.contains("$O/" + Update.file(q[0], "x86_64", q[1])), "release.sh publishes the file for %s" % [q])
+	ok(ci.contains("out/%s" % Update.called("$1", "${f#pack/}")) and ci.contains("called \"$1\"") and ci.contains("version \"$V\""), "and calls it after its tag, as the game expects")
 	ok(Update.make({}) == null and Update.make({server = "x", update = "x"}) == null, "never in the editor"); var u := Update.make({update = "coming", menushot = "home"}); ok(u.staged and u.state == "coming" and u.version == "0.9.0", "one for pictures"); u.restart(); u.free()
 func test_update_pick() -> void:
-	var n := "IndustrialMessiah-linux.tar.gz"; var url := Update.RELEASES + "download/v9.0.0/" + n; var sha := "ab".repeat(32)
-	var say := func(tag: Variant, a: Dictionary, more := {}) -> Dictionary: return Update.pick(JSON.parse_string(JSON.stringify({tag_name = tag, draft = false, prerelease = false, assets = [{name = "other"}, {name = n, browser_download_url = url, size = 300, digest = "sha256:" + sha}.merged(a, true)]}.merged(more, true))), n, "0.5.2")
+	ok(Update.onward(["--headless", "--", "--server", "x", "--fresh", "x", "--update", "x"], "Keep 2") == PackedStringArray(["--headless", "--", "--server", "x", "--update", "x", "--load", "Keep 2"]), "a server goes on with the world it has"); ok(Update.onward(["--", "--fresh"], "A") == PackedStringArray(["--", "--load", "A"]) and Update.onward(["--", "--name", "A"], "A").size() == 3, "only --fresh")
+	var n := "linux.tar.gz"; var url := Update.RELEASES + "download/v9.0.0/" + Update.called("v9.0.0", n); var sha := "ab".repeat(32)
+	var say := func(tag: Variant, a: Dictionary, more := {}) -> Dictionary: return Update.pick(JSON.parse_string(JSON.stringify({tag_name = tag, draft = false, prerelease = false, assets = [{name = "other"}, {name = Update.called(str(tag), n), browser_download_url = url, size = 300, digest = "sha256:" + sha}.merged(a, true)]}.merged(more, true))), n, "0.5.2")
 	ok(say.call("v9.0.0", {}) == {tag = "v9.0.0", version = "9.0.0", url = url, sha = sha, size = 300}, "a newer one")
 	for t in ["v0.5.2.1", "0.5.2.1", "v0.5.3", "v0.5.10"]: ok(say.call(t, {}).get("version") == t.trim_prefix("v"), "tag " + t)
 	for t in ["v0.5.2", "v0.5.2.0", "v0.5.1", "v0.5.1.9", "latest", "", "v", "vv9.0.0", "V9.0.0", "v9.0.0-rc1", "v9.0.0 ", "release-9.0.0", null, 9]: ok(say.call(t, {}).is_empty(), "not %s" % [t])
-	for a in [{digest = null}, {digest = ""}, {digest = "sha256:12"}, {digest = "md5:" + sha}, {digest = "sha256:" + "x".repeat(64)}, {size = 0}, {size = -5}, {size = 1e12}, {size = "300"}, {name = "else"}]: ok(say.call("v9.0.0", a).is_empty(), "not with %s" % [a])
+	for a in [{digest = null}, {digest = ""}, {digest = "sha256:12"}, {digest = "md5:" + sha}, {digest = "sha256:" + "x".repeat(64)}, {size = 0}, {size = -5}, {size = 1e12}, {size = "300"}, {name = "else"}, {name = "IndustrialMessiah-linux.tar.gz"}, {name = "IndustrialMessiah-latest-linux.tar.gz"}, {name = "IndustrialMessiah-v9.0.0-windows.zip"}]: ok(say.call("v9.0.0", a).is_empty(), "not with %s" % [a])
 	for m in [{draft = true}, {prerelease = true}, {assets = null}, {assets = ["x", null]}]: ok(say.call("v9.0.0", {}, m).is_empty(), "not with %s" % [m])
 	for x in [null, [], "v9.0.0", {}]: ok(Update.pick(x, n, "0.5.2").is_empty(), "not %s" % [x])
 	for bad: String in ["http" + url.trim_prefix("https"), url.replace("github.com", "github.com.evil.org"), url.replace("rmhstudios", "someone"), url.replace("v9.0.0/", "../../../x/"), url.replace("v9.0.0/", "../"), Update.RELEASES + "download/v9.0.0/../" + n, url + "?a", url + "#a", "https://a@github.com", "file:///etc/passwd", "http://127.0.0.1:80/" + n, ""]: ok(say.call("v9.0.0", {browser_download_url = bad}).is_empty(), "not from " + bad)
@@ -364,6 +366,38 @@ func test_guess_tablet() -> void:
 	seen.clear(); had = s.storage.plate; many = lay.call(1, Vector2i(40, -60)); ok(many > 100 and w.st.storage.plate == had - many, "again"); s.storage.plate = 10; hear.call(1, Vector2i(40, -60)); s.storage.plate = 10; run.call(6); ok(seen.back() == 10 and f._asked.is_empty() and w.guess._spent.is_empty(), "too dear: %s" % [seen])
 	s.storage.plate = had; clear.call(); many = lay.call(1, Vector2i(40, -60)); clear.call(); ok(w.st.storage.plate == had - many, "on its way"); f._let_go(f._asked[0]); ok(w.st.storage.plate == had and w.guess._spent.is_empty(), "nobody has answered: %d of %d" % [w.st.storage.plate, had])
 	f.unhang(); s.emit = func(_m, _d, _p = 0): pass; leave(w)
+## Mirrored as you see it, from wherever you look, and what hangs is what will stand: turned pieces, none of them a mirror image itself.
+func test_tablet_mirrored_light() -> void:
+	var w := world(true); await frames(2); var s: Sim = Net.sim; var f = w.feature("tablets"); var p := w.player; var part = s.parts.tablets; for k in Data.ITEMS: s.storage[k] = 9000
+	part._add(Pattern.sound({name = "Mill", size = Vector2i(6, 4), rows = [["port", 0, 0, 0, "0", ""], ["belt1", 1, 0, 0, "", ""], ["belt1", 2, 0, 1, "", ""], ["belt1", 2, 1, 0, "", ""], ["smelter", 3, 0, 0, "plate", ""], ["floor", 0, 3, 0, "", ""], ["panel", 0, 3, 0, "", ""], ["window", 0, 3, 1, "", ""]]})[0], "A")
+	var id: int = part.list[-1].id; f.bodies[id] = Pattern.unpack(part._raw(part.list[-1]))[0]; var n: int = f.bodies[id].rows.size(); ok(n == 8, "%d pieces" % n)
+	ok(not f.command("mirror") and w.command("mirror") == null and f.turns == 0, "nothing hangs, nothing is mirrored")
+	var ask := func() -> void: for i in 20: f._ask()
+	for q: Vector2i in [Vector2i(40, 34), Vector2i(40, 60), Vector2i(40, -60), Vector2i(60, 20), Vector2i(-50, 40)]:   # room for it both as it was carved and on its side
+		var st := PackedByteArray(); Pattern.check(w.fac, s.techs, Pattern.order(Pattern.way(f.bodies[id], 5).rows), q, st, 0, n)
+		f.unhang(); p.pos = w.terrain.at(Vector2(q) * 2.0); s.players[1].pos = p.pos; f.hang(id); f.at = q; ask.call(); if st.count(Pattern.FREE) == n and f._states.count(Pattern.FREE) == n: break
+	ok(f.mode == f.HANG and f._states.count(Pattern.FREE) == n, "room for it: %s" % [f._states]); ok(f.hint().contains("{mirror} mirror") and f.pad_mode() == "hang", "it says how"); var plain = f._g; plain.visible = true
+	p.yaw = 0.0; ok(w.command("mirror") == f and f.turns == 4 and f._g != plain and f._g.visible and not plain.visible, "left for right, in a light of its own: %d" % f.turns); p.yaw = PI; f.command("mirror"); ok(f.turns == 0 and f._g == plain and plain.visible, "from behind it is the same, so it is back: %d" % f.turns)
+	p.yaw = PI * 0.5; f.command("mirror"); ok(f.turns == 6, "from the side the other two change places: %d" % f.turns); f.command("turn"); ok(f.turns == 7, "turned: %d" % f.turns); f.command("turn"); f.command("turn_back"); ok(f.turns == 7, "and back: %d" % f.turns)
+	f._wants = true; f.command("mirror"); ok(f.turns == 7, "not what is being laid"); f._wants = false; f.command("turn"); f.command("turn"); ok(f.turns == 5, "a quarter, mirrored: %d" % f.turns); ask.call(); ok(f._states.count(Pattern.FREE) == n, "it has room this way, too: %s" % [f._states])
+	# what each piece looks like while it hangs
+	var rows: Array = f._way(f.turns).rows; var to: Vector2i = f.at; var hung := []; var stand: Transform3D = f._stand(to, f.turns)
+	for r in rows:
+		var l = f._g.leaves[r[0]][0]; var k: int = f._g.slot[r[6]] * 16; var b: PackedFloat32Array = l.buf
+		hung.append([stand * Transform3D(Vector3(b[k], b[k + 4], b[k + 8]), Vector3(b[k + 1], b[k + 5], b[k + 9]), Vector3(b[k + 2], b[k + 6], b[k + 10]), Vector3(b[k + 3], 0, b[k + 11])), l.xf])
+	ok(hung.all(func(h): return signf(h[0].basis.determinant()) == signf(h[1].basis.determinant())), "none is a mirror image")
+	var post := []; s.emit = func(m, d, for_ = 0): if for_ in [0, 1]: post.append([m, d])
+	f._wants = true; f._lay(); ok(f._asked.size() == 1 and f._asked[0].where == [to, 5], "laid: %d on their way" % f._asked.size()); f.unhang(); ok(f._sides == [null, null] and f._g == null, "both lights are gone")
+	for i in 5: s.tick()
+	for m in post: w._on(m[0], m[1])
+	ok(f._asked.is_empty(), "and the host is through with it"); s.emit = func(_m, _d, _p = 0): pass
+	for fac: Factory in [s.fac, w.fac]: var st := PackedByteArray(); Pattern.check(fac, s.techs, rows, to, st, 0, n); ok(st.count(Pattern.SAME) == n, "%s has all of it: %s" % ["the host" if fac == s.fac else "your side", st])
+	var flat := func(v: Vector3) -> Vector2: return Vector2(v.x, v.z)
+	for i in n:
+		var r: Array = rows[i]; if Pattern.layer(r[0]) >= 0: continue
+		var b: Factory.B = w.fac.at(to + Vector2i(r[1], r[2])); if b == null: continue
+		var is_: Transform3D = w.builds.transform_of(b) * hung[i][1]; var was: Transform3D = hung[i][0]; ok(flat.call(is_.origin).distance_to(flat.call(was.origin)) < 0.01 and range(3).all(func(j): return flat.call(is_.basis[j]).distance_to(flat.call(was.basis[j])) < 0.01), "%s stands as it hung: %s, %s" % [r[0], was, is_])
+	leave(w)
 ## A lamp takes the place of a tile of track, and leaves it there again: both at once, and back as it was if the host will not have it.
 func test_guess_lamp() -> void:
 	var w := world(true); await frames(2); var g := w.guess; var sim: Sim = Net.sim; var at := Vector2i(40, 40); var n := 0; for x in range(36, 45): n += 1; w.placed([4700 + n, "track", Vector2i(x, 40), 0, 60.0, "", ""], true)

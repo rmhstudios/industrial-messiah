@@ -27,23 +27,26 @@ static func make(args: Dictionary) -> Update:
 ## Whether this build can do it at all. Where not, the settings do not speak of it.
 static func able() -> bool: return Core.nat != null and OS.get_environment("SteamAppId") in ["", "0"] and file(OS.get_name(), Engine.get_architecture_name(), _single()) != ""
 static func _single() -> bool: return FileAccess.file_exists("res://native/bin/one")
-## What this build is called on the Releases page, see tools/ci/release.sh.
+## What this build ends in on the Releases page. In front of it stands the tag, see `called` and tools/ci/release.sh.
 static func file(system: String, chip: String, single: bool) -> String:
 	match system:
-		"Windows": return "IndustrialMessiah-windows.exe" if single else "IndustrialMessiah-windows.zip"
-		"Linux": return "IndustrialMessiah-linux.tar.gz" if chip == "x86_64" else ""
-		"macOS": return "IndustrialMessiah-macos.zip"
+		"Windows": return "windows.exe" if single else "windows.zip"
+		"Linux": return "linux.tar.gz" if chip == "x86_64" else ""
+		"macOS": return "macos.zip"
 	return ""
+static func called(tag: String, end: String) -> String: return "IndustrialMessiah-%s-%s" % [tag, end]
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; set_process(not staged); if staged: return
 	_here = Core.here; _mine = ClassDB.instantiate("NativeInstall"); _due = Time.get_ticks_msec() + 2000
 func _exit_tree() -> void: _halt()
 func _halt() -> void:
-	_stop = true; if _th: _th.wait_to_finish(); _th = null
+	_stop = true; if _th: _joined()
+## What the thread has started ends with it.
+func _joined() -> void: _th.wait_to_finish(); _th = null; _mine.end()
 func _process(_dt: float) -> void:
 	_slow = Net.online and (Net.sim == null or Net.sim.players.size() > (0 if Net.dedicated else 1)); var now := Time.get_ticks_msec()
-	if _th and not _th.is_alive(): _th.wait_to_finish(); _th = null
+	if _th and not _th.is_alive(): _joined()
 	var on: bool = server or Settings.v.update
 	if on != _on: _on = on; _stop = not on; _due = now + 2000; _clean = not on
 	if not on:   # nothing stays that would still take over
@@ -75,7 +78,13 @@ func _over(now: int) -> void:
 		if not _waits: _waits = true; print("UPDATE %s waits: another game runs from this folder" % version)
 		return
 	print("SERVER goes over to ", version); _halt(); Net.stop(false); if Settings._save_in >= 0.0: Settings._write()
-	Settings._disk.finish(); e = Core.again(); printerr("ERROR: ", e); get_tree().quit(1)
+	Settings._disk.finish(); e = Core.again(onward(Core.nat.args(), Net.save_name)); printerr("ERROR: ", e); get_tree().quit(1)
+
+## What a server goes over with: `--fresh` was meant for the first start, now it goes on with the world it has.
+static func onward(a: PackedStringArray, world: String) -> PackedStringArray:
+	var i := a.find("--fresh"); if i < 0 or i < a.find("--"): return a
+	a.remove_at(i); if i < a.size() and not a[i].begins_with("--"): a.remove_at(i)
+	return a + PackedStringArray(["--load", world])
 
 # ---------------------------------------------------------------- everything below runs in the thread
 ## Rust may only be called from the main thread, so this has it done there and waits. Null when somebody wants to quit.
@@ -104,7 +113,7 @@ func _look() -> void:
 	if was == "failed" or not _room(): _tell("byhand", rel.version); return
 	if not _there(func() -> bool: return _mine.take([b + "/lock"], true)): return   # another game is at it
 	var why := _bring(rel); if why == "": _tell("ready", rel.version); return
-	for f in ["ready", "ready.tmp", "new", "tried", "trial.log"]: wipe(b + "/" + f)
+	for f in ["ready", "ready.tmp", "new", "tried", "trial.log", "trial2.log"]: wipe(b + "/" + f)
 	_there(func() -> bool: _mine.leave(); return true); wipe(b + "/lock"); DirAccess.remove_absolute(b)   # the folder only if no part of a file waits in it
 	if _stop: return
 	if why.begins_with("!"): Core.note(Core.exe, rel.tag, "failed"); _tell("byhand", rel.version, why.trim_prefix("!"))
@@ -119,11 +128,11 @@ func _newest() -> Dictionary:
 	var b := PackedByteArray(); if _fetch(_feed if _feed else ASK, 0, Callable(), func(x: PackedByteArray) -> bool: b.append_array(x); return b.size() < 1 << 22) != 200: return {}
 	var r := pick(JSON.parse_string(b.get_string_from_utf8()), file(OS.get_name(), Engine.get_architecture_name(), _single()), Data.VERSION, _feed); return r if r else {none = true}
 ## What GitHub says of its newest version, as far as we can use it. Only a file from our own releases with a SHA-256 counts.
-static func pick(d: Variant, name_: String, mine: String, feed := "") -> Dictionary:
+static func pick(d: Variant, end: String, mine: String, feed := "") -> Dictionary:
 	if not d is Dictionary or d.get("draft") or d.get("prerelease") or not d.get("tag_name") is String or not d.get("assets") is Array: return {}
-	var tag: String = d.tag_name; var v := tag.trim_prefix("v"); if name_ == "" or not Core.newer(v, mine): return {}
+	var tag: String = d.tag_name; var v := tag.trim_prefix("v"); if end == "" or not Core.newer(v, mine): return {}
 	for a in d.assets:
-		if not a is Dictionary or a.get("name") != name_ or not a.get("browser_download_url") is String or not a.get("digest") is String or not a.get("size") is float: continue
+		if not a is Dictionary or a.get("name") != called(tag, end) or not a.get("browser_download_url") is String or not a.get("digest") is String or not a.get("size") is float: continue
 		var u: String = a.browser_download_url; var sha: String = a.digest.to_lower().trim_prefix("sha256:")
 		if not a.digest.begins_with("sha256:") or sha.length() != 64 or not sha.is_valid_hex_number() or a.size < 1.0 or a.size > 4e9: continue
 		if ours(u, feed): return {tag = tag, version = v, url = u, sha = sha, size = int(a.size)}
@@ -158,13 +167,14 @@ func _bring(rel: Dictionary) -> String:
 	wipe(part); var to := b + "/new/"; var files := names(DirAccess.get_files_at(to) + DirAccess.get_directories_at(to), _here.own, _single(), OS.get_name())
 	if files.is_empty(): _bad[rel.tag] = true; return "that is no game"
 	var x: String = to + files[0][0]; if OS.get_name() == "macOS": x += "/Contents/MacOS/"; x += "".join(DirAccess.get_files_at(x).slice(0, 1))
-	_run(x, ["--headless", "--log-file", b + "/trial.log", "--", "--trial", b + "/tried"], LIMIT); if _stop: return "stopped"
-	if not FileAccess.file_exists(b + "/tried"): DirAccess.remove_absolute("user://swift.try"); return "!%s does not run on this machine" % rel.version
+	_run(x, ["--headless", "--log-file", b + "/trial.log", "--", "--trial", b + "/tried"], LIMIT); if not FileAccess.file_exists(b + "/tried"): DirAccess.remove_absolute("user://swift.try")   # else the next start takes the low latency away
+	if _stop: return "stopped"
+	if not FileAccess.file_exists(b + "/tried"): return "!%s does not run on this machine" % rel.version
 	for f: Array in files: f.append(Core.weight(to + f[0]))
-	var e := _settle(b + "/new"); if e != "": return e
+	var e := _settle(b + "/new"); if e != "": _bad[rel.tag] = true; return e   # not again every hour
 	var f := FileAccess.open(b + "/ready.tmp", FileAccess.WRITE); if f == null: return "ready cannot be written"
 	f.store_string(JSON.stringify({version = rel.version, tag = rel.tag, by = Data.VERSION, own = _here.own, files = files})); f.close()
-	e = _settle(b + "/ready.tmp"); if e != "": return e
+	e = _settle(b + "/ready.tmp"); if e != "": _bad[rel.tag] = true; return e
 	DirAccess.rename_absolute(b + "/ready.tmp", b + "/ready"); _settle(b); return "" if Core.staged(_here) else "!the names here are too strange"
 
 ## Loads the file, from where an earlier try or an earlier start left off. Only one whose SHA-256 is right stays.
@@ -234,7 +244,7 @@ func _wait(c: HTTPClient, while_: Array) -> bool:
 ## The single exe is what was loaded. Everything else is unpacked by what the system has, only Windows gets it from us.
 func _unpack(part: String, to: String) -> String:
 	DirAccess.make_dir_recursive_absolute(to)
-	if _single(): return "" if DirAccess.rename_absolute(part, to + "/" + file("Windows", "", true)) == OK else "it cannot be put in its place"
+	if _single(): return "" if DirAccess.rename_absolute(part, to + "/IndustrialMessiah-windows.exe") == OK else "it cannot be put in its place"
 	match OS.get_name():
 		"Linux": return "" if _run("tar", ["xzf", part, "--no-same-owner", "-C", to]) == 0 else "tar could not unpack it"
 		"macOS": return "" if _run("ditto", ["-x", "-k", part, to]) == 0 else "ditto could not unpack it"
@@ -247,14 +257,12 @@ static func unzip(part: String, to: String, stop: Callable) -> String:
 		var x := z.read_file(n); var f := FileAccess.open(to + "/" + n, FileAccess.WRITE); if f == null or not f.store_buffer(x) or x.is_empty(): return n + " cannot be written"
 		f.flush(); var ok := f.get_error() == OK; f.close(); if not ok: return n + " cannot be written"
 	return ""
-## Its exit code, -1 if it did not start, took longer than `limit` seconds or had to be stopped.
+## Its exit code, -1 if it did not start, took longer than `limit` seconds or had to be stopped: then `_joined` ends it.
 func _run(program: String, args: PackedStringArray, limit := 600) -> int:
-	var id := OS.create_process(program, args); if id < 0: return -1
-	var e := Time.get_ticks_msec() + limit * 1000
-	while OS.is_process_running(id):
-		if _stop or Time.get_ticks_msec() > e: OS.kill(id); OS.delay_msec(50); OS.is_process_running(id); return -1   # asked once more, so that nothing is left of it
-		OS.delay_msec(20)
-	return OS.get_process_exit_code(id)
+	var why = _there(func() -> String: return _mine.start(program, args)); if why: print("UPDATE the system does not start %s: %s" % [program.get_file(), why])
+	if why != "": return -1
+	var e := Time.get_ticks_msec() + limit * 1000; while _there(func() -> bool: return _mine.runs()) and Time.get_ticks_msec() < e: _nap(0.05)
+	var r = _there(func() -> int: return _mine.end()); return -1 if r == null else r
 
 ## [name in the new version, name here] of every file, the program first and the .pck last, see Core.swap. The player may call the game what they like,
 ## and the .pck has to be called like it. [] if that is no game.

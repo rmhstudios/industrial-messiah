@@ -1142,7 +1142,7 @@ func test_features() -> void:
 	var more: Dictionary = P.MAP.more; var src: String = read.call("player") + read.call("hud")
 	ok(more.get("rt") == "talk" and more.get("b") == "tongue" and P.KEYS.get("talk") == "N" and P.KEYS.get("tongue") == "K", "the voices")
 	for a in more.values(): ok(more.values().count(a) == 1, "one button for %s" % a)
-	for m in P.MAP: for a in P.MAP[m].values(): ok(a in ["", "walk", "throttle", "climb", "descend", "rein"] or src.contains('\t"%s"' % a) or src.contains(', "%s"' % a), "somebody answers %s" % a)   # the five are read straight from sticks and triggers
+	for m in P.MAP: for a in P.MAP[m].values(): ok(a in ["", "walk", "throttle", "climb", "descend", "rein"] or src.contains('\t"%s"' % a) or src.contains(', "%s"' % a) or P.EXTRA.has(a), "somebody answers %s" % a)   # the five are read straight from sticks and triggers. Those of features come below
 	var single: Array = P.KEYS.values().filter(func(k): return k.length() == 1); for k in single: ok(single.count(k) == 1, "one thing on %s" % k)
 	var arms := RegEx.create_from_string("\\t(KEY_\\w+):").search_all(src).map(func(m): return m.get_string(1)); for k in arms: ok(arms.count(k) == 1 and k != "KEY_N", "player and hud do not both answer %s" % k)
 	# a key for a feature is one row, and there is one only while something answers it
@@ -3350,16 +3350,31 @@ func test_tablet_turn() -> void:
 	still(s, Vector2i(-40, 10)); ok(Pattern.take(s.fac, Rect2i(-41, 9, 3, 3)).rows.map(func(r): return r[0]).count("floor") == 4, "only what is wholly inside"); ok(not Pattern.take(s.fac, Rect2i(-35, 15, 1, 2)).rows, "half a chest is none"); ok(Pattern.take(s.fac, Rect2i(-40, 10, 3, 3)).rows.size() == 32, "walls on all four borders")
 	s.fac.add("shack", Vector2i(-20, 20), 0); s.fac.add("statue", Vector2i(-20, 28), 0); s.fac.add("wall", Vector2i(-24, 20), 0); ok(Pattern.take(s.fac, Rect2i(-25, 18, 20, 20)).rows.map(func(r): return r[0]) == ["wall"], "no cottage, no statue")
 	s.fac.set_recipe(s.fac.add("study", Vector2i(-24, 24), 0), Factory.GIFT); ok(Pattern.take(s.fac, Rect2i(-24, 24, 2, 2)).rows == [["study", 0, 0, 0, "", ""]], "a gift is not carved as one")
+func test_tablet_mirror() -> void:
+	var s := sim(); eden(s, Vector2i(10, 10)); var t := Pattern.take(s.fac, Rect2i(10, 10, 20, 14)); var m := Pattern.mirror(t); var by := func(q: Dictionary, k: String) -> Array: return q.rows.filter(func(r): return r[0] == k)
+	ok(Pattern.mirror(m) == t and m.rows.map(func(r): return r[0]) == t.rows.map(func(r): return r[0]), "twice is none, and the rows keep their order"); ok(by.call(m, "port")[0] == ["port", 19, 8, 2, "0", "ore_fe"] and by.call(m, "smelter")[0].slice(1, 4) == [14, 8, 2], "wellhouse and fire have changed sides")
+	var seen := []; for k in Pattern.WAYS: var u := Pattern.way(t, k); var z := Pattern.sound(u); ok(z[1] == 0 and z[0].rows.size() == t.rows.size() and u.size == (Vector2i(14, 20) if k & 1 else t.size), "way %d is whole" % k); ok(not rows_(u) in seen, "and like no other"); seen.append(rows_(u))
+	for k in Pattern.WAYS:   # what is mirrored on the ground is again one of the eight, whichever side changes
+		var u := Pattern.way(t, k); ok(seen[Pattern.flipped(k, true)] == rows_(Pattern.mirror(u)), "%d, left for right" % k); ok(seen[Pattern.flipped(k, false)] == rows_(Pattern.mirror(Pattern.turn(Pattern.turn(u)))), "%d, front for back" % k)
+		ok(seen[Pattern.turned(k, 1)] == rows_(Pattern.turn(u)) and Pattern.turned(Pattern.turned(k, 1), -1) == k, "%d turned, and back" % k)
+	var p := Sim.new(5); for r in Pattern.order(m.rows): p.fac.add(r[0], Vector2i(20, 20) + Vector2i(r[1], r[2]), r[3])
+	ok(p.fac.has_room() and p.fac.indoors(Vector2i(20, 20) + Vector2i(17, 2)), "the walls close the mirrored room"); ok(Pattern.take(p.fac, Rect2i(20, 20, 20, 14)).rows.size() == t.rows.size(), "and all of it is there")
+	# a mirrored line works like the one it was carved from
+	var q := crew_(["A"]); s = q[0]; eden(s, Vector2i(10, 10)); for i in 3: s.fac.add("turbine", Vector2i(-18, 10 + i * 3), 0)
+	for k in Data.ITEMS: s.storage[k] = 9000
+	s.request(1, "carve", ["Mill", Rect2i(10, 18, 10, 2)]); t = Pattern.take(s.fac, Rect2i(10, 18, 10, 2)); var to := {4: Vector2i(-40, 10), 5: Vector2i(-28, 10), 6: Vector2i(-40, 14), 7: Vector2i(-24, 10)}
+	for k in to: q[1].clear(); s.request(1, "tablet_lay", [1, to[k], k]); run(s, 0.5); ok(told_(q[1], "tablet_laid") == [["tablet_laid", [9, 0, 20.0, 1, [to[k], k]], 1]], "way %d is laid: %s" % [k, told_(q[1], "tablet_laid")])
+	run(s, 40); for k in to: var r: Array = by.call(Pattern.way(t, k), "crate")[0]; var chest: Factory.B = s.fac.at(to[k] + Vector2i(r[1], r[2])); ok(chest != null and chest.type == "crate" and chest.inv.get("plate", 0) > 5, "way %d smelts: %s" % [k, chest.inv if chest else {}])
 func test_tablet_order() -> void:
 	var s := sim(); eden(s, Vector2i(10, 10)); s.fac.add("floor", Vector2i(30, 10), 0); s.fac.add("crate", Vector2i(12, 20), 0); var t := Pattern.take(s.fac, Rect2i(10, 10, 21, 14)); t.rows.shuffle()
-	for i in 4:
+	for i in Pattern.WAYS:
 		var o := Pattern.order(t.rows); var been := {}; var bad := 0; ok(o.size() == t.rows.size(), "nothing is lost")
 		for r in o:
 			var p := Vector2i(r[1], r[2]); var edges := [Vector3i(p.x, p.y, 2), Vector3i(p.x, p.y, 3), Vector3i(p.x + 1, p.y, 2), Vector3i(p.x, p.y + 1, 3)]
 			if r[0] == "roof" and not edges.any(func(e): return been.has(e)) and not Factory.DIRS.any(func(d): return been.has(Vector3i(p.x + d.x, p.y + d.y, 1))): bad += 1
 			if r[0] in ["roof", "bed", "rack"] and not been.has(Vector3i(p.x, p.y, 0)): bad += 1
 			if Pattern.layer(r[0]) >= 0: been[Factory.key(r[0], p, r[3])] = true
-		ok(bad == 0, "%d pieces come too early" % bad); t = Pattern.turn(t)
+		ok(bad == 0, "%d pieces come too early" % bad); t = Pattern.mirror(t) if i == 3 else Pattern.turn(t)
 func ask_(s: Sim, rows: Array, to: Vector2i, step: int, real: Dictionary) -> PackedByteArray:
 	var b := PackedByteArray(); var i := 0
 	while i < rows.size(): i = Pattern.check(s.fac, s.techs, rows, to, b, i, step); ok(s.fac.shell == real, "nothing supposed stays")
@@ -3451,11 +3466,11 @@ func test_tablets() -> void:
 	s = crew_(["A"])[0]; t = s.parts.tablets; still(s, Vector2i(10, 10)); s.request(1, "carve", ["House", Rect2i(10, 10, 8, 8)]); var had := s.storage.duplicate(); var n0 := s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(-40, 10), 2]); run(s, 1.0)
 	ok(s.fac.all.size() == n0 * 2 - 1 and spent_(had, s) == price_(s.fac.all.values().slice(n0)), "paid to the plate: %s" % spent_(had, s)); ok(not s.beds.has("A"), "it is nobody's bed"); ok(s._cap == s.hub_cap() and s.fac.count.rack == 2, "the shelves count")
 	had = s.storage.duplicate(); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(13, 10), 0]); run(s, 1.0); var new := s.fac.all.values().slice(n0); ok(new.size() > 5 and new.size() < 35 and spent_(had, s) == price_(new), "over itself, three on: %d of 38, paid for as many" % new.size())
-	had = s.storage.duplicate(); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); s.request(1, "tablet_lay", [1, Vector2i(200, 10), 0]); s.request(1, "tablet_lay", [1, Vector2i(-40, 40), 4]); s.request(1, "tablet_lay", [2, Vector2i(-40, 40), 0]); s.request(1, "tablet_lay", []); s.request(1, "tablet_lay", ["1", 0, 0]); run(s, 1.0); ok(s.fac.all.size() == n0 and s.storage == had, "nothing to lay, too far, no such turn, no such tablet, nonsense")
+	had = s.storage.duplicate(); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(10, 10), 0]); s.request(1, "tablet_lay", [1, Vector2i(200, 10), 0]); s.request(1, "tablet_lay", [1, Vector2i(-40, 40), Pattern.WAYS]); s.request(1, "tablet_lay", [2, Vector2i(-40, 40), 0]); s.request(1, "tablet_lay", []); s.request(1, "tablet_lay", ["1", 0, 0]); run(s, 1.0); ok(s.fac.all.size() == n0 and s.storage == had, "nothing to lay, too far, no such way, no such tablet, nonsense")
 	q = crew_(["A"]); s = q[0]; said = q[1]; eden(s, Vector2i(10, 10)); s.request(1, "carve", ["All", Rect2i(10, 10, 20, 14)]); s.techs.erase("sorting"); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(-40, 10), 0]); run(s, 1.0); ok(s.fac.count.sorter == 1 and s.fac.count.tunnel == 2 and s.fac.all.size() == 2 * n0 - 1 - 3 and s.fac.indoors(Vector2i(-39, 11)), "what nobody learned is missing, the rest stands"); ok(told_(said, "tablet_laid")[0][1].slice(0, 3) == [n0 - 4, 3, 20.0], "and is counted: %s" % [told_(said, "tablet_laid")])
 	s.storage.wire = 0; s.storage.gear = 1; had = s.storage.duplicate(); n0 = s.fac.all.size(); s.request(1, "tablet_lay", [1, Vector2i(-40, 40), 0]); run(s, 0.1); ok(told_(said, "tablet_short") == [["tablet_short", [1, {wire = 8, gear = 1}, [Vector2i(-40, 40), 0]], 1]], "what is missing: %s" % [told_(said, "tablet_short")]); ok(s.fac.all.size() == n0 and s.storage.wire == 0 and s.storage.gear == 1 and s.storage.plate >= had.plate, "nothing paid, nothing built")
 	# whoever is refused hears of it, whatever the reason, or their light would hang on
-	s.storage.wire = 9000; s.storage.gear = 9000; said.clear(); var why := {far = [1, Vector2i(400, 10), 0], full = [1, Vector2i(10, 10), 0], turn = [1, Vector2i(-40, 40), 4], gone = [9, Vector2i(-40, 40), 1]}
+	s.storage.wire = 9000; s.storage.gear = 9000; said.clear(); var why := {far = [1, Vector2i(400, 10), 0], full = [1, Vector2i(10, 10), 0], turn = [1, Vector2i(-40, 40), Pattern.WAYS], gone = [9, Vector2i(-40, 40), 1]}
 	for k in why: s.request(1, "tablet_lay", why[k]); ok(told_(said, "tablet_short") == [["tablet_short", [why[k][0], {}, why[k].slice(1)], 1]], "refused and told, %s: %s" % [k, told_(said, "tablet_short")]); said.clear()
 	s.kill_player(s.players[1]); said.clear(); s.request(1, "tablet_lay", [1, Vector2i(-40, 40), 0]); ok(told_(said, "tablet_short").size() == 1 and s.parts.tablets.jobs.is_empty(), "the fallen, too")
 	# as much as there may be

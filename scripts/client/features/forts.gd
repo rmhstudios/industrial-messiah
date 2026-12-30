@@ -12,6 +12,7 @@ const LAMPS := 6         ## lights at most, on the lamps nearest to you
 const LOOSE := ["banner", "flags", "creeper", "reeds", "shrub", "lines"]   ## pieces nobody bumps into
 const LIT := ["lamp", "fire"]
 
+var _walls: NativeFort   ## those that stand, if nobody else on this machine knows them
 var forts := {}   ## field -> {field, house, at, up, t, pieces, near, far, fall, blocks, lamps, spoilt}
 var _lights: Array[OmniLight3D] = []; var _near: Array = []; var _look := 0.0; var _time := 0.0
 var _dyed := {}   ## house -> the cloth of its pieces
@@ -125,9 +126,12 @@ func _stand(f: Dictionary) -> void:
 	for n: MeshInstance3D in f.near + f.far: n.visible = true
 	for m: MultiMeshInstance3D in f.fall: m.visible = false
 	for b: Array in f.blocks: w.solid.lay(b[0], b[1], b[2], BLOCK, b[3])
+	if w.terrain.fort == null: _walls = NativeFort.new(); w.terrain.fort = _walls; var p := Forts.plans(); for n: int in p: _walls.plan(n, p[n])   # for blows. The host has its own already
+	if _walls: _walls.put(f.field, f.house, Vector2(f.at.x, f.at.z), Forts.heading(w.terrain, f.field), Data.HELD.fort.leash)
 ## The banner is cut. seen: somebody is near and watches it come down, else it is simply gone. Nothing is solid from now on.
 func _fell(f: Dictionary, seen: bool) -> void:
 	for b: Array in f.blocks: w.solid.drop_it(b[0])
+	if _walls: _walls.drop_(f.field)
 	for n: MeshInstance3D in f.near + f.far: n.visible = false
 	f.t = 0.0 if seen else FALL
 	for m: MultiMeshInstance3D in f.fall: m.visible = seen

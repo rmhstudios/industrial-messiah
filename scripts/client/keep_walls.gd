@@ -110,7 +110,7 @@ static func feet(ter: Terrain, p: Vector2) -> Vector3: var k := at(ter, p); retu
 static func between(ter: Terrain, a: Vector3, b: Vector3) -> bool:
 	var k := at(ter, a); if k == null: k = at(ter, b)
 	return k == null or k.sees(a + Vector3.UP * 1.2, b + Vector3.UP * 1.2)
-static func clear(ter: Terrain, from: Vector3, to: Vector2) -> bool: return ter.walls.is_empty() or between(ter, from, feet(ter, to))
+static func clear(ter: Terrain, from: Vector3, to: Vector2) -> bool: return (ter.fort == null or ter.fort.sees(Vector2(from.x, from.z), to)) and (ter.walls.is_empty() or between(ter, from, feet(ter, to)))
 ## Whoever flies comes to p with the velocity v: where they are let be. Lower than `CEILING` over a standing keep nobody flies: at its edge one is
 ## turned aside, and whoever comes down on it from above is held at that height. For the wheel of eyes, the cherub and birds.
 static func flier(ter: Terrain, p: Vector3, v: Vector3, dt: float) -> Vector3:

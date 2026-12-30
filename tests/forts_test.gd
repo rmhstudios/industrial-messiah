@@ -96,6 +96,8 @@ func test_fort_ground() -> void:
 	ok(s.fac.kept(at + out * (F.build - 0.5)) and not s.fac.kept(at + out * (F.build + 0.5)) and s.fac.kept(h.list[1].q.at + Vector2(Data.HELD.build - 0.5, 0)), "40 m for a fortress, 45 for squatters")
 	var spot := Vector2i(((at + out * 42.5) / Data.TILE).floor()); ok(s.fac.can_place("crate", spot) == "", "free: " + s.fac.can_place("crate", spot))
 	var b := s.fac.add("crate", spot, 0); run(s, 16.0); ok(not h.list[4].broken and h.fort.standing().has(4), "and it breaks nothing")
+	var o1 := Forts.at(45.0, 32.0); var o2 := Forts.at(45.0, 27.0); var outer := in_(s, 1, o1.x, o1.y); var inner := in_(s, 1, o2.x, o2.y)
+	ok(not KeepWalls.clear(s.terrain, s.terrain.at(outer), inner) and KeepWalls.clear(s.terrain, s.terrain.at(in_(s, 1, 0, -34)), in_(s, 1, 0, -26)), "no blow goes through a wall, but through a gate")
 	# broken: off for everybody at once, and a building between the two radii keeps it from being taken back
 	break_(s, 4); ok(h.list[4].broken and h.won(4) and not h.fort.standing().has(4) and h.sees(in_(s, 1, 0, -34), in_(s, 1, 0, 0)), "the fort is off")
 	h.list[4].empty = Data.HELD.back - 1.0; to_(s, at + Vector2(200, 0)); run(s, 16.0); ok(h.list[4].broken and h.list[4].empty == 0.0, "kept: somebody has built 42 m off")

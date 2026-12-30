@@ -80,7 +80,7 @@ class Line:
         return p, n if n.dot(p-s.c) > 0 else -n
 
 def half(z): return .56+.34*max(0, 1-z/2.6)**1.4 if z > 0 else .92
-def slab(M, P, a, b, H, lean, seed, low=(None, None), gap=(.0, .0), mats=('fawn', 'leather'), moss=True, hz=None):
+def slab(M, P, a, b, H, lean, seed, low=(None, None), gap=(.0, .0), mats=('fawn', 'ash'), moss=True, hz=None):
     """One piece of wall between two cracks, from a to b metres of the way. low: the height it crumbles down to at that end. gap: how wide the crack at that
     end gets on top. -> at(s, z, sd, o)."""
     hz = hz or half; g = random.Random(seed)
@@ -96,8 +96,7 @@ def slab(M, P, a, b, H, lean, seed, low=(None, None), gap=(.0, .0), mats=('fawn'
         n = max(2, round((b-a)/2.4))
         for i in range(n):
             x0, x1 = mix(a, b, i/n), mix(a, b, (i+1)/n); h = top((x0+x1)/2)
-            for z0, z1, m in ((DEEP, 1.9, mats[1]), (1.9, h, mats[0])):
-                if z1 > z0: brick(M, m, at_, x0+gap[0]*(i == 0)*.6, x1-gap[1]*(i == n-1)*.6, z0, z1)
+            brick(M, mats[0], at_, x0+gap[0]*(i == 0)*.6, x1-gap[1]*(i == n-1)*.6, DEEP, h)
         return at_
     z = 0.; rows = [(DEEP, 0.)]
     while z < 12.6: h = g.uniform(.56, .74); rows.append((z, z+h)); z += h
@@ -113,7 +112,7 @@ def slab(M, P, a, b, H, lean, seed, low=(None, None), gap=(.0, .0), mats=('fawn'
             if z0+.25 < top(mid):
                 foot = z1 < 1.6+.8*sin(mid*.7+seed) or g.random() < .10
                 if not (i > 2 and g.random() < .018):   # a few have fallen out
-                    brick(M, mats[1] if foot else mats[0], at_, x, e, z0, z1, .06 if i else .12, g.uniform(-.06, .06)+(g.random() < .06)*.09, g.uniform(-.025, .025))
+                    brick(M, mats[1] if foot else 'ash' if g.random() < .08 else mats[0], at_, x, e, z0, z1, .06 if i else .12, g.uniform(-.06, .06)+(g.random() < .06)*.09, g.uniform(-.025, .025))
                 if moss and i and z1+.05 >= top(mid) and g.random() < .55:
                     c = at_(mid, z1, 0); mossy(M, c, min(e-x, 1.5)*.52, int(mid*31)+i, (1, 1, .28), 'sepal')
             x = e
@@ -157,7 +156,7 @@ def run(M, K, slabs, seed, ends=(2.2, 2.2)):
         s = mix(a, b, g.uniform(.3, .7)); over(M, at_, s, H-.2+.55*sin(s*1.3+seed*31+i), seed*11+i, g.uniform(.38, .6), 1.8)
         s = mix(a, b, g.uniform(.2,.8)); n = P(s)[1]
         for k in range(5 if not FAR() else 0):   # sharpened boughs wedged in the crown of the wall, looking out
-            q = s+(k-2)*.55; h = H+.7*sin(q*1.1+seed*31+i)-1.0; stake(M, at_(q, h, 1, -.6), held(at_(q, h, 1, g.uniform(.5,1.1))+V(0,0,g.uniform(.9,1.9)), 32.6), .11, 'iris')
+            q = s+(k-2)*.55; h = H+.7*sin(q*1.1+seed*31+i)-1.0; stake(M, at_(q, h-.3, 1, -.8), held(at_(q, h, 1, g.uniform(.8,1.5))+V(0,0,g.uniform(1.2,2.6)), 32.6), .15, 'iris')
         if not FAR():
             for k in range(5):
                 s = mix(a+.4, b-.4, g.random()); sd = 1 if k % 3 else -1; p = at_(s, g.uniform(H-2.2, H-.7), sd, .06); n = P(s)[1]*sd; vine(M, p, g.uniform(1.8, 4.2), seed*100+i*10+k, n)
@@ -176,21 +175,21 @@ def cloths(M, at_, P, s, sd, z, w, l, seed):
 def euphrates_wall_east(M):
     """From the gate round to the first gap."""
     M.fine = 99; M.floor = .5
-    P, S = run(M, ((12.4,29.6),(27,26.6),(45,30.8),(58,26.8),(74,30.0),(90,30.3),(106,29.4)), [(1.1,9.4,.45), (.9,6.6,-.35), (1.2,9.8,.55), (.9,6.4,-.2), (1.0,8.6,.5)], 3, (None, 1.6))
+    P, S = run(M, ((12.4,29.6),(27,26.6),(45,30.8),(58,26.8),(74,30.0),(90,30.3),(104.5,29.6)), [(1.1,9.4,.45), (.9,6.6,-.35), (1.2,9.8,.55), (.9,6.4,-.2), (1.0,8.6,.5)], 3, (None, 1.6))
     for i, k, z in ((0,.62,7.2),(2,.4,7.6)): at_, a, b, H = S[i]; cloths(M, at_, P, mix(a,b,k), 1, z, 1.7, 4.6, i+2)
     at_, a, b, H = S[3]; cloths(M, at_, P, mix(a,b,.5), -1, 6.0, 1.4, 3.4, 9)
 @piece
 def euphrates_wall_back(M):
     """The long back of it."""
     M.fine = 99; M.floor = .5
-    P, S = run(M, ((121,29.6),(135,25.6),(151,30.4),(170,27.0),(188,30.8),(212,25.8),(234,29.6)), [(1.0,7.2,.3), (1.1,9.8,-.4), (.8,6.2,.5), (1.3,10.0,.5), (1.0,6.8,-.45), (1.1,8.8,.35), (.9,7.0,-.2)], 5, (1.6, 1.8))
+    P, S = run(M, ((123.5,29.6),(136,25.6),(151,30.4),(170,27.0),(188,30.8),(212,25.8),(232,29.6)), [(1.0,7.2,.3), (1.1,9.8,-.4), (.8,6.2,.5), (1.3,10.0,.5), (1.0,6.8,-.45), (1.1,8.8,.35), (.9,7.0,-.2)], 5, (1.6, 1.8))
     for i, k in ((1,.5),(3,.35),(5,.55)): at_, a, b, H = S[i]; cloths(M, at_, P, mix(a,b,k), -1, 6.8, 1.6, 4.2, i)
     at_, a, b, H = S[3]; cloths(M, at_, P, mix(a,b,.65), 1, 7.8, 1.9, 5.2, 4)
 @piece
 def euphrates_wall_west(M):
     """From the second gap round to the gate."""
     M.fine = 99; M.floor = .5
-    P, S = run(M, ((249,29.8),(270,30.3),(289,29.6),(303,25.8),(321,30.8),(334,26.8),(347.6,29.6)), [(1.0,7.4,.4), (1.1,9.9,.6), (.8,6.3,-.45), (1.2,9.3,.3), (.9,7.0,-.3)], 9, (1.8, None))
+    P, S = run(M, ((251.5,29.8),(270,30.3),(289,29.6),(303,25.8),(321,30.8),(334,26.8),(347.6,29.6)), [(1.0,7.4,.4), (1.1,9.9,.6), (.8,6.3,-.45), (1.2,9.3,.3), (.9,7.0,-.3)], 9, (1.8, None))
     for i, k, z in ((1,.45,7.8),(3,.55,7.3),(4,.6,6.6)): at_, a, b, H = S[i]; cloths(M, at_, P, mix(a,b,k), 1, z, 1.7, 4.4, i+6)
     at_, a, b, H = S[1]; cloths(M, at_, P, mix(a,b,.7), -1, 6.4, 1.3, 3.6, 2)
 
@@ -237,7 +236,7 @@ def euphrates_gate(M):
     for x, y, z, l in ((-2.55,1.9,7.4,3.0),(2.5,1.75,6.2,2.4),(-5.6,1.9,8.8,4.0),(5.7,1.7,7.6,3.6),(-.2,.9,6.6,1.5),(-3,-1.9,6.4,3.0),(3.2,-1.9,6.6,3.4)): vine(M, (x,y,z), l, int(x*9+40), (0, 1 if y > 0 else -1, 0))
     for x, y, z, r in ((-4.3,0,9.0,1.2),(4.0,.6,7.4,1.1),(-5.6,1.6,.2,.9),(5.4,-1.6,.2,.8),(3.0,1.8,.1,.6)): mossy(M, (x,y,z), r, int(z*7+x), (1,1,.5))
     for i in range(3 if not FAR() else 1):   # one more dead bough high out of the taller tower, the shape one knows the gate by
-        K = [V(-5.0,0,9.0), V(-5.8+i*.3,.3,11.2+i*.4), V(-4.6+i*1.1,.2+i*.3,12.8-i*.5)]; root(M, K, .22, .03, 60+i, 'pit', 3, 5)
+        K = [V(-5.0,0,9.0), V(-5.8+i*.3,.3,11.2+i*.4), V(-4.6+i*1.1,.2+i*.3,12.8-i*.5)]; root(M, K, .22, .03, 60+i, 'dusk', 3, 5)
 
 # ---------------------------------------------------------------- the tree
 T0 = V(6.0, -14.5, 0)   # where it stands, behind the banner
@@ -291,17 +290,17 @@ def euphrates_tree(M):
     D = [((1.0,0,9.0), [(4.5,-.8,12.0),(8.5,-.5,12.6),(11.5,-2.0,15.5),(15.0,-2.5,15.0)], .85), ((1.0,.4,11.5), [(3.5,1.5,16.0),(7.5,2.0,18.0),(9.0,3.5,22.0),(12.5,3.0,23.5)], .72),
          ((.6,-.2,12.5), [(2.8,-1.8,17.0),(3.0,-3.5,21.5),(5.5,-4.5,23.0),(5.0,-6.0,26.0)], .55), ((.9,.3,8.0), [(3.0,4.0,10.5),(6.0,6.5,11.0),(8.0,8.5,14.0)], .5)]
     for i, (s, K, r) in enumerate(D):
-        P = [Q(*s)]+[Q(*p) for p in K]; root(M, P, r, r*.12, i+71, 'pit', 2 if FAR() else 3, 8, .24)
+        P = [Q(*s)]+[Q(*p) for p in K]; root(M, P, r, r*.12, i+71, 'dusk', 2 if FAR() else 3, 8, .24)
         for j in range(1, len(P)-1):
             p = P[j]; d = (P[j+1]-P[j-1]).normalized(); side_ = V(-d.y, d.x, 0).normalized()*(1 if (i+j) % 2 else -1)
             a = p+side_*g.uniform(1.0,2.2)+d*.8+V(0,0,g.uniform(.6,2.2)); b = a+side_*g.uniform(.4,1.6)+d*g.uniform(.6,2.0)+V(0,0,g.uniform(-.6,2.0))
-            root(M, [p, a, b], r*.34*(1-j*.14), .03, i*11+j, 'pit', 3, 5)
+            root(M, [p, a, b], r*.34*(1-j*.14), .03, i*11+j, 'dusk', 3, 5)
             if not FAR():
-                c = a.lerp(b, .3)+V(g.uniform(-1,1), g.uniform(-1,1), g.uniform(.5,2.0)); root(M, [a, a.lerp(c,.5)+V(0,0,.5), c], r*.14, .02, i*13+j, 'pit', 2, 4)
+                c = a.lerp(b, .3)+V(g.uniform(-1,1), g.uniform(-1,1), g.uniform(.5,2.0)); root(M, [a, a.lerp(c,.5)+V(0,0,.5), c], r*.14, .02, i*13+j, 'dusk', 2, 4)
                 if (i+j) % 2: vine(M, a, g.uniform(2.0, 4.5), i*7+j, (0,0,0))
         if not FAR():
             e = P[-1]
-            for k in range(3): a = e+V(g.uniform(-.2,1.8), g.uniform(-1.6,1.6), g.uniform(-1.0,1.8)); root(M, [P[-2].lerp(e,.7), e.lerp(a,.5)+V(0,0,.4), a], .09, .015, i*19+k, 'pit', 2, 4)
+            for k in range(3): a = e+V(g.uniform(-.2,1.8), g.uniform(-1.6,1.6), g.uniform(-1.0,1.8)); root(M, [P[-2].lerp(e,.7), e.lerp(a,.5)+V(0,0,.4), a], .09, .015, i*19+k, 'dusk', 2, 4)
     # one great root leaps the yard to the wall on the right and one to the left: both over the head of a giant
     for i, (deg, r_) in enumerate(((132, 29.0), (222, 29.0))):
         e = at(deg, r_); a = Q(0,0,8.5); m = a.lerp(e, .5); s = 1 if i == 0 else -1
@@ -450,9 +449,9 @@ def euphrates_rubble(M):
     M.fine = 99; M.floor = .5; g = random.Random(17)
     for i in range(7 if FAR() else 22):
         x, y = g.uniform(-1.6,1.6), g.uniform(-1.0,1.0); a = g.uniform(0,tau); s = g.uniform(.3,.75)*(1.4 if FAR() else 1); e = V(cos(a), sin(a), g.uniform(-.25,.25)); n = V(-sin(a), cos(a), g.uniform(-.2,.2))
-        hew(M, 'fawn' if i % 3 else 'leather', [(V(x,y,-.25), e*s*.6, n*s*.36), (V(x+g.uniform(-.1,.1),y,g.uniform(.08,.25)), e*s*.55, n*s*.33)], i, .025, .12, True)
-    for i in range(0 if FAR() else 26): cobble(M, 'leather', (g.uniform(-2.8,2.8), g.uniform(-1.4,1.4), .03), g.uniform(.07,.18), i+50, sub=1)
-    for i in range(3 if FAR() else 7): mossy(M, (g.uniform(-2,2), g.uniform(-1,1), .05), g.uniform(.3,.6), i+9, (1,1,.3), 'sepal')
+        hew(M, 'fawn' if i % 3 else 'ash', [(V(x,y,-.25), e*s*.6, n*s*.36), (V(x+g.uniform(-.1,.1),y,g.uniform(.05,.18)), e*s*.55, n*s*.33)], i, .025, .12, True)
+    for i in range(0 if FAR() else 26): cobble(M, 'ash', (g.uniform(-2.8,2.8), g.uniform(-1.4,1.4), .03), g.uniform(.07,.18), i+50, sub=1)
+    for i in range(3 if FAR() else 7): mossy(M, (g.uniform(-2,2), g.uniform(-1,1), 0), g.uniform(.3,.6), i+9, (1,1,.2), 'sepal')
 
 # ---------------------------------------------------------------- what the house has put there
 @piece
@@ -556,8 +555,8 @@ def euphrates_flags(M):
         hew(M, 'ash', [(V(x,y,-.1), V(a,.04*sin(i*3),0), V(0,b,0)), (V(x,y,.045), V(a*.93,.04*sin(i*3),0), V(0,b*.93,0))], i+1, .03, .12, True)
 
 # what is only a detail takes the material of what it is on: every material is a draw
-FOLD = dict(euphrates_gate={'quilt':'fawn','stem':'laurel'}, euphrates_wall_east={}, euphrates_tree={}, euphrates_hall={'russet':'fawn','leather':'twig'}, euphrates_hall_small={'russet':'fawn','leather':'twig'},
-    euphrates_pillar_fallen={'stem':'laurel'}, euphrates_perch={}, euphrates_standard={'quilt':'twig','ash':'twig'}, euphrates_boat={'tawny':'fawn'}, euphrates_wares={'dark':'twig','quilt':'twig','tawny':'russet'},
+FOLD = dict(euphrates_gate={'quilt':'fawn','stem':'laurel','leather':'iris','twig':'iris'}, euphrates_wall_east={'stem':'sepal','leather':'iris'}, euphrates_wall_back={'stem':'sepal','leather':'iris'}, euphrates_wall_west={'stem':'sepal','leather':'iris'}, euphrates_tree={'stem':'bough','laurel':'bough'}, euphrates_hall={'russet':'fawn','leather':'twig'}, euphrates_hall_small={'russet':'fawn','leather':'twig'},
+    euphrates_pillar_fallen={'stem':'laurel'}, euphrates_perch={'leather':'fawn'}, euphrates_standard={'quilt':'twig','ash':'twig'}, euphrates_boat={'tawny':'fawn'}, euphrates_wares={'dark':'twig','quilt':'twig','tawny':'russet'},
     euphrates_creeper={}, euphrates_channel={'stem':'laurel'}, euphrates_stakes={'quilt':'fawn'}, euphrates_thorns={})
 
 if __name__ == '__main__':

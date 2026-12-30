@@ -58,7 +58,7 @@ static func _gihon() -> Array:
 	for q: Array in [[-40.0, 26.6, 90.0], [-119.0, 14.6, 90.0], [39.0, 15.2, 90.0], [159.0, 27.0, 90.0]]: _ring(l, "forts/gihon_wares", q[0], q[1], q[2])   # behind the hangings
 	for q: Array in [[-18.0, -13.5], [-3.0, -18.5], [13.5, -13.0], [19.0, 13.5], [-21.0, 13.0], [9.0, 4.0], [-9.5, 9.5], [3.0, 23.0], [-6.0, 14.0], [-15.0, -23.0], [18.0, -20.0]]:
 		l.append(["forts/euphrates_creeper", q[0], q[1], q[0] * 29.0 + q[1] * 11.0])
-	for q: Array in [[-23.0, 11.0], [22.0, 17.0], [-20.0, -19.0], [2.5, 26.0]]: l.append(["forts/euphrates_reeds", q[0], q[1], q[0] * 37.0])
+	for q: Array in [[-13.0, 24.0], [22.0, 17.0], [-20.0, -19.0], [2.5, 26.0]]: l.append(["forts/euphrates_reeds", q[0], q[1], q[0] * 37.0])
 	# the worn way: in at the front, round both sides, in at the back
 	for i in 6: l.append(["forts/gihon_flags", (i % 2) * 0.5 - 0.25, -28.0 + i * 2.1, 0.0])
 	for i in range(-15, 16): if i: _ring(l, "forts/gihon_flags", i * 11.0, 18.6 + 1.3 * sin(i * 2.3), i * 37.0)
@@ -79,15 +79,15 @@ static func _euphrates() -> Array:
 			["pillar", 7.5, -22.0, 0.0], ["pillar", 10.5, -5.5, 70.0], ["pillar", -10.8, -5.0, 200.0], ["pillar", -12.3, 7.0, 130.0],
 			["boat", -13.5, 21.0, 40.0], ["wares", 21.5, -12.0, 120.0], ["wares", -9.0, -20.5, 40.0], ["wares", 11.0, 23.5, 200.0], ["wares", -22.0, -11.5, 250.0]]:
 		l.append(["forts/euphrates_" + q[0], q[1], q[2], q[3]])
-	for q: Array in [[9.0, 25.6], [-13.0, 25.0], [112.0, 26.0], [242.0, 26.2]]: _ring(l, "forts/euphrates_fire", q[0], q[1])
+	for q: Array in [[9.0, 25.6], [-13.0, 25.0], [97.0, 28.0], [220.0, 26.0]]: _ring(l, "forts/euphrates_fire", q[0], q[1])
 	for q: Array in [[8.0, 9.0], [-52.0, 8.0], [50.0, 26.5], [130.0, 24.5], [228.0, 25.0], [-55.0, 26.5]]: _ring(l, "forts/euphrates_standard", q[0], q[1], 180.0 if q[1] > 10.0 else 0.0)
-	for q: Array in [[103.0, 29.5], [123.0, 30.0], [231.0, 29.8], [251.5, 29.6]]: _ring(l, "forts/euphrates_rubble", q[0], q[1], 90.0)   # the gaps
+	for q: Array in [[102.0, 30.0], [126.0, 30.0], [229.0, 29.8], [254.0, 29.6]]: _ring(l, "forts/euphrates_rubble", q[0], q[1], 90.0)   # the gaps
 	for a: float in [17.0, -17.0, 40.0, -38.0, 60.0, 130.0, -132.0, 146.0, 172.0, -166.0]: _ring(l, "forts/euphrates_stakes", a, 31.4)
 	for a: float in [28.0, -36.0, 62.0, -72.0, 96.0, -99.0, 144.0, -148.0, 188.0]: _ring(l, "forts/euphrates_thorns", a, 30.9)
 	for q: Array in [[-8.9, -12.0], [-11.8, 10.5], [-6.4, -20.5], [-11.0, 20.5], [-6.4, 20.0], [-10.4, -3.0], [-6.0, 4.5]]: l.append(["forts/euphrates_reeds", q[0], q[1], q[0] * 37.0])
 	for q: Array in [[-18.0, -13.5], [-3.0, -18.5], [13.5, -13.0], [19.0, 13.5], [-21.0, 13.0], [9.0, 4.0], [-9.5, 9.5], [3.0, 23.0], [-6.0, 14.0], [-15.0, -23.0], [18.0, -20.0]]:
 		l.append(["forts/euphrates_creeper", q[0], q[1], q[0] * 29.0 + q[1] * 11.0])
-	for q: Array in [[-23.0, 11.0], [22.0, 17.0], [-20.0, -19.0], [2.5, 26.0]]: l.append(["forts/euphrates_reeds", q[0], q[1], q[0] * 37.0])
+	for q: Array in [[-13.0, 24.0], [22.0, 17.0], [-20.0, -19.0], [2.5, 26.0]]: l.append(["forts/euphrates_reeds", q[0], q[1], q[0] * 37.0])
 	# the worn way: in at the gate and on to the banner, and in at the gaps
 	for i in 12: l.append(["forts/euphrates_flags", 0.5 * sin(i * 2.1), -26.5 + i * 1.85, i * 47.0])
 	for a: float in [113.0, 241.5]:
@@ -102,7 +102,7 @@ static func stands(ter: Terrain, field: int) -> Array:
 ## Where guards stand, in the fortress's own frame.
 static func posts(house: int) -> Array:
 	if house == 3:
-		return [[-2.9, -24.6], [2.1, -24.1], [21.4, -9.4], [-19.6, -12.1], [12.6, -16.9], [19.6, 11.9], [-14.6, 11.4], [-16.6, -13.1], [18.4, -18.1],
+		return [[-2.9, -24.6], [2.1, -24.1], [21.4, -9.4], [-19.0, -11.4], [12.6, -16.9], [19.6, 11.9], [-14.6, 11.4], [-16.6, -13.1], [18.4, -18.1],
 			[-4.1, 19.4], [14.4, 10.9], [5.9, 1.4], [-4.1, -6.1], [-0.1, 6.4]].map(func(q: Array) -> Vector2: return Vector2(q[0], q[1]))
 	if house != 1: return []
 	return [[-3.0, -24.8], [3.0, -24.8], [16.1, -13.5], [-18.0, -16.0], [-16.9, 14.1], [21.3, 5.7], [-8.0, 20.0], [12.0, 18.5],

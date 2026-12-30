@@ -85,7 +85,7 @@ func _breathe(dt: float) -> void:
 	var on := _rested < 0.4; breath.modulate.a = move_toward(breath.modulate.a, float(on), dt * (8.0 if on else 1.6)) if p.stands() and not (p.dead or p.vehicle or p.worm or p.within) else 0.0; var name_: Control = w.feature("beasts").plate; breath.visible = breath.modulate.a > 0.0 and not (name_.visible and name_.get_global_rect().intersects(breath.get_global_rect())); if not breath.visible: return   # a large interface on a small screen has no room for all
 	var x := sin(_gasp * 26.0) * 5.0 * _gasp; breath.offset_left = x; breath.offset_right = x; breath.offset_bottom = vit.position.y + 2.0 - main.size.y if vit.visible else 8.0; r_breath.color = UI.BONE.lerp(UI.BAD, minf(_gasp * 2.0, 1.0))
 ## A dash was asked for, and only breath is missing. Heard by itself: whether the player hears the same key before or after does not matter.
-func _gasps() -> void: var p := w.player; if p.able() and p.stands() and not p.idle() and not p.guide.is_valid() and not p.launched and not p._over and p.dodge_t <= 0.0 and p.gait.breaths() < 1.0 and not p.heavy(): _gasp = 1.0
+func _gasps() -> void: var p := w.player; if (p.able() or p.dives()) and p.stands() and not p.idle() and not p.guide.is_valid() and not p.launched and not p._over and p.dodge_t <= 0.0 and p.gait.breaths() < 1.0 and not p.heavy(): _gasp = 1.0
 func _state(first := false) -> void:
 	var s := w.st; rank.text = "%s   ·   next in %s" % [Data.title(s.level, s.ext, s.reserve), Data.fmt(maxf(1.0, ceilf(Data.climb(s.level, s.ext, s.reserve)[1] - s.ext)))]
 	if first: shown_credits = s.credits; shown_ext = s.ext
@@ -241,6 +241,7 @@ func _hint() -> void:
 	elif p.vehicle: var e: Dictionary = w.ents.view.get(p.vehicle, {}); t = ("{dig} %s     %s%s{use} get out\nHopper %d / %d" % ["stop digging" if p.dig else "dig", "{auto} autopilot     " if w.st.techs.has("autopilot") else "", "{lifter} cherub     " if Data.GIANTS.has(e.sub) else "", e.get("hopper", 0), _harv(e).cap] if e.get("kind", "") == "harvester" else "{throttle} throttle     {climb} climb     {descend} descend     {use} land and get out")
 	elif p.worm: t = RIDING
 	elif p.aboard() and not p.decked(): t = "{use} step off     {stores} the hold" if w.feature("flood").sits() else "{use} get off"
+	elif p.dives(): t = "{sneak} dive     {jump} %s     {roll} dash" % ("rise" if p.gait.dived() else "leap")
 	elif p.weapon == 1: t = "{hit} cut     hold {hit} slow blade     {guard} guard     {roll} dash     {swap} put away"
 	elif not at_step("sift"): t = "{walk} walk     {run} run     {jump} jump"
 	else:

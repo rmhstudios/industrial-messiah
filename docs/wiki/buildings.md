@@ -117,6 +117,7 @@ How they work together: [Factory](factory.md) and [Chariots](chariots.md).
 | <img src="../../assets/icons/crate.png" width="48" alt=""> | **Treasure chest** | 2×2 | 20 iron plate |  | 200 |  | Holds 400 items. |
 | <img src="../../assets/icons/port.png" width="48" alt=""> | **Wellhouse** | 1×1 | 10 iron plate, 2 gearset |  | 80 |  | Puts one chosen item from your stores onto streams. |
 | <img src="../../assets/icons/silo.png" width="48" alt=""> | **Granary** | 3×3 | 60 iron plate, 10 gearset |  | 500 | [Granaries](research.md), 2 | +1500 company storage for every item. |
+| <img src="../../assets/icons/cord.png" width="48" alt=""> | **Scarlet cord** | 1×1 | 6 iron plate, 4 copper wire |  | 80 |  | Ties itself to the nearest one within 80 m. |
 | <img src="../../assets/icons/track.png" width="48" alt=""> | **Golden track** | 1×1 | 1 fireforged steel, 1 iron plate |  | 60 | [Chariots of fire](research.md), 6 | That is for 2 tiles. Tracks that touch join. |
 | <img src="../../assets/icons/beacon.png" width="48" alt=""> | **Signal lamp** | 1×1 | 2 iron plate, 2 copper wire |  | 60 | [Chariots of fire](research.md), 6 | Between two lamps there is room for one chariot. Two pass each other only where a loop or a siding lets them. |
 | <img src="../../assets/icons/stop.png" width="48" alt=""> | **Chariot stop** | 4×4 | 40 iron plate, 10 fireforged steel |  | 400 | [Chariots of fire](research.md), 6 | Its front faces the track. Streams come in on the left and go out on the right, 300 items a minute each. |

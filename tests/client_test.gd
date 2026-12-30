@@ -555,7 +555,7 @@ func test_flood_swim() -> void:
 	ok(w.pool.nat.deep(p.pos).x > 2.0 and absf(w.pool.nat.deep(p.pos).y - w.fac.water) < 0.1, "the water round you knows too: %s" % w.pool.nat.deep(p.pos)); var press := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down; Input.parse_input_event(e)
 	p.command("jump"); p.command("roll"); p.set_build("crate"); p.command("remove"); await frames(3); ok(p.vel.y < 1.0 and p.dodge_t == 0.0 and p.build == "" and not p.removing and not p.hands(), "no jump, no tool")
 	var from := p.p2(); for k in [KEY_W, KEY_SHIFT]: press.call(k, true)
-	await seconds(2.0); ok(p.ground_speed > 2.2 and p.ground_speed <= Data.FLOOD.stroke + 0.01 and p.p2().distance_to(from) > 3.0, "slowly: %.2f" % p.ground_speed); for k in [KEY_W, KEY_SHIFT]: press.call(k, false)
+	await seconds(2.0); ok(p.ground_speed > 2.2 and p.ground_speed <= Data.SWIM.run + 0.01 and p.p2().distance_to(from) > 3.0, "slowly: %.2f" % p.ground_speed); for k in [KEY_W, KEY_SHIFT]: press.call(k, false)
 	p.pos = w.terrain.at(bank); await seconds(0.3); ok(not p.swims and p.pos.y > w.fac.water - Data.FLOOD.stand and p.hands(), "it wades near the bank"); p.fling(Vector3(0, 9, 0), w.terrain.at(low) + Vector3.UP * 6.0); ok(await until.call(func(): return p.swims and not p.tumbling, 5.0) and p.pos.y > w.fac.water - 2.0, "flung into it you do not hit the ground")
 	p.pos = w.terrain.at(low); p.dead = true; await frames(4); var me: Dictionary = w.ents.people[w.my_id]; ok(me.act == Figures.FLOAT and absf(me.at.y - w.fac.water) < 0.2, "who falls floats where friends see them: %.2f" % (me.at.y - w.fac.water)); p.dead = false
 	# what drives stands in it, and lets you out at the top
@@ -569,6 +569,16 @@ func test_flood_swim() -> void:
 		var x: Transform3D; for i in 40: x = w.ents.worms.step(id, "roam", i * 0.05, low, 0.0, 1.0, 0.05)
 		w.ents.worms.forget(id); return [r[4], x.origin.y]
 	var after: Array = goes.call(987654); w.ents.ride.sea(-INF); w.ents.worms.sea(-INF); var plain: Array = goes.call(987654); ok(absf(after[0] - plain[0]) < 0.01, "a wheel of eyes comes down to the grass again: %.2f, not %.2f" % [plain[0], after[0]]); ok(absf(after[1] - plain[1]) < 0.01, "and a serpent goes through the ground: %.2f, not %.2f" % [plain[1], after[1]]); leave(w)
+## In a lake one dives: what is said about it, what is drawn of you there, and where you are put when you fall or get out of a seat over it.
+func test_swim_lake() -> void:
+	var w := world(); await frames(3); var p := w.player; var y: float = w.garden.level; var low := Vector2.INF; Net.sim.worm_cd = 1e9
+	for i in 60000: var q := Vector2.from_angle(i * 2.4) * (60.0 + sqrt(i) * 3.0); if w.garden.nat.round(q, 0.3) == q and y - w.terrain.height(q.x, q.y) > 4.0 and range(8).all(func(k): var o: Vector2 = q + Vector2.from_angle(k * 0.8) * 7.0; return y - w.terrain.height(o.x, o.y) > 2.5): low = q; break
+	ok(low != Vector2.INF, "a lake"); var press := func(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down; Input.parse_input_event(e)
+	p.first_person = true; p.weapon = 1; p.pos = w.terrain.at(low); p.vel = Vector3.ZERO; p.control = true; await seconds(2.5); ok(p.swims and absf(p.pos.y - y + Data.SWIM.eyes) < 0.05 and p.cam.global_position.y > y + 0.1, "up from the bed: %.2f" % (p.pos.y - y)); p.set_build("crate"); ok(p.build == "" and not p.hands(), "no tool")
+	w.hud._hint(); ok(w.hud.hint.text.contains("{sneak} dive") and w.hud.hint.text.contains("leap"), "it says how: %s" % w.hud.hint.text); var me: Dictionary = w.ents.people[w.my_id]; press.call(KEY_CTRL, true); await seconds(1.0); press.call(KEY_CTRL, false)
+	ok(me.act == Figures.SWIM and me.at.y < y - 3.0 and p.cam.global_position.y < y - 1.0, "below: %.2f, the eye %.2f" % [me.at.y - y, p.cam.global_position.y - y]); w.hud._hint(); ok(w.hud.hint.text.contains("rise"), "and up: %s" % w.hud.hint.text); ok(not p._loud(), "unheard")
+	p.dead = true; await frames(4); ok(me.act == Figures.FLOAT and absf(me.at.y - y) < 0.2, "who falls floats where friends see them: %.2f" % (me.at.y - y)); p.dead = false
+	var s: Sim = Net.sim; ok(absf(y - s.ground(w.terrain.at(low)).y - Data.FLOOD.swim) < 0.01, "for the host, too"); p.enter(0, low, 0.0); ok(p.pos.y > y - 1.3, "nobody gets out onto the bed: %.2f" % (p.pos.y - y)); leave(w)
 ## The table, the ark one climbs aboard, and its window. What you do shows before the host has said anything.
 func test_flood_ark() -> void:
 	var w := world(true); await frames(3); var s: Sim = Net.sim; var p := w.player; var f := w.feature("flood"); s.worm_cd = 1e9; s.finished = true; s.rules.plagues = false; var b := s.join(2, "Benjamin"); w.stat(2); for i in 90: if f._table == null: await frames(1)
@@ -1002,7 +1012,8 @@ func climb_(h: Array, to: Array, next: Callable, most: int, by := 0.025) -> Stri
 	if n >= most: return "not down: %s, gap %.1f" % [f.q, f._gap()]
 	for i in roundi(0.3 / by): await next.call()
 	key_(KEY_W, false); if p.on or h[4].on: return "up again"
-	return "" if jump < 0.2 and deep < 0.6 and absf(p.pos.y - w.terrain.height(p.pos.x, p.pos.z)) < 0.3 else "jump %.2f, %.2f under the ground, at last %.2f over it" % [jump, deep, p.pos.y - w.terrain.height(p.pos.x, p.pos.z)]
+	var foot := clampf(p.pos.y, w.terrain.height(p.pos.x, p.pos.z), maxf(w.terrain.height(p.pos.x, p.pos.z), p.water() - Data.SWIM.eyes))   # from the bed of a lake one comes up
+	return "" if jump < 0.2 and deep < 0.6 and absf(p.pos.y - foot) < 0.3 else "jump %.2f, %.2f under the ground, at last %.2f over it" % [jump, deep, p.pos.y - w.terrain.height(p.pos.x, p.pos.z)]
 ## Wherever it can stand, on the plateau and in the fields, one walks up from the ground and down to it. 240 places, as fast as the machine counts.
 func test_deck_ladder_all() -> void:
 	var h: Array = await hull_(); var w: World = h[0]; var p: Player = h[3]; w.set_process(false); w.player.set_process(false); w.ents.set_process(false); var bad := []; var far := [0, 0]; key_(KEY_W, false); await frames(1)

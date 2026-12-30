@@ -1,4 +1,4 @@
-<!-- from: scripts/client/player.gd native/src/gait.rs Data.GAIT -->
+<!-- from: scripts/client/player.gd native/src/gait.rs Data.GAIT Data.SWIM -->
 # Moving fast
 
 Walking is 4.6 m/s, running 8.2 m/s. Everything above that you win by how you move, and there is no limit to it. What you win you keep until your feet stay on the ground, or until you hit something.
@@ -9,7 +9,7 @@ Walking is 4.6 m/s, running 8.2 m/s. Everything above that you win by how you mo
 2. Press Space again as you land: at most 0.10 s before your feet touch, or 0.06 s after. Then you lose no speed. Holding Space does nothing, each hop is a press of its own.
 3. In the air hold **A** or **D**, let go of W, and turn the view to the same side. A good turn wins about 1 m/s.
 
-W in the air wins nothing. S brakes. If you jump too late or stay down, the ground takes the extra speed off within a second. Water deeper than 0.25 m ends it at once.
+W in the air wins nothing. S brakes. If you jump too late or stay down, the ground takes the extra speed off within a second. Wading in more than 0.25 m of water ends it at once. In [deep water](#swimming) you keep it longer.
 
 ## Dash
 
@@ -42,8 +42,23 @@ After that you need another wall, or the ground: the same one does not hold you 
 
 Jump at anything between 0.55 and 2.4 m high and you climb onto it, with the speed you had. In the air hold Space towards the edge. The top needs room for you.
 
+## Swimming
+
+Where the water is deeper than 1.25 m you swim. Nobody drowns.
+
+- **On top** you swim at 3.6 m/s, and at 5 m/s with **Shift**. Speed you bring along wears off slowly, so a dash, a slide or a leap from a cord carries you far out. A river takes you along.
+- **Ctrl** dives, **Space** brings you up. Under water you swim where you look, up and down as well. Without a key you slowly rise.
+- **Space at the surface** leaps out of the water with the speed you have. Rise with Shift held and you shoot out by yourself.
+- **Alt** dashes in the water too, for one of the same three breaths. Under water it goes where you look.
+- **Falling in** does no harm. The faster you fall, the deeper you go under.
+- **Getting out:** swim to a shallow bank and you stand up. At an edge up to about 1.2 m over the water, swim towards it and press Space.
+
+Your hands are busy: no sword, tool or building. You can still take hold of a [scarlet cord](scarlet-cords.md) and pick up a friend who has fallen. Whoever falls in deep water floats at the top.
+
+In the [flood](flood.md) you stay on top: no diving, leaping or dashing.
+
 ## When you cannot
 
-You only walk, jump and climb while both your hands are full, while a friend holds you, below 25 water, and under the curse *Sweat of thy face*.
+You only walk, jump and climb while both your hands are full, while a friend holds you, below 25 water, and under the curse *Sweat of thy face*. In the water you then stay on top and swim at 3.6 m/s.
 
-[Serpents](serpents.md) hear every fast foot on open ground, also between two hops and in a slide. They do not hear you on a wall, on a steep slope or on a [scarlet cord](scarlet-cords.md).
+[Serpents](serpents.md) hear every fast foot on open ground, also between two hops and in a slide. They do not hear you on a wall, on a steep slope, on a [scarlet cord](scarlet-cords.md) or while you swim.

@@ -17,6 +17,8 @@ A writing is a second recipe for something you make already. It takes other good
 - A [tablet](tablets.md) carved with a writing you do not know is laid with the usual recipe.
 - Under the covenant *Swords into plowshares* you learn all of them at the scriptorium, for talents and goods, from the rank shown above. So you do if your charter for a field is older than its stronghold.
 
+![The Research window with the writings under it: what each takes and gives, its price, and those that open at a later rank](img/writings.jpg)
+
 ## All writings
 
 <!-- data:writings -->

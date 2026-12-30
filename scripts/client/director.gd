@@ -1626,15 +1626,15 @@ func _ui() -> void:
 			if q in ["crafter", "port", "living", "withered"]:
 				for b in w.fac.machines: if b.type == {crafter = "assembler", port = "port"}.get(q, "smelter"): h.machine = b
 				h.open("machine")
-			elif q == "refiner":   # the usual recipe and the written one side by side
-				s.techs.hunt_feed = true; if not "hunt_feed" in w.st.techs: w.st.techs.append("hunt_feed")
-				for b in w.fac.machines: if b.type == "refinery": h.machine = b
+			elif q == "refiner":   # a refiner's fire: the usual recipes, the written ones, and under one the usual way elsewhere
+				for id in ["cast_gear", "iron_wire"]: s.techs[id] = true; if not id in w.st.techs: w.st.techs.append(id)
+				for b in w.fac.machines: if b.type == "smelter": h.machine = b
 				h.open("machine")
-			elif q == "writings":   # what the scriptorium teaches under Swords into plowshares, the last of them not yet for this rank
-				w.feature("writings").study = Writings.ids().filter(func(id): return not w.st.techs.has(id)); var was: int = w.st.level; w.st.level = 5; h.open("research")
+			elif q == "writings":   # what the scriptorium teaches under Swords into plowshares, the last of them not yet for this rank. The host says so itself, or its next word takes them away again
+				var was := [s.covenant, w.st.level]; s.covenant = "swords"; w.st.level = 5; w.feature("writings").state(s.parts.writings.state()); h.open("research")
 				for frame in 30: await get_tree().process_frame
-				for l: Label in h.win.find_children("*", "Label", true, false): if l.text == "Writings".to_upper() or l.text == "Writings": h.scroller.ensure_control_visible(l.get_parent().get_child(l.get_index() + 1))
-				w.st.level = was; for x in h.toasts.get_children(): x.queue_free()
+				for l: Label in h.win.find_children("*", "Label", true, false): if l.text == "Writings": h.scroller.ensure_control_visible(l.get_parent().get_child(l.get_index() + 1))
+				s.covenant = was[0]; w.st.level = was[1]; for x in h.toasts.get_children(): x.queue_free()
 			elif q == "ledger": await _ledger_page(s)
 			elif q == "map_land": h.open("map"); w.feature("land").light(true)
 			elif q == "map_fertile": h.open("map"); w.feature("fertile").light(true)

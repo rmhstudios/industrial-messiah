@@ -1,4 +1,4 @@
-<!-- from: scripts/sim/parts/keep.gd scripts/sim/parts/captains.gd scripts/sim/keeps.gd scripts/client/scene.gd scripts/client/scenes/og.gd Data.KEEPS Data.CAPTAINS -->
+<!-- from: scripts/sim/parts/keep.gd scripts/sim/parts/captains.gd scripts/sim/keeps.gd scripts/client/scene.gd scripts/client/scenes/og.gd scripts/sim/parts/captains/tubal.gd scripts/client/scenes/tubal.gd Data.KEEPS Data.CAPTAINS -->
 # Keeps
 
 On each of the four farthest rocks stands a walled keep, full of enemies. No friend of yours may build within it while it stands.
@@ -16,7 +16,7 @@ For each further person inside, about a third more come.
 
 ## Entrances
 
-The king's bedchamber shows you who lives there: a scene when you first come to its gate, and another when its captain wakes while you are in his court.
+The king's bedchamber and the first forge show you who lives there: a scene when you first come to its gate, and another when its captain wakes while you are in his court.
 
 - Hold E (on a controller, the use button) to skip. Each of you skips alone, and nobody waits for you.
 - While it runs you stand still and no blow of a raider lands on you. It ends at once when you are hurt, an enemy comes close, a friend falls, a raid comes or you open a window.
@@ -53,6 +53,25 @@ The king in his bedchamber fights with the post of his bed. He is slow and does 
 - **Stagger:** only a parry staggers him. For 4 seconds after he gets up he shrugs off the next.
 - **At half his health** he tears the post free of the floor. From then on the great blow comes three times, each a step nearer and farther reaching, and only the third sticks.
 - If all of you in the court fall or leave, he sits down again, whole.
+
+## Tubal-cain
+
+The smith of the first forge. He takes 8 seconds to rise, and nothing harms him until he stands. With more of you in the court he has more health.
+
+| What he does | How you see it coming | How you meet it |
+|---|---|---|
+| The beat, four blows in one measure, the last late | The hammer leaves his shoulder before each | Dash the first two, jump the third, parry the fourth. A guard holds only the fourth |
+| The heated hammer: the same beat | The head of the hammer glows | No guard and no parry. Each blow leaves fire on the floor for 4 seconds: stay off it |
+| The wide blow, for who stays behind him | He turns low to one side | Jump |
+| The thrown tongs, at who is far off | He reaches over his shoulder | Step aside, or parry |
+| The charge, 10 m along the ground | The head drags behind him and sparks fly | Step or dash aside |
+
+- **Strike now:** he has to go to the anvil to heat the hammer. While he heats it, for 3 seconds, blows count half as much again. It stays hot for 25 seconds.
+- **The anvil:** bring him so that the anvil is before him. A cold hammer that strikes it in the charge or the fourth blow rings in his arms for 2.5 seconds, and blows count half as much again.
+- **Water:** hold E (on a controller, the use button) at the anvil to pour water on it. It takes 30 of your water. The hammer cools and he cannot heat it for 20 seconds.
+- **Stagger:** only a parry staggers him, so only while the hammer is cold.
+- **At half his health** he breaks the floor open and fire burns along both sides of the court. From then on the hammer stays hot until water is poured on the anvil.
+- If all of you in the court fall or leave, he is at his bench again, whole.
 
 ## When the captain has fallen
 

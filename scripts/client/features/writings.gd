@@ -29,6 +29,13 @@ func _draw_marks() -> void:
 	mm.visible_instance_count = n
 func word(b: Factory.B) -> String: return "%s: %s" % [Data.ITEMS[b.def.burn].name, ["empty", "low", "full"][sup[b.id]]] if sup.has(b.id) else ""
 
+## Under a writing whose usual recipe is made elsewhere: that one, to hold it against. Nothing to press.
+func usual(k: String) -> Control:
+	var d: Dictionary = Data.RECIPES[k]; var r := UI.h(6); r.add_child(UI.label(Data.BUILDINGS[d.machine].name, 13, UI.DIM))
+	for i in d.input: r.add_child(UI.label("%d" % d.input[i], 13, UI.DIM)); r.add_child(UI.Chip.make(i, 18))
+	r.add_child(UI.label("→", 14, UI.DIM)); for i in d.output: r.add_child(UI.label("%d" % d.output[i], 13, UI.DIM)); r.add_child(UI.Chip.make(i, 18))
+	r.add_child(UI.gap()); r.add_child(UI.label("%.0f / min" % (60.0 / d.time * d.output.values()[0]), 13, UI.DIM)); return r
+
 ## The writings to be learned here, each with what it takes and gives. Nothing where the works are won by fighting.
 func card(v: Control, hud: Node) -> void:
 	if study.is_empty(): return

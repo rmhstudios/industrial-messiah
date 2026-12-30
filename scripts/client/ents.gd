@@ -127,7 +127,8 @@ func cut(heavy: bool, yaw: float, weapon := "sword", blow := -1) -> Array:
 func wound(e: Dictionary, dmg: float) -> bool:
 	if e.sub == "works": e.flash = 1.0; return false   # how much it takes goes by its field: the host says when it breaks
 	if e.sub in CAPTAINS: e.flash = 1.0; return false   # only the host says that one has fallen
-	e.hp -= dmg / (Data.ENEMIES[e.sub].hp * (1.0 + w.st.level * 0.07) * (1.0 + 0.35 * (w.planet - 1))); e.flash = 1.0; if e.hp > 0.001: return false
+	var tough: float = Data.KEEPS.keeper if e.sub == "champion" and Keeps.here(w.terrain, e.pos) != "" else 1.0   # a keeper takes more than his sort, and he is not told apart from it
+	e.hp -= dmg / (Data.ENEMIES[e.sub].hp * tough * (1.0 + w.st.level * 0.07) * (1.0 + 0.35 * (w.planet - 1))); e.flash = 1.0; if e.hp > 0.001: return false
 	w._fx("death", w.terrain.at(e.pos), [e.id, e.sub, e.yaw]); fallen[e.id] = now + 1.5; _drop(e); view.erase(e.id); return true
 ## A raider you struck with the jawbone: off to there, before the host has heard of it.
 func toss(e: Dictionary, to: Vector2) -> void: e.state = "thrown"; e.t = 0.0; e.sure = now + Data.JAWBONE.air + 0.5; e.way = [e.pos, to]; e.toss = 0.0; e.mine = true; for k in ["next", "flew", "down", "high"]: e.erase(k)

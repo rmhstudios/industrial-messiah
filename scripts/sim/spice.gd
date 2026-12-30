@@ -9,12 +9,19 @@ var erg_left: PackedFloat32Array: get = _left
 
 ## fields: the only ones that bear any, all of it. Empty: every one its share.
 func _init(t: Terrain, total: float, fields: Array = []) -> void:
-	var e := PackedFloat32Array()
-	var sum := 0.0; for i in fields: sum += float(Data.ERGS[i].share)
-	for i in Data.ERGS.size(): var c := Data.erg_center(i); var part := float(Data.ERGS[i].share); e.append_array([c.x, c.y, float(Data.ERGS[i].r), part if fields.is_empty() else (part / sum if i in fields else 0.0)])
-	nat.setup(t.nat, t.seed, total, e)
+	_t = t; var sum := 0.0; for i in fields: sum += float(Data.ERGS[i].share)
+	for i in Data.ERGS.size(): var c := Data.erg_center(i); var part := float(Data.ERGS[i].share); _ergs.append_array([c.x, c.y, float(Data.ERGS[i].r), part if fields.is_empty() else (part / sum if i in fields else 0.0)])
+	_lay(total)
+var _t: Terrain; var _ergs := PackedFloat32Array(); var _total_ := 0.0
+func _lay(total: float) -> void: 
+	_total_ = total; nat.setup(_t.nat, _t.seed, total, _ergs)
 	var f: Dictionary = Data.FERTILE
-	nat.fertilize(t.seed, t.outposts, PackedFloat32Array([f.base, f.noise, f.meadow, f.meadow_noise, f.rich, f.rich_noise, f.full, f.none, Terrain.OUTPOST_R + 12.0, f.held]))
+	nat.fertilize(_t.seed, _t.outposts, PackedFloat32Array([f.base, f.noise, f.meadow, f.meadow_noise, f.rich, f.rich_noise, f.full, f.none, Terrain.OUTPOST_R + 12.0, f.held]))
+## `k` times as much of everything: what lies there, what was taken and what there was at the start. So every share stays what it was. Whoever holds `nat`
+## keeps it. The claims have to be set again.
+func widen(k: float) -> void:
+	var a := nat.amounts(); var had := nat.extracted; _lay(_total_ * k); for i in a.size(): a[i] *= k
+	nat.load_amounts(a); nat.extracted = had * k; for e: int in _hold: nat.set_held(e, _hold[e])
 
 func _reserve() -> float: return nat.reserve
 func _extracted() -> float: return nat.extracted
@@ -33,7 +40,8 @@ func erg_at(p: Vector2) -> int: return nat.erg_at(p)
 ## How many times as fast manna is dug at p right now, see `Data.FERTILE`. rich_soil: by nature, whoever holds it.
 func fat_at(p: Vector2) -> float: return nat.fat_at(p)
 func rich_soil(p: Vector2) -> float: return nat.rich_soil(p)
-func set_held(e: int, on: bool) -> void: nat.set_held(e, on)
+var _hold := {}   ## fields whose rock a house holds, for `widen`
+func set_held(e: int, on: bool) -> void: _hold[e] = on; nat.set_held(e, on)
 ## Take up to `want` from claimed cells around p.
 func take(p: Vector2, want: float, radius: float) -> float: return nat.take(p, want, radius)
 func grow(part: float) -> void: nat.grow(part)

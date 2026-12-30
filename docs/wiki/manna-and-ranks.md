@@ -39,7 +39,7 @@ There are eight fields. The first is yours. For each of the others you buy a **c
 
 <!-- /data -->
 
-The share says how much of the garden's manna lies in a field. For Solo a garden holds 9,000,000, for a Group twice that. A Group also pays twice the talents for a charter. After a [flood](flood.md) the next garden holds 1.7 times the manna of the one before.
+The share says how much of the garden's manna lies in a field. A garden holds 9,000,000, and twice that once the [world has grown](multiplayer.md#a-world-grows-with-its-crew). Then a charter costs twice the talents too. After a [flood](flood.md) the next garden holds 1.7 times the manna of the one before.
 
 **Running dry.** A field is richest near its middle and thins out towards the edge. Digging does not slow down as a spot empties, as long as there is manna within reach: about 5 m by hand, 9 m for a harvester, 20 m for a spire. Then that spot is empty, and you move on. So a field that runs dry means more driving and shorter stops, not slower digging. Harvesters on autopilot look for a good spot: near, with much manna, on fertile ground. They pass by what is nearly bare. The ring under *Charters* shows how much a field has left, in per cent.
 
@@ -84,7 +84,7 @@ Ranks go by share of what the garden held when you landed, so larger crews need 
 
 <!-- data:ranks -->
 
-| Rank | Title | Solo | Group | Opens |
+| Rank | Title | Alone | Together | Opens |
 |--:|---|--:|--:|---|
 | 0 | **Dust of the Ground** | 0 | 0 |  |
 | 1 | **Gleaner** | 108 | 216 | manna harvester |
@@ -119,7 +119,7 @@ From rank 5 on the manna alone is not enough: the next rank also asks for goods.
 
 <!-- data:offering -->
 
-| Rank | Title | Solo | Group |
+| Rank | Title | Alone | Together |
 |--:|---|---|---|
 | 5 | **Foreman of the Field** | 150 gearset | 300 gearset |
 | 6 | **Serpent Keeper** | 200 fireforged steel, 60 circuit | 400 fireforged steel, 120 circuit |
@@ -151,6 +151,6 @@ With rank come other things:
 
 ## After the last rank
 
-Every further 5 % of the garden's first manna is a step: 450,000 for Solo, 900,000 for a Group. Your title gets a number, and with each step the [market](trade.md#prices) takes 3 % more before prices fall. There is no last step.
+Every further 5 % of the garden's first manna is a step: 450,000, or 900,000 in a world that has grown. Your title gets a number, and with each step the [market](trade.md#prices) takes 3 % more before prices fall. There is no last step.
 
 [All pages](README.md) · [Harvesters](harvesters.md) · [Research](research.md) · [Trade](trade.md) · [Living and withered land](land.md)

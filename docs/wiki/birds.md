@@ -17,7 +17,7 @@ Two birds you fly by beating their wings. Unlike the [wheel of eyes](giants-and-
 | Price | 600 talents, 20 fireforged steel, 40 wire | 15,000 talents, 10 motors, 4 heavy frames |
 | A crew can own | 8 | 4 |
 
-A [Group](multiplayer.md#crew-size) pays twice the talents, but no more parts.
+A [world that has grown](multiplayer.md#a-world-grows-with-its-crew) pays twice the talents, but no more parts.
 
 ## The nest
 

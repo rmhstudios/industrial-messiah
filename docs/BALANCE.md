@@ -1,10 +1,10 @@
 # Balance
 
-All numbers are in `scripts/data.gd` and, for what a tier costs and gives, `scripts/tiers.gd`. `tests/balance.sh` plays the whole campaign for solo and for groups of 2, 4 and 8 with a greedy bot that has human limits: 1.1 minutes per machine placed, building 54 % of the time, travel, breaks for raids and for parties in the fields, it makes what is offered and raises what it can with the trowel. It fails outside 30 to 75 hours, if rank 3 takes over 4 hours, if any wait between purchases passes 240 minutes, if one in the first 8 hours passes 60 (that is when people decide whether to stay), or if a crew without tiers is not at least 10 % slower.
+All numbers are in `scripts/data.gd` and, for what a tier costs and gives, `scripts/tiers.gd`. `tests/balance.sh` plays the whole campaign for one person and for groups of 2, 4 and 8 with a greedy bot that has human limits: 1.1 minutes per machine placed, building 54 % of the time, travel, breaks for raids and for parties in the fields, it makes what is offered and raises what it can with the trowel. It fails outside 30 to 75 hours, if rank 3 takes over 4 hours, if any wait between purchases passes 240 minutes, if one in the first 8 hours passes 60 (that is when people decide whether to stay), or if a crew without tiers is not at least 10 % slower.
 
 | Crew | To the last rank | Longest wait | Longest in the first 8 h | Manna in the 10 h after the last rank, against the start |
 |---|---|---|---|---|
-| Solo | 37.7 h | 66 min | 25 min | +93 % |
+| Alone | 37.7 h | 66 min | 25 min | +93 % |
 | Group of 2 | 40.3 h | 101 min | 32 min | +88 % |
 | Group of 4 | 35.8 h | 95 min | 34 min | +88 % |
 | Group of 8 | 35.2 h | 56 min | 36 min | +88 % |
@@ -23,7 +23,7 @@ A crew gets on by making its works better (`docs/superpowers/specs/2026-12-30-31
 
 | Crew | `tiers=0` | Up to II | Up to III | All |
 |---|---|---|---|---|
-| Solo | 63.7 | 38.9 | 38.1 | 36.9 |
+| Alone | 63.7 | 38.9 | 38.1 | 36.9 |
 | Group of 2 | 64.6 | 41.8 | 41.1 | 40.8 |
 | Group of 4 | 46.3 | 36.5 | 36.2 | 35.6 |
 | Group of 8 | 41.4 | 35.4 | 35.2 | 35.4 |
@@ -34,11 +34,21 @@ So tiers are the way forward: a crew without them needs 17 to 73 % longer, most 
 
 ## Fruit, rest and the land
 
+**A world that grows.** Every world begins with `CREWS[0]`. When a second person has played in it for an hour (`FLOOD.played`), `Sim.grow` doubles the manna in the ground and the manna taken, so the share taken stays the same, and prices, raids and fleet are those of `CREWS[1]` from then on. `grow=10` does that after 10 hours, `with=4` has four people from then on, `with=1` has the other one leave at once and for good. Hours to the last rank, longest wait:
+
+| Grows after | Two people | Four people | One, the other left |
+|---|---|---|---|
+| 1 h | 35.9 h, 54 min | 32.8 h, 64 min | 43.3 h, 85 min |
+| 10 h | 38.6 h, 63 min | 34.2 h, 62 min | 39.8 h, 87 min |
+| 20 h | 36.7 h, 72 min | 36.2 h, 71 min | |
+
+All of it is inside 30 to 75 hours. Whoever is left alone in a world that has grown needs up to 10 hours more than one who never had company.
+
 `fruit=1` to `fruit=8` let somebody eat at every rank at once what the tree bears, gift and curse, each in another order of gifts. Hours to the last rank:
 
 | Crew, order | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| Solo | 36.2 | 40.5 | 35.7 | **34.6** | 36.6 | 37.2 | 35.2 | 35.8 |
+| Alone | 36.2 | 40.5 | 35.7 | **34.6** | 36.6 | 37.2 | 35.2 | 35.8 |
 | Group of 2 | 40.7 | 39.4 | **39.2** | **39.2** | 43.3 | 40.7 | 41.2 | 40.8 |
 | Group of 4 | 34.0 | 35.8 | 34.8 | 34.0 | 34.4 | 34.5 | **33.9** | 34.2 |
 | Group of 8 | 34.9 | 35.5 | 35.9 | 36.9 | 35.1 | **34.7** | 34.9 | **34.7** |
@@ -49,7 +59,7 @@ So tiers are the way forward: a crew without them needs 17 to 73 % longer, most 
 
 | Crew | Land left out | Dress | Subdue | Dress, fruit | Subdue, fruit |
 |---|---|---|---|---|---|
-| Solo | 37.7 | 35.6 | 36.8 | 34.5 (order 5) | 35.0 (1) |
+| Alone | 37.7 | 35.6 | 36.8 | 34.5 (order 5) | 35.0 (1) |
 | Group of 2 | 40.3 | 39.8 | 41.7 | 37.7 (2) | 37.8 (6) |
 | Group of 4 | 35.8 | 34.9 | 34.8 | 32.9 (14) | 33.3 (23) |
 | Group of 8 | 35.2 | 34.0 | 35.8 | 31.4 (59) | 33.8 (16) |
@@ -58,7 +68,7 @@ So tiers are the way forward: a crew without them needs 17 to 73 % longer, most 
 
 | Crew, resting, shortest order | Land left out | Dress | Subdue | Mixed |
 |---|---|---|---|---|
-| Solo | 35.8 (3) | 34.3 (2) | 35.5 (8) | 35.7 (6) |
+| Alone | 35.8 (3) | 34.3 (2) | 35.5 (8) | 35.7 (6) |
 | Group of 2 | 38.6 (1) | 37.7 (8) | 37.8 (6) | 38.5 (1) |
 | Group of 4 | 33.9 (21) | 33.2 (8) | 34.3 (6) | 33.8 (6) |
 | Group of 8 | 34.0 (54) | 31.8 (59) | 33.0 (4) | 34.2 (9) |
@@ -77,7 +87,7 @@ The bot buys both giants by itself. `idle=1` lets them stand still, which shows 
 
 | Crew | To the last rank, idle | $ an hour after it, idle | working |
 |---|---|---|---|
-| Solo | 40.8 h | 2.59 M | 2.71 M |
+| Alone | 40.8 h | 2.59 M | 2.71 M |
 | Group of 2 | 48.6 h | 3.46 M | 4.76 M |
 | Group of 4 | 43.9 h | 3.15 M | 4.42 M |
 | Group of 8 | 43.5 h | 3.07 M | 4.35 M |

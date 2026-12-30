@@ -7,7 +7,7 @@ The Behemoth and the Leviathan each do the work of many harvesters, and a cherub
 
 ## The two giants
 
-A crew can own one of each. You buy them at a landing flower, and they are set down on free, flat rock near the cottage. A [Group](multiplayer.md#crew-size) pays twice the talents, but no more parts.
+A crew can own one of each. You buy them at a landing flower, and they are set down on free, flat rock near the cottage. In a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) they cost twice the talents, but no more parts.
 
 | | Behemoth | Leviathan |
 |---|---|---|
@@ -26,7 +26,7 @@ Prices and digging rates are in the table on [Harvesters](harvesters.md#all-vehi
 
 Giants use no pads. Standing on rock within 140 m of the cottage, they empty their hold straight into your stores: the Behemoth 700 a second, the Leviathan 160. The Leviathan adds one residue for every refined manna. They also mend there.
 
-If your stores are full and you own a [trade mast](trade.md), the rest is sold abroad for 1 talent per raw and 6 per refined manna, twice that for a Group. This does not lower market prices.
+If your stores are full and you own a [trade mast](trade.md), the rest is sold abroad for 1 talent per raw and 6 per refined manna, twice that in a world that has grown. This does not lower market prices.
 
 ## The old serpent
 
@@ -70,7 +70,7 @@ It flies at 38 m/s empty and 30 m/s with a giant. You can only get out below 2 m
 
 ![Wheels of eyes in flight](../../media/wheels.jpg)
 
-Research it at rank 7 and buy it at a landing flower for 4,000 talents, 6 motors and 2 heavy frames. A Group pays 8,000 talents. You can own eight.
+Research it at rank 7 and buy it at a landing flower for 4,000 talents, 6 motors and 2 heavy frames. In a world that has grown it costs 8,000. You can own eight.
 
 | Key | |
 |---|---|

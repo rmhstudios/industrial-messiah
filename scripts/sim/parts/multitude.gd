@@ -138,6 +138,8 @@ func tick(dt: float) -> void:
 # ---------------------------------------------------------------- what they do for them, and what for them
 func took(p: Sim.P, item: String, n: int) -> void: var o: Dictionary = _own.get_or_add(p.peer, {}); o[item] = o.get(item, 0) + n
 func put(p: Sim.P) -> void: _own.erase(p.peer)
+func luggage(p: Sim.P) -> Dictionary: return {own = _own[p.peer].duplicate()} if _own.has(p.peer) else {}
+func unpack(p: Sim.P, d: Dictionary) -> void: var o := Passing.pack(d.get("own")); if o: _own[p.peer] = o
 ## What is no longer in the pack is not kept there either. What they gathered goes first.
 func _less(peer: int) -> void:
 	var p: Sim.P = s.players.get(peer); var o: Dictionary = _own[peer]

@@ -27,7 +27,7 @@ Learning a building does not pay for it, and gear and vehicles still have to be 
 
 ## Crews pay more
 
-The tables show the price for Solo. A Group pays 2 times the talents and 1.6 times the goods. Buildings, gear and the parts of vehicles cost the same for all.
+The tables show the price in a world of one. In a [world that has grown](multiplayer.md#a-world-grows-with-its-crew) it is 2 times the talents and 1.6 times the goods. Buildings, gear and the parts of vehicles cost the same for all.
 
 The gift of [Understanding](forbidden-fruit.md) lowers the talents for research, but not for psalms.
 

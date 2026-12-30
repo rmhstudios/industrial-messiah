@@ -19,9 +19,7 @@ static func shelf(n: String) -> String: return n + "/" if n.begins_with("user://
 func start(s: Sim, n: String, staying := []) -> void:
 	finish(); var d := _whole(s, staying).duplicate(true); var b := s.fac.capture(); _to = n; _meta = var_to_bytes({v = Data.VERSION, time = s.time, part = s.spice.fraction()})
 	_task = WorkerThreadPool.add_task(func(): d.buildings = Factory.rows(b); var raw := var_to_bytes(d); _pack = [raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
-static func _whole(s: Sim, staying: Array) -> Dictionary:
-	if staying.is_empty() or not s.has_method("to_pass"): return s.to_save(false)
-	return s.callv("to_pass", [staying, false] if s.get_method_argument_count("to_pass") > 1 else [staying])   # without the buildings if it can, `start` adds them
+static func _whole(s: Sim, staying: Array) -> Dictionary: return s.to_save(false) if staying.is_empty() else s.to_pass(staying, false)   # without the buildings, `start` adds them
 ## Call every frame. DONE comes once per save, then error says how it went, empty is good.
 func poll(wait := false) -> int:
 	if _to == "": return IDLE

@@ -1619,8 +1619,8 @@ func to_save(whole := true) -> Dictionary:
 	return d
 ## The whole world for another machine that takes over, while the peers in `staying` stay in it: what they carry and where they are goes along, see
 ## Passing, and so does a fight. Everybody else leaves, so their things go to the stores as ever. It opens like any save.
-func to_pass(staying: Array) -> Dictionary:
-	var d := to_save(); var kept := aboard.duplicate(true)
+func to_pass(staying: Array, whole := true) -> Dictionary:
+	var d := to_save(whole); var kept := aboard.duplicate(true)
 	for k in kept: _take_out(d.storage, Passing.goods(kept[k]))
 	for p: P in players.values(): if p.peer in staying and p.id != "" and not kept.has(p.id): kept[p.id] = Passing.of(self, p); _take_out(d.storage, Passing.goods(kept[p.id]))
 	d.aboard = kept; d.now = Passing.now(self); return d

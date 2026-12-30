@@ -9,7 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."; rm -rf out pack; mkdir pack; O=$PWD/pack
 (cd dist/IndustrialMessiah-windows && zip -qr "$O/windows.zip" .)
 (cd dist/IndustrialMessiah-linux && chmod +x IndustrialMessiah.x86_64 && tar czf "$O/linux.tar.gz" .)
-cp dist/IndustrialMessiah-macos/IndustrialMessiah.zip "$O/macos.zip"; cp dist/IndustrialMessiah-dmg/IndustrialMessiah.dmg "$O/mac.dmg"
+cp dist/IndustrialMessiah-macos/IndustrialMessiah.zip "$O/macos.zip"; tools/ci/dmg.sh "$O/macos.zip" "$O/mac.dmg"
 python3 -I tools/ci/pck.py one dist/IndustrialMessiah-windows/IndustrialMessiah.exe "$O/windows.exe"
 cat > notes.txt <<'N'
 | System | Download | First start |

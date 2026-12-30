@@ -199,22 +199,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: IndustrialMessiah-macos, path: build/macos, if-no-files-found: error, overwrite: true }
 
-  # What players on a Mac download: one file, made of the finished build and started once.
-  dmg:
-    name: Disk image (mac)
-    needs: [whole, mac]
-    if: ${{ !cancelled() && needs.whole.result == 'success' && (needs.mac.result == 'success' || needs.mac.result == 'skipped') }}
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with: { filter: 'blob:none', sparse-checkout: tools/ci }
-      - uses: actions/download-artifact@v4
-        with: { name: IndustrialMessiah-macos, path: mac }
-      - run: tools/ci/dmg.sh mac/IndustrialMessiah.zip build/IndustrialMessiah.dmg
-      - uses: actions/upload-artifact@v4
-        with: { name: IndustrialMessiah-dmg, path: build, if-no-files-found: error, compression-level: 0 }
-
   # Only on main, and only if nobody has said that these files pass: one machine for all of it, a quarter of an hour.
   test:
     name: Tests nobody ran
@@ -246,8 +230,8 @@ jobs:
     if: |
       !cancelled() && (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')) &&
       (needs.built.outputs.tested || needs.test.result == 'success') &&
-      (needs.built.outputs.run || (needs.whole.result == 'success' && needs.one-file.result == 'success' && needs.dmg.result == 'success'))
-    needs: [number, built, test, whole, one-file, dmg]
+      (needs.built.outputs.run || (needs.whole.result == 'success' && needs.one-file.result == 'success' && (needs.mac.result == 'success' || needs.mac.result == 'skipped')))
+    needs: [number, built, test, whole, one-file, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions: { contents: write, actions: read }
@@ -256,7 +240,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { pattern: IndustrialMessiah-*, path: dist, run-id: '${{ needs.built.outputs.run || github.run_id }}', github-token: '${{ needs.built.outputs.run && github.token }}' }
       - env: { GH_TOKEN: '${{ github.token }}', VERSION: '${{ needs.number.outputs.version }}', LAST: '${{ needs.number.outputs.last }}' }
-        run: tools/ci/release.sh
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xorriso > /dev/null
+          tools/ci/release.sh
 
   # Pull requests only see what they kept themselves and what main has kept. Main builds nothing if a pull request already did, so it takes this from there.
   keep:

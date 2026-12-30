@@ -15,6 +15,6 @@ for i in $(gh api "$R/actions/artifacts?name=tree-$1-$2&per_page=20" --jq '.arti
 	done
 	[ "$s" = success ] || continue
 	n=$(gh api "$R/actions/runs/$i/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired | not) | .name | select(. == "native-mac" or startswith("IndustrialMessiah-"))] | length')
-	if [ "$n" = 5 ]; then echo "$i"; exit 0; fi
+	if [ "$n" = 4 ]; then echo "$i"; exit 0; fi
 done
 exit 0

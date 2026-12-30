@@ -29,9 +29,22 @@ source_ x; tools/ci/version.sh > /dev/null 2>&1; is "no number at all" $? 1; sou
 tools/ci/stamp.sh 0.5.11 0.5.10 > /dev/null; is "stamped" "$(grep -hE '^const VERSION|^config/version|^	\["[0-9n]' scripts/data.gd project.godot scripts/news.gd | tr '\n' ' ')" 'const VERSION := "0.5.11" config/version="0.5.11" 	["0.5.10", [ 	["0.5.5", [ '
 tools/ci/stamp.sh 0.5.11 "" > /dev/null 2>&1; is "not without both" $? 1
 
+# The disk image: what goes in comes out again, read the way a Mac does. Empty stretches, dense ones and an end that is not a whole piece
+python3 -I - "$PWD/tools/ci" "$T" <<'P'; is "a disk image gives back what went in" $? 0
+import sys; sys.path.insert(0, sys.argv[1]); import os, plistlib, struct, zlib, dmg
+raw = b"a garden" * 90000 + bytes(700000) + os.urandom(600000) + b"end"; raw += bytes(-len(raw) % 2048); a, b = sys.argv[2] + "/raw", sys.argv[2] + "/dmg"; open(a, "wb").write(raw); dmg.pack(a, b)
+f = open(b, "rb").read(); k = f[-512:]; assert k[:4] == b"koly" and struct.unpack(">I", k[8:12])[0] == 512
+length, = struct.unpack(">Q", k[32:40]); at, size = struct.unpack(">QQ", k[216:232]); assert at + size + 512 == len(f) and struct.unpack(">I", k[88:92])[0] == zlib.crc32(f[:length])
+m = plistlib.loads(f[at:at + size])["resource-fork"]["blkx"][0]["Data"]; n, = struct.unpack(">I", m[200:204]); out, kinds = b"", set(); assert len(m) == 204 + 40 * n
+for i in range(n):
+    kind, _, first, many, where, long = struct.unpack(">IIQQQQ", m[204 + 40 * i:244 + 40 * i]); kinds.add(kind); assert first * 512 == len(out)
+    out += {dmg.ZERO: lambda: bytes(many * 512), dmg.RAW: lambda: f[where:where + long], dmg.DEFLATED: lambda: zlib.decompress(f[where:where + long]), dmg.END: lambda: b""}[kind]()
+assert out == raw and len(kinds) == 4 and struct.unpack(">Q", k[492:500])[0] * 512 == len(raw) and struct.unpack(">I", m[72:76])[0] == zlib.crc32(raw)
+P
+
 # release.sh, with builds of a few bytes
-printf 'import shutil, sys\nif sys.argv[1] == "one": shutil.copy(sys.argv[2], sys.argv[3])\n' > tools/ci/pck.py; mkdir -p "$T/dist"
-for f in windows/IndustrialMessiah.exe linux/IndustrialMessiah.x86_64 macos/IndustrialMessiah.zip dmg/IndustrialMessiah.dmg; do mkdir -p "$T/dist/IndustrialMessiah-${f%/*}"; echo "$f" > "$T/dist/IndustrialMessiah-$f"; done
+printf 'import shutil, sys\nif sys.argv[1] == "one": shutil.copy(sys.argv[2], sys.argv[3])\n' > tools/ci/pck.py; printf '#!/bin/sh\ncp "$1" "$2"\n' > tools/ci/dmg.sh; mkdir -p "$T/dist"
+for f in windows/IndustrialMessiah.exe linux/IndustrialMessiah.x86_64 macos/IndustrialMessiah.zip; do mkdir -p "$T/dist/IndustrialMessiah-${f%/*}"; echo "$f" > "$T/dist/IndustrialMessiah-$f"; done
 g() { git -c user.name=t -c user.email=t@t "$@"; }; printf 'dist\nout\npack\nnotes.*\n*.b\n' > .gitignore; ln -s "$T/dist" dist; g init -q -b main .; git add -A; g commit -qm one; g clone -q --bare . "$T/hub"; git -C "$T/hub" tag v0.5.10; git remote add origin "$T/hub"
 export GITHUB_SHA=abc VERSION=0.5.11 LAST=0.5.10; go() { : > "$T/said"; tools/ci/release.sh > "$T/log" 2>&1 || { cat "$T/log"; echo "release.sh failed"; }; grep -oE 'gh release (create|delete|upload) [^ ]+' "$T/said" | cut -d' ' -f3- | tr '\n' ' '; }
 mkdir docs; echo a > docs/a.txt; echo b > README.md; git add -A; g commit -qm words; is "words alone are not published" "$(go)" "delete latest create latest "

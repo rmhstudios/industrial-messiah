@@ -22,8 +22,10 @@ var _here := {}; var _mine   ## holds the lock of who loads: only one game at a 
 static func make(args: Dictionary) -> Update:
 	if args.get("update", "") in ["coming", "ready", "byhand"] and (args.has("menushot") or args.get("bot", "") == "title"):
 		var u := Update.new(); u.staged = true; u.version = "0.9.0"; u.state = args.update; u.share = 0.43; return u   # for pictures and tests/title.sh, does nothing
-	if Core.nat == null or Settings.temp or (args.has("server") and not args.has("update")) or not OS.get_environment("SteamAppId") in ["", "0"] or file(OS.get_name(), Engine.get_architecture_name(), _single()) == "": return null
+	if not able() or Settings.temp or (args.has("server") and not args.has("update")): return null
 	var r := Update.new(); r.server = args.has("server"); return r
+## Whether this build can do it at all. Where not, the settings do not speak of it.
+static func able() -> bool: return Core.nat != null and OS.get_environment("SteamAppId") in ["", "0"] and file(OS.get_name(), Engine.get_architecture_name(), _single()) != ""
 static func _single() -> bool: return FileAccess.file_exists("res://native/bin/one")
 ## What this build is called on the Releases page, see tools/ci/release.sh.
 static func file(system: String, chip: String, single: bool) -> String:

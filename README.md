@@ -27,7 +27,7 @@ Download a build from [Releases](../../releases). Numbered versions are the ones
 - **macOS** 13 or newer on Apple silicon: unzip, right click the app, *Open*. If macOS still refuses, allow it under *Privacy & Security*.
 - **Linux**: unpack, run `./IndustrialMessiah.x86_64`.
 
-**It keeps itself up to date.** If yours has no *Automatic updates* in its settings, it is older than that: load a new one by hand this one time. The game asks GitHub for the newest numbered version, loads it while you play, about 300 MB, and changes over at the next start. *Update to* in the title does it at once. With friends in the game it loads slowly, so that the line stays free for you. GitHub sees your internet address, as with every download, and nothing else about you. *Settings*, *Game*, *Automatic updates* turns it off: then nothing is asked, and what was loaded is thrown away.
+**It keeps itself up to date.** A build from before that has no *Automatic updates* in its settings: load a new one by hand this one time. The game asks GitHub for the newest numbered version, loads it while you play, 300 to 450 MB, and changes over at the next start. *Update to* in the title does it at once. With friends in the game it loads slowly, so that the line stays free for you. GitHub sees your internet address, as with every download, and nothing else about you. *Settings*, *Game*, *Automatic updates* turns it off: then nothing is asked, and what was loaded is thrown away.
 
 The game has to be in a folder that you may write to. Elsewhere, and on a Mac until you have moved the app out of the folder it was unpacked in, the title says *Get* and opens the page instead. A build of `latest` goes over to the next numbered version too. Steam updates its copy itself.
 

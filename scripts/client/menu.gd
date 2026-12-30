@@ -29,7 +29,7 @@ func _newer() -> void:
 	if note.text == "" or note.text == _told: note.text = t; _told = t
 	var y := minf(0.0, Pad.view.bar.position.y - 28.0 - root.size.y * 0.94) if t != "" and note.text == t and Pad.view.bar.visible else 0.0; note.offset_top = y; note.offset_bottom = y   # above the hint of a controller
 	if page != "home": return
-	t = "Update to " + u.version if s == "ready" else "Get " + u.version if s == "byhand" else ""; if later.text != t: later.text = t; later.visible = t != ""; _fit()
+	t = "Update to " + u.version if s == "ready" else "Get " + u.version if s == "byhand" else ""; if later.text != t: later.text = t; later.visible = t != ""
 func _take() -> void:
 	var u = get_parent().update; if u.state == "ready": u.restart()
 	else: u.page()
@@ -66,7 +66,7 @@ func go(p: String, anim := true) -> void:
 		for q in [["New expedition", "new"], ["Load", "load"], ["Join a crew", "join"], ["Your likeness", "likeness"]]: if q[1] != "load" or saves.size() > 0: row.add_child(_word(q[0], go.bind(q[1])))
 		for q in [["Credits", go.bind("credits")], ["Settings", go.bind("settings")], ["Quit", func(): Net.stop(); get_tree().quit()]]: small.add_child(_word(q[0], q[1], 26))
 		var air := Control.new(); air.custom_minimum_size.y = 14; row.add_child(air); row.add_child(small)
-		later = _word("", _take, 26); later.visible = false; row.add_child(later); _newer()
+		var line := UI.h(0); line.alignment = BoxContainer.ALIGNMENT_CENTER; line.custom_minimum_size.y = 26 * 1.52; row.add_child(line); later = _word("", _take, 26); later.visible = false; line.add_child(later); _newer()   # its line is always kept free: would the others move, somebody who is about to click on Settings would start the game anew
 	else:
 		var g := UI.frame(); panel = g; g.add_child(c); var sz := Vector2(632, 444)
 		match p:

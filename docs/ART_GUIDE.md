@@ -48,6 +48,7 @@ Nothing in the garden looks like a factory. Names on screen follow the shape, ke
 |---|---|---|
 | `belt1` `belt2` `belt3` | marble channel on arches, goods float on lily leaves, waves like arrowheads show the way (Genesis 2:10) | Stream |
 | `track` `beacon` `stop` | two rails of gold on sleepers of marble in the grass, a lamp of fire on a slender post, a marble hall with a striped awning | Golden track, Signal lamp, Chariot stop |
+| `cord` | a white bough on loose stones that forks like a lyre, a golden ring between its arms, scarlet wound about its stem (Joshua 2:18). The cords themselves are `shaders/cord.gdshader`: never thinner than a stroke, so one follows them across a field | Scarlet cord |
 | `chariot` | an open car of gold with wings for sides, drawn by two horses of fire (2 Kings 2:11). Its carts are white boats | Chariot of fire |
 | `harvester` | ladybird, a reel of petals in front, lilies for chimneys | Manna harvester |
 | `behemoth` | tortoise with a garden on its shell (Job 40:15). A deck in the garden, a stair down over its tail, and from its last step a ladder of marble rungs between two vines where the ground falls away (`ladder`, one rung) | Behemoth |

@@ -5637,3 +5637,57 @@ func test_follow() -> void:
 	var s := rains(); ok(Part.new().cargo() == [], "nothing by itself"); Part.new().unload({}); Part.new().follow(null); var a := Mantle.new(); a.worn = {A = [1, 2]}; var b := Mantle.new(); b.follow(a); a.worn.A[0] = 9; ok(b.worn == {A = [1, 2]}, "a copy")
 	s.rules.pranks = false; var seen := []; for k in s.parts: seen.append(k)
 	var n: Sim = s.parts.flood.heir(); ok(n.rules == s.rules and n.parts.keys() == seen and n.players.is_empty() and n.time == 0.0 and not n.finished and n.level == 0, "the same rules in a young world"); n.rules.pranks = true; ok(not s.rules.pranks, "its own"); s.forget(); n.join(1, "A"); run(n, 5); ok(n.parts.flood.phase == 0, "and it lives by itself")
+
+# ---------------------------------------------------------------- the scarlet cord
+func cord_(s: Sim, t: Vector2i, who := 1) -> Factory.B: var p: Sim.P = s.players[who]; p.pos = s.terrain.at(Vector2(t) * 2.0 + Vector2(1, 4)); s.request(who, "build", ["cord", t, 0]); s.tick(); return s.fac.at(t)
+func tied_(s: Sim, a: Vector2i, b: Vector2i) -> bool: return s.parts.cords.ties.has(Cords.key(a, b))
+## Two tiles as far apart as `far` metres, between which land stands or not.
+func sight_(s: Sim, far: float, blocked: bool) -> Array:
+	for i in 4000:
+		var a := Vector2i(Vector2.from_angle(i * 2.4) * (40.0 + i * 0.05)); var b := a + Vector2i(Vector2.from_angle(i * 0.9) * far * 0.5); if s.fac.can_place("cord", a) != "" or s.fac.can_place("cord", b) != "": continue
+		if (Cords.bars(s.terrain, Cords.ring(s.fac, a), Cords.ring(s.fac, b)) != "") == blocked: return [a, b]
+	return []
+func test_cords() -> void:
+	var q := crew_(["A", "B"]); var s: Sim = q[0]; var said: Array = q[1]; var c: Cords = s.parts.cords; var had: Dictionary = s.storage.duplicate(); s.tick(); ok(told_(said, "cords").is_empty(), "nothing is said of none")
+	var a := Vector2i(20, 24); var b := Vector2i(32, 24); var far := Vector2i(26, 44); ok(cord_(s, a) != null and c.ties.is_empty() and had.plate - s.storage.plate == 6 and had.wire - s.storage.wire == 4, "the first hangs alone, and costs 6 and 4")
+	cord_(s, far); ok(tied_(s, a, far), "the second takes it: %s" % [c.ties]); cord_(s, b); ok(tied_(s, a, b) and not tied_(s, b, far) and c.ties.size() == 2, "the third the nearest"); var m: Array = told_(said, "cords"); ok(m.size() == 2 and m[1][2] == 0 and Cords.read(m[1][1]) == c.ties, "everybody is told, each time")
+	ok(s.welcome(2).parts.cords.ties == Cords.flat(c.ties), "and who joins")
+	# by hand
+	s.request(1, "cord_tie", [b, far]); ok(tied_(s, b, far), "tied by hand"); s.request(1, "cord_tie", [far, b]); ok(c.ties.size() == 3, "once"); s.request(2, "cord_untie", [far, b]); ok(tied_(s, b, far), "not from the other end of the works" if s.players[2].pos.distance_to(s.terrain.at(Vector2(b) * 2.0)) > 60 else "")
+	s.request(1, "cord_untie", [far, b]); ok(not tied_(s, b, far), "untied, whichever comes first"); run(s, 2.5); ok(not tied_(s, b, far) and c.ties.size() == 2, "and nothing ties it again")
+	for bad in [[], [a], [a, a], [a, "b"], [a, Vector2i(500, 500)], [a, b, far], [null, null], [1, 2], [Vector2(a), Vector2(b)]]: s.request(1, "cord_tie", bad); s.request(1, "cord_untie", bad)
+	ok(c.ties.size() == 2, "nonsense does nothing"); s.players[1].dead = 3.0; s.request(1, "cord_untie", [a, b]); ok(c.ties.size() == 2, "nor do the fallen"); s.players[1].dead = 0.0
+	# one that is taken away takes its cords along, one that is broken gets them back
+	s._kill_building(s.fac.at(a), true); s.tick(); ok(c.ties.is_empty() and c.fallen.size() == 2, "broken: %s %s" % [c.ties, c.fallen]); var o := reopened(s); ok(o.parts.cords.fallen == c.fallen, "kept in mind"); s.players[1].pos = s.terrain.at(Vector2(a) * 2.0 + Vector2(1, 4)); s.request(1, "mend", []); s.tick(); ok(s.fac.at(a) != null and c.ties.size() == 2 and c.fallen.is_empty(), "raised again, tied as before")
+	s.request(1, "remove", [s.fac.at(a).id]); s.tick(); ok(c.ties.is_empty() and c.fallen.is_empty(), "taken down: gone"); run(s, 2.5); ok(c.ties.is_empty(), "those that are left do not look for another"); cord_(s, a); ok(c.ties.size() == 1 and tied_(s, a, b), "a new one ties itself like any other")
+func test_cord_limits() -> void:
+	var q := crew_(["A"]); var s: Sim = q[0]; var said: Array = q[1]; var c: Cords = s.parts.cords; var m := Vector2i(24, 30); cord_(s, m)
+	var round: Array[Vector2i] = []; for i in 6: round.append(m + Vector2i(Vector2.from_angle(i * TAU / 6.0 + 0.2) * 9.0))
+	for i in 6: s.fac.add("cord", round[i], 0); c.sync(); c.ties.clear(); for t in round.slice(0, i + 1): if Cords.count(c.ties, m) < 4: c.ties[Cords.key(m, t)] = true
+	ok(Cords.count(c.ties, m) == 4, "four"); said.clear(); s.request(1, "cord_tie", [m, round[5]]); ok(Cords.count(c.ties, m) == 4 and toasts_(said).size() == 1, "and no fifth: %s" % [toasts_(said)])
+	var near: Vector2i = m + Vector2i(1, 3); s.fac.add("cord", near, 0); c.sync(); ok(not tied_(s, near, m) and Cords.count(c.ties, near) == 1, "a new one takes the nearest that has room"); ok(Cords.pick(s.fac, s.terrain, [m], c.ties, near) == Vector2i.MAX, "or none")
+	# land, and how far
+	for far in [38.0, 70.0]: for no in [true, false]:
+		var t := crew_(["A"])[0] as Sim; var l := sight_(t, far, no); ok(l.size() == 2, "a place with%s sight over %d m" % ["out" if no else "", far]); if l.is_empty(): continue
+		cord_(t, l[0]); cord_(t, l[1]); ok(tied_(t, l[0], l[1]) != no, "%d m, %s" % [far, "land between" if no else "clear"])
+	var t := crew_(["A"])[0] as Sim; var a := Vector2i(-20, 30); cord_(t, a); cord_(t, a + Vector2i(41, 0)); ok(t.parts.cords.ties.is_empty(), "82 m are too far"); cord_(t, a + Vector2i(1, 0)); ok(not tied_(t, a, a + Vector2i(1, 0)), "and 2 m too near")
+	# the shape of one
+	var x := Vector3(0, 5, 0); var y := Vector3(60, 9, 20); ok(Cords.along(x, y, 0.0) == x and Cords.along(x, y, 1.0) == y and Cords.along(x, y, 0.5).y < 7.0 and Cords.along(x, y, 0.5).y > 5.8, "it sags a little: %s" % Cords.along(x, y, 0.5))
+	var w := Cords.way(x, y, 0.3); ok(w.dot((Cords.along(x, y, 0.301) - Cords.along(x, y, 0.299)).normalized()) > 0.99999, "and runs where it says")
+## Saves, tablets, houses on it, and strange data.
+func test_cords_kept() -> void:
+	var q := crew_(["A"]); var s: Sim = q[0]; var c: Cords = s.parts.cords; var l: Array[Vector2i] = [Vector2i(20, 24), Vector2i(30, 24), Vector2i(30, 34)]; for t in l: cord_(s, t)
+	s.request(1, "cord_tie", [l[0], l[2]]); ok(c.ties.size() == 3, "a ring of three"); s.request(1, "cord_untie", [l[0], l[1]]); var o := reopened(s); run(o, 2.5); ok(o.parts.cords.ties == c.ties and c.ties.size() == 2, "opened again as it was: %s" % [o.parts.cords.ties])
+	for t in l: s.request(1, "cord_untie", [t, l[2]]); s.request(1, "cord_untie", [t, l[1]])
+	ok(c.ties.is_empty(), "all untied"); o = reopened(s); run(o, 2.5); ok(o.parts.cords.ties.is_empty(), "stay so"); var d := s.to_save(); d.parts.erase("cords"); o = Sim.from_save(bytes_to_var(var_to_bytes(d))); run(o, 1.5); ok(o.parts.cords.ties.size() == 2, "a save that says nothing of them: they tie themselves")
+	ok(Sim.new(3).parts.cords.keep() == {}, "nothing to keep, nothing kept"); c.follow(o.parts.cords); ok(c.ties.is_empty(), "none goes over into the next garden")
+	for bad in [{}, {ties = 3}, {ties = [1, 2, 3, 4]}, {ties = PackedInt32Array([1])}, {ties = PackedInt32Array([1, 2, 3, 4])}, {ties = PackedInt32Array([l[0].x, l[0].y, l[0].x, l[0].y])}, {ties = PackedInt32Array([l[0].x, l[0].y, 900, 900]), fallen = "x"}, {fallen = PackedInt32Array([l[0].x, l[0].y, 5, 5])}, {ties = null, fallen = {}}]:
+		c.take(bad); ok(c.ties.is_empty() and c.fallen.is_empty(), "nonsense: %s" % bad)
+	c.take({ties = PackedInt32Array([l[1].x, l[1].y, l[0].x, l[0].y, l[0].x, l[0].y, l[1].x, l[1].y])}); ok(c.ties.size() == 1, "one of the same twice"); s.tick()
+	# a tablet with two on it
+	s.request(1, "carve", ["Line", Rect2i(20, 24, 11, 1)]); ok(s.parts.tablets.list.size() == 1 and s.parts.tablets.list[0].n == 2, "two posts carved"); var n := c.ties.size(); s.players[1].pos = s.terrain.at(Vector2(-60, 40)); s.request(1, "tablet_lay", [1, Vector2i(-40, 24), 0]); run(s, 1.0); ok(s.fac.at(Vector2i(-40, 24)) != null and s.fac.at(Vector2i(-30, 24)) != null, "it lies: %s" % [toasts_(q[1])])
+	ok(tied_(s, Vector2i(-40, 24), Vector2i(-30, 24)) and c.ties.size() == n + 1, "laid down they are tied to each other: %s" % [c.ties]); s.request(1, "tablet_back", []); run(s, 1.5); ok(s.fac.at(Vector2i(-40, 24)) == null and c.ties.size() == n, "and taken back")
+	# raiders break one
+	s._kill_building(s.fac.at(l[0]), true); s.ruins.clear(); run(s, 1.5); ok(c.ties.is_empty() and c.fallen.is_empty(), "rubble that is cleared away takes its cords with it")
+	# whoever hangs on one is not heard on the grass
+	var p: Sim.P = s.players[1]; var at := Data.erg_center(0); p.pos = s.terrain.at(at) + Vector3.UP * 2.0; p.moving = true; p.run = true; p.anim = 0; var loud := s.noises().size(); p.anim = Cords.HANG; ok(s.noises().size() == loud - 1, "serpents do not hear whoever hangs")

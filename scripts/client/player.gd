@@ -282,7 +282,7 @@ func surface(p: Vector3, step := 0.55) -> Array:   ## [floor height, blocked by 
 	var g: float = w.terrain.height(p.x, p.z); var b: Factory.B = w.fac.at(Vector2i(floori(p.x * 0.5), floori(p.z * 0.5)))
 	var k: float = w.fac.deck(p, step); if not is_nan(k) and (p.y + step >= k or b == null): g = maxf(g, k)
 	if b == null or not b.data.has("xf"): return [g, null]
-	if b.kind in Factory.RAILS: return [g, b]   # nobody stumbles over rails
+	if b.kind in Factory.RAILS or b.kind == "cord": return [g, b]   # nobody stumbles over rails, and a post is a thin thing, see `round` of the feature `cords`
 	if Factory.beltlike(b) and b.kind != "splitter" and b.kind != "sorter" and b.kind != "tunnel": var o: Vector3 = b.data.xf.origin; return [maxf(g, o.y + (0.07 if w.pool.nat.deep(p).x > 0.0 else 0.40)), b]   # you wade in a stream and step up on its banks
 	var top: float = b.data.xf.origin.y + Data.TOP.get(b.type, 2.0); if p.y + step >= top: return [maxf(g, top), b]
 	return [g, b, true]

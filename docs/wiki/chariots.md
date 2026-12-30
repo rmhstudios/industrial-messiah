@@ -3,7 +3,7 @@
 
 Chariots carry goods over golden tracks from stop to stop, by orders you give once. Near home a [stream](factory.md) is as good. Over a long way a chariot is faster, and people can ride on it.
 
-![A chariot of fire with carts on a golden track](img/chariot.jpg)
+![A horse of fire draws a chariot and a loaded cart along a golden track](img/chariot.jpg)
 
 ## What you need
 

@@ -81,6 +81,7 @@ const PARTS := {   ## name -> script of a feature's rules, see Part. One row for
 	wings = "res://scripts/sim/parts/wings.gd",
 	offering = "res://scripts/sim/parts/offering.gd",
 	raids = "res://scripts/sim/parts/raids.gd",
+	strongholds = "res://scripts/sim/parts/strongholds.gd",
 }
 var parts := {}                    ## name -> Part
 var _kept := {}                    ## name -> what was saved by a part that is not here. It goes into the next save as it came
@@ -408,7 +409,10 @@ func request(peer: int, act: String, a: Array) -> void:
 		"here": pass   # Net's, see `_deaf`
 		"look": var g := Look.clean(a[0]); if g != p.guise: p.guise = g; emit.call("look", [peer, g], -peer)
 		"build": _build(p, a[0], a[1], a[2], false, false, a[3] if a.size() > 3 else 1)
-		"line": for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1): break
+		"line":
+			var no := ""; for t in (a[1] as Array).slice(0, 80): if no == "": no = fac.holder((Vector2(t[0]) + Vector2(0.5, 0.5)) * Data.TILE)
+			if no: toast(no, "bad", peer)   # once, not for every tile
+			for t in (a[1] as Array).slice(0, 80): if not _build(p, a[0], t[0], t[1], true, false, a[2] if a.size() > 2 else 1): break
 		"remove":
 			var b: Factory.B = fac.all.get(a[0]); var no := take_down(b) if b else ""; if no != "": toast(no, "bad", peer)
 			elif b and b.type not in ["hub", "hatch"]: happen("removed", p.name, [b.type])
@@ -597,10 +601,11 @@ func _clear_ruin(type: String, pos: Vector2i, rot: int) -> void:
 	for i in range(ruins.size() - 1, -1, -1): if ruins[i][0] == type and ruins[i][1] == pos and ruins[i][2] == rot: ruins.remove_at(i)
 ## Puts right everything within reach that the stores can pay for: rebuilds what was broken, then mends what is damaged.
 func _mend(p: P) -> void:
-	var up := 0; var fixed := 0; var spent := {}; var short := false
+	var up := 0; var fixed := 0; var spent := {}; var short := false; var barred := false
 	var order := func(r: Array) -> int: return {0: 0, 2: 1, 1: 2}.get(Data.BUILDINGS[r[0]].get("layer", -1), 4 if r[0] == "beacon" else 3)   # a lamp stands on track
 	var near := ruins.filter(func(r): return (r[5] as Vector2).distance_to(p.p2()) < Data.MEND_REACH); near.sort_custom(func(x, y): return order.call(x) < order.call(y))
 	for r in near:
+		if fac.holder((Vector2(r[1]) + Vector2.ONE * int(Data.BUILDINGS[r[0]].get("size", 1)) * 0.5) * Data.TILE) != "": barred = true; continue   # it waits until the ground is free again
 		if fac.can_place(r[0], r[1], r[2]) != "":
 			if order.call(r) != 2 and (r[0] != "beacon" or fac.at(r[1])): _clear_ruin(r[0], r[1], r[2])   # something else stands here by now. A roof may only be waiting for its wall, a lamp for its track
 			continue
@@ -615,7 +620,7 @@ func _mend(p: P) -> void:
 		var c := _part(Factory.price(b, covenant), Data.MEND * (1.0 - b.hp / b.maxhp)); if not can_afford(c): short = true; continue
 		pay(c); for k in c: spent[k] = spent.get(k, 0) + c[k]
 		b.hp = b.maxhp; fixed += 1; _upd(b)
-	if up + fixed == 0: toast("Not enough materials to mend this" if short else "Nothing here needs mending", "bad" if short else "info", p.peer); return
+	if up + fixed == 0: toast("Not enough materials to mend this" if short else "Others hold the ground it stood on" if barred else "Nothing here needs mending", "bad" if short or barred else "info", p.peer); return
 	var t := []; if up: t.append("%d rebuilt" % up)
 	if fixed: t.append("%d mended" % fixed)
 	var bill := []; for k in spent: if spent[k] > 0: bill.append("%d %s" % [spent[k], Data.ITEMS[k].name.to_lower()])
@@ -876,7 +881,7 @@ func hurt_enemy(e: Ent, n: float, peer := 0) -> void:
 		ents.erase(e.id); fx("death", terrain.at(e.pos), [e.id, e.sub, e.yaw]); if Raids.thing(e): return   # nobody has fallen
 		stats.kills = stats.get("kills", 0) + 1; credits += (4.0 + level * level * 3.0) * Data.ENEMIES[e.sub].cost * e.pay
 		if peer: ach("first_kill", peer); if e.sub == "champion": ach("champion")
-		happen("felled", players[peer].name if players.has(peer) else "", [e.sub])
+		happen("felled", players[peer].name if players.has(peer) else "", [e.sub]); parts.strongholds.fell(e)
 func hurt_worm(e: Ent, n: float, by := "") -> void:
 	if e.state == "roam": return
 	parts.jonah.hurt(e, n); e.hp -= n; e.hit = true; if by != "": e.by = by
@@ -1475,8 +1480,8 @@ func _guard(e: Ent, dt: float) -> void:
 	e.t += dt; e.cd = maxf(0.0, e.cd - dt); if e.band: parts.raids.ally(e, dt); return
 	var home: Factory.B = fac.all.get(e.home)
 	if not home: ents.erase(e.id); return
-	var foe: Ent = null; var bd := 70.0
-	for o: Ent in ents.values(): if on_foot(o): var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
+	var foe: Ent = null; var bd := 70.0; var post := home.center()   # nobody lures them off, and they pick no fight with a camp that keeps to itself
+	for o: Ent in ents.values(): if on_foot(o) and o.pos.distance_to(post) < Data.HELD.watch and not Strongholds.home(o): var q := o.pos.distance_to(e.pos); if q < bd: bd = q; foe = o
 	var to := foe.pos if foe else home.center() + Vector2.from_angle(e.id * 2.1) * 6.0; var d := to - e.pos
 	if d.length() > 0.5: e.yaw = rotate_toward(e.yaw, atan2(-d.x, -d.y), dt * 7.0)
 	if foe and bd < 2.6:
@@ -1694,4 +1699,5 @@ static func from_save(d: Dictionary) -> Sim:
 		s.gear = {"*": Data.GEAR.keys().filter(func(k): return not k in Tiers.WORN.bag and s.techs.has(k))}; if Data.knows(Data.BUILDINGS.workshop, s.techs): s.gifts.workshop = 1
 	s._count_buildings(false)   # how many pilgrims there really are says the part `land`, once it knows its land
 	if d.get("parts") is Dictionary: s._kept = d.parts.duplicate(); for k in s.parts: s.add_part(k, s.parts[k])   # last, so that a part finds the whole world
+	if d.format < 6: s.parts.strongholds.settle()   # 0.5.4 wrote 5 and knew no camps
 	return s

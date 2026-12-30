@@ -299,6 +299,11 @@ const ITEMS := {
 	brass = {name = "Brass fittings", value = 19.0, depth = 100.0, color = Color("d9a441"), stack = 100},       ## what a tier II is made with, and of these the next, see Tiers
 	goldwork = {name = "Gold fittings", value = 110.0, depth = 60.0, color = Color("ffcf3f"), stack = 50},
 	cunning = {name = "Cunning work", value = 570.0, depth = 50.0, color = Color("fff0b8"), stack = 20},
+	blade_shard = {name = "Broken blade", value = 1.0, depth = 100.0, color = Color("d9dee8"), stack = 100},   # from here on what fallen enemies leave, see HELD.leaves
+	shroud = {name = "Shroud", value = 2.0, depth = 100.0, color = Color("8f7fb8"), stack = 100},
+	quill = {name = "Black quill", value = 2.0, depth = 100.0, color = Color("4a4666"), stack = 100},
+	ember = {name = "Live ember", value = 3.0, depth = 100.0, color = Color("ff8a3c"), stack = 100},
+	seal = {name = "Seal of wrath", value = 10.0, depth = 50.0, color = Color("c8304a"), stack = 50},
 }
 
 ## time in seconds for one craft at speed 1.
@@ -870,3 +875,16 @@ static func fmt(n: float) -> String:
 		if i > 0 and (s.length() - i) % 3 == 0: o += ","
 		o += s[i]
 	return ("-" if n < 0 else "") + o
+
+## Ground that is held, see the part `strongholds`. Three values in a row are for the three kinds: squatters, strongholds, keeps. Distances in metres, times in seconds.
+## free: outer veins of the plateau nobody sits on, the nearest of each ore, so that the first machines go up as ever. squat: raiders on the four others, from the nearest on. fields: whose rocks a house holds.
+## build: nobody builds that near a banner. wake, near: how near somebody must be for a garrison to stand there, and for it to count them. size: its share of `raid_size` at the level of the field, crew: more for each further person.
+## see, creep, rest: when it notices somebody, on tiptoe, and on the day of rest. leash: how far from the banner it follows. whole: all back at their posts, then wounds are healed.
+## refill: with everybody `far` away, then the fallen are replaced. back: nothing of the crew's on the ground, then it is held again. merchants: not while they camp within so many.
+## reach, hold: to cut the banner. pay: what a raider there is worth of the usual. gives: what lies in the camp, by field, 0 for squatters. The first time only, times `reserve` of the crew.
+## leaves: what each kind of enemy drops. share: how many of them do, a champion always. lie: until it is gone, pick: how near one walks to take it, most: at once. watch: how far from their tower watchmen go.
+const HELD := {free = {ore_fe = 2, ore_cu = 1}, squat = [1, 2, 2, 3], fields = [1, 2, 3], build = 45.0, wake = [65.0, 110.0, 250.0], near = [45.0, 60.0, 60.0], size = 0.8, crew = 0.55,
+	see = 26.0, creep = 12.0, rest = 10.0, leash = 45.0, whole = 10.0, far = 90.0, refill = 600.0, back = 1200.0, merchants = 60.0, reach = 3.0, hold = 3.0, pay = 0.2,
+	gives = [{plate = 30, gear = 10}, {steel = 60, circuit = 30}, {steel = 150, circuit = 80, motor = 20}, {steel = 200, circuit = 120, motor = 50}],
+	leaves = {raider = "blade_shard", duelist = "shroud", gunner = "quill", saboteur = "ember", champion = "seal"}, share = 0.5, lie = 300.0, pick = 1.8, most = 60, watch = 60.0}
+static var SPOILS: Array = HELD.leaves.values()   ## nobody buys them in, asks for them or makes anything of them in a machine

@@ -11,7 +11,7 @@ func seconds(x: float) -> void: var e := now() + int(x * 1000.0); while now() < 
 func frames(k: int) -> void: for i in k: await get_tree().process_frame
 ## A world as a host has it. `late`: with everything learnt, and stores full.
 func world(late := false) -> World:
-	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9
+	ok(Net.host({seed = 5, crew = 0, name = "unit"}, false) == "", "a game"); var s: Sim = Net.sim; s.raid_t = 1e9; s.parts.strongholds._look()   # nobody comes, so nobody holds any ground
 	if late:
 		s.old_hub(); s.level = Data.PROPHECIES.size() - 1; s.credits = 1e8; for t in Data.TECHS: s.techs[t] = true
 		for k in Data.ITEMS: s.storage[k] = 200
@@ -1495,6 +1495,7 @@ func test_multitude_flood_late() -> void:
 
 func test_multitude_seen() -> void:
 	var was: int = Settings.v.pilgrims; Settings.v.pilgrims = 3; var far: float = Settings.v.shadow_dist; Settings.v.shadow_dist = 260.0; var w := world(true); var s: Sim = Net.sim; var f: Feature = w.feature("multitude"); var c: NativeCrowd = f.crowd; ok(not f._mms.any(func(m): return m.visible) and c.count() == 0 and f.heard_at()[0][0] == Vector3.INF, "nobody without shrines")
+	s.raid_t = 1e9; s.parts.strongholds.tick(0.0)   # nobody holds the ground they stand on
 	Stage.shrines(s, 6, Vector2i(0, 40)); s.parts.land.fix(1.0); s.parts.multitude._gather(); for b: Factory.B in s.fac.all.values(): if b.type == "shrine" and not w.fac.all.has(b.id): w._on("badd", [b.id, b.type, b.pos, b.rot, b.hp, "", ""])
 	var told: Array = s.parts.multitude._multi(); w._on("multi", told); w.player.control = false; w.sky.clock = 0.4; f.step(0.1); ok(c.count() == 60 and f._mms[2].visible and f._mms[2].multimesh.visible_instance_count == 60, "sixty at six shrines, and their shadows: %d" % c.count()); for i in 8: f.step(0.1)
 	ok(f._solid.size() >= 6 and f._todo.is_empty(), "they know what stands there: %d" % f._solid.size()); ok(not f._look(), "and do not look again before something is built")

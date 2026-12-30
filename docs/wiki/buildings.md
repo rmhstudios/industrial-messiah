@@ -46,7 +46,7 @@ Many buildings can be made better where they stand, see [Tiers](tiers.md). The t
 - Nothing may stand right beside the [forbidden tree](forbidden-fruit.md).
 - An Ark needs open rock in front of its gate, or the harvester is set down elsewhere.
 
-There are four veins of iron and three of copper on the rock where you land. In front of every other field lies a rock with one of each.
+There are four veins of iron and three of copper on the rock where you land. In front of every other field lies a rock with one of each. Four of the veins and three of the rocks are [held by others](held-ground.md) until you drive them out.
 
 ## Walking among them
 

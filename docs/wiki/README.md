@@ -60,6 +60,7 @@ flowchart LR
 | [Serpents](serpents.md) | What calls them, escaping, killing, riding, keeping them |
 | [Houses and raids](houses-and-raids.md) | The four houses, friends and enemies, what angers them, parties, when raids come |
 | [Raids](raids.md) | How a raid goes, its size, its raiders, winning and losing |
+| [Held ground](held-ground.md) | Camps on veins and rocks, how to take them, what the fallen leave |
 | [Combat](combat.md) | Sword, guard, halo, jawbone |
 | [Defence](defence.md) | Watching eyes, great bows, balms, watchmen |
 | [Plagues](plagues.md) | Frogs, locusts, darkness, blood, and their answers |

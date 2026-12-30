@@ -45,6 +45,11 @@ Brass fittings, gold fittings and cunning work are made one out of the other in 
 | Brass fittings | 19 | 100 |  | Craftsmen's hall | gold fittings |
 | Gold fittings | 110 | 60 |  | Craftsmen's hall | cunning work |
 | Cunning work | 570 | 50 |  | Craftsmen's hall |  |
+| Broken blade | 1 | 100 |  |  |  |
+| Shroud | 2 | 100 |  |  |  |
+| Black quill | 2 | 100 |  |  |  |
+| Live ember | 3 | 100 |  |  |  |
+| Seal of wrath | 10 | 50 |  |  |  |
 
 <!-- /data -->
 

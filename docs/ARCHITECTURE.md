@@ -136,6 +136,8 @@ In a world for artwork (`World.title`, `tools/trailer/still.gd`) features are th
 | `toll` | house | `who` paid a raid to go away |
 | `party`, `party_won` | house | A house sent a party to where the crew is, the crew felled it |
 | `robbed` | house | A party took a load of manna |
+| `squatters`, `stronghold` | nothing, house | `who` drove a camp out of the plateau, a house off its rock |
+| `retaken` | house | The house is back on it, for nothing was built there |
 | `fell`, `rose` | | A player died, and stands again |
 | `worm_slain` | | `who`: the last player who struck it, `""` if none did |
 | `worm_ridden` | | Somebody climbed on |
@@ -209,6 +211,18 @@ No clock does. What the crew decides moves what the house thinks of it whose lan
 - **Chains** are `Ent.chain`, the band that holds a harvester. `_harvester` and `_giant` stand still, `Wrath` puts it back where it was, since its driver's machine may not know yet. The feature of the same name keeps `chained` and tells the driver's own machine with `holds(id)`, from the word "hook" on, half a second before the state says so, until nobody of that house is left near it. `Player._chained` then stands still, `tests/crew/chains.gd` plays it with two. `--shot chains` shows it.
 - **What a player is told.** A band on its way is on the maps. One that lies in wait beside a wreck is not: maps, arrows and the music of a fight ask `hides(e)` of the feature first.
 
+## Held ground
+
+The part `strongholds` holds ground against the crew: squatters on four veins of the plateau, a house on the rock beside each of the fields 1 to 3. The numbers are in `Data.HELD`.
+
+- **Where, and what stands there, is never sent.** `Strongholds.places(terrain)`, `camp(terrain, id)` and `posts(terrain, id)` are static and give the same on every machine. `state().at` says who lives there and what is broken, `Strongholds.bar(kind, house, at)` is the row for `keep_out` on both sides.
+- **A garrison is numbers until somebody comes near** (`wake`), then a band of kind "hold" (`Wrath.muster`), each with a post and a leash. The part shortens that leash to `STILL` while nobody has been seen, so they stand. One who sees somebody lengthens it for all. It drops the band when everybody has gone and remembers who has fallen. No more than `Data.WRATH.awake` raiders are awake anywhere, so some may wait inside: they count as living.
+- **What breaking one does to its house** is behind `parts.wrath.stronghold(house, at)`. `held_from(house)` counts those that are broken now.
+- **Nobody holds ground** under *Swords into plowshares*, in the flood, and in a world whose `raid_t` lies beyond `Data.WRATH.never`, as in most tests and films.
+- **Keeps** come on the rocks 4 to 7 as kind 2, with the ids 7 to 10. Until then these are free.
+
+`Sim.hurt_enemy` tells the part of everyone who falls. What they leave lies in `spoils` and goes out in `state` as whole numbers, four for each. It has its own dice, so nothing else in a world falls differently.
+
 ## Changing how the world runs
 
 A part that makes something faster, dearer or impossible for everybody does not touch the rule. It answers `mod(key)` with a factor, 1.0 being as always, and calls `Sim.mods_changed()` whenever an answer changes. `Sim.mod(key)` multiplies what all parts say and remembers it for the tick, so it may be asked for every machine. Clients get those that are not 1 in the slow state `mods` and ask `World.mod(key)`.
@@ -253,7 +267,7 @@ A part that makes something faster, dearer or impossible for everybody does not 
 
 What differs from place to place or from recipe to recipe is not a mod. The feature changes that in its own part.
 
-**Ground nobody may build on**: append `[middle, metres]` to `Factory.keep_out`, on the host in the part and on clients in the feature. It is a square, tested against the middle of each tile, and the factory does not save it. Deliveries and giants keep off it, too.
+**Ground nobody may build on**: append `[middle, metres]` to `Factory.keep_out`, on the host in the part and on clients in the feature. It is a square, tested against the middle of each tile, and the factory does not save it. Deliveries and giants keep off it, too. Two more values, a reason and `true`, make it a circle that somebody holds: `Factory.holder(place)` gives that reason, and lines, ruins and the deck of the Behemoth ask it, for they are silent about everything else. Whatever puts something down goes through `can_place` or `can_shell`, and so refuses it.
 
 **A tree of a feature**: `w.garden.root(where, thickness, side)` makes its trunk solid and keeps grass and trees off a square of `side` tiles, `unroot` takes that back. The feature draws it, and adds `[model, transform]` to `w.statics` for the rays.
 

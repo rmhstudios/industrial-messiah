@@ -129,6 +129,17 @@ Two pairs of rivals keep it at two allies: next to a friend its rival is neutral
 
 At rank 3 a raid is three or four people. In your first one nobody has a halo, because nothing has asked for the slow blade yet. `Data.raid_size` sets the curve. `tests/raid.sh` sends two fighters who are alone with an up-to-date sword: one only runs up and swings, wins the first raid and loses most from rank 5 on. The other guards and parries, and wins four of five.
 
+## Held ground
+
+Some of the ground you want is somebody's already. Whoever wants it goes there when they are ready, so this is a fight you choose, and the only one before rank 3 that you can.
+
+- **Squatters** sit on four of the seven veins at home, one to three raiders each. The three nearest veins are free, so the first machines go up as ever.
+- **Strongholds** stand on the rocks beside the first three fields that need a charter. How many are in one hangs on the field and not on you, so they grow easier. Further people bring more of them out.
+- **They wait.** Nobody comes after you from there, they see 26 m, and on tiptoe you come within 12 m. Fell them all, hold {use} at the banner for three seconds, and the ground is yours, with what lay in the camp.
+- **It stays yours while something of yours stands on it.** Left empty for 20 minutes, it is held again. The camp has nothing more to give then.
+
+Who falls may leave a broken blade, a shroud, a quill, an ember or a seal. Which one hangs on who it was, and that on whose land you fight. They sell for next to nothing.
+
 ## The chronicle and the goat
 
 At dusk the garden says who did what that day, at most four lines, in King James words. What was foolish together weighs most: a stream removed and the fires cold, a horn sounded and a harvester eaten.

@@ -71,6 +71,7 @@ Some ground gives up its manna faster than other ground. This goes for your hand
 - **Every other field** is poor for the most part. It is Rich beside the flat rock at the near side of the field.
 - Fertile ground is dug faster. It holds no more manna and grows back no faster, so a spot there is empty sooner.
 - A manna spire stays where you put it, so look for good ground first. The line at the bottom says the grade while you place one, and looking at a spire says it too.
+- While a house [holds the rock beside a field](held-ground.md), nothing in that field digs faster than Lean ground. Cut the banner and all of it is yours.
 - Rich ground is loud: [serpents](serpents.md#what-calls-them) come sooner for noise made on it.
 
 ![The map with Fertility on: each field shaded from dark, Stony, to light, Rich, with the light patches on the side towards the middle](img/fertility.jpg)

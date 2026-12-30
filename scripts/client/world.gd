@@ -56,7 +56,8 @@ func add_feature(id: String, f: Feature) -> void:
 	f.w = self; f.id = id; features[id] = f; add_child(f)
 	if title: f.set_process_input(false); f.set_process_unhandled_input(false); f.set_process_unhandled_key_input(false)
 func _exit_tree() -> void:
-	Engine.time_scale = 1.0; Voice.leave(self); Sfx.leave(); _pm.set_shader_parameter("held", false); for k in ["seeds_a", "seeds_b"]: _pm.set_shader_parameter(k, null)
+	Engine.time_scale = 1.0; Voice.leave(self); Sfx.leave()
+	if _pm: for k in ["held", "seeds_a", "seeds_b"]: _pm.set_shader_parameter(k, false if k == "held" else null)   # it may end before it was all there
 	for t in daubs.tex: t.texture_rd_rid = RID()
 	RenderingServer.call_on_render_thread(daubs.release)
 	for c in [[Net.message, _on], [Net.ents, ents.snapshot], [Net.people, ents.crowd], [Net.belts, builds.snapshot], [Net.swift, _swift]]: if c[0].is_connected(c[1]): c[0].disconnect(c[1])

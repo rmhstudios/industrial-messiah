@@ -9,7 +9,7 @@ var drift := Vector2.ZERO; var clip := Vector2(0.08, 4200.0); var layers := 2   
 var _sh := RID(); var _pipe := RID(); var _near := RID(); var _l := [{}, {}]; var _was := PackedFloat32Array(); var _t := 0; var _n := 0; var _eye := Vector3.ZERO
 func _init() -> void: effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT; needs_motion_vectors = true; access_resolved_depth = true
 ## Has it laid out anything yet? Until then the painter keeps to a grid.
-func ready() -> bool: return not OS.has_environment("GRID") and tex[0].texture_rd_rid.is_valid() and (layers < 2 or tex[1].texture_rd_rid.is_valid())
+func ready() -> bool: return tex[0].texture_rd_rid.is_valid() and (layers < 2 or tex[1].texture_rd_rid.is_valid())
 func _render_callback(_ty: int, data: RenderData) -> void:
 	var rd := RenderingServer.get_rendering_device(); var rb: RenderSceneBuffersRD = data.get_render_scene_buffers(); var sd := data.get_render_scene_data(); if rd == null or rb == null or sd == null: return
 	var dep := rb.get_depth_layer(0); var mot := rb.get_velocity_texture(); if not dep.is_valid() or not mot.is_valid(): return

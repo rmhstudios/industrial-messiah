@@ -4,6 +4,11 @@ class_name News
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["next", [
+		["No serpent dies", "Beaten, a serpent of the grass sheds its skin and flees. The scales and gall are yours as before."],
+		["Riding is a reward", "Only who has overcome the crooked serpent is answered by a ram's horn. Gardens where somebody has ridden keep it."],
+		["The shepherd's crook is given", "Nobody researches it any more. It comes with the third captain."],
+	]],
 	["0.6.0", [
 		["Raise your machines", "Take the trowel, Shift+X or View and Menu on a controller. It makes miners, forges, stores, flowers, walls and watching eyes better where they stand, on the back of the Behemoth too."],
 		["Tablets remember how high the machines were raised", ""],

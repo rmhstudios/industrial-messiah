@@ -483,7 +483,7 @@ impl Fig {
             let w = (self.life * 7.1).sin() * 0.008; let sd = self.lying; let (bent, long) = if sd < 0.0 { (0, 1) } else { (1, 0) };
             ankle[bent] = steep * Vector3::new(-0.08 * sd, 0.155, -0.24); ankle[long] = steep * Vector3::new(-0.13 * sd, 0.13 + w.max(0.0), -0.70); sole[long] = steep * turn([0.85, 0.12 * sd, 0.0]); poles[bent] = Some(steep * Vector3::new(0.90 * sd, -0.10, -0.42)); poles[long] = Some(steep * Vector3::new(-0.12 * sd, 1.0, 0.0)); let k = s(0.0, 0.14, self.since); ankle[bent].y += 0.12 * k * (1.0 - k); k   // over the ground on the way there
         } else { ik };
-        if let Some((yaw, pitch)) = self.eyes { self.arms_in_view(&mut m, &r, &q, yaw, pitch, dt); if self.tool == TABLETS { self.second_hand(&mut m, dt); } if two { self.wield(&mut m, stroke, false, None, dt); } }
+        if let Some((yaw, pitch)) = self.eyes { self.arms_in_view(&mut m, &r, &q, yaw, pitch, dt); if self.tool == TABLETS { self.second_hand(&mut m, dt); } if two { self.wield(&mut m, stroke, hold.is_some() && !matches!(self.anim, USE), None, dt); } }
         for i in 0..2 {
             let [a, b, e] = LEG[i]; let (h, kn, an) = (m[a] * v3(PIVOT[a]), m[b] * v3(PIVOT[b]), m[e] * v3(PIVOT[e])); self.foot[i].fk = rot * (an * c) + root;
             if step < 0.001 { continue; }
@@ -535,7 +535,7 @@ impl Fig {
         Transform3D::new(rot * Basis::from_cols(x * k, z.cross(x) * k, z * k), self.pos + Vector3::UP * self.step_y.x + rot * (self.blade.origin * sz))
     }
     /// A weapon for two hands. The right arm has brought it here. Now each hand is laid round the haft as its own forearm comes, the left arm is solved to its place on it, and
-    /// slides along it rather than let go. above: how high a point is over the ground, None through one's own eyes, where only the weapon is seen.
+    /// slides along it rather than let go. above: how high a point is over the ground, None through one's own eyes, where nothing of the ground is minded.
     fn wield(&mut self, m: &mut [Transform3D; J], st: Option<&Stroke>, on: bool, above: Option<&dyn Fn(Vector3) -> f32>, dt: f32) {
         let a = &ARMS[self.now[0] as usize - 1]; let wrist = m[W1] * v3(PIVOT[W1]); let elbow = m[FORER] * v3(PIVOT[FORER]); let mut b = m[W1].basis.orthonormalized(); let [left, slip, ..] = self.slide;
         if let Some(above) = above {
@@ -547,7 +547,7 @@ impl Fig {
             if by != 0.0 { let ax = tip.cross(Vector3::UP); if ax.length() > 1e-3 { let q = Basis::from_axis_angle(ax.normalized(), by); b = q * b; m[W1].basis = q * m[W1].basis; m[W1].origin = wrist - m[W1].basis * v3(PIVOT[W1]); } }
         }
         let tip = b * Vector3::FORWARD; let hand = strokes::grasp(tip, elbow - wrist); let at = wrist + hand * PALM + tip * slip; self.blade = Transform3D::new(b * edge_down(), at); self.fists[0] = Transform3D::new(hand, wrist - hand * v3(PIVOT[W1])); self.check[1] = (hand * Vector3::UP).angle_to(elbow - wrist);
-        let (p0, p1, p2) = (v3(PIVOT[ARML]), v3(PIVOT[FOREL]), Vector3::new(-0.240, 0.815, -0.045)); let g = if above.is_none() { 0.0 } else { self.grip.to(on as i32 as f32, 0.045, dt).clamp(0.0, 1.0) }; let rest = m[FOREL].basis; self.fists[1] = Transform3D::new(rest, m[FOREL] * p2 - rest * p2); self.check[0] = 0.0; self.check[2] = 0.0; if g < 0.002 { return; }
+        let (p0, p1, p2) = (v3(PIVOT[ARML]), v3(PIVOT[FOREL]), Vector3::new(-0.240, 0.815, -0.045)); let g = self.grip.to(on as i32 as f32, 0.045, dt).clamp(0.0, 1.0); let rest = m[FOREL].basis; self.fists[1] = Transform3D::new(rest, m[FOREL] * p2 - rest * p2); self.check[0] = 0.0; self.check[2] = 0.0; if g < 0.002 { return; }
         let (sh, wr) = (m[ARML] * p0, m[FOREL] * p2); let (l1, l2) = ((p1 - p0).length(), (p2 - p1).length()); let most = l1 + l2 - 0.012; let out = m[TORSO].basis * Vector3::new(-0.60, -0.75, 0.30); let mut el = m[FOREL] * p1; let mut place = at - tip * left; let mut lay = hand; let mut end = wr;
         for _ in 0..4 {
             lay = strokes::grasp(tip, el - end); let goal = place - lay * PALM_L; let o = goal - sh; let along = o.dot(tip); let half = (most * most - (o.length_squared() - along * along)).max(0.0).sqrt(); let slid = along.clamp(-half, half) - along; place += tip * slid; let goal = wr.lerp(goal + tip * slid, g);

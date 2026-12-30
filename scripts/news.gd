@@ -1,11 +1,15 @@
 class_name News
 ## What each version brought, in the words of the player: what they see, not what was done to the code. The menu shows it once after an
 ## update and under "What's new". The newest comes first, and `Data.VERSION` must have a row, see `test_news`.
-## What is merged goes out by itself under the next number, which nobody knows beforehand. So what players should hear of it goes on top, into a row called "next":
-## each build puts its own number there (tools/ci/stamp.sh). It collects until somebody chooses a number, and then gets that as its name.
+## What players should hear of goes on top, into a row called "next". It collects until somebody raises `Data.VERSION`, and then gets that as its name.
+## In the pre-release it is called "latest" until then (tools/ci/stamp.sh).
 const SHOWN := 5   ## the menu has a tab for so many
 ## [version, [[name, what a player could not guess from it, or ""], ...]]
 const ALL := [
+	["0.5.6", [
+		["You dodge what you see", "A blow counts by how you stood when it reached you on your own screen, however far away the host is."],
+		["One file for a Mac", "The download is a disk image now. Open it and pull the game into Applications."],
+	]],
 	["0.5.5", [
 		["Worlds online", "Sign in with RMH Studios and start a world, or put one of your own online. It runs while somebody is in it, and nobody needs a server."],
 		["Join with a code or a link", "Or pick a world from the list. A world can have a password, and nobody sees the internet address of another."],

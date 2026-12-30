@@ -14,7 +14,7 @@ env:
   GODOT_VERSION: '4.8'   # not GODOT: the scripts read that as the program to run
 
 jobs:
-  # Every merge into main that changes the game goes out under a number of its own, and nobody has to raise it. See tools/ci/version.sh.
+  # A merge into main goes out under a number of its own if it raises Data.VERSION, and else only as the pre-release "latest". See tools/ci/version.sh.
   number:
     name: Version
     runs-on: ubuntu-latest
@@ -223,7 +223,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null
       - run: tests/all.sh
 
-  # Every playable build goes to the Releases page. A push to main that changes the game publishes it under the number from `number`
+  # Every playable build goes to the Releases page. A push to main publishes the number from `number` if that is a new one,
   # and replaces the pre-release "latest". A pushed tag v1.2.3 works too. Pull requests only leave artifacts on their own run.
   release:
     name: Publish release

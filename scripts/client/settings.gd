@@ -129,7 +129,7 @@ func me() -> String:
 ## Is this the first start of another version, one with news? Says so once. Whoever plays for the first time has missed nothing.
 func updated() -> bool:
 	if temp or profile.seen == Data.VERSION: return false
-	profile.seen = Data.VERSION; save(); return _known and News.ALL.any(func(q): return q[0] == Data.VERSION)   # most versions come by themselves and have no words of their own
+	profile.seen = Data.VERSION; save(); return _known and News.ALL.any(func(q): return q[0] == Data.VERSION)   # not every one has words of its own
 
 ## Written half a second later, off the busy moment that asked for it.
 func save() -> void: _save_in = 0.5

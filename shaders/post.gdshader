@@ -7,7 +7,7 @@ shader_type canvas_item;
 uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 uniform float strength = 1.0; uniform float grain = 0.010; uniform float hurt = 0.0; uniform float veil = 0.0; uniform float letterbox = 0.0; uniform float fade = 0.0;
-uniform float paint = 1.0;     // how far detail melts into strokes. 0 leaves only the colours, and costs next to nothing
+uniform float paint = 1.0;     // how far detail melts into strokes. 0 leaves only the colours, nothing that stands still on the glass, and costs next to nothing
 uniform bool small = true;     // the second, smaller layer of dabs
 uniform float relief = 1.0;    // how thick the paint stands
 uniform float chalk = 1.0;     // pastel dust and canvas
@@ -70,7 +70,7 @@ vec3 inked(vec3 c, float l, float rough) {
 }
 void fragment() {
 	float res = 1.0 / SCREEN_PIXEL_SIZE.y / 1080.0; vec2 asp = vec2(SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, 1.0), px = SCREEN_PIXEL_SIZE * max(res, 0.6), u = SCREEN_UV, q = u - 0.5; float v = dot(q, q);
-	vec2 at = u * asp + drift; vec3 n1 = texture(noise_t, at * 2.3).rgb, n2 = texture(noise_t, at * vec2(9.0, 7.0) + 0.3).rgb;
+	vec2 at = u * asp + drift; vec3 n1 = vec3(0.5), n2 = vec3(0.5); if (paint > 0.0) { n1 = texture(noise_t, at * 2.3).rgb; n2 = texture(noise_t, at * vec2(9.0, 7.0) + 0.3).rgb; }   // 0.5 is no noise
 	float fine = 0.0, near_by = 0.0; for (int i = 0; i < 6; i++) { if (faces[i].z > 0.0) { fine = max(fine, smoothstep(1.0, 0.55, length((u - faces[i].xy) * asp) / faces[i].z)); near_by = max(near_by, smoothstep(1.0, 0.7, length((u - faces[i].xy) * asp - vec2(0.0, faces[i].z * 2.0)) / (faces[i].z * 3.0))); } }
 	vec3 raw = textureLod(screen, u, 0.0).rgb; if (bad(raw)) { raw = coat(u, px * 2.0); } float lit = 0.0, body = 0.5, load = mix(1.0, 0.55, fine);
 	if (paint > 0.0) {
